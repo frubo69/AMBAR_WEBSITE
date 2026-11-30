@@ -24907,8 +24907,9 @@ function fhTiles(b){
   return `<section class="fh-tiles" aria-label="Разделы финансов">${fhRpTile()}${fhCollectionTile()}${fhSafeTile(b)}${fhPayrollTile(b)}${fhRatesTile()}</section>`;
 }
 // «РП−»: расходы фонда за сегодня — число (владелец, 1 дек 2026: «пиши расходы
-// сегодня, и пиши сколько расходов, а не просто расходы из РП»; до того вход
-// был без числа — «Расходы из РП»). Число — expenses_sum учётного дня с
+// сегодня, и пиши сколько расходов, а не просто расходы из РП», затем подпись
+// слово в слово: «расходы из рп сегодня, вот так»; до того вход был без числа —
+// «Расходы из РП»). Число — expenses_sum учётного дня с
 // отметкой today в книге текущего месяца, какой бы месяц ни листали на хабе:
 // то же, из чего складывается «За месяц» на странице «РП−» (safe.rp_out =
 // expenses_since); книги текущего месяца ещё нет — скелет. Тап — ровно та же
@@ -24920,10 +24921,10 @@ function fhTiles(b){
 function fhRpTile(){
   const mb = fbBook(fbMonthNow()), t0 = mb ? (mb.days || []).find(x => x.today) : null;
   const v = mb ? (t0 ? t0.expenses_sum : 0) : null;
-  const lbl = `РП−. Расходы сегодня${v !== null ? ` ${fbFmt(v)} AED` : ''}. Та же страница, что РП− в сейфе`;
+  const lbl = `РП−. Расходы из РП сегодня${v !== null ? ` ${fbFmt(v)} AED` : ''}. Та же страница, что РП− в сейфе`;
   return `<button type="button" class="fh-tile" data-tile="rp-minus" onclick="accOpen('finrpout')" aria-label="${escS(lbl)}">
     <span class="fh-tile-head"><span class="fh-icon">${luc('banknote-arrow-down')}</span><span class="fh-tile-title">РП−</span></span>
-    <span class="fh-tile-metric"><span class="fh-context">Расходы сегодня</span><span class="fh-primary fh-number">${fhNum(v, {skel: !mb, w: 70})}<small>AED</small></span></span>
+    <span class="fh-tile-metric"><span class="fh-context">Расходы из РП сегодня</span><span class="fh-primary fh-number">${fhNum(v, {skel: !mb, w: 70})}<small>AED</small></span></span>
     ${luc('chevron-right', 'fh-tile-arrow')}
   </button>`;
 }

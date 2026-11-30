@@ -3944,6 +3944,10 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
 #ambar-payroll .py-app[data-page="deductions"] .py-content{display:flex;flex-direction:column}
 #ambar-payroll .py-app[data-page="deductions"] .py-page{flex:1 0 auto}
 #ambar-payroll .py-entries{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));gap:12px;flex:1 0 auto}
+/* «История штрафов»: шапка зоны с фильтром не уезжает — прилипает к верху списка; overflow:clip вместо hidden,
+   иначе зона сама становится прокруткой для sticky и шапка никуда не прилипает */
+#ambar-payroll .py-app[data-page="history"] .py-list-zone{overflow:clip}
+#ambar-payroll .py-app[data-page="history"] .py-list-zone>.py-group-title{position:sticky;top:0;z-index:2}
 #ambar-payroll .py-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;align-items:center;padding:12px 10px 14px;border-top:1px solid #2b2531;background:#0b0910;flex:none}
 #ambar-payroll .py-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:42px;color:#a398af;font-size:10px;line-height:14px}
 #ambar-payroll .py-nav button[aria-current]{color:var(--py-gold)}
@@ -24944,11 +24948,11 @@ function fhRpTile(){
 function fhSafeTile(b){
   const wal = fbWal(b), skel = !b, all = b ? fbSafeAll(b) : null;
   const pend = b ? (b.days || []).filter(d => !d.future && !d.before && d.base > 0 && !d.ok).length : 0;
-  const lbl = `Сейф и кошелёк${b ? `. Всего наличными ${fbFmt(all)} AED` : ''}${pend ? `. Ждут подтверждения: ${pend} ${pluralize(pend, 'день', 'дня', 'дней')}` : ''}${wal ? `. Кошелёк ${fmtUsdt(wal.usdt)} USDT, ${walAed(wal.ours)} AED` : ''}`;
+  const lbl = `Сейф и кошелёк${b ? `. Всего наличными ${fbFmt(all)} AED` : ''}${pend ? `. Ждут подтверждения: ${pend} ${pluralize(pend, 'день', 'дня', 'дней')}` : ''}${wal ? `. Кошелёк ${walAed(wal.ours)} AED, ${fmtUsdt(wal.usdt)} USDT` : ''}`;
   return `<button type="button" class="fh-tile fh-tile-wide" data-tile="safe" onclick="accOpen('finsafe')" aria-label="${escS(lbl)}">
     <span class="fh-tile-head"><span class="fh-icon">${luc('vault')}</span><span class="fh-tile-title">Сейф и кошелёк</span><span class="fh-dot" aria-hidden="true"${pend ? '' : ' hidden'}></span></span>
     <span class="fh-tile-metric"><span class="fh-context">Всего в сейфе</span><span class="fh-number">${fhNum(all, {skel, neg: true, w: 110})}<small>AED</small></span></span>
-    <span class="fh-safe-wallet"><span class="fh-context">Кошелёк</span><span class="fh-wallet-value">${wal ? `<strong>${fmtUsdt(wal.usdt)}</strong><small>USDT</small>` : '<strong class="fh-none">—</strong>'}</span><span class="fh-wallet-equivalent">${wal ? `${walAed(wal.ours)} AED` : '—'}</span></span>
+    <span class="fh-safe-wallet"><span class="fh-context">Кошелёк</span><span class="fh-wallet-value">${wal ? `<strong>${walAed(wal.ours)}</strong><small>AED</small>` : '<strong class="fh-none">—</strong>'}</span><span class="fh-wallet-equivalent">${wal ? `${fmtUsdt(wal.usdt)} USDT` : '—'}</span></span>
   </button>`;
 }
 // Плитка «Зарплаты, премии и удержания»: только «К выплате» — остаток
@@ -30074,7 +30078,7 @@ function fbExpPhoto(id, i){
 // через «Штрафной лист» или «Свободное удержание» (владелец: список людей
 // первым экраном не нужен).
 async function accFinItems(){
-  if(FB.goPend){ FB.goPend = false; accOpen('finpend'); return; }   // кнопкой из бота — сразу на страницу решений, стрелка оттуда сюда
+  if(FB.goPend){ FB.goPend = false; FB.subFrom = ''; accOpen('finpend'); return; }   // из чек-листа или бота — сразу на страницу решений; стрелка оттуда — одним шагом туда, откуда пришли
   if(FB.payFrom === 'finpayroll') ACC_BACK = () => accOpen('finpayroll');
   pyrOpen('deductions', 'Штрафы / авансы / долги', '');
   FB.itemWho = null; FB.pen = null;
@@ -30103,7 +30107,7 @@ function pyrItemsRender(b){
 // всё; нажимая их, переноси в новое окно; сохрани стиль»).
 function pyrItemsGoHtml(b){
   const pend = (fbCur(b).pending || []).length, hist = (fbCur(b).history || []).length;
-  const entry = (id, ic, title, cap, n, cls, word) => `<button type="button" class="py-entry" data-page="${id}" onclick="accOpen('${id}')">
+  const entry = (id, ic, title, cap, n, cls, word) => `<button type="button" class="py-entry" data-page="${id}" onclick="pyrSubGo('${id}')">
       <span class="py-entry-heading">${luc(ic)}<strong>${title}</strong></span>
       <span class="py-entry-body"><span class="py-entry-caption">${cap}</span><span class="py-entry-value"><span class="${cls}">${n}</span> <small>${word}</small></span></span>
       ${luc('chevron-right', 'py-entry-arrow')}</button>`;
@@ -30112,12 +30116,18 @@ function pyrItemsGoHtml(b){
     ${entry('finhist', 'history', 'История штрафов', 'Штрафы и удержания', hist, hist ? '' : 'none', pluralize(hist, 'запись', 'записи', 'записей'))}
   </div>`;
 }
+// Со страницы удержаний на подстраницу — и стрелка назад на удержания. Прямой
+// переход (чек-лист, кнопка бота) оставляет FB.subFrom пустым: стрелка тогда
+// ведёт одним шагом туда, откуда пришли, — в чек-лист (CKL_RETURN) или наружу
+// (владелец, 30 ноя 2026: «один шаг вперёд — один и назад. Один, а не два»).
+function pyrSubGo(id){ FB.subFrom = 'finitems'; accOpen(id); }
+function pyrSubBack(){ ACC_BACK = FB.subFrom === 'finitems' ? () => accOpen('finitems') : null; }
 // ── Страница «Штрафы, требующие решения» ─────────────────────────────────
-// Без полосы месяца: решения не месячные. Стрелка назад — на «Штрафы / авансы /
-// долги». Книга обновилась (решение, фон) — список заново, набранную сумму под
-// пальцем не трогаем (force — после решения перерисовать всё равно).
+// Без полосы месяца: решения не месячные. Стрелка назад — pyrSubBack. Книга
+// обновилась (решение, фон) — список заново, набранную сумму под пальцем не
+// трогаем (force — после решения перерисовать всё равно).
 async function accFinPend(){
-  ACC_BACK = () => accOpen('finitems');
+  pyrSubBack();
   pyrOpen('pending', 'Штрафы, требующие решения', '');
   FB.itemWho = null; FB.pen = null;
   const m = FB.month, gone = () => FB.month !== m || ACC_VIEW !== 'finpend' || !document.getElementById('ambar-payroll');
@@ -30136,10 +30146,10 @@ function pyrPendRender(b, force){
   if(!typing) pd.outerHTML = fbPendHtml(b);
 }
 // ── Страница «История штрафов» ────────────────────────────────────────────
-// С полосой месяца — история из книги месяца. Стрелка назад — на «Штрафы /
-// авансы / долги»; из пересмотра штрафа — обратно сюда (FB.penFrom).
+// С полосой месяца — история из книги месяца. Стрелка назад — pyrSubBack; из
+// пересмотра штрафа — обратно сюда (FB.penFrom).
 async function accFinHist(){
-  ACC_BACK = () => accOpen('finitems');
+  pyrSubBack();
   pyrOpen('history', 'История штрафов', '');
   FB.itemWho = null; FB.pen = null;
   const m = FB.month, gone = () => FB.month !== m || ACC_VIEW !== 'finhist' || !document.getElementById('ambar-payroll');
@@ -31477,7 +31487,7 @@ function accClose(){
 // чек-лист (CKL_RETURN) остаётся за отчётом ревизии, который там лежит.
 function _accClose(keepCkl){
   ACC_BACK = null; NM_BACK = null; NM_WANT = null;
-  FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = '';   // стрелки «назад» в список зарплат, в «Сейф» и на вкладку из РП− — только пока раздел открыт
+  FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = '';   // стрелки «назад» в список зарплат, в «Сейф» и на вкладку из РП− — только пока раздел открыт
   SFY.view = 'home'; SFY.pos = {home: 0, days: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
   document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe');
   if(!keepCkl) CKL_RETURN = false;

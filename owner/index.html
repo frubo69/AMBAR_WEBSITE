@@ -6095,8 +6095,10 @@ button.path:active{transform:scale(.995)}
 .fb-rpout .fb-fgrid{flex:1 1 auto;grid-auto-rows:minmax(84px,1fr);align-content:stretch}
 .fb-rpout .fb-fchip{min-height:0;justify-content:center}
 /* «История» на странице «РП−» — широкая кнопка внизу под карточкой, в языке её плиток
-   (сплошная заливка карточки, золотая рамка), а не пилюля в шапке (владелец, 1 дек 2026). */
-.fb-rpout .fb-hist-entry{flex:none;display:flex;align-items:center;gap:12px;width:100%;min-height:58px;margin:0 0 6px;padding:0 18px;border:1px solid rgba(201,169,110,.28);border-radius:16px;background:var(--card2);color:var(--text);font-family:inherit;font-size:14px;line-height:20px;font-weight:700;letter-spacing:-.01em;text-align:left;cursor:pointer}
+   (сплошная заливка карточки, золотая рамка), а не пилюля в шапке (владелец, 1 дек 2026).
+   Карточка в .fb-rpout без нижнего поля, поэтому зазор до кнопки — её верхнее поле 12 px
+   (без него кнопка упиралась в карточку: «кнопка накладывается, не видишь, что ли»). */
+.fb-rpout .fb-hist-entry{flex:none;display:flex;align-items:center;gap:12px;width:100%;min-height:58px;margin:12px 0 6px;padding:0 18px;border:1px solid rgba(201,169,110,.28);border-radius:16px;background:var(--card2);color:var(--text);font-family:inherit;font-size:14px;line-height:20px;font-weight:700;letter-spacing:-.01em;text-align:left;cursor:pointer}
 .fb-rpout .fb-hist-entry>svg.lucide{width:18px;height:18px;flex:0 0 auto;color:var(--gold2)}
 .fb-rpout .fb-hist-entry>svg.lucide:last-child{width:16px;height:16px;margin-left:auto;color:var(--sub)}
 /* Плитки разделов тянутся по высоте карточки: на большом экране крупнее, на

@@ -2860,10 +2860,9 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 #ambar-cash-day .cd-date strong{font-size:17px;line-height:23px;font-weight:600}
 #ambar-cash-day .cd-date span{font-size:11px;line-height:16px;color:var(--cd-muted)}
 #ambar-cash-day .cd-native-date{position:absolute;width:1px;height:1px;opacity:0;right:20px;bottom:10px;padding:0;border:0;pointer-events:none}
-#ambar-cash-day .cd-local-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));position:relative;padding:8px 12px;background:#0d0a13;border-bottom:1px solid #352b3e;flex:none}
-#ambar-cash-day .cd-local-nav::before{content:"";position:absolute;left:calc(12.5% + 9px);right:calc(12.5% + 9px);top:21px;height:1px;background:#3d3244;pointer-events:none}
+#ambar-cash-day .cd-local-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:relative;padding:8px 12px;background:#0d0a13;border-bottom:1px solid #352b3e;flex:none}
+#ambar-cash-day .cd-local-nav::before{content:"";position:absolute;left:calc(16.667% + 8px);right:calc(16.667% + 8px);top:21px;height:1px;background:#3d3244;pointer-events:none}
 #ambar-cash-day .cd-local-nav button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;position:relative;min-height:50px;min-width:0;text-align:center;font-size:11px;line-height:17px;color:#a99bb5}
-#ambar-cash-day .cd-step-short{display:none}
 #ambar-cash-day .cd-nav-number{display:grid;place-items:center;width:27px;height:27px;flex:none;border:1px solid #514158;border-radius:50%;background:#16111f;color:#b7a7c4;font:500 13px/18px "Space Grotesk",sans-serif}
 #ambar-cash-day .cd-local-nav button[aria-current="step"]{color:var(--cd-gold)}
 #ambar-cash-day .cd-local-nav button[aria-current="step"] .cd-nav-number{background:var(--cd-gold);border-color:var(--cd-gold);color:#241b0d}
@@ -2878,43 +2877,16 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 #ambar-cash-day .cd-step-heading{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 #ambar-cash-day .cd-step-heading p{font-size:11px;line-height:17px;color:var(--cd-muted)}
 #ambar-cash-day .cd-panel-head>svg{color:#b39c79}
-#ambar-cash-day .cd-revenue-calculation{display:flex;flex-direction:column;flex:1;padding:10px 14px 0}
-#ambar-cash-day .cd-arithmetic-group{display:flex;flex-direction:column;flex:1;padding:8px 10px 2px;border:1px solid #403447;border-radius:12px;background:#1e1826}
-#ambar-cash-day .cd-arithmetic-row{display:grid;grid-template-columns:14px minmax(0,1fr) max-content 25px;align-items:center;column-gap:8px}
-#ambar-cash-day .cd-row-label{font-size:12px;line-height:18px;color:#d2c9d8;min-width:0}
-#ambar-cash-day .cd-arithmetic-row strong{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-#ambar-cash-day .cd-calc-unit{font-size:11px;line-height:17px;color:var(--cd-muted)}
-#ambar-cash-day .cd-operator{font:400 20px/24px "Space Grotesk",sans-serif;text-align:center}
-#ambar-cash-day .cd-cash-start{padding:2px 0 10px}
-#ambar-cash-day .cd-cash-start strong{font:500 27px/34px "Space Grotesk",sans-serif;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
 #ambar-cash-day .cd-app strong small{font:400 11px/17px Manrope,sans-serif;color:var(--cd-muted);letter-spacing:0}
-#ambar-cash-day .cd-deductions{display:grid;grid-auto-rows:minmax(34px,1fr);flex:1;padding:4px 0;border-top:1px solid #352d3e}
-#ambar-cash-day .cd-deductions>.cd-arithmetic-row{min-height:34px;padding:5px 0}
-#ambar-cash-day .cd-deductions .cd-row-label{color:#c7adb8}
-#ambar-cash-day .cd-deductions .cd-operator{color:#d69ca5}
-#ambar-cash-day .cd-deductions strong{font:500 19px/24px "Space Grotesk",sans-serif;letter-spacing:-.025em;color:#e0a1ab;white-space:nowrap;font-variant-numeric:tabular-nums}
-#ambar-cash-day .cd-deductions .cd-zero-line :is(strong,.cd-operator,.cd-row-label){color:#a498ae}
-#ambar-cash-day .cd-deductions .cd-zero-line strong{font-size:17px}
-#ambar-cash-day .cd-net{padding:10px 11px;border:0;background:transparent}
-#ambar-cash-day .cd-net .cd-row-label{color:#c4b5c3}
-#ambar-cash-day .cd-net .cd-operator{color:var(--cd-gold)}
-#ambar-cash-day .cd-net strong{font:500 30px/37px "Space Grotesk",sans-serif;letter-spacing:-.045em;font-variant-numeric:tabular-nums;color:var(--cd-gold)}
 #ambar-cash-day .cd-collection-link{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:9px 14px;border-top:1px solid #342a3e;border-bottom:1px solid #342a3e;background:#1b1624;font-size:12px;line-height:18px}
 #ambar-cash-day .cd-collection-link>span{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
 #ambar-cash-day .cd-collection-link>span>svg{color:#9db6a6}
 #ambar-cash-day .cd-collection-link>strong{font-size:12px;font-weight:500;color:#abc0b3;white-space:nowrap}
 #ambar-cash-day .cd-collection-link>svg.lucide{width:13px!important;height:13px!important;color:#9d8ba8}
-#ambar-cash-day .cd-actual{display:grid;grid-template-columns:minmax(0,1fr) 155px;gap:6px 10px;align-items:center;padding:10px 14px}
-#ambar-cash-day .cd-actual>label{font-size:12px;line-height:18px;font-weight:600}
-#ambar-cash-day .cd-actual>p{grid-column:1/-1;font-size:11px;line-height:17px;color:var(--cd-muted)}
 #ambar-cash-day .cd-input-unit{display:flex;align-items:center;gap:5px;min-width:0;border:1px solid #4c3c55;border-radius:10px;background:#21192b;padding:0 10px;min-height:44px}
 #ambar-cash-day .cd-input-unit input{appearance:textfield;min-width:0;width:100%;border:0;border-radius:0;background:transparent;padding:9px 0;font:500 18px/24px "Space Grotesk",sans-serif;text-align:right;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
 #ambar-cash-day .cd-input-unit input::placeholder{color:#9d8bab;opacity:1}
 #ambar-cash-day .cd-input-unit>span{font-size:11px;line-height:15px;color:#b4a6c1;flex:none}
-#ambar-cash-day .cd-difference{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:2px;font-size:11px;line-height:17px}
-#ambar-cash-day .cd-difference>span{color:var(--cd-muted)}
-#ambar-cash-day .cd-difference strong{font:500 15px/20px "Space Grotesk",sans-serif;color:var(--cd-red)}
-#ambar-cash-day .cd-difference.is-equal strong{color:var(--cd-green)}
 #ambar-cash-day .cd-status{padding:4px 7px;border-radius:7px;background:#332938;color:#d5bc8d;font-size:11px;line-height:16px;white-space:nowrap}
 #ambar-cash-day .cd-status.is-confirmed{background:#25312b;color:#a8c1af}
 #ambar-cash-day .cd-allocation-base{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px 0}
@@ -2922,6 +2894,7 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 #ambar-cash-day .cd-allocation-base>div>span{font-size:11px;line-height:16px;color:var(--cd-muted)}
 #ambar-cash-day .cd-allocation-base strong{font:500 25px/31px "Space Grotesk",sans-serif;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 #ambar-cash-day .cd-allocation-base>span{text-align:right}
+#ambar-cash-day .cd-base-notes{flex:none;margin-top:10px}
 #ambar-cash-day .cd-chart-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:1;gap:14px;align-items:center;padding:8px 15px 13px}
 #ambar-cash-day .cd-donut{position:relative;min-width:0;min-height:180px;display:grid;place-items:center}
 #ambar-cash-day .cd-donut-svg{display:block;width:100%;max-width:180px;height:auto;overflow:visible}
@@ -3055,14 +3028,9 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
   #ambar-cash-day .cd-header h1{font-size:21px}
   #ambar-cash-day .cd-date-zone{margin-inline:10px}
   #ambar-cash-day .cd-datebar{gap:0}
-  #ambar-cash-day .cd-step-full{display:none}
-  #ambar-cash-day .cd-step-short{display:block}
   #ambar-cash-day .cd-page{padding-inline:10px}
   #ambar-cash-day .cd-panel-head{padding-inline:12px}
   #ambar-cash-day .cd-panel-head h2{font-size:17px}
-  #ambar-cash-day .cd-revenue-calculation{padding-inline:12px}
-  #ambar-cash-day .cd-cash-start strong{font-size:23px}
-  #ambar-cash-day .cd-actual{grid-template-columns:minmax(0,1fr) 137px;padding-inline:12px}
   #ambar-cash-day .cd-field-row{grid-template-columns:minmax(0,1fr) 137px}
   #ambar-cash-day .cd-chart-grid{gap:9px;padding-inline:10px}
   #ambar-cash-day .cd-legend dd{font-size:21px;line-height:27px}
@@ -3079,10 +3047,6 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 #ambar-cash-day .cd-app[data-compact="true"] .cd-local-nav button{min-height:47px;gap:3px}
 #ambar-cash-day .cd-app[data-compact="true"] .cd-panel-head{min-height:52px;padding-block:9px}
 #ambar-cash-day .cd-app[data-compact="true"] .cd-page{padding-top:6px;padding-bottom:8px}
-#ambar-cash-day .cd-app[data-compact="true"] .cd-deductions>.cd-arithmetic-row{min-height:32px;padding-block:4px}
-#ambar-cash-day .cd-app[data-compact="true"] .cd-deductions{grid-auto-rows:minmax(32px,1fr)}
-#ambar-cash-day .cd-app[data-compact="true"] .cd-net{padding-block:8px}
-#ambar-cash-day .cd-app[data-compact="true"] .cd-actual{padding-block:9px}
 #ambar-cash-day .cd-app[data-compact="true"] .cd-chart-grid{padding-block:4px 8px}
 #ambar-cash-day .cd-app[data-compact="true"] .cd-safe-context{padding-block:7px 2px}
 #ambar-cash-day .cd-app[data-compact="true"] .cd-safe-rows>div{min-height:61px;padding-block:8px}
@@ -25777,10 +25741,10 @@ async function fbEntryDel(id){
 // ── Экран «Касса дня» ─────────────────────────────────────────────────────
 // ── «Касса дня» в новом виде (22–23 ноя 2026, пакет ChatGPT AMBAR-CASH-DAY,
 // финальный визуал 23 ноя): страница #ambar-cash-day в середине раздела
-// (#accOv.cdy, как отчёт ДДС). Четыре ОТДЕЛЬНЫХ экрана одной высоты —
-// 1 Выручка → 2 Распределение → 3 Оплата → 4 Итог: в разметке все четыре,
-// виден один; переключают рейка шагов и нижняя навигация «Назад / Далее»
-// (на первом шаге одна «Далее · Распределение», на последнем — возврат туда,
+// (#accOv.cdy, как отчёт ДДС). Три ОТДЕЛЬНЫХ экрана одной высоты —
+// 1 Распределение → 2 Оплата → 3 Итог (шаг «Выручка» со сверкой убран 30 ноя
+// 2026): в разметке все три, виден один; переключают рейка шагов и нижняя
+// навигация «Назад / Далее» (на первом шаге одна «Далее · Оплата Барракуде», на последнем — возврат туда,
 // откуда пришли). Полоса дня — прежняя (accDayGo/bindDayBars/openDate).
 // Открытое распределение заменяет диаграмму полями, открытая оплата — обзор
 // полями, внутри оплаты подэкран источников заменяет суммы. Переход, раскрытие
@@ -25792,19 +25756,25 @@ async function fbEntryDel(id){
 // замороженные суммы подтверждённого дня, долг, стопки сейфа после дня и их
 // начало (fbDdcStart) — из книги (finance_routes.build); круг рисуется по
 // готовым долям Барракуда / РП наличными / ЧП, крипта в круг не входит.
-const CDY = {step: 'revenue', from: '', alloc: false, pay: false, srcView: false, canSrc: false, split: false,
+const CDY = {step: 'allocation', from: '', alloc: false, pay: false, srcView: false, canSrc: false, split: false,
              fundDebt: false, otherBases: false, trOpen: false, ro: null};
-const CDY_STEPS = ['revenue', 'allocation', 'supplier', 'safe'];
-const CDY_T = {revenue: 'Выручка', allocation: 'Распределение', supplier: 'Оплата Барракуде', safe: 'Остатки в сейфе'};
+// Шага «Проверить выручку» (наличные − вычеты = выручка по приложению, поле
+// «Собрал по факту», разница) нет с 30 ноя 2026 (владелец: «в распределении
+// 4 шага — нам сверка, которая 1 шаг, не нужна»): страница начинается с
+// распределения; «Расходы ждут решения» и «Получил по районам» — под его
+// основанием. Основание дня сервер считает как и раньше (handed_fact / сверка
+// смены / по приложению), откуда оно — подпись над числом.
+const CDY_STEPS = ['allocation', 'supplier', 'safe'];
+const CDY_T = {allocation: 'Распределение', supplier: 'Оплата Барракуде', safe: 'Остатки в сейфе'};
 async function accFinDay(){
   _setText('accTitle', 'Касса дня');
   _setText('accSub', accDayWord());
-  Object.assign(CDY, {step: 'revenue', alloc: false, pay: false, srcView: false, trOpen: false});
+  Object.assign(CDY, {step: 'allocation', alloc: false, pay: false, srcView: false, trOpen: false});
   if(CDY.ro){ try{ CDY.ro.disconnect(); }catch(e){} CDY.ro = null; }
   document.getElementById('accMid').innerHTML = cdyShell();
   document.getElementById('accOv').classList.add('cdy');
   cdyBind();
-  cdySetStep('revenue');
+  cdySetStep('allocation');
   requestAnimationFrame(bindDayBars);        // жест по полосе дня — тот же daySwipe
   await fbDayReload();
 }
@@ -25838,13 +25808,12 @@ async function fbDayReload(){
   }
   cdyPaint(d);
 }
-// Оболочка страницы: своя шапка, полоса дня в рамке, рейка четырёх шагов, одна
+// Оболочка страницы: своя шапка, полоса дня в рамке, рейка трёх шагов, одна
 // прокрутка .cd-scroll и нижняя навигация шагов. Высота — вся доступная область
 // раздела, на каждом шаге одинаковая; растягиваются рабочие зоны внутри карточки.
 function cdyShell(){
-  const nav = [['revenue', '1', '<span>Выручка</span>'],
-    ['allocation', '2', '<span class="cd-step-full">Распределение</span><span class="cd-step-short" aria-hidden="true">Раскладка</span>'],
-    ['supplier', '3', '<span>Оплата</span>'], ['safe', '4', '<span>Итог</span>']]
+  const nav = [['allocation', '1', '<span>Распределение</span>'],
+    ['supplier', '2', '<span>Оплата</span>'], ['safe', '3', '<span>Итог</span>']]
     .map(([k, n, t]) => `<button type="button" data-section="${k}" aria-controls="cd-${k}"><span class="cd-nav-number">${n}</span>${t}</button>`).join('');
   return `<div id="ambar-cash-day" lang="ru"><div class="cd-stage"><div class="cd-app" aria-label="Касса дня">
     <header class="cd-header"><button type="button" class="cd-icon-button" aria-label="Назад" onclick="accBack()">${luc('chevron-left')}</button><h1>Касса дня</h1></header>
@@ -25861,7 +25830,7 @@ function cdyShell(){
     <main class="cd-scroll" id="cdScroll"><div class="cd-page" id="finDayBody">${cdyBodyHtml(null, true)}</div></main>
     <nav class="cd-page-nav is-first" id="cdPageNav" aria-label="Переход между шагами">
       <button type="button" id="cdPageBack" class="cd-page-back" hidden>${luc('chevron-left')}<span id="cdBackLabel">Назад</span></button>
-      <button type="button" id="cdPageNext" class="cd-page-forward" data-section="allocation"><span><small id="cdNextEyebrow">Далее ·</small><strong id="cdNextLabel">Распределение</strong></span>${luc('arrow-right')}</button>
+      <button type="button" id="cdPageNext" class="cd-page-forward" data-section="supplier"><span><small id="cdNextEyebrow">Далее ·</small><strong id="cdNextLabel">Оплата Барракуде</strong></span>${luc('arrow-right')}</button>
     </nav>
     <span id="cdPageAnnouncement" class="cd-sr-only" role="status" aria-live="polite"></span>
   </div></div></div>`;
@@ -25941,7 +25910,7 @@ function cdySetStep(key){
     next.setAttribute('aria-label', last ? cdyBackTitle() : 'Далее: ' + CDY_T[CDY_STEPS[i + 1]]);
   }
   const sc = document.getElementById('cdScroll'); if(sc) sc.scrollTop = 0;
-  _setText('cdPageAnnouncement', `Шаг ${i + 1} из 4. ${CDY_T[key]}`);
+  _setText('cdPageAnnouncement', `Шаг ${i + 1} из ${CDY_STEPS.length}. ${CDY_T[key]}`);
 }
 // Куда ведёт последняя кнопка — туда, откуда пришли (стрелка «назад» — ровно на
 // шаг): из «Сейфа» — в сейф, с карточки финансов — просто назад.
@@ -25979,39 +25948,23 @@ function cdyIn(id, field, d, o){
       value="${fbInFmt(val, o.dec)}"${d ? ` data-day="${d.day}"` : ' disabled'} data-was="${empty ? '' : val}"${o.dec ? ' data-dec="1"' : ''}${o.desc ? ` aria-describedby="${o.desc}"` : ''}
       onfocus="this.select()" onkeydown="if(event.key==='Enter'){this.blur()}" onblur="fbSave(this)"><span>AED</span></div>`;
 }
-// Тело дня: четыре панели одной разметкой на все состояния — числа и условные
+// Тело дня: три панели одной разметкой на все состояния — числа и условные
 // строки расставляет cdySync, поэтому пока книга едет, панели стоят на месте с
 // прочерками, а не пропадают. Какая панель видна, решает cdySetStep.
 function cdyBodyHtml(d, loading){
   if(!d && !loading) return `<div class="cd-unavailable" id="cdUnavailable">${luc('calendar-days')}<h2>За этот день ничего нет</h2></div>`;
-  const ded = (id, t) => `<div class="cd-arithmetic-row" id="${id}" hidden><span class="cd-operator" aria-label="Минус">−</span><span class="cd-row-label">${t}</span><strong></strong><span aria-hidden="true"></span></div>`;
   const arc = (id, cls) => `<circle id="${id}" class="cd-arc ${cls}" cx="90" cy="90" r="72.24" pathLength="100" stroke-dasharray="0 100" stroke-dashoffset="0" visibility="hidden"><title></title></circle>`;
   const srcBtn = (code, t) => `<button type="button" data-source="${code}" aria-pressed="false">${t}</button>`;
   const dis = d ? '' : ' disabled';
   return `
   <div class="cd-state-note" id="cdDayNote" role="status" hidden></div>
-  <section id="cd-revenue" class="cd-panel" data-current="true" aria-labelledby="cdRevenueTitle">
-    <div class="cd-panel-head"><span class="cd-step-number" aria-label="Шаг 1 из 4">1</span><div class="cd-step-heading"><h2 id="cdRevenueTitle">Проверить выручку</h2></div></div>
-    <div class="cd-revenue-calculation">
-      <div class="cd-arithmetic-group" role="group" aria-label="Наличные за день и вычеты">
-        <div class="cd-cash-start cd-arithmetic-row"><span aria-hidden="true"></span><span class="cd-row-label">Наличными за день</span><strong id="cdCash">—</strong><span class="cd-calc-unit">AED</span></div>
-        <div class="cd-deductions" aria-label="Вычеты из наличных">
-          ${ded('cdDedTips', 'Чай водителям')}${ded('cdDedTea', 'Чай операторам')}${ded('cdDedSpend', 'Расходы водителей')}${ded('cdDedKept', 'Зарплата из выручки')}
-        </div>
-      </div>
-      <div class="cd-net cd-arithmetic-row"><span class="cd-operator" aria-label="Равно">=</span><span class="cd-row-label">Выручка по приложению</span><strong id="cdHanded">—</strong><span class="cd-calc-unit">AED</span></div>
-    </div>
-    <div class="cd-state-note is-warning" id="cdPendingNote" hidden><span>Расходы ждут решения</span> <strong id="cdPendingAmt"></strong></div>
-    <button type="button" class="cd-collection-link" id="cdCollection" onclick="fbToCash()" hidden><span id="cdCollectionLbl"></span><strong id="cdCollectionN"></strong>${luc('chevron-right')}</button>
-    <div class="cd-actual">
-      <label for="cdActual">Собрал по факту</label>${cdyIn('cdActual', 'handed_fact', d, {ph: d ? fbFmt(d.handed) : '0', desc: 'cdActualHint'})}
-      <p id="cdActualHint" hidden></p>
-      <div class="cd-difference" id="cdDifference" hidden><span>Разница с приложением</span><strong id="cdDifferenceValue"></strong></div>
-    </div>
-  </section>
-  <section id="cd-allocation" class="cd-panel" aria-labelledby="cdAllocationTitle" hidden>
-    <div class="cd-panel-head"><span class="cd-step-number" aria-label="Шаг 2 из 4">2</span><div class="cd-step-heading"><h2 id="cdAllocationTitle">Распределение</h2></div></div>
+  <section id="cd-allocation" class="cd-panel" data-current="true" aria-labelledby="cdAllocationTitle">
+    <div class="cd-panel-head"><span class="cd-step-number" aria-label="Шаг 1 из 3">1</span><div class="cd-step-heading"><h2 id="cdAllocationTitle">Распределение</h2></div></div>
     <div class="cd-allocation-base"><div><span id="cdBaseSource">По приложению</span><strong id="cdAllocationBase">— <small>AED</small></strong></div><span class="cd-status" id="cdAllocationStatus" hidden></span></div>
+    <div class="cd-base-notes" id="cdBaseNotes" hidden>
+      <div class="cd-state-note is-warning" id="cdPendingNote" hidden><span>Расходы ждут решения</span> <strong id="cdPendingAmt"></strong></div>
+      <button type="button" class="cd-collection-link" id="cdCollection" onclick="fbToCash()" hidden><span id="cdCollectionLbl"></span><strong id="cdCollectionN"></strong>${luc('chevron-right')}</button>
+    </div>
     <div class="cd-chart-grid" id="cdChartView">
       <section id="cdAllocationChart" class="cd-donut" aria-label="Распределение наличной выручки">
         <svg class="cd-donut-svg" viewBox="0 0 180 180" role="img" aria-labelledby="cdDonutTitle cdDonutDescription"><title id="cdDonutTitle">Распределение наличных</title><desc id="cdDonutDescription"></desc>
@@ -26043,7 +25996,7 @@ function cdyBodyHtml(d, loading){
     <div class="cd-confirm-zone" id="cdConfirmZone" hidden><button type="button" id="cdConfirm" class="cd-primary" data-d="" onclick="fbDayOk(this.dataset.d)">Подтвердить распределение${luc('check')}</button><div class="cd-wait" id="cdWait" hidden>${luc('lock-keyhole')}<span>Ждём выручку · <span id="cdWaitCodes"></span></span></div></div>
   </section>
   <section id="cd-supplier" class="cd-panel" aria-labelledby="cdSupplierTitle" hidden>
-    <div class="cd-panel-head"><span class="cd-step-number" aria-label="Шаг 3 из 4">3</span><div class="cd-step-heading"><h2 id="cdSupplierTitle">Оплата Барракуде</h2></div></div>
+    <div class="cd-panel-head"><span class="cd-step-number" aria-label="Шаг 2 из 3">2</span><div class="cd-step-heading"><h2 id="cdSupplierTitle">Оплата Барракуде</h2></div></div>
     <div class="cd-supplier-totals" id="cdSupplierView"><div><span>Заказ по приложению</span><strong id="cdOrdered">— <small>AED</small></strong></div><div><span>Оплачено за день</span><strong id="cdPaymentReadout">— <small>AED</small></strong></div></div>
     <div id="cdOtherBases" class="cd-inline-note" hidden><span>Другие базы · заказали</span><strong></strong></div>
     <details id="cdEditPayment" class="cd-payment-edit"><summary id="cdPaymentSummary" aria-controls="cdPaymentFields" aria-expanded="false">${luc('banknote')}<span id="cdPaymentEditLabel">Внести счёт или оплату</span>${luc('chevron-down', 'cd-chevron')}</summary></details>
@@ -26066,7 +26019,7 @@ function cdyBodyHtml(d, loading){
     <div id="cdFundDebt" class="cd-inline-note" hidden><span>Взято из РП · ещё не вернулось</span><strong></strong></div>
   </section>
   <section id="cd-safe" class="cd-panel" aria-labelledby="cdSafeTitle" hidden>
-    <div class="cd-panel-head"><span class="cd-step-number" aria-label="Шаг 4 из 4">4</span><div class="cd-step-heading"><h2 id="cdSafeTitle">Остатки в сейфе</h2></div>${luc('vault')}</div>
+    <div class="cd-panel-head"><span class="cd-step-number" aria-label="Шаг 3 из 3">3</span><div class="cd-step-heading"><h2 id="cdSafeTitle">Остатки в сейфе</h2></div>${luc('vault')}</div>
     <p id="cdSafeDeltaContext" class="cd-safe-context">Изменение за день</p>
     <dl class="cd-safe-rows">
       <div><dt><span class="cd-dot cd-dot-barra"></span><span class="cd-safe-label">Барракуда<small id="cdDeltaBarra" class="cd-safe-delta is-unknown">—</small></span></dt><dd><span id="cdSafeBarra">—</span></dd></div>
@@ -26115,31 +26068,19 @@ function cdySync(d){
   const m = d.manual || {}, coll = n(d.collected), crAmt = n(d.collected_cr), np = n(d.np_plus);
   // состояние дня над панелью — одним фактом, виден на любом шаге
   const note = $('cdDayNote'); if(note){ note.hidden = live; note.textContent = d.before ? 'До начала учёта' : d.future ? 'Будущий учётный день' : ''; }
-  // 1. выручка: наличные − чай − расходы водителей наличными − зарплата из наличных;
-  // чай водителям и расходы стоят всегда (ноль — тихой строкой), остальное — когда есть
-  money('cdCash', d.cash, {bare: true});
-  const ded = (id, v, always) => { const el = $(id); if(!el) return; const on = n(v) > 0; el.hidden = !(on || always);
-    el.classList.toggle('cd-zero-line', !on); el.querySelector('strong').textContent = on ? fbFmt(v) : '0'; };
-  ded('cdDedTips', d.tips_cash, true); ded('cdDedTea', d.tea); ded('cdDedSpend', d.spend_cash ?? d.spend, true); ded('cdDedKept', d.kept);
-  money('cdHanded', d.handed, {bare: true});
-  if(show('cdPendingNote', n(d.spend_pending) > 0)) text('cdPendingAmt', fbFmt(d.spend_pending) + ' AED');
-  if(show('cdCollection', n(d.cash_need) > 0)){
+  // 1. под основанием распределения — расходы, ждущие решения (в выручку не
+  // вычтены), и «Получил по районам» (были на шаге «Проверить выручку»)
+  const pendOn = show('cdPendingNote', n(d.spend_pending) > 0);
+  if(pendOn) text('cdPendingAmt', fbFmt(d.spend_pending) + ' AED');
+  const collOn = show('cdCollection', n(d.cash_need) > 0);
+  if(collOn){
     const full = n(d.cash_got) >= n(d.cash_need);
     html('cdCollectionLbl', `${luc(full ? 'circle-check' : 'clock-3')}Получил по районам`);
     text('cdCollectionN', `${fbFmt(d.cash_got)} из ${fbFmt(d.cash_need)}`);
     $('cdCollection').classList.toggle('is-partial', !full);
   }
-  ph('cdActual', fbFmt(d.handed));
+  show('cdBaseNotes', pendOn || collOn);
   const manualFact = d.handed_src === 'manual', recon = d.handed_src === 'recon';
-  // под полем — только откуда факт, если он со сверки
-  const hint = $('cdActualHint');
-  if(hint){ hint.hidden = !recon || !live; hint.textContent = recon ? `По сверке · ${fbFmt(d.handed_fact)} AED` : ''; }
-  // в книге gap = приложение − факт; тут знак от факта: собрал больше — плюс
-  if(show('cdDifference', own(d.handed_fact))){
-    const g = -n(d.gap) || 0;
-    text('cdDifferenceValue', (g > 0 ? '+' : '') + fbFmt(g) + ' AED');
-    $('cdDifference').classList.toggle('is-equal', g === 0);
-  }
   // 2. распределение: основание, круг, предложения, состояние дня
   text('cdBaseSource', manualFact ? 'Собрал по факту' : recon ? 'По сверке' : 'По приложению');
   money('cdAllocationBase', d.base);

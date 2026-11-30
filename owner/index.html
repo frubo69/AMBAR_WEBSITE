@@ -9215,6 +9215,9 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
   background:linear-gradient(180deg,#161629 0%,#0F0F20 100%);
   border:1px solid rgba(201,169,110,.28)}
 .shl-card.done{opacity:.8}
+/* Район, который в эти сутки ещё не открывали: карточка на месте, но тише. */
+.shl-card.idle{opacity:.6}
+.shl-card.idle .shl-v b.cl{margin-top:0}
 .shl-h{display:flex;align-items:center;gap:13px;min-height:42px}
 .shl-code{flex:0 0 auto;width:42px;height:42px;border-radius:13px;display:grid;place-items:center;
   font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:700;letter-spacing:.3px;
@@ -44886,11 +44889,16 @@ async function accShifts(тихо){
 function shLogPaint(){
   const w = ACC_SH || {list: []};
   const d = (w.list || [])[0];
+  // Районы есть на экране с первой минуты суток (владелец, 30 ноя 2026:
+  // «районы появляются по мере открытия — так не должно быть»): у каждого
+  // своя карточка, «закрыт», пока не открыли. Сервер без списка районов —
+  // по-старому, только те, у кого были события.
+  const cards = shLogCards(d ? d.rows : [], w.districts);
   _setText('accSub', d ? `открыто ${d.opened} / закрыто ${d.closed}${
-      d.revenue ? ` · ${fmt(d.revenue)} AED` : ''}` : 'смен не было');
+      d.revenue ? ` · ${fmt(d.revenue)} AED` : ''}` : (DAY_OFFSET ? 'смен не было' : 'смены ещё не открыты'));
   const mid = document.getElementById('accMid');
-  mid.innerHTML = accDayBar('shDay') + (d
-    ? `<div class="shl-list">${shLogCards(d.rows).map(shLogCard).join('')}</div>`
+  mid.innerHTML = accDayBar('shDay') + (cards.length
+    ? `<div class="shl-list">${cards.map(shLogCard).join('')}</div>`
     : `<div class="scan-empty">${DAY_OFFSET ? 'В этот день смены не отмечали.'
         : 'Пока пусто.<br>Оператор открывает смену в своём приложении — здесь появится, кто и когда.'}</div>`);
 }
@@ -44898,9 +44906,14 @@ function shLogPaint(){
 // Открытие и закрытие — одна смена, и карточка одна: район, кто открыл и во
 // сколько, кто закрыл и с чем. Открыли и не закрыли — карточка «идёт».
 // Закрыли без записи об открытии (так бывало до журнала) — карточка тоже
-// есть, просто без бригады.
-function shLogCards(rows){
+// есть, просто без бригады. Район без событий за день — карточка «закрыт»:
+// сутки новые, и знать надо одно — что он ещё закрыт.
+function shLogCards(rows, districts){
   const by = {}, order = [];
+  (districts || []).forEach(x => {
+    const k = x.district || x.code; if(!k || by[k]) return;
+    by[k] = {code: x.code, name: x.name, district: x.district}; order.push(k);
+  });
   (rows || []).forEach(r => {
     const k = r.district || r.code;
     if(!by[k]){ by[k] = {code: r.code, name: r.name, district: r.district}; order.push(k); }
@@ -44926,14 +44939,18 @@ function shLogCard(c){
   const who = r => escS(r.by || r.operator || '—');
   // Итог смены (выручка, заказы, зависшие) здесь не пишем: сумма за день
   // стоит в заголовке дня, а карточка отвечает только «кто и когда».
-  const sub = o ? '' : 'открытие не отмечено';
+  const sub = o || !z ? '' : 'открытие не отмечено';
   // Слово и время белым; цвет несёт стрелка: вверх зелёная — открыта, вниз
   // красная — закрыта.
   const ARR = d => `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor"
     stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">${
     d === 'up' ? '<path d="M12 19V5M5 12l7-7 7 7"/>' : '<path d="M12 5v14M5 12l7 7 7-7"/>'}</svg>`;
-  const val = (o ? `<b class="op"><s class="up">${ARR('up')}</s>открыта в ${_hmDubai(o.at)}</b>` : '')
-            + (z ? `<b class="cl"><s class="dn">${ARR('dn')}</s>закрыта в ${_hmDubai(z.at)}</b>` : '');
+  // Ещё не открыли — одно слово «закрыт» без времени: сутки новые, и был ли
+  // он вчера открыт, здесь ни при чём. Открыли — «открыт в …», закрыли —
+  // под ним «закрыт в …»: порядок всегда открыт → закрыт (владелец, 30 ноя 2026).
+  const val = !o && !z ? `<b class="cl"><s class="dn">${ARR('dn')}</s>закрыт</b>`
+            : (o ? `<b class="op"><s class="up">${ARR('up')}</s>открыт в ${_hmDubai(o.at)}</b>` : '')
+            + (z ? `<b class="cl"><s class="dn">${ARR('dn')}</s>закрыт в ${_hmDubai(z.at)}</b>` : '');
   const crew = o ? (o.crew || []) : [];
   const ICO_WHO = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" '
     + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
@@ -44963,7 +44980,7 @@ function shLogCard(c){
           onclick="shDrvInfo('${escS(key).replace(/'/g, '&#39;')}')">${escS(x.name)}</button>`;
       }).join('')
     : (o ? '<span class="shl-none">водители не назначены</span>' : '');
-  return `<div class="shl-card ${z ? 'done' : 'live'}">
+  return `<div class="shl-card ${!o && !z ? 'idle' : z ? 'done' : 'live'}">
     <div class="shl-h">
       <span class="shl-code">${escS(c.code || '—')}</span>
       <span class="shl-b"><b>${escS(name)}</b>${sub ? `<i>${sub}</i>` : ''}</span>

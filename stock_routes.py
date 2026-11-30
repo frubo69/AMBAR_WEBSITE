@@ -4724,8 +4724,13 @@ async def handle_shift_log(request):
                  "opened": sum(1 for x in rs if x["kind"] == "open"),
                  "closed": sum(1 for x in rs if x["kind"] == "close")}
                 for k, rs in sorted(by_day.items(), reverse=True)]
+    # Все районы по порядку: на экране смен у каждого своя карточка с первой
+    # минуты суток — «закрыт», пока не открыли (владелец, 30 ноя 2026:
+    # «районы появляются по мере открытия — так не должно быть»).
+    districts = [{"district": o, "code": OFFICE_CODES.get(o, ""), "name": OFFICE_NAMES.get(o, o)}
+                 for o in OFFICE_IDS]
     return web.json_response({"days": days, "from": d0, "to": today,
-                              "list": days_out}, headers=CORS_HEADERS)
+                              "list": days_out, "districts": districts}, headers=CORS_HEADERS)
 
 
 # ── Списания ────────────────────────────────────────────────────────────────

@@ -3707,20 +3707,6 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-finance-hub .fh-app .fh-tiles .fh-tile-arrow{position:absolute;right:12px;bottom:12px;width:12px!important;height:15px!important;color:var(--fh-muted)}
 #ambar-finance-hub .fh-tile-metric{padding-right:10px}
 #ambar-finance-hub .fh-tile-wide .fh-tile-metric{padding-right:0}
-/* Плитка «РП−» с историей (владелец, 30 ноя 2026: «панели финансов оставь в
-   покое расположение всего… просто там, где стрелка, проведи черту, не меняя
-   размеры и пропорции карточки, и сделай там историю»): сама плитка, шапка и
-   подпись — как у всех; поверх неё до черты — прозрачная кнопка на страницу
-   расходов, под чертой — полоса «История» со стрелкой на прежнем месте. Обе
-   кнопки абсолютные, высоту плитки не трогают. */
-#ambar-finance-hub .fh-tiles>.fh-tile-split{position:relative}
-#ambar-finance-hub .fh-app .fh-tiles .fh-tile-main{position:absolute;inset:0 0 36px 0;margin:0;padding:0;border:0;border-radius:16px 16px 0 0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#ambar-finance-hub .fh-app .fh-tiles .fh-tile-foot{position:absolute;left:14px;right:14px;bottom:0;height:36px;display:flex;align-items:center;margin:0;padding:0 24px 3px 0;border:0;border-top:1px solid #302a38;border-radius:0;background:none;color:#ece7e1;font:inherit;font-size:13px;line-height:17px;font-weight:600;letter-spacing:-.02em;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
-#ambar-finance-hub .fh-app .fh-tiles .fh-tile-foot>span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* стрелка — ровно там, где у остальных плиток: right 12 / bottom 12 от края плитки */
-#ambar-finance-hub .fh-app .fh-tiles .fh-foot-arrow{position:absolute;right:-2px;bottom:12px;width:12px!important;height:15px!important;color:var(--fh-muted)}
-#ambar-finance-hub .fh-app .fh-tiles .fh-tile-main:active{background:rgba(255,255,255,.04)}
-#ambar-finance-hub .fh-app .fh-tiles .fh-tile-foot:active{color:#fff}
 #ambar-finance-hub .fh-rates-page{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
 #ambar-finance-hub .fh-page-heading{display:flex;align-items:center;gap:10px;min-height:64px;padding:8px 12px;border-bottom:1px solid var(--fh-line)}
 #ambar-finance-hub .fh-page-heading>button{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--fh-line);border-radius:12px;background:var(--fh-panel);color:var(--fh-muted)}
@@ -3768,8 +3754,6 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
  #ambar-finance-hub .fh-tile-head{grid-template-columns:18px minmax(0,1fr);gap:6px}
  #ambar-finance-hub .fh-tile-title{font-size:12px;line-height:16px;letter-spacing:-.025em;overflow-wrap:normal}
  #ambar-finance-hub .fh-tiles>.fh-tile{padding:12px}
- #ambar-finance-hub .fh-app .fh-tiles .fh-tile-foot{left:12px;right:12px}
- #ambar-finance-hub .fh-app .fh-tiles .fh-foot-arrow{right:0}
  #ambar-finance-hub .fh-tile-head{min-height:34px}
  #ambar-finance-hub .fh-tiles>.fh-tile-wide{padding:12px;column-gap:10px}
  #ambar-finance-hub .fh-tile-wide .fh-tile-head{min-height:24px}
@@ -3797,9 +3781,6 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-tile-title{font-size:11.5px;line-height:15px}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-icon,#ambar-finance-hub .fh-app[data-density="compact"] .fh-icon>svg.lucide{width:16px!important;height:18px!important}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-tile-arrow{right:8px;bottom:8px}
-#ambar-finance-hub .fh-app[data-density="compact"] .fh-tiles .fh-tile-main{inset:0 0 28px 0}
-#ambar-finance-hub .fh-app[data-density="compact"] .fh-tiles .fh-tile-foot{left:10px;right:10px;height:28px;padding-bottom:3px;font-size:12px;line-height:16px}
-#ambar-finance-hub .fh-app[data-density="compact"] .fh-tiles .fh-foot-arrow{right:-2px;bottom:8px}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-tile-wide{column-gap:10px}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-tile-wide .fh-tile-head{min-height:20px}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-tile-wide .fh-tile-metric{gap:2px}
@@ -24926,17 +24907,15 @@ function fhTiles(b){
 // «РП−»: вход без числа (владелец: сумма этому входу не нужна) — ровно та же
 // страница выбора расхода, что открывает кнопка «РП−» на странице «РП» из сейфа
 // (fbRpOutPage через accFinRpOut), с тем же месяцем и теми же разделами.
-// Низ плитки (владелец, 30 ноя 2026: «там, где стрелка, проведи черту, не меняя
-// размеры и пропорции карточки, и сделай там историю») — под чертой полоса
-// «История» со стрелкой на прежнем месте: та же страница истории, что со
-// страницы «РП−», стрелка назад — на вкладку. Числа на плитке нет.
+// История расходов — только внутри «РП−» (пилюля в шапке страницы); полоса
+// «История» под чертой на плитке была 30 ноя 2026 (75fa7d7 → 578857a) и снята
+// по слову владельца: «кнопку верни как было, историю только внутри оставь».
 function fhRpTile(){
-  return `<div class="fh-tile fh-tile-split" data-tile="rp-minus">
+  return `<button type="button" class="fh-tile" data-tile="rp-minus" onclick="accOpen('finrpout')" aria-label="РП−. Расходы из РП — та же страница, что РП− в сейфе">
     <span class="fh-tile-head"><span class="fh-icon">${luc('banknote-arrow-down')}</span><span class="fh-tile-title">РП−</span></span>
     <span class="fh-tile-metric"><span class="fh-primary">Расходы<br>из РП</span></span>
-    <button type="button" class="fh-tile-main" onclick="accOpen('finrpout')" aria-label="РП−. Расходы из РП — та же страница, что РП− в сейфе"></button>
-    <button type="button" class="fh-tile-foot" onclick="accOpen('finrphist')" aria-label="История РП−"><span>История</span>${luc('chevron-right', 'fh-foot-arrow')}</button>
-  </div>`;
+    ${luc('chevron-right', 'fh-tile-arrow')}
+  </button>`;
 }
 // Широкая плитка «Сейф и кошелёк»: наличные сейфа (три стопки, без кошелька)
 // и рядом тихая зона кошелька — USDT и наши дирхамы по курсу клиента (fbWal);
@@ -25134,13 +25113,6 @@ async function accFinRpOut(){
   FB.rpOutFrom = 'hub';
   const b = await fbMonthScreen('РП−'); if(!b) return;
   fbRpOutPage();
-}
-// История РП− с низа плитки «РП−» на вкладке (владелец, 30 ноя 2026): та же
-// «История», что открывает пилюля в шапке «РП−»; стрелка назад — на вкладку,
-// ровно на шаг (ACC_BACK пустой — раздел закрывается).
-async function accFinRpHist(){
-  const b = await fbMonthScreen('История РП−'); if(!b) return;
-  fbHistOpen('', {kind: 'hub'});
 }
 // ── Страница «Курсы валют» ────────────────────────────────────────────────
 // За плиткой «Курсы валют» (пакет AMBAR-FINANCE-HUB, 26 ноя 2026): прежний
@@ -27136,7 +27108,6 @@ function fbHistOpen(line, from){
   ACC_BACK = back && back.kind === 'line'
     ? () => { fbLinePay(back.id, lw || undefined); if(lb) ACC_BACK = FB.lback = lb; }
     : back && back.kind === 'rpout' ? fbRpOutPage
-    : back && back.kind === 'hub' ? null
     : accFinRP;
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
@@ -31451,7 +31422,6 @@ function accOpen(id){
   if(id === 'finarchive') accFinArchive();
   if(id === 'finpayroll') accFinPayroll();
   if(id === 'finrpout')  accFinRpOut();
-  if(id === 'finrphist') accFinRpHist();
   if(id === 'finrates')  accFinRates();
   if(id === 'finexp')   accFinExp();
   if(id === 'orders')   { accOrders(_ordsWant === null ? '' : _ordsWant); _ordsWant = null; }

@@ -15,9 +15,9 @@
     внутрь прошлого периода — 400;
   • список архива: имя без уточнения ключа, роль по ростеру, район, день
     отъезда, с какого дня работал, день выхода наперёд; свежие сверху;
-  • старое «Убрать из зарплат» (hidden) — убран отовсюду, в архиве его нет;
-    hidden + gone (след первой версии архива) — обычный уехавший, «вернулся»
-    снимает след.
+  • «Убрать из зарплат» (hidden) прячет из ведомости; убранный с закрытым
+    периодом — в архиве, «вернулся» снимает hidden (и след первой версии
+    архива — hidden_from / gone); убранный без отъезда — нигде.
 
     python3 tools/test_pay_archive.py
 """
@@ -182,20 +182,23 @@ async def main():
     st, r = await post(fr.handle_pay_return, {"name": ПОВАР, "day": TODAY})
     eq("убранного старой кнопкой вернуть отсюда нельзя — 409", (st, r.get("error")), (409, "not_archived"))
 
-    print("── след первой версии архива (hidden + gone) ──────────────────")
+    print("── убран «Убрать из зарплат» после отъезда (как на проде) ──────")
     await db.fin_person_set(ВОД, {"hidden": True, "hidden_from": M, "gone": "2026-11-20"})
-    eq("уехавший с hidden + gone — обычный уехавший: в ноябре есть (19 дней), в архиве есть",
-       (await в_ведомости(ВОД, M), any(p["name"] == ВОД for p in await fr._archive_list())), (True, True))
+    eq("уехавший и убранный: в ведомости нет, в архиве есть",
+       (await в_ведомости(ВОД, M), any(p["name"] == ВОД for p in await fr._archive_list())), (False, True))
     st, r = await post(fr.handle_pay_return, {"name": ВОД, "day": "2026-12-01"})
     x = await doc(ВОД)
-    eq("вернулся — след снят", (st, x.get("hidden"), x.get("hidden_from"), x.get("gone"), x["work"][-1]), (200, None, None, None, {"from": "2026-12-01", "to": ""}))
+    eq("вернулся — hidden и след первой версии сняты", (st, x.get("hidden"), x.get("hidden_from"), x.get("gone"), x["work"][-1]), (200, None, None, None, {"from": "2026-12-01", "to": ""}))
+    eq("снова в ведомости — в декабре", await в_ведомости(ВОД, "2026-12"), True)
 
     print("── старое «Убрать из зарплат» ─────────────────────────────────")
     st, r = await post(fr.handle_pay_person, {"name": ДИР, "hidden": True})
-    eq("убран отовсюду: ни в ведомости, ни в архиве", (st, await в_ведомости(ДИР, M), any(p["name"] == ДИР for p in await fr._archive_list())), (200, False, False))
+    eq("убран, но уехал 15 ноября: в ведомости нет, в архиве есть", (st, await в_ведомости(ДИР, M), any(p["name"] == ДИР for p in await fr._archive_list())), (200, False, True))
     st, r = await post(fr.handle_pay_person, {"name": ДИР, "role": "other"})
-    eq("добавили заново — снова виден (в архиве: период «до 15 ноября» остался)",
+    eq("добавили заново — снова виден (в архиве по-прежнему: период «до 15 ноября» остался)",
        (st, (await doc(ДИР)).get("hidden"), any(p["name"] == ДИР for p in await fr._archive_list())), (200, False, True))
+    await db.fin_person_set(ПОВАР, {"work": [{"from": "2026-01-01", "to": ""}]})
+    eq("убранный с открытым периодом — не уехал, в архиве его нет", any(p["name"] == ПОВАР for p in await fr._archive_list()), False)
 
     print("\nИТОГ:", "все прошли" if not FAIL else f"провалено {len(FAIL)}: {FAIL}")
     return 1 if FAIL else 0

@@ -611,15 +611,15 @@ ROLE_KEY = {"senior": "старший", "operator": "оператор"}
 
 
 def _removed(d: dict) -> bool:
-    """Убран из зарплат старой кнопкой «Убрать из зарплат» (hidden): его нет
-    нигде, как и раньше. Уехавшие — не здесь: отъезд — это закрытый период
-    работы, по нему строится архив уехавших (_away_rows). hidden вместе с gone —
-    след первой версии архива (30 ноя 2026), где уехавшего ещё и прятали: такой
-    человек уехал, а не убран, и виден по своим периодам."""
-    return bool(d.get("hidden")) and not d.get("gone")
+    """Убран из зарплат кнопкой «Убрать из зарплат» (hidden): в ведомости,
+    бюджете и листе премий его нет, как и раньше. Уехал ли он — вопрос периодов
+    работы: убранный с закрытым периодом стоит в архиве уехавших (_away_rows по
+    _people(hidden=True)), и «Вернулся» снимает hidden; убранный без отъезда
+    (старые офисные записи без периодов) — нигде."""
+    return bool(d.get("hidden"))
 
 
-def _people(docs: list, dupes: list | None = None) -> list[dict]:
+def _people(docs: list, dupes: list | None = None, hidden: bool = False) -> list[dict]:
     """Кто получает зарплату: люди из расписания плюс вписанные руками.
 
     Человек здесь — это его имя: и оклад, и штрафы, и авансы лежат под именем.
@@ -675,8 +675,8 @@ def _people(docs: list, dupes: list | None = None) -> list[dict]:
             return
         d = by_name.get(name) or {}
         seen[name] = {"role": d.get("role") or role, "roster": roster}
-        if _removed(d):
-            return
+        if _removed(d) and not hidden:
+            return                                # hidden=True — вместе с убранными (архив)
         out.append(dict(name=name, title=title or name, role=d.get("role") or role,
                         manual=bool(d.get("manual")),
                         pnote=d.get("note") or "", work=pay.work_clean(d.get("work")), **kw))
@@ -827,7 +827,7 @@ async def _payroll(month: str, days: list[str], today: str, entries: list,
     # нет, зарплату не получит, а штраф однофамильца упадёт на чужую строку.
     res["dupes"] = dupes
     # Сколько человек в отъезде — счёт на входе в архив с ведомости.
-    res["archived"] = len(_away_rows(people, today))
+    res["archived"] = len(_away_rows(_people(docs, None, True), today))
     res["pending"] = await fines_auto.pending()
     res["history"] = _penalty_history(items, month, decided=await fines_auto.decided())
     # Правила штрафов — те же, что на экране «Правила»: лист берёт нарушения
@@ -2248,8 +2248,10 @@ async def handle_pay_person(request):
 # окладе — один и тот же новый приезд; районы, бот и стаж узнают об отъезде тем
 # же путём, что и раньше (config_staff.sync_away). В ведомости уехавший
 # остаётся только в месяцах, где работал или получал деньги (_idle_row); в
-# листе премий уехавших нет. Старое «Убрать из зарплат» (hidden) — не архив:
-# такой человек убран отовсюду, как и прежде, и в архиве его нет.
+# листе премий уехавших нет. «Убрать из зарплат» (hidden) прячет из ведомости,
+# бюджета и листа премий, как и прежде; убранный, который уехал по периодам, —
+# в архиве (так на проде убраны уехавшие водители), «Вернулся» снимает hidden;
+# убранный без отъезда (старые офисные записи без периодов) — нигде.
 def _away_of(work, day: str) -> dict:
     """В отъезде ли человек в этот день: {gone, since, back} или пусто.
     gone — день отъезда, since — с какого дня работал в тот приезд, back —
@@ -2294,7 +2296,7 @@ async def _archive_list(day: str = "") -> list:
     except Exception as e:                        # noqa: BLE001
         log.warning(f"[fin] архив не прочитан: {e}")
         docs = []
-    return _away_rows(_people(docs), day or _biz_day())
+    return _away_rows(_people(docs, None, True), day or _biz_day())
 
 
 @require_owner
@@ -2329,7 +2331,7 @@ async def handle_pay_archive(request):
     docs = await db.fin_people_get()
     by_name = {str(d.get("_id")): d for d in docs}
     if name not in {p["name"] for p in _people(docs)}:
-        return _json({"error": "unknown_person"}, 404)
+        return _json({"error": "unknown_person"}, 404)   # убранного кнопкой «в архив» не отправить: он либо уже уехал, либо убран
     work, err = pay.work_clean((by_name.get(name) or {}).get("work")), ""
     if work and work[-1]["to"] and work[-1]["to"] <= day:
         pass                                      # уже уехал — день отъезда прежний
@@ -2359,14 +2361,15 @@ async def handle_pay_return(request):
     if not pay._day(day):
         return _json({"error": "bad_day"}, 400)
     docs = await db.fin_people_get()
-    p = next((x for x in _people(docs) if x["name"] == name), None)
+    p = next((x for x in _people(docs, None, True) if x["name"] == name), None)
     if not p or not _away_of(p.get("work"), _biz_day()):
         return _json({"error": "not_archived"}, 409)
     work, err = pay.work_apply(p.get("work"), "start", day)
     if err:
         return _json({"error": err}, 400)
     who = _who(body)
-    # hidden / gone — след первой версии архива, где уехавшего ещё и прятали
+    # hidden — убран кнопкой «Убрать из зарплат» (на проде так убраны уехавшие
+    # водители); hidden_from / hidden_at / gone — след первой версии архива
     await db.fin_person_set(name, {"work": work, "back": day, "by": who},
                             unset=["hidden", "hidden_from", "hidden_at", "gone"])
     await _away_sync()

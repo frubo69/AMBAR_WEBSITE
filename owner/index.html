@@ -10240,6 +10240,17 @@ button.exp-wait:active{transform:scale(.99)}
 .stk-hist-go:active{background:var(--card2)}
 .stkh-e{padding:26px 16px;text-align:center;font-size:12.5px;color:var(--dim)}
 
+/* История норм и прайса: день заголовком, как у перемещений, строки под ним
+   плоские; у прайса слева не район, а что менялось — закупка или продажа. */
+.stkc{margin-bottom:12px}
+.stkc .stk-dr{background:transparent;border:0;border-radius:0;border-top:1px solid var(--border2);margin:0}
+.stkc .stk-dr:first-child{border-top:0}
+.stkc .stk-dr:active{background:var(--card2);transform:none}
+.stkc .stk-dr-v{font-size:15px}
+.stkc .stk-dr-s{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.stkc .stk-dr-c.stkc-k{font-size:10px;letter-spacing:.4px}
+.stkc-page > .mvh-g:first-child{margin-top:0}
+
 /* Переключатель величины: он же и заголовок экрана. Три кнопки решают, что
    считают все числа ниже, — поэтому стоит первым и во всю ширину. */
 .periods.stkby{margin:2px 0 16px;--count:3}
@@ -18429,7 +18440,8 @@ function stkBack(){
   if(STK.view === 'audits'){
     if(STK.audFrom === 'checklist'){ closeStock(); return; }
     if(STK.audFrom === 'pick') stkAuditPick(); else stkPicker(); return; }
-  if(STK.view === 'moves' || STK.view === 'moves-hist' || STK.view === 'audit-pick'){ stkPicker(); return; }
+  if(STK.view === 'moves' || STK.view === 'moves-hist' || STK.view === 'audit-pick'
+     || STK.view === 'norms-hist' || STK.view === 'prices-hist'){ stkPicker(); return; }
   if(STK.view === 'pick') closeStock(); else stkPicker();
 }
 
@@ -18495,8 +18507,8 @@ async function stkPicker(тихо){
     // («сходится ли»). Ждать их по очереди значит удваивать паузу.
     // Истории — тем же залпом: их числа стоят на плитках, и ждать их после
     // районов значило бы показывать плитки с пустыми цифрами.
-    let aud, tr;
-    [st, reg, STK.val, aud, tr] = await Promise.all([
+    let aud, tr, chg;
+    [st, reg, STK.val, aud, tr, chg] = await Promise.all([
       ownerApi.ownerFetch('/api/owner/stock/status'),
       ownerApi.ownerFetch('/api/owner/qr').catch(() => null),
       ownerApi.ownerFetch('/api/owner/stock/value', {params:{day: accDay()}})
@@ -18504,10 +18516,14 @@ async function stkPicker(тихо){
       ownerApi.ownerFetch('/api/owner/stock/audits').catch(() => null),
       ownerApi.ownerFetch('/api/owner/stock/transfers', {params:{days: 30}})
         .catch(() => null),
+      // Нормы и прайс: сколько раз меняли за 30 дней — числа на их плитках.
+      ownerApi.ownerFetch('/api/owner/stock/changes', {params:{days: 30}})
+        .catch(() => null),
     ]);
     STK.status = st; STK.reg = reg;
     STK.audits = (aud && aud.audits) || [];
     STK.moves30 = (tr && tr.transfers) || [];
+    STK.chg30 = chg || {};
   }
   catch(e){
     document.getElementById('stkMid').innerHTML =
@@ -18516,11 +18532,12 @@ async function stkPicker(тихо){
   }
   STK.districts = st.districts;
   // Подпись — оглавление раздела через косую, как на плитке «Учёта».
-  _stkHead('Склад', 'остатки / ревизия / перемещение', false);
+  _stkHead('Склад', 'остатки / ревизия / перемещение / нормы / прайс', false);
   // На плитках — сколько раз за последние 30 дней: ревизий и перемещений.
   // Полка «История» — только слово и стрелка: число уже стоит на плитке.
   const nAud = (STK.audits || []).filter(a => _audDate(a) >= _calIso(30)).length;   // ревизии — по календарю
   const nMov = (STK.moves30 || []).length;
+  const nNrm = +((STK.chg30 || {}).norm || 0), nPrc = +((STK.chg30 || {}).price || 0);
   // Две колонки, как плитки «Учёта»: сверху главное действие — ревизия и
   // перемещение, — под каждым его история половинкой. Карточки со строками
   // здесь не прижились: «кнопки на панели» читаются с одного взгляда.
@@ -18543,6 +18560,11 @@ async function stkPicker(тихо){
   // круге у перемещений читалась чужой (владелец), а история — она и есть
   // история.
   const I_HAUD = '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';
+  // Второй ряд (владелец, 30 ноя 2026: «ниже такие же две кнопки — нормы и
+  // прайс, и в обеих так же историю»): те же плитки с числом «в месяц» —
+  // сколько раз меняли за 30 дней — и своей историей под каждой.
+  const I_NRM = '<path d="M3 20h18"/><path d="M6 20V10M11 20V4M16 20v-8M21 20v-5"/>';
+  const I_PRC = '<path d="m15 5 6.3 6.3a2.4 2.4 0 0 1 0 3.4L17 19"/><path d="M9.586 5.586A2 2 0 0 0 8.172 5H3a1 1 0 0 0-1 1v5.172a2 2 0 0 0 .586 1.414L8.29 18.29a2.426 2.426 0 0 0 3.42 0l3.58-3.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="6.5" cy="9.5" r=".5" fill="currentColor"/>';
   document.getElementById('stkMid').innerHTML = `<div class="sc-page">` +
     stkValueCard(reg) + `
     <div class="stk-tiles2">
@@ -18555,6 +18577,16 @@ async function stkPicker(тихо){
         ${tile('stkMoveChoose()', I_MOV, 'Перемещение', fmt(nMov), 'в месяц',
                'свободно / заявкой')}
         ${sub('stkMovesHist()', I_HAUD, 'История')}
+      </div>
+      <div class="stk-col">
+        ${tile('stkNormsGo()', I_NRM, 'Нормы', `<span id="stkNrmN">${fmt(nNrm)}</span>`, 'в месяц',
+               'расчёт / вручную')}
+        ${sub("stkChanges('norm')", I_HAUD, 'История')}
+      </div>
+      <div class="stk-col">
+        ${tile('ordPrices()', I_PRC, 'Прайс', `<span id="stkPrcN">${fmt(nPrc)}</span>`, 'в месяц',
+               'закупка / продажа')}
+        ${sub("stkChanges('price')", I_HAUD, 'История')}
       </div>
     </div></div>`;
   requestAnimationFrame(bindDayBars);        // смахивание карточки дня
@@ -19500,6 +19532,103 @@ async function stkHistPaint(){
       <span class="stk-dr-go">›</span>
     </button>`).join('') + '</div>'
     : '<div class="stkh-e">Ни одной закрытой ревизии</div>';
+}
+
+// ── Нормы и прайс со «Склада» ───────────────────────────────────────────────
+// Плитка «Нормы» ведёт на тот же экран норм, что с панели «Учёта», а стрелка
+// назад оттуда — обратно на «Склад», а не на панель: пришли отсюда — сюда и
+// вернёмся. district — сразу на район (из строки истории).
+function stkNormsGo(district){
+  NM_WANT = district || null;
+  NM_BACK = () => { NM_BACK = null; _accClose(); openStock(); };
+  closeStock();
+  accOpen('norms');
+}
+
+// История норм и прайса: одна страница на двоих. Записи за 90 дней днями,
+// новые сверху: что было → что стало, кто и когда. Строка нормы ведёт в нормы
+// того района, строка прайса — в прайс.
+async function stkChanges(kind){
+  const view = kind === 'price' ? 'prices-hist' : 'norms-hist';
+  STK.view = view; _setRail('stkRail', '');
+  const title = kind === 'price' ? 'История прайса' : 'История норм';
+  _stkHead(title, 'загрузка…', false);
+  const box = document.getElementById('stkMid');
+  box.innerHTML = '<div class="stk-empty">Загрузка…</div>';
+  let res;
+  try{ res = await ownerApi.ownerFetch('/api/owner/stock/changes', {params:{kind, days: 90}}); }
+  catch(e){ box.innerHTML = loadFail(`stkChanges('${kind}')`); return; }
+  if(STK.view !== view) return;
+  const list = res.changes || [];
+  const n = list.length;
+  _stkHead(title, n ? `${n} ${pluralize(n, 'изменение', 'изменения', 'изменений')} за ${res.days} дней`
+                    : `за ${res.days} дней не меняли`, false);
+  if(!n){
+    box.innerHTML = `<div class="stkh-e">${kind === 'price' ? 'Прайс ещё не меняли' : 'Нормы ещё не меняли'}</div>`;
+    return;
+  }
+  // Днями, как перемещения: заголовок дня и строки под ним.
+  const days = [];
+  list.forEach(c => {
+    const day = _chgDay(c.at);
+    let g = days[days.length - 1];
+    if(!g || g.day !== day){ g = {day, rows: []}; days.push(g); }
+    g.rows.push(c);
+  });
+  box.innerHTML = `<div class="stkc-page">` + days.map(g => `
+    <div class="mvh-g"><span>${escS(_hstCal(g.day))}</span>
+      <i>${g.rows.length} ${pluralize(g.rows.length, 'изменение', 'изменения', 'изменений')}</i></div>
+    <div class="mvh-l stkc">${g.rows.map(c => _chgRow(kind, c)).join('')}</div>`).join('') + '</div>';
+}
+
+// Числа «в месяц» на плитках «Нормы» и «Прайс». Прайс открывается поверх
+// обзора склада и обзор при возврате не перерисовывается — счёт перечитываем
+// и подставляем в те же плитки; обзора под ним нет — ничего не делаем.
+async function stkChgPaint(){
+  if(STK.view !== 'pick' || !document.getElementById('stkPrcN')) return;
+  let chg = null;
+  try{ chg = await ownerApi.ownerFetch('/api/owner/stock/changes', {params:{days: 30}}); }catch(e){ return; }
+  if(!chg || STK.view !== 'pick') return;
+  STK.chg30 = chg;
+  const n = document.getElementById('stkNrmN'), p = document.getElementById('stkPrcN');
+  if(n) n.textContent = fmt(+(chg.norm || 0));
+  if(p) p.textContent = fmt(+(chg.price || 0));
+}
+
+// День записи по часам Дубая — как остальные даты на складе.
+function _chgDay(at){
+  const d = _dtParse(at); if(!d) return '';
+  return new Date(d.getTime() + 4 * 3600e3).toISOString().slice(0, 10);
+}
+
+// Строка истории: слева код района (у норм) или что менялось (у прайса —
+// закупка или продажа), в середине позиция и «когда · кто · как», справа
+// «было → стало» с единицей.
+function _chgRow(kind, c){
+  const unit = c.unit > 1 ? 'кор' : 'бут';
+  let badge, val, how;
+  if(kind === 'price'){
+    const cost = c.kind === 'cost';
+    badge = cost ? 'ЗАК' : 'ПРОД';
+    val = `${c.old == null ? '—' : fmtP(c.old)} → ${c.new == null ? '—' : fmtP(c.new)}<i>AED</i>`;
+    how = cost
+      ? (c.how === 'file' ? 'цена магазина' : c.how === 'reset' ? 'правка снята' : 'вручную')
+      : (c.unit > 1 ? 'за коробку' : 'за бутылку');
+  }else{
+    badge = c.district_code || '';
+    val = `${c.old == null ? 'расчёт' : fmtQty(c.old)} → ${c.new == null ? 'расчёт' : fmtQty(c.new)}<i>${unit}</i>`;
+    how = c.how === 'reset' ? 'вернули расчёт' : 'вручную';
+  }
+  const go = kind === 'price' ? 'ordPrices()' : `stkNormsGo('${escS(c.district || '')}')`;
+  return `<button class="stk-dr" onclick="${go}">
+    <span class="stk-dr-c${kind === 'price' ? ' stkc-k' : ''}">${escS(badge)}</span>
+    <span class="stk-dr-b">
+      <span class="stk-dr-n">${escS(c.name || c.product_id || '')}</span>
+      <span class="stk-dr-s">${escS(fmtHM(c.at))} · ${escS(c.by || '')} · ${escS(how)}</span>
+    </span>
+    <span class="stk-dr-v">${val}</span>
+    <span class="stk-dr-go">›</span>
+  </button>`;
 }
 
 // ── РЕВИЗИЯ ────────────────────────────────────────────────────────────────
@@ -31157,7 +31286,7 @@ function accClose(){
 // keepCkl — раздел убирают, чтобы показать склад под ним (qrExit): возврат в
 // чек-лист (CKL_RETURN) остаётся за отчётом ревизии, который там лежит.
 function _accClose(keepCkl){
-  ACC_BACK = null;
+  ACC_BACK = null; NM_BACK = null; NM_WANT = null;
   FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = '';   // стрелки «назад» в список зарплат, в «Сейф» и на вкладку из РП− — только пока раздел открыт
   SFY.view = 'home'; SFY.pos = {home: 0, days: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
   document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe');
@@ -33053,7 +33182,7 @@ async function oprPrice(id, input){
   const field = ящик ? 'price_24_full' : 'price_full';
   try{
     const res = await ownerApi.ownerFetch('/api/owner/catalog/' + encodeURIComponent(id),
-      {method:'POST', body:{[field]: стало}});
+      {method:'POST', body:{[field]: стало, as: _meName()}});
     r.price_list = +(ящик ? res.price_24_full : res.price_full) || r.price_list;
     r.price_app  = +(ящик ? res.price_24 : res.price) || 0;
     input.value = fmt(r.price_list);
@@ -33119,6 +33248,7 @@ function ordPricesClose(){
   ov.classList.remove('in');
   setTimeout(() => ov.classList.remove('show'), 260);
   prPaint();
+  stkChgPaint();
 }
 
 function ordSearch(v){
@@ -44774,7 +44904,7 @@ function _dayLbl(iso){
    считается от неё, и поправить её один раз дешевле, чем править заявку
    каждый день. Расчёт по продажам виден рядом с решением — иначе непонятно,
    от чего отступили и во что это обошлось.                                */
-let NM = null, NM_D = '', NM_PEND = {};
+let NM = null, NM_D = '', NM_PEND = {}, NM_WAS = {}, NM_BACK = null, NM_WANT = null;
 const NM_SAVE_MS = 400;
 
 // ── Визы ──────────────────────────────────────────────────────────────────
@@ -44965,7 +45095,11 @@ async function vsRemSave(){
 }
 
 async function accNorms(district){
-  ACC_BACK = null;
+  // Со «Склада» стрелка назад ведёт на «Склад» (NM_BACK), с панели — наружу;
+  // NM_WANT — район, на который просили открыть (строка истории норм).
+  ACC_BACK = NM_BACK;
+  if(!district && NM_WANT) district = NM_WANT;
+  NM_WANT = null;
   _setText('accTitle', 'Нормы');
   _setText('accSub', 'загрузка…');
   document.getElementById('accFoot').innerHTML = '';
@@ -45043,6 +45177,8 @@ function nmMeta(r){
 function nmSet(pid, d){
   const r = (NM.rows || []).find(x => x.id === pid); if(!r) return;
   const step = r.unit > 1 ? 0.5 : 1;         // пиво — полукоробками
+  const key = NM_D + '|' + pid;
+  if(!(key in NM_WAS)) NM_WAS[key] = r.norm;  // что видели до серии нажатий — в историю
   r.norm = Math.max(0, Math.min(9999, Math.round(((r.norm || 0) + d * step) * 2) / 2));
   r.manual = true;
   nmPatch(r);
@@ -45077,25 +45213,26 @@ function nmTotals(){
 }
 
 async function nmFlush(){
-  const pend = NM_PEND; NM_PEND = {};
+  const pend = NM_PEND, was = NM_WAS; NM_PEND = {}; NM_WAS = {};
   for(const [key, norm] of Object.entries(pend)){
     const i = key.indexOf('|');
     try{
       await ownerApi.ownerFetch('/api/owner/stock/norm', {method:'POST',
-        body:{district: key.slice(0, i), product_id: key.slice(i + 1), norm}});
+        body:{district: key.slice(0, i), product_id: key.slice(i + 1), norm,
+              was: was[key], as: _meName()}});
     }catch(e){ _toast('Норма не сохранилась'); }
   }
 }
 
 async function nmReset(pid){
   const r = (NM.rows || []).find(x => x.id === pid); if(!r) return;
-  delete NM_PEND[NM_D + '|' + pid];
+  delete NM_PEND[NM_D + '|' + pid]; delete NM_WAS[NM_D + '|' + pid];
   r.norm = r.suggested; r.manual = false;
   nmPatch(r);
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
   try{
     await ownerApi.ownerFetch('/api/owner/stock/norm/reset',
-      {method:'POST', body:{district: NM_D, product_id: pid}});
+      {method:'POST', body:{district: NM_D, product_id: pid, to: r.suggested, as: _meName()}});
   }catch(e){ _toast('Не вернулось к расчёту'); }
 }
 

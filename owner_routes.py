@@ -3561,6 +3561,7 @@ async def handle_catalog_update(request):
             return web.json_response({"error": "not found"}, status=404, headers=CORS_HEADERS)
         if new_stock is not None:
             target["stock"] = new_stock
+        before = {f: target.get(f) for f in prices}       # для истории прайса
         for f, v in prices.items():
             target[f] = v
         for full, (app, old) in PRICE_MIRROR.items():
@@ -3575,6 +3576,20 @@ async def handle_catalog_update(request):
 
     log.info(f"[catalog] {request['owner_id']} updated {pid}: stock={new_stock} "
              + " ".join(f"{f}={v}" for f, v in prices.items()))
+    # История прайса («Склад» → «Прайс» → «История»): продажная цена, что была и
+    # что стала. Цена приложения считается от прайса сама (PRICE_MIRROR): когда
+    # прислали обе, в историю идёт только прайс.
+    try:
+        import stock_routes as _sr
+        who = str(body.get("as") or "").strip()[:60]
+        for f, v in prices.items():
+            if f in ("price", "price_12", "price_24") and f + "_full" in prices:
+                continue
+            old = before.get(f)
+            await _sr.change_log("price", pid, int(old) if old is not None else None,
+                                 int(v), who, "hand", field=f)
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[catalog] история прайса не записана: {e}")
     if new_stock is False:
         try:
             await notify_owners("stock.out",

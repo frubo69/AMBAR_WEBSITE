@@ -6762,6 +6762,80 @@ async def set_stock_norm(district: str, product_id: str, norm, by: int = 0):
         upsert=True)
 
 
+# ── Журнал изменений норм и прайса ───────────────────────────────────────────
+# «Склад» → плитки «Нормы» и «Прайс» → «История» (владелец, 30 ноя 2026: «в
+# обеих из них так же историю, типа как историю изменения нормы и прайса
+# закупок»). Запись — одно решение: что было, что стало, кто и когда. Серия
+# нажатий «+» по одной клетке за несколько минут — одна запись (old от первого
+# нажатия, new от последнего): «10 → 11, 11 → 12, 12 → 13» историей не читается.
+STOCK_CHANGE_MERGE_MIN = 10
+
+
+def _same_val(a, b) -> bool:
+    if a is None or b is None:
+        return a is None and b is None
+    try:
+        return abs(float(a) - float(b)) < 0.005
+    except (TypeError, ValueError):
+        return a == b
+
+
+async def stock_change_add(doc: dict) -> None:
+    """doc: kind ('norm' | 'cost' | 'price'), product_id, name, unit, old, new,
+    by, how, district (у норм), field (у прайса продажи); at ставится здесь.
+    Склеивается с последней записью той же клетки того же человека, если ей
+    меньше STOCK_CHANGE_MERGE_MIN минут; вернулись к исходному — запись
+    стирается. Не бросает: журнал не должен ронять само изменение."""
+    db = _db_or_none()
+    if db is None: return
+    try:
+        now = datetime.now(timezone.utc)
+        key = {"kind": doc.get("kind"), "product_id": doc.get("product_id"),
+               "district": doc.get("district") or "", "field": doc.get("field") or "",
+               "by": doc.get("by") or ""}
+        last = await db.stock_changes.find_one(key, sort=[("at", -1)])
+        at = _dt_aware((last or {}).get("at"))
+        if last and at and now - at < timedelta(minutes=STOCK_CHANGE_MERGE_MIN):
+            if _same_val(last.get("new"), doc.get("new")):
+                return                                   # то же число ещё раз — не событие
+            if _same_val(last.get("old"), doc.get("new")):
+                await db.stock_changes.delete_one({"_id": last["_id"]})
+                return
+            await db.stock_changes.update_one({"_id": last["_id"]}, {"$set": {
+                **{k: v for k, v in doc.items() if k != "old"}, "at": now,
+                "n": int(last.get("n") or 1) + 1}})
+            return
+        if _same_val(doc.get("old"), doc.get("new")):
+            return
+        await db.stock_changes.insert_one({**doc, "district": doc.get("district") or "",
+                                           "field": doc.get("field") or "", "at": now, "n": 1})
+    except Exception as e:                                   # noqa: BLE001
+        import logging
+        logging.getLogger(__name__).warning(f"[stock] журнал изменений не записан: {e}")
+
+
+async def stock_changes(kind: str = "", since=None, limit: int = 300) -> list:
+    """Записи журнала, новые сверху. kind 'price' — закупка и продажа вместе."""
+    db = _db_or_none()
+    if db is None: return []
+    q = {}
+    if kind == "price": q["kind"] = {"$in": ["cost", "price"]}
+    elif kind: q["kind"] = kind
+    if since is not None: q["at"] = {"$gte": since}
+    rows = await db.stock_changes.find(q).sort("at", -1).to_list(length=limit)
+    for r in rows: r["_id"] = str(r["_id"])
+    return rows
+
+
+async def stock_changes_count(since) -> dict:
+    """{norm, price}: сколько записей с since — числа на плитках «Склада»."""
+    db = _db_or_none()
+    if db is None: return {"norm": 0, "price": 0}
+    return {"norm": await db.stock_changes.count_documents({"kind": "norm", "at": {"$gte": since}}),
+            "price": await db.stock_changes.count_documents({"kind": {"$in": ["cost", "price"]},
+                                                              "at": {"$gte": since}})}
+
+
 async def support_set_channel(conv_key: str, channel: str):
     """Откуда пришёл клиент: 'bot' — писал прямо в бот поддержки, 'app' — из
     приложения. От этого зависит, куда доставлять ответ оператора."""

@@ -1935,8 +1935,18 @@ async def handle_set_norm(request):
     norm = _num(max(0, min(9999, _round_step(body.get("norm") or 0))))   # полкоробки пива — норма
     if d not in OFFICE_IDS or pid not in _catalog():
         return web.json_response({"error": "bad_args"}, status=400, headers=CORS_HEADERS)
+    # Что было — для истории: ручная норма, а если её не было, то число, которое
+    # человек видел на экране перед нажатием (расчёт), — оно приходит полем was.
+    fix = (await db.get_stock_norms()).get(f"{d}:{pid}")
+    was = body.get("was")
+    try:
+        was = _num(max(0, min(9999, _round_step(was)))) if was not in (None, "") else None
+    except (TypeError, ValueError):
+        was = None
     await db.set_stock_norm(d, pid, norm, request["owner_id"])
     base_drop()
+    await change_log("norm", pid, fix if fix is not None else was, norm,
+                     body.get("as"), "hand", district=d)
     return web.json_response({"ok": True, "district": d, "product_id": pid, "norm": norm},
                              headers=CORS_HEADERS)
 
@@ -2018,9 +2028,115 @@ async def handle_norm_reset(request):
     d, pid = str(body.get("district") or ""), str(body.get("product_id") or "")
     if d not in OFFICE_IDS or pid not in _catalog():
         return web.json_response({"error": "bad_args"}, status=400, headers=CORS_HEADERS)
+    old = (await db.get_stock_norms()).get(f"{d}:{pid}")
     await db.del_stock_norm(d, pid)
     base_drop()
+    # В историю: к какому расчёту вернулись — число с экрана (поле to); без
+    # него запись говорит просто «расчёт».
+    to = body.get("to")
+    try:
+        to = _num(max(0, min(9999, _round_step(to)))) if to not in (None, "") else None
+    except (TypeError, ValueError):
+        to = None
+    if old is not None:
+        await change_log("norm", pid, old, to, body.get("as"), "reset", district=d)
     return web.json_response({"ok": True}, headers=CORS_HEADERS)
+
+
+# ── журнал изменений норм и прайса ───────────────────────────────────────────
+# «Склад» → «Нормы» / «Прайс» → «История» (владелец, 30 ноя 2026). Сюда пишут
+# ручки норм (set / reset), закупочной цены (stock_value: рукой и принятая цена
+# магазина) и прайса продажи (owner_routes.handle_catalog_update). Склейку
+# серии нажатий и отказ от записи «ничего не изменилось» делает db.
+async def change_log(kind: str, pid: str, old, new, who, how: str,
+                     district: str = "", field: str = "") -> None:
+    """Одна запись журнала; позицию описывает каталог. Не бросает."""
+    try:
+        p = _catalog().get(pid) or {}
+        await db.stock_change_add({
+            "kind": kind, "product_id": pid, "name": p.get("name", pid),
+            "unit": _unit(p) if p else 1, "old": old, "new": new,
+            "by": str(who or "").strip()[:60] or "старший", "how": how,
+            "district": district or "", "field": field or ""})
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[stock] журнал изменений: {e}")
+
+
+def _at_of(v):
+    """Дата записи базы: datetime или ISO-строка (ручные нормы хранят строку)."""
+    if isinstance(v, datetime):
+        return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+    try:
+        d = datetime.fromisoformat(str(v or "").replace("Z", "+00:00"))
+        return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+
+async def _changes_seed() -> None:
+    """Первый взгляд в историю: ручные нормы и ручные закупочные цены, какие уже
+    стоят, ложатся записями со своей датой — иначе история начиналась бы с
+    пустого листа, хотя решения уже приняты. Один раз, отметка в app_settings."""
+    if await db.setting_get("stock_changes_seed"):
+        return
+    now = datetime.now(timezone.utc)
+    cat = _catalog()
+    try:
+        d = db._db_or_none()
+        if d is None:
+            return
+        for r in await d.stock_norms.find({}).to_list(length=5000):
+            p = cat.get(r.get("product_id")) or {}
+            await d.stock_changes.insert_one({
+                "kind": "norm", "product_id": r.get("product_id"),
+                "name": p.get("name", r.get("product_id")), "unit": _unit(p) if p else 1,
+                "old": None, "new": r.get("norm"), "by": "старший", "how": "hand",
+                "district": r.get("district") or "", "field": "",
+                "at": _at_of(r.get("at")) or now, "n": 1, "seed": True})
+        for pid, v in (await db.cost_overrides()).items():
+            p = cat.get(pid) or {}
+            await d.stock_changes.insert_one({
+                "kind": "cost", "product_id": pid, "name": p.get("name", pid),
+                "unit": _unit(p) if p else 1, "old": None, "new": (v or {}).get("price"),
+                "by": (v or {}).get("by_name") or "старший", "how": "hand",
+                "district": "", "field": "", "at": _at_of((v or {}).get("at")) or now,
+                "n": 1, "seed": True})
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[stock] история норм и прайса не засеяна: {e}")
+        return
+    await db.setting_set("stock_changes_seed", {"at": now.isoformat()})
+
+
+@require_owner
+async def handle_changes(request):
+    """GET /api/owner/stock/changes?kind=norm|price&days=90&limit=300 — история
+    норм или прайса (закупка и продажа), новые сверху. Без kind — только счёт
+    за days дней: числа «в месяц» на плитках «Склада»."""
+    kind = (request.query.get("kind") or "").strip()
+    try:
+        days = max(1, min(400, int(request.query.get("days") or 30)))
+    except ValueError:
+        days = 30
+    since = datetime.now(timezone.utc) - timedelta(days=days)
+    await _changes_seed()
+    if kind not in ("norm", "price"):
+        return web.json_response({"days": days, **(await db.stock_changes_count(since))},
+                                 headers=CORS_HEADERS)
+    try:
+        limit = max(1, min(1000, int(request.query.get("limit") or 300)))
+    except ValueError:
+        limit = 300
+    out = []
+    for r in await db.stock_changes(kind, since, limit):
+        at = _at_of(r.get("at"))
+        out.append({"id": r["_id"], "kind": r.get("kind") or "", "at": at.isoformat() if at else "",
+                    "by": r.get("by") or "", "how": r.get("how") or "",
+                    "district": r.get("district") or "",
+                    "district_code": OFFICE_CODES.get(r.get("district") or "", ""),
+                    "product_id": r.get("product_id") or "", "name": r.get("name") or "",
+                    "unit": int(r.get("unit") or 1), "field": r.get("field") or "",
+                    "old": r.get("old"), "new": r.get("new"), "n": int(r.get("n") or 1)})
+    return web.json_response({"kind": kind, "days": days, "changes": out}, headers=CORS_HEADERS)
 
 
 # ── сводка дня ───────────────────────────────────────────────────────────────
@@ -5365,6 +5481,7 @@ def setup(app):
         ("/api/owner/stock/norm",      handle_set_norm,  "POST"),
         ("/api/owner/stock/norms",      handle_norms,     "GET"),
         ("/api/owner/stock/norm/reset", handle_norm_reset, "POST"),
+        ("/api/owner/stock/changes",    handle_changes,   "GET"),
         ("/api/owner/stock/writeoffs",  handle_writeoffs, "GET"),
         ("/api/owner/stock/writeoff",       handle_writeoff_add,  "POST"),
         ("/api/owner/stock/writeoff/none",  handle_writeoff_none, "POST"),

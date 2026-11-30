@@ -339,10 +339,15 @@ async def handle_cost_set(request):
     if price < 0 or price > 100000:
         return web.json_response({"error": "bad_price"}, status=400, headers=CORS_HEADERS)
     who = str(body.get("as") or "").strip()[:40]
+    old = (await cost_map()).get(pid) or None
     await db.cost_override_set(pid, price, who)
     _COST["at"] = 0.0                               # пересоберём при следующем спросе
     cost = await cost_map()
     log.info(f"[value] цена закупки {pid} → {price or 'снята'} · {who or '—'}")
+    # В историю прайса: что платили и что платим теперь; снятая правка — то, к
+    # чему вернулись (прайс с листа или поставка), а не ноль.
+    await stock_routes.change_log("cost", pid, old, cost.get(pid) or None, who,
+                                  "hand" if price > 0 else "reset")
     return web.json_response({"ok": True, "id": pid,
                               "cost": cost.get(pid) or None,
                               "cost_src": (_COST.get("src") or {}).get(pid, "")},
@@ -409,8 +414,10 @@ async def price_proposal_decide(pid: str, accept: bool, who: str = "") -> dict |
     if not r or r.get("state") != "pending":
         return None
     if accept:
+        old = (await cost_map()).get(pid) or None
         await db.cost_override_set(pid, float(r["theirs"]), who)
         _COST["at"] = 0.0
+        await stock_routes.change_log("cost", pid, old, float(r["theirs"]), who, "file")
     r = {**r, "state": "accepted" if accept else "kept",
          "decided_at": datetime.now(timezone.utc).isoformat(), "by": who}
     rows[pid] = r

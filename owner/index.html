@@ -3936,13 +3936,15 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
 #ambar-payroll .py-arithmetic .py-metric:nth-child(3)::before{content:"="}
 #ambar-payroll .py-arithmetic .py-metric:last-child dd{color:var(--py-gold)}
 #ambar-payroll .py-rate{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;margin:14px -14px -14px;border-top:1px solid #403547;background:#191420}
-#ambar-payroll .py-rate label{font-size:12px;line-height:18px}
+#ambar-payroll .py-rate-label{font-size:12px;line-height:18px}
 #ambar-payroll .py-rate small{display:block;font-size:11px;line-height:15px;color:var(--py-muted);margin-top:2px}
 #ambar-payroll .py-input-unit{display:flex;align-items:center;gap:7px;background:var(--py-raised);border:1px solid #493e53;border-radius:9px;padding:0 10px;min-width:0}
 #ambar-payroll .py-input-unit input{min-width:0;width:100%;padding:10px 0;border:0;background:transparent;font-size:16px;line-height:22px;text-align:right;font-variant-numeric:tabular-nums}
 #ambar-payroll .py-input-unit input::placeholder{color:#b2a6bf;opacity:1}
 #ambar-payroll .py-input-unit>span{font-size:11px;color:var(--py-muted);flex:none}
-#ambar-payroll .py-rate .py-input-unit{width:112px;flex:none}
+/* Курс — число обменника, не поле (владелец, 30 ноя 2026: «не давай изменить»). */
+#ambar-payroll .py-rate-value{display:inline-flex;align-items:baseline;gap:5px;flex:none;font:500 18px/24px "Space Grotesk",sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#ambar-payroll .py-rate-value u{text-decoration:none;font:400 11px/15px Manrope,sans-serif;color:var(--py-muted)}
 #ambar-payroll .py-group-title{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 8px;border-bottom:1px solid var(--py-line)}
 #ambar-payroll .py-group-title h2{font-size:13px;line-height:20px;font-weight:600;display:flex;align-items:center;gap:8px}
 #ambar-payroll .py-group-title>span{font-size:11px;color:var(--py-muted)}
@@ -4107,7 +4109,7 @@ html.kb #accOv.pyr #ambar-payroll[data-shell="existing"] .py-content{padding-bot
 #ambar-payroll :is(.py-metric dd,.py-read-row strong,.py-entry-value span).dn{color:var(--py-red)}
 #ambar-payroll :is(.py-metric dd,.py-read-row strong).ok{color:var(--py-green)}
 #ambar-payroll .py-entry-value span.none{color:#655c74}
-/* Поле курса: под фокусом, после записи, заперто на время загрузки. */
+/* Поле суммы (штраф на решение): под фокусом, после записи, заперто на время загрузки. */
 #ambar-payroll .py-input-unit:focus-within{border-color:#8c714e}
 #ambar-payroll .py-input-unit input.saved{color:var(--py-green)}
 #ambar-payroll .py-input-unit input:disabled{opacity:.5}
@@ -24417,7 +24419,7 @@ const FB_TTL = 60000;   // книга месяца свежа минуту: за
 const FB_T = {collected_cr: 'РП+ криптой', handed_fact: 'Собрал по факту', ordered_fact: 'Заказали по счёту',
               aside: 'Барракуда', collected: 'РП+', extra_rp: 'Приход в РП',
               pay: 'Оплатили Барракуде', note: 'Заметка',
-              norm: 'Норма в день', usd: 'Курс доллара',
+              norm: 'Норма в день',
               safe_b_open: 'Барракуда на начало', rp_open: 'РП на начало', np_open: 'ЧП на начало', debt_b_open: 'Долг на начало',
               safe_b_fact: 'Пересчёт · Барракуда', safe_rp_fact: 'Пересчёт · РП', safe_np_fact: 'Пересчёт · ЧП',
               rp_cr_open: 'РП криптой на начало',
@@ -25356,8 +25358,7 @@ function fbValues(){
     if(FB.page && FB.page.kind === 'line'){ const l = (bu.lines || []).find(x => x.id === FB.page.id); if(l) for(const k of ['plan', 'fact', 'left']) V['ln.' + k] = l[k]; }
     const pay = fbCur(mb);
     for(const k in pay.totals) V['pay.' + k] = pay.totals[k];
-    V['pay.usd'] = pay.usd; V['pay.usd_auto'] = pay.usd_auto;
-    V['pay.usd_set_on'] = pay.usd_set ? 1 : 0; V['pay.usd_auto_on'] = pay.usd_set ? 0 : 1;      // подпись у поля курса
+    V['pay.usd'] = pay.usd; V['pay.usd_auto_on'] = pay.usd_auto ? 1 : 0;      // «по обменнику» у курса в ведомости
     const its = fbItemSums(pay); V['it.fine'] = its.fine; V['it.advance'] = its.advance; V['it.loan'] = its.loan;
     const wal = fbWal(mb);
     V['safe.wal'] = wal ? wal.aed : null; V['safe.all'] = fbSafeAll(mb);
@@ -29199,22 +29200,16 @@ async function accFinPay(){
 function pyrPayRender(b){
   const main = pyrBody(); if(!main) return;
   const page = main.querySelector('.py-page[data-month]');
-  if(page && page.dataset.month === b.month && !page.dataset.loading){ fbPaint(); pyrRateSync(b); pyrArchSync(b); return; }
+  if(page && page.dataset.month === b.month && !page.dataset.loading){ fbPaint(); pyrArchSync(b); return; }
   pyrPut(pyrPayHtml(b, b.month));
 }
-// Поле курса — по книге, если в нём не стоит человек.
-function pyrRateSync(b){
-  const inp = document.getElementById('pyRate'), pay = fbCur(b);
-  if(!inp || document.activeElement === inp) return;
-  inp.disabled = false; inp.dataset.month = b.month;
-  inp.value = pay.usd_set ? fbInFmt(pay.usd, 1) : ''; inp.dataset.was = pay.usd_set ? pay.usd : '';
-}
 // Страница: итог месяца формулой (к выплате − выплачено = осталось), курс
-// доллара прежним полем fbSave (поле usd месяца; пустое — по обменнику), люди
-// по ролям, «Добавить человека» с формой под строкой. Без книги — прочерки,
-// поле заперто, «Загрузка…».
+// доллара — число обменника, не поле (владелец, 30 ноя 2026: «курс нельзя
+// менять и бери его с обменника, просто отображай там, но не давай
+// изменить»; до того — поле usd месяца через fbSave), люди по ролям,
+// «Добавить человека» с формой под строкой. Без книги — прочерки, «Загрузка…».
 function pyrPayHtml(b, m){
-  const pay = b ? fbCur(b) : null, t = pay ? (pay.totals || {}) : {}, set = !!(pay && pay.usd_set);
+  const pay = b ? fbCur(b) : null, t = pay ? (pay.totals || {}) : {}, auto = !!(pay && pay.usd_auto);
   const dd = (key, v, neg) => `<dd data-f="${key}"${neg ? ' data-fc="neg"' : ''}${neg && v < 0 ? ' class="dn"' : ''}>${fbFmtN(v)}</dd>`;
   return `<div class="py-page" data-month="${m}"${b ? '' : ' data-loading="1"'}>
     <section class="py-summary">
@@ -29225,11 +29220,8 @@ function pyrPayHtml(b, m){
         <div class="py-metric"><dt>Осталось</dt>${dd('pay.left', t.left, true)}</div>
       </dl>
       <div class="py-rate">
-        <label for="pyRate">Курс доллара<small id="pyRateSource"><span data-show="pay.usd_auto_on"${set ? ' hidden' : ''}>по обменнику</span><span data-show="pay.usd_set_on"${set ? '' : ' hidden'}>свой курс</span></small></label>
-        <span class="py-input-unit"><input id="pyRate" type="text" inputmode="decimal" autocomplete="off" aria-label="Курс доллара"
-          placeholder="${pay ? fbFmtN(pay.usd_auto || pay.usd, 1) : '—'}" value="${set ? fbInFmt(pay.usd, 1) : ''}"${b ? '' : ' disabled'}
-          data-field="usd" data-month="${m}" data-ph="pay.usd_auto" data-dec="1" data-was="${set ? pay.usd : ''}"
-          onfocus="this.select()" onkeydown="if(event.key==='Enter'){this.blur()}" onblur="fbSave(this)"><span>AED</span></span>
+        <span class="py-rate-label">Курс доллара<small data-show="pay.usd_auto_on"${auto ? '' : ' hidden'}>по обменнику</small></span>
+        <b class="py-rate-value" data-f="pay.usd" data-dec="1">${pay ? fbFmtN(pay.usd, 1) : '—'}<u>AED</u></b>
       </div>
     </section>
     ${b ? `<div id="fbList-people">${fbPeopleHtml(b)}</div>

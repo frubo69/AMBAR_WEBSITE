@@ -54,7 +54,9 @@ OPEN_FIELDS = ('safe_b_open', 'debt_b_open', 'rp_open', 'np_open',   # стоп�
 # Пересчёт сейфа по стопкам (владелец, 14 окт 2026: «экран „Пересчитал сейф“»):
 # что лежит на самом деле, против того, что по книге на тот день.
 FACT_FIELDS = ('safe_b_fact', 'safe_rp_fact', 'safe_np_fact')
-MONTH_FIELDS = OPEN_FIELDS + ('norm', 'usd') + FACT_FIELDS
+# Курса доллара среди полей месяца нет с 30 ноя 2026 (владелец: «курс нельзя
+# менять и бери его с обменника»): зарплаты считаются по обменнику (_usd).
+MONTH_FIELDS = OPEN_FIELDS + ('norm',) + FACT_FIELDS
 # 'mv' — перевод между стопками сейфа (владелец, 3 окт 2026: «перевести со
 # счёта РП на счёт ЧП»): из from в to, сейф целиком не меняется.
 BOOKS = ('rp', 'np', 'in', 'mv')
@@ -578,9 +580,13 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
 
 
 # ── Зарплаты ─────────────────────────────────────────────────────────────────
-async def _usd(mdoc: dict) -> dict:
-    if mdoc.get("usd"):
-        return dict(usd=float(mdoc["usd"]), usd_auto=None, usd_set=True)
+async def _usd() -> dict:
+    """Курс доллара для зарплат — только обменника. Своего курса месяца
+    больше нет (владелец, 30 ноя 2026: «курс нельзя менять и бери его с
+    обменника, просто отображай там, но не давай изменить»; накануне в поле
+    вместо 3,6655 ушло 36655). Поле usd в документах месяцев осталось с тех
+    времён и не читается. usd_auto — курс обменника; None — курса не было ни
+    разу, тогда usd = USD_FALLBACK."""
     auto = None
     try:
         import rates
@@ -595,13 +601,12 @@ async def _usd(mdoc: dict) -> dict:
             # надо до сотых». Режем сотые без округления — как в «Курсе валют».
             # Курс не только показывается, но и считает: округли мы его на одном
             # экране, сумма в дирхамах перестала бы сходиться с тем, что видно
-            # (2 000 $ по 3.67 — это 7 340, а не 7 354). Вписанный руками курс
-            # остаётся ровно таким, каким его вписали.
+            # (2 000 $ по 3.67 — это 7 340, а не 7 354).
             if auto:
                 auto = math.floor(round(auto * 10000) / 100) / 100
     except Exception as e:                        # noqa: BLE001
         log.warning(f"[fin] курс доллара не прочитан: {e}")
-    return dict(usd=auto or USD_FALLBACK, usd_auto=auto, usd_set=False)
+    return dict(usd=auto or USD_FALLBACK, usd_auto=auto)
 
 
 ROLE_RU = {"senior": "старший оператор", "operator": "оператор",
@@ -886,7 +891,7 @@ async def pay_month(month: str) -> dict:
     except Exception as e:                        # noqa: BLE001
         log.warning(f"[fin] дни работы {month} не прочитаны: {e}")
         work = {}
-    fx = await _usd(await db.fin_month_get(month))
+    fx = await _usd()
     return await _payroll(month, days, _biz_day(), entries, work, fx["usd"])
 
 
@@ -1177,7 +1182,7 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
         await _opening(month, depth))
     work = spend.pop("_work", {})
     mdoc = opening["doc"]
-    fx = await _usd(mdoc)
+    fx = await _usd()
     budget = await _budget(month, entries, mdoc, len(days), await _pay_plan(month, len(days), fx["usd"]))
     line_names = {ln["id"]: ln["name"] for ln in budget["lines"]}
     by_day_entries: dict = {}
@@ -2012,7 +2017,8 @@ async def handle_entry_split(request):
 @require_owner
 async def handle_month_set(request):
     """POST {month, field, value, as} — перенос, хранение, пересчёт сейфа,
-    норма в день (в фонд / базе), курс доллара, заметка."""
+    норма в день (в фонд / базе), заметка. Курса доллара здесь нет с 30 ноя
+    2026 — он только обменника (_usd)."""
     try:
         body = await request.json()
         month = _month_arg(body.get("month"))
@@ -2020,8 +2026,8 @@ async def handle_month_set(request):
         if field not in MONTH_FIELDS and field != "note":
             return _json({"error": "bad_field"}, 400)
         value = (str(body.get("value") or "").strip()[:200] if field == "note"
-                 else _num(body.get("value"), 4 if field == "usd" else 2))
-        if field in ("norm", "usd") and value is not None and value < 0:
+                 else _num(body.get("value")))
+        if field == "norm" and value is not None and value < 0:
             return _json({"error": "bad_number"}, 400)
     except Exception:                             # noqa: BLE001
         return _json({"error": "bad_request"}, 400)

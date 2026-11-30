@@ -205,7 +205,12 @@ async def main():
        b["econ"], 1270 - 1417 - 25 - 140 - b["totals"]["tips"])
     print("— без бюджета: нормы нет, курс доллара с биржи, зарплаты пустые")
     eq("budget пустой, norm 0, prev_has False", (b["budget"]["empty"], b["budget"]["norm"], b["budget"]["prev_has"]), (True, 0, False))
-    eq("usd с биржи (наличный курс)", (b["pay"]["usd"], b["pay"]["usd_set"]), (3.67, False))
+    eq("usd — «продаст» обменника; своего курса месяца нет", (b["pay"]["usd"], b["pay"]["usd_auto"], "usd_set" in b["pay"]), (3.67, 3.67, False))
+    # Вписанный когда-то курс месяца (поле usd) не читается (владелец, 30 ноя
+    # 2026: «курс нельзя менять и бери его с обменника»).
+    MONTHS.setdefault(M, {"_id": M})["usd"] = 36655
+    eq("поле usd месяца — мимо, курс обменника", (await fr.build(M))["pay"]["usd"], 3.67)
+    MONTHS[M].pop("usd", None)
     eq("люди из расписания: Парвиз, Умар, Фарух, Али", [p["name"] for p in b["pay"]["people"]], ["Парвиз", "Умар", "Фарух", "Али"])
     print("— с бюджетом, приходом в фонд и зарплатами")
     BUDGET[:] = [dict(_id="L1", month=M, name="Зарплаты", plan=10000, due=0, note="", kind="salary", ord=0),
@@ -301,6 +306,8 @@ async def main():
     eq("пересчёт сейфа (ЧП) записан с днём пересчёта", (r.status, WRITES[-1][2].get("safe_np_fact"), WRITES[-1][2].get("safe_fact_day")), (200, 2500, "2026-09-10"))
     r = await raw(inner["handle_month_set"])(_req("POST", dict(month="2026-09", field="carry_np", value=1)))
     eq("старое поле переноса → 400", r.status, 400)
+    r = await raw(inner["handle_month_set"])(_req("POST", dict(month="2026-09", field="usd", value=3.7)))
+    eq("курс доллара рукой → 400: только обменник (30 ноя 2026)", r.status, 400)
     r = await raw(inner["handle_day_ok"])(_req("POST", dict(day="2026-09-04", aside=90, collected=90, **{"as": "Ст"})))
     eq("замок сбора: районы не сдали → 409 not_collected с кодами", (r.status, json.loads(r.text)), (409, {"error": "not_collected", "wait": ["JBR", "MAR"]}))
     CHECK["2026-09-04"] = {"cash:marina": {"done": True}}

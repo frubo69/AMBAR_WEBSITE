@@ -145,7 +145,8 @@ async def main():
        (card["work_now"]["on"], card["work_now"]["left"]), (False, "2026-09-16"))
     oct_ = await fr.pay_month("2026-10")
     op = {p["name"]: p for p in oct_["people"]}
-    eq("в октябре: Стас весь месяц, Макар ноль", (op["Стас"]["accrued"], op["Макар"]["accrued"]), (полный, 0))
+    # уехавший в сентябре в октябрьском фонде не стоит — он в архиве уехавших (30 ноя 2026)
+    eq("в октябре: Стас весь месяц, Макара нет — в архиве", (op["Стас"]["accrued"], "Макар" in op), (полный, False))
     st, r = await ручка({"name": "Стас", "action": "set", "i": 0, "from": "2026-09-16", "to": "2026-09-10"})
     eq("конец раньше начала — отказ", (st, r.get("error")), (400, "end_before_start"))
     st, r = await ручка({"name": "Стас", "action": "del", "i": 0})

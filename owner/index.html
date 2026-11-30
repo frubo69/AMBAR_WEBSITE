@@ -29473,32 +29473,26 @@ async function fbWorkSend(body){
 // ── Архив уехавших ─────────────────────────────────────────────────────────
 // Владелец, 30 ноя 2026: «создай архив уехавших водителей с очень удобным
 // интуитивно понятным управлением — чтобы убрать из зп ведомости и премий
-// тех, кто уехал, а из архива возвращать тех, кто вернулся». Архив — это
-// прежние «скрытые из ведомости» (fin_people.hidden), только на виду и с
-// дорогой назад. «В архив уехавших» на карточке: день отъезда закрывает
-// период работы, как «Уезжает» в окладе (уже уехал — день известен, только
-// подтвердить; ещё работает — выбрать день в календаре), и с этого месяца
-// человека нет ни в ведомости, ни в листе премий; прошлые месяцы — как были.
-// Страница архива — за строкой «Архив уехавших» внизу ведомости; «Вернулся»
-// у строки — новый приезд с выбранного дня, человек снова в ведомости.
+// тех, кто уехал, а из архива возвращать тех, кто вернулся»; на первый
+// вариант с отдельной отметкой: «суть была в том, что те, кто в отъезде /
+// уволены, — в архиве». Архив — это и есть «в отъезде»: последний период
+// работы закрыт днём не позже сегодняшнего (сервер, _away_of). «В архив
+// уехавших» на карточке — тот же календарь дня отъезда, что «Уезжает» в
+// окладе; уехавшему карточка показывает «В архиве уехавших · уехал …» и ведёт
+// в архив. В ведомости уехавший остаётся только в месяцах, где работал или
+// получал деньги. Страница архива — за строкой «Архив уехавших» внизу
+// ведомости; «Вернулся» у строки — новый приезд с выбранного дня, человек снова
+// в ведомости и в листе премий.
 let PYR_ARCH = null;                            // список архива, как пришёл с сервера
 const PYR_ARCH_ROLE = {driver: 'водитель', operator: 'оператор', senior: 'старший оператор', other: 'офис'};
 function pyrArchN(pay){ const n = (pay || {}).archived || 0; return n ? String(n) : ''; }
 function pyrArchSync(b){ const el = document.getElementById('pyArchN'); if(el) el.textContent = pyrArchN(fbCur(b)); }
 function pyrArchiveGo(){ accOpen('finarchive'); }
-async function pyrArchiveAsk(name){
+function pyrArchiveAsk(name){
   const p = (fbCur(fbBook(FB.month)).people || []).find(x => x.name === name) || {name};
-  const who = p.title || name, work = p.work || [], last = work[work.length - 1], today = _dayIsoFor(0);
-  // не выплаченное за этот месяц уйдёт из ведомости вместе с ним — сказать до, а не после
-  const left = FB.month === fbMonthNow() && p.left > 0 ? `не выплачено ${fbFmt(p.left)} AED за ${fbMonthT(FB.month).toLowerCase()}` : '';
-  if(last && last.to && last.to <= today){
-    if(!await askDialog(`${who} — в архив?`, `Уехал ${fbWorkDay(last.to)}. Уйдёт из ведомости и листа премий; вернуть можно из архива.${
-                        left ? ` ${left[0].toUpperCase()}${left.slice(1)} — уйдёт из ведомости вместе с ним.` : ''}`,
-                        'В архив', 'Вернуться назад')) return;
-    return pyrArchiveSend(last.to);
-  }
+  const work = p.work || [], last = work[work.length - 1], today = _dayIsoFor(0);
   FB.workPick = {field: 'arch', i: -1, has: false, day: last && last.to && last.to > today ? last.to : today,
-                 lbl: `${who} — день отъезда, в архив${left ? ` · ${left}` : ''}`};
+                 lbl: `${p.title || name} — день отъезда, в архив`};
   openDate('fbWork');
 }
 async function pyrArchiveSend(day){
@@ -29510,7 +29504,7 @@ async function pyrArchiveSend(day){
     if(res.archive) PYR_ARCH = res.archive;
     TEN = null; _tenAt = 0;                                      // лист премий — заново, уже без него
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-    _toast(`${who} — в архиве`);
+    _toast(day > _dayIsoFor(0) ? `${who} — уезжает ${fbWorkDay(day)}` : `${who} — в архиве`);
     ACC_BACK = null; accOpen(FB.personFrom || 'finpay');
   }catch(e){
     const code = ((e || {}).payload || {}).error;
@@ -29543,7 +29537,8 @@ function pyrArchiveHtml(a){
 function pyrArchRow(p){
   const who = p.title || p.name;
   const sub = [PYR_ARCH_ROLE[p.role] || p.role_ru || '', p.role === 'driver' ? p.district_code || '' : '',
-               p.gone ? `уехал ${fbWorkDay(p.gone)}` : 'день отъезда не указан'].filter(Boolean).join(' · ');
+               p.gone ? `уехал ${fbWorkDay(p.gone)}` : 'день отъезда не указан',
+               p.back ? `выйдет ${fbWorkDay(p.back)}` : ''].filter(Boolean).join(' · ');
   return `<div class="py-person pyr-arch" data-n="${escS(p.name)}">
     <span class="py-avatar">${escS(fbIni(who))}</span>
     <span class="py-person-name"><strong>${escS(who)}</strong><small>${escS(sub)}</small></span>
@@ -29610,6 +29605,7 @@ async function accFinPerson(){
 function pyrPersonSub(sub){ FB.personSub = sub; accOpen('finperson'); }
 function pyrPersonHtml(p, b){
   const sym = p.cur === 'USD' ? '$' : 'AED';
+  const wk = p.work || [], lastW = wk[wk.length - 1], away = !!(lastW && lastW.to && lastW.to <= _dayIsoFor(0));
   const link = (sub, ic, t) => `<button type="button" class="py-inline-link" data-route-key="employee-${sub}" onclick="pyrPersonSub('${sub}')">${luc(ic)}<span>${t}</span>${luc('chevron-right')}</button>`;
   const dd = (key, v) => `<dd data-f="${key}">${fbFmtN(v)}</dd>`;
   return `<div class="py-page" data-month="${b.month}" data-sub="">
@@ -29635,7 +29631,9 @@ function pyrPersonHtml(p, b){
       ${link('note', 'sticky-note', 'Заметка')}
     </section>
     <section class="py-list-zone" aria-label="Архив">
-      <button type="button" class="py-inline-link" data-action="archive" data-n="${escS(p.name)}" onclick="pyrArchiveAsk(this.dataset.n)">${luc('archive')}<span>В архив уехавших</span>${luc('chevron-right')}</button>
+      ${away
+        ? `<button type="button" class="py-inline-link" data-action="archive" onclick="pyrArchiveGo()">${luc('archive')}<span>В архиве уехавших</span><small class="pyr-arch-n">уехал ${escS(fbWorkDay(lastW.to))}</small>${luc('chevron-right')}</button>`
+        : `<button type="button" class="py-inline-link" data-action="archive" data-n="${escS(p.name)}" onclick="pyrArchiveAsk(this.dataset.n)">${luc('archive')}<span>В архив уехавших</span>${luc('chevron-right')}</button>`}
     </section>
   </div>`;
 }

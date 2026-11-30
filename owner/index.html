@@ -22980,7 +22980,7 @@ function luc(name, cls){
 async function accCashRound(){
   CRD.open = false;
   CRH = {open: false, data: null, back: null, page: '', busy: false};
-  _setText('accTitle', 'Распределение выручки');
+  _setText('accTitle', 'Ежедневный сбор и распределение выручки');
   _setText('accSub', 'загрузка…');
   // CR_DAY — день, названный входом (с «Финансов» — сегодня); иначе день
   // чек-листа, из которого пришли, или выбранный в приложении.
@@ -22996,25 +22996,30 @@ async function accCashRound(){
     return;
   }
   crRender();
+  if(go === 2 && !crDistState().locked) crDist();
 }
 
 // ── Оболочка страницы: создаётся один раз на заход ─────────────────────────
 function sdcShell(){
-  return `<div id="star-daily-collection" lang="ru"><div class="sc-stage"><div class="sc-app" aria-label="STAR — распределение выручки">
+  return `<div id="star-daily-collection" lang="ru"><div class="sc-stage"><div class="sc-app" aria-label="STAR — сбор и распределение выручки">
     <header class="sc-header">
       <button type="button" class="sc-back" aria-label="Назад" onclick="accBack()">${luc('chevron-left')}</button>
-      <div class="sc-heading"><h1>Выручка</h1><span>Распределение</span></div>
+      <div class="sc-heading"><h1>Выручка</h1><span>Сбор и распределение</span></div>
       <div class="sc-date" id="sdcDate"></div>
+      <button type="button" class="sc-hist" aria-label="История сбора" onclick="crHist()">${luc('history')}</button>
     </header>
-    <div class="rd-summary-dock" id="sdcDock">
+    <div class="sc-steps" id="sdcSteps" role="tablist" aria-label="Этапы работы с выручкой"></div>
+    <div class="rd-summary-dock" id="sdcDock" hidden>
       <div class="rd-summary" aria-labelledby="sdcDockTitle">
         <div class="rd-summary-top"><span id="sdcDockTitle">${luc('layers-2')}К распределению</span><span id="sdcDockCount" class="rd-count">—</span></div>
         <div class="rd-summary-total" aria-live="polite"><strong id="sdcDockSum">—</strong><span>AED</span></div>
       </div>
     </div>
     <main class="sc-scroll" id="sdcScroll">
-      <section id="sc-distribution" hidden></section>
+      <section id="sc-collection" role="tabpanel" aria-labelledby="sc-tab-collection"></section>
+      <section id="sc-distribution" role="tabpanel" aria-labelledby="sc-tab-distribution" hidden></section>
     </main>
+    <footer class="sc-footer" id="sdcFoot" hidden></footer>
   </div></div></div>`;
 }
 function sdcMount(){
@@ -23092,14 +23097,19 @@ function crRender(){
   _setText('accSub', d.day === d.today ? 'сегодня' : _dayName(d.day));
   sdcMount();
   sdcHead();
-  // Этап «Сбор» с отметками «Получил» по районам больше не показывается
-  // (владелец, 30 ноя 2026: «из распределения выручки убери первый этап, он не
-  // нужен»): страница — сразу список дней к распределению. Код карточек
-  // районов, «Заберу всё завтра», истории сбора и страницы водителя остаётся
-  // ниже, но с экрана на него хода нет.
-  crDist();
-  // Плитка «Распределение» на «Финансах» — те же числа сразу, а не при
-  // следующем заходе.
+  crStepsPaint();
+  // Порядок районов от отметок не зависит (владелец, 20 сен 2026: «сделай так,
+  // чтобы когда нажал получил, в сборе выручки район не уходил вниз, пусть всё
+  // остаётся на своих местах»). Внизу остаются только те, где получать
+  // нечего: это приходит с сервера и от нажатий не меняется.
+  const list = [...d.districts].sort((a, b) => a.empty - b.empty);
+  const col = document.getElementById('sc-collection');
+  if(col) col.innerHTML = `<div class="sc-districts">${list.map(sdcDistrict).join('')}</div>` + sdcLaterAll(d) + sdcWaiting();
+  sdcStage(CRD.open ? 2 : 1);
+  crFoot();
+  crDistPrefetch();
+  // Строка «Сбор выручки» на «Финансах» — те же числа сразу, а не при
+  // следующем заходе: отметили район «получил» — там тоже на один больше.
   if(d.day === _dayIsoFor(0)){
     FB_CR = d; FB_CR_AT = Date.now();
     try{ const box = document.getElementById('finBook'), mb = fbBook(FB.month || fbMonthNow());
@@ -23920,9 +23930,9 @@ function crDistDays(){
   (d.districts || []).forEach(x => (x.carry || []).forEach(c => { if(c.day) set.add(c.day); }));
   return [...set].sort();
 }
-// Кого ещё ждём: районы, чья смена за эти сутки ещё идёт — их деньги не
-// окончательны (отметок «Получил» нет с 30 ноя 2026, см. crRender).
-function crWait(){ return ((CR && CR.districts) || []).filter(x => x.shift === 'open'); }
+// Кого ещё ждём: районы, где было что брать и «Получил» не отмечено.
+// «Соберу завтра» — тоже ещё не получено: распределим, когда заберут.
+function crWait(){ return ((CR && CR.districts) || []).filter(x => !x.empty && !x.done); }
 // Готовность по дням (владелец, 20 окт 2026: «сделай так, чтобы можно было
 // распределить любые собранные суммы»): день распределяется, когда за него
 // сдали все районы; сегодняшний, пока смена идёт, ждёт — и не держит остальные.
@@ -23949,8 +23959,9 @@ function crDistPrefetch(){
 
 async function crDist(){
   if(!CR) return;
-  CRD = {open: true, edit: null, busy: false, back: null};
-  _setText('accTitle', 'Распределение выручки');
+  CRD = {open: true, edit: null, busy: false, back: CRD.open ? CRD.back : ACC_BACK};
+  ACC_BACK = crDistBack;
+  _setText('accTitle', 'Ежедневный сбор и распределение выручки');
   _setText('accSub', CR.day === CR.today ? 'сегодня' : _dayName(CR.day));
   sdcMount(); crDistBind();
   crStepsPaint();
@@ -24098,6 +24109,8 @@ async function crDistOk(day, aside, collected, collected_cr, quiet){
   const nb = crDistBook(day) || b;
   _toast(`Распределено: Барракуда ${fbFmt(nb.aside)} · РП+ ${fbFmt(nb.collected)}${
     nb.collected_cr ? ' + криптой ' + fbFmt(nb.collected_cr) : ''} · ЧП ${fbFmt(nb.np_plus)}`);
+  const left = crDistDays().filter(crDayOpen).map(crDistBook).filter(x => x && x.base > 0 && !x.ok);
+  if(!left.length){ crDistBack(); return; }
   crDistRender();
 }
 
@@ -24773,7 +24786,7 @@ function fbCrcState(){
   const c = FB_CR; if(!c) return null;
   const ds = c.districts || [], net = x => x.net_all != null ? x.net_all : (x.net || 0);
   const live = ds.filter(x => !x.empty);
-  const wait = ds.filter(x => x.shift === 'open');     // смена ещё идёт — деньги не окончательны
+  const wait = live.filter(x => !x.done);
   // по дням: готовые распределяются, остальные ждут и не держат готовые
   const rd = d => { const x = (c.days || []).find(z => z.day === d); return x ? !!x.ready : !wait.length; };
   const all = fbCrcDays(c), ready = all.filter(rd), waiting = all.filter(d => !rd(d));
@@ -24782,39 +24795,44 @@ function fbCrcState(){
   const pend = bs.filter(b => b && b.base > 0 && !b.ok);
   const real = bs.filter(b => b && b.base > 0);
   return {c, ds, net, wait, waiting, known, pend, real, bs,
-          sum: pend.reduce((a, b) => a + b.base, 0),
           total: live.reduce((a, x) => a + net(x), 0),
-          locked: !ready.length,
+          inHand: live.filter(x => x.done).reduce((a, x) => a + net(x), 0),
+          got: c.need > 0 && !wait.length, locked: !ready.length,
           done: known && real.length > 0 && !pend.length && !waiting.length};
 }
-// Плитка «Распределение» (пакет AMBAR-FINANCE-HUB, 26 ноя 2026; без этапа
-// сбора — владелец, 30 ноя 2026): на плитке сумма к распределению и состояние
-// одной строкой — к распределению · N дней / ждём выручку (смена ещё идёт) /
-// согласовано / распределять нечего / до учёта. Точка — пока есть
-// несогласованный день. Тап ведёт на страницу распределения; сам тап ничего
-// не согласует. Состояний не выдумываем: «согласовано» и «распределять
+// Плитка «Сбор и распределение» (пакет AMBAR-FINANCE-HUB, финальный вид 26 ноя
+// 2026): на плитке только «N из M» и состояние одной строкой — ждёт сбора /
+// ждёт распределения / ждут · N дней / согласовано / получать нечего /
+// распределять нечего / до учёта; учётный день и слово «районов» — в доступном
+// названии кнопки и на самой странице. Точка — пока день не согласован. Тап
+// ведёт на страницу обоих шагов: пока ждём районы — на сбор, иначе — на
+// распределение (CR_GO = 2); сам тап ничего не получает и не согласует. Сводки
+// ещё нет — место держим, состояний не выдумываем: «согласовано» и «получать
 // нечего» только по данным.
 function fhCollectionTile(){
   const st = fbCrcState(), today = _dayIsoFor(0);
   const ctx = st && st.c.day !== today ? fbDayT(st.c.day) : 'сегодня';
-  let cap = '', dot = false, agreed = false, num;
-  const aed = v => `<strong>${fbFmt(v)}</strong><small>AED</small>`;
+  let cap = '', dot = false, agreed = false, go = 'fbOpenCash()', num;
   if(!st){
     num = FB_CR_ERR ? '<strong class="fh-none">—</strong>' : '<strong class="is-skel" style="min-width:34px">00</strong>';
     cap = FB_CR_ERR ? 'Не удалось загрузить' : '';
   } else {
-    const {c, known, pend, real, waiting} = st;
-    if(c.before){ num = '<strong class="fh-none">—</strong>'; cap = 'до учёта'; }
-    else if(!known){ num = '<strong class="is-skel" style="min-width:34px">00</strong>'; dot = true; }   // книги дней ещё грузятся
-    else if(pend.length){ const n = pend.length; num = aed(st.sum); cap = `к распределению · ${n} ${pluralize(n, 'день', 'дня', 'дней')}`; dot = true; }
-    else if(waiting.length){ num = '<strong class="fh-none">—</strong>'; cap = 'ждём выручку'; dot = true; }
-    else if(st.done){ num = aed(0); cap = 'согласовано'; agreed = true; }
-    else { num = aed(0); cap = 'распределять нечего'; }
+    const {c, wait, known, pend, real, waiting} = st, need = c.need || 0;
+    num = `<strong>${c.done || 0}</strong><span class="fh-of">из <b>${need}</b></span>`;
+    if(c.before){ cap = 'до учёта'; }
+    else if(!need){ cap = 'получать нечего'; }
+    else if(wait.length){ cap = 'ждёт сбора'; dot = true; }
+    else if(!known){ dot = true; go = 'fbOpenDist()'; }                       // книги дней ещё грузятся
+    else if(!real.length){ cap = waiting.length ? 'ждёт сбора' : 'распределять нечего'; dot = !!waiting.length; }
+    else if(st.done){ cap = 'согласовано'; agreed = true; go = 'fbOpenDist()'; }
+    else if(pend.length === 1){ cap = 'ждёт распределения'; dot = true; go = 'fbOpenDist()'; }
+    else { const n = pend.length || waiting.length; cap = `ждут · ${n} ${pluralize(n, 'день', 'дня', 'дней')}`; dot = true; if(pend.length) go = 'fbOpenDist()'; }
   }
-  const lbl = `Распределение выручки: ${ctx}${cap ? `, ${cap}` : ''}${st && st.pend.length ? `, ${fbFmt(st.sum)} AED` : ''}`;
+  const later = st ? st.ds.filter(x => !x.empty && x.later && !x.done).length : 0;
+  const lbl = `Сбор и распределение выручки: ${ctx}${st ? `, получено от ${st.c.done || 0} из ${st.c.need || 0} районов` : ''}${later ? `, ${later} завтра` : ''}${cap ? `, ${cap}` : ''}`;
   const capHtml = cap ? escS(cap) : (!st && FB_CR_ERR ? '' : '<span class="is-skel" style="min-width:60px;height:11px">0000</span>');
-  return `<button type="button" class="fh-tile" data-tile="collection"${agreed ? ' data-agreed="true"' : ''} onclick="fbOpenCash()" aria-label="${escS(lbl)}">
-    <span class="fh-tile-head"><span class="fh-icon">${luc('hand-coins')}</span><span class="fh-tile-title">Распределение</span><span class="fh-dot" aria-hidden="true"${dot ? '' : ' hidden'}></span></span>
+  return `<button type="button" class="fh-tile" data-tile="collection"${agreed ? ' data-agreed="true"' : ''} onclick="${go}" aria-label="${escS(lbl)}">
+    <span class="fh-tile-head"><span class="fh-icon">${luc('hand-coins')}</span><span class="fh-tile-title">Сбор и распределение</span><span class="fh-dot" aria-hidden="true"${dot ? '' : ' hidden'}></span></span>
     <span class="fh-tile-metric"><span class="fh-primary fh-number">${num}</span><span class="fh-caption${!st && FB_CR_ERR ? ' dn' : ''}" data-caption="collection">${capHtml}</span></span>
     ${luc('chevron-right', 'fh-tile-arrow')}
   </button>`;
@@ -25984,6 +26002,7 @@ function cdyBodyHtml(d, loading){
       <div class="cd-net cd-arithmetic-row"><span class="cd-operator" aria-label="Равно">=</span><span class="cd-row-label">Выручка по приложению</span><strong id="cdHanded">—</strong><span class="cd-calc-unit">AED</span></div>
     </div>
     <div class="cd-state-note is-warning" id="cdPendingNote" hidden><span>Расходы ждут решения</span> <strong id="cdPendingAmt"></strong></div>
+    <button type="button" class="cd-collection-link" id="cdCollection" onclick="fbToCash()" hidden><span id="cdCollectionLbl"></span><strong id="cdCollectionN"></strong>${luc('chevron-right')}</button>
     <div class="cd-actual">
       <label for="cdActual">Собрал по факту</label>${cdyIn('cdActual', 'handed_fact', d, {ph: d ? fbFmt(d.handed) : '0', desc: 'cdActualHint'})}
       <p id="cdActualHint" hidden></p>
@@ -26104,6 +26123,12 @@ function cdySync(d){
   ded('cdDedTips', d.tips_cash, true); ded('cdDedTea', d.tea); ded('cdDedSpend', d.spend_cash ?? d.spend, true); ded('cdDedKept', d.kept);
   money('cdHanded', d.handed, {bare: true});
   if(show('cdPendingNote', n(d.spend_pending) > 0)) text('cdPendingAmt', fbFmt(d.spend_pending) + ' AED');
+  if(show('cdCollection', n(d.cash_need) > 0)){
+    const full = n(d.cash_got) >= n(d.cash_need);
+    html('cdCollectionLbl', `${luc(full ? 'circle-check' : 'clock-3')}Получил по районам`);
+    text('cdCollectionN', `${fbFmt(d.cash_got)} из ${fbFmt(d.cash_need)}`);
+    $('cdCollection').classList.toggle('is-partial', !full);
+  }
   ph('cdActual', fbFmt(d.handed));
   const manualFact = d.handed_src === 'manual', recon = d.handed_src === 'recon';
   // под полем — только откуда факт, если он со сверки

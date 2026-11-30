@@ -3689,6 +3689,8 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-finance-hub .fh-number>small{font-size:11px;color:#b2a7ba;line-height:14px}
 #ambar-finance-hub .fh-of{font-family:Manrope,sans-serif;font-size:16px;line-height:24px;letter-spacing:-.04em}
 #ambar-finance-hub .fh-of>b{font-weight:500}
+#ambar-finance-hub .fh-sl{font-family:Manrope,sans-serif;font-size:16px;line-height:24px;color:var(--fh-muted)}
+#ambar-finance-hub .fh-pair{display:inline-flex;align-items:baseline;gap:inherit;white-space:nowrap}
 #ambar-finance-hub .fh-caption{min-width:0;font-size:11px;line-height:15px;font-weight:400;color:#aaa1b3;letter-spacing:-.035em;white-space:normal}
 #ambar-finance-hub .fh-tile[data-tile="collection"] .fh-caption{color:var(--fh-muted)}
 #ambar-finance-hub .fh-tile[data-agreed="true"] .fh-caption{color:#a4bba8}
@@ -3703,7 +3705,7 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-finance-hub .fh-wallet-value small,#ambar-finance-hub .fh-wallet-equivalent{font-size:11px;line-height:15px;color:var(--fh-muted)}
 #ambar-finance-hub .fh-primary{font-family:Manrope,-apple-system,BlinkMacSystemFont,sans-serif;font-size:14px;line-height:21px;font-weight:400;letter-spacing:0;color:var(--fh-muted);font-variant-numeric:tabular-nums}
 #ambar-finance-hub .fh-primary.fh-number{font-size:20px;line-height:24px;font-weight:500;color:var(--fh-text)}
-#ambar-finance-hub .fh-primary>strong,#ambar-finance-hub .fh-primary .fh-of{font:inherit;letter-spacing:inherit;color:inherit}
+#ambar-finance-hub .fh-primary strong,#ambar-finance-hub .fh-primary .fh-of{font:inherit;letter-spacing:inherit;color:inherit}
 #ambar-finance-hub .fh-app .fh-tiles .fh-tile-arrow{position:absolute;right:12px;bottom:12px;width:12px!important;height:15px!important;color:var(--fh-muted)}
 #ambar-finance-hub .fh-tile-metric{padding-right:10px}
 #ambar-finance-hub .fh-tile-wide .fh-tile-metric{padding-right:0}
@@ -24754,40 +24756,48 @@ function fbCrcState(){
           got: c.need > 0 && !wait.length, locked: !ready.length,
           done: known && real.length > 0 && !pend.length && !waiting.length};
 }
-// Плитка «Сбор и распределение» (пакет AMBAR-FINANCE-HUB, финальный вид 26 ноя
-// 2026): на плитке только «N из M» и состояние одной строкой — ждёт сбора /
-// ждёт распределения / ждут · N дней / согласовано / получать нечего /
-// распределять нечего / до учёта; учётный день и слово «районов» — в доступном
-// названии кнопки и на самой странице. Точка — пока день не согласован. Тап
-// ведёт на страницу обоих шагов: пока ждём районы — на сбор, иначе — на
-// распределение (CR_GO = 2); сам тап ничего не получает и не согласует. Сводки
-// ещё нет — место держим, состояний не выдумываем: «согласовано» и «получать
-// нечего» только по данным.
+// Плитка «Сбор/распределение» (пакет AMBAR-FINANCE-HUB, финальный вид 26 ноя
+// 2026; с 1 дек 2026 — по слову владельца со снимком плитки «1 из 1 · ждут · 2
+// дня»: «пиши сбор/распределение, а ниже н из н / н из н»): заголовок
+// «Сбор/распределение», под ним два счёта через косую — сбор «получено из
+// нужных районов» за учётный день и распределение «в сейфе из дней к
+// распределению» (те же группы, что на этапе «Распределение»: ждут
+// подтверждения + в сейфе + ждём выручку; согласованные прошлые дни уходят со
+// страницы — и из счёта тоже). Словесное состояние только там, где счёт его не
+// скажет: до учёта / получать нечего / распределять нечего / не удалось
+// загрузить; прежние «ждёт сбора», «ждут · N дней», «согласовано» остались в
+// доступном названии кнопки. Точка — пока день не согласован. Тап ведёт на
+// страницу обоих шагов: пока ждём районы — на сбор, иначе — на распределение
+// (CR_GO = 2); сам тап ничего не получает и не согласует.
 function fhCollectionTile(){
   const st = fbCrcState(), today = _dayIsoFor(0);
   const ctx = st && st.c.day !== today ? fbDayT(st.c.day) : 'сегодня';
-  let cap = '', dot = false, agreed = false, go = 'fbOpenCash()', num;
+  const skel = '<strong class="is-skel" style="min-width:34px">00</strong>', sl = '<span class="fh-sl">/</span>';
+  let cap = '', word = '', dot = false, agreed = false, go = 'fbOpenCash()', num, dd = null, dt = null;
   if(!st){
-    num = FB_CR_ERR ? '<strong class="fh-none">—</strong>' : '<strong class="is-skel" style="min-width:34px">00</strong>';
+    num = FB_CR_ERR ? '<strong class="fh-none">—</strong>' : skel + sl + skel;
     cap = FB_CR_ERR ? 'Не удалось загрузить' : '';
   } else {
     const {c, wait, known, pend, real, waiting} = st, need = c.need || 0;
-    num = `<strong>${c.done || 0}</strong><span class="fh-of">из <b>${need}</b></span>`;
+    // распределение: в сейфе из дней к распределению — как группы на этапе
+    if(known){ dd = real.length - pend.length; dt = real.length + waiting.length; }
+    const pair = (a, b) => `<span class="fh-pair"><strong>${a}</strong><span class="fh-of">из <b>${b}</b></span></span>`;   // счёт не рвётся на переносе
+    num = pair(c.done || 0, need) + sl + (known ? pair(dd, dt) : skel);
     if(c.before){ cap = 'до учёта'; }
     else if(!need){ cap = 'получать нечего'; }
-    else if(wait.length){ cap = 'ждёт сбора'; dot = true; }
+    else if(wait.length){ word = 'ждёт сбора'; dot = true; }
     else if(!known){ dot = true; go = 'fbOpenDist()'; }                       // книги дней ещё грузятся
-    else if(!real.length){ cap = waiting.length ? 'ждёт сбора' : 'распределять нечего'; dot = !!waiting.length; }
-    else if(st.done){ cap = 'согласовано'; agreed = true; go = 'fbOpenDist()'; }
-    else if(pend.length === 1){ cap = 'ждёт распределения'; dot = true; go = 'fbOpenDist()'; }
-    else { const n = pend.length || waiting.length; cap = `ждут · ${n} ${pluralize(n, 'день', 'дня', 'дней')}`; dot = true; if(pend.length) go = 'fbOpenDist()'; }
+    else if(!real.length){ if(waiting.length){ word = 'ждёт сбора'; dot = true; } else cap = 'распределять нечего'; }
+    else if(st.done){ word = 'согласовано'; agreed = true; go = 'fbOpenDist()'; }
+    else if(pend.length === 1){ word = 'ждёт распределения'; dot = true; go = 'fbOpenDist()'; }
+    else { const n = pend.length || waiting.length; word = `ждут · ${n} ${pluralize(n, 'день', 'дня', 'дней')}`; dot = true; if(pend.length) go = 'fbOpenDist()'; }
   }
   const later = st ? st.ds.filter(x => !x.empty && x.later && !x.done).length : 0;
-  const lbl = `Сбор и распределение выручки: ${ctx}${st ? `, получено от ${st.c.done || 0} из ${st.c.need || 0} районов` : ''}${later ? `, ${later} завтра` : ''}${cap ? `, ${cap}` : ''}`;
-  const capHtml = cap ? escS(cap) : (!st && FB_CR_ERR ? '' : '<span class="is-skel" style="min-width:60px;height:11px">0000</span>');
+  const lbl = `Сбор и распределение выручки: ${ctx}${st ? `, получено от ${st.c.done || 0} из ${st.c.need || 0} районов` : ''}${
+    dt !== null ? `, в сейфе ${dd} из ${dt} ${pluralize(dt, 'дня', 'дней', 'дней')}` : ''}${later ? `, ${later} завтра` : ''}${cap || word ? `, ${cap || word}` : ''}`;
   return `<button type="button" class="fh-tile" data-tile="collection"${agreed ? ' data-agreed="true"' : ''} onclick="${go}" aria-label="${escS(lbl)}">
-    <span class="fh-tile-head"><span class="fh-icon">${luc('hand-coins')}</span><span class="fh-tile-title">Сбор и распределение</span><span class="fh-dot" aria-hidden="true"${dot ? '' : ' hidden'}></span></span>
-    <span class="fh-tile-metric"><span class="fh-primary fh-number">${num}</span><span class="fh-caption${!st && FB_CR_ERR ? ' dn' : ''}" data-caption="collection">${capHtml}</span></span>
+    <span class="fh-tile-head"><span class="fh-icon">${luc('hand-coins')}</span><span class="fh-tile-title">Сбор/распределение</span><span class="fh-dot" aria-hidden="true"${dot ? '' : ' hidden'}></span></span>
+    <span class="fh-tile-metric"><span class="fh-primary fh-number">${num}</span>${cap ? `<span class="fh-caption${!st && FB_CR_ERR ? ' dn' : ''}" data-caption="collection">${escS(cap)}</span>` : ''}</span>
     ${luc('chevron-right', 'fh-tile-arrow')}
   </button>`;
 }

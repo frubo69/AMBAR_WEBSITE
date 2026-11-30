@@ -11,8 +11,10 @@
      остальных прежний.
   C. Границы: меньше 3 и больше общего нельзя, не число — нельзя; общий срок
      снимает своё значение.
-  D. Срок визы, «за пределами ОАЭ» и заметка от напоминания не зависят и друг
-     друга не стирают.
+  D. Продлили визу (дата позже прежней или первая дата) — своё напоминание
+     снято, снова общий срок (владелец, 30 ноя 2026); та же дата, дата
+     раньше (поправка), «за пределами ОАЭ» и заметка напоминание не трогают,
+     напоминание не трогает их.
   E. Настоящий чек-лист (owner_routes.handle_checklist): строка «Визы», её
      подпись, счёт и цвет — до и после.
   F. «Отложить до завтра» на карточке (владелец, 28 ноя 2026): отметка
@@ -116,19 +118,47 @@ async def main():
     people = {p["name"]: p["remind"] for p in await orr._visas_view(DAY)}
     eq("мусор в базе (99, 1) читается как общий срок", (people[D], people[A]), (14, 14))
 
-    print("\nD. Срок визы и напоминание друг друга не стирают")
+    print("\nD. Продлили визу — напоминание снова общее; остальное друг друга не стирает")
     await call(orr.handle_visas_remind, "POST", {"name": B, "days": 6, "as": "Т"})
-    await call(orr.handle_visas_set, "POST", {"name": B, "until": plus(DAY, 40), "note": "продлили", "as": "Т"})
+    await call(orr.handle_visas_set, "POST", {"name": B, "until": plus(DAY, 8), "note": "та же дата", "as": "Т"})
     p = {x["name"]: x for x in await orr._visas_view(DAY)}[B]
-    eq("продлили визу — напоминание за 6 осталось", (p["until"], p["note"], p["remind"]), (plus(DAY, 40), "продлили", 6))
+    eq("та же дата, заметка — напоминание за 6 осталось", (p["until"], p["note"], p["remind"]), (plus(DAY, 8), "та же дата", 6))
+    await call(orr.handle_visas_set, "POST", {"name": B, "until": plus(DAY, 7), "note": "та же дата", "as": "Т"})
+    p = {x["name"]: x for x in await orr._visas_view(DAY)}[B]
+    eq("дата на день раньше — поправка, не продление: напоминание за 6 осталось", (p["until"], p["remind"]), (plus(DAY, 7), 6))
+    await call(orr.handle_visas_set, "POST", {"name": B, "until": plus(DAY, 7), "abroad": True, "note": "та же дата", "as": "Т"})
+    p = {x["name"]: x for x in await orr._visas_view(DAY)}[B]
+    eq("«за пределами ОАЭ» с той же датой — напоминание за 6 осталось", (p["abroad"], p["remind"]), (True, 6))
+    st, r = await call(orr.handle_visas_set, "POST", {"name": B, "until": plus(DAY, 40), "note": "продлили", "as": "Т"})
+    p = {x["name"]: x for x in r["people"]}[B]
+    doc = await db._db.staff_visas.find_one({"_id": B})
+    eq("продлили визу (дата позже) — напоминание снова общее, своего в базе нет",
+       (st, p["until"], p["note"], p["abroad"], p["remind"], doc.get("remind")), (200, plus(DAY, 40), "продлили", False, 14, None))
+    eq("в чек-лист B встанет за 14 дней, как все", (B in [n for n, _ in await due(plus(DAY, 25))], B in [n for n, _ in await due(plus(DAY, 26))]), (False, True))
+    await call(orr.handle_visas_set, "POST", {"name": B, "until": plus(DAY, 60), "note": "продлили", "as": "Т"})
+    doc = await db._db.staff_visas.find_one({"_id": B})
+    eq("продлили ещё раз без своего срока — ничего не сломалось, remind по-прежнему пуст", doc.get("remind"), None)
     await call(orr.handle_visas_remind, "POST", {"name": B, "days": 9, "as": "Т"})
     p = {x["name"]: x for x in await orr._visas_view(DAY)}[B]
-    eq("поменяли напоминание — срок и заметка на месте", (p["until"], p["note"], p["remind"], p["abroad"]), (plus(DAY, 40), "продлили", 9, False))
+    eq("поменяли напоминание — срок и заметка на месте", (p["until"], p["note"], p["remind"], p["abroad"]), (plus(DAY, 60), "продлили", 9, False))
+    await call(orr.handle_visas_set, "POST", {"name": B, "until": "", "note": "продлили", "as": "Т"})
+    p = {x["name"]: x for x in await orr._visas_view(DAY)}[B]
+    eq("срок сняли (пустая дата) — напоминание за 9 осталось", (p["until"], p["remind"]), ("", 9))
+    await call(orr.handle_visas_set, "POST", {"name": B, "until": plus(DAY, 30), "note": "продлили", "as": "Т"})
+    p = {x["name"]: x for x in await orr._visas_view(DAY)}[B]
+    eq("записали дату заново — как продление: напоминание общее", (p["until"], p["remind"]), (plus(DAY, 30), 14))
+    await db._db.staff_visas.update_one({"_id": B}, {"$set": {"until": "мусор", "remind": 5}})
+    await call(orr.handle_visas_set, "POST", {"name": B, "until": plus(DAY, 30), "as": "Т"})
+    p = {x["name"]: x for x in await orr._visas_view(DAY)}[B]
+    eq("мусор вместо прежней даты — новая дата как продление: напоминание общее", (p["until"], p["remind"]), (plus(DAY, 30), 14))
     await call(orr.handle_visas_remind, "POST", {"name": E, "days": 4, "as": "Т"})
     eq("за пределами ОАЭ со своим сроком — в чек-лист всё равно не идёт", E in [n for n, _ in await due(plus(DAY, 4))], False)
     st, r = await call(orr.handle_visas_remind, "POST", {"name": "Новый человек", "days": 8, "as": "Т"})
     p = {x["name"]: x for x in r["people"]}["Новый человек"]
     eq("человек без срока визы: напоминание записано, в чек-лист не идёт", (st, p["remind"], p["until"], p["days"]), (200, 8, "", None))
+    st, r = await call(orr.handle_visas_set, "POST", {"name": "Новый человек", "until": plus(DAY, 30), "as": "Т"})
+    p = {x["name"]: x for x in r["people"]}["Новый человек"]
+    eq("записали ему первую дату — напоминание общее", (st, p["until"], p["remind"]), (200, plus(DAY, 30), 14))
 
     print("\nE. Настоящий чек-лист")
     await db._db.staff_visas.delete_many({})

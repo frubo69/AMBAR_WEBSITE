@@ -6300,6 +6300,16 @@ def _visa_remind(v: dict) -> int:
     return n if VISA_REMIND_MIN <= n < VISA_HORIZON_DAYS else VISA_HORIZON_DAYS
 
 
+def _visa_until(v: dict) -> str:
+    """Записанный срок визы ГГГГ-ММ-ДД или пусто (мусор в базе — тоже пусто)."""
+    until = str((v or {}).get("until") or "")
+    try:
+        datetime.strptime(until, "%Y-%m-%d")
+    except ValueError:
+        return ""
+    return until
+
+
 def _visas_reply(day: str, people: list, **extra) -> dict:
     return {**extra, "today": day, "horizon": VISA_HORIZON_DAYS, "remind_min": VISA_REMIND_MIN,
             "people": people}
@@ -6382,9 +6392,21 @@ async def handle_visas_set(request):
         except ValueError:
             return web.json_response({"error": "bad_date"}, status=400, headers=CORS_HEADERS)
     who = str(body.get("as") or "").strip()[:60] or _owner_name(request)
-    await db.visa_set(name, {"until": until, "abroad": bool(body.get("abroad")),
-                             "note": str(body.get("note") or "").strip()[:80], "by": who})
-    log.info(f"[visa] {name}: до {until or '—'}{' · за пределами ОАЭ' if body.get('abroad') else ''} · {who}")
+    fields = {"until": until, "abroad": bool(body.get("abroad")),
+              "note": str(body.get("note") or "").strip()[:80], "by": who}
+    # Продлили визу — дата позже прежней (или прежней не было): свой срок
+    # напоминания был поставлен под старую визу, с новой человек напоминает о
+    # себе как все, за общий срок (владелец, 30 ноя 2026: «они продлили визы,
+    # даты обновились, а таймер остался — он должен сбрасываться снова до
+    # обычных настроек, когда они её обновили»). Та же дата, дата раньше
+    # (поправка), «за пределами ОАЭ» и заметка напоминание не трогают.
+    old = next((v for v in await db.visas_all() if str(v.get("_id") or "") == name), {})
+    renewed = bool(until) and until > _visa_until(old)
+    if renewed and _visa_remind(old) < VISA_HORIZON_DAYS:
+        fields["remind"] = None
+    await db.visa_set(name, fields)
+    log.info(f"[visa] {name}: до {until or '—'}{' · за пределами ОАЭ' if body.get('abroad') else ''}"
+             + (" · продлена, напоминание снова общее" if "remind" in fields else "") + f" · {who}")
     day = _biz_day_start(datetime.now(DUBAI_TZ)).date().isoformat()
     return web.json_response(_visas_reply(day, await _visas_view(day), ok=True), headers=CORS_HEADERS)
 

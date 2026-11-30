@@ -4129,9 +4129,13 @@ html.kb #accOv.pyr #ambar-payroll[data-shell="existing"] .py-content{padding-bot
 /* Карточка человека: под суммой к выплате — начислено и удержано той же сеткой, в две колонки. */
 #ambar-payroll .pyr-person-metrics{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px;padding-top:12px;border-top:1px solid #403547}
 #ambar-payroll .pyr-person-metrics dd{font-size:19px;line-height:26px}
-/* «Убрать из зарплат» — красным. */
-#ambar-payroll .py-inline-link.pyr-danger{color:var(--py-red)}
-#ambar-payroll .py-inline-link.pyr-danger>svg:first-child{color:var(--py-red)}
+/* Архив уехавших: вход внизу ведомости со счётом перед стрелкой; строки архива — как люди ведомости,
+   справа кнопка «Вернулся»; строка на ответе сервера притушена. */
+#ambar-payroll .pyr-arch-n{font-size:12px;line-height:18px;color:var(--py-muted);font-variant-numeric:tabular-nums}
+#ambar-payroll .pyr-arch-n:empty{display:none}
+#ambar-payroll .py-person.pyr-arch[aria-busy="true"]{opacity:.6}
+#ambar-payroll .pyr-arch-back{flex:none;gap:6px;min-height:36px;padding:7px 12px}
+#ambar-payroll .pyr-arch-back>svg{width:15px;height:15px;color:var(--py-gold)}
 /* «Одно имя на двоих»: кто остался в ведомости и кто без зарплаты. */
 #ambar-payroll .pyr-dupe+.pyr-dupe{margin-top:12px;padding-top:12px;border-top:1px solid #2d2635}
 #ambar-payroll .pyr-dupe strong{display:block;font-size:13px;line-height:20px;font-weight:600}
@@ -22908,6 +22912,8 @@ const LUC = {
   'bell':              '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
   'car':               '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
   'circle-minus':      '<circle cx="12" cy="12" r="10"/><path d="M8 12h8"/>',
+  'archive':           '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+  'archive-restore':   '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h2"/><path d="M20 8v11a2 2 0 0 1-2 2h-2"/><path d="m9 15 3-3 3 3"/><path d="M12 12v9"/>',
   'clock':             '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   'list-checks':       '<path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/>',
   'loader-circle':     '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
@@ -24959,7 +24965,7 @@ function fhRatesTile(){
 // «Штрафы / авансы / долги», карточка человека зонами и её подстраницы.
 // Данные, расчёты, ручки, подтверждения и переходы — прежние (fbSave,
 // fbPersonAdd, fbPersonOpen, tenPay, fbPendDo, fbPenEdit, fbPaySeg,
-// fbWorkRows, fbAdvGo, fbItemForm, fbPayOut, fbPersonHide). Оболочка строится
+// fbWorkRows, fbAdvGo, fbItemForm, fbPayOut, pyrArchiveAsk). Оболочка строится
 // на вход; та же страница того же месяца при обновлении книги не
 // пересобирается — числа ложатся на место (fbPaint), списки перерисовываются,
 // поле под пальцем не трогаем.
@@ -25235,7 +25241,7 @@ async function fbMonthStep(d, quiet){
 // Перерисовать всё, что смотрит на месяц: карточку на странице и открытый
 // месячный экран. Экран дня месяц не листает — у него свой день.
 const FB_VIEWS = {finb: () => accFinB(), finrp: () => accFinRP(), finnp: () => accFinNP(), finsafe: () => accFinSafe('finsafe'), finsafedays: () => accFinSafe('finsafedays'), finsafetools: () => accFinSafe('finsafetools'),
-                  finbud: () => accFinBud(true), finpay: () => accFinPay(), finperson: () => accFinPerson(), finitems: () => accFinItems(), finbonus: () => accFinBonus(),
+                  finbud: () => accFinBud(true), finpay: () => accFinPay(), finperson: () => accFinPerson(), finitems: () => accFinItems(), finbonus: () => accFinBonus(), finarchive: () => accFinArchive(),
                   finddcm: () => accFinDdcM(), finexp: () => accFinExp(true), finpayroll: () => accFinPayroll()};
 function fbRepaint(){
   const box = document.getElementById('finBook');
@@ -29188,7 +29194,7 @@ async function accFinPay(){
 function pyrPayRender(b){
   const main = pyrBody(); if(!main) return;
   const page = main.querySelector('.py-page[data-month]');
-  if(page && page.dataset.month === b.month && !page.dataset.loading){ fbPaint(); pyrRateSync(b); return; }
+  if(page && page.dataset.month === b.month && !page.dataset.loading){ fbPaint(); pyrRateSync(b); pyrArchSync(b); return; }
   pyrPut(pyrPayHtml(b, b.month));
 }
 // Поле курса — по книге, если в нём не стоит человек.
@@ -29229,6 +29235,9 @@ function pyrPayHtml(b, m){
         <div class="py-options" id="fbRole" aria-label="Роль">${fbRoleChips(true)}</div>
         <button type="button" class="py-primary" onclick="fbPersonAdd()">Добавить</button>
       </div>
+    </section>
+    <section class="py-add-zone pyr-arch-zone">
+      <button type="button" class="py-inline-link" data-action="archive" onclick="pyrArchiveGo()">${luc('archive')}<span>Архив уехавших</span><small class="pyr-arch-n" id="pyArchN">${pyrArchN(pay)}</small>${luc('chevron-right')}</button>
     </section>` : pyrState('Загрузка…', 'loader-circle')}
   </div>`;
 }
@@ -29307,16 +29316,6 @@ function fbPersonOpen(name, from){
   FB.person = name; FB.personFrom = from || 'finpay'; FB.personSub = null;
   accOpen('finperson');
   ACC_BACK = () => accOpen(FB.personFrom);
-}
-async function fbPersonHide(name){
-  if(!await askDialog('Убрать из зарплат?', `${name} пропадёт из списка. Записи о выплатах останутся в книге.`,
-                      'Убрать', 'Вернуться назад', 'bad')) return;
-  try{
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/person',
-      {method: 'POST', body: {name, hidden: true, month: FB.month, as: _meName()}});
-    if(res.book){ fbApply(res.book); }
-    ACC_BACK = null; accOpen('finpay');
-  }catch(e){ _toast('Не удалось убрать'); }
 }
 
 // ── Вышел на работу / уехал ─────────────────────────────────────────────
@@ -29437,6 +29436,8 @@ function fbWorkPick(field){
 }
 function fbWorkPicked(ymd){
   const k = FB.workPick || {}, work = (fbWorkPerson() || {}).work || [], w = work[k.i];
+  if(k.field === 'arch') return pyrArchiveSend(ymd);                 // день отъезда — в архив уехавших
+  if(k.field === 'return') return pyrReturnSend(k.name, ymd);        // вернулся из архива — новый приезд
   if(k.field === 'back') return fbWorkSend({action: 'start', day: ymd});
   if(!w) return fbWorkSend({action: k.field === 'from' ? 'start' : 'end', day: ymd});
   // Уехал и снова вышел: дата выхода позже отъезда — новый период, прошлый
@@ -29469,13 +29470,120 @@ async function fbWorkSend(body){
   }
 }
 
+// ── Архив уехавших ─────────────────────────────────────────────────────────
+// Владелец, 30 ноя 2026: «создай архив уехавших водителей с очень удобным
+// интуитивно понятным управлением — чтобы убрать из зп ведомости и премий
+// тех, кто уехал, а из архива возвращать тех, кто вернулся». Архив — это
+// прежние «скрытые из ведомости» (fin_people.hidden), только на виду и с
+// дорогой назад. «В архив уехавших» на карточке: день отъезда закрывает
+// период работы, как «Уезжает» в окладе (уже уехал — день известен, только
+// подтвердить; ещё работает — выбрать день в календаре), и с этого месяца
+// человека нет ни в ведомости, ни в листе премий; прошлые месяцы — как были.
+// Страница архива — за строкой «Архив уехавших» внизу ведомости; «Вернулся»
+// у строки — новый приезд с выбранного дня, человек снова в ведомости.
+let PYR_ARCH = null;                            // список архива, как пришёл с сервера
+const PYR_ARCH_ROLE = {driver: 'водитель', operator: 'оператор', senior: 'старший оператор', other: 'офис'};
+function pyrArchN(pay){ const n = (pay || {}).archived || 0; return n ? String(n) : ''; }
+function pyrArchSync(b){ const el = document.getElementById('pyArchN'); if(el) el.textContent = pyrArchN(fbCur(b)); }
+function pyrArchiveGo(){ accOpen('finarchive'); }
+async function pyrArchiveAsk(name){
+  const p = (fbCur(fbBook(FB.month)).people || []).find(x => x.name === name) || {name};
+  const who = p.title || name, work = p.work || [], last = work[work.length - 1], today = _dayIsoFor(0);
+  // не выплаченное за этот месяц уйдёт из ведомости вместе с ним — сказать до, а не после
+  const left = FB.month === fbMonthNow() && p.left > 0 ? `не выплачено ${fbFmt(p.left)} AED за ${fbMonthT(FB.month).toLowerCase()}` : '';
+  if(last && last.to && last.to <= today){
+    if(!await askDialog(`${who} — в архив?`, `Уехал ${fbWorkDay(last.to)}. Уйдёт из ведомости и листа премий; вернуть можно из архива.${
+                        left ? ` ${left[0].toUpperCase()}${left.slice(1)} — уйдёт из ведомости вместе с ним.` : ''}`,
+                        'В архив', 'Вернуться назад')) return;
+    return pyrArchiveSend(last.to);
+  }
+  FB.workPick = {field: 'arch', i: -1, has: false, day: last && last.to && last.to > today ? last.to : today,
+                 lbl: `${who} — день отъезда, в архив${left ? ` · ${left}` : ''}`};
+  openDate('fbWork');
+}
+async function pyrArchiveSend(day){
+  const name = FB.person, who = ((fbWorkPerson() || {}).title) || name;
+  try{
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/archive',
+      {method: 'POST', body: {name, day, month: FB.month, as: _meName()}});
+    if(res.book) fbApply(res.book);
+    if(res.archive) PYR_ARCH = res.archive;
+    TEN = null; _tenAt = 0;                                      // лист премий — заново, уже без него
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    _toast(`${who} — в архиве`);
+    ACC_BACK = null; accOpen(FB.personFrom || 'finpay');
+  }catch(e){
+    const code = ((e || {}).payload || {}).error;
+    _toast(code === 'unknown_person' ? 'Его нет в ведомости' : FB_WK_ERR[code] || 'Не удалось положить в архив');
+  }
+}
+// Страница архива: прошлый список сразу, свежий — когда придёт (перерисовка
+// только если он другой, чтобы не сбивать прокрутку); без списка и без ответа
+// — картинка «Не удалось загрузить» с повтором. Полосы месяца нет: архив один.
+async function accFinArchive(){
+  ACC_BACK = () => accOpen('finpay');
+  pyrOpen('archive', 'Архив уехавших', '');
+  pyrPut(PYR_ARCH ? pyrArchiveHtml(PYR_ARCH) : pyrState('Загрузка…', 'loader-circle'));
+  const gone = () => ACC_VIEW !== 'finarchive' || !document.getElementById('ambar-payroll'), was = JSON.stringify(PYR_ARCH);
+  try{
+    const r = await ownerApi.ownerFetch('/api/owner/finance/book/pay/archive');
+    PYR_ARCH = r.people || [];
+  }catch(e){
+    if(gone()) return;
+    if(!PYR_ARCH) pyrFail('accFinArchive()'); else _toast('Не удалось обновить');
+    return;
+  }
+  if(!gone() && JSON.stringify(PYR_ARCH) !== was) pyrPut(pyrArchiveHtml(PYR_ARCH));
+}
+function pyrArchiveHtml(a){
+  const rows = a || [];
+  if(!rows.length) return pyrState('Уехавших нет', 'users-round');
+  return `<div class="py-page"><section class="py-list-zone"><div class="py-group-title"><h2>Уехали</h2><span>${rows.length}</span></div>${rows.map(pyrArchRow).join('')}</section></div>`;
+}
+function pyrArchRow(p){
+  const who = p.title || p.name;
+  const sub = [PYR_ARCH_ROLE[p.role] || p.role_ru || '', p.role === 'driver' ? p.district_code || '' : '',
+               p.gone ? `уехал ${fbWorkDay(p.gone)}` : 'день отъезда не указан'].filter(Boolean).join(' · ');
+  return `<div class="py-person pyr-arch" data-n="${escS(p.name)}">
+    <span class="py-avatar">${escS(fbIni(who))}</span>
+    <span class="py-person-name"><strong>${escS(who)}</strong><small>${escS(sub)}</small></span>
+    <button type="button" class="py-secondary pyr-arch-back" data-action="return" data-n="${escS(p.name)}" onclick="pyrReturnAsk(this.dataset.n)">${luc('archive-restore')}Вернулся</button></div>`;
+}
+function pyrReturnAsk(name){
+  const p = (PYR_ARCH || []).find(x => x.name === name) || {};
+  FB.workPick = {field: 'return', name, i: -1, has: false, day: _dayIsoFor(0), lbl: `${p.title || name} — вернулся, вышел на работу`};
+  openDate('fbWork');
+}
+async function pyrReturnSend(name, day){
+  const p = (PYR_ARCH || []).find(x => x.name === name), who = (p && p.title) || name;
+  const row = document.querySelector(`.pyr-arch[data-n="${CSS.escape(name)}"]`), btn = row && row.querySelector('button');
+  if(row) row.setAttribute('aria-busy', 'true');
+  if(btn) btn.disabled = true;
+  try{
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/archive/return',
+      {method: 'POST', body: {name, day, month: FB.month || fbMonthNow(), as: _meName()}});
+    if(res.book) fbApply(res.book);
+    PYR_ARCH = res.archive || (PYR_ARCH || []).filter(x => x.name !== name);
+    TEN = null; _tenAt = 0;                                      // лист премий — заново, уже с ним
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    _toast(`${who} снова в ведомости`);
+    if(ACC_VIEW === 'finarchive' && document.getElementById('ambar-payroll')) pyrPut(pyrArchiveHtml(PYR_ARCH));
+  }catch(e){
+    if(row) row.removeAttribute('aria-busy');
+    if(btn) btn.disabled = false;
+    const code = ((e || {}).payload || {}).error;
+    _toast(code === 'not_archived' ? 'Он уже не в архиве' : FB_WK_ERR[code] || 'Не удалось вернуть');
+    if(code === 'not_archived') accFinArchive();
+  }
+}
+
 // ── Экран человека ────────────────────────────────────────────────────────
 // Карточка зонами (владелец, 27 ноя 2026, пакет AMBAR-PAYROLL): «К выплате»
 // — месяц и сумма, под ней начислено и удержано; «Оклад» — строка-ссылка, тап
 // по сумме открывает оклад; список действий — Аванс · Удержания и премии ·
 // Выплаты · Итог · Заметка, каждое своей подстраницей с прежним блоком
-// целиком (поля, даты, режимы, формы, подтверждения); внизу «Убрать из
-// зарплат». FB.personSub — какая подстраница открыта; стрелка назад с неё —
+// целиком (поля, даты, режимы, формы, подтверждения); внизу «В архив
+// уехавших». FB.personSub — какая подстраница открыта; стрелка назад с неё —
 // в карточку, из карточки — туда, откуда пришли.
 const PYR_SUB_T = {salary: 'Оклад', advance: 'Аванс', items: 'Удержания и премии', pays: 'Выплаты', total: 'Итог', note: 'Заметка'};
 async function accFinPerson(){
@@ -29526,8 +29634,8 @@ function pyrPersonHtml(p, b){
       ${link('total', 'calculator', 'Итог')}
       ${link('note', 'sticky-note', 'Заметка')}
     </section>
-    <section class="py-list-zone" aria-label="Управление">
-      <button type="button" class="py-inline-link pyr-danger" data-n="${escS(p.name)}" onclick="fbPersonHide(this.dataset.n)">${luc('circle-minus')}<span>Убрать из зарплат</span>${luc('chevron-right')}</button>
+    <section class="py-list-zone" aria-label="Архив">
+      <button type="button" class="py-inline-link" data-action="archive" data-n="${escS(p.name)}" onclick="pyrArchiveAsk(this.dataset.n)">${luc('archive')}<span>В архив уехавших</span>${luc('chevron-right')}</button>
     </section>
   </div>`;
 }
@@ -31248,6 +31356,7 @@ function accOpen(id){
   if(id === 'finperson') accFinPerson();
   if(id === 'finitems') accFinItems();
   if(id === 'finbonus') accFinBonus();
+  if(id === 'finarchive') accFinArchive();
   if(id === 'finpayroll') accFinPayroll();
   if(id === 'finrpout')  accFinRpOut();
   if(id === 'finrates')  accFinRates();

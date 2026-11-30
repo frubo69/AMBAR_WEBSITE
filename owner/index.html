@@ -3253,6 +3253,9 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 :is(#ambar-safe,.sf-days-host) .sf-day-bottom>span{font-size:11px;line-height:16px;color:#c0ac91}
 :is(#ambar-safe,.sf-days-host) .sf-confirm{display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:9px 14px;border:1px solid #e2c386;border-radius:10px;background:#e2c386;color:#241b0d;font-size:12px;line-height:18px;font-weight:700;white-space:nowrap}
 :is(#ambar-safe,.sf-days-host) .sf-confirm svg.lucide{width:15px!important;height:15px!important;stroke-width:2}
+:is(#ambar-safe,.sf-days-host) .sf-day-edit{display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:9px 14px;border:1px solid #4a3f52;border-radius:10px;background:#2c2538;color:#e2c386;font-size:12px;line-height:18px;font-weight:700;white-space:nowrap}
+:is(#ambar-safe,.sf-days-host) .sf-day-bottom>.sf-day-edit,:is(#ambar-safe,.sf-days-host) .sf-day-bottom>.sf-confirm{flex:1 1 0;min-width:0}
+:is(#ambar-safe,.sf-days-host) .sf-day-edit svg.lucide{width:15px!important;height:15px!important;stroke-width:2}
 #ambar-safe #sfDoneGroup{margin-top:20px}
 :is(#ambar-safe,.sf-days-host) .sf-done-heading{color:#a8bdae}
 /* Замок сбора (владелец, 27 ноя 2026): группа «Ждём выручку» и строка дня без кнопки — на месте
@@ -3343,7 +3346,7 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe .sf-dialog p{font-size:12px;line-height:20px;color:#c3b5cc;margin:10px 0 18px}
 #ambar-safe .sf-dialog form>div{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 #ambar-safe .sf-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@container safepage (max-width:370px){#ambar-safe .sf-main{padding-left:11px;padding-right:11px}#ambar-safe .sf-header{padding-left:11px;padding-right:11px}#ambar-safe .sf-month{margin-left:11px;margin-right:11px}#ambar-safe .sf-pools dd{font-size:20px;line-height:27px}#ambar-safe .sf-pools>div+div{padding-left:0}#ambar-safe .sf-pools dt{font-size:11px}#ambar-safe .sf-balance-top{padding:18px 13px 16px}#ambar-safe .sf-pools{padding-left:13px;padding-right:13px}#ambar-safe .sf-composition-label{padding-left:13px;padding-right:13px}#ambar-safe .sf-wallet{padding:11px 13px;gap:8px}#ambar-safe .sf-wallet-label{font-size:11px}#ambar-safe .sf-quick-actions button{padding:8px 13px}#ambar-safe .sf-section-heading h2{font-size:17px}#ambar-safe .sf-edit-row{grid-template-columns:minmax(0,1fr) 126px}#ambar-safe .sf-day-bottom{gap:6px}#ambar-safe .sf-day-bottom .sf-confirm,#ambar-safe .sf-day-bottom .sf-wait-tag{padding:9px 10px}#ambar-safe .sf-header>span{font-size:11px}}
+@container safepage (max-width:370px){#ambar-safe .sf-main{padding-left:11px;padding-right:11px}#ambar-safe .sf-header{padding-left:11px;padding-right:11px}#ambar-safe .sf-month{margin-left:11px;margin-right:11px}#ambar-safe .sf-pools dd{font-size:20px;line-height:27px}#ambar-safe .sf-pools>div+div{padding-left:0}#ambar-safe .sf-pools dt{font-size:11px}#ambar-safe .sf-balance-top{padding:18px 13px 16px}#ambar-safe .sf-pools{padding-left:13px;padding-right:13px}#ambar-safe .sf-composition-label{padding-left:13px;padding-right:13px}#ambar-safe .sf-wallet{padding:11px 13px;gap:8px}#ambar-safe .sf-wallet-label{font-size:11px}#ambar-safe .sf-quick-actions button{padding:8px 13px}#ambar-safe .sf-section-heading h2{font-size:17px}#ambar-safe .sf-edit-row{grid-template-columns:minmax(0,1fr) 126px}#ambar-safe .sf-day-bottom{gap:6px}#ambar-safe .sf-day-bottom .sf-confirm,#ambar-safe .sf-day-bottom .sf-day-edit,#ambar-safe .sf-day-bottom .sf-wait-tag{padding:9px 10px}#ambar-safe .sf-header>span{font-size:11px}}
 /* Load after safe-visual.css. Host supplies actual middle-of-screen height.
    The host also owns header/tabbar and any already reserved safe area. */
 #ambar-safe{width:100%;height:var(--sf-available-height,100%);min-height:0}
@@ -26618,14 +26621,20 @@ function sfySource(d){
 // который район ещё не сдал деньги (книга: cash_ready false, cash_wait — коды
 // районов), идёт без «Подтвердить» — на месте кнопки замок с кодами; сервер
 // такой день и не примет. wait можно отдать снаружи: страница сбора знает
-// готовность и по своим данным.
+// готовность и по своим данным. Внизу слева у готового дня — кнопка «Изменить»
+// (владелец, 1 дек 2026: «оставь возможность проваливаться внутрь редактирования
+// тапом на цифру, просто добавь в левый нижний угол ещё кнопку изменить вместо
+// „в сейф после подтверждения“»): тот же data-open-day, что у тапа по цифре, —
+// открывает кассу дня; у запертого дня подпись «В сейф после сбора» осталась.
+// Обе кнопки сплошные и одной ширины (flex:1): «не делай этих дешёвых
+// полупрозрачных кнопок, и размер должен быть одинаковый у них».
 function sfyPendRow(d, wait){
   const {date, wd} = sfyDayLabel(d.day), busy = SFY.busy.has(d.day);
   if(!wait && d.cash_ready === false) wait = d.cash_wait || [];
   const cell = (t, v, red) => { const c = sfyDeltaCls(v, red); return `<div><dt>${t}</dt><dd${c ? ` class="${c}"` : ''}>${sfySigned(v)}</dd></div>`; };
   const bottom = wait
     ? `<div class="sf-day-bottom"><span>В сейф после сбора</span><span class="sf-wait-tag">${luc('lock-keyhole')}<span data-sf="wait">${wait.map(escS).join(' · ') || '—'}</span></span></div>`
-    : `<div class="sf-day-bottom"><span>В сейф после подтверждения</span><button type="button" class="sf-confirm" data-confirm="${d.day}"${busy ? ' disabled' : ''}>${luc('check')}<span data-sf="confirm-label">${busy ? 'Подтверждаем…' : 'Подтвердить'}</span></button></div>
+    : `<div class="sf-day-bottom"><button type="button" class="sf-day-edit" data-open-day="${d.day}" aria-label="Изменить кассу дня за ${escS(date)}">${luc('pencil')}<span>Изменить</span></button><button type="button" class="sf-confirm" data-confirm="${d.day}"${busy ? ' disabled' : ''}>${luc('check')}<span data-sf="confirm-label">${busy ? 'Подтверждаем…' : 'Подтвердить'}</span></button></div>
     <p class="sf-row-error" data-sf="error" hidden role="alert"></p>`;
   return `<article class="sf-day sf-pending${wait ? ' sf-wait' : ''}" role="listitem" data-day="${d.day}">
     <button type="button" class="sf-day-main" data-open-day="${d.day}" aria-label="Открыть кассу дня за ${escS(date)}"><span><strong data-sf="date">${escS(date)}</strong><small data-sf="weekday">${escS(wd)}</small></span><span class="sf-day-value"><small>Выручка · AED</small><strong data-sf="base">${fbFmt(d.base)}</strong></span>${luc('chevron-right')}</button>

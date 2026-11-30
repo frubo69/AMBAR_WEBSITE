@@ -24906,16 +24906,24 @@ function fhAnalytics(month, b, err){
 function fhTiles(b){
   return `<section class="fh-tiles" aria-label="Разделы финансов">${fhRpTile()}${fhCollectionTile()}${fhSafeTile(b)}${fhPayrollTile(b)}${fhRatesTile()}</section>`;
 }
-// «РП−»: вход без числа (владелец: сумма этому входу не нужна) — ровно та же
-// страница выбора расхода, что открывает кнопка «РП−» на странице «РП» из сейфа
-// (fbRpOutPage через accFinRpOut), с тем же месяцем и теми же разделами.
+// «РП−»: расходы фонда за сегодня — число (владелец, 1 дек 2026: «пиши расходы
+// сегодня, и пиши сколько расходов, а не просто расходы из РП»; до того вход
+// был без числа — «Расходы из РП»). Число — expenses_sum учётного дня с
+// отметкой today в книге текущего месяца, какой бы месяц ни листали на хабе:
+// то же, из чего складывается «За месяц» на странице «РП−» (safe.rp_out =
+// expenses_since); книги текущего месяца ещё нет — скелет. Тап — ровно та же
+// страница выбора расхода, что открывает кнопка «РП−» на странице «РП» из
+// сейфа (fbRpOutPage через accFinRpOut), с тем же месяцем и теми же разделами.
 // История расходов — только внутри «РП−» (пилюля в шапке страницы); полоса
 // «История» под чертой на плитке была 30 ноя 2026 (75fa7d7 → 578857a) и снята
 // по слову владельца: «кнопку верни как было, историю только внутри оставь».
 function fhRpTile(){
-  return `<button type="button" class="fh-tile" data-tile="rp-minus" onclick="accOpen('finrpout')" aria-label="РП−. Расходы из РП — та же страница, что РП− в сейфе">
+  const mb = fbBook(fbMonthNow()), t0 = mb ? (mb.days || []).find(x => x.today) : null;
+  const v = mb ? (t0 ? t0.expenses_sum : 0) : null;
+  const lbl = `РП−. Расходы сегодня${v !== null ? ` ${fbFmt(v)} AED` : ''}. Та же страница, что РП− в сейфе`;
+  return `<button type="button" class="fh-tile" data-tile="rp-minus" onclick="accOpen('finrpout')" aria-label="${escS(lbl)}">
     <span class="fh-tile-head"><span class="fh-icon">${luc('banknote-arrow-down')}</span><span class="fh-tile-title">РП−</span></span>
-    <span class="fh-tile-metric"><span class="fh-primary">Расходы<br>из РП</span></span>
+    <span class="fh-tile-metric"><span class="fh-context">Расходы сегодня</span><span class="fh-primary fh-number">${fhNum(v, {skel: !mb, w: 70})}<small>AED</small></span></span>
     ${luc('chevron-right', 'fh-tile-arrow')}
   </button>`;
 }

@@ -4605,38 +4605,42 @@ async def _cash_live(day: str) -> dict:
     return out
 
 
-def cash_split(amounts: dict, marks: dict) -> tuple[list, list]:
-    """Готовность дня к распределению — (ждём, получили): коды районов, где за
-    день было что брать (суммы района не empty). Район сдал, когда стоит
-    «Получил» по нему (cash:<oid>) или старая отметка на весь день (cash).
-    День готов, когда ждать некого.
+def cash_split(amounts: dict, marks: dict, live: dict | None = None) -> tuple[list, list]:
+    """Готовность дня к распределению — (ждём, получили): коды районов.
 
-    Одна проверка на всех (владелец, 27 ноя 2026: «за несобранную смену нельзя
-    давать распределять выручку», «сделай замок в обоих»): готовность дней на
-    странице сбора (cash_round → days), флаг cash_ready/cash_wait у ждущего дня
-    в книге (finance_routes.build) и отказ подтвердить такой день откуда бы то
-    ни было (finance_routes.handle_day_ok)."""
-    legacy = bool((marks.get("cash") or {}).get("done"))
+    Этапа «Сбор» с отметками «Получил» по районам больше нет (владелец, 30 ноя
+    2026: «из распределения выручки убери первый этап, он не нужен»), и отметки
+    (marks) готовность не держат. Ждём только районы, чья смена за эти сутки
+    ещё идёт (live — _cash_live, только у сегодняшних суток): их деньги не
+    окончательны, водители ещё возят и тратят. Остальные районы, где за день
+    было что брать (суммы не empty), — получены. День готов, когда ждать некого.
+
+    Одна проверка на всех (владелец, 27 ноя 2026: «сделай замок в обоих»):
+    готовность дней на странице распределения (cash_round → days), флаг
+    cash_ready/cash_wait у ждущего дня в книге (finance_routes.build) и отказ
+    подтвердить такой день откуда бы то ни было (finance_routes.handle_day_ok)."""
+    live = live or {}
     wait, got = [], []
     for oid in OFFICE_IDS:
         p = amounts.get(oid) or {}
-        if not p or p.get("empty"):
-            continue
-        ok = legacy or bool((marks.get(f"cash:{oid}") or {}).get("done"))
-        (got if ok else wait).append(OFFICE_CODES.get(oid, oid))
+        if oid in live:
+            wait.append(OFFICE_CODES.get(oid, oid))
+        elif p and not p.get("empty"):
+            got.append(OFFICE_CODES.get(oid, oid))
     return wait, got
 
 
 async def cash_wait(day: str, orders: list | None = None, marks: dict | None = None) -> tuple[list, list]:
     """cash_split за один день: суммы районов — _cash_amounts по доставленным
-    заказам этих суток, отметки — чек-лист дня. Заказы и отметки можно отдать
-    готовыми, если они уже прочитаны."""
+    заказам этих суток, идущие смены — _cash_live (только у сегодняшних суток).
+    Заказы можно отдать готовыми, если они уже прочитаны; marks — для старых
+    вызовов, готовность от отметок не зависит."""
     if orders is None:
         since, until = _bizday.window_utc(day, day)
         orders = await db.orders_between(since, until)
-    if marks is None:
-        marks = (await db.checklist_many([day])).get(day) or {}
-    return cash_split(await _cash_amounts(day, orders), marks)
+    today = _biz_date(_now_dubai()).isoformat()
+    live = await _cash_live(day) if day == today else {}
+    return cash_split(await _cash_amounts(day, orders), marks or {}, live)
 
 
 async def cash_round(day: str) -> dict:
@@ -4802,15 +4806,14 @@ async def cash_round(day: str) -> dict:
                                (max((t["at"] for t in taken), default="") if got else ""),
                     "later": later, "later_at": str(m.get("at") or "") if later else ""})
     # Готовность по дням (владелец, 20 окт 2026: «сделай так, чтобы можно было
-    # распределить любые собранные суммы»): день готов к распределению, когда
-    # все районы, где за него было что брать, его сдали — целиком, «именно за
-    # этот день» (solo) или через перенос (via). Сегодняшний день, пока смена
-    # идёт, ждёт — и не держит уже собранные прошлые. Та же проверка
-    # (cash_split) запирает подтверждение дня в книге — см. там.
+    # распределить любые собранные суммы»; 30 ноя 2026 — без этапа сбора):
+    # день готов к распределению, когда его смены закрыты. Сегодняшний день,
+    # пока смена идёт, ждёт — и не держит прошлые. Та же проверка (cash_split)
+    # запирает подтверждение дня в книге — см. там.
     days_out = []
     for d in sorted(set(need_days) | {day}):
         amounts = today_amounts if d == day else past[d]
-        wait, got = cash_split(amounts, marks if d == day else (marks_all.get(d) or {}))
+        wait, got = cash_split(amounts, marks if d == day else (marks_all.get(d) or {}), live if d == day else {})
         if not wait and not got:
             continue
         days_out.append({"day": d, "ready": not wait, "wait": wait, "got": got,
@@ -5693,12 +5696,6 @@ async def handle_checklist(request):
 
     day_start = _chk_at(day, 12.0)
     day_end = day_start + timedelta(days=1)
-    cash = await _chk_cash(day_start, day_end)
-    try:
-        cr = await cash_round(day)
-    except Exception as e:                                   # noqa: BLE001
-        log.warning(f"[chk] сбор денег по районам: {e}")
-        cr = {"done": 0, "need": 1 if cash else 0, "all_done": False, "net_total": cash}
     try:
         marks = await db.checklist_get(day)
     except Exception as e:
@@ -5757,27 +5754,10 @@ async def handle_checklist(request):
                   else (f"пересчёта нет · {' '.join(OFFICE_CODES.get(o, o) for o in без_пересчёта)}"
                         if без_пересчёта else "все бутылки в реестре")),
                  без_кодов == 0 and not без_пересчёта, now, day, plan, go="qr", n=без_кодов),
-        # Сдал ли водитель наличные, система знать не может: деньги переходят
-        # из рук в руки. Поэтому единственная отметка, которую ставит человек,
-        # — и сумма рядом, чтобы было с чем сверяться.
-        # «собрал 4 из 5 районов», а не «получил 4 из 5» (владелец, 22 ноя
-        # 2026: «пусть в чек-листе пишет не просто сбор выручки 4 из 5
-        # районов, а собрал 4 из 5 районов»).
-        _chk_row("cash", "Сбор выручки",
-                 (f"собрал {cr['done']} из {cr['need']} {'района' if cr['need'] == 1 else 'районов'}"
-                  + (f" · соберу завтра {cr.get('later', 0)}" if cr.get("later") else "")
-                  + f" · выручка {cr['net_total']:,}".replace(",", " ") + " AED"
-                  + (f" · из них за прошлые дни {cr.get('carry_total', 0):,}".replace(",", " ")
-                     if cr.get("carry_total") else "")
-                  if cr["need"] else "наличных за смену не было"),
-                 cr["all_done"] or cr.get("settled") or not cr["need"],
-                 now, day, plan, go="cash",
-                 n=max(0, cr["need"] - cr["done"] - cr.get("later", 0))),
+        # Строки «Сбор выручки» («собрал N из M районов») больше нет: этап
+        # сбора с отметками «Получил» убран (владелец, 30 ноя 2026: «из
+        # распределения выручки убери первый этап, он не нужен»).
     ]
-    if _cash_hot(cr):
-        for r in rows:
-            if r["id"] == "cash":
-                r.update({"state": "late", "due": "", "late_min": 0})
     # Несогласованный расход — красный сразу, в любой час и за любой день
     # (владелец, 7 ноя 2026); окно «с 12:00, к 23:00» из плана остаётся только
     # зелёному «все разобраны». За прошлую смену — «опаздывает», за эту —

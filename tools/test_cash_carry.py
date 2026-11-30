@@ -81,9 +81,11 @@ async def main():
         # Готовность по дням (владелец, 20 окт 2026: распределять любые собранные суммы)
         JVC, BB = own.OFFICE_CODES["jvc"], own.OFFICE_CODES["bbay"]
         дни = {x["day"]: x for x in cr["days"]}
-        eq("по дням: 18-е ждёт JVC (Бизнес Бей сдал в свой день), 19-е ждёт Бизнес Бей, 20-е ждёт JVC — ни один не готов",
-           [(d, x["ready"], x["wait"], x["got"]) for d, x in sorted(дни.items())],
-           [(D1, False, [JVC], [BB]), (D2, False, [BB], []), (D3, False, [JVC], [])])
+        # Отметок «Получил» нет (владелец, 30 ноя 2026: «из распределения выручки
+        # убери первый этап»): прошлые дни готовы сразу, ждём только идущую смену.
+        eq("по дням: отметки не держат — 18-е, 19-е и 20-е готовы, получены все, у кого было что брать",
+           [(d, x["ready"], x["wait"], sorted(x["got"])) for d, x in sorted(дни.items())],
+           [(D1, True, [], sorted([JVC, BB])), (D2, True, [], [BB]), (D3, True, [], [JVC])])
 
         print("── «Получил» закрывает и перенесённое ───────────────────────")
         await post("/api/owner/checklist/mark", {"day": D3, "item": "cash:jvc", "done": True})
@@ -92,8 +94,8 @@ async def main():
         eq("JVC получил 20-го — перенесённое остаётся видно в этом дне", (j["done"], j["net_all"], [c["day"] for c in j["carry"]]),
            (True, 1300, [D1]))
         дни = {x["day"]: x for x in cr["days"]}
-        eq("по дням: 18-е готово (JVC через 20-е, Бизнес Бей в свой день) и 20-е готово, 19-е всё ещё ждёт Бизнес Бей",
-           [(d, x["ready"], x["wait"]) for d, x in sorted(дни.items())], [(D1, True, []), (D2, False, [BB]), (D3, True, [])])
+        eq("по дням: отметка готовность не меняет — все три готовы",
+           [(d, x["ready"], x["wait"]) for d, x in sorted(дни.items())], [(D1, True, []), (D2, True, []), (D3, True, [])])
         eq("готовый день знает свою выручку: 18-е 1000 + 700", дни[D1]["net"], 1700)
         c18 = await get("/api/owner/cash-round", day=D1)
         eq("18-е JVC теперь «получил» (через 20-е)", dist(c18, "jvc")["done"], True)
@@ -106,7 +108,7 @@ async def main():
         cr = await get("/api/owner/cash-round", day=D3)
         eq("снял отметку — 18-е снова в переносе, не получено", (dist(cr, "jvc")["done"], [c["day"] for c in dist(cr, "jvc")["carry"]],
            dist(await get("/api/owner/cash-round", day=D1), "jvc")["done"]), (False, [D1], False))
-        eq("и по дням 18-е снова ждёт JVC", [(x["day"], x["ready"]) for x in cr["days"]], [(D1, False), (D2, False), (D3, False)])
+        eq("и по дням готовность прежняя — все готовы", [(x["day"], x["ready"]) for x in cr["days"]], [(D1, True), (D2, True), (D3, True)])
 
         print("── «Соберу завтра» ──────────────────────────────────────────")
         r = await post("/api/owner/cash-round/later", {"day": D3})
@@ -126,15 +128,12 @@ async def main():
         print("── чек-лист ─────────────────────────────────────────────────")
         # Чек-лист не берёт день из будущего — проверяем на 19-м: JVC везёт
         # 18-е и не получен, Бизнес Бей получен (через 20-е).
+        # Строки «Сбор выручки» в чек-листе больше нет (этап сбора убран, 30 ноя 2026).
         chk = await get("/api/owner/checklist", day=D2)
-        row = next(x for x in chk.get("rows", []) if x.get("id") == "cash")
-        eq("19-е: не решено, в подписи — прошлые дни", (row["state"] != "done", row["s"]),
-           (True, "собрал 1 из 2 районов · выручка 1 400 AED · из них за прошлые дни 1 000"))
+        eq("19-е: строки «Сбор выручки» в чек-листе нет", [x.get("id") for x in chk.get("rows", []) if x.get("id") == "cash"], [])
         await post("/api/owner/cash-round/later", {"day": D2})
         chk = await get("/api/owner/checklist", day=D2)
-        row = next(x for x in chk.get("rows", []) if x.get("id") == "cash")
-        eq("«Соберу завтра» на 19-е — строка решена, в подписи «соберу завтра 1»",
-           (row["state"], "соберу завтра 1" in row["s"], row["n"]), ("done", True, 0))
+        eq("и после «Соберу завтра» её нет", [x.get("id") for x in chk.get("rows", []) if x.get("id") == "cash"], [])
 
         print("── старая отметка на весь день ──────────────────────────────")
         await db.checklist_set(D2, "cash", True, "1")

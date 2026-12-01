@@ -18,6 +18,12 @@ handle_day_set — и книга после записи обязана дать
 «выручка − Барракуда», крипту — до всей свободной; дотянули до упора — книга
 после записи даёт ЧП ровно ноль, а соседнее поле не тронуто.
 
+И сторож на баг 2 дек 2026: поле с числом носило data-day с датой, а по
+data-day приложение находит полосы дня и вешает на них листание дней
+(bindDayBars) — число уезжало за пальцем и перелистывался день. Проверяется,
+что жест вешается только хозяевам дня (общий / ckl / wh / mvh), а поле шкалы
+даты в data-day не носит.
+
     python3 tools/test_cash_day_preview.py
 """
 import asyncio, json, os, random, subprocess, sys, tempfile
@@ -193,7 +199,15 @@ const grid = (max, sug, more) => {
 };
 const grids = {a: grid(31884, 16509), b: grid(7765.73, 7765.73), c: grid(16510, 1135), d: grid(24100, 30000), e: grid(0, 0),
                f: grid(50, 20), g: grid(31884, 16509, {k0: 123, v0: 12345})};
-console.log(JSON.stringify({out, grids}));
+// жест листания дня — только хозяевам дня, не строкам и полям с датой
+const marked = ['общий', 'ckl', 'wh', 'mvh', '2026-11-29', '2026-12-01'].map(day => ({dataset: {day}}));
+const swiped = [], painted = [];
+global.dayBarPaint = el => painted.push(el.dataset.day);
+global.daySwipe = el => swiped.push(el.dataset.day);
+global.dayBarOff = () => 0; global.dayBarStep = () => false;
+global.document = {querySelectorAll: () => marked};
+bindDayBars();
+console.log(JSON.stringify({out, grids, swiped, painted, flagged: marked.filter(e => e.dataset.swipe).map(e => e.dataset.day)}));
 '''
 
 
@@ -257,7 +271,7 @@ def main():
     # постоянные шкалы — теми же строками, что в приложении: поменяют деление — тест пойдёт с новым
     пост = "\n".join(l for l in src.split("\n") if l.startswith("const CDY_STEP = ") or l.startswith("const CDY_DIALS = "))
     assert пост.count("const ") == 2, "постоянные шкалы не найдены"
-    js = пост + "\n" + "\n".join(_функция(src, f) for f in ("cdyTyped", "cdyPreview", "cdyDialGrid", "cdyDialVal", "cdyDialPos", "cdyDialRange")) + JS
+    js = пост + "\n" + "\n".join(_функция(src, f) for f in ("cdyTyped", "cdyPreview", "cdyDialGrid", "cdyDialVal", "cdyDialPos", "cdyDialRange", "bindDayBars")) + JS
     собрано = [asyncio.run(случай(**c)) for c in СЛУЧАИ]
     with tempfile.TemporaryDirectory() as tmp:
         open(os.path.join(tmp, "t.js"), "w", encoding="utf-8").write(js)
@@ -269,6 +283,17 @@ def main():
     for c, p in zip(собрано, ответ["out"]):
         сверить(c, p)
     сетка(ответ["grids"])
+    # листание дней: только хозяевам дня; поле шкалы — без data-day
+    хозяева = ["общий", "ckl", "wh", "mvh"]
+    поле = _функция(src, "cdyNum")
+    плохо = []
+    if ответ["swiped"] != хозяева or ответ["painted"] != хозяева or ответ["flagged"] != хозяева:
+        плохо.append(f"жест листания дня повешен на {ответ['swiped']}, перекрашены {ответ['painted']}")
+    if "data-day=" in поле or "data-cday=" not in поле:
+        плохо.append("поле шкалы снова носит data-day")
+    if плохо:
+        БЕДЫ.append(("листание дня", плохо))
+    print(f"  {'ok ' if not плохо else 'БЕДА'} листание дня: только хозяевам дня, поле шкалы без data-day" + ("" if not плохо else "   " + "; ".join(плохо)))
     print(f"\nИТОГ: {'все прошли' if not БЕДЫ else 'ЕСТЬ РАСХОЖДЕНИЯ'} — {ПРОШЛО[0]} из {len(СЛУЧАИ)}")
     return 1 if БЕДЫ else 0
 

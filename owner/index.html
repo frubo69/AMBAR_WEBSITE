@@ -2924,7 +2924,7 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
    пустого поля — предложение системы — тем же цветом, что число; под фокусом гаснет. Взяли
    (.is-held) — кайма светлеет сразу, под пальцем; тянут (.is-scrubbing) — кайма и число золотом,
    число чуть крупнее. Подсказка движением (.is-hinting, по нажатию кнопки): числа одно за другим
-   на миг подаются влево, пока под ними справа въезжают ленты. */
+   на миг подаются в сторону «больше» (--cd-nudge), пока под ними въезжают ленты. */
 #ambar-cash-day .cd-dial{position:relative;height:40px;border:1px solid transparent;border-radius:11px;background:transparent;transition:border-color .16s ease,background-color .16s ease}
 #ambar-cash-day .cd-legend-value{height:40px;padding:3px 13px 0}
 #ambar-cash-day .cd-legend-field{position:absolute;left:0;top:2px;display:block;width:100%;min-width:0;height:28px;margin:0;padding:0 12px;border:0;border-radius:0;background:transparent;appearance:none;-webkit-appearance:none;font:inherit;letter-spacing:inherit;font-variant-numeric:inherit;color:var(--cd-text);text-align:left;text-overflow:ellipsis;pointer-events:none;transform-origin:12px 50%;transition:transform .22s cubic-bezier(.2,.85,.3,1.3),color .16s ease}
@@ -2941,7 +2941,7 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 #ambar-cash-day .cd-legend.is-editing .cd-legend-field:focus{outline:0}
 #ambar-cash-day .cd-legend.is-editing .cd-legend-field:focus::placeholder{color:#8f7f9c}
 #ambar-cash-day .cd-legend-field.saved{color:var(--cd-green)}
-@keyframes cd-dial-nudge{0%{transform:translateX(0)}36%{transform:translateX(-6px)}100%{transform:translateX(0)}}
+@keyframes cd-dial-nudge{0%{transform:translateX(0)}36%{transform:translateX(var(--cd-nudge,6px))}100%{transform:translateX(0)}}
 #ambar-cash-day .cd-legend.is-hinting .cd-legend-field{animation:cd-dial-nudge .62s cubic-bezier(.3,.6,.3,1) var(--cd-hint-delay,0ms) both}
 @media(prefers-reduced-motion:reduce){#ambar-cash-day .cd-legend.is-hinting .cd-legend-field{animation:none}#ambar-cash-day .cd-legend-field,#ambar-cash-day .cd-dial,#ambar-cash-day .cd-dial-scale{transition:none}}
 #ambar-cash-day .cd-chart-issue{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:180px;padding:12px;border-radius:12px;background:#281d29;color:var(--cd-red);font-size:12px;line-height:18px;text-align:center}
@@ -21950,6 +21950,13 @@ function глянутьПлашку(midId, sumId){
 
 function bindDayBars(){
   document.querySelectorAll('[data-day]').forEach(el => {
+    // Хозяин дня помечен словом (общий / ckl / wh / mvh). Дата в data-day — это
+    // данные строки или поля (за какой они день), а не полоса дня: ни жест, ни
+    // перекраску на них не вешаем. До 2 дек 2026 жест вешался на всё с data-day,
+    // и поле с числом в «Распределении» (data-day = дата дня) уезжало за пальцем,
+    // а после отпускания перелистывался день (владелец со снимком: «откуда баг
+    // взялся — цифра уезжает в направлении скролла»).
+    if(/^\d{4}-\d\d-\d\d$/.test(el.dataset.day || '')) return;
     dayBarPaint(el);
     if(el.dataset.swipe) return;
     el.dataset.swipe = '1';
@@ -25933,10 +25940,12 @@ function cdyEditors(d){
 // чтобы без правки в сеть не ходить; пишет «Готово» (cdyDone), Enter = уйти с поля,
 // пустое поле = предложение системы. Вне правки заперто (readonly, cdyEditors).
 // Рамка поля — обёртка .cd-dial: в ней число и под ним холст шкалы (cdyDialDraw).
+// День поля — в data-cday, НЕ в data-day: по data-day приложение находит полосы
+// дня и вешает на них листание дней (bindDayBars).
 function cdyNum(id, field, d, label, dec){
   const val = d && d.manual ? d.manual[field] : null, empty = val === null || val === undefined;
   return `<div class="cd-dial"><input id="${id}" class="cd-legend-field" data-field="${field}" type="text" inputmode="decimal" placeholder="—" autocomplete="off" aria-label="${label}"
-      value="${cdyFmt(val)}"${d ? ` data-day="${d.day}"` : ''} data-was="${empty ? '' : val}"${dec ? ' data-dec="1"' : ''} readonly tabindex="-1"
+      value="${cdyFmt(val)}"${d ? ` data-cday="${d.day}"` : ''} data-was="${empty ? '' : val}"${dec ? ' data-dec="1"' : ''} readonly tabindex="-1"
       onfocus="this.select()" oninput="cdyLive()" onkeydown="if(event.key==='Enter'){this.blur()}" onblur="cdyBlur(this)"><canvas class="cd-dial-scale" aria-hidden="true"></canvas></div>`;
 }
 // Число в поле легенды: тысячи через пробел, копейки — только когда они есть
@@ -26046,14 +26055,14 @@ async function cdyDone(){
   cdyDialsFlush();
   const dirty = [];
   CDY_DIALS.forEach(([id]) => {
-    const inp = document.getElementById(id); if(!inp || !inp.dataset.day) return;
+    const inp = document.getElementById(id); if(!inp || !inp.dataset.cday) return;
     const t = cdyTyped(inp);
     if(Number.isNaN(t.now) || (t.now !== null && Math.abs(t.now) > 10000000)) inp.value = cdyFmt(t.was);
     else if(!t.same) dirty.push(inp);
   });
   CDY.alloc = false; cdyEditors(); cdyLive();
   if(!dirty.length) return;
-  const day = dirty[0].dataset.day;
+  const day = dirty[0].dataset.cday;
   CDY.saving = true;
   try{
     if(!await fbAskDay(day, 'Распределение')){ dirty.forEach(inp => { inp.value = cdyFmt(cdyTyped(inp).was); }); return; }
@@ -26081,10 +26090,9 @@ async function cdyDone(){
 // красивым моушн-дизайном; условная единица — сто дирхам; максимальный прокрут
 // докидывает оставшиеся до дирхама копейки; но чтобы можно было и клавишами
 // тоже вписать». В правке у полей легенды под числом лента делений: деление —
-// 100 AED, каждое десятое выше, игла посередине стоит на числе, большие числа
-// справа (CDY_DIR). Ленту листают пальцем вбок — вправо к большему, влево к
-// меньшему: она идёт за пальцем один в один, после отпускания докатывается по
-// инерции (скорость пальца переходит в
+// 100 AED, каждое десятое выше, игла посередине стоит на числе. Число тянут
+// пальцем вбок — вправо больше, влево меньше (CDY_DIR): лента идёт за пальцем
+// один в один, после отпускания докатывается по инерции (скорость пальца переходит в
 // движение без шва) и встаёт на деление; у нуля и у максимума тянется всё туже
 // и мягко отбивает. Последнее деление — ровно максимум, сколько бы до него ни
 // оставалось. Предложение системы стоит на шкале своим делением (золотая
@@ -26094,11 +26102,15 @@ async function cdyDone(){
 // или с подтверждением дня. Правила жеста — те же, что у полосы дня (daySwipe):
 // касание, порог 8 px, ось; вертикальный жест листает страницу.
 const CDY_STEP = 8, CDY_UNIT = 100, CDY_TAU = .285;     // px ленты на деление; деление — сто дирхам; затухание инерции, с
-// Куда растут числа на ленте: −1 — как на линейке, большие справа, и листают её
-// как любую ленту в телефоне — вправо (палец влево) к большему, влево к меньшему
-// (владелец, 2 дек 2026: «пусть прокрут вправо — это больше, а не меньше»; до
-// этого было +1: палец вправо — больше, большие числа слева).
-const CDY_DIR = -1;
+// Направление: +1 — палец вправо, число больше (лента идёт за пальцем, большие
+// числа на ней слева); −1 — наоборот, как линейка. Владелец, 2 дек 2026: «пусть
+// прокрут вправо — это больше, а не меньше». Так и было в первой выкладке, но на
+// телефоне число тянул ещё и чужой жест листания дня (см. bindDayBars): оно
+// уезжало за пальцем, день перелистывался, набранное пропадало — оттого и
+// казалось наоборот. В 5781b80 я прочёл «прокрут вправо» как прокрутку ленты и
+// перевернул (−1); по словам владельца о том же жесте — «цифра уезжает в
+// направлении скролла» — направление для него то, куда идёт палец. Поэтому +1.
+const CDY_DIR = 1;
 const CDY_DIALS = [['cdBarra', 'aside'], ['cdCrypto', 'collected_cr'], ['cdRp', 'collected']];
 function cdyCalm(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
 // Кадр движения: по requestAnimationFrame, а если вкладка кадров не даёт — по
@@ -26293,8 +26305,8 @@ function cdyDials(d){
   });
 }
 // Подсказка движением при входе в правку: ленты одна за другой въезжают сбоку
-// (со стороны больших чисел) и с лёгким перелётом встают на место, числа над
-// ними на миг подаются туда же, куда едет лента, — видно, что она листается вбок.
+// и с лёгким перелётом встают на место, числа над ними на миг подаются туда же,
+// куда едет лента (в сторону «больше»), — видно, что число тянется вбок.
 function cdyDialHint(){
   const lg = document.getElementById('cdLegend'); if(!lg || cdyCalm()) return;
   let i = 0;
@@ -26306,6 +26318,7 @@ function cdyDialHint(){
     i++;
     cdyDialDraw(S); cdyDialRun(S);
   });
+  lg.style.setProperty('--cd-nudge', (6 * CDY_DIR) + 'px');
   lg.classList.remove('is-hinting'); void lg.offsetWidth; lg.classList.add('is-hinting');
   clearTimeout(CDY.hintT); CDY.hintT = setTimeout(() => lg.classList.remove('is-hinting'), 1100);
 }

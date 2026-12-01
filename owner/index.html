@@ -2867,12 +2867,6 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 #ambar-cash-day .cd-date strong{font-size:17px;line-height:23px;font-weight:600}
 #ambar-cash-day .cd-date span{font-size:11px;line-height:16px;color:var(--cd-muted)}
 #ambar-cash-day .cd-native-date{position:absolute;width:1px;height:1px;opacity:0;right:20px;bottom:10px;padding:0;border:0;pointer-events:none}
-#ambar-cash-day .cd-local-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:relative;padding:8px 12px;background:#0d0a13;border-bottom:1px solid #352b3e;flex:none}
-#ambar-cash-day .cd-local-nav::before{content:"";position:absolute;left:calc(25% + 6px);right:calc(25% + 6px);top:21px;height:1px;background:#3d3244;pointer-events:none}
-#ambar-cash-day .cd-local-nav button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;position:relative;min-height:50px;min-width:0;text-align:center;font-size:11px;line-height:17px;color:#a99bb5}
-#ambar-cash-day .cd-nav-number{display:grid;place-items:center;width:27px;height:27px;flex:none;border:1px solid #514158;border-radius:50%;background:#16111f;color:#b7a7c4;font:500 13px/18px "Space Grotesk",sans-serif}
-#ambar-cash-day .cd-local-nav button[aria-current="step"]{color:var(--cd-gold)}
-#ambar-cash-day .cd-local-nav button[aria-current="step"] .cd-nav-number{background:var(--cd-gold);border-color:var(--cd-gold);color:#241b0d}
 #ambar-cash-day .cd-scroll{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#4e4259 transparent}
 #ambar-cash-day .cd-page{display:flex;flex-direction:column;flex:1 0 auto;gap:0;padding:8px 13px 10px}
 #ambar-cash-day .cd-panel{display:flex;flex-direction:column;flex:1 0 auto;border:1px solid #3b3142;border-radius:18px;overflow:hidden;background:#15111f;scroll-margin-top:12px}
@@ -2890,10 +2884,6 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 #ambar-cash-day .cd-collection-link>span>svg{color:#9db6a6}
 #ambar-cash-day .cd-collection-link>strong{font-size:12px;font-weight:500;color:#abc0b3;white-space:nowrap}
 #ambar-cash-day .cd-collection-link>svg.lucide{width:13px!important;height:13px!important;color:#9d8ba8}
-#ambar-cash-day .cd-input-unit{display:flex;align-items:center;gap:5px;min-width:0;border:1px solid #4c3c55;border-radius:10px;background:#21192b;padding:0 10px;min-height:44px}
-#ambar-cash-day .cd-input-unit input{appearance:textfield;min-width:0;width:100%;border:0;border-radius:0;background:transparent;padding:9px 0;font:500 18px/24px "Space Grotesk",sans-serif;text-align:right;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
-#ambar-cash-day .cd-input-unit input::placeholder{color:#9d8bab;opacity:1}
-#ambar-cash-day .cd-input-unit>span{font-size:11px;line-height:15px;color:#b4a6c1;flex:none}
 #ambar-cash-day .cd-status{padding:4px 7px;border-radius:7px;background:#332938;color:#d5bc8d;font-size:11px;line-height:16px;white-space:nowrap}
 #ambar-cash-day .cd-status.is-confirmed{background:#25312b;color:#a8c1af}
 #ambar-cash-day .cd-allocation-base{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px 0}
@@ -2914,35 +2904,45 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 #ambar-cash-day .cd-donut-center span{font-size:11px;color:var(--cd-muted)}
 #ambar-cash-day .cd-donut.is-rendered .cd-arc{transition:stroke-dasharray 180ms ease,stroke-dashoffset 180ms ease}
 @media(prefers-reduced-motion:reduce){#ambar-cash-day .cd-donut.is-rendered .cd-arc{transition:none}}
-#ambar-cash-day .cd-legend{display:flex;flex-direction:column;gap:13px;min-width:0;padding:5px 0}
+#ambar-cash-day .cd-legend{display:flex;flex-direction:column;gap:9px;min-width:0;padding:5px 0}
 #ambar-cash-day .cd-legend dt{display:flex;align-items:center;gap:7px;font-size:11px;line-height:17px;color:#bcb0c8}
 #ambar-cash-day .cd-dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex:none}
 #ambar-cash-day .cd-dot-barra{background:var(--cd-gold)}
 #ambar-cash-day .cd-dot-rp{background:var(--cd-rp)}
 #ambar-cash-day .cd-dot-profit{background:var(--cd-green)}
+#ambar-cash-day .cd-dot-crypto{background:transparent;border:1.5px solid var(--cd-rp)}
 #ambar-cash-day .cd-legend dd{font:500 23px/28px "Space Grotesk",sans-serif;letter-spacing:-.035em;font-variant-numeric:tabular-nums;margin-top:2px}
 #ambar-cash-day .cd-legend small{display:block;font-size:11px;line-height:15px;color:#9b8da8}
+/* Число легенды — оно же поле (владелец, 1 дек 2026: «не надо никаких шторок… те же цифры на
+   экране оставлять, просто им добавляй поле, чтобы было ясно, что можно своё число вписать»).
+   Место под рамку занято всегда — прозрачной каймой и теми же полями, поэтому «Изменить
+   распределение» ничего не сдвигает: правка (.is-editing) только красит кайму и фон. Число
+   стоит под текстом подписи (точка 6 + зазор 7 = кайма 1 + поле 12). «ЧП за день» — остаток,
+   рамки не получает, но стоит в том же шаге. Подсказка пустого поля — предложение системы —
+   тем же цветом, что число; под фокусом гаснет: видно, что поле пустое и ждёт своей суммы. */
+#ambar-cash-day .cd-legend-field,#ambar-cash-day .cd-legend-value{width:100%;min-width:0;height:36px;padding:3px 12px;border:1px solid transparent;border-radius:10px;background:transparent}
+#ambar-cash-day .cd-legend-value{display:flex;align-items:center}
+#ambar-cash-day .cd-legend-field{display:block;appearance:none;-webkit-appearance:none;margin:0;font:inherit;letter-spacing:inherit;font-variant-numeric:inherit;color:var(--cd-text);text-align:left;text-overflow:ellipsis;pointer-events:none}
+#ambar-cash-day .cd-legend-field::placeholder{color:var(--cd-text);opacity:1}
+#ambar-cash-day .cd-legend.is-editing .cd-legend-field{border-color:#4c3c55;background:#21192b;pointer-events:auto}
+#ambar-cash-day .cd-legend.is-editing .cd-legend-field:focus{border-color:var(--cd-gold);outline:0}
+#ambar-cash-day .cd-legend.is-editing .cd-legend-field:focus::placeholder{color:#8f7f9c}
+#ambar-cash-day .cd-legend-field.saved{color:var(--cd-green)}
 #ambar-cash-day .cd-chart-issue{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:180px;padding:12px;border-radius:12px;background:#281d29;color:var(--cd-red);font-size:12px;line-height:18px;text-align:center}
 #ambar-cash-day .cd-chart-issue svg.lucide{width:25px!important;height:25px!important}
 #ambar-cash-day .cd-app summary{list-style:none}
 #ambar-cash-day .cd-app summary::-webkit-details-marker{display:none}
 #ambar-cash-day .cd-app summary::marker{content:""}
-#ambar-cash-day .cd-edit-distribution>summary{display:flex;align-items:center;gap:8px;min-height:46px;padding:11px 15px;border-top:1px solid #3b2f43;background:#1e1727;font-size:12px;line-height:18px;color:#c9b9d0}
+/* «Изменить распределение» — строка-кнопка под кругом: ничего не раскрывает, включает правку
+   чисел на месте; в правке — золотом «Готово» с галочкой. */
+#ambar-cash-day .cd-edit-distribution{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:11px 15px;border-top:1px solid #3b2f43;background:#1e1727;font-size:12px;line-height:18px;color:#c9b9d0}
+#ambar-cash-day .cd-edit-distribution>span{flex:1}
+#ambar-cash-day .cd-app .cd-edit-distribution>svg.lucide{width:15px!important;height:15px!important;color:#af9cba}
+#ambar-cash-day .cd-app .cd-edit-distribution>svg.cd-done-icon,#ambar-cash-day .cd-app .cd-edit-distribution[aria-pressed="true"]>svg.cd-edit-icon{display:none}
+#ambar-cash-day .cd-app .cd-edit-distribution[aria-pressed="true"]>svg.cd-done-icon{display:block;color:var(--cd-gold)}
+#ambar-cash-day .cd-edit-distribution[aria-pressed="true"]{color:var(--cd-gold)}
+#ambar-cash-day .cd-edit-distribution:disabled{color:#7f7389}
 #ambar-cash-day summary>span{flex:1}
-#ambar-cash-day summary>svg.lucide{width:15px!important;height:15px!important;color:#af9cba}
-#ambar-cash-day summary>svg.cd-chevron{width:13px!important;height:13px!important}
-#ambar-cash-day details[open]>summary>.cd-chevron{transform:rotate(180deg)}
-#ambar-cash-day .cd-distribution-fields{display:flex;flex-direction:column;flex:1;padding:3px 14px 9px}
-#ambar-cash-day .cd-distribution-fields>.cd-field-row{flex:1;min-height:64px}
-#ambar-cash-day .cd-field-row{display:grid;grid-template-columns:minmax(0,1fr) 148px;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #32273b}
-#ambar-cash-day .cd-field-row label{font-size:12px;line-height:18px;font-weight:500}
-#ambar-cash-day .cd-field-row label small{display:block;font-size:11px;line-height:16px;font-weight:400;color:#9f90ac;margin-top:3px}
-#ambar-cash-day .cd-field-result{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 0 4px;font-size:12px;line-height:18px}
-#ambar-cash-day .cd-field-result strong{font:500 18px/24px "Space Grotesk",sans-serif;color:var(--cd-gold)}
-#ambar-cash-day .cd-field-hint{margin-top:8px!important;font-size:11px;line-height:17px;color:var(--cd-muted)}
-#ambar-cash-day .cd-crypto-fields{padding:0 0 10px}
-#ambar-cash-day .cd-crypto-fields>p{display:flex;align-items:flex-start;gap:7px;font-size:11px;line-height:17px;color:#aa9cb6;margin-top:9px}
-#ambar-cash-day .cd-crypto-fields>p>svg.lucide{width:14px!important;height:14px!important;margin-top:2px}
 #ambar-cash-day .cd-inline-note{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 14px;font-size:11px;line-height:17px;color:var(--cd-muted);border-top:1px solid #352b3d}
 #ambar-cash-day .cd-inline-note strong{font:500 14px/20px "Space Grotesk",sans-serif;color:#c7b7d3;white-space:nowrap}
 #ambar-cash-day .cd-confirm-zone{padding:10px 14px;border-top:1px solid #3b3042}
@@ -3014,19 +3014,14 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
   #ambar-cash-day .cd-page{padding-inline:10px}
   #ambar-cash-day .cd-panel-head{padding-inline:12px}
   #ambar-cash-day .cd-panel-head h2{font-size:17px}
-  #ambar-cash-day .cd-field-row{grid-template-columns:minmax(0,1fr) 137px}
   #ambar-cash-day .cd-chart-grid{gap:9px;padding-inline:10px}
   #ambar-cash-day .cd-legend dd{font-size:21px;line-height:27px}
   #ambar-cash-day .cd-safe-total strong{font-size:25px}
 }
-@media(pointer:coarse){#ambar-cash-day .cd-local-nav button{min-height:47px}}
 /* The frame represents the available phone viewport and stays the same on
    every step. Only its content regions absorb the remaining height. */
 #ambar-cash-day .cd-app[data-compact="true"] .cd-header{min-height:64px;padding-block:10px}
 #ambar-cash-day .cd-app[data-compact="true"] .cd-date-zone{padding-block:3px;margin-bottom:8px}
-#ambar-cash-day .cd-app[data-compact="true"] .cd-local-nav{padding-top:4px;padding-bottom:7px}
-#ambar-cash-day .cd-app[data-compact="true"] .cd-local-nav::before{top:17px}
-#ambar-cash-day .cd-app[data-compact="true"] .cd-local-nav button{min-height:47px;gap:3px}
 #ambar-cash-day .cd-app[data-compact="true"] .cd-panel-head{min-height:52px;padding-block:9px}
 #ambar-cash-day .cd-app[data-compact="true"] .cd-page{padding-top:6px;padding-bottom:8px}
 #ambar-cash-day .cd-app[data-compact="true"] .cd-chart-grid{padding-block:4px 8px}
@@ -3088,15 +3083,10 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 /* Источники оплаты сверх стопки — состояния цветом, не словами (владелец, 3 окт 2026):
    выбран — золото с тёмным текстом, можно выбрать — тёмно-синяя плашка, нельзя —
    приглушённо-красная и не нажимается. */
-/* Состояния, которых в макете нет, — теми же красками: поле под фокусом и после
-   записи, запертое поле, частичный сбор по районам, нулевой долг, минус в остатке
-   редактора, пустой день. Поясняющих текстов пакета на экране нет (владелец,
-   3 окт 2026, подтверждено 23 ноя). */
-#ambar-cash-day .cd-input-unit:focus-within{border-color:#8c714e}
-#ambar-cash-day .cd-input-unit input.saved{color:var(--cd-green)}
-#ambar-cash-day .cd-input-unit input:disabled{opacity:.5}
+/* Состояния, которых в макете нет, — теми же красками: частичный сбор по районам,
+   пустой день (поле под фокусом и после записи — у чисел легенды, .cd-legend-field).
+   Поясняющих текстов пакета на экране нет (владелец, 3 окт 2026, подтверждено 23 ноя). */
 #ambar-cash-day .cd-collection-link.is-partial>span>svg{color:#c6b08a}
-#ambar-cash-day .cd-field-result strong.cd-negative{color:var(--cd-red)}
 #ambar-cash-day .cd-unavailable{color:var(--cd-muted)}
 #ambar-cash-day .cd-unavailable h2{color:var(--cd-text)}
 /* длинное имя старшего в плашке «Подтверждено · кто» переносится, а не режется */
@@ -25727,17 +25717,25 @@ async function fbEntryDel(id){
 // «Оплата Барракуде» со счётом, оплатой, источниками и долгом — 1 дек 2026,
 // владелец: «убери оплату Барракуды из распределения»; счёт и оплату Барракуде
 // вписывают на странице «Барракуда» из «Сейфа», fbPayB там же): в разметке оба,
-// виден один; переключают рейка шагов и нижняя навигация «Назад / Далее» (на
-// первом шаге одна «Далее · Остатки в сейфе», на последнем — возврат туда,
-// откуда пришли). Полоса дня — прежняя (accDayGo/bindDayBars/openDate).
-// Открытое распределение заменяет диаграмму полями. Переход и раскрытие ничего
-// не записывают и не подтверждают. Деньги двигают прежние ручки: поля — fbSave
-// (запись на уходе с поля, вопрос за прошедший день, уведомление владельцу),
-// «Подтвердить распределение» — fbDayOk. Своей арифметики нет: предложение
-// (половина / норма / вся свободная крипта), замороженные суммы подтверждённого
-// дня, стопки сейфа после дня и их начало (fbDdcStart) — из книги
-// (finance_routes.build); круг рисуется по готовым долям Барракуда / РП
-// наличными / ЧП, крипта в круг не входит.
+// виден один; переключает нижняя навигация «Назад / Далее» (на первом шаге одна
+// «Далее · Остатки в сейфе», на последнем — возврат туда, откуда пришли); рейки
+// шагов «1 Распределение · 2 Итог» над карточкой нет с 1 дек 2026 (владелец:
+// «убирай отсюда первый-второй этапы — не надо, много места занимает»). Полоса
+// дня — прежняя (accDayGo/bindDayBars/openDate).
+// «Изменить распределение» ничего не раскрывает и не сдвигает (владелец, 1 дек
+// 2026: «не надо никаких шторок… те же цифры на экране оставлять, просто им
+// добавляй поле… и в зависимости от введённой цифры в реальном времени и
+// диаграмму меняй»): числа легенды «Барракуда», «РП криптой», «РП наличными» —
+// сами поля (cdyNum), вне правки запертые и без рамки; правка даёт им рамку.
+// Переход и правка ничего не подтверждают. Деньги двигают прежние ручки: поля —
+// fbSave (запись на уходе с поля, вопрос за прошедший день, уведомление
+// владельцу), «Подтвердить распределение» — fbDayOk. Предложение (половина /
+// норма / вся свободная крипта), замороженные суммы подтверждённого дня, стопки
+// сейфа после дня и их начало (fbDdcStart) — из книги (finance_routes.build);
+// круг рисуется по долям Барракуда / РП наличными / ЧП, крипта в круг не входит.
+// Своя арифметика — только у набранного и ещё не записанного (cdyPreview): пока
+// человек печатает, круг и «ЧП за день» считаются по тем же правилам, что на
+// сервере; после записи их снова даёт книга.
 const CDY = {step: 'allocation', from: '', alloc: false, trOpen: false, ro: null};
 // Шага «Проверить выручку» (наличные − вычеты = выручка по приложению, поле
 // «Собрал по факту», разница) нет с 30 ноя 2026 (владелец: «в распределении
@@ -25789,13 +25787,10 @@ async function fbDayReload(){
   }
   cdyPaint(d);
 }
-// Оболочка страницы: своя шапка, полоса дня в рамке, рейка двух шагов, одна
-// прокрутка .cd-scroll и нижняя навигация шагов. Высота — вся доступная область
-// раздела, на каждом шаге одинаковая; растягиваются рабочие зоны внутри карточки.
+// Оболочка страницы: своя шапка, полоса дня в рамке, одна прокрутка .cd-scroll
+// и нижняя навигация шагов. Высота — вся доступная область раздела, на каждом
+// шаге одинаковая; растягиваются рабочие зоны внутри карточки.
 function cdyShell(){
-  const nav = [['allocation', '1', '<span>Распределение</span>'],
-    ['safe', '2', '<span>Итог</span>']]
-    .map(([k, n, t]) => `<button type="button" data-section="${k}" aria-controls="cd-${k}"><span class="cd-nav-number">${n}</span>${t}</button>`).join('');
   return `<div id="ambar-cash-day" lang="ru"><div class="cd-stage"><div class="cd-app" aria-label="Касса дня">
     <header class="cd-header"><button type="button" class="cd-icon-button" aria-label="Назад" onclick="accBack()">${luc('chevron-left')}</button><h1>Касса дня</h1></header>
     <div class="cd-date-zone" aria-label="Выбор учётного дня">
@@ -25807,7 +25802,6 @@ function cdyShell(){
         <button type="button" class="cd-calendar" onclick="openDate('finDay')" aria-label="Выбрать день">${luc('calendar-days')}</button>
       </div>
     </div>
-    <nav class="cd-local-nav" aria-label="Порядок работы с кассой дня">${nav}</nav>
     <main class="cd-scroll" id="cdScroll"><div class="cd-page" id="finDayBody">${cdyBodyHtml(null, true)}</div></main>
     <nav class="cd-page-nav is-first" id="cdPageNav" aria-label="Переход между шагами">
       <button type="button" id="cdPageBack" class="cd-page-back" hidden>${luc('chevron-left')}<span id="cdBackLabel">Назад</span></button>
@@ -25830,23 +25824,25 @@ function cdyDatePaint(){
   const date = bar.querySelector('.cd-date'); if(date) date.setAttribute('aria-label', `Выбран ${fbDayT(day)}. Нажмите, чтобы вернуться к сегодня`);
   const app = bar.closest('.cd-app'); if(app) app.setAttribute('aria-label', `Касса дня за ${fbDayT(day)} ${day.slice(0, 4)}`);
 }
-// Один обработчик на страницу: шаги и нижняя навигация, раскрытия редакторов
-// (тело редактора лежит рядом с details, а не внутри, поэтому открывает его не
-// браузер, а cdyEditors). Деньги здесь
-// не трогаются: подтверждение, поля и полоса дня — на своих прежних обработчиках.
+// Один обработчик на страницу: нижняя навигация шагов и «Изменить распределение»
+// (включает и выключает правку чисел на месте — cdyEditors). Деньги здесь не
+// трогаются: подтверждение, поля и полоса дня — на своих прежних обработчиках.
 function cdyBind(){
   const root = document.getElementById('ambar-cash-day'); if(!root) return;
   root.addEventListener('click', e => {
     const t = e.target.closest ? e.target.closest('button, summary') : null;
     if(!t || !root.contains(t)) return;
     if(t.tagName === 'SUMMARY'){
-      const det = t.parentElement, id = det ? det.id : '';
-      if(id === 'cdEditAllocation') CDY.alloc = !CDY.alloc;
-      else if(id === 'cdTransfers'){ CDY.trOpen = !det.open; return; }      // переводы раскрывает браузер
-      else return;
-      e.preventDefault(); cdyEditors(); return;
+      const det = t.parentElement;
+      if(det && det.id === 'cdTransfers') CDY.trOpen = !det.open;           // переводы раскрывает браузер
+      return;
     }
     if(t.disabled) return;
+    if(t.id === 'cdEditAllocation'){
+      CDY.alloc = !CDY.alloc; cdyEditors();
+      try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e2){}
+      return;
+    }
     if(t.dataset.section && CDY_STEPS.includes(t.dataset.section)){
       cdySetStep(t.dataset.section);
       try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e2){}
@@ -25861,7 +25857,7 @@ function cdyBind(){
   compact();
   if(typeof ResizeObserver === 'function'){ CDY.ro = new ResizeObserver(compact); CDY.ro.observe(app); }
 }
-// Показать один шаг: остальные панели спрятаны, рейка и нижние кнопки — по шагу,
+// Показать один шаг: остальные панели спрятаны, нижние кнопки — по шагу,
 // прокрутка с начала. Переход только показывает шаг: ни записи, ни подтверждения.
 // Нет панелей (за день ничего нет) — шаги заперты, работает только возврат.
 function cdySetStep(key){
@@ -25870,10 +25866,6 @@ function cdySetStep(key){
   const root = document.getElementById('ambar-cash-day'); if(!root) return;
   const i = CDY_STEPS.indexOf(key), last = i === CDY_STEPS.length - 1, has = !!document.getElementById('cd-' + key);
   CDY_STEPS.forEach(k => { const p = document.getElementById('cd-' + k); if(p){ p.hidden = k !== key; p.setAttribute('data-current', String(k === key)); } });
-  root.querySelectorAll('.cd-local-nav [data-section]').forEach(b => {
-    b.disabled = !has;
-    if(has && b.dataset.section === key) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
-  });
   const nav = document.getElementById('cdPageNav'), back = document.getElementById('cdPageBack'), next = document.getElementById('cdPageNext');
   if(nav && back && next){
     nav.classList.toggle('is-first', i === 0);
@@ -25895,24 +25887,120 @@ function cdySetStep(key){
 function cdyBackTitle(){
   return {finsafe: 'В сейф', cashround: 'В распределение выручки', finb: 'В Барракуду', finddcm: 'В отчёт ДДС', book: 'В финансы'}[CDY.from] || 'Назад';
 }
-// Редактор: открытое распределение заменяет диаграмму полями. Высота экрана
-// от этого не меняется — меняется только содержимое карточки.
-function cdyEditors(){
-  const $ = id => document.getElementById(id), show = (id, on) => { const el = $(id); if(el) el.hidden = !on; };
-  const a = $('cdEditAllocation'); if(!a) return;
-  a.open = CDY.alloc; a.querySelector('summary').setAttribute('aria-expanded', String(CDY.alloc));
-  show('cdChartView', !CDY.alloc); show('cdAllocationFields', CDY.alloc);
-  _setText('cdAllocationEditLabel', CDY.alloc ? 'К диаграмме' : 'Изменить распределение');
+// Правка на месте: «Изменить распределение» ничего не раскрывает и не сдвигает —
+// числа легенды остаются где стояли и получают рамку поля (класс is-editing у
+// легенды, замок readonly снят); повторное нажатие («Готово») рамку убирает.
+// До начала учёта и в будущем правки нет: сервер такую запись не примет.
+function cdyEditors(d){
+  const btn = document.getElementById('cdEditAllocation'), lg = document.getElementById('cdLegend'); if(!btn || !lg) return;
+  if(d === undefined){ const day = accDay(); d = fbDayOf(fbBook(day.slice(0, 7)), day); }
+  const live = !!d && !d.before && !d.future, on = CDY.alloc && live;
+  btn.disabled = !live; btn.setAttribute('aria-pressed', String(on));
+  lg.classList.toggle('is-editing', on);
+  lg.querySelectorAll('input[data-field]').forEach(i => { i.readOnly = !on; i.tabIndex = on ? 0 : -1; });
+  _setText('cdAllocationEditLabel', on ? 'Готово' : 'Изменить распределение');
 }
-// Поле ввода страницы — с теми же атрибутами, что у fbIn: сохраняет fbSave на
-// уходе с поля (Enter = уйти), пустое поле = предложение системы, data-was —
-// что записано, чтобы без правки в сеть не ходить. Пока дня нет — заперто.
-function cdyIn(id, field, d, o){
-  o = o || {};
-  const val = !d ? null : 'val' in o ? o.val : d.manual ? d.manual[field] : null, empty = val === null || val === undefined;
-  return `<div class="cd-input-unit"><input id="${id}" data-field="${field}" type="text" inputmode="decimal" placeholder="${escS(o.ph || '0')}" autocomplete="off"
-      value="${fbInFmt(val, o.dec)}"${d ? ` data-day="${d.day}"` : ' disabled'} data-was="${empty ? '' : val}"${o.dec ? ' data-dec="1"' : ''}${o.desc ? ` aria-describedby="${o.desc}"` : ''}
-      onfocus="this.select()" onkeydown="if(event.key==='Enter'){this.blur()}" onblur="fbSave(this)"><span>AED</span></div>`;
+// Число легенды — оно же поле ввода, с теми же атрибутами, что у fbIn: записанное
+// руками стоит значением, предложение системы — подсказкой пустого поля (тем же
+// цветом, что число: вне фокуса разницы на экране нет), data-was — что записано,
+// чтобы без правки в сеть не ходить; пишет fbSave на уходе с поля (Enter = уйти),
+// пустое поле = предложение системы. Вне правки заперто (readonly, cdyEditors).
+function cdyNum(id, field, d, label, dec){
+  const val = d && d.manual ? d.manual[field] : null, empty = val === null || val === undefined;
+  return `<input id="${id}" class="cd-legend-field" data-field="${field}" type="text" inputmode="decimal" placeholder="—" autocomplete="off" aria-label="${label}"
+      value="${cdyFmt(val)}"${d ? ` data-day="${d.day}"` : ''} data-was="${empty ? '' : val}"${dec ? ' data-dec="1"' : ''} readonly tabindex="-1"
+      onfocus="this.select()" oninput="cdyLive()" onkeydown="if(event.key==='Enter'){this.blur()}" onblur="cdySave(this)">`;
+}
+// Число в поле легенды: тысячи через пробел, копейки — только когда они есть
+// (крипта: 7 765,73), чтобы рядом с «16 509» оно читалось так же. fbInFmt дробное
+// пишет слитно («7765,73») — после записи поле переписывается этим видом.
+function cdyFmt(v){
+  if(v === null || v === undefined || v === '') return '';
+  const a = Math.round(Math.abs(+v || 0) * 100) / 100, whole = Math.trunc(a), frac = Math.round((a - whole) * 100);
+  return (+v < 0 && a ? '−' : '') + fbFmt(whole) + (frac ? ',' + String(frac).padStart(2, '0').replace(/0$/, '') : '');
+}
+// Что стоит в поле против записанного (data-was): now — число, null — пусто,
+// NaN — не число; same — совпадает с записанным (до полкопейки, как в fbSave).
+// Недописанное «12,» читается как «12».
+function cdyTyped(el){
+  const was = el.dataset.was === '' ? null : +el.dataset.was;
+  const raw = String(el.value).replace(/\s/g, '').replace(',', '.').replace(/−/g, '-').replace(/\.$/, '');
+  const now = raw === '' ? null : (/^-?\d*\.?\d+$/.test(raw) ? Math.round(+raw * 100) / 100 : NaN);
+  return {now, was, same: now === was || (now !== null && was !== null && !Number.isNaN(now) && Math.abs(now - was) < .005)};
+}
+// Набранное, но ещё не записанное. Пока текст поля расходится с записанным
+// (data-was), день считается по полям — теми же правилами, что на сервере
+// (finance_routes.build): Барракуде без своей суммы — половина выручки вниз до
+// целого; крипта без своей суммы — вся свободная, что осталась после ждущих дней
+// раньше этого (у подтверждённого дня — ноль); РП наличными без своей суммы —
+// норма минус крипта вверх до целого, но не больше остатка после Барракуды; ЧП —
+// остаток. Ничего не набрано — числа книги как есть (dirty: false). sugA / sugC /
+// sugR — что система поставит в опустевшее поле. Не-число в поле — как «не
+// набрано». Сверено с сервером тестом tools/test_cash_day_preview.py.
+function cdyPreview(d){
+  const n = v => +v || 0, own = v => v !== null && v !== undefined;
+  const live = !d.before && !d.future, base = Math.max(0, n(d.base)), norm = n(d.norm), m = d.manual || {}, mon = d.day.slice(0, 7);
+  const read = id => {
+    const el = document.getElementById(id), t = el ? cdyTyped(el) : null;
+    return !t || t.same || Number.isNaN(t.now) ? null : t;
+  };
+  const A = read('cdBarra'), C = read('cdCrypto'), R = read('cdRp'), dirty = !!(A || C || R);
+  const sugA = live && base > 0 ? Math.floor(base / 2) : 0;
+  const aside = A ? (A.now === null ? sugA : A.now) : n(d.aside);
+  let sugC = 0;
+  if(!d.ok && live && base > 0){
+    const c = fbCr(mon), b = fbBook(mon);
+    if(c.ready && d.day >= (c.start_day || '9999')){
+      let free = n(c.free);
+      for(const x of (b && b.days) || []) if(x.day < d.day && !x.ok) free -= n(x.collected_cr);
+      sugC = Math.max(0, Math.round(free * 100) / 100);
+    }
+  }
+  const cr = C ? (C.now === null ? sugC : Math.max(0, C.now)) : n(d.collected_cr);
+  const sugR = live && base > 0 && norm > 0 ? Math.max(0, Math.min(Math.ceil(Math.max(0, norm - cr) - 1e-9), Math.max(0, base - aside))) : 0;
+  const rpOwn = R ? R.now !== null : own(m.collected);
+  const collected = R && R.now !== null ? R.now : rpOwn || !dirty ? n(d.collected) : sugR;
+  return {dirty, aside, collected, cr, sugA, sugC, sugR, np: dirty ? (d.before ? 0 : base - aside - collected) : n(d.np_plus)};
+}
+// Числа раскладки на месте: подсказки пустых полей, «ЧП за день», суммы строк
+// под кругом и сам круг — по книге, а пока в поле набрано и не записано, по
+// набранному (cdyPreview). Строки под кругом при вводе не появляются и не
+// пропадают — меняется только число: экран под пальцами не прыгает.
+function cdyAlloc(d){
+  const $ = id => document.getElementById(id), n = v => +v || 0, own = v => v !== null && v !== undefined;
+  const P = cdyPreview(d), m = d.manual || {}, canOk = !d.before && !d.future && d.base > 0;
+  const book = v => own(v) ? fbFmt(v) : canOk ? '0' : '—';
+  const ph = (id, t) => { const el = $(id); if(el) el.placeholder = t; };
+  // пустое поле показывает то, что система поставит сама: у своей суммы — её
+  // предложение (сотрут — встанет оно), у предложения — число книги
+  ph('cdBarra', own(m.aside) ? fbFmt(P.sugA) : book(d.aside));
+  ph('cdCrypto', cdyFmt(own(m.collected_cr) ? P.sugC : n(d.collected_cr)));
+  ph('cdRp', own(m.collected) ? fbFmt(P.sugR) : P.dirty ? fbFmt(P.collected) : book(d.collected));
+  const np = $('cdLegendProfit');
+  if(np){ np.textContent = fbFmtN(P.np); np.classList.toggle('cd-negative', P.np < 0); }
+  const sum = (id, v) => { const el = $(id); if(el && !el.hidden) el.querySelector('strong').textContent = `${fbFmt(v)} AED`; };
+  sum('cdRpCombined', P.collected + P.cr);
+  sum('cdRpReturn', P.dirty && d.pending && n(d.norm) > 0 ? Math.min(n(d.rp_owed_before), Math.max(0, P.collected + P.cr - n(d.norm))) : n(d.rp_back_plan));
+  cdyDonut(d, P.dirty ? [P.aside, P.collected, P.np] : null);
+}
+// Ввод в поле легенды: круг и остаток — сразу, без записи.
+function cdyLive(){
+  if(!document.getElementById('cdLegend')) return;
+  const day = accDay(), d = fbDayOf(fbBook(day.slice(0, 7)), day);
+  if(d) cdyAlloc(d);
+}
+// Уход с поля легенды: запись — прежняя fbSave (вопрос за прошедший день,
+// уведомление владельцу, зелёная вспышка); после неё круг и остаток — снова по
+// тому, что стоит в полях и в книге (отказались или не записалось — fbSave
+// вернула прежнее число, и набранное с круга уходит).
+async function cdySave(inp){
+  if(!inp.dataset.day) return;
+  try{ await fbSave(inp); }
+  finally{
+    const t = cdyTyped(inp);
+    if(t.same && document.activeElement !== inp) inp.value = cdyFmt(t.was);
+    cdyLive();
+  }
 }
 // Тело дня: две панели одной разметкой на все состояния — числа и условные
 // строки расставляет cdySync, поэтому пока книга едет, панели стоят на месте с
@@ -25920,8 +26008,6 @@ function cdyIn(id, field, d, o){
 function cdyBodyHtml(d, loading){
   if(!d && !loading) return `<div class="cd-unavailable" id="cdUnavailable">${luc('calendar-days')}<h2>За этот день ничего нет</h2></div>`;
   const arc = (id, cls) => `<circle id="${id}" class="cd-arc ${cls}" cx="90" cy="90" r="72.24" pathLength="100" stroke-dasharray="0 100" stroke-dashoffset="0" visibility="hidden"><title></title></circle>`;
-  const srcBtn = (code, t) => `<button type="button" data-source="${code}" aria-pressed="false">${t}</button>`;
-  const dis = d ? '' : ' disabled';
   return `
   <div class="cd-state-note" id="cdDayNote" role="status" hidden></div>
   <section id="cd-allocation" class="cd-panel" data-current="true" aria-labelledby="cdAllocationTitle">
@@ -25931,29 +26017,26 @@ function cdyBodyHtml(d, loading){
       <div class="cd-state-note is-warning" id="cdPendingNote" hidden><span>Расходы ждут решения</span> <strong id="cdPendingAmt"></strong></div>
       <button type="button" class="cd-collection-link" id="cdCollection" onclick="fbToCash()" hidden><span id="cdCollectionLbl"></span><strong id="cdCollectionN"></strong>${luc('chevron-right')}</button>
     </div>
-    <div class="cd-chart-grid" id="cdChartView">
+    <div class="cd-chart-grid">
       <section id="cdAllocationChart" class="cd-donut" aria-label="Распределение наличной выручки">
         <svg class="cd-donut-svg" viewBox="0 0 180 180" role="img" aria-labelledby="cdDonutTitle cdDonutDescription"><title id="cdDonutTitle">Распределение наличных</title><desc id="cdDonutDescription"></desc>
           <g transform="rotate(-90 90 90)" fill="none" stroke-width="23.52">${arc('cdArcBarra', 'cd-arc-barra')}${arc('cdArcRp', 'cd-arc-rp')}${arc('cdArcProfit', 'cd-arc-profit')}</g></svg>
         <div class="cd-donut-center" aria-hidden="true" hidden><strong>100%</strong><span>наличных</span></div>
       </section>
       <div id="cdChartIssue" class="cd-chart-issue" hidden>${luc('circle-alert')}<span id="cdChartIssueText"></span></div>
-      <dl class="cd-legend">
-        <div><dt><span class="cd-dot cd-dot-barra"></span>Барракуда</dt><dd id="cdLegendBarra">—</dd></div>
-        <div><dt><span class="cd-dot cd-dot-rp"></span>РП наличными</dt><dd id="cdLegendRp">—</dd></div>
-        <div><dt><span class="cd-dot cd-dot-profit"></span>ЧП за день</dt><dd id="cdLegendProfit">—</dd></div>
+      <!-- Числа легенды — они же поля (cdyNum). Крипта в РП+ — сначала она,
+           наличными только то, чего не хватило до нормы (владелец, 2 окт 2026).
+           В сейф не ложится: остаётся на кошельке, но числится за РП, и в круг не
+           входит. Предлагается вся свободная; поправить можно. Строка видна,
+           когда есть что класть или уже вписано руками (cdySync). -->
+      <dl class="cd-legend" id="cdLegend">
+        <div><dt><span class="cd-dot cd-dot-barra"></span>Барракуда</dt><dd>${cdyNum('cdBarra', 'aside', d, 'Барракуда')}</dd></div>
+        <div id="cdCryptoFields" hidden><dt><span class="cd-dot cd-dot-crypto"></span>РП криптой</dt><dd>${cdyNum('cdCrypto', 'collected_cr', d, 'РП криптой', true)}</dd></div>
+        <div><dt><span class="cd-dot cd-dot-rp"></span>РП наличными</dt><dd>${cdyNum('cdRp', 'collected', d, 'РП наличными')}</dd></div>
+        <div><dt><span class="cd-dot cd-dot-profit"></span>ЧП за день</dt><dd id="cdLegendProfit" class="cd-legend-value">—</dd></div>
       </dl>
     </div>
-    <details class="cd-edit-distribution" id="cdEditAllocation"><summary aria-controls="cdAllocationFields" aria-expanded="false">${luc('sliders-horizontal')}<span id="cdAllocationEditLabel">Изменить распределение</span>${luc('chevron-down', 'cd-chevron')}</summary></details>
-    <div class="cd-distribution-fields" id="cdAllocationFields" hidden>
-      <div class="cd-field-row"><label for="cdBarra">Барракуда<small id="cdBarraSuggestion"></small></label>${cdyIn('cdBarra', 'aside', d, {ph: d && d.aside !== null && d.aside !== undefined ? fbFmt(d.aside) : '0'})}</div>
-      <!-- Крипта в РП+ — сначала она, наличными только то, чего не хватило до
-           нормы (владелец, 2 окт 2026). В сейф не ложится: остаётся на кошельке,
-           но числится за РП. Предлагается вся свободная; поправить можно. -->
-      <div class="cd-crypto-fields" id="cdCryptoFields" hidden><div class="cd-field-row"><label for="cdCrypto">РП криптой<small id="cdCryptoSuggestion"></small></label>${cdyIn('cdCrypto', 'collected_cr', d, {dec: true, ph: d ? fbInFmt(d.collected_cr || 0, true) : '0'})}</div></div>
-      <div class="cd-field-row"><label for="cdRp">РП наличными<small id="cdRpSuggestion"></small></label>${cdyIn('cdRp', 'collected', d, {ph: d && d.collected !== null && d.collected !== undefined ? fbFmt(d.collected) : '0'})}</div>
-      <div class="cd-field-result"><span>ЧП — остаток</span><strong id="cdEditorProfit">—</strong></div>
-    </div>
+    <button type="button" class="cd-edit-distribution" id="cdEditAllocation" aria-pressed="false" disabled>${luc('sliders-horizontal', 'cd-edit-icon')}${luc('check', 'cd-done-icon')}<span id="cdAllocationEditLabel">Изменить распределение</span></button>
     <div id="cdRpCombined" class="cd-inline-note" hidden><span>РП+ всего</span><strong></strong></div>
     <!-- Фонд отдал Барракуде — в предложение РП+ долг не входит (владелец,
          24 окт 2026: норма в РП+, остальное ЧП); вписали в РП+ больше нормы —
@@ -25983,8 +26066,8 @@ function cdyPaint(d){
   cdySync(d);
   cdySetStep(CDY.step);
 }
-// Числа и состояния на месте — из строки дня книги. Поля ввода не трогаем
-// (там стоит человек), только подсказку пустого поля, и ту не под фокусом.
+// Числа и состояния на месте — из строки дня книги. Поле под фокусом и
+// набранное, но ещё не записанное, не трогаем: там стоит человек.
 // Зовётся после каждой записи и каждого обновления книги (из fbPaint).
 function cdySync(d){
   if(!document.getElementById('ambar-cash-day')) return;
@@ -26000,15 +26083,12 @@ function cdySync(d){
     el.classList.toggle('cd-negative', !o.keep && has(v) && v < 0); };
   const show = (id, on) => { const el = $(id); if(el) el.hidden = !on; return !!el && !!on; };
   const strong = (id, on, t) => { if(show(id, on)) $(id).querySelector('strong').textContent = t; };
-  const ph = (id, v) => { const el = $(id); if(el && document.activeElement !== el) el.placeholder = v; };
-  if(!d){ cdyDonut(null); cdyEditors(); return; }
+  if(!d){ cdyDonut(null); cdyEditors(null); return; }
   const cr = fbCr(d.day.slice(0, 7));
   // Строка крипты — с того дня, с которого она идёт в РП+, и когда кошелёк прочитан.
   const crOn = !!cr.ready && d.day >= (cr.start_day || '9999') && !d.future && (d.base > 0 || d.collected_cr > 0);
   const live = !d.before && !d.future, canOk = live && d.base > 0;
-  // до начала учёта и в будущем поля заперты: сервер такую запись не примет
-  document.querySelectorAll('#finDayBody input[data-field]').forEach(i => { i.disabled = !live; });
-  const m = d.manual || {}, coll = n(d.collected), crAmt = n(d.collected_cr), np = n(d.np_plus);
+  const m = d.manual || {}, coll = n(d.collected), crAmt = n(d.collected_cr);
   // состояние дня над панелью — одним фактом, виден на любом шаге
   const note = $('cdDayNote'); if(note){ note.hidden = live; note.textContent = d.before ? 'До начала учёта' : d.future ? 'Будущий учётный день' : ''; }
   // 1. под основанием распределения — расходы, ждущие решения (в выручку не
@@ -26027,23 +26107,16 @@ function cdySync(d){
   // 2. распределение: основание, круг, предложения, состояние дня
   text('cdBaseSource', manualFact ? 'Собрал по факту' : recon ? 'По сверке' : 'По приложению');
   money('cdAllocationBase', d.base);
-  money('cdLegendBarra', own(d.aside) ? d.aside : canOk ? 0 : null, {bare: true});
-  money('cdLegendRp', own(d.collected) ? d.collected : canOk ? 0 : null, {bare: true});
-  money('cdLegendProfit', d.np_plus, {bare: true});
-  // подпись под полем — откуда предложение; норма из бюджета месяца видна и при своей сумме,
-  // нет нормы — так и сказано, нуля за предложение не выдаём
-  text('cdBarraSuggestion', !live ? '' : own(m.aside) ? 'Своя сумма' : d.aside_src === 'half' ? `Половина · ${fbFmt(d.aside)}` : '');
-  text('cdRpSuggestion', !live ? '' : n(d.norm) > 0 ? `${!own(m.collected) && crOn && crAmt > 0 ? 'До нормы' : 'Норма'} · ${fbFmt(d.norm)}`
-    : canOk ? 'Норма не задана' : '');
-  // поле крипты — когда есть что класть (свободная крипта) или уже вписано руками
-  if(show('cdCryptoFields', crOn && (crAmt > 0 || (own(m.collected_cr) && !d.ok)))){
-    text('cdCryptoSuggestion', d.ok ? '' : own(m.collected_cr) ? 'Своя сумма' : d.cr_src === 'free' ? `Вся свободная · ${fbInFmt(crAmt, true)}` : '');
-    ph('cdCrypto', fbInFmt(crAmt, true));
-  }
-  ph('cdBarra', own(d.aside) ? fbFmt(d.aside) : '0');
-  ph('cdRp', own(d.collected) ? fbFmt(d.collected) : '0');
-  text('cdEditorProfit', `${fbFmt(np)} AED`);
-  if($('cdEditorProfit')) $('cdEditorProfit').classList.toggle('cd-negative', np < 0);
+  // числа легенды — они же поля (cdyNum): записанное руками стоит значением,
+  // предложение — подсказкой пустого поля (её и «ЧП за день» ставит cdyAlloc)
+  [['cdBarra', 'aside'], ['cdCrypto', 'collected_cr'], ['cdRp', 'collected']].forEach(([id, f]) => {
+    const el = $(id); if(!el || document.activeElement === el || !cdyTyped(el).same) return;      // под фокусом или набрано и ещё не записано
+    const v = own(m[f]) ? m[f] : null;
+    el.dataset.was = v === null ? '' : v; el.value = cdyFmt(v);
+    el.classList.toggle('cd-negative', v !== null && v < 0);
+  });
+  // строка крипты в легенде — когда есть что класть (свободная крипта) или уже вписано руками
+  show('cdCryptoFields', crOn && (crAmt > 0 || (own(m.collected_cr) && !d.ok)));
   strong('cdRpCombined', crOn && crAmt > 0, `${fbFmt(coll + crAmt)} AED`);
   strong('cdRpReturn', n(d.rp_back_plan) > 0, `${fbFmt(d.rp_back_plan)} AED`);
   // замок сбора (владелец, 27 ноя 2026): районы ещё не сдали за день (книга:
@@ -26062,7 +26135,7 @@ function cdySync(d){
     show('cdConfirm', !wait);
     if(show('cdWait', !!wait)) text('cdWaitCodes', wait.join(' · ') || '—');
   }
-  cdyDonut(d);
+  cdyAlloc(d);
   // 3. сейф после дня: остатки на конец дня и одна чистая дельта на стопку —
   // конец минус начало (начало — конец прошлого дня или переносы на начало месяца,
   // fbDdcStart); до учёта и в будущем дельты нет
@@ -26089,17 +26162,18 @@ function cdySync(d){
       x.comment ? `<small>${escS(x.comment)}</small>` : ''}</span><strong>${fbFmt(x.amount)} AED</strong></div>`).join(''));
     $('cdTransfers').open = CDY.trOpen;
   }
-  cdyEditors();
+  cdyEditors(d);
 }
 // Круг наличного распределения по готовым долям дня: три дуги макета (viewBox
 // 180, радиус 72.24, pathLength 100 — доля в процентах) — Барракуда / РП
 // наличными / ЧП. Крипта в круг не входит. Нет выручки, минус в ЧП,
 // несогласованные суммы — вместо круга состояние одним коротким фактом
 // (владелец, 3 окт 2026: без поясняющих текстов); суммы не правятся и не обнуляются.
-function cdyDonut(d){
+// typed — доли по набранному в полях (cdyPreview), пока оно не записано.
+function cdyDonut(d, typed){
   const $ = id => document.getElementById(id), chart = $('cdAllocationChart'), issue = $('cdChartIssue'), txt = $('cdChartIssueText');
   if(!chart || !issue || !txt) return;
-  const n = v => +v || 0, parts = d ? [n(d.aside), n(d.collected), n(d.np_plus)] : [0, 0, 0], base = d ? n(d.base) : 0;
+  const n = v => +v || 0, parts = !d ? [0, 0, 0] : typed || [n(d.aside), n(d.collected), n(d.np_plus)], base = d ? n(d.base) : 0;
   let problem = '';
   if(d){
     if(d.before) problem = 'До начала учёта';
@@ -26551,8 +26625,11 @@ async function fbStartSave(inp){
 async function fbDayOk(day, quiet){
   const b = fbBook(day.slice(0, 7)), d = fbDayOf(b, day); if(!d) return '';
   const val = (f, dflt) => { const el = document.querySelector(`#accMid input[data-field="${f}"]`); if(!el || el.value.trim() === '') return dflt; const v = +el.value.replace(/\s/g, '').replace(',', '.'); return Number.isNaN(v) ? dflt : v; };
-  const aside = val('aside', d.aside || 0), collected = val('collected', d.collected || 0);
-  const collected_cr = val('collected_cr', d.collected_cr || 0);
+  // «Касса дня»: пустое поле — число с экрана (cdyPreview: набрали Барракуде
+  // больше, и предложение РП наличными уже пересчитано по остатку)
+  const P = document.getElementById('cdLegend') ? cdyPreview(d) : null;
+  const aside = val('aside', P ? P.aside : d.aside || 0), collected = val('collected', P ? P.collected : d.collected || 0);
+  const collected_cr = val('collected_cr', P ? P.cr : d.collected_cr || 0);
   try{
     const res = await ownerApi.ownerFetch('/api/owner/finance/book/day/ok', {method: 'POST', body: {day, aside, collected, collected_cr, as: _meName()}});
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}

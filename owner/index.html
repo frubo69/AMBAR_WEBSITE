@@ -2924,7 +2924,7 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
    пустого поля — предложение системы — тем же цветом, что число; под фокусом гаснет. Взяли
    (.is-held) — кайма светлеет сразу, под пальцем; тянут (.is-scrubbing) — кайма и число золотом,
    число чуть крупнее. Подсказка движением (.is-hinting, по нажатию кнопки): числа одно за другим
-   на миг подаются вправо, пока под ними въезжают ленты. */
+   на миг подаются влево, пока под ними справа въезжают ленты. */
 #ambar-cash-day .cd-dial{position:relative;height:40px;border:1px solid transparent;border-radius:11px;background:transparent;transition:border-color .16s ease,background-color .16s ease}
 #ambar-cash-day .cd-legend-value{height:40px;padding:3px 13px 0}
 #ambar-cash-day .cd-legend-field{position:absolute;left:0;top:2px;display:block;width:100%;min-width:0;height:28px;margin:0;padding:0 12px;border:0;border-radius:0;background:transparent;appearance:none;-webkit-appearance:none;font:inherit;letter-spacing:inherit;font-variant-numeric:inherit;color:var(--cd-text);text-align:left;text-overflow:ellipsis;pointer-events:none;transform-origin:12px 50%;transition:transform .22s cubic-bezier(.2,.85,.3,1.3),color .16s ease}
@@ -2941,7 +2941,7 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 #ambar-cash-day .cd-legend.is-editing .cd-legend-field:focus{outline:0}
 #ambar-cash-day .cd-legend.is-editing .cd-legend-field:focus::placeholder{color:#8f7f9c}
 #ambar-cash-day .cd-legend-field.saved{color:var(--cd-green)}
-@keyframes cd-dial-nudge{0%{transform:translateX(0)}36%{transform:translateX(6px)}100%{transform:translateX(0)}}
+@keyframes cd-dial-nudge{0%{transform:translateX(0)}36%{transform:translateX(-6px)}100%{transform:translateX(0)}}
 #ambar-cash-day .cd-legend.is-hinting .cd-legend-field{animation:cd-dial-nudge .62s cubic-bezier(.3,.6,.3,1) var(--cd-hint-delay,0ms) both}
 @media(prefers-reduced-motion:reduce){#ambar-cash-day .cd-legend.is-hinting .cd-legend-field{animation:none}#ambar-cash-day .cd-legend-field,#ambar-cash-day .cd-dial,#ambar-cash-day .cd-dial-scale{transition:none}}
 #ambar-cash-day .cd-chart-issue{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:180px;padding:12px;border-radius:12px;background:#281d29;color:var(--cd-red);font-size:12px;line-height:18px;text-align:center}
@@ -25749,7 +25749,7 @@ async function fbEntryDel(id){
 // сами поля (cdyNum), вне правки запертые и без рамки; правка даёт им рамку и
 // шкалу под числом, по которой число тянут пальцем (cdyDial*, 2 дек 2026).
 // Переход и правка ничего не подтверждают. Деньги двигают прежние ручки: поля —
-// fbSave (запись на уходе с поля, вопрос за прошедший день, уведомление
+// book/day по «Готово» (cdyDone: один вопрос за прошедший день, уведомление
 // владельцу), «Подтвердить распределение» — fbDayOk. Предложение (половина /
 // норма / вся свободная крипта), замороженные суммы подтверждённого дня, стопки
 // сейфа после дня и их начало (fbDdcStart) — из книги (finance_routes.build);
@@ -25769,7 +25769,7 @@ const CDY_T = {allocation: 'Распределение', safe: 'Остатки �
 async function accFinDay(){
   _setText('accTitle', 'Распределение');
   _setText('accSub', accDayWord());
-  Object.assign(CDY, {step: 'allocation', alloc: false, trOpen: false});
+  Object.assign(CDY, {step: 'allocation', alloc: false, trOpen: false, saving: false, hint: false});
   if(CDY.ro){ try{ CDY.ro.disconnect(); }catch(e){} CDY.ro = null; }
   document.getElementById('accMid').innerHTML = cdyShell();
   document.getElementById('accOv').classList.add('cdy');
@@ -25846,8 +25846,8 @@ function cdyDatePaint(){
   const app = bar.closest('.cd-app'); if(app) app.setAttribute('aria-label', `Распределение за ${fbDayT(day)} ${day.slice(0, 4)}`);
 }
 // Один обработчик на страницу: нижняя навигация шагов и «Изменить распределение»
-// (включает и выключает правку чисел на месте — cdyEditors). Деньги здесь не
-// трогаются: подтверждение, поля и полоса дня — на своих прежних обработчиках.
+// (включает правку чисел на месте — cdyEditors; «Готово» пишет набранное —
+// cdyDone). Подтверждение и полоса дня — на своих прежних обработчиках.
 function cdyBind(){
   const root = document.getElementById('ambar-cash-day'); if(!root) return;
   root.addEventListener('click', e => {
@@ -25860,8 +25860,10 @@ function cdyBind(){
     }
     if(t.disabled) return;
     if(t.id === 'cdEditAllocation'){
-      CDY.alloc = !CDY.alloc; CDY.hint = CDY.alloc; cdyEditors();
       try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e2){}
+      if(CDY.alloc){ cdyDone(); return; }                    // «Готово» — записать набранное
+      if(CDY.saving) return;
+      CDY.alloc = true; CDY.hint = true; cdyEditors();
       return;
     }
     if(t.dataset.section && CDY_STEPS.includes(t.dataset.section)){
@@ -25913,13 +25915,11 @@ function cdyBackTitle(){
 // легенды, замок readonly снят); повторное нажатие («Готово») рамку убирает.
 // До начала учёта и в будущем правки нет: сервер такую запись не примет.
 // В правке под числами — шкалы (cdyDials); по нажатию кнопки они въезжают с
-// подсказкой движением (cdyDialHint), на выходе из правки ленты встают и
-// число записывается (cdyDialsFlush).
+// подсказкой движением (cdyDialHint). Запись — не здесь: её делает «Готово» (cdyDone).
 function cdyEditors(d){
   const btn = document.getElementById('cdEditAllocation'), lg = document.getElementById('cdLegend'); if(!btn || !lg) return;
   if(d === undefined){ const day = accDay(); d = fbDayOf(fbBook(day.slice(0, 7)), day); }
   const live = !!d && !d.before && !d.future, on = CDY.alloc && live;
-  if(!on && lg.classList.contains('is-editing')) cdyDialsFlush();
   btn.disabled = !live; btn.setAttribute('aria-pressed', String(on));
   lg.classList.toggle('is-editing', on);
   lg.querySelectorAll('input[data-field]').forEach(i => { i.readOnly = !on; i.tabIndex = on ? 0 : -1; });
@@ -25930,14 +25930,14 @@ function cdyEditors(d){
 // Число легенды — оно же поле ввода, с теми же атрибутами, что у fbIn: записанное
 // руками стоит значением, предложение системы — подсказкой пустого поля (тем же
 // цветом, что число: вне фокуса разницы на экране нет), data-was — что записано,
-// чтобы без правки в сеть не ходить; пишет fbSave на уходе с поля (Enter = уйти),
+// чтобы без правки в сеть не ходить; пишет «Готово» (cdyDone), Enter = уйти с поля,
 // пустое поле = предложение системы. Вне правки заперто (readonly, cdyEditors).
 // Рамка поля — обёртка .cd-dial: в ней число и под ним холст шкалы (cdyDialDraw).
 function cdyNum(id, field, d, label, dec){
   const val = d && d.manual ? d.manual[field] : null, empty = val === null || val === undefined;
   return `<div class="cd-dial"><input id="${id}" class="cd-legend-field" data-field="${field}" type="text" inputmode="decimal" placeholder="—" autocomplete="off" aria-label="${label}"
       value="${cdyFmt(val)}"${d ? ` data-day="${d.day}"` : ''} data-was="${empty ? '' : val}"${dec ? ' data-dec="1"' : ''} readonly tabindex="-1"
-      onfocus="this.select()" oninput="cdyLive()" onkeydown="if(event.key==='Enter'){this.blur()}" onblur="cdySave(this)"><canvas class="cd-dial-scale" aria-hidden="true"></canvas></div>`;
+      onfocus="this.select()" oninput="cdyLive()" onkeydown="if(event.key==='Enter'){this.blur()}" onblur="cdyBlur(this)"><canvas class="cd-dial-scale" aria-hidden="true"></canvas></div>`;
 }
 // Число в поле легенды: тысячи через пробел, копейки — только когда они есть
 // (крипта: 7 765,73), чтобы рядом с «16 509» оно читалось так же. fbInFmt дробное
@@ -26020,18 +26020,60 @@ function cdyLive(){
   const day = accDay(), d = fbDayOf(fbBook(day.slice(0, 7)), day);
   if(d) cdyAlloc(d);
 }
-// Уход с поля легенды: запись — прежняя fbSave (вопрос за прошедший день,
-// уведомление владельцу, зелёная вспышка); после неё круг и остаток — снова по
-// тому, что стоит в полях и в книге (отказались или не записалось — fbSave
-// вернула прежнее число, и набранное с круга уходит).
-async function cdySave(inp){
-  if(!inp.dataset.day) return;
-  try{ await fbSave(inp); }
-  finally{
+// Набранное в правке — черновик: ни лента, ни клавиатура ничего не пишут и ни о
+// чём не спрашивают, пока не нажато «Готово» (владелец, 2 дек 2026: «пока я не
+// нажал готово, не надо меня спрашивать, внести задним числом или нет» — до
+// этого поле писалось на каждой остановке ленты и на каждом уходе с поля, и за
+// прошедший день каждый раз шёл вопрос). «Готово» (cdyDone) пишет все изменённые
+// поля разом — за прошедший день с одним вопросом; «Подтвердить распределение»
+// берёт числа с экрана и без «Готово», как и раньше, без вопроса. Ушли со дня
+// или со страницы, не нажав ни того, ни другого, — набранное не записано.
+// Уход с поля: число приводится к виду «с пробелом тысяч», не-число и слишком
+// большое возвращаются к записанному.
+function cdyBlur(inp){
+  const t = cdyTyped(inp);
+  if(Number.isNaN(t.now)){ inp.value = cdyFmt(t.was); _toast('Нужно число'); }
+  else if(t.now !== null && Math.abs(t.now) > 10000000){ inp.value = cdyFmt(t.was); _toast('Слишком большое число'); }
+  else inp.value = cdyFmt(t.same ? t.was : t.now);
+  cdyLive();
+}
+// «Готово»: правка закрывается, изменённые поля пишутся той же ручкой, что и
+// раньше (book/day, по полю), сначала Барракуда, потом крипта, потом РП. За
+// прошедший день — один вопрос на все поля (fbAskDay), отказ возвращает
+// записанные числа. Что не записалось — возвращается к прежнему с причиной.
+async function cdyDone(){
+  if(CDY.saving) return;
+  cdyDialsFlush();
+  const dirty = [];
+  CDY_DIALS.forEach(([id]) => {
+    const inp = document.getElementById(id); if(!inp || !inp.dataset.day) return;
     const t = cdyTyped(inp);
-    if(t.same && document.activeElement !== inp) inp.value = cdyFmt(t.was);
-    cdyLive();
-  }
+    if(Number.isNaN(t.now) || (t.now !== null && Math.abs(t.now) > 10000000)) inp.value = cdyFmt(t.was);
+    else if(!t.same) dirty.push(inp);
+  });
+  CDY.alloc = false; cdyEditors(); cdyLive();
+  if(!dirty.length) return;
+  const day = dirty[0].dataset.day;
+  CDY.saving = true;
+  try{
+    if(!await fbAskDay(day, 'Распределение')){ dirty.forEach(inp => { inp.value = cdyFmt(cdyTyped(inp).was); }); return; }
+    let book = null, ok = false;
+    for(const inp of dirty){
+      const t = cdyTyped(inp);
+      try{
+        const res = await ownerApi.ownerFetch('/api/owner/finance/book/day', {method: 'POST', body: {day, field: inp.dataset.field, value: t.now, as: _meName()}});
+        inp.dataset.was = t.now === null ? '' : t.now; inp.value = cdyFmt(t.now);
+        inp.classList.add('saved'); setTimeout(() => inp.classList.remove('saved'), 900);
+        if(res.book) book = res.book;
+        ok = true;
+      }catch(e){
+        inp.value = cdyFmt(t.was);
+        _toast(fbCrErr(e) || 'Не удалось сохранить');
+      }
+    }
+    if(ok){ try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){} }
+    if(book){ fbApply(book); fbPaint(); }
+  }finally{ CDY.saving = false; cdyLive(); }
 }
 // ── Шкала под числом: число можно тянуть ─────────────────────────────────
 // Владелец, 2 дек 2026: «что-то по типу ползунка, но красивого, прям очень в
@@ -26039,18 +26081,24 @@ async function cdySave(inp){
 // красивым моушн-дизайном; условная единица — сто дирхам; максимальный прокрут
 // докидывает оставшиеся до дирхама копейки; но чтобы можно было и клавишами
 // тоже вписать». В правке у полей легенды под числом лента делений: деление —
-// 100 AED, каждое десятое выше, игла посередине стоит на числе. Число тянут
-// пальцем вбок — вправо больше, влево меньше: лента идёт за пальцем один в
-// один, после отпускания докатывается по инерции (скорость пальца переходит в
+// 100 AED, каждое десятое выше, игла посередине стоит на числе, большие числа
+// справа (CDY_DIR). Ленту листают пальцем вбок — вправо к большему, влево к
+// меньшему: она идёт за пальцем один в один, после отпускания докатывается по
+// инерции (скорость пальца переходит в
 // движение без шва) и встаёт на деление; у нуля и у максимума тянется всё туже
 // и мягко отбивает. Последнее деление — ровно максимум, сколько бы до него ни
 // оставалось. Предложение системы стоит на шкале своим делением (золотая
 // метка): дотянули до него — поле снова «по предложению». Нажатие без движения
 // — обычный ввод с клавиатуры. Круг, «ЧП за день» и подсказки соседних полей
-// считаются на каждом делении (cdyLive), запись — прежняя fbSave, когда лента
-// встала. Правила жеста — те же, что у полосы дня (daySwipe): касание, порог
-// 8 px, ось; вертикальный жест листает страницу.
+// считаются на каждом делении (cdyLive); в книгу число идёт по «Готово» (cdyDone)
+// или с подтверждением дня. Правила жеста — те же, что у полосы дня (daySwipe):
+// касание, порог 8 px, ось; вертикальный жест листает страницу.
 const CDY_STEP = 8, CDY_UNIT = 100, CDY_TAU = .285;     // px ленты на деление; деление — сто дирхам; затухание инерции, с
+// Куда растут числа на ленте: −1 — как на линейке, большие справа, и листают её
+// как любую ленту в телефоне — вправо (палец влево) к большему, влево к меньшему
+// (владелец, 2 дек 2026: «пусть прокрут вправо — это больше, а не меньше»; до
+// этого было +1: палец вправо — больше, большие числа слева).
+const CDY_DIR = -1;
 const CDY_DIALS = [['cdBarra', 'aside'], ['cdCrypto', 'collected_cr'], ['cdRp', 'collected']];
 function cdyCalm(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
 // Кадр движения: по requestAnimationFrame, а если вкладка кадров не даёт — по
@@ -26115,7 +26163,7 @@ function cdyDialOf(inp){
   if(!S || S.inp !== inp){
     const w = inp.closest('.cd-dial');
     S = D[inp.id] = {id: inp.id, field: inp.dataset.field, inp, wrap: w, cv: w ? w.querySelector('canvas') : null,
-                     pos: 0, k: 0, max: 0, kMax: 0, sug: null, kSug: null, hint: 0, hintV: 0, rev: 0, text: ''};
+                     pos: 0, k: 0, max: 0, kMax: 0, sug: null, kSug: null, hint: 0, hintV: 0};
   }
   return S;
 }
@@ -26129,9 +26177,10 @@ function cdyDialDraw(S){
   const c = S.ctx || (S.ctx = cv.getContext('2d')); if(!c) return;
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
   const cx = w / 2, off = S.hint || 0, hot = S.wrap && S.wrap.classList.contains('is-scrubbing');
-  const lo = Math.max(0, Math.ceil(S.pos - (cx - off) / CDY_STEP)), hi = Math.min(S.kMax, Math.floor(S.pos + (cx + off) / CDY_STEP));
+  const kA = S.pos + CDY_DIR * (cx + off) / CDY_STEP, kB = S.pos - CDY_DIR * (cx - off) / CDY_STEP;      // деления у левого и правого края
+  const lo = Math.max(0, Math.ceil(Math.min(kA, kB))), hi = Math.min(S.kMax, Math.floor(Math.max(kA, kB)));
   for(let k = lo; k <= hi; k++){
-    const x = cx + (S.pos - k) * CDY_STEP + off, far = Math.abs(x - cx) / cx;
+    const x = cx + CDY_DIR * (S.pos - k) * CDY_STEP + off, far = Math.abs(x - cx) / cx;
     const fade = Math.max(0, Math.min(1, (1 - far) * 2.6));
     const near = Math.max(0, 1 - Math.abs(x - cx) / (CDY_STEP * 1.7));
     const end = k === 0 || k === S.kMax, mark = k === S.kSug, big = k % 10 === 0;
@@ -26152,7 +26201,6 @@ function cdyDialTick(S){
   S.k = k;
   const val = cdyDialVal(S, k);
   S.inp.value = val.sug ? '' : cdyFmt(val.v);
-  S.rev++; S.text = S.inp.value;
   cdyDialBuzz(k <= 0 || k >= S.kMax ? 'edge' : val.sug ? 'mark' : 'tick');
   cdyLive();
 }
@@ -26211,49 +26259,24 @@ function cdyDialRun(S){
   };
   cdyFrame(frame);
 }
-// Лента встала: поле отпущено, число — записать.
+// Лента встала: поле отпущено. Число остаётся в поле черновиком до «Готово».
 function cdyDialRest(S){
   S.k0 = S.v0 = undefined;
   if(S.wrap) S.wrap.classList.remove('is-scrubbing');
   const D = CDY.dials || {};
   if(!CDY.grab && !Object.keys(D).some(id => D[id].mode)) cdyDialLive(false);
   cdyDialDraw(S);
-  cdyDialCommit(S);
 }
-// Запись числа, на котором встала лента, — той же fbSave, что и ввод с
-// клавиатуры. Короткая пауза — на случай, если тянут ещё раз; пока пишется
-// прошлое число, новое ждёт своей очереди, а поле показывает последнее.
-function cdyDialCommit(S, now){
-  clearTimeout(S.saveT); S.saveT = 0;
-  const go = async () => {
-    S.saveT = 0;
-    if(document.activeElement === S.inp) return;               // в поле печатают — запишет уход с поля
-    if((CDY.grab && CDY.grab.S === S) || S.mode){ S.saveT = setTimeout(go, 200); return; }   // снова держат или ещё едет — чуть позже
-    if(S.busy){ S.again = true; return; }
-    if(cdyTyped(S.inp).same) return;
-    const rev = S.rev; S.busy = true;
-    try{ await cdySave(S.inp); }
-    finally{
-      S.busy = false;
-      const more = S.rev !== rev;
-      if(more && S.inp.isConnected){ S.inp.value = S.text; cdyLive(); }
-      if(more || S.again){ S.again = false; cdyDialCommit(S); }
-    }
-  };
-  if(now) go(); else S.saveT = setTimeout(go, 260);
-}
-// Довести ленты до места сразу и записать: перед подтверждением, сменой дня и
-// выходом из правки число в поле должно быть окончательным, а не «ещё едет».
+// Довести ленты до места сразу: перед «Готово» и подтверждением число в поле
+// должно быть окончательным, а не «ещё едет».
 function cdyDialsFlush(){
   if(CDY.grab) cdyGrabEnd(true);
   const D = CDY.dials || {};
   for(const id in D){
     const S = D[id];
-    if(S.mode){
-      S.pos = Math.min(S.kMax, Math.max(0, Math.round(S.aim))); S.mode = null; S.vel = 0; S.settle = false;
-      cdyDialTick(S); cdyDialRest(S);
-    }
-    if(S.saveT) cdyDialCommit(S, true);
+    if(!S.mode) continue;
+    S.pos = Math.min(S.kMax, Math.max(0, Math.round(S.aim))); S.mode = null; S.vel = 0; S.settle = false;
+    cdyDialTick(S); cdyDialRest(S);
   }
 }
 // Шкалы по книге и по тому, что стоит в полях: зовётся после каждого пересчёта
@@ -26269,16 +26292,16 @@ function cdyDials(d){
     cdyDialDraw(S);
   });
 }
-// Подсказка движением при входе в правку: ленты одна за другой въезжают слева
-// и с лёгким перелётом встают на место, числа над ними на миг подаются вправо —
-// видно, что число тянется вбок.
+// Подсказка движением при входе в правку: ленты одна за другой въезжают сбоку
+// (со стороны больших чисел) и с лёгким перелётом встают на место, числа над
+// ними на миг подаются туда же, куда едет лента, — видно, что она листается вбок.
 function cdyDialHint(){
   const lg = document.getElementById('cdLegend'); if(!lg || cdyCalm()) return;
   let i = 0;
   CDY_DIALS.forEach(([id]) => {
     const inp = document.getElementById(id); if(!inp || inp.closest('[hidden]')) return;
     const S = cdyDialOf(inp);
-    S.hint = -30; S.hintV = 0; S.hintOn = true; S.hintAt = performance.now() + 70 + i * 85;
+    S.hint = -30 * CDY_DIR; S.hintV = 0; S.hintOn = true; S.hintAt = performance.now() + 70 + i * 85;
     if(S.wrap) S.wrap.style.setProperty('--cd-hint-delay', (70 + i * 85) + 'ms');
     i++;
     cdyDialDraw(S); cdyDialRun(S);
@@ -26301,7 +26324,6 @@ function cdyGrabStart(wrap, x, y, t){
     Object.assign(S, cdyDialRange(d, S.field));
     S.pos = cdyDialPos(S, S.now, S.isSug); S.k = Math.round(Math.min(S.kMax, Math.max(0, S.pos)));
     S.k0 = S.k; S.v0 = S.isSug ? undefined : S.now;
-    S.text = inp.value;
   }
   CDY.grab = {S, wrap, x0: x, y0: y, axis: caught ? 1 : 0, pos0: S.pos, hist: [[t, x]], caught};
   wrap.classList.add('is-held');
@@ -26319,7 +26341,7 @@ function cdyGrabMove(x, y, t){
     return true;
   }
   G.hist.push([t, x]); while(G.hist.length > 2 && t - G.hist[0][0] > 110) G.hist.shift();
-  const raw = G.pos0 + (x - G.x0) / CDY_STEP, W = (S.cv && S.cv.clientWidth) || 160;
+  const raw = G.pos0 + CDY_DIR * (x - G.x0) / CDY_STEP, W = (S.cv && S.cv.clientWidth) || 160;
   const rb = o => o * W * .55 / (W + .55 * o);                       // за краем лента тянется всё туже
   S.pos = raw < 0 ? -rb(-raw * CDY_STEP) / CDY_STEP : raw > S.kMax ? S.kMax + rb((raw - S.kMax) * CDY_STEP) / CDY_STEP : raw;
   cdyDialTick(S); cdyDialDraw(S);
@@ -26333,7 +26355,7 @@ function cdyGrabEnd(cancel, t){
   // скорость пальца за последнюю десятую секунды; постоял перед отпусканием — ноль
   let v = !cancel && H.length > 1 && b[0] - a[0] >= 5 && (t || b[0]) - b[0] < 90 ? (b[1] - a[1]) / (b[0] - a[0]) * 1000 : 0;
   v = Math.max(-4200, Math.min(4200, v));
-  const vs = v / CDY_STEP, lim = k => Math.min(S.kMax, Math.max(0, k));
+  const vs = CDY_DIR * v / CDY_STEP, lim = k => Math.min(S.kMax, Math.max(0, k));
   S.settle = true; S.vel = 0;
   if(S.pos < 0 || S.pos > S.kMax){ S.mode = 'spring'; S.aim = lim(S.pos); S.zeta = 1; S.om = 20; }
   else{
@@ -26438,7 +26460,6 @@ function cdyBodyHtml(d, loading){
 // возвращает раскрытые редакторы на место), видимый шаг — прежний.
 function cdyPaint(d){
   const body = document.getElementById('finDayBody'); if(!body) return;
-  cdyDialsFlush();
   body.innerHTML = cdyBodyHtml(d);
   CDY.dials = {}; cdyDialBind();
   cdySync(d);
@@ -27005,7 +27026,7 @@ async function fbDayOk(day, quiet){
   const val = (f, dflt) => { const el = document.querySelector(`#accMid input[data-field="${f}"]`); if(!el || el.value.trim() === '') return dflt; const v = +el.value.replace(/\s/g, '').replace(',', '.'); return Number.isNaN(v) ? dflt : v; };
   // «Касса дня»: пустое поле — число с экрана (cdyPreview: набрали Барракуде
   // больше, и предложение РП наличными уже пересчитано по остатку)
-  if(document.getElementById('cdLegend')) cdyDialsFlush();          // лента ещё катится — сначала встанет
+  if(document.getElementById('cdLegend')) cdyDialsFlush();          // лента ещё катится — сначала встанет; набранное уйдёт с подтверждением
   const P = document.getElementById('cdLegend') ? cdyPreview(d) : null;
   const aside = val('aside', P ? P.aside : d.aside || 0), collected = val('collected', P ? P.collected : d.collected || 0);
   const collected_cr = val('collected_cr', P ? P.cr : d.collected_cr || 0);

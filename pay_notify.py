@@ -23,6 +23,7 @@ import logging
 import os
 from datetime import datetime, timezone
 
+import bizday
 import db
 import config_staff as staff
 import finance_pay as pay
@@ -91,10 +92,22 @@ def _tail(item: dict, who_line: str, who: str) -> str:
     return ("\n" + "\n".join(lines)) if lines else ""
 
 
+def _backdated(item: dict) -> bool:
+    """Штраф или удержание записаны руками прошедшим днём (владелец, 1 дек
+    2026: штрафы можно давать задним числом). Штраф по решению (его сформировала
+    программа, auto) сюда не входит: его день — день нарушения, решают его
+    обычно назавтра, и сообщение о нём остаётся каким было."""
+    day = str(item.get("day") or "")[:10]
+    return bool(day) and not item.get("auto") and day < bizday.biz_day()
+
+
 def added(item: dict, who: str) -> str:
     kind = item.get("kind") or ""
     t = pay.KINDS.get(kind, "Запись")
     head = f"{t} {_aed(item.get('amount'))}"
+    if kind in pay.PENALTY_KINDS and _backdated(item):
+        # задним числом — водителю сразу видно, за какой день: не «сегодня»
+        head += f" за {day_t(item.get('day'))}"
     if kind == "advance" and item.get("mode") == "ahead":
         head = (f"Зарплата за {month_t(str(item.get('from') or '')[:7])} наперёд {_aed(item.get('amount'))}"
                 f" — выдана {day_t(item.get('day') or '')}")

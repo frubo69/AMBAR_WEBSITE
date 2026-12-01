@@ -2499,7 +2499,13 @@ async def handle_pay_item_add(request):
     """POST {name, kind, amount, per_month, from: this|next|YYYY-MM, day, note, reason, as}
     — штраф, аванс, долг, премия или удержание. Аванс и долг — деньги выданы из
     фонда: запись расхода в тот же день. reason — за что по штрафному листу
-    («Превышение скорости · 20 – 30 км/ч»), note — комментарий."""
+    («Превышение скорости · 20 – 30 км/ч»), note — комментарий.
+
+    Штраф и удержание задним числом (владелец, 1 дек 2026: «человек получил в
+    ноябре, а я забыл добавить; сейчас декабрь — надо, чтобы удерживалось из
+    ноябрьской зарплаты, а не декабрьской»): day — день самого штрафа, from —
+    его месяц (YYYY-MM), month — месяц книги, которую вернуть на экран. Запись
+    ложится в зарплату того месяца, владельцам — след о правке задним числом."""
     try:
         body = await request.json()
         name = str(body.get("name") or "").strip()[:40]
@@ -2558,7 +2564,9 @@ async def handle_pay_item_add(request):
     await _pn.tell_safe(name, _pn.added(item, who))
     log.info(f"[fin] зарплаты: {name} {pay.KINDS[kind]}{f' ({reason})' if reason else ''} {amount} с {start}"
              f"{f' по {per_month}/мес' if per_month else ''} · {who or '—'}")
-    if kind in pay.CASH_KINDS:
+    # Прошедшим днём — след владельцам, как у любой правки задним числом: аванс и
+    # долг меняют расход фонда того дня, штраф и удержание — зарплату того месяца.
+    if kind in pay.CASH_KINDS or kind in pay.PENALTY_KINDS:
         await backdate.notify(day, who, f"финансы: {pay.KINDS[kind].lower()} {name}", f"{amount} AED")
     return _json({"ok": True, "id": iid, "book": await build(month)})
 

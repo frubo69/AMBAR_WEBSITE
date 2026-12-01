@@ -517,14 +517,23 @@ async def main():
        (r.status, WRITES[-3][0], WRITES[-3][1]["kind"], WRITES[-3][1]["who"], WRITES[-3][1]["line"], WRITES[-2][0], WRITES[-2][1]["from"], WRITES[-2][1]["entry"] == WRITES[-3][1]["_id"]),
        (200, "entry", "advance", "Али", "", "item", "2026-10", True))
     r = await raw(inner2["handle_pay_item_add"])(_req("POST", dict(name="Али", kind="fine", amount=300, per_month=100)))
-    eq("штраф: без записи расхода, с этого месяца", (r.status, WRITES[-1][0], WRITES[-1][1]["from"], WRITES[-1][1]["entry"]), (200, "item", "2026-09", ""))
+    # после записи штрафа и удержания ручка зовёт сторожа правок задним числом (сам
+    # сторож молчит, если день не прошедший) — запись в WRITES предпоследняя
+    eq("штраф: без записи расхода, с этого месяца", (r.status, WRITES[-2][0], WRITES[-2][1]["from"], WRITES[-2][1]["entry"]), (200, "item", "2026-09", ""))
+    eq("штраф: сторожу правок — день, что и сколько", (WRITES[-1][0], WRITES[-1][1][0] == WRITES[-2][1]["day"], WRITES[-1][1][2:]),
+       ("notify", True, ("финансы: штраф Али", "300 AED")))
     r = await raw(inner2["handle_pay_item_add"])(_req("POST", dict(name="Али", kind="fine", amount=600, reason="Превышение скорости · 20 – 30 км/ч", note="Шейх Зайед")))
-    eq("штраф по листу: причина отдельно от комментария", (r.status, WRITES[-1][1]["reason"], WRITES[-1][1]["note"]),
+    eq("штраф по листу: причина отдельно от комментария", (r.status, WRITES[-2][1]["reason"], WRITES[-2][1]["note"]),
        (200, "Превышение скорости · 20 – 30 км/ч", "Шейх Зайед"))
     r = await raw(inner2["handle_pay_item_add"])(_req("POST", dict(name="Али", kind="hold", amount=250, note="бой")))
-    eq("свободное удержание: вид hold, без записи расхода, без причины", (r.status, WRITES[-1][0], WRITES[-1][1]["kind"], WRITES[-1][1]["entry"], "reason" in WRITES[-1][1]),
+    eq("свободное удержание: вид hold, без записи расхода, без причины", (r.status, WRITES[-2][0], WRITES[-2][1]["kind"], WRITES[-2][1]["entry"], "reason" in WRITES[-2][1]),
        (200, "item", "hold", "", False))
-    hold_id = WRITES[-1][1]["_id"]
+    hold_id = WRITES[-2][1]["_id"]
+    # штраф задним числом: день штрафа и его месяц приходят с формы, книга в ответе — та, на которую смотрят
+    r = await raw(inner2["handle_pay_item_add"])(_req("POST", dict(name="Али", kind="fine", amount=120, day="2026-08-28", month=M, **{"from": "2026-08", "as": "Вл"})))
+    eq("штраф задним числом: день и месяц зарплаты — август, книга в ответе — сентябрь, переносы — с августа",
+       (r.status, WRITES[-2][1]["day"], WRITES[-2][1]["from"], json.loads(r.text)["book"]["month"], INV[-1]), (200, "2026-08-28", "2026-08", M, "2026-08"))
+    eq("штраф задним числом: сторожу правок — августовский день", WRITES[-1], ("notify", ("2026-08-28", "Вл", "финансы: штраф Али", "120 AED")))
     fine_id = next(w[1]["_id"] for w in reversed(WRITES) if w[0] == "item" and w[1].get("reason"))
     # пересмотр: сумма и график меняются, первая сумма запоминается
     r = await raw(inner2["handle_pay_item_edit"])(_req("POST", dict(id=fine_id, amount=400, per_month=200, note="снизили", month=M, **{"as": "Вл"})))
@@ -571,7 +580,7 @@ async def main():
     r = await raw(inner2["handle_pay_out"])(_req("POST", dict(name="Макар", amount=4000, day="2026-09-10", month="2026-08")))
     eq("выплата: запись kind salary без статьи, за август, ответ за август", (r.status, WRITES[-2][1]["kind"], WRITES[-2][1]["who"], WRITES[-2][1]["line"], WRITES[-2][1]["comment"], WRITES[-2][1]["pay_month"], json.loads(r.text)["book"]["month"]), (200, "salary", "Макар", "", "Зарплата", "2026-08", "2026-08"))
     r = await raw(inner2["handle_pay_item_add"])(_req("POST", dict(name="Али", kind="fine", amount=50, month="2026-08", **{"from": "next"})))
-    eq("штраф из экрана августа «со следующего» → с сентября", WRITES[-1][1]["from"], "2026-09")
+    eq("штраф из экрана августа «со следующего» → с сентября", WRITES[-2][1]["from"], "2026-09")
     r = await raw(inner2["handle_pay_month_set"])(_req("POST", dict(month=M, name="Али", field="rate", value="120")))
     eq("ставка месяца", WRITES[-1], ("paym", M, "Али", {"rate": 120, "by": ""}, None))
     r = await raw(inner2["handle_pay_month_set"])(_req("POST", dict(month=M, name="Али", field="rate", value="1000", cur="USD")))

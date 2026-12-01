@@ -34,10 +34,11 @@ async def _none(*a, **k): return None
 for n, f in dict(fin_pay_item_add=fin_pay_item_add, fin_pay_item_get=fin_pay_item_get, fin_pay_item_set=fin_pay_item_set,
                  fin_pay_item_del=fin_pay_item_del, fin_entry_add=_none, fin_entry_del=_none).items():
     setattr(db, n, f)
-async def _touch(*a, **k): pass
+TOUCH, BD = [], []
+async def _touch(month, *a, **k): TOUCH.append(month)
 async def build(month): return {"month": month}
 fin._touch = _touch; fin.build = build
-async def _bd(*a, **k): pass
+async def _bd(day, who, what, detail="", shown=""): BD.append((day, who, what, detail))
 fin.backdate.notify = _bd
 
 def req(body):
@@ -65,6 +66,15 @@ async def main():
     has("возвращён", pn.restored(it, "С"), "Штраф 200 AED возвращён", "Вернул: С")
     has("зарплата выплачена", pn.payout(3500, "2026-09-14", "2026-08", "Зарплата", "С"), "Зарплата 3500 AED", "за август 2026", "выплачена 14 сентября", "Выдал: С")
     eq("html в причине экранирован", "&lt;b&gt;" in pn.added({**it, "reason": "<b>x</b>"}, ""), True)
+
+    print("— задним числом: день в шапке сообщения")
+    today = pn.bizday.biz_day()
+    head = lambda t: t.split("\n")[0]
+    has("штраф прошедшим днём — «за 14 сентября»", head(pn.added(it, "Старший")), "Штраф 200 AED за 14 сентября")
+    has("удержание прошедшим днём", head(pn.added({**it, "kind": "hold"}, "")), "Удержание 200 AED за 14 сентября")
+    eq("сегодняшний штраф — без дня", head(pn.added({**it, "day": today, "from": today[:7]}, "С")), "⚠️ <b>Штраф 200 AED</b>")
+    eq("штраф программы — как был, без дня", head(pn.added({**it, "auto": "geo_off"}, "С")), "⚠️ <b>Штраф 200 AED</b>")
+    eq("аванс прошедшим днём — как был", "за 14 сентября" in pn.added({"kind": "advance", "amount": 500, "day": "2026-09-14", "from": "2026-09"}, "С"), False)
 
     print("— доставка")
     SENT.clear(); REG.clear()
@@ -98,6 +108,27 @@ async def main():
     before = len(SENT)
     st, r = await call(fin.handle_pay_item_add, {"name": "Умар", "kind": "fine", "amount": 50, "as": "Парвиз", "day": "2026-09-14"})
     eq("штраф оператору записан, сообщений нет (нет бота водителя)", (st, len(SENT)), (200, before))
+    print("— штраф задним числом: день, месяц зарплаты, след владельцам")
+    SENT.clear(); BD.clear(); TOUCH.clear()
+    st, r = await call(fin.handle_pay_item_add, {"name": "Худоба", "kind": "fine", "amount": 300, "reason": "Опоздание", "as": "Парвиз",
+                                                 "day": "2026-11-28", "from": "2026-11", "month": "2026-12"})
+    b = ITEMS[r["id"]]
+    eq("день штрафа и месяц зарплаты — ноябрь, книга в ответе — декабрь",
+       (st, b["day"], b["from"], r["book"]["month"]), (200, "2026-11-28", "2026-11", "2026-12"))
+    eq("снимается весь в ноябре, в декабре уже ничего",
+       tuple(fin.pay.schedule(b, m)["due"] for m in ("2026-10", "2026-11", "2026-12")), (0, 300, 0))
+    eq("переносы пересчитываются с ноября", TOUCH[-1], "2026-11")
+    has("водителю — день штрафа и зарплата какого месяца", SENT[-1][1], "Штраф 300 AED за 28 ноября", "из зарплаты за ноябрь 2026", "Назначил: Парвиз")
+    eq("владельцам — след о правке задним числом", BD[-1], ("2026-11-28", "Парвиз", "финансы: штраф Худоба", "300 AED"))
+    st, r = await call(fin.handle_pay_item_add, {"name": "Худоба", "kind": "hold", "amount": 300, "per_month": 100, "as": "Парвиз",
+                                                 "day": "2026-11-28", "from": "2026-11", "month": "2026-12"})
+    b = ITEMS[r["id"]]
+    eq("удержание по частям — с ноября по 100",
+       tuple(fin.pay.schedule(b, m)["due"] for m in ("2026-11", "2026-12", "2027-01", "2027-02")), (100, 100, 100, 0))
+    eq("удержание — тоже со следом", BD[-1][2:], ("финансы: удержание Худоба", "300 AED"))
+    n = len(BD)
+    st, r = await call(fin.handle_pay_item_add, {"name": "Худоба", "kind": "bonus", "amount": 50, "as": "Парвиз", "day": "2026-11-28"})
+    eq("премия — без следа, как раньше", (st, len(BD)), (200, n))
     # ошибка отправки не ломает операцию
     async def boom(*a, **k): raise RuntimeError("tg down")
     api_server.tg_send = boom

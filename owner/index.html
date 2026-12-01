@@ -3161,23 +3161,27 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe .sf-quick-actions svg.lucide{width:14px!important;height:14px!important;color:#a995b5}
 #ambar-safe .sf-quick-actions button>svg:first-child{color:#c4aa79;width:16px!important;height:16px!important}
 #ambar-safe .sf-quick-actions button+button{border-top:1px solid #352b3e}
-#ambar-safe .sf-days-entry{position:relative;display:flex;flex-direction:column;justify-content:center;gap:16px;width:100%;min-height:166px;padding:20px 22px;border:1px solid #3c3243;border-radius:17px;background:#191520}
-#ambar-safe .sf-days-entry-title{display:flex;align-items:flex-start;gap:12px}
-#ambar-safe .sf-days-entry-title>svg.lucide{color:#b6a5c2;margin-top:1px}
-#ambar-safe .sf-days-entry-title>strong{font-size:14px;line-height:20px;font-weight:600;color:var(--sf-text)}
-#ambar-safe .sf-days-entry-body{display:flex;flex-direction:column;gap:10px;padding-left:30px;padding-right:18px;min-width:0}
-#ambar-safe .sf-days-state{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:12px;line-height:18px;color:var(--sf-muted)}
-#ambar-safe .sf-days-state svg.lucide,#ambar-safe .sf-days-waiting svg.lucide{width:13px!important;height:13px!important}
+#ambar-safe .sf-quick-actions .sf-days-row{padding-top:9px;padding-bottom:9px}
+#ambar-safe .sf-app .sf-days-row:disabled{opacity:1}
+#ambar-safe .sf-days-row-label{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:18px}
+#ambar-safe .sf-days-row-label>small{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:11px;line-height:16px;font-weight:500;color:var(--sf-muted)}
+#ambar-safe .sf-days-row-label>small svg.lucide{width:12px!important;height:12px!important;color:currentColor}
 #ambar-safe #sfDaysCount{white-space:nowrap;font-variant-numeric:tabular-nums}
-#ambar-safe .sf-days-amount{display:flex;flex-direction:column;gap:2px}
-#ambar-safe .sf-days-amount>span{font-size:11px;line-height:17px;color:var(--sf-muted)}
-#ambar-safe .sf-days-amount>strong{font:500 30px/36px "Space Grotesk",sans-serif;letter-spacing:-.035em;color:var(--sf-text);overflow-wrap:anywhere}
-#ambar-safe .sf-days-amount small{font:400 11px/17px Manrope,sans-serif;letter-spacing:0;color:var(--sf-muted)}
-#ambar-safe .sf-days-waiting{display:flex;align-items:center;gap:6px;font-size:11px;line-height:17px;color:var(--sf-muted)}
-#ambar-safe .sf-days-entry>.sf-days-entry-arrow{position:absolute;right:20px;bottom:24px;color:#b4a6bf;width:16px!important;height:16px!important}
-#ambar-safe .sf-days-entry[data-status="pending"] :is(.sf-days-state,.sf-days-amount>strong,.sf-days-entry-title>svg){color:var(--sf-gold)}
-#ambar-safe .sf-app .sf-days-entry:disabled{opacity:1}
-#ambar-safe .sf-days-entry[data-status="error"] .sf-days-state{color:var(--sf-red)}
+#ambar-safe .sf-quick-actions .sf-days-amount{flex:none;display:flex;flex-direction:column;align-items:flex-end}
+#ambar-safe .sf-days-amount>strong{font:500 20px/26px "Space Grotesk",sans-serif;letter-spacing:-.03em;white-space:nowrap;color:var(--sf-text)}
+#ambar-safe .sf-days-amount small{font:400 11px/16px Manrope,sans-serif;letter-spacing:0;color:#aa9db7}
+#ambar-safe .sf-days-row[data-status="pending"] :is(.sf-days-state,.sf-days-amount>strong){color:var(--sf-gold)}
+#ambar-safe .sf-days-row[data-status="error"] .sf-days-state{color:var(--sf-red)}
+#ambar-safe .sf-dds-entry{position:relative;display:flex;flex-direction:column;justify-content:center;gap:16px;width:100%;min-height:166px;padding:20px 22px;border:1px solid #3c3243;border-radius:17px;background:#191520}
+#ambar-safe .sf-dds-entry-title{display:flex;align-items:flex-start;gap:12px}
+#ambar-safe .sf-dds-entry-title>svg.lucide{color:#b6a5c2;margin-top:1px}
+#ambar-safe .sf-dds-entry-title>strong{font-size:14px;line-height:20px;font-weight:600;color:var(--sf-text)}
+#ambar-safe .sf-dds-entry-body{display:flex;flex-wrap:wrap;gap:10px 28px;padding-left:30px;padding-right:18px;min-width:0}
+#ambar-safe .sf-dds-flow{display:flex;flex-direction:column;gap:2px;min-width:0}
+#ambar-safe .sf-dds-flow>span{font-size:11px;line-height:17px;color:var(--sf-muted)}
+#ambar-safe .sf-dds-flow>strong{font:500 20px/26px "Space Grotesk",sans-serif;letter-spacing:-.03em;white-space:nowrap;color:var(--sf-text)}
+#ambar-safe .sf-dds-flow small{font:400 11px/17px Manrope,sans-serif;letter-spacing:0;color:var(--sf-muted)}
+#ambar-safe .sf-dds-entry>.sf-dds-entry-arrow{position:absolute;right:20px;bottom:24px;color:#b4a6bf;width:16px!important;height:16px!important}
 #ambar-safe .sf-app:is([data-view="days"],[data-view="tools"]) .sf-header{display:grid;grid-template-columns:42px minmax(0,1fr);column-gap:12px;row-gap:1px}
 #ambar-safe .sf-app:is([data-view="days"],[data-view="tools"]) .sf-back{grid-row:1 / 3}
 #ambar-safe .sf-app:is([data-view="days"],[data-view="tools"]) .sf-header h1{font-size:16px;line-height:22px;letter-spacing:-.02em;align-self:end}
@@ -3317,6 +3321,7 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe .sf-dialog form>div{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 #ambar-safe .sf-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @container safepage (max-width:370px){#ambar-safe .sf-main{padding-left:11px;padding-right:11px}#ambar-safe .sf-header{padding-left:11px;padding-right:11px}#ambar-safe .sf-month{margin-left:11px;margin-right:11px}#ambar-safe .sf-pools dd{font-size:20px;line-height:27px}#ambar-safe .sf-pools>div+div{padding-left:0}#ambar-safe .sf-pools dt{font-size:11px}#ambar-safe .sf-balance-top{padding:18px 13px 16px}#ambar-safe .sf-pools{padding-left:13px;padding-right:13px}#ambar-safe .sf-composition-label{padding-left:13px;padding-right:13px}#ambar-safe .sf-wallet{padding:11px 13px;gap:8px}#ambar-safe .sf-wallet-label{font-size:11px}#ambar-safe .sf-quick-actions button{padding:8px 13px}#ambar-safe .sf-section-heading h2{font-size:17px}#ambar-safe .sf-edit-row{grid-template-columns:minmax(0,1fr) 126px}#ambar-safe .sf-day-bottom{gap:6px}#ambar-safe .sf-day-bottom .sf-confirm,#ambar-safe .sf-day-bottom .sf-day-edit,#ambar-safe .sf-day-bottom .sf-wait-tag{padding:9px 10px}#ambar-safe .sf-header>span{font-size:11px}}
+@container safepage (max-width:370px){#ambar-safe .sf-days-amount>strong{font-size:18px;line-height:24px}#ambar-safe .sf-days-amount small{display:none}}
 /* Load after safe-visual.css. Host supplies actual middle-of-screen height.
    The host also owns header/tabbar and any already reserved safe area. */
 #ambar-safe{width:100%;height:var(--sf-available-height,100%);min-height:0}
@@ -3382,10 +3387,10 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-pools>div+div::before{top:22px;line-height:26px}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-wallet{padding-top:9px;padding-bottom:9px}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-quick-actions button{min-height:42px;padding-top:6px;padding-bottom:6px}
-#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-days-entry{min-height:132px;padding-top:14px;padding-bottom:14px;gap:10px}
-#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-days-entry-body{gap:7px}
-#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-days-amount>strong{font-size:26px;line-height:32px}
-#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-days-entry>.sf-days-entry-arrow{bottom:18px}
+#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-quick-actions .sf-days-row{padding-top:7px;padding-bottom:7px}
+#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-dds-entry{min-height:132px;padding-top:14px;padding-bottom:14px;gap:10px}
+#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-dds-entry-body{gap:7px 28px}
+#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-dds-entry>.sf-dds-entry-arrow{bottom:18px}
 #accOv.sfe #ambar-safe[data-shell="existing"] .sf-app:is([data-density="compact"],[data-density="tight"]) #sfHome{padding-bottom:calc(var(--tbh,80px) + 10px)}
 #ambar-safe .sf-app[data-density="tight"] .sf-month{margin-bottom:6px;padding-top:2px;padding-bottom:2px}
 #ambar-safe .sf-app[data-density="tight"] #sfHome{gap:10px}
@@ -3397,10 +3402,10 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-safe .sf-app[data-density="tight"] .sf-pools>div+div::before{top:21px;line-height:24px}
 #ambar-safe .sf-app[data-density="tight"] .sf-wallet{padding-top:8px;padding-bottom:8px}
 #ambar-safe .sf-app[data-density="tight"] .sf-quick-actions button{min-height:40px;padding-top:5px;padding-bottom:5px}
-#ambar-safe .sf-app[data-density="tight"] .sf-days-entry{min-height:120px;padding-top:12px;padding-bottom:12px;gap:8px}
-#ambar-safe .sf-app[data-density="tight"] .sf-days-entry-body{gap:6px}
-#ambar-safe .sf-app[data-density="tight"] .sf-days-amount>strong{font-size:26px;line-height:30px}
-#ambar-safe .sf-app[data-density="tight"] .sf-days-entry>.sf-days-entry-arrow{bottom:16px}
+#ambar-safe .sf-app[data-density="tight"] .sf-quick-actions .sf-days-row{padding-top:6px;padding-bottom:6px}
+#ambar-safe .sf-app[data-density="tight"] .sf-dds-entry{min-height:120px;padding-top:12px;padding-bottom:12px;gap:8px}
+#ambar-safe .sf-app[data-density="tight"] .sf-dds-entry-body{gap:6px 28px}
+#ambar-safe .sf-app[data-density="tight"] .sf-dds-entry>.sf-dds-entry-arrow{bottom:16px}
 #accOv.sfe #ambar-safe[data-shell="existing"] .sf-app[data-density="tight"] #sfHome{padding-bottom:calc(var(--tbh,80px) + 8px)}
 /* ── Отчёт ДДС за день (визуал 2 ноя 2026, бриф AMBAR-CASHFLOW-DAY): cashflow-visual.css и cashflow-integration.css из пакета дословно, ниже — адаптация под оболочку ── */
 #ambar-cashflow-day{font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
@@ -26182,10 +26187,12 @@ async function fbMonthScreen(title){
 // #ambar-safe > .sf-stage > .sf-app в середине раздела (#accOv.sfe); шапка
 // оболочки и таббар остаются, пакетные шапка и навигация спрятаны
 // (data-shell="existing"). Главная (#sfHome, раздел finsafe): итог наличных и
-// три стопки, кошелёк, перевод, ДДС и строка «Временные тех инструменты»; под
-// карточкой большая кнопка «Распределение по дням» — только вход, сама ничего
-// не подтверждает (владелец, 27 ноя 2026: «распределение выручки сделать
-// кнопкой большой вместо списка, список открывается по нажатии в новом окне»).
+// три стопки, кошелёк, перевод, строка «Распределение по дням» (состояние и
+// выручка к распределению справа — только вход, сама ничего не подтверждает;
+// владелец, 27 ноя 2026: «распределение выручки сделать кнопкой большой вместо
+// списка, список открывается по нажатии в новом окне», 1 дек 2026: «вместо
+// распределения туда давай отчёт ДДС») и строка «Временные тех инструменты»;
+// под карточкой большая кнопка «Отчёт ДДС» с приходом и расходом месяца.
 // Список дней — своя страница (#sfDaysPage, finsafedays): «Ждём выручку» /
 // «Ждут подтверждения» / «В сейфе». Пересчёт, открытие и «Учёт с» — своя
 // страница (#sfToolsPage, finsafetools), один комплект полей. Страницы —
@@ -26323,18 +26330,17 @@ function sfyShell(){
           <button type="button" class="sf-wallet" data-action="wallet" onclick="fbOpenWal(() => accOpen('finsafe'))">${luc('wallet')}<span class="sf-wallet-label">Криптокошелёк</span><span class="sf-wallet-amount"><strong><span id="sfWalletAED">—</span> <small>AED</small></strong><small><span id="sfWalletUSDT">—</span> USDT</small></span>${luc('chevron-right')}</button>
           <div class="sf-quick-actions">
             <button type="button" data-action="transfer" onclick="sfyTransfer()">${luc('arrow-right-left')}<span>Перевод между счетами</span>${luc('chevron-right')}</button>
-            <button type="button" data-action="dds" onclick="sfyGo('finddc')">${luc('file-text')}<span>Отчёт ДДС</span>${luc('chevron-right')}</button>
+            <button type="button" class="sf-days-row" id="sfDaysButton" data-action="days" data-status="loading" aria-busy="true" aria-label="Распределение по дням · —" disabled onclick="sfyView('days')">${luc('calendar-days')}<span class="sf-days-row-label">Распределение по дням<small class="sf-days-state"><span id="sfDaysStateIcon" hidden></span><span id="sfDaysStatus">—</span><span id="sfDaysCount" hidden></span></small><small class="sf-days-waiting" id="sfDaysWaiting" hidden>${luc('lock-keyhole')}<span id="sfDaysWaitingText"></span></small></span><span class="sf-days-amount" id="sfDaysAmount"><strong><span id="sfDaysAmountValue">—</span> <small>AED</small></strong></span>${luc('chevron-right')}</button>
             <button type="button" id="sfToolsButton" data-action="tools" onclick="sfyView('tools')">${luc('wrench')}<span>Временные тех инструменты</span>${luc('chevron-right')}</button>
           </div>
         </section>
-        <button type="button" class="sf-days-entry" id="sfDaysButton" data-action="days" data-status="loading" aria-busy="true" aria-label="Распределение по дням · —" disabled onclick="sfyView('days')">
-          <span class="sf-days-entry-title">${luc('calendar-days')}<strong>Распределение по дням</strong></span>
-          <span class="sf-days-entry-body">
-            <span class="sf-days-state"><span id="sfDaysStateIcon" hidden></span><span id="sfDaysStatus">—</span><span id="sfDaysCount" hidden></span></span>
-            <span class="sf-days-amount" id="sfDaysAmount"><span>К распределению</span><strong><span id="sfDaysAmountValue">—</span> <small>AED</small></strong></span>
-            <span class="sf-days-waiting" id="sfDaysWaiting" hidden>${luc('lock-keyhole')}<span id="sfDaysWaitingText"></span></span>
+        <button type="button" class="sf-dds-entry" id="sfDdsButton" data-action="dds" onclick="sfyGo('finddc')">
+          <span class="sf-dds-entry-title">${luc('file-text')}<strong>Отчёт ДДС</strong></span>
+          <span class="sf-dds-entry-body">
+            <span class="sf-dds-flow"><span>Приход</span><strong><span id="sfDdsIn">—</span> <small>AED</small></strong></span>
+            <span class="sf-dds-flow"><span>Расход</span><strong><span id="sfDdsOut">—</span> <small>AED</small></strong></span>
           </span>
-          ${luc('chevron-right', 'sf-days-entry-arrow')}
+          ${luc('chevron-right', 'sf-dds-entry-arrow')}
         </button>
       </main>
       <section class="sf-main" id="sfToolsPage" aria-label="Временные тех инструменты" hidden>
@@ -26420,13 +26426,14 @@ function sfyTransfer(){
   document.getElementById('accOv').classList.remove('sfe');   // страница перевода — в обычной середине раздела
   fbMovePage(accFinSafe);
 }
-// Месяц грузится: суммы «—», списков нет, поля заперты, большая кнопка
-// заперта с прочерками; «Загрузка месяца…» — у каждой страницы своя строка
+// Месяц грузится: суммы «—» (и приход/расход на большой кнопке «Отчёт ДДС»),
+// списков нет, поля заперты, строка «Распределение по дням» заперта с
+// прочерками; «Загрузка месяца…» — у каждой страницы своя строка
 // (видна та, что открыта). Пустого месяца из неизвестной книги не выдумываем.
 function sfyLoading(){
   const el = id => document.getElementById(id);
   for(const id of ['sfBookStatus', 'sfToolsStatus', 'sfDaysLoadState']){ const x = el(id); if(x){ x.innerHTML = `${luc('loader-circle')}<span>Загрузка месяца…</span>`; x.hidden = false; } }
-  for(const id of ['sfTotal', 'sfBarra', 'sfRp', 'sfProfit', 'sfWalletAED', 'sfWalletUSDT']){ const x = el(id); if(x){ x.textContent = '—'; x.classList.remove('sf-negative'); } }
+  for(const id of ['sfTotal', 'sfBarra', 'sfRp', 'sfProfit', 'sfWalletAED', 'sfWalletUSDT', 'sfDdsIn', 'sfDdsOut']){ const x = el(id); if(x){ x.textContent = '—'; x.classList.remove('sf-negative'); } }
   for(const id of ['sfWaitGroup', 'sfPendingGroup', 'sfDoneGroup', 'sfNoDays', 'sfRecountSummary']){ const x = el(id); if(x) x.hidden = true; }
   sfyEntry('loading', 0, 0, 0);
   const root = el('ambar-safe'); if(!root) return;
@@ -26434,13 +26441,16 @@ function sfyLoading(){
   for(const fb of root.querySelectorAll('.sf-field-feedback')){ fb.hidden = true; fb.innerHTML = ''; }
   const t = el('sfCutoffReadout'); if(t) t.textContent = '—';
 }
-// Большая кнопка «Распределение по дням» — по полному набору дней месяца
-// (выручка > 0, не будущее, не до учёта), не по видимому списку: загрузка →
-// ждут подтверждения (золото; «К распределению» — выручка только готовых к
-// подтверждению дней; второй строкой замок «Ждём выручку · N», если есть и
-// несобранные) → ждём выручку (замок, без суммы) → всё в сейфе («N дней») →
-// выручки нет. Отказ книги — картинкой «Не удалось загрузить» на всю середину
-// (правило экрана), до кнопки не доходит. Нажатие только открывает список.
+// Строка «Распределение по дням» в списке главной (владелец, 1 дек 2026:
+// «вместо распределения туда давай отчёт ДДС» — большая кнопка внизу теперь
+// «Отчёт ДДС», а распределение — строкой на месте прежней строки отчёта) — по
+// полному набору дней месяца (выручка > 0, не будущее, не до учёта), не по
+// видимому списку: загрузка → ждут подтверждения (золото; справа выручка только
+// готовых к подтверждению дней; второй подстрокой замок «Ждём выручку · N»,
+// если есть и несобранные) → ждём выручку (замок, без суммы) → всё в сейфе
+// («N дней») → выручки нет. Отказ книги — картинкой «Не удалось загрузить» на
+// всю середину (правило экрана), до строки не доходит. Нажатие только
+// открывает список.
 function sfyEntry(st, n, sum, w){
   const el = id => document.getElementById(id), btn = el('sfDaysButton'); if(!btn) return;
   const txt = (id, t) => { const x = el(id); if(x) x.textContent = t; }, show = (id, on) => { const x = el(id); if(x) x.hidden = !on; };
@@ -26453,6 +26463,15 @@ function sfyEntry(st, n, sum, w){
   txt('sfDaysAmountValue', st === 'pending' ? fbFmt(sum) : '—'); show('sfDaysAmount', st === 'pending' || loading);
   txt('sfDaysWaitingText', mixed ? `Ждём выручку · ${w}` : ''); show('sfDaysWaiting', mixed);
   btn.setAttribute('aria-label', ['Распределение по дням', count ? `${status} ${count}` : status, st === 'pending' ? `К распределению ${fbFmt(sum)} AED` : '', mixed ? `Ждём выручку · ${w}` : ''].filter(Boolean).join(' · '));
+}
+// Большая кнопка «Отчёт ДДС» на главной: приход и расход сейфа за месяц — те же
+// числа и знаки, что строки «Приход» и «Расход» отчёта ДДС за месяц
+// (fbDdcMonthParts: движения стопок по дням месяца, не будущим). Нажатие
+// открывает отчёт ДДС, как прежняя строка списка.
+function sfyDds(b){
+  const m = fbDdcMonthParts(b).p, txt = (id, t) => { const x = document.getElementById(id); if(x) x.textContent = t; };
+  txt('sfDdsIn', (m.inSum > 0 ? '+' : m.inSum < 0 ? '−' : '') + fbFmt(Math.abs(m.inSum)));
+  txt('sfDdsOut', (m.outSum ? '−' : '') + fbFmt(Math.abs(m.outSum)));
 }
 function sfyDayLabel(day){
   const wd = ACC_WDF[new Date(day + 'T12:00:00Z').getUTCDay()] || '';
@@ -26549,8 +26568,9 @@ function sfySync(b){
   show('sfDoneGroup', done.length > 0); txt('sfDoneCount', String(done.length));
   const dl = el('sfDoneList'); if(dl) dl.innerHTML = done.map(sfyDoneRow).join('');
   show('sfNoDays', days.length === 0);
-  // большая кнопка на главной — по тем же наборам; «К распределению» — выручка готовых к подтверждению дней
+  // строка «Распределение по дням» на главной — по тем же наборам; справа — выручка готовых к подтверждению дней
   sfyEntry(pend.length ? 'pending' : wait.length ? 'waiting' : done.length ? 'done' : 'empty', pend.length || wait.length || done.length, pend.reduce((s, d) => s + (+d.base || 0), 0), wait.length);
+  sfyDds(b);   // большая кнопка «Отчёт ДДС» — приход и расход месяца
   sfyDensitySoon();   // главная перерисована — не выросла ли лента за таббар
   // пересчёт: факт против книги на день пересчёта; пустое поле — стопку не считали
   const rs = el('sfRecountSummary'); if(rs){ rs.textContent = f.day ? `${fbDayT(f.day)} · пересчитано` : ''; rs.hidden = !f.day; }

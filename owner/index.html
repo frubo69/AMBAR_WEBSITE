@@ -3161,17 +3161,6 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe .sf-quick-actions svg.lucide{width:14px!important;height:14px!important;color:#a995b5}
 #ambar-safe .sf-quick-actions button>svg:first-child{color:#c4aa79;width:16px!important;height:16px!important}
 #ambar-safe .sf-quick-actions button+button{border-top:1px solid #352b3e}
-#ambar-safe .sf-quick-actions .sf-days-row{padding-top:9px;padding-bottom:9px}
-#ambar-safe .sf-app .sf-days-row:disabled{opacity:1}
-#ambar-safe .sf-days-row-label{display:flex;flex-direction:column;gap:2px;min-width:0;line-height:18px}
-#ambar-safe .sf-days-row-label>small{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:11px;line-height:16px;font-weight:500;color:var(--sf-muted)}
-#ambar-safe .sf-days-row-label>small svg.lucide{width:12px!important;height:12px!important;color:currentColor}
-#ambar-safe #sfDaysCount{white-space:nowrap;font-variant-numeric:tabular-nums}
-#ambar-safe .sf-quick-actions .sf-days-amount{flex:none;display:flex;flex-direction:column;align-items:flex-end}
-#ambar-safe .sf-days-amount>strong{font:500 20px/26px "Space Grotesk",sans-serif;letter-spacing:-.03em;white-space:nowrap;color:var(--sf-text)}
-#ambar-safe .sf-days-amount small{font:400 11px/16px Manrope,sans-serif;letter-spacing:0;color:#aa9db7}
-#ambar-safe .sf-days-row[data-status="pending"] :is(.sf-days-state,.sf-days-amount>strong){color:var(--sf-gold)}
-#ambar-safe .sf-days-row[data-status="error"] .sf-days-state{color:var(--sf-red)}
 #ambar-safe .sf-dds-entry{position:relative;display:flex;flex-direction:column;justify-content:center;gap:16px;width:100%;min-height:166px;padding:20px 22px;border:1px solid #3c3243;border-radius:17px;background:#191520}
 #ambar-safe .sf-dds-entry-title{display:flex;align-items:flex-start;gap:12px}
 #ambar-safe .sf-dds-entry-title>svg.lucide{color:#b6a5c2;margin-top:1px}
@@ -3182,13 +3171,10 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe .sf-dds-flow>strong{font:500 20px/26px "Space Grotesk",sans-serif;letter-spacing:-.03em;white-space:nowrap;color:var(--sf-text)}
 #ambar-safe .sf-dds-flow small{font:400 11px/17px Manrope,sans-serif;letter-spacing:0;color:var(--sf-muted)}
 #ambar-safe .sf-dds-entry>.sf-dds-entry-arrow{position:absolute;right:20px;bottom:24px;color:#b4a6bf;width:16px!important;height:16px!important}
-#ambar-safe .sf-app:is([data-view="days"],[data-view="tools"]) .sf-header{display:grid;grid-template-columns:42px minmax(0,1fr);column-gap:12px;row-gap:1px}
-#ambar-safe .sf-app:is([data-view="days"],[data-view="tools"]) .sf-back{grid-row:1 / 3}
-#ambar-safe .sf-app:is([data-view="days"],[data-view="tools"]) .sf-header h1{font-size:16px;line-height:22px;letter-spacing:-.02em;align-self:end}
-#ambar-safe .sf-app:is([data-view="days"],[data-view="tools"]) #sfHeaderContext{display:block;grid-column:2;align-self:start;font-size:11px;line-height:16px}
-#ambar-safe #sfDaysPage{gap:20px}
-#ambar-safe .sf-pending-group.sf-waiting-group{border-color:#4c4059;background:#191420}
-#ambar-safe .sf-pending-group.sf-waiting-group>.sf-pending-heading{color:#b4a7c0;background:#211a29;border-color:#3c3045}
+#ambar-safe .sf-app[data-view="tools"] .sf-header{display:grid;grid-template-columns:42px minmax(0,1fr);column-gap:12px;row-gap:1px}
+#ambar-safe .sf-app[data-view="tools"] .sf-back{grid-row:1 / 3}
+#ambar-safe .sf-app[data-view="tools"] .sf-header h1{font-size:16px;line-height:22px;letter-spacing:-.02em;align-self:end}
+#ambar-safe .sf-app[data-view="tools"] #sfHeaderContext{display:block;grid-column:2;align-self:start;font-size:11px;line-height:16px}
 #ambar-safe .sf-waiting-group .sf-day-bottom>span{color:var(--sf-muted)}
 #ambar-safe .sf-collection-lock{display:flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 9px;background:#2b2234;border-radius:8px;font-size:11px;color:#c1b1ce}
 #ambar-safe .sf-collection-lock svg.lucide{width:13px!important;height:13px!important}
@@ -3230,7 +3216,6 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 :is(#ambar-safe,.sf-days-host) .sf-day-edit{display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:9px 14px;border:1px solid #4a3f52;border-radius:10px;background:#2c2538;color:#e2c386;font-size:12px;line-height:18px;font-weight:700;white-space:nowrap}
 :is(#ambar-safe,.sf-days-host) .sf-day-bottom>.sf-day-edit,:is(#ambar-safe,.sf-days-host) .sf-day-bottom>.sf-confirm{flex:1 1 0;min-width:0}
 :is(#ambar-safe,.sf-days-host) .sf-day-edit svg.lucide{width:15px!important;height:15px!important;stroke-width:2}
-#ambar-safe #sfDoneGroup{margin-top:20px}
 :is(#ambar-safe,.sf-days-host) .sf-done-heading{color:#a8bdae}
 /* Замок сбора (владелец, 27 ноя 2026): группа «Ждём выручку» и строка дня без кнопки — на месте
    «Подтвердить» замок с кодами районов; одни и те же в «Сейфе» и на этапе «Распределение» сбора */
@@ -3265,7 +3250,6 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe .sf-disclosure[open] summary>svg:last-child{transform:rotate(180deg)}
 #ambar-safe .sf-disclosure-body{padding:0 15px 14px;border-top:1px solid #2e2637}
 #ambar-safe .sf-subnote{font-size:11px;line-height:18px;color:#aa9bb4;padding-top:12px}
-#ambar-safe .sf-note{font-size:11px;line-height:17px;color:#a79ab2;margin-top:12px!important}
 #ambar-safe .sf-edit-row{display:grid;grid-template-columns:minmax(0,1fr) 142px;align-items:center;gap:7px 14px;padding:12px 0}
 #ambar-safe .sf-edit-row+.sf-edit-row{border-top:1px solid #302739}
 #ambar-safe .sf-edit-row>label{font-size:12px;line-height:19px}
@@ -3309,11 +3293,6 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe .sf-source-options button[aria-pressed="true"]{border-color:#b19767;background:#302630;color:#e2c386}
 #ambar-safe .sf-warning{font-size:11px;line-height:18px;padding:10px 12px;border:1px solid #64404c;border-radius:10px;background:#2c1c29;color:#dfa7b2;margin:10px 0}
 #ambar-safe .sf-secondary{display:flex;align-items:center;justify-content:center;min-height:44px;padding:10px 14px;border:1px solid #4c3e55;border-radius:10px;color:#c6b6d1;font-size:12px;background:#1b1424}
-#ambar-safe .sf-empty-month{padding:60px 12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
-#ambar-safe .sf-empty-month>svg.lucide{width:32px!important;height:32px!important;color:#ab9574}
-#ambar-safe .sf-empty-month h2{font-size:19px;font-weight:600}
-#ambar-safe .sf-empty-month p{font-size:12px;color:#aaa0b4}
-#ambar-safe .sf-empty-month button{margin-top:8px}
 #ambar-safe .sf-dialog{position:absolute;inset:0;margin:auto;width:calc(100% - 32px);max-width:360px;padding:20px;border:1px solid #65516c;border-radius:18px;background:#211a2a;color:#eeeae4;box-shadow:0 20px 70px #0009}
 #ambar-safe .sf-dialog::backdrop{background:#05040ac9}
 #ambar-safe .sf-dialog h2{font-size:19px;line-height:27px;font-weight:600}
@@ -3321,7 +3300,6 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe .sf-dialog form>div{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 #ambar-safe .sf-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @container safepage (max-width:370px){#ambar-safe .sf-main{padding-left:11px;padding-right:11px}#ambar-safe .sf-header{padding-left:11px;padding-right:11px}#ambar-safe .sf-month{margin-left:11px;margin-right:11px}#ambar-safe .sf-pools dd{font-size:20px;line-height:27px}#ambar-safe .sf-pools>div+div{padding-left:0}#ambar-safe .sf-pools dt{font-size:11px}#ambar-safe .sf-balance-top{padding:18px 13px 16px}#ambar-safe .sf-pools{padding-left:13px;padding-right:13px}#ambar-safe .sf-composition-label{padding-left:13px;padding-right:13px}#ambar-safe .sf-wallet{padding:11px 13px;gap:8px}#ambar-safe .sf-wallet-label{font-size:11px}#ambar-safe .sf-quick-actions button{padding:8px 13px}#ambar-safe .sf-section-heading h2{font-size:17px}#ambar-safe .sf-edit-row{grid-template-columns:minmax(0,1fr) 126px}#ambar-safe .sf-day-bottom{gap:6px}#ambar-safe .sf-day-bottom .sf-confirm,#ambar-safe .sf-day-bottom .sf-day-edit,#ambar-safe .sf-day-bottom .sf-wait-tag{padding:9px 10px}#ambar-safe .sf-header>span{font-size:11px}}
-@container safepage (max-width:370px){#ambar-safe .sf-days-amount>strong{font-size:18px;line-height:24px}#ambar-safe .sf-days-amount small{display:none}}
 /* Load after safe-visual.css. Host supplies actual middle-of-screen height.
    The host also owns header/tabbar and any already reserved safe area. */
 #ambar-safe{width:100%;height:var(--sf-available-height,100%);min-height:0}
@@ -3333,7 +3311,7 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe[data-hide-nav="true"] .sf-bottom-nav{display:none}
 #ambar-safe .sf-bottom-nav{padding-bottom:calc(12px + var(--sf-safe-bottom,0px))}
 #ambar-safe:is([data-shell="existing"],[data-hide-nav="true"]) .sf-main{padding-bottom:calc(20px + var(--sf-safe-bottom,0px))}
-:is(#ambar-safe,.sf-days-host) :is(.sf-pools dd,.sf-split dd,.sf-days-amount>strong,.sf-day-value>strong){min-width:0;white-space:normal;overflow-wrap:anywhere}
+:is(#ambar-safe,.sf-days-host) :is(.sf-pools dd,.sf-split dd,.sf-day-value>strong){min-width:0;white-space:normal;overflow-wrap:anywhere}
 :is(#ambar-safe,.sf-days-host) :is(.sf-day-main>span,.sf-day-bottom>span){min-width:0}
 :is(#ambar-safe,.sf-days-host) .sf-day-bottom{flex-wrap:wrap}
 :is(#ambar-safe,.sf-days-host) .sf-day-value>strong{text-align:right}
@@ -3387,7 +3365,6 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-pools>div+div::before{top:22px;line-height:26px}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-wallet{padding-top:9px;padding-bottom:9px}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-quick-actions button{min-height:42px;padding-top:6px;padding-bottom:6px}
-#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-quick-actions .sf-days-row{padding-top:7px;padding-bottom:7px}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-dds-entry{min-height:132px;padding-top:14px;padding-bottom:14px;gap:10px}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-dds-entry-body{gap:7px 28px}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-dds-entry>.sf-dds-entry-arrow{bottom:18px}
@@ -3402,7 +3379,6 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-safe .sf-app[data-density="tight"] .sf-pools>div+div::before{top:21px;line-height:24px}
 #ambar-safe .sf-app[data-density="tight"] .sf-wallet{padding-top:8px;padding-bottom:8px}
 #ambar-safe .sf-app[data-density="tight"] .sf-quick-actions button{min-height:40px;padding-top:5px;padding-bottom:5px}
-#ambar-safe .sf-app[data-density="tight"] .sf-quick-actions .sf-days-row{padding-top:6px;padding-bottom:6px}
 #ambar-safe .sf-app[data-density="tight"] .sf-dds-entry{min-height:120px;padding-top:12px;padding-bottom:12px;gap:8px}
 #ambar-safe .sf-app[data-density="tight"] .sf-dds-entry-body{gap:6px 28px}
 #ambar-safe .sf-app[data-density="tight"] .sf-dds-entry>.sf-dds-entry-arrow{bottom:16px}
@@ -25260,7 +25236,7 @@ async function fbMonthStep(d, quiet){
 }
 // Перерисовать всё, что смотрит на месяц: карточку на странице и открытый
 // месячный экран. Экран дня месяц не листает — у него свой день.
-const FB_VIEWS = {finb: () => accFinB(), finrp: () => accFinRP(), finnp: () => accFinNP(), finsafe: () => accFinSafe('finsafe'), finsafedays: () => accFinSafe('finsafedays'), finsafetools: () => accFinSafe('finsafetools'),
+const FB_VIEWS = {finb: () => accFinB(), finrp: () => accFinRP(), finnp: () => accFinNP(), finsafe: () => accFinSafe('finsafe'), finsafedays: () => accFinSafe('finsafe'), finsafetools: () => accFinSafe('finsafetools'),
                   finbud: () => accFinBud(true), finpay: () => accFinPay(), finperson: () => accFinPerson(), finitems: () => accFinItems(), finpend: () => accFinPend(), finhist: () => accFinHist(), finbonus: () => accFinBonus(), finarchive: () => accFinArchive(),
                   finddcm: () => accFinDdcM(), finexp: () => accFinExp(true), finpayroll: () => accFinPayroll()};
 function fbRepaint(){
@@ -25900,7 +25876,7 @@ function cdySetStep(key){
 // Куда ведёт последняя кнопка — туда, откуда пришли (стрелка «назад» — ровно на
 // шаг): из «Сейфа» — в сейф, с карточки финансов — просто назад.
 function cdyBackTitle(){
-  return {finsafe: 'В сейф', finsafedays: 'В распределение по дням', cashround: 'В распределение выручки', finb: 'В Барракуду', finddcm: 'В отчёт ДДС', book: 'В финансы'}[CDY.from] || 'Назад';
+  return {finsafe: 'В сейф', cashround: 'В распределение выручки', finb: 'В Барракуду', finddcm: 'В отчёт ДДС', book: 'В финансы'}[CDY.from] || 'Назад';
 }
 // Редактор: открытое распределение заменяет диаграмму полями. Высота экрана
 // от этого не меняется — меняется только содержимое карточки.
@@ -26187,28 +26163,27 @@ async function fbMonthScreen(title){
 // #ambar-safe > .sf-stage > .sf-app в середине раздела (#accOv.sfe); шапка
 // оболочки и таббар остаются, пакетные шапка и навигация спрятаны
 // (data-shell="existing"). Главная (#sfHome, раздел finsafe): итог наличных и
-// три стопки, кошелёк, перевод, строка «Распределение по дням» (состояние и
-// выручка к распределению справа — только вход, сама ничего не подтверждает;
-// владелец, 27 ноя 2026: «распределение выручки сделать кнопкой большой вместо
-// списка, список открывается по нажатии в новом окне», 1 дек 2026: «вместо
-// распределения туда давай отчёт ДДС») и строка «Временные тех инструменты»;
-// под карточкой большая кнопка «Отчёт ДДС» с приходом и расходом месяца.
-// Список дней — своя страница (#sfDaysPage, finsafedays): «Ждём выручку» /
-// «Ждут подтверждения» / «В сейфе». Пересчёт, открытие и «Учёт с» — своя
-// страница (#sfToolsPage, finsafetools), один комплект полей. Страницы —
-// секции одной ленты .sf-scroll, переключает sfyView: заголовок оболочки,
-// ACC_VIEW и стрелка «назад» (ровно на шаг: день → список → сейф → вкладка),
-// у каждой страницы своя позиция прокрутки (SFY.pos).
-// Деньги — прежними ручками: fbSave (восемь месячных полей), fbDayOk
-// (подтверждение дня), fbStartSave (день старта), fbMovePage, fbOpenWal.
+// три стопки, кошелёк, перевод и строка «Временные тех инструменты»; под
+// карточкой большая кнопка «Отчёт ДДС» с приходом и расходом месяца (владелец,
+// 1 дек 2026: «вместо распределения туда давай отчёт ДДС», затем
+// «распределение по дням убери из сейфа вообще» — ни списка дней, ни строки
+// «Распределение по дням» в «Сейфе» больше нет; дни подтверждают на этапе
+// «Распределение» страницы сбора «Выручка», строки дней sfyPendRow/sfyDoneRow
+// остались ей). Пересчёт, открытие и «Учёт с» — своя страница (#sfToolsPage,
+// finsafetools), один комплект полей. Страницы — секции одной ленты
+// .sf-scroll, переключает sfyView: заголовок оболочки, ACC_VIEW и стрелка
+// «назад» (ровно на шаг: инструменты → сейф → вкладка), у каждой страницы своя
+// позиция прокрутки (SFY.pos).
+// Деньги — прежними ручками: fbSave (восемь месячных полей), fbStartSave
+// (день старта), fbMovePage, fbOpenWal.
 // Оболочка строится один раз на вход, дальше sfySync перекладывает числа и
 // состояния на месте — поле под пальцем не трогаем.
-const SFY = {busy: new Set(), view: 'home', pos: {home: 0, days: 0, tools: 0}, density: 'regular'};
-const SFY_ID = {home: 'finsafe', days: 'finsafedays', tools: 'finsafetools'},
-      SFY_PAGE = {finsafe: 'home', finsafedays: 'days', finsafetools: 'tools'},
-      SFY_TITLE = {home: ['Сейф', 'Финансы'], days: ['Распределение по дням', 'Сейф'], tools: ['Временные тех инструменты', 'Сейф']};
-// Вход на любую из трёх страниц: id раздела (finsafe / finsafedays /
-// finsafetools) говорит, какую показать; без id — ту, что открыта (повторная
+const SFY = {busy: new Set(), view: 'home', pos: {home: 0, tools: 0}, density: 'regular'};
+const SFY_ID = {home: 'finsafe', tools: 'finsafetools'},
+      SFY_PAGE = {finsafe: 'home', finsafetools: 'tools'},
+      SFY_TITLE = {home: ['Сейф', 'Финансы'], tools: ['Временные тех инструменты', 'Сейф']};
+// Вход на любую из двух страниц: id раздела (finsafe / finsafetools; старый
+// finsafedays — на главную) говорит, какую показать; без id — ту, что открыта (повторная
 // отрисовка fbRepaint, смена месяца, возврат со страницы перевода). Оболочка
 // общая: строится, если её нет (вход с вкладки, возврат из «Кассы дня» и
 // кошелька), и тогда позиция прокрутки страницы возвращается после первой
@@ -26254,7 +26229,7 @@ function sfyView(page, o){
   const prev = SFY.view, sc = document.getElementById('sfScroll');
   if(sc && prev !== page) SFY.pos[prev] = sc.scrollTop;
   SFY.view = page;
-  for(const [k, pid] of [['home', 'sfHome'], ['days', 'sfDaysPage'], ['tools', 'sfToolsPage']]){ const p = document.getElementById(pid); if(p) p.hidden = k !== page; }
+  for(const [k, pid] of [['home', 'sfHome'], ['tools', 'sfToolsPage']]){ const p = document.getElementById(pid); if(p) p.hidden = k !== page; }
   const app = root.querySelector('.sf-app'); if(app) app.dataset.view = page;
   ACC_VIEW = SFY_ID[page];
   _setText('accTitle', SFY_TITLE[page][0]); _setText('accSub', SFY_TITLE[page][1]);
@@ -26266,7 +26241,7 @@ function sfyView(page, o){
   if(prev !== page){ try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){} }
 }
 // Главная без прокрутки (владелец, 27 ноя 2026: «страница сейфа не должна
-// скроллиться»): карточка и кнопка «Распределение по дням» целиком над таббаром.
+// скроллиться»): карточка и кнопка «Отчёт ДДС» целиком над таббаром.
 // Меряем в обычной плотности; лента главной переполнена — .sf-app получает
 // data-density="compact", не влезло и так — "tight" (CSS: полоса месяца, зазоры,
 // отступы и шрифты короче, всё на месте), как fhDensity у «Финансов» и
@@ -26290,12 +26265,12 @@ function sfyDensity(){
 }
 function sfyDensitySoon(){ if(!_sfyRaf) _sfyRaf = requestAnimationFrame(sfyDensity); }
 // Разметка — safe-reference.html пакета без шапки и нижней навигации (их даёт
-// оболочка) и без поясняющих подписей (правило 3 окт 2026): три страницы одной
+// оболочка) и без поясняющих подписей (правило 3 окт 2026): две страницы одной
 // ленты, видна одна ([hidden]). Значки — luc(), восемь месячных полей — с теми
-// же data-field, что и раньше, чтобы их вела fbSave. Группа «Ждём выручку» и
-// строки дней — свои (sf-wait-group, sf-wait-tag, sf-row-error, sf-day-crypto):
-// те же рисует этап «Распределение» сбора (пакетные sf-waiting-group,
-// sf-collection-lock, sf-day-error, sf-rp-wallet в разметке не используются).
+// же data-field, что и раньше, чтобы их вела fbSave. Строки дней (sfyPendRow /
+// sfyDoneRow, классы sf-wait-group, sf-wait-tag, sf-row-error, sf-day-crypto)
+// в «Сейфе» больше не рисуются — их рисует этап «Распределение» страницы сбора
+// (.sf-days-host), стили остались общими.
 function sfyRow(grp, key, label, field){
   return `<div class="sf-edit-row" data-field-row="${grp}-${key}"><label for="sf-${grp}-${key}">${label}<small id="sf-${grp}-${key}-note" hidden></small></label><div class="sf-input-unit"><input id="sf-${grp}-${key}" type="text" inputmode="decimal" autocomplete="off" placeholder="—" data-field="${field}" data-key="${key}" data-month="" data-was="" aria-describedby="sf-${grp}-${key}-feedback" onfocus="this.select()" onkeydown="if(event.key==='Enter'){this.blur()}" onblur="fbSave(this)"><span>AED</span></div><div id="sf-${grp}-${key}-feedback" class="sf-field-feedback" hidden aria-live="polite"></div></div>`;
 }
@@ -26330,7 +26305,6 @@ function sfyShell(){
           <button type="button" class="sf-wallet" data-action="wallet" onclick="fbOpenWal(() => accOpen('finsafe'))">${luc('wallet')}<span class="sf-wallet-label">Криптокошелёк</span><span class="sf-wallet-amount"><strong><span id="sfWalletAED">—</span> <small>AED</small></strong><small><span id="sfWalletUSDT">—</span> USDT</small></span>${luc('chevron-right')}</button>
           <div class="sf-quick-actions">
             <button type="button" data-action="transfer" onclick="sfyTransfer()">${luc('arrow-right-left')}<span>Перевод между счетами</span>${luc('chevron-right')}</button>
-            <button type="button" class="sf-days-row" id="sfDaysButton" data-action="days" data-status="loading" aria-busy="true" aria-label="Распределение по дням · —" disabled onclick="sfyView('days')">${luc('calendar-days')}<span class="sf-days-row-label">Распределение по дням<small class="sf-days-state"><span id="sfDaysStateIcon" hidden></span><span id="sfDaysStatus">—</span><span id="sfDaysCount" hidden></span></small><small class="sf-days-waiting" id="sfDaysWaiting" hidden>${luc('lock-keyhole')}<span id="sfDaysWaitingText"></span></small></span><span class="sf-days-amount" id="sfDaysAmount"><strong><span id="sfDaysAmountValue">—</span> <small>AED</small></strong></span>${luc('chevron-right')}</button>
             <button type="button" id="sfToolsButton" data-action="tools" onclick="sfyView('tools')">${luc('wrench')}<span>Временные тех инструменты</span>${luc('chevron-right')}</button>
           </div>
         </section>
@@ -26357,37 +26331,13 @@ function sfyShell(){
           <div class="sf-cutoff-host"><button type="button" class="sf-cutoff-link" data-action="cutoff" tabindex="-1">${luc('calendar-range')}<span>Учёт с</span><strong id="sfCutoffReadout">—</strong>${luc('chevron-right')}</button><input class="sf-cutoff-input" id="sfCutoffInput" type="date" aria-label="Учёт с" data-was="" onchange="fbStartSave(this)"></div>
         </section>
       </section>
-      <section class="sf-main sf-days" id="sfDaysPage" aria-label="Распределение по дням" hidden>
-        <div id="sfDaysLoadState" class="sf-empty-month" role="status" aria-live="polite" hidden></div>
-        <div class="sf-pending-group" id="sfPendingGroup" hidden>
-          <div class="sf-pending-heading" id="sfPendingHeading"><span>${luc('circle-dot')}Ждут подтверждения</span><span id="sfPendingCount"></span></div>
-          <div class="sf-day-list" id="sfPendingList" role="list" aria-label="Дни, ожидающие подтверждения"></div>
-        </div>
-        <p id="sfNoDays" class="sf-note" hidden>Выручки в этом месяце ещё нет</p>
-        <div class="sf-pending-group sf-done-group" id="sfDoneGroup" hidden>
-          <div class="sf-pending-heading"><span>${luc('circle-check')}В сейфе</span><span id="sfDoneCount"></span></div>
-          <div class="sf-done-list" id="sfDoneList"></div>
-        </div>
-        <div class="sf-pending-group sf-wait-group" id="sfWaitGroup" hidden>
-          <div class="sf-pending-heading"><span>${luc('lock-keyhole')}Ждём выручку</span><span id="sfWaitCount"></span></div>
-          <div class="sf-day-list" id="sfWaitList" role="list" aria-label="Дни, за которые районы ещё не сдали выручку"></div>
-        </div>
-      </section>
     </div>
   </section></div></div>`;
 }
-// Один слушатель на оболочку: «Подтвердить» — прежняя ручка fbDayOk и не
-// открывает день; строка дня — в настоящую «Кассу дня», назад — на страницу
-// дней (fbGoDay запоминает ACC_VIEW). Лента одна на три страницы — её
-// прокрутка пишется в позицию открытой страницы.
+// Лента одна на обе страницы — её прокрутка пишется в позицию открытой
+// страницы; плотность главной пересчитывается по размерам (sfyDensity).
 function sfyBind(){
   const root = document.getElementById('ambar-safe'); if(!root) return;
-  root.addEventListener('click', e => {
-    const c = e.target.closest('[data-confirm]');
-    if(c){ e.preventDefault(); e.stopPropagation(); sfyConfirm(c.dataset.confirm, c); return; }
-    const o = e.target.closest('[data-open-day]');
-    if(o){ e.preventDefault(); fbGoDay(o.dataset.openDay); }
-  });
   const sc = document.getElementById('sfScroll');
   if(sc) sc.addEventListener('scroll', () => { SFY.pos[SFY.view] = sc.scrollTop; }, {passive: true});
   if(_sfyRO) _sfyRO.disconnect();
@@ -26427,42 +26377,17 @@ function sfyTransfer(){
   fbMovePage(accFinSafe);
 }
 // Месяц грузится: суммы «—» (и приход/расход на большой кнопке «Отчёт ДДС»),
-// списков нет, поля заперты, строка «Распределение по дням» заперта с
-// прочерками; «Загрузка месяца…» — у каждой страницы своя строка
-// (видна та, что открыта). Пустого месяца из неизвестной книги не выдумываем.
+// поля заперты; «Загрузка месяца…» — у каждой страницы своя строка (видна та,
+// что открыта). Пустого месяца из неизвестной книги не выдумываем.
 function sfyLoading(){
   const el = id => document.getElementById(id);
-  for(const id of ['sfBookStatus', 'sfToolsStatus', 'sfDaysLoadState']){ const x = el(id); if(x){ x.innerHTML = `${luc('loader-circle')}<span>Загрузка месяца…</span>`; x.hidden = false; } }
+  for(const id of ['sfBookStatus', 'sfToolsStatus']){ const x = el(id); if(x){ x.innerHTML = `${luc('loader-circle')}<span>Загрузка месяца…</span>`; x.hidden = false; } }
   for(const id of ['sfTotal', 'sfBarra', 'sfRp', 'sfProfit', 'sfWalletAED', 'sfWalletUSDT', 'sfDdsIn', 'sfDdsOut']){ const x = el(id); if(x){ x.textContent = '—'; x.classList.remove('sf-negative'); } }
-  for(const id of ['sfWaitGroup', 'sfPendingGroup', 'sfDoneGroup', 'sfNoDays', 'sfRecountSummary']){ const x = el(id); if(x) x.hidden = true; }
-  sfyEntry('loading', 0, 0, 0);
+  { const x = el('sfRecountSummary'); if(x) x.hidden = true; }
   const root = el('ambar-safe'); if(!root) return;
   for(const inp of root.querySelectorAll('.sf-input-unit input, .sf-cutoff-input')){ inp.disabled = true; inp.value = ''; inp.dataset.was = ''; }
   for(const fb of root.querySelectorAll('.sf-field-feedback')){ fb.hidden = true; fb.innerHTML = ''; }
   const t = el('sfCutoffReadout'); if(t) t.textContent = '—';
-}
-// Строка «Распределение по дням» в списке главной (владелец, 1 дек 2026:
-// «вместо распределения туда давай отчёт ДДС» — большая кнопка внизу теперь
-// «Отчёт ДДС», а распределение — строкой на месте прежней строки отчёта) — по
-// полному набору дней месяца (выручка > 0, не будущее, не до учёта), не по
-// видимому списку: загрузка → ждут подтверждения (золото; справа выручка только
-// готовых к подтверждению дней; второй подстрокой замок «Ждём выручку · N»,
-// если есть и несобранные) → ждём выручку (замок, без суммы) → всё в сейфе
-// («N дней») → выручки нет. Отказ книги — картинкой «Не удалось загрузить» на
-// всю середину (правило экрана), до строки не доходит. Нажатие только
-// открывает список.
-function sfyEntry(st, n, sum, w){
-  const el = id => document.getElementById(id), btn = el('sfDaysButton'); if(!btn) return;
-  const txt = (id, t) => { const x = el(id); if(x) x.textContent = t; }, show = (id, on) => { const x = el(id); if(x) x.hidden = !on; };
-  const loading = st === 'loading', mixed = st === 'pending' && w > 0;
-  btn.dataset.status = st; btn.disabled = loading; btn.setAttribute('aria-busy', String(loading));
-  const status = {loading: '—', pending: 'Ждут подтверждения', waiting: 'Ждём выручку', done: 'Всё в сейфе', empty: 'Выручки в этом месяце ещё нет'}[st] || '—';
-  const count = st === 'pending' || st === 'waiting' ? `· ${n}` : st === 'done' ? `· ${n} ${pluralize(n, 'день', 'дня', 'дней')}` : '';
-  txt('sfDaysStatus', status); txt('sfDaysCount', count); show('sfDaysCount', !!count);
-  const ic = el('sfDaysStateIcon'); if(ic){ ic.innerHTML = st === 'waiting' ? luc('lock-keyhole') : ''; ic.hidden = st !== 'waiting'; }
-  txt('sfDaysAmountValue', st === 'pending' ? fbFmt(sum) : '—'); show('sfDaysAmount', st === 'pending' || loading);
-  txt('sfDaysWaitingText', mixed ? `Ждём выручку · ${w}` : ''); show('sfDaysWaiting', mixed);
-  btn.setAttribute('aria-label', ['Распределение по дням', count ? `${status} ${count}` : status, st === 'pending' ? `К распределению ${fbFmt(sum)} AED` : '', mixed ? `Ждём выручку · ${w}` : ''].filter(Boolean).join(' · '));
 }
 // Большая кнопка «Отчёт ДДС» на главной: приход и расход сейфа за месяц — те же
 // числа и знаки, что строки «Приход» и «Расход» отчёта ДДС за месяц
@@ -26550,26 +26475,11 @@ function sfySync(b){
   const el = id => document.getElementById(id);
   const show = (id, on) => { const x = el(id); if(x) x.hidden = !on; };
   const txt = (id, t) => { const x = el(id); if(x) x.textContent = t; };
-  for(const id of ['sfBookStatus', 'sfToolsStatus', 'sfDaysLoadState']) show(id, false);
+  for(const id of ['sfBookStatus', 'sfToolsStatus']) show(id, false);
   sfyMonthBar(b.month);
   // итог и стопки — только наличные; Барракуда без красного, РП/ЧП/итог в минусе красные
   sfyNum('sfTotal', fbSafeAll(b), true); sfyNum('sfBarra', s.b, false); sfyNum('sfRp', s.rp, true); sfyNum('sfProfit', s.np, true);
   txt('sfWalletAED', wal ? fbFmt(wal.aed) : '—'); txt('sfWalletUSDT', wal ? fmtUsdt(wal.usdt) : '—');
-  // дни: положительная выручка, не будущее и не до учёта; внутри групп новые сверху, порядок
-  // групп задан разметкой (sfyShell): готовые → в сейфе → ждём выручку
-  const days = (b.days || []).filter(d => !d.future && !d.before && d.base > 0).reverse();
-  const open = days.filter(d => !d.ok), done = days.filter(d => d.ok);
-  // замок сбора: день, за который районы ещё не сдали (cash_ready false), — своей группой, без кнопки
-  const wait = open.filter(d => d.cash_ready === false), pend = open.filter(d => d.cash_ready !== false);
-  show('sfWaitGroup', wait.length > 0); txt('sfWaitCount', String(wait.length));
-  const wl = el('sfWaitList'); if(wl) wl.innerHTML = wait.map(d => sfyPendRow(d)).join('');
-  show('sfPendingGroup', pend.length > 0); txt('sfPendingCount', String(pend.length));
-  const pl = el('sfPendingList'); if(pl) pl.innerHTML = pend.map(d => sfyPendRow(d)).join('');
-  show('sfDoneGroup', done.length > 0); txt('sfDoneCount', String(done.length));
-  const dl = el('sfDoneList'); if(dl) dl.innerHTML = done.map(sfyDoneRow).join('');
-  show('sfNoDays', days.length === 0);
-  // строка «Распределение по дням» на главной — по тем же наборам; справа — выручка готовых к подтверждению дней
-  sfyEntry(pend.length ? 'pending' : wait.length ? 'waiting' : done.length ? 'done' : 'empty', pend.length || wait.length || done.length, pend.reduce((s, d) => s + (+d.base || 0), 0), wait.length);
   sfyDds(b);   // большая кнопка «Отчёт ДДС» — приход и расход месяца
   sfyDensitySoon();   // главная перерисована — не выросла ли лента за таббар
   // пересчёт: факт против книги на день пересчёта; пустое поле — стопку не считали
@@ -26595,27 +26505,6 @@ function sfySync(b){
   txt('sfCutoffReadout', b.start_day ? fbDayT(b.start_day) : 'Не задано');
   const ci = el('sfCutoffInput');
   if(ci){ ci.disabled = false; ci.max = _dayIsoFor(-1); if(document.activeElement !== ci){ ci.value = b.start_day || ''; ci.dataset.was = b.start_day || ''; } }
-}
-// Подтверждение из списка: один тап, без вопроса и уведомления; на время
-// записи кнопка этого дня заперта, ошибка встаёт под строкой. Строка уходит в
-// «В сейфе» только по ответу сервера — fbDayOk применяет книгу и зовёт
-// fbRepaint.
-async function sfyConfirm(day, btn){
-  if(!day || SFY.busy.has(day)) return;
-  SFY.busy.add(day);
-  const row = btn.closest('.sf-day'), lab = row && row.querySelector('[data-sf="confirm-label"]'),
-        err = row && row.querySelector('[data-sf="error"]'), grp = document.getElementById('sfPendingGroup');
-  btn.disabled = true; btn.setAttribute('aria-busy', 'true'); if(lab) lab.textContent = 'Подтверждаем…';
-  if(err){ err.hidden = true; err.textContent = ''; }
-  if(grp) grp.setAttribute('aria-busy', 'true');
-  try{
-    const t = await fbDayOk(day, true);
-    if(t && err && err.isConnected){ err.textContent = t; err.hidden = false; }
-  } finally {
-    SFY.busy.delete(day);
-    if(btn.isConnected){ btn.disabled = false; btn.removeAttribute('aria-busy'); if(lab) lab.textContent = 'Подтвердить'; }
-    if(grp && grp.isConnected && !SFY.busy.size) grp.removeAttribute('aria-busy');
-  }
 }
 // «Учёт с» (владелец, 14 окт 2026: чистый старт — октябрь никто не вёл):
 // день, с которого ведётся книга. Всё раньше — «до учёта»: дни не ждут
@@ -31309,7 +31198,7 @@ function accOpen(id){
   if(id === 'finb')     accFinB();
   if(id === 'finrp')    accFinRP();
   if(id === 'finnp')    accFinNP();
-  if(id === 'finsafe' || id === 'finsafedays' || id === 'finsafetools') accFinSafe(id);   // три страницы «Сейфа» в одной оболочке
+  if(id === 'finsafe' || id === 'finsafedays' || id === 'finsafetools') accFinSafe(id);   // две страницы «Сейфа» в одной оболочке; finsafedays — старый маршрут, ведёт на главную
   if(id === 'finddc')   accFinDdc();
   if(id === 'finddcm')  accFinDdcM();
   if(id === 'finbud')   accFinBud();
@@ -31360,7 +31249,7 @@ function accClose(){
 function _accClose(keepCkl){
   ACC_BACK = null; NM_BACK = null; NM_WANT = null;
   FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = '';   // стрелки «назад» в список зарплат, в «Сейф» и на вкладку из РП− — только пока раздел открыт
-  SFY.view = 'home'; SFY.pos = {home: 0, days: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
+  SFY.view = 'home'; SFY.pos = {home: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
   document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe');
   if(!keepCkl) CKL_RETURN = false;
   SCAN.stop();

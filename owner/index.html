@@ -2873,8 +2873,6 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 #ambar-cash-day .cd-panel>*{flex-shrink:0}
 #ambar-cash-day .cd-panel-head{display:flex;align-items:center;gap:10px;min-height:56px;padding:10px 14px;border-bottom:1px solid #403443;background:#231d2b}
 #ambar-cash-day .cd-panel-head h2{font-size:18px;line-height:25px;font-weight:700;letter-spacing:-.03em;color:#e5c991}
-#ambar-cash-day .cd-step-number{display:grid;place-items:center;flex:none;width:32px;height:32px;border:1px solid #68533c;border-radius:10px;background:#30252c;font:500 17px/22px "Space Grotesk",sans-serif;color:var(--cd-gold)}
-#ambar-cash-day .cd-panel[data-current="true"] .cd-step-number{background:var(--cd-gold);border-color:var(--cd-gold);color:#241b0d}
 #ambar-cash-day .cd-step-heading{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 #ambar-cash-day .cd-step-heading p{font-size:11px;line-height:17px;color:var(--cd-muted)}
 #ambar-cash-day .cd-panel-head>svg{color:#b39c79}
@@ -2892,7 +2890,7 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 #ambar-cash-day .cd-allocation-base strong{font:500 25px/31px "Space Grotesk",sans-serif;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 #ambar-cash-day .cd-allocation-base>span{text-align:right}
 #ambar-cash-day .cd-base-notes{flex:none;margin-top:10px}
-#ambar-cash-day .cd-chart-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:1;gap:14px;align-items:center;padding:8px 15px 13px}
+#ambar-cash-day .cd-chart-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);flex:1;gap:14px;align-items:center;padding:6px 15px 9px}
 #ambar-cash-day .cd-donut{position:relative;min-width:0;min-height:180px;display:grid;place-items:center}
 #ambar-cash-day .cd-donut-svg{display:block;width:100%;max-width:180px;height:auto;overflow:visible}
 #ambar-cash-day .cd-arc{stroke-linecap:butt}
@@ -2903,8 +2901,10 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 #ambar-cash-day .cd-donut-center strong{font:500 24px/1.1 "Space Grotesk",sans-serif;color:var(--cd-text)}
 #ambar-cash-day .cd-donut-center span{font-size:11px;color:var(--cd-muted)}
 #ambar-cash-day .cd-donut.is-rendered .cd-arc{transition:stroke-dasharray 180ms ease,stroke-dashoffset 180ms ease}
+/* число тянут по шкале — дуги идут за ним сразу, без плавного перехода */
+#ambar-cash-day .cd-donut.is-live .cd-arc{transition:none}
 @media(prefers-reduced-motion:reduce){#ambar-cash-day .cd-donut.is-rendered .cd-arc{transition:none}}
-#ambar-cash-day .cd-legend{display:flex;flex-direction:column;gap:9px;min-width:0;padding:5px 0}
+#ambar-cash-day .cd-legend{display:flex;flex-direction:column;gap:5px;min-width:0;padding:3px 0}
 #ambar-cash-day .cd-legend dt{display:flex;align-items:center;gap:7px;font-size:11px;line-height:17px;color:#bcb0c8}
 #ambar-cash-day .cd-dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex:none}
 #ambar-cash-day .cd-dot-barra{background:var(--cd-gold)}
@@ -2914,20 +2914,36 @@ html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 #ambar-cash-day .cd-legend dd{font:500 23px/28px "Space Grotesk",sans-serif;letter-spacing:-.035em;font-variant-numeric:tabular-nums;margin-top:2px}
 #ambar-cash-day .cd-legend small{display:block;font-size:11px;line-height:15px;color:#9b8da8}
 /* Число легенды — оно же поле (владелец, 1 дек 2026: «не надо никаких шторок… те же цифры на
-   экране оставлять, просто им добавляй поле, чтобы было ясно, что можно своё число вписать»).
-   Место под рамку занято всегда — прозрачной каймой и теми же полями, поэтому «Изменить
-   распределение» ничего не сдвигает: правка (.is-editing) только красит кайму и фон. Число
-   стоит под текстом подписи (точка 6 + зазор 7 = кайма 1 + поле 12). «ЧП за день» — остаток,
-   рамки не получает, но стоит в том же шаге. Подсказка пустого поля — предложение системы —
-   тем же цветом, что число; под фокусом гаснет: видно, что поле пустое и ждёт своей суммы. */
-#ambar-cash-day .cd-legend-field,#ambar-cash-day .cd-legend-value{width:100%;min-width:0;height:36px;padding:3px 12px;border:1px solid transparent;border-radius:10px;background:transparent}
-#ambar-cash-day .cd-legend-value{display:flex;align-items:center}
-#ambar-cash-day .cd-legend-field{display:block;appearance:none;-webkit-appearance:none;margin:0;font:inherit;letter-spacing:inherit;font-variant-numeric:inherit;color:var(--cd-text);text-align:left;text-overflow:ellipsis;pointer-events:none}
-#ambar-cash-day .cd-legend-field::placeholder{color:var(--cd-text);opacity:1}
-#ambar-cash-day .cd-legend.is-editing .cd-legend-field{border-color:#4c3c55;background:#21192b;pointer-events:auto}
-#ambar-cash-day .cd-legend.is-editing .cd-legend-field:focus{border-color:var(--cd-gold);outline:0}
+   экране оставлять, просто им добавляй поле, чтобы было ясно, что можно своё число вписать»), а
+   со 2 дек 2026 — и шкала под числом: число тянут пальцем («что-то по типу ползунка, но красивого,
+   в стиле эпл… чтобы можно было прям само число тянуть»). Рамка — обёртка .cd-dial: число сверху,
+   под ним холст ленты делений (cdyDialDraw). Место под рамку и ленту занято всегда — прозрачной
+   каймой той же высоты, поэтому «Изменить распределение» ничего не сдвигает: правка (.is-editing)
+   красит кайму и фон и проявляет ленту. Число стоит под текстом подписи (точка 6 + зазор 7 =
+   кайма 1 + поле 12). «ЧП за день» — остаток: без рамки и ленты, но в том же шаге. Подсказка
+   пустого поля — предложение системы — тем же цветом, что число; под фокусом гаснет. Взяли
+   (.is-held) — кайма светлеет сразу, под пальцем; тянут (.is-scrubbing) — кайма и число золотом,
+   число чуть крупнее. Подсказка движением (.is-hinting, по нажатию кнопки): числа одно за другим
+   на миг подаются вправо, пока под ними въезжают ленты. */
+#ambar-cash-day .cd-dial{position:relative;height:40px;border:1px solid transparent;border-radius:11px;background:transparent;transition:border-color .16s ease,background-color .16s ease}
+#ambar-cash-day .cd-legend-value{height:40px;padding:3px 13px 0}
+#ambar-cash-day .cd-legend-field{position:absolute;left:0;top:2px;display:block;width:100%;min-width:0;height:28px;margin:0;padding:0 12px;border:0;border-radius:0;background:transparent;appearance:none;-webkit-appearance:none;font:inherit;letter-spacing:inherit;font-variant-numeric:inherit;color:var(--cd-text);text-align:left;text-overflow:ellipsis;pointer-events:none;transform-origin:12px 50%;transition:transform .22s cubic-bezier(.2,.85,.3,1.3),color .16s ease}
+#ambar-cash-day .cd-legend-field::placeholder{color:var(--cd-text);opacity:1;transition:color .16s ease}
+#ambar-cash-day .cd-dial-scale{position:absolute;left:9px;bottom:3px;width:calc(100% - 18px);height:9px;opacity:0;pointer-events:none;transition:opacity .26s ease}
+#ambar-cash-day .cd-legend.is-editing .cd-dial{border-color:#4c3c55;background:#21192b;touch-action:pan-y}
+#ambar-cash-day .cd-legend.is-editing .cd-legend-field{pointer-events:auto}
+#ambar-cash-day .cd-legend.is-editing .cd-dial-scale{opacity:1}
+#ambar-cash-day .cd-legend.is-editing .cd-dial.is-held{border-color:#73607f;background:#261d31}
+#ambar-cash-day .cd-legend.is-editing .cd-dial.is-scrubbing,#ambar-cash-day .cd-legend.is-editing .cd-dial:focus-within{border-color:var(--cd-gold)}
+#ambar-cash-day .cd-legend.is-editing .cd-dial.is-scrubbing{background:#281f33}
+#ambar-cash-day .cd-legend.is-editing .cd-dial.is-scrubbing .cd-legend-field{color:var(--cd-gold);transform:scale(1.045)}
+#ambar-cash-day .cd-legend.is-editing .cd-dial.is-scrubbing .cd-legend-field::placeholder{color:var(--cd-gold)}
+#ambar-cash-day .cd-legend.is-editing .cd-legend-field:focus{outline:0}
 #ambar-cash-day .cd-legend.is-editing .cd-legend-field:focus::placeholder{color:#8f7f9c}
 #ambar-cash-day .cd-legend-field.saved{color:var(--cd-green)}
+@keyframes cd-dial-nudge{0%{transform:translateX(0)}36%{transform:translateX(6px)}100%{transform:translateX(0)}}
+#ambar-cash-day .cd-legend.is-hinting .cd-legend-field{animation:cd-dial-nudge .62s cubic-bezier(.3,.6,.3,1) var(--cd-hint-delay,0ms) both}
+@media(prefers-reduced-motion:reduce){#ambar-cash-day .cd-legend.is-hinting .cd-legend-field{animation:none}#ambar-cash-day .cd-legend-field,#ambar-cash-day .cd-dial,#ambar-cash-day .cd-dial-scale{transition:none}}
 #ambar-cash-day .cd-chart-issue{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:180px;padding:12px;border-radius:12px;background:#281d29;color:var(--cd-red);font-size:12px;line-height:18px;text-align:center}
 #ambar-cash-day .cd-chart-issue svg.lucide{width:25px!important;height:25px!important}
 #ambar-cash-day .cd-app summary{list-style:none}
@@ -25709,7 +25725,11 @@ async function fbEntryDel(id){
   }
 }
 
-// ── Экран «Касса дня» ─────────────────────────────────────────────────────
+// ── Экран «Распределение» (до 2 дек 2026 — «Касса дня») ───────────────────
+// Заголовок страницы — «Распределение», шапки «1 Распределение» у карточки нет,
+// у карточки второго шага — «Остатки в сейфе» без номера (владелец, 2 дек 2026:
+// «касса дня исправь на распределение и заголовок 1 распределение убирай»). В
+// коде и в комментариях ниже страница по-прежнему зовётся кассой дня (cdy*, finday).
 // ── «Касса дня» в новом виде (22–23 ноя 2026, пакет ChatGPT AMBAR-CASH-DAY,
 // финальный визуал 23 ноя): страница #ambar-cash-day в середине раздела
 // (#accOv.cdy, как отчёт ДДС). Два ОТДЕЛЬНЫХ экрана одной высоты —
@@ -25726,7 +25746,8 @@ async function fbEntryDel(id){
 // 2026: «не надо никаких шторок… те же цифры на экране оставлять, просто им
 // добавляй поле… и в зависимости от введённой цифры в реальном времени и
 // диаграмму меняй»): числа легенды «Барракуда», «РП криптой», «РП наличными» —
-// сами поля (cdyNum), вне правки запертые и без рамки; правка даёт им рамку.
+// сами поля (cdyNum), вне правки запертые и без рамки; правка даёт им рамку и
+// шкалу под числом, по которой число тянут пальцем (cdyDial*, 2 дек 2026).
 // Переход и правка ничего не подтверждают. Деньги двигают прежние ручки: поля —
 // fbSave (запись на уходе с поля, вопрос за прошедший день, уведомление
 // владельцу), «Подтвердить распределение» — fbDayOk. Предложение (половина /
@@ -25746,7 +25767,7 @@ const CDY = {step: 'allocation', from: '', alloc: false, trOpen: false, ro: null
 const CDY_STEPS = ['allocation', 'safe'];
 const CDY_T = {allocation: 'Распределение', safe: 'Остатки в сейфе'};
 async function accFinDay(){
-  _setText('accTitle', 'Касса дня');
+  _setText('accTitle', 'Распределение');
   _setText('accSub', accDayWord());
   Object.assign(CDY, {step: 'allocation', alloc: false, trOpen: false});
   if(CDY.ro){ try{ CDY.ro.disconnect(); }catch(e){} CDY.ro = null; }
@@ -25791,8 +25812,8 @@ async function fbDayReload(){
 // и нижняя навигация шагов. Высота — вся доступная область раздела, на каждом
 // шаге одинаковая; растягиваются рабочие зоны внутри карточки.
 function cdyShell(){
-  return `<div id="ambar-cash-day" lang="ru"><div class="cd-stage"><div class="cd-app" aria-label="Касса дня">
-    <header class="cd-header"><button type="button" class="cd-icon-button" aria-label="Назад" onclick="accBack()">${luc('chevron-left')}</button><h1>Касса дня</h1></header>
+  return `<div id="ambar-cash-day" lang="ru"><div class="cd-stage"><div class="cd-app" aria-label="Распределение">
+    <header class="cd-header"><button type="button" class="cd-icon-button" aria-label="Назад" onclick="accBack()">${luc('chevron-left')}</button><h1>Распределение</h1></header>
     <div class="cd-date-zone" aria-label="Выбор учётного дня">
       <div class="cd-datebar" id="finDayCard" data-day="общий">
         <button type="button" class="cd-date-arrow" onclick="dayBarArrow(this,1)" aria-label="Предыдущий день">${luc('chevron-left')}</button>
@@ -25822,7 +25843,7 @@ function cdyDatePaint(){
   if(next){ next.disabled = off <= 0; next.setAttribute('aria-label', off <= 0 ? 'Следующий день недоступен' : 'Следующий день'); }
   const home = document.getElementById('cdToday'); if(home) home.classList.toggle('is-off', off <= 0);
   const date = bar.querySelector('.cd-date'); if(date) date.setAttribute('aria-label', `Выбран ${fbDayT(day)}. Нажмите, чтобы вернуться к сегодня`);
-  const app = bar.closest('.cd-app'); if(app) app.setAttribute('aria-label', `Касса дня за ${fbDayT(day)} ${day.slice(0, 4)}`);
+  const app = bar.closest('.cd-app'); if(app) app.setAttribute('aria-label', `Распределение за ${fbDayT(day)} ${day.slice(0, 4)}`);
 }
 // Один обработчик на страницу: нижняя навигация шагов и «Изменить распределение»
 // (включает и выключает правку чисел на месте — cdyEditors). Деньги здесь не
@@ -25839,7 +25860,7 @@ function cdyBind(){
     }
     if(t.disabled) return;
     if(t.id === 'cdEditAllocation'){
-      CDY.alloc = !CDY.alloc; cdyEditors();
+      CDY.alloc = !CDY.alloc; CDY.hint = CDY.alloc; cdyEditors();
       try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e2){}
       return;
     }
@@ -25853,7 +25874,7 @@ function cdyBind(){
   // Плотный режим по фактической высоте экрана (пакет: 720 px и ниже — меньше
   // воздуха в шапке и строках); меряется сам экран, а не окно.
   const app = root.querySelector('.cd-app');
-  const compact = () => { if(!app || !document.body.contains(app)) return; const h = app.getBoundingClientRect().height; if(h > 0) app.dataset.compact = String(h <= 720); };
+  const compact = () => { if(!app || !document.body.contains(app)) return; const h = app.getBoundingClientRect().height; if(h > 0) app.dataset.compact = String(h <= 720); cdyLive(); };      // ширина сменилась — шкалы перерисовать под неё
   compact();
   if(typeof ResizeObserver === 'function'){ CDY.ro = new ResizeObserver(compact); CDY.ro.observe(app); }
 }
@@ -25891,25 +25912,32 @@ function cdyBackTitle(){
 // числа легенды остаются где стояли и получают рамку поля (класс is-editing у
 // легенды, замок readonly снят); повторное нажатие («Готово») рамку убирает.
 // До начала учёта и в будущем правки нет: сервер такую запись не примет.
+// В правке под числами — шкалы (cdyDials); по нажатию кнопки они въезжают с
+// подсказкой движением (cdyDialHint), на выходе из правки ленты встают и
+// число записывается (cdyDialsFlush).
 function cdyEditors(d){
   const btn = document.getElementById('cdEditAllocation'), lg = document.getElementById('cdLegend'); if(!btn || !lg) return;
   if(d === undefined){ const day = accDay(); d = fbDayOf(fbBook(day.slice(0, 7)), day); }
   const live = !!d && !d.before && !d.future, on = CDY.alloc && live;
+  if(!on && lg.classList.contains('is-editing')) cdyDialsFlush();
   btn.disabled = !live; btn.setAttribute('aria-pressed', String(on));
   lg.classList.toggle('is-editing', on);
   lg.querySelectorAll('input[data-field]').forEach(i => { i.readOnly = !on; i.tabIndex = on ? 0 : -1; });
   _setText('cdAllocationEditLabel', on ? 'Готово' : 'Изменить распределение');
+  if(on){ cdyDials(d); if(CDY.hint) cdyDialHint(); }
+  CDY.hint = false;
 }
 // Число легенды — оно же поле ввода, с теми же атрибутами, что у fbIn: записанное
 // руками стоит значением, предложение системы — подсказкой пустого поля (тем же
 // цветом, что число: вне фокуса разницы на экране нет), data-was — что записано,
 // чтобы без правки в сеть не ходить; пишет fbSave на уходе с поля (Enter = уйти),
 // пустое поле = предложение системы. Вне правки заперто (readonly, cdyEditors).
+// Рамка поля — обёртка .cd-dial: в ней число и под ним холст шкалы (cdyDialDraw).
 function cdyNum(id, field, d, label, dec){
   const val = d && d.manual ? d.manual[field] : null, empty = val === null || val === undefined;
-  return `<input id="${id}" class="cd-legend-field" data-field="${field}" type="text" inputmode="decimal" placeholder="—" autocomplete="off" aria-label="${label}"
+  return `<div class="cd-dial"><input id="${id}" class="cd-legend-field" data-field="${field}" type="text" inputmode="decimal" placeholder="—" autocomplete="off" aria-label="${label}"
       value="${cdyFmt(val)}"${d ? ` data-day="${d.day}"` : ''} data-was="${empty ? '' : val}"${dec ? ' data-dec="1"' : ''} readonly tabindex="-1"
-      onfocus="this.select()" oninput="cdyLive()" onkeydown="if(event.key==='Enter'){this.blur()}" onblur="cdySave(this)">`;
+      onfocus="this.select()" oninput="cdyLive()" onkeydown="if(event.key==='Enter'){this.blur()}" onblur="cdySave(this)"><canvas class="cd-dial-scale" aria-hidden="true"></canvas></div>`;
 }
 // Число в поле легенды: тысячи через пробел, копейки — только когда они есть
 // (крипта: 7 765,73), чтобы рядом с «16 509» оно читалось так же. fbInFmt дробное
@@ -25960,7 +25988,9 @@ function cdyPreview(d){
   const sugR = live && base > 0 && norm > 0 ? Math.max(0, Math.min(Math.ceil(Math.max(0, norm - cr) - 1e-9), Math.max(0, base - aside))) : 0;
   const rpOwn = R ? R.now !== null : own(m.collected);
   const collected = R && R.now !== null ? R.now : rpOwn || !dirty ? n(d.collected) : sugR;
-  return {dirty, aside, collected, cr, sugA, sugC, sugR, np: dirty ? (d.before ? 0 : base - aside - collected) : n(d.np_plus)};
+  // need — предложение РП наличными целиком, не поджатое остатком после Барракуды (предел её шкалы)
+  const need = live && base > 0 && norm > 0 ? Math.min(base, Math.ceil(Math.max(0, norm - cr) - 1e-9)) : 0;
+  return {dirty, aside, collected, cr, sugA, sugC, sugR, base, need, rpOwn, np: dirty ? (d.before ? 0 : base - aside - collected) : n(d.np_plus)};
 }
 // Числа раскладки на месте: подсказки пустых полей, «ЧП за день», суммы строк
 // под кругом и сам круг — по книге, а пока в поле набрано и не записано, по
@@ -25982,6 +26012,7 @@ function cdyAlloc(d){
   sum('cdRpCombined', P.collected + P.cr);
   sum('cdRpReturn', P.dirty && d.pending && n(d.norm) > 0 ? Math.min(n(d.rp_owed_before), Math.max(0, P.collected + P.cr - n(d.norm))) : n(d.rp_back_plan));
   cdyDonut(d, P.dirty ? [P.aside, P.collected, P.np] : null);
+  cdyDials(d);
 }
 // Ввод в поле легенды: круг и остаток — сразу, без записи.
 function cdyLive(){
@@ -26002,6 +26033,352 @@ async function cdySave(inp){
     cdyLive();
   }
 }
+// ── Шкала под числом: число можно тянуть ─────────────────────────────────
+// Владелец, 2 дек 2026: «что-то по типу ползунка, но красивого, прям очень в
+// стиле эпл; чтобы можно было прям само число тянуть, и оно об этом подсказало
+// красивым моушн-дизайном; условная единица — сто дирхам; максимальный прокрут
+// докидывает оставшиеся до дирхама копейки; но чтобы можно было и клавишами
+// тоже вписать». В правке у полей легенды под числом лента делений: деление —
+// 100 AED, каждое десятое выше, игла посередине стоит на числе. Число тянут
+// пальцем вбок — вправо больше, влево меньше: лента идёт за пальцем один в
+// один, после отпускания докатывается по инерции (скорость пальца переходит в
+// движение без шва) и встаёт на деление; у нуля и у максимума тянется всё туже
+// и мягко отбивает. Последнее деление — ровно максимум, сколько бы до него ни
+// оставалось. Предложение системы стоит на шкале своим делением (золотая
+// метка): дотянули до него — поле снова «по предложению». Нажатие без движения
+// — обычный ввод с клавиатуры. Круг, «ЧП за день» и подсказки соседних полей
+// считаются на каждом делении (cdyLive), запись — прежняя fbSave, когда лента
+// встала. Правила жеста — те же, что у полосы дня (daySwipe): касание, порог
+// 8 px, ось; вертикальный жест листает страницу.
+const CDY_STEP = 8, CDY_UNIT = 100, CDY_TAU = .285;     // px ленты на деление; деление — сто дирхам; затухание инерции, с
+const CDY_DIALS = [['cdBarra', 'aside'], ['cdCrypto', 'collected_cr'], ['cdRp', 'collected']];
+function cdyCalm(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
+// Кадр движения: по requestAnimationFrame, а если вкладка кадров не даёт — по
+// таймеру, чтобы лента в любом случае доехала и число записалось.
+function cdyFrame(fn){
+  let done = false;
+  const run = () => { if(done) return; done = true; fn(performance.now()); };
+  requestAnimationFrame(run); setTimeout(run, 64);
+}
+// Сетка шкалы: деления 0, 100, 200 … и последнее — ровно максимум. Предложение
+// системы занимает своё деление вместо круглого числа рядом (у края — сам край).
+function cdyDialGrid(max, sug){
+  max = Math.max(0, Math.round((+max || 0) * 100) / 100);
+  const kMax = Math.ceil(max / CDY_UNIT - 1e-9);
+  let kSug = null;
+  if(sug !== null && sug !== undefined && sug <= max + .005){
+    if(sug >= max - .005) kSug = kMax;
+    else if(sug <= .005) kSug = 0;
+    else if(kMax >= 2) kSug = Math.min(kMax - 1, Math.max(1, Math.round(sug / CDY_UNIT)));
+  }
+  return {max, kMax, sug: kSug === null ? null : +sug, kSug};
+}
+// Число на делении k: края — ноль и максимум; деление, с которого начали тянуть,
+// держит своё число (вернулись — оно на месте); деление предложения — само
+// предложение (sug: true — в поле оно ляжет пустым, «как предлагает система»).
+function cdyDialVal(S, k){
+  let v;
+  if(k <= 0) v = 0;
+  else if(k >= S.kMax) v = S.max;
+  else if(k === S.k0 && S.v0 !== undefined) v = S.v0;
+  else if(k === S.kSug) v = S.sug;
+  else v = k * CDY_UNIT;
+  return {v, sug: S.sug !== null && Math.abs(v - S.sug) < .005};
+}
+// Где на шкале стоит число: предложение — на своём делении, максимум — на
+// последнем, своя некруглая сумма — между делениями.
+function cdyDialPos(S, v, isSug){
+  if(isSug && S.kSug !== null) return S.kSug;
+  if(v >= S.max - .005) return S.kMax;
+  if(v <= 0) return 0;
+  return Math.min(S.kMax, v / CDY_UNIT);
+}
+// Пределы шкалы поля на сейчас: от нуля до того, что осталось от выручки после
+// соседнего поля (крипта — до всей свободной), так что ЧП шкалой в минус не
+// увести. Сосед-предложение считается целиком: «Барракуду» тянут до «выручка −
+// норма РП», а не до всей выручки. Уже вписанное больше предела предел
+// поднимает до себя — уменьшить его шкалой можно, увеличить нет.
+function cdyDialRange(d, field){
+  const n = v => +v || 0, P = cdyPreview(d), id = (CDY_DIALS.find(x => x[1] === field) || [])[0];
+  let max, sug, now;
+  if(field === 'aside'){ max = P.base - (P.rpOwn ? P.collected : P.need); sug = P.sugA; now = P.aside; }
+  else if(field === 'collected'){ max = P.base - P.aside; sug = P.sugR; now = P.collected; }
+  else{ max = d.ok ? n(d.collected_cr) + n(fbCr(d.day.slice(0, 7)).free) : P.sugC; sug = P.sugC; now = P.cr; }
+  const inp = document.getElementById(id), isSug = !!inp && cdyTyped(inp).now === null;
+  if(isSug) sug = now;                              // поле по предложению: предложение — то, что в нём стоит
+  return Object.assign(cdyDialGrid(Math.max(max, now), sug), {now, isSug});
+}
+// Состояние шкалы поля; новая разметка (сменили день) — новое состояние.
+function cdyDialOf(inp){
+  const D = CDY.dials || (CDY.dials = {});
+  let S = D[inp.id];
+  if(!S || S.inp !== inp){
+    const w = inp.closest('.cd-dial');
+    S = D[inp.id] = {id: inp.id, field: inp.dataset.field, inp, wrap: w, cv: w ? w.querySelector('canvas') : null,
+                     pos: 0, k: 0, max: 0, kMax: 0, sug: null, kSug: null, hint: 0, hintV: 0, rev: 0, text: ''};
+  }
+  return S;
+}
+// Лента: деления едут под неподвижной иглой, к краям тают; у иглы — чуть выше.
+// Рисуется на холсте в пикселях экрана, чтобы штрихи были резкими на ходу.
+function cdyDialDraw(S){
+  const cv = S.cv; if(!cv || !cv.isConnected) return;
+  const w = cv.clientWidth, h = cv.clientHeight; if(!w || !h) return;
+  const dpr = Math.min(3, window.devicePixelRatio || 1), W = Math.round(w * dpr), H = Math.round(h * dpr);
+  if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  const c = S.ctx || (S.ctx = cv.getContext('2d')); if(!c) return;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const cx = w / 2, off = S.hint || 0, hot = S.wrap && S.wrap.classList.contains('is-scrubbing');
+  const lo = Math.max(0, Math.ceil(S.pos - (cx - off) / CDY_STEP)), hi = Math.min(S.kMax, Math.floor(S.pos + (cx + off) / CDY_STEP));
+  for(let k = lo; k <= hi; k++){
+    const x = cx + (S.pos - k) * CDY_STEP + off, far = Math.abs(x - cx) / cx;
+    const fade = Math.max(0, Math.min(1, (1 - far) * 2.6));
+    const near = Math.max(0, 1 - Math.abs(x - cx) / (CDY_STEP * 1.7));
+    const end = k === 0 || k === S.kMax, mark = k === S.kSug, big = k % 10 === 0;
+    const hgt = (end ? 6.5 : mark ? 5 : big ? 5.5 : 3) + near * 1.5;
+    c.globalAlpha = fade * (end || mark ? 1 : big ? .95 : hot ? .9 : .72);
+    c.fillStyle = mark ? '#e2c386' : end ? '#d8cce2' : big ? '#b0a0c0' : '#857695';
+    const px = Math.round(x * dpr) / dpr;
+    c.fillRect(px - .5, h - hgt, 1, hgt);
+    if(mark && !end && near < .5){ c.beginPath(); c.arc(px, h - hgt - 1.9, 1.15, 0, Math.PI * 2); c.fill(); }
+  }
+  c.globalAlpha = 1; c.fillStyle = S.field === 'aside' ? '#e2c386' : '#c3b3d8';
+  c.fillRect(cx - 1, h - 8, 2, 8);
+}
+// Игла перешла на другое деление: число в поле, отклик, пересчёт круга.
+function cdyDialTick(S){
+  const k = Math.round(Math.min(S.kMax, Math.max(0, S.pos)));
+  if(k === S.k) return;
+  S.k = k;
+  const val = cdyDialVal(S, k);
+  S.inp.value = val.sug ? '' : cdyFmt(val.v);
+  S.rev++; S.text = S.inp.value;
+  cdyDialBuzz(k <= 0 || k >= S.kMax ? 'edge' : val.sug ? 'mark' : 'tick');
+  cdyLive();
+}
+// Отклик: щелчок на каждом делении (не чаще ~24 в секунду — на быстрой ленте
+// он сливается в треск, как у барабана), плотный удар у края, лёгкий — на
+// метке предложения, мягкий — когда ленту взяли.
+function cdyDialBuzz(kind){
+  const now = performance.now();
+  if(kind === 'tick' && now - (CDY.buzzAt || 0) < 42) return;
+  CDY.buzzAt = now;
+  try{
+    const h = Telegram.WebApp.HapticFeedback;
+    if(kind === 'edge') h.impactOccurred('medium'); else if(kind === 'mark') h.impactOccurred('light');
+    else if(kind === 'grab') h.impactOccurred('soft'); else h.selectionChanged();
+  }catch(e){}
+}
+// Пока число тянут, дуги круга идут за ним без плавного перехода: то, что под
+// пальцем, отвечает сразу.
+function cdyDialLive(on){
+  const ch = document.getElementById('cdAllocationChart'); if(ch) ch.classList.toggle('is-live', !!on);
+}
+// Шаг движения после отпускания. glide — накат: скорость гаснет по экспоненте,
+// как у прокрутки, лента идёт к делению, на которое её бросили; у края накат
+// переходит в пружину с отскоком. spring — пружина к делению (zeta 1 — без
+// перелёта). Подсказка — своя пружина сдвига ленты.
+function cdyDialStep(S, dt){
+  if(S.hintOn && performance.now() >= S.hintAt){
+    const om = 12.5, a = -om * om * S.hint - 2 * .66 * om * S.hintV;
+    S.hintV += a * dt; S.hint += S.hintV * dt;
+    if(Math.abs(S.hint) < .2 && Math.abs(S.hintV) < 3){ S.hint = 0; S.hintV = 0; S.hintOn = false; }
+  }
+  if(S.mode === 'glide'){
+    const left = S.aim - S.pos;
+    S.vel = left / S.tau;
+    S.pos += left * (1 - Math.exp(-dt / S.tau));
+    if(S.pos < 0 || S.pos > S.kMax){
+      S.mode = 'spring'; S.aim = S.pos < 0 ? 0 : S.kMax; S.zeta = .6; S.om = 21; S.vel = Math.max(-36, Math.min(36, S.vel));
+    }else if(Math.abs(S.aim - S.pos) < .6){ S.mode = 'spring'; S.zeta = 1; S.om = 19; }
+  }else if(S.mode === 'spring'){
+    const a = -S.om * S.om * (S.pos - S.aim) - 2 * S.zeta * S.om * S.vel;
+    S.vel += a * dt; S.pos += S.vel * dt;
+    if(Math.abs(S.pos - S.aim) < .004 && Math.abs(S.vel) < .08){ S.pos = S.aim; S.vel = 0; S.mode = null; }
+  }
+}
+function cdyDialRun(S){
+  if(S.run) return; S.run = true;
+  let last = performance.now();
+  const frame = now => {
+    if(!S.inp.isConnected){ S.run = false; S.mode = null; S.hintOn = false; return; }
+    let dt = Math.min(.064, Math.max(.001, (now - last) / 1000)); last = now;
+    while(dt > 1e-6){ const h = Math.min(dt, .008); cdyDialStep(S, h); dt -= h; }
+    cdyDialTick(S); cdyDialDraw(S);
+    if(S.mode || S.hintOn){ cdyFrame(frame); return; }
+    S.run = false;
+    if(S.settle){ S.settle = false; cdyDialRest(S); }
+  };
+  cdyFrame(frame);
+}
+// Лента встала: поле отпущено, число — записать.
+function cdyDialRest(S){
+  S.k0 = S.v0 = undefined;
+  if(S.wrap) S.wrap.classList.remove('is-scrubbing');
+  const D = CDY.dials || {};
+  if(!CDY.grab && !Object.keys(D).some(id => D[id].mode)) cdyDialLive(false);
+  cdyDialDraw(S);
+  cdyDialCommit(S);
+}
+// Запись числа, на котором встала лента, — той же fbSave, что и ввод с
+// клавиатуры. Короткая пауза — на случай, если тянут ещё раз; пока пишется
+// прошлое число, новое ждёт своей очереди, а поле показывает последнее.
+function cdyDialCommit(S, now){
+  clearTimeout(S.saveT); S.saveT = 0;
+  const go = async () => {
+    S.saveT = 0;
+    if(document.activeElement === S.inp) return;               // в поле печатают — запишет уход с поля
+    if((CDY.grab && CDY.grab.S === S) || S.mode){ S.saveT = setTimeout(go, 200); return; }   // снова держат или ещё едет — чуть позже
+    if(S.busy){ S.again = true; return; }
+    if(cdyTyped(S.inp).same) return;
+    const rev = S.rev; S.busy = true;
+    try{ await cdySave(S.inp); }
+    finally{
+      S.busy = false;
+      const more = S.rev !== rev;
+      if(more && S.inp.isConnected){ S.inp.value = S.text; cdyLive(); }
+      if(more || S.again){ S.again = false; cdyDialCommit(S); }
+    }
+  };
+  if(now) go(); else S.saveT = setTimeout(go, 260);
+}
+// Довести ленты до места сразу и записать: перед подтверждением, сменой дня и
+// выходом из правки число в поле должно быть окончательным, а не «ещё едет».
+function cdyDialsFlush(){
+  if(CDY.grab) cdyGrabEnd(true);
+  const D = CDY.dials || {};
+  for(const id in D){
+    const S = D[id];
+    if(S.mode){
+      S.pos = Math.min(S.kMax, Math.max(0, Math.round(S.aim))); S.mode = null; S.vel = 0; S.settle = false;
+      cdyDialTick(S); cdyDialRest(S);
+    }
+    if(S.saveT) cdyDialCommit(S, true);
+  }
+}
+// Шкалы по книге и по тому, что стоит в полях: зовётся после каждого пересчёта
+// раскладки (cdyAlloc). Ленту, которую держат или которая ещё едет, не трогаем.
+function cdyDials(d){
+  const lg = document.getElementById('cdLegend'); if(!lg || !d || !lg.classList.contains('is-editing')) return;
+  CDY_DIALS.forEach(([id, field]) => {
+    const inp = document.getElementById(id); if(!inp) return;
+    const S = cdyDialOf(inp);
+    if(S.mode || (CDY.grab && CDY.grab.S === S)) return;
+    Object.assign(S, cdyDialRange(d, field));
+    S.pos = cdyDialPos(S, S.now, S.isSug); S.k = Math.round(Math.min(S.kMax, Math.max(0, S.pos)));
+    cdyDialDraw(S);
+  });
+}
+// Подсказка движением при входе в правку: ленты одна за другой въезжают слева
+// и с лёгким перелётом встают на место, числа над ними на миг подаются вправо —
+// видно, что число тянется вбок.
+function cdyDialHint(){
+  const lg = document.getElementById('cdLegend'); if(!lg || cdyCalm()) return;
+  let i = 0;
+  CDY_DIALS.forEach(([id]) => {
+    const inp = document.getElementById(id); if(!inp || inp.closest('[hidden]')) return;
+    const S = cdyDialOf(inp);
+    S.hint = -30; S.hintV = 0; S.hintOn = true; S.hintAt = performance.now() + 70 + i * 85;
+    if(S.wrap) S.wrap.style.setProperty('--cd-hint-delay', (70 + i * 85) + 'ms');
+    i++;
+    cdyDialDraw(S); cdyDialRun(S);
+  });
+  lg.classList.remove('is-hinting'); void lg.offsetWidth; lg.classList.add('is-hinting');
+  clearTimeout(CDY.hintT); CDY.hintT = setTimeout(() => lg.classList.remove('is-hinting'), 1100);
+}
+// Жест. Касание поля в правке, пока в нём не печатают: до порога 8 px ничего
+// не решено; пошли вбок — лента идёт за пальцем от этой точки, пошли вверх-вниз
+// — жест отдан странице. Ленту, которая ещё катится, касание останавливает под
+// пальцем. Возврат true — жест наш (страница не едет, нажатие не срабатывает).
+function cdyGrabStart(wrap, x, y, t){
+  const lg = document.getElementById('cdLegend'), inp = wrap.querySelector('input');
+  if(!lg || !inp || !lg.classList.contains('is-editing') || inp.readOnly || document.activeElement === inp) return false;
+  const day = accDay(), d = fbDayOf(fbBook(day.slice(0, 7)), day); if(!d) return false;
+  if(CDY.grab) cdyGrabEnd(true);
+  const S = cdyDialOf(inp), caught = !!S.mode;
+  if(caught){ S.mode = null; S.vel = 0; S.settle = false; }
+  else{
+    Object.assign(S, cdyDialRange(d, S.field));
+    S.pos = cdyDialPos(S, S.now, S.isSug); S.k = Math.round(Math.min(S.kMax, Math.max(0, S.pos)));
+    S.k0 = S.k; S.v0 = S.isSug ? undefined : S.now;
+    S.text = inp.value;
+  }
+  CDY.grab = {S, wrap, x0: x, y0: y, axis: caught ? 1 : 0, pos0: S.pos, hist: [[t, x]], caught};
+  wrap.classList.add('is-held');
+  return true;
+}
+function cdyGrabMove(x, y, t){
+  const G = CDY.grab; if(!G) return false;
+  const S = G.S;
+  if(!G.axis){
+    const dx = x - G.x0, dy = y - G.y0;
+    if(Math.abs(dx) < 8 && Math.abs(dy) < 8) return false;
+    if(Math.abs(dx) <= Math.abs(dy)){ CDY.grab = null; G.wrap.classList.remove('is-held'); return false; }
+    G.axis = 1; G.x0 = x; G.pos0 = S.pos; G.hist = [[t, x]];
+    G.wrap.classList.add('is-scrubbing'); cdyDialLive(true); cdyDialBuzz('grab'); cdyDialDraw(S);
+    return true;
+  }
+  G.hist.push([t, x]); while(G.hist.length > 2 && t - G.hist[0][0] > 110) G.hist.shift();
+  const raw = G.pos0 + (x - G.x0) / CDY_STEP, W = (S.cv && S.cv.clientWidth) || 160;
+  const rb = o => o * W * .55 / (W + .55 * o);                       // за краем лента тянется всё туже
+  S.pos = raw < 0 ? -rb(-raw * CDY_STEP) / CDY_STEP : raw > S.kMax ? S.kMax + rb((raw - S.kMax) * CDY_STEP) / CDY_STEP : raw;
+  cdyDialTick(S); cdyDialDraw(S);
+  return true;
+}
+function cdyGrabEnd(cancel, t){
+  const G = CDY.grab; if(!G) return false;
+  CDY.grab = null; G.wrap.classList.remove('is-held');
+  if(G.axis !== 1) return false;                      // нажатие без движения — поле берёт фокус само
+  const S = G.S, H = G.hist, a = H[0], b = H[H.length - 1];
+  // скорость пальца за последнюю десятую секунды; постоял перед отпусканием — ноль
+  let v = !cancel && H.length > 1 && b[0] - a[0] >= 5 && (t || b[0]) - b[0] < 90 ? (b[1] - a[1]) / (b[0] - a[0]) * 1000 : 0;
+  v = Math.max(-4200, Math.min(4200, v));
+  const vs = v / CDY_STEP, lim = k => Math.min(S.kMax, Math.max(0, k));
+  S.settle = true; S.vel = 0;
+  if(S.pos < 0 || S.pos > S.kMax){ S.mode = 'spring'; S.aim = lim(S.pos); S.zeta = 1; S.om = 20; }
+  else{
+    const aim = Math.abs(v) < 110 ? Math.round(S.pos) : Math.round(S.pos + vs * CDY_TAU);
+    if(cancel || cdyCalm()){ S.pos = lim(aim); S.mode = null; }
+    else if(Math.abs(aim - S.pos) < 1.2){ S.mode = 'spring'; S.aim = lim(aim); S.zeta = 1; S.om = 20; S.vel = vs; }
+    else{ S.mode = 'glide'; S.aim = aim; S.tau = Math.min(.5, Math.max(.12, (aim - S.pos) / vs)); }
+  }
+  cdyDialTick(S); cdyDialDraw(S);
+  if(S.mode) cdyDialRun(S); else{ S.settle = false; cdyDialRest(S); }
+  return true;
+}
+// Слушатели жеста на полях легенды; разметка дня рисуется заново — вешаются заново.
+function cdyDialBind(){
+  document.querySelectorAll('#cdLegend .cd-dial').forEach(w => {
+    if(w.dataset.bound) return; w.dataset.bound = '1';
+    w.addEventListener('touchstart', e => {
+      if(e.touches.length === 1) cdyGrabStart(w, e.touches[0].clientX, e.touches[0].clientY, e.timeStamp); else cdyGrabEnd(true);
+    }, {passive: true});
+    w.addEventListener('touchmove', e => {
+      const p = e.touches[0];
+      if(p && cdyGrabMove(p.clientX, p.clientY, e.timeStamp) && e.cancelable) e.preventDefault();      // жест наш — страница не едет
+    }, {passive: false});
+    w.addEventListener('touchend', e => { if(cdyGrabEnd(false, e.timeStamp) && e.cancelable) e.preventDefault(); }, {passive: false});   // тянули — нажатием это не считается
+    w.addEventListener('touchcancel', () => cdyGrabEnd(true), {passive: true});
+    // нажатие по ленте под числом — тоже ввод с клавиатуры
+    w.addEventListener('click', e => {
+      const inp = w.querySelector('input');
+      if(inp && e.target !== inp && !inp.readOnly && document.activeElement !== inp) inp.focus();
+    });
+    // мышь (стенд и компьютер): тянуть — то же, нажатие без движения — фокус в поле
+    w.addEventListener('pointerdown', e => {
+      if(e.pointerType !== 'mouse' || e.button) return;
+      if(cdyGrabStart(w, e.clientX, e.clientY, e.timeStamp)){ e.preventDefault(); CDY.mouse = true; }
+    });
+  });
+  if(CDY.winBound) return; CDY.winBound = true;
+  window.addEventListener('pointermove', e => { if(CDY.mouse && e.pointerType === 'mouse') cdyGrabMove(e.clientX, e.clientY, e.timeStamp); });
+  window.addEventListener('pointerup', e => {
+    if(!CDY.mouse || e.pointerType !== 'mouse') return;
+    CDY.mouse = false;
+    const G = CDY.grab;
+    if(!cdyGrabEnd(false, e.timeStamp) && G && G.S.inp.isConnected && !G.S.inp.readOnly) G.S.inp.focus();
+  });
+}
 // Тело дня: две панели одной разметкой на все состояния — числа и условные
 // строки расставляет cdySync, поэтому пока книга едет, панели стоят на месте с
 // прочерками, а не пропадают. Какая панель видна, решает cdySetStep.
@@ -26010,8 +26387,7 @@ function cdyBodyHtml(d, loading){
   const arc = (id, cls) => `<circle id="${id}" class="cd-arc ${cls}" cx="90" cy="90" r="72.24" pathLength="100" stroke-dasharray="0 100" stroke-dashoffset="0" visibility="hidden"><title></title></circle>`;
   return `
   <div class="cd-state-note" id="cdDayNote" role="status" hidden></div>
-  <section id="cd-allocation" class="cd-panel" data-current="true" aria-labelledby="cdAllocationTitle">
-    <div class="cd-panel-head"><span class="cd-step-number" aria-label="Шаг 1 из 2">1</span><div class="cd-step-heading"><h2 id="cdAllocationTitle">Распределение</h2></div></div>
+  <section id="cd-allocation" class="cd-panel" data-current="true" aria-label="Распределение">
     <div class="cd-allocation-base"><div><span id="cdBaseSource">По приложению</span><strong id="cdAllocationBase">— <small>AED</small></strong></div><span class="cd-status" id="cdAllocationStatus" hidden></span></div>
     <div class="cd-base-notes" id="cdBaseNotes" hidden>
       <div class="cd-state-note is-warning" id="cdPendingNote" hidden><span>Расходы ждут решения</span> <strong id="cdPendingAmt"></strong></div>
@@ -26045,7 +26421,7 @@ function cdyBodyHtml(d, loading){
     <div class="cd-confirm-zone" id="cdConfirmZone" hidden><button type="button" id="cdConfirm" class="cd-primary" data-d="" onclick="fbDayOk(this.dataset.d)">Подтвердить распределение${luc('check')}</button><div class="cd-wait" id="cdWait" hidden>${luc('lock-keyhole')}<span>Ждём выручку · <span id="cdWaitCodes"></span></span></div></div>
   </section>
   <section id="cd-safe" class="cd-panel" aria-labelledby="cdSafeTitle" hidden>
-    <div class="cd-panel-head"><span class="cd-step-number" aria-label="Шаг 2 из 2">2</span><div class="cd-step-heading"><h2 id="cdSafeTitle">Остатки в сейфе</h2></div>${luc('vault')}</div>
+    <div class="cd-panel-head"><div class="cd-step-heading"><h2 id="cdSafeTitle">Остатки в сейфе</h2></div>${luc('vault')}</div>
     <p id="cdSafeDeltaContext" class="cd-safe-context">Изменение за день</p>
     <dl class="cd-safe-rows">
       <div><dt><span class="cd-dot cd-dot-barra"></span><span class="cd-safe-label">Барракуда<small id="cdDeltaBarra" class="cd-safe-delta is-unknown">—</small></span></dt><dd><span id="cdSafeBarra">—</span></dd></div>
@@ -26062,7 +26438,9 @@ function cdyBodyHtml(d, loading){
 // возвращает раскрытые редакторы на место), видимый шаг — прежний.
 function cdyPaint(d){
   const body = document.getElementById('finDayBody'); if(!body) return;
+  cdyDialsFlush();
   body.innerHTML = cdyBodyHtml(d);
+  CDY.dials = {}; cdyDialBind();
   cdySync(d);
   cdySetStep(CDY.step);
 }
@@ -26533,7 +26911,7 @@ function sfyPendRow(d, wait){
     : `<div class="sf-day-bottom"><button type="button" class="sf-day-edit" data-open-day="${d.day}" aria-label="Изменить кассу дня за ${escS(date)}">${luc('pencil')}<span>Изменить</span></button><button type="button" class="sf-confirm" data-confirm="${d.day}"${busy ? ' disabled' : ''}>${luc('check')}<span data-sf="confirm-label">${busy ? 'Подтверждаем…' : 'Подтвердить'}</span></button></div>
     <p class="sf-row-error" data-sf="error" hidden role="alert"></p>`;
   return `<article class="sf-day sf-pending${wait ? ' sf-wait' : ''}" role="listitem" data-day="${d.day}">
-    <button type="button" class="sf-day-main" data-open-day="${d.day}" aria-label="Открыть кассу дня за ${escS(date)}"><span><strong data-sf="date">${escS(date)}</strong><small data-sf="weekday">${escS(wd)}</small></span><span class="sf-day-value"><small>Выручка · AED</small><strong data-sf="base">${fbFmt(d.base)}</strong></span>${luc('chevron-right')}</button>
+    <button type="button" class="sf-day-main" data-open-day="${d.day}" aria-label="Открыть распределение за ${escS(date)}"><span><strong data-sf="date">${escS(date)}</strong><small data-sf="weekday">${escS(wd)}</small></span><span class="sf-day-value"><small>Выручка · AED</small><strong data-sf="base">${fbFmt(d.base)}</strong></span>${luc('chevron-right')}</button>
     <p class="sf-allocation-caption">${luc('corner-down-right')}<span data-sf="source">${sfySource(d)}</span></p>
     <dl class="sf-split" aria-label="Изменение наличных в сейфе после подтверждения, AED">${cell('Барракуда', d.aside, false)}${cell('РП', d.collected, true)}${cell('ЧП', d.np_plus, true)}</dl>
     ${d.collected_cr ? `<p class="sf-day-crypto" data-sf="crypto">РП на кошельке · ${sfySigned(d.collected_cr)} AED</p>` : ''}
@@ -26542,7 +26920,7 @@ function sfyPendRow(d, wait){
 }
 function sfyDoneRow(d){
   const {date} = sfyDayLabel(d.day);
-  return `<button type="button" class="sf-done" data-open-day="${d.day}" aria-label="Открыть кассу дня за ${escS(date)}"><span><span data-sf="date">${escS(date)}</span><small>Распределено</small></span><strong data-sf="base">${fbFmt(d.base)}</strong>${luc('pencil')}</button>`;
+  return `<button type="button" class="sf-done" data-open-day="${d.day}" aria-label="Открыть распределение за ${escS(date)}"><span><span data-sf="date">${escS(date)}</span><small>Распределено</small></span><strong data-sf="base">${fbFmt(d.base)}</strong>${luc('pencil')}</button>`;
 }
 function sfyNum(id, v, redNeg){
   const x = document.getElementById(id); if(!x) return;
@@ -26627,6 +27005,7 @@ async function fbDayOk(day, quiet){
   const val = (f, dflt) => { const el = document.querySelector(`#accMid input[data-field="${f}"]`); if(!el || el.value.trim() === '') return dflt; const v = +el.value.replace(/\s/g, '').replace(',', '.'); return Number.isNaN(v) ? dflt : v; };
   // «Касса дня»: пустое поле — число с экрана (cdyPreview: набрали Барракуде
   // больше, и предложение РП наличными уже пересчитано по остатку)
+  if(document.getElementById('cdLegend')) cdyDialsFlush();          // лента ещё катится — сначала встанет
   const P = document.getElementById('cdLegend') ? cdyPreview(d) : null;
   const aside = val('aside', P ? P.aside : d.aside || 0), collected = val('collected', P ? P.collected : d.collected || 0);
   const collected_cr = val('collected_cr', P ? P.cr : d.collected_cr || 0);

@@ -11,6 +11,13 @@ cdyPreview (node, поля — заглушки), затем те же числ�
 handle_day_set — и книга после записи обязана дать ровно то, что экран
 показывал до неё.
 
+Со 2 дек 2026 число ещё и тянут по шкале под ним (cdyDial*): деление — 100 AED,
+последнее — ровно максимум, предложение системы — своим делением. Здесь же
+сверяются сетка шкалы (cdyDialGrid / cdyDialVal / cdyDialPos) и её пределы на
+настоящей книге (cdyDialRange): «Барракуду» тянут до «выручка − РП», РП — до
+«выручка − Барракуда», крипту — до всей свободной; дотянули до упора — книга
+после записи даёт ЧП ровно ноль, а соседнее поле не тронуто.
+
     python3 tools/test_cash_day_preview.py
 """
 import asyncio, json, os, random, subprocess, sys, tempfile
@@ -75,12 +82,14 @@ async def _зови(h, body):
     return resp.status, json.loads(resp.text)
 
 
-async def случай(имя, выручка, норма, крипта=None, свои=None, набрано=None, подтверждён=False, раньше=None, расход=None):
+async def случай(имя, выручка, норма, крипта=None, свои=None, набрано=None, подтверждён=False, раньше=None, расход=None,
+                 упор=None, ждём=None):
     """выручка — наличные заказы дня; расход — расход водителя наличными (с ним
     выручка дня выходит нечётной: половина — вниз до целого); свои — что уже записано руками до
     правки; набрано — {поле: текст в поле} (пустая строка — стёрли); раньше —
     выручка ждущего дня раньше этого (он первым забирает свободную крипту);
-    подтверждён — раскладка дня заморожена до правки."""
+    подтверждён — раскладка дня заморожена до правки; упор — пределы шкал до
+    правки (cdyDialRange); ждём — что обязана дать книга после записи."""
     db, fr = await _готовь(крипта)
     n = [0]
 
@@ -108,19 +117,21 @@ async def случай(имя, выручка, норма, крипта=None, с
     d0 = next(x for x in до["days"] if x["day"] == ДЕНЬ)
     assert bool(d0["ok"]) == bool(подтверждён), (имя, "подтверждён", d0["ok"])
     m = d0["manual"]
-    поля = {}
+    поля, поля0 = {}, {}
     for id_, поле in ПОЛЯ:
         было = m.get(поле)
         текст = (набрано or {}).get(поле)
-        поля[id_] = {"was": "" if было is None else str(было),
-                     "value": текст if текст is not None else ("" if было is None else str(было).replace(".", ","))}
+        как_есть = "" if было is None else str(было).replace(".", ",")
+        поля[id_] = {"was": "" if было is None else str(было), "value": текст if текст is not None else как_есть}
+        поля0[id_] = {"was": "" if было is None else str(было), "value": как_есть}       # до правки — для пределов шкалы
     for _id, поле in ПОЛЯ:                                # запись — в том же порядке, в каком человек уходит с полей
         if поле in (набрано or {}):
             код, отв = await _зови(fr.handle_day_set, {"day": ДЕНЬ, "field": поле, "value": _число(набрано[поле]), "as": "Тест"})
             assert код == 200, (имя, "запись", поле, код, отв)
     после = await fr.build(МЕС)
     d1 = next(x for x in после["days"] if x["day"] == ДЕНЬ)
-    return {"имя": имя, "day": d0, "book": {"days": до["days"], "crypto": до["crypto"]}, "fields": поля, "после": d1}
+    return {"имя": имя, "day": d0, "book": {"days": до["days"], "crypto": до["crypto"]}, "fields": поля, "fields0": поля0,
+            "после": d1, "упор": упор, "ждём": ждём}
 
 
 СЛУЧАИ = [
@@ -145,22 +156,76 @@ async def случай(имя, выручка, норма, крипта=None, с
     dict(имя="крипта: её забрал ждущий день раньше", выручка=[33019], норма=8900, крипта=7765.73, раньше=[18105],
          свои={"collected_cr": 0}, набрано={"collected_cr": ""}),
     dict(имя="подтверждённый день: правят Барракуду", выручка=[33019], норма=8900, подтверждён=True, набрано={"aside": "20000"}),
+    # шкала дотянута до упора: весь остаток ушёл в поле, сосед не тронут, ЧП — ноль
+    dict(имя="шкала: Барракуда до упора", выручка=[33019], норма=8900, набрано={"aside": "24 119"},
+         упор={"aside": 24119, "collected": 16510, "collected_cr": 0}, ждём={"collected": 8900, "np_plus": 0}),
+    dict(имя="шкала: Барракуда до упора при крипте", выручка=[33019], норма=8900, крипта=7765.73, набрано={"aside": "31 884"},
+         упор={"aside": 31884, "collected": 16510, "collected_cr": 7765.73}, ждём={"collected": 1135, "np_plus": 0}),
+    dict(имя="шкала: Барракуда до упора при своей РП", выручка=[33019], норма=8900, свои={"collected": 3000}, набрано={"aside": "30 019"},
+         упор={"aside": 30019, "collected": 16510, "collected_cr": 0}, ждём={"collected": 3000, "np_plus": 0}),
+    dict(имя="шкала: РП до упора", выручка=[33019], норма=8900, набрано={"collected": "16 510"},
+         упор={"aside": 24119, "collected": 16510, "collected_cr": 0}, ждём={"aside": 16509, "np_plus": 0}),
     dict(имя="подтверждённый день: стёрли РП", выручка=[33019], норма=8900, подтверждён=True, набрано={"collected": ""}),
 ]
 
 JS = r'''
 const fs = require('fs');
 const cases = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
-const out = cases.map(c => {
+const dom = (c, f) => {
   const els = {};
-  for(const id in c.fields) els[id] = {value: c.fields[id].value, dataset: {was: c.fields[id].was}};
+  for(const id in f) els[id] = {value: f[id].value, dataset: {was: f[id].was}};
   global.document = {getElementById: id => els[id] || null};
   global.fbBook = () => c.book;
   global.fbCr = () => c.book.crypto || {};
-  return cdyPreview(c.day);
+};
+const out = cases.map(c => {
+  dom(c, c.fields); const p = cdyPreview(c.day);
+  dom(c, c.fields0);                                   // пределы шкал — до правки
+  p.range = {}; for(const f of ['aside', 'collected', 'collected_cr']) p.range[f] = cdyDialRange(c.day, f);
+  return p;
 });
-console.log(JSON.stringify(out));
+// сетка шкалы: числа на делениях
+const grid = (max, sug, more) => {
+  const S = Object.assign(cdyDialGrid(max, sug), more || {}), vals = [];
+  for(let k = 0; k <= S.kMax; k++){ const v = cdyDialVal(S, k); vals.push([v.v, v.sug ? 1 : 0]); }
+  return {kMax: S.kMax, kSug: S.kSug, vals,
+          pos: [cdyDialPos(S, sug, true), cdyDialPos(S, max, false), cdyDialPos(S, 12345, false), cdyDialPos(S, 0, false)]};
+};
+const grids = {a: grid(31884, 16509), b: grid(7765.73, 7765.73), c: grid(16510, 1135), d: grid(24100, 30000), e: grid(0, 0),
+               f: grid(50, 20), g: grid(31884, 16509, {k0: 123, v0: 12345})};
+console.log(JSON.stringify({out, grids}));
 '''
+
+
+def сетка(g):
+    """Числа на делениях шкалы — без книги, чистая арифметика."""
+    плохо = []
+    def жду(что, есть, надо):
+        if есть != надо:
+            плохо.append(f"{что}: {есть!r}, а надо {надо!r}")
+    a = g["a"]; v = a["vals"]
+    жду("31 884 / 16 509: делений", a["kMax"], 319); жду("деление предложения", a["kSug"], 165)
+    жду("ноль", v[0], [0, 0]); жду("первое деление", v[1], [100, 0]); жду("перед предложением", v[164], [16400, 0])
+    жду("предложение", v[165], [16509, 1]); жду("после предложения", v[166], [16600, 0])
+    жду("предпоследнее", v[318], [31800, 0]); жду("упор — ровно максимум", v[319], [31884, 0])
+    жду("числа не убывают", all(v[i][0] <= v[i + 1][0] for i in range(len(v) - 1)), True)
+    жду("шаг не больше двух сотен", max(v[i + 1][0] - v[i][0] for i in range(len(v) - 1)) <= 200, True)
+    жду("место: предложение, максимум, своя сумма, ноль", a["pos"], [165, 319, 123.45, 0])
+    b = g["b"]
+    жду("крипта 7 765,73: делений", b["kMax"], 78); жду("крипта: перед упором", b["vals"][77], [7700, 0])
+    жду("крипта: упор с копейками — он же предложение", b["vals"][78], [7765.73, 1])
+    c = g["c"]
+    жду("РП: деление предложения", c["kSug"], 11); жду("РП: предложение", c["vals"][11], [1135, 1])
+    жду("РП: упор", c["vals"][166], [16510, 0]); жду("РП: перед упором", c["vals"][165], [16500, 0])
+    d = g["d"]
+    жду("предложение больше предела — без метки", d["kSug"], None); жду("круглый максимум", [d["kMax"], d["vals"][241]], [241, [24100, 0]])
+    жду("пустая шкала", [g["e"]["kMax"], g["e"]["vals"]], [0, [[0, 1]]])
+    жду("шкала короче деления", [g["f"]["kMax"], g["f"]["kSug"], g["f"]["vals"]], [1, None, [[0, 0], [50, 0]]])
+    o = g["g"]["vals"]
+    жду("деление, с которого начали, держит своё число", [o[122], o[123], o[124]], [[12200, 0], [12345, 0], [12400, 0]])
+    if плохо:
+        БЕДЫ.append(("сетка шкалы", плохо))
+    print(f"  {'ok ' if not плохо else 'БЕДА'} сетка шкалы: деления, упор, метка предложения" + ("" if not плохо else "   " + "; ".join(плохо)))
 
 
 def сверить(c, p):
@@ -171,6 +236,13 @@ def сверить(c, p):
     плохо = [(что, экран, книга) for что, экран, книга in пары if abs(экран - книга) > 0.005]
     if not p["dirty"]:
         плохо.append(("в поле набрано, а экран считает, что нет", 0, 0))
+    for поле, надо in (c.get("упор") or {}).items():          # пределы шкал до правки
+        есть = p["range"][поле]["max"]
+        if abs(есть - надо) > 0.005:
+            плохо.append((f"упор шкалы {поле}", есть, надо))
+    for поле, надо in (c.get("ждём") or {}).items():          # что дала книга после записи
+        if abs(n(d[поле]) - надо) > 0.005:
+            плохо.append((f"книга после записи: {поле}", n(d[поле]), надо))
     if плохо:
         БЕДЫ.append((c["имя"], плохо))
     else:
@@ -182,7 +254,10 @@ def сверить(c, p):
 
 def main():
     src = open(os.path.join(ROOT, "owner", "index.html"), encoding="utf-8").read()
-    js = "\n".join(_функция(src, f) for f in ("cdyTyped", "cdyPreview")) + JS
+    # постоянные шкалы — теми же строками, что в приложении: поменяют деление — тест пойдёт с новым
+    пост = "\n".join(l for l in src.split("\n") if l.startswith("const CDY_STEP = ") or l.startswith("const CDY_DIALS = "))
+    assert пост.count("const ") == 2, "постоянные шкалы не найдены"
+    js = пост + "\n" + "\n".join(_функция(src, f) for f in ("cdyTyped", "cdyPreview", "cdyDialGrid", "cdyDialVal", "cdyDialPos", "cdyDialRange")) + JS
     собрано = [asyncio.run(случай(**c)) for c in СЛУЧАИ]
     with tempfile.TemporaryDirectory() as tmp:
         open(os.path.join(tmp, "t.js"), "w", encoding="utf-8").write(js)
@@ -190,8 +265,10 @@ def main():
         r = subprocess.run(["node", os.path.join(tmp, "t.js"), os.path.join(tmp, "c.json")], capture_output=True, text=True)
     if r.returncode:
         print("node упал:", r.stderr[-800:]); return 1
-    for c, p in zip(собрано, json.loads(r.stdout)):
+    ответ = json.loads(r.stdout)
+    for c, p in zip(собрано, ответ["out"]):
         сверить(c, p)
+    сетка(ответ["grids"])
     print(f"\nИТОГ: {'все прошли' if not БЕДЫ else 'ЕСТЬ РАСХОЖДЕНИЯ'} — {ПРОШЛО[0]} из {len(СЛУЧАИ)}")
     return 1 if БЕДЫ else 0
 

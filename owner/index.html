@@ -2676,6 +2676,7 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-compact .sc-district-heading{grid-template-columns:34px minmax(0,1fr) auto}
 #star-daily-collection .sc-compact{background:#100d17;border-color:#2b2434}
 #star-daily-collection .sc-compact .sc-summary-money{color:#8f829e}
+#star-daily-collection .sc-collected .sc-closed-money{color:#8f829e}
 #star-daily-collection svg.lucide.sc-disclosure{width:14px!important;height:14px!important;color:#9e90ae;transition:transform .16s ease}
 #star-daily-collection details[open]>summary>.sc-disclosure{transform:rotate(180deg)}
 #star-daily-collection .sc-district-totals{display:grid;grid-template-columns:1.45fr 1fr;gap:14px;padding:0 13px 12px}
@@ -2726,14 +2727,7 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-driver-meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 12px;font-size:11px;line-height:17px;color:var(--sc-muted)}
 #star-daily-collection .sc-driver-money{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-top:9px;font-size:11px;line-height:17px;color:var(--sc-muted)}
 #star-daily-collection .sc-driver-money strong{color:var(--sc-text);font-family:"Space Grotesk",sans-serif;font-size:18px;line-height:23px;font-weight:500;font-variant-numeric:tabular-nums}
-#star-daily-collection .sc-driver-money small,#star-daily-collection .sc-comparison small{font-family:Manrope,sans-serif;font-size:11px;font-weight:400;color:var(--sc-muted)}
-#star-daily-collection .sc-comparison{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px}
-#star-daily-collection .sc-comparison>div{display:flex;flex-direction:column;gap:3px;min-width:0}
-#star-daily-collection .sc-comparison>div+div{border-left:1px solid var(--sc-line);padding-left:14px}
-#star-daily-collection .sc-comparison>div>span{font-size:11px;line-height:16px;color:var(--sc-muted)}
-#star-daily-collection .sc-comparison strong{font-family:"Space Grotesk",sans-serif;font-size:21px;line-height:26px;letter-spacing:-.03em;font-weight:500;font-variant-numeric:tabular-nums}
-#star-daily-collection .sc-discrepancy{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:5px 12px;margin-top:9px;padding:7px 0;border-top:1px solid #44382b;border-bottom:1px solid #44382b;color:#d8b27c;font-size:11px;line-height:17px}
-#star-daily-collection .sc-discrepancy strong{font-family:"Space Grotesk",sans-serif;font-size:14px;line-height:19px;font-weight:500;font-variant-numeric:tabular-nums}
+#star-daily-collection .sc-driver-money small{font-family:Manrope,sans-serif;font-size:11px;font-weight:400;color:var(--sc-muted)}
 #star-daily-collection .sc-driver-notes{display:flex;flex-wrap:wrap;gap:3px 13px;padding-top:7px;font-size:11px;line-height:17px;color:#c9aa77}
 #star-daily-collection .sc-confirmation{margin-top:7px;font-size:11px;line-height:17px;color:var(--sc-muted)}
 #star-daily-collection .sc-confirmed{display:inline-flex;gap:4px;align-items:center;color:#a5b39d!important}
@@ -2806,14 +2800,14 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
   #star-daily-collection .sc-district-name>strong,#star-daily-collection .sc-district-name h2{font-size:15px;line-height:21px}
   #star-daily-collection .sc-summary-status{white-space:normal;max-width:48px;flex-wrap:wrap;justify-content:flex-start;gap:2px}
   #star-daily-collection .sc-summary-status>svg.lucide{display:none}
+  #star-daily-collection .sc-collected .sc-summary-status{white-space:nowrap;max-width:none}
+  #star-daily-collection .sc-collected .sc-summary-status>svg.lucide{display:inline}
   #star-daily-collection .sc-district-totals strong{font-size:25px;line-height:31px}
   #star-daily-collection .sc-day-money{flex-direction:column;gap:0;align-items:flex-end}
   #star-daily-collection .sc-days{padding-inline:10px}
   #star-daily-collection .sc-day-heading{gap:7px;padding-inline:10px}
   #star-daily-collection .sc-day-body{padding-inline:10px}
   #star-daily-collection .sc-driver{padding-inline:10px}
-  #star-daily-collection .sc-comparison{gap:10px}
-  #star-daily-collection .sc-comparison>div+div{padding-left:10px}
   #star-daily-collection .sc-day-heading>span:first-child>small{max-width:170px}
   #star-daily-collection .sc-district-actions{grid-template-columns:1.3fr 1fr;padding-inline:10px}
   #star-daily-collection .sc-primary{padding-inline:8px;font-size:11px}
@@ -22833,8 +22827,10 @@ let CR = null, CR_OPEN = new Set(), CR_BUSY = false, CR_DAY = '';
 // Второй шаг — распределение выручки (crDist ниже): открыт ли, какой день
 // правят, куда вела стрелка назад до него.
 let CRD = {open: false, edit: null, busy: false, back: null};
-// Открыть сразу второй этап (карточка на «Финансах»): 2 — после загрузки сбора
-// перейти к распределению, если сбор закончен.
+// Открыть сразу второй этап: 2 — после загрузки сбора перейти к распределению
+// (возврат из истории распределения и из «Распределения» дня). Плитка на
+// «Финансах» всегда открывает этап «Сбор» (владелец, 2 дек 2026: «не важно,
+// есть ли что-то к распределению или нет, всегда открывай со сбора»).
 let CR_GO = 0;
 // Положение ленты этапа «Распределение» на время «Кассы дня»: назад из кассы —
 // тот же список на том же месте (пакет AMBAR-REVENUE-DISTRIBUTION, 27 ноя 2026).
@@ -23187,15 +23183,28 @@ function sdcDistrict(x){
       <div class="sc-summary-money">${идёт ? '<strong>—</strong>' : '<strong>0</strong><span>AED</span>'}</div></div></article>`;
   const open = SDC.open.has(x.id);
   const carry = x.carry || [], взятые = x.taken || [];
+  // Выручка района получена целиком (владелец, 2 дек 2026: «если выручка собрана
+  // была вся на районе, пишем прочерк, а внизу, зелёным текстом выручку собрал;
+  // если сумма собрана, значит и писать её уже не должно; после того как выручку
+  // собрал, эту карточку раскрыть уже будет нельзя, а вернуть эту выручку можно
+  // будет только через историю»): карточка без раскрытия и без сумм — прочерк и
+  // «Выручку собрал»; отметку снимают в «Истории сбора» («Вернуть»). Сюда же
+  // перенос, забранный по дням при идущей смене (got). Забрали только за сегодня,
+  // а перенос остался (solo_today с carry) — район не закрыт, карточка обычная.
+  if(x.done && (!x.solo_today || !carry.length)){
+    SDC.open.delete(x.id);              // вернули из истории — карточка свёрнутой, как остальные
+    const sub = [team, смена].filter(Boolean).join(' · ');
+    return `<article class="sc-district sc-compact sc-collected" id="sdc-${id}" aria-label="${code}, ${name}, выручку собрал">
+    <div class="sc-district-heading"><span class="sc-code">${code}</span>
+      <div class="sc-district-name"><h2>${name}</h2>${sub ? `<span>${escS(sub)}</span>` : ''}</div>
+      <span class="sc-summary-stack"><span class="sc-closed-money">—</span><span class="sc-summary-status sc-confirmed">${luc('check')}Выручку собрал</span></span></div></article>`;
+  }
   // Две суммы, которые старший забирает: выручка (наличные минус чай и
   // расход водителя) и чай — порознь, потому что и берутся порознь. Доплат
   // водителю нет: ушёл в минус — так и пишем, с минусом. Вместе с тем, что
   // не получили в прошлые дни, — столько старший и забирает.
-  // Получен при идущей смене (got) — в заголовке то, что забрали: перенос по
-  // дням; «к сбору» у такого района ноль, но карточка «получил» показывает
-  // сумму, как и обычная.
-  const net = x.got ? взятые.reduce((a, c) => a + (c.net || 0), 0) : x.net_all != null ? x.net_all : x.net;
-  const tips = x.got ? взятые.reduce((a, c) => a + (c.tips || 0), 0) : x.tips_all != null ? x.tips_all : x.tips;
+  const net = x.net_all != null ? x.net_all : x.net;
+  const tips = x.tips_all != null ? x.tips_all : x.tips;
   const сегодня = !идёт && !!(x.cash || x.spend || x.tips);
   const дней = carry.length + (сегодня ? 1 : 0);
   // «за 2 дня»; один день, и тот прошлый, — по имени: «за 19 сентября».
@@ -23210,11 +23219,6 @@ function sdcDistrict(x){
   // Идущая смена: её расходы ещё не её итог — перенос они не держат.
   const ждут = +x.spend_pending > 0 && !x.done && !идёт;
   const pendN = идёт ? 0 : (x.items || []).filter(e => e.status === 'pending' && e.pay !== 'card' && !e.nocash).length;
-  // «Получил» целиком уже нажали — всё, что ниже, в кассе: дни без кнопок,
-  // чтобы поверх общей отметки не легла отметка на один день. При идущей
-  // смене «получил» — это перенос, забранный по дням (got): у каждого дня
-  // своя кнопка «Вернуть», общей отметки нет.
-  const всёЗабрал = !!x.done && !x.solo_today && !x.got;
   const days = [];
   if(сегодня) days.push({day: CR.day, net: x.net, tips: x.tips, cash: x.cash, spend: x.spend, spend_card: x.spend_card,
     spend_pending: x.spend_pending, debt: x.debt, debt_n: x.debt_n, fx: x.fx || [], orders: x.orders, fact: x.fact,
@@ -23242,14 +23246,14 @@ function sdcDistrict(x){
   const перенос = carry.length && !идёт ? `<div class="sc-carryover">${luc('history')}<span>Из них <b>${
     sdcMoney(x.carry_net != null ? x.carry_net : carry.reduce((a, c) => a + c.net, 0))} AED</b> за ${
     carry.map(c => _dayName(c.day)).join(', ')}</span></div>` : '';
-  const дни = days.length ? `<div class="sc-days">${days.map(dd => sdcDay(x, dd, ждут, всёЗабрал, days.length)).join('')}</div>` : '';
+  const дни = days.length ? `<div class="sc-days">${days.map(dd => sdcDay(x, dd, ждут, days.length)).join('')}</div>` : '';
   const блок = ждут ? `<button type="button" class="sc-attention" data-existing-action="shift-expenses" onclick="crToExp()">${
     luc('circle-alert')}<span id="sdc-blk-${id}"><strong>Расход не согласован</strong><small>Получение пока недоступно</small></span>${luc('chevron-right')}</button>` : '';
   const стоп = ` aria-disabled="true" aria-describedby="sdc-blk-${id}" data-blocked`;
   // Галочка ставится и снимается одним нажатием, без вопросов: действие
   // обратимо, а спрашивать «точно?» по пять раз за ночь — приучать не читать.
   const главная = x.done
-    ? (x.got ? '' : `<button type="button" class="sc-primary sc-done" onclick="crToggle('${id}')">${luc('check')}Получил · снять отметку</button>`)
+    ? `<button type="button" class="sc-primary sc-done" onclick="crToggle('${id}')">${luc('check')}Получил · снять отметку</button>`
     : ждут
     ? `<button type="button" class="sc-primary sc-unavailable"${стоп} onclick="crNeedExp('${code}')">${luc('lock-keyhole')}Получил${заКнопка ? ' ' + заКнопка : ''}</button>`
     : `<button type="button" class="sc-primary" onclick="crToggle('${id}')">Получил${заКнопка ? ' ' + заКнопка : ''}</button>`;
@@ -23275,12 +23279,12 @@ function sdcDistrict(x){
 // 28 сен 2026: «либо забрать всё, либо именно за определённый день»; 24 окт
 // 2026: «по каждому району за каждый день — сколько реально сдали, и
 // остаток»). Один день у района — кнопки дня нет, его забирает «Получил».
-function sdcDay(x, dd, ждут, всёЗабрал, n){
+function sdcDay(x, dd, ждут, n){
   const id = escS(x.id), code = escS(x.code), day = escS(dd.day);
   const key = `${x.id}:${dd.day}`, open = SDC.days.has(key);
   const rows = dd.rows || [];
   const bad = rows.filter(r => r.mismatch || r.fix_open).length;
-  const got = dd.taken || всёЗабрал;
+  const got = dd.taken;
   const title = CR && dd.day === CR.today ? 'Сегодня' : _dayName(dd.day);
   const за = CR && dd.day === CR.today ? 'сегодня' : _dayName(dd.day);
   const diff = dd.fact != null ? dd.fact - dd.net : null;
@@ -23302,7 +23306,7 @@ function sdcDay(x, dd, ждут, всёЗабрал, n){
         dd.op === 0 ? 'сошлось' : dd.op < 0 ? `остаток ${fmt(-dd.op)} AED` : `+${fmt(dd.op)} AED`}</div>`
     : `<div class="sc-difference" ${dif} hidden></div>`;
   let кнопка = '';
-  if(!всёЗабрал && (n >= 2 || dd.taken)){
+  if(n >= 2 || dd.taken){
     if(ждут) кнопка = `<button type="button" class="sc-day-receive" aria-disabled="true" aria-describedby="sdc-blk-${id}" data-blocked onclick="crNeedExp('${code}')">${luc('lock-keyhole')}Забрать за ${за}</button>`;
     else if(dd.taken) кнопка = `<button type="button" class="sc-day-receive sc-taken" onclick="crTakeDay('${id}', '${day}', false)">${luc('check')}Вернуть за ${за}</button>`;
     else кнопка = `<button type="button" class="sc-day-receive" onclick="crTakeDay('${id}', '${day}', true)">Забрать за ${за}</button>`;
@@ -23321,10 +23325,10 @@ function sdcDay(x, dd, ждут, всёЗабрал, n){
 // ── Водители дня ───────────────────────────────────────────────────────────
 // Владелец, 30 окт 2026: «раскрыть и посмотреть, какой водитель сколько сдал
 // по факту; нажать — страница водителя за день». Водитель — своя подложка,
-// нажимается целиком (crDriver). Главная сумма — «Сдал»: после закрытия
-// смены он уже сдал по своему отчёту, сверял или нет; смена ещё открыта —
-// «К сдаче». «Насчитал» (его сверка) и «По факту» (подтвердил оператор) —
-// отдельные числа, с расхождением строкой.
+// нажимается целиком (crDriver). Сумма одна — «Сдал»: после закрытия смены
+// он уже сдал по своему отчёту, сверял или нет; смена ещё открыта — «К сдаче».
+// Его сверка («Насчитал») и «По факту» оператора — на странице водителя
+// (владелец, 2 дек 2026: «сдал насчитал убирай, теперь будет просто сдал»).
 function sdcDrivers(x, dd, rows, bad){
   const id = escS(x.id), day = escS(dd.day);
   const key = `${x.id}:${dd.day}`, open = CR_DRV_OPEN.has(key);
@@ -23349,12 +23353,7 @@ function sdcDriver(r, day){
   else статус = `<span>${r.started ? 'Считает' : 'Не сверял'}</span>`;
   const заказы = r.orders == null ? '' : `<span>${r.orders} ${pluralize(r.orders, 'заказ', 'заказа', 'заказов')}</span>`;
   const neg = r.cash_app < 0 ? 'sc-negative' : '';
-  let деньги;
-  if(факт || счёт){
-    деньги = `<div class="sc-comparison"><div><span>${подпись}</span>${sdcAed(r.cash_app, neg)}</div><div><span>${
-      факт ? 'По факту' : 'Насчитал'}</span>${sdcAed(факт ? r.op_fact : r.cash)}</div></div>`;
-    if(d) деньги += `<div class="sc-discrepancy"><span>Расхождение</span><strong>${d > 0 ? '+' : '−'}${fmt(Math.abs(d))} AED</strong></div>`;
-  } else деньги = `<div class="sc-driver-money"><span>${подпись}</span>${sdcAed(r.cash_app, neg)}</div>`;
+  const деньги = `<div class="sc-driver-money"><span>${подпись}</span>${sdcAed(r.cash_app, neg)}</div>`;
   const notes = [r.fix_open ? `<span>${r.fix_open} ${pluralize(r.fix_open, 'правка', 'правки', 'правок')} без ответа</span>` : '',
     r.exp_pending ? `<span>${r.exp_pending} ${pluralize(r.exp_pending, 'расход ждёт', 'расхода ждут', 'расходов ждут')}</span>` : ''].filter(Boolean).join('');
   const подтв = факт ? `<div class="sc-confirmation">Подтвердил${r.op_fact_by ? ' · ' + escS(r.op_fact_by) : ''}${
@@ -24828,13 +24827,16 @@ function fbCrcState(){
 // состояние (до учёта / получать нечего / ждёт сбора / ждут · N дней /
 // согласовано) — только в доступном названии кнопки, на плитке из слов одно
 // «Не удалось загрузить». Точка — пока день не согласован. Тап ведёт на
-// страницу обоих шагов: пока ждём районы — на сбор, иначе — на распределение
-// (CR_GO = 2); сам тап ничего не получает и не согласует.
+// страницу обоих шагов, всегда на этап «Сбор» (владелец, 2 дек 2026); сам тап
+// ничего не получает и не согласует.
 function fhCollectionTile(){
   const st = fbCrcState(), today = _dayIsoFor(0);
   const ctx = st && st.c.day !== today ? fbDayT(st.c.day) : 'сегодня';
   const none = '<strong class="fh-none">—</strong>', skel = '<strong class="is-skel" style="min-width:22px">0</strong>';
-  let cap = '', word = '', dot = false, agreed = false, go = 'fbOpenCash()', left = none, right = none, dd = null, dt = null;
+  // Нажатие всегда ведёт на этап «Сбор» (владелец, 2 дек 2026: «не важно, есть
+  // ли что-то к распределению или нет, всегда открывай со сбора»); на
+  // «Распределение» старший переключается сам.
+  let cap = '', word = '', dot = false, agreed = false, left = none, right = none, dd = null, dt = null;
   if(!st){
     if(FB_CR_ERR) cap = 'Не удалось загрузить'; else left = right = skel;
   } else {
@@ -24848,26 +24850,20 @@ function fhCollectionTile(){
     if(c.before){ word = 'до учёта'; }
     else if(!need){ word = 'получать нечего'; }
     else if(wait.length){ word = 'ждёт сбора'; dot = true; }
-    else if(!known){ dot = true; go = 'fbOpenDist()'; }                       // книги дней ещё грузятся
+    else if(!known){ dot = true; }                                             // книги дней ещё грузятся
     else if(!real.length){ if(waiting.length){ word = 'ждёт сбора'; dot = true; } else word = 'распределять нечего'; }
-    else if(st.done){ word = 'согласовано'; agreed = true; go = 'fbOpenDist()'; }
-    else if(pend.length === 1){ word = 'ждёт распределения'; dot = true; go = 'fbOpenDist()'; }
-    else { const n = pend.length || waiting.length; word = `ждут · ${n} ${pluralize(n, 'день', 'дня', 'дней')}`; dot = true; if(pend.length) go = 'fbOpenDist()'; }
+    else if(st.done){ word = 'согласовано'; agreed = true; }
+    else if(pend.length === 1){ word = 'ждёт распределения'; dot = true; }
+    else { const n = pend.length || waiting.length; word = `ждут · ${n} ${pluralize(n, 'день', 'дня', 'дней')}`; dot = true; }
   }
   const later = st ? st.ds.filter(x => !x.empty && x.later && !x.done).length : 0;
   const lbl = `Сбор и распределение выручки: ${ctx}${st ? `, получено от ${st.c.done || 0} из ${st.c.need || 0} районов` : ''}${
     dt !== null ? `, в сейфе ${dd} из ${dt} ${pluralize(dt, 'дня', 'дней', 'дней')}` : ''}${later ? `, ${later} завтра` : ''}${cap || word ? `, ${cap || word}` : ''}`;
-  return `<button type="button" class="fh-tile" data-tile="collection"${agreed ? ' data-agreed="true"' : ''} onclick="${go}" aria-label="${escS(lbl)}">
+  return `<button type="button" class="fh-tile" data-tile="collection"${agreed ? ' data-agreed="true"' : ''} onclick="fbOpenCash()" aria-label="${escS(lbl)}">
     <span class="fh-tile-head"><span class="fh-icon">${luc('hand-coins')}</span><span class="fh-tile-title">Сбор/распределение</span><span class="fh-dot" aria-hidden="true"${dot ? '' : ' hidden'}></span></span>
     <span class="fh-tile-metric fh-rest"><span class="fh-left"><small>осталось</small>${left}</span><span class="fh-left"><small>осталось</small>${right}</span>${cap ? `<span class="fh-caption dn" data-caption="collection">${escS(cap)}</span>` : ''}</span>
     ${luc('chevron-right', 'fh-tile-arrow')}
   </button>`;
-}
-// Сразу на второй этап: страница сбора открывается и, если сбор закончен,
-// переходит к распределению (под замком — остаётся на сборе).
-function fbOpenDist(){
-  CR_GO = 2;
-  fbOpenCash();
 }
 function fbOpenCash(){
   CR_DAY = _dayIsoFor(0);

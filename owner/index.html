@@ -2614,9 +2614,19 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-steps strong{font-size:13px;line-height:19px;font-weight:600;overflow-wrap:break-word}
 #star-daily-collection .sc-steps small{display:flex;align-items:center;gap:4px;font-size:11px;line-height:16px;color:var(--sc-muted)}
 #star-daily-collection .sc-steps small>svg.lucide{width:11px!important;height:11px!important}
-#star-daily-collection .sc-scroll{flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#4a3d57 transparent}
-#star-daily-collection .sc-districts{display:flex;flex-direction:column;gap:10px;padding:16px 12px 0}
-#star-daily-collection #sc-collection{padding-bottom:16px}
+#star-daily-collection .sc-scroll{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#4a3d57 transparent}
+#star-daily-collection .sc-districts{display:flex;flex-direction:column;flex:1 0 auto;gap:10px;padding:16px 12px 0}
+/* Районы во весь экран и одного размера (владелец, 2 дек 2026: «растяни на весь экран
+   районы и сделай их одного размера»): лента и этап «Сбор» — колонки, список районов
+   занимает всё до «Заберу всё завтра» и «Ещё ждём», карточки делят его поровну
+   (раскрытая — по содержимому, остальные делят остаток). Свёрнутая карточка —
+   одной высоты у всех, с чаевыми и без, компактная тоже: шапка не ниже 86 (три
+   строки) и растёт вместе с карточкой, строка в ней по центру; у раскрытой шапка
+   прежняя, 76. Подпись, перенесённая на вторую строку, не делает одну карточку
+   выше остальных: основание свёрнутых — рост самой высокой из них (--sc-card,
+   замер sdcEven по содержимому: на время замера карточки без роста от доли). */
+#star-daily-collection #sc-collection{display:flex;flex-direction:column;flex:1 0 auto;padding-bottom:16px}
+#star-daily-collection #sc-distribution{flex:none}
 /* «Заберу всё завтра» — широкая кнопка внизу списка районов, в языке их кнопок (владелец, 27 ноя 2026:
    блок сверху со счётчиком, полосой и ссылкой «Всё завтра» «выглядит инородно и дёшево — придумай
    просто внизу кнопку, заберу всё завтра»); пока у района ждут решения расходы — заперта, с замком. */
@@ -2624,9 +2634,12 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-later-all[aria-disabled="true"]{border-color:#3a3140;color:#8d819b}
 #star-daily-collection .sc-later-all>svg.lucide{width:14px!important;height:14px!important}
 #star-daily-collection .sc-before{margin:18px 12px 0;text-align:center;font-size:12px;line-height:18px;color:var(--sc-muted)}
-#star-daily-collection .sc-district{min-width:0;border:1px solid #342b3e;border-radius:17px;background:var(--sc-surface)}
-#star-daily-collection .sc-district[open]{border-color:#534336;background:linear-gradient(145deg,#1b1623,#12101b 70%)}
-#star-daily-collection .sc-district-heading{display:grid;grid-template-columns:34px minmax(0,1fr) auto 14px;align-items:center;gap:9px;min-width:0;min-height:76px;padding:13px 12px}
+#star-daily-collection .sc-district{display:flex;flex-direction:column;flex:1 0 var(--sc-card,0px);min-width:0;border:1px solid #342b3e;border-radius:17px;background:var(--sc-surface)}
+#star-daily-collection .sc-district[open]{flex:0 0 auto;border-color:#534336;background:linear-gradient(145deg,#1b1623,#12101b 70%)}
+#star-daily-collection .sc-districts.sc-measure>.sc-district{flex:0 0 auto}
+#star-daily-collection .sc-district:not([open])>.sc-district-heading{flex:1 1 auto}
+#star-daily-collection .sc-district-heading{display:grid;grid-template-columns:34px minmax(0,1fr) auto 14px;align-items:center;gap:9px;min-width:0;min-height:86px;padding:13px 12px}
+#star-daily-collection .sc-district[open]>.sc-district-heading{min-height:76px}
 #star-daily-collection .sc-code{display:grid;place-items:center;width:34px;height:36px;border:1px solid #443647;border-radius:11px;background:#241d2c;color:#d4bf94;font-family:"Space Grotesk",sans-serif;font-size:14px;font-weight:500}
 #star-daily-collection .sc-district-name{display:flex;flex-direction:column;gap:3px;min-width:0}
 #star-daily-collection .sc-district-name>strong,#star-daily-collection .sc-district-name h2{font-size:16px;line-height:22px;font-weight:700;letter-spacing:-.025em;overflow-wrap:break-word}
@@ -2640,7 +2653,7 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-summary-money{display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:0}
 #star-daily-collection .sc-summary-money strong{font-family:"Space Grotesk",sans-serif;font-size:19px;line-height:23px;font-weight:500;font-variant-numeric:tabular-nums}
 #star-daily-collection .sc-summary-money>span{font-size:11px;line-height:15px;color:var(--sc-muted)}
-#star-daily-collection .sc-compact .sc-district-heading{grid-template-columns:34px minmax(0,1fr) auto;min-height:65px;padding-block:10px}
+#star-daily-collection .sc-compact .sc-district-heading{grid-template-columns:34px minmax(0,1fr) auto}
 #star-daily-collection .sc-compact{background:#100d17;border-color:#2b2434}
 #star-daily-collection .sc-compact .sc-summary-money{color:#8f829e}
 #star-daily-collection svg.lucide.sc-disclosure{width:14px!important;height:14px!important;color:#9e90ae;transition:transform .16s ease}
@@ -2733,12 +2746,6 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-waiting>summary>svg:first-child{width:14px!important;height:14px!important}
 #star-daily-collection .sc-waiting>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:6px 0;font-size:11px;line-height:17px}
 #star-daily-collection .sc-waiting strong{font-weight:500;color:#c3b8d0}
-#star-daily-collection .sc-footer{flex:none;padding:11px 13px 13px;border-top:1px solid #3a3044;background:#15101c}
-#star-daily-collection .sc-footer>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:9px}
-#star-daily-collection .sc-footer>div>span{font-size:11px;line-height:17px;color:var(--sc-muted)}
-#star-daily-collection .sc-footer>div>strong{font-family:"Space Grotesk",sans-serif;font-size:21px;line-height:26px;font-weight:500;letter-spacing:-.03em;color:#d6c39c;font-variant-numeric:tabular-nums}
-#star-daily-collection .sc-footer small{font-family:Manrope,sans-serif;font-size:11px;color:var(--sc-muted);font-weight:400}
-#star-daily-collection .sc-distribute{width:100%;min-height:48px;background:#2c2331;border-color:#514258;color:#b9a8c5;font-size:13px;font-weight:600}
 #star-daily-collection .sc-toast{position:absolute;left:13px;right:13px;bottom:118px;z-index:4;padding:12px 14px;border:1px solid #786045;border-radius:12px;background:#30241c;color:#edd6b3;box-shadow:0 8px 25px #00000070;font-size:12px;line-height:18px}
 /* ── Этап «Распределение»: сводка «К распределению» неподвижно под вкладками (пакет ChatGPT
    AMBAR-REVENUE-DISTRIBUTION, владелец, 27 ноя 2026). distribution-visual.css и
@@ -2794,7 +2801,6 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
   #star-daily-collection .sc-day-heading>span:first-child>small{max-width:170px}
   #star-daily-collection .sc-district-actions{grid-template-columns:1.3fr 1fr;padding-inline:10px}
   #star-daily-collection .sc-primary{padding-inline:8px;font-size:11px}
-  #star-daily-collection .sc-distribute{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){#star-daily-collection .sc-disclosure{transition:none}}
 /* Load AFTER collection-visual.css. Host must provide its available content height. */
@@ -2820,18 +2826,20 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
   border: 0;
   border-radius: 0;
 }
-#star-daily-collection .sc-footer {
-  padding-bottom: calc(13px + var(--sc-safe-bottom, 0px));
-}
-/* Оболочка раздела: шапка, рейка и подвал спрятаны — у страницы свои;
-   середина без отступов и без своей прокрутки — прокручивается .sc-scroll. */
+/* Оболочка раздела: шапка, рейка и подвал раздела спрятаны — шапка у страницы своя;
+   середина без отступов и без своей прокрутки — прокручивается .sc-scroll. Полоса
+   вкладок приложения остаётся снизу, как у остальных разделов (bar-on; владелец,
+   2 дек 2026: «убирай эту шторку, вместо неё давай нав бар как у нас везде»):
+   отступ под неё — не у середины раздела (правило bar-on для #accMid перекрыто),
+   а внутри ленты, чтобы список уходил под полосу, а районы заполняли экран ровно
+   до неё. */
 #accOv.sdc .stk-top,#accOv.sdc #accRail,#accOv.sdc .stk-foot{display:none}
-#accOv.sdc .stk-mid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
-#accOv.sdc #star-daily-collection{--sc-safe-bottom:var(--safe-bottom);flex:1 1 auto;min-height:0}
+#accOv.sdc.show #accMid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
+#accOv.sdc #star-daily-collection{flex:1 1 auto;min-height:0}
 #accOv.sdc .sc-header{padding-top:calc(13px + var(--safe-top))}
-/* Клавиатура (vendor/ambar-kb.js): подвал прячется, снизу воздух — поле
+#accOv.sdc .sc-scroll{padding-bottom:var(--tbh,80px)}
+/* Клавиатура (vendor/ambar-kb.js): полоса вкладок прячется, снизу воздух — поле
    докручивается в центр экрана. */
-html.kb #accOv.sdc .sc-footer{display:none}
 html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
 /* ── «Касса дня» в новом виде (22–23 ноя 2026, пакет AMBAR-CASH-DAY, финальный визуал
    23 ноя). Корень #ambar-cash-day; cash-day-visual.css и cash-day-integration.css из
@@ -3565,7 +3573,6 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #star-daily-collection .sc-secondary>svg.lucide{display:inline-block;width:12px!important;height:12px!important;vertical-align:-2px;margin-right:4px}
 #star-daily-collection .sc-district-actions.sc-one{grid-template-columns:minmax(0,1fr)}
 #star-daily-collection .sc-day-receive.sc-taken{color:#a5b39d}
-#star-daily-collection .sc-distribute.sc-ready{border-color:#cfb17a;background:#dfc087;color:#251e27}
 #star-daily-collection .sc-step-number>svg.lucide{width:12px!important;height:12px!important}
 #star-daily-collection .sc-expense-body>div.sc-rejected>strong{text-decoration:line-through;color:var(--sc-muted)}
 #star-daily-collection .sc-expense-body>div.sc-aside>strong{color:var(--sc-muted)}
@@ -22216,8 +22223,10 @@ function cklBar(){
 // порекомендовал»). Класс bar-on на слое раздела (#accOv, склад #stkOv,
 // страница «Анализ») стоит, пока у экрана пустой подвал (#accFoot / #stkFoot)
 // и нет камеры; хаб закупки (раздел order: свои оболочки во всю высоту с
-// полосой внизу), сбор выручки (оболочка sdc) и отчёт ДДС за день (cfd) — со
-// своей полосой внизу содержимого — без него, чек-лист ведёт cklSkin. Подвал
+// полосой внизу), отчёт ДДС за день (cfd) и «Распределение» (cdy) — со своей
+// полосой внизу содержимого — без него, чек-лист ведёт cklSkin. Сбор выручки
+// (оболочка sdc) — с полосой: своего подвала у него нет с 2 дек 2026, отступ
+// под полосу даёт лента страницы. Подвал
 // и камера появляются после загрузки раздела и на глубине (страница поставки,
 // отчёт ревизии, сканер) — поэтому наблюдатель на слоях: подвал встал —
 // полоса ушла под раздел, вернулись к списку — снова снизу.
@@ -22233,7 +22242,7 @@ function barSync(){
   if(!acc || !stk) return;
   acc.classList.toggle('bar-on', acc.classList.contains('show') && !!ACC_VIEW
     && ACC_VIEW !== 'order' && ACC_VIEW !== 'checklist'
-    && !acc.classList.contains('sdc') && !acc.classList.contains('cfd') && !acc.classList.contains('cdy')
+    && !acc.classList.contains('cfd') && !acc.classList.contains('cdy')
     && _footEmpty('accFoot') && !_camIn(acc));
   stk.classList.toggle('bar-on', stk.classList.contains('show')
     && !BAR_SKIP_STK.has(STK.view || '') && _footEmpty('stkFoot') && !_camIn(stk));
@@ -22853,7 +22862,9 @@ let CR_POS = 0;
 // Утверждённый визуал страницы (владелец, 30 окт 2026: макет ChatGPT
 // «STAR-DAILY-COLLECTION», перенос точь-в-точь, логика прежняя). Страница
 // живёт в своей оболочке #star-daily-collection: шапка, два этапа, один
-// скролл, подвал; шапка и подвал раздела (#accOv.sdc) на это время спрятаны.
+// скролл; шапка и подвал раздела (#accOv.sdc) на это время спрятаны, полоса
+// вкладок приложения — снизу, как везде (bar-on; своего подвала у страницы
+// нет с 2 дек 2026, в «Распределение» ведёт только вкладка этапа).
 // Что раскрыто — живёт между перерисовками и возвратами с других страниц:
 // районы, дни, расчёт — здесь; складка расходов — CR_OPEN, водители —
 // CR_DRV_OPEN. Корень создаётся один раз на заход, перерисовываются только
@@ -22964,7 +22975,6 @@ function sdcShell(){
       <section id="sc-collection" role="tabpanel" aria-labelledby="sc-tab-collection"></section>
       <section id="sc-distribution" role="tabpanel" aria-labelledby="sc-tab-distribution" hidden></section>
     </main>
-    <footer class="sc-footer" id="sdcFoot" hidden></footer>
   </div></div></div>`;
 }
 function sdcMount(){
@@ -22994,8 +23004,24 @@ function sdcToggled(e){
   const set = {d: SDC.open, day: SDC.days, drv: CR_DRV_OPEN, calc: SDC.calc, exp: CR_OPEN}[kind];
   if(!set) return;
   if(el.open) set.add(key); else set.delete(key);
+  if(kind === 'd') sdcEven();           // свернулась карточка, которой не было в замере, — замер заново
 }
-// Этап: один из двух разделов виден, второй скрыт; подвал — только у сбора.
+// Районы одного размера (владелец, 2 дек 2026): свёрнутые карточки — ростом с самую
+// высокую из них, чтобы подпись в две строки не делала одну карточку выше остальных.
+// Меряется по содержимому (класс sc-measure на время замера снимает рост от доли
+// экрана), итог — основание flex-basis через переменную на списке; при свободном
+// месте карточки поверх него по-прежнему делят экран поровну. Зовут перерисовка,
+// сворачивание карточки, догрузка шрифтов и смена размера окна.
+function sdcEven(){
+  const list = document.querySelector('#sc-collection .sc-districts'); if(!list) return;
+  list.classList.add('sc-measure'); list.style.removeProperty('--sc-card');
+  let h = 0;
+  list.querySelectorAll('.sc-district:not([open])').forEach(c => { h = Math.max(h, c.getBoundingClientRect().height); });
+  list.classList.remove('sc-measure');
+  if(h) list.style.setProperty('--sc-card', Math.ceil(h) + 'px');
+}
+window.addEventListener('resize', () => sdcEven());
+// Этап: один из двух разделов виден, второй скрыт; сводка — только у распределения.
 function sdcStage(n){
   const c = document.getElementById('sc-collection'), p = document.getElementById('sc-distribution'),
         s = document.getElementById('sdcScroll'), dk = document.getElementById('sdcDock');
@@ -23051,7 +23077,8 @@ function crRender(){
   const col = document.getElementById('sc-collection');
   if(col) col.innerHTML = `<div class="sc-districts">${list.map(sdcDistrict).join('')}</div>` + sdcLaterAll(d) + sdcWaiting();
   sdcStage(CRD.open ? 2 : 1);
-  crFoot();
+  sdcEven();
+  if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if(ACC_VIEW === 'cashround') sdcEven(); }).catch(() => {});
   crDistPrefetch();
   // Строка «Сбор выручки» на «Финансах» — те же числа сразу, а не при
   // следующем заходе: отметили район «получил» — там тоже на один больше.
@@ -23706,39 +23733,7 @@ function crItem(e){
   </div>`;
 }
 
-// Подвал этапа «Сбор»: одна строка — что за сумма (предварительный расчёт,
-// пока сбор не закончен; к распределению — когда есть готовые дни;
-// распределено) — и кнопка. Под замком кнопка нажимается и объясняет, кого
-// ждём (crStage). Шаг 2 — по готовым дням: сдали за день со всех районов —
-// он распределяется, даже если сегодняшний ещё собирают.
-function sdcSum(){
-  const st = crDistState(), d = CR || {};
-  if(st.locked) return {label: 'Предварительный расчёт', sum: d.net_total || 0, state: 'locked'};
-  if(!st.known) return {label: 'Выручка дня', sum: null, state: 'loading'};
-  if(st.pend.length) return {label: 'К распределению', sum: st.sum, state: 'ready'};
-  if(st.any) return {label: 'Распределено', sum: st.ready.map(crDistBook).reduce((a, b) => a + (b && b.base > 0 ? b.base : 0), 0), state: 'done'};
-  return {label: 'Распределять нечего', sum: 0, state: 'none'};
-}
-function sdcSumLine(l){
-  return `<div><span>${l.label}</span><strong>${l.sum == null ? '—' : `${sdcMoney(l.sum)} <small>AED</small>`}</strong></div>`;
-}
-function crFoot(){
-  const f = document.getElementById('sdcFoot'); if(!f) return;
-  const d = CR;
-  if(!d || CRD.open || CRV.open || CRH.open){ f.hidden = true; return; }
-  const st = crDistState(), l = sdcSum();
-  if(st.locked && !(d.need > 0) && !st.waiting.length){ f.hidden = true; return; }
-  f.hidden = false;
-  const btn = l.state === 'locked'
-    ? `<button type="button" class="sc-primary sc-distribute" aria-disabled="true" data-distribution-blocked onclick="crStage(2)">${luc('lock-keyhole')}<span>Распределить выручку</span></button>`
-    : l.state === 'done'
-    ? `<button type="button" class="sc-primary sc-distribute" onclick="crDist()">${luc('check')}<span>Распределено · посмотреть</span></button>`
-    : l.state === 'none'
-    ? `<button type="button" class="sc-primary sc-distribute" aria-disabled="true" onclick="crStage(2)"><span>Распределять нечего — выручки нет</span></button>`
-    : `<button type="button" class="sc-primary sc-distribute sc-ready" onclick="crDist()"><span>Распределить выручку</span></button>`;
-  f.innerHTML = sdcSumLine(l) + btn;
-}
-// Состояние второго этапа — одно на подвал и переключатель этапов.
+// Состояние второго этапа — одно на переключатель этапов и сводку «К распределению».
 function crDistState(){
   const wait = crWait();
   const all = crDistDays();
@@ -23898,7 +23893,7 @@ function crDistNorm(day){ return (((fbBook(day.slice(0, 7)) || {}).budget) || {}
 function crDistPrefetch(){
   [...new Set(crDistDays().map(d => d.slice(0, 7)))].forEach(m => {
     if(fbBook(m) && !fbStale(m)) return;
-    fbLoad(m).then(() => { if(ACC_VIEW === 'cashround' && !CRD.open){ crFoot(); crStepsPaint(); } }).catch(() => {});
+    fbLoad(m).then(() => { if(ACC_VIEW === 'cashround' && !CRD.open) crStepsPaint(); }).catch(() => {});
   });
 }
 
@@ -23913,7 +23908,6 @@ async function crDist(){
   const p = document.getElementById('sc-distribution');
   if(p) p.innerHTML = '<div class="sf-days-host"><div class="rd-message" role="status">Загрузка…</div></div>';
   sdcStage(2);
-  crFoot();
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
   const months = [...new Set(crDistDays().map(d => d.slice(0, 7)))];
   try{ await Promise.all(months.map(m => (fbBook(m) && !fbStale(m)) ? null : fbLoad(m))); }
@@ -23929,7 +23923,7 @@ async function crDist(){
 function crBookDrop(){
   for(const m of new Set(crDistDays().map(d => d.slice(0, 7)))){
     FB.at[m] = 0;
-    fbLoad(m).then(() => { if(ACC_VIEW !== 'cashround') return; if(CRD.open) crDistRender(); else { crFoot(); crStepsPaint(); } }).catch(() => {});
+    fbLoad(m).then(() => { if(ACC_VIEW !== 'cashround') return; if(CRD.open) crDistRender(); else crStepsPaint(); }).catch(() => {});
   }
 }
 // Назад — к сбору того же дня; дальше «назад» ведёт туда, откуда пришли в сбор.
@@ -23937,7 +23931,7 @@ function crDistBack(){
   ACC_BACK = CRD.back || null;
   CRD = {open: false, edit: null, busy: false, back: null};
   CR_DAY = CR ? CR.day : '';
-  sdcStage(1); crStepsPaint(); crFoot();
+  sdcStage(1); crStepsPaint();
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
   accCashRound();
 }

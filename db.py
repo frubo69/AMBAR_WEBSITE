@@ -88,6 +88,9 @@ async def connect():
         # Журнал сбора выручки (owner_routes.cash_receive): история читается
         # назад по времени.
         await _db.cash_events.create_index([("at", -1)])
+        # Журнал распределения (finance_routes.handle_day_ok / handle_day_set):
+        # история на «Выручке» читает его назад по времени вместе со сбором.
+        await _db.dist_events.create_index([("at", -1)])
         # Реестр переписки owner-бота: свипер ходит по дате, тревога — по чату.
         await _db.owner_msgs.create_index("at")
         await _db.owner_msgs.create_index("chat_id")
@@ -3072,6 +3075,29 @@ async def cash_events_since(at_iso: str) -> list:
     return await db.cash_events.find({"at": {"$gte": at_iso}}, {"_id": 1, "kind": 1, "district": 1, "page": 1,
                                                                  "days": 1, "mode": 1, "by": 1, "at": 1}
                                      ).sort("at", -1).to_list(length=2000)
+
+
+# ── Журнал распределения (finance_routes.handle_day_ok / handle_day_set,
+# owner_routes.cash_history) ─────────────────────────────────────────────────
+# Запись — одно нажатие: {kind: ok|set, day, at, by (имя, не id), …}. ok —
+# «Подтвердить распределение»: aside, collected, collected_cr, np_plus, base —
+# раскладка и выручка дня на момент подтверждения, again — день уже был
+# подтверждён; set — правка поля уже подтверждённого дня: field, value, was.
+# Черновик неподтверждённого дня сюда не идёт — его запишет подтверждение.
+async def dist_event_add(doc: dict) -> None:
+    db = _db_or_none()
+    if db is None: return
+    await db.dist_events.insert_one(doc)
+
+
+async def dist_events_since(at_iso: str) -> list:
+    """Записи журнала распределения не старше at_iso, новые первыми."""
+    db = _db_or_none()
+    if db is None: return []
+    return await db.dist_events.find({"at": {"$gte": at_iso}},
+                                     {"_id": 1, "kind": 1, "day": 1, "at": 1, "by": 1, "aside": 1, "collected": 1,
+                                      "collected_cr": 1, "np_plus": 1, "base": 1, "again": 1, "field": 1,
+                                      "value": 1, "was": 1}).sort("at", -1).to_list(length=2000)
 
 
 async def zayavka_edits(day: str) -> dict:

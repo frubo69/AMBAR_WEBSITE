@@ -45,6 +45,7 @@ MAX_SPAN = 31                  # окно платежа: сколько дне�
 USD_FALLBACK = 3.67
 
 DAY_FIELDS = ('handed_fact', 'ordered_fact', 'aside', 'collected', 'collected_cr', 'extra_rp', 'pay')
+DIST_FIELDS = ('aside', 'collected', 'collected_cr')   # раскладка дня — её правки идут в журнал распределения
 PAY_WAYS = ('', 'cash', 'crypto')      # чем платили расход из РП; пусто = наличными
 # Крипту РП двигают несколько ручек; проверка «хватает ли» и запись — под одним
 # замком, иначе два запроса разом оба увидят остаток и оба его потратят.
@@ -1499,10 +1500,11 @@ async def handle_day_set(request):
         return _json(отказ, 409)
     who = _who(body)
     async with _CR_LOCK:
+        # День как он был: проверка крипты и журнал распределения (что было в поле)
+        m = ((await db.fin_days_get(day, day)).get(day) or {}) if field in DIST_FIELDS else {}
         if field == "collected_cr":
             if value is not None and value < 0:
                 return _json({"error": "bad_number"}, 400)
-            m = (await db.fin_days_get(day, day)).get(day) or {}
             # у неподтверждённого дня это черновик: в книге его ещё нет
             было = calc._n(m.get("collected_cr")) if m.get("ok") else 0.0
             отказ = await _cr_alloc_check(day, calc._n(value), было)
@@ -1517,6 +1519,11 @@ async def handle_day_set(request):
             await db.fin_day_set(day, {field: value, "by": who}, unset=src_fields or None)
     await _touch(day[:7])
     log.info(f"[fin] {day} {field} → {value!r} · {who or '—'}")
+    # Правка раскладки уже подтверждённого дня — в журнал распределения
+    # (история на «Выручке»); черновик неподтверждённого дня туда не идёт —
+    # его запишет подтверждение.
+    if field in DIST_FIELDS and m.get("ok"):
+        await _dist_log("set", day, who, field=field, value=value, was=m.get(field))
     await backdate.notify(day, who, "финансы: " + FIELD_T.get(field, field),
                           "" if value in (None, "") else (value if field == "note" else f"{value} AED"))
     return _json({"ok": True, "day": day, "field": field, "value": value,
@@ -1636,7 +1643,27 @@ async def handle_day_ok(request):
     await _touch(day[:7])
     log.info(f"[fin] {day} раскладка подтверждена: Барракуде {aside}, РП+ наличными {collected}, "
              f"криптой {cr} · {who or '—'}")
-    return _json({"ok": True, "day": day, "book": await build(day[:7])})
+    book = await build(day[:7])
+    row = next((r for r in (book.get("days") or []) if r.get("day") == day), {})
+    await _dist_log("ok", day, who, aside=calc._i(calc._n(aside)), collected=calc._i(calc._n(collected)),
+                    collected_cr=calc._i(calc._n(cr)), np_plus=row.get("np_plus"), base=row.get("base"),
+                    again=bool(m.get("ok")))
+    return _json({"ok": True, "day": day, "book": book})
+
+
+async def _dist_log(kind: str, day: str, who: str, **fields) -> None:
+    """Запись в журнал распределения db.dist_events — по ней история на
+    странице «Выручка» вместе со сбором (владелец, 2 дек 2026: «история должна
+    быть и сбора и распределения»). kind: ok — «Подтвердить распределение»
+    (раскладка и выручка дня на момент подтверждения), set — правка поля уже
+    подтверждённого дня (field, value, was). Кто — именем, как дал клиент (as);
+    id в журнал не пишется. Никогда не роняет запись в книгу: ошибка журнала —
+    предупреждение в лог."""
+    try:
+        await db.dist_event_add({"kind": kind, "day": day, "by": (who or "").strip() or "—",
+                                 "at": datetime.now(timezone.utc).isoformat(), **fields})
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[fin] журнал распределения: {kind} {day} не записан: {e}")
 
 
 async def _before_start(day: str) -> dict | None:

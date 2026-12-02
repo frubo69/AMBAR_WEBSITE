@@ -7046,6 +7046,7 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .ch-sum b.neg{color:var(--dn)} .ch-sum small{font-size:10px;color:var(--muted)}
 .ch-r.dim .ch-b em,.ch-r.dim .ch-sum b{color:var(--muted)}
 .ch-r.back .ch-sum b{color:var(--warn)}
+.ch-r.dist .ch-sum b{color:var(--gold2)}   /* распределение (2 дек 2026): выручка дня золотом, у правки — новое число */
 .ch-back{display:inline-flex;align-items:center;min-height:30px;margin-top:7px;padding:0 12px;border:1px solid rgba(201,169,110,.35);
   border-radius:9px;background:rgba(201,169,110,.08);color:var(--gold2);font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase}
 .ch-back:active{transform:scale(.98)}
@@ -22971,7 +22972,7 @@ function sdcShell(){
       <button type="button" class="sc-back" aria-label="Назад" onclick="accBack()">${luc('chevron-left')}</button>
       <div class="sc-heading"><h1>Выручка</h1><span>Сбор и распределение</span></div>
       <div class="sc-date" id="sdcDate"></div>
-      <button type="button" class="acc-act fb-hist-act" aria-label="История сбора" onclick="crHist()">${luc('history')}<span>История</span></button>
+      <button type="button" class="acc-act fb-hist-act" aria-label="История сбора и распределения" onclick="crHist()">${luc('history')}<span>История</span></button>
     </header>
     <div class="sc-steps" id="sdcSteps" role="tablist" aria-label="Этапы работы с выручкой"></div>
     <div class="rd-summary-dock" id="sdcDock" hidden>
@@ -23426,14 +23427,17 @@ function sdcItem(e){
 // решениями, чай по людям, своё, заказы строками.
 // day — день водителя (день строки разбивки: вчерашний перенос на сегодняшней
 // странице); page — день открытой страницы сбора, назад ведёт на неё.
-// ── История сбора ──────────────────────────────────────────────────────────
+// ── История сбора и распределения ──────────────────────────────────────────
 // Владелец, 4 ноя 2026: «в сборе выручки сделай историю и сделай возможность
 // возвращать выручку назад» — «Получил» дважды за три дня нажимали случайно,
 // а вернуть было негде. Страница в той же оболочке раздела, что и водитель
 // (CRH, ACC_BACK = crHistBack → сбор того же дня): каждое «Получил» и каждое
 // снятие отметки за 30 дней, новые сверху, по дням; у нажатия, которое ещё
 // держит отметки, — «Вернуть»: снимает их, и дни снова едут переносом на
-// текущую страницу сбора.
+// текущую страницу сбора. С 2 дек 2026 в той же ленте и распределение
+// (владелец: «история должна быть и сбора и распределения»): каждое
+// «Подтвердить распределение» с раскладкой дня и каждая правка раскладки уже
+// подтверждённого дня (r.dist с сервера, crHistDistRow).
 let CRH = {open: false, data: null, back: null, page: '', busy: false, sel: []};
 async function crHist(){
   const page = CRH.open ? CRH.page : (CR ? CR.day : accDay());
@@ -23441,8 +23445,8 @@ async function crHist(){
          sel: CRH.open ? (CRH.sel || []) : []};
   ACC_BACK = crHistBack;
   document.getElementById('accOv').classList.remove('sdc');   // история — в шапке раздела
-  _setText('accTitle', 'История сбора');
-  _setText('accSub', 'за 30 дней');
+  _setText('accTitle', 'История');
+  _setText('accSub', 'сбор и распределение · за 30 дней');
   document.getElementById('accAct').innerHTML = '';
   document.getElementById('accFoot').innerHTML = '';
   const mid = document.getElementById('accMid');
@@ -23480,11 +23484,14 @@ function crHistDays(days){
 function crHistRender(){
   const mid = document.getElementById('accMid'), r = CRH.data;
   if(!mid || !CRH.open || !r) return;
-  const all = r.events || [], sel = CRH.sel || [];
-  const ev = sel.length ? all.filter(e => sel.includes(e.district)) : all;
+  const all = r.events || [], sel = CRH.sel || [], dist = (r.dist || []).map(e => ({...e, dist: true}));
+  // Распределение — в общей ленте со сбором по времени; района у него нет,
+  // при фильтре по районам его строк нет.
+  const ev = sel.length ? all.filter(e => sel.includes(e.district))
+    : [...all, ...dist].sort((a, b) => (_tsMs(b.at) || 0) - (_tsMs(a.at) || 0));
   const chips = crHistChips(all);
   const выбраны = crHistDistricts(all).filter(d => sel.includes(d.id)).map(d => d.code).join(', ');
-  _setText('accSub', выбраны ? `за 30 дней · ${выбраны}` : 'за 30 дней');
+  _setText('accSub', выбраны ? `сбор · за 30 дней · ${выбраны}` : 'сбор и распределение · за 30 дней');
   if(!ev.length){
     mid.innerHTML = chips + `<div class="sc"><div class="fb-none">${
       выбраны ? `За 30 дней по ${escS(выбраны)} нажатий не было` : 'За 30 дней нажатий не было'}</div></div>`;
@@ -23499,7 +23506,7 @@ function crHistRender(){
   });
   mid.innerHTML = chips + days.map(g => `<div class="sc">
     <div class="sc-cap"><span>${escS(g.day === сегодня ? 'Сегодня' : _dayName(g.day))}</span><i>${g.rows.length} ${pluralize(g.rows.length, 'нажатие', 'нажатия', 'нажатий')}</i></div>
-    <div class="ch-list">${g.rows.map(crHistRow).join('')}</div></div>`).join('');
+    <div class="ch-list">${g.rows.map(e => e.dist ? crHistDistRow(e) : crHistRow(e)).join('')}</div></div>`).join('');
 }
 // Район в истории — кодом с названием, как везде: «B1 JVC» (владелец, 20 ноя
 // 2026: «пиши ещё и название района помимо просто букв b1 b2 b3»).
@@ -23545,6 +23552,27 @@ function crHistRow(e){
   return `<div class="ch-r${returned ? ' dim' : ''}${got ? '' : ' back'}"><b class="ch-t">${_hm(e.at)}</b><i class="dot ${dot}"></i>
     <span class="ch-b"><em>${escS(crHistDist(e))} · ${got ? 'Получил' : 'Вернул'}</em><u>${meta}</u>${btn}</span>
     <span class="ch-sum"><b${e.net < 0 ? ' class="neg"' : ''}>${sdcMoney(e.net)}</b><small>AED</small></span></div>`;
+}
+// Распределение в истории (владелец, 2 дек 2026: «история должна быть и
+// сбора и распределения»): «Подтвердить распределение» — золотая точка, в
+// подписи раскладка дня (Барракуда, РП+ наличными и криптой, ЧП) и кто,
+// справа выручка дня; правка поля уже подтверждённого дня — пустая точка,
+// «было → стало», справа новое число. Вернуть здесь нечего: распределение
+// правят на его странице.
+const CRH_FIELD = {aside: 'Барракуда', collected: 'РП+ наличными', collected_cr: 'РП+ криптой'};
+function crHistDistRow(e){
+  const ok = e.kind === 'ok', money = v => v == null ? '—' : fbFmt(v);
+  // пустое поле раскладки — число по предложению системы (как на странице «Распределение»)
+  const was = v => v == null ? 'по предложению' : fbFmt(v);
+  const meta = (ok
+    ? [`за ${_dayName(e.day)}`, `Барракуда ${money(e.aside)}`, `РП+ ${money(e.collected)}`,
+       +e.collected_cr ? `криптой ${money(e.collected_cr)}` : '', e.np_plus != null ? `ЧП ${money(e.np_plus)}` : '']
+    : [`за ${_dayName(e.day)}`, `${CRH_FIELD[e.field] || e.field || ''} ${was(e.was)} → ${was(e.value)}`])
+    .concat([e.by && e.by !== '—' ? e.by : '']).filter(Boolean).map(escS).join(' · ');
+  const sum = ok ? e.base : e.value;
+  return `<div class="ch-r dist${ok ? '' : ' set'}"><b class="ch-t">${_hm(e.at)}</b><i class="dot${ok ? '' : ' wait'}"></i>
+    <span class="ch-b"><em>Распределение · ${ok ? (e.again ? 'подтверждено заново' : 'подтверждено') : 'изменено'}</em><u>${meta}</u></span>
+    <span class="ch-sum"><b${sum < 0 ? ' class="neg"' : ''}>${money(sum)}</b>${sum == null ? '' : '<small>AED</small>'}</span></div>`;
 }
 // Вернуть — снять отметки «получил», которые это нажатие ещё держит. Деньги
 // снова к получению: на странице сбора дни появятся переносом.

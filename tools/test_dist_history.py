@@ -1,0 +1,133 @@
+"""История распределения вместе со сбором (владелец, 2 дек 2026: «история
+должна быть и сбора и распределения»).
+
+mongomock + настоящие ручки (finance_routes: /finance/book/day/ok,
+/finance/book/day; owner_routes: /cash-round/history):
+  • «Подтвердить распределение» — запись kind ok: раскладка (Барракуда, РП+
+    наличными и криптой), выручка и ЧП дня на тот момент, кто — именем;
+    повторное подтверждение — again;
+  • правка поля раскладки уже подтверждённого дня — kind set: поле, было →
+    стало; черновик неподтверждённого дня в журнал не идёт;
+  • правка поля не из раскладки («сдали по факту») — не в журнале;
+  • подтверждения до журнала восстанавливаются из книги (fin_days: ok, ok_at),
+    старше окна — нет, то же подтверждение из журнала — не дважды;
+  • история — новые первыми, сбор (events) от распределения не меняется;
+  • сломанный журнал истории не роняет: без него история отдаёт книгу.
+
+    python3 tools/test_dist_history.py
+"""
+import asyncio, os, sys
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.environ.setdefault("MONGO_URI", ""); os.environ.setdefault("AMBAR_OWNER_IDS", "1")
+import logging; logging.disable(logging.CRITICAL)
+from datetime import datetime, timezone, timedelta                    # noqa: E402
+from aiohttp import web                                               # noqa: E402
+from aiohttp.test_utils import TestClient, TestServer                 # noqa: E402
+from mongomock_motor import AsyncMongoMockClient                      # noqa: E402
+import db, owner_routes as own, finance_routes as fr, owner_auth      # noqa: E402
+import backdate, rates, tron, wallet_routes as wr, config_staff as staff   # noqa: E402
+
+FAIL = []
+def eq(имя, дали, ждём):
+    ок = дали == ждём
+    print(("  ok  " if ок else "  FAIL") + f" {имя}: {дали!r}" + ("" if ок else f" ≠ {ждём!r}"))
+    if not ок: FAIL.append(имя)
+
+owner_auth.install_validator(lambda s: {"id": int(s)} if s.isdigit() else None)
+async def _молча(*a, **k): return None
+backdate.notify = _молча
+async def _курс(): return {"rates": [{"code": "USD", "aed": 3.6725, "cash_aed": 3.67}]}
+rates.get_rates = _курс
+wr.TRON_RECEIVE_ADDRESS = "TTestWallet00000000000000000000001"
+async def _old(): return []
+wr.old_addresses = _old
+async def _bal(a): return {"usdt": 0, "trx": 0, "unknown": False}
+async def _tr(a, limit=200, pages=6, min_ts=0): return []
+tron.get_balance, tron.get_transfers = _bal, _tr
+async def orders_from(since): return {}
+own.db.orders_from = orders_from
+staff.drivers = lambda *a, **k: []
+
+TODAY = fr._biz_day()
+D = lambda k: (datetime.strptime(TODAY, "%Y-%m-%d") - timedelta(days=k)).strftime("%Y-%m-%d")
+OK, DAY, HIST = "/api/owner/finance/book/day/ok", "/api/owner/finance/book/day", "/api/owner/cash-round/history"
+
+
+async def main():
+    db._db = AsyncMongoMockClient()["ambar_dist_history"]
+    import fin_start
+    await fin_start.set_day(D(8), "тест")
+    app = web.Application(); fr.setup(app); own.setup(app)
+    async with TestClient(TestServer(app)) as cl:
+        H = {"Authorization": "tma 1"}
+        async def get(p, **q):
+            r = await cl.get(p, params=q, headers=H); return await r.json()
+        async def post(p, b):
+            r = await cl.post(p, json=b, headers=H); return r.status, await r.json()
+
+        print("── Подтверждение — запись в журнале ─────────────────────────────")
+        h = await get(HIST, days=30)
+        eq("история пуста: ни сбора, ни распределения", (h["n"], h["events"], h["dist"]), (0, [], []))
+        st, r = await post(OK, {"day": D(2), "aside": 100, "collected": 50, "as": "Старший"})
+        eq("подтвердили D-2", (st, r.get("ok")), (200, True))
+        h = await get(HIST, days=30); e = h["dist"][0]
+        eq("одна запись: подтверждено, раскладка, кто", (len(h["dist"]), e["kind"], e["day"], e["aside"], e["collected"], e["collected_cr"], e["by"], e["again"]),
+           (1, "ok", D(2), 100, 50, 0, "Старший", False))
+        eq("выручка и ЧП дня на момент подтверждения — из книги", (e["base"], e["np_plus"] is not None, isinstance(e["id"], str) and not e["id"].startswith("ok:")), (0, True, True))
+        eq("сбор не тронут", (h["n"], h["events"]), (0, []))
+
+        print("── Правка раскладки подтверждённого дня ─────────────────────────")
+        st, r = await post(DAY, {"day": D(2), "field": "aside", "value": 120, "as": "Старший"})
+        eq("поправили Барракуду", st, 200)
+        h = await get(HIST, days=30); e = h["dist"][0]
+        eq("запись: изменено, было → стало, кто", (len(h["dist"]), e["kind"], e["day"], e["field"], e["was"], e["value"], e["by"]),
+           (2, "set", D(2), "aside", 100, 120, "Старший"))
+        st, r = await post(DAY, {"day": D(2), "field": "collected_cr", "value": 0, "as": "Старший"})
+        h = await get(HIST, days=30)
+        eq("крипта подтверждённого дня — тоже запись", (st, len(h["dist"]), h["dist"][0]["field"]), (200, 3, "collected_cr"))
+        st, r = await post(DAY, {"day": D(2), "field": "handed_fact", "value": 999, "as": "Старший"})
+        h = await get(HIST, days=30)
+        eq("«сдали по факту» — не раскладка, не в журнале", (st, len(h["dist"])), (200, 3))
+
+        print("── Черновик неподтверждённого дня — не в журнале ────────────────")
+        st, r = await post(DAY, {"day": D(1), "field": "aside", "value": 70, "as": "Старший"})
+        h = await get(HIST, days=30)
+        eq("черновик D-1 записан в книгу, журнал тот же", (st, len(h["dist"])), (200, 3))
+        st, r = await post(OK, {"day": D(1), "aside": 70, "collected": 10, "collected_cr": 0, "as": "Старший"})
+        h = await get(HIST, days=30); e = h["dist"][0]
+        eq("подтверждение D-1 — запись с черновиком", (st, len(h["dist"]), e["kind"], e["day"], e["aside"], e["collected"]), (200, 4, "ok", D(1), 70, 10))
+
+        print("── Повторное подтверждение ──────────────────────────────────────")
+        st, r = await post(OK, {"day": D(2), "aside": 120, "collected": 60, "as": "Старший"})
+        h = await get(HIST, days=30); e = h["dist"][0]
+        eq("подтверждено заново", (st, len(h["dist"]), e["kind"], e["again"], e["aside"], e["collected"]), (200, 5, "ok", True, 120, 60))
+        eq("новые первыми", [x["at"] for x in h["dist"]] == sorted([x["at"] for x in h["dist"]], reverse=True), True)
+
+        print("── Подтверждения до журнала — из книги ──────────────────────────")
+        now = datetime.now(timezone.utc)
+        await db.fin_day_set(D(3), {"ok": True, "ok_by": "Старый старший", "ok_at": (now - timedelta(hours=5)).replace(tzinfo=None),
+                                    "aside": 10, "collected": 5, "collected_cr": 0})
+        await db.fin_day_set(D(4), {"ok": True, "ok_by": "Старый старший", "ok_at": now - timedelta(days=40),
+                                    "aside": 11, "collected": 6, "collected_cr": 0})
+        await db.fin_day_set(D(5), {"ok": True, "ok_by": "Старый старший", "aside": 12, "collected": 7})
+        h = await get(HIST, days=30)
+        rest = [x for x in h["dist"] if x["id"].startswith("ok:")]
+        eq("восстановлено одно: D-3 (D-4 старше окна, D-5 без времени)", [(x["day"], x["kind"], x["by"], x["aside"], x["collected"]) for x in rest],
+           [(D(3), "ok", "Старый старший", 10, 5)])
+        eq("выручка и ЧП восстановленного — из книги месяца", (rest[0]["base"], rest[0]["np_plus"] is not None), (0, True))
+        eq("подтверждения из журнала не удвоились (D-2: два, D-1: одно)",
+           (sum(1 for x in h["dist"] if x["kind"] == "ok" and x["day"] == D(2)), sum(1 for x in h["dist"] if x["kind"] == "ok" and x["day"] == D(1))), (2, 1))
+        eq("лента по времени, восстановленное на своём месте", h["dist"][-1]["id"].startswith("ok:"), True)
+
+        print("── Сломанный журнал истории не роняет ───────────────────────────")
+        orig = db.dist_events_since
+        async def _bad(at): raise RuntimeError("журнал недоступен")
+        db.dist_events_since = _bad
+        h = await get(HIST, days=30)
+        eq("без журнала — только книга", ([x["day"] for x in h["dist"]], h["n"]), ([D(2), D(1), D(3)], 0))
+        db.dist_events_since = orig
+
+    print("\nИТОГ: " + ("все прошли" if not FAIL else "ПРОВАЛЫ: " + ", ".join(FAIL)))
+    sys.exit(1 if FAIL else 0)
+
+asyncio.run(main())

@@ -5025,7 +5025,15 @@ async def cash_history(days_back: int = 30) -> dict:
     на месте и поставлена им же: та же страница, то же время), active —
     есть что вернуть. Суммы — по приложению на сейчас, как на странице
     сбора; fact — «сдали по факту» того дня. Кто — именем (display_name), id
-    наружу не идёт."""
+    наружу не идёт.
+
+    dist — распределение в той же истории (владелец, 2 дек 2026: «история
+    должна быть и сбора и распределения»): журнал db.dist_events
+    (finance_routes, с 2 дек 2026) — каждое «Подтвердить распределение» с
+    раскладкой и выручкой дня на тот момент и каждая правка поля уже
+    подтверждённого дня (было → стало); подтверждения до журнала — из книги:
+    у дня есть ok_at (одно на день — последнее, раскладка по книге на сейчас,
+    выручка и ЧП — из книги месяца). Новые первыми."""
     days_back = max(1, min(int(days_back or 30), 92))
     now = datetime.now(timezone.utc)
     since_at = (now - timedelta(days=days_back)).isoformat()
@@ -5121,7 +5129,65 @@ async def cash_history(days_back: int = 30) -> dict:
         e["name"] = OFFICE_NAMES.get(oid, oid)
         out.append(e)
     return {"days": days_back, "since": since_at[:10], "today": today.isoformat(),
-            "events": out, "n": len(out)}
+            "events": out, "n": len(out), "dist": await _dist_history(since_at, first, today)}
+
+
+async def _dist_history(since_at: str, first, today) -> list:
+    """Распределение для истории (cash_history): журнал db.dist_events плюс
+    подтверждения до журнала из книги (fin_days: ok, ok_at), новые первыми.
+    Восстановленному подтверждению выручка и ЧП дня — из книги месяца
+    (finance_routes.build, light); не собралась — без них."""
+    try:
+        events = [{**e, "_id": str(e.get("_id"))} for e in await db.dist_events_since(since_at)]
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[cash] журнал распределения: {e}")
+        events = []
+    out = []
+    for e in events:
+        d = str(e.get("day") or "")
+        if not d:
+            continue
+        out.append({"id": e["_id"], "kind": str(e.get("kind") or "ok"), "day": d, "at": str(e.get("at") or ""),
+                    "by": str(e.get("by") or "—"), "aside": e.get("aside"), "collected": e.get("collected"),
+                    "collected_cr": e.get("collected_cr"), "np_plus": e.get("np_plus"), "base": e.get("base"),
+                    "again": bool(e.get("again")), "field": e.get("field"), "value": e.get("value"),
+                    "was": e.get("was")})
+    try:
+        fdays = await db.fin_days_get(first.isoformat(), today.isoformat())
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[cash] книга для истории: {e}")
+        fdays = {}
+    restored = []
+    for d, m in sorted(fdays.items()):
+        at = m.get("ok_at")
+        if not m.get("ok") or not at:
+            continue
+        if isinstance(at, datetime):
+            at = (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).isoformat()
+        at = str(at)
+        if _cash_ts(at) < _cash_ts(since_at):
+            continue
+        # то же подтверждение уже в журнале — второй раз не показываем
+        if any(x["kind"] == "ok" and x["day"] == d and abs(_cash_ts(x["at"]) - _cash_ts(at)) < 120 for x in out):
+            continue
+        restored.append({"id": f"ok:{d}:{at[:19]}", "kind": "ok", "day": d, "at": at,
+                         "by": str(m.get("ok_by") or m.get("by") or "—"), "aside": m.get("aside"),
+                         "collected": m.get("collected"), "collected_cr": m.get("collected_cr"),
+                         "np_plus": None, "base": None, "again": False, "field": None, "value": None, "was": None})
+    if restored:
+        try:
+            import finance_routes as fr
+            for month in sorted({x["day"][:7] for x in restored}):
+                rows = {r.get("day"): r for r in ((await fr.build(month, light=True)).get("days") or [])}
+                for x in restored:
+                    r = rows.get(x["day"])
+                    if r is not None:
+                        x["np_plus"], x["base"] = r.get("np_plus"), r.get("base")
+        except Exception as e:                               # noqa: BLE001
+            log.warning(f"[cash] книга месяца для истории: {e}")
+    out.extend(restored)
+    out.sort(key=lambda x: _cash_ts(x["at"]), reverse=True)
+    return out
 
 
 @require_owner

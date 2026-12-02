@@ -2618,7 +2618,8 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-districts{display:flex;flex-direction:column;flex:1 0 auto;gap:10px;padding:16px 12px 0}
 /* Районы во весь экран и одного размера (владелец, 2 дек 2026: «растяни на весь экран
    районы и сделай их одного размера»): лента и этап «Сбор» — колонки, список районов
-   занимает всё до «Заберу всё завтра» и «Ещё ждём», карточки делят его поровну
+   занимает всё до закреплённой внизу «Заберу всё завтра» (или до полосы вкладок),
+   карточки делят его поровну
    (раскрытая — по содержимому, остальные делят остаток). Свёрнутая карточка —
    одной высоты у всех, с чаевыми и без, компактная тоже: шапка не ниже 86 (три
    строки) и растёт вместе с карточкой, строка в ней по центру; у раскрытой шапка
@@ -2630,9 +2631,15 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 /* «Заберу всё завтра» — широкая кнопка внизу списка районов, в языке их кнопок (владелец, 27 ноя 2026:
    блок сверху со счётчиком, полосой и ссылкой «Всё завтра» «выглядит инородно и дёшево — придумай
    просто внизу кнопку, заберу всё завтра»); пока у района ждут решения расходы — заперта, с замком. */
-#star-daily-collection .sc-later-all{display:flex;align-items:center;justify-content:center;gap:7px;width:calc(100% - 24px);min-height:48px;margin:14px 12px 0;padding:10px 12px;border:1px solid #3c3147;border-radius:12px;background:#1c1526;color:#b7a8c3;font-size:12px;line-height:18px;font-weight:600;text-align:center}
+#star-daily-collection .sc-later-all{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:48px;margin:0;padding:10px 12px;border:1px solid #3c3147;border-radius:12px;background:#1c1526;color:#b7a8c3;font-size:12px;line-height:18px;font-weight:600;text-align:center}
 #star-daily-collection .sc-later-all[aria-disabled="true"]{border-color:#3a3140;color:#8d819b}
 #star-daily-collection .sc-later-all>svg.lucide{width:14px!important;height:14px!important}
+/* «Заберу всё завтра» закреплена внизу над полосой вкладок (владелец, 2 дек 2026: «соберу
+   всё завтра закрепи внизу над нав баром»): зона вне ленты (flex:none) на фоне страницы,
+   только на этапе «Сбор» и только когда кнопка есть (sdcStage); отступ под полосу — у
+   зоны, лента тогда без своего (#accOv.sdc ниже). Строки «Ещё ждём» под районами нет
+   («убирай ещё ждём»), ждущие дни — в подписи вкладки «Распределение». */
+#star-daily-collection .sc-pin{flex:none;min-width:0;padding:0 12px 12px;background:var(--sc-bg)}
 #star-daily-collection .sc-before{margin:18px 12px 0;text-align:center;font-size:12px;line-height:18px;color:var(--sc-muted)}
 #star-daily-collection .sc-district{display:flex;flex-direction:column;flex:1 0 var(--sc-card,0px);min-width:0;border:1px solid #342b3e;border-radius:17px;background:var(--sc-surface)}
 #star-daily-collection .sc-district[open]{flex:0 0 auto;border-color:#534336;background:linear-gradient(145deg,#1b1623,#12101b 70%)}
@@ -2741,11 +2748,6 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-primary.sc-unavailable{border-color:#655137;background:#33291f;color:#c6ae86}
 #star-daily-collection .sc-primary>svg.lucide{width:14px!important;height:14px!important}
 #star-daily-collection .sc-secondary{min-height:46px;min-width:0;padding:10px 8px;border:1px solid #3c3147;border-radius:12px;background:#1c1526;color:#b7a8c3;font-size:11px;line-height:17px;font-weight:500;text-align:center}
-#star-daily-collection .sc-waiting{margin:14px 14px 4px;padding:0 0 8px;color:var(--sc-muted)}
-#star-daily-collection .sc-waiting>summary{display:grid;grid-template-columns:16px minmax(0,1fr) 14px;align-items:center;gap:8px;min-height:44px;font-size:11px}
-#star-daily-collection .sc-waiting>summary>svg:first-child{width:14px!important;height:14px!important}
-#star-daily-collection .sc-waiting>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;padding:6px 0;font-size:11px;line-height:17px}
-#star-daily-collection .sc-waiting strong{font-weight:500;color:#c3b8d0}
 #star-daily-collection .sc-toast{position:absolute;left:13px;right:13px;bottom:118px;z-index:4;padding:12px 14px;border:1px solid #786045;border-radius:12px;background:#30241c;color:#edd6b3;box-shadow:0 8px 25px #00000070;font-size:12px;line-height:18px}
 /* ── Этап «Распределение»: сводка «К распределению» неподвижно под вкладками (пакет ChatGPT
    AMBAR-REVENUE-DISTRIBUTION, владелец, 27 ноя 2026). distribution-visual.css и
@@ -2786,6 +2788,7 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
   #star-daily-collection .sc-steps strong{font-size:12px;line-height:18px}
   #star-daily-collection .sc-steps small{font-size:11px;line-height:15px}
   #star-daily-collection .sc-districts{padding-inline:10px}
+  #star-daily-collection .sc-pin{padding-inline:10px}
   #star-daily-collection .sc-district-heading{gap:7px;padding-inline:10px;grid-template-columns:32px minmax(0,1fr) auto 12px}
   #star-daily-collection .sc-district-name>strong,#star-daily-collection .sc-district-name h2{font-size:15px;line-height:21px}
   #star-daily-collection .sc-summary-status{white-space:normal;max-width:48px;flex-wrap:wrap;justify-content:flex-start;gap:2px}
@@ -2838,9 +2841,12 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #accOv.sdc #star-daily-collection{flex:1 1 auto;min-height:0}
 #accOv.sdc .sc-header{padding-top:calc(13px + var(--safe-top))}
 #accOv.sdc .sc-scroll{padding-bottom:var(--tbh,80px)}
+#accOv.sdc .sc-pin{padding-bottom:calc(12px + var(--tbh,80px))}
+#accOv.sdc .sc-app:has(#sdcPin:not([hidden])) .sc-scroll{padding-bottom:0}
 /* Клавиатура (vendor/ambar-kb.js): полоса вкладок прячется, снизу воздух — поле
    докручивается в центр экрана. */
 html.kb #accOv.sdc .sc-scroll{padding-bottom:50vh}
+html.kb #accOv.sdc .sc-pin{display:none}
 /* ── «Касса дня» в новом виде (22–23 ноя 2026, пакет AMBAR-CASH-DAY, финальный визуал
    23 ноя). Корень #ambar-cash-day; cash-day-visual.css и cash-day-integration.css из
    пакета дословно, ниже — адаптация к оболочке раздела и состояния, которых в макете
@@ -22869,7 +22875,7 @@ let CR_POS = 0;
 // районы, дни, расчёт — здесь; складка расходов — CR_OPEN, водители —
 // CR_DRV_OPEN. Корень создаётся один раз на заход, перерисовываются только
 // его части — чтобы прокрутка не прыгала к началу после каждого нажатия.
-let SDC = {open: new Set(), days: new Set(), calc: new Set(), wait: false, stage: 0};
+let SDC = {open: new Set(), days: new Set(), calc: new Set(), stage: 0};
 let CR_DRV_OPEN = new Set();                 // раскрытые «Водители» — ключ «район:день»
 // Иконки макета — Lucide, встроенными SVG (в приложении только встроенные
 // значки; сторонних библиотек ради макета не ставим).
@@ -22975,6 +22981,7 @@ function sdcShell(){
       <section id="sc-collection" role="tabpanel" aria-labelledby="sc-tab-collection"></section>
       <section id="sc-distribution" role="tabpanel" aria-labelledby="sc-tab-distribution" hidden></section>
     </main>
+    <div class="sc-pin" id="sdcPin" hidden></div>
   </div></div></div>`;
 }
 function sdcMount(){
@@ -23000,7 +23007,6 @@ function sdcToggled(e){
   const el = e.target, tag = el && el.dataset ? el.dataset.sdc : '';
   if(!tag) return;
   const i = tag.indexOf(':'), kind = i < 0 ? tag : tag.slice(0, i), key = i < 0 ? '' : tag.slice(i + 1);
-  if(kind === 'wait'){ SDC.wait = !!el.open; return; }
   const set = {d: SDC.open, day: SDC.days, drv: CR_DRV_OPEN, calc: SDC.calc, exp: CR_OPEN}[kind];
   if(!set) return;
   if(el.open) set.add(key); else set.delete(key);
@@ -23028,6 +23034,8 @@ function sdcStage(n){
   if(c) c.hidden = n === 2;
   if(p) p.hidden = n !== 2;
   if(dk) dk.hidden = n !== 2;             // сводка «К распределению» — только на втором этапе
+  const pin = document.getElementById('sdcPin');
+  if(pin) pin.hidden = n === 2 || !pin.innerHTML.trim();   // «Заберу всё завтра» — только у сбора и только когда есть
   if(s && SDC.stage && SDC.stage !== n) s.scrollTop = 0;
   SDC.stage = n;
   sdcEdge();
@@ -23075,7 +23083,8 @@ function crRender(){
   // нечего: это приходит с сервера и от нажатий не меняется.
   const list = [...d.districts].sort((a, b) => a.empty - b.empty);
   const col = document.getElementById('sc-collection');
-  if(col) col.innerHTML = `<div class="sc-districts">${list.map(sdcDistrict).join('')}</div>` + sdcLaterAll(d) + sdcWaiting();
+  if(col) col.innerHTML = `<div class="sc-districts">${list.map(sdcDistrict).join('')}</div>${d.before ? '<p class="sc-before">До начала учёта</p>' : ''}`;
+  const pin = document.getElementById('sdcPin'); if(pin) pin.innerHTML = sdcLaterAll(d);   // закреплена под лентой, над полосой вкладок
   sdcStage(CRD.open ? 2 : 1);
   sdcEven();
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if(ACC_VIEW === 'cashround') sdcEven(); }).catch(() => {});
@@ -23098,10 +23107,11 @@ function crRender(){
 // дёшево — придумай просто внизу кнопку, заберу всё завтра»; счётчик и так
 // стоит на вкладке «Сбор», перенос, «соберу завтра» и «смена идёт» — на
 // карточках районов). Нечего откладывать — кнопки нет; у района расходы ещё
-// не согласованы — заперта, то же правило, что у кнопок района. До начала
-// учёта — одна подпись вместо кнопки.
+// не согласованы — заперта, то же правило, что у кнопок района. Кнопка стоит
+// в закреплённой зоне под лентой, над полосой вкладок (владелец, 2 дек 2026).
+// До начала учёта кнопки нет — под районами одна подпись (crRender).
 function sdcLaterAll(d){
-  if(d.before) return '<p class="sc-before">До начала учёта</p>';
+  if(d.before) return '';
   if(d.day !== d.today) return '';
   const можно = (d.districts || []).filter(x => !x.empty && !x.done && !x.later);
   if(!можно.length) return '';
@@ -23404,14 +23414,6 @@ function sdcItem(e){
 }
 
 // Кого ещё ждём — по дням, в конце списка районов.
-function sdcWaiting(){
-  const st = crDistState();
-  const days = st.waiting || [];
-  if(!days.length) return '';
-  return `<details class="sc-waiting" id="sdc-wait" data-sdc="wait"${SDC.wait ? ' open' : ''}>
-    <summary>${luc('clock-3')}<span>Ещё ждём · ${days.length} ${pluralize(days.length, 'день', 'дня', 'дней')}</span>${luc('chevron-down', 'sc-disclosure')}</summary>
-    ${days.map(d => `<div><span>${CR && d === CR.today ? 'Сегодня' : escS(_dayName(d))}</span><strong>${crDayWait(d).map(escS).join(' · ')}</strong></div>`).join('')}</details>`;
-}
 
 // Страница водителя за день — в том же разделе, назад ведёт в сбор того же
 // дня (как «Распределение»). Числа — те же, что видел водитель в своих

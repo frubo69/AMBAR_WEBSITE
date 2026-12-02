@@ -2935,12 +2935,12 @@ html.kb #accOv.sdc .sc-pin{display:none}
    со 2 дек 2026 — и шкала под числом: число тянут пальцем («что-то по типу ползунка, но красивого,
    в стиле эпл… чтобы можно было прям само число тянуть»). Рамка — обёртка .cd-dial: число сверху,
    под ним холст ленты делений (cdyDialDraw). Место под рамку и ленту занято всегда — прозрачной
-   каймой той же высоты, поэтому «Изменить распределение» ничего не сдвигает: правка (.is-editing)
+   каймой той же высоты, поэтому вход в правку ничего не сдвигает: правка (.is-editing)
    красит кайму и фон и проявляет ленту. Число стоит под текстом подписи (точка 6 + зазор 7 =
    кайма 1 + поле 12). «ЧП за день» — остаток: без рамки и ленты, но в том же шаге. Подсказка
    пустого поля — предложение системы — тем же цветом, что число; под фокусом гаснет. Взяли
    (.is-held) — кайма светлеет сразу, под пальцем; тянут (.is-scrubbing) — кайма и число золотом,
-   число чуть крупнее. Подсказка движением (.is-hinting, по нажатию кнопки): числа одно за другим
+   число чуть крупнее. Подсказка движением (.is-hinting, при открытии страницы): числа одно за другим
    на миг подаются в сторону «больше» (--cd-nudge), пока под ними въезжают ленты. */
 #ambar-cash-day .cd-dial{position:relative;height:40px;border:1px solid transparent;border-radius:11px;background:transparent;transition:border-color .16s ease,background-color .16s ease}
 #ambar-cash-day .cd-legend-value{height:40px;padding:3px 13px 0}
@@ -2957,7 +2957,6 @@ html.kb #accOv.sdc .sc-pin{display:none}
 #ambar-cash-day .cd-legend.is-editing .cd-dial.is-scrubbing .cd-legend-field::placeholder{color:var(--cd-gold)}
 #ambar-cash-day .cd-legend.is-editing .cd-legend-field:focus{outline:0}
 #ambar-cash-day .cd-legend.is-editing .cd-legend-field:focus::placeholder{color:#8f7f9c}
-#ambar-cash-day .cd-legend-field.saved{color:var(--cd-green)}
 @keyframes cd-dial-nudge{0%{transform:translateX(0)}36%{transform:translateX(var(--cd-nudge,6px))}100%{transform:translateX(0)}}
 #ambar-cash-day .cd-legend.is-hinting .cd-legend-field{animation:cd-dial-nudge .62s cubic-bezier(.3,.6,.3,1) var(--cd-hint-delay,0ms) both}
 @media(prefers-reduced-motion:reduce){#ambar-cash-day .cd-legend.is-hinting .cd-legend-field{animation:none}#ambar-cash-day .cd-legend-field,#ambar-cash-day .cd-dial,#ambar-cash-day .cd-dial-scale{transition:none}}
@@ -2966,15 +2965,6 @@ html.kb #accOv.sdc .sc-pin{display:none}
 #ambar-cash-day .cd-app summary{list-style:none}
 #ambar-cash-day .cd-app summary::-webkit-details-marker{display:none}
 #ambar-cash-day .cd-app summary::marker{content:""}
-/* «Изменить распределение» — строка-кнопка под кругом: ничего не раскрывает, включает правку
-   чисел на месте; в правке — золотом «Готово» с галочкой. */
-#ambar-cash-day .cd-edit-distribution{display:flex;align-items:center;gap:8px;width:100%;min-height:46px;padding:11px 15px;border-top:1px solid #3b2f43;background:#1e1727;font-size:12px;line-height:18px;color:#c9b9d0}
-#ambar-cash-day .cd-edit-distribution>span{flex:1}
-#ambar-cash-day .cd-app .cd-edit-distribution>svg.lucide{width:15px!important;height:15px!important;color:#af9cba}
-#ambar-cash-day .cd-app .cd-edit-distribution>svg.cd-done-icon,#ambar-cash-day .cd-app .cd-edit-distribution[aria-pressed="true"]>svg.cd-edit-icon{display:none}
-#ambar-cash-day .cd-app .cd-edit-distribution[aria-pressed="true"]>svg.cd-done-icon{display:block;color:var(--cd-gold)}
-#ambar-cash-day .cd-edit-distribution[aria-pressed="true"]{color:var(--cd-gold)}
-#ambar-cash-day .cd-edit-distribution:disabled{color:#7f7389}
 #ambar-cash-day summary>span{flex:1}
 #ambar-cash-day .cd-inline-note{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 14px;font-size:11px;line-height:17px;color:var(--cd-muted);border-top:1px solid #352b3d}
 #ambar-cash-day .cd-inline-note strong{font:500 14px/20px "Space Grotesk",sans-serif;color:#c7b7d3;white-space:nowrap}
@@ -2983,6 +2973,8 @@ html.kb #accOv.sdc .sc-pin{display:none}
 #ambar-cash-day .cd-confirm-zone>p svg.lucide{width:14px!important;height:14px!important}
 #ambar-cash-day .cd-primary{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;width:100%;padding:10px;border:1px solid #e1bf7f;border-radius:12px;background:#dfbf83;color:#21180d;font-size:13px;line-height:20px;font-weight:700;letter-spacing:-.015em}
 #ambar-cash-day .cd-primary[hidden]{display:none}
+/* Заперта, пока раскладка не изменена (cdyAlloc): сплошная, приглушённая — без прозрачности. */
+#ambar-cash-day .cd-primary:disabled{border-color:#3b3142;background:#2a2233;color:#7f7389}
 /* Замок сбора (владелец, 27 ноя 2026): районы ещё не сдали за день — вместо «Подтвердить» замок с кодами */
 #ambar-cash-day .cd-wait:not([hidden]){display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;width:100%;padding:10px;border:1px solid #4a3f52;border-radius:12px;background:#1b1724;color:#b6a3c7;font-size:13px;line-height:20px;font-weight:600}
 #ambar-cash-day .cd-wait svg.lucide{width:16px!important;height:16px!important;color:#9b8ab0}
@@ -3632,10 +3624,6 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-finance-hub .fh-number{display:flex;align-items:baseline;gap:5px;white-space:nowrap;min-width:0;color:var(--fh-gold)}
 #ambar-finance-hub .fh-number>strong{font-family:"Space Grotesk",Manrope,sans-serif;font-size:clamp(23px,7.2cqw,29px);line-height:32px;letter-spacing:-.045em;font-weight:500;font-variant-numeric:tabular-nums}
 #ambar-finance-hub .fh-number>small{font-size:11px;color:#b2a7ba;line-height:14px}
-#ambar-finance-hub .fh-of{font-family:Manrope,sans-serif;font-size:16px;line-height:24px;letter-spacing:-.04em}
-#ambar-finance-hub .fh-of>b{font-weight:500}
-#ambar-finance-hub .fh-sl{font-family:Manrope,sans-serif;font-size:16px;line-height:24px;color:var(--fh-muted)}
-#ambar-finance-hub .fh-pair{display:inline-flex;align-items:baseline;gap:inherit;white-space:nowrap}
 #ambar-finance-hub .fh-caption{min-width:0;font-size:11px;line-height:15px;font-weight:400;color:#aaa1b3;letter-spacing:-.035em;white-space:normal}
 #ambar-finance-hub .fh-tile[data-tile="collection"] .fh-caption{color:var(--fh-muted)}
 #ambar-finance-hub .fh-tile[data-agreed="true"] .fh-caption{color:#a4bba8}
@@ -3648,9 +3636,17 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-finance-hub .fh-wallet-value{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px}
 #ambar-finance-hub .fh-wallet-value strong{font-family:"Space Grotesk",Manrope,sans-serif;font-size:22px;line-height:27px;font-weight:500;letter-spacing:-.035em;color:var(--fh-text);font-variant-numeric:tabular-nums}
 #ambar-finance-hub .fh-wallet-value small,#ambar-finance-hub .fh-wallet-equivalent{font-size:11px;line-height:15px;color:var(--fh-muted)}
+/* «Сбор/распределение»: две половины «осталось N» через ту же линию, что у кошелька в «Сейфе». */
+#ambar-finance-hub .fh-tile-metric.fh-rest{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:0;padding-right:0}
+#ambar-finance-hub .fh-left{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 5px;min-width:0}
+#ambar-finance-hub .fh-left:first-child{padding-right:10px}
+#ambar-finance-hub .fh-left+.fh-left{border-left:1px solid #423747;padding-left:12px}
+#ambar-finance-hub .fh-left>small{font-size:11px;line-height:15px;color:var(--fh-muted)}
+#ambar-finance-hub .fh-left>strong{font-family:"Space Grotesk",Manrope,sans-serif;font-size:22px;line-height:27px;font-weight:500;letter-spacing:-.035em;color:var(--fh-text);font-variant-numeric:tabular-nums}
+#ambar-finance-hub .fh-rest>.fh-caption{grid-column:1 / -1}
 #ambar-finance-hub .fh-primary{font-family:Manrope,-apple-system,BlinkMacSystemFont,sans-serif;font-size:14px;line-height:21px;font-weight:400;letter-spacing:0;color:var(--fh-muted);font-variant-numeric:tabular-nums}
 #ambar-finance-hub .fh-primary.fh-number{font-size:20px;line-height:24px;font-weight:500;color:var(--fh-text)}
-#ambar-finance-hub .fh-primary strong,#ambar-finance-hub .fh-primary .fh-of{font:inherit;letter-spacing:inherit;color:inherit}
+#ambar-finance-hub .fh-primary strong{font:inherit;letter-spacing:inherit;color:inherit}
 #ambar-finance-hub .fh-app .fh-tiles .fh-tile-arrow{position:absolute;right:12px;bottom:12px;width:12px!important;height:15px!important;color:var(--fh-muted)}
 #ambar-finance-hub .fh-tile-metric{padding-right:10px}
 #ambar-finance-hub .fh-tile-wide .fh-tile-metric{padding-right:0}
@@ -3706,6 +3702,8 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
  #ambar-finance-hub .fh-tile-wide .fh-tile-head{min-height:24px}
  #ambar-finance-hub .fh-tile-wide .fh-number{flex-wrap:nowrap}
  #ambar-finance-hub .fh-safe-wallet{padding-left:10px}
+ #ambar-finance-hub .fh-left+.fh-left{padding-left:8px}
+ #ambar-finance-hub .fh-left:first-child{padding-right:6px}
  #ambar-finance-hub .fh-caption{white-space:normal;overflow-wrap:anywhere}
  #ambar-finance-hub .fh-number{gap:4px;flex-wrap:wrap}
 }
@@ -3734,6 +3732,7 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-tile-wide .fh-number>strong{font-size:clamp(24px,7.2cqw,30px);line-height:30px}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-safe-wallet{padding-left:10px;gap:1px}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-wallet-value strong{font-size:20px;line-height:24px}
+#ambar-finance-hub .fh-app[data-density="compact"] .fh-left>strong{font-size:20px;line-height:24px}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-tile-metric{padding-right:4px}
 @media (pointer:coarse){#ambar-finance-hub .fh-tools button:before{content:"";position:absolute;inset:-5px -2px}#ambar-finance-hub .fh-month{grid-template-columns:44px minmax(0,1fr) 44px}#ambar-finance-hub .fh-month>button{width:44px}}
 /* Load after finance-hub-visual.css. The host supplies the actual content height.
@@ -24817,37 +24816,40 @@ function fbCrcState(){
           done: known && real.length > 0 && !pend.length && !waiting.length};
 }
 // Плитка «Сбор/распределение» (пакет AMBAR-FINANCE-HUB, финальный вид 26 ноя
-// 2026; с 1 дек 2026 — по слову владельца со снимком плитки «1 из 1 · ждут · 2
-// дня»: «пиши сбор/распределение, а ниже н из н / н из н»): заголовок
-// «Сбор/распределение», под ним два счёта через косую — сбор «получено из
-// нужных районов» за учётный день и распределение «в сейфе из дней к
-// распределению» (те же группы, что на этапе «Распределение»: ждут
-// подтверждения + в сейфе + ждём выручку; согласованные прошлые дни уходят со
-// страницы — и из счёта тоже). Словесное состояние только там, где счёт его не
-// скажет: до учёта / получать нечего / распределять нечего / не удалось
-// загрузить; прежние «ждёт сбора», «ждут · N дней», «согласовано» остались в
-// доступном названии кнопки. Точка — пока день не согласован. Тап ведёт на
+// 2026; 1 дек 2026 — «пиши сбор/распределение, а ниже н из н / н из н»; 2 дек
+// 2026 — по слову владельца: «чтобы такой же полоской было разделено на две
+// половины внизу как в сейфе и было не 0 из 0 и 0 из 0 а просто: осталось n |
+// осталось n»): заголовок «Сбор/распределение», под ним две половины через
+// вертикальную линию, как у «Сейфа и кошелька», — слева «осталось N» районов,
+// которые ещё не сдали за учётный день (нужных минус получено), справа
+// «осталось N» дней, которых ещё нет в сейфе (ждут подтверждения + ждём
+// выручку — те же группы, что на этапе «Распределение»; согласованные прошлые
+// дни уходят со страницы — и из счёта тоже). До учёта — прочерки; словесное
+// состояние (до учёта / получать нечего / ждёт сбора / ждут · N дней /
+// согласовано) — только в доступном названии кнопки, на плитке из слов одно
+// «Не удалось загрузить». Точка — пока день не согласован. Тап ведёт на
 // страницу обоих шагов: пока ждём районы — на сбор, иначе — на распределение
 // (CR_GO = 2); сам тап ничего не получает и не согласует.
 function fhCollectionTile(){
   const st = fbCrcState(), today = _dayIsoFor(0);
   const ctx = st && st.c.day !== today ? fbDayT(st.c.day) : 'сегодня';
-  const skel = '<strong class="is-skel" style="min-width:34px">00</strong>', sl = '<span class="fh-sl">/</span>';
-  let cap = '', word = '', dot = false, agreed = false, go = 'fbOpenCash()', num, dd = null, dt = null;
+  const none = '<strong class="fh-none">—</strong>', skel = '<strong class="is-skel" style="min-width:22px">0</strong>';
+  let cap = '', word = '', dot = false, agreed = false, go = 'fbOpenCash()', left = none, right = none, dd = null, dt = null;
   if(!st){
-    num = FB_CR_ERR ? '<strong class="fh-none">—</strong>' : skel + sl + skel;
-    cap = FB_CR_ERR ? 'Не удалось загрузить' : '';
+    if(FB_CR_ERR) cap = 'Не удалось загрузить'; else left = right = skel;
   } else {
     const {c, wait, known, pend, real, waiting} = st, need = c.need || 0;
     // распределение: в сейфе из дней к распределению — как группы на этапе
     if(known){ dd = real.length - pend.length; dt = real.length + waiting.length; }
-    const pair = (a, b) => `<span class="fh-pair"><strong>${a}</strong><span class="fh-of">из <b>${b}</b></span></span>`;   // счёт не рвётся на переносе
-    num = pair(c.done || 0, need) + sl + (known ? pair(dd, dt) : skel);
-    if(c.before){ cap = 'до учёта'; }
-    else if(!need){ cap = 'получать нечего'; }
+    if(!c.before){
+      left = `<strong>${Math.max(0, need - (c.done || 0))}</strong>`;        // районов, которые ещё не сдали
+      right = known ? `<strong>${dt - dd}</strong>` : skel;                   // дней, которых ещё нет в сейфе
+    }
+    if(c.before){ word = 'до учёта'; }
+    else if(!need){ word = 'получать нечего'; }
     else if(wait.length){ word = 'ждёт сбора'; dot = true; }
     else if(!known){ dot = true; go = 'fbOpenDist()'; }                       // книги дней ещё грузятся
-    else if(!real.length){ if(waiting.length){ word = 'ждёт сбора'; dot = true; } else cap = 'распределять нечего'; }
+    else if(!real.length){ if(waiting.length){ word = 'ждёт сбора'; dot = true; } else word = 'распределять нечего'; }
     else if(st.done){ word = 'согласовано'; agreed = true; go = 'fbOpenDist()'; }
     else if(pend.length === 1){ word = 'ждёт распределения'; dot = true; go = 'fbOpenDist()'; }
     else { const n = pend.length || waiting.length; word = `ждут · ${n} ${pluralize(n, 'день', 'дня', 'дней')}`; dot = true; if(pend.length) go = 'fbOpenDist()'; }
@@ -24857,7 +24859,7 @@ function fhCollectionTile(){
     dt !== null ? `, в сейфе ${dd} из ${dt} ${pluralize(dt, 'дня', 'дней', 'дней')}` : ''}${later ? `, ${later} завтра` : ''}${cap || word ? `, ${cap || word}` : ''}`;
   return `<button type="button" class="fh-tile" data-tile="collection"${agreed ? ' data-agreed="true"' : ''} onclick="${go}" aria-label="${escS(lbl)}">
     <span class="fh-tile-head"><span class="fh-icon">${luc('hand-coins')}</span><span class="fh-tile-title">Сбор/распределение</span><span class="fh-dot" aria-hidden="true"${dot ? '' : ' hidden'}></span></span>
-    <span class="fh-tile-metric"><span class="fh-primary fh-number">${num}</span>${cap ? `<span class="fh-caption${!st && FB_CR_ERR ? ' dn' : ''}" data-caption="collection">${escS(cap)}</span>` : ''}</span>
+    <span class="fh-tile-metric fh-rest"><span class="fh-left"><small>осталось</small>${left}</span><span class="fh-left"><small>осталось</small>${right}</span>${cap ? `<span class="fh-caption dn" data-caption="collection">${escS(cap)}</span>` : ''}</span>
     ${luc('chevron-right', 'fh-tile-arrow')}
   </button>`;
 }
@@ -25815,15 +25817,22 @@ async function fbEntryDel(id){
 // в «Сейфе»); рейки шагов над карточкой нет с 1 дек 2026 (владелец: «убирай
 // отсюда первый-второй этапы — не надо, много места занимает»). Полоса дня —
 // прежняя (accDayGo/bindDayBars/openDate).
-// «Изменить распределение» ничего не раскрывает и не сдвигает (владелец, 1 дек
-// 2026: «не надо никаких шторок… те же цифры на экране оставлять, просто им
-// добавляй поле… и в зависимости от введённой цифры в реальном времени и
-// диаграмму меняй»): числа легенды «Барракуда», «РП криптой», «РП наличными» —
-// сами поля (cdyNum), вне правки запертые и без рамки; правка даёт им рамку и
-// шкалу под числом, по которой число тянут пальцем (cdyDial*, 2 дек 2026).
-// Переход и правка ничего не подтверждают. Деньги двигают прежние ручки: поля —
-// book/day по «Готово» (cdyDone: один вопрос за прошедший день, уведомление
-// владельцу), «Подтвердить распределение» — fbDayOk. Предложение (половина /
+// Числа легенды «Барракуда», «РП криптой», «РП наличными» — сами поля (cdyNum;
+// владелец, 1 дек 2026: «не надо никаких шторок… те же цифры на экране
+// оставлять, просто им добавляй поле… и в зависимости от введённой цифры в
+// реальном времени и диаграмму меняй»), с рамкой и шкалой под числом, по которой
+// число тянут пальцем (cdyDial*, 2 дек 2026). Кнопки «Изменить распределение» /
+// «Готово» нет с 2 дек 2026 (владелец: «чтобы изменить распределение не надо
+// нажимать эту кнопку, пусть вместо этого по нажатии изменить из
+// сбора/распределение они сразу будут редактируемыми»): у живого
+// неподтверждённого дня поля в правке с открытия страницы (cdyEditors), до
+// учёта, в будущем и у подтверждённого дня — заперты. Набранное — черновик до
+// подтверждения: «Подтвердить распределение» (fbDayOk) берёт числа с экрана и
+// доступна, только когда они отличаются от того, что предлагает приложение
+// (владелец: «если ничего не поменял, кнопка подтвердить распределение нужно
+// чтобы было недоступно нажать, надо вернуться назад и подтвердить так как
+// приложение предлагает» — кнопкой «Подтвердить» на этапе «Распределение»
+// страницы сбора). Предложение (половина /
 // норма / вся свободная крипта) и замороженные суммы подтверждённого дня — из
 // книги (finance_routes.build; стопки сейфа после дня сервер отдаёт по-прежнему,
 // страница их больше не читает);
@@ -25831,7 +25840,7 @@ async function fbEntryDel(id){
 // Своя арифметика — только у набранного и ещё не записанного (cdyPreview): пока
 // человек печатает, круг и «ЧП за день» считаются по тем же правилам, что на
 // сервере; после записи их снова даёт книга.
-const CDY = {alloc: false, ro: null};
+const CDY = {ro: null, hint: false};
 // Шага «Проверить выручку» (наличные − вычеты = выручка по приложению, поле
 // «Собрал по факту», разница) нет с 30 ноя 2026 (владелец: «в распределении
 // 4 шага — нам сверка, которая 1 шаг, не нужна»): страница начинается с
@@ -25841,7 +25850,7 @@ const CDY = {alloc: false, ro: null};
 async function accFinDay(){
   _setText('accTitle', 'Распределение');
   _setText('accSub', accDayWord());
-  Object.assign(CDY, {alloc: false, saving: false, hint: false});
+  CDY.hint = true;                           // шкалы въедут с подсказкой движением при первом показе
   if(CDY.ro){ try{ CDY.ro.disconnect(); }catch(e){} CDY.ro = null; }
   document.getElementById('accMid').innerHTML = cdyShell();
   document.getElementById('accOv').classList.add('cdy');
@@ -25912,51 +25921,39 @@ function cdyDatePaint(){
   const date = bar.querySelector('.cd-date'); if(date) date.setAttribute('aria-label', `Выбран ${fbDayT(day)}. Нажмите, чтобы вернуться к сегодня`);
   const app = bar.closest('.cd-app'); if(app) app.setAttribute('aria-label', `Распределение за ${fbDayT(day)} ${day.slice(0, 4)}`);
 }
-// Один обработчик на страницу: «Изменить распределение» (включает правку чисел
-// на месте — cdyEditors; «Готово» пишет набранное — cdyDone). Подтверждение и
-// полоса дня — на своих прежних обработчиках.
+// Плотный режим по фактической высоте экрана (пакет: 720 px и ниже — меньше
+// воздуха в шапке и строках); меряется сам экран, а не окно. Нажатия страницы —
+// на своих обработчиках: полоса дня (dayBar*), «Подтвердить распределение»
+// (fbDayOk), поля легенды (cdyLive / cdyBlur / cdyDial*).
 function cdyBind(){
   const root = document.getElementById('ambar-cash-day'); if(!root) return;
-  root.addEventListener('click', e => {
-    const t = e.target.closest ? e.target.closest('button') : null;
-    if(!t || !root.contains(t) || t.disabled) return;
-    if(t.id === 'cdEditAllocation'){
-      try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e2){}
-      if(CDY.alloc){ cdyDone(); return; }                    // «Готово» — записать набранное
-      if(CDY.saving) return;
-      CDY.alloc = true; CDY.hint = true; cdyEditors();
-      return;
-    }
-  });
-  // Плотный режим по фактической высоте экрана (пакет: 720 px и ниже — меньше
-  // воздуха в шапке и строках); меряется сам экран, а не окно.
   const app = root.querySelector('.cd-app');
   const compact = () => { if(!app || !document.body.contains(app)) return; const h = app.getBoundingClientRect().height; if(h > 0) app.dataset.compact = String(h <= 720); cdyLive(); };      // ширина сменилась — шкалы перерисовать под неё
   compact();
   if(typeof ResizeObserver === 'function'){ CDY.ro = new ResizeObserver(compact); CDY.ro.observe(app); }
 }
-// Правка на месте: «Изменить распределение» ничего не раскрывает и не сдвигает —
-// числа легенды остаются где стояли и получают рамку поля (класс is-editing у
-// легенды, замок readonly снят); повторное нажатие («Готово») рамку убирает.
-// До начала учёта и в будущем правки нет: сервер такую запись не примет.
-// В правке под числами — шкалы (cdyDials); по нажатию кнопки они въезжают с
-// подсказкой движением (cdyDialHint). Запись — не здесь: её делает «Готово» (cdyDone).
+// Правка на месте, с открытия страницы: у живого неподтверждённого дня числа
+// легенды — поля с рамкой и шкалой (класс is-editing у легенды, замок readonly
+// снят), ничего не раскрывается и не сдвигается. До начала учёта, в будущем и у
+// подтверждённого дня правки нет: сервер такую запись не примет, а подтверждённый
+// день сначала возвращают к распределению («Вернуть» в «Истории распределения»).
+// Шкалы (cdyDials) при первом показе въезжают с подсказкой движением
+// (cdyDialHint, раз на открытие страницы). Запись — не здесь: набранное уходит с
+// подтверждением дня (fbDayOk).
 function cdyEditors(d){
-  const btn = document.getElementById('cdEditAllocation'), lg = document.getElementById('cdLegend'); if(!btn || !lg) return;
+  const lg = document.getElementById('cdLegend'); if(!lg) return;
   if(d === undefined){ const day = accDay(); d = fbDayOf(fbBook(day.slice(0, 7)), day); }
-  const live = !!d && !d.before && !d.future, on = CDY.alloc && live;
-  btn.disabled = !live; btn.setAttribute('aria-pressed', String(on));
+  const on = !!d && !d.before && !d.future && !d.ok;
   lg.classList.toggle('is-editing', on);
   lg.querySelectorAll('input[data-field]').forEach(i => { i.readOnly = !on; i.tabIndex = on ? 0 : -1; });
-  _setText('cdAllocationEditLabel', on ? 'Готово' : 'Изменить распределение');
-  if(on){ cdyDials(d); if(CDY.hint) cdyDialHint(); }
-  CDY.hint = false;
+  if(on){ cdyDials(d); if(CDY.hint){ CDY.hint = false; cdyDialHint(); } }
 }
 // Число легенды — оно же поле ввода, с теми же атрибутами, что у fbIn: записанное
 // руками стоит значением, предложение системы — подсказкой пустого поля (тем же
 // цветом, что число: вне фокуса разницы на экране нет), data-was — что записано,
-// чтобы без правки в сеть не ходить; пишет «Готово» (cdyDone), Enter = уйти с поля,
-// пустое поле = предложение системы. Вне правки заперто (readonly, cdyEditors).
+// чтобы без правки в сеть не ходить; пишет подтверждение дня (fbDayOk), Enter =
+// уйти с поля, пустое поле = предложение системы. Вне правки заперто (readonly,
+// cdyEditors).
 // Рамка поля — обёртка .cd-dial: в ней число и под ним холст шкалы (cdyDialDraw).
 // День поля — в data-cday, НЕ в data-day: по data-day приложение находит полосы
 // дня и вешает на них листание дней (bindDayBars).
@@ -26040,6 +26037,13 @@ function cdyAlloc(d){
   sum('cdRpReturn', P.dirty && d.pending && n(d.norm) > 0 ? Math.min(n(d.rp_owed_before), Math.max(0, P.collected + P.cr - n(d.norm))) : n(d.rp_back_plan));
   cdyDonut(d, P.dirty ? [P.aside, P.collected, P.np] : null);
   cdyDials(d);
+  // «Подтвердить распределение» — только с изменённой раскладкой: набранное
+  // отличается от того, что предлагает приложение (владелец, 2 дек 2026: «если
+  // ничего не поменял… недоступно нажать, надо вернуться назад и подтвердить так
+  // как приложение предлагает» — кнопкой «Подтвердить» на этапе «Распределение»).
+  // Набрали ровно предложение — раскладка та же, кнопка заперта.
+  const ok = $('cdConfirm'), diff = (a, b) => Math.abs(n(a) - n(b)) > .005;
+  if(ok) ok.disabled = !(P.dirty && (diff(P.aside, d.aside) || diff(P.collected, d.collected) || diff(P.cr, d.collected_cr)));
 }
 // Ввод в поле легенды: круг и остаток — сразу, без записи.
 function cdyLive(){
@@ -26048,13 +26052,14 @@ function cdyLive(){
   if(d) cdyAlloc(d);
 }
 // Набранное в правке — черновик: ни лента, ни клавиатура ничего не пишут и ни о
-// чём не спрашивают, пока не нажато «Готово» (владелец, 2 дек 2026: «пока я не
-// нажал готово, не надо меня спрашивать, внести задним числом или нет» — до
-// этого поле писалось на каждой остановке ленты и на каждом уходе с поля, и за
-// прошедший день каждый раз шёл вопрос). «Готово» (cdyDone) пишет все изменённые
-// поля разом — за прошедший день с одним вопросом; «Подтвердить распределение»
-// берёт числа с экрана и без «Готово», как и раньше, без вопроса. Ушли со дня
-// или со страницы, не нажав ни того, ни другого, — набранное не записано.
+// чём не спрашивают (владелец, 2 дек 2026: «пока я не нажал готово, не надо
+// меня спрашивать, внести задним числом или нет» — до этого поле писалось на
+// каждой остановке ленты и на каждом уходе с поля, и за прошедший день каждый
+// раз шёл вопрос). Пишет набранное одно — «Подтвердить распределение» (fbDayOk):
+// берёт числа с экрана и подтверждает день ими, без вопроса; кнопки «Готово»
+// (cdyDone, запись полей по одному через book/day) нет с 2 дек 2026 вместе с
+// «Изменить распределение». Ушли со дня или со страницы, не подтвердив, —
+// набранное не записано.
 // Уход с поля: число приводится к виду «с пробелом тысяч», не-число и слишком
 // большое возвращаются к записанному.
 function cdyBlur(inp){
@@ -26063,44 +26068,6 @@ function cdyBlur(inp){
   else if(t.now !== null && Math.abs(t.now) > 10000000){ inp.value = cdyFmt(t.was); _toast('Слишком большое число'); }
   else inp.value = cdyFmt(t.same ? t.was : t.now);
   cdyLive();
-}
-// «Готово»: правка закрывается, изменённые поля пишутся той же ручкой, что и
-// раньше (book/day, по полю), сначала Барракуда, потом крипта, потом РП. За
-// прошедший день — один вопрос на все поля (fbAskDay), отказ возвращает
-// записанные числа. Что не записалось — возвращается к прежнему с причиной.
-async function cdyDone(){
-  if(CDY.saving) return;
-  cdyDialsFlush();
-  const dirty = [];
-  CDY_DIALS.forEach(([id]) => {
-    const inp = document.getElementById(id); if(!inp || !inp.dataset.cday) return;
-    const t = cdyTyped(inp);
-    if(Number.isNaN(t.now) || (t.now !== null && Math.abs(t.now) > 10000000)) inp.value = cdyFmt(t.was);
-    else if(!t.same) dirty.push(inp);
-  });
-  CDY.alloc = false; cdyEditors(); cdyLive();
-  if(!dirty.length) return;
-  const day = dirty[0].dataset.cday;
-  CDY.saving = true;
-  try{
-    if(!await fbAskDay(day, 'Распределение')){ dirty.forEach(inp => { inp.value = cdyFmt(cdyTyped(inp).was); }); return; }
-    let book = null, ok = false;
-    for(const inp of dirty){
-      const t = cdyTyped(inp);
-      try{
-        const res = await ownerApi.ownerFetch('/api/owner/finance/book/day', {method: 'POST', body: {day, field: inp.dataset.field, value: t.now, as: _meName()}});
-        inp.dataset.was = t.now === null ? '' : t.now; inp.value = cdyFmt(t.now);
-        inp.classList.add('saved'); setTimeout(() => inp.classList.remove('saved'), 900);
-        if(res.book) book = res.book;
-        ok = true;
-      }catch(e){
-        inp.value = cdyFmt(t.was);
-        _toast(fbCrErr(e) || 'Не удалось сохранить');
-      }
-    }
-    if(ok){ try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){} }
-    if(book){ fbApply(book); fbPaint(); }
-  }finally{ CDY.saving = false; cdyLive(); }
 }
 // ── Шкала под числом: число можно тянуть ─────────────────────────────────
 // Владелец, 2 дек 2026: «что-то по типу ползунка, но красивого, прям очень в
@@ -26116,8 +26083,8 @@ async function cdyDone(){
 // оставалось. Предложение системы стоит на шкале своим делением (золотая
 // метка): дотянули до него — поле снова «по предложению». Нажатие без движения
 // — обычный ввод с клавиатуры. Круг, «ЧП за день» и подсказки соседних полей
-// считаются на каждом делении (cdyLive); в книгу число идёт по «Готово» (cdyDone)
-// или с подтверждением дня. Правила жеста — те же, что у полосы дня (daySwipe):
+// считаются на каждом делении (cdyLive); в книгу число идёт с подтверждением дня
+// (fbDayOk). Правила жеста — те же, что у полосы дня (daySwipe):
 // касание, порог 8 px, ось; вертикальный жест листает страницу.
 const CDY_STEP = 8, CDY_UNIT = 100, CDY_TAU = .285;     // px ленты на деление; деление — сто дирхам; затухание инерции, с
 // Направление: +1 — палец вправо, число больше (лента идёт за пальцем, большие
@@ -26289,7 +26256,7 @@ function cdyDialRun(S){
   };
   cdyFrame(frame);
 }
-// Лента встала: поле отпущено. Число остаётся в поле черновиком до «Готово».
+// Лента встала: поле отпущено. Число остаётся в поле черновиком до подтверждения дня.
 function cdyDialRest(S){
   S.k0 = S.v0 = undefined;
   if(S.wrap) S.wrap.classList.remove('is-scrubbing');
@@ -26297,7 +26264,7 @@ function cdyDialRest(S){
   if(!CDY.grab && !Object.keys(D).some(id => D[id].mode)) cdyDialLive(false);
   cdyDialDraw(S);
 }
-// Довести ленты до места сразу: перед «Готово» и подтверждением число в поле
+// Довести ленты до места сразу: перед подтверждением дня число в поле
 // должно быть окончательным, а не «ещё едет».
 function cdyDialsFlush(){
   if(CDY.grab) cdyGrabEnd(true);
@@ -26322,7 +26289,7 @@ function cdyDials(d){
     cdyDialDraw(S);
   });
 }
-// Подсказка движением при входе в правку: ленты одна за другой въезжают сбоку
+// Подсказка движением при открытии страницы: ленты одна за другой въезжают сбоку
 // и с лёгким перелётом встают на место, числа над ними на миг подаются туда же,
 // куда едет лента (в сторону «больше»), — видно, что число тянется вбок.
 function cdyDialHint(){
@@ -26464,7 +26431,6 @@ function cdyBodyHtml(d, loading){
         <div><dt><span class="cd-dot cd-dot-profit"></span>ЧП за день</dt><dd id="cdLegendProfit" class="cd-legend-value">—</dd></div>
       </dl>
     </div>
-    <button type="button" class="cd-edit-distribution" id="cdEditAllocation" aria-pressed="false" disabled>${luc('sliders-horizontal', 'cd-edit-icon')}${luc('check', 'cd-done-icon')}<span id="cdAllocationEditLabel">Изменить распределение</span></button>
     <div id="cdRpCombined" class="cd-inline-note" hidden><span>РП+ всего</span><strong></strong></div>
     <!-- Фонд отдал Барракуде — в предложение РП+ долг не входит (владелец,
          24 окт 2026: норма в РП+, остальное ЧП); вписали в РП+ больше нормы —

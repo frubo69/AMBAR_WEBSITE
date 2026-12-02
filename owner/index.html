@@ -2633,12 +2633,15 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
    просто внизу кнопку, заберу всё завтра»); пока у района ждут решения расходы — заперта, с замком. */
 #star-daily-collection .sc-later-all{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:48px;margin:0;padding:10px 12px;border:1px solid #3c3147;border-radius:12px;background:#1c1526;color:#b7a8c3;font-size:12px;line-height:18px;font-weight:600;text-align:center}
 #star-daily-collection .sc-later-all[aria-disabled="true"]{border-color:#3a3140;color:#8d819b}
+#star-daily-collection .sc-later-all[disabled]{border-color:#2a2333;background:#120e1a;color:#5e5469;pointer-events:none}
 #star-daily-collection .sc-later-all>svg.lucide{width:14px!important;height:14px!important}
 /* «Заберу всё завтра» закреплена внизу над полосой вкладок (владелец, 2 дек 2026: «соберу
    всё завтра закрепи внизу над нав баром»): зона вне ленты (flex:none) на фоне страницы,
-   только на этапе «Сбор» и только когда кнопка есть (sdcStage); отступ под полосу — у
-   зоны, лента тогда без своего (#accOv.sdc ниже). Строки «Ещё ждём» под районами нет
-   («убирай ещё ждём»), ждущие дни — в подписи вкладки «Распределение». */
+   на всём этапе «Сбор» (sdcStage) — кнопка стоит всегда, без выручки к сбору она неактивна
+   (владелец, 2 дек 2026: «она не должна исчезать, просто когда нет выручки к сбору она
+   должна быть неактивна»); отступ под полосу — у зоны, лента без своего (#accOv.sdc ниже).
+   Строки «Ещё ждём» под районами нет («убирай ещё ждём»), ждущие дни — в подписи вкладки
+   «Распределение». */
 #star-daily-collection .sc-pin{flex:none;min-width:0;padding:0 12px 12px;background:var(--sc-bg)}
 #star-daily-collection .sc-before{margin:18px 12px 0;text-align:center;font-size:12px;line-height:18px;color:var(--sc-muted)}
 #star-daily-collection .sc-district{display:flex;flex-direction:column;flex:1 0 var(--sc-card,0px);min-width:0;border:1px solid #342b3e;border-radius:17px;background:var(--sc-surface)}
@@ -23035,7 +23038,7 @@ function sdcStage(n){
   if(p) p.hidden = n !== 2;
   if(dk) dk.hidden = n !== 2;             // сводка «К распределению» — только на втором этапе
   const pin = document.getElementById('sdcPin');
-  if(pin) pin.hidden = n === 2 || !pin.innerHTML.trim();   // «Заберу всё завтра» — только у сбора и только когда есть
+  if(pin) pin.hidden = n === 2;          // «Заберу всё завтра» — на всём этапе «Сбор», неактивная без выручки к сбору
   if(s && SDC.stage && SDC.stage !== n) s.scrollTop = 0;
   SDC.stage = n;
   sdcEdge();
@@ -23084,7 +23087,7 @@ function crRender(){
   const list = [...d.districts].sort((a, b) => a.empty - b.empty);
   const col = document.getElementById('sc-collection');
   if(col) col.innerHTML = `<div class="sc-districts">${list.map(sdcDistrict).join('')}</div>${d.before ? '<p class="sc-before">До начала учёта</p>' : ''}`;
-  const pin = document.getElementById('sdcPin'); if(pin) pin.innerHTML = sdcLaterAll(d);   // закреплена под лентой, над полосой вкладок
+  const pin = document.getElementById('sdcPin'); if(pin) pin.innerHTML = sdcLaterAll(d);   // закреплена под лентой, над полосой вкладок; всегда, без выручки к сбору — неактивная
   sdcStage(CRD.open ? 2 : 1);
   sdcEven();
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if(ACC_VIEW === 'cashround') sdcEven(); }).catch(() => {});
@@ -23106,15 +23109,17 @@ function crRender(){
 // полосой, строкой переноса и ссылкой «Всё завтра» «выглядит инородно и
 // дёшево — придумай просто внизу кнопку, заберу всё завтра»; счётчик и так
 // стоит на вкладке «Сбор», перенос, «соберу завтра» и «смена идёт» — на
-// карточках районов). Нечего откладывать — кнопки нет; у района расходы ещё
-// не согласованы — заперта, то же правило, что у кнопок района. Кнопка стоит
-// в закреплённой зоне под лентой, над полосой вкладок (владелец, 2 дек 2026).
-// До начала учёта кнопки нет — под районами одна подпись (crRender).
+// карточках районов). У района расходы ещё не согласованы — заперта, то же
+// правило, что у кнопок района. Кнопка стоит
+// в закреплённой зоне под лентой, над полосой вкладок, и стоит всегда (владелец,
+// 2 дек 2026: «она не должна исчезать, просто когда нет выручки к сбору она должна
+// быть неактивна»): откладывать нечего — все получены, отложены или пусты, день
+// прошедший или до начала учёта — кнопка неактивна (disabled), без замка и без
+// ответа на нажатие. Активна только за сегодня.
 function sdcLaterAll(d){
-  if(d.before) return '';
-  if(d.day !== d.today) return '';
-  const можно = (d.districts || []).filter(x => !x.empty && !x.done && !x.later);
-  if(!можно.length) return '';
+  const можно = d.before || d.day !== d.today ? []
+    : (d.districts || []).filter(x => !x.empty && !x.done && !x.later);
+  if(!можно.length) return `<button type="button" class="sc-later-all" disabled>Заберу всё завтра</button>`;
   const ждут = можно.filter(x => +x.spend_pending > 0);
   return ждут.length
     ? `<button type="button" class="sc-later-all" aria-disabled="true" data-blocked onclick="crNeedExp('${escS(ждут.map(x => x.code).join(', '))}')">${luc('lock-keyhole')}Заберу всё завтра</button>`

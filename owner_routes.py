@@ -5006,7 +5006,7 @@ def _cash_ts(iso) -> float:
         return 0.0
 
 
-async def cash_history(days_back: int = 30) -> dict:
+async def cash_history(days_back: int = 30, kind: str = "all") -> dict:
     """История сбора выручки (владелец, 4 ноя 2026: «в сборе выручки сделай
     историю и сделай возможность возвращать выручку назад»): каждое «Получил»
     и каждое снятие отметки за последние days_back дней, новые первыми.
@@ -5027,8 +5027,10 @@ async def cash_history(days_back: int = 30) -> dict:
     сбора; fact — «сдали по факту» того дня. Кто — именем (display_name), id
     наружу не идёт.
 
-    dist — распределение в той же истории (владелец, 2 дек 2026: «история
-    должна быть и сбора и распределения»): журнал db.dist_events
+    dist — история распределения, отдельная страница (владелец, 2 дек 2026:
+    «история должна быть и сбора и распределения» → «это должны быть две
+    разные истории»; kind: cash — только сбор, dist — только распределение,
+    all — обе): журнал db.dist_events
     (finance_routes, с 2 дек 2026) — каждое «Подтвердить распределение» с
     раскладкой и выручкой дня на тот момент и каждая правка поля уже
     подтверждённого дня (было → стало); подтверждения до журнала — из книги:
@@ -5038,13 +5040,16 @@ async def cash_history(days_back: int = 30) -> dict:
     now = datetime.now(timezone.utc)
     since_at = (now - timedelta(days=days_back)).isoformat()
     today = _biz_date(_now_dubai())
+    # Отметки: нажатие в окне могло закрыть дни на месяц старше окна.
+    first = today - timedelta(days=days_back + CASH_CARRY_MAX)
+    if kind == "dist":                                       # история распределения: сбор не считаем
+        return {"days": days_back, "since": since_at[:10], "today": today.isoformat(),
+                "events": [], "n": 0, "dist": await _dist_history(since_at, first, today)}
     try:
         events = [{**e, "_id": str(e.get("_id"))} for e in await db.cash_events_since(since_at)]
     except Exception as e:                                   # noqa: BLE001
         log.warning(f"[cash] журнал: {e}")
         events = []
-    # Отметки: нажатие в окне могло закрыть дни на месяц старше окна.
-    first = today - timedelta(days=days_back + CASH_CARRY_MAX)
     day_list = [(first + timedelta(days=i)).isoformat() for i in range((today - first).days + 1)]
     try:
         marks_all = await db.checklist_many(day_list)
@@ -5129,7 +5134,8 @@ async def cash_history(days_back: int = 30) -> dict:
         e["name"] = OFFICE_NAMES.get(oid, oid)
         out.append(e)
     return {"days": days_back, "since": since_at[:10], "today": today.isoformat(),
-            "events": out, "n": len(out), "dist": await _dist_history(since_at, first, today)}
+            "events": out, "n": len(out),
+            "dist": [] if kind == "cash" else await _dist_history(since_at, first, today)}
 
 
 async def _dist_history(since_at: str, first, today) -> list:
@@ -5193,13 +5199,17 @@ async def _dist_history(since_at: str, first, today) -> list:
 
 @require_owner
 async def handle_cash_history(request):
-    """GET /api/owner/cash-round/history?days=30 — история сбора: нажатия
-    «Получил» и снятия отметок, новые первыми (cash_history)."""
+    """GET /api/owner/cash-round/history?days=30&kind=cash|dist|all — история
+    сбора (нажатия «Получил» и снятия отметок) и/или распределения
+    (подтверждения и правки раскладки), новые первыми (cash_history)."""
     try:
         days = int(request.query.get("days") or 30)
     except ValueError:
         days = 30
-    return web.json_response(await cash_history(days), headers=CORS_HEADERS,
+    kind = str(request.query.get("kind") or "all")
+    if kind not in ("all", "cash", "dist"):
+        kind = "all"
+    return web.json_response(await cash_history(days, kind), headers=CORS_HEADERS,
                              dumps=lambda o: __import__("json").dumps(o, default=str))
 
 

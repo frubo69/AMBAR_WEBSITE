@@ -13,6 +13,8 @@ mongomock + настоящие ручки (finance_routes: /finance/book/day/ok,
     старше окна — нет, то же подтверждение из журнала — не дважды; у дня до
     начала учёта — без ЧП;
   • история — новые первыми, сбор (events) от распределения не меняется;
+  • kind=cash — только сбор (dist пуст), kind=dist — только распределение
+    (events пуст), без kind и с кривым — обе;
   • сломанный журнал истории не роняет: без него история отдаёт книгу.
 
     python3 tools/test_dist_history.py
@@ -124,6 +126,13 @@ async def main():
         h = await get(HIST, days=30)
         old_ = next(x for x in h["dist"] if x["day"] == D(9))
         eq("подтверждение дня до начала учёта: есть, выручка есть, ЧП нет", (old_["kind"], old_["aside"], old_["base"] is not None, old_["np_plus"]), ("ok", 1, True, None))
+
+        print("── Две истории: kind ────────────────────────────────────────────")
+        всё = await get(HIST, days=30)
+        c = await get(HIST, days=30, kind="cash"); d = await get(HIST, days=30, kind="dist"); x = await get(HIST, days=30, kind="хм")
+        eq("kind=cash — распределения нет", (c["dist"], c["n"]), ([], всё["n"]))
+        eq("kind=dist — сбора нет, распределение то же", (d["events"], d["n"], [e["id"] for e in d["dist"]]), ([], 0, [e["id"] for e in всё["dist"]]))
+        eq("кривой kind — обе", ([e["id"] for e in x["dist"]] == [e["id"] for e in всё["dist"]], x["n"]), (True, всё["n"]))
 
         print("── Сломанный журнал истории не роняет ───────────────────────────")
         orig = db.dist_events_since

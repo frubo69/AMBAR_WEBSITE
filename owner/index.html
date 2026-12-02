@@ -22972,7 +22972,7 @@ function sdcShell(){
       <button type="button" class="sc-back" aria-label="Назад" onclick="accBack()">${luc('chevron-left')}</button>
       <div class="sc-heading"><h1>Выручка</h1><span>Сбор и распределение</span></div>
       <div class="sc-date" id="sdcDate"></div>
-      <button type="button" class="acc-act fb-hist-act" aria-label="История сбора и распределения" onclick="crHist()">${luc('history')}<span>История</span></button>
+      <button type="button" class="acc-act fb-hist-act" aria-label="История" onclick="crHist()">${luc('history')}<span>История</span></button>
     </header>
     <div class="sc-steps" id="sdcSteps" role="tablist" aria-label="Этапы работы с выручкой"></div>
     <div class="rd-summary-dock" id="sdcDock" hidden>
@@ -23434,19 +23434,27 @@ function sdcItem(e){
 // (CRH, ACC_BACK = crHistBack → сбор того же дня): каждое «Получил» и каждое
 // снятие отметки за 30 дней, новые сверху, по дням; у нажатия, которое ещё
 // держит отметки, — «Вернуть»: снимает их, и дни снова едут переносом на
-// текущую страницу сбора. С 2 дек 2026 в той же ленте и распределение
-// (владелец: «история должна быть и сбора и распределения»): каждое
+// текущую страницу сбора. С 2 дек 2026 историй две, и это две разные
+// страницы (владелец: «история должна быть и сбора и распределения» → «это
+// должны быть две разные истории»): кнопка «История» в шапке открывает
+// историю того этапа, на котором стоит, — с «Сбора» историю сбора (эта), с
+// «Распределения» историю распределения (CRH.kind = dist: каждое
 // «Подтвердить распределение» с раскладкой дня и каждая правка раскладки уже
-// подтверждённого дня (r.dist с сервера, crHistDistRow).
-let CRH = {open: false, data: null, back: null, page: '', busy: false, sel: []};
-async function crHist(){
+// подтверждённого дня — r.dist с сервера, crHistDistRow; фильтра по районам
+// нет, «Вернуть» нет); назад — на тот же этап того же дня.
+let CRH = {open: false, kind: 'cash', data: null, back: null, back2: null, page: '', busy: false, sel: []};
+async function crHist(kind){
+  // без вида — история этапа, на котором стоим; back2 — куда вела стрелка до
+  // этапа «Распределение», чтобы вернуться на него и дальше уйти одним шагом
+  kind = kind || (CRH.open ? CRH.kind : (CRD.open ? 'dist' : 'cash'));
   const page = CRH.open ? CRH.page : (CR ? CR.day : accDay());
-  CRH = {open: true, data: CRH.open ? CRH.data : null, back: CRH.open ? CRH.back : ACC_BACK, page, busy: false,
-         sel: CRH.open ? (CRH.sel || []) : []};
+  CRH = {open: true, kind, data: CRH.open && CRH.kind === kind ? CRH.data : null,
+         back: CRH.open ? CRH.back : ACC_BACK, back2: CRH.open ? CRH.back2 : (CRD.open ? CRD.back : null),
+         page, busy: false, sel: CRH.open ? (CRH.sel || []) : []};
   ACC_BACK = crHistBack;
   document.getElementById('accOv').classList.remove('sdc');   // история — в шапке раздела
-  _setText('accTitle', 'История');
-  _setText('accSub', 'сбор и распределение · за 30 дней');
+  _setText('accTitle', kind === 'dist' ? 'История распределения' : 'История сбора');
+  _setText('accSub', 'за 30 дней');
   document.getElementById('accAct').innerHTML = '';
   document.getElementById('accFoot').innerHTML = '';
   const mid = document.getElementById('accMid');
@@ -23454,17 +23462,19 @@ async function crHist(){
   mid.scrollTop = 0;
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
   let r;
-  try{ r = await ownerApi.ownerFetch('/api/owner/cash-round/history', {params: {days: 30}}); }
-  catch(e){ if(CRH.open) mid.innerHTML = loadFail('crHist()'); return; }
+  try{ r = await ownerApi.ownerFetch('/api/owner/cash-round/history', {params: {days: 30, kind}}); }
+  catch(e){ if(CRH.open) mid.innerHTML = loadFail(`crHist('${kind}')`); return; }
   if(!CRH.open) return;
   CRH.data = r;
   crHistRender();
 }
 function crHistBack(){
-  ACC_BACK = CRH.back || null;
+  const dist = CRH.kind === 'dist';
+  ACC_BACK = (dist ? CRH.back2 : CRH.back) || null;
   const page = CRH.page;
-  CRH = {open: false, data: null, back: null, page: '', busy: false, sel: []};
+  CRH = {open: false, kind: 'cash', data: null, back: null, back2: null, page: '', busy: false, sel: []};
   CR_DAY = page;
+  if(dist) CR_GO = 2;                 // открыта с этапа «Распределение» — туда и назад
   const mid = document.getElementById('accMid'); if(mid) mid.scrollTop = 0;
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
   accCashRound();
@@ -23484,17 +23494,16 @@ function crHistDays(days){
 function crHistRender(){
   const mid = document.getElementById('accMid'), r = CRH.data;
   if(!mid || !CRH.open || !r) return;
-  const all = r.events || [], sel = CRH.sel || [], dist = (r.dist || []).map(e => ({...e, dist: true}));
-  // Распределение — в общей ленте со сбором по времени; района у него нет,
-  // при фильтре по районам его строк нет.
-  const ev = sel.length ? all.filter(e => sel.includes(e.district))
-    : [...all, ...dist].sort((a, b) => (_tsMs(b.at) || 0) - (_tsMs(a.at) || 0));
-  const chips = crHistChips(all);
-  const выбраны = crHistDistricts(all).filter(d => sel.includes(d.id)).map(d => d.code).join(', ');
-  _setText('accSub', выбраны ? `сбор · за 30 дней · ${выбраны}` : 'сбор и распределение · за 30 дней');
+  const dist = CRH.kind === 'dist';
+  const all = dist ? (r.dist || []) : (r.events || []), sel = dist ? [] : (CRH.sel || []);
+  const ev = sel.length ? all.filter(e => sel.includes(e.district)) : all;
+  const chips = dist ? '' : crHistChips(all);       // фильтр по районам — только у сбора
+  const выбраны = dist ? '' : crHistDistricts(all).filter(d => sel.includes(d.id)).map(d => d.code).join(', ');
+  _setText('accSub', выбраны ? `за 30 дней · ${выбраны}` : 'за 30 дней');
   if(!ev.length){
     mid.innerHTML = chips + `<div class="sc"><div class="fb-none">${
-      выбраны ? `За 30 дней по ${escS(выбраны)} нажатий не было` : 'За 30 дней нажатий не было'}</div></div>`;
+      dist ? 'За 30 дней подтверждений не было'
+           : выбраны ? `За 30 дней по ${escS(выбраны)} нажатий не было` : 'За 30 дней нажатий не было'}</div></div>`;
     return;
   }
   const days = [], сегодня = _slDay(new Date().toISOString());   // календарный день, не учётный
@@ -23506,7 +23515,7 @@ function crHistRender(){
   });
   mid.innerHTML = chips + days.map(g => `<div class="sc">
     <div class="sc-cap"><span>${escS(g.day === сегодня ? 'Сегодня' : _dayName(g.day))}</span><i>${g.rows.length} ${pluralize(g.rows.length, 'нажатие', 'нажатия', 'нажатий')}</i></div>
-    <div class="ch-list">${g.rows.map(e => e.dist ? crHistDistRow(e) : crHistRow(e)).join('')}</div></div>`).join('');
+    <div class="ch-list">${g.rows.map(dist ? crHistDistRow : crHistRow).join('')}</div></div>`).join('');
 }
 // Район в истории — кодом с названием, как везде: «B1 JVC» (владелец, 20 ноя
 // 2026: «пиши ещё и название района помимо просто букв b1 b2 b3»).
@@ -23553,12 +23562,12 @@ function crHistRow(e){
     <span class="ch-b"><em>${escS(crHistDist(e))} · ${got ? 'Получил' : 'Вернул'}</em><u>${meta}</u>${btn}</span>
     <span class="ch-sum"><b${e.net < 0 ? ' class="neg"' : ''}>${sdcMoney(e.net)}</b><small>AED</small></span></div>`;
 }
-// Распределение в истории (владелец, 2 дек 2026: «история должна быть и
-// сбора и распределения»): «Подтвердить распределение» — золотая точка, в
-// подписи раскладка дня (Барракуда, РП+ наличными и криптой, ЧП) и кто,
-// справа выручка дня; правка поля уже подтверждённого дня — пустая точка,
-// «было → стало», справа новое число. Вернуть здесь нечего: распределение
-// правят на его странице.
+// Строка истории распределения (владелец, 2 дек 2026: «история должна быть
+// и сбора и распределения», «это должны быть две разные истории»):
+// «Подтвердить распределение» — золотая точка, в подписи раскладка дня
+// (Барракуда, РП+ наличными и криптой, ЧП) и кто, справа выручка дня; правка
+// поля уже подтверждённого дня — пустая точка, «было → стало», справа новое
+// число. Вернуть здесь нечего: распределение правят на его странице.
 const CRH_FIELD = {aside: 'Барракуда', collected: 'РП+ наличными', collected_cr: 'РП+ криптой'};
 function crHistDistRow(e){
   const ok = e.kind === 'ok', money = v => v == null ? '—' : fbFmt(v);

@@ -23568,11 +23568,12 @@ function crHistRow(e){
 // «Подтвердить распределение» — золотая точка, в подписи раскладка дня
 // (Барракуда, РП+ наличными и криптой, ЧП) и кто, справа выручка дня; правка
 // поля уже подтверждённого дня — пустая точка, «было → стало», справа новое
-// число; отмена подтверждения — точка предупреждения, раскладка, что была.
-// У последнего подтверждения дня, пока день подтверждён, — «Отменить»
-// (владелец, 2 дек 2026: «сделай так, чтобы распределение можно было
-// отменить»), как «Вернуть» у сбора; подтверждение, после которого была
-// отмена, — тусклое, с «отменено» в подписи.
+// число; возврат выручки дня к распределению — точка предупреждения,
+// раскладка, что была. У последнего подтверждения дня, пока день
+// подтверждён, — «Вернуть», тем же словом, что у сбора (владелец, 2 дек
+// 2026: «сделай так, чтобы распределение можно было отменить» → «ну как бы
+// вернуть»); подтверждение, после которого вернули, — тусклое, с
+// «возвращено» в подписи.
 const CRH_FIELD = {aside: 'Барракуда', collected: 'РП+ наличными', collected_cr: 'РП+ криптой'};
 function crHistDistRow(e){
   const ok = e.kind === 'ok', undo = e.kind === 'undo', money = v => v == null ? '—' : fbFmt(v);
@@ -23582,30 +23583,30 @@ function crHistDistRow(e){
                  +e.collected_cr ? `криптой ${money(e.collected_cr)}` : '', e.np_plus != null ? `ЧП ${money(e.np_plus)}` : ''];
   const meta = [`за ${_dayName(e.day)}`]
     .concat(ok || undo ? split : [`${CRH_FIELD[e.field] || e.field || ''} ${was(e.was)} → ${was(e.value)}`])
-    .concat([ok && e.undone ? 'отменено' : '', e.by && e.by !== '—' ? e.by : '']).filter(Boolean).map(escS).join(' · ');
+    .concat([ok && e.undone ? 'возвращено' : '', e.by && e.by !== '—' ? e.by : '']).filter(Boolean).map(escS).join(' · ');
   const sum = ok || undo ? e.base : e.value;
-  const title = ok ? (e.again ? 'подтверждено заново' : 'подтверждено') : undo ? 'отменено' : 'изменено';
-  const btn = ok && e.active ? `<button type="button" class="ch-back" onclick="crHistDistUndo('${escS(e.id)}')">Отменить</button>` : '';
+  const title = ok ? (e.again ? 'подтверждено заново' : 'подтверждено') : undo ? 'возвращено' : 'изменено';
+  const btn = ok && e.active ? `<button type="button" class="ch-back" onclick="crHistDistUndo('${escS(e.id)}')">Вернуть</button>` : '';
   return `<div class="ch-r dist${undo ? ' back' : ok ? (e.undone ? ' dim' : '') : ' set'}"><b class="ch-t">${_hm(e.at)}</b><i class="dot${ok ? '' : undo ? ' warn' : ' wait'}"></i>
     <span class="ch-b"><em>Распределение · ${title}</em><u>${meta}</u>${btn}</span>
     <span class="ch-sum"><b${sum < 0 ? ' class="neg"' : ''}>${money(sum)}</b>${sum == null ? '' : '<small>AED</small>'}</span></div>`;
 }
-// Отменить подтверждение — день снова не подтверждён, деньги снова к
-// распределению; вписанные суммы остаются в дне черновиком. Ответ ручки —
+// Вернуть выручку дня к распределению — день снова не подтверждён, деньги
+// снова к распределению; вписанные суммы остаются в дне черновиком. Ответ ручки —
 // книга месяца и история распределения: книга в памяти обновляется сразу,
 // чтобы этап «Распределение», «Сейф» и «Финансы» под историей не отстали.
 async function crHistDistUndo(id){
   const e = ((CRH.data || {}).dist || []).find(x => x.id === id);
   if(!e || !e.active || CRH.busy) return;
   const split = `Барракуда ${fbFmt(e.aside)} · РП+ ${fbFmt(e.collected)}${+e.collected_cr ? ' + криптой ' + fbFmt(e.collected_cr) : ''}`;
-  if(!await askYes(`Отменить распределение за ${_dayName(e.day)} (${split})? Деньги снова к распределению`)) return;
+  if(!await askYes(`Вернуть выручку за ${_dayName(e.day)} к распределению (${split})?`)) return;
   CRH.busy = true;
   let r;
   try{ r = await ownerApi.ownerFetch('/api/owner/finance/book/day/undo', {method: 'POST', body: {day: e.day, as: _meName(), window: 30}}); }
   catch(x){
     CRH.busy = false;
     const code = ((x && x.payload) || {}).error;
-    _toast(code === 'not_confirmed' ? 'Отменять нечего — день уже не подтверждён' : fbCrErr(x) || 'Не удалось отменить');
+    _toast(code === 'not_confirmed' ? 'Возвращать уже нечего — день не подтверждён' : fbCrErr(x) || 'Не удалось вернуть');
     if(code === 'not_confirmed' && CRH.open) crHistLoad();
     return;
   }
@@ -23616,7 +23617,7 @@ async function crHistDistUndo(id){
   CRH.data = r;
   crHistRender();
   try{ Telegram.WebApp.HapticFeedback.notificationOccurred('warning'); }catch(x){}
-  _toast(`Распределение за ${_dayName(e.day)} отменено — снова к распределению`);
+  _toast(`Вернули выручку за ${_dayName(e.day)} — снова к распределению`);
 }
 // Вернуть — снять отметки «получил», которые это нажатие ещё держит. Деньги
 // снова к получению: на странице сбора дни появятся переносом.

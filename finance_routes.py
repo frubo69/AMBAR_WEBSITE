@@ -1653,8 +1653,10 @@ async def handle_day_ok(request):
 
 @require_owner
 async def handle_day_undo(request):
-    """POST {day, as, window?} — отменить подтверждение раскладки дня (владелец,
-    2 дек 2026: «сделай так, чтобы распределение можно было отменить»). День
+    """POST {day, as, window?} — вернуть выручку дня к распределению, сняв
+    подтверждение раскладки (владелец, 2 дек 2026: «сделай так, чтобы
+    распределение можно было отменить» → «ну как бы вернуть»: в интерфейсе и
+    в боте — «вернуть», тем же словом, что у сбора). День
     снова не подтверждён: Барракуда, РП+ и ЧП дня уходят из стопок, деньги
     снова «к распределению»; вписанные суммы остаются в дне черновиком —
     поправить и подтвердить заново. Крипта дня освобождается (книга крипты
@@ -1690,10 +1692,10 @@ async def handle_day_undo(request):
         await _dist_backfill(day, m, split)
         await db.fin_day_set(day, {"by": who}, unset=["ok", "ok_at", "ok_by"])
     await _touch(day[:7])
-    log.info(f"[fin] {day} подтверждение раскладки отменено (было: Барракуде {split['aside']}, "
+    log.info(f"[fin] {day} выручка возвращена к распределению (было: Барракуде {split['aside']}, "
              f"РП+ наличными {split['collected']}, криптой {split['collected_cr']}) · {who or '—'}")
     await _dist_log("undo", day, who, **split)
-    await backdate.notify(day, who, "финансы: распределение отменено",
+    await backdate.notify(day, who, "финансы: выручка возвращена к распределению",
                           f"было: Барракуде {split['aside']}, в РП {split['collected']} AED")
     try:
         window = int(body.get("window") or 30)

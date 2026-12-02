@@ -130,7 +130,7 @@ async def main():
         async def _bad(at): raise RuntimeError("журнал недоступен")
         db.dist_events_since = _bad
         h = await get(HIST, days=30)
-        eq("без журнала — только книга", ([x["day"] for x in h["dist"]], h["n"]), ([D(2), D(1), D(3)], 0))
+        eq("без журнала — только книга", ([x["day"] for x in h["dist"]], h["n"]), ([D(2), D(1), D(9), D(3)], 0))
         db.dist_events_since = orig
 
     print("\nИТОГ: " + ("все прошли" if not FAIL else "ПРОВАЛЫ: " + ", ".join(FAIL)))

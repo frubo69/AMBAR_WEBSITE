@@ -2590,19 +2590,22 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-app summary::marker{content:""}
 #star-daily-collection .sc-header{display:flex;align-items:center;gap:10px;flex:none;padding:13px 12px 12px;background:#0e0b13}
 #star-daily-collection .sc-back{display:grid;place-items:center;width:42px;height:44px;flex:none;border:1px solid #31283d;border-radius:13px;background:#17121f;color:#c0b4ce}
-/* Пилюля «История» в шапке — та, что была в шапке «РП−» до 1 дек 2026 (.acc-act.fb-hist-act;
-   на «РП−» теперь широкая кнопка внизу, .fb-hist-entry); здесь её перебивают сброс кнопок
-   :where(.sc-app button) и 17 px у svg.lucide, поэтому вид задан ещё раз с запасом по
-   специфичности (владелец, 30 ноя 2026: «тут сделай такую же историю, как в РП−»). */
-#star-daily-collection .sc-header .acc-act{display:inline-flex;align-items:center;gap:7px;flex:none;height:34px;padding:0 14px;border:1px solid var(--border2);border-radius:11px;background:var(--card);color:var(--sub);font-family:'DM Sans',sans-serif;font-size:12.5px;line-height:normal;font-weight:700;white-space:nowrap;cursor:pointer}
-#star-daily-collection .sc-header .acc-act svg.lucide{width:15px!important;height:15px!important}
-#star-daily-collection .sc-header .acc-act:active{transform:scale(.96)}
+/* Кнопка «История» в шапке — по пакету AMBAR revenue-addendum от 2 дек 2026 (владелец: «в разделе
+   сбор выручки только кнопку история поменяй из этого файла»): 46 px, скругление 13, тёмная
+   заливка, золотые кайма, иконка 20 px и текст. До этого — пилюля .acc-act.fb-hist-act из шапки
+   «РП−» (30 ноя 2026). Её перебивают сброс кнопок :where(.sc-app button) и 17 px у svg.lucide,
+   поэтому вид задан с запасом по специфичности. */
+#star-daily-collection .sc-header .rd-history-button{display:grid;grid-template-columns:20px auto;align-items:center;justify-content:center;gap:7px;flex:none;min-height:46px;padding:11px 12px;border:1px solid #66543e;border-radius:13px;background:#2c242f;color:#e2c386;font-family:Manrope,sans-serif;font-size:12px;line-height:18px;font-weight:600;white-space:nowrap;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#star-daily-collection .sc-header .rd-history-symbol{display:grid;place-items:center;width:20px;height:20px}
+#star-daily-collection .sc-header .rd-history-symbol svg.lucide{width:20px!important;height:20px!important}
+#star-daily-collection .sc-header .rd-history-button:active{background:#39303b}
 #star-daily-collection .sc-heading{flex:1;min-width:0}
 #star-daily-collection .sc-heading h1{font-size:23px;line-height:29px;font-weight:700;letter-spacing:-.04em}
 #star-daily-collection .sc-heading>span{display:block;margin-top:2px;font-size:11px;line-height:17px;color:var(--sc-muted)}
 #star-daily-collection .sc-date{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none;font-size:11px;line-height:17px}
 #star-daily-collection .sc-date strong{color:var(--sc-gold);font-weight:500}
 #star-daily-collection .sc-date>span{color:var(--sc-muted)}
+#star-daily-collection .sc-date[hidden]{display:none}
 #star-daily-collection .sc-steps{display:grid;grid-template-columns:1fr 1fr;gap:0;flex:none;background:#100d18;border-top:1px solid #251f30;border-bottom:1px solid #352c40}
 #star-daily-collection .sc-steps>button{position:relative;display:flex;align-items:center;gap:9px;min-width:0;min-height:68px;padding:12px 13px;color:#b4a9c0}
 #star-daily-collection .sc-steps>button+button{border-left:1px solid #2b2335}
@@ -2767,6 +2770,14 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .rd-summary-dock{position:relative;z-index:1;flex:none;min-width:0;padding:16px 12px 8px;background:var(--sc-bg)}
 #star-daily-collection .rd-summary-dock::after{content:"";position:absolute;top:100%;left:0;right:0;height:24px;background:linear-gradient(to bottom,var(--sc-bg),transparent);pointer-events:none;opacity:0;transition:opacity 120ms ease}
 #star-daily-collection .rd-summary-dock.rd-has-scroll::after{opacity:1}
+/* Пустое распределение по пакету revenue-addendum (владелец, 2 дек 2026: «в распределении как чат
+   гпт сказал так и делай»): книга пришла целиком, а готовых дней нет — сводки «К распределению ·
+   0 AED» нет совсем (dock скрыт весь, с краем и отступами), в ленте — своя иллюстрация 176 px и
+   «Пока нечего распределять» с подписью по настоящим группам (crDistRender). */
+#star-daily-collection .rd-empty-distribution{display:flex;flex-direction:column;align-items:center;gap:7px;padding:18px 12px 26px;text-align:center}
+#star-daily-collection .rd-empty-distribution img{display:block;width:176px;height:176px;max-width:100%;object-fit:contain;margin-bottom:5px}
+#star-daily-collection .rd-empty-distribution h2{margin:0;color:var(--sc-text);font-size:16px;line-height:23px;font-weight:600;letter-spacing:-.015em}
+#star-daily-collection .rd-empty-distribution p{margin:0;color:var(--sc-muted);font-size:12px;line-height:18px}
 @media(prefers-reduced-motion:reduce){#star-daily-collection .rd-summary-dock::after{transition:none}}
 #star-daily-collection .rd-summary{padding:14px 16px 15px;border:1px solid #66543e;border-radius:17px;background:#27202b}
 #star-daily-collection .rd-summary-top{display:flex;justify-content:space-between;align-items:center;gap:12px;color:#cbbca4;font-size:12px;line-height:18px}
@@ -2790,7 +2801,7 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
   #star-daily-collection .sc-header{gap:8px;padding-inline:10px}
   #star-daily-collection .sc-heading h1{font-size:21px;line-height:27px}
   #star-daily-collection .sc-heading>span{max-width:128px;line-height:15px}
-  #star-daily-collection .sc-header .acc-act{padding:0 10px;gap:5px}
+  #star-daily-collection .sc-header .rd-history-button{padding-inline:10px;gap:6px}
   #star-daily-collection .sc-steps>button{gap:7px;padding-inline:10px}
   #star-daily-collection .sc-steps strong{font-size:12px;line-height:18px}
   #star-daily-collection .sc-steps small{font-size:11px;line-height:15px}
@@ -22938,7 +22949,7 @@ function sdcShell(){
       <button type="button" class="sc-back" aria-label="Назад" onclick="accBack()">${luc('chevron-left')}</button>
       <div class="sc-heading"><h1>Выручка</h1><span>Сбор и распределение</span></div>
       <div class="sc-date" id="sdcDate"></div>
-      <button type="button" class="acc-act fb-hist-act" aria-label="История" onclick="crHist()">${luc('history')}<span>История</span></button>
+      <button type="button" class="rd-history-button" aria-label="История выручки" onclick="crHist()"><span class="rd-history-symbol" aria-hidden="true">${luc('history')}</span><span>История</span></button>
     </header>
     <div class="sc-steps" id="sdcSteps" role="tablist" aria-label="Этапы работы с выручкой"></div>
     <div class="rd-summary-dock" id="sdcDock" hidden>
@@ -23030,14 +23041,16 @@ window.addEventListener('resize', () => sdcEven());
 // Этап: один из двух разделов виден, второй скрыт; сводка — только у распределения.
 function sdcStage(n){
   const c = document.getElementById('sc-collection'), p = document.getElementById('sc-distribution'),
-        s = document.getElementById('sdcScroll'), dk = document.getElementById('sdcDock');
+        s = document.getElementById('sdcScroll');
   if(c) c.hidden = n === 2;
   if(p) p.hidden = n !== 2;
-  if(dk) dk.hidden = n !== 2;             // сводка «К распределению» — только на втором этапе
+  const dt = document.getElementById('sdcDate');
+  if(dt) dt.hidden = n === 2;            // день сбора — только на «Сборе»: в шапке распределения строки даты нет (пакет revenue-addendum, 2 дек 2026)
   const pin = document.getElementById('sdcPin');
   if(pin) pin.hidden = n === 2;          // «Заберу всё завтра» — на всём этапе «Сбор», неактивная без выручки к сбору
   if(s && SDC.stage && SDC.stage !== n) s.scrollTop = 0;
   SDC.stage = n;
+  sdcDock();                             // сводка «К распределению» — только на втором этапе, и не при пустом распределении
   sdcEdge();
 }
 // Мягкий край под сводкой (пакет AMBAR-REVENUE-DISTRIBUTION, 27 ноя 2026): градиент
@@ -23051,15 +23064,18 @@ function sdcEdge(){
 // подтверждённых дней — из полного набора дней сбора (crDistState: ждущие сбор и
 // уже распределённые не входят, крипта второй раз не прибавляется; тот же итог,
 // что в подписи вкладки). Книга ещё не пришла или пришла не вся — прочерки, не
-// ноль; готовых нет, а ждущие или подтверждённые есть — 0 и «Нет готовых дней».
-// Нажатие на сводку ничего не подтверждает.
+// ноль. Книга пришла целиком, а готовых дней нет — сводки нет совсем: ни «0 AED»,
+// ни «Нет готовых дней», ни места под них, вместо неё иллюстрация в ленте
+// (crDistRender; пакет revenue-addendum, владелец 2 дек 2026). На «Сборе» и в
+// истории сводки нет никогда. Нажатие на сводку ничего не подтверждает.
 function sdcDock(){
-  const cnt = document.getElementById('sdcDockCount'), sum = document.getElementById('sdcDockSum');
-  if(!cnt || !sum) return;
-  const st = crDistState(), n = st.pend.length;
-  if(!CR || !st.known){ cnt.textContent = '—'; sum.textContent = '—'; return; }
-  cnt.textContent = n ? `${n} ${pluralize(n, 'день', 'дня', 'дней')}` : 'Нет готовых дней';
-  sum.textContent = n ? sdcMoney(st.sum) : '0';
+  const dk = document.getElementById('sdcDock'), cnt = document.getElementById('sdcDockCount'), sum = document.getElementById('sdcDockSum');
+  if(!dk || !cnt || !sum) return;
+  const st = crDistState(), n = st.pend.length, known = !!CR && st.known;
+  dk.hidden = SDC.stage !== 2 || (known && !n);
+  if(!known){ cnt.textContent = '—'; sum.textContent = '—'; return; }
+  cnt.textContent = `${n} ${pluralize(n, 'день', 'дня', 'дней')}`;
+  sum.textContent = sdcMoney(st.sum);
 }
 function sdcHead(){
   const el = document.getElementById('sdcDate'), d = CR; if(!el || !d) return;
@@ -23821,6 +23837,7 @@ function crDistState(){
   const pend = days.filter(b => b && b.base > 0 && !b.ok);
   const any = days.some(b => b && b.base > 0);
   return {wait, waiting, ready, known, any, pend, sum: pend.reduce((a, b) => a + b.base, 0),
+          confirmed: days.filter(b => b && b.ok).length,
           locked: !CR || !ready.length,
           done: known && any && !pend.length && !waiting.length};
 }
@@ -24028,6 +24045,12 @@ function crDistBack(){
 // только готовые к распределению»): групп «В сейфе» и «Ждём выручку» нет —
 // ждущих держит замок вкладки и сводка сверху, подтверждённые — в «Истории
 // распределения». Готовый день без выручки — одной строкой без действий.
+// Готовых дней нет, а книга пришла целиком (пакет revenue-addendum, владелец
+// 2 дек 2026: «в распределении как чат гпт сказал так и делай») — сверху ленты
+// своя иллюстрация и «Пока нечего распределять», подпись по настоящим группам:
+// ждём выручку с районов → «Ждём выручку», иначе есть подтверждённые дни →
+// «Выручка в сейфе», иначе «Выручки пока нет»; сводка над лентой при этом
+// скрыта (sdcDock). Строки готовых дней без выручки остаются под ней.
 function crDistRender(){
   const p = document.getElementById('sc-distribution'); if(!p || !CRD.open) return;
   const pend = [], none = [];
@@ -24042,7 +24065,11 @@ function crDistRender(){
   // за готовые дни выручки нет) — одна строка.
   const rows = (pend.length ? grp('', 'circle-dot', 'Ждут подтверждения', 'sf-day-list', pend.map(b => sfyPendRow(b))) : '')
     + none.map(sdcNoneRow).join('');
-  p.innerHTML = `<div class="sf-days-host">${rows || '<div class="rd-message" role="status">Готовых к распределению дней нет</div>'}</div>`;
+  const st = crDistState(), known = !!CR && st.known;
+  const empty = known && !st.pend.length
+    ? `<section class="rd-empty-distribution" role="status"><img src="/owner/distribution-empty-v4.webp" width="176" height="176" alt=""><h2>Пока нечего распределять</h2><p>${
+        st.waiting.length ? 'Ждём выручку' : st.confirmed ? 'Выручка в сейфе' : 'Выручки пока нет'}</p></section>` : '';
+  p.innerHTML = `<div class="sf-days-host">${empty}${rows || (empty ? '' : '<div class="rd-message" role="status">Загрузка…</div>')}</div>`;
   crStepsPaint();
   sdcEdge();
 }

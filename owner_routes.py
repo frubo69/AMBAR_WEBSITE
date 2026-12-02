@@ -5182,7 +5182,8 @@ async def _dist_history(since_at: str, first, today) -> list:
                 for x in restored:
                     r = rows.get(x["day"])
                     if r is not None:
-                        x["np_plus"], x["base"] = r.get("np_plus"), r.get("base")
+                        # день до начала учёта: выручка по приложению есть, ЧП книга обнуляет — не показываем
+                        x["np_plus"], x["base"] = (None if r.get("before") else r.get("np_plus")), r.get("base")
         except Exception as e:                               # noqa: BLE001
             log.warning(f"[cash] книга месяца для истории: {e}")
     out.extend(restored)

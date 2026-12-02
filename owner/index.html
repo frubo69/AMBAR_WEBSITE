@@ -2904,11 +2904,6 @@ html.kb #accOv.sdc .sc-pin{display:none}
 #ambar-cash-day .cd-step-heading p{font-size:11px;line-height:17px;color:var(--cd-muted)}
 #ambar-cash-day .cd-panel-head>svg{color:#b39c79}
 #ambar-cash-day .cd-app strong small{font:400 11px/17px Manrope,sans-serif;color:var(--cd-muted);letter-spacing:0}
-#ambar-cash-day .cd-collection-link{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:9px 14px;border-top:1px solid #342a3e;border-bottom:1px solid #342a3e;background:#1b1624;font-size:12px;line-height:18px}
-#ambar-cash-day .cd-collection-link>span{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
-#ambar-cash-day .cd-collection-link>span>svg{color:#9db6a6}
-#ambar-cash-day .cd-collection-link>strong{font-size:12px;font-weight:500;color:#abc0b3;white-space:nowrap}
-#ambar-cash-day .cd-collection-link>svg.lucide{width:13px!important;height:13px!important;color:#9d8ba8}
 #ambar-cash-day .cd-status{padding:4px 7px;border-radius:7px;background:#332938;color:#d5bc8d;font-size:11px;line-height:16px;white-space:nowrap}
 #ambar-cash-day .cd-status.is-confirmed{background:#25312b;color:#a8c1af}
 #ambar-cash-day .cd-allocation-base{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px 0}
@@ -3129,7 +3124,6 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 /* Состояния, которых в макете нет, — теми же красками: частичный сбор по районам,
    пустой день (поле под фокусом и после записи — у чисел легенды, .cd-legend-field).
    Поясняющих текстов пакета на экране нет (владелец, 3 окт 2026, подтверждено 23 ноя). */
-#ambar-cash-day .cd-collection-link.is-partial>span>svg{color:#c6b08a}
 #ambar-cash-day .cd-unavailable{color:var(--cd-muted)}
 #ambar-cash-day .cd-unavailable h2{color:var(--cd-text)}
 /* длинное имя старшего в плашке «Подтверждено · кто» переносится, а не режется */
@@ -25873,9 +25867,9 @@ const CDY = {step: 'allocation', from: '', alloc: false, trOpen: false, ro: null
 // Шага «Проверить выручку» (наличные − вычеты = выручка по приложению, поле
 // «Собрал по факту», разница) нет с 30 ноя 2026 (владелец: «в распределении
 // 4 шага — нам сверка, которая 1 шаг, не нужна»): страница начинается с
-// распределения; «Расходы ждут решения» и «Получил по районам» — под его
-// основанием. Основание дня сервер считает как и раньше (handed_fact / сверка
-// смены / по приложению), откуда оно — подпись над числом.
+// распределения; «Расходы ждут решения» — под его основанием («Получил по
+// районам» там нет с 2 дек 2026). Основание дня сервер считает как и раньше
+// (handed_fact / сверка смены / по приложению), откуда оно — подпись над числом.
 const CDY_STEPS = ['allocation', 'safe'];
 const CDY_T = {allocation: 'Распределение', safe: 'Остатки в сейфе'};
 async function accFinDay(){
@@ -26531,7 +26525,6 @@ function cdyBodyHtml(d, loading){
     <div class="cd-allocation-base"><div><span id="cdBaseSource">По приложению</span><strong id="cdAllocationBase">— <small>AED</small></strong></div><span class="cd-status" id="cdAllocationStatus" hidden></span></div>
     <div class="cd-base-notes" id="cdBaseNotes" hidden>
       <div class="cd-state-note is-warning" id="cdPendingNote" hidden><span>Расходы ждут решения</span> <strong id="cdPendingAmt"></strong></div>
-      <button type="button" class="cd-collection-link" id="cdCollection" onclick="fbToCash()" hidden><span id="cdCollectionLbl"></span><strong id="cdCollectionN"></strong>${luc('chevron-right')}</button>
     </div>
     <div class="cd-chart-grid">
       <section id="cdAllocationChart" class="cd-donut" aria-label="Распределение наличной выручки">
@@ -26609,17 +26602,11 @@ function cdySync(d){
   // состояние дня над панелью — одним фактом, виден на любом шаге
   const note = $('cdDayNote'); if(note){ note.hidden = live; note.textContent = d.before ? 'До начала учёта' : d.future ? 'Будущий учётный день' : ''; }
   // 1. под основанием распределения — расходы, ждущие решения (в выручку не
-  // вычтены), и «Получил по районам» (были на шаге «Проверить выручку»)
+  // вычтены). Строки «Получил по районам · N из N» (была там же, вела в сбор)
+  // нет с 2 дек 2026 (владелец: «убери получил по районам 5 из 5»).
   const pendOn = show('cdPendingNote', n(d.spend_pending) > 0);
   if(pendOn) text('cdPendingAmt', fbFmt(d.spend_pending) + ' AED');
-  const collOn = show('cdCollection', n(d.cash_need) > 0);
-  if(collOn){
-    const full = n(d.cash_got) >= n(d.cash_need);
-    html('cdCollectionLbl', `${luc(full ? 'circle-check' : 'clock-3')}Получил по районам`);
-    text('cdCollectionN', `${fbFmt(d.cash_got)} из ${fbFmt(d.cash_need)}`);
-    $('cdCollection').classList.toggle('is-partial', !full);
-  }
-  show('cdBaseNotes', pendOn || collOn);
+  show('cdBaseNotes', pendOn);
   const manualFact = d.handed_src === 'manual', recon = d.handed_src === 'recon';
   // 2. распределение: основание, круг, предложения, состояние дня
   text('cdBaseSource', manualFact ? 'Собрал по факту' : recon ? 'По сверке' : 'По приложению');
@@ -26715,11 +26702,6 @@ function cdyDonut(d, typed){
   const center = chart.querySelector('.cd-donut-center'); if(center) center.hidden = !ok;
   _setText('cdDonutDescription', ok ? `Барракуда: ${fbFmt(parts[0])} AED; РП наличными: ${fbFmt(parts[1])} AED; ЧП за день: ${fbFmt(parts[2])} AED. Крипта не включена.` : '');
   chart.classList.toggle('is-rendered', ok);
-}
-// Сбор выручки — тот же день, отсюда и обратно.
-function fbToCash(){
-  accOpen('cashround');
-  ACC_BACK = () => accOpen('finday');
 }
 // Строка дня в месячных списках ведёт в кассу этого дня; стрелка назад
 // возвращает в список.

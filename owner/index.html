@@ -4058,6 +4058,272 @@ html.kb #accOv.pyr #ambar-payroll[data-shell="existing"] .py-content{padding-bot
 #ambar-payroll #fbList-people{display:contents}
 /* Числа на месте (fbPaint): минус — класс dn, как везде в книге; неизвестно — тускло. */
 #ambar-payroll :is(.py-metric dd,.py-read-row strong,.py-entry-value span).dn{color:var(--py-red)}
+/* ── «РП−» в новом виде (владелец, 2 дек 2026, пакет ChatGPT AMBAR-RP) ──────
+   Все страницы раздела (главная, группы, оплаты, зарплаты, люди, статья,
+   история, перевод, история переводов) — в #ambar-rp-design внутри середины
+   раздела (#accOv.rpo): одна лента .rp-scroll и док действий .rp-action-dock
+   прямо над таббаром приложения; шапка раздела и таббар — прежние. Пакетная
+   оболочка .rp-shell (своя шапка и навигация) не ставится. Ступени плотности
+   пакета (container queries по размеру телефона) — классами на .rp-app
+   (rp-h740 / rp-h700 / rp-h620 / rp-w390 / rp-w355), их ставит rpoFit(). */
+#accOv.rpo #accRail,#accOv.rpo .stk-foot{display:none}
+#accOv.rpo.show #accMid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
+#accOv.rpo.bar-on #accMid{padding-bottom:var(--tbh,80px)}
+#accOv.rpo #ambar-rp-design{flex:1 1 auto;min-height:0;min-width:0;display:flex;flex-direction:column}
+#accOv.rpo:not(.bar-on) .rp-action-dock{padding-bottom:calc(12px + var(--safe-bottom,0px))}
+#accOv.rpo .stk-ttl-s:empty{display:none}
+html.kb #accOv.rpo #accMid{padding-bottom:0}
+html.kb #accOv.rpo .rp-scroll{padding-bottom:50vh}
+#ambar-rp-design{--rp-bg:#0d0a12;--rp-panel:#191420;--rp-raised:#231c2d;--rp-field:#100d16;--rp-line:#332b3e;--rp-text:#f2eff3;--rp-muted:#b1a6bd;--rp-gold:#ddbd7c;--rp-green:#a4c6b1;--rp-red:#e5a0a5;--rp-danger:#63323e;--rp-radius:20px;--rp-space:16px;min-width:0;min-height:0}
+#ambar-rp-design .rp-app,#ambar-rp-design .rp-app *{box-sizing:border-box}
+#ambar-rp-design .rp-app{color:var(--rp-text);font-family:Manrope,system-ui,sans-serif;font-size:14px;line-height:1.45;color-scheme:dark}
+/* сброс по тегам — через :where(), чтобы правила классов (.rp-tile, .rp-action…) были весомее */
+#ambar-rp-design :where(.rp-app) [hidden]{display:none!important}
+#ambar-rp-design :where(.rp-app) button,#ambar-rp-design :where(.rp-app) input,#ambar-rp-design :where(.rp-app) textarea{font:inherit}
+#ambar-rp-design :where(.rp-app) button{color:inherit;border:0;background:none;padding:0;margin:0;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+#ambar-rp-design :where(.rp-app) button:disabled{opacity:.36;cursor:default}
+#ambar-rp-design :where(.rp-app) button:focus-visible,#ambar-rp-design :where(.rp-app) input:focus-visible,#ambar-rp-design :where(.rp-app) textarea:focus-visible{outline:2px solid var(--rp-gold);outline-offset:3px}
+#ambar-rp-design :where(.rp-app) svg{width:20px;height:20px;stroke-width:1.65;flex:none}
+#ambar-rp-design :where(.rp-app) h2,#ambar-rp-design :where(.rp-app) h3,#ambar-rp-design :where(.rp-app) p,#ambar-rp-design :where(.rp-app) form{margin:0}
+#ambar-rp-design :where(.rp-app) input,#ambar-rp-design :where(.rp-app) textarea{font-size:max(16px,1em)}
+#ambar-rp-design .rp-app{width:100%;flex:1 1 auto;margin:0;background:var(--rp-bg);padding:0;border:0;border-radius:0;position:relative;min-width:0;min-height:0;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto}
+#ambar-rp-design .rp-scroll{min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;padding:14px 12px 20px;scroll-padding-block:16px 24px;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#44394f transparent}
+#ambar-rp-design .rp-page-content{display:flex;flex-direction:column;gap:var(--rp-space);min-width:0;min-height:100%;height:auto}
+#ambar-rp-design .rp-page-content>*{flex-shrink:0}
+#ambar-rp-design .rp-action-dock{display:flex;align-items:stretch;gap:8px;padding:10px 12px 12px;background:var(--rp-bg);border-top:1px solid var(--rp-line);min-width:0;position:relative;z-index:2}
+#ambar-rp-design .rp-action-dock:empty{display:none}
+#ambar-rp-design .rp-action-dock>.rp-action,#ambar-rp-design .rp-action-dock>.rp-wide{flex:1;min-width:0;min-height:50px}
+#ambar-rp-design .rp-action-dock>.rp-wide{padding:13px 15px}
+#ambar-rp-design .rp-action-dock>.rp-dock-history{flex:0 1 auto;padding:8px 12px;gap:7px;max-width:60%;text-align:left}
+#ambar-rp-design .rp-dock-history svg{width:18px;height:18px}
+#ambar-rp-design .rp-dock-history-copy{display:grid;gap:1px;min-width:0}
+#ambar-rp-design .rp-dock-history-copy small{color:var(--rp-muted);font-size:11px;font-weight:400;line-height:1.35;overflow-wrap:anywhere}
+#ambar-rp-design .rp-action-dock.rp-transfer-dock{flex-direction:column;padding:10px 12px;gap:8px}
+#ambar-rp-design .rp-transfer-dock>.rp-action{flex:none}
+#ambar-rp-design .rp-recent-transfers{min-height:44px;flex:none;display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:10px;padding:6px 4px;border-radius:10px;background:transparent;width:100%;font-size:13px;font-weight:500;line-height:1.35}
+#ambar-rp-design .rp-recent-symbol{width:20px;height:20px;display:grid;place-items:center;color:var(--rp-muted)}
+#ambar-rp-design .rp-recent-symbol svg{width:18px;height:18px}
+#ambar-rp-design .rp-recent-copy{display:block;min-width:0}
+#ambar-rp-design .rp-recent-end{display:flex;align-items:center;justify-content:flex-end;gap:8px;color:var(--rp-muted)}
+#ambar-rp-design .rp-recent-end small{font-size:11px;line-height:16px;font-weight:400}
+#ambar-rp-design .rp-recent-chevron{width:16px;height:16px;display:grid;place-items:center}
+#ambar-rp-design .rp-recent-chevron svg{width:16px;height:16px}
+#ambar-rp-design .rp-panel{background:var(--rp-panel);border:1px solid var(--rp-line);border-radius:var(--rp-radius);overflow:hidden}
+#ambar-rp-design .rp-month{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:14px;font-weight:600}
+#ambar-rp-design .rp-month button{width:44px;height:44px;background:transparent;display:grid;place-items:center;color:var(--rp-gold)}
+#ambar-rp-design .rp-overview{padding:0 16px 18px}
+#ambar-rp-design .rp-overview .rp-month{margin:0 -8px 14px;border-bottom:1px solid var(--rp-line);padding-bottom:8px}
+#ambar-rp-design .rp-overview-label{color:var(--rp-muted);font-size:13px;margin-bottom:5px}
+#ambar-rp-design .rp-overview-value{font-family:'Space Grotesk',Manrope,sans-serif;font-size:36px;line-height:1.15;letter-spacing:-1.2px;font-weight:500;display:flex;gap:8px;align-items:baseline;font-variant-numeric:tabular-nums}
+#ambar-rp-design .rp-unit{font:400 12px Manrope,sans-serif;color:var(--rp-muted);letter-spacing:0;white-space:nowrap}
+#ambar-rp-design .rp-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#ambar-rp-design .rp-menu>.rp-wide{grid-column:1/-1}
+#ambar-rp-design .rp-tile{background:var(--rp-panel);border:1px solid var(--rp-line);border-radius:16px;min-height:106px;padding:14px 11px 12px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:15px;font-size:12px;line-height:1.35;font-weight:500}
+#ambar-rp-design .rp-tile>svg{color:var(--rp-gold);width:22px;height:22px}
+#ambar-rp-design .rp-tile:active{background:var(--rp-raised)}
+#ambar-rp-design .rp-tile.rp-transfer-tile{grid-column:span 2;background:var(--rp-raised);position:relative;padding-right:25px}
+#ambar-rp-design .rp-transfer-tile .rp-tile-arrow{position:absolute;bottom:15px;right:11px;color:var(--rp-muted);width:16px;height:16px}
+#ambar-rp-design .rp-wide{width:100%;padding:16px;min-height:58px;background:var(--rp-raised);border-radius:16px;display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600}
+#ambar-rp-design .rp-wide>svg:first-child{color:var(--rp-gold)}
+#ambar-rp-design .rp-wide>svg:last-child{margin-left:auto;width:17px;color:var(--rp-muted)}
+#ambar-rp-design .rp-submenu{grid-template-columns:repeat(2,minmax(0,1fr))}
+#ambar-rp-design .rp-submenu .rp-tile{min-height:114px;font-size:14px;padding:16px}
+#ambar-rp-design .rp-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:16px 4px;gap:0}
+#ambar-rp-design .rp-stat{padding:0 11px;min-width:0}
+#ambar-rp-design .rp-stat+.rp-stat{border-left:1px solid var(--rp-line)}
+#ambar-rp-design .rp-stat-label{color:var(--rp-muted);font-size:11px;line-height:1.35;min-height:30px;display:block;margin-bottom:7px}
+#ambar-rp-design .rp-stat-value{font-family:'Space Grotesk',Manrope,sans-serif;font-size:22px;letter-spacing:-.7px;font-weight:500;line-height:1.15;font-variant-numeric:tabular-nums;display:block;white-space:nowrap}
+#ambar-rp-design .rp-stat .rp-unit{display:block;font-size:11px;margin-top:5px}
+#ambar-rp-design .rp-negative{color:var(--rp-red)!important}
+#ambar-rp-design :is(.rp-stat-value,.rp-money,.rp-history-amount,.rp-overview-value>span,.rp-account-copy>span).dn{color:var(--rp-red)}
+#ambar-rp-design :is(.rp-money,.rp-stat-value).ok{color:var(--rp-green)}
+#ambar-rp-design .rp-section-head{padding:14px 16px;background:var(--rp-raised);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:600;border-bottom:1px solid var(--rp-line)}
+#ambar-rp-design .rp-section-head h3{font:inherit}
+#ambar-rp-design .rp-section-head>span{font-size:12px;color:var(--rp-muted);font-weight:400}
+#ambar-rp-design .rp-payment{padding:16px}
+#ambar-rp-design .rp-payment+.rp-payment{border-top:1px solid var(--rp-line)}
+#ambar-rp-design .rp-payment-top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+#ambar-rp-design .rp-payment-name{display:flex;align-items:center;gap:8px;min-height:26px;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+#ambar-rp-design .rp-code{background:var(--rp-raised);color:var(--rp-gold);border-radius:7px;font-size:10px;display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:25px;padding:0 6px;font-weight:600;flex:none}
+#ambar-rp-design .rp-payment-meta{font-size:11px;line-height:1.55;color:var(--rp-muted);margin-top:5px}
+#ambar-rp-design .rp-payment-meta:empty{display:none}
+#ambar-rp-design .rp-due{display:block;margin-top:2px;color:var(--rp-green);font-size:12px}
+#ambar-rp-design .rp-soon{color:var(--rp-gold)}
+#ambar-rp-design .rp-payment-right{text-align:right}
+#ambar-rp-design .rp-money{font-family:'Space Grotesk',Manrope,sans-serif;font-variant-numeric:tabular-nums;font-size:22px;line-height:1.25;letter-spacing:-.6px;font-weight:500;white-space:nowrap}
+#ambar-rp-design .rp-money .rp-unit{font-size:10px;margin-left:4px}
+#ambar-rp-design .rp-action{background:var(--rp-gold);color:#251c0c;min-height:44px;border-radius:12px;font-size:13px;font-weight:600;padding:11px 16px;text-align:center;display:inline-flex;justify-content:center;align-items:center;gap:7px}
+#ambar-rp-design .rp-payment-right .rp-action{margin-top:9px;min-width:100px}
+#ambar-rp-design .rp-action.rp-secondary{background:var(--rp-raised);color:var(--rp-text)}
+#ambar-rp-design .rp-action.rp-danger{background:var(--rp-danger);color:#ffe8eb}
+#ambar-rp-design .rp-full{width:100%;min-height:50px}
+#ambar-rp-design .rp-deposit-line{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--rp-line);margin-top:14px;padding-top:12px;color:var(--rp-muted);font-size:12px}
+#ambar-rp-design .rp-deposit-line strong{font-weight:400;color:var(--rp-text);margin-left:7px}
+#ambar-rp-design .rp-deposit-line .rp-action{min-height:44px;padding:8px 12px;font-size:11px;flex:none}
+#ambar-rp-design .rp-payment .rp-receipt{margin-top:12px;width:100%}
+#ambar-rp-design .rp-people-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 12px;background:var(--rp-raised);border-bottom:1px solid var(--rp-line)}
+#ambar-rp-design .rp-district-title{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+#ambar-rp-design .rp-district-title>.rp-code{width:28px;height:28px;background:var(--rp-panel);border-radius:8px}
+#ambar-rp-design .rp-district-copy{display:grid;gap:1px;min-width:0}
+#ambar-rp-design .rp-district-copy h3{font-size:13px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+#ambar-rp-design .rp-district-copy small{color:var(--rp-muted);font-size:11px;line-height:1.4}
+#ambar-rp-design .rp-person-grid{display:flex;flex-wrap:wrap;gap:8px;padding:6px 12px}
+#ambar-rp-design .rp-person{background:var(--rp-raised);border-radius:999px;padding:6px 12px;min-height:44px;display:flex;gap:7px;align-items:center;font-size:12px;min-width:0;max-width:100%;line-height:1.4}
+#ambar-rp-design .rp-person>svg{width:17px;height:17px;color:var(--rp-muted)}
+#ambar-rp-design .rp-person.paid{color:var(--rp-gold)}
+#ambar-rp-design .rp-person>span{min-width:0;overflow-wrap:anywhere}
+#ambar-rp-design .rp-person small{display:block;font-size:11px}
+#ambar-rp-design .rp-person.rp-person-operator{flex:0 1 auto;max-width:52%;padding:6px 8px;border-radius:11px;background:var(--rp-panel)}
+#ambar-rp-design .rp-page-content[data-page=people]{gap:8px}
+#ambar-rp-design .rp-app[data-page=people]>.rp-scroll{padding:12px}
+#ambar-rp-design .rp-form{padding:18px 16px;display:flex;flex-direction:column;gap:18px}
+#ambar-rp-design .rp-form h3{font-size:14px;font-weight:600}
+#ambar-rp-design .rp-label{font-size:12px;color:var(--rp-muted);display:flex;flex-direction:column;gap:7px;min-width:0}
+#ambar-rp-design .rp-input{width:100%;min-width:0;background:var(--rp-field);border:1px solid var(--rp-line);border-radius:12px;color:var(--rp-text);padding:13px 12px;font-size:16px;min-height:48px;outline-offset:2px;-webkit-appearance:none;appearance:none}
+#ambar-rp-design .rp-input::placeholder{color:#897e96}
+#ambar-rp-design textarea.rp-input{resize:vertical;min-height:76px;line-height:1.4}
+#ambar-rp-design .rp-route-fields{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);align-items:end;gap:8px}
+#ambar-rp-design .rp-route-fields>svg{margin-bottom:15px;width:18px;color:var(--rp-muted)}
+#ambar-rp-design .rp-amount-line{display:flex;align-items:center;background:var(--rp-field);border:1px solid var(--rp-line);border-radius:12px;padding-right:14px;gap:8px}
+#ambar-rp-design .rp-amount-line input{border:0;background:transparent;font-family:'Space Grotesk',Manrope,sans-serif;font-size:26px;padding:13px;letter-spacing:-.5px}
+#ambar-rp-design .rp-receipt{padding:14px;background:var(--rp-raised);border-radius:13px;display:flex;align-items:center;gap:12px;position:relative;min-height:56px;font-size:12px;color:var(--rp-text);font-weight:500}
+#ambar-rp-design .rp-receipt>svg{color:var(--rp-gold)}
+#ambar-rp-design .rp-receipt img{width:36px;height:40px;object-fit:cover;border-radius:5px;flex:none}
+#ambar-rp-design .rp-receipt.rp-invalid,#ambar-rp-design .rp-receipt.need{box-shadow:inset 0 0 0 1px var(--rp-red);color:var(--rp-red)}
+#ambar-rp-design .rp-chips{display:flex;gap:7px;flex-wrap:wrap}
+#ambar-rp-design .rp-chip{background:var(--rp-raised);color:var(--rp-muted);border-radius:10px;padding:10px 12px;min-height:44px;font-size:12px;display:flex;align-items:center;gap:5px}
+#ambar-rp-design .rp-chip[aria-pressed=true]{background:var(--rp-gold);color:#251c0c}
+#ambar-rp-design .rp-account-balances{padding:14px 0;border-bottom:1px solid var(--rp-line);display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#ambar-rp-design .rp-account-balances .rp-stat{padding:0 8px}
+#ambar-rp-design .rp-account-balances .rp-stat-label{min-height:auto;margin-bottom:7px;font-size:12px}
+#ambar-rp-design .rp-account-balances .rp-stat-value{font-size:22px}
+#ambar-rp-design .rp-account-pair{position:relative}
+#ambar-rp-design .rp-account{display:flex;width:100%;align-items:center;gap:12px;padding:18px 16px;background:var(--rp-panel);min-height:102px}
+#ambar-rp-design .rp-account+.rp-account{border-top:1px solid var(--rp-line)}
+#ambar-rp-design .rp-account>svg:last-child{margin-left:auto;color:var(--rp-muted);width:16px}
+#ambar-rp-design .rp-account-icon{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:var(--rp-raised);color:var(--rp-gold);flex:none}
+#ambar-rp-design .rp-account-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+#ambar-rp-design .rp-account-copy small{color:var(--rp-muted);font-size:11px}
+#ambar-rp-design .rp-account-copy b{font-size:17px;font-weight:600}
+#ambar-rp-design .rp-account-copy>span{font-size:12px;color:var(--rp-muted);font-variant-numeric:tabular-nums}
+#ambar-rp-design .rp-swap{position:absolute;right:36px;top:calc(50% - 22px);background:var(--rp-raised);width:44px;height:44px;border:4px solid var(--rp-panel);border-radius:50%;display:grid;place-items:center;color:var(--rp-gold);z-index:1}
+#ambar-rp-design .rp-swap svg{width:16px;height:16px}
+#ambar-rp-design .rp-transfer-form{display:flex;flex-direction:column;gap:18px}
+#ambar-rp-design .rp-app[data-page=transfer]>.rp-scroll{padding:12px}
+#ambar-rp-design .rp-page-content[data-page=transfer]{gap:12px}
+#ambar-rp-design .rp-page-content[data-page=transfer] .rp-transfer-form{gap:12px}
+#ambar-rp-design .rp-transfer-details .rp-transfer-amount{padding:12px 16px 10px;display:grid;gap:4px;text-align:left;align-items:stretch}
+#ambar-rp-design .rp-transfer-amount>span:first-child{font-size:12px;color:var(--rp-muted)}
+#ambar-rp-design .rp-transfer-details .rp-transfer-number{display:flex;width:100%;gap:12px;justify-content:flex-start;align-items:center}
+#ambar-rp-design .rp-transfer-details .rp-transfer-number input{flex:1;width:100%;max-width:none;min-width:0;min-height:44px;text-align:left;background:transparent;border:0;color:var(--rp-text);font-family:'Space Grotesk',Manrope,sans-serif;font-size:32px;letter-spacing:-1px;font-weight:500;line-height:1.15;padding:0;outline-offset:1px;font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
+#ambar-rp-design .rp-transfer-details .rp-transfer-number input::placeholder{color:#897e96}
+#ambar-rp-design .rp-transfer-details .rp-transfer-number .rp-unit{flex:none;font-size:12px}
+#ambar-rp-design .rp-transfer-comment{display:flex;align-items:center;gap:10px;padding:0 16px;border-top:1px solid var(--rp-line);min-height:50px}
+#ambar-rp-design .rp-transfer-comment svg{width:18px;height:18px;color:var(--rp-muted)}
+#ambar-rp-design .rp-transfer-comment input{min-width:0;flex:1;background:transparent;border:0;color:var(--rp-text);font-size:16px;min-height:48px;padding:0;outline-offset:1px;-webkit-appearance:none;appearance:none}
+#ambar-rp-design .rp-transfer-comment input::placeholder{color:#897e96;font-size:13px}
+#ambar-rp-design .rp-empty{padding:25px 20px;color:var(--rp-muted);font-size:12px;text-align:center}
+#ambar-rp-design .rp-page-content[data-page=transferHistory]>.rp-transfer-empty{flex:1;min-height:240px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:20px 12px 64px;gap:6px}
+#ambar-rp-design .rp-transfer-empty img{width:176px;height:176px;max-width:65%;object-fit:contain;display:block;margin-bottom:12px;flex:0 0 auto}
+#ambar-rp-design .rp-transfer-empty p{font-size:15px;line-height:1.4;font-weight:600;color:var(--rp-text)}
+#ambar-rp-design .rp-transfer-empty small{font-size:12px;color:var(--rp-muted)}
+#ambar-rp-design .rp-history-row{padding:14px 16px;display:flex;gap:12px;align-items:flex-start}
+#ambar-rp-design .rp-history-row+.rp-history-row{border-top:1px solid var(--rp-line)}
+#ambar-rp-design .rp-history-copy{flex:1;min-width:0}
+#ambar-rp-design .rp-history-name{font-size:13px;font-weight:600;overflow-wrap:anywhere}
+#ambar-rp-design .rp-history-meta{font-size:11px;color:var(--rp-muted);margin-top:4px;line-height:1.6;overflow-wrap:anywhere}
+#ambar-rp-design .rp-history-amount{text-align:right;white-space:nowrap;font-family:'Space Grotesk',Manrope,sans-serif;font-size:18px;font-variant-numeric:tabular-nums}
+#ambar-rp-design .rp-history-actions{display:flex;align-items:center;gap:6px;margin-top:9px;flex-wrap:wrap}
+#ambar-rp-design .rp-history-actions:empty{display:none}
+#ambar-rp-design .rp-history-actions button{background:var(--rp-raised);border-radius:8px;padding:7px 9px;font-size:10px;min-height:44px}
+#ambar-rp-design .rp-filter{padding:14px 16px;width:100%;background:var(--rp-panel);display:flex;gap:10px;align-items:center}
+#ambar-rp-design .rp-filter>span{display:flex;flex-direction:column;gap:3px;font-size:13px}
+#ambar-rp-design .rp-filter small{font-size:11px;color:var(--rp-muted)}
+#ambar-rp-design .rp-filter>svg{margin-left:auto;width:16px;color:var(--rp-muted);transition:transform .18s var(--e1)}
+#ambar-rp-design .rp-filter[aria-expanded=true]>svg{transform:rotate(180deg)}
+#ambar-rp-design .rp-filter-chips{padding:0 12px 14px}
+#ambar-rp-design .rp-return{margin-top:14px;padding-top:14px;border-top:1px solid var(--rp-line);display:flex;flex-direction:column;gap:12px}
+#ambar-rp-design .rp-page-content[data-page=home]{gap:12px}
+#ambar-rp-design .rp-page-content[data-page=home] .rp-tile{min-height:96px}
+#ambar-rp-design .rp-page-content[data-page=home] .rp-overview{padding-bottom:12px}
+#ambar-rp-design .rp-page-content[data-page=home] .rp-overview .rp-month{margin-bottom:8px;padding-bottom:4px}
+#ambar-rp-design .rp-page-content[data-page=home] .rp-overview-value{font-size:32px}
+#ambar-rp-design .rp-page-content[data-page=home]>.rp-wide{min-height:52px;padding:13px 15px}
+/* ступени плотности пакета — классами на .rp-app (rpoFit) */
+#ambar-rp-design .rp-app.rp-h740[data-page=transfer]>.rp-scroll{padding:8px 12px}
+#ambar-rp-design .rp-app.rp-h740 .rp-page-content[data-page=transfer],#ambar-rp-design .rp-app.rp-h740 .rp-page-content[data-page=transfer] .rp-transfer-form{gap:8px}
+#ambar-rp-design .rp-app.rp-h740 .rp-page-content[data-page=transfer] .rp-account-balances{padding:4px 0;min-height:56px;align-items:center}
+#ambar-rp-design .rp-app.rp-h740 .rp-page-content[data-page=transfer] .rp-account-balances .rp-stat-label{font-size:11px;line-height:1.35;margin-bottom:3px}
+#ambar-rp-design .rp-app.rp-h740 .rp-page-content[data-page=transfer] .rp-account-balances .rp-unit{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#ambar-rp-design .rp-app.rp-h740 .rp-page-content[data-page=transfer] .rp-account{min-height:56px;padding:6px 12px;gap:10px}
+#ambar-rp-design .rp-app.rp-h740 .rp-page-content[data-page=transfer] .rp-account-icon{width:36px;height:36px;border-radius:11px}
+#ambar-rp-design .rp-app.rp-h740 .rp-page-content[data-page=transfer] .rp-account-copy{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;row-gap:0;align-items:baseline}
+#ambar-rp-design .rp-app.rp-h740 .rp-page-content[data-page=transfer] .rp-account-copy b{font-size:14px;line-height:1.4}
+#ambar-rp-design .rp-app.rp-h740 .rp-page-content[data-page=transfer] .rp-account-copy>span{grid-column:1/-1;font-size:11px;line-height:1.4}
+#ambar-rp-design .rp-app.rp-h740 .rp-transfer-details .rp-transfer-amount{display:flex;align-items:center;gap:8px;min-height:66px;padding:6px 12px}
+#ambar-rp-design .rp-app.rp-h740 .rp-transfer-details .rp-transfer-amount>span:first-child{width:100px;flex:none;line-height:1.3}
+#ambar-rp-design .rp-app.rp-h740 .rp-transfer-details .rp-transfer-number{flex:1;min-width:0;gap:6px}
+#ambar-rp-design .rp-app.rp-h740 .rp-transfer-details .rp-transfer-number input{font-size:26px;text-align:right}
+#ambar-rp-design .rp-app.rp-h740 .rp-transfer-comment{min-height:44px;padding:0 12px;gap:8px}
+#ambar-rp-design .rp-app.rp-h740 .rp-transfer-comment input{min-height:44px}
+#ambar-rp-design .rp-app.rp-h620[data-page=transfer]>.rp-scroll{padding:6px 12px}
+#ambar-rp-design .rp-app.rp-h620 .rp-page-content[data-page=transfer],#ambar-rp-design .rp-app.rp-h620 .rp-page-content[data-page=transfer] .rp-transfer-form{gap:6px}
+#ambar-rp-design .rp-app.rp-h620 .rp-page-content[data-page=transfer] .rp-account-balances{min-height:44px;padding:2px 0}
+#ambar-rp-design .rp-app.rp-h620 .rp-page-content[data-page=transfer] .rp-account-balances .rp-stat-label{margin-bottom:2px}
+#ambar-rp-design .rp-app.rp-h620 .rp-page-content[data-page=transfer] .rp-account-balances .rp-stat-value{font-size:17px}
+#ambar-rp-design .rp-app.rp-h620 .rp-action-dock.rp-transfer-dock{flex-direction:row;padding:8px 12px;gap:8px}
+#ambar-rp-design .rp-app.rp-h620 .rp-transfer-dock>.rp-recent-transfers,#ambar-rp-design .rp-app.rp-h620 .rp-transfer-dock>.rp-action{flex:1;min-width:0;min-height:50px;padding:6px 8px;font-size:12px;line-height:16px}
+#ambar-rp-design .rp-app.rp-h620 .rp-transfer-dock .rp-recent-transfers{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+#ambar-rp-design .rp-app.rp-h620 .rp-transfer-dock .rp-recent-symbol,#ambar-rp-design .rp-app.rp-h620 .rp-transfer-dock .rp-transfer-direction{display:none}
+#ambar-rp-design .rp-app.rp-w390 .rp-stat{padding:0 7px}
+#ambar-rp-design .rp-app.rp-w390 .rp-stat-value,#ambar-rp-design .rp-app.rp-w390 .rp-account-balances .rp-stat-value{font-size:19px}
+#ambar-rp-design .rp-app.rp-w390 .rp-payment{padding:14px 12px}
+#ambar-rp-design .rp-app.rp-w390 .rp-money{font-size:20px}
+#ambar-rp-design .rp-app.rp-w390 .rp-payment-right .rp-action{min-width:88px;padding:10px 12px}
+#ambar-rp-design .rp-app.rp-w355 .rp-menu{grid-template-columns:repeat(2,minmax(0,1fr))}
+#ambar-rp-design .rp-app.rp-w355 .rp-transfer-tile{grid-column:1/-1!important}
+#ambar-rp-design .rp-app.rp-w355 .rp-payment-top{gap:7px}
+#ambar-rp-design .rp-app.rp-w355 .rp-stat-value,#ambar-rp-design .rp-app.rp-w355 .rp-account-balances .rp-stat-value{font-size:17px}
+#ambar-rp-design .rp-app.rp-w355 .rp-payment-name{font-size:12px}
+#ambar-rp-design .rp-app.rp-h700 .rp-page-content{gap:12px}
+#ambar-rp-design .rp-app.rp-h700 .rp-tile,#ambar-rp-design .rp-app.rp-h700 .rp-submenu .rp-tile{min-height:84px;gap:10px;padding:12px 10px}
+#ambar-rp-design .rp-app.rp-h700 .rp-overview{padding-bottom:12px}
+#ambar-rp-design .rp-app.rp-h700 .rp-overview .rp-month{margin-bottom:8px;padding-bottom:3px}
+#ambar-rp-design .rp-app.rp-h700 .rp-overview-value{font-size:30px}
+#ambar-rp-design .rp-app.rp-h700 .rp-wide{min-height:50px;padding:13px 15px}
+/* вперёд — страница въезжает справа, назад — слева (пакет: slide-left / slide-right) */
+@keyframes rpSlideIn{from{transform:translateX(56px);opacity:0}to{transform:none;opacity:1}}
+@keyframes rpSlideBack{from{transform:translateX(-24px);opacity:.4}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+#ambar-rp-design .rp-app button{transition:background .16s ease,color .16s ease}
+#ambar-rp-design .rp-page-content.rp-fwd{animation:rpSlideIn .24s var(--e1)}
+#ambar-rp-design .rp-page-content.rp-bk{animation:rpSlideBack .2s var(--e1)}
+}
+@media(prefers-reduced-motion:reduce){#ambar-rp-design .rp-app *,#ambar-rp-design .rp-app *::before,#ambar-rp-design .rp-app *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* выбор счёта на странице «Перевод» — окно пакета поверх pin-back */
+.pin-pop.rp-pick{width:min(92vw,410px);min-width:0;padding:10px 12px 12px;border:1px solid #39313f;border-radius:26px;background:#1a1620;box-shadow:0 24px 80px #0008;text-align:left;color:#f2eff3;font-family:Manrope,system-ui,sans-serif}
+.rp-pick *{box-sizing:border-box}
+.rp-pick .rp-pick-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 6px 12px 12px;min-height:60px}
+.rp-pick .rp-pick-head h2{margin:0;font-size:18px;font-weight:600;letter-spacing:-.4px}
+.rp-pick .rp-pick-x{width:44px;height:44px;border:0;background:transparent;border-radius:50%;color:#ada3b8;display:grid;place-items:center;padding:0;margin:0}
+.rp-pick .rp-pick-x svg{width:19px;height:19px}
+.rp-pick .rp-account-list{display:grid;gap:0;isolation:isolate}
+.rp-pick .rp-account-option{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) 22px;gap:13px;align-items:center;width:100%;margin:0;padding:17px 14px;min-height:92px;background:#1a1620;border:0;border-radius:14px;text-align:left;color:inherit;font:inherit;-webkit-tap-highlight-color:transparent}
+.rp-pick .rp-account-option+.rp-account-option::before{content:'';position:absolute;top:0;left:67px;right:14px;height:1px;background:#302936;pointer-events:none}
+.rp-pick .rp-account-option[aria-pressed=true]{background:#28212f}
+.rp-pick .rp-account-option[aria-pressed=true]::before,.rp-pick .rp-account-option[aria-pressed=true]+.rp-account-option::before{background:transparent}
+.rp-pick .rp-account-option-icon{width:40px;height:44px;display:grid;place-items:center;color:#b8a382;background:#24202b;border-radius:12px}
+.rp-pick .rp-account-option-icon svg{width:21px;height:21px;stroke-width:1.55}
+.rp-pick .rp-account-option-copy{display:grid;gap:5px;min-width:0}
+.rp-pick .rp-account-option-name{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;font-size:13px;font-weight:500;line-height:1.25;color:#bcb2c7}
+.rp-pick .rp-account-option-name small{font-size:10px;font-weight:400;color:#9c91a8}
+.rp-pick .rp-account-option-balance{display:flex;align-items:baseline;gap:6px;font-family:'Space Grotesk',Manrope,sans-serif;font-variant-numeric:tabular-nums;font-size:23px;font-weight:500;line-height:1.15;letter-spacing:-.65px;color:#f2eff3;white-space:nowrap}
+.rp-pick .rp-account-option-balance.rp-negative{color:#e5a0a5}
+.rp-pick .rp-account-option-balance small{font:400 11px Manrope,sans-serif;letter-spacing:0;color:#a89db5}
+.rp-pick .rp-account-option-check{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:#ddbd7c;color:#251c0c;visibility:hidden}
+.rp-pick .rp-account-option[aria-pressed=true] .rp-account-option-check{visibility:visible}
+.rp-pick .rp-account-option-check svg{width:12px;height:12px;stroke-width:2.4}
+@media(max-width:355px){.rp-pick .rp-account-option{grid-template-columns:36px minmax(0,1fr) 20px;gap:11px;padding:15px 11px;min-height:86px}.rp-pick .rp-account-option-icon{width:36px;height:40px}.rp-pick .rp-account-option+.rp-account-option::before{left:58px}.rp-pick .rp-account-option-balance{font-size:21px}}
 #ambar-payroll :is(.py-metric dd,.py-read-row strong).ok{color:var(--py-green)}
 #ambar-payroll .py-entry-value span.none{color:#655c74}
 /* Поле суммы (штраф на решение): под фокусом, после записи, заперто на время загрузки. */
@@ -5971,10 +6237,6 @@ button.path:active{transform:scale(.995)}
 .fb-add[hidden]{display:none}
 /* Раскрытая всегда (РП): своей полосы нет — отбивку даёт строка выбора статьи */
 .fb-add.fb-open{padding-top:0;border-top:0}
-/* Оплата аренды: сумма сверху, под ней жёлтая «Оплатил» */
-.fb-pay{align-items:flex-start;padding-top:14px;padding-bottom:14px}
-.fb-boxcol.fb-paycol{gap:20px}   /* цена высоко, кнопка отдельно; два класса — иначе .fb-boxcol{gap:3px} ниже перебьёт */
-.fb-paybtn{flex:0 0 auto;height:32px;padding:0 14px;border-radius:10px;font-size:12.5px}
 .fb-lnf{border-top:0;padding-top:12px}   /* форма под шапкой карточки — своей полосы не надо */
 /* Чек у записи: таблетка под строкой и окно со снимком */
 .fb-rcpw{padding:0 16px 12px;margin-top:-2px}
@@ -6032,23 +6294,6 @@ button.path:active{transform:scale(.995)}
 .fb-rphist .fb-chev{width:22px;height:22px;background:none;color:var(--sub)}
 .fb-rphist:active{transform:scale(.985);background:rgba(255,255,255,.08)}
 /* Страница РП−: карточка во весь экран, плитки разделов делят высоту. */
-/* Страница тянется на весь экран, плитки растягиваются; когда не влезает (узкий экран, под
-   карточкой кнопка «История») — страница прокручивается, а не режет карточку (min-height
-   вместо height, карточка не ужимается ниже содержимого; до 1 дек 2026 третий ряд плиток
-   на 320×568 срезался overflow:hidden карточки). */
-.fb-rpout{display:flex;flex-direction:column;min-height:100%}
-.fb-rpout > .sc{flex:1 1 auto;display:flex;flex-direction:column;margin:0}
-.fb-rpout .fb-fgrid{flex:1 1 auto;grid-auto-rows:minmax(84px,1fr);align-content:stretch}
-.fb-rpout .fb-fchip{min-height:0;justify-content:center}
-/* «История» на странице «РП−» — широкая кнопка внизу под карточкой, в языке её плиток
-   (сплошная заливка карточки, золотая рамка), а не пилюля в шапке (владелец, 1 дек 2026).
-   Карточка в .fb-rpout без нижнего поля, поэтому зазор до кнопки — её верхнее поле 12 px
-   (без него кнопка упиралась в карточку: «кнопка накладывается, не видишь, что ли»). */
-.fb-rpout .fb-hist-entry{flex:none;display:flex;align-items:center;gap:12px;width:100%;min-height:58px;margin:12px 0 6px;padding:0 18px;border:1px solid rgba(201,169,110,.28);border-radius:16px;background:var(--card2);color:var(--text);font-family:inherit;font-size:14px;line-height:20px;font-weight:700;letter-spacing:-.01em;text-align:left;cursor:pointer}
-.fb-rpout .fb-hist-entry>svg.lucide{width:18px;height:18px;flex:0 0 auto;color:var(--gold2)}
-.fb-rpout .fb-hist-entry>svg.lucide:last-child{width:16px;height:16px;margin-left:auto;color:var(--sub)}
-/* Плитки разделов тянутся по высоте карточки: на большом экране крупнее, на
-   маленьком ужимаются — но все помещаются без прокрутки */
 /* Шапка карточки — отдельная полоса, а не первая строка списка */
 .fb-hcap{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:10px 12px 10px 16px;
   background:rgba(201,169,110,.09);border:0;border-bottom:1px solid rgba(201,169,110,.22);
@@ -6065,21 +6310,10 @@ button.path:active{transform:scale(.995)}
   color:var(--muted);margin-left:4px}
 .fb-e-v.none{color:var(--muted)}
 .fb-add .fb-who{flex:1 1 100%}
-.fb-route{flex:1 1 100%;min-width:0;max-width:100%;display:flex;align-items:center;gap:8px}
-.fb-route .fb-txt{flex:1 1 0;min-width:0;width:0}   /* иначе поле тянется до своей «природной» ширины и вылезает */
-.fb-route-ar{flex:0 0 auto;display:flex;color:var(--gold2);transform:rotate(90deg)}
-/* «Кому оформляем»: на кого уже тратили в этом месяце — золотая таблетка и
-   плашка с суммой, чтобы не искать глазами мелкую цифру */
 .crw-c-k{font-style:normal;font-size:13.5px;font-weight:600;color:var(--sub);white-space:nowrap}
 /* название с числом водителей не режем многоточием: на узком экране число
    уходит строкой ниже, но остаётся видно целиком */
 .crw-c-n.wrap{white-space:normal;line-height:1.25}
-.crw-p.fb-spent,.crw-op.fb-spent{background:var(--gold-soft);border-color:rgba(201,169,110,.6);color:var(--gold2)}
-.crw-p.fb-spent .crw-p-a{background:rgba(201,169,110,.2);color:var(--gold2)}
-.fb-who-s{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 7px 2px 5px;border-radius:999px;
-  font-style:normal;font-size:11px;font-weight:700;color:#1a1408;
-  background:linear-gradient(135deg,var(--gold),var(--gold2));font-variant-numeric:tabular-nums}
-.fb-who-s u{text-decoration:none;font-size:9px;font-weight:700;opacity:.75}
 /* «Штрафы и удержания» и шаги штрафного листа — размеры сняты с макета владельца (экран 390) */
 .fb-pen-cap{font-size:14.5px;font-weight:600;color:#E8E8EF;line-height:1.3}
 /* Дисциплина (dsc-): люди строками, как подходы ревизии; раскрытый человек —
@@ -6248,7 +6482,6 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 /* «Штрафы/авансы/долги»: старший в STAR — отдельная карточка-кнопка над районами */
 .crw-c.fb-star{display:block;width:100%;padding:0;font-family:inherit;text-align:left;color:inherit;cursor:pointer}
 .crw-c.fb-star .crw-c-h{border-bottom:0}
-.crw-c.fb-star.fb-spent{border-color:rgba(201,169,110,.6)}
 .crw-c.fb-star:active{border-color:var(--gold2)}
 .fb-fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 16px 14px;
   border-top:1px solid rgba(255,255,255,.05)}
@@ -6260,13 +6493,6 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .fb-fchip.on{border-color:rgba(201,169,110,.5);background:var(--gold-soft);color:var(--gold2)}
 .fb-fchip.on em{background:rgba(201,169,110,.18);color:var(--gold2)}
 .fb-fchip:active{transform:scale(.97)}
-/* Оплата рента ждёт чек: кнопка тусклая, но нажимается — нажатие открывает
-   выбор снимка, а не упирается в молчание. */
-.fb-paybtn.off{opacity:.5}
-.fb-rentrcp{width:100%;margin-top:2px}
-.fb-paybtn.undo{border:1px solid var(--border2);background:none;color:var(--muted);
-  font-family:'DM Sans',sans-serif;font-weight:700;cursor:pointer}
-.fb-paybtn.undo:active{transform:scale(.96);color:var(--dn);border-color:var(--dn)}
 .sc-r.fb-plus em{color:var(--gold2)}
 /* Карточка дня — та же плашка, что «Остатки всего» на складе: строка дня
    шапкой, под ней плитки, ниже строки во всю ширину. */
@@ -6714,8 +6940,6 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 /* РП: чек у строки расхода, кнопка чека в форме, анализ плана и факта */
 .fb-rcpi{flex:0 0 auto;width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;
   color:var(--gold2);background:var(--gold-soft);font-style:normal;cursor:pointer;margin-right:2px}
-.fb-add .fb-rcp{flex:1 1 100%;margin-top:0}
-.fb-add .fb-rcp.need{border-color:var(--dn);color:var(--dn)}
 .fb-an-sum{display:flex;gap:10px;padding:12px 16px 4px}
 .fb-an-sum > div{flex:1;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04)}
 .fb-an-sum b{display:block;font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -7783,18 +8007,6 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .fb-npday{padding:10px 16px 2px;font-size:10.5px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted)}
 .fb-npday + .fb-e{border-top:0}
 .fb-dep-off .fb-e-b,.fb-dep-off .fb-e-v{opacity:.55}
-.fb-depgo{flex:0 0 auto;height:30px;padding:0 12px;margin-left:4px;border-radius:9px;cursor:pointer;
-  border:1px solid rgba(201,169,110,.45);background:var(--gold-soft);color:var(--gold2);
-  font-family:inherit;font-size:12px;font-weight:700}
-.fb-depgo.on{background:linear-gradient(135deg,var(--gold),var(--gold2));color:#1a1408;border-color:transparent}
-.fb-depret{display:flex;gap:8px;padding:2px 16px 14px}
-.fb-depret .fb-num{flex:1;min-width:0}
-.fb-depret .aud-b{flex:0 0 auto}
-/* строка депозита под зданием/рентом: мельче самой строки, кнопка справа */
-.fb-depsub{min-height:46px;padding:6px 12px 8px 16px;border-top:1px dashed var(--border2)}
-.fb-depsub .fb-e-b b{font-size:13px;font-weight:600;color:var(--sub)}
-.fb-depsub .fb-e-b i{font-size:11.5px}
-.fb-depsub .fb-e-v{font-size:14px}
 /* Визы (vs-): человек строкой, срок справа цветом; раскрытие — дата, переключатель, заметка. */
 .vs-p + .vs-p{border-top:1px solid rgba(255,255,255,.05)}
 .vs-r{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 16px;border:0;background:transparent;
@@ -7938,14 +8150,10 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .fb-mvin:focus{outline:none;border-color:rgba(201,169,110,.6)}
 .fb-mvin.sum{flex:0 0 78px}
 .fb-mvin.cmt{flex:1 1 40px}
-.fb-mvgo{flex:0 0 auto;height:50px;padding:0 12px;border-radius:14px;border:0;cursor:pointer;white-space:nowrap;
-  background:linear-gradient(135deg,var(--gold),var(--gold2));color:#1a1408;font-family:inherit;font-size:13px;font-weight:700}
-.fb-mvgo:active{transform:scale(.98)}
 /* «Взять из ЧП» (экран ЧП): сумма и кому в один ряд, «за что» второй строкой на всю ширину, кнопка третьей */
 .fb-mvform.np{flex-wrap:wrap}
 .fb-mvform.np .fb-mvin.cmt{flex:1 1 90px}
 .fb-mvform.np .fb-mvin.wide{flex:1 1 100%}
-.fb-mvform.np .fb-mvgo{flex:1 1 auto}
 
 /* Заголовок группы водителей: чей это район и кто на нём принимает. */
 /* Район — одна карточка: кто ведёт в шапке, кто возит фишками под ней. Так
@@ -22915,6 +23123,27 @@ const LUC = {
   'plus':              '<path d="M5 12h14"/><path d="M12 5v14"/>',
   'shield-check':      '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
   'sticky-note':       '<path d="M21 9a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 15 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2z"/><path d="M15 3v5a1 1 0 0 0 1 1h5"/>',
+  'building-2':       '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/>',
+  'house':            '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  'card-sim':         '<path d="M12 14v4"/><path d="M14.172 2a2 2 0 0 1 1.414.586l3.828 3.828A2 2 0 0 1 20 7.828V20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path d="M8 14v4"/><rect x="8" y="10" width="8" height="8" rx="1"/>',
+  'tickets':          '<path d="m4.5 8 10.58-5.06a1 1 0 0 1 1.342.488L18.5 8"/><path d="M6 10V8"/><path d="M6 14v1"/><path d="M6 19v2"/><rect x="2" y="8" width="20" height="13" rx="2"/>',
+  'id-card':          '<path d="M16 10h2"/><path d="M16 14h2"/><path d="M6.17 15a3 3 0 0 1 5.66 0"/><circle cx="9" cy="11" r="2"/><rect x="2" y="5" width="20" height="14" rx="2"/>',
+  'fuel':             '<line x1="3" x2="15" y1="22" y2="22"/><line x1="4" x2="14" y1="9" y2="9"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"/>',
+  'megaphone':        '<path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/>',
+  'square-parking':   '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 17V7h4a3 3 0 0 1 0 6H9"/>',
+  'spray-can':        '<path d="M3 3h.01"/><path d="M7 5h.01"/><path d="M11 7h.01"/><path d="M3 7h.01"/><path d="M7 9h.01"/><path d="M3 11h.01"/><rect width="4" height="4" x="15" y="5"/><path d="m19 9 2 2v10c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V11l2-2"/><path d="m13 14 8-2"/><path d="m13 19 8-2"/>',
+  'shopping-basket':  '<path d="m15 11-1 9"/><path d="m19 11-4-7"/><path d="M2 11h20"/><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"/><path d="M4.5 15.5h15"/><path d="m5 11 4-7"/><path d="m9 11 1 9"/>',
+  'plug-zap':         '<path d="M6.3 20.3a2.4 2.4 0 0 0 3.4 0L12 18l-6-6-2.3 2.3a2.4 2.4 0 0 0 0 3.4Z"/><path d="m2 22 3-3"/><path d="M7.5 13.5 10 11"/><path d="M10.5 16.5 13 14"/><path d="m18 3-4 4h6l-4 4"/>',
+  'smartphone':       '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  'chevron-up':       '<path d="m18 15-6-6-6 6"/>',
+  'arrow-down-up':    '<path d="m3 16 4 4 4-4"/><path d="M7 20V4"/><path d="m21 8-4-4-4 4"/><path d="M17 4v16"/>',
+  'message-square':   '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  'headphones':       '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+  'user-round-plus':  '<path d="M2 21a8 8 0 0 1 13.292-6"/><circle cx="10" cy="8" r="5"/><path d="M19 16v6"/><path d="M22 19h-6"/>',
+  'file-plus-2':      '<path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M3 15h6"/><path d="M6 12v6"/>',
+  'notebook-pen':     '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
+  'x':                '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  'circle':           '<circle cx="12" cy="12" r="10"/>',
 };
 function luc(name, cls){
   return `<svg class="lucide lucide-${name}${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LUC[name] || ''}</svg>`;
@@ -25350,7 +25579,8 @@ async function fbMonthStep(d, quiet){
   FB.month = m;
   if(fbBook(m)){ fbRepaint(); return; }      // экран сам обновит устаревшее фоном
   const box = document.getElementById('finBook'); if(box) fbHubPaint(null);
-  try{ await fbLoad(m); }catch(e){ _toast('Не удалось загрузить'); return; }
+  if(FB.mvHist){ RPO.fail = null; fbMvHistPaint(); }     // «История переводов»: пока книги нет — «Загрузка переводов…»
+  try{ await fbLoad(m); }catch(e){ if(FB.mvHist && FB.month === m){ RPO.fail = m; fbMvHistPaint(); } _toast('Не удалось загрузить'); return; }
   if(FB.month === m) fbRepaint();
 }
 // Перерисовать всё, что смотрит на месяц: карточку на странице и открытый
@@ -25368,7 +25598,7 @@ function fbRepaint(){
   if(!document.getElementById('accOv').classList.contains('show')) return;
   // открыта страница расхода (статья, аренда, зарплаты, история) — месяц
   // листается прямо на ней, экран под ней трогать незачем
-  if(FB.hist || FB.lpage || FB.rentGrp || FB.salPage || FB.loanPage || FB.movePage || FB.depPage || FB.rpPage || FB.rpOut){ fbPagePaint(); return; }
+  if(FB.hist || FB.lpage || FB.rentGrp || FB.salPage || FB.loanPage || FB.movePage || FB.mvHist || FB.depPage || FB.rpPage || FB.rpOut || FB.sec || FB.who){ fbPagePaint(); return; }
   // страница удержаний человека: только список, форму с набранным не трогаем
   if(fbItemOn()){ fbItemPersonPaint(); return; }
   // шаги штрафного листа и удержания от месяца не зависят — не трогаем вовсе
@@ -25597,26 +25827,25 @@ function fbInSrc(btn){
 // Доп. РП+ (src=deposit) сегодняшним днём. Депозиты прошлых месяцев по той
 // же статье тут же: статья в каждом месяце своя, имя — одно.
 function fbLineDepsHtml(b, l, day){
-  const all = (b.deposits || []).filter(x => x.line === l.id || (x.line_name && x.line_name === l.name));
+  const all = fbLineDeps(b, l);
   if(!all.length) return '';
   const lying = all.filter(x => x.open).reduce((a, x) => a + (+x.left || 0), 0);
+  // строка депозита (пакет): имя, дата и что с ним было; остаток справа,
+  // у открытого — «Забрать»; раскрытый возврат — «Сумма», «Удержали» и
+  // «Отмена возврата», сама кнопка «Вернуть в РП» — в доке страницы
   const row = x => {
-    const open = !!x.open, ret = FB.depRet === x.id;
-    return `<div class="fb-e fb-depr${open ? '' : ' fb-dep-off'}">
-      <span class="fb-e-b"><b>${escS(x.who || x.comment || 'Депозит')}</b>
-        <i>${[escS(fbDayT(x.day)), x.who && x.comment ? escS(x.comment) : '',
-              x.used ? 'списано в оплату ' + fbFmt(x.used) : '',
-              x.back ? 'вернули ' + fbFmt(x.back) : '', x.lost ? 'удержали ' + fbFmt(x.lost) : ''].filter(Boolean).join(' · ')}</i></span>
-      <b class="fb-e-v${open ? '' : ' ok'}">${fbFmt(open ? x.left : x.amount)}<u>AED</u></b>
-      ${open ? `<button class="fb-depgo${ret ? ' on' : ''}" onclick="fbDepRetToggle('${escS(x.id)}')">Забрать</button>` : ''}
-    </div>
-    ${ret ? `<div class="fb-depret">
-      <input class="fb-num" inputmode="decimal" placeholder="Сумма" autocomplete="off" id="fbDepAmt" value="${x.left}">
-      <input class="fb-num" inputmode="decimal" placeholder="Удержали" autocomplete="off" id="fbDepLost">
-      <button class="aud-b go" onclick="fbDepReturn('${escS(x.id)}','${day}')">Вернуть в РП</button>
-    </div>` : ''}`;
+    const open = !!x.open, ret = open && FB.depRet === x.id;
+    const meta = [escS(fbDayT(x.day)), x.who && x.comment ? escS(x.comment) : '',
+                  x.used ? 'списано в оплату ' + fbFmt(x.used) : '',
+                  x.back ? 'вернули ' + fbFmt(x.back) : '', x.lost ? 'удержали ' + fbFmt(x.lost) : ''].filter(Boolean).join(' · ');
+    return `<div class="rp-payment"><div class="rp-payment-top"><div><div class="rp-payment-name">${escS(x.who || x.comment || 'Депозит')}</div><div class="rp-payment-meta">${meta}</div></div>
+        <div class="rp-payment-right">${rpoMoney(open ? x.left : x.amount, open ? '' : 'ok')}${
+          open ? `<button type="button" class="rp-action rp-secondary" data-id="${escS(x.id)}" onclick="fbDepRetToggle(this.dataset.id)">Забрать</button>` : ''}</div></div>
+      ${ret ? `<div class="rp-return"><label class="rp-label">Сумма<input class="rp-input" inputmode="decimal" autocomplete="off" id="fbDepAmt" value="${x.left}"></label>
+        <label class="rp-label">Удержали<input class="rp-input" inputmode="decimal" autocomplete="off" id="fbDepLost"></label>
+        <button type="button" class="rp-action rp-secondary rp-full" data-id="${escS(x.id)}" onclick="fbDepRetToggle(this.dataset.id)">Отмена возврата</button></div>` : ''}</div>`;
   };
-  return `<div class="sc">${fbCapT(fbDepT(l) === 'Аванс' ? 'Авансы' : 'Депозиты', lying ? 'лежит ' + fbFmt(lying) : 'закрыты')}<div class="fb-one">${all.map(row).join('')}</div></div>`;
+  return `<section class="rp-panel"><div class="rp-section-head"><h3>${fbDepT(l) === 'Аванс' ? 'Авансы' : 'Депозиты'}</h3><span>${lying ? 'лежит ' + fbFmt(lying) : 'закрыты'}</span></div>${all.map(row).join('')}</section>`;
 }
 function fbDepRetToggle(id){
   FB.depRet = FB.depRet === id ? null : id;
@@ -25666,21 +25895,21 @@ function fbDepChipHtml(b, l){
   if(!l || !FB_DEP_GROUPS.includes(l.group)){ FB.dep = false; FB.depUse = false; return ''; }
   const bal = fbLineBal(b, l);
   if(!(bal > 0)) FB.depUse = false;
-  return `<div class="chip-row fb-chips"><button class="chip${FB.dep ? ' on' : ''}" onclick="fbDepToggle(this)">${fbDepT(l)}</button>${
-    bal > 0 ? `<button class="chip${FB.depUse ? ' on' : ''}" onclick="fbDepUseToggle(this)">${fbDepFrom(l)[0].toUpperCase() + fbDepFrom(l).slice(1)} · ${fbFmt(bal)}</button>` : ''}</div>`;
+  return `<div class="rp-chips"><button type="button" class="rp-chip" aria-pressed="${FB.dep ? 'true' : 'false'}" onclick="fbDepToggle(this)">${fbDepT(l)}</button>${
+    bal > 0 ? `<button type="button" class="rp-chip" aria-pressed="${FB.depUse ? 'true' : 'false'}" onclick="fbDepUseToggle(this)">${fbDepFrom(l)[0].toUpperCase() + fbDepFrom(l).slice(1)} · ${fbFmt(bal)}</button>` : ''}</div>`;
 }
 function fbDepToggle(btn){
   FB.dep = !FB.dep;
   if(FB.dep) FB.depUse = false;
-  btn.classList.toggle('on', FB.dep);
-  const o = btn.parentElement && btn.parentElement.querySelectorAll('.chip')[1]; if(o) o.classList.remove('on');
+  btn.setAttribute('aria-pressed', FB.dep ? 'true' : 'false');
+  const o = btn.parentElement && btn.parentElement.querySelectorAll('.rp-chip')[1]; if(o) o.setAttribute('aria-pressed', 'false');
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
 function fbDepUseToggle(btn){
   FB.depUse = !FB.depUse;
   if(FB.depUse) FB.dep = false;
-  btn.classList.toggle('on', FB.depUse);
-  const o = btn.parentElement && btn.parentElement.querySelectorAll('.chip')[0]; if(o) o.classList.remove('on');
+  btn.setAttribute('aria-pressed', FB.depUse ? 'true' : 'false');
+  const o = btn.parentElement && btn.parentElement.querySelectorAll('.rp-chip')[0]; if(o) o.setAttribute('aria-pressed', 'false');
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
 // Строка депозита под зданием или рентом (владелец: «строку везде»): лежит —
@@ -25694,16 +25923,14 @@ function fbBldDepRow(b, l){
   // закрытый — чем закончился последний: сгорел в оплату, удержан, вернулся
   const last = deps.slice().sort((x, y) => (y.last || y.day).localeCompare(x.last || x.day))[0];
   const was = !last ? 'нет' : last.used ? (l.group === 'auto' ? 'зачтён' : 'сгорел') : last.lost && !last.back ? 'удержан' : 'вернулся';
-  return `<div class="fb-e fb-depsub"><span class="fb-e-b"><b>${t}</b><i>${
-      bal > 0 ? `лежит с ${escS(fbDayT(since))}` : was}</i></span>
-    ${bal > 0 ? `<b class="fb-e-v">${fbFmt(bal)}<u>AED</u></b>` : ''}
-    <button class="fb-depgo" data-l="${escS(l.id)}" onclick="fbDepGo(this.dataset.l, ${bal > 0 ? "'ret'" : "'add'"})">${bal > 0 ? 'Забрать' : 'Внести'}</button>
-  </div>`;
+  return `<div class="rp-deposit-line"><span>${t}<strong>${bal > 0 ? `${fbFmt(bal)} AED · лежит с ${escS(fbDayT(since))}` : was}</strong></span>
+    <button type="button" class="rp-action rp-secondary" data-l="${escS(l.id)}" onclick="fbDepGo(this.dataset.l, ${bal > 0 ? "'ret'" : "'add'"})">${bal > 0 ? 'Забрать' : 'Внести'}</button></div>`;
 }
 function fbDepGo(id, mode){
-  const grp = FB.rentGrp;                          // пришли со страницы оплаты — туда и вернёмся
+  const grp = FB.rentGrp, sec = FB.sec;            // пришли со страницы оплаты (может быть, из группы) — туда и вернёмся
   fbLinePay(id);
-  if(grp) ACC_BACK = () => fbRentPay(grp);
+  // и «История» со статьи вернёт туда же; группа (FB.sec) ставится обратно, чтобы со страницы оплаты стрелка вела в группу, а не в «РП−»
+  if(grp){ ACC_BACK = () => { FB.sec = sec; fbRentPay(grp); }; FB.lback = ACC_BACK; }
   const b = fbBook(FB.month), l = b && ((b.budget || {}).lines || []).find(x => x.id === id);
   if(mode === 'add'){ FB.dep = true; FB.depUse = false; fbLinePayPaint(); setTimeout(() => { const a = document.getElementById('fbAmt-rp'); if(a) a.focus(); }, 60); }
   else if(l){ const first = fbLineDeps(b, l).filter(x => x.open).sort((x, y) => x.day.localeCompare(y.day))[0]; if(first) fbDepRetToggle(first.id); }
@@ -25747,6 +25974,7 @@ function fbAmt(id){ return +String((document.getElementById(id) || {}).value || 
 function fbTxt(id){ return String((document.getElementById(id) || {}).value || '').trim(); }
 async function fbEntryAdd(book, day){
   day = day || accDay();
+  if(book === 'rp' && RPO.busy) return;              // запись уже идёт — второе нажатие не пишет дважды
   const amount = fbAmt('fbAmt-' + book);
   if(!(amount > 0)){ _toast('Нужна сумма'); const a = document.getElementById('fbAmt-' + book); if(a) a.focus(); return; }
   const comment = fbTxt('fbCmt-' + book);
@@ -25773,6 +26001,7 @@ async function fbEntryAdd(book, day){
   const feeUsdt = book === 'in' && FB.inSrc === 'crypto' ? fbAmt('fbFee-in') : 0;
   if(feeUsdt < 0 || Number.isNaN(feeUsdt)){ _toast('Комиссия — число в USDT'); return; }
   try{
+    if(book === 'rp') rpoBusy(true);                    // «Записать» → «Сохраняю…», заперта до ответа
     const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
       {method: 'POST', body: {day, book, amount, comment, who, line: book === 'rp' ? FB.line : '', as: _meName(),
                               ...(route_from || route_to ? {route_from, route_to} : {}),
@@ -25802,6 +26031,7 @@ async function fbEntryAdd(book, day){
     : err === 'no_balance' ? `У контрагента лежит меньше · ${fbFmt((e.payload || {}).have || 0)} AED`
     : err === 'bad_dep_use' ? 'Списать из депозита можно только расход по статье'
     : 'Не удалось записать')); }
+  finally{ if(book === 'rp') rpoBusy(false); }
 }
 async function fbEntryDel(id){
   if(!await askDialog('Убрать запись?', 'Сумма уйдёт из книги. Вернуть можно будет только новой записью.',
@@ -26597,7 +26827,8 @@ function fbDays(rows){
 }
 async function fbMonthScreen(title){
   _setText('accTitle', title);
-  FB.loanPage = false; FB.movePage = false; FB.depPage = false; FB.rpPage = false; FB.rpOut = false;
+  FB.loanPage = false; FB.movePage = false; FB.depPage = false; FB.rpPage = false; FB.rpOut = false; FB.mvHist = false;
+  document.getElementById('accOv').classList.remove('rpo');   // экраны «РП», «Бюджет» и прочие — в прежней оболочке
   FB.month = FB.month || fbMonthNow();
   _setText('accSub', fbMonthT(FB.month));
   const m = FB.month;
@@ -26649,7 +26880,7 @@ async function accFinSafe(id){
   FB.loanPage = false; FB.movePage = false; FB.depPage = false; FB.rpPage = false; FB.rpOut = false;
   FB.month = FB.month || fbMonthNow();
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
-  ov.classList.add('sfe');
+  ov.classList.remove('rpo'); ov.classList.add('sfe');
   const fresh = !document.getElementById('ambar-safe');
   if(fresh){ mid.innerHTML = sfyShell(); sfyBind(); SFY.view = page; }
   sfyView(page, {scroll: !fresh});
@@ -27347,21 +27578,19 @@ function fbRpInRows(b){
 // Открывается справа — с экрана РП (все) и со страницы статьи (только она).
 function fbHistOpen(line, from){
   const b = fbBook(FB.month); if(!b) return;
-  FB.shot = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false;
+  FB.shot = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.sec = null; FB.who = null; FB.movePage = false; FB.mvHist = false;
   FB.hist = {sel: line ? ['l:' + line] : [], open: false,
              from: from || (line ? {kind: 'line', id: line} : null)};
   FB.rpOut = false;
   fbActSet('');                     // пилюля «История» со страницы РП− здесь ни к чему
   // Без статьи — это история всего РП−, как «История РП+» у прихода.
   _setText('accTitle', line ? 'История' : 'История РП−'); _setText('accSub', fbMonthT(b.month));
-  const mid = document.getElementById('accMid');
-  mid.innerHTML = `<div class="fb-page in" id="fbPayBody">${fbHistHtml(b)}</div>`;
-  mid.scrollTop = 0;
+  rpoMount('history', 'hist:' + (line || ''), fbHistHtml(b), '');
   const back = FB.hist.from;
   // Назад на страницу статьи — с тем же «кому» и тем же «назад», что были у
   // неё (группа / «кому» / РП−): иначе после истории стрелка со статьи вела в
   // РП−, минуя страницу группы.
-  // Со страницы «РП−» (кнопка «История» внизу) — обратно на неё; с плитки на вкладке
+  // Со страницы «РП−» (кнопка «История» в доке) — обратно на неё; с плитки на вкладке
   // — на вкладку (владелец, 30 ноя 2026: один шаг вперёд — один назад).
   const lb = FB.lback, lw = FB.lwho;
   ACC_BACK = back && back.kind === 'line'
@@ -27370,10 +27599,7 @@ function fbHistOpen(line, from){
     : accFinRP;
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
-function fbHistPaint(){
-  const b = fbBook(FB.month), body = document.getElementById('fbPayBody');
-  if(b && body) body.innerHTML = fbHistHtml(b);
-}
+function fbHistPaint(){ const b = fbBook(FB.month); if(b) rpoPaint(fbHistHtml(b), ''); }
 // Записи месяца, уже отфильтрованные: newest first, с днём у каждой
 function fbHistRows(b){
   const sel = ((FB.hist || {}).sel || []);
@@ -27423,16 +27649,18 @@ function fbHistTitle(b){
   };
   return sel.map(name).join(' · ');
 }
+// Страница по пакету: месяц со стрелками, сводка «Всего / Записей / Дней»,
+// карточка «Фильтр» с фишками, дальше по дням — карточка на день с суммой в
+// шапке и строками расходов
 function fbHistHtml(b){
-  const st = FB.hist || {line: '', open: false};
+  const st = FB.hist || {sel: [], open: false};
   const rows = fbHistRows(b);
   const sum = rows.reduce((a, e) => a + (e.amount || 0), 0);
-  // фильтр раскрывается на месте — теми же строками, что и выбор статьи
+  // фильтр раскрывается на месте — фишками, выбранные золотые
   const sel = st.sel || [];
-  const opts = fbHistOpts(b).map(o => {
+  const chips = fbHistOpts(b).map(o => {
     const on = o.id === '' ? !sel.length : sel.includes(o.id);
-    return `<button class="fb-fchip${on ? ' on' : ''}" data-f="${escS(o.id)}" onclick="fbHistPick(this.dataset.f)">
-      <em>${IC(o.i, 16)}</em><span>${o.t}</span></button>`;
+    return `<button type="button" class="rp-chip" aria-pressed="${on ? 'true' : 'false'}" data-sel="${escS(o.id)}" onclick="fbHistPick(this.dataset.sel)">${o.t}</button>`;
   }).join('');
   // по дням: у каждого дня своя карточка с суммой в шапке
   const byDay = [];
@@ -27440,22 +27668,18 @@ function fbHistHtml(b){
     const d = byDay.length && byDay[byDay.length - 1].day === e.day ? byDay[byDay.length - 1] : null;
     if(d) d.rows.push(e); else byDay.push({day: e.day, rows: [e]});
   });
-  const days = byDay.map(d => `<div class="sc">${fbCapT(fbDayT(d.day), fbFmt(d.rows.reduce((a, e) => a + (e.amount || 0), 0)) + ' AED')}
-    <div>${d.rows.map(fbHistRow).join('')}</div></div>`).join('');
-  return `<div class="sc fb-gut">
-    ${fbCap(b.month, true)}
-    <div class="aud-g">
-      ${fbTile('Всего', 'hist.sum', sum)}
-      ${fbTile('Записей', 'hist.n', rows.length, {unit: pluralize(rows.length, 'запись', 'записи', 'записей')})}
-      ${fbTile('Дней', 'hist.days', byDay.length, {unit: pluralize(byDay.length, 'день', 'дня', 'дней')})}
-    </div>
-  </div>
-  <div class="sc">
-    <button class="fb-e fb-bl" onclick="fbHistToggle()"><span class="fb-e-b"><b>Фильтр</b><i>${fbHistTitle(b)}</i></span><em class="fb-chev${st.open ? ' open' : ''}">${_SC_CHEV}</em></button>
-    <div class="fb-fwrap${st.open ? ' open' : ''}" id="fbHistF"><div class="fb-fgrid">${opts}</div></div>
-  </div>
-  ${days || '<div class="sc"><div class="fb-none">Таких расходов в этом месяце не было</div></div>'}`;
+  const days = byDay.map(d => `<section class="rp-panel"><div class="rp-section-head"><h3>${escS(fbDayT(d.day))}</h3><span>${fbFmt(d.rows.reduce((a, e) => a + (e.amount || 0), 0))} AED</span></div>${d.rows.map(fbHistRow).join('')}</section>`).join('');
+  return rpoMonth(b.month)
+    + rpoSummary([rpoStat('Всего', 'hist.sum', sum),
+                  rpoStat('Записей', 'hist.n', rows.length, {unit: ''}),
+                  rpoStat('Дней', 'hist.days', byDay.length, {unit: ''})])
+    + `<section class="rp-panel"><button type="button" class="rp-filter" id="fbHistBtn" aria-expanded="${st.open ? 'true' : 'false'}" onclick="fbHistToggle()"><span>Фильтр<small>${fbHistTitle(b)}</small></span>${luc('chevron-down')}</button>
+      <div class="rp-chips rp-filter-chips" id="fbHistF"${st.open ? '' : ' hidden'}>${chips}</div></section>`
+    + (days || '<section class="rp-panel rp-empty" role="status">Таких расходов в этом месяце не было</section>');
 }
+// Строка расхода: название (статья, или вид и кому), подпись через точку,
+// действия строкой под ней — «Открыть фото чека», «Депозит»/«Аванс» из суммы,
+// «Убрать»; сумма справа
 function fbHistRow(e){
   const t = e.kind_t ? (e.who ? `${e.kind_t} · ${escS(e.who)}` : e.kind_t) : (e.line_name ? escS(e.line_name) : escS(e.comment || 'Расход'));
   const sub = [!e.kind && e.who ? 'кому ' + escS(e.who) : '',
@@ -27464,19 +27688,27 @@ function fbHistRow(e){
                e.line_name && e.comment ? escS(e.comment) : '', e.kind_t && e.comment ? escS(e.comment) : '',
                e.deposit ? 'депозит' : '', e.dep_use ? 'из депозита ' + fbFmt(e.dep_use) : '',
                e.by ? 'записал ' + escS(e.by) : ''].filter(Boolean).join(' · ');
-  return `<div class="fb-e">
-    <span class="fb-e-b"><b>${t}</b>${sub ? `<i>${sub}</i>` : ''}</span>
-    <b class="fb-e-v">${fbFmt(e.amount)}<u>AED</u></b>${fbDepBtn(e)}
-    <button class="fb-e-x" onclick="fbEntryDel('${escS(e.id)}')" aria-label="Убрать">${IC('xmark', 15)}</button>
-  </div>${fbRcpBtn(e)}`;
+  const acts = (e.photo ? `<button type="button" data-id="${escS(e.id)}" data-n="${escS(e.line_name || e.comment || 'Чек/документ')}" onclick="fbShotOpen(this.dataset.id, this.dataset.n)">Открыть фото чека</button>` : '')
+    + fbDepBtnRp(e)
+    + `<button type="button" data-id="${escS(e.id)}" onclick="fbEntryDel(this.dataset.id)" aria-label="Убрать">Убрать</button>`;
+  return `<div class="rp-history-row"><div class="rp-history-copy"><div class="rp-history-name">${t}</div>${sub ? `<div class="rp-history-meta">${sub}</div>` : ''}
+      <div class="rp-history-actions">${acts}</div></div>
+    <div class="rp-history-amount">${fbFmt(e.amount)}<small class="rp-unit"> AED</small></div></div>`;
 }
-// Раскрываем классом, а не перерисовкой: иначе окошко появляется рывком
+// «Депозит»/«Аванс» из уже записанного расхода — кнопка в строке истории
+// (то же правило, что у fbDepBtn на странице бюджета, в виде пакета)
+function fbDepBtnRp(e){
+  const lines = ((fbBook(FB.month) || {}).budget || {}).lines || [];
+  const l = lines.find(x => x.id === e.line);
+  if(!l || !FB_DEP_GROUPS.includes(l.group) || e.deposit || e.kind || e.kind_t || e.dep_use || !(e.amount > 0)) return '';
+  return `<button type="button" data-id="${escS(e.id)}" onclick="fbEntrySplit(this.dataset.id)">${fbDepT(l)}</button>`;
+}
+// Раскрываем на месте, без перерисовки: фишки показываются, шеврон переворачивается
 function fbHistToggle(){
   FB.hist.open = !FB.hist.open;
-  const w = document.getElementById('fbHistF');
-  const c = document.querySelector('#fbPayBody .fb-e.fb-bl .fb-chev');
-  if(w) w.classList.toggle('open', FB.hist.open);
-  if(c) c.classList.toggle('open', FB.hist.open);
+  const w = document.getElementById('fbHistF'), btn = document.getElementById('fbHistBtn');
+  if(w) w.hidden = !FB.hist.open;
+  if(btn) btn.setAttribute('aria-expanded', FB.hist.open ? 'true' : 'false');
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
 // Выбрать можно несколько: «Все расходы» снимает выбор, остальные копятся
@@ -28622,100 +28854,179 @@ async function accFinRP(){
     </div>
   </div>`;
 }
-// ── Страница РП−: выбрать, на что тратим ──────────────────────────────────
-// Плитки разделов (зарплаты, аренда, автомобили, …) и «Перевод» — на своей
-// странице, а не в хвосте экрана РП (владелец, 5 окт 2026). Назад из любого
-// раздела — сюда.
+// ── «РП−» в новом виде (владелец, 2 дек 2026: «рп — оттуда переделывай
+// тоже»; пакет ChatGPT AMBAR-RP) ───────────────────────────────────────────
+// Все страницы раздела — главная, группы, оплаты, зарплаты, люди, статья,
+// история, перевод и история переводов — в одной оболочке #ambar-rp-design
+// в середине раздела (#accOv.rpo): одна лента .rp-scroll (#rpScroll) и под
+// ней док действий страницы (#rpDock) прямо над таббаром приложения. Шапка
+// раздела (стрелка, заголовок, месяц) и таббар — прежние. Данные и ручки —
+// прежние: fbBook, fbEntryAdd, fbPayOpen, fbPayOut, fbMoveAdd, fbHistOpen…
+// Тело страницы по-прежнему #fbPayBody — его перерисовывают *Paint().
+const RPO = {pos: {}, key: null, back: false, busy: false, fail: null};
+// Значок статьи — по названию (пакет: гараж → ключ, парковка → P, страховка →
+// щит, хоз. нужды → баллон, продукты → корзина, коммуналка → вилка, покупка →
+// sim-карта, пополнение → телефон; билеты, визы, бензин, зарплаты и «что-то
+// ещё» — как у фильтра истории), иначе — кружок.
+const RPO_ICO = {ticket: 'tickets', passport: 'id-card', fuel: 'fuel', money: 'banknote', plus: 'plus', dot: 'circle'};
+function rpoIco(name){
+  const n = String(name || '').toLowerCase();
+  if(/гараж|(^|\s)то(\s|$)/.test(n)) return 'wrench';
+  if(/парков/.test(n)) return 'square-parking';
+  if(/страхов|пассинг/.test(n)) return 'shield-check';
+  if(/хоз/.test(n)) return 'spray-can';
+  if(/продукт/.test(n)) return 'shopping-basket';
+  if(/коммунал/.test(n)) return 'plug-zap';
+  if(/покупк/.test(n)) return 'card-sim';
+  if(/пополн/.test(n)) return 'smartphone';
+  return RPO_ICO[fbHistIco(n)] || 'circle';
+}
+// Оболочка ставится один раз, дальше страницы меняют ленту и док. key — своя
+// у каждой страницы: по ней помнится прокрутка, чтобы стрелка назад вернула
+// ленту на то же место (пакет: вперёд — с начала, назад — где были). Назад
+// это или вперёд — говорит accBack (RPO.back) перед вызовом ACC_BACK.
+function rpoMount(page, key, content, dock, dockCls){
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
+  ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr');
+  ov.classList.add('rpo');
+  mid.classList.remove('xs-fix', 'ap-host');
+  if(!document.getElementById('ambar-rp-design')){
+    mid.innerHTML = `<div id="ambar-rp-design" lang="ru"><section class="rp-app" aria-label="РП−">
+      <div class="rp-scroll" id="rpScroll"><main class="rp-page-content" id="fbPayBody"></main></div>
+      <div class="rp-action-dock" id="rpDock" role="group" aria-label="Действия страницы" hidden></div></section></div>`;
+    document.getElementById('rpScroll').addEventListener('scroll', function(){ if(RPO.key) RPO.pos[RPO.key] = this.scrollTop; }, {passive: true});
+  }
+  const app = document.querySelector('#ambar-rp-design .rp-app'), body = document.getElementById('fbPayBody'), sc = document.getElementById('rpScroll');
+  if(RPO.key) RPO.pos[RPO.key] = sc.scrollTop;   // где стояла уходящая страница — сразу, не дожидаясь события scroll
+  const back = RPO.back; RPO.back = false;
+  app.dataset.page = page; body.dataset.page = page;
+  body.className = 'rp-page-content'; void body.offsetWidth;          // въезд страницы запускается заново
+  body.classList.add(back ? 'rp-bk' : 'rp-fwd');
+  body.innerHTML = content;
+  rpoDock(dock, dockCls);
+  RPO.key = key;
+  sc.scrollTop = back ? (RPO.pos[key] || 0) : 0;
+  if(!back) RPO.pos[key] = 0;
+  rpoFit();
+}
+// Перерисовка открытой страницы: тело и док на месте, прокрутка не трогается
+function rpoPaint(content, dock, dockCls){
+  const body = document.getElementById('fbPayBody'); if(!body) return;
+  body.innerHTML = content;
+  rpoDock(dock, dockCls);
+}
+function rpoDock(html, cls){
+  const d = document.getElementById('rpDock'); if(!d) return;
+  d.className = 'rp-action-dock' + (cls ? ' ' + cls : '');
+  d.innerHTML = html || '';
+  d.hidden = !html;
+}
+// Ступени плотности вместо container queries пакета: классы на .rp-app по
+// высоте и ширине окна. С клавиатурой (html.kb) окно сжимается — не меряем,
+// иначе страница прыгала бы между ступенями при каждом фокусе.
+function rpoFit(){
+  const app = document.querySelector('#ambar-rp-design .rp-app'); if(!app) return;
+  if(document.documentElement.classList.contains('kb')) return;
+  const h = window.innerHeight, w = window.innerWidth;
+  app.classList.toggle('rp-h740', h <= 740); app.classList.toggle('rp-h700', h <= 700); app.classList.toggle('rp-h620', h <= 620);
+  app.classList.toggle('rp-w390', w <= 390); app.classList.toggle('rp-w355', w <= 355);
+}
+window.addEventListener('resize', rpoFit);
+// «Записать» на странице статьи: пока пишется — «Сохраняю…» и заперта
+function rpoBusy(on){
+  RPO.busy = !!on;
+  const btn = document.getElementById('rpSubmit'); if(!btn) return;
+  btn.disabled = RPO.busy; btn.textContent = RPO.busy ? 'Сохраняю…' : 'Записать';
+}
+// Кирпичи пакета: месяц со стрелками, число сводки, плитка, широкая кнопка, сумма строки
+function rpoMonth(month){
+  return `<div class="rp-month"><button type="button" onclick="fbMonthStep(-1)" aria-label="Месяц назад">${luc('chevron-left')}</button><span>${escS(fbMonthT(month))}</span><button type="button" onclick="fbMonthStep(1)" aria-label="Месяц вперёд"${month >= fbMonthNow() ? ' disabled' : ''}>${luc('chevron-right')}</button></div>`;
+}
+function rpoStat(label, key, v, o){
+  o = o || {};
+  const cls = fbCls(v, o.mode), u = o.unit === undefined ? 'AED' : o.unit;   // unit: '' — число без единицы (счётчики)
+  return `<div class="rp-stat"><span class="rp-stat-label">${label}</span><strong class="rp-stat-value${cls ? ' ' + cls : ''}" data-f="${key}"${o.mode ? ` data-fc="${o.mode}"` : ''}>${fbFmtN(v)}</strong>${u ? `<span class="rp-unit">${u}</span>` : ''}</div>`;
+}
+function rpoSummary(stats){ return `<section class="rp-panel rp-summary" aria-label="Сводка месяца">${stats.join('')}</section>`; }
+function rpoTile(t, ico, go, transfer){
+  return `<button type="button" class="rp-tile${transfer ? ' rp-transfer-tile' : ''}" onclick="${go}">${luc(ico)}<span>${t}</span>${transfer ? luc('arrow-up-right', 'rp-tile-arrow') : ''}</button>`;
+}
+function rpoWide(t, go, ico){
+  return `<button type="button" class="rp-wide" onclick="${go}">${luc(ico || 'history')}<span>${t}</span>${luc('chevron-right')}</button>`;
+}
+function rpoMoney(v, cls){ return `<div class="rp-money${cls ? ' ' + cls : ''}">${v ? `<span>${fbFmt(v)}</span><small class="rp-unit">AED</small>` : '—'}</div>`; }
+// День записи: сегодня в текущем месяце, последний день — в прошлом
+function fbLineDay(b){ return FB.month === fbMonthNow() ? b.today : b.last; }
+
+// ── Главная «РП−»: месяц и сумма сверху, плитки статей, в доке «История» ──
+// С плитки «РП−» на вкладке — стрелка на вкладку (FB.rpOutFrom), с кнопки на
+// странице «РП» — обратно на «РП» (владелец, 30 ноя 2026: один шаг — один назад).
 function fbRpOutPage(){
   const b = fbBook(FB.month); if(!b) return;
-  FB.rpOut = true; FB.rpPage = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null;
-  FB.loanPage = false; FB.movePage = false; FB.depPage = false;
-  fbActSet('');                     // «История» — широкой кнопкой внизу страницы, не в шапке
+  FB.rpOut = true; FB.rpPage = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null; FB.who = null;
+  FB.loanPage = false; FB.movePage = false; FB.mvHist = false; FB.depPage = false;
+  fbActSet('');
   _setText('accTitle', 'РП−'); _setText('accSub', fbMonthT(b.month));
-  const mid = document.getElementById('accMid');
-  mid.innerHTML = `<div class="fb-page in fb-rpout" id="fbPayBody">${fbRpOutHtml(b)}</div>`;
-  mid.scrollTop = 0;
+  rpoMount('home', 'home', fbRpOutHtml(b), fbRpOutDock());
   ACC_BACK = FB.rpOutFrom === 'hub' ? null : accFinRP;   // с плитки «РП−» на вкладке — стрелка на вкладку, ровно на шаг
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
-// Вход в историю расходов — широкая кнопка «История» под карточкой (владелец,
-// 1 дек 2026: «сделай кнопку история РП− внизу вместо той, что в верхнем правом
-// углу, и сделай её побольше, во всю ширину экрана»; до этого — пилюля в шапке,
-// 75fa7d7). Стрелка с истории — обратно сюда (fbHistOpen, kind 'rpout').
-function fbRpOutPaint(){
-  const b = fbBook(FB.month), body = document.getElementById('fbPayBody');
-  if(b && body) body.innerHTML = fbRpOutHtml(b);
-}
+function fbRpOutPaint(){ const b = fbBook(FB.month); if(b) rpoPaint(fbRpOutHtml(b), fbRpOutDock()); }
+// «История» — широкой кнопкой в доке под лентой (владелец, 1 дек 2026: внизу,
+// во всю ширину; пакет: док над таббаром). Стрелка с истории — обратно сюда
+// (fbHistOpen, kind 'rpout').
+function fbRpOutDock(){ return rpoWide('История', "fbHistOpen('', {kind: 'rpout'})", 'history'); }
 function fbRpOutHtml(b){
-  const s = b.safe || {};
-  return `<div class="sc fb-gut fb-rpout-c">
-    ${fbCap(b.month, true)}
-    ${fbRow('За месяц', 'safe.rp_out', s.rp_out, {sum: true})}
-    <div class="fb-fgrid">${fbRpSecTiles(b)}</div>
-  </div>
-  <button type="button" class="fb-hist-entry" onclick="fbHistOpen('', {kind: 'rpout'})" aria-label="История РП−">${luc('history')}<span>История</span>${luc('chevron-right')}</button>`;
+  const s = b.safe || {}, secs = fbRpSections(b);
+  // бюджет пуст — вместо плиток одна широкая «Бюджет не заполнен» → «Бюджет»
+  const menu = secs.length ? secs.map(x => rpoTile(x.t, x.i, x.go)).join('') : rpoWide('Бюджет не заполнен', "accOpen('finbud')", 'notebook-pen');
+  return `<section class="rp-panel rp-overview">${rpoMonth(b.month)}
+      <div class="rp-overview-label">За месяц</div>
+      <div class="rp-overview-value"><span data-f="safe.rp_out">${fbFmtN(s.rp_out)}</span><small class="rp-unit">AED</small></div>
+    </section>
+    <div class="rp-menu" aria-label="Статьи расходов">${menu}${rpoTile('Перевод между счетами', 'arrow-left-right', 'fbMovePage(fbRpOutPage)', true)}</div>`;
 }
 // Разделы расхода плитками: значок и подпись, нажал — своя страница
 function fbRpSections(b){
   const bu = b.budget || {}, lines = bu.lines || [];
   const has = g => lines.some(l => (g === 'auto' ? ['car', 'auto'] : [g]).includes(l.group));
   const out = [];
-  if((fbCur(b).people || []).length) out.push({t: 'Зарплаты', i: 'money', go: 'fbSalPay()'});
-  if(has('rent')) out.push({t: 'Аренда офисов', i: 'building', go: "fbRentPay('rent')"});
+  if((fbCur(b).people || []).length) out.push({t: 'Зарплаты', i: 'banknote', go: 'fbSalPay()'});
+  if(has('rent')) out.push({t: 'Аренда офисов', i: 'building-2', go: "fbRentPay('rent')"});
   if(has('auto')) out.push({t: 'Расходы на автомобили', i: 'car', go: "fbSecPage('auto')"});
-  if(has('home')) out.push({t: 'Бытовые расходы', i: 'home', go: "fbSecPage('home')"});
-  if(has('sim')) out.push({t: 'Sim', i: 'simcard', go: "fbSecPage('sim')"});
+  if(has('home')) out.push({t: 'Бытовые расходы', i: 'house', go: "fbSecPage('home')"});
+  if(has('sim')) out.push({t: 'Sim', i: 'card-sim', go: "fbSecPage('sim')"});
   // «Что-то ещё» — последней, после «Рекламы» (владелец, 5 окт 2026).
   const свои = lines.filter(l => !l.group), плитка = l =>
-    out.push({t: escS(l.name), i: fbHistIco(l.name), go: fbNeedsWho(l) ? `fbWhoPage('${l.id}')` : `fbLinePay('${l.id}')`});
+    out.push({t: escS(l.name), i: rpoIco(l.name), go: fbNeedsWho(l) ? `fbWhoPage('${l.id}')` : `fbLinePay('${l.id}')`});
   свои.filter(l => !fbIsOther(l)).forEach(плитка);
   if(has('ads')) out.push({t: 'Реклама', i: 'megaphone', go: "fbRentPay('ads')"});
   свои.filter(l => fbIsOther(l)).forEach(плитка);
   return out;
 }
-function fbRpSecTiles(b){
-  const secs = fbRpSections(b);
-  const hint = secs.length ? '' : `<button class="fb-fchip" onclick="accOpen('finbud')"><em>${IC('warn', 16)}</em><span>Бюджет не заполнен</span></button>`;
-  // «Перевод между счетами» (владелец, 3 окт 2026): перевести со счёта РП на
-  // счёт ЧП (или между любыми стопками) — с комментарием и датой. Подпись и
-  // иконка — как у той же строки в «Сейфе» (владелец, 30 ноя 2026).
-  secs.push({t: 'Перевод между счетами', i: 'arrow-right-left', go: 'fbMovePage(fbRpOutPage)'});
-  return hint + secs.map(x => `<button class="fb-fchip" onclick="${x.go}"><em>${IC(x.i, 16)}</em><span>${x.t}</span></button>`).join('');
-}
-// Страница раздела: те же плитки, только его детьми (авто, бытовые, sim)
+// Страница группы (авто, бытовые, sim): сводка и плитки её статей по две в ряд
 const FB_SEC_T = {auto: 'Расходы на автомобили', home: 'Бытовые расходы', sim: 'Sim'};
 function fbSecPage(g){
   const b = fbBook(FB.month); if(!b || !FB_SEC_T[g]) return;
-  FB.sec = g; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null; FB.rpPage = false;
+  FB.sec = g; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null; FB.rpPage = false; FB.who = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
   fbActSet('');
   _setText('accTitle', FB_SEC_T[g]); _setText('accSub', fbMonthT(b.month));
-  const mid = document.getElementById('accMid');
-  mid.innerHTML = `<div class="fb-page in" id="fbPayBody">${fbSecHtml(b)}</div>`;
-  mid.scrollTop = 0;
+  rpoMount('group', 'sec:' + g, fbSecHtml(b), '');
   ACC_BACK = fbRpOutPage;
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
-function fbSecPaint(){
-  const b = fbBook(FB.month), body = document.getElementById('fbPayBody');
-  if(b && body) body.innerHTML = fbSecHtml(b);
-}
+function fbSecPaint(){ const b = fbBook(FB.month); if(b) rpoPaint(fbSecHtml(b), ''); }
 function fbSecHtml(b){
-  const g = FB.sec, bu = b.budget || {}, lines = bu.lines || [];
-  const tot = bu[g] || {};
+  const g = FB.sec, bu = b.budget || {}, lines = bu.lines || [], tot = bu[g] || {};
   const tiles = [];
   if(g === 'auto'){
-    if(lines.some(l => l.group === 'car')) tiles.push({t: 'Аренда', i: 'car', go: "fbRentPay('car')"});
-    lines.filter(l => l.group === 'auto').forEach(l => tiles.push({t: escS(l.name), i: fbHistIco(l.name), go: `fbLinePay('${l.id}')`}));
+    if(lines.some(l => l.group === 'car')) tiles.push(rpoTile('Аренда машин', 'car', "fbRentPay('car')"));
+    lines.filter(l => l.group === 'auto').forEach(l => tiles.push(rpoTile(escS(l.name), rpoIco(l.name), `fbLinePay('${l.id}')`)));
   }else{
-    lines.filter(l => l.group === g).forEach(l => tiles.push({t: escS(l.name), i: fbHistIco(l.name), go: `fbLinePay('${l.id}')`}));
+    lines.filter(l => l.group === g).forEach(l => tiles.push(rpoTile(escS(l.name), rpoIco(l.name), `fbLinePay('${l.id}')`)));
   }
-  return `<div class="sc"><div class="aud-g">
-      ${fbTile('План', `bu.${g}_plan`, tot.plan)}
-      ${fbTile('Фактический расход', `bu.${g}_fact`, tot.fact)}
-      ${fbTile('Осталось', `bu.${g}_left`, tot.left, {mode: 'neg'})}
-    </div></div>
-    <div class="sc"><div class="fb-fgrid">${
-      tiles.map(x => `<button class="fb-fchip" onclick="${x.go}"><em>${IC(x.i, 16)}</em><span>${x.t}</span></button>`).join('')}</div></div>`;
+  return rpoSummary([rpoStat('План', `bu.${g}_plan`, tot.plan), rpoStat('Фактический расход', `bu.${g}_fact`, tot.fact), rpoStat('Осталось', `bu.${g}_left`, tot.left, {mode: 'neg'})])
+    + `<div class="rp-menu rp-submenu">${tiles.join('')}</div>`;
 }
 // Страница РП+: те же дни, но во всю высоту и с итогами
 // ── «Барракуде из РП»: что фонд отдал и что вернулось ─────────────────────
@@ -28810,32 +29121,68 @@ function fbDepHtml(b){
 // сейф целиком не меняется; дата — день записи, время — когда записали.
 // «Взять из ЧП» — отдельная функция на экране ЧП (владелец: «это должно быть
 // не в РП, а в ЧП»), здесь её нет.
+// Страница по пакету (2 дек 2026): остатки трёх счетов, пара «Откуда / Куда»
+// с выбором счёта в окне и кнопкой «поменять местами», сумма и комментарий;
+// в доке — «Последние переводы» (своя страница) и «Перевести X → Y». Список
+// переводов на самой странице больше не лежит. Набранное (FB.mv) живёт, пока
+// открыт раздел: уход в историю и обратно его не теряет.
 const FB_MV_T = {b: 'Барракуда', rp: 'РП', np: 'ЧП'};
+const FB_MV_I = {b: 'fish', rp: 'banknote', np: 'wallet'};
 function fbMovePage(back){
   const b = fbBook(FB.month); if(!b) return;
-  FB.movePage = true; FB.loanPage = false; FB.depPage = false; FB.rpPage = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null;
+  FB.movePage = true; FB.mvHist = false; FB.loanPage = false; FB.depPage = false; FB.rpPage = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null; FB.who = null; FB.rpOut = false;
   FB.mv = FB.mv || {from: 'rp', to: 'np', amt: '', cmt: ''};
+  if(typeof back === 'function') FB.mvBack = back;   // стрелка с «Истории переводов» вернёт сюда с тем же «назад»
   fbActSet('');
   _setText('accTitle', 'Перевод'); _setText('accSub', fbMonthT(b.month));
-  const mid = document.getElementById('accMid');
-  mid.innerHTML = `<div class="fb-page in" id="fbPayBody">${fbMoveHtml(b)}</div>`;
-  mid.scrollTop = 0;
-  ACC_BACK = typeof back === 'function' ? back : accFinRP;
+  rpoMount('transfer', 'mv', fbMoveHtml(b), fbMoveDock(b), 'rp-transfer-dock');
+  ACC_BACK = typeof back === 'function' ? back : (FB.mvBack || accFinRP);
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
 function fbMovePaint(){
-  const b = fbBook(FB.month), body = document.getElementById('fbPayBody');
-  if(b && body) body.innerHTML = fbMoveHtml(b);
-}
-// набранное не теряется при перерисовке: запоминаем перед сменой режима/стопки
-function fbMoveKeep(){ if(FB.mv){ FB.mv.amt = fbTxt('fbAmt-mv') || FB.mv.amt; FB.mv.cmt = fbTxt('fbCmt-mv') || FB.mv.cmt; } }
-function fbMovePick(side, k){
+  const b = fbBook(FB.month); if(!b) return;
   fbMoveKeep();
+  rpoPaint(fbMoveHtml(b), fbMoveDock(b), 'rp-transfer-dock');
+}
+// набранное не теряется при перерисовке: запоминаем перед сменой счёта/месяца
+function fbMoveKeep(){
+  if(!FB.mv) return;
+  const a = document.getElementById('fbAmt-mv'), c = document.getElementById('fbCmt-mv');
+  if(a) FB.mv.amt = a.value;
+  if(c) FB.mv.cmt = c.value;
+}
+// Выбрали счёт, который стоит с другой стороны — стороны меняются местами
+// (пакет: шесть направлений, одинаковых счетов не бывает)
+function fbMovePick(side, k){
+  fbMoveKeep(); closePinPop();
+  const other = side === 'from' ? 'to' : 'from', prev = FB.mv[side];
   FB.mv[side] = k;
-  // откуда и куда — разные стопки: совпали — вторую переставляем
-  if(FB.mv.from === FB.mv.to) FB.mv[side === 'from' ? 'to' : 'from'] = k === 'np' ? 'rp' : 'np';
+  if(FB.mv[other] === k) FB.mv[other] = prev;
   fbMovePaint();
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+function fbMoveSwap(){
+  fbMoveKeep();
+  const f = FB.mv.from; FB.mv.from = FB.mv.to; FB.mv.to = f;
+  fbMovePaint();
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+// Окно выбора счёта (пакет): три счёта с остатком, выбранный — с галочкой
+function fbMoveAsk(side){
+  const b = fbBook(FB.month); if(!b || !FB.mv) return;
+  fbMoveKeep();
+  const s = b.safe || {}, bal = {b: s.b, rp: s.rp, np: s.np};
+  closePinPop();
+  const bk = document.createElement('div'); bk.className = 'pin-back ask'; bk.addEventListener('click', closePinPop);
+  const box = document.createElement('div'); box.className = 'pin-pop crw-ask rp-pick';
+  box.innerHTML = `<div class="rp-pick-head"><h2>${side === 'from' ? 'Откуда' : 'Куда'}</h2><button type="button" class="rp-pick-x" onclick="closePinPop()" aria-label="Закрыть">${luc('x')}</button></div>
+    <div class="rp-account-list" aria-label="Счета">${['b', 'rp', 'np'].map(k => `<button type="button" class="rp-account-option" aria-pressed="${FB.mv[side] === k}" onclick="fbMovePick('${side}','${k}')">
+        <span class="rp-account-option-icon">${luc(FB_MV_I[k])}</span>
+        <span class="rp-account-option-copy"><span class="rp-account-option-name">${FB_MV_T[k]}${k === 'rp' ? '<small>наличные</small>' : ''}</span>
+          <span class="rp-account-option-balance${bal[k] < 0 ? ' rp-negative' : ''}">${fbFmtN(bal[k])}<small>AED</small></span></span>
+        <span class="rp-account-option-check" aria-hidden="true">${luc('check')}</span></button>`).join('')}</div>`;
+  document.body.append(bk, box);
+  try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
 function fbMoveRows(b){
   const rows = [];
@@ -28844,42 +29191,53 @@ function fbMoveRows(b){
   return rows;
 }
 function fbMoveHtml(b){
-  const s = b.safe || {}, mv = FB.mv, rows = fbMoveRows(b);
-  const day = FB.month === fbMonthNow() ? b.today : b.last;
-  // Карточка — по макету владельца (3 окт 2026): плашки режимов, ряды
-  // «Откуда» / «Куда» с плашками счетов (выбранная — тёмная с золотой рамкой,
-  // занятая другой стороной — погашена), ниже одним рядом «Сумма»,
-  // «Комментарий» и золотая кнопка «Перевести РП → ЧП».
-  const chips = side => ['b', 'rp', 'np'].map(k => `<button class="fb-mvc${mv[side] === k ? ' on' : ''}${mv[side === 'from' ? 'to' : 'from'] === k ? ' off' : ''}"
-      onclick="fbMovePick('${side}','${k}')">${FB_MV_T[k]}</button>`).join('');
-  const form = `<div class="fb-mvrow"><span>Откуда</span><div class="fb-mvchips">${chips('from')}</div></div>
-      <div class="fb-mvrow"><span>Куда</span><div class="fb-mvchips">${chips('to')}</div></div>
-      <div class="fb-mvform">
-        <input class="fb-mvin sum" inputmode="decimal" placeholder="Сумма" autocomplete="off" id="fbAmt-mv" value="${escS(mv.amt || '')}"
-          onkeydown="if(event.key==='Enter'){document.getElementById('fbCmt-mv').focus()}">
-        <input class="fb-mvin cmt" placeholder="Комментарий" autocomplete="off" maxlength="120" id="fbCmt-mv" value="${escS(mv.cmt || '')}"
-          onkeydown="if(event.key==='Enter'){fbMoveAdd('${day}')}">
-        <button class="fb-mvgo" onclick="fbMoveAdd('${day}')">Перевести ${FB_MV_T[mv.from]} → ${FB_MV_T[mv.to]}</button>
-      </div>`;
-  const list = rows.map(e => `<div class="fb-e">
-      <span class="fb-e-b"><b>${FB_MV_T[e.from] || '?'} → ${FB_MV_T[e.to] || '?'}</b>
-        <i>${escS(fbDayT(e.day))}${e.at ? ', ' + fbAtT(e.at) : ''}${e.comment ? ' · ' + escS(e.comment) : ''}${e.by ? ' · записал ' + escS(e.by) : ''}</i></span>
-      <b class="fb-e-v">${fbFmt(e.amount)}<u>AED</u></b>
-      <button class="fb-e-x" onclick="fbEntryDel('${escS(e.id)}')" aria-label="Убрать">${IC('xmark', 15)}</button>
-    </div>`).join('');
-  return `<div class="sc fb-gut">
-    ${fbCap(b.month, true)}
-    <div class="aud-g">
-      ${fbTile('Барракуда', 'safe.b', s.b)}
-      ${fbTile('РП', 'safe.rp', s.rp, {mode: 'neg', unit: 'AED · наличные'})}
-      ${fbTile('ЧП', 'safe.np', s.np, {mode: 'neg'})}
-    </div>
-  </div>
-  <div class="sc fb-mvcard">${fbCapT('Перевести')}
-    ${form}
-  </div>
-  <div class="sc">${fbCapT('Переводы за месяц', rows.length ? `${rows.length} ${pluralize(rows.length, 'перевод', 'перевода', 'переводов')}` : '')}<div class="fb-one">${
-    rows.length ? list : '<div class="fb-none">В этом месяце переводов не было</div>'}</div></div>`;
+  const s = b.safe || {}, mv = FB.mv, day = fbLineDay(b);
+  const acc = side => { const k = mv[side], v = s[k];
+    return `<button type="button" class="rp-account" onclick="fbMoveAsk('${side}')"><span class="rp-account-icon">${luc(FB_MV_I[k])}</span>
+      <span class="rp-account-copy"><small>${side === 'from' ? 'Откуда' : 'Куда'}</small><b>${FB_MV_T[k]}</b><span${v < 0 ? ' class="dn"' : ''}>${fbFmtN(v)} AED</span></span>${luc('chevron-down')}</button>`; };
+  return rpoMonth(b.month)
+    + `<div class="rp-account-balances" role="group" aria-label="Остатки счетов в AED">${rpoStat('Барракуда', 'safe.b', s.b)}${rpoStat('РП', 'safe.rp', s.rp, {mode: 'neg', unit: 'AED · наличные'})}${rpoStat('ЧП', 'safe.np', s.np, {mode: 'neg'})}</div>
+    <form class="rp-transfer-form" novalidate onsubmit="return false">
+      <div class="rp-panel rp-account-pair">${acc('from')}${acc('to')}<button type="button" class="rp-swap" onclick="fbMoveSwap()" aria-label="Поменять счета местами">${luc('arrow-down-up')}</button></div>
+      <section class="rp-panel rp-transfer-details" aria-label="Детали перевода">
+        <label class="rp-transfer-amount"><span>Сумма перевода</span><span class="rp-transfer-number"><input inputmode="decimal" autocomplete="off" placeholder="0" id="fbAmt-mv" value="${escS(mv.amt || '')}" aria-label="Сумма перевода"
+          onkeydown="if(event.key==='Enter'){document.getElementById('fbCmt-mv').focus()}"><span class="rp-unit">AED</span></span></label>
+        <label class="rp-transfer-comment">${luc('message-square')}<input autocomplete="off" maxlength="120" id="fbCmt-mv" value="${escS(mv.cmt || '')}" placeholder="Комментарий · необязательно" aria-label="Комментарий к переводу"
+          onkeydown="if(event.key==='Enter'){fbMoveAdd('${day}')}"></label>
+      </section></form>`;
+}
+function fbMoveDock(b){
+  const mv = FB.mv, n = fbMoveRows(b).length, day = fbLineDay(b);
+  return `<button type="button" class="rp-recent-transfers" onclick="fbMvHistPage()" aria-label="Последние переводы"><span class="rp-recent-symbol" aria-hidden="true">${luc('history')}</span><span class="rp-recent-copy">Последние переводы</span><span class="rp-recent-end">${n ? `<small>${n}</small>` : ''}<span class="rp-recent-chevron" aria-hidden="true">${luc('chevron-right')}</span></span></button>
+    <button type="button" class="rp-action rp-full" onclick="fbMoveAdd('${day}')" aria-label="Перевести ${FB_MV_T[mv.from]} в ${FB_MV_T[mv.to]}"><span>Перевести<span class="rp-transfer-direction"> ${FB_MV_T[mv.from]} → ${FB_MV_T[mv.to]}</span></span></button>`;
+}
+// ── «История переводов»: своя страница (пакет) ────────────────────────────
+// Месяц со стрелками; книги ещё нет — «Загрузка переводов…», не пришла —
+// «Не удалось загрузить переводы» (fbMonthStep ставит RPO.fail), пусто —
+// иллюстрация, иначе список переводов с «Убрать».
+function fbMvHistPage(){
+  const b = fbBook(FB.month); if(!b) return;
+  fbMoveKeep();
+  FB.mvHist = true; FB.movePage = false;
+  fbActSet('');
+  _setText('accTitle', 'История переводов'); _setText('accSub', fbMonthT(b.month));
+  rpoMount('transferHistory', 'mvhist', fbMvHistHtml(b), '');
+  ACC_BACK = () => fbMovePage(FB.mvBack);
+  try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
+}
+function fbMvHistPaint(){ rpoPaint(fbMvHistHtml(fbBook(FB.month)), ''); }
+function fbMvHistHtml(b){
+  const month = FB.month || fbMonthNow();
+  if(!b) return rpoMonth(month) + (RPO.fail === month
+    ? '<section class="rp-panel rp-empty" role="alert">Не удалось загрузить переводы</section>'
+    : '<section class="rp-panel rp-empty" role="status">Загрузка переводов…</section>');
+  const rows = fbMoveRows(b);
+  if(!rows.length) return rpoMonth(b.month) + `<section class="rp-transfer-empty" role="status"><img src="/owner/transfer-history-empty-v1.webp" width="176" height="176" alt=""><p>Переводов пока нет</p><small>За выбранный месяц</small></section>`;
+  return rpoMonth(b.month) + `<section class="rp-panel"><div class="rp-section-head"><h3>Переводы за месяц</h3><span>${rows.length}</span></div>${rows.map(e => `<div class="rp-history-row">
+      <div class="rp-history-copy"><div class="rp-history-name">${FB_MV_T[e.from] || '?'} → ${FB_MV_T[e.to] || '?'}</div>
+        <div class="rp-history-meta">${[escS(fbDayT(e.day)) + (e.at ? ', ' + fbAtT(e.at) : ''), e.comment ? escS(e.comment) : '', e.by ? 'записал ' + escS(e.by) : ''].filter(Boolean).join(' · ')}</div></div>
+      <div><div class="rp-history-amount">${fbFmt(e.amount)}<small class="rp-unit"> AED</small></div>
+        <div class="rp-history-actions"><button type="button" data-id="${escS(e.id)}" onclick="fbEntryDel(this.dataset.id)" aria-label="Убрать перевод">Убрать</button></div></div></div>`).join('')}</section>`;
 }
 async function fbMoveAdd(day){
   const amount = fbAmt('fbAmt-mv'), comment = fbTxt('fbCmt-mv'), {from, to} = FB.mv;
@@ -28892,6 +29250,7 @@ async function fbMoveAdd(day){
       const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
         {method: 'POST', body: {day, book: 'mv', amount, comment, from, to, force, as: _meName()}});
       FB.mv.amt = ''; FB.mv.cmt = '';
+      ['fbAmt-mv', 'fbCmt-mv'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
       try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
       if(res.book){ fbApply(res.book); fbPaint(); }
       fbMovePaint();
@@ -28953,17 +29312,16 @@ function fbRpInHtml(b){
 function fbSalPay(){
   const b = fbBook(FB.month); if(!b) return;
   FB.shot = null; FB.line = ''; FB.lineSet = false; FB.lpage = null; FB.rentGrp = null; FB.salPage = true;
+  FB.hist = null; FB.sec = null; FB.who = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
   _setText('accTitle', 'Зарплаты'); _setText('accSub', fbMonthT(b.month));
   fbActSet(fbStaffPill(fbSalPayCount(b)));
-  const mid = document.getElementById('accMid');
-  mid.innerHTML = `<div class="fb-page in" id="fbPayBody">${fbSalPayHtml(b)}</div>`;
-  mid.scrollTop = 0;
+  rpoMount('payroll', 'sal', fbSalPayHtml(b), '');
   ACC_BACK = () => { fbActSet(''); fbRpOutPage(); };
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
 function fbSalPayPaint(){
-  const b = fbBook(FB.month), body = document.getElementById('fbPayBody');
-  if(b && body){ body.innerHTML = fbSalPayHtml(b); fbActSet(fbStaffPill(fbSalPayCount(b))); }
+  const b = fbBook(FB.month); if(!b) return;
+  rpoPaint(fbSalPayHtml(b), ''); fbActSet(fbStaffPill(fbSalPayCount(b)));
 }
 // Справа в шапке «Зарплат» — сколько людей в списке этого экрана
 function fbActSet(html){ const a = document.getElementById('accAct'); if(a) a.innerHTML = html; }
@@ -28974,40 +29332,40 @@ function fbSalPayCount(b){
   const pay = fbCur(b), roles = new Set((pay.roles || []).map(r => r.id));
   return (pay.people || []).filter(p => roles.has(p.role)).length;
 }
+// Сводка «К выплате / Выплачено / Осталось» и люди по ролям (пакет: карточки
+// по разделам со счётом в шапке)
 function fbSalPayHtml(b){
   const pay = fbCur(b);
   const sect = r => {
     const rows = (pay.people || []).filter(p => p.role === r.id);
-    return rows.length ? `<div class="sc">${fbCapT(r.t, String(rows.length))}<div class="fb-one">${
-      rows.map(p => `<div class="fb-card">${fbSalRow(p)}</div>`).join('')}</div></div>` : '';
+    return rows.length ? `<section class="rp-panel"><div class="rp-section-head"><h3>${r.t}</h3><span>${rows.length}</span></div>${rows.map(fbSalRow).join('')}</section>` : '';
   };
-  return `<div class="sc"><div class="aud-g">
-      ${fbTile('К выплате', 'pay.to_pay', pay.totals.to_pay, {mode: 'neg'})}
-      ${fbTile('Выплачено', 'pay.paid', pay.totals.paid)}
-      ${fbTile('Осталось', 'pay.left', pay.totals.left, {mode: 'neg'})}
-    </div></div>
-    ${(pay.roles || []).map(sect).join('')}`;
+  return rpoSummary([rpoStat('К выплате', 'pay.to_pay', pay.totals.to_pay, {mode: 'neg'}), rpoStat('Выплачено', 'pay.paid', pay.totals.paid), rpoStat('Осталось', 'pay.left', pay.totals.left, {mode: 'neg'})])
+    + (pay.roles || []).map(sect).join('');
 }
 // Последняя выплата человека за месяц: порядок в книге — как записывали
 function fbSalLast(p){
   const rows = (p.payouts || []).slice().sort((x, y) => (x.day + String(x.at)).localeCompare(y.day + String(y.at)));
   return rows[rows.length - 1] || null;
 }
+// Строка человека: оклад и дни, под ними удержания, премия и выплаченное;
+// справа сумма и «Оплатил». Выплачено — сумма зелёным, «Выплачено <дата>» и
+// «Отменить» (убирает последнюю выплату этого человека за месяц).
 function fbSalRow(p){
   const last = fbSalLast(p);
   const done = p.left <= 0 && p.paid > 0;
   const sym = p.cur === 'USD' ? '$' : 'AED';
-  const sub = done ? `Выплачено <b class="fb-due ok">${escS(fbDayT(last ? last.day : ''))}</b>`
-    : (p.rate === null ? 'оклад не задан'
-       : [`${fbFmt(p.rate)} ${sym} ${p.unit === 'day' ? 'в день' : 'в месяц'}`, `${p.days} дн`,
-          p.minus ? `удержано ${fbFmt(p.minus)}` : '', p.plus ? `премия ${fbFmt(p.plus)}` : '',
-          p.paid ? `выплачено ${fbFmt(p.paid)}` : ''].filter(Boolean).join(' · '));
+  const meta = done ? [] : p.rate === null ? ['оклад не задан']
+    : [`${fbFmt(p.rate)} ${sym} ${p.unit === 'day' ? 'в день' : 'в месяц'} · ${p.days} дн`,
+       [p.minus ? `удержано ${fbFmt(p.minus)}` : '', p.plus ? `премия ${fbFmt(p.plus)}` : '', p.paid ? `выплачено ${fbFmt(p.paid)}` : ''].filter(Boolean).join(' · ')].filter(Boolean);
+  const status = done ? `<span class="rp-due">Выплачено ${escS(fbDayT(last ? last.day : ''))}</span>` : '';
   const sum = done ? p.paid : (p.left > 0 ? p.left : 0);
   // платить нечего (оклад не задан) — и кнопки нет, чтобы не жать впустую
-  const btn = done ? `<button class="fb-paybtn undo" data-n="${escS(p.name)}" onclick="fbSalUndo(this.dataset.n)">Отменить</button>`
-            : sum ? `<button class="aud-b go fb-paybtn" data-n="${escS(p.name)}" onclick="fbPayOut(this.dataset.n)">Оплатил</button>` : '';
-  return `<div class="fb-e fb-bl fb-pay"><span class="fb-e-b"><b>${escS(p.title || p.name)}</b><i>${sub}</i></span>
-    <span class="fb-boxcol fb-paycol">${sum ? `<b class="fb-box${done ? ' ok' : ''}">${fbFmt(sum)}<u>AED</u></b>` : ''}${btn}</span></div>`;
+  const btn = done ? `<button type="button" class="rp-action rp-danger" data-n="${escS(p.name)}" onclick="fbSalUndo(this.dataset.n)">Отменить</button>`
+            : sum ? `<button type="button" class="rp-action" data-n="${escS(p.name)}" onclick="fbPayOut(this.dataset.n)">Оплатил</button>` : '';
+  return `<div class="rp-payment"><div class="rp-payment-top"><div><div class="rp-payment-name">${escS(p.title || p.name)}</div>
+      <div class="rp-payment-meta">${meta.join('<br>')}${meta.length && status ? '<br>' : ''}${status}</div></div>
+      <div class="rp-payment-right">${rpoMoney(sum, done ? 'ok' : '')}${btn}</div></div></div>`;
 }
 // Отменить выплату: уходит последняя запись зарплаты этого человека за месяц
 async function fbSalUndo(name){
@@ -29026,51 +29384,55 @@ async function fbSalUndo(name){
 const FB_PAY_T = {rent: 'Аренда офисов', car: 'Аренда машин', ads: 'Реклама'};
 function fbRentPay(grp){
   const b = fbBook(FB.month); if(!b) return;
-  FB.shot = null; FB.line = ''; FB.lineSet = false; FB.lpage = null; FB.salPage = false;
+  FB.shot = null; FB.line = ''; FB.lineSet = false; FB.lpage = null; FB.salPage = false; FB.hist = null; FB.who = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
   FB.rentGrp = FB_PAY_T[grp] ? grp : 'rent';
   fbActSet('');
   _setText('accTitle', FB_PAY_T[FB.rentGrp]); _setText('accSub', fbMonthT(b.month));
-  const mid = document.getElementById('accMid');
-  mid.innerHTML = `<div class="fb-page in" id="fbPayBody">${fbRentPayHtml(b)}</div>`;
-  mid.scrollTop = 0;
-  // Со страницы группы («Расходы на автомобили» → «Аренда») — стрелка на неё
-  // же, а не через голову в РП−.
+  rpoMount('payments', 'pay:' + FB.rentGrp, fbRentPayHtml(b), '');
+  // Со страницы группы («Расходы на автомобили» → «Аренда машин») — стрелка на
+  // неё же, а не через голову в РП−.
   { const sec = FB.sec; ACC_BACK = sec ? () => fbSecPage(sec) : fbRpOutPage; }
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
-function fbRentPayPaint(){
-  const b = fbBook(FB.month), body = document.getElementById('fbPayBody');
-  if(b && body) body.innerHTML = fbRentPayHtml(b);
-}
+function fbRentPayPaint(){ const b = fbBook(FB.month); if(b) rpoPaint(fbRentPayHtml(b), ''); }
 function fbRentPayHtml(b){
   const k = FB.rentGrp || 'rent';
   const bu = b.budget || {}, tot = bu[k] || {}, all = (bu.lines || []).filter(l => l.group === k);
-  const sect = (cap, list) => list.length ? `<div class="sc">${fbCapT(cap)}<div class="fb-one">${
-    list.map(l => `<div class="fb-card">${fbPayRow(b, l)}</div>`).join('')}</div></div>` : '';
-  return `<div class="sc"><div class="aud-g">
-      ${fbTile('План', `bu.${k}_plan`, tot.plan)}
-      ${fbTile('Фактический расход', `bu.${k}_fact`, tot.fact)}
-      ${fbTile('Осталось', `bu.${k}_left`, tot.left, {mode: 'neg'})}
-    </div></div>
-    ${k === 'rent' ? sect('Офис', all.filter(l => l.office)) + sect('Билдинги', all.filter(l => !l.office))
-                   : sect(k === 'car' ? 'Рент' : 'Виды рекламы', all)}`;
+  const sect = (cap, list) => list.length ? `<section class="rp-panel"><div class="rp-section-head"><h3>${cap}</h3><span>${list.length}</span></div>${list.map(l => fbPayRow(b, l)).join('')}</section>` : '';
+  return rpoSummary([rpoStat('План', `bu.${k}_plan`, tot.plan), rpoStat('Фактический расход', `bu.${k}_fact`, tot.fact), rpoStat('Осталось', `bu.${k}_left`, tot.left, {mode: 'neg'})])
+    + (k === 'rent' ? sect('Офис', all.filter(l => l.office)) + sect('Билдинги', all.filter(l => !l.office)) : sect(k === 'car' ? 'Рент' : 'Виды рекламы', all));
 }
-// Строка здания: сумма плана сверху, под ней «Оплатил». Оплаченное — сумма
-// зелёным и «Отменить»: нажал случайно — вернул как было.
+// Срок платежа словами и тоном (пакет): прошёл, сегодня или завтра — красным,
+// в неделю — золотым, дальше — зелёным; окно платежа — «2.10 — 5.10.2026»
+function fbRpDue(l){
+  if(!l.next_due) return null;
+  const d = new Date(l.next_due + 'T00:00:00'); if(isNaN(d)) return null;
+  const days = fbDueDays(l.next_due);
+  const dt = x => `${x.getDate()}.${String(x.getMonth() + 1).padStart(2, '0')}.${x.getFullYear()}`;
+  const d2 = l.next_to && l.next_to !== l.next_due ? new Date(l.next_to + 'T00:00:00') : null;
+  const t = d2 && !isNaN(d2) ? `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')} — ${dt(d2)}` : dt(d);
+  return {label: `${d2 ? 'Платёж' : 'Следующий платёж'}: ${t}`, tone: days <= 1 ? 'rp-negative' : days <= 7 ? 'rp-soon' : ''};
+}
+// Строка здания или рента: код района золотой таблеткой и имя, под ними
+// график, заметка и срок платежа тоном; справа сумма плана и «Оплатил».
+// Оплаченное — сумма зелёным, «Оплачено <дата>» и «Отменить»: нажал
+// случайно — вернул как было.
 function fbPayRow(b, l){
   const e = fbPaidOf(l.id), sum = e ? e.amount : fbPaySum(l);
   const usd = !e && l.cur === 'USD' && l.plan > 0 ? `${fbFmt(l.plan)} $` : '';
-  const sub = e ? `Оплачено <b class="fb-due ok">${escS(fbDayT(e.day))}</b>`
-                : [fbLineSub(l), usd].filter(Boolean).join(' · ');
-  // Рент машин платится только с чеком (владелец, 29 сен 2026). Кнопка ждёт
-  // снимок, и это видно до нажатия, а не после отказа сервера.
+  const meta = [l.period > 1 ? `раз в ${l.period} мес · в месяц ${fbFmt(l.plan_m || 0)}` : '', l.note ? escS(l.note) : '', usd].filter(Boolean);
+  const due = e ? null : fbRpDue(l);
+  const status = e ? `<span class="rp-due">Оплачено ${escS(fbDayT(e.day))}</span>`
+               : due ? `<span class="rp-due${due.tone ? ' ' + due.tone : ''}">${due.label}</span>` : '';
+  // Рент машин платится только с чеком (владелец, 29 сен 2026). Строка чека
+  // стоит под платежом, и это видно до нажатия, а не после отказа сервера.
   const рчек = !e && fbPayRcpNeed(l), снимок = (FB.rentShot || {})[l.id];
-  return `<div class="fb-e fb-bl fb-pay"><span class="fb-e-b"><b>${fbBldName(l)}</b><i>${sub}</i></span>
-    <span class="fb-boxcol fb-paycol">${sum ? `<b class="fb-box${e ? ' ok' : ''}">${fbFmt(sum)}<u>AED</u></b>` : ''}
-      ${e ? `<button class="fb-paybtn undo" data-e="${escS(e.id)}" onclick="fbPayUndo(this.dataset.e)">Отменить</button>`
-          : `<button class="aud-b go fb-paybtn${рчек && !снимок ? ' off' : ''}" data-l="${l.id}"
-               onclick="fbPayOpen(this.dataset.l)">Оплатил</button>`}</span></div>${
-    рчек ? fbRentRcp(l, снимок) : ''}${fbBldDepRow(b, l)}`;
+  const name = l.office ? 'Офис' : `${l.code ? `<span class="rp-code">${escS(l.code)}</span>` : ''}${escS(l.short || l.name)}`;
+  const btn = e ? `<button type="button" class="rp-action rp-danger" data-e="${escS(e.id)}" onclick="fbPayUndo(this.dataset.e)">Отменить</button>`
+                : `<button type="button" class="rp-action" data-l="${l.id}" onclick="fbPayOpen(this.dataset.l)">Оплатил</button>`;
+  return `<div class="rp-payment"><div class="rp-payment-top"><div><div class="rp-payment-name">${name}</div>
+      <div class="rp-payment-meta">${meta.join('<br>')}${meta.length && status ? '<br>' : ''}${status}</div></div>
+      <div class="rp-payment-right">${rpoMoney(sum, e ? 'ok' : '')}${btn}</div></div>${рчек ? fbRentRcp(l, снимок) : ''}${fbBldDepRow(b, l)}</div>`;
 }
 
 // ── чек к оплате рента ─────────────────────────────────────────────────────
@@ -29085,12 +29447,11 @@ function fbPayRow(b, l){
 const FB_PAY_RCP = ['car'];
 function fbPayRcpNeed(l){ return !!l && FB_PAY_RCP.includes(l.group); }
 
+// Строка чека под платежом (пакет .rp-receipt): нет снимка — «Чек/документ
+// обязателен», есть — миниатюра и «Чек/документ добавлен»; нажатие — камера
 function fbRentRcp(l, s){
-  return `<div class="fb-rcpw"><button class="xe-rcp fb-rcp fb-rentrcp${s ? ' set' : ''}"
-      data-l="${escS(l.id)}" onclick="fbRentShotPick(this.dataset.l)">${
-    s ? `<img src="${s.thumb}" alt=""><span class="xe-rcp-t">Чек/документ добавлен<i>нажать, чтобы заменить</i></span>`
-      : `${IC('note', 16)}<span class="xe-rcp-t">Чек/документ обязателен<i>снимок или из галереи</i></span>`
-    }</button></div>`;
+  return `<button type="button" class="rp-receipt${s ? ' set' : ''}" data-l="${escS(l.id)}" onclick="fbRentShotPick(this.dataset.l)">${
+    s ? `<img src="${s.thumb}" alt="">` : luc('file-plus-2')}<span>${s ? 'Чек/документ добавлен' : 'Чек/документ обязателен'}</span></button>`;
 }
 
 function fbRentShotPick(id){
@@ -29163,29 +29524,30 @@ async function fbPayUndo(eid){
   }catch(e){ _toast('Не удалось отменить'); }
 }
 // Статья без срока платежа (гараж, парковка, страховка) — своя страница:
-// план и факт сверху, форма расхода и всё, что записано за месяц.
+// план и факт сверху, форма расхода, депозиты статьи; в доке — «Записать» и
+// «История» статьи со счётом и суммой (пакет).
 function fbLinePay(id, who){
   const b = fbBook(FB.month); if(!b) return;
   const l = ((b.budget || {}).lines || []).find(x => x.id === id); if(!l) return;
   const sec = FB.sec;               // пришли со страницы группы — стрелка туда же, не в РП−
   FB.shot = null; FB.line = id; FB.lineSet = true; FB.lpage = id; FB.rentGrp = null; FB.salPage = false;
-  FB.who = null; FB.sec = null; FB.rpPage = false; FB.hist = null;
+  FB.who = null; FB.sec = null; FB.rpPage = false; FB.hist = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
+  FB.depRet = null; FB.dep = false; FB.depUse = false;   // новая страница — чистая форма
   // билеты и визы — на человека: имя пришло со страницы «кому», его и пишем
   FB.lwho = fbNeedsWho(l) ? (who || '') : null;
   fbActSet('');
   _setText('accTitle', l.name);
   _setText('accSub', FB.lwho ? 'кому: ' + FB.lwho : fbMonthT(b.month));
-  const mid = document.getElementById('accMid');
-  mid.innerHTML = `<div class="fb-page in" id="fbPayBody">${fbLinePayHtml(b, l)}</div>`;
-  mid.scrollTop = 0;
+  rpoMount('article', 'line:' + id + ':' + (FB.lwho || ''), fbLinePayHtml(b, l), fbLineDock(b, l));
   ACC_BACK = fbNeedsWho(l) ? () => fbWhoPage(id) : sec ? () => fbSecPage(sec) : fbRpOutPage;
   FB.lback = ACC_BACK;              // «История» со страницы статьи вернёт его на место
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
 // ── Билеты и визы: сначала — кому ────────────────────────────────────────
 // Их оформляют на людей, и потом надо знать, кому что покупали. Поэтому перед
-// формой — те же карточки районов, что в «Кто на каком районе»: нажал на
-// оператора или водителя — расход пишется на него.
+// формой — карточки районов (пакет): код района, название, сколько водителей,
+// оператор справа, водители таблетками — нажал на человека — расход пишется
+// на него. На кого уже тратили — таблетка золотая, под именем сумма.
 const FB_WHO = ['билеты', 'визы'];
 // Билет — ещё и маршрут: откуда и куда летит. Города подсказываются, но
 // вписать можно любой.
@@ -29196,41 +29558,33 @@ function fbNeedsWho(l){ return !!l && FB_WHO.includes(String(l.name || '').trim(
 async function fbWhoPage(id){
   const b = fbBook(FB.month); if(!b) return;
   const l = ((b.budget || {}).lines || []).find(x => x.id === id); if(!l) return;
-  FB.who = {id}; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.sec = null; FB.rpPage = false; FB.hist = null;
+  FB.who = {id}; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.sec = null; FB.rpPage = false; FB.hist = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
   fbActSet('');
-  _setText('accTitle', l.name); _setText('accSub', 'кому оформляем');
-  const mid = document.getElementById('accMid');
-  mid.innerHTML = `<div class="fb-page in" id="fbPayBody"><div class="exp-empty">Загрузка…</div></div>`;
-  mid.scrollTop = 0;
+  _setText('accTitle', l.name); _setText('accSub', fbMonthT(b.month));
+  rpoMount('people', 'who:' + id, CREW ? fbWhoHtml(b, id) : '<section class="rp-panel rp-empty" role="status">Загрузка…</section>', CREW ? fbWhoDock(id) : '');
   ACC_BACK = fbRpOutPage;
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
   if(!CREW) await crewLoad();
   if(FB.who && FB.who.id === id) fbWhoPaint();
 }
 function fbWhoPaint(){
-  const body = document.getElementById('fbPayBody'); if(!body) return;
-  if(!CREW){ body.innerHTML = '<div class="exp-empty" style="color:var(--dn)">Не удалось загрузить людей</div>'; return; }
-  const b = fbBook(FB.month), id = (FB.who || {}).id;
+  if(!FB.who) return;
+  const id = FB.who.id;
+  if(!CREW){ rpoPaint('<section class="rp-panel rp-empty" role="alert">Не удалось загрузить людей</section>', ''); return; }
+  rpoPaint(fbWhoHtml(fbBook(FB.month), id), fbWhoDock(id));
+}
+// «Другой человек» — в доке, и только когда люди загрузились (пакет)
+function fbWhoDock(id){ return rpoWide('Другой человек', `fbLinePay('${id}', '')`, 'user-round-plus'); }
+function fbWhoHtml(b, id){
   // сколько уже на человека за месяц — рядом с именем, чтобы видеть сразу
   const spent = {};
-  ((b && b.days) || []).forEach(d => (d.expenses || []).forEach(e => {
-    if(e.line === id && e.who) spent[e.who] = (spent[e.who] || 0) + (e.amount || 0); }));
-  // на кого уже тратили — таблетка золотая, сумма отдельной плашкой с «AED»
-  const tag = n => spent[n] ? `<i class="fb-who-s">${IC('money', 13)}${fbFmt(spent[n])}<u>AED</u></i>` : '';
-  const on = n => spent[n] ? ' fb-spent' : '';
-  const cards = (CREW.districts || []).map(d => `<div class="crw-c">
-      <div class="crw-c-h">
-        <span class="crew-code">${escS(d.code)}</span>
-        <span class="crw-c-n wrap">${escS(d.name)}${crewDrvCount(d)}</span>
-        ${d.operator ? `<button class="crw-op${on(d.operator)}" data-n="${escS(d.operator)}" onclick="fbLinePay('${id}', this.dataset.n)">
-          <span class="crw-op-n">${IC('headset', 15)}${escS(d.operator)}${tag(d.operator)}</span></button>` : ''}
-      </div>
-      <div class="crw-c-b">${(d.drivers || []).length ? d.drivers.map(n => `<button class="crw-p${on(n)}" data-n="${escS(n)}" onclick="fbLinePay('${id}', this.dataset.n)">
-          <span class="crw-p-a">${IC('car', 15)}</span><span class="crw-p-n">${escS(n)}</span>${tag(n)}</button>`).join('')
-        : '<span class="crw-none">никого нет</span>'}</div>
-    </div>`).join('');
-  body.innerHTML = cards + `<div class="sc"><button class="fb-e fb-bl" onclick="fbLinePay('${id}', '')">
-      <span class="fb-e-b"><b>Другой человек</b><i>вписать имя вручную</i></span><em class="fb-chev">${_SC_CHEV}</em></button></div>`;
+  ((b && b.days) || []).forEach(d => (d.expenses || []).forEach(e => { if(e.line === id && e.who) spent[e.who] = (spent[e.who] || 0) + (e.amount || 0); }));
+  const person = (n, op) => `<button type="button" class="rp-person${op ? ' rp-person-operator' : ''}${spent[n] ? ' paid' : ''}" data-n="${escS(n)}" onclick="fbLinePay('${id}', this.dataset.n)" aria-label="${op ? 'Оператор' : 'Водитель'} ${escS(n)}">${
+    luc(op ? 'headphones' : 'car')}<span>${escS(n)}${spent[n] ? `<small>${fbFmt(spent[n])} AED</small>` : ''}</span></button>`;
+  return (CREW.districts || []).map(d => { const n = (d.drivers || []).length;
+    return `<section class="rp-panel rp-people-card" aria-label="${escS(d.code)} · ${escS(d.name)}">
+      <div class="rp-people-head"><div class="rp-district-title"><span class="rp-code">${escS(d.code)}</span><div class="rp-district-copy"><h3>${escS(d.name)}</h3><small>${n} ${pluralize(n, 'водитель', 'водителя', 'водителей')}</small></div></div>${d.operator ? person(d.operator, true) : ''}</div>
+      <div class="rp-person-grid" role="group" aria-label="Водители ${escS(d.name)}">${n ? d.drivers.map(x => person(x, false)).join('') : (d.operator ? '' : '<p class="rp-empty">никого нет</p>')}</div></section>`; }).join('');
 }
 // Открытая страница расхода — статья или аренда: перерисовать после записи,
 // удаления и отмены, иначе на экране остаётся то, чего в книге уже нет
@@ -29248,44 +29602,48 @@ function fbPagePaint(){
   else if(FB.who) fbWhoPaint();
   else if(FB.loanPage) fbBLoanPaint();
   else if(FB.movePage) fbMovePaint();
+  else if(FB.mvHist) fbMvHistPaint();
   else if(FB.depPage) fbDepPaint();
 }
 function fbLinePayPaint(){
-  const b = fbBook(FB.month), body = document.getElementById('fbPayBody');
-  const l = b && ((b.budget || {}).lines || []).find(x => x.id === FB.lpage);
-  if(l && body) body.innerHTML = fbLinePayHtml(b, l);
+  const b = fbBook(FB.month), l = b && ((b.budget || {}).lines || []).find(x => x.id === FB.lpage);
+  if(!l) return;
+  if(FB.lwho) _setText('accSub', 'кому: ' + FB.lwho);
+  rpoPaint(fbLinePayHtml(b, l), fbLineDock(b, l));
 }
-function fbLinePayHtml(b, l){
+function fbLineRows(b, l){
   const rows = [];
   (b.days || []).forEach(d => (d.expenses || []).forEach(e => { if(e.line === l.id) rows.push({...e, day: d.day}); }));
-  rows.sort((x, y) => (y.day + String(y.at)).localeCompare(x.day + String(x.at)));
-  const day = FB.month === fbMonthNow() ? b.today : b.last;
-  return `<div class="sc"><div class="aud-g">
-      ${fbTile('План', 'ln.plan', l.plan)}
-      ${fbTile('Фактический расход', 'ln.fact', l.fact)}
-      ${fbTile('Осталось', 'ln.left', l.left, {mode: 'neg'})}
-    </div></div>
-    <div class="sc">${fbCapT('РП−')}
-      <div class="fb-add fb-lnf">
-        ${FB.lwho !== null && FB.lwho !== undefined ? `<input class="fb-txt fb-who" placeholder="Кому" autocomplete="off" maxlength="60" id="fbWho-rp" value="${escS(FB.lwho)}">` : ''}
-        ${fbIsTicket(l) ? `<div class="fb-route">
-          <input class="fb-txt" placeholder="Откуда" autocomplete="off" maxlength="40" id="fbFrom-rp" list="fbCities">
-          <span class="fb-route-ar">${IC('export', 14)}</span>
-          <input class="fb-txt" placeholder="Куда" autocomplete="off" maxlength="40" id="fbTo-rp" list="fbCities">
-          <datalist id="fbCities">${FB_CITIES.map(c => `<option value="${c}">`).join('')}</datalist>
-        </div>` : ''}
-        <input class="fb-num" inputmode="decimal" placeholder="Сумма" autocomplete="off" id="fbAmt-rp"
-          onkeydown="if(event.key==='Enter'){document.getElementById('fbCmt-rp').focus()}">
-        <input class="fb-txt" placeholder="${fbIsOther(l) ? 'За что' : 'Комментарий'}" autocomplete="off" maxlength="120" id="fbCmt-rp"
-          onkeydown="if(event.key==='Enter'){this.blur()}">
-        ${fbDepChipHtml(b, l)}
-        <button class="xe-rcp fb-rcp" id="fbRcp" onclick="document.getElementById('fbCam').click()">${IC('note', 16)}<span class="xe-rcp-t">Добавить чек/документ<i>снимок или из галереи</i></span></button>
-        <button class="aud-b go" onclick="fbEntryAdd('rp','${day}')">Записать</button>
-      </div></div>
-    ${fbLineDepsHtml(b, l, day)}
-    ${rows.length ? `<div class="sc"><button class="fb-e fb-bl" data-l="${l.id}" onclick="fbHistOpen(this.dataset.l)">
-      <span class="fb-e-b"><b>История</b><i>${rows.length} ${pluralize(rows.length, 'запись', 'записи', 'записей')} за месяц · ${fbFmt(rows.reduce((a2, e) => a2 + (e.amount || 0), 0))} AED</i></span>
-      <em class="fb-chev">${_SC_CHEV}</em></button></div>` : ''}`;
+  return rows;
+}
+// Док статьи: возвращаем депозит — «Вернуть в РП», иначе «Записать»
+// («Сохраняю…», пока пишется); рядом «История» статьи, когда записи есть
+function fbLineDock(b, l){
+  const day = fbLineDay(b);
+  const ret = FB.depRet ? fbLineDeps(b, l).find(x => x.id === FB.depRet && x.open) : null;
+  const main = ret ? `<button type="button" class="rp-action rp-full" data-id="${escS(ret.id)}" onclick="fbDepReturn(this.dataset.id, '${day}')">Вернуть в РП</button>`
+                   : `<button type="button" class="rp-action rp-full" id="rpSubmit" onclick="fbEntryAdd('rp','${day}')"${RPO.busy ? ' disabled' : ''}>${RPO.busy ? 'Сохраняю…' : 'Записать'}</button>`;
+  const rows = fbLineRows(b, l);
+  const hist = rows.length ? `<button type="button" class="rp-action rp-secondary rp-dock-history" data-l="${l.id}" onclick="fbHistOpen(this.dataset.l)" aria-label="История статьи">${luc('history')}<span class="rp-dock-history-copy"><span>История</span><small>${rows.length} · ${fbFmt(rows.reduce((a, e) => a + (e.amount || 0), 0))} AED</small></span></button>` : '';
+  return main + hist;
+}
+// Форма по пакету: «Кому» (билеты, визы), маршрут «Откуда → Куда» (билеты),
+// сумма с «AED», комментарий («За что» у «Что-то ещё»), фишки депозита, чек.
+// Поля — те же id, что и раньше: их читает fbEntryAdd.
+function fbLinePayHtml(b, l){
+  const who = FB.lwho !== null && FB.lwho !== undefined;
+  const fields = (who ? `<label class="rp-label">Кому<input class="rp-input" autocomplete="off" maxlength="60" id="fbWho-rp" value="${escS(FB.lwho)}"></label>` : '')
+    + (fbIsTicket(l) ? `<div class="rp-route-fields"><label class="rp-label">Откуда<input class="rp-input" autocomplete="off" maxlength="40" id="fbFrom-rp" list="fbCities"></label>${luc('arrow-right')}<label class="rp-label">Куда<input class="rp-input" autocomplete="off" maxlength="40" id="fbTo-rp" list="fbCities"></label></div>
+          <datalist id="fbCities">${FB_CITIES.map(c => `<option value="${c}">`).join('')}</datalist>` : '');
+  return rpoSummary([rpoStat('План', 'ln.plan', l.plan), rpoStat('Фактический расход', 'ln.fact', l.fact), rpoStat('Осталось', 'ln.left', l.left, {mode: 'neg'})])
+    + `<form class="rp-panel rp-form" novalidate onsubmit="return false"><h3>РП−</h3>${fields}
+      <label class="rp-label">Сумма<span class="rp-amount-line"><input class="rp-input" inputmode="decimal" placeholder="0" autocomplete="off" id="fbAmt-rp"
+        onkeydown="if(event.key==='Enter'){document.getElementById('fbCmt-rp').focus()}"><span class="rp-unit">AED</span></span></label>
+      <label class="rp-label">${fbIsOther(l) ? 'За что' : 'Комментарий'}<textarea class="rp-input" rows="2" autocomplete="off" maxlength="120" id="fbCmt-rp"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></textarea></label>
+      ${fbDepChipHtml(b, l)}
+      <button type="button" class="rp-receipt${FB.shot ? ' set' : ''}" id="fbRcp" onclick="document.getElementById('fbCam').click()">${fbRcpInner()}</button></form>`
+    + fbLineDepsHtml(b, l, fbLineDay(b));
 }
 // Снимок чека: тот же путь, что у расходов водителей — кадр 1280px и
 // миниатюра; лежит в FB.shot до записи, кнопка показывает, что чек снят.
@@ -29318,10 +29676,15 @@ function fbShot(inp){
   img.onerror = () => _toast('Не смогли прочитать снимок');
   fr.readAsDataURL(f);
 }
+// Содержимое кнопки чека (пакет): значок и «Добавить чек/документ», со снимком
+// — миниатюра и «Чек/документ добавлен»
+function fbRcpInner(){
+  return FB.shot ? `<img src="${FB.shot.thumb}" alt=""><span>Чек/документ добавлен</span>` : `${luc('file-plus-2')}<span>Добавить чек/документ</span>`;
+}
 function fbShotMark(){
   const st = document.getElementById('fbRcp'); if(!st) return;
-  if(FB.shot){ st.classList.add('set'); st.innerHTML = `<img src="${FB.shot.thumb}" alt=""><span class="xe-rcp-t">Чек/документ добавлен<i>нажать, чтобы заменить</i></span>`; }
-  else { st.classList.remove('set'); st.innerHTML = `${IC('note', 16)}<span class="xe-rcp-t">Добавить чек/документ<i>снимок или из галереи</i></span>`; }
+  st.classList.toggle('set', !!FB.shot); st.classList.remove('need');
+  st.innerHTML = fbRcpInner();
 }
 // Чек к записи: кнопка-таблетка под строкой — «Открыть фото чека».
 function fbRcpBtn(e){
@@ -31664,7 +32027,7 @@ async function accLoadSummaries(){
 
 function accOpen(id){
   if(id === 'stock'){ openStock(); return; }          // у склада уже свой экран
-  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа» и зарплат
+  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа» и зарплат
   _setRail('accRail', '');
   document.getElementById('accOv').classList.add('show');
   ACC_VIEW = id;
@@ -31731,7 +32094,9 @@ function accBack(){
   // Сначала шаг назад внутри раздела. В чек-лист возвращаемся только с его
   // корня: раньше флаг проверялся первым, и из общей заявки стрелка
   // проваливала сразу в чек-лист, минуя заявку и закупку.
-  if(ACC_BACK){ const f = ACC_BACK; ACC_BACK = null; f(); return; }
+  if(ACC_BACK){ const f = ACC_BACK; ACC_BACK = null;
+    RPO.back = document.getElementById('accOv').classList.contains('rpo');   // страницы «РП−»: назад — лента на прежнем месте
+    f(); RPO.back = false; return; }
   if(CKL_RETURN){ CKL_RETURN = false; accChecklist(); return; }
   accClose();
 }
@@ -31751,7 +32116,8 @@ function _accClose(keepCkl){
   ACC_BACK = null; NM_BACK = null; NM_WANT = null;
   FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = '';   // стрелки «назад» в список зарплат, в «Сейф» и на вкладку из РП− — только пока раздел открыт
   SFY.view = 'home'; SFY.pos = {home: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
-  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe');
+  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'rpo');
+  RPO.pos = {}; RPO.key = null; RPO.fail = null; FB.mvBack = null; FB.mvHist = false;   // «РП−» при следующем входе — с начала
   if(!keepCkl) CKL_RETURN = false;
   SCAN.stop();
   MVT = null;
@@ -36361,6 +36727,7 @@ async function accWallet(){
   ACC_BACK = null;
   WAL_N = 60; WAL_CHAIN = false;
   _setRail('accRail', '');
+  document.getElementById('accOv').classList.remove('rpo');   // назад из «РП−» (walExpense) — кошелёк в прежней оболочке
   _setText('accTitle', 'Кошелёк');
   _setText('accSub', 'загрузка…');
   document.getElementById('accFoot').innerHTML = '';

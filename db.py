@@ -3100,6 +3100,14 @@ async def dist_events_since(at_iso: str) -> list:
                                       "value": 1, "was": 1}).sort("at", -1).to_list(length=2000)
 
 
+async def dist_events_day(day: str) -> list:
+    """Записи журнала распределения за день раскладки (kind, at), старые первыми —
+    finance_routes.handle_day_undo смотрит, есть ли в журнале само подтверждение."""
+    db = _db_or_none()
+    if db is None: return []
+    return await db.dist_events.find({"day": day}, {"_id": 1, "kind": 1, "at": 1}).sort("at", 1).to_list(length=500)
+
+
 async def zayavka_edits(day: str) -> dict:
     db = _db_or_none()
     if db is None: return {}

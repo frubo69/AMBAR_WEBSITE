@@ -6,6 +6,13 @@ mongomock + настоящие ручки (finance_routes: /finance/book/day/ok,
   • «Подтвердить распределение» — запись kind ok: раскладка (Барракуда, РП+
     наличными и криптой), выручка и ЧП дня на тот момент, кто — именем;
     повторное подтверждение — again;
+  • отмена подтверждения (/finance/book/day/undo; владелец, 2 дек 2026:
+    «сделай так, чтобы распределение можно было отменить»): день снова не
+    подтверждён, суммы остались черновиком, запись kind undo с раскладкой;
+    у последнего подтверждения active, пока день подтверждён, после отмены —
+    undone; отменять нечего — 409; подтвердили заново — активно только новое;
+    у подтверждения до журнала отмена дописывает его в журнал временем и
+    именем подтверждения;
   • правка поля раскладки уже подтверждённого дня — kind set: поле, было →
     стало; черновик неподтверждённого дня в журнал не идёт;
   • правка поля не из раскладки («сдали по факту») — не в журнале;
@@ -54,6 +61,7 @@ staff.drivers = lambda *a, **k: []
 TODAY = fr._biz_day()
 D = lambda k: (datetime.strptime(TODAY, "%Y-%m-%d") - timedelta(days=k)).strftime("%Y-%m-%d")
 OK, DAY, HIST = "/api/owner/finance/book/day/ok", "/api/owner/finance/book/day", "/api/owner/cash-round/history"
+UNDO = "/api/owner/finance/book/day/undo"
 
 
 async def main():
@@ -106,6 +114,25 @@ async def main():
         eq("подтверждено заново", (st, len(h["dist"]), e["kind"], e["again"], e["aside"], e["collected"]), (200, 5, "ok", True, 120, 60))
         eq("новые первыми", [x["at"] for x in h["dist"]] == sorted([x["at"] for x in h["dist"]], reverse=True), True)
 
+        print("── Отмена подтверждения ─────────────────────────────────────────")
+        act = lambda h, day: [(x["active"], x["undone"]) for x in h["dist"] if x["kind"] == "ok" and x["day"] == day]
+        h = await get(HIST, days=30, kind="dist")
+        eq("активно только последнее подтверждение D-2; D-1 активно", (act(h, D(2)), act(h, D(1))), ([(True, False), (False, False)], [(True, False)]))
+        st, r = await post(UNDO, {"day": D(2), "as": "Старший", "window": 30})
+        e = r["dist"][0]
+        eq("отменили D-2: запись undo с раскладкой, в ответе история распределения и книга",
+           (st, r.get("ok"), e["kind"], e["day"], e["aside"], e["collected"], e["by"], r["events"], "book" in r),
+           (200, True, "undo", D(2), 120, 60, "Старший", [], True))
+        m = (await db.fin_days_get(D(2), D(2))).get(D(2)) or {}
+        eq("день снова не подтверждён, суммы остались черновиком", (m.get("ok"), m.get("ok_at"), m.get("ok_by"), m.get("aside"), m.get("collected")), (None, None, None, 120, 60))
+        eq("в книге день без раскладки — снова к распределению", bool(next(d for d in r["book"]["days"] if d["day"] == D(2))["ok"]), False)
+        eq("подтверждения D-2 не активны, последнее — отменено; D-1 активно", (act(r, D(2)), act(r, D(1))), ([(False, True), (False, False)], [(True, False)]))
+        st, r = await post(UNDO, {"day": D(2), "as": "Старший"})
+        eq("отменять нечего — 409 not_confirmed", (st, r.get("error")), (409, "not_confirmed"))
+        st, r = await post(OK, {"day": D(2), "aside": 130, "collected": 70, "as": "Старший"})
+        h = await get(HIST, days=30, kind="dist")
+        eq("подтвердили заново — активно только новое, оно не «заново»", (st, act(h, D(2)), h["dist"][0]["again"]), (200, [(True, False), (False, True), (False, False)], False))
+
         print("── Подтверждения до журнала — из книги ──────────────────────────")
         now = datetime.now(timezone.utc)
         await db.fin_day_set(D(3), {"ok": True, "ok_by": "Старый старший", "ok_at": (now - timedelta(hours=5)).replace(tzinfo=None),
@@ -118,9 +145,16 @@ async def main():
         eq("восстановлено одно: D-3 (D-4 старше окна, D-5 без времени)", [(x["day"], x["kind"], x["by"], x["aside"], x["collected"]) for x in rest],
            [(D(3), "ok", "Старый старший", 10, 5)])
         eq("выручка и ЧП восстановленного — из книги месяца", (rest[0]["base"], rest[0]["np_plus"] is not None), (0, True))
-        eq("подтверждения из журнала не удвоились (D-2: два, D-1: одно)",
-           (sum(1 for x in h["dist"] if x["kind"] == "ok" and x["day"] == D(2)), sum(1 for x in h["dist"] if x["kind"] == "ok" and x["day"] == D(1))), (2, 1))
+        eq("подтверждения из журнала не удвоились (D-2: три, D-1: одно)",
+           (sum(1 for x in h["dist"] if x["kind"] == "ok" and x["day"] == D(2)), sum(1 for x in h["dist"] if x["kind"] == "ok" and x["day"] == D(1))), (3, 1))
         eq("лента по времени, восстановленное на своём месте", h["dist"][-1]["id"].startswith("ok:"), True)
+        eq("восстановленное подтверждение активно — его можно отменить", (rest[0]["active"], rest[0]["undone"]), (True, False))
+        st, r = await post(UNDO, {"day": D(3), "as": "Старший", "window": 30})
+        d3 = [(x["kind"], x["by"], x["id"].startswith("ok:"), x["active"], x["undone"]) for x in r["dist"] if x["day"] == D(3)]
+        eq("отмена подтверждения до журнала: оно дописано в журнал (не из книги) и отменено, сверху — отмена",
+           (st, d3), (200, [("undo", "Старший", False, False, False), ("ok", "Старый старший", False, False, True)]))
+        eq("дописанное — временем подтверждения, последним в ленте", (r["dist"][-1]["day"], r["dist"][-1]["at"][:16]), (D(3), (now - timedelta(hours=5)).isoformat()[:16]))
+        eq("день D-3 в книге больше не подтверждён", ((await db.fin_days_get(D(3), D(3))).get(D(3)) or {}).get("ok"), None)
         await db.fin_day_set(D(9), {"ok": True, "ok_by": "Старый старший", "ok_at": now - timedelta(hours=3),
                                     "aside": 1, "collected": 1, "collected_cr": 0})
         h = await get(HIST, days=30)
@@ -139,7 +173,7 @@ async def main():
         async def _bad(at): raise RuntimeError("журнал недоступен")
         db.dist_events_since = _bad
         h = await get(HIST, days=30)
-        eq("без журнала — только книга", ([x["day"] for x in h["dist"]], h["n"]), ([D(2), D(1), D(9), D(3)], 0))
+        eq("без журнала — только книга (D-3 отменён — его нет)", ([x["day"] for x in h["dist"]], h["n"]), ([D(2), D(1), D(9)], 0))
         db.dist_events_since = orig
 
     print("\nИТОГ: " + ("все прошли" if not FAIL else "ПРОВАЛЫ: " + ", ".join(FAIL)))

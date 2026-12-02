@@ -5032,10 +5032,13 @@ async def cash_history(days_back: int = 30, kind: str = "all") -> dict:
     разные истории»; kind: cash — только сбор, dist — только распределение,
     all — обе): журнал db.dist_events
     (finance_routes, с 2 дек 2026) — каждое «Подтвердить распределение» с
-    раскладкой и выручкой дня на тот момент и каждая правка поля уже
-    подтверждённого дня (было → стало); подтверждения до журнала — из книги:
-    у дня есть ok_at (одно на день — последнее, раскладка по книге на сейчас,
-    выручка и ЧП — из книги месяца). Новые первыми."""
+    раскладкой и выручкой дня на тот момент, каждая правка поля уже
+    подтверждённого дня (было → стало) и каждая отмена подтверждения (kind
+    undo, finance_routes.handle_day_undo); подтверждения до журнала — из
+    книги: у дня есть ok_at (одно на день — последнее, раскладка по книге на
+    сейчас, выручка и ЧП — из книги месяца). У подтверждения active — оно
+    последнее за день и день до сих пор подтверждён (его можно отменить),
+    undone — после него была отмена. Новые первыми."""
     days_back = max(1, min(int(days_back or 30), 92))
     now = datetime.now(timezone.utc)
     since_at = (now - timedelta(days=days_back)).isoformat()
@@ -5142,7 +5145,8 @@ async def _dist_history(since_at: str, first, today) -> list:
     """Распределение для истории (cash_history): журнал db.dist_events плюс
     подтверждения до журнала из книги (fin_days: ok, ok_at), новые первыми.
     Восстановленному подтверждению выручка и ЧП дня — из книги месяца
-    (finance_routes.build, light); не собралась — без них."""
+    (finance_routes.build, light); не собралась — без них. active / undone у
+    подтверждений — см. cash_history."""
     try:
         events = [{**e, "_id": str(e.get("_id"))} for e in await db.dist_events_since(since_at)]
     except Exception as e:                                   # noqa: BLE001
@@ -5158,8 +5162,11 @@ async def _dist_history(since_at: str, first, today) -> list:
                     "collected_cr": e.get("collected_cr"), "np_plus": e.get("np_plus"), "base": e.get("base"),
                     "again": bool(e.get("again")), "field": e.get("field"), "value": e.get("value"),
                     "was": e.get("was")})
+    # Книга — с самого раннего дня в журнале: запись в окне могла касаться дня
+    # старше окна, а active считается по книге
+    lo = min([first.isoformat()] + [x["day"] for x in out])
     try:
-        fdays = await db.fin_days_get(first.isoformat(), today.isoformat())
+        fdays = await db.fin_days_get(lo, today.isoformat())
     except Exception as e:                                   # noqa: BLE001
         log.warning(f"[cash] книга для истории: {e}")
         fdays = {}
@@ -5193,6 +5200,17 @@ async def _dist_history(since_at: str, first, today) -> list:
         except Exception as e:                               # noqa: BLE001
             log.warning(f"[cash] книга месяца для истории: {e}")
     out.extend(restored)
+    # Последнее подтверждение дня держит книгу, пока день подтверждён, — его
+    # можно отменить (active); отмена гасит подтверждение перед собой (undone).
+    cur: dict = {}
+    for x in sorted(out, key=lambda x: _cash_ts(x["at"])):
+        x["active"] = x["undone"] = False
+        if x["kind"] == "ok":
+            cur[x["day"]] = x
+        elif x["kind"] == "undo" and cur.get(x["day"]):
+            cur[x["day"]]["undone"] = True
+    for d, x in cur.items():
+        x["active"] = bool((fdays.get(d) or {}).get("ok")) and not x["undone"]
     out.sort(key=lambda x: _cash_ts(x["at"]), reverse=True)
     return out
 

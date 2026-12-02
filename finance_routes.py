@@ -1651,17 +1651,99 @@ async def handle_day_ok(request):
     return _json({"ok": True, "day": day, "book": book})
 
 
-async def _dist_log(kind: str, day: str, who: str, **fields) -> None:
+@require_owner
+async def handle_day_undo(request):
+    """POST {day, as, window?} — отменить подтверждение раскладки дня (владелец,
+    2 дек 2026: «сделай так, чтобы распределение можно было отменить»). День
+    снова не подтверждён: Барракуда, РП+ и ЧП дня уходят из стопок, деньги
+    снова «к распределению»; вписанные суммы остаются в дне черновиком —
+    поправить и подтвердить заново. Крипта дня освобождается (книга крипты
+    считает только подтверждённые дни); из неё уже потратили — 409 cr_spent,
+    как у правки поля. Не подтверждён — 409 not_confirmed; до начала учёта —
+    409 before_start. В журнал распределения — запись undo с раскладкой, что
+    была; подтверждение до журнала (в дне ok_at, в журнале его нет) перед этим
+    дописывается в журнал временем подтверждения, чтобы в истории осталось и
+    оно (_dist_backfill). Прошедший день уходит владельцам в бот (backdate).
+    Ответ — книга месяца и история распределения (window — её глубина в
+    днях), чтобы странице истории не перечитывать."""
+    try:
+        body = await request.json()
+        day = _day_arg(body.get("day"))
+    except Exception:                             # noqa: BLE001
+        return _json({"error": "bad_request"}, 400)
+    if отказ := await _before_start(day):
+        return _json(отказ, 409)
+    who = _who(body)
+    # Выручка и ЧП дня — пока он ещё подтверждён: в запись отмены, как в подтверждение
+    row = next((r for r in ((await build(day[:7])).get("days") or []) if r.get("day") == day), {})
+    async with _CR_LOCK:
+        m = (await db.fin_days_get(day, day)).get(day) or {}
+        if not m.get("ok"):
+            return _json({"error": "not_confirmed"}, 409)
+        cr = calc._n(m.get("collected_cr"))
+        if cr > 0:
+            отказ = await _cr_alloc_check(day, 0.0, cr)
+            if отказ:
+                return _json(отказ, 409)
+        split = {"aside": calc._i(calc._n(m.get("aside"))), "collected": calc._i(calc._n(m.get("collected"))),
+                 "collected_cr": calc._i(cr), "np_plus": row.get("np_plus"), "base": row.get("base")}
+        await _dist_backfill(day, m, split)
+        await db.fin_day_set(day, {"by": who}, unset=["ok", "ok_at", "ok_by"])
+    await _touch(day[:7])
+    log.info(f"[fin] {day} подтверждение раскладки отменено (было: Барракуде {split['aside']}, "
+             f"РП+ наличными {split['collected']}, криптой {split['collected_cr']}) · {who or '—'}")
+    await _dist_log("undo", day, who, **split)
+    await backdate.notify(day, who, "финансы: распределение отменено",
+                          f"было: Барракуде {split['aside']}, в РП {split['collected']} AED")
+    try:
+        window = int(body.get("window") or 30)
+    except (TypeError, ValueError):
+        window = 30
+    import owner_routes as _own
+    hist = await _own.cash_history(window, "dist")
+    return _json({"ok": True, "day": day, "book": await build(day[:7]), **hist})
+
+
+async def _dist_backfill(day: str, m: dict, split: dict) -> None:
+    """Подтверждение до журнала (в дне ok_at, в журнале записи ok рядом с ним
+    нет) перед отменой дописать в журнал временем и именем подтверждения:
+    после отмены ok_at снят, из книги его больше не восстановить, и в истории
+    осталась бы одна отмена без подтверждения. Журнал не прочитался — ничего
+    не дописываем (лучше без строки, чем вторая такая же)."""
+    at = m.get("ok_at")
+    if not at:
+        return
+    if isinstance(at, datetime):
+        at = (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).isoformat()
+    at = str(at)
+
+    def ts(s) -> float:
+        try:
+            return datetime.fromisoformat(str(s or "").replace(" ", "T").replace("Z", "+00:00")).timestamp()
+        except ValueError:
+            return 0.0
+    try:
+        had = [e for e in await db.dist_events_day(day) if e.get("kind") == "ok" and abs(ts(e.get("at")) - ts(at)) < 120]
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[fin] журнал распределения: {day} не прочитан: {e}")
+        return
+    if not had:
+        await _dist_log("ok", day, str(m.get("ok_by") or m.get("by") or ""), at=at, **split)
+
+
+async def _dist_log(kind: str, day: str, who: str, at: str | None = None, **fields) -> None:
     """Запись в журнал распределения db.dist_events — по ней история на
-    странице «Выручка» вместе со сбором (владелец, 2 дек 2026: «история должна
-    быть и сбора и распределения»). kind: ok — «Подтвердить распределение»
-    (раскладка и выручка дня на момент подтверждения), set — правка поля уже
-    подтверждённого дня (field, value, was). Кто — именем, как дал клиент (as);
-    id в журнал не пишется. Никогда не роняет запись в книгу: ошибка журнала —
-    предупреждение в лог."""
+    странице «Выручка» (владелец, 2 дек 2026: «история должна быть и сбора и
+    распределения»). kind: ok — «Подтвердить распределение» (раскладка и
+    выручка дня на момент подтверждения), set — правка поля уже подтверждённого
+    дня (field, value, was), undo — подтверждение отменено (раскладка, что
+    была). at — время записи, если не сейчас (подтверждение до журнала,
+    дописанное при отмене). Кто — именем, как дал клиент (as); id в журнал не
+    пишется. Никогда не роняет запись в книгу: ошибка журнала — предупреждение
+    в лог."""
     try:
         await db.dist_event_add({"kind": kind, "day": day, "by": (who or "").strip() or "—",
-                                 "at": datetime.now(timezone.utc).isoformat(), **fields})
+                                 "at": at or datetime.now(timezone.utc).isoformat(), **fields})
     except Exception as e:                                   # noqa: BLE001
         log.warning(f"[fin] журнал распределения: {kind} {day} не записан: {e}")
 
@@ -3072,6 +3154,7 @@ def setup(app):
         ("/api/owner/finance/book", handle_book, "GET"),
         ("/api/owner/finance/book/day", handle_day_set, "POST"),
         ("/api/owner/finance/book/day/ok", handle_day_ok, "POST"),
+        ("/api/owner/finance/book/day/undo", handle_day_undo, "POST"),
         ("/api/owner/finance/book/day/pay", handle_pay_b, "POST"),
         ("/api/owner/finance/book/photo/{id}", handle_entry_photo, "GET"),
         ("/api/owner/finance/book/entry", handle_entry_add, "POST"),

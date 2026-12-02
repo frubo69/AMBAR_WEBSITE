@@ -3160,19 +3160,24 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe .sf-total>span{font-size:12px;color:#b4a8bf}
 #ambar-safe .sf-composition-label{display:flex;align-items:center;gap:12px;padding:0 18px 13px;background:#201a27;font-size:11px;line-height:17px;color:#b8a8c2}
 #ambar-safe .sf-composition-label::after{content:"";height:1px;flex:1;background:#46394d}
-#ambar-safe .sf-pools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:18px;padding:0 18px 21px;background:#201a27}
-#ambar-safe .sf-pools>div{min-width:0;position:relative}
-#ambar-safe .sf-pools>div+div{padding-left:0;border-left:0}
-#ambar-safe .sf-pools>div+div::before{content:"+";position:absolute;left:-16px;top:24px;color:#998aa5;font:400 15px/28px "Space Grotesk",sans-serif}
-#ambar-safe .sf-pools dt{display:flex;align-items:center;gap:5px;font-size:11px;line-height:18px;color:#bfb2ca}
-#ambar-safe .sf-pool-link{display:flex;align-items:center;gap:5px;width:100%;min-width:0}
+/* Счета столбиком (владелец, 2 дек 2026: «в сейфе лучше барракуда рп чп вот так как в
+   остатках в сейфе пиши снизу вверх, но сделай это компактнее чтобы все поместилось
+   на странице»): три строки, как «Остатки в сейфе» в «Распределении» — точка и
+   название слева, сумма и шеврон справа, между строками линия; вместо трёх колонок
+   с «+». Строки невысокие, чтобы главная по-прежнему влезала без прокрутки
+   (плотности compact/tight ниже ужимают и их). */
+#ambar-safe .sf-pools{display:flex;flex-direction:column;padding:0 18px 12px;background:#201a27}
+#ambar-safe .sf-pools>div{display:flex;align-items:center;gap:10px;min-width:0;min-height:38px;padding:6px 0;position:relative}
+#ambar-safe .sf-pools>div+div{padding-left:0;border-left:0;border-top:1px solid #3a2f42}
+#ambar-safe .sf-pools dt{display:flex;align-items:center;flex:1;min-width:0;font-size:13px;line-height:18px;color:#d2c6d9}
+#ambar-safe .sf-pool-link{display:flex;align-items:center;gap:8px;width:100%;min-width:0}
 #ambar-safe .sf-pool-link::after{content:"";position:absolute;inset:0}
-#ambar-safe .sf-pool-link svg.lucide{margin-left:auto;width:11px!important;height:11px!important;color:#a798b4}
+#ambar-safe .sf-pools dd svg.lucide{flex:none;width:12px!important;height:12px!important;color:#a798b4}
 #ambar-safe .sf-dot{width:5px;height:5px;border-radius:50%;display:inline-block;flex:none}
 #ambar-safe .sf-barra{background:var(--sf-gold)}
 #ambar-safe .sf-rp{background:var(--sf-rp)}
 #ambar-safe .sf-profit{background:var(--sf-green)}
-#ambar-safe .sf-pools dd{font:500 22px/28px "Space Grotesk",sans-serif;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:6px}
+#ambar-safe .sf-pools dd{display:flex;align-items:center;gap:8px;margin:0;font:500 19px/24px "Space Grotesk",sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
 #ambar-safe .sf-wallet{display:flex;align-items:center;gap:10px;width:100%;padding:12px 17px;border-top:1px solid #3c3243;background:#15111f}
 #ambar-safe .sf-wallet>svg:first-child{color:#bba780}
 #ambar-safe .sf-wallet-label{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0;font-size:12px;font-weight:500}
@@ -3326,7 +3331,7 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe .sf-dialog p{font-size:12px;line-height:20px;color:#c3b5cc;margin:10px 0 18px}
 #ambar-safe .sf-dialog form>div{display:grid;grid-template-columns:1fr 1fr;gap:9px}
 #ambar-safe .sf-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@container safepage (max-width:370px){#ambar-safe .sf-main{padding-left:11px;padding-right:11px}#ambar-safe .sf-header{padding-left:11px;padding-right:11px}#ambar-safe .sf-month{margin-left:11px;margin-right:11px}#ambar-safe .sf-pools dd{font-size:20px;line-height:27px}#ambar-safe .sf-pools>div+div{padding-left:0}#ambar-safe .sf-pools dt{font-size:11px}#ambar-safe .sf-balance-top{padding:18px 13px 16px}#ambar-safe .sf-pools{padding-left:13px;padding-right:13px}#ambar-safe .sf-composition-label{padding-left:13px;padding-right:13px}#ambar-safe .sf-wallet{padding:11px 13px;gap:8px}#ambar-safe .sf-wallet-label{font-size:11px}#ambar-safe .sf-quick-actions button{padding:8px 13px}#ambar-safe .sf-section-heading h2{font-size:17px}#ambar-safe .sf-edit-row{grid-template-columns:minmax(0,1fr) 126px}#ambar-safe .sf-day-bottom{gap:6px}#ambar-safe .sf-day-bottom .sf-confirm,#ambar-safe .sf-day-bottom .sf-day-edit,#ambar-safe .sf-day-bottom .sf-wait-tag{padding:9px 10px}#ambar-safe .sf-header>span{font-size:11px}}
+@container safepage (max-width:370px){#ambar-safe .sf-main{padding-left:11px;padding-right:11px}#ambar-safe .sf-header{padding-left:11px;padding-right:11px}#ambar-safe .sf-month{margin-left:11px;margin-right:11px}#ambar-safe .sf-pools dd{font-size:18px;line-height:22px}#ambar-safe .sf-pools>div+div{padding-left:0}#ambar-safe .sf-pools dt{font-size:12px}#ambar-safe .sf-balance-top{padding:18px 13px 16px}#ambar-safe .sf-pools{padding-left:13px;padding-right:13px}#ambar-safe .sf-composition-label{padding-left:13px;padding-right:13px}#ambar-safe .sf-wallet{padding:11px 13px;gap:8px}#ambar-safe .sf-wallet-label{font-size:11px}#ambar-safe .sf-quick-actions button{padding:8px 13px}#ambar-safe .sf-section-heading h2{font-size:17px}#ambar-safe .sf-edit-row{grid-template-columns:minmax(0,1fr) 126px}#ambar-safe .sf-day-bottom{gap:6px}#ambar-safe .sf-day-bottom .sf-confirm,#ambar-safe .sf-day-bottom .sf-day-edit,#ambar-safe .sf-day-bottom .sf-wait-tag{padding:9px 10px}#ambar-safe .sf-header>span{font-size:11px}}
 /* Load after safe-visual.css. Host supplies actual middle-of-screen height.
    The host also owns header/tabbar and any already reserved safe area. */
 #ambar-safe{width:100%;height:var(--sf-available-height,100%);min-height:0}
@@ -3387,9 +3392,9 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-total{margin-top:4px!important}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-total strong{font-size:36px;line-height:42px}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-composition-label{padding-bottom:8px}
-#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-pools{padding-bottom:14px}
-#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-pools dd{font-size:20px;line-height:26px;margin-top:4px}
-#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-pools>div+div::before{top:22px;line-height:26px}
+#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-pools{padding-bottom:10px}
+#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-pools>div{min-height:34px;padding:4px 0}
+#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-pools dd{font-size:18px;line-height:22px}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-wallet{padding-top:9px;padding-bottom:9px}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-quick-actions button{min-height:42px;padding-top:6px;padding-bottom:6px}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-dds-entry{min-height:132px;padding-top:14px;padding-bottom:14px;gap:10px}
@@ -3401,9 +3406,9 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-safe .sf-app[data-density="tight"] .sf-balance-top{padding-top:12px;padding-bottom:10px}
 #ambar-safe .sf-app[data-density="tight"] .sf-total strong{font-size:34px;line-height:40px}
 #ambar-safe .sf-app[data-density="tight"] .sf-composition-label{padding-bottom:6px}
-#ambar-safe .sf-app[data-density="tight"] .sf-pools{padding-bottom:10px}
-#ambar-safe .sf-app[data-density="tight"] .sf-pools dd{font-size:19px;line-height:24px;margin-top:3px}
-#ambar-safe .sf-app[data-density="tight"] .sf-pools>div+div::before{top:21px;line-height:24px}
+#ambar-safe .sf-app[data-density="tight"] .sf-pools{padding-bottom:8px}
+#ambar-safe .sf-app[data-density="tight"] .sf-pools>div{min-height:31px;padding:3px 0}
+#ambar-safe .sf-app[data-density="tight"] .sf-pools dd{font-size:17px;line-height:21px}
 #ambar-safe .sf-app[data-density="tight"] .sf-wallet{padding-top:8px;padding-bottom:8px}
 #ambar-safe .sf-app[data-density="tight"] .sf-quick-actions button{min-height:40px;padding-top:5px;padding-bottom:5px}
 #ambar-safe .sf-app[data-density="tight"] .sf-dds-entry{min-height:120px;padding-top:12px;padding-bottom:12px;gap:8px}
@@ -26888,9 +26893,9 @@ function sfyShell(){
           </div>
           <div class="sf-composition-label" id="sfCompositionLabel"><span>Из них</span></div>
           <dl class="sf-pools" aria-labelledby="sfBalanceLabel sfCompositionLabel">
-            <div><dt><button type="button" class="sf-pool-link" data-action="pool-barra" onclick="sfyGo('finb')" aria-label="Барракуда — открыть"><span class="sf-dot sf-barra"></span>Барракуда${luc('chevron-right')}</button></dt><dd id="sfBarra">—</dd></div>
-            <div><dt><button type="button" class="sf-pool-link" data-action="pool-rp" onclick="sfyGo('finrp')" aria-label="РП — открыть"><span class="sf-dot sf-rp"></span>РП${luc('chevron-right')}</button></dt><dd id="sfRp">—</dd></div>
-            <div><dt><button type="button" class="sf-pool-link" data-action="pool-profit" onclick="sfyGo('finnp')" aria-label="ЧП — открыть"><span class="sf-dot sf-profit"></span>ЧП${luc('chevron-right')}</button></dt><dd id="sfProfit">—</dd></div>
+            <div><dt><button type="button" class="sf-pool-link" data-action="pool-barra" onclick="sfyGo('finb')" aria-label="Барракуда — открыть"><span class="sf-dot sf-barra"></span>Барракуда</button></dt><dd><span id="sfBarra">—</span>${luc('chevron-right')}</dd></div>
+            <div><dt><button type="button" class="sf-pool-link" data-action="pool-rp" onclick="sfyGo('finrp')" aria-label="РП — открыть"><span class="sf-dot sf-rp"></span>РП</button></dt><dd><span id="sfRp">—</span>${luc('chevron-right')}</dd></div>
+            <div><dt><button type="button" class="sf-pool-link" data-action="pool-profit" onclick="sfyGo('finnp')" aria-label="ЧП — открыть"><span class="sf-dot sf-profit"></span>ЧП</button></dt><dd><span id="sfProfit">—</span>${luc('chevron-right')}</dd></div>
           </dl>
           <button type="button" class="sf-wallet" data-action="wallet" onclick="fbOpenWal(() => accOpen('finsafe'))">${luc('wallet')}<span class="sf-wallet-label">Криптокошелёк</span><span class="sf-wallet-amount"><strong><span id="sfWalletAED">—</span> <small>AED</small></strong><small><span id="sfWalletUSDT">—</span> USDT</small></span>${luc('chevron-right')}</button>
           <div class="sf-quick-actions">

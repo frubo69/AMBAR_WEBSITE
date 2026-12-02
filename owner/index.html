@@ -3196,7 +3196,12 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe .sf-quick-actions svg.lucide{width:14px!important;height:14px!important;color:#a995b5}
 #ambar-safe .sf-quick-actions button>svg:first-child{color:#c4aa79;width:16px!important;height:16px!important}
 #ambar-safe .sf-quick-actions button+button{border-top:1px solid #352b3e}
-#ambar-safe .sf-dds-entry{position:relative;display:flex;flex-direction:column;justify-content:center;gap:16px;width:100%;min-height:166px;padding:20px 22px;border:1px solid #3c3243;border-radius:17px;background:#191520}
+/* Кнопка «Отчёт ДДС» — последняя на главной и дотягивается до низа ленты (владелец,
+   2 дек 2026: «отчет ддс дотяни чтоб дозаполнял пространство внизу экрана»): лента —
+   колонка, главная растёт до её высоты, кнопка — до низа главной (flex:1 0 auto ниже,
+   в правилах оболочки); заголовок остаётся вверху карточки, приход/расход уходят
+   вниз, шеврон — в правом нижнем углу, как и был. Меньше min-height не становится. */
+#ambar-safe .sf-dds-entry{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:16px;width:100%;min-height:166px;padding:20px 22px;border:1px solid #3c3243;border-radius:17px;background:#191520}
 #ambar-safe .sf-dds-entry-title{display:flex;align-items:flex-start;gap:12px}
 #ambar-safe .sf-dds-entry-title>svg.lucide{color:#b6a5c2;margin-top:1px}
 #ambar-safe .sf-dds-entry-title>strong{font-size:14px;line-height:20px;font-weight:600;color:var(--sf-text)}
@@ -3340,7 +3345,9 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe{width:100%;height:var(--sf-available-height,100%);min-height:0}
 #ambar-safe .sf-stage{width:100%;height:100%;min-height:0;align-items:stretch}
 #ambar-safe .sf-app{width:100%;max-width:none;height:100%;min-height:0;border:0;border-radius:0}
-#ambar-safe .sf-scroll{min-width:0;min-height:0;overflow:auto}
+#ambar-safe .sf-scroll{min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column}
+#ambar-safe .sf-main{flex:1 0 auto}
+#ambar-safe #sfHome>.sf-dds-entry{flex:1 0 auto}
 #ambar-safe[data-shell="existing"] :is(.sf-header,.sf-bottom-nav){display:none}
 #ambar-safe[data-hide-header="true"] .sf-header{display:none}
 #ambar-safe[data-hide-nav="true"] .sf-bottom-nav{display:none}

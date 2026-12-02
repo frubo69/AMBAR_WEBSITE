@@ -24019,43 +24019,34 @@ function crDistBack(){
 // Этап «Распределение» — тот же список, что «Распределение по дням» в «Сейфе»
 // (владелец, 27 ноя 2026: «через сейф по-другому распределение работает, там
 // оно правильное, делай как там, они между собой не сообщаются»): строки дней
-// — те же sfyPendRow/sfyDoneRow и те же стили; «Подтвердить» одним тапом —
+// — та же sfyPendRow и те же стили; «Подтвердить» одним тапом —
 // прежняя crDistOk (книга, уведомление, возврат к сбору, когда всё
 // распределено); строка дня — в «Кассу дня», назад — сюда, на этот же этап.
 // Сверху та же сумма, что в подвале сбора. Новые дни сверху, как в «Сейфе».
 // Замок сбора (владелец, 27 ноя 2026: «сделай замок в обоих»): день, за который
-// районы ещё не сдали — по сбору или по книге (cash_ready), — в группе «Ждём
-// выручку» той же строкой, что в «Сейфе»: вместо «Подтвердить» замок с кодами
-// районов; нет строки книги — дата и коды. Готовый день без выручки — одной
-// строкой без действий.
+// районы ещё не сдали — по сбору или по книге (cash_ready), — на этап не попадает
+// (crDayOpen). С 2 дек 2026 здесь только готовые к распределению дни (владелец:
+// «отсюда убирай в сейфе и ожидаем выручку, это здесь не нужно, здесь будут
+// только готовые к распределению»): групп «В сейфе» и «Ждём выручку» нет —
+// ждущих держит замок вкладки и сводка сверху, подтверждённые — в «Истории
+// распределения». Готовый день без выручки — одной строкой без действий.
 function crDistRender(){
   const p = document.getElementById('sc-distribution'); if(!p || !CRD.open) return;
-  const wait = [], pend = [], done = [], none = [];
+  const pend = [], none = [];
   for(const day of crDistDays().slice().reverse()){
+    if(!crDayOpen(day)) continue;
     const b = crDistBook(day);
-    if(!crDayOpen(day)){ wait.push(b && b.base > 0 ? sfyPendRow(b, crDayCodes(day)) : sdcWaitRow(day, crDayCodes(day))); continue; }
-    if(b && b.base > 0) (b.ok ? done : pend).push(b); else none.push({day, b});
+    if(b && b.base > 0){ if(!b.ok) pend.push(b); }
+    else none.push({day, b});
   }
   const grp = (cls, icon, title, list, rows) => `<div class="sf-pending-group${cls}"><div class="sf-pending-heading"><span>${luc(icon)}${title}</span><span>${rows.length}</span></div><div class="${list}"${list === 'sf-day-list' ? ' role="list"' : ''}>${rows.join('')}</div></div>`;
-  // Порядок групп (пакет AMBAR-REVENUE-DISTRIBUTION, 27 ноя 2026): готовые → в сейфе →
-  // ждём выручку. Ждущие сбор — всегда внизу, даже если их даты новее готовых; внутри
-  // каждой группы новые дни сверху; пустых групп нет. Тот же порядок на странице дней «Сейфа».
+  // Новые дни сверху; пустой группы нет. Ничего готового (всё подтверждено или
+  // за готовые дни выручки нет) — одна строка.
   const rows = (pend.length ? grp('', 'circle-dot', 'Ждут подтверждения', 'sf-day-list', pend.map(b => sfyPendRow(b))) : '')
-    + (done.length ? grp(' sf-done-group', 'circle-check', 'В сейфе', 'sf-done-list', done.map(sfyDoneRow)) : '')
-    + none.map(sdcNoneRow).join('')
-    + (wait.length ? grp(' sf-wait-group', 'lock-keyhole', 'Ждём выручку', 'sf-day-list', wait) : '');
-  p.innerHTML = `<div class="sf-days-host">${rows || '<div class="rd-message" role="status">Выручки пока нет</div>'}</div>`;
+    + none.map(sdcNoneRow).join('');
+  p.innerHTML = `<div class="sf-days-host">${rows || '<div class="rd-message" role="status">Готовых к распределению дней нет</div>'}</div>`;
   crStepsPaint();
   sdcEdge();
-}
-// День, за который районы ещё не сдали, без строки книги: дата, «—» вместо
-// выручки, коды районов.
-function sdcWaitRow(day, codes){
-  const {date, wd} = sfyDayLabel(day);
-  return `<article class="sf-day sf-pending sf-wait" role="listitem" data-day="${day}">
-    <div class="sf-day-main"><span><strong>${escS(date)}</strong><small>${escS(wd)}</small></span><span class="sf-day-value"><small>Выручка · AED</small><strong>—</strong></span></div>
-    <p class="sf-allocation-caption sf-wait-codes">${luc('lock-keyhole')}<span>${(codes || crDayCodes(day)).map(escS).join(' · ') || '—'}</span></p>
-  </article>`;
 }
 // Готовый день без выручки или без записи в книге — одной строкой, без действий.
 function sdcNoneRow({day, b}){

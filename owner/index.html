@@ -2647,6 +2647,16 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-district{display:flex;flex-direction:column;flex:1 0 var(--sc-card,0px);min-width:0;border:1px solid #342b3e;border-radius:17px;background:var(--sc-surface)}
 #star-daily-collection .sc-district[open]{flex:0 0 auto;border-color:#534336;background:linear-gradient(145deg,#1b1623,#12101b 70%)}
 #star-daily-collection .sc-districts.sc-measure>.sc-district{flex:0 0 auto}
+/* Все районы в экран (владелец, 2 дек 2026, снимок с пятью районами и подписью в две
+   строки: «не помещается в полный экран … последняя карточка обрезана»): карточки
+   ростом с самую высокую не влезают в ленту до «Заберу всё завтра» — подпись свёрнутой
+   карточки в одну строку с многоточием (sc-tight: карточка снова три строки); не
+   влезают и так — шапка плотнее, промежутки уже (sc-tight2); не хватает и этого
+   (маленький экран, много районов) — лента прокручивается. Замер и классы — sdcEven. */
+#star-daily-collection .sc-districts.sc-tight .sc-district:not([open]) .sc-district-name>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#star-daily-collection .sc-districts.sc-tight2{gap:8px;padding-top:12px}
+#star-daily-collection #sc-collection:has(.sc-tight2){padding-bottom:12px}
+#star-daily-collection .sc-tight2 .sc-district:not([open])>.sc-district-heading{min-height:78px;padding-top:9px;padding-bottom:9px}
 #star-daily-collection .sc-district:not([open])>.sc-district-heading{flex:1 1 auto}
 #star-daily-collection .sc-district-heading{display:grid;grid-template-columns:34px minmax(0,1fr) auto 14px;align-items:center;gap:9px;min-width:0;min-height:86px;padding:13px 12px}
 #star-daily-collection .sc-district[open]>.sc-district-heading{min-height:76px}
@@ -23023,13 +23033,43 @@ function sdcToggled(e){
 // экрана), итог — основание flex-basis через переменную на списке; при свободном
 // месте карточки поверх него по-прежнему делят экран поровну. Зовут перерисовка,
 // сворачивание карточки, догрузка шрифтов и смена размера окна.
+// Все районы в экран (владелец, 2 дек 2026: «не помещается в полный экран … последняя
+// карточка обрезана»): если свёрнутые карточки ростом с самую высокую не влезают в
+// ленту (sdcCardCap), список ужимается ступенями — sc-tight (подпись в одну строку),
+// затем sc-tight2 (шапка и промежутки плотнее), — и основание меряется заново; не
+// влезает и так — остаётся плотным, лента прокручивается. При клавиатуре ничего не
+// трогаем: лента под ней всё равно не целиком, а перескок строк сдвинул бы поле.
 function sdcEven(){
   const list = document.querySelector('#sc-collection .sc-districts'); if(!list) return;
+  if(document.documentElement.classList.contains('kb')) return;
+  const tallest = () => Math.ceil([...list.querySelectorAll('.sc-district:not([open])')]
+    .reduce((h, c) => Math.max(h, c.getBoundingClientRect().height), 0));
   list.classList.add('sc-measure'); list.style.removeProperty('--sc-card');
-  let h = 0;
-  list.querySelectorAll('.sc-district:not([open])').forEach(c => { h = Math.max(h, c.getBoundingClientRect().height); });
+  list.classList.remove('sc-tight', 'sc-tight2');
+  let h = tallest();
+  for(const cls of ['sc-tight', 'sc-tight2']){
+    const cap = sdcCardCap(list);
+    if(!h || !cap || h <= cap) break;
+    list.classList.add(cls); h = tallest();
+  }
   list.classList.remove('sc-measure');
-  if(h) list.style.setProperty('--sc-card', Math.ceil(h) + 'px');
+  if(h) list.style.setProperty('--sc-card', h + 'px');
+}
+// Сколько места в ленте приходится на одну свёрнутую карточку: высота ленты без
+// отступов, промежутков, строки «До начала учёта» и раскрытых карточек (те — по
+// содержимому), делённая на число свёрнутых. 0 — мерить нечего (этап скрыт).
+function sdcCardCap(list){
+  const s = document.getElementById('sdcScroll'), col = document.getElementById('sc-collection');
+  if(!s || !col || col.hidden) return 0;
+  const cards = [...list.querySelectorAll('.sc-district')], closed = cards.filter(c => !c.open);
+  if(!closed.length) return 0;
+  const px = v => parseFloat(v) || 0, cs = getComputedStyle(s), cl = getComputedStyle(list), cc = getComputedStyle(col);
+  let room = s.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom) - px(cc.paddingTop) - px(cc.paddingBottom)
+    - px(cl.paddingTop) - px(cl.paddingBottom) - px(cl.rowGap) * (cards.length - 1);
+  cards.filter(c => c.open).forEach(c => { room -= c.getBoundingClientRect().height; });
+  const before = col.querySelector('.sc-before');
+  if(before){ const cb = getComputedStyle(before); room -= before.getBoundingClientRect().height + px(cb.marginTop) + px(cb.marginBottom); }
+  return Math.floor(room / closed.length);
 }
 window.addEventListener('resize', () => sdcEven());
 // Этап: один из двух разделов виден, второй скрыт; сводка — только у распределения.

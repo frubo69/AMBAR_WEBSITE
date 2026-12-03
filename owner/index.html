@@ -2602,10 +2602,6 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-heading{flex:1;min-width:0}
 #star-daily-collection .sc-heading h1{font-size:23px;line-height:29px;font-weight:700;letter-spacing:-.04em}
 #star-daily-collection .sc-heading>span{display:block;margin-top:2px;font-size:11px;line-height:17px;color:var(--sc-muted)}
-#star-daily-collection .sc-date{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none;font-size:11px;line-height:17px}
-#star-daily-collection .sc-date strong{color:var(--sc-gold);font-weight:500}
-#star-daily-collection .sc-date>span{color:var(--sc-muted)}
-#star-daily-collection .sc-date[hidden]{display:none}
 #star-daily-collection .sc-steps{display:grid;grid-template-columns:1fr 1fr;gap:0;flex:none;background:#100d18;border-top:1px solid #251f30;border-bottom:1px solid #352c40}
 #star-daily-collection .sc-steps>button{position:relative;display:flex;align-items:center;gap:9px;min-width:0;min-height:68px;padding:12px 13px;color:#b4a9c0}
 #star-daily-collection .sc-steps>button+button{border-left:1px solid #2b2335}
@@ -23214,7 +23210,8 @@ function sdcShell(){
     <header class="sc-header">
       <button type="button" class="sc-back" aria-label="Назад" onclick="accBack()">${luc('chevron-left')}</button>
       <div class="sc-heading"><h1>Выручка</h1><span>Сбор и распределение</span></div>
-      <div class="sc-date" id="sdcDate"></div>
+      <!-- Блока даты «Сегодня · 3 декабря» в шапке больше нет (владелец, 3 дек 2026, снимок шапки: «сегодня
+           3 декабря убирай»); день сбора — в подписи раздела (accSub) и на карточках. -->
       <button type="button" class="rd-history-button" aria-label="История выручки" onclick="crHist()"><span class="rd-history-symbol" aria-hidden="true">${luc('history')}</span><span>История</span></button>
     </header>
     <div class="sc-steps" id="sdcSteps" role="tablist" aria-label="Этапы работы с выручкой"></div>
@@ -23310,8 +23307,6 @@ function sdcStage(n){
         s = document.getElementById('sdcScroll');
   if(c) c.hidden = n === 2;
   if(p) p.hidden = n !== 2;
-  const dt = document.getElementById('sdcDate');
-  if(dt) dt.hidden = n === 2;            // день сбора — только на «Сборе»: в шапке распределения строки даты нет (пакет revenue-addendum, 2 дек 2026)
   const pin = document.getElementById('sdcPin');
   if(pin) pin.hidden = n === 2;          // «Заберу всё завтра» — на всём этапе «Сбор», неактивная без выручки к сбору
   if(s && SDC.stage && SDC.stage !== n) s.scrollTop = 0;
@@ -23343,13 +23338,6 @@ function sdcDock(){
   cnt.textContent = `${n} ${pluralize(n, 'день', 'дня', 'дней')}`;
   sum.textContent = sdcMoney(st.sum);
 }
-function sdcHead(){
-  const el = document.getElementById('sdcDate'), d = CR; if(!el || !d) return;
-  const name = escS(_dayName(d.day));
-  el.innerHTML = d.day === d.today ? `<strong>Сегодня</strong><span>${name}</span>`
-    : d.day === _dayIsoFor(1) ? `<strong>Вчера</strong><span>${name}</span>`
-    : `<strong>${name}</strong><span>учётный день</span>`;
-}
 function sdcMoney(v){ return `${v < 0 ? '−' : ''}${fmt(Math.abs(v || 0))}`; }
 function sdcAed(v, cls){ return `<strong${cls ? ` class="${cls}"` : ''}>${sdcMoney(v)} <small>AED</small></strong>`; }
 
@@ -23357,7 +23345,6 @@ function crRender(){
   const d = CR; if(!d) return;
   _setText('accSub', d.day === d.today ? 'сегодня' : _dayName(d.day));
   sdcMount();
-  sdcHead();
   crStepsPaint();
   // Порядок районов от отметок не зависит (владелец, 20 сен 2026: «сделай так,
   // чтобы когда нажал получил, в сборе выручки район не уходил вниз, пусть всё

@@ -3641,14 +3641,20 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-finance-hub .fh-wallet-value{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px}
 #ambar-finance-hub .fh-wallet-value strong{font-family:"Space Grotesk",Manrope,sans-serif;font-size:22px;line-height:27px;font-weight:500;letter-spacing:-.035em;color:var(--fh-text);font-variant-numeric:tabular-nums}
 #ambar-finance-hub .fh-wallet-value small,#ambar-finance-hub .fh-wallet-equivalent{font-size:11px;line-height:15px;color:var(--fh-muted)}
-/* «Сбор/распределение»: две половины «осталось N» через ту же линию, что у кошелька в «Сейфе». */
-#ambar-finance-hub .fh-tile-metric.fh-rest{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;gap:0;padding-right:0}
+/* «Сбор/распределение»: плитка надвое линией сверху донизу (та же линия, что у кошелька в «Сейфе») — слева «Сбор»
+   со значком, справа «Распред.» (полное слово в половину не входит: 98 px при 72), под каждым «осталось N».
+   Половины — колонки сетки плитки во всю её высоту; подпись сбоя — под обеими. Шапка без значка — одна колонка
+   (правило весомее плотностного .fh-app[data-density] .fh-tile-head). */
+#ambar-finance-hub .fh-tiles>.fh-tile-split{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-auto-rows:auto;column-gap:0}
+#ambar-finance-hub .fh-half{display:flex;flex-direction:column;align-items:flex-start;gap:10px;min-width:0;min-height:0}
+#ambar-finance-hub .fh-half:first-child{padding-right:10px}
+#ambar-finance-hub .fh-half+.fh-half{border-left:1px solid #423747;padding-left:12px}
+#ambar-finance-hub .fh-half>.fh-tile-head{align-self:stretch}
+#ambar-finance-hub .fh-app .fh-tiles .fh-tile-head.fh-head-noico{grid-template-columns:minmax(0,1fr)}
 #ambar-finance-hub .fh-left{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 5px;min-width:0}
-#ambar-finance-hub .fh-left:first-child{padding-right:10px}
-#ambar-finance-hub .fh-left+.fh-left{border-left:1px solid #423747;padding-left:12px}
 #ambar-finance-hub .fh-left>small{font-size:11px;line-height:15px;color:var(--fh-muted)}
 #ambar-finance-hub .fh-left>strong{font-family:"Space Grotesk",Manrope,sans-serif;font-size:22px;line-height:27px;font-weight:500;letter-spacing:-.035em;color:var(--fh-text);font-variant-numeric:tabular-nums}
-#ambar-finance-hub .fh-rest>.fh-caption{grid-column:1 / -1}
+#ambar-finance-hub .fh-tile-split>.fh-caption{grid-column:1 / -1}
 #ambar-finance-hub .fh-primary{font-family:Manrope,-apple-system,BlinkMacSystemFont,sans-serif;font-size:14px;line-height:21px;font-weight:400;letter-spacing:0;color:var(--fh-muted);font-variant-numeric:tabular-nums}
 #ambar-finance-hub .fh-primary.fh-number{font-size:20px;line-height:24px;font-weight:500;color:var(--fh-text)}
 #ambar-finance-hub .fh-primary strong{font:inherit;letter-spacing:inherit;color:inherit}
@@ -3691,6 +3697,14 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-finance-hub .fh-compact-grid>span{display:flex;flex-direction:column;font-size:10px;line-height:13px;color:var(--fh-muted)}
 #ambar-finance-hub .fh-compact-grid b{font-family:"Space Grotesk",Manrope,sans-serif;font-weight:500;font-size:14px;line-height:17px;letter-spacing:-.03em;color:var(--fh-text)}
 #ambar-finance-hub .fh-compact-grid>span:nth-child(3) b{color:var(--fh-gold)}
+/* «Сбор | Распред.» уже 410 px: плитке бока по 10, от линии 6 px, у левой 4, зазор в «осталось N» 4 — иначе «осталось N»
+   переносится на две строки (строке нужно 67 px; при 430 половина даёт 72, при 390 с обычными отступами — 62). */
+@container (max-width:409px){
+ #ambar-finance-hub .fh-tiles>.fh-tile.fh-tile-split{padding-left:10px;padding-right:10px}
+ #ambar-finance-hub .fh-half:first-child{padding-right:4px}
+ #ambar-finance-hub .fh-half+.fh-half{padding-left:6px}
+ #ambar-finance-hub .fh-left{gap:2px 4px}
+}
 @container (max-width:374px){
  #ambar-finance-hub .fh-brand{font-size:22px;letter-spacing:.12em}
  #ambar-finance-hub .fh-header{gap:6px;padding-inline:10px}
@@ -3707,8 +3721,6 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
  #ambar-finance-hub .fh-tile-wide .fh-tile-head{min-height:24px}
  #ambar-finance-hub .fh-tile-wide .fh-number{flex-wrap:nowrap}
  #ambar-finance-hub .fh-safe-wallet{padding-left:10px}
- #ambar-finance-hub .fh-left+.fh-left{padding-left:8px}
- #ambar-finance-hub .fh-left:first-child{padding-right:6px}
  #ambar-finance-hub .fh-caption{white-space:normal;overflow-wrap:anywhere}
  #ambar-finance-hub .fh-number{gap:4px;flex-wrap:wrap}
 }
@@ -3738,6 +3750,7 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-safe-wallet{padding-left:10px;gap:1px}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-wallet-value strong{font-size:20px;line-height:24px}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-left>strong{font-size:20px;line-height:24px}
+#ambar-finance-hub .fh-app[data-density="compact"] .fh-half{gap:5px}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-tile-metric{padding-right:4px}
 @media (pointer:coarse){#ambar-finance-hub .fh-tools button:before{content:"";position:absolute;inset:-5px -2px}#ambar-finance-hub .fh-month{grid-template-columns:44px minmax(0,1fr) 44px}#ambar-finance-hub .fh-month>button{width:44px}}
 /* Load after finance-hub-visual.css. The host supplies the actual content height.
@@ -25074,8 +25087,10 @@ function fbCrcState(){
 // 2026; 1 дек 2026 — «пиши сбор/распределение, а ниже н из н / н из н»; 2 дек
 // 2026 — по слову владельца: «чтобы такой же полоской было разделено на две
 // половины внизу как в сейфе и было не 0 из 0 и 0 из 0 а просто: осталось n |
-// осталось n»): заголовок «Сбор/распределение», под ним две половины через
-// вертикальную линию, как у «Сейфа и кошелька», — слева «осталось N» районов,
+// осталось n»; 3 дек 2026 — «полоска … по центру кнопки, но разделяла и сверху
+// тоже: сбор | распред»): плитка надвое линией сверху донизу — слева «Сбор» со
+// значком, справа «Распред.» (полное слово в половину плитки не входит), под
+// каждым «осталось N» через ту же линию, что у «Сейфа и кошелька», — слева «осталось N» районов,
 // которые ещё не сдали за учётный день (нужных минус получено), справа
 // «осталось N» дней, которых ещё нет в сейфе (ждут подтверждения + ждём
 // выручку — те же группы, что на этапе «Распределение»; согласованные прошлые
@@ -25115,9 +25130,10 @@ function fhCollectionTile(){
   const later = st ? st.ds.filter(x => !x.empty && x.later && !x.done).length : 0;
   const lbl = `Сбор и распределение выручки: ${ctx}${st ? `, получено от ${st.c.done || 0} из ${st.c.need || 0} районов` : ''}${
     dt !== null ? `, в сейфе ${dd} из ${dt} ${pluralize(dt, 'дня', 'дней', 'дней')}` : ''}${later ? `, ${later} завтра` : ''}${cap || word ? `, ${cap || word}` : ''}`;
-  return `<button type="button" class="fh-tile" data-tile="collection"${agreed ? ' data-agreed="true"' : ''} onclick="fbOpenCash()" aria-label="${escS(lbl)}">
-    <span class="fh-tile-head"><span class="fh-icon">${luc('hand-coins')}</span><span class="fh-tile-title">Сбор/распределение</span><span class="fh-dot" aria-hidden="true"${dot ? '' : ' hidden'}></span></span>
-    <span class="fh-tile-metric fh-rest"><span class="fh-left"><small>осталось</small>${left}</span><span class="fh-left"><small>осталось</small>${right}</span>${cap ? `<span class="fh-caption dn" data-caption="collection">${escS(cap)}</span>` : ''}</span>
+  return `<button type="button" class="fh-tile fh-tile-split" data-tile="collection"${agreed ? ' data-agreed="true"' : ''} onclick="fbOpenCash()" aria-label="${escS(lbl)}">
+    <span class="fh-half"><span class="fh-tile-head"><span class="fh-icon">${luc('hand-coins')}</span><span class="fh-tile-title">Сбор</span></span><span class="fh-left"><small>осталось</small>${left}</span></span>
+    <span class="fh-half"><span class="fh-tile-head fh-head-noico"><span class="fh-tile-title">Распред.</span><span class="fh-dot" aria-hidden="true"${dot ? '' : ' hidden'}></span></span><span class="fh-left"><small>осталось</small>${right}</span></span>
+    ${cap ? `<span class="fh-caption dn" data-caption="collection">${escS(cap)}</span>` : ''}
     ${luc('chevron-right', 'fh-tile-arrow')}
   </button>`;
 }

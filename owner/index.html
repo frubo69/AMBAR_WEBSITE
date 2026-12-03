@@ -6300,6 +6300,30 @@ button.path:active{transform:scale(.995)}
 .fb-rpbig .fb-hcap-v u{font-size:11px}
 .fb-rpbig .fb-chev{width:34px;height:34px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:#1a1408;
   box-shadow:0 4px 12px rgba(201,169,110,.25)}
+/* «РП+» надвое (владелец, 3 дек 2026: «там, где РП+, раздели на половину — левая
+   часть остаётся РП+, а правая доп РП+»): та же плашка, линией сверху донизу
+   (цвет её же рамки) на две кнопки — в каждой название над суммой и свой
+   золотой шеврон; жмётся половина, а не плашка целиком (основа 50 %, иначе
+   разные отступы половин дают 188 и 185 px, и линия уходит с середины). Уже 410 px —
+   отступы и шеврон меньше, шрифт 20, уже 380 — 19: иначе «ДОП РП+» (104 px
+   при 22) в половину не входит. */
+.fb-rpsplit{padding:0;gap:0;align-items:stretch;overflow:hidden;cursor:default}
+.fb-rpsplit:active{transform:none;background:linear-gradient(180deg,#242b4c 0%,#181c33 100%)}
+.fb-rphalf{flex:1 1 50%;min-width:0;display:flex;align-items:center;gap:10px;padding:0 12px 0 20px;border:0;background:none;
+  color:var(--text);font-family:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fb-rphalf+.fb-rphalf{border-left:1px solid rgba(201,169,110,.45);padding-left:16px}
+.fb-rphalf:active{background:linear-gradient(180deg,#2b335a 0%,#1c2139 100%)}
+.fb-rpcol{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.fb-rpcol .fb-hcap-t{flex:0 0 auto}
+.fb-rpcol b{white-space:nowrap}
+.fb-rphalf .fb-chev{flex:0 0 auto}
+@media (max-width:409px){
+ .fb-rphalf{padding:0 10px 0 14px;gap:8px}
+ .fb-rphalf+.fb-rphalf{padding-left:12px}
+ .fb-rphalf .fb-chev{width:30px;height:30px}
+ .fb-rphalf .fb-hcap-t b,.fb-rphalf .fb-hcap-v{font-size:20px}
+}
+@media (max-width:379px){ .fb-rphalf .fb-hcap-t b,.fb-rphalf .fb-hcap-v{font-size:19px} }
 .fb-rphist{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:46px;border-radius:13px;
   border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:var(--text);font-family:inherit;
   font-size:14.5px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
@@ -28824,7 +28848,7 @@ function fbBToSupply(day){
 async function accFinRP(){
   if(FB.stackFrom === 'finsafe') ACC_BACK = () => accOpen('finsafe');
   const b = await fbMonthScreen('РП'); if(!b) return;
-  const s = b.safe || {};
+  const s = b.safe || {}, r = b.rp || {};
   FB.shot = null; FB.line = ''; FB.lineSet = false; FB.lpage = null; FB.rentGrp = null;
   FB.salPage = false; FB.hist = null; FB.sec = null; FB.rpPage = false; FB.rpOut = false; FB.loanPage = false; FB.movePage = false; FB.depPage = false;
   // Две карточки одного размера делят остаток экрана: листается ВНУТРИ каждой,
@@ -28856,10 +28880,19 @@ async function accFinRP(){
     <!-- Владелец, 5 окт 2026: «кнопку РП чуть больше, вниз — кнопку История;
          РП− — кнопкой на отдельную страницу, где выбирают сам расход, и под
          ней тоже История». Две карточки одной анатомии делят остаток экрана. -->
+    <!-- Владелец, 3 дек 2026: «там, где РП+, раздели на половину — левая часть
+         остаётся РП+, а правая доп РП+». Плашка та же, линией сверху донизу на
+         две кнопки: слева «РП+» — приход месяца, как и был, на страницу прихода;
+         справа «Доп РП+» — приход в фонд не из выручки за месяц (rp.extra, та же
+         строка, что в отчёте ДДС; он входит в «РП+») — на ту же страницу с
+         раскрытой формой «Доп. РП+». -->
     <div class="sc fb-rpcard">
-      <button class="fb-rpbig" onclick="fbRpInPage()">
-        <span class="fb-hcap-t"><b>РП+</b></span>
-        <b class="fb-hcap-v">${fbFmt(s.rp_in)}<u>AED</u></b><em class="fb-chev">${_SC_CHEV}</em></button>
+      <div class="fb-rpbig fb-rpsplit" role="group" aria-label="РП+">
+        <button type="button" class="fb-rphalf" onclick="fbRpInPage()">
+          <span class="fb-rpcol"><span class="fb-hcap-t"><b>РП+</b></span><b class="fb-hcap-v" data-f="safe.rp_in">${fbFmt(s.rp_in)}<u>AED</u></b></span><em class="fb-chev">${_SC_CHEV}</em></button>
+        <button type="button" class="fb-rphalf" onclick="fbRpExtra()">
+          <span class="fb-rpcol"><span class="fb-hcap-t"><b>Доп РП+</b></span><b class="fb-hcap-v" data-f="rp.extra">${fbFmt(r.extra || 0)}<u>AED</u></b></span><em class="fb-chev">${_SC_CHEV}</em></button>
+      </div>
       <button class="fb-rphist" onclick="fbRpInHist()"><span>История</span><em class="fb-chev">${_SC_CHEV}</em></button>
     </div>
     <div class="sc fb-rpcard">
@@ -29287,6 +29320,8 @@ async function fbMoveAdd(day){
 }
 // Страница РП+ (владелец, 5 окт 2026): плитки месяца и «Доп. РП+»; список
 // по дням — отдельной «Историей» (fbRpInHist), под кнопкой на экране РП.
+// mode 'extra' — с правой половины плашки «Доп РП+» на экране РП (3 дек 2026):
+// та же страница, форма «Доп. РП+» сразу раскрыта и поле суммы в фокусе.
 function fbRpInPage(mode){
   const b = fbBook(FB.month); if(!b) return;
   FB.rpPage = mode === 'hist' ? 'hist' : 'in'; FB.rpOut = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null;
@@ -29296,9 +29331,11 @@ function fbRpInPage(mode){
   mid.innerHTML = `<div class="fb-page in" id="fbPayBody">${fbRpInHtml(b)}</div>`;
   mid.scrollTop = 0;
   ACC_BACK = accFinRP;
+  if(mode === 'extra') fbAddToggle('in');
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
 function fbRpInHist(){ fbRpInPage('hist'); }
+function fbRpExtra(){ fbRpInPage('extra'); }
 function fbRpInPaint(){
   const b = fbBook(FB.month), body = document.getElementById('fbPayBody');
   if(b && body) body.innerHTML = fbRpInHtml(b);

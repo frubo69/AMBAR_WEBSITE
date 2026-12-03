@@ -4300,6 +4300,25 @@ html.kb #accOv.rpo .rp-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-app.rp-h700 .rp-overview .rp-month{margin-bottom:8px;padding-bottom:3px}
 #ambar-rp-design .rp-app.rp-h700 .rp-overview-value{font-size:30px}
 #ambar-rp-design .rp-app.rp-h700 .rp-wide{min-height:50px;padding:13px 15px}
+/* Карточка периода на главной «РП−» (владелец, 3 дек 2026: «количество расходов можно
+   было смотреть не только за месяц, но и за определённые дни. По дефолту должны стоять
+   конкретно дни… такой же слайдер, карточка, которая полностью пролистывается…
+   фильтр на дни и фильтр на расходы»): переключатель «Дни | Месяцы», окошко периода со
+   стрелками, сумма, под чертой — «Фильтр» с фишками статей, как на «Истории».
+   Карточка идёт за пальцем целиком (daySwipe/_heroFlip), как карточка выручки на «Обзоре». */
+#ambar-rp-design .rp-app .rp-overview.rp-ovw{padding:0}
+#ambar-rp-design .rp-ovw-body{padding:0 16px 12px}
+#ambar-rp-design .rp-seg{display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:3px;margin:12px 0 2px;background:var(--rp-field);border:1px solid var(--rp-line);border-radius:12px}
+#ambar-rp-design .rp-seg button{min-height:34px;border-radius:9px;display:grid;place-items:center;text-align:center;font-size:13px;font-weight:600;color:var(--rp-muted)}
+#ambar-rp-design .rp-seg button[aria-selected=true]{background:var(--rp-raised);color:var(--rp-gold)}
+#ambar-rp-design .rp-period>span{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.3;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#ambar-rp-design .rp-period i{font-style:normal;font-size:11px;font-weight:500;color:var(--rp-muted)}
+#ambar-rp-design .rp-period.back b{color:var(--rp-gold)}
+#ambar-rp-design .rp-ovw>.rp-filter{border-top:1px solid var(--rp-line)}
+#ambar-rp-design .rp-ovw.day-drag{transition:none}
+#ambar-rp-design .rp-ovw.day-move{transition:transform .15s cubic-bezier(.3,0,.2,1)}
+#ambar-rp-design .rp-ovw.day-back{transition:transform .2s cubic-bezier(.2,.8,.3,1)}
+@media (prefers-reduced-motion:reduce){#ambar-rp-design .rp-ovw.day-move,#ambar-rp-design .rp-ovw.day-back{transition-duration:.01s}}
 /* вперёд — страница въезжает справа, назад — слева (пакет: slide-left / slide-right) */
 @keyframes rpSlideIn{from{transform:translateX(56px);opacity:0}to{transform:none;opacity:1}}
 @keyframes rpSlideBack{from{transform:translateX(-24px);opacity:.4}to{transform:none;opacity:1}}
@@ -25473,6 +25492,9 @@ function fhpGo(id){
 // «РП» (FB.rpOutFrom, снимается при закрытии раздела).
 async function accFinRpOut(){
   FB.rpOutFrom = 'hub';
+  // Плитка говорит «сегодня» — в днях карточка открывается на сегодня, каким бы
+  // месяцем ни листали хаб; в месяцах — месяц хаба, как и было
+  if(FB.rpoMode !== 'month'){ FB.rpoOff = 0; FB.month = fbMonthNow(); }
   const b = await fbMonthScreen('РП−'); if(!b) return;
   fbRpOutPage();
 }
@@ -25727,6 +25749,7 @@ function fbValues(){
     if(p){ V['p.usd_on'] = p.cur === 'USD' ? 1 : 0; V['p.left_pos'] = p.left > 0 ? p.left : 0; }
     const t0 = (mb.days || []).find(x => x.today);
     if(t0) V['d0.base'] = t0.base;
+    if(FB.rpOut) V['rpo.sum'] = fbRpOutSum(mb);        // карточка периода на главной «РП−»
   }
   return V;
 }
@@ -27628,23 +27651,39 @@ function fbHistOpen(line, from){
 }
 function fbHistPaint(){ const b = fbBook(FB.month); if(b) rpoPaint(fbHistHtml(b), ''); }
 // Записи месяца, уже отфильтрованные: newest first, с днём у каждой
-function fbHistRows(b){
-  const sel = ((FB.hist || {}).sel || []);
-  const byId = {};
-  ((b.budget || {}).lines || []).forEach(l => { byId[l.id] = l; });
-  const grp = e => ((byId[e.line] || {}).group || '');
-  const hit = (e, f) => f === '' ? true
+// Подходит ли запись расхода под фишку фильтра f (id из fbHistOpts): '' — любая;
+// salary — зарплаты, авансы, долги; none — без статьи и вида; l:<id> — статья;
+// g:auto — машины (группы car и auto); g:<группа> — группа статьи. Одна проверка
+// на «Историю» и на карточку периода главной «РП−» (fbRpOutSum). Имена fbSel*: fbExpPick
+// занят фильтром «Расходов водителей».
+function fbSelHit(b, e, f){
+  const grp = ((((b.budget || {}).lines || []).find(l => l.id === e.line)) || {}).group || '';
+  return f === '' ? true
     : f === 'salary' ? ['salary', 'advance', 'loan'].includes(e.kind)
     : f === 'none' ? (!e.line && !e.kind)
     : f.startsWith('l:') ? e.line === f.slice(2)
-    : f === 'g:auto' ? ['car', 'auto'].includes(grp(e))
-    : f.startsWith('g:') ? grp(e) === f.slice(2)
+    : f === 'g:auto' ? ['car', 'auto'].includes(grp)
+    : f.startsWith('g:') ? grp === f.slice(2)
     : e.line === f;
+}
+// Ничего не выбрано — всё; выбрано несколько — подходит любой из них
+function fbSelFit(b, e, sel){ return !sel.length || sel.some(f => fbSelHit(b, e, f)); }
+// Выбор фишкой: «Все расходы» снимает выбор, остальные копятся
+function fbSelToggle(sel, f){ return f === '' ? [] : (sel.includes(f) ? sel.filter(x => x !== f) : sel.concat(f)); }
+// Фишки фильтра: выбранные золотые, «Все расходы» горит, пока ничего не выбрано;
+// pick — имя функции, которой уходит id фишки
+function fbSelChips(b, sel, pick){
+  return fbHistOpts(b).map(o => {
+    const on = o.id === '' ? !sel.length : sel.includes(o.id);
+    return `<button type="button" class="rp-chip" aria-pressed="${on ? 'true' : 'false'}" data-sel="${escS(o.id)}" onclick="${pick}(this.dataset.sel)">${o.t}</button>`;
+  }).join('');
+}
+function fbHistRows(b){
+  const sel = ((FB.hist || {}).sel || []);
   const rows = [];
   (b.days || []).forEach(d => (d.expenses || []).forEach(e => rows.push({...e, day: d.day})));
   rows.sort((x, y) => (y.day + String(y.at)).localeCompare(x.day + String(x.at)));
-  // ничего не выбрано — всё; выбрано несколько — подходит любой из них
-  return sel.length ? rows.filter(e => sel.some(f => hit(e, f))) : rows;
+  return rows.filter(e => fbSelFit(b, e, sel));
 }
 // Чем фильтруем: группами, а не каждым билдингом (владелец: «не нужно сразу
 // раскрывать по билдингам»). Отдельными строками — только статьи без группы.
@@ -27665,8 +27704,8 @@ function fbHistOpts(b){
 }
 // Что написано под словом «Фильтр»: ничего не выбрано — «Все расходы»,
 // выбрано несколько — через точку, чтобы было видно, что их несколько
-function fbHistTitle(b){
-  const sel = ((FB.hist || {}).sel || []);
+function fbHistTitle(b){ return fbSelTitle(b, (FB.hist || {}).sel || []); }
+function fbSelTitle(b, sel){
   if(!sel.length) return 'Все расходы';
   const opts = fbHistOpts(b), lines = ((b.budget || {}).lines || []);
   const name = f => {
@@ -27684,11 +27723,7 @@ function fbHistHtml(b){
   const rows = fbHistRows(b);
   const sum = rows.reduce((a, e) => a + (e.amount || 0), 0);
   // фильтр раскрывается на месте — фишками, выбранные золотые
-  const sel = st.sel || [];
-  const chips = fbHistOpts(b).map(o => {
-    const on = o.id === '' ? !sel.length : sel.includes(o.id);
-    return `<button type="button" class="rp-chip" aria-pressed="${on ? 'true' : 'false'}" data-sel="${escS(o.id)}" onclick="fbHistPick(this.dataset.sel)">${o.t}</button>`;
-  }).join('');
+  const chips = fbSelChips(b, st.sel || [], 'fbHistPick');
   // по дням: у каждого дня своя карточка с суммой в шапке
   const byDay = [];
   rows.forEach(e => {
@@ -27740,8 +27775,7 @@ function fbHistToggle(){
 }
 // Выбрать можно несколько: «Все расходы» снимает выбор, остальные копятся
 function fbHistPick(f){
-  const sel = FB.hist.sel || [];
-  FB.hist.sel = f === '' ? [] : (sel.includes(f) ? sel.filter(x => x !== f) : sel.concat(f));
+  FB.hist.sel = fbSelToggle(FB.hist.sel || [], f);
   fbHistPaint();
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
@@ -28994,33 +29028,185 @@ function rpoMoney(v, cls){ return `<div class="rp-money${cls ? ' ' + cls : ''}">
 // День записи: сегодня в текущем месяце, последний день — в прошлом
 function fbLineDay(b){ return FB.month === fbMonthNow() ? b.today : b.last; }
 
-// ── Главная «РП−»: месяц и сумма сверху, плитки статей, в доке «История» ──
+// ── Главная «РП−»: карточка периода сверху, плитки статей, в доке «История» ──
 // С плитки «РП−» на вкладке — стрелка на вкладку (FB.rpOutFrom), с кнопки на
 // странице «РП» — обратно на «РП» (владелец, 30 ноя 2026: один шаг — один назад).
+// Карточка (владелец, 3 дек 2026: «хочу сделать так, чтобы вот это количество
+// расходов можно было смотреть не только за месяц, но и за определённые дни. По
+// дефолту должны стоять конкретно дни… сегодня, вчера, позавчера, вот такой же
+// слайдер, карточка, которая полностью пролистывается… чтобы карточка имела
+// свойство менять дни и месяца… плюс добавь фильтры по расходам»): переключатель
+// «Дни | Месяцы» (FB.rpoMode, по умолчанию дни), окошко периода со стрелками —
+// день (FB.rpoOff дней назад от сегодня, как DAY_OFFSET у полос дня) или месяц
+// (FB.month), сумма расходов из РП за период по выбранным статьям (FB.rpoSel —
+// те же фишки, что на «Истории»), тап по окошку — к сегодня / к текущему месяцу.
+// День карточки держит FB.month своим месяцем: плитки статей и подпись раздела — за него.
 function fbRpOutPage(){
   const b = fbBook(FB.month); if(!b) return;
   FB.rpOut = true; FB.rpPage = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null; FB.who = null;
   FB.loanPage = false; FB.movePage = false; FB.mvHist = false; FB.depPage = false;
+  if(!FB.rpoMode) FB.rpoMode = 'day';
+  fbRpOutDayFit(b);
   fbActSet('');
   _setText('accTitle', 'РП−'); _setText('accSub', fbMonthT(b.month));
   rpoMount('home', 'home', fbRpOutHtml(b), fbRpOutDock());
+  fbRpOutBind();
   ACC_BACK = FB.rpOutFrom === 'hub' ? null : accFinRP;   // с плитки «РП−» на вкладке — стрелка на вкладку, ровно на шаг
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
-function fbRpOutPaint(){ const b = fbBook(FB.month); if(b) rpoPaint(fbRpOutHtml(b), fbRpOutDock()); }
+// Перерисовка: узел карточки живёт — на нём жест и полёт (_heroFlip), меняем её
+// начинку и плитки, а не страницу целиком. Книги месяца ещё нет — число скелетом,
+// плитки прежние.
+function fbRpOutPaint(){
+  if(!FB.rpOut) return;
+  const b = fbBook(FB.month);
+  const card = document.getElementById('rpOvw'), menu = document.getElementById('rpMenu');
+  if(card && menu){ card.innerHTML = fbRpOutCard(b); if(b) menu.innerHTML = fbRpOutMenu(b); }
+  else if(b){ rpoPaint(fbRpOutHtml(b), fbRpOutDock()); fbRpOutBind(); }
+}
 // «История» — широкой кнопкой в доке под лентой (владелец, 1 дек 2026: внизу,
 // во всю ширину; пакет: док над таббаром). Стрелка с истории — обратно сюда
 // (fbHistOpen, kind 'rpout').
 function fbRpOutDock(){ return rpoWide('История', "fbHistOpen('', {kind: 'rpout'})", 'history'); }
 function fbRpOutHtml(b){
-  const s = b.safe || {}, secs = fbRpSections(b);
+  return `<section class="rp-panel rp-overview rp-ovw" id="rpOvw" aria-label="Расходы из РП за период">${fbRpOutCard(b)}</section>
+    <div class="rp-menu" id="rpMenu" aria-label="Статьи расходов">${fbRpOutMenu(b)}</div>`;
+}
+function fbRpOutMenu(b){
+  const secs = fbRpSections(b);
   // бюджет пуст — вместо плиток одна широкая «Бюджет не заполнен» → «Бюджет»
   const menu = secs.length ? secs.map(x => rpoTile(x.t, x.i, x.go)).join('') : rpoWide('Бюджет не заполнен', "accOpen('finbud')", 'notebook-pen');
-  return `<section class="rp-panel rp-overview">${rpoMonth(b.month)}
-      <div class="rp-overview-label">За месяц</div>
-      <div class="rp-overview-value"><span data-f="safe.rp_out">${fbFmtN(s.rp_out)}</span><small class="rp-unit">AED</small></div>
-    </section>
-    <div class="rp-menu" aria-label="Статьи расходов">${menu}${rpoTile('Перевод между счетами', 'arrow-left-right', 'fbMovePage(fbRpOutPage)', true)}</div>`;
+  return menu + rpoTile('Перевод между счетами', 'arrow-left-right', 'fbMovePage(fbRpOutPage)', true);
+}
+// День карточки (ISO) — FB.rpoOff дней назад от сегодня
+function fbRpOutDay(){ return _dayIsoFor(FB.rpoOff || 0); }
+// Начинка карточки: «Дни | Месяцы», окошко периода (день — как у полос дня:
+// «Сегодня / 3 декабря, среда», дальше число и день недели; месяц — «Декабрь 2026»),
+// подпись «За день» / «За месяц», сумма, «Фильтр» с фишками. Книги нет — число
+// скелетом (не пришла — прочерк), фишки — по любой книге в памяти.
+function fbRpOutCard(b){
+  const day = FB.rpoMode !== 'month', m = FB.month || fbMonthNow(), off = FB.rpoOff || 0;
+  const sel = FB.rpoSel || [], open = !!FB.rpoFOpen;
+  const nb = b || Object.values(FB.months)[0] || {};
+  let win;
+  if(day){ const {имя, дата} = dayBarLabels(off); win = `<b>${имя}</b><i>${дата}</i>`; }
+  else win = `<b>${escS(fbMonthT(m))}</b>`;
+  const atNow = day ? off <= 0 : m >= fbMonthNow();
+  const num = b ? `<span data-f="rpo.sum">${fbFmtN(fbRpOutSum(b))}</span>`
+            : FB.rpoFail === m ? '<span>—</span>' : '<span class="is-skel" style="min-width:110px">0000</span>';
+  return `<div class="rp-ovw-body">
+    <div class="rp-seg" role="tablist" aria-label="Период">
+      <button type="button" role="tab" aria-selected="${day ? 'true' : 'false'}" onclick="fbRpOutMode('day')">Дни</button>
+      <button type="button" role="tab" aria-selected="${day ? 'false' : 'true'}" onclick="fbRpOutMode('month')">Месяцы</button>
+    </div>
+    <div class="rp-month rp-period${atNow ? '' : ' back'}">
+      <button type="button" onclick="fbRpOutStep(1)" aria-label="${day ? 'День назад' : 'Месяц назад'}">${luc('chevron-left')}</button>
+      <span onclick="fbRpOutHome()" role="button" aria-label="${day ? 'К сегодня' : 'К текущему месяцу'}">${win}</span>
+      <button type="button" onclick="fbRpOutStep(-1)" aria-label="${day ? 'День вперёд' : 'Месяц вперёд'}"${atNow ? ' disabled' : ''}>${luc('chevron-right')}</button>
+    </div>
+    <div class="rp-overview-label">${day ? 'За день' : 'За месяц'}</div>
+    <div class="rp-overview-value">${num}<small class="rp-unit">AED</small></div>
+  </div>
+  <button type="button" class="rp-filter" id="rpoFBtn" aria-expanded="${open ? 'true' : 'false'}" onclick="fbRpOutFToggle()"><span>Фильтр<small>${fbSelTitle(nb, sel)}</small></span>${luc('chevron-down')}</button>
+  <div class="rp-chips rp-filter-chips" id="rpoF"${open ? '' : ' hidden'}>${fbSelChips(nb, sel, 'fbRpOutPick')}</div>`;
+}
+// Сумма карточки: расходы из РП за день или месяц по выбранным статьям. Без
+// фильтра — ровно то число, что и везде (safe.rp_out месяца, expenses_sum дня);
+// с фильтром — по записям: сумма минус покрытое депозитом, дни до начала учёта
+// не считаются — как считает сервер (finance_calc, exp_sum).
+function fbRpOutSum(b){
+  const sel = FB.rpoSel || [], day = FB.rpoMode !== 'month' ? fbRpOutDay() : null;
+  const days = day ? (b.days || []).filter(d => d.day === day) : (b.days || []);
+  if(!sel.length) return day ? (days[0] ? days[0].expenses_sum : 0) : (b.safe || {}).rp_out;
+  let s = 0;
+  days.forEach(d => { if(d.before) return; (d.expenses || []).forEach(e => { if(fbSelFit(b, e, sel)) s += fbExpCash(e); }); });
+  return Math.round(s);
+}
+// Что фонд отдал по записи: сумма минус списанное из депозита (у самого взноса списания нет)
+function fbExpCash(e){ const a = +e.amount || 0; return a - (e.deposit ? 0 : Math.max(0, Math.min(+e.dep_use || 0, a))); }
+// День карточки — в месяце книги: текущий месяц — сегодня (или тот день, что
+// листали, если он в этом месяце), прошлый — его последний день
+function fbRpOutDayFit(b){
+  if(fbRpOutDay().slice(0, 7) === b.month) return;
+  FB.rpoOff = b.month >= fbMonthNow() ? 0 : fbDayOff(b.last);
+}
+// Сколько дней назад от сегодня (не дальше года)
+function fbDayOff(day){
+  const t = new Date(_dayIsoFor(0) + 'T12:00:00Z'), d = new Date(String(day || '') + 'T12:00:00Z');
+  return isNaN(d) ? 0 : Math.max(0, Math.min(365, Math.round((t - d) / 86400000)));
+}
+// «Дни» / «Месяцы»: в дни — день в месяце карточки, в месяцы — месяц этого дня (он уже в FB.month)
+function fbRpOutMode(m){
+  if(FB.rpoMode === m) return;
+  FB.rpoMode = m;
+  const b = fbBook(FB.month);
+  if(m === 'day' && b) fbRpOutDayFit(b);
+  fbRpOutPaint();
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+// Шаг периода: d > 0 — назад во времени, d < 0 — вперёд (не дальше сегодня /
+// текущего месяца; в месяцах d — на сколько месяцев). Сперва улетает карточка,
+// период догоняет — как день на «Обзоре». Некуда шагать — false, и жест сам
+// вернёт карточку на место.
+function fbRpOutStep(d){
+  const card = document.getElementById('rpOvw'); if(!card || !d) return false;
+  let go;
+  if(FB.rpoMode !== 'month'){
+    const was = FB.rpoOff || 0, next = Math.max(0, Math.min(365, was + d));
+    if(next === was) return false;
+    go = () => { FB.rpoOff = next; FB.month = fbRpOutDay().slice(0, 7); };
+  }else{
+    const m = fbMonthAdd(FB.month || fbMonthNow(), -d);
+    if(m > fbMonthNow()) return false;
+    go = () => { FB.month = m; };
+  }
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+  _heroFlip(d, card).then(() => { go(); fbRpOutShow(); });
+  return true;
+}
+// Тап по окошку — к сегодня (к текущему месяцу), с какого бы дня ни зашли
+function fbRpOutHome(){
+  if(FB.rpoMode !== 'month'){ if(FB.rpoOff) fbRpOutStep(-FB.rpoOff); return; }
+  const m = FB.month || fbMonthNow(), n = fbMonthNow();
+  const k = (+n.slice(0, 4) - +m.slice(0, 4)) * 12 + (+n.slice(5, 7) - +m.slice(5, 7));
+  if(k > 0) fbRpOutStep(-k);
+}
+// Показать период: книга его месяца есть — рисуем (устарела — тихо обновим); нет —
+// подписи настоящие, число скелетом, тянем книгу; не пришла — прочерк и «Не удалось загрузить»
+async function fbRpOutShow(){
+  const m = FB.month;
+  _setText('accSub', fbMonthT(m));
+  if(fbBook(m)){
+    fbRpOutPaint();
+    if(fbStale(m)) fbLoad(m).then(() => { if(FB.month === m) fbRpOutPaint(); }).catch(() => {});
+    return;
+  }
+  FB.rpoFail = null; fbRpOutPaint();
+  try{ await fbLoad(m); }
+  catch(e){ if(FB.month === m){ FB.rpoFail = m; fbRpOutPaint(); } _toast('Не удалось загрузить'); return; }
+  if(FB.month === m) fbRpOutPaint();
+}
+// Жест на карточке: слева направо — назад во времени, обратно — к сегодня; тот же,
+// что у карточки выручки на «Обзоре» и у полос дня. Узел карточки новый при каждом
+// монтировании — метка data-swipe бережёт от второго слушателя на том же узле.
+function fbRpOutBind(){
+  const card = document.getElementById('rpOvw'); if(!card || card.dataset.swipe) return;
+  card.dataset.swipe = '1';
+  daySwipe(card, {день: () => FB.rpoMode !== 'month' ? (FB.rpoOff || 0) : ((FB.month || fbMonthNow()) >= fbMonthNow() ? 0 : 1),
+                  шаг: d => fbRpOutStep(d)});
+}
+// Фильтр раскрывается на месте, без перерисовки; выбор фишкой пересчитывает сумму
+function fbRpOutFToggle(){
+  FB.rpoFOpen = !FB.rpoFOpen;
+  const w = document.getElementById('rpoF'), btn = document.getElementById('rpoFBtn');
+  if(w) w.hidden = !FB.rpoFOpen;
+  if(btn) btn.setAttribute('aria-expanded', FB.rpoFOpen ? 'true' : 'false');
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+function fbRpOutPick(f){
+  FB.rpoSel = fbSelToggle(FB.rpoSel || [], f);
+  fbRpOutPaint();
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
 // Разделы расхода плитками: значок и подпись, нажал — своя страница
 function fbRpSections(b){

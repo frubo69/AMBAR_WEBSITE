@@ -4094,6 +4094,229 @@ html.kb #accOv.pyr #ambar-payroll[data-shell="existing"] .py-content{padding-bot
 #accOv.rpo .stk-ttl-s:empty{display:none}
 html.kb #accOv.rpo #accMid{padding-bottom:0}
 html.kb #accOv.rpo .rp-scroll{padding-bottom:50vh}
+/* ── Страницы «Сейфа» по пакету ChatGPT AMBAR-SAFE-ALL-PAGES (владелец, 4 дек 2026) ──
+   Барракуда, РП со всеми подстраницами (РП+ / Доп. РП+ / обе истории / Барракуде
+   из РП / Депозиты), ЧП с двумя действиями, отчёт ДДС за месяц и семь экранов
+   кошелька — в .ap-root[data-safe-pages] внутри середины раздела (#accOv.apg):
+   одна лента .ap-scroll (или .ap-fill без прокрутки у главной РП) и подвал
+   формы .ap-footer прямо над таббаром приложения. Шапка раздела и таббар —
+   прежние; своей шапки, рамки телефона и переключателя сценариев пакета нет.
+   CSS пакета (ui/safe-pages.css) — ниже как есть, он весь под [data-safe-pages]. */
+#accOv.apg #accRail,#accOv.apg .stk-foot{display:none}
+#accOv.apg.show #accMid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
+#accOv.apg.bar-on #accMid{padding-bottom:var(--tbh,80px)}
+#accOv.apg .ap-root{flex:1 1 auto;min-height:0;min-width:0;height:auto}
+#accOv.apg:not(.bar-on) .ap-footer{padding-bottom:calc(12px + var(--safe-bottom,0px))}
+#accOv.apg .stk-ttl-s:empty{display:none}
+html.kb #accOv.apg #accMid{padding-bottom:0}
+html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
+[data-safe-pages]{--ap-bg:#0d0a12;--ap-card:#1c1623;--ap-button:#292131;--ap-line:#3b3043;--ap-text:#f0eced;--ap-muted:#aea3b9;--ap-gold:#e0c185;--ap-green:#a4cfb5;--ap-red:#ed8b91;min-width:0;min-height:0;width:100%;height:100%;display:flex;flex-direction:column;background:var(--ap-bg);color:var(--ap-text);font-family:Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;line-height:1.45;color-scheme:dark;container-type:size;container-name:ap-device}
+[data-safe-pages] button{cursor:pointer}
+[data-safe-pages] button:disabled{cursor:default}
+
+[data-safe-pages],[data-safe-pages] *{box-sizing:border-box}
+[data-safe-pages] :where(h1,h2,h3,p){margin:0}
+[data-safe-pages] [hidden]{display:none!important}
+[data-safe-pages] button{appearance:none;font:inherit;color:inherit;text-align:left;margin:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+[data-safe-pages] input,[data-safe-pages] textarea,[data-safe-pages] select{font:inherit}
+[data-safe-pages] button:disabled{opacity:.42}
+[data-safe-pages] button:focus-visible,[data-safe-pages] input:focus-visible,[data-safe-pages] textarea:focus-visible{outline:2px solid var(--ap-gold);outline-offset:3px}
+[data-safe-pages] svg.lucide{width:20px;height:20px;stroke-width:1.7;flex:none;display:inline-block;vertical-align:middle}
+[data-safe-pages] .ap-viewport{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+[data-safe-pages] .ap-page{flex:1;min-height:0;display:flex;flex-direction:column;animation:ap-enter .18s ease-out}
+[data-safe-pages] .ap-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px;display:flex;flex-direction:column;gap:13px;scrollbar-width:none;scroll-padding-bottom:16px}
+[data-safe-pages] .ap-scroll>*{flex-shrink:0}
+[data-safe-pages] .ap-scroll::-webkit-scrollbar{display:none}
+[data-safe-pages] .ap-fill{flex:1;min-height:0;padding:14px;display:flex;flex-direction:column;gap:12px}
+[data-safe-pages] .ap-card{border:1px solid var(--ap-line);border-radius:19px;background:var(--ap-card);min-width:0;overflow:hidden}
+[data-safe-pages] .ap-pad{padding:17px}
+[data-safe-pages] .ap-heading{padding:14px 16px;font-size:15px;font-weight:500;line-height:22px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#241c2c}
+[data-safe-pages] .ap-heading small{font-size:11px;font-weight:400;color:var(--ap-muted)}
+[data-safe-pages] .ap-row{display:flex;align-items:center;gap:12px;min-height:57px;padding:14px 16px;min-width:0}
+[data-safe-pages] .ap-row+.ap-row{border-top:1px solid #322838}
+[data-safe-pages] button.ap-row{width:100%;background:var(--ap-card);border:0;border-top:1px solid #322838}
+[data-safe-pages] button.ap-row:first-child{border-top:0}
+[data-safe-pages] .ap-row-main{flex:1;min-width:0}
+[data-safe-pages] .ap-name{font-size:14px;line-height:21px;font-weight:500}
+[data-safe-pages] .ap-sub,[data-safe-pages] .ap-subtitle{font-size:12px;line-height:18px;color:var(--ap-muted);margin-top:4px}
+[data-safe-pages] .ap-value{font-size:20px;line-height:27px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.025em;white-space:nowrap;flex-shrink:0}
+[data-safe-pages] .ap-unit{font-size:11px;line-height:17px;font-weight:400;color:var(--ap-muted);letter-spacing:0}
+[data-safe-pages] .ap-hero{font-size:38px;line-height:48px;letter-spacing:-.045em;font-weight:500;font-variant-numeric:tabular-nums;color:var(--ap-gold)}
+[data-safe-pages] .ap-hero .ap-unit{font-size:13px}
+[data-safe-pages] .ap-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;padding:17px 7px}
+[data-safe-pages] .ap-stats.ap-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-safe-pages] .ap-stats.ap-four{grid-template-columns:repeat(4,minmax(0,1fr))}
+[data-safe-pages] .ap-stat{min-width:0;padding:0 10px;display:flex;flex-direction:column;gap:8px}
+[data-safe-pages] .ap-stat+.ap-stat{border-left:1px solid #3c3044}
+[data-safe-pages] .ap-stat>span{font-size:11px;line-height:16px;color:var(--ap-muted)}
+[data-safe-pages] .ap-stat>strong{font-size:24px;line-height:30px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:-.04em}
+[data-safe-pages] .ap-stat>small{font-size:11px;line-height:15px;color:var(--ap-muted)}
+[data-safe-pages] .ap-four .ap-stat{padding:0 7px}
+[data-safe-pages] .ap-four .ap-stat>strong{font-size:19px;white-space:nowrap}
+[data-safe-pages] .ap-four .ap-stat>span{white-space:nowrap}
+[data-safe-pages] button.ap-stat{border:0;border-left:1px solid #3c3044;background:transparent;position:relative}
+[data-safe-pages] .ap-button{min-height:48px;width:100%;padding:12px 15px;border:0;border-radius:13px;background:var(--ap-button);font-size:14px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:9px;text-align:center!important}
+[data-safe-pages] .ap-button.ap-primary{background:var(--ap-gold);color:#251c0c}
+[data-safe-pages] .ap-button.ap-danger{background:#713e49;color:#ffe4e7}
+[data-safe-pages] .ap-button:active,[data-safe-pages] button.ap-row:active{filter:brightness(1.13)}
+[data-safe-pages] .ap-iconbutton{min-width:48px;width:48px;min-height:48px;padding:12px;border:0;border-radius:13px;display:grid;place-items:center;background:var(--ap-button)}
+[data-safe-pages] .ap-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:stretch}
+[data-safe-pages] .ap-buttons.ap-three{grid-template-columns:repeat(3,minmax(0,1fr))}
+[data-safe-pages] .ap-pills{display:flex;gap:7px;min-width:0}
+[data-safe-pages] .ap-pills>*{flex:1}
+[data-safe-pages] .ap-chip{min-height:40px;padding:9px 13px;border:0;border-radius:10px;background:#2c2235;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:7px}
+[data-safe-pages] .ap-chip[aria-pressed=true],[data-safe-pages] .ap-pill[aria-selected=true]{background:var(--ap-gold);color:#251c0c}
+[data-safe-pages] .ap-footer{padding:12px 14px;flex:none;border-top:1px solid #302638;background:#15101b;display:flex;gap:9px;align-items:stretch}
+[data-safe-pages] .ap-footer>.ap-button{flex:1;min-width:0}
+[data-safe-pages] .ap-footer .ap-buttons{width:100%}
+[data-safe-pages] .ap-footer .ap-iconbutton{flex:none}
+[data-safe-pages] .ap-form{display:grid;gap:15px}
+[data-safe-pages] .ap-field{display:flex;flex-direction:column;gap:8px;min-width:0;font-size:12px;color:var(--ap-muted)}
+[data-safe-pages] .ap-field input,[data-safe-pages] .ap-field textarea,[data-safe-pages] .ap-field select{width:100%;min-width:0;border:1px solid #3d3148;border-radius:12px;background:#100c16;color:var(--ap-text);padding:13px 14px;font-size:16px;line-height:24px;min-height:50px}
+[data-safe-pages] .ap-field textarea{resize:vertical;min-height:82px}
+[data-safe-pages] input::placeholder,[data-safe-pages] textarea::placeholder{color:#8e809b;opacity:1}
+[data-safe-pages] .ap-amount-field{display:block;position:relative;background:#18111f;padding:21px 18px;border:1px solid #3c3044;border-radius:18px}
+[data-safe-pages] .ap-amount-field>span{display:block;font-size:12px;color:var(--ap-muted)}
+[data-safe-pages] .ap-amount-field input{width:100%;padding:12px 44px 0 0;background:transparent;border:0;color:var(--ap-text);font-size:40px;line-height:50px;font-weight:500;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+[data-safe-pages] .ap-amount-field small{position:absolute;right:19px;bottom:28px;color:var(--ap-muted);font-size:13px}
+[data-safe-pages] .ap-note{padding:10px 15px;font-size:12px;line-height:18px;color:var(--ap-muted)}
+[data-safe-pages] .ap-good{color:var(--ap-green)!important}
+[data-safe-pages] .ap-bad{color:var(--ap-red)!important}
+[data-safe-pages] .ap-gold{color:var(--ap-gold)!important}
+[data-safe-pages] .ap-muted{color:var(--ap-muted)!important}
+[data-safe-pages] .ap-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:15px;padding:45px 22px;min-height:190px;color:var(--ap-muted);font-size:14px;line-height:22px}
+[data-safe-pages] .ap-empty svg{width:46px;height:46px;color:#b29ac2;stroke-width:1.3}
+[data-safe-pages] .ap-empty p{max-width:250px}
+[data-safe-pages] .ap-table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+[data-safe-pages] .ap-table th{color:var(--ap-muted);font-size:11px;font-weight:400;text-align:right;padding:11px 9px;border-bottom:1px solid #392e41}
+[data-safe-pages] .ap-table td{padding:12px 9px;text-align:right;border-top:1px solid #322838}
+[data-safe-pages] .ap-table td:first-child,[data-safe-pages] .ap-table th:first-child{text-align:left}
+[data-safe-pages] .ap-table small{display:block;font-size:11px;color:var(--ap-muted)}
+[data-safe-pages] .ap-table tfoot{font-weight:500;background:#241c2c}
+[data-safe-pages] .ap-tag{display:inline-block;background:#302538;border-radius:6px;padding:3px 6px;color:var(--ap-muted);font-size:11px;margin:2px 4px 2px 0}
+[data-safe-pages] .ap-rp-home{display:grid!important;grid-template-rows:auto minmax(0,1fr) minmax(0,1fr);gap:12px}
+[data-safe-pages] .ap-rp-section{padding:10px;display:flex;flex-direction:column;gap:10px;min-height:0}
+[data-safe-pages] .ap-rp-income{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-height:0;flex:1}
+[data-safe-pages] .ap-rp-col{min-width:0;min-height:0;display:flex;flex-direction:column;gap:10px}
+[data-safe-pages] .ap-rp-tile{width:100%;border:0;border-radius:13px;padding:18px 13px;background:#261d2e;display:flex;flex:1;min-height:0;flex-direction:column;justify-content:center;gap:13px}
+[data-safe-pages] .ap-rp-tile .ap-name{font-size:19px;color:var(--ap-gold)}
+[data-safe-pages] .ap-rp-tile .ap-value{font-size:29px;line-height:36px}
+[data-safe-pages] .ap-rp-history{min-height:48px;height:48px;flex:none;justify-content:space-between}
+[data-safe-pages] .ap-month{display:flex;align-items:center;justify-content:space-between;height:48px;gap:8px;padding:0 6px;background:#1a1422;border-radius:14px;font-size:15px;font-weight:500;flex:none}
+[data-safe-pages] .ap-month button{width:40px;height:40px;border:0;background:transparent;color:var(--ap-gold);display:grid;place-items:center}
+[data-safe-pages] .ap-card [data-month-control]{border-bottom:1px solid #332a3c}
+[data-safe-pages] .ap-modal{width:100%;max-height:100%;overflow:auto;background:#201828;border:1px solid #4b3b57;border-radius:22px;padding:20px;box-shadow:0 20px 50px #0006;display:flex;flex-direction:column;gap:16px}
+[data-safe-pages] .ap-modal h2{font-size:19px;line-height:26px;font-weight:500}
+[data-safe-pages] .ap-modal .ap-buttons{margin-top:5px}
+[data-safe-pages] .ap-radio-row{display:flex;align-items:center;gap:10px;padding:13px;border-radius:12px;background:#2c2235}
+[data-safe-pages] .ap-radio-row input{accent-color:var(--ap-gold)}
+[data-safe-pages] .ap-hero-card{padding:20px}
+[data-safe-pages] .ap-hero-card .ap-buttons{margin-top:22px}
+[data-safe-pages] .ap-hero-card .ap-hero{margin-top:10px}
+[data-safe-pages] .ap-hero-card .ap-subtitle{margin-top:0}
+[data-safe-pages] .ap-heading h2{font:inherit}
+[data-safe-pages] span.ap-sub{display:block}
+[data-safe-pages] fieldset{margin:0;padding:0;border:0;min-width:0}
+[data-safe-pages] .ap-row .ap-button{width:auto;flex-shrink:0}
+[data-safe-pages] .ap-row .ap-value{max-width:60%}
+[data-safe-pages] label.ap-check{display:flex;justify-content:flex-start;letter-spacing:0;border:0;min-height:44px}
+[data-safe-pages] label.ap-check input{width:18px;height:18px;accent-color:var(--ap-gold)}
+[data-safe-pages] .ap-modal [data-modal-content]{display:flex;flex-direction:column;gap:14px}
+[data-safe-pages] .ap-page.ap-leaving{animation:ap-back-enter .18s ease-out}
+[data-safe-pages] .ap-footer:has([data-state-case="no-wallet-report"]:not([hidden])){flex-direction:column}
+[data-safe-pages] .ap-radio-row:has(input:checked){background:#423329;color:var(--ap-gold)}
+@keyframes ap-back-enter{from{transform:translateX(-12px)}to{transform:translateX(0)}}
+@container ap-device (max-width:370px){[data-safe-pages] .ap-scroll,[data-safe-pages] .ap-fill{padding:11px;gap:10px}[data-safe-pages] .ap-row{padding:13px;gap:8px}[data-safe-pages] .ap-name{font-size:13px}[data-safe-pages] .ap-value{font-size:18px}[data-safe-pages] .ap-four .ap-stat{padding:0 5px}[data-safe-pages] .ap-four .ap-stat>strong{font-size:16px}[data-safe-pages] .ap-stat{padding:0 8px}[data-safe-pages] .ap-stat>strong{font-size:21px}[data-safe-pages] .ap-title{font-size:16px}[data-safe-pages] .ap-brand{display:none}[data-safe-pages] .ap-rp-tile{padding:13px 10px}[data-safe-pages] .ap-rp-tile .ap-name{font-size:17px}[data-safe-pages] .ap-rp-tile .ap-value{font-size:25px}[data-safe-pages] .ap-rp-history{font-size:12px;padding-inline:10px;gap:5px}[data-safe-pages] .ap-context-home{gap:10px;padding-inline:14px}[data-safe-pages] .ap-context-home .ap-hero{font-size:28px}[data-safe-pages] .ap-table :is(td,th){padding-inline:6px}}
+@container ap-device (max-height:600px){[data-safe-pages] .ap-rp-tile{gap:7px;padding-block:12px}[data-safe-pages] .ap-rp-history{min-height:44px;height:44px}[data-safe-pages] .ap-stats{padding-block:13px}}
+@media(prefers-reduced-motion:reduce){[data-safe-pages] .ap-page{animation:none}}
+@keyframes ap-enter{from{transform:translateX(12px)}to{transform:translateX(0)}}
+[data-safe-pages] .ap-rp-panel{padding:10px;display:flex;flex-direction:column;min-height:0;gap:10px}
+[data-safe-pages] .ap-rp-tile-label{display:flex;align-items:center;justify-content:space-between;gap:7px;color:var(--ap-gold);font-size:19px;line-height:25px;font-weight:500;white-space:nowrap;letter-spacing:-.02em}
+[data-safe-pages] .ap-rp-tile-label svg{width:17px;height:17px}
+[data-safe-pages] .ap-rp-tile-value{font-size:29px;line-height:36px;font-weight:500;letter-spacing:-.04em;font-variant-numeric:tabular-nums;white-space:nowrap}
+[data-safe-pages] .ap-rp-tile-value strong{font:inherit}
+[data-safe-pages] .ap-rp-tile-value small{font-size:11px;line-height:16px;font-weight:400;letter-spacing:0;color:var(--ap-muted)}
+[data-safe-pages] .ap-rp-expense-tile{flex-direction:row;align-items:center;justify-content:space-between}
+[data-safe-pages] .ap-rp-expense-tile .ap-rp-tile-label{flex:1}
+[data-safe-pages] .ap-rp-expense-tile>svg{width:18px;height:18px;color:var(--ap-gold)}
+[data-safe-pages] .ap-rp-history{justify-content:flex-start}
+[data-safe-pages] .ap-rp-history svg:first-child{width:17px;height:17px;color:var(--ap-gold)}
+[data-safe-pages] .ap-rp-history svg:last-child{width:15px;height:15px;color:var(--ap-muted);margin-left:auto}
+[data-safe-pages] .ap-stat-link>span svg{width:12px;height:12px;color:var(--ap-gold);vertical-align:-2px}
+/* Checkbox choice is unrelated to the permanent CHECK navigation item. */
+[data-safe-pages] label.ap-check{display:inline-flex;justify-content:flex-start;align-items:center;gap:9px;min-height:44px;width:fit-content;padding:10px 13px;border:0;border-radius:11px;background:#2c2235;color:var(--ap-text);font-size:13px;font-weight:500;letter-spacing:normal}
+[data-safe-pages] label.ap-check input{width:17px;height:17px;accent-color:var(--ap-gold);margin:0}
+[data-safe-pages] .ap-rp-crypto{background:#17101e}
+[data-safe-pages] .ap-rp-crypto .ap-row{padding:10px 12px;min-height:45px;gap:8px}
+[data-safe-pages] .ap-rp-crypto .ap-name{font-size:12px;line-height:18px}
+[data-safe-pages] .ap-rp-crypto .ap-value{font-size:16px;line-height:22px}
+[data-safe-pages] .ap-rp-crypto .ap-sub{font-size:11px;line-height:17px}
+[data-safe-pages] .ap-rp-home [data-state-case="rp-related"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--ap-line);padding:4px 7px 7px;gap:4px}
+[data-safe-pages] .ap-rp-home [data-state-case="rp-related"] .ap-row{display:grid;grid-template-columns:minmax(0,1fr) 14px;grid-template-rows:auto auto;min-height:48px;padding:5px 7px;gap:0 4px;border:0;border-radius:9px;background:var(--ap-button)}
+[data-safe-pages] .ap-rp-home [data-state-case="rp-related"] .ap-row-main{grid-column:1;grid-row:1}
+[data-safe-pages] .ap-rp-home [data-state-case="rp-related"] .ap-value{grid-column:1;grid-row:2}
+[data-safe-pages] .ap-rp-home [data-state-case="rp-related"] .ap-row>svg{grid-column:2;grid-row:1/3}
+[data-safe-pages] .ap-rp-home [data-state-case="rp-related"] .ap-name{font-size:12px;line-height:17px}
+[data-safe-pages] .ap-rp-home [data-state-case="rp-related"] .ap-value{font-size:11px;line-height:16px}
+[data-safe-pages] .ap-rp-home [data-state-case="rp-related"] .ap-sub{display:none}
+[data-safe-pages] .ap-rp-home [data-state-case="rp-related"] svg{width:14px;height:14px}
+@container ap-device (max-width:370px){
+  [data-safe-pages] .ap-rp-panel{padding:8px;gap:8px}
+  [data-safe-pages] .ap-rp-income,[data-safe-pages] .ap-rp-col{gap:8px}
+  [data-safe-pages] .ap-rp-tile-label{font-size:16px;line-height:22px}
+  [data-safe-pages] .ap-rp-tile-value{font-size:24px;line-height:31px}
+  [data-safe-pages] .ap-rp-history{padding-inline:10px;gap:6px}
+  [data-safe-pages] .ap-rp-income .ap-rp-history svg:first-child{display:none}
+  [data-safe-pages] .ap-rp-home .ap-stat>strong{font-size:16px}
+  [data-safe-pages] .ap-rp-home .ap-stat{padding-inline:5px}
+}
+@container ap-device (max-height:600px){
+  [data-safe-pages] .ap-rp-home{gap:9px}
+  [data-safe-pages] .ap-rp-panel{gap:7px;padding:7px}
+  [data-safe-pages] .ap-rp-col,[data-safe-pages] .ap-rp-income{gap:7px}
+  [data-safe-pages] .ap-rp-tile{gap:6px;padding:10px 12px}
+  [data-safe-pages] .ap-rp-tile-label{font-size:17px;line-height:22px}
+  [data-safe-pages] .ap-rp-tile-value{font-size:25px;line-height:31px}
+  [data-safe-pages] .ap-rp-home:has([data-state-case="rp-related"]:not([hidden])) .ap-rp-tile{padding:5px 10px;gap:2px}
+  [data-safe-pages] .ap-rp-home:has([data-state-case="rp-related"]:not([hidden])) .ap-rp-history{min-height:40px;height:40px}
+}
+
+[data-safe-pages] [data-form="barracuda-shortfall"] fieldset {border:0;padding:0;margin:0;min-width:0;}
+[data-safe-pages] [data-form="barracuda-shortfall"] label.ap-row {padding:12px;gap:8px;}
+[data-safe-pages] [data-form="barracuda-shortfall"] input[type="radio"] {accent-color:var(--ap-gold);flex:none;}
+[data-safe-pages] [data-form="barracuda-shortfall"] .ap-value {font-size:17px;}
+[data-safe-pages] [data-form="barracuda-shortfall"] .ap-row-main {display:flex;flex-direction:column;}
+[data-safe-pages] [data-toggle="ap-barracuda-debt-history"].is-open>svg {transform:rotate(180deg);}
+[data-safe-pages] [data-barracuda-day-swipe]>.ap-row:first-child {gap:5px;padding:8px;position:relative;}
+[data-safe-pages] [data-barracuda-day-swipe] [data-action="barracuda-today"] {flex:1;min-width:0;min-height:48px;display:flex;justify-content:center;text-align:center;padding:8px 4px;}
+[data-safe-pages] [data-barracuda-day-swipe] [data-action="barracuda-today"] small {display:block;}
+[data-safe-pages] .ap-barracuda-date {position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;}
+[data-safe-pages] .ap-barracuda-date.is-visible {position:static;width:calc(100% - 24px);height:44px;opacity:1;pointer-events:auto;margin:0 12px 12px;background:#15101d;color:var(--ap-text);border:1px solid #44334e;border-radius:10px;padding:8px;}
+/* Дополнения к пакету: стопка карточек внутри одной ленты, цвета fbPaint (dn/ok),
+   полоса дня Барракуды — прежняя _dayNav (стрелки, день, календарь; жест и
+   перекраска dayBarPaint те же), только в одежде пакета: 48-px кнопки. */
+[data-safe-pages] .ap-stack{display:flex;flex-direction:column;gap:13px;min-width:0}
+[data-safe-pages] .ap-stack>*{flex-shrink:0}
+[data-safe-pages] :is(.ap-stat>strong,.ap-value,.ap-rp-tile-value strong).dn{color:var(--ap-red)}
+[data-safe-pages] :is(.ap-stat>strong,.ap-value,.ap-rp-tile-value strong).ok{color:var(--ap-green)}
+[data-safe-pages] .ap-row>svg.lucide{color:var(--ap-muted);transition:transform .18s}
+[data-safe-pages] .ap-row .ap-row-main>.ap-value{display:block;margin-top:4px;text-align:left}
+[data-safe-pages] .ap-amount-field input::-webkit-outer-spin-button,[data-safe-pages] .ap-amount-field input::-webkit-inner-spin-button{appearance:none}
+[data-safe-pages] .ap-check input{appearance:auto}
+#accOv.apg .ap-daynav{gap:5px;padding:8px}
+#accOv.apg .ap-daynav .exp-day-nav{display:flex;align-items:center;gap:5px;flex:1;min-width:0;height:auto;padding:0;margin:0;border:0;border-radius:0;background:none;box-shadow:none}
+#accOv.apg .ap-daynav .ds-arw,#accOv.apg .ap-daynav .cal-btn{width:48px;min-width:48px;height:48px;padding:0;margin:0;border:0;border-radius:13px;background:var(--ap-button);color:var(--ap-text);display:grid;place-items:center;flex:none;opacity:1}
+#accOv.apg .ap-daynav .ds-arw:disabled{opacity:.42}
+#accOv.apg .ap-daynav .ds-arw svg,#accOv.apg .ap-daynav .cal-btn svg{width:20px;height:20px;stroke-width:1.7}
+#accOv.apg .ap-daynav .ds-txt{flex:1;min-width:0;max-width:none;min-height:48px;margin:0;padding:6px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:13px;background:var(--ap-button);text-align:center;cursor:pointer}
+#accOv.apg .ap-daynav .ds-txt b{font-size:14px;font-weight:500;line-height:20px;color:var(--ap-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#accOv.apg .ap-daynav .ds-txt i{font-style:normal;font-size:11px;font-weight:400;line-height:16px;color:var(--ap-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#accOv.apg .ap-dayhost.back .ap-daynav .ds-txt b{color:var(--ap-gold)}
+#accOv.apg .ap-daynav .dn-home{display:none!important}
+[data-safe-pages] .ap-pills.ap-wrap{flex-wrap:wrap}
+[data-safe-pages] .ap-pills.ap-wrap>*{flex:0 0 auto}
+[data-safe-pages] .ap-row-main>.ap-chip{margin-bottom:4px}
+[data-safe-pages] .ap-row>div:last-child:not(.ap-row-main){text-align:right;flex-shrink:0}
 #ambar-rp-design{--rp-bg:#0d0a12;--rp-panel:#191420;--rp-raised:#231c2d;--rp-field:#100d16;--rp-line:#332b3e;--rp-text:#f2eff3;--rp-muted:#b1a6bd;--rp-gold:#ddbd7c;--rp-green:#a4c6b1;--rp-red:#e5a0a5;--rp-danger:#63323e;--rp-radius:20px;--rp-space:16px;min-width:0;min-height:0}
 #ambar-rp-design .rp-app,#ambar-rp-design .rp-app *{box-sizing:border-box}
 #ambar-rp-design .rp-app{color:var(--rp-text);font-family:Manrope,system-ui,sans-serif;font-size:14px;line-height:1.45;color-scheme:dark}
@@ -23255,6 +23478,17 @@ const LUC = {
   'notebook-pen':     '<path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>',
   'x':                '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   'circle':           '<circle cx="12" cy="12" r="10"/>',
+  // страницы «Сейфа» по пакету AMBAR-SAFE-ALL-PAGES (4 дек 2026)
+  'download':         '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+  'upload':           '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
+  'file-down':        '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>',
+  'refresh-cw':       '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  'scan-line':        '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/>',
+  'search':           '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+  'landmark':         '<path d="M10 18v-7"/><path d="M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
+  'calendar-clock':   '<path d="M16 14v2.2l1.6 1"/><path d="M16 2v4"/><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M3 10h5"/><path d="M8 2v4"/><circle cx="16" cy="16" r="6"/>',
+  'minus':            '<path d="M5 12h14"/>',
+  'receipt-text':     '<path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/>',
 };
 function luc(name, cls){
   return `<svg class="lucide lucide-${name}${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LUC[name] || ''}</svg>`;
@@ -25925,7 +26159,7 @@ function fbAddRow(book, day){
 // сколько крипты уже забрали наличными.
 function fbInSrc(btn){
   FB.inSrc = FB.inSrc === 'crypto' ? '' : 'crypto';
-  btn.classList.toggle('on', FB.inSrc === 'crypto');
+  if(btn.type === 'checkbox') btn.checked = FB.inSrc === 'crypto'; else btn.classList.toggle('on', FB.inSrc === 'crypto');
   const c = document.getElementById('fbCmt-in');
   if(c && FB.inSrc === 'crypto' && !c.value.trim()) c.value = 'Из крипты';
   if(c && FB.inSrc !== 'crypto' && c.value.trim() === 'Из крипты') c.value = '';
@@ -26067,13 +26301,32 @@ function fbCrHintHtml(day, amount, feeUsdt){
   return `${есть}<br>Наличные <b>${walAed(amount)}</b>: из свободной <b>${walAed(f)}</b>${
     r > 0 ? ` · с крипта-счёта РП <b>${walAed(r)}</b>` : ''} AED${ком}`;
 }
+// То же — строками карточки пакета (страница «РП+», 4 дек 2026): свободная
+// крипта, счёт РП, наличные с раскладкой, комиссия и наша половина.
+function apCrHintHtml(day, amount, feeUsdt){
+  const c = fbCr(day.slice(0, 7));
+  const row = (name, val, sub, cls) => `<div class="ap-row"><span class="ap-row-main"><span class="ap-name">${name}</span>${sub ? `<span class="ap-sub">${sub}</span>` : ''}</span><span class="ap-value${cls ? ' ' + cls : ''}">${val}</span></div>`;
+  const aed = v => `${walAed(v)} <small class="ap-unit">AED</small>`;
+  if(!c.ready) return '<p class="ap-pad ap-note" role="status">Кошелёк ещё не прочитан</p>';
+  const free = Math.max(0, +c.free || 0), rp = Math.max(0, +c.rp || 0), r2 = v => Math.round(v * 100) / 100;
+  let out = row('Свободная крипта', aed(free)) + row('На счёте РП', aed(rp));
+  if(!(amount > 0)) return out;
+  const fee = r2((+feeUsdt || 0) * (+c.rate || 3.5)), наша = r2(fee / 2), надо = r2(amount + наша);
+  if(надо > free + rp + 0.005) return out + `<p class="ap-pad ap-note ap-bad" role="status">Столько крипты нет — ${
+    наша ? `с комиссией нужно ${fmtUsdt(надо)}, есть` : 'можно вывести до'} ${fmtUsdt(r2(free + rp))} AED</p>`;
+  const f = Math.min(amount, free), r = r2(amount - f);
+  out += row('Наличные', aed(amount), `из свободной ${walAed(f)}${r > 0 ? ` · с крипта-счёта РП ${walAed(r)}` : ''} AED`);
+  if(наша) out += row('Комиссия', `${fmtUsdt(fee)} <small class="ap-unit">AED</small>`, `${fmtUsdt(+feeUsdt)} USDT`)
+               + row('Наша половина · РП− криптой', aed(наша), '', 'ap-bad');
+  return out;
+}
 function fbCrHint(){
   const el = document.getElementById('fbCrHint'); if(!el) return;
   const fee = document.getElementById('fbFee-in'), row = document.getElementById('fbFeeRow-in');
   el.hidden = FB.inSrc !== 'crypto';
   if(row) row.hidden = el.hidden;
   if(fee && el.hidden) fee.value = '';
-  if(!el.hidden) el.innerHTML = fbCrHintHtml(el.dataset.day || accDay(), fbAmt('fbAmt-in'), fbAmt('fbFee-in'));
+  if(!el.hidden) el.innerHTML = (el.classList.contains('ap-rp-crypto') ? apCrHintHtml : fbCrHintHtml)(el.dataset.day || accDay(), fbAmt('fbAmt-in'), fbAmt('fbFee-in'));
 }
 function fbAddToggle(book){
   const f = document.getElementById('fbAdd-' + book); if(!f) return;
@@ -26128,7 +26381,7 @@ async function fbEntryAdd(book, day){
         res.fee_ours ? ` · комиссия, наша половина ${fmtUsdt(res.fee_ours)}` : ''}`);
     ['fbAmt-' + book, 'fbCmt-' + book, 'fbWho-np', 'fbFrom-rp', 'fbTo-rp', 'fbFee-' + book].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
     if(book === 'rp'){ FB.shot = null; fbShotMark(); FB.line = ''; FB.lineSet = false; FB.dep = false; FB.depUse = false; }
-    if(book === 'in'){ FB.inSrc = ''; const sb = document.getElementById('fbSrc-in'); if(sb) sb.classList.remove('on'); fbCrHint(); }
+    if(book === 'in'){ FB.inSrc = ''; const sb = document.getElementById('fbSrc-in'); if(sb){ sb.classList.remove('on'); if(sb.type === 'checkbox') sb.checked = false; } fbCrHint(); }
     const f = document.getElementById('fbAdd-' + book); if(f && !f.classList.contains('fb-open')) f.hidden = true;
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
     if(res.book){ fbApply(res.book); fbPaint(); }
@@ -26940,7 +27193,7 @@ function fbDays(rows){
 async function fbMonthScreen(title){
   _setText('accTitle', title);
   FB.loanPage = false; FB.movePage = false; FB.depPage = false; FB.rpPage = false; FB.rpOut = false; FB.mvHist = false;
-  document.getElementById('accOv').classList.remove('rpo');   // экраны «РП», «Бюджет» и прочие — в прежней оболочке
+  document.getElementById('accOv').classList.remove('rpo', 'apg');   // экраны «Бюджет» и прочие — в прежней оболочке; страницы пакета ставят apg сами
   FB.month = FB.month || fbMonthNow();
   _setText('accSub', fbMonthT(FB.month));
   const m = FB.month;
@@ -26948,7 +27201,9 @@ async function fbMonthScreen(title){
     document.getElementById('accMid').innerHTML = '<div class="exp-empty">Загрузка…</div>';
     try{ await fbLoad(m); }
     catch(e){
-      document.getElementById('accMid').innerHTML = loadFail();
+      // «Попробовать ещё раз» открывает тот же раздел заново: книга месяца
+      // в памяти не осела, fbLoad пойдёт за ней ещё раз (пакет AMBAR-SAFE-ALL-PAGES, 4 дек 2026)
+      document.getElementById('accMid').innerHTML = loadFail(ACC_VIEW ? `accOpen('${ACC_VIEW}')` : '');
       return null;
     }
   } else if(fbStale(m)){
@@ -26992,7 +27247,7 @@ async function accFinSafe(id){
   FB.loanPage = false; FB.movePage = false; FB.depPage = false; FB.rpPage = false; FB.rpOut = false;
   FB.month = FB.month || fbMonthNow();
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
-  ov.classList.remove('rpo'); ov.classList.add('sfe');
+  ov.classList.remove('rpo', 'apg'); ov.classList.add('sfe');
   const fresh = !document.getElementById('ambar-safe');
   if(fresh){ mid.innerHTML = sfyShell(); sfyBind(); SFY.view = page; }
   sfyView(page, {scroll: !fresh});
@@ -27626,25 +27881,26 @@ function fbDdcParts(d, month){
 // к чему пришли. fact — сколько в сейфе по книге: считаем сами и сверяем.
 function fbDdcTable(p, from, fact, t, wait){
   const saldo = p.inSum - p.outSum, end = from + saldo;
-  const v = (x, sign) => `<b>${sign || (x < 0 ? '−' : '')}${fbFmt(Math.abs(x))}<u>AED</u></b>`;
-  const kids = (arr, cls, sign) => arr.map(r =>
-    `<div class="dds-r ${!r.v ? 'zero' : r.v < 0 ? 'out' : cls}"><span>${escS(r.name)}</span>${v(r.v, r.v > 0 ? sign : '')}</div>`
-    + (r.items || []).map(x => `<div class="dds-i"><span>${escS(x.name)}</span>${v(x.v, x.v > 0 ? sign : '')}</div>`).join('')).join('');
-  const long = x => x.length > 16 ? ' long' : '';
   // Считаем сами и сверяем с сейфом: разошлось — молчать нельзя.
   const diff = Math.round(end - (+fact || 0));
-  return `
-  <div class="sc dds-one">
-    <div class="dds-tot${long(t.from)}${from < 0 ? ' neg' : ''}"><span>${t.from}</span>${v(from)}</div>
-    <div class="sc-cap dds-cap ${p.inSum < 0 ? 'out' : 'in'}"><span>Приход</span>${v(p.inSum, p.inSum > 0 ? '+' : '')}</div>
-    ${kids(p.ins, 'in', '+')}
-    ${wait ? `<div class="dds-r wait"><span>${escS(wait.name)}<i>${escS(wait.sub)}</i></span>${v(wait.v)}</div>` : ''}
-    <div class="sc-cap dds-cap out"><span>Расход</span>${v(p.outSum, p.outSum ? '−' : '')}</div>
-    ${kids(p.outs, 'out', '−')}
-    <div class="dds-day ${saldo < 0 ? 'out' : saldo > 0 ? 'in' : ''}"><span>Баланс</span>${v(saldo, saldo > 0 ? '+' : '')}</div>
-    <div class="dds-tot end${long(t.to)}${end < 0 ? ' neg' : ''}"><span>${t.to}</span>${v(end)}</div>
-    ${diff ? `<div class="dds-r out"><span>Не сходится с сейфом</span>${v(diff)}</div>` : ''}
-  </div>`;
+  // Под движением — за что (владелец: «везде помимо самой суммы надо писать за
+  // что»): все статьи одной подписью через точку.
+  const desc = r => (r.items || []).filter(x => x.v).map(x => `${escS(x.name)} ${fbFmt(Math.abs(x.v))}`).join(' · ');
+  const rows = (arr, sign, cls) => arr.map(r => apRow(escS(r.name), Math.abs(r.v),
+    {sub: desc(r), sign: r.v > 0 ? sign : (r.v < 0 ? '−' : ''), cls: !r.v ? 'ap-muted' : r.v < 0 ? 'ap-bad' : cls})).join('');
+  const heading = (title, v, cls, sign) => `<div class="ap-heading"><h2>${title}</h2>${apAmt(Math.abs(v), {cls, sign})}</div>`;
+  const hero = (label, v) => `<div class="ap-pad"><p class="ap-sub">${label}</p><p class="ap-hero${v < 0 ? ' ap-bad' : ''}">${v < 0 ? '−' : ''}${fbFmt(Math.abs(v))} <small class="ap-unit">AED</small></p></div>`;
+  return `<section class="ap-card" aria-label="Движение денежных средств за месяц">
+    ${hero(t.from, from)}
+    ${heading('Приход', p.inSum, p.inSum < 0 ? 'ap-bad' : 'ap-good', p.inSum > 0 ? '+' : p.inSum < 0 ? '−' : '')}
+    ${rows(p.ins, '+', 'ap-good')}
+    ${wait ? apRow(escS(wait.name), wait.v, {sub: escS(wait.sub), subCls: 'ap-gold', cls: 'ap-muted'}) : ''}
+    ${heading('Расход', p.outSum, '', p.outSum ? '−' : '')}
+    ${rows(p.outs, '−', '')}
+    <div class="ap-row"><span class="ap-row-main ap-name">Баланс</span>${apAmt(Math.abs(saldo), {cls: saldo < 0 ? 'ap-bad' : saldo > 0 ? 'ap-good' : '', sign: saldo > 0 ? '+' : saldo < 0 ? '−' : ''})}</div>
+    ${hero(t.to, end)}
+    ${diff ? `<div class="ap-row ap-bad"><span class="ap-row-main ap-name">Не сходится с сейфом</span>${apAmt(diff)}</div>` : ''}
+  </section>`;
 }
 
 // ── ДДС месяц ─────────────────────────────────────────────────────────────
@@ -27657,19 +27913,10 @@ async function accFinDdcM(){
   const b = await fbMonthScreen('Отчёт ДДС'); if(!b) return;
   ACC_BACK = () => accOpen('finddc');
   const m = b.month || FB.month, now = m === fbMonthNow();
-  const стрелка = p => `<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
-    stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>`;
-  document.getElementById('accMid').innerHTML = `
-    <div class="exp-sum stk-bysum fb-daysum" id="finDdcMCard"><div class="exp-day dds-head">
-      <span class="exp-day-l"><span class="exp-day-t">Отчёт<i>ДДС месяц</i></span></span>
-      <span class="exp-day-nav">
-        <button class="ds-arw" onclick="fbMonthStep(-1)" aria-label="Месяц назад">${стрелка('M15 5l-7 7 7 7')}</button>
-        <span class="ds-txt"><b>${escS(MONTHS_RU[+m.slice(5, 7) - 1])}</b><i>${+m.slice(0, 4)}</i></span>
-        <button class="ds-arw" onclick="fbMonthStep(1)" aria-label="Месяц вперёд" ${now ? 'disabled' : ''}>${стрелка('M9 5l7 7-7 7')}</button>
-      </span></div></div>
-    ${fbDdcMonthHtml(b, now)}`;
-  document.getElementById('accFoot').innerHTML =
-    `<div class="qb-wrap"><button class="qb" onclick="accOpen('finddc')">Отчёт ДДС день</button></div>`;
+  // Вид по пакету AMBAR-SAFE-ALL-PAGES (4 дек 2026): месяц сверху, одна карточка
+  // движения, в подвале над таббаром — «Отчёт ДДС день».
+  apMount(`${apMonth(m)}${fbDdcMonthHtml(b, now)}`,
+    `<button type="button" class="ap-button" onclick="accOpen('finddc')">${luc('calendar-days')}<span>Отчёт ДДС день</span>${luc('chevron-right')}</button>`);
 }
 // Арифметика месяца — отдельно от разметки: её гоняет tools/fuzz_finance.py на
 // тысячах случайных месяцев и сверяет с сейфом сервера.
@@ -27703,7 +27950,7 @@ function fbDdcMonthHtml(b, now){
   return fbDdcTable(m.p, m.from, m.fact,
     {from: 'Перенесено с прошлого месяца', to: now ? 'Остаток на текущий момент' : 'Сейф конец месяца'},
     m.waitN ? {name: 'Выручка не подтверждена', v: m.waitV,
-               sub: `${m.waitN} ${pluralize(m.waitN, 'день', 'дня', 'дней')} — в сейф ещё не легла`} : null);
+               sub: `${m.waitN} ${pluralize(m.waitN, 'день', 'дня', 'дней')} · в сейф ещё не легла`} : null);
 }
 
 // ── РП+: сколько откладывали по дням ──────────────────────────────────────
@@ -27711,8 +27958,8 @@ function fbDdcMonthHtml(b, now){
 // все дни месяца листаются внутри него (владелец: «листать внутри карточки»).
 function fbRpInRows(b){
   const rows = (b.days || []).filter(d => !d.future && ((d.collected || 0) + (d.collected_cr || 0) + (d.extra_rp || 0) + (d.expenses_hands_sum || 0)) > 0).reverse();
-  if(!rows.length) return '<div class="fb-none">В этом месяце в РП ещё не откладывали</div>';
-  return rows.map(d => {
+  if(!rows.length) return apEmpty('calendar-days', 'В этом месяце в РП ещё не откладывали');
+  return `<section class="ap-card"><h2 class="ap-heading">По дням</h2>${rows.map(d => {
     // в фонд легло только подтверждённое: неподтверждённая раскладка дня — это
     // ещё предложение, и в «В сейфе» она не входит (как и в calc)
     // Крипта в РП+ (со 2 окт 2026) — тоже приход в фонд; крипта, переложенная
@@ -27726,10 +27973,9 @@ function fbRpInRows(b){
     if(d.ok && d.rp_back) parts.push(`возврат за Барракуду ${fbFmt(d.rp_back)}`);
     if(d.expenses_hands_sum) parts.push(`зарплата с рук водителя ${fbFmt(d.expenses_hands_sum)}`);
     if(d.extra_rp) parts.push(`приход ${fbFmt(d.extra_rp)}${d.cr_cash ? ` · из них перекладка ${fbFmt(d.cr_cash)}` : ''}`);
-    const sub = parts.join(' · ');
-    return `<div class="fb-e"><span class="fb-e-b"><b>${escS(fbDayT(d.day))}</b>${sub ? `<i>${sub}</i>` : ''}</span>
-      <b class="fb-e-v${sum ? '' : ' none'}">${fbFmt(sum)}<u>AED</u></b></div>`;
-  }).join('');
+    const ждёт = !d.ok && (d.collected || d.collected_cr);
+    return apRow(escS(fbDayT(d.day)), sum, {sub: parts.join(' · '), cls: sum && !ждёт ? 'ap-good' : 'ap-muted'});
+  }).join('')}</section>`;
 }
 
 // ── История расходов ──────────────────────────────────────────────────────
@@ -28766,27 +29012,80 @@ async function fbBudFill(from){
   }catch(e){ _toast('Не удалось заполнить'); }
 }
 
-// ── Экран «База» ──────────────────────────────────────────────────────────
+// ── Страницы «Сейфа» по пакету ChatGPT AMBAR-SAFE-ALL-PAGES (владелец, 4 дек 2026) ──
+// Одна оболочка на Барракуду, РП со всеми подстраницами, ЧП, отчёт ДДС за месяц
+// и экраны кошелька: #accOv.apg прячет рельсу и общий подвал, в середине раздела
+// стоит .ap-root[data-safe-pages] пакета — одна лента (#apScroll) и подвал формы
+// (#apFoot) прямо над таббаром. Подвал живёт ВНУТРИ страницы, а не в #accFoot:
+// barSync показывает таббар только при пустом #accFoot. Корень переживает смену
+// страницы (без повторного въезда), лента при перерисовке держит прокрутку.
+function apMount(html, foot, o){
+  o = o || {};
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
+  ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo');
+  ov.classList.add('apg');
+  mid.classList.remove('xs-fix', 'ap-host');
+  document.getElementById('accFoot').innerHTML = '';
+  let sc = document.getElementById('apScroll');
+  if(!sc){
+    mid.innerHTML = '<div class="ap-root" id="apRoot" data-safe-pages lang="ru"><div class="ap-page"><div class="ap-scroll" id="apScroll"></div><footer class="ap-footer" id="apFoot" hidden></footer></div></div>';
+    sc = document.getElementById('apScroll');
+  }
+  sc.className = o.fill ? `ap-fill ${o.fill}` : 'ap-scroll';
+  const top = o.keep ? sc.scrollTop : 0;
+  sc.innerHTML = html;
+  sc.scrollTop = top;
+  apFoot(foot || '');
+  barSync();
+}
+function apFoot(html){ const f = document.getElementById('apFoot'); if(!f) return; f.innerHTML = html || ''; f.hidden = !html; }
+// Кирпичи пакета: сумма с мелкой единицей, плитка статистики, переключатель
+// месяца (fbMonthStep — тот же, что везде в книге), пустое состояние.
+function apAmt(v, o){
+  o = o || {};
+  const num = v === null || v === undefined ? '—' : `${o.sign !== undefined ? o.sign : (v < 0 ? '−' : '')}${fbFmt(Math.abs(v))}`;
+  return `<span class="ap-value${o.cls ? ' ' + o.cls : ''}">${o.f ? `<span data-f="${o.f}">${num}</span>` : num} <small class="ap-unit">${o.unit || 'AED'}</small></span>`;
+}
+function apStat(label, v, unit, key, cls){
+  return `<div class="ap-stat"><span>${label}</span><strong${cls ? ` class="${cls}"` : ''}${key ? ` data-f="${key}"` : ''}>${fbFmtN(v)}</strong><small>${unit || 'AED'}</small></div>`;
+}
+function apMonth(month){
+  const fut = month >= fbMonthNow();
+  return `<div data-month-control><div class="ap-month">
+    <button type="button" onclick="fbMonthStep(-1)" aria-label="Предыдущий месяц">${luc('chevron-left')}</button>
+    <span>${escS(fbMonthT(month))}</span>
+    <button type="button" onclick="fbMonthStep(1)" aria-label="Следующий месяц"${fut ? ' disabled' : ''}>${luc('chevron-right')}</button>
+  </div></div>`;
+}
+function apEmpty(icon, text, card){ return `<section class="${card ? 'ap-card ' : ''}ap-empty">${icon ? luc(icon) : ''}<p>${text}</p></section>`; }
+function apRow(name, v, o){
+  o = o || {};
+  return `<div class="ap-row${o.row ? ' ' + o.row : ''}"><div class="ap-row-main"><p class="ap-name">${name}</p>${
+    o.sub ? `<p class="ap-sub${o.subCls ? ' ' + o.subCls : ''}">${o.sub}</p>` : ''}${o.sub2 ? `<p class="ap-sub">${o.sub2}</p>` : ''}</div>${apAmt(v, o)}</div>`;
+}
+
+// ── Экран «Барракуда» ───────────────────────────────────────────────────────
+// Страница по пакету: карточка дня (полоса дня — прежняя _dayNav с жестом и
+// календарём, под ней кнопка «Долг» — раскрывает историю долга ниже), таблица
+// дня одной карточкой (начало дня крупно → заявка → выделено → переводы →
+// оплата с правкой на месте → остаётся → долг после дня), пустые состояния.
 async function accFinB(){
   if(FB.stackFrom === 'finsafe') ACC_BACK = () => accOpen('finsafe');
   _setText('accTitle', 'Барракуда');
   _setText('accSub', accDayWord());
   FB.edit = null;
-  document.getElementById('accMid').innerHTML =
-    `<div class="exp-sum stk-bysum fb-daysum" id="finDayCard" data-day="общий">${fbBCardInner(null)}</div>
-     <div id="finDayBody"><div class="exp-empty">Загрузка…</div></div>`;
+  apMount(`<section class="ap-card ap-dayhost" id="finDayCard" data-day="общий" aria-label="День Барракуды">${fbBCardInner(null)}</section>
+     <div class="ap-stack" id="finDayBody"><section class="ap-card ap-empty"><p>Загрузка…</p></section></div>`);
   requestAnimationFrame(bindDayBars);
   await fbDayReload();
 }
 function fbBCardInner(d){
-  return `<div class="exp-day dds-head${DAY_OFFSET ? ' back' : ''}">
-      <span class="exp-day-l"><span class="exp-day-t">Барракуда<i>долг и деньги на неё</i></span></span>
-      ${_dayNav('finDay')}
-    </div>
-    <button class="fb-bdebt${d && d.debt_b > 0 ? ' dn' : ''}" onclick="fbBDebtToggle()">
-      <span>Долг${FB.bDebt ? ' · история' : ''}</span>
-      <b data-f="d.debt_b" data-fc="debt">${d ? fbFmt(d.debt_b) : '—'}<u>AED</u></b>
-      <em class="${FB.bDebt ? 'up' : ''}">${_SC_CHEV}</em></button>`;
+  return `<div class="ap-row ap-daynav">${_dayNav('finDay')}</div>
+    <button type="button" class="ap-row${FB.bDebt ? ' is-open' : ''}" data-toggle="ap-barracuda-debt-history" onclick="fbBDebtToggle()"
+      aria-expanded="${FB.bDebt ? 'true' : 'false'}" aria-controls="fbBDebtHist">
+      <span class="ap-row-main ap-name">Долг</span>
+      <span class="ap-value${d && d.debt_b > 0 ? ' ap-bad' : ''}"><span data-f="d.debt_b">${d ? fbFmt(d.debt_b) : '—'}</span> <small class="ap-unit">AED</small></span>
+      ${luc('chevron-down')}</button>`;
 }
 function fbBDebtToggle(){
   FB.bDebt = !FB.bDebt;
@@ -28822,70 +29121,72 @@ function fbBParts(d, b){
   return {from, aside, mvIn, mvOut, mvB, payB, payX, payR, pay, end, diff: Math.round(end - n(d.stack_b)), move: n(d.ordered) - pay, owed: n(d.rp_owed)};
 }
 function fbBBodyHtml(d){
-  if(!d) return '<div class="exp-empty">За этот день ничего нет</div>';
-  if(d.before) return '<div class="exp-empty">До учёта</div>';
+  if(!d) return apEmpty('calendar-days', 'За этот день ничего нет', true);
+  if(d.before) return apEmpty('calendar-clock', 'До учёта', true);
   const day = d.day, b = fbBook(day.slice(0, 7)) || {}, n = v => +v || 0;
   const paid = d.manual.pay !== null && d.manual.pay !== undefined;
   const sup = (d.supplies || []).find(x => x.kind === 'main');
   const {from, aside, mvIn, mvOut, payB, payX, payR, pay, end, diff, owed} = fbBParts(d, b);
-  const v = (x, sign) => `<b>${sign || (x < 0 ? '−' : '')}${fbFmt(Math.abs(x))}<u>AED</u></b>`;
-  const row = (cls, name, val, sign) => `<div class="dds-r ${cls}"><span>${name}</span>${v(val, sign)}</div>`;
-  const item = (name, val, sign) => `<div class="dds-i"><span>${escS(name)}</span>${v(val, sign)}</div>`;
-  // Оплата — та же строка, но с правкой: «Вписать», карандаш, поле.
+  const src = (name, val) => `<div class="ap-row"><span class="ap-row-main ap-sub">${name}</span>${apAmt(val, {sign: '−'})}</div>`;
+  // Оплата — строка чтения с кнопкой «Вписать» / «Исправить»; нажали — под ней
+  // поле и «Подтвердить» (FB.edit — тот же механизм правки, что в бюджете).
   const editing = FB.edit && FB.edit.kind === 'bpay' && FB.edit.id === day;
-  const payRow = editing
-    ? `<div class="fb-one fb-bpay dds-edit">${fbBRow('bpay', day, 'Заплатили Барракуде', paid ? d.pay : d.ordered, paid, '')}</div>`
-    : `<div class="dds-r ${pay ? 'out' : 'zero'}"><span>Заплатили Барракуде</span>
-        <button class="dds-pen" onclick="fbFillEdit('bpay','${day}')" aria-label="${paid ? 'Исправить' : 'Вписать'}">${
-          paid || pay ? _FB_PEN : 'Вписать'}</button>${v(pay, pay ? '−' : '')}</div>`
-      + (payX || payR ? item('Из стопки Барракуды', payB, '−') : '')
-      + (payX ? item('Сверх стопки — из ЧП', payX, '−') : '')
-      + (payR ? item('Сверх стопки — из РП', payR, '−') : '');
+  const было = paid ? d.pay : d.ordered;
+  const payRow = `<div class="ap-row">
+        <div class="ap-row-main"><p class="ap-name">Заплатили Барракуде</p>${apAmt(pay, {cls: 'ap-muted', sign: pay ? '−' : ''})}</div>
+        <button type="button" class="ap-button" onclick="${editing ? 'fbFillCancel()' : `fbFillEdit('bpay','${day}')`}"
+          aria-expanded="${editing ? 'true' : 'false'}" aria-controls="fbBPayEdit">${paid || pay ? 'Исправить' : 'Вписать'}</button>
+      </div>
+      ${editing ? `<div class="ap-form ap-pad" id="fbBPayEdit">
+        <label class="ap-field"><span>Заплатили Барракуде, AED</span><input type="text" inputmode="decimal" autocomplete="off" class="ap-gold" id="fbFillIn" placeholder="0"
+          value="${было ? fbFmt(было) : ''}" onkeydown="if(event.key==='Enter'){fbFillOk()}else if(event.key==='Escape'){fbFillCancel()}"></label>
+        <div class="ap-buttons"><button type="button" class="ap-button ap-primary" onclick="fbFillOk()">Подтвердить</button>
+          <button type="button" class="ap-button" onclick="fbFillCancel()" aria-label="Отменить ввод оплаты">${luc('x')}<span>Отмена</span></button></div>
+      </div>` : ''}
+      ${payX || payR ? `<div class="ap-pad">${src('Из стопки Барракуды', payB)}${payX ? src('Сверх стопки — из ЧП', payX) : ''}${payR ? src('Сверх стопки — из РП', payR) : ''}</div>` : ''}`;
   // Долг: заявка прибавляет, оплата убавляет.
   const move = n(d.ordered) - pay;
   const долг = move > 0 ? `долг вырос на ${fbFmt(move)}` : move < 0 ? `долг уменьшился на ${fbFmt(-move)}` : 'долг не изменился';
-  return `
-  <div class="sc dds-one">
-    <div class="dds-tot long${from < 0 ? ' neg' : ''}"><span>Сейф на Барракуду · начало дня</span>${v(from)}</div>
-    <button class="dds-r plain" onclick="fbBToSupply('${day}')"><span>Заявка Барракуде${sup ? '' : ' — заявки нет'}</span>${v(n(d.ordered))}<em class="fb-chev">${_SC_CHEV}</em></button>
-    ${d.pending && n(d.aside) ? `<div class="dds-r wait"><span>Выделено из выручки<i>день не подтверждён — в сейф ещё не легло</i></span>${v(n(d.aside))}</div>`
-                              : row(aside ? 'in' : 'zero', 'Выделено из выручки', aside, aside ? '+' : '')}
-    ${mvIn ? row('in', 'Переведено в стопку', mvIn, '+') : ''}${mvOut ? row('out', 'Переведено из стопки', mvOut, '−') : ''}
+  return `<section class="ap-card" aria-label="Движение стопки Барракуды за день">
+    <div class="ap-pad"><p class="ap-sub">Сейф на Барракуду · начало дня</p>
+      <p class="ap-hero${from < 0 ? ' ap-bad' : ''}">${from < 0 ? '−' : ''}${fbFmt(Math.abs(from))} <small class="ap-unit">AED</small></p></div>
+    <button type="button" class="ap-row" onclick="fbBToSupply('${day}')"><span class="ap-row-main"><span class="ap-name">Заявка Барракуде</span>${
+      sup ? '' : '<span class="ap-sub">Заявки нет</span>'}</span>${apAmt(n(d.ordered))}${luc('chevron-right')}</button>
+    ${d.pending && n(d.aside) ? apRow('Выделено из выручки', n(d.aside), {sub: 'День не подтверждён', subCls: 'ap-gold', cls: 'ap-muted'})
+                              : apRow('Выделено из выручки', aside, {sign: aside ? '+' : '', cls: aside ? 'ap-good' : 'ap-muted'})}
+    ${mvIn ? apRow('Переведено в стопку', mvIn, {sign: '+', cls: 'ap-good'}) : ''}${mvOut ? apRow('Переведено из стопки', mvOut, {sign: '−'}) : ''}
     ${payRow}
-    <div class="dds-tot end long${end < 0 ? ' neg' : ''}"><span>Остаётся в сейфе на Барракуду</span>${v(end)}</div>
-    ${diff ? row('out', 'Не сходится с сейфом', diff) : ''}
-    <div class="dds-r ${d.debt_b > 0 ? 'out' : ''}"><span>Долг после дня<i class="sub">${долг}</i></span>${v(n(d.debt_b))}</div>
-    ${owed > 0 ? `<div class="dds-r out"><span>Взято из РП — ещё не вернулось</span>${v(owed)}</div>` : ''}
-  </div>
-  ${FB.bDebt ? fbBDebtHtml(b) : ''}`;
+    <div class="ap-row"><span class="ap-row-main ap-name">Остаётся в сейфе<br>на Барракуду</span>${apAmt(end, {cls: end < 0 ? 'ap-bad' : 'ap-gold'})}</div>
+    ${diff ? `<div class="ap-row ap-bad"><span class="ap-row-main ap-name">Не сходится с сейфом</span>${apAmt(diff)}</div>` : ''}
+    ${apRow('Долг после дня', n(d.debt_b), {sub: долг, cls: d.debt_b > 0 ? 'ap-bad' : ''})}
+    ${owed > 0 ? `<div class="ap-row"><span class="ap-row-main ap-name">Взято из РП — ещё не вернулось</span>${apAmt(owed, {cls: 'ap-bad'})}</div>` : ''}
+  </section>
+  ${FB.bDebt ? `<div class="ap-stack" id="fbBDebtHist">${fbBDebtHtml(b)}</div>` : ''}`;
 }
 // История долга — по кнопке «Долг» сверху: как сложился за месяц и как
 // двигался по дням.
 function fbBDebtHtml(b){
   const bb = b.b || {}, месяц = b.month || FB.month || fbMonthNow(), сейчас = месяц === fbMonthNow();
-  return `
-  <div class="sc fb-gut">
-    ${fbCapT('Долг Барракуде', escS(fbMonthT(месяц)))}
-    ${fbRow('На начало месяца', 'b.debt_open', bb.debt_open, {mode: 'debt'})}
-    ${fbRow('Заказали за месяц', 'b.bought', bb.bought, {sign: '+'})}
-    ${fbRow('Оплатили за месяц', 'b.paid', bb.paid, {sign: '−'})}
-    ${fbRow(сейчас ? 'Должны сейчас' : 'Долг на конец месяца', 'b.debt_end', bb.debt_end, {sum: true, sign: '=', mode: 'debt'})}
-  </div>
-  <div class="sc fb-gut">
-    ${fbCapT('Как двигался долг', escS(fbMonthT(месяц)))}
+  const row = (name, v, cls, sign) => `<div class="ap-row"><span class="ap-row-main ap-name">${name}</span>${apAmt(v, {cls, sign})}</div>`;
+  return `<section class="ap-card">
+    <div class="ap-heading"><h2>Долг Барракуде</h2><span class="ap-sub">${escS(fbMonthT(месяц))}</span></div>
+    ${row('На начало месяца', bb.debt_open, bb.debt_open > 0 ? 'ap-bad' : '')}
+    ${row('Заказали за месяц', bb.bought, '', '+')}
+    ${row('Оплатили за месяц', bb.paid, 'ap-muted', '−')}
+    ${row(сейчас ? 'Должны сейчас' : 'Долг на конец месяца', bb.debt_end, bb.debt_end > 0 ? 'ap-bad' : '')}
+  </section>
+  <section class="ap-card">
+    <div class="ap-heading"><h2>Как двигался долг</h2><span class="ap-sub">${escS(fbMonthT(месяц))}</span></div>
     ${fbBDays(b)}
-  </div>`;
+  </section>`;
 }
 // Движение долга по дням месяца: что заказали, что оплатили и сколько стало
 // должны после этого дня. Дни без движения не показываем — долг в них тот же.
 function fbBDays(b){
   const rows = (b.days || []).filter(x => !x.future && (x.ordered || x.pay)).reverse();
-  if(!rows.length) return '<div class="fb-none">В этом месяце ни заказов, ни оплат</div>';
-  return rows.map(x => `<div class="fb-e">
-    <span class="fb-e-b"><b>${escS(fbDayT(x.day))}</b><i>${
-      [x.ordered ? 'заказали ' + fbFmt(x.ordered) : '', x.pay ? 'оплатили ' + fbFmt(x.pay) : ''].filter(Boolean).join(' · ')
-      }</i></span>
-    <b class="fb-e-v${x.debt_b > 0 ? ' dn' : ''}">${fbFmt(x.debt_b)}<u>AED</u></b></div>`).join('');
+  if(!rows.length) return '<div class="ap-pad ap-muted">В этом месяце ни заказов, ни оплат</div>';
+  return rows.map(x => apRow(escS(fbDayT(x.day)), x.debt_b, {cls: x.debt_b > 0 ? 'ap-bad' : '',
+    sub: [x.ordered ? 'заказали ' + fbFmt(x.ordered) : '', x.pay ? 'оплатили ' + fbFmt(x.pay) : ''].filter(Boolean).join(' · ')})).join('');
 }
 // Строка суммы в трёх состояниях: предложение (золотая сумма — нажать и
 // вписать свою — и «Подтвердить»), подтверждено (серое окошко и карандаш),
@@ -29089,57 +29390,50 @@ async function accFinRP(){
   const s = b.safe || {}, r = b.rp || {};
   FB.shot = null; FB.line = ''; FB.lineSet = false; FB.lpage = null; FB.rentGrp = null;
   FB.salPage = false; FB.hist = null; FB.sec = null; FB.rpPage = false; FB.rpOut = false; FB.loanPage = false; FB.movePage = false; FB.depPage = false;
-  // Две карточки одного размера делят остаток экрана: листается ВНУТРИ каждой,
-  // страница не прокручивается (владелец: «занимали всю страницу ровно»).
-  document.getElementById('accMid').innerHTML = `
-  <div class="fb-rppage">
-    <div class="sc fb-gut">
-      ${fbCap(b.month, true)}
-      <!-- Четыре числа одним рядом (владелец, 5 окт 2026: «сделай покомпактнее»):
-           приход и расход месяца, рядом счёт РП — наличные в сейфе и крипта на
-           кошельке (2 окт 2026). Единицы короткие, чтобы влезть вчетвером. -->
-      <div class="aud-g fb-rp4">
-        ${fbTile('РП+', 'safe.rp_in', s.rp_in)}
-        ${fbTile('РП−', 'safe.rp_out', s.rp_out)}
-        ${fbTile('Наличные', 'safe.rp', s.rp, {mode: 'neg', unit: 'в сейфе'})}
-        ${fbTile('Крипта', 'safe.rp_cr', s.rp_cr || 0, {unit: 'на кошельке', go: 'fbOpenWal(accFinRP)'})}
+  // Страница без прокрутки (пакет, 4 дек 2026): сверху месяц, четыре числа
+  // (приход, расход, наличные в сейфе, крипта на кошельке → кошелёк) и, когда
+  // есть что показать, четыре строки «связанного» компактной сеткой; ниже две
+  // карточки одной высоты: РП+ | Доп РП+ — у каждой половины своя «История»
+  // (владелец: «под левой половиной РП+ — своя История, под правой Доп РП+ —
+  // отдельная История»), и РП− со своей «Историей» (прежняя fbHistOpen).
+  const rel = (name, val, go, cls, sub) => `<button type="button" class="ap-row" onclick="${go}"><span class="ap-row-main"><span class="ap-name">${name}</span>${
+    sub ? `<span class="ap-sub">${sub}</span>` : ''}</span><span class="ap-value${cls ? ' ' + cls : ''}">${val}</span>${luc('chevron-right')}</button>`;
+  const related = [
+    // Фонд одалживал Барракуде (владелец, 3 окт 2026): сколько ещё не вернулось
+    (s.rp_b || s.rp_owed || s.open_rp_owed) ? rel('Барракуде из РП', s.rp_owed > 0 ? `Не вернулось ${fbFmt(s.rp_owed)}` : `Вернулось ${fbFmt(s.rp_back || 0)}`,
+                                                  'fbBLoanPage()', s.rp_owed > 0 ? 'ap-bad' : 'ap-good') : '',
+    // Депозиты (владелец, 4 окт 2026): внесены из РП, лежат у ренткара и вернутся через Доп. РП+
+    (s.dep || s.open_dep || s.dep_paid || s.dep_back || s.dep_lost) ? rel('Депозиты', s.dep > 0 ? `Не вернулись ${fbFmt(s.dep)}` : `Вернулись ${fbFmt(s.dep_back || 0)}`,
+                                                  'fbDepPage(accFinRP)', '') : '',
+    s.mv_rp_out ? rel('Переводы с РП', `${fbFmt(s.mv_rp_out)} AED`, 'fbMovePage(accFinRP)', '', 'за месяц') : '',
+    s.mv_rp_in ? rel('Переводы на РП', `${fbFmt(s.mv_rp_in)} AED`, 'fbMovePage(accFinRP)', '', 'за месяц') : ''].filter(Boolean);
+  const hist = (go, label) => `<button type="button" class="ap-button ap-rp-history" onclick="${go}" aria-label="${label}">${luc('history')}<span>История</span>${luc('chevron-right')}</button>`;
+  apMount(`<section class="ap-card">
+      ${apMonth(b.month)}
+      <div class="ap-stats ap-four ap-pad">
+        ${apStat('РП+', s.rp_in, 'AED', 'safe.rp_in')}
+        ${apStat('РП−', s.rp_out, 'AED', 'safe.rp_out')}
+        ${apStat('Наличные', s.rp, 'в сейфе', 'safe.rp', s.rp < 0 ? 'ap-bad' : '')}
+        <button type="button" class="ap-stat ap-stat-link" onclick="fbOpenWal(accFinRP)" aria-label="Крипта на кошельке"><span>Крипта ${luc('arrow-up-right')}</span><strong data-f="safe.rp_cr">${fbFmtN(s.rp_cr || 0)}</strong><small>на кошельке</small></button>
       </div>
-      <!-- Фонд одалживал Барракуде (владелец, 3 окт 2026): сколько ещё не
-           вернулось — и страница, как отдавали и как возвращается. -->
-      ${(s.rp_b || s.rp_owed || s.open_rp_owed) ? fbGo('Барракуде из РП', 'safe.rp_owed', s.rp_owed, 'fbBLoanPage()',
-          {unit: s.rp_owed > 0 ? 'не вернулось' : 'вернулось', mode: 'debt', cls: 'fb-rploan'}) : ''}
-      <!-- Депозиты (владелец, 4 окт 2026): внесены из РП, лежат у ренткара и
-           вернутся через Доп. РП+ — не расход, а наши деньги у другого. -->
-      ${(s.dep || s.open_dep || s.dep_paid || s.dep_back || s.dep_lost) ? fbGo('Депозиты', 'safe.dep', s.dep, 'fbDepPage(accFinRP)',
-          {unit: s.dep > 0 ? 'не вернулись' : 'вернулись', cls: 'fb-rploan'}) : ''}
-      ${s.mv_rp_out ? fbGo('Переводы с РП', 'safe.mv_rp_out', s.mv_rp_out, 'fbMovePage(accFinRP)', {unit: 'за месяц'}) : ''}
-      ${s.mv_rp_in ? fbGo('Переводы на РП', 'safe.mv_rp_in', s.mv_rp_in, 'fbMovePage(accFinRP)', {unit: 'за месяц'}) : ''}
-    </div>
-    <!-- Владелец, 5 окт 2026: «кнопку РП чуть больше, вниз — кнопку История;
-         РП− — кнопкой на отдельную страницу, где выбирают сам расход, и под
-         ней тоже История». Две карточки одной анатомии делят остаток экрана. -->
-    <!-- Владелец, 3 дек 2026: «там, где РП+, раздели на половину — левая часть
-         остаётся РП+, а правая доп РП+». Плашка та же, линией сверху донизу на
-         две кнопки: слева «РП+» — приход месяца, как и был, на страницу прихода;
-         справа «Доп РП+» — приход в фонд не из выручки за месяц (rp.extra, та же
-         строка, что в отчёте ДДС; он входит в «РП+») — на ту же страницу с
-         раскрытой формой «Доп. РП+». -->
-    <div class="sc fb-rpcard">
-      <div class="fb-rpbig fb-rpsplit" role="group" aria-label="РП+">
-        <button type="button" class="fb-rphalf" onclick="fbRpInPage()">
-          <span class="fb-rpcol"><span class="fb-hcap-t"><b>РП+</b></span><b class="fb-hcap-v" data-f="safe.rp_in">${fbFmt(s.rp_in)}<u>AED</u></b></span><em class="fb-chev">${_SC_CHEV}</em></button>
-        <button type="button" class="fb-rphalf" onclick="fbRpExtra()">
-          <span class="fb-rpcol"><span class="fb-hcap-t"><b>Доп РП+</b></span><b class="fb-hcap-v" data-f="rp.extra">${fbFmt(r.extra || 0)}<u>AED</u></b></span><em class="fb-chev">${_SC_CHEV}</em></button>
+      ${related.length ? `<div data-state-case="rp-related">${related.join('')}</div>` : ''}
+    </section>
+    <section class="ap-card ap-rp-panel" aria-label="РП+ и дополнительные поступления">
+      <div class="ap-rp-income">
+        <div class="ap-rp-col">
+          <button type="button" class="ap-rp-tile" onclick="fbRpInPage()"><span class="ap-rp-tile-label">РП+ ${luc('arrow-up-right')}</span><span class="ap-rp-tile-value"><strong data-f="safe.rp_in">${fbFmt(s.rp_in)}</strong> <small>AED</small></span></button>
+          ${hist('fbRpInHist()', 'История РП+')}
+        </div>
+        <div class="ap-rp-col">
+          <button type="button" class="ap-rp-tile" onclick="fbRpExtra()"><span class="ap-rp-tile-label">Доп РП+ ${luc('arrow-up-right')}</span><span class="ap-rp-tile-value"><strong data-f="rp.extra">${fbFmt(r.extra || 0)}</strong> <small>AED</small></span></button>
+          ${hist('fbRpExtraHist()', 'История Доп. РП+')}
+        </div>
       </div>
-      <button class="fb-rphist" onclick="fbRpInHist()"><span>История</span><em class="fb-chev">${_SC_CHEV}</em></button>
-    </div>
-    <div class="sc fb-rpcard">
-      <button class="fb-rpbig" onclick="fbRpOutPage()">
-        <span class="fb-hcap-t"><b>РП−</b></span>
-        <b class="fb-hcap-v">${fbFmt(s.rp_out)}<u>AED</u></b><em class="fb-chev">${_SC_CHEV}</em></button>
-      <button class="fb-rphist" onclick="fbHistOpen('')"><span>История</span><em class="fb-chev">${_SC_CHEV}</em></button>
-    </div>
-  </div>`;
+    </section>
+    <section class="ap-card ap-rp-panel ap-rp-col" aria-label="РП−">
+      <button type="button" class="ap-rp-tile ap-rp-expense-tile" onclick="fbRpOutPage()"><span class="ap-rp-tile-label">РП−</span><span class="ap-rp-tile-value"><strong data-f="safe.rp_out">${fbFmt(s.rp_out)}</strong> <small>AED</small></span>${luc('arrow-up-right')}</button>
+      ${hist("fbHistOpen('')", 'История РП−')}
+    </section>`, '', {fill: 'ap-rp-home'});
 }
 // ── «РП−» в новом виде (владелец, 2 дек 2026: «рп — оттуда переделывай
 // тоже»; пакет ChatGPT AMBAR-RP) ───────────────────────────────────────────
@@ -29175,7 +29469,7 @@ function rpoIco(name){
 function rpoMount(page, key, content, dock, dockCls){
   fbSelClose(true);                                  // открытая панель фильтра не переживает смену страницы
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
-  ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr');
+  ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'apg');
   ov.classList.add('rpo');
   mid.classList.remove('xs-fix', 'ap-host');
   if(!document.getElementById('ambar-rp-design')){
@@ -29464,15 +29758,13 @@ function fbBLoanPage(){
   const b = fbBook(FB.month); if(!b) return;
   FB.loanPage = true; FB.movePage = false; FB.depPage = false; FB.rpPage = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null;
   _setText('accTitle', 'Барракуде из РП'); _setText('accSub', fbMonthT(b.month));
-  const mid = document.getElementById('accMid');
-  mid.innerHTML = `<div class="fb-page in" id="fbPayBody">${fbBLoanHtml(b)}</div>`;
-  mid.scrollTop = 0;
+  apMount(fbBLoanHtml(b));
   ACC_BACK = accFinRP;
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
 function fbBLoanPaint(){
-  const b = fbBook(FB.month), body = document.getElementById('fbPayBody');
-  if(b && body) body.innerHTML = fbBLoanHtml(b);
+  const b = fbBook(FB.month);
+  if(b && document.getElementById('apScroll')) apMount(fbBLoanHtml(b), '', {keep: true});
 }
 // Время записи в книге приходит строкой базы (с пробелом и микросекундами) —
 // приводим к тому, что разбирает и Safari.
@@ -29486,19 +29778,19 @@ function fbBLoanHtml(b){
                                 sub: `РП+ сверх нормы ${fbFmt(d.norm)}`});
   });
   rows.reverse();
-  return `<div class="sc fb-gut">
-    ${fbCap(b.month, true)}
-    <div class="aud-g">
-      ${fbTile('Отдано', 'safe.rp_b', s.rp_b)}
-      ${fbTile('Вернулось', 'safe.rp_back', s.rp_back)}
-      ${fbTile('Не вернулось', 'safe.rp_owed', s.rp_owed, {mode: 'debt'})}
+  return `<section class="ap-card">
+    ${apMonth(b.month)}
+    <div class="ap-stats ap-pad">
+      ${apStat('Отдано', s.rp_b, 'AED', 'safe.rp_b')}
+      ${apStat('Вернулось', s.rp_back, 'AED', 'safe.rp_back', 'ap-good')}
+      ${apStat('Не вернулось', s.rp_owed, 'AED', 'safe.rp_owed', s.rp_owed > 0 ? 'ap-bad' : '')}
     </div>
-    ${s.open_rp_owed ? fbRow('Не вернулось с прошлого месяца', 'safe.open_rp_owed', s.open_rp_owed, {sub: true}) : ''}
-  </div>
-  <div class="sc">${fbCapT('По дням')}<div class="fb-one fb-loan">${rows.length ? rows.map(r => `<div class="fb-e">
-      <span class="fb-e-b"><b>${r.t}</b><i>${escS(fbDayT(r.day))}${r.at ? ', ' + fbAtT(r.at) : ''} · ${r.sub}<br>осталось вернуть ${fbFmt(r.left)}</i></span>
-      <b class="fb-e-v${r.v < 0 ? ' dn' : ' ok'}">${r.v < 0 ? '−' : '+'}${fbFmt(Math.abs(r.v))}<u>AED</u></b></div>`).join('')
-    : '<div class="fb-none">В этом месяце фонд Барракуде не одалживал</div>'}</div></div>`;
+    ${s.open_rp_owed ? `<div class="ap-row"><span class="ap-row-main"><span class="ap-name">Не вернулось с прошлого месяца</span></span>${apAmt(s.open_rp_owed, {cls: 'ap-bad'})}</div>` : ''}
+  </section>
+  ${rows.length ? `<section class="ap-card"><h2 class="ap-heading">По дням</h2>${rows.map(r => apRow(r.t, Math.abs(r.v),
+      {sub: `${escS(fbDayT(r.day))}${r.at ? ', ' + fbAtT(r.at) : ''} · ${r.sub}`, sub2: `Осталось вернуть ${fbFmt(r.left)}`,
+       cls: r.v < 0 ? '' : 'ap-good', sign: r.v < 0 ? '−' : '+'})).join('')}</section>`
+    : apEmpty('arrow-left-right', 'В этом месяце фонд Барракуде не одалживал')}`;
 }
 // ── «Депозиты»: что лежит у контрагентов и что вернулось ──────────────────
 // Владелец, 4 окт 2026: депозит ренткару — не расход, а наши деньги у другого:
@@ -29508,39 +29800,40 @@ function fbDepPage(back){
   const b = fbBook(FB.month); if(!b) return;
   FB.depPage = true; FB.loanPage = false; FB.movePage = false; FB.rpPage = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null;
   _setText('accTitle', 'Депозиты'); _setText('accSub', fbMonthT(b.month));
-  const mid = document.getElementById('accMid');
-  mid.innerHTML = `<div class="fb-page in" id="fbPayBody">${fbDepHtml(b)}</div>`;
-  mid.scrollTop = 0;
+  apMount(fbDepHtml(b));
   ACC_BACK = () => { FB.depPage = false; (back || accFinRP)(); };
 }
 function fbDepPaint(){
-  const b = fbBook(FB.month), body = document.getElementById('fbPayBody');
-  if(b && body) body.innerHTML = fbDepHtml(b);
+  const b = fbBook(FB.month);
+  if(b && document.getElementById('apScroll')) apMount(fbDepHtml(b), '', {keep: true});
 }
 function fbDepHtml(b){
   const s = b.safe || {}, list = b.deposits || [], open = list.filter(x => x.open), closed = list.filter(x => !x.open);
-  const row = x => `<div class="fb-e${x.open ? '' : ' fb-dep-off'}">
-      <span class="fb-e-b"><b>${escS(x.who || x.comment || x.line_name || 'Депозит')}</b>
-        <i>${[x.line_name && x.line_name !== (x.who || x.comment) ? escS(x.line_name) : '', escS(fbDayT(x.day)),
-              x.who && x.comment ? escS(x.comment) : '',
-              x.back ? 'вернули ' + fbFmt(x.back) + (x.last ? ' · ' + escS(fbDayT(x.last)) : '') : '',
-              x.used ? 'списано в оплату ' + fbFmt(x.used) : '',
-              x.lost ? 'удержали ' + fbFmt(x.lost) : ''].filter(Boolean).join(' · ')}</i></span>
-      <b class="fb-e-v${x.open ? '' : ' ok'}">${fbFmt(x.open ? x.left : x.amount)}<u>AED</u></b></div>`;
-  return `<div class="sc fb-gut">
-    ${fbCap(b.month, true)}
-    <div class="aud-g">
-      ${fbTile('Лежит', 'safe.dep', s.dep)}
-      ${fbTile('Вернулось', 'safe.dep_back', s.dep_back)}
-      ${fbTile('Удержано', 'safe.dep_lost', s.dep_lost, {mode: 'debt'})}
+  const row = x => {
+    const name = x.who || x.comment || x.line_name || 'Депозит';
+    const sub = [x.line_name && x.line_name !== (x.who || x.comment) ? escS(x.line_name) : '', escS(fbDayT(x.day))].filter(Boolean).join(' · ');
+    const sub2 = [x.who && x.comment ? escS(x.comment) : '',
+                  x.back ? 'вернули ' + fbFmt(x.back) + (x.last ? ' · ' + escS(fbDayT(x.last)) : '') : '',
+                  x.used ? 'списано в оплату ' + fbFmt(x.used) : '',
+                  x.lost ? 'удержали ' + fbFmt(x.lost) : ''].filter(Boolean).join(' · ');
+    return `<div class="ap-row"><div class="ap-row-main${x.open ? '' : ' ap-muted'}"><p class="ap-name">${escS(name)}</p><p class="ap-sub">${sub}</p>${
+      sub2 ? `<p class="ap-sub">${sub2}</p>` : ''}</div>${apAmt(x.open ? x.left : x.amount, {cls: x.open ? '' : 'ap-good'})}</div>`;
+  };
+  const line = (name, v) => `<div class="ap-row"><span class="ap-row-main"><span class="ap-name">${name}</span></span>${apAmt(v)}</div>`;
+  return `<section class="ap-card">
+    ${apMonth(b.month)}
+    <div class="ap-stats ap-pad">
+      ${apStat('Лежит', s.dep, 'AED', 'safe.dep')}
+      ${apStat('Вернулось', s.dep_back, 'AED', 'safe.dep_back', 'ap-good')}
+      ${apStat('Удержано', s.dep_lost, 'AED', 'safe.dep_lost', s.dep_lost > 0 ? 'ap-bad' : '')}
     </div>
-    ${s.open_dep ? fbRow('Лежало на начало месяца', 'safe.open_dep', s.open_dep, {sub: true}) : ''}
-    ${s.dep_paid ? fbRow('Внесено за месяц', 'safe.dep_paid', s.dep_paid, {sub: true}) : ''}
-    ${s.dep_used ? fbRow('Списано в оплату за месяц', 'safe.dep_used', s.dep_used, {sub: true}) : ''}
-  </div>
-  <div class="sc">${fbCapT('Лежит', open.length ? String(open.length) : '')}<div class="fb-one">${
-    open.length ? open.map(row).join('') : '<div class="fb-none">Открытых депозитов нет</div>'}</div></div>
-  ${closed.length ? `<div class="sc">${fbCapT('Закрыты')}<div class="fb-one">${closed.map(row).join('')}</div></div>` : ''}`;
+    ${line('Лежало на начало месяца', s.open_dep || 0)}
+    ${line('Внесено за месяц', s.dep_paid || 0)}
+    ${line('Списано в оплату за месяц', s.dep_used || 0)}
+  </section>
+  ${open.length ? `<section class="ap-card"><h2 class="ap-heading"><span>Лежит</span><span class="ap-muted">${open.length}</span></h2>${open.map(row).join('')}</section>`
+                : apEmpty('landmark', 'Открытых депозитов нет')}
+  ${closed.length ? `<section class="ap-card"><h2 class="ap-heading"><span>Закрыты</span><span class="ap-muted">${closed.length}</span></h2>${closed.map(row).join('')}</section>` : ''}`;
 }
 // ── «Перевод»: между счетами сейфа ────────────────────────────────────────
 // Владелец, 3 окт 2026: «не просто забрать из РП, а перевести со счёта РП на
@@ -29702,36 +29995,96 @@ async function fbMoveAdd(day){
 // та же страница, форма «Доп. РП+» сразу раскрыта и поле суммы в фокусе.
 function fbRpInPage(mode){
   const b = fbBook(FB.month); if(!b) return;
-  FB.rpPage = mode === 'hist' ? 'hist' : 'in'; FB.rpOut = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null;
+  FB.rpPage = mode === 'hist' ? 'hist' : mode === 'extra-hist' ? 'extra-hist' : 'in';
+  FB.rpOut = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null;
+  FB.rpOpen = mode === 'extra';                     // форма «Доп. РП+» раскрыта с правой половины плашки
   fbActSet('');
-  _setText('accTitle', FB.rpPage === 'hist' ? 'История РП+' : 'РП+'); _setText('accSub', fbMonthT(b.month));
-  const mid = document.getElementById('accMid');
-  mid.innerHTML = `<div class="fb-page in" id="fbPayBody">${fbRpInHtml(b)}</div>`;
-  mid.scrollTop = 0;
+  _setText('accTitle', FB.rpPage === 'hist' ? 'История РП+' : FB.rpPage === 'extra-hist' ? 'История Доп. РП+' : 'РП+');
+  _setText('accSub', fbMonthT(b.month));
+  apMount(fbRpInHtml(b));
+  apRpSync();
   ACC_BACK = accFinRP;
-  if(mode === 'extra') fbAddToggle('in');
+  if(mode === 'extra'){ const a = document.getElementById('fbAmt-in'); if(a) a.focus(); }
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
 function fbRpInHist(){ fbRpInPage('hist'); }
 function fbRpExtra(){ fbRpInPage('extra'); }
+// Своя история у правой половины плашки (владелец, 4 дек 2026): только
+// поступления в фонд не из выручки — из крипты, возвраты депозитов, вписанное.
+function fbRpExtraHist(){ fbRpInPage('extra-hist'); }
 function fbRpInPaint(){
-  const b = fbBook(FB.month), body = document.getElementById('fbPayBody');
-  if(b && body) body.innerHTML = fbRpInHtml(b);
+  const b = fbBook(FB.month); if(!b || !document.getElementById('apScroll')) return;
+  const f = document.getElementById('fbAdd-in'); if(f) FB.rpOpen = !f.hidden;   // после записи форма уже закрыта
+  apMount(fbRpInHtml(b), '', {keep: true});
+  apRpSync();
+}
+// Строка «Доп. РП+» раскрывает форму на месте (плюс → минус), подвал
+// «Записать» показывается только с раскрытой формой.
+function apRpToggle(){
+  const f = document.getElementById('fbAdd-in'); if(!f) return;
+  fbAddToggle('in');
+  FB.rpOpen = !f.hidden;
+  apRpSync();
+}
+function apRpSync(){
+  const f = document.getElementById('fbAdd-in'); if(!f){ apFoot(''); return; }
+  const open = !f.hidden, tg = f.previousElementSibling, ic = tg && tg.querySelector('svg');
+  if(ic) ic.outerHTML = luc(open ? 'minus' : 'plus');
+  apFoot(open ? `<button type="button" class="ap-button ap-primary" onclick="fbEntryAdd('in','${f.dataset.day}')">Записать</button>` : '');
+}
+// Форма «Доп. РП+» по пакету: чекбокс «Из крипты», карточка крипты строками
+// (apCrHintHtml), крупная сумма, «Откуда», комиссия в USDT (только из крипты).
+// Те же id, что и раньше: fbInSrc / fbCrHint / fbEntryAdd('in') их знают.
+function apRpExtraForm(day){
+  const cr = FB.inSrc === 'crypto';
+  return `<div class="ap-form">
+    <label class="ap-chip ap-check"><input type="checkbox" id="fbSrc-in"${cr ? ' checked' : ''} onchange="fbInSrc(this)"><span>Из крипты</span></label>
+    <div class="ap-card ap-rp-crypto" id="fbCrHint" data-day="${day}"${cr ? '' : ' hidden'}>${apCrHintHtml(day, 0, 0)}</div>
+    <label class="ap-amount-field"><span>Сумма</span><span class="ap-amount-input"><input id="fbAmt-in" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Сумма в AED"
+      oninput="fbCrHint()" onkeydown="if(event.key==='Enter'){document.getElementById('fbCmt-in').focus()}"><small>AED</small></span></label>
+    <label class="ap-field"><span>Откуда</span><input id="fbCmt-in" autocomplete="off" maxlength="120" placeholder="Откуда"
+      onkeydown="if(event.key==='Enter'){fbEntryAdd('in','${day}')}"></label>
+    <label class="ap-field" id="fbFeeRow-in"${cr ? '' : ' hidden'}><span>Комиссия, USDT</span><input id="fbFee-in" inputmode="decimal" autocomplete="off" placeholder="0,00" oninput="fbCrHint()"></label>
+  </div>`;
 }
 function fbRpInHtml(b){
   const s = b.safe || {};
   const n = (b.days || []).filter(d => !d.future && ((d.ok ? (d.collected || 0) + (d.collected_cr || 0) : 0) + (d.extra_rp || 0)) > 0).length;
-  if(FB.rpPage === 'hist') return `<div class="sc fb-gut">${fbCap(b.month, true)}</div>
-  <div class="sc">${fbCapT('По дням')}<div class="fb-one">${fbRpInRows(b)}</div></div>`;
-  return `<div class="sc fb-gut">
-    ${fbCap(b.month, true)}
-    <div class="aud-g">
-      ${fbTile('Отложено', 'safe.rp_in', s.rp_in)}
-      ${fbTile('Дней', 'rpin.n', n, {unit: pluralize(n, 'день', 'дня', 'дней')})}
-      ${fbTile('В среднем', 'rpin.avg', n ? Math.round((s.rp_in || 0) / n) : 0, {unit: 'в день'})}
+  if(FB.rpPage === 'hist') return `${apMonth(b.month)}${fbRpInRows(b)}`;
+  if(FB.rpPage === 'extra-hist') return `${apMonth(b.month)}${fbRpExtraRows(b)}`;
+  const open = !!FB.rpOpen, day = b.today <= b.last ? b.today : b.last;
+  return `<section class="ap-card">
+    ${apMonth(b.month)}
+    <div class="ap-stats ap-pad">
+      ${apStat('Отложено', s.rp_in, 'AED', 'safe.rp_in')}
+      ${apStat('Дней', n, pluralize(n, 'день', 'дня', 'дней'))}
+      ${apStat('В среднем', n ? Math.round((s.rp_in || 0) / n) : 0, 'в день')}
     </div>
-  </div>
-  <div class="sc">${fbAddRow('in', b.today <= b.last ? b.today : b.last)}</div>`;
+  </section>
+  <section class="ap-card">
+    <button type="button" class="ap-row" onclick="apRpToggle()" aria-expanded="${open ? 'true' : 'false'}" aria-controls="fbAdd-in"><span class="ap-row-main"><span class="ap-name">Доп. РП+</span></span>${luc(open ? 'minus' : 'plus')}</button>
+    <div id="fbAdd-in" class="ap-pad" data-day="${day}"${open ? '' : ' hidden'}>${apRpExtraForm(day)}</div>
+  </section>
+  <button type="button" class="ap-button" onclick="fbRpInHist()">${luc('history')}<span>История РП+</span>${luc('chevron-right')}</button>`;
+}
+// «История Доп. РП+»: каждая запись прихода не из выручки — откуда, когда, кто.
+function fbRpExtraRows(b){
+  const rows = [];
+  (b.days || []).filter(d => !d.future).forEach(d => {
+    (d.ins || []).forEach(e => {
+      const c = e.comment || '';
+      rows.push({amount: +e.amount || 0,
+        name: e.src === 'crypto' ? 'Из крипты' : e.src === 'deposit' ? 'Возврат депозита' : escS(c || 'Приход в фонд'),
+        subs: [escS(fbDayT(d.day)) + (e.at ? ', ' + fbAtT(e.at) : ''),
+               e.src && c && !(e.src === 'crypto' && c === 'Из крипты') && !(e.src === 'deposit' && /депозит/i.test(c)) ? escS(c) : '',
+               e.who ? escS(e.who) : '', e.by ? 'записал ' + escS(e.by) : ''].filter(Boolean)});
+    });
+    if(+d.extra_manual) rows.push({amount: +d.extra_manual, name: 'Вписан руками', subs: [escS(fbDayT(d.day))]});
+  });
+  rows.reverse();
+  if(!rows.length) return apEmpty('receipt-text', 'Дополнительных поступлений в этом месяце нет');
+  return `<section class="ap-card"><h2 class="ap-heading">Дополнительные поступления</h2>${rows.map(r =>
+    `<div class="ap-row"><div class="ap-row-main"><p class="ap-name">${r.name}</p>${r.subs.map(x => `<p class="ap-sub">${x}</p>`).join('')}</div>${apAmt(r.amount, {cls: 'ap-good', sign: '+'})}</div>`).join('')}</section>`;
 }
 // ── «Аренда офисов»: страница оплаты ──────────────────────────────────────
 // Та же страница, что в бюджете (план/факт/осталось, «Офис» и «Билдинги» со
@@ -32196,29 +32549,23 @@ async function accFinNP(){
   if(FB.stackFrom === 'finsafe') ACC_BACK = () => accOpen('finsafe');
   const b = await fbMonthScreen('ЧП'); if(!b) return;
   // Владелец, 3 окт 2026: «как банковская система: две опции и по механике так
-  // же». Счёт с остатком чистой прибыли, под ним две плитки — «Перевести» и
+  // же». Счёт с остатком чистой прибыли, под ним две кнопки — «Перевести» и
   // «Забрать», каждая открывает свой экран с крупным полем суммы и кнопкой
-  // внизу; ниже — выписка операций по дням.
+  // внизу; ниже — выписка операций. Вид — по пакету AMBAR-SAFE-ALL-PAGES.
   FB.npAct = null;
-  document.getElementById('accFoot').innerHTML = '';
-  document.getElementById('accMid').innerHTML = fbNpHtml(b);
+  apMount(fbNpHtml(b));
 }
 function fbNpHtml(b){
   const s = b.safe || {}, rows = fbNpRows(b);
-  return `
-  <div class="sc fb-gut fb-npcard">
-    ${fbCap(b.month, true)}
-    <div class="fb-npbal">
-      <span class="fb-npbal-i">${IC('coins', 27)}</span>
-      <span class="fb-npbal-t"><span>Доступно сейчас</span>
-        <span class="fb-npbal-v"><b data-f="safe.np" data-fc="neg"${s.np < 0 ? ' class="dn"' : ''}>${fbFmt(s.np)}</b><u>AED</u></span></span>
-    </div>
-    <div class="fb-npacts">
-      <button class="fb-npact gold" onclick="fbNpAct('mv')">${IC('arrowur', 20)}<b>Перевести</b></button>
-      <button class="fb-npact" onclick="fbNpAct('take')">${IC('download', 20)}<b>Забрать</b></button>
-    </div>
-  </div>
-  <div class="sc">${fbCapT('Операции', rows.length ? `${rows.length} ${pluralize(rows.length, 'запись', 'записи', 'записей')}` : '')}<div class="fb-one" id="fbList-npm">${fbNpList(b)}</div></div>`;
+  return `${apMonth(b.month)}
+  <section class="ap-card ap-hero-card"><p class="ap-subtitle">Доступно сейчас</p>
+    <p class="ap-hero${s.np < 0 ? ' ap-bad' : ''}"><span data-f="safe.np">${fbFmt(s.np)}</span> <small class="ap-unit">AED</small></p>
+    <div class="ap-buttons">
+      <button type="button" class="ap-button ap-primary" onclick="fbNpAct('mv')">${luc('arrow-up-right')}Перевести</button>
+      <button type="button" class="ap-button" onclick="fbNpAct('take')">${luc('download')}Забрать</button>
+    </div></section>
+  <section class="ap-card"><h2 class="ap-heading">Операции <small>${rows.length ? `${rows.length} ${pluralize(rows.length, 'запись', 'записи', 'записей')}` : ''}</small></h2>
+    <div id="fbList-npm">${fbNpList(b)}</div></section>`;
 }
 // Операции месяца по ЧП: забрали (выплаты из прибыли) и переводы с ЧП и на ЧП
 function fbNpRows(b){
@@ -32233,30 +32580,23 @@ function fbNpRows(b){
   rows.sort((x, y) => (y.day + String(y.at)).localeCompare(x.day + String(x.at)));
   return rows;
 }
-// Выписка, как в банке: по дням, у каждой операции время, за что и сумма со знаком
+// Выписка, как в банке: у каждой операции день и время, за что и сумма со знаком;
+// крестик справа убирает запись (fbEntryDel спрашивает).
 function fbNpList(b){
   const rows = fbNpRows(b);
-  if(!rows.length) return '<div class="fb-none">Операций в этом месяце нет</div>';
-  let out = '', last = '';
-  rows.forEach(e => {
-    if(e.day !== last){ out += `<div class="fb-npday">${escS(fbDayT(e.day))}</div>`; last = e.day; }
-    out += `<div class="fb-e">
-      <span class="fb-e-b"><b>${e.t}</b><i>${e.at ? fbAtT(e.at) : ''}${e.comment ? (e.at ? ' · ' : '') + escS(e.comment) : ''}${e.by ? ' · записал ' + escS(e.by) : ''}</i></span>
-      <b class="fb-e-v${e.v < 0 ? '' : ' ok'}">${e.v < 0 ? '−' : '+'}${fbFmt(Math.abs(e.v))}<u>AED</u></b>
-      <button class="fb-e-x" onclick="fbEntryDel('${escS(e.id)}')" aria-label="Убрать">${IC('xmark', 15)}</button>
-    </div>`;
-  });
-  return out;
+  if(!rows.length) return `<div class="ap-empty">${luc('receipt-text')}<p>Операций в этом месяце нет</p></div>`;
+  return rows.map(e => `<div class="ap-row"><div class="ap-row-main"><p class="ap-name">${e.t}</p><p class="ap-sub">${
+      [escS(fbDayT(e.day)) + (e.at ? ', ' + fbAtT(e.at) : ''), e.comment ? escS(e.comment) : '', e.by ? 'записал ' + escS(e.by) : ''].filter(Boolean).join(' · ')}</p></div>${
+      apAmt(Math.abs(e.v), {sign: e.v < 0 ? '−' : '+', cls: e.v < 0 ? '' : 'ap-good'})}
+      <button type="button" class="ap-iconbutton" onclick="fbEntryDel('${escS(e.id)}')" aria-label="Убрать запись">${luc('x')}</button></div>`).join('');
 }
-// ── Экран действия: сумма крупно, детали, кнопка внизу ───────────────────
+// ── Экран действия: сумма крупно, детали, кнопка в подвале над таббаром ────
 function fbNpAct(kind){
   const b = fbBook(FB.month); if(!b) return;
   FB.npAct = {kind, to: 'rp'};
   _setText('accTitle', kind === 'mv' ? 'Перевести из ЧП' : 'Забрать из ЧП');
   _setText('accSub', `ЧП · ${fbFmt((b.safe || {}).np)} AED`);
-  const mid = document.getElementById('accMid');
-  mid.innerHTML = `<div class="fb-page in" id="fbPayBody">${fbNpActHtml(b)}</div>`;
-  mid.scrollTop = 0;
+  apMount(fbNpActHtml(b));
   ACC_BACK = accFinNP;
   fbNpActFoot();
   setTimeout(() => { const a = document.getElementById('fbNpAmt'); if(a) a.focus(); }, 60);
@@ -32264,33 +32604,32 @@ function fbNpAct(kind){
 }
 function fbNpActHtml(b){
   const a = FB.npAct;
-  return `<div class="sc fb-npamt">
-      <label class="fb-amtbig"><input id="fbNpAmt" inputmode="decimal" placeholder="0" autocomplete="off" oninput="fbNpActFoot()"
-        onkeydown="if(event.key==='Enter'){this.blur()}"><u>AED</u></label>
-    </div>
-    <div class="sc fb-mvcard">
-      ${a.kind === 'mv'
-        ? `<div class="fb-mvrow"><span>Куда</span><div class="fb-mvchips">${['rp', 'b'].map(k =>
-             `<button class="fb-mvc${a.to === k ? ' on' : ''}" data-k="${k}" onclick="fbNpActTo('${k}')">${FB_MV_T[k]}</button>`).join('')}</div></div>
-           <div class="fb-mvform np"><input class="fb-mvin cmt wide" placeholder="Комментарий" id="fbNpCmt" maxlength="120" autocomplete="off"></div>`
-        : `<div class="fb-mvform np">
-             <input class="fb-mvin cmt wide" placeholder="Кому" id="fbNpWho" maxlength="60" autocomplete="off">
-             <input class="fb-mvin cmt wide" placeholder="За что" id="fbNpCmt" maxlength="120" autocomplete="off"></div>`}
-    </div>`;
+  const amt = (label, aria) => `<label class="ap-amount-field"><span>${label}</span><input id="fbNpAmt" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="${aria}"
+      oninput="fbNpActFoot()" onkeydown="if(event.key==='Enter'){this.blur()}"><small>AED</small></label>`;
+  if(a.kind === 'mv') return `<div class="ap-form">${amt('Сумма перевода', 'Сумма перевода, AED')}
+    <section class="ap-card ap-pad ap-form"><span class="ap-subtitle">Куда</span>
+      <div class="ap-buttons">${['rp', 'b'].map(k => `<label class="ap-radio-row"><input type="radio" name="fbNpTo" value="${k}"${a.to === k ? ' checked' : ''} onchange="fbNpActTo('${k}')">${FB_MV_T[k]}</label>`).join('')}</div>
+      <label class="ap-field"><span>Комментарий</span><textarea id="fbNpCmt" placeholder="Комментарий" rows="2" maxlength="120"></textarea></label>
+    </section></div>`;
+  return `<div class="ap-form">${amt('Сумма', 'Сумма, AED')}
+    <section class="ap-card ap-pad ap-form">
+      <label class="ap-field"><span>Кому</span><input id="fbNpWho" placeholder="Имя" autocomplete="off" maxlength="60"></label>
+      <label class="ap-field"><span>За что</span><textarea id="fbNpCmt" placeholder="За что" rows="2" maxlength="120"></textarea></label>
+    </section></div>`;
 }
 function fbNpActTo(k){
   if(!FB.npAct) return;
   FB.npAct.to = k;
-  document.querySelectorAll('#fbPayBody .fb-mvchips .fb-mvc').forEach(el => el.classList.toggle('on', el.dataset.k === k));
+  document.querySelectorAll('#apScroll input[name="fbNpTo"]').forEach(el => { el.checked = el.value === k; });
   fbNpActFoot();
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
-// Кнопка внизу живёт суммой: пока её нет — тусклая
+// Кнопка в подвале живёт суммой: пока её нет — заперта
 function fbNpActFoot(){
   const a = FB.npAct; if(!a) return;
   const v = fbAmt('fbNpAmt'), ok = v > 0;
   const t = a.kind === 'mv' ? `Перевести${ok ? ' ' + fbFmt(v) + ' AED' : ''} в ${FB_MV_T[a.to]}` : `Забрать${ok ? ' ' + fbFmt(v) + ' AED' : ''}`;
-  document.getElementById('accFoot').innerHTML = `<div class="qb-wrap"><button class="qb" onclick="fbNpActGo()"${ok ? '' : ' disabled'}>${t}</button></div>`;
+  apFoot(`<button type="button" class="ap-button ap-primary" onclick="fbNpActGo()"${ok ? '' : ' disabled'}>${t}</button>`);
 }
 async function fbNpActGo(){
   const a = FB.npAct, b = fbBook(FB.month); if(!a || !b) return;
@@ -32460,7 +32799,7 @@ async function accLoadSummaries(){
 
 function accOpen(id){
   if(id === 'stock'){ openStock(); return; }          // у склада уже свой экран
-  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа» и зарплат
+  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo', 'apg'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа» и зарплат
   _setRail('accRail', '');
   document.getElementById('accOv').classList.add('show');
   ACC_VIEW = id;
@@ -37139,11 +37478,20 @@ function fmtUsdt(n){
 // Сколько строк ленты показано сейчас. История длиной в сотни переводов
 // рисуется не целиком: до нижних строк доходят редко, а разметку под них
 // телефон собирает всегда.
+// Кирпичи пакета AMBAR-SAFE-ALL-PAGES для экранов кошелька (4 дек 2026): строка
+// «подпись — значение», сумма в AED (walAed: до сотни — с копейками) и в USDT.
+function wapRow(name, val, sub, muted){
+  return `<div class="ap-row">${sub ? `<div class="ap-row-main"><span class="ap-name">${name}</span><p class="ap-sub">${sub}</p></div>`
+                                  : `<span class="ap-row-main${muted ? ' ap-sub' : ''}">${name}</span>`}${val}</div>`;
+}
+function wapA(v, cls, sign){ return `<strong class="ap-value${cls ? ' ' + cls : ''}">${sign || ''}${walAed(v)} <small class="ap-unit">AED</small></strong>`; }
+function wapU(v, cls){ return `<strong class="ap-value${cls ? ' ' + cls : ''}">${fmtUsdt(v)} <small class="ap-unit">USDT</small></strong>`; }
 let WAL_N = 60;
+let WAL_KEEP = false;        // перерисовка без прыжка ленты наверх («Показать ещё», обновление)
 
 function walMore(){
   WAL_N += 200;
-  walBody(ACC_WAL);
+  WAL_KEEP = true; walBody(ACC_WAL); WAL_KEEP = false;
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
 
@@ -37162,15 +37510,13 @@ async function accWallet(){
   ACC_BACK = null;
   WAL_N = 60; WAL_CHAIN = false;
   _setRail('accRail', '');
-  document.getElementById('accOv').classList.remove('rpo');   // назад из «РП−» (walExpense) — кошелёк в прежней оболочке
   _setText('accTitle', 'Кошелёк');
   _setText('accSub', 'загрузка…');
-  document.getElementById('accFoot').innerHTML = '';
   if(ACC_WAL) walBody(ACC_WAL);
+  else apMount('<section class="ap-card ap-empty"><p>Загрузка…</p></section>');
   try{ ACC_WAL = await ownerApi.ownerFetch('/api/owner/wallet'); }
   catch(e){
-    if(!ACC_WAL) document.getElementById('accMid').innerHTML =
-      loadFail();
+    if(!ACC_WAL){ document.getElementById('accOv').classList.remove('apg'); document.getElementById('accMid').innerHTML = loadFail(); }
     return;
   }
   if(ACC_VIEW === 'wallet') walBody(ACC_WAL);
@@ -37179,12 +37525,12 @@ async function accWallet(){
 // Обновить принудительно: сервер держит ответ полминуты, и после только что
 // пришедшего перевода человек хочет увидеть его сейчас, а не через полминуты.
 async function walRefresh(btn){
-  if(btn){ btn.disabled = true; btn.textContent = 'Смотрю…'; }
+  if(btn){ btn.disabled = true; if(!btn.classList.contains('ap-iconbutton')) btn.textContent = 'Смотрю…'; }
   try{ ACC_WAL = await ownerApi.ownerFetch('/api/owner/wallet', {params:{fresh:1}}); }
   catch(e){ _toast('Не удалось обновить'); }
   if(ACC_VIEW === 'wallet'){
     if(!WAL_CHAIN){ _setText('accTitle', 'Кошелёк'); ACC_BACK = null; }
-    walBody(ACC_WAL);
+    WAL_KEEP = true; walBody(ACC_WAL); WAL_KEEP = false;
   }
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
@@ -37212,7 +37558,6 @@ function walChain(){
   if(ACC_WAL) walBody(ACC_WAL);
 }
 function walBody(d){
-  const mid = document.getElementById('accMid'); if(!mid) return;
   const L = (d && d.ledger) || {}, поОтчёту = L.balance != null;
   if(!поОтчёту || WAL_CHAIN){ walChainBody(d, поОтчёту); return; }
   _setText('accTitle', 'Кошелёк');
@@ -37222,42 +37567,38 @@ function walBody(d){
   const k = (d && d.book) || {}, курс = +(d && d.rate) || 3.5;
   const остаток = k.src === 'report' && k.wallet != null ? k.wallet : L.balance;
   const sh = (d && d.shifts) || {}, дни = sh.days || [], mon = MONTHS_NOM[+String(sh.month || L.month).slice(5) - 1] || '';
-  const смены = дни.length ? `<div class="wal-led wal-ord wal-shifts">
-      <div class="wal-ord-h">По сменам · ${escS(mon)}</div>
-      <div class="wal-sh wal-sh-h"><span>Смена</span><i>Заказы</i><i>Кошелёк</i><em>Разница</em></div>
-      ${дни.map(x => `<div class="wal-sh"><span>${escS(fbDayT(x.day))}${x.out ? `<small>расход ${walAed(x.out)}</small>` : ''}</span><i>${walAed(x.orders)}</i><i>${walAed(x.in)}</i><em class="${
-        Math.abs(x.diff) < 1 ? 'ok' : x.diff < 0 ? 'dn' : 'up'}">${Math.abs(x.diff) < 1 ? IC('check', 12) : (x.diff > 0 ? '+' : '−') + walAed(Math.abs(x.diff))}</em></div>`).join('')}
-      <div class="wal-sh wal-sh-t"><span>Итого</span><i>${walAed(sh.totals.orders)}</i><i>${walAed(sh.totals.in)}</i><em class="${
-        Math.abs(sh.totals.diff) < 1 ? 'ok' : sh.totals.diff < 0 ? 'dn' : 'up'}">${(sh.totals.diff > 0 ? '+' : sh.totals.diff < 0 ? '−' : '') + walAed(Math.abs(sh.totals.diff))}</em></div>
-    </div>` : '';
-  mid.innerHTML = `
-    <div class="wal-c">
-      <div class="wal-v" style="color:var(--gold2)">${walAed(остаток)}<u>AED</u></div>
-      <div class="wal-our"><span>Остаток</span><b>${fmtUsdt(остаток / курс)}<u>USDT</u></b><i>по ${
-        String(курс).replace('.', ',')} за USDT</i></div>
-      <div class="wal-act"><button class="aud-b go" onclick="walExpense()">Расход</button></div>
-    </div>
+  // Разница по смене: сошлось — галочка; не сошлось — со знаком, минус красным.
+  const diffTd = (v, галочка) => Math.abs(v) < 1 && галочка ? `<td class="ap-good">${luc('check')}</td>`
+    : `<td class="${v < 0 ? 'ap-bad' : v > 0 ? 'ap-gold' : 'ap-good'}">${v > 0 ? '+' : v < 0 ? '−' : ''}${walAed(Math.abs(v))}</td>`;
+  const смены = дни.length ? `<section class="ap-card"><h2 class="ap-heading">По сменам · ${escS(mon)}</h2>
+      <div class="ap-pad"><table class="ap-table">
+        <thead><tr><th>Смена</th><th>Заказы</th><th>Кошелёк</th><th>Разница</th></tr></thead>
+        <tbody>${дни.map(x => `<tr><td>${escS(fbDayT(x.day))}${x.out ? `<small>расход ${walAed(x.out)}</small>` : ''}</td><td>${walAed(x.orders)}</td><td>${walAed(x.in)}</td>${diffTd(x.diff, true)}</tr>`).join('')}</tbody>
+        <tfoot><tr><th>Итого</th><td>${walAed(sh.totals.orders)}</td><td>${walAed(sh.totals.in)}</td>${diffTd(sh.totals.diff, false)}</tr></tfoot>
+      </table></div></section>` : '';
+  apMount(`<section class="ap-card ap-pad">
+      <p class="ap-sub">Остаток по отчёту</p>
+      <p class="ap-hero">${walAed(остаток)} <small class="ap-unit">AED</small></p>
+      <div class="ap-row"><div class="ap-row-main"><span class="ap-name">Остаток</span><p class="ap-sub">по ${String(курс).replace('.', ',')} за USDT</p></div>${wapU(остаток / курс)}</div>
+      <button type="button" class="ap-button ap-primary" onclick="walExpense()">${luc('minus')}Расход</button>
+    </section>
     ${смены}
-    <div class="wal-led wal-ord">
-      <div class="wal-ord-h">${escS(mon ? mon[0].toUpperCase() + mon.slice(1) : 'Месяц')}</div>
-      <div><span>Приход</span><b>${walAed(L.month_in)}<u>AED</u></b></div>
-      <div class="out"><span>Расход и выдача</span><b>−${walAed(L.month_out)}<u>AED</u></b></div>
-      ${L.unassigned_n ? `<div><span style="color:var(--warn)">Без статьи</span><i style="color:var(--warn)">${L.unassigned_n}</i></div>` : ''}
-      <button class="cat-block-open" onclick="walLedger('', 'out')">Расходы и выдача →</button>
-      <button class="cat-block-open" onclick="walLedger()">Журнал · ${L.rows_n || 0} ${
-        pluralize(L.rows_n || 0, 'строка', 'строки', 'строк')} →</button>
-    </div>
-    <button class="wal-chain-lnk" onclick="walChain()">Переводы в сети</button>`;
-  document.getElementById('accFoot').innerHTML = `
-    <div class="qb-wrap qb-row">
-      <button class="qb" onclick="walReport()">Загрузить отчёт</button>
-      <button class="qb qb-ico" onclick="walSend(this)" aria-label="Прислать файлом"
-        title="Файлом в чат">${ICO_TG}</button>
-      <button class="qb qb-ico" onclick="walRefresh(this)" aria-label="Обновить"
-        title="Обновить"><svg viewBox="0 0 24 24" width="17" height="17" fill="none"
-        stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
-        stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button>
-    </div>`;
+    <section class="ap-card">
+      <h2 class="ap-heading">${escS(mon ? mon[0].toUpperCase() + mon.slice(1) : 'Месяц')}</h2>
+      ${wapRow('Приход', wapA(L.month_in, 'ap-good'))}
+      ${wapRow('Расход и выдача', wapA(L.month_out, '', '−'))}
+      ${L.unassigned_n ? wapRow('Без статьи', `<strong class="ap-value ap-gold">${L.unassigned_n}</strong>`) : ''}
+      <div class="ap-pad ap-form">
+        <button type="button" class="ap-button" onclick="walLedger('', 'out')">Расходы и выдача${luc('chevron-right')}</button>
+        <button type="button" class="ap-button" onclick="walLedger()"><span>Журнал · ${L.rows_n || 0} ${pluralize(L.rows_n || 0, 'строка', 'строки', 'строк')}</span>${luc('chevron-right')}</button>
+      </div>
+    </section>
+    <button type="button" class="ap-button" onclick="walChain()">${luc('arrow-left-right')}Переводы в сети${luc('chevron-right')}</button>`,
+    `<div class="ap-buttons" style="grid-template-columns:minmax(0,1fr) 48px 48px">
+      <button type="button" class="ap-button ap-primary" onclick="walReport()">${luc('upload')}Загрузить отчёт</button>
+      <button type="button" class="ap-iconbutton" onclick="walSend(this)" aria-label="Прислать файлом" title="Файлом в чат">${luc('file-down')}</button>
+      <button type="button" class="ap-iconbutton" onclick="walRefresh(this)" aria-label="Обновить кошелёк" title="Обновить">${luc('refresh-cw')}</button>
+    </div>`, {keep: WAL_KEEP});
 }
 // «Расход» с экрана кошелька: та же форма РП−, что в финансах, только «чем
 // платили» уже решено — криптой. Назад — в кошелёк.
@@ -37276,7 +37617,6 @@ async function walExpense(){
 // выбранный. Итог «оплачено по счетам» — только у текущего: он про заказы, а
 // не про адрес.
 function walChainBody(d, поОтчёту){
-  const mid = document.getElementById('accMid'); if(!mid) return;
   _setText('accTitle', поОтчёту ? 'Переводы в сети' : 'Кошелёк');
   const old = (d && d.old) || [];
   if(WAL_SEL >= old.length) WAL_SEL = -1;
@@ -37286,113 +37626,80 @@ function walChainBody(d, поОтчёту){
   const курс = +(d && d.rate) || 3.5;
   // Заказы криптой этого месяца против переводов — только у текущего кошелька.
   const z = (WAL_SEL < 0 && d && d.orders) || {};
-  const заказы = z.n ? `<div class="wal-led wal-ord">
-      <div class="wal-ord-h">Заказы криптой · ${escS(MONTHS_NOM[+String(z.month).slice(5) - 1] || '')}</div>
-      <div><span>Заказов ${z.n}</span><b>${fbFmt(z.aed)}<u>AED</u></b></div>
-      <div><span>должно прийти</span><i>${fmtUsdt(z.usdt)} USDT</i></div>
-      <div><span>перевод найден · ${z.found_n}</span><i>${fbFmt(z.found_aed)} AED</i></div>
-      <div class="${z.free_n ? 'out' : 'rest'}"><span>без перевода · ${z.free_n}</span><b>${fbFmt(z.free_aed)}<u>AED</u></b></div>
-      ${(z.free || []).slice(0, 12).map(o => `<div class="wal-ord-r"><span>Заказ #${escS(o.order_id)} · ${
-        escS(fbDayT(o.day))}</span><i>${fbFmt(o.total)} AED · ${fmtUsdt(o.usdt)} USDT</i></div>`).join('')}
-      ${z.free_n > 12 ? `<div class="wal-ord-r"><span>и ещё ${z.free_n - 12}</span><i></i></div>` : ''}
-    </div>` : '';
+  const заказы = z.n ? `<section class="ap-card">
+      <h2 class="ap-heading">Заказы криптой · ${escS(MONTHS_NOM[+String(z.month).slice(5) - 1] || '')}</h2>
+      ${wapRow(`Заказов ${z.n}`, wapA(z.aed), `должно прийти ${fmtUsdt(z.usdt)} USDT`)}
+      ${wapRow(`перевод найден · ${z.found_n}`, wapA(z.found_aed, 'ap-good'))}
+      ${wapRow(`без перевода · ${z.free_n}`, wapA(z.free_aed, z.free_n ? 'ap-bad' : 'ap-muted'))}
+      ${(z.free || []).slice(0, 12).map(o => wapRow(`Заказ #${escS(o.order_id)}`, `<strong class="ap-value">${fbFmt(o.total)} <small class="ap-unit">AED</small></strong>`,
+          `${escS(fbDayT(o.day))} · ${fmtUsdt(o.usdt)} USDT`)).join('')}
+      ${z.free_n > 12 ? `<p class="ap-pad ap-sub">и ещё ${z.free_n - 12}</p>` : ''}
+    </section>` : '';
   // Распределение (crypto_book): что пришло и ещё не разложено в РП+, что уже
   // в фонде РП, и сходится ли это с тем, что лежит на кошельке.
   const k = (WAL_SEL < 0 && d && d.book) || {};
   const rep = (k.report) || null;
-  const книга = k.ready ? `<div class="wal-led wal-ord">
-      <div class="wal-ord-h">Распределение</div>
-      <div><span>К распределению</span><b>${walAed(k.free)}<u>AED</u></b></div>
-      <div><span>В фонде РП</span><b>${walAed(k.rp)}<u>AED</u></b></div>
-      ${rep ? `${rep.inflow_after ? `<div><span>пришло после отчёта</span><i>${walAed(rep.inflow_after)} AED</i></div>` : ''}${
-        rep.spent_after ? `<div class="out"><span>потрачено после отчёта</span><i>${walAed(rep.spent_after)} AED</i></div>` : ''}`
-      : Math.abs(k.diff || 0) >= 0.01 ? `<div class="${k.diff < 0 ? 'out' : ''}"><span>${
-        k.diff < 0 ? 'Ушло без записи' : 'Пришло без записи'}</span><b>${
-        walAed(Math.abs(k.diff))}<u>AED</u></b></div>` : ''}
-    </div>` : '';
+  const книга = k.ready ? `<section class="ap-card"><h2 class="ap-heading">Распределение</h2>
+      ${wapRow('К распределению', wapA(k.free, 'ap-gold'))}
+      ${wapRow('В фонде РП', wapA(k.rp))}
+      ${rep ? `${rep.inflow_after ? wapRow('Пришло после отчёта', wapA(rep.inflow_after, 'ap-muted')) : ''}${
+               rep.spent_after ? wapRow('Потрачено после отчёта', wapA(rep.spent_after, 'ap-muted')) : ''}`
+      : Math.abs(k.diff || 0) >= 0.01 ? wapRow(k.diff < 0 ? 'Ушло без записи' : 'Пришло без записи', wapA(Math.abs(k.diff), k.diff < 0 ? 'ap-bad' : 'ap-good')) : ''}
+    </section>` : '';
   _setText('accSub', v && v.address ? v.address : 'USDT · TRC-20');
-  const переключатель = old.length ? `<div class="periods wal-sw" id="walSw" style="--count:${1 + old.length}">
-      <div class="period-pill"></div>
-      <button class="${WAL_SEL < 0 ? 'on' : ''}" onclick="walSwitch(-1)">Кошелёк</button>
-      ${old.map((w, i) => `<button class="${WAL_SEL === i ? 'on' : ''}" onclick="walSwitch(${i})">${
+  const переключатель = old.length ? `<div class="ap-pills" aria-label="Адрес кошелька">
+      <button type="button" class="ap-chip" aria-pressed="${WAL_SEL < 0}" onclick="walSwitch(-1)">Кошелёк</button>
+      ${old.map((w, i) => `<button type="button" class="ap-chip" aria-pressed="${WAL_SEL === i}" onclick="walSwitch(${i})">${
         old.length > 1 ? 'Старый ' + (i + 1) : 'Старый кошелёк'}</button>`).join('')}
     </div>` : '';
   // Не дозвонились до сети — это не «переводов нет». Показываем прямо, иначе
   // пустой экран читается как пустой кошелёк.
-  const сеть = v && v.offline
-    ? `<div class="wal-warn">Сеть не ответила — числа могут быть старыми</div>` : '';
+  const сеть = v && v.offline ? '<p class="ap-note ap-gold">Сеть не ответила — числа могут быть старыми</p>' : '';
   // TRX — не деньги, а топливо: без него с кошелька нельзя отправить даже
   // свои USDT. Говорим об этом только когда его почти не осталось.
-  const газ = (b.trx != null && b.trx < 5)
-    ? `<div class="wal-warn">TRX на комиссию: ${b.trx} — на отправку может не хватить</div>` : '';
-  mid.innerHTML = переключатель + `
-    <div class="wal-c">
-      <div class="wal-v" style="color:var(--gold2)">${walAed(v.ours_aed != null ? v.ours_aed : (+b.usdt || 0) * курс)}<u>AED</u></div>
-      <div class="wal-our"><span>На адресе</span><b>${fmtUsdt(b.usdt)}<u>USDT</u></b><i>по ${
-        String(курс).replace('.', ',')} за USDT</i></div>
-      <div class="wal-s">TRX ${b.trx != null ? b.trx : '—'} · обновлено ${
-        _walWhen(d && d.at) || 'только что'}</div>
-      ${газ}${сеть}
-    </div>
-    ${p.orders ? `<div class="wal-c" style="padding:13px 14px;margin-bottom:10px">
-      <div style="display:flex;justify-content:space-between;align-items:baseline">
-        <span style="font-size:12.5px">Оплачено криптой по нашим счетам</span>
-        <b style="font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:700;
-           color:var(--gold2);font-variant-numeric:tabular-nums">${fmtUsdt(p.usdt)}</b>
-      </div>
-      <div class="wal-s">${p.orders} ${pluralize(p.orders,'заказ','заказа','заказов')}</div>
-    </div>` : ''}
+  const газ = (b.trx != null && b.trx < 5) ? `<p class="ap-note ap-gold">TRX на комиссию: ${b.trx} — на отправку может не хватить</p>` : '';
+  const лента = rows.length ? `${rows.slice(0, WAL_N).map(r => {
+      const title = r.in ? (r.order_id ? 'Заказ #' + escS(String(r.order_id)) : 'Не через приложение') : 'Отправлено';
+      const sub = [escS(_walWhen(r.ts)), r.peer ? escS(r.peer) : ''].filter(Boolean).join(' · ');
+      const рукой = r.linked ? `<p class="ap-sub">Вручную${r.linked_by ? ' · записал ' + escS(r.linked_by) : ''}</p>` : '';
+      const зачем = r.purpose ? `<p class="ap-sub">${escS(r.purpose)}</p>` : '';
+      const val = `<strong class="ap-value${r.in ? ' ap-good' : ''}">${r.in ? '+' : '−'}${fmtUsdt(r.amount)} <small class="ap-unit">USDT</small></strong>`;
+      return r.in && r.txid && r.linked
+        ? `<article class="ap-pad"><div class="ap-row"><div class="ap-row-main"><span class="ap-name">${title}</span><p class="ap-sub">${sub}</p></div>${val}</div>${рукой}${зачем}
+             <button type="button" class="ap-button" onclick="walUnlink('${escS(r.txid)}')">Снять привязку</button></article>`
+        : `<article class="ap-row"><div class="ap-row-main"><span class="ap-name">${title}</span><p class="ap-sub">${sub}</p>${рукой}${зачем}</div>${val}</article>`;
+    }).join('')}${rows.length > WAL_N
+      ? `<div class="ap-pad"><button type="button" class="ap-button" onclick="walMore()">Показать ещё ${Math.min(200, rows.length - WAL_N)}</button><p class="ap-sub">из ${rows.length - WAL_N}</p></div>`
+      : (d && d.more ? '<p class="ap-pad ap-sub">показана последняя тысяча переводов</p>' : '')}`
+    : `<div class="ap-empty">${luc('arrow-left-right')}<p>${v && v.offline ? 'Сеть не ответила' : 'Переводов пока не было'}</p></div>`;
+  apMount(`${переключатель}
+    <section class="ap-card ap-pad">
+      <p class="ap-sub">На адресе</p>
+      <p class="ap-hero">${walAed(v.ours_aed != null ? v.ours_aed : (+b.usdt || 0) * курс)} <small class="ap-unit">AED</small></p>
+      <div class="ap-row"><div class="ap-row-main"><p class="ap-sub">по ${String(курс).replace('.', ',')} за USDT</p></div>${wapU(b.usdt)}</div>
+      <p class="ap-sub">TRX ${b.trx != null ? b.trx : '—'} · обновлено ${_walWhen(d && d.at) || 'только что'}</p>
+      ${сеть}${газ}
+    </section>
+    ${p.orders ? `<section class="ap-card"><div class="ap-row"><div class="ap-row-main"><span class="ap-name">Оплачено криптой</span><p class="ap-sub">${p.orders} ${
+        pluralize(p.orders, 'заказ', 'заказа', 'заказов')} по нашим счетам</p></div>${wapU(p.usdt, 'ap-gold')}</div></section>` : ''}
     ${книга}
     ${заказы}
-    <div class="wal-led">
-      <div><span>Входящие</span><b>${fmtUsdt(t.in)}</b></div>
-      <div><span>из них не через приложение</span><i>${fmtUsdt(t.direct)}</i></div>
-      ${t.linked ? `<div><span>из них привязано к заказам вручную</span><i>${
-        fmtUsdt(t.linked)}</i></div>` : ''}
-      <div class="out"><span>Исходящие</span><b>−${fmtUsdt(t.out)}</b></div>
-      <div class="rest"><span>Остаток</span><b>${fmtUsdt((t.in || 0) - (t.out || 0))}</b></div>
-    </div>
-    <div class="wal-note">по всем ${t.n || 0} ${
-      pluralize(t.n || 0, 'переводу', 'переводам', 'переводам')} кошелька, USDT</div>
-    ${rows.length ? `<div class="wal-l">${rows.slice(0, WAL_N).map(r => `
-      <div class="wal-r">
-        <span class="wal-r-b">
-          <span class="wal-r-t">${r.in ? (r.order_id
-            ? 'Заказ #' + escS(String(r.order_id))
-            : 'Не через приложение') : 'Отправлено'}${
-            r.linked ? '<span class="wal-tag">вручную</span>' : ''}</span>
-          <span class="wal-r-s">${escS(_walWhen(r.ts))}${
-            r.peer ? ' · ' + escS(r.peer) : ''}${
-            r.linked && r.linked_by ? ' · ' + escS(r.linked_by) : ''}</span>
-          ${r.purpose ? `<span class="wal-r-p">${escS(r.purpose)}</span>` : ''}
-        </span>
-        ${r.in && r.txid && r.linked
-          ? `<button class="wal-link" onclick="walUnlink('${escS(r.txid)}')">снять</button>`
-          : ''}
-        <span class="wal-r-v ${r.in ? '' : 'out'}">${r.in ? '+' : '−'}${
-          fmtUsdt(r.amount)}<u>USDT</u></span>
-      </div>`).join('')}${rows.length > WAL_N
-        ? `<button class="cat-block-open" onclick="walMore()">Показать ещё ${
-            Math.min(200, rows.length - WAL_N)} из ${rows.length - WAL_N} →</button>`
-        : (d && d.more ? `<div class="wal-note" style="margin:10px 0 0">показана
-            последняя тысяча переводов</div>` : '')}</div>`
-    : `<div class="scan-empty">${v && v.offline
-        ? 'Сеть не ответила' : 'Переводов пока не было'}</div>`}`;
-  const sw = document.getElementById('walSw'); if(sw) requestAnimationFrame(() => movePill(sw));
-  document.getElementById('accFoot').innerHTML = `
-    <div class="qb-wrap qb-row">
-      <button class="qb" onclick="walMatch(this)">Сверить с заказами</button>
-      ${поОтчёту ? '' : `<button class="qb qb-ico" onclick="walReport()" aria-label="Загрузить отчёт"
-        title="Отчёт с назначениями"><svg viewBox="0 0 24 24" width="17" height="17" fill="none"
-        stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 16V4M8 8l4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button>
-      <button class="qb qb-ico" onclick="walSend(this)" aria-label="Прислать файлом"
-        title="Файлом в чат">${ICO_TG}</button>`}
-      <button class="qb qb-ico" onclick="walRefresh(this)" aria-label="Обновить"
-        title="Обновить"><svg viewBox="0 0 24 24" width="17" height="17" fill="none"
-        stroke="currentColor" stroke-width="1.9" stroke-linecap="round"
-        stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/></svg></button>
-    </div>`;
+    <section class="ap-card">
+      <h2 class="ap-heading"><span>по всем ${t.n || 0} ${pluralize(t.n || 0, 'переводу', 'переводам', 'переводам')}</span><small class="ap-unit">USDT</small></h2>
+      ${wapRow('Входящие', `<strong class="ap-value ap-good">${fmtUsdt(t.in)}</strong>`)}
+      ${wapRow('Не через приложение', `<span class="ap-value">${fmtUsdt(t.direct)}</span>`, '', true)}
+      ${t.linked ? wapRow('Привязано вручную', `<span class="ap-value">${fmtUsdt(t.linked)}</span>`, '', true) : ''}
+      ${wapRow('Исходящие', `<strong class="ap-value">−${fmtUsdt(t.out)}</strong>`)}
+      ${wapRow('Остаток', `<strong class="ap-value ap-gold">${fmtUsdt((t.in || 0) - (t.out || 0))}</strong>`)}
+    </section>
+    <section class="ap-card"><h2 class="ap-heading">Переводы</h2>${лента}</section>`,
+    `<div class="ap-buttons" style="grid-template-columns:minmax(0,1fr) 48px">
+      <button type="button" class="ap-button ap-primary" onclick="walMatch(this)">${luc('scan-line')}Сверить с заказами</button>
+      <button type="button" class="ap-iconbutton" onclick="walRefresh(this)" aria-label="Обновить переводы" title="Обновить">${luc('refresh-cw')}</button>
+    </div>${поОтчёту ? '' : `<div class="ap-buttons" data-state-case="no-wallet-report">
+      <button type="button" class="ap-button" onclick="walReport()">${luc('upload')}Загрузить отчёт</button>
+      <button type="button" class="ap-button" onclick="walSend(this)">${luc('file-down')}Прислать файлом</button>
+    </div>`}`, {keep: WAL_KEEP});
 }
 
 // Отчёт владельца кошелька: раз в неделю он присылает файл с назначениями
@@ -37452,61 +37759,47 @@ function walReportDone(r, name){
 }
 
 function walReportBody(){
-  const r = WAL_REP || {}, спорные = r.disputed || [];
-  _setText('accSub', `${r.rows || 0} ${pluralize(r.rows || 0, 'строка', 'строки', 'строк')}${
-    r.name ? ' · ' + r.name : ''}`);
-  const строка = x => `<div class="wal-r">
-      <span class="wal-r-b"><span class="wal-r-t">${escS(x.text)}</span>
-        <span class="wal-r-s">${escS(x.when || '')}</span></span>
-      <span class="wal-r-v ${x.out ? 'out' : ''}">${x.out ? '−' : ''}${
-        fmtUsdt(Math.abs(x.amount || 0))}<u>USDT</u></span></div>`;
-  const список = (a, n, загл, справа, пояснение) => (a && a.length) ? `
-    <div class="wal-g"><span>${загл}</span><i>${справа}</i></div>
-    <div class="wal-l">${a.map(строка).join('')}</div>
-    <div class="wal-note" style="margin:6px 0 0">${пояснение}${
-      n > a.length ? ` · показаны первые ${a.length}` : ''}</div>` : '';
-  const L = r.ledger || {};
-  document.getElementById('accMid').innerHTML = `
-    <div class="wal-led">
-      <div><span>Платежей получили назначение</span><b>${r.matched || 0}</b></div>
-      ${спорные.length ? `<div><span>Спорных — выберите перевод</span><i>${
-        r.disputed_n || спорные.length}</i></div>` : ''}
-      ${r.spent_n ? `<div><span>Трат из остатка</span><i>${r.spent_n}</i></div>` : ''}
-      ${r.missed_n ? `<div><span>Платежей нет на кошельке</span><i>${r.missed_n}</i></div>` : ''}
-      ${r.offline ? `<div><span style="color:var(--warn)">Сеть не ответила — сверка с переводами при следующей загрузке</span><i></i></div>` : ''}
-      <div class="rest"><span>Строк в отчёте</span><b>${r.rows || 0}</b></div>
-    </div>
-    ${L.error ? `<div class="wal-warn">Журнал не записан — попробуйте загрузить ещё раз</div>`
-    : L.rows != null ? `<div class="wal-led wal-ord">
-      <div class="wal-ord-h">Журнал</div>
-      <div><span>Новых строк</span><b style="color:var(--text)">${L.new || 0}</b></div>
-      <div><span>обновлено ${L.updated || 0}</span><i></i></div>
-      <div><span>В книгу финансов</span><b style="color:var(--text)">${L.booked || 0}</b></div>
-      ${L.dup ? `<div><span>уже были вписаны рукой</span><i>${L.dup}</i></div>` : ''}
-      ${L.history ? `<div><span>до начала учёта — только журнал</span><i>${L.history}</i></div>` : ''}
-      ${L.pending ? `<div><span>возвраты — решает человек</span><i>${L.pending}</i></div>` : ''}
-      ${L.unassigned ? `<div><span style="color:var(--warn)">Неразобранных</span><i style="color:var(--warn)">${L.unassigned}</i></div>` : ''}
-      ${L.balance != null ? `<div class="rest"><span>Остаток по отчёту · ${escS(_walWhen(L.balance_ts))}</span><b>${walAed(L.balance)}<u>AED</u></b></div>` : ''}
-      ${L.unassigned ? `<button class="cat-block-open" onclick="walLedger()">Разобрать →</button>` : ''}
-    </div>` : ''}
-    ${спорные.length ? `
-      <div class="wal-g"><span>Спорные</span><i>${r.disputed_n || спорные.length}</i></div>
-      <div class="wal-pick">${спорные.map((x, i) => `
-        <div class="wal-rep-q">${строка(x)}
-          ${(x.candidates || []).map(c => `
-            <button class="wal-po" onclick="walReportPick(${i},'${escS(c.txid)}')">
-              <span class="wal-po-b"><span class="wal-po-t">${escS(_walWhen(c.ts))}</span>
-                <span class="wal-po-s">перевод на кошельке</span></span>
-              <span class="wal-po-v">${fmtUsdt(Math.abs(c.amount || 0))}</span>
-            </button>`).join('')}
-        </div>`).join('')}</div>` : ''}
-    ${список(r.spent, r.spent_n, 'Траты из остатка',
-             `${r.spent_n}${r.spent_sum ? ' · ' + fmtUsdt(r.spent_sum) + ' USDT' : ''}`,
-             'Это не переводы: деньги потрачены с остатка, на кошельке их не видно')}
-    ${список(r.missed, r.missed_n, 'Не нашли', String(r.missed_n || 0),
-             'Переводов на такую сумму в эти дни на кошельке нет')}`;
-  document.getElementById('accFoot').innerHTML = `
-    <div class="qb-wrap"><button class="qb" onclick="ACC_BACK()">Готово</button></div>`;
+  const r = WAL_REP || {}, спорные = r.disputed || [], L = r.ledger || {};
+  _setText('accSub', `${r.rows || 0} ${pluralize(r.rows || 0, 'строка', 'строки', 'строк')}${r.name ? ' · ' + r.name : ''}`);
+  const n = (name, v, cls) => wapRow(name, `<strong class="ap-value${cls ? ' ' + cls : ''}">${v}</strong>`);
+  const строка = x => `<div class="ap-row"><div class="ap-row-main"><span class="ap-name">${escS(x.text)}</span><p class="ap-sub">${escS(x.when || '')}</p></div>
+      <strong class="ap-value">${x.out ? '−' : ''}${fmtUsdt(Math.abs(x.amount || 0))} <small class="ap-unit">USDT</small></strong></div>`;
+  const список = (a, cnt, загл, пояснение) => (a && a.length) ? `<section class="ap-card"><h2 class="ap-heading"><span>${загл}</span><small>${cnt}</small></h2>${
+      a.map(строка).join('')}<p class="ap-pad ap-sub">${пояснение}${cnt > a.length ? ` · показаны первые ${a.length}` : ''}</p></section>` : '';
+  const спорных = r.disputed_n || спорные.length;
+  apMount(`<section class="ap-card"><h2 class="ap-heading">Результат загрузки</h2>
+      ${n('Получили назначение', r.matched || 0)}
+      ${n('Спорных', спорных, спорных ? 'ap-gold' : '')}
+      ${r.spent_sum ? wapRow('Трат из остатка', `<strong class="ap-value">${r.spent_n || 0}</strong>`, fmtUsdt(r.spent_sum) + ' USDT') : n('Трат из остатка', r.spent_n || 0)}
+      ${n('Платежей нет на кошельке', r.missed_n || 0)}
+      ${n('Строк в отчёте', r.rows || 0)}
+      ${r.offline ? '<p class="ap-pad ap-note ap-gold">Сеть не ответила — сверка с переводами при следующей загрузке</p>' : ''}
+    </section>
+    ${L.error ? `<section class="ap-card"><h2 class="ap-heading">Журнал</h2><div class="ap-pad ap-form">
+        <p class="ap-note ap-bad">Журнал не записан</p>
+        <button type="button" class="ap-button" onclick="walReport()">Загрузить ещё раз</button></div></section>`
+    : L.rows != null ? `<section class="ap-card"><h2 class="ap-heading">Журнал</h2>
+      <div class="ap-stats ap-pad">
+        ${apStat('Новых', L.new || 0, pluralize(L.new || 0, 'строка', 'строки', 'строк'))}
+        ${apStat('Обновлено', L.updated || 0, pluralize(L.updated || 0, 'строка', 'строки', 'строк'))}
+        ${apStat('В книгу', L.booked || 0, pluralize(L.booked || 0, 'запись', 'записи', 'записей'))}
+      </div>
+      ${L.dup ? n('Уже вписаны рукой', L.dup) : ''}
+      ${L.history ? n('До начала учёта', L.history) : ''}
+      ${L.pending ? n('Возвраты · ждут решения', L.pending, 'ap-gold') : ''}
+      ${L.unassigned ? n('Неразобранных', L.unassigned, 'ap-gold') : ''}
+      ${L.balance != null ? `<div class="ap-row"><div class="ap-row-main">Остаток по отчёту<p class="ap-sub">${escS(_walWhen(L.balance_ts))}</p></div>${wapA(L.balance, 'ap-gold')}</div>` : ''}
+      ${L.unassigned ? `<div class="ap-pad"><button type="button" class="ap-button" onclick="walLedger()">Разобрать${luc('chevron-right')}</button></div>` : ''}
+    </section>` : ''}
+    ${спорные.length ? `<section class="ap-card"><h2 class="ap-heading"><span>Спорные</span><small>${спорных}</small></h2>
+      ${спорные.map((x, i) => `<div class="ap-pad ap-form">${строка(x)}
+        <p class="ap-sub">Выберите перевод</p>
+        <div class="ap-buttons">${(x.candidates || []).map(c => `<button type="button" class="ap-button" onclick="walReportPick(${i},'${escS(c.txid)}')"><span>${
+          escS(_walWhen(c.ts))}<br><small>${fmtUsdt(Math.abs(c.amount || 0))} USDT</small></span></button>`).join('')}</div>
+      </div>`).join('')}</section>` : ''}
+    ${список(r.spent, r.spent_n, 'Траты из остатка', 'Это не переводы: деньги потрачены с остатка, на кошельке их не видно')}
+    ${список(r.missed, r.missed_n, 'Не нашли', 'Переводов на такую сумму в эти дни на кошельке нет')}`,
+    '<button type="button" class="ap-button ap-primary" onclick="ACC_BACK()">Готово</button>');
 }
 
 // Спорную строку назначает человек: выбрал перевод — назначение уходит ему,
@@ -37550,65 +37843,59 @@ async function walLedger(month, filter){
   if(filter !== undefined) WAL_LF = filter || '';
   _setText('accTitle', WAL_LF === 'out' ? 'Расходы и выдача' : 'Журнал кошелька');
   ACC_BACK = () => { WAL_L = null; WAL_LF = ''; accWallet(); };
-  if(!WAL_L) document.getElementById('accMid').innerHTML = '<div class="scan-empty">Загрузка…</div>';
+  if(!WAL_L) apMount('<section class="ap-card ap-empty"><p>Загрузка…</p></section>');
   try{ WAL_L = await ownerApi.ownerFetch('/api/owner/wallet/ledger', {params: month ? {month} : undefined}); }
-  catch(e){ document.getElementById('accMid').innerHTML = loadFail('walLedger()'); return; }
+  catch(e){ apMount(loadFail('walLedger()')); return; }
   walLedgerBody();
 }
 function _walKd(r){
-  return `<span class="wal-kd ${escS(r.kind)}">${escS(r.kind === 'in' ? 'приход' : r.kind === 'out' ? 'расход'
-    : r.kind === 'cash' ? 'наличные' : r.kind === 'sim' ? 'sim' : r.kind === 'refund' ? 'возврат' : 'пополнение')}</span>`;
+  return `<span class="ap-chip">${escS(r.kind === 'in' ? 'Приход' : r.kind === 'out' ? 'Расход'
+    : r.kind === 'cash' ? 'Наличные' : r.kind === 'sim' ? 'Sim' : r.kind === 'refund' ? 'Возврат' : 'Пополнение')}</span>`;
 }
 function _walBk(r){
-  if(r.unassigned) return `<span class="wal-kd un">неразобрано</span>`;
-  if(r.book === 'entry') return `<span class="wal-kd bk">в книге</span>`;
-  if(r.book === 'dup') return `<span class="wal-kd bk">вписано рукой</span>`;
-  if(r.book === 'skip') return `<span class="wal-kd bk">не в книге</span>`;
-  if(r.book === 'pending') return `<span class="wal-kd un">ждёт решения</span>`;
+  if(r.unassigned) return '<span class="ap-sub ap-gold">неразобрано</span>';
+  if(r.book === 'entry') return '<span class="ap-sub">в книге</span>';
+  if(r.book === 'dup') return '<span class="ap-sub">вписано рукой</span>';
+  if(r.book === 'skip') return '<span class="ap-sub">не в книге</span>';
+  if(r.book === 'pending') return '<span class="ap-sub ap-gold">ждёт решения</span>';
   return '';
 }
 function _walRow(r){
   const aed = +r.aed || 0;
-  return `<div class="wal-r">
-      <span class="wal-r-b">
-        <span class="wal-r-t">${_walKd(r)}${_walBk(r)}${escS(r.desc || r.op || '')}</span>
-        <span class="wal-r-s">${escS(_walWhen(r.ts))}${r.op && r.desc ? ' · ' + escS(r.op) : ''}${
-          r.matched ? ' · перевод найден' : ''}</span>
-      </span>
-      <span class="wal-r-v ${aed < 0 ? 'out' : ''}">${aed < 0 ? '−' : '+'}${walAed(Math.abs(aed))}<u>AED</u>${
-        r.balance != null ? `<span class="wal-r-bal">остаток ${walAed(r.balance)}</span>` : ''}</span>
-    </div>`;
+  return `<article class="ap-row"><div class="ap-row-main">${_walKd(r)} ${_walBk(r)}<p class="ap-name">${escS(r.desc || r.op || '')}</p>
+      <p class="ap-sub">${escS(_walWhen(r.ts))}${r.op && r.desc ? ' · ' + escS(r.op) : ''}${r.matched ? ' · перевод найден' : ''}</p></div>
+    <div><strong class="ap-value${aed < 0 ? '' : ' ap-good'}">${aed < 0 ? '−' : '+'}${walAed(Math.abs(aed))} <small class="ap-unit">AED</small></strong>${
+      r.balance != null ? `<p class="ap-sub">остаток ${walAed(r.balance)}</p>` : ''}</div></article>`;
 }
 function walLedgerBody(){
   const L = WAL_L || {}, months = L.months || [], un = L.unassigned || [];
   const rows = (L.rows || []).filter(r => WAL_LF !== 'out' || r.kind !== 'in');
-  const t = L.totals || {}, b = L.balance || null;
+  const t = L.totals || {}, b = L.balance || null, расходы = WAL_LF === 'out';
   _setText('accSub', b ? `остаток по отчёту ${walAed(b.aed)} AED · ${_walWhen(b.ts)}` : 'отчёт ещё не загружали');
   const монеты = months.slice(-4);
-  const переключатель = монеты.length > 1 ? `<div class="periods wal-sw" id="walLSw" style="--count:${монеты.length}">
-      <div class="period-pill"></div>
-      ${монеты.map(m => `<button class="${m.month === L.month ? 'on' : ''}" onclick="walLedger('${escS(m.month)}')">${
-        escS(MONTHS_RU_SHORT[+String(m.month).slice(5) - 1] || m.month)}</button>`).join('')}
-    </div>` : '';
+  const переключатель = монеты.length > 1 ? `<div class="ap-pills" aria-label="Месяц журнала">${монеты.map(m =>
+      `<button type="button" class="ap-chip" aria-pressed="${m.month === L.month}" onclick="walLedger('${escS(m.month)}')">${
+        escS(MONTHS_RU_SHORT[+String(m.month).slice(5) - 1] || m.month)}</button>`).join('')}</div>` : '';
   const имя = m => `${MONTHS_NOM[+String(m).slice(5) - 1] || ''} ${String(m).slice(0, 4)}`;
-  document.getElementById('accMid').innerHTML = переключатель + `
-    ${un.length ? `<div class="wal-g"><span>Неразобранные</span><i>${un.length}</i></div>
-    <div class="wal-pick">${un.map(r => `<div class="wal-un" id="walUn-${escS(r.key)}">${_walRow(r)}
-        <div class="chip-row">${((L.lines_by_month || {})[String(r.day).slice(0, 7)] || L.lines || []).map(l =>
-          `<button class="chip${r.line === l.id ? ' on' : ''}" onclick="walAssign('${escS(r.key)}','${escS(l.id)}')">${escS(l.name)}</button>`).join('')}
-          <button class="chip no" onclick="walSkip('${escS(r.key)}')">Не в книгу</button></div>
-      </div>`).join('')}</div>` : ''}
-    <div class="wal-led wal-ord" style="margin-top:${un.length ? 14 : 0}px">
-      <div class="wal-ord-h">${escS(имя(L.month || ''))}</div>
-      <div><span>Приход</span><b>${walAed(t.in)}<u>AED</u></b></div>
-      <div class="out"><span>Расход</span><b>−${walAed(t.out)}<u>AED</u></b></div>
-      <div class="rest"><span>Строк</span><b>${t.n || 0}</b></div>
-    </div>
-    ${rows.length ? `<div class="wal-l">${rows.map(_walRow).join('')}</div>`
-      : `<div class="scan-empty">За этот месяц строк нет</div>`}`;
-  const sw = document.getElementById('walLSw'); if(sw) requestAnimationFrame(() => movePill(sw));
-  document.getElementById('accFoot').innerHTML = `
-    <div class="qb-wrap"><button class="qb" onclick="ACC_BACK()">Готово</button></div>`;
+  // Неразобранные расходы (статья не угадалась по словам) разносит владелец
+  // фишками статей месяца; «Не в книгу» — убрать запись, строка остаётся.
+  const неразобранные = un.length ? `<section class="ap-card"><h2 class="ap-heading"><span>Неразобранные</span><small>${un.length}</small></h2>${
+    un.map(r => `<div class="ap-pad ap-form" id="walUn-${escS(r.key)}">${_walRow(r)}
+      <div class="ap-pills ap-wrap" aria-label="Статья расхода">${((L.lines_by_month || {})[String(r.day).slice(0, 7)] || L.lines || []).map(l =>
+        `<button type="button" class="ap-chip" aria-pressed="${r.line === l.id}" onclick="walAssign('${escS(r.key)}','${escS(l.id)}')">${escS(l.name)}</button>`).join('')
+        }<button type="button" class="ap-chip" onclick="walSkip('${escS(r.key)}')">Не в книгу</button></div>
+    </div>`).join('')}</section>` : '';
+  const stat = (label, v, unit, cls) => `<div class="ap-stat"><span>${label}</span><strong${cls ? ` class="${cls}"` : ''}>${v}</strong><small>${unit}</small></div>`;
+  apMount(`${переключатель}${неразобранные}
+    <section class="ap-card"><h2 class="ap-heading">${escS(имя(L.month || ''))}</h2>
+      <div class="ap-stats ap-pad">
+        ${stat('Приход', walAed(t.in), 'AED', 'ap-good')}
+        ${stat('Расход', walAed(t.out), 'AED')}
+        ${stat('Строк', t.n || 0, расходы ? 'в журнале' : 'за месяц')}
+      </div></section>
+    <section class="ap-card"><h2 class="ap-heading">${расходы ? 'Расходы и выдача' : 'Все строки'}</h2>${
+      rows.length ? rows.map(_walRow).join('') : `<div class="ap-empty">${luc(расходы ? 'receipt-text' : 'file-text')}<p>За этот месяц строк нет</p></div>`}</section>`,
+    '<button type="button" class="ap-button ap-primary" onclick="ACC_BACK()">Готово</button>');
 }
 // Статья расходу из отчёта: фишка нажата — записано, строка уходит из
 // неразобранных, кошелёк перечитывается молча.
@@ -37664,36 +37951,25 @@ async function walMatch(btn){
 function walMatchBody(){
   const m = WAL_M || {}, pairs = m.pairs || [];
   const точные = pairs.filter(p => p.sure), спорные = pairs.filter(p => !p.sure);
-  _setText('accSub', `${m.orphans || 0} ${pluralize(m.orphans || 0,
-    'поступление','поступления','поступлений')} без заказа`);
-  document.getElementById('accMid').innerHTML = `
-    <div class="wal-led" style="margin-bottom:10px">
-      <div><span>Нашлось совпадений</span><b>${точные.length}</b></div>
-      ${спорные.length ? `<div><span>спорных — две суммы совпали</span><i>${
-        спорные.length}</i></div>` : ''}
-      <div class="rest"><span>Осталось без пары</span><b>${
-        Math.max(0, (m.orphans || 0) - pairs.length)}</b></div>
-    </div>
-    ${pairs.length ? `<div class="wal-l">${pairs.map(p => `
-      <div class="wal-r match">
-        <span class="wal-r-b">
-          <span class="wal-r-t">Заказ #${escS(String(p.order_id))}${
-            p.crypto ? '<span class="wal-tag">отмечен криптой</span>' : ''}${
-            p.sure ? '' : '<span class="wal-tag">спорный</span>'}</span>
-          <span class="wal-r-s">${escS(_walWhen(p.ts))} · ${fmtUsdt(p.amount)} USDT
-            ≈ ${fmt(p.order_total)} AED${p.off ? ' · расхождение ' + fmtUsdt(p.off) : ''}
-            · ${p.gap_h < 1 ? 'в тот же час' : 'через ' + p.gap_h + ' ч'}${
-            p.name ? ' · ' + escS(p.name) : ''}</span>
-        </span>
-        ${p.sure ? '' : `<button class="wal-link go" onclick="walPick('${
-          escS(p.txid)}',${p.amount},${p.ts})">выбрать</button>`}
-      </div>`).join('')}</div>`
-      : `<div class="scan-empty">Ни одно поступление не сошлось с заказом по
-          сумме и дню</div>`}`;
-  document.getElementById('accFoot').innerHTML = точные.length ? `
-    <div class="qb-wrap"><button class="qb" onclick="walMatchApply(this)">Привязать ${
-      точные.length} ${pluralize(точные.length,'совпадение','совпадения','совпадений')}</button></div>`
-    : '';
+  const безПары = Math.max(0, (m.orphans || 0) - pairs.length);
+  _setText('accSub', `${m.orphans || 0} ${pluralize(m.orphans || 0, 'поступление', 'поступления', 'поступлений')} без заказа`);
+  const stat = (label, v, unit, cls) => `<div class="ap-stat"><span>${label}</span><strong${cls ? ` class="${cls}"` : ''}>${v}</strong><small>${unit}</small></div>`;
+  apMount(`<section class="ap-card"><h2 class="ap-heading">Совпадения</h2>
+      <div class="ap-stats ap-pad">
+        ${stat('Нашлось', точные.length, pluralize(точные.length, 'совпадение', 'совпадения', 'совпадений'))}
+        ${stat('Спорных', спорные.length, 'две суммы', спорные.length ? 'ap-gold' : '')}
+        ${stat('Без пары', безПары, pluralize(безПары, 'поступление', 'поступления', 'поступлений'))}
+      </div></section>
+    ${pairs.length ? `<section class="ap-card"><h2 class="ap-heading">Пары</h2>${pairs.map(p => `<article class="ap-pad">
+      <div class="ap-row"><div class="ap-row-main"><span class="ap-name">Заказ #${escS(String(p.order_id))}</span>${p.crypto ? '<p class="ap-sub">Отмечен криптой</p>' : ''}</div>
+        <span class="ap-chip ${p.sure ? 'ap-good' : 'ap-gold'}">${p.sure ? 'Совпадение' : 'Спорный'}</span></div>
+      <p class="ap-sub">${escS(_walWhen(p.ts))} · ${fmtUsdt(p.amount)} USDT ≈ ${fmt(p.order_total)} AED${p.off ? ' · расхождение ' + fmtUsdt(p.off) : ''}</p>
+      <p class="ap-sub">${p.gap_h < 1 ? 'в тот же час' : 'через ' + p.gap_h + ' ч'}${p.name ? ' · ' + escS(p.name) : ''}</p>
+      ${p.sure ? '' : `<button type="button" class="ap-button" onclick="walPick('${escS(p.txid)}',${p.amount},${p.ts})">Выбрать заказ${luc('chevron-right')}</button>`}
+    </article>`).join('')}</section>`
+      : `<div class="ap-empty">${luc('scan-line')}<p>Ни одно поступление не сошлось с заказом по сумме и дню</p></div>`}`,
+    точные.length ? `<button type="button" class="ap-button ap-primary" onclick="walMatchApply(this)">Привязать ${
+      точные.length} ${pluralize(точные.length, 'совпадение', 'совпадения', 'совпадений')}</button>` : '');
 }
 
 async function walMatchApply(btn){
@@ -37725,8 +38001,7 @@ async function walPick(txid, amount, ts){
   _setText('accTitle', 'К какому заказу');
   _setText('accSub', `${fmtUsdt(amount)} USDT · ${_walWhen(ts)}`);
   ACC_BACK = () => { WAL_PICK = null; accWallet(); };
-  document.getElementById('accFoot').innerHTML = '';
-  document.getElementById('accMid').innerHTML = '<div class="exp-empty">Загрузка…</div>';
+  apMount('<section class="ap-card ap-empty"><p>Загрузка…</p></section>');
   walPickLoad(iso, '');
 }
 
@@ -37737,33 +38012,18 @@ async function walPickLoad(iso, q){
   // когда деньги пришли вперёд или задним числом.
   try{ r = await ownerApi.ownerFetch('/api/owner/orders',
     {params: q ? {period:'month', q} : {period:'month', from: iso, to: iso}}); }
-  catch(e){
-    document.getElementById('accMid').innerHTML =
-      loadFail();
-    return;
-  }
+  catch(e){ apMount(loadFail()); return; }
   const rows = (r.groups || []).flatMap(g => g.rows || [])
     .sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || '')));
-  document.getElementById('accMid').innerHTML = `
-    <div class="pk-search">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="walQ" placeholder="Номер заказа, имя или адрес" value="${escS(q)}"
-             enterkeyhint="search" onkeydown="if(event.key==='Enter'){event.preventDefault();
-               walPickLoad('${escS(iso)}', this.value.trim())}">
-    </div>
-    ${rows.length ? `<div class="wal-pick">${rows.slice(0, 60).map(o => `
-      <button class="wal-po" onclick="walLink('${escS(String(o.id))}')">
-        <span class="wal-po-b">
-          <span class="wal-po-t">#${escS(String(o.id))} · ${escS(o.name || '—')}</span>
-          <span class="wal-po-s">${escS(_when(o.ts) || '')}${
-            o.driver ? ' · ' + escS(o.driver) : ''}${
-            o.crypto ? ' · уже криптой' : ''}</span>
-        </span>
-        <span class="wal-po-v">${fmt(o.total || 0)}</span>
-      </button>`).join('')}</div>`
-      : `<div class="scan-empty">${q ? 'Ничего не нашлось'
-          : 'В этот день заказов нет — ищите по номеру'}</div>`}`;
+  apMount(`<label class="ap-field"><span class="ap-sub">Поиск заказа</span>
+      <input type="search" id="walQ" placeholder="Номер заказа, имя или адрес" autocomplete="off" value="${escS(q)}" enterkeyhint="search"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();walPickLoad('${escS(iso)}', this.value.trim())}"></label>
+    <section class="ap-card"><h2 class="ap-heading">${q ? `Найдено ${rows.length}` : `Заказы · ${escS(fbDayT(iso))}`}</h2>
+    ${rows.length ? rows.slice(0, 60).map(o => `<button type="button" class="ap-row" onclick="walLink('${escS(String(o.id))}')">
+        <span class="ap-row-main"><span class="ap-name">#${escS(String(o.id))} · ${escS(o.name || '—')}</span>
+          <span class="ap-sub">${escS(_when(o.ts) || '')}${o.driver ? ' · ' + escS(o.driver) : ''}${o.crypto ? ' · уже криптой' : ''}</span></span>
+        <strong class="ap-value">${fmt(o.total || 0)} <small class="ap-unit">AED</small></strong>${luc('chevron-right')}</button>`).join('')
+      : `<div class="ap-empty">${luc('search')}<p>${q ? 'Ничего не нашлось' : 'В этот день заказов нет — ищите по номеру'}</p></div>`}</section>`, '', {keep: true});
 }
 
 async function walLink(oid){
@@ -37784,7 +38044,7 @@ async function walLink(oid){
 }
 
 async function walUnlink(txid){
-  if(!confirm('Снять привязку к заказу?\n\nПоступление снова станет безымянным.')) return;
+  if(!await askDialog('Снять привязку к заказу?', 'Поступление снова станет безымянным.', 'Снять привязку', 'Вернуться назад', 'bad')) return;
   try{ await ownerApi.ownerFetch('/api/owner/wallet/unlink',
     {method:'POST', body:{txid, as: _meName()}}); }
   catch(e){ _toast('Не удалось снять'); return; }

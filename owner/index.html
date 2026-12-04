@@ -4245,12 +4245,18 @@ html.kb #accOv.rpo .rp-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-history-actions{display:flex;align-items:center;gap:6px;margin-top:9px;flex-wrap:wrap}
 #ambar-rp-design .rp-history-actions:empty{display:none}
 #ambar-rp-design .rp-history-actions button{background:var(--rp-raised);border-radius:8px;padding:7px 9px;font-size:10px;min-height:44px}
-#ambar-rp-design .rp-filter{padding:14px 16px;width:100%;background:var(--rp-panel);display:flex;gap:10px;align-items:center}
-#ambar-rp-design .rp-filter>span{display:flex;flex-direction:column;gap:3px;font-size:13px}
-#ambar-rp-design .rp-filter small{font-size:11px;color:var(--rp-muted)}
-#ambar-rp-design .rp-filter>svg{margin-left:auto;width:16px;color:var(--rp-muted);transition:transform .18s var(--e1)}
-#ambar-rp-design .rp-filter[aria-expanded=true]>svg{transform:rotate(180deg)}
-#ambar-rp-design .rp-filter-chips{padding:0 12px 14px}
+/* Строка фильтра статей (пакет ChatGPT AMBAR-RP-FILTERS, 4 дек 2026): значок, выбор
+   («Все расходы» / название / «N категории»), шеврон; выбрано — золотом, рядом крестик
+   сброса. Сам выбор — нижней панелью .rp-sheet (ниже). Одна и та же строка на карточке
+   периода главной «РП−» и в карточке «Истории». */
+#ambar-rp-design .rp-fsel{display:flex;align-items:stretch;gap:2px;padding:0 6px 0 2px;background:var(--rp-panel)}
+#ambar-rp-design .rp-fsel-btn{flex:1;min-width:0;min-height:48px;display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:13px;color:var(--rp-muted)}
+#ambar-rp-design .rp-fsel-btn>svg:first-child{width:17px;height:17px}
+#ambar-rp-design .rp-fsel-btn>span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:18px;color:var(--rp-text)}
+#ambar-rp-design .rp-fsel-btn[data-on=true]>span{color:var(--rp-gold);font-weight:600}
+#ambar-rp-design .rp-fsel-btn>svg:last-child{width:15px;height:15px}
+#ambar-rp-design .rp-fsel-x{width:44px;min-height:44px;display:grid;place-items:center;color:var(--rp-muted);flex:none}
+#ambar-rp-design .rp-fsel-x svg{width:15px;height:15px}
 #ambar-rp-design .rp-return{margin-top:14px;padding-top:14px;border-top:1px solid var(--rp-line);display:flex;flex-direction:column;gap:12px}
 #ambar-rp-design .rp-page-content[data-page=home]{gap:12px}
 #ambar-rp-design .rp-page-content[data-page=home] .rp-tile{min-height:96px}
@@ -4304,7 +4310,7 @@ html.kb #accOv.rpo .rp-scroll{padding-bottom:50vh}
    было смотреть не только за месяц, но и за определённые дни. По дефолту должны стоять
    конкретно дни… такой же слайдер, карточка, которая полностью пролистывается…
    фильтр на дни и фильтр на расходы»): переключатель «Дни | Месяцы», окошко периода со
-   стрелками, сумма, под чертой — «Фильтр» с фишками статей, как на «Истории».
+   стрелками, сумма, под чертой — строка фильтра статей (.rp-fsel), как на «Истории».
    Карточка идёт за пальцем целиком (daySwipe/_heroFlip), как карточка выручки на «Обзоре». */
 #ambar-rp-design .rp-app .rp-overview.rp-ovw{padding:0}
 #ambar-rp-design .rp-ovw-body{padding:0 16px 12px}
@@ -4314,11 +4320,53 @@ html.kb #accOv.rpo .rp-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-period>span{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.3;cursor:pointer;-webkit-tap-highlight-color:transparent}
 #ambar-rp-design .rp-period i{font-style:normal;font-size:11px;font-weight:500;color:var(--rp-muted)}
 #ambar-rp-design .rp-period.back b{color:var(--rp-gold)}
-#ambar-rp-design .rp-ovw>.rp-filter{border-top:1px solid var(--rp-line)}
+#ambar-rp-design .rp-ovw>.rp-fsel{border-top:1px solid var(--rp-line)}
 #ambar-rp-design .rp-ovw.day-drag{transition:none}
 #ambar-rp-design .rp-ovw.day-move{transition:transform .15s cubic-bezier(.3,0,.2,1)}
 #ambar-rp-design .rp-ovw.day-back{transition:transform .2s cubic-bezier(.2,.8,.3,1)}
 @media (prefers-reduced-motion:reduce){#ambar-rp-design .rp-ovw.day-move,#ambar-rp-design .rp-ovw.day-back{transition-duration:.01s}}
+/* Нижняя панель «Категории расходов» (пакет AMBAR-RP-FILTERS): лежит в body поверх раздела,
+   как окна .pin-pop (z 130 — выше таббара с его 121), но затемнение и сама панель кончаются
+   над таббаром (--rpsh-nav — его высота, меряет fbSelNav): таббар виден, а нажатие по нему
+   попадает в прозрачную часть слоя и закрывает панель без применения. Список прокручивается
+   сам, заголовок и «Применить» на месте. Строка категории — label с скрытым чекбоксом и
+   своей коробкой (.rp-sheet-box), выбранная — подсвечена. */
+.rp-sheet-wrap{position:fixed;inset:0;z-index:130;--rpsh-nav:0px;font-family:Manrope,system-ui,sans-serif;color:#f2eff3;font-size:14px;line-height:1.4;color-scheme:dark}
+.rp-sheet-wrap *{box-sizing:border-box}
+.rp-sheet-wrap button{font:inherit;color:inherit;border:0;background:none;padding:0;margin:0;cursor:pointer;text-align:left;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.rp-sheet-wrap button:focus-visible,.rp-sheet-opt:has(input:focus-visible){outline:2px solid #ddbd7c;outline-offset:2px}
+.rp-sheet-wrap svg{width:18px;height:18px;flex:none;stroke-width:1.7}
+.rp-sheet-scrim{position:absolute;inset:0 0 var(--rpsh-nav);background:rgba(5,3,9,.62);width:auto;height:auto;cursor:default;border-radius:0}
+.rp-sheet{position:absolute;left:0;right:0;bottom:var(--rpsh-nav);max-height:calc(100% - var(--rpsh-nav) - 14px);display:flex;flex-direction:column;background:#191420;border:1px solid #3c3149;border-bottom:0;border-radius:23px 23px 0 0;box-shadow:0 -18px 55px rgba(0,0,0,.24)}
+.rp-sheet-grip{width:30px;height:4px;background:#55485e;border-radius:4px;margin:10px auto 0;flex:none}
+.rp-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px 8px 20px;flex:none}
+.rp-sheet-head h2{margin:0;font-size:18px;line-height:25px;letter-spacing:-.025em;font-weight:600}
+.rp-sheet-x{width:44px;height:44px;display:grid;place-items:center;color:#ada3b8;border-radius:50%}
+.rp-sheet-list{padding:0 14px;overflow-y:auto;min-height:0;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#4c3e59 transparent}
+.rp-sheet-opt{position:relative;width:100%;display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 7px;border-radius:9px;font-size:14px;line-height:20px;color:#f2eff3;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rp-sheet-opt>svg:first-child{color:#a89bb4}
+.rp-sheet-opt>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.rp-sheet-opt:has(input:checked){background:#2b2235;color:#f1ddba}
+.rp-sheet-opt:has(input:checked)>svg:first-child{color:#ddbd7c}
+.rp-sheet-check{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.rp-sheet-box{width:19px;height:19px;flex:none;display:grid;place-items:center;border:1px solid #55495e;border-radius:6px;background:#17121e;color:#272017}
+.rp-sheet-box svg{width:12px;height:12px;stroke-width:2.6;visibility:hidden}
+.rp-sheet-opt:has(input:checked) .rp-sheet-box{background:#ddbd7c;border-color:#ddbd7c}
+.rp-sheet-opt:has(input:checked) .rp-sheet-box svg{visibility:visible}
+.rp-sheet-all{margin-bottom:6px;padding-bottom:7px;border-bottom:1px solid #332b3e}
+.rp-sheet-all .rp-sheet-opt{color:#b1a6bd}
+.rp-sheet-all .rp-sheet-opt[aria-pressed=true],.rp-sheet-all .rp-sheet-opt[aria-pressed=true]>svg{color:#ddbd7c}
+.rp-sheet-tick{color:#ddbd7c;width:19px;height:19px}
+.rp-sheet-foot{padding:12px 20px 14px;flex:none;border-top:1px solid #332b3e}
+.rp-sheet-wrap:not(.nav) .rp-sheet-foot{padding-bottom:calc(14px + var(--safe-bottom,0px))}
+.rp-sheet-apply{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;width:100%;border-radius:13px;background:#ddbd7c;color:#291f12;font-weight:600;text-align:center}
+.rp-sheet-apply small{font-size:12px;font-weight:500;opacity:.65}
+@keyframes rpSheetIn{from{transform:translateY(25px);opacity:.5}to{transform:none;opacity:1}}
+.rp-sheet{animation:rpSheetIn .23s cubic-bezier(.2,.8,.2,1)}
+.rp-sheet-wrap.out{pointer-events:none}
+.rp-sheet-wrap.out .rp-sheet{transition:transform .15s ease,opacity .15s ease;transform:translateY(20px);opacity:0}
+.rp-sheet-wrap.out .rp-sheet-scrim{transition:opacity .15s ease;opacity:0}
+@media (prefers-reduced-motion:reduce){.rp-sheet{animation:none}.rp-sheet-wrap.out .rp-sheet,.rp-sheet-wrap.out .rp-sheet-scrim{transition:none}}
 /* вперёд — страница въезжает справа, назад — слева (пакет: slide-left / slide-right) */
 @keyframes rpSlideIn{from{transform:translateX(56px);opacity:0}to{transform:none;opacity:1}}
 @keyframes rpSlideBack{from{transform:translateX(-24px);opacity:.4}to{transform:none;opacity:1}}
@@ -27668,16 +27716,6 @@ function fbSelHit(b, e, f){
 }
 // Ничего не выбрано — всё; выбрано несколько — подходит любой из них
 function fbSelFit(b, e, sel){ return !sel.length || sel.some(f => fbSelHit(b, e, f)); }
-// Выбор фишкой: «Все расходы» снимает выбор, остальные копятся
-function fbSelToggle(sel, f){ return f === '' ? [] : (sel.includes(f) ? sel.filter(x => x !== f) : sel.concat(f)); }
-// Фишки фильтра: выбранные золотые, «Все расходы» горит, пока ничего не выбрано;
-// pick — имя функции, которой уходит id фишки
-function fbSelChips(b, sel, pick){
-  return fbHistOpts(b).map(o => {
-    const on = o.id === '' ? !sel.length : sel.includes(o.id);
-    return `<button type="button" class="rp-chip" aria-pressed="${on ? 'true' : 'false'}" data-sel="${escS(o.id)}" onclick="${pick}(this.dataset.sel)">${o.t}</button>`;
-  }).join('');
-}
 function fbHistRows(b){
   const sel = ((FB.hist || {}).sel || []);
   const rows = [];
@@ -27687,8 +27725,9 @@ function fbHistRows(b){
 }
 // Чем фильтруем: группами, а не каждым билдингом (владелец: «не нужно сразу
 // раскрывать по билдингам»). Отдельными строками — только статьи без группы.
-const FB_HIST_G = [['rent', 'Аренда офисов', 'building'], ['auto', 'Расходы на автомобили', 'car'],
-                   ['home', 'Бытовые расходы', 'home'], ['sim', 'Sim', 'simcard'], ['ads', 'Реклама', 'megaphone']];
+// Третьим — значок строки в панели фильтра (из реестра LUC).
+const FB_HIST_G = [['rent', 'Аренда офисов', 'building-2'], ['auto', 'Расходы на автомобили', 'car'],
+                   ['home', 'Бытовые расходы', 'house'], ['sim', 'Sim', 'card-sim'], ['ads', 'Реклама', 'megaphone']];
 // Значок статьи без группы — по названию: билет, паспорт, заправочный пистолет
 const FB_HIST_I = {'билеты': 'ticket', 'визы': 'passport', 'бензин': 'fuel', 'зарплаты': 'money', 'что-то ещё': 'plus'};
 const fbIsOther = l => String((l || {}).name || '').toLowerCase() === 'что-то ещё';
@@ -27696,10 +27735,13 @@ function fbHistIco(name){ return FB_HIST_I[String(name || '').toLowerCase()] || 
 function fbHistOpts(b){
   const lines = ((b.budget || {}).lines || []);
   const has = g => lines.some(l => (g === 'auto' ? ['car', 'auto'] : [g]).includes(l.group));
-  const opts = [{id: '', t: 'Все расходы', i: 'inbox'}, {id: 'salary', t: 'Зарплаты', i: 'money'}];
+  const opts = [{id: '', t: 'Все расходы', i: 'layers-2'}, {id: 'salary', t: 'Зарплаты', i: 'banknote'}];
   FB_HIST_G.forEach(([g, t, i]) => { if(has(g)) opts.push({id: 'g:' + g, t, i}); });
-  lines.filter(l => !l.group).forEach(l => opts.push({id: 'l:' + l.id, t: escS(l.name), i: fbHistIco(l.name)}));
-  opts.push({id: 'none', t: 'Без статьи', i: 'warn'});
+  // свои статьи — «Что-то ещё» последней, как плитка на главной
+  lines.filter(l => !l.group).sort((x, y) => fbIsOther(x) - fbIsOther(y))
+    .forEach(l => opts.push({id: 'l:' + l.id, t: escS(l.name), i: rpoIco(l.name)}));
+  // Пункта «Без статьи» в списке нет (владелец, 4 дек 2026: «„Без статьи" убрать из списка
+  // выбора. „Что-то ещё" оставить»); записи без статьи по-прежнему входят в «Все расходы».
   return opts;
 }
 // Что написано под словом «Фильтр»: ничего не выбрано — «Все расходы»,
@@ -27716,14 +27758,12 @@ function fbSelTitle(b, sel){
   return sel.map(name).join(' · ');
 }
 // Страница по пакету: месяц со стрелками, сводка «Всего / Записей / Дней»,
-// карточка «Фильтр» с фишками, дальше по дням — карточка на день с суммой в
+// карточка со строкой фильтра, дальше по дням — карточка на день с суммой в
 // шапке и строками расходов
 function fbHistHtml(b){
-  const st = FB.hist || {sel: [], open: false};
+  const st = FB.hist || {sel: []};
   const rows = fbHistRows(b);
   const sum = rows.reduce((a, e) => a + (e.amount || 0), 0);
-  // фильтр раскрывается на месте — фишками, выбранные золотые
-  const chips = fbSelChips(b, st.sel || [], 'fbHistPick');
   // по дням: у каждого дня своя карточка с суммой в шапке
   const byDay = [];
   rows.forEach(e => {
@@ -27735,8 +27775,7 @@ function fbHistHtml(b){
     + rpoSummary([rpoStat('Всего', 'hist.sum', sum),
                   rpoStat('Записей', 'hist.n', rows.length, {unit: ''}),
                   rpoStat('Дней', 'hist.days', byDay.length, {unit: ''})])
-    + `<section class="rp-panel"><button type="button" class="rp-filter" id="fbHistBtn" aria-expanded="${st.open ? 'true' : 'false'}" onclick="fbHistToggle()"><span>Фильтр<small>${fbHistTitle(b)}</small></span>${luc('chevron-down')}</button>
-      <div class="rp-chips rp-filter-chips" id="fbHistF"${st.open ? '' : ' hidden'}>${chips}</div></section>`
+    + `<section class="rp-panel">${fbSelRow(b, st.sel || [], 'hist')}</section>`
     + (days || '<section class="rp-panel rp-empty" role="status">Таких расходов в этом месяце не было</section>');
 }
 // Строка расхода: название (статья, или вид и кому), подпись через точку,
@@ -27765,19 +27804,136 @@ function fbDepBtnRp(e){
   if(!l || !FB_DEP_GROUPS.includes(l.group) || e.deposit || e.kind || e.kind_t || e.dep_use || !(e.amount > 0)) return '';
   return `<button type="button" data-id="${escS(e.id)}" onclick="fbEntrySplit(this.dataset.id)">${fbDepT(l)}</button>`;
 }
-// Раскрываем на месте, без перерисовки: фишки показываются, шеврон переворачивается
-function fbHistToggle(){
-  FB.hist.open = !FB.hist.open;
-  const w = document.getElementById('fbHistF'), btn = document.getElementById('fbHistBtn');
-  if(w) w.hidden = !FB.hist.open;
-  if(btn) btn.setAttribute('aria-expanded', FB.hist.open ? 'true' : 'false');
+
+// ── Фильтр статей: строка и нижняя панель (пакет ChatGPT AMBAR-RP-FILTERS, 4 дек 2026) ──
+// Вместо раскрытого облака фишек — одна строка: значок, выбор («Все расходы» /
+// название / «N категории»), шеврон; выбрано — золотом, рядом крестик сброса. По
+// строке открывается панель «Категории расходов» над таббаром: ровные строки с
+// чекбоксами, сверху «Все расходы» (снимает черновик), внизу «Применить». Выбор в
+// панели — черновик: в состояние (FB.rpoSel / FB.hist.sel) он уходит целиком по
+// «Применить»; крестик, фон, Escape и стрелка назад закрывают без применения.
+// Пункта «Без статьи» в списке нет (владелец, 4 дек 2026), «Что-то ещё» — обычная
+// статья без группы. host: rpo — карточка периода главной «РП−», hist — «История».
+const FB_SEL_HOST = {
+  rpo:  {get: () => FB.rpoSel || [], set: v => { FB.rpoSel = v; }, paint: () => fbRpOutPaint()},
+  hist: {get: () => (FB.hist || {}).sel || [], set: v => { if(FB.hist) FB.hist.sel = v; }, paint: () => fbHistPaint()},
+};
+let FB_SHEET = null;   // открытая панель: {host, draft, wrap, b}
+// Подпись строки: ничего — «Все расходы», одна — её название, несколько — сколько
+function fbSelLabel(b, sel){
+  if(!sel.length) return 'Все расходы';
+  if(sel.length === 1) return fbSelTitle(b, sel);
+  const n = sel.length, d = n % 10, h = n % 100;
+  return n + ' ' + (d === 1 && h !== 11 ? 'категория' : d >= 2 && d <= 4 && (h < 12 || h > 14) ? 'категории' : 'категорий');
+}
+// Строка фильтра: кнопка с выбором и, пока что-то выбрано, крестик сброса рядом
+function fbSelRow(b, sel, host){
+  const on = sel.length > 0;
+  return `<div class="rp-fsel"><button type="button" class="rp-fsel-btn" id="fbSel-${host}" data-on="${on ? 'true' : 'false'}" aria-haspopup="dialog" aria-expanded="false" onclick="fbSelOpen('${host}')">${luc('sliders-horizontal')}<span>${fbSelLabel(b, sel)}</span>${luc('chevron-down')}</button>${
+    on ? `<button type="button" class="rp-fsel-x" onclick="fbSelClear('${host}')" aria-label="Сбросить фильтр">${luc('x')}</button>` : ''}</div>`;
+}
+// Крестик у строки: снять все категории; период не трогается
+function fbSelClear(host){
+  const h = FB_SEL_HOST[host]; if(!h) return;
+  h.set([]); h.paint();
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
-// Выбрать можно несколько: «Все расходы» снимает выбор, остальные копятся
-function fbHistPick(f){
-  FB.hist.sel = fbSelToggle(FB.hist.sel || [], f);
-  fbHistPaint();
+// Открыть панель: черновик — копия применённого набора. Книги в памяти нет — списка
+// категорий нет, панель не открывается (а не пустой список и сброшенный фильтр).
+function fbSelOpen(host){
+  const h = FB_SEL_HOST[host]; if(!h) return;
+  const b = fbBook(FB.month) || Object.values(FB.months)[0]; if(!b) return;
+  fbSelClose(true);
+  const wrap = document.createElement('div'); wrap.className = 'rp-sheet-wrap';
+  FB_SHEET = {host, draft: h.get().filter(f => f !== 'none'), wrap, b};
+  wrap.innerHTML = `<button type="button" class="rp-sheet-scrim" onclick="fbSelClose()" aria-label="Закрыть без применения"></button>
+    <section class="rp-sheet" role="dialog" aria-modal="true" aria-labelledby="fbSheetT">
+      <div class="rp-sheet-grip" aria-hidden="true"></div>
+      <header class="rp-sheet-head"><h2 id="fbSheetT">Категории расходов</h2><button type="button" class="rp-sheet-x" onclick="fbSelClose()" aria-label="Закрыть без применения">${luc('x')}</button></header>
+      <div class="rp-sheet-list" id="fbSheetL" onchange="fbSelDraft(event)"></div>
+      <footer class="rp-sheet-foot"><button type="button" class="rp-sheet-apply" onclick="fbSelApply()"><span>Применить</span><small id="fbSheetN"></small></button></footer>
+    </section>`;
+  fbSelNav(wrap);
+  document.body.append(wrap);
+  fbSelList();
+  const btn = document.getElementById('fbSel-' + host); if(btn) btn.setAttribute('aria-expanded', 'true');
+  document.addEventListener('keydown', fbSelKey);
+  window.addEventListener('resize', fbSelNavR);
+  try{ wrap.querySelector('.rp-sheet-x').focus({preventScroll: true}); }catch(e){}
+  try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
+}
+// Панель и затемнение — над таббаром: его верх меряем, пока он показан под разделом
+// (bar-on / ckl-bar); без таббара панель лежит на самом низу
+function fbSelNav(wrap){
+  const ov = document.getElementById('accOv'), bar = document.querySelector('.tabbar');
+  const on = ov && bar && ov.classList.contains('show') && (ov.classList.contains('bar-on') || ov.classList.contains('ckl-bar'));
+  const nav = on ? Math.max(0, Math.round(window.innerHeight - bar.getBoundingClientRect().top)) : 0;
+  wrap.style.setProperty('--rpsh-nav', nav + 'px');
+  wrap.classList.toggle('nav', nav > 0);
+}
+function fbSelNavR(){ if(FB_SHEET) fbSelNav(FB_SHEET.wrap); }
+// Список панели: «Все расходы» с галочкой, пока черновик пуст, дальше категории
+// чекбоксами; значки — из реестра LUC (fbHistOpts)
+function fbSelList(){
+  const s = FB_SHEET, list = document.getElementById('fbSheetL'); if(!s || !list) return;
+  const opts = fbHistOpts(s.b).filter(o => o.id !== ''), none = !s.draft.length;
+  list.innerHTML = `<div class="rp-sheet-all"><button type="button" class="rp-sheet-opt" aria-pressed="${none ? 'true' : 'false'}" onclick="fbSelAll()">${luc('layers-2')}<span>Все расходы</span>${none ? luc('check', 'rp-sheet-tick') : ''}</button></div>`
+    + opts.map(o => `<label class="rp-sheet-opt">${luc(o.i || 'circle')}<span>${o.t}</span><input type="checkbox" class="rp-sheet-check" data-sel="${escS(o.id)}"${s.draft.includes(o.id) ? ' checked' : ''}><i class="rp-sheet-box" aria-hidden="true">${luc('check')}</i></label>`).join('');
+  fbSelCount();
+}
+// Счётчик на «Применить» и галочка у «Все расходы» — по черновику, без перерисовки списка
+function fbSelCount(){
+  const s = FB_SHEET; if(!s) return;
+  const n = document.getElementById('fbSheetN'); if(n) n.textContent = s.draft.length ? '· ' + s.draft.length : '';
+  const all = document.querySelector('#fbSheetL .rp-sheet-all .rp-sheet-opt'); if(!all) return;
+  all.setAttribute('aria-pressed', s.draft.length ? 'false' : 'true');
+  const t = all.querySelector('.rp-sheet-tick');
+  if(s.draft.length){ if(t) t.remove(); } else if(!t) all.insertAdjacentHTML('beforeend', luc('check', 'rp-sheet-tick'));
+}
+function fbSelDraft(ev){
+  const s = FB_SHEET, inp = ev && ev.target; if(!s || !inp || !inp.dataset || inp.dataset.sel === undefined) return;
+  const id = inp.dataset.sel;
+  s.draft = inp.checked ? s.draft.filter(x => x !== id).concat(id) : s.draft.filter(x => x !== id);
+  fbSelCount();
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+function fbSelAll(){
+  const s = FB_SHEET; if(!s) return;
+  s.draft = []; fbSelList();
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+// «Применить»: весь черновик — в состояние одним разом, страница перерисовывается,
+// панель закрывается
+function fbSelApply(){
+  const s = FB_SHEET; if(!s) return;
+  const h = FB_SEL_HOST[s.host], next = s.draft.slice();
+  h.set(next); h.paint();
+  fbSelClose();
+  try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+}
+// Закрыть без применения: черновик забыт, фокус — на строку (quiet — без фокуса,
+// когда уходим со страницы). true — панель была открыта (accBack: это и есть шаг назад).
+function fbSelClose(quiet){
+  const s = FB_SHEET; if(!s) return false;
+  FB_SHEET = null;
+  document.removeEventListener('keydown', fbSelKey);
+  window.removeEventListener('resize', fbSelNavR);
+  s.wrap.classList.add('out');
+  setTimeout(() => s.wrap.remove(), 170);
+  const btn = document.getElementById('fbSel-' + s.host);
+  if(btn){ btn.setAttribute('aria-expanded', 'false'); if(!quiet) try{ btn.focus({preventScroll: true}); }catch(e){} }
+  return true;
+}
+// Escape закрывает без применения; Tab ходит по кругу внутри панели
+function fbSelKey(e){
+  const s = FB_SHEET; if(!s) return;
+  if(e.key === 'Escape'){ e.preventDefault(); fbSelClose(); return; }
+  if(e.key !== 'Tab') return;
+  const f = [...s.wrap.querySelectorAll('button,input')].filter(x => !x.disabled), a = document.activeElement;
+  if(!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if(e.shiftKey && (a === first || !s.wrap.contains(a))){ e.preventDefault(); last.focus(); }
+  else if(!e.shiftKey && (a === last || !s.wrap.contains(a))){ e.preventDefault(); first.focus(); }
 }
 
 // ── Экран «Бюджет» ────────────────────────────────────────────────────────
@@ -28956,6 +29112,7 @@ function rpoIco(name){
 // ленту на то же место (пакет: вперёд — с начала, назад — где были). Назад
 // это или вперёд — говорит accBack (RPO.back) перед вызовом ACC_BACK.
 function rpoMount(page, key, content, dock, dockCls){
+  fbSelClose(true);                                  // открытая панель фильтра не переживает смену страницы
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
   ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr');
   ov.classList.add('rpo');
@@ -29039,13 +29196,14 @@ function fbLineDay(b){ return FB.month === fbMonthNow() ? b.today : b.last; }
 // «Дни | Месяцы» (FB.rpoMode, по умолчанию дни), окошко периода со стрелками —
 // день (FB.rpoOff дней назад от сегодня, как DAY_OFFSET у полос дня) или месяц
 // (FB.month), сумма расходов из РП за период по выбранным статьям (FB.rpoSel —
-// те же фишки, что на «Истории»), тап по окошку — к сегодня / к текущему месяцу.
+// строка фильтра и панель, те же, что на «Истории»), тап по окошку — к сегодня / к текущему месяцу.
 // День карточки держит FB.month своим месяцем: плитки статей и подпись раздела — за него.
 function fbRpOutPage(){
   const b = fbBook(FB.month); if(!b) return;
   FB.rpOut = true; FB.rpPage = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null; FB.who = null;
   FB.loanPage = false; FB.movePage = false; FB.mvHist = false; FB.depPage = false;
   if(!FB.rpoMode) FB.rpoMode = 'day';
+  if(FB.rpoSel) FB.rpoSel = FB.rpoSel.filter(f => f !== 'none');   // пункта «Без статьи» больше нет — старый выбор его не держит
   fbRpOutDayFit(b);
   fbActSet('');
   _setText('accTitle', 'РП−'); _setText('accSub', fbMonthT(b.month));
@@ -29082,11 +29240,11 @@ function fbRpOutMenu(b){
 function fbRpOutDay(){ return _dayIsoFor(FB.rpoOff || 0); }
 // Начинка карточки: «Дни | Месяцы», окошко периода (день — как у полос дня:
 // «Сегодня / 3 декабря, среда», дальше число и день недели; месяц — «Декабрь 2026»),
-// подпись «За день» / «За месяц», сумма, «Фильтр» с фишками. Книги нет — число
-// скелетом (не пришла — прочерк), фишки — по любой книге в памяти.
+// подпись «За день» / «За месяц», сумма, строка фильтра статей. Книги нет — число
+// скелетом (не пришла — прочерк), подпись фильтра — по любой книге в памяти.
 function fbRpOutCard(b){
   const day = FB.rpoMode !== 'month', m = FB.month || fbMonthNow(), off = FB.rpoOff || 0;
-  const sel = FB.rpoSel || [], open = !!FB.rpoFOpen;
+  const sel = FB.rpoSel || [];
   const nb = b || Object.values(FB.months)[0] || {};
   let win;
   if(day){ const {имя, дата} = dayBarLabels(off); win = `<b>${имя}</b><i>${дата}</i>`; }
@@ -29107,8 +29265,7 @@ function fbRpOutCard(b){
     <div class="rp-overview-label">${day ? 'За день' : 'За месяц'}</div>
     <div class="rp-overview-value">${num}<small class="rp-unit">AED</small></div>
   </div>
-  <button type="button" class="rp-filter" id="rpoFBtn" aria-expanded="${open ? 'true' : 'false'}" onclick="fbRpOutFToggle()"><span>Фильтр<small>${fbSelTitle(nb, sel)}</small></span>${luc('chevron-down')}</button>
-  <div class="rp-chips rp-filter-chips" id="rpoF"${open ? '' : ' hidden'}>${fbSelChips(nb, sel, 'fbRpOutPick')}</div>`;
+  ${fbSelRow(nb, sel, 'rpo')}`;
 }
 // Сумма карточки: расходы из РП за день или месяц по выбранным статьям. Без
 // фильтра — ровно то число, что и везде (safe.rp_out месяца, expenses_sum дня);
@@ -29194,19 +29351,6 @@ function fbRpOutBind(){
   card.dataset.swipe = '1';
   daySwipe(card, {день: () => FB.rpoMode !== 'month' ? (FB.rpoOff || 0) : ((FB.month || fbMonthNow()) >= fbMonthNow() ? 0 : 1),
                   шаг: d => fbRpOutStep(d)});
-}
-// Фильтр раскрывается на месте, без перерисовки; выбор фишкой пересчитывает сумму
-function fbRpOutFToggle(){
-  FB.rpoFOpen = !FB.rpoFOpen;
-  const w = document.getElementById('rpoF'), btn = document.getElementById('rpoFBtn');
-  if(w) w.hidden = !FB.rpoFOpen;
-  if(btn) btn.setAttribute('aria-expanded', FB.rpoFOpen ? 'true' : 'false');
-  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
-}
-function fbRpOutPick(f){
-  FB.rpoSel = fbSelToggle(FB.rpoSel || [], f);
-  fbRpOutPaint();
-  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
 // Разделы расхода плитками: значок и подпись, нажал — своя страница
 function fbRpSections(b){
@@ -32315,6 +32459,8 @@ function accBack(){
   // полноэкранный режим сканера висел поверх обычного списка, шапка ложилась
   // на карточки, и страница переставала слушаться пальца.
   try{ SCAN.stop(); }catch(e){}
+  // Открыта панель фильтра «РП−» — стрелка сначала закрывает её, не применяя (ровно на шаг)
+  if(fbSelClose()) return;
   // Черновик правок заявки: сперва спросить, потом уходить.
   if(typeof xsDirty === 'function' && xsDirty()){ xsAsk(accBack); return; }
   // Сначала шаг назад внутри раздела. В чек-лист возвращаемся только с его

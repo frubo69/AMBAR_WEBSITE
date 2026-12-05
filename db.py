@@ -1958,6 +1958,27 @@ async def set_free_allowed(telegram_id: int, allowed: bool, by: int = 0):
     )
 
 
+async def is_crypto_emu_allowed(telegram_id: int) -> bool:
+    """Открыта ли клиенту «Эмуляция» — заказ, который проходит ровно как
+    оплаченный криптой, только без перевода (владелец, 5 дек 2026). Белый
+    список, как «В долг» и «Без оплаты»; включает только владелец."""
+    u = await get_user(int(telegram_id))
+    return bool(u and u.get("crypto_emu_allowed") and not u.get("is_banned"))
+
+
+async def set_crypto_emu_allowed(telegram_id: int, allowed: bool, by: int = 0):
+    """Включить/выключить «Эмуляцию» у клиента."""
+    db = _db_or_none()
+    if db is None: return
+    now = datetime.now(timezone.utc)
+    await db.users.update_one(
+        {"telegram_id": int(telegram_id)},
+        {"$set": {"crypto_emu_allowed": bool(allowed),
+                  "crypto_emu_allowed_changed_at": now.isoformat(),
+                  "crypto_emu_allowed_changed_by": int(by) if by else 0}},
+    )
+
+
 async def get_debt(telegram_id: int) -> float:
     u = await get_user(int(telegram_id))
     return _round_aed((u or {}).get("debt"))
@@ -7500,7 +7521,9 @@ async def orders_between(since_iso: str, until_iso: str) -> list:
          "total": 1, "tip": 1, "payment_method": 1, "paid": 1, "prepaid": 1,
          "crypto_paid": 1, "office_id": 1, "status": 1,
          # раздельная оплата и чай операторов по каталогу (книга финансов)
-         "pay_parts": 1, "items.id": 1, "items.qty": 1})
+         "pay_parts": 1, "items.id": 1, "items.qty": 1,
+         # «Эмуляция»: заказ как крипта, а денег нет — книга и кошелёк его не считают
+         "crypto_emu": 1})
     return await cur.to_list(length=50000)
 
 

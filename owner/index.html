@@ -43942,6 +43942,22 @@ async function ownerToggleFreeAllowed(tgId){
   }
 }
 
+// «Эмуляция» (владелец, 5 дек 2026): заказ клиента уходит как оплаченный
+// криптой, без перевода, и в выручку не идёт. Только владельцу: менеджерам
+// поле не приходит, переключателя у них нет.
+async function ownerToggleCremuAllowed(tgId){
+  if(!window.ownerApi) return;
+  const c = (_customersCache||[]).find(u=>String(u.telegram_id)===String(tgId));
+  const target = !(c && c.crypto_emu_allowed);
+  try{
+    const r = await ownerApi.ownerFetch('/api/owner/customers/'+tgId+'/debt',
+                                        {method:'POST', body:{crypto_emu_allowed:target}});
+    _applyDebtResponse(tgId, r);
+  }catch(e){
+    alert('Ошибка: '+(e.message||'unknown'));
+  }
+}
+
 async function ownerSaveDebt(tgId){
   if(!window.ownerApi) return;
   const inp = document.getElementById('dtDebtInput');
@@ -50264,6 +50280,16 @@ const DETAIL = {
             <input type="checkbox" id="dtFreeAllow" ${c.free_allowed?'checked':''}
               onchange="ownerToggleFreeAllowed(${c.telegram_id})"><i></i></label>
         </div>
+        ${('crypto_emu_allowed' in c) && window._ambarCaps && window._ambarCaps.is_owner ? `
+        <div class="ofd-p">
+          <div class="ofd-p-b">
+            <div class="ofd-p-n">Разрешить «Эмуляция»</div>
+            <div class="ofd-p-s">${c.crypto_emu_allowed ? 'заказ уходит как оплаченный криптой — в выручку не идёт' : 'сейчас недоступна этому клиенту'}</div>
+          </div>
+          <label class="tg" style="width:44px;height:26px;flex:0 0 auto">
+            <input type="checkbox" id="dtCremuAllow" ${c.crypto_emu_allowed?'checked':''}
+              onchange="ownerToggleCremuAllowed(${c.telegram_id})"><i></i></label>
+        </div>` : ''}
         <div class="ofd-p">
           <div class="ofd-p-b">
             <div class="ofd-p-n">Текущий долг</div>

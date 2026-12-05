@@ -2405,6 +2405,10 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
             <span class="pm-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M7.7 8.9h8.6"/><path d="M12 8.9v7.3"/><path d="M9.4 11.3h5.2"/></svg></span>
             <span class="pm-lbl" id="pm-crypto-lbl">Криптой</span>
           </button>
+          <button type="button" class="pm-opt" id="pm-cremu" aria-pressed="false" style="display:none" onclick="selectPayMethod('cremu')">
+            <span class="pm-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" stroke-dasharray="3.2 2.6"/><path d="M7.7 8.9h8.6"/><path d="M12 8.9v7.3"/><path d="M9.4 11.3h5.2"/></svg></span>
+            <span class="pm-lbl" id="pm-cremu-lbl">Эмуляция</span>
+          </button>
           <button type="button" class="pm-opt" id="pm-debt" aria-pressed="false" style="display:none" onclick="selectPayMethod('debt')">
             <span class="pm-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><path d="M9.5 7h7M9.5 11h7"/></svg></span>
             <span class="pm-lbl" id="pm-debt-lbl">В долг</span>
@@ -3412,6 +3416,10 @@ let DEBT_ENABLED = localStorage.getItem('ambar_debt_enabled')==='1';
 // «Без оплаты» — заказ, за который денег не берут; открывается владельцем
 // по белому списку, сервер всё равно перепроверяет
 let FREE_ENABLED = localStorage.getItem('ambar_free_enabled')==='1';
+// «Эмуляция» (владелец, 5 дек 2026): заказ уходит как оплаченный криптой, без
+// счёта и перевода. Белый список владельца, сервер перепроверяет.
+let CREMU_ENABLED = localStorage.getItem('ambar_cremu_enabled')==='1';
+let _cremuBusy = false;
 let DEBT_BALANCE = parseFloat(localStorage.getItem('ambar_debt_balance')||'0')||0;
 // Client-side demo flow. Auto-disabled by /api/me (crypto_real_mode) once the
 // server has a real receive wallet + on-chain watcher — see initMe(). Defaults
@@ -3447,7 +3455,7 @@ function toggleTestOrder(on){
   testOrder=!!on && TEST_ORDERS;
   const row=el('pm-test'); if(row) row.classList.toggle('on', testOrder);
   const cb=el('pm-test-cb'); if(cb && cb.checked!==testOrder) cb.checked=testOrder;
-  if(testOrder && payMethod==='crypto'){ selectPayMethod('cash'); }
+  if(testOrder && (payMethod==='crypto'||payMethod==='cremu')){ selectPayMethod('cash'); }
   try{ haptic.select(); }catch(e){}
 }
 function resetTestOrder(){ if(testOrder||el('pm-test-cb')?.checked) toggleTestOrder(false); }
@@ -3557,6 +3565,8 @@ async function checkBanStatus(){
       else{localStorage.removeItem('ambar_debt_enabled');DEBT_ENABLED=false;}
       if(d.free_allowed){localStorage.setItem('ambar_free_enabled','1');FREE_ENABLED=true;}
       else{localStorage.removeItem('ambar_free_enabled');FREE_ENABLED=false;}
+      if(d.crypto_emu_allowed){localStorage.setItem('ambar_cremu_enabled','1');CREMU_ENABLED=true;}
+      else{localStorage.removeItem('ambar_cremu_enabled');CREMU_ENABLED=false;}
       DEBT_BALANCE=+d.debt||0;
       localStorage.setItem('ambar_debt_balance',String(DEBT_BALANCE));
       // Флажок «Тестовый заказ» — только тем, кому сервер его открыл.
@@ -4127,6 +4137,7 @@ function applyLang(){
   set('pm-crypto-lbl',lang==='ru'?'Криптой':'Crypto');
   set('pm-debt-lbl',lang==='ru'?'В долг':'On tab');
   set('pm-free-lbl',lang==='ru'?'Без оплаты':'No charge');
+  set('pm-cremu-lbl',lang==='ru'?'Эмуляция':'Emulation');
   set('pm-soon',lang==='ru'?'Скоро':'Soon');
   el('tip-input').placeholder=lang==='ru'?'Введите сумму...':'Enter amount...';
   set('mtl-gps','GPS');set('mtl-manual',lang==='ru'?'Вручную':'Manual');
@@ -6923,7 +6934,7 @@ async function offerLoad(){
   }
   OFFER=d; OFFER_CODE=d.code;
   try{localStorage.setItem('ambar_offer',OFFER_CODE);}catch(e){}
-  if(payMethod==='crypto'){ payMethod='cash'; localStorage.setItem('ambar_pay_method','cash'); }
+  if(payMethod==='crypto'||payMethod==='cremu'){ payMethod='cash'; localStorage.setItem('ambar_pay_method','cash'); }
   // По ссылке корзина собирается заново из предложения; при обычном запуске
   // корзина своя, скидка просто применится, если набор на месте.
   if(fromLink){ offerFill(); haptic.success(); go('cart'); }
@@ -7078,7 +7089,7 @@ function placeOrder(){
   // Персональное предложение: код уходит с заказом, скидку и подарок кладёт
   // сервер. Криптой не оформляется: счёт считался бы без скидки.
   if(offerCovered()){
-    if(payMethod==='crypto'){ showToast(offerStateText('no_crypto'),'err'); haptic.error(); return; }
+    if(payMethod==='crypto'||payMethod==='cremu'){ showToast(offerStateText('no_crypto'),'err'); haptic.error(); return; }
     payload.offer=OFFER_CODE;
   }
   // Crypto prepay: branch off into the on-chain invoice flow. The order is
@@ -7087,7 +7098,7 @@ function placeOrder(){
   if(testOrder){
     // Тест-заказ: метку ставит сервер по списку тестеров, флажок — просьба.
     payload.test=true;
-    if(payMethod==='crypto'){ showToast('Тестовый заказ криптой не оформляется','err'); return; }
+    if(payMethod==='crypto'||payMethod==='cremu'){ showToast('Тестовый заказ криптой не оформляется','err'); return; }
   }
   if(payMethod==='crypto' && CRYPTO_ENABLED){
     payload.payment_method='crypto';
@@ -7098,6 +7109,13 @@ function placeOrder(){
     // to the invoice.
     if(!_isVerified()){ _cryptoVerifyCtx=_ctx; showVerifyWall(true); return; }
     startCryptoPayment(_ctx);
+    return;
+  }
+  // «Эмуляция»: заказ сразу уходит как оплаченный криптой — без счёта и
+  // перевода. Ветка настоящей крипты выше не тронута.
+  if(payMethod==='cremu' && CREMU_ENABLED){
+    payload.payment_method='crypto_emu';
+    cremuSubmit({payload,oid,items,total,addr});
     return;
   }
   payload.payment_method = (payMethod === 'free' && FREE_ENABLED) ? 'free'
@@ -7245,6 +7263,12 @@ function selectPayMethod(m){
   }
   if(m==='debt' && !DEBT_ENABLED)return; // hidden unless whitelisted — safety net
   if(m==='free' && !FREE_ENABLED)return;
+  if(m==='cremu'){
+    if(!CREMU_ENABLED) return;
+    // Как с настоящей криптой: тест-заказ и спецпредложение ею не оформляются.
+    if(testOrder){ haptic.light(); showToast('Тестовый заказ криптой не оформляется','err'); return; }
+    if(offerCovered()){ haptic.light(); showToast(offerStateText('no_crypto'),'err'); return; }
+  }
   payMethod=m;
   localStorage.setItem('ambar_pay_method',m);
   haptic.select();
@@ -7293,6 +7317,16 @@ function refreshPayMethodUI(){
     _seg&&_seg.classList.remove('has-free');
     if(payMethod==='free'){payMethod='cash';localStorage.setItem('ambar_pay_method','cash');}
   }
+  // «Эмуляция» — рядом с криптой, только тем, кому открыл владелец
+  const cremuBtn=el('pm-cremu');
+  if(CREMU_ENABLED){
+    if(cremuBtn)cremuBtn.style.display='';
+    _seg&&_seg.classList.add('has-cremu');
+  }else{
+    if(cremuBtn)cremuBtn.style.display='none';
+    _seg&&_seg.classList.remove('has-cremu');
+    if(payMethod==='cremu'){payMethod='cash';localStorage.setItem('ambar_pay_method','cash');}
+  }
   _applyPayMethodVisuals();
 }
 
@@ -7304,9 +7338,12 @@ function _applyPayMethodVisuals(){
   const debtSel=payMethod==='debt'&&DEBT_ENABLED;
   const freeSel=payMethod==='free'&&FREE_ENABLED;
   const trSel=payMethod==='transfer'&&TRANSFER_ENABLED;
-  const cashOn=!cryptoSel&&!debtSel&&!trSel&&!freeSel;
+  const cremuSel=payMethod==='cremu'&&CREMU_ENABLED;
+  const cashOn=!cryptoSel&&!debtSel&&!trSel&&!freeSel&&!cremuSel;
   const cashBtn=el('pm-cash'), cryptoBtn=el('pm-crypto'), debtBtn=el('pm-debt'),
-        freeBtn=el('pm-free'), trBtn=el('pm-transfer'), seg=el('pm-seg');
+        freeBtn=el('pm-free'), trBtn=el('pm-transfer'), seg=el('pm-seg'), cremuBtn=el('pm-cremu');
+  cremuBtn&&cremuBtn.classList.toggle('on',cremuSel);
+  cremuBtn&&cremuBtn.setAttribute('aria-pressed',cremuSel?'true':'false');
   cashBtn&&cashBtn.classList.toggle('on',cashOn);
   cryptoBtn&&cryptoBtn.classList.toggle('on',cryptoSel);
   debtBtn&&debtBtn.classList.toggle('on',debtSel);
@@ -7318,7 +7355,18 @@ function _applyPayMethodVisuals(){
   freeBtn&&freeBtn.setAttribute('aria-pressed',freeSel?'true':'false');
   trBtn&&trBtn.setAttribute('aria-pressed',trSel?'true':'false');
   // slide the gold thumb to the active option
-  seg&&seg.setAttribute('data-sel',cryptoSel?'crypto':(freeSel?'free':(debtSel?'debt':(trSel?'transfer':'cash'))));
+  seg&&seg.setAttribute('data-sel',cremuSel?'cremu':(cryptoSel?'crypto':(freeSel?'free':(debtSel?'debt':(trSel?'transfer':'cash')))));
+  // Бегунок. Пока «Эмуляции» нет, его ставят правила CSS, как раньше; с ней
+  // кнопок на одну больше — место считаем по видимым кнопкам.
+  const thumb=el('pm-thumb');
+  if(thumb){
+    if(CREMU_ENABLED && seg){
+      const vis=[...seg.querySelectorAll('.pm-opt')].filter(b=>b.style.display!=='none');
+      const on=Math.max(0,vis.findIndex(b=>b.classList.contains('on')));
+      thumb.style.width='calc((100% - 10px)/'+(vis.length||1)+')';
+      thumb.style.transform='translateX('+(on*100)+'%)';
+    }else{ thumb.style.width=''; thumb.style.transform=''; }
+  }
   const hint=el('pm-hint');
   if(hint){
     hint.innerHTML = trSel
@@ -7333,6 +7381,9 @@ function _applyPayMethodVisuals(){
       : freeSel
       ? (ru?'Заказ <b>без оплаты</b> — курьеру платить не нужно.'
            :'This order is <b>free of charge</b> — nothing to pay the courier.')
+      : cremuSel
+      ? (ru?'Заказ уйдёт оператору как <b>оплаченный криптой</b>.'
+           :'The order goes to the operator as <b>paid in crypto</b>.')
       : (ru?'Оплата <b>наличными</b> курьеру при получении.'
            :'Pay the courier <b>in cash</b> on delivery.');
     // re-trigger the crossfade-in each time the hint text swaps
@@ -7590,6 +7641,51 @@ function _cpSubmitPaidOrder(o){
     .catch(err=>console.error('Crypto order fetch error:',err));
   delete o._payload;
   localStorage.setItem('ambar_orders',JSON.stringify(orders.slice(0,50)));
+}
+
+// «Эмуляция»: заказ создаёт сервер сразу, как после подтверждённого перевода.
+// Корзину чистим только после ответа: отказ (способ закрыли) оставляет всё как было.
+function cremuSubmit(ctx){
+  if(_cremuBusy) return;
+  _cremuBusy=true;
+  const ru=lang==='ru';
+  const body={...ctx.payload, initData: tg?.initData||''};
+  fetch(`${AMBAR_API}/api/order`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+    .then(r=>r.json()).then(res=>{
+      if(!res||!res.ok){
+        const err=(res&&res.error)||'';
+        if(err==='crypto_emu_not_allowed'){
+          CREMU_ENABLED=false; localStorage.removeItem('ambar_cremu_enabled'); refreshPayMethodUI();
+        }
+        haptic.error();
+        showToast(err==='tobacco_needs_alcohol'?(res.why||(ru?'Сигареты — только вместе с алкоголем':'Cigarettes only with alcohol'))
+                  :(ru?'Не удалось оформить заказ. Попробуйте ещё раз.':'Could not place the order. Try again.'),'err');
+        return;
+      }
+      const oid=res.order_id||ctx.oid;
+      orders.unshift({order_id:oid,items:ctx.items,total:ctx.total,address:ctx.addr.label||ctx.addr.address,
+        status:'pending',payment_method:'crypto',paid:true,timestamp:new Date().toISOString()});
+      localStorage.setItem('ambar_orders',JSON.stringify(orders.slice(0,50)));
+      const ids=Object.keys(cart);
+      cart={};beerPcs={};tip=0;saveCart();
+      el('phone-err')&&el('phone-err').classList.remove('on');
+      el('phone-in')&&el('phone-in').classList.remove('err');
+      ids.forEach(id=>syncCtrl(id));updHdr();buildTips();
+      if(FOUNDER){
+        const _arr=getSaved(); _arr.splice(activeAddrIdx,1); setSaved(_arr);
+        setActiveAddr(_arr.length?0:null);
+        if(typeof renderSavedCards==='function') renderSavedCards();
+      }
+      // Как после подтверждённой оплаты: сервер уже верифицировал клиента.
+      localStorage.setItem('ambar_verified','1');
+      localStorage.removeItem('ambar_verify_pending');
+      localStorage.removeItem('ambar_verify_draft');
+      addNotification('cart',ru?'Оплата получена':'Payment received',(ru?'Заказ ':'Order ')+'#'+oid+(ru?' оплачен и передан оператору':' paid and sent to the operator'),{action:'orders',dedup_key:'paid_'+oid,notif_type:'placed',notif_oid:oid});
+      cryptoShowSuccess();
+    })
+    .catch(err=>{ console.error('Emu order fetch error:',err); haptic.error();
+      showToast(ru?'Не удалось оформить заказ. Попробуйте ещё раз.':'Could not place the order. Try again.','err'); })
+    .finally(()=>{ _cremuBusy=false; });
 }
 
 function cryptoShowSuccess(){

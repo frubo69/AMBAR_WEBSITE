@@ -666,6 +666,31 @@ async def handle_create_order(request: web.Request) -> web.Response:
             return web.json_response({"error": "free_not_allowed"},
                                      status=403, headers=CORS_HEADERS)
 
+    # «Эмуляция» (владелец, 5 дек 2026): заказ проходит ровно как оплаченный
+    # криптой — тот же вид у операторов, водителей и в сообщениях, та же
+    # автоверификация, — только перевода нет и его никто не ждёт. Отдельный
+    # способ: настоящая крипта (счёт, сторож сети, промоушен) не тронута.
+    # Белый список, сервер перепроверяет. На заказе скрытая метка crypto_emu:
+    # по ней книга, обзор и кошелёк владельца не считают его выручкой.
+    emu = False
+    if data.get("payment_method") == "crypto_emu":
+        try:
+            emu = await db.is_crypto_emu_allowed(uid)
+        except Exception as e:                     # noqa: BLE001
+            log.warning(f"[emu] allow check failed for uid={uid}: {e}")
+        if not emu:
+            log.warning(f"[order] rejected emu order {oid} from non-whitelisted uid={uid}")
+            return web.json_response({"error": "crypto_emu_not_allowed"},
+                                     status=403, headers=CORS_HEADERS)
+        # Сумма в USDT — как у настоящего счёта: товары по каталогу ÷ курс
+        # приёма, вверх до шага (handle_crypto_invoice_create).
+        _total = await _recompute_order_total_aed(data.get("items", []), data.get("tip", 0))
+        if _total <= 0:
+            return web.json_response({"error": "bad_total"}, status=400, headers=CORS_HEADERS)
+        _base = _total / CRYPTO_AED_PER_USDT if CRYPTO_AED_PER_USDT > 0 else 0.0
+        prepaid = {"method": "USDT · TRC-20", "txid": None,
+                   "amount_usdt": _pick_unique_crypto_amount(_base, set())}
+
     # Сигареты — только в паре с алкоголем (правило и его причина в tobacco.py).
     # Приложение это уже проверило, но корзина живёт на телефоне: решает сервер.
     # Проверка падает — заказ пропускаем: потерять живой заказ из-за сбоя в
@@ -712,7 +737,7 @@ async def handle_create_order(request: web.Request) -> web.Response:
         log.info(f"[offer] #{oid} по коду {_code}: скидка {offer.get('discount')} AED")
     try:
         result = await _finalize_accepted_order(data, user, oid, prepaid=prepaid, debt=debt, free=free,
-                                                test=test, offer=offer)
+                                                test=test, offer=offer, emu=emu)
     except Exception:
         if offer:
             await db.offer_release(_code, oid)
@@ -746,7 +771,8 @@ async def _finalize_accepted_order(src: dict, user: dict, oid: str, *,
                                    debt: bool = False,
                                    free: bool = False,
                                    test: bool = False,
-                                   offer: dict | None = None) -> dict:
+                                   offer: dict | None = None,
+                                   emu: bool = False) -> dict:
     """Persist an accepted order and run the full notification fan-out: customer
     card, first-order verification gate, operator + owner notifications, and
     referral points. Shared by the live POST /api/order path and the crypto
@@ -908,6 +934,11 @@ async def _finalize_accepted_order(src: dict, user: dict, oid: str, *,
         order_doc["crypto_amount_usdt"] = prepaid.get("amount_usdt")
         if prepaid.get("test"):
             order_doc["crypto_test"]    = True   # demo order — not a real payment
+        if emu:
+            # «Эмуляция»: для всех — заказ криптой, денег нет. Метку читают
+            # только выручка владельца и сверка кошелька; операторам и водителям
+            # она не уходит (их ответы собраны из перечня полей).
+            order_doc["crypto_emu"]     = True
     elif debt:
         order_doc["payment_method"] = "debt"
     elif free:
@@ -2023,6 +2054,8 @@ async def handle_me(request: web.Request) -> web.Response:
         # «Без оплаты» — такой же белый список: способ виден только тем, кому
         # владелец его включил (сервер всё равно перепроверяет).
         "free_allowed": bool(user_doc.get("free_allowed")) if user_doc else False,
+        # «Эмуляция» — тот же белый список, включает владелец.
+        "crypto_emu_allowed": bool(user_doc.get("crypto_emu_allowed")) if user_doc else False,
         # Фаундер: номер не подтверждает, вписывает свой или чужой, адрес
         # разовый. Приложение по этому флагу открывает поле и кнопку заказа.
         "founder": uid == _FOUNDER_ID,

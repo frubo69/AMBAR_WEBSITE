@@ -249,7 +249,8 @@ async def _crypto_orders(оплачены: set, month: str = "") -> dict:
     free = []
     for o in await db.orders_between(since, until):
         day = bizday.order_day(o)
-        if day not in days or not _is_crypto(o):
+        # «Эмуляция» — заказ как крипта, а денег на кошелёк не шло: не ждём их
+        if day not in days or not _is_crypto(o) or o.get("crypto_emu"):
             continue
         total = int(float(o.get("total") or 0))
         n += 1; aed += total
@@ -416,13 +417,14 @@ async def _match_orders(apply: bool, who: str = "") -> dict:
     orders = await db.get_orders_in_range(
         start, end, limit=None,
         fields=["order_id", "timestamp", "total", "status", "customer_name",
-                "payment_method", "paid", "crypto_paid"])
+                "payment_method", "paid", "crypto_paid", "crypto_emu"])
     # Заказ, за который уже заплатили криптой по счёту, второй раз не платят.
     занятые = {(v or {}).get("order_id") for v in byid.values()}
     занятые |= {(v or {}).get("order_id") for v in links.values()}
     свободные = [o for o in orders
                  if str(o.get("order_id") or "") not in занятые
                  and (o.get("status") or "") not in DEAD
+                 and not o.get("crypto_emu")
                  and float(o.get("total") or 0) > 0]
 
     pairs, взято, спорных = [], 0, 0

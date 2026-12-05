@@ -329,6 +329,8 @@ def _last_7_days(all_orders: dict, ref_day_start: datetime = None) -> list:
     orders = _orders_in_window(all_orders, start, end)
     buckets = [0] * 7
     for dt, o in orders:
+        if o.get("crypto_emu"):                    # «Эмуляция» — не выручка
+            continue
         idx = (_order_day_dt(o).date() - start.date()).days
         if 0 <= idx < 7:
             buckets[idx] += int(o.get("total", 0) or 0)
@@ -639,6 +641,11 @@ async def handle_finance(request):
     free_aed = sum(int(o.get("total", 0) or 0) for o in free_delivered)
     curr_orders = [(k, o) for k, o in curr_orders if not _free(o)]
     prev_orders = [(k, o) for k, o in prev_orders if not _free(o)]
+    # «Эмуляция» — заказ как крипта, а денег нет: в выручку не входит, как и
+    # «без оплаты», но отдельной строкой не показывается (владелец, 5 дек 2026).
+    import cash_math as _cme
+    curr_orders = [(k, o) for k, o in curr_orders if not _cme.is_crypto_emu(o)]
+    prev_orders = [(k, o) for k, o in prev_orders if not _cme.is_crypto_emu(o)]
     rev_curr = _sum_field(curr_orders, "total")
     rev_prev = _sum_field(prev_orders, "total")
     pct = _delta_pct(rev_curr, rev_prev)
@@ -838,7 +845,8 @@ async def handle_finance(request):
     crypto_usdt = round(sum(_usdt(o) for o in crypto_delivered), 2)
     # Paid on-chain but still in flight — the money is ALREADY on the wallet.
     inflight = [o for _, o in curr_all
-                if _is_crypto(o) and o.get("status") in ("pending", "approved")]
+                if _is_crypto(o) and not _cm.is_crypto_emu(o)
+                and o.get("status") in ("pending", "approved")]
 
     return web.json_response({
         "period": period,
@@ -974,7 +982,8 @@ def _invited_was_new(u: dict):
         return None
 
 
-def _serialize_user(u: dict, orders: list | None = None, stats: dict | None = None) -> dict:
+def _serialize_user(u: dict, orders: list | None = None, stats: dict | None = None,
+                    owner: bool = False) -> dict:
     """Convert a user doc into a JSON-safe dict for the owner dashboard.
 
     stats — доставлено и потрачено по самим заказам (db.customer_delivered_stats):
@@ -1054,6 +1063,9 @@ def _serialize_user(u: dict, orders: list | None = None, stats: dict | None = No
         "invited_via":         u.get("invited_via", ""),
         "referred_by":         u.get("referred_by"),
     }
+    if owner:
+        # «Эмуляция» — только владельцу: менеджеры в STAR её не видят вовсе.
+        out["crypto_emu_allowed"] = bool(u.get("crypto_emu_allowed"))
     if orders is not None:
         out["recent_orders"] = orders[:20]
     return out
@@ -1081,7 +1093,7 @@ async def handle_customers(request):
     users = await db.get_all_customers()
     result = []
     for u in users:
-        result.append(_serialize_user(u))
+        result.append(_serialize_user(u, owner=bool(request.get("is_owner"))))
     result.sort(key=lambda c: c["total_spent"], reverse=True)
     return web.json_response(
         {"customers": result, "total": len(result)},
@@ -1539,7 +1551,8 @@ async def handle_customer_detail(request):
         })
 
     return web.json_response(
-        _serialize_user(user, safe_orders, await db.customer_delivered_stats(tg_id)),
+        _serialize_user(user, safe_orders, await db.customer_delivered_stats(tg_id),
+                        owner=bool(request.get("is_owner"))),
         headers=CORS_HEADERS,
         dumps=lambda o: __import__("json").dumps(o, default=_json_default),
     )
@@ -2506,7 +2519,8 @@ async def handle_operators(request):
                 continue
             by_district.append({
                 "id": d, "code": OFFICE_CODES.get(d, ""), "name": OFFICE_NAMES.get(d, d),
-                "orders": len(_d), "aed": sum(int(x.get("total") or 0) for x in _d)})
+                "orders": len(_d), "aed": sum(int(x.get("total") or 0) for x in _d
+                                              if not x.get("crypto_emu"))})
 
         out.append({
             "id": op["id"], "name": op["name"], "senior": op["senior"],
@@ -2514,7 +2528,7 @@ async def handle_operators(request):
             "districts": [{"id": d, "code": OFFICE_CODES.get(d, ""),
                            "name": OFFICE_NAMES.get(d, d)} for d in op["districts"]],
             "orders": len(alls), "delivered": len(dl),
-            "aed": sum(int(o.get("total") or 0) for _, o in dl),
+            "aed": sum(int(o.get("total") or 0) for _, o in dl if not o.get("crypto_emu")),
             "manual": sum(1 for _, o in alls if o.get("source") == "manual"),
             "cancelled": sum(1 for _, o in alls
                              if o.get("status") in ("declined", "cancelled")),
@@ -2569,7 +2583,7 @@ async def handle_operators(request):
             "operator": staff.DISTRICT_OPERATOR.get(
                 info["districts"][0], "") if info["districts"] else "",
             "orders": len(alls), "delivered": len(dl),
-            "aed": sum(int(o.get("total") or 0) for _, o in dl),
+            "aed": sum(int(o.get("total") or 0) for _, o in dl if not o.get("crypto_emu")),
             "cancelled": sum(1 for _, o in alls
                              if o.get("status") in ("declined", "cancelled")),
             "avg_min": dv["avg_min"], "avg_sample": dv["sample"],
@@ -2685,6 +2699,9 @@ async def handle_office(request):
     curr      = mine(_orders_in_window(all_orders, start, end))          # доставленные
     prev      = mine(_orders_in_window(all_orders, prev_start, prev_end))
     curr_all  = mine(_all_orders_in_window(all_orders, start, end))      # любой статус
+    # «Эмуляция» — как на главной: в выручку района не входит
+    curr = [(dt, o) for dt, o in curr if not o.get("crypto_emu")]
+    prev = [(dt, o) for dt, o in prev if not o.get("crypto_emu")]
 
     rev = _sum_field(curr, "total")
     rev_prev = _sum_field(prev, "total")
@@ -3293,6 +3310,8 @@ async def handle_customer_debt(request):
                                repayment, correction, etc.). Logged to debt_history.
       {"debt_allowed": true} — enable/disable the В ДОЛГ payment option.
       {"free_allowed": true} — enable/disable «Без оплаты» (заказ без денег).
+      {"crypto_emu_allowed": true} — «Эмуляция»: заказ как оплаченный криптой,
+                               без перевода; только владелец.
     Returns the updated customer row."""
     raw = request.match_info["telegram_id"]
     try:
@@ -3323,6 +3342,15 @@ async def handle_customer_debt(request):
         changed["free_allowed"] = allowed
         log.info(f"[free] owner {owner_id} set free_allowed={allowed} for {tg_id}")
 
+    if "crypto_emu_allowed" in body:
+        # Менеджеру — как будто такого поля нет: о способе он знать не должен.
+        if not request.get("is_owner"):
+            return web.json_response({"error": "nothing to change"}, status=400, headers=CORS_HEADERS)
+        allowed = bool(body.get("crypto_emu_allowed"))
+        await db.set_crypto_emu_allowed(tg_id, allowed, by=owner_id)
+        changed["crypto_emu_allowed"] = allowed
+        log.info(f"[emu] owner set crypto_emu_allowed={allowed}")
+
     if "debt" in body:
         try:
             amount = float(body.get("debt"))
@@ -3340,7 +3368,8 @@ async def handle_customer_debt(request):
 
     fresh = await db.get_user(tg_id)
     return web.json_response(
-        {"ok": True, "changed": changed, "customer": _serialize_user(fresh or {})},
+        {"ok": True, "changed": changed,
+         "customer": _serialize_user(fresh or {}, owner=bool(request.get("is_owner")))},
         headers=CORS_HEADERS,
         dumps=lambda o: __import__("json").dumps(o, default=_json_default),
     )

@@ -146,6 +146,13 @@ def is_prepaid(o: dict) -> bool:
     return bool(o.get("paid") or o.get("prepaid") or o.get("crypto_paid"))
 
 
+def is_crypto_emu(o: dict) -> bool:
+    """«Эмуляция» (владелец, 5 дек 2026): заказ во всём как оплаченный криптой
+    — у операторов, водителей, в сменах и сверках, — но перевода не было. Для
+    них это крипта; выручке владельца, книге и кошельку — не деньги."""
+    return bool((o or {}).get("crypto_emu"))
+
+
 def pays_cash(o: dict) -> bool:
     """Деньги за заказ прошли через руки водителя."""
     return str(o.get("payment_method") or "").lower() not in ("free", "debt") and not is_prepaid(o)

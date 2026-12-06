@@ -20432,9 +20432,38 @@ function audPage(){
            : st === 'idle'    ? ['audStart()', 'Начать ревизию']
            : st === 'running' ? ['audScanOpen()', 'Продолжить сканирование']
            :                    ['audReopen()', 'Возобновить ревизию'];
-  document.getElementById('stkFoot').innerHTML =
-    `<div class="qb-wrap"><button class="qb" onclick="${go[0]}">${go[1]}</button>${
+  // Завершённая сегодня — рядом с «Возобновить» новая ревизия с нуля: ревизия
+  // района одна на сутки, и без этой кнопки новую до утра не начать (владелец,
+  // 6 дек 2026, B3: «почему мне пишет возобновить ревизию — я новую начать хочу»).
+  // Лист без дня — это сегодняшние сутки по часам сервера; с днём — сверяем его с сегодняшним.
+  const заново = (st === 'pending' || st === 'closed') && (!STK.auditDay || (sh.day || '') === _dayIsoFor(0));
+  document.getElementById('stkFoot').innerHTML = заново
+    ? `<div class="qb-wrap"><div class="qb-row"><button class="qb quiet" onclick="audReopen()">Возобновить</button><button class="qb" onclick="audRestart()">Новая ревизия</button></div></div>`
+    : `<div class="qb-wrap"><button class="qb" onclick="${go[0]}">${go[1]}</button>${
       st === 'running' ? `<button class="qb qb-ghost" onclick="audCancel()">Отменить ревизию</button>` : ''}</div>`;
+}
+// Новая ревизия вместо завершённой сегодня: сервер снимает всё, что та
+// записала (пересчёт, списания недостачи с удержанием, переезды излишка), её
+// сканы уходят в архив, и счёт начинается с нуля — камера открывается сразу.
+async function audRestart(){
+  const sh = STK.sheet; if(!sh) return;
+  const a = sh.audit || {};
+  const решено = !!((a.short && a.short.resolved_at) || (a.over && a.over.resolved_at));
+  const ok = await askDialog('Начать новую ревизию?',
+    (решено ? 'Решения по прежней откатятся, её сканы уйдут в архив' : 'Сканы прежней уйдут в архив') + ' — счёт начнётся с нуля',
+    'Начать заново', 'Вернуться назад');
+  if(!ok) return;
+  try{ await ownerApi.ownerFetch('/api/owner/stock/audit/restart', {method:'POST',
+        body:{district: STK.district, day: sh.day, as: _meName()}}); }
+  catch(e){
+    const код = ((e || {}).payload || {}).error;
+    _toast(код === 'not_today' ? 'Заново можно только сегодняшнюю' : код === 'not_finished' ? 'Ревизия уже идёт' : 'Не удалось начать заново');
+    await audOpen(STK.district, true);
+    return;
+  }
+  _audHap('medium');
+  await audOpen(STK.district, true);
+  audScanOpen();
 }
 // Отменить начатую и недоделанную ревизию (владелец, 1 окт 2026): склад не
 // меняется, недостач не заводится; что успели насчитать, уходит сообщением в

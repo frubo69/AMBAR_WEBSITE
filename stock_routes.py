@@ -4192,6 +4192,62 @@ async def handle_audit_reopen(request):
                              headers=CORS_HEADERS)
 
 
+async def audit_restart(district: str, day: str, by: int, by_name: str) -> tuple:
+    """Новая ревизия района в те же учётные сутки, с нуля. (код, ответ).
+
+    Владелец, 6 дек 2026 (B3: ревизию завершили на 200 из 367,5 и закрыли
+    недостачей без виновного): «сделай так, чтобы я смог провести на силиконе
+    ревизию; почему мне пишет «Возобновить ревизию» — я новую начать хочу».
+
+    Ревизия района одна на учётные сутки: на ключе day лежат снимок склада,
+    списания недостачи и переезды излишка (см. audit_date). Поэтому новая — та
+    же запись, начатая заново: всё, что завершённая записала, откатывается, как
+    при «Возобновить» (пересчёт, списания недостачи с удержанием — с сообщением
+    водителю, переезды и возвраты излишка); её сканы уходят в архив, как при
+    отмене, и не стираются; наклейки, внесённые на ней, снова приход. Что было у
+    прежней — в поле restarts. Только сегодняшние сутки: прошлые ревизии живут в
+    истории, и переписать их отсюда нельзя."""
+    if day != _biz_day():
+        return 409, {"error": "not_today"}
+    a = await db.audit_get(district, day) or {}
+    if not a.get("finished_at"):
+        return 409, {"error": "not_finished", "audit": _audit_view(a)}
+    stamp = datetime.now(timezone.utc).isoformat()
+    undone = {"writeoffs": await _audit_undo_short(a)}
+    undone["moves"], undone["restored"] = await _audit_undo_over(a)
+    await db.delete_stock_count(district, day)
+    archived = await db.audit_scans_archive(district, day, stamp)
+    released = await db.qr_unfound_audit(district, day)
+    prev = {k: a[k] for k in ("started_at", "started_by_name", "finished_at", "finished_by_name",
+                              "finished_kind", "closed_at", "result") if a.get(k) not in (None, "")}
+    prev.update({"restarted_at": stamp, "restarted_by_name": by_name, "scans": archived,
+                 "released": released, **undone})
+    await db.audit_unset(district, day, [k for k in a if k not in ("district", "day", "restarts")])
+    a = await db.audit_set(district, day, {
+        "restarts": list(a.get("restarts") or []) + [prev],
+        "started_at": stamp, "started_by": int(by or 0), "started_by_name": str(by_name or "").strip()[:60]})
+    base_drop()
+    log.info(f"[audit] {district} {day}: начата заново · {by_name or '—'} — снято списаний "
+             f"{undone['writeoffs']}, переездов {undone['moves']}, возвратов {undone['restored']}; "
+             f"сканов в архив {archived}, наклеек освобождено {released}")
+    return 200, {"ok": True, "audit": _audit_view(a), "undone": undone, "archived": archived}
+
+
+@require_owner
+async def handle_audit_restart(request):
+    """Начать ревизию района заново в те же сутки. body: {district, day?, as?}"""
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
+    district, day = _district_of(request, body)
+    if district not in OFFICE_IDS:
+        return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
+    st, res = await audit_restart(district, day, request["owner_id"],
+                                  str(body.get("as") or "").strip()[:60] or "STAR")
+    return web.json_response(res, status=st, headers=CORS_HEADERS)
+
+
 @require_owner
 async def handle_audit_report(request):
     """Отчёт ревизии: чем кончилась и что решено. ?district=&day="""
@@ -5477,6 +5533,7 @@ def setup(app):
         ("/api/owner/stock/audit/over",   handle_audit_over,   "POST"),
         ("/api/owner/stock/audit/report", handle_audit_report, "GET"),
         ("/api/owner/stock/audit/reopen", handle_audit_reopen, "POST"),
+        ("/api/owner/stock/audit/restart", handle_audit_restart, "POST"),
         ("/api/owner/stock/audit/short/undo", handle_audit_short_undo, "POST"),
         ("/api/owner/stock/audit/over/undo",  handle_audit_over_undo,  "POST"),
         ("/api/owner/stock/count",     handle_save,      "POST"),

@@ -3519,6 +3519,15 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
     await _audit_refresh_alien(district, day, a)
     lines, counted = await _audit_lines(district, day)
     stats = await db.audit_scan_stats(district, day)
+    # Ни одного скана при непустой кодовой полке — не пересчёт, а пустой
+    # заход: снимок лёг бы нулями, склад района показал бы ноль, а решение по
+    # недостаче списало бы всё. B3, 6 дек 2026: заход завершили через 25 с
+    # после начала, склад четыре минуты стоял на нуле, недостача 368 бут на
+    # 85 600 AED; владелец: «на остатке числится ноль бутылок, а когда
+    # запускаешь ревизию, ждёт какие-то бутылки». Бросить такой заход —
+    # «Отменить ревизию»: пересчёта она не пишет.
+    if not int(stats.get("total") or 0) and sum(float(l.get("coded") or 0) for l in lines) > 0:
+        return 409, {"error": "no_scans", "audit": _audit_view(a)}
     codes = await db.audit_scan_codes(district, day)
     tot, short, over, alien = _audit_verdicts(lines, codes)
 

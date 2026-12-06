@@ -11903,21 +11903,22 @@ async function audUndo(){
 // ── завершение ──
 function audFinOpen(){
   const t = _audT();
+  // Ни одного скана при непустой полке — пустой заход: его пересчёт обнулил
+  // бы склад района (B3, 6 дек 2026). Сервер такой не завершает (no_scans).
+  if(!t.actual && t.coded > 0) return toast('Не отсканировано ни одной бутылки', 'err');
   const miss = ((AUDS && AUDS.rows) || []).filter(r => (r.coded || 0) > (r.actual || 0))
     .sort((a, b) => (a.no || 999) - (b.no || 999));
-  const пусто = !t.actual && t.coded > 0;
-  _setText('audFinT', пусто ? 'Камера не увидела ни одной бутылки' : 'Завершить ревизию?');
-  _setText('audFinS', пусто ? 'Всё с QR-кодом уйдёт в недостачу'
-    : `Нашли ${fmtQty(t.found)} из ${fmtQty(t.coded)} ед.` + (t.short ? ` · не нашли ${fmtQty(t.short)}` : ' · всё сошлось')
+  _setText('audFinT', 'Завершить ревизию?');
+  _setText('audFinS', `Нашли ${fmtQty(t.found)} из ${fmtQty(t.coded)} ед.` + (t.short ? ` · не нашли ${fmtQty(t.short)}` : ' · всё сошлось')
       + (t.over ? ` · лишние ${fmtQty(t.over)}` : ''));
   document.getElementById('audFinBody').innerHTML =
-    (miss.length && !пусто ? `<div class="card" style="margin-bottom:12px">${
+    (miss.length ? `<div class="card" style="margin-bottom:12px">${
       miss.slice(0, 8).map(r => `<div class="ord-item" style="margin-bottom:7px">
         <span>${esc(r.name)}</span><b>не нашли ${fmtQty((r.coded || 0) - (r.actual || 0))} ${_audU(r)}</b></div>`).join('')
       }${miss.length > 8 ? `<div class="sup-row-s">…и ещё ${miss.length - 8}</div>` : ''}</div>` : '') +
     `<textarea id="audNote" maxlength="300" placeholder="Комментарий старшему — если нужен"></textarea>`;
   const go = document.getElementById('audFinGo');
-  go.textContent = пусто ? 'Всё равно завершить' : 'Завершить';
+  go.textContent = 'Завершить';
   go.disabled = false;
   document.getElementById('audFinSheet').classList.add('show');
 }
@@ -11934,7 +11935,8 @@ async function audFinSend(){
   audFinClose();
   SCAN.stop(); AUD_CAM = false; AUD_ROWS = [];
   AUDS = r;
-  if(!r.ok) toast(r.error === 'finished' ? 'Ревизию уже завершили' : 'Не удалось завершить', 'err');
+  if(!r.ok) toast(r.error === 'finished' ? 'Ревизию уже завершили'
+                 : r.error === 'no_scans' ? 'Не отсканировано ни одной бутылки' : 'Не удалось завершить', 'err');
   else{ try{ tg.HapticFeedback.notificationOccurred('success'); }catch(e){} }   // «отчёт ушёл» — строкой внизу итога
   audBriefLoad(true);
   audRender();

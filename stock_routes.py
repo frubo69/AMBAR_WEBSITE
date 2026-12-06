@@ -1222,8 +1222,55 @@ async def _moved_after(counts: dict, since: dict, until: datetime | None = None)
                     continue
             elif sign < 0:
                 continue
+            # Излишек ревизии, внесённый на район: у отдающего бутылки в
+            # остатке может уже не быть — его пересчитали без неё.
+            if sign < 0 and m.get("audit") and await _left_before_count(m, oid, counts.get(oid)):
+                continue
             out.setdefault(oid, {}).setdefault(pid, []).append((at, sign * q))
     return out
+
+
+async def _left_before_count(m: dict, src: str, cnt: dict | None) -> bool:
+    """Переезд излишка ревизии («Внести на район», поле audit): бутылки в
+    остатке района-отдающего src уже нет — вычитать её второй раз нельзя.
+
+    Бутылку с кодом района src нашла камера другого района. Когда она уехала
+    на самом деле, не знает никто: переезд записан датой той ревизии. Если
+    район src после её отъезда пересчитали сканом, его снимок уже без неё —
+    камера её не видела, и она вышла там недостачей. Переезд, датированный
+    позже такого снимка, вычитал её из остатка второй раз (B4, 28 ноя 2026:
+    Don Julio 1942 и Clase Azul — недостача B4 9 ноя, найдены ревизией B3
+    19 ноя; после «Внести на район» B4 числил по одной бутылке вместо двух).
+
+    В остатке района бутылка есть, если камера его пересчёта её видела или
+    если она встала на район уже после пересчёта (приёмка, внесли руками,
+    приехала переездом) — тогда вычитаем, как раньше. Пересчёт по листу, без
+    камеры, про отдельную бутылку ничего не знает — тоже как раньше."""
+    cnt = cnt or {}
+    code, snap_day = str(m.get("code") or ""), str(cnt.get("day") or "")
+    edge = _dt_of(str(cnt.get("counted_at") or ""))
+    if not code or not snap_day or not edge or not cnt.get("audit_finished_at"):
+        return False
+    try:
+        if await db.audit_scan_seen(src, snap_day, code):
+            return False
+        d = await db.qr_get(code) or {}
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[stock] переезд излишка {code}: реестр не прочитан: {e}")
+        return False
+    moves = d.get("moves") or []
+    born = _aware(d.get("at"))
+    home = d.get("origin") or (moves[0].get("from") if moves else d.get("district")) or ""
+    if home == src and born and born > edge:
+        return False                                 # встала на район после пересчёта
+    tid = str(m.get("_id") or "")
+    for mv in moves:
+        if (mv.get("to") or "") != src or str(mv.get("transfer") or "") == tid:
+            continue
+        mat = _aware(mv.get("at"))
+        if mat and mat > edge:
+            return False                             # приехала после пересчёта
+    return True
 
 
 async def _dropped_after(since: dict, until: datetime | None = None) -> dict:
@@ -3165,6 +3212,41 @@ async def writeoff_snapshot(doc: dict) -> bool:
                                f"списание {wid} согласовано после ревизии", wid=wid, left=left)
 
 
+async def _audit_held(district: str, day: str) -> dict:
+    """{код: (позиция, единиц)} — бутылки с кодом другого района, которые уже
+    стоят в остатке ЭТОГО района: ревизия, давшая его нынешний снимок, видела
+    их здесь камерой и посчитала, а «Внести на район» так и не нажали.
+
+    Снимок ревизии — это полка: чужая бутылка в него входит сразу. В реестре
+    же она остаётся за своим районом, пока излишек не внесут. Следующая
+    ревизия сравнивала «числится» (с этой бутылкой) со своими кодами (без
+    неё) и писала ту же позицию недостачей заново: B3, 25 ноя 2026 — Don
+    Julio 1942 и Clase Azul, 3 400 из 4 200 AED недостачи были повтором
+    19 ноября; та же пара вышла недостачей трижды (владелец, 7 дек 2026, на
+    «Чинить наклейку чужого района: повтор недостачи и двойное вычитание у
+    района-хозяина?» — «да»).
+
+    Не держим: код, который с тех пор внесли на район (он уже свой), списали
+    или убрали; и бутылку, которую после снимка увезли отсюда переездом —
+    склад её уже вычел. day — день идущей ревизии: её собственный снимок
+    (после завершения) отправной точкой не служит."""
+    cnt = await db.get_last_stock_count(district, before_day=None) or {}
+    prev = str(cnt.get("day") or "")
+    edge = _dt_of(str(cnt.get("counted_at") or ""))
+    if not prev or prev == day or not edge or not cnt.get("audit_finished_at"):
+        return {}
+    out = {}
+    for code, (pid, q) in (await db.audit_scan_others(district, prev)).items():
+        d = await db.qr_get(code) or {}
+        if _scan_verdict(d, district) != "other" or (d.get("product_id") or pid) != pid:
+            continue
+        if any((mv.get("from") or "") == district and (_aware(mv.get("at")) or edge) > edge
+               for mv in d.get("moves") or []):
+            continue
+        out[code] = (pid, q)
+    return out
+
+
 async def _audit_lines(district: str, day: str, transit: list = None, wo: list = None) -> tuple:
     """Строки ревизии: ожидается / увидела камера / разница — в бутылках.
     transit — заказы в пути (_audit_in_transit), wo — списания, ждущие
@@ -3212,10 +3294,24 @@ async def _audit_lines(district: str, day: str, transit: list = None, wo: list =
     # Clase Azul: стоят на B3, под камерой B3 8 и 11 ноя, списаны недостачей с
     # B4 на 3400 AED). Чужие считаем отдельно: свои сравниваются с «числится»,
     # чужие всегда идут в излишек — их вносят на район переездом.
+    #
+    # Кроме чужой бутылки, которая уже стоит в снимке района (_audit_held):
+    # прошлая ревизия видела её здесь и посчитала, «Внести на район» не
+    # нажали. В «числится» она есть — значит и сравнивается наравне со своими,
+    # иначе та же бутылка выходила недостачей в каждой следующей ревизии.
+    в_снимке: dict = {}
+    if counted:
+        try:
+            в_снимке = await _audit_held(district, day)
+        except Exception as e:                       # noqa: BLE001
+            log.warning(f"[audit] чужие коды прошлого снимка не прочитаны ({district}): {e}")
+    держим: dict = {}
+    for _pid, _q in в_снимке.values():
+        держим[_pid] = держим.get(_pid, 0.0) + float(_q or 1)
     чужие: dict = {}
     откуда: dict = {}
-    for m in marks.values():
-        if m.get("verdict") == "other" and m.get("pid"):
+    for code, m in marks.items():
+        if m.get("verdict") == "other" and m.get("pid") and code not in в_снимке:
             чужие[m["pid"]] = чужие.get(m["pid"], 0.0) + float(m.get("qty") or 1)
             откуда.setdefault(m["pid"], set()).add(OFFICE_CODES.get(m.get("home") or "", ""))
     # Приехало после начала ревизии и под камеру не попало — позиция, которую
@@ -3290,6 +3386,11 @@ async def _audit_lines(district: str, day: str, transit: list = None, wo: list =
             снято = _num(min(e, ж_до))
             e = _num(e - снято)
         q = _num(noqr.get(pid) or 0)                   # из них без кодов
+        # Чужая бутылка из прошлого снимка — с наклейкой: «без кода» считается
+        # разницей остатка и своих кодов района и принимает её за бескодовую.
+        # Без поправки снимок дописывал бы её второй раз (камера + «без кода»).
+        if держим.get(pid):
+            q = _num(max(0.0, q - держим[pid]))
         q = _num(min(q, e))                            # без кодов не больше, чем всего
         c = _num(max(0, e - q))                        # видимых камере
         видела = _num(counts.get(pid) or 0)            # увидела камера (коды по qty)
@@ -3864,18 +3965,23 @@ async def _audit_back(district: str, day: str, codes: list) -> dict:
     return {"codes": out, "date": audit_date(await db.audit_get(district, prev) or {}, _day_of(prev))}
 
 
-def _audit_verdicts(lines: list, codes: list, back: dict = None) -> tuple:
+def _audit_verdicts(lines: list, codes: list, back: dict = None, held=()) -> tuple:
     """(итоги, недостача, излишек, кодов не в реестре) по строкам ревизии и её
     сканам — одно и то же при завершении и при поздней наклейке
     (_audit_adjust). Строки — с name/unit/price/due/loss, как у _audit_lines.
     back — свои бутылки, которых не нашла прежняя ревизия (_audit_back): в
-    излишке они подписаны вердиктом back."""
+    излишке они подписаны вердиктом back. held — чужие коды, уже стоящие в
+    снимке района (_audit_held): в строках они посчитаны как свои, и в
+    излишек второй раз не идут."""
     tot = _audit_totals(lines)
     alien = sum(1 for c in codes if (c.get("verdict") or "") == "alien")
     вернулись = (back or {}).get("codes") or {}
+    held = set(held or ())
     by_pid: dict = {}
     for c in codes:
         pid = c.get("product_id") or ""
+        if c.get("code") in held:
+            continue
         if pid and (c.get("verdict") or "ok") == "ok" and c.get("code") in вернулись:
             by_pid.setdefault(pid, []).append({
                 "code": c.get("code", ""), "verdict": "back", "home": "", "home_code": "",
@@ -3949,7 +4055,14 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
     except Exception as e:                           # noqa: BLE001
         log.warning(f"[audit] {district} {day}: найденные из прежней недостачи не прочитаны: {e}")
         back = {}
-    tot, short, over, alien = _audit_verdicts(lines, codes, back)
+    # Чужие коды из прежнего снимка — те же, что учли строки (_audit_lines);
+    # тоже до записи своего снимка: после неё «прежним» стал бы он сам.
+    try:
+        held = sorted(await _audit_held(district, day)) if counted else []
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[audit] {district} {day}: чужие коды прежнего снимка не прочитаны: {e}")
+        held = []
+    tot, short, over, alien = _audit_verdicts(lines, codes, back, held)
 
     now = datetime.now(timezone.utc)
     now_iso = now.isoformat()
@@ -4034,6 +4147,7 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
                    "fix0": l.get("fix0", 0), "wn": l.get("wn", 0), "wb": l.get("wb", 0),
                    "late": 0} for l in lines],
         **({"back": back} if back else {}),
+        **({"held": held} if held else {}),
         **(extra or {}),
     }
     # Сошлось и чужих кодов нет — закрыта сразу. Чужие коды — это бутылки без
@@ -4196,7 +4310,7 @@ async def _audit_adjust(district: str, day: str, a: dict, pid: str, dq: float, w
     for r in rows:
         r["due"] = _sale_of(r["id"], r["diff"]) if r["diff"] > 0 else 0
     codes = await db.audit_scan_codes(district, day)
-    tot, short, over, alien = _audit_verdicts(rows, codes, a.get("back"))
+    tot, short, over, alien = _audit_verdicts(rows, codes, a.get("back"), a.get("held") or ())
     res = {**(a.get("result") or {}), **tot}
     # Снимок склада по итогам ревизии: факт позиции (+ бутылки без кодов) и итоги.
     cnt = await db.get_stock_count(district, day) or {}
@@ -4678,7 +4792,7 @@ async def audit_reopen(district: str, day: str, by_name: str) -> tuple:
         a = await db.audit_unset(district, day, ["finished_at", "finished_by", "finished_by_name",
                                                 "finished_kind", "finished_note",
                                                 "closed_at", "short", "over", "alien", "result", "lines",
-                                                "back"])
+                                                "back", "held"])
         a = await db.audit_set(district, day, {"reopened_at": now_iso, "reopened_by_name": by_name,
                                               "reopens": int(a.get("reopens") or 0) + 1})
         base_drop()

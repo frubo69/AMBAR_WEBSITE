@@ -5653,6 +5653,28 @@ async def writeoff_events(district: str, since) -> dict:
     return out
 
 
+async def writeoff_waiting(district: str) -> list:
+    """Списания района, ждущие решения, — [{wid, pid, qty, at, code, src,
+    order_id}], без недостач ревизии. Со склада они ещё не вычтены
+    (WRITEOFF_COUNTED), а разбитую бутылку камера ревизии не видит
+    (stock_routes._audit_waiting)."""
+    db = _db_or_none()
+    if db is None or not district: return []
+    out = []
+    async for w in db.writeoffs.find(
+            {"district": district, "state": "pending", "src": {"$ne": "audit"}},
+            {"_id": 1, "item": 1, "at": 1, "qty": 1, "code": 1, "src": 1, "order_id": 1}):
+        pid, at = w.get("item") or "", w.get("at")
+        if not pid or not isinstance(at, datetime):
+            continue
+        out.append({"wid": str(w["_id"]), "pid": pid, "qty": _qn(w.get("qty") or 0),
+                    "at": at if at.tzinfo else at.replace(tzinfo=timezone.utc),
+                    "code": str(w.get("code") or ""), "src": str(w.get("src") or ""),
+                    "order_id": str(w.get("order_id") or "")})
+    out.sort(key=lambda e: e["at"])
+    return out
+
+
 async def audit_scan_odd(district: str, day: str, limit: int = 60) -> list:
     """Всё, на что стоит посмотреть глазами: коды не из реестра, бутылки с
     чужой точки и уже списанные. Каждая такая — вопрос, а не ошибка скана."""

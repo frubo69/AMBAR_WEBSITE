@@ -772,9 +772,10 @@ async def handle_save(request):
            "lines": lines, "short_qty": _num(short_qty), "short_aed": round(short_aed),
            "over_qty": _num(over_qty),
            "counted_qty": counted_qty, "total_qty": len(lines),
-           # Заказов в пути лист в снимок не вписывает; список ревизии того же
-           # дня (_audit_finish) к этому снимку не относится.
-           "fly": []}
+           # Заказов в пути и списаний на решении лист в снимок не вписывает;
+           # списки ревизии того же дня (_audit_finish) к этому снимку не
+           # относятся.
+           "fly": [], "wo_wait": {}}
     if is_audit or marked:
         # Чем проходили ревизию — часть её итога. Через месяц «сошлось» от
         # ревизии, пройденной камерой, и от ревизии, отмеченной галочками,
@@ -2786,6 +2787,80 @@ def _transit_split(transit: list, spans: dict) -> tuple:
     return до, до_все, пока
 
 
+async def _audit_waiting(district: str) -> list:
+    """Списания района, ждущие решения, которые склад числит на полке:
+    [{"wid", "pid", "q", "code", "at", "order"}, …], at — когда бутылка ушла
+    с полки.
+
+    Бой, брак, потерю водитель заявляет сразу, а со склада бутылка уходит,
+    только когда владелец согласует (db.WRITEOFF_COUNTED). Камера ревизии
+    разбитую бутылку не видит, и ревизия звала её недостачей: бутылку
+    закрывали дважды — решением по недостаче и согласованием (глубокая
+    проверка ревизии, 6 дек 2026; владелец: «да, чини бой»).
+
+    Склад числит бутылку, если она ушла после его пересчёта — или если
+    пересчёт держит её сам: ревизия вписала списания, ждавшие тогда решения
+    (wo_wait), а у отмены после «На месте» — номер заказа (fly). Ушла раньше
+    и не вписана — пересчёт её уже не видел. Пересчёта нет — склад от
+    реестра, сюда не смотрим.
+
+    Отмена после «На месте» датирована отменой, а бутылки уехали с полки,
+    когда заказ приняли (_left_shelf), — момент берём оттуда."""
+    cnt = await db.get_last_stock_count(district, before_day=None) or {}
+    edge = _dt_of(str(cnt.get("counted_at") or ""))
+    if not edge:
+        return []
+    rows = await db.writeoff_waiting(district)
+    if not rows:
+        return []
+    держит = {str(x) for x in (cnt.get("wo_wait") or {})}
+    fly = {str(x) for x in (cnt.get("fly") or [])}
+    out = []
+    for r in rows:
+        if r["qty"] <= 0:
+            continue
+        at, номер = r["at"], (r["order_id"] if r["src"] == "cancel" else "")
+        if номер:
+            ушли = _left_shelf(await db.get_order(номер) or {})
+            if ушли and ушли < at:
+                at = ушли
+        if at > edge or r["wid"] in держит or (номер and номер in fly):
+            out.append({"wid": r["wid"], "pid": r["pid"], "q": float(r["qty"]),
+                        "code": r["code"], "at": at, "order": номер})
+    return out
+
+
+def _wait_split(wo: list, spans: dict, marks: dict) -> dict:
+    """{позиция: {"пока": [(wid, q)], "до": [...], "видны": [...]}} — списания,
+    ждущие решения (_audit_waiting), относительно сканов позиции:
+      пока  — бутылка ушла не позже последнего скана позиции, а камера её не
+              видела (код не сканировали или списание без кода): ушло, пока
+              считали (зачёт); снимок её возвращает (wb, см. _line_fix);
+      до    — позицию не сканировали: «числится» без неё, снимок её держит;
+      видны — камера её посчитала: код сканировали до списания или списание
+              без кода после последнего скана позиции (как и snapshot_late) —
+              снимок держит её сам.
+    Код, который камера видела после списания, — бутылка стояла на полке;
+    код, которого камера не видела, при списании после последнего скана —
+    бутылки на полке не было, это недостача. Ни то ни другое не трогаем."""
+    out: dict = {}
+    for w in wo or ():
+        pid, q, code, at = w["pid"], w["q"], w["code"], w["at"]
+        sp = spans.get(pid)
+        m = marks.get(code) if code else None
+        cell = out.setdefault(pid, {"пока": [], "до": [], "видны": []})
+        if not sp:
+            cell["до"].append((w["wid"], q))
+        elif m and m.get("pid"):
+            if m.get("at") and m["at"] <= at:
+                cell["видны"].append((w["wid"], q))
+        elif at <= sp[1]:
+            cell["пока"].append((w["wid"], q))
+        elif not code:
+            cell["видны"].append((w["wid"], q))
+    return out
+
+
 # ── доводка снимка ──────────────────────────────────────────────────────────
 # Снимок ревизии — что увидела камера, а его момент один на весь район:
 # последний скан ревизии (counted_at). Полку же считают по частям: позицию
@@ -2963,9 +3038,11 @@ def _line_fix(l: dict, зачёт: float = None) -> float:
     согласованный задним числом уже после завершения (late, snapshot_late).
 
     wb — ушло, пока считали, заказами, которые склад вычтет сам (довезли
-    после снимка или ещё везут). Зачёт сверх wn — это бутылки, которых камера
-    не посчитала; среди них такие заказы возвращаются в снимок, иначе склад
-    при доставке спишет их второй раз. Посчитанные камерой — уже в снимке."""
+    после снимка или ещё везут), и списаниями, ждущими решения (wait: их
+    снимок отдаёт при согласовании, см. snapshot_late). Зачёт сверх wn — это
+    бутылки, которых камера не посчитала; среди них такие возвращаются в
+    снимок, иначе склад спишет их второй раз. Посчитанные камерой — уже в
+    снимке."""
     wn = float(l.get("wn") or 0)
     wb = float(l.get("wb") or 0)
     z = _line_credit(l) if зачёт is None else float(зачёт or 0)
@@ -2973,7 +3050,8 @@ def _line_fix(l: dict, зачёт: float = None) -> float:
             + min(wb, max(0.0, z - wn)) + float(l.get("late") or 0))
 
 
-async def snapshot_late(district: str, pid: str, at, qty, code: str = "", why: str = "") -> bool:
+async def snapshot_late(district: str, pid: str, at, qty, code: str = "", why: str = "",
+                        wid: str = "", left=None) -> bool:
     """Расход, который лёг в учёт задним числом: списание водителя согласовали
     после ревизии, бутылку охране согласовали после неё же — запись несёт
     момент, когда бутылка ушла с полки, и если он раньше снимка района, склад
@@ -2981,8 +3059,15 @@ async def snapshot_late(district: str, pid: str, at, qty, code: str = "", why: s
     завершении (_audit_drift): по коду — камера видела её до ухода; без кода —
     расход после последнего скана позиции. Тогда снимок позиции уменьшается.
     Расход без кода, пока позицию ещё считали, не трогаем: считала ли камера
-    эту бутылку, неизвестно. True — снимок поправлен."""
+    эту бутылку, неизвестно. True — снимок поправлен.
+
+    wid — номер списания. Ждало решения, когда ревизия завершилась, — снимок
+    держит его бутылку (wo_wait, см. _audit_finish) и отдаёт ровно то, что за
+    неё вписал. left — когда бутылка ушла с полки, если не в момент записи:
+    отмену после «На месте» записывают отменой, а бутылки уехали, когда заказ
+    приняли."""
     at = _aware(at)
+    left = _aware(left) or at
     try:
         q = float(qty or 0)
     except (TypeError, ValueError):
@@ -2997,15 +3082,18 @@ async def snapshot_late(district: str, pid: str, at, qty, code: str = "", why: s
     a = await db.audit_get(district, day) or {}
     if not a.get("finished_at") or not a.get("lines"):
         return False                               # снимок не от ревизии камерой
-    sp = (await db.audit_scan_spans(district, day)).get(pid)
-    if not sp:
-        return False                               # позицию не сканировали — в снимке её нет
-    if code:
-        m = (await db.audit_scan_marks(district, day)).get(str(code))
-        if not m or not m.get("pid") or not m.get("at") or m["at"] > at:
+    ждут = {str(k): v for k, v in (cnt.get("wo_wait") or {}).items()}
+    как = ждут.pop(str(wid), None) if wid else None
+    if как is None:
+        sp = (await db.audit_scan_spans(district, day)).get(pid)
+        if not sp:
+            return False                           # позицию не сканировали — в снимке её нет
+        if code:
+            m = (await db.audit_scan_marks(district, day)).get(str(code))
+            if not m or not m.get("pid") or not m.get("at") or m["at"] > left:
+                return False
+        elif left <= sp[1]:
             return False
-    elif at <= sp[1]:
-        return False
     lines = [dict(l) for l in a.get("lines") or []]
     ln = next((l for l in lines if l.get("id") == pid), None)
     sl = [dict(x) for x in cnt.get("lines") or []]
@@ -3013,13 +3101,34 @@ async def snapshot_late(district: str, pid: str, at, qty, code: str = "", why: s
     if ln is None or sn is None:
         return False
     было = _num(sn.get("actual") or 0)
-    стало = _num(max(0.0, float(было) - q))
-    if стало == было:
+    if как in ("пока", "до"):
+        # Бутылку вписала в снимок сама ревизия: ушла, пока позицию считали
+        # (wait → wb), или позицию не сканировали (wait0 → fix0). Убираем её из
+        # строки — снимок теряет ровно то, что за неё вписали (зачёт мог
+        # вписать и меньше: камера посчитала лишнюю бутылку той же позиции).
+        до = _line_fix(ln)
+        поле = "wait" if как == "пока" else "wait0"
+        r = min(q, float(ln.get(поле) or 0))
+        ln[поле] = _num(float(ln.get(поле) or 0) - r)
+        if как == "пока":
+            ln["wb"] = _num(max(0.0, float(ln.get("wb") or 0) - r))
+        else:
+            ln["fix0"] = _num(float(ln.get("fix0") or 0) - r)
+        минус = max(0.0, до - _line_fix(ln))
+    else:
+        минус = q
+    стало = _num(max(0.0, float(было) - минус))
+    снято = float(было) - float(стало)
+    if как is None and not снято:
         return False
-    ln["late"] = _num(float(ln.get("late") or 0) - (float(было) - float(стало)))
+    # Строка и снимок — одной формулой: снимок = факт + без кодов + _line_fix.
+    if как in ("пока", "до"):
+        ln["late"] = _num(float(ln.get("late") or 0) + (минус - снято))
+    else:
+        ln["late"] = _num(float(ln.get("late") or 0) - снято)
     sn["actual"] = стало
     sn["fix"] = _num(_line_fix(ln))
-    await db.save_stock_count(district, day, {"lines": sl})
+    await db.save_stock_count(district, day, {"lines": sl, **({} if как is None else {"wo_wait": ждут})})
     await db.audit_set(district, day, {"lines": lines})
     base_drop()
     try:
@@ -3027,14 +3136,38 @@ async def snapshot_late(district: str, pid: str, at, qty, code: str = "", why: s
     except Exception:                                # noqa: BLE001  (бот: каталог не прочитался — пишем id)
         p = {}
     log.info(f"[audit] {district} {day}: снимок доведён — {p.get('name', pid)} {было} → {стало} "
-             f"({why or 'расход задним числом'}, ушла {at.isoformat(timespec='minutes')}, "
-             f"снимок {T.isoformat(timespec='minutes')})")
-    return True
+             f"({why or 'расход задним числом'}, ушла {left.isoformat(timespec='minutes')}, "
+             f"снимок {T.isoformat(timespec='minutes')}"
+             + (f", ждало решения: {как}" if как else "") + ")")
+    return снято > 0
 
 
-async def _audit_lines(district: str, day: str, transit: list = None) -> tuple:
+async def writeoff_snapshot(doc: dict) -> bool:
+    """Списание согласовали — довести снимок ревизии (snapshot_late). Один
+    вызов и для STAR, и для бота владельца (owner_bot): с номером записи, по
+    которому снимок отдаёт бутылку, державшуюся, пока списание ждало решения,
+    и с моментом, когда бутылка ушла с полки (у отмены после «На месте» —
+    принятие заказа)."""
+    doc = doc or {}
+    wid = str(doc.get("_id") or "")
+    left = None
+    if str(doc.get("src") or "") == "cancel" and doc.get("order_id"):
+        try:
+            left = _left_shelf(await db.get_order(str(doc["order_id"])) or {})
+        except Exception as e:                       # noqa: BLE001
+            log.warning(f"[writeoff] {wid}: заказ отмены не прочитан: {e}")
+        at = _aware(doc.get("at"))
+        if left and at and left > at:
+            left = None
+    return await snapshot_late(str(doc.get("district") or ""), str(doc.get("item") or ""),
+                               doc.get("at"), doc.get("qty"), str(doc.get("code") or ""),
+                               f"списание {wid} согласовано после ревизии", wid=wid, left=left)
+
+
+async def _audit_lines(district: str, day: str, transit: list = None, wo: list = None) -> tuple:
     """Строки ревизии: ожидается / увидела камера / разница — в бутылках.
-    transit — заказы в пути (_audit_in_transit), если их уже прочитали.
+    transit — заказы в пути (_audit_in_transit), wo — списания, ждущие
+    решения (_audit_waiting), если их уже прочитали.
 
     Ревизия идёт часами, а иногда и сутками: начали вечером, дописали утром
     (владелец, 23 сен 2026: «он начал ревизию вчера, закончил сегодня… теперь
@@ -3049,7 +3182,12 @@ async def _audit_lines(district: str, day: str, transit: list = None) -> tuple:
 
     Заказ в пути (принят, не доставлен) склад ещё считает на полке, а камера
     бутылку не видит: уехал раньше, чем камера дошла до позиции, — «числится»
-    без него; уехал, пока позицию считали, — ушло, пока считали (зачёт)."""
+    без него; уехал, пока позицию считали, — ушло, пока считали (зачёт).
+
+    Списание, ждущее решения, — так же: разбили не позже последнего скана
+    позиции, а камера бутылку не видела, — ушло, пока считали (зачёт, не
+    больше разницы); позицию не сканировали — «числится» без неё
+    (_wait_split)."""
     exp, noqr, counted = await _audit_expected(district, day)
     # Списано сверх остатка после пересчёта (упёрлось в ноль): товар ушёл, а
     # числилось меньше — заказ не того района или ошибка пересчёта. В ревизии
@@ -3111,11 +3249,24 @@ async def _audit_lines(district: str, day: str, transit: list = None) -> tuple:
             except Exception as e:                   # noqa: BLE001
                 log.warning(f"[audit] заказы в пути не прочитаны ({district}): {e}")
     в_пути, _, в_пути_пока = _transit_split(transit, spans)
+    # Списано водителем и ждёт решения владельца: со склада ещё не вычтено,
+    # а камера разбитую бутылку не видит (_audit_waiting).
+    if wo is None:
+        wo = []
+        if counted:
+            try:
+                wo = await _audit_waiting(district)
+            except Exception as e:                   # noqa: BLE001
+                log.warning(f"[audit] списания на решении не прочитаны ({district}): {e}")
+    ждут = _wait_split(wo, spans, marks)
     lines = []
     for pid, p in cat.items():
         e = _num(exp.get(pid) or 0)                    # числится всего, единиц
         t = when.get(pid)
         ушло, охр = 0.0, 0.0
+        ж = ждут.get(pid) or {}
+        ж_пока = _num(sum(q for _, q in ж.get("пока") or ()))
+        ж_до = _num(sum(q for _, q in ж.get("до") or ()))
         if t:                                          # считали её в этот момент
             e = _num(_roll_back(e, after.get(pid), t))
             # Продано сверх остатка после скана: склад упёрся в ноль и этого
@@ -3128,11 +3279,15 @@ async def _audit_lines(district: str, day: str, transit: list = None) -> tuple:
             # первого её скана до последнего (владелец, 3 ноя 2026).
             ушло = _num(_gone_after(after.get(pid), t, spans[pid][1]))
             охр = _num(sum(q for at, q in (охрана.get(pid) or ()) if at <= spans[pid][1]))
-            ушло = _num(ушло + охр + (в_пути_пока.get(pid) or 0))
+            ушло = _num(ушло + охр + (в_пути_пока.get(pid) or 0) + ж_пока)
         elif поздний.get(pid):
             e = _num(max(0.0, e - поздний[pid]))
         if в_пути.get(pid):                            # уехало до скана, склад ещё числит
             e = _num(max(0.0, e - в_пути[pid]))
+        снято = 0.0                                    # не сканировали, ждёт решения
+        if ж_до:
+            снято = _num(min(e, ж_до))
+            e = _num(e - снято)
         q = _num(noqr.get(pid) or 0)                   # из них без кодов
         q = _num(min(q, e))                            # без кодов не больше, чем всего
         c = _num(max(0, e - q))                        # видимых камере
@@ -3183,6 +3338,10 @@ async def _audit_lines(district: str, day: str, transit: list = None) -> tuple:
             "went": _num(ушло),
             # Из них отдано охране и ждёт решения старшего (часть went).
             "guard": _num(охр),
+            # Списано и ждёт решения владельца: часть went (wait) или убрано
+            # из «числится» у несканированной позиции (wait0). Снимок держит
+            # эти бутылки до согласования (_audit_finish, snapshot_late).
+            "wait": ж_пока, "wait0": снято,
             "loss": _loss_of(pid, d) if d > 0 else 0,  # закупка за пропавшие
             # Недостача удерживается по прайсу (правило владельца): это и
             # есть сумма в отчёте и в окне «Удержать за недостачу».
@@ -3679,7 +3838,13 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
     except Exception as e:                           # noqa: BLE001
         log.warning(f"[audit] {district} {day}: заказы в пути не прочитаны: {e}")
         transit = []
-    lines, counted = await _audit_lines(district, day, transit)
+    # Списания, ждущие решения, — так же один раз (_audit_waiting).
+    try:
+        wo = await _audit_waiting(district)
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[audit] {district} {day}: списания на решении не прочитаны: {e}")
+        wo = []
+    lines, counted = await _audit_lines(district, day, transit, wo)
     stats = await db.audit_scan_stats(district, day)
     # Ни одного скана при непустой кодовой полке — не пересчёт, а пустой
     # заход: снимок лёг бы нулями, склад района показал бы ноль, а решение по
@@ -3707,20 +3872,36 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
     counted_iso = counted_dt.astimezone(timezone.utc).isoformat()
     # Доводка снимка: что случилось с позицией после её скана и до снимка
     # (см. _audit_drift). Не прочиталось — снимок ложится как увидела камера.
+    spans = await db.audit_scan_spans(district, day)
+    marks = await db.audit_scan_marks(district, day)
     try:
-        drift = await _audit_drift(district, day, a, await db.audit_scan_spans(district, day),
-                                   counted_dt, transit=transit)
+        drift = await _audit_drift(district, day, a, spans, counted_dt, marks, transit=transit)
     except Exception as e:                           # noqa: BLE001
         log.error(f"[audit] {district} {day}: доводка снимка не посчитана: {e}")
         drift = {}
     for l in lines:
         dr = drift.get(l["id"]) or {}
-        l["fix0"], l["wn"], l["wb"], l["late"] = (_num(dr.get("fix0") or 0), _num(dr.get("wn") or 0),
-                                                  _num(dr.get("wb") or 0), 0)
+        # Списание, ждущее решения, снимок держит, пока его не согласуют
+        # (snapshot_late по wo_wait): ушло, пока позицию считали, — как заказ
+        # в пути (wb); позицию не сканировали — сколько убрали из «числится».
+        l["fix0"] = _num((dr.get("fix0") or 0) + (l.get("wait0") or 0))
+        l["wn"] = _num(dr.get("wn") or 0)
+        l["wb"] = _num((dr.get("wb") or 0) + (l.get("wait") or 0))
+        l["late"] = 0
+    # Какие списания на решении снимок держит и как (_wait_split): по этому
+    # списку согласование отдаёт бутылку, а следующая ревизия знает, что склад
+    # её числит, даже если списание старше этого снимка.
+    ждут = {wid: как for cell in _wait_split(wo, spans, marks).values()
+            for как, rows in cell.items() for wid, _ in rows}
+    if ждут:
+        log.info(f"[audit] {district} {day}: списаний на решении в снимке {len(ждут)}")
     # Бутылки заказов в пути снимок держит (камера их не видела, склад вычтет
     # их при доставке) — следующая ревизия по этому списку знает, что склад
-    # их числит, даже если заказ приняли раньше этого снимка.
-    fly = sorted({номер for номер, *_ in transit if номер})
+    # их числит, даже если заказ приняли раньше этого снимка. Отмену после «На
+    # месте», которую снимок держит, — тоже: заказ вернут в доставку, запись
+    # отмены сотрут, а склад вычтет бутылки при доставке.
+    fly = sorted({номер for номер, *_ in transit if номер}
+                 | {w["order"] for w in wo if w.get("order") and w["wid"] in ждут})
     if fly:
         log.info(f"[audit] {district} {day}: в пути {len(fly)} заказ(ов): " + ", ".join(fly[:20]))
     доведено = [(l["name"], _num(_line_fix(l, l.get("gone")))) for l in lines
@@ -3744,7 +3925,7 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
            "audit_finished_at": now_iso, "audit_by": by,
            "marked_qty": len(doc_lines), "matched_qty": tot["matched"],
            "mismatch_qty": tot["mismatched"],
-           "fly": fly}
+           "fly": fly, "wo_wait": ждут}
     await db.save_stock_count(district, day, doc)
     base_drop()
     fields = {
@@ -3754,6 +3935,7 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
         "lines": [{"id": l["id"], "expected": l["expected"], "coded": l["coded"], "actual": l["actual"],
                    "diff": l["diff"], "noqr": l["noqr"], "loss": l["loss"],
                    "went": l.get("went", 0), "guard": l.get("guard", 0),
+                   "wait": l.get("wait", 0), "wait0": l.get("wait0", 0),
                    "other": l.get("other", 0), "other_from": l.get("other_from", ""),
                    "open": l.get("open", 0),
                    "fix0": l.get("fix0", 0), "wn": l.get("wn", 0), "wb": l.get("wb", 0),
@@ -5506,10 +5688,10 @@ async def handle_writeoff_decide(request):
         # Запись несёт момент, когда бутылку разбили, а не момент согласования.
         # Район за это время пересчитали — склад её уже не вычтет, а камера
         # ревизии могла успеть её посчитать: снимок доводится (snapshot_late).
+        # Ждало решения во время ревизии — снимок держал бутылку и отдаёт её
+        # по номеру записи (wo_wait).
         try:
-            await snapshot_late(str(doc.get("district") or ""), str(doc.get("item") or ""),
-                                doc.get("at"), doc.get("qty"), str(doc.get("code") or ""),
-                                f"списание {wid} согласовано после ревизии")
+            await writeoff_snapshot(doc)
         except Exception as e:                       # noqa: BLE001
             log.warning(f"[writeoff] {wid}: снимок ревизии не доведён: {e}")
     log.info(f"[writeoff] {wid}: {'согласовано' if ok else 'отклонено'} "

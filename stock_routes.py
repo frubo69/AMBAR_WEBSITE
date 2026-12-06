@@ -100,7 +100,7 @@ async def _last_checked(district: str, day: str) -> dict:
     У старых пересчётов поля нет — там сохраняли только то, что смотрели."""
     out = {}
     for c in await db.get_stock_counts_recent(district, before_day=day, limit=HISTORY_DEPTH):
-        d = c.get("day") or ""
+        d = _day_of(c.get("day"))
         for l in c.get("lines", []):
             pid = l.get("id")
             if pid and l.get("counted", True) and pid not in out:
@@ -1218,7 +1218,7 @@ async def _moved_after(counts: dict, since: dict, until: datetime | None = None)
                 continue
             edge = since.get(oid)
             if edge:
-                if at <= edge or (day and day < str((counts.get(oid) or {}).get("day") or "")):
+                if at <= edge or (day and day < _day_of((counts.get(oid) or {}).get("day"))):
                     continue
             elif sign < 0:
                 continue
@@ -2378,7 +2378,7 @@ async def handle_audit_scan(request):
     district = str(body.get("district") or "").strip()
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
-    day = str(body.get("day") or "").strip() or _biz_day()
+    day = str(body.get("day") or "").strip() or await audit_now(district)
     code = audit_code(body.get("code"))
     if not code:
         return web.json_response({"error": "empty_code"}, status=400, headers=CORS_HEADERS)
@@ -2402,7 +2402,7 @@ async def handle_audit_scan_state(request):
     district = (request.query.get("district") or "").strip()
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
-    day = (request.query.get("day") or "").strip() or _biz_day()
+    day = (request.query.get("day") or "").strip() or await audit_now(district)
     return web.json_response(await audit_scan_state(district, day), headers=CORS_HEADERS)
 
 
@@ -2427,7 +2427,7 @@ async def handle_audit_scan_undo(request):
     except Exception:
         return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
     district = str(body.get("district") or "").strip()
-    day = str(body.get("day") or "").strip() or _biz_day()
+    day = str(body.get("day") or "").strip() or await audit_now(district)
     code = audit_code(body.get("code"))
     return web.json_response(await audit_scan_undo(district, day, code), headers=CORS_HEADERS)
 
@@ -2448,7 +2448,7 @@ async def handle_audit_scan_foreign_drop(request):
     home = str(body.get("home") or "").strip()
     if district not in OFFICE_IDS or home not in OFFICE_IDS or home == district:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
-    day = str(body.get("day") or "").strip() or _biz_day()
+    day = str(body.get("day") or "").strip() or await audit_now(district)
     a = await db.audit_get(district, day) or {}
     if a.get("finished_at"):
         return web.json_response({"error": "finished"}, status=409, headers=CORS_HEADERS)
@@ -2474,7 +2474,7 @@ async def handle_audit_scan_reset(request):
     district = str(body.get("district") or "").strip()
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
-    day = str(body.get("day") or "").strip() or _biz_day()
+    day = str(body.get("day") or "").strip() or await audit_now(district)
     n = await db.audit_scan_clear(district, day)
     m = await db.qr_unfound_audit(district, day)       # наклейки на ревизии — снова приход
     if m:
@@ -2514,7 +2514,7 @@ async def _moves_since_count(district: str, cnt: dict, cat: dict) -> dict:
         return {}
     since_at = str(cnt.get("counted_at") or "")
     out: dict = {}
-    for m in await db.get_stock_transfers_since(cnt["day"]):
+    for m in await db.get_stock_transfers_since(_day_of(cnt["day"])):
         if since_at and str(m.get("at") or "") <= since_at:
             continue
         pid = m.get("product_id")
@@ -2540,6 +2540,7 @@ async def _audit_expected(district: str, day: str) -> tuple:
     рядом — сколько из числящегося без кодов; недостача считается от кодовых
     (см. _audit_lines). Пересчёта не было — от реестра, как лист."""
     cat = _catalog()
+    day = _day_of(day)                 # основе склада нужен день, а не ключ ревизии
     base = await _district_base(day)
     b = base.get(district) or {}
     exp: dict = {}
@@ -3017,7 +3018,7 @@ async def _audit_drift(district: str, day: str, a: dict, spans: dict, counted_dt
         if m.get("to") == district:
             # Переезд задним числом (день раньше дня пересчёта) склад после
             # снимка не применяет — см. _moved_after.
-            пришло(pid, at, q, code, позже_сам=not (m.get("day") and str(m["day"]) < day))
+            пришло(pid, at, q, code, позже_сам=not (m.get("day") and str(m["day"]) < _day_of(day)))
     for c in await db.income_codes(district, since):
         пришло(c["pid"], c["at"], float(c["qty"]), c["code"])
     return {pid: v for pid, v in out.items() if v["fix0"] or v["wn"] or v["wb"]}
@@ -3193,7 +3194,7 @@ async def _audit_lines(district: str, day: str, transit: list = None, wo: list =
     # числилось меньше — заказ не того района или ошибка пересчёта. В ревизии
     # Tecom 23 сен это были Chateau Perron и Des Laurets: 0 → 0, а два
     # заказанных «с Tecom» вина ушли с полки JVC.
-    b = (await _district_base(day)).get(district) or {}
+    b = (await _district_base(_day_of(day))).get(district) or {}
     zero = b.get("zero") or {}
     zero_at = b.get("zero_at") or {}
     counts = await db.audit_scan_counts(district, day)
@@ -3467,10 +3468,34 @@ async def _audit_report(district: str, day: str, a: dict = None) -> dict:
     }
 
 
-def _district_of(request, body: dict = None) -> tuple:
+def _day_of(key: str) -> str:
+    """Учётные сутки ревизии по её ключу — день без номера (db.audit_day)."""
+    return db.audit_day(key)
+
+
+async def audit_now(district: str, day: str = "") -> str:
+    """Ключ текущей ревизии района за учётные сутки (не названы — сегодня).
+
+    Каждая новая ревизия — новая запись, а не переделка прежней (владелец,
+    7 дек 2026: «мне надо чтобы каждая новая ревизия была новой ревизией а не
+    переделкой старой»). Первая за сутки лежит на самом дне, каждая следующая
+    — на дне с номером («2026-12-06.02»): у неё свои сканы, свой снимок склада
+    и свои решения. Текущая — последняя из них (отменённый заход в хвосте не
+    в счёт); ревизий за сутки не было — сам день."""
+    day = _day_of(day) or _biz_day()
+    a = db.audit_pick(await db.audit_docs(district, day))
+    return str((a or {}).get("day") or day)
+
+
+async def _audit_of(request, body: dict = None) -> tuple:
+    """(район, ключ ревизии) запроса. День назван — это ключ как есть: лист и
+    отчёт отдают его полем day, экран возвращает его обратно. Не назван —
+    текущая ревизия района за сегодня."""
     src = body if body is not None else request.query
     district = str(src.get("district") or "").strip()
-    day = str(src.get("day") or "").strip() or _biz_day()
+    day = str(src.get("day") or "").strip()
+    if not day:
+        day = await audit_now(district) if district in OFFICE_IDS else _biz_day()
     return district, day
 
 
@@ -3480,7 +3505,7 @@ async def handle_audit_sheet(request):
 
     Идёт — считается живьём от каждого скана. Завершена — из сохранённого,
     чтобы страница района и после закрытия показывала, чем ревизия кончилась."""
-    district, day = _district_of(request)
+    district, day = await _audit_of(request)
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
     return web.json_response(await audit_sheet(district, day), headers=CORS_HEADERS)
@@ -3572,7 +3597,7 @@ async def handle_audit_start(request):
         body = await request.json()
     except Exception:
         return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
-    district, day = _district_of(request, body)
+    district, day = await _audit_of(request, body)
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
     st, res = await audit_start(district, day, request["owner_id"], str(body.get("as") or ""))
@@ -3598,7 +3623,7 @@ async def handle_audit_drop(request):
         body = await request.json()
     except Exception:
         return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
-    district, day = _district_of(request, body)
+    district, day = await _audit_of(request, body)
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
     st, res = await audit_cancel(district, day, request["owner_id"],
@@ -3716,7 +3741,7 @@ async def handle_audit_alien_drop(request):
         body = await request.json()
     except Exception:
         return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
-    district, day = _district_of(request, body)
+    district, day = await _audit_of(request, body)
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
     code = audit_code(body.get("code"))
@@ -3761,7 +3786,7 @@ async def handle_audit_finish(request):
         body = await request.json()
     except Exception:
         return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
-    district, day = _district_of(request, body)
+    district, day = await _audit_of(request, body)
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
     st, res = await audit_finish(district, day, request["owner_id"],
@@ -3789,16 +3814,73 @@ async def audit_finish(district: str, day: str, by: int, who: str, extra: dict =
         return await _audit_finish(district, day, by, who, extra)
 
 
-def _audit_verdicts(lines: list, codes: list) -> tuple:
+def _stood_at(d: dict, district: str, edge) -> bool:
+    """Числилась ли бутылка за районом в момент edge — по реестру: где внесли
+    и куда с тех пор перевозили."""
+    born = _aware((d or {}).get("at"))
+    if not d or not born or born > edge:
+        return False
+    moves = d.get("moves") or []
+    где = d.get("origin") or (moves[0].get("from") if moves else d.get("district")) or ""
+    for mv in moves:
+        at = _aware(mv.get("at"))
+        if at and at <= edge:
+            где = mv.get("to") or где
+    return где == district
+
+
+async def _audit_back(district: str, day: str, codes: list) -> dict:
+    """{"codes": {код: ключ прежней ревизии}, "date": её день} — свои бутылки,
+    которые эта ревизия видела, а прежняя, чей снимок район числит, не нашла.
+
+    Владелец, 7 дек 2026: «после того как закончили какую-то ревизию, там была
+    недостача, должно быть так что программа всё равно помнит эти коды, на
+    случай если на следующей ревизии эту бутылку всё-таки найдут … пусть пишет
+    как излишки, что когда-то этот товар числился на складе, но при последней
+    ревизии найден не был, и добавляется всё обратно на склад».
+
+    Код при недостаче из реестра не уходит: бутылка остаётся за районом, и
+    камера узнаёт её своей (вердикт ok), а не новой. В «числится» её уже нет —
+    прежний снимок записан без неё, — поэтому она выходит излишком и с новым
+    снимком возвращается в остаток. Здесь — подпись, откуда излишек: код стоял
+    за районом в момент прежнего пересчёта (не приход и не переезд после
+    него), а в сканах прежней ревизии его нет. Пересчёт листом кодов не
+    знает — после него подписи нет."""
+    cnt = await db.get_last_stock_count(district, before_day=None) or {}
+    prev = str(cnt.get("day") or "")
+    edge = _dt_of(str(cnt.get("counted_at") or ""))
+    if not prev or prev == day or not edge or not cnt.get("audit_finished_at"):
+        return {}
+    видела = {c for c, m in (await db.audit_scan_marks(district, prev)).items() if m.get("pid")}
+    out = {}
+    for c in codes:
+        code = str(c.get("code") or "")
+        if not code or code in видела or (c.get("verdict") or "ok") != "ok" or not c.get("product_id"):
+            continue
+        if _stood_at(await db.qr_get(code) or {}, district, edge):
+            out[code] = prev
+    if not out:
+        return {}
+    return {"codes": out, "date": audit_date(await db.audit_get(district, prev) or {}, _day_of(prev))}
+
+
+def _audit_verdicts(lines: list, codes: list, back: dict = None) -> tuple:
     """(итоги, недостача, излишек, кодов не в реестре) по строкам ревизии и её
     сканам — одно и то же при завершении и при поздней наклейке
-    (_audit_adjust). Строки — с name/unit/price/due/loss, как у _audit_lines."""
+    (_audit_adjust). Строки — с name/unit/price/due/loss, как у _audit_lines.
+    back — свои бутылки, которых не нашла прежняя ревизия (_audit_back): в
+    излишке они подписаны вердиктом back."""
     tot = _audit_totals(lines)
     alien = sum(1 for c in codes if (c.get("verdict") or "") == "alien")
+    вернулись = (back or {}).get("codes") or {}
     by_pid: dict = {}
     for c in codes:
         pid = c.get("product_id") or ""
-        if pid and (c.get("verdict") or "ok") != "ok":
+        if pid and (c.get("verdict") or "ok") == "ok" and c.get("code") in вернулись:
+            by_pid.setdefault(pid, []).append({
+                "code": c.get("code", ""), "verdict": "back", "home": "", "home_code": "",
+                "label": c.get("label", "")})
+        elif pid and (c.get("verdict") or "ok") != "ok":
             by_pid.setdefault(pid, []).append({
                 "code": c.get("code", ""), "verdict": c.get("verdict", ""),
                 "home": c.get("home", ""), "home_code": OFFICE_CODES.get(c.get("home") or "", "")})
@@ -3811,8 +3893,13 @@ def _audit_verdicts(lines: list, codes: list) -> tuple:
         if лишние <= 0:
             continue
         odd = by_pid.get(l["id"]) or []
+        # Своих больше, чем числится, и среди них бутылки из недостачи прежней
+        # ревизии — сколько из излишка ими объясняется и каким днём та была.
+        своих = max(0.0, -float(l.get("diff") or 0))
+        было = min(sum(1 for c in odd if c["verdict"] == "back"), int(-(-своих // 1)))
         over_lines.append({
             "id": l["id"], "name": l["name"], "qty": лишние, "unit": l["unit"],
+            **({"back": было, "back_date": (back or {}).get("date") or ""} if было else {}),
             "other": sum(1 for c in odd if c["verdict"] == "other"),
             "written": sum(1 for c in odd if c["verdict"] == "written"),
             "sold": sum(1 for c in odd if c["verdict"] == "sold"),
@@ -3856,7 +3943,13 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
     if not int(stats.get("total") or 0) and sum(float(l.get("coded") or 0) for l in lines) > 0:
         return 409, {"error": "no_scans", "audit": _audit_view(a)}
     codes = await db.audit_scan_codes(district, day)
-    tot, short, over, alien = _audit_verdicts(lines, codes)
+    # До записи снимка: «прежняя» — та ревизия, чей снимок район числит сейчас.
+    try:
+        back = await _audit_back(district, day, codes)
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[audit] {district} {day}: найденные из прежней недостачи не прочитаны: {e}")
+        back = {}
+    tot, short, over, alien = _audit_verdicts(lines, codes, back)
 
     now = datetime.now(timezone.utc)
     now_iso = now.isoformat()
@@ -3940,6 +4033,7 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
                    "open": l.get("open", 0),
                    "fix0": l.get("fix0", 0), "wn": l.get("wn", 0), "wb": l.get("wb", 0),
                    "late": 0} for l in lines],
+        **({"back": back} if back else {}),
         **(extra or {}),
     }
     # Сошлось и чужих кодов нет — закрыта сразу. Чужие коды — это бутылки без
@@ -3956,7 +4050,7 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
     # сегодняшняя ревизия, а не правка закрытого дня (backdate.notify молчит,
     # когда shown — сегодня). В тексте ревизия названа своим календарным днём
     # (audit_date), как и на экранах.
-    await backdate.notify(day, who, "ревизия",
+    await backdate.notify(_day_of(day), who, "ревизия",
                           f"{OFFICE_CODES.get(district, district)} — сканом {stats.get('total', 0)}"
                           + (f", недостача {tot['short_aed']} AED" if tot["short_aed"] else ""),
                           shown=audit_date(a, day))
@@ -4102,7 +4196,7 @@ async def _audit_adjust(district: str, day: str, a: dict, pid: str, dq: float, w
     for r in rows:
         r["due"] = _sale_of(r["id"], r["diff"]) if r["diff"] > 0 else 0
     codes = await db.audit_scan_codes(district, day)
-    tot, short, over, alien = _audit_verdicts(rows, codes)
+    tot, short, over, alien = _audit_verdicts(rows, codes, a.get("back"))
     res = {**(a.get("result") or {}), **tot}
     # Снимок склада по итогам ревизии: факт позиции (+ бутылки без кодов) и итоги.
     cnt = await db.get_stock_count(district, day) or {}
@@ -4268,7 +4362,7 @@ async def handle_audit_short(request):
         body = await request.json()
     except Exception:
         return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
-    district, day = _district_of(request, body)
+    district, day = await _audit_of(request, body)
     a = await db.audit_get(district, day) or {}
     short = a.get("short")
     if not a.get("finished_at") or not short:
@@ -4316,7 +4410,7 @@ async def handle_audit_short(request):
         if pid not in cat or not _num(l.get("qty") or 0):
             continue
         wid = await db.writeoff_add({
-            "at": now, "day": day, "item": pid, "thumb": "",
+            "at": now, "day": _day_of(day), "item": pid, "thumb": "",
             "name": cat[pid].get("name", ""), "qty": _num(l["qty"]), "kind": "недостача",
             "note": note, "district": district,
             "district_code": OFFICE_CODES.get(district, ""),
@@ -4328,7 +4422,7 @@ async def handle_audit_short(request):
         }, b"")
         wids.append(wid)
     try:
-        await db.writeoff_none_clear(day)
+        await db.writeoff_none_clear(_day_of(day))
     except Exception:                               # noqa: BLE001
         pass
     comp = None
@@ -4371,7 +4465,7 @@ async def handle_audit_over(request):
         body = await request.json()
     except Exception:
         return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
-    district, day = _district_of(request, body)
+    district, day = await _audit_of(request, body)
     a = await db.audit_get(district, day) or {}
     over = a.get("over")
     if not a.get("finished_at") or not over:
@@ -4405,7 +4499,7 @@ async def handle_audit_over(request):
                 if src == district:
                     continue
                 tid = await db.add_stock_transfer(
-                    {"day": day, "from": src, "to": district, "product_id": pid,
+                    {"day": _day_of(day), "from": src, "to": district, "product_id": pid,
                      "product_name": p.get("name", ""), "qty": float(cdoc.get("qty") or 1),
                      "src": "qr", "code": code, "by": me, "by_name": by_name,
                      "by_kind": "owner", "audit": day, "at": before})
@@ -4510,7 +4604,7 @@ async def handle_audit_short_undo(request):
         body = await request.json()
     except Exception:
         return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
-    district, day = _district_of(request, body)
+    district, day = await _audit_of(request, body)
     a = await db.audit_get(district, day) or {}
     short = a.get("short") or {}
     if not a.get("finished_at") or not short.get("resolved_at"):
@@ -4530,7 +4624,7 @@ async def handle_audit_over_undo(request):
         body = await request.json()
     except Exception:
         return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
-    district, day = _district_of(request, body)
+    district, day = await _audit_of(request, body)
     a = await db.audit_get(district, day) or {}
     over = a.get("over") or {}
     if not a.get("finished_at") or not over.get("resolved_at"):
@@ -4557,7 +4651,7 @@ async def handle_audit_reopen(request):
         body = await request.json()
     except Exception:
         return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
-    district, day = _district_of(request, body)
+    district, day = await _audit_of(request, body)
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
     st, res = await audit_reopen(district, day, str(body.get("as") or "").strip()[:60])
@@ -4572,13 +4666,19 @@ async def audit_reopen(district: str, day: str, by_name: str) -> tuple:
         a = await db.audit_get(district, day) or {}
         if not a.get("finished_at"):
             return 409, {"error": "not_finished"}
+        # Возобновить можно только последнюю. После этой район уже считали
+        # заново (ревизия теперь не одна на сутки): её снимок — отправная
+        # точка следующей, и стереть его значило бы подменить той «числится».
+        if await db.audit_newer(district, day):
+            return 409, {"error": "not_last"}
         now_iso = datetime.now(timezone.utc).isoformat()
         undone = {"writeoffs": await _audit_undo_short(a)}
         undone["moves"], undone["restored"] = await _audit_undo_over(a)
         await db.delete_stock_count(district, day)
         a = await db.audit_unset(district, day, ["finished_at", "finished_by", "finished_by_name",
                                                 "finished_kind", "finished_note",
-                                                "closed_at", "short", "over", "alien", "result", "lines"])
+                                                "closed_at", "short", "over", "alien", "result", "lines",
+                                                "back"])
         a = await db.audit_set(district, day, {"reopened_at": now_iso, "reopened_by_name": by_name,
                                               "reopens": int(a.get("reopens") or 0) + 1})
         base_drop()
@@ -4588,48 +4688,45 @@ async def audit_reopen(district: str, day: str, by_name: str) -> tuple:
 
 
 async def audit_restart(district: str, day: str, by: int, by_name: str) -> tuple:
-    """Новая ревизия района в те же учётные сутки, с нуля. (код, ответ).
+    """Новая ревизия района в те же учётные сутки — новой записью. (код, ответ).
 
-    Владелец, 6 дек 2026 (B3: ревизию завершили на 200 из 367,5 и закрыли
-    недостачей без виновного): «сделай так, чтобы я смог провести на силиконе
-    ревизию; почему мне пишет «Возобновить ревизию» — я новую начать хочу».
+    Владелец, 7 дек 2026, на окно «Начать новую ревизию? Решения по прежней
+    откатятся, её сканы уйдут в архив — счёт начнётся с нуля»: «зачем мне
+    высвечивается что все решения откатятся … мне надо чтобы каждая новая
+    ревизия была новой ревизией а не переделкой старой … решение принятое по
+    самой последней ревизии — самое актуальное, ровно до тех пор пока не будет
+    принято решение по новой ревизии».
 
-    Ревизия района одна на учётные сутки: на ключе day лежат снимок склада,
-    списания недостачи и переезды излишка (см. audit_date). Поэтому новая — та
-    же запись, начатая заново: всё, что завершённая записала, откатывается, как
-    при «Возобновить» (пересчёт, списания недостачи с удержанием — с сообщением
-    водителю, переезды и возвраты излишка); её сканы уходят в архив, как при
-    отмене, и не стираются. Наклейки, внесённые на ней (found), остаются в
-    счёте, как при «Возобновить»: бутылка была на полке до ревизии и уже лежит
-    в прежнем пересчёте. Освобождённая, она снова шла приходом, новая ревизия
-    узнать её как наклейку не могла (код старше её начала), и лишняя единица
-    ложилась в новый пересчёт бутылкой «без кода», которую камера не видит
-    (глубокая проверка 6 дек 2026). Что было у прежней — в поле restarts. Только
-    сегодняшние сутки: прошлые ревизии живут в истории, и переписать их отсюда
-    нельзя. Под замком ревизии — как «Завершить» и «Возобновить»."""
-    if day != _biz_day():
+    С 6 дек новая ревизия в те же сутки была той же записью, начатой с нуля:
+    пересчёт прежней стирался, списания недостачи и переезды излишка
+    откатывались. Теперь прежняя остаётся как есть — снимок, сканы, отчёт и
+    решения; новая ложится на свой ключ (день с номером, audit_now) и
+    сравнивает полку с тем, что склад числит сейчас: со снимком прежней и всем,
+    что случилось после него. Бутылка, которой прежняя не нашла, а новая
+    увидела, выходит излишком и с новым снимком возвращается в остаток
+    (_audit_back). Только сегодняшние сутки — в прошлых новая ревизия и так
+    своя запись. Отменённый заход в хвосте занимает свой номер заново
+    (audit_start уносит его сканы в архив)."""
+    today = _biz_day()
+    if _day_of(day) != today:
         return 409, {"error": "not_today"}
-    async with _audit_lock(district, day):
-        a = await db.audit_get(district, day) or {}
+    async with _audit_lock(district, today):
+        rows = await db.audit_docs(district, today)
+        a = db.audit_pick(rows) or {}
         if not a.get("finished_at"):
             return 409, {"error": "not_finished", "audit": _audit_view(a)}
-        stamp = datetime.now(timezone.utc).isoformat()
-        undone = {"writeoffs": await _audit_undo_short(a)}
-        undone["moves"], undone["restored"] = await _audit_undo_over(a)
-        await db.delete_stock_count(district, day)
-        archived = await db.audit_scans_archive(district, day, stamp)
-        prev = {k: a[k] for k in ("started_at", "started_by_name", "finished_at", "finished_by_name",
-                                  "finished_kind", "closed_at", "result") if a.get(k) not in (None, "")}
-        prev.update({"restarted_at": stamp, "restarted_by_name": by_name, "scans": archived, **undone})
-        await db.audit_unset(district, day, [k for k in a if k not in ("district", "day", "restarts")])
-        a = await db.audit_set(district, day, {
-            "restarts": list(a.get("restarts") or []) + [prev],
-            "started_at": stamp, "started_by": int(by or 0), "started_by_name": str(by_name or "").strip()[:60]})
-        base_drop()
-        log.info(f"[audit] {district} {day}: начата заново · {by_name or '—'} — снято списаний "
-                 f"{undone['writeoffs']}, переездов {undone['moves']}, возвратов {undone['restored']}; "
-                 f"сканов в архив {archived}")
-        return 200, {"ok": True, "audit": _audit_view(a), "undone": undone, "archived": archived}
+        tail = rows[-1]
+        if tail.get("dropped_at") and not tail.get("finished_at"):
+            key = str(tail.get("day") or "")
+        else:
+            n = max([1] + [int(k[11:]) for k in (str(r.get("day") or "") for r in rows)
+                           if k[10:11] == "." and k[11:].isdigit()])
+            key = f"{today}.{n + 1:02d}"
+        st, res = await audit_start(district, key, by, by_name)
+        if st != 200:
+            return st, res
+        log.info(f"[audit] {district} {key}: новая ревизия после {a.get('day')} · {by_name or '—'}")
+        return 200, {**res, "day": key, "prev": str(a.get("day") or "")}
 
 
 @require_owner
@@ -4639,7 +4736,7 @@ async def handle_audit_restart(request):
         body = await request.json()
     except Exception:
         return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
-    district, day = _district_of(request, body)
+    district, day = await _audit_of(request, body)
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
     st, res = await audit_restart(district, day, request["owner_id"],
@@ -4650,7 +4747,7 @@ async def handle_audit_restart(request):
 @require_owner
 async def handle_audit_report(request):
     """Отчёт ревизии: чем кончилась и что решено. ?district=&day="""
-    district, day = _district_of(request)
+    district, day = await _audit_of(request)
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
     a = await db.audit_get(district, day)

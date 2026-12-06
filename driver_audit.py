@@ -48,12 +48,16 @@ def _json(data, status: int = 200):
                              dumps=lambda o: json.dumps(o, default=str))
 
 
-def _where(request) -> tuple:
-    """(район, день) водителя. Район — из его входа: ревизию водитель проводит
-    только у себя, и выбрать чужой ему нечем."""
+async def _where(request) -> tuple:
+    """(район, ключ ревизии) водителя. Район — из его входа: ревизию водитель
+    проводит только у себя, и выбрать чужой ему нечем. Ревизия — текущая за
+    сегодня: новая, начатая старшим в те же сутки, лежит на своём ключе
+    (SR.audit_now), и водитель сканирует в неё, а не в прежнюю."""
     me = request["driver"]
     district = (me.get("district") or "").strip()
-    return (district if district in OFFICE_IDS else ""), SR._biz_day()
+    if district not in OFFICE_IDS:
+        return "", SR._biz_day()
+    return district, await SR.audit_now(district)
 
 
 def _coded(r: dict) -> float:
@@ -129,7 +133,7 @@ async def _full(district: str, day: str) -> dict:
 # ── ручки (обёрнуты require_driver и _no_test в driver_routes) ──────────────
 async def handle_state(request):
     """GET — лист ревизии своего района: состояние, позиции, счёт прохода."""
-    district, day = _where(request)
+    district, day = await _where(request)
     if not district:
         return _json({"error": "no_district"}, 409)
     return _json(await _full(district, day))
@@ -138,7 +142,7 @@ async def handle_state(request):
 async def handle_brief(request):
     """GET — только состояние, для кнопки на «Товаре»: лист считается тяжело,
     а кнопка перерисовывается при каждом опросе вкладки."""
-    district, day = _where(request)
+    district, day = await _where(request)
     if not district:
         return _json({"state": "none"})
     a = await db.audit_get(district, day) or {}
@@ -158,7 +162,7 @@ async def _body(request) -> dict:
 
 async def handle_start(request):
     """POST — начать (или продолжить начатую) ревизию своего района."""
-    district, day = _where(request)
+    district, day = await _where(request)
     if not district:
         return _json({"error": "no_district"}, 409)
     me = request["driver"]
@@ -171,7 +175,7 @@ async def handle_start(request):
 
 async def handle_scan(request):
     """POST {code} — бутылка в проход. Вердикт — сервера, как у старшего."""
-    district, day = _where(request)
+    district, day = await _where(request)
     if not district:
         return _json({"ok": False, "error": "no_district"})
     b = await _body(request)
@@ -192,7 +196,7 @@ async def handle_scan(request):
 async def handle_cancel(request):
     """POST — отменить начатую и недоделанную ревизию своего района (владелец,
     1 окт 2026). Склад не меняется, старшему уходит, что успели насчитать."""
-    district, day = _where(request)
+    district, day = await _where(request)
     if not district:
         return _json({"ok": False, "error": "no_district"})
     me = request["driver"]
@@ -204,7 +208,7 @@ async def handle_cancel(request):
 async def handle_undo(request):
     """POST {code} — убрать бутылку, записанную зря. Только пока ревизия идёт:
     после завершения пересчёт уже записан."""
-    district, day = _where(request)
+    district, day = await _where(request)
     if not district:
         return _json({"ok": False, "error": "no_district"})
     b = await _body(request)
@@ -218,7 +222,7 @@ async def handle_undo(request):
 async def handle_finish(request):
     """POST {note?} — завершить ревизию своего района. Пересчёт записывается
     так же, как у старшего; отчёт — старшему и оператору района."""
-    district, day = _where(request)
+    district, day = await _where(request)
     if not district:
         return _json({"ok": False, "error": "no_district"})
     me = request["driver"]

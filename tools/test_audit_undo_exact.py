@@ -200,7 +200,7 @@ async def main():
     a = await db.audit_get(R, ДЕНЬ)
     eq("возобновлений 1", a.get("reopens"), 1)
 
-    print("── «Новая ревизия» оставляет наклейки на ревизии в счёте ──────")
+    print("── новая ревизия после завершённой: наклейка прежней — не приход ──")
     await мир("ambar_undo_exact_e")
     await снимок(R, t0, 3)                         # три бутылки, у двух коды, третья без
     await код("c0", R, t0 - timedelta(hours=1))
@@ -213,17 +213,24 @@ async def main():
     sh = await sr.audit_sheet(R, ДЕНЬ)
     eq("лист: недостачи нет", ((sh.get("totals") or {}).get("short_qty"), (sh.get("totals") or {}).get("over_qty")), (0, 0))
     await завершить()
+    # Новая ревизия — новая запись на своём ключе (с 7 дек 2026): прежняя с её
+    # пересчётом остаётся, наклейка в нём уже посчитана и приходом не идёт.
     st, r = await call(sr.handle_audit_restart, {"district": R, "day": ДЕНЬ, "as": "STAR"})
-    eq("начата заново", (st, (r.get("audit") or {}).get("state")), (200, "running"))
-    eq("метка наклейки цела, числится 3 (было 4 — наклейка снова приход)",
+    НОВАЯ = r.get("day")
+    eq("начата новая, на своём ключе", (st, (r.get("audit") or {}).get("state"), НОВАЯ != ДЕНЬ and str(НОВАЯ).startswith(ДЕНЬ)),
+       (200, "running", True))
+    eq("метка наклейки цела, числится 3 (не 4 — наклейка не приход)",
        ("found" in (await db.qr_get("N1")), await склад(R)), (True, 3.0))
-    await скан("c0", "c1", "N1", назад=0)
-    sh = await sr.audit_sheet(R, ДЕНЬ)
+    for c in ("c0", "c1", "N1"):
+        await sr.audit_scan(R, НОВАЯ, c, 1, "STAR", "")
+        await asyncio.sleep(0.01)
+    sh = await sr.audit_sheet(R, НОВАЯ)
     т = sh.get("totals") or {}
     eq("новая ревизия с теми же тремя бутылками: числится 3, без кода 0, недостачи нет",
        (т.get("expected"), т.get("noqr"), т.get("short_qty"), т.get("over_qty")), (3, 0, 0, 0))
-    await завершить()
-    eq("после неё на складе 3 (было 4: лишняя «без кода» навсегда в снимке)", await склад(R), 3.0)
+    st, rep = await sr.audit_finish(R, НОВАЯ, 1, "STAR")
+    eq("завершена и закрыта сама: расхождений нет", (st, (rep.get("audit") or {}).get("state")), (200, "closed"))
+    eq("после неё на складе 3", await склад(R), 3.0)
 
     print(("\nПРОВАЛЫ: " + ", ".join(FAIL)) if FAIL else "\nвсё сошлось")
     return 1 if FAIL else 0

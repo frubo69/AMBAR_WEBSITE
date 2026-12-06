@@ -19181,6 +19181,7 @@ async function stkAuditPick(){
 // календарный: _dayIsoFor знает, что до десяти утра идёт вчерашний.
 function _audDayT(day){
   if(!day) return '';
+  day = String(day).slice(0, 10);       // у второй ревизии за сутки ключ с номером: «2026-12-06.02»
   if(day === _dayIsoFor(0)) return 'сегодня';
   if(day === _dayIsoFor(1)) return 'вчера';
   return `${+day.slice(8, 10)} ${MONTHS_GEN[+day.slice(5, 7) - 1]}`;
@@ -20428,7 +20429,7 @@ function audPage(){
   // Не сегодняшнюю подписываем днём: иначе человек не поймёт, почему числа
   // другие, и решит, что склад врёт.
   const чужой = a.date ? (a.date !== _calIso(0) ? ` · за ${_audCalT(a.date)}` : '')
-              : sh.day && sh.day !== _dayIsoFor(0) ? ` · за ${_audDayT(sh.day)}` : '';
+              : sh.day && String(sh.day).slice(0, 10) !== _dayIsoFor(0) ? ` · за ${_audDayT(sh.day)}` : '';
   const sub = st === 'running' ? `идёт с ${fmtHM(a.started_at)}${чужой || (a.started_by ? ' · ' + a.started_by : '')}`
             : st === 'pending' ? 'ждёт решения'
             : st === 'closed'  ? `закрыта ${fmtHM(a.closed_at)}` : 'ревизия' + чужой;
@@ -20452,36 +20453,35 @@ function audPage(){
            : st === 'idle'    ? ['audStart()', 'Начать ревизию']
            : st === 'running' ? ['audScanOpen()', 'Продолжить сканирование']
            :                    ['audReopen()', 'Возобновить ревизию'];
-  // Завершённая сегодня — рядом с «Возобновить» новая ревизия с нуля: ревизия
-  // района одна на сутки, и без этой кнопки новую до утра не начать (владелец,
+  // Завершённая сегодня — рядом с «Возобновить» новая ревизия (владелец,
   // 6 дек 2026, B3: «почему мне пишет возобновить ревизию — я новую начать хочу»).
-  // Лист без дня — это сегодняшние сутки по часам сервера; с днём — сверяем его с сегодняшним.
-  const заново = (st === 'pending' || st === 'closed') && (!STK.auditDay || (sh.day || '') === _dayIsoFor(0));
+  // Лист без дня — это сегодняшние сутки по часам сервера; с днём — сверяем его
+  // с сегодняшним (у второй ревизии за сутки ключ с номером — берём сам день).
+  const заново = (st === 'pending' || st === 'closed') && (!STK.auditDay || String(sh.day || '').slice(0, 10) === _dayIsoFor(0));
   document.getElementById('stkFoot').innerHTML = заново
     ? `<div class="qb-wrap"><div class="qb-row"><button class="qb quiet" onclick="audReopen()">Возобновить</button><button class="qb" onclick="audRestart()">Новая ревизия</button></div></div>`
     : `<div class="qb-wrap"><button class="qb" onclick="${go[0]}">${go[1]}</button>${
       st === 'running' ? `<button class="qb qb-ghost" onclick="audCancel()">Отменить ревизию</button>` : ''}</div>`;
 }
-// Новая ревизия вместо завершённой сегодня: сервер снимает всё, что та
-// записала (пересчёт, списания недостачи с удержанием, переезды излишка), её
-// сканы уходят в архив, и счёт начинается с нуля — камера открывается сразу.
+// Новая ревизия после завершённой сегодня — новой записью: прежняя остаётся
+// как есть, с отчётом и решениями, новая считает полку против того, что склад
+// числит сейчас (владелец, 7 дек 2026: «зачем мне высвечивается что все
+// решения откатятся … мне надо чтобы каждая новая ревизия была новой ревизией
+// а не переделкой старой»). Камера открывается сразу.
 async function audRestart(){
   const sh = STK.sheet; if(!sh) return;
-  const a = sh.audit || {};
-  const решено = !!((a.short && a.short.resolved_at) || (a.over && a.over.resolved_at));
-  const ok = await askDialog('Начать новую ревизию?',
-    (решено ? 'Решения по прежней откатятся, её сканы уйдут в архив' : 'Сканы прежней уйдут в архив') + ' — счёт начнётся с нуля',
-    'Начать заново', 'Вернуться назад');
+  const ok = await askDialog('Начать новую ревизию?', '', 'Начать', 'Вернуться назад');
   if(!ok) return;
   try{ await ownerApi.ownerFetch('/api/owner/stock/audit/restart', {method:'POST',
         body:{district: STK.district, day: sh.day, as: _meName()}}); }
   catch(e){
     const код = ((e || {}).payload || {}).error;
-    _toast(код === 'not_today' ? 'Заново можно только сегодняшнюю' : код === 'not_finished' ? 'Ревизия уже идёт' : 'Не удалось начать заново');
+    _toast(код === 'not_today' ? 'Новую можно начать только сегодня' : код === 'not_finished' ? 'Ревизия уже идёт' : 'Не удалось начать');
     await audOpen(STK.district, true);
     return;
   }
   _audHap('medium');
+  STK.auditDay = '';                    // новая — текущая за сегодня, её ключ назовёт сервер
   await audOpen(STK.district, true);
   audScanOpen();
 }
@@ -20669,7 +20669,10 @@ async function audReopen(){
   if(!ok) return;
   try{ await ownerApi.ownerFetch('/api/owner/stock/audit/reopen', {method:'POST',
         body:{district: STK.district, day: sh.day, as: _meName()}}); }
-  catch(e){ _toast('Не удалось возобновить'); return; }
+  catch(e){
+    _toast(((e || {}).payload || {}).error === 'not_last' ? 'После этой ревизии уже была другая' : 'Не удалось возобновить');
+    return;
+  }
   _audHap('medium');
   await audOpen(STK.district, true);
   audScanOpen();
@@ -20745,6 +20748,9 @@ function audReport(rep){
       }
       if(l.written) bits.push(`была списана${l.written > 1 ? ' · ' + l.written : ''}`);
       if(l.sold)    bits.push(`ушла с заказом${l.sold > 1 ? ' · ' + l.sold : ''}`);
+      // Своя бутылка из недостачи прежней ревизии: числилась, тогда не нашли,
+      // теперь под камерой — вернулась в остаток с этим пересчётом.
+      if(l.back)    bits.push(`числилась, на ревизии${l.back_date ? ' ' + _audCalT(l.back_date) : ''} не найдена${l.back > 1 ? ' · ' + l.back : ''}`);
       return `<div class="aud-r">${img(l.id)}
         <span class="ord-r-n">${escS(l.name)}${bits.length ? `<span class="aud-r-s">${escS(bits.join(' · '))}</span>` : ''}</span>
         <span class="aud-d"><b class="warn">+${fmtQty(l.qty || 0)}${_audUnitTag(l)}</b></span></div>`;

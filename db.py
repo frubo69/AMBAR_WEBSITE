@@ -5566,6 +5566,31 @@ async def audit_scan_marks(district: str, day: str) -> dict:
     return out
 
 
+async def audit_scan_others(district: str, day: str) -> dict:
+    """{код: (позиция, единиц)} — бутылки с кодом другого района, которые
+    камера ревизии района за этот день видела здесь и посчитала в снимок
+    (вердикт other, stock_routes._audit_held)."""
+    db = _db_or_none()
+    if db is None: return {}
+    out = {}
+    async for s in db.audit_scans.find(
+            {"district": district, "day": day, "verdict": "other", "product_id": {"$nin": [None, ""]}},
+            {"_id": 0, "code": 1, "product_id": 1, "qty": 1}):
+        out[str(s.get("code") or "")] = (s.get("product_id") or "", _qn(s.get("qty") or 1) or 1)
+    out.pop("", None)
+    return out
+
+
+async def audit_scan_seen(district: str, day: str, code: str) -> bool:
+    """Видела ли камера ревизии района за этот день бутылку с этим кодом
+    (с позицией — то есть посчитала её в снимок)."""
+    db = _db_or_none()
+    if db is None or not code: return False
+    return bool(await db.audit_scans.find_one(
+        {"district": district, "day": day, "code": code, "product_id": {"$nin": [None, ""]}},
+        {"_id": 1}))
+
+
 async def income_codes(district: str, since) -> list:
     """Коды, которыми товар встал на склад района после момента since:
     приёмка (src intake) и «внести новый товар» (src new, не убранные и не
@@ -5772,12 +5797,64 @@ async def qr_unrestore(code: str, status: str) -> bool:
     return r.matched_count > 0
 
 
+def audit_day(key: str) -> str:
+    """Учётные сутки ревизии по её ключу. Первая ревизия района за сутки
+    лежит на самом дне («2026-12-06»), каждая следующая — на дне с номером
+    («2026-12-06.02»): у неё свои сканы, свой снимок склада и свои решения.
+    Событиям (списание, переезд, уведомление) нужен день без номера."""
+    return str(key or "")[:10]
+
+
+def _audit_idle(a: dict | None) -> bool:
+    """Отменённый и не завершённый заход — «не начата»."""
+    return bool((a or {}).get("dropped_at")) and not (a or {}).get("finished_at")
+
+
+async def audit_docs(district: str, day: str) -> list:
+    """Ревизии района за учётные сутки по порядку: первая, вторая, …"""
+    db = _db_or_none()
+    if db is None: return []
+    day = audit_day(day)
+    rows = await db.stock_audits.find(
+        {"district": district, "day": {"$gte": day, "$lt": day + "/"}}, {"_id": 0}).to_list(length=200)
+    return sorted(rows, key=lambda r: str(r.get("day") or ""))
+
+
+def audit_pick(rows: list) -> dict | None:
+    """Текущая из ревизий района за сутки: последняя по порядку. Отменённый
+    заход в хвосте не в счёт — после отмены на экране снова прежняя ревизия."""
+    rows = sorted(rows or [], key=lambda r: str(r.get("day") or ""))
+    live = [r for r in rows if not _audit_idle(r)]
+    return (live or rows or [None])[-1]
+
+
+async def audit_newer(district: str, key: str) -> bool:
+    """Считали ли район после этой ревизии: есть пересчёт или начатая (и не
+    отменённая) ревизия с ключом позже."""
+    db = _db_or_none()
+    if db is None or not key: return False
+    if await db.stock_counts.find_one({"district": district, "day": {"$gt": key}}, {"_id": 1}):
+        return True
+    async for a in db.stock_audits.find(
+            {"district": district, "day": {"$gt": key}, "started_at": {"$nin": [None, ""]}},
+            {"_id": 0, "dropped_at": 1, "finished_at": 1}):
+        if not _audit_idle(a):
+            return True
+    return False
+
+
 async def audits_by_day(day: str) -> dict:
-    """{район: состояние} за день — для списка районов."""
+    """{район: состояние} за день — для списка районов. Ревизий района за
+    сутки бывает несколько (audit_day) — берётся текущая."""
     db = _db_or_none()
     if db is None: return {}
-    rows = await db.stock_audits.find({"day": day}, {"_id": 0}).to_list(length=50)
-    return {r.get("district"): r for r in rows}
+    day = audit_day(day)
+    rows = await db.stock_audits.find(
+        {"day": {"$gte": day, "$lt": day + "/"}}, {"_id": 0}).to_list(length=400)
+    by: dict = {}
+    for r in rows:
+        by.setdefault(r.get("district"), []).append(r)
+    return {d: audit_pick(v) for d, v in by.items()}
 
 
 async def audits_unfinished(before_day: str, limit: int = 20) -> dict:
@@ -6628,7 +6705,10 @@ async def checklist_put(day: str, item: str, val: dict | None) -> None:
 async def get_stock_counts_for_day(day: str) -> list:
     db = _db_or_none()
     if db is None: return []
-    return await db.stock_counts.find({"day": day}, {"_id": 0, "lines": 0}).to_list(length=50)
+    # Снимок второй ревизии за сутки лежит на дне с номером (audit_day).
+    day = audit_day(day)
+    return await db.stock_counts.find({"day": {"$gte": day, "$lt": day + "/"}},
+                                      {"_id": 0, "lines": 0}).to_list(length=100)
 
 
 async def add_stock_transfer(doc: dict) -> str:

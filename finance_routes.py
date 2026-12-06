@@ -3141,6 +3141,75 @@ async def handle_pay_hands(request):
     return _json(info)
 
 
+def _hist_key(x: dict) -> str:
+    """Порядок строк истории: день записи, затем время (datetime или строка ISO)."""
+    at = x.get("at")
+    if isinstance(at, datetime):
+        at = (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).astimezone(timezone.utc).isoformat()
+    return f"{str(x.get('day') or '')[:10]}|{at or ''}"
+
+
+async def pay_history(name: str, month: str) -> dict:
+    """Вся история денег человека для его карточки в «Зарплатах» (владелец,
+    6 дек 2026, снимок карточки «Аванс / Удержания и премии / Выплаты / Итог»:
+    «это все очень сложно … чтобы нажимая на человека там было именно
+    отображение общей информации / из чего сложилась его текущая зарплата /
+    должна быть общая история его премий штрафов всех удержаний и тд»).
+
+    Строки за все месяцы, свежие сверху: премии (и за стаж), штрафы, удержания
+    (и по списаниям), авансы, долги — отменённые остаются с пометкой; выплаты
+    зарплаты — записи фонда kind=salary. Аванс и долг стоят своей строкой
+    удержания, их расход фонда второй раз не показываем. month — месяц на
+    экране: по нему график («снимается N, останется M», «с января»)."""
+    raw = [i for i in await db.fin_pay_items_get() if str(i.get("name") or "") == name]
+    raw += await writeoff_holds(name)
+    paid = await db.fin_entries_where({"kind": "salary", "who": name})
+    rows = []
+    for it in raw:
+        k = str(it.get("kind") or "")
+        s = pay.schedule(it, month)
+        gone = bool(it.get("cancelled_at"))
+        rows.append(dict(
+            type="item", id=str(it.get("_id")), kind=k,
+            t=(pay.ADVANCE_MODES.get(it.get("mode") or "") if k == "advance" else "") or pay.KINDS.get(k, ""),
+            mode=it.get("mode") or "", amount=pay._i(pay._n(it.get("amount"))),
+            per_month=pay._i(pay._n(it.get("per_month"))), start=str(it.get("from") or "")[:7],
+            day=str(it.get("day") or "")[:10] or str(it.get("at") or "")[:10], at=it.get("at"),
+            reason=it.get("reason") or "", note=it.get("note") or "", src=it.get("src") or "",
+            tenure=bool(it.get("tenure")), auto=it.get("auto") or "",
+            cancelled=gone, cancelled_day=str(it.get("cancelled_at") or "")[:10],
+            due=0 if gone else s["due"], left=0 if gone else s["after"], done=False if gone else s["done"]))
+    for e in paid:
+        v = _entry_view(e, {})
+        day = str(v.get("day") or "")[:10]
+        rows.append(dict(type="pay", id=str(v.get("id")), kind="salary", t="Зарплата",
+                         amount=pay._i(pay._n(v.get("amount"))), day=day, at=e.get("at"),
+                         pay_month=v.get("pay_month") or day[:7], comment=v.get("comment") or "",
+                         pay=v.get("pay") or "", hands_day=v.get("hands_day") or "", src=v.get("src") or ""))
+    rows.sort(key=_hist_key, reverse=True)
+    for r in rows:
+        r["at"] = str(r.get("at") or "")
+    return {"name": name, "month": month, "rows": rows}
+
+
+@require_owner
+async def handle_pay_history(request):
+    """GET /api/owner/finance/book/pay/history?name=&month= — история денег
+    человека для его карточки в «Зарплатах» (pay_history)."""
+    name = str(request.query.get("name") or "").strip()[:60]
+    try:
+        month = _month_arg(request.query.get("month") or _biz_day()[:7])
+    except Exception:                             # noqa: BLE001
+        return _json({"error": "bad_request"}, 400)
+    if not name:
+        return _json({"error": "bad_request"}, 400)
+    try:
+        return _json(await pay_history(name, month))
+    except Exception as e:                        # noqa: BLE001
+        log.warning(f"[fin] история денег {name} не прочитана: {e}")
+        return _json({"error": "unavailable"}, 503)
+
+
 FIELD_T = {
     "handed_fact": "сдали по факту", "ordered_fact": "заказали по счёту",
     "aside": "отложили Барракуде", "collected": "отложили в РП", "pay": "оплата Барракуде",
@@ -3191,6 +3260,7 @@ def setup(app):
         ("/api/owner/finance/bonus/pay",    handle_tenure_pay, "POST"),
         ("/api/owner/finance/book/pay/out", handle_pay_out, "POST"),
         ("/api/owner/finance/book/pay/hands", handle_pay_hands, "GET"),
+        ("/api/owner/finance/book/pay/history", handle_pay_history, "GET"),
     )
     seen = set()
     for path, handler, method in routes:

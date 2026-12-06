@@ -4652,6 +4652,26 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 /* Карточка человека: под суммой к выплате — начислено и удержано той же сеткой, в две колонки. */
 #ambar-payroll .pyr-person-metrics{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px;padding-top:12px;border-top:1px solid #403547}
 #ambar-payroll .pyr-person-metrics dd{font-size:19px;line-height:26px}
+/* Карточка человека (6 дек 2026): под суммой к выплате — из чего она сложилась, строками;
+   строка открывает свою подстраницу, ноль притушен. Ниже — история денег по месяцам. */
+#ambar-payroll .pyp-break{margin-top:12px;border-top:1px solid #403547}
+#ambar-payroll .pyp-line{display:grid;grid-template-columns:minmax(0,1fr) auto 14px;align-items:center;gap:10px;width:100%;min-height:46px;padding:8px 0;border-bottom:1px solid #352c3d;color:var(--py-text)}
+#ambar-payroll .pyp-line:last-child{border-bottom:0;padding-bottom:2px}
+#ambar-payroll .pyp-t{display:flex;flex-direction:column;min-width:0;font-size:13px;line-height:19px}
+#ambar-payroll .pyp-t small{font-size:11px;line-height:16px;color:var(--py-muted);overflow-wrap:anywhere}
+#ambar-payroll .pyp-v{font:500 17px/24px "Space Grotesk",sans-serif;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
+#ambar-payroll .pyp-plus{color:var(--py-green)!important}
+#ambar-payroll .pyp-zero :is(.pyp-t,.pyp-v){color:var(--py-muted)}
+#ambar-payroll .pyp-line>svg{width:14px;height:14px;color:var(--py-muted)}
+#ambar-payroll .pyp-mon{padding:12px 14px 2px;font-size:11px;line-height:16px;font-weight:600;color:var(--py-gold);letter-spacing:.02em}
+#ambar-payroll .pyp-mon+.pyp-row{padding-top:10px}
+#ambar-payroll .pyp-hist .py-history-row>svg{color:var(--py-gold)}
+#ambar-payroll .pyp-hist .py-muted-row>svg{color:#7d7288}
+#ambar-payroll .pyp-hist .py-history-bottom>span{color:var(--py-muted)}
+#ambar-payroll .pyp-sk-ic{width:17px;height:17px;border-radius:5px;margin-top:2px}
+#ambar-payroll .pyp-hist .sk-line{display:block}
+#ambar-payroll .pyp-sk-2{width:34%;margin-top:9px}
+#ambar-payroll .pyp-hist .lf{padding:18px 12px}
 /* Архив уехавших: вход внизу ведомости со счётом перед стрелкой; строки архива — как люди ведомости,
    справа кнопка «Вернулся»; строка на ответе сервера притушена. */
 #ambar-payroll .pyr-arch-n{font-size:12px;line-height:18px;color:var(--py-muted);font-variant-numeric:tabular-nums}
@@ -30743,7 +30763,7 @@ async function fbPersonAdd(){
   }catch(e){ _toast('Не удалось добавить'); }
 }
 function fbPersonOpen(name, from){
-  FB.person = name; FB.personFrom = from || 'finpay'; FB.personSub = null;
+  FB.person = name; FB.personFrom = from || 'finpay'; FB.personSub = null; FB.histLim = 0;
   accOpen('finperson');
   ACC_BACK = () => accOpen(FB.personFrom);
 }
@@ -31030,42 +31050,156 @@ async function accFinPerson(){
   const page = main.querySelector('.py-page[data-month]');
   if(page && page.dataset.month === b.month && page.dataset.sub === (sub || '') && main.contains(document.activeElement)
      && document.activeElement.tagName === 'INPUT'){ fbPaint(); return; }
+  // та же карточка того же человека (книга обновилась фоном) — прокрутку не сбрасываем
+  const same = !sub && page && page.dataset.month === b.month && page.dataset.sub === '' && page.dataset.name === p.name;
+  const top = same ? main.scrollTop : 0;
   pyrPut(sub ? pyrPersonSubHtml(p, b, sub) : pyrPersonHtml(p, b));
+  if(same) main.scrollTop = top;
+  if(!sub) pyrHistEnsure(p, b);
 }
 function pyrPersonSub(sub){ FB.personSub = sub; accOpen('finperson'); }
 function pyrPersonHtml(p, b){
   const sym = p.cur === 'USD' ? '$' : 'AED';
   const wk = p.work || [], lastW = wk[wk.length - 1], away = !!(lastW && lastW.to && lastW.to <= _dayIsoFor(0));
-  const link = (sub, ic, t) => `<button type="button" class="py-inline-link" data-route-key="employee-${sub}" onclick="pyrPersonSub('${sub}')">${luc(ic)}<span>${t}</span>${luc('chevron-right')}</button>`;
-  const dd = (key, v) => `<dd data-f="${key}">${fbFmtN(v)}</dd>`;
-  return `<div class="py-page" data-month="${b.month}" data-sub="">
+  // Из чего сложилась сумма к выплате (владелец, 6 дек 2026, снимок карточки
+  // «Аванс / Удержания и премии / Выплаты / Итог»: «это все очень сложно …
+  // чтобы нажимая на человека там было именно отображение общей информации /
+  // из чего сложилась его текущая зарплата»): строки складываются в число
+  // сверху; строка открывает свою подстраницу — там правят и выдают.
+  const оклад = p.rate === null ? 'не задан'
+    : p.unit === 'day' ? `${fbFmt(p.rate)} ${sym} в день · ${p.days} дн`
+    : [`${fbFmt(p.rate)} ${sym} в месяц`, p.cur === 'USD' && fbCur(b).usd ? `курс ${fbFmtN(fbCur(b).usd, 1)}` : '', fbWorkLbl(p, true)].filter(Boolean).join(' · ');
+  const line = (sub, t, small, v, sign) => `<button type="button" class="pyp-line${v ? '' : ' pyp-zero'}" data-route-key="employee-${sub}" onclick="pyrPersonSub('${sub}')">
+      <span class="pyp-t">${t}${small ? `<small>${escS(small)}</small>` : ''}</span>
+      <b class="pyp-v${v && sign === '+' ? ' pyp-plus' : ''}">${v ? (sign || '') + fbFmt(v) : '0'}</b>${luc('chevron-right')}</button>`;
+  return `<div class="py-page" data-month="${b.month}" data-sub="" data-name="${escS(p.name)}">
     <section class="py-summary py-person-payable" aria-label="К выплате">
       <div class="py-summary-header"><h2>К выплате</h2><span class="py-unit">AED</span></div>
       <div class="py-read-row"><span>${escS(fbMonthT(b.month))}</span><strong data-f="p.left" data-fc="neg"${p.left < 0 ? ' class="dn"' : ''}>${fbFmtN(p.left)}</strong></div>
-      <dl class="py-metrics pyr-person-metrics">
-        <div class="py-metric"><dt>Начислено</dt>${dd('p.accrued', p.accrued)}</div>
-        <div class="py-metric"><dt>Удержано</dt>${dd('p.minus', p.minus)}</div>
-      </dl>
+      <div class="pyp-break">
+        ${line('salary', 'Оклад', оклад, p.accrued, '')}
+        ${line('items', 'Премии', '', p.plus, '+')}
+        ${line('items', 'Штрафы и удержания', '', p.minus_other || 0, '−')}
+        ${line('advance', 'Аванс', '', p.advance || 0, '−')}
+        ${line('pays', 'Выплачено', '', p.paid, '−')}
+      </div>
     </section>
-    <section class="py-list-zone" aria-label="Оклад">
-      <div class="py-group-title"><h2>Оклад</h2><span>${escS(p.unit !== 'day' ? fbWorkLbl(p, true) : (p.days ? `${p.days} дн` : ''))}</span></div>
-      <button type="button" class="py-salary-link" aria-label="Открыть оклад" data-route-key="employee-salary" onclick="pyrPersonSub('salary')">
-        <span>${p.rate === null ? 'Оклад не задан' : p.unit === 'day' ? 'В день' : 'В месяц'}</span>
-        <strong>${p.rate === null ? '—' : fbFmt(p.rate)} <small>${sym}</small></strong>${luc('chevron-right')}</button>
-    </section>
-    <section class="py-list-zone py-person-actions" aria-label="Действия по сотруднику">
-      ${link('advance', 'banknote', 'Аванс')}
-      ${link('items', 'circle-minus', 'Удержания и премии')}
-      ${link('pays', 'wallet', 'Выплаты')}
-      ${link('total', 'calculator', 'Итог')}
-      ${link('note', 'sticky-note', 'Заметка')}
-    </section>
-    <section class="py-list-zone" aria-label="Архив">
+    ${pyrHistZone(p.name, b.month)}
+    <section class="py-list-zone py-person-actions" aria-label="Заметка и архив">
+      <button type="button" class="py-inline-link" data-route-key="employee-note" onclick="pyrPersonSub('note')">${luc('sticky-note')}<span>Заметка</span>${luc('chevron-right')}</button>
       ${away
         ? `<button type="button" class="py-inline-link" data-action="archive" onclick="pyrArchiveGo()">${luc('archive')}<span>В архиве уехавших</span><small class="pyr-arch-n">уехал ${escS(fbWorkDay(lastW.to))}</small>${luc('chevron-right')}</button>`
         : `<button type="button" class="py-inline-link" data-action="archive" data-n="${escS(p.name)}" onclick="pyrArchiveAsk(this.dataset.n)">${luc('archive')}<span>В архив уехавших</span>${luc('chevron-right')}</button>`}
     </section>
   </div>`;
+}
+// ── История денег человека ────────────────────────────────────────────────
+// Владелец, 6 дек 2026: «должна быть общая история его премий штрафов всех
+// удержаний и тд». Одна лента за все месяцы, свежие сверху, по месяцам:
+// премии (и за стаж), штрафы, удержания (и по списаниям), авансы, долги,
+// выплаты зарплаты; отменённое — притушено и зачёркнуто. Ручка pay/history;
+// книга поменялась (FB.applied вырос: записали штраф, выплату, аванс) —
+// читаем заново, а до ответа стоят прежние строки. Сорвалось — ещё два раза
+// сами, потом картинка «Не удалось загрузить» с повтором.
+const PYR_HIST = {}, _pyrHistBusy = {}, PYR_HIST_N = 12;
+const PYR_HIST_IC = {bonus: 'award', fine: 'file-text', hold: 'circle-minus', advance: 'banknote', loan: 'hand-coins', salary: 'wallet'};
+async function pyrHistLoad(name, month){
+  const key = name + '|' + month, seq = FB.applied, have = PYR_HIST[key];
+  if(have && have.rows && have.seq === seq) return have;
+  if(_pyrHistBusy[key]) return _pyrHistBusy[key];
+  return _pyrHistBusy[key] = (async () => {
+    try{
+      for(let i = 0; ; i++){
+        try{
+          const d = await ownerApi.ownerFetch('/api/owner/finance/book/pay/history', {params: {name, month}});
+          return PYR_HIST[key] = {seq, rows: d.rows || []};
+        }catch(e){
+          if(i >= 2){
+            if(!have || !have.rows) PYR_HIST[key] = {seq, rows: null};
+            return PYR_HIST[key];
+          }
+          await new Promise(r => setTimeout(r, 1600 * (i + 1)));
+        }
+      }
+    } finally { delete _pyrHistBusy[key]; }
+  })();
+}
+async function pyrHistEnsure(p, b){
+  const name = p.name, m = b.month;
+  await pyrHistLoad(name, m);
+  if(ACC_VIEW !== 'finperson' || FB.person !== name || FB.personSub || FB.month !== m) return;
+  const box = document.getElementById('pyPersonHist');
+  if(box) box.outerHTML = pyrHistZone(name, m);
+}
+function pyrHistRetry(){
+  const b = fbBook(FB.month); if(!b) return;
+  delete PYR_HIST[FB.person + '|' + FB.month];
+  const box = document.getElementById('pyPersonHist'); if(box) box.outerHTML = pyrHistZone(FB.person, FB.month);
+  const p = (fbCur(b).people || []).find(x => x.name === FB.person);
+  if(p) pyrHistEnsure(p, b);
+}
+function pyrHistZone(name, month){
+  const h = PYR_HIST[name + '|' + month];
+  const body = !h ? pyrHistSkel() : !h.rows ? `<div data-existing-component="load-fail">${loadFail('pyrHistRetry()')}</div>`
+    : !h.rows.length ? '<p class="py-empty-line">Премий, штрафов и выплат ещё не было</p>' : pyrHistRows(h.rows, month);
+  return `<section class="py-list-zone pyp-hist" id="pyPersonHist" aria-label="История"${h ? '' : ' aria-busy="true"'}>
+    <div class="py-group-title"><h2>${luc('history')}История</h2></div>${body}</section>`;
+}
+function pyrHistSkel(){
+  return [62, 48, 56].map(w => `<div class="py-history-row pyp-row"><span class="sk pyp-sk-ic"></span><div><span class="sk sk-line" style="width:${w}%"></span><span class="sk sk-line pyp-sk-2"></span></div></div>`).join('');
+}
+function pyrHistRows(rows, month){
+  const lim = FB.histLim || PYR_HIST_N;
+  let out = '', cur = '';
+  rows.forEach((r, i) => {
+    const m = String(r.day || '').slice(0, 7);
+    if(m && m !== cur){ cur = m; out += `<div class="pyp-mon" data-i="${i}"${i >= lim ? ' hidden' : ''}>${escS(fbMonthT(m))}</div>`; }
+    out += pyrHistRow(r, month, i, i >= lim);
+  });
+  if(rows.length > lim) out += '<button type="button" class="py-secondary pyr-more" onclick="pyrHistMore(this)">Показать ещё</button>';
+  return out;
+}
+// Строка истории: что (вид и за что), подробности, день, сумма и где она сейчас:
+// штраф и удержание — словами «Истории штрафов» (снимается / оплачен / ждёт /
+// амнистия), аванс и долг — снимается / погашен, выплата — за какой месяц.
+function pyrHistRow(r, month, i, hide){
+  const parts = String(r.reason || '').split(' · ').filter(Boolean);
+  let title, det = [], st, v, plus = false;
+  if(r.type === 'pay'){
+    title = 'Выплата зарплаты';
+    if(r.pay_month && r.pay_month !== String(r.day || '').slice(0, 7)) det.push('за ' + fbMonthT(r.pay_month).toLowerCase());
+    if(r.pay === 'hands') det.push('из выручки на руках');
+    else if(r.pay === 'crypto') det.push('криптой');
+    if(r.comment && !/^зарплата$/i.test(r.comment.trim())) det.push(r.comment);   // «Зарплата» — то же, что заголовок
+    v = fbFmt(r.amount); st = 'Выплачено';
+  }else{
+    // «Премия за стаж · полгода» уже со словом «Премия»; штраф — «Штраф · Превышение скорости»
+    const head = parts[0] || '', t = String(r.t || '');
+    title = head && t && head.toLowerCase().startsWith(t.toLowerCase()) ? head : [t, head].filter(Boolean).join(' · ');
+    det = parts.slice(1);
+    if(r.note) det.push(r.note);
+    if(r.src === 'writeoff') det.push('по списанию');
+    if(r.src === 'driver') det.push('из наличных смены');
+    const later = !r.cancelled && r.start && r.start > month;
+    if(r.per_month && !r.cancelled && !r.done) det.push(`по ${fbFmt(r.per_month)} в месяц`);
+    if(later) det.push(`с ${fbMonthGen(r.start)}`);
+    else if(r.kind !== 'bonus' && !r.cancelled && !r.done && r.left > 0) det.push(`останется ${fbFmt(r.left)}`);
+    plus = r.kind === 'bonus';
+    v = (plus ? '+' : '−') + fbFmt(r.amount);
+    const штраф = r.kind === 'fine' || r.kind === 'hold';
+    st = r.cancelled ? (r.kind === 'fine' ? FB_PH_ST.off : 'Отменено') : later ? FB_PH_ST.wait
+       : plus ? '' : r.done ? (штраф ? FB_PH_ST.paid : 'Погашен') : FB_PH_ST.live;
+  }
+  return `<div class="py-history-row pyp-row${r.cancelled ? ' py-muted-row' : ''}" data-i="${i}"${hide ? ' hidden' : ''}>${luc(PYR_HIST_IC[r.kind] || 'circle-dot')}<div>
+      <strong>${escS(title)}</strong>${det.length ? `<p>${escS(det.join(' · '))}</p>` : ''}
+      <div class="py-history-bottom"><time>${escS(fbDayT(r.day))}</time><span><b${plus && !r.cancelled ? ' class="pyp-plus"' : ''}>${v}</b>${st || ''}</span></div></div></div>`;
+}
+function pyrHistMore(btn){
+  FB.histLim = (FB.histLim || PYR_HIST_N) + PYR_HIST_N;
+  const lim = FB.histLim;
+  document.querySelectorAll('#pyPersonHist [data-i]').forEach(el => { el.hidden = +el.dataset.i >= lim; });
+  if(!document.querySelector('#pyPersonHist .pyp-row[hidden]')) btn.remove();
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
 // Подстраница: прежний блок карточки целиком в зоне пакета.
 function pyrPersonSubHtml(p, b, sub){

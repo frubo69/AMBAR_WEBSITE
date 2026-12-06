@@ -7,8 +7,10 @@
   • всё, что завершённая записала, откатывается: списания недостачи (с
     удержанием — водителю «удержание снято»), пересчёт склада, переезды
     излишка;
-  • сканы — в архив, под районом пусто; наклейки, внесённые на ревизии, —
-    снова приход;
+  • сканы — в архив, под районом пусто; наклейки, внесённые на ревизии,
+    остаются в счёте, как при «Возобновить» (освобождённая шла приходом и
+    ложилась в новый пересчёт лишней бутылкой «без кода»);
+  • переезд излишка возвращается только свой — записанный этой ревизией;
   • ревизия снова идёт, начата заново, прежняя — в restarts;
   • идущую, прошлых суток, чужой район — отказ.
 
@@ -34,11 +36,7 @@ def eq(имя, дали, ждём):
 СКАЗАНО = []
 async def _tell(doc): СКАЗАНО.append(doc)
 sr._writeoff_comp_tell = _tell
-ОТКАТ = []
-async def _move_undo(code): ОТКАТ.append(code); return 200, {}
-sr.move_undo_by_code = _move_undo
-
-РАЙОН = sorted(sr.OFFICE_IDS)[0]
+РАЙОН, СОСЕД = sorted(sr.OFFICE_IDS)[:2]
 СЕГОДНЯ = sr._biz_day()
 
 
@@ -83,6 +81,13 @@ async def main():
                                         "code": f"c{i}", "verdict": "ok", "qty": 1.0, "product_id": "p1"})
     await d.qr_codes.insert_one({"_id": "c-found", "status": "active", "district": РАЙОН,
                                  "found": {"district": РАЙОН, "day": СЕГОДНЯ}})
+    # излишек внесён: c-over переехал с соседнего района сюда переездом этой ревизии
+    t_over = "2026-12-06T15:25:42+00:00"
+    tid = await db.add_stock_transfer({"day": СЕГОДНЯ, "from": СОСЕД, "to": РАЙОН, "product_id": "p2",
+                                       "qty": 1.0, "src": "qr", "code": "c-over", "by": 7,
+                                       "by_kind": "owner", "audit": СЕГОДНЯ, "at": t_over})
+    await d.qr_codes.insert_one({"_id": "c-over", "status": "active", "district": РАЙОН, "product_id": "p2",
+                                 "moves": [{"from": СОСЕД, "to": РАЙОН, "at": t_over, "by": 7, "transfer": tid}]})
 
     print("── отказы ─────────────────────────────────────────────────────")
     st, r = await restart("нет-такого", СЕГОДНЯ)
@@ -97,11 +102,14 @@ async def main():
     eq("списания недостачи сняты", await d.writeoffs.count_documents({}), 0)
     eq("водителю — «удержание снято», без суммы", [(x.get("by"), x.get("comp")) for x in СКАЗАНО],
        [("Тест-водитель 1", {})])
-    eq("переезд излишка вернули", ОТКАТ, ["c-over"])
+    eq("переезд излишка вернули: бутылка у соседа, в книге переезда нет",
+       ((await d.qr_codes.find_one({"_id": "c-over"}))["district"], await d.stock_transfers.count_documents({})),
+       (СОСЕД, 0))
     eq("пересчёт склада стёрт", await d.stock_counts.count_documents({"district": РАЙОН, "day": СЕГОДНЯ}), 0)
     eq("под районом сканов нет", await d.audit_scans.count_documents({"district": РАЙОН, "day": СЕГОДНЯ}), 0)
     eq("сканы целы — в архиве", await d.audit_scans_dropped.count_documents({"district": РАЙОН, "day": СЕГОДНЯ}), 3)
-    eq("наклейка с ревизии — снова приход", "found" in (await d.qr_codes.find_one({"_id": "c-found"})), False)
+    eq("наклейка с ревизии остаётся в счёте, как при «Возобновить»",
+       "found" in (await d.qr_codes.find_one({"_id": "c-found"})), True)
     a = await db.audit_get(РАЙОН, СЕГОДНЯ)
     v = sr._audit_view(a)
     eq("ревизия идёт, начата заново, итогов нет",

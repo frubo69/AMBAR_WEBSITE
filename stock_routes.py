@@ -3463,6 +3463,12 @@ async def handle_audit_finish(request):
 _AUDIT_FIN_LOCKS: dict = {}
 
 
+def _audit_lock(district: str, day: str) -> asyncio.Lock:
+    """Замок ревизии района за сутки: «Завершить», «Возобновить» и «Новая
+    ревизия» идут по очереди, второй ждёт первого и читает ревизию заново."""
+    return _AUDIT_FIN_LOCKS.setdefault(f"{district}:{day}", asyncio.Lock())
+
+
 async def audit_finish(district: str, day: str, by: int, who: str, extra: dict = None) -> tuple:
     """(код, отчёт). Одно завершение на STAR и водителя района; extra — что
     дописать в ревизию (кем завершена — водителем, его комментарий).
@@ -3470,8 +3476,7 @@ async def audit_finish(district: str, day: str, by: int, who: str, extra: dict =
     Завершают теперь с двух сторон — старший в STAR и любой водитель района,
     — и два нажатия в одну секунду записали бы пересчёт и отчёт дважды. Второй
     ждёт первого и получает «уже завершена»."""
-    lock = _AUDIT_FIN_LOCKS.setdefault(f"{district}:{day}", asyncio.Lock())
-    async with lock:
+    async with _audit_lock(district, day):
         return await _audit_finish(district, day, by, who, extra)
 
 
@@ -4030,12 +4035,14 @@ async def handle_audit_over(request):
     by_name = str(body.get("as") or "").strip()[:60]
     me = int(request["owner_id"] or 0)
     cat = _catalog()
-    # Секундой раньше пересчёта — см. пояснение выше.
-    try:
-        fin = datetime.fromisoformat(str(a.get("finished_at")))
-        before = (fin - timedelta(seconds=1)).isoformat()
-    except Exception:                               # noqa: BLE001
-        before = now_iso
+    # Секундой раньше пересчёта — см. пояснение выше. Пересчёт ревизии с 5 окт
+    # 2026 датирован последним сканом, а не нажатием «Завершить» (_audit_finish):
+    # «секунда до завершения» при последнем скане за 10 минут до него ложилась
+    # ПОСЛЕ пересчёта, и район получал бутылку дважды — в пересчёте и переездом
+    # (глубокая проверка 6 дек 2026; на проде так было у B3 19 ноя — две бутылки).
+    cnt = await db.get_stock_count(district, day) or {}
+    edge = _dt_of(str(cnt.get("counted_at") or "")) or _dt_of(str(a.get("finished_at") or ""))
+    before = (edge - timedelta(seconds=1)).isoformat() if edge else now_iso
     moved = restored = 0
     for l in over.get("lines") or []:
         pid = l.get("id")
@@ -4096,6 +4103,31 @@ async def _audit_undo_short(a: dict) -> int:
     return n
 
 
+async def _audit_move_undo(code: str, district: str, day: str) -> bool:
+    """Вернуть переезд излишка, который внесла ревизия района за этот день, —
+    и только его. True — вернули.
+
+    move_undo_by_code отменяет последний переезд бутылки, чей бы он ни был:
+    бутылку после «Внести на район» перевезли дальше — откат возвращал её по
+    тому, более позднему переезду, а внесённый ревизией оставался; два
+    «Возобновить» разом — второй откатывал прежний, не ревизионный переезд
+    (глубокая проверка 6 дек 2026). Отменяем, только если последний переезд
+    бутылки записан этой ревизией (audit = день) на этот район."""
+    d = await db.qr_get(code)
+    last = ((d or {}).get("moves") or [])[-1:]
+    tid = str((last[0] if last else {}).get("transfer") or "")
+    tr = await db.get_stock_transfer(tid) if tid else None
+    if not tr or str(tr.get("audit") or "") != str(day) or (tr.get("to") or "") != district:
+        return False
+    if not await db.qr_move_undo(code, tid):
+        return False
+    await db.delete_stock_transfer(tid)
+    base_drop()
+    log.info(f"[audit] {district} {day}: переезд излишка {(d or {}).get('label') or code[:40]} "
+             f"возвращён на {last[0].get('from') or '—'}")
+    return True
+
+
 async def _audit_undo_over(a: dict) -> tuple:
     """Вернуть внесённый излишек: переезды назад, возвращённые в остаток
     бутылки снова помечаются как были. (переездов, возвратов)."""
@@ -4109,8 +4141,7 @@ async def _audit_undo_over(a: dict) -> tuple:
             if not code:
                 continue
             if v == "other":
-                st, _ = await move_undo_by_code(code)
-                if st == 200:
+                if await _audit_move_undo(code, a.get("district") or "", a.get("day") or ""):
                     moves += 1
             elif v in ("written", "sold"):
                 if await db.qr_unrestore(code, v):
@@ -4181,24 +4212,31 @@ async def handle_audit_reopen(request):
     district, day = _district_of(request, body)
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
-    a = await db.audit_get(district, day) or {}
-    if not a.get("finished_at"):
-        return web.json_response({"error": "not_finished"}, status=409, headers=CORS_HEADERS)
-    now_iso = datetime.now(timezone.utc).isoformat()
-    by_name = str(body.get("as") or "").strip()[:60]
-    undone = {"writeoffs": await _audit_undo_short(a)}
-    undone["moves"], undone["restored"] = await _audit_undo_over(a)
-    await db.delete_stock_count(district, day)
-    a = await db.audit_unset(district, day, ["finished_at", "finished_by", "finished_by_name",
-                                            "finished_kind", "finished_note",
-                                            "closed_at", "short", "over", "alien", "result", "lines"])
-    a = await db.audit_set(district, day, {"reopened_at": now_iso, "reopened_by_name": by_name,
-                                          "reopens": int(a.get("reopens") or 0) + 1})
-    base_drop()
-    log.info(f"[audit] {district} {day}: возобновлена — снято списаний {undone['writeoffs']}, "
-             f"переездов {undone['moves']}, возвратов {undone['restored']}")
-    return web.json_response({"ok": True, "audit": _audit_view(a), "undone": undone},
-                             headers=CORS_HEADERS)
+    st, res = await audit_reopen(district, day, str(body.get("as") or "").strip()[:60])
+    return web.json_response(res, status=st, headers=CORS_HEADERS)
+
+
+async def audit_reopen(district: str, day: str, by_name: str) -> tuple:
+    """(код, ответ). Под замком ревизии: два «Возобновить» разом (два телефона,
+    повтор запроса) откатывали бы дважды — второй теперь ждёт первого и
+    получает «не завершена» (глубокая проверка 6 дек 2026)."""
+    async with _audit_lock(district, day):
+        a = await db.audit_get(district, day) or {}
+        if not a.get("finished_at"):
+            return 409, {"error": "not_finished"}
+        now_iso = datetime.now(timezone.utc).isoformat()
+        undone = {"writeoffs": await _audit_undo_short(a)}
+        undone["moves"], undone["restored"] = await _audit_undo_over(a)
+        await db.delete_stock_count(district, day)
+        a = await db.audit_unset(district, day, ["finished_at", "finished_by", "finished_by_name",
+                                                "finished_kind", "finished_note",
+                                                "closed_at", "short", "over", "alien", "result", "lines"])
+        a = await db.audit_set(district, day, {"reopened_at": now_iso, "reopened_by_name": by_name,
+                                              "reopens": int(a.get("reopens") or 0) + 1})
+        base_drop()
+        log.info(f"[audit] {district} {day}: возобновлена — снято списаний {undone['writeoffs']}, "
+                 f"переездов {undone['moves']}, возвратов {undone['restored']}")
+        return 200, {"ok": True, "audit": _audit_view(a), "undone": undone}
 
 
 async def audit_restart(district: str, day: str, by: int, by_name: str) -> tuple:
@@ -4213,33 +4251,37 @@ async def audit_restart(district: str, day: str, by: int, by_name: str) -> tuple
     же запись, начатая заново: всё, что завершённая записала, откатывается, как
     при «Возобновить» (пересчёт, списания недостачи с удержанием — с сообщением
     водителю, переезды и возвраты излишка); её сканы уходят в архив, как при
-    отмене, и не стираются; наклейки, внесённые на ней, снова приход. Что было у
-    прежней — в поле restarts. Только сегодняшние сутки: прошлые ревизии живут в
-    истории, и переписать их отсюда нельзя."""
+    отмене, и не стираются. Наклейки, внесённые на ней (found), остаются в
+    счёте, как при «Возобновить»: бутылка была на полке до ревизии и уже лежит
+    в прежнем пересчёте. Освобождённая, она снова шла приходом, новая ревизия
+    узнать её как наклейку не могла (код старше её начала), и лишняя единица
+    ложилась в новый пересчёт бутылкой «без кода», которую камера не видит
+    (глубокая проверка 6 дек 2026). Что было у прежней — в поле restarts. Только
+    сегодняшние сутки: прошлые ревизии живут в истории, и переписать их отсюда
+    нельзя. Под замком ревизии — как «Завершить» и «Возобновить»."""
     if day != _biz_day():
         return 409, {"error": "not_today"}
-    a = await db.audit_get(district, day) or {}
-    if not a.get("finished_at"):
-        return 409, {"error": "not_finished", "audit": _audit_view(a)}
-    stamp = datetime.now(timezone.utc).isoformat()
-    undone = {"writeoffs": await _audit_undo_short(a)}
-    undone["moves"], undone["restored"] = await _audit_undo_over(a)
-    await db.delete_stock_count(district, day)
-    archived = await db.audit_scans_archive(district, day, stamp)
-    released = await db.qr_unfound_audit(district, day)
-    prev = {k: a[k] for k in ("started_at", "started_by_name", "finished_at", "finished_by_name",
-                              "finished_kind", "closed_at", "result") if a.get(k) not in (None, "")}
-    prev.update({"restarted_at": stamp, "restarted_by_name": by_name, "scans": archived,
-                 "released": released, **undone})
-    await db.audit_unset(district, day, [k for k in a if k not in ("district", "day", "restarts")])
-    a = await db.audit_set(district, day, {
-        "restarts": list(a.get("restarts") or []) + [prev],
-        "started_at": stamp, "started_by": int(by or 0), "started_by_name": str(by_name or "").strip()[:60]})
-    base_drop()
-    log.info(f"[audit] {district} {day}: начата заново · {by_name or '—'} — снято списаний "
-             f"{undone['writeoffs']}, переездов {undone['moves']}, возвратов {undone['restored']}; "
-             f"сканов в архив {archived}, наклеек освобождено {released}")
-    return 200, {"ok": True, "audit": _audit_view(a), "undone": undone, "archived": archived}
+    async with _audit_lock(district, day):
+        a = await db.audit_get(district, day) or {}
+        if not a.get("finished_at"):
+            return 409, {"error": "not_finished", "audit": _audit_view(a)}
+        stamp = datetime.now(timezone.utc).isoformat()
+        undone = {"writeoffs": await _audit_undo_short(a)}
+        undone["moves"], undone["restored"] = await _audit_undo_over(a)
+        await db.delete_stock_count(district, day)
+        archived = await db.audit_scans_archive(district, day, stamp)
+        prev = {k: a[k] for k in ("started_at", "started_by_name", "finished_at", "finished_by_name",
+                                  "finished_kind", "closed_at", "result") if a.get(k) not in (None, "")}
+        prev.update({"restarted_at": stamp, "restarted_by_name": by_name, "scans": archived, **undone})
+        await db.audit_unset(district, day, [k for k in a if k not in ("district", "day", "restarts")])
+        a = await db.audit_set(district, day, {
+            "restarts": list(a.get("restarts") or []) + [prev],
+            "started_at": stamp, "started_by": int(by or 0), "started_by_name": str(by_name or "").strip()[:60]})
+        base_drop()
+        log.info(f"[audit] {district} {day}: начата заново · {by_name or '—'} — снято списаний "
+                 f"{undone['writeoffs']}, переездов {undone['moves']}, возвратов {undone['restored']}; "
+                 f"сканов в архив {archived}")
+        return 200, {"ok": True, "audit": _audit_view(a), "undone": undone, "archived": archived}
 
 
 @require_owner

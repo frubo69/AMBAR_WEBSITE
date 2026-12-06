@@ -231,6 +231,18 @@ def _stock_office(o: dict) -> str:
     return str(o.get("stock_office") or o.get("office_id") or "")
 
 
+def _left_shelf(o: dict):
+    """Когда бутылки заказа ушли с полки: заказ приняли (confirmed_at), а
+    доставленный раньше, чем это отметили, — доставка. У старых заказов
+    принятия нет — время заказа.
+
+    Не время заказа: заказ из бота висит «ждёт принятия» и полчаса, а бутылка
+    всё это время стоит на полке — камера её видит. Отмотка по времени заказа
+    оставляла такую продажу ДО скана, и ревизия писала излишек."""
+    return min([x for x in (_dt_of(o.get("confirmed_at") or o.get("timestamp") or ""),
+                            _dt_of(o.get("delivered_at") or "")) if x] or [None])
+
+
 async def _registry_was(district: str, day: str) -> dict:
     """Сколько лежит на точке по реестру кодов — на начало пересчитываемых суток.
 
@@ -759,7 +771,10 @@ async def handle_save(request):
            "counted_at": now_iso,
            "lines": lines, "short_qty": _num(short_qty), "short_aed": round(short_aed),
            "over_qty": _num(over_qty),
-           "counted_qty": counted_qty, "total_qty": len(lines)}
+           "counted_qty": counted_qty, "total_qty": len(lines),
+           # Заказов в пути лист в снимок не вписывает; список ревизии того же
+           # дня (_audit_finish) к этому снимку не относится.
+           "fly": []}
     if is_audit or marked:
         # Чем проходили ревизию — часть её итога. Через месяц «сошлось» от
         # ревизии, пройденной камерой, и от ревизии, отмеченной галочками,
@@ -1454,6 +1469,10 @@ async def _base_calc(day: str, until: datetime | None = None) -> dict:
         # записанный не на тот район (списалось «в ноль» и ни с кого), или
         # ошибка пересчёта. Цифру отдаём строкам ревизии и ленте.
         zero: dict = {}
+        # И когда именно упёрлось: ревизия отматывает остаток назад к скану
+        # позиции, и упёршееся после скана возвращать нельзя — склад его не
+        # вычитал (иначе «числится» выше на эту величину, и выходит недостача).
+        zero_at: dict = {}
         for pid in set(sales) | set(manual) | set(moves):
             news = list(manual.get(pid) or [])
             skip = _pair_relabels(news, drops.get(pid) or [])
@@ -1462,10 +1481,11 @@ async def _base_calc(day: str, until: datetime | None = None) -> dict:
             ev += list(moves.get(pid) or [])
             ev.sort(key=lambda e: e[0])
             bal = have.get(pid) or 0
-            for _, dq in ev:
+            for ts, dq in ev:
                 nb = bal + dq
                 if nb < 0:
                     zero[pid] = zero.get(pid, 0) - nb
+                    zero_at.setdefault(pid, []).append((ts.isoformat(), -nb))
                 bal = max(0, nb)
             have[pid] = bal
         # Разбитая бутылка ушла со склада так же честно, как проданная. Без
@@ -1491,7 +1511,9 @@ async def _base_calc(day: str, until: datetime | None = None) -> dict:
                     # потому, что ничего не лежало, а потому, что не считали.
                     "counted_at": (cnt or {}).get("counted_at", ""),
                     # Списано сверх остатка (упёрлось в ноль) — по позициям.
-                    "zero": {pid: _round_step(v) for pid, v in zero.items() if _round_step(v)}}
+                    "zero": {pid: _round_step(v) for pid, v in zero.items() if _round_step(v)},
+                    # То же по моментам: {позиция: [(момент, единиц), …]}.
+                    "zero_at": zero_at}
     return out
 
 
@@ -2568,18 +2590,17 @@ async def _audit_after(district: str, since_dt, seen: set = None) -> dict:
             ev.setdefault(pid, []).append((at, float(dq)))
     cat = _catalog()
     try:
-        # Момент продажи берём по ЗАКАЗУ, а не по отметке «доставлен»: бутылку
-        # снимают с полки, когда заказ приняли, а галочку водитель ставит
-        # когда придётся — бывает, что через час. Отмотай мы по галочке, и
-        # бутылка, уехавшая до подсчёта, вернулась бы в «числится» и стала
-        # выдуманной недостачей. По заказу этого не случается: продажа,
-        # начатая ДО подсчёта, назад не отматывается.
+        # Момент продажи берём по ПРИНЯТИЮ заказа, а не по отметке «доставлен»:
+        # бутылку снимают с полки, когда заказ приняли, а галочку водитель
+        # ставит когда придётся — бывает, что через час. Отмотай мы по галочке,
+        # и бутылка, уехавшая до подсчёта, вернулась бы в «числится» и стала
+        # выдуманной недостачей. Продажа, начатая ДО подсчёта, назад не
+        # отматывается (_left_shelf: заказ, ждавший принятия, ещё на полке).
         since_iso = since_dt.astimezone(timezone.utc).isoformat().replace("+00:00", "")
         for o in await db.sold_since(since_iso):
             if _stock_office(o) != district:
                 continue
-            ts = min([x for x in (_dt_of(o.get("timestamp") or ""),
-                                  _dt_of(o.get("delivered_at") or "")) if x] or [None])
+            ts = _left_shelf(o)
             if not ts:
                 continue
             for it in (o.get("items") or []):
@@ -2690,6 +2711,81 @@ async def _audit_unseen_income(district: str, day: str, marks: dict, scanned: se
     return out
 
 
+async def _audit_in_transit(district: str) -> list:
+    """Заказы в пути с полки района: [(номер, ушли с полки, {позиция: единиц},
+    числит ли их склад), …].
+
+    Заказ приняли — бутылки уехали с водителем, а склад вычтет их, только
+    когда заказ отметят «доставлен». Пока заказ в пути, камера ревизии бутылку
+    не видит, а склад считает её на полке: ревизия звала её недостачей, а
+    снимок, записанный без неё, после доставки терял её второй раз (глубокая
+    проверка ревизии, 6 дек 2026; владелец: «да, чини»).
+
+    Склад числит заказ, если бутылки ушли после его пересчёта — или если
+    пересчёт вписал их сам (fly: ревизия вернула в снимок заказы, которые
+    тогда были в пути). Ушли раньше и не вписаны — пересчёт их не видел, и в
+    складе их нет. Пересчёта нет — склад от реестра, сюда не смотрим."""
+    cnt = await db.get_last_stock_count(district, before_day=None) or {}
+    edge = _dt_of(str(cnt.get("counted_at") or ""))
+    if not edge:
+        return []
+    orders = await db.orders_in_transit()
+    if not orders:
+        return []
+    try:
+        import config_staff as _staff
+    except Exception:                                # noqa: BLE001
+        _staff = None
+    if _staff is not None:
+        try:
+            await _staff.sync()            # полка — район водителя по живому реестру
+        except Exception as e:                       # noqa: BLE001
+            log.debug(f"[audit] реестр водителей не перечитан: {e}")
+    fly = {str(x) for x in (cnt.get("fly") or [])}
+    cat = _catalog()
+    out = []
+    for o in orders:
+        # Полка — как при отметке «доставлен»: район водителя, который везёт.
+        office = str(o.get("stock_office") or (_staff.stock_office(o.get("driver"), o.get("office_id"))
+                                              if _staff is not None else "")
+                     or o.get("office_id") or "")
+        if office != district:
+            continue
+        ушли = _left_shelf(o)
+        if not ушли:
+            continue
+        items: dict = {}
+        for it in (o.get("items") or []):
+            pid, q = sale_item(it, cat)
+            if pid and q:
+                items[pid] = items.get(pid, 0.0) + q
+        if items:
+            номер = str(o.get("order_id") or "")
+            out.append((номер, ушли, items, ушли > edge or (bool(номер) and номер in fly)))
+    return out
+
+
+def _transit_split(transit: list, spans: dict) -> tuple:
+    """Заказы в пути по позициям, относительно её сканов (_zone):
+      до     — ушли раньше, чем камера дошла до позиции (или её не
+               сканировали), и склад их числит: «числится» без них;
+      до_все — то же, числит склад или нет: снимок их вернёт, склад вычтет
+               их при доставке;
+      пока   — ушли, пока позицию считали: ушло, пока считали.
+    Ушли после последнего скана позиции — камера их посчитала, не трогаем."""
+    до, до_все, пока = {}, {}, {}
+    for _, at, items, числит in transit or ():
+        for pid, q in items.items():
+            z = _zone(spans, pid, at)
+            if z == "":
+                до_все[pid] = до_все.get(pid, 0.0) + q
+                if числит:
+                    до[pid] = до.get(pid, 0.0) + q
+            elif z == "A" and числит:
+                пока[pid] = пока.get(pid, 0.0) + q
+    return до, до_все, пока
+
+
 # ── доводка снимка ──────────────────────────────────────────────────────────
 # Снимок ревизии — что увидела камера, а его момент один на весь район:
 # последний скан ревизии (counted_at). Полку же считают по частям: позицию
@@ -2716,9 +2812,16 @@ async def _audit_unseen_income(district: str, day: str, marks: dict, scanned: se
 #     реестр уже после последнего скана), — вычитается: склад прибавит этот
 #     код сам, а в счёте камеры бутылка уже есть (коробка, принятая на приёмке
 #     без кода: на копии базы выходило 5 вместо 4).
-# Продажа — по времени заказа (бутылку сняли с полки, когда заказ приняли),
-# как и в отмотке _audit_after; заказ, довезённый после снимка, склад вычтет
-# сам — его не трогаем.
+# Продажа — по принятию заказа (_left_shelf: тогда бутылку сняли с полки), как
+# и в отмотке _audit_after. Заказ, довезённый после снимка, склад вычтет сам:
+#   • уехал после последнего скана позиции — камера его посчитала, не трогаем;
+#   • уехал раньше, чем камера дошла до позиции (или её не сканировали), —
+#     камера бутылку не видела, в снимок она возвращается (fix0), иначе склад
+#     спишет её второй раз;
+#   • уехал, пока позицию считали, — возвращается то, что пошло в зачёт «ушло,
+#     пока считали» (wb, см. _line_fix): эти бутылки камера не посчитала.
+# Заказ, который к завершению ещё в пути (_audit_in_transit), — так же: склад
+# вычтет его при доставке.
 def _zone(spans: dict, pid: str, at) -> str:
     """Где событие относительно сканов позиции: 'B' — после последнего скана,
     'A' — пока считали (после первого), '' — до первого или сканов не было."""
@@ -2729,10 +2832,12 @@ def _zone(spans: dict, pid: str, at) -> str:
 
 
 async def _audit_drift(district: str, day: str, a: dict, spans: dict, counted_dt,
-                       marks: dict = None) -> dict:
-    """{позиция: {"fix0": ±единиц, "wn": единиц}} — доводка снимка ревизии.
-    fix0 — поправка, не зависящая от зачёта; wn — ушло, пока позицию считали,
-    из того, что склад после снимка сам уже не вычтет (см. _line_fix)."""
+                       marks: dict = None, transit: list = None) -> dict:
+    """{позиция: {"fix0": ±единиц, "wn": единиц, "wb": единиц}} — доводка
+    снимка ревизии. fix0 — поправка, не зависящая от зачёта; wn — ушло, пока
+    позицию считали, из того, что склад после снимка сам уже не вычтет; wb —
+    ушло, пока считали, из того, что склад вычтет сам (заказ довезли после
+    снимка или он ещё в пути, см. _line_fix). transit — _audit_in_transit."""
     T = _aware(counted_dt)
     if not T:
         return {}
@@ -2748,7 +2853,7 @@ async def _audit_drift(district: str, day: str, a: dict, spans: dict, counted_dt
     out: dict = {}
 
     def cell(pid):
-        return out.setdefault(pid, {"fix0": 0.0, "wn": 0.0})
+        return out.setdefault(pid, {"fix0": 0.0, "wn": 0.0, "wb": 0.0})
 
     def ушло(pid, at, q, code=""):
         """Расход, который склад после снимка сам не вычтет (момент ≤ T)."""
@@ -2792,20 +2897,35 @@ async def _audit_drift(district: str, day: str, a: dict, spans: dict, counted_dt
         elif started and at > started and code:
             cell(pid)["fix0"] += q
 
-    # Продажи: с полки района, момент — заказ; довезённое после снимка склад
-    # вычтет сам.
+    # Продажи: с полки района, момент — принятие заказа (_left_shelf).
     for o in await db.sold_since(since_iso.replace("+00:00", "")):
         if _stock_office(o) != district:
             continue
-        ts, dl = _dt_of(o.get("timestamp") or ""), _dt_of(o.get("delivered_at") or "")
-        снят = min([x for x in (ts, dl) if x] or [None])
-        учёт = dl or ts
-        if not снят or not учёт or учёт > T:
+        снят = _left_shelf(o)
+        учёт = _dt_of(o.get("delivered_at") or "") or _dt_of(o.get("timestamp") or "")
+        if not снят or not учёт:
             continue
         for it in (o.get("items") or []):
             pid, q = sale_item(it, cat)
-            if pid and q:
+            if not pid or not q:
+                continue
+            if учёт <= T:
                 ушло(pid, снят, q)
+                continue
+            # Довезли после снимка — склад вычтет сам. Уехал раньше, чем камера
+            # дошла до позиции (или её не сканировали), — камера бутылку не
+            # видела, в снимок она возвращается; уехал, пока считали, — wb.
+            z = _zone(spans, pid, снят)
+            if z == "":
+                cell(pid)["fix0"] += q
+            elif z == "A":
+                cell(pid)["wb"] += q
+    # Заказы, которые ещё в пути, — склад вычтет их при доставке; так же.
+    _, до_все, пока = _transit_split(transit, spans)
+    for pid, q in до_все.items():
+        cell(pid)["fix0"] += q
+    for pid, q in пока.items():
+        cell(pid)["wb"] += q
     for w in await db.writeoff_rows(district, since):
         ушло(w["pid"], w["at"], float(w["qty"] or 0), w["code"])
     for m in await db.stock_transfers_after(since_iso):
@@ -2825,7 +2945,7 @@ async def _audit_drift(district: str, day: str, a: dict, spans: dict, counted_dt
             пришло(pid, at, q, code, позже_сам=not (m.get("day") and str(m["day"]) < day))
     for c in await db.income_codes(district, since):
         пришло(c["pid"], c["at"], float(c["qty"]), c["code"])
-    return {pid: v for pid, v in out.items() if v["fix0"] or v["wn"]}
+    return {pid: v for pid, v in out.items() if v["fix0"] or v["wn"] or v["wb"]}
 
 
 def _line_credit(l: dict) -> float:
@@ -2840,10 +2960,17 @@ def _line_fix(l: dict, зачёт: float = None) -> float:
     """Доводка снимка по строке ревизии, в единицах: fix0 (после последнего
     скана позиции и приход), минус ушедшее, пока позицию считали, сверх зачёта
     (wn − зачёт: эти бутылки камера успела посчитать), плюс расход,
-    согласованный задним числом уже после завершения (late, snapshot_late)."""
+    согласованный задним числом уже после завершения (late, snapshot_late).
+
+    wb — ушло, пока считали, заказами, которые склад вычтет сам (довезли
+    после снимка или ещё везут). Зачёт сверх wn — это бутылки, которых камера
+    не посчитала; среди них такие заказы возвращаются в снимок, иначе склад
+    при доставке спишет их второй раз. Посчитанные камерой — уже в снимке."""
     wn = float(l.get("wn") or 0)
+    wb = float(l.get("wb") or 0)
     z = _line_credit(l) if зачёт is None else float(зачёт or 0)
-    return float(l.get("fix0") or 0) - max(0.0, wn - min(z, wn)) + float(l.get("late") or 0)
+    return (float(l.get("fix0") or 0) - max(0.0, wn - min(z, wn))
+            + min(wb, max(0.0, z - wn)) + float(l.get("late") or 0))
 
 
 async def snapshot_late(district: str, pid: str, at, qty, code: str = "", why: str = "") -> bool:
@@ -2905,8 +3032,9 @@ async def snapshot_late(district: str, pid: str, at, qty, code: str = "", why: s
     return True
 
 
-async def _audit_lines(district: str, day: str) -> tuple:
+async def _audit_lines(district: str, day: str, transit: list = None) -> tuple:
     """Строки ревизии: ожидается / увидела камера / разница — в бутылках.
+    transit — заказы в пути (_audit_in_transit), если их уже прочитали.
 
     Ревизия идёт часами, а иногда и сутками: начали вечером, дописали утром
     (владелец, 23 сен 2026: «он начал ревизию вчера, закончил сегодня… теперь
@@ -2917,13 +3045,19 @@ async def _audit_lines(district: str, day: str) -> tuple:
     поставка — недостачу, и обе выдумки стоят денег.
 
     Позицию, которую не сканировали вовсе, отматывать не от чего — она
-    сравнивается с сегодняшним остатком, как и раньше."""
+    сравнивается с сегодняшним остатком, как и раньше.
+
+    Заказ в пути (принят, не доставлен) склад ещё считает на полке, а камера
+    бутылку не видит: уехал раньше, чем камера дошла до позиции, — «числится»
+    без него; уехал, пока позицию считали, — ушло, пока считали (зачёт)."""
     exp, noqr, counted = await _audit_expected(district, day)
     # Списано сверх остатка после пересчёта (упёрлось в ноль): товар ушёл, а
     # числилось меньше — заказ не того района или ошибка пересчёта. В ревизии
     # Tecom 23 сен это были Chateau Perron и Des Laurets: 0 → 0, а два
     # заказанных «с Tecom» вина ушли с полки JVC.
-    zero = ((await _district_base(day)).get(district) or {}).get("zero") or {}
+    b = (await _district_base(day)).get(district) or {}
+    zero = b.get("zero") or {}
+    zero_at = b.get("zero_at") or {}
     counts = await db.audit_scan_counts(district, day)
     spans = await db.audit_scan_spans(district, day)
     marks = await db.audit_scan_marks(district, day)
@@ -2969,6 +3103,14 @@ async def _audit_lines(district: str, day: str) -> tuple:
         охрана = await _guard_pending(district, cat)
     except Exception as e:                           # noqa: BLE001
         log.warning(f"[audit] отданное охране не прочитано ({district}): {e}")
+    if transit is None:
+        transit = []
+        if counted:
+            try:
+                transit = await _audit_in_transit(district)
+            except Exception as e:                   # noqa: BLE001
+                log.warning(f"[audit] заказы в пути не прочитаны ({district}): {e}")
+    в_пути, _, в_пути_пока = _transit_split(transit, spans)
     lines = []
     for pid, p in cat.items():
         e = _num(exp.get(pid) or 0)                    # числится всего, единиц
@@ -2976,13 +3118,21 @@ async def _audit_lines(district: str, day: str) -> tuple:
         ушло, охр = 0.0, 0.0
         if t:                                          # считали её в этот момент
             e = _num(_roll_back(e, after.get(pid), t))
+            # Продано сверх остатка после скана: склад упёрся в ноль и этого
+            # не вычитал — отмотка не возвращает того, чего не вычиталось
+            # (иначе «числится» выше на эту величину, и выходит недостача).
+            упёрлось = sum(n for at, n in (zero_at.get(pid) or ()) if (_dt_of(at) or t) > t)
+            if упёрлось:
+                e = _num(max(0.0, e - упёрлось))
             # Зачёт — только за то, что ушло, пока позицию ещё считали: от
             # первого её скана до последнего (владелец, 3 ноя 2026).
             ушло = _num(_gone_after(after.get(pid), t, spans[pid][1]))
             охр = _num(sum(q for at, q in (охрана.get(pid) or ()) if at <= spans[pid][1]))
-            ушло = _num(ушло + охр)
+            ушло = _num(ушло + охр + (в_пути_пока.get(pid) or 0))
         elif поздний.get(pid):
             e = _num(max(0.0, e - поздний[pid]))
+        if в_пути.get(pid):                            # уехало до скана, склад ещё числит
+            e = _num(max(0.0, e - в_пути[pid]))
         q = _num(noqr.get(pid) or 0)                   # из них без кодов
         q = _num(min(q, e))                            # без кодов не больше, чем всего
         c = _num(max(0, e - q))                        # видимых камере
@@ -3522,7 +3672,14 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
         return 409, {"error": "not_started"}
 
     await _audit_refresh_alien(district, day, a)
-    lines, counted = await _audit_lines(district, day)
+    # Заказы в пути — один раз: по ним и «числится», и снимок, и список
+    # вписанных в него (fly), всё от одного прочтения.
+    try:
+        transit = await _audit_in_transit(district)
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[audit] {district} {day}: заказы в пути не прочитаны: {e}")
+        transit = []
+    lines, counted = await _audit_lines(district, day, transit)
     stats = await db.audit_scan_stats(district, day)
     # Ни одного скана при непустой кодовой полке — не пересчёт, а пустой
     # заход: снимок лёг бы нулями, склад района показал бы ноль, а решение по
@@ -3552,13 +3709,20 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
     # (см. _audit_drift). Не прочиталось — снимок ложится как увидела камера.
     try:
         drift = await _audit_drift(district, day, a, await db.audit_scan_spans(district, day),
-                                   counted_dt)
+                                   counted_dt, transit=transit)
     except Exception as e:                           # noqa: BLE001
         log.error(f"[audit] {district} {day}: доводка снимка не посчитана: {e}")
         drift = {}
     for l in lines:
         dr = drift.get(l["id"]) or {}
-        l["fix0"], l["wn"], l["late"] = _num(dr.get("fix0") or 0), _num(dr.get("wn") or 0), 0
+        l["fix0"], l["wn"], l["wb"], l["late"] = (_num(dr.get("fix0") or 0), _num(dr.get("wn") or 0),
+                                                  _num(dr.get("wb") or 0), 0)
+    # Бутылки заказов в пути снимок держит (камера их не видела, склад вычтет
+    # их при доставке) — следующая ревизия по этому списку знает, что склад
+    # их числит, даже если заказ приняли раньше этого снимка.
+    fly = sorted({номер for номер, *_ in transit if номер})
+    if fly:
+        log.info(f"[audit] {district} {day}: в пути {len(fly)} заказ(ов): " + ", ".join(fly[:20]))
     доведено = [(l["name"], _num(_line_fix(l, l.get("gone")))) for l in lines
                 if _num(_line_fix(l, l.get("gone")))]
     if доведено:
@@ -3579,7 +3743,8 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
            "audit_started_at": a.get("started_at") or now_iso,
            "audit_finished_at": now_iso, "audit_by": by,
            "marked_qty": len(doc_lines), "matched_qty": tot["matched"],
-           "mismatch_qty": tot["mismatched"]}
+           "mismatch_qty": tot["mismatched"],
+           "fly": fly}
     await db.save_stock_count(district, day, doc)
     base_drop()
     fields = {
@@ -3591,7 +3756,8 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
                    "went": l.get("went", 0), "guard": l.get("guard", 0),
                    "other": l.get("other", 0), "other_from": l.get("other_from", ""),
                    "open": l.get("open", 0),
-                   "fix0": l.get("fix0", 0), "wn": l.get("wn", 0), "late": 0} for l in lines],
+                   "fix0": l.get("fix0", 0), "wn": l.get("wn", 0), "wb": l.get("wb", 0),
+                   "late": 0} for l in lines],
         **(extra or {}),
     }
     # Сошлось и чужих кодов нет — закрыта сразу. Чужие коды — это бутылки без

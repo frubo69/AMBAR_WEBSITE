@@ -4191,8 +4191,28 @@ async def sold_since(since_iso: str) -> list:
                           "$or": [{"delivered_at": {"$gte": since_iso}},
                                   {"timestamp": {"$gte": since_iso}}]},
                          {"_id": 0, "timestamp": 1, "delivered_at": 1, "office_id": 1, "items": 1,
-                          "stock_office": 1})
+                          "stock_office": 1,
+                          # Когда заказ приняли: тогда бутылки и уходят с полки
+                          # (ревизия отматывает по нему, stock_routes._left_shelf).
+                          "confirmed_at": 1})
     return await cur.to_list(length=None)
+
+
+async def orders_in_transit() -> list:
+    """Заказы в пути: приняты (status approved), ещё не доставлены.
+
+    Бутылки таких заказов уже уехали с полки — водитель везёт их клиенту, —
+    а склад вычтет их только при отметке «доставлен» (sold_since). Ревизия,
+    которая идёт в это время, бутылку под камерой не увидит; без этого списка
+    она звала её недостачей, а после доставки склад списывал её второй раз
+    (stock_routes._audit_in_transit)."""
+    db = _db_or_none()
+    if db is None: return []
+    cur = db.orders.find({"status": "approved", "test": {"$ne": True}},
+                         {"_id": 0, "order_id": 1, "timestamp": 1, "confirmed_at": 1,
+                          "delivered_at": 1, "driver": 1, "office_id": 1, "stock_office": 1,
+                          "items": 1})
+    return await cur.to_list(length=1000)
 
 
 # ── Сообщения боту водителя ─────────────────────────────────────────────────

@@ -3871,6 +3871,17 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
 #ambar-payroll .py-month button{display:grid;place-items:center;min-height:44px;color:var(--py-gold)}
 #ambar-payroll .py-month button:disabled{color:#655c70}
 #ambar-payroll .py-month strong{text-align:center;font-size:14px;font-weight:500;line-height:20px}
+/* Полоса месяца листается пальцем (pyrMonthSwipe): зона касания — полоса вместе со своими полями
+   сверху и снизу (ничего чужого не накрывает); погашенная стрелка касаний не ловит — палец, начавший
+   с неё, ведёт полосу */
+#ambar-payroll .py-month{position:relative;touch-action:pan-y}
+#ambar-payroll .py-month::before{content:"";position:absolute;inset:-3px -1px -7px}
+#ambar-payroll .py-month button{position:relative}
+#ambar-payroll .py-month button:disabled{pointer-events:none}
+#ambar-payroll .py-month.day-drag{transition:none}
+#ambar-payroll .py-month.day-move{transition:transform .15s cubic-bezier(.3,0,.2,1)}
+#ambar-payroll .py-month.day-back{transition:transform .2s cubic-bezier(.2,.8,.3,1)}
+@media (prefers-reduced-motion:reduce){#ambar-payroll .py-month.day-move,#ambar-payroll .py-month.day-back{transition-duration:.01s}}
 #ambar-payroll .py-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#4c4157 transparent;padding:0 16px 16px}
 #ambar-payroll .py-hub{display:grid;grid-template-rows:repeat(3,minmax(138px,1fr));gap:12px;height:100%;min-height:438px}
 #ambar-payroll .py-entry{position:relative;display:flex;flex-direction:column;justify-content:center;gap:19px;min-width:0;padding:20px 22px;border:1px solid var(--py-line);border-radius:17px;background:var(--py-surface);width:100%}
@@ -4315,7 +4326,11 @@ html.kb-up #ambar-salary-mobile .salary-phone .sb-layer{bottom:var(--kb,0px) !im
 /* Полоса месяца листается пальцем (daySwipe — тот же жест, что у окна аналитики в «Финансах»): идёт
    за пальцем, улетает и прилетает с другой стороны; за край ленты не вылезает. */
 #ambar-salary-mobile .salary-main{overflow-x:hidden}
-#ambar-salary-mobile .salary-month{touch-action:pan-y}
+#ambar-salary-mobile .salary-month{position:relative;touch-action:pan-y}
+/* зона касания полосы — вместе с зазором над ней и под ней; погашенная стрелка касаний не ловит */
+#ambar-salary-mobile .salary-month::before{content:"";position:absolute;inset:-8px -1px}
+#ambar-salary-mobile .salary-month button{position:relative}
+#ambar-salary-mobile .salary-month button:disabled{pointer-events:none}
 #ambar-salary-mobile .salary-month.day-drag{transition:none}
 #ambar-salary-mobile .salary-month.day-move{transition:transform .15s cubic-bezier(.3,0,.2,1)}
 #ambar-salary-mobile .salary-month.day-back{transition:transform .2s cubic-bezier(.2,.8,.3,1)}
@@ -4330,7 +4345,7 @@ html.kb-up #ambar-salary-mobile .salary-phone .sb-layer{bottom:var(--kb,0px) !im
 #accOv.nav-on{overflow-x:clip}
 #accOv.nav-on>#accMid{position:relative;z-index:1;background:var(--bg);will-change:transform}
 #accOv>.nav-ghost{position:absolute;z-index:1;box-sizing:border-box;min-height:0;overflow:hidden;background:var(--bg);pointer-events:none;will-change:transform}
-#accOv>.nav-shade{position:absolute;z-index:2;background:#000;opacity:0;pointer-events:none}
+#accOv>.nav-shade{position:absolute;z-index:2;background:#000;opacity:0;pointer-events:none;will-change:opacity}
 #accOv.nav-on>#accMid.nav-top,#accOv.nav-on>.nav-ghost.nav-top{z-index:3;box-shadow:-1px 0 0 #2e2537,-14px 0 34px #00000080}
 /* ── «РП−» в новом виде (владелец, 2 дек 2026, пакет ChatGPT AMBAR-RP) ──────
    Все страницы раздела (главная, группы, оплаты, зарплаты, люди, статья,
@@ -25965,11 +25980,27 @@ function pyrOpen(page, title, sub){
   const app = document.querySelector('#ambar-payroll .py-app');
   if(!app || app.dataset.page !== page){ mid.innerHTML = pyrShell(page, FB.month); pyrBind(); }
   pyrMonthBar(FB.month);
+  pyrMonthSwipe(document.getElementById('pyMonth'));
 }
 function pyrMonthBar(m){
   const l = document.getElementById('pyMonthLabel'), n = document.getElementById('pyMonthNext');
   if(l) l.textContent = fbMonthT(m);
   if(n) n.disabled = m >= fbMonthNow();
+}
+// Полоса месяца листается пальцем (владелец, 7 дек 2026: «почему не листается сверху декабрь ноябрь
+// и тд свайпов пальца» — у полосы в ведомости были только стрелки, слушателя касаний не было). Жест
+// тот же, что у окна аналитики в «Финансах» (daySwipe): полоса идёт за пальцем, улетает и прилетает
+// с другой стороны уже с новым месяцем; пальцем вправо — месяц назад, влево — вперёд; вперёд
+// текущего месяца хода нет, полоса возвращается. Одна на все страницы «Зарплат» с полосой месяца и
+// на страницу человека («Оклад»). Отдача — в pyrMonth.
+function pyrMonthSwipe(bar){
+  if(!bar || bar._swipe) return;
+  bar._swipe = true;
+  daySwipe(bar, {день: () => (FB.month || fbMonthNow()) >= fbMonthNow() ? 0 : 1, шаг: d => {
+    if(fbMonthAdd(FB.month || fbMonthNow(), -d) > fbMonthNow()) return false;
+    _heroFlip(d, bar).then(() => pyrMonth(-d));
+    return true;
+  }});
 }
 // Месяц общий для всех финансовых экранов, вперёд — не дальше текущего.
 async function pyrMonth(d){
@@ -31917,6 +31948,20 @@ function initSalaryDateWheel(root, phone, nav, getContext) {
   const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
   const monthCases = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
   const values = { day: [], month: [], year: [] };
+  // День и месяц идут по кругу (владелец, 7 дек 2026: «сделай барабаны "зацикленными" чтобы не просто
+  // останавливались а прокручивались»): круг значений повторён в ленте подряд много раз, барабан
+  // открывается на среднем повторе, а когда останавливается не на нём — молча переезжает на то же
+  // значение среднего повтора, ровно на целое число кругов: картинка под пальцем та же, а запас ленты
+  // в обе стороны снова полный. Год идёт от первого к последнему, как в системном барабане даты.
+  // Полная лента — тысячи строк, её первая вёрстка стоит десятки миллисекунд. Поэтому панель
+  // открывается на короткой ленте (loopsOpen — на экране сразу, как до зацикливания), а полную
+  // (loopsFull) барабан получает следом, пока стоит (grow): картинка та же, запас — на десятки толчков.
+  const loopsFull = { day: 41, month: 81, year: 1 };
+  const loopsOpen = { day: 3, month: 5, year: 1 };
+  const loops = { day: 3, month: 5, year: 1 };          // сколько повторов круга в ленте сейчас
+  const touching = { day: false, month: false, year: false };
+  const movedAt = { day: 0, month: 0, year: 0 };        // когда барабан последний раз катился сам или под пальцем
+  const homeIndex = kind => Math.floor(loops[kind] / 2) * values[kind].length;   // начало среднего повтора
   const listeners = [];
   const inertStates = new Map();
   const previousBottom = layer.style.bottom;
@@ -31925,6 +31970,7 @@ function initSalaryDateWheel(root, phone, nav, getContext) {
   let opener = null;
   let previousFocus = null;
   let scrollTimer = null;
+  let growTimer = null;
   let destroyed = false;
   let openingInput = null;
   let openingContext = '';
@@ -31970,9 +32016,10 @@ function initSalaryDateWheel(root, phone, nav, getContext) {
     error.textContent = '';
   }
 
-  function makeOptions(kind, items) {
+  function makeOptions(kind, items, turns = loopsOpen[kind]) {
     values[kind] = items;
-    const fragment = doc.createDocumentFragment();
+    loops[kind] = turns;
+    const cycle = doc.createDocumentFragment();
     for (const value of items) {
       const option = doc.createElement('button');
       option.type = 'button';
@@ -31980,13 +32027,48 @@ function initSalaryDateWheel(root, phone, nav, getContext) {
       option.dataset.value = String(value);
       option.textContent = kind === 'month' ? months[value - 1] : String(value);
       option.setAttribute('aria-pressed', 'false');
-      fragment.append(option);
+      cycle.append(option);
     }
+    const fragment = doc.createDocumentFragment();
+    for (let turn = 1; turn < turns; turn++) fragment.append(cycle.cloneNode(true));
+    fragment.append(cycle);
     wheels[kind].replaceChildren(fragment);
+    wheels[kind]._cycle = items.length;                // деления отдачи считаются по кругу (pysHapWheel)
+    if (turns < loopsFull[kind]) growSoon();
   }
 
-  function snapWheel(kind) {
-    const top = Math.max(0, values[kind].indexOf(draft[kind])) * 44;
+  function growSoon(delay = 40) {
+    win.clearTimeout(growTimer);
+    growTimer = win.setTimeout(grow, delay);
+  }
+
+  // Короткую ленту сменить полной — по одному барабану за раз, только пока он стоит на делении и не
+  // под пальцем: значение и подсветка те же, барабан встаёт на то же деление среднего повтора.
+  function grow() {
+    growTimer = null;
+    if (!activeKind || destroyed) return;
+    let later = false;
+    for (const kind of kinds) {
+      if (loops[kind] >= loopsFull[kind]) continue;
+      const wheel = wheels[kind], rows = wheel.scrollTop / 44;
+      if (touching[kind] || win.performance.now() - movedAt[kind] < 100 || Math.abs(rows - Math.round(rows)) > .02) {
+        later = true;
+        continue;
+      }
+      const value = readWheel(kind), focused = wheel.contains(doc.activeElement);
+      makeOptions(kind, values[kind], loopsFull[kind]);
+      mark(kind);
+      scrollWheel(kind, (homeIndex(kind) + Math.max(0, values[kind].indexOf(value))) * 44);
+      if (focused) focus(wheel.children[homeIndex(kind) + Math.max(0, values[kind].indexOf(value))]);
+      return growSoon(30);
+    }
+    if (later) growSoon(150);
+  }
+
+  function scrollWheel(kind, top) {
+    const row = Math.round(top / 44), count = wheels[kind]._cycle || 0;
+    wheels[kind]._hapI = count ? row % count : row;    // барабан переставлен, а не прокручен — без щелчка отдачи
+    wheels[kind]._putTop = top;                        // и событие прокрутки от перестановки — не движение (grow)
     // Instant positioning also avoids a pending animation racing with Done.
     if (typeof wheels[kind].scrollTo === 'function') {
       wheels[kind].scrollTo({ top, behavior: 'instant' });
@@ -31995,9 +32077,37 @@ function initSalaryDateWheel(root, phone, nav, getContext) {
     }
   }
 
+  function snapWheel(kind) {
+    scrollWheel(kind, (homeIndex(kind) + Math.max(0, values[kind].indexOf(draft[kind]))) * 44);
+  }
+
   function readWheel(kind) {
-    const index = Math.max(0, Math.min(values[kind].length - 1, Math.round(wheels[kind].scrollTop / 44)));
-    return values[kind][index];
+    const count = values[kind].length;
+    const index = Math.max(0, Math.min(count * loops[kind] - 1, Math.round(wheels[kind].scrollTop / 44)));
+    return values[kind][index % count];
+  }
+
+  // Барабан ушёл со среднего повтора круга — переставить ровно на целое число кругов: картинка та же.
+  // Когда: барабан остановился (capture) и палец лёг на барабан (grab) — перед новым толчком запас
+  // ленты снова полный. Пока барабан катится (стоит между делениями), его не трогаем: браузер ставит
+  // переставленную ленту на ближайшее деление — вышел бы рывок до половины строки, а без пальца ещё
+  // и оборвался бы разгон. Исключение — палец поймал катящийся барабан, а запас ленты выбран уже
+  // наполовину (десяток резких толчков подряд без остановки): тут рывок не виден, а конец ленты был бы.
+  function recenter(kind, grab = false) {
+    const count = values[kind].length, wheel = wheels[kind];
+    if (loops[kind] < 2 || !count || (!grab && touching[kind])) return;
+    const rows = wheel.scrollTop / 44, home = Math.floor(loops[kind] / 2);
+    const turn = Math.floor(Math.round(rows) / count);
+    if (turn === home) return;
+    if (Math.abs(rows - Math.round(rows)) > .02 && !(grab && Math.abs(turn - home) * 2 >= home)) return;
+    scrollWheel(kind, wheel.scrollTop + (home - turn) * count * 44);
+  }
+
+  function mark(kind) {
+    for (const button of wheels[kind].children) {
+      const pressed = String(Number(button.dataset.value) === draft[kind]);
+      if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+    }
   }
 
   function paint(snap = false) {
@@ -32008,9 +32118,7 @@ function initSalaryDateWheel(root, phone, nav, getContext) {
       snapWheel('day');
     }
     for (const kind of kinds) {
-      for (const button of wheels[kind].children) {
-        button.setAttribute('aria-pressed', String(Number(button.dataset.value) === draft[kind]));
-      }
+      mark(kind);
       if (snap) snapWheel(kind);
     }
     preview.textContent = `${draft.day} ${monthCases[draft.month - 1]} ${draft.year}`;
@@ -32023,10 +32131,11 @@ function initSalaryDateWheel(root, phone, nav, getContext) {
     if (kinds.some(kind => draft[kind] !== next[kind])) clearError();
     draft = next;
     paint(snap);
+    if (!snap) kinds.forEach(kind => recenter(kind));
   }
 
   function selectedOption(kind) {
-    return wheels[kind].querySelector(`[data-value="${draft[kind]}"]`);
+    return wheels[kind].children[homeIndex(kind) + Math.max(0, values[kind].indexOf(draft[kind]))] || null;
   }
 
   function updateBottom() {
@@ -32077,7 +32186,10 @@ function initSalaryDateWheel(root, phone, nav, getContext) {
   function close(restoreFocus = true) {
     if (!activeKind) return;
     clearTimer();
+    win.clearTimeout(growTimer);
+    growTimer = null;
     activeKind = '';
+    touching.day = touching.month = touching.year = false;
     layer.hidden = true;
     for (const [child, wasInert] of inertStates) child.inert = wasInert;
     inertStates.clear();
@@ -32133,9 +32245,18 @@ function initSalaryDateWheel(root, phone, nav, getContext) {
   for (const kind of kinds) {
     listen(wheels[kind], 'scroll', () => {
       if (!activeKind) return;
+      if (Math.abs(wheels[kind].scrollTop - (wheels[kind]._putTop ?? -1e9)) > 1) movedAt[kind] = win.performance.now();
       clearTimer();
       scrollTimer = win.setTimeout(() => capture(), 120);
     }, { passive: true });
+    // палец на барабане — круг под ним не переставляем (recenter); отпустил и барабан уже стоит — пора
+    listen(wheels[kind], 'touchstart', () => { touching[kind] = true; if (activeKind) recenter(kind, true); }, { passive: true });
+    for (const type of ['touchend', 'touchcancel']) {
+      listen(wheels[kind], type, event => {
+        touching[kind] = event.touches.length > 0 && [].some.call(event.touches, touch => wheels[kind].contains(touch.target));
+        if (!touching[kind] && activeKind && !scrollTimer) scrollTimer = win.setTimeout(() => capture(), 120);
+      }, { passive: true });
+    }
   }
 
   listen(doc, 'keydown', event => {
@@ -32169,9 +32290,11 @@ function initSalaryDateWheel(root, phone, nav, getContext) {
     if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
     capture();
+    const count = values[kind].length;
     let index = values[kind].indexOf(draft[kind]);
-    index = event.key === 'Home' ? 0 : event.key === 'End' ? values[kind].length - 1 : index + (event.key === 'ArrowUp' ? -1 : 1);
-    draft[kind] = values[kind][Math.max(0, Math.min(values[kind].length - 1, index))];
+    index = event.key === 'Home' ? 0 : event.key === 'End' ? count - 1 : index + (event.key === 'ArrowUp' ? -1 : 1);
+    // день и месяц — по кругу: за последним идёт первый
+    draft[kind] = values[kind][loops[kind] > 1 ? (index + count) % count : Math.max(0, Math.min(count - 1, index))];
     paint(true);
     focus(selectedOption(kind));
   });
@@ -32373,8 +32496,7 @@ function pysMount(){
   root.addEventListener('click', pysHapClick, true);
   root.addEventListener('scroll', pysHapWheel, true);
   root.addEventListener('touchstart', pysHapTouch, {capture: true, passive: true});
-  // полоса месяца листается пальцем — тот же жест, что у окна аналитики в «Финансах» (daySwipe)
-  daySwipe(root.querySelector('.salary-month'), {день: () => (FB.month || fbMonthNow()) >= fbMonthNow() ? 0 : 1, шаг: pysMonthSwipe});
+  pyrMonthSwipe(root.querySelector('.salary-month'));   // полоса месяца листается пальцем — как в ведомости
   window.addEventListener('pointerdown', pysMenuTap, true);
   PYS.off.push(() => window.removeEventListener('pointerdown', pysMenuTap, true));
   if(window.ResizeObserver){ PYS.ro = new ResizeObserver(() => { pysFit(); pysAmountFit(); }); PYS.ro.observe(phone); }
@@ -32477,14 +32599,6 @@ function pysLinksHtml(on, gone){
     + (gone ? row('data-person-archive="go"', 'archive', 'В архиве уехавших', 'уехал ' + fbWorkDay(gone))
             : row('data-person-archive="ask"', 'archive', 'В архив уехавших'));
 }
-// Шаг месяца от жеста по полосе: сперва улетает полоса, месяц догоняет — как окно аналитики в
-// «Финансах» (fhMonthSwipe). Вперёд текущего месяца хода нет: false, и жест сам вернёт полосу.
-// Отдача — в pyrMonth.
-function pysMonthSwipe(delta){
-  if(fbMonthAdd(FB.month || fbMonthNow(), -delta) > fbMonthNow()) return false;
-  _heroFlip(delta, document.querySelector('#ambar-salary-mobile .salary-month')).then(() => pyrMonth(-delta));
-  return true;
-}
 // Карточка-превью истории — не кнопка по разметке: с клавиатуры открывается так же, Enter и пробелом.
 function pysKey(e){
   const t = e.target;
@@ -32516,7 +32630,7 @@ function pysHapTouch(e){ if(e.target && e.target.closest && e.target.closest('.s
 function pysHapWheel(e){
   const w = e.target;
   if(!w || !w.classList || !w.classList.contains('sd-wheel')) return;
-  const i = Math.round(w.scrollTop / 44), was = w._hapI, now = performance.now();
+  const n = w._cycle || 0, row = Math.round(w.scrollTop / 44), i = n ? row % n : row, was = w._hapI, now = performance.now();   // по кругу: перестановка на целый круг — не деление
   w._hapI = i;
   if(was === undefined || was === i || now - (PYS.wheelAt || 0) > 4000 || now - (PYS.tickAt || 0) < 40) return;
   PYS.tickAt = now;
@@ -34393,8 +34507,57 @@ async function accLoadSummaries(){
 // передаётся в неё; кадров нет (вкладка в фоне) — переход всё равно кончится по таймеру. Так ходят
 // только страницы человека (navFlow) и только когда страница целиком в оболочке зарплат или «Оклада»
 // (navWhole): у остальных экранов вид зависит от середины, и призрак вышел бы другим.
-const NAV = {run: null, under: [], touch: null, drag: null, inGo: false, from: null, bound: false};
+// Двигает слои не скрипт, а аниматор браузера (navPlay): пружина заранее разложена на кадры, и ведёт
+// их отрисовщик телефона — с частотой экрана и не оглядываясь на то, чем в этот миг занят скрипт
+// (страница дочитывает историю, перерисовывает книгу). Владелец, 7 дек 2026: «почему такая лагучая
+// анимация низкая по фпс» — первая версия двигала слои скриптом по кадрам страницы (rAF): на айфоне
+// это не чаще 60 кадров в секунду, в режиме энергосбережения — 30, и каждый раз, когда скрипт занят
+// своей работой, движение спотыкалось. Скрипт остался только там, где слой ведёт палец.
+const NAV = {run: null, under: [], touch: null, drag: null, inGo: false, from: null, plain: false, bound: false};
 const NAV_EDGE = 28, NAV_PAR = .3, NAV_DIM = .42, NAV_W = 2 * Math.PI / .36;
+// Пружина от x0 к 1 с начальной скоростью v0 (доли ширины в секунду): место и скорость в момент t.
+function navAt(x0, v0, t){
+  const y0 = x0 - 1, c = v0 + NAV_W * y0, e = Math.exp(-NAV_W * t);
+  return [1 + (y0 + c * t) * e, (c - NAV_W * (y0 + c * t)) * e];
+}
+// Сколько ей ехать: пока до места больше полупикселя или слой ещё заметно движется; с большой
+// скоростью пальца она долетает раньше — тогда до касания места. Не дольше 0,7 с.
+function navDur(x0, v0, W){
+  let t = 1 / 120;
+  for(; t < .7; t += 1 / 120){
+    const q = navAt(x0, v0, t);
+    if(q[0] >= 1 || ((1 - q[0]) * W < .5 && Math.abs(q[1]) * W < 20)) break;
+  }
+  return t;
+}
+// Пустить слои по пружине от x0 к 1. parts — [[слой, x → стиль кадра], …]; кадры — каждые 1/120 с,
+// между ними отрисовщик ведёт слой сам. done — когда доехали (или кадров нет — по таймеру).
+// Возвращает {at() — место и скорость сейчас, stop() — снять анимации}.
+function navPlay(parts, x0, v0, W, done){
+  const T = navDur(x0, v0, W), n = Math.max(2, Math.round(T * 120)), xs = [], anims = [];
+  for(let i = 0; i <= n; i++) xs.push(i === n ? 1 : Math.min(1, Math.max(0, navAt(x0, v0, T * i / n)[0])));
+  parts.forEach(p => {
+    if(!p[0] || !p[0].animate) return;
+    try{ anims.push(p[0].animate(xs.map((x, i) => Object.assign({offset: i / n}, p[1](x))), {duration: T * 1000, easing: 'linear', fill: 'both'})); }catch(e){}
+  });
+  const a = anims[0];
+  let ms = T * 1000;                                   // сколько анимация идёт на деле
+  try{ if(a) ms = +a.effect.getComputedTiming().duration || ms; }catch(e){}
+  const pl = {over: false, timer: 0,
+    at(){
+      let f = 1;
+      try{ if(a && !pl.over){ const t = a.currentTime; f = t == null ? 0 : Math.max(0, Math.min(1, t / ms)); } }catch(e){}
+      return navAt(x0, v0, T * f);
+    },
+    stop(){
+      pl.over = true; clearTimeout(pl.timer);
+      anims.forEach(q => { q.onfinish = null; try{ q.cancel(); }catch(e){} });
+    }};
+  const fin = () => { if(pl.over) return; pl.over = true; clearTimeout(pl.timer); done(); };
+  if(a) a.onfinish = fin;
+  pl.timer = setTimeout(fin, a ? ms + 300 : 0);
+  return pl;
+}
 function navFlow(){ return ACC_VIEW === 'finperson'; }
 function navSig(){ return ACC_VIEW + '|' + (FB.personSub || '') + '|' + (FB.person || ''); }
 function navStill(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
@@ -34414,10 +34577,11 @@ function navBind(){
 }
 // Пока страница ещё едет, нажатие по ней не считается: второй тап двойного касания попал бы в то,
 // что приехало под палец (iOS во время перехода касаний тоже не принимает). Страница почти на месте —
-// принимаем сразу, конца пружины не ждём. Шапка со стрелкой «назад» слушается всегда.
+// принимаем сразу, конца пружины не ждём. Шапка со стрелкой «назад» слушается всегда — кроме того
+// мига, когда страницу уже увёл жест и она улетает за край: шаг назад и так идёт.
 function navClickGuard(e){
-  const r = NAV.run;
-  if(r && r.x < .9 && e.target && e.target.closest && e.target.closest('#accMid')){ e.stopPropagation(); e.preventDefault(); }
+  const r = NAV.run, d = NAV.drag;
+  if((d && d.out) || (r && r.at()[0] < .9 && e.target && e.target.closest && e.target.closest('#accMid'))){ e.stopPropagation(); e.preventDefault(); }
 }
 // Страница из середины — в слой-призрак: те же узлы, тот же прямоугольник и поля, что были у
 // середины; прокрутку вложенных лент запоминаем — при переносе узлов она сбрасывается.
@@ -34451,12 +34615,18 @@ function navEnd(){
 // Переход: dir 1 — вперёд, −1 — назад; fn — сам переход (accOpen и всё, что вокруг него). Что нельзя
 // увести призраком (чужая страница, «меньше движения» в системе) — переходит как раньше, сразу.
 function navGo(dir, fn){
-  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid'), from = NAV.from;
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid'), r = NAV.run;
+  let from = NAV.from;
   NAV.from = null;
+  // Прежний переход ещё едет, а новый шаг — в обратную сторону (стрелка «назад» посреди въезда):
+  // страница пойдёт обратно с того места и с той скоростью, где её застали, а не скачком из конца пути.
+  if(!from && r && r.dir === -dir && !NAV.plain){ const q = r.at(); from = {x0: Math.max(0, Math.min(.999, 1 - q[0])), v0: -q[1]}; }
   navEnd();
   if(mid && from) mid.style.transform = '';            // страница была под пальцем — место ей вернёт призрак
-  const plain = !ov || !mid || !ov.classList.contains('show') || !navWhole(mid) || (navStill() && !from);
+  // NAV.plain — страницу уже увёл жест (navDragEnd): сам шаг идёт без сдвига
+  const plain = !ov || !mid || NAV.plain || !ov.classList.contains('show') || !navWhole(mid) || (navStill() && !from);
   const out = plain ? null : navSnap();
+  if(out){ out.ttl = _navText('accTitle'); out.sub = _navText('accSub'); }   // шапка уходящей страницы — её вернёт жест (navHead)
   NAV.inGo = true;
   try{ fn(); }
   catch(e){ NAV.under.length = 0; throw e; }
@@ -34474,37 +34644,42 @@ function navRun(dir, out, from){
   ov.classList.add('nav-on');
   const top = dir > 0 ? mid : out.el, low = dir > 0 ? out.el : mid;
   top.classList.add('nav-top');
-  const put = x => {
-    run.x = x;
-    top.style.transform = `translate3d(${(dir > 0 ? 1 - x : x) * W}px,0,0)`;
-    low.style.transform = `translate3d(${-NAV_PAR * W * (dir > 0 ? x : 1 - x)}px,0,0)`;
-    shade.style.opacity = String(NAV_DIM * (dir > 0 ? x : 1 - x));
+  const x0 = from ? from.x0 : 0, v0 = from ? from.v0 : 0;
+  const parts = [[top, x => _navX((dir > 0 ? 1 - x : x) * W)], [low, x => _navX(-NAV_PAR * W * (dir > 0 ? x : 1 - x))],
+                 [shade, x => ({opacity: (NAV_DIM * (dir > 0 ? x : 1 - x)).toFixed(4)})]];
+  parts.forEach(p => Object.assign(p[0].style, p[1](x0)));   // исходное место — пока рисуется первый кадр
+  const run = NAV.run = {dir, pl: null, raf: 0, timer: 0,
+    at(){ return run.pl ? run.pl.at() : [x0, v0]; },   // где страница сейчас и с какой скоростью идёт
+    end(){
+      if(NAV.run !== run) return;
+      NAV.run = null;
+      cancelAnimationFrame(run.raf); clearTimeout(run.timer);
+      if(run.pl) run.pl.stop();
+      top.classList.remove('nav-top'); top.style.transform = ''; low.style.transform = '';
+      shade.remove(); out.el.remove(); ov.classList.remove('nav-on');
+      if(dir > 0) NAV.under.push({el: out.el, sc: out.sc, w: out.w, bottom: out.bottom, sig: navSig(), ttl: out.ttl, sub: out.sub});
+    }};
+  // Слои трогаются со второго кадра: первый рисует новую страницу на исходном месте (он тяжёлый —
+  // вёрстка целой страницы), и движение не начинается рывком на то время, что он занял. Дальше их
+  // ведёт отрисовщик (navPlay).
+  let n = 0;
+  const wait = () => {
+    if(NAV.run !== run || run.pl) return;
+    if(++n < 2){ run.raf = requestAnimationFrame(wait); return; }
+    clearTimeout(run.timer);
+    run.pl = navPlay(parts, x0, v0, W, () => run.end());
   };
-  const run = NAV.run = {raf: 0, timer: 0, x: 0, end(){
-    if(NAV.run !== run) return;
-    NAV.run = null;
-    cancelAnimationFrame(run.raf); clearTimeout(run.timer);
-    top.classList.remove('nav-top'); top.style.transform = ''; low.style.transform = '';
-    shade.remove(); out.el.remove(); ov.classList.remove('nav-on');
-    if(dir > 0) NAV.under.push({el: out.el, sc: out.sc, w: out.w, bottom: out.bottom, sig: navSig()});
-  }};
-  const x0 = from ? from.x0 : 0, v0 = from ? from.v0 : 0, y0 = x0 - 1;
-  let t0 = 0, n = 0;
-  put(x0);
-  // Часы пружины идут со второго кадра: первый рисует новую страницу на исходном месте (он тяжёлый —
-  // вёрстка целой страницы), и движение не начинается рывком на то время, что он занял.
-  const step = now => {
-    if(NAV.run !== run) return;
-    if(++n < 2){ run.raf = requestAnimationFrame(step); return; }
-    if(!t0) t0 = now - 16;
-    const t = Math.max(0, (now - t0) / 1000), x = 1 + (y0 + (v0 + NAV_W * y0) * t) * Math.exp(-NAV_W * t);
-    if(x >= .998 || t > .7){ run.end(); return; }
-    put(x);
-    run.raf = requestAnimationFrame(step);
-  };
-  run.raf = requestAnimationFrame(step);
-  run.timer = setTimeout(() => run.end(), 1000);
+  run.raf = requestAnimationFrame(wait);
+  run.timer = setTimeout(() => run.end(), 700);        // кадров нет (вкладка в фоне) — переход кончается без движения
   navTitle(dir);
+}
+function _navX(px){ return {transform: `translate3d(${px.toFixed(2)}px,0,0)`}; }
+function _navText(id){ const el = document.getElementById(id); return el ? el.textContent : ''; }
+// Шапка — сразу той страницы, что открывается из-под уходящей: её заголовок помним с перехода вперёд.
+function navHead(u){
+  if(!u || u.ttl == null) return;
+  _setText('accTitle', u.ttl); _setText('accSub', u.sub || '');
+  navTitle(-1);
 }
 // Заголовок в шапке меняется вместе со страницей: короткий въезд с той же стороны, что и страница.
 function navTitle(dir){
@@ -34526,9 +34701,12 @@ function navTouchStart(e){
   const t = e.touches[0];
   if(NAV.drag){                                        // страница ещё возвращается на место — её можно перехватить
     const d = NAV.drag;
-    if(!d.back || t.clientX > NAV_EDGE + d.x * d.W) return;
-    cancelAnimationFrame(d.raf); clearTimeout(d.timer); d.back = false;
-    NAV.touch = {id: t.identifier, x: t.clientX, y: t.clientY, on: true, base: -d.x * d.W, pts: []};
+    if(!d.back || !d.pl) return;                       // уходит за край — уже не ловим
+    const y = Math.max(0, Math.min(1, 1 - d.pl.at()[0]));   // где она сейчас
+    if(t.clientX > NAV_EDGE + y * d.W) return;
+    d.pl.stop(); d.pl = null; d.back = false;
+    navDragPut(y);                                     // слои — туда, где их застал палец: дальше ведёт он
+    NAV.touch = {id: t.identifier, x: t.clientX, y: t.clientY, on: true, base: -y * d.W, pts: []};
     e.stopPropagation();
     return;
   }
@@ -34580,23 +34758,23 @@ function navDragStart(){
   if(u) navAttach(u);
   ov.appendChild(shade);
   ov.classList.add('nav-on'); mid.classList.add('nav-top');
-  NAV.drag = {W: r.width || 1, u, shade, x: 0, raf: 0, timer: 0, back: false};
+  NAV.drag = {W: r.width || 1, u, shade, x: 0, pl: null, back: false, out: false};
   navDragPut(0);
   return true;
 }
 function navDragPut(x){
   const d = NAV.drag, mid = document.getElementById('accMid'); if(!d || !mid) return;
   d.x = x = Math.max(0, Math.min(1, x));
-  mid.style.transform = `translate3d(${x * d.W}px,0,0)`;
-  if(d.u) d.u.el.style.transform = `translate3d(${-NAV_PAR * d.W * (1 - x)}px,0,0)`;
-  d.shade.style.opacity = String(NAV_DIM * (1 - x));
+  mid.style.transform = _navX(x * d.W).transform;
+  if(d.u) d.u.el.style.transform = _navX(-NAV_PAR * d.W * (1 - x)).transform;
+  d.shade.style.opacity = (NAV_DIM * (1 - x)).toFixed(4);
 }
 // Слои жеста долой. keep — страница остаётся там, где её отпустил палец (её заберёт navGo).
 function navDragDrop(keep){
   const d = NAV.drag, ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
   if(!d) return;
   NAV.drag = null;
-  cancelAnimationFrame(d.raf); clearTimeout(d.timer);
+  if(d.pl){ d.pl.stop(); d.pl = null; }
   if(mid){ mid.classList.remove('nav-top'); if(!keep) mid.style.transform = ''; }
   d.shade.remove();
   if(d.u){ d.u.el.remove(); d.u.el.style.transform = ''; }
@@ -34604,29 +34782,38 @@ function navDragDrop(keep){
 }
 // Палец отпущен. Уходит ли страница — по тому, куда она долетела бы с этой скоростью (проекция
 // затухания, как у прокрутки), а не по месту отпускания: короткий смах уводит, движение обратно
-// возвращает. Уходит — обычный шаг назад (accBack) с этого места и с этой скоростью; не ушла (шаг не
-// случился) или не дотянули — на место.
+// возвращает. Не ушла — пружиной на место. Уходит — улетает за край с этого места и с этой скоростью
+// теми же слоями, что были под пальцем (страница и прежняя под ней), без единой работы между
+// пальцем и движением; сам шаг назад (accBack) случается, когда она уже за краем: настоящая прежняя
+// страница встаёт на место своей копии тем же кадром. Раньше шаг шёл сразу при отпускании — страница
+// собиралась заново, и та, что под пальцем, на это время замирала (на симуляторе ~50 мс, на
+// телефоне дольше). Толчок отдачи и шапка — сразу при отпускании.
 function navDragEnd(vx, cancel){
-  const d = NAV.drag; if(!d) return;
-  const x = d.x, v = vx / d.W;
-  if(!cancel && x * d.W + vx * .499 > d.W / 2){
+  const d = NAV.drag; if(!d || d.pl) return;
+  const x = d.x, v = vx / d.W, W = d.W, mid = document.getElementById('accMid');
+  const go = !cancel && x * W + vx * .499 > W / 2;
+  if(go && !d.u){
+    // Страницы под текущей нет (пришли сюда не сдвигом) — показать под уходящей нечего: шаг назад
+    // сразу, уезжает призрак (navGo) с этого места и с этой скоростью.
     navDragDrop(true);
     NAV.from = {x0: x, v0: Math.max(0, v)};
     accBack();
-    if(NAV.from){ NAV.from = null; const mid = document.getElementById('accMid'); if(mid) mid.style.transform = ''; }
+    if(NAV.from){ NAV.from = null; if(mid) mid.style.transform = ''; }
     return;
   }
-  const t0 = performance.now();
-  d.back = true;
-  const step = now => {
-    if(NAV.drag !== d || !d.back) return;
-    const t = Math.max(0, (now - t0) / 1000), y = (x + (v + NAV_W * x) * t) * Math.exp(-NAV_W * t);
-    if(y <= .002 || t > .7){ navDragDrop(); return; }
-    navDragPut(y);
-    d.raf = requestAnimationFrame(step);
-  };
-  d.raf = requestAnimationFrame(step);
-  d.timer = setTimeout(() => { if(NAV.drag === d && d.back) navDragDrop(); }, 800);
+  // p идёт к 1: при уходе это путь страницы вправо, при возврате — обратный ему
+  const parts = go
+    ? [[mid, p => _navX(p * W)], [d.u.el, p => _navX(-NAV_PAR * W * (1 - p))], [d.shade, p => ({opacity: (NAV_DIM * (1 - p)).toFixed(4)})]]
+    : [[mid, p => _navX((1 - p) * W)], [d.u && d.u.el, p => _navX(-NAV_PAR * W * p)], [d.shade, p => ({opacity: (NAV_DIM * p).toFixed(4)})]];
+  d.out = go; d.back = !go;
+  if(go){ pysTick('light'); navHead(d.u); }
+  d.pl = navPlay(parts, go ? x : 1 - x, go ? Math.max(0, v) : -v, W, () => {
+    if(NAV.drag !== d) return;
+    if(!go){ navDragDrop(); return; }
+    NAV.plain = true;                                  // страницу уже увёл жест: шаг — без сдвига и без второго толчка
+    try{ accBack(); }finally{ NAV.plain = false; }
+    navDragDrop();
+  });
 }
 
 function accOpen(id){
@@ -34646,7 +34833,7 @@ function accOpen(id){
   arVisOff();
   document.getElementById('accFoot').innerHTML = '';   // подвал у каждого свой
   document.getElementById('accAct').innerHTML = '';    // и действие в шапке тоже
-  try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
+  if(!NAV.plain) try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}   // страницу увёл жест — толчок был при отпускании пальца
   if(id === 'expenses') accExpenses();
   if(id === 'order')    { ORD_BRANCH = null; accOrder(); }
   if(id === 'promo')    accPromo();

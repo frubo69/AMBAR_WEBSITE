@@ -4004,17 +4004,11 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
 #ambar-payroll .py-options button[aria-pressed="true"]{color:var(--py-gold);background:#2c2530;border-color:#8c7551}
 #ambar-payroll .py-read-row{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:15px 0;border-bottom:1px solid #302838;font-size:12px;line-height:19px}
 #ambar-payroll .py-read-row strong{font:500 21px/28px "Space Grotesk",sans-serif;white-space:nowrap}
-#ambar-payroll .py-person-payable .py-read-row{padding:5px 0 0;border:0;align-items:center}
-#ambar-payroll .py-person-payable .py-read-row>span{color:var(--py-muted)}
-#ambar-payroll .py-person-payable .py-read-row strong{font-size:28px;line-height:35px;letter-spacing:-.035em;color:var(--py-gold)}
-#ambar-payroll .py-person-payable .py-read-row strong.py-negative{color:var(--py-red)}
 #ambar-payroll .py-salary-link{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;align-items:center;gap:10px;width:100%;min-height:64px;padding:13px 14px}
 #ambar-payroll .py-salary-link>span{font-size:12px;line-height:18px;color:var(--py-muted)}
 #ambar-payroll .py-salary-link>strong{font:500 21px/28px "Space Grotesk",sans-serif;letter-spacing:-.025em;white-space:nowrap}
 #ambar-payroll .py-salary-link small{font:400 11px/18px Manrope,sans-serif;color:var(--py-muted);letter-spacing:0}
 #ambar-payroll .py-salary-link>svg{color:var(--py-muted);width:15px;height:15px}
-#ambar-payroll .py-person-actions>.py-inline-link{min-height:51px}
-#ambar-payroll .py-person-actions>.py-inline-link+.py-inline-link{border-top:1px solid #352c3d}
 #ambar-payroll .py-state{display:flex;flex-direction:column;align-items:center;text-align:center;gap:12px;padding:42px 12px;color:var(--py-muted);font-size:13px}
 #ambar-payroll .py-state>svg{color:var(--py-gold);width:26px;height:26px}
 #ambar-payroll .py-dialog{position:absolute;inset:0;width:calc(100% - 32px);max-width:360px;margin:auto;padding:22px;border:1px solid #62516d;border-radius:18px;background:#241c2d;color:var(--py-text);box-shadow:0 20px 60px #0008}
@@ -4091,7 +4085,8 @@ html.kb #accOv.pyr #ambar-payroll[data-shell="existing"] .py-content{padding-bot
 /* Числа на месте (fbPaint): минус — класс dn, как везде в книге; неизвестно — тускло. */
 #ambar-payroll :is(.py-metric dd,.py-read-row strong,.py-entry-value span).dn{color:var(--py-red)}
 /* ── «Оклад» выбранного человека (владелец, 7 дек 2026, пакет ChatGPT «AMBAR · Зарплатная ведомость
-   + Оклад») ── дочерняя страница карточки в #ambar-salary-mobile внутри середины раздела (#accOv.pys):
+   + Оклад») ── страница человека (с вечера 7 дек — сразу по нажатию на строку ведомости, под окладом
+   общая история) в #ambar-salary-mobile внутри середины раздела (#accOv.pys):
    шапка раздела и таббар — прежние, страница и её панели (меню валюты и периода, барабаны дат, окно
    премии) кончаются над таббаром. Ниже — salary.css пакета как есть (правила демонстрационных шапки и
    навигации остались, но таких узлов нет); одна правка: ступень «короткий телефон» в макете — запрос
@@ -4103,7 +4098,7 @@ html.kb #accOv.pyr #ambar-payroll[data-shell="existing"] .py-content{padding-bot
 #ambar-salary-mobile .salary-stage{display:flex;width:100%;min-width:0;justify-content:center}
 #ambar-salary-mobile .salary-phone{--salary-width:390px;--salary-height:844px;--salary-bg:#0b0910;--salary-surface:#19131f;--salary-raised:#261f2e;--salary-line:#3b3043;--salary-text:#eeeaeb;--salary-muted:#b0a5bc;--salary-gold:#e2c386;width:var(--salary-width);max-width:100%;min-width:0;height:var(--salary-height);display:flex;flex-direction:column;position:relative;isolation:isolate;border:1px solid var(--salary-line);border-radius:24px;background:var(--salary-bg);color:var(--salary-text);color-scheme:dark;container:salary-mobile / size}
 #ambar-salary-mobile :where(h1,h2,p){margin:0}
-#ambar-salary-mobile button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+#ambar-salary-mobile button:not(:where([data-existing-component] *)){font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 #ambar-salary-mobile :where(input,select){font-family:inherit;color:inherit}
 #ambar-salary-mobile :where(button,input,select):focus-visible{outline:2px solid var(--salary-gold);outline-offset:2px}
 #ambar-salary-mobile .salary-phone svg.lucide{width:20px;height:20px;flex:none;stroke-width:1.7}
@@ -4268,6 +4263,40 @@ html.kb-up #ambar-salary-mobile .salary-phone .sb-layer{bottom:var(--kb,0px) !im
 #ambar-salary-mobile .salary-stay>b{font-weight:500;color:var(--salary-text)}
 #ambar-salary-mobile .salary-stay.is-current>b{color:var(--salary-gold)}
 #ambar-salary-mobile .salary-stay>i{font-style:normal;white-space:nowrap;font-variant-numeric:tabular-nums}
+/* Общая история денег человека под «Окладом» и строки прежних разделов под ней (владелец, 7 дек 2026,
+   со снимками карточки «К выплате» с разбивкой и страницы «Оклад»: «пусть вот это будет а ниже история
+   просто штрафов премий удержаний всего вместе / в плане вообще убирай вот эту вкладку и вместо нее вот
+   это / а ниже история»). Строки ленты — те же, что были на карточке (pyrHistRow), в языке страницы.
+   Свой класс карточки (.salary-card), а не .salary-fields оклада: контроллер пакета запирает в
+   .salary-fields все кнопки на время записи — «Показать ещё» и строки разделов под это не идут. */
+#ambar-salary-mobile .salary-card{min-width:0;flex:none;border:1px solid var(--salary-line);border-radius:18px;background:var(--salary-surface)}
+#ambar-salary-mobile .salary-card>h2{padding:16px 14px 12px;font-size:14px;line-height:20px;font-weight:500;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-history .pyp-mon{padding:12px 14px 0;border-top:1px solid #2e2537;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.02em;color:var(--salary-gold)}
+#ambar-salary-mobile .salary-history .py-history-row{display:grid;grid-template-columns:16px minmax(0,1fr);gap:10px;padding:12px 14px;border-top:1px solid #2e2537}
+#ambar-salary-mobile .salary-history .pyp-mon+.py-history-row{border-top:0;padding-top:8px}
+#ambar-salary-mobile .salary-history .py-history-row>svg.lucide{width:16px;height:16px;margin-top:2px;color:var(--salary-gold)}
+#ambar-salary-mobile .salary-history .py-history-row>div{min-width:0}
+#ambar-salary-mobile .salary-history .py-history-row strong{display:block;font-size:13px;line-height:20px;font-weight:500;overflow-wrap:anywhere}
+#ambar-salary-mobile .salary-history .py-history-row p{margin-top:2px;font-size:12px;line-height:18px;color:var(--salary-muted);overflow-wrap:anywhere}
+#ambar-salary-mobile .salary-history .py-history-bottom{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:6px}
+#ambar-salary-mobile .salary-history .py-history-bottom time{font-size:12px;line-height:18px;color:var(--salary-muted);white-space:nowrap}
+#ambar-salary-mobile .salary-history .py-history-bottom>span{display:flex;align-items:baseline;justify-content:flex-end;gap:6px;min-width:0;font-size:12px;line-height:18px;color:var(--salary-muted);text-align:right}
+#ambar-salary-mobile .salary-history .py-history-bottom b{font-size:15px;line-height:22px;font-weight:600;letter-spacing:-.02em;color:var(--salary-text);font-variant-numeric:tabular-nums;white-space:nowrap}
+#ambar-salary-mobile .salary-history .py-history-bottom b.pyp-plus{color:#a3bbaa}
+#ambar-salary-mobile .salary-history .py-muted-row,#ambar-salary-mobile .salary-history .py-muted-row .py-history-bottom b{color:#8f8499}
+#ambar-salary-mobile .salary-history .py-muted-row strong{text-decoration:line-through}
+#ambar-salary-mobile .salary-history .py-muted-row>svg.lucide{color:#7d7288}
+#ambar-salary-mobile .salary-history .py-empty-line{padding:0 14px 16px;font-size:12px;line-height:18px;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-phone .salary-history button.pyr-more{display:block;width:calc(100% - 28px);min-height:46px;margin:2px 14px 14px;padding:12px;border:1px solid #423449;border-radius:12px;background:#251c2d;color:var(--salary-text);font-size:13px;font-weight:500;line-height:20px;text-align:center}
+#ambar-salary-mobile .salary-history .sk-line{display:block}
+#ambar-salary-mobile .salary-history .pyp-sk-ic{width:16px;height:16px;border-radius:5px;margin-top:2px}
+#ambar-salary-mobile .salary-history .pyp-sk-2{width:34%;margin-top:9px}
+#ambar-salary-mobile .salary-history .lf{padding:18px 12px}
+#ambar-salary-mobile .salary-phone button.salary-link{display:grid;grid-template-columns:18px minmax(0,1fr) auto 12px;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 14px;text-align:left;font-size:13px;line-height:20px;font-weight:400;color:var(--salary-text)}
+#ambar-salary-mobile .salary-phone button.salary-link+button.salary-link{border-top:1px solid #2e2537}
+#ambar-salary-mobile .salary-phone button.salary-link>svg.lucide{width:18px;height:18px;color:#a89bb6;pointer-events:none}
+#ambar-salary-mobile .salary-phone button.salary-link>svg.lucide:last-child{grid-column:4;width:12px;height:12px}
+#ambar-salary-mobile .salary-phone button.salary-link>small{grid-column:3;font-size:12px;line-height:18px;color:var(--salary-muted);white-space:nowrap}
 /* ── «РП−» в новом виде (владелец, 2 дек 2026, пакет ChatGPT AMBAR-RP) ──────
    Все страницы раздела (главная, группы, оплаты, зарплаты, люди, статья,
    история, перевод, история переводов) — в #ambar-rp-design внутри середины
@@ -4842,26 +4871,6 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 /* Карточка человека: под суммой к выплате — начислено и удержано той же сеткой, в две колонки. */
 #ambar-payroll .pyr-person-metrics{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px;padding-top:12px;border-top:1px solid #403547}
 #ambar-payroll .pyr-person-metrics dd{font-size:19px;line-height:26px}
-/* Карточка человека (6 дек 2026): под суммой к выплате — из чего она сложилась, строками;
-   строка открывает свою подстраницу, ноль притушен. Ниже — история денег по месяцам. */
-#ambar-payroll .pyp-break{margin-top:12px;border-top:1px solid #403547}
-#ambar-payroll .pyp-line{display:grid;grid-template-columns:minmax(0,1fr) auto 14px;align-items:center;gap:10px;width:100%;min-height:46px;padding:8px 0;border-bottom:1px solid #352c3d;color:var(--py-text)}
-#ambar-payroll .pyp-line:last-child{border-bottom:0;padding-bottom:2px}
-#ambar-payroll .pyp-t{display:flex;flex-direction:column;min-width:0;font-size:13px;line-height:19px}
-#ambar-payroll .pyp-t small{font-size:11px;line-height:16px;color:var(--py-muted);overflow-wrap:anywhere}
-#ambar-payroll .pyp-v{font:500 17px/24px "Space Grotesk",sans-serif;letter-spacing:-.02em;white-space:nowrap;font-variant-numeric:tabular-nums}
-#ambar-payroll .pyp-plus{color:var(--py-green)!important}
-#ambar-payroll .pyp-zero :is(.pyp-t,.pyp-v){color:var(--py-muted)}
-#ambar-payroll .pyp-line>svg{width:14px;height:14px;color:var(--py-muted)}
-#ambar-payroll .pyp-mon{padding:12px 14px 2px;font-size:11px;line-height:16px;font-weight:600;color:var(--py-gold);letter-spacing:.02em}
-#ambar-payroll .pyp-mon+.pyp-row{padding-top:10px}
-#ambar-payroll .pyp-hist .py-history-row>svg{color:var(--py-gold)}
-#ambar-payroll .pyp-hist .py-muted-row>svg{color:#7d7288}
-#ambar-payroll .pyp-hist .py-history-bottom>span{color:var(--py-muted)}
-#ambar-payroll .pyp-sk-ic{width:17px;height:17px;border-radius:5px;margin-top:2px}
-#ambar-payroll .pyp-hist .sk-line{display:block}
-#ambar-payroll .pyp-sk-2{width:34%;margin-top:9px}
-#ambar-payroll .pyp-hist .lf{padding:18px 12px}
 /* Архив уехавших: вход внизу ведомости со счётом перед стрелкой; строки архива — как люди ведомости,
    справа кнопка «Вернулся»; строка на ответе сервера притушена. */
 #ambar-payroll .pyr-arch-n{font-size:12px;line-height:18px;color:var(--py-muted);font-variant-numeric:tabular-nums}
@@ -31238,86 +31247,55 @@ async function pyrReturnSend(name, day){
 }
 
 // ── Экран человека ────────────────────────────────────────────────────────
-// Карточка зонами (владелец, 27 ноя 2026, пакет AMBAR-PAYROLL): «К выплате»
-// — месяц и сумма, под ней начислено и удержано; «Оклад» — строка-ссылка, тап
-// по сумме открывает оклад; список действий — Аванс · Удержания и премии ·
-// Выплаты · Итог · Заметка, каждое своей подстраницей с прежним блоком
-// целиком (поля, даты, режимы, формы, подтверждения); внизу «В архив
-// уехавших». FB.personSub — какая подстраница открыта; стрелка назад с неё —
-// в карточку, из карточки — туда, откуда пришли.
-const PYR_SUB_T = {salary: 'Оклад', advance: 'Аванс', items: 'Удержания и премии', pays: 'Выплаты', total: 'Итог', note: 'Заметка'};
+// Нажатие на строку ведомости открывает сразу «Оклад» (страница пакета 7 дек
+// 2026, pysOpen), под ним — общая история денег человека, ниже — строки прежних
+// разделов. Владелец, 7 дек 2026, со снимками карточки «К выплате» с разбивкой
+// (Оклад · Премии · Штрафы и удержания · Аванс · Выплачено) и страницы «Оклад»:
+// «пусть вот это будет а ниже история просто штрафов премий удержаний всего
+// вместе / в плане вообще убирай вот эту вкладку и вместо нее вот это / а ниже
+// история». Карточки с разбивкой (6 дек 2026, pyrPersonHtml) больше нет.
+// Прежние разделы — Аванс · Удержания и премии · Выплаты · Заметка — остались
+// подстраницами с прежним блоком целиком (поля, даты, режимы, формы,
+// подтверждения): на них выдают аванс, платят частями и снимают записанное —
+// другого входа к этому нет; вход — строки под историей (pysLinksHtml).
+// FB.personSub — какая подстраница открыта; стрелка назад с неё — на страницу
+// человека, на прежнее место (PYS.top); со страницы — туда, откуда пришли.
+const PYR_SUB_T = {advance: 'Аванс', items: 'Удержания и премии', pays: 'Выплаты', total: 'Итог', note: 'Заметка'};
 async function accFinPerson(){
   // Заголовок — по имени человека, а не по ключу ведомости: у оператора с
   // тёзкой-водителем ключ уточнён, а зовут его по-прежнему.
   const _p0 = (fbCur(fbBook(FB.month) || {}) || {}).people;
   const _t = (_p0 || []).find(x => x.name === FB.person);
-  const sub = PYR_SUB_T[FB.personSub] ? FB.personSub : null, who = (_t && _t.title) || FB.person || 'Зарплата';
-  // «Оклад» — страница пакета 7 дек 2026 в своей оболочке (pysOpen); остальные подстраницы — прежние
-  if(sub === 'salary') return pysOpen(who);
+  if(!PYR_SUB_T[FB.personSub]) FB.personSub = null;
+  const sub = FB.personSub, who = (_t && _t.title) || FB.person || 'Зарплата';
+  if(!sub) return pysOpen(who);
   if(PYS.off.length) pysLeave();
-  const cardBack = !sub && PYS.cardBack; PYS.cardBack = false;
-  pyrOpen(sub ? 'employee-sub' : 'employee', sub ? PYR_SUB_T[sub] : who, sub ? who : '');
-  ACC_BACK = sub ? () => { FB.personSub = null; accOpen('finperson'); } : pyrPersonBack;
+  pyrOpen('employee-sub', PYR_SUB_T[sub], who);
+  ACC_BACK = () => { FB.personSub = null; PYS.back = true; accOpen('finperson'); };
   const m = FB.month, gone = () => FB.month !== m || ACC_VIEW !== 'finperson' || !document.getElementById('ambar-payroll');
   const b = await pyrBook(m, gone, 'accFinPerson()', () => pyrPut(pyrState('Загрузка…', 'loader-circle')));
   if(!b) return;
   const p = (fbCur(b).people || []).find(x => x.name === FB.person);
-  if(p && p.title && p.title !== p.name) _setText(sub ? 'accSub' : 'accTitle', p.title);
+  if(p && p.title && p.title !== p.name) _setText('accSub', p.title);
   const main = pyrBody(); if(!main) return;
   if(!p){ pyrPut(pyrState('В этом месяце его нет в списке')); return; }
   // та же страница того же месяца, и человек печатает в поле — числа на место, поле не трогаем
   const page = main.querySelector('.py-page[data-month]');
-  if(page && page.dataset.month === b.month && page.dataset.sub === (sub || '') && main.contains(document.activeElement)
+  if(page && page.dataset.month === b.month && page.dataset.sub === sub && main.contains(document.activeElement)
      && document.activeElement.tagName === 'INPUT'){ fbPaint(); return; }
-  // та же карточка того же человека (книга обновилась фоном) — прокрутку не сбрасываем
-  const same = !sub && page && page.dataset.month === b.month && page.dataset.sub === '' && page.dataset.name === p.name;
-  const top = same ? main.scrollTop : cardBack ? PYS.cardTop : 0;      // назад из «Оклада» — карточка на прежнем месте
-  pyrPut(sub ? pyrPersonSubHtml(p, b, sub) : pyrPersonHtml(p, b));
-  if(top) main.scrollTop = top;
-  if(!sub) pyrHistEnsure(p, b);
+  pyrPut(pyrPersonSubHtml(p, b, sub));
 }
+// Подстраница со страницы человека: место страницы запоминаем — «назад» вернёт на него.
 function pyrPersonSub(sub){
-  if(sub === 'salary'){ const main = pyrBody(); PYS.cardTop = main ? main.scrollTop : 0; }
+  const main = document.querySelector('#ambar-salary-mobile .salary-main');
+  if(main) PYS.top = main.scrollTop;
   FB.personSub = sub; accOpen('finperson');
-}
-function pyrPersonHtml(p, b){
-  const sym = p.cur === 'USD' ? '$' : 'AED';
-  const wk = p.work || [], lastW = wk[wk.length - 1], away = !!(lastW && lastW.to && lastW.to <= _dayIsoFor(0));
-  // Из чего сложилась сумма к выплате (владелец, 6 дек 2026, снимок карточки
-  // «Аванс / Удержания и премии / Выплаты / Итог»: «это все очень сложно …
-  // чтобы нажимая на человека там было именно отображение общей информации /
-  // из чего сложилась его текущая зарплата»): строки складываются в число
-  // сверху; строка открывает свою подстраницу — там правят и выдают.
-  const оклад = p.rate === null ? 'не задан'
-    : p.unit === 'day' ? `${fbFmt(p.rate)} ${sym} в день · ${p.days} дн`
-    : [`${fbFmt(p.rate)} ${sym} в месяц`, p.cur === 'USD' && fbCur(b).usd ? `курс ${fbFmtN(fbCur(b).usd, 1)}` : '', fbWorkLbl(p, true)].filter(Boolean).join(' · ');
-  const line = (sub, t, small, v, sign) => `<button type="button" class="pyp-line${v ? '' : ' pyp-zero'}" data-route-key="employee-${sub}" onclick="pyrPersonSub('${sub}')">
-      <span class="pyp-t">${t}${small ? `<small>${escS(small)}</small>` : ''}</span>
-      <b class="pyp-v${v && sign === '+' ? ' pyp-plus' : ''}">${v ? (sign || '') + fbFmt(v) : '0'}</b>${luc('chevron-right')}</button>`;
-  return `<div class="py-page" data-month="${b.month}" data-sub="" data-name="${escS(p.name)}">
-    <section class="py-summary py-person-payable" aria-label="К выплате">
-      <div class="py-summary-header"><h2>К выплате</h2><span class="py-unit">AED</span></div>
-      <div class="py-read-row"><span>${escS(fbMonthT(b.month))}</span><strong data-f="p.left" data-fc="neg"${p.left < 0 ? ' class="dn"' : ''}>${fbFmtN(p.left)}</strong></div>
-      <div class="pyp-break">
-        ${line('salary', 'Оклад', оклад, p.accrued, '')}
-        ${line('items', 'Премии', '', p.plus, '+')}
-        ${line('items', 'Штрафы и удержания', '', p.minus_other || 0, '−')}
-        ${line('advance', 'Аванс', '', p.advance || 0, '−')}
-        ${line('pays', 'Выплачено', '', p.paid, '−')}
-      </div>
-    </section>
-    ${pyrHistZone(p.name, b.month)}
-    <section class="py-list-zone py-person-actions" aria-label="Заметка и архив">
-      <button type="button" class="py-inline-link" data-route-key="employee-note" onclick="pyrPersonSub('note')">${luc('sticky-note')}<span>Заметка</span>${luc('chevron-right')}</button>
-      ${away
-        ? `<button type="button" class="py-inline-link" data-action="archive" onclick="pyrArchiveGo()">${luc('archive')}<span>В архиве уехавших</span><small class="pyr-arch-n">уехал ${escS(fbWorkDay(lastW.to))}</small>${luc('chevron-right')}</button>`
-        : `<button type="button" class="py-inline-link" data-action="archive" data-n="${escS(p.name)}" onclick="pyrArchiveAsk(this.dataset.n)">${luc('archive')}<span>В архив уехавших</span>${luc('chevron-right')}</button>`}
-    </section>
-  </div>`;
 }
 // ── История денег человека ────────────────────────────────────────────────
 // Владелец, 6 дек 2026: «должна быть общая история его премий штрафов всех
-// удержаний и тд». Одна лента за все месяцы, свежие сверху, по месяцам:
+// удержаний и тд»; 7 дек 2026 — она стоит прямо под «Окладом» («а ниже история
+// просто штрафов премий удержаний всего вместе»), в его карточке-зоне
+// (.salary-history). Одна лента за все месяцы, свежие сверху, по месяцам:
 // премии (и за стаж), штрафы, удержания (и по списаниям), авансы, долги,
 // выплаты зарплаты; отменённое — притушено и зачёркнуто. Ручка pay/history;
 // книга поменялась (FB.applied вырос: записали штраф, выплату, аванс) —
@@ -31346,26 +31324,25 @@ async function pyrHistLoad(name, month){
     } finally { delete _pyrHistBusy[key]; }
   })();
 }
-async function pyrHistEnsure(p, b){
-  const name = p.name, m = b.month;
-  await pyrHistLoad(name, m);
-  if(ACC_VIEW !== 'finperson' || FB.person !== name || FB.personSub || FB.month !== m) return;
-  const box = document.getElementById('pyPersonHist');
-  if(box) box.outerHTML = pyrHistZone(name, m);
+// Лента на странице человека, под «Окладом». Перерисовываем, только когда сменились человек, месяц
+// или сама лента: на каждое обновление книги она под пальцем не дёргается. load — дочитать, если
+// ленты ещё нет или книга с тех пор поменялась; ответ перерисует, второго чтения сам не начнёт.
+function pysHist(load){
+  const box = document.getElementById('pyPersonHist'); if(!box) return;
+  const name = FB.person, m = FB.month || fbMonthNow(), key = name + '|' + m, h = PYR_HIST[key] || null;
+  if(box.dataset.key !== key || PYS.hist !== h){ box.outerHTML = pyrHistZone(name, m); PYS.hist = h; }
+  if(load && (!h || (h.rows && h.seq !== FB.applied)))
+    pyrHistLoad(name, m).then(() => { if(ACC_VIEW === 'finperson' && !FB.personSub) pysHist(false); });
 }
 function pyrHistRetry(){
-  const b = fbBook(FB.month); if(!b) return;
   delete PYR_HIST[FB.person + '|' + FB.month];
-  const box = document.getElementById('pyPersonHist'); if(box) box.outerHTML = pyrHistZone(FB.person, FB.month);
-  const p = (fbCur(b).people || []).find(x => x.name === FB.person);
-  if(p) pyrHistEnsure(p, b);
+  pysHist(true);
 }
 function pyrHistZone(name, month){
-  const h = PYR_HIST[name + '|' + month];
+  const key = name + '|' + month, h = PYR_HIST[key];
   const body = !h ? pyrHistSkel() : !h.rows ? `<div data-existing-component="load-fail">${loadFail('pyrHistRetry()')}</div>`
     : !h.rows.length ? '<p class="py-empty-line">Премий, штрафов и выплат ещё не было</p>' : pyrHistRows(h.rows, month);
-  return `<section class="py-list-zone pyp-hist" id="pyPersonHist" aria-label="История"${h ? '' : ' aria-busy="true"'}>
-    <div class="py-group-title"><h2>${luc('history')}История</h2></div>${body}</section>`;
+  return `<section class="salary-card salary-history" id="pyPersonHist" data-key="${escS(key)}" aria-label="История"${h ? '' : ' aria-busy="true"'}><h2>История</h2>${body}</section>`;
 }
 function pyrHistSkel(){
   return [62, 48, 56].map(w => `<div class="py-history-row pyp-row"><span class="sk pyp-sk-ic"></span><div><span class="sk sk-line" style="width:${w}%"></span><span class="sk sk-line pyp-sk-2"></span></div></div>`).join('');
@@ -31453,8 +31430,12 @@ function pyrPersonSubHtml(p, b, sub){
 }
 // ── «Оклад» выбранного человека ───────────────────────────────────────────
 // Владелец, 7 дек 2026, пакет ChatGPT «AMBAR · Зарплатная ведомость + Оклад»:
-// дочерняя страница карточки человека (ведомость → строка → карточка → «Оклад»)
-// в #ambar-salary-mobile внутри середины раздела (#accOv.pys); шапка раздела и
+// в пакете — дочерняя страница карточки человека (ведомость → строка → карточка
+// → «Оклад»); вечером того же дня владелец карточку убрал («вообще убирай вот
+// эту вкладку и вместо нее вот это / а ниже история»): страница открывается
+// сразу по нажатию на строку ведомости, под окладом — общая история денег
+// (pysHist) и строки прежних разделов (pysLinksHtml). Стоит в
+// #ambar-salary-mobile внутри середины раздела (#accOv.pys); шапка раздела и
 // таббар — прежние. Оклад правится одной строкой: сумма (поле с карандашом,
 // выделяется целиком по первому нажатию), валюта (AED / $) и период (в месяц /
 // в день) — меню приложения; «Вышел на работу» и «Уезжает» — нижняя панель с
@@ -31473,7 +31454,7 @@ function pyrPersonSubHtml(p, b, sub){
 // PYS.key — человек и месяц на экране: сменились — черновики закрыты (контроллеры
 // сверяют ключ сами), замок записи снят; PYS.seq — поздний ответ записи чужой
 // экран не трогает; PYS.off — снять слушатели контроллеров на уходе со страницы.
-const PYS = {key: '', off: [], ro: null, busy: false, pend: '', seq: 0, cardTop: 0, cardBack: false, menuTap: 0};
+const PYS = {key: '', off: [], ro: null, busy: false, pend: '', seq: 0, top: 0, back: false, hist: null, menuTap: 0};
 const PYS_FIELD = {amount: 'rate', days: 'days', currency: 'cur', period: 'unit', bonus: 'bonus', start: 'work', leave: 'work'};
 const PYS_HTML = `<div id="ambar-salary-mobile">
   <div class="salary-stage">
@@ -31551,6 +31532,8 @@ const PYS_HTML = `<div id="ambar-salary-mobile">
         </section>
         <section class="salary-fields salary-stays" data-stays hidden aria-label="Приезды"></section>
         <p class="salary-note" data-salary-note hidden>Начисление уточняется</p>
+        <section class="salary-card salary-history" id="pyPersonHist" aria-label="История" aria-busy="true"></section>
+        <nav class="salary-card salary-links" data-person-links aria-label="Разделы человека"></nav>
         </main>
 <div class="sd-layer" hidden>
   <button type="button" class="sd-backdrop" data-date-action="cancel" aria-label="Закрыть выбор даты"></button>
@@ -32304,7 +32287,7 @@ function pysMount(){
   return root;
 }
 // Меню валюты и периода контроллер пакета закрывает нажатием мимо — раньше, чем стрелка «назад» в
-// шапке получит свой click: без отметки она увела бы в карточку тем же касанием. Запоминаем, что
+// шапке получит свой click: без отметки она увела бы в ведомость тем же касанием. Запоминаем, что
 // палец лёг на стрелку при открытом меню (окно — раньше слушателя пакета на документе): такой шаг
 // только закрывает меню (pysBack).
 function pysMenuTap(e){
@@ -32324,9 +32307,8 @@ function pysFail(){
   pysLeave();
   const mid = document.getElementById('accMid'); if(mid) mid.innerHTML = loadFail('accFinPerson()');
 }
-// Назад — в карточку того же человека, на прежнее место (PYS.cardTop запомнил pyrPersonSub).
-function pysToCard(){ FB.personSub = null; PYS.cardBack = true; accOpen('finperson'); }
-// Вход (accFinPerson при FB.personSub === 'salary') и каждое обновление книги. Нет книги — страница
+// Вход (accFinPerson без подстраницы) и каждое обновление книги. Назад — туда, откуда пришли: в
+// ведомость на прежнее место списка (pyrPersonBack). Нет книги — страница
 // стоит с прочерком и запертыми полями (экран не схлопывается); не пришла — картинка «Не удалось
 // загрузить»; человека в этом месяце нет — прежняя строка состояния в оболочке зарплат, с полосой
 // месяца (вернуться в месяц, где он есть).
@@ -32334,8 +32316,9 @@ async function pysOpen(who){
   FB.loanPage = false; FB.movePage = false; FB.depPage = false; FB.rpPage = false; FB.rpOut = false;
   const m = FB.month = FB.month || fbMonthNow();
   _setText('accTitle', 'Оклад'); _setText('accSub', who);
-  ACC_BACK = pysToCard;
-  const gone = () => FB.month !== m || ACC_VIEW !== 'finperson' || FB.personSub !== 'salary';
+  ACC_BACK = pyrPersonBack;
+  const back = PYS.back; PYS.back = false;             // вернулись с подстраницы — страница встанет на прежнее место
+  const gone = () => FB.month !== m || ACC_VIEW !== 'finperson' || !!FB.personSub;
   if(!fbBook(m)){
     pysMount(); pysPaint(null, null);
     try{ await fbLoad(m); }catch(e){ if(!gone()) pysFail(); return; }
@@ -32347,7 +32330,8 @@ async function pysOpen(who){
   const p = (fbCur(b).people || []).find(x => x.name === FB.person);
   if(!p){ pysLeave(); pyrOpen('employee-sub', 'Оклад', who); pyrPut(pyrState('В этом месяце его нет в списке')); return; }
   if(p.title && p.title !== p.name) _setText('accSub', p.title);
-  pysMount(); pysPaint(b, p);
+  const root = pysMount(); pysPaint(b, p);
+  if(back){ const main = root.querySelector('.salary-main'); if(main) main.scrollTop = PYS.top; }
 }
 // Книга → страница. Поля ставит renderSalary пакета (поле под пальцем и поле, чья запись в пути, не
 // трогает); «К выплате» — сумма месяца из книги, пока запись в пути — прочерк. Следом живые строки,
@@ -32382,7 +32366,22 @@ function pysPaint(b, p){
   const stays = q('[data-stays]');
   stays.hidden = work.length < 2;
   stays.innerHTML = work.length < 2 ? '' : pysStaysHtml(work, m, today);
+  // строки прежних разделов: заперты, пока книги нет; уехавшему — «В архиве уехавших» с днём отъезда
+  const away = last && last.to && last.to <= today ? last.to : '', nav = q('[data-person-links]'), sig = (p ? '1' : '0') + '|' + away;
+  if(nav.dataset.sig !== sig){ nav.dataset.sig = sig; nav.innerHTML = pysLinksHtml(!!p, away); }
+  pysHist(!!p);
   pysFit(); pysAmountFit();
+}
+// Строки прежних разделов человека под историей: на них выдают аванс, платят частями, снимают
+// записанное и пишут заметку — другого входа к этому нет. Последняя — как была внизу карточки:
+// «В архив уехавших» (день отъезда прежним календарём) или, уехавшему, «В архиве уехавших».
+function pysLinksHtml(on, gone){
+  const row = (attr, ic, t, small) => `<button type="button" class="salary-link" ${attr}${on ? '' : ' disabled'}>${luc(ic)}<span>${t}</span>${
+    small ? `<small>${escS(small)}</small>` : ''}${luc('chevron-right')}</button>`;
+  return row('data-person-sub="advance"', 'banknote', 'Аванс') + row('data-person-sub="items"', 'circle-minus', 'Удержания и премии')
+    + row('data-person-sub="pays"', 'wallet', 'Выплаты') + row('data-person-sub="note"', 'sticky-note', 'Заметка')
+    + (gone ? row('data-person-archive="go"', 'archive', 'В архиве уехавших', 'уехал ' + fbWorkDay(gone))
+            : row('data-person-archive="ask"', 'archive', 'В архив уехавших'));
 }
 // Число в поле: разряды через пробел, как у fbFmt, и до двух цифр после запятой (fbInFmt дробное
 // пишет слитно — «35050,5»).
@@ -32419,14 +32418,13 @@ function pysStaysHtml(work, m, today){
 }
 // Ступень «короткий телефон». В макете — запрос контейнера по высоте телефона вместе с его шапкой
 // (82) и навигацией (81): 700 и ниже. Здесь шапка и таббар — оболочки, поэтому меряем отведённую
-// середину с той же поправкой; и когда живых строк больше, чем в макете, и страница не влезает, —
-// тоже плотнее, лишь бы не прокручивать. С клавиатурой (html.kb) середина сжата — не меряем, иначе
+// середину с той же поправкой. Под окладом теперь история — страница прокручивается всегда, и «не
+// влезает» ступень больше не включает. С клавиатурой (html.kb) середина сжата — не меряем, иначе
 // страница прыгала бы между ступенями при каждом фокусе.
 function pysFit(){
   const phone = document.querySelector('#ambar-salary-mobile .salary-phone'), main = phone && phone.querySelector('.salary-main');
   if(!main || main.clientHeight <= 0 || document.documentElement.classList.contains('kb')) return;
-  phone.classList.remove('is-short');
-  if(phone.clientHeight + 165 <= 700 || main.scrollHeight > main.clientHeight + 1) phone.classList.add('is-short');
+  phone.classList.toggle('is-short', phone.clientHeight + 165 <= 700);
 }
 // Уход фокуса с поля. Окно премии глушит focusout у себя (его черновик — не поле записи), а сторож
 // клавиатуры (vendor/ambar-kb.js) ждёт его на документе — передаём сами, иначе класс kb и спрятанный
@@ -32497,8 +32495,13 @@ async function pysSave(name, url, body){
   pysRepaint();
   if(res && res.book) fbPaint();                       // карточка «Финансы» под разделом — по свежей книге
 }
-// Стрелки месяца — общий месяц финансовых экранов (pyrMonth); «Вернулся» — прежний календарь нового приезда.
+// Строки прежних разделов — их подстраницы; стрелки месяца — общий месяц финансовых экранов
+// (pyrMonth); «Вернулся» — прежний календарь нового приезда.
 function pysClick(e){
+  const ln = e.target.closest('[data-person-sub]');
+  if(ln){ if(!ln.disabled) pyrPersonSub(ln.dataset.personSub); return; }
+  const ar = e.target.closest('[data-person-archive]');
+  if(ar){ if(!ar.disabled){ if(ar.dataset.personArchive === 'go') pyrArchiveGo(); else pyrArchiveAsk(FB.person); } return; }
   const st = e.target.closest('[data-month-step]');
   if(st){ if(!st.disabled) pyrMonth(+st.dataset.monthStep); return; }
   const bk = e.target.closest('[data-back-open]');

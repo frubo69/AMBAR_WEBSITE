@@ -39,7 +39,7 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script src="api.js"></script>
 <script src="/vendor/ambar-torch.js?v=1"></script>
 <script src="/vendor/ambar-call.js?v=76"></script>
-<script src="/vendor/ambar-kb.js?v=2"></script>
+<script src="/vendor/ambar-kb.js?v=3"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <script src="book.js?v=1" defer></script>
 <link rel="stylesheet" href="/vendor/leaflet.css">
@@ -3922,14 +3922,16 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
 #ambar-payroll .py-list-zone{border:1px solid #3a3042;border-radius:14px;background:#18131f;overflow:hidden}
 #ambar-payroll .py-list-zone>.py-group-title{padding:10px 14px;background:#241d2c;border-bottom:1px solid #403447}
 #ambar-payroll .py-list-zone>.py-group-title h2{min-width:0;font-size:13px;line-height:20px}
-#ambar-payroll .py-list-zone>.py-person,#ambar-payroll .py-list-zone>.py-bonus-row{padding:12px 14px}
+#ambar-payroll .py-list-zone>.py-person,#ambar-payroll [data-group-rows]>.py-person,#ambar-payroll .py-list-zone>.py-bonus-row{padding:12px 14px}
 #ambar-payroll .py-list-zone>.py-pending-row,#ambar-payroll .py-list-zone>.py-history-row{padding:14px}
 #ambar-payroll .py-list-zone>.py-history-row:last-child,#ambar-payroll .py-list-zone>.py-pending-row:last-child{border-bottom:0}
 #ambar-payroll .py-list-zone>.py-empty-line{padding:14px}
 #ambar-payroll .py-list-zone>.py-inline-link{padding:0 14px}
 #ambar-payroll .py-add-zone{padding:0 14px;border:1px solid #3a3042;border-radius:12px;background:#18131f}
-#ambar-payroll .py-person{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;width:100%;align-items:center;padding:14px 0;min-height:70px;border-bottom:1px solid #2d2635}
+#ambar-payroll .py-person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;width:100%;align-items:center;padding:14px 0;min-height:70px;border-bottom:1px solid #2d2635}
 #ambar-payroll .py-person:last-child{border-bottom:0}
+#ambar-payroll .py-person.pyr-arch{grid-template-columns:28px minmax(0,1fr) auto}
+#ambar-payroll .py-person-link{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:9px;min-width:0;padding:9px 10px;background:var(--py-raised);border-radius:11px}
 #ambar-payroll .py-avatar{width:28px;height:30px;display:grid;place-items:center;background:#241e2c;border-radius:7px;font-size:10px;line-height:14px;color:#b8a8c6}
 #ambar-payroll .py-person-name{display:flex;flex-direction:column;gap:4px;min-width:0}
 #ambar-payroll .py-person-name>strong{font-size:12px;line-height:18px;font-weight:600;overflow-wrap:anywhere}
@@ -3937,6 +3939,12 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
 #ambar-payroll .py-person-amount{display:flex;align-items:flex-end;flex-direction:column;gap:3px;min-width:0;padding-left:2px}
 #ambar-payroll .py-person-amount>strong{font:500 18px/23px "Space Grotesk",sans-serif;letter-spacing:-.03em;white-space:nowrap}
 #ambar-payroll .py-person-amount>small{font-size:11px;line-height:15px;color:var(--py-muted)}
+#ambar-payroll .py-person-link .py-avatar{background:#302638;color:var(--py-gold)}
+#ambar-payroll .py-person-link .py-person-name>strong{display:flex;align-items:center;gap:5px;color:var(--py-gold)}
+#ambar-payroll .py-person-name>strong>span{min-width:0;overflow-wrap:anywhere}
+#ambar-payroll .py-person-link .py-person-name>strong>svg{width:13px;height:13px;flex:none}
+#ambar-payroll .py-person:active .py-person-link{background:#3a2f42}
+@media(hover:hover){#ambar-payroll .py-person:hover .py-person-link{background:#312738}}
 #ambar-payroll .py-app .py-positive{color:var(--py-green)}
 #ambar-payroll .py-app .py-negative{color:var(--py-red)}
 #ambar-payroll .py-arithmetic .py-metric dd.py-negative{color:var(--py-red)}
@@ -4040,7 +4048,7 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
 #ambar-payroll .py-app[data-density="tight"] .py-entry-value{font-size:26px;line-height:30px}
 #ambar-payroll .py-app[data-density="tight"] .py-entry .py-entry-arrow{bottom:18px}
 #ambar-payroll .py-app[data-density="compact"] .py-nav{padding-top:8px;padding-bottom:9px}
-@container payroll (max-width:350px){#ambar-payroll .py-header{padding-left:11px;padding-right:11px;gap:8px}#ambar-payroll .py-month{margin-left:12px;margin-right:12px}#ambar-payroll .py-content{padding-left:12px;padding-right:12px}#ambar-payroll .py-entry{padding-left:15px;padding-right:15px}#ambar-payroll .py-entry-heading{gap:9px}#ambar-payroll .py-entry-body{padding-left:27px}#ambar-payroll .py-entry-heading strong{font-size:13px}#ambar-payroll .py-entry-value{font-size:29px;line-height:35px}#ambar-payroll .py-metric dd{font-size:20px;line-height:28px}#ambar-payroll .py-metrics{gap:14px}#ambar-payroll .py-arithmetic .py-metric:nth-child(n+2)::before{left:-12px;font-size:11px}#ambar-payroll .py-person{gap:8px;grid-template-columns:24px minmax(0,1fr) auto}#ambar-payroll .py-avatar{width:24px;height:28px}#ambar-payroll .py-person-amount>strong{font-size:17px}#ambar-payroll .py-person-name>strong{font-size:11px}#ambar-payroll .py-person-name>small{font-size:11px}#ambar-payroll .py-bonus-person small{font-size:11px;line-height:16px}}
+@container payroll (max-width:350px){#ambar-payroll .py-header{padding-left:11px;padding-right:11px;gap:8px}#ambar-payroll .py-month{margin-left:12px;margin-right:12px}#ambar-payroll .py-content{padding-left:12px;padding-right:12px}#ambar-payroll .py-entry{padding-left:15px;padding-right:15px}#ambar-payroll .py-entry-heading{gap:9px}#ambar-payroll .py-entry-body{padding-left:27px}#ambar-payroll .py-entry-heading strong{font-size:13px}#ambar-payroll .py-entry-value{font-size:29px;line-height:35px}#ambar-payroll .py-metric dd{font-size:20px;line-height:28px}#ambar-payroll .py-metrics{gap:14px}#ambar-payroll .py-arithmetic .py-metric:nth-child(n+2)::before{left:-12px;font-size:11px}#ambar-payroll .py-person{gap:8px;grid-template-columns:minmax(0,1fr) auto}#ambar-payroll .py-person-link{grid-template-columns:24px minmax(0,1fr);gap:7px;padding:8px}#ambar-payroll .py-person.pyr-arch{grid-template-columns:24px minmax(0,1fr) auto}#ambar-payroll .py-avatar{width:24px;height:28px}#ambar-payroll .py-person-amount>strong{font-size:17px}#ambar-payroll .py-person-name>strong{font-size:11px}#ambar-payroll .py-person-name>small{font-size:11px}#ambar-payroll .py-bonus-person small{font-size:11px;line-height:16px}}
 /* Load AFTER payroll-visual.css. The existing app owns its header and tab bar.
    Supply an actual allocated height; safe-bottom is 0 if already reserved. */
 #ambar-payroll{width:100%;height:var(--py-available-height,100%);min-height:0}
@@ -4062,7 +4070,7 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
    are styled. Existing native forms keep their own classes and handlers. */
 #ambar-payroll .py-existing-content{padding:14px}
 #ambar-payroll .py-state-error{color:var(--py-red)}
-#ambar-payroll .py-inline-status{font-size:11px;line-height:17px;color:var(--py-muted);padding:8px 0}
+#ambar-payroll .py-inline-status{font-size:12px;line-height:18px;color:var(--py-muted);margin-block:8px}
 #ambar-payroll .py-inline-status[role="alert"]{color:var(--py-red)}
 /* Оболочка раздела (#accOv.pyr): шапка оболочки остаётся (заголовок и стрелка назад), пакетные
    шапка и навигация спрятаны (data-shell="existing"), рейка и подвал не нужны; середина без отступов
@@ -4076,8 +4084,190 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
 html.kb #accOv.pyr #ambar-payroll[data-shell="existing"] .py-content{padding-bottom:50vh}
 /* Гнездо перерисовки списка людей (fbPaint) — не узел раскладки: группы встают в колонку страницы с её зазором. */
 #ambar-payroll #fbList-people{display:contents}
+/* Ведомость по пакету 7 дек 2026: цифры в подписях, названии месяца и счётчиках групп — как в
+   макете, пропорциональные; табличные (общее правило приложения на html) остаются там, где их
+   задаёт сам макет, — в суммах. */
+#ambar-payroll .py-app[data-page="payroll"]{font-variant-numeric:normal}
 /* Числа на месте (fbPaint): минус — класс dn, как везде в книге; неизвестно — тускло. */
 #ambar-payroll :is(.py-metric dd,.py-read-row strong,.py-entry-value span).dn{color:var(--py-red)}
+/* ── «Оклад» выбранного человека (владелец, 7 дек 2026, пакет ChatGPT «AMBAR · Зарплатная ведомость
+   + Оклад») ── дочерняя страница карточки в #ambar-salary-mobile внутри середины раздела (#accOv.pys):
+   шапка раздела и таббар — прежние, страница и её панели (меню валюты и периода, барабаны дат, окно
+   премии) кончаются над таббаром. Ниже — salary.css пакета как есть (правила демонстрационных шапки и
+   навигации остались, но таких узлов нет); одна правка: ступень «короткий телефон» в макете — запрос
+   контейнера по высоте телефона вместе с шапкой и навигацией, здесь её ставит pysFit() классом
+   is-short на .salary-phone (как rpoFit у «РП−»). */
+#ambar-salary-mobile{display:block;width:100%;min-width:0;font-family:Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+#ambar-salary-mobile *{box-sizing:border-box}
+#ambar-salary-mobile [hidden]{display:none!important}
+#ambar-salary-mobile .salary-stage{display:flex;width:100%;min-width:0;justify-content:center}
+#ambar-salary-mobile .salary-phone{--salary-width:390px;--salary-height:844px;--salary-bg:#0b0910;--salary-surface:#19131f;--salary-raised:#261f2e;--salary-line:#3b3043;--salary-text:#eeeaeb;--salary-muted:#b0a5bc;--salary-gold:#e2c386;width:var(--salary-width);max-width:100%;min-width:0;height:var(--salary-height);display:flex;flex-direction:column;position:relative;isolation:isolate;border:1px solid var(--salary-line);border-radius:24px;background:var(--salary-bg);color:var(--salary-text);color-scheme:dark;container:salary-mobile / size}
+#ambar-salary-mobile :where(h1,h2,p){margin:0}
+#ambar-salary-mobile button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+#ambar-salary-mobile :where(input,select){font-family:inherit;color:inherit}
+#ambar-salary-mobile :where(button,input,select):focus-visible{outline:2px solid var(--salary-gold);outline-offset:2px}
+#ambar-salary-mobile .salary-phone svg.lucide{width:20px;height:20px;flex:none;stroke-width:1.7}
+#ambar-salary-mobile .salary-header{display:flex;align-items:center;gap:12px;padding:18px 16px 16px;border-bottom:1px solid #28222f;flex:none}
+#ambar-salary-mobile .salary-back{display:grid;place-items:center;width:44px;height:44px;border:1px solid #382f42;border-radius:13px;background:#1a1422;color:#c5b9d1}
+#ambar-salary-mobile .salary-header h1{font-size:20px;line-height:26px;font-weight:600;letter-spacing:-.03em}
+#ambar-salary-mobile .salary-header p{margin-top:3px;font-size:13px;line-height:18px;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-main{display:flex;flex-direction:column;gap:16px;flex:1;min-height:0;min-width:0;padding:16px;overflow:auto;scrollbar-width:thin}
+#ambar-salary-mobile .salary-month{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;flex:none;min-height:48px;border:1px solid var(--salary-line);border-radius:13px;background:var(--salary-surface)}
+#ambar-salary-mobile .salary-month button{display:grid;place-items:center;height:46px;color:var(--salary-gold)}
+#ambar-salary-mobile .salary-month button:disabled{color:#665b73}
+#ambar-salary-mobile .salary-month>span{text-align:center;font-size:15px;line-height:22px;font-weight:500;white-space:nowrap}
+#ambar-salary-mobile .salary-fields{min-width:0;flex:none;border:1px solid var(--salary-line);border-radius:18px;background:var(--salary-surface)}
+#ambar-salary-mobile .salary-fields h2{padding:16px 14px 0;font-size:14px;line-height:20px;font-weight:500;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-controls{--salary-control-height:52px;--salary-picker-inset:12px;display:grid;grid-template-columns:minmax(0,1fr) 80px 104px;align-items:center;gap:0;min-width:0;margin:10px 14px 18px;padding:0;border:1px solid var(--salary-line);border-radius:12px;background:#100c16}
+#ambar-salary-mobile .salary-amount{display:grid;grid-template-columns:minmax(0,1fr) 12px;gap:8px;align-items:center;min-width:0;height:var(--salary-control-height);padding:0 12px;border:0;border-radius:11px 0 0 11px;background:transparent}
+#ambar-salary-mobile .salary-amount input{display:block;min-width:0;width:100%;height:44px;border:0;border-radius:4px;padding:0;background:transparent;color:var(--salary-gold);font-size:22px;font-weight:600;line-height:28px;letter-spacing:-.025em;font-variant-numeric:tabular-nums;text-align:left}
+#ambar-salary-mobile .salary-amount>svg.lucide{width:12px;height:12px;min-width:0;color:#c8ad7b;pointer-events:none}
+#ambar-salary-mobile .salary-controls:focus-within{border-color:#8c7654}
+#ambar-salary-mobile .salary-picker{display:grid;grid-template-columns:minmax(0,1fr) 12px var(--salary-picker-inset);align-items:center;min-width:0;height:var(--salary-control-height);margin:0;padding:0;background:linear-gradient(var(--salary-line),var(--salary-line)) left center / 1px 22px no-repeat}
+#ambar-salary-mobile .salary-select{appearance:none;-webkit-appearance:none;display:block;grid-column:1 / -1;grid-row:1;min-width:0;width:100%;height:var(--salary-control-height);margin:0;border:0;border-radius:0;padding:0 calc(var(--salary-picker-inset) + 20px) 0 var(--salary-picker-inset);background:transparent;color:var(--salary-text);font-size:14px;font-weight:400;line-height:20px}
+#ambar-salary-mobile .salary-picker>svg.lucide{grid-column:2;grid-row:1;width:12px;height:12px;min-width:0;margin:0;color:var(--salary-muted);pointer-events:none}
+#ambar-salary-mobile .salary-select option{background:var(--salary-raised);color:var(--salary-text)}
+#ambar-salary-mobile .salary-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;min-height:65px;padding:10px 14px;border-top:1px solid #2e2537}
+#ambar-salary-mobile .salary-row>label:first-child{min-width:0;font-size:13px;line-height:20px;font-weight:400}
+#ambar-salary-mobile .salary-date{position:relative;display:flex;align-items:center;justify-content:center;gap:7px;min-width:0;max-width:54%;min-height:44px;padding:0 10px;border:1px solid #3c3145;border-radius:10px;background:#231b2b;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-date>span{font-size:12px;line-height:18px;white-space:nowrap}
+#ambar-salary-mobile .salary-date>svg.lucide{width:15px;height:15px;pointer-events:none}
+#ambar-salary-mobile .salary-date>input{position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;border:0;font-size:16px}
+#ambar-salary-mobile .salary-date:focus-within{outline:2px solid var(--salary-gold);outline-offset:2px}
+#ambar-salary-mobile .salary-accrued{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;min-height:72px;padding:12px 14px;border-block:1px solid #4d3e35;background:#29212b}
+#ambar-salary-mobile .salary-accrued>span{font-size:14px;line-height:20px;font-weight:500}
+#ambar-salary-mobile .salary-accrued strong{font-size:26px;line-height:32px;font-weight:600;letter-spacing:-.035em;color:var(--salary-gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+#ambar-salary-mobile .salary-accrued small{font-size:11px;line-height:16px;font-weight:400;letter-spacing:0;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-bonus-row{border-top:0}
+#ambar-salary-mobile .salary-bonus{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:7px;width:120px;max-width:48%;min-width:0;height:44px;padding:0 10px;border:1px solid #3c3145;border-radius:10px;background:#0d0a11}
+#ambar-salary-mobile .salary-bonus input,#ambar-salary-mobile .salary-small-input{width:100%;min-width:0;height:40px;padding:0;border:0;background:transparent;text-align:right;font-size:16px;line-height:24px;font-variant-numeric:tabular-nums}
+#ambar-salary-mobile .salary-bonus>span{color:var(--salary-muted);font-size:11px;line-height:16px}
+#ambar-salary-mobile .salary-small-input{width:120px;border:1px solid #3c3145;border-radius:10px;padding:0 10px;height:44px;background:#0d0a11}
+#ambar-salary-mobile .salary-note{color:var(--salary-muted);font-size:12px;line-height:18px;padding:0 2px}
+#ambar-salary-mobile .salary-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;gap:3px;flex:none;min-width:0;padding:14px 10px 22px;border-top:1px solid #28222f;border-radius:0 0 24px 24px;background:#08070b}
+#ambar-salary-mobile .salary-nav>span{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;min-width:0;min-height:44px;font-size:9px;line-height:13px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:#a79cb5}
+#ambar-salary-mobile .salary-nav>span[aria-current]{color:var(--salary-gold)}
+#ambar-salary-mobile .salary-nav>span.salary-check{height:40px;min-height:40px;align-self:center;border:1px solid #914653;border-radius:12px;background:#16121f;color:#df747c;font-size:10px;letter-spacing:.14em}
+#ambar-salary-mobile .salary-employee h2{font-size:20px;line-height:28px;font-weight:600}
+#ambar-salary-mobile .salary-employee p{font-size:13px;line-height:20px;color:var(--salary-muted);margin-top:5px}
+#ambar-salary-mobile .salary-reopen{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-width:0;margin-top:20px;padding:16px;border:1px solid var(--salary-line);border-radius:14px;background:var(--salary-surface);font-size:14px}
+#ambar-salary-mobile .salary-reopen>span:last-child{display:flex;align-items:center;gap:8px;color:var(--salary-gold)}
+@container salary-mobile (max-width:375px){#ambar-salary-mobile .salary-controls{--salary-picker-inset:10px;grid-template-columns:minmax(0,1fr) 72px 100px}#ambar-salary-mobile .salary-amount{padding-left:8px;padding-right:10px;gap:5px}#ambar-salary-mobile .salary-amount input{font-size:18px}}
+@container salary-mobile (max-width:350px){#ambar-salary-mobile .salary-main{padding:12px;gap:12px}#ambar-salary-mobile .salary-controls{margin-inline:10px}#ambar-salary-mobile .salary-row{padding-inline:10px;gap:8px}#ambar-salary-mobile .salary-date{padding-inline:8px;gap:5px}#ambar-salary-mobile .salary-accrued{padding-inline:10px}#ambar-salary-mobile .salary-accrued strong{font-size:23px}}
+#ambar-salary-mobile .salary-phone.is-short .salary-header{padding-block:6px}#ambar-salary-mobile .salary-phone.is-short .salary-main{padding:10px 12px;gap:8px}#ambar-salary-mobile .salary-phone.is-short .salary-month{min-height:44px}#ambar-salary-mobile .salary-phone.is-short .salary-month button{height:42px}#ambar-salary-mobile .salary-phone.is-short .salary-fields h2{padding-top:8px}#ambar-salary-mobile .salary-phone.is-short .salary-controls{--salary-control-height:44px;margin-block:8px 12px}#ambar-salary-mobile .salary-phone.is-short .salary-amount input{height:44px}#ambar-salary-mobile .salary-phone.is-short .salary-row{min-height:46px;padding-block:0}#ambar-salary-mobile .salary-phone.is-short .salary-accrued{min-height:54px;padding-block:8px}#ambar-salary-mobile .salary-phone.is-short .salary-nav{padding-block:6px}
+#ambar-salary-mobile .salary-phone .salary-row.salary-date-row{display:grid;grid-template-columns:minmax(0,1fr) 156px;gap:12px}
+#ambar-salary-mobile .salary-phone .salary-date-title{min-width:0;font-size:13px;line-height:20px;font-weight:400}
+#ambar-salary-mobile .salary-phone button.salary-date{display:grid;grid-template-columns:16px minmax(0,1fr) 12px;align-items:center;gap:8px;width:100%;max-width:none;min-height:44px;margin:0;padding:0 10px;border:1px solid #3c3145;border-radius:11px;background:#231b2b;text-align:left;color:#c5bbce}
+#ambar-salary-mobile .salary-phone button.salary-date>span{min-width:0;font-size:12px;line-height:18px;white-space:nowrap}
+#ambar-salary-mobile .salary-phone button.salary-date>svg.lucide{width:16px;height:16px;color:#a89bb6;pointer-events:none}
+#ambar-salary-mobile .salary-phone button.salary-date>svg.lucide:last-child{width:12px;height:12px;color:#9c8da9}
+#ambar-salary-mobile .salary-phone button.salary-date[aria-expanded="true"]{border-color:#9c8052;background:#2c2230}
+#ambar-salary-mobile .salary-phone .sd-layer{position:absolute;inset:0 0 var(--sd-nav-height,82px);z-index:40;display:flex;align-items:flex-end;isolation:isolate;border-radius:24px 24px 0 0;overflow:hidden}
+#ambar-salary-mobile .salary-phone button.sd-backdrop{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:inherit;margin:0;padding:0;background:#08060d99}
+#ambar-salary-mobile .salary-phone .sd-sheet{position:relative;width:100%;min-width:0;max-height:100%;overflow:auto;overscroll-behavior:contain;padding:10px 20px 16px;border:1px solid #403445;border-bottom:0;border-radius:24px 24px 0 0;background:#19131f;color:#eeeaeb;box-shadow:0 -12px 40px #00000024}
+#ambar-salary-mobile .salary-phone .sd-handle{width:32px;height:3px;margin:0 auto 8px;border-radius:10px;background:#675a72}
+#ambar-salary-mobile .salary-phone .sd-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#ambar-salary-mobile .salary-phone .sd-header h2{margin:0;font-size:17px;font-weight:600;line-height:24px;letter-spacing:-.02em}
+#ambar-salary-mobile .salary-phone button.sd-close{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:#b0a5bc}
+#ambar-salary-mobile .salary-phone button.sd-close>svg.lucide{width:18px;height:18px}
+#ambar-salary-mobile .salary-phone .sd-column-labels,#ambar-salary-mobile .salary-phone .sd-wheel-group{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr) minmax(0,1fr);gap:8px}
+#ambar-salary-mobile .salary-phone .sd-column-labels{margin-bottom:6px;color:#a99db5;font-size:11px;line-height:16px;text-align:center}
+#ambar-salary-mobile .salary-phone .sd-wheel-slot{position:relative;min-width:0;isolation:isolate}
+#ambar-salary-mobile .salary-phone .sd-wheel-slot::before{content:"";position:absolute;inset:44px 0 auto;height:44px;border:1px solid #7d654343;border-radius:10px;background:#e2c3860c;pointer-events:none}
+#ambar-salary-mobile .salary-phone .sd-wheel{position:relative;height:132px;min-width:0;overflow-y:auto;overflow-x:hidden;padding:44px 0;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-y;mask-image:linear-gradient(transparent,#000 22%,#000 78%,transparent)}
+#ambar-salary-mobile .salary-phone .sd-wheel::-webkit-scrollbar{display:none}
+#ambar-salary-mobile .salary-phone button.sd-option{display:block;width:100%;height:44px;min-height:44px;margin:0;padding:0 4px;scroll-snap-align:center;border:0;border-radius:10px;background:transparent;color:#a597af;text-align:center;font-size:17px;font-weight:400;line-height:44px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#ambar-salary-mobile .salary-phone button.sd-option[aria-pressed="true"]{color:#e2c386;font-weight:600}
+#ambar-salary-mobile .salary-phone .sd-preview{margin:12px 0 0;text-align:center;color:#b0a5bc;font-size:12px;line-height:18px;min-height:18px}
+#ambar-salary-mobile .salary-phone .sd-error{margin:10px 0 0;font-size:12px;line-height:18px;color:#e5a5ae}
+#ambar-salary-mobile .salary-phone .sd-actions{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px;margin-top:16px}
+#ambar-salary-mobile .salary-phone button.sd-clear,#ambar-salary-mobile .salary-phone button.sd-done{min-width:0;min-height:46px;margin:0;padding:10px 12px;border:0;border-radius:12px;text-align:center;font-size:13px;font-weight:500;line-height:20px}
+#ambar-salary-mobile .salary-phone button.sd-clear{background:#251d2d;color:#c5b9cf}
+#ambar-salary-mobile .salary-phone button.sd-done{background:#e2c386;color:#211a11;font-weight:600}
+@container salary-mobile (max-width:350px){#ambar-salary-mobile .salary-phone .salary-row.salary-date-row{grid-template-columns:minmax(0,1fr) 146px;gap:8px}#ambar-salary-mobile .salary-phone button.salary-date{gap:6px;padding-inline:10px}#ambar-salary-mobile .salary-phone .sd-sheet{padding-inline:16px}#ambar-salary-mobile .salary-phone .sd-actions{grid-template-columns:minmax(0,1fr) 96px;gap:8px}}
+#ambar-salary-mobile .salary-phone .salary-option-cell{min-width:0;height:var(--salary-control-height);background:linear-gradient(var(--salary-line),var(--salary-line)) left center / 1px 22px no-repeat}
+#ambar-salary-mobile .salary-phone .salary-controls .salary-option-trigger{display:grid;grid-template-columns:minmax(0,1fr) 12px;align-items:center;gap:8px;min-width:0;width:100%;height:var(--salary-control-height);margin:0;padding:0 var(--salary-picker-inset);border:0;border-radius:0;background:transparent;color:var(--salary-text);font-family:inherit;font-size:14px;font-weight:400;line-height:20px;text-align:left}
+#ambar-salary-mobile .salary-phone .salary-option-trigger>span{display:block;min-width:0;white-space:nowrap}
+#ambar-salary-mobile .salary-phone .salary-controls .salary-option-trigger>svg.lucide{width:12px;height:12px;min-width:0;margin:0;color:var(--salary-muted);pointer-events:none;transition:transform .15s ease}
+#ambar-salary-mobile .salary-phone .salary-controls .salary-option-trigger[aria-expanded="true"]>svg.lucide{transform:rotate(180deg);color:var(--salary-gold)}
+#ambar-salary-mobile .salary-phone .salary-controls select.salary-select[hidden]{display:none!important}
+#ambar-salary-mobile .salary-phone .salary-option-menu{position:absolute;z-index:25;min-width:0;margin:0;padding:6px;border:1px solid #44384e;border-radius:14px;background:#231b2b;color:#eeeaeb;box-shadow:0 12px 28px #00000040;font-family:inherit}
+#ambar-salary-mobile .salary-phone .salary-option-menu[hidden]{display:none!important}
+#ambar-salary-mobile .salary-phone .salary-option-menu .salary-option-choice{display:grid;grid-template-columns:minmax(0,1fr) 16px;align-items:center;gap:12px;min-height:44px;width:100%;margin:0;padding:10px 12px;border:0;border-radius:9px;background:transparent;color:#d9d1e1;font-family:inherit;font-size:14px;font-weight:400;line-height:22px;text-align:left;white-space:nowrap}
+#ambar-salary-mobile .salary-phone .salary-option-menu .salary-option-choice[aria-checked="true"]{background:#352c36;color:#e2c386;font-weight:500}
+#ambar-salary-mobile .salary-phone .salary-option-menu .salary-option-choice>svg.lucide{width:16px;height:16px;min-width:0;pointer-events:none;color:currentColor}
+#ambar-salary-mobile .salary-phone .salary-option-menu .salary-option-choice[aria-checked="false"]>svg.lucide{visibility:hidden}
+#ambar-salary-mobile .salary-phone .salary-option-menu .salary-option-choice:focus-visible{outline:2px solid #e2c386;outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){#ambar-salary-mobile .salary-phone .salary-controls .salary-option-trigger>svg.lucide{transition:none}}
+#ambar-salary-mobile .salary-phone .salary-fields .salary-row.salary-bonus-row{display:block;min-height:0;padding:12px 14px}
+#ambar-salary-mobile .salary-phone button.salary-bonus-action{display:grid;grid-template-columns:18px minmax(0,1fr) auto 12px;align-items:center;gap:10px;width:100%;min-height:48px;padding:12px;border:1px solid #423449;border-radius:12px;background:#251c2d;color:#e2c386;text-align:left;font-size:13px;font-weight:500;line-height:20px}
+#ambar-salary-mobile .salary-phone button.salary-bonus-action>svg.lucide{width:18px;height:18px;pointer-events:none}
+#ambar-salary-mobile .salary-phone button.salary-bonus-action>svg.lucide:last-child{grid-column:4;width:12px;height:12px;color:#a89bb6}
+#ambar-salary-mobile .salary-phone .salary-bonus-total{font-size:12px;color:#eeeaeb;font-variant-numeric:tabular-nums;white-space:nowrap}
+#ambar-salary-mobile .salary-phone .sb-layer{position:absolute;inset:0 0 82px;z-index:45;display:flex;align-items:flex-end;isolation:isolate;border-radius:24px 24px 0 0;overflow:hidden}
+#ambar-salary-mobile .salary-phone button.sb-backdrop{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:inherit;background:#08060d99}
+#ambar-salary-mobile .salary-phone .sb-sheet{position:relative;width:100%;min-width:0;max-height:100%;overflow:auto;overscroll-behavior:contain;padding:10px 20px 20px;border:1px solid #403445;border-bottom:0;border-radius:24px 24px 0 0;background:#19131f;color:#eeeaeb;box-shadow:0 -12px 40px #00000024}
+#ambar-salary-mobile .salary-phone .sb-handle{width:32px;height:3px;margin:0 auto 8px;border-radius:10px;background:#675a72}
+#ambar-salary-mobile .salary-phone .sb-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#ambar-salary-mobile .salary-phone .sb-header h2{margin:0;font-size:17px;font-weight:600;line-height:24px;letter-spacing:-.02em}
+#ambar-salary-mobile .salary-phone button.sb-close{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:#b0a5bc}
+#ambar-salary-mobile .salary-phone button.sb-close>svg.lucide{width:18px;height:18px}
+#ambar-salary-mobile .salary-phone .sb-context{margin:2px 0 22px;color:#b0a5bc;font-size:12px;line-height:18px}
+#ambar-salary-mobile .salary-phone .sb-amount-label{display:block;margin-bottom:8px;color:#c5bbce;font-size:13px;line-height:20px}
+#ambar-salary-mobile .salary-phone .sb-amount{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:16px;min-height:60px;padding:0 16px;border:1px solid #544159;border-radius:12px;background:#100c16}
+#ambar-salary-mobile .salary-phone .sb-amount>input{display:block;width:100%;min-width:0;height:56px;margin:0;padding:0;border:0;border-radius:6px;background:transparent;color:#e2c386;font-family:inherit;font-size:24px;font-weight:600;line-height:32px;font-variant-numeric:tabular-nums}
+#ambar-salary-mobile .salary-phone .sb-amount>input::placeholder{color:#8e7f9b;opacity:1}
+#ambar-salary-mobile .salary-phone .sb-amount>span{color:#b0a5bc;font-size:13px;line-height:20px}
+#ambar-salary-mobile .salary-phone .sb-error{margin:10px 0 0;color:#e5a5ae;font-size:12px;line-height:18px}
+#ambar-salary-mobile .salary-phone .sb-footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;margin-top:22px}
+#ambar-salary-mobile .salary-phone button.sb-cancel,#ambar-salary-mobile .salary-phone button.sb-submit{min-height:46px;margin:0;padding:12px;border:0;border-radius:12px;font-family:inherit;font-size:13px;font-weight:500;line-height:20px;text-align:center}
+#ambar-salary-mobile .salary-phone button.sb-cancel{background:#251d2d;color:#c5b9cf}
+#ambar-salary-mobile .salary-phone button.sb-submit{background:#e2c386;color:#211a11;font-weight:600}
+@container salary-mobile (max-width:350px){#ambar-salary-mobile .salary-phone .salary-fields .salary-row.salary-bonus-row{padding:10px}#ambar-salary-mobile .salary-phone button.salary-bonus-action{gap:8px;padding:10px}#ambar-salary-mobile .salary-phone .sb-sheet{padding-inline:16px}}
+#ambar-salary-mobile .salary-phone .salary-fields .salary-accrued.salary-payout{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:8px 14px;min-height:0}
+#ambar-salary-mobile .salary-phone .salary-payout-line{display:flex;align-items:center;min-height:44px;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;min-width:0}
+#ambar-salary-mobile .salary-phone .salary-payout-heading{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+#ambar-salary-mobile .salary-phone .salary-payout-heading>span{flex:none;color:#eeeaeb;font-size:13px;font-weight:500;line-height:20px;white-space:nowrap}
+#ambar-salary-mobile .salary-phone .salary-payout-number{margin-left:auto;max-width:100%}
+#ambar-salary-mobile .salary-phone .salary-payout-status{margin:0 0 4px;color:#b0a5bc;font-size:12px;line-height:18px}
+@container salary-mobile (max-width:350px){#ambar-salary-mobile .salary-phone .salary-fields .salary-accrued.salary-payout{padding-inline:10px}}
+/* integration.css пакета: рамки демонстрационного телефона нет, страница занимает выделенную середину. */
+#ambar-salary-mobile{width:100%;height:100%;min-width:0;min-height:0}
+#ambar-salary-mobile .salary-stage{width:100%;height:100%;min-width:0;min-height:0;padding:0;align-items:stretch}
+#ambar-salary-mobile .salary-phone{width:100%;max-width:none;height:100%;min-height:0;border:0;border-radius:0}
+#ambar-salary-mobile .salary-main{min-height:0;min-width:0;overscroll-behavior:contain}
+#ambar-salary-mobile .salary-payout-number.is-negative{color:#dea5ad}
+#ambar-salary-mobile .salary-payout-number{white-space:normal;overflow-wrap:anywhere}
+#ambar-salary-mobile .salary-phone button:disabled{opacity:.55}
+#ambar-salary-mobile button:not(:disabled){cursor:pointer}
+/* Оболочка (#accOv.pys): рейка и подвал не нужны, середина без отступов и без своей прокрутки —
+   прокручивается .salary-main; отступ под таббар — у середины, ровно в его высоту. Наследуемое — как на
+   отдельной странице макета (16 px, обычный интерлиньяж, цифры без общей табуляции). Панели — без
+   скруглений рамки телефона. */
+#accOv.pys #accRail,#accOv.pys .stk-foot{display:none}
+#accOv.pys.show #accMid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
+#accOv.pys.bar-on #accMid{padding-bottom:var(--tbh,80px)}
+#accOv.pys #ambar-salary-mobile{flex:1 1 auto;min-height:0;font-size:16px;line-height:normal;font-variant-numeric:normal}
+#accOv.pys .stk-ttl-s:empty{display:none}
+#ambar-salary-mobile .salary-phone :is(.sd-layer,.sb-layer){border-radius:0}
+/* Клавиатура (vendor/ambar-kb.js): таббар прячется (общее правило html.kb), снизу воздух — поле докручивается в центр. */
+html.kb #accOv.pys #accMid{padding-bottom:0}
+html.kb #accOv.pys .salary-main{padding-bottom:50vh}
+/* Окно премии — над клавиатурой и там, где она ложится поверх страницы, а не сжимает её (тогда сторож
+   пишет её высоту в --kb и ставит kb-up; в телеграме на айфоне вебвью сжимается сам, --kb = 0). */
+html.kb-up #ambar-salary-mobile .salary-phone .sb-layer{bottom:var(--kb,0px) !important}
+/* Живые строки прежней формы в языке страницы: курс — число обменника (не поле), «На работе» за
+   неполный месяц, «Приезды» отдельной карточкой под окладом. */
+#ambar-salary-mobile .salary-rate-value{display:inline-flex;align-items:baseline;gap:6px;flex:none;white-space:nowrap}
+#ambar-salary-mobile .salary-rate-value>b{font-size:16px;line-height:24px;font-weight:400;font-variant-numeric:tabular-nums}
+#ambar-salary-mobile .salary-rate-value>small{font-size:11px;line-height:16px;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-work-value{flex:none;font-size:13px;line-height:20px;color:var(--salary-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+#ambar-salary-mobile .salary-work-value>b{font-weight:500;color:var(--salary-text)}
+#ambar-salary-mobile .salary-stays>h2{padding-bottom:12px}
+#ambar-salary-mobile .salary-stay{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:baseline;gap:10px;padding:11px 14px;border-top:1px solid #2e2537;font-size:12px;line-height:18px;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-stay>b{font-weight:500;color:var(--salary-text)}
+#ambar-salary-mobile .salary-stay.is-current>b{color:var(--salary-gold)}
+#ambar-salary-mobile .salary-stay>i{font-style:normal;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* ── «РП−» в новом виде (владелец, 2 дек 2026, пакет ChatGPT AMBAR-RP) ──────
    Все страницы раздела (главная, группы, оплаты, зарплаты, люди, статья,
    история, перевод, история переводов) — в #ambar-rp-design внутри середины
@@ -4642,8 +4832,8 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-payroll .py-input-unit input:disabled{opacity:.5}
 /* «Показать ещё» внутри зоны истории. */
 #ambar-payroll .py-list-zone>.pyr-more{margin:12px 14px 14px}
-/* Форма «Добавить человека» — под строкой-ссылкой, в её же зоне. */
-#ambar-payroll .py-add-zone>.py-form{border-top:1px solid #2d2635}
+/* Форма «Добавить человека» — под строкой-ссылкой, в её же зоне; черты между ними с 7 дек 2026
+   нет — в макете пакета «Зарплатная ведомость + Оклад» её нет. */
 /* Штраф на решении, пока ответ не пришёл. */
 #ambar-payroll .py-pending-row[aria-busy="true"]{opacity:.6}
 /* Кружок «Загрузка…» крутится. */
@@ -25699,8 +25889,9 @@ function fhRatesTile(){
 // широкие кнопки на всю высоту, «Зарплатная ведомость», «Премии за стаж»,
 // «Штрафы / авансы / долги», карточка человека зонами и её подстраницы.
 // Данные, расчёты, ручки, подтверждения и переходы — прежние (fbSave,
-// fbPersonAdd, fbPersonOpen, tenPay, fbPendDo, fbPenEdit, fbPaySeg,
-// fbWorkRows, fbAdvGo, fbItemForm, fbPayOut, pyrArchiveAsk). Оболочка строится
+// fbPersonAdd, fbPersonOpen, tenPay, fbPendDo, fbPenEdit, fbAdvGo,
+// fbItemForm, fbPayOut, pyrArchiveAsk; «Оклад» с 7 дек 2026 — своя страница,
+// pysOpen). Оболочка строится
 // на вход; та же страница того же месяца при обновлении книги не
 // пересобирается — числа ложатся на место (fbPaint), списки перерисовываются,
 // поле под пальцем не трогаем.
@@ -30649,10 +30840,21 @@ function fbAnalysis(b){
 // ── Экран «Зарплаты» ──────────────────────────────────────────────────────
 async function accFinPay(){
   if(FB.payFrom === 'finpayroll') ACC_BACK = () => accOpen('finpayroll');
+  const pos = FB.payBack ? FB.payPos : null; FB.payBack = false;
   pyrOpen('payroll', 'Зарплатная ведомость', '');
   const m = FB.month, gone = () => FB.month !== m || ACC_VIEW !== 'finpay' || !document.getElementById('ambar-payroll');
   const b = await pyrBook(m, gone, 'accFinPay()', () => pyrPut(pyrPayHtml(null, m)));
-  if(b) pyrPayRender(b);
+  if(b){ pyrPayRender(b); if(pos) pyrPayPos(pos, b.month); }
+}
+// Назад из карточки человека — ведомость на прежнем месте (владелец, 7 дек 2026,
+// пакет «Зарплатная ведомость + Оклад»: назад — ровно на шаг, с тем же месяцем и
+// позицией списка): строка человека встаёт туда же, где её нажали; его в этом
+// месяце нет — прежняя прокрутка того же месяца. Место запоминает fbPersonOpen.
+function pyrPayPos(pos, month){
+  const main = pyrBody(); if(!main) return;
+  const row = [...main.querySelectorAll('.py-person[data-n]')].find(x => x.dataset.n === pos.name);
+  if(row) main.scrollTop = Math.max(0, main.scrollTop + row.getBoundingClientRect().top - main.getBoundingClientRect().top - pos.off);
+  else if(pos.month === month) main.scrollTop = pos.top;
 }
 // Та же страница того же месяца уже стоит — числа на место (fbPaint), список
 // людей перерисуется там же; форма «Добавить человека» с набранным остаётся.
@@ -30667,6 +30869,9 @@ function pyrPayRender(b){
 // менять и бери его с обменника, просто отображай там, но не давай
 // изменить»; до того — поле usd месяца через fbSave), люди по ролям,
 // «Добавить человека» с формой под строкой. Без книги — прочерки, «Загрузка…».
+// С 7 дек 2026 (пакет «Зарплатная ведомость + Оклад») форма — как в пакете:
+// подпись и поле имени соседями, строка ошибки над кнопкой (fbPersonAdd пишет
+// её сюда, а не всплывающей), кнопка заперта, пока запись в пути.
 function pyrPayHtml(b, m){
   const pay = b ? fbCur(b) : null, t = pay ? (pay.totals || {}) : {}, auto = !!(pay && pay.usd_auto);
   const dd = (key, v, neg) => `<dd data-f="${key}"${neg ? ' data-fc="neg"' : ''}${neg && v < 0 ? ' class="dn"' : ''}>${fbFmtN(v)}</dd>`;
@@ -30687,9 +30892,10 @@ function pyrPayHtml(b, m){
     <section class="py-add-zone" id="pyAddZone">
       <button type="button" class="py-inline-link" data-action="toggle-add" aria-expanded="false" aria-controls="fbAdd-person" onclick="fbAddToggle('person')">${luc('plus')}<span>Добавить человека</span>${luc('chevron-down')}</button>
       <div class="py-form" id="fbAdd-person" hidden>
-        <label>Имя<input class="py-field" id="fbAmt-person" autocomplete="off" maxlength="40" onkeydown="if(event.key==='Enter'){fbPersonAdd()}"></label>
+        <label for="fbAmt-person">Имя</label><input class="py-field" id="fbAmt-person" autocomplete="off" maxlength="40" oninput="fbAddErr('')" onkeydown="if(event.key==='Enter'){fbPersonAdd()}">
         <div class="py-options" id="fbRole" aria-label="Роль">${fbRoleChips(true)}</div>
-        <button type="button" class="py-primary" onclick="fbPersonAdd()">Добавить</button>
+        <p class="py-inline-status" data-add-error role="alert" hidden></p>
+        <button type="button" class="py-primary" data-action="add-person" onclick="fbPersonAdd()">Добавить</button>
       </div>
     </section>
     <section class="py-add-zone pyr-arch-zone">
@@ -30698,15 +30904,17 @@ function pyrPayHtml(b, m){
   </div>`;
 }
 // Люди по ролям — зонами пакета; гнездо #fbList-people перерисовывает fbPaint.
+// Строки группы — в своём гнезде [data-group-rows] (пакет 7 дек 2026); месяц
+// без людей — «В этом месяце сотрудников нет», форма добавления остаётся.
 function fbPeopleHtml(b){
   const pay = fbCur(b);
   let out = fbDupesHtml(pay.dupes);
   out += (pay.roles || []).map(r => {
     const rows = (pay.people || []).filter(p => p.role === r.id);
     if(!rows.length) return '';
-    return `<section class="py-list-zone"><div class="py-group-title"><h2>${escS(r.t)}</h2><span>${rows.length}</span></div>${rows.map(fbPersonRow).join('')}</section>`;
+    return `<section class="py-list-zone" data-group="${escS(r.id)}"><div class="py-group-title"><h2>${escS(r.t)}</h2><span data-group-count>${rows.length}</span></div><div data-group-rows>${rows.map(fbPersonRow).join('')}</div></section>`;
   }).join('');
-  return out;
+  return out || pyrState('В этом месяце сотрудников нет');
 }
 // Одно имя на двоих. В ведомости человек — это его имя: под именем лежат и
 // оклад, и штрафы, и авансы. Поэтому второй человек с тем же именем в неё не
@@ -30731,6 +30939,10 @@ function fbRoleChips(py){
 }
 // Строка человека: инициалы, имя, под ним оклад и дни, справа сумма — к
 // выплате или, когда всё выплачено, выплаченное зелёным; минус красным.
+// С 7 дек 2026 (пакет «Зарплатная ведомость + Оклад») имя с инициалами и
+// описанием — на спокойной приподнятой плашке .py-person-link с маленькой
+// стрелкой у имени; кнопка — вся строка, как и была; инициалы — первые две
+// буквы имени как есть (в пакете без перевода в заглавные).
 function fbPersonRow(p){
   const sym = p.cur === 'USD' ? '$' : 'AED';
   // Дни: у оклада в месяц — сколько был на работе («с 15.09 · 16 из 30 дн»),
@@ -30741,10 +30953,10 @@ function fbPersonRow(p){
        p.minus ? `удержано ${fbFmt(p.minus)}` : '', p.plus ? `премия ${fbFmt(p.plus)}` : ''].filter(Boolean).join(' · ');
   const paid = p.left === 0 && p.paid;
   const cls = p.left < 0 ? ' class="py-negative"' : paid ? ' class="py-positive"' : '';
-  return `<button type="button" class="py-person" data-action="open-person" data-n="${escS(p.name)}" onclick="fbPersonOpen(this.dataset.n)">
-    <span class="py-avatar">${escS(fbIni(p.title || p.name))}</span>
-    <span class="py-person-name"><strong>${escS(p.title || p.name)}</strong><small>${sub}</small></span>
-    <span class="py-person-amount"><strong${cls}>${fbFmt(paid ? p.paid : p.left)}</strong><small>${paid ? 'выплачено' : 'к выплате'}</small></span></button>`;
+  const who = p.title || p.name;
+  return `<button type="button" class="py-person" data-action="open-person" data-employee-id="${escS(p.name)}" data-n="${escS(p.name)}" aria-label="${escS(who)} — открыть информацию о сотруднике" onclick="fbPersonOpen(this.dataset.n)">
+    <span class="py-person-link"><span class="py-avatar" aria-hidden="true">${escS([...String(who).trim()].slice(0, 2).join(''))}</span><span class="py-person-name"><strong><span data-person-name>${escS(who)}</span>${luc('chevron-right')}</strong><small data-person-description>${sub}</small></span></span>
+    <span class="py-person-amount"><strong data-person-amount${cls}>${fbFmt(paid ? p.paid : p.left)}</strong><small data-person-status>${paid ? 'выплачено' : 'к выплате'}</small></span></button>`;
 }
 FB.role = 'other';
 function fbRolePick(r){
@@ -30752,9 +30964,20 @@ function fbRolePick(r){
   const box = document.getElementById('fbRole'); if(box) box.innerHTML = fbRoleChips(box.classList.contains('py-options'));
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
+// Ошибка формы «Добавить человека»: в ведомости — строкой над кнопкой (пакет
+// 7 дек 2026), в бюджете, где такой строки нет, — всплывающей, как было.
+function fbAddErr(text){
+  const el = document.querySelector('#fbAdd-person [data-add-error]');
+  if(el){ el.textContent = text || ''; el.hidden = !text; }
+  else if(text) _toast(text);
+}
 async function fbPersonAdd(){
+  if(FB.addBusy) return;                       // Enter и кнопка разом — одна запись
   const name = fbTxt('fbAmt-person');
-  if(!name){ _toast('Как зовут'); return; }
+  if(!name){ fbAddErr('Как зовут'); return; }
+  const btn = document.querySelector('#fbAdd-person [data-action="add-person"]');
+  FB.addBusy = true; if(btn) btn.disabled = true;
+  fbAddErr('');
   try{
     const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/person',
       {method: 'POST', body: {name, role: FB.role, month: FB.month, as: _meName()}});
@@ -30766,12 +30989,28 @@ async function fbPersonAdd(){
     // в бюджете новый человек сразу ждёт оклад: открываем ему строку правки
     if(document.getElementById('fbList-bud')){ FB.edit = {kind: 'rate', id: name}; fbBudRepaint(); }
     else fbBudRepaint();
-  }catch(e){ _toast('Не удалось добавить'); }
+  }catch(e){ fbAddErr('Не удалось добавить'); }
+  finally{
+    FB.addBusy = false;
+    const b2 = document.querySelector('#fbAdd-person [data-action="add-person"]'); if(b2) b2.disabled = false;
+  }
 }
 function fbPersonOpen(name, from){
+  // из ведомости: запомнить, где стояла строка, — стрелка назад вернёт список на то же место
+  if(!from){
+    const main = ACC_VIEW === 'finpay' ? pyrBody() : null, row = main && [...main.querySelectorAll('.py-person[data-n]')].find(x => x.dataset.n === name);
+    FB.payPos = main ? {month: FB.month, name, top: main.scrollTop,
+                        off: row ? row.getBoundingClientRect().top - main.getBoundingClientRect().top : 0} : null;
+  }
   FB.person = name; FB.personFrom = from || 'finpay'; FB.personSub = null; FB.histLim = 0;
   accOpen('finperson');
-  ACC_BACK = () => accOpen(FB.personFrom);
+  ACC_BACK = pyrPersonBack;
+}
+// Назад из карточки — туда, откуда пришли; в ведомость — на прежнее место списка.
+function pyrPersonBack(){
+  const to = FB.personFrom || 'finpay';
+  FB.payBack = to === 'finpay' && !!FB.payPos;
+  accOpen(to);
 }
 
 // ── Вышел на работу / уехал ─────────────────────────────────────────────
@@ -30825,28 +31064,14 @@ function fbWorkIdx(work, m){
   if(i < 0) work.forEach((w, k) => { if(w.to && w.to < first) i = k; });
   return i < 0 ? 0 : i;
 }
-// День со сдвигом: «уезжает 24-го» значит, что последний рабочий — 23-е.
-function fbDayShift(day, n){
-  const d = new Date(String(day) + 'T12:00:00');
-  if(isNaN(d)) return day;
-  d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-const FB_WK_CAL = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"
-  stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>`;
-function fbWorkRows(p, m){
-  const work = p.work || [], w = work[fbWorkIdx(work, m)] || {};
-  const row = (field, t, v, ph) => `<button class="sc-r fb-r fb-wk-f" onclick="fbWorkPick('${field}')"><span>${t}</span><b${
-    v ? '' : ' class="ph"'}>${FB_WK_CAL}${v ? escS(fbWorkDay(v)) : ph}</b></button>`;
-  // «День отъезда» — а не «последний рабочий»: владелец 24 сен 2026 — «то, что
-  // показывает 24 сентября, значит, что он сегодня не выходит на смену, он
-  // уезжает». В этот день его уже нет ни в бригаде, ни в оплаченных днях.
-  return row('from', 'Вышел на работу', w.from, 'не указано')
-       + row('to', 'Уезжает', w.to, 'ещё работает')
-       + (w.to ? `<div class="fb-wk-note">В день отъезда уже не работает: последний рабочий — ${
-            escS(fbWorkDay(fbDayShift(w.to, -1)))}</div>` : '')
-       + fbStaysHtml(p, m);
-}
+// «Уезжает» — день отъезда, а не «последний рабочий»: владелец 24 сен 2026 —
+// «то, что показывает 24 сентября, значит, что он сегодня не выходит на смену,
+// он уезжает». В этот день его уже нет ни в бригаде, ни в оплаченных днях.
+// С 7 дек 2026 обе строки-даты, «Вернулся» и «Приезды» рисует страница «Оклад»
+// (pysPaint, пакет «Зарплатная ведомость + Оклад»): нижняя панель с барабанами
+// вместо календаря. Прежние строки (fbWorkRows, fbStaysHtml) и переключатели
+// «Считать» / «Валюта» (fbPaySeg) убраны вместе со старой формой; пояснения «В
+// день отъезда уже не работает: последний рабочий — …» на странице больше нет.
 // ── Приезды (владелец, 2 окт 2026) ─────────────────────────────────────────
 // «Чтобы было понятно, какой раз человек возвращается… чтобы не стирать каждый
 // раз и заново писать, а было видно, что в прошлый раз он приехал тогда-то,
@@ -30855,26 +31080,10 @@ function fbWorkRows(p, m){
 // НОВЫЙ приезд, а не правит даты прошлого. Данные те же, что и были
 // (fin_people.work) — сервер прошлые периоды хранил всегда, их просто не
 // показывали: в месяце был виден один, и новая дата выглядела как затирание.
+// Список приездов и строку «Вернулся» рисует страница «Оклад» (pysPaint, pysStaysHtml).
 function fbStayDays(w){
   if(!w.from || !w.to) return 0;
   return Math.max(0, Math.round((new Date(w.to + 'T12:00:00Z') - new Date(w.from + 'T12:00:00Z')) / 86400000));
-}
-function fbStaysHtml(p, m){
-  const work = p.work || [], n = work.length;
-  if(!n) return '';
-  const last = work[n - 1], уехал = !!last.to && last.to <= _dayIsoFor(0);
-  const вернулся = уехал ? `<button class="sc-r fb-r fb-wk-f fb-wk-back" onclick="fbWorkPick('back')"><span>Вернулся<i>новый приезд — прошлые остаются</i></span><b class="ph">${
-    FB_WK_CAL}указать день</b></button>` : '';
-  if(n < 2) return вернулся;
-  const сейчас = fbWorkIdx(work, m);
-  const строки = work.map((w, k) => {
-    const дней = fbStayDays(w);
-    const когда = [w.from ? 'приехал ' + fbWorkDay(w.from) : 'приехал — не указано',
-                   w.to ? (w.to > _dayIsoFor(0) ? 'уезжает ' : 'уехал ') + fbWorkDay(w.to) : 'работает'].join(' · ');
-    return `<div class="fb-stay${k === сейчас ? ' on' : ''}${w.to ? '' : ' live'}"><b>${k + 1}-й</b><span>${escS(когда)}</span>${
-      дней ? `<i>${дней} ${pluralize(дней, 'день', 'дня', 'дней')}</i>` : ''}</div>`;
-  }).reverse().join('');
-  return вернулся + `<div class="fb-stays"><div class="fb-stays-h">Приезды · ${n}</div>${строки}</div>`;
 }
 function fbWorkPerson(){ return (fbCur(fbBook(FB.month)).people || []).find(x => x.name === FB.person); }
 function fbWorkPick(field){
@@ -31043,8 +31252,12 @@ async function accFinPerson(){
   const _p0 = (fbCur(fbBook(FB.month) || {}) || {}).people;
   const _t = (_p0 || []).find(x => x.name === FB.person);
   const sub = PYR_SUB_T[FB.personSub] ? FB.personSub : null, who = (_t && _t.title) || FB.person || 'Зарплата';
+  // «Оклад» — страница пакета 7 дек 2026 в своей оболочке (pysOpen); остальные подстраницы — прежние
+  if(sub === 'salary') return pysOpen(who);
+  if(PYS.off.length) pysLeave();
+  const cardBack = !sub && PYS.cardBack; PYS.cardBack = false;
   pyrOpen(sub ? 'employee-sub' : 'employee', sub ? PYR_SUB_T[sub] : who, sub ? who : '');
-  ACC_BACK = sub ? () => { FB.personSub = null; accOpen('finperson'); } : () => accOpen(FB.personFrom || 'finpay');
+  ACC_BACK = sub ? () => { FB.personSub = null; accOpen('finperson'); } : pyrPersonBack;
   const m = FB.month, gone = () => FB.month !== m || ACC_VIEW !== 'finperson' || !document.getElementById('ambar-payroll');
   const b = await pyrBook(m, gone, 'accFinPerson()', () => pyrPut(pyrState('Загрузка…', 'loader-circle')));
   if(!b) return;
@@ -31058,12 +31271,15 @@ async function accFinPerson(){
      && document.activeElement.tagName === 'INPUT'){ fbPaint(); return; }
   // та же карточка того же человека (книга обновилась фоном) — прокрутку не сбрасываем
   const same = !sub && page && page.dataset.month === b.month && page.dataset.sub === '' && page.dataset.name === p.name;
-  const top = same ? main.scrollTop : 0;
+  const top = same ? main.scrollTop : cardBack ? PYS.cardTop : 0;      // назад из «Оклада» — карточка на прежнем месте
   pyrPut(sub ? pyrPersonSubHtml(p, b, sub) : pyrPersonHtml(p, b));
-  if(same) main.scrollTop = top;
+  if(top) main.scrollTop = top;
   if(!sub) pyrHistEnsure(p, b);
 }
-function pyrPersonSub(sub){ FB.personSub = sub; accOpen('finperson'); }
+function pyrPersonSub(sub){
+  if(sub === 'salary'){ const main = pyrBody(); PYS.cardTop = main ? main.scrollTop : 0; }
+  FB.personSub = sub; accOpen('finperson');
+}
 function pyrPersonHtml(p, b){
   const sym = p.cur === 'USD' ? '$' : 'AED';
   const wk = p.work || [], lastW = wk[wk.length - 1], away = !!(lastW && lastW.to && lastW.to <= _dayIsoFor(0));
@@ -31209,20 +31425,10 @@ function pyrHistMore(btn){
 }
 // Подстраница: прежний блок карточки целиком в зоне пакета.
 function pyrPersonSubHtml(p, b, sub){
-  const sc = `data-month="${b.month}" data-name="${escS(p.name)}"`, sym = p.cur === 'USD' ? '$' : 'AED';
+  const sc = `data-month="${b.month}" data-name="${escS(p.name)}"`;
   let inner = '';
-  if(sub === 'salary') inner = `<div class="fb-gut">
-    ${fbIn('Оклад', 'rate', p.rate, sc, {ph: '0', unit: sym, eu: 'не задан'})}
-    <div class="sc-r fb-r"><span>Считать</span>${fbSeg('unit', p.unit, [['month', 'в месяц'], ['day', 'в день']], 'fbPaySeg')}</div>
-    <div class="sc-r fb-r"><span>Валюта</span>${fbSeg('cur', p.cur, [['AED', 'AED'], ['USD', '$']], 'fbPaySeg')}</div>
-    ${fbWorkRows(p, b.month)}
-    ${p.unit === 'day' ? fbIn('Дней', 'days', p.days_set ? p.days : null, sc, {ph: fbFmt(p.days_auto), phk: 'p.days_auto', eu: 'по сменам', unit: 'дн', im: 'numeric'}) : ''}
-    ${fbRow('Курс доллара', 'pay.usd', fbCur(b).usd, {sub: true, dec: 1, show: 'p.usd_on', hide: p.cur !== 'USD'})}
-    ${p.work_set && p.unit !== 'day' && p.work_days < p.month_days
-      ? `<div class="sc-r fb-r sub"><span>На работе${p.work_days ? ' ' + escS(fbWorkSpansT(p)) : ''}</span><b>${p.work_days}<u>из ${p.month_days} дн</u></b></div>` : ''}
-    ${fbRow('Начислено', 'p.accrued', p.accrued, {sum: true, sign: '='})}
-    ${fbIn('Премия в месяц', 'bonus', p.bonus_set ? p.bonus_month : null, sc, {ph: '0', unit: 'AED', eu: 'нет', im: 'numeric'})}</div>`;
-  else if(sub === 'advance') inner = fbAdvHtml(p, b, true);
+  // «Оклад» с 7 дек 2026 — своя страница (pysOpen ниже), сюда не доходит
+  if(sub === 'advance') inner = fbAdvHtml(p, b, true);
   else if(sub === 'items') inner = `<div id="fbList-items">${fbItems(p, b.month)}</div>${fbItemForm(p.name)}`;
   else if(sub === 'pays') inner = `<div id="fbList-pays">${fbPays(p)}</div>
     <div class="fb-add">
@@ -31244,6 +31450,1071 @@ function pyrPersonSubHtml(p, b, sub){
   else if(sub === 'note') inner = fbInTxt('Заметка', 'note', p.note, sc);
   return `<div class="py-page" data-month="${b.month}" data-sub="${sub}"><section class="py-list-zone"><header class="py-group-title"><h2>${PYR_SUB_T[sub]}</h2></header>
     <div class="py-existing-content pyr-host" data-existing-component="employee-${sub}">${inner}</div></section></div>`;
+}
+// ── «Оклад» выбранного человека ───────────────────────────────────────────
+// Владелец, 7 дек 2026, пакет ChatGPT «AMBAR · Зарплатная ведомость + Оклад»:
+// дочерняя страница карточки человека (ведомость → строка → карточка → «Оклад»)
+// в #ambar-salary-mobile внутри середины раздела (#accOv.pys); шапка раздела и
+// таббар — прежние. Оклад правится одной строкой: сумма (поле с карандашом,
+// выделяется целиком по первому нажатию), валюта (AED / $) и период (в месяц /
+// в день) — меню приложения; «Вышел на работу» и «Уезжает» — нижняя панель с
+// тремя барабанами (день · месяц · год), пишется только по «Готово»; «Начислить
+// премию» → после записи «Премия за месяц» с суммой. Итог страницы — «К выплате»:
+// сумма месяца из книги (p.to_pay), пока запись в пути — прочерк, а не прежнее
+// число. Разметка (PYS_HTML) и три контроллера (PYSC) — из файлов пакета как
+// есть; сами они ничего не пишут и не считают: подтверждённый выбор кладут в
+// родное поле и шлют одно событие change — его ловит pysChange и пишет прежними
+// ручками (book/pay/month: rate / unit / cur / days / bonus; book/pay/work —
+// периоды работы, как fbWorkPicked / fbWorkClear). Расчёты, ручки и карточка —
+// прежние. Отличия от макета, все — живые данные: курс доллара — число
+// обменника, не поле (владелец, 30 ноя 2026); «На работе N из M дн» за неполный
+// месяц; «Вернулся» уехавшему (новый приезд, прежний календарь); «Приезды · N»
+// карточкой под окладом. Пояснения «В день отъезда уже не работает…» нет.
+// PYS.key — человек и месяц на экране: сменились — черновики закрыты (контроллеры
+// сверяют ключ сами), замок записи снят; PYS.seq — поздний ответ записи чужой
+// экран не трогает; PYS.off — снять слушатели контроллеров на уходе со страницы.
+const PYS = {key: '', off: [], ro: null, busy: false, pend: '', seq: 0, cardTop: 0, cardBack: false, menuTap: 0};
+const PYS_FIELD = {amount: 'rate', days: 'days', currency: 'cur', period: 'unit', bonus: 'bonus', start: 'work', leave: 'work'};
+const PYS_HTML = `<div id="ambar-salary-mobile">
+  <div class="salary-stage">
+    <section class="salary-phone" aria-label="Оклад — мобильная страница">
+      <main class="salary-main">
+        <div class="salary-month" aria-label="Месяц начисления">
+          <button type="button" data-month-step="-1" aria-label="Предыдущий месяц" disabled><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+          <span id="salary-month-label">—</span>
+          <button type="button" data-month-step="1" aria-label="Следующий месяц" disabled><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+        </div>
+        <section class="salary-fields" aria-labelledby="salary-conditions-title">
+          <h2 id="salary-conditions-title">Оклад</h2>
+<div class="salary-controls">
+  <label class="salary-amount" for="salary-mobile-amount">
+    <input id="salary-mobile-amount" name="amount" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Сумма оклада" data-salary-field="amount" disabled>
+    <i data-lucide="pencil" aria-hidden="true"></i>
+  </label>
+  <div class="salary-option-cell">
+    <select name="currency" aria-label="Валюта оклада" class="salary-select" hidden disabled data-salary-field="currency"><option value="AED">AED</option><option value="USD">$</option></select>
+    <button type="button" class="salary-option-trigger" data-option-open="currency" aria-label="Валюта оклада: AED" aria-haspopup="menu" aria-expanded="false" disabled>
+      <span data-option-label="currency">AED</span><i data-lucide="chevron-down" aria-hidden="true"></i>
+    </button>
+  </div>
+  <div class="salary-option-cell">
+    <select name="period" aria-label="Период начисления" class="salary-select" hidden disabled data-salary-field="period"><option value="month">в месяц</option><option value="day">в день</option></select>
+    <button type="button" class="salary-option-trigger" data-option-open="period" aria-label="Период начисления: в месяц" aria-haspopup="menu" aria-expanded="false" disabled>
+      <span data-option-label="period">в месяц</span><i data-lucide="chevron-down" aria-hidden="true"></i>
+    </button>
+  </div>
+</div>
+          <div class="salary-row salary-date-row">
+            <span class="salary-date-title" id="salary-start-title">Вышел на работу</span>
+            <button type="button" class="salary-date" data-date-open="start" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="salary-start-title salary-start-value" disabled>
+              <i data-lucide="calendar-days" aria-hidden="true"></i><span id="salary-start-value" data-date-label="start">не указано</span><i data-lucide="chevron-down" aria-hidden="true"></i>
+            </button>
+            <input id="salary-mobile-start" name="start" type="date" aria-label="Дата выхода на работу" hidden data-salary-field="start" disabled>
+          </div>
+          <div class="salary-row salary-date-row">
+            <span class="salary-date-title" id="salary-leave-title">Уезжает</span>
+            <button type="button" class="salary-date" data-date-open="leave" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="salary-leave-title salary-leave-value" disabled>
+              <i data-lucide="calendar-days" aria-hidden="true"></i><span id="salary-leave-value" data-date-label="leave">ещё работает</span><i data-lucide="chevron-down" aria-hidden="true"></i>
+            </button>
+            <input id="salary-mobile-leave" name="leave" type="date" aria-label="Дата отъезда" hidden data-salary-field="leave" disabled>
+          </div>
+          <div class="salary-row salary-date-row" data-back-row hidden>
+            <span class="salary-date-title" id="salary-back-title">Вернулся</span>
+            <button type="button" class="salary-date" data-back-open aria-labelledby="salary-back-title salary-back-value" disabled>
+              <i data-lucide="calendar-days" aria-hidden="true"></i><span id="salary-back-value">указать день</span><i data-lucide="chevron-down" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="salary-row" data-day-row hidden>
+            <label for="salary-mobile-days">Дней по сменам</label>
+            <input id="salary-mobile-days" name="days" class="salary-small-input" type="text" inputmode="numeric" placeholder="Не указано" aria-label="Дней по сменам" data-salary-field="days" disabled>
+          </div>
+          <div class="salary-row" data-rate-row hidden>
+            <span class="salary-date-title">Курс доллара</span>
+            <span class="salary-rate-value"><b data-rate-value>—</b><small>AED</small></span>
+            <input id="salary-mobile-rate" name="rate" type="hidden" data-salary-field="rate" disabled>
+          </div>
+          <div class="salary-row" data-work-row hidden>
+            <span class="salary-date-title" data-work-title>На работе</span>
+            <span class="salary-work-value" data-work-value></span>
+          </div>
+<div class="salary-accrued salary-payout">
+  <div class="salary-payout-line">
+    <div class="salary-payout-heading"><span data-payout-title>К выплате</span></div>
+    <strong class="salary-payout-number" aria-live="polite"><span data-accrued>—</span> <small>AED</small></strong>
+  </div>
+  <p class="salary-payout-status" data-payout-status hidden></p>
+</div>
+          <div class="salary-row salary-bonus-row">
+            <button type="button" class="salary-bonus-action" data-bonus-open aria-haspopup="dialog" aria-expanded="false" disabled><i data-lucide="plus" aria-hidden="true"></i><span data-bonus-caption>Начислить премию</span><span class="salary-bonus-total" data-bonus-total hidden></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+            <input id="salary-mobile-bonus" name="bonus" type="hidden" aria-label="Премия в месяц" data-salary-field="bonus" disabled>
+          </div>
+        </section>
+        <section class="salary-fields salary-stays" data-stays hidden aria-label="Приезды"></section>
+        <p class="salary-note" data-salary-note hidden>Начисление уточняется</p>
+        </main>
+<div class="sd-layer" hidden>
+  <button type="button" class="sd-backdrop" data-date-action="cancel" aria-label="Закрыть выбор даты"></button>
+  <section class="sd-sheet" role="dialog" aria-modal="true" aria-label="Выбор даты">
+    <div class="sd-handle" aria-hidden="true"></div>
+    <header class="sd-header">
+      <h2 data-date-title>Вышел на работу</h2>
+      <button type="button" class="sd-close" data-date-action="cancel" aria-label="Закрыть выбор даты"><i data-lucide="x" aria-hidden="true"></i></button>
+    </header>
+    <div class="sd-column-labels" aria-hidden="true"><span>День</span><span>Месяц</span><span>Год</span></div>
+    <div class="sd-wheel-group">
+      <div class="sd-wheel-slot"><div class="sd-wheel" data-wheel="day" role="group" aria-label="День"></div></div>
+      <div class="sd-wheel-slot"><div class="sd-wheel" data-wheel="month" role="group" aria-label="Месяц"></div></div>
+      <div class="sd-wheel-slot"><div class="sd-wheel" data-wheel="year" role="group" aria-label="Год"></div></div>
+    </div>
+    <p class="sd-preview" data-date-preview aria-live="polite"></p>
+    <p class="sd-error" data-date-error role="alert" hidden></p>
+    <div class="sd-actions">
+      <button type="button" class="sd-clear" data-date-action="clear">Не указывать дату</button>
+      <button type="button" class="sd-done" data-date-action="done">Готово</button>
+    </div>
+  </section>
+</div>
+
+<div class="sb-layer" hidden>
+  <button type="button" class="sb-backdrop" data-bonus-close aria-label="Закрыть без изменений"></button>
+  <section class="sb-sheet" role="dialog" aria-modal="true" aria-label="Начислить премию">
+    <div class="sb-handle" aria-hidden="true"></div>
+    <header class="sb-header"><h2 data-bonus-title>Начислить премию</h2><button type="button" class="sb-close" data-bonus-close aria-label="Закрыть без изменений"><i data-lucide="x" aria-hidden="true"></i></button></header>
+    <p class="sb-context" data-bonus-context></p>
+    <form class="sb-form" novalidate>
+      <label class="sb-amount-label" for="ambar-salary-mobile-bonus-draft">Сумма премии</label>
+      <div class="sb-amount"><input id="ambar-salary-mobile-bonus-draft" data-bonus-draft data-kb-own type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" placeholder="0" aria-label="Сумма премии в AED"><span>AED</span></div>
+      <p class="sb-error" data-bonus-error role="alert" hidden></p>
+      <div class="sb-footer"><button type="button" class="sb-cancel" data-bonus-close>Отмена</button><button type="submit" class="sb-submit" data-bonus-submit>Начислить</button></div>
+    </form>
+  </section>
+</div>
+
+      </section>
+  </div>
+</div>`;
+// Контроллеры пакета (salary-controls.js и помощники отображения из view-bindings.js) — как есть, в
+// одном замыкании, чтобы их имена не сошлись с глобальными. Сами ничего не пишут и не считают.
+const PYSC = (() => {
+const salaryKeys = ['amount', 'currency', 'period', 'start', 'leave', 'bonus', 'days', 'rate'];
+const text = (node, value) => { if (node) node.textContent = String(value ?? ''); };
+const dateLabel = value => /^\d{4,6}-\d{2}-\d{2}$/.test(value || '') ? value.split('-').reverse().join('.') : '';
+function renderSalary(root, model, {renderIcons = () => {}} = {}) {
+  // Pass the host's merged draft, not a stale server object. Dirty fields are
+  // explicitly protected during background updates; no arithmetic is done here.
+  const dirty = new Set(model.dirtyFields || []);
+  root.dataset.employeeId = String(model.employeeId ?? '');
+  root.dataset.month = model.monthKey || '';
+  text(root.querySelector('#salary-month-label'), model.monthLabel);
+  root.querySelector('[data-month-step="-1"]').disabled = !model.canPrevious;
+  root.querySelector('[data-month-step="1"]').disabled = !model.canNext;
+  for (const key of salaryKeys) {
+    const input = root.querySelector('[name="' + key + '"]');
+    if (root.ownerDocument.activeElement !== input && !dirty.has(key)) input.value = model.fields?.[key] ?? '';
+    input.disabled = !model.canEdit || Boolean(model.saving);
+  }
+  const field = name => root.querySelector('[name="' + name + '"]');
+  root.querySelector('[data-day-row]').hidden = field('period').value !== 'day';
+  root.querySelector('[data-rate-row]').hidden = field('currency').value !== 'USD';
+  for (const key of ['start', 'leave']) text(root.querySelector('[data-date-label="' + key + '"]'), dateLabel(field(key).value) || (key === 'start' ? 'не указано' : 'ещё работает'));
+  for (const button of root.querySelectorAll('.salary-fields button')) button.disabled = !model.canEdit || Boolean(model.saving);
+  const number = root.querySelector('[data-accrued]');
+  text(number, typeof model.monthlyPayable === 'number' && Number.isFinite(model.monthlyPayable) ? fbFmt(model.monthlyPayable) : '—');
+  number.closest('.salary-payout-number').classList.toggle('is-negative', typeof model.monthlyPayable === 'number' && model.monthlyPayable < 0);
+  number.closest('.salary-payout-number').setAttribute('aria-label', 'К выплате в этом месяце');
+  const status = root.querySelector('[data-payout-status]');
+  status.hidden = typeof model.monthlyPayable === 'number' && Number.isFinite(model.monthlyPayable);
+  text(status, model.status === 'error' ? 'Не удалось загрузить расчёт' : 'Сумма к выплате уточняется');
+  root.querySelector('[data-salary-note]').hidden = true;
+  root.dispatchEvent(new root.ownerDocument.defaultView.Event('salary:render'));
+  renderIcons(root);
+}
+function mountSalaryAmountFocus(root) {
+  const input = root.querySelector('input[name="amount"]');
+  let firstTap = false;
+  const down = () => { firstTap = root.ownerDocument.activeElement !== input; };
+  const focus = () => input.select();
+  const up = () => { if (firstTap) { input.select(); firstTap = false; } };
+  const enter = event => { if (event.key === 'Enter') { event.preventDefault(); input.blur(); } };
+  input.addEventListener('pointerdown', down); input.addEventListener('focus', focus);
+  input.addEventListener('pointerup', up); input.addEventListener('keydown', enter);
+  return () => {
+    input.removeEventListener('pointerdown', down); input.removeEventListener('focus', focus);
+    input.removeEventListener('pointerup', up); input.removeEventListener('keydown', enter);
+  };
+}
+const salaryControlMounts = new WeakMap();
+function createListeners() {
+  const off = [];
+  return {
+    listen(node, type, listener, options) {
+      node.addEventListener(type, listener, options);
+      off.push(() => node.removeEventListener(type, listener, options));
+    },
+    destroy() { off.splice(0).forEach(remove => remove()); }
+  };
+}
+function navOverlap(phone, nav) {
+  if (!nav || nav.hidden || !nav.isConnected) return 0;
+  const a = phone.getBoundingClientRect(), b = nav.getBoundingClientRect();
+  if (Math.min(a.right, b.right) <= Math.max(a.left, b.left)) return 0;
+  return Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+}
+function salaryContextKey(context) {
+  return JSON.stringify([context.employeeId ?? context.employeeName ?? null, context.monthKey ?? context.monthLabel ?? null]);
+}
+function initSalaryControls(root, phone, {nav = null, renderIcons, getContext = () => ({})} = {}) {
+  if (!root || !phone || !root.ownerDocument?.defaultView) throw new TypeError('A mounted salary root and phone container are required.');
+  salaryControlMounts.get(root)?.();
+  const context = () => getContext() || {};
+  const dispose = [
+    initSalaryOptionMenus(root, phone, nav, renderIcons),
+    initSalaryDateWheel(root, phone, nav, context),
+    initSalaryBonusSheet(root, phone, nav, context)
+  ];
+  let destroyed = false;
+  const destroy = () => {
+    if (destroyed) return;
+    destroyed = true;
+    dispose.reverse().forEach(fn => fn());
+    if (salaryControlMounts.get(root) === destroy) salaryControlMounts.delete(root);
+  };
+  salaryControlMounts.set(root, destroy);
+  return destroy;
+}
+
+function initSalaryOptionMenus(root, phone, nav, renderIcons) {
+  const doc = root.ownerDocument;
+  const win = doc.defaultView;
+  const events = createListeners();
+  const menu = doc.createElement('div');
+  menu.className = 'salary-option-menu';
+  menu.id = root.id + '-option-menu';
+  menu.setAttribute('role', 'menu');
+  menu.hidden = true;
+  phone.append(menu);
+  let trigger = null;
+  let activeName = '';
+  const source = name => root.querySelector('select[name="' + name + '"]');
+  const triggerFor = name => root.querySelector('[data-option-open="' + name + '"]');
+  const captions = {currency: 'Валюта оклада', period: 'Период начисления'};
+
+  function close(restoreFocus = false) {
+    const previous = trigger;
+    menu.hidden = true;
+    trigger?.setAttribute('aria-expanded', 'false');
+    trigger = null;
+    activeName = '';
+    if (restoreFocus && previous?.isConnected) previous.focus({preventScroll: true});
+  }
+
+  function sync() {
+    for (const name of Object.keys(captions)) {
+      const select = source(name);
+      const button = triggerFor(name);
+      if (!select || !button) continue;
+      const text = select.selectedOptions[0]?.textContent || '';
+      button.querySelector('[data-option-label]').textContent = text;
+      button.setAttribute('aria-label', captions[name] + ': ' + text);
+      button.setAttribute('aria-controls', menu.id);
+    }
+    if (trigger && (!trigger.isConnected || !root.contains(trigger))) close();
+    if (trigger) {
+      const select = source(activeName);
+      if (!select || select.disabled || trigger.disabled) close();
+      else for (const item of menu.children) item.setAttribute('aria-checked', String(item.dataset.optionValue === select.value));
+    }
+  }
+
+  function place() {
+    if (!trigger || menu.hidden) return;
+    const bounds = phone.getBoundingClientRect();
+    const anchor = trigger.getBoundingClientRect();
+    const navTop = phone.clientHeight - navOverlap(phone, nav);
+    const availableWidth = Math.max(0, phone.clientWidth - 24);
+    const width = Math.min(176, availableWidth);
+    menu.style.width = width + 'px';
+    const height = menu.getBoundingClientRect().height;
+    const x = Math.max(12, Math.min(anchor.right - bounds.left - width, phone.clientWidth - 12 - width));
+    const below = anchor.bottom - bounds.top + 8;
+    const limit = Math.min(navTop - 8, phone.clientHeight - 12);
+    const preferred = below + height <= limit ? below : anchor.top - bounds.top - height - 8;
+    const y = Math.max(12, Math.min(preferred, limit - height));
+    menu.style.left = x + 'px';
+    menu.style.top = y + 'px';
+  }
+
+  function open(button) {
+    if (button === trigger && !menu.hidden) { close(true); return; }
+    close();
+    const name = button.dataset.optionOpen;
+    const select = source(name);
+    if (!select || select.disabled || button.disabled || !captions[name]) return;
+    trigger = button;
+    activeName = name;
+    menu.replaceChildren();
+    menu.setAttribute('aria-label', captions[name]);
+    for (const option of select.options) {
+      const item = doc.createElement('button');
+      item.type = 'button';
+      item.className = 'salary-option-choice';
+      item.dataset.optionValue = option.value;
+      item.setAttribute('role', 'menuitemradio');
+      item.setAttribute('aria-checked', String(option.value === select.value));
+      item.disabled = option.disabled;
+      const label = doc.createElement('span');
+      label.textContent = option.textContent;
+      const icon = doc.createElement('i');
+      icon.setAttribute('data-lucide', 'check');
+      icon.setAttribute('aria-hidden', 'true');
+      item.append(label, icon);
+      menu.append(item);
+    }
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    trigger.setAttribute('aria-controls', menu.id);
+    renderIcons?.(menu);
+    place();
+    (menu.querySelector('[aria-checked="true"]') || menu.querySelector('button'))?.focus({preventScroll: true});
+  }
+
+  events.listen(root, 'click', event => {
+    const button = event.target.closest('[data-option-open]');
+    if (button && root.contains(button)) open(button);
+  });
+  events.listen(menu, 'click', event => {
+    const item = event.target.closest('[data-option-value]');
+    if (!item || item.disabled || !menu.contains(item)) return;
+    const name = activeName;
+    const select = source(name);
+    const value = item.dataset.optionValue;
+    close();
+    if (!select) return;
+    select.value = value;
+    select.dispatchEvent(new win.Event('change', {bubbles: true}));
+    sync();
+    triggerFor(name)?.focus({preventScroll: true});
+  });
+  events.listen(doc, 'pointerdown', event => {
+    if (trigger && !menu.contains(event.target) && !trigger.contains(event.target)) close();
+  }, true);
+  events.listen(root, 'keydown', event => {
+    const button = event.target.closest('[data-option-open]');
+    if (button && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+      event.preventDefault();
+      if (menu.hidden) open(button);
+    }
+    if (menu.hidden) return;
+    if (event.key === 'Escape') { event.preventDefault(); close(true); return; }
+    if (event.key === 'Tab') { close(true); return; }
+    if (!menu.contains(event.target)) return;
+    const items = [...menu.querySelectorAll('button:not(:disabled)')];
+    const index = Math.max(0, items.indexOf(doc.activeElement));
+    let next = index;
+    if (event.key === 'ArrowDown') next = (index + 1) % items.length;
+    else if (event.key === 'ArrowUp') next = (index + items.length - 1) % items.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = items.length - 1;
+    else return;
+    event.preventDefault();
+    items[next]?.focus({preventScroll: true});
+  });
+  events.listen(root, 'change', sync);
+  events.listen(root, 'salary:render', sync);
+  events.listen(root, 'scroll', () => { if (!menu.hidden) close(); }, true);
+  const observer = win.ResizeObserver ? new win.ResizeObserver(place) : null;
+  observer?.observe(phone);
+  if (nav) observer?.observe(nav);
+  events.listen(win, 'resize', place);
+  sync();
+  return () => { close(); observer?.disconnect(); events.destroy(); menu.remove(); };
+}
+
+function initSalaryDateWheel(root, phone, nav, getContext) {
+  const layer = phone.querySelector('.sd-layer');
+  if (!layer) return () => {};
+  const doc = root.ownerDocument;
+  const win = doc.defaultView;
+  const sheet = layer.querySelector('.sd-sheet');
+  const title = layer.querySelector('[data-date-title]');
+  const preview = layer.querySelector('[data-date-preview]');
+  const error = layer.querySelector('[data-date-error]');
+  const clearButton = layer.querySelector('[data-date-action="clear"]');
+  const doneButton = layer.querySelector('[data-date-action="done"]');
+  const kinds = ['day', 'month', 'year'];
+  const wheels = Object.fromEntries(kinds.map(kind => [kind, layer.querySelector(`[data-wheel="${kind}"]`)]));
+  const months = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+  const monthCases = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
+  const values = { day: [], month: [], year: [] };
+  const listeners = [];
+  const inertStates = new Map();
+  const previousBottom = layer.style.bottom;
+  let activeKind = '';
+  let draft = null;
+  let opener = null;
+  let previousFocus = null;
+  let scrollTimer = null;
+  let destroyed = false;
+  let openingInput = null;
+  let openingContext = '';
+  const contextKey = () => salaryContextKey(getContext());
+
+  function daysInMonth(year, month) {
+    if (month === 2) return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28;
+    return [4, 6, 9, 11].includes(month) ? 30 : 31;
+  }
+
+  function parseDate(value) {
+    const match = /^(\d{4,6})-(\d{2})-(\d{2})$/.exec(value || '');
+    if (!match) return null;
+    const [, y, m, d] = match;
+    const result = { year: Number(y), month: Number(m), day: Number(d) };
+    return result.year > 0 && result.month >= 1 && result.month <= 12 && result.day >= 1 && result.day <= daysInMonth(result.year, result.month) ? result : null;
+  }
+
+  function isoDate(date) {
+    return `${String(date.year).padStart(4, '0')}-${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`;
+  }
+
+  function compareDates(a, b) {
+    return a.year - b.year || a.month - b.month || a.day - b.day;
+  }
+
+  function listen(node, type, callback, options) {
+    node.addEventListener(type, callback, options);
+    listeners.push(() => node.removeEventListener(type, callback, options));
+  }
+
+  function focus(node) {
+    if (node && node.isConnected) node.focus({ preventScroll: true });
+  }
+
+  function clearTimer() {
+    win.clearTimeout(scrollTimer);
+    scrollTimer = null;
+  }
+
+  function clearError() {
+    error.hidden = true;
+    error.textContent = '';
+  }
+
+  function makeOptions(kind, items) {
+    values[kind] = items;
+    const fragment = doc.createDocumentFragment();
+    for (const value of items) {
+      const option = doc.createElement('button');
+      option.type = 'button';
+      option.className = 'sd-option';
+      option.dataset.value = String(value);
+      option.textContent = kind === 'month' ? months[value - 1] : String(value);
+      option.setAttribute('aria-pressed', 'false');
+      fragment.append(option);
+    }
+    wheels[kind].replaceChildren(fragment);
+  }
+
+  function snapWheel(kind) {
+    const top = Math.max(0, values[kind].indexOf(draft[kind])) * 44;
+    // Instant positioning also avoids a pending animation racing with Done.
+    if (typeof wheels[kind].scrollTo === 'function') {
+      wheels[kind].scrollTo({ top, behavior: 'instant' });
+    } else {
+      wheels[kind].scrollTop = top;
+    }
+  }
+
+  function readWheel(kind) {
+    const index = Math.max(0, Math.min(values[kind].length - 1, Math.round(wheels[kind].scrollTop / 44)));
+    return values[kind][index];
+  }
+
+  function paint(snap = false) {
+    const count = daysInMonth(draft.year, draft.month);
+    draft.day = Math.min(draft.day, count);
+    if (values.day.length !== count) {
+      makeOptions('day', Array.from({ length: count }, (_, index) => index + 1));
+      snapWheel('day');
+    }
+    for (const kind of kinds) {
+      for (const button of wheels[kind].children) {
+        button.setAttribute('aria-pressed', String(Number(button.dataset.value) === draft[kind]));
+      }
+      if (snap) snapWheel(kind);
+    }
+    preview.textContent = `${draft.day} ${monthCases[draft.month - 1]} ${draft.year}`;
+  }
+
+  function capture(snap = false) {
+    if (!activeKind) return;
+    clearTimer();
+    const next = { day: readWheel('day'), month: readWheel('month'), year: readWheel('year') };
+    if (kinds.some(kind => draft[kind] !== next[kind])) clearError();
+    draft = next;
+    paint(snap);
+  }
+
+  function selectedOption(kind) {
+    return wheels[kind].querySelector(`[data-value="${draft[kind]}"]`);
+  }
+
+  function updateBottom() {
+    layer.style.bottom = `${navOverlap(phone, nav)}px`;
+  }
+
+  function open(kind, button) {
+    const input = root.querySelector(`input[name="${kind}"]`);
+    if (!input || input.disabled || button.disabled || !['start', 'leave'].includes(kind)) return;
+    if (activeKind) close(false);
+    clearTimer();
+    clearError();
+    activeKind = kind;
+    opener = button;
+    previousFocus = doc.activeElement;
+    openingInput = input;
+    openingContext = contextKey();
+    const contextToday = getContext().today;
+    const localNow = new Date();
+    const today = parseDate(typeof contextToday === 'string' ? contextToday : '') || (contextToday instanceof Date && Number.isFinite(contextToday.getTime()) ? { year: contextToday.getFullYear(), month: contextToday.getMonth() + 1, day: contextToday.getDate() } : { year: localNow.getFullYear(), month: localNow.getMonth() + 1, day: localNow.getDate() });
+    const currentYear = today.year;
+    draft = parseDate(input.value) || today;
+    const years = new Set(Array.from({ length: Math.max(1, currentYear + 20 - 1950 + 1) }, (_, index) => 1950 + index));
+    // Keep unusual existing dates available without creating thousands of extra options.
+    for (const name of ['start', 'leave']) {
+      const date = parseDate(root.querySelector(`input[name="${name}"]`)?.value);
+      if (date) years.add(date.year);
+    }
+    years.add(draft.year);
+    makeOptions('year', [...years].sort((a, b) => a - b));
+    makeOptions('month', Array.from({ length: 12 }, (_, index) => index + 1));
+    makeOptions('day', Array.from({ length: daysInMonth(draft.year, draft.month) }, (_, index) => index + 1));
+    title.textContent = kind === 'start' ? 'Вышел на работу' : 'Уезжает';
+    sheet.setAttribute('aria-label', title.textContent);
+    clearButton.textContent = kind === 'start' ? 'Не указывать дату' : 'Ещё работает';
+    for (const child of phone.children) {
+      if (child === layer) continue;
+      inertStates.set(child, child.inert);
+      child.inert = true;
+    }
+    button.setAttribute('aria-expanded', 'true');
+    layer.hidden = false;
+    updateBottom();
+    paint(true);
+    focus(sheet.querySelector('[data-date-action="cancel"]'));
+  }
+
+  function close(restoreFocus = true) {
+    if (!activeKind) return;
+    clearTimer();
+    activeKind = '';
+    layer.hidden = true;
+    for (const [child, wasInert] of inertStates) child.inert = wasInert;
+    inertStates.clear();
+    if (opener) opener.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) focus(opener?.isConnected ? opener : previousFocus);
+  }
+
+  function commit(clear = false) {
+    if (!activeKind) return;
+    const kind = activeKind;
+    const input = root.querySelector(`input[name="${kind}"]`);
+    if (!input || input !== openingInput || contextKey() !== openingContext || input.disabled) return close(false);
+    if (!clear) {
+      capture(true);
+      const other = parseDate(root.querySelector(`input[name="${kind === 'start' ? 'leave' : 'start'}"]`)?.value);
+      if (other && (kind === 'start' ? compareDates(draft, other) > 0 : compareDates(draft, other) < 0)) {
+        error.textContent = kind === 'start' ? 'Дата выхода не может быть позже даты отъезда.' : 'Дата отъезда не может быть раньше даты выхода.';
+        error.hidden = false;
+        return;
+      }
+    }
+    input.value = clear ? '' : isoDate(draft);
+    close();
+    input.dispatchEvent(new win.Event('change', { bubbles: true }));
+    // The existing change handler may rebuild the form; restore its replacement trigger.
+    win.queueMicrotask(() => {
+      if (!destroyed && !activeKind) focus(root.querySelector(`[data-date-open="${kind}"]`));
+    });
+  }
+
+  listen(root, 'click', event => {
+    const trigger = event.target.closest('[data-date-open]');
+    if (trigger && root.contains(trigger)) {
+      open(trigger.dataset.dateOpen, trigger);
+      return;
+    }
+    if (!activeKind || !layer.contains(event.target)) return;
+    const action = event.target.closest('[data-date-action]')?.dataset.dateAction;
+    if (action === 'cancel') return close();
+    if (action === 'clear') return commit(true);
+    if (action === 'done') return commit();
+    const option = event.target.closest('.sd-option');
+    if (!option) return;
+    const kind = option.closest('[data-wheel]').dataset.wheel;
+    const value = Number(option.dataset.value);
+    capture();
+    draft[kind] = value;
+    clearError();
+    paint(true);
+    focus(selectedOption(kind));
+  });
+
+  for (const kind of kinds) {
+    listen(wheels[kind], 'scroll', () => {
+      if (!activeKind) return;
+      clearTimer();
+      scrollTimer = win.setTimeout(() => capture(), 120);
+    }, { passive: true });
+  }
+
+  listen(doc, 'keydown', event => {
+    if (!activeKind) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const focused = doc.activeElement;
+      const wheel = focused.closest?.('[data-wheel]');
+      capture(true);
+      const stops = [sheet.querySelector('[data-date-action="cancel"]'), ...kinds.map(selectedOption), clearButton, doneButton];
+      let index = stops.indexOf(focused);
+      if (wheel && layer.contains(wheel)) index = kinds.indexOf(wheel.dataset.wheel) + 1;
+      focus(stops[(index + (event.shiftKey ? -1 : 1) + stops.length) % stops.length]);
+      return;
+    }
+    const wheel = event.target.closest?.('[data-wheel]');
+    if (!wheel || !layer.contains(wheel)) return;
+    const kind = wheel.dataset.wheel;
+    if (['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+      event.preventDefault();
+      capture(true);
+      const next = kinds[(kinds.indexOf(kind) + (event.key === 'ArrowLeft' ? 2 : 1)) % 3];
+      focus(selectedOption(next));
+      return;
+    }
+    if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    capture();
+    let index = values[kind].indexOf(draft[kind]);
+    index = event.key === 'Home' ? 0 : event.key === 'End' ? values[kind].length - 1 : index + (event.key === 'ArrowUp' ? -1 : 1);
+    draft[kind] = values[kind][Math.max(0, Math.min(values[kind].length - 1, index))];
+    paint(true);
+    focus(selectedOption(kind));
+  });
+
+  listen(doc, 'focusin', event => {
+    if (activeKind && !layer.contains(event.target)) focus(sheet.querySelector('[data-date-action="cancel"]'));
+  });
+  function sync() {
+    if (activeKind && (root.querySelector(`input[name="${activeKind}"]`) !== openingInput || contextKey() !== openingContext)) close(false);
+    for (const kind of ['start', 'leave']) {
+      const input = root.querySelector(`input[name="${kind}"]`);
+      const label = root.querySelector(`[data-date-label="${kind}"]`);
+      if (!input || !label) continue;
+      const value = parseDate(input.value);
+      label.textContent = value ? `${String(value.day).padStart(2, '0')}.${String(value.month).padStart(2, '0')}.${value.year}` : kind === 'start' ? 'не указано' : 'ещё работает';
+    }
+  }
+  listen(root, 'salary:render', sync);
+  listen(root, 'change', sync);
+  listen(win, 'resize', updateBottom);
+  const observer = typeof win.ResizeObserver === 'function' ? new win.ResizeObserver(updateBottom) : null;
+  observer?.observe(phone);
+  if (nav && observer) observer.observe(nav);
+  updateBottom();
+  sync();
+
+  return function destroySalaryDateWheel() {
+    destroyed = true;
+    close(false);
+    clearTimer();
+    observer?.disconnect();
+    listeners.forEach(remove => remove());
+    layer.style.bottom = previousBottom;
+  };
+}
+
+function initSalaryBonusSheet(root, phone, nav, getContext) {
+  const doc = root.ownerDocument;
+  const win = doc.defaultView;
+  const events = createListeners();
+  const layer = phone.querySelector('.sb-layer');
+  if (!layer) return () => {};
+  const previousBottom = layer.style.bottom;
+  const form = layer.querySelector('form');
+  const draft = layer.querySelector('[data-bonus-draft]');
+  const error = layer.querySelector('[data-bonus-error]');
+  const submit = layer.querySelector('[data-bonus-submit]');
+  const title = layer.querySelector('[data-bonus-title]');
+  const inertStates = new Map();
+  let opener = null;
+  let editing = false;
+  let openingInput = null;
+  let openingContext = '';
+  const contextKey = () => salaryContextKey(getContext());
+  const source = () => root.querySelector('input[name="bonus"]');
+  const parse = value => {
+    const text = String(value).trim().replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
+    if (!/^\d+(?:\.\d{1,2})?$/.test(text)) return null;
+    const n = Number(text);
+    return Number.isFinite(n) ? n : null;
+  };
+  const format = value => new Intl.NumberFormat('ru-RU', {maximumFractionDigits: 2}).format(value).replaceAll('\u00a0', ' ');
+  function sync() {
+    if (!layer.hidden && (source() !== openingInput || contextKey() !== openingContext)) close(false);
+    const button = root.querySelector('[data-bonus-open]');
+    const input = source();
+    if (!button || !input) return;
+    const value = parse(input.value);
+    const hasBonus = value !== null && value > 0;
+    button.querySelector('[data-bonus-caption]').textContent = hasBonus ? 'Премия за месяц' : 'Начислить премию';
+    const total = button.querySelector('[data-bonus-total]');
+    total.hidden = !hasBonus;
+    total.textContent = hasBonus ? format(value) + ' AED' : '';
+    button.setAttribute('aria-label', hasBonus ? 'Изменить премию за месяц: ' + format(value) + ' AED' : 'Начислить премию');
+  }
+  function updateBottom() { layer.style.bottom = navOverlap(phone, nav) + 'px'; }
+  function close(restoreFocus = true) {
+    if (layer.hidden) return;
+    layer.hidden = true;
+    for (const [child, wasInert] of inertStates) child.inert = wasInert;
+    inertStates.clear();
+    opener?.setAttribute('aria-expanded', 'false');
+    const trigger = opener?.isConnected ? opener : root.querySelector('[data-bonus-open]');
+    if (restoreFocus) trigger?.focus({preventScroll: true});
+  }
+  function open(button) {
+    const input = source();
+    if (!input || input.disabled || button.disabled) return;
+    opener = button;
+    openingInput = input;
+    openingContext = contextKey();
+    const value = parse(input.value);
+    editing = value !== null && value > 0;
+    draft.value = editing ? format(value) : '';
+    error.hidden = true;
+    error.textContent = '';
+    draft.removeAttribute('aria-invalid');
+    title.textContent = editing ? 'Премия за месяц' : 'Начислить премию';
+    layer.querySelector('.sb-sheet').setAttribute('aria-label', title.textContent);
+    submit.textContent = editing ? 'Сохранить' : 'Начислить';
+    const { employeeName, monthLabel } = getContext();
+    layer.querySelector('[data-bonus-context]').textContent = [employeeName, monthLabel].filter(Boolean).join(' · ');
+    for (const child of phone.children) {
+      if (child === layer) continue;
+      inertStates.set(child, child.inert);
+      child.inert = true;
+    }
+    button.setAttribute('aria-expanded', 'true');
+    layer.hidden = false;
+    updateBottom();
+    draft.focus({preventScroll: true});
+    draft.select();
+  }
+  events.listen(root, 'click', event => {
+    const button = event.target.closest('[data-bonus-open]');
+    if (button && root.contains(button)) open(button);
+  });
+  events.listen(layer, 'click', event => { if (event.target.closest('[data-bonus-close]')) close(); });
+  // The dialog owns its draft; salary hooks run only on a confirmed change.
+  for (const name of ['change', 'focusout']) events.listen(layer, name, event => event.stopPropagation());
+  events.listen(draft, 'focus', () => draft.select());
+  events.listen(draft, 'input', () => { error.hidden = true; draft.removeAttribute('aria-invalid'); });
+  events.listen(form, 'submit', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    const value = parse(draft.value);
+    if (value === null || (!editing && value === 0)) {
+      error.textContent = editing ? 'Введите сумму от 0, не больше двух знаков после запятой.' : 'Введите сумму больше 0, не больше двух знаков после запятой.';
+      error.hidden = false;
+      draft.setAttribute('aria-invalid', 'true');
+      draft.focus({preventScroll: true});
+      return;
+    }
+    const input = source();
+    if (!input || input !== openingInput || contextKey() !== openingContext || input.disabled) { close(false); return; }
+    input.value = format(value);
+    close();
+    input.dispatchEvent(new win.Event('change', {bubbles: true}));
+    sync();
+  });
+  events.listen(layer, 'keydown', event => {
+    event.stopPropagation();
+    if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+    if (event.key !== 'Tab') return;
+    const items = [...layer.querySelector('.sb-sheet').querySelectorAll('button:not(:disabled), input:not(:disabled)')];
+    const first = items[0], last = items[items.length - 1];
+    if (event.shiftKey && doc.activeElement === first) { event.preventDefault(); last.focus(); }
+    else if (!event.shiftKey && doc.activeElement === last) { event.preventDefault(); first.focus(); }
+  });
+  events.listen(doc, 'focusin', event => {
+    if (!layer.hidden && !layer.contains(event.target)) draft.focus({preventScroll: true});
+  });
+  events.listen(root, 'salary:render', sync);
+  events.listen(root, 'change', sync);
+  const observer = win.ResizeObserver ? new win.ResizeObserver(updateBottom) : null;
+  observer?.observe(phone);
+  if (nav) observer?.observe(nav);
+  events.listen(win, 'resize', updateBottom);
+  updateBottom();
+  sync();
+  return () => { close(false); observer?.disconnect(); events.destroy(); layer.style.bottom = previousBottom; };
+}
+return {initSalaryControls, renderSalary, mountSalaryAmountFocus};
+})();
+// Значки: пакет ставит <i data-lucide="имя"> — меняем на значки приложения (luc), сторонняя библиотека не нужна.
+function pysIcons(box){
+  if(!box || !box.querySelectorAll) return;
+  box.querySelectorAll('i[data-lucide]').forEach(i => {
+    const t = document.createElement('template');
+    t.innerHTML = luc(i.getAttribute('data-lucide'));
+    i.replaceWith(t.content.firstElementChild);
+  });
+}
+function pysPerson(){ return (fbCur(fbBook(FB.month)).people || []).find(x => x.name === FB.person) || null; }
+// Контекст для контроллеров: чей оклад и за какой месяц (по нему закрываются черновики), подпись окна
+// премии «имя · месяц», сегодняшний рабочий день — стартовая дата барабанов.
+function pysContext(){
+  const p = pysPerson(), m = FB.month || fbMonthNow();
+  return {employeeId: FB.person, monthKey: m, employeeName: (p && p.title) || FB.person || '', monthLabel: fbMonthT(m), today: _dayIsoFor(0)};
+}
+// Страница в середине раздела. Уже стоит — не пересобираем (поле под пальцем, открытая панель);
+// иначе — разметка пакета, значки, три контроллера и слушатели записи.
+function pysMount(){
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
+  ov.classList.remove('pyr'); ov.classList.add('pys');
+  let root = document.getElementById('ambar-salary-mobile');
+  if(root && PYS.off.length) return root;
+  pysUnmount();
+  mid.innerHTML = PYS_HTML;
+  root = document.getElementById('ambar-salary-mobile');
+  const phone = root.querySelector('.salary-phone');
+  pysIcons(root);
+  PYS.off.push(PYSC.initSalaryControls(root, phone, {nav: document.querySelector('.tabbar'), renderIcons: pysIcons, getContext: pysContext}));
+  PYS.off.push(PYSC.mountSalaryAmountFocus(root));
+  root.addEventListener('change', pysChange);
+  root.addEventListener('click', pysClick);
+  root.addEventListener('focusout', pysKbOut, true);
+  window.addEventListener('pointerdown', pysMenuTap, true);
+  PYS.off.push(() => window.removeEventListener('pointerdown', pysMenuTap, true));
+  if(window.ResizeObserver){ PYS.ro = new ResizeObserver(() => { pysFit(); pysAmountFit(); }); PYS.ro.observe(phone); }
+  return root;
+}
+// Меню валюты и периода контроллер пакета закрывает нажатием мимо — раньше, чем стрелка «назад» в
+// шапке получит свой click: без отметки она увела бы в карточку тем же касанием. Запоминаем, что
+// палец лёг на стрелку при открытом меню (окно — раньше слушателя пакета на документе): такой шаг
+// только закрывает меню (pysBack).
+function pysMenuTap(e){
+  const root = document.getElementById('ambar-salary-mobile');
+  PYS.menuTap = root && root.querySelector('.salary-option-menu:not([hidden])') && e.target && e.target.closest
+    && e.target.closest('#accOv .stk-x') ? performance.now() : 0;
+}
+// Уход со страницы: слушатели контроллеров на документе и окне сняты, замок записи и ключ сброшены
+// (PYS.seq — ответ записи, которая ещё в пути, чужой экран не тронет).
+function pysUnmount(){
+  PYS.off.splice(0).forEach(f => { try{ f(); }catch(e){} });
+  if(PYS.ro){ PYS.ro.disconnect(); PYS.ro = null; }
+  PYS.key = ''; PYS.busy = false; PYS.pend = ''; PYS.menuTap = 0; PYS.seq++;
+}
+function pysLeave(){ pysUnmount(); const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pys'); }
+function pysFail(){
+  pysLeave();
+  const mid = document.getElementById('accMid'); if(mid) mid.innerHTML = loadFail('accFinPerson()');
+}
+// Назад — в карточку того же человека, на прежнее место (PYS.cardTop запомнил pyrPersonSub).
+function pysToCard(){ FB.personSub = null; PYS.cardBack = true; accOpen('finperson'); }
+// Вход (accFinPerson при FB.personSub === 'salary') и каждое обновление книги. Нет книги — страница
+// стоит с прочерком и запертыми полями (экран не схлопывается); не пришла — картинка «Не удалось
+// загрузить»; человека в этом месяце нет — прежняя строка состояния в оболочке зарплат, с полосой
+// месяца (вернуться в месяц, где он есть).
+async function pysOpen(who){
+  FB.loanPage = false; FB.movePage = false; FB.depPage = false; FB.rpPage = false; FB.rpOut = false;
+  const m = FB.month = FB.month || fbMonthNow();
+  _setText('accTitle', 'Оклад'); _setText('accSub', who);
+  ACC_BACK = pysToCard;
+  const gone = () => FB.month !== m || ACC_VIEW !== 'finperson' || FB.personSub !== 'salary';
+  if(!fbBook(m)){
+    pysMount(); pysPaint(null, null);
+    try{ await fbLoad(m); }catch(e){ if(!gone()) pysFail(); return; }
+    if(gone()) return;
+  } else if(fbStale(m)){
+    fbLoad(m).then(() => { if(!gone()) fbRepaint(); }).catch(() => {});
+  }
+  const b = fbBook(m); if(!b) return;
+  const p = (fbCur(b).people || []).find(x => x.name === FB.person);
+  if(!p){ pysLeave(); pyrOpen('employee-sub', 'Оклад', who); pyrPut(pyrState('В этом месяце его нет в списке')); return; }
+  if(p.title && p.title !== p.name) _setText('accSub', p.title);
+  pysMount(); pysPaint(b, p);
+}
+// Книга → страница. Поля ставит renderSalary пакета (поле под пальцем и поле, чья запись в пути, не
+// трогает); «К выплате» — сумма месяца из книги, пока запись в пути — прочерк. Следом живые строки,
+// которых в макете нет: курс обменника, дни по сменам подсказкой, «На работе», «Вернулся», «Приезды».
+function pysPaint(b, p){
+  const root = document.getElementById('ambar-salary-mobile'); if(!root) return;
+  const m = FB.month || fbMonthNow(), key = (FB.person || '') + '\n' + m;
+  if(key !== PYS.key){ PYS.key = key; PYS.busy = false; PYS.pend = ''; PYS.seq++; }   // другой человек или месяц
+  const work = p ? (p.work || []) : [], w = work[fbWorkIdx(work, m)] || {}, today = _dayIsoFor(0);
+  PYSC.renderSalary(root, {
+    employeeId: FB.person, monthKey: m, monthLabel: fbMonthT(m),
+    canPrevious: true, canNext: m < fbMonthNow(), canEdit: !!p, saving: PYS.busy,
+    dirtyFields: PYS.busy && PYS.pend ? [PYS.pend] : [],
+    fields: p ? {amount: pysNum(p.rate), currency: p.cur === 'USD' ? 'USD' : 'AED', period: p.unit === 'day' ? 'day' : 'month',
+                 start: w.from || '', leave: w.to || '', days: p.days_set ? pysNum(p.days) : '',
+                 bonus: p.bonus_month > 0 ? pysNum(p.bonus_month) : '', rate: ''}
+              : {currency: 'AED', period: 'month'},
+    monthlyPayable: p && !PYS.busy ? p.to_pay : null
+  }, {renderIcons: pysIcons});
+  const q = sel => root.querySelector(sel);
+  q('.salary-phone').setAttribute('aria-busy', String(!p || PYS.busy));
+  q('[data-rate-value]').textContent = b ? fbFmtN(fbCur(b).usd, 1) : '—';
+  q('[name="days"]').placeholder = p && p.days_auto != null ? fbFmt(p.days_auto) : 'Не указано';
+  const part = !!(p && p.work_set && p.unit !== 'day' && p.work_days < p.month_days);
+  q('[data-work-row]').hidden = !part;
+  if(part){
+    q('[data-work-title]').textContent = 'На работе' + (p.work_days ? ' ' + fbWorkSpansT(p) : '');
+    q('[data-work-value]').innerHTML = `<b>${fbFmt(p.work_days)}</b> из ${fbFmt(p.month_days)} дн`;
+  }
+  const last = work[work.length - 1];
+  q('[data-back-row]').hidden = !(last && last.to && last.to <= today);
+  const stays = q('[data-stays]');
+  stays.hidden = work.length < 2;
+  stays.innerHTML = work.length < 2 ? '' : pysStaysHtml(work, m, today);
+  pysFit(); pysAmountFit();
+}
+// Число в поле: разряды через пробел, как у fbFmt, и до двух цифр после запятой (fbInFmt дробное
+// пишет слитно — «35050,5»).
+function pysNum(v){
+  if(v === null || v === undefined || v === '' || !isFinite(+v)) return '';
+  const n = Math.round(Math.abs(+v) * 100), fr = n % 100;
+  return (+v < 0 ? '−' : '') + fbFmt(Math.floor(n / 100)) + (fr ? ',' + (fr % 10 ? String(fr).padStart(2, '0') : String(fr / 10)) : '');
+}
+// Длинная сумма (семизначная, дробная) в поле оклада не помещается, а обрезанное число читается как
+// другое: шрифт на шаг меньше, пока не влезет. Пока поле под пальцем, размер не трогаем.
+function pysAmountFit(){
+  const inp = document.querySelector('#ambar-salary-mobile [name="amount"]');
+  if(!inp || document.activeElement === inp) return;
+  inp.style.fontSize = '';
+  let px = parseFloat(getComputedStyle(inp).fontSize) || 22;
+  while(px > 12 && inp.scrollWidth > inp.clientWidth + 1){ px -= 1; inp.style.fontSize = px + 'px'; }
+  inp.scrollLeft = 0;
+}
+function pysRepaint(){
+  const b = fbBook(FB.month), p = pysPerson();
+  if(b && !p){ accFinPerson(); return; }               // человека в месяце больше нет — состояние покажет pysOpen
+  pysPaint(b, p);
+}
+// «Приезды · N» — все периоды работы, свежий сверху, период открытого месяца золотом (как fbStaysHtml).
+function pysStaysHtml(work, m, today){
+  const cur = fbWorkIdx(work, m);
+  return `<h2>Приезды · ${work.length}</h2>` + work.map((w, k) => {
+    const d = fbStayDays(w);
+    const t = [w.from ? 'приехал ' + fbWorkDay(w.from) : 'приехал — не указано',
+               w.to ? (w.to > today ? 'уезжает ' : 'уехал ') + fbWorkDay(w.to) : 'работает'].join(' · ');
+    return `<div class="salary-stay${k === cur ? ' is-current' : ''}"><b>${k + 1}-й</b><span>${escS(t)}</span>${
+      d ? `<i>${d} ${pluralize(d, 'день', 'дня', 'дней')}</i>` : ''}</div>`;
+  }).reverse().join('');
+}
+// Ступень «короткий телефон». В макете — запрос контейнера по высоте телефона вместе с его шапкой
+// (82) и навигацией (81): 700 и ниже. Здесь шапка и таббар — оболочки, поэтому меряем отведённую
+// середину с той же поправкой; и когда живых строк больше, чем в макете, и страница не влезает, —
+// тоже плотнее, лишь бы не прокручивать. С клавиатурой (html.kb) середина сжата — не меряем, иначе
+// страница прыгала бы между ступенями при каждом фокусе.
+function pysFit(){
+  const phone = document.querySelector('#ambar-salary-mobile .salary-phone'), main = phone && phone.querySelector('.salary-main');
+  if(!main || main.clientHeight <= 0 || document.documentElement.classList.contains('kb')) return;
+  phone.classList.remove('is-short');
+  if(phone.clientHeight + 165 <= 700 || main.scrollHeight > main.clientHeight + 1) phone.classList.add('is-short');
+}
+// Уход фокуса с поля. Окно премии глушит focusout у себя (его черновик — не поле записи), а сторож
+// клавиатуры (vendor/ambar-kb.js) ждёт его на документе — передаём сами, иначе класс kb и спрятанный
+// таббар остались бы после закрытия окна. Клавиатура ушла — высоту таббара (--tbh: пока он спрятан,
+// cklBar меряет ноль) и ступень плотности заново.
+function pysKbOut(e){
+  if(e.target && e.target.closest && e.target.closest('.sb-layer')) setTimeout(() => document.dispatchEvent(new Event('focusout')), 0);
+  setTimeout(() => { if(!document.documentElement.classList.contains('kb')){ cklBar(); pysFit(); } }, 160);
+}
+// Подтверждённая правка: контроллер положил значение в родное поле и прислал change. Число — как у
+// fbSave (пробелы долой, запятая — точка, две цифры после запятой, пусто — «не задано»); не
+// изменилось — в сеть не ходим. Премия: 0 снимает записанную. Даты — в периоды работы (pysWork).
+function pysChange(e){
+  const el = e.target, name = el && el.name;
+  if(!PYS_FIELD[name] || !el.closest('.salary-main')) return;
+  const p = pysPerson();
+  if(!p || PYS.busy){ pysRepaint(); return; }
+  if(name === 'start' || name === 'leave'){ pysWork(name, el.value, p); return; }
+  let v, was;
+  if(name === 'currency'){ v = el.value === 'USD' ? 'USD' : 'AED'; was = p.cur === 'USD' ? 'USD' : 'AED'; }
+  else if(name === 'period'){ v = el.value === 'day' ? 'day' : 'month'; was = p.unit === 'day' ? 'day' : 'month'; }
+  else{
+    const raw = String(el.value || '').replace(/\s/g, '').replace(',', '.');
+    v = raw === '' ? null : (/^\d*\.?\d+$/.test(raw) ? Math.round(+raw * 100) / 100 : NaN);
+    if(Number.isNaN(v)){ pysRepaint(); _toast('Нужно число'); return; }
+    if(v !== null && v > 10000000){ pysRepaint(); _toast('Слишком большое число'); return; }
+    if(name === 'bonus'){ v = v || 0; was = p.bonus_month > 0 ? p.bonus_month : 0; }
+    else was = name === 'amount' ? p.rate : (p.days_set ? p.days : null);
+    if(v !== null && was !== null && was !== undefined && Math.abs(v - was) < .005) v = was;
+  }
+  if(v === was || (v === null && was === undefined)){ pysRepaint(); return; }
+  pysSave(name, '/api/owner/finance/book/pay/month', {field: PYS_FIELD[name], value: v});
+}
+// Даты «Вышел на работу» и «Уезжает» → период работы, который касается открытого месяца; правила —
+// как у прежних строк (fbWorkPicked / fbWorkClear): нет периода — начать или закрыть; дата выхода
+// позже отъезда у последнего периода — новый приезд; «Не указывать дату» у выхода без отъезда и
+// «Ещё работает» у периода без выхода — периода больше нет.
+function pysWork(name, ymd, p){
+  const work = p.work || [], i = fbWorkIdx(work, FB.month), w = work[i];
+  let body = null;
+  if(name === 'start'){
+    if(ymd) body = !w || (w.to && ymd > w.to && i === work.length - 1) ? {action: 'start', day: ymd}
+                 : {action: 'set', i, from: ymd, to: w.to || ''};
+    else if(w) body = w.to ? {action: 'set', i, from: '', to: w.to} : {action: 'del', i};
+  } else {
+    if(ymd) body = !w ? {action: 'end', day: ymd} : {action: 'set', i, from: w.from || '', to: ymd};
+    else if(w) body = w.from ? {action: 'set', i, from: w.from, to: ''} : {action: 'del', i};
+  }
+  if(!body || (w && body.action === 'set' && body.from === (w.from || '') && body.to === (w.to || ''))){ pysRepaint(); return; }
+  pysSave(name, '/api/owner/finance/book/pay/work', body);
+}
+// Запись. Пока она в пути, поля заперты, «К выплате» — прочерк (прежнее число уже неверно), выбранное
+// значение стоит на месте. Ответ приходит с книгой: числа — из неё. Отказ — книга прежняя, значение
+// возвращается, причина всплывающей. Ответ к чужому экрану (ушли, другой человек или месяц) кладёт
+// книгу в память и перерисовывает то, что открыто сейчас, — страницу «Оклад» не трогает.
+async function pysSave(name, url, body){
+  const m = FB.month, who = FB.person, seq = ++PYS.seq;
+  PYS.busy = true; PYS.pend = name;
+  pysRepaint();
+  let res = null, err = null;
+  try{ res = await ownerApi.ownerFetch(url, {method: 'POST', body: {...body, name: who, month: m, as: _meName()}}); }
+  catch(e){ err = e || {}; }
+  if(res && res.book) fbApply(res.book);
+  if(seq !== PYS.seq){ if(res && res.book) fbRepaint(); return; }
+  PYS.busy = false; PYS.pend = '';
+  if(err) _toast(FB_WK_ERR[(err.payload || {}).error] || fbCrErr(err) || 'Не удалось сохранить');
+  else{ try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){} }
+  pysRepaint();
+  if(res && res.book) fbPaint();                       // карточка «Финансы» под разделом — по свежей книге
+}
+// Стрелки месяца — общий месяц финансовых экранов (pyrMonth); «Вернулся» — прежний календарь нового приезда.
+function pysClick(e){
+  const st = e.target.closest('[data-month-step]');
+  if(st){ if(!st.disabled) pyrMonth(+st.dataset.monthStep); return; }
+  const bk = e.target.closest('[data-back-open]');
+  if(bk && !bk.disabled) fbWorkPick('back');
+}
+// Стрелка «назад» раздела при открытой панели даты, окне премии или меню — закрыть их, ничего не
+// записав (ровно на шаг); панели закрываются своими же кнопками, меню — своим Escape.
+function pysBack(){
+  const root = document.getElementById('ambar-salary-mobile'); if(!root) return false;
+  if(PYS.menuTap && performance.now() - PYS.menuTap < 1000){ PYS.menuTap = 0; return true; }   // меню закрыло это же касание
+  const sd = root.querySelector('.sd-layer:not([hidden]) [data-date-action="cancel"]');
+  if(sd){ sd.click(); return true; }
+  const sb = root.querySelector('.sb-layer:not([hidden]) [data-bonus-close]');
+  if(sb){ sb.click(); return true; }
+  if(root.querySelector('.salary-option-menu:not([hidden])')){ root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})); return true; }
+  return false;
 }
 // ── Аванс ───────────────────────────────────────────────────────────────
 // Владелец, 19 сен 2026: «водители могут попросить зарплату наперёд авансом;
@@ -31335,14 +32606,6 @@ async function fbAdvGo(name){
   }catch(e){ _toast(fbCrErr(e) || 'Не удалось записать'); }
 }
 
-async function fbPaySeg(field, value){
-  try{
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/month',
-      {method: 'POST', body: {month: FB.month, name: FB.person, field, value, as: _meName()}});
-    try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
-    if(res.book){ fbApply(res.book); accFinPerson(); }
-  }catch(e){ _toast('Не удалось сохранить'); }
-}
 function fbItems(p, month){
   const rows = (p.items || []).filter(it => it.before > 0 || it.start >= month);
   if(!rows.length) return '<div class="fb-none">Штрафов, авансов и премий нет</div>';
@@ -32968,7 +34231,8 @@ async function accLoadSummaries(){
 
 function accOpen(id){
   if(id === 'stock'){ openStock(); return; }          // у склада уже свой экран
-  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo', 'apg'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа» и зарплат
+  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
+  pysUnmount();                                        // страница «Оклад» уходит вместе с серединой — снять её слушатели
   _setRail('accRail', '');
   document.getElementById('accOv').classList.add('show');
   ACC_VIEW = id;
@@ -33032,6 +34296,8 @@ function accBack(){
   try{ SCAN.stop(); }catch(e){}
   // Открыта панель фильтра «РП−» — стрелка сначала закрывает её, не применяя (ровно на шаг)
   if(fbSelClose()) return;
+  // «Оклад»: открыта панель даты, окно премии или меню — стрелка сначала закрывает их, ничего не записав
+  if(pysBack()) return;
   // Черновик правок заявки: сперва спросить, потом уходить.
   if(typeof xsDirty === 'function' && xsDirty()){ xsAsk(accBack); return; }
   // Сначала шаг назад внутри раздела. В чек-лист возвращаемся только с его
@@ -33059,7 +34325,8 @@ function _accClose(keepCkl){
   ACC_BACK = null; NM_BACK = null; NM_WANT = null;
   FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = '';   // стрелки «назад» в список зарплат, в «Сейф» и на вкладку из РП− — только пока раздел открыт
   SFY.view = 'home'; SFY.pos = {home: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
-  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'rpo');
+  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'rpo', 'pys');
+  pysUnmount(); FB.payPos = null; FB.payBack = false;   // «Оклад» снят; место в ведомости помним только пока раздел открыт
   RPO.pos = {}; RPO.key = null; RPO.fail = null; FB.mvBack = null; FB.mvHist = false;   // «РП−» при следующем входе — с начала
   if(!keepCkl) CKL_RETURN = false;
   SCAN.stop();

@@ -132,7 +132,9 @@
   function doneShow(){
     const im = cur ? (cur.getAttribute('inputmode') || '') : '';
     const numeric = cur && (im === 'numeric' || im === 'decimal' || im === 'tel' || cur.type === 'number');
-    const own = cur && cur.classList && cur.classList.contains('stk-qty');
+    // data-kb-own — поле в окне со своими кнопками прямо над клавиатурой (окно премии на
+    // странице «Оклад» у владельца): плавающая «Готово» легла бы на них.
+    const own = cur && ((cur.classList && cur.classList.contains('stk-qty')) || (cur.hasAttribute && cur.hasAttribute('data-kb-own')));
     doneBtn().style.display = numeric && !own ? 'block' : 'none';
   }
   const _apply = apply;

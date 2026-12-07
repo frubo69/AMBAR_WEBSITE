@@ -3917,16 +3917,20 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
 #ambar-payroll .py-arithmetic .py-metric:nth-child(2)::before,#ambar-payroll .py-arithmetic .py-metric:nth-child(3)::before{position:absolute;top:26px;left:-15px;color:#9f91aa;font-size:13px;content:"−"}
 #ambar-payroll .py-arithmetic .py-metric:nth-child(3)::before{content:"="}
 #ambar-payroll .py-arithmetic .py-metric:last-child dd{color:var(--py-gold)}
-#ambar-payroll .py-rate{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;margin:14px -14px -14px;border-top:1px solid #403547;background:#191420}
-#ambar-payroll .py-rate-label{font-size:12px;line-height:18px}
+#ambar-payroll .py-rate{display:flex;align-items:center;justify-content:space-between;gap:12px;width:calc(100% + 28px);min-height:64px;padding:11px 14px;margin:14px -14px -14px;border-top:1px solid #403547;background:#191420;text-align:left}
+#ambar-payroll .py-rate-label{min-width:0;font-size:12px;line-height:18px}
 #ambar-payroll .py-rate small{display:block;font-size:11px;line-height:15px;color:var(--py-muted);margin-top:2px}
 #ambar-payroll .py-input-unit{display:flex;align-items:center;gap:7px;background:var(--py-raised);border:1px solid #493e53;border-radius:9px;padding:0 10px;min-width:0}
 #ambar-payroll .py-input-unit input{min-width:0;width:100%;padding:10px 0;border:0;background:transparent;font-size:16px;line-height:22px;text-align:right;font-variant-numeric:tabular-nums}
 #ambar-payroll .py-input-unit input::placeholder{color:#b2a6bf;opacity:1}
 #ambar-payroll .py-input-unit>span{font-size:11px;color:var(--py-muted);flex:none}
-/* Курс — число обменника, не поле (владелец, 30 ноя 2026: «не давай изменить»). */
-#ambar-payroll .py-rate-value{display:inline-flex;align-items:baseline;gap:5px;flex:none;font:500 18px/24px "Space Grotesk",sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
-#ambar-payroll .py-rate-value u{text-decoration:none;font:400 11px/15px Manrope,sans-serif;color:var(--py-muted)}
+/* Курс — число обменника, не поле (владелец, 30 ноя 2026: «не давай изменить»); с пакета 7 дек 2026
+   вся строка — кнопка перехода на страницу «Курсы валют» (число, AED и стрелка ↗). */
+#ambar-payroll .py-rate-value{display:flex;align-items:center;gap:8px;flex:none;padding:0 2px 0 8px}
+#ambar-payroll .py-rate-value>strong{font:500 21px/28px "Space Grotesk",sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#ambar-payroll .py-rate-value>small{margin:0;font-size:11px;line-height:18px;color:var(--py-muted)}
+#ambar-payroll .py-rate-value>svg.lucide{width:16px;height:16px;flex:none;margin-left:4px;color:#b6a9c2;pointer-events:none}
+#ambar-payroll .py-rate:active{background:#2c2334}
 #ambar-payroll .py-group-title{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 0 8px;border-bottom:1px solid var(--py-line)}
 #ambar-payroll .py-group-title h2{font-size:13px;line-height:20px;font-weight:600;display:flex;align-items:center;gap:8px}
 #ambar-payroll .py-group-title>span{font-size:11px;color:var(--py-muted)}
@@ -4054,6 +4058,43 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
 #ambar-payroll .py-app[data-density="tight"] .py-entry .py-entry-arrow{bottom:18px}
 #ambar-payroll .py-app[data-density="compact"] .py-nav{padding-top:8px;padding-bottom:9px}
 @container payroll (max-width:350px){#ambar-payroll .py-header{padding-left:11px;padding-right:11px;gap:8px}#ambar-payroll .py-month{margin-left:12px;margin-right:12px}#ambar-payroll .py-content{padding-left:12px;padding-right:12px}#ambar-payroll .py-entry{padding-left:15px;padding-right:15px}#ambar-payroll .py-entry-heading{gap:9px}#ambar-payroll .py-entry-body{padding-left:27px}#ambar-payroll .py-entry-heading strong{font-size:13px}#ambar-payroll .py-entry-value{font-size:29px;line-height:35px}#ambar-payroll .py-metric dd{font-size:20px;line-height:28px}#ambar-payroll .py-metrics{gap:14px}#ambar-payroll .py-arithmetic .py-metric:nth-child(n+2)::before{left:-12px;font-size:11px}#ambar-payroll .py-person{gap:8px;grid-template-columns:minmax(0,1fr) auto}#ambar-payroll .py-person-link{grid-template-columns:24px minmax(0,1fr);gap:7px;padding:8px}#ambar-payroll .py-person.pyr-arch{grid-template-columns:24px minmax(0,1fr) auto}#ambar-payroll .py-avatar{width:24px;height:28px}#ambar-payroll .py-person-amount>strong{font-size:17px}#ambar-payroll .py-person-name>strong{font-size:11px}#ambar-payroll .py-person-name>small{font-size:11px}#ambar-payroll .py-bonus-person small{font-size:11px;line-height:16px}}
+/* Пакет «Ведомость + Оклад + Аванс» (7 дек 2026): строки-кнопки «Добавить человека» и «Архив уехавших»
+   и нижнее окно «Новый сотрудник» (.pa-*) — payroll.css пакета как есть. */
+#ambar-payroll .py-add-zone{padding:0;border-color:#39313f;background:#211b29}
+#ambar-payroll .py-add-zone>.py-inline-link{min-height:54px;padding:0 16px;gap:12px;font-size:13px;font-weight:500}
+#ambar-payroll .py-add-zone>.py-inline-link>svg:first-child{width:18px;height:18px;color:var(--py-gold)}
+#ambar-payroll .py-add-zone>.py-inline-link>svg:last-child{width:15px;height:15px;margin-left:auto;color:var(--py-muted)}
+#ambar-payroll .pa-layer{position:absolute;inset:0;display:flex;align-items:flex-end;z-index:65;isolation:isolate}
+#ambar-payroll .pa-layer[hidden]{display:none}
+#ambar-payroll .py-app .pa-backdrop{position:absolute;inset:0;width:100%;height:100%;border:0;background:#06040bb0}
+#ambar-payroll .pa-sheet{position:relative;width:100%;max-height:calc(100% - 12px);overflow-y:auto;overscroll-behavior:contain;padding:8px 20px 20px;border:1px solid #3b3043;border-bottom:0;border-radius:22px 22px 0 0;background:#19131f;box-shadow:0 -16px 48px #00000033}
+#ambar-payroll .pa-handle{width:32px;height:4px;margin:0 auto 10px;border-radius:99px;background:#514758}
+#ambar-payroll .pa-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+#ambar-payroll .pa-header h2{margin:0;color:#eeeaeb;font-size:19px;line-height:26px;font-weight:600;letter-spacing:-.02em}
+#ambar-payroll .py-app .pa-close{display:grid;place-items:center;width:44px;height:44px;flex:none;border:0;border-radius:12px;background:transparent;color:#b0a5bc}
+#ambar-payroll .py-app .pa-close>svg.lucide{width:18px;height:18px}
+#ambar-payroll .pa-form{display:flex;flex-direction:column;gap:18px}
+#ambar-payroll .pa-field{display:flex;flex-direction:column;gap:7px;min-width:0}
+#ambar-payroll .pa-field>label,#ambar-payroll .pa-field>span{font-size:12px;line-height:18px;font-weight:400;color:#b0a5bc}
+#ambar-payroll .pa-field>input,#ambar-payroll .py-app .pa-role-trigger{width:100%;min-width:0;min-height:50px;border:1px solid #3c3145;border-radius:12px;background:#100c16;color:#eeeaeb;padding:12px 14px;font-size:16px;line-height:24px;font-weight:400}
+#ambar-payroll .pa-field>input::placeholder{color:#8f849b;opacity:1}
+#ambar-payroll .pa-field>input[aria-invalid="true"]{border-color:#dea5ad}
+#ambar-payroll .py-app .pa-role-trigger{display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:#231b2b}
+#ambar-payroll .pa-role-trigger>span{min-width:0;overflow-wrap:anywhere}
+#ambar-payroll .pa-role-trigger>svg.lucide{width:14px;height:14px;flex:none;color:#b0a5bc;pointer-events:none}
+#ambar-payroll .pa-role-trigger[aria-expanded="true"]>svg.lucide{transform:rotate(180deg)}
+#ambar-payroll .pa-role-field{position:relative}
+#ambar-payroll .pa-role-menu{position:relative;width:100%;flex:none;z-index:3;max-height:210px;overflow-y:auto;padding:6px;border:1px solid #4b3e56;border-radius:14px;background:#261e2e;box-shadow:0 12px 32px #00000055}
+#ambar-payroll .pa-role-menu[hidden]{display:none}
+#ambar-payroll .py-app .pa-role-menu>button{display:flex;align-items:center;justify-content:space-between;gap:16px;width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:9px;background:transparent;color:#d4cbdc;text-align:left;font-size:14px;line-height:20px;font-weight:400}
+#ambar-payroll .pa-role-menu>button>svg.lucide{width:16px;height:16px;flex:none;color:#d4cbdc;visibility:hidden}
+#ambar-payroll .pa-role-menu>button[aria-checked="true"]{background:#39303f;color:#eeeaeb}
+#ambar-payroll .pa-role-menu>button[aria-checked="true"]>svg.lucide{visibility:visible}
+#ambar-payroll .pa-error{margin:0;color:#dea5ad;font-size:12px;line-height:18px}
+#ambar-payroll .py-app .pa-submit{display:flex;align-items:center;justify-content:center;min-height:50px;width:100%;margin:2px 0 0;padding:12px 16px;border:0;border-radius:12px;background:#e2c386;color:#251c12;font-size:15px;line-height:22px;font-weight:600;text-align:center}
+#ambar-payroll .pa-sheet :is(input,button):disabled{opacity:.55}
+@container payroll (max-width:350px){#ambar-payroll .pa-sheet{padding-inline:16px}#ambar-payroll .pa-form{gap:14px}#ambar-payroll .pa-header{margin-bottom:12px}}
+@media(prefers-reduced-motion:no-preference){#ambar-payroll .pa-layer:not([hidden]) .pa-sheet{animation:pa-enter .18s ease-out}@keyframes pa-enter{from{transform:translateY(24px)}to{transform:translateY(0)}}}
 /* Load AFTER payroll-visual.css. The existing app owns its header and tab bar.
    Supply an actual allocated height; safe-bottom is 0 if already reserved. */
 #ambar-payroll{width:100%;height:var(--py-available-height,100%);min-height:0}
@@ -4087,6 +4128,9 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
 #accOv.pyr .stk-ttl-s:empty{display:none}
 /* Клавиатура (vendor/ambar-kb.js): снизу воздух — поле докручивается в центр экрана. */
 html.kb #accOv.pyr #ambar-payroll[data-shell="existing"] .py-content{padding-bottom:50vh}
+/* Окно «Новый сотрудник» — над клавиатурой и там, где она ложится поверх страницы, а не сжимает её
+   (сторож пишет её высоту в --kb и ставит kb-up; в телеграме на айфоне вебвью сжимается сам, --kb = 0). */
+html.kb-up #ambar-payroll .py-app .pa-layer{bottom:var(--kb,0px) !important}
 /* Гнездо перерисовки списка людей (fbPaint) — не узел раскладки: группы встают в колонку страницы с её зазором. */
 #ambar-payroll #fbList-people{display:contents}
 /* Ведомость по пакету 7 дек 2026: цифры в подписях, названии месяца и счётчиках групп — как в
@@ -4237,6 +4281,133 @@ html.kb #accOv.pyr #ambar-payroll[data-shell="existing"] .py-content{padding-bot
 #ambar-salary-mobile .salary-phone .salary-payout-number{margin-left:auto;max-width:100%}
 #ambar-salary-mobile .salary-phone .salary-payout-status{margin:0 0 4px;color:#b0a5bc;font-size:12px;line-height:18px}
 @container salary-mobile (max-width:350px){#ambar-salary-mobile .salary-phone .salary-fields .salary-accrued.salary-payout{padding-inline:10px}}
+/* Пакет «Ведомость + Оклад + Аванс» (7 дек 2026) — компактный «Оклад» на один экран: даты в два
+   столбца, «Премия и аванс» одной карточкой, которая превращается в две («Начислить премию» и «Выдать
+   аванс») с маленькой «Свернуть» под ними, под карточкой — кнопка «История» на всю оставшуюся высоту
+   и тонкая «В архив уехавших»; записи на странице «История» — карточками. Ниже — добавка salary.css
+   пакета как есть; ступени «короткий телефон» (700) и «самый короткий» (620) в макете — запросы
+   контейнера по высоте телефона вместе с шапкой и навигацией, здесь их ставит pysFit() классами
+   is-short и is-tiny на .salary-phone; въезд страницы истории — общий сдвиг экрана (navGo), своей
+   анимации у неё нет. */
+/* One screen: conditions above, navigation/actions below. */
+#ambar-salary-mobile .salary-phone{--salary-action-gap:12px;overflow:hidden}
+#ambar-salary-mobile .salary-header{padding:10px 16px;gap:12px}
+#ambar-salary-mobile .salary-header h1{font-size:18px;line-height:24px}
+#ambar-salary-mobile .salary-main{padding:12px 16px;gap:12px}
+#ambar-salary-mobile .salary-fields h2{padding:12px 14px 0;font-size:12px;line-height:18px}
+#ambar-salary-mobile .salary-controls{--salary-control-height:50px;margin:8px 14px 12px}
+#ambar-salary-mobile .salary-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px 14px;border-top:1px solid #2e2537}
+#ambar-salary-mobile .salary-phone .salary-dates .salary-row.salary-date-row{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:7px;min-height:0;padding:0;border:0}
+#ambar-salary-mobile .salary-phone .salary-dates .salary-date-title{font-size:12px;line-height:18px;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-phone .salary-dates button.salary-date{grid-template-columns:14px minmax(0,1fr) 10px;gap:6px;padding:0 10px}
+#ambar-salary-mobile .salary-phone .salary-dates button.salary-date>svg.lucide{width:14px;height:14px}
+#ambar-salary-mobile .salary-phone .salary-dates button.salary-date>svg.lucide:last-child{width:10px;height:10px}
+#ambar-salary-mobile .salary-phone .salary-fields .salary-accrued.salary-payout{min-height:62px;padding:8px 14px}
+#ambar-salary-mobile .salary-phone .salary-payout-number{font-size:28px;line-height:34px}
+#ambar-salary-mobile .salary-phone .salary-fields .salary-row.salary-bonus-row{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 14px}
+#ambar-salary-mobile .salary-phone button.salary-bonus-action{min-height:44px;padding:10px 12px}
+#ambar-salary-mobile .salary-extra-actions{--extra-ease:cubic-bezier(.22,1,.36,1);--extra-duration:320ms;min-width:0}
+#ambar-salary-mobile .salary-extra-morph{position:relative;height:44px;transition:height var(--extra-duration) var(--extra-ease)}
+#ambar-salary-mobile .salary-extra-panel{position:absolute;top:0;bottom:0;width:calc(50% + .5px);background:#211a28;border:1px solid #403447;pointer-events:none;transition:width var(--extra-duration) var(--extra-ease),border-radius var(--extra-duration) var(--extra-ease),border-color var(--extra-duration) var(--extra-ease),background-color var(--extra-duration) var(--extra-ease)}
+#ambar-salary-mobile .salary-extra-panel-left{left:0;border-radius:12px 0 0 12px;border-right-color:transparent}
+#ambar-salary-mobile .salary-extra-panel-right{right:0;border-radius:0 12px 12px 0;border-left-color:transparent}
+#ambar-salary-mobile .salary-phone button.salary-extra-toggle{position:absolute;inset:0;display:grid;grid-template-columns:16px minmax(0,1fr) 14px;align-items:center;gap:10px;width:100%;min-height:44px;padding:10px 12px;border:0;border-radius:12px;background:transparent;color:var(--salary-text);font-size:13px;line-height:20px;font-weight:500;opacity:1;visibility:visible;transform:translateY(0);transition:opacity 150ms ease,transform var(--extra-duration) var(--extra-ease),visibility 0s}
+#ambar-salary-mobile .salary-phone .salary-extra-toggle>svg.lucide{width:16px;height:16px;color:var(--salary-gold)}
+#ambar-salary-mobile .salary-phone .salary-extra-toggle>svg.lucide:last-child{width:14px;height:14px;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-extra-body{position:absolute;inset:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;min-width:0;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 170ms ease,visibility 0s 320ms}
+#ambar-salary-mobile .salary-phone .salary-extra-body>button.salary-bonus-action{position:relative;grid-template-columns:minmax(0,1fr) 20px;gap:6px 10px;align-content:center;min-width:0;min-height:44px;height:100%;padding:8px 14px;border:0;border-radius:14px;font-size:14px;line-height:20px;background:transparent;color:var(--salary-text);transform:translateX(5px);transition:transform var(--extra-duration) var(--extra-ease)}
+#ambar-salary-mobile .salary-phone .salary-extra-body>button.salary-bonus-action:last-child{transform:translateX(-5px)}
+#ambar-salary-mobile .salary-extra-copy{grid-column:1;grid-row:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+#ambar-salary-mobile .salary-extra-copy>small{font-size:11px;line-height:14px;font-weight:400;color:#b3a8bd;white-space:nowrap}
+#ambar-salary-mobile .salary-extra-copy>span{font-size:16px;line-height:20px;font-weight:500;letter-spacing:-.015em;color:var(--salary-text)}
+#ambar-salary-mobile .salary-phone .salary-extra-body>button.salary-bonus-action>svg.salary-extra-symbol{display:block;grid-column:2;grid-row:1;width:20px;height:20px;stroke-width:1.5;color:#cdbb96}
+#ambar-salary-mobile .salary-extra-accessible{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#ambar-salary-mobile .salary-extra-body .salary-bonus-total{grid-column:1/-1;font-size:12px;line-height:16px;white-space:normal;overflow-wrap:anywhere;color:var(--salary-text)}
+#ambar-salary-mobile .salary-extra-fold{height:0;display:flex;justify-content:center;overflow:hidden;opacity:0;transition:height var(--extra-duration) var(--extra-ease),opacity 170ms ease}
+#ambar-salary-mobile .salary-phone button.salary-extra-collapse{display:flex;flex:none;align-items:center;justify-content:center;gap:6px;min-width:100px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--salary-muted);font-size:11px;line-height:16px}
+#ambar-salary-mobile .salary-phone .salary-extra-collapse>svg.lucide{width:12px;height:12px}
+#ambar-salary-mobile .salary-extra-actions[data-expanded="true"] .salary-extra-morph{height:56px}
+#ambar-salary-mobile .salary-extra-actions[data-expanded="true"]:has([data-bonus-total]:not([hidden])) .salary-extra-morph{height:76px}
+#ambar-salary-mobile .salary-extra-actions[data-expanded="true"] .salary-extra-panel{width:calc(50% - 4px);border-radius:14px;border-color:#3c3244;background:#261f2e}
+#ambar-salary-mobile .salary-phone .salary-extra-actions[data-expanded="true"] button.salary-extra-toggle{opacity:0;visibility:hidden;transform:translateY(-4px);pointer-events:none;transition:opacity 120ms ease,transform var(--extra-duration) var(--extra-ease),visibility 0s 150ms}
+#ambar-salary-mobile .salary-extra-actions[data-expanded="true"] .salary-extra-body{opacity:1;visibility:visible;pointer-events:auto;transition:opacity 200ms ease 70ms,visibility 0s}
+#ambar-salary-mobile .salary-phone .salary-extra-actions[data-expanded="true"] .salary-extra-body>button.salary-bonus-action{transform:translateX(0)}
+#ambar-salary-mobile .salary-extra-actions[data-expanded="true"] .salary-extra-fold{height:44px;opacity:1}
+@media(prefers-reduced-motion:reduce){#ambar-salary-mobile .salary-extra-actions,#ambar-salary-mobile .salary-extra-actions *{transition:none!important}}
+#ambar-salary-mobile .salary-action-dock{flex:none;padding:var(--salary-action-gap) 16px 12px;display:flex;flex-direction:column;gap:var(--salary-action-gap);background:var(--salary-bg)}
+#ambar-salary-mobile .salary-phone:has(>.salary-action-dock:not([hidden]))>.salary-main{flex:0 1 auto;padding-bottom:0}
+#ambar-salary-mobile .salary-phone>.salary-action-dock:not([hidden]){flex:1 0 auto}
+#ambar-salary-mobile .salary-action-dock>.salary-history-link{flex:1 0 auto}
+#ambar-salary-mobile .salary-history-link{display:grid;grid-template-columns:22px minmax(0,1fr) 16px;align-items:center;gap:14px;min-height:58px;width:100%;padding:8px 18px;border:1px solid #3b3144;border-radius:16px;background:#1c1623;color:var(--salary-text);text-align:left}
+#ambar-salary-mobile .salary-history-copy{display:flex;flex-direction:column;min-width:0;gap:3px}
+#ambar-salary-mobile .salary-history-label{font-size:16px;line-height:21px;font-weight:500;letter-spacing:-.015em}
+#ambar-salary-mobile .salary-history-caption{font-size:12px;line-height:16px;font-weight:400;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-phone .salary-history-link>svg.salary-history-icon{width:22px;height:22px;stroke-width:1.6;color:#ceb885}
+#ambar-salary-mobile .salary-phone .salary-history-link>svg.salary-history-chevron{width:16px;height:16px;stroke-width:1.6;color:#a99bb6}
+#ambar-salary-mobile .salary-history-link:not(:disabled):active{background:#292131}
+#ambar-salary-mobile .salary-archive-link{flex:none;display:grid;grid-template-columns:16px minmax(0,1fr) 12px;align-items:center;gap:10px;min-height:44px;width:100%;padding:8px 14px;border:1px solid #342b3d;border-radius:11px;background:#120e18;color:#b9aec4;font-size:13px;line-height:20px;font-weight:400;text-align:left}
+#ambar-salary-mobile .salary-phone .salary-archive-link>svg.lucide{width:16px;height:16px;color:#a99bb6}
+#ambar-salary-mobile .salary-phone .salary-archive-link>svg.lucide:last-child{width:12px;height:12px}
+#ambar-salary-mobile .salary-archive-link:not(:disabled):active{background:#221a2c}
+#ambar-salary-mobile .salary-archive-link:disabled,#ambar-salary-mobile .salary-history-link:disabled{opacity:.5}
+#ambar-salary-mobile .salary-nav{padding:10px 10px 12px}
+#ambar-salary-mobile .salary-history-page{min-width:0}
+#ambar-salary-mobile .salary-history-record{padding:16px;border:1px solid var(--salary-line);border-radius:16px;background:var(--salary-surface);margin-bottom:10px}
+#ambar-salary-mobile .salary-history-copy>strong{font-size:15px;line-height:22px;font-weight:500}
+#ambar-salary-mobile .salary-history-copy>p{margin-top:4px;font-size:12px;line-height:18px;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-history-meta{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin-top:18px}
+#ambar-salary-mobile .salary-history-meta>time{font-size:12px;line-height:18px;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-history-value{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+#ambar-salary-mobile .salary-history-value>strong{font-size:20px;line-height:26px;font-weight:500;font-variant-numeric:tabular-nums}
+#ambar-salary-mobile .salary-history-value>span{font-size:12px;line-height:18px;color:var(--salary-muted)}
+#ambar-salary-mobile [data-history-state]{padding:28px 16px;border:1px solid var(--salary-line);border-radius:16px;background:var(--salary-surface);font-size:14px;line-height:22px;text-align:center;color:var(--salary-muted)}
+#ambar-salary-mobile .salary-history-retry{min-height:44px;padding:10px 16px;border-radius:12px;background:var(--salary-raised)}
+@container salary-mobile (max-width:350px){
+  #ambar-salary-mobile .salary-phone .salary-extra-body>button.salary-bonus-action{padding-inline:10px;column-gap:8px;grid-template-columns:minmax(0,1fr) 18px}
+  #ambar-salary-mobile .salary-phone .salary-extra-body>button.salary-bonus-action>svg.salary-extra-symbol{width:18px;height:18px}
+  #ambar-salary-mobile .salary-main{padding-inline:12px}
+  #ambar-salary-mobile .salary-dates{gap:10px;padding-inline:10px}
+  #ambar-salary-mobile .salary-phone .salary-dates button.salary-date{gap:5px;padding-inline:8px}
+  #ambar-salary-mobile .salary-phone .salary-dates button.salary-date>span{font-size:11px}
+  #ambar-salary-mobile .salary-action-dock{padding-inline:12px}
+}
+#ambar-salary-mobile .salary-phone.is-short .salary-action-dock{--salary-action-gap:8px}
+#ambar-salary-mobile .salary-phone.is-short .salary-header{padding-block:4px}
+#ambar-salary-mobile .salary-phone.is-short .salary-main{padding:8px 12px;gap:8px}
+#ambar-salary-mobile .salary-phone.is-short .salary-month{min-height:44px}
+#ambar-salary-mobile .salary-phone.is-short .salary-month button{height:44px}
+#ambar-salary-mobile .salary-phone.is-short .salary-fields h2{padding-top:8px;line-height:16px}
+#ambar-salary-mobile .salary-phone.is-short .salary-controls{--salary-control-height:44px;margin-block:6px 8px}
+#ambar-salary-mobile .salary-phone.is-short .salary-dates{padding-block:8px}
+#ambar-salary-mobile .salary-phone.is-short .salary-dates .salary-row.salary-date-row{gap:5px}
+#ambar-salary-mobile .salary-phone.is-short .salary-fields .salary-accrued.salary-payout{min-height:50px;padding-block:6px}
+#ambar-salary-mobile .salary-phone.is-short .salary-payout-line{min-height:36px}
+#ambar-salary-mobile .salary-phone.is-short .salary-payout-number{font-size:24px;line-height:30px}
+#ambar-salary-mobile .salary-phone.is-short .salary-fields .salary-row.salary-bonus-row{padding-block:4px}
+#ambar-salary-mobile .salary-phone.is-short .salary-action-dock{padding:var(--salary-action-gap) 12px 8px}
+#ambar-salary-mobile .salary-phone.is-short .salary-history-link{min-height:46px;padding:8px 16px;gap:12px}
+#ambar-salary-mobile .salary-phone.is-short .salary-history-label{font-size:15px;line-height:22px}
+#ambar-salary-mobile .salary-phone.is-short .salary-history-caption{display:none}
+#ambar-salary-mobile .salary-phone.is-short .salary-nav{padding-block:6px}
+#ambar-salary-mobile .salary-phone.is-tiny .salary-fields:not(.salary-stays)>h2{display:none}
+#ambar-salary-mobile .salary-phone.is-tiny .salary-controls{margin-top:4px;margin-bottom:6px}
+#ambar-salary-mobile .salary-phone.is-tiny .salary-main{padding-top:6px;padding-bottom:4px;gap:6px}
+#ambar-salary-mobile .salary-phone.is-tiny .salary-dates{padding-block:4px}
+#ambar-salary-mobile .salary-phone.is-tiny .salary-dates .salary-row.salary-date-row{gap:4px}
+#ambar-salary-mobile .salary-phone.is-tiny .salary-fields .salary-accrued.salary-payout{min-height:44px;padding-block:4px}
+#ambar-salary-mobile .salary-phone.is-tiny .salary-payout-line{min-height:34px}
+#ambar-salary-mobile .salary-phone.is-tiny .salary-fields .salary-row.salary-bonus-row{padding-block:3px;gap:6px}
+#ambar-salary-mobile .salary-phone.is-tiny .salary-fields .salary-row.salary-bonus-row:has(.salary-extra-actions){padding-block:0;gap:0}
+#ambar-salary-mobile .salary-phone.is-tiny .salary-history-link{min-height:44px;padding-block:7px}
+/* Ступень между обычной и «короткой» (pysFit): раскрытому блоку «Премия и аванс» не хватает меньше, чем отдаёт
+   кнопка «История» в её коротком виде, — ужимается только она, остальная страница остаётся обычной. */
+#ambar-salary-mobile .salary-phone.is-snug .salary-history-link{min-height:46px}
+#ambar-salary-mobile .salary-phone.is-snug .salary-history-caption{display:none}
+/* Свёрнутый блок: невидимые карточки действий с суммой премии выше самой свёрнутой карточки и на плотных
+   ступенях выступали за низ страницы — та качалась под пальцем на 2–6 px. В свёрнутом виде они обрезаны. */
+#ambar-salary-mobile .salary-extra-actions:not([data-expanded="true"]) .salary-extra-body{overflow:hidden}
+/* Замер раскрытого блока «Премия и аванс» (pysFit): вид на мгновение раскрыт, переходы блока на это время выключены. */
+#ambar-salary-mobile .salary-phone.pys-measure .salary-extra-actions,#ambar-salary-mobile .salary-phone.pys-measure .salary-extra-actions *{transition:none!important}
 /* integration.css пакета: рамки демонстрационного телефона нет, страница занимает выделенную середину. */
 #ambar-salary-mobile{width:100%;height:100%;min-width:0;min-height:0}
 #ambar-salary-mobile .salary-stage{width:100%;height:100%;min-width:0;min-height:0;padding:0;align-items:stretch}
@@ -4258,7 +4429,6 @@ html.kb #accOv.pyr #ambar-payroll[data-shell="existing"] .py-content{padding-bot
 #ambar-salary-mobile .salary-phone :is(.sd-layer,.sb-layer){border-radius:0}
 /* Клавиатура (vendor/ambar-kb.js): таббар прячется (общее правило html.kb), снизу воздух — поле докручивается в центр. */
 html.kb #accOv.pys #accMid{padding-bottom:0}
-html.kb #accOv.pys .salary-main{padding-bottom:50vh}
 /* Окно премии — над клавиатурой и там, где она ложится поверх страницы, а не сжимает её (тогда сторож
    пишет её высоту в --kb и ставит kb-up; в телеграме на айфоне вебвью сжимается сам, --kb = 0). */
 html.kb-up #ambar-salary-mobile .salary-phone .sb-layer{bottom:var(--kb,0px) !important}
@@ -4274,55 +4444,26 @@ html.kb-up #ambar-salary-mobile .salary-phone .sb-layer{bottom:var(--kb,0px) !im
 #ambar-salary-mobile .salary-stay>b{font-weight:500;color:var(--salary-text)}
 #ambar-salary-mobile .salary-stay.is-current>b{color:var(--salary-gold)}
 #ambar-salary-mobile .salary-stay>i{font-style:normal;white-space:nowrap;font-variant-numeric:tabular-nums}
-/* Общая история денег человека под «Окладом» и строки прежних разделов под ней (владелец, 7 дек 2026,
-   со снимками карточки «К выплате» с разбивкой и страницы «Оклад»: «пусть вот это будет а ниже история
-   просто штрафов премий удержаний всего вместе / в плане вообще убирай вот эту вкладку и вместо нее вот
-   это / а ниже история»). Строки ленты — те же, что были на карточке (pyrHistRow), в языке страницы.
-   Свой класс карточки (.salary-card), а не .salary-fields оклада: контроллер пакета запирает в
-   .salary-fields все кнопки на время записи — «Показать ещё» и строки разделов под это не идут. */
-#ambar-salary-mobile .salary-card{min-width:0;flex:none;border:1px solid var(--salary-line);border-radius:18px;background:var(--salary-surface)}
-#ambar-salary-mobile .salary-card>h2{padding:16px 14px 12px;font-size:14px;line-height:20px;font-weight:500;color:var(--salary-muted)}
-#ambar-salary-mobile .salary-history .pyp-mon{padding:12px 14px 0;border-top:1px solid #2e2537;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.02em;color:var(--salary-gold)}
-#ambar-salary-mobile .salary-history .py-history-row{display:grid;grid-template-columns:16px minmax(0,1fr);gap:10px;padding:12px 14px;border-top:1px solid #2e2537}
-#ambar-salary-mobile .salary-history .pyp-mon+.py-history-row{border-top:0;padding-top:8px}
-#ambar-salary-mobile .salary-history .py-history-row>svg.lucide{width:16px;height:16px;margin-top:2px;color:var(--salary-gold)}
-#ambar-salary-mobile .salary-history .py-history-row>div{min-width:0}
-#ambar-salary-mobile .salary-history .py-history-row strong{display:block;font-size:13px;line-height:20px;font-weight:500;overflow-wrap:anywhere}
-#ambar-salary-mobile .salary-history .py-history-row p{margin-top:2px;font-size:12px;line-height:18px;color:var(--salary-muted);overflow-wrap:anywhere}
-#ambar-salary-mobile .salary-history .py-history-bottom{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:6px}
-#ambar-salary-mobile .salary-history .py-history-bottom time{font-size:12px;line-height:18px;color:var(--salary-muted);white-space:nowrap}
-#ambar-salary-mobile .salary-history .py-history-bottom>span{display:flex;align-items:baseline;justify-content:flex-end;gap:6px;min-width:0;font-size:12px;line-height:18px;color:var(--salary-muted);text-align:right}
-#ambar-salary-mobile .salary-history .py-history-bottom b{font-size:15px;line-height:22px;font-weight:600;letter-spacing:-.02em;color:var(--salary-text);font-variant-numeric:tabular-nums;white-space:nowrap}
-#ambar-salary-mobile .salary-history .py-history-bottom b.pyp-plus{color:#a3bbaa}
-#ambar-salary-mobile .salary-history .py-muted-row,#ambar-salary-mobile .salary-history .py-muted-row .py-history-bottom b{color:#8f8499}
-#ambar-salary-mobile .salary-history .py-muted-row strong{text-decoration:line-through}
-#ambar-salary-mobile .salary-history .py-muted-row>svg.lucide{color:#7d7288}
-#ambar-salary-mobile .salary-history .py-empty-line{padding:0 14px 16px;font-size:12px;line-height:18px;color:var(--salary-muted)}
-#ambar-salary-mobile .salary-phone .salary-history button.pyr-more{display:block;width:calc(100% - 28px);min-height:46px;margin:2px 14px 14px;padding:12px;border:1px solid #423449;border-radius:12px;background:#251c2d;color:var(--salary-text);font-size:13px;font-weight:500;line-height:20px;text-align:center}
-#ambar-salary-mobile .salary-history .sk-line{display:block}
-#ambar-salary-mobile .salary-history .pyp-sk-ic{width:16px;height:16px;border-radius:5px;margin-top:2px}
-#ambar-salary-mobile .salary-history .pyp-sk-2{width:34%;margin-top:9px}
-#ambar-salary-mobile .salary-history .lf{padding:18px 12px}
-#ambar-salary-mobile .salary-phone button.salary-link{display:grid;grid-template-columns:18px minmax(0,1fr) auto 12px;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 14px;text-align:left;font-size:13px;line-height:20px;font-weight:400;color:var(--salary-text)}
-#ambar-salary-mobile .salary-phone button.salary-link+button.salary-link{border-top:1px solid #2e2537}
-#ambar-salary-mobile .salary-phone button.salary-link>svg.lucide{width:18px;height:18px;color:#a89bb6;pointer-events:none}
-#ambar-salary-mobile .salary-phone button.salary-link>svg.lucide:last-child{grid-column:4;width:12px;height:12px}
-#ambar-salary-mobile .salary-phone button.salary-link>small{grid-column:3;font-size:12px;line-height:18px;color:var(--salary-muted);white-space:nowrap}
-#ambar-salary-mobile .salary-phone button.salary-link:first-child{border-radius:17px 17px 0 0}
-#ambar-salary-mobile .salary-phone button.salary-link:last-child{border-radius:0 0 17px 17px}
-#ambar-salary-mobile .salary-phone button.salary-link:not(:disabled):active{background:#221a2a}
-/* «История» на странице человека — превью: свежие строки, сколько входит над блоком строк, и стрелка, вся карточка — вход на
-   страницу «История» (владелец, 7 дек 2026: «историю делай так чтобы под ней еще помещался блок аванс
-   заметка в архив уехавших … когда нажимаешь на историю тебя должно переносить на страницу»). На самой
-   странице «История» та же карточка без заголовка (он в шапке раздела) и со всей лентой. */
-#ambar-salary-mobile .salary-history>h2{display:flex;align-items:center;justify-content:space-between;gap:10px}
-#ambar-salary-mobile .salary-history>h2>svg.lucide{width:12px;height:12px;color:#a89bb6}
-#ambar-salary-mobile .salary-history.is-link{cursor:pointer;-webkit-tap-highlight-color:transparent}
-#ambar-salary-mobile .salary-history.is-link:active{background:#221a2a}
-#ambar-salary-mobile .salary-history.is-link:focus-visible{outline:2px solid var(--salary-gold);outline-offset:2px}
-#ambar-salary-mobile .salary-history>.pyp-mon:first-child{border-top:0;padding-top:14px}
-#ambar-salary-mobile .salary-history>.py-history-row:first-child{border-top:0}
-#ambar-salary-mobile .salary-history>.py-empty-line:first-child{padding-top:16px}
+/* Живое на компактной странице (в макете этого нет): с клавиатурой (html.kb) середина сжата — нижний
+   блок уходит, снизу воздух — поле докручивается в центр. */
+html.kb #ambar-salary-mobile .salary-action-dock{display:none}
+html.kb #accOv.pys #ambar-salary-mobile .salary-phone>.salary-main{padding-bottom:50vh}
+/* «История» — своя страница (data-page="history"): записи — карточки пакета (.salary-history-record).
+   Живое: лента одна за все месяцы — подпись месяца между карточками; премия — зелёным со знаком,
+   отменённое притушено и зачёркнуто; пока лента едет — те же карточки серыми полосками. */
+#ambar-salary-mobile .salary-history-page{flex:none}
+#ambar-salary-mobile .salary-history-month{padding:2px 2px 8px;font-size:12px;line-height:18px;font-weight:500;color:var(--salary-gold)}
+#ambar-salary-mobile .salary-history-record+.salary-history-month{padding-top:8px}
+#ambar-salary-mobile .salary-history-record:last-child{margin-bottom:0}
+#ambar-salary-mobile .salary-history-record :is(strong,p){overflow-wrap:anywhere}
+#ambar-salary-mobile .salary-history-meta>time{white-space:nowrap}
+#ambar-salary-mobile .salary-history-value>strong{white-space:nowrap}
+#ambar-salary-mobile .salary-history-value>strong.is-plus{color:#a3bbaa}
+#ambar-salary-mobile .salary-history-record.is-off :is(strong,time,p,span){color:#8f8499}
+#ambar-salary-mobile .salary-history-record.is-off .salary-history-copy>strong{text-decoration:line-through}
+#ambar-salary-mobile .salary-history-record.salary-history-skeleton .sk{display:block;height:12px;border-radius:6px}
+#ambar-salary-mobile .salary-history-record.salary-history-skeleton .salary-history-meta{margin-top:20px}
+#ambar-salary-mobile .salary-history-page .lf{padding:18px 12px}
 /* Полоса месяца листается пальцем (daySwipe — тот же жест, что у окна аналитики в «Финансах»): идёт
    за пальцем, улетает и прилетает с другой стороны; за край ленты не вылезает. */
 #ambar-salary-mobile .salary-main{overflow-x:hidden}
@@ -4335,6 +4476,122 @@ html.kb-up #ambar-salary-mobile .salary-phone .sb-layer{bottom:var(--kb,0px) !im
 #ambar-salary-mobile .salary-month.day-move{transition:transform .15s cubic-bezier(.3,0,.2,1)}
 #ambar-salary-mobile .salary-month.day-back{transition:transform .2s cubic-bezier(.2,.8,.3,1)}
 @media (prefers-reduced-motion:reduce){#ambar-salary-mobile .salary-month.day-move,#ambar-salary-mobile .salary-month.day-back{transition-duration:.01s}}
+/* ── «Аванс» человека (пакет «Ведомость + Оклад + Аванс», 7 дек 2026) ── своя страница за «Выдать аванс»
+   на «Окладе»: #ambar-advance в #ambar-advance-host. Ниже — advance.css пакета как есть (страница
+   уплотняется сама, запросами контейнера по своей высоте), две строки integration.css и оболочка. */
+#ambar-advance.ambar-advance{--av-bg:#0b0910;--av-surface:#19131f;--av-raised:#261f2e;--av-field:#100c16;--av-line:#392f42;--av-text:#eeeaeb;--av-muted:#b0a5bc;--av-gold:#e2c386;--av-negative:#ed8e91;position:relative;isolation:isolate;display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;width:100%;height:100%;font-family:Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--av-text);background:var(--av-bg);color-scheme:dark;container:advance-content / size;-webkit-font-smoothing:antialiased}
+#ambar-advance.ambar-advance *{box-sizing:border-box}#ambar-advance.ambar-advance [hidden]{display:none!important}
+#ambar-advance.ambar-advance :where(h2,p){margin:0}#ambar-advance.ambar-advance button,#ambar-advance.ambar-advance input{font:inherit;color:inherit;margin:0;-webkit-tap-highlight-color:transparent}
+#ambar-advance.ambar-advance button{border:0;text-align:left}#ambar-advance.ambar-advance input{min-width:0;width:100%;outline-offset:3px;border:0;border-radius:6px;background:none;font-size:16px;line-height:24px}
+#ambar-advance.ambar-advance :where(button,input):focus-visible{outline:2px solid var(--av-gold);outline-offset:3px}
+#ambar-advance.ambar-advance input::placeholder{color:#81748f;opacity:1}#ambar-advance.ambar-advance svg.lucide{width:20px;height:20px;stroke-width:1.6;flex:none;pointer-events:none}
+#ambar-advance.ambar-advance .av-page{display:flex;flex:1;flex-direction:column;min-height:0;overflow-y:auto;overscroll-behavior:contain}#ambar-advance.ambar-advance .av-form{display:flex;flex:1;flex-direction:column;min-height:min-content;gap:16px;margin:0}
+#ambar-advance.ambar-advance .av-editable{display:flex;flex-direction:column;gap:12px;min-width:0}
+#ambar-advance.ambar-advance .av-amounts{display:grid;grid-template-columns:minmax(0,1fr);background:var(--av-surface);border-radius:20px;padding:20px;gap:16px}
+#ambar-advance.ambar-advance[data-mode="parts"] .av-amounts{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+#ambar-advance.ambar-advance :where(.av-amount,.av-monthly){display:flex;flex-direction:column;min-width:0;gap:10px;font-size:13px;line-height:18px;color:var(--av-muted)}
+#ambar-advance.ambar-advance .av-monthly{border-left:1px solid var(--av-line);padding-left:16px}
+#ambar-advance.ambar-advance .av-money-input{display:flex;align-items:baseline;min-width:0;gap:8px}
+#ambar-advance.ambar-advance .av-money-input input{color:var(--av-gold);font-size:38px;line-height:46px;letter-spacing:-.045em;font-weight:600;font-variant-numeric:tabular-nums;min-height:44px}
+#ambar-advance.ambar-advance .av-money-input input::placeholder{font-size:24px;letter-spacing:-.025em;font-weight:400}
+#ambar-advance.ambar-advance .av-money-input small{font-size:12px;line-height:18px;letter-spacing:0;font-weight:400;color:var(--av-muted);flex:none}
+#ambar-advance.ambar-advance[data-mode="parts"] .av-money-input input{font-size:27px;line-height:36px}
+#ambar-advance.ambar-advance .av-method{display:grid;grid-template-columns:38px minmax(0,1fr) 16px;align-items:center;gap:12px;min-height:80px;width:100%;padding:14px 16px;border-radius:18px;background:var(--av-raised)}
+#ambar-advance.ambar-advance .av-method-icon{width:38px;height:38px;display:grid;place-items:center;background:#302737;border-radius:12px;color:#d1bf9e}
+#ambar-advance.ambar-advance .av-method-copy{display:flex;flex-direction:column;min-width:0;gap:4px}#ambar-advance.ambar-advance .av-method-copy small{font-size:11px;line-height:16px;color:var(--av-muted)}
+#ambar-advance.ambar-advance .av-method-copy>span{font-size:14px;line-height:20px;font-weight:500;overflow-wrap:anywhere}#ambar-advance.ambar-advance .av-method>svg{width:16px;height:16px;color:var(--av-muted)}
+#ambar-advance.ambar-advance .av-start{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;background:var(--av-surface);border-radius:13px}
+#ambar-advance.ambar-advance .av-start button{min-width:0;min-height:44px;padding:8px 6px;border-radius:10px;font-size:12px;line-height:16px;background:var(--av-surface);color:var(--av-muted);text-align:center;transition:background .2s,color .2s}
+#ambar-advance.ambar-advance .av-start button[aria-pressed="true"]{background:#39303b;color:#f1e8da;font-weight:500}
+#ambar-advance.ambar-advance .av-comment{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 16px;border-radius:14px;background:var(--av-surface);color:var(--av-muted)}
+#ambar-advance.ambar-advance .av-comment svg{width:18px;height:18px}#ambar-advance.ambar-advance .av-comment input{font-size:16px;line-height:24px;color:var(--av-text)}
+#ambar-advance.ambar-advance .av-bottom{display:flex;flex-direction:column;gap:12px;margin-top:auto;min-width:0}
+#ambar-advance.ambar-advance .av-summary{padding:18px 20px;border-radius:20px;background:var(--av-surface);min-width:0}
+#ambar-advance.ambar-advance .av-summary h2{font-size:13px;line-height:18px;font-weight:400;color:var(--av-muted);margin-bottom:16px}
+#ambar-advance.ambar-advance .av-summary-cells{display:grid;grid-template-columns:repeat(var(--av-columns,1),minmax(0,1fr));gap:16px;min-width:0}
+#ambar-advance.ambar-advance .av-summary-cell{min-width:0;display:flex;flex-direction:column;gap:7px}#ambar-advance.ambar-advance .av-summary-cell+ .av-summary-cell{border-left:1px solid var(--av-line);padding-left:16px}
+#ambar-advance.ambar-advance .av-summary-cell>span{font-size:12px;line-height:18px;color:var(--av-muted)}
+#ambar-advance.ambar-advance .av-summary-number{display:flex;align-items:baseline;gap:7px;flex-wrap:wrap;color:var(--av-gold);font-size:34px;line-height:40px;font-weight:600;letter-spacing:-.045em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#ambar-advance.ambar-advance .av-summary-number small{color:var(--av-muted);font-size:11px;line-height:16px;letter-spacing:0;font-weight:400}
+#ambar-advance.ambar-advance .av-summary-cells[data-count="2"] .av-summary-number{font-size:28px;line-height:34px}
+#ambar-advance.ambar-advance .av-summary-number.is-neutral{color:var(--av-text)}#ambar-advance.ambar-advance .is-negative{color:var(--av-negative)!important}
+#ambar-advance.ambar-advance .av-equation{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--av-line);color:var(--av-muted);font-size:12px;line-height:18px;font-variant-numeric:tabular-nums}
+#ambar-advance.ambar-advance .av-equation:empty{display:none}#ambar-advance.ambar-advance .av-equation span{display:inline-flex;gap:6px;align-items:baseline;flex-wrap:wrap}#ambar-advance.ambar-advance .av-equation strong{color:#d8d0dd;font-size:13px;font-weight:500}
+#ambar-advance.ambar-advance .av-summary-meta{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--av-line);font-size:12px;line-height:18px;color:var(--av-muted)}#ambar-advance.ambar-advance .av-summary-meta strong{font-weight:500;color:var(--av-text)}
+#ambar-advance.ambar-advance .av-primary,#ambar-advance.ambar-advance .av-secondary{width:100%;min-height:50px;border-radius:14px;padding:13px 18px;font-size:15px;line-height:22px;font-weight:500;text-align:center;display:flex;align-items:center;justify-content:center;gap:10px}
+#ambar-advance.ambar-advance .av-primary{background:var(--av-gold);color:#251c12}#ambar-advance.ambar-advance .av-secondary{background:var(--av-raised);color:var(--av-text)}
+#ambar-advance.ambar-advance button.av-issue{justify-content:space-between;min-height:54px;padding:16px 20px}#ambar-advance.ambar-advance .av-issue svg{width:18px;height:18px}
+#ambar-advance.ambar-advance button:active{filter:brightness(.95)}#ambar-advance.ambar-advance button:disabled{opacity:.5}#ambar-advance.ambar-advance .av-status{display:flex;flex:1;flex-direction:column;justify-content:center;align-items:center;gap:20px;font-size:14px;line-height:20px;text-align:center;color:var(--av-muted)}
+#ambar-advance.ambar-advance .av-layer{position:absolute;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;min-height:0;padding:12px}
+#ambar-advance.ambar-advance .av-shade{position:absolute;inset:0;background:#060409a6;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#ambar-advance.ambar-advance .av-dialog{position:relative;min-width:0;width:100%;max-height:100%;overflow-y:auto;overscroll-behavior:contain;background:var(--av-surface);border-radius:24px;padding:20px;box-shadow:0 18px 60px #00000055;animation:av-dialog-in 230ms cubic-bezier(.22,1,.36,1)}
+#ambar-advance.ambar-advance .av-layer[data-step="methods"]{align-items:flex-end;padding:0}#ambar-advance.ambar-advance .av-layer[data-step="methods"] .av-dialog{border-radius:22px 22px 16px 16px;padding:18px 16px 16px}
+#ambar-advance.ambar-advance .av-dialog-heading{display:flex;align-items:center;gap:12px;justify-content:space-between;margin-bottom:16px}#ambar-advance.ambar-advance .av-dialog-heading h2{font-size:18px;line-height:24px;font-weight:600;letter-spacing:-.02em;min-width:0;overflow-wrap:anywhere}
+#ambar-advance.ambar-advance .av-close{width:44px;height:44px;flex:none;display:grid;place-items:center;border-radius:14px;background:var(--av-raised);color:var(--av-muted)}
+#ambar-advance.ambar-advance .av-method-list{display:flex;flex-direction:column;gap:8px}#ambar-advance.ambar-advance .av-choice{display:grid;grid-template-columns:24px minmax(0,1fr) 20px;align-items:center;gap:12px;width:100%;min-height:76px;padding:14px;border-radius:15px;background:var(--av-raised);font-size:14px;line-height:21px}
+#ambar-advance.ambar-advance .av-choice-icon{display:flex;color:var(--av-muted)}#ambar-advance.ambar-advance .av-choice-mark{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;color:transparent;background:#42384b}#ambar-advance.ambar-advance .av-choice-mark svg{width:14px;height:14px;stroke-width:2}
+#ambar-advance.ambar-advance .av-choice[aria-pressed="true"]{background:#39303b}#ambar-advance.ambar-advance .av-choice[aria-pressed="true"] .av-choice-icon{color:var(--av-gold)}#ambar-advance.ambar-advance .av-choice[aria-pressed="true"] .av-choice-mark{color:#251c12;background:var(--av-gold)}
+#ambar-advance.ambar-advance .av-confirm-total{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}#ambar-advance.ambar-advance .av-confirm-total strong{font-size:38px;line-height:44px;font-weight:600;letter-spacing:-.045em;overflow-wrap:anywhere;min-width:0;color:var(--av-gold);font-variant-numeric:tabular-nums}#ambar-advance.ambar-advance .av-confirm-total>span{font-size:13px;color:var(--av-muted)}
+#ambar-advance.ambar-advance .av-confirm-subject{font-size:14px;line-height:22px;color:var(--av-muted)}#ambar-advance.ambar-advance .av-confirm-rows{margin:18px 0;display:flex;flex-direction:column;gap:12px}
+#ambar-advance.ambar-advance .av-confirm-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:baseline;gap:12px;font-size:12px;line-height:18px;color:var(--av-muted)}#ambar-advance.ambar-advance .av-confirm-row strong{font-size:14px;line-height:20px;font-weight:500;color:var(--av-text);text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#ambar-advance.ambar-advance .av-confirm-buttons,#ambar-advance.ambar-advance .av-payment-buttons{display:flex;flex-direction:column;gap:8px}
+#ambar-advance.ambar-advance .av-crypto-balance{display:flex;flex-direction:column;gap:8px;font-size:13px;line-height:20px;color:var(--av-muted);margin:4px 0 24px}#ambar-advance.ambar-advance .av-crypto-balance strong{font-size:26px;line-height:34px;font-weight:500;color:var(--av-text);letter-spacing:-.035em}
+@keyframes av-dialog-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@container advance-content (max-height:600px){
+ #ambar-advance.ambar-advance .av-form{gap:12px}#ambar-advance.ambar-advance .av-editable,#ambar-advance.ambar-advance .av-bottom{gap:10px}
+ #ambar-advance.ambar-advance .av-amounts{padding:16px 18px}#ambar-advance.ambar-advance .av-amount,#ambar-advance.ambar-advance .av-monthly{gap:6px}
+ #ambar-advance.ambar-advance .av-money-input input{font-size:34px;line-height:40px}#ambar-advance.ambar-advance .av-method{min-height:70px;padding:10px 14px}
+ #ambar-advance.ambar-advance .av-summary{padding:14px 18px}#ambar-advance.ambar-advance .av-summary h2{margin-bottom:10px}#ambar-advance.ambar-advance .av-summary-number{font-size:30px;line-height:36px}
+ #ambar-advance.ambar-advance .av-summary-cell{gap:4px}#ambar-advance.ambar-advance .av-equation,#ambar-advance.ambar-advance .av-summary-meta{margin-top:10px;padding-top:8px}
+}
+@container advance-content (max-height:560px){
+ #ambar-advance.ambar-advance .av-form{gap:8px}#ambar-advance.ambar-advance .av-editable,#ambar-advance.ambar-advance .av-bottom{gap:8px}
+ #ambar-advance.ambar-advance .av-amounts{padding:10px 14px;border-radius:16px;gap:12px}#ambar-advance.ambar-advance .av-amount,#ambar-advance.ambar-advance .av-monthly{gap:2px;font-size:12px;line-height:16px}#ambar-advance.ambar-advance .av-monthly{padding-left:12px}
+ #ambar-advance.ambar-advance .av-money-input input{font-size:30px;line-height:36px}#ambar-advance.ambar-advance[data-mode="parts"] .av-money-input input{font-size:24px;line-height:32px}
+ #ambar-advance.ambar-advance .av-method{grid-template-columns:28px minmax(0,1fr) 14px;min-height:56px;padding:8px 12px;gap:10px;border-radius:14px}#ambar-advance.ambar-advance .av-method-icon{width:28px;height:28px;border-radius:9px}#ambar-advance.ambar-advance .av-method-icon svg{width:17px;height:17px}#ambar-advance.ambar-advance .av-method-copy{gap:0}#ambar-advance.ambar-advance .av-method-copy small{display:none}#ambar-advance.ambar-advance .av-method-copy>span{font-size:13px;line-height:18px}
+ #ambar-advance.ambar-advance .av-start{padding:0;gap:4px}#ambar-advance.ambar-advance .av-start button{font-size:11px;line-height:16px}
+ #ambar-advance.ambar-advance .av-comment{min-height:44px;padding:8px 12px;gap:10px}
+ #ambar-advance.ambar-advance .av-summary{padding:12px 14px;border-radius:16px}#ambar-advance.ambar-advance .av-summary h2{margin-bottom:6px;font-size:12px;line-height:16px}#ambar-advance.ambar-advance .av-summary-cells{gap:12px}#ambar-advance.ambar-advance .av-summary-cell+ .av-summary-cell{padding-left:12px}#ambar-advance.ambar-advance .av-summary-cell{gap:2px}#ambar-advance.ambar-advance .av-summary-cell>span{font-size:11px;line-height:16px}#ambar-advance.ambar-advance .av-summary-number,#ambar-advance.ambar-advance .av-summary-cells[data-count="2"] .av-summary-number{font-size:25px;line-height:30px;gap:5px}
+ #ambar-advance.ambar-advance .av-equation,#ambar-advance.ambar-advance .av-summary-meta{margin-top:6px;padding-top:6px;font-size:11px;line-height:16px;gap:4px 8px}#ambar-advance.ambar-advance .av-equation strong{font-size:12px}
+ #ambar-advance.ambar-advance button.av-issue{min-height:46px;padding:12px 16px;font-size:14px;line-height:22px}
+ #ambar-advance.ambar-advance .av-dialog{padding:16px;border-radius:20px}#ambar-advance.ambar-advance .av-dialog-heading{margin-bottom:10px}#ambar-advance.ambar-advance .av-dialog-heading h2{font-size:16px;line-height:22px}#ambar-advance.ambar-advance .av-choice{min-height:62px;font-size:13px;line-height:18px}#ambar-advance.ambar-advance .av-confirm-total strong{font-size:32px;line-height:38px}#ambar-advance.ambar-advance .av-confirm-rows{margin:12px 0;gap:8px}#ambar-advance.ambar-advance .av-primary,#ambar-advance.ambar-advance .av-secondary{min-height:44px;padding:11px 14px;font-size:14px}
+}
+@container advance-content (max-height:400px){
+ #ambar-advance.ambar-advance .av-form,#ambar-advance.ambar-advance .av-editable,#ambar-advance.ambar-advance .av-bottom{gap:6px}
+ #ambar-advance.ambar-advance .av-summary{padding:8px 12px}#ambar-advance.ambar-advance .av-summary h2{margin-bottom:2px}#ambar-advance.ambar-advance .av-summary-cell{gap:0}#ambar-advance.ambar-advance .av-summary-number,#ambar-advance.ambar-advance .av-summary-cells[data-count="2"] .av-summary-number{font-size:22px;line-height:27px}
+ #ambar-advance.ambar-advance .av-equation,#ambar-advance.ambar-advance .av-summary-meta{margin-top:4px;padding-top:4px}
+ #ambar-advance.ambar-advance[data-mode="parts"] .av-summary h2{display:none}#ambar-advance.ambar-advance[data-mode="parts"] .av-summary-meta{border:0;padding-top:0}
+}
+/* A reduced visual viewport or enlarged text must stay reachable; never clip form controls. */
+@container advance-content (max-height:360px){#ambar-advance.ambar-advance .av-page{overflow-y:auto;overscroll-behavior:contain}#ambar-advance.ambar-advance .av-form{flex:none;min-height:100%}#ambar-advance.ambar-advance .av-bottom{margin-top:8px}}
+@media(prefers-reduced-motion:reduce){#ambar-advance.ambar-advance *, #ambar-advance.ambar-advance *::before, #ambar-advance.ambar-advance *::after{animation:none!important;transition:none!important}}
+#ambar-advance.ambar-advance{width:100%;height:100%;min-width:0;min-height:0}
+#ambar-advance.ambar-advance button:not(:disabled){cursor:pointer}
+/* Оболочка «Аванса» (#accOv.pya): шапка раздела («Аванс» / имя) и таббар — прежние; в середине —
+   #ambar-advance-host: полоса общего месяца (вид и жест — как у «Оклада») и страница пакета, которой
+   достаётся вся высота под полосой. Соседний «Окладу» маршрут, не внутри #ambar-salary-mobile.
+   Клавиатура: таббар прячется (общее правило html.kb); там, где она ложится поверх страницы (kb-up),
+   середина кончается над ней — страница сама уплотняется по высоте (запросы контейнера пакета). */
+#accOv.pya #accRail,#accOv.pya .stk-foot{display:none}
+#accOv.pya.show #accMid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
+#accOv.pya.bar-on #accMid{padding-bottom:var(--tbh,80px)}
+#accOv.pya .stk-ttl-s:empty{display:none}
+html.kb #accOv.pya #accMid{padding-bottom:0}
+html.kb-up #accOv.pya #accMid{padding-bottom:var(--kb,0px)}
+#accOv.pya #ambar-advance-host,#accOv .nav-ghost #ambar-advance-host{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px;padding:12px 16px;box-sizing:border-box;overflow:hidden;font-family:Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px;line-height:normal;font-variant-numeric:normal;color:#eeeaeb;background:#0b0910;-webkit-font-smoothing:antialiased}
+#ambar-advance-host>#ambar-advance.ambar-advance{flex:1 1 auto;height:auto}
+#ambar-advance-host .pya-month{position:relative;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;flex:none;min-height:48px;box-sizing:border-box;border:1px solid #3b3043;border-radius:13px;background:#19131f;touch-action:pan-y}
+#ambar-advance-host .pya-month::before{content:"";position:absolute;inset:-8px -1px}
+#ambar-advance-host .pya-month button{position:relative;display:grid;place-items:center;height:46px;margin:0;padding:0;border:0;background:none;color:#e2c386;font:inherit;-webkit-tap-highlight-color:transparent}
+#ambar-advance-host .pya-month button:disabled{color:#665b73;pointer-events:none}
+#ambar-advance-host .pya-month button>svg.lucide{width:20px;height:20px}
+#ambar-advance-host .pya-month>span{position:relative;text-align:center;font-size:15px;line-height:22px;font-weight:500;white-space:nowrap}
+#ambar-advance-host .pya-month.day-drag{transition:none}
+#ambar-advance-host .pya-month.day-move{transition:transform .15s cubic-bezier(.3,0,.2,1)}
+#ambar-advance-host .pya-month.day-back{transition:transform .2s cubic-bezier(.2,.8,.3,1)}
+@media (prefers-reduced-motion:reduce){#ambar-advance-host .pya-month.day-move,#ambar-advance-host .pya-month.day-back{transition-duration:.01s}}
+@media (max-width:350px){#accOv.pya #ambar-advance-host,#accOv .nav-ghost #ambar-advance-host{padding-inline:12px}}
+@media (max-height:640px){#accOv.pya #ambar-advance-host,#accOv .nav-ghost #ambar-advance-host{padding-block:8px;gap:8px}#ambar-advance-host .pya-month{min-height:44px}#ambar-advance-host .pya-month button{height:42px}}
 /* ── Сдвиг экрана и свайп назад с края (владелец, 7 дек 2026: «когда нажимаешь на историю тебя должно
    переносить на страницу как бы сдвигая экран и сделай чтобы свайпом вправо с края экрана можно было
    вернуться назад не только стрелкой в левом верхнем углу») ── слои перехода живут в #accOv рядом с
@@ -10505,21 +10762,6 @@ button.shl-p:active{transform:scale(.96)}
 .exp-pay.noscan{color:var(--warn);background:rgba(243,180,74,.14);border-color:rgba(243,180,74,.5)}
 .exp-pend-a .exp-pay{display:block;width:max-content;margin-left:auto}
 .exp-pend-ph{display:flex;gap:8px;margin-top:11px}
-/* Аванс: выбор строками (часть зарплаты / наперёд / по частям), ниже — сколько
-   он получит в этом и в следующем месяце. */
-.fb-adv{display:flex;flex-direction:column;gap:7px;padding:2px 0 8px}
-.fb-adv-o{display:flex;align-items:center;gap:11px;width:100%;padding:11px 12px;border-radius:13px;cursor:pointer;
-  font-family:inherit;text-align:left;color:var(--text);background:var(--card2);border:1px solid var(--border2)}
-.fb-adv-o.on{border-color:rgba(201,169,110,.55);background:var(--gold-soft)}
-.fb-adv-r{flex:0 0 auto;width:22px;height:22px;border-radius:50%;border:2px solid var(--border3);display:flex;
-  align-items:center;justify-content:center;color:#1a1408}
-.fb-adv-o.on .fb-adv-r{background:var(--gold2);border-color:var(--gold2)}
-.fb-adv-b{flex:1;min-width:0}
-.fb-adv-b b{display:block;font-size:13.5px;font-weight:700}
-.fb-adv-b i{display:block;font-style:normal;font-size:11.5px;color:var(--muted);margin-top:2px}
-.fb-adv-p{padding:4px 2px 2px;font-size:12.5px;color:var(--sub);line-height:1.45}
-.fb-adv-p i{font-style:normal}
-.fb-adv-p b{color:var(--gold2)}
 .exp-ph{flex:0 0 auto;width:96px;padding:0;border:0;background:none;cursor:pointer;
   font-family:inherit;text-align:left;color:var(--muted)}
 .exp-ph img{display:block;width:96px;height:72px;border-radius:10px;object-fit:cover;
@@ -23793,6 +24035,9 @@ const LUC = {
   'calendar-clock':   '<path d="M16 14v2.2l1.6 1"/><path d="M16 2v4"/><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M3 10h5"/><path d="M8 2v4"/><circle cx="16" cy="16" r="6"/>',
   'minus':            '<path d="M5 12h14"/>',
   'receipt-text':     '<path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/>',
+  'gift':             '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
+  'layers':           '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
+  'calendar-arrow-up': '<path d="m14 18 4-4 4 4"/><path d="M16 2v4"/><path d="M18 22v-8"/><path d="M21 11.343V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9"/><path d="M3 10h18"/><path d="M8 2v4"/>',
 };
 function luc(name, cls){
   return `<svg class="lucide lucide-${name}${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LUC[name] || ''}</svg>`;
@@ -25948,7 +26193,7 @@ function fhRatesTile(){
 // широкие кнопки на всю высоту, «Зарплатная ведомость», «Премии за стаж»,
 // «Штрафы / авансы / долги», карточка человека зонами и её подстраницы.
 // Данные, расчёты, ручки, подтверждения и переходы — прежние (fbSave,
-// fbPersonAdd, fbPersonOpen, tenPay, fbPendDo, fbPenEdit, fbAdvGo,
+// pyrAddSubmit, fbPersonOpen, tenPay, fbPendDo, fbPenEdit, pyaIssue,
 // fbItemForm, fbPayOut, pyrArchiveAsk; «Оклад» с 7 дек 2026 — своя страница,
 // pysOpen). Оболочка строится
 // на вход; та же страница того же месяца при обновлении книги не
@@ -25965,7 +26210,7 @@ function pyrMonthHtml(m){
 }
 function pyrShell(page, m){
   return `<div id="ambar-payroll" data-shell="existing"><div class="py-stage"><section class="py-app" data-page="${page}" aria-label="Зарплаты">
-    ${PYR_MONTH[page] ? pyrMonthHtml(m) : ''}<main id="pyContent" class="py-content"></main></section></div></div>`;
+    ${PYR_MONTH[page] ? pyrMonthHtml(m) : ''}<main id="pyContent" class="py-content"></main>${page === 'payroll' ? pyrAddHtml() : ''}</section></div></div>`;
 }
 function pyrBody(){ return document.getElementById('pyContent'); }
 function pyrPut(html){ const main = pyrBody(); if(main){ main.innerHTML = html; main.scrollTop = 0; pyrDensitySoon(); } }
@@ -30917,9 +31162,332 @@ async function accFinPay(){
   if(FB.payFrom === 'finpayroll') ACC_BACK = () => accOpen('finpayroll');
   const pos = FB.payBack ? FB.payPos : null; FB.payBack = false;
   pyrOpen('payroll', 'Зарплатная ведомость', '');
+  pyrAddMount();                                       // окно «Новый сотрудник» — на живой оболочке ведомости
   const m = FB.month, gone = () => FB.month !== m || ACC_VIEW !== 'finpay' || !document.getElementById('ambar-payroll');
   const b = await pyrBook(m, gone, 'accFinPay()', () => pyrPut(pyrPayHtml(null, m)));
   if(b){ pyrPayRender(b); if(pos) pyrPayPos(pos, b.month); }
+}
+// ── «Новый сотрудник» — окно ведомости ────────────────────────────────────
+// Пакет ChatGPT «Ведомость + Оклад + Аванс» (7 дек 2026): «Добавить человека» открывает нижнее окно
+// (имя, роль списком, «Добавить») вместо формы под строкой. Разметка и контроллер окна — из пакета как
+// есть (PYRC ниже); сам он ничего не пишет: по «Добавить» зовёт pyrAddSubmit — прежняя ручка
+// book/pay/person, в окне остаётся до ответа. Значения ролей — ключи книги (other / senior / operator /
+// driver), подписи — FB_ROLE_T; имя — до 40 знаков, как принимает сервер. Окно лежит в .py-app рядом с
+// лентой (перерисовка списка его не трогает) и кончается над таббаром; с клавиатурой — над ней.
+// Стрелка «назад» при открытом окне закрывает его, ничего не записав (pyrAddBack).
+// Контроллер окна — add-person-controls.js пакета как есть, в своём замыкании (имена не сойдутся с глобальными).
+const PYRC = (() => {
+/** Local form UI only. The host owns routes, permissions and the real write.
+ * onSubmit({name, role, monthKey}) must resolve only after server confirmation.
+ * Dispatch payroll:render after changes to page/month/permissions. */
+const payrollAddPersonMounts = new WeakMap();
+
+function initPayrollAddPerson(root, app, {
+  nav = null, getContext = () => ({}), onSubmit, renderIcons = () => {}
+} = {}) {
+  if (!root || !app || typeof onSubmit !== 'function') throw new TypeError('Mounted payroll root, app and onSubmit are required');
+  payrollAddPersonMounts.get(root)?.destroy();
+  const doc = root.ownerDocument, win = doc.defaultView;
+  const layer = app.querySelector('.pa-layer');
+  if (!layer) throw new Error('Add person sheet markup is missing');
+  const sheet = layer.querySelector('.pa-sheet');
+  const form = layer.querySelector('.pa-form');
+  const nameInput = layer.querySelector('#pyNewName');
+  const roleInput = layer.querySelector('#pyNewRole');
+  const roleTrigger = layer.querySelector('[data-role-open]');
+  const roleLabel = layer.querySelector('[data-role-label]');
+  const menu = layer.querySelector('.pa-role-menu');
+  const error = layer.querySelector('[data-add-error]');
+  const submit = layer.querySelector('[data-add-submit]');
+  const closeButton = sheet.querySelector('[data-add-close]');
+  const choices = [...menu.querySelectorAll('[data-role-choice]')];
+  const allowed = new Set([...roleInput.options].filter(option => !option.disabled).map(option => option.value));
+  const initialRole = allowed.has(roleInput.value) ? roleInput.value : [...allowed][0];
+  const off = [], inertStates = new Map(), disabledStates = new Map();
+  const originalBottom = layer.style.bottom;
+  const originalTabindex = sheet.getAttribute('tabindex');
+  const originalSubmit = submit.textContent;
+  sheet.setAttribute('tabindex', '-1');
+  if (!menu.id) menu.id = root.id + '-add-role-menu';
+  roleTrigger.setAttribute('aria-controls', menu.id);
+  let opener = null, openedContext = '', busy = false, destroyed = false, token = 0;
+  const context = () => getContext() || {};
+  const contextKey = value => JSON.stringify([value.page ?? null, value.monthKey ?? null]);
+  const mayAdd = value => value.canAdd !== false;
+  const listen = (node, type, fn, options) => {
+    node.addEventListener(type, fn, options);
+    off.push(() => node.removeEventListener(type, fn, options));
+  };
+  const focus = node => { if (node?.isConnected && !node.disabled) node.focus({preventScroll: true}); };
+  function clearError() {
+    error.hidden = true; error.textContent = '';
+    nameInput.removeAttribute('aria-invalid');
+    roleTrigger.removeAttribute('aria-invalid');
+  }
+  function syncRole() {
+    const option = [...roleInput.options].find(item => item.value === roleInput.value);
+    roleLabel.textContent = option?.textContent || 'Выберите роль';
+    roleTrigger.setAttribute('aria-label', 'Роль: ' + roleLabel.textContent);
+    for (const choice of choices) choice.setAttribute('aria-checked', String(choice.dataset.roleChoice === roleInput.value));
+  }
+  function updateBottom() {
+    let overlap = 0;
+    if (nav && nav.isConnected && !nav.hidden) {
+      const a = app.getBoundingClientRect(), b = nav.getBoundingClientRect();
+      if (Math.min(a.right, b.right) > Math.max(a.left, b.left)) overlap = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    }
+    layer.style.bottom = overlap + 'px';
+  }
+  function closeRole(restoreFocus = false) {
+    menu.hidden = true; roleTrigger.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) focus(roleTrigger);
+  }
+  function openRole() {
+    if (layer.hidden || busy || roleTrigger.disabled) return;
+    syncRole(); menu.hidden = false; roleTrigger.setAttribute('aria-expanded', 'true');
+    renderIcons(menu);
+    focus(choices.find(item => item.dataset.roleChoice === roleInput.value && !item.disabled) || choices.find(item => !item.disabled));
+  }
+  function setBusy(value) {
+    if (value === busy) return;
+    busy = value; sheet.setAttribute('aria-busy', String(value));
+    if (value) {
+      closeRole();
+      for (const control of layer.querySelectorAll('button,input,select')) {
+        disabledStates.set(control, control.disabled); control.disabled = true;
+      }
+      submit.textContent = 'Добавляем…'; focus(sheet);
+    } else {
+      for (const [control, disabled] of disabledStates) control.disabled = disabled;
+      disabledStates.clear(); submit.textContent = originalSubmit;
+    }
+  }
+  function setOpenerExpanded(value) {
+    for (const button of root.querySelectorAll('[data-action="toggle-add"]')) button.setAttribute('aria-expanded', String(value));
+    opener?.setAttribute('aria-expanded', String(value));
+  }
+  function closeInternal({force = false, restoreFocus = true, reset = false} = {}) {
+    if (busy && !force) return false;
+    token += 1;
+    closeRole(); setBusy(false); layer.hidden = true;
+    for (const [child, wasInert] of inertStates) child.inert = wasInert;
+    inertStates.clear(); setOpenerExpanded(false);
+    if (reset) { nameInput.value = ''; roleInput.value = initialRole; syncRole(); clearError(); }
+    if (restoreFocus && !destroyed) focus(opener?.isConnected ? opener : root.querySelector('[data-action="toggle-add"]'));
+    openedContext = ''; opener = null;
+    return true;
+  }
+  function open(button = root.querySelector('[data-action="toggle-add"]')) {
+    const current = context();
+    if (destroyed || busy || !mayAdd(current) || button?.disabled) return false;
+    if (!layer.hidden) return true;
+    opener = button; openedContext = contextKey(current); token += 1;
+    clearError(); syncRole(); closeRole();
+    for (const child of app.children) {
+      if (child === layer) continue;
+      inertStates.set(child, child.inert); child.inert = true;
+    }
+    setOpenerExpanded(true); layer.hidden = false; updateBottom(); renderIcons(layer);
+    // Keep the keyboard closed until the user actually chooses the name field.
+    focus(closeButton || sheet);
+    return true;
+  }
+  function close() { return closeInternal(); }
+  function refresh() {
+    if (layer.hidden || destroyed) return;
+    const current = context();
+    if (contextKey(current) !== openedContext || !mayAdd(current) || !root.contains(layer)) {
+      closeInternal({force: true, restoreFocus: false, reset: true}); return;
+    }
+    setOpenerExpanded(true); updateBottom(); syncRole();
+  }
+  listen(root, 'click', event => {
+    const button = event.target.closest('[data-action="toggle-add"]');
+    if (!button || !root.contains(button) || button.disabled) return;
+    event.preventDefault(); open(button);
+  });
+  listen(layer, 'click', event => {
+    if (event.target.closest('[data-add-close]')) { event.preventDefault(); close(); return; }
+    if (event.target.closest('[data-role-open]')) {
+      event.preventDefault(); menu.hidden ? openRole() : closeRole(true); return;
+    }
+    const choice = event.target.closest('[data-role-choice]');
+    if (!choice || choice.disabled || busy || !menu.contains(choice) || !allowed.has(choice.dataset.roleChoice)) return;
+    event.preventDefault(); roleInput.value = choice.dataset.roleChoice;
+    syncRole(); clearError(); closeRole(true);
+    roleInput.dispatchEvent(new win.Event('change', {bubbles: true}));
+  });
+  listen(doc, 'pointerdown', event => {
+    if (!menu.hidden && !menu.contains(event.target) && !roleTrigger.contains(event.target)) closeRole();
+  }, true);
+  listen(nameInput, 'input', clearError);
+  listen(roleInput, 'change', syncRole);
+  // These drafts belong to this dialog; don't let unrelated form saves run.
+  for (const type of ['change', 'focusout']) listen(layer, type, event => event.stopPropagation());
+  listen(form, 'submit', async event => {
+    event.preventDefault(); event.stopPropagation();
+    if (busy || destroyed || layer.hidden) return;
+    const current = context();
+    if (!mayAdd(current) || contextKey(current) !== openedContext) { refresh(); return; }
+    clearError();
+    const name = nameInput.value.trim(), role = roleInput.value;
+    if (!name || name.length > 60) {
+      error.textContent = !name ? 'Введите имя сотрудника' : 'Имя должно быть не длиннее 60 символов';
+      error.hidden = false; nameInput.setAttribute('aria-invalid', 'true'); focus(nameInput); return;
+    }
+    if (!allowed.has(role)) {
+      error.textContent = 'Выберите роль'; error.hidden = false;
+      roleTrigger.setAttribute('aria-invalid', 'true'); focus(roleTrigger); return;
+    }
+    const requestToken = ++token;
+    setBusy(true);
+    try {
+      await onSubmit({name, role, monthKey: current.monthKey});
+      if (destroyed || requestToken !== token) return;
+      // The host may have changed route without dispatching a render event.
+      if (contextKey(context()) !== openedContext) {
+        closeInternal({force: true, restoreFocus: false, reset: true}); return;
+      }
+      closeInternal({force: true, reset: true});
+    } catch (reason) {
+      if (destroyed || requestToken !== token) return;
+      if (contextKey(context()) !== openedContext || !mayAdd(context())) {
+        closeInternal({force: true, restoreFocus: false, reset: true}); return;
+      }
+      setBusy(false);
+      error.textContent = typeof reason?.message === 'string' && reason.message.trim() ? reason.message : 'Не удалось добавить сотрудника. Попробуйте ещё раз.';
+      error.hidden = false; focus(submit);
+    }
+  });
+  listen(layer, 'keydown', event => {
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      event.preventDefault(); if (!menu.hidden) closeRole(true); else close(); return;
+    }
+    if (event.target === roleTrigger && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+      event.preventDefault(); openRole(); return;
+    }
+    if (!menu.hidden && menu.contains(event.target) && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
+      event.preventDefault();
+      const items = choices.filter(item => !item.disabled);
+      const index = Math.max(0, items.indexOf(doc.activeElement));
+      const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+      focus(items[next]); return;
+    }
+    if (event.key !== 'Tab') return;
+    if (!menu.hidden) { event.preventDefault(); closeRole(true); return; }
+    const items = [...sheet.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled)')].filter(item => !item.closest('[hidden]'));
+    if (!items.length) { event.preventDefault(); focus(sheet); return; }
+    const first = items[0], last = items[items.length - 1];
+    if (event.shiftKey && (doc.activeElement === first || doc.activeElement === sheet)) { event.preventDefault(); focus(last); }
+    else if (!event.shiftKey && (doc.activeElement === last || doc.activeElement === sheet)) { event.preventDefault(); focus(first); }
+  });
+  listen(doc, 'focusin', event => {
+    if (!layer.hidden && !layer.contains(event.target)) focus(busy ? sheet : closeButton || sheet);
+  });
+  listen(root, 'payroll:render', refresh);
+  listen(win, 'resize', updateBottom, {passive: true});
+  if (win.visualViewport) listen(win.visualViewport, 'resize', updateBottom, {passive: true});
+  const observer = win.ResizeObserver ? new win.ResizeObserver(updateBottom) : null;
+  observer?.observe(app); if (nav) observer?.observe(nav);
+  function destroy() {
+    if (destroyed) return;
+    destroyed = true; closeInternal({force: true, restoreFocus: false});
+    off.splice(0).forEach(remove => remove()); observer?.disconnect();
+    layer.style.bottom = originalBottom;
+    if (originalTabindex === null) sheet.removeAttribute('tabindex'); else sheet.setAttribute('tabindex', originalTabindex);
+    if (payrollAddPersonMounts.get(root) === api) payrollAddPersonMounts.delete(root);
+  }
+  const api = {open, close, destroy};
+  payrollAddPersonMounts.set(root, api);
+  syncRole(); updateBottom();
+  return api;
+}
+return {initPayrollAddPerson};
+})();
+function pyrAddHtml(){
+  const opt = Object.keys(FB_ROLE_T);
+  return `<div id="pyAddPerson" class="pa-layer" hidden>
+  <button type="button" class="pa-backdrop" data-add-close aria-label="Закрыть без добавления"></button>
+  <section class="pa-sheet" role="dialog" aria-modal="true" aria-labelledby="pyAddPersonTitle">
+    <div class="pa-handle" aria-hidden="true"></div>
+    <header class="pa-header">
+      <h2 id="pyAddPersonTitle">Новый сотрудник</h2>
+      <button type="button" class="pa-close" data-add-close aria-label="Закрыть без добавления">${luc('x')}</button>
+    </header>
+    <form class="pa-form" novalidate>
+      <div class="pa-field">
+        <label for="pyNewName">Имя</label>
+        <input id="pyNewName" name="personName" type="text" autocomplete="off" enterkeyhint="done" maxlength="40" placeholder="Имя сотрудника" aria-describedby="pyAddPersonError">
+      </div>
+      <div class="pa-field pa-role-field">
+        <span id="pyRoleLabel">Роль</span>
+        <select id="pyNewRole" name="personRole" aria-label="Роль сотрудника" hidden>${opt.map(r => `<option value="${r}">${FB_ROLE_T[r]}</option>`).join('')}</select>
+        <button type="button" class="pa-role-trigger" data-role-open aria-labelledby="pyRoleLabel pyRoleValue" aria-haspopup="menu" aria-expanded="false" aria-controls="pyRoleMenu">
+          <span id="pyRoleValue" data-role-label>${FB_ROLE_T[opt[0]]}</span>${luc('chevron-down')}
+        </button>
+        <div id="pyRoleMenu" class="pa-role-menu" role="menu" aria-label="Роль сотрудника" hidden>${opt.map((r, i) =>
+          `<button type="button" data-role-choice="${r}" role="menuitemradio" aria-checked="${i === 0}"><span>${FB_ROLE_T[r]}</span>${luc('check')}</button>`).join('')}</div>
+      </div>
+      <p id="pyAddPersonError" class="pa-error" data-add-error role="alert" hidden></p>
+      <button type="submit" class="pa-submit" data-add-submit>Добавить</button>
+    </form>
+  </section>
+</div>`;
+}
+let PYR_ADD = null;                                    // {root, api}: контроллер окна на живой оболочке ведомости
+function pyrAddMount(){
+  const root = document.getElementById('ambar-payroll'), app = root && root.querySelector('.py-app[data-page="payroll"]');
+  if(PYR_ADD && PYR_ADD.root === root) return;
+  pyrAddUnmount();
+  if(!app || !app.querySelector('.pa-layer')) return;
+  const api = PYRC.initPayrollAddPerson(root, app, {nav: document.querySelector('.tabbar'), onSubmit: pyrAddSubmit,
+    getContext: () => ({page: 'payroll', monthKey: FB.month, canAdd: !!fbBook(FB.month)})});
+  root.addEventListener('focusout', pyrAddKbOut, true);
+  PYR_ADD = {root, api};
+}
+// Уход с ведомости: слушатели окна на документе и окне сняты (accOpen, _accClose).
+function pyrAddUnmount(){
+  if(!PYR_ADD) return;
+  try{ PYR_ADD.api.destroy(); }catch(e){}
+  PYR_ADD.root.removeEventListener('focusout', pyrAddKbOut, true);
+  PYR_ADD = null;
+}
+// Ведомость перерисована (книга, месяц) — окно сверяет, тот ли ещё месяц: сменился — закрывается без записи.
+function pyrAddSync(){ if(PYR_ADD && PYR_ADD.root.isConnected) PYR_ADD.root.dispatchEvent(new Event('payroll:render')); }
+// Окно глушит focusout у себя (его черновик — не поле записи), а сторож клавиатуры (vendor/ambar-kb.js)
+// ждёт его на документе — передаём сами, иначе класс kb и спрятанный таббар остались бы после ввода
+// имени (то же, что pysKbOut у окна премии). Клавиатура ушла — высоту таббара (--tbh) заново.
+function pyrAddKbOut(e){
+  if(!(e.target && e.target.closest && e.target.closest('.pa-layer'))) return;
+  setTimeout(() => document.dispatchEvent(new Event('focusout')), 0);
+  setTimeout(() => { if(!document.documentElement.classList.contains('kb')) cklBar(); }, 160);
+}
+// Запись — прежняя ручка. Не записалось — отказ без текста: окно само пишет «Не удалось добавить
+// сотрудника. Попробуйте ещё раз.» и остаётся открытым с набранным.
+async function pyrAddSubmit({name, role, monthKey}){
+  let res;
+  try{
+    res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/person', {method: 'POST', body: {name, role, month: monthKey, as: _meName()}});
+  }catch(e){
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('error'); }catch(x){}
+    throw new Error('');
+  }
+  try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+  if(res && res.book){ fbApply(res.book); if(ACC_VIEW === 'finpay') fbPaint(); }
+}
+function pyrAddBack(){
+  if(!document.querySelector('#ambar-payroll .pa-layer:not([hidden])')) return false;
+  if(PYR_ADD) PYR_ADD.api.close();                     // запись в пути — окно остаётся, шаг назад не идёт
+  return true;
+}
+// «Курс доллара» в ведомости — вход на прежнюю страницу «Курсы валют» (пакет 7 дек 2026); курс здесь
+// по-прежнему только число обменника. Назад — в ведомость того же месяца, на прежнее место списка.
+function pyrRatesGo(){
+  const main = pyrBody();
+  FB.payPos = main ? {month: FB.month, name: '', top: main.scrollTop, off: 0} : null;
+  accOpen('finrates');
+  ACC_BACK = () => { FB.payBack = !!FB.payPos; accOpen('finpay'); };
 }
 // Назад из карточки человека — ведомость на прежнем месте (владелец, 7 дек 2026,
 // пакет «Зарплатная ведомость + Оклад»: назад — ровно на шаг, с тем же месяцем и
@@ -30932,21 +31500,24 @@ function pyrPayPos(pos, month){
   else if(pos.month === month) main.scrollTop = pos.top;
 }
 // Та же страница того же месяца уже стоит — числа на место (fbPaint), список
-// людей перерисуется там же; форма «Добавить человека» с набранным остаётся.
+// людей перерисуется там же; окно «Новый сотрудник» лежит вне ленты и с
+// набранным остаётся (pyrAddSync: сменился месяц — закрывается без записи).
 function pyrPayRender(b){
   const main = pyrBody(); if(!main) return;
   const page = main.querySelector('.py-page[data-month]');
-  if(page && page.dataset.month === b.month && !page.dataset.loading){ fbPaint(); pyrArchSync(b); return; }
+  if(page && page.dataset.month === b.month && !page.dataset.loading){ fbPaint(); pyrArchSync(b); pyrAddSync(); return; }
   pyrPut(pyrPayHtml(b, b.month));
+  pyrAddSync();
 }
 // Страница: итог месяца формулой (к выплате − выплачено = осталось), курс
 // доллара — число обменника, не поле (владелец, 30 ноя 2026: «курс нельзя
 // менять и бери его с обменника, просто отображай там, но не давай
 // изменить»; до того — поле usd месяца через fbSave), люди по ролям,
-// «Добавить человека» с формой под строкой. Без книги — прочерки, «Загрузка…».
-// С 7 дек 2026 (пакет «Зарплатная ведомость + Оклад») форма — как в пакете:
-// подпись и поле имени соседями, строка ошибки над кнопкой (fbPersonAdd пишет
-// её сюда, а не всплывающей), кнопка заперта, пока запись в пути.
+// «Добавить человека» и «Архив уехавших». Без книги — прочерки, «Загрузка…».
+// С пакета «Ведомость + Оклад + Аванс» (7 дек 2026): строка курса — кнопка на
+// страницу «Курсы валют» (pyrRatesGo; сам курс по-прежнему только число),
+// «Добавить человека» открывает нижнее окно «Новый сотрудник» (pyrAddHtml,
+// PYRC) вместо формы под строкой.
 function pyrPayHtml(b, m){
   const pay = b ? fbCur(b) : null, t = pay ? (pay.totals || {}) : {}, auto = !!(pay && pay.usd_auto);
   const dd = (key, v, neg) => `<dd data-f="${key}"${neg ? ' data-fc="neg"' : ''}${neg && v < 0 ? ' class="dn"' : ''}>${fbFmtN(v)}</dd>`;
@@ -30958,20 +31529,14 @@ function pyrPayHtml(b, m){
         <div class="py-metric"><dt>Выплачено</dt>${dd('pay.paid', t.paid)}</div>
         <div class="py-metric"><dt>Осталось</dt>${dd('pay.left', t.left, true)}</div>
       </dl>
-      <div class="py-rate">
-        <span class="py-rate-label">Курс доллара<small data-show="pay.usd_auto_on"${auto ? '' : ' hidden'}>по обменнику</small></span>
-        <b class="py-rate-value" data-f="pay.usd" data-dec="1">${pay ? fbFmtN(pay.usd, 1) : '—'}<u>AED</u></b>
-      </div>
+      <button type="button" class="py-rate" data-route="currency-rates" aria-label="Курс доллара — открыть курсы валют" onclick="pyrRatesGo()">
+        <span class="py-rate-label">Курс доллара<small id="pyRateSource" data-show="pay.usd_auto_on"${auto ? '' : ' hidden'}>по обменнику</small></span>
+        <span class="py-rate-value"><strong data-exchange-rate data-f="pay.usd" data-dec="1">${pay ? fbFmtN(pay.usd, 1) : '—'}</strong><small>AED</small>${luc('arrow-up-right')}</span>
+      </button>
     </section>
     ${b ? `<div id="fbList-people">${fbPeopleHtml(b)}</div>
     <section class="py-add-zone" id="pyAddZone">
-      <button type="button" class="py-inline-link" data-action="toggle-add" aria-expanded="false" aria-controls="fbAdd-person" onclick="fbAddToggle('person')">${luc('plus')}<span>Добавить человека</span>${luc('chevron-down')}</button>
-      <div class="py-form" id="fbAdd-person" hidden>
-        <label for="fbAmt-person">Имя</label><input class="py-field" id="fbAmt-person" autocomplete="off" maxlength="40" oninput="fbAddErr('')" onkeydown="if(event.key==='Enter'){fbPersonAdd()}">
-        <div class="py-options" id="fbRole" aria-label="Роль">${fbRoleChips(true)}</div>
-        <p class="py-inline-status" data-add-error role="alert" hidden></p>
-        <button type="button" class="py-primary" data-action="add-person" onclick="fbPersonAdd()">Добавить</button>
-      </div>
+      <button type="button" class="py-inline-link" data-action="toggle-add" aria-haspopup="dialog" aria-expanded="false" aria-controls="pyAddPerson">${luc('plus')}<span>Добавить человека</span>${luc('chevron-right')}</button>
     </section>
     <section class="py-add-zone pyr-arch-zone">
       <button type="button" class="py-inline-link" data-action="archive" onclick="pyrArchiveGo()">${luc('archive')}<span>Архив уехавших</span><small class="pyr-arch-n" id="pyArchN">${pyrArchN(pay)}</small>${luc('chevron-right')}</button>
@@ -31006,11 +31571,9 @@ function fbDupesHtml(dupes){
         <p class="pyr-dupe-f">Переименуйте одного из них в «Водителях» — и оба встанут в ведомость.</p></div>`).join('')}</div></section>`;
 }
 const FB_ROLE_T = {other: 'Офис', senior: 'Старший оператор', operator: 'Операторы', driver: 'Водители'};
-// py — кнопки роли в языке пакета (ведомость); иначе прежние чипы (бюджет).
-function fbRoleChips(py){
-  return Object.keys(FB_ROLE_T).map(r => py
-    ? `<button type="button" data-role="${r}" aria-pressed="${FB.role === r}" onclick="fbRolePick('${r}')">${FB_ROLE_T[r]}</button>`
-    : `<button class="chip${FB.role === r ? ' on' : ''}" onclick="fbRolePick('${r}')">${FB_ROLE_T[r]}</button>`).join('');
+// Чипы роли в форме «Добавить человека» бюджета; в ведомости роль выбирают в окне «Новый сотрудник» (pyrAddHtml).
+function fbRoleChips(){
+  return Object.keys(FB_ROLE_T).map(r => `<button class="chip${FB.role === r ? ' on' : ''}" onclick="fbRolePick('${r}')">${FB_ROLE_T[r]}</button>`).join('');
 }
 // Строка человека: инициалы, имя, под ним оклад и дни, справа сумма — к
 // выплате или, когда всё выплачено, выплаченное зелёным; минус красным.
@@ -31036,39 +31599,25 @@ function fbPersonRow(p){
 FB.role = 'other';
 function fbRolePick(r){
   FB.role = r;
-  const box = document.getElementById('fbRole'); if(box) box.innerHTML = fbRoleChips(box.classList.contains('py-options'));
+  const box = document.getElementById('fbRole'); if(box) box.innerHTML = fbRoleChips();
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
-// Ошибка формы «Добавить человека»: в ведомости — строкой над кнопкой (пакет
-// 7 дек 2026), в бюджете, где такой строки нет, — всплывающей, как было.
-function fbAddErr(text){
-  const el = document.querySelector('#fbAdd-person [data-add-error]');
-  if(el){ el.textContent = text || ''; el.hidden = !text; }
-  else if(text) _toast(text);
-}
+// «Добавить человека» в бюджете (в ведомости — окно «Новый сотрудник», pyrAddSubmit; ручка та же).
 async function fbPersonAdd(){
   if(FB.addBusy) return;                       // Enter и кнопка разом — одна запись
   const name = fbTxt('fbAmt-person');
-  if(!name){ fbAddErr('Как зовут'); return; }
-  const btn = document.querySelector('#fbAdd-person [data-action="add-person"]');
-  FB.addBusy = true; if(btn) btn.disabled = true;
-  fbAddErr('');
+  if(!name){ _toast('Как зовут'); return; }
+  FB.addBusy = true;
   try{
     const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/person',
       {method: 'POST', body: {name, role: FB.role, month: FB.month, as: _meName()}});
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
     if(res.book){ fbApply(res.book); fbPaint(); }
-    // ведомость в новом виде: форма стоит отдельно от списка — закрыть и очистить самим
-    const f = document.getElementById('fbAdd-person'), inp = document.getElementById('fbAmt-person');
-    if(f && f.classList.contains('py-form')){ f.hidden = true; if(inp) inp.value = ''; const tg = f.previousElementSibling; if(tg && tg.hasAttribute('aria-expanded')) tg.setAttribute('aria-expanded', 'false'); }
     // в бюджете новый человек сразу ждёт оклад: открываем ему строку правки
     if(document.getElementById('fbList-bud')){ FB.edit = {kind: 'rate', id: name}; fbBudRepaint(); }
     else fbBudRepaint();
-  }catch(e){ fbAddErr('Не удалось добавить'); }
-  finally{
-    FB.addBusy = false;
-    const b2 = document.querySelector('#fbAdd-person [data-action="add-person"]'); if(b2) b2.disabled = false;
-  }
+  }catch(e){ _toast('Не удалось добавить'); }
+  finally{ FB.addBusy = false; }
 }
 function fbPersonOpen(name, from){
   // из ведомости: запомнить, где стояла строка, — стрелка назад вернёт список на то же место
@@ -31077,7 +31626,7 @@ function fbPersonOpen(name, from){
     FB.payPos = main ? {month: FB.month, name, top: main.scrollTop,
                         off: row ? row.getBoundingClientRect().top - main.getBoundingClientRect().top : 0} : null;
   }
-  FB.person = name; FB.personFrom = from || 'finpay'; FB.personSub = null; FB.histLim = 0;
+  FB.person = name; FB.personFrom = from || 'finpay'; FB.personSub = null; PYS.extra = false;
   navGo(1, () => accOpen('finperson'));               // страница человека въезжает справа
   ACC_BACK = pyrPersonBack;
 }
@@ -31313,27 +31862,29 @@ async function pyrReturnSend(name, day){
 }
 
 // ── Экран человека ────────────────────────────────────────────────────────
-// Нажатие на строку ведомости открывает сразу «Оклад» (страница пакета 7 дек
-// 2026, pysOpen), под ним — общая история денег человека, ниже — строки прежних
-// разделов. Владелец, 7 дек 2026, со снимками карточки «К выплате» с разбивкой
-// (Оклад · Премии · Штрафы и удержания · Аванс · Выплачено) и страницы «Оклад»:
-// «пусть вот это будет а ниже история просто штрафов премий удержаний всего
-// вместе / в плане вообще убирай вот эту вкладку и вместо нее вот это / а ниже
-// история». Карточки с разбивкой (6 дек 2026, pyrPersonHtml) больше нет.
-// Тем же вечером, со снимком строк «Удержания и премии» и «Выплаты»: «вот это
-// убирай, историю делай так чтобы под ней еще помещался блок аванс заметка в
-// архив уехавших … когда нажимаешь на историю тебя должно переносить на
-// страницу как бы сдвигая экран». Теперь под окладом — превью истории
-// (несколько свежих строк; вся карточка — вход на страницу «История», hist) и
-// блок из трёх строк: Аванс · Заметка · В архив уехавших (pysLinksHtml). Аванс
-// и Заметка — прежние подстраницы с прежним блоком целиком. Строк «Удержания и
-// премии» и «Выплаты» больше нет: их подстраницы (items, pays) остались в коде,
-// но входа с этой страницы к ним нет — записанное снимают в «Штрафы / авансы /
-// долги» → «Дисциплина», зарплату платят в «РП−» → «Зарплаты».
+// Нажатие на строку ведомости открывает сразу «Оклад» (pysOpen). Владелец,
+// 7 дек 2026, со снимками карточки «К выплате» с разбивкой (Оклад · Премии ·
+// Штрафы и удержания · Аванс · Выплачено) и страницы «Оклад»: «пусть вот это
+// будет а ниже история просто штрафов премий удержаний всего вместе / в плане
+// вообще убирай вот эту вкладку и вместо нее вот это / а ниже история».
+// Карточки с разбивкой (6 дек 2026, pyrPersonHtml) больше нет. Тем же вечером,
+// со снимком строк «Удержания и премии» и «Выплаты»: «вот это убирай … когда
+// нажимаешь на историю тебя должно переносить на страницу как бы сдвигая
+// экран». С пакета «Ведомость + Оклад + Аванс» (7 дек 2026) страница — на один
+// экран: премия и аванс — в карточке оклада («Премия и аванс» раскрывается в
+// «Начислить премию» и «Выдать аванс»), под карточкой — кнопка «История» на
+// всю оставшуюся высоту (страница hist) и тонкая «В архив уехавших». Аванс —
+// своя страница (advance, pyaOpen). «Заметки» в новом виде нет (пакет: не
+// создавать её кнопку, форму и маршрут; записанные заметки в данных остаются).
+// Строк «Удержания и премии» и «Выплаты» нет с 7 дек: их подстраницы (items,
+// pays) остались в коде, но входа с этой страницы к ним нет — записанное
+// снимают в «Штрафы / авансы / долги» → «Дисциплина», зарплату платят в
+// «РП−» → «Зарплаты».
 // FB.personSub — какая подстраница открыта; стрелка назад (и свайп с левого
-// края) с неё — на страницу человека, на прежнее место (PYS.top); со страницы —
-// туда, откуда пришли. Переходы внутри — сдвигом экрана (navGo).
-const PYR_SUB_T = {advance: 'Аванс', items: 'Удержания и премии', pays: 'Выплаты', total: 'Итог', note: 'Заметка', hist: 'История'};
+// края) с неё — на страницу человека, на прежнее место (PYS.top; PYS.extra —
+// был ли раскрыт блок «Премия и аванс»); со страницы — туда, откуда пришли.
+// Переходы внутри — сдвигом экрана (navGo).
+const PYR_SUB_T = {advance: 'Аванс', items: 'Удержания и премии', pays: 'Выплаты', total: 'Итог', hist: 'История'};
 async function accFinPerson(){
   // Заголовок — по имени человека, а не по ключу ведомости: у оператора с
   // тёзкой-водителем ключ уточнён, а зовут его по-прежнему.
@@ -31343,6 +31894,7 @@ async function accFinPerson(){
   const sub = FB.personSub, who = (_t && _t.title) || FB.person || 'Зарплата';
   if(!sub) return pysOpen(who);
   if(sub === 'hist') return pysHistOpen(who);
+  if(sub === 'advance') return pyaOpen(who);
   if(PYS.off.length) pysLeave();
   pyrOpen('employee-sub', PYR_SUB_T[sub], who);
   ACC_BACK = () => { FB.personSub = null; PYS.back = true; accOpen('finperson'); };
@@ -31363,20 +31915,21 @@ async function accFinPerson(){
 function pyrPersonSub(sub){
   const main = document.querySelector('#ambar-salary-mobile .salary-main');
   if(main) PYS.top = main.scrollTop;
+  PYS.extra = !!document.querySelector('#ambar-salary-mobile .salary-extra-actions[data-expanded="true"]');
   navGo(1, () => { FB.personSub = sub; accOpen('finperson'); });   // подстраница въезжает справа
 }
 // ── История денег человека ────────────────────────────────────────────────
 // Владелец, 6 дек 2026: «должна быть общая история его премий штрафов всех
-// удержаний и тд»; 7 дек 2026 — она стоит прямо под «Окладом» («а ниже история
-// просто штрафов премий удержаний всего вместе»), в его карточке-зоне
-// (.salary-history). Одна лента за все месяцы, свежие сверху, по месяцам:
-// премии (и за стаж), штрафы, удержания (и по списаниям), авансы, долги,
-// выплаты зарплаты; отменённое — притушено и зачёркнуто. Ручка pay/history;
-// книга поменялась (FB.applied вырос: записали штраф, выплату, аванс) —
-// читаем заново, а до ответа стоят прежние строки. Сорвалось — ещё два раза
-// сами, потом картинка «Не удалось загрузить» с повтором.
-const PYR_HIST = {}, _pyrHistBusy = {}, PYR_HIST_N = 12, PYR_HIST_PREV = 6;
-const PYR_HIST_IC = {bonus: 'award', fine: 'file-text', hold: 'circle-minus', advance: 'banknote', loan: 'hand-coins', salary: 'wallet'};
+// удержаний и тд». С пакета «Ведомость + Оклад + Аванс» (7 дек 2026) она — своя
+// страница за кнопкой «История» под «Окладом» (FB.personSub = 'hist'); на самой
+// странице оклада ленты и превью больше нет. Одна лента за все месяцы, свежие
+// сверху, с подписью месяца: премии (и за стаж), штрафы, удержания (и по
+// списаниям), авансы, долги, выплаты зарплаты — с их названиями и статусами;
+// отменённое — притушено и зачёркнуто. Ручка pay/history; книга поменялась
+// (FB.applied вырос: записали штраф, выплату, аванс) — читаем заново, а до
+// ответа стоят прежние записи. Сорвалось — ещё два раза сами, потом картинка
+// «Не удалось загрузить» с повтором.
+const PYR_HIST = {}, _pyrHistBusy = {};
 async function pyrHistLoad(name, month){
   const key = name + '|' + month, seq = FB.applied, have = PYR_HIST[key];
   if(have && have.rows && have.seq === seq) return have;
@@ -31398,58 +31951,31 @@ async function pyrHistLoad(name, month){
     } finally { delete _pyrHistBusy[key]; }
   })();
 }
-// Лента в двух видах, одна и та же карточка #pyPersonHist. На странице человека, под «Окладом», —
-// превью: свежие строки — столько, чтобы под ней на том же экране ещё стоял блок «Аванс · Заметка ·
-// В архив уехавших» (pysHistFit; не больше PYR_HIST_PREV), и стрелка; вся карточка — вход на
-// страницу «История» (владелец, 7 дек 2026: «историю делай так чтобы под ней еще помещался блок аванс
-// заметка в архив уехавших … когда нажимаешь на историю тебя должно переносить на страницу»). На странице «История» (FB.personSub = 'hist') — вся лента по месяцам,
-// 12 строк и «Показать ещё». Перерисовываем, только когда сменились человек, месяц, вид или сама
-// лента: на каждое обновление книги она под пальцем не дёргается. load — дочитать, если ленты ещё
-// нет или книга с тех пор поменялась; ответ перерисует, второго чтения сам не начнёт.
+// Лента на странице «История» (#pyPersonHist). Перерисовываем, только когда сменились человек, месяц
+// или сама лента: на каждое обновление книги она под пальцем не дёргается. load — дочитать, если
+// ленты ещё нет или книга с тех пор поменялась; ответ перерисует, второго чтения сам не начнёт.
 function pysHist(load){
   const box = document.getElementById('pyPersonHist'); if(!box) return;
-  const full = FB.personSub === 'hist';
   const name = FB.person, m = FB.month || fbMonthNow(), key = name + '|' + m, h = PYR_HIST[key] || null;
-  if(box.dataset.key !== key || PYS.hist !== h || (box.dataset.full === '1') !== full){ box.outerHTML = pyrHistZone(name, m, full); PYS.hist = h; }
-  if(!full) pysHistFit();
+  if(box.dataset.key !== key || PYS.hist !== h){
+    box.dataset.key = key; PYS.hist = h;
+    box.setAttribute('aria-busy', String(!h));
+    box.innerHTML = pysHistBody(h, m);
+  }
   if(load && (!h || (h.rows && h.seq !== FB.applied)))
-    pyrHistLoad(name, m).then(() => { if(ACC_VIEW === 'finperson' && (!FB.personSub || FB.personSub === 'hist')) pysHist(false); });
+    pyrHistLoad(name, m).then(() => { if(ACC_VIEW === 'finperson' && FB.personSub === 'hist') pysHist(false); });
 }
 function pyrHistRetry(){
   pysTick('light');
   delete PYR_HIST[FB.person + '|' + FB.month];
   pysHist(true);
 }
-function pyrHistZone(name, month, full){
-  const key = name + '|' + month, h = PYR_HIST[key], rows = h && h.rows, link = !full && !!rows && rows.length > 0;
-  const body = !h ? pyrHistSkel() : !rows ? `<div data-existing-component="load-fail">${loadFail('pyrHistRetry()')}</div>`
-    : !rows.length ? '<p class="py-empty-line">Премий, штрафов и выплат ещё не было</p>'
-    : full ? pyrHistRows(rows, month) : pyrHistRows(rows.slice(0, PYR_HIST_PREV), month, true);
-  return `<section class="salary-card salary-history${link ? ' is-link' : ''}" id="pyPersonHist" data-key="${escS(key)}"${full ? ' data-full="1"' : ''}${
-    link ? ' data-person-sub="hist" role="button" tabindex="0"' : ''} aria-label="История"${h ? '' : ' aria-busy="true"'}>${
-    full ? '' : `<h2><span>История</span>${link ? luc('chevron-right') : ''}</h2>`}${body}</section>`;
-}
-// Превью не выше, чем нужно, чтобы под ним на одном экране стоял блок «Аванс · Заметка · В архив
-// уехавших»: не помещаются вместе — убираем нижние строки превью (одна остаётся всегда), с подписью
-// месяца, если под ней больше ничего нет. С клавиатурой середина сжата — не меряем.
-function pysHistFit(){
-  const box = document.getElementById('pyPersonHist'), main = box && box.closest('.salary-main');
-  const nav = main && main.querySelector('[data-person-links]');
-  if(!nav || box.dataset.full === '1' || main.clientHeight <= 0 || document.documentElement.classList.contains('kb')) return;
-  const rows = [...box.querySelectorAll('.py-history-row[data-i]')], mons = [...box.querySelectorAll('.pyp-mon')];
-  rows.forEach(r => { r.hidden = false; }); mons.forEach(x => { x.hidden = false; });
-  const cs = getComputedStyle(main), gap = parseFloat(cs.rowGap) || 0, pad = parseFloat(cs.paddingBottom) || 0;
-  for(let n = rows.length; n > 1 && gap + box.offsetHeight + gap + nav.offsetHeight + pad > main.clientHeight; ){
-    const r = rows[--n], mon = mons.find(x => x.dataset.i === r.dataset.i);
-    r.hidden = true; if(mon) mon.hidden = true;
-  }
-}
 // Страница «История» человека: вся лента в той же оболочке и тем же видом, что страница «Оклад»
 // (корень тот же, data-page="history"; контроллеров оклада на ней нет). Полосы месяца нет — лента
 // одна за все месяцы. Уже стоит — не пересобираем (прокрутка под пальцем). Назад — на страницу
 // человека, на прежнее место.
 const PYS_HIST_HTML = `<div id="ambar-salary-mobile" data-page="history"><div class="salary-stage"><section class="salary-phone" aria-label="История"><main class="salary-main">
-  <section class="salary-card salary-history" id="pyPersonHist" data-full="1" aria-label="История" aria-busy="true"></section></main></section></div></div>`;
+  <section class="salary-history-page" id="pyPersonHist" aria-label="История сотрудника" aria-busy="true"></section></main></section></div></div>`;
 function pysHistOpen(who){
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
   FB.loanPage = false; FB.movePage = false; FB.depPage = false; FB.rpPage = false; FB.rpOut = false;
@@ -31463,24 +31989,27 @@ function pysHistOpen(who){
   pysFit();
   pysHist(true);
 }
-function pyrHistSkel(){
-  return [62, 48, 56].map(w => `<div class="py-history-row pyp-row"><span class="sk pyp-sk-ic"></span><div><span class="sk sk-line" style="width:${w}%"></span><span class="sk sk-line pyp-sk-2"></span></div></div>`).join('');
-}
-function pyrHistRows(rows, month, all){
-  const lim = all ? rows.length : (FB.histLim || PYR_HIST_N);
+// Записи — карточки пакета (.salary-history-record). Пока лента едет — три такие же карточки серыми
+// полосками (экран не схлопывается); не пришла — картинка «Не удалось загрузить» с повтором; записей
+// нет — «История пока пуста».
+function pysHistBody(h, month){
+  const rows = h && h.rows;
+  if(!h) return [62, 48, 56].map(w => `<article class="salary-history-record salary-history-skeleton" aria-hidden="true"><div class="salary-history-copy"><span class="sk" style="width:${w}%"></span></div>
+    <div class="salary-history-meta"><span class="sk" style="width:24%"></span><span class="sk" style="width:30%"></span></div></article>`).join('');
+  if(!rows) return `<div data-existing-component="load-fail">${loadFail('pyrHistRetry()')}</div>`;
+  if(!rows.length) return '<p data-history-state role="status">История пока пуста</p>';
   let out = '', cur = '';
-  rows.forEach((r, i) => {
+  rows.forEach(r => {
     const m = String(r.day || '').slice(0, 7);
-    if(m && m !== cur){ cur = m; out += `<div class="pyp-mon" data-i="${i}"${i >= lim ? ' hidden' : ''}>${escS(fbMonthT(m))}</div>`; }
-    out += pyrHistRow(r, month, i, i >= lim);
+    if(m && m !== cur){ cur = m; out += `<div class="salary-history-month">${escS(fbMonthT(m))}</div>`; }
+    out += pyrHistRow(r, month);
   });
-  if(rows.length > lim) out += '<button type="button" class="py-secondary pyr-more" onclick="pyrHistMore(this)">Показать ещё</button>';
   return out;
 }
-// Строка истории: что (вид и за что), подробности, день, сумма и где она сейчас:
+// Запись истории: что (вид и за что), подробности, день, сумма и где она сейчас:
 // штраф и удержание — словами «Истории штрафов» (снимается / оплачен / ждёт /
 // амнистия), аванс и долг — снимается / погашен, выплата — за какой месяц.
-function pyrHistRow(r, month, i, hide){
+function pyrHistRow(r, month){
   const parts = String(r.reason || '').split(' · ').filter(Boolean);
   let title, det = [], st, v, plus = false;
   if(r.type === 'pay'){
@@ -31508,24 +32037,14 @@ function pyrHistRow(r, month, i, hide){
     st = r.cancelled ? (r.kind === 'fine' ? FB_PH_ST.off : 'Отменено') : later ? FB_PH_ST.wait
        : plus ? '' : r.done ? (штраф ? FB_PH_ST.paid : 'Погашен') : FB_PH_ST.live;
   }
-  return `<div class="py-history-row pyp-row${r.cancelled ? ' py-muted-row' : ''}" data-i="${i}"${hide ? ' hidden' : ''}>${luc(PYR_HIST_IC[r.kind] || 'circle-dot')}<div>
-      <strong>${escS(title)}</strong>${det.length ? `<p>${escS(det.join(' · '))}</p>` : ''}
-      <div class="py-history-bottom"><time>${escS(fbDayT(r.day))}</time><span><b${plus && !r.cancelled ? ' class="pyp-plus"' : ''}>${v}</b>${st || ''}</span></div></div></div>`;
-}
-function pyrHistMore(btn){
-  FB.histLim = (FB.histLim || PYR_HIST_N) + PYR_HIST_N;
-  const lim = FB.histLim;
-  document.querySelectorAll('#pyPersonHist [data-i]').forEach(el => { el.hidden = +el.dataset.i >= lim; });
-  if(!document.querySelector('#pyPersonHist .pyp-row[hidden]')) btn.remove();
-  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+  return `<article class="salary-history-record${r.cancelled ? ' is-off' : ''}"><div class="salary-history-copy"><strong>${escS(title)}</strong>${det.length ? `<p>${escS(det.join(' · '))}</p>` : ''}</div>
+    <div class="salary-history-meta"><time>${escS(fbDayT(r.day))}</time><div class="salary-history-value"><strong${plus && !r.cancelled ? ' class="is-plus"' : ''}>${v} AED</strong>${st ? `<span>${st}</span>` : ''}</div></div></article>`;
 }
 // Подстраница: прежний блок карточки целиком в зоне пакета.
 function pyrPersonSubHtml(p, b, sub){
-  const sc = `data-month="${b.month}" data-name="${escS(p.name)}"`;
   let inner = '';
-  // «Оклад» с 7 дек 2026 — своя страница (pysOpen ниже), сюда не доходит
-  if(sub === 'advance') inner = fbAdvHtml(p, b, true);
-  else if(sub === 'items') inner = `<div id="fbList-items">${fbItems(p, b.month)}</div>${fbItemForm(p.name)}`;
+  // «Оклад», «История» и «Аванс» — свои страницы (pysOpen, pysHistOpen, pyaOpen), сюда не доходят
+  if(sub === 'items') inner = `<div id="fbList-items">${fbItems(p, b.month)}</div>${fbItemForm(p.name)}`;
   else if(sub === 'pays') inner = `<div id="fbList-pays">${fbPays(p)}</div>
     <div class="fb-add">
       <input class="fb-num" inputmode="decimal" placeholder="${fbFmt(Math.max(0, p.left))}" autocomplete="off" id="fbAmt-pay" data-ph="p.left_pos"
@@ -31543,7 +32062,6 @@ function pyrPersonSubHtml(p, b, sub){
     ${fbRow('Выплачено', 'p.paid', p.paid, {sign: '−'})}
     ${fbRow('Осталось', 'p.left', p.left, {sum: true, sign: '=', mode: 'neg'})}
     ${fbRow('Долг после этого месяца', 'p.debt', p.debt, {sub: true, mode: 'debt'})}</div>`;
-  else if(sub === 'note') inner = fbInTxt('Заметка', 'note', p.note, sc);
   return `<div class="py-page" data-month="${b.month}" data-sub="${sub}"><section class="py-list-zone"><header class="py-group-title"><h2>${PYR_SUB_T[sub]}</h2></header>
     <div class="py-existing-content pyr-host" data-existing-component="employee-${sub}">${inner}</div></section></div>`;
 }
@@ -31552,8 +32070,12 @@ function pyrPersonSubHtml(p, b, sub){
 // в пакете — дочерняя страница карточки человека (ведомость → строка → карточка
 // → «Оклад»); вечером того же дня владелец карточку убрал («вообще убирай вот
 // эту вкладку и вместо нее вот это / а ниже история»): страница открывается
-// сразу по нажатию на строку ведомости, под окладом — общая история денег
-// (pysHist) и строки прежних разделов (pysLinksHtml). Стоит в
+// сразу по нажатию на строку ведомости. С пакета «Ведомость + Оклад + Аванс»
+// (7 дек 2026) она компактная, на один экран: даты в два столбца, «Премия и
+// аванс» одной карточкой, которая раскрывается в две («Начислить премию» и
+// «Выдать аванс» — страница pyaOpen), под карточкой — «История» (страница
+// pysHistOpen) на всю оставшуюся высоту и тонкая «В архив уехавших»; ленты
+// истории и строк разделов под окладом больше нет. Стоит в
 // #ambar-salary-mobile внутри середины раздела (#accOv.pys); шапка раздела и
 // таббар — прежние. Оклад правится одной строкой: сумма (поле с карандашом,
 // выделяется целиком по первому нажатию), валюта (AED / $) и период (в месяц /
@@ -31561,7 +32083,7 @@ function pyrPersonSubHtml(p, b, sub){
 // тремя барабанами (день · месяц · год), пишется только по «Готово»; «Начислить
 // премию» → после записи «Премия за месяц» с суммой. Итог страницы — «К выплате»:
 // сумма месяца из книги (p.to_pay), пока запись в пути — прочерк, а не прежнее
-// число. Разметка (PYS_HTML) и три контроллера (PYSC) — из файлов пакета как
+// число. Разметка (PYS_HTML) и контроллеры (PYSC) — из файлов пакета как
 // есть; сами они ничего не пишут и не считают: подтверждённый выбор кладут в
 // родное поле и шлют одно событие change — его ловит pysChange и пишет прежними
 // ручками (book/pay/month: rate / unit / cur / days / bonus; book/pay/work —
@@ -31573,7 +32095,7 @@ function pyrPersonSubHtml(p, b, sub){
 // PYS.key — человек и месяц на экране: сменились — черновики закрыты (контроллеры
 // сверяют ключ сами), замок записи снят; PYS.seq — поздний ответ записи чужой
 // экран не трогает; PYS.off — снять слушатели контроллеров на уходе со страницы.
-const PYS = {key: '', off: [], ro: null, busy: false, pend: '', seq: 0, top: 0, back: false, hist: null, menuTap: 0, wheelAt: 0, tickAt: 0};
+const PYS = {key: '', off: [], ro: null, busy: false, pend: '', seq: 0, top: 0, back: false, extra: false, hist: null, menuTap: 0, wheelAt: 0, tickAt: 0};
 const PYS_FIELD = {amount: 'rate', days: 'days', currency: 'cur', period: 'unit', bonus: 'bonus', start: 'work', leave: 'work'};
 const PYS_HTML = `<div id="ambar-salary-mobile">
   <div class="salary-stage">
@@ -31604,7 +32126,7 @@ const PYS_HTML = `<div id="ambar-salary-mobile">
     </button>
   </div>
 </div>
-          <div class="salary-row salary-date-row">
+          <div class="salary-dates"><div class="salary-row salary-date-row">
             <span class="salary-date-title" id="salary-start-title">Вышел на работу</span>
             <button type="button" class="salary-date" data-date-open="start" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="salary-start-title salary-start-value" disabled>
               <i data-lucide="calendar-days" aria-hidden="true"></i><span id="salary-start-value" data-date-label="start">не указано</span><i data-lucide="chevron-down" aria-hidden="true"></i>
@@ -31618,7 +32140,7 @@ const PYS_HTML = `<div id="ambar-salary-mobile">
             </button>
             <input id="salary-mobile-leave" name="leave" type="date" aria-label="Дата отъезда" hidden data-salary-field="leave" disabled>
           </div>
-          <div class="salary-row salary-date-row" data-back-row hidden>
+          </div><div class="salary-row salary-date-row" data-back-row hidden>
             <span class="salary-date-title" id="salary-back-title">Вернулся</span>
             <button type="button" class="salary-date" data-back-open aria-labelledby="salary-back-title salary-back-value" disabled>
               <i data-lucide="calendar-days" aria-hidden="true"></i><span id="salary-back-value">указать день</span><i data-lucide="chevron-down" aria-hidden="true"></i>
@@ -31645,15 +32167,42 @@ const PYS_HTML = `<div id="ambar-salary-mobile">
   <p class="salary-payout-status" data-payout-status hidden></p>
 </div>
           <div class="salary-row salary-bonus-row">
-            <button type="button" class="salary-bonus-action" data-bonus-open aria-haspopup="dialog" aria-expanded="false" disabled><i data-lucide="plus" aria-hidden="true"></i><span data-bonus-caption>Начислить премию</span><span class="salary-bonus-total" data-bonus-total hidden></span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
-            <input id="salary-mobile-bonus" name="bonus" type="hidden" aria-label="Премия в месяц" data-salary-field="bonus" disabled>
+            <div class="salary-extra-actions" data-expanded="false">
+  <div class="salary-extra-morph">
+    <span class="salary-extra-panel salary-extra-panel-left" aria-hidden="true"></span>
+    <span class="salary-extra-panel salary-extra-panel-right" aria-hidden="true"></span>
+    <button type="button" class="salary-extra-toggle" data-extra-toggle aria-expanded="false" aria-controls="salary-extra-options">
+      <i data-lucide="plus" aria-hidden="true"></i>
+      <span>Премия и аванс</span>
+      <i data-lucide="chevron-down" aria-hidden="true"></i>
+    </button>
+    <div class="salary-extra-body" id="salary-extra-options" inert aria-hidden="true"><button type="button" class="salary-bonus-action" data-bonus-open aria-haspopup="dialog" aria-expanded="false" disabled>
+  <span class="salary-extra-accessible" data-bonus-caption>Начислить премию</span>
+  <span class="salary-extra-copy" aria-hidden="true"><small data-extra-verb>Начислить</small><span>премию</span></span>
+  <i class="salary-extra-symbol" data-lucide="gift" aria-hidden="true"></i>
+  <span class="salary-bonus-total" data-bonus-total hidden></span>
+</button><button type="button" class="salary-bonus-action salary-advance-action" data-salary-route="advance" aria-label="Выдать аванс" disabled>
+  <span class="salary-extra-copy" aria-hidden="true"><small>Выдать</small><span>аванс</span></span>
+  <i class="salary-extra-symbol" data-lucide="wallet" aria-hidden="true"></i>
+</button></div>
+  </div>
+  <div class="salary-extra-fold">
+    <button type="button" class="salary-extra-collapse" data-extra-collapse aria-label="Свернуть премию и аванс" inert aria-hidden="true"><span>Свернуть</span><i data-lucide="chevron-up" aria-hidden="true"></i></button>
+  </div>
+</div><input id="salary-mobile-bonus" name="bonus" type="hidden" aria-label="Премия в месяц" data-salary-field="bonus" disabled>
           </div>
         </section>
         <section class="salary-fields salary-stays" data-stays hidden aria-label="Приезды"></section>
         <p class="salary-note" data-salary-note hidden>Начисление уточняется</p>
-        <section class="salary-card salary-history" id="pyPersonHist" aria-label="История" aria-busy="true"></section>
-        <nav class="salary-card salary-links" data-person-links aria-label="Разделы человека"></nav>
         </main>
+<footer class="salary-action-dock" aria-label="Действия сотрудника">
+  <button type="button" class="salary-history-link" data-salary-route="history" disabled>
+    <i class="salary-history-icon" data-lucide="history" aria-hidden="true"></i>
+    <span class="salary-history-copy"><span class="salary-history-label">История</span><span class="salary-history-caption">выплаты и изменения</span></span>
+    <i class="salary-history-chevron" data-lucide="chevron-right" aria-hidden="true"></i>
+  </button>
+  <button type="button" class="salary-archive-link" data-salary-route="archive" disabled><i data-lucide="archive" aria-hidden="true"></i><span>В архив уехавших</span><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+</footer>
 <div class="sd-layer" hidden>
   <button type="button" class="sd-backdrop" data-date-action="cancel" aria-label="Закрыть выбор даты"></button>
   <section class="sd-sheet" role="dialog" aria-modal="true" aria-label="Выбор даты">
@@ -31719,7 +32268,8 @@ function renderSalary(root, model, {renderIcons = () => {}} = {}) {
   root.querySelector('[data-day-row]').hidden = field('period').value !== 'day';
   root.querySelector('[data-rate-row]').hidden = field('currency').value !== 'USD';
   for (const key of ['start', 'leave']) text(root.querySelector('[data-date-label="' + key + '"]'), dateLabel(field(key).value) || (key === 'start' ? 'не указано' : 'ещё работает'));
-  for (const button of root.querySelectorAll('.salary-fields button')) button.disabled = !model.canEdit || Boolean(model.saving);
+  for (const button of root.querySelectorAll('.salary-fields button:not([data-extra-toggle]):not([data-extra-collapse])')) button.disabled = !model.canEdit || Boolean(model.saving);
+  for (const button of root.querySelectorAll('button[data-salary-route]')) button.disabled = model.navigationPermissions?.[button.dataset.salaryRoute] !== true;
   const number = root.querySelector('[data-accrued]');
   text(number, typeof model.monthlyPayable === 'number' && Number.isFinite(model.monthlyPayable) ? fbFmt(model.monthlyPayable) : '—');
   number.closest('.salary-payout-number').classList.toggle('is-negative', typeof model.monthlyPayable === 'number' && model.monthlyPayable < 0);
@@ -31744,6 +32294,90 @@ function mountSalaryAmountFocus(root) {
     input.removeEventListener('pointerdown', down); input.removeEventListener('focus', focus);
     input.removeEventListener('pointerup', up); input.removeEventListener('keydown', enter);
   };
+}
+// salary-extra-controller.js пакета: одна карточка «Премия и аванс» ⇄ две («Начислить премию», «Выдать аванс»); только вид.
+/** UI-only one-card/two-card transition. Existing action permissions stay owned by the host. */
+const extraActionMounts = new WeakMap();
+
+function initSalaryExtraActions(root) {
+  if (!root?.addEventListener || !root.querySelectorAll) throw new TypeError('A salary screen root is required.');
+  extraActionMounts.get(root)?.();
+  let destroyed = false;
+  const widgetSelector = '.salary-extra-actions';
+  const owned = (widget, selector) => [...widget.querySelectorAll(selector)]
+    .find(node => node.closest(widgetSelector) === widget);
+  const available = button => Boolean(button && !button.disabled && !button.matches(':disabled') &&
+    button.getAttribute('aria-disabled') !== 'true' &&
+    !button.closest('[hidden], [inert], [aria-hidden="true"]'));
+  const expose = (node, visible) => {
+    node.inert = !visible;
+    node.setAttribute('aria-hidden', String(!visible));
+  };
+
+  function setExpanded(widget, expanded, moveFocus = false) {
+    const toggle = owned(widget, 'button[data-extra-toggle]');
+    const body = owned(widget, '.salary-extra-body');
+    const fold = owned(widget, '.salary-extra-fold');
+    const collapse = owned(widget, 'button[data-extra-collapse]');
+    if (!toggle || !body || !fold || !collapse) return;
+    const active = root.ownerDocument?.activeElement;
+    widget.dataset.expanded = String(expanded);
+    toggle.setAttribute('aria-expanded', String(expanded));
+    if (body.id) toggle.setAttribute('aria-controls', body.id);
+    if (expanded) {
+      expose(body, true); expose(fold, true); expose(collapse, true);
+      if (moveFocus || active === toggle) {
+        const first = [...body.querySelectorAll('button')].find(button =>
+          button.closest(widgetSelector) === widget && available(button));
+        const target = first || collapse;
+        if (available(target)) target.focus({preventScroll: true});
+      }
+      expose(toggle, false);
+    } else {
+      expose(toggle, true);
+      if ((moveFocus || body.contains(active) || fold.contains(active)) && available(toggle)) {
+        toggle.focus({preventScroll: true});
+      }
+      expose(body, false); expose(fold, false); expose(collapse, false);
+    }
+  }
+
+  function sync() {
+    if (destroyed) return;
+    const widgets = [...root.querySelectorAll(widgetSelector)];
+    if (root.matches?.(widgetSelector)) widgets.unshift(root);
+    for (const widget of widgets) setExpanded(widget, widget.dataset.expanded === 'true');
+  }
+  function onClick(event) {
+    if (event.defaultPrevented) return;
+    const button = event.target?.closest?.('button[data-extra-toggle], button[data-extra-collapse]');
+    const widget = button?.closest(widgetSelector);
+    if (!widget || !root.contains(widget) || !available(button)) return;
+    event.preventDefault();
+    setExpanded(widget, button.hasAttribute('data-extra-toggle'), true);
+  }
+  function onKeydown(event) {
+    if (event.defaultPrevented || event.key !== 'Escape') return;
+    const widget = event.target?.closest?.(widgetSelector);
+    if (!widget || !root.contains(widget) || widget.dataset.expanded !== 'true' ||
+        event.target.closest('[hidden], [inert], [aria-hidden="true"]')) return;
+    event.preventDefault(); event.stopPropagation();
+    setExpanded(widget, false, true);
+  }
+  root.addEventListener('click', onClick);
+  root.addEventListener('keydown', onKeydown);
+  root.addEventListener('salary:render', sync);
+  const destroy = () => {
+    if (destroyed) return;
+    destroyed = true;
+    root.removeEventListener('click', onClick);
+    root.removeEventListener('keydown', onKeydown);
+    root.removeEventListener('salary:render', sync);
+    if (extraActionMounts.get(root) === destroy) extraActionMounts.delete(root);
+  };
+  extraActionMounts.set(root, destroy);
+  sync();
+  return destroy;
 }
 const salaryControlMounts = new WeakMap();
 function createListeners() {
@@ -31770,6 +32404,7 @@ function initSalaryControls(root, phone, {nav = null, renderIcons, getContext = 
   salaryControlMounts.get(root)?.();
   const context = () => getContext() || {};
   const dispose = [
+    initSalaryExtraActions(root),
     initSalaryOptionMenus(root, phone, nav, renderIcons),
     initSalaryDateWheel(root, phone, nav, context),
     initSalaryBonusSheet(root, phone, nav, context)
@@ -32365,6 +33000,8 @@ function initSalaryBonusSheet(root, phone, nav, getContext) {
     const value = parse(input.value);
     const hasBonus = value !== null && value > 0;
     button.querySelector('[data-bonus-caption]').textContent = hasBonus ? 'Премия за месяц' : 'Начислить премию';
+    const actionVerb = button.querySelector('[data-extra-verb]');
+    if (actionVerb) actionVerb.textContent = hasBonus ? 'Изменить' : 'Начислить';
     const total = button.querySelector('[data-bonus-total]');
     total.hidden = !hasBonus;
     total.textContent = hasBonus ? format(value) + ' AED' : '';
@@ -32460,11 +33097,12 @@ function initSalaryBonusSheet(root, phone, nav, getContext) {
 return {initSalaryControls, renderSalary, mountSalaryAmountFocus};
 })();
 // Значки: пакет ставит <i data-lucide="имя"> — меняем на значки приложения (luc), сторонняя библиотека не нужна.
+// Класс значка (salary-extra-symbol, salary-history-icon, salary-history-chevron) переходит на svg — по нему его красит пакет.
 function pysIcons(box){
   if(!box || !box.querySelectorAll) return;
   box.querySelectorAll('i[data-lucide]').forEach(i => {
     const t = document.createElement('template');
-    t.innerHTML = luc(i.getAttribute('data-lucide'));
+    t.innerHTML = luc(i.getAttribute('data-lucide'), i.className);
     i.replaceWith(t.content.firstElementChild);
   });
 }
@@ -32476,7 +33114,7 @@ function pysContext(){
   return {employeeId: FB.person, monthKey: m, employeeName: (p && p.title) || FB.person || '', monthLabel: fbMonthT(m), today: _dayIsoFor(0)};
 }
 // Страница в середине раздела. Уже стоит — не пересобираем (поле под пальцем, открытая панель);
-// иначе — разметка пакета, значки, три контроллера и слушатели записи.
+// иначе — разметка пакета, значки, контроллеры и слушатели записи.
 function pysMount(){
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
   ov.classList.remove('pyr'); ov.classList.add('pys');
@@ -32486,13 +33124,15 @@ function pysMount(){
   mid.innerHTML = PYS_HTML;
   root = document.getElementById('ambar-salary-mobile');
   const phone = root.querySelector('.salary-phone');
+  // вернулись с подстраницы, а блок «Премия и аванс» был раскрыт — встаёт раскрытым (контроллер читает data-expanded)
+  if(PYS.extra){ const ex = root.querySelector('.salary-extra-actions'); if(ex) ex.dataset.expanded = 'true'; }
+  PYS.extra = false;
   pysIcons(root);
   PYS.off.push(PYSC.initSalaryControls(root, phone, {nav: document.querySelector('.tabbar'), renderIcons: pysIcons, getContext: pysContext}));
   PYS.off.push(PYSC.mountSalaryAmountFocus(root));
   root.addEventListener('change', pysChange);
   root.addEventListener('click', pysClick);
   root.addEventListener('focusout', pysKbOut, true);
-  root.addEventListener('keydown', pysKey);
   root.addEventListener('click', pysHapClick, true);
   root.addEventListener('scroll', pysHapWheel, true);
   root.addEventListener('touchstart', pysHapTouch, {capture: true, passive: true});
@@ -32565,7 +33205,8 @@ function pysPaint(b, p){
                  start: w.from || '', leave: w.to || '', days: p.days_set ? pysNum(p.days) : '',
                  bonus: p.bonus_month > 0 ? pysNum(p.bonus_month) : '', rate: ''}
               : {currency: 'AED', period: 'month'},
-    monthlyPayable: p && !PYS.busy ? p.to_pay : null
+    monthlyPayable: p && !PYS.busy ? p.to_pay : null,
+    navigationPermissions: {history: !!p, advance: !!p, archive: !!p}
   }, {renderIcons: pysIcons});
   const q = sel => root.querySelector(sel);
   q('.salary-phone').setAttribute('aria-busy', String(!p || PYS.busy));
@@ -32582,33 +33223,17 @@ function pysPaint(b, p){
   const stays = q('[data-stays]');
   stays.hidden = work.length < 2;
   stays.innerHTML = work.length < 2 ? '' : pysStaysHtml(work, m, today);
-  // строки прежних разделов: заперты, пока книги нет; уехавшему — «В архиве уехавших» с днём отъезда
-  const away = last && last.to && last.to <= today ? last.to : '', nav = q('[data-person-links]'), sig = (p ? '1' : '0') + '|' + away;
-  if(nav.dataset.sig !== sig){ nav.dataset.sig = sig; nav.innerHTML = pysLinksHtml(!!p, away); }
-  pysHist(!!p);
+  // тонкая кнопка под «Историей»: «В архив уехавших» (день отъезда прежним календарём); уехавшему — «В архиве уехавших», вход в сам архив
+  const away = !!(last && last.to && last.to <= today), ar = q('[data-salary-route="archive"]');
+  ar.dataset.gone = away ? '1' : '';
+  ar.querySelector('span').textContent = away ? 'В архиве уехавших' : 'В архив уехавших';
   pysFit(); pysAmountFit();
 }
-// Блок под историей: Аванс · Заметка · В архив уехавших (владелец, 7 дек 2026, со снимком строк
-// «Удержания и премии» и «Выплаты»: «вот это убирай … блок аванс заметка в архив уехавших»). Аванс и
-// Заметка — прежние подстраницы; последняя строка — «В архив уехавших» (день отъезда прежним
-// календарём) или, уехавшему, «В архиве уехавших».
-function pysLinksHtml(on, gone){
-  const row = (attr, ic, t, small) => `<button type="button" class="salary-link" ${attr}${on ? '' : ' disabled'}>${luc(ic)}<span>${t}</span>${
-    small ? `<small>${escS(small)}</small>` : ''}${luc('chevron-right')}</button>`;
-  return row('data-person-sub="advance"', 'banknote', 'Аванс') + row('data-person-sub="note"', 'sticky-note', 'Заметка')
-    + (gone ? row('data-person-archive="go"', 'archive', 'В архиве уехавших', 'уехал ' + fbWorkDay(gone))
-            : row('data-person-archive="ask"', 'archive', 'В архив уехавших'));
-}
-// Карточка-превью истории — не кнопка по разметке: с клавиатуры открывается так же, Enter и пробелом.
-function pysKey(e){
-  const t = e.target;
-  if((e.key === 'Enter' || e.key === ' ') && t && t.matches && t.matches('.salary-history.is-link')){ e.preventDefault(); t.click(); }
-}
 // ── Отдача на странице (владелец, 7 дек 2026: «делай haptic отдачу на странице где надо») ──
-// Нажал кнопку — лёгкий толчок сразу, под пальцем (поле даты, меню валюты и периода, «Начислить
-// премию», кнопки панели и окна); пункт меню и каждое деление барабана даты — щелчок выбора, как у
+// Нажал кнопку — лёгкий толчок сразу, под пальцем (поле даты, меню валюты и периода, «Премия и
+// аванс», «Свернуть», «Начислить премию», кнопки панели и окна); пункт меню и каждое деление барабана даты — щелчок выбора, как у
 // системного барабана; записалось — «успех» (pysSave), не записалось или число негодное — «ошибка».
-// Переходы (история, аванс, заметка, назад), календарь («Вернулся», «В архив уехавших») и смена
+// Переходы (история, аванс, назад), календарь («Вернулся», «В архив уехавших») и смена
 // месяца отзываются сами — accOpen, openDate и pyrMonth; второго толчка на то же нажатие не даём.
 function pysTick(kind){
   try{
@@ -32619,7 +33244,7 @@ function pysTick(kind){
 function pysHapClick(e){
   const b = e.target && e.target.closest ? e.target.closest('button') : null;
   if(!b || b.disabled || b.closest('[data-existing-component]')) return;
-  if(b.matches('[data-person-sub],[data-person-archive],[data-back-open],[data-month-step],.pyr-more')) return;   // отзываются сами: переход, календарь, месяц
+  if(b.matches('[data-salary-route],[data-back-open],[data-month-step]')) return;   // отзываются сами: переход, календарь, месяц
   const sel = b.matches('[data-option-value],.sd-option');
   if(sel){ PYS.tickAt = performance.now(); if(b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-checked') === 'true') return; }
   pysTick(sel ? 'sel' : 'light');
@@ -32669,16 +33294,44 @@ function pysStaysHtml(work, m, today){
       d ? `<i>${d} ${pluralize(d, 'день', 'дня', 'дней')}</i>` : ''}</div>`;
   }).reverse().join('');
 }
-// Ступень «короткий телефон». В макете — запрос контейнера по высоте телефона вместе с его шапкой
-// (82) и навигацией (81): 700 и ниже. Здесь шапка и таббар — оболочки, поэтому меряем отведённую
-// середину с той же поправкой. Под окладом теперь история — страница прокручивается всегда, и «не
-// влезает» ступень больше не включает. С клавиатурой (html.kb) середина сжата — не меряем, иначе
-// страница прыгала бы между ступенями при каждом фокусе.
+// Ступени плотности. В макете — запросы контейнера по высоте телефона вместе с его шапкой и
+// навигацией (вдвоём на короткой ступени — около 112 px): 700 и ниже — «короткий», 620 и ниже —
+// «самый короткий». Здесь шапка и таббар — оболочки, поэтому меряем отведённую середину с той же
+// поправкой: 588 и 508. И ещё плотнее, пока раскрытый блок «Премия и аванс» не встаёт над «Историей»
+// целиком (владелец, 8 дек 2026, со снимком раскрытого блока: «почему она обрезается» — с записанной
+// премией блок выше на 20 px, на экране 349×724 не хватало 11 px, и низ карточки уходил под
+// «Историю»): сначала ужимается одна кнопка «История» (is-snug: как на короткой ступени, без
+// подписи), не хватило — «короткий», затем «самый короткий». Меряем самый высокий вид — раскрытый,
+// с суммой премии, записана она или нет, — не показывая его: на время замера переходы блока
+// выключены (pys-measure). Поэтому ступень не меняется ни от раскрытия, ни от записи премии, и
+// страница под пальцем не перестраивается. С клавиатурой (html.kb) середина сжата — не меряем,
+// иначе страница прыгала бы между ступенями при каждом фокусе.
+const PYS_STEPS = [[], ['is-snug'], ['is-short'], ['is-short', 'is-tiny']];
 function pysFit(){
-  const phone = document.querySelector('#ambar-salary-mobile .salary-phone'), main = phone && phone.querySelector('.salary-main');
-  if(!main || main.clientHeight <= 0 || document.documentElement.classList.contains('kb')) return;
-  phone.classList.toggle('is-short', phone.clientHeight + 165 <= 700);
-  pysHistFit();                                        // превью истории — по новой высоте середины
+  const phone = document.querySelector('#ambar-salary-mobile .salary-phone');
+  if(!phone || phone.clientHeight <= 0 || document.documentElement.classList.contains('kb')) return;
+  const h = phone.clientHeight, last = PYS_STEPS.length - 1;
+  let step = h <= 508 ? 3 : h <= 588 ? 2 : 0;
+  const set = () => ['is-snug', 'is-short', 'is-tiny'].forEach(c => phone.classList.toggle(c, PYS_STEPS[step].includes(c)));
+  set();
+  const main = phone.querySelector('.salary-main'), ex = phone.querySelector('.salary-extra-actions');
+  if(step === last || !main || !ex) return;
+  const was = ex.dataset.expanded, sum = ex.querySelector('[data-bonus-total]'), hid = sum && sum.hidden;
+  phone.classList.add('pys-measure');
+  ex.dataset.expanded = 'true';
+  if(sum) sum.hidden = false;
+  while(step < last && main.scrollHeight > main.clientHeight + 1){ step++; set(); }
+  if(sum) sum.hidden = hid;
+  ex.dataset.expanded = was;
+  void phone.offsetHeight;                              // прежний вид встаёт на место тоже без перехода
+  phone.classList.remove('pys-measure');
+}
+// Блок раскрыли, а экран так мал, что и на самой плотной ступени он не встаёт целиком: страница
+// докручивается до его низа, когда блок дорос (переход 320 мс) — «Свернуть» не остаётся под «Историей».
+function pysExtraSeen(){
+  const main = document.querySelector('#ambar-salary-mobile .salary-main');
+  if(main && main.querySelector('.salary-extra-actions[data-expanded="true"]') && main.scrollHeight > main.clientHeight + 1)
+    main.scrollTo({top: main.scrollHeight, behavior: 'smooth'});
 }
 // Уход фокуса с поля. Окно премии глушит focusout у себя (его черновик — не поле записи), а сторож
 // клавиатуры (vendor/ambar-kb.js) ждёт его на документе — передаём сами, иначе класс kb и спрятанный
@@ -32749,15 +33402,23 @@ async function pysSave(name, url, body){
   pysRepaint();
   if(res && res.book) fbPaint();                       // карточка «Финансы» под разделом — по свежей книге
 }
-// Строки прежних разделов — их подстраницы; стрелки месяца — общий месяц финансовых экранов
-// (pyrMonth); «Вернулся» — прежний календарь нового приезда.
+// Кнопки-маршруты пакета (data-salary-route): «История» и «Выдать аванс» — свои страницы сдвигом
+// экрана (pyrPersonSub), «В архив уехавших» — день отъезда прежним календарём (уехавшему — сам
+// архив); стрелки месяца — общий месяц финансовых экранов (pyrMonth); «Вернулся» — прежний
+// календарь нового приезда.
 function pysClick(e){
-  const ln = e.target.closest('[data-person-sub]');
-  if(ln){ if(!ln.disabled) pyrPersonSub(ln.dataset.personSub); return; }
-  const ar = e.target.closest('[data-person-archive]');
-  if(ar){ if(!ar.disabled){ if(ar.dataset.personArchive === 'go') pyrArchiveGo(); else pyrArchiveAsk(FB.person); } return; }
+  const rt = e.target.closest('button[data-salary-route]');
+  if(rt){
+    if(rt.disabled) return;
+    const to = rt.dataset.salaryRoute;
+    if(to === 'archive'){ if(rt.dataset.gone) pyrArchiveGo(); else pyrArchiveAsk(FB.person); }
+    else if(to === 'history') pyrPersonSub('hist');
+    else if(to === 'advance') pyrPersonSub('advance');
+    return;
+  }
   const st = e.target.closest('[data-month-step]');
   if(st){ if(!st.disabled) pyrMonth(+st.dataset.monthStep); return; }
+  if(e.target.closest('button[data-extra-toggle]')){ setTimeout(pysExtraSeen, 340); return; }   // блок раскрыт контроллером пакета
   const bk = e.target.closest('[data-back-open]');
   if(bk && !bk.disabled) fbWorkPick('back');
 }
@@ -32773,94 +33434,465 @@ function pysBack(){
   if(root.querySelector('.salary-option-menu:not([hidden])')){ root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})); return true; }
   return false;
 }
-// ── Аванс ───────────────────────────────────────────────────────────────
-// Владелец, 19 сен 2026: «водители могут попросить зарплату наперёд авансом;
-// надо понимать, получил он зарплату наперёд или часть авансом, и он должен
-// видеть, сколько получает в этом месяце с учётом премии и сколько в
-// следующем». Выбор — строками: часть зарплаты этого месяца, зарплата
-// наперёд за следующий или по частям. Под выбором — сколько он получит
-// тогда в этом и в следующем месяце. Деньги выдаются из фонда сегодня.
-const FB_ADV = {mode: 'part'};
-function fbAdvHtml(p, b, bare){
-  const m = b.month, nm = fbMonthAdd(m, 1);
-  const opt = (mode, t, sub) => `<button class="fb-adv-o${FB_ADV.mode === mode ? ' on' : ''}" onclick="fbAdvPick('${mode}')">
-      <span class="fb-adv-r">${FB_ADV.mode === mode ? IC('check', 13) : ''}</span>
-      <span class="fb-adv-b"><b>${t}</b><i>${sub}</i></span></button>`;
-  const full = (p.accrued || 0) + (p.bonus_due != null ? p.bonus_due : (p.bonus_month || 0));
-  const body = `<div class="fb-adv">
-      ${opt('part', `Часть зарплаты за ${fbMonthT(m).toLowerCase()}`, `снимется с зарплаты за ${fbMonthT(m).toLowerCase()}`)}
-      ${opt('ahead', `Зарплата за ${fbMonthT(nm).toLowerCase()} наперёд`, `в ${fbMonthPrep(nm)} к выплате останется меньше на эту сумму`)}
-      ${opt('custom', 'По частям', 'снимать с зарплаты по сумме в месяц')}
-    </div>
-    <div class="fb-add">
-      <input class="fb-num" inputmode="decimal" placeholder="${FB_ADV.mode === 'ahead' ? fbFmt(full) : 'Сумма'}" autocomplete="off" id="fbAmt-adv" oninput="fbAdvCalc()">
-      <input class="fb-num" inputmode="decimal" placeholder="В месяц" autocomplete="off" id="fbPer-adv" oninput="fbAdvCalc()"${FB_ADV.mode === 'custom' ? '' : ' hidden'}>
-      <input class="fb-txt" placeholder="Комментарий" autocomplete="off" maxlength="80" id="fbCmt-adv">
-      <div class="fb-adv-p" id="fbAdvP">${fbAdvPreview(p, b)}</div>
-      <button class="aud-b go" data-n="${escS(p.name)}" onclick="fbAdvGo(this.dataset.n)">Выдать аванс</button>
-    </div>`;
-  // bare — подстраница «Аванс» карточки в новом виде: зона пакета без карточки и заголовка
-  return bare ? `<div class="fb-gut" id="fbAdv" data-bare="1">${body}</div>` : `<div class="sc fb-gut" id="fbAdv">${fbCapT('Аванс')}${body}</div>`;
-}
-function fbAdvAmt(p){
-  const v = fbAmt('fbAmt-adv');
-  if(v > 0) return v;
-  return FB_ADV.mode === 'ahead' ? (p.accrued || 0) + (p.bonus_month || 0) : 0;
-}
-// Сколько он получит — в этом месяце и в следующем, если выдать сейчас.
-function fbAdvPreview(p, b){
-  const a = fbAdvAmt(p), m = b.month, nm = fbMonthAdd(m, 1);
-  const full = (p.accrued || 0) + (p.bonus_due != null ? p.bonus_due : (p.bonus_month || 0));
-  if(!(a > 0)) return `<i>Сейчас к выплате за ${fbMonthT(m).toLowerCase()}: <b>${fbFmt(p.to_pay)} AED</b></i>`;
-  if(FB_ADV.mode === 'part') return `<i>За ${fbMonthT(m).toLowerCase()} к выплате станет <b>${fbFmt(p.to_pay - a)} AED</b> (${fbFmt(p.to_pay)} − ${fbFmt(a)})</i>`;
-  if(FB_ADV.mode === 'ahead') return `<i>За ${fbMonthT(m).toLowerCase()} — как было, <b>${fbFmt(p.to_pay)} AED</b>; за ${fbMonthT(nm).toLowerCase()} — <b>${fbFmt(full - a)} AED</b> (оклад ${fbFmt(p.accrued)}${p.bonus_month ? ' + премия ' + fbFmt(p.bonus_month) : ''} − ${fbFmt(a)})</i>`;
-  const per = fbAmt('fbPer-adv') || 0;
-  const n = per > 0 ? Math.ceil(a / per) : 1;
-  return `<i>${per > 0 ? `По ${fbFmt(per)} AED в месяц, ${n} ${pluralize(n, 'месяц', 'месяца', 'месяцев')}` : 'Впишите, сколько снимать в месяц'}, начиная с ${fbMonthGen(FB.from === 'next' ? nm : m)}</i>
-    <div class="chip-row fb-chips" id="fbFrom">${fbFromChips()}</div>`;
-}
-function fbAdvPick(mode){
-  FB_ADV.mode = mode;
-  const b = fbBook(FB.month), p = b ? (fbCur(b).people || []).find(x => x.name === FB.person) : null;
-  const box = document.getElementById('fbAdv');
-  if(box && p && b){
-    const amt = (document.getElementById('fbAmt-adv') || {}).value || '', per = (document.getElementById('fbPer-adv') || {}).value || '';
-    box.outerHTML = fbAdvHtml(p, b, box.dataset.bare === '1');
-    const a = document.getElementById('fbAmt-adv'); if(a) a.value = amt;
-    const pr = document.getElementById('fbPer-adv'); if(pr) pr.value = per;
-    fbAdvCalc();
+// ── «Аванс» человека — своя страница ───────────────────────────────────────
+// Пакет ChatGPT «Ведомость + Оклад + Аванс» (7 дек 2026) по описанию страницы от 8 дек. Вход — «Выдать
+// аванс» в блоке «Премия и аванс» на «Окладе» (pyrPersonSub('advance')); сосед «Оклада», не внутри
+// него: #ambar-advance-host в середине раздела (#accOv.pya) — полоса общего месяца и страница пакета.
+// Разметка (PYA_HTML) и контроллер (PYAC.mountAdvancePage) — из пакета как есть: сумма, кнопка способа
+// (три способа — нижней панелью), «В месяц» и начало удержания у «По частям», комментарий, карточка
+// расчёта, «Выдать аванс» → вопрос с разбивкой → «Чем платили?». Считает и пишет по-прежнему
+// приложение — контроллер зовёт адаптер (pyaAdapter):
+//   сумма: набранная; пусто или ноль у «наперёд» — оклад + премия следующего месяца (как у прежней формы);
+//   расчёт: «часть» — к выплате за месяц минус аванс; «наперёд» — этот месяц как был, следующий —
+//           оклад + премия − аванс; «по частям» — в месяц, сколько месяцев (вверх), с какого месяца;
+//   проверки: «Нужна сумма», «Сколько снимать в месяц»; сумму сверх зарплаты не запрещаем;
+//   запись: POST book/pay/item (kind advance, mode part / ahead / custom, per_month, from, day — сегодня);
+//   ошибки: fbCrErr (крипты в РП не хватает, кошелёк не прочитан) или «Не удалось записать».
+// «Чем платили?» — по крипте РП сегодняшнего месяца (как fbAskPay): есть — вопрос с остатком, нет —
+// сразу наличными. Кошелёк не прочитан — вопрос тоже задаём, остаток прочерком: наличными пишется, на
+// «Криптой» сервер ответит своим «Кошелёк ещё не прочитан» (пакет: непрочитанный кошелёк наличными
+// молча не подменять). Способ и начало удержания — одни на всех людей, пока приложение открыто
+// (PYA.pref); набранные сумма, «в месяц» и комментарий — по человеку и месяцу (PYA.drafts): уход на
+// «Оклад» и возврат их не стирают, после выдачи поля чистые. Назад и свайп с края — на «Оклад», на
+// прежнее место; открыто окно — стрелка сначала закрывает его (pyaBack).
+// Контроллер страницы — advance-controller.js пакета как есть, в своём замыкании.
+const PYAC = (() => {
+/* Presentation controller. The host owns the book, quote, validation and money writes.
+ * getModel(draft): contextKey, revision, status, canIssue, modeLabels,
+ * amountPlaceholder, summary:{title,cells,equation,meta}, confirmation:{title,
+ * amount,subject,rows}, paymentChoiceNeeded, cryptoBalance, unavailableMessage.
+ * A cell is {label,value,unit,negative,neutral}; values are formatted by the host.
+ * issue({contextKey,revision,draft,payment}) must keep existing atomic posting,
+ * idempotency, wallet checks, rights and server-error semantics.
+ */
+const advanceMounts = new WeakMap();
+function mountAdvancePage(root, adapter) {
+  if (!root || typeof adapter?.getModel !== 'function' || typeof adapter.validate !== 'function') throw new TypeError('Advance model and validation adapters required');
+  const mounted=advanceMounts.get(root);
+  if(mounted?.busy)throw new Error('Advance posting is still in progress');
+  mounted?.destroy();
+  const q = selector => root.querySelector(selector);
+  const qa = selector => [...root.querySelectorAll(selector)];
+  const page = q('.av-page'), form = q('.av-form'), layer = q('.av-layer');
+  const inputs = {amount:q('[name="advanceAmount"]'), monthly:q('[name="advanceMonthly"]'), comment:q('[name="advanceComment"]')};
+  const preferences = adapter.preferences || {mode:'current', start:'current'};
+  const safeMode = v => ['current','next','parts'].includes(v) ? v : 'current';
+  const safeStart = v => v === 'next' ? 'next' : 'current';
+  let draft = {amount:'',monthly:'',comment:'',mode:safeMode(preferences.mode),start:safeStart(preferences.start),...adapter.initialDraft};
+  draft.mode=safeMode(draft.mode);draft.start=safeStart(draft.start);
+  let model, contextKey, activeStep='', returnFocus=null, transaction=null, busy=false, disposed=false, busyFocus=null;
+  const drafts = new Map();
+  const cleanDraft = () => ({amount:String(draft.amount),monthly:String(draft.monthly),comment:String(draft.comment).slice(0,80),mode:safeMode(draft.mode),start:safeStart(draft.start)});
+  const emitDraft = () => {drafts.set(contextKey,cleanDraft());adapter.onDraftChange?.(cleanDraft(),contextKey);};
+  const make = (tag, className, value) => {const el=root.ownerDocument.createElement(tag);if(className)el.className=className;if(value!==undefined)el.textContent=String(value);return el;};
+  const syncInputs = () => {for (const [name, input] of Object.entries(inputs)) if(input.value !== String(draft[name])) input.value=String(draft[name]);};
+  function renderSummary(summary) {
+    q('[data-av-summary-title]').textContent=summary?.title||'К выплате';
+    const cells=q('[data-av-summary-cells]');cells.replaceChildren();
+    const values=summary?.cells?.length ? summary.cells : [{label:'—',value:'—',unit:'AED'}];
+    cells.dataset.count=String(values.length);cells.style.setProperty('--av-columns',String(Math.min(2,values.length)));
+    for(const cell of values){
+      const item=make('div','av-summary-cell');item.append(make('span','',cell.label));
+      const number=make('strong','av-summary-number');number.classList.toggle('is-negative',Boolean(cell.negative));number.classList.toggle('is-neutral',Boolean(cell.neutral));
+      number.append(make('span','',cell.value??'—'));if(cell.unit)number.append(make('small','',cell.unit));item.append(number);cells.append(item);
+    }
+    const equation=q('[data-av-equation]');equation.replaceChildren();
+    for(const term of summary?.equation||[]){const item=make('span','');if(term.operator)item.append(make('span','',term.operator));if(term.label)item.append(make('span','',term.label));item.append(make('strong','',term.value??'—'));equation.append(item);}
+    const meta=q('[data-av-summary-meta]');meta.replaceChildren();meta.hidden=!summary?.meta;
+    if(summary?.meta)meta.append(make('span','',summary.meta.label),make('strong','',summary.meta.value));
   }
-  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+  function overlay(open, step='') {
+    if(open){returnFocus=activeStep ? returnFocus : root.ownerDocument.activeElement;activeStep=step;layer.hidden=false;layer.dataset.step=step;page.inert=true;
+      q('.av-method-list').hidden=step!=='methods';q('.av-confirm-content').hidden=step!=='confirm';q('.av-payment-content').hidden=step!=='payment';
+      q('[data-av-dialog-title]').textContent=step==='methods'?'Способ удержания':step==='payment'?'Чем платили?':transaction?.model.confirmation?.title||'Выдать аванс';
+      q('.av-dialog').setAttribute('aria-label',q('[data-av-dialog-title]').textContent);
+      q('[data-av-open="methods"]').setAttribute('aria-expanded',String(step==='methods'));
+      adapter.onOverlayChange?.(true);
+      const first=step==='methods'?q('[data-av-mode="'+draft.mode+'"]'):step==='confirm'?q('[data-av-confirm]'):q('[data-av-payment="cash"]');first?.focus();
+    }else{activeStep='';transaction=null;layer.hidden=true;page.inert=false;q('[data-av-open="methods"]').setAttribute('aria-expanded','false');adapter.onOverlayChange?.(false);if(returnFocus?.isConnected&&!returnFocus.disabled&&!root.hidden)returnFocus.focus();returnFocus=null;}
+  }
+  function refresh() {
+    if(disposed)return;
+    let next=adapter.getModel(cleanDraft());
+    if(!next || typeof next.contextKey!=='string')throw new TypeError('Advance contextKey required');
+    if(contextKey!==undefined && next.contextKey!==contextKey){
+      drafts.set(contextKey,cleanDraft());if(activeStep)overlay(false);
+      const saved=drafts.get(next.contextKey);
+      draft={amount:saved?.amount||'',monthly:saved?.monthly||'',comment:saved?.comment||'',mode:safeMode(preferences.mode),start:safeStart(preferences.start)};syncInputs();next=adapter.getModel(cleanDraft());
+    }
+    contextKey=next.contextKey;model=next;
+    if(activeStep && transaction && (transaction.contextKey!==contextKey || transaction.revision!==model.revision) && !busy)overlay(false);
+    root.dataset.mode=draft.mode;root.dataset.status=model.status;root.setAttribute('aria-busy',String(model.status==='loading'||busy));
+    const parts=draft.mode==='parts';q('.av-monthly').hidden=!parts;
+    q('.av-start').hidden=!(parts&&String(draft.amount).trim());
+    inputs.amount.placeholder=model.amountPlaceholder||'Сумма';
+    q('[data-av-method-label]').textContent=model.modeLabels?.[draft.mode]||'—';
+    for(const mode of ['current','next','parts']){q('[data-av-choice-copy="'+mode+'"]').textContent=model.modeLabels?.[mode]||'—';q('[data-av-mode="'+mode+'"]').setAttribute('aria-pressed',String(draft.mode===mode));}
+    for(const button of qa('[data-av-start]'))button.setAttribute('aria-pressed',String(button.dataset.avStart===draft.start));
+    const unavailable=model.status==='missing'||model.status==='error';form.hidden=unavailable;q('.av-status').hidden=!unavailable;q('[data-av-retry]').hidden=model.status!=='error';
+    q('[data-av-state-text]').textContent=model.status==='missing'?'В этом месяце его нет в списке':model.status==='error'?'Не удалось загрузить':'';
+    renderSummary(model.summary);
+    q('.av-issue').disabled=busy||model.canIssue!==true;
+    q('.av-issue>span').textContent=busy?'Выдаём…':'Выдать аванс';
+    for(const input of Object.values(inputs))input.disabled=busy;
+    for(const button of qa('[data-av-start],[data-av-mode],[data-av-open],[data-av-confirm],[data-av-payment],[data-av-dismiss]')){button.disabled=busy&&button!==busyFocus;button.setAttribute('aria-disabled',String(busy));}
+    syncInputs();
+  }
+  function showConfirmation() {
+    refresh();if(busy||model.canIssue!==true)return;
+    if(model.status!=='ready'){adapter.onUnavailable?.(model);return;}
+    const error=adapter.validate(cleanDraft(),model);if(error){adapter.notify?.(error,'error');return;}
+    const confirm=model.confirmation;if(!confirm)throw new TypeError('A confirmed quote is required');
+    transaction={contextKey,revision:model.revision,draft:cleanDraft(),model};
+    q('[data-av-confirm-amount]').textContent=confirm.amount;q('[data-av-confirm-subject]').textContent=confirm.subject||'';
+    const rows=q('[data-av-confirm-rows]');rows.replaceChildren();
+    for(const row of confirm.rows||[]){const item=make('div','av-confirm-row');item.append(make('span','',row.label));const value=make('strong',row.negative?'is-negative':'',row.value);item.append(value);rows.append(item);}
+    adapter.haptic?.('warning');overlay(true,'confirm');
+  }
+  function currentTransaction() {
+    if(!transaction)return false;
+    const latest=adapter.getModel(transaction.draft);
+    if(latest.contextKey!==transaction.contextKey||latest.revision!==transaction.revision||latest.canIssue!==true||latest.status!=='ready'||JSON.stringify(cleanDraft())!==JSON.stringify(transaction.draft)){
+      overlay(false);refresh();adapter.onStale?.();return false;
+    }
+    return true;
+  }
+  async function issue(payment) {
+    if(busy||!['cash','crypto'].includes(payment)||!currentTransaction())return;
+    if(typeof adapter.issue!=='function')throw new TypeError('Advance posting adapter required');
+    const request={contextKey:transaction.contextKey,revision:transaction.revision,draft:{...transaction.draft},payment};
+    busyFocus=root.ownerDocument.activeElement;
+    if(!busyFocus?.matches('[data-av-confirm],[data-av-payment]'))busyFocus=q('[data-av-confirm]');
+    busy=true;refresh();busyFocus.focus();
+    try{
+      const result=await adapter.issue(request);
+      if(disposed)return;
+      const current=adapter.getModel(cleanDraft());
+      drafts.delete(request.contextKey);
+      if(current.contextKey===request.contextKey){draft.amount='';draft.monthly='';draft.comment='';syncInputs();}
+      // Adapter has applied the authoritative returned book. UI never posts twice.
+      busy=false;busyFocus=null;overlay(false);refresh();emitDraft();adapter.haptic?.('success');if(result?.message)adapter.notify?.(result.message,'success');
+    }catch(error){
+      if(disposed)return;busy=false;busyFocus=null;overlay(false);refresh();adapter.notify?.(adapter.errorMessage?.(error)||error?.message||'Не удалось записать','error');
+    }finally{
+      if(disposed){busy=false;if(advanceMounts.get(root)===api)advanceMounts.delete(root);}
+    }
+  }
+  function click(event) {
+    const target=event.target.closest('button,[data-av-dismiss]');if(!target||!root.contains(target)||target.disabled)return;
+    if(target.hasAttribute('data-av-dismiss')){if(!busy)overlay(false);return;}
+    if(target.dataset.avOpen==='methods'){if(!busy)overlay(true,'methods');return;}
+    if(target.dataset.avMode){draft.mode=safeMode(target.dataset.avMode);preferences.mode=draft.mode;adapter.haptic?.('selection');emitDraft();overlay(false);refresh();return;}
+    if(target.dataset.avStart){draft.start=safeStart(target.dataset.avStart);preferences.start=draft.start;adapter.haptic?.('selection');emitDraft();refresh();return;}
+    if(target.hasAttribute('data-av-confirm')){
+      if(busy||!currentTransaction())return;
+      if(transaction.model.paymentChoiceNeeded===true){q('[data-av-crypto-balance]').textContent=transaction.model.cryptoBalance||'—';overlay(true,'payment');}
+      else if(transaction.model.paymentChoiceNeeded===false)void issue('cash');
+      else adapter.onUnavailable?.(transaction.model);
+      return;
+    }
+    if(target.dataset.avPayment){void issue(target.dataset.avPayment);return;}
+    if(target.hasAttribute('data-av-retry'))adapter.retry?.();
+  }
+  function input(event) {
+    const entry=Object.entries(inputs).find(([,node])=>node===event.target);if(!entry)return;
+    draft[entry[0]]=entry[0]==='comment'?event.target.value.slice(0,80):event.target.value;emitDraft();refresh();
+  }
+  function keydown(event) {
+    if(activeStep&&event.key==='Escape'){event.preventDefault();event.stopPropagation();if(!busy)overlay(false);return;}
+    if(activeStep&&event.key==='Tab'){
+      const focusables=[...q('.av-dialog').querySelectorAll('button,input')].filter(node=>!node.disabled&&!node.closest('[hidden]'));
+      const first=focusables[0],last=focusables.at(-1);if(!first){event.preventDefault();return;}
+      if(event.shiftKey&&root.ownerDocument.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&root.ownerDocument.activeElement===last){event.preventDefault();first.focus();}
+    }
+    if(event.key==='Enter'&&Object.values(inputs).includes(event.target)){event.preventDefault();event.target.blur();}
+  }
+  function submit(event){event.preventDefault();showConfirmation();}
+  root.addEventListener('click',click);root.addEventListener('input',input);root.addEventListener('keydown',keydown);form.addEventListener('submit',submit);
+  refresh();
+  const api={refresh,getDraft:cleanDraft,setDraft(value,{notify=true}={}){if(busy)return;if(activeStep)overlay(false);draft={...draft,...value};draft.mode=safeMode(draft.mode);draft.start=safeStart(draft.start);preferences.mode=draft.mode;preferences.start=draft.start;syncInputs();if(notify)emitDraft();refresh();},get busy(){return busy;},get overlayOpen(){return Boolean(activeStep);},close(){if(activeStep&&!busy)overlay(false);},destroy(){disposed=true;if(activeStep)overlay(false);root.removeEventListener('click',click);root.removeEventListener('input',input);root.removeEventListener('keydown',keydown);form.removeEventListener('submit',submit);if(!busy&&advanceMounts.get(root)===api)advanceMounts.delete(root);}};
+  advanceMounts.set(root,api);return api;
 }
-function fbAdvCalc(){
-  const b = fbBook(FB.month), p = b ? (fbCur(b).people || []).find(x => x.name === FB.person) : null;
-  const box = document.getElementById('fbAdvP');
-  if(box && p && b) box.innerHTML = fbAdvPreview(p, b);
+return {mountAdvancePage};
+})();
+// Разметка: полоса общего месяца (вид и жест — как у «Оклада») и advance.html пакета как есть.
+const PYA_HTML = `<div id="ambar-advance-host"><div class="pya-month" aria-label="Месяц начисления"><button type="button" data-month-step="-1" aria-label="Предыдущий месяц"><i data-lucide="chevron-left" aria-hidden="true"></i></button><span id="pyaMonthLabel">—</span><button type="button" data-month-step="1" aria-label="Следующий месяц" disabled><i data-lucide="chevron-right" aria-hidden="true"></i></button></div>
+<section id="ambar-advance" class="ambar-advance" aria-label="Аванс">
+  <div class="av-page">
+    <form class="av-form" novalidate>
+      <div class="av-editable">
+        <div class="av-amounts">
+          <label class="av-amount">
+            <span>Сумма аванса</span>
+            <span class="av-money-input"><input name="advanceAmount" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" placeholder="Сумма" aria-label="Сумма аванса в AED"><small>AED</small></span>
+          </label>
+          <label class="av-monthly" hidden>
+            <span>В месяц</span>
+            <span class="av-money-input"><input name="advanceMonthly" type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" spellcheck="false" placeholder="В месяц" aria-label="Удерживать в месяц, AED"><small>AED</small></span>
+          </label>
+        </div>
+        <button type="button" class="av-method" data-av-open="methods" aria-haspopup="dialog" aria-expanded="false">
+          <span class="av-method-icon"><i data-lucide="calendar-days" aria-hidden="true"></i></span>
+          <span class="av-method-copy"><small>Удержать из зарплаты</small><span data-av-method-label>—</span></span>
+          <i data-lucide="chevron-down" aria-hidden="true"></i>
+        </button>
+        <div class="av-start" role="group" aria-label="Начало удержания" hidden>
+          <button type="button" data-av-start="current" aria-pressed="true" >С этого месяца</button>
+          <button type="button" data-av-start="next" aria-pressed="false" >Со следующего</button>
+        </div>
+        <label class="av-comment"><i data-lucide="message-square" aria-hidden="true"></i><input name="advanceComment" type="text" maxlength="80" placeholder="Комментарий" aria-label="Комментарий, необязательно, до 80 знаков" autocomplete="off" enterkeyhint="done"></label>
+      </div>
+      <div class="av-bottom">
+        <section class="av-summary" aria-live="polite" aria-atomic="true" aria-label="Расчёт аванса">
+          <h2 data-av-summary-title>К выплате</h2>
+          <div class="av-summary-cells" data-av-summary-cells></div>
+          <div class="av-equation" data-av-equation></div>
+          <div class="av-summary-meta" data-av-summary-meta hidden></div>
+        </section>
+        <button type="submit" class="av-primary av-issue"><span>Выдать аванс</span><i data-lucide="arrow-right" aria-hidden="true"></i></button>
+      </div>
+    </form>
+    <div class="av-status" role="status" hidden><span data-av-state-text></span><button type="button" data-av-retry class="av-secondary" hidden>Повторить</button></div>
+  </div>
+  <div class="av-layer" hidden>
+    <div class="av-shade" data-av-dismiss aria-hidden="true"></div>
+    <section class="av-dialog" role="dialog" aria-modal="true" aria-label="Способ удержания">
+      <header class="av-dialog-heading"><h2 data-av-dialog-title>Способ удержания</h2><button type="button" class="av-close" data-av-dismiss aria-label="Закрыть"><i data-lucide="x" aria-hidden="true"></i></button></header>
+      <div class="av-method-list" role="group" aria-label="Способ удержания">
+        <button type="button" data-av-mode="current" aria-pressed="true" class="av-choice"><span class="av-choice-icon"><i data-lucide="calendar-days" aria-hidden="true"></i></span><span data-av-choice-copy="current">—</span><span class="av-choice-mark"><i data-lucide="check" aria-hidden="true"></i></span></button>
+        <button type="button" data-av-mode="next" aria-pressed="false" class="av-choice"><span class="av-choice-icon"><i data-lucide="calendar-arrow-up" aria-hidden="true"></i></span><span data-av-choice-copy="next">—</span><span class="av-choice-mark"><i data-lucide="check" aria-hidden="true"></i></span></button>
+        <button type="button" data-av-mode="parts" aria-pressed="false" class="av-choice"><span class="av-choice-icon"><i data-lucide="layers" aria-hidden="true"></i></span><span data-av-choice-copy="parts">По частям</span><span class="av-choice-mark"><i data-lucide="check" aria-hidden="true"></i></span></button>
+      </div>
+      <div class="av-confirm-content" hidden>
+        <div class="av-confirm-total"><strong data-av-confirm-amount>—</strong><span>AED</span></div>
+        <p class="av-confirm-subject" data-av-confirm-subject></p>
+        <div class="av-confirm-rows" data-av-confirm-rows></div>
+        <div class="av-confirm-buttons"><button type="button" class="av-primary" data-av-confirm>Выдать</button><button type="button" class="av-secondary" data-av-dismiss>Вернуться назад</button></div>
+      </div>
+      <div class="av-payment-content" hidden>
+        <div class="av-crypto-balance"><span>На счёте РП криптой</span><strong data-av-crypto-balance>—</strong></div>
+        <div class="av-payment-buttons"><button type="button" class="av-primary" data-av-payment="cash"><i data-lucide="banknote" aria-hidden="true"></i><span>Наличными</span></button><button type="button" class="av-primary" data-av-payment="crypto"><i data-lucide="wallet" aria-hidden="true"></i><span>Криптой</span></button></div>
+      </div>
+    </section>
+  </div>
+</section>
+</div>`;
+const PYA = {view: null, root: null, key: '', drafts: {}, pref: {mode: 'current', start: 'current'}, over: false, lock: false};
+const PYA_MODE = {current: 'part', next: 'ahead', parts: 'custom'};
+function pyaNum(s){ return +String(s == null ? '' : s).replace(/\s/g, '').replace(',', '.'); }
+function pyaPerson(month, name){
+  const b = fbBook(month || FB.month);
+  return b ? (fbCur(b).people || []).find(x => x.name === (name === undefined ? FB.person : name)) || null : null;
 }
-async function fbAdvGo(name){
-  const b = fbBook(FB.month), p = b ? (fbCur(b).people || []).find(x => x.name === name) : null;
-  if(!p) return;
-  const amount = fbAdvAmt(p);
-  if(!(amount > 0)){ _toast('Нужна сумма'); return; }
-  const per = FB_ADV.mode === 'custom' ? (fbAmt('fbPer-adv') || 0) : 0;
-  if(FB_ADV.mode === 'custom' && !(per > 0)){ _toast('Сколько снимать в месяц'); return; }
-  const nm = fbMonthAdd(FB.month, 1);
-  const what = FB_ADV.mode === 'ahead' ? `Зарплата за ${fbMonthT(nm).toLowerCase()} наперёд`
-             : FB_ADV.mode === 'part' ? `Аванс в счёт зарплаты за ${fbMonthT(FB.month).toLowerCase()}` : 'Аванс по частям';
-  if(!await askDialog(`${what} · ${fbFmt(amount)} AED`, `${name} получает деньги из фонда сегодня. ${
-      String(document.getElementById('fbAdvP').textContent || '').trim()}`, 'Выдать', 'Вернуться назад')) return;
-  const pay = await fbAskPay(_dayIsoFor(0).slice(0, 7)); if(pay === null) return;
+// Сколько выдаём: набранное; у «наперёд» пусто или ноль — вся зарплата следующего месяца.
+function pyaAmount(d, p){
+  const v = pyaNum(d.amount);
+  if(v > 0) return v;
+  return PYA_MODE[d.mode] === 'ahead' ? (p.accrued || 0) + (p.bonus_month || 0) : 0;
+}
+function pyaWhat(mode, m){
+  return mode === 'ahead' ? `Зарплата за ${fbMonthT(fbMonthAdd(m, 1)).toLowerCase()} наперёд`
+       : mode === 'part' ? `Аванс в счёт зарплаты за ${fbMonthT(m).toLowerCase()}` : 'Аванс по частям';
+}
+// Модель страницы для контроллера: всё уже посчитано и отформатировано. Книги нет — те же карточки с
+// прочерками (status loading); книга есть, человека в месяце нет — «В этом месяце его нет в списке».
+function pyaModel(d){
+  const m = FB.month || fbMonthNow(), nm = fbMonthAdd(m, 1), b = fbBook(m), p = pyaPerson(m);
+  const mode = PYA_MODE[d.mode] || 'part', aed = v => fbFmt(v) + ' AED';
+  const out = {contextKey: (FB.person || '') + '\n' + m, amountPlaceholder: 'Сумма',
+    modeLabels: {current: `Часть зарплаты за ${fbMonthT(m).toLowerCase()}`, next: `Зарплата за ${fbMonthT(nm).toLowerCase()} наперёд`, parts: 'По частям'}};
+  const start = fbMonthGen(d.start === 'next' ? nm : m);
+  if(!p){
+    const cells = mode === 'ahead' ? [{label: fbMonthT(m), value: '—', unit: 'AED', neutral: true}, {label: fbMonthT(nm), value: '—', unit: 'AED'}]
+                : mode === 'custom' ? [{label: 'В месяц', value: '—', unit: 'AED'}, {label: 'Месяцев', value: '—', neutral: true}]
+                : [{label: fbMonthT(m), value: '—', unit: 'AED'}];
+    return {...out, revision: 'none', status: b ? 'missing' : 'loading', canIssue: false,
+            summary: {title: mode === 'custom' ? 'Удержание' : 'К выплате', cells, ...(mode === 'custom' ? {meta: {label: 'Начиная с', value: start}} : {})}};
+  }
+  const a = pyaAmount(d, p), full = (p.accrued || 0) + (p.bonus_due != null ? p.bonus_due : (p.bonus_month || 0));
+  const c = fbCr(_dayIsoFor(0).slice(0, 7));
+  let summary, rows;
+  if(mode === 'part'){
+    const after = a > 0 ? p.to_pay - a : p.to_pay;
+    const eq = a > 0 ? [{label: 'Было', value: fbFmt(p.to_pay)}, {operator: '−', label: 'Аванс', value: fbFmt(a)}] : [];
+    summary = {title: 'К выплате', cells: [{label: fbMonthT(m), value: fbFmt(after), unit: 'AED', negative: after < 0}], equation: eq};
+    rows = [{label: 'Было', value: aed(p.to_pay), negative: p.to_pay < 0}, {label: 'Аванс', value: aed(a)}, {label: fbMonthT(m), value: aed(after), negative: after < 0}];
+  }else if(mode === 'ahead'){
+    const after = full - a;
+    const eq = a > 0 ? [{label: 'Оклад', value: fbFmt(p.accrued)}, ...(p.bonus_month ? [{operator: '+', label: 'Премия', value: fbFmt(p.bonus_month)}] : []),
+                        {operator: '−', label: 'Аванс', value: fbFmt(a)}] : [];
+    summary = {title: 'К выплате', cells: [{label: fbMonthT(m), value: fbFmt(p.to_pay), unit: 'AED', neutral: true, negative: p.to_pay < 0},
+                                           {label: fbMonthT(nm), value: fbFmt(after), unit: 'AED', negative: after < 0}], equation: eq};
+    rows = [{label: fbMonthT(m), value: aed(p.to_pay), negative: p.to_pay < 0}, {label: 'Оклад', value: aed(p.accrued)},
+            ...(p.bonus_month ? [{label: 'Премия', value: aed(p.bonus_month)}] : []), {label: 'Аванс', value: aed(a)},
+            {label: fbMonthT(nm), value: aed(after), negative: after < 0}];
+    out.amountPlaceholder = fbFmt(full);
+  }else{
+    const per = pyaNum(d.monthly) > 0 ? pyaNum(d.monthly) : 0, n = per > 0 ? Math.ceil(a / per) : 1, known = per > 0 && a > 0;
+    summary = {title: 'Удержание', cells: [{label: 'В месяц', value: per > 0 ? fbFmt(per) : '—', unit: 'AED'}, {label: 'Месяцев', value: known ? String(n) : '—', neutral: true}],
+               meta: {label: 'Начиная с', value: start}};
+    rows = [{label: 'В месяц', value: per > 0 ? aed(per) : '—'}, {label: 'Месяцев', value: known ? String(n) : '—'}, {label: 'Начиная с', value: start}];
+  }
+  return {...out, status: 'ready', canIssue: !PYA.lock, summary,
+    revision: JSON.stringify([p.to_pay, p.accrued, p.bonus_month, p.bonus_due == null ? null : p.bonus_due, c.ready ? 1 : 0, c.rp || 0]),
+    confirmation: {title: pyaWhat(mode, m), amount: fbFmt(a), subject: p.title || p.name, rows},
+    paymentChoiceNeeded: c.ready ? c.rp > 0 : true, cryptoBalance: c.ready ? fmtUsdt(c.rp) + ' AED' : '—'};
+}
+function pyaValidate(d){
+  const p = pyaPerson();
+  if(!p || !(pyaAmount(d, p) > 0)) return 'Нужна сумма';
+  if(PYA_MODE[d.mode] === 'custom' && !(pyaNum(d.monthly) > 0)) return 'Сколько снимать в месяц';
+  return '';
+}
+// Выдача — та же запись, что была у прежней формы: один запрос за раз (PYA.lock — и между
+// заходами на страницу: пока прежняя запись в пути, «Выдать аванс» заперта), книга из ответа ложится
+// в свой месяц. Ушли со страницы до ответа — итог всё равно говорим всплывающей (контроллер снят и
+// молчит): записалось или нет — человек должен знать.
+async function pyaIssue({contextKey, draft, payment}){
+  const cut = contextKey.indexOf('\n'), name = contextKey.slice(0, cut), month = contextKey.slice(cut + 1), view = PYA.view;
+  const p = pyaPerson(month, name);
+  if(PYA.lock || !p) throw new Error('');
+  const mode = PYA_MODE[draft.mode] || 'part', amount = pyaAmount(draft, p), per = mode === 'custom' ? (pyaNum(draft.monthly) || 0) : 0;
+  PYA.lock = true;
   try{
     const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/item',
-      {method: 'POST', body: {name, kind: 'advance', mode: FB_ADV.mode, amount, per_month: per,
-                              ...(pay === 'crypto' ? {pay} : {}),
-                              from: FB_ADV.mode === 'custom' ? FB.from : '', month: FB.month, day: _dayIsoFor(0),
-                              note: fbTxt('fbCmt-adv'), as: _meName()}});
-    ['fbAmt-adv', 'fbPer-adv', 'fbCmt-adv'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
-    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-    if(res.book){ fbApply(res.book); accFinPerson(); }
-    _toast(`${what} выдан${FB_ADV.mode === 'ahead' ? 'а' : ''} · ${name}`);
-  }catch(e){ _toast(fbCrErr(e) || 'Не удалось записать'); }
+      {method: 'POST', body: {name, kind: 'advance', mode, amount, per_month: per,
+                              ...(payment === 'crypto' ? {pay: 'crypto'} : {}),
+                              from: mode === 'custom' ? (draft.start === 'next' ? 'next' : 'this') : '', month, day: _dayIsoFor(0),
+                              note: String(draft.comment || '').trim(), as: _meName()}});
+    if(res && res.book){ fbApply(res.book); fbPaint(); }
+    delete PYA.drafts[contextKey];
+    const message = `${pyaWhat(mode, month)} выдан${mode === 'ahead' ? 'а' : ''} · ${name}`;
+    if(PYA.view !== view){
+      if(PYA.view && PYA.key === contextKey) PYA.view.setDraft({amount: '', monthly: '', comment: ''});   // зашли снова, пока запись шла
+      try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+      _toast(message);
+    }
+    return {message};
+  }catch(e){
+    if(PYA.view !== view){ pysTick('err'); _toast(fbCrErr(e) || 'Не удалось записать'); }
+    throw e;
+  }finally{
+    PYA.lock = false;
+    if(PYA.view && PYA.view !== view) pyaSync();
+    pyaWallet();
+  }
+}
+// «Чем платили?» смотрит крипту РП сегодняшнего месяца. Открыт другой месяц — дочитываем и его книгу
+// (запись в прошлый месяц выбрасывает из памяти книги следующих — fbApply).
+function pyaWallet(){
+  const now = fbMonthNow();
+  if(!PYA.view || fbBook(now)) return;
+  fbLoad(now).then(() => { if(PYA.view) pyaSync(); }).catch(() => {});
+}
+function pyaHaptic(kind){
+  try{
+    const h = Telegram.WebApp.HapticFeedback;
+    if(kind === 'selection') h.selectionChanged(); else h.notificationOccurred(kind === 'warning' ? 'warning' : 'success');
+  }catch(e){}
+}
+// Открыто окно (способы, вопрос, «Чем платили?») — полоса месяца и таббар на это время неживые,
+// но видны; шапка со стрелкой слушается: стрелка закрывает окно (pyaBack).
+function pyaOverlay(open){
+  const bar = PYA.root && PYA.root.querySelector('.pya-month'), tb = document.querySelector('.tabbar');
+  if(bar) bar.inert = !!open;
+  if(tb && (open || PYA.over)) tb.inert = !!open;
+  PYA.over = !!open;
+}
+function pyaMount(){
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
+  ov.classList.remove('pyr', 'pys'); ov.classList.add('pya');
+  let host = document.getElementById('ambar-advance-host');
+  if(host && PYA.view && PYA.root === host) return host;
+  pyaUnmount();
+  mid.innerHTML = PYA_HTML;
+  host = document.getElementById('ambar-advance-host');
+  pysIcons(host);
+  // Страница кончается прямо над клавиатурой, и плавающая «Готово» сторожа легла бы на «Выдать
+  // аванс»: у полей суммы её нет (data-kb-own, как в окне премии) — клавиатура уходит нажатием мимо.
+  host.querySelectorAll('.av-money-input input').forEach(i => i.setAttribute('data-kb-own', ''));
+  const key = (FB.person || '') + '\n' + (FB.month || fbMonthNow()), was = PYA.drafts[key];
+  PYA.root = host; PYA.key = key;
+  PYA.view = PYAC.mountAdvancePage(host.querySelector('#ambar-advance'), {
+    getModel: pyaModel, validate: pyaValidate, issue: pyaIssue, preferences: PYA.pref,
+    ...(was ? {initialDraft: {amount: was.amount, monthly: was.monthly, comment: was.comment}} : {}),
+    onDraftChange: (d, k) => { PYA.drafts[k] = {amount: d.amount, monthly: d.monthly, comment: d.comment}; },
+    notify: (text, kind) => { if(kind === 'error') pysTick('err'); _toast(text); },
+    errorMessage: e => fbCrErr(e) || 'Не удалось записать',
+    onStale: () => { pysTick('err'); _toast('Расчёт изменился'); },
+    haptic: pyaHaptic, onOverlayChange: pyaOverlay});
+  host.addEventListener('click', pyaClick);
+  host.addEventListener('focusout', pyaKbOut);
+  pyrMonthSwipe(host.querySelector('.pya-month'));
+  return host;
+}
+// Клавиатура ушла — высоту таббара (--tbh) заново: пока он спрятан, cklBar меряет ноль, и страница с
+// окном «Способ удержания» легла бы под полосу вкладок (то же, что pysKbOut у «Оклада»).
+function pyaKbOut(){
+  setTimeout(() => { if(!document.documentElement.classList.contains('kb')) cklBar(); }, 160);
+}
+// Уход со страницы: слушатели контроллера сняты, полоса и таббар снова живые (accOpen, _accClose).
+function pyaUnmount(){
+  if(PYA.view){ try{ PYA.view.destroy(); }catch(e){} }
+  pyaOverlay(false);
+  PYA.view = null; PYA.root = null; PYA.key = '';
+}
+function pyaFail(){
+  pyaUnmount();
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
+  if(ov) ov.classList.remove('pya');
+  if(mid) mid.innerHTML = loadFail('accFinPerson()');
+}
+// Книга, месяц или человек поменялись: полоса месяца и расчёт — заново; набранное не трогаем. Другой
+// месяц или человек — его черновик, если он набран в прошлый заход (нынешние контроллер помнит сам).
+function pyaSync(){
+  const v = PYA.view, host = PYA.root; if(!v || !host) return;
+  const m = FB.month || fbMonthNow(), key = (FB.person || '') + '\n' + m;
+  host.querySelector('#pyaMonthLabel').textContent = fbMonthT(m);
+  host.querySelector('[data-month-step="1"]').disabled = m >= fbMonthNow();
+  // Книга поменялась под открытым вопросом («Выдать» / «Чем платили?») — контроллер его закрывает сам
+  // и молча; говорим почему, теми же словами, что и на нажатие по уже изменившимся числам (onStale).
+  const asked = v.overlayOpen && !v.busy;
+  v.refresh();
+  if(asked && !v.overlayOpen){ pysTick('err'); _toast('Расчёт изменился'); }
+  if(key === PYA.key) return;
+  PYA.key = key;
+  const was = PYA.drafts[key], cur = v.getDraft();
+  if(was && (was.amount || was.monthly || was.comment) && !cur.amount && !cur.monthly && !cur.comment && !v.busy)
+    v.setDraft({amount: was.amount, monthly: was.monthly, comment: was.comment}, {notify: false});
+}
+// Вход (accFinPerson с подстраницей advance) и каждое обновление книги. Страница встаёт сразу — без
+// книги с прочерками; не пришла — картинка «Не удалось загрузить» с повтором.
+async function pyaOpen(who){
+  FB.loanPage = false; FB.movePage = false; FB.depPage = false; FB.rpPage = false; FB.rpOut = false;
+  const m = FB.month = FB.month || fbMonthNow();
+  if(PYS.off.length) pysUnmount();
+  _setText('accTitle', 'Аванс'); _setText('accSub', who);
+  ACC_BACK = () => { FB.personSub = null; PYS.back = true; accOpen('finperson'); };
+  const gone = () => FB.month !== m || ACC_VIEW !== 'finperson' || FB.personSub !== 'advance';
+  pyaMount(); pyaSync();
+  if(!fbBook(m)){
+    try{ await fbLoad(m); }catch(e){ if(!gone()) pyaFail(); return; }
+    if(gone()) return;
+    pyaSync();
+  } else if(fbStale(m)){
+    fbLoad(m).then(() => { if(!gone()) fbRepaint(); }).catch(() => {});
+  }
+  const p = pyaPerson(m);
+  if(p && p.title && p.title !== p.name) _setText('accSub', p.title);
+  pyaWallet();
+}
+function pyaClick(e){
+  const st = e.target.closest('.pya-month [data-month-step]');
+  if(st && !st.disabled) pyrMonth(+st.dataset.monthStep);
+}
+// Стрелка «назад» раздела при открытом окне — закрыть его, ничего не записав (ровно на шаг); идёт
+// запись — окно остаётся, шаг назад не идёт.
+function pyaBack(){
+  const v = PYA.view;
+  if(!v || !v.overlayOpen) return false;
+  v.close();
+  return true;
 }
 
 function fbItems(p, month){
@@ -34047,7 +35079,6 @@ function fbKindPick(k){
 function fbFromPick(v){
   FB.from = v;
   const box = document.getElementById('fbFrom'); if(box) box.innerHTML = fbFromChips();
-  if(document.getElementById('fbAdvP')) fbAdvCalc();        // «по частям» — пересчитать, с какого месяца
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
 async function fbItemAdd(name){
@@ -34563,7 +35594,7 @@ function navSig(){ return ACC_VIEW + '|' + (FB.personSub || '') + '|' + (FB.pers
 function navStill(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
 function navWhole(mid){
   const k = mid && mid.firstElementChild;
-  return !!k && mid.childElementCount === 1 && (k.id === 'ambar-payroll' || k.id === 'ambar-salary-mobile');
+  return !!k && mid.childElementCount === 1 && (k.id === 'ambar-payroll' || k.id === 'ambar-salary-mobile' || k.id === 'ambar-advance-host');
 }
 function navBind(){
   const ov = document.getElementById('accOv');
@@ -34689,12 +35720,12 @@ function navTitle(dir){
 }
 // ── Жест: палец у левого края ведёт страницу вправо ──
 // Можно ли сейчас: открыта страница человека со своим «назад», ничего поверх (панель даты, окно
-// премии, меню), клавиатуры нет.
+// премии, меню, окно на «Авансе»), клавиатуры нет.
 function navCan(){
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
   return !!(ov && mid && ov.classList.contains('show') && navFlow() && ACC_BACK && !NAV.drag && navWhole(mid)
     && !document.documentElement.classList.contains('kb')
-    && !mid.querySelector('.sd-layer:not([hidden]),.sb-layer:not([hidden]),.salary-option-menu:not([hidden])'));
+    && !mid.querySelector('.sd-layer:not([hidden]),.sb-layer:not([hidden]),.salary-option-menu:not([hidden]),.av-layer:not([hidden])'));
 }
 function navTouchStart(e){
   if(NAV.touch || e.touches.length !== 1) return;
@@ -34820,8 +35851,9 @@ function accOpen(id){
   if(id === 'stock'){ openStock(); return; }          // у склада уже свой экран
   navBind();
   if(!NAV.inGo){ navEnd(); NAV.under.length = 0; }     // переход мимо navGo — слоёв сдвига и «страниц под текущей» больше нет
-  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
+  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
   pysUnmount();                                        // страница «Оклад» уходит вместе с серединой — снять её слушатели
+  pyrAddUnmount(); pyaUnmount();                       // то же — окно «Новый сотрудник» ведомости и страница «Аванс»
   _setRail('accRail', '');
   document.getElementById('accOv').classList.add('show');
   ACC_VIEW = id;
@@ -34887,6 +35919,8 @@ function accBack(){
   if(fbSelClose()) return;
   // «Оклад»: открыта панель даты, окно премии или меню — стрелка сначала закрывает их, ничего не записав
   if(pysBack()) return;
+  // Ведомость: открыто окно «Новый сотрудник»; «Аванс»: открыто окно способа, вопроса или «Чем платили?» — то же
+  if(pyrAddBack() || pyaBack()) return;
   // Черновик правок заявки: сперва спросить, потом уходить.
   if(typeof xsDirty === 'function' && xsDirty()){ xsAsk(accBack); return; }
   // Сначала шаг назад внутри раздела. В чек-лист возвращаемся только с его
@@ -34915,8 +35949,8 @@ function _accClose(keepCkl){
   ACC_BACK = null; NM_BACK = null; NM_WANT = null;
   FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = '';   // стрелки «назад» в список зарплат, в «Сейф» и на вкладку из РП− — только пока раздел открыт
   SFY.view = 'home'; SFY.pos = {home: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
-  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'rpo', 'pys');
-  pysUnmount(); FB.payPos = null; FB.payBack = false;   // «Оклад» снят; место в ведомости помним только пока раздел открыт
+  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'rpo', 'pys', 'pya');
+  pysUnmount(); pyrAddUnmount(); pyaUnmount(); PYS.extra = false; FB.payPos = null; FB.payBack = false;   // «Оклад» снят; место в ведомости помним только пока раздел открыт
   navEnd(); NAV.under.length = 0; NAV.from = null;      // слои сдвига экрана и «страницы под текущей» — тоже
   RPO.pos = {}; RPO.key = null; RPO.fail = null; FB.mvBack = null; FB.mvHist = false;   // «РП−» при следующем входе — с начала
   if(!keepCkl) CKL_RETURN = false;

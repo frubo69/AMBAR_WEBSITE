@@ -4071,8 +4071,8 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
    и без своей прокрутки — прокручивается .py-content. Таббар виден: нижний отступ под него — на ленте. */
 #accOv.pyr #accRail,#accOv.pyr .stk-foot{display:none}
 #accOv.pyr.show #accMid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
-#accOv.pyr #ambar-payroll{--py-safe-bottom:0px;flex:1 1 auto;min-height:0}
-#accOv.pyr #ambar-payroll[data-shell="existing"] .py-content{padding-bottom:calc(var(--tbh,80px) + 20px)}
+#accOv.pyr #ambar-payroll,#accOv .nav-ghost #ambar-payroll{--py-safe-bottom:0px;flex:1 1 auto;min-height:0}
+#accOv.pyr #ambar-payroll[data-shell="existing"] .py-content,#accOv .nav-ghost #ambar-payroll[data-shell="existing"] .py-content{padding-bottom:calc(var(--tbh,80px) + 20px)}
 #accOv.pyr .stk-ttl-s:empty{display:none}
 /* Клавиатура (vendor/ambar-kb.js): снизу воздух — поле докручивается в центр экрана. */
 html.kb #accOv.pyr #ambar-payroll[data-shell="existing"] .py-content{padding-bottom:50vh}
@@ -4242,7 +4242,7 @@ html.kb #accOv.pyr #ambar-payroll[data-shell="existing"] .py-content{padding-bot
 #accOv.pys #accRail,#accOv.pys .stk-foot{display:none}
 #accOv.pys.show #accMid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
 #accOv.pys.bar-on #accMid{padding-bottom:var(--tbh,80px)}
-#accOv.pys #ambar-salary-mobile{flex:1 1 auto;min-height:0;font-size:16px;line-height:normal;font-variant-numeric:normal}
+#accOv.pys #ambar-salary-mobile,#accOv .nav-ghost #ambar-salary-mobile{flex:1 1 auto;min-height:0;font-size:16px;line-height:normal;font-variant-numeric:normal}
 #accOv.pys .stk-ttl-s:empty{display:none}
 #ambar-salary-mobile .salary-phone :is(.sd-layer,.sb-layer){border-radius:0}
 /* Клавиатура (vendor/ambar-kb.js): таббар прячется (общее правило html.kb), снизу воздух — поле докручивается в центр. */
@@ -4297,6 +4297,41 @@ html.kb-up #ambar-salary-mobile .salary-phone .sb-layer{bottom:var(--kb,0px) !im
 #ambar-salary-mobile .salary-phone button.salary-link>svg.lucide{width:18px;height:18px;color:#a89bb6;pointer-events:none}
 #ambar-salary-mobile .salary-phone button.salary-link>svg.lucide:last-child{grid-column:4;width:12px;height:12px}
 #ambar-salary-mobile .salary-phone button.salary-link>small{grid-column:3;font-size:12px;line-height:18px;color:var(--salary-muted);white-space:nowrap}
+#ambar-salary-mobile .salary-phone button.salary-link:first-child{border-radius:17px 17px 0 0}
+#ambar-salary-mobile .salary-phone button.salary-link:last-child{border-radius:0 0 17px 17px}
+#ambar-salary-mobile .salary-phone button.salary-link:not(:disabled):active{background:#221a2a}
+/* «История» на странице человека — превью: свежие строки, сколько входит над блоком строк, и стрелка, вся карточка — вход на
+   страницу «История» (владелец, 7 дек 2026: «историю делай так чтобы под ней еще помещался блок аванс
+   заметка в архив уехавших … когда нажимаешь на историю тебя должно переносить на страницу»). На самой
+   странице «История» та же карточка без заголовка (он в шапке раздела) и со всей лентой. */
+#ambar-salary-mobile .salary-history>h2{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#ambar-salary-mobile .salary-history>h2>svg.lucide{width:12px;height:12px;color:#a89bb6}
+#ambar-salary-mobile .salary-history.is-link{cursor:pointer;-webkit-tap-highlight-color:transparent}
+#ambar-salary-mobile .salary-history.is-link:active{background:#221a2a}
+#ambar-salary-mobile .salary-history.is-link:focus-visible{outline:2px solid var(--salary-gold);outline-offset:2px}
+#ambar-salary-mobile .salary-history>.pyp-mon:first-child{border-top:0;padding-top:14px}
+#ambar-salary-mobile .salary-history>.py-history-row:first-child{border-top:0}
+#ambar-salary-mobile .salary-history>.py-empty-line:first-child{padding-top:16px}
+/* Полоса месяца листается пальцем (daySwipe — тот же жест, что у окна аналитики в «Финансах»): идёт
+   за пальцем, улетает и прилетает с другой стороны; за край ленты не вылезает. */
+#ambar-salary-mobile .salary-main{overflow-x:hidden}
+#ambar-salary-mobile .salary-month{touch-action:pan-y}
+#ambar-salary-mobile .salary-month.day-drag{transition:none}
+#ambar-salary-mobile .salary-month.day-move{transition:transform .15s cubic-bezier(.3,0,.2,1)}
+#ambar-salary-mobile .salary-month.day-back{transition:transform .2s cubic-bezier(.2,.8,.3,1)}
+@media (prefers-reduced-motion:reduce){#ambar-salary-mobile .salary-month.day-move,#ambar-salary-mobile .salary-month.day-back{transition-duration:.01s}}
+/* ── Сдвиг экрана и свайп назад с края (владелец, 7 дек 2026: «когда нажимаешь на историю тебя должно
+   переносить на страницу как бы сдвигая экран и сделай чтобы свайпом вправо с края экрана можно было
+   вернуться назад не только стрелкой в левом верхнем углу») ── слои перехода живут в #accOv рядом с
+   серединой: .nav-ghost — прежняя страница (её настоящие узлы, неживые), .nav-shade — затемнение
+   нижнего слоя, .nav-top — слой, который едет сверху. Двигает их navGo / жест (inline transform),
+   здесь только раскладка. Вид страницы в «призраке» — теми же правилами, что в середине раздела
+   (#accOv .nav-ghost … выше, рядом с правилами оболочек). */
+#accOv.nav-on{overflow-x:clip}
+#accOv.nav-on>#accMid{position:relative;z-index:1;background:var(--bg);will-change:transform}
+#accOv>.nav-ghost{position:absolute;z-index:1;box-sizing:border-box;min-height:0;overflow:hidden;background:var(--bg);pointer-events:none;will-change:transform}
+#accOv>.nav-shade{position:absolute;z-index:2;background:#000;opacity:0;pointer-events:none}
+#accOv.nav-on>#accMid.nav-top,#accOv.nav-on>.nav-ghost.nav-top{z-index:3;box-shadow:-1px 0 0 #2e2537,-14px 0 34px #00000080}
 /* ── «РП−» в новом виде (владелец, 2 дек 2026, пакет ChatGPT AMBAR-RP) ──────
    Все страницы раздела (главная, группы, оплаты, зарплаты, люди, статья,
    история, перевод, история переводов) — в #ambar-rp-design внутри середины
@@ -31012,7 +31047,7 @@ function fbPersonOpen(name, from){
                         off: row ? row.getBoundingClientRect().top - main.getBoundingClientRect().top : 0} : null;
   }
   FB.person = name; FB.personFrom = from || 'finpay'; FB.personSub = null; FB.histLim = 0;
-  accOpen('finperson');
+  navGo(1, () => accOpen('finperson'));               // страница человека въезжает справа
   ACC_BACK = pyrPersonBack;
 }
 // Назад из карточки — туда, откуда пришли; в ведомость — на прежнее место списка.
@@ -31254,13 +31289,20 @@ async function pyrReturnSend(name, day){
 // «пусть вот это будет а ниже история просто штрафов премий удержаний всего
 // вместе / в плане вообще убирай вот эту вкладку и вместо нее вот это / а ниже
 // история». Карточки с разбивкой (6 дек 2026, pyrPersonHtml) больше нет.
-// Прежние разделы — Аванс · Удержания и премии · Выплаты · Заметка — остались
-// подстраницами с прежним блоком целиком (поля, даты, режимы, формы,
-// подтверждения): на них выдают аванс, платят частями и снимают записанное —
-// другого входа к этому нет; вход — строки под историей (pysLinksHtml).
-// FB.personSub — какая подстраница открыта; стрелка назад с неё — на страницу
-// человека, на прежнее место (PYS.top); со страницы — туда, откуда пришли.
-const PYR_SUB_T = {advance: 'Аванс', items: 'Удержания и премии', pays: 'Выплаты', total: 'Итог', note: 'Заметка'};
+// Тем же вечером, со снимком строк «Удержания и премии» и «Выплаты»: «вот это
+// убирай, историю делай так чтобы под ней еще помещался блок аванс заметка в
+// архив уехавших … когда нажимаешь на историю тебя должно переносить на
+// страницу как бы сдвигая экран». Теперь под окладом — превью истории
+// (несколько свежих строк; вся карточка — вход на страницу «История», hist) и
+// блок из трёх строк: Аванс · Заметка · В архив уехавших (pysLinksHtml). Аванс
+// и Заметка — прежние подстраницы с прежним блоком целиком. Строк «Удержания и
+// премии» и «Выплаты» больше нет: их подстраницы (items, pays) остались в коде,
+// но входа с этой страницы к ним нет — записанное снимают в «Штрафы / авансы /
+// долги» → «Дисциплина», зарплату платят в «РП−» → «Зарплаты».
+// FB.personSub — какая подстраница открыта; стрелка назад (и свайп с левого
+// края) с неё — на страницу человека, на прежнее место (PYS.top); со страницы —
+// туда, откуда пришли. Переходы внутри — сдвигом экрана (navGo).
+const PYR_SUB_T = {advance: 'Аванс', items: 'Удержания и премии', pays: 'Выплаты', total: 'Итог', note: 'Заметка', hist: 'История'};
 async function accFinPerson(){
   // Заголовок — по имени человека, а не по ключу ведомости: у оператора с
   // тёзкой-водителем ключ уточнён, а зовут его по-прежнему.
@@ -31269,6 +31311,7 @@ async function accFinPerson(){
   if(!PYR_SUB_T[FB.personSub]) FB.personSub = null;
   const sub = FB.personSub, who = (_t && _t.title) || FB.person || 'Зарплата';
   if(!sub) return pysOpen(who);
+  if(sub === 'hist') return pysHistOpen(who);
   if(PYS.off.length) pysLeave();
   pyrOpen('employee-sub', PYR_SUB_T[sub], who);
   ACC_BACK = () => { FB.personSub = null; PYS.back = true; accOpen('finperson'); };
@@ -31289,7 +31332,7 @@ async function accFinPerson(){
 function pyrPersonSub(sub){
   const main = document.querySelector('#ambar-salary-mobile .salary-main');
   if(main) PYS.top = main.scrollTop;
-  FB.personSub = sub; accOpen('finperson');
+  navGo(1, () => { FB.personSub = sub; accOpen('finperson'); });   // подстраница въезжает справа
 }
 // ── История денег человека ────────────────────────────────────────────────
 // Владелец, 6 дек 2026: «должна быть общая история его премий штрафов всех
@@ -31301,7 +31344,7 @@ function pyrPersonSub(sub){
 // книга поменялась (FB.applied вырос: записали штраф, выплату, аванс) —
 // читаем заново, а до ответа стоят прежние строки. Сорвалось — ещё два раза
 // сами, потом картинка «Не удалось загрузить» с повтором.
-const PYR_HIST = {}, _pyrHistBusy = {}, PYR_HIST_N = 12;
+const PYR_HIST = {}, _pyrHistBusy = {}, PYR_HIST_N = 12, PYR_HIST_PREV = 6;
 const PYR_HIST_IC = {bonus: 'award', fine: 'file-text', hold: 'circle-minus', advance: 'banknote', loan: 'hand-coins', salary: 'wallet'};
 async function pyrHistLoad(name, month){
   const key = name + '|' + month, seq = FB.applied, have = PYR_HIST[key];
@@ -31324,31 +31367,76 @@ async function pyrHistLoad(name, month){
     } finally { delete _pyrHistBusy[key]; }
   })();
 }
-// Лента на странице человека, под «Окладом». Перерисовываем, только когда сменились человек, месяц
-// или сама лента: на каждое обновление книги она под пальцем не дёргается. load — дочитать, если
-// ленты ещё нет или книга с тех пор поменялась; ответ перерисует, второго чтения сам не начнёт.
+// Лента в двух видах, одна и та же карточка #pyPersonHist. На странице человека, под «Окладом», —
+// превью: свежие строки — столько, чтобы под ней на том же экране ещё стоял блок «Аванс · Заметка ·
+// В архив уехавших» (pysHistFit; не больше PYR_HIST_PREV), и стрелка; вся карточка — вход на
+// страницу «История» (владелец, 7 дек 2026: «историю делай так чтобы под ней еще помещался блок аванс
+// заметка в архив уехавших … когда нажимаешь на историю тебя должно переносить на страницу»). На странице «История» (FB.personSub = 'hist') — вся лента по месяцам,
+// 12 строк и «Показать ещё». Перерисовываем, только когда сменились человек, месяц, вид или сама
+// лента: на каждое обновление книги она под пальцем не дёргается. load — дочитать, если ленты ещё
+// нет или книга с тех пор поменялась; ответ перерисует, второго чтения сам не начнёт.
 function pysHist(load){
   const box = document.getElementById('pyPersonHist'); if(!box) return;
+  const full = FB.personSub === 'hist';
   const name = FB.person, m = FB.month || fbMonthNow(), key = name + '|' + m, h = PYR_HIST[key] || null;
-  if(box.dataset.key !== key || PYS.hist !== h){ box.outerHTML = pyrHistZone(name, m); PYS.hist = h; }
+  if(box.dataset.key !== key || PYS.hist !== h || (box.dataset.full === '1') !== full){ box.outerHTML = pyrHistZone(name, m, full); PYS.hist = h; }
+  if(!full) pysHistFit();
   if(load && (!h || (h.rows && h.seq !== FB.applied)))
-    pyrHistLoad(name, m).then(() => { if(ACC_VIEW === 'finperson' && !FB.personSub) pysHist(false); });
+    pyrHistLoad(name, m).then(() => { if(ACC_VIEW === 'finperson' && (!FB.personSub || FB.personSub === 'hist')) pysHist(false); });
 }
 function pyrHistRetry(){
+  pysTick('light');
   delete PYR_HIST[FB.person + '|' + FB.month];
   pysHist(true);
 }
-function pyrHistZone(name, month){
-  const key = name + '|' + month, h = PYR_HIST[key];
-  const body = !h ? pyrHistSkel() : !h.rows ? `<div data-existing-component="load-fail">${loadFail('pyrHistRetry()')}</div>`
-    : !h.rows.length ? '<p class="py-empty-line">Премий, штрафов и выплат ещё не было</p>' : pyrHistRows(h.rows, month);
-  return `<section class="salary-card salary-history" id="pyPersonHist" data-key="${escS(key)}" aria-label="История"${h ? '' : ' aria-busy="true"'}><h2>История</h2>${body}</section>`;
+function pyrHistZone(name, month, full){
+  const key = name + '|' + month, h = PYR_HIST[key], rows = h && h.rows, link = !full && !!rows && rows.length > 0;
+  const body = !h ? pyrHistSkel() : !rows ? `<div data-existing-component="load-fail">${loadFail('pyrHistRetry()')}</div>`
+    : !rows.length ? '<p class="py-empty-line">Премий, штрафов и выплат ещё не было</p>'
+    : full ? pyrHistRows(rows, month) : pyrHistRows(rows.slice(0, PYR_HIST_PREV), month, true);
+  return `<section class="salary-card salary-history${link ? ' is-link' : ''}" id="pyPersonHist" data-key="${escS(key)}"${full ? ' data-full="1"' : ''}${
+    link ? ' data-person-sub="hist" role="button" tabindex="0"' : ''} aria-label="История"${h ? '' : ' aria-busy="true"'}>${
+    full ? '' : `<h2><span>История</span>${link ? luc('chevron-right') : ''}</h2>`}${body}</section>`;
+}
+// Превью не выше, чем нужно, чтобы под ним на одном экране стоял блок «Аванс · Заметка · В архив
+// уехавших»: не помещаются вместе — убираем нижние строки превью (одна остаётся всегда), с подписью
+// месяца, если под ней больше ничего нет. С клавиатурой середина сжата — не меряем.
+function pysHistFit(){
+  const box = document.getElementById('pyPersonHist'), main = box && box.closest('.salary-main');
+  const nav = main && main.querySelector('[data-person-links]');
+  if(!nav || box.dataset.full === '1' || main.clientHeight <= 0 || document.documentElement.classList.contains('kb')) return;
+  const rows = [...box.querySelectorAll('.py-history-row[data-i]')], mons = [...box.querySelectorAll('.pyp-mon')];
+  rows.forEach(r => { r.hidden = false; }); mons.forEach(x => { x.hidden = false; });
+  const cs = getComputedStyle(main), gap = parseFloat(cs.rowGap) || 0, pad = parseFloat(cs.paddingBottom) || 0;
+  for(let n = rows.length; n > 1 && gap + box.offsetHeight + gap + nav.offsetHeight + pad > main.clientHeight; ){
+    const r = rows[--n], mon = mons.find(x => x.dataset.i === r.dataset.i);
+    r.hidden = true; if(mon) mon.hidden = true;
+  }
+}
+// Страница «История» человека: вся лента в той же оболочке и тем же видом, что страница «Оклад»
+// (корень тот же, data-page="history"; контроллеров оклада на ней нет). Полосы месяца нет — лента
+// одна за все месяцы. Уже стоит — не пересобираем (прокрутка под пальцем). Назад — на страницу
+// человека, на прежнее место.
+const PYS_HIST_HTML = `<div id="ambar-salary-mobile" data-page="history"><div class="salary-stage"><section class="salary-phone" aria-label="История"><main class="salary-main">
+  <section class="salary-card salary-history" id="pyPersonHist" data-full="1" aria-label="История" aria-busy="true"></section></main></section></div></div>`;
+function pysHistOpen(who){
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
+  FB.loanPage = false; FB.movePage = false; FB.depPage = false; FB.rpPage = false; FB.rpOut = false;
+  FB.month = FB.month || fbMonthNow();
+  if(PYS.off.length) pysUnmount();
+  ov.classList.remove('pyr'); ov.classList.add('pys');
+  _setText('accTitle', 'История'); _setText('accSub', who);
+  ACC_BACK = () => { FB.personSub = null; PYS.back = true; accOpen('finperson'); };
+  const root = document.getElementById('ambar-salary-mobile');
+  if(!root || root.dataset.page !== 'history') mid.innerHTML = PYS_HIST_HTML;
+  pysFit();
+  pysHist(true);
 }
 function pyrHistSkel(){
   return [62, 48, 56].map(w => `<div class="py-history-row pyp-row"><span class="sk pyp-sk-ic"></span><div><span class="sk sk-line" style="width:${w}%"></span><span class="sk sk-line pyp-sk-2"></span></div></div>`).join('');
 }
-function pyrHistRows(rows, month){
-  const lim = FB.histLim || PYR_HIST_N;
+function pyrHistRows(rows, month, all){
+  const lim = all ? rows.length : (FB.histLim || PYR_HIST_N);
   let out = '', cur = '';
   rows.forEach((r, i) => {
     const m = String(r.day || '').slice(0, 7);
@@ -31454,7 +31542,7 @@ function pyrPersonSubHtml(p, b, sub){
 // PYS.key — человек и месяц на экране: сменились — черновики закрыты (контроллеры
 // сверяют ключ сами), замок записи снят; PYS.seq — поздний ответ записи чужой
 // экран не трогает; PYS.off — снять слушатели контроллеров на уходе со страницы.
-const PYS = {key: '', off: [], ro: null, busy: false, pend: '', seq: 0, top: 0, back: false, hist: null, menuTap: 0};
+const PYS = {key: '', off: [], ro: null, busy: false, pend: '', seq: 0, top: 0, back: false, hist: null, menuTap: 0, wheelAt: 0, tickAt: 0};
 const PYS_FIELD = {amount: 'rate', days: 'days', currency: 'cur', period: 'unit', bonus: 'bonus', start: 'work', leave: 'work'};
 const PYS_HTML = `<div id="ambar-salary-mobile">
   <div class="salary-stage">
@@ -32281,6 +32369,12 @@ function pysMount(){
   root.addEventListener('change', pysChange);
   root.addEventListener('click', pysClick);
   root.addEventListener('focusout', pysKbOut, true);
+  root.addEventListener('keydown', pysKey);
+  root.addEventListener('click', pysHapClick, true);
+  root.addEventListener('scroll', pysHapWheel, true);
+  root.addEventListener('touchstart', pysHapTouch, {capture: true, passive: true});
+  // полоса месяца листается пальцем — тот же жест, что у окна аналитики в «Финансах» (daySwipe)
+  daySwipe(root.querySelector('.salary-month'), {день: () => (FB.month || fbMonthNow()) >= fbMonthNow() ? 0 : 1, шаг: pysMonthSwipe});
   window.addEventListener('pointerdown', pysMenuTap, true);
   PYS.off.push(() => window.removeEventListener('pointerdown', pysMenuTap, true));
   if(window.ResizeObserver){ PYS.ro = new ResizeObserver(() => { pysFit(); pysAmountFit(); }); PYS.ro.observe(phone); }
@@ -32337,7 +32431,7 @@ async function pysOpen(who){
 // трогает); «К выплате» — сумма месяца из книги, пока запись в пути — прочерк. Следом живые строки,
 // которых в макете нет: курс обменника, дни по сменам подсказкой, «На работе», «Вернулся», «Приезды».
 function pysPaint(b, p){
-  const root = document.getElementById('ambar-salary-mobile'); if(!root) return;
+  const root = document.getElementById('ambar-salary-mobile'); if(!root || root.dataset.page) return;   // data-page — страница «История», не оклад
   const m = FB.month || fbMonthNow(), key = (FB.person || '') + '\n' + m;
   if(key !== PYS.key){ PYS.key = key; PYS.busy = false; PYS.pend = ''; PYS.seq++; }   // другой человек или месяц
   const work = p ? (p.work || []) : [], w = work[fbWorkIdx(work, m)] || {}, today = _dayIsoFor(0);
@@ -32372,16 +32466,61 @@ function pysPaint(b, p){
   pysHist(!!p);
   pysFit(); pysAmountFit();
 }
-// Строки прежних разделов человека под историей: на них выдают аванс, платят частями, снимают
-// записанное и пишут заметку — другого входа к этому нет. Последняя — как была внизу карточки:
-// «В архив уехавших» (день отъезда прежним календарём) или, уехавшему, «В архиве уехавших».
+// Блок под историей: Аванс · Заметка · В архив уехавших (владелец, 7 дек 2026, со снимком строк
+// «Удержания и премии» и «Выплаты»: «вот это убирай … блок аванс заметка в архив уехавших»). Аванс и
+// Заметка — прежние подстраницы; последняя строка — «В архив уехавших» (день отъезда прежним
+// календарём) или, уехавшему, «В архиве уехавших».
 function pysLinksHtml(on, gone){
   const row = (attr, ic, t, small) => `<button type="button" class="salary-link" ${attr}${on ? '' : ' disabled'}>${luc(ic)}<span>${t}</span>${
     small ? `<small>${escS(small)}</small>` : ''}${luc('chevron-right')}</button>`;
-  return row('data-person-sub="advance"', 'banknote', 'Аванс') + row('data-person-sub="items"', 'circle-minus', 'Удержания и премии')
-    + row('data-person-sub="pays"', 'wallet', 'Выплаты') + row('data-person-sub="note"', 'sticky-note', 'Заметка')
+  return row('data-person-sub="advance"', 'banknote', 'Аванс') + row('data-person-sub="note"', 'sticky-note', 'Заметка')
     + (gone ? row('data-person-archive="go"', 'archive', 'В архиве уехавших', 'уехал ' + fbWorkDay(gone))
             : row('data-person-archive="ask"', 'archive', 'В архив уехавших'));
+}
+// Шаг месяца от жеста по полосе: сперва улетает полоса, месяц догоняет — как окно аналитики в
+// «Финансах» (fhMonthSwipe). Вперёд текущего месяца хода нет: false, и жест сам вернёт полосу.
+// Отдача — в pyrMonth.
+function pysMonthSwipe(delta){
+  if(fbMonthAdd(FB.month || fbMonthNow(), -delta) > fbMonthNow()) return false;
+  _heroFlip(delta, document.querySelector('#ambar-salary-mobile .salary-month')).then(() => pyrMonth(-delta));
+  return true;
+}
+// Карточка-превью истории — не кнопка по разметке: с клавиатуры открывается так же, Enter и пробелом.
+function pysKey(e){
+  const t = e.target;
+  if((e.key === 'Enter' || e.key === ' ') && t && t.matches && t.matches('.salary-history.is-link')){ e.preventDefault(); t.click(); }
+}
+// ── Отдача на странице (владелец, 7 дек 2026: «делай haptic отдачу на странице где надо») ──
+// Нажал кнопку — лёгкий толчок сразу, под пальцем (поле даты, меню валюты и периода, «Начислить
+// премию», кнопки панели и окна); пункт меню и каждое деление барабана даты — щелчок выбора, как у
+// системного барабана; записалось — «успех» (pysSave), не записалось или число негодное — «ошибка».
+// Переходы (история, аванс, заметка, назад), календарь («Вернулся», «В архив уехавших») и смена
+// месяца отзываются сами — accOpen, openDate и pyrMonth; второго толчка на то же нажатие не даём.
+function pysTick(kind){
+  try{
+    const h = Telegram.WebApp.HapticFeedback;
+    if(kind === 'sel') h.selectionChanged(); else if(kind === 'err') h.notificationOccurred('error'); else h.impactOccurred(kind || 'light');
+  }catch(e){}
+}
+function pysHapClick(e){
+  const b = e.target && e.target.closest ? e.target.closest('button') : null;
+  if(!b || b.disabled || b.closest('[data-existing-component]')) return;
+  if(b.matches('[data-person-sub],[data-person-archive],[data-back-open],[data-month-step],.pyr-more')) return;   // отзываются сами: переход, календарь, месяц
+  const sel = b.matches('[data-option-value],.sd-option');
+  if(sel){ PYS.tickAt = performance.now(); if(b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-checked') === 'true') return; }
+  pysTick(sel ? 'sel' : 'light');
+}
+// Барабан даты крутится под пальцем — щелчок на каждом делении (44 px). Сам барабан встаёт на место
+// при открытии панели без щелчков: считаем только после касания барабана (и пока он докатывается).
+function pysHapTouch(e){ if(e.target && e.target.closest && e.target.closest('.sd-wheel')) PYS.wheelAt = performance.now(); }
+function pysHapWheel(e){
+  const w = e.target;
+  if(!w || !w.classList || !w.classList.contains('sd-wheel')) return;
+  const i = Math.round(w.scrollTop / 44), was = w._hapI, now = performance.now();
+  w._hapI = i;
+  if(was === undefined || was === i || now - (PYS.wheelAt || 0) > 4000 || now - (PYS.tickAt || 0) < 40) return;
+  PYS.tickAt = now;
+  pysTick('sel');
 }
 // Число в поле: разряды через пробел, как у fbFmt, и до двух цифр после запятой (fbInFmt дробное
 // пишет слитно — «35050,5»).
@@ -32425,6 +32564,7 @@ function pysFit(){
   const phone = document.querySelector('#ambar-salary-mobile .salary-phone'), main = phone && phone.querySelector('.salary-main');
   if(!main || main.clientHeight <= 0 || document.documentElement.classList.contains('kb')) return;
   phone.classList.toggle('is-short', phone.clientHeight + 165 <= 700);
+  pysHistFit();                                        // превью истории — по новой высоте середины
 }
 // Уход фокуса с поля. Окно премии глушит focusout у себя (его черновик — не поле записи), а сторож
 // клавиатуры (vendor/ambar-kb.js) ждёт его на документе — передаём сами, иначе класс kb и спрятанный
@@ -32449,8 +32589,8 @@ function pysChange(e){
   else{
     const raw = String(el.value || '').replace(/\s/g, '').replace(',', '.');
     v = raw === '' ? null : (/^\d*\.?\d+$/.test(raw) ? Math.round(+raw * 100) / 100 : NaN);
-    if(Number.isNaN(v)){ pysRepaint(); _toast('Нужно число'); return; }
-    if(v !== null && v > 10000000){ pysRepaint(); _toast('Слишком большое число'); return; }
+    if(Number.isNaN(v)){ pysRepaint(); pysTick('err'); _toast('Нужно число'); return; }
+    if(v !== null && v > 10000000){ pysRepaint(); pysTick('err'); _toast('Слишком большое число'); return; }
     if(name === 'bonus'){ v = v || 0; was = p.bonus_month > 0 ? p.bonus_month : 0; }
     else was = name === 'amount' ? p.rate : (p.days_set ? p.days : null);
     if(v !== null && was !== null && was !== undefined && Math.abs(v - was) < .005) v = was;
@@ -32490,7 +32630,7 @@ async function pysSave(name, url, body){
   if(res && res.book) fbApply(res.book);
   if(seq !== PYS.seq){ if(res && res.book) fbRepaint(); return; }
   PYS.busy = false; PYS.pend = '';
-  if(err) _toast(FB_WK_ERR[(err.payload || {}).error] || fbCrErr(err) || 'Не удалось сохранить');
+  if(err){ pysTick('err'); _toast(FB_WK_ERR[(err.payload || {}).error] || fbCrErr(err) || 'Не удалось сохранить'); }
   else{ try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){} }
   pysRepaint();
   if(res && res.book) fbPaint();                       // карточка «Финансы» под разделом — по свежей книге
@@ -34232,8 +34372,267 @@ async function accLoadSummaries(){
   accRender(); mktRender(); promoBlockRender(); giftBlockRender(); walBlockRender();
 }
 
+// ── Сдвиг экрана и свайп назад с края ──────────────────────────────────────
+// Владелец, 7 дек 2026, страница человека в «Зарплатах»: «когда нажимаешь на историю тебя должно
+// переносить на страницу как бы сдвигая экран и сделай чтобы свайпом вправо с края экрана можно было
+// вернуться назад не только стрелкой в левом верхнем углу». Вперёд (navGo(1, …)): новая страница
+// въезжает справа поверх прежней, прежняя отходит влево на треть и притухает; назад (navGo(-1, …),
+// его зовёт accBack) — обратным путём: страница уезжает вправо, из-под неё выходит прежняя. Свайп с
+// левого края (первые NAV_EDGE px) — тот же шаг назад, что стрелка, но под пальцем: страница идёт за
+// пальцем один в один, под ней видна прежняя; отпустил за серединой или смахнул — уходит, иначе
+// возвращается на место со скоростью пальца.
+// Раздел рисует страницы в одну середину (#accMid), поэтому уходящая страница на время перехода
+// становится «призраком»: её настоящие узлы переезжают в слой .nav-ghost рядом с серединой (неживой —
+// inert, нажатий не ловит), а настоящая новая страница рисуется обычным путём. Слой всегда стоит в
+// разметке ПОСЛЕ середины: поиск по id находит настоящую страницу, а не призрака. После перехода
+// вперёд призрак не выбрасываем, а кладём в NAV.under — это «страница под текущей», её и показывает
+// жест под пальцем; при шаге назад на её месте встаёт настоящая (свежая по книге). Ключ записи —
+// какая страница лежит поверх (navSig): не совпал или сменилась ширина экрана — жест идёт без неё,
+// по тёмному фону. Любой переход мимо navGo (другой раздел, закрытие) стопку сбрасывает.
+// Движение — критически задемпфированная пружина по времени (без перелёта), скорость пальца
+// передаётся в неё; кадров нет (вкладка в фоне) — переход всё равно кончится по таймеру. Так ходят
+// только страницы человека (navFlow) и только когда страница целиком в оболочке зарплат или «Оклада»
+// (navWhole): у остальных экранов вид зависит от середины, и призрак вышел бы другим.
+const NAV = {run: null, under: [], touch: null, drag: null, inGo: false, from: null, bound: false};
+const NAV_EDGE = 28, NAV_PAR = .3, NAV_DIM = .42, NAV_W = 2 * Math.PI / .36;
+function navFlow(){ return ACC_VIEW === 'finperson'; }
+function navSig(){ return ACC_VIEW + '|' + (FB.personSub || '') + '|' + (FB.person || ''); }
+function navStill(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
+function navWhole(mid){
+  const k = mid && mid.firstElementChild;
+  return !!k && mid.childElementCount === 1 && (k.id === 'ambar-payroll' || k.id === 'ambar-salary-mobile');
+}
+function navBind(){
+  const ov = document.getElementById('accOv');
+  if(NAV.bound || !ov) return;
+  NAV.bound = true;
+  ov.addEventListener('touchstart', navTouchStart, {capture: true, passive: true});
+  ov.addEventListener('touchmove', navTouchMove, {capture: true, passive: false});
+  ov.addEventListener('touchend', navTouchEnd, {capture: true, passive: true});
+  ov.addEventListener('touchcancel', navTouchEnd, {capture: true, passive: true});
+  ov.addEventListener('click', navClickGuard, true);
+}
+// Пока страница ещё едет, нажатие по ней не считается: второй тап двойного касания попал бы в то,
+// что приехало под палец (iOS во время перехода касаний тоже не принимает). Страница почти на месте —
+// принимаем сразу, конца пружины не ждём. Шапка со стрелкой «назад» слушается всегда.
+function navClickGuard(e){
+  const r = NAV.run;
+  if(r && r.x < .9 && e.target && e.target.closest && e.target.closest('#accMid')){ e.stopPropagation(); e.preventDefault(); }
+}
+// Страница из середины — в слой-призрак: те же узлы, тот же прямоугольник и поля, что были у
+// середины; прокрутку вложенных лент запоминаем — при переносе узлов она сбрасывается.
+function navSnap(){
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
+  const a = document.activeElement;
+  if(a && a !== document.body && mid.contains(a) && a.blur) a.blur();
+  const r = mid.getBoundingClientRect(), o = ov.getBoundingClientRect(), cs = getComputedStyle(mid), sc = [];
+  mid.querySelectorAll('*').forEach(el => { if(el.scrollTop || el.scrollLeft) sc.push([el, el.scrollTop, el.scrollLeft]); });
+  const el = document.createElement('div');
+  el.className = 'nav-ghost'; el.inert = true; el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = `left:${r.left - o.left}px;top:${r.top - o.top}px;width:${r.width}px;height:${r.height}px;display:${cs.display};flex-direction:${cs.flexDirection};padding:${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`;
+  while(mid.firstChild) el.appendChild(mid.firstChild);
+  return {el, sc, w: r.width, bottom: r.bottom - o.top};
+}
+function navAttach(g){
+  document.getElementById('accOv').appendChild(g.el);
+  g.sc.forEach(q => { q[0].scrollTop = q[1]; q[0].scrollLeft = q[2]; });
+}
+function navShade(g){
+  const sh = document.createElement('div');
+  sh.className = 'nav-shade';
+  sh.style.cssText = `left:${g.style.left};top:${g.style.top};width:${g.style.width};height:${g.style.height}`;
+  return sh;
+}
+function navEnd(){
+  if(NAV.run) NAV.run.end();
+  if(NAV.drag) navDragDrop();
+  NAV.touch = null;
+}
+// Переход: dir 1 — вперёд, −1 — назад; fn — сам переход (accOpen и всё, что вокруг него). Что нельзя
+// увести призраком (чужая страница, «меньше движения» в системе) — переходит как раньше, сразу.
+function navGo(dir, fn){
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid'), from = NAV.from;
+  NAV.from = null;
+  navEnd();
+  if(mid && from) mid.style.transform = '';            // страница была под пальцем — место ей вернёт призрак
+  const plain = !ov || !mid || !ov.classList.contains('show') || !navWhole(mid) || (navStill() && !from);
+  const out = plain ? null : navSnap();
+  NAV.inGo = true;
+  try{ fn(); }
+  catch(e){ NAV.under.length = 0; throw e; }
+  finally{ NAV.inGo = false; }
+  if(dir < 0) NAV.under.pop();
+  if(!out){ if(dir > 0) NAV.under.push(null); return; }
+  if(!ov.classList.contains('show')){ NAV.under.length = 0; return; }   // шаг закрыл раздел — ехать нечему
+  navRun(dir, out, from);
+}
+function navRun(dir, out, from){
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid'), W = out.w || ov.clientWidth || 1;
+  navAttach(out);
+  const shade = navShade(out.el);
+  ov.appendChild(shade);
+  ov.classList.add('nav-on');
+  const top = dir > 0 ? mid : out.el, low = dir > 0 ? out.el : mid;
+  top.classList.add('nav-top');
+  const put = x => {
+    run.x = x;
+    top.style.transform = `translate3d(${(dir > 0 ? 1 - x : x) * W}px,0,0)`;
+    low.style.transform = `translate3d(${-NAV_PAR * W * (dir > 0 ? x : 1 - x)}px,0,0)`;
+    shade.style.opacity = String(NAV_DIM * (dir > 0 ? x : 1 - x));
+  };
+  const run = NAV.run = {raf: 0, timer: 0, x: 0, end(){
+    if(NAV.run !== run) return;
+    NAV.run = null;
+    cancelAnimationFrame(run.raf); clearTimeout(run.timer);
+    top.classList.remove('nav-top'); top.style.transform = ''; low.style.transform = '';
+    shade.remove(); out.el.remove(); ov.classList.remove('nav-on');
+    if(dir > 0) NAV.under.push({el: out.el, sc: out.sc, w: out.w, bottom: out.bottom, sig: navSig()});
+  }};
+  const x0 = from ? from.x0 : 0, v0 = from ? from.v0 : 0, y0 = x0 - 1;
+  let t0 = 0, n = 0;
+  put(x0);
+  // Часы пружины идут со второго кадра: первый рисует новую страницу на исходном месте (он тяжёлый —
+  // вёрстка целой страницы), и движение не начинается рывком на то время, что он занял.
+  const step = now => {
+    if(NAV.run !== run) return;
+    if(++n < 2){ run.raf = requestAnimationFrame(step); return; }
+    if(!t0) t0 = now - 16;
+    const t = Math.max(0, (now - t0) / 1000), x = 1 + (y0 + (v0 + NAV_W * y0) * t) * Math.exp(-NAV_W * t);
+    if(x >= .998 || t > .7){ run.end(); return; }
+    put(x);
+    run.raf = requestAnimationFrame(step);
+  };
+  run.raf = requestAnimationFrame(step);
+  run.timer = setTimeout(() => run.end(), 1000);
+  navTitle(dir);
+}
+// Заголовок в шапке меняется вместе со страницей: короткий въезд с той же стороны, что и страница.
+function navTitle(dir){
+  const t = document.querySelector('#accOv .stk-ttl');
+  try{ if(t && t.animate) t.animate([{opacity: 0, transform: `translateX(${dir > 0 ? 14 : -14}px)`}, {opacity: 1, transform: 'none'}],
+    {duration: 240, easing: 'cubic-bezier(.2,.8,.3,1)'}); }catch(e){}
+}
+// ── Жест: палец у левого края ведёт страницу вправо ──
+// Можно ли сейчас: открыта страница человека со своим «назад», ничего поверх (панель даты, окно
+// премии, меню), клавиатуры нет.
+function navCan(){
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
+  return !!(ov && mid && ov.classList.contains('show') && navFlow() && ACC_BACK && !NAV.drag && navWhole(mid)
+    && !document.documentElement.classList.contains('kb')
+    && !mid.querySelector('.sd-layer:not([hidden]),.sb-layer:not([hidden]),.salary-option-menu:not([hidden])'));
+}
+function navTouchStart(e){
+  if(NAV.touch || e.touches.length !== 1) return;
+  const t = e.touches[0];
+  if(NAV.drag){                                        // страница ещё возвращается на место — её можно перехватить
+    const d = NAV.drag;
+    if(!d.back || t.clientX > NAV_EDGE + d.x * d.W) return;
+    cancelAnimationFrame(d.raf); clearTimeout(d.timer); d.back = false;
+    NAV.touch = {id: t.identifier, x: t.clientX, y: t.clientY, on: true, base: -d.x * d.W, pts: []};
+    e.stopPropagation();
+    return;
+  }
+  if(t.clientX > NAV_EDGE || !navCan()) return;
+  NAV.touch = {id: t.identifier, x: t.clientX, y: t.clientY, on: false, base: 0, pts: []};
+  e.stopPropagation();                                 // касание у края — наше: чужой жест (полоса месяца) его не видит
+}
+function navTouchMove(e){
+  const s = NAV.touch; if(!s) return;
+  const t = [].find.call(e.touches, q => q.identifier === s.id);
+  if(!t || e.touches.length !== 1){ NAV.touch = null; if(s.on) navDragEnd(0, true); return; }
+  e.stopPropagation();
+  const dx = t.clientX - s.x, dy = t.clientY - s.y;
+  if(!s.on){
+    if(Math.abs(dx) < 10 && Math.abs(dy) < 10) return;                     // ещё не ясно, куда палец
+    if(dx <= 0 || Math.abs(dy) > Math.abs(dx) || e.cancelable === false || !navDragStart()){ NAV.touch = null; return; }   // вверх-вниз или влево — не наш жест
+    s.on = true; s.base = dx;                           // страница трогается с места без скачка на эти 10 px
+  }
+  e.preventDefault();                                  // жест наш → лента под пальцем не едет
+  const now = performance.now();
+  s.pts.push([now, t.clientX]);
+  while(s.pts.length > 2 && now - s.pts[0][0] > 120) s.pts.shift();
+  navDragPut((dx - s.base) / NAV.drag.W);
+}
+function navTouchEnd(e){
+  const s = NAV.touch; if(!s) return;
+  if(![].some.call(e.changedTouches, q => q.identifier === s.id)) return;
+  NAV.touch = null;
+  e.stopPropagation();
+  if(!s.on) return;
+  let vx = 0;
+  const a = s.pts[0], b = s.pts[s.pts.length - 1];
+  if(a && b && b[0] - a[0] > 8 && performance.now() - b[0] < 90) vx = (b[1] - a[1]) / (b[0] - a[0]) * 1000;   // палец замер перед отпусканием — скорости нет
+  navDragEnd(vx, e.type === 'touchcancel');
+}
+function navDragStart(){
+  if(NAV.run) NAV.run.end();                           // предыдущий переход ещё ехал — сразу в конец
+  if(!navCan()) return false;
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
+  const r = mid.getBoundingClientRect(), o = ov.getBoundingClientRect();
+  // Прежняя страница встаёт в свой прямоугольник (шапка у неё могла быть другой высоты — верх
+  // призрака уходит под шапку). Годится, пока ширина и низ середины те же: экран не поворачивали,
+  // окно не меняли.
+  let u = NAV.under[NAV.under.length - 1] || null;
+  if(u && (u.sig !== navSig() || Math.abs(u.w - r.width) > 1 || Math.abs(u.bottom - (r.bottom - o.top)) > 1)) u = null;
+  const shade = document.createElement('div');
+  shade.className = 'nav-shade';
+  shade.style.cssText = `left:${r.left - o.left}px;top:${r.top - o.top}px;width:${r.width}px;height:${r.height}px`;
+  if(u) navAttach(u);
+  ov.appendChild(shade);
+  ov.classList.add('nav-on'); mid.classList.add('nav-top');
+  NAV.drag = {W: r.width || 1, u, shade, x: 0, raf: 0, timer: 0, back: false};
+  navDragPut(0);
+  return true;
+}
+function navDragPut(x){
+  const d = NAV.drag, mid = document.getElementById('accMid'); if(!d || !mid) return;
+  d.x = x = Math.max(0, Math.min(1, x));
+  mid.style.transform = `translate3d(${x * d.W}px,0,0)`;
+  if(d.u) d.u.el.style.transform = `translate3d(${-NAV_PAR * d.W * (1 - x)}px,0,0)`;
+  d.shade.style.opacity = String(NAV_DIM * (1 - x));
+}
+// Слои жеста долой. keep — страница остаётся там, где её отпустил палец (её заберёт navGo).
+function navDragDrop(keep){
+  const d = NAV.drag, ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
+  if(!d) return;
+  NAV.drag = null;
+  cancelAnimationFrame(d.raf); clearTimeout(d.timer);
+  if(mid){ mid.classList.remove('nav-top'); if(!keep) mid.style.transform = ''; }
+  d.shade.remove();
+  if(d.u){ d.u.el.remove(); d.u.el.style.transform = ''; }
+  if(ov) ov.classList.remove('nav-on');
+}
+// Палец отпущен. Уходит ли страница — по тому, куда она долетела бы с этой скоростью (проекция
+// затухания, как у прокрутки), а не по месту отпускания: короткий смах уводит, движение обратно
+// возвращает. Уходит — обычный шаг назад (accBack) с этого места и с этой скоростью; не ушла (шаг не
+// случился) или не дотянули — на место.
+function navDragEnd(vx, cancel){
+  const d = NAV.drag; if(!d) return;
+  const x = d.x, v = vx / d.W;
+  if(!cancel && x * d.W + vx * .499 > d.W / 2){
+    navDragDrop(true);
+    NAV.from = {x0: x, v0: Math.max(0, v)};
+    accBack();
+    if(NAV.from){ NAV.from = null; const mid = document.getElementById('accMid'); if(mid) mid.style.transform = ''; }
+    return;
+  }
+  const t0 = performance.now();
+  d.back = true;
+  const step = now => {
+    if(NAV.drag !== d || !d.back) return;
+    const t = Math.max(0, (now - t0) / 1000), y = (x + (v + NAV_W * x) * t) * Math.exp(-NAV_W * t);
+    if(y <= .002 || t > .7){ navDragDrop(); return; }
+    navDragPut(y);
+    d.raf = requestAnimationFrame(step);
+  };
+  d.raf = requestAnimationFrame(step);
+  d.timer = setTimeout(() => { if(NAV.drag === d && d.back) navDragDrop(); }, 800);
+}
+
 function accOpen(id){
   if(id === 'stock'){ openStock(); return; }          // у склада уже свой экран
+  navBind();
+  if(!NAV.inGo){ navEnd(); NAV.under.length = 0; }     // переход мимо navGo — слоёв сдвига и «страниц под текущей» больше нет
   { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
   pysUnmount();                                        // страница «Оклад» уходит вместе с серединой — снять её слушатели
   _setRail('accRail', '');
@@ -34308,7 +34707,8 @@ function accBack(){
   // проваливала сразу в чек-лист, минуя заявку и закупку.
   if(ACC_BACK){ const f = ACC_BACK; ACC_BACK = null;
     RPO.back = document.getElementById('accOv').classList.contains('rpo');   // страницы «РП−»: назад — лента на прежнем месте
-    f(); RPO.back = false; return; }
+    if(navFlow()) navGo(-1, f); else f();              // со страницы человека — сдвигом экрана вправо
+    RPO.back = false; return; }
   if(CKL_RETURN){ CKL_RETURN = false; accChecklist(); return; }
   accClose();
 }
@@ -34330,6 +34730,7 @@ function _accClose(keepCkl){
   SFY.view = 'home'; SFY.pos = {home: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
   document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'rpo', 'pys');
   pysUnmount(); FB.payPos = null; FB.payBack = false;   // «Оклад» снят; место в ведомости помним только пока раздел открыт
+  navEnd(); NAV.under.length = 0; NAV.from = null;      // слои сдвига экрана и «страницы под текущей» — тоже
   RPO.pos = {}; RPO.key = null; RPO.fail = null; FB.mvBack = null; FB.mvHist = false;   // «РП−» при следующем входе — с начала
   if(!keepCkl) CKL_RETURN = false;
   SCAN.stop();

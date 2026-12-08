@@ -165,6 +165,7 @@ const fbCur = b => ({people: [], roles: []}), fbDepBtnRp = () => '';
 const fbLinePayHtml = (b, l) => 'FORM ' + l.id, fbLineDock = () => 'DOCK', fbHistHtml = () => 'HIST';
 const rpoMount = (page, key, html, dock) => { LOG.push(['mount', page, key]); MOUNT = {page, key, html, dock}; };
 const rpoPaint = () => {};
+const fbRpOutDayFit = () => {}, fbRpDayBind = () => {};   // лента дней формы (9 дек 2026) — своя проверка в test_rp_day_receipt.py
 const fbWhoPage = id => { LOG.push(['who', id]); }, fbSecPage = g => { LOG.push(['sec', g]); }, fbRpOutPage = () => { LOG.push(['rpout']); };
 const accFinRP = () => {};
 let MOUNT = null, ACC_BACK = null;

@@ -5124,6 +5124,12 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-ovw.day-move{transition:transform .15s cubic-bezier(.3,0,.2,1)}
 #ambar-rp-design .rp-ovw.day-back{transition:transform .2s cubic-bezier(.2,.8,.3,1)}
 @media (prefers-reduced-motion:reduce){#ambar-rp-design .rp-ovw.day-move,#ambar-rp-design .rp-ovw.day-back{transition-duration:.01s}}
+/* лента дней на страницах расхода (статья, оплаты): то же окошко дня, что в карточке главной, своей панелью сверху; листается стрелками и жестом */
+#ambar-rp-design .rp-daybar{padding:4px 8px}
+#ambar-rp-design .rp-daybar.day-drag{transition:none}
+#ambar-rp-design .rp-daybar.day-move{transition:transform .15s cubic-bezier(.3,0,.2,1)}
+#ambar-rp-design .rp-daybar.day-back{transition:transform .2s cubic-bezier(.2,.8,.3,1)}
+@media (prefers-reduced-motion:reduce){#ambar-rp-design .rp-daybar.day-move,#ambar-rp-design .rp-daybar.day-back{transition-duration:.01s}}
 /* Нижняя панель «Категории расходов» (пакет AMBAR-RP-FILTERS): лежит в body поверх раздела,
    как окна .pin-pop (z 130 — выше таббара с его 121), но затемнение и сама панель кончаются
    над таббаром (--rpsh-nav — его высота, меряет fbSelNav): таббар виден, а нажатие по нему
@@ -26814,6 +26820,10 @@ async function fbDepReturn(id, day){
   if(!(amount > 0) && !(lost > 0)){ _toast('Нужна сумма'); const a = document.getElementById('fbDepAmt'); if(a) a.focus(); return; }
   if(amount < 0 || lost < 0 || Number.isNaN(amount) || Number.isNaN(lost)){ _toast('Сумма — число'); return; }
   if(amount + lost > (+x.left || 0) + 0.005){ _toast(`Больше, чем лежит · ${fbFmt(x.left)} AED`); return; }
+  // день — с ленты дней страницы статьи (fbRpDay): раньше дня внесения депозит вернуться не мог (сервер
+  // ответит тем же — before_paid), прошедший день — с вопросом, как любая правка задним числом
+  if(day < String(x.day || '')){ _toast('Раньше дня внесения'); return; }
+  if(!await fbAskDay(day, 'Возврат депозита')) return;
   try{
     const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
       {method: 'POST', body: {day, book: 'in', amount, src: 'deposit', dep_of: id, lost,
@@ -26826,7 +26836,7 @@ async function fbDepReturn(id, day){
   }catch(e){
     const err = (e && (e.payload || {}).error) || '';
     _toast(err === 'too_much' ? `Больше, чем лежит · ${fbFmt((e.payload || {}).have || 0)} AED`
-         : err === 'before_paid' ? 'Раньше дня внесения' : 'Не удалось записать');
+         : err === 'before_paid' ? 'Раньше дня внесения' : fbCrErr(e) || 'Не удалось записать');
   }
 }
 // «Депозит» у расхода РП (владелец, 4 окт 2026: «там же, где указываем, за что
@@ -26962,7 +26972,8 @@ async function fbEntryAdd(book, day){
   // «Что-то ещё» без слов — сумма в никуда: сначала за что.
   if(book === 'rp' && !comment && fbIsOther((((fbBook(day.slice(0, 7)) || {}).budget || {}).lines || []).find(l => l.id === FB.line))){
     _toast('Впишите, за что'); const c = document.getElementById('fbCmt-rp'); if(c) c.focus(); return; }
-  if(book === 'rp' && !(FB.shot && FB.shot.photo)){ _toast('Нужен чек/документ'); const rc = document.getElementById('fbRcp'); if(rc) rc.classList.add('need'); return; }
+  // Чек у расхода из РП — по желанию (владелец, 9 дек 2026: «Сделать так, чтобы расходы РП− можно было
+  // вносить без обязательной загрузки чека»): сняли — уйдёт с записью, нет — запись уходит без него.
   if(!await fbAskDay(day, book === 'rp' ? 'Расход из РП' : book === 'in' ? 'Приход в РП' : 'Взяли из ЧП')) return;
   const lines = ((fbBook(day.slice(0, 7)) || {}).budget || {}).lines || [];
   if(FB.line && !lines.some(l => l.id === FB.line)) FB.line = '';
@@ -26986,7 +26997,7 @@ async function fbEntryAdd(book, day){
                               ...(depUse > 0 ? {dep_use: depUse} : {}),
                               ...(feeUsdt > 0 ? {fee_usdt: feeUsdt} : {}),
                               ...(pay === 'crypto' ? {pay} : {}),
-                              ...(book === 'rp' ? {photo: FB.shot.photo, thumb: FB.shot.thumb} : {})}});
+                              ...(book === 'rp' && FB.shot && FB.shot.photo ? {photo: FB.shot.photo, thumb: FB.shot.thumb} : {})}});
     if(book === 'in' && FB.inSrc === 'crypto' && res && (res.cr_free || res.cr_rp))
       _toast(`Выведено: из свободной ${walAed(res.cr_free || 0)}${res.cr_rp ? ' · с крипта-счёта РП ' + walAed(res.cr_rp) : ''} AED${
         res.fee_ours ? ` · комиссия, наша половина ${fmtUsdt(res.fee_ours)}` : ''}`);
@@ -27000,7 +27011,7 @@ async function fbEntryAdd(book, day){
     fbPagePaint();
   }catch(e){
     const err = (e && (e.payload || {}).error) || '';
-    _toast(fbCrErr(e) || (e && /no_photo/.test(String(e)) ? 'Нужен чек/документ'
+    _toast(fbCrErr(e) || (err === 'no_photo' ? 'Нужен чек/документ'   // сервер прежней версии (страница обновилась раньше него)
     : err === 'no_comment' ? 'Впишите, за что'
     : err === 'car_required' ? 'Этой машины уже нет в списке'
     : err === 'too_much' ? `Больше, чем лежит · ${fbFmt((e.payload || {}).have || 0)} AED`
@@ -30093,6 +30104,7 @@ function rpoMount(page, key, content, dock, dockCls){
       <div class="rp-scroll" id="rpScroll"><main class="rp-page-content" id="fbPayBody"></main></div>
       <div class="rp-action-dock" id="rpDock" role="group" aria-label="Действия страницы" hidden></div></section></div>`;
     document.getElementById('rpScroll').addEventListener('scroll', function(){ if(RPO.key) RPO.pos[RPO.key] = this.scrollTop; }, {passive: true});
+    mid.querySelector('#ambar-rp-design').addEventListener('focusout', rpoKbOut);
   }
   const app = document.querySelector('#ambar-rp-design .rp-app'), body = document.getElementById('fbPayBody'), sc = document.getElementById('rpScroll');
   if(RPO.key) RPO.pos[RPO.key] = sc.scrollTop;   // где стояла уходящая страница — сразу, не дожидаясь события scroll
@@ -30106,6 +30118,15 @@ function rpoMount(page, key, content, dock, dockCls){
   sc.scrollTop = back ? (RPO.pos[key] || 0) : 0;
   if(!back) RPO.pos[key] = 0;
   rpoFit();
+}
+// Клавиатура ушла — высоту таббара (--tbh) заново. Пока в поле фокус, таббар спрятан (html.kb), и cklBar,
+// позванный в это время (окно сжалось под клавиатуру — resize), меряет ноль: отступ под таббар пропадал, и
+// док с «Записать» ложился под полосу вкладок (то же, что pysKbOut у «Оклада» и pyaKbOut у «Аванса»). Пока
+// чек был обязателен, возврат из камеры сам перемерял полосу; с 9 дек 2026 чек по желанию, и «набрал сумму
+// → Готово → Записать» — обычный путь, поэтому перемеряем сами: через 160 мс после ухода фокуса, когда
+// сторож клавиатуры (vendor/ambar-kb.js, 80 мс) уже снял класс kb; фокус перешёл в соседнее поле — не трогаем.
+function rpoKbOut(){
+  setTimeout(() => { if(!document.documentElement.classList.contains('kb')) cklBar(); }, 160);
 }
 // Перерисовка открытой страницы: тело и док на месте, прокрутка не трогается
 function rpoPaint(content, dock, dockCls){
@@ -30153,8 +30174,74 @@ function rpoWide(t, go, ico){
   return `<button type="button" class="rp-wide" onclick="${go}">${luc(ico || 'history')}<span>${t}</span>${luc('chevron-right')}</button>`;
 }
 function rpoMoney(v, cls){ return `<div class="rp-money${cls ? ' ' + cls : ''}">${v ? `<span>${fbFmt(v)}</span><small class="rp-unit">AED</small>` : '—'}</div>`; }
-// День записи: сегодня в текущем месяце, последний день — в прошлом
+// День записи без ленты дней (перевод между счетами): сегодня в текущем месяце, последний день — в прошлом
 function fbLineDay(b){ return FB.month === fbMonthNow() ? b.today : b.last; }
+// ── Лента дней на страницах расхода «РП−» ─────────────────────────────────
+// Владелец, 9 дек 2026: «сделать так, чтобы можно было вносить расходы задними числами. Сверху слайд
+// листать по дням. Сегодня, вчера, позавчера, 1 декабря. В зависимости от того, какое число выбрано,
+// вносить». День у «РП−» один — FB.rpoOff, тот самый, что листает карточка на главной: выбрал там «Вчера»,
+// открыл статью — сверху на форме стоит «Вчера», и «Записать» пишет вчерашним днём. Перелистнуть день
+// можно и на самой странице расхода: стрелки и жест по ленте — как у карточки, нажатие на день — к
+// сегодня. Лента стоит на странице статьи (fbLinePay) и на странице оплат (fbRentPay): «Оплатил» тоже
+// пишет выбранным днём. Статья и её план — месяца страницы, поэтому здесь лента листает дни только
+// внутри него; в другой месяц уходят на главной — её карточка сама переходит через границу месяца.
+// Шаг меняет только ленту: набранное в форме (сумма, комментарий, чек) остаётся, а день кнопки берут
+// в момент нажатия. Тем же днём ложится и возврат депозита со страницы статьи («Вернуть в РП»): раньше
+// дня внесения сервер его не примет. Зарплаты и перевод между счетами лентой не управляются — пишутся,
+// как писались. На главной в «Месяцах» дня не видно, поэтому оттуда страница расхода всегда открывается
+// на сегодня (у прошедшего месяца — на его последнем дне): fbRpOutPage, fbRpOutMode.
+// «Сегодня» на ленте — день сервера из книги (b.today), каким расход писался и до ленты: телефон в другом
+// часовом поясе день не сдвинет (у прошедшего месяца — его последний день, как было у оплат). Прошедший
+// день — ровно тот, что стоит на ленте.
+function fbRpDay(b){
+  const d = fbRpOutDay();
+  if(!b) return d;
+  return !(FB.rpoOff > 0) || d.slice(0, 7) !== b.month ? (b.today <= b.last ? b.today : b.last) : d;
+}
+// Можно ли шагнуть на d дней (d > 0 — назад во времени): не в будущее и не из месяца страницы
+function fbRpDayCan(d){
+  const n = (FB.rpoOff || 0) + d;
+  return n >= 0 && n <= 365 && _dayIsoFor(n).slice(0, 7) === FB.month;
+}
+function fbRpDayInner(){
+  const off = FB.rpoOff || 0, b = fbBook(FB.month), day = b ? fbRpDay(b) : '';
+  let {имя, дата} = dayBarLabels(off);
+  // Часы телефона разошлись с сервером (другой часовой пояс, утро до начала суток) — на ленте стоит то
+  // число, которым расход ляжет на самом деле, а не то, что насчитал телефон
+  if(day && day !== _dayIsoFor(off)){
+    const d = new Date(day + 'T12:00:00Z'), число = `${d.getUTCDate()} ${MONTHS_GEN[d.getUTCMonth()]}`, нед = ACC_WDF[d.getUTCDay()];
+    имя = day === b.today ? 'Сегодня' : число;
+    дата = day === b.today ? `${число}, ${нед}` : `${нед} · ${d.getUTCFullYear()}`;
+  }
+  return `<div class="rp-month rp-period${off > 0 ? ' back' : ''}">
+    <button type="button" onclick="fbRpDayStep(1)" aria-label="День назад"${fbRpDayCan(1) ? '' : ' disabled'}>${luc('chevron-left')}</button>
+    <span onclick="fbRpDayHome()" role="button" aria-label="К сегодня"><b>${имя}</b><i>${дата}</i></span>
+    <button type="button" onclick="fbRpDayStep(-1)" aria-label="День вперёд"${fbRpDayCan(-1) ? '' : ' disabled'}>${luc('chevron-right')}</button></div>`;
+}
+function fbRpDayHtml(){ return `<section class="rp-panel rp-daybar" id="rpDay" aria-label="День расхода">${fbRpDayInner()}</section>`; }
+// Шаг ленты: d > 0 — назад во времени. Сперва улетает лента, день догоняет — как у карточки на главной;
+// шагнуть некуда (будущее, край месяца) — false, и жест сам вернёт ленту на место
+function fbRpDayStep(d){
+  const bar = document.getElementById('rpDay'); if(!bar || !d || !fbRpDayCan(d)) return false;
+  const next = (FB.rpoOff || 0) + d;
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+  _heroFlip(d, bar).then(() => { FB.rpoOff = next; fbRpDayPaint(); });
+  return true;
+}
+// Нажатие на день — к сегодня (у прошлого месяца — к его последнему дню, с него страница и открывается)
+function fbRpDayHome(){
+  const b = fbBook(FB.month); if(!b) return;
+  const home = fbRpOutDay0(b), off = FB.rpoOff || 0;
+  if(home !== off) fbRpDayStep(home - off);
+}
+function fbRpDayPaint(){ const bar = document.getElementById('rpDay'); if(bar) bar.innerHTML = fbRpDayInner(); }
+// Жест по ленте — тот же, что у карточки главной и полос дня; узел ленты новый после каждой перерисовки
+// страницы, поэтому вешаем заново (метка data-swipe). Вперёд хода нет — упор, как у сегодняшнего дня
+function fbRpDayBind(){
+  const bar = document.getElementById('rpDay'); if(!bar || bar.dataset.swipe) return;
+  bar.dataset.swipe = '1';
+  daySwipe(bar, {день: () => fbRpDayCan(-1) ? 1 : 0, шаг: d => fbRpDayStep(d)});
+}
 
 // ── Главная «РП−»: карточка периода сверху, плитки статей, в доке «История» ──
 // С плитки «РП−» на вкладке — стрелка на вкладку (FB.rpOutFrom), с кнопки на
@@ -30175,7 +30262,7 @@ function fbRpOutPage(){
   FB.loanPage = false; FB.movePage = false; FB.mvHist = false; FB.depPage = false;
   if(!FB.rpoMode) FB.rpoMode = 'day';
   if(FB.rpoSel) FB.rpoSel = FB.rpoSel.filter(f => f !== 'none');   // пункта «Без статьи» больше нет — старый выбор его не держит
-  fbRpOutDayFit(b);
+  if(FB.rpoMode === 'month') FB.rpoOff = fbRpOutDay0(b); else fbRpOutDayFit(b);   // в «Месяцах» день не виден — с главной он всегда по умолчанию
   fbActSet('');
   _setText('accTitle', 'РП−'); _setText('accSub', fbMonthT(b.month));
   rpoMount('home', 'home', fbRpOutHtml(b), fbRpOutDock());
@@ -30256,8 +30343,10 @@ function fbExpCash(e){ const a = +e.amount || 0; return a - (e.deposit ? 0 : Mat
 // листали, если он в этом месяце), прошлый — его последний день
 function fbRpOutDayFit(b){
   if(fbRpOutDay().slice(0, 7) === b.month) return;
-  FB.rpoOff = b.month >= fbMonthNow() ? 0 : fbDayOff(b.last);
+  FB.rpoOff = fbRpOutDay0(b);
 }
+// День месяца по умолчанию (дней назад от сегодня): у текущего месяца — сегодня, у прошедшего — его последний день
+function fbRpOutDay0(b){ return b.month >= fbMonthNow() ? 0 : fbDayOff(b.last); }
 // Сколько дней назад от сегодня (не дальше года)
 function fbDayOff(day){
   const t = new Date(_dayIsoFor(0) + 'T12:00:00Z'), d = new Date(String(day || '') + 'T12:00:00Z');
@@ -30268,7 +30357,9 @@ function fbRpOutMode(m){
   if(FB.rpoMode === m) return;
   FB.rpoMode = m;
   const b = fbBook(FB.month);
-  if(m === 'day' && b) fbRpOutDayFit(b);
+  // В «Месяцах» дня на главной не видно, а день теперь решает, каким числом ляжет расход (лента дней,
+  // fbRpDay) — выбранный раньше день там не держим: страница расхода откроется на сегодня.
+  if(b){ if(m === 'day') fbRpOutDayFit(b); else FB.rpoOff = fbRpOutDay0(b); }
   fbRpOutPaint();
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
@@ -30835,20 +30926,22 @@ function fbRentPay(grp){
   const b = fbBook(FB.month); if(!b) return;
   FB.shot = null; FB.line = ''; FB.lineSet = false; FB.lpage = null; FB.salPage = false; FB.hist = null; FB.who = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
   FB.rentGrp = FB_PAY_T[grp] ? grp : 'rent';
+  fbRpOutDayFit(b);                 // день ленты — в месяце страницы
   fbActSet('');
   _setText('accTitle', FB_PAY_T[FB.rentGrp]); _setText('accSub', fbMonthT(b.month));
   rpoMount('payments', 'pay:' + FB.rentGrp, fbRentPayHtml(b), '');
+  fbRpDayBind();
   // Со страницы группы («Расходы на автомобили» → «Аренда машин») — стрелка на
   // неё же, а не через голову в РП−.
   { const sec = FB.sec; ACC_BACK = sec ? () => fbSecPage(sec) : fbRpOutPage; }
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
-function fbRentPayPaint(){ const b = fbBook(FB.month); if(b) rpoPaint(fbRentPayHtml(b), ''); }
+function fbRentPayPaint(){ const b = fbBook(FB.month); if(b){ rpoPaint(fbRentPayHtml(b), ''); fbRpDayBind(); } }
 function fbRentPayHtml(b){
   const k = FB.rentGrp || 'rent';
   const bu = b.budget || {}, tot = bu[k] || {}, all = (bu.lines || []).filter(l => l.group === k);
   const sect = (cap, list) => list.length ? `<section class="rp-panel"><div class="rp-section-head"><h3>${cap}</h3><span>${list.length}</span></div>${list.map(l => fbPayRow(b, l)).join('')}</section>` : '';
-  return rpoSummary([rpoStat('План', `bu.${k}_plan`, tot.plan), rpoStat('Фактический расход', `bu.${k}_fact`, tot.fact), rpoStat('Осталось', `bu.${k}_left`, tot.left, {mode: 'neg'})])
+  return fbRpDayHtml() + rpoSummary([rpoStat('План', `bu.${k}_plan`, tot.plan), rpoStat('Фактический расход', `bu.${k}_fact`, tot.fact), rpoStat('Осталось', `bu.${k}_left`, tot.left, {mode: 'neg'})])
     + (k === 'rent' ? sect('Офис', all.filter(l => l.office)) + sect('Билдинги', all.filter(l => !l.office)) : sect(k === 'car' ? 'Рент' : 'Виды рекламы', all));
 }
 // Срок платежа словами и тоном (пакет): прошёл, сегодня или завтра — красным,
@@ -30873,8 +30966,8 @@ function fbPayRow(b, l){
   const due = e ? null : fbRpDue(l);
   const status = e ? `<span class="rp-due">Оплачено ${escS(fbDayT(e.day))}</span>`
                : due ? `<span class="rp-due${due.tone ? ' ' + due.tone : ''}">${due.label}</span>` : '';
-  // Рент машин платится только с чеком (владелец, 29 сен 2026). Строка чека
-  // стоит под платежом, и это видно до нажатия, а не после отказа сервера.
+  // У рента машин под платежом строка чека (владелец, 29 сен 2026 — тогда чек был
+  // обязателен; с 9 дек 2026 по желанию): снимок прикладывают до нажатия «Оплатил».
   const рчек = !e && fbPayRcpNeed(l), снимок = (FB.rentShot || {})[l.id];
   const name = l.office ? 'Офис' : `${l.code ? `<span class="rp-code">${escS(l.code)}</span>` : ''}${escS(l.short || l.name)}`;
   const btn = e ? `<button type="button" class="rp-action rp-danger" data-e="${escS(e.id)}" onclick="fbPayUndo(this.dataset.e)">Отменить</button>`
@@ -30944,17 +31037,20 @@ async function fbRentCarPick(id, btn){
 // освобождены от чека намеренно (12 сен: «нажал кнопку — оплатил, расход
 // засчитан»); теперь правило снято только для машин — про офисы и рекламу
 // разговора не было.
+// С 9 дек 2026 чек у расходов «РП−» по желанию (владелец: «Сделать так, чтобы
+// расходы РП− можно было вносить без обязательной загрузки чека»): строка чека
+// у рента машин осталась — снимок можно приложить, — но «Оплатил» его не требует.
 //
 // Снимок держим по строке, а не одним FB.shot: рентов три, и кадр, снятый для
 // Ориона, не должен уехать Алексею.
 const FB_PAY_RCP = ['car'];
 function fbPayRcpNeed(l){ return !!l && FB_PAY_RCP.includes(l.group); }
 
-// Строка чека под платежом (пакет .rp-receipt): нет снимка — «Чек/документ
-// обязателен», есть — миниатюра и «Чек/документ добавлен»; нажатие — камера
+// Строка чека под платежом (пакет .rp-receipt): нет снимка — «Добавить
+// чек/документ», как на форме статьи; есть — миниатюра и «Чек/документ добавлен»; нажатие — камера
 function fbRentRcp(l, s){
   return `<button type="button" class="rp-receipt${s ? ' set' : ''}" data-l="${escS(l.id)}" onclick="fbRentShotPick(this.dataset.l)">${
-    s ? `<img src="${s.thumb}" alt="">` : luc('file-plus-2')}<span>${s ? 'Чек/документ добавлен' : 'Чек/документ обязателен'}</span></button>`;
+    s ? `<img src="${s.thumb}" alt="">` : luc('file-plus-2')}<span>${s ? 'Чек/документ добавлен' : 'Добавить чек/документ'}</span></button>`;
 }
 
 function fbRentShotPick(id){
@@ -30985,11 +31081,9 @@ async function fbPayOpen(id){
      !await askDialog('Вы уверены?', `До платежа осталось ${fbLeftT(left)}`, 'Оплатил', 'Вернуться назад')) return;
   const sum = fbPaySum(l);
   if(!(sum > 0)){ _toast('Сумма не заполнена'); return; }
-  // Рент машин — только с чеком. Не отказываем молча: сразу открываем выбор
-  // снимка, чтобы человек не искал, куда нажать.
+  // Чек у рента машин — по желанию (с 9 дек 2026): приложили к строке — уйдёт с оплатой
   const снимок = (FB.rentShot || {})[id];
-  if(fbPayRcpNeed(l) && !снимок){ _toast('Сначала чек'); fbRentShotPick(id); return; }
-  const day = b.today <= b.last ? b.today : b.last;
+  const day = fbRpDay(b);                         // день — с ленты дней страницы
   if(!await fbAskDay(day, 'Оплата аренды')) return;
   // Депозит лежит у этого контрагента — спрашиваем, сгорел ли он в оплату
   // (владелец, 5 окт 2026: «когда указывает оплатил — спрашивай, депозит
@@ -31035,6 +31129,7 @@ function fbLinePay(id, who, car){
   // заправка — на машину: без выбранной машины формы нет, каким бы путём сюда ни пришли — сначала список
   const auto = fbNeedsCar(b, l) ? (b.cars || []).find(c => c.id === car) : null;
   if(fbNeedsCar(b, l) && !auto){ fbFuelCars(id); return; }
+  fbRpOutDayFit(b);                 // день ленты — в месяце страницы (из «Месяцев» главной или с другой страницы он мог быть чужим)
   const sec = FB.sec;               // пришли со страницы группы — стрелка туда же, не в РП−
   FB.shot = null; FB.line = id; FB.lineSet = true; FB.lpage = id; FB.rentGrp = null; FB.salPage = false;
   FB.who = null; FB.sec = null; FB.rpPage = false; FB.hist = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
@@ -31047,6 +31142,7 @@ function fbLinePay(id, who, car){
   _setText('accTitle', l.name);
   _setText('accSub', FB.lwho ? 'кому: ' + FB.lwho : FB.lcar ? FB.lcar.t : fbMonthT(b.month));
   rpoMount('article', 'line:' + id + ':' + (FB.lwho || '') + (FB.lcar ? FB.lcar.id : ''), fbLinePayHtml(b, l), fbLineDock(b, l));
+  fbRpDayBind();
   ACC_BACK = fbNeedsWho(l) ? () => fbWhoPage(id) : FB.lcar ? () => fbFuelCars(id) : sec ? () => fbSecPage(sec) : fbRpOutPage;
   FB.lback = ACC_BACK;              // «История» со страницы статьи вернёт его на место
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
@@ -31163,6 +31259,7 @@ function fbLinePayPaint(){
   if(FB.lwho) _setText('accSub', 'кому: ' + FB.lwho);
   else if(FB.lcar) _setText('accSub', FB.lcar.t);
   rpoPaint(fbLinePayHtml(b, l), fbLineDock(b, l));
+  fbRpDayBind();
 }
 function fbLineRows(b, l){
   const rows = [];
@@ -31172,10 +31269,10 @@ function fbLineRows(b, l){
 // Док статьи: возвращаем депозит — «Вернуть в РП», иначе «Записать»
 // («Сохраняю…», пока пишется); рядом «История» статьи, когда записи есть
 function fbLineDock(b, l){
-  const day = fbLineDay(b);
+  // день записи — тот, что стоит на ленте в момент нажатия (fbRpDay): док при листании дней не перерисовывается
   const ret = FB.depRet ? fbLineDeps(b, l).find(x => x.id === FB.depRet && x.open) : null;
-  const main = ret ? `<button type="button" class="rp-action rp-full" data-id="${escS(ret.id)}" onclick="fbDepReturn(this.dataset.id, '${day}')">Вернуть в РП</button>`
-                   : `<button type="button" class="rp-action rp-full" id="rpSubmit" onclick="fbEntryAdd('rp','${day}')"${RPO.busy ? ' disabled' : ''}>${RPO.busy ? 'Сохраняю…' : 'Записать'}</button>`;
+  const main = ret ? `<button type="button" class="rp-action rp-full" data-id="${escS(ret.id)}" onclick="fbDepReturn(this.dataset.id, fbRpDay(fbBook(FB.month)))">Вернуть в РП</button>`
+                   : `<button type="button" class="rp-action rp-full" id="rpSubmit" onclick="fbEntryAdd('rp', fbRpDay(fbBook(FB.month)))"${RPO.busy ? ' disabled' : ''}>${RPO.busy ? 'Сохраняю…' : 'Записать'}</button>`;
   const rows = fbLineRows(b, l);
   const hist = rows.length ? `<button type="button" class="rp-action rp-secondary rp-dock-history" data-l="${l.id}" onclick="fbHistOpen(this.dataset.l)" aria-label="История статьи">${luc('history')}<span class="rp-dock-history-copy"><span>История</span><small>${rows.length} · ${fbFmt(rows.reduce((a, e) => a + (e.amount || 0), 0))} AED</small></span></button>` : '';
   return main + hist;
@@ -31189,7 +31286,7 @@ function fbLinePayHtml(b, l){
     + (FB.lcar && FB.lcar.line === l.id ? `<div class="rp-label">Машина<strong class="rp-car-set" id="fbCar-rp">${escS(FB.lcar.t)}</strong></div>` : '')
     + (fbIsTicket(l) ? `<div class="rp-route-fields"><label class="rp-label">Откуда<input class="rp-input" autocomplete="off" maxlength="40" id="fbFrom-rp" list="fbCities"></label>${luc('arrow-right')}<label class="rp-label">Куда<input class="rp-input" autocomplete="off" maxlength="40" id="fbTo-rp" list="fbCities"></label></div>
           <datalist id="fbCities">${FB_CITIES.map(c => `<option value="${c}">`).join('')}</datalist>` : '');
-  return rpoSummary([rpoStat('План', 'ln.plan', l.plan), rpoStat('Фактический расход', 'ln.fact', l.fact), rpoStat('Осталось', 'ln.left', l.left, {mode: 'neg'})])
+  return fbRpDayHtml() + rpoSummary([rpoStat('План', 'ln.plan', l.plan), rpoStat('Фактический расход', 'ln.fact', l.fact), rpoStat('Осталось', 'ln.left', l.left, {mode: 'neg'})])
     + `<form class="rp-panel rp-form" novalidate onsubmit="return false"><h3>РП−</h3>${fields}
       <label class="rp-label">Сумма<span class="rp-amount-line"><input class="rp-input" inputmode="decimal" placeholder="0" autocomplete="off" id="fbAmt-rp"
         onkeydown="if(event.key==='Enter'){document.getElementById('fbCmt-rp').focus()}"><span class="rp-unit">AED</span></span></label>
@@ -31197,7 +31294,7 @@ function fbLinePayHtml(b, l){
         onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}"></textarea></label>
       ${fbDepChipHtml(b, l)}
       <button type="button" class="rp-receipt${FB.shot ? ' set' : ''}" id="fbRcp" onclick="document.getElementById('fbCam').click()">${fbRcpInner()}</button></form>`
-    + fbLineDepsHtml(b, l, fbLineDay(b));
+    + fbLineDepsHtml(b, l, fbRpDay(b));
 }
 // Снимок чека: тот же путь, что у расходов водителей — кадр 1280px и
 // миниатюра; лежит в FB.shot до записи, кнопка показывает, что чек снят.

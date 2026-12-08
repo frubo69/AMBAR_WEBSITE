@@ -341,7 +341,11 @@ async def main():
     r = await raw(inner["handle_entry_add"])(_req("POST", dict(day="2026-09-10", book="in", amount=250, comment="с крипты")))
     eq("entry in ok (приход — без чека)", (r.status, WRITES[-2][1]["book"], WRITES[-2][1]["line"]), (200, "in", ""))
     r = await raw(inner["handle_entry_add"])(_req("POST", dict(day="2026-09-10", book="rp", amount=70, comment="симка")))
-    eq("расход из РП без чека → 400 no_photo", (r.status, json.loads(r.text)["error"]), (400, "no_photo"))
+    # Чек — по желанию (владелец, 9 дек 2026: «Сделать так, чтобы расходы РП− можно было
+    # вносить без обязательной загрузки чека»); до этого дня здесь был отказ 400 no_photo.
+    eq("расход из РП без чека → записан, снимка у записи нет", (r.status, WRITES[-2][1]["book"], WRITES[-2][1]["comment"], WRITES[-2][1]["photo"]),
+       (200, "rp", "симка", False))
+    eq("и снимок под запись без чека не кладётся", [w[0] for w in WRITES[-2:]].count("photo"), 0)
     import base64
     jpeg = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8" + b"\x00" * 2500).decode()
     r = await raw(inner["handle_entry_add"])(_req("POST", dict(day="2026-09-10", book="rp", amount=70, comment="симка", photo=jpeg, thumb="data:image/jpeg;base64,AAAA")))
@@ -355,25 +359,25 @@ async def main():
     r = await raw(inner["handle_entry_add"])(_req("POST", dict(day="2026-09-10", book="rp", amount=9000, line="rentX")))
     eq("аренда без чека → записана", (r.status, WRITES[-2][1]["line"], WRITES[-2][1]["photo"]), (200, "rentX", False))
     r = await raw(inner["handle_entry_add"])(_req("POST", dict(day="2026-09-10", book="rp", amount=500, line="simX")))
-    eq("не аренда без чека → 400 no_photo", (r.status, json.loads(r.text)["error"]), (400, "no_photo"))
+    eq("не аренда без чека → тоже записана", (r.status, WRITES[-2][1]["line"], WRITES[-2][1]["photo"]), (200, "simX", False))
     # «Что-то ещё» (30 сен 2026): статья есть в каждом заполненном бюджете,
-    # расход по ней — только с чеком и с «за что».
+    # расход по ней — только с «за что»; чек с 9 дек 2026 по желанию.
     other = next(l for l in (await fr.build(M))["budget"]["lines"] if l["name"] == "Что-то ещё")
     eq("«Что-то ещё» в бюджете одна и без даты", (sum(1 for l in BUDGET if l["month"] == M and l["name"] == "Что-то ещё"),
                                                    next(l for l in BUDGET if l["name"] == "Что-то ещё" and l["month"] == M)["kind"]), (1, "pool"))
     r = await raw(inner["handle_entry_add"])(_req("POST", dict(day="2026-09-10", book="rp", amount=40, line=other["id"], photo=jpeg, thumb="data:image/jpeg;base64,AAAA")))
     eq("«Что-то ещё» без слов → 400 no_comment", (r.status, json.loads(r.text)["error"]), (400, "no_comment"))
     r = await raw(inner["handle_entry_add"])(_req("POST", dict(day="2026-09-10", book="rp", amount=40, line=other["id"], comment="замок на дверь")))
-    eq("«Что-то ещё» без чека → 400 no_photo", (r.status, json.loads(r.text)["error"]), (400, "no_photo"))
+    eq("«Что-то ещё» с «за что» и без чека → записана", (r.status, WRITES[-2][1]["comment"], WRITES[-2][1]["photo"]), (200, "замок на дверь", False))
     r = await raw(inner["handle_entry_add"])(_req("POST", dict(day="2026-09-10", book="rp", amount=40, line=other["id"], comment="замок на дверь", photo=jpeg, thumb="data:image/jpeg;base64,AAAA")))
     eq("с чеком и «за что» → записана", r.status, 200)
     ENTRIES[:] = [e for e in ENTRIES if e.get("comment") != "замок на дверь"]
-    # Рент машин с 29 сен 2026 платится ТОЛЬКО с чеком (владелец: «где Орион
+    # Рент машин с 29 сен по 8 дек 2026 платился ТОЛЬКО с чеком (владелец: «где Орион
     # рент, Алексей рент и Аслам — сделай так, чтобы вместе с оплатой нужно
-    # было и чеки загружать»). Офисы и реклама — как раньше, без чека.
+    # было и чеки загружать»). С 9 дек чек по желанию у всех расходов РП−, и у рента.
     BUDGET.append(dict(_id="carX", month="2026-09", name="Орион Рент", group="car", plan=20000, ord=11))
     r = await raw(inner["handle_entry_add"])(_req("POST", dict(day="2026-09-10", book="rp", amount=20000, line="carX")))
-    eq("РЕНТ МАШИН БЕЗ ЧЕКА → 400 no_photo", (r.status, json.loads(r.text)["error"]), (400, "no_photo"))
+    eq("рент машин без чека → записан", (r.status, WRITES[-2][1]["line"], WRITES[-2][1]["photo"]), (200, "carX", False))
     r = await raw(inner["handle_entry_add"])(_req("POST", dict(day="2026-09-10", book="rp", amount=20000,
                                                               line="carX", photo=jpeg)))
     eq("рент машин с чеком → записан, снимок помечен",

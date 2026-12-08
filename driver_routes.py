@@ -2632,37 +2632,6 @@ MUST_ANSWER = ("fuel", "wash", "parking")
 MUST_RECEIPT = tuple(k for k, v in EXTRA_KINDS.items() if v.get("receipt"))
 
 
-# Какую машину заправили (владелец, 8 дек 2026: «сделай так чтобы при заправке
-# сначала нужно было выбрать автомобиль который заправляешь»). Машины — общий
-# список db.cars, и выбирают из всех, а не только свою: заправляют и подменную,
-# и ту, что перегоняют. В записи остаются id машины и её подпись на день
-# заправки: машину потом переименуют или уберут из списка, а трата и через
-# месяц должна отвечать, что именно заливали.
-def car_label(c: dict) -> str:
-    """«Модель · номер» — так машину называют вслух."""
-    c = c or {}
-    return " · ".join(x for x in (" ".join(str(c.get("model") or "").split()),
-                                   " ".join(str(c.get("plate") or "").split())) if x)[:60]
-
-
-def _car_fields(c: dict) -> dict:
-    return {"car": str(c.get("_id") or ""), "car_t": car_label(c)}
-
-
-async def fuel_cars(name: str) -> list:
-    """Машины для выбора на странице «Бензин»: своя первой, дальше по модели и
-    номеру, без модели — в конце. Чья машина, не говорим — выбирают её, а не
-    водителя."""
-    out = [{"id": str(c.get("_id") or ""), "model": " ".join(str(c.get("model") or "").split()),
-            "color": " ".join(str(c.get("color") or "").split()),
-            "plate": " ".join(str(c.get("plate") or "").split()),
-            "mine": bool(name) and (c.get("driver") or "") == name}
-           for c in await db.cars_all()]
-    out.sort(key=lambda c: (not c["mine"], not c["model"], c["model"].lower(),
-                            db.car_plate_key(c["plate"])))
-    return out
-
-
 def _kind_of(x: dict) -> str:
     """Вид расхода. У записей до разделения по видам его нет — узнаём по
     комментарию, иначе вчерашний бензин уедет в «прочее» и водитель заведёт
@@ -2827,21 +2796,6 @@ async def handle_expense_add(request):
             return web.json_response({"error": "pay_required", "kind": kind},
                                      status=400, headers=CORS_HEADERS)
 
-    # Какую машину заправили — тем же правилом, что «как платили»: приложение
-    # с выбором машины шлёт поле car, и без машины из списка заправку не примем
-    # (пустое поле, машина, которую уже убрали). Приложение, открытое до
-    # обновления, поля не знает — его запись уйдёт без машины, как все до этого
-    # дня, а ломать ему отправку посреди смены незачем. Так же без поля идёт
-    # пересъёмка чека у готовой записи: машина при ней остаётся прежней.
-    машина = None
-    if kind == "fuel" and "car" in body:
-        cid = str(body.get("car") or "").strip()
-        машина = next((c for c in await db.cars_all()
-                       if str(c.get("_id") or "") == cid), None) if cid else None
-        if not машина:
-            return web.json_response({"error": "car_required", "kind": kind},
-                                     status=400, headers=CORS_HEADERS)
-
     # Охрана — единственный расход, где платят не деньгами, а бутылкой. Сумму
     # тут спрашивать не у кого и незачем: код с крышки знает, что это за
     # бутылка, где она числится и сколько за неё отдали при закупке. Водитель
@@ -2929,12 +2883,9 @@ async def handle_expense_add(request):
                                        plus=bool(вид.get("plus")),
                                        car_thumb=car_thumb if car_photo else None,
                                        pay=pay)
-        if машина:
-            await db.set_driver_expense_fields(day, me["name"], prev["id"], _car_fields(машина))
         item = {**prev, "amount": amount, "comment": comment, "kind": kind,
                 "kind_t": вид["t"], "plus": bool(вид.get("plus")),
-                "status": "pending", "edited_at": now_iso, **({"pay": pay} if pay else {}),
-                **(_car_fields(машина) if машина else {})}
+                "status": "pending", "edited_at": now_iso, **({"pay": pay} if pay else {})}
         if photo: item.update({"photo": True, "thumb": thumb})
         if car_photo: item.update({"car_photo": True, "car_thumb": car_thumb})
         log.info(f"[driver] {me['name']} поправил {comment}: "
@@ -2946,7 +2897,6 @@ async def handle_expense_add(request):
                 "kind": kind, "kind_t": вид["t"], "plus": bool(вид.get("plus")),
                 "by_driver": me["name"], "status": "pending", "at": now_iso}
         if pay: item["pay"] = pay
-        if машина: item.update(_car_fields(машина))
         if photo: item.update({"photo": True, "thumb": thumb})
         if car_photo: item.update({"car_photo": True, "car_thumb": car_thumb})
         if бутылка: item.update(бутылка["item"])
@@ -2967,18 +2917,16 @@ async def handle_expense_add(request):
     # ответа на один вопрос хуже, чем ни одного.
     if kind in MUST_ANSWER:
         await db.set_driver_no_expense(day, me["name"], kind, False)
-        log.info(f"[driver] {me['name']} просит {amount} AED — {comment}"
-                 + (f" · {item['car_t']}" if kind == "fuel" and item.get("car_t") else ""))
+        log.info(f"[driver] {me['name']} просит {amount} AED — {comment}")
     try:
-        from owner_routes import notify_owners, _md
+        from owner_routes import notify_owners
         was = f" (было {prev.get('amount')})" if prev else ""
         await notify_owners(
             "expenses.request",
             f"{'🧾 *Расход изменён*' if prev else '💸 *Расход на согласование*'}\n"
             f"{me['name']} ({me['district_code']}) — {amount} AED{was}"
             + (f" · {PAY_T[item['pay']]}" if item.get("pay") in PAY_T else "") + "\n"
-            + (f"{_md(item['car_t'])}\n" if kind == "fuel" and item.get("car_t") else "")
-            + f"_{comment}_")
+            f"_{comment}_")
     except Exception as e:
         log.warning(f"[driver] уведомление о расходе: {e}")
     return web.json_response({"ok": True, "item": item}, headers=CORS_HEADERS)
@@ -3100,8 +3048,6 @@ async def handle_expenses(request):
         # итог, иначе каждый раз спрашивает, почему сегодня 40, а не 80.
         "meal_rates": {"working": staff.MEAL_WORKING, "off": staff.MEAL_OFF},
         "extras": extras,
-        # Машины для страницы «Бензин»: заправку записывают, выбрав машину.
-        "cars": await fuel_cars(me["name"]),
         "kinds": [{"id": k, "t": v["t"], "receipt": bool(v.get("receipt")),
                    # Чек можно приложить, но без него запись всё равно уходит —
                    # приложение рисует плитку и не требует снимка.

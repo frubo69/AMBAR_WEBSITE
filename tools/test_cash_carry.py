@@ -166,12 +166,14 @@ async def main():
         await db.checklist_set(D2, "cash", False, "1")          # цепочка JVC снова до 18-го
         cr = await get("/api/owner/cash-round", day=D3)
         eq("JVC 20-го везёт 18-е, факта ещё нет", [(c["day"], c["fact"]) for c in dist(cr, "jvc")["carry"]], [(D1, None)])
-        r = await post("/api/owner/cash-round/fact", {"day": D1, "page": D3, "district": "jvc", "fact": 940})
+        # «Сдали по факту» сверяется с суммой дня — что сдали водители, обе пачки:
+        # 1 000 выручки + 50 чая (владелец, 8 дек 2026: «это же простое а+б»).
+        r = await post("/api/owner/cash-round/fact", {"day": D1, "page": D3, "district": "jvc", "fact": 990})
         j = dist(r, "jvc")
         eq("ответ — страница 20-го; факт лёг в строку 18-го, сегодняшний пуст",
-           (r["day"], [(c["day"], c["fact"]) for c in j["carry"]], j["fact"]), (D3, [(D1, 940)], None))
+           (r["day"], [(c["day"], c["hand"], c["fact"]) for c in j["carry"]], j["fact"]), (D3, [(D1, 1050, 990)], None))
         eq("отметка — в дне 18-го, с разницей", {k: v for k, v in (await db.checklist_get(D1))["cashfact:jvc"].items() if k in ("fact", "gap")},
-           {"fact": 940, "gap": -60})
+           {"fact": 990, "gap": -60})
         eq("книга: разница 18-го из факта, 20-е не тронуто", (await R.book_gaps(D1, D1), await R.book_gaps(D3, D3)), ({D1: -60}, {}))
         order("g", D1, "jvc", 100)                              # заказ 18-го появился после того, как вписали
         cr = await get("/api/owner/cash-round", day=D3)

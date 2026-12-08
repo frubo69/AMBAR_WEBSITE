@@ -4425,15 +4425,23 @@ async def _cash_amounts(day: str, orders: list) -> dict:
     import expense_routes as _exp
     import config_staff as _staff
     import cash_math
+    import cash_driver
+    # Заказ — в районе того, кто его отвёз, а не района заказа: деньги у
+    # водителя, и сумма района — сумма того, что сдали его водители
+    # (владелец, 8 дек 2026: «есть с — общая сумма. она из двух водителей,
+    # один сдал а, другой б»; см. cash_driver.homes). Заказ без водителя —
+    # в своём районе, как раньше.
+    home = cash_driver.homes(day, orders)
     by_o: dict = {o: [] for o in OFFICE_IDS}
     for o in orders:
         if o.get("status") != "delivered":
             continue
         if _order_day(o) != day:
             continue
-        oid = o.get("office_id") or ""
+        oid = home.get(str(o.get("driver") or "").strip()) or o.get("office_id") or ""
         if oid in by_o:
             by_o[oid].append(o)
+    reg = {str(d.get("name") or "").strip() for d in _staff.all_drivers()}
     try:
         saved = {r.get("driver"): r for r in await db.get_driver_days(day)}
     except Exception as e:                                   # noqa: BLE001
@@ -4464,6 +4472,9 @@ async def _cash_amounts(day: str, orders: list) -> dict:
                 x["amount"] = round(x["amount"] + amount, 2)
                 x["aed"] = round(x["aed"] + m_["aed"], 2)
         team = [d for d in _staff.all_drivers() if d.get("district") == oid]
+        # Кого нет в реестре, но возил отсюда (homes) — его питание и расходы
+        # тоже здесь: из его «Сдал» они вычтены.
+        team += [{"name": n} for n, h in home.items() if h == oid and n not in reg]
         items, spend, pending, spend_card = [], 0, 0, 0
         for d in team:
             r = saved.get(d["name"]) or {}
@@ -4503,6 +4514,7 @@ async def _cash_amounts(day: str, orders: list) -> dict:
         # Питание — первой строкой, без времени: это плата за день, а не событие;
         # дальше траты по времени.
         items.sort(key=lambda x: (x["at"] != "", x["at"]))
+        fx_aed = sum(v["aed"] for v in fx.values())
         out[oid] = {"orders": len(dl), "cash": cash, "tips": tips, "spend": spend,
                     "debt": debt, "debt_n": len(долг),
                     "spend_card": spend_card, "spend_pending": pending,
@@ -4518,6 +4530,13 @@ async def _cash_amounts(day: str, orders: list) -> dict:
                     # отдельной пачкой (владелец, 19 сен 2026: «две пачки —
                     # выручка и чай»).
                     "net": cash - tips - spend,
+                    # Сколько водители района сдают за день — обе пачки,
+                    # выручка и чай, ровно сумма их «Сдал» (cash_driver.rows:
+                    # shift_recon.cash_app — без валюты и своего, ждущий
+                    # решения расход уже вычтен). Владелец, 8 дек 2026: «это же
+                    # простое а+б». Это число стоит у дня в «Сборе выручки», с
+                    # ним сверяется «Сдали по факту».
+                    "hand": int(round(cash - fx_aed)) - spend - pending,
                     # Нечего собирать — ни наличных, ни расхода, ни чая.
                     "empty": not cash and not spend and not tips}
     return out
@@ -4576,17 +4595,21 @@ def _cash_chain(day: str, oid: str, back: list, marks: dict) -> list:
     return out
 
 
-async def _cash_fact(day: str, oid: str, net: int, marks_all: dict) -> dict:
+async def _cash_fact(day: str, oid: str, hand: int, marks_all: dict) -> dict:
     """«Сдали по факту» за ОДИН день по району (владелец, 24 окт 2026: «по
     каждому району за каждый день указать, сколько денег реально сдали, и
     видеть остаток»). Отметка cashfact лежит в своём дне, и книга того дня
     берёт её же (shift_recon.book_gaps). Разница с приложением в отметке
-    освежается: заказы могли поменяться после того, как число вписали."""
+    освежается: заказы могли поменяться после того, как число вписали.
+
+    hand — сколько водители района сдают за день по приложению, обе пачки
+    (_cash_amounts → hand; с 8 дек 2026, до того — одна выручка без чая):
+    вписывают то, что посчитали руками, а руками считают всё, что сдали."""
     m = (marks_all.get(day) or {}).get(f"cashfact:{oid}") or {}
     fact = m.get("fact")
     if fact is None:
         return {"fact": None, "fact_at": ""}
-    gap = int(fact) - int(net)
+    gap = int(fact) - int(hand)
     if m.get("gap") != gap:
         try:
             await db.checklist_put(day, f"cashfact:{oid}", {**m, "gap": gap})
@@ -4736,7 +4759,7 @@ async def cash_round(day: str) -> dict:
         # и расходы водителей того дня (питание, разовые) — тоже до учёта
         for a in today_amounts.values():
             a.update(cash=0, tips=0, spend=0, debt=0, debt_n=0, spend_card=0, spend_pending=0,
-                     fx=[], items=[], net=0, empty=True)
+                     fx=[], items=[], net=0, hand=0, empty=True)
     past = {d: await _cash_amounts(d, orders) for d in need_days}
     # Чья смена ещё идёт — только у сегодняшних суток (прошлые отработаны).
     live = await _cash_live(day) if day == today and not before else {}
@@ -4772,9 +4795,9 @@ async def cash_round(day: str) -> dict:
             p = past[d][oid]
             if p["empty"]:
                 continue
-            carry.append({"day": d, "net": p["net"], "tips": p["tips"], "cash": p["cash"],
+            carry.append({"day": d, "net": p["net"], "tips": p["tips"], "hand": p["hand"], "cash": p["cash"],
                           "spend": p["spend"], "orders": p["orders"], "recon": _drv(d, oid),
-                          **(await _cash_fact(d, oid, p["net"], marks_all))})
+                          **(await _cash_fact(d, oid, p["hand"], marks_all))})
         # Забранные поимённо — своей строкой, серыми: деньги уже в кассе.
         taken = []
         for d in solo[oid]:
@@ -4782,9 +4805,9 @@ async def cash_round(day: str) -> dict:
             if p["empty"]:
                 continue
             m_ = (marks_all.get(d) or {}).get(f"cash:{oid}") or {}
-            taken.append({"day": d, "net": p["net"], "tips": p["tips"],
+            taken.append({"day": d, "net": p["net"], "tips": p["tips"], "hand": p["hand"],
                           "at": str(m_.get("at") or ""), "recon": _drv(d, oid),
-                          **(await _cash_fact(d, oid, p["net"], marks_all))})
+                          **(await _cash_fact(d, oid, p["hand"], marks_all))})
         c_net = sum(c["net"] for c in carry)
         c_tips = sum(c["tips"] for c in carry)
         m = marks.get(f"cash:{oid}") or {}
@@ -4822,7 +4845,7 @@ async def cash_round(day: str) -> dict:
                     "orders": a["orders"], "cash": a["cash"], "tips": a["tips"], "spend": a["spend"],
                     "debt": a["debt"], "debt_n": a["debt_n"],
                     "spend_card": a["spend_card"], "fx": a["fx"],
-                    "spend_pending": a["spend_pending"], "net": a["net"], "items": a["items"],
+                    "spend_pending": a["spend_pending"], "net": a["net"], "hand": a["hand"], "items": a["items"],
                     "carry": carry, "carry_net": c_net, "carry_tips": c_tips,
                     "taken": taken,
                     "net_all": net_all, "tips_all": tips_all,
@@ -4859,7 +4882,7 @@ async def cash_round(day: str) -> dict:
         r = rc.get(x["id"]) or {}
         fact = r.get("fact")
         if fact is not None:
-            gap, src = int(fact) - int(x["net"]), "fact"
+            gap, src = int(fact) - int(x["hand"]), "fact"
             # Вписали раньше, заказы с тех пор поменялись — разница в отметке
             # освежается: по ней книга дня считает «Собрал по факту».
             if r.get("fact_gap") != gap:
@@ -5015,9 +5038,9 @@ async def handle_cash_fact(request):
             return web.json_response({"error": "bad_fact"}, status=400, headers=CORS_HEADERS)
         await _staff_fresh()
         cr0 = await cash_round(day)
-        x = next((d for d in cr0["districts"] if d["id"] == oid), None) or {"net": 0}
-        await db.checklist_put(day, f"cashfact:{oid}", {"fact": v, "gap": v - int(x["net"]), "by": who})
-        log.info(f"[cash] {day} {OFFICE_CODES.get(oid, oid)}: сдали по факту {v} · по приложению {x['net']}")
+        x = next((d for d in cr0["districts"] if d["id"] == oid), None) or {"hand": 0}
+        await db.checklist_put(day, f"cashfact:{oid}", {"fact": v, "gap": v - int(x["hand"]), "by": who})
+        log.info(f"[cash] {day} {OFFICE_CODES.get(oid, oid)}: сдали по факту {v} · по приложению {x['hand']}")
     return web.json_response({"ok": True, **(await cash_round(page))}, headers=CORS_HEADERS,
                              dumps=lambda o: __import__("json").dumps(o, default=str))
 

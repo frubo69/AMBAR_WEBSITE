@@ -62,6 +62,38 @@ async def _driver_days(day: str) -> dict:
         return {}
 
 
+def homes(day: str, orders: list) -> dict:
+    """{водитель: район} за учётный день — где его строка в «Сборе выручки»
+    и куда идут деньги за всё, что он отвёз.
+
+    Владелец, 8 дек 2026: «есть с — общая сумма. она из двух водителей,
+    один сдал а, другой б». Деньги за заказ на руках у того, кто его отвёз,
+    и сдаёт он их в своём районе: заказ другого района, взятый по дороге,
+    едет в сумму района водителя, а не района заказа. Раньше сумма района
+    шла по району заказа, а «Сдал» — по водителю, и они расходились: 5 дек
+    у района, где двое сдали 2 000 и 2 750, стояло 4 700 — два их заказа
+    другого района (100 + 150) ушли туда, а заказ на 200, отвезённый
+    водителем третьего района, пришёл сюда.
+
+    Район — по реестру, и у уехавшего тоже: его питание и расходы считаются
+    там же (owner_routes._cash_amounts). Кого в реестре нет — район первого
+    его доставленного заказа дня."""
+    out: dict = {}
+    for d in staff.all_drivers():
+        name = str(d.get("name") or "").strip()
+        oid = d.get("district") or ""
+        if name and oid in OFFICE_IDS:
+            out.setdefault(name, oid)
+    for o in orders:
+        if o.get("status") != "delivered" or bizday.order_day(o) != day:
+            continue
+        name = str(o.get("driver") or "").strip()
+        oid = o.get("office_id") or ""
+        if name and oid in OFFICE_IDS:
+            out.setdefault(name, oid)
+    return out
+
+
 async def rows(day: str, orders: list, driver_days: dict | None = None) -> dict:
     """{район: [строка водителя]} за учётный день.
 
@@ -81,17 +113,11 @@ async def rows(day: str, orders: list, driver_days: dict | None = None) -> dict:
             seen.add(name)
             by_o[oid].append(name)
 
-    # Реестр: водители района, кроме уехавших (владелец, 27 сен 2026: уехавший
-    # денег не возит).
-    for d in staff.all_drivers():
-        name = str(d.get("name") or "").strip()
-        if name and not staff.is_away(name):
-            put(d.get("district") or "", name)
-    # Возил заказы района — хотя бы один доставленный за этот день.
-    for o in orders:
-        if o.get("status") != "delivered" or bizday.order_day(o) != day:
-            continue
-        put(o.get("office_id") or "", str(o.get("driver") or "").strip())
+    # Реестр и кто возил заказы — каждый в районе, куда идут его деньги
+    # (homes). Уехавший без работы строки не получит: ниже отсеиваются все,
+    # кто не работал (владелец, 27 сен 2026: уехавший денег не возит).
+    for name, oid in homes(day, orders).items():
+        put(oid, name)
     # Делал сверку.
     for name, v in views.items():
         put(shift_recon._district_of(v, name), name)

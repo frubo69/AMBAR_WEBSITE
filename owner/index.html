@@ -24380,13 +24380,13 @@ function sdcDistrict(x){
   const ждут = +x.spend_pending > 0 && !x.done && !идёт;
   const pendN = идёт ? 0 : (x.items || []).filter(e => e.status === 'pending' && e.pay !== 'card' && !e.nocash).length;
   const days = [];
-  if(сегодня) days.push({day: CR.day, net: x.net, tips: x.tips, cash: x.cash, spend: x.spend, spend_card: x.spend_card,
+  if(сегодня) days.push({day: CR.day, net: x.net, tips: x.tips, hand: x.hand, cash: x.cash, spend: x.spend, spend_card: x.spend_card,
     spend_pending: x.spend_pending, debt: x.debt, debt_n: x.debt_n, fx: x.fx || [], orders: x.orders, fact: x.fact,
     op: x.gap_src === 'op' ? x.gap : null, rows: x.recon || [], taken: !!x.solo_today, at: x.solo_today ? x.done_at : ''});
-  carry.forEach(c => days.push({day: c.day, net: c.net, tips: c.tips, cash: c.cash, spend: c.spend, orders: c.orders,
+  carry.forEach(c => days.push({day: c.day, net: c.net, tips: c.tips, hand: c.hand, cash: c.cash, spend: c.spend, orders: c.orders,
     fact: c.fact, rows: c.recon || [], taken: false, at: ''}));
   // Забранные поимённо — своим блоком, с галочкой: иначе отметку не снять.
-  взятые.forEach(c => days.push({day: c.day, net: c.net, tips: c.tips, fact: c.fact, rows: c.recon || [], taken: true, at: c.at}));
+  взятые.forEach(c => days.push({day: c.day, net: c.net, tips: c.tips, hand: c.hand, fact: c.fact, rows: c.recon || [], taken: true, at: c.at}));
   let st = '';
   if(x.done) st = `<span class="sc-summary-status sc-confirmed">${luc('check')}получил${x.done_at ? ' · ' + _hm(x.done_at) : ''}</span>`;
   else if(ждут) st = `<span class="sc-summary-status sc-warning">${luc('circle-alert')}${
@@ -24447,7 +24447,11 @@ function sdcDay(x, dd, ждут, n){
   const got = dd.taken;
   const title = CR && dd.day === CR.today ? 'Сегодня' : _dayName(dd.day);
   const за = CR && dd.day === CR.today ? 'сегодня' : _dayName(dd.day);
-  const diff = dd.fact != null ? dd.fact - dd.net : null;
+  // Сумма дня — сколько сдали его водители, ровно сумма их «Сдал» ниже: обе
+  // пачки, выручка и чай (владелец, 8 дек 2026: «это же простое а+б»; сервер,
+  // _cash_amounts → hand). С ней же сверяется «Сдали по факту».
+  const сдали = dd.hand != null ? dd.hand : dd.net + (dd.tips || 0);
+  const diff = dd.fact != null ? dd.fact - сдали : null;
   const small = [
     got ? `<span class="sc-confirmed">${luc('check')}получено${dd.at ? ' · ' + _hm(dd.at) : ''}</span>` : '',
     bad ? `<span class="sc-warning">${bad} ${pluralize(bad, 'расхождение', 'расхождения', 'расхождений')}</span>` : '',
@@ -24474,10 +24478,10 @@ function sdcDay(x, dd, ждут, n){
   const inp = `sdc-in-${id}-${day}`;
   return `<details class="sc-day" id="sdc-day-${id}-${day}" data-sdc="day:${id}:${day}"${open ? ' open' : ''}>
     <summary class="sc-day-heading"><span><strong>${title}</strong><small>${small}</small></span><span class="sc-day-money"><strong${
-      dd.net < 0 ? ' class="sc-negative"' : ''}>${sdcMoney(dd.net)}</strong><small>AED</small></span>${luc('chevron-down', 'sc-disclosure')}</summary>
+      сдали < 0 ? ' class="sc-negative"' : ''}>${sdcMoney(сдали)}</strong><small>AED</small></span>${luc('chevron-down', 'sc-disclosure')}</summary>
     <div class="sc-day-body">
       <div class="sc-received-row"><label for="${inp}">Сдали по факту</label><div class="sc-field"><input id="${inp}" type="text" inputmode="numeric" maxlength="8" placeholder="${
-        sdcMoney(dd.net + (dd.op || 0))}" autocomplete="off" value="${dd.fact == null ? '' : fmt(dd.fact)}" data-actual="${id}:${day}" data-expected="${dd.net}" onchange="crFact('${id}', this.value, '${day}')"><span>AED</span></div></div>
+        sdcMoney(сдали + (dd.op || 0))}" autocomplete="off" value="${dd.fact == null ? '' : fmt(dd.fact)}" data-actual="${id}:${day}" data-expected="${сдали}" onchange="crFact('${id}', this.value, '${day}')"><span>AED</span></div></div>
       ${разница}${rows.length ? sdcDrivers(x, dd, rows, bad) : ''}${dd.cash != null ? sdcCalc(x, dd) : ''}${кнопка}
     </div></details>`;
 }

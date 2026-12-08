@@ -717,10 +717,34 @@ def _people(docs: list, dupes: list | None = None, hidden: bool = False) -> list
     return out
 
 
-async def _pay_plan(month: str, ndays: int, usd: float) -> dict:
+async def _pay_plan(month: str, ndays: int, usd: float, entries: list | None = None) -> dict:
     """Зарплатный фонд месяца — из людей и их окладов: оклад в месяц как есть,
     ставка в день × дни месяца, доллары по курсу. Это и есть статья «Зарплаты»
-    бюджета: не число, вписанное отдельно, а список людей."""
+    бюджета: не число, вписанное отдельно, а список людей.
+
+    Уехал «без выплаты» (pay.work_nopay) — дни этого приезда в фонд не идут:
+    платить за них не будут. Что за месяц ему уже выплатили — в фонде остаётся
+    (entries — записи месяца, если они уже прочитаны: выплаты без pay_month)."""
+    paid_by: dict | None = None
+
+    async def выплачено(name: str) -> float:
+        # читаем один раз и только если в месяце есть уехавший «без выплаты»
+        nonlocal paid_by
+        if paid_by is None:
+            paid_by = {}
+            try:
+                rows = await db.fin_entries_where({"kind": "salary", "pay_month": month})
+            except Exception as e:                    # noqa: BLE001
+                log.warning(f"[fin] выплаты {month} не прочитаны: {e}")
+                rows = []
+            seen = {str(e.get("_id")) for e in rows}
+            rows += [e for e in entries or [] if e.get("kind") == "salary" and not e.get("pay_month")
+                     and str(e.get("_id")) not in seen]
+            for e in rows:
+                if e.get("who"):
+                    paid_by[e["who"]] = paid_by.get(e["who"], 0.0) + calc._n(e.get("amount"))
+        return paid_by.get(name, 0.0)
+
     try:
         docs = await db.fin_people_get()
         mdocs = await db.fin_pay_months_upto(month)
@@ -744,6 +768,12 @@ async def _pay_plan(month: str, ndays: int, usd: float) -> dict:
         if w["set"] and not w["days"]:
             continue                              # в этом месяце его нет — в архиве, а не в фонде
         plan = rate_aed * w["share"] if unit == "month" else rate_aed * (w["days"] if w["set"] else ndays)
+        np_days = pay.work_nopay(p.get("work"), month)
+        if np_days:
+            void = plan * min(1.0, np_days / w["days"])
+            plan = plan - void + min(void, await выплачено(p["name"]))
+            if plan <= 0 and np_days >= w["days"]:
+                continue                          # уехал без выплаты и за месяц ничего не получал — в фонде его нет
         total += plan
         # водителю — его район: в бюджете водители лежат по районам, как везде
         dist = (p.get("districts") or [""])[0] if p["role"] == "driver" else ""
@@ -827,7 +857,7 @@ async def _payroll(month: str, days: list[str], today: str, entries: list,
     # единого дня на работе и без движения денег его строки нет; месяцы, где он
     # работал или получал, остаются как были (владелец, 30 ноя 2026: «суть была
     # в том, что те, кто в отъезде / уволены, — в архиве», а не «в отъезде · 0»).
-    res["people"] = [r for r in res["people"] if not _idle_row(r)]
+    res["people"] = [r for r in res["people"] if not _idle_row(r, today)]
     for r in res["people"]:
         p = next((x for x in people if x["name"] == r["name"]), {})
         r["pnote"] = p.get("pnote", "")
@@ -1189,7 +1219,7 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
     work = spend.pop("_work", {})
     mdoc = opening["doc"]
     fx = await _usd()
-    budget = await _budget(month, entries, mdoc, len(days), await _pay_plan(month, len(days), fx["usd"]))
+    budget = await _budget(month, entries, mdoc, len(days), await _pay_plan(month, len(days), fx["usd"], entries))
     line_names = {ln["id"]: ln["name"] for ln in budget["lines"]}
     by_day_entries: dict = {}
     for e in entries:
@@ -2375,27 +2405,37 @@ async def handle_pay_person(request):
 # в архиве (так на проде убраны уехавшие водители), «Вернулся» снимает hidden;
 # убранный без отъезда (старые офисные записи без периодов) — нигде.
 def _away_of(work, day: str) -> dict:
-    """В отъезде ли человек в этот день: {gone, since, back} или пусто.
+    """В отъезде ли человек в этот день: {gone, since, back, nopay} или пусто.
     gone — день отъезда, since — с какого дня работал в тот приезд, back —
-    день выхода, если новый приезд уже отмечен наперёд."""
+    день выхода, если новый приезд уже отмечен наперёд, nopay — уехал «без
+    выплаты» (отметка на периоде этого приезда, см. finance_pay)."""
     w = pay.work_now(work, day)
     if not w.get("set") or w.get("on"):
         return {}
     clean = pay.work_clean(work)
-    since = next((p["from"] for p in reversed(clean) if p["to"] and p["to"] <= day), "")
-    return {"gone": str(w.get("left") or ""), "since": since, "back": str(w.get("back") or "")}
+    last = next((p for p in reversed(clean) if p["to"] and p["to"] <= day), {})
+    return {"gone": str(w.get("left") or ""), "since": last.get("from", ""), "back": str(w.get("back") or ""),
+            "nopay": bool(last.get("nopay"))}
 
 
-def _idle_row(r: dict) -> bool:
+def _idle_row(r: dict, today: str = "") -> bool:
     """Строка ведомости без дела: периоды отмечены, дней в месяце нет, денег
-    не было — ни начислений, ни удержаний, ни выплат, ни долга."""
-    return bool(r.get("work_set")) and not r.get("work_days") and not any(
-        r.get(k) for k in ("accrued", "plus", "minus", "paid", "left", "debt"))
+    не было — ни начислений, ни удержаний, ни выплат, ни долга. Так же без
+    дела строка уехавшего «без выплаты», если все его дни месяца — тот приезд
+    (nopay_all) и денег нет: платить ему не будут, в ведомости он не стоит —
+    он в архиве. Пока он ещё на работе («уезжает» наперёд), строка остаётся:
+    иначе его не было бы ни в ведомости, ни в архиве."""
+    if not r.get("work_set") or any(r.get(k) for k in ("accrued", "plus", "minus", "paid", "left", "debt")):
+        return False
+    if not r.get("work_days"):
+        return True
+    return bool(r.get("nopay_all")) and bool(_away_of(r.get("work"), today or _biz_day()))
 
 
 def _away_rows(people: list, day: str) -> list:
     """Кто в отъезде — строки архива: имя, роль, район, когда уехал, с какого
-    дня работал, когда выйдет (если приезд уже отмечен). Свежие отъезды сверху."""
+    дня работал, когда выйдет (если приезд уже отмечен), уехал ли «без выплаты».
+    Свежие отъезды сверху."""
     from config_offices import OFFICE_CODES, OFFICE_NAMES
     out = []
     for p in people:
@@ -2407,7 +2447,7 @@ def _away_rows(people: list, day: str) -> list:
         out.append({"name": p["name"], "title": p.get("title") or p["name"], "role": role,
                     "role_ru": ROLE_RU.get(role, role), "district": oid,
                     "district_code": OFFICE_CODES.get(oid, ""), "district_name": OFFICE_NAMES.get(oid, ""),
-                    "gone": a["gone"], "since": a["since"], "back": a["back"]})
+                    "gone": a["gone"], "since": a["since"], "back": a["back"], "nopay": a["nopay"]})
     out.sort(key=lambda r: (r["gone"], r["title"]), reverse=True)
     return out
 
@@ -2439,9 +2479,16 @@ async def _arch_body(request) -> tuple:
 
 @require_owner
 async def handle_pay_archive(request):
-    """POST {name, day, month, as} — уехал в день day: закрыть период работы
+    """POST {name, day, month, nopay, as} — уехал в день day: закрыть период работы
     (в этот день он уже не работает), как «Уезжает» в окладе. Уже в отъезде —
-    день отъезда прежний; «уезжает» позже выбранного дня — уезжает в выбранный."""
+    день отъезда прежний; «уезжает» позже выбранного дня — уезжает в выбранный.
+
+    nopay (владелец, 8 дек 2026: «есть люди, которые уехали, и выплачивать им
+    ничего не надо — пусть при нажатии «в архив уехавших» спрашивает, с
+    выплатой или без»): true — уехал «без выплаты», отметка ложится на закрытый
+    период, и невыплаченный остаток за этот приезд больше не причитается
+    (finance_pay.person_month); false — «с выплатой», отметка снимается; ключа
+    нет (прежний клиент) — отметка как была."""
     try:
         body, name, month, day = await _arch_body(request)
     except Exception:                             # noqa: BLE001
@@ -2452,9 +2499,13 @@ async def handle_pay_archive(request):
         return _json({"error": "bad_day"}, 400)
     docs = await db.fin_people_get()
     by_name = {str(d.get("_id")): d for d in docs}
-    if name not in {p["name"] for p in _people(docs)}:
-        return _json({"error": "unknown_person"}, 404)   # убранного кнопкой «в архив» не отправить: он либо уже уехал, либо убран
     work, err = pay.work_clean((by_name.get(name) or {}).get("work")), ""
+    if name not in {p["name"] for p in _people(docs)}:
+        # убранного кнопкой «в архив» не отправить: он либо уже уехал, либо убран. Но тому, кто уже в
+        # архиве (и убранному тоже — он там есть), отметку «с выплатой / без» поменять можно: день прежний.
+        listed = name in {p["name"] for p in _people(docs, None, True)}
+        if not ("nopay" in body and listed and _away_of(work, _biz_day())):
+            return _json({"error": "unknown_person"}, 404)
     if work and work[-1]["to"] and work[-1]["to"] <= day:
         pass                                      # уже уехал — день отъезда прежний
     elif work and work[-1]["to"]:
@@ -2463,10 +2514,16 @@ async def handle_pay_archive(request):
         work, err = pay.work_apply(work, "end", day)
     if err:
         return _json({"error": err}, 400)
+    if "nopay" in body and work and work[-1]["to"]:
+        if body.get("nopay"):
+            work[-1]["nopay"] = True
+        else:
+            work[-1].pop("nopay", None)
     who = _who(body)
     await db.fin_person_set(name, {"work": work, "by": who})
     await _away_sync()
-    log.info(f"[fin] архив: {name} уехал {work[-1]['to']} · {who or '—'}")
+    log.info(f"[fin] архив: {name} уехал {work[-1]['to']}"
+             f"{' без выплаты' if work[-1].get('nopay') else ''} · {who or '—'}")
     return _json({"ok": True, "book": await build(month), "archive": await _archive_list()})
 
 

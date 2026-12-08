@@ -36,6 +36,15 @@
 сентября — 16 из 30 дней. Ставка в день и так считается по сменам, её
 периоды не трогают. Периодов нет — человек на работе весь месяц, как было
 до них: оклады, которые уже платят, не меняются.
+
+Уехал «без выплаты» (владелец, 8 дек 2026: «есть люди, которые уехали, и
+выплачивать им ничего не надо — пусть при нажатии «в архив уехавших»
+спрашивает, с выплатой или без»). Отметка стоит на закрытом периоде работы
+(nopay): за дни этого приезда невыплаченный остаток не причитается — ни в
+месяце отъезда, ни в прежних месяцах приезда, если они остались неоплаченными.
+Уже выплаченное остаётся выплаченным, удержания и долги — как были; дни
+другого приезда в том же месяце (уехал и снова вышел) оплачиваются как обычно.
+Период открыли заново («Уезжает» → убрать дату) — отметки нет.
 """
 from __future__ import annotations
 
@@ -77,14 +86,18 @@ def _day(s) -> date | None:
 
 def work_clean(work) -> list:
     """Периоды как они лежат у человека: [{from, to}], по порядку. Пустое
-    «с» — работал ещё до того, как начали отмечать; пустое «по» — работает."""
+    «с» — работал ещё до того, как начали отмечать; пустое «по» — работает.
+    У закрытого периода может стоять nopay: True — уехал «без выплаты»."""
     out = []
     for p in work or []:
         a = str((p or {}).get("from") or "")[:10]
         b = str((p or {}).get("to") or "")[:10]
         if (a and not _day(a)) or (b and not _day(b)) or not (a or b):
             continue
-        out.append({"from": a, "to": b})
+        q = {"from": a, "to": b}
+        if b and (p or {}).get("nopay"):
+            q["nopay"] = True                      # уехал «без выплаты» — см. work_nopay
+        out.append(q)
     out.sort(key=lambda p: p["from"])
     return out
 
@@ -135,6 +148,21 @@ def work_in(work, month: str) -> dict:
     return dict(days=days, of=n, share=days / n, spans=spans, set=True)
 
 
+def work_nopay(work, month: str) -> int:
+    """Сколько дней месяца на работе приходится на приезды, закрытые «без
+    выплаты» (nopay). Считается как в work_in: день отъезда не рабочий."""
+    n = month_len(month)
+    first, last = f"{month}-01", f"{month}-{n:02d}"
+    days = 0
+    for p in work_clean(work):
+        if not p.get("nopay"):
+            continue
+        a, b = max(p["from"] or first, first), min(_last_day(p["to"]), last)
+        if a <= b:
+            days += (_day(b) - _day(a)).days + 1
+    return days
+
+
 def work_now(work, day: str) -> dict:
     """На работе ли человек в этот день и с какого числа — для приложения:
     «Работает с …» в профиле водителя, а дальше — приёмка машины в первый
@@ -180,7 +208,8 @@ def work_apply(work, action: str, day: str = "", i: int = -1, a: str = "", b: st
     elif action == "set":
         if not (0 <= i < len(work)) or (a and not _day(a)) or (b and not _day(b)) or not (a or b):
             return work, "bad_period"
-        work = work[:i] + [{"from": a, "to": b}] + work[i + 1:]
+        # отметка «без выплаты» живёт, пока период закрыт: поправили день — она на месте, открыли — её нет
+        work = work[:i] + [{"from": a, "to": b, "nopay": bool(b and work[i].get("nopay"))}] + work[i + 1:]
     elif action == "del":
         if not (0 <= i < len(work)):
             return work, "bad_period"
@@ -262,6 +291,27 @@ def person_month(p: dict, month: str, eff: dict, days_auto, items: list,
                          entry=it.get('entry') or '', src=it.get('src') or '', **s))
     to_pay = accrued + plus - minus
     paid = sum(_n(e.get('amount')) for e in payouts)
+    # Уехал «без выплаты»: невыплаченный остаток за дни этого приезда не причитается. Дни другого
+    # приезда в том же месяце — его оклад и премия в месяц, как обычно (keep). Что уже выплачено,
+    # остаётся: «к выплате» опускается до выплаченного, ниже — нет (переплата и долг как были).
+    np_days = work_nopay(p.get('work'), month)
+    np_all = bool(np_days) and np_days >= w['days']
+    off = 0.0
+    if np_days and to_pay > paid:
+        keep = 0.0 if np_all else (accrued + bonus_due) * (1.0 - np_days / w['days'])
+        off = max(0.0, (to_pay - paid) - keep)
+    if off > 0:
+        cut = min(accrued, off)
+        accrued -= cut
+        plus = max(0.0, plus - (off - cut))
+        to_pay -= off
+    if np_all and not paid and abs(to_pay) < 0.005:
+        # Весь месяц на работе — приезд «без выплаты», ничего не платили и платить нечего: строка
+        # пустая. Начисление и удержания этого месяца закрыли друг друга, показывать нечего — в
+        # ведомости такой строки нет (_idle_row). Долг по графику, если остался, — в debt, он виден.
+        accrued = plus = minus = to_pay = 0.0
+        bonus_due = 0.0
+        parts = {k: 0.0 for k in parts}
     return dict(
         name=p.get('name'),
         # Как звать на экране. Обычно то же имя; у оператора с тёзкой-водителем
@@ -278,6 +328,8 @@ def person_month(p: dict, month: str, eff: dict, days_auto, items: list,
         **{k: _i(v) for k, v in parts.items()},
         minus_other=_i(parts['fines'] + parts['holds'] + parts['loan']),
         to_pay=_i(to_pay), paid=_i(paid), left=_i(to_pay - paid), debt=_i(debt),
+        # «без выплаты»: дней месяца в таких приездах, весь ли месяц на работе — они, и сколько не причитается
+        nopay_days=np_days, nopay_all=np_all, nopay_off=_i(off),
         items=rows, payouts=payouts)
 
 

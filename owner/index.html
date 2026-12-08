@@ -3945,7 +3945,10 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
 #ambar-payroll .py-add-zone{padding:0 14px;border:1px solid #3a3042;border-radius:12px;background:#18131f}
 #ambar-payroll .py-person{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;width:100%;align-items:center;padding:14px 0;min-height:70px;border-bottom:1px solid #2d2635}
 #ambar-payroll .py-person:last-child{border-bottom:0}
-#ambar-payroll .py-person.pyr-arch{grid-template-columns:28px minmax(0,1fr) auto}
+#ambar-payroll .py-person.pyr-arch{grid-template-columns:minmax(0,1fr) auto}
+/* Человек в строке архива — кнопка (аватар и имя): нажатие открывает вопрос «с выплатой или без» — отметку можно поменять и у уехавшего (pyrArchPayAsk). */
+#ambar-payroll .py-app button.pyr-arch-who{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:10px;min-width:0;min-height:44px;margin:-6px -8px;padding:6px 8px;color:inherit;font:inherit;text-align:left;border-radius:11px}
+#ambar-payroll .py-app button.pyr-arch-who:active{background:#211b29}
 #ambar-payroll .py-person-link{display:grid;grid-template-columns:28px minmax(0,1fr);align-items:center;gap:9px;min-width:0;padding:9px 10px;background:var(--py-raised);border-radius:11px}
 #ambar-payroll .py-avatar{width:28px;height:30px;display:grid;place-items:center;background:#241e2c;border-radius:7px;font-size:10px;line-height:14px;color:#b8a8c6}
 #ambar-payroll .py-person-name{display:flex;flex-direction:column;gap:4px;min-width:0}
@@ -4057,7 +4060,7 @@ html.kb #accOv .fhr-page{padding-bottom:50vh}
 #ambar-payroll .py-app[data-density="tight"] .py-entry-value{font-size:26px;line-height:30px}
 #ambar-payroll .py-app[data-density="tight"] .py-entry .py-entry-arrow{bottom:18px}
 #ambar-payroll .py-app[data-density="compact"] .py-nav{padding-top:8px;padding-bottom:9px}
-@container payroll (max-width:350px){#ambar-payroll .py-header{padding-left:11px;padding-right:11px;gap:8px}#ambar-payroll .py-month{margin-left:12px;margin-right:12px}#ambar-payroll .py-content{padding-left:12px;padding-right:12px}#ambar-payroll .py-entry{padding-left:15px;padding-right:15px}#ambar-payroll .py-entry-heading{gap:9px}#ambar-payroll .py-entry-body{padding-left:27px}#ambar-payroll .py-entry-heading strong{font-size:13px}#ambar-payroll .py-entry-value{font-size:29px;line-height:35px}#ambar-payroll .py-metric dd{font-size:20px;line-height:28px}#ambar-payroll .py-metrics{gap:14px}#ambar-payroll .py-arithmetic .py-metric:nth-child(n+2)::before{left:-12px;font-size:11px}#ambar-payroll .py-person{gap:8px;grid-template-columns:minmax(0,1fr) auto}#ambar-payroll .py-person-link{grid-template-columns:24px minmax(0,1fr);gap:7px;padding:8px}#ambar-payroll .py-person.pyr-arch{grid-template-columns:24px minmax(0,1fr) auto}#ambar-payroll .py-avatar{width:24px;height:28px}#ambar-payroll .py-person-amount>strong{font-size:17px}#ambar-payroll .py-person-name>strong{font-size:11px}#ambar-payroll .py-person-name>small{font-size:11px}#ambar-payroll .py-bonus-person small{font-size:11px;line-height:16px}}
+@container payroll (max-width:350px){#ambar-payroll .py-header{padding-left:11px;padding-right:11px;gap:8px}#ambar-payroll .py-month{margin-left:12px;margin-right:12px}#ambar-payroll .py-content{padding-left:12px;padding-right:12px}#ambar-payroll .py-entry{padding-left:15px;padding-right:15px}#ambar-payroll .py-entry-heading{gap:9px}#ambar-payroll .py-entry-body{padding-left:27px}#ambar-payroll .py-entry-heading strong{font-size:13px}#ambar-payroll .py-entry-value{font-size:29px;line-height:35px}#ambar-payroll .py-metric dd{font-size:20px;line-height:28px}#ambar-payroll .py-metrics{gap:14px}#ambar-payroll .py-arithmetic .py-metric:nth-child(n+2)::before{left:-12px;font-size:11px}#ambar-payroll .py-person{gap:8px;grid-template-columns:minmax(0,1fr) auto}#ambar-payroll .py-person-link{grid-template-columns:24px minmax(0,1fr);gap:7px;padding:8px}#ambar-payroll .py-person.pyr-arch{grid-template-columns:minmax(0,1fr) auto}#ambar-payroll .py-app button.pyr-arch-who{grid-template-columns:24px minmax(0,1fr);gap:8px}#ambar-payroll .py-avatar{width:24px;height:28px}#ambar-payroll .py-person-amount>strong{font-size:17px}#ambar-payroll .py-person-name>strong{font-size:11px}#ambar-payroll .py-person-name>small{font-size:11px}#ambar-payroll .py-bonus-person small{font-size:11px;line-height:16px}}
 /* Пакет «Ведомость + Оклад + Аванс» (7 дек 2026): строки-кнопки «Добавить человека» и «Архив уехавших»
    и нижнее окно «Новый сотрудник» (.pa-*) — payroll.css пакета как есть. */
 #ambar-payroll .py-add-zone{padding:0;border-color:#39313f;background:#211b29}
@@ -4432,6 +4435,27 @@ html.kb #accOv.pys #accMid{padding-bottom:0}
 /* Окно премии — над клавиатурой и там, где она ложится поверх страницы, а не сжимает её (тогда сторож
    пишет её высоту в --kb и ставит kb-up; в телеграме на айфоне вебвью сжимается сам, --kb = 0). */
 html.kb-up #ambar-salary-mobile .salary-phone .sb-layer{bottom:var(--kb,0px) !important}
+/* Вопрос перед архивом уехавших — «С выплатой или без» (владелец, 8 дек 2026: «пусть при нажатии в архив
+   уехавших спрашивает с выплатой или без его в архив кидать»). Одно окно на «Оклад» и на «Архив уехавших»
+   (pyqOpen): слой внутри страницы, кончается над таббаром; вид — как у окна премии; две сплошные кнопки
+   одного размера. */
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) .pq-layer{position:absolute;inset:0;z-index:66;display:flex;align-items:flex-end;isolation:isolate;overflow:hidden}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) button.pq-backdrop{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:0;background:#08060d99}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) .pq-sheet{position:relative;box-sizing:border-box;width:100%;min-width:0;max-height:100%;overflow:auto;overscroll-behavior:contain;padding:10px 20px 20px;border:1px solid #403445;border-bottom:0;border-radius:24px 24px 0 0;background:#19131f;color:#eeeaeb;box-shadow:0 -12px 40px #00000024;outline:0}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) .pq-handle{width:32px;height:3px;margin:0 auto 8px;border-radius:10px;background:#675a72}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) .pq-header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) .pq-header h2{margin:0;color:#eeeaeb;font-size:17px;font-weight:600;line-height:24px;letter-spacing:-.02em}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) button.pq-close{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:12px;background:transparent;color:#b0a5bc}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) button.pq-close>svg.lucide{width:18px;height:18px}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) .pq-context{margin:2px 0 22px;color:#b0a5bc;font-size:12px;line-height:18px;overflow-wrap:anywhere}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) .pq-footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) button.pq-btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:46px;margin:0;padding:12px;border:0;border-radius:12px;background:#251d2d;color:#c5b9cf;font-family:inherit;font-size:13px;font-weight:500;line-height:20px;text-align:center}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) button.pq-btn.is-gold{background:#e2c386;color:#211a11;font-weight:600}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) button.pq-btn>svg.lucide{flex:none;width:15px;height:15px}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) button.pq-btn:active{background:#31273b}
+:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) button.pq-btn.is-gold:active{background:#cfb177}
+@media (max-width:350px){:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) .pq-sheet{padding-inline:16px}}
+@media(prefers-reduced-motion:no-preference){:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) .pq-layer .pq-sheet{animation:pq-enter .2s cubic-bezier(.2,.8,.3,1)}:is(#ambar-salary-mobile .salary-phone,#ambar-payroll .py-app) .pq-layer .pq-backdrop{animation:pq-fade .2s ease-out}@keyframes pq-enter{from{transform:translateY(28px)}to{transform:none}}@keyframes pq-fade{from{opacity:0}to{opacity:1}}}
 /* Живые строки прежней формы в языке страницы: курс — число обменника (не поле), «На работе» за
    неполный месяц, «Приезды» отдельной карточкой под окладом. */
 #ambar-salary-mobile .salary-rate-value{display:inline-flex;align-items:baseline;gap:6px;flex:none;white-space:nowrap}
@@ -31588,7 +31612,8 @@ function fbPersonRow(p){
   const wl = p.unit !== 'day' ? fbWorkLbl(p, true) : '';
   const sub = p.rate === null ? (wl || 'оклад не задан')
     : [`${fbFmt(p.rate)} ${sym} ${p.unit === 'day' ? 'в день' : 'в месяц'}`, p.unit === 'day' ? `${p.days} дн` : wl,
-       p.minus ? `удержано ${fbFmt(p.minus)}` : '', p.plus ? `премия ${fbFmt(p.plus)}` : ''].filter(Boolean).join(' · ');
+       p.minus ? `удержано ${fbFmt(p.minus)}` : '', p.plus ? `премия ${fbFmt(p.plus)}` : '',
+       p.nopay_days ? 'без выплаты' : ''].filter(Boolean).join(' · ');   // уехал «без выплаты» — ноль в строке не без причины
   const paid = p.left === 0 && p.paid;
   const cls = p.left < 0 ? ' class="py-negative"' : paid ? ' class="py-positive"' : '';
   const who = p.title || p.name;
@@ -31725,7 +31750,7 @@ function fbWorkPick(field){
 }
 function fbWorkPicked(ymd){
   const k = FB.workPick || {}, work = (fbWorkPerson() || {}).work || [], w = work[k.i];
-  if(k.field === 'arch') return pyrArchiveSend(ymd);                 // день отъезда — в архив уехавших
+  if(k.field === 'arch') return pyrArchiveSend(ymd, k.nopay, k.sw);        // день отъезда — в архив уехавших (с выплатой или без — ответ на вопрос)
   if(k.field === 'return') return pyrReturnSend(k.name, ymd);        // вернулся из архива — новый приезд
   if(k.field === 'back') return fbWorkSend({action: 'start', day: ymd});
   if(!w) return fbWorkSend({action: k.field === 'from' ? 'start' : 'end', day: ymd});
@@ -31777,28 +31802,117 @@ const PYR_ARCH_ROLE = {driver: 'водитель', operator: 'оператор',
 function pyrArchN(pay){ const n = (pay || {}).archived || 0; return n ? String(n) : ''; }
 function pyrArchSync(b){ const el = document.getElementById('pyArchN'); if(el) el.textContent = pyrArchN(fbCur(b)); }
 function pyrArchiveGo(){ accOpen('finarchive'); }
-function pyrArchiveAsk(name){
+// «В архив уехавших» на «Окладе» — сначала вопрос «с выплатой или без» (владелец, 8 дек 2026: «есть люди
+// которые уехали и выплачивать им ничего не надо так что пусть при нажатии в архив уехавших спрашивает с
+// выплатой или без его в архив кидать»), потом прежний календарь дня отъезда. Уехавшему («В архиве
+// уехавших») день отъезда прежний — ответ сразу меняет отметку; стоящая отметка — галочкой на кнопке.
+function pyrArchiveQ(name){
   const p = (fbCur(fbBook(FB.month)).people || []).find(x => x.name === name) || {name};
   const work = p.work || [], last = work[work.length - 1], today = _dayIsoFor(0);
-  FB.workPick = {field: 'arch', i: -1, has: false, day: last && last.to && last.to > today ? last.to : today,
-                 lbl: `${p.title || name} — день отъезда, в архив`};
+  const away = !!(last && last.to && last.to <= today), cur = last && last.to ? !!last.nopay : null;
+  pysTick('light');
+  const ok = pyqOpen({title: away ? 'В архиве уехавших' : 'В архив уехавших',
+    who: [p.title || name, last && last.to ? (away ? 'уехал ' : 'уезжает ') + fbWorkDay(last.to) : ''].filter(Boolean).join(' · '),
+    cur, onPick: nopay => {
+      if(!away) return pyrArchiveAsk(name, nopay, cur === true);
+      if(nopay === cur) return;                                  // уже так — в сеть не ходим
+      pysTick('light'); pyrArchiveSend(last.to, nopay, true);
+    }});
+  if(!ok) pyrArchiveAsk(name);                                   // окну негде встать — прежний путь, без отметки
+}
+function pyrArchiveAsk(name, nopay, sw){
+  const p = (fbCur(fbBook(FB.month)).people || []).find(x => x.name === name) || {name};
+  const work = p.work || [], last = work[work.length - 1], today = _dayIsoFor(0);
+  FB.workPick = {field: 'arch', i: -1, has: false, day: last && last.to && last.to > today ? last.to : today, nopay, sw,
+                 lbl: `${p.title || name} — день отъезда, в архив${nopay === true ? ' без выплаты' : ''}`};
   openDate('fbWork');
 }
-async function pyrArchiveSend(day){
+// nopay: true — «без выплаты», false — «с выплатой», не задано — отметка как была (сервер её не трогает).
+// sw — отметку меняют (уехавшему — любую, уезжающему — стоявшую «без выплаты»): во всплывающей и «с выплатой» словами.
+async function pyrArchiveSend(day, nopay, sw){
   const name = FB.person, who = ((fbWorkPerson() || {}).title) || name;
+  const body = {name, day, month: FB.month, as: _meName()};
+  if(typeof nopay === 'boolean') body.nopay = nopay;
   try{
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/archive',
-      {method: 'POST', body: {name, day, month: FB.month, as: _meName()}});
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/archive', {method: 'POST', body});
     if(res.book) fbApply(res.book);
     if(res.archive) PYR_ARCH = res.archive;
     TEN = null; _tenAt = 0;                                      // лист премий — заново, уже без него
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-    _toast(day > _dayIsoFor(0) ? `${who} — уезжает ${fbWorkDay(day)}` : `${who} — в архиве`);
+    _toast((day > _dayIsoFor(0) ? `${who} — уезжает ${fbWorkDay(day)}` : `${who} — в архиве`)
+           + (nopay === true ? ', без выплаты' : sw ? ', с выплатой' : ''));
     ACC_BACK = null; accOpen(FB.personFrom || 'finpay');
   }catch(e){
     const code = ((e || {}).payload || {}).error;
     _toast(code === 'unknown_person' ? 'Его нет в ведомости' : FB_WK_ERR[code] || 'Не удалось положить в архив');
   }
+}
+// ── Окно вопроса «С выплатой или без» ──
+// Одно на две страницы: слой (pq-*) встаёт внутри страницы — «Оклада» или оболочки зарплат («Архив
+// уехавших») — и кончается над таббаром; остальное на странице под ним неживое. Закрывают без записи
+// крестик, нажатие мимо, Escape и стрелка «назад» (accBack → pyqBack — ровно на шаг); свайп с края под
+// окном не идёт (navCan). Две кнопки одного размера, сплошные; cur — какая отметка стоит сейчас (галочка),
+// null — отметки ещё нет. Ответ — onPick(nopay), окно к этому времени закрыто.
+let PYQ = null;                                        // открытое окно: {layer, host, inert, pick, ro}
+function pyqHost(){
+  const mid = document.getElementById('accMid'); if(!mid) return null;
+  return mid.querySelector('#ambar-salary-mobile .salary-phone') || mid.querySelector('#ambar-payroll .py-app');
+}
+function pyqFit(){
+  if(!PYQ) return;
+  const nav = document.querySelector('.tabbar'), a = PYQ.host.getBoundingClientRect();
+  let over = 0;
+  if(nav && nav.isConnected && !nav.hidden){
+    const b = nav.getBoundingClientRect();
+    if(Math.min(a.right, b.right) > Math.max(a.left, b.left)) over = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  }
+  PYQ.layer.style.bottom = over + 'px';
+}
+function pyqOpen(o){
+  pyqClose();
+  const host = pyqHost(); if(!host) return false;
+  const layer = document.createElement('div'), mark = v => o.cur === v ? luc('check') : '';
+  layer.className = 'pq-layer';
+  layer.innerHTML = `<button type="button" class="pq-backdrop" data-pq-close aria-label="Закрыть без изменений"></button>
+<section class="pq-sheet" role="dialog" aria-modal="true" aria-label="${escS(o.title)}" tabindex="-1">
+  <div class="pq-handle" aria-hidden="true"></div>
+  <header class="pq-header"><h2>${escS(o.title)}</h2><button type="button" class="pq-close" data-pq-close aria-label="Закрыть без изменений">${luc('x')}</button></header>
+  <p class="pq-context">${escS(o.who || '')}</p>
+  <div class="pq-footer">
+    <button type="button" class="pq-btn" data-pq-pick="1" aria-pressed="${o.cur === true}">${mark(true)}<span>Без выплаты</span></button>
+    <button type="button" class="pq-btn is-gold" data-pq-pick="0" aria-pressed="${o.cur === false}">${mark(false)}<span>С выплатой</span></button>
+  </div>
+</section>`;
+  const inert = new Map();
+  for(const ch of host.children){ inert.set(ch, ch.inert); ch.inert = true; }
+  host.appendChild(layer);
+  PYQ = {layer, host, inert, pick: o.onPick, ro: null};
+  layer.addEventListener('click', pyqClick);
+  layer.addEventListener('keydown', e => { if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); pyqClose(); } });
+  if(window.ResizeObserver){ PYQ.ro = new ResizeObserver(pyqFit); PYQ.ro.observe(host); }
+  pyqFit();
+  try{ layer.querySelector('.pq-sheet').focus({preventScroll: true}); }catch(e){}
+  return true;
+}
+// Закрыть без записи; true — окно было открыто (стрелка «назад» на этом шаге остаётся на странице).
+function pyqClose(){
+  if(!PYQ) return false;
+  const q = PYQ; PYQ = null;
+  if(q.ro) q.ro.disconnect();
+  for(const [ch, was] of q.inert) ch.inert = was;
+  const live = q.layer.isConnected;
+  q.layer.remove();
+  return live;
+}
+function pyqBack(){ return pyqClose(); }
+function pyqClick(e){
+  const b = e.target.closest('button');
+  if(!b || !PYQ) return;
+  if(b.hasAttribute('data-pq-close')){ pysTick('light'); pyqClose(); return; }
+  if(!b.dataset.pqPick) return;
+  const f = PYQ.pick, nopay = b.dataset.pqPick === '1';
+  pyqClose();
+  if(f) f(nopay);
 }
 // Страница архива: прошлый список сразу, свежий — когда придёт (перерисовка
 // только если он другой, чтобы не сбивать прокрутку); без списка и без ответа
@@ -31826,12 +31940,44 @@ function pyrArchiveHtml(a){
 function pyrArchRow(p){
   const who = p.title || p.name;
   const sub = [PYR_ARCH_ROLE[p.role] || p.role_ru || '', p.role === 'driver' ? p.district_code || '' : '',
-               p.gone ? `уехал ${fbWorkDay(p.gone)}` : 'день отъезда не указан',
+               p.gone ? `уехал ${fbWorkDay(p.gone)}` : 'день отъезда не указан', p.nopay ? 'без выплаты' : '',
                p.back ? `выйдет ${fbWorkDay(p.back)}` : ''].filter(Boolean).join(' · ');
   return `<div class="py-person pyr-arch" data-n="${escS(p.name)}">
-    <span class="py-avatar">${escS(fbIni(who))}</span>
-    <span class="py-person-name"><strong>${escS(who)}</strong><small>${escS(sub)}</small></span>
+    <button type="button" class="pyr-arch-who" data-action="pay" data-n="${escS(p.name)}" onclick="pyrArchPayAsk(this.dataset.n)"><span class="py-avatar">${escS(fbIni(who))}</span>
+    <span class="py-person-name"><strong>${escS(who)}</strong><small>${escS(sub)}</small></span></button>
     <button type="button" class="py-secondary pyr-arch-back" data-action="return" data-n="${escS(p.name)}" onclick="pyrReturnAsk(this.dataset.n)">${luc('archive-restore')}Вернулся</button></div>`;
+}
+// Нажатие на человека в архиве — тот же вопрос: отметку «с выплатой / без» можно поменять и у того, кто
+// уже уехал (его строки в ведомости может и не быть). День отъезда прежний; та же отметка — в сеть не ходим.
+function pyrArchPayAsk(name){
+  const p = (PYR_ARCH || []).find(x => x.name === name); if(!p) return;
+  pysTick('light');
+  pyqOpen({title: 'В архиве уехавших', who: [p.title || name, p.gone ? `уехал ${fbWorkDay(p.gone)}` : ''].filter(Boolean).join(' · '),
+           cur: !!p.nopay, onPick: nopay => { if(nopay !== !!p.nopay){ pysTick('light'); pyrArchMark(name, nopay); } }});
+}
+async function pyrArchMark(name, nopay){
+  const p = (PYR_ARCH || []).find(x => x.name === name), who = (p && p.title) || name;
+  const row = document.querySelector(`.pyr-arch[data-n="${CSS.escape(name)}"]`);
+  if(row && row.getAttribute('aria-busy') === 'true') return;
+  if(row) row.setAttribute('aria-busy', 'true');
+  try{
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/archive',
+      {method: 'POST', body: {name, day: (p && p.gone) || _dayIsoFor(0), nopay, month: FB.month || fbMonthNow(), as: _meName()}});
+    if(res.book) fbApply(res.book);
+    if(res.archive) PYR_ARCH = res.archive;
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    _toast(`${who} — в архиве, ${nopay ? 'без выплаты' : 'с выплатой'}`);
+    if(ACC_VIEW === 'finarchive' && document.getElementById('ambar-payroll')){
+      const main = pyrBody(), top = main ? main.scrollTop : 0;
+      pyrPut(pyrArchiveHtml(PYR_ARCH));
+      if(main) main.scrollTop = top;                             // список на прежнем месте
+    }
+  }catch(e){
+    if(row) row.removeAttribute('aria-busy');
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('error'); }catch(x){}
+    const code = ((e || {}).payload || {}).error;
+    _toast(code === 'unknown_person' ? 'Его нет в ведомости' : FB_WK_ERR[code] || 'Не удалось сохранить');
+  }
 }
 function pyrReturnAsk(name){
   const p = (PYR_ARCH || []).find(x => x.name === name) || {};
@@ -31840,7 +31986,7 @@ function pyrReturnAsk(name){
 }
 async function pyrReturnSend(name, day){
   const p = (PYR_ARCH || []).find(x => x.name === name), who = (p && p.title) || name;
-  const row = document.querySelector(`.pyr-arch[data-n="${CSS.escape(name)}"]`), btn = row && row.querySelector('button');
+  const row = document.querySelector(`.pyr-arch[data-n="${CSS.escape(name)}"]`), btn = row && row.querySelector('.pyr-arch-back');
   if(row) row.setAttribute('aria-busy', 'true');
   if(btn) btn.disabled = true;
   try{
@@ -33223,10 +33369,11 @@ function pysPaint(b, p){
   const stays = q('[data-stays]');
   stays.hidden = work.length < 2;
   stays.innerHTML = work.length < 2 ? '' : pysStaysHtml(work, m, today);
-  // тонкая кнопка под «Историей»: «В архив уехавших» (день отъезда прежним календарём); уехавшему — «В архиве уехавших», вход в сам архив
-  const away = !!(last && last.to && last.to <= today), ar = q('[data-salary-route="archive"]');
+  // тонкая кнопка под «Историей»: «В архив уехавших» — вопрос «с выплатой или без» и день отъезда прежним календарём;
+  // уехавшему — «В архиве уехавших», тот же вопрос меняет отметку. Отметка «без выплаты» стоит — она в подписи.
+  const away = !!(last && last.to && last.to <= today), np = !!(last && last.to && last.nopay), ar = q('[data-salary-route="archive"]');
   ar.dataset.gone = away ? '1' : '';
-  ar.querySelector('span').textContent = away ? 'В архиве уехавших' : 'В архив уехавших';
+  ar.querySelector('span').textContent = away ? (np ? 'В архиве · без выплаты' : 'В архиве уехавших') : (np ? 'В архив · без выплаты' : 'В архив уехавших');
   pysFit(); pysAmountFit();
 }
 // ── Отдача на странице (владелец, 7 дек 2026: «делай haptic отдачу на странице где надо») ──
@@ -33244,7 +33391,7 @@ function pysTick(kind){
 function pysHapClick(e){
   const b = e.target && e.target.closest ? e.target.closest('button') : null;
   if(!b || b.disabled || b.closest('[data-existing-component]')) return;
-  if(b.matches('[data-salary-route],[data-back-open],[data-month-step]')) return;   // отзываются сами: переход, календарь, месяц
+  if(b.matches('[data-salary-route],[data-back-open],[data-month-step]') || b.closest('.pq-layer')) return;   // отзываются сами: переход, календарь, месяц, окно вопроса архива
   const sel = b.matches('[data-option-value],.sd-option');
   if(sel){ PYS.tickAt = performance.now(); if(b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-checked') === 'true') return; }
   pysTick(sel ? 'sel' : 'light');
@@ -33403,15 +33550,15 @@ async function pysSave(name, url, body){
   if(res && res.book) fbPaint();                       // карточка «Финансы» под разделом — по свежей книге
 }
 // Кнопки-маршруты пакета (data-salary-route): «История» и «Выдать аванс» — свои страницы сдвигом
-// экрана (pyrPersonSub), «В архив уехавших» — день отъезда прежним календарём (уехавшему — сам
-// архив); стрелки месяца — общий месяц финансовых экранов (pyrMonth); «Вернулся» — прежний
-// календарь нового приезда.
+// экрана (pyrPersonSub), «В архив уехавших» — вопрос «с выплатой или без» и день отъезда прежним
+// календарём (уехавшему — тот же вопрос меняет отметку); стрелки месяца — общий месяц финансовых
+// экранов (pyrMonth); «Вернулся» — прежний календарь нового приезда.
 function pysClick(e){
   const rt = e.target.closest('button[data-salary-route]');
   if(rt){
     if(rt.disabled) return;
     const to = rt.dataset.salaryRoute;
-    if(to === 'archive'){ if(rt.dataset.gone) pyrArchiveGo(); else pyrArchiveAsk(FB.person); }
+    if(to === 'archive') pyrArchiveQ(FB.person);       // вопрос «с выплатой или без», дальше календарь дня отъезда (pyrArchiveQ)
     else if(to === 'history') pyrPersonSub('hist');
     else if(to === 'advance') pyrPersonSub('advance');
     return;
@@ -35725,7 +35872,7 @@ function navCan(){
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
   return !!(ov && mid && ov.classList.contains('show') && navFlow() && ACC_BACK && !NAV.drag && navWhole(mid)
     && !document.documentElement.classList.contains('kb')
-    && !mid.querySelector('.sd-layer:not([hidden]),.sb-layer:not([hidden]),.salary-option-menu:not([hidden]),.av-layer:not([hidden])'));
+    && !mid.querySelector('.sd-layer:not([hidden]),.sb-layer:not([hidden]),.salary-option-menu:not([hidden]),.av-layer:not([hidden]),.pq-layer'));
 }
 function navTouchStart(e){
   if(NAV.touch || e.touches.length !== 1) return;
@@ -35853,7 +36000,7 @@ function accOpen(id){
   if(!NAV.inGo){ navEnd(); NAV.under.length = 0; }     // переход мимо navGo — слоёв сдвига и «страниц под текущей» больше нет
   { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
   pysUnmount();                                        // страница «Оклад» уходит вместе с серединой — снять её слушатели
-  pyrAddUnmount(); pyaUnmount();                       // то же — окно «Новый сотрудник» ведомости и страница «Аванс»
+  pyrAddUnmount(); pyaUnmount(); pyqClose();           // то же — окно «Новый сотрудник» ведомости, страница «Аванс» и вопрос архива
   _setRail('accRail', '');
   document.getElementById('accOv').classList.add('show');
   ACC_VIEW = id;
@@ -35917,6 +36064,8 @@ function accBack(){
   try{ SCAN.stop(); }catch(e){}
   // Открыта панель фильтра «РП−» — стрелка сначала закрывает её, не применяя (ровно на шаг)
   if(fbSelClose()) return;
+  // Открыт вопрос «с выплатой или без» («Оклад», «Архив уехавших») — стрелка закрывает его, ничего не записав
+  if(pyqBack()) return;
   // «Оклад»: открыта панель даты, окно премии или меню — стрелка сначала закрывает их, ничего не записав
   if(pysBack()) return;
   // Ведомость: открыто окно «Новый сотрудник»; «Аванс»: открыто окно способа, вопроса или «Чем платили?» — то же
@@ -35950,7 +36099,7 @@ function _accClose(keepCkl){
   FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = '';   // стрелки «назад» в список зарплат, в «Сейф» и на вкладку из РП− — только пока раздел открыт
   SFY.view = 'home'; SFY.pos = {home: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
   document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'rpo', 'pys', 'pya');
-  pysUnmount(); pyrAddUnmount(); pyaUnmount(); PYS.extra = false; FB.payPos = null; FB.payBack = false;   // «Оклад» снят; место в ведомости помним только пока раздел открыт
+  pysUnmount(); pyrAddUnmount(); pyaUnmount(); pyqClose(); PYS.extra = false; FB.payPos = null; FB.payBack = false;   // «Оклад» снят; место в ведомости помним только пока раздел открыт
   navEnd(); NAV.under.length = 0; NAV.from = null;      // слои сдвига экрана и «страницы под текущей» — тоже
   RPO.pos = {}; RPO.key = null; RPO.fail = null; FB.mvBack = null; FB.mvHist = false;   // «РП−» при следующем входе — с начала
   if(!keepCkl) CKL_RETURN = false;

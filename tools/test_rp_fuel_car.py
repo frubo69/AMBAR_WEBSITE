@@ -186,13 +186,13 @@ out.needs = [fbNeedsCar(BOOK, BOOK.budget.lines[0]), fbNeedsCar({...BOOK, cars: 
 const go = b => Object.fromEntries(fbRpSections(b).map(t => [t.t, t.go]));
 out.tiles = go(BOOK); out.tilesNoCars = go({...BOOK, cars: []});
 // страница машин
-fbCarPage('LF');
+fbFuelCars('LF');
 out.carPage = {mount: [MOUNT.page, MOUNT.key, MOUNT.dock], who: FB.who, lpage: FB.lpage, title: els.accTitle.textContent, sub: els.accSub.textContent};
 ACC_BACK(); out.carBack = LOG[LOG.length - 1];
-const html = fbCarHtml(BOOK, 'LF');
+const html = fbFuelCarsHtml(BOOK, 'LF');
 out.rows = [...html.matchAll(/<button type="button" class="rp-who-row" data-c="([^"]*)" onclick="([^"]*)"><span class="rp-who-name">([^<]*)<small>([^<]*)<\/small><\/span>(?:<span class="rp-who-sum">([^<]*)<small class="rp-unit">AED<\/small><\/span>)?/g)].map(m => m.slice(1, 6));
 out.head = (html.match(/<h3>([^<]*)<\/h3><span>([^<]*)<\/span>/) || []).slice(1, 3);
-out.empty = fbCarHtml({...BOOK, cars: []}, 'LF');
+out.empty = fbFuelCarsHtml({...BOOK, cars: []}, 'LF');
 // форма: без машины — на список; с машиной — форма; чужая машина — на список
 LOG.length = 0; fbLinePay('LF');
 out.noCar = {log: LOG.slice(), lpage: FB.lpage, who: FB.who};
@@ -255,7 +255,7 @@ const walAed = v => v, fmtUsdt = v => v;
     eq("«Бензин» узнаётся по названию", o["fuel"], [True, True, False, False])
     eq("машину спрашиваем у «Бензина», когда список есть", o["needs"], [True, False, False, False])
     eq("плитка «Бензин» ведёт на машины, остальные — как были",
-       (o["tiles"]["Бензин"], o["tiles"]["Билеты"], o["tiles"]["Что-то ещё"]), ("fbCarPage('LF')", "fbWhoPage('LT')", "fbLinePay('LO')"))
+       (o["tiles"]["Бензин"], o["tiles"]["Билеты"], o["tiles"]["Что-то ещё"]), ("fbFuelCars('LF')", "fbWhoPage('LT')", "fbLinePay('LO')"))
     eq("списка машин нет — плитка открывает форму сразу", o["tilesNoCars"]["Бензин"], "fbLinePay('LF')")
     eq("страница машин: своя страница оболочки, без дока, заголовок — статья и месяц",
        (o["carPage"]["mount"], o["carPage"]["who"], o["carPage"]["lpage"], o["carPage"]["title"], o["carPage"]["sub"]),

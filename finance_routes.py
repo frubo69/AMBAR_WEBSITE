@@ -465,14 +465,16 @@ def car_label(c: dict | None) -> str:
                                    " ".join(str(c.get("plate") or "").split())) if x)[:60]
 
 
-async def _fuel_cars() -> list:
-    """Машины для страницы «Бензин» в «РП−»: общий список, по модели и номеру, без
-    модели — в конце. Чья машина — тем же правилом, что экран «Кто на каком
-    районе» (owner_routes._car_view / _fleet_view): у уехавшего и у того, кого в
-    составе нет, машина свободна. Читаем db.cars_all, а не cars_fleet: тот при
-    пустом списке переносит машины из записей водителей, а чтению книги писать в
-    базу незачем. Не прочитали — пусто: без списка плитка открывает форму сразу,
-    как раньше, и книга из-за машин не падает."""
+async def _book_cars() -> list:
+    """Машины для «РП−»: страница «Бензин» и машины рентов в «Аренде машин».
+    Общий список, по модели и номеру, без модели — в конце. Чья машина — тем же
+    правилом, что экран «Кто на каком районе» (owner_routes._car_view /
+    _fleet_view): у уехавшего и у того, кого в составе нет, машина свободна. rent
+    — за каким рентом машина (название статьи, db.car_set_rent). Читаем
+    db.cars_all, а не cars_fleet: тот при пустом списке переносит машины из
+    записей водителей, а чтению книги писать в базу незачем. Не прочитали —
+    пусто: без списка плитка «Бензин» открывает форму сразу, как раньше, и книга
+    из-за машин не падает."""
     try:
         import config_staff as _staff
         names = {str(r.get("name") or "") for r in _staff.roster_rows()} - set(_staff.AWAY)
@@ -486,7 +488,7 @@ async def _fuel_cars() -> list:
         d = str(c.get("driver") or "")
         row = {"id": str(c.get("_id") or ""), "t": car_label(c),
                "color": " ".join(str(c.get("color") or "").split()),
-               "driver": d if d in names else ""}
+               "driver": d if d in names else "", "rent": str(c.get("rent") or "")}
         if row["id"] and row["t"]:
             out.append((not model, model.lower(), db.car_plate_key(c.get("plate")), row))
     out.sort(key=lambda x: x[:3])
@@ -1452,8 +1454,8 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
     if not light:
         book["pay"] = await _payroll(month, days, today, entries, work, fx["usd"])
         book["pay"].update(fx)
-        # машины — странице «Бензин» в «РП−»: заправку пишут на машину
-        book["cars"] = await _fuel_cars()
+        # машины — «РП−»: заправку пишут на машину, у рента — его машины
+        book["cars"] = await _book_cars()
     return book
 
 
@@ -2295,6 +2297,7 @@ async def handle_budget_set(request):
     except Exception:                             # noqa: BLE001
         return _json({"error": "bad_request"}, 400)
     who = _who(body)
+    old = None
     if lid:
         old = await db.fin_budget_line_get(lid)
         if not old or old.get("month") != month:
@@ -2332,6 +2335,17 @@ async def handle_budget_set(request):
     await db.fin_budget_set(doc)
     await _touch(month)
     log.info(f"[fin] бюджет {month}: {name} {plan} · {who or '—'}")
+    # Рент переименовали — его машины (db.car_set_rent) переезжают на новое
+    # название. Только в нынешнем месяце: правка прошлого месяца — это правка
+    # истории, машины сегодня от неё не меняют рент.
+    was = str((old or {}).get("name") or "")
+    if old and group == "car" and _line_group(old) == "car" and was and was != name and month == _biz_day()[:7]:
+        try:
+            n = await db.cars_rent_rename(was, name)
+            if n:
+                log.info(f"[fin] рент «{was}» → «{name}»: машин {n}")
+        except Exception as e:                    # noqa: BLE001
+            log.warning(f"[fin] машины рента не переименованы: {e}")
     return _json({"ok": True, "id": lid, "book": await build(month)})
 
 
@@ -2352,14 +2366,61 @@ async def handle_budget_del(request):
     return _json({"ok": True, "book": await build(str(old.get("month")))})
 
 
+@require_owner
+async def handle_car_rent(request):
+    """POST {month, car, rent, as} — машину закрепить за рентом или снять с него
+    (rent пустой). Владелец, 9 дек 2026: «в рп- надо учитывать какие тачки в
+    каких рент карах мы арендуем, там где оплата рент кар / нужно закреплять
+    какие то машины из тех что у нас в компании за этими рент карами».
+
+    Рент — статья «Аренды машин» (группа car) того месяца, который открыт на
+    странице, по названию; машина — из общего списка (тот же, что в «Команде» и
+    в «Бензине»). Машина за другим рентом переезжает сюда: у машины один рент.
+    Деньги это не трогает — ни план, ни факт."""
+    try:
+        body = await request.json()
+        month = _month_arg(body.get("month") or _biz_day()[:7])
+        cid = str(body.get("car") or "").strip()[:40]
+        rent = str(body.get("rent") or "").strip()[:40]
+    except Exception:                             # noqa: BLE001
+        return _json({"error": "bad_request"}, 400)
+    if rent and rent not in {str(ln.get("name") or "") for ln in await db.fin_budget_get(month)
+                             if _line_group(ln) == "car"}:
+        return _json({"error": "no_rent"}, 400)
+    car = next((c for c in await db.cars_all() if str(c.get("_id") or "") == cid), None) if cid else None
+    if not car or not car_label(car):
+        return _json({"error": "no_car"}, 404)
+    who = _who(body)
+    was = str(car.get("rent") or "")
+    if was != rent:
+        await db.car_set_rent(cid, rent, who)
+        log.info(f"[fin] машина {car_label(car)}: рент «{was or '—'}» → «{rent or '—'}» · {who or '—'}")
+    return _json({"ok": True, "book": await build(month)})
+
+
 def _rows_from_prev(prev: list) -> list:
     """Статьи прошлого месяца — как статьи нового: те же названия, суммы, сроки
-    и расписания. Старые строки «Зарплаты» не берём — фонд считается из людей."""
+    и расписания. Старые строки «Зарплаты» не берём — фонд считается из людей.
+
+    Расписание — целиком, с днями платежа (span): до 9 дек 2026 они при переносе
+    терялись, и у рента, которому платят «с 15 по 20», с октября оставалось
+    одно 15-е."""
     return [dict(name=ln.get("name"), plan=ln.get("plan") or 0, due=ln.get("due") or 0,
                  note=ln.get("note") or "", kind="pool" if _is_pool(ln) else "office" if ln.get("kind") == "office" else "",
                  group=_line_group(ln), cur="USD" if ln.get("cur") == "USD" else "AED",
-                 period=int(ln.get("period") or 1), next=str(ln.get("next") or "")) for ln in prev
+                 period=int(ln.get("period") or 1), next=str(ln.get("next") or ""),
+                 span=_span_of(ln)) for ln in prev
             if (ln.get("kind") or "") != "salary"]
+
+
+def _span_of(ln: dict) -> int:
+    """Дни платежа статьи: только у статьи с датой и не больше MAX_SPAN."""
+    if _is_pool(ln) or not str(ln.get("next") or ""):
+        return 0
+    try:
+        return max(0, min(MAX_SPAN, int(ln.get("span") or 0)))
+    except (TypeError, ValueError):
+        return 0
 
 
 _BUD_LOCK = asyncio.Lock()
@@ -3370,6 +3431,7 @@ def setup(app):
         ("/api/owner/finance/book/budget", handle_budget_set, "POST"),
         ("/api/owner/finance/book/budget", handle_budget_del, "DELETE"),
         ("/api/owner/finance/book/budget/fill", handle_budget_fill, "POST"),
+        ("/api/owner/finance/book/car/rent", handle_car_rent, "POST"),
         ("/api/owner/finance/book/pay/person", handle_pay_person, "POST"),
         ("/api/owner/finance/book/pay/month", handle_pay_month_set, "POST"),
         ("/api/owner/finance/book/pay/order", handle_pay_order, "POST"),

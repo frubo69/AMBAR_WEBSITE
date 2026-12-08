@@ -2384,6 +2384,28 @@ async def car_set_driver(cid: str, driver: str, by: int = 0, expect: str | None 
     return r.matched_count > 0
 
 
+async def car_set_rent(cid: str, rent: str, by: str = "") -> bool:
+    """Машина — за рентом, у которого мы её арендуем ("" — ни за каким).
+    Владелец, 9 дек 2026: «в рп- надо учитывать какие тачки в каких рент карах мы
+    арендуем … нужно закреплять какие то машины из тех что у нас в компании за
+    этими рент карами». Рент — название статьи «Аренды машин»: статьи бюджета
+    каждый месяц заводятся заново, со своими id, а название переходит из месяца в
+    месяц. Поле у машины, а не у статьи, — у одной машины один рент."""
+    db = _db_or_none()
+    if db is None: return False
+    r = await db.cars.update_one({"_id": cid}, {"$set": {"rent": rent or "", "rent_at": datetime.now(timezone.utc),
+                                                         "rent_by": str(by or "")[:40]}})
+    return r.matched_count > 0
+
+
+async def cars_rent_rename(old: str, new: str) -> int:
+    """Рент переименовали в бюджете — его машины переезжают на новое название."""
+    db = _db_or_none()
+    if db is None or not old or old == new: return 0
+    r = await db.cars.update_many({"rent": old}, {"$set": {"rent": new}})
+    return r.modified_count
+
+
 async def cars_import_from_drivers() -> int:
     """Машины из записей водителей — в общий список. Ключ записи — номер, так
     что повторный перенос (два запроса разом) ничего не удвоит; из записи

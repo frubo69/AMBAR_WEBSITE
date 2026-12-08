@@ -4958,6 +4958,15 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-deposit-line strong{font-weight:400;color:var(--rp-text);margin-left:7px}
 #ambar-rp-design .rp-deposit-line .rp-action{min-height:44px;padding:8px 12px;font-size:11px;flex:none}
 #ambar-rp-design .rp-payment .rp-receipt{margin-top:12px;width:100%}
+/* «Аренда машин»: машины рента под платежом — строкой, как депозит: подпись и сколько, ниже каждая «Модель · номер».
+   На странице выбора у машины коробка-галочка, как в фильтре статей (.rp-sheet-box): за этим рентом — золотая */
+#ambar-rp-design .rp-rent-cars{align-items:flex-start}
+#ambar-rp-design .rp-rent-cars-copy{display:flex;flex-direction:column;gap:5px;min-width:0;padding-top:2px}
+#ambar-rp-design .rp-rent-cars-copy>b{font-size:13px;line-height:1.35;font-weight:500;color:var(--rp-text);overflow-wrap:anywhere}
+#ambar-rp-design .rp-rent-box{width:19px;height:19px;flex:none;display:grid;place-items:center;border:1px solid #55495e;border-radius:6px;background:var(--rp-field);color:#251c0c}
+#ambar-rp-design .rp-rent-box svg{width:12px;height:12px;stroke-width:2.6;visibility:hidden}
+#ambar-rp-design .rp-who-row[aria-pressed=true] .rp-rent-box{background:var(--rp-gold);border-color:var(--rp-gold)}
+#ambar-rp-design .rp-who-row[aria-pressed=true] .rp-rent-box svg{visibility:visible}
 /* «Кому» (билеты, визы) — люди по ролям, как на «Зарплатах»: строка человека целиком кнопка; справа — уже
    потраченное на него за месяц (золотом) и шеврон */
 #ambar-rp-design .rp-who-row{width:100%;min-height:56px;padding:14px 16px;display:flex;align-items:center;gap:12px}
@@ -30326,7 +30335,7 @@ function fbRpSections(b){
   if(has('sim')) out.push({t: 'Sim', i: 'card-sim', go: "fbSecPage('sim')"});
   // «Что-то ещё» — последней, после «Рекламы» (владелец, 5 окт 2026).
   const свои = lines.filter(l => !l.group), плитка = l =>
-    out.push({t: escS(l.name), i: rpoIco(l.name), go: fbNeedsWho(l) ? `fbWhoPage('${l.id}')` : fbNeedsCar(b, l) ? `fbCarPage('${l.id}')` : `fbLinePay('${l.id}')`});
+    out.push({t: escS(l.name), i: rpoIco(l.name), go: fbNeedsWho(l) ? `fbWhoPage('${l.id}')` : fbNeedsCar(b, l) ? `fbFuelCars('${l.id}')` : `fbLinePay('${l.id}')`});
   свои.filter(l => !fbIsOther(l)).forEach(плитка);
   if(has('ads')) out.push({t: 'Реклама', i: 'megaphone', go: "fbRentPay('ads')"});
   свои.filter(l => fbIsOther(l)).forEach(плитка);
@@ -30872,7 +30881,61 @@ function fbPayRow(b, l){
                 : `<button type="button" class="rp-action" data-l="${l.id}" onclick="fbPayOpen(this.dataset.l)">Оплатил</button>`;
   return `<div class="rp-payment"><div class="rp-payment-top"><div><div class="rp-payment-name">${name}</div>
       <div class="rp-payment-meta">${meta.join('<br>')}${meta.length && status ? '<br>' : ''}${status}</div></div>
-      <div class="rp-payment-right">${rpoMoney(sum, e ? 'ok' : '')}${btn}</div></div>${рчек ? fbRentRcp(l, снимок) : ''}${fbBldDepRow(b, l)}</div>`;
+      <div class="rp-payment-right">${rpoMoney(sum, e ? 'ok' : '')}${btn}</div></div>${рчек ? fbRentRcp(l, снимок) : ''}${fbRentCarsLine(b, l)}${fbBldDepRow(b, l)}</div>`;
+}
+
+// ── машины рента ───────────────────────────────────────────────────────────
+// Владелец, 9 дек 2026: «в рп- надо учитывать какие тачки в каких рент карах мы арендуем, там где оплата
+// рент кар / нужно закреплять какие то машины из тех что у нас в компании за этими рент карами». У рента на
+// странице оплаты — его машины строкой под платежом, как депозит: «Машины» и сколько, ниже каждая «Модель ·
+// номер»; кнопка — на список всех машин (b.cars, тот же, что в «Команде» и «Бензине»). Там машина — строка с
+// галочкой: нажал — за этим рентом, ещё раз — снята; машина другого рента показывает его название, и перенос
+// сюда переспрашивает. Рент у машины один и держится по названию статьи (db.car_set_rent): статьи бюджета
+// каждый месяц заводятся заново, название переходит. Рент, которого в месяце нет, — всё равно что никакого.
+function fbRentNames(b){ return new Set((((b && b.budget) || {}).lines || []).filter(x => x.group === 'car').map(x => x.name)); }
+function fbRentCarsOf(b, l){ return ((b && b.cars) || []).filter(c => !!c.rent && c.rent === l.name); }
+function fbRentCarsLine(b, l){
+  if(!l || l.group !== 'car') return '';
+  const cars = fbRentCarsOf(b, l);
+  return `<div class="rp-deposit-line rp-rent-cars"><div class="rp-rent-cars-copy"><span>Машины<strong>${cars.length || 'нет'}</strong></span>${
+    cars.map(c => `<b>${escS(c.t)}</b>`).join('')}</div>
+    <button type="button" class="rp-action rp-secondary" data-l="${escS(l.id)}" onclick="fbRentCars(this.dataset.l)">${cars.length ? 'Изменить' : 'Выбрать'}</button></div>`;
+}
+function fbRentCars(id){
+  const b = fbBook(FB.month); if(!b) return;
+  const l = ((b.budget || {}).lines || []).find(x => x.id === id && x.group === 'car'); if(!l) return;
+  const grp = FB.rentGrp || 'car', sec = FB.sec;     // пришли с оплаты рентов (может быть, из группы) — туда и вернёмся
+  FB.who = {id, rent: true}; FB.lpage = null; FB.lcar = null; FB.rentGrp = null; FB.salPage = false; FB.sec = null; FB.rpPage = false; FB.hist = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
+  fbActSet('');
+  _setText('accTitle', l.name); _setText('accSub', 'Машины');
+  rpoMount('people', 'rent:' + id, fbRentCarsHtml(b, id), '');
+  ACC_BACK = () => { FB.sec = sec; fbRentPay(grp); };
+  try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
+}
+function fbRentCarsHtml(b, id){
+  const l = (((b && b.budget) || {}).lines || []).find(x => x.id === id) || {}, rents = fbRentNames(b), cars = (b && b.cars) || [];
+  const row = c => { const on = !!c.rent && c.rent === l.name, other = !on && rents.has(c.rent) ? c.rent : '';
+    const sub = [c.color, c.driver, other].filter(Boolean).join(' · ');
+    return `<button type="button" class="rp-who-row" data-c="${escS(c.id)}" aria-pressed="${on}" onclick="fbRentCarPick('${id}', this)"><span class="rp-who-name">${escS(c.t)}${
+      sub ? `<small>${escS(sub)}</small>` : ''}</span><span class="rp-rent-box" aria-hidden="true">${luc('check')}</span></button>`; };
+  return cars.length ? `<section class="rp-panel" aria-label="Машины"><div class="rp-section-head"><h3>Машины</h3><span>${cars.length}</span></div>${cars.map(row).join('')}</section>`
+                     : '<section class="rp-panel rp-empty" role="status">Машин нет</section>';
+}
+async function fbRentCarPick(id, btn){
+  const b = fbBook(FB.month); if(!b || !btn || FB.rentBusy) return;
+  const l = ((b.budget || {}).lines || []).find(x => x.id === id), c = (b.cars || []).find(x => x.id === btn.dataset.c);
+  if(!l || !c) return;
+  const on = !!c.rent && c.rent === l.name, other = !on && fbRentNames(b).has(c.rent) ? c.rent : '';
+  if(other && !await askDialog('Перенести машину?', `${c.t} сейчас за ${other}`, 'Перенести', 'Вернуться назад')) return;
+  FB.rentBusy = true;
+  btn.setAttribute('aria-pressed', on ? 'false' : 'true');      // галочка — сразу, не дожидаясь ответа
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+  try{
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/car/rent',
+      {method: 'POST', body: {month: b.month, car: c.id, rent: on ? '' : l.name, as: _meName()}});
+    if(res.book){ fbApply(res.book); fbPaint(); }
+  }catch(e){ _toast('Не удалось записать'); }
+  finally{ FB.rentBusy = false; fbPagePaint(); }   // не записалось — галочка возвращается как была
 }
 
 // ── чек к оплате рента ─────────────────────────────────────────────────────
@@ -30971,7 +31034,7 @@ function fbLinePay(id, who, car){
   const l = ((b.budget || {}).lines || []).find(x => x.id === id); if(!l) return;
   // заправка — на машину: без выбранной машины формы нет, каким бы путём сюда ни пришли — сначала список
   const auto = fbNeedsCar(b, l) ? (b.cars || []).find(c => c.id === car) : null;
-  if(fbNeedsCar(b, l) && !auto){ fbCarPage(id); return; }
+  if(fbNeedsCar(b, l) && !auto){ fbFuelCars(id); return; }
   const sec = FB.sec;               // пришли со страницы группы — стрелка туда же, не в РП−
   FB.shot = null; FB.line = id; FB.lineSet = true; FB.lpage = id; FB.rentGrp = null; FB.salPage = false;
   FB.who = null; FB.sec = null; FB.rpPage = false; FB.hist = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
@@ -30984,7 +31047,7 @@ function fbLinePay(id, who, car){
   _setText('accTitle', l.name);
   _setText('accSub', FB.lwho ? 'кому: ' + FB.lwho : FB.lcar ? FB.lcar.t : fbMonthT(b.month));
   rpoMount('article', 'line:' + id + ':' + (FB.lwho || '') + (FB.lcar ? FB.lcar.id : ''), fbLinePayHtml(b, l), fbLineDock(b, l));
-  ACC_BACK = fbNeedsWho(l) ? () => fbWhoPage(id) : FB.lcar ? () => fbCarPage(id) : sec ? () => fbSecPage(sec) : fbRpOutPage;
+  ACC_BACK = fbNeedsWho(l) ? () => fbWhoPage(id) : FB.lcar ? () => fbFuelCars(id) : sec ? () => fbSecPage(sec) : fbRpOutPage;
   FB.lback = ACC_BACK;              // «История» со страницы статьи вернёт его на место
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
@@ -31018,7 +31081,8 @@ function fbWhoPage(id){
 function fbWhoPaint(){
   if(!FB.who) return;
   const b = fbBook(FB.month); if(!b) return;
-  if(FB.who.car){ rpoPaint(fbCarHtml(b, FB.who.id), ''); return; }
+  if(FB.who.car){ rpoPaint(fbFuelCarsHtml(b, FB.who.id), ''); return; }
+  if(FB.who.rent){ _setText('accSub', 'Машины'); rpoPaint(fbRentCarsHtml(b, FB.who.id), ''); return; }   // fbPagePaint ставит месяц
   rpoPaint(fbWhoHtml(b, FB.who.id), fbWhoDock(FB.who.id));
 }
 // «Другой человек» — в доке: кого в ведомости месяца нет, вписывают руками
@@ -31050,19 +31114,22 @@ function fbWhoHtml(b, id){
 // сервер кладёт рядом её подпись на день записи. Машин в списке нет — выбирать не из чего, плитка
 // открывает форму сразу, как раньше. Состояние страницы — то же FB.who, что у «Кому», с меткой car:
 // его уже сбрасывают все страницы «РП−».
+// Имя у страницы своё, fbFuelCars: 8 дек 2026 она называлась fbCarPage, как страница рентов в «Бюджете»
+// (fbCarPage(b) выше), и, объявленная позже, заняла её место — «Бюджет» → «Расходы на автомобили» →
+// «Аренда» сутки показывала одно слово «undefined». Повтор ловит tools/test_html_fn_dups.py.
 function fbIsFuel(l){ return !!l && String(l.name || '').trim().toLowerCase() === 'бензин'; }
 function fbNeedsCar(b, l){ return fbIsFuel(l) && !!((b && b.cars) || []).length; }
-function fbCarPage(id){
+function fbFuelCars(id){
   const b = fbBook(FB.month); if(!b) return;
   const l = ((b.budget || {}).lines || []).find(x => x.id === id); if(!l) return;
   FB.who = {id, car: true}; FB.lpage = null; FB.lcar = null; FB.rentGrp = null; FB.salPage = false; FB.sec = null; FB.rpPage = false; FB.hist = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
   fbActSet('');
   _setText('accTitle', l.name); _setText('accSub', fbMonthT(b.month));
-  rpoMount('people', 'car:' + id, fbCarHtml(b, id), '');
+  rpoMount('people', 'car:' + id, fbFuelCarsHtml(b, id), '');
   ACC_BACK = fbRpOutPage;
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
-function fbCarHtml(b, id){
+function fbFuelCarsHtml(b, id){
   const cars = (b && b.cars) || [], spent = {};
   ((b && b.days) || []).forEach(d => (d.expenses || []).forEach(e => { if(e.line === id && e.car) spent[e.car] = (spent[e.car] || 0) + (e.amount || 0); }));
   const row = c => { const v = spent[c.id] || 0;

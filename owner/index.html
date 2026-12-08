@@ -4967,6 +4967,9 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-who-sum{flex:none;color:var(--rp-gold);font-family:'Space Grotesk',Manrope,sans-serif;font-variant-numeric:tabular-nums;font-size:18px;line-height:1.25;letter-spacing:-.4px;white-space:nowrap}
 #ambar-rp-design .rp-who-sum .rp-unit{font-size:10px;margin-left:4px}
 #ambar-rp-design .rp-who-row>svg{width:17px;height:17px;color:var(--rp-muted)}
+/* «Бензин» → машины: под названием машины — цвет и у кого она; в форме расхода выбранная машина — словом, не полем */
+#ambar-rp-design .rp-who-name>small{display:block;margin-top:3px;font-size:12px;line-height:1.35;font-weight:400;color:var(--rp-muted)}
+#ambar-rp-design .rp-car-set{font-size:16px;line-height:1.35;font-weight:600;color:var(--rp-text);overflow-wrap:anywhere}
 #ambar-rp-design .rp-form{padding:18px 16px;display:flex;flex-direction:column;gap:18px}
 #ambar-rp-design .rp-form h3{font-size:14px;font-weight:600}
 #ambar-rp-design .rp-label{font-size:12px;color:var(--rp-muted);display:flex;flex-direction:column;gap:7px;min-width:0}
@@ -26963,6 +26966,8 @@ async function fbEntryAdd(book, day){
     const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
       {method: 'POST', body: {day, book, amount, comment, who, line: book === 'rp' ? FB.line : '', as: _meName(),
                               ...(route_from || route_to ? {route_from, route_to} : {}),
+                              // заправка — на машину, выбранную на странице машин (только у своей статьи)
+                              ...(book === 'rp' && FB.lcar && FB.lcar.line === FB.line && FB.lpage === FB.line ? {car: FB.lcar.id} : {}),
                               ...(book === 'in' && FB.inSrc ? {src: FB.inSrc} : {}),
                               ...(book === 'rp' && FB.dep ? {deposit: true} : {}),
                               ...(depUse > 0 ? {dep_use: depUse} : {}),
@@ -26984,11 +26989,15 @@ async function fbEntryAdd(book, day){
     const err = (e && (e.payload || {}).error) || '';
     _toast(fbCrErr(e) || (e && /no_photo/.test(String(e)) ? 'Нужен чек/документ'
     : err === 'no_comment' ? 'Впишите, за что'
+    : err === 'car_required' ? 'Этой машины уже нет в списке'
     : err === 'too_much' ? `Больше, чем лежит · ${fbFmt((e.payload || {}).have || 0)} AED`
     : err === 'before_paid' ? 'Раньше дня внесения' : err === 'no_deposit' ? 'Депозит не найден'
     : err === 'no_balance' ? `У контрагента лежит меньше · ${fbFmt((e.payload || {}).have || 0)} AED`
     : err === 'bad_dep_use' ? 'Списать из депозита можно только расход по статье'
-    : 'Не удалось записать')); }
+    : 'Не удалось записать'));
+    // машину убрали из списка, пока форма была открыта, — подтянуть книгу: на шаг назад список машин уже настоящий
+    if(err === 'car_required') try{ await fbLoad(FB.month, true); }catch(e2){}
+  }
   finally{ if(book === 'rp') rpoBusy(false); }
 }
 async function fbEntryDel(id){
@@ -28590,9 +28599,9 @@ function fbHistOpen(line, from){
   // РП−, минуя страницу группы.
   // Со страницы «РП−» (кнопка «История» в доке) — обратно на неё; с плитки на вкладке
   // — на вкладку (владелец, 30 ноя 2026: один шаг вперёд — один назад).
-  const lb = FB.lback, lw = FB.lwho;
+  const lb = FB.lback, lw = FB.lwho, lc = FB.lcar;
   ACC_BACK = back && back.kind === 'line'
-    ? () => { fbLinePay(back.id, lw || undefined); if(lb) ACC_BACK = FB.lback = lb; }
+    ? () => { fbLinePay(back.id, lw || undefined, lc ? lc.id : undefined); if(lb && FB.lpage === back.id) ACC_BACK = FB.lback = lb; }
     : back && back.kind === 'rpout' ? fbRpOutPage
     : accFinRP;
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
@@ -28683,7 +28692,7 @@ function fbHistHtml(b){
 // «Убрать»; сумма справа
 function fbHistRow(e){
   const t = e.kind_t ? (e.who ? `${e.kind_t} · ${escS(e.who)}` : e.kind_t) : (e.line_name ? escS(e.line_name) : escS(e.comment || 'Расход'));
-  const sub = [!e.kind && e.who ? 'кому ' + escS(e.who) : '',
+  const sub = [!e.kind && e.who ? 'кому ' + escS(e.who) : '', e.car_t ? escS(e.car_t) : '',
                e.pay === 'hands' ? 'из выручки на руках' + (e.hands_day ? ' за ' + escS(fbDayT(e.hands_day)) : '') : '',
                e.route_from || e.route_to ? `${escS(e.route_from || '?')} → ${escS(e.route_to || '?')}` : '',
                e.line_name && e.comment ? escS(e.comment) : '', e.kind_t && e.comment ? escS(e.comment) : '',
@@ -30313,7 +30322,7 @@ function fbRpSections(b){
   if(has('sim')) out.push({t: 'Sim', i: 'card-sim', go: "fbSecPage('sim')"});
   // «Что-то ещё» — последней, после «Рекламы» (владелец, 5 окт 2026).
   const свои = lines.filter(l => !l.group), плитка = l =>
-    out.push({t: escS(l.name), i: rpoIco(l.name), go: fbNeedsWho(l) ? `fbWhoPage('${l.id}')` : `fbLinePay('${l.id}')`});
+    out.push({t: escS(l.name), i: rpoIco(l.name), go: fbNeedsWho(l) ? `fbWhoPage('${l.id}')` : fbNeedsCar(b, l) ? `fbCarPage('${l.id}')` : `fbLinePay('${l.id}')`});
   свои.filter(l => !fbIsOther(l)).forEach(плитка);
   if(has('ads')) out.push({t: 'Реклама', i: 'megaphone', go: "fbRentPay('ads')"});
   свои.filter(l => fbIsOther(l)).forEach(плитка);
@@ -30953,20 +30962,25 @@ async function fbPayUndo(eid){
 // Статья без срока платежа (гараж, парковка, страховка) — своя страница:
 // план и факт сверху, форма расхода, депозиты статьи; в доке — «Записать» и
 // «История» статьи со счётом и суммой (пакет).
-function fbLinePay(id, who){
+function fbLinePay(id, who, car){
   const b = fbBook(FB.month); if(!b) return;
   const l = ((b.budget || {}).lines || []).find(x => x.id === id); if(!l) return;
+  // заправка — на машину: без выбранной машины формы нет, каким бы путём сюда ни пришли — сначала список
+  const auto = fbNeedsCar(b, l) ? (b.cars || []).find(c => c.id === car) : null;
+  if(fbNeedsCar(b, l) && !auto){ fbCarPage(id); return; }
   const sec = FB.sec;               // пришли со страницы группы — стрелка туда же, не в РП−
   FB.shot = null; FB.line = id; FB.lineSet = true; FB.lpage = id; FB.rentGrp = null; FB.salPage = false;
   FB.who = null; FB.sec = null; FB.rpPage = false; FB.hist = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
   FB.depRet = null; FB.dep = false; FB.depUse = false;   // новая страница — чистая форма
   // билеты и визы — на человека: имя пришло со страницы «кому», его и пишем
   FB.lwho = fbNeedsWho(l) ? (who || '') : null;
+  // бензин — на машину: она пришла со страницы машин; в запись уйдёт её id, на экране — подпись
+  FB.lcar = auto ? {line: id, id: auto.id, t: auto.t} : null;
   fbActSet('');
   _setText('accTitle', l.name);
-  _setText('accSub', FB.lwho ? 'кому: ' + FB.lwho : fbMonthT(b.month));
-  rpoMount('article', 'line:' + id + ':' + (FB.lwho || ''), fbLinePayHtml(b, l), fbLineDock(b, l));
-  ACC_BACK = fbNeedsWho(l) ? () => fbWhoPage(id) : sec ? () => fbSecPage(sec) : fbRpOutPage;
+  _setText('accSub', FB.lwho ? 'кому: ' + FB.lwho : FB.lcar ? FB.lcar.t : fbMonthT(b.month));
+  rpoMount('article', 'line:' + id + ':' + (FB.lwho || '') + (FB.lcar ? FB.lcar.id : ''), fbLinePayHtml(b, l), fbLineDock(b, l));
+  ACC_BACK = fbNeedsWho(l) ? () => fbWhoPage(id) : FB.lcar ? () => fbCarPage(id) : sec ? () => fbSecPage(sec) : fbRpOutPage;
   FB.lback = ACC_BACK;              // «История» со страницы статьи вернёт его на место
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
@@ -31000,6 +31014,7 @@ function fbWhoPage(id){
 function fbWhoPaint(){
   if(!FB.who) return;
   const b = fbBook(FB.month); if(!b) return;
+  if(FB.who.car){ rpoPaint(fbCarHtml(b, FB.who.id), ''); return; }
   rpoPaint(fbWhoHtml(b, FB.who.id), fbWhoDock(FB.who.id));
 }
 // «Другой человек» — в доке: кого в ведомости месяца нет, вписывают руками
@@ -31021,6 +31036,36 @@ function fbWhoHtml(b, id){
   const out = (pay.roles || []).map(r => { const rows = people.filter(p => p.role === r.id);
     return rows.length ? `<section class="rp-panel" aria-label="${escS(r.t)}"><div class="rp-section-head"><h3>${escS(r.t)}</h3><span>${rows.length}</span></div>${rows.map(row).join('')}</section>` : ''; }).join('');
   return out || '<section class="rp-panel rp-empty" role="status">Никого нет</section>';
+}
+// ── Бензин: сначала — машина ─────────────────────────────────────────────
+// Заправку пишут на машину (владелец, 8 дек 2026: «сделай так чтобы при заправке сначала нужно было
+// выбрать автомобиль который заправляешь», и следом: «я говорил про рп- в star»). Плитка «Бензин»
+// открывает не форму, а машины общего списка (b.cars — те же, что в «Команде»): строка — кнопка, нажал —
+// форма расхода на эту машину. Вид тот же, что у «Кому» билетов: под названием — цвет и у кого машина
+// (или «свободна»), справа — сколько на неё уже заправили за месяц, золотом. В запись уходит id машины,
+// сервер кладёт рядом её подпись на день записи. Машин в списке нет — выбирать не из чего, плитка
+// открывает форму сразу, как раньше. Состояние страницы — то же FB.who, что у «Кому», с меткой car:
+// его уже сбрасывают все страницы «РП−».
+function fbIsFuel(l){ return !!l && String(l.name || '').trim().toLowerCase() === 'бензин'; }
+function fbNeedsCar(b, l){ return fbIsFuel(l) && !!((b && b.cars) || []).length; }
+function fbCarPage(id){
+  const b = fbBook(FB.month); if(!b) return;
+  const l = ((b.budget || {}).lines || []).find(x => x.id === id); if(!l) return;
+  FB.who = {id, car: true}; FB.lpage = null; FB.lcar = null; FB.rentGrp = null; FB.salPage = false; FB.sec = null; FB.rpPage = false; FB.hist = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
+  fbActSet('');
+  _setText('accTitle', l.name); _setText('accSub', fbMonthT(b.month));
+  rpoMount('people', 'car:' + id, fbCarHtml(b, id), '');
+  ACC_BACK = fbRpOutPage;
+  try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
+}
+function fbCarHtml(b, id){
+  const cars = (b && b.cars) || [], spent = {};
+  ((b && b.days) || []).forEach(d => (d.expenses || []).forEach(e => { if(e.line === id && e.car) spent[e.car] = (spent[e.car] || 0) + (e.amount || 0); }));
+  const row = c => { const v = spent[c.id] || 0;
+    return `<button type="button" class="rp-who-row" data-c="${escS(c.id)}" onclick="fbLinePay('${id}', undefined, this.dataset.c)"><span class="rp-who-name">${escS(c.t)}<small>${escS([c.color, c.driver || 'свободна'].filter(Boolean).join(' · '))}</small></span>${
+      v ? `<span class="rp-who-sum">${fbFmt(v)}<small class="rp-unit">AED</small></span>` : ''}${luc('chevron-right')}</button>`; };
+  return cars.length ? `<section class="rp-panel" aria-label="Машины"><div class="rp-section-head"><h3>Машины</h3><span>${cars.length}</span></div>${cars.map(row).join('')}</section>`
+                     : '<section class="rp-panel rp-empty" role="status">Машин нет</section>';
 }
 // Открытая страница расхода — статья или аренда: перерисовать после записи,
 // удаления и отмены, иначе на экране остаётся то, чего в книге уже нет
@@ -31045,6 +31090,7 @@ function fbLinePayPaint(){
   const b = fbBook(FB.month), l = b && ((b.budget || {}).lines || []).find(x => x.id === FB.lpage);
   if(!l) return;
   if(FB.lwho) _setText('accSub', 'кому: ' + FB.lwho);
+  else if(FB.lcar) _setText('accSub', FB.lcar.t);
   rpoPaint(fbLinePayHtml(b, l), fbLineDock(b, l));
 }
 function fbLineRows(b, l){
@@ -31069,6 +31115,7 @@ function fbLineDock(b, l){
 function fbLinePayHtml(b, l){
   const who = FB.lwho !== null && FB.lwho !== undefined;
   const fields = (who ? `<label class="rp-label">Кому<input class="rp-input" autocomplete="off" maxlength="60" id="fbWho-rp" value="${escS(FB.lwho)}"></label>` : '')
+    + (FB.lcar && FB.lcar.line === l.id ? `<div class="rp-label">Машина<strong class="rp-car-set" id="fbCar-rp">${escS(FB.lcar.t)}</strong></div>` : '')
     + (fbIsTicket(l) ? `<div class="rp-route-fields"><label class="rp-label">Откуда<input class="rp-input" autocomplete="off" maxlength="40" id="fbFrom-rp" list="fbCities"></label>${luc('arrow-right')}<label class="rp-label">Куда<input class="rp-input" autocomplete="off" maxlength="40" id="fbTo-rp" list="fbCities"></label></div>
           <datalist id="fbCities">${FB_CITIES.map(c => `<option value="${c}">`).join('')}</datalist>` : '');
   return rpoSummary([rpoStat('План', 'ln.plan', l.plan), rpoStat('Фактический расход', 'ln.fact', l.fact), rpoStat('Осталось', 'ln.left', l.left, {mode: 'neg'})])

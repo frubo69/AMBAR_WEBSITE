@@ -373,6 +373,14 @@ def template_lines() -> list[dict]:
 # „что-то ещё“»). Статья без даты; что это было — говорит комментарий, и без
 # него запись не принимается. Есть в каждом заполненном бюджете: см. _budget.
 OTHER_NAME = "Что-то ещё"
+# «Бензин» — заправка, и расход пишется на машину (владелец, 8 дек 2026: «сделай
+# так чтобы при заправке сначала нужно было выбрать автомобиль который
+# заправляешь», и следом: «я говорил про рп- в star»). В «РП−» плитка «Бензин»
+# сначала открывает список машин (book["cars"]), и только с выбранной — форму
+# расхода; в записи остаются id машины и её подпись на день заправки: машину
+# потом переименуют или уберут из списка, а трата и через месяц должна отвечать,
+# что именно заправляли.
+FUEL_NAME = "Бензин"
 GROUPS = ("", "rent", "auto", "home", "car", "ads", "sim")
 AUTO_NAMES = ("Гараж и ТО", "Парковка", "Страховка/Пассинг")
 AUTO_LEGACY = ("Авто", "Аренда")  # так статьи назывались до 11 сен 2026
@@ -443,6 +451,46 @@ def _schedule(ln: dict, month: str, today: str) -> dict:
 
 def _is_pool(ln: dict) -> bool:
     return ln.get("kind") == "pool" or (ln.get("name") or "") in POOL_NAMES
+
+
+def _is_fuel(ln: dict | None) -> bool:
+    """Статья «Бензин» — по названию, как «Что-то ещё»: своего вида у неё нет."""
+    return bool(ln) and " ".join(str(ln.get("name") or "").split()).lower() == FUEL_NAME.lower()
+
+
+def car_label(c: dict | None) -> str:
+    """«Модель · номер» — так машину называют вслух."""
+    c = c or {}
+    return " · ".join(x for x in (" ".join(str(c.get("model") or "").split()),
+                                   " ".join(str(c.get("plate") or "").split())) if x)[:60]
+
+
+async def _fuel_cars() -> list:
+    """Машины для страницы «Бензин» в «РП−»: общий список, по модели и номеру, без
+    модели — в конце. Чья машина — тем же правилом, что экран «Кто на каком
+    районе» (owner_routes._car_view / _fleet_view): у уехавшего и у того, кого в
+    составе нет, машина свободна. Читаем db.cars_all, а не cars_fleet: тот при
+    пустом списке переносит машины из записей водителей, а чтению книги писать в
+    базу незачем. Не прочитали — пусто: без списка плитка открывает форму сразу,
+    как раньше, и книга из-за машин не падает."""
+    try:
+        import config_staff as _staff
+        names = {str(r.get("name") or "") for r in _staff.roster_rows()} - set(_staff.AWAY)
+        cars = await db.cars_all()
+    except Exception as e:                        # noqa: BLE001
+        log.warning(f"[fin] машины для «Бензина» не прочитаны: {e}")
+        return []
+    out = []
+    for c in cars:
+        model = " ".join(str(c.get("model") or "").split())
+        d = str(c.get("driver") or "")
+        row = {"id": str(c.get("_id") or ""), "t": car_label(c),
+               "color": " ".join(str(c.get("color") or "").split()),
+               "driver": d if d in names else ""}
+        if row["id"] and row["t"]:
+            out.append((not model, model.lower(), db.car_plate_key(c.get("plate")), row))
+    out.sort(key=lambda x: x[:3])
+    return [x[3] for x in out]
 
 
 def _line_group(ln: dict) -> str:
@@ -1113,6 +1161,8 @@ def _entry_view(e: dict, line_names: dict) -> dict:
             "item": e.get("item") or "", "by": e.get("by") or "", "at": str(e.get("at") or ""),
             "day": e.get("day") or "", "pay_month": e.get("pay_month") or "", "photo": bool(e.get("photo")),
             "route_from": e.get("route_from") or "", "route_to": e.get("route_to") or "",
+            # заправка: какую машину заправили — id и подпись на день записи
+            "car": e.get("car") or "", "car_t": e.get("car_t") or "",
             "src": e.get("src") or "",
             # перевод между стопками: откуда и куда
             "from": e.get("from") or "", "to": e.get("to") or "",
@@ -1402,6 +1452,8 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
     if not light:
         book["pay"] = await _payroll(month, days, today, entries, work, fx["usd"])
         book["pay"].update(fx)
+        # машины — странице «Бензин» в «РП−»: заправку пишут на машину
+        book["cars"] = await _fuel_cars()
     return book
 
 
@@ -1939,6 +1991,18 @@ async def handle_entry_add(request):
     # «Что-то ещё» без слов — просто сумма в никуда: за что, обязательно.
     if ln and (ln.get("name") or "") == OTHER_NAME and not str(body.get("comment") or "").strip():
         return _json({"error": "no_comment"}, 400)
+    # Заправка — на машину. Страница «Бензин» шлёт поле car, и без машины из
+    # общего списка расход не примем (пустое поле, машина, которую уже убрали).
+    # Страница, открытая до обновления, поля не знает — её запись уйдёт без
+    # машины, как все до этого дня; так же без машины ложатся пополнения
+    # топливной карты из отчёта кошелька (wallet_ledger). У других статей поле
+    # не читается вовсе.
+    машина = None
+    if book == "rp" and not kind and _is_fuel(ln) and "car" in body:
+        cid = str(body.get("car") or "").strip()
+        машина = next((c for c in await db.cars_all() if str(c.get("_id") or "") == cid), None) if cid else None
+        if not машина or not car_label(машина):
+            return _json({"error": "car_required"}, 400)
     by = _who(body)
     doc = {"_id": secrets.token_hex(6), "day": day, "book": book, "amount": amount,
            "comment": str(body.get("comment") or "").strip()[:120],
@@ -1946,6 +2010,8 @@ async def handle_entry_add(request):
            "photo": bool(photo)}
     if route_from or route_to:
         doc["route_from"], doc["route_to"] = route_from, route_to
+    if машина:
+        doc["car"], doc["car_t"] = str(машина.get("_id") or ""), car_label(машина)
     if src:
         doc["src"] = src
     if deposit:
@@ -2021,6 +2087,7 @@ async def handle_entry_add(request):
             await db.fin_entry_add(комиссия)
     await _touch(day[:7])
     log.info(f"[fin] {day} {book} +{amount} «{doc['comment']}» {who} · {by or '—'}"
+             + (f" · машина {doc['car_t']}" if doc.get("car_t") else "")
              + (f" · {STACK_T[mv_from]} → {STACK_T[mv_to]}" + (" · force" if force else "") if book == "mv" else "")
              + (" · криптой" if pay_way == "crypto" else "")
              + (" · депозит" if deposit else "")
@@ -2031,7 +2098,8 @@ async def handle_entry_add(request):
                 f" (из свободной {doc['fee_free']})" if doc.get("fee_ours") else ""))
     await backdate.notify(day, by, "финансы: " + (f"перевод {STACK_T[mv_from]} → {STACK_T[mv_to]}" if book == "mv"
                                                  else BOOK_T.get(book, book)),
-                          f"{amount} AED {who} {doc['comment']}".strip())
+                          f"{amount} AED {who} {doc['comment']}".strip()
+                          + (f" · {doc['car_t']}" if doc.get("car_t") else ""))
     return _json({"ok": True, "id": doc["_id"], "cr_free": doc.get("cr_free"),
                   "cr_rp": doc.get("cr_rp"), "fee": doc.get("fee"), "fee_ours": doc.get("fee_ours"),
                   "fee_free": doc.get("fee_free"), "fee_id": doc.get("fee_entry") or "",

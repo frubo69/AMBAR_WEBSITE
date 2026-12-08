@@ -4958,21 +4958,15 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-deposit-line strong{font-weight:400;color:var(--rp-text);margin-left:7px}
 #ambar-rp-design .rp-deposit-line .rp-action{min-height:44px;padding:8px 12px;font-size:11px;flex:none}
 #ambar-rp-design .rp-payment .rp-receipt{margin-top:12px;width:100%}
-#ambar-rp-design .rp-people-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 12px;background:var(--rp-raised);border-bottom:1px solid var(--rp-line)}
-#ambar-rp-design .rp-district-title{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
-#ambar-rp-design .rp-district-title>.rp-code{width:28px;height:28px;background:var(--rp-panel);border-radius:8px}
-#ambar-rp-design .rp-district-copy{display:grid;gap:1px;min-width:0}
-#ambar-rp-design .rp-district-copy h3{font-size:13px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
-#ambar-rp-design .rp-district-copy small{color:var(--rp-muted);font-size:11px;line-height:1.4}
-#ambar-rp-design .rp-person-grid{display:flex;flex-wrap:wrap;gap:8px;padding:6px 12px}
-#ambar-rp-design .rp-person{background:var(--rp-raised);border-radius:999px;padding:6px 12px;min-height:44px;display:flex;gap:7px;align-items:center;font-size:12px;min-width:0;max-width:100%;line-height:1.4}
-#ambar-rp-design .rp-person>svg{width:17px;height:17px;color:var(--rp-muted)}
-#ambar-rp-design .rp-person.paid{color:var(--rp-gold)}
-#ambar-rp-design .rp-person>span{min-width:0;overflow-wrap:anywhere}
-#ambar-rp-design .rp-person small{display:block;font-size:11px}
-#ambar-rp-design .rp-person.rp-person-operator{flex:0 1 auto;max-width:52%;padding:6px 8px;border-radius:11px;background:var(--rp-panel)}
-#ambar-rp-design .rp-page-content[data-page=people]{gap:8px}
-#ambar-rp-design .rp-app[data-page=people]>.rp-scroll{padding:12px}
+/* «Кому» (билеты, визы) — люди по ролям, как на «Зарплатах»: строка человека целиком кнопка; справа — уже
+   потраченное на него за месяц (золотом) и шеврон */
+#ambar-rp-design .rp-who-row{width:100%;min-height:56px;padding:14px 16px;display:flex;align-items:center;gap:12px}
+#ambar-rp-design .rp-who-row+.rp-who-row{border-top:1px solid var(--rp-line)}
+#ambar-rp-design .rp-who-row:active{background:var(--rp-raised)}
+#ambar-rp-design .rp-who-name{flex:1;min-width:0;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+#ambar-rp-design .rp-who-sum{flex:none;color:var(--rp-gold);font-family:'Space Grotesk',Manrope,sans-serif;font-variant-numeric:tabular-nums;font-size:18px;line-height:1.25;letter-spacing:-.4px;white-space:nowrap}
+#ambar-rp-design .rp-who-sum .rp-unit{font-size:10px;margin-left:4px}
+#ambar-rp-design .rp-who-row>svg{width:17px;height:17px;color:var(--rp-muted)}
 #ambar-rp-design .rp-form{padding:18px 16px;display:flex;flex-direction:column;gap:18px}
 #ambar-rp-design .rp-form h3{font-size:14px;font-weight:600}
 #ambar-rp-design .rp-label{font-size:12px;color:var(--rp-muted);display:flex;flex-direction:column;gap:7px;min-width:0}
@@ -30978,9 +30972,14 @@ function fbLinePay(id, who){
 }
 // ── Билеты и визы: сначала — кому ────────────────────────────────────────
 // Их оформляют на людей, и потом надо знать, кому что покупали. Поэтому перед
-// формой — карточки районов (пакет): код района, название, сколько водителей,
-// оператор справа, водители таблетками — нажал на человека — расход пишется
-// на него. На кого уже тратили — таблетка золотая, под именем сумма.
+// формой — люди по ролям, как на «Зарплатах» (владелец, 8 дек 2026: «когда в рп-
+// покупаем билет сделай так чтобв список был как в зарплатах типо старшие операторы
+// водители и млжнр было выбрать человека / а то как сейчас неудобно»; до того были
+// карточки районов из расписания — оператор и водители таблетками, старших и офиса
+// не было вовсе): разделы ведомости месяца — «Старшие», «Старший оператор»,
+// «Операторы», «Водители», пустые скрыты; строка человека — кнопка: нажал — расход
+// пишется на него. На кого уже тратили — справа сумма за месяц золотом.
+// Страница одна на «Билеты» и «Визы»: выбор человека тот же.
 const FB_WHO = ['билеты', 'визы'];
 // Билет — ещё и маршрут: откуда и куда летит. Города подсказываются, но
 // вписать можно любой.
@@ -30988,36 +30987,40 @@ const FB_CITIES = ['Дубай', 'Шарджа', 'Абу-Даби', 'Ташке�
                    'Бухара', 'Душанбе', 'Худжанд', 'Бишкек', 'Ош', 'Алматы', 'Москва', 'Стамбул'];
 function fbIsTicket(l){ return !!l && String(l.name || '').trim().toLowerCase() === 'билеты'; }
 function fbNeedsWho(l){ return !!l && FB_WHO.includes(String(l.name || '').trim().toLowerCase()); }
-async function fbWhoPage(id){
+function fbWhoPage(id){
   const b = fbBook(FB.month); if(!b) return;
   const l = ((b.budget || {}).lines || []).find(x => x.id === id); if(!l) return;
   FB.who = {id}; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.sec = null; FB.rpPage = false; FB.hist = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
   fbActSet('');
   _setText('accTitle', l.name); _setText('accSub', fbMonthT(b.month));
-  rpoMount('people', 'who:' + id, CREW ? fbWhoHtml(b, id) : '<section class="rp-panel rp-empty" role="status">Загрузка…</section>', CREW ? fbWhoDock(id) : '');
+  rpoMount('people', 'who:' + id, fbWhoHtml(b, id), fbWhoDock(id));
   ACC_BACK = fbRpOutPage;
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
-  if(!CREW) await crewLoad();
-  if(FB.who && FB.who.id === id) fbWhoPaint();
 }
 function fbWhoPaint(){
   if(!FB.who) return;
-  const id = FB.who.id;
-  if(!CREW){ rpoPaint('<section class="rp-panel rp-empty" role="alert">Не удалось загрузить людей</section>', ''); return; }
-  rpoPaint(fbWhoHtml(fbBook(FB.month), id), fbWhoDock(id));
+  const b = fbBook(FB.month); if(!b) return;
+  rpoPaint(fbWhoHtml(b, FB.who.id), fbWhoDock(FB.who.id));
 }
-// «Другой человек» — в доке, и только когда люди загрузились (пакет)
+// «Другой человек» — в доке: кого в ведомости месяца нет, вписывают руками
 function fbWhoDock(id){ return rpoWide('Другой человек', `fbLinePay('${id}', '')`, 'user-round-plus'); }
+// Люди — из ведомости месяца (b.pay), теми же разделами и в том же порядке, что на «Зарплатах». В расход
+// уходит имя, под которым человек ведётся в ведомости (p.name: у оператора — тёзки водителя это
+// «Имя · оператор»), на экране — имя как в «Зарплатах» (p.title): роль написана над списком.
+// Сумма справа — записи этой статьи за месяц на его имя. Запись на простое имя, под которым в ведомости
+// никого нет (прежний выбор из расписания районов, вписанное руками), — тому, кто так зовётся на экране.
 function fbWhoHtml(b, id){
-  // сколько уже на человека за месяц — рядом с именем, чтобы видеть сразу
+  const pay = fbCur(b), people = pay.people || [];
   const spent = {};
   ((b && b.days) || []).forEach(d => (d.expenses || []).forEach(e => { if(e.line === id && e.who) spent[e.who] = (spent[e.who] || 0) + (e.amount || 0); }));
-  const person = (n, op) => `<button type="button" class="rp-person${op ? ' rp-person-operator' : ''}${spent[n] ? ' paid' : ''}" data-n="${escS(n)}" onclick="fbLinePay('${id}', this.dataset.n)" aria-label="${op ? 'Оператор' : 'Водитель'} ${escS(n)}">${
-    luc(op ? 'headphones' : 'car')}<span>${escS(n)}${spent[n] ? `<small>${fbFmt(spent[n])} AED</small>` : ''}</span></button>`;
-  return (CREW.districts || []).map(d => { const n = (d.drivers || []).length;
-    return `<section class="rp-panel rp-people-card" aria-label="${escS(d.code)} · ${escS(d.name)}">
-      <div class="rp-people-head"><div class="rp-district-title"><span class="rp-code">${escS(d.code)}</span><div class="rp-district-copy"><h3>${escS(d.name)}</h3><small>${n} ${pluralize(n, 'водитель', 'водителя', 'водителей')}</small></div></div>${d.operator ? person(d.operator, true) : ''}</div>
-      <div class="rp-person-grid" role="group" aria-label="Водители ${escS(d.name)}">${n ? d.drivers.map(x => person(x, false)).join('') : (d.operator ? '' : '<p class="rp-empty">никого нет</p>')}</div></section>`; }).join('');
+  const keys = new Set(people.map(p => p.name));
+  const sum = p => (spent[p.name] || 0) + (p.title && p.title !== p.name && !keys.has(p.title) ? (spent[p.title] || 0) : 0);
+  const row = p => { const v = sum(p);
+    return `<button type="button" class="rp-who-row" data-n="${escS(p.name)}" onclick="fbLinePay('${id}', this.dataset.n)"><span class="rp-who-name">${escS(p.title || p.name)}</span>${
+      v ? `<span class="rp-who-sum">${fbFmt(v)}<small class="rp-unit">AED</small></span>` : ''}${luc('chevron-right')}</button>`; };
+  const out = (pay.roles || []).map(r => { const rows = people.filter(p => p.role === r.id);
+    return rows.length ? `<section class="rp-panel" aria-label="${escS(r.t)}"><div class="rp-section-head"><h3>${escS(r.t)}</h3><span>${rows.length}</span></div>${rows.map(row).join('')}</section>` : ''; }).join('');
+  return out || '<section class="rp-panel rp-empty" role="status">Никого нет</section>';
 }
 // Открытая страница расхода — статья или аренда: перерисовать после записи,
 // удаления и отмены, иначе на экране остаётся то, чего в книге уже нет

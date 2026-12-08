@@ -855,6 +855,8 @@ def _month_item(e: dict, day: str, driver: str, district: str) -> dict:
         "photo_ok": e.get("photo_ok") or None, "car_ok": e.get("car_ok") or None,
         "photo_note": str(e.get("photo_note") or ""), "car_note": str(e.get("car_note") or ""),
         "bottle": str(e.get("bottle") or ""), "goods": goods, "nocash": nocash, "salary": salary,
+        # Какую машину заправили — подписью на день заправки («Модель · номер»).
+        "car_t": str(e.get("car_t") or ""),
         "comment": str(e.get("comment") or ""),
         "money": st == "approved" and not (goods or nocash or salary),
     }

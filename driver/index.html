@@ -1210,6 +1210,27 @@ body.xp-on{background:#070A12}
 .xp-pay .xp-c b{white-space:normal}
 .xp-pay.need .xp-c{border-color:var(--dn);animation:xpNeed .45s}
 @keyframes xpNeed{0%,100%{transform:none}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+/* Машина у заправки (владелец, 8 дек 2026: «при заправке сначала нужно было
+   выбрать автомобиль который заправляешь»). Строка той же анатомии, что выбор
+   «был расход / не было»: кружок, название, под ним цвет, номер справа. Список —
+   такие строки в столбик; выбранная машина над суммой — одна такая строка со
+   значком машины и стрелкой, нажатие открывает список снова. */
+.xp-autos{display:grid;gap:9px;margin:0 0 16px}
+.xp-auto{display:flex;align-items:center;gap:10px;width:100%;min-height:58px;padding:9px 14px 9px 10px;border-radius:16px;
+  border:1.5px solid var(--xline);background:var(--xcard2);font-family:inherit;color:#fff;text-align:left;cursor:pointer}
+.xp-auto.on{border-color:var(--xgold);background:#1A1812}
+.xp-auto[disabled]{cursor:default}
+.xp-auto.on .xp-ci{border-color:var(--xgold);background:var(--xgold)}
+.xp-auto > div{flex:1;min-width:0}
+.xp-auto b{display:block;font-size:15px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xp-auto i{display:block;margin-top:3px;font-style:normal;font-size:12px;line-height:1.25;color:var(--xsub);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xp-auto.on i{color:var(--xgold)}
+.xp-auto u{flex:0 0 auto;text-decoration:none;font-size:15px;font-weight:700;letter-spacing:.2px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;color:#fff}
+.xp-auto em{flex:0 0 auto;display:flex;font-style:normal;color:var(--xsub)}
+.xp-ai{flex:0 0 auto;width:28px;height:28px;display:flex;align-items:center;justify-content:center;color:var(--xgold)}
+#xa_list[hidden],#xa_form[hidden]{display:none}
 /* В карточках «Прочего» переменные страницы .xp не действуют — свои. */
 .exp-payw{--xline:#23263E;--xgold:#F6C265;--xradio:#464660;--xsub:#8E98C0;--xcard2:#090C16;margin:10px 13px 0}
 .exp-payw .xp-ch{margin:0}
@@ -8303,6 +8324,8 @@ function expRedo(kind){
   try{ tg.HapticFeedback.impactOccurred('light'); }catch(e){}
   // Первый недостающий шаг — сразу: у мойки машина, дальше чек, иначе сумма.
   const k = _expKept(kind) || {};
+  // Заправка: сначала машина — пока она не выбрана, камеру не открываем.
+  if(kind === 'fuel' && xpAutos().length && !xpAutoOf()) return;
   if(kind === 'wash' && !k.car_photo) carOpen('wash', 'car');
   else if(!k.photo) carOpen(kind, 'rcp');
   else{ const inp = document.getElementById('e_' + kind); if(inp) try{ inp.focus(); }catch(e){} }
@@ -9609,8 +9632,13 @@ function renderShift(){
 // wash / parking / other / all. У страницы своя шапка со стрелкой назад.
 let EXP_PAGE = '';
 const EXP_PAGE_T = {meal: 'Питание', fuel: 'Бензин', wash: 'Мойка', parking: 'Парковка', other: 'Прочее', all: 'Итого за смену'};
-function expGo(page){ EXP_PAGE = page; EXP_MORE = false; render(); window.scrollTo({top: 0}); try{ tg.HapticFeedback.impactOccurred('light'); }catch(e){} }
-function expBack(){ EXP_PAGE = ''; render(); window.scrollTo({top: 0}); }
+function expGo(page){ EXP_PAGE = page; EXP_MORE = false; XP_AUTO_PICK = false; render(); window.scrollTo({top: 0}); try{ tg.HapticFeedback.impactOccurred('light'); }catch(e){} }
+function expBack(){
+  // Список машин, открытый, чтобы сменить уже выбранную, — шаг внутри «Бензина»:
+  // стрелка возвращает к форме, а не выходит из страницы.
+  if(EXP_PAGE === 'fuel' && XP_AUTO_PICK && xpAutoOf()){ xpAutoShut(); return; }
+  EXP_PAGE = ''; XP_AUTO_PICK = false; render(); window.scrollTo({top: 0});
+}
 // Что написать на плитке: сумма, «Не было», «Не заполнено» или прочерк.
 function expTileVal(kind){
   const sent = _expSent(kind);
@@ -9791,6 +9819,88 @@ function xpPayNeed(fid){
 }
 const PAY_WORD = {cash: 'наличными', card: 'безналом'};
 
+// ── Машина у заправки ────────────────────────────────────────────────────
+// Владелец, 8 дек 2026: «сделай так чтобы при заправке сначала нужно было
+// выбрать автомобиль который заправляешь». Пока машина не выбрана, под «Был
+// расход» на странице «Бензин» стоит только список машин; сумма, оплата и чек
+// открываются после выбора. Машины — общий список с сервера (EXP.cars), своя
+// первой. Выбор живёт в черновике страницы, как сумма: переживает
+// перерисовку, выход из раздела и перезапуск, стирается с записью и со сменой
+// суток. У уже записанной заправки черновик стирается при каждой отрисовке —
+// там выбор держит XP_AUTO, привязанный к самой записи.
+// Список и форма лежат в странице оба, видна одна: выбор меняется на месте, без
+// перерисовки, — в полях может стоять набранное.
+let XP_AUTO = {rec: '', car: ''}, XP_AUTO_PICK = false;
+const xpAutos = () => ((EXP || {}).cars || []);
+const xpFuelRec = () => ((EXP || {}).extras || []).find(x => x.kind === 'fuel') || null;
+function xpAutoOf(){
+  const rec = xpFuelRec();
+  const id = (rec && rec.id && XP_AUTO.rec === rec.id && XP_AUTO.car) || xpDraftGet('fuel', 'car') || (rec && rec.car) || '';
+  return xpAutos().some(c => c.id === id) ? id : '';
+}
+const xpAutoSub = c => [c.color, c.mine ? 'ваша' : ''].filter(Boolean).join(' · ');
+const xpAutoBody = c => `<div><b>${esc(c.model || c.plate)}</b>${xpAutoSub(c) ? `<i>${esc(xpAutoSub(c))}</i>` : ''}</div>${
+  c.model && c.plate ? `<u>${esc(c.plate)}</u>` : ''}`;
+function xpAutoList(cur){
+  return `<div class="xp-l">Машина</div><div class="xp-autos">${xpAutos().map(c => `
+    <button class="xp-auto${c.id === cur ? ' on' : ''}" data-id="${esc(c.id)}" onclick="xpAutoPick(this.dataset.id)">
+      <span class="xp-ci">${c.id === cur ? svg(ICO.ok, 15) : ''}</span>${xpAutoBody(c)}</button>`).join('')}</div>`;
+}
+// Выбранная машина одной строкой. В правке — со стрелкой, нажатие открывает
+// список; у записанной заправки — тихой строкой. Машину могли убрать из списка
+// — тогда говорит подпись, оставшаяся в самой записи.
+function xpAutoCur(c, t, locked){
+  if(!c && !t) return '';
+  return `<div class="xp-l">Машина</div><div class="xp-autos">
+    <button class="xp-auto${locked ? '' : ' on'}" ${locked ? 'disabled' : 'onclick="xpAutoOpen()"'}>
+      <span class="xp-ai">${svgThin(ICO.car, 22)}</span>${c ? xpAutoBody(c) : `<div><b>${esc(t)}</b></div>`}${
+      locked ? '' : `<em>${svg(ICO.chevR, 16)}</em>`}</button></div>`;
+}
+function _xpAutoBtn(dis){
+  const b = document.getElementById('xb_fuel'), inp = document.getElementById('e_fuel');
+  if(b && !b.dataset.mode) b.disabled = dis || (!_expSent('fuel') && !String((inp || {}).value || '').replace(/\D/g, ''));
+}
+function xpAutoOpen(){
+  XP_AUTO_PICK = true;
+  try{ document.activeElement.blur(); }catch(e){}
+  const l = document.getElementById('xa_list'), f = document.getElementById('xa_form');
+  if(!l || !f){ renderExpenses(); return; }
+  l.hidden = false; f.hidden = true;
+  _xpAutoBtn(true);
+  window.scrollTo({top: 0});
+  try{ tg.HapticFeedback.selectionChanged(); }catch(e){}
+}
+function xpAutoPick(id){
+  const c = xpAutos().find(x => x.id === id); if(!c) return;
+  const rec = xpFuelRec();
+  XP_AUTO = {rec: rec ? rec.id : '', car: id};
+  xpDraftSet('fuel', 'car', id);
+  XP_AUTO_PICK = false;
+  const l = document.getElementById('xa_list'), f = document.getElementById('xa_form'), r = document.getElementById('xa_cur');
+  if(!l || !f || !r){ renderExpenses(); return; }
+  l.querySelectorAll('.xp-auto').forEach(b => {
+    const on = b.dataset.id === id;
+    b.classList.toggle('on', on);
+    const ci = b.querySelector('.xp-ci'); if(ci) ci.innerHTML = on ? svg(ICO.ok, 15) : '';
+  });
+  r.innerHTML = xpAutoCur(c, '', false);
+  l.hidden = true; f.hidden = false;
+  _xpAutoBtn(false);
+  window.scrollTo({top: 0});
+  try{ tg.HapticFeedback.selectionChanged(); }catch(e){}
+}
+// Закрыть список, ничего не меняя: машина остаётся прежней.
+function xpAutoShut(){
+  XP_AUTO_PICK = false;
+  const l = document.getElementById('xa_list'), f = document.getElementById('xa_form');
+  if(!l || !f){ renderExpenses(); return; }
+  l.hidden = true; f.hidden = false;
+  _xpAutoBtn(false);
+  window.scrollTo({top: 0});
+}
+// Машина не выбрана — говорим словами и открываем список.
+function xpAutoNeed(){ toast('Выберите машину', 'err'); xpAutoOpen(); }
+
 function xpSave(btn, kind){
   const mode = btn.dataset.mode || '';
   if(mode === 'none') return expNone(kind, true);
@@ -9875,6 +9985,16 @@ function expPage(kind){
   else if(locked) btn = {t: 'Изменить', mode: 'edit', cls: 'sec'};
   else btn = {t: 'Сохранить', mode: ''};
   const comment = sent && sent.comment && sent.comment !== T.t && sent.comment !== 'Заправка' ? sent.comment : '';
+  // Заправка: сначала машина. Пока её нет (или список открыт, чтобы сменить) —
+  // под выбором «был расход» только список; остальное лежит скрытым.
+  const авто = kind === 'fuel' && xpAutos().length > 0;
+  const автоId = авто ? xpAutoOf() : '';
+  // Отклонённую запись сначала читают — что не так — и только потом заполняют
+  // заново: до этого машина стоит тихой строкой, как у записанной.
+  const автоТихо = locked || (отклонён && !editing) || !авто;
+  const автоШаг = авто && yes && !автоТихо && (!автоId || XP_AUTO_PICK);
+  const автоСтрока = kind !== 'fuel' ? ''
+    : xpAutoCur(xpAutos().find(c => c.id === автоId) || null, автоId ? '' : ((sent || kept || {}).car_t || ''), автоТихо);
   const zones = kind === 'wash'
     ? `<div class="xp-l">Фото для подтверждения</div>
        <div class="xp-ph">${xpZone(kind, 'car', kept, 1)}${xpZone(kind, 'rcp', kept, 2)}</div>`
@@ -9888,7 +10008,9 @@ function expPage(kind){
       <button class="xp-c${yes ? '' : ' on'}" ${sent ? 'disabled' : ''} onclick="xpPick('${kind}','no')"><span class="xp-ci">${yes ? '' : svg(ICO.ok, 15)}</span>
         <div><b>Расхода не было</b><i>${T.no}</i></div></button>
     </div>
-    ${yes ? `
+    ${yes ? `${авто && !автоТихо ? `
+    <div id="xa_list"${автоШаг ? '' : ' hidden'}>${xpAutoList(автоId)}</div>
+    <div id="xa_form"${автоШаг ? ' hidden' : ''}><div id="xa_cur">${автоСтрока}</div>` : автоСтрока}
     <div class="xp-l">Сумма расхода</div>
     <div class="xp-amt${locked ? ' sent' : ''}"><span>AED</span>
       <input id="e_${kind}" type="text" inputmode="numeric" placeholder="0" autocomplete="off"
@@ -9900,10 +10022,10 @@ function expPage(kind){
     <div class="xp-l">Комментарий (необязательно)</div>
     <textarea class="xp-cm" id="c_${kind}" maxlength="200" placeholder="Добавьте комментарий"${locked ? ' readonly' : ''}
       oninput="xpCm('${kind}')">${esc(!locked && xpDraftGet(kind, 'cm') != null ? xpDraftGet(kind, 'cm') : comment)}</textarea>
-    ${отклонён ? expWhy(sent) : ''}` : ''}
+    ${отклонён ? expWhy(sent) : ''}${авто && !автоТихо ? '</div>' : ''}` : ''}
     <div class="dv-sp"></div>
     <div class="dv-foot"><button class="xp-go${btn.cls ? ' ' + btn.cls : ''}" id="xb_${kind}" data-mode="${btn.mode}"${btn.what ? ` data-what="${btn.what}"` : ''}
-      ${yes && !btn.mode && !sent && !String(xpDraftGet(kind, 'sum') || '').replace(/\D/g, '') ? 'disabled' : ''} onclick="xpSave(this,'${kind}')">${btn.t}</button></div>
+      ${yes && !btn.mode && (автоШаг || (!sent && !String(xpDraftGet(kind, 'sum') || '').replace(/\D/g, ''))) ? 'disabled' : ''} onclick="xpSave(this,'${kind}')">${btn.t}</button></div>
   </div>`;
 }
 // Карточка наличных: сколько дирхамов у водителя в руках и сколько сдавать.
@@ -14037,6 +14159,10 @@ async function sendEdit(btn){
 async function sendExpense(btn, kind){
   if(expShut()) return;
   const id = kind.startsWith('o_') ? kind.slice(2) : '';
+  // Заправку записывают, выбрав машину (владелец, 8 дек 2026). Список машин
+  // пуст — выбирать не из чего, запись уходит как раньше.
+  const авто = kind === 'fuel' && xpAutos().length ? xpAutoOf() : null;
+  if(авто === ''){ xpAutoNeed(); return; }
   const amount = parseInt(((document.getElementById('e_' + kind) || {}).value || '')
     .replace(/\D/g,''), 10);
   const comment = id ? ((document.getElementById('c_' + kind) || {}).value || '').trim()
@@ -14068,6 +14194,7 @@ async function sendExpense(btn, kind){
     await drvApi.drvFetch('/api/driver/expenses', {method:'POST',
       body:{amount, comment, kind: id ? (прежний || 'other') : kind, ...(id ? {id} : {}),
             ...(pay ? {pay} : {}),
+            ...(авто ? {car: авто} : {}),
             ...(свой && свой.photo ? {photo: свой.photo, thumb: свой.thumb} : {}),
             ...(kind === 'wash' && CAR_SHOT.photo
                 ? {car_photo: CAR_SHOT.photo, car_thumb: CAR_SHOT.thumb} : {})}});
@@ -14075,11 +14202,18 @@ async function sendExpense(btn, kind){
     try{ tg.HapticFeedback.notificationOccurred('success'); }catch(e){}
     if(kind === 'wash') carShotSet('', '');
     EXP_REDO.delete(kind); XP_EDIT.delete(kind); delete EXP_CH[kind]; xpDraftDrop(kind); XP_PARK_EDIT = '';
+    if(kind === 'fuel'){ XP_AUTO = {rec: '', car: ''}; XP_AUTO_PICK = false; }
     EXP_MORE = false; EXP_EDIT = null; EXP_SHOT = {kind:'', photo:'', thumb:''};
     try{ btn.blur(); document.activeElement.blur(); }catch(e){}
     await shLoad();
     await load();
-  }catch(e){ toast(EXP_ERR[(e.payload || {}).error] || 'Не отправилось', 'err'); }
+  }catch(e){
+    const why = (e.payload || {}).error;
+    toast(EXP_ERR[why] || 'Не отправилось', 'err');
+    // Машину убрали из списка, пока страница была открыта: подтянуть свежий
+    // список и показать его.
+    if(why === 'car_required'){ XP_AUTO = {rec: '', car: ''}; xpDraftSet('fuel', 'car', ''); XP_AUTO_PICK = true; try{ await load(); }catch(_){} }
+  }
   btn.disabled = false;
 }
 
@@ -14098,7 +14232,8 @@ const EXP_ERR = {
   unknown: 'Бутылки нет в реестре', written: 'Бутылка уже списана',
   sold: 'Бутылка ушла с заказом', deleted: 'Бутылка убрана из реестра',
   no_item: 'Бутылки нет в каталоге', taken: 'Эту бутылку уже записали',
-  pay_required: 'Выберите, как платили'};
+  pay_required: 'Выберите, как платили',
+  car_required: 'Выберите машину'};
 
 document.getElementById('editSheet').addEventListener('click', e => {
   if(e.target.id === 'editSheet') closeEdit();

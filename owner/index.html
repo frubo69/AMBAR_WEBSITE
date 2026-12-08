@@ -34343,7 +34343,7 @@ function fbExpHtml(){
 function fbExpRow(e){
   const st = e.status || 'approved', kindT = e.kind_t || 'Расход';
   const list = e.kind === 'meal' ? [] : expPhotos(e);
-  const sub = [escS(e.driver),
+  const sub = [escS(e.driver), e.car_t ? escS(e.car_t) : '',
                e.kind === 'meal' ? (e.working === true ? 'на смене' : e.working === false ? 'дома' : '') : '',
                e.comment && e.comment !== kindT ? escS(e.comment) : '',
                e.bottle ? escS(e.bottle) : '', e.kind === 'guard' && !e.goods ? 'наличными' : '',
@@ -45605,7 +45605,7 @@ function expWhen(e){
 }
 function expPendCard(r, e){
   const ph = expPhotos(e);
-  const кто = [e.comment && e.comment !== e.kind_t ? e.comment : '',
+  const кто = [e.car_t || '', e.comment && e.comment !== e.kind_t ? e.comment : '',
                e.bottle || '', e.kind === 'guard' && !expGuardScan(e) ? 'наличными' : '',
                e.by_driver ? 'от водителя' : '', expWhen(e)].filter(Boolean).join(' · ');
   return `<div class="exp-pend" id="pend-${escS(e.id)}">
@@ -45647,7 +45647,7 @@ function expRejectAsk(driver, id){
 function expDoneRow(r, e){
   const st = e.status || 'approved';
   const ph = expPhotos(e);
-  const что = [e.comment && e.comment !== e.kind_t ? e.comment : '',
+  const что = [e.car_t || '', e.comment && e.comment !== e.kind_t ? e.comment : '',
                e.bottle || '', e.kind === 'guard' && !expGuardScan(e) ? 'наличными' : '',
                e.by_driver ? 'от водителя' : '',
                e.no_receipt ? 'без чека' : '', expWhen(e)].filter(Boolean).join(' · ');

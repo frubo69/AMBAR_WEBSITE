@@ -105,6 +105,33 @@ const ST_CAT = {items: [
   {id:'gin', name:"Gordon's London Dry 0.7", cat:'Джин', price:105, app:100, pack:false},
   {id:'beer', name:'Heineken 0.33', cat:'Пиво', price:12, app:11, pack:true, p12:140, p24:275, app12:135, app24:265},
   {id:'jd', name:"Jack Daniel's 1 ltr", cat:'Виски', price:180, app:170, pack:false}], cats: ['Водка','Джин','Пиво','Виски']};
+// Машины для выбора на странице «Бензин» (выдуманные). &ncars=N — сколько их
+// в списке (по умолчанию 6, на проде 14), &mycar=0 — своей машины нет,
+// &nocars=1 — список пуст (страница как до выбора машины).
+// &fcar=1 — у записанной заправки (&expdone / &exp2 / &expfull) есть машина,
+// &fcar=gone — машина записи убрана из списка, &frej=1 — запись отклонена.
+function stCars(){
+  if(ST_Q.get('nocars')) return [];
+  const base = [['Hyundai Elantra', 'серый', '97448'], ['Kia Pegas', 'белый', '41127'], ['Nissan Sunny', 'белый', '60314'],
+    ['Toyota Yaris', 'серебристый', '25590'], ['Mitsubishi Attrage', 'красный', '73012'], ['', '', '18846'],
+    ['Nissan Sunny', 'серый', '52209'], ['Kia Pegas', 'синий', '33871'], ['Toyota Yaris', 'белый', '90415'],
+    ['Hyundai Accent', 'белый', '27730'], ['Mitsubishi Attrage', 'серый', '64158'], ['Hyundai Accent', 'чёрный', '11962'],
+    ['Kia Pegas', 'серый', '80527'], ['Nissan Sunny', 'чёрный', '45093']];
+  const n = Math.max(1, Math.min(base.length, +(ST_Q.get('ncars') || 6)));
+  const out = base.slice(0, n).map((c, i) => ({id: 'car_' + (i + 1), model: c[0], color: c[1], plate: c[2],
+    mine: i === 0 && ST_Q.get('mycar') !== '0'}));
+  // как на сервере: своя первой, дальше по модели и номеру, без модели — в конце
+  return out.sort((a, b) => (b.mine - a.mine) || (!a.model - !b.model) || a.model.toLowerCase().localeCompare(b.model.toLowerCase()) || a.plate.localeCompare(b.plate));
+}
+function stFuel0(){
+  if(!(ST_Q.get('expdone') || ST_Q.get('exp2') || ST_Q.get('expfull'))) return null;
+  if(!(ST_Q.get('fcar') || ST_Q.get('frej'))) return null;
+  const r = {id: 'x1', kind: 'fuel', kind_t: 'Заправка', amount: ST_Q.get('expfull') ? 120 : 2, status: 'approved', photo: 'p', comment: '', pay: 'cash'};
+  if(ST_Q.get('fcar') === 'gone') Object.assign(r, {car: 'car_x', car_t: 'Kia Rio · 55316'});
+  else if(ST_Q.get('fcar')) Object.assign(r, {car: 'car_3', car_t: 'Nissan Sunny · 60314'});
+  if(ST_Q.get('frej')) Object.assign(r, {status: 'rejected', decided_note: 'Сумма не сходится с чеком'});
+  return r;
+}
 window.drvApi = {AMBAR_API: '', drvFetch: async (path, opts = {}) => {
   const m = (opts.method || 'GET');
   // Проверка «пока грузится»: ?slow=мс задерживает ответы, ?fail=profile|rates роняет их
@@ -123,8 +150,23 @@ window.drvApi = {AMBAR_API: '', drvFetch: async (path, opts = {}) => {
     : {ok: true, verdict: 'ok', say: '', code: 'AMB-0001-Q', label: 'Q-0001', name: 'Absolut 1 ltr', img: 'https://ambar-delivery.com/products/p1.webp', cat: 'Водка', price: 95, district: {id:'dm', code:'B3', name:'Дубай Марина'}, at: _agoIso(3*24*60), moves: 1, last_move: {from_code:'B1', to_code:'B3', at: _agoIso(60)}, districts: ST_DISTR};
   if(path === '/api/driver/stock/move' && m === 'POST') return {ok: true, verdict: 'ok', name: 'Absolut 1 ltr', from_code: 'B3', to_code: 'B1'};
   if(path === '/api/driver/orders') return {day: '2026-09-11', active: (ST_Q.get('noorders') || ST_Q.get('tab') === 'shift' && !ST_Q.get('route')) ? [] : ST_ACTIVE, done: [{...ST_ORDER2, order_id: 'AMB00000009', delivered_at: _agoIso(38)}], total_aed: 95, panic: false, fx_take: [{code:'USD', name:'Доллар США', sym:'$', rate:3.5}, {code:'EUR', name:'Евро', sym:'€', rate:4}, {code:'GBP', name:'Фунт стерлингов', sym:'£', rate:4.5}, {code:'SAR', name:'Риал', sym:'SAR', rate:1}]};
-  if(path === '/api/driver/expenses' && m === 'POST'){ stLog('API POST ' + path + ' ' + JSON.stringify(opts.body || {})); return {ok: true}; }
-  if(path === '/api/driver/expenses') return {day: '2026-09-11', drivers: [], totals: {}, held: [], held_total: 0, working: true, meal_rates: {working: 80, off: 40},
+  if(path === '/api/driver/expenses' && m === 'POST'){ stLog('API POST ' + path + ' ' + JSON.stringify(opts.body || {}));
+    // Заправка на стенде запоминается: записанное видно той же страницей, что у
+    // водителя, — с машиной. &carerr=1 — сервер один раз не принимает машину.
+    const b = opts.body || {};
+    if(b.kind === 'fuel'){
+      if(b.none != null){ window.__fuelNone = !!b.none; if(b.none) window.__fuelRec = null; return {ok: true, none: !!b.none, kind: 'fuel'}; }
+      if(ST_Q.get('carerr') && !window.__carErr){ window.__carErr = 1;
+        const e = new Error('stand car'); e.status = 400; e.payload = {error: 'car_required', kind: 'fuel'}; throw e; }
+      const c = stCars().find(x => x.id === b.car);
+      window.__fuelRec = {...(window.__fuelRec || stFuel0() || {id: 'xf', kind: 'fuel', kind_t: 'Заправка', by_driver: 'Али', at: new Date().toISOString()}),
+        amount: b.amount, comment: b.comment || '', status: 'pending', photo_ok: null, decided_note: '',
+        ...(b.pay ? {pay: b.pay} : {}), ...(b.photo ? {photo: true, thumb: b.thumb || ''} : {}),
+        ...(c ? {car: c.id, car_t: [c.model, c.plate].filter(Boolean).join(' · ')} : {})};
+      window.__fuelNone = false;
+    }
+    return {ok: true}; }
+  if(path === '/api/driver/expenses'){ const R = {day: '2026-09-11', drivers: [], totals: {}, held: [], held_total: 0, working: true, meal_rates: {working: 80, off: 40},
     kinds: [{id:'fuel',t:'Заправка',receipt:true},{id:'wash',t:'Мойка',receipt:true},{id:'parking',t:'Парковка',receipt:true},{id:'guard',t:'Охрана'},{id:'kfc',t:'KFC · премия'},{id:'we_gave',t:'Мы вернули'},{id:'owed_us',t:'Нам должны'},{id:'we_got',t:'Нам вернули',plus:true},{id:'we_owe',t:'Мы должны',plus:true},{id:'advance',t:'Аванс зарплаты',pay:false},{id:'advance_bonus',t:'Аванс премии',pay:false},{id:'other',t:'Что-то ещё',receipt_opt:true}],
     // &expdone=1 — как на макете «Основные расходы»: питание 80, бензин 2 AED, мойки и парковки не было;
     // &exp2=1 — второй макет: бензин 2 AED, мойка и парковка не заполнены (2/4)
@@ -134,6 +176,14 @@ window.drvApi = {AMBAR_API: '', drvFetch: async (path, opts = {}) => {
         nocash:true, auto:true, order:'AMB82300EB5', comment:'#AMB82300EB5 · Ахмед · заказ в долг'}] : []),
     by_kind: (ST_Q.get('expdone') || ST_Q.get('exp2')) ? {fuel:{sum:2,count:1}} : ST_Q.get('expfull') ? {fuel:{sum:120,count:1}, parking:{sum:25,count:1}} : {},
     no_expense: (ST_Q.get('must') || ST_Q.get('exp2')) ? {} : (ST_Q.get('expdone') ? {wash: true, parking: true} : ST_Q.get('expfull') ? {wash: true} : {fuel: true, wash: true, parking: true}), pending_answer: ST_Q.get('must') ? ['fuel', 'wash', 'parking'] : ST_Q.get('exp2') ? ['wash', 'parking'] : []};
+    // Машины для страницы «Бензин» и заправка, записанная на стенде.
+    R.cars = stCars();
+    R.extras = R.extras.map(x => x.kind === 'fuel' ? (stFuel0() || x) : x);
+    if(window.__fuelRec){ R.extras = R.extras.filter(x => x.kind !== 'fuel').concat([window.__fuelRec]);
+      delete R.no_expense.fuel; R.pending_answer = R.pending_answer.filter(k => k !== 'fuel'); }
+    else if(window.__fuelNone != null){ if(window.__fuelNone) R.no_expense.fuel = true; else delete R.no_expense.fuel;
+      if(window.__fuelNone) R.pending_answer = R.pending_answer.filter(k => k !== 'fuel'); }
+    return R; }
   // &supdyn=1 — район B1 свободен, на 3–4 опросе его берёт другой, потом отдаёт:
   // проверка, что вкладка «Товар» перерисовывается сама, без перезапуска
   // &supx=1 — заявка на другую базу (Al Hamra Cellar), моя задача B1 из трёх

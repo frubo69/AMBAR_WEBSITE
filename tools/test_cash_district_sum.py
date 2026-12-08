@@ -11,7 +11,11 @@
     на чай.
 Здесь такой же день на выдуманных людях и деньгах: деньги за заказ — в районе того, кто
 его отвёз; у дня — сумма обеих пачек; выручка дня в целом не меняется;
-«Сдали по факту» сверяется с суммой дня. Без базы (mongomock)."""
+«Сдали по факту» сверяется с суммой дня.
+Район водителя — только тот, за которым он закреплён в программе (владелец,
+8 дек 2026: «расходы и питание водителя и вобще учет смены считаются ТОЛЬКО за
+тем районом куда его закрепили программно»): уехавший — там же; кого в реестре
+нет, тому район не подбирается. Без базы (mongomock)."""
 import asyncio, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("MONGO_URI", ""); os.environ.setdefault("AMBAR_OWNER_IDS", "1")
@@ -97,6 +101,30 @@ async def main():
     print("── заказ без водителя — в своём районе, как раньше ────────────")
     a = await own._cash_amounts(D, ORDERS + [order("10", "", Y, 300)])
     eq("Y: 300 без водителя", (a[Y]["cash"], a[Y]["hand"]), (300, 300))
+
+    print("── уехавший, который в этот день возил, — там, где закреплён ──")
+    staff.is_away = lambda n: n == "Тест-икс 2"
+    a = await own._cash_amounts(D, ORDERS)
+    rows = await cash_driver.rows(D, ORDERS)
+    eq("X: его строка и деньги на месте (1 940 + 2 750)", (sorted(сдал(X)), a[X]["hand"]), ([1940, 2750], 4690))
+    eq("X: его расход 20 — у X", a[X]["spend"], 80 + 20 + 80 + 20)
+    staff.is_away = lambda n: False
+
+    print("── не закреплён ни за каким районом (нет в реестре) ──────────")
+    NEW = "Тест-новичок"
+    a0 = await own._cash_amounts(D, ORDERS)
+    await db._db.driver_days.insert_one({"day": D, "driver": NEW, "working": True, "extras": [ex("g", 30, "other")]})
+    more = ORDERS + [order("11", NEW, Y, 300), order("12", NEW, Z, 250)]
+    a = await own._cash_amounts(D, more)
+    rows = await cash_driver.rows(D, more)
+    его = lambda oid: next(((r["cash_app"], r["orders"]) for r in rows.get(oid) or [] if r["name"] == NEW), None)
+    eq("строка в районе каждого его заказа, только с этим заказом, без питания и расхода",
+       (его(Y), его(Z), его(X)), ((300, 1), (250, 1), None))
+    eq("его заказы — в своих районах", (a[Y]["hand"], a[Z]["hand"]), (300, 8365 + 250))
+    eq("его питание 80 и расход 30 — ни в одном районе",
+       [a[o]["spend"] - a0[o]["spend"] for o in OFFICE_IDS], [0] * len(OFFICE_IDS))
+    eq("у каждого района сумма дня = сумма «Сдал»",
+       [oid for oid in OFFICE_IDS if a[oid]["hand"] != sum(сдал(oid))], [])
 
 
 asyncio.run(main())

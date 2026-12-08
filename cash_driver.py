@@ -62,33 +62,27 @@ async def _driver_days(day: str) -> dict:
         return {}
 
 
-def homes(day: str, orders: list) -> dict:
-    """{водитель: район} за учётный день — где его строка в «Сборе выручки»
-    и куда идут деньги за всё, что он отвёз.
+def homes() -> dict:
+    """{водитель: район}: за каким районом водитель закреплён в программе
+    (реестр с перестановками; у уехавшего тоже). Туда идёт всё по его смене:
+    деньги за всё, что он отвёз, питание, расходы и его строка в «Сборе
+    выручки».
 
     Владелец, 8 дек 2026: «есть с — общая сумма. она из двух водителей,
-    один сдал а, другой б». Деньги за заказ на руках у того, кто его отвёз,
-    и сдаёт он их в своём районе: заказ другого района, взятый по дороге,
-    едет в сумму района водителя, а не района заказа. Раньше сумма района
-    шла по району заказа, а «Сдал» — по водителю, и они расходились: 5 дек
-    у района, где двое сдали 2 000 и 2 750, стояло 4 700 — два их заказа
-    другого района (100 + 150) ушли туда, а заказ на 200, отвезённый
-    водителем третьего района, пришёл сюда.
+    один сдал а, другой б», и следом: «расходы и питание водителя и вобще
+    учет смены считаются ТОЛЬКО за тем районом куда его закрепили
+    программно». Раньше сумма района шла по району заказа, а «Сдал» — по
+    водителю, и они расходились. 5 дек у района, где двое сдали 2 000 и
+    2 750, стояло 4 700: два их заказа другого района (100 + 150) ушли
+    туда, а заказ на 200, отвезённый водителем третьего района, пришёл сюда.
 
-    Район — по реестру, и у уехавшего тоже: его питание и расходы считаются
-    там же (owner_routes._cash_amounts). Кого в реестре нет — район первого
-    его доставленного заказа дня."""
+    Кого в реестре нет, тот ни за каким районом не закреплён, и район ему не
+    подбирается — ни по заказам, ни как-то ещё (см. rows и
+    owner_routes._cash_amounts)."""
     out: dict = {}
     for d in staff.all_drivers():
         name = str(d.get("name") or "").strip()
         oid = d.get("district") or ""
-        if name and oid in OFFICE_IDS:
-            out.setdefault(name, oid)
-    for o in orders:
-        if o.get("status") != "delivered" or bizday.order_day(o) != day:
-            continue
-        name = str(o.get("driver") or "").strip()
-        oid = o.get("office_id") or ""
         if name and oid in OFFICE_IDS:
             out.setdefault(name, oid)
     return out
@@ -113,27 +107,42 @@ async def rows(day: str, orders: list, driver_days: dict | None = None) -> dict:
             seen.add(name)
             by_o[oid].append(name)
 
-    # Реестр и кто возил заказы — каждый в районе, куда идут его деньги
+    # Каждый закреплённый водитель — в районе, за которым он закреплён
     # (homes). Уехавший без работы строки не получит: ниже отсеиваются все,
     # кто не работал (владелец, 27 сен 2026: уехавший денег не возит).
-    for name, oid in homes(day, orders).items():
+    for name, oid in homes().items():
         put(oid, name)
     # Делал сверку.
     for name, v in views.items():
         put(shift_recon._district_of(v, name), name)
+    # Возил, но ни за каким районом не закреплён (в реестре его нет): район ему
+    # не подбирается. Строка — в районе каждого его заказа и только с этими
+    # заказами, без питания и расходов: их считают только за районом, куда
+    # водителя закрепили (владелец, 8 дек 2026). Эти заказы и посчитаны в своих
+    # районах (owner_routes._cash_amounts), так что сумма дня там остаётся
+    # суммой строк. С 1 окт по 8 дек 2026 таких не было ни разу.
+    loose: dict = {}
+    for o in orders:
+        if o.get("status") != "delivered" or bizday.order_day(o) != day:
+            continue
+        name = str(o.get("driver") or "").strip()
+        oid = o.get("office_id") or ""
+        if name and name not in seen and oid in by_o:
+            loose.setdefault(oid, {}).setdefault(name, []).append(o)
 
     out: dict = {}
     for oid, names in by_o.items():
         rows_ = []
-        for name in names:
-            v = views.get(name)
-            dd = driver_days.get(name) or {}
+        cand = [(n, orders, True) for n in names] + [(n, os_, False) for n, os_ in (loose.get(oid) or {}).items()]
+        for name, src, pinned in cand:
+            v = views.get(name) if pinned else None
+            dd = (driver_days.get(name) or {}) if pinned else {}
             extras = dd.get("extras") or []
-            mine = shift_recon.mine(orders, name, day)
+            mine = shift_recon.mine(src, name, day)
             started = bool(v and v["started"])
             if not mine and not extras and dd.get("working") is None and not started:
                 continue                                     # не работал — строки нет
-            cash_app = v["cash_app"] if v else shift_recon.cash_app(orders, dd, name, day)
+            cash_app = v["cash_app"] if v else shift_recon.cash_app(src, dd, name, day)
             rows_.append({
                 "name": name,
                 "cash": v["cash"] if v else None, "cash_app": cash_app,

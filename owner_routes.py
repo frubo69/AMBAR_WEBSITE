@@ -4426,12 +4426,13 @@ async def _cash_amounts(day: str, orders: list) -> dict:
     import config_staff as _staff
     import cash_math
     import cash_driver
-    # Заказ — в районе того, кто его отвёз, а не района заказа: деньги у
-    # водителя, и сумма района — сумма того, что сдали его водители
-    # (владелец, 8 дек 2026: «есть с — общая сумма. она из двух водителей,
-    # один сдал а, другой б»; см. cash_driver.homes). Заказ без водителя —
-    # в своём районе, как раньше.
-    home = cash_driver.homes(day, orders)
+    # Заказ — в районе, за которым закреплён отвёзший его водитель
+    # (cash_driver.homes), а не в районе заказа: деньги у водителя, и сумма
+    # района — сумма того, что сдали его водители (владелец, 8 дек 2026: «есть
+    # с — общая сумма. она из двух водителей, один сдал а, другой б»). Заказ
+    # без водителя или с водителем, ни за каким районом не закреплённым, — в
+    # своём районе: район водителю не подбирается.
+    home = cash_driver.homes()
     by_o: dict = {o: [] for o in OFFICE_IDS}
     for o in orders:
         if o.get("status") != "delivered":
@@ -4441,7 +4442,6 @@ async def _cash_amounts(day: str, orders: list) -> dict:
         oid = home.get(str(o.get("driver") or "").strip()) or o.get("office_id") or ""
         if oid in by_o:
             by_o[oid].append(o)
-    reg = {str(d.get("name") or "").strip() for d in _staff.all_drivers()}
     try:
         saved = {r.get("driver"): r for r in await db.get_driver_days(day)}
     except Exception as e:                                   # noqa: BLE001
@@ -4471,10 +4471,10 @@ async def _cash_amounts(day: str, orders: list) -> dict:
                                          "amount": 0.0, "aed": 0.0})
                 x["amount"] = round(x["amount"] + amount, 2)
                 x["aed"] = round(x["aed"] + m_["aed"], 2)
+        # Питание и расходы — только водителей, закреплённых за районом
+        # (владелец, 8 дек 2026: «расходы и питание водителя и вобще учет
+        # смены считаются ТОЛЬКО за тем районом куда его закрепили программно»).
         team = [d for d in _staff.all_drivers() if d.get("district") == oid]
-        # Кого нет в реестре, но возил отсюда (homes) — его питание и расходы
-        # тоже здесь: из его «Сдал» они вычтены.
-        team += [{"name": n} for n, h in home.items() if h == oid and n not in reg]
         items, spend, pending, spend_card = [], 0, 0, 0
         for d in team:
             r = saved.get(d["name"]) or {}

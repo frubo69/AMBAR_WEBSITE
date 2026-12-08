@@ -2480,8 +2480,11 @@ async def _arch_body(request) -> tuple:
 @require_owner
 async def handle_pay_archive(request):
     """POST {name, day, month, nopay, as} — уехал в день day: закрыть период работы
-    (в этот день он уже не работает), как «Уезжает» в окладе. Уже в отъезде —
-    день отъезда прежний; «уезжает» позже выбранного дня — уезжает в выбранный.
+    (в этот день он уже не работает), как «Уезжает» в окладе. Ещё на работе, а
+    отъезд уже назначен наперёд — уезжает в выбранный день, раньше он назначенного
+    или позже (владелец, 8 дек 2026: «в какую дату его в архив уехавших отправили
+    в такую он и уехал»; до этого более поздний день молча не записывался). Уже
+    в отъезде — день отъезда прежний: ему этим запросом меняют только отметку.
 
     nopay (владелец, 8 дек 2026: «есть люди, которые уехали, и выплачивать им
     ничего не надо — пусть при нажатии «в архив уехавших» спрашивает, с
@@ -2506,9 +2509,10 @@ async def handle_pay_archive(request):
         listed = name in {p["name"] for p in _people(docs, None, True)}
         if not ("nopay" in body and listed and _away_of(work, _biz_day())):
             return _json({"error": "unknown_person"}, 404)
-    if work and work[-1]["to"] and work[-1]["to"] <= day:
+    if work and work[-1]["to"] and work[-1]["to"] <= min(day, _biz_day()):
         pass                                      # уже уехал — день отъезда прежний
     elif work and work[-1]["to"]:
+        # отъезд назначен (наперёд — на любой день, уехавшему — только раньше прежнего): уезжает в выбранный день
         work, err = pay.work_apply(work, "set", i=len(work) - 1, a=work[-1]["from"], b=day)
     else:
         work, err = pay.work_apply(work, "end", day)

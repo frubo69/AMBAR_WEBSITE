@@ -241,6 +241,15 @@ async def main():
     row = строка(r["book"], ОП)
     eq("пока работает, строка в ведомости стоит (иначе его не было бы нигде): 19 дней, к выплате 0",
        row and (row["work_days"], row["accrued"], row["to_pay"], row["nopay_all"], row["nopay_off"]), (19, 0, 0, True, 3800))
+    # день отъезда — выбранный при отправке в архив, и позже назначенного тоже (владелец, 8 дек 2026: «в какую
+    # дату его в архив уехавших отправили в такую он и уехал»); отметка при переносе на месте
+    st, r = await post(fr.handle_pay_archive, {"name": ОП, "day": "2026-12-25"})
+    eq("отъезд перенесли позже, на 25 декабря (ключа nopay нет) — день новый, отметка на месте",
+       (st, (await doc(ОП))["work"]), (200, [{"from": "2026-03-01", "to": "2026-12-25", "nopay": True}]))
+    row = строка(r["book"], ОП)
+    eq("дней стало 24, к выплате по-прежнему 0", row and (row["work_days"], row["to_pay"], row["nopay_all"], row["nopay_off"]), (24, 0, True, 4800))
+    st, r = await post(fr.handle_pay_archive, {"name": ОП, "day": "2026-12-20", "nopay": True})
+    eq("и обратно на 20 декабря", (st, (await doc(ОП))["work"]), (200, [{"from": "2026-03-01", "to": "2026-12-20", "nopay": True}]))
 
     print("── вернулся ───────────────────────────────────────────────────")
     st, r = await post(fr.handle_pay_return, {"name": ВОД2, "day": TODAY})

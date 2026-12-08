@@ -31827,6 +31827,9 @@ function pyrArchiveAsk(name, nopay, sw){
                  lbl: `${p.title || name} — день отъезда, в архив${nopay === true ? ' без выплаты' : ''}`};
   openDate('fbWork');
 }
+// День отъезда — выбранный в календаре: «в какую дату его в архив уехавших отправили в такую он и уехал»
+// (владелец, 8 дек 2026) — и раньше назначенного, и позже. Во всплывающей — день, как его записал сервер
+// (pyrGoneDay), а не как нажали: у того, кто уже уехал, день отъезда этим запросом не меняется.
 // nopay: true — «без выплаты», false — «с выплатой», не задано — отметка как была (сервер её не трогает).
 // sw — отметку меняют (уехавшему — любую, уезжающему — стоявшую «без выплаты»): во всплывающей и «с выплатой» словами.
 async function pyrArchiveSend(day, nopay, sw){
@@ -31839,13 +31842,22 @@ async function pyrArchiveSend(day, nopay, sw){
     if(res.archive) PYR_ARCH = res.archive;
     TEN = null; _tenAt = 0;                                      // лист премий — заново, уже без него
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-    _toast((day > _dayIsoFor(0) ? `${who} — уезжает ${fbWorkDay(day)}` : `${who} — в архиве`)
+    const gone = pyrGoneDay(res, name) || day;
+    _toast((gone > _dayIsoFor(0) ? `${who} — уезжает ${fbWorkDay(gone)}` : `${who} — в архиве`)
            + (nopay === true ? ', без выплаты' : sw ? ', с выплатой' : ''));
     ACC_BACK = null; accOpen(FB.personFrom || 'finpay');
   }catch(e){
     const code = ((e || {}).payload || {}).error;
     _toast(code === 'unknown_person' ? 'Его нет в ведомости' : FB_WK_ERR[code] || 'Не удалось положить в архив');
   }
+}
+// День отъезда человека по ответу сервера: из его строки в книге месяца, а нет строки — из списка архива.
+function pyrGoneDay(res, name){
+  const p = ((((res || {}).book || {}).pay || {}).people || []).find(x => x.name === name);
+  const w = (p && p.work) || [], last = w[w.length - 1];
+  if(last && last.to) return last.to;
+  const a = ((res || {}).archive || []).find(x => x.name === name);
+  return (a && a.gone) || '';
 }
 // ── Окно вопроса «С выплатой или без» ──
 // Одно на две страницы: слой (pq-*) встаёт внутри страницы — «Оклада» или оболочки зарплат («Архив

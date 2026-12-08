@@ -4639,7 +4639,7 @@ html.kb-up #accOv.pya #accMid{padding-bottom:var(--kb,0px)}
 #accOv.rpo #accRail,#accOv.rpo .stk-foot{display:none}
 #accOv.rpo.show #accMid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
 #accOv.rpo.bar-on #accMid{padding-bottom:var(--tbh,80px)}
-#accOv.rpo #ambar-rp-design{flex:1 1 auto;min-height:0;min-width:0;display:flex;flex-direction:column}
+#accOv.rpo #ambar-rp-design,#accOv .nav-ghost #ambar-rp-design{flex:1 1 auto;min-height:0;min-width:0;display:flex;flex-direction:column}
 #accOv.rpo:not(.bar-on) .rp-action-dock{padding-bottom:calc(12px + var(--safe-bottom,0px))}
 #accOv.rpo .stk-ttl-s:empty{display:none}
 html.kb #accOv.rpo #accMid{padding-bottom:0}
@@ -4947,6 +4947,10 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-money .rp-unit{font-size:10px;margin-left:4px}
 #ambar-rp-design .rp-action{background:var(--rp-gold);color:#251c0c;min-height:44px;border-radius:12px;font-size:13px;font-weight:600;padding:11px 16px;text-align:center;display:inline-flex;justify-content:center;align-items:center;gap:7px}
 #ambar-rp-design .rp-payment-right .rp-action{margin-top:9px;min-width:100px}
+/* «Аванс» и «Оплатил» / «Отменить» в строке списка зарплат — пара одного размера: колонки делят ширину поровну,
+   по самой широкой подписи; кнопка одна (платить нечего) — стоит на месте «Оплатил» */
+#ambar-rp-design .rp-pay-pair{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:9px}
+#ambar-rp-design .rp-pay-pair>.rp-action{margin-top:0}
 #ambar-rp-design .rp-action.rp-secondary{background:var(--rp-raised);color:var(--rp-text)}
 #ambar-rp-design .rp-action.rp-danger{background:var(--rp-danger);color:#ffe8eb}
 #ambar-rp-design .rp-full{width:100%;min-height:50px}
@@ -5084,6 +5088,11 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-app.rp-w355 .rp-payment-top{gap:7px}
 #ambar-rp-design .rp-app.rp-w355 .rp-stat-value,#ambar-rp-design .rp-app.rp-w355 .rp-account-balances .rp-stat-value{font-size:17px}
 #ambar-rp-design .rp-app.rp-w355 .rp-payment-name{font-size:12px}
+/* список зарплат на самой узкой ступени: паре «Аванс | Оплатил» рядом с именем тесно — она встаёт строкой под ним
+   во всю ширину, сумма остаётся справа от имени; кнопка одна — в правой половине, на месте «Оплатил» */
+#ambar-rp-design .rp-app.rp-w355 .rp-pay-side{display:contents}
+#ambar-rp-design .rp-app.rp-w355 .rp-pay-pair{grid-column:1/-1;grid-auto-flow:row;grid-template-columns:1fr 1fr;margin-top:2px}
+#ambar-rp-design .rp-app.rp-w355 .rp-pay-pair>.rp-action:only-child{grid-column:2}
 #ambar-rp-design .rp-app.rp-h700 .rp-page-content{gap:12px}
 #ambar-rp-design .rp-app.rp-h700 .rp-tile,#ambar-rp-design .rp-app.rp-h700 .rp-submenu .rp-tile{min-height:84px;gap:10px;padding:12px 10px}
 #ambar-rp-design .rp-app.rp-h700 .rp-overview{padding-bottom:12px}
@@ -30062,7 +30071,8 @@ function rpoMount(page, key, content, dock, dockCls){
   ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'apg');
   ov.classList.add('rpo');
   mid.classList.remove('xs-fix', 'ap-host');
-  if(!document.getElementById('ambar-rp-design')){
+  // оболочку ищем в самой середине: страница-призрак сдвига экрана (.nav-ghost, уход на «Аванс») держит свою такую же
+  if(!mid.querySelector('#ambar-rp-design')){
     mid.innerHTML = `<div id="ambar-rp-design" lang="ru"><section class="rp-app" aria-label="РП−">
       <div class="rp-scroll" id="rpScroll"><main class="rp-page-content" id="fbPayBody"></main></div>
       <div class="rp-action-dock" id="rpDock" role="group" aria-label="Действия страницы" hidden></div></section></div>`;
@@ -30683,7 +30693,8 @@ function fbRpExtraRows(b){
 // ── «Зарплаты»: страница оплаты, как у аренды ─────────────────────────────
 // Люди по ролям: сколько к выплате и кнопка «Оплатил»; выплаченное зелёным с
 // «Отменить» (убирает последнюю выплату этого человека за месяц).
-function fbSalPay(){
+// back — возврат с «Аванса» (fbSalAdvBack): толчок отдачи уже дал сам переход.
+function fbSalPay(back){
   const b = fbBook(FB.month); if(!b) return;
   FB.shot = null; FB.line = ''; FB.lineSet = false; FB.lpage = null; FB.rentGrp = null; FB.salPage = true;
   FB.hist = null; FB.sec = null; FB.who = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
@@ -30691,7 +30702,7 @@ function fbSalPay(){
   fbActSet(fbStaffPill(fbSalPayCount(b)));
   rpoMount('payroll', 'sal', fbSalPayHtml(b), '');
   ACC_BACK = () => { fbActSet(''); fbRpOutPage(); };
-  try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
+  if(!back) try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
 function fbSalPayPaint(){
   const b = fbBook(FB.month); if(!b) return;
@@ -30725,21 +30736,69 @@ function fbSalLast(p){
 // Строка человека: оклад и дни, под ними удержания, премия и выплаченное;
 // справа сумма и «Оплатил». Выплачено — сумма зелёным, «Выплачено <дата>» и
 // «Отменить» (убирает последнюю выплату этого человека за месяц).
+// Слева от «Оплатил» — «Аванс» (владелец, 8 дек 2026, со снимком этой страницы:
+// «сюда тоже добавь чтобы можно было выдать аванс»): та же страница «Аванс», что
+// за «Выдать аванс» у человека в ведомости (fbSalAdv → pyaOpen). Кнопка есть у
+// каждого — и у выплаченного (рядом с «Отменить»), и у того, кому платить нечего
+// (одна, на месте «Оплатил»): на странице человека аванс тоже доступен всегда.
+// Пара — одного размера (.rp-pay-pair); на самой узкой ступени экрана (rp-w355) она встаёт строкой
+// под именем (.rp-pay-side).
 function fbSalRow(p){
   const last = fbSalLast(p);
   const done = p.left <= 0 && p.paid > 0;
   const sym = p.cur === 'USD' ? '$' : 'AED';
   const meta = done ? [] : p.rate === null ? ['оклад не задан']
-    : [`${fbFmt(p.rate)} ${sym} ${p.unit === 'day' ? 'в день' : 'в месяц'} · ${p.days} дн`,
+    : [`${fbFmt(p.rate)} ${sym} ${p.unit === 'day' ? 'в день' : 'в месяц'} · ${p.days}&nbsp;дн`,   // «N дн» не рвётся: рядом с парой кнопок строке теснее
        [p.minus ? `удержано ${fbFmt(p.minus)}` : '', p.plus ? `премия ${fbFmt(p.plus)}` : '', p.paid ? `выплачено ${fbFmt(p.paid)}` : ''].filter(Boolean).join(' · ')].filter(Boolean);
   const status = done ? `<span class="rp-due">Выплачено ${escS(fbDayT(last ? last.day : ''))}</span>` : '';
   const sum = done ? p.paid : (p.left > 0 ? p.left : 0);
   // платить нечего (оклад не задан) — и кнопки нет, чтобы не жать впустую
   const btn = done ? `<button type="button" class="rp-action rp-danger" data-n="${escS(p.name)}" onclick="fbSalUndo(this.dataset.n)">Отменить</button>`
             : sum ? `<button type="button" class="rp-action" data-n="${escS(p.name)}" onclick="fbPayOut(this.dataset.n)">Оплатил</button>` : '';
-  return `<div class="rp-payment"><div class="rp-payment-top"><div><div class="rp-payment-name">${escS(p.title || p.name)}</div>
+  const adv = `<button type="button" class="rp-action rp-secondary" data-n="${escS(p.name)}" onclick="fbSalAdv(this.dataset.n)">Аванс</button>`;
+  return `<div class="rp-payment" data-n="${escS(p.name)}"><div class="rp-payment-top"><div><div class="rp-payment-name">${escS(p.title || p.name)}</div>
       <div class="rp-payment-meta">${meta.join('<br>')}${meta.length && status ? '<br>' : ''}${status}</div></div>
-      <div class="rp-payment-right">${rpoMoney(sum, done ? 'ok' : '')}${btn}</div></div></div>`;
+      <div class="rp-payment-right rp-pay-side">${rpoMoney(sum, done ? 'ok' : '')}<div class="rp-pay-pair">${adv}${btn}</div></div></div></div>`;
+}
+// «Аванс» со строки: страница «Аванс» этого человека въезжает справа, как со страницы «Оклад». Откуда
+// пришли — помним (FB.advFrom: раздел — finrpout с вкладки или finrp из «Сейфа», — месяц и где на
+// экране стояла строка): стрелка и свайп с края вернут ровно сюда (fbSalAdvBack). Страница «РП−»
+// уходит — её флаг снимаем: обновления книги дальше идут «Авансу» (fbRepaint).
+function fbSalAdv(name){
+  const sc = document.getElementById('rpScroll');
+  const row = sc && [...sc.querySelectorAll('.rp-payment[data-n]')].find(x => x.dataset.n === name);
+  const from = {view: ACC_VIEW === 'finrp' ? 'finrp' : 'finrpout', name, month: FB.month, top: sc ? sc.scrollTop : 0,
+                off: row ? row.getBoundingClientRect().top - sc.getBoundingClientRect().top : null};
+  FB.salPage = false;
+  FB.person = name; FB.personFrom = 'finpay'; FB.personSub = 'advance'; PYS.extra = false;
+  FB.advFrom = from;
+  navGo(1, () => accOpen('finperson'));
+}
+// «Назад» с такого «Аванса»: тот же раздел и та же страница списка, месяц — общий (перелистнули на
+// «Авансе» — список за него), строка человека — на прежнем месте экрана: над ней после записи могло
+// стать на строчку больше или меньше, поэтому меряем от неё, а не от начала ленты. Страница встаёт под
+// уезжающим «Авансом» уже готовой — своего въезда у неё нет. Книги месяца ещё нет (месяц только что
+// перелистнули) — «Загрузка…», пришла — список; не пришла — картинка с повтором.
+function fbSalAdvBack(){
+  const from = FB.advFrom || {};
+  FB.advFrom = null; FB.personSub = null;
+  accOpen(from.view === 'finrp' ? 'finrp' : 'finrpout', () => {
+    const m = FB.month = FB.month || fbMonthNow(), view = ACC_VIEW;
+    const show = () => {
+      fbSalPay(true);
+      const sc = document.getElementById('rpScroll'), body = document.getElementById('fbPayBody');
+      if(!sc || !body || !FB.salPage) return;
+      body.classList.remove('rp-fwd', 'rp-bk');
+      const row = [...sc.querySelectorAll('.rp-payment[data-n]')].find(x => x.dataset.n === from.name);
+      sc.scrollTop = row && from.off != null ? row.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - from.off
+                   : from.month === m ? (from.top || 0) : 0;
+      RPO.pos.sal = sc.scrollTop;
+    };
+    if(fbBook(m)){
+      show();
+      if(fbStale(m)) fbLoad(m).then(() => { if(FB.month === m && ACC_VIEW === view) fbRepaint(); }).catch(() => {});
+    } else fbMonthScreen('Зарплаты').then(b => { if(b && FB.month === m && ACC_VIEW === view && !FB.salPage && !FB.rpOut) show(); });
+  });
 }
 // Отменить выплату: уходит последняя запись зарплаты этого человека за месяц
 async function fbSalUndo(name){
@@ -31651,7 +31710,7 @@ function fbPersonOpen(name, from){
     FB.payPos = main ? {month: FB.month, name, top: main.scrollTop,
                         off: row ? row.getBoundingClientRect().top - main.getBoundingClientRect().top : 0} : null;
   }
-  FB.person = name; FB.personFrom = from || 'finpay'; FB.personSub = null; PYS.extra = false;
+  FB.person = name; FB.personFrom = from || 'finpay'; FB.personSub = null; PYS.extra = false; FB.advFrom = null;
   navGo(1, () => accOpen('finperson'));               // страница человека въезжает справа
   ACC_BACK = pyrPersonBack;
 }
@@ -33613,7 +33672,10 @@ function pysBack(){
 // молча не подменять). Способ и начало удержания — одни на всех людей, пока приложение открыто
 // (PYA.pref); набранные сумма, «в месяц» и комментарий — по человеку и месяцу (PYA.drafts): уход на
 // «Оклад» и возврат их не стирают, после выдачи поля чистые. Назад и свайп с края — на «Оклад», на
-// прежнее место; открыто окно — стрелка сначала закрывает его (pyaBack).
+// прежнее место; открыто окно — стрелка сначала закрывает его (pyaBack). Вторая дверь сюда — кнопка
+// «Аванс» в строке человека на странице «РП−» → «Зарплаты» (владелец, 8 дек 2026: «сюда тоже добавь
+// чтобы можно было выдать аванс», fbSalAdv): страница, расчёт и запись те же, назад и свайп — на тот
+// список, к той же строке (FB.advFrom, fbSalAdvBack).
 // Контроллер страницы — advance-controller.js пакета как есть, в своём замыкании.
 const PYAC = (() => {
 /* Presentation controller. The host owns the book, quote, validation and money writes.
@@ -34027,7 +34089,8 @@ async function pyaOpen(who){
   const m = FB.month = FB.month || fbMonthNow();
   if(PYS.off.length) pysUnmount();
   _setText('accTitle', 'Аванс'); _setText('accSub', who);
-  ACC_BACK = () => { FB.personSub = null; PYS.back = true; accOpen('finperson'); };
+  // назад — на «Оклад»; пришли со страницы «РП−» → «Зарплаты» (fbSalAdv) — на неё
+  ACC_BACK = FB.advFrom ? fbSalAdvBack : () => { FB.personSub = null; PYS.back = true; accOpen('finperson'); };
   const gone = () => FB.month !== m || ACC_VIEW !== 'finperson' || FB.personSub !== 'advance';
   pyaMount(); pyaSync();
   if(!fbBook(m)){
@@ -35751,9 +35814,10 @@ function navPlay(parts, x0, v0, W, done){
 function navFlow(){ return ACC_VIEW === 'finperson'; }
 function navSig(){ return ACC_VIEW + '|' + (FB.personSub || '') + '|' + (FB.person || ''); }
 function navStill(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
+// Оболочка «РП−» (#ambar-rp-design) — тоже целая страница: с её списка зарплат уходят на «Аванс» (fbSalAdv).
 function navWhole(mid){
   const k = mid && mid.firstElementChild;
-  return !!k && mid.childElementCount === 1 && (k.id === 'ambar-payroll' || k.id === 'ambar-salary-mobile' || k.id === 'ambar-advance-host');
+  return !!k && mid.childElementCount === 1 && (k.id === 'ambar-payroll' || k.id === 'ambar-salary-mobile' || k.id === 'ambar-advance-host' || k.id === 'ambar-rp-design');
 }
 function navBind(){
   const ov = document.getElementById('accOv');
@@ -35816,7 +35880,7 @@ function navGo(dir, fn){
   // NAV.plain — страницу уже увёл жест (navDragEnd): сам шаг идёт без сдвига
   const plain = !ov || !mid || NAV.plain || !ov.classList.contains('show') || !navWhole(mid) || (navStill() && !from);
   const out = plain ? null : navSnap();
-  if(out){ out.ttl = _navText('accTitle'); out.sub = _navText('accSub'); }   // шапка уходящей страницы — её вернёт жест (navHead)
+  if(out){ out.ttl = _navText('accTitle'); out.sub = _navText('accSub'); out.act = (document.getElementById('accAct') || {}).innerHTML || ''; }   // шапка уходящей страницы (и то, что стояло в ней справа: «20 сотрудников» у списка «РП−») — её вернёт жест (navHead)
   NAV.inGo = true;
   try{ fn(); }
   catch(e){ NAV.under.length = 0; throw e; }
@@ -35847,7 +35911,7 @@ function navRun(dir, out, from){
       if(run.pl) run.pl.stop();
       top.classList.remove('nav-top'); top.style.transform = ''; low.style.transform = '';
       shade.remove(); out.el.remove(); ov.classList.remove('nav-on');
-      if(dir > 0) NAV.under.push({el: out.el, sc: out.sc, w: out.w, bottom: out.bottom, sig: navSig(), ttl: out.ttl, sub: out.sub});
+      if(dir > 0) NAV.under.push({el: out.el, sc: out.sc, w: out.w, bottom: out.bottom, sig: navSig(), ttl: out.ttl, sub: out.sub, act: out.act});
     }};
   // Слои трогаются со второго кадра: первый рисует новую страницу на исходном месте (он тяжёлый —
   // вёрстка целой страницы), и движение не начинается рывком на то время, что он занял. Дальше их
@@ -35869,6 +35933,7 @@ function _navText(id){ const el = document.getElementById(id); return el ? el.te
 function navHead(u){
   if(!u || u.ttl == null) return;
   _setText('accTitle', u.ttl); _setText('accSub', u.sub || '');
+  if(u.act){ const a = document.getElementById('accAct'); if(a) a.innerHTML = u.act; }
   navTitle(-1);
 }
 // Заголовок в шапке меняется вместе со страницей: короткий въезд с той же стороны, что и страница.
@@ -36006,9 +36071,12 @@ function navDragEnd(vx, cancel){
   });
 }
 
-function accOpen(id){
+// own — раздел тот же, а встать надо сразу на его внутреннюю страницу, минуя корень (возврат с «Аванса»
+// на «РП−» → «Зарплаты», fbSalAdvBack): вместо входа раздела зовётся она.
+function accOpen(id, own){
   if(id === 'stock'){ openStock(); return; }          // у склада уже свой экран
   navBind();
+  if(id !== 'finperson') FB.advFrom = null;            // «Аванс» со страницы «РП−» помнит, куда возвращаться, только пока открыт сам
   if(!NAV.inGo){ navEnd(); NAV.under.length = 0; }     // переход мимо navGo — слоёв сдвига и «страниц под текущей» больше нет
   { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
   pysUnmount();                                        // страница «Оклад» уходит вместе с серединой — снять её слушатели
@@ -36025,6 +36093,7 @@ function accOpen(id){
   document.getElementById('accFoot').innerHTML = '';   // подвал у каждого свой
   document.getElementById('accAct').innerHTML = '';    // и действие в шапке тоже
   if(!NAV.plain) try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}   // страницу увёл жест — толчок был при отпускании пальца
+  if(own){ own(); return; }
   if(id === 'expenses') accExpenses();
   if(id === 'order')    { ORD_BRANCH = null; accOrder(); }
   if(id === 'promo')    accPromo();
@@ -36108,7 +36177,7 @@ function accClose(){
 // чек-лист (CKL_RETURN) остаётся за отчётом ревизии, который там лежит.
 function _accClose(keepCkl){
   ACC_BACK = null; NM_BACK = null; NM_WANT = null;
-  FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = '';   // стрелки «назад» в список зарплат, в «Сейф» и на вкладку из РП− — только пока раздел открыт
+  FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = ''; FB.advFrom = null;   // стрелки «назад» в список зарплат, в «Сейф», на вкладку из РП− и с «Аванса» на «РП−» → «Зарплаты» — только пока раздел открыт
   SFY.view = 'home'; SFY.pos = {home: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
   document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'rpo', 'pys', 'pya');
   pysUnmount(); pyrAddUnmount(); pyaUnmount(); pyqClose(); PYS.extra = false; FB.payPos = null; FB.payBack = false;   // «Оклад» снят; место в ведомости помним только пока раздел открыт

@@ -30326,16 +30326,19 @@ function fbRpOutCard(b){
   ${fbSelRow(nb, sel, 'rpo')}`;
 }
 // Сумма карточки: расходы из РП за день или месяц по выбранным статьям. Без
-// фильтра — ровно то число, что и везде (safe.rp_out месяца, expenses_sum дня);
-// с фильтром — по записям: сумма минус покрытое депозитом, дни до начала учёта
-// не считаются — как считает сервер (finance_calc, exp_sum).
+// фильтра — то же число, что и везде (safe.rp_out месяца, expenses_sum дня), и к
+// нему расходы дней до начала учёта: в сейф и в стопки они не входят (finance_calc
+// обнуляет такие дни), а на карточке видны, как и в «Истории РП−» (владелец, 9 дек
+// 2026, после старта учёта с 8 дек: «рп- куда пропал ты еблан бля 6 числом?? оно
+// не должно влиять на сейф просто пусть останется»). С фильтром — по записям:
+// сумма минус покрытое депозитом, тоже вместе с днями до начала учёта.
 function fbRpOutSum(b){
   const sel = FB.rpoSel || [], day = FB.rpoMode !== 'month' ? fbRpOutDay() : null;
   const days = day ? (b.days || []).filter(d => d.day === day) : (b.days || []);
-  if(!sel.length) return day ? (days[0] ? days[0].expenses_sum : 0) : (b.safe || {}).rp_out;
-  let s = 0;
-  days.forEach(d => { if(d.before) return; (d.expenses || []).forEach(e => { if(fbSelFit(b, e, sel)) s += fbExpCash(e); }); });
-  return Math.round(s);
+  const rows = list => list.reduce((s, d) => s + (d.expenses || []).reduce((t, e) => t + (fbSelFit(b, e, sel) ? fbExpCash(e) : 0), 0), 0);
+  if(sel.length) return Math.round(rows(days));
+  const base = day ? (days[0] && !days[0].before ? +days[0].expenses_sum || 0 : 0) : +((b.safe || {}).rp_out) || 0;
+  return Math.round(base + rows(days.filter(d => d.before)));
 }
 // Что фонд отдал по записи: сумма минус списанное из депозита (у самого взноса списания нет)
 function fbExpCash(e){ const a = +e.amount || 0; return a - (e.deposit ? 0 : Math.max(0, Math.min(+e.dep_use || 0, a))); }

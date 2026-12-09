@@ -105,6 +105,9 @@ def _tips_for(orders) -> dict:
     у заказа из приложения оператора нет вообще — такие идут в общий котёл,
     владелец делит их сам.
 
+    С заказа «Эмуляцией» чая нет (владелец, 9 дек 2026), как и в
+    cash_math.order_tea.
+
     Возвращает {total, pool, by_operator: {id: сумма}, bottles}.
     """
     cat = {p.get("id"): p for p in _read_catalog()}
@@ -112,6 +115,8 @@ def _tips_for(orders) -> dict:
     by_op: dict[str, int] = {}
     for item in orders:
         o = item[1] if isinstance(item, tuple) else item
+        if o.get("crypto_emu"):
+            continue
         for it in (o.get("items") or []):
             rate = int((cat.get(it.get("id")) or {}).get("tip") or 0)
             if rate <= 0:
@@ -1666,11 +1671,14 @@ def _tips_by_driver(pairs) -> tuple:
 
     Ставка — в catalog.json у позиции. Чаевые идут тому, кто вёз: у ручного
     заказа водитель записан явно, у заказа из приложения его никто не назначал —
-    такие складываются в «без водителя», и владелец делит их сам."""
+    такие складываются в «без водителя», и владелец делит их сам. С заказа
+    «Эмуляцией» чая нет (владелец, 9 дек 2026)."""
     cat = {p.get("id"): p for p in _read_catalog()}
     total = bottles = 0
     by_driver: dict[str, int] = {}
     for _, o in pairs:
+        if o.get("crypto_emu"):
+            continue
         amount = qty_sum = 0
         for it in (o.get("items") or []):
             rate = int((cat.get(it.get("id")) or {}).get("tip") or 0)

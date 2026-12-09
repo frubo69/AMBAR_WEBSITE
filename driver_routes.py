@@ -922,7 +922,9 @@ async def _shift_summary(me: dict, day: str | None = None) -> dict:
     by_op: dict = {}
     for o in mine:
         total = int(o.get("total") or 0)
-        tip = int(o.get("tip") or 0)
+        # чай клиента с «Эмуляции» не считается, как и бутылочный
+        # (cash_math.order_tea, владелец, 9 дек 2026)
+        tip = 0 if _cash.is_crypto_emu(o) else int(o.get("tip") or 0)
         m = str(o.get("payment_method") or "").lower()
         if m == "free":
             pay["free"]["n"] += 1; pay["free"]["aed"] += total

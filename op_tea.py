@@ -6,7 +6,8 @@
 Что считается. Чай — ставка «чайной» позиции каталога (поле tip, 50 AED за
 бутылку) плюс чай клиента, со всех доставленных заказов района за учётный
 день (cash_math.order_tea). Ровно эту сумму старший забирает у района второй
-пачкой в «Сборе выручки» и видит в «Команде» чаевыми района.
+пачкой в «Сборе выручки» и видит в «Команде» чаевыми района. С заказа
+«Эмуляцией» чая нет (владелец, 9 дек 2026) — ни в днях, ни «в работе».
 
 Кому. Оператору района в тот день — тому, кто записан в открытии смены
 района (shift_opens.operator: раскладка на момент открытия, с перестановками).
@@ -29,7 +30,8 @@ from config_offices import OFFICE_CODES
 # Из заказа нужно только это: месяц заказов целиком — полмегабайта адресов и
 # переписки, которые экрану чая ни к чему.
 FIELDS = ["order_id", "timestamp", "confirmed_at", "delivered_at", "day", "status",
-          "office_id", "items.id", "items.name", "items.qty", "tip", "dispatch_operator", "driver"]
+          "office_id", "items.id", "items.name", "items.qty", "tip", "dispatch_operator", "driver",
+          "crypto_emu"]
 
 # Панель спрашивает чай раз в минуту с каждого устройства; месяц заказов на
 # всех один. Прошлые месяцы не меняются — держим дольше.
@@ -85,7 +87,9 @@ async def month(month: str, test: bool = False) -> dict:
         opens = await db.shift_opens_between(first, last)
         rates = cash_math.tea_rates()
         for o in orders:
-            if o.get("status") != "delivered":
+            # «Эмуляция» — без чая: строки заказа здесь считаются сами, мимо
+            # cash_math.order_tea, поэтому и метка проверяется здесь.
+            if o.get("status") != "delivered" or cash_math.is_crypto_emu(o):
                 continue
             day = bizday.order_day(o)
             if not day or not first <= day <= last:

@@ -14,9 +14,13 @@
     сообщение операторам и уведомление владельцу слово в слово;
   • всё, что видят водитель и оператор (карточка в приложениях, карточка в
     боте, итоги смены, две пачки, сверка, доска дня), с меткой и без неё
-    одинаково, а у «Эмуляции» — как у настоящей крипты;
+    одинаково, а у «Эмуляции» — как у настоящей крипты; кроме чая;
   • выручка владельца (обзор, столбики, район, книга дня, кошелёк, люди) —
-    без «Эмуляции», чай с неё водитель отдаёт, как с крипты;
+    без «Эмуляции»;
+  • чая с «Эмуляции» нет нигде — ни бутылочного, ни клиентского: обе пачки и
+    итоги смены водителя, сбор выручки, книга дня, чай операторов, «Люди»
+    (владелец, 9 дек 2026: «сделай так чтобы по эмуляции оплаты криптой чай
+    не считался для всех аккаунтов»; до того чай с неё водитель отдавал);
   • флаг клиента видит и меняет только владелец, не менеджер;
   • оффер и тест-заказ «Эмуляцией» не оформить — как и криптой.
 
@@ -147,7 +151,11 @@ async def main():
     tb = card_b[0] if isinstance(card_b, tuple) else card_b
     ta = card_a[0] if isinstance(card_a, tuple) else card_a
     eq("карточка в боте: как у настоящей", str(tb).replace(ob["order_id"], "#"), str(ta).replace("AMBREAL001", "#"))
-    eq("две пачки водителя: с меткой = без", cash_math.piles([oa, ob], []), cash_math.piles([oa, strip(ob)], []))
+    tea_a, tea_b = cash_math.order_tea(oa), cash_math.order_tea(strip(ob))
+    eq("без метки у заказа есть чай (иначе проверки чая пустые)", (tea_a > 0, tea_b > 0), (True, True))
+    eq("чай «Эмуляции» — 0, и клиентский тоже", (cash_math.order_tea(ob), cash_math.order_tea({**ob, "tip": 20})), (0, 0))
+    eq("две пачки водителя: «Эмуляция» чая не добавляет", cash_math.piles([oa, ob], []), cash_math.piles([oa], []))
+    eq("две пачки водителя: без метки тот же заказ дал бы чай", cash_math.piles([oa, strip(ob)], [])["tea"], tea_a + tea_b)
     eq("сверка смены: «крипта»", [r["pay"] for r in shift_recon.order_rows([oa, ob])], ["крипта", "крипта"])
 
     saved = (dr.db.get_orders_in_range, dr.db.get_driver_day, dr.db.writeoff_list, dr._biz_day)
@@ -162,7 +170,12 @@ async def main():
     dr.db.get_orders_in_range = _rng_b
     m2 = await dr._shift_summary({"name": "Тест-водитель 1", "district": D0["id"]}, day)
     (dr.db.get_orders_in_range, dr.db.get_driver_day, dr.db.writeoff_list, dr._biz_day) = saved
-    eq("итоги смены водителя: с меткой = без", m1, m2)
+    TEA_KEYS = ("hand", "tips", "tips_cash", "tips_other", "tips_by")
+    rest = lambda m: {k: v for k, v in m.items() if k not in TEA_KEYS}
+    eq("итоги смены водителя: всё, кроме чая, с меткой = без", rest(m1), rest(m2))
+    eq("итоги смены водителя: чай только с настоящей", (m1["hand"]["tea"], m2["hand"]["tea"]), (tea_a, tea_a + tea_b))
+    eq("итоги смены водителя: сдать столько же, чай ушёл в выручку",
+       (m1["hand"]["in_hand"], m1["hand"]["revenue"] - m2["hand"]["revenue"]), (m2["hand"]["in_hand"], tea_b))
     eq("у водителя оба — крипта", (m1["pay"]["crypto"]["n"], m1["pay"]["crypto"]["aed"]), (2, 2 * TOTAL))
 
     async def scope(request, w): return set(), [D0["id"]]
@@ -184,10 +197,10 @@ async def main():
 
     print("\nвыручка владельца")
     s = (await fr._sales([day]))[day]
-    tea = cash_math.order_tea(oa) + cash_math.order_tea(ob) - int(oa.get("tip") or 0) - int(ob.get("tip") or 0)
+    tea = tea_a - int(oa.get("tip") or 0)
     eq("книга: выручка и крипта — только настоящий", (s["gross"], s["crypto"], s["orders"]), (TOTAL, TOTAL, 1))
     eq("книга: «без оплаты» не тронута", s["free"], 0)
-    eq("книга: чай с обоих (водитель его отдаёт)", (s["tea"], tea > 0), (tea, True))
+    eq("книга: чай только с настоящего", (s["tea"], tea > 0), (tea, True))
     w = await wr._crypto_orders(set(), day[:7])
     eq("кошелёк: ждёт перевод только по настоящему", (w["n"], w["aed"], [x["order_id"] for x in w["free"]]),
        (1, TOTAL, ["AMBREAL001"]))
@@ -201,6 +214,22 @@ async def main():
     rq = make_mocked_request("GET", f"/api/owner/office?id={D0['id']}&period=today"); rq["owner_id"] = 1
     off = json.loads((await unwrap(owr.handle_office)(rq)).text)
     eq("район: выручка и крипта — только настоящий", (off["revenue"]["current"], off["by_method"]["crypto"]["aed"]), (TOTAL, TOTAL))
+
+    print("\nчай «Эмуляции» не считается нигде")
+    bottles_a = tea_a - int(oa.get("tip") or 0)              # чай по каталогу, без клиентского
+    eq("обзор: чай операторам — только с настоящего", fin["tips_out"]["total"], bottles_a)
+    ca = (await owr._cash_amounts(day, [oa, ob]))[D0["id"]]
+    eq("сбор выручки: чай района — только с настоящего", ca["tips"], tea_a)
+    eq("сбор выручки: без метки было бы с обоих", (await owr._cash_amounts(day, [oa, strip(ob)]))[D0["id"]]["tips"], tea_a + tea_b)
+    import op_tea
+    op_tea._CACHE.clear()
+    mt = await op_tea.month(day[:7])
+    eq("чай операторов: только с настоящего", ([r["id"] for r in mt["rows"]], sum(r["aed"] for r in mt["rows"])),
+       (["AMBREAL001"], tea_a))
+    eq("«Люди»: чай по каталогу — только с настоящего",
+       (owr._tips_by_driver([(None, oa), (None, ob)])[0], owr._tips_for([oa, ob])["total"]), (bottles_a, bottles_a))
+    eq("«Люди»: без метки было бы с обоих", owr._tips_by_driver([(None, oa), (None, strip(ob))])[0],
+       bottles_a + tea_b - int(ob.get("tip") or 0))
 
     print("\nфлаг клиента — только владельцу")
     u = await db.get_user(EMU)

@@ -327,10 +327,11 @@ async def state() -> dict:
     # раньше: выводы и расходы любого дня.
     late = sd > START_DAY
     days = await db.fin_days_crypto()
-    entries = await db.fin_entries_crypto()
+    entries_all = await db.fin_entries_crypto()
+    entries = entries_all
     if late:
         days = [d for d in days if str(d.get("_id") or d.get("day")) >= sd]
-        entries = [e for e in entries if str(e.get("day") or "") >= sd]
+        entries = [e for e in entries_all if str(e.get("day") or "") >= sd]
     по_дням, alloc, exp, wd_free, wd_rp, fee_in = _deltas(days, entries)
     # Открытие счёта РП криптой в день старта: лежит в по_дням тем же днём —
     # остаток по дням, «можно ли снять» и открытие следующих месяцев видят его
@@ -367,7 +368,13 @@ async def state() -> dict:
     # биржа ещё не забрала к себе.
     rep = None
     try:
-        rep = await _by_report(entries, rp)
+        # Остаток по отчёту — то, что лежит на кошельке на самом деле: всё
+        # потраченное криптой после отчёта его уменьшило, даже если это было
+        # раньше дня старта учёта. Записи «до учёта» здесь не отсекаются
+        # (9 дек 2026: старт перенесли на 8 дек, а расходы РП− криптой 6 дек
+        # были уже после отчёта — без них кошелёк и свободная крипта выросли бы
+        # на 10 810 AED, и свободную предложило бы в РП+).
+        rep = await _by_report(entries_all, rp)
     except Exception as e:                                   # noqa: BLE001
         log.warning(f"[crypto] остаток по отчёту не посчитан: {e}")
     if rep:

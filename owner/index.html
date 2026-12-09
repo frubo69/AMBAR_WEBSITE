@@ -38732,6 +38732,31 @@ function scanLive(id){
   if(о) о.classList.add('scan-live');
 }
 
+// Почему камера не открылась — строкой в лог сервера. На экране отказ один
+// («Нет доступа к камере»), а причин несколько: доступ не дан, камера занята,
+// телефон не принял параметры. Отсюда их не различить, а чинить вслепую нельзя
+// (владелец, 9 дек 2026: камера на свободной проверке и на сканировании не
+// открывается). Две дороги, обе без личного: связь звонков (CALL._diag →
+// журнал ambar-api) и запрос маленького файла с причиной в адресе (журнал
+// nginx) — связь могла ещё не подняться.
+async function scanDiag(e){
+  try{
+    const w = (window.Telegram && Telegram.WebApp) || {};
+    let perm = '?';
+    try{
+      if(navigator.permissions && navigator.permissions.query)
+        perm = await Promise.race([navigator.permissions.query({name: 'camera'}).then(r => r.state),
+                                   new Promise(r => setTimeout(() => r('…'), 400))]);
+    }catch(_){ perm = 'n/a'; }
+    const why = typeof e === 'string' ? e : `${(e && e.name) || 'Error'}: ${String((e && e.message) || e || '').slice(0, 90)}`;
+    const line = `scan ${why} · perm ${perm} · sec ${window.isSecureContext ? 1 : 0} · md ${navigator.mediaDevices ? 1 : 0}`
+      + ` · vis ${document.visibilityState} · tg ${w.version || '?'} ${w.platform || '?'}`;
+    try{ localStorage.setItem('ambar_cam_err', new Date().toISOString() + ' ' + line); }catch(_){}
+    if(typeof CALL !== 'undefined' && CALL && CALL._diag) CALL._diag(line);
+    fetch('jsQR.js?camdiag=' + encodeURIComponent(line.slice(0, 300)), {method: 'HEAD', cache: 'no-store'}).catch(() => {});
+  }catch(_){}
+}
+
 const SCAN = {
   stream:null, video:null, cv:null, ctx:null, raf:null, onLost:null,
   seen:new Set(),          // коды этой сессии
@@ -38769,6 +38794,30 @@ const SCAN = {
     return (plain || pool[0]).deviceId;
   },
 
+  // Камеру просим до трёх раз, каждый раз проще: полное разрешение с задней
+  // камерой → просто задняя → любая. Отказ в самом доступе (NotAllowedError,
+  // SecurityError) не повторяем — телефон ответит тем же. Каждый отказ уходит
+  // в лог сервера (scanDiag): на экране он один, а причины разные (9 дек 2026).
+  async _open(VIDEO){
+    const tries = [{video: {...VIDEO, facingMode: {ideal: 'environment'}}, audio: false},
+                   {video: {facingMode: {ideal: 'environment'}}, audio: false},
+                   {video: true, audio: false}];
+    let last = null;
+    for(const c of tries){
+      try{
+        if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+          const e = new Error('navigator.mediaDevices нет'); e.name = 'NoMediaDevices'; throw e; }
+        const s = await navigator.mediaDevices.getUserMedia(c);
+        if(last) scanDiag('открылась с попытки ' + (tries.indexOf(c) + 1) + ' после ' + last.name);
+        return s;
+      }catch(e){
+        last = e; scanDiag(e);
+        if(/NotAllowed|Security|NoMediaDevices/.test(String(e && e.name))) break;
+      }
+    }
+    throw last;
+  },
+
   async start(videoEl, onCode, onIdle, onRepeat, onHold){
     this.stop(true);          // свой же перезапуск, экран остаётся сканером
     // Звук будим здесь, до камеры: сюда приходят по касанию, а «пик» звучит
@@ -38789,8 +38838,7 @@ const SCAN = {
     // деталей в этом куске. И картинка на экране перестаёт быть мыльной.
     const VIDEO = {width:{ideal:1920}, height:{ideal:1080},
                    focusMode:{ideal:'continuous'}};
-    this.stream = await navigator.mediaDevices.getUserMedia({
-      video: {...VIDEO, facingMode:{ideal:'environment'}}, audio:false});
+    this.stream = await this._open(VIDEO);
     // Второй заход: названия камер доступны только после первого доступа.
     // Он нужен ровно там, где система отдала виртуальную камеру из нескольких
     // линз (айфон: «Back Dual Wide», «Back Triple»). На обычной задней камере

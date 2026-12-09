@@ -38750,11 +38750,79 @@ async function scanDiag(e){
     }catch(_){ perm = 'n/a'; }
     const why = typeof e === 'string' ? e : `${(e && e.name) || 'Error'}: ${String((e && e.message) || e || '').slice(0, 90)}`;
     const line = `scan ${why} · perm ${perm} · sec ${window.isSecureContext ? 1 : 0} · md ${navigator.mediaDevices ? 1 : 0}`
-      + ` · vis ${document.visibilityState} · tg ${w.version || '?'} ${w.platform || '?'}`;
+      + ` · vis ${document.visibilityState} · tg ${w.version || '?'} ${w.platform || '?'} · tgcam ${TGCAM.st || '—'}`;
     try{ localStorage.setItem('ambar_cam_err', new Date().toISOString() + ' ' + line); }catch(_){}
     if(typeof CALL !== 'undefined' && CALL && CALL._diag) CALL._diag(line);
     fetch('jsQR.js?camdiag=' + encodeURIComponent(line.slice(0, 300)), {method: 'HEAD', cache: 'no-store'}).catch(() => {});
   }catch(_){}
+}
+
+// Доступ к камере держит сам телеграм, и у каждого бота он свой: спрашивает
+// своим окном один раз, ответ запоминает (закрыть окно — тоже отказ), а снова
+// включается камера только в профиле бота — так в исходниках Telegram-iOS
+// (WebAppController.requestMediaCaptureAccess). Запомненный отказ приходит
+// странице сразу и без вопроса — NotAllowedError, и «попробовать снова» его не
+// меняет (владелец, 9 дек 2026: камера в STAR не открывалась только на его
+// телефоне, у сотрудников — сразу). Клиент, который это умеет, отвечает на
+// web_app_check_media_access событием media_access_checked; кто не умеет —
+// молчит, и кнопки ведут себя по-старому.
+const TGCAM = {
+  st: '',            // granted | denied | not_requested | unavailable; '' — клиент не ответил
+  denied: false,     // в этой странице камеру уже не дали
+  reloading: false,
+  _wait: [], _on: false, _mute: false,
+  _bind(){
+    const wv = window.Telegram && Telegram.WebView;
+    if(!this._on && wv && wv.onEvent){
+      this._on = true;
+      ['media_access_checked', 'media_access_requested', 'media_access_changed']
+        .forEach(ev => wv.onEvent(ev, (t, d) => this._take(t, d || {})));
+    }
+    return this._on;
+  },
+  _take(t, d){
+    const was = this.st;
+    if(typeof d.camera === 'string') this.st = d.camera;
+    const w = this._wait; this._wait = [];
+    w.forEach(f => { try{ f(t); }catch(_){} });
+    // Камеру включили (в профиле бота или в окне телеграма), а страница уже
+    // получала отказ: WebKit помнит его до перезагрузки и новый запрос не
+    // пропустит. Перезагружаем — дальше камера откроется с первого раза.
+    if(this.st === 'granted' && was && was !== 'granted' && this.denied && !this.reloading){
+      this.reloading = true;
+      scanDiag('камера включена в телеграме, перезагрузка');
+      setTimeout(() => location.reload(), 400);
+    }
+  },
+  _post(ev, data){
+    try{
+      if(!this._bind()) return false;
+      Telegram.WebView.postEvent(ev, false, data || {});
+      return true;
+    }catch(_){ return false; }
+  },
+  // Что телеграм помнит про камеру этого бота. Не ответил за секунду — значит,
+  // не умеет: остаётся '' и прежнее поведение, и больше его не ждём.
+  check(){
+    return new Promise(r => {
+      if(this._mute || !this._post('web_app_check_media_access', {})) return r(this.st);
+      const t = setTimeout(() => { if(!this.st) this._mute = true; r(this.st); }, 1000);
+      this._wait.push(ev => { if(ev === 'media_access_checked'){ clearTimeout(t); r(this.st); } });
+    });
+  },
+};
+
+// Кнопка на экране отказа. Телеграм запомнил отказ — открываем профиль бота, где
+// камера включается (телеграм пускает туда только по нажатию, не позже десяти
+// секунд — оно сейчас и есть); ещё не спрашивал — спросит своим окном; разрешил
+// или ничего не знает — просим камеру ещё раз, как раньше.
+async function camAsk(retry){
+  const st = TGCAM.st ? await TGCAM.check() : '';
+  if(TGCAM.reloading) return;
+  if(st === 'denied' && TGCAM._post('web_app_open_media_access_settings', {})){
+    scanDiag('открыт профиль бота: камера'); return; }
+  if(st === 'not_requested' && TGCAM._post('web_app_request_media_access', {camera: true, microphone: false})) return;
+  retry();
 }
 
 const SCAN = {
@@ -38811,8 +38879,13 @@ const SCAN = {
         if(last) scanDiag('открылась с попытки ' + (tries.indexOf(c) + 1) + ' после ' + last.name);
         return s;
       }catch(e){
-        last = e; scanDiag(e);
-        if(/NotAllowed|Security|NoMediaDevices/.test(String(e && e.name))) break;
+        last = e;
+        const refused = /NotAllowed|Security|NoMediaDevices/.test(String(e && e.name));
+        // Отказ в доступе: что помнит телеграм про камеру этого бота — от этого
+        // зависит, что сделает кнопка на экране отказа (camAsk).
+        if(/NotAllowed/.test(String(e && e.name))){ TGCAM.denied = true; await TGCAM.check(); }
+        scanDiag(e);
+        if(refused) break;
       }
     }
     throw last;
@@ -40667,9 +40740,11 @@ function scanDeny(retry, cancel){
   _setText('qrHint', '');
 }
 function scanDenyRetry(){
-  const cam = document.getElementById('qrCam'), d = cam && cam.querySelector('.scan-deny');
-  if(d) d.classList.remove('show');
-  const f = _scanDenyRetry; if(f) f();
+  camAsk(() => {
+    const cam = document.getElementById('qrCam'), d = cam && cam.querySelector('.scan-deny');
+    if(d) d.classList.remove('show');
+    const f = _scanDenyRetry; if(f) f();
+  });
 }
 function scanDenyCancel(){
   const f = _scanDenyCancel; _scanDenyRetry = _scanDenyCancel = null;
@@ -51529,13 +51604,19 @@ async function chkCam(){
     await SCAN.start(v, chkScan, null, () => chkFlash('again'), null);
     if(deny) deny.classList.remove('show');
   }catch(e){
-    if(deny) deny.classList.add('show');
+    if(deny){
+      deny.classList.add('show');
+      // Телеграм запомнил отказ — кнопка откроет профиль бота, где камера
+      // включается; подпись та же, что на остальных сканерах.
+      const b = deny.querySelector('button');
+      if(b) b.textContent = TGCAM.st === 'denied' ? 'Разрешить доступ' : 'Попробовать снова';
+    }
   }
   const t = document.getElementById('chkTorch');
   qrTorchShow(t);
 }
 
-function chkRetry(){ chkCam(); }
+function chkRetry(){ camAsk(chkCam); }
 
 function chkScreen(){
   _setText('accTitle', CHK.driver || 'Свободная проверка');

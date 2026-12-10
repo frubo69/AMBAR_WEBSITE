@@ -43,6 +43,30 @@ CORS_HEADERS = {
 _TELLS: set = set()          # отчёты в пути: держим ссылку, пока задача не кончится
 
 
+def on() -> bool:
+    """Включена ли ревизия у водителей. С 10 дек 2026 выключена (владелец: «все
+    что касается ревизий у водителей сейчас отключаем, просто кнопку делаем
+    неактивной / это тоже пока мешает … запускают их там не завершают»):
+    кнопка на «Товаре» стоит на месте, но неактивна (признак off в /brief), а
+    начать, сканировать, отменить и завершить ревизию водитель не может и со
+    старой открытой страницы — ручки отвечают audit_off (обёртки в
+    driver_routes). Ревизию ведёт старший в STAR. Вернуть водителям —
+    AMBAR_DRIVER_AUDIT=1 или поменять значение по умолчанию здесь."""
+    return os.getenv("AMBAR_DRIVER_AUDIT", "0").strip() == "1"
+
+
+async def refuse(request, *, sheet: bool = False, status: int = 200):
+    """Отказ водителю, пока его ревизия выключена. sheet — вместе с листом:
+    страница, открытая до выключения, кладёт ответ «Завершить» и «Отменить» на
+    место листа и без него осталась бы с пустым экраном."""
+    body = {"ok": False, "error": "audit_off"}
+    if sheet:
+        district, day = await _where(request)
+        if district:
+            body.update(await _full(district, day))
+    return _json(body, status)
+
+
 def _json(data, status: int = 200):
     return web.json_response(data, status=status, headers=CORS_HEADERS,
                              dumps=lambda o: json.dumps(o, default=str))
@@ -148,8 +172,10 @@ async def handle_brief(request):
     a = await db.audit_get(district, day) or {}
     st = SR._audit_view(a)["state"] if a else "idle"
     n = (await db.audit_scan_stats(district, day)).get("total", 0) if st == "running" else 0
+    # off — ревизия у водителей выключена: кнопка на месте, но неактивна (on()).
     return _json({"state": st, "district_code": OFFICE_CODES.get(district, ""),
-                  "district_name": OFFICE_NAMES.get(district, district), "scans": int(n or 0)})
+                  "district_name": OFFICE_NAMES.get(district, district), "scans": int(n or 0),
+                  "off": not on()})
 
 
 async def _body(request) -> dict:

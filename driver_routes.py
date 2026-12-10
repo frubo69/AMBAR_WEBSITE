@@ -3498,10 +3498,16 @@ async def handle_audit_brief(request):
     return await driver_audit.handle_brief(request)
 
 
+# Ревизия у водителей выключена (владелец, 10 дек 2026: «все что касается
+# ревизий у водителей сейчас отключаем, просто кнопку делаем неактивной»):
+# пока driver_audit.on() ложь, всё, что меняет ревизию, отвечает audit_off —
+# и со страницы, открытой до выключения. Лист и /brief читаются как раньше.
 @require_driver
 @_no_test
 async def handle_audit_start(request):
     import driver_audit
+    if not driver_audit.on():
+        return await driver_audit.refuse(request, status=409)
     return await driver_audit.handle_start(request)
 
 
@@ -3509,6 +3515,8 @@ async def handle_audit_start(request):
 @_no_test
 async def handle_audit_scan(request):
     import driver_audit
+    if not driver_audit.on():
+        return await driver_audit.refuse(request)
     return await driver_audit.handle_scan(request)
 
 
@@ -3516,6 +3524,8 @@ async def handle_audit_scan(request):
 @_no_test
 async def handle_audit_undo(request):
     import driver_audit
+    if not driver_audit.on():
+        return await driver_audit.refuse(request)
     return await driver_audit.handle_undo(request)
 
 
@@ -3523,6 +3533,8 @@ async def handle_audit_undo(request):
 @_no_test
 async def handle_audit_finish(request):
     import driver_audit
+    if not driver_audit.on():
+        return await driver_audit.refuse(request, sheet=True)
     return await driver_audit.handle_finish(request)
 
 
@@ -3530,6 +3542,8 @@ async def handle_audit_finish(request):
 @_no_test
 async def handle_audit_cancel(request):
     import driver_audit
+    if not driver_audit.on():
+        return await driver_audit.refuse(request, sheet=True)
     return await driver_audit.handle_cancel(request)
 
 

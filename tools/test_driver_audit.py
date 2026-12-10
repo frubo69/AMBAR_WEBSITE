@@ -24,6 +24,10 @@ from datetime import datetime, timezone
 from urllib.parse import urlencode
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.environ.setdefault("MONGO_URI", ""); os.environ.setdefault("AMBAR_OWNER_IDS", "1")
+# С 10 дек 2026 ревизия у водителей выключена (driver_audit.on, проверка —
+# tools/test_driver_audit_off.py). Здесь проверяется она сама, включённая:
+# вернут водителям — должна работать как работала.
+os.environ["AMBAR_DRIVER_AUDIT"] = "1"
 import logging
 logging.disable(logging.CRITICAL)
 from aiohttp import web
@@ -169,7 +173,7 @@ async def main():
         st, r = await scan(102, "bb1")
         eq("скан Парвиза уходит в ревизию B2, не в JVC", (r["verdict"], r["total"]), ("ok", 1))
         eq("кнопка у Худобы: идёт, сканов 7 (повтор не пишется)",
-           (await drv(101, "GET", "/api/driver/audit/brief"))[1], {"state": "running", "district_code": "B1", "district_name": "JVC", "scans": 7})
+           (await drv(101, "GET", "/api/driver/audit/brief"))[1], {"state": "running", "district_code": "B1", "district_name": "JVC", "scans": 7, "off": False})
 
         st, r = await drv(101, "POST", "/api/driver/audit/undo", {"code": "a2"})
         eq("отмена скана", (r["ok"], r["total"]), (True, 4.5))

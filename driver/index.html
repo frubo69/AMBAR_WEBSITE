@@ -724,6 +724,11 @@ body.test-drv .wo-fix{display:none}
    целиком, чтобы к ней вернуться. */
 .wo-btn.aud svg{color:var(--gold2);opacity:1}
 .wo-btn.aud.run{color:var(--gold2);background:var(--gold-soft);border-color:rgba(201,169,110,.45)}
+/* Ревизия у водителей выключена (владелец, 10 дек 2026: «просто кнопку делаем
+   неактивной»): та же сплошная плашка на том же месте, надпись и значок
+   погашены. Гасим цветом, а не прозрачностью. */
+.wo-btn.aud:disabled{color:var(--muted);cursor:default;pointer-events:none}
+.wo-btn.aud:disabled svg{color:var(--dim)}
 /* Ревизия: строка позиции — «нашёл / числится с кодом». Не хватает — золотом,
    как «осталось» в приёмке; нашёл больше, чем числится, — жёлтым; сошлось —
    зелёным и гаснет, как добранная строка приёмки. */
@@ -11549,11 +11554,17 @@ function audBtn(){
   const st = (AUD_BRIEF || {}).state || 'idle';
   if(st === 'none') return '';                 // у водителя нет района — ревизии нет
   const b = AUD_BRIEF || {};
+  // Ревизия у водителей выключена (владелец, 10 дек 2026: «все что касается
+  // ревизий у водителей сейчас отключаем, просто кнопку делаем неактивной …
+  // запускают их там не завершают»): кнопка стоит на месте, но не нажимается.
+  // Включена ли ревизия, говорит сервер (off в /brief); пока он не ответил,
+  // кнопка тоже неактивна — иначе её успевают нажать до ответа.
+  const off = !AUD_BRIEF || !!b.off;
   const where = `${b.district_code || ''} ${b.district_name || ''}`.trim();
-  const t = (st === 'running' ? 'Продолжить ревизию'
+  const t = (off ? 'Ревизия' : st === 'running' ? 'Продолжить ревизию'
           : (st === 'pending' || st === 'closed') ? 'Итог ревизии' : 'Ревизия') + (where ? ' · ' + where : '');
   return `<div class="wo-fix wo-fix2">
-    <button class="wo-btn ghost aud${st === 'running' ? ' run' : ''}" onclick="audOpen()">
+    <button class="wo-btn ghost aud${!off && st === 'running' ? ' run' : ''}"${off ? ' disabled' : ' onclick="audOpen()"'}>
       ${svg(ICO.audit, 19)}<span>${t}</span></button>
     <button class="wo-btn ghost" onclick="ckOpen()">
       ${svg(ICO_QR, 19)}<span>Проверить бутылки</span></button></div>`;

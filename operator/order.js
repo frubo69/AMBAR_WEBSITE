@@ -26,6 +26,10 @@
     const d = new Date(String(iso || '') + 'T12:00:00');
     return isNaN(d) ? String(iso || '') : `${d.getDate()} ${МЕС[d.getMonth()]}`;
   };
+  // Кто правит: имя оператора едет с каждой правкой — сервер подписывает ею
+  // хронологию заявки и ставит у заявки отметку, по которой старший видит в
+  // STAR «Отредактирована оператором» (владелец, 10 дек 2026).
+  const кто = () => { try { return curOp || ''; } catch (e) { return ''; } };
   const скл = (n, a, b, c) => {
     n = Math.abs(Math.round(n)) % 100;
     if (n > 10 && n < 20) return c;
@@ -296,7 +300,7 @@
     пометь('сохраняю…');
     try {
       await opApi.opFetch('/api/operator/stock/order/reset',
-        { method: 'POST', body: { day: O.d.day, id } });
+        { method: 'POST', body: { day: O.d.day, id, as: кто() } });
     } catch (e) { пометь('не сохранилось'); }
     await загрузи(false);
     пометь('сохранено');
@@ -315,7 +319,7 @@
         const qty = O.pend[k], i = k.indexOf('|');
         const res = await opApi.opFetch('/api/operator/stock/order/edit', {
           method: 'POST',
-          body: { day: O.d.day, id: k.slice(0, i), district: k.slice(i + 1), qty: String(qty) },
+          body: { day: O.d.day, id: k.slice(0, i), district: k.slice(i + 1), qty: String(qty), as: кто() },
         });
         if (O.pend[k] === qty) delete O.pend[k];
         if (res && res.edited_count != null) O.d.edited_count = res.edited_count;

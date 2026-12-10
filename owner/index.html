@@ -6825,6 +6825,7 @@ button.path:active{transform:scale(.995)}
 #ambar-order-completed .oc-phase-mark{width:32px;height:32px;border-radius:50%;background:#e2c3860d;display:grid;place-items:center;color:var(--oc-gold);flex:none}
 #ambar-order-completed .oc-phase strong{display:block;font-size:14px;line-height:21px;font-weight:600;letter-spacing:-.015em}
 #ambar-order-completed .oc-phase p{margin-top:2px;font-size:11px;line-height:17px;color:var(--oc-muted)}
+#ambar-order-completed .oc-phase p.oc-op{color:var(--oc-gold)}
 #ambar-order-completed .oc-summary{overflow:hidden;border:1px solid #493d47;border-radius:18px;background:linear-gradient(135deg,#221c29,#15121f 85%)}
 #ambar-order-completed .oc-section-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:14px 15px 3px}
 #ambar-order-completed .oc-section-top h2{font-size:16px;line-height:24px;font-weight:700;letter-spacing:-.025em}
@@ -37552,8 +37553,11 @@ async function ordLiveTick(){
       ownerApi.ownerFetch('/api/owner/stock/order', {params:{day}}),
       list && sid ? ownerApi.ownerFetch('/api/owner/supply').catch(() => null) : null]);
     if(!ORD || !ORD.d || accDay() !== day) return;
+    // Отметка «правил оператор» — тоже повод перерисовать: оператор может
+    // сохранить клетку тем же числом, итоги не сдвинутся, а надпись под
+    // состоянием заявки должна появиться, пока страница открыта (10 дек 2026).
     const sig = x => JSON.stringify([x.total_qty, x.total_aed, x.edited_count, x.phase,
-      (x.supply || {}).done, (x.all_rows || []).map(r => [r.id, r.need_total])]);
+      (x.supply || {}).done, (x.op_edit || {}).at || '', (x.all_rows || []).map(r => [r.id, r.need_total])]);
     const tsig = l => JSON.stringify(((l || []).find(s => s.supply_id === sid) || {}).tasks || null);
     const same = sig(d) === sig(ORD.d) && (!sl || tsig(sl.supplies) === tsig((ACC_SUP || {}).list));
     if(sl && sl.supplies) ACC_SUP = {list: sl.supplies, open: _supMain(sl.supplies)};
@@ -37738,6 +37742,23 @@ function _ordPhase(d){
   return {ico: 'calculator', t: _ordCap(_normRuleText(d.norm_rule, d.cover_days)), s: ''};
 }
 
+// Заявку правили операторы — строкой под её состоянием (владелец, 10 дек 2026:
+// «у меня в приложении star я не вижу редактировали оператора эту заявку или
+// нет … пусть пожалуйста там будет надпись отредактированная оператором»).
+// Отметку ставит сервер по любой правке, сохранённой из операторской (op_edit
+// в ответе заявки). Время — когда правили: «в 06:59», а если первая и
+// последняя правки в разные минуты — «с 06:17 до 06:59»: по одному только
+// последнему времени случайное сохранение днём читалось бы как «утром не
+// трогали». Не правили — строки нет: об этом говорит чек-лист («Заявку не
+// редактировали · операторы»).
+function _ordOpMark(d){
+  const o = (d || {}).op_edit;
+  if(!o || !o.at) return '';
+  const b = _hm(o.at), a = _hm(o.first_at || o.at);
+  const t = !b ? '' : (a && a !== b) ? ` с ${a} до ${b}` : ` в ${b}`;
+  return `<p class="oc-op">Отредактирована оператором${t}</p>`;
+}
+
 function ordRender(){
   const d = ORD.d; if(!d) return;
   const dist = d.districts || [];
@@ -37780,7 +37801,7 @@ function ordRender(){
   document.getElementById('accMid').innerHTML = `<div id="ambar-order-completed"><div class="oc-app">
     <div class="oc-overview">
       <div class="oc-phase"><span class="oc-phase-mark">${ocI(ph.ico)}</span><div><strong>${escS(ph.t)}</strong>${
-        ph.s ? `<p>${escS(ph.s)}</p>` : ''}</div></div>
+        ph.s ? `<p>${escS(ph.s)}</p>` : ''}${_ordOpMark(d)}</div></div>
       <section class="oc-summary">
         <div class="oc-section-top"><h2>Закупаем всего${когда === _dayIsoFor(0) ? ' сегодня' : ''}</h2><span>${_ordBuySrc(d)}</span></div>
         <div class="ord-sum oc-metrics">${ordSumInner()}</div>

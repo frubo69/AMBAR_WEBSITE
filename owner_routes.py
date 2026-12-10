@@ -5582,6 +5582,7 @@ CHK_PLAN = [
     ("geo_lock",     6.0,  6.0, True),    # замок ставится к концу смены; ждать нечего
     ("expenses",    12.0, 23.0, False),
     ("writeoffs",   12.0, 23.0, False),
+    ("order_ops",   12.0, 12.0, False),   # операторы не правили собранную заявку — горит, пока не правили
     ("order_sent",  12.0, 15.0, False),
     ("supply_in",   12.0, 21.0, False),
     ("free_order",  12.0, 12.0, False),   # свободная заявка без ответа магазина — цвет свой: не выслана «пора», выслана ждём
@@ -5622,6 +5623,82 @@ def _chk_at(day: str, hour: float, next_day: bool = False) -> datetime:
         d += timedelta(days=1)
     return d.replace(hour=int(hour), minute=int(round((hour % 1) * 60)),
                      tzinfo=DUBAI_TZ)
+
+
+# С заявки этой смены сервер знает, правили ли её операторы: отметку ставит
+# сохранённая из операторской правка, а до 10 дек 2026 следа не было вовсе
+# (в хронологии их правки шли словом «старший»). Про более ранние заявки
+# строка молчит — иначе все прошлые дни встали бы красными, и 9 дек тоже,
+# когда операторы правили заявку всё утро. Заявка смены 9 дек собрана утром
+# 10-го; до выкладки операторы её не трогали (журнал nginx), так что её
+# «не редактировали» — правда.
+CHK_ORDER_OPS_FROM = "2026-12-09"
+
+
+async def _order_ops_row(day: str, marks: dict, now, plan) -> dict | None:
+    """Строка «Заявку не редактировали · операторы» (владелец, 10 дек 2026:
+    «операторы с утра … корректируют её, а у меня в приложении STAR я не вижу,
+    редактировали операторы эту заявку или нет … если они с утра её не
+    редактировали, то пусть чек-лист падает, что операторы заявку не
+    редактировали»).
+
+    Строка — про последнюю собранную заявку этих суток. Заявка собирается при
+    закрытии смены, под утро, ещё в сутках самой смены: с этой минуты строка
+    и горит. Пока новую не собрали, сутки смотрят на ту, по которой сегодня
+    закупают, — она же в строке «Заявка в магазин». Правил ли её оператор,
+    знает отметка у правок заявки (db.zayavka_op): её ставит любая сохранённая
+    из операторской правка. «Сегодня не заказываем» строку убирает — править
+    нечего. Срока по часам нет: не правили — красная с минуты сборки.
+
+    «С утра» здесь — до отправки в магазин: заявка, ушедшая без правок
+    операторов, остаётся красной, даже если оператор тронул её после, — в файл
+    магазину эти правки не попали, и подпись говорит, когда отправили и когда
+    правили. Отметку отправки сняли или заявку отправили заново — считается
+    заново: правка раньше новой отправки строку гасит.
+
+    Название короткое, «операторы» — первым словом подписи: в строке чек-листа
+    название в одну строку с отточием, и «Операторы не редактировали заявку»
+    на телефоне обрывалось на «…редактировали …» (430 pt: влезает 284 px из
+    330). «Заявку не редактировали» — 229 px, как самое длинное из прежних."""
+    try:
+        oday, fr = day, await db.zayavka_freeze_meta(day)
+        if fr:
+            m = await db.checklist_get(fr.get("buy_day") or _bizday.next_day(day))
+        else:
+            oday = (datetime.strptime(day, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+            fr, m = await db.zayavka_freeze_meta(oday), marks
+        if not fr or oday < CHK_ORDER_OPS_FROM:
+            return None
+        op = await db.zayavka_op(oday)
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[chk] правки заявки операторами не прочитаны: {e}")
+        return None
+    if (m.get("order_skip") or {}).get("done"):
+        return None
+    buy = fr.get("buy_day") or _bizday.next_day(oday)
+    sent_mark = m.get("order_sent") or {}
+    sent = bool(sent_mark.get("done"))
+    sent_at = _geo_dt(sent_mark.get("at")) if sent else None
+    first = _geo_dt(op.get("first_at") or op.get("at"))
+    hm = lambda v: (_geo_dt(v).astimezone(DUBAI_TZ).strftime("%H:%M") if _geo_dt(v) else "")
+    # Правили только после отправки — в магазин ушла заявка без их правок.
+    after = bool(first and sent_at and first > sent_at)
+    done = bool(op.get("at")) and not after
+    if done:
+        title, hint = "Заявку отредактировали", " · ".join(filter(None, [
+            "операторы", f"на {_day_human(buy)}", f"в {hm(op.get('at'))}" if hm(op.get("at")) else ""]))
+    elif after:
+        title, hint = "Заявку не редактировали", " · ".join(filter(None, [
+            "операторы", f"отправлена в {hm(sent_at)}", f"правили в {hm(first)}"]))
+    else:
+        title, hint = "Заявку не редактировали", " · ".join(filter(None, [
+            "операторы", f"на {_day_human(buy)}",
+            "отправлена в магазин" if sent
+            else (f"собрана в {hm(fr.get('frozen_at'))}" if hm(fr.get("frozen_at")) else "")]))
+    row = _chk_row("order_ops", title, hint, done, now, day, plan, go="order", n=0 if done else 1)
+    row.update({"state": "done" if done else ("late" if sent else "now"), "due": "", "late_min": 0,
+                "order_day": oday})
+    return row
 
 
 def _order_rows(sup: dict, marks: dict, now, day: str, plan) -> list:
@@ -6193,6 +6270,10 @@ async def handle_checklist(request):
         row.update({"state": "done" if (seen and not bad) else ("late" if bad else "now"),
                     "due": "", "late_min": 0})
         rows.append(row)
+
+    ops_row = await _order_ops_row(day, marks, now, plan)
+    if ops_row:
+        rows.append(ops_row)
 
     # Порядок задан планом и не пляшет по цвету: список должен читаться как
     # один и тот же список, а не пересобираться каждый час.

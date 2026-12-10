@@ -3037,6 +3037,48 @@ async def zayavka_edit_clear(day: str, pid: str = None):
     await db.zayavka_edits.update_one({"_id": day}, {"$unset": {key: ""}})
 
 
+async def zayavka_op_touch(day: str, who: str = "") -> None:
+    """Заявку дня правил оператор — след рядом с её правками.
+
+    Владелец, 10 дек 2026: «у меня в приложении STAR я не вижу, редактировали
+    операторы эту заявку или нет». Сами клетки автора не хранят (и ответ
+    магазина пишет в них же), поэтому отметка своя: когда оператор сохранил
+    правку в первый и в последний раз, кто и сколько раз. «Вернуть расчёт» из
+    операторской — тоже его правка. Снятие правок старшим отметку не стирает:
+    оператор заявку правил, а что из этого осталось — видно по клеткам."""
+    db = _db_or_none()
+    if db is None or not day: return
+    now = datetime.now(timezone.utc)
+    await db.zayavka_edits.update_one(
+        {"_id": day},
+        {"$set": {"op.at": now, "op.by": str(who or "")[:60]},
+         "$min": {"op.first_at": now}, "$inc": {"op.n": 1}},
+        upsert=True)
+
+
+async def zayavka_freeze_meta(day: str) -> dict:
+    """Собрана ли заявка дня и когда: {buy_day, frozen_at} или {}.
+
+    То же условие, что у zayavka_freeze_get (основа есть и не пуста), только
+    без самой основы: в ней сотни клеток, а чек-листу, который страница
+    перечитывает каждые пять минут, нужны два поля."""
+    db = _db_or_none()
+    if db is None or not day: return {}
+    doc = await db.zayavki.find_one({"_id": day, "base": {"$exists": True, "$ne": {}}},
+                                    {"buy_day": 1, "frozen_at": 1})
+    if not doc:
+        return {}
+    return {"buy_day": doc.get("buy_day") or "", "frozen_at": doc.get("frozen_at")}
+
+
+async def zayavka_op(day: str) -> dict:
+    """Отметка «заявку правил оператор»: {at, first_at, by, n} или {}."""
+    db = _db_or_none()
+    if db is None or not day: return {}
+    doc = await db.zayavka_edits.find_one({"_id": day}, {"op": 1})
+    return (doc or {}).get("op") or {}
+
+
 async def zayavka_off_set(day: str, district: str, off: bool) -> None:
     """Район не едет в эту заявку (или снова едет).
 

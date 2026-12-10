@@ -2545,6 +2545,19 @@ def _без_охраны(h):
     return h
 
 
+async def _op_by(request) -> str:
+    """Кто из операторов правит заявку: имя из запроса (as), как у недовоза и
+    перемещений. Обработчик склада по этой отметке на запросе подписывает
+    правку оператором и оставляет след у заявки дня — старший видит в STAR
+    «Отредактирована оператором», а чек-лист знает, что её не трогали
+    (владелец, 10 дек 2026). Старая страница имени не шлёт — тогда «оператор»."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    return str((body or {}).get("as") or "").strip()[:60] or "оператор"
+
+
 @require_operator
 async def handle_op_order(request):
     """GET ?day= — автоматически составленная заявка, та же, что у старшего."""
@@ -2554,15 +2567,17 @@ async def handle_op_order(request):
 
 @require_operator
 async def handle_op_order_edit(request):
-    """POST {day, id, district, qty} — поправить одну клетку заявки."""
+    """POST {day, id, district, qty, as} — поправить одну клетку заявки."""
     import stock_routes
+    request["by_operator"] = await _op_by(request)
     return await _без_охраны(stock_routes.handle_order_edit)(request)
 
 
 @require_operator
 async def handle_op_order_reset(request):
-    """POST {day, id} — вернуть расчёт по позиции (или по всей заявке)."""
+    """POST {day, id, as} — вернуть расчёт по позиции (или по всей заявке)."""
     import stock_routes
+    request["by_operator"] = await _op_by(request)
     return await _без_охраны(stock_routes.handle_order_reset)(request)
 
 

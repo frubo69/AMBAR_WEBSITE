@@ -1716,6 +1716,12 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
     frozen_aed = 0          # деньги, стоящие на полке сверх реального спроса
 
     per_district = {} if frozen_base else await _district_base(day)
+    # Отметка «заявку правил оператор» — у правок этого же документа.
+    try:
+        _op_mark = await db.zayavka_op(day)
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[stock] отметка оператора у заявки не прочитана: {e}")
+        _op_mark = {}
 
     for pid, p in cat.items():
         price = _price(p)
@@ -1859,6 +1865,9 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
                    if _sup else None),
         "frozen_at": (_fr.get("frozen_at").isoformat()
                       if hasattr(_fr.get("frozen_at"), "isoformat") else (_fr.get("frozen_at") or "")),
+        # Правили ли заявку операторы: {at, first_at, by, n} или None — STAR
+        # пишет под её состоянием «Отредактирована оператором» (10 дек 2026).
+        "op_edit": _op_edit(_op_mark),
         # День закупки. У замороженной заявки он записан, у живой — это
         # следующий день смены: заявку собирают под утро и везут по ней в
         # тот же день, а не в уходящую смену (владелец, 26 сен 2026).
@@ -5220,6 +5229,35 @@ async def handle_flow(request):
                               "districts": rows}, headers=CORS_HEADERS)
 
 
+async def _order_by(request, body: dict, day: str) -> str:
+    """Кто правит заявку — подпись для хронологии; правку операторской ещё и
+    отмечаем у заявки дня.
+
+    Операторы ходят в эти же обработчики (operator_routes снимает охрану и
+    кладёт на запрос by_operator — имя оператора). Раньше их правки ложились
+    в хронологию словом «старший», а у самой заявки следа не было вовсе, и в
+    STAR нельзя было понять, трогали ли её операторы (владелец, 10 дек 2026:
+    «я не вижу, редактировали операторы эту заявку или нет … пусть там будет
+    надпись „отредактирована оператором“»)."""
+    op = str(request.get("by_operator") or "").strip()[:60]
+    if not op:
+        return str(body.get("as") or "").strip()[:60] or "старший"
+    try:
+        await db.zayavka_op_touch(day, op)
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[stock] отметка «заявку правил оператор» не записана: {e}")
+    return op if op == "оператор" else f"{op} · оператор"
+
+
+def _op_edit(op: dict) -> dict | None:
+    """Отметка «заявку правил оператор» для экрана: времена — строками ISO."""
+    if not (op or {}).get("at"):
+        return None
+    iso = lambda v: v.isoformat() if hasattr(v, "isoformat") else str(v or "")
+    return {"at": iso(op.get("at")), "first_at": iso(op.get("first_at") or op.get("at")),
+            "by": str(op.get("by") or ""), "n": int(op.get("n") or 0)}
+
+
 @require_owner
 async def handle_order_edit(request):
     """Поправить количество в заявке руками.
@@ -5253,7 +5291,7 @@ async def handle_order_edit(request):
     # Хронология заявки (supply_log): кто, что и на сколько поправил.
     import supply_log
     await supply_log.add("order_edit", day=day, district=district,
-                         who=str(body.get("as") or "").strip()[:60] or "старший",
+                         who=await _order_by(request, body, day),
                          note=f"{_catalog().get(pid, {}).get('name') or pid} · "
                               + ("расчёт" if qty is None or qty == "" else str(qty)))
 
@@ -5313,7 +5351,7 @@ async def handle_order_reset(request):
     import supply_log
     pid = (body.get("id") or "").strip()
     await supply_log.add("order_reset", day=day,
-                         who=str(body.get("as") or "").strip()[:60] or "старший",
+                         who=await _order_by(request, body, day),
                          note=(_catalog().get(pid, {}).get("name") or pid) if pid else "вся заявка")
     data = await order_rows(day)
     return web.json_response({"ok": True, "total_qty": data["total_qty"],

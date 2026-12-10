@@ -2715,7 +2715,7 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-drivers{margin-top:9px}
 #star-daily-collection .sc-drivers>summary,#star-daily-collection .sc-expenses>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 14px;align-items:center;gap:8px;min-height:47px;font-size:12px;line-height:18px;font-weight:500}
 #star-daily-collection .sc-drivers>summary>span:nth-child(2),#star-daily-collection .sc-expenses>summary>span:nth-child(2){font-size:11px;font-weight:400;color:var(--sc-muted)}
-#star-daily-collection .sc-drivers b,#star-daily-collection .sc-expenses b{padding-left:5px;color:#95869f;font-family:"Space Grotesk",sans-serif;font-weight:500}
+#star-daily-collection .sc-drivers b{padding-left:5px;color:#95869f;font-family:"Space Grotesk",sans-serif;font-weight:500}
 #star-daily-collection .sc-driver{position:relative;min-width:0;padding:10px 11px 12px;border-radius:10px;background:#211b29}
 #star-daily-collection .sc-driver+.sc-driver{margin-top:8px}
 #star-daily-collection .sc-drivers[open]{padding-bottom:10px}
@@ -24672,8 +24672,12 @@ function sdcExpenses(x, carry, pendN){
     дни.push(b + items.map(sdcItem).join(''));
   }
   carry.forEach(c => { if(c.spend) дни.push(`<h3>${escS(_dayName(c.day))}</h3>` + row('Расход наличными', `${fmt(c.spend)} AED`)); });
+  // В заголовке числа нет (владелец, 10 дек 2026: «почему в сборе выручки пишет
+  // расходы смены ноль / пусть не пишет значение цифрой»): там стояло, сколько
+  // записей расхода у сегодняшней смены, — у идущей смены и у района с одним
+  // переносом это всегда 0, хотя расходы прошлых дней перечислены внутри.
   return `<details class="sc-expenses" id="sdc-exp-${id}" data-sdc="exp:${id}"${open ? ' open' : ''}>
-    <summary><span>Расходы за смену <b>${n}</b></span>${pendN ? `<span class="sc-warning">${pendN} ${pluralize(pendN, 'ждёт', 'ждут', 'ждут')}</span>` : '<span></span>'}${luc('chevron-down', 'sc-disclosure')}</summary>
+    <summary><span>Расходы за смену</span>${pendN ? `<span class="sc-warning">${pendN} ${pluralize(pendN, 'ждёт', 'ждут', 'ждут')}</span>` : '<span></span>'}${luc('chevron-down', 'sc-disclosure')}</summary>
     <div class="sc-expense-body">${дни.length ? дни.join('') : '<div><span>Расходов за смену не было</span></div>'}
       <button type="button" class="sc-expense-action" data-existing-action="shift-expenses" onclick="crToExp()">Расходы смены${luc('arrow-up-right')}</button></div></details>`;
 }

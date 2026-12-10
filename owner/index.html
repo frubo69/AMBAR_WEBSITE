@@ -19913,16 +19913,7 @@ function mvhPaint(){
   const сам = (d.free || []).length ? `
     <div class="mvh-g"><span>Без заявки</span><i>${d.free.length} ${
       pluralize(d.free.length, 'строка', 'строки', 'строк')}</i></div>
-    <div class="mvh-l">${d.free.map((m, i) => `
-      <div class="mvh-p"><div class="mvh-h" style="cursor:default">
-        <span class="mvh-way"><b>${escS(m.from_code || '')}</b><em>→</em><b>${escS(m.to_code || '')}</b></span>
-        <span class="mvh-hb"><span class="mvh-t">${escS(m.product_name || m.product_id || '')}</span>
-          <span class="mvh-s">${escS(m.from_name || '')} → ${escS(m.to_name || '')}${
-            m.bottles ? ' · сканом' : ''}${_mvWho(m)}</span></span>
-        <span class="mvh-st">${fmtQty(_mvAmt(m))} ${m.unit > 1 ? 'кор' : 'бут'}</span>
-        ${d.day === d.today || m.by_kind === 'driver'
-          ? `<button class="stk-mvr-x" title="Вернуть" onclick="mvhDel(${i})">✕</button>` : ''}
-      </div></div>`).join('')}</div>` : '';
+    <div class="mvh-l">${d.free.map((m, i) => mvhFree(m, i, d)).join('')}</div>` : '';
   // Пустой день посреди шестидесяти — повод не листать вслепую: говорим, где
   // ближайшее перемещение, и уводим туда одним нажатием.
   const был = (d.days || []).map(x => x.day);
@@ -19937,6 +19928,35 @@ function mvhPaint(){
         escS(_dayName(ближ))} · ${сколько} ${
         pluralize(сколько, 'перемещение', 'перемещения', 'перемещений')}</button>` : ''}</div>`);
   requestAnimationFrame(bindDayBars);
+}
+
+// Как сделан переезд без заявки — словами владельца (10 дек 2026: «надо писать
+// у каждого перемещения время и как было это перемещение совершено, типо
+// сканом star, сканом водителя такого и такого или по решению по ревизии»).
+// Способ называет сервер (way); ответ прежнего сервера читается по тем же
+// полям, из которых сервер его выводит.
+function _mvhWay(m){
+  const w = m.way || (m.audit ? 'audit' : m.by_kind === 'driver' ? 'driver' : m.bottles ? 'star' : 'hand');
+  if(w === 'audit') return 'По решению по ревизии';
+  if(w === 'driver') return 'Сканом водителя' + (m.by_name ? ' ' + m.by_name : '');
+  return w === 'star' ? 'Сканом STAR' : 'Вручную в STAR';
+}
+// Переезд без заявки: позиция и путь, под ними — та же лента, что у передач:
+// как сделан и когда. Время — от первой бутылки до последней; у решения по
+// ревизии — час самого решения (его сервер берёт из ревизии).
+function mvhFree(m, i, d){
+  return `<div class="mvh-p"><div class="mvh-h" style="cursor:default">
+      <span class="mvh-way"><b>${escS(m.from_code || '')}</b><em>→</em><b>${escS(m.to_code || '')}</b></span>
+      <span class="mvh-hb"><span class="mvh-t">${escS(m.product_name || m.product_id || '')}</span>
+        <span class="mvh-s">${escS(m.from_name || '')} → ${escS(m.to_name || '')}</span></span>
+      <span class="mvh-st">${fmtQty(_mvAmt(m))} ${m.unit > 1 ? 'кор' : 'бут'}</span>
+      ${d.day === d.today || m.by_kind === 'driver'
+        ? `<button class="stk-mvr-x" title="Вернуть" onclick="mvhDel(${i})">✕</button>` : ''}
+    </div>
+    <div class="mvh-tl"><div class="mvh-tr"><i class="dot${(m.way || (m.audit ? 'audit' : '')) === 'audit' ? ' chk' : ''}"></i>
+      <span>${escS(_mvhWay(m))}</span>
+      <b>${_mvhSpan(m.at_from || m.at, m.at_to || m.at, d.day)}</b></div></div>
+  </div>`;
 }
 
 // Передача пары «откуда → куда»: шапка, лента событий и, по нажатию, позиции.

@@ -930,6 +930,27 @@ async def history(day: str = "", back: int = 30) -> dict:
         r["from_n"] = len({p["from"] for p in r["pairs"]})
     районы = sorted(по_району.values(), key=lambda r: r["code"])
     вне = [r for r in свободные if str(r.get("day") or "") == day]
+    # Переезд по решению по ревизии записан секундой раньше её пересчёта — так
+    # нужно счёту (stock_routes.handle_audit_over). Человеку нужен час, когда
+    # решение приняли (владелец, 10 дек 2026: «надо писать у каждого перемещения
+    # время и как было это перемещение совершено»): его помнит сама ревизия.
+    # Ревизии нет или решение в ней не записано — остаётся время строки.
+    решено: dict = {}
+    for r in вне:
+        aud = str(r.get("audit") or "")
+        if not aud:
+            continue
+        ключ = (r.get("to"), aud)
+        if ключ not in решено:
+            try:
+                a = await db.audit_get(r.get("to") or "", aud) or {}
+            except Exception as e:                       # noqa: BLE001
+                log.warning(f"[move] история: ревизия {aud} не прочитана: {e}")
+                a = {}
+            решено[ключ] = _iso((a.get("over") or {}).get("resolved_at"))
+        if решено[ключ]:
+            r["at_from"] = r["at_to"] = решено[ключ]
+    вне.sort(key=lambda r: str(r.get("at_to") or r.get("at") or ""), reverse=True)
     return {"day": day, "today": сегодня,
             "days": [{"day": d, "n": n} for d, n in sorted(дни.items(), reverse=True)],
             "districts": районы, "free": вне,

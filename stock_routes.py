@@ -967,6 +967,30 @@ async def move_undo_by_code(code: str, only_driver: str = None) -> tuple:
     return 200, {"ok": True, "code": code, "to": last.get("from") or ""}
 
 
+def transfer_way(r: dict) -> str:
+    """Как сделан переезд — одним словом (владелец, 10 дек 2026: «надо писать у
+    каждого перемещения время и как было это перемещение совершено, типо сканом
+    star, сканом водителя такого и такого или по решению по ревизии»).
+
+      audit  — по решению по ревизии: излишек «числится на другом районе»
+               внесли на район (handle_audit_over);
+      move   — по заявке на перемещение (в истории это пары, а не этот список);
+      driver — сканом водителя;
+      star   — сканом из STAR;
+      hand   — числом из STAR, без скана (прежняя форма, с клиента её сняли)."""
+    if r.get("audit"):
+        return "audit"
+    kind = r.get("by_kind") or "owner"
+    if kind in ("move", "driver"):
+        return kind
+    return "star" if (r.get("src") or "") == "qr" else "hand"
+
+
+def _at_s(v) -> str:
+    """Момент строки переезда — строкой ISO, как он и лежит в базе."""
+    return v.isoformat() if hasattr(v, "isoformat") else str(v or "")
+
+
 def group_transfers(rows: list, days: int = 0) -> list:
     """Переезды сканом — одной строкой на позицию.
 
@@ -974,7 +998,12 @@ def group_transfers(rows: list, days: int = 0) -> list:
     человек хочет читать. Тридцать одинаковых строк «B1 → B3» — это «перевезли
     тридцать бутылок», и показывать надо так. Кто вёз — в ключе группы:
     переезд водителя и переезд старшего той же позиции тем же путём — разные
-    строки, у них разные права на отмену."""
+    строки, у них разные права на отмену. Там же ревизия, по решению которой
+    бутылка переехала: её никто не сканировал как переезд, и со сканом того же
+    дня она в одну строку не сливается.
+
+    У каждой строки — way (transfer_way) и отрезок at_from … at_to: первая
+    бутылка и последняя."""
     groups, out = {}, []
     cat = _catalog()
     for r in rows:
@@ -989,13 +1018,16 @@ def group_transfers(rows: list, days: int = 0) -> list:
         r["by_kind"] = r.get("by_kind") or "owner"
         r["by_name"] = r.get("by_name") or ""
         r.pop("by", None)                      # числовой id наружу не отдаём
+        r["way"] = transfer_way(r)
+        at = _at_s(r.get("at"))
+        r["at_from"] = r["at_to"] = at
         if (r.get("src") or "") != "qr":
             r["ids"] = [r["id"]]
             r["bottles"] = 0
             out.append(r)
             continue
         key = (r.get("day"), r.get("from"), r.get("to"), r.get("product_id"),
-               r["by_kind"], r["by_name"])
+               r["by_kind"], r["by_name"], str(r.get("audit") or ""))
         g = groups.get(key)
         if not g:
             g = dict(r, ids=[], codes=[], bottles=0, qty=0.0, id="")
@@ -1005,6 +1037,9 @@ def group_transfers(rows: list, days: int = 0) -> list:
         g["codes"].append(str(r.get("code") or ""))
         g["bottles"] += 1
         g["qty"] = round(g["qty"] + float(r.get("qty") or 0), 4)
+        if at:
+            g["at_from"] = min(g["at_from"] or at, at)
+            g["at_to"] = max(g["at_to"], at)
     for g in out:
         if g.get("bottles"):
             g["qty"] = _num(g["qty"])

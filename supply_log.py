@@ -46,6 +46,7 @@ KINDS = {
     "answer_replaced":  ("Ответ загружен заново", "warn"),
     "created":          ("Заявка на другую базу создана", ""),
     "free_created":     ("Свободная заявка собрана", ""),
+    "free_opened":      ("Открыта без ответа магазина", "ok"),
     "draft":            ("Черновик докупки собран", "wait"),
     "confirmed":        ("Докупка подтверждена", "ok"),
     "base":             ("База названа", ""),
@@ -270,6 +271,11 @@ async def timeline(sid: str) -> dict | None:
                        who=sup.get("by_name") or "", note=what_note(sup)))
         if sup.get("sent_at"):
             der.append(_ev("sent", sup["sent_at"], who=sup.get("sent_by") or ""))
+        # Открыта водителям без ответа магазина (10 дек 2026) — свой шаг; ответ,
+        # загруженный после, идёт следом как обычно.
+        if sup.get("opened_at"):
+            der.append(_ev("free_opened", sup["opened_at"], who=sup.get("opened_by") or "",
+                           note=what_note(sup)))
         if sup.get("answer_at"):
             der.append(_ev("answer", sup["answer_at"], note=answer_note(sup)))
             if sup.get("replaced_at"):

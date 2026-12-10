@@ -1185,6 +1185,92 @@ async def handle_import(request):
                              dumps=lambda o: __import__("json").dumps(o, default=str))
 
 
+@require_owner
+async def handle_free_open(request):
+    """Свободная заявка Барракуде — водителям сразу, без ответа магазина
+    (владелец, 10 дек 2026: «сделай так чтобы можно было не загружать ответ
+    магазина, просто сразу создавалась заявка»).
+
+    Тот же переход wait → open, что делает ответ магазина (handle_import
+    ?sid=), только состав — собственный, как собрали: просили = дали, отказов
+    и урезанного нет. Снимок «что просили» (ask_by) ложится здесь: ответ
+    магазина, если его всё же загрузят потом, сверится с ним и заменит состав,
+    пока ничего не приняли, — как у заявки, открытой ответом. Дата —
+    календарный день по Дубаю, at — момент открытия: в списках и у водителей
+    она всплывает тогда, когда по ней есть что принимать. Район, у которого
+    состав выправили в ноль, задачи не получает. Файл магазину — по желанию,
+    хоть до, хоть после."""
+    try:
+        body = await request.json()
+    except Exception:                                # noqa: BLE001
+        body = {}
+    sid = str(body.get("sid") or request.query.get("sid") or "").strip()[:40]
+    sup, no = await _free_for(sid, ("wait",))
+    if no:
+        return no
+    now = datetime.now(timezone.utc)
+    who = _owner_name(request, body)
+    cat = _catalog_by_id()
+    ask, items, tasks = {}, [], {}
+    for it in sup.get("items") or []:
+        pid = str(it.get("id") or "")
+        by = {o: _qn(n) for o, n in (it.get("by_district") or {}).items()
+              if o in OFFICE_IDS and float(n or 0) > 0}
+        if not pid or not by:
+            continue
+        ask[pid] = dict(by)
+        qty = _qn(sum(by.values()))
+        items.append({"id": pid, "name": it.get("name") or (cat.get(pid) or {}).get("name", ""),
+                      "asked": qty, "qty": qty, "scanned": 0,
+                      "by_district": dict(by), "got": {o: 0 for o in by}})
+        for oid, n in by.items():
+            t = tasks.setdefault(oid, {"qty": 0, "positions": 0, "scanned": 0,
+                                       "driver": "", "driver_id": 0,
+                                       "claimed_at": None, "started_at": None,
+                                       "done_at": None, "last_at": None,
+                                       "undo": 0, "note": "", "gaps": [], "flags": []})
+            t["qty"] = _qn(t["qty"] + n)
+            t["positions"] += 1
+    if not items:
+        return web.json_response({"error": "nothing"}, status=400, headers=CORS_HEADERS)
+    старые = sup.get("tasks") or {}
+    for oid, t in tasks.items():
+        st = старые.get(oid) or {}
+        if st.get("driver"):
+            t.update(driver=st["driver"], driver_id=st.get("driver_id") or 0,
+                     claimed_at=st.get("claimed_at"))
+        t["erev"] = int(st.get("erev") or 0) + 1
+    doc = {**sup, "status": "open", "at": now, "day": _now_dubai().strftime("%Y-%m-%d"),
+           "items": items, "dropped": [], "short": [], "extra": [], "unknown": [],
+           "tasks": tasks, "price_changes": [],
+           "total_qty": _qn(sum(i["qty"] for i in items)),
+           "asked_qty": _qn(sum(i["qty"] for i in items)), "gap_qty": 0,
+           "ask_by": ask,
+           "first_at": sup.get("first_at") or sup.get("created_at") or sup.get("at"),
+           "opened_at": now, "opened_by": who}
+    if not await db.supply_replace_untouched(doc, list(старые), statuses=("wait",)):
+        # Между чтением и записью её уже открыли (ответом или этой же кнопкой
+        # с другого телефона) или отменили — честный статус в ответе.
+        cur = await db.supply_get(sid) or {}
+        return web.json_response({"error": "free_status", "status": cur.get("status") or ""},
+                                 status=409, headers=CORS_HEADERS)
+    try:
+        import stock_routes
+        stock_routes.base_drop()
+    except Exception:                                # noqa: BLE001
+        pass
+    await supply_log.add("free_opened", sid, who=who, at=now, note=supply_log.what_note(doc))
+    log.info(f"[supply] свободная заявка {sid}: {who} открыл без ответа магазина — "
+             f"{len(items)} позиций, {doc['total_qty']} бутылок, районов {len(tasks)}")
+    return web.json_response({"ok": True, "supply_id": sid, "free_order": True,
+                              "items": len(items), "total_qty": doc["total_qty"],
+                              "tasks": [{"district": o, "code": OFFICE_CODES.get(o, ""),
+                                         "name": OFFICE_NAMES.get(o, o), **t}
+                                        for o, t in tasks.items()]},
+                             headers=CORS_HEADERS,
+                             dumps=lambda o: __import__("json").dumps(o, default=str))
+
+
 async def _stale_tell(new_sid: str) -> list:
     """Пришла новая заявка — задачи прошлой, которые взяли и не начали,
     снимаем с водителей и говорим им об этом.
@@ -3547,6 +3633,8 @@ def _sup_brief(sup: dict) -> dict:
         "free_order": _is_free(sup),
         "sent_at": str(sup.get("sent_at") or ""), "sent_n": int(sup.get("sent_n") or 0),
         "answer_at": str(sup.get("answer_at") or ""),
+        # Открыта без ответа магазина (10 дек 2026) — когда и кем.
+        "opened_at": str(sup.get("opened_at") or ""),
         "by_name": sup.get("by_name") or "",
         "source": sup.get("source") or "", "from_supply": sup.get("from_supply") or "",
         # Где этот товар уже искали и не нашли — у доп. заявки, собранной из
@@ -3613,6 +3701,8 @@ async def _supply_view(sup: dict) -> dict:
         "free_order": _is_free(sup),
         "sent_at": str(sup.get("sent_at") or ""), "sent_n": int(sup.get("sent_n") or 0),
         "answer_at": str(sup.get("answer_at") or ""),
+        # Открыта без ответа магазина (10 дек 2026) — когда и кем.
+        "opened_at": str(sup.get("opened_at") or ""),
         "by_name": sup.get("by_name") or "",
         "source": sup.get("source") or "", "from_supply": sup.get("from_supply") or "",
         "tried_bases": list(sup.get("tried_bases") or []),
@@ -4832,6 +4922,7 @@ def setup(app):
         ("/api/owner/supply/export", handle_export, "GET"),
         ("/api/owner/supply/send",   handle_send,   "POST"),
         ("/api/owner/supply/import", handle_import, "POST"),
+        ("/api/owner/supply/open",   handle_free_open, "POST"),
         ("/api/owner/supply/prices", handle_prices_file, "POST"),
         ("/api/owner/supply/extra",  handle_extra_create, "POST"),
         ("/api/owner/supply/intake/history", handle_intake_history, "GET"),

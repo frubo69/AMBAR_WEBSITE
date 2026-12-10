@@ -44469,7 +44469,9 @@ function fFlowCard(d){
   };
   const wait = d.status === 'wait';
   const sent = d.sent_at ? `выслан ${_hm(d.sent_at)}${d.sent_n > 1 ? ` · ${d.sent_n}` : ''}` : 'не выслан';
-  const ans = d.answer_at ? `загружен ${_hm(d.answer_at)}${d.answer_n > 1 ? ` · ${d.answer_n}` : ''}` : 'ждём';
+  // Открыта без ответа магазина (10 дек 2026) — в строке так и стоит; ответ,
+  // загруженный после, перекрывает это как обычно.
+  const ans = d.answer_at ? `загружен ${_hm(d.answer_at)}${d.answer_n > 1 ? ` · ${d.answer_n}` : ''}` : d.opened_at ? 'без ответа' : 'ждём';
   // Файл можно выслать ещё раз, пока магазин не ответил; ответ — заменить,
   // пока по заявке не начали принимать (как у основной).
   const canSend = wait;
@@ -44498,10 +44500,40 @@ function fFlowCard(d){
 // ведут водители (и старший по карточкам районов), как у основной.
 function fFlowFoot(d){
   const f = fFlow(d), sid = escS(d.supply_id);
-  if(f.step === 1) return `<div class="qb-wrap"><button class="qb" id="freeSend" onclick="freeSend('${sid}')">Отправить в магазин</button></div>`;
+  // «Создать без ответа магазина» (владелец, 10 дек 2026: «чтобы можно было не
+  // загружать ответ магазина, просто сразу создавалась заявка»): второй
+  // кнопкой под главной, пока заявка ждёт, — выслан файл или нет.
+  const open = `<div class="qb-row" style="margin-top:9px"><button class="qb quiet" id="freeOpen" onclick="freeOpen('${sid}')">Создать без ответа магазина</button></div>`;
+  if(f.step === 1) return `<div class="qb-wrap"><button class="qb" id="freeSend" onclick="freeSend('${sid}')">Отправить в магазин</button>${open}</div>`;
   if(f.step === 2) return `<div class="qb-wrap"><button class="qb" id="freeUp" onclick="document.getElementById('freeFileF').click()">Загрузить ответ магазина</button>
-    <input type="file" id="freeFileF" accept=".xlsx" style="display:none" onchange="supImport(this,'freeUp','${sid}')"></div>`;
+    <input type="file" id="freeFileF" accept=".xlsx" style="display:none" onchange="supImport(this,'freeUp','${sid}')">${open}</div>`;
   return '';
+}
+// Заявка водителям без ответа магазина: тот же переход, что у ответа, только
+// состав — как собрали (/supply/open с sid). Ответ, если придёт, загрузится в
+// неё же, пока не начали принимать.
+async function freeOpen(sid){
+  if(_freeBusy) return;
+  _freeBusy = true;
+  const b = document.getElementById('freeOpen');
+  const html = b ? b.innerHTML : '';
+  if(b){ b.disabled = true; b.innerHTML = 'Создаю…'; }
+  try{
+    await ownerApi.ownerFetch('/api/owner/supply/open', {method:'POST', body:{sid, as: _meName()}});
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    _toast('Заявка открыта водителям');
+    ACC_SUP = null;
+    await supLoad(sid);
+    try{ ACC_SUP = {list: (await ownerApi.ownerFetch('/api/owner/supply')).supplies || []};
+         ACC_SUP.open = _supMain(ACC_SUP.list); accRender(); }catch(e){}
+  }catch(e){
+    const p = (e && e.payload) || {};
+    _toast(p.error === 'free_status' ? (p.status === 'open' ? 'Заявка уже открыта' : p.status === 'cancelled' ? 'Заявка отменена' : 'Заявка уже закрыта')
+         : p.error === 'not_found' ? 'Заявка не найдена' : p.error === 'nothing' ? 'В заявке нет позиций' : 'Не вышло — попробуйте ещё раз');
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('error'); }catch(e2){}
+    if(b){ b.disabled = false; b.innerHTML = html; }
+  }
+  _freeBusy = false;
 }
 let _freeBusy = false;
 async function freeSend(sid){

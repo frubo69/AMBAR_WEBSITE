@@ -14,6 +14,9 @@
     цен (prices_ok/cost нет), «нет в наличии» не бывает;
   • повторная загрузка до скана — заменяет (раз 2), после скана — 409;
   • недобор района не рождает черновик на другую базу (как у основной);
+  • «Создать без ответа магазина» (10 дек 2026): wait → open своим составом,
+    просили = дали, снимок ask_by, задачи только районам с составом, 409 на
+    повтор/отменённую, ответ после — заменяет против снимка;
   • отмена до ответа — целиком, базу не переименовать, оператору не видна,
     чек-лист не считает её ответом на заявку дня, в финансах — деньги
     магазина, а не другой базы; хронология: собрана → выслан → ответ.
@@ -263,6 +266,57 @@ async def main():
     eq("журнал: отмена до ответа", [e["note"] for e in await db.supply_events(sid2) if e["kind"] == "supply_cancelled"], ["до ответа магазина"])
     st, r = await call(sr.handle_send, {"sid": sid2})
     eq("отменённой файл не высылается", (st, r), (409, {"error": "free_status", "status": "cancelled"}))
+
+    print("\nБез ответа магазина")
+    # «Создать без ответа магазина» (владелец, 10 дек 2026): заявка уходит
+    # водителям сразу своим составом; ответ, если придёт, ложится в неё же.
+    st, r = await call(sr.handle_extra_create, {"free": True, "as": "Старший", "items": [
+        {"id": VODKA, "by_district": {"tecom": 4, "jvc": 3}},
+        {"id": BEER, "by_district": {"tecom": 1.5}},
+        {"id": GIN, "by_district": {"bbay": 2}}]})
+    sid3 = r["supply_id"]
+    st, r = await call(sr.handle_own_lines, {"district": "bbay", "as": "Старший",
+                                             "lines": [{"product_id": GIN, "qty": 0}]}, sid=sid3)
+    eq("район выправлен в ноль до открытия", (st, (await db.supply_get(sid3))["tasks"]["bbay"]["qty"]), (200, 0))
+    st, r = await call(sr.handle_free_open, {"sid": sid3, "as": "Старший"})
+    eq("открыта без ответа", (st, r["ok"], r["free_order"], r["supply_id"], r["items"], r["total_qty"]), (200, True, True, sid3, 2, 9))
+    sup3 = await db.supply_get(sid3)
+    eq("статус open, день — сегодня по Дубаю, ответа нет", (sup3["status"], sup3["day"], sup3.get("answer_at"), sup3["answer_n"],
+       bool(sup3["opened_at"]), sup3["opened_by"]), ("open", today, None, 0, True, "Старший"))
+    eq("просили = дали, отказов и урезанного нет", ([(i["id"], i["asked"], i["qty"], i["by_district"]) for i in sup3["items"]],
+       sup3["dropped"], sup3["short"], sup3["gap_qty"]), ([(VODKA, 7, 7, {"tecom": 4, "jvc": 3}), (BEER, 2, 2, {"tecom": 2})], [], [], 0))
+    eq("снимок просимого — состав на момент открытия", sup3["ask_by"], {VODKA: {"tecom": 4, "jvc": 3}, BEER: {"tecom": 2}})
+    eq("задачи — только районам с составом", {o: t["qty"] for o, t in sup3["tasks"].items()}, {"tecom": 6, "jvc": 3})
+    eq("at — момент открытия, собрана помнит", (sup3["at"] > sup3["created_at"], sup3["first_at"] == sup3["created_at"]), (True, True))
+    t = await sr.tasks_for_driver("Худоба", "tecom")
+    eq("водителю видна отдельной заявкой, свой район первым",
+       [(x["district"], x["free_order"]) for x in t["extra"] if x["supply_id"] == sid3], [("tecom", True), ("jvc", True)])
+    eq("заявка по норме вычитает её уже как открытую (заказано, не забрано)", (await sr.pending_qty()).get(("tecom", VODKA)), 4.0)
+    st, r = await call(sr.handle_free_open, {"sid": sid3, "as": "Старший"})
+    eq("второй раз — уже открыта", (st, r), (409, {"error": "free_status", "status": "open"}))
+    st, r = await call(sr.handle_send, {"sid": sid3})
+    eq("файл после открытия не высылается", (st, r["error"]), (409, "free_status"))
+    st, r = await call(sr.handle_free_open, {"sid": sid2, "as": "Старший"})
+    eq("отменённую не открыть", (st, r), (409, {"error": "free_status", "status": "cancelled"}))
+    st, r = await call(sr.handle_free_open, {"sid": "F000000-000000", "as": "Старший"})
+    eq("чужой номер — 404", st, 404)
+    brief = sr._sup_brief(sup3); view = await sr._supply_view(sup3)
+    eq("списку и странице видно: открыта без ответа", (bool(brief["opened_at"]), bool(view["opened_at"]), view["answer_at"], view["status"]),
+       (True, True, "", "open"))
+    tl = await supply_log.timeline(sid3)
+    kinds = [e["kind"] for e in tl["events"]]
+    eq("хронология: собрана → правка → открыта без ответа", (kinds[0], "line_edit" in kinds, kinds[-1], tl["events"][-1]["who"], tl["events"][-1]["note"]),
+       ("free_created", True, "free_opened", "Старший", "9 бутылок · 2 позиции"))
+    eq("шаг «открыта» один, не двойной", kinds.count("free_opened"), 1)
+    st, a = await load([(НОМЕР[VODKA], nm(VODKA), 100, 0, 0, 0, 0, 5)], sid=sid3)   # ответ пришёл после: водки 5 вместо 7, пива нет
+    sup3 = await db.supply_get(sid3)
+    eq("ответ потом — ложится в неё же против снимка", (st, a["replaced"], a["total_qty"], a["asked_qty"], a["gap_qty"], sup3["answer_n"],
+       [(d["id"], d["asked"], d.get("missing")) for d in a["dropped"]]), (200, False, 5, 9, 4, 1, [(BEER, 2, True)]))
+    eq("задачи после ответа — только где дали", {o: t["qty"] for o, t in sup3["tasks"].items()}, {"tecom": 5})
+    eq("хронология после ответа: открыта → ответ", [e["kind"] for e in (await supply_log.timeline(sid3))["events"]][-2:], ["free_opened", "answer"])
+    chk = await owner_routes._chk_supply(today)
+    eq("чек-лист: не «ждёт магазин», а открытая приёмка",
+       (sid3 in [x["supply_id"] for x in (chk.get("wait_list") or [])], sid3 in [x["supply_id"] for x in chk["open_list"]]), (False, True))
 
     print("\nФинансы")
     import finance_routes as fr

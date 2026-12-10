@@ -5353,6 +5353,13 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 .ck-dot svg{width:15px;height:15px}
 .ck-r.late .ck-dot,.ck-r.now .ck-dot{color:var(--dn);background:rgba(224,85,85,.1);border-color:rgba(224,85,85,.4)}
 .ck-r.done .ck-dot,.ck-r.soon .ck-dot{color:var(--up);background:rgba(76,175,125,.12);border-color:rgba(76,175,125,.35)}
+/* Открытый чек-лист обновляется сам (11 дек 2026, cklLiveTick). Строка, которой в новом ответе
+   нет, складывается, новая раскрывается (cklRowOut, cklRowIn): пока идёт высота, содержимое
+   обрезано по ней и нажатия строка не принимает; свой минимум роста у неё снимает сама анимация,
+   не класс — кончилась она, и рост в тот же кадр прежний. Цвет квадрата меняется сразу, без
+   перехода: на полпути из красного в зелёное он был бы бурым, а галочка успела бы побыть
+   красной — третьего цвета в чек-листе нет. */
+.ck-r.ck-in,.ck-r.ck-out{overflow:hidden;pointer-events:none}
 .ck-b{flex:1;min-width:0}
 .ck-t{display:block;font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:700;
   letter-spacing:.6px;text-transform:uppercase;line-height:1.2;
@@ -23537,9 +23544,11 @@ function cklMark(c){
   const n = c ? (+c.late || 0) + (+c.now || 0) : 0;
   b.classList.toggle('need', n > 0);
 }
-// Счётчики — при старте и раз в пять минут; открытый чек-лист обновит их сам.
+// Счётчики — при старте и раз в пять минут; открытый чек-лист обновит их сам
+// (cklLiveTick, раз в полминуты) — второй запрос рядом с ним не нужен.
 async function cklRefresh(){
   if(HIDE || !window.ownerApi) return;
+  if(cklOnScreen()) return;
   try{
     const r = await ownerApi.ownerFetch('/api/owner/checklist');
     CKL_CNT = (r && r.counts) || null; cklMark(CKL_CNT);
@@ -23695,7 +23704,13 @@ function ordsRow(o){
 // работает с шести утра до часу ночи. Поэтому список делится на три блока —
 // закрыть ушедшую смену, открыть новую и то, что нельзя оставить на ночь,
 // когда решать будет некому. Какой блок сейчас главный, решает сервер.
-let CKL = null, CKL_BUSY = false;
+let CKL = null;
+// Поколение данных чек-листа. Номер двигают полная загрузка (accChecklist) и отметка, сделанная
+// прямо на странице (chkVisasLater). Фоновое чтение (cklLiveTick) запоминает номер перед запросом:
+// сменился, пока ответ ехал, — ответ выбрасывают. Он посчитан до действия и вернул бы на экран то,
+// что человек только что убрал или отметил. CKL_BUSY — такая отметка ещё едет на сервер: пока она
+// в пути, фоновое чтение не начинают, оно могло бы обогнать её и показать страницу без неё.
+let CKL_SEQ = 0, CKL_BUSY = false;
 
 const CKL_PHASE = {
   morning: 'утро · закрываем смену',
@@ -23710,6 +23725,7 @@ const CKL_PHASE = {
 // без «Загрузка…» (после действия, которое сервер не принял).
 async function accChecklist(keep){
   ACC_BACK = null; CKL_RETURN = false;
+  CKL_SEQ++;                                 // фоновое чтение, начатое до этой загрузки, уже не ляжет поверх неё
   ACC_VIEW = 'checklist'; cklSkin(true);     // вернулись из заявки или склада — полоса снова снизу
   _setText('accTitle', 'Чек-лист смены');
   _setText('accSub', 'загрузка…');
@@ -23747,11 +23763,12 @@ const CK_ST = {
   done: {t:'сделано',    c:'done'},
 };
 
-function chkRender(){
-  const d = CKL || {};
+// Шапка и отбор строк — отдельными функциями: их же берёт обновление открытой
+// страницы на месте (cklPatch), чтобы разметка у первого рисунка и у
+// обновления была одна.
+function cklHeadHtml(d){
   const rows = d.rows || [];
   const c = d.counts || {};
-  _setText('accSub', d.time ? `сейчас ${d.time}` : '');
   // Шапка отвечает одним взглядом: горит или нет. Число впереди — то, за чем
   // сюда и заходят.
   // Ежедневник, а не сводка: сверху одна большая задача — смена, — под ней
@@ -23760,7 +23777,7 @@ function chkRender(){
   const всё = rows.length && (c.done || 0) >= rows.length;
   const осталось = Math.max(0, rows.length - (c.done || 0));
   const доля = rows.length ? Math.round((c.done || 0) / rows.length * 100) : 0;
-  const head = `<div class="ck-head${всё ? ' all' : ''}">
+  return `<div class="ck-head${всё ? ' all' : ''}">
     <div class="ck-h-l">Статус смены</div>
     <div class="ck-h-n">
       <span class="ck-h-v">${c.done || 0}<u><s class="sl">/</s>${rows.length}</u></span>
@@ -23772,15 +23789,22 @@ function chkRender(){
       : `<b>${осталось}</b> ${pluralize(осталось,'задача не выполнена',
           'задачи не выполнены','задач не выполнено')}`}</div>
   </div>`;
+}
+// Пояснение под списком убрано: оно объясняло словами то, что видно
+// глазами — порядок строк, смысл красного, устройство задачи «смена».
+// Четыре строки стоят всегда (владелец, 5 окт 2026: «эти пункты должны
+// оставаться на виду, выполнены они или нет»), остальные появляются только
+// пока требуют внимания — сделанное уходит, счёт в шапке считает всё.
+function cklSeen(d){
+  return (d.rows || []).filter(r => CK_ALWAYS.has(r.id) || r.state !== 'done');
+}
 
-  // Пояснение под списком убрано: оно объясняло словами то, что видно
-  // глазами — порядок строк, смысл красного, устройство задачи «смена».
-  // Четыре строки стоят всегда (владелец, 5 окт 2026: «эти пункты должны
-  // оставаться на виду, выполнены они или нет»), остальные появляются только
-  // пока требуют внимания — сделанное уходит, счёт в шапке считает всё.
-  const видно = rows.filter(r => CK_ALWAYS.has(r.id) || r.state !== 'done');
-  document.getElementById('accMid').innerHTML = head +
-    `<div class="ck-list">${видно.map(r => chkRow(r, rows.indexOf(r))).join('')}</div>`;
+function chkRender(){
+  const d = CKL || {};
+  const rows = d.rows || [];
+  _setText('accSub', d.time ? `сейчас ${d.time}` : '');
+  document.getElementById('accMid').innerHTML = cklHeadHtml(d) +
+    `<div class="ck-list">${cklSeen(d).map(r => chkRow(r, rows.indexOf(r))).join('')}</div>`;
 }
 const CK_ALWAYS = new Set(['shift', 'expenses', 'order_sent', 'cash']);
 
@@ -23797,7 +23821,7 @@ function chkRow(r, i){
   // квадрат слева повисал между подписью и плашкой, а «Не отправляли» под
   // «отправлена» читалось как состояние, а не как действие.
   const acts = chkRowAct(r);
-  return `<button class="ck-r ${st.c}${acts ? ' acts' : ''}" onclick="chkGo('${escS(r.go)}', ${i | 0})">
+  return `<button class="ck-r ${st.c}${acts ? ' acts' : ''}" data-k="${escS(cklKey(r))}" onclick="chkGo('${escS(r.go)}', ${i | 0})">
     <span class="ck-dot">${r.state === 'done'
       ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
            stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`
@@ -23862,17 +23886,216 @@ async function chkOrderSkip(on){
 async function chkVisasLater(){
   if(!CKL || !(CKL.rows || []).some(r => r.id === 'visas')) return;
   const day = CKL.day;
+  CKL_SEQ++;                 // карточку убираем до ответа сервера: фоновое чтение, начатое раньше, её бы вернуло
   CKL.rows = CKL.rows.filter(r => r.id !== 'visas');
   const counts = {};
   for(const k of ['late', 'now', 'soon', 'done']) counts[k] = CKL.rows.filter(r => r.state === k).length;
   CKL.counts = counts; CKL_CNT = counts; cklMark(counts);
   chkRender();
+  CKL_BUSY = true;           // а новое, пока отметка едет, не начинаем: оно могло бы её обогнать
   try{
     await ownerApi.ownerFetch('/api/owner/checklist/mark',
       {method:'POST', body:{day, item:'visas_later', done: true}});
-  }catch(e){ _toast('Не удалось отложить'); accChecklist(true); return; }
+  }catch(e){ CKL_BUSY = false; _toast('Не удалось отложить'); accChecklist(true); return; }
+  CKL_BUSY = false;
   try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
   _toast('Визы отложены до завтра');
+}
+
+// ── Открытый чек-лист обновляется сам ──────────────────────────────────────
+// Чек-лист — индикатор того, что происходит сейчас, а читался он только при
+// входе: оператор поправил заявку, водитель закрыл смену — на открытой
+// странице STAR строка горела дальше, пока с неё не уйдёшь и не вернёшься
+// (владелец, 11 дек 2026, на вопрос «сделать, чтобы открытый чек-лист в STAR
+// сам обновлялся?» — «да»). Теперь, пока страница на экране, сервер спрашивают
+// раз в полминуты и сразу, когда в приложение вернулись.
+//
+// Страница при этом не перерисовывается: шапка и строки остаются теми же
+// элементами (cklPatch), меняются их слова и класс — полоса в шапке доезжает,
+// а не прыгает, строка, которой больше нет, складывается, новая раскрывается;
+// прокрутка стоит где стояла. Под пальцем ничего не двигается: ответ,
+// пришедший во время касания и в треть секунды после него, ждёт (CKL_WAIT), —
+// иначе нажатие пришлось бы на строку, которой там уже нет.
+const CKL_LIVE_MS = 30000;
+const CKL_LIVE_WAIT = 20000; // дольше ответа не ждём
+let _cklRun = null;          // идущее фоновое чтение, null — не идёт
+let _cklTickAt = 0;          // когда начато последнее
+const CKL_TAP_MS = 320;      // столько после отпускания страница ещё не меняется: нажатие может быть в пути
+let CKL_HOLD = 0;            // палец на экране при открытом чек-листе: когда коснулись, 0 — отпущен
+let CKL_FREE = -1e9;         // когда палец отпустили
+let CKL_WAIT = null;         // ответ, пришедший под пальцем: {r, seq}
+
+function cklOnScreen(){
+  const ov = document.getElementById('accOv');
+  return ACC_VIEW === 'checklist' && !!ov && ov.classList.contains('show');
+}
+// Палец на экране — и треть секунды после: нажатие приходит следом за
+// отпусканием, и строка под ним должна быть та, на которую нажимали. Касание
+// старше десяти секунд пальцем не считаем: отпускание могло не дойти (жест
+// забрала система), и страница из-за него не должна застыть.
+function cklHeld(){
+  const t = performance.now();
+  return (!!CKL_HOLD && t - CKL_HOLD < 10000) || t - CKL_FREE < CKL_TAP_MS;
+}
+
+async function cklLiveTick(){
+  if(document.hidden || HIDE || !window.ownerApi || _cklRun || CKL_BUSY || !cklOnScreen()) return;
+  const mid = document.getElementById('accMid');
+  // Читать есть что, когда список нарисован — или когда вместо него «Не удалось
+  // загрузить»: страница оживает сама, как только сеть вернулась. Идёт первая
+  // загрузка («Загрузка…») — ждём её.
+  if(!mid || !(mid.querySelector('.ck-list') || mid.querySelector('.lf'))) return;
+  const run = {ac: null}; _cklRun = run; _cklTickAt = Date.now();
+  try{ run.ac = new AbortController(); }catch(e){}
+  // Сеть на телефоне умеет молчать минутами (сменилась на ходу). Такое чтение
+  // обрываем сами: пока оно висит, следующее не начнётся.
+  const tm = setTimeout(() => { if(_cklRun === run) cklLiveStop(); }, CKL_LIVE_WAIT);
+  const seq = CKL_SEQ;
+  try{
+    const p = {};            // тот же вопрос, что задаёт accChecklist
+    try{ const c = new URLSearchParams(location.search).get('case'); if(c) p.case = c; }catch(e){}
+    const r = await ownerApi.ownerFetch('/api/owner/checklist',
+      {params: p, signal: run.ac ? run.ac.signal : undefined});
+    if(_cklRun === run && seq === CKL_SEQ && cklOnScreen()) cklLivePut(r, seq);
+  }catch(e){}                // не прочиталось — на экране остаётся прежнее, следующая попытка через полминуты
+  finally{ clearTimeout(tm); if(_cklRun === run) _cklRun = null; }
+}
+// Бросить идущее чтение: его ответ, если всё же придёт, на страницу не ляжет.
+function cklLiveStop(){
+  const run = _cklRun; _cklRun = null;
+  try{ if(run && run.ac) run.ac.abort(); }catch(e){}
+}
+// Положить свежий ответ на страницу. Палец на экране — ответ ждёт отпускания.
+// На месте не вышло (или что-то пошло не так на полпути) — рисуем заново.
+function cklLivePut(r, seq){
+  if(cklHeld()){ CKL_WAIT = {r, seq}; return; }
+  CKL_WAIT = null;
+  CKL = r; CKL_CNT = (r && r.counts) || null;
+  cklMark(CKL_CNT);
+  let ok = false;
+  try{ ok = cklPatch(); }catch(e){}
+  if(!ok) chkRender();
+}
+function cklLiveFlush(){
+  const w = CKL_WAIT;
+  if(!w || cklHeld()) return;            // снова держат — ляжет при следующем отпускании
+  CKL_WAIT = null;
+  if(w.seq === CKL_SEQ && cklOnScreen()) cklLivePut(w.r, w.seq);
+}
+function cklTouchOn(){ if(cklOnScreen()) CKL_HOLD = performance.now(); }
+function cklTouchOff(e){
+  if(e && e.touches && e.touches.length) return;        // второй палец ещё на экране
+  if(!CKL_HOLD) return;
+  CKL_HOLD = 0; CKL_FREE = performance.now();
+  // Сначала отработает нажатие — уведёт со страницы или поставит отметку, — и
+  // только потом ляжет ответ, который ждал.
+  setTimeout(cklLiveFlush, CKL_TAP_MS + 10);
+}
+// Вернулись в приложение — читаем сразу, не дожидаясь своей полминуты.
+function cklLiveWake(){
+  if(document.hidden) return;
+  CKL_HOLD = 0;                          // касание, начатое до ухода, кончилось не у нас
+  if(Date.now() - _cklTickAt < 5000){ cklLiveFlush(); return; }      // читали только что
+  CKL_WAIT = null;                       // то, что ждало под пальцем, устарело — читаем заново,
+  cklLiveStop();                         // и чтение, начатое до ухода: оно могло застрять вместе с приложением
+  cklLiveTick();
+}
+if(window.ownerApi){
+  setInterval(cklLiveTick, CKL_LIVE_MS);
+  document.addEventListener('visibilitychange', cklLiveWake);
+  try{ Telegram.WebApp.onEvent('activated', cklLiveWake); }catch(e){}
+  const o = {capture: true, passive: true};
+  document.addEventListener('touchstart', cklTouchOn, o);
+  document.addEventListener('touchend', cklTouchOff, o);
+  document.addEventListener('touchcancel', cklTouchOff, o);
+  document.addEventListener('mousedown', cklTouchOn, o);
+  document.addEventListener('mouseup', cklTouchOff, o);
+}
+
+// Имя строки: по нему нарисованная строка находит себя в новом ответе. У
+// приёмок и свободных заявок строк с одним id бывает несколько — их различает
+// поставка (sid); совпавшие имена идут парами по порядку.
+function cklKey(r){ return String(r.id || '') + (r.sid ? ':' + r.sid : ''); }
+function htmlEl(html){ const t = document.createElement('div'); t.innerHTML = html; return t.firstElementChild; }
+// Привести живой элемент к образцу, не заменяя его: правятся только отличия —
+// атрибуты, слова, а где состав детей другой — содержимое целиком. Элемент
+// остаётся тем же: полоса в шапке доезжает до новой ширины, а нажатие,
+// начатое на строке, доходит.
+function domMorph(a, b){
+  for(const at of [...b.attributes]) if(a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+  for(const at of [...a.attributes]) if(!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+  const x = [...a.childNodes], y = [...b.childNodes];
+  if(x.length !== y.length || x.some((n, i) => n.nodeType !== y[i].nodeType || n.nodeName !== y[i].nodeName)){
+    a.innerHTML = b.innerHTML; return;
+  }
+  x.forEach((n, i) => {
+    if(n.nodeType === 1) domMorph(n, y[i]);
+    else if(n.nodeValue !== y[i].nodeValue) n.nodeValue = y[i].nodeValue;
+  });
+}
+// Обновить нарисованный чек-лист по CKL на месте. false — на месте нельзя
+// (список не нарисован или строки поменялись местами): тогда рисуют заново.
+function cklPatch(){
+  const mid = document.getElementById('accMid');
+  const head = mid && mid.querySelector('.ck-head'), list = mid && mid.querySelector('.ck-list');
+  if(!head || !list) return false;
+  const d = CKL || {}, rows = d.rows || [];
+  const have = [...list.children].filter(el => !el.classList.contains('ck-out'));   // уходящие уже не в счёте
+  const pool = new Map();
+  have.forEach(el => { const k = el.getAttribute('data-k') || ''; if(!pool.has(k)) pool.set(k, []); pool.get(k).push(el); });
+  const want = cklSeen(d).map(r => ({html: chkRow(r, rows.indexOf(r)), el: (pool.get(cklKey(r)) || []).shift() || null}));
+  // Порядок строк держит сервер (план, а не цвет): оставшиеся обязаны идти как шли.
+  const kept = want.filter(w => w.el).map(w => w.el), was = have.filter(el => kept.includes(el));
+  if(kept.some((el, i) => el !== was[i])) return false;
+  const sub = document.getElementById('accSub'), now = d.time ? `сейчас ${d.time}` : '';
+  if(sub && sub.textContent !== now) sub.textContent = now;        // минута та же — в страницу ничего не пишем
+  domMorph(head, htmlEl(cklHeadHtml(d)));
+  pool.forEach(els => els.forEach(cklRowOut));
+  let prev = null;                       // строка, за которой встаёт следующая новая
+  want.forEach(w => {
+    if(w.el){ domMorph(w.el, htmlEl(w.html)); prev = w.el; return; }
+    const el = htmlEl(w.html);
+    list.insertBefore(el, prev ? prev.nextSibling : list.firstChild);
+    cklRowIn(el); prev = el;
+  });
+  return true;
+}
+// Высота строки идёт вместе с прозрачностью; в конце строка занимает ноль:
+// две рамки по пикселю и отрицательный отступ съедают зазор списка (10).
+// Минимум роста строки (66) снят в самих кадрах, а не классом: анимация входа
+// кончается — и рост сразу свой, без кадра, где строка ниже положенного.
+// Кривая — та же, что у полосы в шапке и остальных переходов страницы (--e1);
+// уходит строка быстрее, чем приходит.
+// В системе включено «Уменьшение движения» — строки не ездят: одна
+// прозрачность, покороче.
+const CK_EASE = 'cubic-bezier(.25,.8,.25,1)';
+function cklCalm(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
+function cklRowOut(el){
+  const gone = () => { try{ el.remove(); }catch(e){} };
+  if(!el.animate){ el.classList.add('ck-out'); gone(); return; }
+  const calm = cklCalm(), ms = calm ? 150 : 220;
+  const h = el.offsetHeight, o = getComputedStyle(el).opacity;
+  el.classList.add('ck-out');
+  try{
+    el.animate(calm ? [{opacity: o}, {opacity: 0}]
+                    : [{height: h + 'px', minHeight: '0px', opacity: o, marginBottom: '0px'},
+                       {height: '0px', minHeight: '0px', opacity: 0, marginBottom: '-12px'}],
+               {duration: ms, easing: CK_EASE, fill: 'forwards'});
+  }catch(e){ gone(); return; }
+  setTimeout(gone, ms + 10);
+}
+function cklRowIn(el){
+  if(!el.animate) return;
+  const calm = cklCalm(), ms = calm ? 150 : 280;
+  const h = el.offsetHeight, o = getComputedStyle(el).opacity;
+  el.classList.add('ck-in');
+  try{
+    el.animate(calm ? [{opacity: 0}, {opacity: o}]
+                    : [{height: '0px', minHeight: '0px', opacity: 0, marginBottom: '-12px'},
+                       {height: h + 'px', minHeight: '0px', opacity: o, marginBottom: '0px'}],
+               {duration: ms, easing: CK_EASE});
+  }catch(e){}
+  setTimeout(() => el.classList.remove('ck-in'), ms + 10);
 }
 
 // Каждая строка ведёт туда, где дело делают, — и возвращает обратно в пульт.

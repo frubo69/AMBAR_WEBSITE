@@ -44,6 +44,9 @@ const page = [
   need(/\nfunction escS\(s\)\{[^\n]*\n/, 'escS'),
   need(/\nasync function accChecklist\((?:keepDay|keep)\)\{[\s\S]*?\n\}\n/, 'accChecklist'),
   need(/\nconst CK_ST = \{[\s\S]*?\n\};\n/, 'CK_ST'),
+  opt(/\nfunction cklHeadHtml\(d\)\{[\s\S]*?\n\}\n/),
+  opt(/\nfunction cklSeen\(d\)\{[\s\S]*?\n\}\n/),
+  opt(/\nfunction cklKey\(r\)\{[^\n]*\n/),
   need(/\nfunction chkRender\(\)\{[\s\S]*?\n\}\n/, 'chkRender'),
   need(/\nconst CK_ALWAYS = new Set\([^\n]*\n/, 'CK_ALWAYS'),
   opt(/\nfunction ckDayBar\(\)\{[^\n]*\n/),
@@ -57,7 +60,7 @@ const ANSWER = JSON.parse(process.argv[3]);
 const prelude = `
   const els = {}; const document = {getElementById: id => els[id] || (els[id] = {innerHTML: '', id})};
   const texts = {}; const _setText = (id, t) => { texts[id] = t; };
-  let ACC_BACK = 1, CKL_RETURN = true, ACC_VIEW = '', CKL = null, CKL_CNT = null, _dayDir = 0;
+  let ACC_BACK = 1, CKL_RETURN = true, ACC_VIEW = '', CKL = null, CKL_CNT = null, CKL_SEQ = 0, _dayDir = 0;
   let DAY_OFFSET = 5; const MVH = {off: 3}, WH = {off: 2};
   const cklSkin = () => {}, daySkel = () => {}, loadFail = () => 'не загрузилось', bindDayBars = () => {};
   const requestAnimationFrame = () => {}, ICO_CHEV = '', Telegram = undefined;

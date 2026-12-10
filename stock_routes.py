@@ -3566,6 +3566,10 @@ async def _audit_report(district: str, day: str, a: dict = None) -> dict:
         "day": day, "audit": _audit_view(a), "rows": rows,
         "totals": a.get("result") or {},
         "alien": alien,
+        # Подходы — те же, что на листе, пока ревизия шла: в итогах их видно
+        # так же (владелец, 10 дек 2026: «в итогах ревизии тоже можно было
+        # посмотреть подходы, прям как когда во время проведения ревизии»).
+        "sessions": await _audit_sessions(district, day),
     }
 
 

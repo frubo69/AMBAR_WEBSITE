@@ -21069,6 +21069,10 @@ function audMore(){ STK.audMore = !STK.audMore; _audHap('sel'); audPage(); }
 // между итогом и позициями: последние три подхода, остальные по «все N»;
 // нажатие на подход раскрывает, что именно в нём сняли. Пустых подходов нет.
 function audSesHtml(sh){
+  // Раскрытый подход и «все подходы» — про одну ревизию: у другой (другой район,
+  // другой день из истории) карточка открывается свёрнутой.
+  const чья = `${sh.district || ''}|${sh.day || ''}`;
+  if(STK.sesOf !== чья){ STK.sesOf = чья; STK.sesOpen = ''; STK.sesAll = false; }
   const all = (sh.sessions || []).filter(x => x.n > 0);
   if(!all.length) return '';
   const total = all.reduce((t, x) => t + x.n, 0);
@@ -21093,8 +21097,11 @@ function audSesHtml(sh){
     ${all.length > 3 ? `<button class="ses-all" onclick="audSesAll()">${STK.sesAll ? 'Свернуть' : `Все подходы · ${all.length}`}</button>` : ''}
   </div>`;
 }
-function audSesToggle(id){ STK.sesOpen = STK.sesOpen === id ? '' : id; _audHap('sel'); audPage(); }
-function audSesAll(){ STK.sesAll = !STK.sesAll; _audHap('sel'); audPage(); }
+// Карточка стоит и на листе ревизии, и в её итогах (отчёте) — перерисовываем тот
+// экран, что открыт.
+function _audSesPaint(){ if(STK.view === 'report' && STK.report) audReport(STK.report); else audPage(); }
+function audSesToggle(id){ STK.sesOpen = STK.sesOpen === id ? '' : id; _audHap('sel'); _audSesPaint(); }
+function audSesAll(){ STK.sesAll = !STK.sesAll; _audHap('sel'); _audSesPaint(); }
 
 // «QR не внесён» ведёт вносить — на ту же точку, экран склада остаётся под
 // разделом, и по возвращении числа перечитываются (см. _accClose).
@@ -21335,7 +21342,10 @@ function audReport(rep){
     secAlien = `<div class="aud-sec warn"><div class="aud-sec-h"><span>QR код не внесён</span>
       <b>${fmt(al.left || al.done)}<u>бут</u></b></div>${rows}${foot}</div>`;
   }
-  document.getElementById('stkMid').innerHTML = head + (ждётКодов ? secAlien + secs : secs + secAlien);
+  // Подходы — та же карточка, что на листе, пока ревизия шла, и на том же месте:
+  // между итогом и расхождениями (владелец, 10 дек 2026: «в итогах ревизии тоже
+  // можно было посмотреть подходы, прям как когда во время проведения ревизии»).
+  document.getElementById('stkMid').innerHTML = head + audSesHtml(rep) + (ждётКодов ? secAlien + secs : secs + secAlien);
   // Внизу — то, что ждёт человека: принять решение, пока оно не принято, и
   // изменить, когда принято. Назад ведёт стрелка в шапке; сошедшейся ревизии
   // решать нечего, и подвала у неё нет.

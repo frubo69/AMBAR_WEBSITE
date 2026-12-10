@@ -12077,8 +12077,8 @@ html:has(.pg-ov.show.bar-on) .tabbar{z-index:151}
   <!-- Полосы дня здесь больше нет. Учёт — страница входов: она отвечает, куда
        идти, а не за какой день, и день над плитками спрашивали редко — зато
        он занимал первую строку экрана. Там, где день действительно листают,
-       полоса своя: в чек-листе (ckDayBar, свой CKL_OFF, снаружи ни на что не
-       влияет) и на «Обзоре». Сам день никуда не делся: DAY_OFFSET общий на
+       полоса своя — на «Обзоре»; у чек-листа её с 10 дек 2026 нет, он всегда
+       про идущие сутки. Сам день никуда не делся: DAY_OFFSET общий на
        приложение, плитки берут его через accDay(), а «Расходы смены» так и
        пишут под числом, за какой он день. Правки задним числом и вопрос перед
        ними (accAskBack) работают как работали. -->
@@ -16436,12 +16436,8 @@ function dpApply(){
     const т = _bizToday(), в = new Date(dpFrom.getFullYear(), dpFrom.getMonth(), dpFrom.getDate());
     mvhDaySet(Math.max(0, Math.round((т - в) / 86400000)));
   }
-  if(dpTarget === 'ckDay'){
-    const т = _bizToday(), в = new Date(dpFrom.getFullYear(), dpFrom.getMonth(), dpFrom.getDate());
-    ckDaySet(Math.max(0, Math.round((т - в) / 86400000)));
-  }
   // Полосы дня внутри разделов — расходы и склад. Из выбранного берём начало
-  // и встаём на этот день, как в чек-листе: календарь тут способ уйти дальше,
+  // и встаём на этот день: календарь тут способ уйти дальше,
   // чем удобно листать пальцем, а не выбрать отрезок.
   if(dpTarget === 'expDay' || dpTarget === 'stkDay' || dpTarget === 'stkByDay' || dpTarget === 'shDay'
      || dpTarget === 'finDay' || dpTarget === 'ddcDay'){
@@ -22952,13 +22948,14 @@ function accDayPaint(dir){
 let _dayDir = 0;
 
 // Разметка полосы дня — одна на все места, где она стоит. Различаются они
-// только тем, чей день листают: у чек-листа свой, у расходов и склада общий.
-// Чей день листает эта карточка. У чек-листа свой, у расходов со складом
-// общий. Хозяин дня помечен data-day: это может быть и отдельная полоса, и
-// плашка раздела — жест и перекраска от формы не зависят.
+// только тем, чей день листают: у маршрута водителя на карте и у истории
+// перемещений свой, у расходов и склада общий. У чек-листа полосы нет с
+// 10 дек 2026 — он всегда про идущие сутки.
+// Чей день листает эта карточка. Хозяин дня помечен data-day: это может быть
+// и отдельная полоса, и плашка раздела — жест и перекраска от формы не зависят.
 function dayBarOff(el){
   const own = el && el.dataset.day;
-  return own === 'ckl' ? CKL_OFF : own === 'wh' ? (WH.off || 0)
+  return own === 'wh' ? (WH.off || 0)
        : own === 'mvh' ? (MVH.off || 0) : DAY_OFFSET;
 }
 
@@ -22991,7 +22988,7 @@ function dayBarPaint(el){
   const вперёд = el.querySelectorAll('.ds-arw')[1];
   if(вперёд) вперёд.disabled = off <= 0;
   // Возврат к сегодня есть, только когда есть куда возвращаться.
-  // Кнопка лежит на разной глубине: в полосе чек-листа — прямо в ней, в
+  // Кнопка лежит на разной глубине: в отдельной полосе — прямо в ней, в
   // плашке расходов — внутри блока навигации. Ищем в любом месте: раньше в
   // плашке она рисовалась только если день уже был листнут, а перекраска её
   // не находила — и после свайпа возвращаться к сегодня было нечем.
@@ -23004,13 +23001,13 @@ function dayBarHtml(id){
       stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"
       ><path d="${t}"/></svg>`;
   // Подпись сразу настоящая: полоса не должна показать чужой день даже на кадр.
-  const off = id === 'ckDay' ? CKL_OFF : id === 'mvhDay' ? (MVH.off || 0) : DAY_OFFSET;
+  const off = id === 'mvhDay' ? (MVH.off || 0) : DAY_OFFSET;
   const {имя, дата} = dayBarLabels(off);
   // Разметка встанет в страницу на следующем кадре — тогда и вешаем жест.
   requestAnimationFrame(bindDayBars);
   return `<div class="ck-daybar">
     <div class="dayslide${off ? ' back' : ''}" id="${id}"
-         data-day="${id === 'ckDay' ? 'ckl' : id === 'mvhDay' ? 'mvh' : 'общий'}">
+         data-day="${id === 'mvhDay' ? 'mvh' : 'общий'}">
       <button class="ds-arw" onclick="dayBarArrow(this,1)" aria-label="День назад"
         >${стрелка('M15 5l-7 7 7 7')}</button>
       <div class="ds-win" onclick="dayBarHome(this)">
@@ -23087,8 +23084,7 @@ function dayBarStep(el, delta){
   if(next === было) return false;
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
   _heroFlip(delta, el).then(() => {
-    if(own === 'ckl') ckDaySet(next);
-    else if(own === 'wh') whDaySet(next);
+    if(own === 'wh') whDaySet(next);
     else if(own === 'mvh') mvhDaySet(next);
     else accDayGo(next);
     dayBarPaint(el);
@@ -23663,14 +23659,14 @@ const CKL_PHASE = {
   night:   'скоро уходить',
 };
 
-// День чек-листа — свой, не общий с учётом: сюда заходят «что сейчас», и
-// каждый вход начинается с сегодня. Листать назад можно внутри — узнать, что
-// вчера не сделали, — но выход всё сбрасывает.
-let CKL_OFF = 0;
-async function accChecklist(keepDay){
+// Чек-лист показывает то, что происходит прямо сейчас (владелец, 10 дек 2026:
+// «в чек листе убери слайдер по дням, пусть теперь это будет просто индикатор
+// прям текущей ситуации»). Полосы дня и своего дня у него больше нет: страница
+// всегда про идущие сутки, прошлые не листаются. keep — перечитать на месте,
+// без «Загрузка…» (после действия, которое сервер не принял).
+async function accChecklist(keep){
   ACC_BACK = null; CKL_RETURN = false;
   ACC_VIEW = 'checklist'; cklSkin(true);     // вернулись из заявки или склада — полоса снова снизу
-  if(!keepDay) CKL_OFF = 0;
   _setText('accTitle', 'Чек-лист смены');
   _setText('accSub', 'загрузка…');
   document.getElementById('accFoot').innerHTML = '';
@@ -23678,10 +23674,9 @@ async function accChecklist(keepDay){
   // заявку») чек-листу не принадлежит — accOpen её снимает, стрелка сюда
   // идёт мимо accOpen.
   document.getElementById('accAct').innerHTML = '';
-  if(!keepDay) document.getElementById('accMid').innerHTML = '<div class="exp-empty">Загрузка…</div>';
-  else daySkel('accMid');            // листаем день — числа шиммерят на месте
+  if(!keep) document.getElementById('accMid').innerHTML = '<div class="exp-empty">Загрузка…</div>';
+  else daySkel('accMid');            // перечитываем на месте — числа шиммерят
   let _p = {};
-  if(CKL_OFF) _p.day = _dayIsoFor(CKL_OFF);
   try{ const c = new URLSearchParams(location.search).get('case'); if(c) _p.case = c; }catch(e){}
   try{ CKL = await ownerApi.ownerFetch('/api/owner/checklist', {params:_p}); }
   catch(e){
@@ -23690,7 +23685,7 @@ async function accChecklist(keepDay){
     return;
   }
   CKL_CNT = (CKL && CKL.counts) || null;
-  if(!CKL_OFF) cklMark(CKL_CNT);         // значок вкладки — про сегодня
+  cklMark(CKL_CNT);
   chkRender();
 }
 
@@ -23712,8 +23707,7 @@ function chkRender(){
   const d = CKL || {};
   const rows = d.rows || [];
   const c = d.counts || {};
-  _setText('accSub', CKL_OFF ? `за ${_dayName(d.day || _dayIsoFor(CKL_OFF))}`
-                             : (d.time ? `сейчас ${d.time}` : ''));
+  _setText('accSub', d.time ? `сейчас ${d.time}` : '');
   // Шапка отвечает одним взглядом: горит или нет. Число впереди — то, за чем
   // сюда и заходят.
   // Ежедневник, а не сводка: сверху одна большая задача — смена, — под ней
@@ -23741,22 +23735,10 @@ function chkRender(){
   // оставаться на виду, выполнены они или нет»), остальные появляются только
   // пока требуют внимания — сделанное уходит, счёт в шапке считает всё.
   const видно = rows.filter(r => CK_ALWAYS.has(r.id) || r.state !== 'done');
-  document.getElementById('accMid').innerHTML = ckDayBar() + head +
+  document.getElementById('accMid').innerHTML = head +
     `<div class="ck-list">${видно.map(r => chkRow(r, rows.indexOf(r))).join('')}</div>`;
 }
 const CK_ALWAYS = new Set(['shift', 'expenses', 'order_sent', 'cash']);
-
-// Полоса дня внутри чек-листа: та же, что в учёте, — стрелки, окошко,
-// календарь справа, — но своя: день здесь ни на что снаружи не влияет.
-function ckDayBar(){ return dayBarHtml('ckDay'); }
-function ckDaySet(off){
-  off = Math.max(0, Math.min(365, off | 0));
-  if(off === CKL_OFF) return;
-  _dayDir = off > CKL_OFF ? 1 : -1;         // как у общей полосы
-  CKL_OFF = off;
-  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
-  accChecklist(true);
-}
 
 // i — место строки в CKL.rows: нажатие ведёт в СВОЮ строку (свою приёмку,
 // свою заявку, свою просьбу), а не в первую с таким же id (10 ноя 2026:
@@ -23797,8 +23779,8 @@ function chkRowAct(r){
   const act = (t, fn, cls) => `<span class="ck-act${cls ? ' ' + cls : ''}" role="button" onclick="event.stopPropagation(); ${fn}">${t}</span>`;
   // Визы (владелец, 28 ноя 2026: «в чек листе предупреждение по визам —
   // кнопку конкретно на этой карточке, отложить до завтра»): широкая кнопка
-  // во всю полку. Только за сегодня — у прошедшего дня откладывать нечего.
-  if(r.id === 'visas') return CKL_OFF ? '' : act('Отложить до завтра', 'chkVisasLater()', 'wide');
+  // во всю полку.
+  if(r.id === 'visas') return act('Отложить до завтра', 'chkVisasLater()', 'wide');
   if(r.id !== 'order_sent') return '';
   if(CKL.order_skip) return act('Вернуть заявку', 'chkOrderSkip(false)');
   if(CKL.order_answered) return '';
@@ -23834,7 +23816,7 @@ async function chkOrderSkip(on){
 // зоне. Сами визы отметка не трогает. Сервер не принял — перечитываем день,
 // и карточка возвращается на место.
 async function chkVisasLater(){
-  if(!CKL || CKL_OFF || !(CKL.rows || []).some(r => r.id === 'visas')) return;
+  if(!CKL || !(CKL.rows || []).some(r => r.id === 'visas')) return;
   const day = CKL.day;
   CKL.rows = CKL.rows.filter(r => r.id !== 'visas');
   const counts = {};

@@ -21634,7 +21634,10 @@ async function audScanOpen(){
   if(STK.view === 'scan') return;
   const sh = STK.sheet || {};
   STK.view = 'scan'; _setRail('stkRail', '');
-  AUD = {rows: [], counts: {}, total: 0, chipPid: ''};
+  // info — что сервер ответил про код с камеры (название и район под рамкой),
+  // aim — код, на котором камера стоит сейчас (audAim).
+  AUD = {rows: [], counts: {}, total: 0, chipPid: '', info: new Map(), aim: null};
+  clearTimeout(_audAimT);
   // Подход — один заход в сканер: его сканы уходят с одной меткой.
   STK.ses = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const old = document.getElementById('audCam'); if(old) old.remove();
@@ -21675,8 +21678,7 @@ async function audScanOpen(){
   requestAnimationFrame(() => requestAnimationFrame(() => lay.classList.add('on')));
   audLoadState();
   try{
-    await SCAN.start(document.getElementById('qrVideo'), audSave, qrIdle,
-                     () => qrFlash('again', 'уже посчитана'), qrHold);
+    await SCAN.start(document.getElementById('qrVideo'), audSave, audIdle, audRepeat, audAim);
   }catch(e){
     scanDeny(() => { STK.view = 'sheet'; audScanOpen(); }, () => audScanClose());
     return;
@@ -21691,6 +21693,9 @@ async function audScanClose(){
   if(ov) ov.classList.remove('scan-live');
   document.getElementById('stkBackBtn').style.display = '';
   STK.view = 'sheet';
+  // Камера ни на чём не стоит: название под рамкой на уезжающем слое больше
+  // не перерисовываем.
+  clearTimeout(_audAimT); AUD.aim = null;
   if(lay){
     lay.classList.remove('on');
     setTimeout(() => { lay.remove(); if(STK.view !== 'scan') try{ SCAN.stop(); }catch(e){} }, 480);
@@ -21729,6 +21734,63 @@ function audChipSet(name, n, exp){
   c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
 }
 
+// Название и район бутылки под рамкой, пока камера стоит на её коде, — как в
+// «Проверке бутылки» (владелец, 10 дек 2026: «сделай ещё, чтобы во время
+// ревизии я так же видел название и район»). Сканер зовёт audAim на каждом
+// прочитанном кадре с кодом и когда на посчитанную бутылку навели снова. Что
+// это за бутылка и на каком районе она числится, говорит сервер в ответе на
+// скан; ответ помним по коду с камеры (AUD.info), поэтому на повторное
+// наведение название стоит сразу. Оно занимает место подсказки и уходит,
+// когда код не читался дольше SCAN.GAP_MS: код читается не в каждом кадре, и
+// мигать названием на каждый пропуск нельзя.
+let _audAimT = null;
+function audAim(code){
+  qrHold();                    // слово на рамке держится, пока код перед камерой
+  AUD.aim = code;
+  clearTimeout(_audAimT);
+  _audAimT = setTimeout(() => { AUD.aim = null; audAimPaint(); }, SCAN.GAP_MS);
+  audAimPaint();
+}
+
+// Навели снова на уже посчитанную: слово на рамке и название под ней.
+function audRepeat(code){ qrFlash('again', 'уже посчитана'); audAim(code); }
+
+// Кадр без кода. Пока название ещё стоит под рамкой, подсказку («Ищу код…»)
+// поверх него не пишем — гаснет только слово на рамке, как обычно.
+function audIdle(sinceMs, frames, fps){
+  if(AUD.aim) return qrFlashFade();
+  qrIdle(sinceMs, frames, fps);
+}
+
+function audAimPaint(){
+  const h = document.querySelector('#audCam #qrHint'); if(!h) return;
+  const x = AUD.aim && AUD.info ? AUD.info.get(AUD.aim) : null;
+  const чужая = !!x && x.verdict === 'alien';
+  const t = !x ? '' : чужая ? 'Нет в реестре' : (x.name || x.label || '');
+  if(!t){
+    // Камера на коде, а сервер про него ещё не ответил — плашка пустая, её не
+    // видно: «Ищу код…» в эту долю секунды было бы неправдой. Камеру отвели —
+    // название уходит. Подсказку, когда названия и не было, ведёт qrIdle.
+    if((h._audShown || AUD.aim) && (h.textContent || h.className !== 'scan-tip')){
+      h.textContent = ''; h.className = 'scan-tip'; }
+    h._audShown = '';
+    return;
+  }
+  // Под названием — район, на котором бутылка числится, кодом и названием:
+  // «B5 Тиком». У кода не из реестра района нет.
+  const где = чужая ? '' : [x.home_code, x.home_name].filter(Boolean).join(' ');
+  const cls = 'scan-tip chk-name' + (чужая ? ' alien' : '');
+  const вид = cls + '\n' + t + '\n' + где;
+  // То же название уже стоит — не перерисовываем. Класс сверяем с экраном:
+  // подсказка (qrIdle) пишет в ту же плашку и могла название стереть.
+  if(h._audShown === вид && h.className === cls) return;
+  // Другая бутылка — плашка появляется заново, а не меняет буквы молча.
+  h.className = 'scan-tip'; void h.offsetWidth;
+  h._audShown = вид;
+  h.innerHTML = escS(t) + (где ? `<i>${escS(где)}</i>` : '');
+  h.className = cls;
+}
+
 // Проход прерывают и возвращаются к нему: ревизия большого района — это час
 // работы, и телефон за это время успевают и заблокировать, и уронить.
 async function audLoadState(){
@@ -21759,6 +21821,9 @@ function audSave(code){
 function audDone(err, r, job){
   const row = AUD.rows.find(x => x.code === job.code && x.state === 'sending');
   if(err){ if(row) row.state = 'fail'; qrFlash('err', 'не сохранилось'); audPaint(); return; }
+  // Что это за бутылка, помним по коду с камеры: камера ещё на ней — название
+  // и район сразу встают под рамкой (audAimPaint).
+  if(AUD.info){ AUD.info.set(job.code, r); audAimPaint(); }
   const [flash, say] = AUD_V[r.verdict] || AUD_V.ok;
   if(row){
     row.state = r.new ? 'new' : 'dup';
@@ -40886,6 +40951,12 @@ function qrFlash(kind, say){
 // Код всё ещё перед камерой.
 function qrHold(){ _holdAt = Date.now(); }
 
+// Кода в кадре нет. Гасим подтверждение — но не раньше, чем его успеют
+// прочитать: ответ сервера мог прийти, когда камеру уже отвели.
+function qrFlashFade(){
+  if(_flashOn && Date.now() - _holdAt > 350 && Date.now() - _flashAt > 700) qrFlashClear();
+}
+
 function qrSound(btn){
   btn.classList.toggle('muted', !SFX.toggle());
 }
@@ -40958,9 +41029,7 @@ function qrGlare(){
 // Пока код не пойман — подсказываем, но не сразу: первые секунды человек просто
 // наводит камеру, и мигать ему в этот момент нечем.
 function qrIdle(sinceMs, frames, fps){
-  // Кода в кадре нет. Гасим подтверждение — но не раньше, чем его успеют
-  // прочитать: ответ сервера мог прийти, когда камеру уже отвели.
-  if(_flashOn && Date.now() - _holdAt > 350 && Date.now() - _flashAt > 700) qrFlashClear();
+  qrFlashFade();
   const h = document.getElementById('qrHint'); if(!h) return;
   // Текста на экране минимум: пока сканируется — пусто, вмешиваемся только
   // когда код не читается несколько секунд, и то в два-три слова.

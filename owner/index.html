@@ -10057,6 +10057,15 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
   pointer-events:none;transition:opacity .2s var(--e1)}
 .scan-tip:empty{opacity:0}
 .scan-tip.warn{color:#F3CE6A;border-color:rgba(243,206,106,.35)}
+/* Проверка бутылок: пока камера стоит на коде, на месте подсказки — название
+   этой бутылки (владелец, 10 дек 2026: «чтобы пока камера наведена на qr код,
+   было видно внизу под сканером название бутылки этой»). Та же стеклянная
+   плашка под рамкой, буквы крупнее и белым; длинное название переносится, а
+   не режется точками: в хвосте стоит объём. Не из реестра — красным. */
+.scan-tip.chk-name{font-size:16px;font-weight:700;letter-spacing:0;line-height:1.25;color:#fff;
+  padding:11px 18px;border-radius:15px;max-width:88vw;white-space:normal;text-align:center;
+  animation:badgeUp .24s ease-out}
+.scan-tip.chk-name.alien{color:#FF8A8A;border-color:rgba(255,138,138,.35)}
 
 /* Низ: лента отсканированных — их листают, чтобы просмотреть, — и кнопки. */
 .scan-hud-bot{position:absolute;left:0;right:0;bottom:0;
@@ -49910,6 +49919,8 @@ let OPS = {data:null, loading:false, err:''};
 // нет, поэтому цвет и слово важнее любой таблицы.
 let CHK = null;            // текущая проверка: {check_id, driver}
 let CHK_FEED = [];         // что уже просканировано в этой сессии
+let CHK_SEEN = new Map();  // код с камеры → что ответил про него сервер: название под рамкой (chkAim)
+let CHK_AIM = null;        // код, на котором камера стоит сейчас
 let CHK_DRV = null;        // список водителей по районам
 
 const CHK_V = {
@@ -51592,6 +51603,7 @@ async function chkStart(driver){
       {method:'POST', body:{driver, as: _meName()}});
     CHK = {check_id: r.check_id, driver};
     CHK_FEED = [];
+    CHK_SEEN = new Map(); CHK_AIM = null;
   }catch(e){ alert('Не удалось начать проверку'); return; }
   ACC_BACK = chkHome;                 // стрелка ведёт к выбору, а не наружу
   chkScreen();
@@ -51604,7 +51616,7 @@ async function chkCam(){
   const v = document.getElementById('chkVideo');
   const deny = document.getElementById('chkDeny');
   try{
-    await SCAN.start(v, chkScan, null, () => chkFlash('again'), null);
+    await SCAN.start(v, chkScan, null, chkRepeat, chkAim);
     if(deny) deny.classList.remove('show');
   }catch(e){
     if(deny){
@@ -51670,12 +51682,49 @@ function chkScreen(){
 
 async function chkTorch(btn){ qrTorch(btn); }
 
+// Название бутылки под рамкой, пока камера стоит на её коде (владелец, 10 дек
+// 2026: «не очень удобно, что для того чтобы просмотреть, что это за бутылка,
+// надо … на qr именно нажимать … чтобы пока камера наведена на qr код, было
+// видно внизу под сканером название бутылки этой»). Сканер зовёт chkAim на
+// каждом прочитанном кадре с кодом и когда на проверенную бутылку навели
+// снова. Что это за бутылка, говорит сервер — и на первый скан, и на
+// повторный; ответ помним по коду с камеры (CHK_SEEN). Название стоит на
+// месте подсказки и уходит, когда код не читался дольше SCAN.GAP_MS: это та
+// же мера «камера с кода не сходила», что у самого сканера. Код читается не
+// в каждом кадре, и мигать названием на каждый пропуск нельзя.
+let _chkAimT = null;
+function chkAim(code){
+  CHK_AIM = code;
+  clearTimeout(_chkAimT);
+  _chkAimT = setTimeout(() => { CHK_AIM = null; chkAimPaint(); }, SCAN.GAP_MS);
+  chkAimPaint();
+}
+
+// Навели снова на уже проверенную: слово на рамке и название под ней.
+function chkRepeat(code){ chkFlash('again'); chkAim(code); }
+
+function chkAimPaint(){
+  const h = document.getElementById('chkHint'); if(!h) return;
+  const x = CHK_AIM ? CHK_SEEN.get(CHK_AIM) : null;
+  const чужая = !!x && x.verdict === 'alien';
+  // Камера на коде, а сервер ещё не ответил — плашка пустая, её не видно:
+  // «Наведите на код» в эту долю секунды было бы неправдой.
+  const t = !CHK_AIM ? 'Наведите на код'
+          : !x ? '' : чужая ? 'Не наша' : (x.product_name || x.label || '');
+  const cls = 'scan-tip' + (x && t ? ' chk-name' + (чужая ? ' alien' : '') : '');
+  if(h.textContent === t && h.className === cls) return;
+  // Другая бутылка — плашка появляется заново, а не меняет буквы молча.
+  if(cls !== 'scan-tip' && h.textContent !== t){ h.className = 'scan-tip'; void h.offsetWidth; }
+  h.textContent = t; h.className = cls;
+}
+
 async function chkScan(code){
   let r;
   try{
     r = await ownerApi.ownerFetch('/api/owner/qr/check/scan',
       {method:'POST', body:{check_id: CHK.check_id, code}});
   }catch(e){ chkFlash('err'); return; }
+  CHK_SEEN.set(code, r); chkAimPaint();    // камера ещё на этой бутылке — название сразу под рамкой
   if(!r.new){ chkFlash('again'); return; }
   CHK_FEED.unshift(r);
   chkFlash(r.verdict);
@@ -51728,6 +51777,7 @@ function chkFlash(kind){
 
 async function chkDone(){
   SCAN.stop();
+  clearTimeout(_chkAimT); CHK_AIM = null;
   let r = null;
   try{ r = await ownerApi.ownerFetch('/api/owner/qr/check/end',
     {method:'POST', body:{check_id: CHK.check_id}}); }catch(e){}

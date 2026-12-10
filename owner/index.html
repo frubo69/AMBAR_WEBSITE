@@ -10066,6 +10066,15 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
   padding:11px 18px;border-radius:15px;max-width:88vw;white-space:normal;text-align:center;
   animation:badgeUp .24s ease-out}
 .scan-tip.chk-name.alien{color:#FF8A8A;border-color:rgba(255,138,138,.35)}
+/* Под названием — район бутылки, кодом и названием: «B5 Тиком» (владелец,
+   10 дек 2026: «снизу названия ещё пиши b1/b2... и название, тип силикон или
+   тиком»). Мельче и тише названия. На низком экране плашка стоит чуть выше:
+   длинное название в две строки с районом не должно лечь на ленту внизу. */
+.scan-tip.chk-name i{display:block;margin-top:3px;font-style:normal;font-size:13px;font-weight:600;
+  letter-spacing:.3px;line-height:1.2;color:rgba(255,255,255,.66)}
+@media (max-height:720px){
+  .scan-tip.chk-name{top:calc(46% + min(64vw,264px) / 2 + 44px);padding:8px 16px;line-height:1.2}
+}
 
 /* Низ: лента отсканированных — их листают, чтобы просмотреть, — и кнопки. */
 .scan-hud-bot{position:absolute;left:0;right:0;bottom:0;
@@ -51711,11 +51720,18 @@ function chkAimPaint(){
   // «Наведите на код» в эту долю секунды было бы неправдой.
   const t = !CHK_AIM ? 'Наведите на код'
           : !x ? '' : чужая ? 'Не наша' : (x.product_name || x.label || '');
+  // Под названием — район бутылки кодом и названием, как в её карточке:
+  // «B5 Тиком» (владелец, 10 дек 2026: «снизу названия ещё пиши b1/b2... и
+  // название, тип силикон или тиком»). У бутылки не из реестра района нет.
+  const где = x && t && !чужая && x.district ? bchDist(x.district) : '';
   const cls = 'scan-tip' + (x && t ? ' chk-name' + (чужая ? ' alien' : '') : '');
-  if(h.textContent === t && h.className === cls) return;
+  const вид = cls + '\n' + t + '\n' + где;
+  if(h._chkShown === вид) return;
   // Другая бутылка — плашка появляется заново, а не меняет буквы молча.
-  if(cls !== 'scan-tip' && h.textContent !== t){ h.className = 'scan-tip'; void h.offsetWidth; }
-  h.textContent = t; h.className = cls;
+  if(cls !== 'scan-tip'){ h.className = 'scan-tip'; void h.offsetWidth; }
+  h._chkShown = вид;
+  h.innerHTML = escS(t) + (где ? `<i>${escS(где)}</i>` : '');
+  h.className = cls;
 }
 
 async function chkScan(code){

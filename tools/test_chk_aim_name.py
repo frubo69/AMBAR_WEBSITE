@@ -3,7 +3,8 @@
 бутылки не очень удобно, что для того чтобы просмотреть, что это за бутылка,
 надо заходить смотреть на qr именно нажимать / может быть мы сделаем так,
 чтобы пока камера наведена на qr код, было видно внизу под сканером название
-бутылки этой»).
+бутылки этой», следом: «снизу названия еще пиши b1/b2... и название тип силикон
+или тиком и тд»).
 
 Было: под рамкой всегда стояло «Наведите на код», в ленте внизу — только метка
 («cas_barr#000057»), название — в карточке по нажатию на плашку.
@@ -36,6 +37,9 @@ chkScan, chkFlash и всё, что рисует название. Камеры 
   N. «Готово» посреди показа: название не всплывает на следующем экране.
   O. Вёрстка: название стоит на месте подсказки под рамкой, не режется
      точками, гасится не прозрачностью.
+  P. Под названием — район бутылки кодом и названием («B5 Тиком»), тот же, что
+     в её карточке; у бутылки другого района — её район; у не нашей и у
+     подсказки района нет; название с «&» и «<» не становится разметкой.
 
     python3 tools/test_chk_aim_name.py
 """
@@ -78,8 +82,13 @@ async function tick(ms){
 }
 
 // ── экран: рамка, слово на рамке, плашка под рамкой ────────────────────────
-const el = (cls, txt) => { const e = {className: cls || '', textContent: txt || '', innerHTML: '', offsetWidth: 1,
+const plain = h => h.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+const el = (cls, txt) => { const e = {className: cls || '', html: txt || '', offsetWidth: 1,
   style: {}, querySelector: () => null};
+  // textContent — как у настоящего узла: буквы без разметки; район лежит в <i>.
+  Object.defineProperty(e, 'innerHTML', {get: () => e.html, set: v => { e.html = String(v); }});
+  Object.defineProperty(e, 'textContent', {get: () => plain(e.html.replace(/<[^>]*>/g, '')),
+    set: v => { e.html = String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }});
   e.classList = {
     add: (...k) => { const s = new Set(e.className.split(/\s+/).filter(Boolean)); k.forEach(x => s.add(x)); e.className = [...s].join(' '); },
     remove: (...k) => { const s = new Set(e.className.split(/\s+/).filter(Boolean)); k.forEach(x => s.delete(x)); e.className = [...s].join(' '); },
@@ -98,6 +107,7 @@ const BOOK = {
   C: {verdict: 'ok', label: 'jack#000012', product_name: "Jack Daniel's 1.0", district: 'tecom'},
   D: {verdict: 'other_district', label: 'abs#000003', product_name: 'Absolut 0.7', district: 'jvc'},
   L: {verdict: 'ok', label: 'old#000009', product_name: '', district: 'tecom'},
+  P: {verdict: 'ok', label: 'moe#000002', product_name: 'Moet & Chandon <Brut> 0.75', district: 'silicon'},
   K: {verdict: 'ok', label: 'cor#000001', product_name: 'Corona 0.33 bottle', district: 'tecom'},
 };
 const INCHECK = new Set(); const PENDING = []; let FAILNEXT = false; const CALLS = [];
@@ -121,7 +131,11 @@ const page = [
   need(/const SCAN = \{[\s\S]*?\n\};/, 'SCAN'),
   need(/\nlet CHK = null;[^\n]*\nlet CHK_FEED = \[\];[^\n]*\n/, 'состояние проверки'),
   opt(/\nlet CHK_SEEN = [^\n]*\n/), opt(/\nlet CHK_AIM = [^\n]*\n/),
+  need(/\nlet CHK_DRV = null;[^\n]*\n/, 'CHK_DRV'),
   need(/\nconst CHK_V = \{[\s\S]*?\n\};/, 'CHK_V'),
+  need(/\nfunction _distName\(id\)\{[\s\S]*?\n\}\n/, '_distName'),
+  need(/\nfunction bchDist\(id\)\{[\s\S]*?\n\}\n/, 'bchDist'),
+  need(/\nfunction escS\(s\)\{[^\n]*\}\n/, 'escS'),
   need(/\nasync function chkStart\(driver\)\{[\s\S]*?\n\}\n/, 'chkStart'),
   need(/\nasync function chkCam\(\)\{[\s\S]*?\n\}\n/, 'chkCam'),
   opt(/\nlet _chkAimT = null;\n/), opt(/\nfunction chkAim\(code\)\{[\s\S]*?\n\}\n/),
@@ -133,15 +147,17 @@ const page = [
 ].join('\n');
 const api = new Function('jsQR', 'requestAnimationFrame', 'cancelAnimationFrame', 'navigator', 'document',
   'SFX', 'AmbarTorch', 'Telegram', 'ownerApi', 'setTimeout', 'clearTimeout', 'Date', 'alert',
-  'chkScreen', 'chkFeed', 'chkHome', 'qrTorchShow', '_meName', '_setText', 'TGCAM', 'pluralize', 'escS', 'accRender',
+  'chkScreen', 'chkFeed', 'chkHome', 'qrTorchShow', '_meName', '_setText', 'TGCAM', 'pluralize', 'accRender',
   page + `
   let ACC_BACK = null, ACC_CHK = null;
+  CHK_DRV = {districts: [{id: 'jvc', code: 'B1', name: 'JVC'}, {id: 'silicon', code: 'B3', name: 'Силикон'},
+                         {id: 'tecom', code: 'B5', name: 'Тиком'}]};
   return {SCAN, chkStart, chkDone, chkScan,
           aim: () => (typeof CHK_AIM === 'undefined' ? undefined : CHK_AIM),
           feed: () => CHK_FEED.length};`)(
   jsQR, () => 0, () => {}, {}, document, {wake(){}}, {screen(){}, has(){ return false; }},
   {WebApp: {HapticFeedback: {notificationOccurred(){}, impactOccurred(){}}}}, ownerApi, setT, clearT, fakeDate,
-  () => {}, screen, () => {}, () => {}, () => {}, () => 'Тест', () => {}, {st: ''}, () => '', s => String(s), () => '');
+  () => {}, screen, () => {}, () => {}, () => {}, () => 'Тест', () => {}, {st: ''}, () => '', () => {});
 const {SCAN} = api;
 // Камеру не открываем: start только принимает то, что экран проверки ему даёт
 // (те же поля, что настоящий start), дальше работает настоящий _loop.
@@ -159,8 +175,10 @@ let TS = 0;
 // Кадр: прошло 100 мс, в окне рамки code (или пусто).
 async function frame(code){ await tick(100); FRAME = code || null; TS += 100; if(SCAN.stream) SCAN._loop(TS); await flush(); }
 async function frames(code, n){ for(let i = 0; i < n; i++) await frame(code); }
-const see = () => ({под_рамкой: DOM.chkHint.textContent, вид: DOM.chkHint.className,
-                    на_рамке: DOM.chkBadge.textContent});
+// Название — буквы плашки без строки района; район — то, что в <i> под названием.
+const see = () => { const h = DOM.chkHint.innerHTML, m = h.match(/<i>([\s\S]*?)<\/i>/);
+  return {под_рамкой: plain(h.replace(/<i>[\s\S]*?<\/i>/, '').replace(/<[^>]*>/g, '')), вид: DOM.chkHint.className,
+          на_рамке: DOM.chkBadge.textContent, район: m ? plain(m[1]) : ''}; };
 const out = {};
 
 (async () => {
@@ -173,7 +191,7 @@ const out = {};
   await frames('A', 30); out.C = see();                  // 3 секунды на той же бутылке
 
   const d = [];                                          // читается через кадр: 1 из 3
-  for(let i = 0; i < 12; i++){ await frame(i % 3 ? null : 'A'); d.push(DOM.chkHint.textContent); }
+  for(let i = 0; i < 12; i++){ await frame(i % 3 ? null : 'A'); d.push(see().под_рамкой); }
   out.D = [...new Set(d)];
 
   await frames('A', 2);
@@ -207,6 +225,9 @@ const out = {};
 
   await frames(null, 15);
   await frame('L'); await answer(); out.L = see();
+
+  await frames(null, 15);
+  await frame('P'); await answer(); out.P = see(); out.P_сырьё = DOM.chkHint.innerHTML;
 
   await frames(null, 15);
   await api.chkStart('Тест-водитель 1');                 // новая проверка, у машины
@@ -259,45 +280,52 @@ def вёрстка():
     размер = re.search(r"font-size:(\d+)px", правило)
     eq("O. название крупнее подсказки (12 px)", bool(размер and int(размер.group(1)) >= 15), True)
     eq("O. не из реестра — красным", bool(re.search(r"\n\.scan-tip\.chk-name\.alien\{[^}]*color:#FF8A8A", src)), True)
+    район = re.search(r"\n\.scan-tip\.chk-name i\{([^}]*)\}", src)
+    eq("P. у района под названием есть свой вид", bool(район), True)
+    правило_района = район.group(1) if район else ""
+    eq("P. район стоит своей строкой под названием", "display:block" in правило_района, True)
+    размер_района = re.search(r"font-size:(\d+)px", правило_района)
+    eq("P. район мельче названия, но не мельче подсказки",
+       bool(размер and размер_района and 12 <= int(размер_района.group(1)) < int(размер.group(1))), True)
+    eq("P. район не гасится прозрачностью слоя", "opacity" in правило_района, False)
 
 
 def main():
     v = сцена()
     if v:
-        подсказка = {"под_рамкой": "Наведите на код", "вид": "scan-tip"}
-        g = lambda k: {x: v.get(k, {}).get(x) for x in ("под_рамкой", "вид")}
+        подсказка = {"под_рамкой": "Наведите на код", "вид": "scan-tip", "район": ""}
+        пусто = {"под_рамкой": "", "вид": "scan-tip", "район": ""}
+        g = lambda k: {x: v.get(k, {}).get(x) for x in ("под_рамкой", "вид", "район")}
+        castel = {"под_рамкой": "Castel Barreyres 0.75", "вид": "scan-tip chk-name", "район": "B5 Тиком"}
         eq("A. до первого скана — подсказка", g("A"), подсказка)
-        eq("B. сервер ещё не ответил — плашка пустая", g("B_ждём"), {"под_рамкой": "", "вид": "scan-tip"})
-        eq("B. навели на нашу — название под рамкой и «наша» на рамке", v.get("B"),
-           {"под_рамкой": "Castel Barreyres 0.75", "вид": "scan-tip chk-name", "на_рамке": "наша"})
-        eq("C. держат 3 секунды — слово погасло, название стоит", v.get("C"),
-           {"под_рамкой": "Castel Barreyres 0.75", "вид": "scan-tip chk-name", "на_рамке": ""})
+        eq("B. сервер ещё не ответил — плашка пустая", g("B_ждём"), пусто)
+        eq("B. навели на нашу — название под рамкой и «наша» на рамке", v.get("B"), {**castel, "на_рамке": "наша"})
+        eq("C. держат 3 секунды — слово погасло, название стоит", v.get("C"), {**castel, "на_рамке": ""})
         eq("D. код читается в одном кадре из трёх — название не мигает", v.get("D"), ["Castel Barreyres 0.75"])
-        eq("E. камеру отвели на 0,8 с — название ещё стоит", g("E_ещё"),
-           {"под_рамкой": "Castel Barreyres 0.75", "вид": "scan-tip chk-name"})
+        eq("E. камеру отвели на 0,8 с — название ещё стоит", g("E_ещё"), castel)
         eq("E. кода нет дольше 0,9 с — снова подсказка", g("E_ушла"), подсказка)
-        eq("F. навели снова на проверенную — «уже проверена» и название", v.get("F"),
-           {"под_рамкой": "Castel Barreyres 0.75", "вид": "scan-tip chk-name", "на_рамке": "уже проверена"})
-        eq("G. не из реестра — «Не наша» красным", v.get("G"),
-           {"под_рамкой": "Не наша", "вид": "scan-tip chk-name alien", "на_рамке": "НЕ НАША"})
+        eq("F. навели снова на проверенную — «уже проверена» и название", v.get("F"), {**castel, "на_рамке": "уже проверена"})
+        eq("G. не из реестра — «Не наша» красным, района нет", v.get("G"),
+           {"под_рамкой": "Не наша", "вид": "scan-tip chk-name alien", "на_рамке": "НЕ НАША", "район": ""})
         eq("H. ответ пришёл, когда камеру отвели, — название не всплывает", g("H_поздно"), подсказка)
         eq("H. навели на неё ещё раз — название сразу", v.get("H_снова"),
-           {"под_рамкой": "Jack Daniel's 1.0", "вид": "scan-tip chk-name", "на_рамке": "уже проверена"})
-        eq("I. с одной сразу на другую — пока нет ответа, названия первой нет", g("I_ждём"),
-           {"под_рамкой": "", "вид": "scan-tip"})
-        eq("I. ответ пришёл — название второй, слово о другом районе", v.get("I"),
-           {"под_рамкой": "Absolut 0.7", "вид": "scan-tip chk-name", "на_рамке": "другой район"})
+           {"под_рамкой": "Jack Daniel's 1.0", "вид": "scan-tip chk-name", "на_рамке": "уже проверена", "район": "B5 Тиком"})
+        eq("I. с одной сразу на другую — пока нет ответа, названия первой нет", g("I_ждём"), пусто)
+        eq("I. ответ пришёл — название второй, её район и слово о другом районе", v.get("I"),
+           {"под_рамкой": "Absolut 0.7", "вид": "scan-tip chk-name", "на_рамке": "другой район", "район": "B1 JVC"})
         eq("J. сервер: уже есть в этой проверке — название видно", v.get("J"),
-           {"под_рамкой": "Jack Daniel's 1.0", "вид": "scan-tip chk-name", "на_рамке": "уже проверена"})
-        eq("K. запрос не дошёл — «не сохранилось», названия нет", v.get("K"),
-           {"под_рамкой": "", "вид": "scan-tip", "на_рамке": "не сохранилось"})
+           {"под_рамкой": "Jack Daniel's 1.0", "вид": "scan-tip chk-name", "на_рамке": "уже проверена", "район": "B5 Тиком"})
+        eq("K. запрос не дошёл — «не сохранилось», названия нет", v.get("K"), {**пусто, "на_рамке": "не сохранилось"})
         eq("K. в ленту такая бутылка не легла", v.get("K_лента_та_же"), True)
         eq("K. камеру отвели — снова подсказка", g("K_ушла"), подсказка)
-        eq("L. нет названия позиции — метка", g("L"), {"под_рамкой": "old#000009", "вид": "scan-tip chk-name"})
+        eq("L. нет названия позиции — метка", g("L"), {"под_рамкой": "old#000009", "вид": "scan-tip chk-name", "район": "B5 Тиком"})
+        eq("P. под названием район бутылки, «&» и «<» остались буквами", g("P"),
+           {"под_рамкой": "Moet & Chandon <Brut> 0.75", "вид": "scan-tip chk-name", "район": "B3 Силикон"})
+        eq("P. в разметку название ушло экранированным, район — отдельной строкой", v.get("P_сырьё"),
+           "Moet &amp; Chandon &lt;Brut&gt; 0.75<i>B3 Силикон</i>")
         eq("M. новая проверка открывается с подсказкой", g("M_пусто"), подсказка)
-        eq("M. бутылку прошлой проверки без ответа сервера не называет", g("M"), {"под_рамкой": "", "вид": "scan-tip"})
-        eq("M. у машины водителя название видно так же", g("M_у_машины"),
-           {"под_рамкой": "Castel Barreyres 0.75", "вид": "scan-tip chk-name"})
+        eq("M. бутылку прошлой проверки без ответа сервера не называет", g("M"), пусто)
+        eq("M. у машины водителя название и район видны так же", g("M_у_машины"), castel)
         eq("N. «Готово» посреди показа — название не всплывает на следующем экране", g("N"), подсказка)
         eq("N. после «Готово» камера ни на чём не стоит", v.get("N_камера"), None)
     вёрстка()

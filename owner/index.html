@@ -4853,6 +4853,47 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 [data-safe-pages] .ap-row .ap-row-main>.ap-value{display:block;margin-top:4px;text-align:left}
 [data-safe-pages] .ap-amount-field input::-webkit-outer-spin-button,[data-safe-pages] .ap-amount-field input::-webkit-inner-spin-button{appearance:none}
 [data-safe-pages] .ap-check input{appearance:auto}
+/* «Доп. РП+»: итог записи на месте молча свернувшейся формы и отмена в истории
+   (владелец, 10 дек 2026: «нет внятной анимации, чтобы было понятно, что расход
+   вписан» / «а я вообще сделал че то или нет»). Действие редкое — галочка
+   рисуется, строки встают по очереди, всё вместе около полсекунды; движутся
+   только transform и opacity. Отменённая строка истории уходит влево и гаснет;
+   число плитки «Доп РП+» после записи встаёт на место тем же подъёмом. */
+/* рамка фокуса — у всей карточки суммы: у самого поля она шла прямоугольником поперёк подписи «Сумма» */
+[data-safe-pages] #fbAdd-in .ap-amount-field input:focus-visible{outline:none}
+[data-safe-pages] #fbAdd-in .ap-amount-field:focus-within{outline:2px solid var(--ap-gold);outline-offset:3px}
+[data-safe-pages] .ap-done-top{display:flex;flex-direction:column;align-items:center;text-align:center;padding:30px 18px 24px}
+[data-safe-pages] .ap-done-mark{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;margin-bottom:16px;background:#1f3328;border:1px solid #3a5a48;color:var(--ap-green);animation:ap-done-pop .32s cubic-bezier(.23,1,.32,1) both}
+[data-safe-pages] .ap-done-mark svg.lucide{width:34px;height:34px;stroke-width:2.2}
+[data-safe-pages] .ap-done-mark svg.lucide path{stroke-dasharray:24;animation:ap-done-draw .26s cubic-bezier(.23,1,.32,1) .14s backwards}/* путь значка идёт от верхнего конца: сдвиг 24 → 48 открывает его с короткого штриха, как галочку ставят рукой; отрицательный сдвиг старый Safari не рисует. Без анимации (она выключена или не сыграла) галочка просто стоит: сдвига в покое нет */
+[data-safe-pages] .ap-done-t{font-size:16px;line-height:24px;font-weight:500;animation:ap-done-rise .24s cubic-bezier(.23,1,.32,1) .16s both}
+[data-safe-pages] .ap-done-top .ap-hero{margin-top:4px;animation:ap-done-rise .24s cubic-bezier(.23,1,.32,1) .21s both}
+[data-safe-pages] .ap-done-row{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:13px 16px;border-top:1px solid #322838;animation:ap-done-rise .24s cubic-bezier(.23,1,.32,1) .26s both}
+[data-safe-pages] .ap-done-row:nth-child(3){animation-delay:.3s}
+[data-safe-pages] .ap-done-row:nth-child(4){animation-delay:.34s}
+[data-safe-pages] .ap-done-row:nth-child(n+5){animation-delay:.38s}
+[data-safe-pages] .ap-done-row>span{flex:none;font-size:12px;line-height:18px;color:var(--ap-muted)}
+[data-safe-pages] .ap-done-row>b{min-width:0;font-size:14px;line-height:21px;font-weight:500;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+[data-safe-pages] .ap-done-row>b small{font-size:11px;font-weight:400;color:var(--ap-muted)}
+[data-safe-pages] .ap-footer .ap-done-b{animation:ap-done-fade .2s ease-out .3s backwards}/* backwards, не both: доигравшая анимация не должна держать прозрачность 1 — запертая «Отменяю…» обязана потускнеть */
+[data-safe-pages] .ap-row .ap-rowgap{flex:none;width:48px}
+[data-safe-pages] .ap-row-out{opacity:0;transform:translateX(-10px);transition:opacity .18s ease-out,transform .18s cubic-bezier(.23,1,.32,1)}
+[data-safe-pages] .ap-bump{display:inline-block;animation:ap-done-rise .32s cubic-bezier(.23,1,.32,1)}
+@keyframes ap-done-pop{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:none}}
+@keyframes ap-done-draw{from{stroke-dashoffset:24}to{stroke-dashoffset:48}}
+@keyframes ap-done-rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes ap-done-fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  [data-safe-pages] :is(.ap-done-mark,.ap-done-mark svg.lucide path,.ap-done-t,.ap-done-top .ap-hero,.ap-done-row,.ap-footer .ap-done-b,.ap-bump){animation-delay:0s!important}
+  [data-safe-pages] .ap-row-out{transform:none}
+}
+/* низкий экран: итог с выводом из крипты (пять строк) не уходит под кнопки */
+@media(max-height:720px){
+  [data-safe-pages] .ap-done-top{padding:18px 18px 16px}
+  [data-safe-pages] .ap-done-mark{width:56px;height:56px;margin-bottom:10px}
+  [data-safe-pages] .ap-done-mark svg.lucide{width:28px;height:28px}
+  [data-safe-pages] .ap-done-row{padding:11px 16px}
+}
 #accOv.apg .ap-daynav{gap:5px;padding:8px}
 #accOv.apg .ap-daynav .exp-day-nav{display:flex;align-items:center;gap:5px;flex:1;min-width:0;height:auto;padding:0;margin:0;border:0;border-radius:0;background:none;box-shadow:none}
 #accOv.apg .ap-daynav .ds-arw,#accOv.apg .ap-daynav .cal-btn{width:48px;min-width:48px;height:48px;padding:0;margin:0;border:0;border-radius:13px;background:var(--ap-button);color:var(--ap-text);display:grid;place-items:center;flex:none;opacity:1}
@@ -13164,6 +13205,9 @@ html:has(.pg-ov.show.bar-on) .tabbar{z-index:151}
   color:var(--text);font-size:12.5px;font-weight:600;text-align:center;
   opacity:0;transition:opacity .18s var(--e1), transform .18s var(--e1)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+/* У страниц «Сейфа» с подвалом над таббаром сообщение встаёт выше подвала: «Запись отменена»
+   ложилась прямо на кнопку «Записать» вернувшейся формы (10 дек 2026). */
+body:has(#accOv.apg.show #apFoot:not([hidden])) .toast{bottom:calc(164px + var(--safe-bottom))}
 .dt-row-l{flex:1;min-width:0}
 .dt-row-t{font-size:13px;font-weight:500;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dt-row-s{font-size:11px;color:var(--muted);margin-top:2px}
@@ -27031,8 +27075,10 @@ function apCrHintHtml(day, amount, feeUsdt){
   let out = row('Свободная крипта', aed(free)) + row('На счёте РП', aed(rp));
   if(!(amount > 0)) return out;
   const fee = r2((+feeUsdt || 0) * (+c.rate || 3.5)), наша = r2(fee / 2), надо = r2(amount + наша);
+  // числа в строке-отказе — с неразрывными пробелами: «12 503,50» рвалось пополам между строками
+  const nb = v => fmtUsdt(v).replace(/ /g, '&nbsp;');
   if(надо > free + rp + 0.005) return out + `<p class="ap-pad ap-note ap-bad" role="status">Столько крипты нет — ${
-    наша ? `с комиссией нужно ${fmtUsdt(надо)}, есть` : 'можно вывести до'} ${fmtUsdt(r2(free + rp))} AED</p>`;
+    наша ? `с комиссией нужно ${nb(надо)}, есть` : 'можно вывести до'} ${nb(r2(free + rp))}&nbsp;AED</p>`;
   const f = Math.min(amount, free), r = r2(amount - f);
   out += row('Наличные', aed(amount), `из свободной ${walAed(f)}${r > 0 ? ` · с крипта-счёта РП ${walAed(r)}` : ''} AED`);
   if(наша) out += row('Комиссия', `${fmtUsdt(fee)} <small class="ap-unit">AED</small>`, `${fmtUsdt(+feeUsdt)} USDT`)
@@ -27098,9 +27144,20 @@ async function fbEntryAdd(book, day){
                               ...(feeUsdt > 0 ? {fee_usdt: feeUsdt} : {}),
                               ...(pay === 'crypto' ? {pay} : {}),
                               ...(book === 'rp' && FB.shot && FB.shot.photo ? {photo: FB.shot.photo, thumb: FB.shot.thumb} : {})}});
-    if(book === 'in' && FB.inSrc === 'crypto' && res && (res.cr_free || res.cr_rp))
+    // «Доп. РП+» со страницы «РП+»: форма не сворачивается молча — на её месте итог записи
+    // (apRpDoneHtml): что записано, раскладка крипты и «Отменить запись» по id из ответа.
+    const done = book === 'in' && FB.rpPage === 'in' && res && res.id
+      ? {id: res.id, day, amount, comment, src: FB.inSrc || '', fee: feeUsdt, cr_free: res.cr_free || 0, cr_rp: res.cr_rp || 0,
+         fee_ours: res.fee_ours || 0, at: Date.now()} : null;
+    if(!done && book === 'in' && FB.inSrc === 'crypto' && res && (res.cr_free || res.cr_rp))
       _toast(`Выведено: из свободной ${walAed(res.cr_free || 0)}${res.cr_rp ? ' · с крипта-счёта РП ' + walAed(res.cr_rp) : ''} AED${
         res.fee_ours ? ` · комиссия, наша половина ${fmtUsdt(res.fee_ours)}` : ''}`);
+    if(done){
+      FB.rpDone = done; FB.rpKeep = null; FB.inSeen = false; FB.rpBump = Date.now();
+      // поле с курсором сейчас уйдёт со страницы вместе с формой: снимаем фокус сами, иначе
+      // сторож клавиатуры не узнает, что она закрылась, и таббар останется спрятанным
+      const a = document.activeElement; if(a && a !== document.body && a.blur) try{ a.blur(); }catch(e){}
+    }
     ['fbAmt-' + book, 'fbCmt-' + book, 'fbWho-np', 'fbFrom-rp', 'fbTo-rp', 'fbFee-' + book].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
     if(book === 'rp'){ FB.shot = null; fbShotMark(); FB.line = ''; FB.lineSet = false; FB.dep = false; FB.depUse = false; }
     if(book === 'in'){ FB.inSrc = ''; const sb = document.getElementById('fbSrc-in'); if(sb){ sb.classList.remove('on'); if(sb.type === 'checkbox') sb.checked = false; } fbCrHint(); }
@@ -29756,6 +29813,7 @@ function apMount(html, foot, o){
   if(!sc){
     mid.innerHTML = '<div class="ap-root" id="apRoot" data-safe-pages lang="ru"><div class="ap-page"><div class="ap-scroll" id="apScroll"></div><footer class="ap-footer" id="apFoot" hidden></footer></div></div>';
     sc = document.getElementById('apScroll');
+    document.getElementById('apRoot').addEventListener('focusout', apKbOut);
   }
   sc.className = o.fill ? `ap-fill ${o.fill}` : 'ap-scroll';
   const top = o.keep ? sc.scrollTop : 0;
@@ -29765,6 +29823,15 @@ function apMount(html, foot, o){
   barSync();
 }
 function apFoot(html){ const f = document.getElementById('apFoot'); if(!f) return; f.innerHTML = html || ''; f.hidden = !html; }
+// Клавиатура ушла — высоту таббара (--tbh) заново (10 дек 2026; то же, что rpoKbOut у «РП−»,
+// pysKbOut у «Оклада», pyaKbOut у «Аванса»). Пока в поле фокус, таббар спрятан (html.kb), и cklBar,
+// позванный в это время (окно сжалось под клавиатуру — resize), меряет ноль: отступ под таббар
+// пропадал, и подвал страницы с «Записать» ложился под полосу вкладок — набрал сумму, убрал
+// клавиатуру, а кнопки нет. Через 160 мс после ухода фокуса сторож клавиатуры (80 мс) уже снял
+// класс kb; фокус перешёл в соседнее поле — не трогаем.
+function apKbOut(){
+  setTimeout(() => { if(!document.documentElement.classList.contains('kb')) cklBar(); }, 160);
+}
 // Кирпичи пакета: сумма с мелкой единицей, плитка статистики, переключатель
 // месяца (fbMonthStep — тот же, что везде в книге), пустое состояние.
 function apAmt(v, o){
@@ -30160,6 +30227,10 @@ async function accFinRP(){
       <button type="button" class="ap-rp-tile ap-rp-expense-tile" onclick="fbRpOutPage()"><span class="ap-rp-tile-label">РП−</span><span class="ap-rp-tile-value"><strong data-f="safe.rp_out">${fbFmt(s.rp_out)}</strong> <small>AED</small></span>${luc('arrow-up-right')}</button>
       ${hist("fbHistOpen('')", 'История РП−')}
     </section>`, '', {fill: 'ap-rp-home'});
+  // Вернулись после записи «Доп. РП+» (10 дек 2026): число плитки встаёт на место подъёмом —
+  // видно, куда легла сумма. Метка живёт минуту: позже это уже не «только что записал».
+  if(FB.rpBump && Date.now() - FB.rpBump < 60000){ const v = document.querySelector('#apScroll [data-f="rp.extra"]'); if(v) v.classList.add('ap-bump'); }
+  FB.rpBump = 0;
 }
 // ── «РП−» в новом виде (владелец, 2 дек 2026: «рп — оттуда переделывай
 // тоже»; пакет ChatGPT AMBAR-RP) ───────────────────────────────────────────
@@ -30803,58 +30874,188 @@ async function fbMoveAdd(day){
 // по дням — отдельной «Историей» (fbRpInHist), под кнопкой на экране РП.
 // mode 'extra' — с правой половины плашки «Доп РП+» на экране РП (3 дек 2026):
 // та же страница, форма «Доп. РП+» сразу раскрыта и поле суммы в фокусе.
-function fbRpInPage(mode){
+// С плитки «Доп РП+» (10 дек 2026) страница зовётся «Доп. РП+», история под формой —
+// её же («История Доп. РП+»), а стрелка из той истории возвращает к форме с набранным
+// (o.from 'form'): прежде страница звалась «РП+» и вела в историю РП+ — сделанную
+// запись с неё было не найти. o.quiet — без фокуса в сумме (возврат из истории),
+// o.keep — форма рисуется с тем, что лежит в FB.rpKeep.
+function fbRpInPage(mode, o){
   const b = fbBook(FB.month); if(!b) return;
+  o = o || {};
   FB.rpPage = mode === 'hist' ? 'hist' : mode === 'extra-hist' ? 'extra-hist' : 'in';
   FB.rpOut = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null;
   FB.rpOpen = mode === 'extra';                     // форма «Доп. РП+» раскрыта с правой половины плашки
+  if(FB.rpPage === 'in') FB.rpExtra = mode === 'extra';
+  FB.rpDone = null; FB.inSeen = false; FB.rpXBusy = '';
+  if(!o.keep) FB.rpKeep = null;
   fbActSet('');
-  _setText('accTitle', FB.rpPage === 'hist' ? 'История РП+' : FB.rpPage === 'extra-hist' ? 'История Доп. РП+' : 'РП+');
+  _setText('accTitle', FB.rpPage === 'hist' ? 'История РП+' : FB.rpPage === 'extra-hist' ? 'История Доп. РП+' : FB.rpExtra ? 'Доп. РП+' : 'РП+');
   _setText('accSub', fbMonthT(b.month));
   apMount(fbRpInHtml(b));
+  if(FB.rpPage === 'in') FB.rpKeep = null;          // набранное уже в полях формы
   apRpSync();
-  ACC_BACK = accFinRP;
-  if(mode === 'extra'){ const a = document.getElementById('fbAmt-in'); if(a) a.focus(); }
+  ACC_BACK = FB.rpPage === 'extra-hist' && o.from === 'form' ? () => fbRpInPage('extra', {keep: true, quiet: true}) : accFinRP;
+  if(mode === 'extra' && !o.quiet){ const a = document.getElementById('fbAmt-in'); if(a) a.focus(); }
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
 function fbRpInHist(){ fbRpInPage('hist'); }
 function fbRpExtra(){ fbRpInPage('extra'); }
 // Своя история у правой половины плашки (владелец, 4 дек 2026): только
 // поступления в фонд не из выручки — из крипты, возвраты депозитов, вписанное.
-function fbRpExtraHist(){ fbRpInPage('extra-hist'); }
-function fbRpInPaint(){
+// from 'form' — открыли кнопкой под формой: набранное в форме запоминается.
+function fbRpExtraHist(from){
+  if(from === 'form'){ FB.rpKeep = apRpFormGet(); fbRpInPage('extra-hist', {from, keep: true}); }
+  else fbRpInPage('extra-hist');
+}
+function fbRpInPaint(force){
   const b = fbBook(FB.month); if(!b || !document.getElementById('apScroll')) return;
-  const f = document.getElementById('fbAdd-in'); if(f) FB.rpOpen = !f.hidden;   // после записи форма уже закрыта
-  apMount(fbRpInHtml(b), '', {keep: true});
+  // Итог записи уже на экране: числа обновил fbPaint, а новая вставка повторила бы анимацию.
+  if(FB.rpDone && document.getElementById('apRpDone') && !force) return;
+  const f = document.getElementById('fbAdd-in'), open = !!f && !f.hidden;
+  // Раскрытую форму фоновая перерисовка не трогает: книга месяца дочитывается фоном
+  // (fbMonthScreen → fbRepaint), и набранная сумма вместе с курсором пропадала посреди
+  // ввода. Перелистнули месяц — у формы другой день, она рисуется заново с набранным.
+  if(open && !FB.rpDone && !force && f.dataset.month === b.month) return;
+  if(f) FB.rpOpen = open;                           // после записи форма уже закрыта
+  if(open && !FB.rpDone) FB.rpKeep = apRpFormGet();
+  apMount(fbRpInHtml(b), '', {keep: !FB.rpDone});
+  if(FB.rpPage === 'in') FB.rpKeep = null;
   apRpSync();
 }
 // Строка «Доп. РП+» раскрывает форму на месте (плюс → минус), подвал
-// «Записать» показывается только с раскрытой формой.
+// с кнопкой шага показывается только с раскрытой формой.
 function apRpToggle(){
   const f = document.getElementById('fbAdd-in'); if(!f) return;
   fbAddToggle('in');
   FB.rpOpen = !f.hidden;
+  FB.inSeen = false;
   apRpSync();
 }
 function apRpSync(){
+  if(FB.rpDone){
+    apFoot(`<button type="button" class="ap-button ap-done-b" id="apRpUndoB" onclick="apRpUndo()">Отменить запись</button>
+      <button type="button" class="ap-button ap-primary ap-done-b" id="apRpOkB" onclick="apRpDoneOk()">Готово</button>`);
+    apRpDoneBusy(!!FB.rpDone.busy);
+    return;
+  }
   const f = document.getElementById('fbAdd-in'); if(!f){ apFoot(''); return; }
   const open = !f.hidden, tg = f.previousElementSibling, ic = tg && tg.querySelector('svg');
   if(ic) ic.outerHTML = luc(open ? 'minus' : 'plus');
-  apFoot(open ? `<button type="button" class="ap-button ap-primary" onclick="fbEntryAdd('in','${f.dataset.day}')">Записать</button>` : '');
+  // Кнопка одна и ведёт по шагам (apRpStep): «Далее» ставит курсор в «Откуда», потом «Записать».
+  // pointerdown не забирает фокус у поля — клавиатура между шагами не прячется.
+  apFoot(open ? `<button type="button" class="ap-button ap-primary" id="apRpGo" onpointerdown="event.preventDefault()" onclick="apRpGo()">Записать</button>` : '');
+  if(open && FB.inSrc === 'crypto') fbCrHint();     // карточка крипты — по сумме и комиссии, вернувшимся в поля
+  apRpStep();
+}
+// Шаг формы «Доп. РП+» (владелец, 10 дек 2026: «нажимаю… он не переключает на
+// комментарий, а просто заполняет его и сразу выкидывает на основную страницу»):
+// пока «Откуда» пусто и в нём ещё не были, кнопка — «Далее» и ведёт в это поле;
+// дальше она «Записать». Без суммы кнопка неактивна, на время записи заперта
+// («Записываю…») — второе нажатие вторую запись не делает.
+function apRpStepOf(){
+  const c = document.getElementById('fbCmt-in');
+  return c && !c.value.trim() && !FB.inSeen ? 'next' : 'save';
+}
+function apRpStep(){
+  const btn = document.getElementById('apRpGo'); if(!btn) return;
+  btn.disabled = !!FB.inBusy || !(fbAmt('fbAmt-in') > 0);
+  btn.textContent = FB.inBusy ? 'Записываю…' : apRpStepOf() === 'next' ? 'Далее' : 'Записать';
+}
+function apRpNext(){
+  const c = document.getElementById('fbCmt-in'); if(!c) return;
+  if(!(fbAmt('fbAmt-in') > 0)){ const a = document.getElementById('fbAmt-in'); if(a) a.focus(); return; }
+  FB.inSeen = true;
+  c.focus();
+  apRpStep();
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+async function apRpGo(){
+  if(FB.inBusy) return;
+  if(!(fbAmt('fbAmt-in') > 0)){ _toast('Нужна сумма'); const a = document.getElementById('fbAmt-in'); if(a) a.focus(); return; }
+  if(apRpStepOf() === 'next'){ apRpNext(); return; }
+  const f = document.getElementById('fbAdd-in');
+  FB.inBusy = true; apRpStep();
+  try{ await fbEntryAdd('in', f ? f.dataset.day : undefined); }
+  finally{ FB.inBusy = false; apRpStep(); }
+}
+// Что набрано в форме — чтобы перерисовка (месяц, возврат из истории, отмена записи) его вернула.
+function apRpFormGet(){
+  const v = id => String((document.getElementById(id) || {}).value || '');
+  return {amount: v('fbAmt-in'), comment: v('fbCmt-in'), fee: v('fbFee-in')};
+}
+// Итог записи: галочка, сумма, что и когда записано, итог месяца. «Готово» и стрелка
+// возвращают на экран «РП» (вошли с плитки «Доп РП+») или на страницу «РП+» (форму
+// раскрывали на ней); «Отменить запись» убирает запись и возвращает форму с набранным.
+// Кнопки подвала первые 0,45 с глухие: второе нажатие по «Записать» приходится на то же место.
+function apRpDoneHtml(b){
+  const x = FB.rpDone, r = b.rp || {};
+  let e = null; (b.days || []).some(d => (e = (d.ins || []).find(i => i.id === x.id)));
+  const row = (k, v) => `<div class="ap-done-row"><span>${k}</span><b>${v}</b></div>`;
+  const aed = v => `${walAed(v)} <small>AED</small>`;
+  return `<section class="ap-card ap-done" id="apRpDone" role="status" aria-live="polite">
+    <div class="ap-done-top">
+      <span class="ap-done-mark">${luc('check')}</span>
+      <h2 class="ap-done-t">Записано</h2>
+      <p class="ap-hero ap-good">+${fbFmt(x.amount)}<span class="ap-unit"> AED</span></p>
+    </div>
+    ${x.comment ? row('Откуда', escS(x.comment)) : ''}
+    ${row('День', escS(fbDayT(x.day)) + (e && e.at ? ', ' + fbAtT(e.at) : ''))}
+    ${x.src === 'crypto' && x.cr_free ? row('Из свободной крипты', aed(x.cr_free)) : ''}
+    ${x.src === 'crypto' && x.cr_rp ? row('С крипта-счёта РП', aed(x.cr_rp)) : ''}
+    ${x.fee_ours ? row('Комиссия, наша половина', aed(x.fee_ours)) : ''}
+    ${row('Доп. РП+ за месяц', `<span data-f="rp.extra">${fbFmt(r.extra || 0)}</span> <small>AED</small>`)}
+  </section>`;
+}
+function apRpDoneOk(){
+  const x = FB.rpDone; if(!x || x.busy || Date.now() - x.at < 450) return;
+  FB.rpDone = null;
+  if(FB.rpExtra) accFinRP(); else fbRpInPage();
+}
+// Кнопки итога запираются на месте, без новой вставки: вставка повторила бы их появление.
+function apRpDoneBusy(on){
+  const u = document.getElementById('apRpUndoB'), k = document.getElementById('apRpOkB');
+  if(u){ u.disabled = !!on; u.textContent = on ? 'Отменяю…' : 'Отменить запись'; }
+  if(k) k.disabled = !!on;
+}
+async function apRpUndo(){
+  const x = FB.rpDone; if(!x || x.busy || Date.now() - x.at < 450) return;
+  x.busy = true; apRpDoneBusy(true);
+  try{
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry', {method: 'DELETE', body: {id: x.id, as: _meName()}});
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    apRpUndone(x, res && res.book);
+  }catch(e){
+    // записи уже нет (убрали из истории на другом телефоне) — отменять нечего, форма возвращается так же
+    if(((e && e.payload) || {}).error === 'not_found'){ apRpUndone(x, null); try{ await fbLoad(FB.month, true); fbPaint(); }catch(e2){} return; }
+    x.busy = false; apRpDoneBusy(false);
+    _toast(fbCrErr(e) || 'Не удалось отменить');
+  }
+}
+function apRpUndone(x, book){
+  const num = v => v ? String(v).replace('.', ',') : '';
+  FB.rpDone = null; FB.rpBump = 0;
+  FB.inSrc = x.src === 'crypto' ? 'crypto' : '';
+  FB.rpKeep = {amount: num(x.amount), comment: x.comment || '', fee: num(x.fee)};
+  FB.rpOpen = true; FB.inSeen = true;
+  if(book){ fbApply(book); fbPaint(); }
+  fbRpInPaint(true);
+  _toast('Запись отменена');
 }
 // Форма «Доп. РП+» по пакету: чекбокс «Из крипты», карточка крипты строками
 // (apCrHintHtml), крупная сумма, «Откуда», комиссия в USDT (только из крипты).
 // Те же id, что и раньше: fbInSrc / fbCrHint / fbEntryAdd('in') их знают.
+// 10 дек 2026: у чисел data-kb-own — над клавиатурой стоит своя кнопка шага в подвале,
+// плавающая «Готово» ложилась прямо на неё; FB.rpKeep — набранное до перерисовки.
 function apRpExtraForm(day){
-  const cr = FB.inSrc === 'crypto';
+  const cr = FB.inSrc === 'crypto', k = FB.rpKeep || {};
   return `<div class="ap-form">
-    <label class="ap-chip ap-check"><input type="checkbox" id="fbSrc-in"${cr ? ' checked' : ''} onchange="fbInSrc(this)"><span>Из крипты</span></label>
+    <label class="ap-chip ap-check"><input type="checkbox" id="fbSrc-in"${cr ? ' checked' : ''} onchange="fbInSrc(this);apRpStep()"><span>Из крипты</span></label>
     <div class="ap-card ap-rp-crypto" id="fbCrHint" data-day="${day}"${cr ? '' : ' hidden'}>${apCrHintHtml(day, 0, 0)}</div>
-    <label class="ap-amount-field"><span>Сумма</span><span class="ap-amount-input"><input id="fbAmt-in" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Сумма в AED"
-      oninput="fbCrHint()" onkeydown="if(event.key==='Enter'){document.getElementById('fbCmt-in').focus()}"><small>AED</small></span></label>
-    <label class="ap-field"><span>Откуда</span><input id="fbCmt-in" autocomplete="off" maxlength="120" placeholder="Откуда"
-      onkeydown="if(event.key==='Enter'){fbEntryAdd('in','${day}')}"></label>
-    <label class="ap-field" id="fbFeeRow-in"${cr ? '' : ' hidden'}><span>Комиссия, USDT</span><input id="fbFee-in" inputmode="decimal" autocomplete="off" placeholder="0,00" oninput="fbCrHint()"></label>
+    <label class="ap-amount-field"><span>Сумма</span><span class="ap-amount-input"><input id="fbAmt-in" inputmode="decimal" enterkeyhint="next" data-kb-own autocomplete="off" placeholder="0" aria-label="Сумма в AED" value="${escS(k.amount || '')}"
+      oninput="fbCrHint();apRpStep()" onkeydown="if(event.key==='Enter'){event.preventDefault();apRpNext()}"><small>AED</small></span></label>
+    <label class="ap-field"><span>Откуда</span><input id="fbCmt-in" enterkeyhint="done" autocomplete="off" maxlength="120" placeholder="Откуда" value="${escS(k.comment || '')}"
+      onfocus="FB.inSeen=true;apRpStep()" oninput="apRpStep()" onkeydown="if(event.key==='Enter'){apRpGo()}"></label>
+    <label class="ap-field" id="fbFeeRow-in"${cr ? '' : ' hidden'}><span>Комиссия, USDT</span><input id="fbFee-in" inputmode="decimal" data-kb-own autocomplete="off" placeholder="0,00" value="${cr ? escS(k.fee || '') : ''}" oninput="fbCrHint()"></label>
   </div>`;
 }
 function fbRpInHtml(b){
@@ -30862,6 +31063,7 @@ function fbRpInHtml(b){
   const n = (b.days || []).filter(d => !d.future && ((d.ok ? (d.collected || 0) + (d.collected_cr || 0) : 0) + (d.extra_rp || 0)) > 0).length;
   if(FB.rpPage === 'hist') return `${apMonth(b.month)}${fbRpInRows(b)}`;
   if(FB.rpPage === 'extra-hist') return `${apMonth(b.month)}${fbRpExtraRows(b)}`;
+  if(FB.rpDone) return apRpDoneHtml(b);
   const open = !!FB.rpOpen, day = b.today <= b.last ? b.today : b.last;
   return `<section class="ap-card">
     ${apMonth(b.month)}
@@ -30873,28 +31075,75 @@ function fbRpInHtml(b){
   </section>
   <section class="ap-card">
     <button type="button" class="ap-row" onclick="apRpToggle()" aria-expanded="${open ? 'true' : 'false'}" aria-controls="fbAdd-in"><span class="ap-row-main"><span class="ap-name">Доп. РП+</span></span>${luc(open ? 'minus' : 'plus')}</button>
-    <div id="fbAdd-in" class="ap-pad" data-day="${day}"${open ? '' : ' hidden'}>${apRpExtraForm(day)}</div>
+    <div id="fbAdd-in" class="ap-pad" data-day="${day}" data-month="${b.month}"${open ? '' : ' hidden'}>${apRpExtraForm(day)}</div>
   </section>
-  <button type="button" class="ap-button" onclick="fbRpInHist()">${luc('history')}<span>История РП+</span>${luc('chevron-right')}</button>`;
+  ${FB.rpExtra
+    ? `<button type="button" class="ap-button" onclick="fbRpExtraHist('form')">${luc('history')}<span>История Доп. РП+</span>${luc('chevron-right')}</button>`
+    : `<button type="button" class="ap-button" onclick="fbRpInHist()">${luc('history')}<span>История РП+</span>${luc('chevron-right')}</button>`}`;
 }
 // «История Доп. РП+»: каждая запись прихода не из выручки — откуда, когда, кто.
+// 10 дек 2026 (владелец: «почему когда я захожу в историю доп рп+ там нет возможности
+// его отменить? все? это типо навсегда»): у каждой строки крестик «Отменить запись».
+// Убирать запись прихода сервер умел и раньше (DELETE book/entry — тот же, что у
+// выписки ЧП), странице истории просто не дали кнопку; вписанное числом в день
+// снимается полем дня. В заголовке — итог месяца, он же на плитке «Доп РП+»; записи
+// дней до начала учёта в него не входят — они серые, без плюса и с пометкой.
+// Вписанное числом в день до начала учёта — без крестика: поле такого дня сервер
+// менять не даёт (409 before_start), кнопка только спрашивала бы и отказывала;
+// на её месте пустой отступ той же ширины, суммы строк стоят в один столбец.
 function fbRpExtraRows(b){
   const rows = [];
   (b.days || []).filter(d => !d.future).forEach(d => {
+    const off = d.before ? 'до начала учёта' : '';
     (d.ins || []).forEach(e => {
       const c = e.comment || '';
-      rows.push({amount: +e.amount || 0,
-        name: e.src === 'crypto' ? 'Из крипты' : e.src === 'deposit' ? 'Возврат депозита' : escS(c || 'Приход в фонд'),
+      rows.push({id: e.id || '', day: d.day, off: !!off, amount: +e.amount || 0,
+        name: e.src === 'crypto' ? 'Из крипты' : e.src === 'deposit' ? 'Возврат депозита' : (c || 'Приход в фонд'),
         subs: [escS(fbDayT(d.day)) + (e.at ? ', ' + fbAtT(e.at) : ''),
                e.src && c && !(e.src === 'crypto' && c === 'Из крипты') && !(e.src === 'deposit' && /депозит/i.test(c)) ? escS(c) : '',
-               e.who ? escS(e.who) : '', e.by ? 'записал ' + escS(e.by) : ''].filter(Boolean)});
+               e.who ? escS(e.who) : '', e.by ? 'записал ' + escS(e.by) : '', off].filter(Boolean)});
     });
-    if(+d.extra_manual) rows.push({amount: +d.extra_manual, name: 'Вписан руками', subs: [escS(fbDayT(d.day))]});
+    if(+d.extra_manual) rows.push({id: '', day: d.day, off: !!off, amount: +d.extra_manual, name: 'Вписан руками',
+                                   subs: [escS(fbDayT(d.day)), off].filter(Boolean)});
   });
   rows.reverse();
   if(!rows.length) return apEmpty('receipt-text', 'Дополнительных поступлений в этом месяце нет');
-  return `<section class="ap-card"><h2 class="ap-heading">Дополнительные поступления</h2>${rows.map(r =>
-    `<div class="ap-row"><div class="ap-row-main"><p class="ap-name">${r.name}</p>${r.subs.map(x => `<p class="ap-sub">${x}</p>`).join('')}</div>${apAmt(r.amount, {cls: 'ap-good', sign: '+'})}</div>`).join('')}</section>`;
+  return `<section class="ap-card"><h2 class="ap-heading">Дополнительные поступления<small><span data-f="rp.extra">${fbFmt((b.rp || {}).extra || 0)}</span> AED</small></h2>${rows.map(r =>
+    `<div class="ap-row"><div class="ap-row-main"><p class="ap-name">${escS(r.name)}</p>${r.subs.map(x => `<p class="ap-sub">${x}</p>`).join('')}</div>${
+      apAmt(r.amount, r.off ? {cls: 'ap-muted', sign: ''} : {cls: 'ap-good', sign: '+'})}
+      ${r.off && !r.id ? '<span class="ap-rowgap" aria-hidden="true"></span>' : `<button type="button" class="ap-iconbutton" data-id="${escS(r.id)}" data-day="${r.day}" data-amount="${r.amount}" data-name="${escS(r.name)}"${r.off ? ' data-off="1"' : ''}
+        onclick="fbRpExtraUndo(this)" aria-label="Отменить запись"${FB.rpXBusy === (r.id || 'm:' + r.day) ? ' disabled' : ''}>${luc('x')}</button>`}</div>`).join('')}</section>`;
+}
+// Отмена записи из истории: вопрос с суммой и днём, строка гаснет и уходит влево, итог
+// месяца в заголовке и на плитке пересчитывается, снизу «Запись отменена». Пока сервер
+// не ответил, крестик заперт. Запись (id) убирает DELETE book/entry — вместе с комиссией
+// вывода, если это был вывод крипты; вписанное числом (id нет) — пустое поле дня.
+async function fbRpExtraUndo(btn){
+  if(FB.rpXBusy) return;
+  const id = btn.dataset.id || '', day = btn.dataset.day || '', key = id || 'm:' + day;
+  const head = `${btn.dataset.name ? btn.dataset.name + ' · ' : ''}${fbFmt(+btn.dataset.amount || 0)} AED от ${fbDayT(day)}`;
+  if(!await askDialog('Отменить запись?', btn.dataset.off ? `${head} — до начала учёта, в РП+ не входит.` : `${head} уйдёт из РП+.`,
+                      'Отменить запись', 'Вернуться назад', 'bad')) return;
+  if(FB.rpXBusy) return;
+  FB.rpXBusy = key; btn.disabled = true;
+  const row = btn.closest('.ap-row');
+  try{
+    const res = id
+      ? await ownerApi.ownerFetch('/api/owner/finance/book/entry', {method: 'DELETE', body: {id, as: _meName()}})
+      : await ownerApi.ownerFetch('/api/owner/finance/book/day', {method: 'POST', body: {day, field: 'extra_rp', value: null, as: _meName()}});
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    if(row && document.contains(row)){ row.classList.add('ap-row-out'); await new Promise(r => setTimeout(r, 190)); }
+    FB.rpXBusy = '';
+    if(res && res.book){ fbApply(res.book); fbPaint(); }
+    fbPagePaint();
+    _toast('Запись отменена');
+  }catch(e){
+    FB.rpXBusy = '';
+    const err = ((e && e.payload) || {}).error || '';
+    _toast(err === 'not_found' ? 'Записи уже нет' : fbCrErr(e) || 'Не удалось отменить');
+    try{ await fbLoad(FB.month, true); }catch(e2){}
+    fbPagePaint();
+  }
 }
 // ── «Аренда офисов»: страница оплаты ──────────────────────────────────────
 // Та же страница, что в бюджете (план/факт/осталось, «Офис» и «Билдинги» со

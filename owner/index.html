@@ -23940,6 +23940,11 @@ function chkRow(r, i){
 // на вернуть заявку»). Магазин ответил — действий больше нет.
 // Отправленная снимается «Снять отметку»: «Не отправляли» рядом с
 // «отправлена» читалось как состояние (4 ноя 2026).
+// Отметки заявки лежат под днём её закупки, а не под сутками чек-листа: под
+// утро, когда новая заявка уже собрана, строка говорит о ней, а закупают по ней
+// завтра. Сервер называет этот день сам (order_mark_day) — туда и шлём, иначе
+// «Снять отметку» ушла бы на вчерашнюю заявку, а строка осталась бы как была.
+function chkOrderDay(){ return (CKL && (CKL.order_mark_day || CKL.day)) || ''; }
 function chkRowAct(r){
   if(!CKL) return '';
   const act = (t, fn, cls) => `<span class="ck-act${cls ? ' ' + cls : ''}" role="button" onclick="event.stopPropagation(); ${fn}">${t}</span>`;
@@ -23957,7 +23962,7 @@ async function chkOrderSent(on){
   if(!CKL) return;
   try{
     await ownerApi.ownerFetch('/api/owner/checklist/mark',
-      {method:'POST', body:{day: CKL.day, item:'order_sent', done: !!on}});
+      {method:'POST', body:{day: chkOrderDay(), item:'order_sent', done: !!on}});
   }catch(e){ _toast('Не удалось отметить'); return; }
   try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
   _toast(on ? 'Заявка отправлена — ждём ответ магазина' : 'Отметка «отправлена» снята');
@@ -23967,7 +23972,7 @@ async function chkOrderSkip(on){
   if(!CKL) return;
   try{
     await ownerApi.ownerFetch('/api/owner/checklist/mark',
-      {method:'POST', body:{day: CKL.day, item:'order_skip', done: !!on}});
+      {method:'POST', body:{day: chkOrderDay(), item:'order_skip', done: !!on}});
   }catch(e){ _toast('Не удалось отметить'); return; }
   try{ Telegram.WebApp.HapticFeedback.notificationOccurred(on ? 'warning' : 'success'); }catch(e){}
   _toast(on ? 'Сегодня заявку в магазин не отправляем' : 'Заявка в магазин снова в плане');
@@ -37585,7 +37590,9 @@ async function accLoadSummaries(){
   const [per, st, ord, pr, gf, qr, chk, sup, exp, wal] = await Promise.all([
     get('/api/owner/expenses/period', {days:30}),
     get('/api/owner/stock/status', {day: день}),
-    get('/api/owner/stock/order', {day: день}),
+    // Заявка — сегодняшняя, какой бы день ни стоял в окошке: число на плитке
+    // «Закупка» то же, что внутри раздела (ordDay).
+    get('/api/owner/stock/order', {day: ordDay()}),
     get('/api/owner/promo'),
     get('/api/owner/promotions', {days:30}),
     get('/api/owner/qr'),
@@ -38181,6 +38188,19 @@ async function accExpDay(){
 // плитке «Учёта» её по-прежнему показывает, а внутри раздела спрашивают про
 // смену, а не про месяц.
 
+// День, которым «Закупка» спрашивает заявку, — сегодняшние учётные сутки, на
+// всех её экранах: при входе, при возврате стрелкой, в обновлении раз в 30 с и
+// у «Других баз». День, выбранный стрелками в другом разделе, сюда не тянется.
+// 24 окт 2026 так сделали только вход («сначала 80, потом 172»), а возврат
+// стрелкой из заявки и обновление открытой страницы по-прежнему брали день из
+// тех стрелок: посмотрел вчерашние «Расходы смены», открыл новую заявку, нажал
+// «назад» — и «Барракуда» с «Закупкой» показывали вчерашнюю, «Полностью
+// отработана» (владелец, 11 дек 2026: «когда я начинаю возвращаться назад из
+// новой заявки он подтягивает старую и вообще пишет что все уже отработано»).
+// Какая заявка у сегодняшних суток, решает сервер: собранная этой сменой, а
+// пока её нет — та, по которой сегодня закупают.
+function ordDay(){ return _dayIsoFor(0); }
+
 async function accOrder(){
   ACC_BACK = null;
   _setText('accTitle', 'Закупка');
@@ -38189,11 +38209,11 @@ async function accOrder(){
   document.getElementById('accFoot').innerHTML = '';
   prLoad();              // прайс под «Закупаем» — пока открывают заявку, он уже здесь
   let d;
-  // Вход в закупку — про сегодня: день, выбранный стрелками в другом разделе,
-  // сюда не тянется (владелец, 24 окт 2026: «сначала 80, потом 172» — первый
-  // раз страница открылась днём, оставшимся от «Расходов смены»).
-  const день = ORD_BRANCH ? accDay() : _dayIsoFor(0);
-  try{ d = await ownerApi.ownerFetch('/api/owner/stock/order', {params:{day: день}}); }
+  // Закупка — про сегодня, и при входе, и при возврате стрелкой в свою ветку
+  // (ordDay): день, выбранный стрелками в другом разделе, сюда не тянется
+  // (владелец, 24 окт 2026: «сначала 80, потом 172» — первый раз страница
+  // открылась днём, оставшимся от «Расходов смены»).
+  try{ d = await ownerApi.ownerFetch('/api/owner/stock/order', {params:{day: ordDay()}}); }
   catch(e){ document.getElementById('accMid').innerHTML =
     loadFail(); return; }
   ACC_ORDER = d;
@@ -39074,7 +39094,7 @@ function xTobFold(_, снизу){
 async function _ordEnsure(){
   if(ORD && ORD.d) return;
   try{
-    const d = await ownerApi.ownerFetch('/api/owner/stock/order', {params:{day: accDay()}});
+    const d = await ownerApi.ownerFetch('/api/owner/stock/order', {params:{day: ordDay()}});
     ACC_ORDER = d;
     ORD = {d, open:null, q:'', tab:'need', busy:false, pend:{}, timer:null, fold:{}};
   }catch(e){}
@@ -39099,14 +39119,14 @@ async function ordLiveTick(){
   if(list && (ORD.open || ORD.timer || Object.keys(ORD.pend || {}).length)) return;
   _ordTickBusy = true;
   try{
-    const day = accDay();
+    const day = ordDay();
     // Строки приёмки по районам читаются из списка поставок (ACC_SUP), а его
     // accOrder грузит один раз — пока у заявки есть поставка, обновляем и его.
     const sid = ((ORD.d || {}).supply || {}).supply_id || '';
     const [d, sl] = await Promise.all([
       ownerApi.ownerFetch('/api/owner/stock/order', {params:{day}}),
       list && sid ? ownerApi.ownerFetch('/api/owner/supply').catch(() => null) : null]);
-    if(!ORD || !ORD.d || accDay() !== day) return;
+    if(!ORD || !ORD.d || ordDay() !== day) return;
     // Отметка «правил оператор» — тоже повод перерисовать: оператор может
     // сохранить клетку тем же числом, итоги не сдвинутся, а надпись под
     // состоянием заявки должна появиться, пока страница открыта (10 дек 2026).
@@ -44709,7 +44729,7 @@ async function xLoad(){
   if(mode === 'norm'){
     try{ d = await ownerApi.ownerFetch('/api/owner/stock/order', {params:{live: '1'}}); }catch(e){ d = null; }
   }else if(!d){
-    try{ d = await ownerApi.ownerFetch('/api/owner/stock/order', {params:{day: accDay()}}); ACC_ORDER = d; }
+    try{ d = await ownerApi.ownerFetch('/api/owner/stock/order', {params:{day: ordDay()}}); ACC_ORDER = d; }
     catch(e){ d = null; }
   }
   if(!XS || XS.mode !== mode) return;

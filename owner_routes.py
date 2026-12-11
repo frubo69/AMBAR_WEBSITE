@@ -5538,8 +5538,45 @@ async def _chk_support():
     return n
 
 
-async def _chk_supply(day: str):
+async def _chk_order(day: str, marks: dict) -> dict:
+    """О какой заявке магазину говорят строки чек-листа этих суток.
+
+    Заявка собирается при закрытии смены, под утро, — ещё в сутках самой
+    смены, а закупают по ней назавтра. Пока её не собрали, сутки смотрят на
+    заявку прошлой смены: по ней сегодня закупают, её отметки («Отправил в
+    магазин», «Сегодня не заказываем») лежат под этими сутками. Собрали новую —
+    строки говорят уже о ней: отметки у неё свои, под днём её закупки.
+
+    До 11 дек 2026 так считала только строка «Заявку не редактировали», а
+    «Заявка в магазин» до десяти утра держалась за вчерашнюю: новая собрана и
+    не отправлена, а строка стоит с галочкой «магазин ответил · заявки у всех
+    районов» (владелец, 11 дек 2026: «смену все закрыли, новая заявка
+    составилась … но она никуда не отправлена ещё, а в чек листе пишет
+    галочкой»).
+
+    oday — день смены заявки, buy — день её закупки (под ним её отметки),
+    fr — когда собрана, marks — её отметки, fresh — собрана в этих сутках."""
+    вчера = (datetime.strptime(day, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+    try:
+        fr = await db.zayavka_freeze_meta(day)
+        if fr:
+            buy = fr.get("buy_day") or _bizday.next_day(day)
+            m = marks if buy == day else await db.checklist_get(buy)
+            return {"oday": day, "buy": buy, "fr": fr, "marks": m, "fresh": True}
+        return {"oday": вчера, "buy": day, "fr": await db.zayavka_freeze_meta(вчера),
+                "marks": marks, "fresh": False}
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[chk] заявка суток не прочитана: {e}")
+        return {"oday": вчера, "buy": day, "fr": {}, "marks": marks, "fresh": False}
+
+
+async def _chk_supply(day: str, order: dict = None):
     """Поставка этих суток: пришла ли, роздана ли по водителям, чем кончилась.
+
+    order — заявка, о которой говорит чек-лист (_chk_order). Собрана новая —
+    «магазин ответил» спрашивается про ответ на неё, а не про поставку этих
+    суток: та — ответ на прошлую заявку. Не закрытая приёмка прошлой заявки
+    при этом никуда не девается — она в open_list, своей строкой.
 
     Плюс открытые приёмки ЛЮБОГО дня — open_list (владелец, 30 окт 2026:
     «приёмка же не закончена, почему нет алерта в чек-листе»). Строка
@@ -5584,8 +5621,23 @@ async def _chk_supply(day: str):
     wait_list.sort(key=lambda x: (x["day"], x["supply_id"]))
     # Только основная: заявка на другую базу или свободная заявка Барракуде,
     # собранная в эти же сутки, — не «магазин ответил» на заявку дня.
-    sup = next((r for r in rows if (r.get("day") or "") == day
-                and (r.get("kind") or "main") != "extra"), None)
+    if order and order.get("fresh"):
+        # Ответ на только что собранную заявку — той же границей, что у
+        # страницы заявки (stock_routes.order_rows): поставка, заведённая до
+        # её сборки, — ответ на прошлую.
+        try:
+            sup = await db.supply_of_order(
+                [order.get("buy") or "", order.get("oday") or ""],
+                (order.get("fr") or {}).get("frozen_at"),
+                await db.zayavka_frozen_after(order.get("oday") or ""))
+        except Exception as e:                       # noqa: BLE001
+            log.warning(f"[chk] ответ на собранную заявку не прочитан: {e}")
+            sup = None
+        if sup:
+            sup = {**sup, "supply_id": sup.get("supply_id") or sup.get("_id") or ""}
+    else:
+        sup = next((r for r in rows if (r.get("day") or "") == day
+                    and (r.get("kind") or "main") != "extra"), None)
     if not sup:
         return {"exists": False, "free": 0, "done": False, "total": 0, "planned": 0,
                 "open_list": open_list, "wait_list": wait_list}
@@ -5687,7 +5739,7 @@ def _chk_at(day: str, hour: float, next_day: bool = False) -> datetime:
 CHK_ORDER_OPS_FROM = "2026-12-09"
 
 
-async def _order_ops_row(day: str, marks: dict, now, plan) -> dict | None:
+async def _order_ops_row(day: str, order: dict, now, plan) -> dict | None:
     """Строка «Заявку не редактировали · операторы» (владелец, 10 дек 2026:
     «операторы с утра … корректируют её, а у меня в приложении STAR я не вижу,
     редактировали операторы эту заявку или нет … если они с утра её не
@@ -5697,7 +5749,8 @@ async def _order_ops_row(day: str, marks: dict, now, plan) -> dict | None:
     Строка — про последнюю собранную заявку этих суток. Заявка собирается при
     закрытии смены, под утро, ещё в сутках самой смены: с этой минуты строка
     и горит. Пока новую не собрали, сутки смотрят на ту, по которой сегодня
-    закупают, — она же в строке «Заявка в магазин». Правил ли её оператор,
+    закупают. Какая это заявка, решает _chk_order — одна на эту строку и на
+    «Заявка в магазин» (order). Правил ли её оператор,
     знает отметка у правок заявки (db.zayavka_op): её ставит любая сохранённая
     из операторской правка. «Сегодня не заказываем» строку убирает — править
     нечего. Срока по часам нет: не правили — красная с минуты сборки.
@@ -5712,15 +5765,10 @@ async def _order_ops_row(day: str, marks: dict, now, plan) -> dict | None:
     название в одну строку с отточием, и «Операторы не редактировали заявку»
     на телефоне обрывалось на «…редактировали …» (430 pt: влезает 284 px из
     330). «Заявку не редактировали» — 229 px, как самое длинное из прежних."""
+    oday, fr, m = order.get("oday") or "", order.get("fr") or {}, order.get("marks") or {}
+    if not fr or oday < CHK_ORDER_OPS_FROM:
+        return None
     try:
-        oday, fr = day, await db.zayavka_freeze_meta(day)
-        if fr:
-            m = await db.checklist_get(fr.get("buy_day") or _bizday.next_day(day))
-        else:
-            oday = (datetime.strptime(day, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
-            fr, m = await db.zayavka_freeze_meta(oday), marks
-        if not fr or oday < CHK_ORDER_OPS_FROM:
-            return None
         op = await db.zayavka_op(oday)
     except Exception as e:                           # noqa: BLE001
         log.warning(f"[chk] правки заявки операторами не прочитаны: {e}")
@@ -5753,9 +5801,16 @@ async def _order_ops_row(day: str, marks: dict, now, plan) -> dict | None:
     return row
 
 
-def _order_rows(sup: dict, marks: dict, now, day: str, plan) -> list:
+def _order_rows(sup: dict, marks: dict, now, day: str, plan, buy_day: str = "") -> list:
     """Строки «Заявка в магазин», «Принятие поставки» и «Свободная заявка»
     (владелец, 11 окт 2026).
+
+    sup и marks — поставка и отметки той заявки, о которой говорят сутки
+    (_chk_order); buy_day — день её закупки, от него считаются сроки строки
+    «Заявка в магазин» и приёмки по ней. Заявка, собранная под утро, закупается
+    завтра: её «пора с 12:00, поздно в 15:00» — завтрашние, и до полудня
+    строка зелёная с крестиком, а не «опаздывает» по часам прошлой заявки.
+    Без buy_day — сутки чек-листа, как было.
 
     Отправил ли файл магазину, знает только старший — отметка order_sent; ответ
     магазина виден по поставке; заявки «появились у всех», когда задача есть у
@@ -5820,9 +5875,10 @@ def _order_rows(sup: dict, marks: dict, now, day: str, plan) -> list:
 
     opens = [_open_row(x) for x in open_list]
     waits = [_wait_row(x) for x in wait_list]
+    own = buy_day or day                 # сроки заявки и приёмки по ней — от дня её закупки
     if skip:
-        return [_chk_row("order_sent", "Заявка в магазин", "сегодня заявки нет", True, now, day, plan, go="order"),
-                *(opens or [_chk_row("supply_in", "Принятие поставки", "сегодня заявки нет", True, now, day, plan,
+        return [_chk_row("order_sent", "Заявка в магазин", "сегодня заявки нет", True, now, own, plan, go="order"),
+                *(opens or [_chk_row("supply_in", "Принятие поставки", "сегодня заявки нет", True, now, own, plan,
                                      go="supply")]),
                 *waits]
     if answered:
@@ -5832,7 +5888,7 @@ def _order_rows(sup: dict, marks: dict, now, day: str, plan) -> list:
         hint = "отправлена · ждём ответ магазина"
     else:
         hint = "не отправлена"
-    rows = [_chk_row("order_sent", "Заявка в магазин", hint, all_in, now, day, plan, go="order")]
+    rows = [_chk_row("order_sent", "Заявка в магазин", hint, all_in, now, own, plan, go="order")]
     if opens:
         rows += opens
     elif all_in:
@@ -5840,7 +5896,7 @@ def _order_rows(sup: dict, marks: dict, now, day: str, plan) -> list:
                        ("приём закрыт" if sup.get("done")
                         else (f"{sup['free']} районов без водителя" if sup.get("free")
                               else "везут, ни один район не закрыт")),
-                       bool(sup.get("done")), now, day, plan, go="supply", n=int(sup.get("free") or 0))
+                       bool(sup.get("done")), now, own, plan, go="supply", n=int(sup.get("free") or 0))
         if sup.get("supply_id"):
             row["sid"] = sup["supply_id"]
         rows.append(row)
@@ -5945,7 +6001,6 @@ async def handle_checklist(request):
     plan = CHK_PLAN
 
     sh = await _chk_shift(day)
-    sup = await _chk_supply(day)
     exp, exp_days = await _chk_expenses(day)
     try:
         wo = len(await db.writeoff_pending(limit=200))
@@ -5988,6 +6043,12 @@ async def handle_checklist(request):
     except Exception as e:
         log.warning(f"[chk] отметки за {day}: {e}")
         marks = {}
+    # Заявка магазину этих суток — одна на строки «Заявка в магазин», «Принятие
+    # поставки» и «Заявку не редактировали»: пока новую не собрали — та, по
+    # которой сегодня закупают; собрали — уже она, со своими отметками и своим
+    # ответом магазина (_chk_order).
+    order = await _chk_order(day, marks)
+    sup = await _chk_supply(day, order)
 
     total = sh["total"]
     # Какая половина смены спрашивается сейчас: до пяти утра — «открыты ли»,
@@ -6030,7 +6091,7 @@ async def handle_checklist(request):
         })
     rows = [
         shift_row,
-        *_order_rows(sup, marks, now, day, plan),
+        *_order_rows(sup, order["marks"], now, day, plan, buy_day=order["buy"]),
         _chk_row("expenses", "Расходы водителей",
                  (f"{exp} {_pl_wait(exp)} решения · {_chk_days_human(exp_days)}" if exp else "все разобраны"),
                  exp == 0, now, day, plan, go="expenses", n=exp),
@@ -6328,7 +6389,7 @@ async def handle_checklist(request):
                     "due": "", "late_min": 0})
         rows.append(row)
 
-    ops_row = await _order_ops_row(day, marks, now, plan)
+    ops_row = await _order_ops_row(day, order, now, plan)
     if ops_row:
         rows.append(ops_row)
 
@@ -6341,10 +6402,15 @@ async def handle_checklist(request):
     return web.json_response({
         "now": now.isoformat(), "time": now.strftime("%H:%M"), "day": day,
         "rows": rows, "counts": counts,
-        # Состояние заявки для плашек-действий на строке (11 окт 2026).
-        "order_skip": bool((marks.get("order_skip") or {}).get("done")),
-        "order_sent": bool((marks.get("order_sent") or {}).get("done")),
+        # Состояние заявки для плашек-действий на строке (11 окт 2026) — той
+        # заявки, о которой строка. order_mark_day — под каким днём лежат её
+        # отметки (день её закупки): туда страница и шлёт «Отправил в магазин»,
+        # «Снять отметку» и «Сегодня не заказываем». Под сутки чек-листа они
+        # ушли бы на прошлую заявку, а строка новой не шелохнулась бы.
+        "order_skip": bool((order["marks"].get("order_skip") or {}).get("done")),
+        "order_sent": bool((order["marks"].get("order_sent") or {}).get("done")),
         "order_answered": bool(sup["exists"]),
+        "order_mark_day": order["buy"],
     }, headers=CORS_HEADERS)
 
 

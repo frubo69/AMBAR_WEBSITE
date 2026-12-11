@@ -2038,6 +2038,36 @@ async def handle_order(request):
     return web.json_response(data, headers=CORS_HEADERS)
 
 
+async def norm_set(d: str, pid: str, raw, was, who, by_id, how: str = "hand") -> dict | None:
+    """Записать ручную норму клетки «район × позиция» и строку в историю норм.
+
+    Путь один на STAR и на панель оператора (operator_routes.handle_op_norm_set):
+    правило правки нормы не должно расходиться между приложениями. raw — число
+    (запятая вместо точки годится), округляется до половины единицы: полкоробки
+    пива — норма. None — район, позиция или число не те; нечисло нулём не
+    становится: ноль — это решение «не держим», а не опечатка."""
+    if d not in OFFICE_IDS or pid not in _catalog():
+        return None
+    try:
+        val = float(str(raw).strip().replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(val):
+        return None
+    norm = _num(max(0, min(9999, _round_step(val))))
+    # Что было — для истории: ручная норма, а если её не было, то число, которое
+    # человек видел на экране перед нажатием (расчёт), — оно приходит полем was.
+    fix = (await db.get_stock_norms()).get(f"{d}:{pid}")
+    try:
+        was = _num(max(0, min(9999, _round_step(was)))) if was not in (None, "") else None
+    except (TypeError, ValueError):
+        was = None
+    await db.set_stock_norm(d, pid, norm, by_id)
+    base_drop()
+    await change_log("norm", pid, fix if fix is not None else was, norm, who, how, district=d)
+    return {"ok": True, "district": d, "product_id": pid, "norm": norm}
+
+
 @require_owner
 async def handle_set_norm(request):
     """Задать норму вручную. body: {district, product_id, norm}"""
@@ -2045,24 +2075,49 @@ async def handle_set_norm(request):
         body = await request.json()
     except Exception:
         return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
-    d, pid = str(body.get("district") or ""), str(body.get("product_id") or "")
-    norm = _num(max(0, min(9999, _round_step(body.get("norm") or 0))))   # полкоробки пива — норма
-    if d not in OFFICE_IDS or pid not in _catalog():
+    # Число STAR читает, как читал: _round_step, нечисло — ноль (страница шлёт числа).
+    res = await norm_set(str(body.get("district") or ""), str(body.get("product_id") or ""),
+                         _round_step(body.get("norm") or 0), body.get("was"), body.get("as"),
+                         request["owner_id"])
+    if not res:
         return web.json_response({"error": "bad_args"}, status=400, headers=CORS_HEADERS)
-    # Что было — для истории: ручная норма, а если её не было, то число, которое
-    # человек видел на экране перед нажатием (расчёт), — оно приходит полем was.
-    fix = (await db.get_stock_norms()).get(f"{d}:{pid}")
-    was = body.get("was")
-    try:
-        was = _num(max(0, min(9999, _round_step(was)))) if was not in (None, "") else None
-    except (TypeError, ValueError):
-        was = None
-    await db.set_stock_norm(d, pid, norm, request["owner_id"])
-    base_drop()
-    await change_log("norm", pid, fix if fix is not None else was, norm,
-                     body.get("as"), "hand", district=d)
-    return web.json_response({"ok": True, "district": d, "product_id": pid, "norm": norm},
-                             headers=CORS_HEADERS)
+    return web.json_response(res, headers=CORS_HEADERS)
+
+
+async def norms_board(day: str = "") -> dict:
+    """Нормы всех районов разом и что сейчас на полке — без денег.
+
+    Для панели оператора (владелец, 11 дек 2026: «добавь в операторский миниапп
+    нормы, чтобы они могли их видеть на каждом районе, и могли их
+    редактировать»). Норма клетки — та же, что на экране «Нормы» в STAR и от
+    которой считается заявка: ручная (ноль — тоже норма), а где её не задавали
+    — расчёт по продажам. Каталог целиком и в порядке листа: норму ставят и
+    там, где сейчас ноль. Остаток — как в «Остатках»: None — позицию в район
+    ни разу не вносили. Цен, стоимости полки и самого расчёта здесь нет."""
+    day = (day or "").strip() or _biz_day()
+    base = await _district_base(day)
+    saved = await db.get_stock_norms()
+    ids = list(OFFICE_IDS)
+    per = {o: 0.0 for o in ids}
+    items = []
+    for pid, p in _catalog().items():
+        norm, have = {}, {}
+        for o in ids:
+            b = base.get(o) or {}
+            fix = saved.get(f"{o}:{pid}")
+            sug = int((b.get("sug") or {}).get(pid) or 0)           # как в заявке и в STAR
+            norm[o] = _num(fix if fix is not None else sug)
+            per[o] += norm[o]
+            полка = b.get("have_exact") or b.get("have") or {}
+            have[o] = _num(max(0.0, float(полка.get(pid) or 0))) if pid in полка else None
+        items.append({"id": pid, "no": order_key(pid) + 1, "name": p.get("name", ""),
+                      "cat": p.get("cat", ""), "unit": _unit(p), "norm": norm, "have": have})
+    items.sort(key=lambda r: r["no"])
+    return {"day": day,
+            "districts": [{"id": o, "code": OFFICE_CODES.get(o, ""),
+                           "name": OFFICE_NAMES.get(o, o)} for o in ids],
+            "by_district": {o: {"norm": _num(v)} for o, v in per.items()},
+            "items": items}
 
 
 @require_owner

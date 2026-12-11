@@ -2965,6 +2965,56 @@ async def handle_stock_board(request):
     })
 
 
+# ── нормы по районам: смотреть и править ────────────────────────────────────
+# Владелец, 11 дек 2026: «добавь в операторский миниапп нормы, чтобы они могли
+# их видеть на каждом районе, и могли их редактировать». Нормы те же, что на
+# экране «Нормы» в STAR и от которых считается заявка: запись идёт тем же
+# путём (stock_routes.norm_set) и ложится в ту же историю норм — с именем
+# оператора и отметкой how="op". Денег нет, как в «Остатках»: ни цен, ни
+# стоимости полки. Районы видны и правятся все — так же, как клетки заявки
+# магазину; «вернуть расчёт» остаётся у старшего. Из тест-режима нормы не
+# меняются: они боевые.
+@require_operator
+async def handle_op_norms(request):
+    """GET ?as= — норма каждой позиции по районам и что сейчас на полке."""
+    import stock_routes
+    who = (request.query.get("as") or "").strip()
+    try:
+        _, mine = await _op_scope(request, who)
+    except Exception:                                    # noqa: BLE001
+        mine = []
+    v = await stock_routes.norms_board()
+    return _mv_json({**v, "at": datetime.now(timezone.utc).isoformat(),
+                     "mine": mine, "can_edit": not _tflag(request)})
+
+
+@require_operator
+async def handle_op_norm_set(request):
+    """POST {as, district, product_id, norm, was} — норма одной клетки."""
+    import stock_routes
+    if _tflag(request):
+        return _mv_json({"error": "test_mode"}, 403)
+    try:
+        body = await request.json()
+    except Exception:
+        return _mv_json({"error": "invalid_json"}, 400)
+    if not isinstance(body, dict):
+        return _mv_json({"error": "invalid_json"}, 400)
+    # Имя — из списка тех, кого можно выбрать за планшетом: оно встаёт в
+    # историю норм, и выдуманному там не место.
+    who = str(body.get("as") or "").strip()
+    scope, _ = await _op_scope(request, who)
+    if not scope:
+        return _mv_json({"error": "not_yours"}, 403)
+    res = await stock_routes.norm_set(
+        str(body.get("district") or ""), str(body.get("product_id") or ""),
+        body.get("norm"), body.get("was"), who[:60], request["op_id"], how="op")
+    if not res:
+        return _mv_json({"error": "bad_args"}, 400)
+    log.info(f"[pos] норма {res['district']} {res['product_id']} = {res['norm']} ({who})")
+    return _mv_json(res)
+
+
 @require_operator
 async def handle_move_board(request):
     """GET ?as= — что где лежит: остатки и коды по районам."""
@@ -4669,6 +4719,10 @@ def setup(app):
     r.add_post("/api/operator/recon/fix", handle_recon_fix)
     r.add_route("OPTIONS", "/api/operator/stock/board", _opt)
     r.add_get("/api/operator/stock/board", handle_stock_board)
+    for _p in ("/api/operator/stock/norms", "/api/operator/stock/norm"):
+        r.add_route("OPTIONS", _p, _opt)
+    r.add_get("/api/operator/stock/norms", handle_op_norms)
+    r.add_post("/api/operator/stock/norm", handle_op_norm_set)
     r.add_get("/api/operator/move/board", handle_move_board)
     r.add_get("/api/operator/move/live", handle_move_live)
     r.add_post("/api/operator/move/create", handle_move_create)

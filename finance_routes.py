@@ -1212,6 +1212,8 @@ def _entry_view(e: dict, line_names: dict) -> dict:
                                                     "loan": "Долг"}.get(e.get("kind") or "", ""),
             "item": e.get("item") or "", "by": e.get("by") or "", "at": str(e.get("at") or ""),
             "day": e.get("day") or "", "pay_month": e.get("pay_month") or "", "photo": bool(e.get("photo")),
+            # «чека нет» — сказано при записи расхода из РП; приложенный позже чек отметку снимает
+            "no_receipt": bool(e.get("no_receipt")) and not e.get("photo"),
             "route_from": e.get("route_from") or "", "route_to": e.get("route_to") or "",
             # заправка: какую машину заправили — id и подпись на день записи
             "car": e.get("car") or "", "car_t": e.get("car_t") or "",
@@ -2062,6 +2064,11 @@ async def handle_entry_add(request):
         if bad:
             return _json({"error": bad}, 400)
         thumb = photos.thumb(body.get("thumb")) if photo else ""
+        # «Чека нет» (владелец, 11 дек 2026: «сделай так чтобы можно было указать
+        # что чека нет»): чек у расхода из РП по желанию, и запись без снимка не
+        # говорила, почему его нет — не приложили или его не бывает. Отметка —
+        # только у расхода из РП и только без снимка: со снимком она ни к чему.
+        no_receipt = bool(body.get("no_receipt")) and book == "rp" and not photo
     except Exception:                             # noqa: BLE001
         return _json({"error": "bad_request"}, 400)
     # Чек у расхода из РП — по желанию (владелец, 9 дек 2026: «Сделать так, чтобы
@@ -2098,6 +2105,8 @@ async def handle_entry_add(request):
            "comment": str(body.get("comment") or "").strip()[:120],
            "who": who, "line": line, "kind": kind, "by": by, "at": datetime.now(timezone.utc),
            "photo": bool(photo)}
+    if no_receipt:
+        doc["no_receipt"] = True
     if route_from or route_to:
         doc["route_from"], doc["route_to"] = route_from, route_to
     if машина:
@@ -2181,6 +2190,7 @@ async def handle_entry_add(request):
              + (f" · {STACK_T[mv_from]} → {STACK_T[mv_to]}" + (" · force" if force else "") if book == "mv" else "")
              + (" · криптой" if pay_way == "crypto" else "")
              + (" · депозит" if deposit else "")
+             + (" · чек" if photo else " · чека нет" if no_receipt else "")
              + (f" · из депозита {doc['dep_use']}" if doc.get("dep_use") else "")
              + (f" · из свободной крипты {doc['cr_free']}, с крипта-счёта РП {doc['cr_rp']}"
                 if src == "crypto" else "")
@@ -2205,6 +2215,57 @@ async def handle_entry_photo(request):
         return _json({"error": "no_photo"}, 404)
     return web.Response(body=img, content_type="image/jpeg",
                         headers={**CORS_HEADERS, "Cache-Control": "private, max-age=86400"})
+
+
+@require_owner
+async def handle_entry_photo_set(request):
+    """POST {id, photo, thumb, as} — чек к уже внесённому расходу из РП
+    (владелец, 11 дек 2026: «сделай возможность к любому расходу вернуться
+    чтобы чек прикрепить»). С 9 дек расход принимается и без снимка; чек,
+    который нашёлся позже, прикладывают к той же записи: кадр ложится под
+    fin:<id>, как при записи со снимком, отметка «чека нет» снимается, в
+    записи остаётся, кто и когда приложил (photo_by, photo_at).
+
+    Денег не двигает — день, сумма и счета записи прежние, — поэтому можно и
+    у прошедшего дня, и до начала учёта, а владельцам о правке задним числом
+    не пишем. Расход — любая запись книги «РП−»: по статье, вне статей,
+    зарплата, из отчёта кошелька. Чек у записи уже есть — отказ 409 has_photo:
+    чужой снимок молча не заменяем. Пустой или битый снимок — 400, как при
+    записи расхода."""
+    try:
+        body = await request.json()
+        eid = str(body.get("id") or "")
+        import photos
+        photo, bad = photos.decode(body.get("photo"))
+        if bad or not photo:
+            return _json({"error": bad or "bad_photo"}, 400)
+        thumb = photos.thumb(body.get("thumb"))
+    except Exception:                             # noqa: BLE001
+        return _json({"error": "bad_request"}, 400)
+    old = await db.fin_entry_get(eid) if eid else None
+    if not old:
+        return _json({"error": "not_found"}, 404)
+    if (old.get("book") if old.get("book") in BOOKS else "rp") != "rp":
+        return _json({"error": "bad_book"}, 400)
+    by = _who(body)
+    # отметка — первой и с условием «чека ещё нет»: кадр кладёт только тот, кто её поставил
+    if old.get("photo") or not await db.fin_entry_photo_on(eid, by):
+        # отметка не встала: чек уже приложил другой — или запись отменили, пока шёл снимок
+        if not old.get("photo") and not await db.fin_entry_get(eid):
+            return _json({"error": "not_found"}, 404)
+        return _json({"error": "has_photo"}, 409)
+    try:
+        await db.expense_photo_set("fin:" + eid, photo, thumb)
+    except Exception as e:                        # noqa: BLE001
+        # кадр не лёг — отметку возвращаем как была: запись «с чеком» без самого
+        # чека хуже, чем запись без него
+        log.warning(f"[fin] чек к записи {eid} не сохранён: {e}")
+        await db.fin_entry_set(eid, {"photo": False, **({"no_receipt": True} if old.get("no_receipt") else {})})
+        await db.fin_entry_unset(eid, ["photo_by", "photo_at"])
+        return _json({"error": "photo_failed"}, 500)
+    log.info(f"[fin] {old.get('day')} rp {old.get('amount')} «{old.get('comment') or ''}» чек приложен · {by or '—'}")
+    return _json({"ok": True, "id": eid,
+                  "book": await build(str(old.get("day") or "")[:7] or _biz_day()[:7])})
 
 
 @require_owner
@@ -3537,6 +3598,7 @@ def setup(app):
         ("/api/owner/finance/book/entry", handle_entry_add, "POST"),
         ("/api/owner/finance/book/entry", handle_entry_del, "DELETE"),
         ("/api/owner/finance/book/entry/split", handle_entry_split, "POST"),
+        ("/api/owner/finance/book/entry/photo", handle_entry_photo_set, "POST"),
         ("/api/owner/finance/book/month", handle_month_set, "POST"),
         ("/api/owner/finance/book/start", handle_start_set, "POST"),
         ("/api/owner/finance/book/budget", handle_budget_set, "POST"),

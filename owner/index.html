@@ -5059,6 +5059,15 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-receipt>svg{color:var(--rp-gold)}
 #ambar-rp-design .rp-receipt img{width:36px;height:40px;object-fit:cover;border-radius:5px;flex:none}
 #ambar-rp-design .rp-receipt.rp-invalid,#ambar-rp-design .rp-receipt.need{box-shadow:inset 0 0 0 1px var(--rp-red);color:var(--rp-red)}
+/* Строка чека из двух кнопок (владелец, 11 дек 2026: «раздели кнопку чек надвое справа меньше … в той же
+   строке чека нет»): слева чек во всю оставшуюся ширину, справа «Чека нет» по слову; обе одной высоты и
+   сплошные; нажатая «Чека нет» — золотом, как фишки формы (.rp-chip[aria-pressed=true]) */
+#ambar-rp-design .rp-receipt-row{display:flex;align-items:stretch;gap:8px;min-width:0}
+#ambar-rp-design .rp-receipt-row>.rp-receipt{flex:1;min-width:0}
+#ambar-rp-design .rp-receipt-no{flex:none;padding:14px 16px;background:var(--rp-raised);border-radius:13px;min-height:56px;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--rp-text);font-weight:500;white-space:nowrap}
+#ambar-rp-design .rp-receipt-no[aria-pressed=true]{background:var(--rp-gold);color:#251c0c}
+#ambar-rp-design .rp-payment .rp-receipt-row{margin-top:12px}
+#ambar-rp-design .rp-payment .rp-receipt-row>.rp-receipt{margin-top:0;width:auto}
 #ambar-rp-design .rp-chips{display:flex;gap:7px;flex-wrap:wrap}
 #ambar-rp-design .rp-chip{background:var(--rp-raised);color:var(--rp-muted);border-radius:10px;padding:10px 12px;min-height:44px;font-size:12px;display:flex;align-items:center;gap:5px}
 #ambar-rp-design .rp-chip[aria-pressed=true]{background:var(--rp-gold);color:#251c0c}
@@ -27611,7 +27620,9 @@ async function fbEntryAdd(book, day){
                               ...(depUse > 0 ? {dep_use: depUse} : {}),
                               ...(feeUsdt > 0 ? {fee_usdt: feeUsdt} : {}),
                               ...(pay === 'crypto' ? {pay} : {}),
-                              ...(book === 'rp' && FB.shot && FB.shot.photo ? {photo: FB.shot.photo, thumb: FB.shot.thumb} : {})}});
+                              ...(book === 'rp' && FB.shot && FB.shot.photo ? {photo: FB.shot.photo, thumb: FB.shot.thumb}
+                                  // «Чека нет» — нажата на форме этой статьи (FB.noRcp держит её id) и снимка нет
+                                  : book === 'rp' && FB.noRcp && FB.noRcp === FB.lpage && FB.lpage === FB.line ? {no_receipt: true} : {})}});
     // «Доп. РП+» со страницы «РП+»: форма не сворачивается молча — на её месте итог записи
     // (apRpDoneHtml): что записано, раскладка крипты и «Отменить запись» по id из ответа.
     const done = book === 'in' && FB.rpPage === 'in' && res && res.id
@@ -27626,6 +27637,7 @@ async function fbEntryAdd(book, day){
       ? {id: res.id, line: lnCur.id, name: lnCur.name, day, amount, comment, who, route_from, route_to, pay, depUse,
          dep: !!FB.dep, depT: fbDepT(lnCur), depFrom: fbDepFrom(lnCur), other: fbIsOther(lnCur),
          car: FB.lcar && FB.lcar.line === lnCur.id ? FB.lcar.t : '', shot: FB.shot || null, useOn: !!FB.depUse,
+         noRcp: !FB.shot && !!FB.noRcp && FB.noRcp === lnCur.id,
          keep: fbLineKeep(), back: FB.lback} : null;
     if(lnDone){ FB.lkeep = null; FB.lseen = false; }
     if(done){
@@ -27635,7 +27647,7 @@ async function fbEntryAdd(book, day){
       const a = document.activeElement; if(a && a !== document.body && a.blur) try{ a.blur(); }catch(e){}
     }
     ['fbAmt-' + book, 'fbCmt-' + book, 'fbWho-np', 'fbFrom-rp', 'fbTo-rp', 'fbFee-' + book].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
-    if(book === 'rp'){ FB.shot = null; fbShotMark(); FB.line = ''; FB.lineSet = false; FB.dep = false; FB.depUse = false; }
+    if(book === 'rp'){ FB.shot = null; FB.noRcp = ''; fbShotMark(); FB.line = ''; FB.lineSet = false; FB.dep = false; FB.depUse = false; }
     if(book === 'in'){ FB.inSrc = ''; const sb = document.getElementById('fbSrc-in'); if(sb){ sb.classList.remove('on'); if(sb.type === 'checkbox') sb.checked = false; } fbCrHint(); }
     const f = document.getElementById('fbAdd-' + book); if(f && !f.classList.contains('fb-open')) f.hidden = true;
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
@@ -27649,7 +27661,7 @@ async function fbEntryAdd(book, day){
               ok: () => (x.back || fbRpOutPage)(),
               back: () => {
                 if(FB.lpage !== x.line) return;
-                FB.lkeep = x.keep; FB.lseen = true; FB.shot = x.shot; FB.dep = x.dep; FB.depUse = x.useOn; FB.depRet = null;
+                FB.lkeep = x.keep; FB.lseen = true; FB.shot = x.shot; FB.noRcp = x.noRcp ? x.line : ''; FB.dep = x.dep; FB.depUse = x.useOn; FB.depRet = null;
                 FB.line = x.line; FB.lineSet = true;
                 ACC_BACK = FB.lback = x.back || fbRpOutPage;
                 fbLinePayPaint(true);
@@ -29265,7 +29277,8 @@ function fbHistOpen(line, from){
   const b = fbBook(FB.month); if(!b) return;
   // уходим со страницы статьи — набранное в её форме (с чеком и фишками) вернётся вместе со стрелкой назад
   const lk = FB.lpage && FB.lpage === line && !fdOn('line') && document.getElementById('fbAmt-rp')
-    ? {keep: fbLineKeep(), shot: FB.shot, dep: FB.dep, depUse: FB.depUse, seen: FB.lseen, ret: FB.depRet} : null;
+    ? {keep: fbLineKeep(), shot: FB.shot, dep: FB.dep, depUse: FB.depUse, seen: FB.lseen, ret: FB.depRet,
+       noRcp: !!FB.noRcp && FB.noRcp === line} : null;
   FD.x = null;
   FB.shot = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.sec = null; FB.who = null; FB.movePage = false; FB.mvHist = false;
   FB.hist = {sel: line ? ['l:' + line] : [], open: false,
@@ -29371,7 +29384,11 @@ function fbHistHtml(b){
 }
 // Строка расхода: название (статья, или вид и кому), подпись через точку,
 // действия строкой под ней — «Открыть фото чека», «Депозит»/«Аванс» из суммы,
-// «Отменить» (fbEntryDel: вопрос называет расход, строка гаснет и уходит); сумма справа
+// «Отменить» (fbEntryDel: вопрос называет расход, строка гаснет и уходит); сумма справа.
+// С 11 дек 2026 у расхода без чека на месте «Открыть фото чека» стоит «Добавить чек»
+// (fbHistRcp: камера, снимок сразу уходит к записи), а расход, внесённый с «Чека нет», подписан «без чека».
+// Подпись короткая нарочно: кнопка не шире «Открыть фото чека», и строка с «Депозитом» и «Отменить»
+// встаёт в один ряд там же, где вставала строка с чеком.
 function fbHistRow(e){
   const t = e.kind_t ? (e.who ? `${e.kind_t} · ${escS(e.who)}` : e.kind_t) : (e.line_name ? escS(e.line_name) : escS(e.comment || 'Расход'));
   const sub = [!e.kind && e.who ? 'кому ' + escS(e.who) : '', e.car_t ? escS(e.car_t) : '',
@@ -29379,8 +29396,10 @@ function fbHistRow(e){
                e.route_from || e.route_to ? `${escS(e.route_from || '?')} → ${escS(e.route_to || '?')}` : '',
                e.line_name && e.comment ? escS(e.comment) : '', e.kind_t && e.comment ? escS(e.comment) : '',
                e.deposit ? 'депозит' : '', e.dep_use ? 'из депозита ' + fbFmt(e.dep_use) : '',
+               e.no_receipt && !e.photo ? 'без чека' : '',
                e.by ? 'записал ' + escS(e.by) : ''].filter(Boolean).join(' · ');
-  const acts = (e.photo ? `<button type="button" data-id="${escS(e.id)}" data-n="${escS(e.line_name || e.comment || 'Чек/документ')}" onclick="fbShotOpen(this.dataset.id, this.dataset.n)">Открыть фото чека</button>` : '')
+  const acts = (e.photo ? `<button type="button" data-id="${escS(e.id)}" data-n="${escS(e.line_name || e.comment || 'Чек/документ')}" onclick="fbShotOpen(this.dataset.id, this.dataset.n)">Открыть фото чека</button>`
+      : `<button type="button" data-id="${escS(e.id)}" onclick="fbHistRcp(this.dataset.id)"${FB.rcpBusy ? ' disabled' : ''}>${FB.rcpBusy === e.id ? 'Добавляю…' : 'Добавить чек'}</button>`)
     + fbDepBtnRp(e)
     + `<button type="button" data-id="${escS(e.id)}" onclick="fbEntryDel(this.dataset.id, this)" aria-label="Отменить расход"${FB.delBusy === e.id ? ' disabled' : ''}>Отменить</button>`;
   return `<div class="rp-history-row"><div class="rp-history-copy"><div class="rp-history-name">${t}</div>${sub ? `<div class="rp-history-meta">${sub}</div>` : ''}
@@ -32101,15 +32120,27 @@ const FB_PAY_RCP = ['car'];
 function fbPayRcpNeed(l){ return !!l && FB_PAY_RCP.includes(l.group); }
 
 // Строка чека под платежом (пакет .rp-receipt): нет снимка — «Добавить
-// чек/документ», как на форме статьи; есть — миниатюра и «Чек/документ добавлен»; нажатие — камера
+// чек/документ», как на форме статьи; есть — миниатюра и «Чек/документ добавлен»; нажатие — камера.
+// С 11 дек 2026 строка из двух кнопок, как на форме статьи: справа «Чека нет» (FB.rentNoRcp — по строке,
+// как и снимок): нажата — «Оплатил» запишет оплату с отметкой «чека нет».
 function fbRentRcp(l, s){
-  return `<button type="button" class="rp-receipt${s ? ' set' : ''}" data-l="${escS(l.id)}" onclick="fbRentShotPick(this.dataset.l)">${
-    s ? `<img src="${s.thumb}" alt="">` : luc('file-plus-2')}<span>${s ? 'Чек/документ добавлен' : 'Добавить чек/документ'}</span></button>`;
+  const no = !s && !!(FB.rentNoRcp || {})[l.id];
+  return `<div class="rp-receipt-row"><button type="button" class="rp-receipt${s ? ' set' : ''}" data-l="${escS(l.id)}" onclick="fbRentShotPick(this.dataset.l)">${
+    s ? `<img src="${s.thumb}" alt="">` : luc('file-plus-2')}<span>${s ? 'Чек/документ добавлен' : 'Добавить чек/документ'}</span></button><button type="button" class="rp-receipt-no" data-l="${escS(l.id)}" aria-pressed="${no ? 'true' : 'false'}" onclick="fbRentRcpNo(this.dataset.l)">Чека нет</button></div>`;
 }
 
 function fbRentShotPick(id){
-  FB.rentPick = id;
+  FB.rentPick = id; FB.rcpFor = null;
   document.getElementById('fbCam').click();
+}
+// «Чека нет» у строки рента: либо снимок, либо его нет — снятый до этого кадр строки убирается
+function fbRentRcpNo(id){
+  const no = {...(FB.rentNoRcp || {})}, shot = {...(FB.rentShot || {})};
+  if(no[id] && !shot[id]) delete no[id];
+  else{ no[id] = true; delete shot[id]; }
+  FB.rentNoRcp = no; FB.rentShot = shot;
+  fbPagePaint();
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
 // Оплата статьи в этом месяце — последняя запись расхода по ней
 function fbPaidOf(id){
@@ -32135,8 +32166,10 @@ async function fbPayOpen(id){
      !await askDialog('Вы уверены?', `До платежа осталось ${fbLeftT(left)}`, 'Оплатил', 'Вернуться назад')) return;
   const sum = fbPaySum(l);
   if(!(sum > 0)){ _toast('Сумма не заполнена'); return; }
-  // Чек у рента машин — по желанию (с 9 дек 2026): приложили к строке — уйдёт с оплатой
+  // Чек у рента машин — по желанию (с 9 дек 2026): приложили к строке — уйдёт с оплатой;
+  // нажали «Чека нет» (11 дек 2026) — с оплатой уйдёт отметка
   const снимок = (FB.rentShot || {})[id];
+  const безЧека = !снимок && !!(FB.rentNoRcp || {})[id];
   const day = fbRpDay(b);                         // день — с ленты дней страницы
   if(!await fbAskDay(day, 'Оплата аренды')) return;
   // Депозит лежит у этого контрагента — спрашиваем, сгорел ли он в оплату
@@ -32156,9 +32189,10 @@ async function fbPayOpen(id){
       {method: 'POST', body: {day, book: 'rp', amount: sum, comment: '', who: '', line: id, as: _meName(),
                               ...(pay === 'crypto' ? {pay} : {}),
                               ...(depUse > 0 ? {dep_use: depUse} : {}),
-                              ...(снимок ? {photo: снимок.photo, thumb: снимок.thumb} : {})}});
+                              ...(снимок ? {photo: снимок.photo, thumb: снимок.thumb} : безЧека ? {no_receipt: true} : {})}});
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
     if(снимок){ const r = {...(FB.rentShot || {})}; delete r[id]; FB.rentShot = r; }
+    if(безЧека){ const r = {...(FB.rentNoRcp || {})}; delete r[id]; FB.rentNoRcp = r; }
     if(res.book){ fbApply(res.book); fbPaint(); }
     fbPagePaint();
   }catch(e){ _toast(fbCrErr(e) || (((e && e.payload) || {}).error === 'no_photo' ? 'Нужен чек/документ' : 'Не удалось записать')); }
@@ -32201,9 +32235,10 @@ function fbLinePay(id, who, car, st){
   const sec = FB.sec;               // пришли со страницы группы — стрелка туда же, не в РП−
   FB.shot = null; FB.line = id; FB.lineSet = true; FB.lpage = id; FB.rentGrp = null; FB.salPage = false;
   FB.who = null; FB.sec = null; FB.rpPage = false; FB.hist = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
-  FB.depRet = null; FB.dep = false; FB.depUse = false;   // новая страница — чистая форма
+  FB.depRet = null; FB.dep = false; FB.depUse = false; FB.noRcp = '';   // новая страница — чистая форма
   FD.x = null; FB.lkeep = null; FB.lseen = false; FB.retSeen = false; FB.retBusy = false;
-  if(st){ FB.lkeep = st.keep || null; FB.shot = st.shot || null; FB.dep = !!st.dep; FB.depUse = !!st.depUse; FB.lseen = !!st.seen; FB.depRet = st.ret || null; }
+  if(st){ FB.lkeep = st.keep || null; FB.shot = st.shot || null; FB.dep = !!st.dep; FB.depUse = !!st.depUse; FB.lseen = !!st.seen; FB.depRet = st.ret || null;
+          FB.noRcp = st.noRcp && !FB.shot ? id : ''; }
   // билеты и визы — на человека: имя пришло со страницы «кому», его и пишем
   FB.lwho = fbNeedsWho(l) ? (who || '') : null;
   // бензин — на машину: она пришла со страницы машин; в запись уйдёт её id, на экране — подпись
@@ -32416,7 +32451,7 @@ function fbLineDoneRows(b, x){
           x.pay === 'crypto' ? ['Оплата', 'криптой'] : null,
           x.depUse > 0 ? [from, fdAed(x.depUse)] : null,
           x.depUse > 0 && x.amount - x.depUse > 0.005 ? ['Из РП', fdAed(x.amount - x.depUse)] : null,
-          x.shot ? ['Чек/документ', 'добавлен'] : null,
+          x.shot ? ['Чек/документ', 'добавлен'] : x.noRcp ? ['Чек/документ', 'нет'] : null,
           x.dep ? (l ? ['Лежит у контрагента', fdAed(fbLineBal(b, l))] : null)
                 : (l ? ['По статье за месяц', fdAed(l.fact)] : null)];
 }
@@ -32441,6 +32476,10 @@ function fbLineDock(b, l){
 // Форма по пакету: «Кому» (билеты, визы), маршрут «Откуда → Куда» (билеты),
 // сумма с «AED», комментарий («За что» у «Что-то ещё»), фишки депозита, чек.
 // Поля — те же id, что и раньше: их читает fbEntryAdd.
+// Строка чека — из двух кнопок (владелец, 11 дек 2026: «сделай так чтобы можно было указать что чека нет. просто
+// как бы раздели кнопку чек надвое справа меньше прм кнопку сделай в той же строке чека нет»): слева чек, справа
+// «Чека нет». Отметка (FB.noRcp — id статьи, на чьей форме её нажали) уходит с записью полем no_receipt; ничего
+// не нажали — расход вносится без чека и без отметки, чек к нему прикладывают потом из «Истории» (fbHistRcp).
 function fbLinePayHtml(b, l){
   const who = FB.lwho !== null && FB.lwho !== undefined;
   const k = FB.lkeep && FB.lkeep.l === l.id ? FB.lkeep : {};          // набранное до перерисовки
@@ -32458,7 +32497,7 @@ function fbLinePayHtml(b, l){
       <label class="rp-label">${fbIsOther(l) ? 'За что' : 'Комментарий'}<textarea class="rp-input" rows="2" autocomplete="off" maxlength="120" id="fbCmt-rp" enterkeyhint="done"${fbIsOther(l) ? ' data-need="1"' : ''}
         onfocus="FB.lseen=true;fbLineStep()" oninput="fbLineStep()" onkeydown="if(event.key==='Enter'){event.preventDefault();this.blur()}">${escS(k.cmt || '')}</textarea></label>
       ${fbDepChipHtml(b, l)}
-      <button type="button" class="rp-receipt${FB.shot ? ' set' : ''}" id="fbRcp" onclick="document.getElementById('fbCam').click()">${fbRcpInner()}</button></form>`
+      <div class="rp-receipt-row"><button type="button" class="rp-receipt${FB.shot ? ' set' : ''}" id="fbRcp" onclick="fbRcpPick()">${fbRcpInner()}</button><button type="button" class="rp-receipt-no" id="fbRcpNoBtn" aria-pressed="${FB.noRcp && FB.noRcp === l.id && !FB.shot ? 'true' : 'false'}" onclick="fbRcpNo()">Чека нет</button></div></form>`
     + fbLineDepsHtml(b, l, fbRpDay(b));
 }
 // Снимок чека: тот же путь, что у расходов водителей — кадр 1280px и
@@ -32478,13 +32517,21 @@ function fbShot(inp){
     t.width = Math.round(img.width * tk); t.height = Math.round(img.height * tk);
     t.getContext('2d').drawImage(img, 0, 0, t.width, t.height);
     const кадр = {photo: c.toDataURL('image/jpeg', 0.72), thumb: t.toDataURL('image/jpeg', 0.5)};
+    // Снимали для уже внесённого расхода (строка «Истории») — кадр сразу уходит к его записи.
+    if(FB.rcpFor){
+      const id = FB.rcpFor; FB.rcpFor = null;
+      fbRcpSend(id, кадр);
+      return;
+    }
     // Снимали для строки рента — кладём к ней, а не в общий FB.shot.
     if(FB.rentPick){
-      FB.rentShot = {...(FB.rentShot || {}), [FB.rentPick]: кадр};
+      const id = FB.rentPick;
+      FB.rentShot = {...(FB.rentShot || {}), [id]: кадр};
+      if((FB.rentNoRcp || {})[id]){ const r = {...FB.rentNoRcp}; delete r[id]; FB.rentNoRcp = r; }   // чек есть — «чека нет» снимается
       FB.rentPick = null;
       fbPagePaint();
     }else{
-      FB.shot = кадр;
+      FB.shot = кадр; FB.noRcp = '';                  // чек есть — «чека нет» снимается
       fbShotMark();
     }
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
@@ -32501,6 +32548,55 @@ function fbShotMark(){
   const st = document.getElementById('fbRcp'); if(!st) return;
   st.classList.toggle('set', !!FB.shot); st.classList.remove('need');
   st.innerHTML = fbRcpInner();
+  const no = document.getElementById('fbRcpNoBtn');
+  if(no) no.setAttribute('aria-pressed', FB.noRcp && FB.noRcp === FB.lpage && !FB.shot ? 'true' : 'false');
+}
+// Камера с формы статьи: снимок — этой форме, а не строке рента или записи «Истории», для которых
+// камеру открывали раньше и закрыли без снимка
+function fbRcpPick(){
+  FB.rcpFor = null; FB.rentPick = null;
+  document.getElementById('fbCam').click();
+}
+// «Чека нет» на форме статьи: нажали — отметка уйдёт с записью, ещё раз — снята. Либо чек, либо его
+// нет: снятый до этого снимок убирается, а новый снимок снимает отметку (fbShot).
+function fbRcpNo(){
+  const on = !(FB.noRcp && FB.noRcp === FB.lpage && !FB.shot);
+  FB.noRcp = on ? (FB.lpage || '') : '';
+  if(on) FB.shot = null;
+  fbShotMark();
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+// Чек к уже внесённому расходу (владелец, 11 дек 2026: «сделай возможность к любому расходу вернуться чтобы
+// чек прикрепить»): у строки «Истории» без чека — кнопка «Добавить чек». Она открывает ту же камеру
+// (и галерею), что форма; снимок сразу уходит к записи, на время отправки кнопка «Добавляю…» и заперта.
+// Ответ — новая книга: у строки вместо кнопки «Открыть фото чека», пометка «без чека» уходит.
+function fbHistRcp(id){
+  if(FB.rcpBusy || !id) return;
+  FB.rcpFor = id; FB.rentPick = null;
+  document.getElementById('fbCam').click();
+}
+async function fbRcpSend(id, кадр){
+  if(FB.rcpBusy) return;
+  FB.rcpBusy = id; fbPagePaint();
+  try{
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry/photo',
+      {method: 'POST', body: {id, photo: кадр.photo, thumb: кадр.thumb, as: _meName()}});
+    FB.rcpBusy = '';
+    delete _fbImg[id];
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    if(res.book){ fbApply(res.book); fbPaint(); }
+    fbPagePaint();
+    _toast('Чек добавлен');
+  }catch(e){
+    FB.rcpBusy = '';
+    const err = ((e && e.payload) || {}).error || '';
+    _toast(err === 'not_found' ? 'Записи уже нет' : err === 'has_photo' ? 'Чек уже добавлен'
+      : err === 'photo_big' ? 'Снимок слишком тяжёлый, снимите ещё раз'
+      : err === 'bad_photo' ? 'Снимок не открылся, снимите ещё раз' : 'Не удалось добавить чек');
+    // записи уже нет или чек приложили с другого телефона — подтянуть месяц, чтобы строка стала настоящей
+    if(err === 'not_found' || err === 'has_photo') try{ await fbLoad(FB.month, true); }catch(e2){}
+    fbPagePaint();
+  }
 }
 // Чек к записи: кнопка-таблетка под строкой — «Открыть фото чека».
 function fbRcpBtn(e){

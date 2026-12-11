@@ -7494,6 +7494,20 @@ async def fin_entry_unset(eid: str, fields: list) -> None:
     await d.fin_entries.update_one({"_id": eid}, {"$unset": {k: "" for k in fields}})
 
 
+async def fin_entry_photo_on(eid: str, by: str) -> bool:
+    """Чек приложили к уже внесённой записи книги. Отметка photo ставится одним
+    запросом и только пока её нет: два телефона разом одну запись не займут, и
+    чужой снимок молча не заменится. «Чека нет» при этом снимается. False —
+    записи нет или чек у неё уже есть."""
+    d = _db_or_none()
+    if d is None or not eid: return False
+    r = await d.fin_entries.update_one(
+        {"_id": eid, "photo": {"$ne": True}},
+        {"$set": {"photo": True, "photo_by": by, "photo_at": datetime.now(timezone.utc)},
+         "$unset": {"no_receipt": ""}})
+    return r.matched_count > 0
+
+
 async def fin_month_get(month: str) -> dict:
     d = _db_or_none()
     if d is None: return {}

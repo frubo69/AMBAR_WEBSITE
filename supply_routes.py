@@ -1582,10 +1582,21 @@ def _found(task: dict, pid: str) -> float:
         return 0.0
 
 
+def _refunded(task: dict, pid: str) -> float:
+    """Сколько единиц недовоза закрытого района по позиции закрыто без
+    бутылки: магазин вернул деньги (tasks.<район>.refund, см. short_refund)."""
+    try:
+        return max(0.0, float(((task or {}).get("refund") or {}).get(pid) or 0))
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def _miss(task: dict, pid: str) -> float:
     """Чего по позиции района не будет — в единицах: недовоз, подтверждённый
     старшим, плюс «нет в наличии» на другой базе. Бутылку недовоза нашли и
-    внесли — её уже не «не будет»: найденное из недовоза вычитается."""
+    внесли — её уже не «не будет»: найденное из недовоза вычитается.
+    Возврат денег магазином (_refunded) сюда не входит: бутылка от него не
+    приедет, её по-прежнему «не будет»."""
     try:
         miss = float(((task or {}).get("miss") or {}).get(pid) or 0)
     except (TypeError, ValueError):
@@ -1622,6 +1633,15 @@ def _need_eff(it: dict, oid: str, task: dict) -> float:
 # ложится приходом этой поставки с пометкой short_found, по позиции растёт
 # tasks.<район>.found, недовоз — на столько же меньше.
 #
+# Недовоз закрывается и без бутылки — когда магазин вернул деньги (вопрос
+# владельцу, 11 дек 2026: «Добавить закрытие недовоза без бутылки — когда
+# магазин вернул деньги?» — «Да, добавить»): остаток позиции ложится в
+# tasks.<район>.refund, бутылку больше не ждём, строка чек-листа гаснет
+# (short_refund); отменить — short_refund_undo, недовоз снова открыт. Денег
+# это не двигает: записей в финансы нет. На складе бутылки нет по-прежнему,
+# поэтому «Докупить на доп. складах» (_shortfall) возврат не вычитает, а
+# заявка по норме заказывает её заново.
+#
 # Только заявки Барракуде (основная и свободная): на другой базе платят у
 # прилавка за то, что забрали, а её недобор уходит следующей доп. заявкой.
 # Решён ли отчёт о недовозе (подтверждён, отклонён, ждёт) — не важно: бутылки
@@ -1640,8 +1660,10 @@ def _owed_supply(sup: dict) -> bool:
 
 def _owed_lines(sup: dict, oid: str, task: dict) -> list:
     """Недовоз закрытого района по позициям: [{id, name, unit, need — сколько
-    не довезли, got — сколько из них нашли и внесли, left — ещё не внесено}].
-    Район не закрыт, отменён или заявка не Барракуде — пусто."""
+    бутылок ещё ждём всего (не довезли минус то, за что магазин вернул
+    деньги), got — сколько из них нашли и внесли, left — ещё не внесено,
+    refund — за сколько магазин вернул деньги}]. Район не закрыт, отменён
+    или заявка не Барракуде — пусто."""
     task = task or {}
     if not task.get("done_at") or task.get("cancelled_at") or not _owed_supply(sup):
         return []
@@ -1655,8 +1677,11 @@ def _owed_lines(sup: dict, oid: str, task: dict) -> list:
         if not pid or gap <= 0:
             continue
         got = min(gap, _found(task, pid))
+        refund = min(max(0.0, gap - got), _refunded(task, pid))
+        need = gap - refund
         out.append({"id": pid, "name": g.get("name") or "", "unit": _uof(pid),
-                    "need": _qn(gap), "got": _qn(got), "left": _left_units(gap, got)})
+                    "need": _qn(need), "got": _qn(got), "left": _left_units(need, got),
+                    "refund": _qn(refund)})
     return out
 
 
@@ -1874,6 +1899,12 @@ def _task_view(sid: str, sup: dict, oid: str, task: dict, me: str = "") -> dict:
         # и сколько уже нашли и внесли (short_open_tasks).
         "short_left": _qn(sum(l["left"] for l in _owed_lines(sup, oid, task))),
         "short_found": _qn(sum(l["got"] for l in _owed_lines(sup, oid, task))),
+        # За сколько из недовоза магазин вернул деньги — всего и по позициям
+        # (short_refund): карточка района показывает и даёт отменить.
+        "short_refund": _qn(sum(l["refund"] for l in _owed_lines(sup, oid, task))),
+        "short_refunds": sorted(({"id": l["id"], "name": l["name"], "qty": l["refund"]}
+                                 for l in _owed_lines(sup, oid, task) if l["refund"] > 0),
+                                key=lambda l: l["name"]),
         # Отчёт о недовозе: ждёт решения старшего, подтверждён или отклонён.
         "short": _short_view(task.get("short")),
         # Просьба завершить без сканирования остатка и её судьба (владелец,
@@ -2127,8 +2158,11 @@ async def task_scan(sid: str, oid: str, pid: str, code: str, me: str,
         await db.supply_task_start(sid, oid, now)
     if найдена:
         # Тем же запросом — счёт найденного по позиции: не больше недовоза.
+        # Не больше недовоза за вычетом возвращённого деньгами — и возврат
+        # за это время не вырос.
         upd = await db.supply_take(sid, oid, pid, need - qty, now, qty,
-                                   found_room=float(owed["need"]) - qty)
+                                   found_room=float(owed["need"]) - qty,
+                                   refund_is=_refunded(task, pid))
     else:
         upd = await db.supply_take(sid, oid, pid, need - qty, now, qty)
     if not upd:
@@ -3015,6 +3049,70 @@ async def short_line(oid: str, pid: str) -> tuple | None:
         if x["district"] == oid and any(l["id"] == pid and l["left"] > 0 for l in x["lines"]):
             return (x["supply_id"], oid)
     return None
+
+
+async def short_refund(sid: str, oid: str, pid: str, who: str) -> dict:
+    """Недовоз позиции закрытого района закрыт без бутылки: магазин вернул
+    деньги (вопрос владельцу, 11 дек 2026: «Добавить закрытие недовоза без
+    бутылки — когда магазин вернул деньги?» — «Да, добавить»).
+
+    Закрывается весь остаток позиции, который ещё не внесён: бутылку больше
+    не ждём, строка чек-листа «Недовоз по заявке» гаснет. Найденную до этого
+    бутылку возврат не трогает. Решение старшего, из STAR; кто-то вносит
+    найденную прямо сейчас — отказ с его именем, чтобы не закрыть то, что он
+    сканирует."""
+    sup = await db.supply_get(sid)
+    if not sup:
+        return {"ok": False, "verdict": "no_supply"}
+    task = (sup.get("tasks") or {}).get(oid) or {}
+    line = _owed_line(sup, oid, task, pid)
+    if not line or float(line["left"]) <= 0:
+        return {"ok": False, "verdict": "empty"}
+    hv = _hold_view(task, who)
+    if hv["live"]:
+        return {"ok": False, "verdict": "busy", "by": hv["who"], "kind": hv["kind"]}
+    qty = float(line["left"])
+    now = datetime.now(timezone.utc)
+    # Тем же запросом — «за это время не внесли найденную и не закрыли
+    # возвратом ещё раз»: иначе закрытое и внесённое вместе перелезли бы
+    # через недовоз.
+    if not await db.supply_short_refund(sid, oid, pid, qty, _found(task, pid),
+                                        _refunded(task, pid)):
+        return {"ok": False, "verdict": "moved"}
+    log.info(f"[supply] {sid}/{oid}: недовоз закрыт возвратом денег · {line['name']} · "
+             f"{_qn(qty)} · {who}")
+    await supply_log.add("short_refund", sid, who=who, district=oid, at=now,
+                         note=f"{line['name']} · {supply_log.qstr(qty)}")
+    sup = await db.supply_get(sid) or {}
+    task = (sup.get("tasks") or {}).get(oid) or {}
+    left = _qn(sum(float(l["left"]) for l in _owed_lines(sup, oid, task)))
+    return {"ok": True, "product_id": pid, "name": line["name"], "qty": _qn(qty),
+            "left": left, "cleared": left <= 0,
+            "task": _task_view(sid, sup, oid, task, who)}
+
+
+async def short_refund_undo(sid: str, oid: str, pid: str, who: str) -> dict:
+    """Возврат денег по позиции отменён: недовоз снова открыт на столько же,
+    строка чек-листа возвращается."""
+    sup = await db.supply_get(sid)
+    if not sup:
+        return {"ok": False, "verdict": "no_supply"}
+    task = (sup.get("tasks") or {}).get(oid) or {}
+    line = _owed_line(sup, oid, task, pid)
+    if not line or float(line["refund"]) <= 0:
+        return {"ok": False, "verdict": "empty"}
+    now = datetime.now(timezone.utc)
+    if not await db.supply_short_refund_undo(sid, oid, pid, _refunded(task, pid)):
+        return {"ok": False, "verdict": "moved"}
+    log.info(f"[supply] {sid}/{oid}: возврат денег отменён · {line['name']} · "
+             f"{line['refund']} · {who}")
+    await supply_log.add("short_refund_undo", sid, who=who, district=oid, at=now,
+                         note=f"{line['name']} · {supply_log.qstr(line['refund'])}")
+    sup = await db.supply_get(sid) or {}
+    task = (sup.get("tasks") or {}).get(oid) or {}
+    return {"ok": True, "product_id": pid, "name": line["name"], "qty": line["refund"],
+            "left": _qn(sum(float(l["left"]) for l in _owed_lines(sup, oid, task))),
+            "task": _task_view(sid, sup, oid, task, who)}
 
 
 async def open_tasks_all() -> list:
@@ -4856,6 +4954,25 @@ async def handle_own_short_open(request):
 
 
 @require_owner
+async def handle_own_short_refund(request):
+    """POST {district, product_id, undo?, as} — недовоз позиции закрытого
+    района закрыт без бутылки: магазин вернул деньги; undo — отмена
+    (вопрос владельцу и его «Да, добавить», 11 дек 2026)."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    oid = str(body.get("district") or "").strip()
+    if oid not in OFFICE_IDS:
+        return web.json_response({"error": "bad_district"}, status=400, headers=CORS_HEADERS)
+    fn = short_refund_undo if body.get("undo") else short_refund
+    res = await fn(request.match_info.get("sid") or "", oid,
+                   str(body.get("product_id") or "").strip(), _owner_name(request, body))
+    return web.json_response(res, headers=CORS_HEADERS,
+                             dumps=lambda o: __import__("json").dumps(o, default=str))
+
+
+@require_owner
 async def handle_own_intake(request):
     """Незавершённый приём по районам — для «Внести / удалить товар»."""
     me = str(request.query.get("as") or "").strip()[:60] or "старший"
@@ -5195,6 +5312,7 @@ def setup(app):
         ("/api/owner/supply/{sid}/task/short",      handle_own_short,    "POST"),
         ("/api/owner/supply/{sid}/task/finreq",     handle_own_finreq,   "POST"),
         ("/api/owner/supply/{sid}/task/unscanned-short", handle_own_unscanned_short, "POST"),
+        ("/api/owner/supply/{sid}/task/short-refund", handle_own_short_refund, "POST"),
         ("/api/owner/supply/{sid}/task/hold",       handle_own_hold,     "POST"),
         ("/api/owner/supply/{sid}/task/line",       handle_own_line,     "POST"),
         ("/api/owner/supply/{sid}/task/lines",      handle_own_lines,    "POST"),

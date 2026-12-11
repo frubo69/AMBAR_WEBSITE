@@ -3451,7 +3451,7 @@ async def supply_task_release(sid: str, district: str, driver: str = None,
 
 
 async def supply_take(sid: str, district: str, product_id: str, room, now, qty=1,
-                      found_room=None):
+                      found_room=None, refund_is=None):
     """Принять один код по строке задачи: бутылку (1) или полкоробки пива (0.5).
     None — строка уже добрана. room = план − qty: принимаем, пока принятое не
     больше room, чтобы коробка не перелезла через план.
@@ -3460,7 +3460,9 @@ async def supply_take(sid: str, district: str, product_id: str, room, now, qty=1
     (владелец, 11 дек 2026): она же идёт в счёт найденного по позиции
     (tasks.<район>.found), и принимаем, пока найденное не больше found_room =
     недовоз − qty, — тем же запросом, чтобы две руки не внесли одну и ту же
-    недостающую бутылку дважды.
+    недостающую бутылку дважды. refund_is — за сколько единиц позиции магазин
+    вернул деньги (tasks.<район>.refund) по тому, что видел зовущий: вырос
+    возврат за это время — скан не проходит, недовоза под бутылку уже нет.
 
     Условие «принято меньше подтверждённого» стоит в самом запросе, а не в
     коде над ним: между «посмотрел» и «прибавил» помещается ещё один скан, и
@@ -3481,7 +3483,11 @@ async def supply_take(sid: str, district: str, product_id: str, room, now, qty=1
            f"tasks.{district}.rev": 1}
     if found_room is not None:
         k = f"tasks.{district}.found.{product_id}"
-        flt["$or"] = [{k: {"$exists": False}}, {k: {"$lte": found_room}}]
+        усл = [{"$or": [{k: {"$exists": False}}, {k: {"$lte": found_room}}]}]
+        if refund_is is not None:
+            kr = f"tasks.{district}.refund.{product_id}"
+            усл.append({"$or": [{kr: {"$exists": False}}, {kr: {"$lte": refund_is}}]})
+        flt["$and"] = усл
         inc[k] = qty
     return await db.supplies.find_one_and_update(
         flt, {"$inc": inc, "$set": {f"tasks.{district}.last_at": now}},
@@ -3802,6 +3808,39 @@ async def supplies_unscanned(limit: int = 20) -> list:
     if db is None: return []
     cur = db.supplies.find({"unscanned_open.0": {"$exists": True}}).sort("at", -1).limit(limit)
     return await cur.to_list(length=limit)
+
+
+async def supply_short_refund(sid: str, district: str, product_id: str, qty,
+                              found_was, refund_was) -> bool:
+    """Недовоз позиции закрытого района закрыт без бутылки: магазин вернул
+    деньги (владелец, 11 дек 2026) — qty единиц ложатся в
+    tasks.<район>.refund. found_was и refund_was — сколько найдено и сколько
+    уже закрыто возвратом по тому, что видел зовущий: условие «не выросло»
+    стоит в самом запросе, чтобы найденная бутылка и возврат вместе не
+    перелезли через недовоз."""
+    db = _db_or_none()
+    if db is None: return False
+    t = f"tasks.{district}"
+    kf, kr = f"{t}.found.{product_id}", f"{t}.refund.{product_id}"
+    r = await db.supplies.update_one(
+        {"_id": sid, f"{t}.done_at": {"$ne": None},
+         "$and": [{"$or": [{kf: {"$exists": False}}, {kf: {"$lte": found_was}}]},
+                  {"$or": [{kr: {"$exists": False}}, {kr: {"$lte": refund_was}}]}]},
+        {"$inc": {kr: qty, f"{t}.rev": 1}})
+    return r.modified_count > 0
+
+
+async def supply_short_refund_undo(sid: str, district: str, product_id: str, qty) -> bool:
+    """Возврат денег по позиции отменён: qty единиц снимаются из
+    tasks.<район>.refund — недовоз снова открыт."""
+    db = _db_or_none()
+    if db is None: return False
+    t = f"tasks.{district}"
+    kr = f"{t}.refund.{product_id}"
+    r = await db.supplies.update_one(
+        {"_id": sid, kr: {"$gte": qty}},
+        {"$inc": {kr: -qty, f"{t}.rev": 1}})
+    return r.modified_count > 0
 
 
 async def supplies_short_closed(day_from: str, districts: list, limit: int = 300) -> list:

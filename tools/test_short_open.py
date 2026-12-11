@@ -83,7 +83,7 @@ def eq(имя, дали, ждём):
         FAIL.append(имя)
 
 
-async def _take(sid, district, product_id, room, now, qty=1, found_room=None):
+async def _take(sid, district, product_id, room, now, qty=1, found_room=None, refund_is=None):
     s = await db.supply_get(sid)
     if not s or s.get("status") not in ("open", "done"):
         return None
@@ -96,6 +96,10 @@ async def _take(sid, district, product_id, room, now, qty=1, found_room=None):
         было = float((((s.get("tasks") or {}).get(district) or {}).get("found") or {}).get(product_id) or 0)
         if было > found_room:
             return None
+        if refund_is is not None:
+            вернули = float((((s.get("tasks") or {}).get(district) or {}).get("refund") or {}).get(product_id) or 0)
+            if вернули > refund_is:
+                return None
         inc[f"tasks.{district}.found.{product_id}"] = qty
     await db._db.supplies.update_one({"_id": sid}, {"$inc": inc, "$set": {f"tasks.{district}.last_at": now}})
     return await db.supply_get(sid)
@@ -216,6 +220,14 @@ async def own_undo(sid, o, c):
 
 async def own_hold(sid, o, on=True):
     return await call(sr.handle_own_hold, {"district": o, "on": on, "as": "Старший"}, match={"sid": sid})
+
+
+async def refund(sid, o, pid, undo=False):
+    """«Возврат денег» со страницы недовоза (и его отмена из карточки района) — настоящей ручкой."""
+    body = {"district": o, "product_id": pid, "as": "Старший"}
+    if undo:
+        body["undo"] = True
+    return await call(sr.handle_own_short_refund, body, match={"sid": sid})
 
 
 async def kinds(sid):
@@ -493,6 +505,123 @@ async def server():
     eq("второй код закрывает недовоз", (r.get("ok"), r.get("got"), r.get("left"), r.get("finished"), await owed()), (True, 1, 0, True, {}))
     eq("склад: коробка пришла с приёмки, коробка — найденная", (await stock("tecom"))["p31"], float(COUNT["tecom"]["p31"] + 2))
 
+    print("\nK. Магазин вернул деньги: недовоз закрыт без бутылки")
+    await wipe()
+    sid = await add_supply("S30", {"silicon": {"p1": 3, "p75": 2, "p2": 2}, "bbay": {"p1": 2}})
+    await scan_n(sid, "silicon", "p1", 3); await scan_n(sid, "silicon", "p2", 1)
+    await short_close(sid, "silicon", {"p75": 2, "p2": 1})
+    await unhold(sid, "silicon")
+    код = sr.OFFICE_CODES["silicon"]
+    eq("недовоз района: Hennessy 2 и Stolichnaya 1", await owed(), {("S30", "silicon"): {"p75": (2, 0, 2), "p2": (1, 0, 1)}})
+    склад = await stock("silicon")
+    r = await refund(sid, "silicon", "p75")
+    eq("возврат денег по Hennessy: закрыт весь остаток позиции, у района ещё Stolichnaya",
+       (r.get("ok"), r.get("name"), r.get("qty"), r.get("left"), r.get("cleared")), (True, "Hennessy VSOP 1 ltr", 2, 1, False))
+    eq("в списке осталась Stolichnaya", await owed(), {("S30", "silicon"): {"p2": (1, 0, 1)}})
+    rows, _ = await chk()
+    eq("строка чек-листа — только то, что ещё ждём", [(x["s"], x["n"]) for x in rows],
+       [(f"{код} · Stolichnaya 1 ltr ×1 · заявка от 10 декабря", 1)])
+    t = await task(sid, "silicon")
+    eq("вид района: не хватает 1, возврат 2 по Hennessy",
+       (t["short_left"], t["short_found"], t["short_refund"], t["short_refunds"]),
+       (1, 0, 2, [{"id": "p75", "name": "Hennessy VSOP 1 ltr", "qty": 2}]))
+    eq("ответ ручки несёт тот же вид района", (r["task"]["short_refund"], r["task"]["short_left"]), (2, 1))
+    eq("склад от возврата не меняется", await stock("silicon"), склад)
+    ev = (await supply_log.timeline(sid))["events"][-1]
+    eq("хронология: «Магазин вернул деньги» с позицией и количеством", (ev["title"], ev.get("note")), ("Магазин вернул деньги", "Hennessy VSOP 1 ltr · 2"))
+    eq("«Докупить на доп. складах» возврат не вычитает — бутылки на полке нет",
+       sorted((x["id"], x["gap"]) for x in sr._shortfall(await db.supply_get(sid))["rows"]), [("p2", 1), ("p75", 2)])
+    r = await own_scan(sid, "silicon", "p75", "K1")
+    eq("бутылку по закрытой возвратом позиции камера недовоза не берёт", (r.get("ok"), r.get("verdict")), (False, "full"))
+    r = await new_item("silicon", "p75", "K2")
+    eq("«Внести новый товар» по ней — обычный новый товар, мимо заявки", (r.get("new"), r.get("intake"), (await db.qr_get("K2")).get("src")), (True, None, "new"))
+    await undo("K2")
+    eq("второй раз по той же позиции закрывать нечего", ((await refund(sid, "silicon", "p75")).get("verdict")), "empty")
+    eq("позиция без недовоза — отказ", ((await refund(sid, "silicon", "p1")).get("verdict")), "empty")
+    eq("открытый район — отказ", ((await refund(sid, "bbay", "p1")).get("verdict")), "empty")
+    eq("нет такой заявки — отказ", ((await refund("S-нет", "silicon", "p2")).get("verdict")), "no_supply")
+    await db._db.supplies.update_one({"_id": sid}, {"$set": {"tasks.silicon.hold": {
+        "who": "Другой", "kind": "senior", "tg": 2, "at": datetime.now(timezone.utc),
+        "until": datetime.now(timezone.utc) + timedelta(seconds=30)}}})
+    r = await refund(sid, "silicon", "p2")
+    eq("кто-то вносит найденную сейчас — отказ с именем", (r.get("ok"), r.get("verdict"), r.get("by")), (False, "busy", "Другой"))
+    await unhold(sid, "silicon")
+    r = await refund(sid, "silicon", "p2")
+    eq("последняя позиция — недовоз района закрыт", (r.get("ok"), r.get("qty"), r.get("left"), r.get("cleared")), (True, 1, 0, True))
+    eq("недовоза в списке нет, строка чек-листа ушла", (await owed(), (await chk())[0]), ({}, []))
+    t = await task(sid, "silicon")
+    eq("вид района: возврат 3 — по двум позициям", (t["short_left"], t["short_refund"], sorted((x["id"], x["qty"]) for x in t["short_refunds"])),
+       (0, 3, [("p2", 1), ("p75", 2)]))
+    r = await refund(sid, "silicon", "p75", undo=True)
+    eq("отмена возврата по Hennessy: недовоз снова открыт на 2",
+       (r.get("ok"), r.get("qty"), r.get("left"), await owed()), (True, 2, 2, {("S30", "silicon"): {"p75": (2, 0, 2)}}))
+    rows, _ = await chk()
+    eq("строка чек-листа вернулась", [x["s"] for x in rows], [f"{код} · Hennessy VSOP 1 ltr ×2 · заявка от 10 декабря"])
+    ev = (await supply_log.timeline(sid))["events"][-1]
+    eq("хронология: «Возврат денег отменён»", (ev["title"], ev.get("note")), ("Возврат денег отменён", "Hennessy VSOP 1 ltr · 2"))
+    eq("отменять второй раз нечего", ((await refund(sid, "silicon", "p75", undo=True)).get("verdict")), "empty")
+    r = await own_scan(sid, "silicon", "p75", "K3")
+    eq("одну из двух нашли", (r.get("ok"), r.get("got"), r.get("left")), (True, 1, 1))
+    await unhold(sid, "silicon")
+    r = await refund(sid, "silicon", "p75")
+    eq("за вторую магазин вернул деньги: возврат 1, недовоз района закрыт", (r.get("ok"), r.get("qty"), r.get("cleared")), (True, 1, True))
+    t = await task(sid, "silicon")
+    eq("вид района: внесено 1, возврат 2 (Hennessy 1, Stolichnaya 1)",
+       (t["short_left"], t["short_found"], t["short_refund"], sorted((x["id"], x["qty"]) for x in t["short_refunds"])),
+       (0, 1, 2, [("p2", 1), ("p75", 1)]))
+    r = await own_undo(sid, "silicon", "K3")
+    eq("найденную убрали — ждём одну, возврат за вторую на месте", (r.get("ok"), await owed()), (True, {("S30", "silicon"): {"p75": (1, 0, 1)}}))
+    x = (await sr.short_open_tasks())[0]
+    eq("строка страницы несёт возврат: ждём 1, внесено 0, возврат 1", [(l["id"], l["need"], l["got"], l["left"], l["refund"]) for l in x["lines"]], [("p75", 1, 0, 1, 1)])
+    r = await own_scan(sid, "silicon", "p75", "K4")
+    eq("её вносят снова — недовоз закрыт", (r.get("ok"), r.get("need"), r.get("got"), r.get("left"), r.get("finished")), (True, 1, 1, 0, True))
+    r = await own_scan(sid, "silicon", "p75", "K5")
+    eq("вторую камера не берёт: за неё вернули деньги", (r.get("ok"), r.get("verdict")), (False, "full"))
+    eq("склад: одна найденная Hennessy", await stock("silicon"), {**склад, "p75": склад["p75"] + 1})
+    await wipe()
+    sid = await add_supply("S31", {"tecom": {"p31": 2}})
+    await scan_n(sid, "tecom", "p31", 2)
+    await short_close(sid, "tecom", {"p31": 1})
+    await own_scan(sid, "tecom", "p31", "KB1")
+    await unhold(sid, "tecom")
+    r = await refund(sid, "tecom", "p31")
+    eq("пиво: полкоробки внесли, за полкоробки вернули деньги", (r.get("ok"), r.get("qty"), r.get("cleared")), (True, 0.5, True))
+    ev = (await supply_log.timeline(sid))["events"][-1]
+    eq("в хронологии полкоробки — «0,5»", ev.get("note"), "Heineken 0.33 can · 0,5")
+    await wipe()
+    sid = await add_supply("S32", {"silicon": {"p1": 3, "p75": 2}})
+    await scan_n(sid, "silicon", "p1", 3)
+    await short_close(sid, "silicon", {"p75": 2})
+    await own_scan(sid, "silicon", "p75", "KR1")
+    await unhold(sid, "silicon")
+    eq("две руки: пока смотрели на «внесено 0», найденную внесли — возврат по старому числу не проходит",
+       await db.supply_short_refund(sid, "silicon", "p75", 2, 0, 0), False)
+    r = await refund(sid, "silicon", "p75")
+    eq("по свежему числу — проходит на одну", (r.get("ok"), r.get("qty"), r.get("cleared")), (True, 1, True))
+    upd = await db.supply_take(sid, "silicon", "p75", 2 - 1, datetime.now(timezone.utc), 1, found_room=2 - 1, refund_is=0)
+    eq("две руки: пока смотрели на «возврат 0», деньги вернули — скан по старому числу не проходит", upd, None)
+    eq("и ни найденного, ни принятого не прибавилось",
+       ((await db.supply_get(sid))["tasks"]["silicon"].get("found"), (await db.supply_get(sid))["items"][1]["got"]["silicon"]), ({"p75": 1}, 1))
+    await wipe()
+    sid = await add_supply("S33", {"silicon": {"p1": 1, "p75": 2}, "bbay": {"p59": 2}, "tecom": {"p1": 1, "p2": 1}})
+    await scan_n(sid, "silicon", "p1", 1)
+    await short_close(sid, "silicon", {"p75": 2}, решение=None)
+    await sr.task_finish(sid, "silicon", DRV["silicon"], "", False)
+    await unhold(sid, "silicon")
+    r = await refund(sid, "silicon", "p75")
+    eq("отчёт о недовозе ждёт решения — возврат проходит", (r.get("ok"), r.get("qty"), r.get("cleared")), (True, 2, True))
+    await sr.short_decide(sid, "silicon", False, "Старший")
+    eq("отчёт потом отклонили — недовоз остаётся закрытым", (await owed()).get(("S33", "silicon")), None)
+    await sr.short_decide(sid, "silicon", True, "Старший")
+    t = await task(sid, "silicon")
+    eq("отчёт потом подтвердили — возврат на месте, ждать нечего", ((await owed()).get(("S33", "silicon")), t["short_refund"], t["short_left"]), (None, 2, 0))
+    await sr.task_finish(sid, "bbay", "Старший", "", True, True)
+    await unhold(sid, "bbay")
+    r = await refund(sid, "bbay", "p59")
+    eq("район закрыл старший без отчёта — возврат проходит", (r.get("ok"), r.get("qty"), r.get("cleared")), (True, 2, True))
+    eq("у открытого района той же заявки закрывать нечего", ((await refund(sid, "tecom", "p2")).get("verdict")), "empty")
+    eq("строк недовоза в чек-листе нет", (await chk())[0], [])
+
 
 УЗЕЛ = r"""
 const fs = require('fs');
@@ -519,11 +648,14 @@ const код = [
   надо(/\nfunction rcvSync\(r, pid\)\{[\s\S]*?\n\}\n/, 'rcvSync'),
   надо(/\nasync function rcvResync\(\)\{[\s\S]*?\n\}\n/, 'rcvResync'),
   надо(/\nfunction xsShort\(d, t\)\{[\s\S]*?\n\}\n/, 'xsShort'),
+  надо(/\nasync function sopRefund\(\)\{[\s\S]*?\n\}\n/, 'sopRefund'),
+  надо(/\nfunction xsRefund\(d, t\)\{[\s\S]*?\n\}\n/, 'xsRefund'),
+  надо(/\nasync function xsRefundUndo\(sid, district\)\{[\s\S]*?\n\}\n/, 'xsRefundUndo'),
 ].join('\n');
 if(нет.length){ console.log(JSON.stringify({error: 'на странице нет: ' + нет.join(', ')})); process.exit(0); }
 
 const el = {}; const узел = id => el[id] || (el[id] = {innerHTML: '', textContent: ''});
-const лог = {open: [], toast: [], back: 0, line: [], push: [], fetch: [], head: []};
+const лог = {open: [], toast: [], back: 0, line: [], push: [], fetch: [], head: [], ask: [], pick: [], post: [], sup: []};
 const ENV = {
   document: {getElementById: узел, hidden: false},
   _setText: (id, t) => { узел(id).textContent = t; },
@@ -538,13 +670,22 @@ const ENV = {
   rcvFeed: () => {}, qrFlash: () => {}, scanRoll: () => {},
   SCANQ: {push: j => лог.push.push(j)},
   ownerApi: {ownerFetch: async (path, opt) => { лог.fetch.push(path); if(D.fail) throw new Error('сеть');
+                                                 if(path.endsWith('/task/short-refund')){
+                                                   лог.post.push({path, body: opt.body});
+                                                   return JSON.parse(JSON.stringify(D.answer || {ok: true})); }
                                                  return JSON.parse(JSON.stringify(path.endsWith('/short-open') ? D.owed : D.tasks)); }},
+  // Окно-вопрос и окно выбора позиции — настоящие открываются в живом DOM (стенд); здесь — ответ по сценарию.
+  askChoice: async (...a) => { лог.ask.push(a.slice(0, 4)); return D.ans === undefined ? 'ok' : D.ans; },
+  sopPick: async (title, rows) => { лог.pick.push({title, rows}); return D.pick === null ? null : rows[D.pick || 0]; },
+  supLoad: async sid => { лог.sup.push(sid); },
 };
 let page;
 try{
   page = new Function('ENV', `
     let CKL = null, CKL_RETURN = false, ACC_VIEW = null, ACC_BACK = null, SOP = null;
     let RCV = null, RCV_LINE = null, RCV_ROWS = [], RCV_HOME = null, RCV_EXIT = null, RCV_RM = false, RREV = {};
+    let SUP_D = null, SUP_BUSY = false, SUP_GOTO = ''; const SUP_OPEN = new Set();
+    const askChoice = ENV.askChoice, sopPick = ENV.sopPick, supLoad = ENV.supLoad;
     const document = ENV.document, _setText = ENV._setText, _toast = ENV._toast, _meName = ENV._meName, _rcvMe = ENV._rcvMe,
           _dayIsoFor = ENV._dayIsoFor, _dayName = ENV._dayName, rcvLine = ENV.rcvLine, rcvFeed = ENV.rcvFeed,
           qrFlash = ENV.qrFlash, scanRoll = ENV.scanRoll, SCANQ = ENV.SCANQ, ownerApi = ENV.ownerApi;
@@ -560,6 +701,10 @@ try{
       cam: (pid, owed) => { RCV_LINE = (RCV.lines || []).find(l => l.id === pid); if(owed === false) RCV.owed = false; },
       scan: c => rcvScan(c), resync: () => rcvResync(), ret: () => CKL_RETURN,
       xs: t => xsShort({supply_id: 'x'}, t),
+      refund: () => sopRefund(),
+      xr: (d, t) => xsRefund(d, t),
+      xrUndo: async (d, district) => { SUP_D = d; await xsRefundUndo(d.supply_id, district);
+                                       return {goto: SUP_GOTO, open: [...SUP_OPEN], busy: SUP_BUSY}; },
     };`)(ENV);
 }catch(e){ console.log(JSON.stringify({error: String(e && e.stack || e).slice(0, 500)})); process.exit(0); }
 
@@ -567,6 +712,30 @@ const чисто = s => String(s).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').
 (async () => {
   const out = {};
   try{
+    if(D.only === 'refund'){
+      // страница недовоза → «Возврат денег»
+      await page.go(D.chk, D.row);
+      const mid = узел('accMid').innerHTML, foot = узел('accFoot').innerHTML;
+      out.slugs = mid.split('<button class="pk-row need').slice(1).map(r =>
+        чисто((r.match(/<span class="pk-slug">([\s\S]*?)<\/span>/) || ['', ''])[1]));
+      out.pair = /<div class="qb-wrap"><div class="qb-row">/.test(foot);
+      out.buttons = (foot.match(/<button[^>]*>[\s\S]*?<\/button>/g) || []).map(b => [
+        чисто(b), (b.match(/class="([^"]*)"/) || ['', ''])[1], (b.match(/onclick="([^"]*)"/) || ['', ''])[1]]);
+      лог.fetch.length = 0; лог.toast.length = 0; лог.back = 0;
+      await page.refund();
+      out.pick = лог.pick.slice(); out.ask = лог.ask.slice(); out.post = лог.post.slice();
+      out.toast = лог.toast.slice(); out.back = лог.back; out.sop = !!page.sop();
+      out.reload = лог.fetch.filter(p => p.endsWith('/short-open')).length;
+      console.log(JSON.stringify(out)); return;
+    }
+    if(D.only === 'card'){
+      // карточка района в поставке: блок возврата денег и его отмена
+      out.xr = D.sup.tasks.map(t => чисто(page.xr(D.sup, t)));
+      out.btn = D.sup.tasks.map(t => (page.xr(D.sup, t).match(/<button class="([^"]*)" onclick="([^"]*)"/) || ['', '', '']).slice(1));
+      const st = await page.xrUndo(D.sup, D.district);
+      out.undo = {pick: лог.pick.slice(), ask: лог.ask.slice(), post: лог.post.slice(), toast: лог.toast.slice(), sup: лог.sup.slice(), ...st};
+      console.log(JSON.stringify(out)); return;
+    }
     if(D.card) out.xs = D.card.map(t => (чисто(page.xs(t)).match(/^[^·]*(?: · [^·]*?)*?(?= [A-Z])/) || [чисто(page.xs(t))])[0]);
     await page.go(D.chk, D.row);
     const mid = узел('accMid').innerHTML, foot = узел('accFoot').innerHTML;
@@ -661,7 +830,7 @@ async def page():
        [(x["name"], x["slug"], x["n"], x["cap"]) for x in r["rows"]],
        [("Hennessy VSOP 1 ltr", "внесено 0 из 2", "2", "Не хватает"), ("Stolichnaya 1 ltr", "внесено 0 из 1", "1", "Не хватает")])
     eq("строка позиции открывает камеру на ней", [x["click"] for x in r["rows"]], ["sopLine('p75')", "sopLine('p2')"])
-    eq("внизу одна кнопка «Сканировать»", (r["foot"], r["footClick"], r["buttons"]), ("Сканировать", "sopNext()", 1))
+    eq("внизу пара кнопок: «Возврат денег» и «Сканировать»", (r["foot"], r["buttons"]), ("Возврат денег Сканировать", 2))
     eq("«Сканировать» — камера приёмки на первой позиции, задача в числах недовоза",
        (r["cam"]["line"], r["cam"]["owed"], r["cam"]["sid"], r["cam"]["district"], r["cam"]["need"], r["cam"]["got"], r["cam"]["left"]),
        (["p75"], True, "S20", "silicon", 3, 0, 3))
@@ -686,6 +855,81 @@ async def page():
     eq("после скана страница: внесено 1 из 2, не хватает 2 по району; заявка — днём, и когда она сегодняшняя",
        (r.get("sub"), [(x["name"], x["slug"], x["n"]) for x in r.get("rows", [])], r.get("from", "").split(" · ")[0]),
        (f"{код} {имя} · не хватает 2", [("Hennessy VSOP 1 ltr", "внесено 1 из 2", "1"), ("Stolichnaya 1 ltr", "внесено 0 из 1", "1")], "Заявка от 10 декабря"))
+
+    print("\nL. Страница STAR: «Возврат денег» на странице недовоза и отмена в карточке района")
+    await wipe()
+    sid = await add_supply("S40", {"silicon": {"p1": 3, "p75": 2, "p2": 2}})
+    await scan_n(sid, "silicon", "p1", 3); await scan_n(sid, "silicon", "p2", 1)
+    await short_close(sid, "silicon", {"p75": 2, "p2": 1})
+    await unhold(sid, "silicon")
+    rows, d = await chk()
+    i = next(k for k, x in enumerate(d["rows"]) if x["id"] == "short_open")
+    owed_ = await call(sr.handle_own_short_open, {}, method="GET", query="as=x")
+    общее = {"chk": d, "row": i, "owed": owed_, "tasks": {}, "days": [], "dayName": {DAY: "10 декабря"}, "only": "refund"}
+    r = страница({**общее, "pick": 1, "answer": {"ok": True, "cleared": False}})
+    if r.get("error"):
+        eq("страница собралась", r["error"], None)
+        return
+    eq("подвал: пара в одном ряду — тихая «Возврат денег» и главная «Сканировать»", (r["pair"], r["buttons"]),
+       (True, [["Возврат денег", "qb quiet", "sopRefund()"], ["Сканировать", "qb", "sopNext()"]]))
+    eq("позиций две — сначала выбор: позиции с тем, что ещё не внесено", r["pick"],
+       [{"title": "Магазин вернул деньги", "rows": [{"id": "p75", "name": "Hennessy VSOP 1 ltr", "qty": 2},
+                                                   {"id": "p2", "name": "Stolichnaya 1 ltr", "qty": 1}]}])
+    eq("потом вопрос: позиция · сколько · район", r["ask"],
+       [["Магазин вернул деньги?", f"Stolichnaya 1 ltr · 1 · {код} {имя}", "Подтвердить", "Назад"]])
+    eq("решение уходит в заявку: район, позиция, кто", r["post"],
+       [{"path": "/api/owner/supply/S40/task/short-refund", "body": {"district": "silicon", "product_id": "p2", "as": "Старший"}}])
+    eq("у района ещё недовоз — «Возврат денег подтверждён», страница перечитана и на месте",
+       (r["toast"], r["reload"], r["back"], r["sop"]), (["Возврат денег подтверждён"], 1, 0, True))
+    r = страница({**общее, "pick": 0, "answer": {"ok": True, "cleared": True}})
+    eq("недовоз района кончился — обратно в чек-лист", (r["toast"], r["back"], r["sop"], r["post"][0]["body"]["product_id"]),
+       (["Возврат денег подтверждён"], 1, False, "p75"))
+    r = страница({**общее, "pick": 0, "ans": "no"})
+    eq("«Назад» в вопросе — ничего не ушло", (r["post"], r["toast"], r["back"]), ([], [], 0))
+    r = страница({**общее, "pick": None})
+    eq("«Назад» в выборе позиции — вопроса нет, ничего не ушло", (r["ask"], r["post"]), ([], []))
+    r = страница({**общее, "pick": 0, "answer": {"ok": False, "verdict": "busy", "by": "Другой"}})
+    eq("кто-то вносит сейчас — его имя, страница перечитана", (r["toast"], r["reload"], r["back"]), (["Другой вносит сейчас"], 1, 0))
+    r = страница({**общее, "pick": 0, "answer": {"ok": False, "verdict": "moved"}})
+    eq("сервер отказал — «Не удалось», страница перечитана", (r["toast"], r["reload"]), (["Не удалось"], 1))
+    один = json.loads(json.dumps(owed_, default=str))
+    один["tasks"][0]["lines"] = [l for l in один["tasks"][0]["lines"] if l["id"] == "p75"]
+    r = страница({**общее, "owed": один, "answer": {"ok": True, "cleared": True}})
+    eq("позиция одна — выбора нет, сразу вопрос", (r["pick"], r["ask"]),
+       ([], [["Магазин вернул деньги?", f"Hennessy VSOP 1 ltr · 2 · {код} {имя}", "Подтвердить", "Назад"]]))
+    # настоящий возврат, потом найденную убрали: строка страницы несёт «возврат денег»
+    await own_scan(sid, "silicon", "p75", "L1")
+    await unhold(sid, "silicon")
+    a = await refund(sid, "silicon", "p75")
+    eq("настоящая ручка: за вторую Hennessy вернули деньги", (a.get("ok"), a.get("qty"), a.get("cleared")), (True, 1, False))
+    await own_undo(sid, "silicon", "L1")
+    owed2 = await call(sr.handle_own_short_open, {}, method="GET", query="as=x")
+    r = страница({**общее, "owed": owed2, "pick": None})
+    eq("подписи строк: у позиции с возвратом — «возврат денег 1»", sorted(r["slugs"]),
+       sorted(["внесено 0 из 1 · возврат денег 1", "внесено 0 из 1"]))
+    await refund(sid, "silicon", "p2")
+    tasks = await call(sr.handle_own_tasks, {}, method="GET", match={"sid": sid}, query="as=x")
+    r = страница({"only": "card", "sup": {"supply_id": sid, "tasks": tasks["tasks"]}, "district": "silicon", "pick": 1,
+                  "answer": {"ok": True}, "chk": d, "row": i, "owed": owed2, "tasks": {}, "days": [], "dayName": {}})
+    if r.get("error"):
+        eq("карточка собралась", r["error"], None)
+        return
+    eq("карточка района: блок «Магазин вернул деньги» — сколько всего и по позициям, одна кнопка отмены", (r["xr"], r["btn"]),
+       (["Магазин вернул деньги · 2 Hennessy VSOP 1 ltr 1 Stolichnaya 1 ltr 1 Отменить возврат денег"],
+        [["rt-take alt", f"xsRefundUndo('{sid}','silicon')"]]))
+    eq("отмена: позиций две — выбор, вопрос, запрос с undo, карточка перечитана на этом районе", r["undo"],
+       {"pick": [{"title": "Отменить возврат денег", "rows": [{"id": "p75", "name": "Hennessy VSOP 1 ltr", "qty": 1},
+                                                              {"id": "p2", "name": "Stolichnaya 1 ltr", "qty": 1}]}],
+        "ask": [["Отменить возврат денег?", f"Stolichnaya 1 ltr · 1 · {код} {имя}", "Отменить возврат", "Назад"]],
+        "post": [{"path": f"/api/owner/supply/{sid}/task/short-refund",
+                  "body": {"district": "silicon", "product_id": "p2", "undo": True, "as": "Старший"}}],
+        "toast": ["Возврат денег отменён"], "sup": [sid], "goto": "d:silicon", "open": ["silicon"], "busy": False})
+    без = [t for t in tasks["tasks"]]
+    await refund(sid, "silicon", "p2", undo=True); await refund(sid, "silicon", "p75", undo=True)
+    tasks = await call(sr.handle_own_tasks, {}, method="GET", match={"sid": sid}, query="as=x")
+    r = страница({"only": "card", "sup": {"supply_id": sid, "tasks": tasks["tasks"]}, "district": "silicon",
+                  "chk": d, "row": i, "owed": owed2, "tasks": {}, "days": [], "dayName": {}})
+    eq("возвратов нет — блока нет, отмена ничего не шлёт", (r["xr"], r["undo"]["post"], r["undo"]["ask"]), ([""], [], []))
 
 
 async def main():

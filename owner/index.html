@@ -41546,10 +41546,74 @@ function sopRender(){
     <div class="sc">${(t.lines || []).map(l => `<button class="pk-row need${h.live ? ' off' : ''}"
         ${h.live ? 'disabled' : ''} onclick="sopLine('${escS(l.id)}')">
         <span class="pk-row-b"><span class="pk-name">${escS(l.name)}</span>
-          <span class="pk-slug">внесено ${fmtQty(l.got)} из ${fmtQty(l.need)}</span></span>
+          <span class="pk-slug">внесено ${fmtQty(l.got)} из ${fmtQty(l.need)}${
+            l.refund > 0 ? ' · возврат денег ' + fmtQty(l.refund) : ''}</span></span>
         <span class="pk-n dn">${fmtQty(l.left)}<i>Не хватает</i></span></button>`).join('')}</div>`;
+  // Рядом со «Сканировать» — решение по бутылке, которой не будет: магазин
+  // вернул за неё деньги (sopRefund). Пара — как «Недовоз | Сканировать» на
+  // странице остатка без кодов.
   document.getElementById('accFoot').innerHTML = h.live ? ''
-    : `<div class="qb-wrap"><button class="qb" onclick="sopNext()">Сканировать</button></div>`;
+    : `<div class="qb-wrap"><div class="qb-row">
+        <button class="qb quiet" onclick="sopRefund()">Возврат денег</button>
+        <button class="qb" onclick="sopNext()">Сканировать</button></div></div>`;
+}
+// Недовоз закрывается и без бутылки — когда магазин вернул деньги (вопрос
+// владельцу, 11 дек 2026: «Добавить закрытие недовоза без бутылки — когда
+// магазин вернул деньги?» — «Да, добавить»). Ход — как у «Недовоза» на
+// странице остатка без кодов (qrInShort): позиций несколько — сначала выбор,
+// потом вопрос; закрывается весь невнесённый остаток позиции, бутылку
+// больше не ждём. Недовоз района кончился — строка из чек-листа уходит.
+// Отмена — в карточке района поставки (xsRefund).
+async function sopRefund(){
+  const t = SOP && SOP.t; if(!t) return;
+  const rows = (t.lines || []).filter(l => l.left > 0).map(l => ({id: l.id, name: l.name, qty: l.left}));
+  if(!rows.length) return;
+  const x = rows.length > 1 ? await sopPick('Магазин вернул деньги', rows) : rows[0];
+  if(!x || !SOP) return;
+  const ans = await askChoice('Магазин вернул деньги?',
+    [x.name, fmtQty(x.qty), `${t.district_code || ''} ${t.district_name || ''}`.trim()].filter(Boolean).join(' · '),
+    'Подтвердить', 'Назад', 'go', 'no');
+  if(ans !== 'ok' || !SOP) return;
+  const sid = SOP.sid, district = SOP.district;
+  let r = null;
+  try{
+    r = await ownerApi.ownerFetch(`/api/owner/supply/${sid}/task/short-refund`,
+      {method: 'POST', body: {district, product_id: x.id, as: _meName()}});
+  }catch(e){ _toast('Не удалось'); return; }
+  if(!SOP || SOP.sid !== sid || SOP.district !== district) return;   // пока ехало — ушли
+  if(!r || r.ok === false){
+    _toast((r || {}).verdict === 'busy' ? `${(r || {}).by || 'Старший'} вносит сейчас` : 'Не удалось');
+    sopOpen(sid, district);            // что осталось на самом деле
+    return;
+  }
+  try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+  _toast('Возврат денег подтверждён');
+  // Недовоз района кончился — страницы больше нет: обратно, откуда пришли.
+  if(r.cleared){ sopExit(); return; }
+  sopOpen(sid, district);
+}
+// Позиций несколько — окно выбора одной, того же вида, что у «Недовоза» на
+// странице остатка без кодов. rows: [{id, name, qty}].
+function sopPick(title, rows){
+  return new Promise(resolve => {
+    closePinPop();
+    const back = document.createElement('div');
+    back.className = 'pin-back ask';
+    back.addEventListener('click', () => { closePinPop(); resolve(null); });
+    const box = document.createElement('div');
+    box.className = 'pin-pop crw-ask crw-pick';
+    box.innerHTML = `<div class="crw-ask-t">${escS(title)}</div>
+      <div class="crw-ask-box">${rows.map((l, i) => `<button class="crw-ask-r" data-i="${i}">
+        <span class="crw-ask-n"><b>${escS(l.name)}</b></span>
+        <span class="crw-ask-q">${fmtQty(l.qty)}</span></button>`).join('')}</div>
+      <button class="crw-ask-b no" id="sopPickNo">Назад</button>`;
+    document.body.append(back, box);
+    box.querySelectorAll('.crw-ask-r').forEach(b => {
+      b.onclick = () => { closePinPop(); resolve(rows[+b.dataset.i]); };
+    });
+    box.querySelector('#sopPickNo').onclick = () => { closePinPop(); resolve(null); };
+    try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+  });
 }
 function sopNext(){
   const l = SOP && SOP.t && (SOP.t.lines || []).find(x => x.left > 0);
@@ -44508,6 +44572,7 @@ function xSupRender(d){
         </button>${open ? `<div class="xs-fold-b">${list}${
           foldEnd(rows.length, `xSupToggle('${escS(t.district)}', 1)`)}</div>` : ''}`}
       ${xsShort(d, t)}
+      ${xsRefund(d, t)}
       ${xsFin(d, t)}
       ${t.noscan_photo ? `<button class="rt-rcp" onclick="xSupRcp('${escS(d.supply_id || SUP_ID || '')}','${escS(t.district)}','${escS(x.code || '')}')">${IC('note', 14)}Чек базы · ${escS(t.noscan_by || t.driver || '')}</button>` : ''}
       ${marks.length ? `<div class="rt-fl">${escS(marks.join(' · '))}</div>` : ''}
@@ -44571,6 +44636,46 @@ function xsShort(d, t){
   return `<div class="xsh ${ok ? 'ok' : 'no'}">
     <div class="xsh-h">${IC(ok ? 'check' : 'close', 13)}Недовоз ${ok ? 'подтверждён' : 'отклонён'}${
       sh.decided_by ? ' · ' + escS(sh.decided_by) : ''} · ${fmtQty(всего)}${внесено}</div>${list}</div>`;
+}
+
+// Недовоз закрыт без бутылки — магазин вернул деньги (вопрос владельцу и его
+// «Да, добавить», 11 дек 2026; решение — на странице «Недовоз по заявке»,
+// sopRefund): за что и сколько, и отмена — недовоз снова открыт, строка
+// чек-листа возвращается. Блок свой, а не строка в отчёте о недовозе: у
+// района, который закрыл старший, отчёта нет вовсе.
+function xsRefund(d, t){
+  const rows = t.short_refunds || [];
+  if(!rows.length || t.cancelled_at) return '';
+  return `<div class="xsh ok">
+    <div class="xsh-h">${IC('check', 13)}Магазин вернул деньги · ${fmtQty(t.short_refund)}</div>
+    ${rows.map(l => `<div class="xsh-l"><span>${escS(l.name)}</span><b>${fmtQty(l.qty)}</b></div>`).join('')}
+    <div class="rt-acts"><button class="rt-take alt" onclick="xsRefundUndo('${escS(d.supply_id)}','${escS(t.district)}')">Отменить возврат денег</button></div></div>`;
+}
+async function xsRefundUndo(sid, district){
+  const t = ((SUP_D && SUP_D.tasks) || []).find(x => x.district === district);
+  const rows = (t && t.short_refunds) || [];
+  if(!sid || !rows.length || SUP_BUSY) return;
+  const x = rows.length > 1 ? await sopPick('Отменить возврат денег', rows) : rows[0];
+  if(!x) return;
+  const ans = await askChoice('Отменить возврат денег?',
+    [x.name, fmtQty(x.qty), `${t.district_code || ''} ${t.district_name || ''}`.trim()].filter(Boolean).join(' · '),
+    'Отменить возврат', 'Назад', 'go', 'no');
+  if(ans !== 'ok' || SUP_BUSY) return;
+  SUP_BUSY = true;
+  let r = null;
+  try{
+    r = await ownerApi.ownerFetch(`/api/owner/supply/${sid}/task/short-refund`,
+      {method: 'POST', body: {district, product_id: x.id, undo: true, as: _rcvMe()}});
+  }catch(e){ SUP_BUSY = false; return _toast('Не удалось'); }
+  SUP_BUSY = false;
+  if(!r || r.ok === false) _toast('Не удалось');
+  else{
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    _toast('Возврат денег отменён');
+  }
+  SUP_GOTO = 'd:' + district;
+  SUP_OPEN.add(district);
+  await supLoad(sid);
 }
 
 // Просьба завершить без сканирования остатка (владелец, 4 ноя 2026: «надо

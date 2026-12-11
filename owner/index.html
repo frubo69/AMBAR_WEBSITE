@@ -24258,6 +24258,9 @@ const CK_GO = {
   // Остаток без кодов после приёмки: в «Внести / удалить товар» → район,
   // где видно, что за бутылки и откуда.
   unscanned_left: r => chkUnscanned(r),
+  // Недовоз по заявке: на страницу района той заявки — что не довезли и
+  // кнопка «Сканировать», когда бутылку нашли.
+  short_open: r => chkShortOpen(r),
   // Ревизия ждёт решения: строка ведёт прямо в её отчёт, где решение и
   // принимают. Решать нечего — просто на склад.
   audit:     () => chkAudit(),
@@ -24379,6 +24382,15 @@ function chkUnscanned(row){
   const t = (r.tasks || [])[0];
   QR_WANT_IN = t ? t.district : null;
   accOpen('qr');
+}
+
+// Строк «Недовоз по заявке» бывает несколько — по одной на район заявки;
+// каждая ведёт на свою страницу (sopOpen).
+function chkShortOpen(row){
+  const r = row || (CKL && (CKL.rows || []).find(x => x.id === 'short_open')) || {};
+  const t = (r.tasks || [])[0];
+  if(!t){ accOpen('supply'); return; }
+  accOpen('shortopen', () => sopOpen(t.supply_id, t.district));
 }
 
 // row — нажатая строка: открытых приёмок может быть несколько, и каждая
@@ -38010,6 +38022,7 @@ function accOpen(id, own){
   if(id === 'intake')   accIntake();
   if(id === 'moves')    accMoves();
   if(id === 'checklist') accChecklist();
+  if(id === 'shortopen') accChecklist();              // страница недовоза после перезагрузки не восстановима — её строка в чек-листе
   if(id === 'visas')    accVisas();
   if(id === 'cashround') accCashRound();
   if(id === 'supcancel') accSupCancel();
@@ -41485,6 +41498,73 @@ function qrInLine(ti, pid){
   rcvLine(pid);
 }
 
+// ── Недовоз по заявке ───────────────────────────────────────────────────────
+// Владелец, 11 дек 2026: «с барракуды забрали заявку и 2 бутылок там не
+// хватало, водитель нажал отметить что недовезли… заявка принялась с
+// недовозом / но эти 2 бутылки все равно надо найти… мы же по факту за нее
+// заплатили и прощать не собираемся / как то надо сделать в чек лист чтобы
+// отображалось / недовоз по заявке и видеть какие бутылки нам надо найти».
+// Страница района заявки: какие бутылки не довезли и сколько из них уже
+// внесено. Нашли бутылку — «Сканировать»: камера та же, что у приёмки, скан
+// идёт в ту же заявку с пометкой недовоза, район при этом остаётся закрытым.
+// Последняя бутылка — недовоз закрыт, строка из чек-листа уходит. Сюда ведёт
+// строка чек-листа «Недовоз по заявке» (chkShortOpen); стрелка — обратно в
+// чек-лист.
+let SOP = null;
+const SOP_ST = {pending: 'недовоз ждёт решения', no: 'недовоз отклонён'};
+function sopExit(){
+  SOP = null; RCV = null; RCV_HOME = null; RCV_EXIT = null;
+  ACC_BACK = null; accBack();
+}
+async function sopOpen(sid, district){
+  SOP = {sid, district, t: null};
+  _qrHead('Недовоз по заявке', 'загрузка…', sopExit);
+  document.getElementById('accMid').innerHTML = '<div class="scan-empty">Загрузка…</div>';
+  let d = null;
+  try{ d = await ownerApi.ownerFetch('/api/owner/supply/short-open', {params:{as: _meName()}}); }
+  catch(e){ d = null; }
+  if(!SOP || SOP.sid !== sid || SOP.district !== district || ACC_VIEW !== 'shortopen') return;   // пока ехало — ушли
+  if(!d){ _toast('Не удалось загрузить'); return; }
+  const t = (d.tasks || []).find(x => x.supply_id === sid && x.district === district);
+  // Недовоза здесь больше нет — всё внесли: обратно, откуда пришли.
+  if(!t){ _toast('Недовоз внесён'); sopExit(); return; }
+  SOP.t = t;
+  sopRender();
+}
+function sopRender(){
+  const t = SOP && SOP.t; if(!t) return;
+  const h = t.hold || {};
+  _setText('accSub', `${t.district_code || ''} ${t.district_name || ''}`.trim() + ` · не хватает ${fmtQty(t.left)}`);
+  // Откуда недовоз: заявка какого дня (днём, как в строке чек-листа, откуда
+  // сюда пришли) и кто её принимал; отчёт о недовозе назван, только пока он
+  // ждёт решения или отклонён.
+  const откуда = ['Заявка от ' + _dayName(t.day) + (t.free_order ? ' · свободная' : ''),
+                  t.driver || t.by || '', SOP_ST[t.status] || ''].filter(Boolean).join(' · ');
+  const банер = h.live ? `<div class="sc qr-hold">
+      <div class="sc-cap"><span>${escS(h.who)}</span><i>вносит сейчас</i></div></div>` : '';
+  document.getElementById('accMid').innerHTML = `${банер}<div class="stk-grp2"><span>${escS(откуда)}</span></div>
+    <div class="sc">${(t.lines || []).map(l => `<button class="pk-row need${h.live ? ' off' : ''}"
+        ${h.live ? 'disabled' : ''} onclick="sopLine('${escS(l.id)}')">
+        <span class="pk-row-b"><span class="pk-name">${escS(l.name)}</span>
+          <span class="pk-slug">внесено ${fmtQty(l.got)} из ${fmtQty(l.need)}</span></span>
+        <span class="pk-n dn">${fmtQty(l.left)}<i>Не хватает</i></span></button>`).join('')}</div>`;
+  document.getElementById('accFoot').innerHTML = h.live ? ''
+    : `<div class="qb-wrap"><button class="qb" onclick="sopNext()">Сканировать</button></div>`;
+}
+function sopNext(){
+  const l = SOP && SOP.t && (SOP.t.lines || []).find(x => x.left > 0);
+  if(l) sopLine(l.id);
+}
+// Камера приёмки на позиции недовоза: назад — на эту страницу, с последней
+// бутылкой — туда, откуда пришли.
+function sopLine(pid){
+  const t = SOP && SOP.t; if(!t) return;
+  const sid = SOP.sid, district = SOP.district;
+  RCV = null; RCV = rcvAdopt(t);
+  RCV_HOME = () => sopOpen(sid, district); RCV_EXIT = sopExit;
+  rcvLine(pid);
+}
+
 // ── Статус приёмки «без сканирования» ───────────────────────────────────────
 // Владелец (17 сен 2026): «чтобы я видел статус именно этой конкретной заявки,
 // которую он сейчас будет выполнять». Карточка на «Обзоре» — пока приёмка идёт;
@@ -44474,9 +44554,12 @@ function xsShort(d, t){
   const list = (sh.lines || []).map(l =>
     `<div class="xsh-l"><span>${escS(l.name)}</span><b>${fmtQty(l.qty)}</b></div>`).join('');
   const всего = (sh.lines || []).reduce((a, l) => a + (+l.qty || 0), 0);
+  // Бутылки недовоза закрытого района нашли и внесли («Недовоз по заявке») —
+  // сколько из них уже на складе.
+  const внесено = t.short_found > 0 ? ` · внесено ${fmtQty(t.short_found)}` : '';
   if(sh.status === 'pending'){
     return `<div class="xsh wait">
-      <div class="xsh-h">${t.done_at ? 'Район закрыт · недовоз ждёт решения' : 'Недовоз'} · ${escS(sh.by || '')} (${кто}) · ${fmtQty(всего)}</div>
+      <div class="xsh-h">${t.done_at ? 'Район закрыт · недовоз ждёт решения' : 'Недовоз'} · ${escS(sh.by || '')} (${кто}) · ${fmtQty(всего)}${внесено}</div>
       ${list}
       ${sh.note ? `<div class="xsh-note">${escS(sh.note)}</div>` : ''}
       <div class="xsh-b">
@@ -44487,7 +44570,7 @@ function xsShort(d, t){
   const ok = sh.status === 'ok';
   return `<div class="xsh ${ok ? 'ok' : 'no'}">
     <div class="xsh-h">${IC(ok ? 'check' : 'close', 13)}Недовоз ${ok ? 'подтверждён' : 'отклонён'}${
-      sh.decided_by ? ' · ' + escS(sh.decided_by) : ''} · ${fmtQty(всего)}</div>${list}</div>`;
+      sh.decided_by ? ' · ' + escS(sh.decided_by) : ''} · ${fmtQty(всего)}${внесено}</div>${list}</div>`;
 }
 
 // Просьба завершить без сканирования остатка (владелец, 4 ноя 2026: «надо
@@ -46421,7 +46504,7 @@ function rcvCam(){
   ACC_BACK = rcvLineClose;
   _setRail('accRail', '');
   const act = document.getElementById('accAct'); if(act) act.innerHTML = '';
-  _setText('accSub', `${RCV.district_code} ${RCV.district_name} · приёмка`);
+  _setText('accSub', `${RCV.district_code} ${RCV.district_name} · ${RCV.owed ? 'недовоз' : 'приёмка'}`);
   document.getElementById('accFoot').innerHTML = '';
   document.getElementById('accMid').innerHTML = `
     <div class="qwrap">
@@ -46507,9 +46590,12 @@ function rcvScan(code){
   RCV_ROWS.unshift({code, state:'sending', label:''});
   qrFlash('ok');
   rcvFeed();
+  // Со страницы «Недовоз по заявке» скан идёт с пометкой: это найденная
+  // бутылка недовоза закрытого района, а не остаток без кодов.
   SCANQ.push({path:`/api/owner/supply/${encodeURIComponent(RCV.supply_id)}/task/scan`,
               body:{district: RCV.district, product_id: RCV_LINE.id, code,
-                    at_dev: new Date().toISOString(), as: _rcvMe()}, code, rcv:true});
+                    at_dev: new Date().toISOString(), as: _rcvMe(),
+                    ...(RCV.owed ? {found: true} : {})}, code, rcv:true});
 }
 
 const RCV_MSG = {
@@ -46539,12 +46625,12 @@ function rcvDone(err, r, job){
     // туда, откуда пришли: со страницы района — на первый экран.
     if(r.finished){
       qrFlash('ok', 'всё внесено');
-      const uns = !!(RCV && RCV.unscanned_at);
+      const uns = !!(RCV && RCV.unscanned_at), owed = !!(RCV && RCV.owed);
       setTimeout(() => {
         SCAN.stop(); rcvHoldStop(); rcvPollStop();
         RCV_LINE = null; RCV_ROWS = [];
         try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-        _toast(uns ? 'Остаток без кодов внесён' : 'Приёмка завершена');
+        _toast(owed ? 'Недовоз внесён' : uns ? 'Остаток без кодов внесён' : 'Приёмка завершена');
         const f = RCV_EXIT; RCV_HOME = null; RCV_EXIT = null;
         if(f) f(); else rcvBack();
       }, 700);
@@ -46741,11 +46827,15 @@ async function rcvRemove(code){
 // Перечитать задачу, не трогая камеру: только числа строк.
 async function rcvResync(){
   if(!RCV) return;
-  const sid = RCV.supply_id, oid = RCV.district;
+  const sid = RCV.supply_id, oid = RCV.district, owed = !!RCV.owed;
   try{
-    const r = await ownerApi.ownerFetch(
-      `/api/owner/supply/${encodeURIComponent(sid)}/tasks`, {params:{as: _rcvMe()}});
-    const t = (r.tasks || []).find(x => x.district === oid);
+    // Камера недовоза живёт числами недовоза (не довезли / внесено) — их
+    // отдаёт своя ручка, а не задача района.
+    const r = owed
+      ? await ownerApi.ownerFetch('/api/owner/supply/short-open', {params:{as: _rcvMe()}})
+      : await ownerApi.ownerFetch(
+          `/api/owner/supply/${encodeURIComponent(sid)}/tasks`, {params:{as: _rcvMe()}});
+    const t = (r.tasks || []).find(x => x.district === oid && (!owed || x.supply_id === sid));
     if(!t || !RCV || RCV.supply_id !== sid) return;
     const rv = +(t.rev || 0);
     (t.lines || []).forEach(l => { if(rcvRevOk(l.id, rv)) rcvSync(l, l.id); });

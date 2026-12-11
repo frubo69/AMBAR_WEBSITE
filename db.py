@@ -3450,10 +3450,17 @@ async def supply_task_release(sid: str, district: str, driver: str = None,
     return r.modified_count > 0
 
 
-async def supply_take(sid: str, district: str, product_id: str, room, now, qty=1):
+async def supply_take(sid: str, district: str, product_id: str, room, now, qty=1,
+                      found_room=None):
     """Принять один код по строке задачи: бутылку (1) или полкоробки пива (0.5).
     None — строка уже добрана. room = план − qty: принимаем, пока принятое не
     больше room, чтобы коробка не перелезла через план.
+
+    found_room задан — это бутылка недовоза закрытого района, которую нашли
+    (владелец, 11 дек 2026): она же идёт в счёт найденного по позиции
+    (tasks.<район>.found), и принимаем, пока найденное не больше found_room =
+    недовоз − qty, — тем же запросом, чтобы две руки не внесли одну и ту же
+    недостающую бутылку дважды.
 
     Условие «принято меньше подтверждённого» стоит в самом запросе, а не в
     коде над ним: между «посмотрел» и «прибавил» помещается ещё один скан, и
@@ -3465,28 +3472,39 @@ async def supply_take(sid: str, district: str, product_id: str, room, now, qty=1
     # Поставка со статусом done тоже принимает код: район, закрытый с
     # разрешения старшего без сканирования остатка (unscanned_at), досканируют
     # с полки уже после закрытия — ту ли задачу трогают, проверяет task_scan.
+    flt = {"_id": sid, "status": {"$in": ["open", "done"]},
+           "items": {"$elemMatch": {"id": product_id, f"got.{district}": {"$lte": room}}}}
+    inc = {f"items.$.got.{district}": qty, "items.$.scanned": 1,
+           f"tasks.{district}.scanned": 1,
+           # Версия задачи района: растёт с каждым сканом и «убрать».
+           # По ней приложение отличает свежий ответ от запоздавшего.
+           f"tasks.{district}.rev": 1}
+    if found_room is not None:
+        k = f"tasks.{district}.found.{product_id}"
+        flt["$or"] = [{k: {"$exists": False}}, {k: {"$lte": found_room}}]
+        inc[k] = qty
     return await db.supplies.find_one_and_update(
-        {"_id": sid, "status": {"$in": ["open", "done"]},
-         "items": {"$elemMatch": {"id": product_id, f"got.{district}": {"$lte": room}}}},
-        {"$inc": {f"items.$.got.{district}": qty, "items.$.scanned": 1,
-                  f"tasks.{district}.scanned": 1,
-                  # Версия задачи района: растёт с каждым сканом и «убрать».
-                  # По ней приложение отличает свежий ответ от запоздавшего.
-                  f"tasks.{district}.rev": 1},
-         "$set": {f"tasks.{district}.last_at": now}},
+        flt, {"$inc": inc, "$set": {f"tasks.{district}.last_at": now}},
         return_document=ReturnDocument.AFTER)
 
 
-async def supply_untake(sid: str, district: str, product_id: str, qty=1) -> bool:
-    """Снять один код — водитель отменил последний скан (бутылку или полкоробки пива)."""
+async def supply_untake(sid: str, district: str, product_id: str, qty=1,
+                        found: bool = False) -> bool:
+    """Снять один код — водитель отменил последний скан (бутылку или полкоробки пива).
+    found — это была найденная бутылка недовоза закрытого района: снимается и
+    из найденного по позиции (tasks.<район>.found), недовоз снова открыт."""
     db = _db_or_none()
     if db is None: return False
-    r = await db.supplies.update_one(
-        {"_id": sid, "items": {"$elemMatch": {"id": product_id,
-                                              f"got.{district}": {"$gte": qty}}}},
-        {"$inc": {f"items.$.got.{district}": -qty, "items.$.scanned": -1,
-                  f"tasks.{district}.scanned": -1, f"tasks.{district}.undo": 1,
-                  f"tasks.{district}.rev": 1}})
+    flt = {"_id": sid, "items": {"$elemMatch": {"id": product_id,
+                                                f"got.{district}": {"$gte": qty}}}}
+    inc = {f"items.$.got.{district}": -qty, "items.$.scanned": -1,
+           f"tasks.{district}.scanned": -1, f"tasks.{district}.undo": 1,
+           f"tasks.{district}.rev": 1}
+    if found:
+        k = f"tasks.{district}.found.{product_id}"
+        flt[k] = {"$gte": qty}
+        inc[k] = -qty
+    r = await db.supplies.update_one(flt, {"$inc": inc})
     return r.modified_count > 0
 
 
@@ -3786,6 +3804,20 @@ async def supplies_unscanned(limit: int = 20) -> list:
     return await cur.to_list(length=limit)
 
 
+async def supplies_short_closed(day_from: str, districts: list, limit: int = 300) -> list:
+    """Поставки с дня day_from, где какой-то район закрыли с недобором
+    (tasks.<район>.gaps), кроме отменённых, — самые старые первыми. Что из
+    недобора уже нашли и внесли, разбирает supply_routes.short_open_tasks."""
+    db = _db_or_none()
+    if db is None or not districts: return []
+    cur = db.supplies.find(
+        {"day": {"$gte": str(day_from or "")}, "status": {"$ne": "cancelled"},
+         "$or": [{f"tasks.{d}.gaps.0": {"$exists": True}} for d in districts]},
+        {"items": 1, "tasks": 1, "kind": 1, "base": 1, "free_order": 1,
+         "day": 1, "at": 1, "status": 1}).sort("at", 1).limit(limit)
+    return await cur.to_list(length=limit)
+
+
 async def supply_task_finish(sid: str, district: str, gaps: list,
                              note: str, now) -> dict | None:
     """Закрыть задачу района. Возвращает поставку целиком."""
@@ -3811,7 +3843,7 @@ async def supply_task_finish(sid: str, district: str, gaps: list,
 
 
 async def supply_task_hold(sid: str, district: str, who: str, kind: str,
-                           tg: int, now, until) -> tuple:
+                           tg: int, now, until, closed_ok: bool = False) -> tuple:
     """Занять приёмку района под сканирование: (заняли ли, кем занято).
 
     Двое у одной задачи — это не удвоенная скорость, а накладки: старший
@@ -3830,11 +3862,16 @@ async def supply_task_hold(sid: str, district: str, who: str, kind: str,
         return False, hold
     at = hold.get("at") if (live and hold.get("who") == who) else now
     # Закрытый район занять нельзя — кроме закрытого без сканирования остатка
-    # (unscanned_at): его досканируют с полки после закрытия.
+    # (unscanned_at): его досканируют с полки после закрытия. closed_ok —
+    # район закрыт с недовозом, и старший вносит найденную бутылку: что
+    # недовоз ещё открыт, проверил тот, кто зовёт (supply_routes).
+    может = [{f"tasks.{district}.done_at": None},
+             {f"tasks.{district}.unscanned_at": {"$ne": None}}]
+    if closed_ok:
+        может.append({f"tasks.{district}.gaps.0": {"$exists": True}})
     r = await db.supplies.update_one(
         {"_id": sid, "status": {"$in": ["open", "done"]},
-         "$and": [{"$or": [{f"tasks.{district}.done_at": None},
-                           {f"tasks.{district}.unscanned_at": {"$ne": None}}]},
+         "$and": [{"$or": может},
                   {"$or": [{f"tasks.{district}.hold": None},
                            {f"tasks.{district}.hold.until": {"$lt": now}},
                            {f"tasks.{district}.hold.who": who}]}]},

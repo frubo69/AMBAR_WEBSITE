@@ -425,11 +425,17 @@ async def handle_scan(request):
     # остаток остался гореть, а заявка считала бутылку дважды. Строка чек-листа
     # «QR код не внесён» ведёт именно на этот экран, и первой на нём стоит эта
     # кнопка. Не про коды по пересчёту (mode cover): там бутылка уже в остатке.
+    # То же с недовозом закрытого района (владелец, 11 дек 2026: «эти 2
+    # бутылки все равно надо найти… мы же по факту за нее заплатили»): заявка
+    # Барракуде эту бутылку всё ещё ждёт — нашли и внесли здесь, значит, в неё
+    # же (supply_routes.short_line), иначе строка чек-листа «Недовоз по
+    # заявке» осталась бы гореть при бутылке на полке.
     if str(body.get("mode") or "") != "cover":
         цель = None
         try:
             import supply_routes as _sup
-            цель = await _sup.nocode_line(district, product_id)
+            цель = await _sup.nocode_line(district, product_id) \
+                or await _sup.short_line(district, product_id)
         except Exception as e:                       # noqa: BLE001
             log.warning(f"[qr] остаток приёмки не прочитан ({district}, {product_id}): {e}")
         if цель:
@@ -438,7 +444,7 @@ async def handle_scan(request):
                                       int(me or 0), owner=True)
             if tr.get("ok"):
                 log.info(f"[qr] {tr.get('label') or code[:40]} · {p.get('name','')} · {district} — "
-                         f"в приёмку {цель[0]} (остаток без кодов)")
+                         f"в приёмку {цель[0]} ({'недовоз' if tr.get('found') else 'остаток без кодов'})")
                 return web.json_response({
                     "ok": True, "new": True, "code": code, "label": tr.get("label") or "",
                     "qty": tr.get("qty") or 0, "product_id": product_id,

@@ -5694,6 +5694,7 @@ CHK_PLAN = [
     ("noscan",      12.0, 12.0, False),   # горит с минуты приёмки; срок — сама приёмка
     ("audit",       12.0, 12.0, False),   # горит с минуты завершения ревизии
     ("unscanned_left", 12.0, 12.0, False),  # остаток без кодов после приёмки — пока он на полке
+    ("short_open",  12.0, 12.0, False),   # недовоз по заявке Барракуде — пока бутылки не внесены
     ("unscanned",   12.0, 21.0, False),
     ("cash",         5.0,  6.0, True),
     ("costs",       12.0, 12.0, False),   # позиции без закупочной цены — пока они есть
@@ -6234,6 +6235,47 @@ async def handle_checklist(request):
                     if at else 0,
                     "tasks": [{"supply_id": x["supply_id"], "district": x["district"],
                                "code": x["code"], "name": x["name"], "day": x.get("day") or ""}]})
+        rows.append(row)
+
+    # Район закрыли с недовозом — бутылки, за которые заплачено по ответу
+    # магазина, а их не выдали (владелец, 11 дек 2026: «2 бутылок там не
+    # хватало, водитель нажал отметить что недовезли… заявка принялась с
+    # недовозом / но эти 2 бутылки все равно надо найти… мы же по факту за
+    # нее заплатили и прощать не собираемся / как то надо сделать в чек лист
+    # чтобы отображалось / недовоз по заявке и видеть какие бутылки нам надо
+    # найти»). Строка горит красным с минуты закрытия района, пока недовоз
+    # не внесён до последней бутылки, и ведёт на страницу района заявки: что
+    # не довезли и кнопка «Сканировать» (supply_routes.short_open_tasks).
+    # По строке на район заявки, как у остатка без кодов (10 ноя 2026).
+    try:
+        import supply_routes as _sup
+        недовоз = await _sup.short_open_tasks()
+    except Exception as e:                       # noqa: BLE001
+        log.warning(f"[chk] недовоз по заявкам не прочитан: {e}")
+        недовоз = []
+    for x in недовоз:
+        # Подпись строки — в одну строку с многоточием: сначала то, что надо
+        # найти (район кодом, позиции с количеством), заявка — в хвосте.
+        # Общего числа «N бутылок» нет: у пива счёт в коробках.
+        что = ", ".join(f"{l['name']} ×{_q(l['left'])}" for l in (x.get("lines") or [])[:3])
+        if len(x.get("lines") or []) > 3:
+            что += f" · ещё {len(x['lines']) - 3}"
+        hint = " · ".join(v for v in (
+            x.get("district_code") or x.get("district_name") or "", что,
+            f"заявка от {_day_human(x['day'])}" if x.get("day") else "") if v)
+        row = _chk_row("short_open", "Недовоз по заявке", hint, False, now, day, plan,
+                       go="short_open", n=int(round(float(x.get("left") or 0))))
+        at = _geo_dt(x.get("done_at"))
+        row.update({"state": "late",
+                    "due": at.astimezone(DUBAI_TZ).strftime("%H:%M") if at else "",
+                    "late_min": max(0, int((now - at.astimezone(DUBAI_TZ)).total_seconds() // 60))
+                    if at else 0,
+                    # Строк может быть несколько: по ключу страница отличает
+                    # их одну от другой, когда обновляет чек-лист на месте.
+                    "sid": f"{x['supply_id']}:{x['district']}",
+                    "tasks": [{"supply_id": x["supply_id"], "district": x["district"],
+                               "code": x["district_code"], "name": x["district_name"],
+                               "day": x.get("day") or ""}]})
         rows.append(row)
 
     # Ревизия завершена, а недостача или излишек ждут решения: строка горит

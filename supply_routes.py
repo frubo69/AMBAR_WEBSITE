@@ -1573,13 +1573,24 @@ def _na(task: dict, pid: str) -> float:
         return 0.0
 
 
-def _miss(task: dict, pid: str) -> float:
-    """Чего по позиции района не будет — в единицах: недовоз, подтверждённый
-    старшим, плюс «нет в наличии» на другой базе."""
+def _found(task: dict, pid: str) -> float:
+    """Сколько бутылок недовоза закрытого района по позиции уже нашли и
+    внесли в эту же заявку (tasks.<район>.found, см. short_open_tasks)."""
     try:
-        return float(((task or {}).get("miss") or {}).get(pid) or 0) + _na(task, pid)
+        return max(0.0, float(((task or {}).get("found") or {}).get(pid) or 0))
     except (TypeError, ValueError):
         return 0.0
+
+
+def _miss(task: dict, pid: str) -> float:
+    """Чего по позиции района не будет — в единицах: недовоз, подтверждённый
+    старшим, плюс «нет в наличии» на другой базе. Бутылку недовоза нашли и
+    внесли — её уже не «не будет»: найденное из недовоза вычитается."""
+    try:
+        miss = float(((task or {}).get("miss") or {}).get(pid) or 0)
+    except (TypeError, ValueError):
+        miss = 0.0
+    return max(0.0, miss - _found(task, pid)) + _na(task, pid)
 
 
 def _need_eff(it: dict, oid: str, task: dict) -> float:
@@ -1590,6 +1601,67 @@ def _need_eff(it: dict, oid: str, task: dict) -> float:
     то, чего не дали, от человека больше не требуют."""
     need = _plan(it, oid)
     return max(0.0, need - _miss(task, it.get("id")))
+
+
+# ── недовоз закрытого района: что магазин ещё должен ────────────────────────
+# Владелец, 11 дек 2026: «с барракуды забрали заявку и 2 бутылок там не
+# хватало, водитель нажал отметить что недовезли 2 бутылки и заявка принялась
+# с недовозом / но эти 2 бутылки все равно надо найти, потому что нам ее
+# получается не дали на барракуде / … мы же по факту за нее заплатили и
+# прощать не собираемся / как то надо сделать в чек лист чтобы отображалось /
+# недовоз по заявке и видеть какие бутылки нам надо найти».
+#
+# Район закрыли с недобором (tasks.<район>.gaps: план − принятое − остаток
+# без кодов, считается при закрытии) — раньше на этом всё кончалось: недовоз
+# жил в карточке района и в «Докупить на доп. складах», о бутылках, за
+# которые заплачено по ответу магазина, ничто не напоминало, а внести
+# найденную в ту же заявку было нечем (закрытый район сканов не берёт).
+# Теперь это долг магазина, пока бутылку не внесли: строка чек-листа
+# «Недовоз по заявке» и её страница (short_open_tasks), а найденную бутылку
+# старший вносит в ту же заявку и после закрытия района (task_scan): код
+# ложится приходом этой поставки с пометкой short_found, по позиции растёт
+# tasks.<район>.found, недовоз — на столько же меньше.
+#
+# Только заявки Барракуде (основная и свободная): на другой базе платят у
+# прилавка за то, что забрали, а её недобор уходит следующей доп. заявкой.
+# Решён ли отчёт о недовозе (подтверждён, отклонён, ждёт) — не важно: бутылки
+# нет на складе в любом случае. Счёт — с начала учёта (8 декабря 2026):
+# до него всё пересчитано руками.
+SHORT_OPEN_FROM = "2026-12-08"
+
+
+def _owed_supply(sup: dict) -> bool:
+    """Заявка Барракуде, не отменённая, с дня начала счёта недовозов."""
+    sup = sup or {}
+    if sup.get("status") == "cancelled" or str(sup.get("day") or "") < SHORT_OPEN_FROM:
+        return False
+    return (sup.get("kind") or "main") != "extra" or _is_free(sup)
+
+
+def _owed_lines(sup: dict, oid: str, task: dict) -> list:
+    """Недовоз закрытого района по позициям: [{id, name, unit, need — сколько
+    не довезли, got — сколько из них нашли и внесли, left — ещё не внесено}].
+    Район не закрыт, отменён или заявка не Барракуде — пусто."""
+    task = task or {}
+    if not task.get("done_at") or task.get("cancelled_at") or not _owed_supply(sup):
+        return []
+    out = []
+    for g in task.get("gaps") or []:
+        pid = (g or {}).get("id")
+        try:
+            gap = float((g or {}).get("gap") or 0)
+        except (TypeError, ValueError):
+            gap = 0.0
+        if not pid or gap <= 0:
+            continue
+        got = min(gap, _found(task, pid))
+        out.append({"id": pid, "name": g.get("name") or "", "unit": _uof(pid),
+                    "need": _qn(gap), "got": _qn(got), "left": _left_units(gap, got)})
+    return out
+
+
+def _owed_line(sup: dict, oid: str, task: dict, pid: str) -> dict | None:
+    return next((l for l in _owed_lines(sup, oid, task) if l["id"] == pid), None)
 
 
 def _buy_unit(pid: str) -> dict:
@@ -1798,6 +1870,10 @@ def _task_view(sid: str, sup: dict, oid: str, task: dict, me: str = "") -> dict:
         "cancelled_by": task.get("cancelled_by") or "",
         "note": task.get("note") or "",
         "gaps": task.get("gaps") or [],
+        # Недовоз закрытого района (заявки Барракуде): сколько ещё не внесено
+        # и сколько уже нашли и внесли (short_open_tasks).
+        "short_left": _qn(sum(l["left"] for l in _owed_lines(sup, oid, task))),
+        "short_found": _qn(sum(l["got"] for l in _owed_lines(sup, oid, task))),
         # Отчёт о недовозе: ждёт решения старшего, подтверждён или отклонён.
         "short": _short_view(task.get("short")),
         # Просьба завершить без сканирования остатка и её судьба (владелец,
@@ -1941,12 +2017,17 @@ def _code_free(doc: dict | None) -> bool:
 
 async def task_scan(sid: str, oid: str, pid: str, code: str, me: str,
                     tg_id: int, at_dev: str = "", owner: bool = False,
-                    erev=None) -> dict:
+                    erev=None, found: bool = False) -> dict:
     """Принять одну бутылку. Возвращает исход, а не «ок» — их несколько.
 
     Порядок важен: сначала занимаем место в задаче, потом пишем бутылку в
     реестр. Наоборот — и упавшая на полпути запись оставила бы бутылку в
-    остатке, но не в поставке: строка никогда бы не закрылась."""
+    остатке, но не в поставке: строка никогда бы не закрылась.
+
+    found — скан со страницы «Недовоз по заявке»: это найденная бутылка
+    недовоза закрытого района, а не остаток без кодов (см. SHORT_OPEN_FROM).
+    Без него закрытый район сам решает, что это: остаток без кодов по позиции
+    ещё есть — остаток, нет — бутылка недовоза."""
     sup = await db.supply_get(sid)
     if not sup:
         return {"ok": False, "verdict": "no_supply"}
@@ -1954,13 +2035,25 @@ async def task_scan(sid: str, oid: str, pid: str, code: str, me: str,
     # Район, закрытый с разрешения старшего без сканирования остатка, досканируют
     # с полки уже после закрытия — и сама поставка к тому времени обычно done.
     uns_open = _unscanned_open(sup, task, oid)
-    if sup.get("status") != "open" and not (uns_open and sup.get("status") == "done"):
+    # Район закрыли с недовозом, и бутылку этой позиции ещё не внесли: старший
+    # вносит найденную в ту же заявку (владелец, 11 дек 2026). Водителю
+    # закрытый район по-прежнему закрыт.
+    owed = _owed_line(sup, oid, task, pid) if owner else None
+    owed_left = float(owed["left"]) if owed else 0.0
+    if found and owed_left <= 0:
+        # Со страницы недовоза, а вносить уже нечего: внёс другой или позиции
+        # в недовозе нет.
+        return {"ok": False, "verdict": "full", "name": (owed or {}).get("name", ""),
+                "need": (owed or {}).get("need", 0), "got": (owed or {}).get("got", 0),
+                "rev": int(task.get("rev") or 0)}
+    late = uns_open or owed_left > 0
+    if sup.get("status") != "open" and not (late and sup.get("status") == "done"):
         return {"ok": False, "verdict": "no_supply"}
     if task.get("cancelled_at"):
         return {"ok": False, "verdict": "cancelled"}
-    if not _can_touch(task, me, owner):
+    if not _can_touch(task, me, owner) and owed_left <= 0:
         return {"ok": False, "verdict": "not_mine", "driver": task.get("driver") or ""}
-    if task.get("done_at") and not uns_open:
+    if task.get("done_at") and not late:
         return {"ok": False, "verdict": "closed"}
     # Заявка на другую базу: сперва цены (водитель их узнаёт на базе), потом
     # бутылки. Старший с полки вносит коды без этого — цены он видит у себя.
@@ -1991,6 +2084,15 @@ async def task_scan(sid: str, oid: str, pid: str, code: str, me: str,
     import stock_routes as _sr
     qty = _sr.code_qty(_sr._catalog().get(pid) or {})
     got = _qn((item.get("got") or {}).get(oid) or 0)
+    # Закрытый район, по позиции есть недовоз. Остаток без кодов лежит на
+    # полке и вносится как раньше; его по позиции нет (или скан пришёл со
+    # страницы недовоза) — это найденная бутылка недовоза. Числа в ответе
+    # тогда про недовоз: сколько не довезли и сколько из них внесли.
+    найдена = False
+    if task.get("done_at") and owed_left > 0:
+        остаток = max(0.0, _need_eff(item, oid, task) - float(got)) if uns_open else 0.0
+        найдена = bool(found) or остаток + 1e-9 < qty
+    v_need, v_got = (owed["need"], owed["got"]) if найдена else (need, got)
 
     # Бутылка уже в реестре — её записали раньше. Это не придирка: без такой
     # проверки бутылку с собственной полки можно «принять» второй раз.
@@ -2006,20 +2108,31 @@ async def task_scan(sid: str, oid: str, pid: str, code: str, me: str,
         return {"ok": False, "verdict": "known", "name": item.get("name", ""),
                 "label": old.get("label") or "",
                 "district": old.get("district") or "",
-                "at": str(old.get("at") or ""), "need": need, "got": got,
+                "at": str(old.get("at") or ""), "need": v_need, "got": v_got,
                 "ours": ours,
                 "as_id": (old.get("product_id") or "") if ours else "",
                 "as_name": (old.get("product_name") or "") if ours else "",
                 "rev": int(task.get("rev") or 0)}
     if got + qty > need:
-        return {"ok": False, "verdict": "full", "need": need, "got": got,
+        return {"ok": False, "verdict": "full", "need": v_need, "got": v_got,
+                "name": item.get("name", ""), "rev": int(task.get("rev") or 0)}
+    # Найденной вносят не больше, чем не довезли: у пива недовоз в полкоробки
+    # целой коробкой не закрыть.
+    if найдена and qty > owed_left + 1e-9:
+        return {"ok": False, "verdict": "full", "need": v_need, "got": v_got,
                 "name": item.get("name", ""), "rev": int(task.get("rev") or 0)}
 
     now = datetime.now(timezone.utc)
-    await db.supply_task_start(sid, oid, now)
-    upd = await db.supply_take(sid, oid, pid, need - qty, now, qty)
+    if not найдена:
+        await db.supply_task_start(sid, oid, now)
+    if найдена:
+        # Тем же запросом — счёт найденного по позиции: не больше недовоза.
+        upd = await db.supply_take(sid, oid, pid, need - qty, now, qty,
+                                   found_room=float(owed["need"]) - qty)
+    else:
+        upd = await db.supply_take(sid, oid, pid, need - qty, now, qty)
     if not upd:
-        return {"ok": False, "verdict": "full", "need": need, "got": got,
+        return {"ok": False, "verdict": "full", "need": v_need, "got": v_got,
                 "name": item.get("name", "")}
 
     from qr_routes import product_slug
@@ -2034,13 +2147,18 @@ async def task_scan(sid: str, oid: str, pid: str, code: str, me: str,
     # встала. cover остался одному случаю: район пересчитали, пока такой товар
     # ещё числился (stock_routes.count_holds_nocode), — он уже в снимке.
     src = "intake"
-    try:
-        if await _sr.count_holds_nocode(oid, task.get("noscan_at") or task.get("unscanned_at")):
-            src = "cover"
-    except Exception as e:                                       # noqa: BLE001
-        log.warning(f"[supply] не понял, приход это или cover: {e}")
+    # Найденная бутылка недовоза — всегда приход: на полке её не было, и
+    # пересчёт её видеть не мог.
+    if not найдена:
+        try:
+            if await _sr.count_holds_nocode(oid, task.get("noscan_at") or task.get("unscanned_at")):
+                src = "cover"
+        except Exception as e:                                   # noqa: BLE001
+            log.warning(f"[supply] не понял, приход это или cover: {e}")
     extra = {"src": src, "supply_id": sid, "driver": me, "origin": oid,
              "qty": qty, "at_dev": str(at_dev or "")[:32]}
+    if найдена:
+        extra["short_found"] = True
     if занять:
         added = await db.qr_reuse(code, pid, item.get("name", ""), oid, tg_id, now, label, extra)
     else:
@@ -2049,7 +2167,10 @@ async def task_scan(sid: str, oid: str, pid: str, code: str, me: str,
     if not added:
         # Код заняли между проверкой и вставкой — место в задаче возвращаем,
         # иначе строка закроется бутылкой, которой у нас нет.
-        await db.supply_untake(sid, oid, pid, qty)
+        if найдена:
+            await db.supply_untake(sid, oid, pid, qty, found=True)
+        else:
+            await db.supply_untake(sid, oid, pid, qty)
         return {"ok": False, "verdict": "known", "name": item.get("name", "")}
     # Водитель сперва проверил бутылку свободной проверкой — код ещё не был в
     # реестре и лёг находкой «Нашли на складе». Принят приёмкой — находка
@@ -2093,13 +2214,31 @@ async def task_scan(sid: str, oid: str, pid: str, code: str, me: str,
     # Скан — это присутствие: замок продлевается сам, без отдельного пульса.
     try:
         await db.supply_task_hold(sid, oid, me, "senior" if owner else "driver", tg_id,
-                                  now, now + timedelta(seconds=HOLD_SEC))
+                                  now, now + timedelta(seconds=HOLD_SEC), closed_ok=найдена)
     except Exception as e:                                       # noqa: BLE001
         log.warning(f"[supply] замок не продлён: {e}")
     # Принятое без кодов досканировали до последней бутылки — задача закрыта
     # сама, у всех сразу: ждать от человека ещё одного «Завершить» незачем,
     # недобора здесь быть не может.
     finished, supply_done = False, False
+    if найдена:
+        # Бутылку недовоза нашли и внесли: шаг в хронологии заявки, числа в
+        # ответе — про недовоз позиции. Недовоз района внесён до последней
+        # бутылки — камера закрывается сама, строка уходит из чек-листа.
+        строка = _owed_line(upd, oid, t, pid) or {"need": owed["need"], "got": owed["need"], "left": 0}
+        await supply_log.add("short_found", sid, who=me, district=oid, at=now,
+                             note=f"{item.get('name', '')} · {supply_log.qstr(строка['got'])} "
+                                  f"из {supply_log.qstr(строка['need'])}")
+        log.info(f"[supply] {sid}/{oid}: недовоз внесён · {item.get('name', '')} · "
+                 f"{строка['got']} из {строка['need']} · {me}")
+        if not any(l["left"] > 0 for l in _owed_lines(upd, oid, t)):
+            finished = True
+            await db.supply_task_unhold(sid, oid, me)
+        return {"ok": True, "verdict": "taken", "label": label, "code": code,
+                "name": item.get("name", ""), "need": строка["need"], "got": строка["got"],
+                "qty": qty, "unit": _uof(pid), "left": строка["left"], "flags": flags,
+                "task_got": int(t.get("scanned") or 0), "rev": int(t.get("rev") or 0),
+                "finished": finished, "supply_done": False, "found": True}
     if task.get("done_at"):
         # Остаток закрытого района (без сканирования, с разрешения старшего)
         # внесли до последней бутылки: район уходит из «незавершённого приёма»
@@ -2150,6 +2289,24 @@ async def task_undo(sid: str, oid: str, code: str, me: str,
     if not sup:
         return {"ok": False, "verdict": "no_supply"}
     task = (sup.get("tasks") or {}).get(oid) or {}
+    if task.get("done_at") and not task.get("cancelled_at") and owner:
+        # Найденную бутылку недовоза убирают и из закрытого района — сутки,
+        # пока она лежит на месте (scan_undo_after): недовоз снова открыт.
+        doc = await db.qr_get(code)
+        if doc and doc.get("short_found") and doc.get("supply_id") == sid \
+                and (doc.get("origin") or doc.get("district")) == oid:
+            r = await scan_undo_after(code, me)
+            if not r.get("ok"):
+                return {"ok": False, "by": r.get("by") or "",
+                        "verdict": {"busy": "busy", "too_late": "closed"}.get(r.get("why"), "moved")}
+            pid = doc.get("product_id") or ""
+            sup = await db.supply_get(sid) or {}
+            t = (sup.get("tasks") or {}).get(oid) or {}
+            строка = _owed_line(sup, oid, t, pid) or {"need": 0, "got": 0, "left": 0}
+            return {"ok": True, "code": code, "product_id": pid,
+                    "name": doc.get("product_name", ""), "label": doc.get("label") or "",
+                    "need": строка["need"], "got": строка["got"], "left": строка["left"],
+                    "rev": int(t.get("rev") or 0), "found": True}
     if task.get("done_at") or task.get("cancelled_at") or sup.get("status") != "open":
         return {"ok": False, "verdict": "closed"}
     if not _can_touch(task, me, owner):
@@ -2215,7 +2372,11 @@ async def scan_undo_after(code: str, me: str) -> dict:
         r = await task_undo(sid, oid, code, me, owner=True)
         return {"ok": bool(r.get("ok")), "why": "" if r.get("ok") else (r.get("verdict") or "supply")}
     import stock_routes as _st
-    закрыт, внесён = _st._aware(task.get("unscanned_at")), _st._aware(doc.get("at"))
+    # Найденная бутылка недовоза (short_found) внесена после закрытия района;
+    # остаток без кодов — после разрешения закрыть без сканирования.
+    найдена = bool(doc.get("short_found"))
+    закрыт = _st._aware(task.get("done_at") if найдена else task.get("unscanned_at"))
+    внесён = _st._aware(doc.get("at"))
     if not закрыт or not внесён or внесён < закрыт or not _code_ours(doc, sid, oid):
         return {"ok": False, "why": "supply"}
     now = datetime.now(timezone.utc)
@@ -2226,15 +2387,19 @@ async def scan_undo_after(code: str, me: str) -> dict:
         return {"ok": False, "why": "busy", "by": hv["who"]}
     pid = doc.get("product_id") or ""
     qty = float(doc.get("qty") or 1)
-    if not await db.supply_untake(sid, oid, pid, qty):
+    снято = await (db.supply_untake(sid, oid, pid, qty, found=True) if найдена
+                   else db.supply_untake(sid, oid, pid, qty))
+    if not снято:
         return {"ok": False, "why": "supply"}
     if not await db.qr_reuse_undo(code):
         await db.qr_remove(code)
-    await db.supply_unscanned_reopen(sid, oid)
+    if not найдена:
+        await db.supply_unscanned_reopen(sid, oid)
     await db.supply_task_flag(sid, oid, {"kind": "undo", "code": code[:40],
                                          "product": doc.get("product_name", ""),
                                          "product_id": pid, "by": me, "at": now})
-    log.info(f"[supply] {sid}/{oid}: {me} убрал из остатка {code[:30]} ({doc.get('product_name', '')})")
+    log.info(f"[supply] {sid}/{oid}: {me} убрал из {'недовоза' if найдена else 'остатка'} "
+             f"{code[:30]} ({doc.get('product_name', '')})")
     await supply_log.add("undo", sid, who=me, district=oid, at=now,
                          note=f"{doc.get('product_name', '')} · {doc.get('label') or code[:30]}")
     try:
@@ -2796,6 +2961,62 @@ async def unscanned_tasks() -> list:
     return out
 
 
+async def short_open_tasks(me: str = "") -> list:
+    """Недовоз по заявкам Барракуды, который ещё не внесён, — по району
+    заявки: какие бутылки не довезли, сколько из них уже нашли, чей отчёт и
+    чем он решён. Самые давние первыми. Этим живут строка чек-листа «Недовоз
+    по заявке» и её страница (см. SHORT_OPEN_FROM).
+
+    Строки — в числах недовоза (need — не довезли, got — внесено, left —
+    осталось), и вся запись — в форме задачи приёмки: страница отдаёт её
+    камере приёмки как есть."""
+    out = []
+    for sup in await db.supplies_short_closed(SHORT_OPEN_FROM, list(OFFICE_IDS)):
+        sid = sup.get("_id")
+        for oid, t in (sup.get("tasks") or {}).items():
+            if oid not in OFFICE_IDS or not isinstance(t, dict):
+                continue
+            lines = [l for l in _owed_lines(sup, oid, t) if l["left"] > 0]
+            if not lines:
+                continue
+            lines.sort(key=lambda l: l["name"])
+            sh = _short_view(t.get("short")) or {}
+            need = _qn(sum(l["need"] for l in lines))
+            got = _qn(sum(l["got"] for l in lines))
+            out.append({
+                "owed": True,
+                "supply_id": sid, "at": str(sup.get("at") or ""), "day": sup.get("day") or "",
+                "district": oid, "district_code": OFFICE_CODES.get(oid, ""),
+                "district_name": OFFICE_NAMES.get(oid, oid),
+                "free_order": _is_free(sup), "base": _base_label(sup),
+                "driver": t.get("driver") or "",
+                # Когда район закрыли с недовозом — с этой минуты он долг.
+                "done_at": t.get("done_at"),
+                # Отчёт о недовозе: чей и чем решён (ok / no / pending); района
+                # без отчёта (закрыл старший) — пусто.
+                "status": sh.get("status") or "", "by": sh.get("by") or "",
+                "by_kind": sh.get("by_kind") or "", "decided_by": sh.get("decided_by") or "",
+                "need": need, "got": got, "left": _qn(sum(l["left"] for l in lines)),
+                "positions": len(lines), "lines": lines,
+                "rev": int(t.get("rev") or 0), "hold": _hold_view(t, me)})
+    out.sort(key=lambda x: str(x["done_at"] or ""))
+    return out
+
+
+async def short_line(oid: str, pid: str) -> tuple | None:
+    """(поставка, район) — самая давняя заявка, по которой этому району не
+    довезли эту позицию и бутылку ещё не внесли, или None.
+
+    «Внести новый товар» спрашивает сюда вслед за nocode_line: бутылку,
+    которую заявка всё ещё ждёт, вносят в заявку, какой бы кнопкой ни пришли
+    (правило владельца 14 ноя 2026) — иначе недовоз остался бы гореть, а
+    бутылка легла бы вторым приходом."""
+    for x in await short_open_tasks():
+        if x["district"] == oid and any(l["id"] == pid and l["left"] > 0 for l in x["lines"]):
+            return (x["supply_id"], oid)
+    return None
+
+
 async def open_tasks_all() -> list:
     """Открытые задачи всех районов — для отчёта о недовозе у операторов."""
     out = []
@@ -2911,19 +3132,23 @@ async def task_hold(sid: str, oid: str, me: str, tg_id: int, on: bool,
     task = (sup.get("tasks") or {}).get(oid) or {}
     # Закрытый без сканирования остатка район досканируют и после закрытия.
     uns_open = _unscanned_open(sup, task, oid)
-    if sup.get("status") != "open" and not (uns_open and sup.get("status") == "done"):
+    # Район закрыт с недовозом, который ещё не внесён: старший вносит
+    # найденную бутылку (task_scan) — камеру открывает и после закрытия.
+    owed_open = bool(owner) and any(l["left"] > 0 for l in _owed_lines(sup, oid, task))
+    late = uns_open or owed_open
+    if sup.get("status") != "open" and not (late and sup.get("status") == "done"):
         return {"ok": False, "verdict": "no_supply"}
     now = datetime.now(timezone.utc)
     if not on:
         await db.supply_task_unhold(sid, oid, me)
         return {"ok": True, "hold": _hold_view({}, me, now)}
-    if not _can_touch(task, me, owner):
+    if not _can_touch(task, me, owner) and not owed_open:
         return {"ok": False, "verdict": "not_mine", "driver": task.get("driver") or ""}
-    if task.get("done_at") and not uns_open:
+    if task.get("done_at") and not late:
         return {"ok": False, "verdict": "closed"}
     kind = "senior" if owner else "driver"
     ok, h = await db.supply_task_hold(sid, oid, me, kind, tg_id, now,
-                                      now + timedelta(seconds=HOLD_SEC))
+                                      now + timedelta(seconds=HOLD_SEC), closed_ok=owed_open)
     if not ok:
         return {"ok": False, "verdict": "busy", "by": (h or {}).get("who") or "",
                 "kind": (h or {}).get("kind") or ""}
@@ -2932,8 +3157,9 @@ async def task_hold(sid: str, oid: str, me: str, tg_id: int, on: bool,
     # «Начать сканирование», изменение заявки на его район блокируется»);
     # раньше замок ставил только первый скан, и правка успевала проскочить
     # между кнопкой и первой бутылкой. Остальные районы правятся, пока их
-    # не начали. Ставится один раз; отпустить камеру замок не снимает.
-    if not task.get("started_at"):
+    # не начали. Ставится один раз; отпустить камеру замок не снимает. Район,
+    # закрытый с недовозом, не «начинают»: в него вносят найденную бутылку.
+    if not task.get("started_at") and not (task.get("done_at") and not uns_open):
         try:
             await db.supply_task_start(sid, oid, now)
         except Exception as e:                       # noqa: BLE001
@@ -3398,8 +3624,11 @@ def _shortfall(sup: dict) -> dict:
             s.get("by_district"))
     for oid, t in (sup.get("tasks") or {}).items():
         for g in t.get("gaps") or []:
-            put(g["id"], g.get("name", ""), "gap", g.get("gap") or 0,
-                {oid: g.get("gap") or 0})
+            # Бутылку недовоза нашли и внесли в эту же заявку (tasks.<район>.
+            # found) — докупать её уже не надо.
+            gap = _left_units(g.get("gap") or 0, _found(t, g.get("id")))
+            if gap > 0:
+                put(g["id"], g.get("name", ""), "gap", gap, {oid: gap})
         # Район отменили — за ним не поехали, а товар нужен по-прежнему: всё,
         # что не успели принять, идёт в недобор, как и «не выдали».
         if t.get("cancelled_at"):
@@ -4451,7 +4680,8 @@ async def handle_own_scan(request):
                           str(body.get("product_id") or "").strip(),
                           code, _owner_name(request, body),
                           int(request.get("owner_id") or 0),
-                          str(body.get("at_dev") or ""), owner=True)
+                          str(body.get("at_dev") or ""), owner=True,
+                          found=bool(body.get("found")))
     return web.json_response(res, headers=CORS_HEADERS)
 
 
@@ -4612,6 +4842,17 @@ async def handle_own_intake_live(request):
     return web.json_response({"tasks": await intake_live(),
                               "now": datetime.now(timezone.utc).isoformat()},
                              headers=CORS_HEADERS)
+
+
+@require_owner
+async def handle_own_short_open(request):
+    """GET /api/owner/supply/short-open — недовоз по заявкам, который ещё не
+    внесён: страница строки чек-листа «Недовоз по заявке»."""
+    me = str(request.query.get("as") or "").strip()[:60] or "старший"
+    return web.json_response({"tasks": await short_open_tasks(me),
+                              "now": datetime.now(timezone.utc).isoformat()},
+                             headers=CORS_HEADERS,
+                             dumps=lambda o: __import__("json").dumps(o, default=str))
 
 
 @require_owner
@@ -4928,6 +5169,7 @@ def setup(app):
         ("/api/owner/supply/intake/history", handle_intake_history, "GET"),
         ("/api/owner/supply/intake/live", handle_own_intake_live, "GET"),
         ("/api/owner/supply/intake", handle_own_intake, "GET"),
+        ("/api/owner/supply/short-open", handle_own_short_open, "GET"),
         ("/api/owner/supply",        handle_list,   "GET"),
         ("/api/owner/supply/{sid}",                 handle_one,          "GET"),
         ("/api/owner/supply/{sid}/log",             supply_log.handle_log, "GET"),

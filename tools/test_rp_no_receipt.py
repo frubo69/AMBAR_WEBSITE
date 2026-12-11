@@ -36,6 +36,24 @@
     открывал её последним;
   • что шлёт страница — принимает настоящий сервер.
 
+Следом, тем же днём: на вопрос «Отмечать «Чека нет» и у уже внесённых
+расходов?» владелец ответил «Да, добавить». В строке «Истории» у расхода без
+чека рядом с «Добавить чек» стоит та же кнопка «Чека нет»: нажали — отметка
+стоит, ещё раз — снята.
+
+  • сервер (POST book/entry/no-receipt {id, on}): отметка ставится и снимается
+    у любого расхода «РП−» без чека; кто и когда поставил — в записи; повтор
+    ничего не меняет; денег не двигает и владельцам не пишет; у расхода с
+    чеком — 409 has_photo (и когда чек приложили, пока шёл запрос); нет записи
+    — 404; on не «да/нет» — 400; приход и выплата из прибыли — 400 bad_book;
+    чек, приложенный позже, снимает отметку вместе с её полями; без входа — 401;
+  • STAR, «История»: кнопка в строке расхода без чека, нажатая — у отмеченного;
+    у расхода с чеком её нет; строка отзывается сразу, не дожидаясь сервера;
+    нажатия по нескольким строкам подряд не теряются и уходят по одному, в
+    порядке нажатий; ответ на раннее нажатие не перерисовывает позднее
+    по-старому; отказы сервера — своими словами; пока прикладывается чек,
+    кнопка заперта; кнопки строки стоят во всю её ширину, под названием и суммой.
+
     python3 tools/test_rp_no_receipt.py
 """
 import asyncio, base64, json, os, re, subprocess, sys, tempfile
@@ -96,6 +114,8 @@ async def сервер():
     внести = lambda **k: зови(fr.handle_entry_add, "POST", {**тело, **k})
     чек = lambda eid, кадр=None, **k: зови(fr.handle_entry_photo_set, "POST",
                                             {"id": eid, "photo": FF.КАДР if кадр is None else кадр, "thumb": МИНИ, "as": "Старший", **k})
+    нетчека = lambda eid, on=True, **k: зови(fr.handle_entry_no_receipt, "POST", {"id": eid, "on": on, "as": "Старший", **k})
+    отметка = lambda doc: sorted(k for k in (doc or {}) if k.startswith("no_receipt"))
 
     # ── «чека нет» при записи ──
     код, отв = await внести(no_receipt=True)
@@ -235,10 +255,13 @@ async def сервер():
     try:
         for что, eid in (("депозит", депозит), ("оплата рента", рент), ("аванс человеку", аванс), ("зарплата человеку", зарплата),
                          ("расход вне статей", внеплана), ("расход из отчёта кошелька", "wal-rp-1"), ("расход до начала учёта", давний)):
+            # сперва «чека нет» у внесённой записи (у первых трёх отметка стоит с записи — повтор её не трогает), потом чек
+            код, отв = await нетчека(eid)
+            eq(f"«чека нет» принято: {что}", (код, отв.get("no_receipt"), (await db.fin_entry_get(eid)).get("no_receipt")), (200, True, True))
             код, отв = await чек(eid)
             doc = await db.fin_entry_get(eid)
-            eq(f"чек принят: {что}", (код, doc["photo"], "no_receipt" in doc, (await db.expense_photo("fin:" + eid))[:2]),
-               (200, True, False, b"\xff\xd8"))
+            eq(f"чек принят: {что}", (код, doc["photo"], отметка(doc), (await db.expense_photo("fin:" + eid))[:2]),
+               (200, True, [], b"\xff\xd8"))
         eq("книга месяца записи — в ответе", (отв["book"]["month"], строка(отв["book"], давний)["photo"]), (МЕС, True))
     finally:
         await fin_start.set_day(None, "Т")
@@ -260,6 +283,114 @@ async def сервер():
     код, отв = await чек(цел)
     eq("следующая попытка — принята", (код, (await db.fin_entry_get(цел))["photo"]), (200, True))
 
+    # ── «чека нет» у уже внесённого расхода (POST book/entry/no-receipt) ──
+    код, отв = await внести(amount=131, comment="без бумажки")
+    позже = отв["id"]
+    до = деньги(await fr.build(МЕС))
+    записей = len(await db.fin_entries_get(МЕС + "-01", МЕС + "-30"))
+    ПРАВКИ.clear()
+    код, отв = await нетчека(позже)
+    doc = await db.fin_entry_get(позже)
+    eq("«чека нет» у внесённого расхода — принято", (код, отв.get("ok"), отв.get("id"), отв.get("no_receipt")), (200, True, позже, True))
+    eq("в записи: отметка, кто и когда поставил; чека нет",
+       (doc.get("no_receipt"), doc.get("no_receipt_by"), bool(doc.get("no_receipt_at")), doc["photo"]), (True, "Старший", True, False))
+    eq("в строке книги ответа — no_receipt, без photo", (строка(отв["book"], позже)["no_receipt"], строка(отв["book"], позже)["photo"]), (True, False))
+    eq("кто внёс расход — прежний, кадра нет", (doc["by"], await db.expense_photo("fin:" + позже)), ("Т", b""))
+    eq("отметка денег не двигает: суммы дней, стопки и сейф прежние", деньги(отв["book"]) == до, True)
+    eq("записей в книге столько же", len(await db.fin_entries_get(МЕС + "-01", МЕС + "-30")), записей)
+    eq("владельцам об отметке не пишем", ПРАВКИ, [])
+    когда = doc["no_receipt_at"]
+    код, отв = await нетчека(позже, **{"as": "Второй"})
+    doc = await db.fin_entry_get(позже)
+    eq("повтор с другого телефона — 200, отметка и её автор прежние",
+       (код, отв.get("no_receipt"), doc.get("no_receipt_by"), doc.get("no_receipt_at") == когда), (200, True, "Старший", True))
+    код, отв = await нетчека(позже, False)
+    doc = await db.fin_entry_get(позже)
+    eq("снять — 200: ни отметки, ни её полей; в строке книги её нет",
+       (код, отв.get("no_receipt"), отметка(doc), строка(отв["book"], позже)["no_receipt"]), (200, False, [], False))
+    код, отв = await нетчека(позже, False)
+    eq("снять ещё раз — 200, запись как была", (код, отметка(await db.fin_entry_get(позже)), деньги(отв["book"]) == до), (200, [], True))
+    код, отв = await внести(amount=132, no_receipt=True)
+    призаписи = отв["id"]
+    код, отв = await нетчека(призаписи, False)
+    eq("отметку, сказанную при записи расхода, снять тоже можно", (код, отметка(await db.fin_entry_get(призаписи))), (200, []))
+    # у расхода с чеком отметке не бывать
+    код, отв = await нетчека(счеком)
+    eq("у расхода с чеком — 409 has_photo, отметки нет", (код, отв.get("error"), отметка(await db.fin_entry_get(счеком))), (409, "has_photo", []))
+    код, отв = await нетчека(счеком, False)
+    eq("и снимать у него нечего — тот же отказ", (код, отв.get("error")), (409, "has_photo"))
+    # чек приложили с другого телефона, пока шёл запрос: телефон видел запись без чека
+    код, отв = await внести(amount=136)
+    гонка2 = отв["id"]
+    старое = dict(await db.fin_entry_get(гонка2))
+    await чек(гонка2)
+    раз = []
+
+    async def _безчека(eid):
+        if eid == гонка2 and not раз:
+            раз.append(1)
+            return dict(старое)
+        return await настоящий(eid)
+    db.fin_entry_get = _безчека
+    try:
+        код, отв = await нетчека(гонка2)
+    finally:
+        db.fin_entry_get = настоящий
+    doc = await db.fin_entry_get(гонка2)
+    eq("чек приложили, пока шёл запрос, — 409 has_photo: чек цел, отметки нет",
+       (код, отв.get("error"), doc["photo"], отметка(doc), await db.expense_photo("fin:" + гонка2) == base64.b64decode(FF.КАДР)),
+       (409, "has_photo", True, [], True))
+    eq("база: отметка не ставится и не снимается у записи с чеком и у записи, которой нет",
+       (await db.fin_entry_no_receipt(гонка2, True, "Т"), await db.fin_entry_no_receipt(гонка2, False, "Т"),
+        await db.fin_entry_no_receipt("нет-такой", True, "Т"), await db.fin_entry_no_receipt("", True, "Т")), (False, False, False, False))
+    # расход отменили, пока шёл запрос
+    код, отв = await внести(amount=137)
+    ушла2 = отв["id"]
+    старое = dict(await db.fin_entry_get(ушла2))
+    await зови(fr.handle_entry_del, "DELETE", {"id": ушла2, "as": "Т"})
+    раз = []
+
+    async def _была2(eid):
+        if eid == ушла2 and not раз:
+            раз.append(1)
+            return dict(старое)
+        return await настоящий(eid)
+    db.fin_entry_get = _была2
+    try:
+        код, отв = await нетчека(ушла2)
+    finally:
+        db.fin_entry_get = настоящий
+    eq("расход отменили, пока шёл запрос, — 404 not_found, запись не воскресла",
+       (код, отв.get("error"), await db.fin_entry_get(ушла2)), (404, "not_found", None))
+    # отказы
+    for что, запрос, ждём in (("записи нет", {"id": "нет-такой", "on": True}, (404, "not_found")),
+                              ("пустой id", {"id": "", "on": True}, (404, "not_found")),
+                              ("без поля on", {"id": позже}, (400, "bad_request")),
+                              ("on строкой", {"id": позже, "on": "1"}, (400, "bad_request")),
+                              ("on числом", {"id": позже, "on": 1}, (400, "bad_request")),
+                              ("on пустой", {"id": позже, "on": None}, (400, "bad_request")),
+                              ("приход в РП", {"id": приход, "on": True}, (400, "bad_book")),
+                              ("выплата из прибыли", {"id": изчп, "on": True}, (400, "bad_book"))):
+        код, отв = await зови(fr.handle_entry_no_receipt, "POST", {**запрос, "as": "Т"})
+        eq(f"отметка, {что} — {ждём[0]} {ждём[1]}", (код, отв.get("error")), ждём)
+    eq("отказы ничего не тронули", (отметка(await db.fin_entry_get(позже)), отметка(await db.fin_entry_get(приход)), отметка(await db.fin_entry_get(изчп))),
+       ([], [], []))
+    # кадр не лёг — отметка, поставленная позже, возвращается вместе с тем, кто и когда её поставил
+    await нетчека(позже)
+    была = await db.fin_entry_get(позже)
+    db.expense_photo_set = _сбой
+    try:
+        код, отв = await чек(позже)
+    finally:
+        db.expense_photo_set = положить
+    doc = await db.fin_entry_get(позже)
+    eq("кадр не лёг — отметка «чека нет» на месте, с автором и временем",
+       (код, doc["photo"], doc.get("no_receipt"), doc.get("no_receipt_by"), doc.get("no_receipt_at") == была.get("no_receipt_at"), "photo_by" in doc),
+       (500, False, True, "Старший", True, False))
+    код, отв = await чек(позже)
+    doc = await db.fin_entry_get(позже)
+    eq("чек к расходу, отмеченному позже, — принят: отметки и её полей нет", (код, doc["photo"], отметка(doc)), (200, True, []))
+
     # ── отмена расхода уносит и приложенный позже чек ──
     код, отв = await зови(fr.handle_entry_del, "DELETE", {"id": просто, "as": "Т"})
     eq("расход отменён — кадра под fin:<id> больше нет", (код, await db.fin_entry_get(просто), await db.expense_photo("fin:" + просто)), (200, None, b""))
@@ -279,21 +410,34 @@ async def сервер():
     есть = {(x.method, x.resource.canonical) for x in app.router.routes()}
     eq("ручка смонтирована: POST и OPTIONS /api/owner/finance/book/entry/photo",
        [(m, "/api/owner/finance/book/entry/photo") in есть for m in ("POST", "OPTIONS")], [True, True])
+    r = make_mocked_request("POST", "/x", headers={"Authorization": "tma чужой"})
+
+    async def js2():
+        return {"id": призаписи, "on": True, "as": "Чужой"}
+    r.json = js2
+    resp = await fr.handle_entry_no_receipt(r)
+    eq("отметка без входа — 401, запись не тронута", (resp.status, отметка(await db.fin_entry_get(призаписи))), (401, []))
+    eq("ручка смонтирована: POST и OPTIONS /api/owner/finance/book/entry/no-receipt",
+       [(m, "/api/owner/finance/book/entry/no-receipt") in есть for m in ("POST", "OPTIONS")], [True, True])
 
 
 async def заготовка():
-    """Книга для страницы — ответы настоящих ручек: три расхода (просто, со снимком, «чека нет») и ответ на чек."""
+    """Книга для страницы — ответы настоящих ручек: расходы (просто, со снимком, «чека нет» и ещё три без чека —
+    a, b, c), ответ на чек и ответ на «чека нет» у уже внесённого расхода."""
     db, fr, _ = await _готовь()
     зови = FF._зови
     тело = {"day": FF.СЕГОДНЯ, "book": "rp", "amount": 120, "line": "LG", "comment": "масло", "as": "Т"}
     ids = {}
-    for имя, k in (("plain", {}), ("photo", {"photo": FF.КАДР, "thumb": МИНИ}), ("no", {"no_receipt": True})):
+    for имя, k in (("plain", {}), ("photo", {"photo": FF.КАДР, "thumb": МИНИ}), ("no", {"no_receipt": True}),
+                   ("a", {"amount": 201}), ("b", {"amount": 202}), ("c", {"amount": 203})):
         код, отв = await зови(fr.handle_entry_add, "POST", {**тело, **k})
         ids[имя] = отв["id"]
     book0 = await fr.build(FF.МЕС)
     код, attach = await зови(fr.handle_entry_photo_set, "POST", {"id": ids["plain"], "photo": FF.КАДР, "thumb": МИНИ, "as": "Т"})
     assert код == 200, attach
-    F = json.loads(json.dumps({"month": FF.МЕС, "today": FF.СЕГОДНЯ, "ids": ids, "book0": book0, "attach_res": attach,
+    код, mark = await зови(fr.handle_entry_no_receipt, "POST", {"id": ids["a"], "on": True, "as": "Т"})
+    assert код == 200, mark
+    F = json.loads(json.dumps({"month": FF.МЕС, "today": FF.СЕГОДНЯ, "ids": ids, "book0": book0, "attach_res": attach, "mark_res": mark,
                                "kadr": {"A": FF.КАДР, "B": КАДР2}}, default=str))
     return db, fr, F
 
@@ -315,7 +459,7 @@ const F = /*F*/;
 const strip = h => String(h == null ? '' : h).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 const tick = () => new Promise(r => setImmediate(r));
 const TOAST = [], SENT = [], ANSWERS = [], NAV = [], TEXT = {}, FDS = [], MOUNTS = [];
-let CAM = 0, PAINTS = 0, PAGEPAINT = 0, APPLIED = 0, LOADS = 0, ACC_BACK = null, SCROLL = '', LASTSEND = null, SHOTNAME = 'A';
+let CAM = 0, PAINTS = 0, PAGEPAINT = 0, APPLIED = 0, LOADS = 0, ACC_BACK = null, SCROLL = '', LASTSEND = null, LASTRUN = null, ONPAINT = null, SHOTNAME = 'A';
 const EL = {};
 const parseAttrs = s => { const a = {}; s.replace(/([\w-]+)(?:="([^"]*)")?/g, (_, k, v) => { a[k] = v === undefined ? '' : v; return ''; }); return a; };
 function mk(tag, attrs, inner){
@@ -382,7 +526,7 @@ const fbDepChipHtml = () => '', fbLineDepsHtml = () => '', fbLineDock = () => '<
 const fbHistHtml = () => '<i>история</i>', accFinRP = () => { NAV.push('rp'); }, fbRpOutPage = () => { NAV.push('rpout'); };
 const fbLineKeep = () => ({l: FB.lpage, amt: (EL['fbAmt-rp'] || {}).value, cmt: (EL['fbCmt-rp'] || {}).value});
 const fbLinePayPaint = () => { PAINTS++; const b = fbBook(FB.month), l = b.budget.lines.find(x => x.id === FB.lpage); if(l) mount(fbLinePayHtml(b, l)); };
-const fbPagePaint = () => { PAGEPAINT++; };
+const fbPagePaint = () => { PAGEPAINT++; if(ONPAINT) ONPAINT(); };
 const accDay = () => F.today, fbAskDay = async () => true, fbAskPay = async () => '', fbLineBal = () => 0;
 const fbCrHint = () => {}, fbCrErr = () => '', fbPaint = () => {}, fbApply = book => { FB.months[book.month] = book; APPLIED++; }, fbLoad = async () => { LOADS++; };
 const fdOpen = x => { FDS.push(x); FD.x = {page: x.page, id: x.id}; };
@@ -396,6 +540,7 @@ const FB = {month: F.month, months: {[F.month]: F.book0}};
 const fbBook = m => FB.months[m] || null;
 /*КУСКИ*/
 { const send = fbRcpSend; fbRcpSend = (id, k) => (LASTSEND = send(id, k)); }        // чтобы дождаться отправки
+{ const run = fbNoRcpRun; fbNoRcpRun = () => (LASTRUN = run()); }                   // и очереди отметок «чека нет»
 const out = {};
 const LINE = id => F.book0.budget.lines.find(l => l.id === id);
 // что на форме: слева чек, справа «Чека нет»
@@ -405,7 +550,7 @@ const pick = b => ({no_receipt: b.no_receipt === undefined ? null : b.no_receipt
 const rowOf = id => { let e = null; fbBook(F.month).days.forEach(d => d.expenses.forEach(x => { if(x.id === id) e = {...x, day: d.day}; })); return e; };
 const hist = id => { const h = fbHistRow(rowOf(id));
   return {btns: buttons(h).map(b => [b.text, b.attrs.onclick, 'disabled' in b.attrs]), meta: strip((h.match(/<div class="rp-history-meta">([\s\S]*?)<\/div>/) || [])[1] || '')}; };
-const histBtn = id => buttons(fbHistRow(rowOf(id))).find(b => /чек/i.test(b.text));
+const histBtn = id => buttons(fbHistRow(rowOf(id))).find(b => ['Добавить чек', 'Добавляю…', 'Открыть фото чека'].includes(b.text));
 (async () => {
   // ═══ форма статьи: пара кнопок ═══
   fbLinePay('LG');
@@ -522,6 +667,75 @@ const histBtn = id => buttons(fbHistRow(rowOf(id))).find(b => /чек/i.test(b.t
   // снимок не прочитался — ничего не ушло
   TOAST.length = 0; SENT.length = 0; press(histBtn(F.ids.no)); fbShot({files: [{name: 'битый'}], value: 'x'});
   out.histBroken = [TOAST.slice(), SENT.length, FB.rcpBusy || ''];
+
+  // ═══ «История»: «Чека нет» у уже внесённого расхода ═══
+  FB.months[F.month] = F.book0; FB.rcpBusy = ''; FB.rcpFor = null;
+  const A = F.ids.a, B = F.ids.b, C = F.ids.c;
+  const noBtn = id => buttons(fbHistRow(rowOf(id))).find(b => b.text === 'Чека нет');
+  // кнопка строки: нажата ли, что пошлёт нажатие, заперта ли; и подписана ли строка «без чека»
+  const noSt = id => { const b = noBtn(id); return b ? [b.attrs['aria-pressed'], b.attrs['data-on'], 'disabled' in b.attrs, /без чека/.test(hist(id).meta)] : null; };
+  // ответ сервера: книга, в которой у названных записей отметка такая
+  const withNo = flags => { const b = JSON.parse(JSON.stringify(fbBook(F.month)));
+    b.days.forEach(d => d.expenses.forEach(x => { if(x.id in flags) x.no_receipt = flags[x.id]; })); return {ok: true, book: b}; };
+  const sentNo = () => SENT.map(x => [x.body.id, x.body.on]);
+  const rowA = fbHistRow(rowOf(A));
+  out.noRow = {btns: hist(A).btns, st: noSt(A), marked: noSt(F.ids.no), markedBtns: hist(F.ids.no).btns, photo: noSt(F.ids.photo),
+    shape: /^<div class="rp-history-row rp-history-exp"><div class="rp-history-copy">[\s\S]*?<\/div><\/div>\s*<div class="rp-history-amount">[\s\S]*?<\/div>\s*<div class="rp-history-actions">[\s\S]*<\/button><\/div><\/div>$/.test(rowA),
+    inCopy: /<div class="rp-history-copy">(?:(?!<div class="rp-history-amount">)[\s\S])*<div class="rp-history-actions">/.test(rowA)};
+  // нажали — строка отзывается сразу, запрос ушёл, ответа ещё нет
+  SENT.length = 0; TOAST.length = 0; APPLIED = 0; PAGEPAINT = 0; LOADS = 0;
+  let rel; ANSWERS.push({wait: new Promise(r => { rel = r; }), res: F.mark_res});
+  press(noBtn(A)); await tick();
+  out.noWait = {st: noSt(A), book: !!rowOf(A).no_receipt, pend: JSON.stringify(FB.noPend), sent: SENT.map(x => [x.url, x.method, x.body]), run: !!FB.noRun,
+                painted: PAGEPAINT, applied: APPLIED};
+  out.sentMarkOn = SENT[0].body;
+  // пока ответа нет, отметили ещё две строки: нажатия не теряются, уходят по одному, в порядке нажатий
+  ANSWERS.push({res: withNo({[A]: true, [B]: true})}, {res: withNo({[A]: true, [B]: true, [C]: true})});
+  press(noBtn(B)); press(noBtn(C)); await tick();
+  out.noQueued = {st: [noSt(A), noSt(B), noSt(C)], sent: SENT.length, q: (FB.noQ || []).map(x => [x.id, x.on])};
+  rel(); await LASTRUN; await tick();
+  out.noDone = {st: [noSt(A), noSt(B), noSt(C)], sent: sentNo(), pend: JSON.stringify(FB.noPend), q: (FB.noQ || []).length, run: !!FB.noRun,
+                applied: APPLIED, toast: TOAST.slice(), loads: LOADS, book: [A, B, C].map(id => !!rowOf(id).no_receipt)};
+  // нажатая кнопка снимает отметку: серверу уходит on: false
+  SENT.length = 0; ANSWERS.push({res: withNo({[A]: false})});
+  press(noBtn(A)); await LASTRUN;
+  out.noOff = {sent: sentNo(), st: noSt(A), other: noSt(B)};
+  out.sentMarkOff = SENT[0].body;
+  // два нажатия подряд по одной строке: уходят оба, по порядку; ответ на первое не перерисовывает строку по-старому
+  SENT.length = 0; let rel2; const seen = [];
+  ANSWERS.push({wait: new Promise(r => { rel2 = r; }), res: withNo({[B]: false})}, {res: withNo({[B]: true})});
+  ONPAINT = () => { seen.push(noSt(B)[0]); };
+  press(noBtn(B)); await tick(); press(noBtn(B)); await tick();
+  out.noTwice = {sentBefore: SENT.length, q: (FB.noQ || []).map(x => [x.id, x.on])};
+  rel2(); await LASTRUN; ONPAINT = null;
+  out.noTwiceDone = {sent: sentNo(), st: noSt(B), seen, pend: JSON.stringify(FB.noPend)};
+  // отказы сервера и «связи нет»: строка возвращается к книге
+  out.noErr = {};
+  for(const err of ['not_found', 'has_photo', 'иное', '']){
+    TOAST.length = 0; LOADS = 0; SENT.length = 0;
+    ANSWERS.push({fail: err ? {error: err} : {}});
+    press(noBtn(C)); await LASTRUN;
+    out.noErr[err || 'связи нет'] = [TOAST.slice(), LOADS, noSt(C), JSON.stringify(FB.noPend), (FB.noQ || []).length, !!FB.noRun, sentNo()];
+  }
+  // сервер отказал по одной записи — нажатие по другой, ждавшее своей очереди, уходит
+  TOAST.length = 0; SENT.length = 0; let rel3;
+  ANSWERS.push({wait: new Promise(r => { rel3 = r; }), fail: {error: 'has_photo'}}, {res: withNo({[A]: true})});
+  press(noBtn(C)); await tick(); press(noBtn(A)); await tick(); rel3(); await LASTRUN;
+  out.noErrNext = {sent: sentNo(), a: noSt(A), c: noSt(C), toast: TOAST.slice(), pend: JSON.stringify(FB.noPend)};
+  // связи нет — ждавшие нажатия не уходят, их строки возвращаются к книге
+  TOAST.length = 0; SENT.length = 0; let rel4;
+  ANSWERS.push({wait: new Promise(r => { rel4 = r; }), fail: {}});
+  press(noBtn(C)); await tick(); press(noBtn(A)); await tick(); const waitA = noSt(A); rel4(); await LASTRUN;
+  out.noNetDrop = {sent: sentNo(), waitA, a: noSt(A), pend: JSON.stringify(FB.noPend), q: (FB.noQ || []).length, toast: TOAST.slice(), run: !!FB.noRun};
+  // после обрыва очередь жива: следующее нажатие уходит
+  SENT.length = 0; ANSWERS.push({res: withNo({[A]: false})}); press(noBtn(A)); await LASTRUN;
+  out.noAfterDrop = {sent: sentNo(), a: noSt(A)};
+  // пока к расходу прикладывается чек, «Чека нет» заперта у всех строк
+  FB.rcpBusy = F.ids.plain; SENT.length = 0;
+  out.noBusy = [noSt(B)[2], press(noBtn(B)), (fbHistNoRcp(B, false), SENT.length), JSON.stringify(FB.noPend)];
+  FB.rcpBusy = '';
+  // у расхода с чеком кнопки нет, что бы ни ждало в очереди
+  FB.noPend = {[F.ids.photo]: true}; out.noPhotoPend = [noSt(F.ids.photo), /без чека/.test(hist(F.ids.photo).meta)]; FB.noPend = {};
   out.pressErr = PRESSERR;
   console.log(JSON.stringify(out));
 })().catch(e => { console.log(JSON.stringify({crash: String(e && e.stack || e)})); });
@@ -540,6 +754,8 @@ def приложение(F):
              "чека нет": _fn(src, "function fbRcpNo(){"),
              "камера истории": _fn(src, "function fbHistRcp(id){"),
              "отправка чека": _fn(src, "async function fbRcpSend(id, кадр){"),
+             "чека нет в истории": _fn(src, "function fbHistNoRcp(id, on){"),
+             "очередь отметок": _fn(src, "async function fbNoRcpRun(){"),
              "снимок": _fn(src, "function fbShot(inp){"),
              "чек строки рента": _fn(src, "function fbRentRcp(l, s){"),
              "камера рента": _fn(src, "function fbRentShotPick(id){"),
@@ -657,12 +873,13 @@ def приложение(F):
     # ── «История» ──
     отмена = ["Отменить", "fbEntryDel(this.dataset.id, this)", False]
     добавить = ["Добавить чек", "fbHistRcp(this.dataset.id)", False]
+    чеканет = ["Чека нет", "fbHistNoRcp(this.dataset.id, this.dataset.on === '1')", False]
     открыть = ["Открыть фото чека", "fbShotOpen(this.dataset.id, this.dataset.n)", False]
-    eq("строка расхода без чека: «Добавить чек» и «Отменить»; пометки «без чека» нет",
-       (o["rows0"]["plain"]["btns"], "без чека" in o["rows0"]["plain"]["meta"]), ([добавить, отмена], False))
-    eq("с чеком: «Открыть фото чека», добавлять нечего", (o["rows0"]["photo"]["btns"], "без чека" in o["rows0"]["photo"]["meta"]), ([открыть, отмена], False))
+    eq("строка расхода без чека: «Добавить чек», «Чека нет» и «Отменить»; пометки «без чека» нет",
+       (o["rows0"]["plain"]["btns"], "без чека" in o["rows0"]["plain"]["meta"]), ([добавить, чеканет, отмена], False))
+    eq("с чеком: «Открыть фото чека», добавлять и отмечать нечего", (o["rows0"]["photo"]["btns"], "без чека" in o["rows0"]["photo"]["meta"]), ([открыть, отмена], False))
     eq("внесён с «Чека нет»: подписан «без чека», чек добавить можно",
-       (o["rows0"]["no"]["btns"], o["rows0"]["no"]["meta"]), ([добавить, отмена], "масло · без чека · записал Т"))
+       (o["rows0"]["no"]["btns"], o["rows0"]["no"]["meta"]), ([добавить, чеканет, отмена], "масло · без чека · записал Т"))
     eq("подпись «Добавить чек» не длиннее «Открыть фото чека» — строка с «Депозитом» и «Отменить» не переносится там, где не переносилась строка с чеком",
        len(o["rows0"]["plain"]["btns"][0][0]) <= len(o["rows0"]["photo"]["btns"][0][0]), True)
     eq("«Добавить чек» открывает камеру для этой записи", o["histPick"], [1, True, None])
@@ -675,12 +892,48 @@ def приложение(F):
                        "as": "Тест", "photo": True, "thumb": "data:image/jpeg;base64,МИНИA"})
     eq("ответ сервера: «Чек добавлен», книга новая, у строки «Открыть фото чека»; соседняя строка снова отперта",
        o["histDone"], {"busy": "", "toast": ["Чек добавлен"], "applied": 1, "row": {"btns": [открыть, отмена], "meta": "масло · записал Т"},
-                       "no": {"btns": [добавить, отмена], "meta": "масло · без чека · записал Т"}, "rcpFor": None})
+                       "no": {"btns": [добавить, чеканет, отмена], "meta": "масло · без чека · записал Т"}, "rcpFor": None})
     слова = {"not_found": ("Записи уже нет", 1), "has_photo": ("Чек уже добавлен", 1), "photo_big": ("Снимок слишком тяжёлый, снимите ещё раз", 0),
              "bad_photo": ("Снимок не открылся, снимите ещё раз", 0), "иное": ("Не удалось добавить чек", 0)}
     eq("отказы сервера — своими словами; «нет записи» и «чек уже есть» перечитывают месяц; кнопка снова отперта",
        o["err"], {k: [[t], n, "", 1, добавить] for k, (t, n) in слова.items()})
     eq("снимок не прочитался — сказано, к записи ничего не ушло", o["histBroken"], [["Не смогли прочитать снимок"], 0, ""])
+
+    # ── «История»: «Чека нет» у уже внесённого расхода ──
+    A, B, C = ids["a"], ids["b"], ids["c"]
+    не, да = ["false", "1", False, False], ["true", "0", False, True]         # кнопка не нажата / нажата, строка без подписи / «без чека»
+    eq("«Чека нет» в строке «Истории»: у расхода без чека не нажата и поставит отметку, у отмеченного нажата и снимет; у расхода с чеком кнопки нет",
+       (o["noRow"]["btns"], o["noRow"]["st"], o["noRow"]["markedBtns"], o["noRow"]["marked"], o["noRow"]["photo"]),
+       ([добавить, чеканет, отмена], не, [добавить, чеканет, отмена], да, None))
+    eq("кнопки строки расхода — отдельным рядом под названием и суммой, во всю ширину строки, а не в колонке слева от суммы",
+       (o["noRow"]["shape"], o["noRow"]["inCopy"]), (True, False))
+    eq("у нажатой «Чека нет» в строке и у ряда кнопок свои правила вида",
+       [src.count("#ambar-rp-design .rp-history-actions button[aria-pressed=true]{background:var(--rp-gold);color:#251c0c}"),
+        src.count("#ambar-rp-design .rp-history-row.rp-history-exp{flex-wrap:wrap;row-gap:0}"),
+        src.count("#ambar-rp-design .rp-history-exp>.rp-history-actions{flex:0 0 100%;min-width:0}")], [1, 1, 1])
+    eq("нажали — строка сразу с отметкой (кнопка нажата, «без чека»), хотя книга ещё прежняя; запрос ушёл: POST book/entry/no-receipt {id, on: true, as}",
+       o["noWait"], {"st": да, "book": False, "pend": json.dumps({A: True}, separators=(",", ":")), "run": True, "painted": 1, "applied": 0,
+                     "sent": [["/api/owner/finance/book/entry/no-receipt", "POST", {"id": A, "on": True, "as": "Тест"}]]})
+    eq("пока ответа нет, отметили ещё две строки: все три с отметкой, второй и третий запросы ждут своей очереди",
+       o["noQueued"], {"st": [да, да, да], "sent": 1, "q": [[B, True], [C, True]]})
+    eq("ответы пришли: три запроса ушли по одному, в порядке нажатий; книга применена трижды, отметки в книге; очередь пуста, всплывающего нет",
+       o["noDone"], {"st": [да, да, да], "sent": [[A, True], [B, True], [C, True]], "pend": "{}", "q": 0, "run": False, "applied": 3, "toast": [],
+                     "loads": 0, "book": [True, True, True]})
+    eq("нажатая «Чека нет» снимает отметку: уходит on: false, строка без подписи; соседняя как была",
+       o["noOff"], {"sent": [[A, False]], "st": не, "other": да})
+    eq("два нажатия подряд по одной строке: первый запрос в пути, второй ждёт", o["noTwice"], {"sentBefore": 1, "q": [[B, True]]})
+    eq("оба ушли по порядку (снять, поставить); ответ на первое не перерисовал строку по-старому — она всё время показывала последнее нажатие",
+       o["noTwiceDone"], {"sent": [[B, False], [B, True]], "st": да, "seen": ["false", "true", "true", "true"], "pend": "{}"})
+    слова = {"not_found": ("Записи уже нет", 1), "has_photo": ("Чек уже добавлен", 1), "иное": ("Не удалось отметить", 0), "связи нет": ("Не удалось отметить", 0)}
+    eq("отказы — своими словами; «нет записи» и «чек уже есть» перечитывают месяц; строка возвращается к книге, очередь свободна",
+       o["noErr"], {k: [[t], n, да, "{}", 0, False, [[C, False]]] for k, (t, n) in слова.items()})
+    eq("сервер отказал по одной записи — нажатие по другой, ждавшее своей очереди, ушло и принято",
+       o["noErrNext"], {"sent": [[C, False], [A, True]], "a": да, "c": да, "toast": ["Чек уже добавлен"], "pend": "{}"})
+    eq("связи нет — ждавшее нажатие не ушло, его строка вернулась к книге; сказано один раз",
+       o["noNetDrop"], {"sent": [[C, False]], "waitA": не, "a": да, "pend": "{}", "q": 0, "toast": ["Не удалось отметить"], "run": False})
+    eq("после обрыва очередь жива: следующее нажатие ушло", o["noAfterDrop"], {"sent": [[A, False]], "a": не})
+    eq("пока к расходу прикладывается чек, «Чека нет» заперта: нажатие никуда не ведёт, запрос не уходит", o["noBusy"], [True, "заперта", 0, "{}"])
+    eq("у расхода с чеком кнопки нет и подписи «без чека» нет, что бы ни ждало в очереди", o["noPhotoPend"], [None, False])
     return o
 
 
@@ -711,6 +964,16 @@ async def обратно(db, fr, F, o):
        (200, True, False, "Тест", True, "data:image/jpeg;base64,МИНИA"))
     код, отв = await зови(fr.handle_entry_photo_set, "POST", o["sentAttach"])
     eq("тот же запрос к расходу, где чек уже есть, — 409 has_photo (страница скажет «Чек уже добавлен»)", (код, отв.get("error")), (409, "has_photo"))
+    # «Чека нет» из «Истории»: страница слала его к расходу a — шлём то же к расходу c, которого заготовка не трогала
+    код, отв = await зови(fr.handle_entry_no_receipt, "POST", {**o["sentMarkOn"], "id": F["ids"]["c"]})
+    doc = await db.fin_entry_get(F["ids"]["c"])
+    eq("«Чека нет» из «Истории»: принято, отметка в записи, подписана именем со страницы; в строке книги ответа она есть",
+       (код, doc.get("no_receipt"), doc.get("no_receipt_by"), строка(отв["book"], F["ids"]["c"])["no_receipt"]), (200, True, "Тест", True))
+    код, отв = await зови(fr.handle_entry_no_receipt, "POST", {**o["sentMarkOff"], "id": F["ids"]["c"]})
+    eq("снятие из «Истории»: принято, отметки и её полей в записи нет",
+       (код, sorted(k for k in (await db.fin_entry_get(F["ids"]["c"])) if k.startswith("no_receipt"))), (200, []))
+    код, отв = await зови(fr.handle_entry_no_receipt, "POST", {**o["sentMarkOn"], "id": F["ids"]["photo"]})
+    eq("тот же запрос к расходу с чеком — 409 has_photo (страница скажет «Чек уже добавлен»)", (код, отв.get("error")), (409, "has_photo"))
 
 
 async def main():

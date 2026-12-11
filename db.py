@@ -7504,7 +7504,22 @@ async def fin_entry_photo_on(eid: str, by: str) -> bool:
     r = await d.fin_entries.update_one(
         {"_id": eid, "photo": {"$ne": True}},
         {"$set": {"photo": True, "photo_by": by, "photo_at": datetime.now(timezone.utc)},
-         "$unset": {"no_receipt": ""}})
+         "$unset": {"no_receipt": "", "no_receipt_by": "", "no_receipt_at": ""}})
+    return r.matched_count > 0
+
+
+async def fin_entry_no_receipt(eid: str, on: bool, by: str = "") -> bool:
+    """«Чека нет» у уже внесённой записи книги: поставить (on) или снять. Одним
+    запросом и только пока у записи нет чека — с чеком отметка ни к чему, и
+    чек, приложенный с другого телефона в ту же секунду, она не перекроет.
+    Кто и когда поставил — в записи (no_receipt_by, no_receipt_at); у отметки,
+    сказанной при записи расхода, этих полей нет: её автор — автор записи.
+    False — записи нет или чек у неё уже есть."""
+    d = _db_or_none()
+    if d is None or not eid: return False
+    upd = ({"$set": {"no_receipt": True, "no_receipt_by": by, "no_receipt_at": datetime.now(timezone.utc)}} if on
+           else {"$unset": {"no_receipt": "", "no_receipt_by": "", "no_receipt_at": ""}})
+    r = await d.fin_entries.update_one({"_id": eid, "photo": {"$ne": True}}, upd)
     return r.matched_count > 0
 
 

@@ -5120,6 +5120,16 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-history-actions{display:flex;align-items:center;gap:6px;margin-top:9px;flex-wrap:wrap}
 #ambar-rp-design .rp-history-actions:empty{display:none}
 #ambar-rp-design .rp-history-actions button{background:var(--rp-raised);border-radius:8px;padding:7px 9px;font-size:10px;min-height:44px}
+/* «Чека нет» в строке «Истории» — тот же переключатель, что на форме статьи (.rp-receipt-no): нажатая — золотом */
+#ambar-rp-design .rp-history-actions button[aria-pressed=true]{background:var(--rp-gold);color:#251c0c}
+/* Кнопки строки расхода — во всю ширину строки, под названием и суммой, а не в колонке слева от суммы: с
+   «Чека нет» (11 дек 2026) кнопок у расхода без чека до четырёх («Добавить чек», «Чека нет», «Депозит» или
+   «Аванс», «Отменить»), и в колонке они не вставали в один ряд уже при ширине 390. У строки с подписью
+   (комментарий, «записал …») первая кнопка стоит там же, где стояла; у строки без подписи — на 7 px ниже:
+   высоту первого ряда там задаёт сумма. У строки перевода (.rp-history-row без .rp-history-exp) всё
+   по-прежнему. */
+#ambar-rp-design .rp-history-row.rp-history-exp{flex-wrap:wrap;row-gap:0}
+#ambar-rp-design .rp-history-exp>.rp-history-actions{flex:0 0 100%;min-width:0}
 /* Строка фильтра статей (пакет ChatGPT AMBAR-RP-FILTERS, 4 дек 2026): значок, выбор
    («Все расходы» / название / «N категории»), шеврон; выбрано — золотом, рядом крестик
    сброса. Сам выбор — нижней панелью .rp-sheet (ниже). Одна и та же строка на карточке
@@ -29387,24 +29397,28 @@ function fbHistHtml(b){
 // «Отменить» (fbEntryDel: вопрос называет расход, строка гаснет и уходит); сумма справа.
 // С 11 дек 2026 у расхода без чека на месте «Открыть фото чека» стоит «Добавить чек»
 // (fbHistRcp: камера, снимок сразу уходит к записи), а расход, внесённый с «Чека нет», подписан «без чека».
-// Подпись короткая нарочно: кнопка не шире «Открыть фото чека», и строка с «Депозитом» и «Отменить»
-// встаёт в один ряд там же, где вставала строка с чеком.
+// Подпись короткая нарочно: кнопка не шире «Открыть фото чека».
+// Рядом с «Добавить чек» — «Чека нет» (fbHistNoRcp): отметка ставится и снимается и у уже внесённого
+// расхода; нажатая кнопка золотая, как на форме статьи. Пока сервер не ответил, строка показывает то, что
+// нажали (FB.noPend), — и кнопкой, и подписью «без чека».
 function fbHistRow(e){
   const t = e.kind_t ? (e.who ? `${e.kind_t} · ${escS(e.who)}` : e.kind_t) : (e.line_name ? escS(e.line_name) : escS(e.comment || 'Расход'));
+  const ждёт = (FB.noPend || {})[e.id], noR = !e.photo && (ждёт !== undefined ? ждёт : !!e.no_receipt);
   const sub = [!e.kind && e.who ? 'кому ' + escS(e.who) : '', e.car_t ? escS(e.car_t) : '',
                e.pay === 'hands' ? 'из выручки на руках' + (e.hands_day ? ' за ' + escS(fbDayT(e.hands_day)) : '') : '',
                e.route_from || e.route_to ? `${escS(e.route_from || '?')} → ${escS(e.route_to || '?')}` : '',
                e.line_name && e.comment ? escS(e.comment) : '', e.kind_t && e.comment ? escS(e.comment) : '',
                e.deposit ? 'депозит' : '', e.dep_use ? 'из депозита ' + fbFmt(e.dep_use) : '',
-               e.no_receipt && !e.photo ? 'без чека' : '',
+               noR ? 'без чека' : '',
                e.by ? 'записал ' + escS(e.by) : ''].filter(Boolean).join(' · ');
   const acts = (e.photo ? `<button type="button" data-id="${escS(e.id)}" data-n="${escS(e.line_name || e.comment || 'Чек/документ')}" onclick="fbShotOpen(this.dataset.id, this.dataset.n)">Открыть фото чека</button>`
-      : `<button type="button" data-id="${escS(e.id)}" onclick="fbHistRcp(this.dataset.id)"${FB.rcpBusy ? ' disabled' : ''}>${FB.rcpBusy === e.id ? 'Добавляю…' : 'Добавить чек'}</button>`)
+      : `<button type="button" data-id="${escS(e.id)}" onclick="fbHistRcp(this.dataset.id)"${FB.rcpBusy ? ' disabled' : ''}>${FB.rcpBusy === e.id ? 'Добавляю…' : 'Добавить чек'}</button>`
+        + `<button type="button" data-id="${escS(e.id)}" data-on="${noR ? '0' : '1'}" aria-pressed="${noR ? 'true' : 'false'}" onclick="fbHistNoRcp(this.dataset.id, this.dataset.on === '1')"${FB.rcpBusy ? ' disabled' : ''}>Чека нет</button>`)
     + fbDepBtnRp(e)
     + `<button type="button" data-id="${escS(e.id)}" onclick="fbEntryDel(this.dataset.id, this)" aria-label="Отменить расход"${FB.delBusy === e.id ? ' disabled' : ''}>Отменить</button>`;
-  return `<div class="rp-history-row"><div class="rp-history-copy"><div class="rp-history-name">${t}</div>${sub ? `<div class="rp-history-meta">${sub}</div>` : ''}
-      <div class="rp-history-actions">${acts}</div></div>
-    <div class="rp-history-amount">${fbFmt(e.amount)}<small class="rp-unit"> AED</small></div></div>`;
+  return `<div class="rp-history-row rp-history-exp"><div class="rp-history-copy"><div class="rp-history-name">${t}</div>${sub ? `<div class="rp-history-meta">${sub}</div>` : ''}</div>
+    <div class="rp-history-amount">${fbFmt(e.amount)}<small class="rp-unit"> AED</small></div>
+    <div class="rp-history-actions">${acts}</div></div>`;
 }
 // «Депозит»/«Аванс» из уже записанного расхода — кнопка в строке истории
 // (то же правило, что у fbDepBtn на странице бюджета, в виде пакета)
@@ -32597,6 +32611,45 @@ async function fbRcpSend(id, кадр){
     if(err === 'not_found' || err === 'has_photo') try{ await fbLoad(FB.month, true); }catch(e2){}
     fbPagePaint();
   }
+}
+// «Чека нет» у уже внесённого расхода (владелец, 11 дек 2026, на вопрос «Отмечать «Чека нет» и у уже внесённых
+// расходов?» — «Да, добавить»): кнопка в строке «Истории» рядом с «Добавить чек». Нажали — отметка стоит,
+// ещё раз — снята. Кнопка отзывается сразу: что хотят видеть, лежит в FB.noPend, пока сервер не ответил.
+// Запросы идут по одному, в порядке нажатий (FB.noQ): отмечают подряд несколько строк — ни одно нажатие не
+// теряется, а книга из ответа на последнее уже знает про все. Серверу уходит само состояние (on), а не
+// «переключи».
+function fbHistNoRcp(id, on){
+  if(!id || FB.rcpBusy) return;
+  FB.noPend = {...(FB.noPend || {}), [id]: !!on};
+  FB.noQ = [...(FB.noQ || []), {id, on: !!on}];
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+  fbPagePaint();
+  if(!FB.noRun) fbNoRcpRun();
+}
+async function fbNoRcpRun(){
+  FB.noRun = true;
+  try{
+    while((FB.noQ || []).length){
+      const {id, on} = FB.noQ[0]; FB.noQ = FB.noQ.slice(1);
+      // ответ пришёл — строка снова живёт по книге, если по ней не ждёт следующее нажатие
+      const free = () => { if(!(FB.noQ || []).some(x => x.id === id)){ const p = {...(FB.noPend || {})}; delete p[id]; FB.noPend = p; } };
+      try{
+        const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry/no-receipt',
+          {method: 'POST', body: {id, on, as: _meName()}});
+        free();
+        if(res.book){ fbApply(res.book); fbPaint(); }
+      }catch(e){
+        const err = ((e && e.payload) || {}).error || '';
+        // сервер отказал по этой записи — её ждущие нажатия ни к чему; ответа нет вовсе — ни к чему и остальные
+        FB.noQ = err ? (FB.noQ || []).filter(x => x.id !== id) : [];
+        if(err) free(); else FB.noPend = {};
+        _toast(err === 'not_found' ? 'Записи уже нет' : err === 'has_photo' ? 'Чек уже добавлен' : 'Не удалось отметить');
+        // записи уже нет или чек приложили с другого телефона — подтянуть месяц, чтобы строка стала настоящей
+        if(err === 'not_found' || err === 'has_photo') try{ await fbLoad(FB.month, true); }catch(e2){}
+      }
+      fbPagePaint();
+    }
+  }finally{ FB.noRun = false; }
 }
 // Чек к записи: кнопка-таблетка под строкой — «Открыть фото чека».
 function fbRcpBtn(e){

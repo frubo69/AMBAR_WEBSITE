@@ -5566,6 +5566,10 @@ def _wo_row(r: dict, cat: dict) -> dict:
         "kind": r.get("kind", ""), "note": r.get("note", ""),
         "by": r.get("by", ""), "district": r.get("district", ""),
         "district_code": r.get("district_code", ""), "thumb": r.get("thumb", ""),
+        # Записано в STAR своей рукой (руками, по коду, ревизией): подпись «by»
+        # тогда — учётка STAR, а не тот, кто разбил. Окно удержания такого
+        # автора плательщиком не ставит и не предлагает (_comp_star_author).
+        "own": bool(r.get("own")),
         # Списания старше согласования поля не имеют вовсе — они были учтены
         # сразу, и показывать их вечно ждущими решения нельзя.
         "state": r.get("state") or "ok",
@@ -6046,6 +6050,11 @@ async def handle_writeoff_compensate(request):
     if split:
         who = ", ".join(x["who"] for x in split)
         amount = sum(x["amount"] for x in split)
+    if who and amount:
+        if await _comp_star_author(await db.writeoff_get(wid),
+                                   [x["who"] for x in split] if split else [who]):
+            return web.json_response({"error": "own_author"}, status=400,
+                                     headers=CORS_HEADERS)
     doc = await db.writeoff_compensate(wid, who, amount, note,
                                        request.get("owner_id") or 0, by_name, split)
     if not doc:
@@ -6067,6 +6076,56 @@ async def handle_writeoff_compensate(request):
         log.warning(f"[writeoff] про удержание не сообщили: {e}")
     return web.json_response({"ok": True, "id": wid, "comp": _comp_view(doc)},
                              headers=CORS_HEADERS)
+
+
+async def _team_names() -> set:
+    """Имена людей команды — те, под которыми у человека живут деньги: водители
+    реестра (и уехавшие), операторы, старшие, люди «Зарплат». Точные, без
+    сведения регистра: удержание ищет строку ведомости по имени буква в букву."""
+    import config_staff as _staff
+    names: set = set()
+    for читать in (_staff.all_driver_names, _staff.operator_names,
+                   lambda: [x.get("operator") for x in (_staff.DISTRICT_STAFF or [])],
+                   lambda: [x.get("name") for x in (_staff.SENIOR_OPERATORS or [])],
+                   lambda: list(_staff.SENIOR_STAR_IDS or {})):
+        try:
+            names |= {str(n or "").strip() for n in читать()}
+        except Exception as e:                       # noqa: BLE001
+            log.warning(f"[writeoff] список команды не прочитан: {e}")
+    try:
+        for d in await db.fin_people_get():
+            key = str(d.get("_id") or "").strip()
+            names |= {key, key.split(" · ")[0].strip()}
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[writeoff] люди «Зарплат» не прочитаны: {e}")
+    names.discard("")
+    return names
+
+
+async def _comp_star_author(doc: dict | None, names: list) -> str:
+    """Имя из names, с которого по этому списанию удержать нельзя, — или пусто.
+
+    Списание, записанное в STAR своей рукой (own), подписано учёткой STAR. Это
+    подпись того, кто вносил, а не человек команды: зарплаты у неё нет. Окно
+    удержания ставило автора списания плательщиком по умолчанию — у заявки
+    водителя это верно (кто разбил, тот и записал), у своей записи автором
+    выходила сама учётка, и стояла она выбранной в конце списка, под
+    «Старшими». Нажали водителя — стало двое, сумма легла пополам, а в
+    «Зарплатах» появилась строка с именем учётки и удержанием на ней (владелец,
+    11 дек 2026: «амбар вообще к этому причастен быть не должен / удержание
+    было только с водителя»).
+
+    Страница автора своей записи больше не выбирает и не предлагает (woCompOpen,
+    поле own строки списания). Здесь та же граница для страницы, открытой до
+    выкладки: с подписи учётки STAR, записавшей это списание, удержания нет.
+    Старший, внёсший списание со своей учётки под именем из расписания, —
+    человек команды, с него удержать можно."""
+    if not doc or not doc.get("own"):
+        return ""
+    by = str(doc.get("by") or "").strip()
+    if not by or by not in {str(n or "").strip() for n in names}:
+        return ""
+    return "" if by in await _team_names() else by
 
 
 def _split_parse(body: dict) -> list | None:

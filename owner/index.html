@@ -52648,7 +52648,14 @@ async function woCompOpen(ev, id, режим){
   // Список людей — из штатного расписания: удержать можно и не с того, кто
   // списывал. Разбить может один, а отвечать за это — другой.
   if(!CREW) try{ CREW = await ownerApi.ownerFetch('/api/owner/staff'); }catch(e){ CREW = null; }
-  const who = (r.comp || {}).who || r.by || '';
+  // С кого по умолчанию — с того, кто записал: водитель разбил и сам внёс.
+  // Списание, внесённое в STAR своей рукой (own), подписано учёткой STAR: это
+  // не человек команды, её не выбираем и в список не ставим. Раньше она стояла
+  // выбранной в конце списка, под «Старшими»: нажали водителя — стало двое, и
+  // сумма легла пополам на водителя и на учётку (владелец, 11 дек 2026: «амбар
+  // вообще к этому причастен быть не должен / удержание было только с водителя»).
+  const author = r.own ? '' : (r.by || '');
+  const who = (r.comp || {}).who || author;
   // Виноват может быть и оператор, не только водитель. Люди — районами, теми
   // же карточками, что «Кто на каком районе»: оператор в шапке, водители
   // чипами; район списания — первым. Старшие — отдельной карточкой.
@@ -52670,7 +52677,7 @@ async function woCompOpen(ev, id, режим){
     </div>`).join('');
   const seniors = ((CREW || {}).seniors || []).filter(Boolean);
   const known = new Set([...dist.flatMap(d => [d.operator, ...(d.drivers || []).map(nm)]), ...seniors]);
-  const extra = r.by && !known.has(r.by) ? [r.by] : [];
+  const extra = author && !known.has(author) ? [author] : [];
   const tail = (seniors.length || extra.length) ? `<div class="crw-c">
       <div class="crw-c-h"><span class="crw-c-n">Старшие</span></div>
       <div class="crw-c-b">${[...seniors, ...extra].map(n => chip(n, 'headset')).join('')}</div>

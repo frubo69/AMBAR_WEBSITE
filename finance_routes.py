@@ -166,7 +166,7 @@ async def _sales(days: list[str]) -> dict:
         parts = cash_math.pay_parts(o)
         if parts is not None:
             s["cash"] += parts["cash"]
-            s["crypto"] += parts["crypto"]
+            s["crypto"] += cash_math.book_crypto(o)      # то же число идёт в книгу крипты «к распределению»
             s["card"] += parts["transfer"]
             if parts["cash"]:
                 s["tips_cash"] += int(o.get("tip") or 0)
@@ -176,7 +176,7 @@ async def _sales(days: list[str]) -> dict:
         if m == "debt":
             s["debt"] += total
         elif m == "crypto" or o.get("crypto_paid"):
-            s["crypto"] += total
+            s["crypto"] += cash_math.book_crypto(o)
         elif _is_prepaid(o):
             s["card"] += total
         else:
@@ -1329,9 +1329,15 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
         bk = e.get("book") if e.get("book") in BOOKS else "rp"
         by_day_entries.setdefault(e.get("day"), {"rp": [], "np": [], "in": [], "mv": []})[bk].append(
             _entry_view(e, line_names))
-    # Книга крипты (crypto_book): сколько свободной сейчас и сколько на счету
-    # РП было на начало месяца. Свободную предлагаем целиком в РП+ первого дня,
-    # который ждёт подтверждения; следующему ждущему — уже ноль.
+    # Книга крипты (crypto_book): сколько свободной и сколько на счету РП было
+    # на начало месяца. Свободная — по заказам и по дням (владелец, 11 дек
+    # 2026: «сколько по заказам поступило… пусть это и распределяет ровным
+    # счётом. Если 9-го поступило 11350, распределил 8к — у меня осталось 3350,
+    # на след. день капнуло ещё 7, я распределил 8к — осталось на 11 число»):
+    # ждущему дню — остаток прошлых дней плюс его крипта по заказам, в РП+ из
+    # них — до нормы дня, остальное переходит на следующий день. До 11 дек
+    # свободную (по сети, с отчётом — по отчёту) целиком получал первый
+    # ждущий день, а следующим доставался ноль.
     import crypto_book
     cb = await crypto_book.state()
     # Крипта на счету РП на начало: по книге крипты (по_дням уже держит
@@ -1342,7 +1348,9 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
         opening["opening"]["rp_cr_open"] = cb.get("open_rp") or 0.0
     else:
         opening["opening"]["rp_cr_open"] = crypto_book.rp_before(cb["by_day"], days[0])
-    free_run = cb["free_fact"] if cb["ready"] else 0.0     # по факту на кошельке, не по книге
+    # Свободная по дням — рабочая копия: в ней подтверждённое, а по ходу месяца
+    # из неё вычитается и то, что предложено ждущим дням раньше текущего.
+    пул = dict(cb.get("pool") or {}) if cb["ready"] else {}
     # Сверка смены (shift_recon, владелец, 9 окт 2026): разница по факту —
     # подтверждённая оператором у водителя или вписанная старшим в «Сборе
     # выручки» — встаёт в «Собрал по факту», пока число не вписано руками здесь.
@@ -1382,19 +1390,33 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
             if past and base > 0:
                 aside, aside_src = float(int(base // 2)), "half"
         # РП+ криптой (владелец, 2 окт 2026: «сначала считай, сколько криптой
-        # пришло на кошелёк, потом — сколько докинуть из налички»). У
-        # подтверждённого дня сумма заморожена. У ждущего: вписанное руками
-        # (но не больше свободной), иначе — вся свободная крипта.
-        cr, cr_src = 0.0, ""
+        # пришло…, потом — сколько докинуть из налички»; 11 дек 2026: пришло —
+        # по заказам, остаток переходит на следующий день). У подтверждённого
+        # дня сумма заморожена. У ждущего есть cr_max — остаток прошлых дней
+        # плюс крипта этого дня по заказам (и не больше того, что не взято
+        # днями после); предложение cr_sug — из них до нормы дня (нормы нет —
+        # всё); вписанное руками — оно, но не больше cr_max. Что не ушло в
+        # РП+, остаётся в свободной следующему дню. cr_left — остаток
+        # свободной на конец дня при этой раскладке.
+        cr, cr_src, cr_sug, cr_max, cr_left = 0.0, "", 0.0, 0.0, 0.0
+        cr_on = bool(cb["ready"]) and d >= cb["start_day"] and not before
         if m.get("ok"):
             cr, cr_src = calc._n(m.get("collected_cr")), "manual"
-        elif past and base > 0 and d >= cb["start_day"] and cb["ready"]:
+            if cr_on:
+                cr_max = round(cr + crypto_book.free_at(пул, d), 2)     # доложить можно то, что ещё свободно
+        elif past and base > 0 and cr_on:
+            cr_max = round(crypto_book.free_at(пул, d), 2)
+            норма = calc._n(budget["norm"])
+            cr_sug = round(min(cr_max, норма) if норма > 0 else cr_max, 2)
             if m.get("collected_cr") is not None:
-                cr, cr_src = min(calc._n(m.get("collected_cr")), max(0.0, free_run)), "manual"
+                cr, cr_src = min(calc._n(m.get("collected_cr")), cr_max), "manual"
             else:
-                cr, cr_src = max(0.0, free_run), "free"
+                cr, cr_src = cr_sug, "free"
             cr = round(cr, 2)
-            free_run = round(free_run - cr, 2)
+            if cr:
+                пул[d] = round(пул.get(d, 0.0) - cr, 2)
+        if cr_on and d <= today:
+            cr_left = round(sum(v for k, v in пул.items() if k <= d), 2)
         collected, collected_src = m.get("collected"), "manual"
         if collected is None:
             collected_src = ""
@@ -1429,6 +1451,7 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
             ok=bool(m.get("ok")) and not before, pending=past and base > 0 and not m.get("ok"),
             expenses=en["rp"], payouts=en["np"], moves=en["mv"]))
         meta[d] = dict(aside_src=aside_src, collected_src=collected_src, cr_src=cr_src, ins=en["in"],
+                       cr_sug=cr_sug, cr_max=cr_max, cr_left=cr_left,
                        extra_manual=m.get("extra_rp"), ok_by=m.get("ok_by") or "",
                        tips_cash=s["tips_cash"], base=base)
     book = calc.compute(rows, opening["opening"])
@@ -1449,6 +1472,10 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
                  note=m.get("note") or "", future=d > today, today=d == today,
                  aside_src=meta[d]["aside_src"], collected_src=meta[d]["collected_src"],
                  cr_src=meta[d]["cr_src"],
+                 # крипта дня: что система предложит в РП+ (cr_sug), сколько можно
+                 # положить самое большее (cr_max) и остаток свободной на конец
+                 # дня — он переходит на следующий (cr_left)
+                 cr_sug=meta[d]["cr_sug"], cr_max=meta[d]["cr_max"], cr_left=meta[d]["cr_left"],
                  ins=meta[d]["ins"], extra_manual=meta[d]["extra_manual"],
                  ok_by=meta[d]["ok_by"], tips_cash=meta[d]["tips_cash"],
                  pay_by=m.get("pay_by") or "",
@@ -1496,10 +1523,17 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
                 # учёт с какого дня (fin_start) и пересчёт сейфа по стопкам
                 start_day=start, safe_fact=_safe_fact(mdoc, book["days"]),
                 prev_month=_prev_month(month), budget=budget,
-                # крипта сейчас: свободная и на счету РП — экранам, которые
-                # предлагают раскладку и спрашивают, чем платили
+                # крипта сейчас: свободная (остаток по заказам, ещё не положенный
+                # в РП+ подтверждённых дней) и на счету РП — экранам, которые
+                # спрашивают, чем платили, и выводят крипту в наличные; сколько
+                # положить в РП+ дня — у самого дня (cr_sug / cr_max)
+                # free_days — сколько свободной можно взять записью этого дня
+                # (вывод в наличные задним числом): не больше остатка на конец
+                # дня и каждого дня после него
                 crypto={**{k: cb[k] for k in ("ready", "rate", "rp", "book", "start_day")},
-                        "free": cb["free_fact"], "free_book": cb["free"], "wallet": cb.get("wallet")},
+                        "free": cb["free_fact"], "free_book": cb["free"], "wallet": cb.get("wallet"),
+                        "free_days": ({d: round(crypto_book.free_at(cb.get("pool") or {}, d), 2)
+                                       for d in days if cb["start_day"] <= d <= today} if cb["ready"] else {})},
                 # депозиты за все месяцы: что лежит у контрагентов и что вернулось
                 deposits=await _deposits())
     if not light:
@@ -1563,8 +1597,11 @@ async def handle_book(request):
 # Все под _CR_LOCK у того, кто зовёт. None — можно, иначе тело отказа (409).
 async def _cr_alloc_check(day: str, new: float, was: float) -> dict | None:
     """Сколько крипты кладём в РП+ дня: new — станет, was — уже лежит в книге
-    (у неподтверждённого дня — ноль). Больше свободной не положить; меньше
-    сделать можно, только если из положенного ещё не потратили."""
+    (у неподтверждённого дня — ноль). Больше свободной этого дня не положить:
+    свободная дня — остаток прошлых дней плюс его крипта по заказам, и не
+    больше того, что не взято днями после (crypto_book.free_at; владелец, 11
+    дек 2026). Меньше сделать можно, только если из положенного ещё не
+    потратили."""
     import crypto_book
     if new <= 0 and was <= 0:
         return None
@@ -1574,8 +1611,10 @@ async def _cr_alloc_check(day: str, new: float, was: float) -> dict | None:
     if new > 0 and day < st["start_day"]:
         return {"error": "crypto_early", "from": st["start_day"]}
     delta = round(new - was, 2)
-    if delta > st["free_fact"] + crypto_book.EPS:
-        return {"error": "no_free", "free": st["free_fact"], "max": round(st["free_fact"] + was, 2)}
+    if delta > crypto_book.EPS:
+        free = crypto_book.free_at(st["pool"], day)
+        if delta > free + crypto_book.EPS:
+            return {"error": "no_free", "free": free, "max": round(free + was, 2)}
     if delta < -crypto_book.EPS:
         have = crypto_book.rp_min_from(st["by_day"], day)
         if -delta > have + crypto_book.EPS:
@@ -1602,14 +1641,16 @@ async def _cr_withdraw_split(day: str, amount: float, fee_ours: float = 0.0):
 
     fee_ours — наша половина комиссии: наличных пришло amount, а крипты ушло
     amount + fee_ours. Берётся тем же порядком — сперва свободная (сначала на
-    сами наличные, остаток её — на комиссию), потом счёт РП.
+    сами наличные, остаток её — на комиссию), потом счёт РП. Свободная — та,
+    что есть этим днём (crypto_book.free_at): остаток по заказам на конец дня
+    и не больше того, что не взято днями после.
 
     Отдаёт (наличные из свободной, наличные с РП, комиссия из свободной, отказ)."""
     import crypto_book
     st = await crypto_book.state()
     if not st["ready"]:
         return 0.0, 0.0, 0.0, {"error": "crypto_unready"}
-    free = max(0.0, st["free_fact"])
+    free = crypto_book.free_at(st["pool"], day)
     rp = max(0.0, crypto_book.rp_min_from(st["by_day"], day))
     надо = round(amount + fee_ours, 2)
     if надо > free + rp + crypto_book.EPS:

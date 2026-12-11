@@ -163,6 +163,27 @@ def is_crypto_emu(o: dict) -> bool:
     return bool((o or {}).get("crypto_emu"))
 
 
+def book_crypto(o: dict) -> int:
+    """Сколько по заказу пришло криптой для книги: часть раскладки, иначе
+    весь заказ, если он криптовый. «Эмуляция», «без оплаты» и «в долг» — не
+    крипта. Одно число на два места: столбец «Крипта» дня в книге финансов
+    (finance_routes._sales) и приход «к распределению» в книге крипты
+    (crypto_book.orders_by_day) — владелец, 11 дек 2026: «вот сколько по
+    заказам поступило, где у нас же пишет крипта 11350, вот пусть это и
+    распределяет ровным счётом»."""
+    if is_crypto_emu(o):
+        return 0
+    m = str((o or {}).get("payment_method") or "").lower()
+    if m == "free":
+        return 0
+    p = pay_parts(o)
+    if p is not None:
+        return int(p["crypto"])
+    if m == "debt":
+        return 0
+    return int(o.get("total") or 0) if (m == "crypto" or o.get("crypto_paid")) else 0
+
+
 def pays_cash(o: dict) -> bool:
     """Деньги за заказ прошли через руки водителя."""
     return str(o.get("payment_method") or "").lower() not in ("free", "debt") and not is_prepaid(o)

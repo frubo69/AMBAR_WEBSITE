@@ -27497,10 +27497,17 @@ function fbDepGo(id, mode){
 // «надо обязательно писать, сколько мы из свободной крипты должны взять, а
 // остальное — из крипты в РП перемещаем в наличку»). Делит сервер; здесь — то
 // же правило для глаз: сперва свободная, остальное с крипта-счёта РП.
+// Свободная крипта для записи этим днём: с 11 дек 2026 она считается по
+// заказам и по дням — записью прошлого дня не взять то, что пришло после него
+// (free_days книги); дня в книге нет — общий остаток.
+function fbCrFree(c, day){
+  const v = (c.free_days || {})[day];
+  return Math.max(0, +(v != null ? v : c.free) || 0);
+}
 function fbCrHintHtml(day, amount, feeUsdt){
   const c = fbCr(day.slice(0, 7));
   if(!c.ready) return 'Кошелёк ещё не прочитан';
-  const free = Math.max(0, +c.free || 0), rp = Math.max(0, +c.rp || 0), r2 = v => Math.round(v * 100) / 100;
+  const free = fbCrFree(c, day), rp = Math.max(0, +c.rp || 0), r2 = v => Math.round(v * 100) / 100;
   const есть = `Свободной крипты <b>${walAed(free)}</b> · на счёте РП <b>${walAed(rp)}</b> AED`;
   if(!(amount > 0)) return есть;
   // Комиссия: вся — в наших дирхамах по курсу, наша половина уходит из крипты
@@ -27520,7 +27527,7 @@ function apCrHintHtml(day, amount, feeUsdt){
   const row = (name, val, sub, cls) => `<div class="ap-row"><span class="ap-row-main"><span class="ap-name">${name}</span>${sub ? `<span class="ap-sub">${sub}</span>` : ''}</span><span class="ap-value${cls ? ' ' + cls : ''}">${val}</span></div>`;
   const aed = v => `${walAed(v)} <small class="ap-unit">AED</small>`;
   if(!c.ready) return '<p class="ap-pad ap-note" role="status">Кошелёк ещё не прочитан</p>';
-  const free = Math.max(0, +c.free || 0), rp = Math.max(0, +c.rp || 0), r2 = v => Math.round(v * 100) / 100;
+  const free = fbCrFree(c, day), rp = Math.max(0, +c.rp || 0), r2 = v => Math.round(v * 100) / 100;
   let out = row('Свободная крипта', aed(free)) + row('На счёте РП', aed(rp));
   if(!(amount > 0)) return out;
   const fee = r2((+feeUsdt || 0) * (+c.rate || 3.5)), наша = r2(fee / 2), надо = r2(amount + наша);
@@ -27868,15 +27875,16 @@ function cdyTyped(el){
 // Набранное, но ещё не записанное. Пока текст поля расходится с записанным
 // (data-was), день считается по полям — теми же правилами, что на сервере
 // (finance_routes.build): Барракуде без своей суммы — половина выручки вниз до
-// целого; крипта без своей суммы — вся свободная, что осталась после ждущих дней
-// раньше этого (у подтверждённого дня — ноль); РП наличными без своей суммы —
-// норма минус крипта вверх до целого, но не больше остатка после Барракуды; ЧП —
-// остаток. Ничего не набрано — числа книги как есть (dirty: false). sugA / sugC /
+// целого; крипта без своей суммы — предложение книги d.cr_sug: из остатка прошлых
+// дней и крипты этого дня по заказам — до нормы дня, остальное переходит на
+// следующий день (владелец, 11 дек 2026; у подтверждённого дня — ноль); РП
+// наличными без своей суммы — норма минус крипта вверх до целого, но не больше
+// остатка после Барракуды; ЧП — остаток. Ничего не набрано — числа книги как есть (dirty: false). sugA / sugC /
 // sugR — что система поставит в опустевшее поле. Не-число в поле — как «не
 // набрано». Сверено с сервером тестом tools/test_cash_day_preview.py.
 function cdyPreview(d){
   const n = v => +v || 0, own = v => v !== null && v !== undefined;
-  const live = !d.before && !d.future, base = Math.max(0, n(d.base)), norm = n(d.norm), m = d.manual || {}, mon = d.day.slice(0, 7);
+  const live = !d.before && !d.future, base = Math.max(0, n(d.base)), norm = n(d.norm), m = d.manual || {};
   const read = id => {
     const el = document.getElementById(id), t = el ? cdyTyped(el) : null;
     return !t || t.same || Number.isNaN(t.now) ? null : t;
@@ -27884,15 +27892,7 @@ function cdyPreview(d){
   const A = read('cdBarra'), C = read('cdCrypto'), R = read('cdRp'), dirty = !!(A || C || R);
   const sugA = live && base > 0 ? Math.floor(base / 2) : 0;
   const aside = A ? (A.now === null ? sugA : A.now) : n(d.aside);
-  let sugC = 0;
-  if(!d.ok && live && base > 0){
-    const c = fbCr(mon), b = fbBook(mon);
-    if(c.ready && d.day >= (c.start_day || '9999')){
-      let free = n(c.free);
-      for(const x of (b && b.days) || []) if(x.day < d.day && !x.ok) free -= n(x.collected_cr);
-      sugC = Math.max(0, Math.round(free * 100) / 100);
-    }
-  }
+  const sugC = !d.ok && live && base > 0 ? Math.max(0, n(d.cr_sug)) : 0;
   const cr = C ? (C.now === null ? sugC : Math.max(0, C.now)) : n(d.collected_cr);
   const sugR = live && base > 0 && norm > 0 ? Math.max(0, Math.min(Math.ceil(Math.max(0, norm - cr) - 1e-9), Math.max(0, base - aside))) : 0;
   const rpOwn = R ? R.now !== null : own(m.collected);
@@ -28024,8 +28024,9 @@ function cdyDialPos(S, v, isSug){
   return Math.min(S.kMax, v / CDY_UNIT);
 }
 // Пределы шкалы поля на сейчас: от нуля до того, что осталось от выручки после
-// соседнего поля (крипта — до всей свободной), так что ЧП шкалой в минус не
-// увести. Сосед-предложение считается целиком: «Барракуду» тянут до «выручка −
+// соседнего поля (крипта — до d.cr_max: остаток прошлых дней плюс крипта этого
+// дня по заказам, у подтверждённого дня — вписанное плюс ещё свободное), так что
+// ЧП шкалой в минус не увести. Сосед-предложение считается целиком: «Барракуду» тянут до «выручка −
 // норма РП», а не до всей выручки. Уже вписанное больше предела предел
 // поднимает до себя — уменьшить его шкалой можно, увеличить нет.
 function cdyDialRange(d, field){
@@ -28033,7 +28034,7 @@ function cdyDialRange(d, field){
   let max, sug, now;
   if(field === 'aside'){ max = P.base - (P.rpOwn ? P.collected : P.need); sug = P.sugA; now = P.aside; }
   else if(field === 'collected'){ max = P.base - P.aside; sug = P.sugR; now = P.collected; }
-  else{ max = d.ok ? n(d.collected_cr) + n(fbCr(d.day.slice(0, 7)).free) : P.sugC; sug = P.sugC; now = P.cr; }
+  else{ max = n(d.cr_max); sug = P.sugC; now = P.cr; }
   const inp = document.getElementById(id), isSug = !!inp && cdyTyped(inp).now === null;
   if(isSug) sug = now;                              // поле по предложению: предложение — то, что в нём стоит
   return Object.assign(cdyDialGrid(Math.max(max, now), sug), {now, isSug});

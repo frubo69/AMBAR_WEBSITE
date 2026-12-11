@@ -7775,6 +7775,26 @@ async def orders_between(since_iso: str, until_iso: str) -> list:
     return await cur.to_list(length=50000)
 
 
+async def orders_crypto_since(since_iso: str) -> list:
+    """Доставленные заказы, в оплате которых может быть крипта (способ
+    «крипта», отметка crypto_paid или раскладка оплаты), по времени приёма с
+    since_iso и дальше — приход книги крипты «к распределению» (crypto_book).
+    Отбор здесь с запасом: сколько из заказа крипта, решает
+    cash_math.book_crypto — та же функция, что считает «Крипту» дня в книге
+    финансов из orders_between; условия по статусу и тесту — те же."""
+    d = _db_or_none()
+    if d is None: return []
+    cur = d.orders.find(
+        {"timestamp": {"$gte": since_iso}, "status": "delivered", "test": {"$ne": True},
+         "$or": [{"payment_method": {"$regex": "^crypto$", "$options": "i"}},
+                 {"crypto_paid": {"$nin": [None, False, 0, ""]}},
+                 {"pay_parts": {"$exists": True}}]},
+        {"_id": 0, "order_id": 1, "timestamp": 1, "confirmed_at": 1, "day": 1,
+         "total": 1, "payment_method": 1, "paid": 1, "prepaid": 1, "crypto_paid": 1,
+         "pay_parts": 1, "crypto_emu": 1})
+    return await cur.to_list(length=50000)
+
+
 async def supplies_between(day_from: str, day_to: str) -> list:
     """Поставки по учётному дню — основная и с других баз."""
     d = _db_or_none()

@@ -316,6 +316,7 @@ def страница(данные):
         "fbAmt / fbTxt": (_line(src, "function fbAmt(id){") or "") + (_line(src, "function fbTxt(id){") or "") or None,
         "apAmt": _fn(src, "function apAmt(v, o){"),
         "apEmpty": _line(src, "function apEmpty(icon, text, card){"),
+        "fbCrFree": _fn(src, "function fbCrFree(c, day){"),      # свободная крипта дня записи (11 дек 2026)
         "apCrHintHtml": _fn(src, "function apCrHintHtml(day, amount, feeUsdt){"),
         "apKbOut": _fn(src, "function apKbOut(){"),
         "fbAddToggle": _fn(src, "function fbAddToggle(book){"),

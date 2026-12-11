@@ -4,13 +4,24 @@
 
     python3 tools/crypto_stand_server.py [port]         # по умолчанию 8791
 
-Выдуманный кошелёк: GET /stand/inflow?aed=2000 — «клиент заплатил» (в наших
-дирхамах), GET /stand/out?aed=500 — «с кошелька ушло». Суммы и имена выдуманы.
+С 11 дек 2026 крипта «к распределению» считается по заказам, остаток переходит
+на следующий день. Стенд начинает учёт за три дня до сегодня и кладёт заказы
+из примера владельца: в первый день криптой 11 350 (7 450 целиком и 3 900
+частью комбинированного), во второй 7 000, в третий ничего, сегодня 400; норма
+дня 8 000. Районы за эти дни на стенде считаются сдавшими выручку (замок сбора
+не об этом).
+
+GET /stand/order?aed=3000&day=YYYY-MM-DD — «заказ оплатили криптой» (день по
+умолчанию — сегодня). Выдуманный кошелёк: GET /stand/inflow?aed=2000 — «пришло
+на кошелёк» (в наших дирхамах), GET /stand/out?aed=500 — «с кошелька ушло»: на
+распределение они больше не влияют, только на экран кошелька. Суммы выдуманы.
 """
 import asyncio, os, sys, time, logging
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-os.environ["MONGO_URI"] = ""; os.environ.setdefault("AMBAR_OWNER_IDS", "1")
+for _k in ("MONGO_URI", "BOT_TOKEN", "SUPPORT_BOT_TOKEN", "OPERATOR_BOT_TOKEN", "AMBAR_OWNER_BOT_TOKEN", "DRIVER_BOT_TOKEN"):
+    os.environ[_k] = ""                           # до импорта кода проекта: стенд не ходит ни в базу, ни в телеграм
+os.environ.setdefault("AMBAR_OWNER_IDS", "1")
 logging.basicConfig(level=logging.WARNING)
 from aiohttp import web                                            # noqa: E402
 from mongomock_motor import AsyncMongoMockClient                   # noqa: E402
@@ -54,9 +65,17 @@ async def seed():
     async def _tr(a, limit=200, pages=6, min_ts=0):
         return [dict(t) for t in sorted(W["tr"], key=lambda t: -t["ts"]) if t["ts"] >= min_ts]
     tron.get_balance, tron.get_transfers = _bal, _tr
+    async def _сдали(day, *a, **k):               # замок сбора: районы выручку сдали
+        return [], []
+    fr._cash_wait = _сдали
+    from datetime import datetime, timedelta
+    import fin_start
     today = fr._biz_day()
     month = today[:7]
-    await db.fin_month_set(month, {"norm": 9700})
+    день = lambda k: (datetime.strptime(today, "%Y-%m-%d") - timedelta(days=k)).strftime("%Y-%m-%d")
+    for m in {день(3)[:7], month}:
+        await db.fin_month_set(m, {"norm": 8000})
+    await fin_start.set_day(день(3), "стенд")
     await cb.sync()                                   # книга заведена: открытие 0
     await asyncio.sleep(0.01)
     n = 0
@@ -66,9 +85,27 @@ async def seed():
         n += 1
         await db._db.orders.insert_one({"order_id": f"S{n}", "timestamp": f"{d}T14:00:00", "status": "delivered",
                                         "total": 38000 + 1500 * n, "tip": 0, "office_id": "jvc"})
+    # крипта по заказам — пример владельца: 11 350, на следующий день ещё 7 000
+    for k, сумма, ещё in ((3, 7450, {"payment_method": "crypto", "paid": True}),
+                          (3, 9350, {"payment_method": "cash", "pay_parts": {"cash": 5450, "crypto": 3900, "transfer": 0}}),
+                          (2, 4430, {"payment_method": "crypto", "paid": True}),
+                          (2, 5300, {"payment_method": "cash", "pay_parts": {"cash": 2730, "crypto": 2570, "transfer": 0}}),
+                          (0, 400, {"payment_method": "crypto", "paid": True})):
+        await order(сумма, день(k), **ещё)
     move(1000)
     await cb.sync()
-    await seed_report()
+    try:
+        await seed_report()
+    except Exception as e:                            # noqa: BLE001 — отчёт стенду не обязателен
+        logging.warning(f"[stand] отчёт кошелька не загружен: {e}")
+
+
+async def order(aed, day, **ещё):
+    """Заказ с криптой: доставлен в день day."""
+    W["n"] += 1
+    await db._db.orders.insert_one({"order_id": f"C{W['n']}", "timestamp": f"{day}T15:{W['n'] % 60:02d}:00",
+                                    "status": "delivered", "total": int(aed), "tip": 0, "office_id": "jvc",
+                                    **(ещё or {"payment_method": "crypto", "paid": True})})
 
 
 async def seed_report():
@@ -115,6 +152,14 @@ async def h_inflow(request):
     return web.json_response({"ok": True, **r, "state": {k: v for k, v in (await cb.state()).items() if k != "by_day"}})
 
 
+async def h_order(request):
+    day = request.query.get("day") or fr._biz_day()
+    await order(float(request.query.get("aed") or 1000), day)
+    wr._drop_cache()
+    st = await cb.state()
+    return web.json_response({"ok": True, "day": day, "orders": st.get("orders"), "free": st.get("free"), "pool": st.get("pool")})
+
+
 async def h_out(request):
     move(float(request.query.get("aed") or 500), False)
     await asyncio.sleep(0.01)
@@ -139,6 +184,7 @@ def main():
     app.on_startup.append(_start)
     fr.setup(app); wr.setup(app)
     app.router.add_get("/stand/inflow", h_inflow)
+    app.router.add_get("/stand/order", h_order)
     app.router.add_get("/stand/out", h_out)
     app.router.add_get("/stand/report", h_report)
     app.router.add_route("*", "/api/{tail:.*}", h_any)

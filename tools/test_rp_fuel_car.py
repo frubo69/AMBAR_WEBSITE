@@ -141,7 +141,7 @@ def приложение():
     src = open(os.path.join(ROOT, "owner", "index.html"), encoding="utf-8").read()
     блок = re.search(r"function fbIsFuel\(l\)\{.*?\n(?=// Открытая страница расхода — статья или аренда)", src, re.S)
     части = {"машины": блок.group(0) if блок else None,
-             "статья": _fn(src, "function fbLinePay(id, who, car){"),
+             "статья": _fn(src, "function fbLinePay(id, who, car, st){"),
              "плитки": _fn(src, "function fbRpSections(b){"),
              "строка истории": _fn(src, "function fbHistRow(e){"),
              "история": _fn(src, "function fbHistOpen(line, from){"),
@@ -166,6 +166,8 @@ const fbLinePayHtml = (b, l) => 'FORM ' + l.id, fbLineDock = () => 'DOCK', fbHis
 const rpoMount = (page, key, html, dock) => { LOG.push(['mount', page, key]); MOUNT = {page, key, html, dock}; };
 const rpoPaint = () => {};
 const fbRpOutDayFit = () => {}, fbRpDayBind = () => {};   // лента дней формы (9 дек 2026) — своя проверка в test_rp_day_receipt.py
+// шаги кнопки дока, набранное в форме и итог записи (11 дек 2026) — своя проверка в test_fin_done_flow.py
+const FD = {x: null}, fdOn = () => false, fbLineStep = () => {}, fbLineKeep = () => null;
 const fbWhoPage = id => { LOG.push(['who', id]); }, fbSecPage = g => { LOG.push(['sec', g]); }, fbRpOutPage = () => { LOG.push(['rpout']); };
 const accFinRP = () => {};
 let MOUNT = null, ACC_BACK = null;

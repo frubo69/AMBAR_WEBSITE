@@ -5,9 +5,9 @@
 какое число выбрано, вносить»).
 
 Смысл: в STAR на странице расхода «РП−» (статья и страница оплат) сверху стоит
-лента дней — тот же день, что листает карточка на главной «РП−». «Записать» и
-«Оплатил» пишут тем днём, что стоит на ленте; чек можно приложить, но без него
-расход тоже принимается.
+лента дней — тот же день, что листает карточка на главной «РП−». «Внести расход»
+(до 11 дек 2026 — «Записать») и «Оплатил» пишут тем днём, что стоит на ленте; чек
+можно приложить, но без него расход тоже принимается.
 
   • сервер: расход из РП без снимка принят у любой статьи — обычной, «Что-то
     ещё», аренды офиса, рента машин (у него чек был обязателен с 29 сен); в
@@ -25,11 +25,13 @@
     ленте; у прошедшего месяца страница открывается на его последнем дне;
   • STAR: в «Месяцах» главной день не держится — страница расхода оттуда
     открывается на сегодня;
-  • STAR: «Записать», «Вернуть в РП» и «Оплатил» берут день в момент нажатия;
+  • STAR: «Внести расход», «Вернуть в РП» и «Оплатил» берут день в момент
+    нажатия (с 11 дек 2026 кнопки дока зовут fbLineGo / fbDepRetGo — они ведут
+    по шагам формы, а день берут так же, перед самой записью);
     без чека запрос уходит без поля photo, с чеком — с ним; прошедший день —
     с вопросом; возврат депозита раньше дня внесения не уходит вовсе;
   • STAR: клавиатура ушла — высота полосы вкладок перемеряется (иначе
-    «Записать» оставалась под полосой).
+    кнопка дока оставалась под полосой).
 
     python3 tools/test_rp_day_receipt.py
 """
@@ -196,6 +198,13 @@ def приложение():
              "режим": _fn(src, "function fbRpOutMode(m){"),
              "главная": _fn(src, "function fbRpOutPage(){"),
              "док": _fn(src, "function fbLineDock(b, l){"),
+             "слово кнопки": _line(src, "function fbLineGoT(l){"),
+             "набранное": _fn(src, "function fbLineKeep(){"),
+             "шаги": (_fn(src, "function fbLineStepOf(noAmt){") or "") + (_line(src, "const FB_LINE_PRE = [") or "") + (_line(src, "function fbLineWalk(){") or "")
+                     + (_fn(src, "function fbLineStep(){") or "") + (_re(src, r"const FB_LINE_NEED = \{.*?\};\n") or "") + (_fn(src, "function fbLineNext(){") or ""),
+             "нажатие": _fn(src, "async function fbLineGo(){"),
+             "шаги возврата": (_fn(src, "function fbDepStepOf(){") or "") + (_fn(src, "function fbDepStep(){") or ""),
+             "нажатие возврата": _fn(src, "async function fbDepRetGo(id){"),
              "форма": _fn(src, "function fbLinePayHtml(b, l){"),
              "оплаты": _fn(src, "function fbRentPayHtml(b){"),
              "чек формы": _fn(src, "function fbRcpInner(){"),
@@ -213,7 +222,7 @@ def приложение():
         return
     eq("оболочка «РП−» слушает уход фокуса один раз — при создании корня", src.count("addEventListener('focusout', rpoKbOut)"), 1)
     eq("страницы статьи и оплат вешают жест ленты после каждой отрисовки",
-       [("fbRpDayBind();" in (_fn(src, h) or "")) for h in ("function fbLinePay(id, who, car){", "function fbLinePayPaint(){", "function fbRentPay(grp){")]
+       [("fbRpDayBind();" in (_fn(src, h) or "")) for h in ("function fbLinePay(id, who, car, st){", "function fbLinePayPaint(force){", "function fbRentPay(grp){")]
        + ["fbRpDayBind();" in (_line(src, "function fbRentPayPaint(){") or "")], [True, True, True, True])
     eq("у ленты свои правила вида (панель .rp-daybar)", src.count("#ambar-rp-design .rp-daybar{"), 1)
     js = r"""
@@ -319,18 +328,26 @@ const form = fbLinePayHtml(DEC, DEC.budget.lines[0]), pay = fbRentPayHtml(DEC);
 out.pages = [form.indexOf('<section class="rp-panel rp-daybar" id="rpDay"'), form.indexOf('<SUM>') > 0, /<DEPS 2026-12-07>/.test(form),
              pay.indexOf('<section class="rp-panel rp-daybar" id="rpDay"'), /<ROW LC>/.test(pay), /Добавить чек\/документ/.test(form)];
 out.rcp = [fbRentRcp({id: 'LC'}, null).replace(/<[^>]*>/g, ''), fbRentRcp({id: 'LC'}, {thumb: 't'}).replace(/<[^>]*>/g, '')];
-// док: день берётся в момент нажатия
-const click = (code, self) => { const got = []; (new Function('fbEntryAdd', 'fbDepReturn', 'fbRpDay', 'fbBook', 'FB', code)).call(self || {},
-  (b, d) => got.push(['add', b, d]), (id, d) => got.push(['ret', id, d]), fbRpDay, fbBook, FB); return got[0]; };
-set('2026-12', 0); FB.depRet = null;
-let dock = fbLineDock(DEC, DEC.budget.lines[0]);
-const sub = (dock.match(/id="rpSubmit" onclick="([^"]*)"/) || [])[1];
-out.dock = [sub, click(sub)]; FB.rpoOff = 2; out.dock.push(click(sub));
-FB.depRet = 'D1'; dock = fbLineDock(DEC, DEC.budget.lines[0]);
-const ret = (dock.match(/data-id="D1" onclick="([^"]*)">Вернуть в РП/) || [])[1];
-FB.rpoOff = 1; out.dockRet = [ret, click(ret, {dataset: {id: 'D1'}})]; FB.rpoOff = 0; out.dockRet.push(click(ret, {dataset: {id: 'D1'}}));
-FB.depRet = null;
+// док: день берётся в момент нажатия. С 11 дек 2026 кнопки дока зовут fbLineGo / fbDepRetGo: те ведут по
+// шагам формы и перед самой записью берут день ленты; запись и возврат на время нажатия подменены.
+const press = async (code, self) => {
+  const got = [], add = fbEntryAdd, back = fbDepReturn;
+  fbEntryAdd = async (b, d) => { got.push(['add', b, d]); }; fbDepReturn = async (id, d) => { got.push(['ret', id, d]); };
+  try{ await (new Function('fbLineGo', 'fbDepRetGo', 'return ' + code)).call(self || {}, fbLineGo, fbDepRetGo); } finally{ fbEntryAdd = add; fbDepReturn = back; }
+  return got[0];
+};
 (async () => {
+  // форма заполнена, шагов не осталось — нажатие сразу вносит
+  els['fbAmt-rp'] = {value: '120', focus(){}}; els['fbCmt-rp'] = {value: 'слова', focus(){}, dataset: {}}; FB.lpage = 'LG'; FB.lseen = true;
+  set('2026-12', 0); FB.depRet = null;
+  let dock = fbLineDock(DEC, DEC.budget.lines[0]);
+  const sub = (dock.match(/id="rpSubmit"[^>]*? onclick="([^"]*)"/) || [])[1];
+  out.dock = [sub, await press(sub)]; FB.rpoOff = 2; out.dock.push(await press(sub));
+  FB.depRet = 'D1'; dock = fbLineDock(DEC, DEC.budget.lines[0]);
+  const ret = (dock.match(/id="rpRetGo" data-id="D1"[^>]*? onclick="([^"]*)">Вернуть в РП/) || [])[1];
+  els.fbDepAmt = {value: '1500', focus(){}}; els.fbDepLost = {value: '', focus(){}}; FB.retSeen = true;
+  FB.rpoOff = 1; out.dockRet = [ret, await press(ret, {dataset: {id: 'D1'}})]; FB.rpoOff = 0; out.dockRet.push(await press(ret, {dataset: {id: 'D1'}}));
+  FB.depRet = null; FB.retSeen = false; delete els.fbDepAmt; delete els.fbDepLost; delete els['fbAmt-rp']; delete els['fbCmt-rp']; FB.lpage = null; FB.lseen = false;
   const fill = (amt, cmt, shot) => { els['fbAmt-rp'] = {value: amt, focus(){}}; els['fbCmt-rp'] = {value: cmt, focus(){}}; delete els['fbWho-rp']; delete els['fbFrom-rp'];
                                      FB.shot = shot ? {photo: 'P', thumb: 'T'} : null; FB.line = 'LG'; FB.lineSet = true; FB.lpage = 'LG'; FB.lcar = null; FB.dep = false; FB.depUse = false; };
   const run = async f => { SENT.length = 0; TOAST.length = 0; ASKED.length = 0; await f(); return {sent: SENT.map(b => [b.day, b.book, b.amount, b.line || '', 'photo' in b ? b.photo : null, b.thumb || null]), toast: TOAST.slice(), asked: ASKED.slice()}; };
@@ -411,9 +428,9 @@ FB.depRet = null;
     eq("на странице статьи и на странице оплат лента стоит первой; депозиты статьи знают день ленты; кнопка чека — «Добавить чек/документ»",
        o["pages"], [0, True, True, 0, True, True])
     eq("строка чека у рента: «Добавить чек/документ», со снимком — «Чек/документ добавлен»", o["rcp"], ["Добавить чек/документ", "Чек/документ добавлен"])
-    eq("«Записать» берёт день в момент нажатия — док при листании не перерисовывается",
-       o["dock"], ["fbEntryAdd('rp', fbRpDay(fbBook(FB.month)))", ["add", "rp", "2026-12-08"], ["add", "rp", "2026-12-06"]])
-    eq("«Вернуть в РП» — так же", o["dockRet"], ["fbDepReturn(this.dataset.id, fbRpDay(fbBook(FB.month)))", ["ret", "D1", "2026-12-07"], ["ret", "D1", "2026-12-08"]])
+    eq("«Внести расход» берёт день в момент нажатия — док при листании не перерисовывается",
+       o["dock"], ["fbLineGo()", ["add", "rp", "2026-12-08"], ["add", "rp", "2026-12-06"]])
+    eq("«Вернуть в РП» — так же", o["dockRet"], ["fbDepRetGo(this.dataset.id)", ["ret", "D1", "2026-12-07"], ["ret", "D1", "2026-12-08"]])
     eq("без чека сегодня: запрос ушёл без поля photo, без вопроса и без «Нужен чек»",
        o["addNoShot"], {"sent": [["2026-12-08", "rp", 120, "LG", None, None]], "toast": [], "asked": []})
     eq("с чеком: снимок и миниатюра в запросе", o["addShot"]["sent"], [["2026-12-08", "rp", 120, "LG", "P", "T"]])
@@ -439,7 +456,7 @@ FB.depRet = null;
     eq("«да» — ушёл днём ленты", (o["retBackYes"]["sent"], o["retBackYes"]["toast"]), ([["2026-12-07", "in", 1500, "", None, None]], ["В РП вернулось 1500 AED"]))
     eq("возврат сегодня — без вопроса", (o["retToday"]["sent"], o["retToday"]["asked"]), ([["2026-12-08", "in", 500, "", None, None]], []))
     eq("отказы сервера названы: раньше дня внесения, до начала учёта, прочее",
-       (o["retSrvEarly"]["toast"], o["retSrvStart"]["toast"], o["retSrvOther"]["toast"]), (["Раньше дня внесения"], ["До начала учёта"], ["Не удалось записать"]))
+       (o["retSrvEarly"]["toast"], o["retSrvStart"]["toast"], o["retSrvOther"]["toast"]), (["Раньше дня внесения"], ["До начала учёта"], ["Не удалось вернуть"]))
     eq("клавиатура ушла: через 160 мс полоса вкладок перемеряется; фокус в соседнем поле — нет", o["kb"], [1, 160, 0, 1, 1])
 
 

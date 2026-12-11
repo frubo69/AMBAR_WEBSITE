@@ -13,6 +13,11 @@ mongomock + настоящие operator_routes и stock_routes. Проверяе
   • чужой день и чужая позиция отбиваются так же, как у старшего;
   • ручки операторов закрыты охраной, а обработчик — один на оба приложения:
     разойтись правилам правки нельзя.
+
+С 12 дек 2026 операторы видят и правят только СОБРАННУЮ заявку, пока день
+закупки по ней не прошёл (до того правилась и вчерашняя), а ручек у них
+четыре — прибавился район («Не везём сюда»). Поэтому заявка здесь собрана, а
+календарный день стоит на дне смены; сам инструмент — tools/test_op_order_tool.py.
 """
 import asyncio, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -60,7 +65,9 @@ async def старший(path, query=""):
 async def main():
     db._db = AsyncMongoMockClient()["ambar_op_order"]
     SR._biz_day = lambda *a, **k: ДЕНЬ
+    SR._cal_day = lambda *a, **k: ДЕНЬ       # закупка по заявке смены — завтра: её и правят
     SR.base_drop()
+    await SR.freeze_order(ДЕНЬ)
     pid = next(iter(SR._catalog()))
 
     print("── одна заявка на двоих ───────────────────────────────────────")
@@ -106,19 +113,20 @@ async def main():
     i = src.index("async def handle_op_order_edit")
     eq("оператор ходит в обработчик склада, а не в свою копию",
        "stock_routes.handle_order_edit" in src[i:i + 500], True)
-    eq("все три ручки под охраной оператора",
-       len(re.findall(r"@require_operator\s+async def handle_op_order", src)), 3)
+    eq("все четыре ручки под охраной оператора",
+       len(re.findall(r"@require_operator\s+async def handle_op_order", src)), 4)
     eq("ручки зарегистрированы",
        ('r.add_get("/api/operator/stock/order", handle_op_order)' in src
         and 'r.add_post("/api/operator/stock/order/edit", handle_op_order_edit)' in src
-        and 'r.add_post("/api/operator/stock/order/reset", handle_op_order_reset)' in src), True)
+        and 'r.add_post("/api/operator/stock/order/reset", handle_op_order_reset)' in src
+        and 'r.add_post("/api/operator/stock/order/district", handle_op_order_district)' in src), True)
 
     print("── у операторов только правка, без остального ─────────────────")
     js = open(os.path.join(ROOT, "operator", "order.js"), encoding="utf-8").read()
-    eq("ходит только в свои три ручки",
+    eq("ходит только в свои четыре ручки",
        sorted(set(re.findall(r"/api/operator/[a-z/]+", js))),
-       ["/api/operator/stock/order", "/api/operator/stock/order/edit",
-        "/api/operator/stock/order/reset"])
+       ["/api/operator/stock/order", "/api/operator/stock/order/district",
+        "/api/operator/stock/order/edit", "/api/operator/stock/order/reset"])
     for чужое in ("supply", "status", "answer", "/api/owner"):
         eq(f"ничего про «{чужое}»", чужое in js, False)
 

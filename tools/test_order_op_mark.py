@@ -32,6 +32,13 @@ mongomock + настоящие operator_routes, stock_routes, owner_routes; ст
      перерисовывается, когда отметка появилась или сдвинулась.
   D. Операторская шлёт имя оператора с правкой и со сбросом.
 
+С 12 дек 2026 операторы правят только СОБРАННУЮ заявку, пока день закупки по
+ней не прошёл по календарю Дубая (до того правилась и вчерашняя — см.
+stock_routes.order_now): в A заявка смены собрана, а календарный день стоит на
+дне смены; в B он стоит на учётном дне, чей чек-лист читаем, — иначе с полуночи
+до десяти утра заявка, по которой закупали вчера, для операторов уже закрыта, и
+пункты о правке падали бы по часам, а не по делу.
+
     python3 tools/test_order_op_mark.py
 """
 import asyncio, json, os, re, subprocess, sys, tempfile
@@ -130,7 +137,9 @@ async def main():
     db._db = AsyncMongoMockClient()["ambar_order_op_mark"]
     ДЕНЬ = "2026-09-20"
     SR._biz_day = lambda *a, **k: ДЕНЬ
+    SR._cal_day = lambda *a, **k: ДЕНЬ       # закупка по заявке смены — завтра: её и правят
     SR.base_drop()
+    await SR.freeze_order(ДЕНЬ)
     pid = next(iter(SR._catalog()))
 
     print("── A. отметка «правил оператор» ───────────────────────────────")
@@ -174,6 +183,7 @@ async def main():
     now = datetime.now(orr.DUBAI_TZ)
     day = orr._biz_day_start(now).date().isoformat()
     вчера, завтра = сутки(day, -1), сутки(day, 1)
+    SR._cal_day = lambda *a, **k: day        # день закупки заявки смены «вчера» ещё идёт
     есть = lambda rows: next((r for r in rows if r["id"] == "order_ops"), None)
     eq("B1 заявку ещё не собирали — строки нет", есть(await строки()), None)
     # День без собранной заявки: документ есть, основы нет — это не заявка.
@@ -282,13 +292,15 @@ async def main():
 
     print("── D. операторская шлёт имя оператора ─────────────────────────")
     js = open(os.path.join(ROOT, "operator", "order.js"), encoding="utf-8").read()
-    eq("D1 имя берётся из выбранного оператора", bool(re.search(r"const кто = \(\) => \{ try \{ return curOp \|\| ''; \}", js)), True)
-    eq("D2 едет с правкой клетки", bool(re.search(r"/stock/order/edit'[\s\S]{0,200}qty: String\(qty\), as: кто\(\) \}", js)), True)
-    eq("D3 едет со сбросом", bool(re.search(r"/stock/order/reset'[\s\S]{0,120}body: \{ day: O\.d\.day, id, as: кто\(\) \}", js)), True)
+    eq("D1 имя берётся из выбранного оператора", bool(re.search(r"const me = \(\) => \{ try\{ return curOp \|\| ''; \}", js)), True)
+    eq("D2 едет с правкой клетки", bool(re.search(r"/stock/order/edit'[\s\S]{0,200}qty: String\(val\), as: me\(\)\}", js)), True)
+    eq("D3 едет со сбросом", bool(re.search(r"/stock/order/reset'[\s\S]{0,120}body: \{day, id: pid, as: me\(\)\}", js)), True)
+    eq("D3a и с районом («Не везём сюда»)",
+       bool(re.search(r"/stock/order/district'[\s\S]{0,120}body: \{day, district: x\.id, off, as: me\(\)\}", js)), True)
     стр = open(os.path.join(ROOT, "operator", "index.html"), encoding="utf-8").read()
     v = re.search(r'<script src="order\.js\?v=(\d+)"', стр)
     eq("D4 страница оператора подключает новый файл заявки, а не тот, что остался в телефоне",
-       bool(v and int(v.group(1)) >= 6), True)
+       bool(v and int(v.group(1)) >= 7), True)
 
     print("ИТОГ:", "все прошли" if not FAIL else f"провалено {len(FAIL)}: {FAIL}")
     return 1 if FAIL else 0

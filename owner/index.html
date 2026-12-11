@@ -39391,8 +39391,12 @@ async function ordLiveTick(){
     // Отметка «правил оператор» — тоже повод перерисовать: оператор может
     // сохранить клетку тем же числом, итоги не сдвинутся, а надпись под
     // состоянием заявки должна появиться, пока страница открыта (10 дек 2026).
+    // И снятый оператором район: итог мог не сдвинуться (район и так стоял
+    // пустым), а карточка обязана потускнеть и назвать, кто его выключил.
     const sig = x => JSON.stringify([x.total_qty, x.total_aed, x.edited_count, x.phase,
-      (x.supply || {}).done, (x.op_edit || {}).at || '', (x.all_rows || []).map(r => [r.id, r.need_total])]);
+      (x.supply || {}).done, (x.op_edit || {}).at || '',
+      (x.districts || []).map(y => [y.id, !!y.off, (y.off_by || {}).at || '']),
+      (x.all_rows || []).map(r => [r.id, r.need_total])]);
     const tsig = l => JSON.stringify(((l || []).find(s => s.supply_id === sid) || {}).tasks || null);
     const same = sig(d) === sig(ORD.d) && (!sl || tsig(sl.supplies) === tsig((ACC_SUP || {}).list));
     if(sl && sl.supplies) ACC_SUP = {list: sl.supplies, open: _supMain(sl.supplies)};
@@ -39708,6 +39712,16 @@ function _ordReceipt(x, t){
     return {complete: false, html: row('is-pending', 'clock-3', 'Приёмка не завершена', got > 0 ? изСкольких : '')};
   return null;
 }
+// Кто выключил район. Операторы снимают район из своей панели, пока старший
+// спит (владелец, 12 дек 2026: «нажал оператор, что везти на тиком не надо,
+// тогда в стар заявка редактируется уже с этим условием, хотя старший может и
+// вернуть любой район обратно»): у такого района слева от «Вернуть в заявку»
+// стоит, кто и во сколько. Выключил старший — «На этот день», как было.
+function _ordOffBy(x){
+  const b = (x || {}).off_by;
+  if(!b || !b.op) return 'На этот день';
+  return ['Оператор' + (b.by ? ' ' + b.by : ''), _hm(b.at)].filter(Boolean).join(' · ');
+}
 function _ordDistSub(x, qty, pos){
   return x.off ? `Не везём · было ${fmtQty(qty)} ед.`
                : `В заявке ${fmtQty(qty)} ед. · ${pos} поз.`;
@@ -39761,7 +39775,7 @@ function ordDistricts(list, dist, q){
       </button>
       ${rc ? rc.html : ''}
       <div class="oc-district-tools">${x.off
-        ? `<span>На этот день</span><button type="button" onclick="ordDistOff('${x.id}', false)">Вернуть в заявку</button>`
+        ? `<span>${escS(_ordOffBy(x))}</span><button type="button" onclick="ordDistOff('${x.id}', false)">Вернуть в заявку</button>`
         : `<span>${open ? 'Запрошенные количества' : ''}</span><button type="button" onclick="ordDistOff('${x.id}', true)">Не везём сюда</button>`}</div>
       ${open ? `<div class="oc-products">${rows.map(r => ordRow(r, x, num[r.id])).join('')}${
           rows.length >= FOLD_MIN ? `<button type="button" class="oc-collapse" onclick="ordFold('${x.id}', 1)">Свернуть список</button>` : ''}</div>` : ''}

@@ -2866,6 +2866,22 @@ async def zayavka_freeze_last() -> dict:
             "frozen_at": doc.get("frozen_at")}
 
 
+async def zayavka_freeze_last_meta() -> dict:
+    """Самая свежая собранная заявка без основы: {day, buy_day, frozen_at} или {}.
+
+    То же, что zayavka_freeze_last, только без сотен клеток: панели оператора
+    перед каждой правкой нужно знать лишь, какая заявка сейчас последняя и на
+    какой день по ней закупают."""
+    db = _db_or_none()
+    if db is None: return {}
+    doc = await db.zayavki.find_one({"base": {"$exists": True}},
+                                    {"buy_day": 1, "frozen_at": 1}, sort=[("_id", -1)])
+    if not doc:
+        return {}
+    return {"day": doc["_id"], "buy_day": doc.get("buy_day") or "",
+            "frozen_at": doc.get("frozen_at")}
+
+
 async def zayavka_last() -> dict:
     db = _db_or_none()
     if db is None: return {}
@@ -3079,16 +3095,28 @@ async def zayavka_op(day: str) -> dict:
     return (doc or {}).get("op") or {}
 
 
-async def zayavka_off_set(day: str, district: str, off: bool) -> None:
+async def zayavka_off_set(day: str, district: str, off: bool, by: str = "", op: bool = False) -> None:
     """Район не едет в эту заявку (или снова едет).
 
     Владелец, 24 сен 2026: «закупка нужна честно прям именно на один билдинг,
     дай все остальные вручную отменить и отправить на Барракуду». Решение —
-    на день: назавтра заявка собирается заново и просит всё, что нужно."""
+    на день: назавтра заявка собирается заново и просит всё, что нужно.
+
+    Рядом с решением — кто и когда его принял (off_by.<район> = {by, at, op}):
+    район снимает и оператор, пока старший спит, и старший, открыв STAR, должен
+    видеть, что район выключил не он (владелец, 12 дек 2026: «нажал оператор,
+    что везти на тиком не надо, тогда в стар заявка редактируется уже с этим
+    условием, хотя старший может и вернуть любой район обратно»). Вернули
+    район — запись о том, кто выключал, уходит вместе с решением."""
     db = _db_or_none()
     if db is None: return
+    now = datetime.now(timezone.utc)
     upd = {"$addToSet" if off else "$pull": {"off": district}}
-    upd["$set"] = {"at": datetime.now(timezone.utc)}
+    upd["$set"] = {"at": now}
+    if off:
+        upd["$set"][f"off_by.{district}"] = {"by": str(by or "")[:60], "at": now, "op": bool(op)}
+    else:
+        upd["$unset"] = {f"off_by.{district}": ""}
     await db.zayavka_edits.update_one({"_id": day}, upd, upsert=True)
 
 
@@ -3098,6 +3126,14 @@ async def zayavka_off(day: str) -> list:
     if db is None: return []
     doc = await db.zayavka_edits.find_one({"_id": day}, {"off": 1})
     return list((doc or {}).get("off") or [])
+
+
+async def zayavka_off_by(day: str) -> dict:
+    """Кто и когда выключил район из заявки дня: {район: {by, at, op}}."""
+    db = _db_or_none()
+    if db is None or not day: return {}
+    doc = await db.zayavka_edits.find_one({"_id": day}, {"off_by": 1})
+    return dict((doc or {}).get("off_by") or {})
 
 
 async def zayavka_doc(day: str) -> dict:

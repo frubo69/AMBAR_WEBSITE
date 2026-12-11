@@ -60,6 +60,12 @@ def _biz_day(ref: datetime = None) -> str:
     return (ref if ref >= anchor else ref - timedelta(days=1)).strftime("%Y-%m-%d")
 
 
+def _cal_day(ref: datetime = None) -> str:
+    """Календарный день по Дубаю — не учётные сутки: заявку собирают под утро
+    и закупают по ней в этот же календарный день (buy_day)."""
+    return (ref or datetime.now(DUBAI_TZ)).astimezone(DUBAI_TZ).strftime("%Y-%m-%d")
+
+
 def _days_between(day_a: str, day_b: str):
     """Сколько дней прошло между двумя рабочими сутками. None — если не считали."""
     if not day_a:
@@ -1645,6 +1651,13 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
     # отменить»). Расчёт по ним остаётся виден — чтобы было понятно, от чего
     # отказались, — но в заявку, в итоги и в файл магазину они не идут.
     off = set(await db.zayavka_off(day))
+    # Кто и когда выключил район: оператор, пока старший спит, или сам старший
+    # — STAR подписывает выключенный район этим (владелец, 12 дек 2026).
+    try:
+        off_by = await db.zayavka_off_by(day)
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[stock] кто выключил район — не прочитано: {e}")
+        off_by = {}
     # Что уже едет к району по открытой заявке на перемещение. Это такой же
     # приход, как товар от магазина, только бесплатный: просить его купить —
     # значит купить дважды (владелец, 18 сен 2026). И обратное: что район
@@ -1685,6 +1698,11 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
         # районы читались с разных дней, и заявка показывала смесь (24 окт 2026).
         edits = await db.zayavka_edits(day)
         off = set(await db.zayavka_off(day))
+        try:
+            off_by = await db.zayavka_off_by(day)
+        except Exception as e:                       # noqa: BLE001
+            log.warning(f"[stock] кто выключил район — не прочитано: {e}")
+            off_by = {}
     # Поставка этой заявки — ответ магазина на НЕЁ, а не любая поставка её
     # дней. Ищем по дню закупки документа (так поставка датируется с 4 ноя
     # 2026) и по дню смены (так ложился ответ, загруженный до 10:00, раньше),
@@ -1805,6 +1823,7 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
             need = max(0, int(round(float(fix)))) if fix is not None else calc
             if fix is not None and need != calc:
                 row_edited = True
+            рукой = need if fix is not None else None    # ручное число клетки
             if oid in off:
                 need = 0                             # район выключен — не везём
             moving_qty += везут
@@ -1830,6 +1849,13 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
                           # что число не с полки, а посчитанное.
                           "came": пришло,
                           "gone": ушло,
+                          # Ручное число клетки, как его поставили (None — не
+                          # правили). У выключенного района need — ноль, и
+                          # число, добавленное туда руками сверх нулевого
+                          # расчёта, иначе не видно никому; а с районом оно
+                          # вернётся. «Убрать из заявки» у оператора гасит
+                          # позицию и там — по этому полю (12 дек 2026).
+                          "fix": рукой,
                           "edited": fix is not None and need != calc}
             item_total += need
             if sug and norm > sug:
@@ -1914,6 +1940,8 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
                        # Выключенный район остаётся в списке — его видно и
                        # можно вернуть, — но в заявку и в файл не идёт.
                        "off": o in off,
+                       # Кто его выключил и когда: {by, at, op} или None.
+                       "off_by": _off_by(off_by.get(o)) if o in off else None,
                        "came": (_fr_dist.get(o, {}).get("came", 0) if frozen_base
                                 else sum(per_district[o]["came"].values()))} for o in OFFICE_IDS],
         "off": sorted(off),
@@ -5348,6 +5376,37 @@ def _op_edit(op: dict) -> dict | None:
             "by": str(op.get("by") or ""), "n": int(op.get("n") or 0)}
 
 
+def _off_by(v: dict) -> dict | None:
+    """Кто выключил район из заявки — для экрана: имя, время строкой ISO и
+    признак «из операторской»."""
+    if not (v or {}).get("at"):
+        return None
+    at = v.get("at")
+    return {"by": str(v.get("by") or ""), "op": bool(v.get("op")),
+            "at": at.isoformat() if hasattr(at, "isoformat") else str(at or "")}
+
+
+async def order_now() -> dict:
+    """Какую заявку правят сейчас: {day, buy_day, live}.
+
+    Последняя собранная заявка «живая», пока день закупки по ней не прошёл.
+    Назавтра она отработана: товар по ней забрали вчера, и до закрытия
+    текущей смены править нечего — новая соберётся при закрытии. Панель
+    оператора открывала последнюю собранную в любом случае, и 11 дек 2026
+    операторы с 05:52 до 06:22 (смену закрыли в 06:24) внесли 38 правок во
+    вчерашнюю, уже принятую заявку: в новую из них не попала ни одна, а в
+    старой они легли поверх ответа магазина. STAR этим не пользуется: старший
+    смотрит и прошлую заявку, и её правку ему никто не закрывал."""
+    try:
+        last = await db.zayavka_freeze_last_meta()
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[stock] последняя заявка не прочитана: {e}")
+        last = {}
+    day = last.get("day") or ""
+    buy = (last.get("buy_day") or next_day(day)) if day else ""
+    return {"day": day, "buy_day": buy, "live": bool(day) and buy >= _cal_day()}
+
+
 @require_owner
 async def handle_order_edit(request):
     """Поправить количество в заявке руками.
@@ -5416,11 +5475,19 @@ async def handle_order_district(request):
         # Пустая заявка — это не заявка: магазину нечего везти, а файл всё
         # равно уйдёт. Последний район выключить не даём.
         return web.json_response({"error": "last_district"}, status=409, headers=CORS_HEADERS)
-    await db.zayavka_off_set(day, district, off)
-    log.info(f"[stock] заявка {day}: район {district} " + ("выключен" if off else "возвращён"))
+    # Район снимает и оператор (operator_routes кладёт на запрос by_operator):
+    # тогда это его правка заявки — с отметкой у заявки дня, как правка клетки,
+    # — а у самого решения записано, что оно из операторской.
+    op = str(request.get("by_operator") or "").strip()[:60]
+    who = await _order_by(request, body, day)
+    # Имя — как его назвали: у оператора без имени (прежняя страница) и у
+    # старшего без имени оно пустое, слово «оператор» скажет признак op.
+    имя = ("" if op == "оператор" else op) if op else str(body.get("as") or "").strip()[:60]
+    await db.zayavka_off_set(day, district, off, by=имя, op=bool(op))
+    log.info(f"[stock] заявка {day}: район {district} " + ("выключен" if off else "возвращён")
+             + (" оператором" if op else ""))
     import supply_log
-    await supply_log.add("order_off" if off else "order_on", day=day, district=district,
-                         who=str(body.get("as") or "").strip()[:60] or "старший")
+    await supply_log.add("order_off" if off else "order_on", day=day, district=district, who=who)
     data = await order_rows(day)
     return web.json_response({"ok": True, "off": data["off"], "districts": data["districts"],
                               "total_qty": data["total_qty"], "total_aed": data["total_aed"],

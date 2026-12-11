@@ -2539,6 +2539,13 @@ def _mv_json(obj, status=200):
 # правило правки одно на оба приложения, и расходиться им нельзя. Правка
 # ложится в ту же клетку «день × позиция × район», поэтому у старшего она
 # появляется сама, как только он откроет экран.
+#
+# С 12 дек 2026 это полный инструмент (владелец: «мне надо чтобы у них в руках
+# теперь был полноценный инструмент … добавлять/отбавлять товар, редактировать
+# их количество, иметь возможность предложить не везти на определенные
+# районы»): клетка правится у любой позиции каталога, район снимается с заявки
+# и возвращается — тем же решением, что «Не везём сюда» в STAR. Правится только
+# заявка, по которой закупают сегодня (_op_order_gate): вчерашняя отработана.
 def _без_охраны(h):
     while hasattr(h, "__wrapped__"):
         h = h.__wrapped__
@@ -2558,17 +2565,69 @@ async def _op_by(request) -> str:
     return str((body or {}).get("as") or "").strip()[:60] or "оператор"
 
 
+async def _op_order_gate(request):
+    """Правка заявки из операторской — только той заявки, которую сейчас правят.
+
+    → (тело запроса, None) или (None, отказ). Отказы: тест-режим (заявка
+    боевая, как нормы); заявка, по которой закупали вчера, или день не тот,
+    что у последней собранной, — 409 order_closed: страница перечитывает
+    заявку и показывает, что править нечего. Так вчерашняя заявка не правится
+    ни с оставшейся открытой страницы, ни до закрытия смены (11 дек 2026 в
+    неё ушло 38 правок операторов — см. stock_routes.order_now)."""
+    import stock_routes
+    if _tflag(request):
+        return None, _mv_json({"error": "test_mode"}, 403)
+    try:
+        body = await request.json()
+    except Exception:
+        body = None
+    if not isinstance(body, dict):
+        return None, _mv_json({"error": "invalid_json"}, 400)
+    now = await stock_routes.order_now()
+    if not now["live"] or str(body.get("day") or "").strip() != now["day"]:
+        return None, _mv_json({"error": "order_closed"}, 409)
+    return body, None
+
+
 @require_operator
 async def handle_op_order(request):
-    """GET ?day= — автоматически составленная заявка, та же, что у старшего."""
+    """GET ?as= — заявка магазину, которую сейчас правят: та же, что у старшего.
+
+    Отдаём последнюю собранную, пока день закупки по ней не прошёл; иначе
+    wait: новая соберётся при закрытии смены, а вчерашняя уже отработана.
+    can_edit — можно ли править с этой панели (в тест-режиме только смотреть),
+    mine — районы выбранного за планшетом человека."""
     import stock_routes
-    return await _без_охраны(stock_routes.handle_order)(request)
+    who = (request.query.get("as") or "").strip()
+    try:
+        _, mine = await _op_scope(request, who)
+    except Exception:                                    # noqa: BLE001
+        mine = []
+    now = await stock_routes.order_now()
+    if not now["live"]:
+        # Пустые списки — для страницы, оставшейся в телефоне с прежним кодом:
+        # она покажет пустую заявку, а не упадёт.
+        return _mv_json({"wait": True, "can_edit": False, "mine": mine, "day": "", "buy_day": "",
+                         "rows": [], "all_rows": [], "districts": [], "off": [],
+                         "total_qty": 0, "edited_count": 0})
+    data = await stock_routes.order_rows(now["day"])
+    # Критические остатки — красным, как у старшего.
+    try:
+        import copy, stock_alerts
+        data = await stock_alerts.mark_order(copy.deepcopy(data))
+    except Exception as e:                               # noqa: BLE001
+        log.warning(f"[pos] критические остатки в заявке не помечены: {e}")
+    return _mv_json({**data, "wait": False, "can_edit": not _tflag(request), "mine": mine})
 
 
 @require_operator
 async def handle_op_order_edit(request):
-    """POST {day, id, district, qty, as} — поправить одну клетку заявки."""
+    """POST {day, id, district, qty, as} — поправить одну клетку заявки. Клетка
+    любой позиции каталога: так же добавляют то, чего расчёт не просил."""
     import stock_routes
+    _, отказ = await _op_order_gate(request)
+    if отказ is not None:
+        return отказ
     request["by_operator"] = await _op_by(request)
     return await _без_охраны(stock_routes.handle_order_edit)(request)
 
@@ -2577,8 +2636,29 @@ async def handle_op_order_edit(request):
 async def handle_op_order_reset(request):
     """POST {day, id, as} — вернуть расчёт по позиции (или по всей заявке)."""
     import stock_routes
+    _, отказ = await _op_order_gate(request)
+    if отказ is not None:
+        return отказ
     request["by_operator"] = await _op_by(request)
     return await _без_охраны(stock_routes.handle_order_reset)(request)
+
+
+@require_operator
+async def handle_op_order_district(request):
+    """POST {day, district, off, as} — снять район с заявки или вернуть.
+
+    Владелец, 12 дек 2026: «иметь возможность предложить не везти на
+    определенные районы … нажал оператор, что везти на тиком не надо, тогда в
+    стар заявка редактируется уже с этим условием, хотя старший может и
+    вернуть любой район обратно». Решение то же, что «Не везём сюда» в STAR,
+    и лежит там же — у старшего район стоит выключенным с подписью, что
+    выключил оператор. Последний район снять нельзя (409 last_district)."""
+    import stock_routes
+    _, отказ = await _op_order_gate(request)
+    if отказ is not None:
+        return отказ
+    request["by_operator"] = await _op_by(request)
+    return await _без_охраны(stock_routes.handle_order_district)(request)
 
 
 # ── недовоз от оператора ─────────────────────────────────────────────────────
@@ -4693,11 +4773,12 @@ def setup(app):
     r.add_post("/api/operator/close-request", handle_close_decide)
     r.add_post("/api/operator/close-request/undo", handle_close_undo)
     for _p in ("/api/operator/stock/order", "/api/operator/stock/order/edit",
-               "/api/operator/stock/order/reset"):
+               "/api/operator/stock/order/reset", "/api/operator/stock/order/district"):
         r.add_route("OPTIONS", _p, _opt)
     r.add_get("/api/operator/stock/order", handle_op_order)
     r.add_post("/api/operator/stock/order/edit", handle_op_order_edit)
     r.add_post("/api/operator/stock/order/reset", handle_op_order_reset)
+    r.add_post("/api/operator/stock/order/district", handle_op_order_district)
     r.add_route("OPTIONS", "/api/operator/supply/open", _opt)
     r.add_get("/api/operator/supply/open", handle_op_supply_open)
     r.add_route("OPTIONS", "/api/operator/supply/{sid}/short", _opt)

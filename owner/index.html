@@ -13318,6 +13318,20 @@ body:has(#accOv.rpo.show #rpDock.rp-transfer-dock:not([hidden])) .toast{bottom:c
 .dt-row-s{font-size:11px;color:var(--muted);margin-top:2px}
 .dt-row-r{font-family:'DM Sans',sans-serif;font-weight:700;font-size:13px;letter-spacing:-.2px;font-variant-numeric:lining-nums tabular-nums;flex-shrink:0}
 .dt-row-tiny{display:inline-flex;align-items:center;gap:4px;font-size:10px;padding:2px 6px;border-radius:5px;background:rgba(255,255,255,.04);font-family:'JetBrains Mono',monospace;font-weight:600;color:var(--sub);margin-left:6px}
+/* Комбинированная оплата (владелец, 11 дек 2026): под суммой заказа — сколько из неё пришло
+   криптой, тем же зелёным и тем же значком, что у заказа, оплаченного криптой целиком. Сумма
+   встаёт на строку номера, часть — на строку времени: высота строки заказа не меняется. */
+.dt-row-r.ord-mix{display:flex;flex-direction:column;align-items:flex-end;gap:2px;line-height:1.4}
+.ord-mix-c{display:inline-flex;align-items:center;gap:3px;font-size:11px;letter-spacing:0;color:#26A17B}
+.ord-mix-c svg{flex-shrink:0;stroke-width:2.1}
+/* То же в карточке заказа: «Оплата» называет каждую часть, крипта — зелёным. Части разделяет
+   просвет, а не точка: на узком экране они встают друг под другом, и точка повисала бы в конце
+   строки. */
+.dt-row-r.ord-pay{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px 12px;flex-shrink:1;
+  max-width:76%;color:var(--muted)}
+.ord-pay-p{white-space:nowrap}
+.ord-pay-p svg{vertical-align:-2px}
+.ord-pay-p.crypto{color:#26A17B;font-weight:600}
 .dt-badge{font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px;letter-spacing:.7px;text-transform:uppercase;margin-left:6px;vertical-align:middle}
 
 /* mini bars inside detail */
@@ -23865,20 +23879,26 @@ const CK_ST = {
 // страницы на месте (cklPatch), чтобы разметка у первого рисунка и у
 // обновления была одна.
 function cklHeadHtml(d){
-  const rows = d.rows || [];
-  const c = d.counts || {};
+  // Счёт — по строкам, которые стоят на экране (cklSeen), а не по всем строкам
+  // ответа: сделанное и убранное из списка в него не идёт (владелец, 11 дек
+  // 2026, по снимку «8/9» над четырьмя строками: «писать надо ровно то что вижу
+  // на экране, а вижу я 4 задачи 3 из которых сделаны. то есть 3/4 но точно
+  // никак не 8/9»). «Не выполнено» от этого не меняется: несделанное на экране
+  // стоит всегда.
+  const rows = cklSeen(d);
+  const сделано = rows.filter(r => r.state === 'done').length;
   // Шапка отвечает одним взглядом: горит или нет. Число впереди — то, за чем
   // сюда и заходят.
   // Ежедневник, а не сводка: сверху одна большая задача — смена, — под ней
   // подзадачи. Поэтому у карточки есть имя, счёт сделанного и полоса, и
   // ничего сверх: срок ближайшей задачи стоял справа и спорил с числом слева.
-  const всё = rows.length && (c.done || 0) >= rows.length;
-  const осталось = Math.max(0, rows.length - (c.done || 0));
-  const доля = rows.length ? Math.round((c.done || 0) / rows.length * 100) : 0;
+  const всё = rows.length && сделано >= rows.length;
+  const осталось = Math.max(0, rows.length - сделано);
+  const доля = rows.length ? Math.round(сделано / rows.length * 100) : 0;
   return `<div class="ck-head${всё ? ' all' : ''}">
     <div class="ck-h-l">Статус смены</div>
     <div class="ck-h-n">
-      <span class="ck-h-v">${c.done || 0}<u><s class="sl">/</s>${rows.length}</u></span>
+      <span class="ck-h-v">${сделано}<u><s class="sl">/</s>${rows.length}</u></span>
       <span class="ck-h-w">${всё ? 'смена закрыта' : 'выполнено'}</span>
     </div>
     <div class="ck-track"><i style="width:${доля}%"></i></div>
@@ -23892,7 +23912,8 @@ function cklHeadHtml(d){
 // глазами — порядок строк, смысл красного, устройство задачи «смена».
 // Четыре строки стоят всегда (владелец, 5 окт 2026: «эти пункты должны
 // оставаться на виду, выполнены они или нет»), остальные появляются только
-// пока требуют внимания — сделанное уходит, счёт в шапке считает всё.
+// пока требуют внимания — сделанное уходит и из списка, и из счёта в шапке
+// (cklHeadHtml считает по этому же отбору).
 function cklSeen(d){
   return (d.rows || []).filter(r => CK_ALWAYS.has(r.id) || r.state !== 'done');
 }
@@ -55415,6 +55436,38 @@ function syncActiveCount(){
   }
 }
 
+// Комбинированная оплата (владелец, 11 дек 2026: «когда у нас заказ криптой я это вижу во всех
+// заказах потому что они помечаются зеленым, а вот комбинированные заказы я не вижу и не понимаю
+// сколько мы в итоге криптой заработали, потому что они визуально выглядят как заказы просто
+// наличкой»). Заказ, у которого часть суммы пришла криптой, а остальное водитель взял наличными,
+// сервер отдаёт наличным (payment_method 'cash', paid нет — наличные ещё брать), и в списке он был
+// неотличим от наличного. Раскладка лежит в pay_parts = {cash, crypto, transfer} — она есть только
+// у заказа, оплаченного двумя способами и больше.
+// ordCryptoPart — сколько из суммы такого заказа пришло криптой; 0 — заказ не комбинированный
+// или крипты в нём нет.
+function ordCryptoPart(o){
+  const p = o && o.pay_parts;
+  const c = p ? Math.round(+p.crypto || 0) : 0;
+  return c > 0 ? c : 0;
+}
+// Части оплаты по порядку «наличные, крипта, перевод»: [['cash', 2730], ['crypto', 2570]];
+// null — заказ оплачен одним способом.
+function ordPayParts(o){
+  const p = o && o.pay_parts;
+  if(!p) return null;
+  const out = ['cash', 'crypto', 'transfer'].map(k => [k, Math.round(+p[k] || 0)]).filter(x => x[1] > 0);
+  return out.length > 1 ? out : null;
+}
+const ORD_PAY = {cash: ['cash', 'Наличные'], crypto: ['gem', 'Крипта'], transfer: ['arrowur', 'Перевод']};
+// Ячейка «Оплата» в карточке заказа. У комбинированного — каждая часть со своей суммой, крипта
+// зелёным; у остальных — как было: «Крипта · N USDT · на кошельке» или «Наличные».
+function ordPayCell(o){
+  const parts = ordPayParts(o);
+  if(parts) return `<div class="dt-row-r ord-pay">${parts.map(([k, v]) =>
+    `<span class="ord-pay-p ${k}">${IC(ORD_PAY[k][0], 12)} ${ORD_PAY[k][1]} ${v}</span>`).join(' ')}</div>`;
+  return `<div class="dt-row-r" style="${o.crypto?'color:#26A17B;font-weight:600':'color:var(--muted)'}">${o.crypto?(IC('gem',12)+' Крипта · '+(o.crypto_usdt||'—')+' USDT · на кошельке'):IC('cash',12)+' Наличные'}</div>`;
+}
+
 // Строки заказов — общий рендер для всех детальных экранов.
 const stColor = {delivered:'var(--up)',approved:'var(--info)',pending:'var(--warn)',declined:'var(--dn)',cancelled:'var(--dn)'};
 const stLabel = {delivered:'доставлен',approved:'в пути',pending:'ожидает',declined:'отклонён',cancelled:'отменён'};
@@ -55425,7 +55478,11 @@ window.orderRows = (list)=>{
     const time = fmtWhen(o.ts);   // today → HH:MM, older → dd/mm/yyyy HH:MM
     const st = stLabel[o.status]||o.status;
     const sc = stColor[o.status]||'var(--muted)';
-    return `<div class="dt-row" data-detail="order:${o.id}"><div class="dt-row-l"><div class="dt-row-t">#${o.id}${o.crypto?' <span title="оплачено криптой" style="color:#26A17B">'+_ds('<path d="M12 2l8 6-8 14L4 8z"/><path d="M4 8h16M12 2v20"/>').replace('width="17" height="17"','width="11" height="11"')+'</span>':''}${o.manual?' <span title="ручной заказ · по телефону" style="color:var(--muted)">'+_ds('<path d="M4.5 3.5h4l2 5-2.5 1.5a12 12 0 0 0 6 6L15.5 13l5 2v4a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3 5.1 1.5 1.5 0 0 1 4.5 3.5z"/>').replace('width="17" height="17"','width="11" height="11"')+'</span>':''} <span class="dt-row-tiny" style="color:${sc}">${st}</span></div><div class="dt-row-s">${time}${o.items_short?' · '+o.items_short:''}${o.eta?' · ETA '+o.eta+' мин':''}</div></div><div class="dt-row-r ${o.crypto?'':'gold'}" ${o.crypto?'style="color:#26A17B"':''}>${o.total}</div><div class="dt-row-r" style="color:var(--muted);font-size:16px;margin-left:2px">›</div></div>`;
+    // Сумма заказа криптой целиком — зелёная. У комбинированного сумма обычная, под ней зелёным
+    // крипто-часть: зелёные числа списка складываются в крипту дня.
+    const mix = ordCryptoPart(o);
+    const green = o.crypto && !mix;
+    return `<div class="dt-row" data-detail="order:${o.id}"><div class="dt-row-l"><div class="dt-row-t">#${o.id}${o.crypto?' <span title="оплачено криптой" style="color:#26A17B">'+_ds('<path d="M12 2l8 6-8 14L4 8z"/><path d="M4 8h16M12 2v20"/>').replace('width="17" height="17"','width="11" height="11"')+'</span>':''}${o.manual?' <span title="ручной заказ · по телефону" style="color:var(--muted)">'+_ds('<path d="M4.5 3.5h4l2 5-2.5 1.5a12 12 0 0 0 6 6L15.5 13l5 2v4a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3 5.1 1.5 1.5 0 0 1 4.5 3.5z"/>').replace('width="17" height="17"','width="11" height="11"')+'</span>':''} <span class="dt-row-tiny" style="color:${sc}">${st}</span></div><div class="dt-row-s">${time}${o.items_short?' · '+o.items_short:''}${o.eta?' · ETA '+o.eta+' мин':''}</div></div><div class="dt-row-r ${green?'':'gold'}${mix?' ord-mix':''}" ${green?'style="color:#26A17B"':''}>${mix?`<span>${o.total}</span><span class="ord-mix-c">${IC('gem',10)}${mix}</span>`:o.total}</div><div class="dt-row-r" style="color:var(--muted);font-size:16px;margin-left:2px">›</div></div>`;
   }).join('');
   if(wrap) return `<div style="max-height:220px;overflow-y:auto;-webkit-overflow-scrolling:touch">${inner}</div>`;
   return inner;
@@ -56064,7 +56121,7 @@ const DETAIL = {
             <div style="padding:20px 16px;text-align:center;background:var(--card);border:1px solid var(--border2);border-radius:14px;margin-bottom:6px">
               <div class="dt-stat-val gold" style="font-size:48px;line-height:1">${real.total}<span class="u" style="font-size:16px;margin-left:8px">AED</span></div>
               <div style="font-size:12px;color:var(--muted);margin-top:10px">${escS(real.name)}${real.eta ? ' · ETA '+escS(real.eta)+' мин' : ''}</div>
-              ${real.crypto ? '<div style="font-size:11px;color:#26A17B;font-weight:700;margin-top:8px">'+IC('gem',12)+' ОПЛАЧЕНО КРИПТОЙ — деньги уже на кошельке</div>' : ''}
+              ${real.crypto && !ordPayParts(real) ? '<div style="font-size:11px;color:#26A17B;font-weight:700;margin-top:8px">'+IC('gem',12)+' ОПЛАЧЕНО КРИПТОЙ — деньги уже на кошельке</div>' : ''}
             </div>
             <div class="dt-sect">Информация</div>${real.customer_id ? `
             <div class="dt-card" style="margin-bottom:6px;cursor:pointer;border-color:rgba(201,169,110,.25);background:rgba(201,169,110,.06)" onclick="openDetail('customer:${real.customer_id}')">
@@ -56079,7 +56136,7 @@ const DETAIL = {
                  return u ? `<a href="${u}" target="_blank" rel="noopener noreferrer" style="color:var(--gold2)">${a}</a>` : escS(real.address||'—');})()}</div></div>
               <div class="dt-row"><div class="dt-row-l"><div class="dt-row-t">Район</div></div><div class="dt-row-r">${escS(real.office||'—')}</div></div>
               <div class="dt-row"><div class="dt-row-l"><div class="dt-row-t">Статус</div></div><div class="dt-row-r" style="color:${stClr[real.status]||'var(--muted)'}">${real.status==='cancelled'?(real.cancelled_by==='operator'?'отменён оператором':'отменён клиентом'):real.status==='declined'?'отклонён оператором':(stMap[real.status]||real.status)}</div></div>
-              <div class="dt-row"><div class="dt-row-l"><div class="dt-row-t">Оплата</div></div><div class="dt-row-r" style="${real.crypto?'color:#26A17B;font-weight:600':'color:var(--muted)'}">${real.crypto?(IC('gem',12)+' Крипта · '+(real.crypto_usdt||'—')+' USDT · на кошельке'):IC('cash',12)+' Наличные'}</div></div>
+              <div class="dt-row"><div class="dt-row-l"><div class="dt-row-t">Оплата</div></div>${ordPayCell(real)}</div>
               ${real.manual?`<div class="dt-row"><div class="dt-row-l"><div class="dt-row-t">Канал</div></div><div class="dt-row-r" style="color:var(--warn);font-weight:600">${IC('phone',12)} По телефону · ${real.created_by_name||'оператор'}</div></div>`:''}
               ${real.district?`<div class="dt-row"><div class="dt-row-l"><div class="dt-row-t">Район</div></div><div class="dt-row-r">${IC('pin',13)} ${real.district}${real.dispatch_operator?' · '+real.dispatch_operator:''}</div></div>`:''}
               ${real.driver?`<div class="dt-row"><div class="dt-row-l"><div class="dt-row-t">Водитель</div></div><div class="dt-row-r" style="color:var(--gold2);font-weight:600">${IC('car',12)} ${real.driver}</div></div>`:''}

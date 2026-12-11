@@ -310,7 +310,7 @@ async def main():
         eq("строк «получено» в списке нет", v.get("got"), [])
         eq("забранных дней на карточке нет ни словом", [s for s in ("1 ноября", "2 ноября", "получено", "Вернуть") if s in (v.get("whole") or "")], [])
         eq("кнопок у дня нет — один день забирает «Получил»", (v.get("day_btn"), v.get("main")), ([], ["Получил", "Соберу завтра"]))
-        eq("сверху — только сегодняшнее", (v.get("totals"), v.get("carry")), (f"Выручка {3195 - MEAL} AED Чаевые 0 AED", ""))
+        eq("сверху — только сегодняшнее", (v.get("totals"), v.get("carry")), (f"Чаевые 0 AED Выручка {3195 - MEAL} AED", ""))
 
         print("── B1: забранные дни — в «Истории сбора», оттуда и возвращаются ──")
         hist = await get("/api/owner/cash-round/history", days=30, kind="cash")
@@ -347,7 +347,7 @@ async def main():
         eq("в списке — сегодня и 1 ноября, забранного дня нет", (v.get("days"), v.get("got")), (["Сегодня", "1 ноября"], []))
         eq("2 ноября на карточке нет ни словом", [s for s in ("2 ноября", "получено", "Вернуть") if s in (v.get("whole") or "")], [])
         eq("кнопки — за то, что осталось", (v.get("day_btn"), v.get("main")), (["Забрать за сегодня", "Забрать за 1 ноября"], ["Получил за 2 дня", "Соберу завтра"]))
-        eq("сверху — сегодня и 1 ноября", (v.get("totals"), v.get("carry")), ("Выручка 900 AED Чаевые 0 AED", "Из них 500 AED за 1 ноября"))
+        eq("сверху — сегодня и 1 ноября", (v.get("totals"), v.get("carry")), ("Чаевые 0 AED Выручка 900 AED", "Из них 500 AED за 1 ноября"))
         hist = await get("/api/owner/cash-round/history", days=30, kind="cash")
         e = next((x for x in hist["events"] if x["district"] == "bbay" and x["kind"] == "got"), {})
         строка = next((x for x in страница(hist=hist).get("hist") or [] if x["id"] == e.get("id")), {})

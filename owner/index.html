@@ -2665,6 +2665,11 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-district-name>span{font-size:11px;line-height:16px;color:var(--sc-muted)}
 #star-daily-collection .sc-summary-status{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-size:11px;line-height:16px;white-space:nowrap}
 #star-daily-collection .sc-summary-status>svg.lucide{width:12px!important;height:12px!important}
+/* «расходы ждут согласования» — в две строки под суммой: в одну строку рядом с названием района
+   и подписью команды не помещается. */
+#star-daily-collection .sc-summary-status.sc-status-two{align-items:flex-start;line-height:15px}
+#star-daily-collection .sc-summary-status.sc-status-two>span{text-align:right}
+#star-daily-collection .sc-summary-status.sc-status-two>svg.lucide{margin-top:1px}
 #star-daily-collection .sc-summary-stack{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
 #star-daily-collection .sc-closed-money{font-family:"Space Grotesk",sans-serif;font-size:18px;line-height:23px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 #star-daily-collection .sc-closed-money small{font-family:Manrope,sans-serif;font-size:11px;color:var(--sc-muted);font-weight:400}
@@ -2678,7 +2683,9 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-collected .sc-closed-money{color:#8f829e}
 #star-daily-collection svg.lucide.sc-disclosure{width:14px!important;height:14px!important;color:#9e90ae;transition:transform .16s ease}
 #star-daily-collection details[open]>summary>.sc-disclosure{transform:rotate(180deg)}
-#star-daily-collection .sc-district-totals{display:grid;grid-template-columns:1.45fr 1fr;gap:14px;padding:0 13px 12px}
+/* Чаевые слева, выручка справа — и в двух суммах района, и в строке дня под ними (владелец,
+   11 дек 2026: «переноси чай влево, выручку вправо»). */
+#star-daily-collection .sc-district-totals{display:grid;grid-template-columns:1fr 1.45fr;gap:14px;padding:0 13px 12px}
 #star-daily-collection .sc-district-totals>div{display:flex;flex-direction:column;gap:3px;min-width:0}
 #star-daily-collection .sc-district-totals>div+div{padding-left:14px;border-left:1px solid #352c40}
 #star-daily-collection .sc-district-totals>div>span{font-size:11px;line-height:17px;color:var(--sc-muted)}
@@ -2704,6 +2711,9 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-day-money{display:flex;align-items:baseline;gap:4px;text-align:right;white-space:nowrap}
 #star-daily-collection .sc-day-money strong{font-family:"Space Grotesk",sans-serif;font-size:20px;line-height:25px;font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
 #star-daily-collection .sc-day-money small{font-size:11px;line-height:15px;color:var(--sc-muted)}
+/* Чаевые дня — первыми в подписи слева, золотом и чуть крупнее прочих пометок («чаевые слева
+   сделай чуть более очевидными»): справа у дня теперь выручка без них. */
+#star-daily-collection .sc-day-heading>span:first-child>small>.sc-day-tips{font-size:12px;font-weight:600;color:var(--sc-gold)}
 #star-daily-collection .sc-day-body{padding:13px 12px 12px}
 #star-daily-collection .sc-received-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(120px,1.05fr);align-items:center;gap:12px}
 #star-daily-collection .sc-received-row label{font-size:12px;line-height:18px;color:#c1b6ca}
@@ -2809,6 +2819,7 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
   #star-daily-collection .sc-summary-status>svg.lucide{display:none}
   #star-daily-collection .sc-collected .sc-summary-status{white-space:nowrap;max-width:none}
   #star-daily-collection .sc-collected .sc-summary-status>svg.lucide{display:inline}
+  #star-daily-collection .sc-summary-status.sc-status-two{white-space:nowrap;max-width:none}
   #star-daily-collection .sc-district-totals strong{font-size:25px;line-height:31px}
   #star-daily-collection .sc-day-money{flex-direction:column;gap:0;align-items:flex-end}
   #star-daily-collection .sc-days{padding-inline:10px}
@@ -24864,8 +24875,12 @@ function sdcDistrict(x){
   // полученного целиком.
   let st = '';
   if(x.done) st = `<span class="sc-summary-status sc-confirmed">${luc('check')}получил${x.done_at ? ' · ' + _hm(x.done_at) : ''}</span>`;
-  else if(ждут) st = `<span class="sc-summary-status sc-warning">${luc('circle-alert')}${
-    pendN ? `${pendN} ${pluralize(pendN, 'расход', 'расхода', 'расходов')}` : 'расходы ждут'}</span>`;
+  // Числа расходов нет нигде в «Сборе» (владелец, 11 дек 2026: «почему пишет ждёт решения один
+  // расход в сборе выручки когда по факту у нас по два расхода на два района / пусть вообще не
+  // пишет там количество, пусть просто пишет расходы ждут согласования»). Число было своё: сбор
+  // держат только расходы из наличных, а расход безналом тоже ждёт решения и в счёт не шёл —
+  // район с расходом наличными и расходом безналом писал «1 расход» при двух ждущих.
+  else if(ждут) st = `<span class="sc-summary-status sc-warning sc-status-two">${luc('circle-alert')}<span>расходы ждут <br>согласования</span></span>`;
   else if(x.later) st = '<span class="sc-summary-status sc-warning">соберу завтра</span>';
   const справа = st
     ? `<span class="sc-summary-stack"><span class="sc-closed-money sc-closed-only${net < 0 ? ' sc-negative' : ''}">${sdcMoney(net)} <small>AED</small></span>${st}</span>`
@@ -24883,7 +24898,7 @@ function sdcDistrict(x){
     carry.map(c => _dayName(c.day)).join(', ')}</span></div>` : '';
   const дни = days.length ? `<div class="sc-days">${days.map(dd => sdcDay(x, dd, ждут, days.length)).join('')}</div>` : '';
   const блок = ждут ? `<button type="button" class="sc-attention" data-existing-action="shift-expenses" onclick="crToExp()">${
-    luc('circle-alert')}<span id="sdc-blk-${id}"><strong>Расход не согласован</strong><small>Получение пока недоступно</small></span>${luc('chevron-right')}</button>` : '';
+    luc('circle-alert')}<span id="sdc-blk-${id}"><strong>Расходы ждут согласования</strong><small>Получение пока недоступно</small></span>${luc('chevron-right')}</button>` : '';
   const стоп = ` aria-disabled="true" aria-describedby="sdc-blk-${id}" data-blocked`;
   // Галочка ставится и снимается одним нажатием, без вопросов: действие
   // обратимо, а спрашивать «точно?» по пять раз за ночь — приучать не читать.
@@ -24903,7 +24918,7 @@ function sdcDistrict(x){
     ? `<div class="sc-settlement">${блок}<div class="sc-district-actions${завтра ? '' : ' sc-one'}">${главная}${завтра}</div></div>` : '';
   return `<details class="sc-district" id="sdc-${id}" data-sdc="d:${id}"${open ? ' open' : ''}>${head}
     <div class="sc-district-body">
-      <div class="sc-district-totals"><div><span>Выручка</span>${sdcAed(net, net < 0 ? 'sc-negative' : '')}</div><div><span>Чаевые</span>${sdcAed(tips, 'sc-gold')}</div></div>
+      <div class="sc-district-totals"><div><span>Чаевые</span>${sdcAed(tips, 'sc-gold')}</div><div><span>Выручка</span>${sdcAed(net, net < 0 ? 'sc-negative' : '')}</div></div>
       ${перенос}${дни}${sdcExpenses(идёт ? {...x, items: [], spend: 0, spend_card: 0, spend_pending: 0} : x, carry, pendN)}
       ${низ}
     </div></details>`;
@@ -24922,15 +24937,24 @@ function sdcDay(x, dd, ждут, n){
   const got = dd.taken;
   const title = CR && dd.day === CR.today ? 'Сегодня' : _dayName(dd.day);
   const за = CR && dd.day === CR.today ? 'сегодня' : _dayName(dd.day);
-  // Сумма дня — сколько сдали его водители, ровно сумма их «Сдал» ниже: обе
-  // пачки, выручка и чай (владелец, 8 дек 2026: «это же простое а+б»; сервер,
-  // _cash_amounts → hand). С ней же сверяется «Сдали по факту».
+  // Сколько сдали водители дня — ровно сумма их «Сдал» ниже: обе пачки, выручка
+  // и чай (владелец, 8 дек 2026: «это же простое а+б»; сервер, _cash_amounts →
+  // hand). С этим числом сверяется «Сдали по факту».
   const сдали = dd.hand != null ? dd.hand : dd.net + (dd.tips || 0);
   const diff = dd.fact != null ? dd.fact - сдали : null;
+  // В шапке дня справа — выручка без чаевых, чаевые — слева, первыми в подписи
+  // и заметнее (владелец, 11 дек 2026, снимок «Выручка 2 995 | Чаевые 100» над
+  // днём «3 095»: «короче это путает / переноси чай влево, выручку вправо, а
+  // сумму справа которую собрать пиши за вычетом чаевых, а не полную сумму,
+  // просто чаевые слева сделай чуть более очевидными»). Справа у дней стоит то
+  // же, что справа сверху: суммы дней складываются в выручку района, чаевые
+  // дней — в чаевые района. Полная сумма («сдали») осталась строками водителей
+  // и подсказкой в «Сдали по факту».
+  const выручка = dd.net != null ? dd.net : сдали - (dd.tips || 0);
   const small = [
+    `<b class="sc-day-tips">Чаевые ${fmt(dd.tips)} AED</b>`,
     got ? `<span class="sc-confirmed">${luc('check')}получено${dd.at ? ' · ' + _hm(dd.at) : ''}</span>` : '',
     bad ? `<span class="sc-warning">${bad} ${pluralize(bad, 'расхождение', 'расхождения', 'расхождений')}</span>` : '',
-    `чаевые ${fmt(dd.tips)} AED`,
     diff == null ? '' : diff === 0 ? 'сошлось' : diff < 0 ? `<span class="sc-warning">остаток ${fmt(-diff)}</span>` : `сверх +${fmt(diff)}`,
   ].filter(Boolean).join(' · ');
   const dif = `data-difference="${id}:${day}" aria-live="polite"`;
@@ -24953,7 +24977,7 @@ function sdcDay(x, dd, ждут, n){
   const inp = `sdc-in-${id}-${day}`;
   return `<details class="sc-day" id="sdc-day-${id}-${day}" data-sdc="day:${id}:${day}"${open ? ' open' : ''}>
     <summary class="sc-day-heading"><span><strong>${title}</strong><small>${small}</small></span><span class="sc-day-money"><strong${
-      сдали < 0 ? ' class="sc-negative"' : ''}>${sdcMoney(сдали)}</strong><small>AED</small></span>${luc('chevron-down', 'sc-disclosure')}</summary>
+      выручка < 0 ? ' class="sc-negative"' : ''}>${sdcMoney(выручка)}</strong><small>AED</small></span>${luc('chevron-down', 'sc-disclosure')}</summary>
     <div class="sc-day-body">
       <div class="sc-received-row"><label for="${inp}">Сдали по факту</label><div class="sc-field"><input id="${inp}" type="text" inputmode="numeric" maxlength="8" placeholder="${
         sdcMoney(сдали + (dd.op || 0))}" autocomplete="off" value="${dd.fact == null ? '' : fmt(dd.fact)}" data-actual="${id}:${day}" data-expected="${сдали}" onchange="crFact('${id}', this.value, '${day}')"><span>AED</span></div></div>
@@ -25000,7 +25024,7 @@ function sdcDriver(r, day){
   const neg = r.cash_app < 0 ? 'sc-negative' : '';
   const деньги = `<div class="sc-driver-money"><span>${подпись}</span>${sdcAed(r.cash_app, neg)}</div>`;
   const notes = [r.fix_open ? `<span>${r.fix_open} ${pluralize(r.fix_open, 'правка', 'правки', 'правок')} без ответа</span>` : '',
-    r.exp_pending ? `<span>${r.exp_pending} ${pluralize(r.exp_pending, 'расход ждёт', 'расхода ждут', 'расходов ждут')}</span>` : ''].filter(Boolean).join('');
+    r.exp_pending ? '<span>расходы ждут согласования</span>' : ''].filter(Boolean).join('');
   const подтв = факт ? `<div class="sc-confirmation">Подтвердил${r.op_fact_by ? ' · ' + escS(r.op_fact_by) : ''}${
     r.op_fact_at ? ' · ' + _hm(r.op_fact_at) : ''}</div>` : '';
   const warn = r.mismatch || r.fix_open || r.exp_pending || (факт && d);
@@ -25025,7 +25049,7 @@ function sdcCalc(x, dd){
     ${row('Расход за смену', `${dd.spend ? '−' : ''}${fmt(dd.spend)} AED`)}
     ${row('Выручка', `${sdcMoney(dd.net)} AED`, 'sc-calculation-total')}
     ${dd.spend_card ? row('Безналом · не из наличных', `${fmt(dd.spend_card)} AED`) : ''}
-    ${dd.spend_pending ? row('Ждёт решения', `${fmt(dd.spend_pending)} AED`, 'sc-expense-pending') : ''}
+    ${dd.spend_pending ? row('Ждут согласования', `${fmt(dd.spend_pending)} AED`, 'sc-expense-pending') : ''}
     ${dd.debt ? row('В долг · деньги у клиента', `${fmt(dd.debt)} AED`) : ''}</dl></details>`;
 }
 
@@ -25041,7 +25065,7 @@ function sdcExpenses(x, carry, pendN){
   if(n || x.spend || x.spend_card || x.spend_pending){
     let b = `<h3>${escS(сегодня)}</h3>` + row('Расход наличными', `${fmt(x.spend)} AED`);
     if(x.spend_card) b += row('Безналом · не из наличных', `${fmt(x.spend_card)} AED`);
-    if(x.spend_pending) b += row('Ждёт решения', `${pendN ? `${pendN} ${pluralize(pendN, 'расход', 'расхода', 'расходов')} · ` : ''}${fmt(x.spend_pending)} AED`, 'sc-expense-pending');
+    if(x.spend_pending) b += row('Ждут согласования', `${fmt(x.spend_pending)} AED`, 'sc-expense-pending');
     дни.push(b + items.map(sdcItem).join(''));
   }
   carry.forEach(c => { if(c.spend) дни.push(`<h3>${escS(_dayName(c.day))}</h3>` + row('Расход наличными', `${fmt(c.spend)} AED`)); });
@@ -25050,7 +25074,7 @@ function sdcExpenses(x, carry, pendN){
   // записей расхода у сегодняшней смены, — у идущей смены и у района с одним
   // переносом это всегда 0, хотя расходы прошлых дней перечислены внутри.
   return `<details class="sc-expenses" id="sdc-exp-${id}" data-sdc="exp:${id}"${open ? ' open' : ''}>
-    <summary><span>Расходы за смену</span>${pendN ? `<span class="sc-warning">${pendN} ${pluralize(pendN, 'ждёт', 'ждут', 'ждут')}</span>` : '<span></span>'}${luc('chevron-down', 'sc-disclosure')}</summary>
+    <summary><span>Расходы за смену</span>${pendN ? '<span class="sc-warning">ждут согласования</span>' : '<span></span>'}${luc('chevron-down', 'sc-disclosure')}</summary>
     <div class="sc-expense-body">${дни.length ? дни.join('') : '<div><span>Расходов за смену не было</span></div>'}
       <button type="button" class="sc-expense-action" data-existing-action="shift-expenses" onclick="crToExp()">Расходы смены${luc('arrow-up-right')}</button></div></details>`;
 }
@@ -25062,7 +25086,7 @@ function sdcItem(e){
   const кто = [e.at ? _hm(e.at) : '', kind, e.who, e.note && String(e.note).trim().toLowerCase() !== kind.toLowerCase() ? e.note : '', e.photo ? 'чек' : '', e.no_receipt ? 'без чека' : '',
     e.kind === 'guard' ? (e.bottle ? 'бутылка отсканирована' : 'без скана · наличными')
       : e.pay === 'card' ? 'безналом — не из наличных' : e.nocash ? 'мимо наличных' : '',
-    pend ? 'ждёт решения' : rej ? 'отклонён' + (e.decided_note ? ' · ' + e.decided_note : '') : ''].filter(Boolean).map(escS).join(' · ');
+    pend ? 'ждёт согласования' : rej ? 'отклонён' + (e.decided_note ? ' · ' + e.decided_note : '') : ''].filter(Boolean).map(escS).join(' · ');
   return `<div class="${pend ? 'sc-expense-pending' : rej ? 'sc-rejected' : ''}${e.pay === 'card' || e.nocash ? ' sc-aside' : ''}"><span>${кто}</span><strong>${
     plus ? '+' : '−'}${fmt(Math.abs(e.amount))} AED</strong></div>`;
 }
@@ -25367,7 +25391,7 @@ function crDriverRender(){
     </div>
     ${fx ? `<div class="cdr-fx">${fx} валютой · отдельно</div>` : ''}
     <div class="cr-sub">наличные <b>${fmt(h.taken || 0)}</b> · ${h.orders_cash || 0} ${pluralize(h.orders_cash || 0, 'заказ', 'заказа', 'заказов')} · расход <b>${fmt(h.spent_sum || 0)}</b>${
-      ex.pending_n ? ` · <span class="warn">из них ${fmt(ex.pending)} ждёт решения</span>` : ''}${
+      ex.pending_n ? ` · <span class="warn">из них ${fmt(ex.pending)} ждёт согласования</span>` : ''}${
       h.card_spent ? ` · безналом <b>${fmt(h.card_spent)}</b> — не из наличных` : ''}${
       h.got ? ` · приход <b>${fmt(h.got)}</b>` : ''}${
       h.debt ? ` · в долг <b>${fmt(h.debt)}</b> — деньги у клиента` : ''}</div>
@@ -25399,10 +25423,10 @@ function crDriverRender(){
     ${cap('Расходы', ex.n || 0)}
     ${items.length ? `<div class="cr-items">${items.map(crItem).join('')}</div>
       <div class="cr-sub">из наличных <b>${fmt(ex.cash || 0)}</b>${
-        ex.pending_n ? ` · <span class="warn">из них ${fmt(ex.pending)} ждёт решения</span>` : ''}${
+        ex.pending_n ? ` · <span class="warn">из них ${fmt(ex.pending)} ждёт согласования</span>` : ''}${
         ex.card ? ` · безналом <b>${fmt(ex.card)}</b>` : ''}${ex.got ? ` · приход <b>${fmt(ex.got)}</b>` : ''}${
         ex.rejected_n ? ` · отклонено <b>${fmt(ex.rejected)}</b>` : ''}</div>` : '<div class="cr-noexp">Расходов за смену не было</div>'}
-    ${ex.pending_n ? `<button class="cdr-act" onclick="crDrvToExp()">Решить · ${ex.pending_n} ${pluralize(ex.pending_n, 'расход', 'расхода', 'расходов')}</button>` : ''}
+    ${ex.pending_n ? '<button class="cdr-act" onclick="crDrvToExp()">Расходы ждут согласования</button>' : ''}
   </div>`;
   const чайПо = r.tea_by || [];
   const чай = `<div class="cr-card cdr">
@@ -25457,7 +25481,7 @@ function crItem(e){
   return `<div class="cr-it${pend ? ' pend' : ''}${rej ? ' rej' : ''}${e.pay === 'card' || e.nocash ? ' card' : ''}">
     <span class="cr-it-t">${e.at ? _hm(e.at) : '—'}</span>
     <span class="cr-it-b"><b>${escS(e.kind_t || 'Расход')}</b><i>${escS(кто)}${
-      pend ? ' · ждёт решения' : rej ? ' · отклонён' + (e.decided_note ? ' · ' + escS(e.decided_note) : '') : ''}</i></span>
+      pend ? ' · ждёт согласования' : rej ? ' · отклонён' + (e.decided_note ? ' · ' + escS(e.decided_note) : '') : ''}</i></span>
     <b class="cr-it-a${plus ? ' up' : ''}">${plus ? '+' : '−'}${fmt(Math.abs(e.amount))}</b>
   </div>`;
 }

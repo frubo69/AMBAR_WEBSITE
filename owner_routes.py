@@ -4356,7 +4356,18 @@ async def _chk_shift(day: str):
     водитель, отмеченный на смене, сам открыл смену в своём приложении
     (владелец, 10 сен 2026): отметка оператора — «его ждут», открытие —
     «он вышел». Отмеченный домашним ничего открывать не должен. Кого ещё
-    ждём — в waiting, по районам."""
+    ждём — в waiting, по районам.
+
+    Закрытым — так же: район закрыл оператор И каждый водитель района,
+    открывший свою смену, её закрыл (владелец, 11 дек 2026: «почему в чек
+    листе сейчас водители ещё смену не закрыли все, а уже пишет, что все 5
+    закрылись районов»). Оператор закрывает район первым, водитель свою
+    смену — после; раньше счёт останавливался на операторе, и строка писала
+    «все 5 районов закрылись», пока водители ещё закрывались. Район водителя
+    — по реестру, как у «Сбора» (_cash_live): там район с незакрытой сменой
+    водителя тоже «смена идёт». Кто не закрыл — в left, по районам; у района,
+    который оператор ещё не закрыл, водителей не называем: им закрываться
+    ещё рано."""
     try:
         closed = await db.shifts_for_day(day)
         opens = await db.shift_opens_for_day(day)
@@ -4373,7 +4384,17 @@ async def _chk_shift(day: str):
     except Exception as e:                       # noqa: BLE001
         log.warning(f"[chk] перестановка не прочитана: {e}")
     total = len(OFFICE_IDS)
-    n_closed = sum(1 for o in OFFICE_IDS if closed.get(o))
+    try:
+        home = {str(d.get("name") or "").strip(): d.get("district") or "" for d in staff.all_drivers()}
+    except Exception as e:                       # noqa: BLE001
+        log.warning(f"[chk] районы водителей не прочитаны: {e}")
+        home = {}
+    left = {}
+    for n, d in days.items():
+        if d.get("shift_open_at") and not d.get("shift_close_at") and closed.get(home.get(n)):
+            left.setdefault(home[n], []).append(n)
+    left = {o: sorted(left[o]) for o in OFFICE_IDS if left.get(o)}
+    n_closed = sum(1 for o in OFFICE_IDS if closed.get(o) and o not in left)
     n_open, waiting = 0, {}
     for o in OFFICE_IDS:
         op = opens.get(o)
@@ -4395,7 +4416,7 @@ async def _chk_shift(day: str):
     last_at = max([str((closed.get(o) or {}).get("closed_at") or "")
                    for o in OFFICE_IDS] or [""])
     return {"total": total, "closed": n_closed, "open": n_open,
-            "crew": crew_ok, "closed_at": last_at, "waiting": waiting}
+            "crew": crew_ok, "closed_at": last_at, "waiting": waiting, "left": left}
 
 
 async def _chk_orders(day_start, day_end):
@@ -5983,10 +6004,15 @@ async def handle_checklist(request):
     # старший знал, кому звонить, а не только сколько.
     ждём = [f"{n} {OFFICE_CODES.get(o, '')}".strip()
             for o, ns in (sh.get("waiting") or {}).items() for n in ns]
+    # Под утро так же, пока закрыты не все: кто из водителей уже закрытого
+    # оператором района свою смену ещё не закрыл — по именам с кодом района.
+    держат = [f"{n} {OFFICE_CODES.get(o, '')}".strip()
+              for o, ns in (sh.get("left") or {}).items() for n in ns]
     shift_row = _chk_row(
         "shift", "Смена открыта / закрыта",
-        (f"закрыто {sh['closed']} из {total}" if sh["closed"] < total
-         else f"все {total} районов закрылись") if closing
+        (f"закрыто {sh['closed']} из {total}"
+         + (f" · не закрыли: {', '.join(держат[:4])}{'…' if len(держат) > 4 else ''}" if держат else "")
+         if sh["closed"] < total else f"все {total} районов закрылись") if closing
         else (f"открыто {sh['open']} из {total}"
               + (f" · не открыли: {', '.join(ждём[:4])}{'…' if len(ждём) > 4 else ''}" if ждём else "")
               if sh["open"] < total else f"все {total} районов на смене"),

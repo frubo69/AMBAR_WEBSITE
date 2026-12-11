@@ -4767,10 +4767,10 @@ async def cash_round(day: str) -> dict:
         marks_all = {}
     marks = marks_all.get(day) or {}
     chains = {oid: _cash_chain(day, oid, back, marks_all) for oid in OFFICE_IDS}
-    # Дни, забранные ПОИМЕННО (solo) с этого дня: цепочку они не рвут и в
-    # перенос не идут, но показать их надо — иначе отметку не снять, она
-    # исчезла бы с экрана вместе с днём (владелец, 28 сен 2026). Забранные
-    # с других дней ищутся на своих экранах — так же, как via.
+    # Дни, забранные ПОИМЕННО (solo) с этого дня (с других дней — на своих
+    # экранах, как via): цепочку не рвут, в перенос не идут. Строками на
+    # карточке района их с 11 дек 2026 нет — в списке только то, что ещё
+    # получать, отметку снимает «История сбора»; по ним got, empty, done_at.
     solo = {oid: [d for d in back
                   if ((marks_all.get(d) or {}).get(f"cash:{oid}") or {}).get("solo") == day]
             for oid in OFFICE_IDS}
@@ -4837,7 +4837,7 @@ async def cash_round(day: str) -> dict:
             carry.append({"day": d, "net": p["net"], "tips": p["tips"], "hand": p["hand"], "cash": p["cash"],
                           "spend": p["spend"], "orders": p["orders"], "recon": _drv(d, oid),
                           **(await _cash_fact(d, oid, p["hand"], marks_all))})
-        # Забранные поимённо — своей строкой, серыми: деньги уже в кассе.
+        # Забранные поимённо: деньги уже в кассе; странице — не строки, а got / empty / done_at.
         taken = []
         for d in solo[oid]:
             p = past[d][oid]

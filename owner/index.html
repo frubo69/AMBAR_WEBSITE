@@ -24810,7 +24810,7 @@ function sdcDistrict(x){
       <div class="sc-district-name"><h2>${name}</h2><span>${escS([team, идёт ? смена : 'нечего получать', идёт ? '' : долг].filter(Boolean).join(' · '))}</span></div>
       <div class="sc-summary-money">${идёт ? '<strong>—</strong>' : '<strong>0</strong><span>AED</span>'}</div></div></article>`;
   const open = SDC.open.has(x.id);
-  const carry = x.carry || [], взятые = x.taken || [];
+  const carry = x.carry || [];
   // Выручка района получена целиком (владелец, 2 дек 2026: «если выручка собрана
   // была вся на районе, пишем прочерк, а внизу, зелёным текстом выручку собрал;
   // если сумма собрана, значит и писать её уже не должно; после того как выручку
@@ -24853,8 +24853,15 @@ function sdcDistrict(x){
     op: x.gap_src === 'op' ? x.gap : null, rows: x.recon || [], taken: !!x.solo_today, at: x.solo_today ? x.done_at : ''});
   carry.forEach(c => days.push({day: c.day, net: c.net, tips: c.tips, hand: c.hand, cash: c.cash, spend: c.spend, orders: c.orders,
     fact: c.fact, rows: c.recon || [], taken: false, at: ''}));
-  // Забранные поимённо — своим блоком, с галочкой: иначе отметку не снять.
-  взятые.forEach(c => days.push({day: c.day, net: c.net, tips: c.tips, hand: c.hand, fact: c.fact, rows: c.recon || [], taken: true, at: c.at}));
+  // Прошлые дни, выручку за которые уже забрали (x.taken — «Получил» при идущей
+  // смене или «Забрать за …»), в список не идут: в нём только то, что ещё
+  // получать. Раньше они стояли здесь строками «получено» с кнопкой «Вернуть»:
+  // район, собранный при идущей смене, писал «Выручку собрал», а как только
+  // смену закрывали и появлялась сегодняшняя выручка — забранные дни снова
+  // вставали в список (владелец, 11 дек 2026: «зачем 8 и 9 числа снова здесь
+  // появились?? я же уже их собирал … хоть и как собранные, в списке то они мне
+  // зачем»). Вернуть забранный день — в «Истории сбора», как и у района,
+  // полученного целиком.
   let st = '';
   if(x.done) st = `<span class="sc-summary-status sc-confirmed">${luc('check')}получил${x.done_at ? ' · ' + _hm(x.done_at) : ''}</span>`;
   else if(ждут) st = `<span class="sc-summary-status sc-warning">${luc('circle-alert')}${

@@ -278,6 +278,11 @@ def driver_chats(name: str) -> list:
 # руками, и пока не отмечено, начислять нечего: 80 и 40 — разные деньги.
 MEAL_WORKING = 80
 MEAL_OFF = 40
+# Ученик (владелец, 11 дек 2026: «своей машины у ученика нет, только вот 40
+# дирхам он получает в любом случае каждый день»): питание ученика — та же
+# запись дня, что у водителя «дома», с отметкой trainee и районом в самой
+# записи (trainee.py). Выключенный день — meal_off.
+MEAL_TRAINEE = MEAL_OFF
 
 
 def meal_of(day_doc: dict | None) -> int:
@@ -287,8 +292,13 @@ def meal_of(day_doc: dict | None) -> int:
     решение лежит в meal_rate и главнее отметки. Формула одна на всю систему:
     экран водителя, «Финансы», расходы дня и отчёты считают одинаково.
     Урезано старшим за поздний выход (meal_cut, fines_auto) — 40, и отпуск
-    раньше конца смены этого не перебивает (владелец, 22 сен 2026)."""
+    раньше конца смены этого не перебивает (владелец, 22 сен 2026).
+    У ученика день можно выключить (meal_off на его записи дня): за такой день
+    ничего не начислено (владелец, 11 дек 2026: «нужно продумать ручку, чтоб
+    эти 40 можно было ему отключить за какой-то отдельный день»)."""
     d = day_doc or {}
+    if d.get("trainee") and d.get("meal_off"):
+        return 0
     if d.get("meal_cut"):
         return MEAL_OFF
     r = d.get("meal_rate")
@@ -607,6 +617,24 @@ def district_map() -> dict:
     out = {n: d for d, names in DISTRICT_DRIVERS.items() for n in names}
     out.update({n: d for d, names in _ALL_DRIVERS.items() for n in names if n in AWAY or n not in out})
     return out
+
+
+def row_district(row: dict | None, home: dict | None = None) -> str:
+    """Район записи дня (driver_days) — куда идут её питание и расходы.
+
+    У водителя — район, за которым он закреплён в реестре (home, по умолчанию
+    district_map). У ученика района в реестре нет: его запись дня несёт район
+    сама — район наставника в тот день (trainee.py), и после повышения дни,
+    прожитые учеником, остаются за тем районом, а не переезжают за водителем.
+    Одна функция на всех, кто раскладывает деньги дня по районам: книга
+    (finance_routes._spend), сбор (owner_routes._cash_amounts), «Обзор»
+    (owner_routes._drivers_spend), расходы месяца (expense_routes.month_items)."""
+    r = row or {}
+    if r.get("trainee"):
+        return str(r.get("district") or "")
+    if home is None:
+        home = district_map()
+    return str(home.get(str(r.get("driver") or "").strip()) or "")
 
 
 def stock_office(driver, office_id) -> str:

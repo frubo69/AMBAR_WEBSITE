@@ -517,7 +517,7 @@ async def _drivers_spend(start, end) -> dict:
     # Кроме суммы отдаём и её состав: «расход 1 550» без ответа на вопрос
     # «из чего» — повод открыть базу руками, а не показатель.
     meal = extra = card = 0.0
-    days_working = days_off = 0
+    days_working = days_off = days_trainee = 0
     by_driver: dict = {}
     # И по районам: карточке района нужна своя чистая цифра, а расход
     # водителя — это расход его района.
@@ -528,7 +528,11 @@ async def _drivers_spend(start, end) -> dict:
         name = (r.get("driver") or "").strip() or "—"
         w = r.get("working")
         m = _staff.meal_of(r)
-        if w is True:
+        if r.get("trainee"):
+            # День ученика (trainee.py) — не выходной водителя: считаем отдельно,
+            # выключенный день (meal_off) — не день с питанием.
+            days_trainee += 1 if m else 0
+        elif w is True:
             days_working += 1
         elif w is False:
             days_off += 1
@@ -558,25 +562,31 @@ async def _drivers_spend(start, end) -> dict:
                           "amount": round(amt)})
         extra += ex
         card += card_ex
-        oid = home.get(name) or ""
+        # Район записи: у ученика он в самой записи, у водителя — по реестру.
+        oid = _staff.row_district(r, home)
         by_district[oid] = by_district.get(oid, 0.0) + m + ex
-        d = by_driver.setdefault(name, {"name": name, "meal": 0.0, "extra": 0.0, "days": 0})
+        d = by_driver.setdefault(name, {"name": name, "meal": 0.0, "extra": 0.0, "days": 0, "trainee": 0})
         d["meal"] += m
         d["extra"] += ex
-        if w is not None:
+        if r.get("trainee"):
+            d["trainee"] += 1 if m else 0
+        elif w is not None:
             d["days"] += 1
 
     drivers = sorted(
         ({"name": d["name"], "meal": round(d["meal"]), "extra": round(d["extra"]),
-          "total": round(d["meal"] + d["extra"]), "days": d["days"]}
+          "total": round(d["meal"] + d["extra"]), "days": d["days"],
+          # сколько из дней человек был учеником (питание ученика, trainee.py)
+          "trainee_days": d["trainee"]}
          for d in by_driver.values()),
         key=lambda x: -x["total"])
     items.sort(key=lambda x: (x["day"], x["driver"]), reverse=True)
     return {"total": round(meal + extra), "meal": round(meal), "extra": round(extra),
             # Безнал — рядом, но не в сумме: он не из наличных водителя.
             "card": round(card),
-            "days_working": days_working, "days_off": days_off,
-            "meal_rates": {"working": _staff.MEAL_WORKING, "off": _staff.MEAL_OFF},
+            "days_working": days_working, "days_off": days_off, "days_trainee": days_trainee,
+            "meal_rates": {"working": _staff.MEAL_WORKING, "off": _staff.MEAL_OFF,
+                           "trainee": _staff.MEAL_TRAINEE},
             "by_driver": drivers, "items": items[:60],
             "by_district": {k: round(v) for k, v in by_district.items()}}
 
@@ -1765,7 +1775,16 @@ async def _staff_payload() -> dict:
     cars, car_by = await _fleet_view()
     # Наш телефон на руках у водителя — такая же выданная вещь, как машина.
     gear = {str(r.get("name") or ""): r for r in staff.roster_rows()}
+    # Ученики (trainee.py): в реестре водителей их нет, в команде они стоят
+    # под наставником — имя, наставник, район.
+    try:
+        import trainee as _tr
+        ученики = await _tr.active()
+    except Exception as e:                               # noqa: BLE001
+        log.warning(f"[staff] ученики не прочитаны: {e}")
+        ученики = []
     return {
+        "trainees": ученики,
         "districts": [{"id": d, "code": OFFICE_CODES.get(d, ""),
                        "name": OFFICE_NAMES.get(d, d),
                        "operator": staff.DISTRICT_OPERATOR.get(d, ""),
@@ -4483,16 +4502,26 @@ async def _cash_amounts(day: str, orders: list) -> dict:
         # (владелец, 8 дек 2026: «расходы и питание водителя и вобще учет
         # смены считаются ТОЛЬКО за тем районом куда его закрепили программно»).
         team = [d for d in _staff.all_drivers() if d.get("district") == oid]
+        # Ученики (trainee.py): запись дня ученика несёт район сама — район
+        # наставника в тот день. Она считается в том районе и только там: у
+        # водителя, который в тот день ещё был учеником, запись за его
+        # нынешним районом не идёт.
+        день = [(d["name"], {} if (saved.get(d["name"]) or {}).get("trainee") else (saved.get(d["name"]) or {}))
+                for d in team]
+        ученики = sorted(str(n or "") for n, r in saved.items()
+                         if r.get("trainee") and r.get("district") == oid)
+        день += [(n, saved[n]) for n in ученики]
         items, spend, pending, spend_card = [], 0, 0, 0
-        for d in team:
-            r = saved.get(d["name"]) or {}
+        for кто, r in день:
             w = r.get("working")
             meal = _staff.meal_of(r)
-            if w is not None:
+            # у ученика выключенный день (meal_off) — ни строки, ни расхода
+            if w is not None and (meal or not r.get("trainee")):
                 spend += meal
-                items.append({"id": "", "kind": "meal", "kind_t": "Питание", "who": d["name"],
+                items.append({"id": "", "kind": "meal", "kind_t": "Питание", "who": кто,
                               "amount": meal, "at": "", "status": "approved",
-                              "note": "на смене" if w else "дома", "photo": False})
+                              "note": "ученик" if r.get("trainee") else ("на смене" if w else "дома"),
+                              "photo": False})
             for e in r.get("extras") or []:
                 st = str(e.get("status") or "approved")
                 amt = _exp._signed(e)
@@ -4514,7 +4543,7 @@ async def _cash_amounts(day: str, orders: list) -> dict:
                     pending += amt
                 items.append({"id": e.get("id") or "", "kind": e.get("kind") or "other",
                               "kind_t": e.get("kind_t") or _exp._kind(e).get("t", "Что-то ещё"),
-                              "who": d["name"], "amount": amt, "at": str(e.get("at") or ""),
+                              "who": кто, "amount": amt, "at": str(e.get("at") or ""),
                               "status": st, "note": str(e.get("comment") or "")[:80],
                               "pay": "card" if card else ("cash" if e.get("pay") == "cash" else ""),
                               "nocash": мимо, "bottle": бутылка,
@@ -4534,6 +4563,8 @@ async def _cash_amounts(day: str, orders: list) -> dict:
                     # уехавшего выпали бы из района.
                     "drivers": [d["name"] for d in team
                                 if not _staff.is_away(d["name"])],
+                    # ученики района в этот день — с питанием; строками идут в cash_driver.rows
+                    "trainees": [n for n in ученики if _staff.meal_of(saved[n])],
                     # Выручка — без чая: чай сидит в цене бутылки и сдаётся
                     # отдельной пачкой (владелец, 19 сен 2026: «две пачки —
                     # выручка и чай»).
@@ -6569,7 +6600,15 @@ async def _visas_view(day: str) -> list:
     rows = {str(v.get("_id") or ""): v for v in await db.visas_all()}
     today = datetime.strptime(day, "%Y-%m-%d").date()
     out = []
-    for name, role, code in _visa_people() + [(n, "", "") for n in rows if n not in {p[0] for p in _visa_people()}]:
+    люди = _visa_people()
+    # Ученики (trainee.py) — тоже в штате и тоже с визой; в реестре их нет.
+    try:
+        import trainee as _tr
+        есть = {p[0] for p in люди}
+        люди += [(t["name"], "trainee", t["district_code"]) for t in await _tr.active(day) if t["name"] not in есть]
+    except Exception as e:                               # noqa: BLE001
+        log.warning(f"[visa] ученики не прочитаны: {e}")
+    for name, role, code in люди + [(n, "", "") for n in rows if n not in {p[0] for p in люди}]:
         v = rows.get(name) or {}
         until = str(v.get("until") or "")
         days = None

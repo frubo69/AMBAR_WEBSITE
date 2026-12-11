@@ -107,6 +107,15 @@ async def rows(day: str, orders: list, driver_days: dict | None = None) -> dict:
             seen.add(name)
             by_o[oid].append(name)
 
+    # Ученики (trainee.py) — первыми: запись дня ученика несёт район сама
+    # (район наставника в тот день), и строка ученика стоит в нём, а не там,
+    # где он числится водителем теперь. Район сдаёт на его питание меньше —
+    # строка «−40» это и объясняет, сумма строк остаётся суммой района
+    # (owner_routes._cash_amounts считает ту же запись в том же районе).
+    for name, r in sorted(driver_days.items(), key=lambda x: str(x[0] or "")):
+        if r.get("trainee"):
+            put(str(r.get("district") or ""), str(name or ""))
+            seen.add(str(name or ""))                        # по реестру его в этот день не ставим
     # Каждый закреплённый водитель — в районе, за которым он закреплён
     # (homes). Уехавший без работы строки не получит: ниже отсеиваются все,
     # кто не работал (владелец, 27 сен 2026: уехавший денег не возит).
@@ -142,9 +151,14 @@ async def rows(day: str, orders: list, driver_days: dict | None = None) -> dict:
             started = bool(v and v["started"])
             if not mine and not extras and dd.get("working") is None and not started:
                 continue                                     # не работал — строки нет
+            ученик = bool(dd.get("trainee"))
+            if ученик and not staff.meal_of(dd) and not mine and not extras and not started:
+                continue                                     # питание ученика за день выключено — строки нет
             cash_app = v["cash_app"] if v else shift_recon.cash_app(src, dd, name, day)
             rows_.append({
                 "name": name,
+                # ученик: в строке только его питание; наставник — к имени
+                "trainee": ученик, "mentor": str(dd.get("mentor") or "") if ученик else "",
                 "cash": v["cash"] if v else None, "cash_app": cash_app,
                 "diff": v["diff"] if v else None,
                 "ok": len(v["ok"]) if v else 0,
@@ -201,9 +215,11 @@ def _order_rows(mine: list) -> list:
 def _expense_rows(dd: dict, meal: int) -> tuple[list, dict]:
     """Расходы дня строками, все — с решениями; питание первой строкой."""
     items = []
-    if dd.get("working") is not None:
+    # у ученика выключенный день (meal_off) — строки питания нет
+    if dd.get("working") is not None and (meal or not dd.get("trainee")):
         items.append({"id": "", "kind": "meal", "kind_t": "Питание", "amount": meal, "at": "",
-                      "status": "approved", "note": "на смене" if dd.get("working") else "дома",
+                      "status": "approved",
+                      "note": "ученик" if dd.get("trainee") else ("на смене" if dd.get("working") else "дома"),
                       "pay": "", "nocash": False, "bottle": False, "no_receipt": False,
                       "decided_note": "", "decided_at": "", "photo": False})
     tot = {"pending": 0, "pending_n": 0, "rejected": 0, "rejected_n": 0}
@@ -259,8 +275,10 @@ async def driver_day(day: str, name: str) -> dict:
         log.warning(f"[cash_driver] сверка {name} {day}: {e}")
         rdoc = None
     recon = shift_recon.view(rdoc, cash_app)
-    oid = ((rdoc or {}).get("district") or staff.base_district(name)
-           or next((o.get("office_id") for o in mine if o.get("office_id")), "") or "")
+    # День ученика (trainee.py) — в районе, записанном в самой записи дня.
+    oid = (str(dd.get("district") or "") if dd.get("trainee") else "") \
+        or ((rdoc or {}).get("district") or staff.base_district(name)
+            or next((o.get("office_id") for o in mine if o.get("office_id")), "") or "")
     items, tot = _expense_rows(dd, meal)
     return {
         "day": day, "name": name,
@@ -268,6 +286,7 @@ async def driver_day(day: str, name: str) -> dict:
         "operator": staff.base_operator(oid) if oid else "",
         "opened_at": _iso(dd.get("shift_open_at")), "closed_at": _iso(dd.get("shift_close_at")),
         "working": dd.get("working"),
+        "trainee": bool(dd.get("trainee")), "mentor": str(dd.get("mentor") or "") if dd.get("trainee") else "",
         "hand": hand, "cash_app": cash_app, "recon": recon,
         "orders": _order_rows(mine),
         "items": items,

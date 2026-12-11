@@ -234,6 +234,10 @@ def _day_row(d: dict, saved: dict) -> dict:
     return {
         **d,
         "working": working,                 # None — ещё не отмечали
+        # День ученика (trainee.py): питание 40, выключается на странице ученика.
+        "trainee": bool((saved or {}).get("trainee")),
+        "mentor": str((saved or {}).get("mentor") or "") if (saved or {}).get("trainee") else "",
+        "meal_off": bool((saved or {}).get("trainee") and (saved or {}).get("meal_off")),
         "meal": meal,
         "extras": extras,
         "extra_sum": extra_sum,
@@ -245,6 +249,20 @@ def _day_row(d: dict, saved: dict) -> dict:
 
 
 def _totals(rows: list) -> dict:
+    """Итоги дня. Деньги — по всем строкам, вместе с питанием учеников; счёт
+    «на смене / дома / отмечено» — только по водителям: день ученика
+    (trainee.py) не «дома» и не «на смене», и отмечать его не надо."""
+    out = _totals_of(rows)
+    водители = [r for r in rows if not r.get("trainee")]
+    out.update(working=sum(1 for r in водители if r["working"] is True),
+               off=sum(1 for r in водители if r["working"] is False),
+               marked=sum(1 for r in водители if r["working"] is not None),
+               total_drivers=len(водители),
+               trainees=sum(1 for r in rows if r.get("trainee") and r["meal"]))
+    return out
+
+
+def _totals_of(rows: list) -> dict:
     marked = [r for r in rows if r["working"] is not None]
     return {
         "meal":     sum(r["meal"] for r in rows),
@@ -298,6 +316,25 @@ async def _held(day_from: str, day_to: str = "") -> list:
     return sorted(out.values(), key=lambda x: -x["amount"])
 
 
+def _office_code(oid: str) -> str:
+    from config_offices import OFFICE_CODES
+    return OFFICE_CODES.get(oid, "")
+
+
+def _trainee_rows(saved: dict) -> list:
+    """Ученики дня — строками «Расходов» (trainee.py): у кого на этот день есть
+    запись ученика. Район — из самой записи; водитель, который в тот день ещё
+    был учеником, стоит здесь, а не среди водителей."""
+    from config_offices import OFFICE_CODES, OFFICE_NAMES
+    out = []
+    for name in sorted(str(n or "") for n, r in saved.items() if r.get("trainee")):
+        oid = str(saved[name].get("district") or "")
+        out.append(_day_row({"id": "tr-" + name, "name": name, "district": oid,
+                             "district_code": OFFICE_CODES.get(oid, ""),
+                             "district_name": OFFICE_NAMES.get(oid, oid), "operator": ""}, saved[name]))
+    return out
+
+
 @require_owner
 async def handle_day(request):
     """GET /api/owner/expenses?day= — расходы за день по каждому водителю."""
@@ -306,7 +343,9 @@ async def handle_day(request):
     # Улетевших в расходах смены нет вовсе (владелец, 24 сен 2026: «в расходы
     # смены его даже включать не надо»): питания за день у него нет, а строка
     # с нулями только путает — «кто на месте, кто нет».
-    rows = [_day_row(d, saved.get(d["name"])) for d in staff.drivers()]
+    rows = [_day_row(d, saved.get(d["name"])) for d in staff.drivers()
+            if not (saved.get(d["name"]) or {}).get("trainee")]
+    rows += _trainee_rows(saved)
     held = await _held(day, day)
     return web.json_response({
         "day": day,
@@ -334,6 +373,10 @@ async def handle_working(request):
     day = str(body.get("day") or "").strip() or _biz_day()
     w = body.get("working")
     working = None if w is None else bool(w)
+    # В этот день человек был учеником (trainee.py): «на смене / дома» ему не
+    # ставят — его питание выключают и возвращают на странице ученика.
+    if ((await db.get_driver_day(day, driver)) or {}).get("trainee"):
+        return web.json_response({"error": "trainee_day"}, status=409, headers=CORS_HEADERS)
 
     await db.save_driver_day(day, driver, {
         "working": working,
@@ -867,13 +910,14 @@ def month_items(rows: list, home: dict) -> list:
     out = []
     for r in rows:
         day, drv = str(r.get("day") or ""), str(r.get("driver") or "")
-        dist = home.get(drv) or ""
+        # у ученика район — в самой записи дня (config_staff.row_district)
+        dist = staff.row_district(r, home)
         meal = staff.meal_of(r)
         if meal:
             out.append({"id": f"meal:{day}:{drv}", "day": day, "driver": drv, "district": dist,
                         "kind": "meal", "kind_t": "Питание", "amount": meal, "signed": meal,
                         "status": "approved", "money": True, "at": "",
-                        "working": r.get("working")})
+                        "working": r.get("working"), "trainee": bool(r.get("trainee"))})
         for e in (r.get("extras") or []):
             out.append(_month_item(e, day, drv, dist))
     out.sort(key=lambda i: (i["day"], i["at"]), reverse=True)
@@ -905,10 +949,13 @@ async def handle_month(request):
                 "district_name": d.get("district_name") or "",
                 "away": bool(d.get("away"))} for d in roster]
     seen = {d["name"] for d in drivers}
+    # ученик месяца (trainee.py) в реестре не стоит, но он не уехавший: своей отметкой
+    ученики = {i["driver"] for i in items if i.get("trainee")}
     for name in sorted({i["driver"] for i in items} - seen):
-        drivers.append({"name": name,
-                        "district": next((i["district"] for i in items if i["driver"] == name), ""),
-                        "district_code": "", "district_name": "", "away": True})
+        dist = next((i["district"] for i in items if i["driver"] == name), "")
+        drivers.append({"name": name, "district": dist,
+                        "district_code": _office_code(dist) if name in ученики else "",
+                        "district_name": "", "away": name not in ученики, "trainee": name in ученики})
     money = [i for i in items if i["money"]]
     meal = sum(i["signed"] for i in money if i["kind"] == "meal")
     total = sum(i["signed"] for i in money)

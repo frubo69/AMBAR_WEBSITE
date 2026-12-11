@@ -5300,6 +5300,69 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
    у строк свои отступы — зона без своих. */
 #ambar-payroll .py-existing-content.pyr-host{padding:4px 0 6px}
 #ambar-payroll .pyr-host>.sc-r:first-child,#ambar-payroll .pyr-host>.fb-gut>.sc-r:first-child,#ambar-payroll .pyr-host .fb-none{border-top:0}
+/* Ученик (trainee.py, 11 дек 2026): строка в ведомости — как у людей, справа питание за месяц; страница
+   ученика — сводка питания, наставник / район / приезд строками, дни с выключателем, внизу пара кнопок
+   одного размера. Повышение — район плитками, машина списком; итог — галочка и ссылка для входа. */
+#ambar-payroll .pyt-facts>.pyt-fact+.pyt-fact{border-top:1px solid #2d2635}
+#ambar-payroll .pyt-fact{min-height:52px}
+#ambar-payroll .pyt-fact>b{flex:none;max-width:58%;font-weight:500;font-size:13px;line-height:19px;color:var(--py-text);text-align:right;overflow-wrap:anywhere}
+#ambar-payroll .pyt-fact>b.none{color:var(--py-muted)}
+#ambar-payroll .pyt-metrics dd.gold{color:var(--py-gold)}
+#ambar-payroll .pyt-day{display:grid;grid-template-columns:minmax(0,1fr) auto 40px;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 14px;border-bottom:1px solid #2d2635}
+#ambar-payroll .pyt-day:last-child{border-bottom:0}
+#ambar-payroll .pyt-day-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+#ambar-payroll .pyt-day-t strong{font-size:13px;line-height:19px;font-weight:600}
+#ambar-payroll .pyt-day-t small{font-size:11px;line-height:16px;color:var(--py-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ambar-payroll .pyt-day-v{font:500 17px/22px "Space Grotesk",sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#ambar-payroll .pyt-day.off .pyt-day-t strong,#ambar-payroll .pyt-day.off .pyt-day-v{color:#8f8499}
+#ambar-payroll .pyt-sw{position:relative;width:40px;height:24px;border-radius:12px;background:var(--py-gold);transition:background-color .16s ease}
+#ambar-payroll .pyt-sw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#271f12;transform:translateX(16px);transition:transform .16s cubic-bezier(.2,.8,.3,1),background-color .16s ease}
+#ambar-payroll .pyt-day.off .pyt-sw{background:#3a3042}
+#ambar-payroll .pyt-day.off .pyt-sw i{transform:none;background:#8f8499}
+#ambar-payroll .pyt-day[aria-busy="true"]{opacity:.6}
+#ambar-payroll .pyt-day:active{background:#211b29}
+@media (prefers-reduced-motion:reduce){#ambar-payroll .pyt-sw,#ambar-payroll .pyt-sw i{transition:none}}
+#ambar-payroll .pyt-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#ambar-payroll .pyt-actions.one{grid-template-columns:minmax(0,1fr)}
+#ambar-payroll .pyt-actions>button{min-height:46px;padding:9px 8px}
+#ambar-payroll .pyt-actions>button:disabled{background:#2a2331;border:1px solid #3a3042;color:#8f8499}
+#ambar-payroll .pyt-actions.in{padding:0 14px 14px}
+#ambar-payroll .pyt-name{display:flex;flex-direction:column;gap:7px;padding:12px 14px 14px;font-size:12px;line-height:18px;color:var(--py-muted)}
+#ambar-payroll .pyt-name .py-field{color:var(--py-text)}
+#ambar-payroll .pyt-name .py-field:focus{outline:0;border-color:#8c714e}
+#ambar-payroll .pyt-opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:8px;padding:12px 14px 14px}
+#ambar-payroll .pyt-opt{display:flex;align-items:center;justify-content:center;min-height:46px;padding:0 4px;border:1px solid #493e53;border-radius:10px;background:var(--py-raised);text-align:center}
+#ambar-payroll .pyt-opt strong{font-size:15px;line-height:20px;font-weight:600}
+#ambar-payroll .pyt-opt[aria-pressed="true"]{background:#2c2530;border-color:#8c7551}
+#ambar-payroll .pyt-opt[aria-pressed="true"] strong{color:var(--py-gold)}
+#ambar-payroll .pyt-pick{display:grid;grid-template-columns:18px minmax(0,1fr) 18px;align-items:center;gap:11px;width:100%;min-height:56px;padding:9px 14px;border-bottom:1px solid #2d2635}
+#ambar-payroll .pyt-pick:last-child{border-bottom:0}
+#ambar-payroll .pyt-pick>svg:first-child{color:var(--py-muted)}
+#ambar-payroll .pyt-pick-t{display:flex;flex-direction:column;gap:2px;min-width:0}
+#ambar-payroll .pyt-pick-t strong{font-size:13px;line-height:19px;font-weight:600}
+#ambar-payroll .pyt-pick-t small{font-size:11px;line-height:16px;color:var(--py-muted)}
+#ambar-payroll .pyt-pick .pyt-pick-ok{color:var(--py-gold);visibility:hidden}
+#ambar-payroll .pyt-pick[aria-pressed="true"] .pyt-pick-ok{visibility:visible}
+#ambar-payroll .pyt-pick[aria-pressed="true"] .pyt-pick-t strong{color:var(--py-gold)}
+#ambar-payroll .pyt-pick:active{background:#211b29}
+#ambar-payroll .pyt-done{display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 14px 4px;text-align:center}
+#ambar-payroll .pyt-done-mark{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:#2c3a31;color:var(--py-green);animation:pyt-pop .3s cubic-bezier(.2,.8,.3,1) both}
+#ambar-payroll .pyt-done-mark svg{width:26px!important;height:26px!important;stroke-width:2.2!important}
+@keyframes pyt-pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#ambar-payroll .pyt-done-mark{animation:none}}
+#ambar-payroll .pyt-done h2{font-size:17px;line-height:24px;font-weight:600;overflow-wrap:anywhere}
+#ambar-payroll .pyt-done dl{align-self:stretch;margin-top:6px}
+#ambar-payroll .pyt-done-r{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:11px 0;border-top:1px solid #403547;font-size:12px;line-height:18px;text-align:left}
+#ambar-payroll .pyt-done-r dt{color:var(--py-muted)}
+#ambar-payroll .pyt-done-r dd{font-size:13px;font-weight:500;text-align:right;overflow-wrap:anywhere}
+#ambar-payroll .pyt-done-r dd.dn{color:var(--py-red)}
+#ambar-payroll .pyt-link-url{margin:12px 14px;padding:11px 12px;border:1px solid #493e53;border-radius:9px;background:var(--py-raised);font-size:13px;line-height:19px;color:var(--py-gold);overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+#ambar-payroll .pyt-link>.py-empty-line{padding:14px}
+/* Ученик в «Кто на каком районе»: фишка пунктиром сразу за наставником; карточка «Ученики» под районами. */
+.crw-p.crw-tr{border-style:dashed}
+.crw-tr .crw-p-a svg{width:15px;height:15px}
+.crw-trc{margin-top:12px}
+.crw-trc .crw-ln-i svg{width:17px;height:17px}
 .ck-track{height:3px;border-radius:2px;margin:16px 0 12px;
   background:rgba(255,255,255,.06);overflow:hidden}
 .ck-track i{display:block;height:100%;border-radius:2px;
@@ -24469,7 +24532,10 @@ const LUC = {
   'receipt-text':     '<path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/>',
   'gift':             '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
   'layers':           '<path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/>',
-  'calendar-arrow-up': '<path d="m14 18 4-4 4 4"/><path d="M16 2v4"/><path d="M18 22v-8"/><path d="M21 11.343V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9"/><path d="M3 10h18"/><path d="M8 2v4"/>',
+  'calendar-arrow-up': '<path d="m14 18 4-4 4 4"/><path d="M16 2v4"/><path d="M18 22v-8"/><path d="M21 11.343V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9"/><path d="M3 10h18"/><path d="M8 2v4"/>',  // ученик (11 дек 2026)
+  'graduation-cap':   '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+  'user-round':       '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+  'map-pin':          '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>',
 };
 function luc(name, cls){
   return `<svg class="lucide lucide-${name}${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LUC[name] || ''}</svg>`;
@@ -24903,11 +24969,17 @@ function sdcDrivers(x, dd, rows, bad){
   const hint = bad ? `<span class="sc-warning">${bad} ${pluralize(bad, 'расхождение', 'расхождения', 'расхождений')}</span>`
     : gap ? `<span>${gap} по факту</span>` : none ? '<span>Не сверяли</span>' : '<span></span>';
   return `<details class="sc-drivers" id="sdc-drv-${id}-${day}" data-sdc="drv:${id}:${day}"${open ? ' open' : ''}>
-    <summary><span>Водители <b>${rows.length}</b></span>${hint}${luc('chevron-down', 'sc-disclosure')}</summary>
+    <summary><span>Водители <b>${rows.filter(r => !r.trainee).length}</b>${rows.some(r => r.trainee) ? ` · ученики <b>${rows.filter(r => r.trainee).length}</b>` : ''}</span>${hint}${luc('chevron-down', 'sc-disclosure')}</summary>
     ${rows.map(r => sdcDriver(r, dd.day)).join('')}</details>`;
 }
 function sdcDriver(r, day){
   const name = escS(r.name);
+  // Ученик (trainee.py): заказов и сверки у него нет, только питание дня — расход района
+  if(r.trainee) return `<div class="sc-driver">
+    <button type="button" class="sc-driver-link" onclick="crDriver('${name}', '${escS(day)}')"><span>${name}</span>${luc('chevron-right')}</button>
+    <div class="sc-driver-meta"><span>Ученик${r.mentor ? ' · ' + escS(r.mentor) : ''}</span></div>
+    <div class="sc-driver-money"><span>Питание</span>${sdcAed(r.cash_app, r.cash_app < 0 ? 'sc-negative' : '')}</div>
+  </div>`;
   const подпись = r.shift === 'open' ? 'К сдаче' : 'Сдал';
   const факт = r.op_fact != null, счёт = r.cash != null;
   const d = факт ? (r.op_gap || 0) : счёт ? (r.diff || 0) : null;
@@ -25271,6 +25343,7 @@ function crDriverRender(){
   }
   // Шапка: район, оператор, смена; справа — закрыл или ещё на смене.
   const смена = r.opened_at ? `смена ${_hm(r.opened_at)}${r.closed_at ? ' → ' + _hm(r.closed_at) : ''}`
+    : r.trainee ? 'ученик' + (r.mentor ? ' · ' + r.mentor : '')
     : r.working === false ? 'дома' : r.working === true ? 'на смене' : '';
   const st = r.closed_at ? `<span class="cr-st">${IC('check', 12)}закрыл</span>`
     : r.opened_at ? '<span class="cr-st later">смена открыта</span>' : '';
@@ -25334,7 +25407,7 @@ function crDriverRender(){
   const keep = r.keep || {};
   const своё = (keep.meal || keep.bonus) ? `<div class="cr-card cdr">
     ${cap('Остаётся у него', `${fmt((keep.meal || 0) + (keep.bonus || 0))} AED`)}
-    ${keep.meal ? row(`Питание${r.working === true ? ' · на смене' : r.working === false ? ' · дома' : ''}`, fmt(keep.meal)) : ''}
+    ${keep.meal ? row(`Питание${r.trainee ? ' · ученик' : r.working === true ? ' · на смене' : r.working === false ? ' · дома' : ''}`, fmt(keep.meal)) : ''}
     ${keep.bonus ? row('Бонус за допродажу', fmt(keep.bonus)) : ''}
   </div>` : '';
   const ords = r.orders || [];
@@ -25348,7 +25421,8 @@ function crDriverRender(){
       <b class="cdr-o-a${o.cash == null ? ' other' : ''}">${fmt(o.aed)}</b>
     </div>`).join('') + `<div class="cr-sub">всего <b>${fmt(всего)}</b> · наличными <b>${fmt(нал)}</b></div>` : '<div class="cr-noexp">Заказов за смену не было</div>'}
   </div>`;
-  mid.innerHTML = top + сверка + расходы + чай + своё + заказы;
+  // У ученика нет ни приложения, ни заказов, ни наличных — сверять и считать чай не с чего: только расход и что остаётся у него.
+  mid.innerHTML = r.trainee ? top + расходы + своё : top + сверка + расходы + чай + своё + заказы;
 }
 async function crFact(id, v, day){
   if(!CR || CR_BUSY) return;
@@ -26937,7 +27011,7 @@ async function fbMonthStep(d, quiet){
 // Перерисовать всё, что смотрит на месяц: карточку на странице и открытый
 // месячный экран. Экран дня месяц не листает — у него свой день.
 const FB_VIEWS = {finb: () => accFinB(), finrp: () => accFinRP(), finnp: () => accFinNP(), finsafe: () => accFinSafe('finsafe'), finsafedays: () => accFinSafe('finsafe'), finsafetools: () => accFinSafe('finsafetools'),
-                  finbud: () => accFinBud(true), finpay: () => accFinPay(), finperson: () => accFinPerson(), finitems: () => accFinItems(), finpend: () => accFinPend(), finhist: () => accFinHist(), finbonus: () => accFinBonus(), finarchive: () => accFinArchive(),
+                  finbud: () => accFinBud(true), finpay: () => accFinPay(), finperson: () => accFinPerson(), finitems: () => accFinItems(), finpend: () => accFinPend(), finhist: () => accFinHist(), finbonus: () => accFinBonus(), finarchive: () => accFinArchive(), fintrainee: () => { if(!PYT.sub && !PYT.busy) accFinTrainee(); },
                   finddcm: () => accFinDdcM(), finexp: () => accFinExp(true), finpayroll: () => accFinPayroll()};
 function fbRepaint(){
   const box = document.getElementById('finBook');
@@ -31731,7 +31805,7 @@ function fbStaffPill(n){
   return `<span class="fb-staffn">${IC('users', 15)}<b>${n}</b><i>${pluralize(n, 'сотрудник', 'сотрудника', 'сотрудников')}</i></span>`;
 }
 function fbSalPayCount(b){
-  const pay = fbCur(b), roles = new Set((pay.roles || []).map(r => r.id));
+  const pay = fbCur(b), roles = new Set((pay.roles || []).filter(r => r.id !== 'trainee').map(r => r.id));
   return (pay.people || []).filter(p => roles.has(p.role)).length;
 }
 // Сводка «К выплате / Выплачено / Осталось» и люди по ролям (пакет: карточки
@@ -31743,7 +31817,7 @@ function fbSalPayHtml(b){
     return rows.length ? `<section class="rp-panel"><div class="rp-section-head"><h3>${r.t}</h3><span>${rows.length}</span></div>${rows.map(fbSalRow).join('')}</section>` : '';
   };
   return rpoSummary([rpoStat('К выплате', 'pay.to_pay', pay.totals.to_pay, {mode: 'neg'}), rpoStat('Выплачено', 'pay.paid', pay.totals.paid), rpoStat('Осталось', 'pay.left', pay.totals.left, {mode: 'neg'})])
-    + (pay.roles || []).map(sect).join('');
+    + (pay.roles || []).filter(r => r.id !== 'trainee').map(sect).join('');   // ученики — без оклада: в выплатах их нет
 }
 // Последняя выплата человека за месяц: порядок в книге — как записывали
 function fbSalLast(p){
@@ -32860,6 +32934,9 @@ function pyrPayHtml(b, m){
     <section class="py-add-zone" id="pyAddZone">
       <button type="button" class="py-inline-link" data-action="toggle-add" aria-haspopup="dialog" aria-expanded="false" aria-controls="pyAddPerson">${luc('plus')}<span>Добавить человека</span>${luc('chevron-right')}</button>
     </section>
+    <section class="py-add-zone" id="pytAddZone">
+      <button type="button" class="py-inline-link" data-action="add-trainee" onclick="pytNewGo()">${luc('graduation-cap')}<span>Добавить ученика</span>${luc('chevron-right')}</button>
+    </section>
     <section class="py-add-zone pyr-arch-zone">
       <button type="button" class="py-inline-link" data-action="archive" onclick="pyrArchiveGo()">${luc('archive')}<span>Архив уехавших</span><small class="pyr-arch-n" id="pyArchN">${pyrArchN(pay)}</small>${luc('chevron-right')}</button>
     </section>` : pyrState('Загрузка…', 'loader-circle')}
@@ -32874,7 +32951,7 @@ function fbPeopleHtml(b){
   out += (pay.roles || []).map(r => {
     const rows = (pay.people || []).filter(p => p.role === r.id);
     if(!rows.length) return '';
-    return `<section class="py-list-zone" data-group="${escS(r.id)}"><div class="py-group-title"><h2>${escS(r.t)}</h2><span data-group-count>${rows.length}</span></div><div data-group-rows>${rows.map(fbPersonRow).join('')}</div></section>`;
+    return `<section class="py-list-zone" data-group="${escS(r.id)}"><div class="py-group-title"><h2>${escS(r.t)}</h2><span data-group-count>${rows.length}</span></div><div data-group-rows>${rows.map(p => p.role === 'trainee' ? pytRow(p) : fbPersonRow(p)).join('')}</div></section>`;
   }).join('');
   return out || pyrState('В этом месяце сотрудников нет');
 }
@@ -33048,6 +33125,7 @@ function fbWorkPick(field){
 }
 function fbWorkPicked(ymd){
   const k = FB.workPick || {}, work = (fbWorkPerson() || {}).work || [], w = work[k.i];
+  if(k.field === 'trNew' || k.field === 'trFrom' || k.field === 'trArch') return pytPicked(k.field, ymd);   // ученик: приехал / уехал
   if(k.field === 'arch') return pyrArchiveSend(ymd, k.nopay, k.sw);        // день отъезда — в архив уехавших (с выплатой или без — ответ на вопрос)
   if(k.field === 'return') return pyrReturnSend(k.name, ymd);        // вернулся из архива — новый приезд
   if(k.field === 'back') return fbWorkSend({action: 'start', day: ymd});
@@ -33096,7 +33174,7 @@ async function fbWorkSend(body){
 // ведомости; «Вернулся» у строки — новый приезд с выбранного дня, человек снова
 // в ведомости и в листе премий.
 let PYR_ARCH = null;                            // список архива, как пришёл с сервера
-const PYR_ARCH_ROLE = {driver: 'водитель', operator: 'оператор', senior: 'старший оператор', other: 'офис'};
+const PYR_ARCH_ROLE = {driver: 'водитель', operator: 'оператор', senior: 'старший оператор', other: 'офис', trainee: 'ученик'};
 function pyrArchN(pay){ const n = (pay || {}).archived || 0; return n ? String(n) : ''; }
 function pyrArchSync(b){ const el = document.getElementById('pyArchN'); if(el) el.textContent = pyrArchN(fbCur(b)); }
 function pyrArchiveGo(){ accOpen('finarchive'); }
@@ -33249,11 +33327,12 @@ function pyrArchiveHtml(a){
 }
 function pyrArchRow(p){
   const who = p.title || p.name;
-  const sub = [PYR_ARCH_ROLE[p.role] || p.role_ru || '', p.role === 'driver' ? p.district_code || '' : '',
-               p.gone ? `уехал ${fbWorkDay(p.gone)}` : 'день отъезда не указан', p.nopay ? 'без выплаты' : '',
+  const tr = p.role === 'trainee';                       // ученик: оклада нет — вопроса «с выплатой / без» тоже; нажатие ведёт на его страницу
+  const sub = [PYR_ARCH_ROLE[p.role] || p.role_ru || '', p.role === 'driver' || tr ? p.district_code || '' : '',
+               p.gone ? `уехал ${fbWorkDay(p.gone)}` : 'день отъезда не указан', p.nopay && !tr ? 'без выплаты' : '',
                p.back ? `выйдет ${fbWorkDay(p.back)}` : ''].filter(Boolean).join(' · ');
   return `<div class="py-person pyr-arch" data-n="${escS(p.name)}">
-    <button type="button" class="pyr-arch-who" data-action="pay" data-n="${escS(p.name)}" onclick="pyrArchPayAsk(this.dataset.n)"><span class="py-avatar">${escS(fbIni(who))}</span>
+    <button type="button" class="pyr-arch-who" data-action="${tr ? 'trainee' : 'pay'}" data-n="${escS(p.name)}" onclick="${tr ? "pytOpen(this.dataset.n, 'finarchive')" : 'pyrArchPayAsk(this.dataset.n)'}"><span class="py-avatar">${escS(fbIni(who))}</span>
     <span class="py-person-name"><strong>${escS(who)}</strong><small>${escS(sub)}</small></span></button>
     <button type="button" class="py-secondary pyr-arch-back" data-action="return" data-n="${escS(p.name)}" onclick="pyrReturnAsk(this.dataset.n)">${luc('archive-restore')}Вернулся</button></div>`;
 }
@@ -33315,6 +33394,464 @@ async function pyrReturnSend(name, day){
     _toast(code === 'not_archived' ? 'Он уже не в архиве' : FB_WK_ERR[code] || 'Не удалось вернуть');
     if(code === 'not_archived') accFinArchive();
   }
+}
+
+// ── Ученики ────────────────────────────────────────────────────────────────
+// Владелец, 11 дек 2026: «у нас есть водители, а есть ученики / сейчас учета учеников нет … в основном
+// ученик закрепляется за каким то водителем … своей машины у ученика нет, только вот 40 дирхам он
+// получает в любом случае каждый день. а потом … переквалифицируется из ученика в полноценного водителя
+// … нужно продумать ручку чтоб эти 40 можно было ему отключить все равно за какой то отдельный день …
+// как только он становится водителем … одной кнопкой его можно было везде добавлять и до кучи выдавалась
+// ссылка на приложение как у всез водителей». Сервер — trainee.py и trainee_routes.py: ученик живёт в
+// людях ведомости (роль trainee), в реестре водителей его нет; 40 в день — запись дня с районом в ней
+// самой, расход района, как питание водителя «дома».
+// Здесь: строка в разделе «Ученики» ведомости (pytRow), «Добавить ученика» под «Добавить человека»,
+// страница ученика в оболочке зарплат (accFinTrainee) — питание сводкой, наставник / район / приезд
+// строками, дни с выключателем, «В архив уехавших» и «Сделать водителем»; повышение — район и машина из
+// свободных, после него на месте формы итог со ссылкой для входа («Скопировать» / «Отправить в
+// Telegram» — те же слова и тот же текст, что у ссылки водителя в «Кто на каком районе»).
+// PYT.sub: null — страница ученика, 'new' — новый ученик, 'promote' — повышение, 'done' — итог повышения.
+// PYT.from — откуда пришли (finpay / finarchive / crew): стрелка назад ведёт туда, с повышения — на шаг,
+// на страницу ученика.
+const PYT = {name: '', from: 'finpay', sub: null, card: null, draft: null, pro: null, res: null, busy: false, crewTop: 0};
+const PYT_ERR = {name_taken: 'Такое имя уже есть в команде', bad_name: 'Впишите имя', unknown_mentor: 'Наставника нет среди водителей',
+                 unknown_district: 'Выберите наставника или район', bad_day: 'Не та дата', unknown_trainee: 'Ученика нет в списке',
+                 not_trainee: 'Он уже не ученик', unknown_car: 'Машины нет в списке', no_day: 'За этот день записи нет',
+                 end_before_start: 'День отъезда раньше дня приезда', overlap: 'Даты налезают на прошлый период работы'};
+const _PYT_OK = '<i style="margin-left:auto;color:var(--gold2)">✓</i>';
+function pytErr(e, def){
+  try{ Telegram.WebApp.HapticFeedback.notificationOccurred('error'); }catch(x){}
+  _toast(PYT_ERR[((e || {}).payload || {}).error] || def);
+}
+// Строка ученика в ведомости: под именем наставник, район и дни с питанием, справа питание за месяц.
+function pytRow(p){
+  const t = p.trainee || {}, who = p.title || p.name;
+  const sub = [t.mentor ? `наставник ${t.mentor}` : '', t.district_code || '',
+               t.meal_days ? `${t.meal_days} дн` : '', t.meal_off ? `выключено ${t.meal_off}` : ''].filter(Boolean).join(' · ');
+  return `<button type="button" class="py-person" data-action="open-trainee" data-n="${escS(p.name)}" aria-label="${escS(who)} — ученик" onclick="pytOpen(this.dataset.n)">
+    <span class="py-person-link"><span class="py-avatar" aria-hidden="true">${escS([...String(who).trim()].slice(0, 2).join(''))}</span><span class="py-person-name"><strong><span data-person-name>${escS(who)}</span>${luc('chevron-right')}</strong><small data-person-description>${escS(sub)}</small></span></span>
+    <span class="py-person-amount"><strong data-person-amount>${fbFmt(t.meal_sum || 0)}</strong><small data-person-status>питание</small></span></button>`;
+}
+// Вход на страницу ученика. Из ведомости — запомнить, где стояла строка: назад вернёт список туда же.
+function pytOpen(name, from){
+  if(!from && ACC_VIEW === 'finpay'){
+    const main = pyrBody(), row = main && [...main.querySelectorAll('.py-person[data-n]')].find(x => x.dataset.n === name);
+    FB.payPos = main ? {month: FB.month, name, top: main.scrollTop,
+                        off: row ? row.getBoundingClientRect().top - main.getBoundingClientRect().top : 0} : null;
+  }
+  if(PYT.name !== name) PYT.card = null;
+  PYT.name = name; PYT.from = from || 'finpay'; PYT.sub = null; PYT.res = null;
+  accOpen('fintrainee');
+}
+function pytNewGo(from){
+  if(!from){ const main = ACC_VIEW === 'finpay' ? pyrBody() : null; FB.payPos = main ? {month: FB.month, name: '', top: main.scrollTop, off: 0} : null; }
+  PYT.name = ''; PYT.card = null; PYT.from = from || 'finpay'; PYT.sub = 'new'; PYT.res = null;
+  PYT.draft = {name: '', mentor: '', district: '', day: ''};
+  accOpen('fintrainee');
+}
+// Назад: с повышения — на страницу ученика; иначе туда, откуда пришли (ведомость — на прежнее место).
+function pytBack(){
+  closePinPop();
+  if(PYT.sub === 'promote'){ PYT.sub = null; accOpen('fintrainee'); return; }
+  const to = PYT.from || 'finpay';
+  PYT.sub = null; PYT.res = null; PYT.draft = null;
+  if(to === 'crew'){                                    // в «Кто на каком районе» — на то же место ленты
+    const top = PYT.crewTop || 0;
+    pyrLeave();
+    crewOpen().then(() => { const m = document.getElementById('accMid'); if(m && ACC_VIEW === 'crew') m.scrollTop = top; });
+    return;
+  }
+  if(to === 'finpay') FB.payBack = !!FB.payPos;
+  accOpen(to);
+}
+// Лента страницы: новая разметка на месте; keep — прокрутка остаётся, где была (нажали день в середине списка).
+function pytPut(html, keep){
+  const main = pyrBody(); if(!main) return;
+  const top = main.scrollTop;
+  main.innerHTML = html; main.scrollTop = keep ? top : 0;
+  pyrDensitySoon();
+}
+function pytSub(c){
+  if(c.role !== 'trainee') return c.promoted ? `водитель с ${fbWorkDay(c.promoted)}` : 'водитель';
+  if(c.gone) return `в архиве уехавших · уехал ${fbWorkDay(c.gone)}`;
+  if(!c.now) return c.arrived ? `ученик · приедет ${fbWorkDay(c.arrived)}` : 'ученик';
+  return c.day_n ? `ученик · день ${c.day_n}` : 'ученик';
+}
+async function accFinTrainee(){
+  ACC_BACK = pytBack;
+  if(PYT.sub === 'new'){
+    pyrOpen('trainee', 'Новый ученик', '');
+    if(!PYT.draft) PYT.draft = {name: '', mentor: '', district: '', day: ''};
+    pytPut(pytNewHtml());
+    if(!CREW) crewLoad();                                // водители и районы — для выбора наставника
+    return;
+  }
+  const name = PYT.name;
+  if(!name){ ACC_BACK = null; accOpen('finpay'); return; }   // страницу перезагрузили — ученика уже не помним
+  if(PYT.sub === 'done' && PYT.res){ pyrOpen('trainee', name, 'водитель'); pytPut(pytDoneHtml(PYT.res)); return; }
+  const have = PYT.card && PYT.card.name === name;
+  pyrOpen('trainee', name, have ? (PYT.sub === 'promote' ? 'в водители' : pytSub(PYT.card)) : '');
+  const gone = () => ACC_VIEW !== 'fintrainee' || PYT.name !== name || !document.getElementById('ambar-payroll');
+  if(have) pytPaint(); else pytPut(pyrState('Загрузка…', 'loader-circle'));
+  // Водители и машины — для выбора наставника и для повышения; на повышении — всегда свежие:
+  // свободную машину могли занять, пока страница была открыта.
+  if(!CREW || PYT.sub === 'promote') crewLoad().then(() => { if(!gone() && PYT.sub === 'promote' && PYT.card) pytPaint(true); });
+  if(have && PYT.sub === 'promote') return;              // форму повышения под пальцем не перечитываем
+  try{
+    const r = await ownerApi.ownerFetch('/api/owner/trainee', {params: {name}});
+    if(gone()) return;
+    PYT.card = r.trainee;
+  }catch(e){
+    if(gone()) return;
+    if(!have){ if(((e || {}).payload || {}).error === 'unknown_trainee'){ _toast(PYT_ERR.unknown_trainee); pytBack(); } else pyrFail('accFinTrainee()'); }
+    else _toast('Не удалось обновить');
+    return;
+  }
+  pytPaint(have);
+}
+function pytPaint(keep){
+  const c = PYT.card; if(!c || ACC_VIEW !== 'fintrainee' || !pyrBody()) return;
+  _setText('accSub', PYT.sub === 'promote' ? 'в водители' : pytSub(c));
+  pytPut(PYT.sub === 'promote' ? pytPromoteHtml(c) : pytCardHtml(c), keep);
+}
+// Строка «что · значение»: кнопкой, когда значение можно сменить; id — якорь списка выбора.
+function pytFact(ic, t, v, go, id, none){
+  const tag = go ? 'button' : 'div';
+  return `<${tag}${go ? ' type="button"' : ''} class="py-inline-link pyt-fact" id="${id}"${go ? ` onclick="${go}"` : ''}>${luc(ic)}<span>${t}</span><b${none ? ' class="none"' : ''}>${v}</b>${go ? luc('chevron-right') : ''}</${tag}>`;
+}
+function pytDistT(code, name){ return code ? `${escS(code)}${name ? ' · ' + escS(name) : ''}` : ''; }
+// Страница ученика. Править можно, пока он ученик и не уехал; дни с питанием выключаются и
+// возвращаются всегда — и у того, кто уже стал водителем, за дни, прожитые учеником.
+function pytCardHtml(c){
+  const live = c.role === 'trainee' && !c.gone;
+  const days = c.days || [];
+  const day = d => `<button type="button" class="pyt-day${d.on ? '' : ' off'}" data-day="${escS(d.day)}" aria-pressed="${d.on ? 'true' : 'false'}" aria-label="${escS(d.today ? 'Сегодня' : fbWorkDay(d.day))} — питание ${d.on ? 'идёт' : 'выключено'}" onclick="pytMeal(this.dataset.day)">
+      <span class="pyt-day-t"><strong>${d.today ? 'Сегодня' : escS(fbWorkDay(d.day))}</strong><small>${escS([d.district_code, d.mentor].filter(Boolean).join(' · '))}</small></span>
+      <span class="pyt-day-v">${fbFmt(d.amount || 0)}</span><span class="pyt-sw" aria-hidden="true"><i></i></span></button>`;
+  return `<div class="py-page pyt" data-pyt="card">
+    <section class="py-summary">
+      <div class="py-summary-header"><h2>Питание</h2><span class="py-unit">AED</span></div>
+      <dl class="py-metrics pyt-metrics">
+        <div class="py-metric"><dt>В день</dt><dd>${fbFmt(c.meal || 0)}</dd></div>
+        <div class="py-metric"><dt>Дней</dt><dd>${c.n_on || 0}</dd></div>
+        <div class="py-metric"><dt>Всего</dt><dd class="gold">${fbFmt(c.total || 0)}</dd></div>
+      </dl>
+    </section>
+    <section class="py-list-zone pyt-facts">
+      ${pytFact('user-round', 'Наставник', c.mentor ? escS(c.mentor) + (c.mentor_away ? ' · уехал' : '') : 'нет', live ? 'pytMentorPick()' : '', 'pytFactMentor', !c.mentor)}
+      ${pytFact('map-pin', 'Район', pytDistT(c.district_code, c.district_name) || 'не выбран', live && !c.mentor ? 'pytDistrictPick()' : '', 'pytFactDistrict', !c.district_code)}
+      ${pytFact('calendar-days', 'Приехал', c.arrived ? escS(fbWorkDay(c.arrived)) : '—', live ? 'pytFromPick()' : '', 'pytFactFrom', !c.arrived)}
+      ${c.role !== 'trainee' && c.promoted ? pytFact('car', 'Стал водителем', escS(fbWorkDay(c.promoted)), '', 'pytFactPromoted') : ''}
+    </section>
+    <section class="py-list-zone pyt-days"><div class="py-group-title"><h2>Питание по дням</h2><span>${days.length || ''}</span></div>${
+      days.length ? days.map(day).join('') : '<div class="py-empty-line">Дней с питанием нет</div>'}</section>
+    ${live && c.now ? `<div class="pyt-actions"><button type="button" class="py-secondary" onclick="pytArchiveAsk()">В архив уехавших</button><button type="button" class="py-primary" onclick="pytPromoteGo()">Сделать водителем</button></div>`
+      : live ? `<div class="pyt-actions one"><button type="button" class="py-secondary" onclick="pytArchiveAsk()">В архив уехавших</button></div>`
+      : c.gone && c.role === 'trainee' ? `<section class="py-add-zone"><button type="button" class="py-inline-link" onclick="pyrArchiveGo()">${luc('archive')}<span>Архив уехавших</span>${luc('chevron-right')}</button></section>` : ''}
+  </div>`;
+}
+// Питание за день: нажатие выключает, второе возвращает. Книга месяца после этого устарела — обновится сама.
+async function pytMeal(day){
+  const c = PYT.card; if(!c || PYT.busy) return;
+  const d = (c.days || []).find(x => x.day === day); if(!d) return;
+  const btn = [...document.querySelectorAll('#ambar-payroll .pyt-day')].find(x => x.dataset.day === day);
+  PYT.busy = true;
+  if(btn) btn.setAttribute('aria-busy', 'true');
+  try{
+    const r = await ownerApi.ownerFetch('/api/owner/trainee/meal', {method: 'POST', body: {name: c.name, day, on: !d.on, as: _meName()}});
+    PYT.card = r.trainee;
+    FB.at[day.slice(0, 7)] = 0;
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    _toast(`${d.today ? 'Сегодня' : fbWorkDay(day)} — питание ${d.on ? 'выключено' : 'возвращено'}`);
+    if(ACC_VIEW === 'fintrainee' && PYT.name === c.name && !PYT.sub) pytPaint(true);
+  }catch(e){
+    if(btn) btn.removeAttribute('aria-busy');
+    pytErr(e, 'Не удалось сохранить');
+  }finally{ PYT.busy = false; }
+}
+// Наставник, район, день приезда — одной ручкой; ответ ложится на страницу на месте.
+async function pytSet(body, say){
+  const c = PYT.card; if(!c || PYT.busy) return;
+  PYT.busy = true;
+  try{
+    const r = await ownerApi.ownerFetch('/api/owner/trainee/set', {method: 'POST', body: {...body, name: c.name, month: FB.month || fbMonthNow(), as: _meName()}});
+    if(r.book) fbApply(r.book);
+    PYT.card = r.trainee;
+    crewLoad();                                          // команда — заново: ученик стоит под другим наставником
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    if(say) _toast(`${c.name} — ${say(r.trainee || {})}`);
+    if(ACC_VIEW === 'fintrainee' && PYT.name === c.name && !PYT.sub) pytPaint(true);
+  }catch(e){ pytErr(e, 'Не удалось сохранить'); }
+  finally{ PYT.busy = false; }
+}
+// Что сейчас выбрано — у нового ученика в черновике, у заведённого на странице.
+function pytCur(){ return PYT.sub === 'new' ? (PYT.draft || {}) : (PYT.card || {}); }
+function pytDistOf(name){ return ((((CREW || {}).drivers) || []).find(v => v.name === name) || {}).district || ''; }
+// Наставник — водитель, который сейчас на работе; список по районам, тем же окном, что выбор в «Кто на каком районе».
+async function pytMentorPick(){
+  if(!CREW){ await crewLoad(); if(!CREW){ _toast('Не удалось загрузить'); return; } }
+  if(ACC_VIEW !== 'fintrainee' || !document.getElementById('pytFactMentor')) return;
+  const cur = pytCur().mentor || '';
+  const rows = CREW.districts.map(d => (d.drivers || []).filter(n => !(d.away || {})[n] && n !== PYT.name).map(n =>
+    `<button data-n="${escS(n)}" onclick="pytMentorSet(this.dataset.n)">${IC('user', 15)}<span>${escS(n)}<span class="pin-s">${escS(d.code)} ${escS(d.name)}</span></span>${n === cur ? _PYT_OK : ''}</button>`).join('')).join('');
+  _crewPop('#pytFactMentor', `<div class="crw-lk-h">Наставник</div>${rows}<button data-n="" onclick="pytMentorSet('')"><span>Без наставника</span>${cur ? '' : _PYT_OK}</button>`);
+}
+function pytMentorSet(n){
+  closePinPop();
+  const cur = pytCur();
+  if(PYT.sub === 'new'){
+    if(!PYT.draft) return;
+    PYT.draft.mentor = n; if(n) PYT.draft.district = pytDistOf(n);
+    try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+    pytNewPaint();
+    return;
+  }
+  if((cur.mentor || '') === n) return;
+  // без наставника район остаётся прежним, пока не выберут другой
+  pytSet(n ? {mentor: n} : {mentor: '', district: cur.district || ''}, t => t.mentor ? `наставник ${t.mentor}` : 'без наставника');
+}
+async function pytDistrictPick(){
+  if(!CREW){ await crewLoad(); if(!CREW){ _toast('Не удалось загрузить'); return; } }
+  if(ACC_VIEW !== 'fintrainee' || !document.getElementById('pytFactDistrict')) return;
+  const cur = pytCur().district || '';
+  _crewPop('#pytFactDistrict', `<div class="crw-lk-h">Район</div>` + CREW.districts.map(d =>
+    `<button data-d="${escS(d.id)}" onclick="pytDistrictSet(this.dataset.d)"><span>${escS(d.code)} ${escS(d.name)}</span>${d.id === cur ? _PYT_OK : ''}</button>`).join(''));
+}
+function pytDistrictSet(id){
+  closePinPop();
+  if(PYT.sub === 'new'){
+    if(!PYT.draft) return;
+    PYT.draft.district = id;
+    try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+    pytNewPaint();
+    return;
+  }
+  if((pytCur().district || '') === id) return;
+  pytSet({mentor: '', district: id}, t => `район ${t.district_code || ''}`.trim());
+}
+// День приезда и день отъезда — общим календарём (openDate('fbWork') → fbWorkPicked → pytPicked).
+function pytFromPick(){
+  const cur = pytCur(), today = _dayIsoFor(0);
+  FB.workPick = {field: PYT.sub === 'new' ? 'trNew' : 'trFrom', i: -1, has: false, day: (PYT.sub === 'new' ? cur.day : cur.arrived) || today,
+                 lbl: `${(PYT.sub === 'new' ? (cur.name || '').trim() : cur.name) || 'Ученик'} — приехал`};
+  openDate('fbWork');
+}
+function pytArchiveAsk(){
+  const c = PYT.card; if(!c) return;
+  FB.workPick = {field: 'trArch', i: -1, has: false, day: _dayIsoFor(0), lbl: `${c.name} — день отъезда, в архив`};
+  openDate('fbWork');
+}
+function pytPicked(field, ymd){
+  if(field === 'trNew'){ if(PYT.draft){ PYT.draft.day = ymd; pytNewPaint(); } return; }
+  if(field === 'trFrom') return pytSet({day: ymd}, t => `приехал ${fbWorkDay(t.arrived || ymd)}`);
+  if(field === 'trArch') return pytArchiveSend(ymd);
+}
+// В архив уехавших — прежней ручкой «Зарплат»: день отъезда из календаря, за него питание уже не идёт.
+async function pytArchiveSend(day){
+  const c = PYT.card; if(!c || PYT.busy) return;
+  PYT.busy = true;
+  try{
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/archive', {method: 'POST', body: {name: c.name, day, month: FB.month || fbMonthNow(), as: _meName()}});
+    if(res.book) fbApply(res.book);
+    if(res.archive) PYR_ARCH = res.archive;
+    crewLoad();
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    const gone = pyrGoneDay(res, c.name) || day;
+    _toast(gone > _dayIsoFor(0) ? `${c.name} — уезжает ${fbWorkDay(gone)}` : `${c.name} — в архиве`);
+    PYT.card = null;
+    if(ACC_VIEW === 'fintrainee' && PYT.name === c.name){ ACC_BACK = null; pytBack(); }
+  }catch(e){
+    const code = ((e || {}).payload || {}).error;
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('error'); }catch(x){}
+    _toast(code === 'unknown_person' ? 'Его нет в ведомости' : PYT_ERR[code] || FB_WK_ERR[code] || 'Не удалось положить в архив');
+  }finally{ PYT.busy = false; }
+}
+// ── Новый ученик ──
+// Имя, наставник (или район, когда наставника нет) и день приезда. Имя набирают в поле — черновик
+// помнит его между перерисовками; кнопка заперта, пока нет имени и района.
+function pytNewOk(){ const d = PYT.draft || {}; return String(d.name || '').trim().length >= 2 && !!(d.mentor || d.district); }
+function pytNewHtml(){
+  const d = PYT.draft || {}, today = _dayIsoFor(0);
+  const dd = ((CREW || {}).districts || []).find(x => x.id === (d.mentor ? pytDistOf(d.mentor) || d.district : d.district)) || {};
+  return `<div class="py-page pyt" data-pyt="new">
+    <section class="py-list-zone"><label class="pyt-name"><span>Имя</span><input class="py-field" id="pytName" type="text" maxlength="40" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${escS(d.name || '')}" oninput="pytNameIn(this)"></label></section>
+    <section class="py-list-zone pyt-facts">
+      ${pytFact('user-round', 'Наставник', d.mentor ? escS(d.mentor) : 'нет', 'pytMentorPick()', 'pytFactMentor', !d.mentor)}
+      ${pytFact('map-pin', 'Район', pytDistT(dd.code, dd.name) || 'не выбран', d.mentor ? '' : 'pytDistrictPick()', 'pytFactDistrict', !dd.code)}
+      ${pytFact('calendar-days', 'Приехал', d.day && d.day !== today ? escS(fbWorkDay(d.day)) : 'сегодня', 'pytFromPick()', 'pytFactFrom')}
+    </section>
+    <div class="pyt-actions one"><button type="button" class="py-primary" id="pytAddBtn" onclick="pytAddSend()"${pytNewOk() ? '' : ' disabled'}>Добавить ученика</button></div>
+  </div>`;
+}
+function pytNameIn(inp){
+  if(PYT.draft) PYT.draft.name = inp.value;
+  const b = document.getElementById('pytAddBtn'); if(b && !PYT.busy) b.disabled = !pytNewOk();
+}
+function pytNewPaint(){ if(ACC_VIEW === 'fintrainee' && PYT.sub === 'new' && pyrBody()) pytPut(pytNewHtml(), true); }
+async function pytAddSend(){
+  const d = PYT.draft; if(!d || PYT.busy || !pytNewOk()) return;
+  const btn = document.getElementById('pytAddBtn');
+  PYT.busy = true;
+  if(btn){ btn.disabled = true; btn.textContent = 'Добавляю…'; }
+  try{
+    const r = await ownerApi.ownerFetch('/api/owner/trainee/add', {method: 'POST', body: {name: String(d.name).trim(), day: d.day || '', mentor: d.mentor || '',
+      district: d.mentor ? '' : d.district || '', month: FB.month || fbMonthNow(), as: _meName()}});
+    if(r.book) fbApply(r.book);
+    crewLoad();                                          // команда — заново: в ней новый ученик
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    PYT.card = r.trainee; PYT.name = r.trainee.name; PYT.sub = null; PYT.draft = null;
+    _toast(`${r.trainee.name} — ученик`);
+    if(ACC_VIEW === 'fintrainee') accOpen('fintrainee');
+  }catch(e){
+    if(btn){ btn.textContent = 'Добавить ученика'; btn.disabled = !pytNewOk(); }
+    pytErr(e, 'Не удалось добавить ученика');
+  }finally{ PYT.busy = false; }
+}
+// ── Сделать водителем ──
+// Район (по умолчанию — где он сейчас) и машина из свободных. Одно нажатие заводит его в реестр
+// водителей, закрывает время учеником сегодняшним днём и выдаёт ссылку для входа — итог встаёт на месте формы.
+function pytPromoteGo(){
+  const c = PYT.card; if(!c) return;
+  PYT.pro = {district: c.district || '', car: ''};
+  PYT.sub = 'promote';
+  accOpen('fintrainee');
+}
+function pytPromoteHtml(c){
+  const S = CREW, pro = PYT.pro || {};
+  if(!S) return pyrState('Загрузка…', 'loader-circle');
+  const free = _crewCarsOf(S).filter(x => !x.driver);
+  if(pro.car && !free.some(x => x.id === pro.car)) pro.car = '';       // выбранную машину успели занять
+  const car = (id, t, s) => `<button type="button" class="pyt-pick" data-car="${escS(id)}" aria-pressed="${id === (pro.car || '') ? 'true' : 'false'}" onclick="pytProCar(this.dataset.car)">${luc('car')}<span class="pyt-pick-t"><strong>${t}</strong>${s ? `<small>${s}</small>` : ''}</span>${luc('check', 'pyt-pick-ok')}</button>`;
+  return `<div class="py-page pyt" data-pyt="promote">
+    <section class="py-list-zone"><div class="py-group-title"><h2>Район</h2><span>${escS((S.districts.find(d => d.id === pro.district) || {}).name || '')}</span></div><div class="pyt-opts">${S.districts.map(d =>
+      `<button type="button" class="pyt-opt" data-d="${escS(d.id)}" aria-label="${escS(d.code + ' ' + d.name)}" aria-pressed="${d.id === pro.district ? 'true' : 'false'}" onclick="pytProDistrict(this.dataset.d)"><strong>${escS(d.code)}</strong></button>`).join('')}</div></section>
+    <section class="py-list-zone"><div class="py-group-title"><h2>Машина</h2><span>${free.length ? `свободных ${free.length}` : 'свободных нет'}</span></div>${
+      free.map(x => car(x.id, escS(x.model || 'Машина'), escS([x.plate, x.color, x.repair ? 'в ремонте' : ''].filter(Boolean).join(' · ')))).join('')}${car('', 'Без машины', '')}</section>
+    <div class="pyt-actions one"><button type="button" class="py-primary" id="pytProBtn" onclick="pytPromoteSend()"${pro.district ? '' : ' disabled'}>Сделать водителем</button></div>
+  </div>`;
+}
+function pytProDistrict(id){ if(!PYT.pro || PYT.busy) return; PYT.pro.district = id; try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){} pytPaint(true); }
+function pytProCar(id){ if(!PYT.pro || PYT.busy) return; PYT.pro.car = id; try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){} pytPaint(true); }
+async function pytPromoteSend(){
+  const c = PYT.card, pro = PYT.pro || {};
+  if(!c || PYT.busy || !pro.district) return;
+  const btn = document.getElementById('pytProBtn');
+  PYT.busy = true;
+  if(btn){ btn.disabled = true; btn.textContent = 'Сохраняю…'; }
+  try{
+    const r = await ownerApi.ownerFetch('/api/owner/trainee/promote', {method: 'POST', body: {name: c.name, district: pro.district, car: pro.car || '',
+      month: FB.month || fbMonthNow(), as: _meName()}});
+    if(r.book) fbApply(r.book);
+    if(r.staff) CREW = r.staff;
+    TEN = null; _tenAt = 0;                              // лист премий — заново: стаж водителя пошёл с этого дня
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    PYT.res = r; PYT.sub = 'done'; PYT.card = null; PYT.pro = null;
+    if(ACC_VIEW === 'fintrainee' && PYT.name === c.name){ _setText('accSub', 'водитель'); pytPut(pytDoneHtml(r)); }
+  }catch(e){
+    if(btn){ btn.textContent = 'Сделать водителем'; btn.disabled = false; }
+    pytErr(e, 'Не удалось сделать водителем');
+  }finally{ PYT.busy = false; }
+}
+// Итог повышения: кто, где, на чём и ссылка для входа в приложение водителя.
+function pytDoneHtml(r){
+  const car = r.car ? _crewCarsOf(CREW || {}).find(x => x.id === r.car) : null;
+  const until = r.until ? crewWhen(r.until) : '';
+  const row = (t, v, cls) => `<div class="pyt-done-r"><dt>${t}</dt><dd${cls ? ` class="${cls}"` : ''}>${v}</dd></div>`;
+  return `<div class="py-page pyt" data-pyt="done">
+    <section class="py-summary pyt-done" role="status">
+      <span class="pyt-done-mark">${luc('check')}</span>
+      <h2>${escS(r.name)} — водитель</h2>
+      <dl>${row('Район', pytDistT(r.district_code, r.district_name))}${
+        row('Машина', car ? escS(crewCarLine(car)) : r.car_error ? 'не закреплена' : 'без машины', r.car_error ? 'dn' : '')}${
+        row('Водитель с', escS(fbWorkDay(r.day)))}</dl>
+    </section>
+    <section class="py-list-zone pyt-link"><div class="py-group-title"><h2>Ссылка для входа</h2><span>${until ? 'до ' + escS(until) : ''}</span></div>${
+      r.link ? `<div class="pyt-link-url" id="pytLinkUrl">${escS(r.link)}</div>
+      <div class="pyt-actions in"><button type="button" class="py-secondary" onclick="pytLinkCopy()">Скопировать</button><button type="button" class="py-primary" onclick="pytLinkShare()">Отправить в Telegram</button></div>`
+      : `<div class="py-empty-line">Ссылка не выдана</div><div class="pyt-actions in one"><button type="button" class="py-primary" id="pytLinkBtn" onclick="pytLinkIssue()">Выдать ссылку</button></div>`}</section>
+    <div class="pyt-actions one"><button type="button" class="py-secondary" onclick="pytBack()">Готово</button></div>
+  </div>`;
+}
+async function pytLinkCopy(){
+  const v = (PYT.res || {}).link || ''; if(!v) return;
+  try{ await navigator.clipboard.writeText(v); _toast('Скопировано'); }
+  catch(e){
+    const el = document.getElementById('pytLinkUrl');
+    if(el){ const rg = document.createRange(); rg.selectNodeContents(el); const s = window.getSelection(); s.removeAllRanges(); s.addRange(rg); }
+    _toast('Выделено — скопируйте');
+  }
+}
+function pytLinkShare(){
+  const r = PYT.res; if(!r || !r.link) return;
+  CREW_LINK = {name: r.name, link: r.link, code: r.code, until: r.until};
+  crewLinkShare();
+}
+// Ссылка при повышении не выдалась — выдать прежней ручкой «Телефонов водителей».
+async function pytLinkIssue(){
+  const r = PYT.res; if(!r || PYT.busy) return;
+  const btn = document.getElementById('pytLinkBtn');
+  PYT.busy = true;
+  if(btn) btn.disabled = true;
+  try{
+    const x = await ownerApi.ownerFetch('/api/owner/drivers/code', {method: 'POST', body: {name: r.name, force: false, as: _meName()}});
+    PYT.res = {...r, link: x.link || '', code: x.code || '', until: x.until || ''};
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    if(ACC_VIEW === 'fintrainee' && PYT.sub === 'done') pytPut(pytDoneHtml(PYT.res), true);
+  }catch(e){
+    if(btn) btn.disabled = false;
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('error'); }catch(x){}
+    _toast('Не удалось выдать ссылку');
+  }finally{ PYT.busy = false; }
+}
+// ── Ученики в «Кто на каком районе» ──
+// Фишка ученика стоит сразу за фишкой наставника (без наставника — в конце района); ниже районов —
+// карточка «Ученики» со всеми сразу и «Добавить». Нажатие ведёт на страницу ученика, назад — сюда.
+function crewTrChip(t){
+  return `<button class="crw-p crw-tr" data-n="${escS(t.name)}" onclick="crewTrainee(this.dataset.n)">
+    <span class="crw-p-a">${luc('graduation-cap')}</span>
+    <span class="crw-p-t"><span class="crw-p-n">${escS(t.name)}</span><span class="crw-p-car">ученик${t.mentor ? ' · ' + escS(t.mentor) : ''}</span></span></button>`;
+}
+function crewTrOf(S, d, mentor){
+  return (S.trainees || []).filter(t => t.district === d.id && (mentor === null ? !(d.drivers || []).includes(t.mentor) : t.mentor === mentor));
+}
+// Счёт района одной скобкой: «(4 водителя · 1 ученик)»; без учеников — прежняя подпись.
+function crewTrCount(S, d){
+  const n = (S.trainees || []).filter(t => t.district === d.id).length, base = crewDrvCount(d);
+  return n ? base.replace(')</i>', ` · ${n} ${pluralize(n, 'ученик', 'ученика', 'учеников')})</i>`) : base;
+}
+function crewTraineesHtml(S){
+  const tr = S.trainees || [];
+  const rows = tr.length ? tr.map(t => `<button class="crw-ln" data-n="${escS(t.name)}" onclick="crewTrainee(this.dataset.n)">
+      <span class="crw-ln-i">${luc('graduation-cap')}</span>
+      <span class="crw-ln-b"><b>${escS(t.name)}<u>${escS(t.district_code || '')}</u></b><i>${t.mentor ? 'наставник ' + escS(t.mentor) : 'без наставника'}</i></span>
+      <em class="fb-chev">${_SC_CHEV}</em></button>`).join('') : '<span class="crw-none">учеников нет</span>';
+  return `<div class="crw-c crw-trc"><div class="crw-c-h">
+      <span class="crw-c-n wrap">Ученики</span>
+      <button class="crw-op" onclick="crewTraineeAdd()"><span class="crw-op-n">${IC('user', 15)}Добавить</span></button>
+    </div><div class="crw-ln-l">${rows}</div></div>`;
+}
+// С несохранённой перестановкой со страницы не уходим: вернувшись, её было бы не найти.
+function crewTrLeave(){
+  if(crewDirty()){ _toast('Сначала сохраните перестановку'); return false; }
+  closePinPop();
+  FB.month = FB.month || fbMonthNow();
+  PYT.crewTop = (document.getElementById('accMid') || {}).scrollTop || 0;
+  return true;
+}
+function crewTrainee(name){ if(crewTrLeave()) pytOpen(name, 'crew'); }
+function crewTraineeAdd(){ if(crewTrLeave()) pytNewGo('crew'); }
+// Питание ученика из «Расходов смены»: тот же выключатель дня, что на странице ученика.
+async function expTrMeal(name, on){
+  if(!await accAskBack(`Питание «${name}»`)) return;
+  const day = EXP.day;
+  try{
+    await ownerApi.ownerFetch('/api/owner/trainee/meal', {method: 'POST', body: {name, day, on, as: _meName()}});
+    FB.at[String(day).slice(0, 7)] = 0;
+    if(PYT.card && PYT.card.name === name) PYT.card = null;
+    try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+    await loadExpenses(day);
+    if(EXP.day === day) renderExpenses();
+  }catch(e){ pytErr(e, 'Не удалось сохранить'); }
 }
 
 // ── Экран человека ────────────────────────────────────────────────────────
@@ -37431,6 +37968,7 @@ function accOpen(id, own){
   if(id === 'finhist')  accFinHist();
   if(id === 'finbonus') accFinBonus();
   if(id === 'finarchive') accFinArchive();
+  if(id === 'fintrainee') accFinTrainee();
   if(id === 'finpayroll') accFinPayroll();
   if(id === 'finrpout')  accFinRpOut();
   if(id === 'finrates')  accFinRates();
@@ -46959,8 +47497,8 @@ function renderExpenses(){
     return `<div class="team-card exp-card">
       <div class="team-grp">
         <span class="team-grp-c">${escS(g.code)}</span>
-        <span class="team-grp-n">${escS(g.name)} <u>(${g.rows.length} ${
-          pluralize(g.rows.length,'водитель','водителя','водителей')}${
+        <span class="team-grp-n">${escS(g.name)} <u>(${g.rows.filter(r => !r.trainee).length} ${
+          pluralize(g.rows.filter(r => !r.trainee).length,'водитель','водителя','водителей')}${
           g.operator ? ' · ' + escS(g.operator) : ''})</u></span>
         <span class="team-grp-m">${fmt(aed)} AED</span>
       </div>
@@ -46969,10 +47507,35 @@ function renderExpenses(){
   }).join('');
 }
 
+// Ученик (trainee.py): отметок «на смене / дома» у него нет — питание идёт каждый день само. Один
+// квадрат выключает питание за этот день, второе нажатие возвращает (тот же выключатель, что на
+// странице ученика); под именем — «ученик» и наставник.
+function expTrRow(r){
+  const on = !r.meal_off;
+  const state = ['ученик', r.mentor || '', on ? `питание ${r.meal}` : 'питание выключено'].filter(Boolean).join(' · ');
+  const t = on ? 'Выключить питание за день' : 'Вернуть питание за день';
+  return `<div class="exp-row exp-tr" id="exp-${escS(r.id)}">
+    <div class="exp-head">
+      <span class="exp-who">
+        <span class="exp-name">${escS(r.name)}</span>
+        <span class="exp-state ${on ? 'home' : 'off'}">${escS(state)}</span>
+      </span>
+      <span class="exp-right">
+        <span class="exp-val ${r.total ? '' : 'zero'}">${r.total || '—'}<i>AED</i></span>
+        <span class="exp-sqs">
+          <button class="exp-sq ${on ? '' : 'on-home'}" title="${t}" aria-label="${t}" aria-pressed="${on ? 'false' : 'true'}" data-n="${escS(r.name)}" onclick="expTrMeal(this.dataset.n, ${on ? 'false' : 'true'})">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></svg>
+          </button>
+        </span>
+      </span>
+    </div>
+  </div>`;
+}
 // Строка читается сверху вниз: кто → сколько → отметка → на что ушло.
 // Раньше отметка, подпись, расходы и кнопка «+» стояли в одной строке и
 // сталкивались друг с другом; каждому уровню теперь своя высота.
 function expRow(r){
+  if(r.trainee) return expTrRow(r);
   const w = r.working;
   const open = EXP.open === r.name;
   const extras = r.extras || [];
@@ -48042,16 +48605,17 @@ function _expReplace(row){
   const i = EXP.data.drivers.findIndex(x => x.name === row.name);
   if(i >= 0) EXP.data.drivers[i] = row;
   const rows = EXP.data.drivers;
-  const marked = rows.filter(r => r.working !== null);
+  const drv = rows.filter(r => !r.trainee);            // день ученика — не «дома» и не «на смене», отмечать его не надо
+  const marked = drv.filter(r => r.working !== null);
   EXP.data.totals = {
     meal: rows.reduce((s,r)=>s+r.meal,0),
     extra: rows.reduce((s,r)=>s+r.extra_sum,0),
     all: rows.reduce((s,r)=>s+r.total,0),
     pending: rows.reduce((s,r)=>s+(r.pending_sum||0),0),
     pending_count: rows.reduce((s,r)=>s+(r.pending_count||0),0),
-    working: rows.filter(r=>r.working === true).length,
-    off: rows.filter(r=>r.working === false).length,
-    marked: marked.length, total_drivers: rows.length,
+    working: drv.filter(r=>r.working === true).length,
+    off: drv.filter(r=>r.working === false).length,
+    marked: marked.length, total_drivers: drv.length,
   };
   renderExpenses();
   if(!ACC_VIEW) accRender();          // сводка на входе не должна отставать
@@ -51270,7 +51834,7 @@ function vsPaint(){
     const [слово, кл] = vsDays(p), open = VS_OPEN === p.name;
     return `<div class="vs-p${open ? ' open' : ''}">
       <button class="vs-r ${кл}" onclick="vsToggle('${escS(p.name)}')">
-        <span class="vs-b"><b>${escS(p.name)}</b><i>${[p.role === 'driver' ? 'водитель' : p.role === 'operator' ? 'оператор' : '', p.code, p.note].filter(Boolean).map(escS).join(' · ')}</i></span>
+        <span class="vs-b"><b>${escS(p.name)}</b><i>${[p.role === 'driver' ? 'водитель' : p.role === 'operator' ? 'оператор' : p.role === 'trainee' ? 'ученик' : '', p.code, p.note].filter(Boolean).map(escS).join(' · ')}</i></span>
         <span class="vs-v"><b>${p.until ? escS(_dayName(p.until)) : '—'}</b><i>${слово}${
           p.remind && p.remind < (d.horizon || 14) ? `<u class="vs-rm">${_VS_BELL}${p.remind}</u>` : ''}</i></span>
       </button>
@@ -52967,6 +53531,9 @@ async function crewLoad(){
 }
 
 async function crewOpen(){
+  // Оболочки других разделов снимаем, как это делает accOpen: сюда входят мимо него, и после «Зарплат»,
+  // закрытых полосой вкладок, класс pyr оставался на разделе — карточки районов сжимались в полоски.
+  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya');
   document.getElementById('accOv').classList.add('show');
   ACC_VIEW = 'crew';
   _setText('accTitle', 'Кто на каком районе');
@@ -53045,12 +53612,13 @@ function crewRender(){
           уехал ? `<span class="crw-p-car">уехал ${escS(fbWorkDay(уехал))}</span>`
                 : (car ? `<span class="crw-p-car${v.car && v.car.repair ? ' crw-p-rep' : ''}">${escS(car)}${v.car && v.car.repair ? ' · в ремонте' : ''}</span>` : '')}${трубка}</span>
         ${v.moved && !уехал ? `<span class="crw-p-f">из ${escS(home.code || '')}</span>` : ''}
-      </button>`;
-    }).join('') : '<span class="crw-none">никого нет</span>';
+      </button>${crewTrOf(S, d, n).map(crewTrChip).join('')}`;
+    }).join('') + crewTrOf(S, d, null).map(crewTrChip).join('')
+      : crewTrOf(S, d, null).map(crewTrChip).join('') || '<span class="crw-none">никого нет</span>';
     return `<div class="crw-c${d.moved ? ' moved' : ''}">
       <div class="crw-c-h">
         <span class="crew-code">${escS(d.code)}</span>
-        <span class="crw-c-n wrap">${escS(d.name)}${crewDrvCount(d)}</span>
+        <span class="crw-c-n wrap">${escS(d.name)}${crewTrCount(S, d)}</span>
         <button class="crw-op${d.moved ? ' moved' : ''}" onclick="crewPick('${d.id}')">
           <span class="crw-op-n">${IC('headset', 15)}${escS(d.operator || '—')}</span>
           ${d.moved ? `<i>обычно ${escS(d.base)}</i>` : ''}
@@ -53079,7 +53647,7 @@ function crewRender(){
         <span>Переставлено: <b>${moved}</b> — не как обычно</span>
         <button class="crw-cancel" onclick="crewResetAll()">Вернуть всё</button>
       </div>` : ''}
-    ${per}${test}${crewFreeCarsHtml(S)}${crewOdoHtml()}${crewRepHtml()}${crewLinksHtml(S)}`;
+    ${per}${test}${crewTraineesHtml(S)}${crewFreeCarsHtml(S)}${crewOdoHtml()}${crewRepHtml()}${crewLinksHtml(S)}`;
   crewOdoFill(); crewRepFill();
 }
 
@@ -55735,8 +56303,8 @@ const DETAIL = {
              // он не уходил. Без этой строки расход выглядел бы неполным.
              if(+sp.card>0) parts.push('безналом '+fmt(sp.card)+' — мимо наличных');
              const r=sp.meal_rates||{};
-             if(sp.days_working||sp.days_off) parts.push(
-               (sp.days_working||0)+' раб.'+((sp.days_off||0)?' · '+sp.days_off+' вых.':''));
+             if(sp.days_working||sp.days_off||sp.days_trainee) parts.push(
+               (sp.days_working||0)+' раб.'+((sp.days_off||0)?' · '+sp.days_off+' вых.':'')+((sp.days_trainee||0)?' · '+sp.days_trainee+' уч.':''));
              const men=(sp.by_driver||[]).map(d=>
                `<div class="dt-row"><div class="dt-row-l"><div class="dt-row-t">${escS(d.name)}</div>
                  <div class="dt-row-s">${d.days} ${pluralize(d.days,'день','дня','дней')} · питание <span data-aed="${d.meal}">${fmt(d.meal)}</span>${d.extra?' · доп. расходы <span data-aed="'+d.extra+'">'+fmt(d.extra)+'</span>':''}</div></div>

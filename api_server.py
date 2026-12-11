@@ -225,6 +225,13 @@ async def on_startup(app):
         app["verify_nag"] = asyncio.create_task(verify_nag.loop(app))
     except Exception as e:
         log.warning(f"[verify-nag] не запустился: {e}")
+    # Ученики: раз в минуту — их записи дня (питание 40 за новые сутки, район
+    # за наставником). Без учеников круг — одно чтение людей (11 дек 2026).
+    try:
+        import trainee
+        app["trainee"] = asyncio.create_task(trainee.loop())
+    except Exception as e:
+        log.warning(f"[trainee] круг записей дня не запустился: {e}")
     # Водитель просит закрыть смену раньше, а оператор района молчит десять
     # минут — запрос уходит старшему в бот (18 сен 2026).
     try:
@@ -3164,6 +3171,12 @@ def build_app() -> web.Application:
         finance_routes.setup(app)
     except Exception as e:
         _setup_failed("finance", e)
+    # Ученики: завести, наставник, питание за день, повышение в водители.
+    try:
+        import trainee_routes
+        trainee_routes.setup(app)
+    except Exception as e:
+        _setup_failed("trainee", e)
     # Курс валют: рыночный по всем и курс наличных обменника там, где он есть.
     # Зарплаты равняются на доллар, а водители привозят наличные — старшему
     # нужно видеть, по какой цене эти деньги на самом деле поменяются.

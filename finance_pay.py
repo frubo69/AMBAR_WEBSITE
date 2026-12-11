@@ -45,6 +45,15 @@
 Уже выплаченное остаётся выплаченным, удержания и долги — как были; дни
 другого приезда в том же месяце (уехал и снова вышел) оплачиваются как обычно.
 Период открыли заново («Уезжает» → убрать дату) — отметки нет.
+
+Ученик (владелец, 11 дек 2026: «есть водители, а есть ученики… после стажировки
+становятся полноценными водителями… надо везде такую категорию добавить, где у
+нас учёт команды есть»). Время учеником — период работы с отметкой tr: человек
+на месте (в отъезде его нет), но оклад и премия в месяц за эти дни не идут —
+ученик получает только питание, 40 в день (trainee.py). Стал водителем —
+период ученика закрыт этим днём, обычный открыт с него же: в месяце повышения
+оклад считается за дни водителем, а стаж для премии за полгода (tenure.py
+берёт последний период) — с дня повышения.
 """
 from __future__ import annotations
 
@@ -61,8 +70,12 @@ PENALTY_KINDS = ('fine', 'hold')   # «Штрафы и удержания»: п�
 PAY_KINDS = ('salary', 'advance', 'loan')  # записи фонда, которые считаются зарплатами
 # Смысл аванса — для слов старшему и водителю; считается он одинаково.
 ADVANCE_MODES = {'part': 'Аванс — часть зарплаты', 'ahead': 'Зарплата наперёд', 'custom': 'Аванс по частям'}
-ROLES = ('other', 'senior', 'operator', 'driver')      # руководство первым, как в тетради
-ROLE_T = {'other': 'Старшие', 'senior': 'Старший оператор', 'operator': 'Операторы', 'driver': 'Водители'}
+ROLES = ('other', 'senior', 'operator', 'driver', 'trainee')      # руководство первым, как в тетради
+ROLE_T = {'other': 'Старшие', 'senior': 'Старший оператор', 'operator': 'Операторы', 'driver': 'Водители',
+          'trainee': 'Ученики'}
+# Кого можно вписать руками («Новый сотрудник»). Ученика так не заводят: ему нужны день приезда и
+# наставник или район — у него своя ручка (trainee.py).
+PERSON_ROLES = ('other', 'senior', 'operator', 'driver')
 UNITS = ('month', 'day')
 CURS = ('AED', 'USD')
 
@@ -97,6 +110,8 @@ def work_clean(work) -> list:
         q = {"from": a, "to": b}
         if b and (p or {}).get("nopay"):
             q["nopay"] = True                      # уехал «без выплаты» — см. work_nopay
+        if (p or {}).get("tr"):
+            q["tr"] = True                         # время учеником: на месте, но без оклада — см. work_in
         out.append(q)
     out.sort(key=lambda p: p["from"])
     return out
@@ -132,7 +147,9 @@ def _last_day(to: str) -> str:
 
 def work_in(work, month: str) -> dict:
     """Сколько дней человек на работе в месяце. Периодов нет — весь месяц.
-    День отъезда не работает и не оплачивается (см. _last_day)."""
+    День отъезда не работает и не оплачивается (см. _last_day). Дни учеником
+    (период с отметкой tr) сюда не входят: оклад за них не идёт — они в
+    work_tr."""
     n = month_len(month)
     work = work_clean(work)
     if not work:
@@ -140,12 +157,37 @@ def work_in(work, month: str) -> dict:
     first, last = f"{month}-01", f"{month}-{n:02d}"
     spans, days = [], 0
     for p in work:
+        if p.get("tr"):
+            continue
         конец = _last_day(p["to"]) if p["to"] else last
         a, b = max(p["from"] or first, first), min(конец, last)
         if a <= b:
             spans.append([a, b])
             days += (_day(b) - _day(a)).days + 1
     return dict(days=days, of=n, share=days / n, spans=spans, set=True)
+
+
+def work_tr(work, month: str) -> dict:
+    """Дни учеником в месяце — тем же счётом, что work_in: {days, spans}.
+    День, когда ученик уехал или стал водителем, учеником уже не считается."""
+    n = month_len(month)
+    first, last = f"{month}-01", f"{month}-{n:02d}"
+    spans, days = [], 0
+    for p in work_clean(work):
+        if not p.get("tr"):
+            continue
+        конец = _last_day(p["to"]) if p["to"] else last
+        a, b = max(p["from"] or first, first), min(конец, last)
+        if a <= b:
+            spans.append([a, b])
+            days += (_day(b) - _day(a)).days + 1
+    return dict(days=days, spans=spans)
+
+
+def tr_day(work, day: str) -> bool:
+    """Ученик ли человек в этот день: день лежит в периоде с отметкой tr."""
+    return any(p.get("tr") and (not p["from"] or p["from"] <= day) and (not p["to"] or day < p["to"])
+               for p in work_clean(work))
 
 
 def work_nopay(work, month: str) -> int:
@@ -155,7 +197,7 @@ def work_nopay(work, month: str) -> int:
     first, last = f"{month}-01", f"{month}-{n:02d}"
     days = 0
     for p in work_clean(work):
-        if not p.get("nopay"):
+        if not p.get("nopay") or p.get("tr"):      # дни учеником и так без оклада — см. work_in
             continue
         a, b = max(p["from"] or first, first), min(_last_day(p["to"]), last)
         if a <= b:
@@ -167,33 +209,36 @@ def work_now(work, day: str) -> dict:
     """На работе ли человек в этот день и с какого числа — для приложения:
     «Работает с …» в профиле водителя, а дальше — приёмка машины в первый
     день и всё, что зависит от того, когда человек вышел. day_n — какой по
-    счёту это день на работе (1 — первый); 0 — начало не отмечено."""
+    счёту это день на работе (1 — первый); 0 — начало не отмечено. tr — в этот
+    день он ученик (на месте, но не водитель)."""
     work = work_clean(work)
     if not work:
-        return dict(set=False, on=True, since="", until="", day_n=0, left="", back="")
+        return dict(set=False, on=True, since="", until="", day_n=0, left="", back="", tr=False)
     for p in work:
         a, b = p["from"], p["to"]
-        # День отъезда — уже не рабочий: человек в этот день не выходит.
+        # День отъезда — уже не рабочий: человек в этот день не выходит. Так же у ученика, ставшего
+        # водителем: период ученика закрыт этим днём, обычный открыт с него же — в этот день он водитель.
         if (not a or a <= day) and (not b or day < b):
             n = (_day(day) - _day(a)).days + 1 if a else 0
-            return dict(set=True, on=True, since=a, until=b, day_n=n, left="", back="")
+            return dict(set=True, on=True, since=a, until=b, day_n=n, left="", back="", tr=bool(p.get("tr")))
     left = max((p["to"] for p in work if p["to"] and p["to"] <= day), default="")
     back = min((p["from"] for p in work if p["from"] and p["from"] > day), default="")
-    return dict(set=True, on=False, since="", until="", day_n=0, left=left, back=back)
+    return dict(set=True, on=False, since="", until="", day_n=0, left=left, back=back, tr=False)
 
 
-def work_apply(work, action: str, day: str = "", i: int = -1, a: str = "", b: str = "") -> tuple:
+def work_apply(work, action: str, day: str = "", i: int = -1, a: str = "", b: str = "", tr: bool = False) -> tuple:
     """Правка периодов: (новые периоды, ошибка).
-    start — вышел на работу с day; end — уехал в день day (в этот день он уже
-    не работает: владелец, 24 сен 2026);
-    set — поправить период i (a — с, b — по, пусто — работает); del — убрать i."""
+    start — вышел на работу с day (tr — учеником); end — уехал в день day (в
+    этот день он уже не работает: владелец, 24 сен 2026);
+    set — поправить период i (a — с, b — по, пусто — работает); del — убрать i.
+    Отметка ученика (tr) у периода остаётся при end и set."""
     work = work_clean(work)
     if action == "start":
         if not _day(day):
             return work, "bad_day"
         if work and not work[-1]["to"]:
             return work, "already_on"
-        work = work + [{"from": day, "to": ""}]
+        work = work + [{"from": day, "to": "", "tr": bool(tr)}]
     elif action == "end":
         if not _day(day):
             return work, "bad_day"
@@ -204,12 +249,13 @@ def work_apply(work, action: str, day: str = "", i: int = -1, a: str = "", b: st
         elif work[-1]["from"] and day < work[-1]["from"]:
             return work, "end_before_start"
         else:
-            work = work[:-1] + [{"from": work[-1]["from"], "to": day}]
+            work = work[:-1] + [{"from": work[-1]["from"], "to": day, "tr": bool(work[-1].get("tr"))}]
     elif action == "set":
         if not (0 <= i < len(work)) or (a and not _day(a)) or (b and not _day(b)) or not (a or b):
             return work, "bad_period"
         # отметка «без выплаты» живёт, пока период закрыт: поправили день — она на месте, открыли — её нет
-        work = work[:i] + [{"from": a, "to": b, "nopay": bool(b and work[i].get("nopay"))}] + work[i + 1:]
+        work = work[:i] + [{"from": a, "to": b, "nopay": bool(b and work[i].get("nopay")),
+                            "tr": bool(work[i].get("tr"))}] + work[i + 1:]
     elif action == "del":
         if not (0 <= i < len(work)):
             return work, "bad_period"
@@ -263,6 +309,7 @@ def person_month(p: dict, month: str, eff: dict, days_auto, items: list,
     # Оклад в месяц — за дни на работе в этом месяце (периоды «вышел —
     # уехал»); ставка в день и так считается по сменам.
     w = work_in(p.get('work'), month)
+    tr = work_tr(p.get('work'), month)
     accrued = rate_aed * w['share'] if unit == 'month' else rate_aed * _n(days)
     # Своя премия в месяц — как оклад: с месяца, где вписана, и дальше; за
     # неполный месяц — та же доля.
@@ -325,6 +372,8 @@ def person_month(p: dict, month: str, eff: dict, days_auto, items: list,
         bonus_month=_i(bonus_month), bonus_due=_i(bonus_due), bonus_set=eff.get('bonus') is not None,
         work=work_clean(p.get('work')), work_set=w['set'], work_days=w['days'],
         month_days=w['of'], work_spans=w['spans'],
+        # дни учеником в этом месяце: оклад за них не идёт, только питание (trainee.py)
+        tr_days=tr['days'], tr_spans=tr['spans'],
         **{k: _i(v) for k, v in parts.items()},
         minus_other=_i(parts['fines'] + parts['holds'] + parts['loan']),
         to_pay=_i(to_pay), paid=_i(paid), left=_i(to_pay - paid), debt=_i(debt),

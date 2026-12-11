@@ -6428,6 +6428,68 @@ async def save_driver_day(day: str, driver: str, fields: dict):
     )
 
 
+# ── ученик: питание записями дня (trainee.py) ────────────────────────────────
+# Запись дня ученика — та же driver_days, что у водителя: working False (40,
+# как «дома»), отметка trainee и район с наставником в самой записи. Писать и
+# убирать их можно только через эти четыре функции: они трогают одни записи с
+# отметкой trainee, запись водителя им не видна.
+async def trainee_day_add(day: str, driver: str, fields: dict) -> bool:
+    """Завести запись дня ученика, если на этот день у человека записи нет.
+    Существующую не трогает — в ней может стоять выключенный день или это уже
+    день водителя. True — запись появилась."""
+    db = _db_or_none()
+    if db is None: return False
+    try:
+        r = await db.driver_days.update_one(
+            {"day": day, "driver": driver},
+            {"$setOnInsert": {**fields, "day": day, "driver": driver, "trainee": True}},
+            upsert=True)
+    except Exception as e:                                   # noqa: BLE001
+        if "duplicate" in str(e).lower() or "E11000" in str(e):
+            return False                                     # два круга разом: запись уже завёл первый
+        raise
+    return r.upserted_id is not None
+
+
+async def trainee_days(driver: str = "", day_from: str = "", day_to: str = "") -> list:
+    """Записи дня учеников по возрастанию дня: одного человека или всех, за
+    отрезок или за всё время."""
+    db = _db_or_none()
+    if db is None: return []
+    filt: dict = {"trainee": True}
+    if driver:
+        filt["driver"] = driver
+    if day_from or day_to:
+        filt["day"] = {**({"$gte": day_from} if day_from else {}), **({"$lte": day_to} if day_to else {})}
+    rows = await db.driver_days.find(filt, {"_id": 0}).to_list(length=5000)
+    rows.sort(key=lambda r: (str(r.get("day") or ""), str(r.get("driver") or "")))
+    return rows
+
+
+async def trainee_day_set(day: str, driver: str, fields: dict | None = None, unset: list | None = None) -> bool:
+    """Поправить запись дня ученика (выключить день, вернуть, сменить район).
+    False — такой записи ученика нет."""
+    db = _db_or_none()
+    if db is None: return False
+    upd: dict = {}
+    if fields:
+        upd["$set"] = dict(fields)
+    if unset:
+        upd["$unset"] = {k: "" for k in unset}
+    if not upd:
+        return False
+    r = await db.driver_days.update_one({"day": day, "driver": driver, "trainee": True}, upd)
+    return bool(r.matched_count)
+
+
+async def trainee_days_drop(driver: str, days: list) -> int:
+    """Убрать записи дня ученика за эти дни (день вышел из периода ученика)."""
+    db = _db_or_none()
+    if db is None or not days: return 0
+    r = await db.driver_days.delete_many({"driver": driver, "trainee": True, "day": {"$in": list(days)}})
+    return int(r.deleted_count or 0)
+
+
 async def set_driver_no_expense(day: str, driver: str, kind: str, none: bool):
     """«Сегодня не заправлялся». Это ответ, а не расход.
 

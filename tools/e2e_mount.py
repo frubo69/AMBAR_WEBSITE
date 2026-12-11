@@ -12,7 +12,7 @@ from aiohttp.test_utils import make_mocked_request
 MODULES = ["owner_routes", "broadcast_routes", "stock_routes", "expense_routes",
            "qr_routes", "wallet_routes", "stock_value", "finance_routes", "rates",
            "supply_routes", "driver_routes", "operator_routes", "call_routes",
-           "room_routes"]
+           "room_routes", "trainee_routes"]
 CHECK = [
     ("GET", "/api/owner/finance"), ("GET", "/api/owner/finance/debts"),
     ("GET", "/api/owner/finance/book"), ("POST", "/api/owner/finance/book/day"),
@@ -21,6 +21,8 @@ CHECK = [
     ("GET", "/api/owner/cash-round"), ("GET", "/api/owner/stock/prices"),
     ("GET", "/api/driver/shift"), ("POST", "/api/driver/panic"),
     ("GET", "/api/owner/supply"),
+    ("GET", "/api/owner/trainee"), ("POST", "/api/owner/trainee/add"), ("POST", "/api/owner/trainee/set"),
+    ("POST", "/api/owner/trainee/meal"), ("POST", "/api/owner/trainee/promote"), ("OPTIONS", "/api/owner/trainee/promote"),
 ]
 
 async def main():

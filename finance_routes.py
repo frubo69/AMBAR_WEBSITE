@@ -191,7 +191,11 @@ async def _spend(days: list[str]) -> dict:
     """Расходы водителей по дням: питание по отметке смены плюс согласованные
     разовые (со знаком — «нам вернули» уменьшает расход). Ждущие решения —
     отдельно, в расход не идут. Заодно — рабочие дни каждого водителя (для
-    зарплат): ключ 'work' в out['_work']."""
+    зарплат): ключ 'work' в out['_work'], и питание учеников по людям (для их
+    строк в ведомости): out['_tr'].
+
+    Питание ученика — та же запись дня, с отметкой trainee: в расход района,
+    записанного в ней самой (config_staff.row_district), а не по реестру."""
     import expense_routes as _exp
     import config_staff as _staff
     try:
@@ -237,9 +241,15 @@ async def _spend(days: list[str]) -> dict:
             elif st == "pending" and not _exp.is_card(e):
                 s["pending"] += _exp._signed(e)
         s["spend"] += amt
-        oid = home.get(r.get("driver")) or ""
+        oid = _staff.row_district(r, home)
         s["spend_by"][oid] = s["spend_by"].get(oid, 0) + amt
     out["_work"] = work
+    try:
+        import trainee as _tr
+        out["_tr"] = _tr.month_stats(rows)
+    except Exception as e:                        # noqa: BLE001
+        log.warning(f"[fin] питание учеников не сосчитано: {e}")
+        out["_tr"] = {}
     return out
 
 
@@ -667,7 +677,7 @@ async def _usd() -> dict:
 
 
 ROLE_RU = {"senior": "старший оператор", "operator": "оператор",
-           "driver": "водитель", "other": "вписан руками"}
+           "driver": "водитель", "other": "вписан руками", "trainee": "ученик"}
 # Чем уточняем имя оператора, у которого есть тёзка-водитель.
 ROLE_KEY = {"senior": "старший", "operator": "оператор"}
 
@@ -745,7 +755,7 @@ def _people(docs: list, dupes: list | None = None, hidden: bool = False) -> list
     # Сначала те, кого вписали руками (руководство, старший), в порядке
     # добавления; потом расписание: старшие операторы, операторы, водители.
     for d in docs:
-        if d.get("manual"):
+        if d.get("manual") and d.get("role") != "trainee":
             add(str(d.get("_id")), d.get("role") or "other", districts=[])
     try:
         for s in staff.SENIOR_OPERATORS:
@@ -760,6 +770,11 @@ def _people(docs: list, dupes: list | None = None, hidden: bool = False) -> list
     except Exception as e:                        # noqa: BLE001
         log.warning(f"[fin] расписание не прочитано: {e}")
     for d in docs:
+        if d.get("role") == "trainee":
+            # Ученик (trainee.py): в реестре водителей его нет, район — по наставнику.
+            import trainee as _tr
+            add(str(d.get("_id")), "trainee", districts=[_tr.district_of(d)], mentor=_tr.info(d)["mentor"])
+            continue
         add(str(d.get("_id")), d.get("role") or "other", districts=[])
     # порядок руками (перетягиванием): у кого ord есть — по нему, остальные
     # остаются в прежнем порядке после них
@@ -864,8 +879,37 @@ def _days_auto(people: list, work: dict, shifts: list) -> dict:
     return out
 
 
+def _trainee_rows(res: dict, docs: list, stats: dict, today: str) -> None:
+    """Ученики в ведомости месяца (trainee.py). Месяц, в котором человек был
+    только учеником, — в разделе «Ученики», кем бы он ни стал после; в месяце
+    повышения он уже водитель, с окладом за дни водителем. У каждой такой
+    строки — trainee: наставник, район, сколько дней шло питание и сумма (не
+    начисление: питание — расход района, в «к выплате» его нет)."""
+    import trainee as _tr
+    import config_staff as staff
+    by_doc = {str(d.get("_id")): d for d in docs}
+    try:
+        home = staff.district_map()
+    except Exception:                             # noqa: BLE001
+        home = {}
+    for r in res["people"]:
+        if not (r.get("tr_days") or r.get("role") == "trainee"):
+            continue
+        if r.get("tr_days") and not r.get("work_days"):
+            r["role"] = "trainee"
+        v = _tr.view(by_doc.get(r["name"]) or {"_id": r["name"]}, today, home)
+        st = (stats or {}).get(r["name"]) or {}
+        r["trainee"] = {"mentor": v["mentor"], "mentor_away": v["mentor_away"], "district": v["district"],
+                        "district_code": v["district_code"], "now": v["now"], "arrived": v["arrived"],
+                        "promoted": v["promoted"], "meal": _tr.MEAL,
+                        "meal_days": int(st.get("days") or 0), "meal_off": int(st.get("off") or 0),
+                        "meal_sum": int(st.get("sum") or 0)}
+    order = {x: i for i, x in enumerate(pay.ROLES)}
+    res["people"].sort(key=lambda r: order.get(r["role"], 9))
+
+
 async def _payroll(month: str, days: list[str], today: str, entries: list,
-                   work: dict, usd: float) -> dict:
+                   work: dict, usd: float, tr: dict | None = None) -> dict:
     try:
         docs = await db.fin_people_get()
         mdocs = await db.fin_pay_months_upto(month)
@@ -912,6 +956,10 @@ async def _payroll(month: str, days: list[str], today: str, entries: list,
     for r in res["people"]:
         p = next((x for x in people if x["name"] == r["name"]), {})
         r["pnote"] = p.get("pnote", "")
+    try:
+        _trainee_rows(res, docs, tr or {}, today)
+    except Exception as e:                        # noqa: BLE001
+        log.warning(f"[fin] ученики в ведомости не разобраны: {e}")
     # Штрафы, которые сформировала программа (fines_auto): ждущие — в окошко
     # «Штрафы, требующие решения», не назначенные — в историю с исходом.
     import fines_auto
@@ -974,12 +1022,13 @@ async def pay_month(month: str) -> dict:
         log.warning(f"[fin] записи {month} не прочитаны: {e}")
         entries = []
     try:
-        work = (await _spend(days)).get("_work", {})
+        sp = await _spend(days)
+        work, tr = sp.get("_work", {}), sp.get("_tr", {})
     except Exception as e:                        # noqa: BLE001
         log.warning(f"[fin] дни работы {month} не прочитаны: {e}")
-        work = {}
+        work, tr = {}, {}
     fx = await _usd()
-    return await _payroll(month, days, _biz_day(), entries, work, fx["usd"])
+    return await _payroll(month, days, _biz_day(), entries, work, fx["usd"], tr)
 
 
 async def person_card(name: str, month: str) -> dict:
@@ -1270,6 +1319,7 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
         await db.fin_entries_get(days[0], days[-1]),
         await _opening(month, depth))
     work = spend.pop("_work", {})
+    tr_meals = spend.pop("_tr", {})
     mdoc = opening["doc"]
     fx = await _usd()
     budget = await _budget(month, entries, mdoc, len(days), await _pay_plan(month, len(days), fx["usd"], entries))
@@ -1453,7 +1503,7 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
                 # депозиты за все месяцы: что лежит у контрагентов и что вернулось
                 deposits=await _deposits())
     if not light:
-        book["pay"] = await _payroll(month, days, today, entries, work, fx["usd"])
+        book["pay"] = await _payroll(month, days, today, entries, work, fx["usd"], tr_meals)
         book["pay"].update(fx)
         # машины — «РП−»: заправку пишут на машину, у рента — его машины
         book["cars"] = await _book_cars()
@@ -2495,7 +2545,7 @@ async def handle_pay_person(request):
         fields = {"by": _who(body)}
         if "role" in body:
             role = str(body.get("role") or "other")
-            if role not in pay.ROLES:
+            if role not in pay.PERSON_ROLES:      # ученика заводит своя ручка (trainee_routes)
                 return _json({"error": "bad_role"}, 400)
             fields["role"] = role
         if "note" in body:
@@ -2553,6 +2603,8 @@ def _idle_row(r: dict, today: str = "") -> bool:
     иначе его не было бы ни в ведомости, ни в архиве."""
     if not r.get("work_set") or any(r.get(k) for k in ("accrued", "plus", "minus", "paid", "left", "debt")):
         return False
+    if r.get("tr_days"):
+        return False                              # в этом месяце он ученик: на месте, строка в «Учениках»
     if not r.get("work_days"):
         return True
     return bool(r.get("nopay_all")) and bool(_away_of(r.get("work"), today or _biz_day()))
@@ -2569,7 +2621,7 @@ def _away_rows(people: list, day: str) -> list:
         if not a:
             continue
         role = p.get("role") or "other"
-        oid = (p.get("districts") or [""])[0] if role == "driver" else ""
+        oid = (p.get("districts") or [""])[0] if role in ("driver", "trainee") else ""
         out.append({"name": p["name"], "title": p.get("title") or p["name"], "role": role,
                     "role_ru": ROLE_RU.get(role, role), "district": oid,
                     "district_code": OFFICE_CODES.get(oid, ""), "district_name": OFFICE_NAMES.get(oid, ""),
@@ -2652,6 +2704,7 @@ async def handle_pay_archive(request):
     who = _who(body)
     await db.fin_person_set(name, {"work": work, "by": who})
     await _away_sync()
+    await _trainee_sync(name, who)
     log.info(f"[fin] архив: {name} уехал {work[-1]['to']}"
              f"{' без выплаты' if work[-1].get('nopay') else ''} · {who or '—'}")
     return _json({"ok": True, "book": await build(month), "archive": await _archive_list()})
@@ -2673,17 +2726,35 @@ async def handle_pay_return(request):
     p = next((x for x in _people(docs, None, True) if x["name"] == name), None)
     if not p or not _away_of(p.get("work"), _biz_day()):
         return _json({"error": "not_archived"}, 409)
-    work, err = pay.work_apply(p.get("work"), "start", day)
+    # Уехал учеником — учеником и вернулся (trainee.py): новый период с той же отметкой, питание
+    # идёт с дня возврата, но не раньше сегодняшнего — прошедшие дни не досчитываются.
+    ученик = p.get("role") == "trainee"
+    work, err = pay.work_apply(p.get("work"), "start", day, tr=ученик)
     if err:
         return _json({"error": err}, 400)
     who = _who(body)
+    fields = {"work": work, "back": day, "by": who}
+    if ученик:
+        d0 = next((d for d in docs if str(d.get("_id")) == name), {})
+        fields["trainee"] = {**(d0.get("trainee") or {}), "since": max(day, _biz_day())}
     # hidden — убран кнопкой «Убрать из зарплат» (на проде так убраны уехавшие
     # водители); hidden_from / hidden_at / gone — след первой версии архива
-    await db.fin_person_set(name, {"work": work, "back": day, "by": who},
+    await db.fin_person_set(name, fields,
                             unset=["hidden", "hidden_from", "hidden_at", "gone"])
     await _away_sync()
+    await _trainee_sync(name, who)
     log.info(f"[fin] архив: {name} вернулся {day} · {who or '—'}")
     return _json({"ok": True, "book": await build(month), "archive": await _archive_list()})
+
+
+async def _trainee_sync(name: str, who: str = "") -> None:
+    """Периоды человека поправили — записи дня ученика приводятся к ним сразу
+    (trainee.sync): у того, кто учеником не был, делать нечего."""
+    try:
+        import trainee as _tr
+        await _tr.sync_safe(name, who)
+    except Exception as e:                        # noqa: BLE001
+        log.warning(f"[fin] записи дня ученика не приведены: {e}")
 
 
 async def _away_sync():
@@ -2717,11 +2788,13 @@ async def handle_pay_work(request):
     except Exception:                             # noqa: BLE001
         return _json({"error": "bad_request"}, 400)
     docs = {str(d.get("_id")): d for d in await db.fin_people_get()}
-    work, err = pay.work_apply((docs.get(name) or {}).get("work"), action, day, i, a, b)
+    work, err = pay.work_apply((docs.get(name) or {}).get("work"), action, day, i, a, b,
+                               tr=(docs.get(name) or {}).get("role") == "trainee")
     if err:
         return _json({"error": err}, 400)
     who = _who(body)
     await db.fin_person_set(name, {"work": work, "by": who})
+    await _trainee_sync(name, who)
     log.info(f"[fin] на работе: {name} {action} {day or f'{a}…{b}'} → "
              f"{', '.join((w['from'] or '…') + '–' + (w['to'] or 'сейчас') for w in work) or 'без периодов'}"
              f" · {who or '—'}")

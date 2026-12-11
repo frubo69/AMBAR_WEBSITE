@@ -54,6 +54,28 @@
     по-старому; отказы сервера — своими словами; пока прикладывается чек,
     кнопка заперта; кнопки строки стоят во всю её ширину, под названием и суммой.
 
+Следом, тем же днём: на вопрос «Дать убрать приложенный к расходу чек?»
+владелец ответил «Да, добавить». В окне чека под снимком — «Убрать чек»:
+приложили не тот снимок — его убирают и прикладывают другой, расход остаётся.
+
+  • сервер (DELETE book/entry/photo {id, v}): чек убирается у любого расхода
+    «РП−» — отметка photo снята, кадра под fin:<id> нет, в записи кто и когда
+    убрал; денег не двигает и владельцам не пишет; v — метка снимка, который
+    видел человек (photo_tag из книги; у чека, снятого при записи расхода,
+    пустая): у записи уже другой снимок — 409 photo_changed, чека уже нет —
+    409 photo_gone (и когда его убрали с другого телефона, пока шёл запрос),
+    нет записи — 404, приход и выплата из прибыли — 400 bad_book; чек,
+    который успели убрать и приложить заново между чтением записи и снятием
+    отметки, остаётся на месте; отметка не снялась — 500, кадр и метка на
+    месте; после этого к расходу снова прикладывается чек (с новой меткой) и
+    ставится «чека нет»; без входа — 401;
+  • STAR, окно чека: снимок спрашивается по адресу с меткой и помнится по
+    записи и метке; «Убрать чек» заперта, пока снимок не показан и пока идёт
+    запрос; вопрос называет расход, «Вернуться назад» ничего не шлёт; ответ —
+    окно закрыто, «Чек убран», у строки «Добавить чек» и «Чека нет»; отказы —
+    своими словами; окно закрыли или открыли другой чек, пока висел вопрос, —
+    ничего не уходит; опоздавший снимок в чужое окно не ставится.
+
     python3 tools/test_rp_no_receipt.py
 """
 import asyncio, base64, json, os, re, subprocess, sys, tempfile
@@ -116,6 +138,9 @@ async def сервер():
                                             {"id": eid, "photo": FF.КАДР if кадр is None else кадр, "thumb": МИНИ, "as": "Старший", **k})
     нетчека = lambda eid, on=True, **k: зови(fr.handle_entry_no_receipt, "POST", {"id": eid, "on": on, "as": "Старший", **k})
     отметка = lambda doc: sorted(k for k in (doc or {}) if k.startswith("no_receipt"))
+    убрать = lambda eid, v="", **k: зови(fr.handle_entry_photo_del, "DELETE", {"id": eid, "v": v, "as": "Старший", **k})
+    следы = lambda doc: sorted(k for k in (doc or {}) if k.startswith("photo_"))       # что в записи осталось о чеке, кроме самой отметки
+    метка = lambda doc: str((doc or {}).get("photo_tag") or "")
 
     # ── «чека нет» при записи ──
     код, отв = await внести(no_receipt=True)
@@ -262,6 +287,15 @@ async def сервер():
             doc = await db.fin_entry_get(eid)
             eq(f"чек принят: {что}", (код, doc["photo"], отметка(doc), (await db.expense_photo("fin:" + eid))[:2]),
                (200, True, [], b"\xff\xd8"))
+            # убрать его можно у любого расхода — и приложить заново, уже с другой меткой снимка
+            тег = метка(doc)
+            код, отв = await убрать(eid, тег)
+            doc = await db.fin_entry_get(eid)
+            eq(f"чек убран: {что}", (код, doc["photo"], await db.expense_photo("fin:" + eid), следы(doc)),
+               (200, False, b"", ["photo_off_at", "photo_off_by"]))
+            код, отв = await чек(eid)
+            doc = await db.fin_entry_get(eid)
+            eq(f"и приложен заново: {что}", (код, doc["photo"], bool(тег) and метка(doc) not in ("", тег)), (200, True, True))
         eq("книга месяца записи — в ответе", (отв["book"]["month"], строка(отв["book"], давний)["photo"]), (МЕС, True))
     finally:
         await fin_start.set_day(None, "Т")
@@ -280,6 +314,7 @@ async def сервер():
     eq("кадр не лёг — 500 photo_failed, запись как была (с отметкой «чека нет»)",
        (код, отв.get("error"), doc["photo"], doc.get("no_receipt"), "photo_by" in doc, "photo_at" in doc),
        (500, "photo_failed", False, True, False, False))
+    eq("и метки снимка у записи не осталось", "photo_tag" in doc, False)
     код, отв = await чек(цел)
     eq("следующая попытка — принята", (код, (await db.fin_entry_get(цел))["photo"]), (200, True))
 
@@ -391,6 +426,199 @@ async def сервер():
     doc = await db.fin_entry_get(позже)
     eq("чек к расходу, отмеченному позже, — принят: отметки и её полей нет", (код, doc["photo"], отметка(doc)), (200, True, []))
 
+    # ── убрать приложенный чек (DELETE book/entry/photo {id, v}) ──
+    from aiohttp.test_utils import make_mocked_request
+
+    async def фото(eid):
+        r = make_mocked_request("GET", "/x", headers={"Authorization": "tma 1"}, match_info={"id": eid})
+        return (await fr.handle_entry_photo(r)).status
+    кадр_в_базе = lambda eid: db._db.expense_photos.find_one({"_id": "fin:" + eid})
+    код, отв = await внести(amount=141, comment="не тот снимок", photo=FF.КАДР, thumb=МИНИ)
+    сразу = отв["id"]
+    eq("метка снимка: у чека, снятого при записи расхода, её нет — ни в записи, ни в строке книги",
+       ("photo_tag" in await db.fin_entry_get(сразу), строка(отв["book"], сразу)["photo_tag"]), (False, ""))
+    doc = await db.fin_entry_get(нет)
+    книга = await fr.build(МЕС)
+    eq("у чека, приложенного позже, метка — восемь знаков, в строке книги она же; у расхода без чека метка пустая",
+       (bool(re.fullmatch(r"[0-9a-f]{8}", метка(doc))), строка(книга, нет)["photo_tag"] == метка(doc), строка(книга, призаписи)["photo_tag"]),
+       (True, True, ""))
+    eq("у разных снимков метки разные", метка(doc) != метка(await db.fin_entry_get(гонка)), True)
+    до = деньги(книга)
+    записей = len(await db.fin_entries_get(МЕС + "-01", МЕС + "-30"))
+    ПРАВКИ.clear()
+    eq("пока чек есть, его отдаёт GET book/photo/<id>", await фото(сразу), 200)
+    код, отв = await убрать(сразу)
+    doc = await db.fin_entry_get(сразу)
+    eq("убрать чек — принято", (код, отв.get("ok"), отв.get("id")), (200, True, сразу))
+    eq("в записи: чека нет, кто и когда убрал; кто прикладывал и метка ушли вместе с чеком",
+       (doc["photo"], doc.get("photo_off_by"), bool(doc.get("photo_off_at")), следы(doc)), (False, "Старший", True, ["photo_off_at", "photo_off_by"]))
+    eq("кадра под fin:<id> больше нет — убран совсем, GET отвечает 404", (await кадр_в_базе(сразу), await фото(сразу)), (None, 404))
+    eq("в строке книги ответа — без чека, без метки и без «чека нет»",
+       (строка(отв["book"], сразу)["photo"], строка(отв["book"], сразу)["photo_tag"], строка(отв["book"], сразу)["no_receipt"]), (False, "", False))
+    eq("сам расход прежний: сумма, день, статья, слова, автор",
+       (doc["amount"], doc["day"], doc["line"], doc["comment"], doc["by"]), (141, СЕГ, "LG", "не тот снимок", "Т"))
+    eq("убранный чек денег не двигает: суммы дней, стопки и сейф прежние", деньги(отв["book"]) == до, True)
+    eq("записей в книге столько же", len(await db.fin_entries_get(МЕС + "-01", МЕС + "-30")), записей)
+    eq("владельцам об убранном чеке не пишем", ПРАВКИ, [])
+    когда = doc["photo_off_at"]
+    код, отв = await убрать(сразу, **{"as": "Второй"})
+    doc = await db.fin_entry_get(сразу)
+    eq("второй раз — 409 photo_gone; кто и когда убрал — прежние",
+       (код, отв.get("error"), doc.get("photo_off_by"), doc.get("photo_off_at") == когда), (409, "photo_gone", "Старший", True))
+    # расход остался как без чека: к нему снова ставится «чека нет» и прикладывается чек
+    код, отв = await нетчека(сразу)
+    eq("после этого у расхода ставится «чека нет»", (код, (await db.fin_entry_get(сразу)).get("no_receipt")), (200, True))
+    код, отв = await чек(сразу, КАДР2)
+    doc = await db.fin_entry_get(сразу); новая = метка(doc)
+    eq("и чек прикладывается заново: кадр новый, метка новая, «чека нет» снято; кто убирал прежний — осталось в записи",
+       (код, doc["photo"], await db.expense_photo("fin:" + сразу) == base64.b64decode(КАДР2), bool(re.fullmatch(r"[0-9a-f]{8}", новая)),
+        отметка(doc), строка(отв["book"], сразу)["photo_tag"] == новая, следы(doc)),
+       (200, True, True, True, [], True, ["photo_at", "photo_by", "photo_off_at", "photo_off_by", "photo_tag"]))
+    eq("новый кадр отдаёт GET", await фото(сразу), 200)
+    # у записи уже другой снимок — тот, которого человек не видел, не убираем; кадр при таком отказе и не вынимается
+    вынимали, взять = [], db.expense_photo_take
+
+    async def _взять(item_id):
+        вынимали.append(item_id)
+        return await взять(item_id)
+    db.expense_photo_take = _взять
+    try:
+        for что, запрос in (("страница видела прежний снимок (без метки)", {"id": сразу, "v": ""}),
+                            ("чужая метка", {"id": сразу, "v": "deadbeef"}),
+                            ("запрос без поля v", {"id": сразу}),
+                            ("метка у чека, снятого при записи расхода", {"id": счеком, "v": "deadbeef"})):
+            код, отв = await зови(fr.handle_entry_photo_del, "DELETE", {**запрос, "as": "Т"})
+            eq(f"у записи другой снимок, {что} — 409 photo_changed", (код, отв.get("error")), (409, "photo_changed"))
+    finally:
+        db.expense_photo_take = взять
+    eq("при этих отказах кадр из базы не вынимался ни на миг", вынимали, [])
+    doc = await db.fin_entry_get(сразу)
+    eq("эти отказы чек не тронули: отметка, метка и кадр на месте — у обоих расходов",
+       (doc["photo"], метка(doc) == новая, await db.expense_photo("fin:" + сразу) == base64.b64decode(КАДР2),
+        (await db.fin_entry_get(счеком))["photo"], await db.expense_photo("fin:" + счеком) == base64.b64decode(FF.КАДР)),
+       (True, True, True, True, True))
+    код, отв = await убрать(сразу, новая)
+    eq("с меткой снимка, который в окне, — убран", (код, (await db.fin_entry_get(сразу))["photo"], await кадр_в_базе(сразу)), (200, False, None))
+    код, отв = await чек(сразу)
+    eq("следующий чек — снова с другой меткой", (код, метка(await db.fin_entry_get(сразу)) not in ("", новая)), (200, True))
+    # прочие отказы
+    for что, запрос, ждём in (("чека у расхода нет", {"id": призаписи, "v": ""}, (409, "photo_gone")),
+                              ("записи нет", {"id": "нет-такой", "v": ""}, (404, "not_found")),
+                              ("пустой id", {"id": "", "v": ""}, (404, "not_found")),
+                              ("приход в РП", {"id": приход, "v": ""}, (400, "bad_book")),
+                              ("выплата из прибыли", {"id": изчп, "v": ""}, (400, "bad_book"))):
+        код, отв = await зови(fr.handle_entry_photo_del, "DELETE", {**запрос, "as": "Т"})
+        eq(f"убрать чек, {что} — {ждём[0]} {ждём[1]}", (код, отв.get("error")), ждём)
+    код, отв = await зови(fr.handle_entry_photo_del, "DELETE", ["не", "то"])
+    eq("тело запроса не то — 400 bad_request", (код, отв.get("error")), (400, "bad_request"))
+    eq("отказы ничего не тронули: у расхода без чека о чеке в записи ничего", следы(await db.fin_entry_get(призаписи)), [])
+    # чек убрали с другого телефона, пока шёл запрос: телефон видел запись ещё с чеком
+    код, отв = await внести(amount=142, photo=FF.КАДР, thumb=МИНИ)
+    гонка3 = отв["id"]
+    старое = dict(await db.fin_entry_get(гонка3))
+    await убрать(гонка3, **{"as": "Первый"})
+    раз = []
+
+    async def _счеком(eid):
+        if eid == гонка3 and not раз:
+            раз.append(1)
+            return dict(старое)
+        return await настоящий(eid)
+    db.fin_entry_get = _счеком
+    try:
+        код, отв = await убрать(гонка3, **{"as": "Второй"})
+    finally:
+        db.fin_entry_get = настоящий
+    doc = await db.fin_entry_get(гонка3)
+    eq("два телефона: чек убрал первый, второй (видел запись ещё с чеком) — 409 photo_gone, подпись первого",
+       (код, отв.get("error"), doc["photo"], doc.get("photo_off_by"), await кадр_в_базе(гонка3)), (409, "photo_gone", False, "Первый", None))
+    # расход отменили, пока шёл запрос
+    код, отв = await внести(amount=143, photo=FF.КАДР, thumb=МИНИ)
+    ушла3 = отв["id"]
+    старое = dict(await db.fin_entry_get(ушла3))
+    await зови(fr.handle_entry_del, "DELETE", {"id": ушла3, "as": "Т"})
+    раз = []
+
+    async def _была3(eid):
+        if eid == ушла3 and not раз:
+            раз.append(1)
+            return dict(старое)
+        return await настоящий(eid)
+    db.fin_entry_get = _была3
+    try:
+        код, отв = await убрать(ушла3)
+    finally:
+        db.fin_entry_get = настоящий
+    eq("расход отменили, пока шёл запрос, — 404 not_found: запись не воскресла, кадра нет",
+       (код, отв.get("error"), await db.fin_entry_get(ушла3), await кадр_в_базе(ушла3)), (404, "not_found", None, None))
+    # чек успели убрать и приложить другой между чтением записи и снятием отметки: нового человек не видел
+    код, отв = await внести(amount=144, photo=FF.КАДР, thumb=МИНИ)
+    замена = отв["id"]
+    старое = dict(await db.fin_entry_get(замена))
+    await убрать(замена, **{"as": "Первый"})
+    await чек(замена, КАДР2, **{"as": "Первый"})
+    вторая = метка(await db.fin_entry_get(замена))
+    раз = []
+
+    async def _прежний(eid):
+        if eid == замена and not раз:
+            раз.append(1)
+            return dict(старое)
+        return await настоящий(eid)
+    db.fin_entry_get = _прежний
+    try:
+        код, отв = await убрать(замена, **{"as": "Второй"})
+    finally:
+        db.fin_entry_get = настоящий
+    doc = await db.fin_entry_get(замена); лежит = await кадр_в_базе(замена) or {}
+    eq("чек успели заменить, пока шёл запрос, — 409 photo_changed: новый чек, его метка, кадр и миниатюра на месте",
+       (код, отв.get("error"), doc["photo"], метка(doc) == вторая, bytes(лежит.get("img") or b"") == base64.b64decode(КАДР2), лежит.get("thumb"),
+        doc.get("photo_by")), (409, "photo_changed", True, True, True, МИНИ, "Первый"))
+    # отметка не снялась — кадр возвращается на место
+    снять = db.fin_entry_photo_off
+
+    async def _неснялась(*a, **k):
+        return False
+    for что, подмена in (("ошибка базы при снятии отметки", _сбой), ("отметка стоит, а снять её не вышло", _неснялась)):
+        db.fin_entry_photo_off = подмена
+        try:
+            код, отв = await убрать(замена, вторая)
+        finally:
+            db.fin_entry_photo_off = снять
+        doc = await db.fin_entry_get(замена); лежит = await кадр_в_базе(замена) or {}
+        eq(f"{что} — 500 photo_failed: чек, метка, кадр и миниатюра на месте, убравшим никто не записан",
+           (код, отв.get("error"), doc["photo"], метка(doc) == вторая, bytes(лежит.get("img") or b"") == base64.b64decode(КАДР2), лежит.get("thumb"),
+            doc.get("photo_off_by")), (500, "photo_failed", True, True, True, МИНИ, "Первый"))
+    код, отв = await убрать(замена, вторая)
+    eq("следующая попытка — чек убран", (код, (await db.fin_entry_get(замена))["photo"], await кадр_в_базе(замена)), (200, False, None))
+    # база: кадр вынимается один раз; возврат не затирает кадр, который лежит сейчас
+    код, отв = await внести(amount=145, photo=FF.КАДР, thumb=МИНИ)
+    кадры = отв["id"]
+    вынут = await db.expense_photo_take("fin:" + кадры)
+    eq("база: кадр вынут целиком и один раз",
+       (bytes(вынут["img"]) == base64.b64decode(FF.КАДР), вынут.get("thumb"), await db.expense_photo_take("fin:" + кадры),
+        await db.expense_photo_take(""), await кадр_в_базе(кадры)), (True, МИНИ, None, None, None))
+    await db.expense_photo_back(вынут)
+    лежит = await кадр_в_базе(кадры)
+    eq("база: возврат кладёт кадр как был", (bytes(лежит["img"]) == base64.b64decode(FF.КАДР), лежит.get("thumb")), (True, МИНИ))
+    await db.expense_photo_set("fin:" + кадры, base64.b64decode(КАДР2), "другая")
+    await db.expense_photo_back(вынут); await db.expense_photo_back(None); await db.expense_photo_back({})
+    лежит = await кадр_в_базе(кадры)
+    eq("база: возврат не затирает кадр, который лежит сейчас; пустой возврат — не ошибка",
+       (bytes(лежит["img"]) == base64.b64decode(КАДР2), лежит.get("thumb")), (True, "другая"))
+    eq("база: отметка снимается один раз и только с той меткой, что у записи (у чека при записи расхода — с пустой)",
+       (await db.fin_entry_photo_off(кадры, "Т", "deadbeef"), (await db.fin_entry_get(кадры))["photo"],
+        await db.fin_entry_photo_off(кадры, "Т", ""), await db.fin_entry_photo_off(кадры, "Т", ""), await db.fin_entry_photo_off(кадры, "Т"),
+        await db.fin_entry_photo_off("нет-такой", "Т"), await db.fin_entry_photo_off("", "Т")),
+       (False, True, True, False, False, False, False))
+    тег = метка(await db.fin_entry_get(сразу))
+    eq("база: у чека с меткой пустая метка отметку не снимает, своя — снимает",
+       (await db.fin_entry_photo_off(сразу, "Т", ""), (await db.fin_entry_get(сразу))["photo"], await db.fin_entry_photo_off(сразу, "Т", тег),
+        (await db.fin_entry_get(сразу))["photo"]), (False, True, True, False))
+    await чек(сразу)
+    код, отв = await зови(fr.handle_entry_del, "DELETE", {"id": сразу, "as": "Т"})
+    eq("отмена расхода уносит и чек, приложенный после убранного", (код, await db.fin_entry_get(сразу), await кадр_в_базе(сразу)), (200, None, None))
+
     # ── отмена расхода уносит и приложенный позже чек ──
     код, отв = await зови(fr.handle_entry_del, "DELETE", {"id": просто, "as": "Т"})
     eq("расход отменён — кадра под fin:<id> больше нет", (код, await db.fin_entry_get(просто), await db.expense_photo("fin:" + просто)), (200, None, b""))
@@ -419,17 +647,31 @@ async def сервер():
     eq("отметка без входа — 401, запись не тронута", (resp.status, отметка(await db.fin_entry_get(призаписи))), (401, []))
     eq("ручка смонтирована: POST и OPTIONS /api/owner/finance/book/entry/no-receipt",
        [(m, "/api/owner/finance/book/entry/no-receipt") in есть for m in ("POST", "OPTIONS")], [True, True])
+    r = make_mocked_request("DELETE", "/x", headers={"Authorization": "tma чужой"})
+    тег = метка(await db.fin_entry_get(внеплана))
+
+    async def js3():
+        return {"id": внеплана, "v": тег, "as": "Чужой"}
+    r.json = js3
+    resp = await fr.handle_entry_photo_del(r)
+    eq("убрать чек без входа — 401, чек и кадр на месте",
+       (resp.status, (await db.fin_entry_get(внеплана))["photo"], await db.expense_photo("fin:" + внеплана) == base64.b64decode(FF.КАДР)),
+       (401, True, True))
+    eq("ручка смонтирована: DELETE /api/owner/finance/book/entry/photo — на том же адресе, что POST",
+       ("DELETE", "/api/owner/finance/book/entry/photo") in есть, True)
 
 
 async def заготовка():
-    """Книга для страницы — ответы настоящих ручек: расходы (просто, со снимком, «чека нет» и ещё три без чека —
-    a, b, c), ответ на чек и ответ на «чека нет» у уже внесённого расхода."""
+    """Книга для страницы — ответы настоящих ручек: расходы (просто, со снимком, «чека нет», три без чека —
+    a, b, c, — и два для окна чека: d со снимком при записи и e, которому чек приложен позже), ответ на чек и
+    ответ на «чека нет» у уже внесённого расхода; book1 — книга после всего этого: у plain и e чек с меткой."""
     db, fr, _ = await _готовь()
     зови = FF._зови
     тело = {"day": FF.СЕГОДНЯ, "book": "rp", "amount": 120, "line": "LG", "comment": "масло", "as": "Т"}
     ids = {}
     for имя, k in (("plain", {}), ("photo", {"photo": FF.КАДР, "thumb": МИНИ}), ("no", {"no_receipt": True}),
-                   ("a", {"amount": 201}), ("b", {"amount": 202}), ("c", {"amount": 203})):
+                   ("a", {"amount": 201}), ("b", {"amount": 202}), ("c", {"amount": 203}),
+                   ("d", {"amount": 204, "comment": "фильтр", "photo": FF.КАДР, "thumb": МИНИ}), ("e", {"amount": 205, "comment": "свечи"})):
         код, отв = await зови(fr.handle_entry_add, "POST", {**тело, **k})
         ids[имя] = отв["id"]
     book0 = await fr.build(FF.МЕС)
@@ -437,8 +679,10 @@ async def заготовка():
     assert код == 200, attach
     код, mark = await зови(fr.handle_entry_no_receipt, "POST", {"id": ids["a"], "on": True, "as": "Т"})
     assert код == 200, mark
+    код, attach_e = await зови(fr.handle_entry_photo_set, "POST", {"id": ids["e"], "photo": КАДР2, "thumb": МИНИ, "as": "Т"})
+    assert код == 200, attach_e
     F = json.loads(json.dumps({"month": FF.МЕС, "today": FF.СЕГОДНЯ, "ids": ids, "book0": book0, "attach_res": attach, "mark_res": mark,
-                               "kadr": {"A": FF.КАДР, "B": КАДР2}}, default=str))
+                               "book1": attach_e["book"], "kadr": {"A": FF.КАДР, "B": КАДР2}}, default=str))
     return db, fr, F
 
 
@@ -460,6 +704,8 @@ const strip = h => String(h == null ? '' : h).replace(/<[^>]*>/g, ' ').replace(/
 const tick = () => new Promise(r => setImmediate(r));
 const TOAST = [], SENT = [], ANSWERS = [], NAV = [], TEXT = {}, FDS = [], MOUNTS = [];
 let CAM = 0, PAINTS = 0, PAGEPAINT = 0, APPLIED = 0, LOADS = 0, ACC_BACK = null, SCROLL = '', LASTSEND = null, LASTRUN = null, ONPAINT = null, SHOTNAME = 'A';
+let FBPAINT = 0, BUDPAINT = 0;
+const ASKS = [], ASKANS = [], BLOBS = [], BLOBANS = [], REVOKED = [];
 const EL = {};
 const parseAttrs = s => { const a = {}; s.replace(/([\w-]+)(?:="([^"]*)")?/g, (_, k, v) => { a[k] = v === undefined ? '' : v; return ''; }); return a; };
 function mk(tag, attrs, inner){
@@ -492,6 +738,10 @@ function mount(html){
   }
 }
 EL.fbCam = {click(){ CAM++; }};
+// окно чека — слой, снимок и кнопка «Убрать чек» — лежит в странице всегда: перерисовка ленты его не трогает
+const FIX = {fbRcpOv: mk('div', {id: 'fbRcpOv', class: 'rcp-ov'}, ''), fbRcpImg: mk('img', {id: 'fbRcpImg'}, ''), fbRcpRmBtn: mk('button', {id: 'fbRcpRmBtn'}, '')};
+FIX.fbRcpImg.src = ''; FIX.fbRcpRmBtn.disabled = true; FIX.fbRcpRmBtn.textContent = 'Убрать чек';
+URL.revokeObjectURL = u => { REVOKED.push(u); };
 const buttons = html => { const out = [], re = /<button\b([^>]*)>([\s\S]*?)<\/button>/g; let m;
   while((m = re.exec(html))) out.push({attrs: parseAttrs(m[1]), text: strip(m[2])});
   return out; };
@@ -506,7 +756,7 @@ const pressEl = id => { const el = EL[id]; if(!el){ PRESSERR.push('нет кно
 // камера: снимок читается и ужимается сразу; «битый» файл не читается
 class Image { constructor(){ this.width = 2560; this.height = 1280; } set src(v){ if(/битый/.test(v)) this.onerror(); else this.onload(); } }
 class FileReader { readAsDataURL(f){ this.result = 'data:' + f.name; this.onload(); } }
-const document = {getElementById: id => EL[id] || null, body: {}, get activeElement(){ return null; },
+const document = {getElementById: id => EL[id] || FIX[id] || null, body: {}, get activeElement(){ return null; },
   createElement: () => ({width: 0, height: 0, getContext: () => ({drawImage(){}}),
                          toDataURL: (t, q) => q === 0.72 ? 'data:image/jpeg;base64,' + F.kadr[SHOTNAME] : 'data:image/jpeg;base64,МИНИ' + SHOTNAME})};
 const shoot = name => { SHOTNAME = name; fbShot({files: [{name}], value: 'x'}); };
@@ -528,14 +778,19 @@ const fbLineKeep = () => ({l: FB.lpage, amt: (EL['fbAmt-rp'] || {}).value, cmt: 
 const fbLinePayPaint = () => { PAINTS++; const b = fbBook(FB.month), l = b.budget.lines.find(x => x.id === FB.lpage); if(l) mount(fbLinePayHtml(b, l)); };
 const fbPagePaint = () => { PAGEPAINT++; if(ONPAINT) ONPAINT(); };
 const accDay = () => F.today, fbAskDay = async () => true, fbAskPay = async () => '', fbLineBal = () => 0;
-const fbCrHint = () => {}, fbCrErr = () => '', fbPaint = () => {}, fbApply = book => { FB.months[book.month] = book; APPLIED++; }, fbLoad = async () => { LOADS++; };
+const fbCrHint = () => {}, fbCrErr = () => '', fbPaint = () => { FBPAINT++; }, fbApply = book => { FB.months[book.month] = book; APPLIED++; }, fbLoad = async () => { LOADS++; };
+const fbBudRepaint = () => { BUDPAINT++; }, fbRcpInit = () => {}, fbRcpZoom = () => {};
 const fdOpen = x => { FDS.push(x); FD.x = {page: x.page, id: x.id}; };
 const fbDayT = d => 'день ' + d, fbAtT = () => 'ЧЧ:ММ', fdAed = v => v + ' AED';
 const fbDepBtnRp = () => '';
-const fbDueDays = () => 0, fbLeftT = () => '', askDialog = async () => true, askChoice = async () => 'no', fbPaySum = l => l.plan;
+const fbDueDays = () => 0, fbLeftT = () => '', askChoice = async () => 'no', fbPaySum = l => l.plan;
+// вопрос: что спросили — в ASKS; ответ — из ASKANS (можно обещанием, чтобы вопрос «висел»), иначе «да»
+const askDialog = async (...a) => { ASKS.push(a); return ASKANS.length ? await ASKANS.shift() : true; };
 const _fbImg = {};
 const ownerApi = {ownerFetch: async (url, o) => { SENT.push({url, method: o.method, body: o.body}); const a = ANSWERS.shift() || {};
-  if(a.wait) await a.wait; if(a.fail){ const e = new Error('http'); e.payload = a.fail; throw e; } return a.res || {}; }};
+  if(a.wait) await a.wait; if(a.fail){ const e = new Error('http'); e.payload = a.fail; throw e; } return a.res || {}; },
+  // снимок чека: адрес — в BLOBS, ответ — из BLOBANS (можно задержать или не найти)
+  ownerBlob: async url => { BLOBS.push(url); const a = BLOBANS.shift() || {}; if(a.wait) await a.wait; if(a.fail) throw new Error('нет'); return a.url || ('blob:' + url); }};
 const FB = {month: F.month, months: {[F.month]: F.book0}};
 const fbBook = m => FB.months[m] || null;
 /*КУСКИ*/
@@ -736,6 +991,101 @@ const histBtn = id => buttons(fbHistRow(rowOf(id))).find(b => ['Добавить
   FB.rcpBusy = '';
   // у расхода с чеком кнопки нет, что бы ни ждало в очереди
   FB.noPend = {[F.ids.photo]: true}; out.noPhotoPend = [noSt(F.ids.photo), /без чека/.test(hist(F.ids.photo).meta)]; FB.noPend = {};
+
+  // ═══ окно чека: «Убрать чек» ═══
+  FB.months[F.month] = F.book1; FB.rcpBusy = ''; FB.rcpFor = null; FB.noPend = {}; FB.noQ = []; FB.page = null; FB.rcpDel = '';
+  const D = F.ids.d, E = F.ids.e, P = F.ids.photo, PL = F.ids.plain;       // d и photo — чек снят при записи; e и plain — приложен позже
+  const OV = FIX.fbRcpOv, IMG = FIX.fbRcpImg, RM = FIX.fbRcpRmBtn;
+  const win = () => ({show: OV.classList.contains('show'), src: IMG.src, none: IMG.classList.contains('none'), btn: [RM.textContent, RM.disabled]});
+  const openBtn = id => buttons(fbHistRow(rowOf(id))).find(b => b.text === 'Открыть фото чека');
+  const pressRm = () => RM.disabled ? 'заперта' : fbShotDel();          // кнопка окна: onclick="fbShotDel()"; запертая не нажимается
+  // ответ сервера: книга, в которой у записи больше нет чека
+  const noPhoto = id => { const b = JSON.parse(JSON.stringify(fbBook(F.month)));
+    b.days.forEach(d => d.expenses.forEach(x => { if(x.id === id){ x.photo = false; x.photo_tag = ''; } })); return {ok: true, id, book: b}; };
+  const forget = () => { Object.keys(_fbImg).forEach(k => { delete _fbImg[k]; }); BLOBANS.length = 0; BLOBS.length = 0; };
+  const tagE = rowOf(E).photo_tag, tagPL = rowOf(PL).photo_tag;
+  out.rmTags = [rowOf(D).photo, rowOf(D).photo_tag, rowOf(E).photo, /^[0-9a-f]{8}$/.test(tagE), /^[0-9a-f]{8}$/.test(tagPL), tagE !== tagPL];
+  // открыли чек, снятый при записи расхода: снимок ещё идёт — окно открыто, «Убрать чек» заперта
+  let relB; BLOBANS.push({wait: new Promise(r => { relB = r; }), url: 'blob:D'});
+  const pD = press(openBtn(D)); await tick();
+  ASKS.length = 0; SENT.length = 0;
+  out.rmOpenWait = {win: win(), blobs: BLOBS.map(u => u.replace(D, 'D')), rcp: [_RCP.id === D, _RCP.tag, _RCP.key === D + '|'], ttl: TEXT.fbRcpTtl,
+                    press: [pressRm(), (await fbShotDel(), ASKS.length), SENT.length]};
+  relB(); await pD;
+  out.rmOpen = {win: win(), cache: Object.keys(_fbImg).map(k => k === D + '|')};
+  // «Вернуться назад» — ничего не ушло, окно как было
+  ASKS.length = 0; ASKANS.push(false); SENT.length = 0; TOAST.length = 0;
+  await pressRm();
+  out.rmBack = {asks: ASKS.map(a => a.slice()), sent: SENT.length, win: win(), toast: TOAST.slice()};
+  // «Убрать чек» в вопросе: запрос ушёл, ответа ещё нет
+  ASKANS.push(true); let relD; ANSWERS.push({wait: new Promise(r => { relD = r; }), res: noPhoto(D)});
+  APPLIED = 0; PAGEPAINT = 0; FBPAINT = 0; BUDPAINT = 0; REVOKED.length = 0; LOADS = 0; SENT.length = 0;
+  const pDel = pressRm(); await tick();
+  out.rmWait = {win: win(), busy: FB.rcpDel === D, sent: SENT.map(x => [x.url, x.method, {...x.body, id: x.body.id === D ? 'D' : x.body.id}]),
+                again: [pressRm(), (await fbShotDel(), SENT.length)]};
+  out.sentDelPlain = SENT[0].body;
+  relD(); await pDel;
+  out.rmDone = {win: win(), busy: FB.rcpDel || '', toast: TOAST.slice(), applied: APPLIED, painted: [FBPAINT, BUDPAINT, PAGEPAINT], revoked: REVOKED.slice(),
+                cache: Object.keys(_fbImg).length, row: hist(D), loads: LOADS};
+  // чек, приложенный позже: адрес снимка и запрос — с его меткой; окно открыто со страницы статьи бюджета — она перерисована
+  forget(); BLOBANS.push({url: 'blob:E'});
+  await press(openBtn(E));
+  out.rmOpenE = {blobs: BLOBS.map(u => u.replace(E, 'E').replace(tagE, 'МЕТКА')), key: _RCP.key === E + '|' + tagE, win: win()};
+  fbShotClose(); const closedWin = win(); await press(openBtn(E));
+  out.rmReopenE = [closedWin.show, BLOBS.length, win()];                     // второй раз — из памяти, без запроса
+  FB.page = {kind: 'line', id: 'LG'}; ASKANS.push(true); ANSWERS.push({res: noPhoto(E)}); SENT.length = 0; BUDPAINT = 0; TOAST.length = 0; ASKS.length = 0;
+  await pressRm();
+  out.rmDoneE = {sent: SENT.map(x => [x.url, x.method, x.body.id === E, x.body.v === tagE, x.body.as]), bud: BUDPAINT, toast: TOAST.slice(),
+                 row: hist(E).btns.map(b => b[0]), show: win().show, ask: ASKS[0] && ASKS[0][1]};
+  out.sentDelTagged = SENT[0].body; FB.page = null;
+  // отказы сервера и «связи нет»
+  out.rmErr = {};
+  for(const err of ['not_found', 'photo_gone', 'photo_changed', 'иное', '']){
+    forget(); BLOBANS.push({url: 'blob:P'}); await press(openBtn(P));
+    TOAST.length = 0; LOADS = 0; SENT.length = 0; REVOKED.length = 0; PAGEPAINT = 0; ASKANS.push(true);
+    ANSWERS.push({fail: err ? {error: err} : {}});
+    await pressRm();
+    out.rmErr[err || 'связи нет'] = [TOAST.slice(), LOADS, win().show, win().btn, FB.rcpDel || '', SENT.length, REVOKED.length, Object.keys(_fbImg).length, PAGEPAINT];
+    fbShotClose();
+  }
+  // опоздавший снимок: пока он шёл, в окне открыли другой чек — чужой снимок в него не ставится
+  forget();
+  let relP; BLOBANS.push({wait: new Promise(r => { relP = r; }), url: 'blob:поздний'}, {url: 'blob:второй'});
+  const p1 = press(openBtn(P)); await tick();
+  await press(openBtn(PL));
+  relP(); await p1;
+  out.rmLate = {src: win().src, mine: _RCP.id === PL, cached: Object.keys(_fbImg).length, btn: win().btn};
+  // он не нашёлся, а в окне уже другой чек — окно не закрывается, ничего не всплывает
+  forget(); fbShotClose(); TOAST.length = 0;
+  let relF; BLOBANS.push({wait: new Promise(r => { relF = r; }), fail: true}, {url: 'blob:второй'});
+  const p2 = press(openBtn(P)); await tick(); await press(openBtn(PL)); relF(); await p2;
+  out.rmLateFail = {show: win().show, src: win().src, toast: TOAST.slice()};
+  // не нашёлся снимок открытого чека — окно закрыто, сказано, кнопка заперта
+  forget(); fbShotClose(); TOAST.length = 0; BLOBANS.push({fail: true});
+  await press(openBtn(P));
+  out.rmLoadFail = {show: win().show, toast: TOAST.slice(), btn: win().btn};
+  // пока висел вопрос, окно закрыли — ничего не уходит
+  forget(); BLOBANS.push({url: 'blob:P'}); await press(openBtn(P));
+  let relA; ASKANS.push(new Promise(r => { relA = r; })); SENT.length = 0;
+  const p3 = pressRm(); await tick(); fbShotClose(); relA(true); await p3;
+  out.rmClosedMeanwhile = [SENT.length, FB.rcpDel || '', win().show];
+  // пока висел вопрос, в окне открыли другой чек — тоже
+  BLOBANS.push({url: 'blob:PL'}); await press(openBtn(P));
+  let relA2; ASKANS.push(new Promise(r => { relA2 = r; })); SENT.length = 0;
+  const p4 = pressRm(); await tick(); await press(openBtn(PL)); relA2(true); await p4;
+  out.rmOtherMeanwhile = [SENT.length, _RCP.id === PL, win().show, win().btn];
+  // запись не из открытого месяца: вопрос без подробностей, а не пустой
+  fbShotClose(); BLOBANS.push({url: 'blob:X'}); await fbShotOpen('нет-в-книге', 'Имя окна'); ASKS.length = 0; ASKANS.push(false); await pressRm();
+  out.rmUnknown = [ASKS[0] && ASKS[0][1], TEXT.fbRcpTtl, _RCP.tag]; fbShotDrop('нет-в-книге|');
+  // запрос идёт, а в окне открыли другой чек: его кнопка заперта до ответа; ответ пришёл — окно с другим чеком остаётся
+  fbShotClose(); await press(openBtn(P));
+  ASKANS.push(true); let relQ; ANSWERS.push({wait: new Promise(r => { relQ = r; }), res: noPhoto(P)}); SENT.length = 0; TOAST.length = 0; REVOKED.length = 0;
+  const p5 = pressRm(); await tick();
+  await press(openBtn(PL));
+  out.rmBusyOther = {btn: win().btn, press: pressRm(), sent: SENT.length};
+  relQ(); await p5;
+  out.rmDoneOther = {show: win().show, mine: _RCP.id === PL, btn: win().btn, toast: TOAST.slice(), row: hist(P).btns.map(b => b[0]), revoked: REVOKED.slice(),
+                     cache: Object.keys(_fbImg).length};
   out.pressErr = PRESSERR;
   console.log(JSON.stringify(out));
 })().catch(e => { console.log(JSON.stringify({crash: String(e && e.stack || e)})); });
@@ -766,7 +1116,14 @@ def приложение(F):
              "история": _fn(src, "function fbHistOpen(line, from){"),
              "запись": _fn(src, "async function fbEntryAdd(book, day){"),
              "строки итога": _fn(src, "function fbLineDoneRows(b, x){"),
-             "строка истории": _fn(src, "function fbHistRow(e){")}
+             "строка истории": _fn(src, "function fbHistRow(e){"),
+             "запись по id": _fn(src, "function fbEntryInfo(id){"),
+             "окно чека: чей снимок": (_line(src, "const _RCP = {") or "") + (_line(src, "function fbShotTag(id){") or ""),
+             "окно чека: открыть": _fn(src, "async function fbShotOpen(id, name){"),
+             "окно чека: кнопка": _fn(src, "function fbShotRm(){"),
+             "окно чека: забыть снимок": _fn(src, "function fbShotDrop(key){"),
+             "окно чека: убрать чек": _fn(src, "async function fbShotDel(){"),
+             "окно чека: закрыть": _fn(src, "function fbShotClose(){")}
     нет = [k for k, v in части.items() if not v]
     eq("нашли в owner/index.html все куски", нет, [])
     if нет:
@@ -934,6 +1291,70 @@ def приложение(F):
     eq("после обрыва очередь жива: следующее нажатие ушло", o["noAfterDrop"], {"sent": [[A, False]], "a": не})
     eq("пока к расходу прикладывается чек, «Чека нет» заперта: нажатие никуда не ведёт, запрос не уходит", o["noBusy"], [True, "заперта", 0, "{}"])
     eq("у расхода с чеком кнопки нет и подписи «без чека» нет, что бы ни ждало в очереди", o["noPhotoPend"], [None, False])
+
+    # ── окно чека: «Убрать чек» ──
+    окно = src[src.index('<div class="rcp-ov" id="fbRcpOv"'):src.index("<!-- /fbRcpOv -->")]
+    eq("окно чека: под снимком и подсказкой одна кнопка «Убрать чек» — заперта до показа снимка, зовёт fbShotDel; её id не занят функцией, окно не в форме",
+       (re.findall(r'<div class="rcp-foot"><button type="button" class="rcp-rm" id="(\w+)" onclick="([^"]*)" disabled>([^<]*)</button></div>', окно),
+        окно.index('class="rcp-hint"') < окно.index('class="rcp-foot"'), "fbRcpRmBtn" in функции, "<form" in окно),
+       ([("fbRcpRmBtn", "fbShotDel()", "Убрать чек")], True, False, False))
+    кнопка = re.search(r"\n\.rcp-rm\{([^}]*)\}", src).group(1)
+    eq("кнопка сплошная: заливка окна, без рамки и полупрозрачности, во всю ширину окна",
+       ["background:var(--card3)" in кнопка, "border:0" in кнопка, "width:100%" in кнопка, "rgba(" in кнопка, "opacity" in кнопка],
+       [True, True, True, False, False])
+    eq("вопрос «Убрать чек?» встаёт поверх окна чека: окно на слое 210, фон вопроса и сам вопрос — выше",
+       [bool(re.search(r"\n\.rcp-ov\{[^}]*z-index:210", src)), src.count(".rcp-ov.show ~ .pin-back.ask{z-index:211}"),
+        src.count(".rcp-ov.show ~ .pin-pop.crw-ask{z-index:212}")], [True, 1, 1])
+    eq("окно с кнопкой помещается и на невысоком экране: снимок уступает место шапке, подсказке и кнопке",
+       src.count("max-height:min(70dvh,calc(100dvh - 196px - var(--safe-top) - var(--safe-bottom)))"), 1)
+    eq("в окно чека ведут две двери — строка «Истории» и страница статьи в «Бюджете», обе через fbShotOpen",
+       src.count('onclick="fbShotOpen(this.dataset.id, this.dataset.n)"'), 2)
+    D, E, P = ids["d"], ids["e"], ids["photo"]
+    убр, уби = ["Убрать чек", False], ["Убрать чек", True]                    # кнопка окна: отперта / заперта
+    eq("книга: у чека, снятого при записи расхода, метки нет; у приложенных позже — своя у каждого",
+       o["rmTags"], [True, "", True, True, True, True])
+    eq("открыли чек: окно открыто, снимок спрошен по адресу записи (метки нет — адрес без неё), снимка ещё нет — «Убрать чек» заперта, нажатие никуда не ведёт",
+       o["rmOpenWait"], {"win": {"show": True, "src": "", "none": True, "btn": уби}, "blobs": ["/api/owner/finance/book/photo/D"],
+                         "rcp": [True, "", True], "ttl": "Гараж и ТО", "press": ["заперта", 0, 0]})
+    eq("снимок пришёл — показан, «Убрать чек» отперта; снимок помнится по записи и метке",
+       o["rmOpen"], {"win": {"show": True, "src": "blob:D", "none": False, "btn": убр}, "cache": [True]})
+    eq("вопрос называет расход — статью, сумму и день; «Вернуться назад» ничего не шлёт и оставляет окно как было",
+       o["rmBack"], {"asks": [["Убрать чек?", "Гараж и ТО · 204 AED от день " + F["today"] + " останется без чека.", "Убрать чек", "Вернуться назад", "bad"]],
+                     "sent": 0, "win": {"show": True, "src": "blob:D", "none": False, "btn": убр}, "toast": []})
+    eq("«Убрать чек» в вопросе: уходит DELETE book/entry/photo {id, v: метка снимка в окне, as}; до ответа кнопка «Убираю…» заперта, второе нажатие не уходит",
+       o["rmWait"], {"win": {"show": True, "src": "blob:D", "none": False, "btn": ["Убираю…", True]}, "busy": True,
+                     "sent": [["/api/owner/finance/book/entry/photo", "DELETE", {"id": "D", "v": "", "as": "Тест"}]], "again": ["заперта", 1]})
+    eq("ответ сервера: окно закрыто, «Чек убран», книга новая, страница перерисована, снимок забыт; у строки снова «Добавить чек» и «Чека нет»",
+       o["rmDone"], {"win": {"show": False, "src": "blob:D", "none": False, "btn": уби}, "busy": "", "toast": ["Чек убран"], "applied": 1,
+                     "painted": [1, 0, 1], "revoked": ["blob:D"], "cache": 0,
+                     "row": {"btns": [добавить, чеканет, отмена], "meta": "фильтр · записал Т"}, "loads": 0})
+    eq("чек, приложенный позже: снимок спрошен по адресу с его меткой и помнится с ней",
+       o["rmOpenE"], {"blobs": ["/api/owner/finance/book/photo/E?v=МЕТКА"], "key": True, "win": {"show": True, "src": "blob:E", "none": False, "btn": убр}})
+    eq("закрыли и открыли снова — снимок из памяти, без запроса, кнопка сразу отперта",
+       o["rmReopenE"], [False, 1, {"show": True, "src": "blob:E", "none": False, "btn": убр}])
+    eq("убрали его со страницы статьи бюджета: в запросе метка снимка, страница статьи перерисована, «Чек убран», у строки «Добавить чек» и «Чека нет»",
+       o["rmDoneE"], {"sent": [["/api/owner/finance/book/entry/photo", "DELETE", True, True, "Тест"]], "bud": 1, "toast": ["Чек убран"],
+                      "row": ["Добавить чек", "Чека нет", "Отменить"], "show": False,
+                      "ask": "Гараж и ТО · 205 AED от день " + F["today"] + " останется без чека."})
+    слова = {"not_found": "Записи уже нет", "photo_gone": "Чека уже нет", "photo_changed": "Чек уже заменён"}
+    eq("расход отменили, чек убрали или заменили с другого телефона — сказано своими словами, окно закрыто, прежний снимок забыт, месяц перечитан",
+       {k: o["rmErr"][k] for k in слова}, {k: [[t], 1, False, уби, "", 1, 1, 0, 1] for k, t in слова.items()})
+    eq("прочий отказ и «связи нет» — «Не удалось убрать чек»: окно и снимок на месте, кнопка снова отперта",
+       {k: o["rmErr"][k] for k in ("иное", "связи нет")}, {k: [["Не удалось убрать чек"], 0, True, убр, "", 1, 0, 1, 0] for k in ("иное", "связи нет")})
+    eq("опоздавший снимок: пока он шёл, в окне открыли другой чек — в окне снимок второго, первый только запомнен",
+       o["rmLate"], {"src": "blob:второй", "mine": True, "cached": 2, "btn": убр})
+    eq("опоздавший снимок не нашёлся, а в окне уже другой чек — окно не закрыто, ничего не всплыло",
+       o["rmLateFail"], {"show": True, "src": "blob:второй", "toast": []})
+    eq("не нашёлся снимок открытого чека — окно закрыто, «Чека не нашлось», кнопка заперта",
+       o["rmLoadFail"], {"show": False, "toast": ["Чека не нашлось"], "btn": уби})
+    eq("пока висел вопрос, окно закрыли — запрос не ушёл", o["rmClosedMeanwhile"], [0, "", False])
+    eq("пока висел вопрос, в окне открыли другой чек — запрос не ушёл, его окно на месте", o["rmOtherMeanwhile"], [0, True, True, убр])
+    eq("записи нет в открытом месяце — вопрос без подробностей, метка пустая", o["rmUnknown"], ["Расход останется без чека.", "Имя окна", ""])
+    eq("запрос идёт, а в окне открыли другой чек — его «Убрать чек» заперта до ответа, второй запрос не уходит",
+       o["rmBusyOther"], {"btn": уби, "press": "заперта", "sent": 1})
+    eq("ответ пришёл: окно с другим чеком осталось и отперто, «Чек убран», забыт только убранный снимок, у его строки «Добавить чек» и «Чека нет»",
+       o["rmDoneOther"], {"show": True, "mine": True, "btn": убр, "toast": ["Чек убран"], "row": ["Добавить чек", "Чека нет", "Отменить"],
+                          "revoked": ["blob:P"], "cache": 1})
     return o
 
 
@@ -974,6 +1395,20 @@ async def обратно(db, fr, F, o):
        (код, sorted(k for k in (await db.fin_entry_get(F["ids"]["c"])) if k.startswith("no_receipt"))), (200, []))
     код, отв = await зови(fr.handle_entry_no_receipt, "POST", {**o["sentMarkOn"], "id": F["ids"]["photo"]})
     eq("тот же запрос к расходу с чеком — 409 has_photo (страница скажет «Чек уже добавлен»)", (код, отв.get("error")), (409, "has_photo"))
+    # «Убрать чек» из окна чека: в базе заготовки у расходов d и e чеки целы — страница убирала их только у себя
+    D, E = F["ids"]["d"], F["ids"]["e"]
+    код, отв = await зови(fr.handle_entry_photo_del, "DELETE", o["sentDelPlain"])
+    doc = await db.fin_entry_get(D)
+    eq("«Убрать чек» у чека, снятого при записи расхода (метка пустая): принят — чека и кадра нет, убрал тот, чьё имя прислала страница",
+       (код, doc["photo"], doc.get("photo_off_by"), await db.expense_photo("fin:" + D), строка(отв["book"], D)["photo"]), (200, False, "Тест", b"", False))
+    код, отв = await зови(fr.handle_entry_photo_del, "DELETE", o["sentDelTagged"])
+    eq("«Убрать чек» у чека, приложенного позже: метка, которую шлёт страница, — та, что у записи; принят",
+       (код, (await db.fin_entry_get(E))["photo"], await db.expense_photo("fin:" + E)), (200, False, b""))
+    код, отв = await зови(fr.handle_entry_photo_del, "DELETE", o["sentDelPlain"])
+    eq("тот же запрос второй раз — 409 photo_gone (страница скажет «Чека уже нет»)", (код, отв.get("error")), (409, "photo_gone"))
+    код, отв = await зови(fr.handle_entry_photo_del, "DELETE", {**o["sentDelPlain"], "id": F["ids"]["plain"]})
+    eq("запрос без метки к расходу, у которого чек уже другой, — 409 photo_changed (страница скажет «Чек уже заменён»), чек цел",
+       (код, отв.get("error"), (await db.fin_entry_get(F["ids"]["plain"]))["photo"]), (409, "photo_changed", True))
 
 
 async def main():

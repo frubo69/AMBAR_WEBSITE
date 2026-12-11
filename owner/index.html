@@ -7299,11 +7299,25 @@ button.path:active{transform:scale(.995)}
 .rcp-x:active{transform:scale(.95)}
 .rcp-body{flex:1;min-height:120px;display:flex;align-items:center;justify-content:center;
   overflow:hidden;background:#07070d;touch-action:none}
-.rcp-body img{max-width:100%;max-height:70dvh;object-fit:contain;transform-origin:center center;
+/* Высота снимка — не больше места между шапкой окна и его низом (подсказка и «Убрать чек»): на
+   невысоком экране окно с кнопкой иначе не помещалось бы, и снимок обрезался. На высоком экране
+   высота прежняя — 70dvh (при нулевых полях экрана — от 654 px). */
+.rcp-body img{max-width:100%;max-height:min(70dvh,calc(100dvh - 196px - var(--safe-top) - var(--safe-bottom)));object-fit:contain;transform-origin:center center;
   transition:transform .12s var(--e1)}
 .rcp-body img.zoom{cursor:grab}
 .rcp-body img.none{visibility:hidden}
 .rcp-hint{padding:9px 16px;font-size:11px;color:var(--muted);text-align:center;border-top:1px solid var(--border2)}
+/* «Убрать чек» (11 дек 2026): широкая кнопка под снимком, сплошная, в палитре окна; заперта, пока
+   снимок не показан, — убирают то, что видят. */
+.rcp-foot{padding:10px 12px 12px;border-top:1px solid var(--border2)}
+.rcp-rm{display:block;width:100%;height:46px;border:0;border-radius:12px;background:var(--card3);color:var(--dn);
+  font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.rcp-rm:active{transform:scale(.98)}
+.rcp-rm:disabled{opacity:.4}
+/* Вопрос «Убрать чек?» встаёт поверх окна чека: у окна слой 210, у окна-вопроса — 130 и 131.
+   Окно-вопрос дописывается в конец body, окно чека лежит в body раньше — поэтому «~». */
+.rcp-ov.show ~ .pin-back.ask{z-index:211}
+.rcp-ov.show ~ .pin-pop.crw-ask{z-index:212}
 .fb-chev.open{transform:rotate(90deg)}   /* фильтр истории раскрыт */
 /* Окно фильтра: раскрывается плавно, внутри листается, не раздвигая страницу */
 .fb-fwrap{max-height:0;opacity:0;overflow:hidden;
@@ -32596,7 +32610,6 @@ async function fbRcpSend(id, кадр){
     const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry/photo',
       {method: 'POST', body: {id, photo: кадр.photo, thumb: кадр.thumb, as: _meName()}});
     FB.rcpBusy = '';
-    delete _fbImg[id];
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
     if(res.book){ fbApply(res.book); fbPaint(); }
     fbPagePaint();
@@ -32659,21 +32672,85 @@ function fbRcpBtn(e){
 }
 // Окно чека: крестик в шапке, снимок приближается двумя пальцами и двойным
 // нажатием, тянется пальцем; фон и крестик закрывают.
+// С 11 дек 2026 под снимком — «Убрать чек» (fbShotDel; владелец на вопрос «Дать убрать приложенный к
+// расходу чек?» — «Да, добавить»): чек можно убрать и приложить другой, поэтому снимок помнится не по
+// одной записи, а по записи и метке снимка (photo_tag из книги; у чека, снятого при записи расхода,
+// метка пустая). Метка же уходит в адрес снимка — браузер держит его у себя сутки и без неё отдал бы
+// прежний кадр. _RCP.id / tag / key — чей чек сейчас в окне.
 const _fbImg = {};
-const _RCP = {sc: 1, x: 0, y: 0, dx: 0, dy: 0, d0: 0, s0: 1, drag: false, tap: 0};
+const _RCP = {sc: 1, x: 0, y: 0, dx: 0, dy: 0, d0: 0, s0: 1, drag: false, tap: 0, id: '', tag: '', key: ''};
+function fbShotTag(id){ const x = fbEntryInfo(id); return (x && x.e && x.e.photo_tag) || ''; }
 async function fbShotOpen(id, name){
   const ov = document.getElementById('fbRcpOv'), img = document.getElementById('fbRcpImg');
+  const tag = fbShotTag(id), key = id + '|' + tag;
   fbRcpInit();
+  _RCP.id = id; _RCP.tag = tag; _RCP.key = key;
   _setText('fbRcpTtl', name || 'Чек/документ');
   fbRcpZoom(1, true);
-  img.src = _fbImg[id] || '';
-  img.classList.toggle('none', !_fbImg[id]);
+  img.src = _fbImg[key] || '';
+  img.classList.toggle('none', !_fbImg[key]);
+  fbShotRm();
   ov.classList.add('show');
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
-  if(_fbImg[id]) return;
-  try{ _fbImg[id] = await ownerApi.ownerBlob('/api/owner/finance/book/photo/' + encodeURIComponent(id)); }
-  catch(e){ ov.classList.remove('show'); _toast('Чека не нашлось'); return; }
-  if(ov.classList.contains('show')){ img.src = _fbImg[id]; img.classList.remove('none'); }
+  if(_fbImg[key]) return;
+  let url;
+  try{ url = await ownerApi.ownerBlob('/api/owner/finance/book/photo/' + encodeURIComponent(id) + (tag ? '?v=' + encodeURIComponent(tag) : '')); }
+  catch(e){ if(_RCP.key === key){ ov.classList.remove('show'); _toast('Чека не нашлось'); } return; }
+  _fbImg[key] = url;
+  // пока снимок шёл, в окне могли открыть другой чек — чужой снимок в него не ставим
+  if(_RCP.key === key && ov.classList.contains('show')){ img.src = url; img.classList.remove('none'); fbShotRm(); }
+}
+// «Убрать чек»: заперта, пока снимок не показан (убирают то, что видят) и пока идёт запрос
+function fbShotRm(){
+  const b = document.getElementById('fbRcpRmBtn'); if(!b) return;
+  b.disabled = !_fbImg[_RCP.key] || !!FB.rcpDel;
+  b.textContent = FB.rcpDel && FB.rcpDel === _RCP.id ? 'Убираю…' : 'Убрать чек';
+}
+// Снимок больше не нужен (чек убрали или заменили): забыть его и отпустить память
+function fbShotDrop(key){
+  const u = _fbImg[key]; if(!u) return;
+  delete _fbImg[key];
+  try{ URL.revokeObjectURL(u); }catch(e){}
+}
+// «Убрать чек»: вопрос называет расход и встаёт поверх окна — снимок за ним виден; «Вернуться назад»
+// оставляет окно как было. Убрали — окно закрыто, всплывает «Чек убран», у строки расхода снова
+// «Добавить чек» и «Чека нет». Серверу уходит метка снимка, который в окне (v): если у записи уже
+// другой снимок, он откажет — не виденный снимок не убираем.
+async function fbShotDel(){
+  const id = _RCP.id, tag = _RCP.tag, key = _RCP.key, ov = document.getElementById('fbRcpOv');
+  if(!id || FB.rcpDel || !_fbImg[key]) return;
+  const x = fbEntryInfo(id), e = x && x.e;
+  const name = e ? (e.kind_t ? (e.who ? `${e.kind_t} · ${e.who}` : e.kind_t) : (e.line_name || e.comment || 'Расход')) : '';
+  const sub = e ? `${name} · ${fbFmt(e.amount)} AED от ${fbDayT(x.day)} останется без чека.` : 'Расход останется без чека.';
+  if(!await askDialog('Убрать чек?', sub, 'Убрать чек', 'Вернуться назад', 'bad')) return;
+  // пока спрашивали, окно могли закрыть или открыть в нём другой чек
+  if(FB.rcpDel || _RCP.key !== key || !ov.classList.contains('show')) return;
+  FB.rcpDel = id; fbShotRm();
+  try{
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry/photo',
+      {method: 'DELETE', body: {id, v: tag, as: _meName()}});
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e2){}
+    FB.rcpDel = '';
+    fbShotDrop(key);
+    if(_RCP.key === key) fbShotClose();
+    if(res.book){ fbApply(res.book); fbPaint(); }
+    if(FB.page) fbBudRepaint();
+    fbPagePaint();
+    _toast('Чек убран');
+  }catch(e2){
+    FB.rcpDel = '';
+    const err = ((e2 && e2.payload) || {}).error || '';
+    _toast(err === 'not_found' ? 'Записи уже нет' : err === 'photo_gone' ? 'Чека уже нет'
+         : err === 'photo_changed' ? 'Чек уже заменён' : 'Не удалось убрать чек');
+    if(err === 'not_found' || err === 'photo_gone' || err === 'photo_changed'){
+      // расход отменили, чек убрали или заменили с другого телефона — прежний снимок больше не
+      // показываем, месяц подтягиваем: строка станет настоящей
+      fbShotDrop(key);
+      if(_RCP.key === key) fbShotClose();
+      try{ await fbLoad(FB.month, true); fbPaint(); if(FB.page) fbBudRepaint(); fbPagePaint(); }catch(e3){}
+    }
+  }
+  fbShotRm();
 }
 function fbShotClose(){
   document.getElementById('fbRcpOv').classList.remove('show');
@@ -57495,6 +57572,7 @@ function renderHours(h){
     </div>
     <div class="rcp-body" id="fbRcpBody"><img id="fbRcpImg" alt="Чек"></div>
     <div class="rcp-hint">двумя пальцами или двойным нажатием — приблизить</div>
+    <div class="rcp-foot"><button type="button" class="rcp-rm" id="fbRcpRmBtn" onclick="fbShotDel()" disabled>Убрать чек</button></div>
   </div>
 </div><!-- /fbRcpOv -->
 

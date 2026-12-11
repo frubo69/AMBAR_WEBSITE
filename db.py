@@ -6647,6 +6647,26 @@ async def expense_photo_del(item_id: str) -> None:
     await db.expense_photos.delete_one({"_id": item_id})
 
 
+async def expense_photo_take(item_id: str) -> dict | None:
+    """Вынуть снимок из базы целиком (кадр, миниатюра, время) — одним запросом:
+    из двух рук его получит одна. Нужно, когда чек убирают у записи, которая
+    остаётся: если отметка у записи потом не снимется, снимок кладут обратно
+    как был (expense_photo_back). None — снимка нет."""
+    db = _db_or_none()
+    if db is None or not item_id: return None
+    return await db.expense_photos.find_one_and_delete({"_id": item_id})
+
+
+async def expense_photo_back(doc: dict | None) -> None:
+    """Вернуть снимок, вынутый expense_photo_take, — тем же документом и только
+    на пустое место: если под этим ключом уже лежит другой снимок (приложили,
+    пока этот был на руках), его не затираем."""
+    db = _db_or_none()
+    if db is None or not doc or not doc.get("_id"): return
+    await db.expense_photos.update_one(
+        {"_id": doc["_id"]}, {"$setOnInsert": {k: v for k, v in doc.items() if k != "_id"}}, upsert=True)
+
+
 async def expense_photo(item_id: str) -> bytes:
     """Сам чек. Ради него всё и затевалось: строка расхода доказывает только
     то, что кто-то её написал."""
@@ -7494,17 +7514,46 @@ async def fin_entry_unset(eid: str, fields: list) -> None:
     await d.fin_entries.update_one({"_id": eid}, {"$unset": {k: "" for k in fields}})
 
 
-async def fin_entry_photo_on(eid: str, by: str) -> bool:
+async def fin_entry_photo_on(eid: str, by: str, tag: str = "") -> bool:
     """Чек приложили к уже внесённой записи книги. Отметка photo ставится одним
     запросом и только пока её нет: два телефона разом одну запись не займут, и
     чужой снимок молча не заменится. «Чека нет» при этом снимается. False —
-    записи нет или чек у неё уже есть."""
+    записи нет или чек у неё уже есть.
+
+    tag — метка этого снимка (photo_tag): у каждого приложенного снимка своя.
+    Чек у записи можно убрать и приложить другой — по метке страница отличает
+    новый снимок от прежнего, который она уже показывала."""
     d = _db_or_none()
     if d is None or not eid: return False
     r = await d.fin_entries.update_one(
         {"_id": eid, "photo": {"$ne": True}},
-        {"$set": {"photo": True, "photo_by": by, "photo_at": datetime.now(timezone.utc)},
+        {"$set": {"photo": True, "photo_by": by, "photo_at": datetime.now(timezone.utc),
+                  **({"photo_tag": tag} if tag else {})},
          "$unset": {"no_receipt": "", "no_receipt_by": "", "no_receipt_at": ""}})
+    return r.matched_count > 0
+
+
+async def fin_entry_photo_off(eid: str, by: str = "", tag: str | None = None) -> bool:
+    """Чек у записи книги убрали: отметка photo снимается одним запросом и
+    только пока она стоит — из двух телефонов её снимет один. Сам снимок
+    вынимает вызывающий, и раньше этой отметки (expense_photo_take): пока
+    отметка стоит, другой снимок к записи приложить нельзя. tag — метка
+    снимка, который видел человек (photo_tag; у чека, снятого при записи
+    расхода, пустая): отметка снимается, только если у записи всё ещё он, —
+    чек, который успели убрать и приложить заново между чтением записи и этим
+    запросом, не уйдёт. Кто и когда убрал — в записи (photo_off_by,
+    photo_off_at); кто и когда прикладывал и метка снимка уходят вместе с
+    чеком. False — записи нет, чека у неё уже нет или он уже другой."""
+    d = _db_or_none()
+    if d is None or not eid: return False
+    q = {"_id": eid, "photo": True}
+    if tag is not None:
+        q["$or"] = ([{"photo_tag": tag}] if tag
+                    else [{"photo_tag": {"$exists": False}}, {"photo_tag": ""}, {"photo_tag": None}])
+    r = await d.fin_entries.update_one(
+        q,
+        {"$set": {"photo": False, "photo_off_by": by, "photo_off_at": datetime.now(timezone.utc)},
+         "$unset": {"photo_by": "", "photo_at": "", "photo_tag": ""}})
     return r.matched_count > 0
 
 

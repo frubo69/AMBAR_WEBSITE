@@ -1212,6 +1212,9 @@ def _entry_view(e: dict, line_names: dict) -> dict:
                                                     "loan": "Долг"}.get(e.get("kind") or "", ""),
             "item": e.get("item") or "", "by": e.get("by") or "", "at": str(e.get("at") or ""),
             "day": e.get("day") or "", "pay_month": e.get("pay_month") or "", "photo": bool(e.get("photo")),
+            # метка снимка чека: у каждого приложенного позже снимка своя (у чека, снятого при записи
+            # расхода, пустая). Чек можно убрать и приложить другой — по метке страница не покажет прежний
+            "photo_tag": str(e.get("photo_tag") or "") if e.get("photo") else "",
             # «чека нет» — сказано при записи расхода из РП; приложенный позже чек отметку снимает
             "no_receipt": bool(e.get("no_receipt")) and not e.get("photo"),
             "route_from": e.get("route_from") or "", "route_to": e.get("route_to") or "",
@@ -2248,8 +2251,10 @@ async def handle_entry_photo_set(request):
     if (old.get("book") if old.get("book") in BOOKS else "rp") != "rp":
         return _json({"error": "bad_book"}, 400)
     by = _who(body)
-    # отметка — первой и с условием «чека ещё нет»: кадр кладёт только тот, кто её поставил
-    if old.get("photo") or not await db.fin_entry_photo_on(eid, by):
+    # отметка — первой и с условием «чека ещё нет»: кадр кладёт только тот, кто её поставил.
+    # У снимка своя метка (photo_tag): чек можно убрать и приложить другой, и по метке страница
+    # берёт новый снимок, а не прежний, который уже показывала.
+    if old.get("photo") or not await db.fin_entry_photo_on(eid, by, secrets.token_hex(4)):
         # отметка не встала: чек уже приложил другой — или запись отменили, пока шёл снимок
         if not old.get("photo") and not await db.fin_entry_get(eid):
             return _json({"error": "not_found"}, 404)
@@ -2262,9 +2267,73 @@ async def handle_entry_photo_set(request):
         log.warning(f"[fin] чек к записи {eid} не сохранён: {e}")
         await db.fin_entry_set(eid, {"photo": False, **{k: old[k] for k in ("no_receipt", "no_receipt_by", "no_receipt_at")
                                                          if old.get("no_receipt") and old.get(k) is not None}})
-        await db.fin_entry_unset(eid, ["photo_by", "photo_at"])
+        await db.fin_entry_unset(eid, ["photo_by", "photo_at", "photo_tag"])
         return _json({"error": "photo_failed"}, 500)
     log.info(f"[fin] {old.get('day')} rp {old.get('amount')} «{old.get('comment') or ''}» чек приложен · {by or '—'}")
+    return _json({"ok": True, "id": eid,
+                  "book": await build(str(old.get("day") or "")[:7] or _biz_day()[:7])})
+
+
+@require_owner
+async def handle_entry_photo_del(request):
+    """DELETE {id, v, as} — убрать чек, приложенный к расходу из РП. Владелец,
+    11 дек 2026, на вопрос «Дать убрать приложенный к расходу чек?» — «Да,
+    добавить»: приложили не тот снимок — до этого оставалось отменить расход и
+    внести его заново. Запись остаётся как была, только без чека: к ней снова
+    можно приложить чек или сказать «чека нет».
+
+    v — метка снимка, который человек видел (photo_tag из книги; у чека,
+    снятого при записи расхода, пустая). У записи уже другой снимок — отказ
+    409 photo_changed: не виденный снимок молча не убираем. Чека у записи уже
+    нет — 409 photo_gone.
+
+    Денег не двигает, поэтому, как и чек к записи (handle_entry_photo_set),
+    можно у прошедшего дня и до начала учёта, и владельцам о правке задним
+    числом не пишем. Кадр убирается совсем, как при отмене расхода; в записи
+    остаётся, кто и когда убрал (photo_off_by, photo_off_at)."""
+    try:
+        body = await request.json()
+        eid = str(body.get("id") or "")
+        v = str(body.get("v") or "")
+    except Exception:                             # noqa: BLE001
+        return _json({"error": "bad_request"}, 400)
+    old = await db.fin_entry_get(eid) if eid else None
+    if not old:
+        return _json({"error": "not_found"}, 404)
+    if (old.get("book") if old.get("book") in BOOKS else "rp") != "rp":
+        return _json({"error": "bad_book"}, 400)
+    if not old.get("photo"):
+        return _json({"error": "photo_gone"}, 409)
+    if v != str(old.get("photo_tag") or ""):
+        return _json({"error": "photo_changed"}, 409)
+    by = _who(body)
+    # кадр вынимаем первым: пока отметка стоит, другой снимок к записи не приложить.
+    # Отметку снимаем с той же меткой снимка: чек, который успели убрать и приложить
+    # заново, пока шёл этот запрос, останется на месте (кадр вернём ниже)
+    kept = await db.expense_photo_take("fin:" + eid)
+    try:
+        ok = await db.fin_entry_photo_off(eid, by, v)
+    except Exception as e:                        # noqa: BLE001
+        # отметка не снялась — кадр кладём обратно: запись «с чеком» без самого
+        # чека хуже, чем чек, который не убрали
+        log.warning(f"[fin] чек у записи {eid} не убран: {e}")
+        await db.expense_photo_back(kept)
+        return _json({"error": "photo_failed"}, 500)
+    if not ok:
+        cur = await db.fin_entry_get(eid)
+        if not cur:
+            # расход отменили, пока шёл запрос, — кадр ушёл вместе с ним
+            return _json({"error": "not_found"}, 404)
+        if cur.get("photo"):
+            # отметка стоит — кадр на место (если там не лежит уже другой)
+            await db.expense_photo_back(kept)
+            if v != str(cur.get("photo_tag") or ""):
+                # чек успели убрать и приложить другой: его человек не видел
+                return _json({"error": "photo_changed"}, 409)
+            return _json({"error": "photo_failed"}, 500)
+        # чек успели убрать с другого телефона
+        return _json({"error": "photo_gone"}, 409)
+    log.info(f"[fin] {old.get('day')} rp {old.get('amount')} «{old.get('comment') or ''}» чек убран · {by or '—'}")
     return _json({"ok": True, "id": eid,
                   "book": await build(str(old.get("day") or "")[:7] or _biz_day()[:7])})
 
@@ -3642,6 +3711,7 @@ def setup(app):
         ("/api/owner/finance/book/entry", handle_entry_del, "DELETE"),
         ("/api/owner/finance/book/entry/split", handle_entry_split, "POST"),
         ("/api/owner/finance/book/entry/photo", handle_entry_photo_set, "POST"),
+        ("/api/owner/finance/book/entry/photo", handle_entry_photo_del, "DELETE"),
         ("/api/owner/finance/book/entry/no-receipt", handle_entry_no_receipt, "POST"),
         ("/api/owner/finance/book/month", handle_month_set, "POST"),
         ("/api/owner/finance/book/start", handle_start_set, "POST"),

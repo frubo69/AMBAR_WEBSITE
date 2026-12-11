@@ -6253,11 +6253,14 @@ async def handle_checklist(request):
     except Exception as e:                       # noqa: BLE001
         log.warning(f"[chk] недовоз по заявкам не прочитан: {e}")
         недовоз = []
+    # Полкоробки пива — «0,5», с запятой, как на странице недовоза и в
+    # хронологии заявки.
+    from supply_log import qstr as _qs
     for x in недовоз:
         # Подпись строки — в одну строку с многоточием: сначала то, что надо
         # найти (район кодом, позиции с количеством), заявка — в хвосте.
         # Общего числа «N бутылок» нет: у пива счёт в коробках.
-        что = ", ".join(f"{l['name']} ×{_q(l['left'])}" for l in (x.get("lines") or [])[:3])
+        что = ", ".join(f"{l['name']} ×{_qs(l['left'])}" for l in (x.get("lines") or [])[:3])
         if len(x.get("lines") or []) > 3:
             что += f" · ещё {len(x['lines']) - 3}"
         hint = " · ".join(v for v in (

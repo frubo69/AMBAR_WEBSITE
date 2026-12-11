@@ -486,6 +486,9 @@ async def server():
     eq("пиво: недовоз одна коробка", await owed(), {("S13", "tecom"): {"p31": (1, 0, 1)}})
     r = await own_scan(sid, "tecom", "p31", "B1")
     eq("код пива — полкоробки: осталось полкоробки", (r.get("ok"), r.get("qty"), r.get("got"), r.get("left"), r.get("finished")), (True, 0.5, 0.5, 0.5, False))
+    rows, _ = await chk()
+    eq("подпись строки при полкоробки — «0,5», как на странице", [r["s"] for r in rows],
+       [f"{sr.OFFICE_CODES['tecom']} · Heineken 0.33 can ×0,5 · заявка от 10 декабря"])
     r = await own_scan(sid, "tecom", "p31", "B2")
     eq("второй код закрывает недовоз", (r.get("ok"), r.get("got"), r.get("left"), r.get("finished"), await owed()), (True, 1, 0, True, {}))
     eq("склад: коробка пришла с приёмки, коробка — найденная", (await stock("tecom"))["p31"], float(COUNT["tecom"]["p31"] + 2))

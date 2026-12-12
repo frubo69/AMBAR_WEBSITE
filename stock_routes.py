@@ -2369,10 +2369,80 @@ def _at_of(v):
         return None
 
 
+# ── «Было» у закупочных цен, поставленных до начала истории ──────────────────
+# История появилась 30 ноя 2026; цены, стоявшие рукой к тому дню, легли в неё
+# засевом — и без «было»: ручная цена хранит только себя (db.cost_prices), что
+# стояло до неё, она не помнит. На экране это прочерк: «— → 649» (владелец,
+# 12 дек 2026, со снимком «Истории прайса», где так у каждой строки закупки:
+# «это должно быть было стало почему там прочерк вместо цифры»).
+#
+# Что стояло до такой цены, сервер знает из двух мест:
+#   • предложение магазина (stock_value: price_proposals). Цена, принятая из
+#     файла магазина, ложится той же ручной ценой, а в предложении остаётся
+#     «наша» цена на тот момент — это и есть «было», точное. Все шесть правок
+#     19–30 ноя 2026 в журнале сервера — именно принятые цены магазина;
+#   • прайс магазина с листа (config_cost) — цена, поверх которой легла ручная.
+#     Лист не менялся с 25 сен 2026, поэтому для правок после этого дня он тот
+#     же, что был в день правки; для более ранних — уже нет, и «было» по нему
+#     не ставится.
+# Не нашлось ни там, ни там (или лист говорит ту же цену, что стала, — значит,
+# до неё стояла другая ручная, а её никто не записал) — «было» остаётся пустым:
+# выдумывать цену нельзя.
+SEED_OLD_KEY = "stock_changes_seed_old"
+SHEET_SINCE = datetime(2026, 9, 26, tzinfo=timezone.utc)   # лист config_cost действует с 25 сен 2026
+PROPOSAL_NEAR = timedelta(minutes=2)                        # ручная цена и решение по предложению пишутся подряд
+
+
+def _pos(v):
+    """Цена числом больше нуля или None."""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return v if v > 0 else None
+
+
+def _seed_cost_old(pid: str, new, at, props: dict, sheet: dict) -> tuple:
+    """(было, откуда) для закупочной цены new, поставленной в at до начала
+    истории. Откуда: 'proposal' — «наша» цена из принятого предложения магазина
+    (и None, когда нашей цены тогда не было вовсе); 'accepted' — раньше
+    принятая цена магазина, поверх которой цену поправили рукой; 'sheet' —
+    прайс магазина с листа; '' — узнать неоткуда, было = None."""
+    r = props.get(pid) or {}
+    dec = _at_of(r.get("decided_at")) if r.get("state") == "accepted" else None
+    theirs = _pos(r.get("theirs"))
+    if dec and at and theirs:
+        if not db._same_val(theirs, new):
+            if dec < at:
+                return theirs, "accepted"            # приняли цену магазина, потом поправили рукой
+        elif abs(dec - at) <= PROPOSAL_NEAR:
+            ours = _pos(r.get("ours"))
+            if ours is None:
+                return None, "proposal"              # своей цены тогда не было
+            if not db._same_val(ours, new):
+                return ours, "proposal"
+        elif dec < at:
+            # Ту же цену магазина приняли раньше, потом от неё ушли и вернулись
+            # рукой: с какой цены вернулись — не записано нигде.
+            return None, ""
+    base = _pos(sheet.get(pid))
+    if base and at and at >= SHEET_SINCE and not db._same_val(base, new):
+        return base, "sheet"
+    return None, ""
+
+
+async def _seed_sources() -> tuple:
+    """(предложения магазина по позициям, прайс с листа)."""
+    import stock_value                               # он сам тянет этот модуль — берём на месте
+    props = ((await db.setting_get(stock_value.PROPOSALS_KEY)) or {}).get("rows") or {}
+    return props, stock_value._sheet_cost()
+
+
 async def _changes_seed() -> None:
     """Первый взгляд в историю: ручные нормы и ручные закупочные цены, какие уже
     стоят, ложатся записями со своей датой — иначе история начиналась бы с
-    пустого листа, хотя решения уже приняты. Один раз, отметка в app_settings."""
+    пустого листа, хотя решения уже приняты. Один раз, отметка в app_settings.
+    «Было» закупочной цене дописывает следом _changes_seed_old."""
     if await db.setting_get("stock_changes_seed"):
         return
     now = datetime.now(timezone.utc)
@@ -2403,6 +2473,47 @@ async def _changes_seed() -> None:
     await db.setting_set("stock_changes_seed", {"at": now.isoformat()})
 
 
+async def _changes_seed_old(_app=None) -> None:
+    """Засев уже сделан прежним кодом, без «было», — дописать его записям
+    закупочной цены один раз (отметка в app_settings): при старте сервера и,
+    если тогда не вышло, при первом взгляде в историю. Трогает только записи
+    засева с пустым «было» и только два поля — old и old_src (откуда взято);
+    цена, дата, автор и подпись «вручную» остаются как были. Не бросает."""
+    try:
+        if await db.setting_get(SEED_OLD_KEY) or not await db.setting_get("stock_changes_seed"):
+            return
+        d = db._db_or_none()
+        if d is None:
+            return
+        props, sheet = await _seed_sources()
+        got = {"proposal": 0, "accepted": 0, "sheet": 0}
+        miss, none, total = [], [], 0
+        for r in await d.stock_changes.find({"kind": "cost", "seed": True}).to_list(length=5000):
+            if r.get("old") is not None:
+                continue
+            total += 1
+            pid = r.get("product_id") or ""
+            old, src = _seed_cost_old(pid, r.get("new"), _at_of(r.get("at")), props, sheet)
+            if src:
+                await d.stock_changes.update_one({"_id": r["_id"]}, {"$set": {"old": old, "old_src": src}})
+            if old is not None:
+                got[src] += 1
+            elif src:
+                none.append(pid)                     # знаем: своей цены до неё не было
+            else:
+                miss.append(pid)                     # узнать неоткуда
+        now = datetime.now(timezone.utc)
+        await db.setting_set(SEED_OLD_KEY, {"at": now.isoformat(), "total": total, **got,
+                                            "none": none, "miss": miss})
+        log.info(f"[stock] история прайса: записей до начала истории без «было» — {total}; дописано "
+                 f"{sum(got.values())} (из предложений магазина {got['proposal']}, после принятой цены "
+                 f"магазина {got['accepted']}, по прайсу магазина {got['sheet']}); цены до правки не было — "
+                 f"{len(none)}" + (" (" + ", ".join(none) + ")" if none else "")
+                 + f"; не нашлось — {len(miss)}" + (" (" + ", ".join(miss) + ")" if miss else ""))
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[stock] «было» в истории прайса не дописано: {e}")
+
+
 @require_owner
 async def handle_changes(request):
     """GET /api/owner/stock/changes?kind=norm|price&days=90&limit=300 — история
@@ -2415,6 +2526,7 @@ async def handle_changes(request):
         days = 30
     since = datetime.now(timezone.utc) - timedelta(days=days)
     await _changes_seed()
+    await _changes_seed_old()
     if kind not in ("norm", "price"):
         return web.json_response({"days": days, **(await db.stock_changes_count(since))},
                                  headers=CORS_HEADERS)
@@ -6674,4 +6786,7 @@ def setup(app):
         if path not in seen:
             r.add_route("OPTIONS", path, _opt); seen.add(path)
         {"GET": r.add_get, "POST": r.add_post, "DELETE": r.add_delete}[method](path, handler)
+    # «Было» записям истории прайса, засеянным до 12 дек 2026 без него: один раз,
+    # после db.connect (он в on_startup раньше); не вышло — допишет ручка истории.
+    app.on_startup.append(_changes_seed_old)
     log.info("[stock] routes mounted")

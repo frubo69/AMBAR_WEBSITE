@@ -41,7 +41,8 @@ import ast, asyncio, io, os, re, sys
 }
 # Не маршруты вовсе: фоновые задачи и хуки, просто упомянуты внутри setup().
 НЕ_РУЧКИ = {"_backfill_delivery_times", "_monitor_pending_orders", "_monitor_quiet_hours",
-            "_start_monitors", "on_shutdown"}
+            "_start_monitors", "on_shutdown",
+            "_changes_seed_old"}    # хук старта stock_routes: «было» в истории прайса, один раз
 # Модули, где права проверяет не декоратор, а ключ в адресе или сама ручка.
 # В статической проверке их пропускаем — их проверяет живой стук.
 СВОЯ_ОХРАНА = {"track_routes.py", "pixoo_routes.py", "demo_page.py", "rates.py", "stock_value.py",

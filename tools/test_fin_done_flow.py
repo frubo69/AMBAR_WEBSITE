@@ -510,6 +510,7 @@ def страница(данные):
         "fbMovePaint": _fn(src, "function fbMovePaint(force){"),
         "fbMoveKeep": _fn(src, "function fbMoveKeep(){"),
         "fbMoveSwap": _fn(src, "function fbMoveSwap(){"),
+        "fbMoveCr": _fn(src, "function fbMoveCr(on){"),             # «Наличными | Криптой» (12 дек 2026)
         "fbMoveRows": _fn(src, "function fbMoveRows(b){"),
         "fbMoveHtml": _fn(src, "function fbMoveHtml(b){"),
         "fbMoveDock": _fn(src, "function fbMoveDock(b){"),
@@ -529,6 +530,8 @@ def страница(данные):
         "fbNpAct": _fn(src, "function fbNpAct(kind, keep){"),
         "fbNpActHtml": _fn(src, "function fbNpActHtml(b, k){"),
         "fbNpActTo": _fn(src, "function fbNpActTo(k){"),
+        "fbNpActPay": _fn(src, "function fbNpActPay(k){"),          # «Чем: Наличными | Криптой» (12 дек 2026)
+        "fbNpActSub": _fn(src, "function fbNpActSub(){"),
         "fbNpSeen": _line(src, "function fbNpSeen(f){"),
         "fbNpStepOf": _fn(src, "function fbNpStepOf(){"),
         "fbNpNext": _fn(src, "function fbNpNext(){"),

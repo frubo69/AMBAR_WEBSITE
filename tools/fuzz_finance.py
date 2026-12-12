@@ -10,14 +10,24 @@
      сейф, долг Барракуде. Плюс свойства: сумма стопок = сейф; сейф дня =
      сейф вчера + движения; неподтверждённый день в сейф не входит; минус
      выручки сейф не уменьшает; подтверждение дня меняет сейф ровно на выручку.
+     С 12 дек 2026 — и крипта на кошельке (владелец: кошелёк — второй карман
+     РП, делим только наличные; «надо добавить возможность забирать крипту из
+     рп в чп тоже»): карман РП (крипта дня по заказам — сразу, ждёт день или
+     нет; расход криптой, вывод в наличные, переводы) и карман ЧП (переводы из
+     РП и обратно, забранное криптой); сколько нормы дня закрыла крипта и что
+     перешло на следующий день (finance_calc.cr_split против модели); сейф при
+     этом крипты не видит.
   2. ЭКРАН. Те же месяцы отдаются настоящим функциям приложения (вынуты из
      owner/index.html, исполняются в node): ДДС дня, ДДС месяца, Барракуда.
      Ни одна строка «Не сходится с сейфом» появиться не должна.
   3. СЕРВЕР ЦЕЛИКОМ. Настоящая книга (finance_routes.build) на базе в памяти:
      случайные заказы, расходы водителей и действия старшего настоящими
      ручками — подтвердить день, вписать суммы, расход, выплату, приход, оплату
-     Барракуде, убрать запись. После каждого шага — те же проверки, экран
-     против сервера и перенос на следующий месяц.
+     Барракуде, убрать запись; криптой — расход из РП, вывод в наличные с
+     комиссией, перевод РП ⇄ ЧП, выплата из ЧП. После каждого шага — те же
+     проверки, экран против сервера и перенос на следующий месяц; карманы
+     крипты в минус не уходят ни в один день и сходятся с книгой крипты
+     (crypto_book), считающей их отдельно.
 
     python3 tools/fuzz_finance.py                 # 20 000 месяцев ядра, 2 000 на экран, 12 прогонов сервера
     python3 tools/fuzz_finance.py --core 200000   # глубже
@@ -32,6 +42,9 @@ import finance_calc as calc                                        # noqa: E402
 
 C = lambda v: int(round(float(v or 0) * 100))          # в сотые   # noqa: E731
 БЕДЫ = []
+# Ходы криптой на настоящих ручках: что принято и в чём отказано — чтобы было видно,
+# что цепочки до крипты доходят (tools/test_finance_fuzz.py это проверяет)
+КРИПТА = {}
 
 
 def беда(где, что, **ctx):
@@ -56,7 +69,9 @@ def месяц(r, n=None):
     opening = {"safe_b_open": r.choice([0, 0, _сумма(r, True)]), "debt_b_open": r.choice([0, _сумма(r, True)]),
                "rp_open": r.choice([0, _сумма(r), -r.randint(1, 500)]), "np_open": r.choice([0, _сумма(r, True), -r.randint(1, 900)]),
                # крипта на счёте РП (со 2 окт 2026): в сейф не входит, считается рядом
-               "rp_cr_open": r.choice([0, 0, _сумма(r)])}
+               "rp_cr_open": r.choice([0, 0, _сумма(r)]),
+               # крипта ЧП на кошельке и крипта сверх нормы, перешедшая из прошлого месяца (12 дек 2026)
+               "np_cr_open": r.choice([0, 0, _сумма(r)]), "cr_carry_open": r.choice([0, 0, _сумма(r)])}
     days = []
     for i in range(n):
         cash, spend = _сумма(r, True), _сумма(r)
@@ -97,30 +112,57 @@ def месяц(r, n=None):
         # зарплата, оставленная водителем из наличных смены (3 окт 2026): в выручке дня её нет
         if r.random() < 0.15:
             d["kept"] = _сумма(r)
-        # крипта в РП+ дня и вывод крипты в наличные (часть — с крипта-счёта РП)
-        if r.random() < 0.3:
-            d["collected_cr"] = _сумма(r)
+        # крипта дня по заказам (12 дек 2026): вся и сразу в кармане РП, ждёт день подтверждения или нет
+        if r.random() < 0.4:
+            d["cr_in"] = _сумма(r, True)
+        # вывод крипты в наличные — перекладка из кармана «на кошельке» в наличную стопку РП
         if d.get("extra_rp") and r.random() < 0.4:
             d["cr_cash"] = min(d["extra_rp"], _сумма(r))
-        if r.random() < 0.15:
-            d["extra_cr"] = _сумма(r)          # часть комиссии вывода, взятая из свободной крипты
-        d["payouts"] = [{"amount": _сумма(r) or 1} for _ in range(r.choice([0, 0, 0, 1, 2]))]
-        # переводы между стопками сейфа (3 окт 2026): из какой в какую
+        # выплаты из прибыли: наличными из сейфа или криптой из кармана ЧП
+        d["payouts"] = [{"amount": _сумма(r) or 1, **({"pay": "crypto"} if r.random() < 0.25 else {})}
+                        for _ in range(r.choice([0, 0, 0, 1, 2]))]
+        # переводы между стопками сейфа (3 окт 2026): из какой в какую; криптой — между карманами РП и ЧП
         d["moves"] = []
         for _ in range(r.choice([0, 0, 0, 1, 1, 2])):
+            if r.random() < 0.3:
+                откуда, куда = r.choice([("rp", "np"), ("rp", "np"), ("np", "rp")])
+                d["moves"].append({"amount": _сумма(r) or 1, "from": откуда, "to": куда, "pay": "crypto"})
+                continue
             откуда, куда = r.sample(["b", "rp", "np"], 2)
             d["moves"].append({"amount": _сумма(r) or 1, "from": откуда, "to": куда})
         # как на сервере: день «ждёт», если выручка в плюсе и не подтверждён
         d["ok"] = r.random() < 0.6
         d["pending"] = bool(база > 0 and not d["ok"])
         days.append(d)
+    # сколько нормы дня закрыла крипта и что перешло дальше — как это делает сервер
+    # (finance_routes.build): цепочкой по дням, настоящей calc.cr_split
+    перенос = float(opening.get("cr_carry_open") or 0)
+    for d in days:
+        в_чп = sum(m["amount"] for m in d["moves"] if m.get("pay") == "crypto" and m["from"] == "rp")
+        d["cr_cover"], перенос, _ = calc.cr_split(перенос, d.get("cr_in") or 0, d["norm"], в_чп)
+        d["cr_carry"] = перенос
     return days, opening
 
 
 # ── вторая модель: целые сотые, написана отдельно от finance_calc ───────────
+def _крипта_дня(перенос, пришло, норма, в_чп):
+    """Крипта против нормы РП+ дня, в целых сотых — написано отдельно от
+    calc.cr_split: норму сначала закрывает крипта (перенос прошлых дней и
+    крипта дня), лишнее переходит дальше; переведённое за день в ЧП снимается
+    только с лишнего. Нормы нет — ни закрывать, ни переносить нечего.
+    Отдаёт (закрыто криптой, перенос на следующий день)."""
+    if норма <= 0:
+        return 0, 0
+    всего = max(0, перенос) + max(0, пришло)
+    закрыто = min(норма, всего)
+    лишнее = всего - закрыто
+    return закрыто, лишнее - min(лишнее, max(0, в_чп))
+
+
 def модель(days, opening):
     b, rp, np_, debt = C(opening.get("safe_b_open")), C(opening.get("rp_open")), C(opening.get("np_open")), C(opening.get("debt_b_open"))
-    rp_cr = C(opening.get("rp_cr_open"))
+    rp_cr, np_cr = C(opening.get("rp_cr_open")), C(opening.get("np_cr_open"))      # карманы на кошельке
+    перенос = C(opening.get("cr_carry_open"))                                      # крипта сверх нормы прошлых дней
     долг_рп = C(opening.get("rp_owed_open"))          # фонд отдал Барракуде и ещё не вернул
     out = []
     for d in days:
@@ -131,15 +173,28 @@ def модель(days, opening):
         exp = sum(C(e["amount"]) for e in d.get("expenses") or [] if e.get("pay") not in ("crypto", "hands"))   # наличными из сейфа
         exp_cr = sum(C(e["amount"]) for e in d.get("expenses") or [] if e.get("pay") == "crypto")
         exp_hands = sum(C(e["amount"]) for e in d.get("expenses") or [] if e.get("pay") == "hands")  # с рук: сейф не трогает
-        pays = sum(C(e["amount"]) for e in d.get("payouts") or [])
+        pays_cr = sum(C(e["amount"]) for e in d.get("payouts") or [] if e.get("pay") == "crypto")   # забрали криптой: из кармана ЧП
+        pays = sum(C(e["amount"]) for e in d.get("payouts") or []) - pays_cr                          # наличными из сейфа
         ждёт = bool(d.get("pending"))
-        # крипта: в РП+ дня (только подтверждённого), расход криптой, перекладка в наличные
-        rp_cr += (0 if ждёт else C(d.get("collected_cr"))) + C(d.get("extra_cr")) - exp_cr - C(d.get("cr_cash"))
         прибыль = max(0, base) - aside - col
         a_c, c_c, n_c = (0, 0, 0) if ждёт else (aside, col, прибыль)
+        # переводы: наличными — между стопками сейфа; криптой — между карманами РП и ЧП, сейф не трогают
         mv = {"b": 0, "rp": 0, "np": 0}
+        в_чп = в_рп = 0
         for m_ in d.get("moves") or []:
+            if m_.get("pay") == "crypto":
+                if m_["from"] == "rp":
+                    в_чп += C(m_["amount"])
+                else:
+                    в_рп += C(m_["amount"])
+                continue
             mv[m_["from"]] -= C(m_["amount"]); mv[m_["to"]] += C(m_["amount"])
+        # крипта: по заказам — сразу в карман РП, ждёт день или нет; из него — расход криптой,
+        # вывод в наличные и переводы в ЧП; из кармана ЧП — забранное криптой
+        пришло = C(d.get("cr_in"))
+        rp_cr += пришло - exp_cr - C(d.get("cr_cash")) - в_чп + в_рп
+        np_cr += в_чп - в_рп - pays_cr
+        закрыто, перенос = _крипта_дня(перенос, пришло, C(d.get("norm")), в_чп)
         if d.get("pay") is not None:
             всего = C(d["pay"]); из_б = min(всего, max(0, b + a_c + mv["b"])); нехват = всего - из_б
             src = d.get("pay_src") or ""
@@ -154,11 +209,12 @@ def модель(days, opening):
         # долг фонда: отданное сегодня прибавляется, собранное сверх нормы (подтверждённого дня) возвращает
         норма = C(d.get("norm"))
         долг_рп += из_рп
-        сверх = max(0, c_c + (0 if ждёт else C(d.get("collected_cr"))) - норма) if норма > 0 else 0
+        сверх = max(0, c_c + закрыто - норма) if норма > 0 else 0
         возврат = min(долг_рп, сверх)
         долг_рп -= возврат
         out.append({"b": b, "rp": rp, "np": np_, "debt": debt, "pay_b": из_б, "pay_x": из_чп, "pay_rp": из_рп,
-                    "np_plus": прибыль, "base": base, "rp_cr": rp_cr, "owed": долг_рп, "back": возврат, "hands": exp_hands})
+                    "np_plus": прибыль, "base": base, "rp_cr": rp_cr, "owed": долг_рп, "back": возврат, "hands": exp_hands,
+                    "np_cr": np_cr, "cover": закрыто, "carry": перенос, "to_np": в_чп, "to_rp": в_рп, "pays_cr": pays_cr})
     return out
 
 
@@ -168,16 +224,22 @@ def проверить_ядро(days, opening, метка):
     prev = C(opening.get("safe_b_open")) + C(opening.get("rp_open")) + C(opening.get("np_open"))
     for i, (d, w, src) in enumerate(zip(book["days"], m, days)):
         got = (C(d["stack_b"]), C(d["stack_rp"]), C(d["stack_np"]), C(d["debt_b"]), C(d["pay_b"]), C(d["pay_b_extra"]), C(d["np_plus"]),
-               C(d["stack_rp_cr"]), C(d["pay_rp"]), C(d["rp_owed"]), C(d["rp_back"]))
-        want = (w["b"], w["rp"], w["np"], w["debt"], w["pay_b"], w["pay_x"], w["np_plus"], w["rp_cr"], w["pay_rp"], w["owed"], w["back"])
+               C(d["stack_rp_cr"]), C(d["pay_rp"]), C(d["rp_owed"]), C(d["rp_back"]),
+               C(d["stack_np_cr"]), C(d["cr_cover"]), C(d["cr_carry"]), C(d["cr_to_np"]), C(d["cr_to_rp"]), C(d["payouts_cr_sum"]))
+        want = (w["b"], w["rp"], w["np"], w["debt"], w["pay_b"], w["pay_x"], w["np_plus"], w["rp_cr"], w["pay_rp"], w["owed"], w["back"],
+                w["np_cr"], w["cover"], w["carry"], w["to_np"], w["to_rp"], w["pays_cr"])
         if any(abs(g - x) > 1 for g, x in zip(got, want)):
             return беда(метка, "ядро разошлось со второй моделью", день=i, ядро=got, модель=want, вход=src)
         if abs(C(d["stack_total"]) - (w["b"] + w["rp"] + w["np"])) > 1:
             return беда(метка, "сейф ≠ сумма стопок", день=i)
         # сейф дня = сейф вчера + движения; неподтверждённая выручка не входит
         ждёт = bool(src.get("pending"))
-        # в сейф и из сейфа ходят только наличные: оплаченное криптой и зарплата с рук его не трогают
-        exp = sum(C(e["amount"]) for e in src.get("expenses") or [] if e.get("pay") not in ("crypto", "hands")); pays = sum(C(e["amount"]) for e in src.get("payouts") or [])
+        # в сейф и из сейфа ходят только наличные: оплаченное криптой, забранное криптой и зарплата с рук его не трогают
+        exp = sum(C(e["amount"]) for e in src.get("expenses") or [] if e.get("pay") not in ("crypto", "hands"))
+        pays = sum(C(e["amount"]) for e in src.get("payouts") or [] if e.get("pay") != "crypto")
+        # закрытое криптой — не больше нормы и не больше того, что было; с переносом вместе — ровно крипта минус снятое переводом
+        if C(d["cr_cover"]) < 0 or C(d["cr_carry"]) < 0 or C(d["cr_cover"]) > max(0, C(src.get("norm"))) + 1:
+            return беда(метка, "закрыто криптой или перенос вне пределов", день=i, закрыто=d["cr_cover"], перенос=d["cr_carry"], норма=src.get("norm"))
         движ = (0 if ждёт else max(0, w["base"])) + C(src.get("extra_rp")) - exp - pays - w["pay_b"] - w["pay_x"] - w["pay_rp"]
         if abs(C(d["stack_total"]) - prev - движ) > 1:
             return беда(метка, "сейф дня ≠ вчера + движения", день=i, было=prev, движ=движ, стало=C(d["stack_total"]))
@@ -196,8 +258,9 @@ def проверить_ядро(days, opening, метка):
             return беда(метка, "из стопки Барракуды взято больше, чем в ней было", день=i)
         # переводы: в книге дня те же суммы по стопкам, что во входе
         for k in ("b", "rp", "np"):
-            if abs(C(d[f"mv_{k}_in"]) - sum(C(x["amount"]) for x in src.get("moves") or [] if x["to"] == k)) > 1 \
-                    or abs(C(d[f"mv_{k}_out"]) - sum(C(x["amount"]) for x in src.get("moves") or [] if x["from"] == k)) > 1:
+            # переводы криптой — не между стопками сейфа: в движениях стопок их нет
+            if abs(C(d[f"mv_{k}_in"]) - sum(C(x["amount"]) for x in src.get("moves") or [] if x["to"] == k and x.get("pay") != "crypto")) > 1 \
+                    or abs(C(d[f"mv_{k}_out"]) - sum(C(x["amount"]) for x in src.get("moves") or [] if x["from"] == k and x.get("pay") != "crypto")) > 1:
                 return беда(метка, "переводы дня ≠ входу", день=i, стопка=k)
     s = book["safe"]
     last = m[-1] if m else {"b": C(opening.get("safe_b_open")), "rp": C(opening.get("rp_open")), "np": C(opening.get("np_open"))}
@@ -205,12 +268,16 @@ def проверить_ядро(days, opening, метка):
         return беда(метка, "сейф месяца ≠ стопки последнего дня")
     for имя, o, i_, u in (("Б", "open_b", "b_in", "b_out"), ("ЧП", "open_np", "np_in", "np_out")):
         ключ = {"Б": "b", "ЧП": "np"}[имя]
-        if abs(C(s[o]) + C(s[i_]) - C(s[u]) + C(s[f"mv_{ключ}_in"]) - C(s[f"mv_{ключ}_out"]) - C(s[ключ])) > len(days) + 1:      # допуск: по сотой на день округления
+        # ЧП — стопка и карман на кошельке вместе: расход ЧП считает и забранное криптой,
+        # приход кармана — переводы криптой из РП (и обратно)
+        крипта = C(s["open_np_cr"]) + C(s["cr_to_np"]) - C(s["cr_to_rp"]) - C(s["np_cr"]) if ключ == "np" else 0
+        if abs(C(s[o]) + C(s[i_]) - C(s[u]) + C(s[f"mv_{ключ}_in"]) - C(s[f"mv_{ключ}_out"]) - C(s[ключ]) + крипта) > len(days) + 1:      # допуск: по сотой на день округления
             return беда(метка, f"стопка {имя}: начало + приход − расход ± переводы ≠ остаток", s=s)
     # РП — фонд целиком, наличные и крипта вместе: РП+ и РП− считают обе части;
-    # отданное Барракуде из фонда (rp_b) — отдельной строкой
+    # отданное Барракуде из фонда (rp_b) — отдельной строкой; крипта, ушедшая
+    # в карман ЧП (и вернувшаяся из него), — своей
     if abs(C(s["open_rp"]) + C(s["open_rp_cr"]) + C(s["rp_in"]) - C(s["rp_out"]) - C(s["rp_b"]) + C(s["mv_rp_in"]) - C(s["mv_rp_out"])
-           - C(s["rp"]) - C(s["rp_cr"])) > len(days) + 1:
+           - C(s["cr_to_np"]) + C(s["cr_to_rp"]) - C(s["rp"]) - C(s["rp_cr"])) > len(days) + 1:
         return беда(метка, "РП: начало + приход − расход − Барракуде ± переводы ≠ наличные + крипта", s=s)
     if abs(C(book["rp"]["hands"]) - sum(w["hands"] for w in m)) > 1:
         return беда(метка, "зарплата с рук месяца ≠ дням", s=s)
@@ -219,6 +286,14 @@ def проверить_ядро(days, opening, метка):
         return беда(метка, "долг фонда месяца ≠ дням", s=s)
     if abs(C(s["rp_cr"]) - (m[-1]["rp_cr"] if m else C(opening.get("rp_cr_open")))) > 1 or abs(C(s["rp_all"]) - C(s["rp"]) - C(s["rp_cr"])) > 1:
         return беда(метка, "крипта РП месяца ≠ последнему дню", s=s)
+    if abs(C(s["np_cr"]) - (m[-1]["np_cr"] if m else C(opening.get("np_cr_open")))) > 1 or abs(C(s["np_all"]) - C(s["np"]) - C(s["np_cr"])) > 1:
+        return беда(метка, "крипта ЧП месяца ≠ последнему дню", s=s)
+    if abs(C(s["cr_to_np"]) - sum(w["to_np"] for w in m)) > 1 or abs(C(s["cr_to_rp"]) - sum(w["to_rp"] for w in m)) > 1 \
+            or abs(C(s["np_cr_out"]) - sum(w["pays_cr"] for w in m)) > 1 or (m and abs(C(s["cr_carry"]) - m[-1]["carry"]) > 1):
+        return беда(метка, "крипта месяца (переводы, забранное из ЧП, перенос) ≠ дням", s=s)
+    # сейф — только наличные: крипта карманов в него не входит
+    if abs(C(s["total"]) - C(s["b"]) - C(s["rp"]) - C(s["np"])) > 1:
+        return беда(метка, "сейф месяца ≠ сумме наличных стопок", s=s)
     return book
 
 
@@ -352,12 +427,38 @@ def _книга_ок(book, метка, шаг):
     o = book["opening"]
     prev = C(o.get("safe_b_open")) + C(o.get("rp_open")) + C(o.get("np_open"))
     долг = C(o.get("debt_b_open"))
+    # крипта на кошельке (12 дек 2026): карманы РП и ЧП, перенос сверх нормы
+    кр = book.get("crypto") or {}
+    старт = str(кр.get("start_day") or "")
+    рп_к, чп_к, перенос = C(o.get("rp_cr_open")), C(o.get("np_cr_open")), C(o.get("cr_carry_open"))
     for d in book["days"]:
         if abs(C(d["stack_total"]) - C(d["stack_b"]) - C(d["stack_rp"]) - C(d["stack_np"])) > 1:
             return беда(метка, "сервер: сейф ≠ сумма стопок", шаг=шаг, день=d["day"])
         ждёт = bool(d.get("pending"))
+        # в сейф и из сейфа — только наличные: оплаченное и забранное криптой его не трогают
         движ = (0 if ждёт else max(0, C(d["base"]))) + C(d["extra_rp"]) - C(d["expenses_sum"]) + C(d["expenses_cr_sum"]) + C(d["expenses_hands_sum"]) \
-            - C(d["payouts_sum"]) - C(d["pay_b"]) - C(d["pay_b_extra"]) - C(d["pay_rp"])
+            - C(d["payouts_sum"]) + C(d["payouts_cr_sum"]) - C(d["pay_b"]) - C(d["pay_b_extra"]) - C(d["pay_rp"])
+        # карманы: в РП — крипта дня по заказам; из РП — расход криптой, вывод в наличные,
+        # перевод в ЧП; из ЧП — перевод обратно и забранное криптой. Ни один день не в минусе.
+        рп_к += C(d["cr_in"]) - C(d["expenses_cr_sum"]) - C(d["cr_cash"]) - C(d["cr_to_np"]) + C(d["cr_to_rp"])
+        чп_к += C(d["cr_to_np"]) - C(d["cr_to_rp"]) - C(d["payouts_cr_sum"])
+        if abs(рп_к - C(d["stack_rp_cr"])) > 1 or abs(чп_к - C(d["stack_np_cr"])) > 1:
+            return беда(метка, "сервер: карман крипты ≠ вчера + движения", шаг=шаг, день=d["day"],
+                        рп=(рп_к / 100, d["stack_rp_cr"]), чп=(чп_к / 100, d["stack_np_cr"]))
+        if рп_к < -1 or чп_к < -1:
+            return беда(метка, "сервер: карман крипты ушёл в минус", шаг=шаг, день=d["day"], рп=рп_к / 100, чп=чп_к / 100)
+        # норма дня: сначала крипта (перенос и крипта дня), наличными — остаток вверх до целого
+        закрыто = 0
+        if старт and d["day"] >= старт and not d.get("future") and not d.get("before"):
+            закрыто, перенос = _крипта_дня(перенос, C(d["cr_in"]), C(d["norm"]), C(d["cr_to_np"]))
+        if abs(закрыто - C(d["cr_cover"])) > 1 or abs(перенос - C(d["cr_carry"])) > 1:
+            return беда(метка, "сервер: закрыто криптой или перенос ≠ цепочке дней", шаг=шаг, день=d["day"],
+                        закрыто=(закрыто / 100, d["cr_cover"]), перенос=(перенос / 100, d["cr_carry"]))
+        if d.get("collected_src") == "norm":
+            надо = min(-(-max(0, C(d["norm"]) - закрыто) // 100) * 100, max(0, C(d["base"]) - C(d["aside"])))
+            if abs(надо - C(d["collected"])) > 1:
+                return беда(метка, "сервер: РП наличными ≠ норма − крипта (вверх до целого, не больше остатка)", шаг=шаг,
+                            день=d["day"], надо=надо / 100, дано=d["collected"])
         if abs(C(d["stack_total"]) - prev - движ) > 1:
             return беда(метка, "сервер: сейф дня ≠ вчера + движения", шаг=шаг, день=d["day"],
                         было=prev / 100, движ=движ / 100, стало=d["stack_total"])
@@ -374,13 +475,58 @@ def _книга_ок(book, метка, шаг):
             return беда(метка, "сервер: выручка ≠ наличные − чай − расходы водителей − зарплата с рук", шаг=шаг, день=d["day"])
     if abs(C(book["safe"]["total"]) - prev) > 1:
         return беда(метка, "сервер: сейф месяца ≠ последнему дню", шаг=шаг)
+    s = book["safe"]
+    if abs(C(s["rp_cr"]) - рп_к) > 1 or abs(C(s["np_cr"]) - чп_к) > 1 or abs(C(s["cr_carry"]) - перенос) > 1:
+        return беда(метка, "сервер: крипта месяца ≠ последнему дню", шаг=шаг)
+    if кр:
+        # книга крипты (crypto_book) считает карманы сама, по заказам и записям: в месяце, после
+        # которого записей нет, её числа — те же, что у книги финансов
+        if abs(C(кр.get("rp")) - C(s["rp_cr"])) > 1 or abs(C(кр.get("np")) - C(s["np_cr"])) > 1 \
+                or abs(C(кр.get("book")) - C(кр.get("rp")) - C(кр.get("np"))) > 1:
+            return беда(метка, "сервер: карманы книги финансов ≠ книге крипты", шаг=шаг,
+                        финансы=(s["rp_cr"], s["np_cr"]), крипта=(кр.get("rp"), кр.get("np"), кр.get("book")))
+        # сколько можно взять записью дня — не больше остатка на конец этого дня и каждого после него
+        for ключ, поле in (("rp_days", "stack_rp_cr"), ("np_days", "stack_np_cr")):
+            for день, можно in (кр.get(ключ) or {}).items():
+                есть = max(0, min(C(x[поле]) for x in book["days"] if x["day"] >= день))
+                if abs(C(можно) - есть) > 1:
+                    return беда(метка, f"сервер: «можно взять» ({ключ}) ≠ наименьшему остатку с этого дня", шаг=шаг,
+                                день=день, можно=можно, есть=есть / 100)
     return True
 
 
 async def сервер(seed, шагов=30):
+    """Книга крипты здесь считает с первого дня месяца фаззера (crypto_book.START_DAY
+    на время прогона): крипта по заказам — сразу в кармане РП, ходы тратят и
+    переводят её настоящими ручками."""
+    import crypto_book
+    было, crypto_book.START_DAY = crypto_book.START_DAY, f"{МЕС}-01"
+    try:
+        return await _сервер_ходы(seed, шагов)
+    finally:
+        crypto_book.START_DAY = было
+
+
+async def _сервер_ходы(seed, шагов):
+    import crypto_book
     r = random.Random(seed)
     db, fr = await _сервер_готовь()
     метка = f"сервер seed={seed}"
+    крипто_переводы = {}                                 # id перевода криптой → (день, сумма, куда)
+
+    async def в_кармане(карман, день):
+        """Сколько крипты можно взять из кармана записью дня (сотые): не больше
+        остатка на конец этого дня и каждого после него — по книге до хода."""
+        книга = await fr.build(МЕС, light=True)
+        return max(0, min(C(x["stack_rp_cr" if карман == "rp" else "stack_np_cr"]) for x in книга["days"] if x["day"] >= день))
+
+    def сверь_крипту(что, код, отв, нужно, есть, карман):
+        """Крипту дают взять ровно тогда, когда она в кармане есть; отказ называет карман и остаток."""
+        КРИПТА[(что, код == 200)] = КРИПТА.get((что, код == 200), 0) + 1
+        if (код == 200) != (нужно <= есть):
+            raise RuntimeError(f"{что}: нужно {нужно / 100}, в кармане {карман} {есть / 100}, а код {код} {str(отв)[:200]}")
+        if код != 200 and (код != 409 or отв.get("error") != "no_crypto" or отв.get("pocket") != карман or abs(C(отв.get("have")) - есть) > 1):
+            raise RuntimeError(f"{что}: отказ не тот — код {код} {str(отв)[:200]}, в кармане {карман} {есть / 100}")
     дни = [f"{МЕС}-{i:02d}" for i in range(1, 31)]
     прошлые = [d for d in дни if d <= СЕГОДНЯ]
     записи, замороз, снимки, n = [], {}, [], [0]
@@ -388,7 +534,7 @@ async def сервер(seed, шагов=30):
     async def заказ():
         n[0] += 1
         день = r.choice(прошлые)
-        способ = r.choice(["", "", "", "crypto", "debt", "free", "transfer"])
+        способ = r.choice(["", "", "", "crypto", "crypto", "crypto", "debt", "free", "transfer"])
         await db._db.orders.insert_one({
             "order_id": f"F{n[0]}", "timestamp": f"{день}T{r.randint(8, 19):02d}:{r.randint(0, 59):02d}:00",
             "status": r.choice(["delivered"] * 5 + ["cancelled"]), "total": r.choice([150, 200, 320, 1150, 87.5]),
@@ -438,16 +584,30 @@ async def сервер(seed, шагов=30):
         book_ = r.choice(["rp", "np", "in", "rp"])
         body = {"day": r.choice(прошлые), "book": book_, "amount": r.choice([25, 192, 283, 1000, 12.5]),
                 "comment": "фазз", "as": "Фазз"}
+        крипта = None                                    # (что, карман, сколько крипты уйдёт, сотые)
         if book_ == "rp":
             if r.random() < 0.5:
                 body.update(kind=r.choice(["salary", "advance"]), who="Худоба")
             else:
                 body.update(photo=КАДР, thumb="")
+            if r.random() < 0.35:                        # расход криптой — из кармана РП
+                body["pay"] = "crypto"; крипта = ("расход криптой", "rp", C(body["amount"]))
         if book_ == "np":
             body["who"] = "владелец"
-        if book_ == "in" and r.random() < 0.5:
+            if r.random() < 0.5:                         # забрали криптой — из кармана ЧП (там её немного: суммы мельче)
+                body.update(pay="crypto", amount=r.choice([25, 50, 87.5, 150, 1000]))
+                крипта = ("выплата из ЧП криптой", "np", C(body["amount"]))
+        if book_ == "in" and r.random() < 0.5:           # вывод крипты в наличные; наша половина комиссии — тоже из кармана РП
             body["src"] = "crypto"
+            наша = 0
+            if r.random() < 0.5:
+                body["fee_usdt"] = r.choice([1, 2, 4])
+                наша = C(round(round(body["fee_usdt"] * crypto_book.rate(), 2) * crypto_book.FEE_OURS, 2))
+            крипта = ("вывод крипты", "rp", C(body["amount"]) + наша)
+        есть = await в_кармане(крипта[1], body["day"]) if крипта else 0
         код, отв = await _зови(fr.handle_entry_add, "POST", body)
+        if крипта:
+            сверь_крипту(крипта[0], код, отв, крипта[2], есть, крипта[1])
         if код == 200 and отв.get("id"):
             записи.append(отв["id"])
 
@@ -462,15 +622,58 @@ async def сервер(seed, шагов=30):
         if код == 200 and отв.get("id"):
             записи.append(отв["id"])
 
+    async def перевод_криптой():
+        """Крипта на кошельке между карманами РП и ЧП: сервер пишет, если в кармане,
+        откуда переводят, столько есть (этим днём и каждым следующим), иначе 409
+        no_crypto — и force этого не снимает; с Барракудой — 400 bad_move."""
+        откуда, куда = r.choice([("rp", "np"), ("rp", "np"), ("rp", "np"), ("np", "rp"), ("np", "rp"), ("b", "rp"), ("np", "b")])
+        body = {"day": r.choice(прошлые), "book": "mv", "amount": r.choice([25, 87.5, 150, 320, 500, 2500]), "from": откуда, "to": куда,
+                "pay": "crypto", "comment": r.choice(["", "фазз"]), "force": r.random() < 0.3, "as": "Фазз"}
+        есть = await в_кармане(откуда, body["day"]) if "b" not in (откуда, куда) else 0
+        код, отв = await _зови(fr.handle_entry_add, "POST", body)
+        if "b" in (откуда, куда):
+            if код != 400 or отв.get("error") != "bad_move":
+                raise RuntimeError(f"перевод криптой с Барракудой: код {код} {отв}")
+            return
+        сверь_крипту("перевод криптой", код, отв, C(body["amount"]), есть, откуда)
+        if код == 200 and отв.get("id"):
+            записи.append(отв["id"]); крипто_переводы[отв["id"]] = (body["day"], C(body["amount"]), куда)
+
     async def убрать():
-        if записи:
-            await _зови(fr.handle_entry_del, "DELETE", {"id": записи.pop(r.randrange(len(записи))), "as": "Фазз"})
+        if not записи:
+            return
+        eid = записи[r.randrange(len(записи))]
+        # перевод криптой убирается, только пока крипта лежит в кармане, куда её перевели
+        день, сумма, куда = крипто_переводы.get(eid) or ("", 0, "")
+        есть = await в_кармане(куда, день) if куда else 0
+        код, отв = await _зови(fr.handle_entry_del, "DELETE", {"id": eid, "as": "Фазз"})
+        if куда:
+            КРИПТА[("отмена перевода криптой", код == 200)] = КРИПТА.get(("отмена перевода криптой", код == 200), 0) + 1
+        if куда and ((код == 200) != (сумма <= есть) or (код != 200 and (код != 409 or отв.get("error") != "cr_spent"
+                                                                      or отв.get("pocket") != куда))):
+            raise RuntimeError(f"отмена перевода криптой: в кармане {куда} {есть / 100}, сумма {сумма / 100}, а код {код} {str(отв)[:200]}")
+        if код == 200 or not куда:
+            записи.remove(eid); крипто_переводы.pop(eid, None)
+
+    async def норма():
+        await _зови(fr.handle_month_set, "POST", {"month": МЕС, "field": "norm", "value": r.choice([None, 0, 500, 3900, 8900]), "as": "Фазз"})
 
     async def начало():
         await _зови(fr.handle_month_set, "POST", {"month": МЕС, "field": r.choice(["safe_b_open", "rp_open", "np_open", "debt_b_open"]),
                                                   "value": r.choice([None, 0, 5000, 30902, -22]), "as": "Фазз"})
 
-    ходы = [заказ] * 5 + [расход_водителя] * 2 + [подтвердить] * 3 + [поле] * 3 + [запись] * 3 + [убрать, начало, оплата, оплата, перевод, перевод]
+    # норма РП+ дня: с ней крипта закрывает норму и переносит лишнее; бывает и без неё
+    if r.random() < 0.75:
+        await db.fin_month_set(МЕС, {"norm": r.choice([100, 300, 500, 3900])})
+    # крипта на кошельке с первых дней месяца: несколько оплаченных криптой заказов —
+    # чтобы ходам было что тратить, переводить в ЧП и забирать оттуда
+    for _ in range(r.choice([0, 2, 4, 6])):
+        n[0] += 1
+        await db._db.orders.insert_one({"order_id": f"K{n[0]}", "timestamp": f"{r.choice(прошлые[:8])}T12:{n[0] % 60:02d}:00",
+                                        "status": "delivered", "total": r.choice([400, 900, 1750.5, 3000]), "tip": 0,
+                                        "office_id": "jvc", "payment_method": "crypto", "paid": True})
+    ходы = [заказ] * 5 + [расход_водителя] * 2 + [подтвердить] * 3 + [поле] * 3 + [запись] * 4 \
+        + [убрать, убрать, начало, норма, оплата, оплата, перевод, перевод, перевод_криптой, перевод_криптой, перевод_криптой]
     for шаг in range(шагов):
         ход = r.choice(ходы)
         try:
@@ -493,6 +696,11 @@ async def сервер(seed, шагов=30):
             if (C(o["open_b"]), C(o["open_rp"]), C(o["open_np"])) != (C(s["b"]), C(s["rp"]), C(s["np"])):
                 return беда(метка, "перенос на следующий месяц ≠ остатку этого", шаг=шаг,
                             конец=(s["b"], s["rp"], s["np"]), начало=(o["open_b"], o["open_rp"], o["open_np"]))
+            # крипта: карманы и перенос сверх нормы переезжают так же
+            if (C(o["open_rp_cr"]), C(o["open_np_cr"]), C(nxt["opening"].get("cr_carry_open"))) != (C(s["rp_cr"]), C(s["np_cr"]), C(s["cr_carry"])):
+                return беда(метка, "крипта на начало следующего месяца ≠ концу этого", шаг=шаг,
+                            конец=(s["rp_cr"], s["np_cr"], s["cr_carry"]),
+                            начало=(o["open_rp_cr"], o["open_np_cr"], nxt["opening"].get("cr_carry_open")))
     return снимки
 
 

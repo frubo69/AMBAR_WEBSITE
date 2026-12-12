@@ -4,8 +4,9 @@
 mongomock + настоящие ручки (finance_routes: /finance/book/day/ok,
 /finance/book/day; owner_routes: /cash-round/history):
   • «Подтвердить распределение» — запись kind ok: раскладка (Барракуда, РП+
-    наличными и криптой), выручка и ЧП дня на тот момент, кто — именем;
-    повторное подтверждение — again;
+    наличными; с 12 дек 2026 крипту в раскладку не вписывают — в записи
+    cr_cover, сколько нормы дня закрыла крипта), выручка и ЧП дня на тот
+    момент, кто — именем; повторное подтверждение — again;
   • отмена подтверждения (/finance/book/day/undo; владелец, 2 дек 2026:
     «сделай так, чтобы распределение можно было отменить»): день снова не
     подтверждён, суммы остались черновиком, запись kind undo с раскладкой;
@@ -82,8 +83,10 @@ async def main():
         st, r = await post(OK, {"day": D(2), "aside": 100, "collected": 50, "as": "Старший"})
         eq("подтвердили D-2", (st, r.get("ok")), (200, True))
         h = await get(HIST, days=30); e = h["dist"][0]
-        eq("одна запись: подтверждено, раскладка, кто", (len(h["dist"]), e["kind"], e["day"], e["aside"], e["collected"], e["collected_cr"], e["by"], e["again"]),
-           (1, "ok", D(2), 100, 50, 0, "Старший", False))
+        eq("одна запись: подтверждено, раскладка, кто", (len(h["dist"]), e["kind"], e["day"], e["aside"], e["collected"], e["by"], e["again"]),
+           (1, "ok", D(2), 100, 50, "Старший", False))
+        # с 12 дек 2026 крипту в раскладку не вписывают: в записи — сколько нормы дня закрыла крипта (здесь её нет)
+        eq("в записи — сколько нормы дня закрыла крипта; «РП+ криптой» числом в ней нет", (e["cr_cover"], e["collected_cr"]), (0, None))
         eq("выручка и ЧП дня на момент подтверждения — из книги", (e["base"], e["np_plus"] is not None, isinstance(e["id"], str) and not e["id"].startswith("ok:")), (0, True, True))
         eq("сбор не тронут", (h["n"], h["events"]), (0, []))
 
@@ -95,23 +98,25 @@ async def main():
            (2, "set", D(2), "aside", 100, 120, "Старший"))
         st, r = await post(DAY, {"day": D(2), "field": "collected_cr", "value": 0, "as": "Старший"})
         h = await get(HIST, days=30)
-        eq("крипта подтверждённого дня — тоже запись", (st, len(h["dist"]), h["dist"][0]["field"]), (200, 3, "collected_cr"))
+        eq("крипту в раскладку дня больше не вписать: отказ, журнал тот же", (st, r.get("error"), len(h["dist"]), h["dist"][0]["field"]), (400, "bad_field", 2, "aside"))
         st, r = await post(DAY, {"day": D(2), "field": "handed_fact", "value": 999, "as": "Старший"})
         h = await get(HIST, days=30)
-        eq("«сдали по факту» — не раскладка, не в журнале", (st, len(h["dist"])), (200, 3))
+        eq("«сдали по факту» — не раскладка, не в журнале", (st, len(h["dist"])), (200, 2))
 
         print("── Черновик неподтверждённого дня — не в журнале ────────────────")
         st, r = await post(DAY, {"day": D(1), "field": "aside", "value": 70, "as": "Старший"})
         h = await get(HIST, days=30)
-        eq("черновик D-1 записан в книгу, журнал тот же", (st, len(h["dist"])), (200, 3))
+        eq("черновик D-1 записан в книгу, журнал тот же", (st, len(h["dist"])), (200, 2))
         st, r = await post(OK, {"day": D(1), "aside": 70, "collected": 10, "collected_cr": 0, "as": "Старший"})
         h = await get(HIST, days=30); e = h["dist"][0]
-        eq("подтверждение D-1 — запись с черновиком", (st, len(h["dist"]), e["kind"], e["day"], e["aside"], e["collected"]), (200, 4, "ok", D(1), 70, 10))
+        eq("подтверждение D-1 — запись с черновиком", (st, len(h["dist"]), e["kind"], e["day"], e["aside"], e["collected"]), (200, 3, "ok", D(1), 70, 10))
+        eq("«РП+ криптой», присланное прежней страницей, в день не легло",
+           ((await db.fin_days_get(D(1), D(1))).get(D(1)) or {}).get("collected_cr"), None)
 
         print("── Повторное подтверждение ──────────────────────────────────────")
         st, r = await post(OK, {"day": D(2), "aside": 120, "collected": 60, "as": "Старший"})
         h = await get(HIST, days=30); e = h["dist"][0]
-        eq("подтверждено заново", (st, len(h["dist"]), e["kind"], e["again"], e["aside"], e["collected"]), (200, 5, "ok", True, 120, 60))
+        eq("подтверждено заново", (st, len(h["dist"]), e["kind"], e["again"], e["aside"], e["collected"]), (200, 4, "ok", True, 120, 60))
         eq("новые первыми", [x["at"] for x in h["dist"]] == sorted([x["at"] for x in h["dist"]], reverse=True), True)
 
         print("── Отмена подтверждения ─────────────────────────────────────────")

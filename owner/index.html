@@ -4646,7 +4646,7 @@ html.kb-up #accOv.pya #accMid{padding-bottom:var(--kb,0px)}
    прямо над таббаром приложения; шапка раздела и таббар — прежние. Пакетная
    оболочка .rp-shell (своя шапка и навигация) не ставится. Ступени плотности
    пакета (container queries по размеру телефона) — классами на .rp-app
-   (rp-h740 / rp-h700 / rp-h620 / rp-w390 / rp-w355), их ставит rpoFit(). */
+   (rp-h842 / rp-h740 / rp-h700 / rp-h663 / rp-h620 / rp-w390 / rp-w355), их ставит rpoFit(). */
 #accOv.rpo #accRail,#accOv.rpo .stk-foot{display:none}
 #accOv.rpo.show #accMid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
 #accOv.rpo.bar-on #accMid{padding-bottom:var(--tbh,80px)}
@@ -4775,6 +4775,8 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 [data-safe-pages] .ap-hero-card .ap-buttons{margin-top:22px}
 [data-safe-pages] .ap-hero-card .ap-hero{margin-top:10px}
 [data-safe-pages] .ap-hero-card .ap-subtitle{margin-top:0}
+/* «ЧП»: крипта ЧП на кошельке — строкой под наличным остатком (12 дек 2026) */
+[data-safe-pages] .ap-hero-card .ap-np-crypto{min-height:0;margin-top:14px;padding:12px 0 0;border-top:1px solid var(--ap-line)}
 [data-safe-pages] .ap-heading h2{font:inherit}
 [data-safe-pages] span.ap-sub{display:block}
 [data-safe-pages] fieldset{margin:0;padding:0;border:0;min-width:0}
@@ -5075,6 +5077,9 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-account-balances .rp-stat{padding:0 8px}
 #ambar-rp-design .rp-account-balances .rp-stat-label{min-height:auto;margin-bottom:7px;font-size:12px}
 #ambar-rp-design .rp-account-balances .rp-stat-value{font-size:22px}
+/* «Перевод» криптой (12 дек 2026): переключатель «Наличными | Криптой» над остатками; у крипты счетов два — РП и ЧП */
+#ambar-rp-design .rp-account-balances.rp-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+#ambar-rp-design .rp-seg.rp-transfer-kind{margin:0}
 #ambar-rp-design .rp-account-pair{position:relative}
 #ambar-rp-design .rp-account{display:flex;width:100%;align-items:center;gap:12px;padding:18px 16px;background:var(--rp-panel);min-height:102px}
 #ambar-rp-design .rp-account+.rp-account{border-top:1px solid var(--rp-line)}
@@ -5150,6 +5155,10 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-page-content[data-page=home] .rp-overview-value{font-size:32px}
 #ambar-rp-design .rp-page-content[data-page=home]>.rp-wide{min-height:52px;padding:13px 15px}
 /* ступени плотности пакета — классами на .rp-app (rpoFit) */
+#ambar-rp-design .rp-app.rp-h842:not(.rp-h740) .rp-page-content[data-page=transfer],#ambar-rp-design .rp-app.rp-h842:not(.rp-h740) .rp-page-content[data-page=transfer] .rp-transfer-form{gap:10px}
+#ambar-rp-design .rp-app.rp-h842:not(.rp-h740) .rp-page-content[data-page=transfer] .rp-account-balances{padding:8px 0}
+#ambar-rp-design .rp-app.rp-h842:not(.rp-h740) .rp-page-content[data-page=transfer] .rp-account{min-height:86px;padding:10px 16px}
+#ambar-rp-design .rp-app.rp-h842:not(.rp-h740) .rp-transfer-details .rp-transfer-amount{padding-bottom:8px}
 #ambar-rp-design .rp-app.rp-h740[data-page=transfer]>.rp-scroll{padding:8px 12px}
 #ambar-rp-design .rp-app.rp-h740 .rp-page-content[data-page=transfer],#ambar-rp-design .rp-app.rp-h740 .rp-page-content[data-page=transfer] .rp-transfer-form{gap:8px}
 #ambar-rp-design .rp-app.rp-h740 .rp-page-content[data-page=transfer] .rp-account-balances{padding:4px 0;min-height:56px;align-items:center}
@@ -5171,10 +5180,17 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-app.rp-h620 .rp-page-content[data-page=transfer] .rp-account-balances{min-height:44px;padding:2px 0}
 #ambar-rp-design .rp-app.rp-h620 .rp-page-content[data-page=transfer] .rp-account-balances .rp-stat-label{margin-bottom:2px}
 #ambar-rp-design .rp-app.rp-h620 .rp-page-content[data-page=transfer] .rp-account-balances .rp-stat-value{font-size:17px}
-#ambar-rp-design .rp-app.rp-h620 .rp-action-dock.rp-transfer-dock{flex-direction:row;padding:8px 12px;gap:8px}
-#ambar-rp-design .rp-app.rp-h620 .rp-transfer-dock>.rp-recent-transfers,#ambar-rp-design .rp-app.rp-h620 .rp-transfer-dock>.rp-action{flex:1;min-width:0;min-height:50px;padding:6px 8px;font-size:12px;line-height:16px}
-#ambar-rp-design .rp-app.rp-h620 .rp-transfer-dock .rp-recent-transfers{grid-template-columns:minmax(0,1fr) auto;gap:6px}
-#ambar-rp-design .rp-app.rp-h620 .rp-transfer-dock .rp-recent-symbol,#ambar-rp-design .rp-app.rp-h620 .rp-transfer-dock .rp-transfer-direction{display:none}
+#ambar-rp-design .rp-app.rp-h663 .rp-action-dock.rp-transfer-dock{flex-direction:row;padding:8px 12px;gap:8px}
+#ambar-rp-design .rp-app.rp-h663 .rp-transfer-dock>.rp-recent-transfers,#ambar-rp-design .rp-app.rp-h663 .rp-transfer-dock>.rp-action{flex:1;min-width:0;min-height:50px;padding:6px 8px;font-size:12px;line-height:16px}
+#ambar-rp-design .rp-app.rp-h663 .rp-transfer-dock .rp-recent-transfers{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+#ambar-rp-design .rp-app.rp-h663 .rp-transfer-dock .rp-recent-symbol,#ambar-rp-design .rp-app.rp-h663 .rp-transfer-dock .rp-transfer-direction{display:none}
+#ambar-rp-design .rp-app.rp-h620 .rp-seg.rp-transfer-kind button{min-height:30px}
+/* самая плотная ступень отдаёт переключателю его 44 px: счета, сумма, комментарий и остатки ниже на несколько пикселей */
+#ambar-rp-design .rp-app.rp-h620[data-page=transfer]>.rp-scroll{padding:5px 12px}
+#ambar-rp-design .rp-app.rp-h620 .rp-page-content[data-page=transfer] .rp-account-balances{min-height:38px;padding:0}
+#ambar-rp-design .rp-app.rp-h620 .rp-page-content[data-page=transfer] .rp-account{min-height:46px;padding:4px 12px}
+#ambar-rp-design .rp-app.rp-h620 .rp-transfer-details .rp-transfer-amount{min-height:54px;padding:4px 12px}
+#ambar-rp-design .rp-app.rp-h620 .rp-transfer-comment,#ambar-rp-design .rp-app.rp-h620 .rp-transfer-comment input{min-height:40px}
 #ambar-rp-design .rp-app.rp-w390 .rp-stat{padding:0 7px}
 #ambar-rp-design .rp-app.rp-w390 .rp-stat-value,#ambar-rp-design .rp-app.rp-w390 .rp-account-balances .rp-stat-value{font-size:19px}
 #ambar-rp-design .rp-app.rp-w390 .rp-payment{padding:14px 12px}
@@ -25342,8 +25358,10 @@ function crHistDistRow(e){
   const ok = e.kind === 'ok', undo = e.kind === 'undo', money = v => v == null ? '—' : fbFmt(v);
   // пустое поле раскладки — число по предложению системы (как на странице «Распределение»)
   const was = v => v == null ? 'по предложению' : fbFmt(v);
+  // криптой — сколько нормы дня закрыла крипта (cr_cover, с 12 дек 2026); у событий до того — вписанная в РП+ крипта
+  const cr = +(e.cr_cover != null ? e.cr_cover : e.collected_cr) || 0;
   const split = [`Барракуда ${money(e.aside)}`, `РП+ ${money(e.collected)}`,
-                 +e.collected_cr ? `криптой ${money(e.collected_cr)}` : '', e.np_plus != null ? `ЧП ${money(e.np_plus)}` : ''];
+                 cr ? `криптой ${money(cr)}` : '', e.np_plus != null ? `ЧП ${money(e.np_plus)}` : ''];
   const meta = [`за ${_dayName(e.day)}`]
     .concat(ok || undo ? split : [`${CRH_FIELD[e.field] || e.field || ''} ${was(e.was)} → ${was(e.value)}`])
     .concat([ok && e.undone ? 'возвращено' : '', e.by && e.by !== '—' ? e.by : '']).filter(Boolean).map(escS).join(' · ');
@@ -25361,7 +25379,7 @@ function crHistDistRow(e){
 async function crHistDistUndo(id){
   const e = ((CRH.data || {}).dist || []).find(x => x.id === id);
   if(!e || !e.active || CRH.busy) return;
-  const split = `Барракуда ${fbFmt(e.aside)} · РП+ ${fbFmt(e.collected)}${+e.collected_cr ? ' + криптой ' + fbFmt(e.collected_cr) : ''}`;
+  const split = `Барракуда ${fbFmt(e.aside)} · РП+ ${fbFmt(e.collected)}`;      // крипта остаётся за РП: возвращаются наличные
   if(!await askYes(`Вернуть выручку за ${_dayName(e.day)} к распределению (${split})?`)) return;
   CRH.busy = true;
   let r;
@@ -25851,7 +25869,7 @@ async function crDistConfirm(day, btn){
   btn.disabled = true; btn.setAttribute('aria-busy', 'true'); if(lab) lab.textContent = 'Подтверждаем…';
   if(err){ err.hidden = true; err.textContent = ''; }
   let t = '';
-  try{ t = await crDistOk(day, undefined, undefined, undefined, true) || ''; }
+  try{ t = await crDistOk(day, undefined, undefined, true) || ''; }
   finally{ if(btn.isConnected){ btn.disabled = false; btn.removeAttribute('aria-busy'); if(lab) lab.textContent = 'Подтвердить'; } }
   // отказ сервера остаётся у этого дня, суммы не меняются (как в «Сейфе»)
   if(t && err && err.isConnected){ err.textContent = t; err.hidden = false; }
@@ -25865,16 +25883,16 @@ function crDistOpenDay(day){
 // «Подтвердить» со строки — предложенное как есть (поправить — в «Кассе дня»).
 // Всё распределено — назад к сбору (там внизу «Распределено»); остался ещё
 // день (перенос) — остаёмся, он в списке следующим.
-async function crDistOk(day, aside, collected, collected_cr, quiet){
+// Делятся только наличные (владелец, 12 дек 2026): крипта дня по заказам — сразу за РП, в запрос не идёт.
+async function crDistOk(day, aside, collected, quiet){
   if(CRD.busy) return;
   const b = crDistBook(day); if(!b) return;
-  if(aside === undefined){ aside = b.aside || 0; collected = b.collected || 0; collected_cr = b.collected_cr || 0; }
-  collected_cr = collected_cr || 0;
-  if(aside < 0 || collected < 0 || collected_cr < 0){ _toast('Сумма не может быть меньше нуля'); return; }
+  if(aside === undefined){ aside = b.aside || 0; collected = b.collected || 0; }
+  if(aside < 0 || collected < 0){ _toast('Сумма не может быть меньше нуля'); return; }
   CRD.busy = true;
   let res;
   try{ res = await ownerApi.ownerFetch('/api/owner/finance/book/day/ok',
-         {method: 'POST', body: {day, aside, collected, collected_cr, as: _meName()}}); }
+         {method: 'POST', body: {day, aside, collected, as: _meName()}}); }
   catch(e){
     CRD.busy = false;
     const t = fbCrErr(e) || 'Не удалось сохранить распределение';
@@ -25894,7 +25912,7 @@ async function crDistOk(day, aside, collected, collected_cr, quiet){
   try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
   const nb = crDistBook(day) || b;
   _toast(`Распределено: Барракуда ${fbFmt(nb.aside)} · РП+ ${fbFmt(nb.collected)}${
-    nb.collected_cr ? ' + криптой ' + fbFmt(nb.collected_cr) : ''} · ЧП ${fbFmt(nb.np_plus)}`);
+    nb.cr_cover ? ' + криптой ' + fbFmt(nb.cr_cover) : ''} · ЧП ${fbFmt(nb.np_plus)}`);
   const left = crDistDays().filter(crDayOpen).map(crDistBook).filter(x => x && x.base > 0 && !x.ok);
   if(!left.length){ crDistBack(); return; }
   crDistRender();
@@ -26248,7 +26266,7 @@ function finToggle(n, снизу){
 const FB = {month: null, months: {}, at: {}, flight: {}, seq: 0, applied: 0,
             person: null, line: '', lineSet: false, pick: {open: null, all: false}, bud: null, kind: 'fine', from: 'this'};
 const FB_TTL = 60000;   // книга месяца свежа минуту: заказы и расходы водителей идут мимо неё
-const FB_T = {collected_cr: 'РП+ криптой', handed_fact: 'Собрал по факту', ordered_fact: 'Заказали по счёту',
+const FB_T = {handed_fact: 'Собрал по факту', ordered_fact: 'Заказали по счёту',
               aside: 'Барракуда', collected: 'РП+', extra_rp: 'Приход в РП',
               pay: 'Оплатили Барракуде', note: 'Заметка',
               norm: 'Норма в день',
@@ -27090,18 +27108,19 @@ function fbSafeAll(mb){
   return (mb && mb.safe && mb.safe.total) || 0;
 }
 // ── Крипта в РП (владелец, 2 окт 2026) ─────────────────────────────────────
-// Книга месяца несёт b.crypto: свободная крипта на кошельке и крипта на счёте
-// РП, обе в наших дирхамах (остаток × 3.5). Считает сервер (crypto_book).
+// Книга месяца несёт b.crypto: крипта на кошельке по карманам — РП (rp) и ЧП (np),
+// обе в наших дирхамах (остаток × 3.5); rp_days / np_days — сколько из кармана можно
+// взять записью этого дня. Считает сервер (crypto_book). С 12 дек 2026 «свободной»
+// крипты нет: вся крипта по заказам — сразу за РП, в ЧП она попадает только переводом.
 function fbCr(month){ const b = fbBook(month || FB.month || fbMonthNow()); return (b && b.crypto) || {}; }
 // Отказ сервера по крипте и по замку сбора — словами. Пусто — отказ не про них.
+// no_crypto — в кармане (pocket: rp / np) столько крипты нет; cr_spent — перевод крипты
+// не отменить: карман, куда она пришла, её уже потратил.
 function fbCrErr(e){
-  const p = (e && e.payload) || {}, f = v => fmtUsdt(v);
-  return p.error === 'no_free' ? `Свободной крипты только ${f(p.free)} AED`
-    : p.error === 'no_crypto' ? (p.free != null ? `Крипты не хватает: свободной ${f(p.free)}, в РП ${f(p.rp)} AED`
-                                                : `В РП криптой только ${f(p.have)} AED`)
-    : p.error === 'cr_spent' ? `Из этой крипты уже потрачено — меньше ${f(p.min)} AED не поставить`
-    : p.error === 'crypto_unready' ? 'Кошелёк ещё не прочитан — попробуйте через минуту'
-    : p.error === 'crypto_early' ? `Крипта в РП+ идёт с ${p.from ? fbDayT(p.from) : '1 октября'}`
+  // числа — с неразрывными пробелами: во всплывающей строке «18 750 AED» рвалось пополам между строками
+  const p = (e && e.payload) || {}, f = v => fmtUsdt(v).replace(/ /g, '\u00a0'), где = p.pocket === 'np' ? 'ЧП' : 'РП';
+  return p.error === 'no_crypto' ? `В ${где} криптой только ${f(p.have)}\u00a0AED`
+    : p.error === 'cr_spent' ? `Отменить нельзя: в ${где} криптой осталось ${f(p.have)}\u00a0AED`
     : p.error === 'before_start' ? `До начала учёта · учёт с ${p.from ? fbDayT(p.from) : '—'}`
     : p.error === 'not_collected' ? `Ждём выручку · ${(p.wait || []).join(' · ') || 'районы'}` : '';
 }
@@ -27216,7 +27235,7 @@ function fbValues(){
          V['d.sal_on'] = d.salary_sum ? 1 : 0; V['d.paid_on'] = d.pay ? 1 : 0; V['d.extra_pay_on'] = d.pay_b_extra ? 1 : 0;
          // «Барракуда»: сколько не хватает выделенного, чтобы закрыть долг
          V['d.b_short'] = Math.max(0, (d.debt_b || 0) - (d.stack_b || 0));
-         V['d.rp_plus_all'] = (d.collected || 0) + (d.collected_cr || 0);
+         V['d.rp_plus_all'] = (d.collected || 0) + (d.cr_cover || 0);
          // оплата Барракуде из РП и долг фонда (3 окт 2026)
          V['d.pay_rp_on'] = d.pay_rp ? 1 : 0; V['d.owed_on'] = d.rp_owed > 0 ? 1 : 0; V['d.back_on'] = d.rp_back_plan > 0 ? 1 : 0;
          V['d.kept_on'] = d.kept ? 1 : 0; V['d.tea_on'] = d.tea ? 1 : 0; }
@@ -27288,6 +27307,7 @@ function fbPaint(){
     // «ЧП»: цвет остатка и счёт операций — по той же книге. После отмены записи с выписки остаток мог
     // выйти из минуса, а в заголовке «Операции» оставалось прежнее число записей (11 дек 2026).
     const nh = document.getElementById('fbNpHero'); if(nh) nh.classList.toggle('ap-bad', (+(mb.safe || {}).np || 0) < 0);
+    const ncr = document.getElementById('fbNpCr'); if(ncr) ncr.hidden = !(+(mb.safe || {}).np_cr);      // крипта ЧП на кошельке — строка есть, пока там что-то лежит
     const nc = document.getElementById('fbNpCnt');
     if(nc){ const n = fbNpRows(mb).length; nc.textContent = n ? `${n} ${pluralize(n, 'запись', 'записи', 'записей')}` : ''; }
     put('fbList-an', fbAnalysis(mb));
@@ -27316,9 +27336,8 @@ function fbEntries(list, book){
         + (e.dep_use ? ` · из депозита ${fbFmt(e.dep_use)}` : '') + (e.pay === 'crypto' ? ' · криптой' : '')
         + (e.fee_of ? ` · наша половина от ${fmtUsdt(e.fee_usdt)} USDT` : '')
         + (e.wal ? (e.wal_guess === false ? ' · по отчёту кошелька, статья не разобрана' : ' · по отчёту кошелька') : '')
-      : book === 'in' && e.src === 'crypto' && (e.cr_free || e.cr_rp)
-        ? [e.cr_free ? 'из свободной ' + walAed(e.cr_free) : '', e.cr_rp ? 'с крипта-счёта РП ' + walAed(e.cr_rp) : '',
-           e.fee_ours ? `комиссия ${fmtUsdt(e.fee_usdt)} USDT, наша половина ${fmtUsdt(e.fee_ours)}` : ''].filter(Boolean).join(' · ') : '';
+      : book === 'in' && e.src === 'crypto' && e.fee_ours
+        ? `комиссия ${fmtUsdt(e.fee_usdt)} USDT, наша половина ${fmtUsdt(e.fee_ours)}` : '';
     const forM = e.pay_month && e.day && e.pay_month !== e.day.slice(0, 7) ? 'за ' + fbMonthT(e.pay_month).toLowerCase() : '';
     return `<div class="fb-e">
     <span class="fb-e-b"><b>${t}</b><i>${[line, forM, sub].filter(Boolean).join(' · ')}</i></span>
@@ -27559,50 +27578,43 @@ function fbDepGo(id, mode){
   if(mode === 'add'){ FB.dep = true; FB.depUse = false; fbLinePayPaint(true); setTimeout(() => { const a = document.getElementById('fbAmt-rp'); if(a) a.focus(); }, 60); }
   else if(l){ const first = fbLineDeps(b, l).filter(x => x.open).sort((x, y) => x.day.localeCompare(y.day))[0]; if(first) fbDepRetToggle(first.id); }
 }
-// Вывод крипты в наличные: откуда возьмётся сумма (владелец, 2 окт 2026:
-// «надо обязательно писать, сколько мы из свободной крипты должны взять, а
-// остальное — из крипты в РП перемещаем в наличку»). Делит сервер; здесь — то
-// же правило для глаз: сперва свободная, остальное с крипта-счёта РП.
-// Свободная крипта для записи этим днём: с 11 дек 2026 она считается по
-// заказам и по дням — записью прошлого дня не взять то, что пришло после него
-// (free_days книги); дня в книге нет — общий остаток.
-function fbCrFree(c, day){
-  const v = (c.free_days || {})[day];
-  return Math.max(0, +(v != null ? v : c.free) || 0);
+// Вывод крипты в наличные (владелец, 2 окт 2026). С 12 дек 2026 выводят только
+// из кармана РП — свободной крипты нет: вся сумма перекладывается из крипты РП в
+// наличные РП, наша половина комиссии — расход РП− криптой сверх самих наличных.
+// Крипта кармана для записи этим днём: записью прошлого дня не взять то, что пришло
+// после него (rp_days / np_days книги); дня в книге нет — остаток кармана на сейчас.
+function fbCrHave(c, day, pocket){
+  const np = pocket === 'np', v = ((np ? c.np_days : c.rp_days) || {})[day];
+  return Math.max(0, +(v != null ? v : np ? c.np : c.rp) || 0);
 }
 function fbCrHintHtml(day, amount, feeUsdt){
   const c = fbCr(day.slice(0, 7));
-  if(!c.ready) return 'Кошелёк ещё не прочитан';
-  const free = fbCrFree(c, day), rp = Math.max(0, +c.rp || 0), r2 = v => Math.round(v * 100) / 100;
-  const есть = `Свободной крипты <b>${walAed(free)}</b> · на счёте РП <b>${walAed(rp)}</b> AED`;
+  const have = fbCrHave(c, day), r2 = v => Math.round(v * 100) / 100;
+  const есть = `На счёте РП криптой <b>${walAed(have)}</b> AED`;
   if(!(amount > 0)) return есть;
   // Комиссия: вся — в наших дирхамах по курсу, наша половина уходит из крипты
-  // сверх самих наличных. Делит сервер; здесь то же правило для глаз.
+  // сверх самих наличных. Считает сервер; здесь то же правило для глаз.
   const fee = r2((+feeUsdt || 0) * (+c.rate || 3.5)), наша = r2(fee / 2), надо = r2(amount + наша);
-  if(надо > free + rp + 0.005) return `${есть}<br><span class="dn">Столько крипты нет — ${
-    наша ? `с комиссией нужно ${fmtUsdt(надо)}, есть` : 'можно вывести до'} ${fmtUsdt(r2(free + rp))} AED</span>`;
-  const f = Math.min(amount, free), r = r2(amount - f);
+  if(надо > have + 0.005) return `${есть}<br><span class="dn">Столько крипты нет — ${
+    наша ? `с комиссией нужно ${fmtUsdt(надо)}, есть` : 'можно вывести до'} ${fmtUsdt(have)} AED</span>`;
   const ком = наша ? `<br>Комиссия ${fmtUsdt(+feeUsdt)} USDT = ${fmtUsdt(fee)} AED: наша половина <b>${fmtUsdt(наша)}</b> — спишется с крипты расходом РП−` : '';
-  return `${есть}<br>Наличные <b>${walAed(amount)}</b>: из свободной <b>${walAed(f)}</b>${
-    r > 0 ? ` · с крипта-счёта РП <b>${walAed(r)}</b>` : ''} AED${ком}`;
+  return `${есть}<br>Останется <b>${walAed(r2(have - надо))}</b> AED${ком}`;
 }
-// То же — строками карточки пакета (страница «РП+», 4 дек 2026): свободная
-// крипта, счёт РП, наличные с раскладкой, комиссия и наша половина.
+// То же — строками карточки пакета (страница «РП+», 4 дек 2026): крипта РП,
+// что останется после вывода, комиссия и наша половина.
 function apCrHintHtml(day, amount, feeUsdt){
   const c = fbCr(day.slice(0, 7));
   const row = (name, val, sub, cls) => `<div class="ap-row"><span class="ap-row-main"><span class="ap-name">${name}</span>${sub ? `<span class="ap-sub">${sub}</span>` : ''}</span><span class="ap-value${cls ? ' ' + cls : ''}">${val}</span></div>`;
   const aed = v => `${walAed(v)} <small class="ap-unit">AED</small>`;
-  if(!c.ready) return '<p class="ap-pad ap-note" role="status">Кошелёк ещё не прочитан</p>';
-  const free = fbCrFree(c, day), rp = Math.max(0, +c.rp || 0), r2 = v => Math.round(v * 100) / 100;
-  let out = row('Свободная крипта', aed(free)) + row('На счёте РП', aed(rp));
+  const have = fbCrHave(c, day), r2 = v => Math.round(v * 100) / 100;
+  let out = row('На счёте РП криптой', aed(have));
   if(!(amount > 0)) return out;
   const fee = r2((+feeUsdt || 0) * (+c.rate || 3.5)), наша = r2(fee / 2), надо = r2(amount + наша);
   // числа в строке-отказе — с неразрывными пробелами: «12 503,50» рвалось пополам между строками
   const nb = v => fmtUsdt(v).replace(/ /g, '&nbsp;');
-  if(надо > free + rp + 0.005) return out + `<p class="ap-pad ap-note ap-bad" role="status">Столько крипты нет — ${
-    наша ? `с комиссией нужно ${nb(надо)}, есть` : 'можно вывести до'} ${nb(r2(free + rp))}&nbsp;AED</p>`;
-  const f = Math.min(amount, free), r = r2(amount - f);
-  out += row('Наличные', aed(amount), `из свободной ${walAed(f)}${r > 0 ? ` · с крипта-счёта РП ${walAed(r)}` : ''} AED`);
+  if(надо > have + 0.005) return out + `<p class="ap-pad ap-note ap-bad" role="status">Столько крипты нет — ${
+    наша ? `с комиссией нужно ${nb(надо)}, есть` : 'можно вывести до'} ${nb(have)}&nbsp;AED</p>`;
+  out += row('Останется', aed(r2(have - надо)));
   if(наша) out += row('Комиссия', `${fmtUsdt(fee)} <small class="ap-unit">AED</small>`, `${fmtUsdt(+feeUsdt)} USDT`)
                + row('Наша половина · РП− криптой', aed(наша), '', 'ap-bad');
   return out;
@@ -27671,11 +27683,9 @@ async function fbEntryAdd(book, day){
     // «Доп. РП+» со страницы «РП+»: форма не сворачивается молча — на её месте итог записи
     // (apRpDoneHtml): что записано, раскладка крипты и «Отменить запись» по id из ответа.
     const done = book === 'in' && FB.rpPage === 'in' && res && res.id
-      ? {id: res.id, day, amount, comment, src: FB.inSrc || '', fee: feeUsdt, cr_free: res.cr_free || 0, cr_rp: res.cr_rp || 0,
-         fee_ours: res.fee_ours || 0, at: Date.now()} : null;
-    if(!done && book === 'in' && FB.inSrc === 'crypto' && res && (res.cr_free || res.cr_rp))
-      _toast(`Выведено: из свободной ${walAed(res.cr_free || 0)}${res.cr_rp ? ' · с крипта-счёта РП ' + walAed(res.cr_rp) : ''} AED${
-        res.fee_ours ? ` · комиссия, наша половина ${fmtUsdt(res.fee_ours)}` : ''}`);
+      ? {id: res.id, day, amount, comment, src: FB.inSrc || '', fee: feeUsdt, fee_ours: res.fee_ours || 0, at: Date.now()} : null;
+    if(!done && book === 'in' && FB.inSrc === 'crypto' && res)
+      _toast(`Выведено из крипты РП ${walAed(amount)} AED${res.fee_ours ? ` · комиссия, наша половина ${fmtUsdt(res.fee_ours)}` : ''}`);
     // Расход со страницы статьи: то же — итог на месте формы (fdOpen ниже, когда книга уже новая).
     // Набранное запоминаем до того, как поля очистятся: «Отменить расход» вернёт форму с ним.
     const lnDone = book === 'rp' && res && res.id && FB.lpage && FB.lpage === FB.line && lnCur && document.getElementById('fbAmt-rp')
@@ -27794,7 +27804,7 @@ async function fbEntryDel(id, btn){
 // чтобы было недоступно нажать, надо вернуться назад и подтвердить так как
 // приложение предлагает» — кнопкой «Подтвердить» на этапе «Распределение»
 // страницы сбора). Предложение (половина /
-// норма / вся свободная крипта) и замороженные суммы подтверждённого дня — из
+// норма за вычетом закрытого криптой) и замороженные суммы подтверждённого дня — из
 // книги (finance_routes.build; стопки сейфа после дня сервер отдаёт по-прежнему,
 // страница их больше не читает);
 // круг рисуется по долям Барракуда / РП наличными / ЧП, крипта в круг не входит.
@@ -27944,13 +27954,13 @@ function cdyTyped(el){
 // Набранное, но ещё не записанное. Пока текст поля расходится с записанным
 // (data-was), день считается по полям — теми же правилами, что на сервере
 // (finance_routes.build): Барракуде без своей суммы — половина выручки вниз до
-// целого; крипта без своей суммы — предложение книги d.cr_sug: из остатка прошлых
-// дней и крипты этого дня по заказам — до нормы дня, остальное переходит на
-// следующий день (владелец, 11 дек 2026; у подтверждённого дня — ноль); РП
-// наличными без своей суммы — норма минус крипта вверх до целого, но не больше
-// остатка после Барракуды; ЧП — остаток. Ничего не набрано — числа книги как есть (dirty: false). sugA / sugC /
-// sugR — что система поставит в опустевшее поле. Не-число в поле — как «не
-// набрано». Сверено с сервером тестом tools/test_cash_day_preview.py.
+// целого; РП наличными без своей суммы — норма минус то, что закрыла крипта
+// (d.cr_cover), вверх до целого, но не больше остатка после Барракуды; ЧП —
+// остаток. Крипту не правят (владелец, 12 дек 2026: крипта по заказам — сразу
+// за РП, делим только наличные): cr — сколько нормы дня она закрыла, число
+// книги. Ничего не набрано — числа книги как есть (dirty: false). sugA / sugR —
+// что система поставит в опустевшее поле. Не-число в поле — как «не набрано».
+// Сверено с сервером тестом tools/test_cash_day_preview.py.
 function cdyPreview(d){
   const n = v => +v || 0, own = v => v !== null && v !== undefined;
   const live = !d.before && !d.future, base = Math.max(0, n(d.base)), norm = n(d.norm), m = d.manual || {};
@@ -27958,17 +27968,16 @@ function cdyPreview(d){
     const el = document.getElementById(id), t = el ? cdyTyped(el) : null;
     return !t || t.same || Number.isNaN(t.now) ? null : t;
   };
-  const A = read('cdBarra'), C = read('cdCrypto'), R = read('cdRp'), dirty = !!(A || C || R);
+  const A = read('cdBarra'), R = read('cdRp'), dirty = !!(A || R);
   const sugA = live && base > 0 ? Math.floor(base / 2) : 0;
   const aside = A ? (A.now === null ? sugA : A.now) : n(d.aside);
-  const sugC = !d.ok && live && base > 0 ? Math.max(0, n(d.cr_sug)) : 0;
-  const cr = C ? (C.now === null ? sugC : Math.max(0, C.now)) : n(d.collected_cr);
+  const cr = Math.max(0, n(d.cr_cover));
   const sugR = live && base > 0 && norm > 0 ? Math.max(0, Math.min(Math.ceil(Math.max(0, norm - cr) - 1e-9), Math.max(0, base - aside))) : 0;
   const rpOwn = R ? R.now !== null : own(m.collected);
   const collected = R && R.now !== null ? R.now : rpOwn || !dirty ? n(d.collected) : sugR;
   // need — предложение РП наличными целиком, не поджатое остатком после Барракуды (предел её шкалы)
   const need = live && base > 0 && norm > 0 ? Math.min(base, Math.ceil(Math.max(0, norm - cr) - 1e-9)) : 0;
-  return {dirty, aside, collected, cr, sugA, sugC, sugR, base, need, rpOwn, np: dirty ? (d.before ? 0 : base - aside - collected) : n(d.np_plus)};
+  return {dirty, aside, collected, cr, sugA, sugR, base, need, rpOwn, np: dirty ? (d.before ? 0 : base - aside - collected) : n(d.np_plus)};
 }
 // Числа раскладки на месте: подсказки пустых полей, «ЧП за день», суммы строк
 // под кругом и сам круг — по книге, а пока в поле набрано и не записано, по
@@ -27982,7 +27991,6 @@ function cdyAlloc(d){
   // пустое поле показывает то, что система поставит сама: у своей суммы — её
   // предложение (сотрут — встанет оно), у предложения — число книги
   ph('cdBarra', own(m.aside) ? fbFmt(P.sugA) : book(d.aside));
-  ph('cdCrypto', cdyFmt(own(m.collected_cr) ? P.sugC : n(d.collected_cr)));
   ph('cdRp', own(m.collected) ? fbFmt(P.sugR) : P.dirty ? fbFmt(P.collected) : book(d.collected));
   const np = $('cdLegendProfit');
   if(np){ np.textContent = fbFmtN(P.np); np.classList.toggle('cd-negative', P.np < 0); }
@@ -27997,7 +28005,7 @@ function cdyAlloc(d){
   // как приложение предлагает» — кнопкой «Подтвердить» на этапе «Распределение»).
   // Набрали ровно предложение — раскладка та же, кнопка заперта.
   const ok = $('cdConfirm'), diff = (a, b) => Math.abs(n(a) - n(b)) > .005;
-  if(ok) ok.disabled = !(P.dirty && (diff(P.aside, d.aside) || diff(P.collected, d.collected) || diff(P.cr, d.collected_cr)));
+  if(ok) ok.disabled = !(P.dirty && (diff(P.aside, d.aside) || diff(P.collected, d.collected)));
 }
 // Ввод в поле легенды: круг и остаток — сразу, без записи.
 function cdyLive(){
@@ -28050,7 +28058,7 @@ const CDY_STEP = 8, CDY_UNIT = 100, CDY_TAU = .285;     // px ленты на д
 // перевернул (−1); по словам владельца о том же жесте — «цифра уезжает в
 // направлении скролла» — направление для него то, куда идёт палец. Поэтому +1.
 const CDY_DIR = 1;
-const CDY_DIALS = [['cdBarra', 'aside'], ['cdCrypto', 'collected_cr'], ['cdRp', 'collected']];
+const CDY_DIALS = [['cdBarra', 'aside'], ['cdRp', 'collected']];
 function cdyCalm(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
 // Кадр движения: по requestAnimationFrame, а если вкладка кадров не даёт — по
 // таймеру, чтобы лента в любом случае доехала и число записалось.
@@ -28093,8 +28101,7 @@ function cdyDialPos(S, v, isSug){
   return Math.min(S.kMax, v / CDY_UNIT);
 }
 // Пределы шкалы поля на сейчас: от нуля до того, что осталось от выручки после
-// соседнего поля (крипта — до d.cr_max: остаток прошлых дней плюс крипта этого
-// дня по заказам, у подтверждённого дня — вписанное плюс ещё свободное), так что
+// соседнего поля, так что
 // ЧП шкалой в минус не увести. Сосед-предложение считается целиком: «Барракуду» тянут до «выручка −
 // норма РП», а не до всей выручки. Уже вписанное больше предела предел
 // поднимает до себя — уменьшить его шкалой можно, увеличить нет.
@@ -28102,8 +28109,7 @@ function cdyDialRange(d, field){
   const n = v => +v || 0, P = cdyPreview(d), id = (CDY_DIALS.find(x => x[1] === field) || [])[0];
   let max, sug, now;
   if(field === 'aside'){ max = P.base - (P.rpOwn ? P.collected : P.need); sug = P.sugA; now = P.aside; }
-  else if(field === 'collected'){ max = P.base - P.aside; sug = P.sugR; now = P.collected; }
-  else{ max = n(d.cr_max); sug = P.sugC; now = P.cr; }
+  else{ max = P.base - P.aside; sug = P.sugR; now = P.collected; }
   const inp = document.getElementById(id), isSug = !!inp && cdyTyped(inp).now === null;
   if(isSug) sug = now;                              // поле по предложению: предложение — то, что в нём стоит
   return Object.assign(cdyDialGrid(Math.max(max, now), sug), {now, isSug});
@@ -28377,16 +28383,20 @@ function cdyBodyHtml(d, loading){
       <!-- Числа легенды — они же поля (cdyNum). Крипта в РП+ — сначала она,
            наличными только то, чего не хватило до нормы (владелец, 2 окт 2026).
            В сейф не ложится: остаётся на кошельке, но числится за РП, и в круг не
-           входит. Предлагается вся свободная; поправить можно. Строка видна,
-           когда есть что класть или уже вписано руками (cdySync). -->
+           входит. С 12 дек 2026 крипту не делят и не правят (владелец: крипта по
+           заказам — сразу за РП, делим только наличные): строка — число без поля,
+           сколько нормы дня закрыла крипта (d.cr_cover). Видна, когда закрыла
+           хоть что-то (cdySync). -->
       <dl class="cd-legend" id="cdLegend">
         <div><dt><span class="cd-dot cd-dot-barra"></span>Барракуда</dt><dd>${cdyNum('cdBarra', 'aside', d, 'Барракуда')}</dd></div>
-        <div id="cdCryptoFields" hidden><dt><span class="cd-dot cd-dot-crypto"></span>РП криптой</dt><dd>${cdyNum('cdCrypto', 'collected_cr', d, 'РП криптой', true)}</dd></div>
+        <div id="cdCryptoFields" hidden><dt><span class="cd-dot cd-dot-crypto"></span>РП криптой</dt><dd id="cdCryptoValue" class="cd-legend-value">—</dd></div>
         <div><dt><span class="cd-dot cd-dot-rp"></span>РП наличными</dt><dd>${cdyNum('cdRp', 'collected', d, 'РП наличными')}</dd></div>
         <div><dt><span class="cd-dot cd-dot-profit"></span>ЧП за день</dt><dd id="cdLegendProfit" class="cd-legend-value">—</dd></div>
       </dl>
     </div>
     <div id="cdRpCombined" class="cd-inline-note" hidden><span>РП+ всего</span><strong></strong></div>
+    <!-- Крипта сверх нормы дня не пропадает: переходит на следующие дни и закрывает их норму. -->
+    <div id="cdCrCarry" class="cd-inline-note" hidden><span>Крипта на следующие дни</span><strong></strong></div>
     <!-- Фонд отдал Барракуде — в предложение РП+ долг не входит (владелец,
          24 окт 2026: норма в РП+, остальное ЧП); вписали в РП+ больше нормы —
          столько и вернулось, строкой ниже. -->
@@ -28419,11 +28429,9 @@ function cdySync(d){
   const show = (id, on) => { const el = $(id); if(el) el.hidden = !on; return !!el && !!on; };
   const strong = (id, on, t) => { if(show(id, on)) $(id).querySelector('strong').textContent = t; };
   if(!d){ cdyDonut(null); cdyEditors(null); return; }
-  const cr = fbCr(d.day.slice(0, 7));
-  // Строка крипты — с того дня, с которого она идёт в РП+, и когда кошелёк прочитан.
-  const crOn = !!cr.ready && d.day >= (cr.start_day || '9999') && !d.future && (d.base > 0 || d.collected_cr > 0);
   const live = !d.before && !d.future, canOk = live && d.base > 0;
-  const m = d.manual || {}, coll = n(d.collected), crAmt = n(d.collected_cr);
+  // Строка крипты — сколько нормы дня закрыла крипта (заказы этого дня и перенос прошлых); считает сервер.
+  const m = d.manual || {}, coll = n(d.collected), crAmt = Math.max(0, n(d.cr_cover)), crOn = live && crAmt > 0;
   // состояние дня над панелью — одним фактом
   const note = $('cdDayNote'); if(note){ note.hidden = live; note.textContent = d.before ? 'До начала учёта' : d.future ? 'Будущий учётный день' : ''; }
   // 1. под основанием распределения — расходы, ждущие решения (в выручку не
@@ -28438,15 +28446,16 @@ function cdySync(d){
   money('cdAllocationBase', d.base);
   // числа легенды — они же поля (cdyNum): записанное руками стоит значением,
   // предложение — подсказкой пустого поля (её и «ЧП за день» ставит cdyAlloc)
-  [['cdBarra', 'aside'], ['cdCrypto', 'collected_cr'], ['cdRp', 'collected']].forEach(([id, f]) => {
+  [['cdBarra', 'aside'], ['cdRp', 'collected']].forEach(([id, f]) => {
     const el = $(id); if(!el || document.activeElement === el || !cdyTyped(el).same) return;      // под фокусом или набрано и ещё не записано
     const v = own(m[f]) ? m[f] : null;
     el.dataset.was = v === null ? '' : v; el.value = cdyFmt(v);
     el.classList.toggle('cd-negative', v !== null && v < 0);
   });
-  // строка крипты в легенде — когда есть что класть (свободная крипта) или уже вписано руками
-  show('cdCryptoFields', crOn && (crAmt > 0 || (own(m.collected_cr) && !d.ok)));
-  strong('cdRpCombined', crOn && crAmt > 0, `${fbFmt(coll + crAmt)} AED`);
+  // строка крипты в легенде — числом, без поля: крипту не правят
+  if(show('cdCryptoFields', crOn)) text('cdCryptoValue', cdyFmt(crAmt));
+  strong('cdRpCombined', crOn, `${fbFmt(coll + crAmt)} AED`);
+  strong('cdCrCarry', live && n(d.cr_carry) > 0, `${cdyFmt(d.cr_carry)} AED`);
   strong('cdRpReturn', n(d.rp_back_plan) > 0, `${fbFmt(d.rp_back_plan)} AED`);
   // замок сбора (владелец, 27 ноя 2026): районы ещё не сдали за день (книга:
   // cash_ready false, cash_wait — коды) — вместо «Подтвердить» замок с кодами;
@@ -28843,7 +28852,7 @@ function sfyDeltaCls(v, redNeg){
 // руками хоть в одном поле — «с правками»; половина и норма — «программы»;
 // иначе источник неизвестен.
 function sfySource(d){
-  if(d.aside_src === 'manual' || d.collected_src === 'manual' || d.cr_src === 'manual') return 'Распределение с правками';
+  if(d.aside_src === 'manual' || d.collected_src === 'manual') return 'Распределение с правками';
   if(d.aside_src === 'half' && d.collected_src === 'norm') return 'Распределение программы';
   return 'Распределение';
 }
@@ -28871,7 +28880,7 @@ function sfyPendRow(d, wait){
     <button type="button" class="sf-day-main" data-open-day="${d.day}" aria-label="Открыть распределение за ${escS(date)}"><span><strong data-sf="date">${escS(date)}</strong><small data-sf="weekday">${escS(wd)}</small></span><span class="sf-day-value"><small>Выручка · AED</small><strong data-sf="base">${fbFmt(d.base)}</strong></span>${luc('chevron-right')}</button>
     <p class="sf-allocation-caption">${luc('corner-down-right')}<span data-sf="source">${sfySource(d)}</span></p>
     <dl class="sf-split" aria-label="Изменение наличных в сейфе после подтверждения, AED">${cell('Барракуда', d.aside, false)}${cell('РП', d.collected, true)}${cell('ЧП', d.np_plus, true)}</dl>
-    ${d.collected_cr ? `<p class="sf-day-crypto" data-sf="crypto">РП на кошельке · ${sfySigned(d.collected_cr)} AED</p>` : ''}
+    ${d.cr_cover ? `<p class="sf-day-crypto" data-sf="crypto">РП криптой · ${fbFmt(d.cr_cover)} AED</p>` : ''}
     ${bottom}
   </article>`;
 }
@@ -28977,9 +28986,8 @@ async function fbDayOk(day, quiet){
   if(document.getElementById('cdLegend')) cdyDialsFlush();          // лента ещё катится — сначала встанет; набранное уйдёт с подтверждением
   const P = document.getElementById('cdLegend') ? cdyPreview(d) : null;
   const aside = val('aside', P ? P.aside : d.aside || 0), collected = val('collected', P ? P.collected : d.collected || 0);
-  const collected_cr = val('collected_cr', P ? P.cr : d.collected_cr || 0);
   try{
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/day/ok', {method: 'POST', body: {day, aside, collected, collected_cr, as: _meName()}});
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/day/ok', {method: 'POST', body: {day, aside, collected, as: _meName()}});
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
     if(res.book){ fbApply(res.book); fbPaint(); }
     if(ACC_VIEW === 'finday' || ACC_VIEW === 'finb') fbDayReload(); else fbRepaint();
@@ -29172,7 +29180,7 @@ function fbDdcParts(d, month){
   if(n(d.extra_manual)) extra.push(it('Вписан руками', d.extra_manual));
   // Переводы между стопками (3 окт 2026): из одной ушло, в другую пришло —
   // сейф целиком не меняется, но в движениях стопок они есть.
-  const mvs = d.moves || [];
+  const mvs = (d.moves || []).filter(m => m.pay !== 'crypto');      // крипта между карманами РП и ЧП в сейф не ложится (12 дек 2026)
   const mvIn = k => mvs.filter(m => m.to === k).map(m => it(`Перевод из ${FB_MV_T[m.from] || '?'}${!month && m.comment ? ' · ' + m.comment : ''}`, m.amount));
   const mvOut = k => mvs.filter(m => m.from === k).map(m => it(`Перевод в ${FB_MV_T[m.to] || '?'}${!month && m.comment ? ' · ' + m.comment : ''}`, m.amount));
   const ins = [{name: 'РП+', v: rp + n(d.mv_rp_in), items: has([it(month ? 'Из выручки' : 'Из выручки дня', rp, true), ...mvIn('rp')])},
@@ -29200,7 +29208,7 @@ function fbDdcParts(d, month){
     const lbl = [month ? '' : (e.kind_t ? e.who : e.comment), e.dep_use ? `из депозита ${fbFmt(e.dep_use)}` : ''].filter(Boolean).join(' · ');
     return {...it(lbl ? `${grp} · ${lbl}` : grp, n(e.amount) - n(e.dep_use)), grp, lbl};
   });
-  const npOut = (d.payouts || []).map(e => {
+  const npOut = (d.payouts || []).filter(e => e.pay !== 'crypto').map(e => {      // забранное криптой из сейфа не выходило
     const lbl = (month ? (e.who || e.comment) : [e.who, e.comment].filter(Boolean).join(' · ')) || '';
     return {...it(lbl || 'Выплата', e.amount), grp: 'Выплата', lbl};
   });
@@ -29209,7 +29217,7 @@ function fbDdcParts(d, month){
   rpOut.push(it('Барракуде сверх её стопки', d.pay_rp));
   rpOut.push(...mvOut('rp')); npOut.push(...mvOut('np'));
   const outs = [{name: 'РП−', v: n(d.expenses_sum) - n(d.expenses_cr_sum) - n(d.expenses_hands_sum) + n(d.pay_rp) + n(d.mv_rp_out), items: has(rpOut)},
-                {name: 'ЧП−', v: n(d.payouts_sum) + n(d.pay_b_extra) + n(d.mv_np_out), items: has(npOut)}];
+                {name: 'ЧП−', v: n(d.payouts_sum) - n(d.payouts_cr_sum) + n(d.pay_b_extra) + n(d.mv_np_out), items: has(npOut)}];
   if(n(d.pay_b) || n(d.mv_b_out)) outs.push({name: 'Барракуда−', v: n(d.pay_b) + n(d.mv_b_out), items: has([it('Оплата Барракуде', d.pay_b), ...mvOut('b')])});
   const sum = a => a.reduce((t, r) => t + r.v, 0);
   return {ins, outs, inSum: sum(ins), outSum: sum(outs)};
@@ -29294,24 +29302,23 @@ function fbDdcMonthHtml(b, now){
 // Карточка над расходами: раскрывается на месте, размер окна строго задан —
 // все дни месяца листаются внутри него (владелец: «листать внутри карточки»).
 function fbRpInRows(b){
-  const rows = (b.days || []).filter(d => !d.future && ((d.collected || 0) + (d.collected_cr || 0) + (d.extra_rp || 0) + (d.expenses_hands_sum || 0)) > 0).reverse();
+  const rows = (b.days || []).filter(d => !d.future && ((d.collected || 0) + (d.cr_in || 0) + (d.extra_rp || 0) + (d.expenses_hands_sum || 0)) > 0).reverse();
   if(!rows.length) return apEmpty('calendar-days', 'В этом месяце в РП ещё не откладывали');
   return `<section class="ap-card"><h2 class="ap-heading">По дням</h2>${rows.map(d => {
-    // в фонд легло только подтверждённое: неподтверждённая раскладка дня — это
+    // наличными в фонд легло только подтверждённое: неподтверждённая раскладка дня — это
     // ещё предложение, и в «В сейфе» она не входит (как и в calc)
-    // Крипта в РП+ (со 2 окт 2026) — тоже приход в фонд; крипта, переложенная
-    // в наличные с крипта-счёта РП, новым приходом не считается — столбец
-    // сходится с плиткой «Отложено».
-    const col = d.ok ? (d.collected || 0) : 0, cr = d.ok ? (d.collected_cr || 0) : 0,
+    // Крипта дня по заказам (d.cr_in) — приход в фонд сразу, подтверждения дня не ждёт
+    // (владелец, 12 дек 2026); крипта, выведенная в наличные (d.cr_cash), новым приходом
+    // не считается — столбец сходится с плиткой «Отложено».
+    const col = d.ok ? (d.collected || 0) : 0, cr = d.cr_in || 0,
           sum = col + cr + (d.extra_rp || 0) - (d.cr_cash || 0) + (d.expenses_hands_sum || 0);
-    const parts = [];
-    if(!d.ok && (d.collected || d.collected_cr)) parts.push(`ждёт подтверждения: ${fbFmt((d.collected || 0) + (d.collected_cr || 0))}`);
+    const parts = [], ждёт = !d.ok && d.collected;
+    if(ждёт) parts.push(`ждёт подтверждения: ${fbFmt(d.collected || 0)}`);
     if(cr) parts.push(`криптой ${fbFmt(cr)}`);
     if(d.ok && d.rp_back) parts.push(`возврат за Барракуду ${fbFmt(d.rp_back)}`);
     if(d.expenses_hands_sum) parts.push(`зарплата с рук водителя ${fbFmt(d.expenses_hands_sum)}`);
     if(d.extra_rp) parts.push(`приход ${fbFmt(d.extra_rp)}${d.cr_cash ? ` · из них перекладка ${fbFmt(d.cr_cash)}` : ''}`);
-    const ждёт = !d.ok && (d.collected || d.collected_cr);
-    return apRow(escS(fbDayT(d.day)), sum, {sub: parts.join(' · '), cls: sum && !ждёт ? 'ap-good' : 'ap-muted'});
+    return apRow(escS(fbDayT(d.day)), sum, {sub: parts.join(' · '), cls: sum && (!ждёт || cr) ? 'ap-good' : 'ap-muted'});
   }).join('')}</section>`;
 }
 
@@ -30758,6 +30765,7 @@ async function accFinRP(){
   // карточки одной высоты: РП+ | Доп РП+ — у каждой половины своя «История»
   // (владелец: «под левой половиной РП+ — своя История, под правой Доп РП+ —
   // отдельная История»), и РП− со своей «Историей» (прежняя fbHistOpen).
+  const mvVal = (cash, cr) => [cash ? `${fbFmt(cash)} AED` : '', cr ? `криптой ${fbFmt(cr)}` : ''].filter(Boolean).join(' · ');
   const rel = (name, val, go, cls, sub) => `<button type="button" class="ap-row" onclick="${go}"><span class="ap-row-main"><span class="ap-name">${name}</span>${
     sub ? `<span class="ap-sub">${sub}</span>` : ''}</span><span class="ap-value${cls ? ' ' + cls : ''}">${val}</span>${luc('chevron-right')}</button>`;
   const related = [
@@ -30767,8 +30775,9 @@ async function accFinRP(){
     // Депозиты (владелец, 4 окт 2026): внесены из РП, лежат у ренткара и вернутся через Доп. РП+
     (s.dep || s.open_dep || s.dep_paid || s.dep_back || s.dep_lost) ? rel('Депозиты', s.dep > 0 ? `Не вернулись ${fbFmt(s.dep)}` : `Вернулись ${fbFmt(s.dep_back || 0)}`,
                                                   'fbDepPage(accFinRP)', '') : '',
-    s.mv_rp_out ? rel('Переводы с РП', `${fbFmt(s.mv_rp_out)} AED`, 'fbMovePage(accFinRP)', '', 'за месяц') : '',
-    s.mv_rp_in ? rel('Переводы на РП', `${fbFmt(s.mv_rp_in)} AED`, 'fbMovePage(accFinRP)', '', 'за месяц') : ''].filter(Boolean);
+    // переводы месяца: наличные между стопками и, отдельным числом, крипта между карманами РП и ЧП (12 дек 2026)
+    (s.mv_rp_out || s.cr_to_np) ? rel('Переводы с РП', mvVal(s.mv_rp_out, s.cr_to_np), 'fbMovePage(accFinRP)', '', 'за месяц') : '',
+    (s.mv_rp_in || s.cr_to_rp) ? rel('Переводы на РП', mvVal(s.mv_rp_in, s.cr_to_rp), 'fbMovePage(accFinRP)', '', 'за месяц') : ''].filter(Boolean);
   const hist = (go, label) => `<button type="button" class="ap-button ap-rp-history" onclick="${go}" aria-label="${label}">${luc('history')}<span>История</span>${luc('chevron-right')}</button>`;
   apMount(`<section class="ap-card">
       ${apMonth(b.month)}
@@ -30888,6 +30897,7 @@ function rpoFit(){
   if(document.documentElement.classList.contains('kb')) return;
   const h = window.innerHeight, w = window.innerWidth;
   app.classList.toggle('rp-h740', h <= 740); app.classList.toggle('rp-h700', h <= 700); app.classList.toggle('rp-h620', h <= 620);
+  app.classList.toggle('rp-h842', h <= 842); app.classList.toggle('rp-h663', h <= 663);      // «Перевод» с переключателем «Наличными | Криптой»
   app.classList.toggle('rp-w390', w <= 390); app.classList.toggle('rp-w355', w <= 355);
 }
 window.addEventListener('resize', rpoFit);
@@ -31403,9 +31413,10 @@ function fbEntryInfo(id){
 function fbEntryAsk(x){
   if(!x) return {t: 'Отменить запись?', sub: 'Запись уйдёт из книги.', ok: 'Отменить запись', done: 'Запись отменена'};
   const e = x.e, head = n => `${n} · ${fbFmt(e.amount)} AED от ${fbDayT(x.day)}`;
-  if(x.book === 'mv') return {t: 'Отменить перевод?', sub: `${head(`${FB_MV_T[e.from] || '?'} → ${FB_MV_T[e.to] || '?'}`)}. Деньги вернутся в ${FB_MV_TO[e.from] || 'прежний счёт'}.`,
+  const cr = e.pay === 'crypto';      // крипта между карманами РП и ЧП, забранное из ЧП криптой (12 дек 2026)
+  if(x.book === 'mv') return {t: 'Отменить перевод?', sub: `${head(`${FB_MV_T[e.from] || '?'} → ${FB_MV_T[e.to] || '?'}${cr ? ' · криптой' : ''}`)}. ${cr ? 'Крипта вернётся' : 'Деньги вернутся'} в ${FB_MV_TO[e.from] || 'прежний счёт'}.`,
                               ok: 'Отменить перевод', done: 'Перевод отменён'};
-  if(x.book === 'np') return {t: 'Отменить запись?', sub: `${head('Забрали' + (e.who ? ' · ' + e.who : ''))}. Деньги вернутся в ЧП.`,
+  if(x.book === 'np') return {t: 'Отменить запись?', sub: `${head('Забрали' + (cr ? ' криптой' : '') + (e.who ? ' · ' + e.who : ''))}. ${cr ? 'Крипта вернётся' : 'Деньги вернутся'} в ЧП.`,
                               ok: 'Отменить запись', done: 'Запись отменена'};
   if(x.book === 'in') return {t: 'Отменить запись?', sub: `${head(e.src === 'crypto' ? 'Из крипты' : e.src === 'deposit' ? 'Возврат депозита' : (e.comment || 'Приход в фонд'))} уйдёт из РП+.`,
                               ok: 'Отменить запись', done: 'Запись отменена'};
@@ -31440,7 +31451,7 @@ function fbMovePage(back){
   const b = fbBook(FB.month); if(!b) return;
   FB.movePage = true; FB.mvHist = false; FB.loanPage = false; FB.depPage = false; FB.rpPage = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null; FB.who = null; FB.rpOut = false;
   FD.x = null; FB.mvBusy = false;
-  FB.mv = FB.mv || {from: 'rp', to: 'np', amt: '', cmt: ''};
+  FB.mv = FB.mv || {from: 'rp', to: 'np', amt: '', cmt: '', cr: false};
   FB.mv.seen = false;
   if(typeof back === 'function') FB.mvBack = back;   // стрелка с «Истории переводов» вернёт сюда с тем же «назад»
   fbActSet('');
@@ -31487,18 +31498,31 @@ function fbMoveSwap(){
   fbMovePaint(true);
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
-// Окно выбора счёта (пакет): три счёта с остатком, выбранный — с галочкой
+// «Наличными | Криптой» (владелец, 12 дек 2026: «надо добавить возможность забирать крипту из рп в чп
+// тоже / то есть сделать такой вид перевода»): крипта ходит между карманами РП и ЧП на кошельке, в обе
+// стороны; у Барракуды крипты нет — стоял её счёт, встаёт РП → ЧП. Остатки и счета на странице — того,
+// чем переводим: наличные стопки сейфа или крипта карманов.
+function fbMoveCr(on){
+  if(!FB.mv || !!FB.mv.cr === !!on) return;
+  fbMoveKeep();
+  FB.mv.cr = !!on;
+  if(on && (FB.mv.from === 'b' || FB.mv.to === 'b')){ FB.mv.from = 'rp'; FB.mv.to = 'np'; }
+  fbMovePaint(true);
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+// Окно выбора счёта (пакет): три счёта с остатком, выбранный — с галочкой; у перевода криптой — два
+// кармана, РП и ЧП, с остатком крипты
 function fbMoveAsk(side){
   const b = fbBook(FB.month); if(!b || !FB.mv) return;
   fbMoveKeep();
-  const s = b.safe || {}, bal = {b: s.b, rp: s.rp, np: s.np};
+  const s = b.safe || {}, cr = !!FB.mv.cr, bal = cr ? {rp: s.rp_cr, np: s.np_cr} : {b: s.b, rp: s.rp, np: s.np};
   closePinPop();
   const bk = document.createElement('div'); bk.className = 'pin-back ask'; bk.addEventListener('click', closePinPop);
   const box = document.createElement('div'); box.className = 'pin-pop crw-ask rp-pick';
   box.innerHTML = `<div class="rp-pick-head"><h2>${side === 'from' ? 'Откуда' : 'Куда'}</h2><button type="button" class="rp-pick-x" onclick="closePinPop()" aria-label="Закрыть">${luc('x')}</button></div>
-    <div class="rp-account-list" aria-label="Счета">${['b', 'rp', 'np'].map(k => `<button type="button" class="rp-account-option" aria-pressed="${FB.mv[side] === k}" onclick="fbMovePick('${side}','${k}')">
+    <div class="rp-account-list" aria-label="Счета">${(cr ? ['rp', 'np'] : ['b', 'rp', 'np']).map(k => `<button type="button" class="rp-account-option" aria-pressed="${FB.mv[side] === k}" onclick="fbMovePick('${side}','${k}')">
         <span class="rp-account-option-icon">${luc(FB_MV_I[k])}</span>
-        <span class="rp-account-option-copy"><span class="rp-account-option-name">${FB_MV_T[k]}${k === 'rp' ? '<small>наличные</small>' : ''}</span>
+        <span class="rp-account-option-copy"><span class="rp-account-option-name">${FB_MV_T[k]}${cr ? '<small>крипта</small>' : k === 'rp' ? '<small>наличные</small>' : ''}</span>
           <span class="rp-account-option-balance${bal[k] < 0 ? ' rp-negative' : ''}">${fbFmtN(bal[k])}<small>AED</small></span></span>
         <span class="rp-account-option-check" aria-hidden="true">${luc('check')}</span></button>`).join('')}</div>`;
   document.body.append(bk, box);
@@ -31511,13 +31535,16 @@ function fbMoveRows(b){
   return rows;
 }
 function fbMoveHtml(b){
-  const s = b.safe || {}, mv = FB.mv;
-  const acc = side => { const k = mv[side], v = s[k];
+  const s = b.safe || {}, mv = FB.mv, cr = !!mv.cr, key = k => cr ? k + '_cr' : k;
+  const acc = side => { const k = mv[side], v = s[key(k)];
     return `<button type="button" class="rp-account" onclick="fbMoveAsk('${side}')"><span class="rp-account-icon">${luc(FB_MV_I[k])}</span>
       <span class="rp-account-copy"><small>${side === 'from' ? 'Откуда' : 'Куда'}</small><b>${FB_MV_T[k]}</b><span${v < 0 ? ' class="dn"' : ''}>${fbFmtN(v)} AED</span></span>${luc('chevron-down')}</button>`; };
+  const seg = (on, t) => `<button type="button" role="tab" aria-selected="${cr === on ? 'true' : 'false'}" onclick="fbMoveCr(${on})">${t}</button>`;
   return rpoMonth(b.month)
-    + `<div class="rp-account-balances" role="group" aria-label="Остатки счетов в AED">${rpoStat('Барракуда', 'safe.b', s.b)}${rpoStat('РП', 'safe.rp', s.rp, {mode: 'neg', unit: 'AED · наличные'})}${rpoStat('ЧП', 'safe.np', s.np, {mode: 'neg'})}</div>
-    <form class="rp-transfer-form" data-month="${b.month}" novalidate onsubmit="return false">
+    + `<div class="rp-seg rp-transfer-kind" role="tablist" aria-label="Чем переводим">${seg(false, 'Наличными')}${seg(true, 'Криптой')}</div>`
+    + (cr ? `<div class="rp-account-balances rp-two" role="group" aria-label="Крипта на кошельке по счетам, AED">${rpoStat('РП', 'safe.rp_cr', s.rp_cr, {mode: 'neg', unit: 'AED · крипта'})}${rpoStat('ЧП', 'safe.np_cr', s.np_cr, {mode: 'neg', unit: 'AED · крипта'})}</div>`
+          : `<div class="rp-account-balances" role="group" aria-label="Остатки счетов в AED">${rpoStat('Барракуда', 'safe.b', s.b)}${rpoStat('РП', 'safe.rp', s.rp, {mode: 'neg', unit: 'AED · наличные'})}${rpoStat('ЧП', 'safe.np', s.np, {mode: 'neg'})}</div>`)
+    + `<form class="rp-transfer-form" data-month="${b.month}" novalidate onsubmit="return false">
       <div class="rp-panel rp-account-pair">${acc('from')}${acc('to')}<button type="button" class="rp-swap" onclick="fbMoveSwap()" aria-label="Поменять счета местами">${luc('arrow-down-up')}</button></div>
       <section class="rp-panel rp-transfer-details" aria-label="Детали перевода">
         <label class="rp-transfer-amount"><span>Сумма перевода</span><span class="rp-transfer-number"><input inputmode="decimal" enterkeyhint="next" data-kb-own autocomplete="off" placeholder="0" id="fbAmt-mv" value="${escS(mv.amt || '')}" aria-label="Сумма перевода"
@@ -31531,7 +31558,7 @@ function fbMoveHtml(b){
 function fbMoveDock(b){
   const mv = FB.mv, n = fbMoveRows(b).length;
   return `<button type="button" class="rp-recent-transfers" onclick="fbMvHistPage()" aria-label="Последние переводы"><span class="rp-recent-symbol" aria-hidden="true">${luc('history')}</span><span class="rp-recent-copy">Последние переводы</span><span class="rp-recent-end">${n ? `<small>${n}</small>` : ''}<span class="rp-recent-chevron" aria-hidden="true">${luc('chevron-right')}</span></span></button>
-    <button type="button" class="rp-action rp-full" id="fbMvGo" onpointerdown="event.preventDefault()" onclick="fbMoveGo()" aria-label="Перевести ${FB_MV_T[mv.from]} в ${FB_MV_T[mv.to]}"><span>Перевести<span class="rp-transfer-direction"> ${FB_MV_T[mv.from]} → ${FB_MV_T[mv.to]}</span></span></button>`;
+    <button type="button" class="rp-action rp-full" id="fbMvGo" onpointerdown="event.preventDefault()" onclick="fbMoveGo()" aria-label="Перевести ${mv.cr ? 'криптой ' : ''}${FB_MV_T[mv.from]} в ${FB_MV_T[mv.to]}"><span>Перевести${mv.cr ? ' криптой' : ''}<span class="rp-transfer-direction"> ${FB_MV_T[mv.from]} → ${FB_MV_T[mv.to]}</span></span></button>`;
 }
 function fbMoveStepOf(){
   const c = document.getElementById('fbCmt-mv');
@@ -31542,7 +31569,7 @@ function fbMoveStep(){
   btn.disabled = !!FB.mvBusy || !(fbAmt('fbAmt-mv') > 0);
   if(FB.mvBusy) btn.textContent = 'Перевожу…';
   else if(fbMoveStepOf() === 'next') btn.textContent = 'Далее';
-  else btn.innerHTML = `<span>Перевести<span class="rp-transfer-direction"> ${FB_MV_T[mv.from]} → ${FB_MV_T[mv.to]}</span></span>`;
+  else btn.innerHTML = `<span>Перевести${mv.cr ? ' криптой' : ''}<span class="rp-transfer-direction"> ${FB_MV_T[mv.from]} → ${FB_MV_T[mv.to]}</span></span>`;
 }
 function fbMoveNext(){
   const c = document.getElementById('fbCmt-mv'); if(!c || !FB.mv) return;
@@ -31567,8 +31594,9 @@ function fbMoveDoneRows(b, x){
   const s = b.safe || {};
   return [x.comment ? ['Комментарий', escS(x.comment)] : null,
           ['День', escS(fbDayT(x.day)) + (e && e.at ? ', ' + fbAtT(e.at) : '')],
-          [`На счёте ${FB_MV_T[x.from]}`, fdAed(s[x.from], 'safe.' + x.from)],
-          [`На счёте ${FB_MV_T[x.to]}`, fdAed(s[x.to], 'safe.' + x.to)]];
+          // перевод криптой — что стало в карманах на кошельке: наличные стопки он не трогает
+          [`На счёте ${FB_MV_T[x.from]}${x.cr ? ' криптой' : ''}`, fdAed(s[x.from + (x.cr ? '_cr' : '')], 'safe.' + x.from + (x.cr ? '_cr' : ''))],
+          [`На счёте ${FB_MV_T[x.to]}${x.cr ? ' криптой' : ''}`, fdAed(s[x.to + (x.cr ? '_cr' : '')], 'safe.' + x.to + (x.cr ? '_cr' : ''))]];
 }
 // ── «История переводов»: своя страница (пакет) ────────────────────────────
 // Месяц со стрелками; книги ещё нет — «Загрузка переводов…», не пришла —
@@ -31593,21 +31621,22 @@ function fbMvHistHtml(b){
   const rows = fbMoveRows(b);
   if(!rows.length) return rpoMonth(b.month) + `<section class="rp-transfer-empty" role="status"><img src="/owner/transfer-history-empty-v1.webp" width="176" height="176" alt=""><p>Переводов пока нет</p><small>За выбранный месяц</small></section>`;
   return rpoMonth(b.month) + `<section class="rp-panel"><div class="rp-section-head"><h3>Переводы за месяц</h3><span>${rows.length}</span></div>${rows.map(e => `<div class="rp-history-row">
-      <div class="rp-history-copy"><div class="rp-history-name">${FB_MV_T[e.from] || '?'} → ${FB_MV_T[e.to] || '?'}</div>
+      <div class="rp-history-copy"><div class="rp-history-name">${FB_MV_T[e.from] || '?'} → ${FB_MV_T[e.to] || '?'}${e.pay === 'crypto' ? ' · криптой' : ''}</div>
         <div class="rp-history-meta">${[escS(fbDayT(e.day)) + (e.at ? ', ' + fbAtT(e.at) : ''), e.comment ? escS(e.comment) : '', e.by ? 'записал ' + escS(e.by) : ''].filter(Boolean).join(' · ')}</div></div>
       <div><div class="rp-history-amount">${fbFmt(e.amount)}<small class="rp-unit"> AED</small></div>
         <div class="rp-history-actions"><button type="button" data-id="${escS(e.id)}" onclick="fbEntryDel(this.dataset.id, this)" aria-label="Отменить перевод"${FB.delBusy === e.id ? ' disabled' : ''}>Отменить</button></div></div></div>`).join('')}</section>`;
 }
 async function fbMoveAdd(day){
-  const amount = fbAmt('fbAmt-mv'), comment = fbTxt('fbCmt-mv'), {from, to} = FB.mv;
+  const amount = fbAmt('fbAmt-mv'), comment = fbTxt('fbCmt-mv'), {from, to} = FB.mv, cr = !!FB.mv.cr;
   if(!(amount > 0)){ _toast('Нужна сумма'); const a = document.getElementById('fbAmt-mv'); if(a) a.focus(); return; }
   if(from === to){ _toast('Откуда и куда — разные счета'); return; }
-  if(!await fbAskDay(day, 'Перевод между счетами')) return;
+  if(!await fbAskDay(day, cr ? 'Перевод крипты между счетами' : 'Перевод между счетами')) return;
   let force = false;
   for(let turn = 0; turn < 2; turn++){
     try{
+      // перевод криптой (pay: 'crypto') — из кармана в карман на кошельке; сервер в минус его не пустит и с force
       const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
-        {method: 'POST', body: {day, book: 'mv', amount, comment, from, to, force, as: _meName()}});
+        {method: 'POST', body: {day, book: 'mv', amount, comment, from, to, force, as: _meName(), ...(cr ? {pay: 'crypto'} : {})}});
       const typed = String((document.getElementById('fbAmt-mv') || {}).value || '');   // как набрано — вернётся в поле после отмены
       FB.mv.amt = ''; FB.mv.cmt = ''; FB.mv.seen = false;
       ['fbAmt-mv', 'fbCmt-mv'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
@@ -31615,14 +31644,14 @@ async function fbMoveAdd(day){
       if(res.book){ fbApply(res.book); fbPaint(); }
       // На месте формы — итог перевода с отменой; ушли со страницы, пока шёл запрос, — только строка снизу
       if(res.id && FB.movePage && document.querySelector('#fbPayBody .rp-transfer-form')){
-        fdOpen({page: 'mv', shell: 'rp', id: res.id, title: 'Переведено', sum: amount, sub: `${FB_MV_T[from]} → ${FB_MV_T[to]}`,
-                rows: bk => fbMoveDoneRows(bk, {id: res.id, day, comment, from, to}),
+        fdOpen({page: 'mv', shell: 'rp', id: res.id, title: 'Переведено', sum: amount, sub: `${FB_MV_T[from]} → ${FB_MV_T[to]}${cr ? ' · криптой' : ''}`,
+                rows: bk => fbMoveDoneRows(bk, {id: res.id, day, comment, from, to, cr}),
                 undoT: 'Отменить перевод', undoneT: 'Перевод отменён',
                 ok: () => (FB.mvBack || accFinRP)(),
-                back: () => { FB.mv = {from, to, amt: typed, cmt: comment, seen: true}; ACC_BACK = FB.mvBack || accFinRP; fbMovePaint(true); }});
+                back: () => { FB.mv = {from, to, amt: typed, cmt: comment, seen: true, cr}; ACC_BACK = FB.mvBack || accFinRP; fbMovePaint(true); }});
       }else{
         fbMovePaint(true);
-        _toast(`${FB_MV_T[from]} → ${FB_MV_T[to]} · ${fbFmt(amount)} AED`);
+        _toast(`${FB_MV_T[from]} → ${FB_MV_T[to]}${cr ? ' · криптой' : ''} · ${fbFmt(amount)} AED`);
       }
       return;
     }catch(e){
@@ -31633,7 +31662,7 @@ async function fbMoveAdd(day){
                             'Перевести всё равно', 'Отмена', 'bad')) return;
         force = true; continue;
       }
-      _toast(p.error === 'bad_move' ? 'Откуда и куда — разные счета' : fbCrErr(e) || 'Не удалось перевести');
+      _toast(p.error === 'bad_move' ? (cr ? 'Крипта переводится между РП и ЧП' : 'Откуда и куда — разные счета') : fbCrErr(e) || 'Не удалось перевести');
       return;
     }
   }
@@ -31770,8 +31799,7 @@ function apRpDoneHtml(b){
     </div>
     ${x.comment ? row('Откуда', escS(x.comment)) : ''}
     ${row('День', escS(fbDayT(x.day)) + (e && e.at ? ', ' + fbAtT(e.at) : ''))}
-    ${x.src === 'crypto' && x.cr_free ? row('Из свободной крипты', aed(x.cr_free)) : ''}
-    ${x.src === 'crypto' && x.cr_rp ? row('С крипта-счёта РП', aed(x.cr_rp)) : ''}
+    ${x.src === 'crypto' ? row('На счёте РП криптой', `<span data-f="safe.rp_cr">${fbFmtN((b.safe || {}).rp_cr || 0)}</span> <small>AED</small>`) : ''}
     ${x.fee_ours ? row('Комиссия, наша половина', aed(x.fee_ours)) : ''}
     ${row('Доп. РП+ за месяц', `<span data-f="rp.extra">${fbFmt(r.extra || 0)}</span> <small>AED</small>`)}
   </section>`;
@@ -31830,7 +31858,8 @@ function apRpExtraForm(day){
 }
 function fbRpInHtml(b){
   const s = b.safe || {};
-  const n = (b.days || []).filter(d => !d.future && ((d.ok ? (d.collected || 0) + (d.collected_cr || 0) : 0) + (d.extra_rp || 0)) > 0).length;
+  // день, где была одна перекладка крипты в наличные (d.cr_cash), — не день прихода: «Отложено» от неё не растёт
+  const n = (b.days || []).filter(d => !d.future && ((d.ok ? (d.collected || 0) : 0) + (d.cr_in || 0) + (d.extra_rp || 0) - (d.cr_cash || 0)) > 0.005).length;
   if(FB.rpPage === 'hist') return `${apMonth(b.month)}${fbRpInRows(b)}`;
   if(FB.rpPage === 'extra-hist') return `${apMonth(b.month)}${fbRpExtraRows(b)}`;
   if(FB.rpDone) return apRpDoneHtml(b);
@@ -37599,6 +37628,7 @@ function fbNpHtml(b){
   return `${apMonth(b.month)}
   <section class="ap-card ap-hero-card"><p class="ap-subtitle">Доступно сейчас</p>
     <p class="ap-hero${s.np < 0 ? ' ap-bad' : ''}" id="fbNpHero"><span data-f="safe.np">${fbFmt(s.np)}</span> <small class="ap-unit">AED</small></p>
+    <div class="ap-row ap-np-crypto" id="fbNpCr"${s.np_cr ? '' : ' hidden'}><span class="ap-row-main"><span class="ap-name">Крипта</span><span class="ap-sub">на кошельке</span></span><span class="ap-value"><span data-f="safe.np_cr">${fbFmtN(s.np_cr || 0)}</span> <small class="ap-unit">AED</small></span></div>
     <div class="ap-buttons">
       <button type="button" class="ap-button ap-primary" onclick="fbNpAct('mv')">${luc('arrow-up-right')}Перевести</button>
       <button type="button" class="ap-button" onclick="fbNpAct('take')">${luc('download')}Забрать</button>
@@ -37610,10 +37640,11 @@ function fbNpHtml(b){
 function fbNpRows(b){
   const rows = [];
   (b.days || []).forEach(d => {
-    (d.payouts || []).forEach(e => rows.push({...e, day: d.day, t: `Забрали${e.who ? ' · ' + escS(e.who) : ''}`, v: -(+e.amount || 0)}));
+    (d.payouts || []).forEach(e => rows.push({...e, day: d.day, t: `Забрали${e.pay === 'crypto' ? ' криптой' : ''}${e.who ? ' · ' + escS(e.who) : ''}`, v: -(+e.amount || 0)}));
     (d.moves || []).forEach(e => {
-      if(e.from === 'np') rows.push({...e, day: d.day, t: `Перевод в ${FB_MV_T[e.to] || '?'}`, v: -(+e.amount || 0)});
-      else if(e.to === 'np') rows.push({...e, day: d.day, t: `Перевод из ${FB_MV_T[e.from] || '?'}`, v: +e.amount || 0});
+      const cr = e.pay === 'crypto' ? ' · криптой' : '';
+      if(e.from === 'np') rows.push({...e, day: d.day, t: `Перевод в ${FB_MV_T[e.to] || '?'}${cr}`, v: -(+e.amount || 0)});
+      else if(e.to === 'np') rows.push({...e, day: d.day, t: `Перевод из ${FB_MV_T[e.from] || '?'}${cr}`, v: +e.amount || 0});
     });
   });
   rows.sort((x, y) => (y.day + String(y.at)).localeCompare(x.day + String(x.at)));
@@ -37643,9 +37674,9 @@ function fbNpAct(kind, keep){
   const b = fbBook(FB.month); if(!b) return;
   keep = keep || {};
   FD.x = null;
-  FB.npAct = {kind, to: keep.to || 'rp', seen: keep.seen || {}, busy: false};
+  FB.npAct = {kind, to: keep.to || 'rp', pay: kind === 'take' && keep.pay === 'crypto' ? 'crypto' : 'cash', seen: keep.seen || {}, busy: false};
   _setText('accTitle', kind === 'mv' ? 'Перевести из ЧП' : 'Забрать из ЧП');
-  _setText('accSub', `ЧП · ${fbFmt((b.safe || {}).np)} AED`);
+  fbNpActSub();
   // кнопка подвала ставится один раз, дальше fbNpActFoot меняет на ней слова и запор;
   // pointerdown не забирает фокус у поля — клавиатура между шагами не прячется
   apMount(fbNpActHtml(b, keep), `<button type="button" class="ap-button ap-primary" id="fbNpGo" onpointerdown="event.preventDefault()" onclick="fbNpActGo()" disabled>${kind === 'mv' ? 'Перевести' : 'Забрать'}</button>`);
@@ -37665,8 +37696,12 @@ function fbNpActHtml(b, k){
       <div class="ap-buttons">${['rp', 'b'].map(x => `<label class="ap-radio-row"><input type="radio" name="fbNpTo" value="${x}"${a.to === x ? ' checked' : ''} onchange="fbNpActTo('${x}')">${FB_MV_T[x]}</label>`).join('')}</div>
       ${cmt('Комментарий')}
     </section></div>`;
+  // «Чем» — когда в ЧП есть крипта (пришла переводом из РП, 12 дек 2026): забрать можно и её, прямо с кошелька
+  const crOn = +(b.safe || {}).np_cr > 0 || a.pay === 'crypto';
   return `<div class="ap-form">${amt('Сумма', 'Сумма, AED')}
     <section class="ap-card ap-pad ap-form">
+      ${crOn ? `<span class="ap-subtitle">Чем</span>
+      <div class="ap-buttons">${[['cash', 'Наличными'], ['crypto', 'Криптой']].map(([k, t]) => `<label class="ap-radio-row"><input type="radio" name="fbNpPay" value="${k}"${a.pay === k ? ' checked' : ''} onchange="fbNpActPay('${k}')">${t}</label>`).join('')}</div>` : ''}
       <label class="ap-field"><span>Кому</span><input id="fbNpWho" placeholder="Имя" autocomplete="off" maxlength="60" enterkeyhint="next" value="${escS(k.who || '')}"
         onfocus="fbNpSeen('who')" oninput="fbNpActFoot()" onkeydown="if(event.key==='Enter'){event.preventDefault();fbNpNext()}"></label>
       ${cmt('За что')}
@@ -37678,6 +37713,18 @@ function fbNpActTo(k){
   document.querySelectorAll('#apScroll input[name="fbNpTo"]').forEach(el => { el.checked = el.value === k; });
   fbNpActFoot();
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+function fbNpActPay(k){
+  const a = FB.npAct; if(!a) return;
+  a.pay = k === 'crypto' ? 'crypto' : 'cash';
+  document.querySelectorAll('#apScroll input[name="fbNpPay"]').forEach(el => { el.checked = el.value === a.pay; });
+  fbNpActSub(); fbNpActFoot();
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+// Под заголовком — счёт, с которого берём: наличные ЧП в сейфе или крипта ЧП на кошельке
+function fbNpActSub(){
+  const a = FB.npAct, s = (fbBook(FB.month) || {}).safe || {};
+  _setText('accSub', a && a.pay === 'crypto' ? `ЧП криптой · ${fbFmt(s.np_cr)} AED` : `ЧП · ${fbFmt(s.np)} AED`);
 }
 function fbNpSeen(f){ const a = FB.npAct; if(!a) return; (a.seen = a.seen || {})[f] = true; fbNpActFoot(); }
 // Куда ведёт «Далее»: первое пустое поле, в котором ещё не были; пусто — шагов нет, кнопка делает дело
@@ -37706,7 +37753,7 @@ function fbNpActFoot(){
   btn.disabled = !!a.busy || !ok;
   btn.textContent = a.busy ? (a.kind === 'mv' ? 'Перевожу…' : 'Забираю…')
     : fbNpStepOf() ? 'Далее'
-    : a.kind === 'mv' ? `Перевести${ok ? ' ' + fbFmt(v) + ' AED' : ''} в ${FB_MV_T[a.to]}` : `Забрать${ok ? ' ' + fbFmt(v) + ' AED' : ''}`;
+    : a.kind === 'mv' ? `Перевести${ok ? ' ' + fbFmt(v) + ' AED' : ''} в ${FB_MV_T[a.to]}` : `Забрать${a.pay === 'crypto' ? ' криптой' : ''}${ok ? ' ' + fbFmt(v) + ' AED' : ''}`;
 }
 async function fbNpActGo(){
   const a = FB.npAct, b = fbBook(FB.month); if(!a || !b || a.busy) return;
@@ -37714,7 +37761,7 @@ async function fbNpActGo(){
   const amount = fbAmt('fbNpAmt');
   if(!(amount > 0)){ _toast('Нужна сумма'); const n = document.getElementById('fbNpAmt'); if(n) n.focus(); return; }
   if(fbNpStepOf()){ fbNpNext(); return; }
-  const take = a.kind === 'take', to = a.to;
+  const take = a.kind === 'take', to = a.to, cr = take && a.pay === 'crypto';
   const comment = fbTxt('fbNpCmt'), who = take ? fbTxt('fbNpWho') : '';
   if(take && !who && !comment){ _toast('Кому или за что'); const w = document.getElementById('fbNpWho'); if(w) w.focus(); return; }
   const typed = String((document.getElementById('fbNpAmt') || {}).value || '');   // как набрано — вернётся в поле после отмены
@@ -37725,7 +37772,7 @@ async function fbNpActGo(){
     if(take){
       try{
         const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
-          {method: 'POST', body: {day, book: 'np', amount, comment, who, line: '', as: _meName()}});
+          {method: 'POST', body: {day, book: 'np', amount, comment, who, line: '', as: _meName(), ...(cr ? {pay: 'crypto'} : {})}});
         if(res.book) fbApply(res.book);
         id = res.id || '';
       }catch(e){ _toast(fbCrErr(e) || 'Не удалось забрать'); return; }
@@ -37736,16 +37783,16 @@ async function fbNpActGo(){
     }
   }finally{ a.busy = false; if(FB.npAct === a) fbNpActFoot(); }
   try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-  const said = take ? `Забрали ${fbFmt(amount)} AED` : `ЧП → ${FB_MV_T[to]} · ${fbFmt(amount)} AED`;
+  const said = take ? `Забрали${cr ? ' криптой' : ''} ${fbFmt(amount)} AED` : `ЧП → ${FB_MV_T[to]} · ${fbFmt(amount)} AED`;
   // ушли со страницы, пока шёл запрос, — только строка снизу; сервер без id записи — как раньше, на «ЧП»
   if(FB.npAct !== a || ACC_VIEW !== 'finnp' || !document.getElementById('fbNpAmt')){ fbPaint(); _toast(said); return; }
   if(!id){ FB.npAct = null; await accFinNP(); _toast(said); return; }
-  _setText('accSub', `ЧП · ${fbFmt(((fbBook(FB.month) || {}).safe || {}).np)} AED`);
-  fdOpen({page: 'np', shell: 'ap', id, title: take ? 'Забрано' : 'Переведено', sum: amount, sub: take ? '' : `ЧП → ${FB_MV_T[to]}`,
-          rows: bk => fbNpDoneRows(bk, {id, day, take, to, who, comment}),
+  fbNpActSub();
+  fdOpen({page: 'np', shell: 'ap', id, title: take ? 'Забрано' : 'Переведено', sum: amount, sub: take ? (cr ? 'криптой' : '') : `ЧП → ${FB_MV_T[to]}`,
+          rows: bk => fbNpDoneRows(bk, {id, day, take, to, who, comment, cr}),
           undoT: take ? 'Отменить запись' : 'Отменить перевод', undoneT: take ? 'Запись отменена' : 'Перевод отменён',
           ok: () => { FB.npAct = null; FB.npBump = Date.now(); accFinNP(); },
-          back: () => fbNpAct(a.kind, {to, amt: typed, who, cmt: comment, seen: {who: true, cmt: true}, quiet: true})});
+          back: () => fbNpAct(a.kind, {to, pay: a.pay, amt: typed, who, cmt: comment, seen: {who: true, cmt: true}, quiet: true})});
 }
 // Строки итога: кому и за что (или комментарий перевода), день и час записи, что стало на счетах
 function fbNpDoneRows(b, x){
@@ -37754,7 +37801,7 @@ function fbNpDoneRows(b, x){
   return [x.take && x.who ? ['Кому', escS(x.who)] : null,
           x.comment ? [x.take ? 'За что' : 'Комментарий', escS(x.comment)] : null,
           ['День', escS(fbDayT(x.day)) + (e && e.at ? ', ' + fbAtT(e.at) : '')],
-          ['На счёте ЧП', fdAed(s.np, 'safe.np')],
+          x.cr ? ['На счёте ЧП криптой', fdAed(s.np_cr, 'safe.np_cr')] : ['На счёте ЧП', fdAed(s.np, 'safe.np')],
           x.take ? null : [`На счёте ${FB_MV_T[x.to]}`, fdAed(s[x.to], 'safe.' + x.to)]];
 }
 // Перевод из ЧП в другую стопку: в ЧП не хватает — вопрос «перевести всё равно».
@@ -43489,13 +43536,14 @@ function walChainBody(d, поОтчёту){
           `${escS(fbDayT(o.day))} · ${fmtUsdt(o.usdt)} USDT`)).join('')}
       ${z.free_n > 12 ? `<p class="ap-pad ap-sub">и ещё ${z.free_n - 12}</p>` : ''}
     </section>` : '';
-  // Распределение (crypto_book): что пришло и ещё не разложено в РП+, что уже
-  // в фонде РП, и сходится ли это с тем, что лежит на кошельке.
+  // Крипта по счетам (crypto_book): с 12 дек 2026 «к распределению» нет — вся крипта
+  // на кошельке за РП или за ЧП (в ЧП попадает переводом из РП); ниже — сходится ли
+  // это с тем, что лежит на кошельке.
   const k = (WAL_SEL < 0 && d && d.book) || {};
   const rep = (k.report) || null;
-  const книга = k.ready ? `<section class="ap-card"><h2 class="ap-heading">Распределение</h2>
-      ${wapRow('К распределению', wapA(k.free, 'ap-gold'))}
-      ${wapRow('В фонде РП', wapA(k.rp))}
+  const книга = k.ready ? `<section class="ap-card"><h2 class="ap-heading">Крипта по счетам</h2>
+      ${wapRow('РП', wapA(k.rp, k.rp < 0 ? 'ap-bad' : ''))}
+      ${wapRow('ЧП', wapA(k.np, k.np < 0 ? 'ap-bad' : ''))}
       ${rep ? `${rep.inflow_after ? wapRow('Пришло после отчёта', wapA(rep.inflow_after, 'ap-muted')) : ''}${
                rep.spent_after ? wapRow('Потрачено после отчёта', wapA(rep.spent_after, 'ap-muted')) : ''}`
       : Math.abs(k.diff || 0) >= 0.01 ? wapRow(k.diff < 0 ? 'Ушло без записи' : 'Пришло без записи', wapA(Math.abs(k.diff), k.diff < 0 ? 'ap-bad' : 'ap-good')) : ''}

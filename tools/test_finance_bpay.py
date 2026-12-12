@@ -56,7 +56,7 @@ print("— ядро: долг фонда и возврат сверх нормы
 days = [день(1, cash=30000, handed=30000, aside=15000, collected=9000, pay=25000, pay_src="rp"),   # стопка 10000+15000=25000: хватает
         день(2, cash=30000, handed=30000, aside=15000, collected=9000, pay=31000, pay_src="rp"),   # стопка 15000 → 16000 из РП
         день(3, cash=30000, handed=30000, aside=15000, collected=15000),                            # сверх нормы 6000 → возврат
-        день(4, cash=30000, handed=30000, aside=15000, collected=9000, collected_cr=4000),          # крипта тоже считается: +4000
+        день(4, cash=30000, handed=30000, aside=15000, collected=9000, cr_in=4000, cr_cover=4000),  # закрытое криптой тоже считается: +4000
         день(5, cash=30000, handed=30000, aside=15000, collected=30000, pending=True),              # ждёт: не возвращает
         день(6, cash=30000, handed=30000, aside=15000, collected=20000)]                            # 11000 сверх, долг 6000 → 0
 r = calc.compute(days, op)

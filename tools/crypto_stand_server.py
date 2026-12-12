@@ -20,6 +20,17 @@ GET /stand/order?aed=3000&day=YYYY-MM-DD — «заказ оплатили кр�
 умолчанию — сегодня). Выдуманный кошелёк: GET /stand/inflow?aed=2000 — «пришло
 на кошелёк» (в наших дирхамах), GET /stand/out?aed=500 — «с кошелька ушло»: на
 карманы РП и ЧП они не влияют, только на экран кошелька. Суммы выдуманы.
+
+GET /stand/case?name=dec9 — вместо примера кладёт проверочный случай с сервера
+(владелец, 12 дек 2026, со снимком «Распределение · 9 декабря»: «но подожди 9
+же 6920 крипты пришло а распределять пишет 1736»): учёт с 8 декабря 2026,
+сегодня — 12 декабря (день стенда закреплён), норма 8 700, дни не подтверждены;
+крипта по заказам 8–11 декабря — 11 350, 6 920, 3 000 и 1 900; «РП−» криптой
+8-го и 9-го; 11-го два «Доп. РП+ из крипты» — 12 000 и 734, записью прежнего
+вида («из свободной крипты»). Набор восстановлен по журналу сервера, базу
+никто не читал; наличные 9-го (16 850) — со снимка, наличные остальных дней и
+12 декабря выдуманы; кошелёк пуст. GET /stand/case?name=example — обратно
+пример. То же при запуске: python3 tools/crypto_stand_server.py 8791 dec9.
 """
 import asyncio, os, sys, time, logging
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -36,7 +47,9 @@ import db, rates, backdate, tron, pay_notify                       # noqa: E402
 import finance_routes as fr, wallet_routes as wr, crypto_book as cb   # noqa: E402
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8791
+CASE = sys.argv[2] if len(sys.argv) > 2 else "example"
 W = {"bal": 0.0, "tr": [], "n": 0}
+_BIZ_DAY = fr._biz_day                            # настоящий «сегодня»; случай dec9 закрепляет свой день
 
 
 def move(aed, вход=True):
@@ -48,6 +61,8 @@ def move(aed, вход=True):
 
 
 async def seed():
+    fr._biz_day = _BIZ_DAY
+    W.update(bal=0.0, tr=[], n=0); W.pop("report", None)
     db._db = AsyncMongoMockClient()["crypto_stand"]
 
     async def _курс():
@@ -103,6 +118,48 @@ async def seed():
         await seed_report()
     except Exception as e:                            # noqa: BLE001 — отчёт стенду не обязателен
         logging.warning(f"[stand] отчёт кошелька не загружен: {e}")
+
+
+async def seed_dec9():
+    """Проверочный случай с сервера (см. описание стенда): записи прежнего вида, дни не подтверждены."""
+    from datetime import datetime, timezone
+    import fin_start
+    Д8, Д9, Д10, Д11, Д12 = (f"2026-12-{n:02d}" for n in (8, 9, 10, 11, 12))
+    fr._biz_day = lambda *a, **k: Д12
+    W.update(bal=0.0, tr=[], n=0); W.pop("report", None)
+    db._db = AsyncMongoMockClient()["crypto_stand_dec9"]
+    await db.fin_month_set("2026-12", {"norm": 8700})
+    await fin_start.set_day(Д8, "стенд")
+    await cb.sync()                                   # книга заведена: открытие 0
+    await asyncio.sleep(0.01)
+    # наличные: 9-го — со снимка владельца; остальные дни и сегодня выдуманы
+    for n, (d, сумма) in enumerate(((Д8, 30000), (Д9, 16850), (Д10, 20000), (Д11, 20000), (Д12, 24000))):
+        await db._db.orders.insert_one({"order_id": f"N{n}", "timestamp": f"{d}T14:00:00", "status": "delivered",
+                                        "total": сумма, "tip": 0, "office_id": "jvc"})
+    for d, сумма in ((Д8, 11350), (Д9, 6920), (Д10, 3000), (Д11, 1900)):
+        await order(сумма, d)
+    когда = lambda d, час: datetime.strptime(d, "%Y-%m-%d").replace(hour=час, tzinfo=timezone.utc)
+    for i, (d, сумма) in enumerate(((Д8, 9000), (Д8, 650), (Д8, 1000), (Д8, 100), (Д8, 60), (Д9, 2427), (Д9, 400), (Д9, 3250))):
+        await db._db.fin_entries.insert_one({"_id": f"dec9-rp-{i}", "day": d, "book": "rp", "amount": сумма, "pay": "crypto",
+                                             "cr_free": 0.0, "cr_rp": float(сумма), "comment": "расход криптой", "who": "", "line": "",
+                                             "kind": "", "by": "Старший", "at": когда(d, 12), "photo": False})
+    for i, сумма in enumerate((12000, 734)):
+        await db._db.fin_entries.insert_one({"_id": f"dec9-in-{i}", "day": Д11, "book": "in", "amount": сумма, "src": "crypto",
+                                             "cr_free": float(сумма), "cr_rp": 0.0, "comment": "из крипты", "who": "", "line": "",
+                                             "kind": "", "by": "Старший", "at": когда(Д11, 15), "photo": False})
+    await cb.sync()
+    wr._drop_cache()
+
+
+async def h_case(request):
+    """GET /stand/case?name=dec9|example — сменить набор стенда на ходу."""
+    name = request.query.get("name") or "example"
+    if name not in ("example", "dec9"):
+        return web.json_response({"error": "bad_case"}, status=400)
+    await (seed_dec9() if name == "dec9" else seed())
+    wr._drop_cache()
+    st = await cb.state()
+    return web.json_response({"ok": True, "case": name, "today": fr._biz_day(), "rp": st.get("rp"), "np": st.get("np")})
 
 
 async def order(aed, day, **ещё):
@@ -185,13 +242,16 @@ def main():
     app = web.Application(client_max_size=20 * 1024 * 1024)
 
     async def _start(app):
-        await seed()
+        await seed()                                  # подмены сети и бота ставит он; случай dec9 — поверх
+        if CASE == "dec9":
+            await seed_dec9()
     app.on_startup.append(_start)
     fr.setup(app); wr.setup(app)
     app.router.add_get("/stand/inflow", h_inflow)
     app.router.add_get("/stand/order", h_order)
     app.router.add_get("/stand/out", h_out)
     app.router.add_get("/stand/report", h_report)
+    app.router.add_get("/stand/case", h_case)
     app.router.add_route("*", "/api/{tail:.*}", h_any)
     app.router.add_get("/", lambda r: web.FileResponse(os.path.join(ROOT, "owner", "index.html")))
     app.router.add_static("/", os.path.join(ROOT, "owner"))

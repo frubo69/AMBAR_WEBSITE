@@ -919,12 +919,12 @@ try{
     line('_ordCap'), line('_ordNum'), need(/\nconst FOLD_MIN = \d+;/, 'FOLD_MIN'),
     fn('_utcDate'), need(/\nconst _hm = iso => \{[\s\S]*?\};\n/, '_hm'),
     fn('_ordParts'), fn('_ordPartsChips'), fn('_ordPartsWord'), fn('_ordPhase'), fn('_ordOpMark'), fn('_ordBuySrc'),
-    fn('_ordOffBy'), need(/\nconst ORD_REVIEW = \{[\s\S]*?\};\n/, 'ORD_REVIEW'), fn('_ordReviewStrip'),
+    fn('_ordOffBy'), fn('_ordInBy'), need(/\nconst ORD_REVIEW = \{[\s\S]*?\};\n/, 'ORD_REVIEW'), fn('_ordReviewStrip'),
     fn('_ordShiftStrip'), fn('_ordDistWait'), fn('_ordDistSub'), fn('_ordAskedText'),
     fn('_ordTasks'), fn('_ordReceipt'), fn('ordRow'), fn('_ordCellCalc'), fn('_ordStepper'), fn('_ordCodesLine'),
     fn('ordRowAll'), fn('ordDistricts'),
   ].join('\n');
-  const api = new Function(page + '\nreturn {ORD, ordDistricts, _ordReviewStrip};')();
+  const api = new Function(page + '\nreturn {ORD, ordDistricts, _ordReviewStrip, _ordInBy};')();
   const T = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : null;
   const dom = html => { const doc = makeDocument(); doc.body.innerHTML = html; return doc.body; };
   for(const [k, d] of Object.entries(S)){
@@ -949,6 +949,13 @@ try{
                                  T(card.querySelector('.oc-district-tools span'))] : null; }
   }
   out.none = [api._ordReviewStrip(null), api._ordReviewStrip({}), api._ordReviewStrip({review: null}), api._ordReviewStrip({review: {state: 'чужое'}})];
+  // подпись района в заявке: кого и когда называть
+  out.inby = [null, {}, {review: null}, {review: {state: 'none', by: 'Олеся', at: '2026-12-12T02:42:00Z'}},
+              {review: {state: 'чужое', by: 'Олеся', at: '2026-12-12T02:42:00Z'}},
+              {review: {state: 'agreed', by: 'Олеся', at: '2026-12-12T02:42:00Z'}},
+              {review: {state: 'edited', by: 'Жанна', at: '2026-12-12T02:47:31.123456+00:00'}},
+              {review: {state: 'agreed', by: '', at: '2026-12-12T02:42:00Z'}},
+              {review: {state: 'edited', by: 'Жанна', at: ''}}].map(x => api._ordInBy(x));
 }catch(e){ out.error = String((e && e.stack) || e).slice(0, 900); }
 console.log(JSON.stringify(out));
 """
@@ -980,10 +987,24 @@ def звезда(S):
        [(x["d"], x["review"][:1] + x["review"][2:] if x["review"] else None) for x in o["BE"]],
        [("bbay", ["Отредактирована · Жанна", "oc-review-edited", "pencil"]), ("tecom", ["Согласована · Олеся", "oc-review-agreed", "circle-check"]),
         ("jvc", None), ("silicon", None), ("alguses", None)])
-    eq("подписи «Правка · …» слева от кнопки района больше нет: это говорит полоса",
-       ([x["note"] for x in o["BE"][:2]], [x["buttons"] for x in o["BE"][:2]]), ([["", ""], ["", ""]], [["Не везём сюда"]] * 2))
-    eq("раскрытая карточка: полоса состояния на месте, над строками; слева от кнопки — «Запрошенные количества»",
-       o["BE_open"], ["bbay", True, True, "Запрошенные количества"])
+    # Владелец, 12 дек 2026, по снимку страницы: «напиши не "не везем сюда" а "отменить"» и «на тех которые не
+    # везем сюда тоже указывай оператора с временем» — у района в заявке кнопка зовётся «Отменить», а слева от
+    # неё, как у снятого района, стоит оператор и время: кто согласовал часть или правил её последним.
+    eq("район в заявке: кнопка — «Отменить»; слева от неё оператор и время — у отредактированной части последняя правка, у согласованной — согласование",
+       ([x["note"] for x in o["BE"][:2]], [x["buttons"] for x in o["BE"][:2]]),
+       ([["Оператор Жанна · " + час("BE", "bbay"), ""], ["Оператор Олеся · " + час("BE", "tecom"), ""]], [["Отменить"]] * 2))
+    eq("оператор согласовал — слева от «Отменить» он и время согласования",
+       (к("G", "tecom")["note"], к("G", "tecom")["buttons"]), (["Оператор Олеся · " + час("G", "tecom"), ""], ["Отменить"]))
+    eq("оператор поправил — слева от «Отменить» он и время последней правки",
+       (к("E", "tecom")["note"], к("E", "tecom")["buttons"]), (["Оператор Олеся · " + час("E", "tecom"), ""], ["Отменить"]))
+    eq("район оператор не трогал («Не согласована») — слева от «Отменить» пусто: назвать некого",
+       (к("N", "tecom")["note"], к("N", "tecom")["buttons"]), (["", ""], ["Отменить"]))
+    eq("у района, чья смена идёт, — ни подписи, ни кнопки",
+       [(x["d"], x["note"], x["buttons"]) for x in o["N"][1:]], [(x, None, []) for x in ("jvc", "bbay", "silicon", "alguses")])
+    eq("раскрытая карточка: полоса состояния на месте, над строками; слева от кнопки остаётся оператор района",
+       o["BE_open"], ["bbay", True, True, "Оператор Жанна · " + час("BE", "bbay")])
+    eq("раскрытая карточка района, который оператор не трогал: слева от кнопки — «Запрошенные количества»",
+       o["N_open"], ["tecom", True, True, "Запрошенные количества"])
     eq("район снят оператором: карточка выключена, полоса — «Отредактирована · Имя», слева от кнопки — кто снял",
        (к("OFF", "tecom")["cls"], к("OFF", "tecom")["review"][:1] + к("OFF", "tecom")["review"][2:], re.sub(r"\d\d:\d\d", "ЧЧ:ММ", к("OFF", "tecom")["note"][0]),
         к("OFF", "tecom")["buttons"]),
@@ -995,9 +1016,16 @@ def звезда(S):
        [("jvc", ["review"], "Не согласована"), ("bbay", ["review"], "Отредактирована · Жанна"), ("silicon", ["review"], "Не согласована"),
         ("alguses", ["review"], "Не согласована"), ("tecom", ["review"], "Согласована · Олеся")])
     eq("согласовано со страницы без имени — «Согласована · оператор»", к("GX", "tecom")["review"][0], "Согласована · оператор")
+    eq("а слева от «Отменить» — «Оператор · время», как у района, снятого без имени", к("GX", "tecom")["note"], ["Оператор · " + час("GX", "tecom"), ""])
+    eq("общая заявка собрана: подпись оператора — у тех районов, чьи операторы согласовали или правили; кнопка у всех «Отменить»",
+       ([(x["d"], x["note"][0]) for x in o["C"]], [x["buttons"] for x in o["C"]]),
+       ([("jvc", ""), ("bbay", "Оператор Жанна · " + час("C", "bbay")), ("silicon", ""), ("alguses", ""),
+         ("tecom", "Оператор Олеся · " + час("C", "tecom"))], [["Отменить"]] * 5))
     eq("ответ сервера без состояний (заявка старше правила): полос нет, карточки как были",
        ([x["review"] for x in o["OLD"]], [x["order"] for x in o["OLD"][:2]]), ([None] * 5, [["shift"], ["shift"]]))
     eq("нет района, нет состояния, чужое слово — полосы нет", o["none"], ["", "", "", ""])
+    eq("подпись района в заявке: нет района, нет состояния, «не согласована», чужое слово — пусто; согласована и отредактирована — оператор и время по Дубаю; без имени — «Оператор · время»; без времени — одно имя",
+       o["inby"], ["", "", "", "", "", "Оператор Олеся · 06:42", "Оператор Жанна · 06:47", "Оператор · 06:42", "Оператор Жанна"])
     html = open(os.path.join(ROOT, "owner", "index.html"), encoding="utf-8").read()
     тик = re.search(r"async function ordLiveTick\(\)\{[\s\S]*?\n\}\n", html)
     eq("открытая страница сама замечает согласование и правку района: опрос сверяет состояние и его время",
@@ -1007,8 +1035,14 @@ def звезда(S):
        ([html.count(f"#ambar-order-completed .oc-receipt.oc-review-{k}{{background:") for k in ("edited", "none")],
         html.count("#ambar-order-completed .oc-review-agreed .oc-receipt-label{color:"),
         [w for w in ("_ordDistOp", ".oc-district-tools .is-op", "'Правка'") if w in html]), ([1, 1], 1, []))
-    eq("имя функции на странице одно", len(re.findall(r"\nfunction _ordReviewStrip\(", html)), 1)
-    новое = "".join(re.findall(r"\nfunction _ordReviewStrip\([\s\S]*?\n\}\n", html)) + need_const(html)
+    eq("кнопка района в заявке на странице одна и зовётся «Отменить»; прежнего названия на странице нет",
+       (html.count("""<button type="button" onclick="ordDistOff('${x.id}', true)">Отменить</button>"""), html.count("ordDistOff('${x.id}', true)"),
+        "Не везём сюда" in html), (1, 1, False))
+    eq("подпись района в заявке стоит слева от кнопки, там же, где «Запрошенные количества», и тем же видом, что у снятого района",
+       (html.count("`<span>${escS(_ordInBy(x) || (open ? 'Запрошенные количества' : ''))}</span><button"),
+        html.count("? `<span>${escS(_ordOffBy(x))}</span><button")), (1, 1))
+    eq("имя функции на странице одно", [len(re.findall(r"\nfunction " + f + r"\(", html)) for f in ("_ordReviewStrip", "_ordInBy")], [1, 1])
+    новое = "".join(re.findall(r"\nfunction (?:_ordReviewStrip|_ordInBy)\([\s\S]*?\n\}\n", html)) + need_const(html)
     eq("без эмодзи, без кнопок и ссылок: полоса только показывает", (re.findall(r"[\U0001F000-\U0001FAFF☀-➿⬀-⯿]", новое),
                                                                     [w for w in ("<a ", "<button", "onclick") if w in новое]), ([], []))
 

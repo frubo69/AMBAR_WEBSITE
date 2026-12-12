@@ -220,6 +220,8 @@ def куски():
             "sdcAed": _line(src, "function sdcAed(v, cls){"),
             "crNeedExp": _fn(src, "function crNeedExp(коды){"),
             "sdcDistrict": _fn(src, "function sdcDistrict(x){"),
+            "SDC_GOT": _line(src, "const SDC_GOT = "),
+            "sdcGotCard": _fn(src, "function sdcGotCard(x, sub){"),
             "sdcDay": _fn(src, "function sdcDay(x, dd, ждут, n){"),
             "sdcDrivers": _fn(src, "function sdcDrivers(x, dd, rows, bad){"),
             "sdcDriver": _fn(src, "function sdcDriver(r, day){"),

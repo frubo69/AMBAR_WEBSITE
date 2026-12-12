@@ -24907,6 +24907,26 @@ function crToExp(){
 // Свёрнутая — код, название, команда, выручка и статус; раскрытая — две
 // суммы, перенос, дни блоками, расходы, нижняя зона с предупреждением и
 // кнопками. Получать нечего — компактная строка на своём месте по коду.
+// Одно состояние — одно слово (владелец, 12 дек 2026, на две надписи рядом —
+// «Выручку собрал» у района, отмеченного «Получил», и «Выручка собрана» у района,
+// где получать нечего: «ну типо че за микс что значит нечего получать / значит
+// выручка собрана / надо приходить к каким то стандартам уже»). С района сейчас
+// получать нечего — забрали выручку в этом сборе или её и не было, — и это
+// называется «Выручка собрана» везде на странице: на карточке района, в подписи
+// вкладки «Сбор» и во всплывающем после последнего «Получил». Других слов для
+// этого состояния («Выручку собрал», «Получено со всех», «Получать нечего»,
+// «Выручка получена по всем районам») на странице нет.
+const SDC_GOT = 'Выручка собрана';
+// Карточка района, с которого получать нечего: не раскрывается, кнопок нет,
+// справа прочерк и зелёным с галочкой статус. Одна на оба случая — район отмечен
+// «Получил» и району получать было нечего.
+function sdcGotCard(x, sub){
+  const id = escS(x.id), code = escS(x.code), name = escS(x.name);
+  return `<article class="sc-district sc-compact sc-collected" id="sdc-${id}" aria-label="${code}, ${name}, ${SDC_GOT.toLowerCase()}">
+    <div class="sc-district-heading"><span class="sc-code">${code}</span>
+      <div class="sc-district-name"><h2>${name}</h2>${sub ? `<span>${escS(sub)}</span>` : ''}</div>
+      <span class="sc-summary-stack"><span class="sc-closed-money">—</span><span class="sc-summary-status sc-confirmed">${luc('check')}${SDC_GOT}</span></span></div></article>`;
+}
 function sdcDistrict(x){
   const id = escS(x.id), code = escS(x.code), name = escS(x.name);
   // Под названием — оператор и сколько водителей (имена — в строках
@@ -24929,19 +24949,13 @@ function sdcDistrict(x){
   const идёт = x.shift === 'open';
   const наСмене = идёт && (x.on || []).length ? `на смене ${(x.on || []).join(', ')}` : '';
   const смена = идёт ? ['смена идёт', наСмене].filter(Boolean).join(' · ') : '';
-  // Получать нечего — так и написано, тем же видом, что у собранного района:
+  // Получать нечего — так и написано, той же карточкой, что у собранного района:
   // прочерк и зелёным «Выручка собрана» (владелец, 12 дек 2026, по снимку, где
   // у района с идущей сменой справа стоял один прочерк, а у закрытого — «0 AED»
   // и «нечего получать» в подписи: «и статус не понятен почему просто прочерк /
   // если нечего собирать пусть пишет выручка собрана»). О смене — в подписи,
   // как было; заказ в долг — там же.
-  if(x.empty){
-    const sub = [team, идёт ? смена : долг].filter(Boolean).join(' · ');
-    return `<article class="sc-district sc-compact sc-collected" id="sdc-${id}" aria-label="${code}, ${name}, выручка собрана">
-    <div class="sc-district-heading"><span class="sc-code">${code}</span>
-      <div class="sc-district-name"><h2>${name}</h2>${sub ? `<span>${escS(sub)}</span>` : ''}</div>
-      <span class="sc-summary-stack"><span class="sc-closed-money">—</span><span class="sc-summary-status sc-confirmed">${luc('check')}Выручка собрана</span></span></div></article>`;
-  }
+  if(x.empty) return sdcGotCard(x, [team, идёт ? смена : долг].filter(Boolean).join(' · '));
   const open = SDC.open.has(x.id);
   const carry = x.carry || [];
   // Выручка района получена целиком (владелец, 2 дек 2026: «если выручка собрана
@@ -24949,16 +24963,13 @@ function sdcDistrict(x){
   // если сумма собрана, значит и писать её уже не должно; после того как выручку
   // собрал, эту карточку раскрыть уже будет нельзя, а вернуть эту выручку можно
   // будет только через историю»): карточка без раскрытия и без сумм — прочерк и
-  // «Выручку собрал»; отметку снимают в «Истории сбора» («Вернуть»). Сюда же
+  // статус (с 12 дек 2026 — тот же, что у района, где получать нечего: SDC_GOT);
+  // отметку снимают в «Истории сбора» («Вернуть»). Сюда же
   // перенос, забранный по дням при идущей смене (got). Забрали только за сегодня,
   // а перенос остался (solo_today с carry) — район не закрыт, карточка обычная.
   if(x.done && (!x.solo_today || !carry.length)){
     SDC.open.delete(x.id);              // вернули из истории — карточка свёрнутой, как остальные
-    const sub = [team, смена].filter(Boolean).join(' · ');
-    return `<article class="sc-district sc-compact sc-collected" id="sdc-${id}" aria-label="${code}, ${name}, выручку собрал">
-    <div class="sc-district-heading"><span class="sc-code">${code}</span>
-      <div class="sc-district-name"><h2>${name}</h2>${sub ? `<span>${escS(sub)}</span>` : ''}</div>
-      <span class="sc-summary-stack"><span class="sc-closed-money">—</span><span class="sc-summary-status sc-confirmed">${luc('check')}Выручку собрал</span></span></div></article>`;
+    return sdcGotCard(x, [team, смена].filter(Boolean).join(' · '));
   }
   // Две суммы, которые старший забирает: выручка (наличные минус чай и
   // расход водителя) и чай — порознь, потому что и берутся порознь. Доплат
@@ -25634,8 +25645,12 @@ function crWaitTxt(wait){ return wait.map(x => escS(x.code) + (x.later ? ' — �
 // замком, пока ждём хоть один район.
 function crSteps(stage){
   const d = CR || {}, st = crDistState();
-  const got = d.need > 0 && d.done >= d.need;
-  const s1 = !d.need ? 'Получать нечего' : got ? `Получено со всех · ${d.need}` : `${d.done} из ${d.need} районов`;
+  // Получать больше нечего — собрано всё или и не было что получать — одним
+  // словом, тем же, что на карточках районов (SDC_GOT); до 12 дек 2026 тут стояло
+  // «Получено со всех · N» и «Получать нечего». Счёт «N из M районов» — прежний:
+  // районы, где было что получать (то же число в строке чек-листа «Сбор выручки»).
+  const got = !!CR && (!d.need || d.done >= d.need);
+  const s1 = !CR ? '' : got ? SDC_GOT : `${d.done} из ${d.need} районов`;
   const nw = st.waiting.length;
   const s2 = st.locked ? (d.need > 0 || nw ? 'После сбора' : 'Нечего распределять')
     : !st.known ? 'Выручка дня' : st.pend.length ? `${fbFmt(st.sum)} AED`
@@ -25716,7 +25731,7 @@ async function crToggle(id){
   crRender(); crBookDrop();
   const all = CR.need > 0 && CR.done >= CR.need;
   try{ Telegram.WebApp.HapticFeedback.notificationOccurred(all ? 'success' : 'warning'); }catch(e){}
-  if(all && !wasAll) _toast('Выручка получена по всем районам');
+  if(all && !wasAll) _toast(`${SDC_GOT} по всем районам`);
   // Чек-лист перечитается при возврате — строка «Сбор выручки» считается
   // на сервере из этих же отметок.
   CKL = null;

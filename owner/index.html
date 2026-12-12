@@ -27297,6 +27297,7 @@ function fbValues(){
     const t0 = (mb.days || []).find(x => x.today);
     if(t0) V['d0.base'] = t0.base;
     if(FB.rpOut) V['rpo.sum'] = fbRpOutSum(mb);        // карточка периода на главной «РП−»
+    V['rpo.month'] = fbRpOutMonth(mb);                 // «РП−» месяца на экране «РП» — то же число, что «За месяц» страницы «РП−»
   }
   return V;
 }
@@ -30792,6 +30793,9 @@ async function accFinRP(){
   // карточки одной высоты: РП+ | Доп РП+ — у каждой половины своя «История»
   // (владелец: «под левой половиной РП+ — своя История, под правой Доп РП+ —
   // отдельная История»), и РП− со своей «Историей» (прежняя fbHistOpen).
+  // «РП−» в шапке и на плитке — fbRpOutMonth: то же число, что «За месяц» на
+  // странице «РП−», вместе с расходами дней до начала учёта (12 дек 2026).
+  const rpOut = fbRpOutMonth(b);
   const mvVal = (cash, cr) => [cash ? `${fbFmt(cash)} AED` : '', cr ? `криптой ${fbFmt(cr)}` : ''].filter(Boolean).join(' · ');
   const rel = (name, val, go, cls, sub) => `<button type="button" class="ap-row" onclick="${go}"><span class="ap-row-main"><span class="ap-name">${name}</span>${
     sub ? `<span class="ap-sub">${sub}</span>` : ''}</span><span class="ap-value${cls ? ' ' + cls : ''}">${val}</span>${luc('chevron-right')}</button>`;
@@ -30810,7 +30814,7 @@ async function accFinRP(){
       ${apMonth(b.month)}
       <div class="ap-stats ap-four ap-pad">
         ${apStat('РП+', s.rp_in, 'AED', 'safe.rp_in')}
-        ${apStat('РП−', s.rp_out, 'AED', 'safe.rp_out')}
+        ${apStat('РП−', rpOut, 'AED', 'rpo.month')}
         ${apStat('Наличные', s.rp, 'в сейфе', 'safe.rp', s.rp < 0 ? 'ap-bad' : '')}
         <button type="button" class="ap-stat ap-stat-link" onclick="fbOpenWal(accFinRP)" aria-label="Крипта на кошельке"><span>Крипта ${luc('arrow-up-right')}</span><strong data-f="safe.rp_cr">${fbFmtN(s.rp_cr || 0)}</strong><small>на кошельке</small></button>
       </div>
@@ -30829,7 +30833,7 @@ async function accFinRP(){
       </div>
     </section>
     <section class="ap-card ap-rp-panel ap-rp-col" aria-label="РП−">
-      <button type="button" class="ap-rp-tile ap-rp-expense-tile" onclick="fbRpOutPage()"><span class="ap-rp-tile-label">РП−</span><span class="ap-rp-tile-value"><strong data-f="safe.rp_out">${fbFmt(s.rp_out)}</strong> <small>AED</small></span>${luc('arrow-up-right')}</button>
+      <button type="button" class="ap-rp-tile ap-rp-expense-tile" onclick="fbRpOutPage()"><span class="ap-rp-tile-label">РП−</span><span class="ap-rp-tile-value"><strong data-f="rpo.month">${fbFmt(rpOut)}</strong> <small>AED</small></span>${luc('arrow-up-right')}</button>
       ${hist("fbHistOpen('')", 'История РП−')}
     </section>`, '', {fill: 'ap-rp-home'});
   // Вернулись после записи «Доп. РП+» (10 дек 2026): число плитки встаёт на место подъёмом —
@@ -31102,19 +31106,35 @@ function fbRpOutCard(b){
   ${fbSelRow(nb, sel, 'rpo')}`;
 }
 // Сумма карточки: расходы из РП за день или месяц по выбранным статьям. Без
-// фильтра — то же число, что и везде (safe.rp_out месяца, expenses_sum дня), и к
-// нему расходы дней до начала учёта: в сейф и в стопки они не входят (finance_calc
-// обнуляет такие дни), а на карточке видны, как и в «Истории РП−» (владелец, 9 дек
-// 2026, после старта учёта с 8 дек: «рп- куда пропал ты еблан бля 6 числом?? оно
-// не должно влиять на сейф просто пусть останется»). С фильтром — по записям:
-// сумма минус покрытое депозитом, тоже вместе с днями до начала учёта.
+// фильтра день — expenses_sum дня, месяц — fbRpOutMonth: то же число, что стоит у
+// «РП−» на экране «РП». Расходы дней до начала учёта в сумму входят: в сейф и в
+// стопки они не идут (finance_calc обнуляет такие дни), а на карточке видны, как и
+// в «Истории РП−» (владелец, 9 дек 2026, после старта учёта с 8 дек: «рп- куда
+// пропал ты еблан бля 6 числом?? оно не должно влиять на сейф просто пусть
+// останется»). С фильтром — по записям: сумма минус покрытое депозитом, тоже
+// вместе с днями до начала учёта.
 function fbRpOutSum(b){
   const sel = FB.rpoSel || [], day = FB.rpoMode !== 'month' ? fbRpOutDay() : null;
   const days = day ? (b.days || []).filter(d => d.day === day) : (b.days || []);
   const rows = list => list.reduce((s, d) => s + (d.expenses || []).reduce((t, e) => t + (fbSelFit(b, e, sel) ? fbExpCash(e) : 0), 0), 0);
   if(sel.length) return Math.round(rows(days));
-  const base = day ? (days[0] && !days[0].before ? +days[0].expenses_sum || 0 : 0) : +((b.safe || {}).rp_out) || 0;
+  if(!day) return fbRpOutMonth(b);
+  const base = days[0] && !days[0].before ? +days[0].expenses_sum || 0 : 0;
   return Math.round(base + rows(days.filter(d => d.before)));
+}
+// «РП−» за месяц — одно число везде, где оно названо «РП−»: карточка «За месяц»
+// страницы «РП−» и экран «РП» (число в шапке и плитка «РП−»). Это расходы фонда с
+// начала учёта (safe.rp_out книги) и расходы дней до начала учёта — записи как
+// есть, минус покрытое депозитом. Экран «РП» брал одно safe.rp_out, и в месяце
+// старта учёта числа расходились ровно на расходы до старта (владелец, 12 дек 2026,
+// с двумя снимками — «РП»: «РП− 35 895», страница «РП−»: «За месяц 129 530»:
+// «данные не совпадают почему нет синхрона / в рп- правильно же пишет»). От режима
+// «Дни | Месяцы» и от фильтра статей страницы «РП−» число не зависит. Наличные в
+// сейфе, стопки и карманы крипты считает сервер: расходы до начала учёта в них не
+// входят, как и раньше.
+function fbRpOutMonth(b){
+  const pre = (b.days || []).filter(d => d.before).reduce((s, d) => s + (d.expenses || []).reduce((t, e) => t + fbExpCash(e), 0), 0);
+  return Math.round((+((b.safe || {}).rp_out) || 0) + pre);
 }
 // Что фонд отдал по записи: сумма минус списанное из депозита (у самого взноса списания нет)
 function fbExpCash(e){ const a = +e.amount || 0; return a - (e.deposit ? 0 : Math.max(0, Math.min(+e.dep_use || 0, a))); }

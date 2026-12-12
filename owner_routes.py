@@ -5271,7 +5271,8 @@ async def _dist_history(since_at: str, first, today) -> list:
             continue
         out.append({"id": e["_id"], "kind": str(e.get("kind") or "ok"), "day": d, "at": str(e.get("at") or ""),
                     "by": str(e.get("by") or "—"), "aside": e.get("aside"), "collected": e.get("collected"),
-                    "collected_cr": e.get("collected_cr"), "np_plus": e.get("np_plus"), "base": e.get("base"),
+                    "collected_cr": e.get("collected_cr"), "cr_cover": e.get("cr_cover"),
+                    "np_plus": e.get("np_plus"), "base": e.get("base"),
                     "again": bool(e.get("again")), "field": e.get("field"), "value": e.get("value"),
                     "was": e.get("was")})
     # Книга — с самого раннего дня в журнале: запись в окне могла касаться дня

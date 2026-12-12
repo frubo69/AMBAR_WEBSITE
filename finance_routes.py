@@ -44,11 +44,19 @@ MAX_AMOUNT = 10_000_000
 MAX_SPAN = 31                  # окно платежа: сколько дней после даты им можно платить
 USD_FALLBACK = 3.67
 
-DAY_FIELDS = ('handed_fact', 'ordered_fact', 'aside', 'collected', 'collected_cr', 'extra_rp', 'pay')
-DIST_FIELDS = ('aside', 'collected', 'collected_cr')   # раскладка дня — её правки идут в журнал распределения
-PAY_WAYS = ('', 'cash', 'crypto')      # чем платили расход из РП; пусто = наличными
-# Крипту РП двигают несколько ручек; проверка «хватает ли» и запись — под одним
-# замком, иначе два запроса разом оба увидят остаток и оба его потратят.
+# Крипты среди полей дня нет с 12 дек 2026 (владелец: кошелёк — второй карман
+# РП, крипту не распределяем, распределяем только наличные): крипта по заказам
+# числится за РП сама, в «Кассе дня» делятся наличные. До этого здесь было
+# collected_cr — «РП+ криптой»; у дней, подтверждённых раньше, поле осталось в
+# базе и ничего не решает.
+DAY_FIELDS = ('handed_fact', 'ordered_fact', 'aside', 'collected', 'extra_rp', 'pay')
+DIST_FIELDS = ('aside', 'collected')   # раскладка дня — её правки идут в журнал распределения
+# Чем платили: расход из РП — наличными или криптой с кошелька (карман РП);
+# перевод РП ⇄ ЧП и выплата из ЧП — наличными сейфа или криптой на кошельке.
+# Пусто = наличными.
+PAY_WAYS = ('', 'cash', 'crypto')
+# Крипту на кошельке двигают несколько ручек; проверка «хватает ли» и запись — под
+# одним замком, иначе два запроса разом оба увидят остаток и оба его потратят.
 _CR_LOCK = asyncio.Lock()
 OPEN_FIELDS = ('safe_b_open', 'debt_b_open', 'rp_open', 'np_open',   # стопки сейфа и долг на начало
                'rp_cr_open')                                         # крипта на счету РП (день старта)
@@ -1173,6 +1181,13 @@ async def _opening(month: str, depth: int = 0) -> dict:
         prev = _prev_month(month)
         prev_doc = await db.fin_month_get(prev)
         cache = prev_doc.get("carry_cache")
+        if isinstance(cache, dict) and "np_open" in cache and "cr_carry_open" not in cache:
+            # Закрытие посчитано до 12 дек 2026: в нём нет крипты сверх нормы,
+            # переходящей в следующий месяц. Месяцу раньше первого дня книги
+            # крипты она и не нужна (переносить нечего); иначе — пересчитать.
+            import crypto_book
+            if prev >= (await crypto_book.start())[:7]:
+                cache = None
         if isinstance(cache, dict) and "np_open" in cache:
             # закрытый месяц уже считали: его закрытие лежит в его же документе
             # и стирается любой правкой этого или более раннего месяца (_touch)
@@ -1223,19 +1238,19 @@ def _entry_view(e: dict, line_names: dict) -> dict:
             "src": e.get("src") or "",
             # перевод между стопками: откуда и куда
             "from": e.get("from") or "", "to": e.get("to") or "",
-            # чем платили расход из РП; у вывода крипты — сколько из свободной
-            # и сколько с крипта-счёта РП
-            "pay": e.get("pay") or "", "cr_free": e.get("cr_free") or 0, "cr_rp": e.get("cr_rp") or 0,
+            # чем платили: расход из РП, перевод РП ⇄ ЧП, выплата из ЧП —
+            # наличными или криптой с кошелька
+            "pay": e.get("pay") or "",
             # из отчёта владельца кошелька (wallet_ledger): ключ строки журнала;
             # статья угадана по словам и ещё не подтверждена — wal_guess=False
             "wal": e.get("wal") or "", "wal_guess": e.get("wal_guess") is not False,
             # зарплата из наличных на руках у водителя: за какую смену и какой
             # записью расхода водителя она вычтена
             "hands_day": e.get("hands_day") or "", "hands_extra": e.get("hands_extra") or "",
-            # комиссия вывода: вся (в USDT и дирхамах), наша половина, сколько
-            # её взято из свободной крипты; у строки расхода — к какому выводу
+            # комиссия вывода: вся (в USDT и дирхамах), наша половина; у строки
+            # расхода — к какому выводу
             "fee_usdt": e.get("fee_usdt") or 0, "fee": e.get("fee") or 0,
-            "fee_ours": e.get("fee_ours") or 0, "fee_free": e.get("fee_free") or 0,
+            "fee_ours": e.get("fee_ours") or 0,
             "fee_entry": e.get("fee_entry") or "", "fee_of": e.get("fee_of") or "",
             # депозит (владелец, 4 окт 2026): у расхода — отметка; у прихода —
             # какой депозит возвращён и сколько при этом удержали
@@ -1334,28 +1349,36 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
         bk = e.get("book") if e.get("book") in BOOKS else "rp"
         by_day_entries.setdefault(e.get("day"), {"rp": [], "np": [], "in": [], "mv": []})[bk].append(
             _entry_view(e, line_names))
-    # Книга крипты (crypto_book): сколько свободной и сколько на счету РП было
-    # на начало месяца. Свободная — по заказам и по дням (владелец, 11 дек
-    # 2026: «сколько по заказам поступило… пусть это и распределяет ровным
-    # счётом. Если 9-го поступило 11350, распределил 8к — у меня осталось 3350,
-    # на след. день капнуло ещё 7, я распределил 8к — осталось на 11 число»):
-    # ждущему дню — остаток прошлых дней плюс его крипта по заказам, в РП+ из
-    # них — до нормы дня, остальное переходит на следующий день. До 11 дек
-    # свободную (по сети, с отчётом — по отчёту) целиком получал первый
-    # ждущий день, а следующим доставался ноль.
+    # Книга крипты (crypto_book). Владелец, 12 дек 2026: кошелёк — второй
+    # карман РП, и больше ничей; крипту не распределяем, распределяем только
+    # наличные. Крипта по заказам вся и сразу числится за РП (карман «на
+    # кошельке»), «свободной крипты к распределению» нет. Арифметика дня —
+    # прежняя (владелец, 11 дек 2026: «если 9-го поступило 11350, распределил
+    # 8к — у меня осталось 3350, на след. день капнуло ещё 7, я распределил 8к
+    # — осталось на 11 число»): норму РП+ дня сначала закрывает крипта — крипта
+    # этого дня и перенос прошлых, — наличными в РП+ идёт только остаток до
+    # нормы; крипта сверх нормы — в счёт нормы следующих дней (calc.cr_split).
+    # До 12 дек крипта дня ждала подтверждения дня и вписывалась в «РП+
+    # криптой» числом; неподтверждённая висела «к распределению», а расход
+    # криптой в такие дни уводил крипта-счёт РП в минус.
     import crypto_book
     cb = await crypto_book.state()
-    # Крипта на счету РП на начало: по книге крипты (по_дням уже держит
-    # открытие в день старта); в месяце старта — само открытие (дни до него
-    # обнулены, счёт начинается с него).
+    # Крипта карманов на начало месяца — по книге крипты (движения РП уже
+    # держат открытие в день старта); в месяце старта — само открытие (дни до
+    # него обнулены, счёт начинается с него), у ЧП там ноль.
     sd = cb.get("start_day") or ""
     if sd and days[0] <= sd <= days[-1]:
         opening["opening"]["rp_cr_open"] = cb.get("open_rp") or 0.0
+        opening["opening"]["np_cr_open"] = 0.0
     else:
         opening["opening"]["rp_cr_open"] = crypto_book.rp_before(cb["by_day"], days[0])
-    # Свободная по дням — рабочая копия: в ней подтверждённое, а по ходу месяца
-    # из неё вычитается и то, что предложено ждущим дням раньше текущего.
-    пул = dict(cb.get("pool") or {}) if cb["ready"] else {}
+        opening["opening"]["np_cr_open"] = crypto_book.rp_before(cb["np_by_day"], days[0])
+    # Крипта по заказам, по дням, и перенос крипты сверх нормы на начало месяца:
+    # из закрытия прошлого месяца; в месяце первого дня книги крипты (и раньше)
+    # он начинается с нуля.
+    cr_days = cb.get("orders_days") or {}
+    cr_carry = calc._n(opening["opening"].get("cr_carry_open")) if sd and days[0] > sd else 0.0
+    opening["opening"]["cr_carry_open"] = cr_carry
     # Сверка смены (shift_recon, владелец, 9 окт 2026): разница по факту —
     # подтверждённая оператором у водителя или вписанная старшим в «Сборе
     # выручки» — встаёт в «Собрал по факту», пока число не вписано руками здесь.
@@ -1394,34 +1417,22 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
             aside_src = ""
             if past and base > 0:
                 aside, aside_src = float(int(base // 2)), "half"
-        # РП+ криптой (владелец, 2 окт 2026: «сначала считай, сколько криптой
-        # пришло…, потом — сколько докинуть из налички»; 11 дек 2026: пришло —
-        # по заказам, остаток переходит на следующий день). У подтверждённого
-        # дня сумма заморожена. У ждущего есть cr_max — остаток прошлых дней
-        # плюс крипта этого дня по заказам (и не больше того, что не взято
-        # днями после); предложение cr_sug — из них до нормы дня (нормы нет —
-        # всё); вписанное руками — оно, но не больше cr_max. Что не ушло в
-        # РП+, остаётся в свободной следующему дню. cr_left — остаток
-        # свободной на конец дня при этой раскладке.
-        cr, cr_src, cr_sug, cr_max, cr_left = 0.0, "", 0.0, 0.0, 0.0
-        cr_on = bool(cb["ready"]) and d >= cb["start_day"] and not before
-        if m.get("ok"):
-            cr, cr_src = calc._n(m.get("collected_cr")), "manual"
-            if cr_on:
-                cr_max = round(cr + crypto_book.free_at(пул, d), 2)     # доложить можно то, что ещё свободно
-        elif past and base > 0 and cr_on:
-            cr_max = round(crypto_book.free_at(пул, d), 2)
-            норма = calc._n(budget["norm"])
-            cr_sug = round(min(cr_max, норма) if норма > 0 else cr_max, 2)
-            if m.get("collected_cr") is not None:
-                cr, cr_src = min(calc._n(m.get("collected_cr")), cr_max), "manual"
-            else:
-                cr, cr_src = cr_sug, "free"
-            cr = round(cr, 2)
-            if cr:
-                пул[d] = round(пул.get(d, 0.0) - cr, 2)
+        # Крипта дня (владелец, 2 окт 2026: «сначала считай, сколько криптой
+        # пришло…, потом — сколько докинуть из налички»; 12 дек 2026: крипта
+        # по заказам — сразу за РП). cr_in — крипта дня по заказам; cr_cover —
+        # сколько нормы дня закрыла крипта (этого дня и перенос прошлых);
+        # cr_carry — что сверх нормы перешло на следующий день. Крипта,
+        # переведённая за день из РП в ЧП, снимается с переноса: закрытое
+        # криптой остаётся закрытым. День ждёт подтверждения или подтверждён —
+        # крипте всё равно: от подтверждения зависят только наличные. Будущий
+        # день ничего не закрывает — перенос проходит через него как есть.
+        cr_on = bool(sd) and d >= sd and not before
+        cr_in = calc._n(cr_days.get(d)) if cr_on else 0.0
+        cr_cover = 0.0
         if cr_on and d <= today:
-            cr_left = round(sum(v for k, v in пул.items() if k <= d), 2)
+            в_чп = sum(calc._n(x.get("amount")) for x in en["mv"]
+                       if x.get("pay") == "crypto" and x.get("from") == "rp" and x.get("to") == "np")
+            cr_cover, cr_carry, _ = calc.cr_split(cr_carry, cr_in, budget["norm"], в_чп)
         collected, collected_src = m.get("collected"), "manual"
         if collected is None:
             collected_src = ""
@@ -1429,17 +1440,14 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
                 # наличными — то, чего до нормы не хватило после крипты; до
                 # целого дирхама вверх: крипта бывает с копейками (USDT × 3.5),
                 # а наличные копейками не докладывают
-                collected = float(min(math.ceil(max(0.0, calc._n(budget["norm"]) - cr) - 1e-9),
+                collected = float(min(math.ceil(max(0.0, calc._n(budget["norm"]) - cr_cover) - 1e-9),
                                       max(0.0, base - calc._n(aside))))
                 collected_src = "norm"
         extra_in = sum(calc._n(x.get("amount")) for x in en["in"])
-        cr_cash = sum(calc._n(x.get("cr_rp")) for x in en["in"] if x.get("src") == "crypto")
-        # наша половина комиссии вывода, взятая из свободной крипты: на счёт РП
-        # она приходит и тут же тратится записью РП− «криптой»
-        extra_cr = sum(calc._n(x.get("fee_free")) for x in en["in"] if x.get("src") == "crypto")
-        # расходы из отчёта кошелька (wallet_ledger, 12 окт 2026): крипта пришла
-        # на счёт РП из свободной и тем же днём потрачена — записью РП− «криптой»
-        extra_cr += sum(calc._n(x.get("cr_free")) for x in en["rp"] if x.get("pay") == "crypto")
+        # вывод крипты в наличные — всей суммой перекладка из кармана «на
+        # кошельке» в наличную стопку РП (до 12 дек 2026 перекладкой была только
+        # часть «с крипта-счёта РП», остальное шло приходом из свободной)
+        cr_cash = sum(calc._n(x.get("amount")) for x in en["in"] if x.get("src") == "crypto")
         # возврат депозита (владелец, 4 окт 2026): пришёл в фонд через Доп. РП+
         # (он уже в extra_in); удержанное контрагентом — отдельным числом
         dep_back = sum(calc._n(x.get("amount")) for x in en["in"] if x.get("src") == "deposit")
@@ -1448,15 +1456,15 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
             day=d, gross=s["gross"], cash=s["cash"], card=s["card"], crypto=s["crypto"],
             debt=s["debt"], tips=s["tips"], tea=s["tea"], spend=sp["spend"], handed=handed, before=before,
             handed_fact=fact, handed_src=fact_src, ordered=ordered, ordered_extra=pu["ordered_extra"], kept=sp["kept"],
-            aside=aside, collected=collected, collected_cr=cr, cr_cash=cr_cash, extra_cr=extra_cr,
+            aside=aside, collected=collected, cr_in=cr_in, cr_cover=cr_cover, cr_carry=cr_carry,
+            cr_cash=cr_cash,
             extra_rp=calc._n(m.get("extra_rp")) + extra_in,
             dep_back=dep_back, dep_lost=dep_lost,
             pay=m.get("pay"), pay_b=m.get("pay_b"), pay_b_extra=m.get("pay_b_extra"),
             pay_src=m.get("pay_src") or "", pay_rp=m.get("pay_rp"), norm=budget["norm"],
             ok=bool(m.get("ok")) and not before, pending=past and base > 0 and not m.get("ok"),
             expenses=en["rp"], payouts=en["np"], moves=en["mv"]))
-        meta[d] = dict(aside_src=aside_src, collected_src=collected_src, cr_src=cr_src, ins=en["in"],
-                       cr_sug=cr_sug, cr_max=cr_max, cr_left=cr_left,
+        meta[d] = dict(aside_src=aside_src, collected_src=collected_src, ins=en["in"],
                        extra_manual=m.get("extra_rp"), ok_by=m.get("ok_by") or "",
                        tips_cash=s["tips_cash"], base=base)
     book = calc.compute(rows, opening["opening"])
@@ -1476,11 +1484,6 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
                  ordered_cover=pu["cover"], supplies=pu["supplies"],
                  note=m.get("note") or "", future=d > today, today=d == today,
                  aside_src=meta[d]["aside_src"], collected_src=meta[d]["collected_src"],
-                 cr_src=meta[d]["cr_src"],
-                 # крипта дня: что система предложит в РП+ (cr_sug), сколько можно
-                 # положить самое большее (cr_max) и остаток свободной на конец
-                 # дня — он переходит на следующий (cr_left)
-                 cr_sug=meta[d]["cr_sug"], cr_max=meta[d]["cr_max"], cr_left=meta[d]["cr_left"],
                  ins=meta[d]["ins"], extra_manual=meta[d]["extra_manual"],
                  ok_by=meta[d]["ok_by"], tips_cash=meta[d]["tips_cash"],
                  pay_by=m.get("pay_by") or "",
@@ -1489,12 +1492,11 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
                  salary_sum=calc._i(sum(calc._n(e["amount"]) for e in r["expenses"]
                                         if e.get("kind") in ("salary", "advance", "loan"))))
         r["manual"] = {k: m.get(k) for k in calc.DAY_MANUAL}
-        r["manual"]["collected_cr"] = m.get("collected_cr")
         # Сколько из РП+ дня — возврат долга фонда: у подтверждённого дня
         # считает ядро, у ждущего — по предложению (или вписанному руками).
         if r["pending"] and calc._n(budget["norm"]) > 0:
             r["rp_back_plan"] = calc._i(min(calc._n(r["rp_owed_before"]),
-                                            max(0.0, calc._n(r["collected"]) + calc._n(r["collected_cr"])
+                                            max(0.0, calc._n(r["collected"]) + calc._n(r["cr_cover"])
                                                 - calc._n(budget["norm"]))))
         else:
             r["rp_back_plan"] = r["rp_back"]
@@ -1528,17 +1530,18 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
                 # учёт с какого дня (fin_start) и пересчёт сейфа по стопкам
                 start_day=start, safe_fact=_safe_fact(mdoc, book["days"]),
                 prev_month=_prev_month(month), budget=budget,
-                # крипта сейчас: свободная (остаток по заказам, ещё не положенный
-                # в РП+ подтверждённых дней) и на счету РП — экранам, которые
-                # спрашивают, чем платили, и выводят крипту в наличные; сколько
-                # положить в РП+ дня — у самого дня (cr_sug / cr_max)
-                # free_days — сколько свободной можно взять записью этого дня
-                # (вывод в наличные задним числом): не больше остатка на конец
-                # дня и каждого дня после него
-                crypto={**{k: cb[k] for k in ("ready", "rate", "rp", "book", "start_day")},
-                        "free": cb["free_fact"], "free_book": cb["free"], "wallet": cb.get("wallet"),
-                        "free_days": ({d: round(crypto_book.free_at(cb.get("pool") or {}, d), 2)
-                                       for d in days if cb["start_day"] <= d <= today} if cb["ready"] else {})},
+                # крипта сейчас: карман РП и карман ЧП на кошельке — экранам,
+                # которые спрашивают, чем платили, выводят крипту в наличные и
+                # переводят её между РП и ЧП; сколько нормы дня закрыла крипта
+                # — у самого дня (cr_cover). rp_days / np_days — сколько из
+                # кармана можно взять записью этого дня (и задним числом): не
+                # больше остатка на конец дня и каждого дня после него
+                crypto={**{k: cb[k] for k in ("ready", "rate", "rp", "np", "book", "start_day")},
+                        "wallet": cb.get("wallet"), "diff": cb.get("diff"),
+                        "rp_days": {d: max(0.0, crypto_book.rp_min_from(cb["by_day"], d))
+                                    for d in days if sd <= d <= today},
+                        "np_days": {d: max(0.0, crypto_book.rp_min_from(cb["np_by_day"], d))
+                                    for d in days if sd <= d <= today}},
                 # депозиты за все месяцы: что лежит у контрагентов и что вернулось
                 deposits=await _deposits())
     if not light:
@@ -1598,71 +1601,19 @@ async def handle_book(request):
     return _json(book)
 
 
-# ── Крипта РП: проверки перед записью ────────────────────────────────────────
-# Все под _CR_LOCK у того, кто зовёт. None — можно, иначе тело отказа (409).
-async def _cr_alloc_check(day: str, new: float, was: float) -> dict | None:
-    """Сколько крипты кладём в РП+ дня: new — станет, was — уже лежит в книге
-    (у неподтверждённого дня — ноль). Больше свободной этого дня не положить:
-    свободная дня — остаток прошлых дней плюс его крипта по заказам, и не
-    больше того, что не взято днями после (crypto_book.free_at; владелец, 11
-    дек 2026). Меньше сделать можно, только если из положенного ещё не
-    потратили."""
-    import crypto_book
-    if new <= 0 and was <= 0:
-        return None
-    st = await crypto_book.state()
-    if new > 0 and not st["ready"]:
-        return {"error": "crypto_unready"}
-    if new > 0 and day < st["start_day"]:
-        return {"error": "crypto_early", "from": st["start_day"]}
-    delta = round(new - was, 2)
-    if delta > crypto_book.EPS:
-        free = crypto_book.free_at(st["pool"], day)
-        if delta > free + crypto_book.EPS:
-            return {"error": "no_free", "free": free, "max": round(free + was, 2)}
-    if delta < -crypto_book.EPS:
-        have = crypto_book.rp_min_from(st["by_day"], day)
-        if -delta > have + crypto_book.EPS:
-            return {"error": "cr_spent", "have": have, "min": round(was - have, 2)}
-    return None
-
-
-async def _cr_spend_check(day: str, amount: float) -> dict | None:
-    """Расход из РП криптой: на счету РП должно хватать и в этот день, и в
-    каждый следующий — иначе счёт ушёл бы в минус задним числом."""
+# ── Крипта на кошельке: проверка перед записью ───────────────────────────────
+# Под _CR_LOCK у того, кто зовёт. None — можно, иначе тело отказа (409).
+async def _cr_spend_check(day: str, amount: float, pocket: str = "rp") -> dict | None:
+    """Крипта уходит из кармана на кошельке (rp — РП, np — ЧП) записью дня day:
+    расход криптой, вывод в наличные, перевод в другой карман, выплата из ЧП.
+    В кармане должно хватать и в этот день, и в каждый следующий — иначе он
+    ушёл бы в минус задним числом. Отказ — no_crypto {have, pocket}."""
     import crypto_book
     st = await crypto_book.state()
-    if not st["ready"]:
-        return {"error": "crypto_unready"}
-    have = crypto_book.rp_min_from(st["by_day"], day)
+    have = max(0.0, crypto_book.rp_min_from(st["np_by_day" if pocket == "np" else "by_day"], day))
     if amount > have + crypto_book.EPS:
-        return {"error": "no_crypto", "have": have}
+        return {"error": "no_crypto", "have": have, "pocket": pocket}
     return None
-
-
-async def _cr_withdraw_split(day: str, amount: float, fee_ours: float = 0.0):
-    """Вывод крипты в наличные (Доп. РП+ «из крипты»): сначала из свободной,
-    остальное — с крипта-счёта РП в наличные РП (владелец, 2 окт 2026).
-
-    fee_ours — наша половина комиссии: наличных пришло amount, а крипты ушло
-    amount + fee_ours. Берётся тем же порядком — сперва свободная (сначала на
-    сами наличные, остаток её — на комиссию), потом счёт РП. Свободная — та,
-    что есть этим днём (crypto_book.free_at): остаток по заказам на конец дня
-    и не больше того, что не взято днями после.
-
-    Отдаёт (наличные из свободной, наличные с РП, комиссия из свободной, отказ)."""
-    import crypto_book
-    st = await crypto_book.state()
-    if not st["ready"]:
-        return 0.0, 0.0, 0.0, {"error": "crypto_unready"}
-    free = crypto_book.free_at(st["pool"], day)
-    rp = max(0.0, crypto_book.rp_min_from(st["by_day"], day))
-    надо = round(amount + fee_ours, 2)
-    if надо > free + rp + crypto_book.EPS:
-        return 0.0, 0.0, 0.0, {"error": "no_crypto", "free": free, "rp": rp, "have": round(free + rp, 2)}
-    из_свободной = round(min(надо, free), 2)
-    f = round(min(amount, из_свободной), 2)
-    return f, round(amount - f, 2), round(из_свободной - f, 2), None
 
 
 @require_owner
@@ -1686,16 +1637,8 @@ async def handle_day_set(request):
         return _json(отказ, 409)
     who = _who(body)
     async with _CR_LOCK:
-        # День как он был: проверка крипты и журнал распределения (что было в поле)
+        # День как он был — для журнала распределения (что было в поле)
         m = ((await db.fin_days_get(day, day)).get(day) or {}) if field in DIST_FIELDS else {}
-        if field == "collected_cr":
-            if value is not None and value < 0:
-                return _json({"error": "bad_number"}, 400)
-            # у неподтверждённого дня это черновик: в книге его ещё нет
-            было = calc._n(m.get("collected_cr")) if m.get("ok") else 0.0
-            отказ = await _cr_alloc_check(day, calc._n(value), было)
-            if отказ:
-                return _json(отказ, 409)
         # Оплата этим путём — без источника: недостающее из ЧП, как было до
         # 3 окт 2026 (STAR теперь пишет оплату через /book/day/pay).
         src_fields = ["pay_src", "pay_rp", "pay_at", "pay_by"] if field == "pay" else []
@@ -1794,8 +1737,7 @@ async def handle_day_ok(request):
         day = _day_arg(body.get("day"))
         aside = _num(body.get("aside")) or 0
         collected = _num(body.get("collected")) or 0
-        cr = _num(body.get("collected_cr")) if "collected_cr" in body else None
-        if aside < 0 or collected < 0 or (cr is not None and cr < 0):
+        if aside < 0 or collected < 0:
             return _json({"error": "bad_number"}, 400)
     except Exception:                             # noqa: BLE001
         return _json({"error": "bad_request"}, 400)
@@ -1815,24 +1757,18 @@ async def handle_day_ok(request):
             wait, _got = await _cash_wait(day)
             if wait:
                 return _json({"error": "not_collected", "wait": wait}, 409)
-        # Экран, который про крипту не знает, её не трогает: что лежало в дне —
-        # то и остаётся.
-        if cr is None:
-            cr = calc._n(m.get("collected_cr"))
-        было = calc._n(m.get("collected_cr")) if m.get("ok") else 0.0
-        отказ = await _cr_alloc_check(day, cr, было)
-        if отказ:
-            return _json(отказ, 409)
-        await db.fin_day_set(day, {"aside": aside, "collected": collected, "collected_cr": cr,
+        # Крипты в раскладке нет (владелец, 12 дек 2026): делятся наличные.
+        # Сколько нормы дня закрыла крипта, считает книга сама (cr_cover) — в
+        # журнал распределения оно идёт числом на минуту подтверждения.
+        await db.fin_day_set(day, {"aside": aside, "collected": collected,
                                    "ok": True, "ok_at": datetime.now(timezone.utc),
                                    "ok_by": who, "by": who})
     await _touch(day[:7])
-    log.info(f"[fin] {day} раскладка подтверждена: Барракуде {aside}, РП+ наличными {collected}, "
-             f"криптой {cr} · {who or '—'}")
+    log.info(f"[fin] {day} раскладка подтверждена: Барракуде {aside}, РП+ наличными {collected} · {who or '—'}")
     book = await build(day[:7])
     row = next((r for r in (book.get("days") or []) if r.get("day") == day), {})
     await _dist_log("ok", day, who, aside=calc._i(calc._n(aside)), collected=calc._i(calc._n(collected)),
-                    collected_cr=calc._i(calc._n(cr)), np_plus=row.get("np_plus"), base=row.get("base"),
+                    cr_cover=row.get("cr_cover"), np_plus=row.get("np_plus"), base=row.get("base"),
                     again=bool(m.get("ok")))
     return _json({"ok": True, "day": day, "book": book})
 
@@ -1845,9 +1781,10 @@ async def handle_day_undo(request):
     в боте — «вернуть», тем же словом, что у сбора). День
     снова не подтверждён: Барракуда, РП+ и ЧП дня уходят из стопок, деньги
     снова «к распределению»; вписанные суммы остаются в дне черновиком —
-    поправить и подтвердить заново. Крипта дня освобождается (книга крипты
-    считает только подтверждённые дни); из неё уже потратили — 409 cr_spent,
-    как у правки поля. Не подтверждён — 409 not_confirmed; до начала учёта —
+    поправить и подтвердить заново. Крипту дня отмена не трогает: она числится
+    за РП по заказам, подтверждён день или нет (до 12 дек 2026 крипта дня
+    освобождалась, а потраченная не давала отменить — 409 cr_spent).
+    Не подтверждён — 409 not_confirmed; до начала учёта —
     409 before_start. В журнал распределения — запись undo с раскладкой, что
     была; подтверждение до журнала (в дне ok_at, в журнале его нет) перед этим
     дописывается в журнал временем подтверждения, чтобы в истории осталось и
@@ -1868,18 +1805,13 @@ async def handle_day_undo(request):
         m = (await db.fin_days_get(day, day)).get(day) or {}
         if not m.get("ok"):
             return _json({"error": "not_confirmed"}, 409)
-        cr = calc._n(m.get("collected_cr"))
-        if cr > 0:
-            отказ = await _cr_alloc_check(day, 0.0, cr)
-            if отказ:
-                return _json(отказ, 409)
         split = {"aside": calc._i(calc._n(m.get("aside"))), "collected": calc._i(calc._n(m.get("collected"))),
-                 "collected_cr": calc._i(cr), "np_plus": row.get("np_plus"), "base": row.get("base")}
+                 "cr_cover": row.get("cr_cover"), "np_plus": row.get("np_plus"), "base": row.get("base")}
         await _dist_backfill(day, m, split)
         await db.fin_day_set(day, {"by": who}, unset=["ok", "ok_at", "ok_by"])
     await _touch(day[:7])
     log.info(f"[fin] {day} выручка возвращена к распределению (было: Барракуде {split['aside']}, "
-             f"РП+ наличными {split['collected']}, криптой {split['collected_cr']}) · {who or '—'}")
+             f"РП+ наличными {split['collected']}) · {who or '—'}")
     await _dist_log("undo", day, who, **split)
     await backdate.notify(day, who, "финансы: выручка возвращена к распределению",
                           f"было: Барракуде {split['aside']}, в РП {split['collected']} AED")
@@ -1997,9 +1929,16 @@ async def _line_get(month: str, lid: str):
 
 @require_owner
 async def handle_entry_add(request):
-    """POST {day, book: rp|np|in, amount, comment, who, line, kind, as} —
-    строка расхода из фонда (rp, со строкой бюджета), выплаты из прибыли (np)
-    или прихода в фонд (in)."""
+    """POST {day, book: rp|np|in|mv, amount, comment, who, line, kind, pay, as} —
+    строка расхода из фонда (rp, со строкой бюджета), выплаты из прибыли (np),
+    прихода в фонд (in) или перевода между счетами (mv: from, to).
+
+    pay = crypto — деньги с кошелька, а не из сейфа: расход из РП — из кармана
+    РП; перевод — крипта из кармана РП в карман ЧП или обратно (владелец,
+    12 дек 2026: «надо добавить возможность забирать крипту из рп в чп тоже /
+    то есть сделать такой вид перевода»), другие пары счетов — 400 bad_move;
+    выплата из прибыли — из кармана ЧП. В кармане не хватает (этим днём или
+    любым следующим) — 409 no_crypto {have, pocket}; force этого не снимает."""
     try:
         body = await request.json()
         day = _day_arg(body.get("day"))
@@ -2054,10 +1993,14 @@ async def handle_entry_add(request):
         if dep_use < 0 or dep_use > amount + 0.005 or (dep_use > 0 and not line):
             return _json({"error": "bad_dep_use"}, 400)
         # Чем платили расход из РП (владелец, 2 окт 2026): наличными — из
-        # наличных РП, криптой — с крипта-счёта РП.
-        pay_way = str(body.get("pay") or "") if book == "rp" else ""
+        # наличных РП, криптой — с кошелька, из кармана РП. С 12 дек 2026
+        # «криптой» бывают ещё перевод РП ⇄ ЧП и выплата из ЧП.
+        pay_way = str(body.get("pay") or "") if book in ("rp", "mv", "np") else ""
         if pay_way not in PAY_WAYS:
             return _json({"error": "bad_pay"}, 400)
+        # Крипта на кошельке — только у РП и ЧП: у Барракуды кармана нет.
+        if book == "mv" and pay_way == "crypto" and {mv_from, mv_to} != {"rp", "np"}:
+            return _json({"error": "bad_move"}, 400)
         # Комиссия вывода крипты — в USDT, как её сняли (владелец, 2 окт 2026).
         fee_usdt = (_num(body.get("fee_usdt"), 6) or 0) if src == "crypto" else 0
         if fee_usdt < 0:
@@ -2150,7 +2093,9 @@ async def handle_entry_add(request):
         # Больше, чем лежит в стопке (с этого дня и дальше — чтобы ни один
         # день не ушёл в минус), не перевести: 409 с остатком; force — всё равно.
         doc["from"], doc["to"] = mv_from, mv_to
-        if not force:
+        # перевод криптой стопок сейфа не трогает: хватает ли крипты в кармане,
+        # проверяется ниже, под замком
+        if not force and pay_way != "crypto":
             книга = await build(day[:7], light=True)
             have = min(calc._n(r["stack_" + mv_from]) for r in книга["days"] if r["day"] >= day)
             if amount > have + 0.005:
@@ -2158,21 +2103,27 @@ async def handle_entry_add(request):
                               "from_t": STACK_T[mv_from]}, 409)
     async with _CR_LOCK:
         if pay_way == "crypto":
-            # криптой уходит только то, что не покрыто депозитом
-            отказ = await _cr_spend_check(day, amount - dep_use) if amount - dep_use > 0.005 else None
+            if book == "rp":
+                # криптой уходит только то, что не покрыто депозитом
+                отказ = await _cr_spend_check(day, amount - dep_use) if amount - dep_use > 0.005 else None
+            else:
+                # перевод — из кармана, откуда переводят; выплата из прибыли — из кармана ЧП
+                отказ = await _cr_spend_check(day, amount, mv_from if book == "mv" else "np")
             if отказ:
                 return _json(отказ, 409)
             doc["pay"] = "crypto"
         комиссия = None
         if src == "crypto":
+            # Вывод крипты в наличные: из кармана РП «на кошельке» в наличную
+            # стопку РП, всей суммой. Наличных пришло amount, а крипты ушло
+            # amount + наша половина комиссии — столько и должно лежать в кармане.
             import crypto_book
             курс = crypto_book.rate()
             fee = round(float(fee_usdt) * курс, 2)                 # вся комиссия, в наших дирхамах
             наша = round(fee * crypto_book.FEE_OURS, 2)            # половина — на нас
-            f, r, из_свободной, отказ = await _cr_withdraw_split(day, amount, наша)
+            отказ = await _cr_spend_check(day, round(amount + наша, 2))
             if отказ:
                 return _json(отказ, 409)
-            doc["cr_free"], doc["cr_rp"] = f, r
             if наша > 0:
                 # Наша половина — расход РП «криптой», своей строкой в РП−:
                 # по ней видно, куда ушла разница между наличными и USDT.
@@ -2180,7 +2131,7 @@ async def handle_entry_add(request):
                             "comment": "Комиссия за вывод крипты", "who": "", "line": "", "kind": "",
                             "by": by, "at": datetime.now(timezone.utc), "photo": False, "pay": "crypto",
                             "fee_of": doc["_id"], "fee_usdt": fee_usdt, "fee": fee}
-                doc.update(fee_usdt=fee_usdt, fee=fee, fee_ours=наша, fee_free=из_свободной,
+                doc.update(fee_usdt=fee_usdt, fee=fee, fee_ours=наша,
                            fee_entry=комиссия["_id"], fee_rate=курс)
         if photo:
             await db.expense_photo_set("fin:" + doc["_id"], photo, thumb)
@@ -2195,17 +2146,16 @@ async def handle_entry_add(request):
              + (" · депозит" if deposit else "")
              + (" · чек" if photo else " · чека нет" if no_receipt else "")
              + (f" · из депозита {doc['dep_use']}" if doc.get("dep_use") else "")
-             + (f" · из свободной крипты {doc['cr_free']}, с крипта-счёта РП {doc['cr_rp']}"
-                if src == "crypto" else "")
+             + (" · вывод крипты в наличные" if src == "crypto" else "")
              + (f" · комиссия {doc['fee_usdt']} USDT = {doc['fee']} AED, наша половина {doc['fee_ours']}"
-                f" (из свободной {doc['fee_free']})" if doc.get("fee_ours") else ""))
+                if doc.get("fee_ours") else ""))
     await backdate.notify(day, by, "финансы: " + (f"перевод {STACK_T[mv_from]} → {STACK_T[mv_to]}" if book == "mv"
-                                                 else BOOK_T.get(book, book)),
+                                                 else BOOK_T.get(book, book))
+                          + (" криптой" if pay_way == "crypto" and book != "rp" else ""),
                           f"{amount} AED {who} {doc['comment']}".strip()
                           + (f" · {doc['car_t']}" if doc.get("car_t") else ""))
-    return _json({"ok": True, "id": doc["_id"], "cr_free": doc.get("cr_free"),
-                  "cr_rp": doc.get("cr_rp"), "fee": doc.get("fee"), "fee_ours": doc.get("fee_ours"),
-                  "fee_free": doc.get("fee_free"), "fee_id": doc.get("fee_entry") or "",
+    return _json({"ok": True, "id": doc["_id"], "fee": doc.get("fee"), "fee_ours": doc.get("fee_ours"),
+                  "fee_id": doc.get("fee_entry") or "",
                   "book": await build(day[:7])})
 
 
@@ -2382,7 +2332,10 @@ async def handle_entry_no_receipt(request):
 
 @require_owner
 async def handle_entry_del(request):
-    """DELETE {id, as} — убрать строку; аванс тянет за собой своё удержание."""
+    """DELETE {id, as} — убрать строку; аванс тянет за собой своё удержание.
+    Перевод криптой между карманами РП и ЧП убирается, только пока крипта лежит
+    в кармане, куда её перевели: уже потрачена или забрана — 409 cr_spent
+    {have, pocket}."""
     try:
         body = await request.json()
         eid = str(body.get("id") or "")
@@ -2399,6 +2352,13 @@ async def handle_entry_del(request):
         if used:
             return _json({"error": "dep_used", "n": len(used)}, 409)
     async with _CR_LOCK:
+        if old.get("book") == "mv" and old.get("pay") == "crypto":
+            # перевод вернётся в карман, откуда ушёл, — значит, уйдёт из того,
+            # куда пришёл: там должно хватать этим днём и каждым следующим
+            отказ = await _cr_spend_check(str(old.get("day") or ""), calc._n(old.get("amount")),
+                                          "np" if old.get("to") == "np" else "rp")
+            if отказ:
+                return _json({**отказ, "error": "cr_spent"}, 409)
         await db.fin_entry_del(eid)
         if old.get("split_of"):
             # Депозит, выделенный из расхода (handle_entry_split): убрали его —
@@ -3687,7 +3647,6 @@ async def handle_pay_history(request):
 FIELD_T = {
     "handed_fact": "сдали по факту", "ordered_fact": "заказали по счёту",
     "aside": "отложили Барракуде", "collected": "отложили в РП", "pay": "оплата Барракуде",
-    "collected_cr": "в РП криптой",
     "extra_rp": "приход в фонд", "pay_b": "оплата Барракуде из отложенного",
     "pay_b_extra": "оплата Барракуде сверх отложенного", "note": "заметка дня",
 }

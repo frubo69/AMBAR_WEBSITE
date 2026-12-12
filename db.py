@@ -3293,9 +3293,11 @@ async def cash_events_since(at_iso: str) -> list:
 # ── Журнал распределения (finance_routes.handle_day_ok / handle_day_set,
 # owner_routes.cash_history) ─────────────────────────────────────────────────
 # Запись — одно нажатие: {kind: ok|set, day, at, by (имя, не id), …}. ok —
-# «Подтвердить распределение»: aside, collected, collected_cr, np_plus, base —
-# раскладка и выручка дня на момент подтверждения, again — день уже был
-# подтверждён; set — правка поля уже подтверждённого дня: field, value, was.
+# «Подтвердить распределение»: aside, collected, np_plus, base — раскладка и
+# выручка дня на момент подтверждения, cr_cover — сколько нормы РП+ дня в ту
+# минуту закрыла крипта (с 12 дек 2026; до этого — collected_cr, «РП+
+# криптой», вписанное числом), again — день уже был подтверждён; set — правка
+# поля уже подтверждённого дня: field, value, was.
 # Черновик неподтверждённого дня сюда не идёт — его запишет подтверждение.
 async def dist_event_add(doc: dict) -> None:
     db = _db_or_none()
@@ -3309,7 +3311,7 @@ async def dist_events_since(at_iso: str) -> list:
     if db is None: return []
     return await db.dist_events.find({"at": {"$gte": at_iso}},
                                      {"_id": 1, "kind": 1, "day": 1, "at": 1, "by": 1, "aside": 1, "collected": 1,
-                                      "collected_cr": 1, "np_plus": 1, "base": 1, "again": 1, "field": 1,
+                                      "collected_cr": 1, "cr_cover": 1, "np_plus": 1, "base": 1, "again": 1, "field": 1,
                                       "value": 1, "was": 1}).sort("at", -1).to_list(length=2000)
 
 
@@ -8003,7 +8005,9 @@ async def crypto_moves(direction: str = "") -> list:
 
 
 async def fin_days_crypto() -> list:
-    """Подтверждённые дни, в чьём РП+ есть крипта: [{_id: день, collected_cr}]."""
+    """Подтверждённые дни, в чьём РП+ была крипта: [{_id: день, collected_cr}].
+    С 12 дек 2026 книга крипты их не читает: крипта дня числится за РП сразу,
+    по заказам; поле осталось у дней, подтверждённых раньше."""
     d = _db_or_none()
     if d is None: return []
     cur = d.fin_days.find({"ok": True, "collected_cr": {"$gt": 0}}, {"collected_cr": 1})
@@ -8011,14 +8015,17 @@ async def fin_days_crypto() -> list:
 
 
 async def fin_entries_crypto() -> list:
-    """Записи книги, которые двигают крипту: РП− «криптой» и вывод крипты в
-    наличные (Доп. РП+ «из крипты» с раскладкой)."""
+    """Записи книги, которые двигают крипту на кошельке: РП− «криптой», вывод
+    крипты в наличные (Доп. РП+ «из крипты»), перевод криптой между карманами
+    РП и ЧП, забранное из ЧП криптой."""
     d = _db_or_none()
     if d is None: return []
     cur = d.fin_entries.find({"$or": [{"book": "rp", "pay": "crypto"},
-                                      {"book": "in", "src": "crypto"}]},
+                                      {"book": "in", "src": "crypto"},
+                                      {"book": "mv", "pay": "crypto"},
+                                      {"book": "np", "pay": "crypto"}]},
                              {"day": 1, "book": 1, "amount": 1, "pay": 1, "src": 1,
-                              "cr_free": 1, "cr_rp": 1, "fee_free": 1, "wal": 1, "at": 1})
+                              "from": 1, "to": 1, "deposit": 1, "dep_use": 1, "wal": 1, "at": 1})
     return await cur.to_list(length=20000)
 
 
@@ -8060,7 +8067,7 @@ async def orders_between(since_iso: str, until_iso: str) -> list:
 async def orders_crypto_since(since_iso: str) -> list:
     """Доставленные заказы, в оплате которых может быть крипта (способ
     «крипта», отметка crypto_paid или раскладка оплаты), по времени приёма с
-    since_iso и дальше — приход книги крипты «к распределению» (crypto_book).
+    since_iso и дальше — приход кармана РП «на кошельке» (crypto_book).
     Отбор здесь с запасом: сколько из заказа крипта, решает
     cash_math.book_crypto — та же функция, что считает «Крипту» дня в книге
     финансов из orders_between; условия по статусу и тесту — те же."""

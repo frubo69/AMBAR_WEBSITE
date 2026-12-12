@@ -185,7 +185,7 @@ const fbMonthT = m => 'Месяц ' + m, fbActSet = () => {}, _setText = (id, t)
 const accFinRP = () => { FINRP++; TEXT.accTitle = 'РП'; }, _meName = () => 'Тест', _toast = t => { TOAST.push(t); };
 const askDialog = async (...a) => { ASKED.push(a); return ASK; }, fbAskDay = async () => true;
 const accDay = () => F.today, RPO = {busy: false}, rpoBusy = () => {}, fbShotMark = () => {}, fbIsOther = () => false, fbLineBal = () => 0, fbAskPay = async () => '';
-const fbCr = () => ({ready: true, free: 0, rp: 9610.79, rate: 3.5});
+const fbCr = () => ({ready: true, rp: 9610.79, np: 0, rate: 3.5});
 const fbCrHint = () => { HINTS++; }, cklBar = () => { CKL++; };
 const FB = {month: F.month, months: {[F.month]: F.book}, inSrc: '', rpPage: null};
 const fbBook = m => FB.months[m] || null;
@@ -316,7 +316,7 @@ def страница(данные):
         "fbAmt / fbTxt": (_line(src, "function fbAmt(id){") or "") + (_line(src, "function fbTxt(id){") or "") or None,
         "apAmt": _fn(src, "function apAmt(v, o){"),
         "apEmpty": _line(src, "function apEmpty(icon, text, card){"),
-        "fbCrFree": _fn(src, "function fbCrFree(c, day){"),      # свободная крипта дня записи (11 дек 2026)
+        "fbCrHave": _fn(src, "function fbCrHave(c, day, pocket){"),   # крипта кармана на день записи (12 дек 2026)
         "apCrHintHtml": _fn(src, "function apCrHintHtml(day, amount, feeUsdt){"),
         "apKbOut": _fn(src, "function apKbOut(){"),
         "fbAddToggle": _fn(src, "function fbAddToggle(book){"),

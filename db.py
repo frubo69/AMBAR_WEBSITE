@@ -3294,8 +3294,8 @@ async def cash_events_since(at_iso: str) -> list:
 # owner_routes.cash_history) ─────────────────────────────────────────────────
 # Запись — одно нажатие: {kind: ok|set, day, at, by (имя, не id), …}. ok —
 # «Подтвердить распределение»: aside, collected, np_plus, base — раскладка и
-# выручка дня на момент подтверждения, cr_cover — сколько нормы РП+ дня в ту
-# минуту закрыла крипта (с 12 дек 2026; до этого — collected_cr, «РП+
+# выручка дня на момент подтверждения, cr_in — крипта дня, вся в РП+, какой
+# она была в ту минуту (с 12 дек 2026; до этого — collected_cr, «РП+
 # криптой», вписанное числом), again — день уже был подтверждён; set — правка
 # поля уже подтверждённого дня: field, value, was.
 # Черновик неподтверждённого дня сюда не идёт — его запишет подтверждение.
@@ -3311,7 +3311,7 @@ async def dist_events_since(at_iso: str) -> list:
     if db is None: return []
     return await db.dist_events.find({"at": {"$gte": at_iso}},
                                      {"_id": 1, "kind": 1, "day": 1, "at": 1, "by": 1, "aside": 1, "collected": 1,
-                                      "collected_cr": 1, "cr_cover": 1, "np_plus": 1, "base": 1, "again": 1, "field": 1,
+                                      "collected_cr": 1, "cr_in": 1, "np_plus": 1, "base": 1, "again": 1, "field": 1,
                                       "value": 1, "was": 1}).sort("at", -1).to_list(length=2000)
 
 

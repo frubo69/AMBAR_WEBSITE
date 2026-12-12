@@ -6,8 +6,8 @@
 каждом запуске тестов, а не раз в неделю.
 
 Плюс проверка самого фаззера: испорченное ядро он обязан ловить — и в
-наличных, и в крипте на кошельке (карманы РП и ЧП, перенос сверх нормы;
-12 дек 2026); а цепочки на настоящих ручках обязаны до крипты доходить —
+наличных, и в крипте на кошельке (карманы РП и ЧП; вся крипта дня — РП+
+своего дня, без переноса; 12 дек 2026); а цепочки на настоящих ручках обязаны до крипты доходить —
 и принятыми ходами, и отказами.
 
     python3 tools/test_finance_fuzz.py
@@ -67,14 +67,19 @@ for имя, a, b in (
     ("расход криптой уходит и из наличных РП", "rp_st = rp_st + collected_c + extra_rp - (exp_sum - exp_cr - exp_hands) - pay_rp + mv_rp",
      "rp_st = rp_st + collected_c + extra_rp - (exp_sum - exp_hands) - pay_rp + mv_rp"),
     ("вывод крипты в наличные не уходит из кармана РП", "rp_cr = rp_cr + cr_in - exp_cr - cr_cash - mv_cr", "rp_cr = rp_cr + cr_in - exp_cr - mv_cr"),
-    ("лишняя крипта не переходит на следующий день", "return round(cover, 2), round(over - taken, 2), round(taken, 2)",
-     "return round(cover, 2), 0.0, round(taken, 2)"),
-    ("крипта закрывает больше нормы", "cover = min(_n(norm), total)", "cover = total"),
-    ("перенос прошлых дней норму не закрывает", "total = max(0.0, _n(carry_in)) + max(0.0, _n(cr_in))", "total = max(0.0, _n(cr_in))"),
-    ("перевод в ЧП с переноса не снимается", "taken = min(over, max(0.0, _n(to_np)))", "taken = 0.0"),
-    ("перевод в ЧП снимает и закрытую криптой норму", "taken = min(over, max(0.0, _n(to_np)))", "taken = max(0.0, _n(to_np))"),
-    ("возврат долга фонда не видит закрытое криптой", "above = max(0.0, collected_c + cr_cover - norm) if norm > 0 else 0.0",
+    # вся крипта дня — РП+ своего дня, больше она нормы или нет (владелец, 12 дек 2026)
+    ("крипта дня сверх нормы до кармана РП не доходит", "rp_cr = rp_cr + cr_in - exp_cr - cr_cash - mv_cr",
+     "rp_cr = rp_cr + (min(cr_in, norm) if norm > 0 else cr_in) - exp_cr - cr_cash - mv_cr"),
+    ("крипта дня сверх нормы в приход фонда не идёт", "rp = rp + collected_c + cr_in + extra_rp - cr_cash + exp_hands - exp_sum - pay_rp + mv_rp - mv_cr",
+     "rp = rp + collected_c + (min(cr_in, norm) if norm > 0 else cr_in) + extra_rp - cr_cash + exp_hands - exp_sum - pay_rp + mv_rp - mv_cr"),
+    ("крипта месяца в приходе РП не считается", "rp_in = t['collected'] + t['cr_in'] + t['extra_rp'] - t['cr_cash'] + t['expenses_hands']",
+     "rp_in = t['collected'] + t['extra_rp'] - t['cr_cash'] + t['expenses_hands']"),
+    ("возврат долга фонда не видит крипту дня", "above = max(0.0, collected_c + cr_in - norm) if norm > 0 else 0.0",
      "above = max(0.0, collected_c - norm) if norm > 0 else 0.0"),
+    ("в возврат долга фонда крипта дня идёт только до нормы", "above = max(0.0, collected_c + cr_in - norm) if norm > 0 else 0.0",
+     "above = max(0.0, collected_c + min(cr_in, norm) - norm) if norm > 0 else 0.0"),
+    ("возврат долга фонда ждёт подтверждения дня и у крипты", "above = max(0.0, collected_c + cr_in - norm) if norm > 0 else 0.0",
+     "above = max(0.0, collected_c + (0.0 if skip else cr_in) - norm) if norm > 0 else 0.0"),
 ):
     assert src.count(a) == 1, имя
     mod = importlib.util.module_from_spec(importlib.util.spec_from_loader("calc_mut", loader=None))

@@ -66,14 +66,15 @@ def compute(days: list[dict], opening: dict) -> dict:
                         второй карман РП, крипту не распределяем, распределяем
                         только наличные): с первого дня книги крипты вся она
                         сразу числится за РП — карман «на кошельке»; в сейф не
-                        ложится и подтверждения дня не ждёт
-         cr_cover       сколько нормы РП+ дня закрыла крипта (крипта дня и
-                        перенос прошлых дней): наличными в РП+ кладут только
-                        то, чего не хватило. Считает finance_routes.build
-                        (cr_split ниже); здесь по нему видно, сколько в РП+
-                        собрано сверх нормы (rp_owed)
-         cr_carry       крипта сверх нормы на конец дня — в счёт нормы следующих
-                        дней; здесь проходит в строку дня и в закрытие месяца
+                        ложится и подтверждения дня не ждёт. Вся она — РП+
+                        этого же дня, больше она нормы или нет (владелец, 12 дек
+                        2026: «каждый день ВСЯ крипта которая у нас естть идет
+                        на рп / не важно юольше это еждгнвного рп + илм нет /
+                        если меньше - докидываем наличкой / но не копим крипту в
+                        общем»): наличными в РП+ кладут только то, чего до нормы
+                        не хватило (считает finance_routes.build), на следующие
+                        дни ничего не откладывается. Здесь по ней видно,
+                        сколько в РП+ собрано сверх нормы (rp_owed)
          extra_rp       доп. приход в фонд РП наличными (не из выручки); вывод
                         крипты в наличные тоже здесь, всей суммой
          cr_cash        вывод крипты в наличные, всей суммой: не новый приход,
@@ -154,7 +155,6 @@ def compute(days: list[dict], opening: dict) -> dict:
     # Крипта ЧП: то, что перевели из крипты РП в ЧП и ещё не забрали, — тоже на
     # кошельке, а не в сейфе.
     np_cr = _n(opening.get('np_cr_open'))
-    cr_carry = 0.0    # крипта сверх нормы на конец последнего дня — закрытие месяца
     # Что фонд отдал Баракуде и ещё не вернул (владелец, 3 окт 2026: «в
     # последующем предлагать собрать больше на следующий день, пока не вернёмся
     # к тому РП, который по состоянию на этот день должен быть»). Возвращается
@@ -222,8 +222,6 @@ def compute(days: list[dict], opening: dict) -> dict:
         dep_lost = z(d.get('dep_lost'))
         dep = dep + dep_paid - dep_back - dep_lost - dep_use
         cr_in = z(d.get('cr_in'))
-        cr_cover = z(d.get('cr_cover'))
-        cr_carry = z(d.get('cr_carry'))
         cr_cash = z(d.get('cr_cash'))
         pays = [] if before else (d.get('payouts') or [])
         pay_sum = sum(_n(e.get('amount')) for e in pays)
@@ -276,10 +274,12 @@ def compute(days: list[dict], opening: dict) -> dict:
         safe_b = safe_b + aside_c + mv_b - pay_b
         debt_b = debt_b + ordered - pay_b - pay_b_extra - pay_rp
         # Долг фонда: отданное Баракуде сегодня прибавляется, а собранное в РП+
-        # сверх нормы (подтверждённого дня) его возвращает — в тот же день или
-        # в следующие. Без нормы возврат не распознать: тогда он не считается.
+        # сверх нормы его возвращает — в тот же день или в следующие. РП+ дня —
+        # наличные подтверждённого дня и вся крипта дня: крипта сверх нормы
+        # остаётся в РП этим же днём и долг возвращает тоже. Без нормы возврат
+        # не распознать: тогда он не считается.
         owed_before = owed + pay_rp
-        above = max(0.0, collected_c + cr_cover - norm) if norm > 0 else 0.0
+        above = max(0.0, collected_c + cr_in - norm) if norm > 0 else 0.0
         rp_back = min(owed_before, above)
         owed = owed_before - rp_back
         # Фонд целиком (наличные + крипта): перекладка крипты в наличные его
@@ -307,7 +307,7 @@ def compute(days: list[dict], opening: dict) -> dict:
             base=_i(base), gap=_i(gap),
             ordered=_i(ordered), ordered_extra=_i(ordered_extra),
             aside=_i(aside), collected=_i(collected), extra_rp=_i(extra_rp),
-            cr_in=_i(cr_in), cr_cover=_i(cr_cover), cr_carry=_i(cr_carry), cr_cash=_i(cr_cash),
+            cr_in=_i(cr_in), cr_cash=_i(cr_cash),
             cr_to_np=_i(cr_to_np), cr_to_rp=_i(cr_to_rp),
             expenses_cr_sum=_i(exp_cr), stack_rp_cr=_i(rp_cr), stack_np_cr=_i(np_cr),
             expenses_hands_sum=_i(exp_hands), kept=_i(kept),
@@ -405,8 +405,6 @@ def compute(days: list[dict], opening: dict) -> dict:
                 open_np_cr=_i(_n(opening.get('np_cr_open'))), np_cr=_i(np_cr),
                 np_all=_i(np_st + np_cr),
                 cr_to_np=_i(t['cr_to_np']), cr_to_rp=_i(t['cr_to_rp']), np_cr_out=_i(t['payouts_cr']),
-                # крипта сверх нормы на конец месяца — в счёт нормы следующего
-                cr_carry=_i(cr_carry),
                 # отдано Баракуде из фонда за месяц, что из этого уже вернулось
                 # собранным сверх нормы, и что фонду ещё должны (на конец)
                 rp_b=_i(t['pay_rp']), rp_back=_i(t['rp_back']), rp_owed=_i(owed),
@@ -466,29 +464,5 @@ def carry_from(prev: dict | None) -> dict:
         rp_open=safe.get('rp'), np_open=safe.get('np'),
         rp_owed_open=safe.get('rp_owed'),
         dep_open=safe.get('dep'),
-        cr_carry_open=safe.get('cr_carry'),
     )
 
-
-def cr_split(carry_in: float, cr_in: float, norm: float, to_np: float = 0.0) -> tuple:
-    """Крипта дня против нормы РП+ дня.
-
-    Владелец, 11 дек 2026: «если 9 поступило 11350, распределил 8к — у меня
-    осталось 3350, на след. день капнуло ещё 7, я распределил 8к — осталось на
-    11 число…»; 12 дек 2026 — кошелёк стал вторым карманом РП: крипта по
-    заказам вся и сразу числится за РП, делятся только наличные. Арифметика та
-    же: норму дня сначала закрывает крипта — крипта этого дня и перенос
-    прошлых, — наличными в РП+ кладут только остаток; что сверх нормы — в счёт
-    нормы следующих дней (перенос). Крипта, переведённая за день из РП в ЧП,
-    снимается только с переноса: закрытую криптой норму дня перевод не трогает
-    — как и перевод наличных РП → ЧП не меняет, сколько РП+ положено дню.
-    Нормы нет — закрывать нечего и переносить нечего.
-
-    Отдаёт (закрыто криптой, перенос на следующий день, снято с переноса переводом в ЧП)."""
-    if _n(norm) <= 0:
-        return 0.0, 0.0, 0.0
-    total = max(0.0, _n(carry_in)) + max(0.0, _n(cr_in))
-    cover = min(_n(norm), total)
-    over = total - cover
-    taken = min(over, max(0.0, _n(to_np)))
-    return round(cover, 2), round(over - taken, 2), round(taken, 2)

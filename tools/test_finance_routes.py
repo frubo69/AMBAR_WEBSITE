@@ -184,7 +184,7 @@ async def main():
        ((["MAR"], []), ([], ["JBR", "MAR"]), (["MAR"], ["JBR"])))
     print("— бегущие остатки и переносы из августа (по факту пересчёта)")
     eq("opening carried: стопки августа (старый carry_np → ЧП), факты пересчёта больше не читаются", b["opening_carried"], dict(carry_np=0, safe_b_open=34500, debt_b_open=110198, rp_open=0, np_open=41030, rp_owed_open=0, dep_open=0,
-                                  cr_carry_open=0))    # крипта сверх нормы на конец месяца — в счёт нормы следующего (12 дек 2026)
+                                  ))                   # «крипты сверх нормы» в открытии нет: в месяц переходят только карманы (12 дек 2026)
     eq("opening explicit (storage/факты — не поля)", b["opening_explicit"], {})
     eq("safe_b d3 = 34500 + 100 − 60", d3["safe_b"], 34540)
     eq("debt_b d3 = 110198 + 640 − 60", d3["debt_b"], 110778)

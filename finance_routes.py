@@ -1181,13 +1181,6 @@ async def _opening(month: str, depth: int = 0) -> dict:
         prev = _prev_month(month)
         prev_doc = await db.fin_month_get(prev)
         cache = prev_doc.get("carry_cache")
-        if isinstance(cache, dict) and "np_open" in cache and "cr_carry_open" not in cache:
-            # Закрытие посчитано до 12 дек 2026: в нём нет крипты сверх нормы,
-            # переходящей в следующий месяц. Месяцу раньше первого дня книги
-            # крипты она и не нужна (переносить нечего); иначе — пересчитать.
-            import crypto_book
-            if prev >= (await crypto_book.start())[:7]:
-                cache = None
         if isinstance(cache, dict) and "np_open" in cache:
             # закрытый месяц уже считали: его закрытие лежит в его же документе
             # и стирается любой правкой этого или более раннего месяца (_touch)
@@ -1352,12 +1345,13 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
     # Книга крипты (crypto_book). Владелец, 12 дек 2026: кошелёк — второй
     # карман РП, и больше ничей; крипту не распределяем, распределяем только
     # наличные. Крипта по заказам вся и сразу числится за РП (карман «на
-    # кошельке»), «свободной крипты к распределению» нет. Арифметика дня —
-    # прежняя (владелец, 11 дек 2026: «если 9-го поступило 11350, распределил
-    # 8к — у меня осталось 3350, на след. день капнуло ещё 7, я распределил 8к
-    # — осталось на 11 число»): норму РП+ дня сначала закрывает крипта — крипта
-    # этого дня и перенос прошлых, — наличными в РП+ идёт только остаток до
-    # нормы; крипта сверх нормы — в счёт нормы следующих дней (calc.cr_split).
+    # кошельке»), «свободной крипты к распределению» нет. Вся крипта дня — РП+
+    # этого же дня, больше она нормы или нет (владелец, тем же днём: «каждый
+    # день ВСЯ крипта которая у нас естть идет на рп / не важно юольше это
+    # еждгнвного рп + илм нет / если меньше - докидываем наличкой / но не копим
+    # крипту в общем»): крипты меньше нормы — наличными в РП+ идёт остаток до
+    # нормы; крипты хватает или больше — наличных в РП+ по предложению ноль, и
+    # на следующие дни ничего не откладывается: назавтра счёт с нуля.
     # До 12 дек крипта дня ждала подтверждения дня и вписывалась в «РП+
     # криптой» числом; неподтверждённая висела «к распределению», а расход
     # криптой в такие дни уводил крипта-счёт РП в минус.
@@ -1373,12 +1367,8 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
     else:
         opening["opening"]["rp_cr_open"] = crypto_book.rp_before(cb["by_day"], days[0])
         opening["opening"]["np_cr_open"] = crypto_book.rp_before(cb["np_by_day"], days[0])
-    # Крипта по заказам, по дням, и перенос крипты сверх нормы на начало месяца:
-    # из закрытия прошлого месяца; в месяце первого дня книги крипты (и раньше)
-    # он начинается с нуля.
+    # Крипта по заказам, по дням.
     cr_days = cb.get("orders_days") or {}
-    cr_carry = calc._n(opening["opening"].get("cr_carry_open")) if sd and days[0] > sd else 0.0
-    opening["opening"]["cr_carry_open"] = cr_carry
     # Сверка смены (shift_recon, владелец, 9 окт 2026): разница по факту —
     # подтверждённая оператором у водителя или вписанная старшим в «Сборе
     # выручки» — встаёт в «Собрал по факту», пока число не вписано руками здесь.
@@ -1419,28 +1409,23 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
                 aside, aside_src = float(int(base // 2)), "half"
         # Крипта дня (владелец, 2 окт 2026: «сначала считай, сколько криптой
         # пришло…, потом — сколько докинуть из налички»; 12 дек 2026: крипта
-        # по заказам — сразу за РП). cr_in — крипта дня по заказам; cr_cover —
-        # сколько нормы дня закрыла крипта (этого дня и перенос прошлых);
-        # cr_carry — что сверх нормы перешло на следующий день. Крипта,
-        # переведённая за день из РП в ЧП, снимается с переноса: закрытое
-        # криптой остаётся закрытым. День ждёт подтверждения или подтверждён —
-        # крипте всё равно: от подтверждения зависят только наличные. Будущий
-        # день ничего не закрывает — перенос проходит через него как есть.
+        # по заказам — сразу за РП, вся — этим же днём). cr_in — крипта дня по
+        # заказам: она и есть «РП криптой» дня, сколько бы её ни было. День
+        # ждёт подтверждения или подтверждён — крипте всё равно: от
+        # подтверждения зависят только наличные. Переводы крипты между РП и
+        # ЧП — отдельные движения карманов, РП+ дня они не меняют (как и
+        # перевод наличных между стопками).
         cr_on = bool(sd) and d >= sd and not before
         cr_in = calc._n(cr_days.get(d)) if cr_on else 0.0
-        cr_cover = 0.0
-        if cr_on and d <= today:
-            в_чп = sum(calc._n(x.get("amount")) for x in en["mv"]
-                       if x.get("pay") == "crypto" and x.get("from") == "rp" and x.get("to") == "np")
-            cr_cover, cr_carry, _ = calc.cr_split(cr_carry, cr_in, budget["norm"], в_чп)
         collected, collected_src = m.get("collected"), "manual"
         if collected is None:
             collected_src = ""
             if past and base > 0 and budget["norm"]:
-                # наличными — то, чего до нормы не хватило после крипты; до
-                # целого дирхама вверх: крипта бывает с копейками (USDT × 3.5),
-                # а наличные копейками не докладывают
-                collected = float(min(math.ceil(max(0.0, calc._n(budget["norm"]) - cr_cover) - 1e-9),
+                # наличными — то, чего до нормы не хватило после крипты дня
+                # (крипты не меньше нормы — ноль); до целого дирхама вверх:
+                # крипта бывает с копейками (USDT × 3.5), а наличные копейками
+                # не докладывают
+                collected = float(min(math.ceil(max(0.0, calc._n(budget["norm"]) - cr_in) - 1e-9),
                                       max(0.0, base - calc._n(aside))))
                 collected_src = "norm"
         extra_in = sum(calc._n(x.get("amount")) for x in en["in"])
@@ -1456,8 +1441,7 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
             day=d, gross=s["gross"], cash=s["cash"], card=s["card"], crypto=s["crypto"],
             debt=s["debt"], tips=s["tips"], tea=s["tea"], spend=sp["spend"], handed=handed, before=before,
             handed_fact=fact, handed_src=fact_src, ordered=ordered, ordered_extra=pu["ordered_extra"], kept=sp["kept"],
-            aside=aside, collected=collected, cr_in=cr_in, cr_cover=cr_cover, cr_carry=cr_carry,
-            cr_cash=cr_cash,
+            aside=aside, collected=collected, cr_in=cr_in, cr_cash=cr_cash,
             extra_rp=calc._n(m.get("extra_rp")) + extra_in,
             dep_back=dep_back, dep_lost=dep_lost,
             pay=m.get("pay"), pay_b=m.get("pay_b"), pay_b_extra=m.get("pay_b_extra"),
@@ -1496,7 +1480,7 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
         # считает ядро, у ждущего — по предложению (или вписанному руками).
         if r["pending"] and calc._n(budget["norm"]) > 0:
             r["rp_back_plan"] = calc._i(min(calc._n(r["rp_owed_before"]),
-                                            max(0.0, calc._n(r["collected"]) + calc._n(r["cr_cover"])
+                                            max(0.0, calc._n(r["collected"]) + calc._n(r["cr_in"])
                                                 - calc._n(budget["norm"]))))
         else:
             r["rp_back_plan"] = r["rp_back"]
@@ -1532,8 +1516,8 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
                 prev_month=_prev_month(month), budget=budget,
                 # крипта сейчас: карман РП и карман ЧП на кошельке — экранам,
                 # которые спрашивают, чем платили, выводят крипту в наличные и
-                # переводят её между РП и ЧП; сколько нормы дня закрыла крипта
-                # — у самого дня (cr_cover). rp_days / np_days — сколько из
+                # переводят её между РП и ЧП; крипта дня, вся ушедшая в РП+, —
+                # у самого дня (cr_in). rp_days / np_days — сколько из
                 # кармана можно взять записью этого дня (и задним числом): не
                 # больше остатка на конец дня и каждого дня после него
                 crypto={**{k: cb[k] for k in ("ready", "rate", "rp", "np", "book", "start_day")},
@@ -1758,8 +1742,8 @@ async def handle_day_ok(request):
             if wait:
                 return _json({"error": "not_collected", "wait": wait}, 409)
         # Крипты в раскладке нет (владелец, 12 дек 2026): делятся наличные.
-        # Сколько нормы дня закрыла крипта, считает книга сама (cr_cover) — в
-        # журнал распределения оно идёт числом на минуту подтверждения.
+        # Крипта дня вся в РП+ и без подтверждения (cr_in) — в журнал
+        # распределения она идёт числом на минуту подтверждения.
         await db.fin_day_set(day, {"aside": aside, "collected": collected,
                                    "ok": True, "ok_at": datetime.now(timezone.utc),
                                    "ok_by": who, "by": who})
@@ -1768,7 +1752,7 @@ async def handle_day_ok(request):
     book = await build(day[:7])
     row = next((r for r in (book.get("days") or []) if r.get("day") == day), {})
     await _dist_log("ok", day, who, aside=calc._i(calc._n(aside)), collected=calc._i(calc._n(collected)),
-                    cr_cover=row.get("cr_cover"), np_plus=row.get("np_plus"), base=row.get("base"),
+                    cr_in=row.get("cr_in"), np_plus=row.get("np_plus"), base=row.get("base"),
                     again=bool(m.get("ok")))
     return _json({"ok": True, "day": day, "book": book})
 
@@ -1806,7 +1790,7 @@ async def handle_day_undo(request):
         if not m.get("ok"):
             return _json({"error": "not_confirmed"}, 409)
         split = {"aside": calc._i(calc._n(m.get("aside"))), "collected": calc._i(calc._n(m.get("collected"))),
-                 "cr_cover": row.get("cr_cover"), "np_plus": row.get("np_plus"), "base": row.get("base")}
+                 "cr_in": row.get("cr_in"), "np_plus": row.get("np_plus"), "base": row.get("base")}
         await _dist_backfill(day, m, split)
         await db.fin_day_set(day, {"by": who}, unset=["ok", "ok_at", "ok_by"])
     await _touch(day[:7])

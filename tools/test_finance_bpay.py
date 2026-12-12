@@ -56,7 +56,7 @@ print("— ядро: долг фонда и возврат сверх нормы
 days = [день(1, cash=30000, handed=30000, aside=15000, collected=9000, pay=25000, pay_src="rp"),   # стопка 10000+15000=25000: хватает
         день(2, cash=30000, handed=30000, aside=15000, collected=9000, pay=31000, pay_src="rp"),   # стопка 15000 → 16000 из РП
         день(3, cash=30000, handed=30000, aside=15000, collected=15000),                            # сверх нормы 6000 → возврат
-        день(4, cash=30000, handed=30000, aside=15000, collected=9000, cr_in=4000, cr_cover=4000),  # закрытое криптой тоже считается: +4000
+        день(4, cash=30000, handed=30000, aside=15000, collected=9000, cr_in=4000),                 # крипта дня — тоже РП+ дня: +4000
         день(5, cash=30000, handed=30000, aside=15000, collected=30000, pending=True),              # ждёт: не возвращает
         день(6, cash=30000, handed=30000, aside=15000, collected=20000)]                            # 11000 сверх, долг 6000 → 0
 r = calc.compute(days, op)
@@ -74,6 +74,13 @@ r3 = calc.compute([день(1, cash=30000, handed=30000, aside=15000, collected=
 eq("перенесённый долг возвращается", (r3["days"][0]["rp_owed_before"], r3["days"][0]["rp_back"], r3["days"][0]["rp_owed"], r3["safe"]["open_rp_owed"]), (5000, 3000, 2000, 5000))
 r4 = calc.compute([dict(день(1, cash=30000, handed=30000, aside=15000, collected=15000, pay=31000, pay_src="rp"), norm=0)], op)
 eq("без нормы возврат не считается", (r4["days"][0]["pay_rp"], r4["days"][0]["rp_back"], r4["days"][0]["rp_owed"]), (6000, 0, 6000))
+# владелец, 12 дек 2026: «каждый день ВСЯ крипта … идет на рп / не важно юольше это еждгнвного рп + илм нет» —
+# крипта дня больше нормы остаётся в РП этим днём и долг фонда возвращает, как наличные сверх нормы
+r6 = calc.compute([день(1, cash=30000, handed=30000, aside=15000, collected=9000, pay=31000, pay_src="rp"),
+                   день(2, cash=30000, handed=30000, aside=15000, collected=0, cr_in=13000),
+                   день(3, cash=30000, handed=30000, aside=15000, collected=0, cr_in=9000)], op)
+eq("крипта дня больше нормы, наличными ноль — вернулось 4000 из 6000; крипта ровно норма — ничего",
+   ([(x["pay_rp"], x["rp_back"], x["rp_owed"]) for x in r6["days"]], r6["safe"]["rp_cr"]), ([(6000, 0, 6000), (0, 4000, 2000), (0, 0, 2000)], 22000))
 r5 = calc.compute([день(1, cash=30000, handed=30000, aside=15000, collected=15000, pay=31000, pay_src="rp")], op)
 eq("отдал и собрал сверх нормы в тот же день — вернулось сразу", (r5["days"][0]["pay_rp"], r5["days"][0]["rp_back"], r5["days"][0]["rp_owed"]), (6000, 6000, 0))
 

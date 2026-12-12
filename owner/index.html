@@ -25358,8 +25358,8 @@ function crHistDistRow(e){
   const ok = e.kind === 'ok', undo = e.kind === 'undo', money = v => v == null ? '—' : fbFmt(v);
   // пустое поле раскладки — число по предложению системы (как на странице «Распределение»)
   const was = v => v == null ? 'по предложению' : fbFmt(v);
-  // криптой — сколько нормы дня закрыла крипта (cr_cover, с 12 дек 2026); у событий до того — вписанная в РП+ крипта
-  const cr = +(e.cr_cover != null ? e.cr_cover : e.collected_cr) || 0;
+  // криптой — крипта дня, вся в РП+ (cr_in, с 12 дек 2026); у событий до того — вписанная в РП+ крипта
+  const cr = +(e.cr_in != null ? e.cr_in : e.collected_cr) || 0;
   const split = [`Барракуда ${money(e.aside)}`, `РП+ ${money(e.collected)}`,
                  cr ? `криптой ${money(cr)}` : '', e.np_plus != null ? `ЧП ${money(e.np_plus)}` : ''];
   const meta = [`за ${_dayName(e.day)}`]
@@ -25912,7 +25912,7 @@ async function crDistOk(day, aside, collected, quiet){
   try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
   const nb = crDistBook(day) || b;
   _toast(`Распределено: Барракуда ${fbFmt(nb.aside)} · РП+ ${fbFmt(nb.collected)}${
-    nb.cr_cover ? ' + криптой ' + fbFmt(nb.cr_cover) : ''} · ЧП ${fbFmt(nb.np_plus)}`);
+    nb.cr_in ? ' + криптой ' + fbFmt(nb.cr_in) : ''} · ЧП ${fbFmt(nb.np_plus)}`);
   const left = crDistDays().filter(crDayOpen).map(crDistBook).filter(x => x && x.base > 0 && !x.ok);
   if(!left.length){ crDistBack(); return; }
   crDistRender();
@@ -27235,7 +27235,7 @@ function fbValues(){
          V['d.sal_on'] = d.salary_sum ? 1 : 0; V['d.paid_on'] = d.pay ? 1 : 0; V['d.extra_pay_on'] = d.pay_b_extra ? 1 : 0;
          // «Барракуда»: сколько не хватает выделенного, чтобы закрыть долг
          V['d.b_short'] = Math.max(0, (d.debt_b || 0) - (d.stack_b || 0));
-         V['d.rp_plus_all'] = (d.collected || 0) + (d.cr_cover || 0);
+         V['d.rp_plus_all'] = (d.collected || 0) + (d.cr_in || 0);
          // оплата Барракуде из РП и долг фонда (3 окт 2026)
          V['d.pay_rp_on'] = d.pay_rp ? 1 : 0; V['d.owed_on'] = d.rp_owed > 0 ? 1 : 0; V['d.back_on'] = d.rp_back_plan > 0 ? 1 : 0;
          V['d.kept_on'] = d.kept ? 1 : 0; V['d.tea_on'] = d.tea ? 1 : 0; }
@@ -27954,10 +27954,11 @@ function cdyTyped(el){
 // Набранное, но ещё не записанное. Пока текст поля расходится с записанным
 // (data-was), день считается по полям — теми же правилами, что на сервере
 // (finance_routes.build): Барракуде без своей суммы — половина выручки вниз до
-// целого; РП наличными без своей суммы — норма минус то, что закрыла крипта
-// (d.cr_cover), вверх до целого, но не больше остатка после Барракуды; ЧП —
+// целого; РП наличными без своей суммы — норма минус крипта дня (d.cr_in),
+// вверх до целого, не меньше нуля и не больше остатка после Барракуды; ЧП —
 // остаток. Крипту не правят (владелец, 12 дек 2026: крипта по заказам — сразу
-// за РП, делим только наличные): cr — сколько нормы дня она закрыла, число
+// за РП, делим только наличные; вся крипта дня — РП+ этого дня, больше она
+// нормы или нет, на следующие дни не откладывается): cr — крипта дня, число
 // книги. Ничего не набрано — числа книги как есть (dirty: false). sugA / sugR —
 // что система поставит в опустевшее поле. Не-число в поле — как «не набрано».
 // Сверено с сервером тестом tools/test_cash_day_preview.py.
@@ -27971,7 +27972,7 @@ function cdyPreview(d){
   const A = read('cdBarra'), R = read('cdRp'), dirty = !!(A || R);
   const sugA = live && base > 0 ? Math.floor(base / 2) : 0;
   const aside = A ? (A.now === null ? sugA : A.now) : n(d.aside);
-  const cr = Math.max(0, n(d.cr_cover));
+  const cr = Math.max(0, n(d.cr_in));
   const sugR = live && base > 0 && norm > 0 ? Math.max(0, Math.min(Math.ceil(Math.max(0, norm - cr) - 1e-9), Math.max(0, base - aside))) : 0;
   const rpOwn = R ? R.now !== null : own(m.collected);
   const collected = R && R.now !== null ? R.now : rpOwn || !dirty ? n(d.collected) : sugR;
@@ -28385,8 +28386,8 @@ function cdyBodyHtml(d, loading){
            В сейф не ложится: остаётся на кошельке, но числится за РП, и в круг не
            входит. С 12 дек 2026 крипту не делят и не правят (владелец: крипта по
            заказам — сразу за РП, делим только наличные): строка — число без поля,
-           сколько нормы дня закрыла крипта (d.cr_cover). Видна, когда закрыла
-           хоть что-то (cdySync). -->
+           крипта дня (d.cr_in): вся она — РП+ этого дня, больше она нормы или
+           нет. Видна, когда крипта в этот день была (cdySync). -->
       <dl class="cd-legend" id="cdLegend">
         <div><dt><span class="cd-dot cd-dot-barra"></span>Барракуда</dt><dd>${cdyNum('cdBarra', 'aside', d, 'Барракуда')}</dd></div>
         <div id="cdCryptoFields" hidden><dt><span class="cd-dot cd-dot-crypto"></span>РП криптой</dt><dd id="cdCryptoValue" class="cd-legend-value">—</dd></div>
@@ -28395,8 +28396,6 @@ function cdyBodyHtml(d, loading){
       </dl>
     </div>
     <div id="cdRpCombined" class="cd-inline-note" hidden><span>РП+ всего</span><strong></strong></div>
-    <!-- Крипта сверх нормы дня не пропадает: переходит на следующие дни и закрывает их норму. -->
-    <div id="cdCrCarry" class="cd-inline-note" hidden><span>Крипта на следующие дни</span><strong></strong></div>
     <!-- Фонд отдал Барракуде — в предложение РП+ долг не входит (владелец,
          24 окт 2026: норма в РП+, остальное ЧП); вписали в РП+ больше нормы —
          столько и вернулось, строкой ниже. -->
@@ -28430,8 +28429,8 @@ function cdySync(d){
   const strong = (id, on, t) => { if(show(id, on)) $(id).querySelector('strong').textContent = t; };
   if(!d){ cdyDonut(null); cdyEditors(null); return; }
   const live = !d.before && !d.future, canOk = live && d.base > 0;
-  // Строка крипты — сколько нормы дня закрыла крипта (заказы этого дня и перенос прошлых); считает сервер.
-  const m = d.manual || {}, coll = n(d.collected), crAmt = Math.max(0, n(d.cr_cover)), crOn = live && crAmt > 0;
+  // Строка крипты — крипта дня по заказам: вся она в РП+ этого дня; считает сервер.
+  const m = d.manual || {}, coll = n(d.collected), crAmt = Math.max(0, n(d.cr_in)), crOn = live && crAmt > 0;
   // состояние дня над панелью — одним фактом
   const note = $('cdDayNote'); if(note){ note.hidden = live; note.textContent = d.before ? 'До начала учёта' : d.future ? 'Будущий учётный день' : ''; }
   // 1. под основанием распределения — расходы, ждущие решения (в выручку не
@@ -28455,7 +28454,6 @@ function cdySync(d){
   // строка крипты в легенде — числом, без поля: крипту не правят
   if(show('cdCryptoFields', crOn)) text('cdCryptoValue', cdyFmt(crAmt));
   strong('cdRpCombined', crOn, `${fbFmt(coll + crAmt)} AED`);
-  strong('cdCrCarry', live && n(d.cr_carry) > 0, `${cdyFmt(d.cr_carry)} AED`);
   strong('cdRpReturn', n(d.rp_back_plan) > 0, `${fbFmt(d.rp_back_plan)} AED`);
   // замок сбора (владелец, 27 ноя 2026): районы ещё не сдали за день (книга:
   // cash_ready false, cash_wait — коды) — вместо «Подтвердить» замок с кодами;
@@ -28880,7 +28878,7 @@ function sfyPendRow(d, wait){
     <button type="button" class="sf-day-main" data-open-day="${d.day}" aria-label="Открыть распределение за ${escS(date)}"><span><strong data-sf="date">${escS(date)}</strong><small data-sf="weekday">${escS(wd)}</small></span><span class="sf-day-value"><small>Выручка · AED</small><strong data-sf="base">${fbFmt(d.base)}</strong></span>${luc('chevron-right')}</button>
     <p class="sf-allocation-caption">${luc('corner-down-right')}<span data-sf="source">${sfySource(d)}</span></p>
     <dl class="sf-split" aria-label="Изменение наличных в сейфе после подтверждения, AED">${cell('Барракуда', d.aside, false)}${cell('РП', d.collected, true)}${cell('ЧП', d.np_plus, true)}</dl>
-    ${d.cr_cover ? `<p class="sf-day-crypto" data-sf="crypto">РП криптой · ${fbFmt(d.cr_cover)} AED</p>` : ''}
+    ${d.cr_in ? `<p class="sf-day-crypto" data-sf="crypto">РП криптой · ${fbFmt(d.cr_in)} AED</p>` : ''}
     ${bottom}
   </article>`;
 }

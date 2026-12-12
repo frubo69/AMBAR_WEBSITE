@@ -2679,7 +2679,6 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 #star-daily-collection .sc-summary-money>span{font-size:11px;line-height:15px;color:var(--sc-muted)}
 #star-daily-collection .sc-compact .sc-district-heading{grid-template-columns:34px minmax(0,1fr) auto}
 #star-daily-collection .sc-compact{background:#100d17;border-color:#2b2434}
-#star-daily-collection .sc-compact .sc-summary-money{color:#8f829e}
 #star-daily-collection .sc-collected .sc-closed-money{color:#8f829e}
 #star-daily-collection svg.lucide.sc-disclosure{width:14px!important;height:14px!important;color:#9e90ae;transition:transform .16s ease}
 #star-daily-collection details[open]>summary>.sc-disclosure{transform:rotate(180deg)}
@@ -24819,16 +24818,22 @@ function sdcDock(){
 function sdcMoney(v){ return `${v < 0 ? '−' : ''}${fmt(Math.abs(v || 0))}`; }
 function sdcAed(v, cls){ return `<strong${cls ? ` class="${cls}"` : ''}>${sdcMoney(v)} <small>AED</small></strong>`; }
 
+// Районы «Сбора» по коду: B1, B2 … B5 (B10 — после B9).
+function sdcOrder(list){
+  return [...(list || [])].sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'en', {numeric: true}));
+}
 function crRender(){
   const d = CR; if(!d) return;
   _setText('accSub', d.day === d.today ? 'сегодня' : _dayName(d.day));
   sdcMount();
   crStepsPaint();
-  // Порядок районов от отметок не зависит (владелец, 20 сен 2026: «сделай так,
-  // чтобы когда нажал получил, в сборе выручки район не уходил вниз, пусть всё
-  // остаётся на своих местах»). Внизу остаются только те, где получать
-  // нечего: это приходит с сервера и от нажатий не меняется.
-  const list = [...d.districts].sort((a, b) => a.empty - b.empty);
+  // Районы стоят по коду, B1…B5, — всегда, что бы ни было с их выручкой
+  // (владелец, 12 дек 2026, по снимку, где районы стояли B3, B4, B1, B2, B5:
+  // «почему не расставлены по порядку должно быть с b1-b5»). До этого районы,
+  // где получать нечего, уходили вниз списка. От отметок порядок не зависел и
+  // раньше (владелец, 20 сен 2026: «чтобы когда нажал получил, в сборе выручки
+  // район не уходил вниз, пусть всё остаётся на своих местах»).
+  const list = sdcOrder(d.districts);
   const col = document.getElementById('sc-collection');
   if(col) col.innerHTML = `<div class="sc-districts">${list.map(sdcDistrict).join('')}</div>${d.before ? '<p class="sc-before">До начала учёта</p>' : ''}`;
   const pin = document.getElementById('sdcPin'); if(pin) pin.innerHTML = sdcLaterAll(d);   // закреплена под лентой, над полосой вкладок; всегда, без выручки к сбору — неактивная
@@ -24901,7 +24906,7 @@ function crToExp(){
 // ── Карточка района ────────────────────────────────────────────────────────
 // Свёрнутая — код, название, команда, выручка и статус; раскрытая — две
 // суммы, перенос, дни блоками, расходы, нижняя зона с предупреждением и
-// кнопками. Получать нечего — компактная строка внизу списка.
+// кнопками. Получать нечего — компактная строка на своём месте по коду.
 function sdcDistrict(x){
   const id = escS(x.id), code = escS(x.code), name = escS(x.name);
   // Под названием — оператор и сколько водителей (имена — в строках
@@ -24924,10 +24929,19 @@ function sdcDistrict(x){
   const идёт = x.shift === 'open';
   const наСмене = идёт && (x.on || []).length ? `на смене ${(x.on || []).join(', ')}` : '';
   const смена = идёт ? ['смена идёт', наСмене].filter(Boolean).join(' · ') : '';
-  if(x.empty) return `<article class="sc-district sc-compact" id="sdc-${id}" aria-label="${code}, ${name}, ${идёт ? 'смена идёт' : 'нечего получать'}">
+  // Получать нечего — так и написано, тем же видом, что у собранного района:
+  // прочерк и зелёным «Выручка собрана» (владелец, 12 дек 2026, по снимку, где
+  // у района с идущей сменой справа стоял один прочерк, а у закрытого — «0 AED»
+  // и «нечего получать» в подписи: «и статус не понятен почему просто прочерк /
+  // если нечего собирать пусть пишет выручка собрана»). О смене — в подписи,
+  // как было; заказ в долг — там же.
+  if(x.empty){
+    const sub = [team, идёт ? смена : долг].filter(Boolean).join(' · ');
+    return `<article class="sc-district sc-compact sc-collected" id="sdc-${id}" aria-label="${code}, ${name}, выручка собрана">
     <div class="sc-district-heading"><span class="sc-code">${code}</span>
-      <div class="sc-district-name"><h2>${name}</h2><span>${escS([team, идёт ? смена : 'нечего получать', идёт ? '' : долг].filter(Boolean).join(' · '))}</span></div>
-      <div class="sc-summary-money">${идёт ? '<strong>—</strong>' : '<strong>0</strong><span>AED</span>'}</div></div></article>`;
+      <div class="sc-district-name"><h2>${name}</h2>${sub ? `<span>${escS(sub)}</span>` : ''}</div>
+      <span class="sc-summary-stack"><span class="sc-closed-money">—</span><span class="sc-summary-status sc-confirmed">${luc('check')}Выручка собрана</span></span></div></article>`;
+  }
   const open = SDC.open.has(x.id);
   const carry = x.carry || [];
   // Выручка района получена целиком (владелец, 2 дек 2026: «если выручка собрана

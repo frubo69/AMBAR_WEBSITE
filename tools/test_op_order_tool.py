@@ -43,6 +43,17 @@ operator/order.js в node на малом DOM (tools/mini_dom.js): размет�
 единицу (минус терялся при разборе числа); «закрыл и сразу открыл» при двух
 неушедших правках терял вторую (день заявки брался из уже обнулённого окна).
 
+С того же 12 дек 2026 каждый оператор отвечает за свой район (владелец: «чтобы
+каждый оператор мог свой район отдельно редактировать, когда его закроют. То
+есть, чтобы каждый отвечал за свой район»): клетку, сброс и район правит тот,
+чей район, — районный оператор свои, старший оператор все; запрос без имени
+или с чужим именем сервер не принимает (403 not_yours). Здесь это учтено так:
+районы правят их операторы (ЧЕЙ), сброс оператора снимает правки только его
+районов, а окно и «обратно» гоняются от старшего оператора — у него открыты
+все районы, и сценарии окна остаются прежними. Сама заявка по районам (район
+закрыл смену — его часть открыта, чужой район только виден, «смена идёт») —
+tools/test_op_order_parts.py.
+
     python3 tools/test_op_order_tool.py
 """
 import asyncio, io, json, os, re, subprocess, sys, tempfile
@@ -99,6 +110,7 @@ def eq(имя, дали, ждём):
 T0 = datetime(2026, 12, 11, 0, 0, tzinfo=timezone.utc)
 ВЕЗДЕ, ОДИН, ПИВО, НЕТ = "p1", "p5", "p43", "p50"     # во всех районах · только JVC · пиво в B2 · не в заявке
 ОП = "/api/operator/stock/order"
+ЧЕЙ = {x["district"]: x["operator"] for x in СОСТАВ}     # кто отвечает за район
 
 
 def голый(h):
@@ -199,7 +211,8 @@ async def сервер():
 
     print("── собрана, закупка сегодня: одна заявка на двоих ─────────────")
     await SR.freeze_order(ДЕНЬ)
-    eq("заявка собрана на завтра от дня смены", (await SR.order_now()), {"day": ДЕНЬ, "buy_day": ЗАКУП, "live": True})
+    eq("заявка собрана на завтра от дня смены: открыта целиком, не по районам", (await SR.order_now()),
+       {"day": ДЕНЬ, "buy_day": ЗАКУП, "live": True, "parts": False, "ready": list(OFFICE_IDS)})
     st, v = await оп(OP.handle_op_order)
     eq("оператор читает её и может править",
        (st, v.get("wait"), v.get("can_edit"), v.get("day"), v.get("buy_day"), v.get("mine")),
@@ -237,8 +250,12 @@ async def сервер():
     st, r = await оп(OP.handle_op_order_edit, {"day": ДЕНЬ, "id": ВЕЗДЕ, "district": "tecom", "qty": "4", "as": "Олеся"})
     eq("убавил в своём районе", (st, r["row"]["cells"]["tecom"]["need"], r["row"]["cells"]["tecom"]["calc"], r["row"]["need_total"]),
        (200, 4, 10, 44))
+    было = await след()
     st, r = await оп(OP.handle_op_order_edit, {"day": ДЕНЬ, "id": ВЕЗДЕ, "district": "bbay", "qty": "17", "as": "Олеся"})
-    eq("прибавил в чужом — правит любой район", (st, r["row"]["cells"]["bbay"]["need"], r["row"]["need_total"]), (200, 17, 51))
+    eq("чужой район оператор не правит (с 12 дек: каждый отвечает за свой)", (st, r.get("error"), await след() == было),
+       (403, "not_yours", True))
+    st, r = await оп(OP.handle_op_order_edit, {"day": ДЕНЬ, "id": ВЕЗДЕ, "district": "bbay", "qty": "17", "as": "Жанна"}, "Жанна")
+    eq("прибавил хозяин района", (st, r["row"]["cells"]["bbay"]["need"], r["row"]["need_total"]), (200, 17, 51))
     st, r = await оп(OP.handle_op_order_edit, {"day": ДЕНЬ, "id": ОДИН, "district": "jvc", "qty": "0", "as": "Олеся"})
     eq("обнулил единственную клетку позиции", (st, r["row"]["need_total"], r["row"]["edited"], r["row"]["calc_total"]), (200, 0, True, 3))
     s = await у_старшего()
@@ -249,8 +266,12 @@ async def сервер():
     eq("пустое число возвращает расчёт клетки", (st, r["row"]["cells"]["jvc"]["need"], r["row"]["cells"]["jvc"]["edited"]), (200, 3, False))
     st, r = await оп(OP.handle_op_order_reset, {"day": ДЕНЬ, "id": ВЕЗДЕ, "as": "Олеся"})
     s = await у_старшего()
-    eq("«Вернуть расчёт» по позиции", (st, строка(s, ВЕЗДЕ)["need_total"], строка(s, ВЕЗДЕ)["edited"], строка(s, НЕТ)["need_total"]),
-       (200, 50, False, 6))
+    eq("«Вернуть расчёт» по позиции — в своих районах: чужая правка осталась",
+       (st, строка(s, ВЕЗДЕ)["cells"]["tecom"]["need"], строка(s, ВЕЗДЕ)["cells"]["bbay"]["need"]), (200, 10, 17))
+    st, r = await оп(OP.handle_op_order_reset, {"day": ДЕНЬ, "id": ВЕЗДЕ, "as": "Жанна"}, "Жанна")
+    s = await у_старшего()
+    eq("хозяин района вернул и её — позиция как собрана",
+       (st, строка(s, ВЕЗДЕ)["need_total"], строка(s, ВЕЗДЕ)["edited"], строка(s, НЕТ)["need_total"]), (200, 50, False, 6))
     st, r = await ст(SR.handle_order_edit, {"day": ДЕНЬ, "id": НЕТ, "district": "silicon", "qty": "2", "as": "Тест-старший"})
     eq("старший правит после оператора — оператор видит его число",
        (st, строка(await у_оператора(), НЕТ)["cells"]["silicon"]["need"]), (200, 2))
@@ -336,13 +357,17 @@ async def сервер():
     await ст(SR.handle_order_district, {"day": ДЕНЬ, "district": "silicon", "off": False})
 
     print("── прежняя страница, последний район, снятие правок ───────────")
+    было = await след()
     st, r = await оп(OP.handle_op_order_district, {"day": ДЕНЬ, "district": "jvc", "off": True})
+    eq("страница без имени: чей район — не узнать, отказ, в базе ничего (с 12 дек)", (st, r.get("error"), await след() == было),
+       (403, "not_yours", True))
+    st, r = await оп(OP.handle_op_order_district, {"day": ДЕНЬ, "district": "jvc", "off": True, "as": "Олеся"})
     x = район(await у_старшего(), "jvc")
-    eq("страница без имени: район снят, оператором, имя пустое", (st, x["off"], (x["off_by"] or {}).get("op"), (x["off_by"] or {}).get("by")),
-       (200, True, True, ""))
-    eq("в хронологии — слово «оператор»", (await хроника("order_off", "order_on"))[-1], ("order_off", "jvc", "оператор", ""))
+    eq("свой район снят, оператором", (st, x["off"], (x["off_by"] or {}).get("op"), (x["off_by"] or {}).get("by")),
+       (200, True, True, "Олеся"))
+    eq("в хронологии — оператор по имени", (await хроника("order_off", "order_on"))[-1], ("order_off", "jvc", "Олеся · оператор", ""))
     for o in ("bbay", "silicon", "alguses"):
-        st, r = await оп(OP.handle_op_order_district, {"day": ДЕНЬ, "district": o, "off": True, "as": "Олеся"})
+        st, r = await оп(OP.handle_op_order_district, {"day": ДЕНЬ, "district": o, "off": True, "as": ЧЕЙ[o]}, ЧЕЙ[o])
     eq("четыре района сняты", (st, r.get("off")), (200, ["alguses", "bbay", "jvc", "silicon"]))
     было = await след()
     st, r = await оп(OP.handle_op_order_district, {"day": ДЕНЬ, "district": "tecom", "off": True, "as": "Олеся"})
@@ -356,7 +381,7 @@ async def сервер():
        (st, s["total_qty"], s["off"], [(y["off_by"] or {}).get("op") for y in s["districts"] if y["off"]]),
        (200, 10, ["alguses", "bbay", "jvc", "silicon"], [True, True, True, True]))
     for o in ("jvc", "bbay", "silicon", "alguses"):
-        await оп(OP.handle_op_order_district, {"day": ДЕНЬ, "district": o, "off": False, "as": "Олеся"})
+        await оп(OP.handle_op_order_district, {"day": ДЕНЬ, "district": o, "off": False, "as": ЧЕЙ[o]}, ЧЕЙ[o])
     s = await у_старшего()
     eq("вернули все — заявка как собрана", (s["total_qty"], s["off"], [y["off_by"] for y in s["districts"]]), (55, [], [None] * 5))
     док = await db._db.zayavka_edits.find_one({"_id": ДЕНЬ}) or {}
@@ -432,7 +457,7 @@ async def сервер():
         i = src.index(f"async def {имя}")
         кусок = src[i:src.index("\n\n\n", i)]
         eq(f"{имя}: сперва проверка «какую заявку правят», потом обработчик склада, своей копии нет",
-           (кусок.index("_op_order_gate(request)") < кусок.index(f"stock_routes.{цель})(request)"),
+           (кусок.index("_op_order_gate(request") < кусок.index(f"stock_routes.{цель})(request)"),
             "zayavka_" in кусок), (True, False))
     eq("ручки зарегистрированы", all(s in src for s in (
         'r.add_get("/api/operator/stock/order", handle_op_order)',
@@ -480,7 +505,7 @@ try{
 
   const document = makeDocument();
   const toasts = [], pickers = [];
-  globalThis.window = globalThis; globalThis.document = document; globalThis.curOp = 'Олеся';
+  globalThis.window = globalThis; globalThis.document = document; globalThis.curOp = 'Савва';
   window.toast = t => toasts.push(t); window.haptic = () => {}; window.showOv = id => pickers.push(id);
   window.loadFail = fn => '<div class="lf" data-retry="' + fn + '"></div>';
 
@@ -553,10 +578,10 @@ try{
     return run();
   }};
   const since = () => { const x = calls.slice(from); from = calls.length; return x; };
-  const G = ['GET', '/api/operator/stock/order', 'Олеся'];
-  const E = (pid, d, qty) => ['POST', 'edit', 'Олеся', srv.day, pid, d, qty];
-  const D = (d, off) => ['POST', 'district', 'Олеся', srv.day, d, off, null];
-  const R = pid => ['POST', 'reset', 'Олеся', srv.day, pid, null, null];
+  const G = ['GET', '/api/operator/stock/order', 'Савва'];
+  const E = (pid, d, qty) => ['POST', 'edit', 'Савва', srv.day, pid, d, qty];
+  const D = (d, off) => ['POST', 'district', 'Савва', srv.day, d, off, null];
+  const R = pid => ['POST', 'reset', 'Савва', srv.day, pid, null, null];
   o.G = G; o.day = srv.day;
 
   (0, eval)(SRC);
@@ -802,7 +827,7 @@ try{
   globalThis.curOp = ''; pickers.length = 0;
   await N.open(); await settle();
   o.noop = {pickers: pickers.slice(), calls: since(), shown: shown()};
-  globalThis.curOp = 'Олеся';
+  globalThis.curOp = 'Савва';
   mode = 'getfail'; await N.open(); await settle();
   o.getfail = {calls: since(), retry: (body().querySelector('.lf') || {getAttribute(){ return null; }}).getAttribute('data-retry'),
                sub: sub(), top: $('ozvTop').innerHTML, foot: $('ozvFt').innerHTML};
@@ -885,7 +910,7 @@ async def заявка_для_окна():
     """То, что окно получит с настоящего сервера: собранная заявка смены, никем не тронутая."""
     await завести("ambar_op_order_page")
     await SR.freeze_order(ДЕНЬ)
-    return await у_оператора()
+    return await у_оператора("Савва")
 
 
 def окно(заявка):
@@ -900,9 +925,9 @@ def окно(заявка):
         return {}
     g = lambda *k: __import__("functools").reduce(lambda a, x: (a or {}).get(x) if isinstance(a, dict) else None, k, o)
     G = o["G"]
-    E = lambda pid, d, qty: ["POST", "edit", "Олеся", ДЕНЬ, pid, d, qty]
-    D = lambda d, off: ["POST", "district", "Олеся", ДЕНЬ, d, off, None]
-    R = lambda pid: ["POST", "reset", "Олеся", ДЕНЬ, pid, None, None]
+    E = lambda pid, d, qty: ["POST", "edit", "Савва", ДЕНЬ, pid, d, qty]
+    D = lambda d, off: ["POST", "district", "Савва", ДЕНЬ, d, off, None]
+    R = lambda pid: ["POST", "reset", "Савва", ДЕНЬ, pid, None, None]
     имя = {i: n for i, _, n in o["names"]}
     плитка = lambda i: OFFICE_CODES[i] + имя[i]
     ШАПКА = "на 12 декабря · 3 позиции"
@@ -912,8 +937,8 @@ def окно(заявка):
     eq("один запрос заявки, с именем оператора", g("open", "calls"), [G])
     eq("окно на экране, в шапке день закупки и число позиций", (g("open", "shown"), g("open", "sub")), (True, ШАПКА))
     eq("плитки: «Все» и пять районов с числом единиц, свои подписаны",
-       g("open", "tiles"), [["Все", "55", "ozv-d on"], [плитка("jvc"), "13", "ozv-d mine"], [плитка("bbay"), "12", "ozv-d"],
-                            [плитка("silicon"), "10", "ozv-d"], [плитка("alguses"), "10", "ozv-d"], [плитка("tecom"), "10", "ozv-d mine"]])
+       g("open", "tiles"), [["Все", "55", "ozv-d on"], [плитка("jvc"), "13", "ozv-d mine"], [плитка("bbay"), "12", "ozv-d mine"],
+                            [плитка("silicon"), "10", "ozv-d mine"], [плитка("alguses"), "10", "ozv-d mine"], [плитка("tecom"), "10", "ozv-d mine"]])
     eq("строки — позиции заявки с итогом и районами",
        g("open", "rows"), [["p1", "50", ВСЕ5, "ozv-a"], ["p5", "3", "B1 · 3", "ozv-a"], ["p43", "2", "B2 · 2", "ozv-a"]])
     eq("внизу одна кнопка, поиск на месте, полосы района нет, опрос раз в 20 с",
@@ -948,8 +973,8 @@ def окно(заявка):
 
     print("── окно: район ────────────────────────────────────────────────")
     eq("плитки: выбран район, итоги те же клетки",
-       g("dist", "tiles"), [["Все", "48", "ozv-d"], [плитка("jvc"), "16", "ozv-d on mine"], [плитка("bbay"), "2", "ozv-d"],
-                            [плитка("silicon"), "10", "ozv-d"], [плитка("alguses"), "10", "ozv-d"], [плитка("tecom"), "10", "ozv-d mine"]])
+       g("dist", "tiles"), [["Все", "48", "ozv-d"], [плитка("jvc"), "16", "ozv-d on mine"], [плитка("bbay"), "2", "ozv-d mine"],
+                            [плитка("silicon"), "10", "ozv-d mine"], [плитка("alguses"), "10", "ozv-d mine"], [плитка("tecom"), "10", "ozv-d mine"]])
     eq("полоса района: название, сколько заявлено, кнопка",
        (g("dist", "bar"), g("dist", "barSub"), g("dist", "tog")), ("B1 · " + имя["jvc"], "16 ед · 2 позиции", "Не везём сюда"))
     eq("строки района — со счётчиком, полкой и расчётом у правленой",
@@ -968,7 +993,7 @@ def окно(заявка):
        ([имя["jvc"] + " — не везём"], [плитка("jvc"), "не везём", "ozv-d on mine off"], "32"))
     eq("полоса: кто и когда выключил, кнопка «Вернуть в заявку» главная",
        (g("off", "bar"), g("off", "barSub"), g("off", "tog")),
-       ("ozv-db off", "не везём · оператор Олеся · 06:31", ["Вернуть в заявку", "ozv-btn go"]))
+       ("ozv-db off", "не везём · оператор Савва · 06:31", ["Вернуть в заявку", "ozv-btn go"]))
     eq("строки района — то, от чего отказались (что вернётся с ним: правленое 13, обнулённой позиции нет): серые, без счётчиков",
        (g("off", "rows"), g("off", "steppers")), ([["p1", "13", "на полке 0", "ozv-r z", False]], 0))
     eq("добавлять в снятый район некуда; прокрутка на месте; позиций в заявке меньше",
@@ -1131,7 +1156,7 @@ async def обратно(wire):
     eq("правка клетки", (st, r.get("ok"), r["row"]["cells"]["jvc"]["need"], sorted(set(("id", "cells", "calc_total")) - set(r["row"]))), (200, True, 13, []))
     st, r = await оп(OP.handle_op_order_district, wire["district_off"][1])
     x = район(await у_старшего(), "jvc")
-    eq("район снят, подписан оператором", (st, r.get("off"), (x["off_by"] or {}).get("by"), (x["off_by"] or {}).get("op")), (200, ["jvc"], "Олеся", True))
+    eq("район снят, подписан оператором", (st, r.get("off"), (x["off_by"] or {}).get("by"), (x["off_by"] or {}).get("op")), (200, ["jvc"], "Савва", True))
     st, r = await оп(OP.handle_op_order_district, wire["district_on"][1])
     eq("район возвращён", (st, r.get("off")), (200, []))
     st, r = await оп(OP.handle_op_order_reset, wire["reset"][1])

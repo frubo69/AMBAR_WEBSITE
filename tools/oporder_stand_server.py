@@ -12,6 +12,15 @@ api_server) на базе в памяти. Люди, остатки и норм�
     /stand/order?m=sent    отметка «отправлена в магазин»
     /stand/order?m=clean   снять правки, выключенные районы и отметки
 
+Заявка по районам (12 дек 2026): район закрыл смену — его часть заявки открыта,
+не дожидаясь остальных. Смены на стенде закрывает настоящая ручка панели:
+    /stand/shift?reset=1               новые сутки: заявка этих суток не собрана, смены
+                                       идут; собранная при запуске лежит под вчерашним днём
+    /stand/shift?close=tecom&as=Олеся  закрыть смену района (as — кто за планшетом;
+                                       не назван — оператор района). Закрылся последний —
+                                       общая заявка собирается настоящим shift_end
+    /stand/shift?reopen=tecom&as=Олеся открыть район заново
+
 Оператор: http://127.0.0.1:8846/operator/        STAR: http://127.0.0.1:8846/owner/
 
 Вход без Telegram: оператор — учётная запись 501 (она же тестер, поэтому
@@ -181,6 +190,45 @@ async def h_stand_order(request):
                               "frozen": bool(doc)}, dumps=lambda o: json.dumps(o, default=str))
 
 
+async def h_stand_shift(request):
+    """Смены районов на стенде (см. шапку файла): закрытие и повторное открытие —
+    настоящими ручками панели оператора, сброс суток — руками в базе."""
+    from datetime import timedelta
+    q, app = request.query, request.app
+    day = app["shift_day"]
+    сделано = {}
+    if q.get("reset"):
+        вчера = (bizday.day_start(day) - timedelta(days=1)).strftime("%Y-%m-%d")
+        z = db._db.zayavki
+        doc = await z.find_one({"_id": day})
+        if doc:                                          # собранная при запуске — «вчерашняя»
+            await z.delete_many({"_id": {"$in": [day, вчера]}})
+            await z.insert_one({**doc, "_id": вчера, "day": вчера, "buy_day": day})
+        await db._db.zayavka_edits.delete_many({"_id": day})
+        await db._db.shift_days.delete_many({})
+        SR.base_drop()
+        сделано["reset"] = True
+    for что, h in (("close", opr.handle_shift_close), ("reopen", opr.handle_shift_reopen)):
+        oid = (q.get(что) or "").strip()
+        if not oid:
+            continue
+        кто = (q.get("as") or "").strip() or staff.DISTRICT_OPERATOR.get(oid) or ""
+        r = make_mocked_request("POST", "/api/operator/shift/" + что)
+        r["op_id"] = 501; r["op_user"] = {"id": 501}; r["op_test"] = False
+        # force: сутки стенда могут быть молодыми; force_recon: сверки на стенде нет.
+        r._read_bytes = json.dumps({"district": oid, "as": кто, "force": 1, "force_recon": 1}).encode()
+        resp = await голый(h)(r)
+        try:
+            сделано[что] = {"status": resp.status, **json.loads(resp.text)}
+        except Exception:                                # noqa: BLE001
+            сделано[что] = {"status": resp.status}
+    shifts = await db.shifts_for_day(day)
+    return web.json_response({"ok": True, "day": day, **сделано,
+                              "closed": [o for o in SR.OFFICE_IDS if o in shifts],
+                              "now": await SR.order_now()},
+                             dumps=lambda o: json.dumps(o, default=str, ensure_ascii=False))
+
+
 def main():
     app = web.Application(client_max_size=20 * 1024 * 1024, middlewares=[вход_оператора])
     for name in MODULES:
@@ -191,6 +239,7 @@ def main():
     app.on_startup.clear()                           # сторожа заказов и догоняющие правки модулей на стенде не нужны
     app.on_startup.append(seed)
     app.router.add_get("/stand/order", h_stand_order)
+    app.router.add_get("/stand/shift", h_stand_shift)
     app.router.add_route("*", "/api/{tail:.*}", h_any)
     def page(кто):
         return lambda r: web.FileResponse(os.path.join(ROOT, кто, "index.html"),

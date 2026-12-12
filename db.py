@@ -3044,16 +3044,33 @@ async def zayavka_edit_set(day: str, pid: str, district: str, qty):
             upsert=True)
 
 
-async def zayavka_edit_clear(day: str, pid: str = None):
+async def zayavka_edit_clear(day: str, pid: str = None, districts=None) -> list:
     """Снять правки количеств. Выключенные районы (off) это не трогает: их
-    выключают отдельным решением, и «снять правки» его не отменяет."""
+    выключают отдельным решением, и «снять правки» его не отменяет.
+
+    districts — только в этих районах: оператор отвечает за свои районы и
+    чужих правок не снимает (владелец, 12 дек 2026: «чтобы каждый отвечал за
+    свой район»). None — во всех, как у старшего. Возвращает районы, в
+    которых правка действительно была и снята."""
     db = _db_or_none()
-    if db is None: return
-    key = f"by.{pid}" if pid else "by"
-    await db.zayavka_edits.update_one({"_id": day}, {"$unset": {key: ""}})
+    if db is None: return []
+    doc = await db.zayavka_edits.find_one({"_id": day}, {"by": 1}) or {}
+    by = doc.get("by") or {}
+    if districts is None:
+        было = sorted({o for k, cells in by.items() if (not pid or k == pid)
+                       for o in (cells or {})})
+        key = f"by.{pid}" if pid else "by"
+        await db.zayavka_edits.update_one({"_id": day}, {"$unset": {key: ""}})
+        return было
+    свои = set(districts)
+    снять = {f"by.{k}.{o}": "" for k, cells in by.items() if (not pid or k == pid)
+             for o in (cells or {}) if o in свои}
+    if снять:
+        await db.zayavka_edits.update_one({"_id": day}, {"$unset": снять})
+    return sorted({k.rsplit(".", 1)[1] for k in снять})
 
 
-async def zayavka_op_touch(day: str, who: str = "") -> None:
+async def zayavka_op_touch(day: str, who: str = "", districts=()) -> None:
     """Заявку дня правил оператор — след рядом с её правками.
 
     Владелец, 10 дек 2026: «у меня в приложении STAR я не вижу, редактировали
@@ -3065,11 +3082,19 @@ async def zayavka_op_touch(day: str, who: str = "") -> None:
     db = _db_or_none()
     if db is None or not day: return
     now = datetime.now(timezone.utc)
+    кто = str(who or "")[:60]
+    ставим = {"op.at": now, "op.by": кто}
+    первое = {"op.first_at": now}
+    счёт = {"op.n": 1}
+    # И по району: каждый оператор отвечает за свой район, и старший в STAR
+    # видит на карточке района, кто его часть заявки правил и когда.
+    for o in districts or ():
+        ставим[f"op_d.{o}.at"] = now
+        ставим[f"op_d.{o}.by"] = кто
+        первое[f"op_d.{o}.first_at"] = now
+        счёт[f"op_d.{o}.n"] = 1
     await db.zayavka_edits.update_one(
-        {"_id": day},
-        {"$set": {"op.at": now, "op.by": str(who or "")[:60]},
-         "$min": {"op.first_at": now}, "$inc": {"op.n": 1}},
-        upsert=True)
+        {"_id": day}, {"$set": ставим, "$min": первое, "$inc": счёт}, upsert=True)
 
 
 async def zayavka_freeze_meta(day: str) -> dict:
@@ -3093,6 +3118,14 @@ async def zayavka_op(day: str) -> dict:
     if db is None or not day: return {}
     doc = await db.zayavka_edits.find_one({"_id": day}, {"op": 1})
     return (doc or {}).get("op") or {}
+
+
+async def zayavka_op_d(day: str) -> dict:
+    """Отметки «часть заявки района правил оператор»: {район: {at, first_at, by, n}}."""
+    db = _db_or_none()
+    if db is None or not day: return {}
+    doc = await db.zayavka_edits.find_one({"_id": day}, {"op_d": 1})
+    return dict((doc or {}).get("op_d") or {})
 
 
 async def zayavka_off_set(day: str, district: str, off: bool, by: str = "", op: bool = False) -> None:

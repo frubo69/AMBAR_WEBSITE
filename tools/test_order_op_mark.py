@@ -39,6 +39,11 @@ stock_routes.order_now): в A заявка смены собрана, а кал�
 до десяти утра заявка, по которой закупали вчера, для операторов уже закрыта, и
 пункты о правке падали бы по часам, а не по делу.
 
+Тем же днём правка стала по районам: оператор правит свой район, и без имени за
+планшетом правка не принимается (чей район — не узнать). Операторы здесь —
+выдуманные старшие, им можно любой район; пункт A4 о странице без имени стал
+отказом (A4a). Кто какой район правит — tools/test_op_order_parts.py.
+
     python3 tools/test_order_op_mark.py
 """
 import asyncio, json, os, re, subprocess, sys, tempfile
@@ -141,6 +146,10 @@ async def main():
     SR.base_drop()
     await SR.freeze_order(ДЕНЬ)
     pid = next(iter(SR._catalog()))
+    # За планшетом — выдуманные старшие операторы: настоящих имён в тесте нет.
+    OP._people_for = lambda request, districts: [
+        {"name": имя, "senior": True, "districts": [d["id"] for d in districts]}
+        for имя in ("Тест-оператор 1", "Тест-оператор 2")]
 
     print("── A. отметка «правил оператор» ───────────────────────────────")
     eq("A1 заявку никто не трогал — отметки нет", (await заявка_у_старшего()).get("op_edit", "нет поля"), None)
@@ -157,11 +166,16 @@ async def main():
     первая = m.get("first_at")
     await asyncio.sleep(0.02)
     st, _ = await зови(OP.handle_op_order_edit, "/api/operator/stock/order/edit",
-                       {"day": ДЕНЬ, "id": pid, "district": "jvc", "qty": "8"}, кто="op")
+                       {"day": ДЕНЬ, "id": pid, "district": "jvc", "qty": "8", "as": "Тест-оператор 1"}, кто="op")
     m = (await заявка_у_старшего()).get("op_edit") or {}
-    eq("A4 вторая правка, со старой страницы без имени: счёт растёт, первая минута на месте, последняя позже",
+    eq("A4 вторая правка: счёт растёт, первая минута на месте, последняя позже",
        (st, m.get("by"), m.get("n"), m.get("first_at") == первая, (m.get("at") or "") > (первая or "~")),
-       (200, "оператор", 2, True, True))
+       (200, "Тест-оператор 1", 2, True, True))
+    st, r = await зови(OP.handle_op_order_edit, "/api/operator/stock/order/edit",
+                       {"day": ДЕНЬ, "id": pid, "district": "jvc", "qty": "9"}, кто="op")
+    eq("A4a страница без имени: чей район — не узнать, отказ, отметка не сдвинулась",
+       (st, r.get("error"), ((await заявка_у_старшего()).get("op_edit") or {}).get("n"),
+        (await db.zayavka_edits(ДЕНЬ)).get(pid, {}).get("jvc")), (403, "not_yours", 2, 8))
     st, _ = await зови(OP.handle_op_order_reset, "/api/operator/stock/order/reset",
                        {"day": ДЕНЬ, "id": pid, "as": "Тест-оператор 2"}, кто="op")
     m = (await заявка_у_старшего()).get("op_edit") or {}
@@ -174,7 +188,8 @@ async def main():
     кто = [x.get("who") for x in await db._db.supply_events.find(
         {"day": ДЕНЬ, "kind": {"$in": ["order_edit", "order_reset"]}}).sort("at", 1).to_list(length=20)]
     eq("A8 хронология: старший своим именем, оператор — оператором",
-       кто, ["Тест-старший", "Тест-оператор 1 · оператор", "оператор", "Тест-оператор 2 · оператор", "Тест-старший"])
+       кто, ["Тест-старший", "Тест-оператор 1 · оператор", "Тест-оператор 1 · оператор", "Тест-оператор 2 · оператор",
+             "Тест-старший"])
     _, у_оп = await зови(OP.handle_op_order, "/api/operator/stock/order", кто="op")
     eq("A9 оператор читает ту же заявку", (у_оп.get("day"), (у_оп.get("op_edit") or {}).get("n")), (ДЕНЬ, 3))
 
@@ -284,7 +299,8 @@ async def main():
     html = open(os.path.join(ROOT, "owner", "index.html"), encoding="utf-8").read()
     блок = re.search(r'<div class="oc-phase">.*?</div></div>', html, re.S)
     eq("C4 строка стоит в блоке состояния заявки, после его подписи",
-       bool(блок and re.search(r"ph\.s \? `<p>\$\{escS\(ph\.s\)\}</p>` : ''\}\$\{_ordOpMark\(d\)\}</div></div>", блок.group(0))), True)
+       bool(блок and re.search(r"ph\.s \? `<p>\$\{escS\(ph\.s\)\}</p>` : ''\}(?:\$\{общий \? '' : _ordPartsChips\(d\)\})?"
+                               r"\$\{_ordOpMark\(d\)\}</div></div>", блок.group(0))), True)
     eq("C5 у строки свой цвет", "#ambar-order-completed .oc-phase p.oc-op{color:var(--oc-gold)}" in html, True)
     тик = re.search(r"async function ordLiveTick\(\)\{[\s\S]*?\n\}\n", html)
     eq("C6 открытая страница перечитывает заявку и замечает новую отметку оператора",

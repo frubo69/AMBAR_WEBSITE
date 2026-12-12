@@ -25,6 +25,18 @@
  * закрытия смены окно говорит «Заявка ещё не собрана» и само покажет новую,
  * когда та соберётся. В тест-режиме заявка только видна.
  *
+ * Заявка открывается по районам (владелец, 12 дек 2026: «один район закрыл
+ * кто-то … открывай тогда заявку хотя бы частично на теком, чтобы оператор с
+ * текома уже мог редактировать свою часть … чтобы не ждать, пока последний
+ * район закроет смену … чтобы каждый отвечал за свой район»): район закрыл
+ * смену — его часть уже в окне и правится, остальные плитки говорят «смена
+ * идёт» и не нажимаются. Правит район тот, чей он (сервер присылает can —
+ * свои районы с открытой частью; старший оператор — все): у своих счётчики и
+ * «Не везём сюда», чужой район виден числами. Окно открывается на своём
+ * районе. Строки района стоят по расчёту этого района и пронумерованы по
+ * порядку: итог всей заявки меняется с каждым закрывшимся районом, и список,
+ * стоящий по нему, перемешивался бы под рукой.
+ *
  * Чего здесь нет намеренно: отправки в магазин и загрузки того, что магазин
  * прислал в ответ, — это работа старшего.
  *
@@ -35,7 +47,8 @@
   // которую они идут: очередь переживает закрытие и повторное открытие окна, а
   // S.d при открытии обнуляется.
   const S = {d: null, err: '', sel: 'all', q: '', add: false, addIds: null, open: '',
-             pend: {}, pday: '', timer: null, busy: false, tog: false, poll: null, note: '', noteT: null};
+             pend: {}, pday: '', timer: null, busy: false, tog: false, poll: null, note: '', noteT: null,
+             first: false};
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
     c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -96,6 +109,10 @@
 .ozv-dc i::after{content:')'}
 .ozv-dn{margin-top:auto;font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700;white-space:nowrap}
 .ozv-d.off .ozv-dn{font-family:inherit;font-size:11px;font-weight:700;color:var(--dn);line-height:20px}
+.ozv-d.wait{cursor:default}
+.ozv-d.wait .ozv-dc{color:var(--sub);opacity:.6}
+.ozv-d.mine.wait .ozv-dc{color:var(--gold2)}
+.ozv-d.wait .ozv-dn{font-family:inherit;font-size:11px;font-weight:600;color:var(--sub);line-height:20px;opacity:.75}
 .ozv-bar{display:flex;align-items:center;gap:8px;margin:10px 0 0;flex-shrink:0}
 .ozv-q{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:12px;background:var(--card);border:1px solid var(--border3);color:var(--sub)}
 .ozv-q input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font-family:inherit;font-size:14px;padding:0}
@@ -142,7 +159,9 @@
 .ozv-cn b{font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--gold2);margin-right:6px}
 .ozv-cn i{display:block;font-style:normal;font-size:11.5px;color:var(--sub);margin-top:2px}
 .ozv-c.off .ozv-cn i{color:var(--dn)}
-.ozv-c.off .ozv-v{color:var(--sub)}
+.ozv-c.off .ozv-v,.ozv-c.wait .ozv-v{color:var(--sub)}
+.ozv-c.wait .ozv-cn{color:var(--sub)}
+.ozv-c.wait .ozv-cn b{color:var(--sub)}
 .ozv-acts{display:flex;gap:8px;margin-top:10px}
 .ozv-acts:empty{display:none}
 .ozv-acts .ozv-btn{flex:1;min-width:0;padding:0 8px}
@@ -172,6 +191,8 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
   .ozv-strip{gap:4px}
   .ozv-dn{font-size:14.5px}
   .ozv-d.off .ozv-dn{font-size:9.5px;letter-spacing:-.02em}
+  /* «смена идёт» в плитку шириной 52 px одной строкой не встаёт — в две */
+  .ozv-d.wait .ozv-dn{font-size:9.5px;letter-spacing:-.02em;white-space:normal;line-height:10px;text-align:center;padding:0 1px}
   .ozv-dc i{display:block;font-size:9.5px;font-weight:600;letter-spacing:-.03em;white-space:normal;line-height:1.15;overflow:visible}
   .ozv-dc i::before,.ozv-dc i::after{content:none}
   .ozv-r,.ozv-ah{gap:8px}
@@ -205,6 +226,15 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
   const cell = (r, id) => (r.cells || {})[id] || {};
   const row = pid => rowsAll().find(r => r.id === pid);
   const can = () => !!S.d && !S.d.wait && S.d.can_edit !== false;
+  // Смена района ещё идёт — его части в заявке нет (заявка собирается по
+  // районам). Свой ли район и открыта ли его часть — говорит сервер (can);
+  // прежний сервер этого поля не знал — тогда правятся все, как раньше.
+  const isWait = id => !!(dist(id) || {}).wait;
+  const canD = id => can() && !isWait(id) && (!Array.isArray(S.d.can) || S.d.can.indexOf(id) >= 0);
+  const canAny = () => can() && dists().some(x => canD(x.id));
+  // Сколько районов закрыли смену, пока заявка собирается: [закрыто, всего].
+  const parts = () => { const p = S.d && S.d.parts;
+    return p ? [(p.ready || []).length, (p.ready || []).length + (p.wait || []).length] : null; };
   // Итог района и заявки — по тем же клеткам, что на экране; выключенный
   // район в итог не идёт (сервер держит в его клетках ноль).
   const total = id => rowsAll().reduce((a, r) => a + (id === 'all' ? (+r.need_total || 0) : (+cell(r, id).need || 0)), 0);
@@ -217,6 +247,14 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
   // от чего отказались, — то, что вернётся с ним.
   const inOrder = r => S.sel === 'all' ? (+r.need_total || 0) > 0
     : (isOff(S.sel) ? back(cell(r, S.sel)) : (+cell(r, S.sel).need || 0)) > 0;
+  // Строки района стоят по расчёту ЭТОГО района (что больше просит — выше), а
+  // не по итогу всей заявки, как «Все». Итог заявки меняется с каждым
+  // закрывшимся районом и с каждой чужой правкой — список под рукой оператора
+  // перемешивался бы; расчёт района не зависит ни от чужих районов, ни от
+  // своих же правок. Добавленное руками (расчёта нет) — в конце, по названию.
+  const byDist = (a, b) => ((+cell(b, S.sel).calc || 0) - (+cell(a, S.sel).calc || 0))
+    || String(a.name || '').localeCompare(String(b.name || ''), 'ru');
+  const distRows = () => rowsAll().filter(inOrder).sort(byDist);
   const typing = () => { const a = document.activeElement;
     return !!a && a.tagName === 'INPUT' && !!a.closest && !!a.closest('#ozvBody'); };
 
@@ -225,8 +263,11 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     const d = S.d;
     if(!d){ el.textContent = S.err ? '' : 'загрузка…'; return; }
     if(d.wait){ el.textContent = ''; return; }
-    const n = count('all');
-    el.innerHTML = `на ${esc(dayName(d.buy_day || d.day))} · ${n} ${plural(n, 'позиция', 'позиции', 'позиций')}`
+    const n = count('all'), pt = parts();
+    // Собирается по районам — вместо числа позиций говорим, сколько районов
+    // уже закрылось: это и есть состояние заявки.
+    el.innerHTML = `на ${esc(dayName(d.buy_day || d.day))} · ${pt ? `закрыты ${pt[0]} из ${pt[1]}`
+        : `${n} ${plural(n, 'позиция', 'позиции', 'позиций')}`}`
       + (S.note ? ` · <u class="${S.note === 'не сохранилось' ? 'bad' : ''}">${esc(S.note)}</u>` : '');
   }
   function note(t, ms){
@@ -236,22 +277,27 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
   }
 
   // ── плитки районов и полоса выбранного района ────────────────────────────
-  const tileVal = id => id !== 'all' && isOff(id) ? 'не везём' : q(total(id));
+  // Район, чья смена ещё идёт, — без числа и не нажимается: заявки по нему нет.
+  const tileVal = id => id === 'all' ? q(total(id)) : isWait(id) ? 'смена идёт'
+    : isOff(id) ? 'не везём' : q(total(id));
   function paintStrip(){
     const box = $('ozvStrip'); if(!box) return;
     const mine = new Set(S.d.mine || []);
-    const tile = (id, code, name, off) =>
-      `<button class="ozv-d${S.sel === id ? ' on' : ''}${mine.has(id) ? ' mine' : ''}${off ? ' off' : ''}"
-          onclick="opOrd.pick('${esc(id)}')" aria-label="${esc(name || code)}">
+    const tile = (id, code, name, off, wait) =>
+      `<button class="ozv-d${S.sel === id ? ' on' : ''}${mine.has(id) ? ' mine' : ''}${wait ? ' wait' : off ? ' off' : ''}"
+          onclick="opOrd.pick('${esc(id)}')" aria-label="${esc(name || code)}"${wait ? ' disabled' : ''}>
         <span class="ozv-dc">${esc(code)}${name && name !== code ? `<i>${esc(name)}</i>` : ''}</span><span class="ozv-dn" id="ozvT-${esc(id)}">${tileVal(id)}</span></button>`;
-    box.innerHTML = tile('all', 'Все', '', false)
-      + dists().map(x => tile(x.id, x.code || x.id, x.name, x.off)).join('');
+    box.innerHTML = tile('all', 'Все', '', false, false)
+      + dists().map(x => tile(x.id, x.code || x.id, x.name, x.off, !!x.wait)).join('');
   }
   // Под названием района — сколько в нём заявлено; у выключенного — кто и
   // когда его выключил: оператор по имени, старший просто временем.
+  // У чужого района — чей он: оператор, который за него отвечает.
   function barSub(x){
+    if(x.wait) return 'смена идёт';
     if(!x.off){ const k = count(x.id);
-      return `${q(total(x.id))} ед · ${k} ${plural(k, 'позиция', 'позиции', 'позиций')}`; }
+      return `${q(total(x.id))} ед · ${k} ${plural(k, 'позиция', 'позиции', 'позиций')}`
+        + ((S.d.mine || []).indexOf(x.id) < 0 && x.operator ? ` · оператор ${x.operator}` : ''); }
     const by = x.off_by || {};
     return ['не везём', by.op ? ('оператор' + (by.by ? ' ' + by.by : '')) : (by.by || ''), hm(by.at)]
       .filter(Boolean).join(' · ');
@@ -262,7 +308,7 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     if(!x){ box.innerHTML = ''; return; }
     box.innerHTML = `<div class="ozv-db${x.off ? ' off' : ''}">
       <div class="ozv-dbt"><b>${esc(x.code || '')} · ${esc(x.name || x.id)}</b><i id="ozvBarSub">${esc(barSub(x))}</i></div>
-      ${can() ? `<button class="ozv-btn${x.off ? ' go' : ''}" id="ozvTog" onclick="opOrd.toggle()"${S.tog ? ' disabled' : ''}>${
+      ${canD(x.id) ? `<button class="ozv-btn${x.off ? ' go' : ''}" id="ozvTog" onclick="opOrd.toggle()"${S.tog ? ' disabled' : ''}>${
         x.off ? 'Вернуть в заявку' : 'Не везём сюда'}</button>` : ''}</div>`;
   }
   function paintTop(){
@@ -301,8 +347,8 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     return `<div class="${clsD(r)}" id="ozv-r-${esc(r.id)}">
       <s>${num || ''}</s>${img(r)}
       <div class="ozv-b"><b>${esc(r.name)}</b><i>${metaD(r)}</i></div>
-      ${can() && !off ? stepper(r.id, S.sel, c.need || 0, c.edited)
-                      : `<span class="ozv-v">${q(off ? back(c) : c.need)}</span>`}
+      ${canD(S.sel) && !off ? stepper(r.id, S.sel, c.need || 0, c.edited)
+                            : `<span class="ozv-v">${q(off ? back(c) : c.need)}</span>`}
     </div>`;
   }
 
@@ -310,23 +356,35 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
   const codes = r => [dists().filter(x => (+cell(r, x.id).need || 0) > 0)
       .map(x => `${x.code || x.id} · ${q(cell(r, x.id).need)}`).join(' / '),
     r.edited ? 'изменено' : ''].filter(Boolean).join(' · ');
-  const cellMeta = (x, c) => x.off ? 'не везём'
+  const cellMeta = (x, c) => x.wait ? 'смена идёт' : x.off ? 'не везём'
     : c.edited ? `расчёт ${q(c.calc || 0)}` : `на полке ${q(c.have || 0)}`;
   const clsA = r => 'ozv-a' + (S.open === r.id ? ' open' : '') + ((+r.need_total || 0) ? '' : ' z')
     + (r.edited ? ' ed' : '') + (r.crit ? ' crit' : '');
-  // Две кнопки одного размера; каждая стоит, только когда ей есть что делать.
+  // Что станет с итогом позиции после «Вернуть расчёт»: в своих районах —
+  // расчёт программы, в чужих — что стоит сейчас (их правки не наши), район,
+  // чья смена идёт, в заявке не участвует.
+  const afterReset = r => dists().reduce((a, x) => { const c = cell(r, x.id);
+    return a + (x.wait ? 0 : (canD(x.id) || x.off) ? (+c.calc || 0) : (+c.need || 0)); }, 0);
+  // Две кнопки одного размера; каждая стоит, только когда ей есть что делать —
+  // и только в своих районах. «Вернуть расчёт» — когда правлена своя клетка.
+  // «Убрать из заявки» — когда позиция стоит только в своих районах: иначе она
+  // осталась бы в заявке, и кнопка говорила бы неправду (свою клетку и так
+  // обнуляют счётчиком).
   function acts(r){
-    if(!can()) return '';
+    if(!canAny()) return '';
     const id = esc(r.id);
-    return (r.edited ? `<button class="ozv-btn" onclick="opOrd.reset('${id}')">Вернуть расчёт · ${q(r.calc_total)}</button>` : '')
-      + ((+r.need_total || 0) > 0 ? `<button class="ozv-btn" onclick="opOrd.drop('${id}')">Убрать из заявки</button>` : '');
+    const моя = dists().some(x => canD(x.id) && cell(r, x.id).edited);
+    const стоит = dists().filter(x => (+cell(r, x.id).need || 0) > 0);
+    return (моя ? `<button class="ozv-btn" onclick="opOrd.reset('${id}')">Вернуть расчёт · ${q(afterReset(r))}</button>` : '')
+      + (стоит.length && стоит.every(x => canD(x.id))
+          ? `<button class="ozv-btn" onclick="opOrd.drop('${id}')">Убрать из заявки</button>` : '');
   }
   function panel(r){
     return `<div class="ozv-p">${dists().map(x => { const c = cell(r, x.id);
-      return `<div class="ozv-c${x.off ? ' off' : ''}${(+c.need || 0) ? '' : ' z'}${c.crit ? ' crit' : ''}" data-d="${esc(x.id)}">
+      return `<div class="ozv-c${x.wait ? ' wait' : x.off ? ' off' : ''}${(+c.need || 0) ? '' : ' z'}${c.crit ? ' crit' : ''}" data-d="${esc(x.id)}">
         <span class="ozv-cn"><b>${esc(x.code || '')}</b>${esc(x.name || x.id)}<i>${esc(cellMeta(x, c))}</i></span>
-        ${can() && !x.off ? stepper(r.id, x.id, c.need || 0, c.edited)
-                          : `<span class="ozv-v">${x.off ? '—' : q(c.need || 0)}</span>`}</div>`; }).join('')}
+        ${canD(x.id) && !x.off ? stepper(r.id, x.id, c.need || 0, c.edited)
+                               : `<span class="ozv-v">${x.off || x.wait ? '—' : q(c.need || 0)}</span>`}</div>`; }).join('')}
       <div class="ozv-acts">${acts(r)}</div></div>`;
   }
   function rowA(r, num){
@@ -347,7 +405,7 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     if(needle) return {mode: 'find', rows: all.filter(r => (r.name || '').toLowerCase().includes(needle))
       .sort((a, b) => inOrder(b) - inOrder(a))};
     if(S.add) return {mode: 'add', rows: all.filter(r => S.addIds && S.addIds.has(r.id))};
-    return {mode: 'order', rows: all.filter(inOrder)};
+    return {mode: 'order', rows: S.sel === 'all' ? all.filter(inOrder) : distRows()};
   }
   const snapAdd = () => { S.addIds = new Set(rowsAll().filter(r => !inOrder(r)).map(r => r.id)); };
 
@@ -361,14 +419,17 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
       return;
     }
     if(d.wait){ box.innerHTML = '<div class="ozv-wait"><b>Заявка ещё не собрана</b></div>'; return; }
+    // Выбранный район открыли заново — его часть заявки снова закрыта.
+    if(S.sel !== 'all' && isWait(S.sel)){ box.innerHTML = '<div class="ozv-wait"><b>Смена идёт</b></div>'; return; }
     const L = listRows();
     if(!L.rows.length){
       box.innerHTML = `<div class="ozv-empty">${L.mode === 'find' ? 'Ничего не нашли'
         : L.mode === 'add' ? 'Весь каталог уже в заявке' : 'Позиций нет'}</div>`;
       return;
     }
-    // Номер строки — общий по заявке, тот же, что у старшего.
-    const num = {}; rowsAll().forEach((r, i) => { num[r.id] = i + 1; });
+    // Номер строки: во «Все» — место позиции в заявке, то же, что у старшего;
+    // в районе — место в списке района.
+    const num = {}; (S.sel === 'all' ? rowsAll() : distRows()).forEach((r, i) => { num[r.id] = i + 1; });
     const one = S.sel === 'all' ? rowA : rowD;
     if(L.mode !== 'add'){ box.innerHTML = L.rows.map(r => one(r, num[r.id])).join(''); return; }
     const groups = {};
@@ -381,10 +442,10 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
   }
 
   // Подвал — одна широкая кнопка: «Добавить позицию», в подборе — «Готово».
-  // У выключенного района добавлять некуда.
+  // У выключенного района добавлять некуда; в чужом районе — не нам.
   function paintFoot(){
     const f = $('ozvFt'); if(!f) return;
-    f.innerHTML = !can() || (S.sel !== 'all' && isOff(S.sel)) ? ''
+    f.innerHTML = (S.sel === 'all' ? !canAny() : (!canD(S.sel) || isOff(S.sel))) ? ''
       : S.add ? '<button class="ozv-btn go" onclick="opOrd.add(false)">Готово</button>'
       : `<button class="ozv-btn go" onclick="opOrd.add(true)">${PLUS}Добавить позицию</button>`;
   }
@@ -436,7 +497,7 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     r.edited = Object.keys(r.cells || {}).some(k => r.cells[k].edited);
   }
   function set(pid, did, val){
-    const r = row(pid); if(!r || !can() || isOff(did) || !dist(did)) return;
+    const r = row(pid); if(!r || !canD(did) || isOff(did) || !dist(did)) return;
     const c = (r.cells || (r.cells = {}))[did] || (r.cells[did] = {});
     val = int(val);
     if(val === (+c.need || 0)){ patch(r); return; }
@@ -520,9 +581,10 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
   // вернулось бы ничего — ноль не шлём: в хронологии заявки не должно быть
   // правки района, которого никто не трогал.
   function drop(pid){
-    const r = row(pid); if(!r || !can()) return;
+    const r = row(pid); if(!r || !canAny()) return;
     let n = 0;
     dists().forEach(x => {
+      if(!canD(x.id)) return;                    // чужой район и район, чья смена идёт, не трогаем
       const c = (r.cells || (r.cells = {}))[x.id] || (r.cells[x.id] = {});
       if((x.off ? back(c) : (+c.need || 0)) <= 0) return;
       c.need = 0; c.fix = 0; c.edited = (+c.calc || 0) !== 0;
@@ -536,8 +598,9 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     S.timer = setTimeout(flush, SAVE_MS);
   }
 
+  // Сервер снимает правки позиции только в своих районах оператора.
   async function reset(pid){
-    if(!can() || S.tog) return;
+    if(!canAny() || S.tog) return;
     const day = S.d.day;
     S.tog = true;
     Object.keys(S.pend).forEach(k => { if(k.startsWith(pid + '|')) delete S.pend[k]; });
@@ -556,7 +619,7 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
   // может вернуть. Последний район сервер снять не даст.
   async function toggle(){
     const x = S.sel === 'all' ? null : dist(S.sel);
-    if(!x || !can() || S.tog) return;
+    if(!x || !canD(x.id) || S.tog) return;
     const off = !x.off, day = S.d.day;
     S.tog = true; paintBar();
     await drain();
@@ -566,7 +629,10 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
       say(off ? `${x.name || x.id} — не везём` : `${x.name || x.id} снова в заявке`, 'ok');
       tap('medium');
     }catch(e){
-      say(((e && e.payload) || {}).error === 'last_district' ? 'Нельзя выключить все районы'
+      const why = ((e && e.payload) || {}).error;
+      say(why === 'last_district' ? 'Нельзя выключить все районы'
+        : why === 'not_yours' ? 'Район не ваш'
+        : why === 'shift_open' ? 'Смена района ещё идёт'
         : 'Не получилось — повторите', 'err');
     }
     S.tog = false;
@@ -574,8 +640,8 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
   }
 
   // ── загрузка ─────────────────────────────────────────────────────────────
-  const sig = d => JSON.stringify([d.day, !!d.wait, d.can_edit, d.mine,
-    (d.districts || []).map(x => [x.id, !!x.off, (x.off_by || {}).at || '']),
+  const sig = d => JSON.stringify([d.day, !!d.wait, d.can_edit, d.mine, d.can || null,
+    (d.districts || []).map(x => [x.id, !!x.off, (x.off_by || {}).at || '', !!x.wait]),
     (d.all_rows || []).map(r => [r.id, Object.keys(r.cells || {}).map(k =>
       [k, r.cells[k].need, r.cells[k].calc, r.cells[k].fix])])]);
 
@@ -588,10 +654,18 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     const same = quiet && S.d && sig(S.d) === sig(d);
     const day = (S.d || {}).day;
     S.d = d; S.err = '';
+    // Окно открывается на своём районе: районный оператор отвечает за свою
+    // часть заявки, и счётчики должны быть под рукой сразу. Старший оператор
+    // (все районы) начинает с общей заявки. Открыли раньше, чем закрылся
+    // первый район («ещё не собрана»), — выбор делается, когда заявка появится.
+    if(S.first && !d.wait){ S.first = false;
+      const свои = Array.isArray(d.can) ? d.can : [];
+      if(свои.length && (d.mine || []).length < dists().length) S.sel = свои[0]; }
     if(S.sel !== 'all' && !dist(S.sel)) S.sel = 'all';
     if(d.wait || d.day !== day){ S.add = false; S.addIds = null; S.open = ''; }
     if(d.wait && S.q){ S.q = ''; }
-    if(S.sel !== 'all' && isOff(S.sel)){ S.add = false; S.addIds = null; }
+    if(S.sel !== 'all' && (isOff(S.sel) || !canD(S.sel))){ S.add = false; S.addIds = null; }
+    if(S.sel === 'all' && !canAny()){ S.add = false; S.addIds = null; }
     if(!shown() || same) return;
     const b = $('ozvBody'), y = b ? b.scrollTop : 0;
     paint();
@@ -603,7 +677,7 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     if(!me()){ try{ window.showOv('opOv'); }catch(e){} return; }
     mount();
     clearTimeout(S.noteT);
-    Object.assign(S, {d: null, err: '', sel: 'all', q: '', add: false, addIds: null, open: '', note: ''});
+    Object.assign(S, {d: null, err: '', sel: 'all', q: '', add: false, addIds: null, open: '', note: '', first: true});
     $('ozvTop').innerHTML = '';
     paint(); $('ozvOv').classList.add('show'); tap('light');
     await drain();
@@ -621,8 +695,9 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
   }
   function pick(id){
     if(S.sel === id || !S.d || S.d.wait) return;
+    if(id !== 'all' && isWait(id)) return;         // смена района идёт — открывать нечего
     S.sel = id; S.open = '';
-    if(id !== 'all' && isOff(id)){ S.add = false; S.addIds = null; }
+    if(id === 'all' ? !canAny() : (isOff(id) || !canD(id))){ S.add = false; S.addIds = null; }
     if(S.add) snapAdd();
     tap('sel'); paint();
     const b = $('ozvBody'); if(b) b.scrollTop = 0;
@@ -642,7 +717,7 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     if(b) b.scrollTop = y;
   }
   function add(on){
-    if(!can()) return;
+    if(S.sel === 'all' ? !canAny() : !canD(S.sel)) return;
     S.add = !!on; S.open = '';
     if(on) snapAdd(); else S.addIds = null;
     if(S.q){ S.q = ''; const i = $('ozvQ'); if(i) i.value = ''; }

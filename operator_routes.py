@@ -2546,6 +2546,17 @@ def _mv_json(obj, status=200):
 # районы»): клетка правится у любой позиции каталога, район снимается с заявки
 # и возвращается — тем же решением, что «Не везём сюда» в STAR. Правится только
 # заявка, по которой закупают сегодня (_op_order_gate): вчерашняя отработана.
+#
+# Тем же днём (владелец, 12 дек 2026: «один район закрыл кто-то … открывай
+# тогда заявку хотя бы частично на теком, чтобы оператор с текома уже мог
+# редактировать свою часть … чтобы не ждать, пока последний район закроет
+# смену … чтобы каждый оператор мог свой район отдельно редактировать, когда
+# его закроют. То есть, чтобы каждый отвечал за свой район»): заявка открывается
+# по районам — район закрыл смену, и его часть уже правят, не дожидаясь
+# остальных (stock_routes.order_asm); общая заявка собирается, как и раньше,
+# когда закрылся последний. И правит район тот, чей он: районный оператор —
+# свои районы, старший оператор — любой, по тому же правилу, по которому
+# закрывают смену района (_scope). Чужой район виден, но не правится.
 def _без_охраны(h):
     while hasattr(h, "__wrapped__"):
         h = h.__wrapped__
@@ -2565,15 +2576,25 @@ async def _op_by(request) -> str:
     return str((body or {}).get("as") or "").strip()[:60] or "оператор"
 
 
-async def _op_order_gate(request):
-    """Правка заявки из операторской — только той заявки, которую сейчас правят.
+async def _op_order_gate(request, район: bool = True):
+    """Правка заявки из операторской — только той заявки, которую сейчас правят,
+    и только в своём районе, чья часть уже открыта.
 
     → (тело запроса, None) или (None, отказ). Отказы: тест-режим (заявка
     боевая, как нормы); заявка, по которой закупали вчера, или день не тот,
-    что у последней собранной, — 409 order_closed: страница перечитывает
-    заявку и показывает, что править нечего. Так вчерашняя заявка не правится
-    ни с оставшейся открытой страницы, ни до закрытия смены (11 дек 2026 в
-    неё ушло 38 правок операторов — см. stock_routes.order_now)."""
+    что у заявки, которую сейчас правят, — 409 order_closed: страница
+    перечитывает заявку и показывает, что править нечего. Так вчерашняя заявка
+    не правится ни с оставшейся открытой страницы, ни до закрытия смены
+    (11 дек 2026 в неё ушло 38 правок операторов — см. stock_routes.order_now).
+
+    Район (поле district тела): не свой — 403 not_yours; свой, но его смена
+    ещё идёт (заявка собирается по районам, и его часть не открыта) — 409
+    shift_open. район=False — действие без района (сброс правок): идёт по своим
+    открытым районам; своих нет — 403 not_yours, ни один ещё не закрылся — 409
+    shift_open. Свои — по имени за планшетом (as), как при закрытии смены:
+    районный оператор — свои районы, старший — все. Неизвестный район отдаём
+    обработчику: он скажет 400, как и раньше. На запросе остаётся op_districts
+    — свои районы с открытой частью: сброс правок идёт только по ним."""
     import stock_routes
     if _tflag(request):
         return None, _mv_json({"error": "test_mode"}, 403)
@@ -2586,6 +2607,24 @@ async def _op_order_gate(request):
     now = await stock_routes.order_now()
     if not now["live"] or str(body.get("day") or "").strip() != now["day"]:
         return None, _mv_json({"error": "order_closed"}, 409)
+    try:
+        свои, _ = await _op_scope(request, str(body.get("as") or "").strip())
+    except Exception as e:                               # noqa: BLE001
+        log.warning(f"[pos] районы оператора для заявки не прочитаны: {e}")
+        свои = set()
+    открыты = set(now["ready"])
+    request["op_districts"] = set(свои) & открыты
+    d = str(body.get("district") or "").strip()
+    if район and d in stock_routes.OFFICE_IDS:
+        if d not in свои:
+            return None, _mv_json({"error": "not_yours"}, 403)
+        if d not in открыты:
+            return None, _mv_json({"error": "shift_open"}, 409)
+    elif not район and not request["op_districts"]:
+        # Действие без района (сброс правок) — по своим открытым районам: их
+        # нет вовсе — не твоё; есть, но смены ещё идут — рано.
+        return None, _mv_json({"error": "not_yours"}, 403) if not свои \
+            else _mv_json({"error": "shift_open"}, 409)
     return body, None
 
 
@@ -2593,10 +2632,14 @@ async def _op_order_gate(request):
 async def handle_op_order(request):
     """GET ?as= — заявка магазину, которую сейчас правят: та же, что у старшего.
 
-    Отдаём последнюю собранную, пока день закупки по ней не прошёл; иначе
-    wait: новая соберётся при закрытии смены, а вчерашняя уже отработана.
-    can_edit — можно ли править с этой панели (в тест-режиме только смотреть),
-    mine — районы выбранного за планшетом человека."""
+    Собирается по районам — она: закрытые районы с числами, остальные ждут
+    (district.wait). Иначе последняя собранная, пока день закупки по ней не
+    прошёл. Ни той, ни другой — wait: вчерашняя отработана, а в новой ещё ни
+    один район не закрылся.
+    can_edit — можно ли править с этой панели вообще (в тест-режиме только
+    смотреть), mine — районы выбранного за планшетом человека, can — районы,
+    которые он может править сейчас: свои, чья часть заявки открыта; у каждого
+    района operator — кто за него отвечает."""
     import stock_routes
     who = (request.query.get("as") or "").strip()
     try:
@@ -2607,7 +2650,7 @@ async def handle_op_order(request):
     if not now["live"]:
         # Пустые списки — для страницы, оставшейся в телефоне с прежним кодом:
         # она покажет пустую заявку, а не упадёт.
-        return _mv_json({"wait": True, "can_edit": False, "mine": mine, "day": "", "buy_day": "",
+        return _mv_json({"wait": True, "can_edit": False, "mine": mine, "can": [], "day": "", "buy_day": "",
                          "rows": [], "all_rows": [], "districts": [], "off": [],
                          "total_qty": 0, "edited_count": 0})
     data = await stock_routes.order_rows(now["day"])
@@ -2617,7 +2660,16 @@ async def handle_op_order(request):
         data = await stock_alerts.mark_order(copy.deepcopy(data))
     except Exception as e:                               # noqa: BLE001
         log.warning(f"[pos] критические остатки в заявке не помечены: {e}")
-    return _mv_json({**data, "wait": False, "can_edit": not _tflag(request), "mine": mine})
+    можно = [] if _tflag(request) else [o for o in mine if o in set(now["ready"])]
+    # Чей район: у чужого района окно называет оператора, который за него отвечает.
+    try:
+        чьи = {d["id"]: str(d.get("operator") or "") for d in await _fresh_districts()}
+    except Exception as e:                               # noqa: BLE001
+        log.warning(f"[pos] операторы районов для заявки не прочитаны: {e}")
+        чьи = {}
+    районы = [{**x, "operator": чьи.get(x.get("id"), "")} for x in data.get("districts") or []]
+    return _mv_json({**data, "districts": районы, "wait": False, "can_edit": not _tflag(request),
+                     "mine": mine, "can": можно})
 
 
 @require_operator
@@ -2634,9 +2686,10 @@ async def handle_op_order_edit(request):
 
 @require_operator
 async def handle_op_order_reset(request):
-    """POST {day, id, as} — вернуть расчёт по позиции (или по всей заявке)."""
+    """POST {day, id, as} — вернуть расчёт по позиции (или по всей заявке) в
+    своих районах: правки чужих районов остаются."""
     import stock_routes
-    _, отказ = await _op_order_gate(request)
+    _, отказ = await _op_order_gate(request, район=False)
     if отказ is not None:
         return отказ
     request["by_operator"] = await _op_by(request)

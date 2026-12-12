@@ -142,6 +142,9 @@ const код = [
   надо(/\nfunction _utcDate\(iso\)\{[\s\S]*?\n\}\n/, '_utcDate'),
   надо(/\nconst _hm = iso => \{[\s\S]*?\};\n/, '_hm'),
   надо(/\nfunction _ordCap\(s\)\{[^\n]*\}\n/, '_ordCap'),
+  // С 12 дек 2026 состояние заявки спрашивает, не собирается ли она по районам
+  // (_ordParts); на прежней странице функции нет — и _ordPhase её не зовёт.
+  взять(/\nfunction _ordParts\(d\)\{[\s\S]*?\n\}\n/),
   надо(/\nfunction _ordPhase\(d\)\{[\s\S]*?\n\}\n/, '_ordPhase'),
 ].join('\n');
 if(нет.length){ console.log(JSON.stringify({error: 'на странице нет: ' + нет.join(', ')})); process.exit(0); }

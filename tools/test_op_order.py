@@ -18,6 +18,11 @@ mongomock + настоящие operator_routes и stock_routes. Проверяе
 закупки по ней не прошёл (до того правилась и вчерашняя), а ручек у них
 четыре — прибавился район («Не везём сюда»). Поэтому заявка здесь собрана, а
 календарный день стоит на дне смены; сам инструмент — tools/test_op_order_tool.py.
+
+Тем же днём правка стала по районам: оператор правит свой район (правило то же,
+что у закрытия смены района), а без имени за планшетом правка не принимается.
+Здесь за планшетом выдуманный старший оператор — ему можно любой район; кто
+какой район правит — tools/test_op_order_parts.py.
 """
 import asyncio, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -36,6 +41,7 @@ def eq(name, got, want):
     if not ok: FAIL.append(name)
 
 ДЕНЬ = "2026-09-20"
+КТО = "Тест-оператор"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -46,10 +52,11 @@ def голый(h):
 
 
 async def оператор(path, body=None, method="GET", query=""):
-    r = make_mocked_request(method, path + query)
+    from urllib.parse import quote
+    r = make_mocked_request(method, path + (query or ("?as=" + quote(КТО) if method == "GET" else "")))
     r["operator_id"] = 501
     if body is not None:
-        r._read_bytes = json.dumps(body).encode()
+        r._read_bytes = json.dumps({"as": КТО, **body}).encode()
     h = голый(OP.handle_op_order_edit if method == "POST" else OP.handle_op_order)
     resp = await h(r)
     return resp.status, json.loads(resp.text)
@@ -66,6 +73,9 @@ async def main():
     db._db = AsyncMongoMockClient()["ambar_op_order"]
     SR._biz_day = lambda *a, **k: ДЕНЬ
     SR._cal_day = lambda *a, **k: ДЕНЬ       # закупка по заявке смены — завтра: её и правят
+    # За планшетом — выдуманный старший оператор: настоящих имён в тесте нет.
+    OP._people_for = lambda request, districts: [{"name": КТО, "senior": True,
+                                                  "districts": [d["id"] for d in districts]}]
     SR.base_drop()
     await SR.freeze_order(ДЕНЬ)
     pid = next(iter(SR._catalog()))

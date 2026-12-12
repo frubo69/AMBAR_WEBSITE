@@ -7037,6 +7037,18 @@ button.path:active{transform:scale(.995)}
 #ambar-order-completed .oc-district-tools>button{min-height:40px;font-size:11px;line-height:17px;color:#caa9b4}
 #ambar-order-completed .oc-district.is-off .oc-district-head{opacity:.55}
 #ambar-order-completed .oc-district.is-off .oc-district-value>strong{font-family:Manrope,sans-serif;font-size:13px}
+/* Заявка собирается по районам: район, чья смена идёт, — тусклый, без чисел;
+   у закрывшегося под шапкой полоса «Смена закрыта», слева в строке кнопок —
+   кто из операторов правил его часть. */
+#ambar-order-completed .oc-district.is-wait{border-color:#2f2837;background:#130f1a}
+#ambar-order-completed .oc-district.is-wait .oc-district-head{opacity:.55}
+#ambar-order-completed .oc-district.is-wait .oc-district-value>strong{font-family:Manrope,sans-serif;font-size:13px}
+#ambar-order-completed .oc-shift .oc-receipt-value{font-size:15px;line-height:21px}
+#ambar-order-completed .oc-parts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#ambar-order-completed .oc-part{display:grid;place-items:center;min-width:34px;height:24px;padding:0 6px;border:1px solid #332b3b;border-radius:8px;background:#15111c;color:#75697f;font:500 12px/16px "Space Grotesk",sans-serif}
+#ambar-order-completed .oc-part.is-ready{border-color:#3d4a40;background:#19201e;color:#b9cbb9}
+#ambar-order-completed .oc-parts+.oc-op{margin-top:8px}
+#ambar-order-completed .oc-district-tools>span.is-op{color:var(--oc-gold)}
 #ambar-order-completed .oc-district.is-off .oc-district-tools>button{color:var(--oc-gold)}
 #ambar-order-completed .oc-district.is-complete{border-color:#414044;background:#17151f}
 #ambar-order-completed .oc-district.is-complete .oc-code{border-color:#494346;background:#27222b;color:#c7b798}
@@ -38604,7 +38616,7 @@ function ordPick(){
   const pct = sup && !cancelled ? _takenPct(took, sup.total_qty || 0, complete) : null;
   const who = live ? Object.entries(sup.tasks || {}).filter(([, t]) => t.driver && !t.done_at && !t.cancelled_at)
       .map(([o, t]) => `${code(o)} · ${t.driver}`).join(', ') : '';
-  const phase = !sup ? (d.skip ? 'сегодня не заказываем' : d.phase === 'asked' ? 'ждём ответ' : 'заявка')
+  const phase = !sup ? (d.skip ? 'сегодня не заказываем' : d.phase === 'asked' ? 'ждём ответ' : _ordPartsWord(d) || 'заявка')
     : cancelled ? 'отменена' : complete ? 'принято' : taking ? 'идёт приёмка'
     : st.k === 'wait' ? 'никто не взял · ждёт приёма' : 'ждёт приёма';   // как на карточке заявки (auOrderCard)
   // Новые цены магазина ждут решения — это единственное, что здесь просит
@@ -39114,7 +39126,7 @@ function auOrderCard(){
   // ждёт приёма“, чтобы было ясно, что на себя эту задачу никто не взял»).
   // Кто-то принял, остальное свободно — по-прежнему «ждёт приёма»: районы
   // ниже говорят, кто и что.
-  const phase = prN ? `новые цены · ${prN}` : !sup ? (d.phase === 'asked' ? 'ждём ответ' : 'заявка')
+  const phase = prN ? `новые цены · ${prN}` : !sup ? (d.phase === 'asked' ? 'ждём ответ' : _ordPartsWord(d) || 'заявка')
     : cancelled ? 'отменена' : done ? 'принято' : taking ? 'идёт приёмка'
     : st.k === 'wait' ? 'никто не взял · ждёт приёма' : 'ждёт приёма';
   const cls = i => done ? (i < 2 ? 'is-done' : 'is-complete')
@@ -39393,9 +39405,11 @@ async function ordLiveTick(){
     // состоянием заявки должна появиться, пока страница открыта (10 дек 2026).
     // И снятый оператором район: итог мог не сдвинуться (район и так стоял
     // пустым), а карточка обязана потускнеть и назвать, кто его выключил.
+    // И районы собираемой заявки: закрыл смену ещё один (итог мог не
+    // сдвинуться — район с пустой заявкой), оператор поправил свою часть.
     const sig = x => JSON.stringify([x.total_qty, x.total_aed, x.edited_count, x.phase,
-      (x.supply || {}).done, (x.op_edit || {}).at || '',
-      (x.districts || []).map(y => [y.id, !!y.off, (y.off_by || {}).at || '']),
+      (x.supply || {}).done, (x.op_edit || {}).at || '', !!x.parts,
+      (x.districts || []).map(y => [y.id, !!y.off, (y.off_by || {}).at || '', !!y.wait, (y.op_edit || {}).at || '']),
       (x.all_rows || []).map(r => [r.id, r.need_total])]);
     const tsig = l => JSON.stringify(((l || []).find(s => s.supply_id === sid) || {}).tasks || null);
     const same = sig(d) === sig(ORD.d) && (!sl || tsig(sl.supplies) === tsig((ACC_SUP || {}).list));
@@ -39458,6 +39472,9 @@ function _ordLong(s){ return String(s).length > 7 ? ' class="oc-long-value"' : '
 // Откуда числа сводки: ответ магазина (поставка есть), снимок собранной заявки
 // или живой расчёт — ровно так их выбирает сервер (order_rows: buy).
 function _ordBuySrc(d){
+  // Собирается по районам — в сводке только закрывшиеся: остальных в заявке нет.
+  const pt = _ordParts(d);
+  if(pt) return `${pt.n} из ${pt.all} ${pluralize(pt.all, 'района', 'районов', 'районов')}`;
   return d.supply ? 'По ответу Барракуды' : d.frozen ? 'По заявке' : 'По расчёту';
 }
 
@@ -39556,8 +39573,37 @@ function _ordNum(n){ return n ? String(n).padStart(2, '0') : ''; }
 // продажи и каждой приёмки. Количества — fmtQty (fmt переводит валюту);
 // районы — живые, без отменённых, как supStage() на хабе. Фазы нет —
 // правило норм, как раньше.
+// Заявка собирается по районам (владелец, 12 дек 2026: «один район закрыл
+// кто-то … открывай тогда заявку хотя бы частично на теком, чтобы оператор с
+// текома уже мог редактировать свою часть … И очень грамотно, интуитивно,
+// понятно отображай это … в заявке в боте star … чтобы каждый отвечал за свой
+// район»). Общая заявка собирается, как и раньше, когда смену закрыл последний
+// район; до этого сервер отдаёт parts — какие районы уже закрылись (их часть
+// стоит числами и правится) и какие ещё работают (district.wait: чисел нет).
+// → {n — закрылись, all — всего} или null: заявка собрана или ни один не закрыт.
+function _ordParts(d){
+  const p = (d || {}).parts;
+  if(!p) return null;
+  const n = (p.ready || []).length;
+  return {n, all: n + (p.wait || []).length};
+}
+// Пять кодов районов под состоянием собираемой заявки: закрывшиеся горят,
+// остальные тусклые — какие районы уже в заявке, видно, не листая страницу.
+function _ordPartsChips(d){
+  if(!_ordParts(d)) return '';
+  return `<div class="oc-parts">${(d.districts || []).map(x =>
+    `<span class="oc-part${x.wait ? '' : ' is-ready'}">${escS(x.code || x.id)}</span>`).join('')}</div>`;
+}
+// Слово для хаба закупки: «собирается · 2 из 5».
+function _ordPartsWord(d){
+  const p = _ordParts(d);
+  return p ? `собирается · ${p.n} из ${p.all}` : '';
+}
 function _ordPhase(d){
   const s = d.supply || {};
+  const pt = _ordParts(d);
+  if(pt) return {ico: 'clock-3', t: 'Собирается по районам',
+                 s: `Смену закрыли ${pt.n} из ${pt.all} ${pluralize(pt.all, 'района', 'районов', 'районов')}`};
   const n = Math.max(0, (s.districts || 0) - (s.cancelled || 0)), k = s.done || 0;
   const районов = `${k} из ${n} ${pluralize(n, 'района', 'районов', 'районов')}`;
   const собрана = d.frozen_at ? `Собрана в ${_hm(d.frozen_at)}` : 'Собрана';
@@ -39607,7 +39653,7 @@ function ordRender(){
   // этот момент заявка — заявка на сегодня, а не на уходящую смену. «На» —
   // только у собранной: живой расчёт ещё не заявка.
   const когда = d.buy_day || d.day;
-  _setText('accSub', `Барракуда · ${d.frozen ? 'на ' : ''}${_dayName(когда)}`);
+  _setText('accSub', `Барракуда · ${d.frozen || d.parts ? 'на ' : ''}${_dayName(когда)}`);
   const ph = _ordPhase(d);
 
   // Два вида одной заявки. По районам — карточки; общий каталог — каждая
@@ -39640,7 +39686,7 @@ function ordRender(){
   document.getElementById('accMid').innerHTML = `<div id="ambar-order-completed"><div class="oc-app">
     <div class="oc-overview">
       <div class="oc-phase"><span class="oc-phase-mark">${ocI(ph.ico)}</span><div><strong>${escS(ph.t)}</strong>${
-        ph.s ? `<p>${escS(ph.s)}</p>` : ''}${_ordOpMark(d)}</div></div>
+        ph.s ? `<p>${escS(ph.s)}</p>` : ''}${общий ? '' : _ordPartsChips(d)}${_ordOpMark(d)}</div></div>
       <section class="oc-summary">
         <div class="oc-section-top"><h2>Закупаем всего${когда === _dayIsoFor(0) ? ' сегодня' : ''}</h2><span>${_ordBuySrc(d)}</span></div>
         <div class="ord-sum oc-metrics">${ordSumInner()}</div>
@@ -39660,7 +39706,9 @@ function ordRender(){
   // Поэтому главная кнопка отдаёт файл системе — оттуда он уходит куда угодно, —
   // а рядом квадратная, которая кладёт его в чат с ботом: привычный путь.
   // Стоит она здесь, а не на хабе: отправляют то, что только что смотрели.
-  document.getElementById('accFoot').innerHTML = `<button type="button" class="oc-primary" id="ordShare" onclick="ordShare()">${
+  // Пока заявка собирается по районам, отправлять нечего: в ней не все районы,
+  // а общая соберётся и уйдёт в бот сама, когда закроется последний.
+  document.getElementById('accFoot').innerHTML = d.parts ? '' : `<button type="button" class="oc-primary" id="ordShare" onclick="ordShare()">${
       ocI('upload')}<span>Отправить в магазин</span></button><button type="button" class="oc-telegram" id="ordSend" onclick="ordSend()"
       aria-label="Прислать файл в чат с ботом" title="В телеграм">${ICO_TG}</button>`;
 }
@@ -39722,6 +39770,37 @@ function _ordOffBy(x){
   if(!b || !b.op) return 'На этот день';
   return ['Оператор' + (b.by ? ' ' + b.by : ''), _hm(b.at)].filter(Boolean).join(' · ');
 }
+// Часть заявки района правил оператор — слева в строке кнопок карточки: кто
+// и когда (последняя правка). Каждый оператор отвечает за свой район, и
+// старший видит это по районам, а не одной строкой на всю заявку.
+function _ordDistOp(x){
+  const o = (x || {}).op_edit;
+  if(!o || !o.at) return '';
+  return ['Правка', o.by || 'оператор', _hm(o.at)].filter(Boolean).join(' · ');
+}
+// Полоса под шапкой района, пока заявка собирается: смену закрыли — кто и во
+// сколько. С этой минуты часть района открыта оператору.
+function _ordShiftStrip(x){
+  return `<div class="oc-receipt oc-shift"><span class="oc-receipt-label">${ocI('circle-check')}${
+    escS(['Смена закрыта', x.closed_by || ''].filter(Boolean).join(' · '))}</span><span class="oc-receipt-value">${
+    escS(_hm(x.closed_at))}</span></div>`;
+}
+// Район, чья смена ещё идёт: его части в заявке пока нет — карточка в одну
+// строку, тусклая, без чисел и не раскрывается; районы стоят в своём порядке,
+// и закрывшийся не должен уезжать под четыре высокие пустые карточки. Кнопок
+// у неё нет; «Вернуть в заявку» — только у района, который сняли с заявки и
+// потом открыли заново.
+function _ordDistWait(x){
+  const id = escS(x.id);
+  return `<section class="oc-district is-wait${x.off ? ' is-off' : ''}" data-d="${id}">
+      <div class="oc-district-head">
+        <span class="oc-code">${escS(x.code || '')}</span>
+        <span class="oc-district-name"><strong>${escS(x.name || x.id)}</strong><small data-oc-sub>${x.off ? 'Не везём' : 'Смена идёт'}</small></span>
+        <span class="oc-district-value"><strong>—</strong><small>${x.off ? 'выключен' : 'не закрыт'}</small></span>
+      </div>${x.off ? `
+      <div class="oc-district-tools"><span>${escS(_ordOffBy(x))}</span><button type="button" onclick="ordDistOff('${x.id}', false)">Вернуть в заявку</button></div>` : ''}
+    </section>`;
+}
 function _ordDistSub(x, qty, pos){
   return x.off ? `Не везём · было ${fmtQty(qty)} ед.`
                : `В заявке ${fmtQty(qty)} ед. · ${pos} поз.`;
@@ -39744,7 +39823,12 @@ function _ordAskedText(d){
 function ordDistricts(list, dist, q){
   const num = {}; (ORD.d.all_rows || ORD.d.rows || []).forEach((r, i) => { num[r.id] = i + 1; });
   const tasks = _ordTasks();
-  const cards = dist.map(x => {
+  const parts = !!_ordParts(ORD.d);
+  // Пока заявка собирается, закрывшиеся районы стоят первыми: с ними работают,
+  // а те, чья смена идёт, ждут ниже. Внутри — обычный порядок районов.
+  const порядок = parts ? [...dist.filter(x => !x.wait), ...dist.filter(x => x.wait)] : dist;
+  const cards = порядок.map(x => {
+    if(x.wait) return _ordDistWait(x);
     // Выключенный район считаем по расчёту, а не по «нужно»: у него нужно —
     // ноль, и карточка иначе просто исчезла бы, а её надо видеть и вернуть
     // (владелец, 24 сен 2026: «дай все остальные вручную отменить»).
@@ -39759,7 +39843,10 @@ function ordDistricts(list, dist, q){
     // Есть задача приёмки — карточка остаётся и у заявки, правленной в ноль:
     // запись о приёме не теряем.
     const rc = _ordReceipt(x, tasks[x.id]);
-    if(!rows.length && !x.off && !rc) return '';
+    // Пока заявка собирается, закрывшийся район стоит и с пустой заявкой:
+    // по карточке видно, что смену он закрыл.
+    if(!rows.length && !x.off && !rc && !parts) return '';
+    const op = _ordDistOp(x);
     // Свёрнутая карточка отвечает на главный вопрос — сколько и на сколько —
     // без ста строк под ней; список раскрывают, когда надо править. Поиск
     // раскрывает все: искали позицию — её надо увидеть.
@@ -39773,10 +39860,10 @@ function ordDistricts(list, dist, q){
         <span class="oc-district-value"><strong data-oc-aed>${x.off ? '—' : fmt(Math.round(aed))}</strong><small>${x.off ? 'выключен' : 'AED по заявке'}</small></span>
         ${ocI('chevron-down')}
       </button>
-      ${rc ? rc.html : ''}
+      ${parts ? _ordShiftStrip(x) : ''}${rc ? rc.html : ''}
       <div class="oc-district-tools">${x.off
         ? `<span>${escS(_ordOffBy(x))}</span><button type="button" onclick="ordDistOff('${x.id}', false)">Вернуть в заявку</button>`
-        : `<span>${open ? 'Запрошенные количества' : ''}</span><button type="button" onclick="ordDistOff('${x.id}', true)">Не везём сюда</button>`}</div>
+        : `<span${op ? ' class="is-op"' : ''}>${op ? escS(op) : open ? 'Запрошенные количества' : ''}</span><button type="button" onclick="ordDistOff('${x.id}', true)">Не везём сюда</button>`}</div>
       ${open ? `<div class="oc-products">${rows.map(r => ordRow(r, x, num[r.id])).join('')}${
           rows.length >= FOLD_MIN ? `<button type="button" class="oc-collapse" onclick="ordFold('${x.id}', 1)">Свернуть список</button>` : ''}</div>` : ''}
     </section>`;
@@ -39784,8 +39871,11 @@ function ordDistricts(list, dist, q){
   if(!cards.length) return '<div class="oc-empty">' + (q ? 'Ничего не нашлось'
       : 'Довозить нечего — остатков хватает') + '</div>';
   const n = cards.length;
+  // Пока заявка собирается, справа — сколько районов в ней уже есть: карточек
+  // на экране пять, а в заявке только закрывшиеся.
+  const pt = _ordParts(ORD.d);
   return `<div class="oc-section-label"><div><h2>Заявка по районам</h2><p id="ocRequested">${escS(_ordAskedText(ORD.d))}</p></div>
-      <span>${n} ${pluralize(n, 'район', 'района', 'районов')}</span></div>
+      <span>${pt ? `${pt.n} из ${pt.all}` : `${n} ${pluralize(n, 'район', 'района', 'районов')}`}</span></div>
     <div class="oc-district-cards">${cards.join('')}</div>`;
 }
 
@@ -39855,7 +39945,8 @@ function ordRow(r, x, num){
 // Подпись клетки района: правка — расчёт рядом, иначе остаток на полке;
 // у выключенного района клетку не правят — сервер держит в ней ноль.
 function _ordCellCalc(c){
-  return c.off ? 'Не везём' : c.edited ? `Расчёт ${fmtQty(c.calc || 0)}` : `На полке ${fmtQty(c.have || 0)}`;
+  // Смена района ещё идёт — его части в собираемой заявке нет.
+  return c.wait ? 'Смена идёт' : c.off ? 'Не везём' : c.edited ? `Расчёт ${fmtQty(c.calc || 0)}` : `На полке ${fmtQty(c.have || 0)}`;
 }
 function _ordStepper(id, o, c){
   return `<div class="oc-stepper">
@@ -39907,9 +39998,9 @@ function ordRowAll(r, dist, num){
       ${ocI('chevron-down')}
     </button>
     ${open ? `<div class="oc-edit-panel">
-      ${cells.map(o => `<div class="oc-edit-cell ord-c${o.x.off ? ' is-off' : ''}" data-d="${escS(o.x.id)}">
+      ${cells.map(o => `<div class="oc-edit-cell ord-c${o.x.off || o.x.wait ? ' is-off' : ''}" data-d="${escS(o.x.id)}">
         <span class="oc-edit-label"><strong>${escS(o.x.code || '')} · ${escS(o.x.name || o.x.id)}</strong><small class="ord-c-calc">${escS(_ordCellCalc(o.c))}</small></span>
-        ${o.x.off ? '' : _ordStepper(r.id, o.x.id, o.c)}
+        ${o.x.off || o.x.wait ? '' : _ordStepper(r.id, o.x.id, o.c)}
       </div>`).join('')}
       <button type="button" class="oc-reset" onclick="ordReset('${r.id}')">${
         ocI('rotate-ccw')}Вернуть расчёт · <b>${fmtQty(r.calc_total || 0)}</b></button>

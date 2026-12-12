@@ -1318,6 +1318,26 @@ def _dep_allocate(amount: float, rows: list) -> list:
     return out
 
 
+# Предложение Барракуде — круглой суммой (владелец, 12 дек 2026: «сделай так
+# чтобы распределение округляло барракуду до 500/1000 в большую стооону /
+# допустим если 12340 - то пусть предлагает сразу 12500 / если 12549 - пусть
+# сразу 13000»). Половина выручки дня целыми дирхамами вниз, как и раньше, — и
+# от неё вверх до BAR_STEP; ровные 12 500 остаются 12 500. Больше самой выручки
+# не предлагается: у дня в 300 AED предложение — 300, а не 500. Выручка
+# берётся до копейки — тем числом, что уходит странице в строке дня
+# (calc._i): страница считает то же правило от него (cdyPreview в
+# owner/index.html), и расходиться им не с чего. Сверено тестами
+# tools/test_bar_offer_round.py и tools/test_cash_day_preview.py.
+BAR_STEP = 500
+
+
+def bar_offer(base) -> float:
+    """Сколько программа предлагает отложить Барракуде из выручки дня."""
+    base = round(max(0.0, calc._n(base)), 2)
+    half = int(base // 2)
+    return float(min(-(-half // BAR_STEP) * BAR_STEP, int(base)))
+
+
 async def build(month: str, depth: int = 0, light: bool = False) -> dict:
     days = _month_days(month)
     today = _biz_day()
@@ -1399,14 +1419,15 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
             fact, fact_src = handed + recon_gaps[d], "recon"
         base = handed if fact is None else calc._n(fact)
         ordered = m["ordered_fact"] if m.get("ordered_fact") is not None else pu["ordered"]
-        # предложение раскладки (владелец, 12 сен 2026): Барракуде — ровно
-        # половина выручки, в РП+ — норма дня из бюджета, остаток — ЧП+;
-        # старший подтверждает или правит, вписанное руками главнее
+        # предложение раскладки (владелец, 12 сен 2026): Барракуде — половина
+        # выручки (с 12 дек 2026 — вверх до пятисот, bar_offer), в РП+ — норма
+        # дня из бюджета, остаток — ЧП+; старший подтверждает или правит,
+        # вписанное руками главнее
         aside, aside_src = m.get("aside"), "manual"
         if aside is None:
             aside_src = ""
             if past and base > 0:
-                aside, aside_src = float(int(base // 2)), "half"
+                aside, aside_src = bar_offer(base), "half"
         # Крипта дня (владелец, 2 окт 2026: «сначала считай, сколько криптой
         # пришло…, потом — сколько докинуть из налички»; 12 дек 2026: крипта
         # по заказам — сразу за РП, вся — этим же днём). cr_in — крипта дня по

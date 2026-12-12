@@ -9,6 +9,15 @@
 
     /stand/reset        вернуть районы к виду при запуске (отметки сбора сняты)
 
+    python3 tools/collection_stand_server.py 8851 bar    # раскладка «Распределение»
+
+Раскладка bar — снимок владельца от 12 дек 2026, 21:56 («Распределение · Вчера»: По приложению
+25 072 · Барракуда 12 536 · РП криптой 1 900 · РП наличными 6 800 · ЧП за день 5 736; «сделай так
+чтобы распределение округляло барракуду до 500/1000 в большую стооону»): вчера два района, B3 и
+B4, сдали наличными по 12 536 (25 072), криптой за вчера 1 900, норма РП+ 8 700, сегодня смен
+нет; выручка за вчера ещё не получена — её получают на «Сборе», потом день встаёт на этапе
+«Распределение», оттуда открывается экран «Распределение» дня. Кошелёк пуст, в сеть стенд не ходит.
+
 STAR: http://127.0.0.1:8851/owner/  → «Учёт» → «Выручка»
 
 Вход без Telegram: владелец — учётная запись 1. Стенд никому ничего не шлёт: токены ботов и
@@ -74,18 +83,19 @@ owner_auth.require_owner = _стенд_владелец
 import bizday, db, backdate                                        # noqa: E402
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8851
+CASE = sys.argv[2] if len(sys.argv) > 2 else ""          # "bar" — раскладка «Распределение» (см. шапку)
 MODULES = ["owner_routes", "broadcast_routes", "stock_routes", "expense_routes", "qr_routes", "wallet_routes",
            "clients_routes", "stock_value", "finance_routes", "trainee_routes", "rates", "supply_routes",
            "operator_routes"]
 NOTES = []
 
 
-async def _заказ(n, day, office, driver, total, tip=0):
+async def _заказ(n, day, office, driver, total, tip=0, **ещё):
     at = bizday.day_start(day) + timedelta(hours=9, minutes=n)
     await db._db.orders.insert_one({"order_id": f"stand-{n}", "office_id": office, "status": "delivered",
                                     "total": total, "tip": tip, "payment_method": "cash", "day": day,
                                     "driver": driver, "timestamp": at.astimezone(timezone.utc).isoformat(),
-                                    "delivered_at": at.astimezone(timezone.utc).isoformat()})
+                                    "delivered_at": at.astimezone(timezone.utc).isoformat(), **ещё})
 
 
 async def расставить():
@@ -113,6 +123,49 @@ async def расставить():
     return {"today": today, "carry": [d1, d0]}
 
 
+async def расставить_распределение():
+    """Раскладка bar (см. шапку файла): вчера — 25 072 наличными с двух районов и 1 900 криптой, норма 8 700."""
+    import crypto_book as cb, fin_start, pay_notify, rates, tron, wallet_routes as wr
+    d = db._db
+    for c in ("orders", "shift_opens", "shift_days", "driver_days", "checklist", "cash_events", "fin_days",
+              "dist_events", "fin_entries", "crypto_moves"):
+        await d[c].delete_many({})
+    if hasattr(db, "_ORDERS_WIN"):
+        db._ORDERS_WIN.clear()                           # окно заказов держится в памяти
+
+    async def _курс(*a, **k):                            # без сети; ручка курсов зовёт с force
+        return {"rates": [{"code": "USD", "aed": 3.6725, "cash_aed": 3.67}]}
+    async def _молча(*a, **k):
+        return None
+    async def _old():
+        return []
+    async def _bal(a):
+        return {"usdt": 0.0, "trx": 0.0, "unknown": False}
+    async def _tr(a, limit=200, pages=6, min_ts=0):
+        return []
+    rates.get_rates = _курс
+    pay_notify.tell_safe = _молча
+    wr.TRON_RECEIVE_ADDRESS = "TStandWallet0000000000000000000001"
+    wr.old_addresses = _old
+    tron.get_balance, tron.get_transfers = _bal, _tr
+
+    today = bizday.biz_day()
+    день = lambda k: (bizday.day_start(today) - timedelta(days=k)).strftime("%Y-%m-%d")
+    d1 = день(1)
+    for m in {день(4)[:7], today[:7]}:
+        await db.fin_month_set(m, {"norm": 8700})
+    await fin_start.set_day(день(4), "стенд")
+    await cb.sync()                                      # книга крипты заведена: открытие 0
+    await _заказ(1, d1, "silicon", "Игнат", 7300)
+    await _заказ(2, d1, "silicon", "Кирилл", 5236)
+    await _заказ(3, d1, "alguses", "Лев", 6000)
+    await _заказ(4, d1, "alguses", "Матвей", 6536)
+    await _заказ(5, d1, "silicon", "Игнат", 1900, payment_method="crypto", paid=True)
+    await cb.sync()
+    wr._drop_cache()
+    return {"today": today, "carry": [d1], "case": "bar"}
+
+
 async def seed(app):
     db._db = AsyncMongoMockClient()["collection_stand"]
     async def _note(*a, **k): NOTES.append((a, k))
@@ -121,12 +174,12 @@ async def seed(app):
         for n in s["drivers"]:
             await db.driver_add(n, s["district"], 1)
     await staff.sync(force=True)
-    r = await расставить()
+    r = await (расставить_распределение() if CASE == "bar" else расставить())
     print(f"стенд: день {r['today']}, STAR http://127.0.0.1:{PORT}/owner/", flush=True)
 
 
 async def h_reset(request):
-    return web.json_response({"ok": True, **(await расставить())})
+    return web.json_response({"ok": True, **(await (расставить_распределение() if CASE == "bar" else расставить()))})
 
 
 async def h_any(request):

@@ -169,7 +169,9 @@ async def main():
     eq("cash (долг и перевод мимо)", d4["cash"], 200); eq("card", d4["card"], 100); eq("debt", d4["debt"], 150)
     eq("spend = 40 (дома)", d4["spend"], 40); eq("handed app", d4["handed"], 160)
     eq("handed_fact", d4["handed_fact"], 180); eq("gap = 160 − 180", d4["gap"], -20)
-    eq("ЧП+ = 180 − 90 (половина Барракуде) − 0 (нормы нет)", (d4["aside"], d4["collected"], d4["np_plus"]), (90, 0, 90))
+    # с 12 дек 2026 предложение Барракуде — половина вверх до пятисот, но не больше выручки (bar_offer):
+    # у дня в 180 это вся выручка; до того здесь стояло 180 − 90 (половина) − 0 = 90
+    eq("Барракуде — половина вверх до пятисот, не больше выручки: вся выручка 180; ЧП+ = 180 − 180 − 0 (нормы нет)", (d4["aside"], d4["collected"], d4["np_plus"]), (180, 0, 0))
     eq("aside_src half / collected_src пусто; день ждёт подтверждения", (d4["aside_src"], d4["collected_src"], d4["ok"], d4["pending"]), ("half", "", False, True))
     eq("d3: вписанное руками главнее (manual), подтверждён → в деньгах; d4 — только предложение", (d3["aside_src"], d3["collected_src"], d3["ok"], d3["counted"], d4["counted"]), ("manual", "manual", True, True, False))
     eq("ordered_fact", d4["ordered"], 777); eq("ordered_auto (отменённая мимо)", d4["ordered_auto"], 0)
@@ -245,8 +247,8 @@ async def main():
     eq("оклады в фонде: Али 100/день → 3000, Макар 1750 $ → 6422.5, без оклада — None и 0",
        [(x["rate"], x["unit"], x["cur"], x["plan"]) for x in bu["salary"]["people"]], [(1750, "month", "USD", 6422.5), (None, "month", "AED", 0), (None, "month", "AED", 0), (100, "day", "AED", 3000)])
     eq("факт: зарплаты 1000 + 900 + аванс 2000 (по виду записи), аренда 300, вне плана 25", (bu["salary"]["fact"], [l["fact"] for l in bu["lines"]], bu["off_plan"], bu["fact"]), (3900, [300, 0, 0], 25, 4225))
-    eq("d4: в РП+ по норме, но не больше остатка после половины: min(1400, 180 − 90) = 90", (d4["collected"], d4["collected_src"]), (90, "norm"))
-    eq("d4: ЧП+ = 180 − 90 − 90 = 0", d4["np_plus"], 0)
+    eq("d4: в РП+ по норме, но не больше остатка после Барракуды: min(1400, 180 − 180) = 0", (d4["collected"], d4["collected_src"]), (0, "norm"))
+    eq("d4: ЧП+ = 180 − 180 − 0 = 0", d4["np_plus"], 0)
     eq("d3: приход в фонд 500 записью, ins 1", (d3["extra_rp"], len(d3["ins"])), (500, 1))
     eq("d3: фонд = 80 + 500 − 25", d3["rp"], 555)
     eq("d4: фонд = 555 + 0 (не подтверждён) + 10 − (300 + 1000 + 2000)", d4["rp"], -2735)

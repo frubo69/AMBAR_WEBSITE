@@ -33,8 +33,15 @@ GET /stand/case?name=dec9 — вместо примера кладёт пров�
 они видны, из кармана РП не уходят — в кармане 4 359. Набор восстановлен по
 журналу сервера, базу никто не читал; наличные 9-го (16 850) — со снимка,
 наличные остальных дней и 12 декабря выдуманы; кошелёк пуст.
+GET /stand/case?name=dec11 — тот же случай, но наличные 11 декабря — со снимка
+владельца от 12 дек 2026, 21:56 («Распределение · Вчера, 11 декабря»: По
+приложению 25 072 · Барракуда 12 536 · РП криптой 1 900 · РП наличными 6 800 ·
+ЧП за день 5 736; «сделай так чтобы распределение округляло барракуду до
+500/1000 в большую стооону / допустим если 12340 - то пусть предлагает сразу
+12500 / если 12549 - пусть сразу 13000»): на этом наборе у 11 декабря
+Барракуда 13 000 и ЧП за день 5 272, у 9 декабря — 8 500 вместо 8 425.
 GET /stand/case?name=example — обратно пример. То же при запуске:
-python3 tools/crypto_stand_server.py 8791 dec9.
+python3 tools/crypto_stand_server.py 8791 dec9 (или dec11).
 """
 import asyncio, os, sys, time, logging
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -124,8 +131,9 @@ async def seed():
         logging.warning(f"[stand] отчёт кошелька не загружен: {e}")
 
 
-async def seed_dec9():
-    """Проверочный случай с сервера (см. описание стенда): записи прежнего вида, дни не подтверждены."""
+async def seed_dec9(нал11=20000):
+    """Проверочный случай с сервера (см. описание стенда): записи прежнего вида, дни не подтверждены.
+    нал11 — наличные 11 декабря: 20 000 выдуманы, 25 072 — со снимка владельца (случай dec11)."""
     from datetime import datetime, timezone
     import fin_start
     Д6, Д8, Д9, Д10, Д11, Д12 = (f"2026-12-{n:02d}" for n in (6, 8, 9, 10, 11, 12))
@@ -137,7 +145,7 @@ async def seed_dec9():
     await cb.sync()                                   # книга заведена: открытие 0
     await asyncio.sleep(0.01)
     # наличные: 9-го — со снимка владельца; остальные дни и сегодня выдуманы
-    for n, (d, сумма) in enumerate(((Д8, 30000), (Д9, 16850), (Д10, 20000), (Д11, 20000), (Д12, 24000))):
+    for n, (d, сумма) in enumerate(((Д8, 30000), (Д9, 16850), (Д10, 20000), (Д11, нал11), (Д12, 24000))):
         await db._db.orders.insert_one({"order_id": f"N{n}", "timestamp": f"{d}T14:00:00", "status": "delivered",
                                         "total": сумма, "tip": 0, "office_id": "jvc"})
     for d, сумма in ((Д8, 11350), (Д9, 6920), (Д10, 3000), (Д11, 1900)):
@@ -157,11 +165,11 @@ async def seed_dec9():
 
 
 async def h_case(request):
-    """GET /stand/case?name=dec9|example — сменить набор стенда на ходу."""
+    """GET /stand/case?name=dec9|dec11|example — сменить набор стенда на ходу."""
     name = request.query.get("name") or "example"
-    if name not in ("example", "dec9"):
+    if name not in ("example", "dec9", "dec11"):
         return web.json_response({"error": "bad_case"}, status=400)
-    await (seed_dec9() if name == "dec9" else seed())
+    await (seed_dec9() if name == "dec9" else seed_dec9(25072) if name == "dec11" else seed())
     wr._drop_cache()
     st = await cb.state()
     return web.json_response({"ok": True, "case": name, "today": fr._biz_day(), "rp": st.get("rp"), "np": st.get("np")})
@@ -248,8 +256,8 @@ def main():
 
     async def _start(app):
         await seed()                                  # подмены сети и бота ставит он; случай dec9 — поверх
-        if CASE == "dec9":
-            await seed_dec9()
+        if CASE in ("dec9", "dec11"):
+            await seed_dec9(25072 if CASE == "dec11" else 20000)
     app.on_startup.append(_start)
     fr.setup(app); wr.setup(app)
     app.router.add_get("/stand/inflow", h_inflow)

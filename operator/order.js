@@ -37,6 +37,17 @@
  * порядку: итог всей заявки меняется с каждым закрывшимся районом, и список,
  * стоящий по нему, перемешивался бы под рукой.
  *
+ * Согласование (владелец, 12 дек 2026: в STAR «на каждом районе по отдельности
+ * … должно будет писать — согласовали ли они эту заявку или редактировали —
+ * согласовали значит оставили ровно в том виде как она была сформирована
+ * ботом, отредактировали значит вносили изменения; если еще не редактировали
+ * или не согласовывали тоже должно показывать»). В своём районе рядом с
+ * «Добавить позицию» стоит «Согласовать»: оператор оставляет часть района как
+ * она собрана. Нажатая кнопка — «Согласовано», второе нажатие согласование
+ * снимает. Поправил хоть одну позицию — часть «отредактирована», кнопки нет;
+ * вернул расчёт — можно согласовать. Под названием района — его состояние с
+ * именем и временем; у чужого района оно тоже видно.
+ *
  * Чего здесь нет намеренно: отправки в магазин и загрузки того, что магазин
  * прислал в ответ, — это работа старшего.
  *
@@ -48,7 +59,11 @@
   // S.d при открытии обнуляется.
   const S = {d: null, err: '', sel: 'all', q: '', add: false, addIds: null, open: '',
              pend: {}, pday: '', timer: null, busy: false, tog: false, poll: null, note: '', noteT: null,
-             first: false};
+             first: false,
+             // touch — районы, которые правили в этом окне после последнего
+             // чтения заявки (район → время): их состояние до ответа сервера
+             // подписано своим именем; footH — что стоит в подвале.
+             touch: {}, footH: null};
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g,
     c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
@@ -83,6 +98,7 @@
   const MINUS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12"/></svg>';
   const PLUS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 12h12M12 6v12"/></svg>';
   const CHEV = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>';
+  const CHECK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   // Порядок категорий — как на полке, в «Остатках» и в «Нормах».
   const CATS = ['Водка', 'Виски', 'Коньяк', 'Джин', 'Ром', 'Текила', 'Ликёр', 'Вермут', 'Арак',
                 'Вино', 'Шампанское', 'Просекко', 'Пиво'];
@@ -116,14 +132,23 @@
 .ozv-bar{display:flex;align-items:center;gap:8px;margin:10px 0 0;flex-shrink:0}
 .ozv-q{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-radius:12px;background:var(--card);border:1px solid var(--border3);color:var(--sub)}
 .ozv-q input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--text);font-family:inherit;font-size:14px;padding:0}
-.ozv-db{display:flex;align-items:center;gap:12px;margin:10px 0 0;padding:10px 10px 10px 14px;border-radius:14px;background:var(--card);border:1px solid var(--border3);flex-shrink:0}
+.ozv-db{display:flex;flex-wrap:wrap;align-items:center;gap:3px 12px;margin:10px 0 0;padding:10px 10px 10px 14px;border-radius:14px;background:var(--card);border:1px solid var(--border3);flex-shrink:0}
 .ozv-db.off{border-color:rgba(224,85,85,.4)}
 .ozv-dbt{flex:1;min-width:0}
 .ozv-dbt b{display:block;font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ozv-dbt i{display:block;font-style:normal;font-size:12px;color:var(--sub);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ozv-db.off .ozv-dbt i{color:var(--dn)}
+/* Состояние части района: согласована — зелёным, отредактирована — золотом,
+   не согласована — как подпись. Своей строкой во всю ширину полосы, под
+   названием и кнопкой: рядом с «Не везём сюда» имя и время на телефоне не
+   вставали (при ширине 320 время уходило под многоточие). */
+.ozv-db em{flex:0 0 100%;min-width:0;font-style:normal;font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ozv-db em:empty{display:none}
+.ozv-db em.ok{color:var(--up)}
+.ozv-db em.ed{color:var(--gold2)}
 .ozv-btn{height:44px;padding:0 16px;border-radius:13px;border:1px solid var(--border3);background:var(--card3);color:var(--text);font-family:inherit;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;white-space:nowrap;flex-shrink:0}
 .ozv-btn.go{border:0;background:linear-gradient(90deg,#E8C98A,#C9A96E);color:#1a1408}
+.ozv-btn.done{border:0;background:var(--up);color:#0c1a12}
 .ozv-btn:active{transform:scale(.98)}
 .ozv-btn:disabled{opacity:.45}
 .ozv-body{flex:1;min-height:0;overflow:auto;margin:10px -16px 0;padding:0 16px 14px;-webkit-overflow-scrolling:touch}
@@ -168,9 +193,14 @@
 /* В светлой теме --card3 совпадает с фоном окна: кнопка выходила одним контуром.
    Там она белая, как плитки и поле поиска на этом же окне. */
 body.light .ozv-acts .ozv-btn{background:var(--card)}
-.ozv-ft{flex-shrink:0;margin:0 -16px;padding:10px 16px calc(14px + var(--safe-bottom,0px));border-top:1px solid var(--border3);background:var(--bg3);display:flex}
+.ozv-ft{flex-shrink:0;margin:0 -16px;padding:10px 16px calc(14px + var(--safe-bottom,0px));border-top:1px solid var(--border3);background:var(--bg3);display:flex;gap:8px}
 .ozv-ft:empty{display:none}
-.ozv-ft .ozv-btn{flex:1;height:48px;font-size:14.5px;border-radius:14px}
+/* Две кнопки подвала — ровно одной ширины: рамка в размер не идёт (у золотой
+   её нет вовсе), контур второй кнопки — внутренней тенью. */
+.ozv-ft .ozv-btn{flex:1;min-width:0;height:48px;font-size:14.5px;border-radius:14px;border:0}
+.ozv-ft .ozv-btn:not(.go):not(.done){box-shadow:inset 0 0 0 1px var(--border3)}
+/* Вторая кнопка подвала в светлой теме — белая: --card3 там совпадает с подвалом. */
+body.light .ozv-ft .ozv-btn:not(.go):not(.done){background:var(--card)}
 .ozv-empty{padding:40px 10px;text-align:center;color:var(--sub);font-size:13.5px}
 .ozv-wait{display:flex;align-items:center;justify-content:center;min-height:60%;padding:40px 16px;text-align:center}
 .ozv-wait b{font-family:'Space Grotesk',sans-serif;font-size:17px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--sub)}
@@ -199,10 +229,12 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
   .ozv-st button{width:38px;height:38px}
   .ozv-st input{width:48px;height:38px;font-size:16px}
   .ozv-p{padding-left:6px}
-  .ozv-db{gap:8px;padding-left:12px}
+  .ozv-db{gap:3px 8px;padding-left:12px}
   /* «не везём · оператор Имя · 06:31» рядом с кнопкой в строку не встаёт — в две, время не режем */
   .ozv-db.off .ozv-dbt i{white-space:normal;overflow:visible;line-height:1.3}
   .ozv-btn{padding:0 12px;font-size:13.5px}
+  /* две кнопки подвала на телефоне: «Добавить позицию» и «Согласовать» поровну */
+  .ozv-ft .ozv-btn{padding:0 8px;font-size:13.5px}
 }`;
     document.head.appendChild(css);
     const ov = document.createElement('div');
@@ -255,6 +287,32 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
   const byDist = (a, b) => ((+cell(b, S.sel).calc || 0) - (+cell(a, S.sel).calc || 0))
     || String(a.name || '').localeCompare(String(b.name || ''), 'ru');
   const distRows = () => rowsAll().filter(inOrder).sort(byDist);
+  // Что оператор сделал со своей частью заявки: согласовал (оставил как
+  // собрана), отредактировал или ещё не трогал. Считает сервер (review у
+  // района); после своих нажатий, пока ответа нет, — по клеткам: правка
+  // оператора (op) сильнее согласования, вернули расчёт — согласование, если
+  // оно было, снова в силе. Прежний сервер состояния не присылает — null.
+  const opN = id => rowsAll().reduce((a, r) => a + (cell(r, id).op ? 1 : 0), 0);
+  function rev(x){
+    const r = x && !x.wait ? x.review : null;
+    if(!r) return null;
+    if(opN(x.id) || (x.off && (x.off_by || {}).op)){
+      const t = S.touch[x.id], o = x.op_edit || {};
+      return t ? {state: 'edited', by: me(), at: t}
+        : r.state === 'edited' ? {state: 'edited', by: r.by, at: r.at}
+        : {state: 'edited', by: o.by || '', at: o.at || ''};
+    }
+    return r.ok ? {state: 'agreed', by: r.ok.by, at: r.ok.at} : {state: 'none', by: '', at: ''};
+  }
+  const REV = {agreed: ['согласована', 'ok'], edited: ['отредактирована', 'ed'], none: ['не согласована', '']};
+  // [подпись под названием района, её класс]; у выключенного района её нет —
+  // там написано, кто и когда его выключил.
+  function revLine(x){
+    const r = x && !x.off ? rev(x) : null;
+    if(!r) return ['', ''];
+    return [[REV[r.state][0]].concat(r.state === 'none' ? [] : [r.by, hm(r.at)]).filter(Boolean).join(' · '),
+            REV[r.state][1]];
+  }
   const typing = () => { const a = document.activeElement;
     return !!a && a.tagName === 'INPUT' && !!a.closest && !!a.closest('#ozvBody'); };
 
@@ -306,10 +364,11 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     const box = $('ozvBar'); if(!box) return;
     const x = S.sel === 'all' ? null : dist(S.sel);
     if(!x){ box.innerHTML = ''; return; }
+    const [rt, rc] = revLine(x);
     box.innerHTML = `<div class="ozv-db${x.off ? ' off' : ''}">
       <div class="ozv-dbt"><b>${esc(x.code || '')} · ${esc(x.name || x.id)}</b><i id="ozvBarSub">${esc(barSub(x))}</i></div>
       ${canD(x.id) ? `<button class="ozv-btn${x.off ? ' go' : ''}" id="ozvTog" onclick="opOrd.toggle()"${S.tog ? ' disabled' : ''}>${
-        x.off ? 'Вернуть в заявку' : 'Не везём сюда'}</button>` : ''}</div>`;
+        x.off ? 'Вернуть в заявку' : 'Не везём сюда'}</button>` : ''}<em id="ozvBarRev" class="${rc}">${esc(rt)}</em></div>`;
   }
   function paintTop(){
     const top = $('ozvTop');
@@ -441,13 +500,29 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
                  .map(r => one(r, num[r.id])).join('')).join('');
   }
 
-  // Подвал — одна широкая кнопка: «Добавить позицию», в подборе — «Готово».
-  // У выключенного района добавлять некуда; в чужом районе — не нам.
+  // Подвал: «Добавить позицию», в подборе — «Готово». У выключенного района
+  // добавлять некуда; в чужом районе — не нам. В своём районе рядом —
+  // «Согласовать»: оператор оставляет часть района как она собрана; нажатая
+  // («Согласовано») снимает согласование. У части с правкой оператора второй
+  // кнопки нет: она уже «отредактирована». Обе кнопки — одного размера.
+  function footHtml(){
+    if(S.sel === 'all' ? !canAny() : (!canD(S.sel) || isOff(S.sel))) return '';
+    if(S.add) return '<button class="ozv-btn go" onclick="opOrd.add(false)">Готово</button>';
+    const r = S.sel === 'all' ? null : rev(dist(S.sel));
+    if(!r || r.state === 'edited')
+      return `<button class="ozv-btn go" onclick="opOrd.add(true)">${PLUS}Добавить позицию</button>`;
+    return '<button class="ozv-btn" onclick="opOrd.add(true)">Добавить позицию</button>'
+      + (r.state === 'agreed'
+        ? `<button class="ozv-btn done" id="ozvOk" aria-pressed="true" onclick="opOrd.agree()"${S.tog ? ' disabled' : ''}>${CHECK}Согласовано</button>`
+        : `<button class="ozv-btn go" id="ozvOk" aria-pressed="false" onclick="opOrd.agree()"${S.tog ? ' disabled' : ''}>Согласовать</button>`);
+  }
+  // Подвал пересобираем, только когда он стал другим: его зовут и с каждым
+  // нажатием по клетке (первая правка убирает «Согласовать»).
   function paintFoot(){
     const f = $('ozvFt'); if(!f) return;
-    f.innerHTML = (S.sel === 'all' ? !canAny() : (!canD(S.sel) || isOff(S.sel))) ? ''
-      : S.add ? '<button class="ozv-btn go" onclick="opOrd.add(false)">Готово</button>'
-      : `<button class="ozv-btn go" onclick="opOrd.add(true)">${PLUS}Добавить позицию</button>`;
+    const h = footHtml();
+    if(S.footH === h) return;
+    S.footH = h; f.innerHTML = h;
   }
 
   function paint(){
@@ -487,6 +562,9 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
       const t = $('ozvT-' + id); if(t) t.textContent = tileVal(id); });
     const x = S.sel === 'all' ? null : dist(S.sel), b = $('ozvBarSub');
     if(x && b) b.textContent = barSub(x);
+    const e = $('ozvBarRev');
+    if(x && e){ const [rt, rc] = revLine(x); e.textContent = rt; e.className = rc; }
+    paintFoot();
     paintSub();
   }
 
@@ -502,6 +580,9 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     val = int(val);
     if(val === (+c.need || 0)){ patch(r); return; }
     c.need = val; c.fix = val; c.edited = val !== (+c.calc || 0);
+    // Число оператора, которое отступает от расчёта, — его правка: часть
+    // района с этой минуты «отредактирована».
+    c.op = c.edited; S.touch[did] = new Date().toISOString();
     recount(r);
     S.pend[pid + '|' + did] = val; S.pday = S.d.day;
     patch(r);
@@ -588,6 +669,7 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
       const c = (r.cells || (r.cells = {}))[x.id] || (r.cells[x.id] = {});
       if((x.off ? back(c) : (+c.need || 0)) <= 0) return;
       c.need = 0; c.fix = 0; c.edited = (+c.calc || 0) !== 0;
+      c.op = c.edited; S.touch[x.id] = new Date().toISOString();
       S.pend[pid + '|' + x.id] = 0; n++;
     });
     if(!n) return;
@@ -621,7 +703,7 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     const x = S.sel === 'all' ? null : dist(S.sel);
     if(!x || !canD(x.id) || S.tog) return;
     const off = !x.off, day = S.d.day;
-    S.tog = true; paintBar();
+    S.tog = true; paintBar(); paintFoot();
     await drain();
     try{
       await api('/api/operator/stock/order/district', {method: 'POST',
@@ -639,9 +721,36 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     await load(false, true);
   }
 
+  // «Согласовать» — оператор оставляет часть своего района как она собрана;
+  // нажатая кнопка согласование снимает. Шлём само состояние («да» / «нет»),
+  // а не «переключи». Часть с правкой сервер согласовать не даст.
+  async function agree(){
+    const x = S.sel === 'all' ? null : dist(S.sel), r = x ? rev(x) : null;
+    if(!x || !r || !canD(x.id) || x.off || r.state === 'edited' || S.tog) return;
+    const on = r.state !== 'agreed', day = S.d.day;
+    S.tog = true; paintBar(); paintFoot();
+    await drain();
+    try{
+      await api('/api/operator/stock/order/agree', {method: 'POST',
+        body: {day, district: x.id, on, as: me()}});
+      say(on ? `${x.name || x.id} — согласовано` : `${x.name || x.id} — согласование снято`, 'ok');
+      tap('medium');
+    }catch(e){
+      const why = ((e && e.payload) || {}).error;
+      say(why === 'edited' ? 'В районе есть правки'
+        : why === 'district_off' ? 'Район снят с заявки'
+        : why === 'not_yours' ? 'Район не ваш'
+        : why === 'shift_open' ? 'Смена района ещё идёт'
+        : 'Не получилось — повторите', 'err');
+    }
+    S.tog = false;
+    await load(false, true);
+  }
+
   // ── загрузка ─────────────────────────────────────────────────────────────
   const sig = d => JSON.stringify([d.day, !!d.wait, d.can_edit, d.mine, d.can || null,
-    (d.districts || []).map(x => [x.id, !!x.off, (x.off_by || {}).at || '', !!x.wait]),
+    (d.districts || []).map(x => [x.id, !!x.off, (x.off_by || {}).at || '', !!x.wait,
+                                  (x.review || {}).state || '', (x.review || {}).at || '']),
     (d.all_rows || []).map(r => [r.id, Object.keys(r.cells || {}).map(k =>
       [k, r.cells[k].need, r.cells[k].calc, r.cells[k].fix])])]);
 
@@ -653,7 +762,7 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     if(quiet && (S.busy || S.tog || Object.keys(S.pend).length || typing())) return;
     const same = quiet && S.d && sig(S.d) === sig(d);
     const day = (S.d || {}).day;
-    S.d = d; S.err = '';
+    S.d = d; S.err = ''; S.touch = {};
     // Окно открывается на своём районе: районный оператор отвечает за свою
     // часть заявки, и счётчики должны быть под рукой сразу. Старший оператор
     // (все районы) начинает с общей заявки. Открыли раньше, чем закрылся
@@ -677,7 +786,8 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     if(!me()){ try{ window.showOv('opOv'); }catch(e){} return; }
     mount();
     clearTimeout(S.noteT);
-    Object.assign(S, {d: null, err: '', sel: 'all', q: '', add: false, addIds: null, open: '', note: '', first: true});
+    Object.assign(S, {d: null, err: '', sel: 'all', q: '', add: false, addIds: null, open: '', note: '', first: true,
+                      touch: {}, footH: null});
     $('ozvTop').innerHTML = '';
     paint(); $('ozvOv').classList.add('show'); tap('light');
     await drain();
@@ -726,7 +836,7 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
     const b = $('ozvBody'); if(b) b.scrollTop = 0;
   }
 
-  window.opOrd = {open, close, pick, find, row: openRow, add, step: stepBy, type, reset, drop, toggle};
+  window.opOrd = {open, close, pick, find, row: openRow, add, step: stepBy, type, reset, drop, toggle, agree};
   window.opOrdOpen = open;
   window.opOrdClose = close;
 })();

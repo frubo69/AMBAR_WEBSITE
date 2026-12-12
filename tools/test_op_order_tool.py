@@ -451,7 +451,8 @@ async def сервер():
 
     print("── охрана и один путь правки ──────────────────────────────────")
     src = open(os.path.join(ROOT, "operator_routes.py"), encoding="utf-8").read()
-    eq("четыре ручки заявки под охраной оператора", len(re.findall(r"@require_operator\s+async def handle_op_order", src)), 4)
+    # пятая — согласование района (tools/test_op_order_review.py)
+    eq("пять ручек заявки под охраной оператора", len(re.findall(r"@require_operator\s+async def handle_op_order", src)), 5)
     for имя, цель in (("handle_op_order_edit", "handle_order_edit"), ("handle_op_order_reset", "handle_order_reset"),
                       ("handle_op_order_district", "handle_order_district")):
         i = src.index(f"async def {имя}")
@@ -525,6 +526,8 @@ try{
         if(d.off) need = 0;
         c.fix = k in fix ? fix[k] : null;
         c.need = need; c.off = d.off; c.edited = (k in fix) && need !== c.calc;
+        // число оператора, которое отступает от расчёта, сервер помечает (cell.op): здесь правит только оператор
+        if((k in fix) && fix[k] !== c.calc) c.op = true; else delete c.op;
         sum += need;
       }
       r.need_total = sum; r.edited = ed; total += sum; if(ed) edited++;
@@ -590,7 +593,8 @@ try{
   const T = el => el ? el.textContent.replace(/\s+/g, ' ').trim() : null;
   const body = () => $('ozvBody');
   const sub = () => T($('ozvSub'));
-  const foot = () => T($('ozvFt'));
+  // подвал — подписи его кнопок: с 12 дек 2026 в своём районе их две («Добавить позицию | Согласовать»)
+  const foot = () => { const f = $('ozvFt'); return f ? f.querySelectorAll('button').map(T).join(' | ') : null; };
   const shown = () => $('ozvOv').classList.contains('show');
   const tiles = () => $('ozvStrip').querySelectorAll('.ozv-d').map(e => [T(e.querySelector('.ozv-dc')), T(e.querySelector('.ozv-dn')), e.className]);
   const tile = id => $('ozvStrip').querySelectorAll('.ozv-d').find(e => e.getAttribute('onclick').includes("'" + id + "'"));
@@ -1166,9 +1170,9 @@ async def обратно(wire):
 def статика():
     print("── страница оператора ─────────────────────────────────────────")
     js = open(os.path.join(ROOT, "operator", "order.js"), encoding="utf-8").read()
-    eq("окно ходит только в свои четыре ручки", sorted(set(re.findall(r"/api/operator/[a-z/]+", js))),
-       ["/api/operator/stock/order", "/api/operator/stock/order/district", "/api/operator/stock/order/edit",
-        "/api/operator/stock/order/reset"])
+    eq("окно ходит только в свои пять ручек", sorted(set(re.findall(r"/api/operator/[a-z/]+", js))),
+       ["/api/operator/stock/order", "/api/operator/stock/order/agree", "/api/operator/stock/order/district",
+        "/api/operator/stock/order/edit", "/api/operator/stock/order/reset"])
     eq("отправки в магазин и ответа магазина в окне нет", [w for w in ("supply", "status", "answer", "/api/owner") if w in js], [])
     eq("поясняющей строки под списком больше нет", "Правки сохраняются сразу" in js, False)
     eq("без эмодзи", re.findall(r"[\U0001F000-\U0001FAFF☀-➿⬀-⯿]", js), [])

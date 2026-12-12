@@ -49,7 +49,8 @@ tools/test_op_order_tool.py. Проверяем:
     «Все», ответ прежнего сервера правится как раньше;
   • STAR: «Собирается по районам · Смену закрыли N из M районов», коды районов
     под состоянием, закрывшиеся районы первыми с полосой «Смена закрыта · кто ·
-    когда» и подписью «Правка · кто · когда», остальные — в одну строку «Смена
+    когда» (кто правил свою часть — с 12 дек полосой состояния района, её
+    сторожит tools/test_op_order_review.py), остальные — в одну строку «Смена
     идёт»; пока собирается, отправки в магазин на странице нет.
 
     python3 tools/test_op_order_parts.py
@@ -525,7 +526,9 @@ try{
       let sum = 0, ed = false;
       Object.keys(r.cells).forEach(k => { const c = r.cells[k], key = r.id + '|' + k;
         if(key in fixes){ c.fix = fixes[key];
-          if(!D[k].wait && !D[k].off){ c.need = fixes[key]; c.edited = fixes[key] !== c.calc; } }
+          if(!D[k].wait && !D[k].off){ c.need = fixes[key]; c.edited = fixes[key] !== c.calc; }
+          // число оператора, которое отступает от расчёта, сервер помечает (cell.op)
+          if(!D[k].wait && fixes[key] !== c.calc) c.op = true; else delete c.op; }
         if(c.edited) ed = true; sum += +c.need || 0; });
       r.need_total = sum; r.edited = ed; total += sum; });
     d.rows = d.all_rows.filter(r => r.need_total > 0);
@@ -559,7 +562,8 @@ try{
   const HM = s => s == null ? s : String(s).replace(/\d\d:\d\d/g, 'ЧЧ:ММ');
   const body = () => $('ozvBody');
   const sub = () => T($('ozvSub'));
-  const foot = () => T($('ozvFt'));
+  // подвал — подписи его кнопок: с 12 дек 2026 в своём районе их две («Добавить позицию | Согласовать»)
+  const foot = () => { const f = $('ozvFt'); return f ? f.querySelectorAll('button').map(T).join(' | ') : null; };
   const idOf = e => (e.getAttribute('onclick').match(/'([^']+)'/) || [])[1];
   const all = () => $('ozvStrip') ? $('ozvStrip').querySelectorAll('.ozv-d') : [];
   const tiles = () => all().map(e => [idOf(e), T(e.querySelector('.ozv-dn')), e.className]);
@@ -784,9 +788,9 @@ def окно(F):
        a["tiles"], [["all", "10", "ozv-d"], ["jvc", "смена идёт", "ozv-d mine wait"], ["bbay", "смена идёт", "ozv-d wait"],
                     ["silicon", "смена идёт", "ozv-d wait"], ["alguses", "смена идёт", "ozv-d wait"], ["tecom", "10", "ozv-d on mine"]])
     eq("плитки районов, чья смена идёт, не нажимаются", (a["locked"], a["waitPick"]), (["jvc", "bbay", "silicon", "alguses"], ["tecom", []]))
-    eq("окно открыто сразу на своём закрывшемся районе: счётчик, «Не везём сюда», «Добавить позицию»",
+    eq("окно открыто сразу на своём закрывшемся районе: счётчик, «Не везём сюда», «Добавить позицию» и «Согласовать»",
        (a["sel"], a["bar"], a["barSub"], a["tog"], a["rows"], a["foot"]),
-       ("tecom", "B5 · Тиком", "10 ед · 1 позиция", "Не везём сюда", [[ВЕЗДЕ, "10", "на полке 0", True]], "Добавить позицию"))
+       ("tecom", "B5 · Тиком", "10 ед · 1 позиция", "Не везём сюда", [[ВЕЗДЕ, "10", "на полке 0", True]], "Добавить позицию | Согласовать"))
     eq("обновление без перемен список не перерисовывает", a["samePoll"], [0, [G("Олеся")]])
     eq("три «+» в своём районе: на экране сразу, запроса ещё нет",
        a["step"], {"row": [ВЕЗДЕ, "13", "на полке 0 · расчёт 10", True], "sub": "на 12 декабря · закрыты 1 из 5 · сохраняю…",
@@ -863,7 +867,7 @@ def окно(F):
     c2, c3 = o["c2"], o["c3"]
     eq("собранную открывают заново: районный оператор — на своём первом районе, старший — на «Все»",
        (c2["sel"], c2["sub"], c2["tog"], c2["steppers"], c2["foot"], c3), ("jvc", "на 12 декабря · 3 позиции", "Не везём сюда", True,
-                                                                           "Добавить позицию", {"sel": "all", "foot": "Добавить позицию"}))
+                                                                           "Добавить позицию | Согласовать", {"sel": "all", "foot": "Добавить позицию"}))
     eq("чужой район и в собранной заявке только виден", c2["foreign"], ["15 ед · 2 позиции · оператор Жанна", None, 0, ""])
 
     print("── окно: другой оператор и старший оператор ───────────────────")
@@ -945,7 +949,8 @@ try{
     line('_ordCap'), line('_ordNum'), need(/\nconst FOLD_MIN = \d+;/, 'FOLD_MIN'),
     fn('_utcDate'), need(/\nconst _hm = iso => \{[\s\S]*?\};\n/, '_hm'),
     fn('_ordParts'), fn('_ordPartsChips'), fn('_ordPartsWord'), fn('_ordPhase'), fn('_ordOpMark'), fn('_ordBuySrc'),
-    fn('_ordOffBy'), fn('_ordDistOp'), fn('_ordShiftStrip'), fn('_ordDistWait'), fn('_ordDistSub'), fn('_ordAskedText'),
+    fn('_ordOffBy'), need(/\nconst ORD_REVIEW = \{[\s\S]*?\};\n/, 'ORD_REVIEW'), fn('_ordReviewStrip'),
+    fn('_ordShiftStrip'), fn('_ordDistWait'), fn('_ordDistSub'), fn('_ordAskedText'),
     fn('_ordTasks'), fn('_ordReceipt'), fn('ordRow'), fn('_ordCellCalc'), fn('_ordStepper'), fn('_ordCodesLine'),
     fn('ordRowAll'), fn('ordDistricts'),
   ].join('\n');
@@ -1025,12 +1030,14 @@ def звезда(S):
        (off["cards"][0], off["mark"], off["label"][1:]),
        (["tecom", "is-off", "button", "Не везём · было 10 ед.", "выключен", ["Смена закрыта · Олеся", "ЧЧ:ММ"], ["Оператор Олеся · ЧЧ:ММ", ""],
          ["Вернуть в заявку"]], "Отредактирована оператором в ЧЧ:ММ", ["Запрошено 0 единиц", "1 из 5"]))
-    eq("закрылись двое: оба первыми, у каждого — кто закрыл и кто правил свою часть",
+    # Кто правил свою часть, с 12 дек 2026 стоит полосой состояния района («Отредактирована · Имя · ЧЧ:ММ»,
+    # tools/test_op_order_review.py), а не подписью «Правка · …» слева от кнопки: слева от кнопки пусто.
+    eq("закрылись двое: оба первыми, у каждого — кто закрыл смену; подписи слева от кнопки нет",
        (b["phase"][2], b["src"], b["chips"], b["label"], [x[0] for x in b["cards"]], [x[5] for x in b["cards"][:2]], [x[6] for x in b["cards"][:2]],
         b["cards"][2:]),
        ("Смену закрыли 2 из 5 районов", "2 из 5 районов", КОДЫ("bbay", "tecom"), ["Заявка по районам", "Запрошено 25 единиц", "2 из 5"],
         ["bbay", "tecom", "jvc", "silicon", "alguses"], [["Смена закрыта · Жанна", "ЧЧ:ММ"], ["Смена закрыта · Олеся", "ЧЧ:ММ"]],
-        [["Правка · Жанна · ЧЧ:ММ", "is-op"], ["Правка · Олеся · ЧЧ:ММ", "is-op"]], [ЖДЁТ(x) for x in ("jvc", "silicon", "alguses")]))
+        [["", ""], ["", ""]], [ЖДЁТ(x) for x in ("jvc", "silicon", "alguses")]))
     eq("закрывшийся район, которому заказывать нечего, стоит карточкой: видно, что смену он закрыл",
        (e2["phase"][2], e2["label"], [x[0] for x in e2["cards"]], e2["cards"][0]),
        ("Смену закрыли 2 из 5 районов", ["Заявка по районам", "Запрошено 10 единиц", "2 из 5"], ["alguses", "tecom", "jvc", "bbay", "silicon"],
@@ -1043,8 +1050,8 @@ def звезда(S):
        (c["parts"], c["word"], c["phase"], c["src"], c["chips"], c["label"], [x[:3] + [x[5], x[7]] for x in c["cards"]], c["row"]),
        (None, "", ["upload", "Ожидает отправки в магазин", "Собрана в ЧЧ:ММ"], "По заявке", [],
         ["Заявка по районам", "Запрошено 58 единиц", "5 районов"], [[x, "", "button", None, ["Не везём сюда"]] for x in OFFICE_IDS], СТРОКА()))
-    eq("а кто правил свою часть — остаётся у района и в собранной заявке",
-       [x[6] for x in c["cards"]], [["", ""], ["Правка · Жанна · ЧЧ:ММ", "is-op"], ["", ""], ["", ""], ["Правка · Олеся · ЧЧ:ММ", "is-op"]])
+    eq("а кто правил свою часть — остаётся у района и в собранной заявке: отметка района на месте",
+       [bool((район(S["C"], x).get("op_edit") or {}).get("by")) for x in OFFICE_IDS], [False, True, False, False, True])
     html = open(os.path.join(ROOT, "owner", "index.html"), encoding="utf-8").read()
     eq("пока заявка собирается, отправки в магазин на странице нет",
        html.count("document.getElementById('accFoot').innerHTML = d.parts ? '' : `<button type=\"button\" class=\"oc-primary\" id=\"ordShare\""), 1)
@@ -1055,9 +1062,9 @@ def звезда(S):
     eq("открытая страница сама замечает закрывшийся район и правку оператора в районе",
        bool(тик and "!!x.parts" in тик.group(0) and "!!y.wait, (y.op_edit || {}).at || ''" in тик.group(0)), True)
     eq("имена функций на странице по одному",
-       [len(re.findall(r"\nfunction " + f + r"\(", html)) for f in ("_ordParts", "_ordPartsChips", "_ordPartsWord", "_ordDistOp",
+       [len(re.findall(r"\nfunction " + f + r"\(", html)) for f in ("_ordParts", "_ordPartsChips", "_ordPartsWord", "_ordReviewStrip",
                                                                       "_ordShiftStrip", "_ordDistWait")], [1] * 6)
-    новое = "".join(re.findall(r"\nfunction (?:_ordParts|_ordPartsChips|_ordPartsWord|_ordDistOp|_ordShiftStrip|_ordDistWait)\([\s\S]*?\n\}\n", html))
+    новое = "".join(re.findall(r"\nfunction (?:_ordParts|_ordPartsChips|_ordPartsWord|_ordReviewStrip|_ordShiftStrip|_ordDistWait)\([\s\S]*?\n\}\n", html))
     eq("без эмодзи и без кнопок-ссылок", (re.findall(r"[\U0001F000-\U0001FAFF☀-➿⬀-⯿]", новое), "<a " in новое), ([], False))
 
 
@@ -1098,9 +1105,9 @@ async def обратно(wire):
 def статика():
     print("── страница оператора ─────────────────────────────────────────")
     js = open(os.path.join(ROOT, "operator", "order.js"), encoding="utf-8").read()
-    eq("окно ходит только в свои четыре ручки", sorted(set(re.findall(r"/api/operator/[a-z/]+", js))),
-       ["/api/operator/stock/order", "/api/operator/stock/order/district", "/api/operator/stock/order/edit",
-        "/api/operator/stock/order/reset"])
+    eq("окно ходит только в свои пять ручек", sorted(set(re.findall(r"/api/operator/[a-z/]+", js))),
+       ["/api/operator/stock/order", "/api/operator/stock/order/agree", "/api/operator/stock/order/district",
+        "/api/operator/stock/order/edit", "/api/operator/stock/order/reset"])
     eq("без эмодзи", re.findall(r"[\U0001F000-\U0001FAFF☀-➿⬀-⯿]", js), [])
     eq("поясняющих строк о районах в окне нет: только состояние",
        [w for w in ("Дождитесь", "Чтобы править", "можно будет", "Подождите", "Это чужой район") if w in js], [])

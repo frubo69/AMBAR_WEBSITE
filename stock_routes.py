@@ -1799,6 +1799,37 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
     except Exception as e:                           # noqa: BLE001
         log.warning(f"[stock] отметки операторов по районам не прочитаны: {e}")
         _op_d = {}
+    # Согласования районов и числа, поставленные операторами: из них — что
+    # оператор сделал со своей частью («согласована / отредактирована / не
+    # согласована», см. _review).
+    try:
+        _rv = await db.zayavka_review(day)
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[stock] согласования районов не прочитаны: {e}")
+        _rv = {"ok": {}, "opc": {}, "since": None}
+    _opc = _rv.get("opc") or {}
+    # Район, который оператор начал править раньше, чем числа операторов стали
+    # подписываться (opc_since; у заявки, которой новый код не касался, его
+    # нет вовсе), правили ещё без подписи: его ручные числа без автора считаем
+    # числами оператора. Это заявка смены 11 дек 2026 — её правили утром 12-го
+    # до выкладки состояний районов; без этого район с такой правкой стоял бы
+    # «не согласован». У районов, тронутых позже, — только подписанные числа.
+    _since = _aware(_rv.get("since"))
+    _прежние = set()
+    for o, v in (_op_d or {}).items():
+        t = _aware((v or {}).get("first_at") or (v or {}).get("at"))
+        if t is not None and (_since is None or t < _since):
+            _прежние.add(o)
+    # Когда район в последний раз закрыл смену: согласование, данное раньше,
+    # не считается — район открывали заново. Пока заявка собирается, это знает
+    # order_asm; у собранной читаем смены дня — и только если согласования есть.
+    _closed = {o: (v or {}).get("at") for o, v in (asm.get("closed") or {}).items()} if asm else {}
+    if not asm and not live and (_rv.get("ok") or {}):
+        try:
+            _closed = {o: (s or {}).get("closed_at") for o, s in (await db.shifts_for_day(day)).items()}
+        except Exception as e:                       # noqa: BLE001
+            log.warning(f"[stock] смены дня для согласований не прочитаны: {e}")
+            _closed = {}
 
     for pid, p in cat.items():
         price = _price(p)
@@ -1851,6 +1882,15 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
             if fix is not None and need != calc and not ждём:
                 row_edited = True
             рукой = need if fix is not None else None    # ручное число клетки
+            # Число оператора, которое отступает от расчёта, — его правка: по
+            # таким клеткам часть района «отредактирована» (_review). Смотрим
+            # число оператора, а не клетку: ответ магазина переписывает клетки,
+            # а что оператор правил до ответа, остаётся видно.
+            чьё = (_opc.get(pid) or {}).get(oid)
+            опер = not ждём and (
+                max(0, int(round(float(чьё)))) != calc if чьё is not None
+                # число без автора в районе, который правили до подписей
+                else oid in _прежние and fix is not None and need != calc)
             if oid in off or ждём:
                 need = 0                             # выключен или ещё не закрыт
             moving_qty += везут
@@ -1886,6 +1926,8 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
                           "edited": fix is not None and need != calc}
             if ждём:
                 cells[oid]["wait"] = True
+            if опер:
+                cells[oid]["op"] = True              # правка оператора
             item_total += need
             if sug and norm > sug:
                 frozen_aed += (norm - sug) * price
@@ -1921,6 +1963,8 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
     leaving_need = sum(r["leaving_need"] for r in rows)
     total_aed = sum(r["need_total"] * r["price"] for r in rows)
     total_cost = sum(r["need_total"] * r["cost"] for r in rows)
+    # Сколько позиций района правил оператор (табак в заявку не идёт).
+    _op_n = {o: sum(1 for r in rows if (r["cells"].get(o) or {}).get("op")) for o in OFFICE_IDS}
     return {
         "day": day,
         # Заморожена ли заявка дня и на какой день закупка. Экран обязан это
@@ -1976,6 +2020,17 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
                        # Правил ли часть заявки этого района оператор:
                        # {at, first_at, by, n} или None.
                        "op_edit": _op_edit(_op_d.get(o)),
+                       # Что оператор сделал со своей частью заявки: {state:
+                       # agreed | edited | none, by, at, n, ok} — на карточке
+                       # района в STAR и в окне оператора. У района, чья смена
+                       # идёт, части в заявке нет — None. Нет его и у
+                       # предварительного расчёта (ни один район смену не
+                       # закрыл — оператору согласовывать ещё нечего), и у
+                       # заявок старше правила (REVIEW_FROM).
+                       "review": (None if o in ждут or day < REVIEW_FROM or not (frozen_base or asm) else _review(
+                           _op_n.get(o, 0), o in off and bool((off_by.get(o) or {}).get("op")),
+                           (_rv.get("ok") or {}).get(o), _closed.get(o),
+                           _op_d.get(o), off_by.get(o))),
                        # Заявка собирается по районам: wait — смена района ещё
                        # идёт, его части в заявке нет; у закрытого — когда и
                        # кто закрыл смену. У собранной заявки этих полей нет.
@@ -5422,6 +5477,48 @@ def _op_edit(op: dict) -> dict | None:
             "by": str(op.get("by") or ""), "n": int(op.get("n") or 0)}
 
 
+# С какой заявки (день смены) у района есть состояние его части. Заявка смены
+# 11 дек 2026 — первая, которую операторы правили по районам (выложено 12 дек
+# в 06:12 по Дубаю). У заявок раньше отметок по районам нет: на каждой карточке
+# стояло бы «Не согласована», хотя правили их без этого правила, — у них
+# состояния нет вовсе, карточки как были.
+REVIEW_FROM = "2026-12-11"
+
+
+def _review(n_op: int, off_op: bool, ok: dict, closed_at, op: dict, off_by: dict) -> dict:
+    """Что оператор сделал со своей частью заявки — для карточки района.
+
+    Владелец, 12 дек 2026: «на каждом районе по отдельности получается должно
+    будет писать — согласовали ли они эту заявку или редактировали —
+    согласовали значит оставили ровно в том виде как она была сформирована
+    ботом, отредактировали значит вносили изменения; если еще не
+    редактировали или не согласовывали тоже должно показывать».
+
+    edited — в части района стоит правка оператора: его число, которое
+    отступает от расчёта (n — сколько таких позиций), или район снят
+    оператором. agreed — правок оператора нет, и оператор нажал
+    «Согласовать». none — ни того, ни другого. Правка сильнее согласования:
+    согласуют расчёт, и «согласована» у части с правкой было бы неправдой;
+    вернули расчёт — согласование, если оно было, снова в силе.
+    Согласование, данное до последнего закрытия смены района (closed_at), не
+    считается: район открывали заново, и расчёт с тех пор мог стать другим.
+
+    → {state, by, at, n, ok}: кто и когда (у edited — последняя правка
+    оператора, у agreed — согласование); ok — действующее согласование
+    {by, at} или None, оно отдаётся и у отредактированной части."""
+    iso = lambda v: v.isoformat() if hasattr(v, "isoformat") else str(v or "")
+    когда, закрыт = _aware((ok or {}).get("at")), _aware(closed_at)
+    согл = ({"by": str(ok.get("by") or ""), "at": iso(ok.get("at"))}
+            if когда is not None and (закрыт is None or когда >= закрыт) else None)
+    if n_op or off_op:
+        кто = op if (op or {}).get("at") else (off_by or {})
+        return {"state": "edited", "by": str(кто.get("by") or ""), "at": iso(кто.get("at")),
+                "n": int(n_op), "ok": согл}
+    if согл:
+        return {"state": "agreed", "by": согл["by"], "at": согл["at"], "n": 0, "ok": согл}
+    return {"state": "none", "by": "", "at": "", "n": 0, "ok": None}
+
+
 def _off_by(v: dict) -> dict | None:
     """Кто выключил район из заявки — для экрана: имя, время строкой ISO и
     признак «из операторской»."""
@@ -5495,6 +5592,58 @@ async def order_now() -> dict:
             "parts": False, "ready": list(OFFICE_IDS)}
 
 
+async def order_agree(day: str, district: str, on: bool, op: str = "") -> tuple:
+    """Оператор согласовал часть заявки своего района (on) или снял согласование.
+
+    Владелец, 12 дек 2026: на каждом районе в STAR — «согласовали ли они эту
+    заявку или редактировали — согласовали значит оставили ровно в том виде
+    как она была сформирована ботом». Поэтому согласовать можно только часть
+    без правок оператора: с правкой она «отредактирована», и это уже ответ
+    (409 edited). Снятый район согласовывать нечего (409 district_off); район,
+    чья смена идёт, — рано (409 shift_open). Повтор ничего не меняет: кто и
+    когда согласовал, остаётся прежним. Согласование — не правка: отметку
+    «заявку правил оператор» оно не ставит, клеток не трогает.
+
+    Зовёт operator_routes — за той же проверкой, что правка клетки: свой
+    район, заявка этих суток, не тест-режим. В STAR такой кнопки нет: старший
+    видит состояние района, а согласует его оператор.
+
+    → (ответ, код): {ok, district, on, review} — on: согласование действует;
+    review — состояние части района после действия (_review)."""
+    if district not in OFFICE_IDS:
+        return {"error": "unknown_district"}, 400
+
+    async def район() -> dict:
+        data = await order_rows(day)
+        return next((x for x in data.get("districts") or [] if x.get("id") == district), None) or {}
+
+    x = await район()
+    if x.get("review") is None and not x.get("wait"):
+        return {"error": "order_closed"}, 409     # у заявки нет состояний районов
+    rv = x.get("review") or {}
+    кто = str(op or "").strip()[:60]
+    подпись = кто if кто in ("", "оператор") else f"{кто} · оператор"
+    import supply_log
+    if on:
+        if x.get("wait"):
+            return {"error": "shift_open"}, 409
+        if x.get("off"):
+            return {"error": "district_off"}, 409
+        if rv.get("state") == "edited":
+            return {"error": "edited"}, 409
+        if not rv.get("ok"):
+            await db.zayavka_ok_set(day, district, "" if кто == "оператор" else кто)
+            log.info(f"[stock] заявка {day}: район {district} согласован оператором")
+            await supply_log.add("order_ok", day=day, district=district, who=подпись or "оператор")
+    else:
+        await db.zayavka_ok_set(day, district, None)
+        if rv.get("ok"):
+            log.info(f"[stock] заявка {day}: согласование района {district} снято")
+            await supply_log.add("order_ok_off", day=day, district=district, who=подпись or "оператор")
+    rv = (await район()).get("review") or {}
+    return {"ok": True, "district": district, "on": bool(rv.get("ok")), "review": rv}, 200
+
+
 @require_owner
 async def handle_order_edit(request):
     """Поправить количество в заявке руками.
@@ -5524,7 +5673,10 @@ async def handle_order_edit(request):
             qty = max(0, min(9999, int(round(float(str(qty).replace(",", "."))))))
         except (TypeError, ValueError):
             return web.json_response({"error": "bad_qty"}, status=400, headers=CORS_HEADERS)
-        await db.zayavka_edit_set(day, pid, district, qty)
+        # Чьё число: оператора — тогда часть района в STAR «отредактирована»;
+        # старшего — отметка оператора с клетки снимается (db.zayavka_edit_set).
+        await db.zayavka_edit_set(day, pid, district, qty,
+                                  op=bool(str(request.get("by_operator") or "").strip()))
     # Хронология заявки (supply_log): кто, что и на сколько поправил.
     import supply_log
     await supply_log.add("order_edit", day=day, district=district,

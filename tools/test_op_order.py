@@ -123,8 +123,9 @@ async def main():
     i = src.index("async def handle_op_order_edit")
     eq("оператор ходит в обработчик склада, а не в свою копию",
        "stock_routes.handle_order_edit" in src[i:i + 500], True)
-    eq("все четыре ручки под охраной оператора",
-       len(re.findall(r"@require_operator\s+async def handle_op_order", src)), 4)
+    # пятая — согласование района (tools/test_op_order_review.py)
+    eq("все пять ручек под охраной оператора",
+       len(re.findall(r"@require_operator\s+async def handle_op_order", src)), 5)
     eq("ручки зарегистрированы",
        ('r.add_get("/api/operator/stock/order", handle_op_order)' in src
         and 'r.add_post("/api/operator/stock/order/edit", handle_op_order_edit)' in src
@@ -133,9 +134,9 @@ async def main():
 
     print("── у операторов только правка, без остального ─────────────────")
     js = open(os.path.join(ROOT, "operator", "order.js"), encoding="utf-8").read()
-    eq("ходит только в свои четыре ручки",
+    eq("ходит только в свои пять ручек",
        sorted(set(re.findall(r"/api/operator/[a-z/]+", js))),
-       ["/api/operator/stock/order", "/api/operator/stock/order/district",
+       ["/api/operator/stock/order", "/api/operator/stock/order/agree", "/api/operator/stock/order/district",
         "/api/operator/stock/order/edit", "/api/operator/stock/order/reset"])
     for чужое in ("supply", "status", "answer", "/api/owner"):
         eq(f"ничего про «{чужое}»", чужое in js, False)

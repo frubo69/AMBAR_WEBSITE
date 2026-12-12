@@ -3032,16 +3032,28 @@ async def tg_file_set(name: str, file_id: str):
 # глазами и знает, что через два дня свадьба, а по этой позиции магазин тянет.
 # Правка живёт отдельно от расчёта, поэтому её всегда можно снять и вернуться
 # к тому, что посчитала программа.
-async def zayavka_edit_set(day: str, pid: str, district: str, qty):
+async def zayavka_edit_set(day: str, pid: str, district: str, qty, op=None):
+    """Ручное число клетки заявки; qty=None — вернуть расчёт.
+
+    op — чьё это число. True — оператора: рядом с клеткой пишем то же число
+    под opc.<позиция>.<район>. По нему STAR знает, что часть района
+    отредактировал оператор (владелец, 12 дек 2026: на каждом районе —
+    «согласовали ли они эту заявку или редактировали»): сами клетки автора не
+    хранят. False — старшего: отметку оператора с клетки снимаем, число теперь
+    его. None — отметку не трогаем: так пишет ответ магазина, и после ответа
+    видно, что оператор правил до него. Возврат расчёта снимает и отметку."""
     db = _db_or_none()
     if db is None: return
-    key = f"by.{pid}.{district}"
+    key, чьё = f"by.{pid}.{district}", f"opc.{pid}.{district}"
     if qty is None:
-        await db.zayavka_edits.update_one({"_id": day}, {"$unset": {key: ""}}, upsert=True)
-    else:
-        await db.zayavka_edits.update_one(
-            {"_id": day}, {"$set": {key: _half(qty), "at": datetime.now(timezone.utc)}},
-            upsert=True)
+        await db.zayavka_edits.update_one({"_id": day}, {"$unset": {key: "", чьё: ""}}, upsert=True)
+        return
+    upd = {"$set": {key: _half(qty), "at": datetime.now(timezone.utc)}}
+    if op is True:
+        upd["$set"][чьё] = _half(qty)
+    elif op is False:
+        upd["$unset"] = {чьё: ""}
+    await db.zayavka_edits.update_one({"_id": day}, upd, upsert=True)
 
 
 async def zayavka_edit_clear(day: str, pid: str = None, districts=None) -> list:
@@ -3051,23 +3063,63 @@ async def zayavka_edit_clear(day: str, pid: str = None, districts=None) -> list:
     districts — только в этих районах: оператор отвечает за свои районы и
     чужих правок не снимает (владелец, 12 дек 2026: «чтобы каждый отвечал за
     свой район»). None — во всех, как у старшего. Возвращает районы, в
-    которых правка действительно была и снята."""
+    которых правка действительно была и снята.
+
+    Вместе с числом снимается и отметка «число оператора» (opc, см.
+    zayavka_edit_set): клетка вернулась к расчёту — правки оператора в ней нет."""
     db = _db_or_none()
     if db is None: return []
-    doc = await db.zayavka_edits.find_one({"_id": day}, {"by": 1}) or {}
+    doc = await db.zayavka_edits.find_one({"_id": day}, {"by": 1, "opc": 1}) or {}
     by = doc.get("by") or {}
+    opc = doc.get("opc") or {}
     if districts is None:
         было = sorted({o for k, cells in by.items() if (not pid or k == pid)
                        for o in (cells or {})})
-        key = f"by.{pid}" if pid else "by"
-        await db.zayavka_edits.update_one({"_id": day}, {"$unset": {key: ""}})
+        снять = {f"by.{pid}": "", f"opc.{pid}": ""} if pid else {"by": "", "opc": ""}
+        await db.zayavka_edits.update_one({"_id": day}, {"$unset": снять})
         return было
     свои = set(districts)
     снять = {f"by.{k}.{o}": "" for k, cells in by.items() if (not pid or k == pid)
              for o in (cells or {}) if o in свои}
-    if снять:
-        await db.zayavka_edits.update_one({"_id": day}, {"$unset": снять})
+    чьи = {f"opc.{k}.{o}": "" for k, cells in opc.items() if (not pid or k == pid)
+           for o in (cells or {}) if o in свои}
+    if снять or чьи:
+        await db.zayavka_edits.update_one({"_id": day}, {"$unset": {**снять, **чьи}})
     return sorted({k.rsplit(".", 1)[1] for k in снять})
+
+
+async def zayavka_ok_set(day: str, district: str, by=None) -> None:
+    """Оператор согласовал часть заявки своего района — или согласование
+    снято (by=None).
+
+    Владелец, 12 дек 2026: «на каждом районе по отдельности … должно будет
+    писать — согласовали ли они эту заявку или редактировали — согласовали
+    значит оставили ровно в том виде как она была сформирована ботом».
+    Согласование — действие оператора: «не открывал» и «посмотрел и оставил
+    как есть» по одним клеткам не различить. Лежит у правок заявки дня:
+    ok_d.<район> = {by, at}."""
+    db = _db_or_none()
+    if db is None: return
+    key = f"ok_d.{district}"
+    if by is None:
+        await db.zayavka_edits.update_one({"_id": day}, {"$unset": {key: ""}})
+        return
+    await db.zayavka_edits.update_one(
+        {"_id": day}, {"$set": {key: {"by": str(by or "")[:60], "at": datetime.now(timezone.utc)}}},
+        upsert=True)
+
+
+async def zayavka_review(day: str) -> dict:
+    """{ok: {район: {by, at}}, opc: {позиция: {район: число}}, since} —
+    согласования районов и числа, поставленные операторами: из них состояние
+    части района («согласована / отредактирована / не согласована»)."""
+    db = _db_or_none()
+    if db is None: return {"ok": {}, "opc": {}, "since": None}
+    doc = await db.zayavka_edits.find_one({"_id": day}, {"ok_d": 1, "opc": 1, "opc_since": 1}) or {}
+    return {"ok": doc.get("ok_d") or {}, "opc": doc.get("opc") or {},
+            # С какого момента правки операторов этой заявки подписаны (см.
+            # zayavka_op_touch); None — подписанных правок у неё не было.
+            "since": doc.get("opc_since")}
 
 
 async def zayavka_op_touch(day: str, who: str = "", districts=()) -> None:
@@ -3084,7 +3136,14 @@ async def zayavka_op_touch(day: str, who: str = "", districts=()) -> None:
     now = datetime.now(timezone.utc)
     кто = str(who or "")[:60]
     ставим = {"op.at": now, "op.by": кто}
-    первое = {"op.first_at": now}
+    # opc_since — с какого момента числа операторов в этой заявке подписаны
+    # (opc, см. zayavka_edit_set): ставит первая же правка оператора при этом
+    # коде. Район, который оператор начал править раньше (first_at меньше),
+    # правили ещё без подписи — его ручные числа без автора считаются числами
+    # оператора (stock_routes.order_rows). Так читается заявка смены 11 дек
+    # 2026: её правили утром 12-го, между выкладкой «заявки по районам» и
+    # выкладкой состояний районов.
+    первое = {"op.first_at": now, "opc_since": now}
     счёт = {"op.n": 1}
     # И по району: каждый оператор отвечает за свой район, и старший в STAR
     # видит на карточке района, кто его часть заявки правил и когда.

@@ -7038,8 +7038,7 @@ button.path:active{transform:scale(.995)}
 #ambar-order-completed .oc-district.is-off .oc-district-head{opacity:.55}
 #ambar-order-completed .oc-district.is-off .oc-district-value>strong{font-family:Manrope,sans-serif;font-size:13px}
 /* Заявка собирается по районам: район, чья смена идёт, — тусклый, без чисел;
-   у закрывшегося под шапкой полоса «Смена закрыта», слева в строке кнопок —
-   кто из операторов правил его часть. */
+   у закрывшегося под шапкой полоса «Смена закрыта». */
 #ambar-order-completed .oc-district.is-wait{border-color:#2f2837;background:#130f1a}
 #ambar-order-completed .oc-district.is-wait .oc-district-head{opacity:.55}
 #ambar-order-completed .oc-district.is-wait .oc-district-value>strong{font-family:Manrope,sans-serif;font-size:13px}
@@ -7048,7 +7047,17 @@ button.path:active{transform:scale(.995)}
 #ambar-order-completed .oc-part{display:grid;place-items:center;min-width:34px;height:24px;padding:0 6px;border:1px solid #332b3b;border-radius:8px;background:#15111c;color:#75697f;font:500 12px/16px "Space Grotesk",sans-serif}
 #ambar-order-completed .oc-part.is-ready{border-color:#3d4a40;background:#19201e;color:#b9cbb9}
 #ambar-order-completed .oc-parts+.oc-op{margin-top:8px}
-#ambar-order-completed .oc-district-tools>span.is-op{color:var(--oc-gold)}
+/* Что оператор сделал со своей частью заявки — полоса на карточке района:
+   согласована — зелёная, как «Смена закрыта»; отредактирована — золотая;
+   не согласована — тусклая, как незавершённая приёмка. */
+#ambar-order-completed .oc-review .oc-receipt-value{font-size:15px;line-height:21px}
+#ambar-order-completed .oc-receipt.oc-review{min-height:45px;box-sizing:border-box}
+#ambar-order-completed .oc-review-agreed .oc-receipt-label{color:#b7d3ba}
+#ambar-order-completed .oc-receipt.oc-review-edited{background:#211b12;border-top-color:#40372a}
+#ambar-order-completed .oc-review-edited .oc-receipt-label{color:var(--oc-gold)}
+#ambar-order-completed .oc-review-edited .oc-receipt-value{color:#e9dcc0}
+#ambar-order-completed .oc-receipt.oc-review-none{background:#1c1823;border-top-color:#39303f}
+#ambar-order-completed .oc-review-none .oc-receipt-label{color:var(--oc-muted)}
 #ambar-order-completed .oc-district.is-off .oc-district-tools>button{color:var(--oc-gold)}
 #ambar-order-completed .oc-district.is-complete{border-color:#414044;background:#17151f}
 #ambar-order-completed .oc-district.is-complete .oc-code{border-color:#494346;background:#27222b;color:#c7b798}
@@ -39407,9 +39416,12 @@ async function ordLiveTick(){
     // пустым), а карточка обязана потускнеть и назвать, кто его выключил.
     // И районы собираемой заявки: закрыл смену ещё один (итог мог не
     // сдвинуться — район с пустой заявкой), оператор поправил свою часть.
+    // И состояние части района: оператор согласовал её — числа те же, а
+    // полоса на карточке обязана смениться (12 дек 2026).
     const sig = x => JSON.stringify([x.total_qty, x.total_aed, x.edited_count, x.phase,
       (x.supply || {}).done, (x.op_edit || {}).at || '', !!x.parts,
-      (x.districts || []).map(y => [y.id, !!y.off, (y.off_by || {}).at || '', !!y.wait, (y.op_edit || {}).at || '']),
+      (x.districts || []).map(y => [y.id, !!y.off, (y.off_by || {}).at || '', !!y.wait, (y.op_edit || {}).at || '',
+                                    (y.review || {}).state || '', (y.review || {}).at || '']),
       (x.all_rows || []).map(r => [r.id, r.need_total])]);
     const tsig = l => JSON.stringify(((l || []).find(s => s.supply_id === sid) || {}).tasks || null);
     const same = sig(d) === sig(ORD.d) && (!sl || tsig(sl.supplies) === tsig((ACC_SUP || {}).list));
@@ -39557,6 +39569,7 @@ const OC_ICO = {
   'file-check-2': '<path d="M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m3 15 2 2 4-4"/>',
   'package-open': '<path d="M12 22v-9"/><path d="M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.655 1.655 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z"/><path d="M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13"/><path d="M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.636 1.636 0 0 0 1.63 0z"/>',
   'circle-slash': '<circle cx="12" cy="12" r="10"/><line x1="9" x2="15" y1="15" y2="9"/>',
+  'pencil': '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
   'arrow-right-left': '<path d="m16 3 4 4-4 4"/><path d="M20 7H4"/><path d="m8 21-4-4 4-4"/><path d="M4 17h16"/>',
 };
 function ocI(name){
@@ -39770,13 +39783,27 @@ function _ordOffBy(x){
   if(!b || !b.op) return 'На этот день';
   return ['Оператор' + (b.by ? ' ' + b.by : ''), _hm(b.at)].filter(Boolean).join(' · ');
 }
-// Часть заявки района правил оператор — слева в строке кнопок карточки: кто
-// и когда (последняя правка). Каждый оператор отвечает за свой район, и
-// старший видит это по районам, а не одной строкой на всю заявку.
-function _ordDistOp(x){
-  const o = (x || {}).op_edit;
-  if(!o || !o.at) return '';
-  return ['Правка', o.by || 'оператор', _hm(o.at)].filter(Boolean).join(' · ');
+// Что оператор сделал со своей частью заявки — полоса под шапкой района
+// (владелец, 12 дек 2026: «на каждом районе по отдельности получается должно
+// будет писать — согласовали ли они эту заявку или редактировали —
+// согласовали значит оставили ровно в том виде как она была сформирована
+// ботом, отредактировали значит вносили изменения; если еще не редактировали
+// или не согласовывали тоже должно показывать»). Состояние считает сервер
+// (review у района): «Согласована» — оператор нажал у себя «Согласовать», и
+// его правок в части нет; «Отредактирована» — в части стоит его правка или
+// район им снят; «Не согласована» — ни того, ни другого. Рядом — кто, справа
+// — когда. У района, чья смена идёт, части в заявке нет — нет и полосы.
+// До этого в строке кнопок стояло «Правка · Имя · ЧЧ:ММ» — про любое касание
+// оператора, и согласованную часть от нетронутой было не отличить.
+const ORD_REVIEW = {agreed: ['circle-check', 'Согласована'], edited: ['pencil', 'Отредактирована'],
+                    none: ['clock-3', 'Не согласована']};
+function _ordReviewStrip(x){
+  const r = (x || {}).review, v = r && ORD_REVIEW[r.state];
+  if(!v) return '';
+  const кто = r.state === 'none' ? '' : (r.by || 'оператор');
+  return `<div class="oc-receipt oc-review oc-review-${r.state}"><span class="oc-receipt-label">${ocI(v[0])}${
+    escS([v[1], кто].filter(Boolean).join(' · '))}</span>${r.state !== 'none' && r.at
+      ? `<span class="oc-receipt-value">${escS(_hm(r.at))}</span>` : ''}</div>`;
 }
 // Полоса под шапкой района, пока заявка собирается: смену закрыли — кто и во
 // сколько. С этой минуты часть района открыта оператору.
@@ -39846,7 +39873,6 @@ function ordDistricts(list, dist, q){
     // Пока заявка собирается, закрывшийся район стоит и с пустой заявкой:
     // по карточке видно, что смену он закрыл.
     if(!rows.length && !x.off && !rc && !parts) return '';
-    const op = _ordDistOp(x);
     // Свёрнутая карточка отвечает на главный вопрос — сколько и на сколько —
     // без ста строк под ней; список раскрывают, когда надо править. Поиск
     // раскрывает все: искали позицию — её надо увидеть.
@@ -39860,10 +39886,10 @@ function ordDistricts(list, dist, q){
         <span class="oc-district-value"><strong data-oc-aed>${x.off ? '—' : fmt(Math.round(aed))}</strong><small>${x.off ? 'выключен' : 'AED по заявке'}</small></span>
         ${ocI('chevron-down')}
       </button>
-      ${parts ? _ordShiftStrip(x) : ''}${rc ? rc.html : ''}
+      ${parts ? _ordShiftStrip(x) : ''}${_ordReviewStrip(x)}${rc ? rc.html : ''}
       <div class="oc-district-tools">${x.off
         ? `<span>${escS(_ordOffBy(x))}</span><button type="button" onclick="ordDistOff('${x.id}', false)">Вернуть в заявку</button>`
-        : `<span${op ? ' class="is-op"' : ''}>${op ? escS(op) : open ? 'Запрошенные количества' : ''}</span><button type="button" onclick="ordDistOff('${x.id}', true)">Не везём сюда</button>`}</div>
+        : `<span>${open ? 'Запрошенные количества' : ''}</span><button type="button" onclick="ordDistOff('${x.id}', true)">Не везём сюда</button>`}</div>
       ${open ? `<div class="oc-products">${rows.map(r => ordRow(r, x, num[r.id])).join('')}${
           rows.length >= FOLD_MIN ? `<button type="button" class="oc-collapse" onclick="ordFold('${x.id}', 1)">Свернуть список</button>` : ''}</div>` : ''}
     </section>`;

@@ -56,10 +56,12 @@ async def main():
         ("POST", "/api/operator/extra/{sid}/buy"), ("POST", "/api/operator/extra/{sid}/lines")])
     # С 12 дек 2026 оператор ещё снимает район с заявки и возвращает («Не везём
     # сюда») — это та же правка; отправить в магазин и собрать он по-прежнему не может.
-    eq("и по основной заявке — только смотреть и править",
+    # Тем же днём — согласование своего района («Согласовать»): отметка, заявку не меняет.
+    eq("и по основной заявке — только смотреть, править и согласовать свой район",
        sorted({(r.method, r.resource.canonical) for r in app.router.routes()
                if "/operator/stock/order" in r.resource.canonical and r.method not in ("OPTIONS", "HEAD")}),
-       [("GET", "/api/operator/stock/order"), ("POST", "/api/operator/stock/order/district"),
+       [("GET", "/api/operator/stock/order"), ("POST", "/api/operator/stock/order/agree"),
+        ("POST", "/api/operator/stock/order/district"),
         ("POST", "/api/operator/stock/order/edit"), ("POST", "/api/operator/stock/order/reset")])
     eq("ничего про отправку заявки магазину или водителям",
        [r.resource.canonical for r in app.router.routes() if "/api/operator/" in r.resource.canonical

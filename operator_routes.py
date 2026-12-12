@@ -2714,6 +2714,34 @@ async def handle_op_order_district(request):
     return await _без_охраны(stock_routes.handle_order_district)(request)
 
 
+@require_operator
+async def handle_op_order_agree(request):
+    """POST {day, district, on, as} — согласовать часть заявки своего района
+    или снять согласование.
+
+    Владелец, 12 дек 2026: в STAR на каждом районе должно стоять, «согласовали
+    ли они эту заявку или редактировали — согласовали значит оставили ровно в
+    том виде как она была сформирована ботом … если еще не редактировали или
+    не согласовывали тоже должно показывать». Правку видно по числам, а
+    «посмотрел и оставил как есть» — только по слову оператора: это оно.
+    on — само состояние («да» или «нет»), а не «переключи»: два планшета не
+    съедают нажатия друг друга. Проверка — та же, что у правки клетки (свой
+    район, его смена закрыта, заявка этих суток, не тест-режим); часть с
+    правкой оператора согласовать нельзя — 409 edited, снятый район — 409
+    district_off (stock_routes.order_agree)."""
+    import stock_routes
+    body, отказ = await _op_order_gate(request)
+    if отказ is not None:
+        return отказ
+    on = body.get("on")
+    if not isinstance(on, bool):
+        return _mv_json({"error": "bad_request"}, 400)
+    res, code = await stock_routes.order_agree(
+        str(body.get("day") or "").strip(), str(body.get("district") or "").strip(),
+        on, await _op_by(request))
+    return _mv_json(res, code)
+
+
 # ── недовоз от оператора ─────────────────────────────────────────────────────
 # Владелец, 21 сен 2026: «операторы тоже забирают — добавь им возможность
 # отправлять репорт о том, что чего-то нет; конечное решение принимаю я через
@@ -4826,12 +4854,14 @@ def setup(app):
     r.add_post("/api/operator/close-request", handle_close_decide)
     r.add_post("/api/operator/close-request/undo", handle_close_undo)
     for _p in ("/api/operator/stock/order", "/api/operator/stock/order/edit",
-               "/api/operator/stock/order/reset", "/api/operator/stock/order/district"):
+               "/api/operator/stock/order/reset", "/api/operator/stock/order/district",
+               "/api/operator/stock/order/agree"):
         r.add_route("OPTIONS", _p, _opt)
     r.add_get("/api/operator/stock/order", handle_op_order)
     r.add_post("/api/operator/stock/order/edit", handle_op_order_edit)
     r.add_post("/api/operator/stock/order/reset", handle_op_order_reset)
     r.add_post("/api/operator/stock/order/district", handle_op_order_district)
+    r.add_post("/api/operator/stock/order/agree", handle_op_order_agree)
     r.add_route("OPTIONS", "/api/operator/supply/open", _opt)
     r.add_get("/api/operator/supply/open", handle_op_supply_open)
     r.add_route("OPTIONS", "/api/operator/supply/{sid}/short", _opt)

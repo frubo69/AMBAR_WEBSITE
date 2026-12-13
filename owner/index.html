@@ -9198,6 +9198,17 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .fb-npday{padding:10px 16px 2px;font-size:10.5px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted)}
 .fb-npday + .fb-e{border-top:0}
 .fb-dep-off .fb-e-b,.fb-dep-off .fb-e-v{opacity:.55}
+/* «Бюджет» → «Аренда машин» и «Аренда офисов» (билдинги): строка депозита под рентом / зданием (fbBudDepRow) —
+   мельче самой строки, сумма и кнопка справа, как было до 2 дек 2026. Кнопка — сплошная в палитре страницы
+   (владелец, 1 дек 2026: без полупрозрачных): прежние gold-soft и золотая рамка, сведённые на фон карточки */
+.fb-depsub{min-height:46px;padding:6px 12px 8px 16px}
+.fb-depsub .fb-e-b b{font-size:13px;font-weight:600;color:var(--sub)}
+.fb-depsub .fb-e-b i{font-size:11.5px}
+.fb-depsub .fb-e-v{font-size:14px}
+.fb-depgo{flex:0 0 auto;height:30px;padding:0 12px;margin-left:4px;border-radius:9px;cursor:pointer;
+  border:1px solid #71604b;background:#29252e;color:var(--gold2);font-family:inherit;font-size:12px;font-weight:700;
+  -webkit-tap-highlight-color:transparent}
+.fb-depgo:active{transform:scale(.97)}
 /* Визы (vs-): человек строкой, срок справа цветом; раскрытие — дата, переключатель, заметка. */
 .vs-p + .vs-p{border-top:1px solid rgba(255,255,255,.05)}
 .vs-r{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 16px;border:0;background:transparent;
@@ -27840,16 +27851,30 @@ function fbDepUseToggle(btn){
 // Строка депозита под зданием или рентом (владелец: «строку везде»): лежит —
 // сумма и «Забрать»; нет — «Внести». Оба ведут на страницу статьи: там та же
 // фишка и карточка депозитов, где его забирают.
-function fbBldDepRow(b, l){
-  if(!l || !FB_DEP_GROUPS.includes(l.group)) return '';
+// Что показать в строке: сколько лежит и с какого дня; у закрытого — чем закончился
+// последний (сгорел в оплату, удержан, вернулся). Одно на «РП−» и на «Бюджет».
+function fbDepState(b, l){
   const deps = fbLineDeps(b, l), open = deps.filter(x => x.open), bal = open.reduce((a, x) => a + (+x.left || 0), 0);
   const since = open.length ? open.map(x => x.day).sort()[0] : '';
-  const t = fbDepT(l);
-  // закрытый — чем закончился последний: сгорел в оплату, удержан, вернулся
   const last = deps.slice().sort((x, y) => (y.last || y.day).localeCompare(x.last || x.day))[0];
   const was = !last ? 'нет' : last.used ? (l.group === 'auto' ? 'зачтён' : 'сгорел') : last.lost && !last.back ? 'удержан' : 'вернулся';
+  return {t: fbDepT(l), bal, since, was};
+}
+function fbBldDepRow(b, l){
+  if(!l || !FB_DEP_GROUPS.includes(l.group)) return '';
+  const {t, bal, since, was} = fbDepState(b, l);
   return `<div class="rp-deposit-line"><span>${t}<strong>${bal > 0 ? `${fbFmt(bal)} AED · лежит с ${escS(fbDayT(since))}` : was}</strong></span>
     <button type="button" class="rp-action rp-secondary" data-l="${escS(l.id)}" onclick="fbDepGo(this.dataset.l, ${bal > 0 ? "'ret'" : "'add'"})">${bal > 0 ? 'Забрать' : 'Внести'}</button></div>`;
+}
+// Та же строка на страницах «Бюджета» («Аренда машин», «Аренда офисов» — у билдингов). Строка «РП−»
+// (.rp-deposit-line) оформлена только внутри #ambar-rp-design: с 96faf8b (2 дек 2026) бюджет звал её и
+// показывал голый текст «Депозитнет Внести» у края карточки. Здесь — вид, какой был до того (.fb-depsub).
+function fbBudDepRow(b, l){
+  if(!l || !FB_DEP_GROUPS.includes(l.group)) return '';
+  const {t, bal, since, was} = fbDepState(b, l);
+  return `<div class="fb-e fb-depsub"><span class="fb-e-b"><b>${t}</b><i>${bal > 0 ? `лежит с ${escS(fbDayT(since))}` : was}</i></span>${
+    bal > 0 ? `<b class="fb-e-v">${fbFmt(bal)}<u>AED</u></b>` : ''}
+    <button type="button" class="fb-depgo" data-l="${escS(l.id)}" onclick="fbDepGo(this.dataset.l, ${bal > 0 ? "'ret'" : "'add'"})">${bal > 0 ? 'Забрать' : 'Внести'}</button></div>`;
 }
 function fbDepGo(id, mode){
   const grp = FB.rentGrp, sec = FB.sec;            // пришли со страницы оплаты (может быть, из группы) — туда и вернёмся
@@ -29991,7 +30016,7 @@ function fbRentPage(b){
     <div class="sc">${fbCapT('Офис')}<div class="fb-one">${office.map(l => `<div class="fb-card">${fbLineRow(l, false, fbBldName(l))}</div>`).join('')}${
       office.length ? '' : `<div class="fb-card add">${isNew('office') ? fbNewRow('office') : `<button class="sc-r fb-plus" onclick="fbFillEdit('new','office')"><span>Добавить офис</span><em>${_FB_PLUS}</em></button>`}</div>`}
     </div></div>
-    <div class="sc">${fbCapT('Билдинги')}<div class="fb-one">${blds.map(l => `<div class="fb-card">${fbLineRow(l, false, fbBldName(l))}${fbBldDepRow(b, l)}</div>`).join('')}
+    <div class="sc">${fbCapT('Билдинги')}<div class="fb-one">${blds.map(l => `<div class="fb-card">${fbLineRow(l, false, fbBldName(l))}${fbBudDepRow(b, l)}</div>`).join('')}
       <div class="fb-card add">${isNew('rent') ? fbNewRow('rent') : `<button class="sc-r fb-plus" onclick="fbFillEdit('new','rent')"><span>Добавить билдинг</span><em>${_FB_PLUS}</em></button>`}</div>
     </div></div>`;
 }
@@ -30005,7 +30030,7 @@ function fbCarPage(b){
       ${fbTile('Фактический расход', 'bu.car_fact', car.fact)}
       ${fbTile('Осталось', 'bu.car_left', car.left, {mode: 'neg'})}
     </div></div>
-    <div class="sc">${fbCapT('Рент')}<div class="fb-one">${all.map(l => `<div class="fb-card">${fbLineRow(l, false)}${fbBldDepRow(b, l)}</div>`).join('')}
+    <div class="sc">${fbCapT('Рент')}<div class="fb-one">${all.map(l => `<div class="fb-card">${fbLineRow(l, false)}${fbBudDepRow(b, l)}</div>`).join('')}
       <div class="fb-card add">${isNew ? fbNewRow('car') : `<button class="sc-r fb-plus" onclick="fbFillEdit('new','car')"><span>Добавить рент</span><em>${_FB_PLUS}</em></button>`}</div>
     </div></div>`;
 }

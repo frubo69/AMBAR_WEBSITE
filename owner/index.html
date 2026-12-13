@@ -8511,6 +8511,40 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .xt-q{position:absolute;top:6px;left:6px;z-index:2;min-width:26px;height:26px;padding:0 7px;
   border-radius:13px;background:linear-gradient(135deg,#E8C98A,#C9A96E);color:#1a1408;font-size:13px;
   font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.5)}
+/* Свободная заявка, шаг района: над кнопкой — что набрано на этот район (xBag*). Одна
+   карточка в подвале: строка с кодом района и числом позиций стоит на месте, список
+   раскрывается над ней сдвигом вверх — подвал растёт, каталог ужимается снизу, кнопка
+   под строкой не двигается. Список невысокий и листается сам: на высоком экране до
+   четырёх с половиной строк, на низком — сколько оставляет каталог. */
+.xbg{margin:10px 14px 0;border-radius:15px;background:var(--card);border:1px solid var(--border2);overflow:hidden}
+.stk-foot .xbg + .qb-wrap{padding-top:10px}
+.xbg-fold{display:grid;grid-template-rows:0fr;visibility:hidden;
+  transition:grid-template-rows .28s var(--e1),visibility 0s .28s}
+.xbg.on .xbg-fold{grid-template-rows:1fr;visibility:visible;transition-delay:0s}
+.xbg-clip{min-height:0;overflow:hidden}
+.xbg-list{position:relative;max-height:clamp(71px,calc(100vh - var(--safe-top) - var(--safe-bottom) - 560px),213px);
+  overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none;
+  padding:0 12px;border-bottom:1px solid var(--border2)}
+.xbg-list::-webkit-scrollbar{display:none}
+.xbg .xbg-l{gap:10px;padding:7px 0}
+.xbg .xbg-l:first-child{border-top:0}
+.xbg .xbg-l .xr-img{width:32px;height:32px;border-radius:8px}
+.xbg .xbg-l .xs-pl-n{font-size:13.5px}
+.xbg .xbg-q{min-width:30px;height:26px;padding:0 8px;border-radius:9px;font-size:14px;gap:3px}
+.xbg-l.new{animation:xbgIn .22s var(--e1)}
+@keyframes xbgIn{from{opacity:0;transform:translateY(8px)}}
+.xbg-row{display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 12px;border:0;
+  background:none;cursor:pointer;font-family:inherit;font-size:14px;font-weight:600;color:var(--sub);
+  text-align:left;-webkit-tap-highlight-color:transparent}
+.xbg-row:active{background:var(--card2)}
+.xbg-code{flex:0 0 auto;min-width:32px;height:32px;padding:0 5px;border-radius:9px;display:flex;
+  align-items:center;justify-content:center;font-family:'Space Grotesk',sans-serif;font-size:12px;
+  font-weight:700;color:var(--gold2);background:var(--gold-soft);border:1px solid rgba(201,169,110,.3)}
+.xbg-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xbg-row svg{flex:0 0 auto;width:18px;height:18px;margin-right:6px;fill:none;stroke:var(--muted);stroke-width:2.2;
+  stroke-linecap:round;stroke-linejoin:round;transition:transform .28s var(--e1)}
+.xbg.on .xbg-row{color:var(--gold2)}
+.xbg.on .xbg-row svg{transform:rotate(180deg);stroke:var(--gold2)}
 .qb:disabled{opacity:.35;box-shadow:none;transform:none}
 
 .sup-short{padding:14px;border-radius:15px;background:var(--card);
@@ -45756,7 +45790,7 @@ let XS = null;
 async function xNew(from, mode){
   mode = mode || (from ? 'left' : '');
   const free = mode === 'free';
-  XS = {step: free ? 2 : 1, di: 0, base: free ? 'Барракуда' : '', q: '', cat: '', rows: {}, dist: null, all: null, order: {},
+  XS = {step: free ? 2 : 1, di: 0, base: free ? 'Барракуда' : '', q: '', cat: '', bag: '', rows: {}, dist: null, all: null, order: {},
         src: mode === 'norm' ? 'norm' : (from ? 'shortfall' : 'manual'), from: from || '', mode, label: ''};
   document.getElementById('accAct').innerHTML = '';
   xRender();
@@ -45906,7 +45940,7 @@ function xDraftRows(mode){
 
 function xBack(){
   if(!XS){ accExtra(); return; }
-  XS.q = ''; XS.cat = '';
+  XS.q = ''; XS.cat = ''; XS.bag = '';
   if(XS.step === 3){ XS.step = 2; XS.di = Math.max(0, (XS.dist || []).length - 1); xRender(); return; }
   if(XS.step === 2 && XS.di > 0){ XS.di--; xRender(); return; }
   // У свободной заявки шага базы нет: с первого района — к её списку.
@@ -46019,14 +46053,14 @@ function xRender(){
     const pos = Object.values(XS.rows).filter(r => xQty(r) > 0).length;
     const cards = [], skipped = [];
     dist.forEach(x => {
-      const lines = Object.entries(XS.rows).filter(([, r]) => (r.by[x.id] || 0) > 0);
+      const lines = xDistLines(x.id);
       if(!lines.length){ skipped.push(x.code); return; }
       const n = lines.reduce((a, [, r]) => a + r.by[x.id], 0);
       cards.push(`<div class="xs-dcard">
         <div class="xs-dcard-h">
           <span class="xs-dc">${escS(x.code)}</span>
           <span class="xs-dcard-b"><b>${escS(x.name)}</b>
-            <i>${lines.length} ${pluralize(lines.length,'позиция','позиции','позиций')}</i></span>
+            <i>${xPosSay(lines.length)}</i></span>
           <span class="xs-dcard-n">${xSayBig(xTally(XS.rows, x.id))}</span>
         </div>
         ${lines.map(([id, r]) => `<div class="xs-pl">
@@ -46082,6 +46116,13 @@ function xCats(){
 function xCur(){ return ((XS.dist || [])[XS.di] || {}).id || ''; }
 function xQtyAt(pid){ const r = XS.rows[pid]; return r ? (r.by[xCur()] || 0) : 0; }
 function xDistTotal(){ const o = xCur(); return Object.values(XS.rows).reduce((a, r) => a + (r.by[o] || 0), 0); }
+// Что набрано на район — строки заявки [код товара, строка] в её порядке. Одна выборка и
+// на карточку района в итоге (шаг 3), и на список над кнопкой района (xBag*): число позиций
+// и количества в них считаются в одном месте и разойтись не могут.
+function xDistLines(oid){
+  return Object.entries((XS && XS.rows) || {}).filter(([, r]) => ((r.by || {})[oid] || 0) > 0);
+}
+function xPosSay(n){ return `${n} ${pluralize(n, 'позиция', 'позиции', 'позиций')}`; }
 
 function xGrid(){
   if(!XS.all) return `<div class="xs-hint" style="grid-column:1/-1">Загрузка…</div>`;
@@ -46167,7 +46208,7 @@ function xSearch(v){
 // Перейти на любой район — назад или вперёд — одним тапом по его коду.
 function xGo(i){
   if(!XS || XS.step !== 2 || i === XS.di) return;
-  XS.di = i; XS.q = ''; XS.cat = '';
+  XS.di = i; XS.q = ''; XS.cat = ''; XS.bag = '';
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
   xRender();
   const m = document.getElementById('xsScroll') || document.getElementById('accMid'); if(m) m.scrollTop = 0;
@@ -46200,7 +46241,7 @@ function xNext(skip){
     if(XS.di < (XS.dist || []).length - 1) XS.di++;
     else { if(!xTotal()){ _toast('В заявке пусто — отметьте товар хотя бы на один район'); return; } XS.step = 3; }
   }
-  XS.q = ''; XS.cat = '';
+  XS.q = ''; XS.cat = ''; XS.bag = '';
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
   xRender();
   const m = document.getElementById('xsScroll') || document.getElementById('accMid'); if(m) m.scrollTop = 0;
@@ -46213,15 +46254,116 @@ function xFoot(){
     const n = xDistTotal();
     const last = XS.di >= (XS.dist || []).length - 1;
     const word = last ? 'К итогу' : 'Дальше';
-    document.getElementById('accFoot').innerHTML = `<div class="qb-wrap">
+    xBagFoot(`<div class="qb-wrap">
       ${n ? `<button class="qb" id="xsGo" onclick="xNext()">${word} · ${xSay(xTally(XS.rows, xCur()))}</button>`
-          : `<button class="qb qb-skip qb-wide" id="xsGo" onclick="xSkip()">На этот район ничего не надо</button>`}</div>`;
+          : `<button class="qb qb-skip qb-wide" id="xsGo" onclick="xSkip()">На этот район ничего не надо</button>`}</div>`);
     return;
   }
   const ok = s === 1 ? !!XS.base.trim() : xTotal() > 0;
   document.getElementById('accFoot').innerHTML = `<div class="qb-wrap">
     <button class="qb" id="xsGo" ${ok ? '' : 'disabled'} onclick="${s === 3 ? 'xCreate()' : 'xNext()'}">${
       s === 3 ? 'Создать заявку' : 'Дальше'}</button></div>`;
+}
+
+// ── Свободная заявка, шаг района: что набрано на этот район — строкой над кнопкой ──
+// Владелец, 13 дек 2026: «чтобы было видно по каждому району отдельно что мы закупаем
+// иначе видно только в самом конце… прямо над кнопкой дальше была строчка раскрывающаяся
+// типо в список какой то небольшой просто сдвигом вверх». Строка — код района и число
+// позиций; нажал — над ней раскрывается список (те же строки, что в карточке района на
+// итоге: xDistLines), нажал ещё раз — сворачивается. XS.bag — район, у которого список
+// раскрыт; переход на другой район его сворачивает. Только просмотр: количество правят
+// плитки каталога и итог. У заявки на другую базу строки нет.
+function xBagQty(id, r, o){
+  const t = xTally({[id]: r}, o);                 // бутылка или коробка — тем же правилом, что считает итог
+  return t.box ? `${fmtQty(t.box)}<u>кор.</u>` : fmtQty(t.btl);
+}
+function xBagLine(o, id, r){
+  return `<div class="xs-pl xbg-l" data-p="${escS(id)}" data-q="${(r.by || {})[o] || 0}">
+    <img class="xr-img" src="/products/${escS(id)}.webp" alt="" onerror="this.style.visibility='hidden'">
+    <span class="xs-pl-n">${escS(r.name)}</span>
+    <span class="xs-pl-q xbg-q">${xBagQty(id, r, o)}</span>
+  </div>`;
+}
+function xBagHtml(o, lines){
+  const on = XS.bag === o;
+  return `<div class="xbg${on ? ' on' : ''}" id="xsBag" data-o="${escS(o)}">
+    <div class="xbg-fold"><div class="xbg-clip"><div class="xbg-list" id="xsBagList">${
+      lines.map(([id, r]) => xBagLine(o, id, r)).join('')}</div></div></div>
+    <button type="button" class="xbg-row" id="xsBagRow" onclick="xBagToggle()" aria-expanded="${on ? 'true' : 'false'}" aria-controls="xsBagList">
+      <span class="xbg-code">${escS(_xCode(o).code)}</span>
+      <span class="xbg-t" id="xsBagN">${xPosSay(lines.length)}</span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>
+    </button>
+  </div>`;
+}
+// Изменившуюся строку — в видимую часть списка: крутится только сам список.
+function xBagSee(box, el){
+  if(!box || !el || !(box.clientHeight > 0)) return;
+  const top = el.offsetTop, bot = top + el.offsetHeight;
+  if(top < box.scrollTop) box.scrollTop = top;
+  else if(bot > box.scrollTop + box.clientHeight) box.scrollTop = bot - box.clientHeight;
+}
+// Район тот же, строка уже стоит — правим на месте: строки списка не пересоздаются
+// (картинки не мигают, прокрутка списка и ход раскрытия целы), меняется только изменившееся.
+function xBagPaint(o, lines){
+  const box = document.getElementById('xsBagList');
+  if(box){
+    const want = new Set(lines.map(([id]) => id)), have = {};
+    Array.from(box.children).forEach(el => { if(want.has(el.dataset.p)) have[el.dataset.p] = el; else el.remove(); });
+    // Список раскрыт и на экране (подвал не спрятан клавиатурой) — новая строка въезжает; класс
+    // въезда снимается сам, иначе подвал, вернувшись после клавиатуры, сыграл бы въезд ещё раз.
+    const live = XS.bag === o && box.clientHeight > 0;
+    let at = box.firstElementChild, seen = null;
+    lines.forEach(([id, r]) => {
+      let el = have[id];
+      const q = String((r.by || {})[o] || 0);
+      if(el){
+        if(el.dataset.q !== q){
+          el.dataset.q = q;
+          const qe = el.querySelector('.xbg-q'); if(qe) qe.innerHTML = xBagQty(id, r, o);
+          seen = el;
+        }
+      }else{
+        const t = document.createElement('div'); t.innerHTML = xBagLine(o, id, r);
+        const fresh = t.firstElementChild;
+        if(live){
+          const off = () => fresh.classList.remove('new');
+          fresh.classList.add('new');
+          fresh.addEventListener('animationend', off, {once: true});
+          fresh.addEventListener('animationcancel', off, {once: true});
+        }
+        el = seen = fresh;
+      }
+      if(el === at) at = at.nextElementSibling; else box.insertBefore(el, at);
+    });
+    xBagSee(box, seen);
+  }
+  _setText('xsBagN', xPosSay(lines.length));
+}
+// Подвал шага района: строка набранного (когда на район что-то набрано) и кнопка под ней.
+function xBagFoot(btn){
+  const foot = document.getElementById('accFoot'); if(!foot) return;
+  const o = xCur(), lines = _xFree() ? xDistLines(o) : [];
+  if(!lines.length) XS.bag = '';                  // строки нет — раскрытым быть нечему: появится снова — свёрнутой
+  const bag = document.getElementById('xsBag'), go = foot.querySelector('.qb-wrap');
+  if(lines.length && bag && go && bag.dataset.o === o){
+    xBagPaint(o, lines);
+    go.outerHTML = btn;
+    return;
+  }
+  foot.innerHTML = (lines.length ? xBagHtml(o, lines) : '') + btn;
+}
+function xBagToggle(){
+  if(!XS || XS.step !== 2) return;
+  const bag = document.getElementById('xsBag'), o = xCur();
+  if(!bag || bag.dataset.o !== o) return;
+  const on = XS.bag !== o;
+  XS.bag = on ? o : '';
+  bag.classList.toggle('on', on);
+  const row = document.getElementById('xsBagRow'); if(row) row.setAttribute('aria-expanded', on ? 'true' : 'false');
+  // Раскрыли — видно последнее набранное: оно у самой строки, туда же встают новые.
+  const box = document.getElementById('xsBagList'); if(on && box) box.scrollTop = box.scrollHeight;
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
 
 async function xCreate(){

@@ -5425,13 +5425,89 @@ async def handle_cash_detail(request):
                              dumps=lambda o: __import__("json").dumps(o, default=str))
 
 
+async def cash_back(oid: str, page: str, days: list, who: str, name: str = "") -> tuple[list, list]:
+    """«Вернуть» из «Истории сбора»: снять отметки «получил» у названных дней,
+    которые держит нажатие со страницы page (владелец, 4 ноя 2026: «сделай
+    возможность возвращать выручку назад»). Отвечает (removed, extra):
+    removed — названные дни, чьи отметки сняты; extra — дни без денег, чьи
+    отметки сняты вместе с ними. В журнал — одной записью «вернул».
+
+    extra — дыра, найденная 13 дек 2026. «Получил» целиком (cash_receive)
+    помечает не только дни с деньгами: ещё день страницы — и когда у района
+    своих денег за него нет — и пустые дни переноса (via). История пустые дни
+    не показывает, и страница шлёт в «Вернуть» только показанные: отметки
+    пустых дней оставались. Отметка дня страницы держала район на этой
+    странице сбора «Выручка собрана» при возвращённом дне в переносе — денег
+    не видно, «Получил» нажать не на чем, пока не сменятся сутки: на странице
+    следующего дня день ехал переносом как положено.
+
+    Отметка дня страницы опасна и сама: смена района открылась позже — и
+    выручка этого дня числится полученной, хотя её никто не получал (день
+    готов к распределению, в перенос следующих дней не едет).
+
+    Теперь: вернули — и у отметок «Получил целиком» этой страницы (отметка её
+    дня и via) не осталось ни одного дня с деньгами — снимаются и они,
+    закрывать им больше нечего; район на странице снова показывает перенос и
+    «Получил». Остался хоть один день с деньгами (вернули часть дней нажатия)
+    — не трогаются: этой страницей район ещё получен. Отметки «за день» (solo
+    — «Забрать за …» и «Получил» при идущей смене) стоят каждая на своём дне
+    и района не закрывают: лишними они не снимаются. Ничего не вернули —
+    ничего и не снимается. День без денег — тот же, что прячут история и
+    страница сбора: ни наличных, ни расхода, ни чая (_cash_amounts → empty);
+    не сосчитали — отметки остаются."""
+    from datetime import date as _date
+    key = f"cash:{oid}"
+    want = sorted(set(days))
+    # «Получил целиком» метит страницу и дни переноса — не дальше CASH_CARRY_MAX назад.
+    try:
+        p0 = _date.fromisoformat(page)
+        near = [(p0 - timedelta(days=i)).isoformat() for i in range(CASH_CARRY_MAX + 1)]
+    except ValueError:
+        near = []
+    marks_all = await db.checklist_many(sorted(set(want) | set(near)))
+    held = {}
+    for d, mk in marks_all.items():
+        m = (mk or {}).get(key) or {}
+        if m.get("done") and _cash_holder(m, d) == page:
+            held[d] = m
+    removed = [d for d in want if d in held]
+    extra = []
+    # Что «Получил целиком» этой страницы держит и после возврата.
+    rest = sorted(d for d, m in held.items() if d not in removed and not m.get("solo"))
+    if removed and rest:
+        try:
+            await _staff_fresh()
+            orders = list((await db.orders_from(_bizday.since_utc(rest[0]))).values())
+            пусто = True
+            for d in rest:
+                if not ((await _cash_amounts(d, orders)).get(oid) or {}).get("empty"):
+                    пусто = False
+                    break
+        except Exception as e:                               # noqa: BLE001
+            log.warning(f"[cash] дни без денег при возврате {oid} {page}: {e}")
+            пусто = False
+        if пусто:
+            extra = rest
+    # Сначала лишние: оборвись запись посередине — день с деньгами остался бы
+    # помеченным и с «Вернуть» в истории, а не спрятанным без кнопки.
+    for d in extra + removed:
+        await db.checklist_put(d, key, None)
+    if removed:
+        await _cash_log("back", oid, page, removed + extra, "hist", who, name)
+    return removed, extra
+
+
 @require_owner
 async def handle_cash_back(request):
     """POST /api/owner/cash-round/back {district, page, days: [...], window?} —
     вернуть выручку (владелец, 4 ноя 2026: «сделай возможность возвращать
     выручку назад»; «Получил» дважды за три дня нажимали случайно): снять
-    отметки «получил» ровно у названных дней, которые держит нажатие со
-    страницы page. Дни снова едут переносом на текущую страницу сбора —
+    отметки «получил» у названных дней, которые держит нажатие со страницы
+    page (cash_back; removed), а с ними — оставшиеся отметки «Получил целиком»
+    этой страницы, когда дней с деньгами они больше не держат (extra — день
+    страницы без своих денег и пустые дни переноса: иначе район на этой
+    странице так и стоял бы «Выручка собрана» при возвращённом дне в
+    переносе). Дни снова едут переносом на текущую страницу сбора —
     _cash_chain их больше не прячет. Книга и «сдали по факту» не трогаются.
     Отвечает историей (window — её глубина в днях)."""
     try:
@@ -5454,23 +5530,15 @@ async def handle_cash_back(request):
     who = str(request.get("owner_id") or "")
     u = request.get("owner_user") or {}
     name = (u.get("full_name") or f'{u.get("first_name", "")} {u.get("last_name", "")}').strip()
-    marks_all = await db.checklist_many(sorted(set(days)))
-    removed = []
-    for d in sorted(set(days)):
-        m = (marks_all.get(d) or {}).get(f"cash:{oid}") or {}
-        if not m.get("done") or _cash_holder(m, d) != page:
-            continue
-        await db.checklist_put(d, f"cash:{oid}", None)
-        removed.append(d)
-    if removed:
-        await _cash_log("back", oid, page, removed, "hist", who, name)
+    removed, extra = await cash_back(oid, page, days, who, name)
     log.info(f"[cash] {OFFICE_CODES.get(oid, oid)}: вернули из истории за {', '.join(removed) or 'ничего'}"
+             f"{' · с ними сняты отметки дней без денег: ' + ', '.join(extra) if extra else ''}"
              f" (страница {page}) — {staff.display_name(who, name)}")
     try:
         window = int(body.get("window") or 30)
     except (TypeError, ValueError):
         window = 30
-    return web.json_response({"ok": True, "removed": removed, **(await cash_history(window))},
+    return web.json_response({"ok": True, "removed": removed, "extra": extra, **(await cash_history(window))},
                              headers=CORS_HEADERS,
                              dumps=lambda o: __import__("json").dumps(o, default=str))
 

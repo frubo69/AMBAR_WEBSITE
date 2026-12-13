@@ -18,6 +18,21 @@ B4, сдали наличными по 12 536 (25 072), криптой за вч
 нет; выручка за вчера ещё не получена — её получают на «Сборе», потом день встаёт на этапе
 «Распределение», оттуда открывается экран «Распределение» дня. Кошелёк пуст, в сеть стенд не ходит.
 
+    python3 tools/collection_stand_server.py 8851 hist   # раскладка «История сбора»
+
+Раскладка hist — для страницы расклада записи (владелец, 13 дек 2026: «сделай так чтобы в истории
+сбора можно было смотереть весь расклад чтобы не возвращать выручу обратно»): выручка уже собрана,
+в «Истории сбора» три «Получил» и один «Вернул». B4 — получил за два дня: у водителей расходы
+(заправка с чеком, отклонённая парковка, мойка безналом, расход, что ждёт согласования), чаевые,
+сверка у одного сошлась, за вчера вписано «сдали по факту» с остатком; B3 — получил за вчера,
+расходов нет, один заказ оплачен долларами, один уехал в долг; B2 — получил за вчера и вернул;
+B1 и B5 — смена идёт. «Получил» ставит настоящая
+функция сервера (cash_receive), остальное — теми же записями, что пишут ручки.
+
+    /stand/late         раскладка hist: уже после сбора водитель B4 внёс за вчера расход наличными
+                        (парковка 25) — он ждёт согласования; со страницы расклада путь к нему:
+                        водитель → «Расходы ждут согласования» → «Расходы смены» и назад по шагам
+
 STAR: http://127.0.0.1:8851/owner/  → «Учёт» → «Выручка»
 
 Вход без Telegram: владелец — учётная запись 1. Стенд никому ничего не шлёт: токены ботов и
@@ -83,7 +98,7 @@ owner_auth.require_owner = _стенд_владелец
 import bizday, db, backdate                                        # noqa: E402
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8851
-CASE = sys.argv[2] if len(sys.argv) > 2 else ""          # "bar" — раскладка «Распределение» (см. шапку)
+CASE = sys.argv[2] if len(sys.argv) > 2 else ""          # "bar" — «Распределение», "hist" — «История сбора» (см. шапку)
 MODULES = ["owner_routes", "broadcast_routes", "stock_routes", "expense_routes", "qr_routes", "wallet_routes",
            "clients_routes", "stock_value", "finance_routes", "trainee_routes", "rates", "supply_routes",
            "operator_routes"]
@@ -166,6 +181,73 @@ async def расставить_распределение():
     return {"today": today, "carry": [d1], "case": "bar"}
 
 
+async def расставить_историю():
+    """Раскладка hist (см. шапку файла): выручка собрана, в «Истории сбора» записи с расходами и фактом."""
+    import owner_routes as own
+    d = db._db
+    for c in ("orders", "shift_opens", "shift_days", "driver_days", "checklist", "cash_events", "shift_recon"):
+        await d[c].delete_many({})
+    if hasattr(db, "_ORDERS_WIN"):
+        db._ORDERS_WIN.clear()                           # окно заказов держится в памяти
+    today = bizday.biz_day()
+    день = lambda k: (bizday.day_start(today) - timedelta(days=k)).strftime("%Y-%m-%d")
+    d1, d2 = день(1), день(2)
+    now = datetime.now(timezone.utc)
+    час = lambda day, h, m=0: (bizday.day_start(day) + timedelta(hours=h, minutes=m)).astimezone(timezone.utc).isoformat()
+    for oid in ("jvc", "tecom"):                         # смена идёт
+        s = next(x for x in СОСТАВ if x["district"] == oid)
+        await db.shift_open(today, oid, {"opened_at": now, "operator": s["operator"],
+                                         "drivers": {n: True for n in s["drivers"]}})
+        for n in s["drivers"]:
+            await db.save_driver_day(today, n, {"working": True, "shift_open_at": now, "shift_close_at": None})
+    # B4, позавчера: два водителя, чаевые 40, расходы — заправка с чеком, отклонённая парковка, мойка безналом
+    await _заказ(1, d2, "alguses", "Лев", 2060, tip=40)
+    await _заказ(2, d2, "alguses", "Лев", 1200)
+    await _заказ(3, d2, "alguses", "Матвей", 1750)
+    await db.save_driver_day(d2, "Лев", {"working": True, "shift_open_at": час(d2, 8), "shift_close_at": час(d2, 20), "extras": [
+        {"id": "h1", "amount": 120, "comment": "ENOC", "kind": "fuel", "kind_t": "Заправка", "status": "approved",
+         "pay": "cash", "photo": True, "at": час(d2, 11, 5)},
+        {"id": "h2", "amount": 20, "comment": "у Dusit", "kind": "parking", "kind_t": "Парковка", "status": "rejected",
+         "pay": "cash", "decided_note": "без чека", "at": час(d2, 13, 10)}]})
+    await db.save_driver_day(d2, "Матвей", {"working": True, "shift_open_at": час(d2, 8), "shift_close_at": час(d2, 20), "extras": [
+        {"id": "h3", "amount": 60, "comment": "", "kind": "wash", "kind_t": "Мойка", "status": "approved",
+         "pay": "card", "photo": True, "at": час(d2, 15, 40)}]})
+    # B4, вчера: чаевые 60, заправка наличными и расход, что ещё ждёт согласования
+    await _заказ(4, d1, "alguses", "Лев", 2050, tip=60)
+    await _заказ(5, d1, "alguses", "Матвей", 2150)
+    await db.save_driver_day(d1, "Лев", {"working": True, "shift_open_at": час(d1, 8), "shift_close_at": час(d1, 20), "extras": []})
+    await db.save_driver_day(d1, "Матвей", {"working": True, "shift_open_at": час(d1, 8), "shift_close_at": час(d1, 20), "extras": [
+        {"id": "h4", "amount": 150, "comment": "ADNOC", "kind": "fuel", "kind_t": "Заправка", "status": "approved",
+         "pay": "cash", "photo": True, "at": час(d1, 12, 30)},
+        {"id": "h5", "amount": 35, "comment": "Salik", "kind": "other", "kind_t": "Что-то ещё", "status": "pending",
+         "pay": "card", "at": час(d1, 16, 0)}]})
+    # B3 и B2, вчера: без записей дня — расходов нет; в B3 один заказ оплачен долларами, один уехал в долг
+    await _заказ(6, d1, "silicon", "Игнат", 1450)
+    await _заказ(7, d1, "silicon", "Кирилл", 990)
+    await _заказ(9, d1, "silicon", "Игнат", 367, settle={"taken": 367, "fx": {"code": "USD", "amount": 100}})
+    await _заказ(10, d1, "silicon", "Кирилл", 300, payment_method="debt")
+    await _заказ(8, d1, "bbay", "Денис", 800)
+    # сверка: у Льва за позавчера сошлось
+    cr = await own.cash_round(today)
+    b4 = next(x for x in cr["districts"] if x["id"] == "alguses")
+    c2 = next(c for c in b4["carry"] if c["day"] == d2)
+    lev = next(r for r in c2["recon"] if r["name"] == "Лев")
+    await db.recon_put(d2, "Лев", {"district": "alguses", "cash": lev["cash_app"], "ok": [1, 2, 3], "confirmed": True,
+                                   "confirmed_at": час(d2, 20, 5)})
+    # «сдали по факту» за вчера — на сотню меньше приложения (как пишет ручка cash-round/fact)
+    c1 = next(c for c in b4["carry"] if c["day"] == d1)
+    await db.checklist_put(d1, "cashfact:alguses", {"fact": c1["hand"] - 100, "gap": -100, "by": "1"})
+    # «Получил» — настоящей функцией сервера; B2 потом вернули (как ручка cash-round/back)
+    for oid in ("bbay", "silicon", "alguses"):
+        await own.cash_receive(today, oid, True, "1", "", "Савва")
+    await db.checklist_put(d1, "cash:bbay", None)
+    await own._cash_log("back", "bbay", today, [d1], "hist", "1", "Савва")
+    return {"today": today, "carry": [d1, d2], "case": "hist"}
+
+
+РАСКЛАДКИ = {"bar": расставить_распределение, "hist": расставить_историю}
+
+
 async def seed(app):
     db._db = AsyncMongoMockClient()["collection_stand"]
     async def _note(*a, **k): NOTES.append((a, k))
@@ -174,12 +256,22 @@ async def seed(app):
         for n in s["drivers"]:
             await db.driver_add(n, s["district"], 1)
     await staff.sync(force=True)
-    r = await (расставить_распределение() if CASE == "bar" else расставить())
+    r = await РАСКЛАДКИ.get(CASE, расставить)()
     print(f"стенд: день {r['today']}, STAR http://127.0.0.1:{PORT}/owner/", flush=True)
 
 
 async def h_reset(request):
-    return web.json_response({"ok": True, **(await (расставить_распределение() if CASE == "bar" else расставить()))})
+    return web.json_response({"ok": True, **(await РАСКЛАДКИ.get(CASE, расставить)())})
+
+
+async def h_late(request):
+    """Раскладка hist: после сбора водитель внёс расход наличными — ждёт согласования."""
+    today = bizday.biz_day()
+    d1 = (bizday.day_start(today) - timedelta(days=1)).strftime("%Y-%m-%d")
+    await db.add_driver_expense(d1, "Лев", {"id": "h9", "amount": 25, "comment": "у ТЦ", "kind": "parking",
+                                             "kind_t": "Парковка", "status": "pending", "pay": "cash",
+                                             "at": datetime.now(timezone.utc).isoformat()})
+    return web.json_response({"ok": True, "day": d1, "driver": "Лев", "amount": 25})
 
 
 async def h_any(request):
@@ -196,6 +288,7 @@ def main():
     app.on_startup.clear()                           # сторожа заказов и догоняющие правки модулей на стенде не нужны
     app.on_startup.append(seed)
     app.router.add_get("/stand/reset", h_reset)
+    app.router.add_get("/stand/late", h_late)
     app.router.add_route("*", "/api/{tail:.*}", h_any)
     page = lambda r: web.FileResponse(os.path.join(ROOT, "owner", "index.html"), headers={"Cache-Control": "no-store"})
     app.router.add_get("/", lambda r: web.HTTPFound("/owner/"))

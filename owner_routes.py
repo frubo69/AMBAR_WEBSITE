@@ -5328,6 +5328,66 @@ async def _dist_history(since_at: str, first, today) -> list:
     return out
 
 
+async def cash_detail(oid: str, days: list) -> dict:
+    """Расклад района за названные дни — страница записи «Истории сбора»
+    (владелец, 13 дек 2026: «сделай так чтобы в истории сбора можно было
+    смотереть весь расклад чтобы не возвращать выручу обратно / чтобы можно
+    ьыло все просмотреть сколько кто сдать дллжен был какие расхзоды блыи и
+    тд / а то не оч удобно»; «НО НЕ НАД ТАМ НИЧЕ захламлять / прилумай как это
+    сделать миниималистично монт переноси на отдельнуб страниук как то»).
+    Собранный район на странице сбора не раскрывается (2 дек 2026), а расклад
+    стоял только на его карточке: чтобы посмотреть, выручку возвращали.
+
+    На каждый день — то, что стояло на карточке района до «Получил», теми же
+    функциями: суммы дня (_cash_amounts — их же берёт история, поэтому выручка
+    и чаевые расклада равны числам строки истории), строки водителей
+    (cash_driver.rows — «Сдал» каждого), расходы дня записями, «сдали по
+    факту» (отметка cashfact дня) и op — разница подтверждённых оператором
+    наличных по этим же строкам водителей (None — никто не подтверждал).
+    Пустой день (ни наличных, ни расхода, ни чая) не отдаётся, как и в
+    истории. Дни — новые первыми, как на карточке района.
+
+    Только чтение: ни отметок, ни журнала не трогает (разницу факта в отметке
+    освежает страница сбора — здесь её не пишем)."""
+    days = sorted({str(d) for d in days}, reverse=True)
+    await _staff_fresh()
+    try:
+        orders = list((await db.orders_from(_bizday.since_utc(min(days)))).values()) if days else []
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[cash] заказы для расклада: {e}")
+        orders = []
+    try:
+        marks_all = await db.checklist_many(sorted(days))
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[cash] отметки для расклада: {e}")
+        marks_all = {}
+    import cash_driver
+    out = []
+    for d in days:
+        a = (await _cash_amounts(d, orders)).get(oid) or {}
+        if not a or a.get("empty"):
+            continue
+        try:
+            rows = (await cash_driver.rows(d, orders)).get(oid) or []
+        except Exception as e:                               # noqa: BLE001
+            log.warning(f"[cash] водители за {d}: {e}")
+            rows = []
+        m = (marks_all.get(d) or {}).get(f"cashfact:{oid}") or {}
+        fact = m.get("fact")
+        ops = [r for r in rows if r.get("op_fact") is not None]
+        out.append({"day": d, "net": int(a.get("net") or 0), "tips": int(a.get("tips") or 0),
+                    "hand": int(a.get("hand") or 0), "cash": int(a.get("cash") or 0),
+                    "spend": int(a.get("spend") or 0), "spend_card": int(a.get("spend_card") or 0),
+                    "spend_pending": int(a.get("spend_pending") or 0),
+                    "debt": int(a.get("debt") or 0), "debt_n": int(a.get("debt_n") or 0),
+                    "fx": a.get("fx") or [], "orders": int(a.get("orders") or 0),
+                    "items": a.get("items") or [], "rows": rows,
+                    "fact": int(fact) if fact is not None else None, "fact_at": str(m.get("at") or ""),
+                    "op": sum(int(r.get("op_gap") or 0) for r in ops) if ops else None})
+    return {"district": oid, "code": OFFICE_CODES.get(oid, ""), "name": OFFICE_NAMES.get(oid, oid),
+            "days": out, "net": sum(x["net"] for x in out), "tips": sum(x["tips"] for x in out)}
+
+
 @require_owner
 async def handle_cash_history(request):
     """GET /api/owner/cash-round/history?days=30&kind=cash|dist|all — история
@@ -5341,6 +5401,27 @@ async def handle_cash_history(request):
     if kind not in ("all", "cash", "dist"):
         kind = "all"
     return web.json_response(await cash_history(days, kind), headers=CORS_HEADERS,
+                             dumps=lambda o: __import__("json").dumps(o, default=str))
+
+
+@require_owner
+async def handle_cash_detail(request):
+    """GET /api/owner/cash-round/detail?district=&days=2026-12-10,2026-12-11 —
+    расклад района за дни записи «Истории сбора» (cash_detail): водители,
+    расчёт и расходы каждого дня. Только чтение."""
+    oid = str(request.query.get("district") or "").strip()
+    if oid not in OFFICE_IDS:
+        return web.json_response({"error": "bad_district"}, status=400, headers=CORS_HEADERS)
+    days = []
+    try:
+        for d in str(request.query.get("days") or "").split(","):
+            if d.strip():
+                days.append(datetime.strptime(d.strip(), "%Y-%m-%d").strftime("%Y-%m-%d"))
+    except ValueError:
+        return web.json_response({"error": "bad_day"}, status=400, headers=CORS_HEADERS)
+    if not days or len(set(days)) > CASH_CARRY_MAX + 1:
+        return web.json_response({"error": "bad_args"}, status=400, headers=CORS_HEADERS)
+    return web.json_response(await cash_detail(oid, days), headers=CORS_HEADERS,
                              dumps=lambda o: __import__("json").dumps(o, default=str))
 
 
@@ -6954,6 +7035,8 @@ def setup(app):
     app.router.add_get(             "/api/owner/cash-round/driver", handle_cash_driver)
     app.router.add_route("OPTIONS", "/api/owner/cash-round/history", handle_cash_history)
     app.router.add_get(             "/api/owner/cash-round/history", handle_cash_history)
+    app.router.add_route("OPTIONS", "/api/owner/cash-round/detail", handle_cash_detail)
+    app.router.add_get(             "/api/owner/cash-round/detail", handle_cash_detail)
     app.router.add_route("OPTIONS", "/api/owner/cash-round/back", handle_cash_back)
     app.router.add_post(            "/api/owner/cash-round/back", handle_cash_back)
     app.router.add_route("OPTIONS", "/api/owner/geo-unlock", handle_geo_unlock)

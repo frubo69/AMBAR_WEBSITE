@@ -154,12 +154,24 @@ def _fn(src, head):
     return m.group(0) if m else None
 
 
+def _line(src, head):
+    """Функция в одну строку."""
+    m = re.search(r"^" + re.escape(head) + r"[^\n]*\n", src, re.M)
+    return m.group(0) if m else None
+
+
 def приложение():
     print("── STAR ───────────────────────────────────────────────────────")
     src = open(os.path.join(ROOT, "owner", "index.html"), encoding="utf-8").read()
     блок = re.search(r"function fbRentNames\(b\)\{.*?\n(?=// ── чек к оплате рента)", src, re.S)
     части = {"машины рента": блок.group(0) if блок else None,
              "строка оплаты": _fn(src, "function fbPayRow(b, l){"),
+             # с 13 дек 2026 сумма строки — кнопка с карандашом, число могли вписать (tools/test_pay_sum_edit.py)
+             "валюта статьи": _line(src, "function fbPayCur(l){"),
+             "разовая сумма": _line(src, "function fbPayOnce(l){"),
+             "сумма статьи": _line(src, "function fbPayOwn(l){"),
+             "курс месяца": _line(src, "function fbPayRate(b){"),
+             "сумма оплаты": _fn(src, "function fbPayAmt(b, l){"),
              "перерисовка": _fn(src, "function fbWhoPaint(){")}
     нет = [k for k, v in части.items() if not v]
     eq("нашли в owner/index.html все куски", нет, [])
@@ -251,7 +263,7 @@ const btn = (c, pressed) => { const b = {dataset: {c}, attrs: {'aria-pressed': p
   out.busy = SENT.length; release(); await p1;
   console.log(JSON.stringify(out));
 })();
-""" % "\n".join(части[k] for k in ("строка оплаты", "машины рента", "перерисовка"))
+""" % "\n".join(части[k] for k in ("строка оплаты", "валюта статьи", "разовая сумма", "сумма статьи", "курс месяца", "сумма оплаты", "машины рента", "перерисовка"))
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
         f.write(js)
     try:

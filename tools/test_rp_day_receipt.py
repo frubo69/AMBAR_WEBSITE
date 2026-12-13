@@ -214,6 +214,11 @@ def приложение():
              "поля": (_line(src, "function fbAmt(id){") or "") + (_line(src, "function fbTxt(id){") or ""),
              "запись": _fn(src, "async function fbEntryAdd(book, day){"),
              "оплата": _fn(src, "async function fbPayOpen(id){"),
+             # с 13 дек 2026 «Оплатил» пишет не только план: сумму строки могли вписать карандашом (tools/test_pay_sum_edit.py)
+             "разовая сумма": _line(src, "function fbPayOnce(l){"),
+             "курс месяца": _line(src, "function fbPayRate(b){"),
+             "сумма оплаты": _fn(src, "function fbPayAmt(b, l){"),
+             "разовую сумму запомнить": _line(src, "function fbPaySumSet(id, v){"),
              "возврат": _fn(src, "async function fbDepReturn(id, day){"),
              "клавиатура": _fn(src, "function rpoKbOut(){")}
     нет = [k for k, v in части.items() if not v]
@@ -223,7 +228,7 @@ def приложение():
     eq("оболочка «РП−» слушает уход фокуса один раз — при создании корня", src.count("addEventListener('focusout', rpoKbOut)"), 1)
     eq("страницы статьи и оплат вешают жест ленты после каждой отрисовки",
        [("fbRpDayBind();" in (_fn(src, h) or "")) for h in ("function fbLinePay(id, who, car, st){", "function fbLinePayPaint(force){", "function fbRentPay(grp){")]
-       + ["fbRpDayBind();" in (_line(src, "function fbRentPayPaint(){") or "")], [True, True, True, True])
+       + ["fbRpDayBind();" in (_fn(src, "function fbRentPayPaint(force){") or "")], [True, True, True, True])
     eq("у ленты свои правила вида (панель .rp-daybar)", src.count("#ambar-rp-design .rp-daybar{"), 1)
     js = r"""
 const RealDate = Date;

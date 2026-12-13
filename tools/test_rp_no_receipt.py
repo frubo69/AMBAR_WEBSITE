@@ -1111,6 +1111,13 @@ def приложение(F):
              "камера рента": _fn(src, "function fbRentShotPick(id){"),
              "чека нет у рента": _fn(src, "function fbRentRcpNo(id){"),
              "оплата": _fn(src, "async function fbPayOpen(id){"),
+             # с 13 дек 2026 «Оплатил» пишет не только план (сумму строки могли вписать карандашом), а кнопки чека
+             # строки рента сначала закрывают открытое поле суммы (tools/test_pay_sum_edit.py)
+             "разовая сумма": _line(src, "function fbPayOnce(l){"),
+             "курс месяца": _line(src, "function fbPayRate(b){"),
+             "сумма оплаты": _fn(src, "function fbPayAmt(b, l){"),
+             "разовую сумму запомнить": _line(src, "function fbPaySumSet(id, v){"),
+             "правка суммы открыта": _fn(src, "function fbPaySumBusy(){"),
              "форма": _fn(src, "function fbLinePayHtml(b, l){"),
              "страница статьи": _fn(src, "function fbLinePay(id, who, car, st){"),
              "история": _fn(src, "function fbHistOpen(line, from){"),

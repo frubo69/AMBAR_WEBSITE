@@ -5011,6 +5011,17 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-money .rp-unit{font-size:10px;margin-left:4px}
 #ambar-rp-design .rp-action{background:var(--rp-gold);color:#251c0c;min-height:44px;border-radius:12px;font-size:13px;font-weight:600;padding:11px 16px;text-align:center;display:inline-flex;justify-content:center;align-items:center;gap:7px}
 #ambar-rp-design .rp-payment-right .rp-action{margin-top:9px;min-width:100px}
+/* Сумма строки оплаты — кнопка с карандашом; по нажатию она же становится полем на том же месте (владелец,
+   13 дек 2026: «сделай карандашик на сумме самой»). И кнопка, и поле занимают в строке ровно высоту числа:
+   поля кнопки (8 px сверху и снизу) и поля (4 px и рамка) съедены отрицательными отступами, поэтому при входе
+   в правку строка не сдвигается; поле на 6 px ниже кнопки — между его рамкой и «Оплатил» остаётся зазор */
+#ambar-rp-design .rp-sum-b{display:flex;align-items:center;justify-content:flex-end;gap:7px;width:100%;padding:8px 0;margin:-8px 0;text-align:right}
+#ambar-rp-design .rp-sum-pen{flex:none;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:8px;background:var(--rp-raised);color:var(--rp-gold)}
+#ambar-rp-design .rp-sum-pen svg{width:13px;height:13px}
+#ambar-rp-design .rp-sum-f{display:flex;align-items:center;justify-content:flex-end;gap:6px;width:max-content;max-width:100%;margin:-5px 0 -5px auto;padding:4px 9px;background:var(--rp-field);border:1px solid var(--rp-gold);border-radius:10px}
+#ambar-rp-design .rp-sum-in{width:78px;min-width:0;padding:0;border:0;outline:0;background:none;color:var(--rp-text);font:500 22px/1.25 'Space Grotesk',Manrope,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.6px;text-align:right;-webkit-appearance:none;appearance:none}
+#ambar-rp-design .rp-sum-in:focus-visible{outline:0}
+#ambar-rp-design .rp-app.rp-w390 .rp-sum-in{font-size:20px;width:72px}
 /* «Аванс» и «Оплатил» / «Отменить» в строке списка зарплат — пара одного размера: колонки делят ширину поровну,
    по самой широкой подписи; кнопка одна (платить нечего) — стоит на месте «Оплатил» */
 #ambar-rp-design .rp-pay-pair{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:9px}
@@ -30879,6 +30890,7 @@ function rpoIco(name){
 // это или вперёд — говорит accBack (RPO.back) перед вызовом ACC_BACK.
 function rpoMount(page, key, content, dock, dockCls){
   fbSelClose(true);                                  // открытая панель фильтра не переживает смену страницы
+  fbPaySumDrop();                                    // и поле суммы в строке оплаты — тоже
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
   ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'apg');
   ov.classList.add('rpo');
@@ -32129,6 +32141,7 @@ function fbRentPay(grp){
   const b = fbBook(FB.month); if(!b) return;
   FB.shot = null; FB.line = ''; FB.lineSet = false; FB.lpage = null; FB.salPage = false; FB.hist = null; FB.who = null; FB.rpOut = false; FB.movePage = false; FB.mvHist = false;
   FB.rentGrp = FB_PAY_T[grp] ? grp : 'rent';
+  fbPaySumDrop();                   // поле суммы в строке — только пока страница открыта
   fbRpOutDayFit(b);                 // день ленты — в месяце страницы
   fbActSet('');
   _setText('accTitle', FB_PAY_T[FB.rentGrp]); _setText('accSub', fbMonthT(b.month));
@@ -32139,7 +32152,13 @@ function fbRentPay(grp){
   { const sec = FB.sec; ACC_BACK = sec ? () => fbSecPage(sec) : fbRpOutPage; }
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
-function fbRentPayPaint(){ const b = fbBook(FB.month); if(b){ rpoPaint(fbRentPayHtml(b), ''); fbRpDayBind(); } }
+function fbRentPayPaint(force){
+  const b = fbBook(FB.month); if(!b) return;
+  // в строке правят сумму — перерисовка закрыла бы клавиатуру посреди ввода (как у формы статьи, fbLinePayPaint)
+  const a = document.activeElement;
+  if(!force && FB.payEdit && a && a.id === 'fbPaySumFld') return;
+  rpoPaint(fbRentPayHtml(b), ''); fbRpDayBind();
+}
 function fbRentPayHtml(b){
   const k = FB.rentGrp || 'rent';
   const bu = b.budget || {}, tot = bu[k] || {}, all = (bu.lines || []).filter(l => l.group === k);
@@ -32158,26 +32177,148 @@ function fbRpDue(l){
   const t = d2 && !isNaN(d2) ? `${d.getDate()}.${String(d.getMonth() + 1).padStart(2, '0')} — ${dt(d2)}` : dt(d);
   return {label: `${d2 ? 'Платёж' : 'Следующий платёж'}: ${t}`, tone: days <= 1 ? 'rp-negative' : days <= 7 ? 'rp-soon' : ''};
 }
-// Строка здания или рента: код района золотой таблеткой и имя, под ними
-// график, заметка и срок платежа тоном; справа сумма плана и «Оплатил».
-// Оплаченное — сумма зелёным, «Оплачено <дата>» и «Отменить»: нажал
-// случайно — вернул как было.
+// ── Сумма в строке оплаты: карандаш ───────────────────────────────────────
+// Владелец, 13 дек 2026: «сделай карандашик на сумме самой / Мы же по факту чистый бюджет закладываем но
+// это не значит что мы будем платить ровно ту сумму которую заложили в бюджет иногда получается чуть больше
+// или чуть меньше и тогда сделай так что вот нажимаю карандашик редактирую сумму и меня программа спрашивает
+// единоразовую это или постоянно теперь я буду так платить». До этого «Оплатил» писал ровно план статьи;
+// другую сумму можно было получить, только поправив план в «Бюджете».
+// Сумма строки — кнопка с карандашом; по нажатию она сама становится полем на том же месте (FB.payEdit).
+// Число в поле — в валюте статьи: у рекламы в долларах правится доллар, а под названием на ходу стоит, сколько
+// это в AED по курсу месяца. Поле закрыли (клавиатура ушла, нажали мимо или сразу «Оплатил»), сумма другая —
+// вопрос «Единоразово или постоянно?»: «Единоразово» — сумма только этой оплаты (FB.paySum, по статье; в
+// строке «Единоразово · план N», план статьи прежний), «Постоянно» — новый план статьи (POST book/budget с
+// onward: этот месяц и следующие, что уже заведены). Вопрос закрыли мимо кнопок — сумма как была. Стёрли число
+// или вернули в поле план — разовая сумма снимается без вопроса. Разовая сумма живёт до оплаты строки и пока
+// открыто приложение.
+function fbPayCur(l){ return l.cur === 'USD' ? '$' : 'AED'; }
+function fbPayNum(raw){ return Math.round((+String(raw === undefined || raw === null ? '' : raw).replace(/\s/g, '').replace(',', '.') || 0) * 100) / 100; }
+function fbPaySame(a, b){ return Math.abs((+a || 0) - (+b || 0)) < 0.005; }
+// Сумма словами строки и вопроса: целая — как везде, с копейками — как вписана (7 200,5), а не «7200,5» поля
+function fbPayT(v){
+  v = Math.round((+v || 0) * 100) / 100;
+  const whole = Math.trunc(v), frac = Math.round((v - whole) * 100);
+  return frac ? `${fbFmt(whole)},${String(frac).padStart(2, '0').replace(/0$/, '')}` : fbFmt(v);
+}
+function fbPayRate(b){ return +((((b || {}).budget || {}).salary || {}).usd) || 3.67; }
+function fbPayOnce(l){ return ((FB.paySum || {})[l.id] || 0) > 0; }
+function fbPayOwn(l){ return fbPayOnce(l) ? FB.paySum[l.id] : (l.plan || 0); }
+// Сколько запишет «Оплатил», AED: разовая сумма (доллары — по курсу месяца, как план у сервера) или план
+function fbPayAmt(b, l){
+  if(!fbPayOnce(l)) return fbPaySum(l);
+  const o = FB.paySum[l.id];
+  return l.cur === 'USD' ? Math.round(o * fbPayRate(b) * 100) / 100 : o;
+}
+function fbPayEqT(b, raw){ const v = fbPayNum(raw); return v > 0 ? `= ${fbFmt(v * fbPayRate(b))} AED` : '&nbsp;'; }
+function fbPaySumSet(id, v){ const r = {...(FB.paySum || {})}; if(v > 0) r[id] = v; else delete r[id]; FB.paySum = r; }
+function fbPayOn(){ return !!FB.rentGrp && RPO.key === 'pay:' + FB.rentGrp; }
+// Курсор — из поля суммы до перерисовки: узел с курсором, убранный со страницы, не говорит «фокус ушёл», и
+// нижние полосы остались бы спрятанными, как при открытой клавиатуре (vendor/ambar-kb.js)
+function fbPaySumOff(){ const f = document.getElementById('fbPaySumFld'); if(f && document.activeElement === f){ try{ f.blur(); }catch(e){} } }
+// Правка суммы не переживает смену страницы «РП−» (rpoMount, вход на страницу оплат): курсор снимаем сами, набранное
+// без ответа на вопрос — не в счёт
+function fbPaySumDrop(){ if(!FB.payEdit) return; fbPaySumOff(); FB.payEdit = null; }
+// Другое действие этой страницы при открытой правке («Отменить» у соседней строки): сначала правка. true — набрано
+// другое число и задан вопрос: нажатие ушло на него, своё окно действие не открывает — два окна разом не живут
+function fbPaySumBusy(){
+  const st = FB.payEdit; if(!st) return false;
+  fbPaySumDone(st.id);
+  return !!st.asked;
+}
+// Карандаш: сумма становится полем, курсор в нём, число выделено. Открыто поле другой строки — сперва его вопрос.
+async function fbPaySumEdit(id){
+  const open = FB.payEdit;
+  if(open){                                             // правили сумму другой строки: был вопрос — это нажатие ушло на него
+    const ok = await fbPaySumDone(open.id);
+    if(!ok || open.asked || open.id === id) return;
+  }
+  const b = fbBook(FB.month), l = b && ((b.budget || {}).lines || []).find(x => x.id === id);
+  if(!l || fbPaidOf(id) || !fbPayOn()) return;
+  const own = fbPayOwn(l);
+  FB.payEdit = {id, v: own > 0 ? String(own).replace('.', ',') : ''};
+  fbRentPayPaint(true);
+  const el = document.getElementById('fbPaySumFld');
+  if(el){ el.focus(); try{ el.select(); }catch(e){} }
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+function fbPaySumIn(el){
+  if(FB.payEdit) FB.payEdit.v = el.value;
+  const eq = document.getElementById('fbPaySumEq'); if(eq) eq.innerHTML = fbPayEqT(fbBook(FB.month), el.value);
+}
+function fbPaySumKey(ev){
+  if(ev.key === 'Enter'){ ev.preventDefault(); ev.target.blur(); }
+  else if(ev.key === 'Escape'){ FB.payEdit = null; fbPaySumOff(); if(fbPayOn()) fbRentPayPaint(true); }
+}
+// Курсор ушёл из поля. Сразу не решаем: тем же нажатием могли попасть в «Оплатил» этой строки — тогда вопрос
+// задаст он (fbPayOpen) и следом запишет оплату; вернулись в поле — правка продолжается.
+function fbPaySumBlur(id){
+  setTimeout(() => {
+    const st = FB.payEdit, el = document.getElementById('fbPaySumFld');
+    if(st && st.id === id && !st.wait && document.activeElement !== el) fbPaySumDone(id);
+  }, 180);
+}
+// Поле закрыто: что стало с суммой. true — строка стоит с определённой суммой (той же, разовой или новым планом),
+// false — вопрос закрыли без ответа или план не сохранился: сумма как была, оплату следом не пишем.
+function fbPaySumDone(id){
+  const st = FB.payEdit;
+  if(!st || st.id !== id) return Promise.resolve(true);
+  if(st.wait) return st.wait;                           // вопрос уже задан — второй вход ждёт тот же ответ
+  st.wait = (async () => {
+    const b = fbBook(FB.month), l = b && ((b.budget || {}).lines || []).find(x => x.id === id);
+    const el = document.getElementById('fbPaySumFld');
+    const close = () => { fbPaySumOff(); if(FB.payEdit === st) FB.payEdit = null; if(fbPayOn()) fbRentPayPaint(true); };
+    // страницу сменили — правки нет; строку тем временем оплатили (книга обновилась под открытым полем) — править нечего
+    if(!l || !el || el.dataset.l !== id || !fbPayOn() || fbPaidOf(id)){ close(); return true; }
+    const v = fbPayNum(el.value), was = fbPayOwn(l), plan = l.plan || 0;
+    if(!(v > 0) || fbPaySame(v, plan)){ fbPaySumSet(id, 0); close(); return true; } // стёрли или вернули план — разовой суммы нет
+    if(fbPaySame(v, was)){ close(); return true; }                                  // то же число
+    const u = fbPayCur(l), name = l.office ? 'Офис' : `${l.code ? l.code + ' ' : ''}${l.short || l.name}`;
+    st.asked = true;
+    fbPaySumOff();                                                                  // клавиатура — вниз: вопрос не под ней
+    const a = await askChoice('Единоразово или постоянно?', `${name} · ${fbPayT(plan)} ${u} → ${fbPayT(v)} ${u}`,
+                              'Единоразово', 'Постоянно', 'go', 'go');
+    if(a === null){ close(); return false; }
+    if(a === 'ok'){ fbPaySumSet(id, v); close(); return true; }
+    try{
+      const res = await ownerApi.ownerFetch('/api/owner/finance/book/budget',
+        {method: 'POST', body: {month: FB.month, id, name: l.name, plan: v, due: l.due || 0, onward: true, as: _meName()}});
+      try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+      fbPaySumSet(id, 0);
+      if(FB.payEdit === st) FB.payEdit = null;
+      if(res.book){ fbApply(res.book); fbPaint(); }
+      fbPagePaint();
+      return true;
+    }catch(e){ _toast('Не удалось сохранить'); close(); return false; }
+  })();
+  return st.wait;
+}
+// Строка здания, рента или вида рекламы: код района золотой таблеткой и имя, под ними график, заметка и срок
+// платежа тоном; справа сумма с карандашом и «Оплатил». Оплаченное — сумма зелёным, «Оплачено <дата>» и
+// «Отменить»: нажал случайно — вернул как было. С 13 дек 2026 у оплаченной в текущем месяце под «Оплачено»
+// стоит и следующий платёж: сервер считает его уже от оплаты (владелец: «я заплатил сейчас за декабрь, след
+// платеж будет в январе»).
 function fbPayRow(b, l){
-  const e = fbPaidOf(l.id), sum = e ? e.amount : fbPaySum(l);
-  const usd = !e && l.cur === 'USD' && l.plan > 0 ? `${fbFmt(l.plan)} $` : '';
-  const meta = [l.period > 1 ? `раз в ${l.period} мес · в месяц ${fbFmt(l.plan_m || 0)}` : '', l.note ? escS(l.note) : '', usd].filter(Boolean);
-  const due = e ? null : fbRpDue(l);
-  const status = e ? `<span class="rp-due">Оплачено ${escS(fbDayT(e.day))}</span>`
-               : due ? `<span class="rp-due${due.tone ? ' ' + due.tone : ''}">${due.label}</span>` : '';
+  const e = fbPaidOf(l.id), ed = !e && FB.payEdit && FB.payEdit.id === l.id ? FB.payEdit : null;
+  const once = !e && fbPayOnce(l), own = fbPayOwn(l), u = fbPayCur(l);      // сумма строки в валюте статьи; разовая — не план
+  const sum = e ? e.amount : fbPayAmt(b, l);
+  const usd = e || l.cur !== 'USD' ? '' : ed ? `<span id="fbPaySumEq">${fbPayEqT(b, ed.v)}</span>` : own > 0 ? `${fbPayT(own)} $` : '';
+  const meta = [l.period > 1 ? `раз в ${l.period} мес · в месяц ${fbFmt(l.plan_m || 0)}` : '', l.note ? escS(l.note) : '', usd,
+                once ? (l.plan > 0 ? `Единоразово · план&nbsp;${fbPayT(l.plan)}&nbsp;${u}` : 'Единоразово') : ''].filter(Boolean);   // «план 4 200 AED» строкой не рвётся
+  const due = !e || b.month >= fbMonthNow() ? fbRpDue(l) : null;
+  const next = due ? `<span class="rp-due${due.tone ? ' ' + due.tone : ''}">${due.label}</span>` : '';
+  const status = e ? `<span class="rp-due">Оплачено ${escS(fbDayT(e.day))}</span>${next}` : next;
   // У рента машин под платежом строка чека (владелец, 29 сен 2026 — тогда чек был
   // обязателен; с 9 дек 2026 по желанию): снимок прикладывают до нажатия «Оплатил».
   const рчек = !e && fbPayRcpNeed(l), снимок = (FB.rentShot || {})[l.id];
   const name = l.office ? 'Офис' : `${l.code ? `<span class="rp-code">${escS(l.code)}</span>` : ''}${escS(l.short || l.name)}`;
   const btn = e ? `<button type="button" class="rp-action rp-danger" data-e="${escS(e.id)}" onclick="fbPayUndo(this.dataset.e)">Отменить</button>`
                 : `<button type="button" class="rp-action" data-l="${l.id}" onclick="fbPayOpen(this.dataset.l)">Оплатил</button>`;
+  const money = e ? rpoMoney(sum, 'ok')
+    : ed ? `<label class="rp-sum-f"><input class="rp-sum-in" id="fbPaySumFld" inputmode="decimal" enterkeyhint="done" autocomplete="off" data-l="${escS(l.id)}" value="${escS(ed.v)}" aria-label="Сумма, ${u}" oninput="fbPaySumIn(this)" onblur="fbPaySumBlur(this.dataset.l)" onkeydown="fbPaySumKey(event)"><span class="rp-unit">${u}</span></label>`
+    : `<button type="button" class="rp-sum-b" data-l="${escS(l.id)}" onclick="fbPaySumEdit(this.dataset.l)" aria-label="Изменить сумму"><span class="rp-money">${sum ? `<span>${fbFmt(sum)}</span><small class="rp-unit">AED</small>` : '—'}</span><span class="rp-sum-pen">${luc('pencil')}</span></button>`;
   return `<div class="rp-payment"><div class="rp-payment-top"><div><div class="rp-payment-name">${name}</div>
       <div class="rp-payment-meta">${meta.join('<br>')}${meta.length && status ? '<br>' : ''}${status}</div></div>
-      <div class="rp-payment-right">${rpoMoney(sum, e ? 'ok' : '')}${btn}</div></div>${рчек ? fbRentRcp(l, снимок) : ''}${fbRentCarsLine(b, l)}${fbBldDepRow(b, l)}</div>`;
+      <div class="rp-payment-right">${money}${btn}</div></div>${рчек ? fbRentRcp(l, снимок) : ''}${fbRentCarsLine(b, l)}${fbBldDepRow(b, l)}</div>`;
 }
 
 // ── машины рента ───────────────────────────────────────────────────────────
@@ -32260,11 +32401,15 @@ function fbRentRcp(l, s){
 }
 
 function fbRentShotPick(id){
+  if(fbPaySumBusy()) return;                         // открыто поле суммы с другим числом — сначала его вопрос, окно снимка поверх него не открываем
   FB.rentPick = id; FB.rcpFor = null;
   document.getElementById('fbCam').click();
 }
 // «Чека нет» у строки рента: либо снимок, либо его нет — снятый до этого кадр строки убирается
 function fbRentRcpNo(id){
+  // открыто поле суммы (на айфоне нажатие на кнопку курсор из поля не убирает): правка закрывается этим же нажатием,
+  // вопрос о сумме — сразу; иначе страница с полем в фокусе не перерисуется и переключатель останется как был
+  fbPaySumBusy();
   const no = {...(FB.rentNoRcp || {})}, shot = {...(FB.rentShot || {})};
   if(no[id] && !shot[id]) delete no[id];
   else{ no[id] = true; delete shot[id]; }
@@ -32289,12 +32434,26 @@ function fbLeftT(n){
 // Платим в дирхамах: у рекламы план бывает в долларах, в книгу идёт по курсу
 function fbPaySum(l){ return (l.cur === 'USD' ? l.plan_aed : l.plan) || 0; }
 async function fbPayOpen(id){
+  // Сумму строки ещё правят (набрали и сразу нажали «Оплатил») — сперва её вопрос «Единоразово или постоянно?»;
+  // правили другую строку или вопрос закрыли без ответа — оплаты нет
+  const open = FB.payEdit;
+  if(open){
+    const ok = await fbPaySumDone(open.id);
+    if(!ok || (open.id !== id && open.asked)) return;
+    // пока в поле стоял курсор, страница не перерисовывалась (fbRentPayPaint): книга могла обновиться, а «Оплатил»
+    // остаться на экране у уже оплаченной строки — второй раз не пишем, строка после закрытия поля уже верная
+    if(fbPaidOf(id)) return;
+  }
   const b = fbBook(FB.month); if(!b) return;
   const l = ((b.budget || {}).lines || []).find(x => x.id === id); if(!l) return;
   const left = l.next_due ? fbDueDays(l.next_due) : null;
-  if(left !== null && left >= 3 &&
+  // «До платежа осталось…» — вопрос тому, кто платит раньше срока. Срок этого месяца уже прошёл, ближайший стоит
+  // в следующем — это оплата за этот месяц, а не следующая раньше времени (владелец, 13 дек 2026: «я заплатил
+  // сейчас за декабрь, след платеж будет в январе»): не спрашиваем.
+  const late = !!l.due_in && String(l.next_due || '').slice(0, 7) > b.month;
+  if(left !== null && left >= 3 && !late &&
      !await askDialog('Вы уверены?', `До платежа осталось ${fbLeftT(left)}`, 'Оплатил', 'Вернуться назад')) return;
-  const sum = fbPaySum(l);
+  const sum = fbPayAmt(b, l);                       // план статьи или сумма, вписанная карандашом
   if(!(sum > 0)){ _toast('Сумма не заполнена'); return; }
   // Чек у рента машин — по желанию (с 9 дек 2026): приложили к строке — уйдёт с оплатой;
   // нажали «Чека нет» (11 дек 2026) — с оплатой уйдёт отметка
@@ -32323,12 +32482,14 @@ async function fbPayOpen(id){
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
     if(снимок){ const r = {...(FB.rentShot || {})}; delete r[id]; FB.rentShot = r; }
     if(безЧека){ const r = {...(FB.rentNoRcp || {})}; delete r[id]; FB.rentNoRcp = r; }
+    fbPaySumSet(id, 0);                             // разовая сумма ушла в оплату
     if(res.book){ fbApply(res.book); fbPaint(); }
     fbPagePaint();
   }catch(e){ _toast(fbCrErr(e) || (((e && e.payload) || {}).error === 'no_photo' ? 'Нужен чек/документ' : 'Не удалось записать')); }
 }
 // Нажал случайно — вернуть как было: запись уходит, факт и остаток отматываются
 async function fbPayUndo(eid){
+  if(fbPaySumBusy()) return;                         // открыто поле суммы с другим числом — сначала его вопрос
   if(!await askDialog('Отменить оплату?', 'Расход уйдёт из фактического, строка вернётся к «Оплатил».',
                       'Отменить оплату', 'Вернуться назад', 'bad')) return;
   try{

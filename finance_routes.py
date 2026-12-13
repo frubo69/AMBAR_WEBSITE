@@ -429,13 +429,22 @@ def _add_days(day: str, n: int) -> str:
     return (datetime.strptime(day, "%Y-%m-%d") + timedelta(days=n)).strftime("%Y-%m-%d")
 
 
-def _schedule(ln: dict, month: str, today: str) -> dict:
+def _schedule(ln: dict, month: str, today: str, paid: str = "") -> dict:
     """Платёж раз в period месяцев от даты next: когда следующий (первое окно,
     которое ещё не прошло) и попадает ли платёж в этот месяц. Без даты — как
     ежемесячный: план каждый месяц, следующего платежа нет.
 
     Платёж бывает не днём, а промежутком (рент машин: «со 2 по 5»): span —
-    сколько дней он длится после next, окно закрывается по next_to."""
+    сколько дней он длится после next, окно закрывается по next_to.
+
+    paid — день последней оплаты статьи в этом месяце (владелец, 13 дек 2026:
+    «я заплатил сейчас за декабрь, след платеж будет в январе / ноябрь скип
+    просто»). Оплата закрывает окно, которое в день оплаты было ближайшим, если
+    оно задевает месяц оплаты: заплатили 13-го при сроке 20-го — следующий
+    платёж уже 20-го следующего месяца, а не «через неделю». Ближайшее окно уже
+    в следующем месяце (срок этого месяца прошёл, заплатили позже) — оплата была
+    за этот месяц, следующий платёж — то самое ближайшее. Месяц без оплаты
+    ничего не должен: дата просто идёт дальше."""
     try:
         period = max(1, min(MAX_PERIOD, int(ln.get("period") or 1)))
     except (TypeError, ValueError):
@@ -462,6 +471,11 @@ def _schedule(ln: dict, month: str, today: str) -> dict:
         if d > last and k >= 0:
             break
     due = nxt
+    if paid:
+        while _add_days(due, span) < paid:     # окно, ближайшее в день оплаты
+            due = _add_months(due, period)
+        if due <= last:                        # задевает месяц оплаты — закрыто оно, дальше следующее
+            due = _add_months(due, period)
     while _add_days(due, span) < today:        # окно ещё идёт — дата не убегает
         due = _add_months(due, period)
     return dict(period=period, span=span, next=nxt, next_due=due,
@@ -553,6 +567,7 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
         except Exception as e:                    # noqa: BLE001
             log.warning(f"[fin] статья «{OTHER_NAME}» не добавлена: {e}")
     fact: dict = {}
+    paid: dict = {}                               # статья → день последней оплаты в этом месяце (для _schedule)
     off_plan = 0.0
     sal_fact = 0.0
     for e in entries:
@@ -569,6 +584,7 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
         lid = e.get("line") or ""
         if lid:
             fact[lid] = fact.get(lid, 0.0) + calc._n(e.get("amount"))
+            paid[lid] = max(paid.get(lid, ""), str(e.get("day") or ""))
         else:
             off_plan += calc._n(e.get("amount"))
     rows, total, fact_sum = [], 0.0, 0.0
@@ -593,7 +609,8 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
             oid = next((o["id"] for o in OFFICES if o["name"] == short), "")
             code = OFFICE_CODES.get(oid, "")
         pool = _is_pool(ln)
-        sch = dict(period=1, next="", next_due="", due_in=True) if pool else _schedule(ln, month, today)
+        sch = dict(period=1, next="", next_due="", due_in=True) if pool \
+            else _schedule(ln, month, today, paid.get(ln.get("_id"), ""))
         cur = "USD" if ln.get("cur") == "USD" else "AED"
         plan_aed = plan * usd if cur == "USD" else plan
         # платёж раз в N месяцев делится поровну на каждый месяц: доля входит в
@@ -2488,8 +2505,14 @@ async def handle_month_set(request):
 # ── Бюджет ──────────────────────────────────────────────────────────────────
 @require_owner
 async def handle_budget_set(request):
-    """POST {month, id?, name, plan, due, note, kind, as} — статья бюджета:
-    новая или правка."""
+    """POST {month, id?, name, plan, due, note, kind, onward?, as} — статья бюджета:
+    новая или правка.
+
+    onward — «Постоянно» у суммы в строке оплаты (владелец, 13 дек 2026: «нажимаю
+    карандашик редактирую сумму и меня программа спрашивает единоразовую это или
+    постоянно теперь я буду так платить»): новый план встаёт в этом месяце и во
+    всех следующих, где бюджет уже заведён, — у статьи с тем же названием в той
+    же группе. Месяцы, которых ещё нет, получат его переносом бюджета."""
     try:
         body = await request.json()
         month = _month_arg(body.get("month"))
@@ -2572,7 +2595,40 @@ async def handle_budget_set(request):
                 log.info(f"[fin] рент «{was}» → «{name}»: машин {n}")
         except Exception as e:                    # noqa: BLE001
             log.warning(f"[fin] машины рента не переименованы: {e}")
-    return _json({"ok": True, "id": lid, "book": await build(month)})
+    onward = []
+    if old and body.get("onward"):
+        onward = await _plan_onward(month, name, group, plan, cur or "AED", who)
+    return _json({"ok": True, "id": lid, "onward": onward, "book": await build(month)})
+
+
+async def _plan_onward(month: str, name: str, group: str, plan: float, cur: str, who: str) -> list:
+    """План статьи — в месяцы после month, в которых бюджет уже заведён: у статьи
+    с тем же названием в той же группе. Меняются только сумма и валюта; период,
+    дата платежа и заметка там свои. В каких месяцах поменяли. Не бросает:
+    этот месяц уже записан, ответ ручки от следующих не зависит."""
+    out = []
+    try:
+        months = [m for m in await db.fin_budget_months() if isinstance(m, str) and m > month]
+    except Exception as e:                        # noqa: BLE001
+        log.warning(f"[fin] месяцы бюджета не прочитаны: {e}")
+        return out
+    for m in months:
+        hit = False
+        try:
+            for x in await db.fin_budget_get(m):
+                if (x.get("kind") or "") == "salary" or (x.get("name") or "") != name or _line_group(x) != group:
+                    continue
+                if calc._n(x.get("plan")) == plan and ("USD" if x.get("cur") == "USD" else "AED") == cur:
+                    continue
+                await db.fin_budget_set({**{k: v for k, v in x.items() if k != "at"}, "plan": plan, "cur": cur, "by": who})
+                hit = True
+                log.info(f"[fin] бюджет {m}: {name} {plan} · {who or '—'} · постоянно с {month}")
+        except Exception as e:                    # noqa: BLE001
+            log.warning(f"[fin] бюджет {m}: план «постоянно» не записан: {e}")
+        if hit:
+            await _touch(m)
+            out.append(m)
+    return out
 
 
 @require_owner

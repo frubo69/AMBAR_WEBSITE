@@ -5952,16 +5952,24 @@ async def _order_ops_row(day: str, order: dict, now, plan) -> dict | None:
     return row
 
 
-def _order_rows(sup: dict, marks: dict, now, day: str, plan, buy_day: str = "") -> list:
+def _order_rows(sup: dict, marks: dict, now, day: str, plan, buy_day: str = "",
+                built: bool = False) -> list:
     """Строки «Заявка в магазин», «Принятие поставки» и «Свободная заявка»
     (владелец, 11 окт 2026).
 
     sup и marks — поставка и отметки той заявки, о которой говорят сутки
     (_chk_order); buy_day — день её закупки, от него считаются сроки строки
     «Заявка в магазин» и приёмки по ней. Заявка, собранная под утро, закупается
-    завтра: её «пора с 12:00, поздно в 15:00» — завтрашние, и до полудня
-    строка зелёная с крестиком, а не «опаздывает» по часам прошлой заявки.
-    Без buy_day — сутки чек-листа, как было.
+    завтра: её «пора с 12:00, поздно в 15:00» — завтрашние, а не «опаздывает»
+    по часам прошлой заявки. Без buy_day — сутки чек-листа, как было.
+
+    built — заявка, о которой строка, собрана (_chk_order: fr). Собранная и не
+    отправленная красная («пора») с минуты сборки, не дожидаясь полудня дня
+    закупки (владелец, 14 дек 2026, по снимку чек-листа в 07:45: «почему
+    заявка еще не отправлена а цвет зеленый у алерта»): она ждёт старшего, как
+    и не высланная свободная. Отправили — ждём магазин: до полудня зелёная с
+    крестиком, дальше по часам. «Поздно» — по-прежнему в 15:00 дня закупки.
+    Заявки нет вовсе — строка по часам, как была.
 
     Отправил ли файл магазину, знает только старший — отметка order_sent; ответ
     магазина виден по поставке; заявки «появились у всех», когда задача есть у
@@ -6039,7 +6047,12 @@ def _order_rows(sup: dict, marks: dict, now, day: str, plan, buy_day: str = "") 
         hint = "отправлена · ждём ответ магазина"
     else:
         hint = "не отправлена"
-    rows = [_chk_row("order_sent", "Заявка в магазин", hint, all_in, now, own, plan, go="order")]
+    row = _chk_row("order_sent", "Заявка в магазин", hint, all_in, now, own, plan, go="order")
+    # Собрана и не отправлена — ждёт старшего: «пора» с минуты сборки, а не с
+    # полудня дня закупки (владелец, 14 дек 2026).
+    if built and not sent and not answered and row["state"] == "soon":
+        row["state"] = "now"
+    rows = [row]
     if opens:
         rows += opens
     elif all_in:
@@ -6242,7 +6255,8 @@ async def handle_checklist(request):
         })
     rows = [
         shift_row,
-        *_order_rows(sup, order["marks"], now, day, plan, buy_day=order["buy"]),
+        *_order_rows(sup, order["marks"], now, day, plan, buy_day=order["buy"],
+                     built=bool(order.get("fr"))),
         _chk_row("expenses", "Расходы водителей",
                  (f"{exp} {_pl_wait(exp)} решения · {_chk_days_human(exp_days)}" if exp else "все разобраны"),
                  exp == 0, now, day, plan, go="expenses", n=exp),

@@ -42,6 +42,12 @@ GET /stand/case?name=dec11 — тот же случай, но наличные 1
 Барракуда 13 000 и ЧП за день 5 272, у 9 декабря — 8 500 вместо 8 425.
 GET /stand/case?name=example — обратно пример. То же при запуске:
 python3 tools/crypto_stand_server.py 8791 dec9 (или dec11).
+
+GET /stand/book?on=1 — остаток по отчёту держателя идёт в книгу крипты, как в
+бою с 18 окт 2026 (выключатель wallet_ledger.BOOK_KEY): «Кошелёк» показывает
+«Остаток по отчёту» = последняя строка отчёта + приход по сети после неё −
+записи криптой после неё, а не то, что лежит на адресе; on=0 — обратно.
+Смена набора (/stand/case) выключатель сбрасывает.
 """
 import asyncio, os, sys, time, logging
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -242,6 +248,17 @@ async def h_out(request):
     return web.json_response({"ok": True})
 
 
+async def h_book(request):
+    """GET /stand/book?on=1 — остаток по отчёту держателя идёт в книгу крипты (как в бою); on=0 — обратно."""
+    import wallet_ledger
+    on = (request.query.get("on") or "1") not in ("0", "false", "no")
+    await db.setting_set(wallet_ledger.BOOK_KEY, {"on": on})
+    wr._drop_cache()
+    st = await cb.state()
+    return web.json_response({"ok": True, "on": on, "src": st.get("src"), "wallet": st.get("wallet"), "chain": st.get("chain"),
+                              "report": st.get("report")})
+
+
 async def h_report(request):
     """Ответ последней загрузки отчёта — экрану «Отчёт кошелька» стенда."""
     return web.json_response(W.get("report") or {})
@@ -264,6 +281,7 @@ def main():
     app.router.add_get("/stand/order", h_order)
     app.router.add_get("/stand/out", h_out)
     app.router.add_get("/stand/report", h_report)
+    app.router.add_get("/stand/book", h_book)
     app.router.add_get("/stand/case", h_case)
     app.router.add_route("*", "/api/{tail:.*}", h_any)
     app.router.add_get("/", lambda r: web.FileResponse(os.path.join(ROOT, "owner", "index.html")))

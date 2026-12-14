@@ -209,7 +209,9 @@ const out = {};
          "fbSafeAll": (_fn, "function fbSafeAll(mb){"), "fbValues": (_fn, "function fbValues(){"), "fbPaint": (_fn, "function fbPaint(){"),
          "fbRpOutDay": (_line, "function fbRpOutDay(){"), "fbRpOutCard": (_fn, "function fbRpOutCard(b){"), "fbRpOutSum": (_fn, "function fbRpOutSum(b){"),
          "fbExpCash": (_line, "function fbExpCash(e){"), "fbSelHit": (_fn, "function fbSelHit(b, e, f){"), "fbSelFit": (_line, "function fbSelFit(b, e, sel){")}
-ЕСЛИ_ЕСТЬ = {"fbRpOutMonth": (_fn, "function fbRpOutMonth(b){")}
+ЕСЛИ_ЕСТЬ = {"fbRpOutMonth": (_fn, "function fbRpOutMonth(b){"),
+             # с 14 дек 2026 fbWal отдаёт остаток кошелька одной функцией с экраном «Кошелёк»
+             "walRest": (_fn, "function walRest(d){")}
 
 
 def узел(src, данные):

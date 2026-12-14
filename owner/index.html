@@ -26626,6 +26626,7 @@ function fbApply(b, seq){
   FB.applied = seq;
   FB.months[b.month] = b; FB.at[b.month] = Date.now();
   for(const m of Object.keys(FB.months)) if(m > b.month){ delete FB.months[m]; delete FB.at[m]; }
+  walStale(b);   // книга свежее ответа кошелька — «Крипта» в «Сейфе» и «Кошелёк» идут за ней
 }
 // Запись легла не в тот месяц, книга которого пришла в ответ (штраф задним
 // числом): книга её месяца и следующих в памяти устарела — выбрасываем, при
@@ -27088,7 +27089,8 @@ function fhRpTile(){
   </button>`;
 }
 // Широкая плитка «Сейф и кошелёк»: наличные сейфа (три стопки, без кошелька)
-// и рядом тихая зона кошелька — USDT и наши дирхамы по курсу клиента (fbWal);
+// и рядом тихая зона кошелька — остаток крипты тем же числом, что «Остаток по
+// отчёту» на «Кошельке» (fbWal → walRest): наши дирхамы и USDT по курсу клиента;
 // к наличным не прибавляется (владелец, 30 сен 2026: «жёлтыми цифрами пиши
 // только деньги в наличных»). Точка — есть дни, ждущие подтверждения: те же,
 // что в списке «Ждут подтверждения» на странице «Сейф». Вся плитка — одна
@@ -27096,11 +27098,11 @@ function fhRpTile(){
 function fhSafeTile(b){
   const wal = fbWal(b), skel = !b, all = b ? fbSafeAll(b) : null;
   const pend = b ? (b.days || []).filter(d => !d.future && !d.before && d.base > 0 && !d.ok).length : 0;
-  const lbl = `Сейф и кошелёк${b ? `. Всего наличными ${fbFmt(all)} AED` : ''}${pend ? `. Ждут подтверждения: ${pend} ${pluralize(pend, 'день', 'дня', 'дней')}` : ''}${wal ? `. Кошелёк ${walAed(wal.ours)} AED, ${fmtUsdt(wal.usdt)} USDT` : ''}`;
+  const lbl = `Сейф и кошелёк${b ? `. Всего наличными ${fbFmt(all)} AED` : ''}${pend ? `. Ждут подтверждения: ${pend} ${pluralize(pend, 'день', 'дня', 'дней')}` : ''}${wal ? `. Кошелёк ${walAed(wal.aed)} AED, ${fmtUsdt(wal.usdt)} USDT` : ''}`;
   return `<button type="button" class="fh-tile fh-tile-wide" data-tile="safe" onclick="accOpen('finsafe')" aria-label="${escS(lbl)}">
     <span class="fh-tile-head"><span class="fh-icon">${luc('vault')}</span><span class="fh-tile-title">Сейф и кошелёк</span><span class="fh-dot" aria-hidden="true"${pend ? '' : ' hidden'}></span></span>
     <span class="fh-tile-metric"><span class="fh-context">Всего в сейфе</span><span class="fh-number">${fhNum(all, {skel, neg: true, w: 110})}<small>AED</small></span></span>
-    <span class="fh-safe-wallet"><span class="fh-context">Кошелёк</span><span class="fh-wallet-value">${wal ? `<strong>${walAed(wal.ours)}</strong><small>AED</small>` : '<strong class="fh-none">—</strong>'}</span><span class="fh-wallet-equivalent">${wal ? `${fmtUsdt(wal.usdt)} USDT` : '—'}</span></span>
+    <span class="fh-safe-wallet"><span class="fh-context">Кошелёк</span><span class="fh-wallet-value">${wal ? `<strong>${walAed(wal.aed)}</strong><small>AED</small>` : '<strong class="fh-none">—</strong>'}</span><span class="fh-wallet-equivalent">${wal ? `${fmtUsdt(wal.usdt)} USDT` : '—'}</span></span>
   </button>`;
 }
 // Плитка «Зарплаты, премии и удержания»: только «К выплате» — остаток
@@ -27381,14 +27383,62 @@ function sfyGo(id){
 // Кошелёк ещё в пути (запрос с «Финансов» или в сводках панели): карточка «Сейфа»
 // держит aria-busy на «Крипте»; ответ или ошибка снимают (пакет AMBAR-SAFE-BALANCES).
 let ACC_WAL_BUSY = false;
+// Остаток крипты — одно число на трёх экранах: «Кошелёк» («Остаток по отчёту»), карточка
+// «Сейфа» («Крипта») и плитка «Сейф и кошелёк» на «Финансах». Владелец, 14 дек 2026, со
+// снимками «Сейфа» (1 999 AED · 571,21 USDT) и «Кошелька» (7 896 AED · 2 255,89 USDT):
+// «почему остатки по крипте не сходятся / в сейфе одна цифра в кошельке другая» — «Сейф» и
+// плитка показывали, что лежит на адресе в сети, а «Кошелёк» с 18 окт 2026 — остаток по
+// отчёту держателя; на вопрос, показывать ли в «Сейфе» тот же остаток, — «Да, как в кошельке».
+// Отчёт держателя есть — остаток по отчёту с приходом и расходами после него (book.wallet
+// сервера; книга крипты не прочиталась — остаток самого отчёта), USDT — он же по курсу
+// клиента: адрес в сети тут не мера, биржа держателя уводит с него деньги к себе. Отчёта ещё
+// не было — что лежит на адресах, текущем и прежних, по тому же курсу (3.5: разница до рынка
+// уходит посреднику — владелец, 1 окт 2026; курс отдаёт сервер). d — ответ /api/owner/wallet;
+// null — кошелёк не загружен. report — число по отчёту, а не по сети.
+function walRest(d){
+  if(!d) return null;
+  const rate = +d.rate || 3.5, L = d.ledger || {}, k = d.book || {};
+  if(L.balance != null){
+    const aed = +(k.src === 'report' && k.wallet != null ? k.wallet : L.balance) || 0;
+    return {aed, usdt: aed / rate, rate, report: true};
+  }
+  if(!d.balance) return null;
+  const usdt = (+d.balance.usdt || 0)
+    + (d.old || []).reduce((a, o) => a + (+((o.balance || {}).usdt) || 0), 0);
+  return {aed: Math.round(usdt * rate * 100) / 100, usdt, rate, report: false};
+}
+// Тот же остаток — карточке «Сейфа» и плитке: кошелёк у страницы один (ACC_WAL).
 function fbWal(mb){
-  const w = ACC_WAL; if(!w || !w.balance) return null;
-  const usdt = (+w.balance.usdt || 0)
-    + (w.old || []).reduce((a, o) => a + (+((o.balance || {}).usdt) || 0), 0);
-  // Наших денег — по курсу, по которому платил клиент (3.5): разница до рынка
-  // уходит посреднику (владелец, 1 окт 2026). Курс отдаёт сервер.
-  const rate = +w.rate || 3.5;
-  return {usdt, rate, aed: Math.round(usdt * rate), ours: Math.round(usdt * rate * 100) / 100};
+  return walRest(ACC_WAL);
+}
+// Ответ кошелька сервер держит полминуты и о записях книги не знает, а остаток по отчёту
+// от них зависит: расход криптой, вывод крипты в наличные и забранное из ЧП его уменьшают.
+// Тот же остаток несёт и книга месяца (crypto.wallet — тем же счётом сервера). Свежая книга
+// говорит другое число — ответ кошелька в памяти устарел: перечитываем его мимо кэша и
+// перерисовываем «Сейф», плитку и открытый «Кошелёк». На одно число книги — один запрос:
+// ответ, который расхождение не снял, по кругу его не гоняет; сеть не ответила — спросит
+// следующая книга (не сразу: без сети запрос шёл бы по кругу).
+let WAL_BOOK = null, WAL_SEEN = null, WAL_STALE_BUSY = false;
+function walStale(b){
+  const c = b && b.crypto;
+  if(c && c.wallet != null) WAL_BOOK = +c.wallet;       // остаток по самой свежей книге
+  const k = ACC_WAL && ACC_WAL.book;
+  if(WAL_BOOK === null || !k || k.src !== 'report' || k.wallet == null) return;
+  if(Math.abs(WAL_BOOK - k.wallet) < 0.005 || WAL_SEEN === WAL_BOOK || WAL_STALE_BUSY || !window.ownerApi) return;
+  const want = WAL_SEEN = WAL_BOOK; WAL_STALE_BUSY = true;
+  ownerApi.ownerFetch('/api/owner/wallet', {params: {fresh: 1}})
+    .then(w => { if(w) ACC_WAL = w; return !!w; }, () => false)
+    .then(ok => {
+      WAL_STALE_BUSY = false;
+      if(ok){
+        walBlockRender();
+        // главный экран «Кошелька» на месте (его метка — data-wal-main) — те же числа и ему, без
+        // прыжка наверх; разбор отчёта, журнал и «Переводы в сети» не трогаем: с ними ещё не закончили
+        if(ACC_VIEW === 'wallet' && document.querySelector('[data-wal-main]')){ WAL_KEEP = true; walBody(ACC_WAL); WAL_KEEP = false; }
+      }
+      walStale(null);                                   // пока шёл запрос, книга могла уйти дальше
+      if(!ok && WAL_SEEN === want) WAL_SEEN = null;     // сеть не ответила — следующая книга спросит ещё раз
+    });
 }
 // Дирхамы «наших»: мелочь — с копейками, от сотни — целыми.
 function walAed(v){ v = +v || 0; return Math.abs(v) < 100 ? fmtUsdt(v) : fbFmt(v); }
@@ -29216,10 +29266,11 @@ function sfyField(id, field, val, month, ph, note){
 // «Крипта» в шапке карточки — из кошелька (ACC_WAL), независимо от книги месяца:
 // книга грузится — кошелёк на месте, кошелёк ещё в пути — прочерки и aria-busy,
 // ответ или ошибка (ACC_WAL_BUSY снят) — занятость снята, прочерк остаётся.
+// Число — то же, что «Остаток по отчёту» на «Кошельке», теми же знаками (walRest, walAed).
 function sfyWallet(){
   const wal = fbWal(null), el = id => document.getElementById(id);
   const put = (id, t) => { const x = el(id); if(!x) return; x.textContent = t; x.dataset.valueState = wal ? 'value' : 'unknown'; };
-  put('sfWalletAED', wal ? fbFmt(wal.aed) : '—'); put('sfWalletUSDT', wal ? fmtUsdt(wal.usdt) : '—');
+  put('sfWalletAED', wal ? walAed(wal.aed) : '—'); put('sfWalletUSDT', wal ? fmtUsdt(wal.usdt) : '—');
   const w = el('sfWallet'); if(w) w.setAttribute('aria-busy', (!wal && ACC_WAL_BUSY) ? 'true' : 'false');
 }
 // Все числа и состояния страницы по книге месяца — на месте, без пересборки.
@@ -43968,8 +44019,8 @@ function walBody(d){
   _setText('accSub', 'отчёт · ' + (_walWhen(L.balance_ts) || ''));
   // Единственный остаток (держатель кошелька, 18 окт 2026): по отчёту, с
   // приходом после него и минус записанные после него расходы и выдача.
-  const k = (d && d.book) || {}, курс = +(d && d.rate) || 3.5;
-  const остаток = k.src === 'report' && k.wallet != null ? k.wallet : L.balance;
+  // Считает walRest — его же число стоит в «Сейфе» и на плитке «Финансов».
+  const rest = walRest(d), остаток = rest.aed, курс = rest.rate;
   const sh = (d && d.shifts) || {}, дни = sh.days || [], mon = MONTHS_NOM[+String(sh.month || L.month).slice(5) - 1] || '';
   // Разница по смене: сошлось — галочка; не сошлось — со знаком, минус красным.
   const diffTd = (v, галочка) => Math.abs(v) < 1 && галочка ? `<td class="ap-good">${luc('check')}</td>`
@@ -43980,10 +44031,10 @@ function walBody(d){
         <tbody>${дни.map(x => `<tr><td>${escS(fbDayT(x.day))}${x.out ? `<small>расход ${walAed(x.out)}</small>` : ''}</td><td>${walAed(x.orders)}</td><td>${walAed(x.in)}</td>${diffTd(x.diff, true)}</tr>`).join('')}</tbody>
         <tfoot><tr><th>Итого</th><td>${walAed(sh.totals.orders)}</td><td>${walAed(sh.totals.in)}</td>${diffTd(sh.totals.diff, false)}</tr></tfoot>
       </table></div></section>` : '';
-  apMount(`<section class="ap-card ap-pad">
+  apMount(`<section class="ap-card ap-pad" data-wal-main>
       <p class="ap-sub">Остаток по отчёту</p>
       <p class="ap-hero">${walAed(остаток)} <small class="ap-unit">AED</small></p>
-      <div class="ap-row"><div class="ap-row-main"><span class="ap-name">Остаток</span><p class="ap-sub">по ${String(курс).replace('.', ',')} за USDT</p></div>${wapU(остаток / курс)}</div>
+      <div class="ap-row"><div class="ap-row-main"><span class="ap-name">Остаток</span><p class="ap-sub">по ${String(курс).replace('.', ',')} за USDT</p></div>${wapU(rest.usdt)}</div>
       <button type="button" class="ap-button ap-primary" onclick="walExpense()">${luc('minus')}Расход</button>
     </section>
     ${смены}

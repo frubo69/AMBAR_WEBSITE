@@ -39639,6 +39639,17 @@ function _noscanWord(t){
   return t.need_units != null ? `сканируют · ${fmtQty(got)} из ${fmtQty(t.need_units)}` : 'сканируют';
 }
 
+// Куда везём — районы блока «Приём товара» (владелец, 14 дек 2026, по снимку
+// хаба, где при двух снятых районах стояли все пять: «не помещай туда все
+// районы, помещай только те на которые везем / … на два района не везут, так
+// значит и оставляй три / если добавят обратно тогда уже возвращай»).
+// Магазин ответил — районы поставки, как было (владелец, 24 окт 2026). Пока не
+// ответил — районы заявки без снятых («Не везём»): вернули район в заявку —
+// он снова в списке.
+function auRecvDistricts(d, sup){
+  const all = (d && d.districts) || [], tasks = (sup && sup.tasks) || {};
+  return Object.keys(tasks).length ? all.filter(x => tasks[x.id]) : all.filter(x => !x.off);
+}
 function auOrderCard(){
   const d = ORD.d || {}, st = supStage(), sup = st.sup;
   const live = !!(sup && sup.status === 'open');
@@ -39668,9 +39679,9 @@ function auOrderCard(){
   const fill = done ? 100 : live ? 50 : 0;
   const steps = [['request', 'ЗАЯВКА'], ['store', 'МАГАЗИН ДАЛ'], ['received', 'ПРИНЯЛИ']].map(([k, t], i) =>
     `<div class="au-step ${cls(i)}" data-step="${k}"><span class="au-node" aria-hidden="true"></span><span class="au-label">${t}</span><strong>${vals[i]}</strong><span class="au-subvalue">${subs[i] || ''}</span></div>`).join('');
-  // Приёмка: только районы поставки; все — пока магазин не ответил.
+  // Приёмка: только районы, куда везём (auRecvDistricts).
   const tasks = (sup && sup.tasks) || {};
-  const dist = Object.keys(tasks).length ? (d.districts || []).filter(x => tasks[x.id]) : (d.districts || []);
+  const dist = auRecvDistricts(d, sup);
   const rows = dist.map(x => {
     const t = sup && tasks[x.id];
     const rc = !t ? '' : t.cancelled_at ? 'is-pending' : t.done_at ? 'is-complete' : t.noscan_at ? 'is-confirm' : t.driver ? 'is-active' : '';

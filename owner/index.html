@@ -53333,7 +53333,8 @@ function nmRow(r){
 function nmMeta(r){
   const bits = [];
   if(r.per_day) bits.push(`≈${(+r.per_day).toFixed(1).replace('.0','')}/дн`);
-  bits.push(r.suggested ? `расчёт <b>${fmt(r.suggested)}</b>` : 'расчёта нет');
+  // Количество, не деньги: расчёт у пива — до полкоробки (fmt стёр бы запятую).
+  bits.push(r.suggested ? `расчёт <b>${fmtQty(r.suggested)}</b>` : 'расчёта нет');
   bits.push(`сейчас <b>${fmtQty(r.have)}</b>`);
   return bits.join(' · ') + (r.manual
     ? `<br><span class="nm-back" onclick="nmReset('${escS(r.id)}')">вернуть расчёт</span>` : '');

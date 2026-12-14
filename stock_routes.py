@@ -38,6 +38,7 @@ from aiohttp import web
 import db
 import photos
 import backdate
+import stock_forecast
 from owner_auth import require_owner, CORS_HEADERS
 from config_offices import OFFICE_IDS, OFFICE_NAMES, OFFICE_CODES
 from config_stock_order import order_key      # порядок обхода полок, как в таблице
@@ -46,7 +47,6 @@ log = logging.getLogger("stock")
 
 DUBAI_TZ = timezone(timedelta(hours=4))
 from bizday import SHIFT_START_HOUR, next_day   # граница суток одна на всю систему (bizday)
-NORM_COVER_DAYS = 3         # на сколько дней запаса рассчитана норма по умолчанию
 STALE_DAYS = 7              # через сколько дней позицию пора проверить заново
 HISTORY_DEPTH = 45          # сколько пересчётов смотреть назад в поисках проверки
 
@@ -341,45 +341,33 @@ def _price(p: dict) -> int:
 
 
 # ══ норма ═══════════════════════════════════════════════════════════════════
-# Раньше норма была плоским средним за две недели: сложили продажи, поделили на
-# четырнадцать, умножили на три дня запаса. Такое среднее врёт дважды.
+# Норма клетки «район × позиция» — ручная (stock_norms; ноль — тоже норма), а
+# где её не задавали — расчёт программы. Расчёт — прогноз stock_forecast
+# (владелец, 14 дек 2026: «заявки слишком уж большие бот предлагает… мы просто
+# каждый день их уменьшаем в два-три раза» и «хочу… системы умной заявки,
+# которая понимала бы, сколько конкретно в этот день товара нужно на какой
+# район, понимала, что скоро Новый год, в какие дни лучше больше купить, какие
+# чуть меньше»): скорость продаж за восемь недель × день недели × календарь
+# праздников — на тот срок, через который району на деле возят, — и запас по
+# разбросу. Само правило и его проверка на прошлых неделях — в
+# stock_forecast.py; здесь только сбор того, что ему нужно, из базы (_forecast).
 #
-# Первое: пятница и вторник в этом деле — разные дни, а среднее размазывает их
-# в одно число. Заказывая по нему, к выходным не хватает, а к среде лишнее
-# стоит на полке.
+# До 14 дек 2026 здесь стоял другой расчёт: взвешенное среднее с полураспадом в
+# неделю, запас на три дня всем районам и подушка по классам «ходовое / среднее
+# / редкое». В заявке магазину он не работал ни в одной клетке (все нормы с
+# 18 сен стояли ручные), а на проверке давал полку на 91 тыс. AED и 11–14 %
+# выручки, которой не оказалось бы на полке: три дня запаса при завозе раз в
+# неделю.
 #
-# Второе: две позиции с одинаковым средним, но разным разбросом требуют разного
-# запаса. Та, что уходит ровно по две в день, и та, что то ноль, то восемь, —
-# это разный риск остаться без товара, и одинаковая норма для них неправильна.
-#
-# Третье — и главное. Длинное окно врёт, когда дело растёт. В истории есть
-# недели, когда продаж почти не было: бизнес разгонялся. Среднее по всему окну
-# делит сегодняшний спрос пополам, и заказ выходит вдвое меньше нужного —
-# ошибка куда дороже лишней бутылки на полке.
-#
-# Поэтому здесь четыре вещи:
-#   • окно начинается там, где дело реально шло: мёртвая полоса в начале
-#     отбрасывается, а не усредняется;
-#   • свежие дни весят больше старых — вес падает вдвое каждую неделю;
-#   • ожидаемый спрос считается по дням недели, на которые придётся запас;
-#   • сверху страховой запас по разбросу, и только ходовым позициям.
+# Продажи по дням ниже (_demand) остались от него: ими считаются критические
+# остатки (stock_alerts) — «сколько уходит за обычный день». Окно начинается
+# там, где дело реально шло (мёртвая полоса в начале отбрасывается, а не
+# усредняется), свежие дни весят больше старых — вес падает вдвое каждую неделю.
 NORM_HIST_DAYS = 56          # дальше восьми недель не смотрим
 NORM_HALF_LIFE = 7           # за столько дней вес дня падает вдвое
 NORM_DEAD_SHARE = 0.25       # день ниже этой доли от обычного — дело не шло
 NORM_DEAD_RUN = 3            # столько мёртвых дней подряд считаем остановкой
 NORM_MIN_ACTIVE = 14         # короче двух недель окно не режем
-NORM_DOW_MIN = 3             # меньше трёх наблюдений — дню недели не верим
-NORM_DOW_CLAMP = (0.55, 2.2) # правдоподобные границы: остальное — выброс
-# Насколько глубоко страхуемся от разброса. Ходовое — почти наверняка, среднее —
-# обычно, редкое — не страхуем вовсе.
-NORM_Z = {"top": 1.28, "mid": 0.84, "tail": 0.0}
-# Страхуем не весь запас, а срок подвоза: заявка уходит утром и приезжает в тот
-# же день. Риск остаться без товара живёт эти сутки, а не все три дня — на три
-# дня считается сам запас, и страховать их ещё раз значит платить дважды.
-NORM_LEAD_DAYS = 1
-NORM_SAFETY_CAP = 0.5        # подушка не больше половины спроса за период
-NORM_TOP_SHARE = 0.7         # позиции, дающие 70% штук, считаем ходовыми
-NORM_MID_SHARE = 0.95
 
 _DEMAND = {"key": None, "at": 0.0, "data": None}
 
@@ -387,9 +375,10 @@ _DEMAND = {"key": None, "at": 0.0, "data": None}
 async def _demand(day: str, days: int = NORM_HIST_DAYS) -> dict:
     """Продажи по дням: {район: {позиция: [шт в день 0..N-1]}} + дни недели.
 
-    Читаем заказы один раз на все районы и держим пять минут: заявка спрашивает
-    норму по каждому из пяти районов, и пять одинаковых выборок за восемь
-    недель — это ровно тот способ, которым база и укладывается."""
+    Читаем заказы один раз на все районы и держим пять минут: критические
+    остатки спрашивают их на каждое открытие заявки и склада, и одинаковые
+    выборки за восемь недель — это ровно тот способ, которым база и
+    укладывается."""
     import time as _t
     key = f"{day}:{days}"
     if _DEMAND["key"] == key and _t.time() - _DEMAND["at"] < 300:
@@ -471,96 +460,190 @@ def _active_from(per: dict, days: int) -> int:
     return max(0, min(cut, days - NORM_MIN_ACTIVE))
 
 
-def _class_of(rows: dict) -> dict:
-    """Ходовое, среднее или редкое — по доле в штуках района.
+# ── расчёт нормы ─────────────────────────────────────────────────────────────
+_FORECAST = {"key": None, "at": 0.0, "data": None}
+# История расчёта кончается вчерашней сменой и за день не меняется; меняется
+# только ритм завозов — когда сегодняшнюю поставку приняли. Четверти часа
+# хватает, а читать двадцать недель заказов на каждое открытие заявки незачем.
+FORECAST_TTL = 15 * 60
+# Полки районов на конец смены: день → {район: {позиция: остаток}}. Основа
+# собранной заявки пишется один раз и не меняется — каждый день читаем однажды.
+_SHELVES: dict = {}
+SHELVES_KEEP = 200           # дней в памяти; дальше самые старые забываем
 
-    Классы нужны затем, что страховой запас стоит денег: по ходовым он окупается
-    сорванным заказом, по редким — просто лежит."""
-    tot = {pid: sum(v) for pid, v in rows.items()}
-    order = sorted(tot.items(), key=lambda x: -x[1])
-    total = sum(tot.values()) or 1
-    out, acc = {}, 0.0
-    for pid, v in order:
-        # Класс определяет доля, накопленная ДО этой позиции: та, что пересекает
-        # границу, ещё принадлежит верхней группе. Иначе две одинаковые по
-        # продажам позиции, случайно оказавшиеся по разные стороны черты,
-        # получили бы разный запас — а разницы между ними нет никакой.
-        out[pid] = "top" if acc < NORM_TOP_SHARE else (
-                   "mid" if acc < NORM_MID_SHARE else "tail")
-        acc += v / total
-    return out
+
+def forecast_drop():
+    """Забыть расчёт норм и прочитанные полки — проверкам, между сценариями."""
+    _FORECAST.update(key=None, at=0.0, data=None)
+    _SHELVES.clear()
+
+
+def _shelf_of(doc: dict) -> dict:
+    """Полки районов из основы собранной заявки: {район: {позиция: остаток}}.
+
+    Район, у которого в снимке нет ни одной позиции с остатком, не отдаётся:
+    склад там не считали или снимок неполный (так выглядит первый, 23 окт
+    2026: одни числа заявки, остатков нет). Про его полку в этот день мы не
+    знаем — а «пусто везде» расчёт принял бы за «товара не было» и выбросил бы
+    день из спроса у всех позиций разом."""
+    out = {}
+    for pid, cells in (doc.get("base") or {}).items():
+        if not isinstance(cells, dict):
+            continue
+        for o, c in cells.items():
+            if o not in OFFICE_IDS or not isinstance(c, dict):
+                continue
+            try:
+                out.setdefault(o, {})[pid] = float(c.get("have") or 0)
+            except (TypeError, ValueError):
+                out.setdefault(o, {})[pid] = 0.0
+    dist = doc.get("dist") or {}
+    return {o: v for o, v in out.items()
+            if any(q > 0 for q in v.values())
+            and (dist.get(o) or {}).get("counted", True)}
+
+
+async def _forecast_calc(day: str) -> dict:
+    """Собрать из базы всё, что нужно прогнозу, и посчитать нормы смены day."""
+    import bizday
+    import stock_value
+    import tobacco
+    cat = _catalog()
+    f = lambda d: d.strftime("%Y-%m-%d")
+    today = datetime.strptime(day, "%Y-%m-%d")
+    last = today - timedelta(days=1)           # сама смена day ещё идёт
+    first_s, last_s = f(last - timedelta(days=stock_forecast.LONG_DAYS - 1)), f(last)
+
+    # Продажи: день заказа — тот, которым он записан в смену (bizday), район —
+    # тот, с чьей полки уехал товар (_stock_office), а не район адреса: спрос
+    # района — это то, что ушло с его полки.
+    start, end = bizday.window_utc(first_s, last_s)
+    orders = await db.get_orders_in_range(
+        start, end, limit=None,
+        fields=["timestamp", "confirmed_at", "day", "office_id", "stock_office",
+                "status", "items"])
+    sales: dict = {}
+    for o in orders:
+        if o.get("status") != "delivered":
+            continue
+        d = bizday.order_day(o)
+        if not d or not (first_s <= d <= last_s):
+            continue
+        oid = _stock_office(o)
+        if oid not in OFFICE_IDS:
+            continue
+        for it in (o.get("items") or []):
+            pid, q = sale_item(it, cat)
+            if not q or pid not in cat:
+                continue
+            ser = sales.setdefault(oid, {}).setdefault(pid, {})
+            ser[d] = ser.get(d, 0.0) + q
+
+    costs = await stock_value.cost_map()
+    info = {pid: {"unit": _unit(p), "cat": p.get("cat") or "",
+                  # Закупочной цены нет — берём цену продажи: она заведомо
+                  # выше, и дорогую позицию без цены расчёт пробной не поставит.
+                  "cost": float(costs.get(pid) or 0) or float(_price(p)),
+                  # Табак берём не в магазине: пробную пачку в район, который
+                  # его не покупал, программа сама не ставит.
+                  "trial": (p.get("cat") or "") not in tobacco.NON_ALCOHOL}
+            for pid, p in cat.items()}
+
+    # Полки на конец смен окна и двух дней перед ним: «товара не было» — это
+    # пусто и с вечера, и к утру.
+    hist = [f(last - timedelta(days=i)) for i in range(stock_forecast.HIST_DAYS + 2)]
+    need = [d for d in hist if d not in _SHELVES]
+    if need:
+        for d, doc in (await db.zayavka_shelves(need)).items():
+            _SHELVES[d] = _shelf_of(doc)
+        for d in sorted(_SHELVES)[:-SHELVES_KEEP]:
+            del _SHELVES[d]
+    shelf = {d: _SHELVES[d] for d in hist if _SHELVES.get(d)}
+
+    # Завозы района и ответы магазина — по основным поставкам за те же восемь
+    # недель. Завоз — день закупки поставки, в которой район принял товар;
+    # «просили / дал» — по принятым поставкам целиком.
+    trips: dict = {}
+    asked: dict = {}
+    given: dict = {}
+    lo = f(today - timedelta(days=stock_forecast.HIST_DAYS))
+    for s in await db.supplies_main_span(lo, day):
+        done = (s.get("status") or "") == "done"
+        for o, t in (s.get("tasks") or {}).items():
+            if (o in OFFICE_IDS and isinstance(t, dict) and not t.get("cancelled_at")
+                    and (done or t.get("done_at"))):
+                trips.setdefault(o, set()).add(str(s.get("day") or ""))
+        if not done:
+            continue
+        for it in (s.get("items") or []):
+            pid = (it or {}).get("id")
+            try:
+                a, q = float(it.get("asked") or 0), float(it.get("qty") or 0)
+            except (TypeError, ValueError, AttributeError):
+                continue
+            if pid and a > 0:
+                asked[pid] = asked.get(pid, 0) + 1
+                if q > 0:
+                    given[pid] = given.get(pid, 0) + 1
+        for it in (s.get("dropped") or []):
+            pid = (it or {}).get("id") if isinstance(it, dict) else None
+            if pid:
+                asked[pid] = asked.get(pid, 0) + 1
+    fill = {pid: (n, given.get(pid, 0)) for pid, n in asked.items()}
+
+    return stock_forecast.plan(day, sales, info, shelf=shelf,
+                               trips={o: sorted(v) for o, v in trips.items()},
+                               fill=fill, districts=list(OFFICE_IDS))
+
+
+async def _forecast(day: str) -> dict:
+    """Расчёт норм на смену day по всем районам: {район: {"cover": дней,
+    "trend": …, "cells": {позиция: {"norm", "why", "per_day", "expect",
+    "safety", …}}}} — как отдаёт stock_forecast.plan.
+
+    Не посчиталось (база не ответила) — отдаём прежний расчёт этого же дня,
+    если он есть, и пробуем снова через минуту. Нет и его — ошибка уходит
+    наверх: заявка с нормой «ноль» из-за сбоя хуже заявки, которая не
+    открылась."""
+    import time as _t
+    now = _t.monotonic()
+    if _FORECAST["key"] == day and now - _FORECAST["at"] < FORECAST_TTL:
+        return _FORECAST["data"]
+    try:
+        data = await _forecast_calc(day)
+    except Exception as e:                           # noqa: BLE001
+        if _FORECAST["key"] == day and _FORECAST["data"] is not None:
+            log.warning(f"[stock] расчёт норм не обновился, держим прежний: {e}")
+            _FORECAST["at"] = now - FORECAST_TTL + 60
+            return _FORECAST["data"]
+        raise
+    _FORECAST.update(key=day, at=now, data=data)
+    return data
+
+
+async def _norm_cover(day: str) -> dict:
+    """{район: на сколько дней расчёт держит ему запас} — ритм его завозов."""
+    fc = await _forecast(day)
+    return {o: int((fc.get(o) or {}).get("cover") or stock_forecast.COVER_DEFAULT)
+            for o in OFFICE_IDS}
 
 
 async def _suggested_norms(district: str, day: str, detail: bool = False) -> dict:
-    """{позиция: норма} по продажам района.
+    """{позиция: норма} района по расчёту программы; позиции, которым расчёт
+    ставит ноль, не отдаются. Число — в учётных единицах, у пива до полкоробки.
 
-    С detail=True отдаёт вместо числа разбор: сколько ждём продать за дни
-    покрытия, сколько к этому добавили подушкой и к какому классу отнесли
-    позицию. Это нужно экрану норм: править число, не видя, из чего оно
-    сложилось, — то же самое, что придумывать его на глаз."""
-    d = await _demand(day)
-    src = (d["per"].get(district) or {})
-    if not src:
-        return {}
-    # Окно — только та часть истории, когда дело шло.
-    lo = d["from"]
-    rows = {pid: ser[lo:] for pid, ser in src.items()}
-    wd, n = d["wd"][lo:], d["days"] - lo
-    # Свежий день весит больше старого: вес падает вдвое каждую неделю. Так
-    # расчёт успевает за ростом, но не дёргается от одного удачного вечера.
-    wt = [0.5 ** ((n - 1 - i) / NORM_HALF_LIFE) for i in range(n)]
-    wsum = sum(wt) or 1.0
-    cls = _class_of(rows)
-
-    # На какие дни недели придётся запас: считаем спрос именно этих дней, а не
-    # усреднённого дня вообще.
-    base_day = datetime.strptime(day, "%Y-%m-%d")
-    cover_wd = [(base_day + timedelta(days=i + 1)).weekday()
-                for i in range(NORM_COVER_DAYS)]
-
-    norms = {}
-    for pid, series in rows.items():
-        total = sum(series)
-        if total <= 0:
-            continue
-        base = sum(wt[i] * series[i] for i in range(n)) / wsum
-        if base <= 0:
-            continue
-        # Форма недели — отношение, а не количество: её считаем ровным средним,
-        # и поэтому она не зависит от того, сколько продавали в целом.
-        flat = total / n
-        # Коэффициент дня недели: во сколько раз этот день отличается от обычного.
-        k = {}
-        for w in range(7):
-            vals = [series[i] for i in range(n) if wd[i] == w]
-            if len(vals) >= NORM_DOW_MIN and flat > 0:
-                f = (sum(vals) / len(vals)) / flat
-                k[w] = min(NORM_DOW_CLAMP[1], max(NORM_DOW_CLAMP[0], f))
-            else:
-                k[w] = 1.0
-        expect = sum(base * k[w] for w in cover_wd)
-
-        # Разброс считаем по остаткам от предсказания, а не вокруг среднего.
-        # Иначе пятничный всплеск, который мы только что учли коэффициентом,
-        # был бы застрахован второй раз — и позиция с ярким, но предсказуемым
-        # ритмом получила бы запас больше, чем непредсказуемая.
-        res = [series[i] - flat * k[wd[i]] for i in range(n)]
-        sigma = (sum(x * x for x in res) / max(1, n - 1)) ** 0.5
-        z = NORM_Z[cls.get(pid, "tail")]
-        safety = z * sigma * (NORM_LEAD_DAYS ** 0.5)
-        # И сверху потолок. Формула считает разброс так, будто продажи ложатся
-        # ровным колоколом, а у редких позиций они идут комками: тридцать дней
-        # ноль, потом кто-то забрал пять шампанских разом. По такому разбросу
-        # подушка выходит больше самого спроса — это уже не защита от нехватки,
-        # а деньги, стоящие на полке, и обещание «норма на три дня» перестаёт
-        # быть правдой.
-        safety = min(safety, expect * NORM_SAFETY_CAP)
-
-        norm = max(1, -(-int((expect + safety) * 100) // 100))          # ceil
-        norms[pid] = ({"norm": norm, "expect": round(expect, 2),
-                       "safety": round(safety, 2), "base": round(base, 2),
-                       "cls": cls.get(pid, "tail")} if detail else norm)
-    return norms
+    С detail=True отдаёт вместо числа разбор: сколько уходит в день (base),
+    сколько ждём продать до следующего завоза (expect), сколько добавили
+    запасом (safety) и чем взято число (cls — why из stock_forecast). Это нужно
+    экрану норм: править число, не видя, из чего оно сложилось, — то же самое,
+    что придумывать его на глаз."""
+    cells = ((await _forecast(day)).get(district) or {}).get("cells") or {}
+    if not detail:
+        return {pid: c["norm"] for pid, c in cells.items() if c.get("norm")}
+    return {pid: {"norm": c["norm"], "expect": c.get("expect") or 0,
+                  "safety": c.get("safety") or 0, "base": c.get("per_day") or 0,
+                  "cls": c.get("why") or ""}
+            for pid, c in cells.items() if c.get("norm")}
 
 
 # ── лист пересчёта ───────────────────────────────────────────────────────────
@@ -1787,6 +1870,14 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
     frozen_aed = 0          # деньги, стоящие на полке сверх реального спроса
 
     per_district = {} if frozen_base else await _district_base(day)
+    # На сколько дней расчёт держит запас каждому району — ритм его завозов. У
+    # собранной заявки не считаем: её числа — снимок, и поднимать расчёт того
+    # дня ради подписи, которой у собранной заявки нет, незачем.
+    try:
+        cover_by = {} if frozen_base else await _norm_cover(day)
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[stock] срок запаса по районам не прочитан: {e}")
+        cover_by = {}
     # Отметка «заявку правил оператор» — у правок этого же документа.
     try:
         _op_mark = await db.zayavka_op(day)
@@ -1841,7 +1932,7 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
             if b is not None:
                 # Замороженный день: берём ровно то, что посчитали при сборке.
                 have = _num(b.get("have"))
-                sug = int(b.get("suggested") or 0)
+                sug = _num(b.get("suggested") or 0)
                 norm = _num(b.get("norm"))
                 везут = _num(b.get("moving"))
                 уйдёт = _num(b.get("leaving"))
@@ -1858,7 +1949,9 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
                 # Остаток точный: полкоробки пива — это 12 банок, и заявка обязана
                 # их просить, а не ждать, пока уйдёт целая коробка.
                 have = _num((d.get("have_exact") or {}).get(pid, d["have"].get(pid)) or 0)
-                sug = int(d["sug"].get(pid) or 0)
+                # Расчёт программы — точный, как и ручная норма: у пива до
+                # полкоробки (целым он был у прежнего расчёта, до 14 дек 2026).
+                sug = _num(d["sug"].get(pid) or 0)
                 saved = saved_norms.get(f"{oid}:{pid}")
                 norm = _num(saved if saved is not None else sug)
                 # Полкоробки недостачи — это коробка в заявке: меньше коробки
@@ -2052,8 +2145,11 @@ async def order_rows(day: str = "", live: bool = False) -> dict:
         "nocode_qty": _num(nocode_qty),
         "leaving_qty": _num(leaving_qty), "leaving_need": leaving_need,
         "edited_count": sum(1 for r in rows if r["edited"]),
-        "frozen_aed": frozen_aed,
-        "cover_days": NORM_COVER_DAYS, "window_days": NORM_HIST_DAYS,
+        "frozen_aed": int(round(frozen_aed)),
+        # Срок запаса у каждого района свой (cover_by); одним числом — самый
+        # длинный. У собранной заявки его нет.
+        "cover_days": max(cover_by.values()) if cover_by else None,
+        "cover_by": cover_by, "window_days": stock_forecast.HIST_DAYS,
         # Откуда нормы: снимок склада на начало смены такого-то дня — или
         # расчёт по продажам, если снимка нет. Экран пишет это словами.
         "norm_rule": norm_rule,
@@ -2232,7 +2328,7 @@ async def norms_board(day: str = "") -> dict:
         for o in ids:
             b = base.get(o) or {}
             fix = saved.get(f"{o}:{pid}")
-            sug = int((b.get("sug") or {}).get(pid) or 0)           # как в заявке и в STAR
+            sug = _num((b.get("sug") or {}).get(pid) or 0)          # как в заявке и в STAR
             norm[o] = _num(fix if fix is not None else sug)
             per[o] += norm[o]
             полка = b.get("have_exact") or b.get("have") or {}
@@ -2267,12 +2363,13 @@ async def handle_norms(request):
     except Exception:                                # noqa: BLE001
         norm_rule = {}
     det = await _suggested_norms(d, day, detail=True)
+    cover = (await _norm_cover(day)).get(d) or stock_forecast.COVER_DEFAULT
     have = (base.get(d) or {}).get("have_exact") or (base.get(d) or {}).get("have") or {}
 
     rows, frozen, manual = [], 0, 0
     for pid, p in cat.items():
         info = det.get(pid) or {}
-        sug = int(info.get("norm") or 0)
+        sug = _num(info.get("norm") or 0)
         fix = saved.get(f"{d}:{pid}")
         norm = _num(fix if fix is not None else sug)
         if fix is not None and norm != sug:
@@ -2302,7 +2399,9 @@ async def handle_norms(request):
         "day": day, "district": d,
         "districts": [{"id": o, "code": OFFICE_CODES.get(o, ""),
                        "name": OFFICE_NAMES.get(o, o)} for o in OFFICE_IDS],
-        "cover_days": NORM_COVER_DAYS, "window_days": NORM_HIST_DAYS,
+        # Запас этому району — на столько дней: между его завозами обычно
+        # проходит не больше (stock_forecast.cover_of).
+        "cover_days": cover, "window_days": stock_forecast.HIST_DAYS,
         "norm_rule": norm_rule,
         "manual": manual, "frozen_aed": round(frozen, 2),
         "norm_qty": _num(sum(r["norm"] for r in rows)),

@@ -2733,6 +2733,41 @@ async def zayavka_freeze_get(day: str) -> dict:
             "dist": doc.get("dist") or {}, "frozen_at": doc.get("frozen_at")}
 
 
+async def zayavka_shelves(days: list) -> dict:
+    """{день: {"base", "dist"}} собранных заявок этих дней — у кого есть основа.
+
+    Расчёту норм (stock_routes._forecast) нужен остаток района на конец каждой
+    смены за восемь недель: день, когда товара на полке не было, в спрос не
+    идёт. Основа дня пишется один раз (zayavka_freeze_set) и больше не
+    меняется, поэтому спрашивать стоит только те дни, которых ещё нет на руках.
+    """
+    db = _db_or_none()
+    if db is None or not days: return {}
+    cur = db.zayavki.find({"_id": {"$in": list(days)}, "base": {"$exists": True}},
+                          {"base": 1, "dist": 1})
+    return {d["_id"]: {"base": d.get("base") or {}, "dist": d.get("dist") or {}}
+            for d in await cur.to_list(length=len(days))}
+
+
+async def supplies_main_span(day_from: str, day_to: str) -> list:
+    """Основные поставки магазина с днём закупки в отрезке (включительно),
+    кроме отменённых — коротко: день, статус, задачи районов и что из
+    запрошенного магазин дал: [{day, status, tasks, items: [{id, asked, qty}],
+    dropped: [{id}]}].
+
+    По ним расчёт норм видит, как часто району возят и какие позиции магазин
+    привозит через раз. Закупки на других базах (kind = extra) сюда не идут:
+    это разовая покупка, а не ритм."""
+    db = _db_or_none()
+    if db is None or not day_from or not day_to: return []
+    cur = db.supplies.find(
+        {"day": {"$gte": day_from, "$lte": day_to}, "kind": {"$in": [None, "main"]},
+         "status": {"$ne": "cancelled"}},
+        {"day": 1, "status": 1, "tasks": 1, "items.id": 1, "items.asked": 1,
+         "items.qty": 1, "dropped.id": 1})
+    return await cur.to_list(length=2000)
+
+
 async def supply_of_day(day: str) -> dict:
     """Основная поставка, собранная по заявке этого дня (kind != extra).
 

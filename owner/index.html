@@ -27647,8 +27647,8 @@ function fbPaint(){
   }
   if(mb){
     put('fbList-npm', fbNpList(mb));
-    // «ЧП»: цвет остатка и счёт операций — по той же книге. После отмены записи с выписки остаток мог
-    // выйти из минуса, а в заголовке «Операции» оставалось прежнее число записей (11 дек 2026).
+    // «ЧП»: цвет остатка и счёт строк истории — по той же книге. После отмены записи с выписки остаток мог
+    // выйти из минуса, а в заголовке (тогда «Операции», с 15 дек 2026 «История») оставалось прежнее число записей (11 дек 2026).
     const nh = document.getElementById('fbNpHero'); if(nh) nh.classList.toggle('ap-bad', (+(mb.safe || {}).np || 0) < 0);
     const ncr = document.getElementById('fbNpCr'); if(ncr) ncr.hidden = !(+(mb.safe || {}).np_cr);      // крипта ЧП на кошельке — строка есть, пока там что-то лежит
     const nc = document.getElementById('fbNpCnt');
@@ -38162,32 +38162,70 @@ function fbNpHtml(b){
       <button type="button" class="ap-button ap-primary" onclick="fbNpAct('mv')">${luc('arrow-up-right')}Перевести</button>
       <button type="button" class="ap-button" onclick="fbNpAct('take')">${luc('download')}Забрать</button>
     </div></section>
-  <section class="ap-card"><h2 class="ap-heading">Операции <small id="fbNpCnt">${rows.length ? `${rows.length} ${pluralize(rows.length, 'запись', 'записи', 'записей')}` : ''}</small></h2>
+  <section class="ap-card"><h2 class="ap-heading">История <small id="fbNpCnt">${rows.length ? `${rows.length} ${pluralize(rows.length, 'запись', 'записи', 'записей')}` : ''}</small></h2>
     <div id="fbList-npm">${fbNpList(b)}</div></section>`;
 }
-// Операции месяца по ЧП: забрали (выплаты из прибыли) и переводы с ЧП и на ЧП
+// История ЧП за месяц — всё, что меняет счёт (владелец, 15 дек 2026: «в чп сделай лбщую историю чтобы еще и
+// распределения были видны все а то не понятно … когда сколько добавляли»). До этого здесь были только
+// «Забрали» и переводы — откуда взялось «Доступно сейчас», со страницы было не понять. Теперь рядом:
+// распределение каждого подтверждённого дня — день и сколько из его выручки легло в ЧП (и ноль тоже:
+// день распределён, в ЧП ничего); оплата Барракуде сверх её стопки, взятая из ЧП, — день и из какой
+// оплаты; последней строкой — с чем месяц начали. У этих строк только день: час и кто — у записей книги,
+// а кто подтвердил день и кто платил — на страницах дня и Барракуды, строку не захламляем. Строки наличных в сумме дают «Доступно сейчас» (safe.np), строки «криптой» — «Крипта
+// на кошельке» (safe.np_cr): это счёт стопки ЧП сервера (finance_calc.compute), записанный по строкам.
+// k — вид строки: take / mv — запись книги, её отменяет крестик; dist / bar / open — без крестика (их
+// правят «Распределение», «Барракуда» и «Сейф»). cr — крипта; off — день до начала учёта: запись
+// видна, в счёт не входит (как в «Истории Доп. РП+»).
 function fbNpRows(b){
-  const rows = [];
+  const rows = [], n = v => +v || 0, s = b.safe || {};
   (b.days || []).forEach(d => {
-    (d.payouts || []).forEach(e => rows.push({...e, day: d.day, t: `Забрали${e.pay === 'crypto' ? ' криптой' : ''}${e.who ? ' · ' + escS(e.who) : ''}`, v: -(+e.amount || 0)}));
+    const off = !!d.before;
+    if(!off && !d.future && d.counted && (d.ok || n(d.np_plus))) rows.push({k: 'dist', day: d.day, t: 'Распределение', v: n(d.np_plus)});
+    if(!off && n(d.pay_b_extra) > 0) rows.push({k: 'bar', day: d.day, at: d.pay_at || '', t: 'Барракуде сверх её стопки', v: -n(d.pay_b_extra), paid: n(d.pay)});
+    (d.payouts || []).forEach(e => rows.push({...e, k: 'take', off, cr: e.pay === 'crypto', day: d.day, t: `Забрали${e.pay === 'crypto' ? ' криптой' : ''}${e.who ? ' · ' + escS(e.who) : ''}`, v: -(+e.amount || 0)}));
     (d.moves || []).forEach(e => {
       const cr = e.pay === 'crypto' ? ' · криптой' : '';
-      if(e.from === 'np') rows.push({...e, day: d.day, t: `Перевод в ${FB_MV_T[e.to] || '?'}${cr}`, v: -(+e.amount || 0)});
-      else if(e.to === 'np') rows.push({...e, day: d.day, t: `Перевод из ${FB_MV_T[e.from] || '?'}${cr}`, v: +e.amount || 0});
+      if(e.from === 'np') rows.push({...e, k: 'mv', off, cr: e.pay === 'crypto', day: d.day, t: `Перевод в ${FB_MV_T[e.to] || '?'}${cr}`, v: -(+e.amount || 0)});
+      else if(e.to === 'np') rows.push({...e, k: 'mv', off, cr: e.pay === 'crypto', day: d.day, t: `Перевод из ${FB_MV_T[e.from] || '?'}${cr}`, v: +e.amount || 0});
     });
   });
-  rows.sort((x, y) => (y.day + String(y.at)).localeCompare(x.day + String(x.at)));
+  // С чем начали: в месяце начала учёта — на утро дня старта (то же правило и слова, что в «Сейфе»).
+  const startIn = !!b.start_day && String(b.start_day).slice(0, 7) === b.month && b.start_day > b.first;
+  const openDay = startIn ? b.start_day : (b.first || ''), openT = startIn ? 'На начало учёта' : 'На начало месяца';
+  if(n(s.open_np)) rows.push({k: 'open', day: openDay, t: openT, v: n(s.open_np)});
+  if(n(s.open_np_cr)) rows.push({k: 'open', cr: true, day: openDay, t: `${openT} · криптой`, v: n(s.open_np_cr)});
+  // Новые первыми, по дню книги. В одном дне сверху распределение (выручку дня раскладывают, когда день
+  // закрыт), под ним записи по времени, в самом низу — с чем день начали: записи до начала учёта
+  // оказываются под строкой «На начало учёта».
+  const rank = r => r.k === 'dist' ? 0 : r.k === 'open' ? 2 : 1, at = r => String(r.at || '').replace(' ', 'T');
+  rows.sort((x, y) => x.day !== y.day ? (x.day < y.day ? 1 : -1)
+    : rank(x) !== rank(y) ? rank(x) - rank(y)
+    : at(x) === at(y) ? 0 : at(x) < at(y) ? 1 : -1);
   return rows;
 }
-// Выписка, как в банке: у каждой операции день и время, за что и сумма со знаком;
-// крестик справа отменяет запись (fbEntryDel: вопрос называет её, строка гаснет и уходит).
+// Выписка, как в банке: у каждой строки день (у записи книги — ещё час и кто записал), за что и сумма со знаком; крестик
+// справа отменяет запись книги (fbEntryDel: вопрос называет её, строка гаснет и уходит). Есть в списке
+// хоть одна строка с крестиком — у остальных на его месте отступ той же ширины, суммы стоят в один
+// столбец; крестиков нет вовсе — отступа нет, суммы у края.
 function fbNpList(b){
   const rows = fbNpRows(b);
-  if(!rows.length) return `<div class="ap-empty">${luc('receipt-text')}<p>Операций в этом месяце нет</p></div>`;
-  return rows.map(e => `<div class="ap-row"><div class="ap-row-main"><p class="ap-name">${e.t}</p><p class="ap-sub">${
-      [escS(fbDayT(e.day)) + (e.at ? ', ' + fbAtT(e.at) : ''), e.comment ? escS(e.comment) : '', e.by ? 'записал ' + escS(e.by) : ''].filter(Boolean).join(' · ')}</p></div>${
-      apAmt(Math.abs(e.v), {sign: e.v < 0 ? '−' : '+', cls: e.v < 0 ? '' : 'ap-good'})}
-      <button type="button" class="ap-iconbutton" data-id="${escS(e.id)}" onclick="fbEntryDel(this.dataset.id, this)" aria-label="${e.from || e.to ? 'Отменить перевод' : 'Отменить запись'}"${FB.delBusy === e.id ? ' disabled' : ''}>${luc('x')}</button></div>`).join('');
+  if(!rows.length) return `<div class="ap-empty">${luc('receipt-text')}<p>Записей в этом месяце нет</p></div>`;
+  const isOwn = e => e.k === 'take' || e.k === 'mv';
+  const gap = rows.some(isOwn) ? '<span class="ap-rowgap" aria-hidden="true"></span>' : '';
+  return rows.map(e => {
+    const own = isOwn(e);
+    const sub = [escS(fbDayT(e.day)) + (own && e.at ? ', ' + fbAtT(e.at) : ''),
+                 e.k === 'bar' ? `из оплаты ${fbFmt(e.paid)}` : '',
+                 own && e.comment ? escS(e.comment) : '',
+                 own && e.by ? 'записал ' + escS(e.by) : '',
+                 e.off ? 'до начала учёта' : ''].filter(Boolean).join(' · ');
+    const amt = e.off || !e.v ? apAmt(Math.abs(e.v), {sign: '', cls: 'ap-muted'})
+      : e.k === 'open' ? apAmt(e.v, e.v < 0 ? {cls: 'ap-bad'} : {})
+      : apAmt(Math.abs(e.v), {sign: e.v < 0 ? '−' : '+', cls: e.v < 0 ? '' : 'ap-good'});
+    return `<div class="ap-row"><div class="ap-row-main"><p class="ap-name">${e.t}</p><p class="ap-sub">${sub}</p></div>${amt}
+      ${own ? `<button type="button" class="ap-iconbutton" data-id="${escS(e.id)}" onclick="fbEntryDel(this.dataset.id, this)" aria-label="${e.from || e.to ? 'Отменить перевод' : 'Отменить запись'}"${FB.delBusy === e.id ? ' disabled' : ''}>${luc('x')}</button>`
+            : gap}</div>`;
+  }).join('');
 }
 // ── Экран действия: сумма крупно, детали, кнопка в подвале над таббаром ────
 // 11 дек 2026 (владелец: «сделай такие же анимации и исправление логики записи расхода в переводе

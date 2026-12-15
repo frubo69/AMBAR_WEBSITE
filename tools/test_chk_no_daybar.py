@@ -58,7 +58,9 @@ const page = [
 ].join('\n');
 const ANSWER = JSON.parse(process.argv[3]);
 const prelude = `
-  const els = {}; const document = {getElementById: id => els[id] || (els[id] = {innerHTML: '', id})};
+  // classList — вход в чек-лист снимает с раздела оболочку страницы «Кошелька» (15 дек 2026).
+  const els = {}; const document = {getElementById: id => els[id] || (els[id] = {innerHTML: '', id,
+    classList: {add(){}, remove(){}, toggle(){}, contains: () => false}})};
   const texts = {}; const _setText = (id, t) => { texts[id] = t; };
   let ACC_BACK = 1, CKL_RETURN = true, ACC_VIEW = '', CKL = null, CKL_CNT = null, CKL_SEQ = 0, _dayDir = 0;
   let DAY_OFFSET = 5; const MVH = {off: 3}, WH = {off: 2};

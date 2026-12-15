@@ -5847,6 +5847,7 @@ CHK_PLAN = [
     ("short_open",  12.0, 12.0, False),   # недовоз по заявке Барракуде — пока бутылки не внесены
     ("unscanned",   12.0, 21.0, False),
     ("cash",         5.0,  6.0, True),
+    ("wallet_report", 9.0, 9.0, True),    # отчёт кошелька — с 9:00, пока за сегодня не загружен (_wallet_report_wait)
     ("costs",       12.0, 12.0, False),   # позиции без закупочной цены — пока они есть
     ("prices_new",  12.0, 12.0, False),   # новые цены магазина ждут решения — пока они есть
     ("fines",       12.0, 12.0, False),   # штрафы на решение (fines_auto) — пока они есть
@@ -5869,6 +5870,36 @@ def _geo_dt(v):
         return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
     except (ValueError, TypeError):
         return None
+
+
+# Отчёт кошелька — каждый день (владелец, 15 дек 2026: «Сделай алерт в 9 часов
+# утра каждый день, чтобы напоминал в чек-листе, что нужно загрузить отчет по
+# криптокошельку в бот. Назови его что-то по типу загрузить отчет крипты… И не
+# убирай, пока отчет не загружен»). «В бот» — в STAR: отчёт загружают на экране
+# «Кошелёк» кнопкой «Загрузить отчёт» (wallet_routes.handle_report), и каждая
+# принятая загрузка ложится в db.wallet_reports со своим временем.
+# Строка встаёт в 9:00 по Дубаю и стоит, пока за этот календарный день отчёт не
+# загружен. Не загрузили — стоит и назавтра, одна, пока не загрузят: смена
+# рабочих суток чек-листа (утром, bizday.SHIFT_START_HOUR) её не гасит. Загрузка
+# того же дня до девяти утра считается: отчёт за сегодня уже есть, напоминать
+# не о чем.
+CHK_WALLET_HOUR = 9
+
+
+def _wallet_report_wait(now: datetime, last: datetime | None) -> datetime | None:
+    """С какой минуты чек-лист ждёт отчёт кошелька; None — не ждёт.
+
+    now — «сейчас» по Дубаю, last — когда принят последний отчёт (None — их не
+    было). Ответ — девять утра первого дня, оставшегося без отчёта."""
+    alert = now.astimezone(DUBAI_TZ).replace(hour=CHK_WALLET_HOUR, minute=0, second=0, microsecond=0)
+    if now < alert:
+        alert -= timedelta(days=1)             # до девяти утра идёт вчерашнее напоминание
+    if last is None:
+        return alert
+    last = last.astimezone(DUBAI_TZ)
+    if last >= alert.replace(hour=0):
+        return None                            # за день напоминания отчёт уже есть
+    return (last + timedelta(days=1)).replace(hour=CHK_WALLET_HOUR, minute=0, second=0, microsecond=0)
 
 
 def _chk_at(day: str, hour: float, next_day: bool = False) -> datetime:
@@ -6596,6 +6627,29 @@ async def handle_checklist(request):
         row = _chk_row("recon", "Сверка смены", hint, seen and not bad, now, day, plan, go="cash", n=len(rc_items))
         row.update({"state": "done" if (seen and not bad) else ("late" if bad else "now"),
                     "due": "", "late_min": 0})
+        rows.append(row)
+
+    # Отчёт кошелька (владелец, 15 дек 2026 — см. _wallet_report_wait): строка
+    # есть с девяти утра, пока за сегодня отчёт не загружен, красная с первой
+    # минуты и ведёт в «Кошелёк», где кнопка «Загрузить отчёт». В подписи — когда
+    # загружен последний: видно, насколько цифры кошелька отстали.
+    try:
+        отчёты = await db.wallet_reports(limit=1)
+        последний = _geo_dt((отчёты[0] or {}).get("at")) if отчёты else None
+        ждём = _wallet_report_wait(now, последний)
+    except Exception as e:                       # noqa: BLE001
+        log.warning(f"[chk] отчёты кошелька не прочитаны: {e}")
+        последний, ждём = None, None
+    if ждём:
+        if последний:
+            когда = последний.astimezone(DUBAI_TZ)
+            hint = f"последний загружен {_day_human(когда.date().isoformat())} в {когда.strftime('%H:%M')}"
+        else:
+            hint = "отчёт ещё не загружали"
+        row = _chk_row("wallet_report", "Загрузить отчёт крипты", hint, False, now, day, plan,
+                       go="wallet", n=1)
+        row.update({"state": "late", "due": ждём.strftime("%H:%M"), "due_at": ждём.isoformat(),
+                    "late_min": max(0, int((now - ждём).total_seconds() // 60))})
         rows.append(row)
 
     ops_row = await _order_ops_row(day, order, now, plan)

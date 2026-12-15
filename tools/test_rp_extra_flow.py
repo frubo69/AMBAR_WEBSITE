@@ -24,8 +24,11 @@
      «Внести» пишет один раз даже при двойном нажатии; после записи — итог
      «Внесено» с суммой и двумя кнопками, на экран «РП» никто не выкидывает;
      «Отменить запись» шлёт DELETE с id и возвращает форму с набранным; «Готово»
-     ведёт на «РП», а со страницы «РП+» — на «РП+»; «История Доп. РП+» из-под
-     формы возвращает к форме с набранным; фоновая перерисовка набранное не
+     ведёт на «РП»; на странице «РП+» (левая плитка) формы нет — с 15 дек 2026
+     там числа месяца и список по дням (владелец: «убери доп рп+ здесь внутри и
+     вместо кнопки истории показывай сразу историю списком»; сам список проверяет
+     tools/test_rp_in_page.py), запись — только с плитки «Доп РП+»; «История Доп.
+     РП+» из-под формы возвращает к форме с набранным; фоновая перерисовка набранное не
      стирает; в истории у каждой строки крестик, отмена — с вопросом, запись
      убирает DELETE, вписанное числом — поле дня; запись дня до начала учёта
      помечена и без плюса; клавиатура ушла — высота таббара перемеряется.
@@ -246,13 +249,15 @@ const ownerApi = {ownerFetch: async (url, o) => { SENT.push([o.method, url.split
   SENT.length = 0; TOAST.length = 0; fbRpExtra(); type('fbAmt-in', '300'); type('fbCmt-in', 'Проба');
   ANSWERS.push({fail: {error: 'before_start', from: F.month + '-10'}}); await click('apRpGo');
   out.fail = {done: !!FB.rpDone, vals: [EL['fbAmt-in'].value, EL['fbCmt-in'].value], btn: btn(), toast: TOAST.slice(), busy: !!FB.inBusy};
-  // со страницы «РП+»: форма раскрывается строкой, «Готово» возвращает на «РП+»
+  // страница «РП+» с левой плитки (с 15 дек 2026): числа месяца и список по дням — формы «Доп. РП+» на ней нет
   SENT.length = 0; TOAST.length = 0; const finrp0 = FINRP; fbRpInPage();
-  out.rpPage = {title: TEXT.accTitle, form: !EL['fbAdd-in'].hidden, foot: foot(), hist: /onclick="fbRpInHist\(\)"/.test(last())};
-  apRpToggle(); out.rpPage.opened = [!EL['fbAdd-in'].hidden, btn(), FOCUS[FOCUS.length - 1]];
-  type('fbAmt-in', '40'); await click('apRpGo'); ANSWERS.push({res: F.add}); await click('apRpGo');
+  out.rpPage = {title: TEXT.accTitle, form: !!EL['fbAdd-in'], foot: foot(), list: last().includes('<i>история РП+</i>'),
+                row: /apRpToggle\(|Доп\. РП\+/.test(last()), hist: /fbRpInHist\(/.test(last()), back: ACC_BACK === accFinRP};
+  const m0 = MOUNTS.length; apRpToggle(); out.rpPage.toggled = [MOUNTS.length - m0, !!EL['fbAdd-in'], btn(), foot()];     // раскрывать нечего
+  // после «РП+» запись идёт со своей плитки «Доп РП+»: тот же итог, «Готово» — на экран «РП»
+  fbRpExtra(); type('fbAmt-in', '40'); await click('apRpGo'); ANSWERS.push({res: F.add}); await click('apRpGo');
   out.rpPage.done = [!!FB.rpDone, foot()]; NOW += 500; click('apRpOkB');
-  out.rpPage.after = [TEXT.accTitle, !!FB.rpDone, FINRP - finrp0, !!EL['fbAdd-in'] && EL['fbAdd-in'].hidden];
+  out.rpPage.after = [TEXT.accTitle, !!FB.rpDone, FINRP - finrp0];
   // «История Доп. РП+» из-под формы: назад — к форме с набранным, курсор не выскакивает
   fbRpExtra(); type('fbAmt-in', '777'); type('fbCmt-in', 'Аванс вернули'); const f0 = FOCUS.length;
   fbRpExtraHist('form');                                       // действие кнопки под формой, как в разметке
@@ -421,12 +426,13 @@ def страница(данные):
        (g("fail", "done"), g("fail", "vals"), g("fail", "btn"), g("fail", "busy"), g("fail", "toast")),
        (False, ["300", "Проба"], ["Внести", False], False, ["До начала учёта · учёт с 10 сентября"]))
 
-    print("со страницы «РП+» и история из-под формы")
-    eq("страница «РП+»: форма свёрнута, подвала нет, под ней «История РП+»",
-       (g("rpPage", "title"), g("rpPage", "form"), g("rpPage", "foot"), g("rpPage", "hist")), ("РП+", False, [], True))
-    eq("строка «Доп. РП+» раскрывает форму: «Далее», курсор в сумме", g("rpPage", "opened"), [True, ["Далее", True], "fbAmt-in"])
-    eq("запись со страницы «РП+» — тот же итог", g("rpPage", "done"), [True, ["Отменить запись", "Готово"]])
-    eq("«Готово» возвращает на «РП+» со свёрнутой формой, не на «РП»", g("rpPage", "after"), ["РП+", False, 0, True])
+    print("страница «РП+» без формы и история из-под формы")
+    eq("страница «РП+» после «Доп. РП+»: под числами месяца — список по дням, формы и подвала нет, стрелка — на «РП»",
+       (g("rpPage", "title"), g("rpPage", "list"), g("rpPage", "form"), g("rpPage", "foot"), g("rpPage", "back")), ("РП+", True, False, [], True))
+    eq("на «РП+» нет ни строки «Доп. РП+», ни кнопки «История РП+»", (g("rpPage", "row"), g("rpPage", "hist")), (False, False))
+    eq("раскрывать на «РП+» нечего: страница не перерисована, формы и кнопки записи не появляется", g("rpPage", "toggled"), [0, False, None, []])
+    eq("после «РП+» запись с плитки «Доп РП+» — тот же итог, «Готово» ведёт на «РП»",
+       (g("rpPage", "done"), g("rpPage", "after")), ([True, ["Отменить запись", "Готово"]], ["РП", False, 1]))
     eq("«История Доп. РП+» из-под формы: своя страница без подвала, стрелка — к форме",
        (g("histFromForm", "title"), g("histFromForm", "foot"), g("histFromForm", "back")), ("История Доп. РП+", [], True))
     eq("назад: форма с набранным, курсор сам не выскакивает, дальше стрелка — на «РП»",

@@ -32056,6 +32056,10 @@ async function fbMoveAdd(day){
 }
 // Страница РП+ (владелец, 5 окт 2026): плитки месяца и «Доп. РП+»; список
 // по дням — отдельной «Историей» (fbRpInHist), под кнопкой на экране РП.
+// С 15 дек 2026 на самой странице «РП+» (левая плитка) под плитками месяца стоит тот же
+// список по дням, а строки «Доп. РП+» с формой и кнопки «История РП+» на ней нет
+// (владелец: «убери доп рп+ здесь внутри и вместо кнопки истории показывай сразу историю
+// списком»); форма «Доп. РП+» осталась только на странице со своей плитки (mode 'extra').
 // mode 'extra' — с правой половины плашки «Доп РП+» на экране РП (3 дек 2026):
 // та же страница, форма «Доп. РП+» сразу раскрыта и поле суммы в фокусе.
 // С плитки «Доп РП+» (10 дек 2026) страница зовётся «Доп. РП+», история под формой —
@@ -32171,7 +32175,9 @@ function apRpFormGet(){
 }
 // Итог записи: галочка, сумма, что и когда записано, итог месяца. «Готово» и стрелка
 // возвращают на экран «РП» (вошли с плитки «Доп РП+») или на страницу «РП+» (форму
-// раскрывали на ней); «Отменить запись» убирает запись и возвращает форму с набранным.
+// раскрывали на ней — до 15 дек 2026; теперь формы на «РП+» нет, записывают только с плитки,
+// и вторая ветка apRpDoneOk не срабатывает); «Отменить запись» убирает запись и возвращает
+// форму с набранным.
 // Кнопки подвала первые 0,45 с глухие: второе нажатие по «Внести» приходится на то же место.
 function apRpDoneHtml(b){
   const x = FB.rpDone, r = b.rp || {};
@@ -32250,22 +32256,28 @@ function fbRpInHtml(b){
   if(FB.rpPage === 'hist') return `${apMonth(b.month)}${fbRpInRows(b)}`;
   if(FB.rpPage === 'extra-hist') return `${apMonth(b.month)}${fbRpExtraRows(b)}`;
   if(FB.rpDone) return apRpDoneHtml(b);
-  const open = !!FB.rpOpen, day = b.today <= b.last ? b.today : b.last;
-  return `<section class="ap-card">
+  const stats = `<section class="ap-card">
     ${apMonth(b.month)}
     <div class="ap-stats ap-pad">
       ${apStat('Отложено', s.rp_in, 'AED', 'safe.rp_in')}
       ${apStat('Дней', n, pluralize(n, 'день', 'дня', 'дней'))}
       ${apStat('В среднем', n ? Math.round((s.rp_in || 0) / n) : 0, 'в день')}
     </div>
-  </section>
+  </section>`;
+  // «РП+» с левой плитки экрана «РП» (владелец, 15 дек 2026, со снимком страницы: «убери доп рп+
+  // здесь внутри и вместо кнопки истории показывай сразу историю списком»): под числами месяца —
+  // сразу список по дням, тот же, что на странице «История РП+» (fbRpInRows); строки «Доп. РП+»
+  // с формой и кнопки «История РП+» здесь больше нет. Вносят «Доп. РП+» со своей плитки —
+  // страница «Доп. РП+» (FB.rpExtra) ниже, она прежняя.
+  if(!FB.rpExtra) return `${stats}
+  ${fbRpInRows(b)}`;
+  const open = !!FB.rpOpen, day = b.today <= b.last ? b.today : b.last;
+  return `${stats}
   <section class="ap-card">
     <button type="button" class="ap-row" onclick="apRpToggle()" aria-expanded="${open ? 'true' : 'false'}" aria-controls="fbAdd-in"><span class="ap-row-main"><span class="ap-name">Доп. РП+</span></span>${luc(open ? 'minus' : 'plus')}</button>
     <div id="fbAdd-in" class="ap-pad" data-day="${day}" data-month="${b.month}"${open ? '' : ' hidden'}>${apRpExtraForm(day)}</div>
   </section>
-  ${FB.rpExtra
-    ? `<button type="button" class="ap-button" onclick="fbRpExtraHist('form')">${luc('history')}<span>История Доп. РП+</span>${luc('chevron-right')}</button>`
-    : `<button type="button" class="ap-button" onclick="fbRpInHist()">${luc('history')}<span>История РП+</span>${luc('chevron-right')}</button>`}`;
+  <button type="button" class="ap-button" onclick="fbRpExtraHist('form')">${luc('history')}<span>История Доп. РП+</span>${luc('chevron-right')}</button>`;
 }
 // «История Доп. РП+»: каждая запись прихода не из выручки — откуда, когда, кто.
 // 10 дек 2026 (владелец: «почему когда я захожу в историю доп рп+ там нет возможности

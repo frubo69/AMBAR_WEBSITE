@@ -21,7 +21,8 @@ operator/order.js в node на малом DOM (tools/mini_dom.js): размет�
   • район снят оператором — у старшего он выключен с подписью «оператор, имя,
     время», в итог и в файл магазину не идёт; старший возвращает — подписи
     нет; старший снял — оператор видит и может вернуть; последний район снять
-    нельзя; снятие правок выключенных районов не трогает;
+    можно — сняты все, в заявке ничего (с 16 дек 2026; до того отказ 409
+    last_district); снятие правок выключенных районов не трогает;
   • число, добавленное руками в район, который потом сняли: в клетке ноль, а
     ручное число сервер отдаёт отдельным полем (fix) — «Убрать из заявки» гасит
     и его, и с районом позиция не возвращается; в снятый район, где у позиции
@@ -369,11 +370,15 @@ async def сервер():
     for o in ("bbay", "silicon", "alguses"):
         st, r = await оп(OP.handle_op_order_district, {"day": ДЕНЬ, "district": o, "off": True, "as": ЧЕЙ[o]}, ЧЕЙ[o])
     eq("четыре района сняты", (st, r.get("off")), (200, ["alguses", "bbay", "jvc", "silicon"]))
-    было = await след()
+    eq("один район везём", (await у_старшего())["total_qty"], 10)
     st, r = await оп(OP.handle_op_order_district, {"day": ДЕНЬ, "district": "tecom", "off": True, "as": "Олеся"})
-    eq("последний район снять нельзя", (st, r.get("error")), (409, "last_district"))
-    eq("и следа от попытки нет", await след(), было)
-    eq("один район всё-таки везём", (await у_старшего())["total_qty"], 10)
+    eq("последний район снять можно — сняты все, в заявке ничего (до 16 дек 2026 был отказ 409 last_district)",
+       (st, r.get("off"), r.get("total_qty"), (await у_старшего())["total_qty"]),
+       (200, ["alguses", "bbay", "jvc", "silicon", "tecom"], 0, 0))
+    eq("в хронологии — оператор по имени", (await хроника("order_off", "order_on"))[-1], ("order_off", "tecom", "Олеся · оператор", ""))
+    st, r = await оп(OP.handle_op_order_district, {"day": ДЕНЬ, "district": "tecom", "off": False, "as": "Олеся"})
+    eq("последний вернули — один район везём", (st, r.get("off"), (await у_старшего())["total_qty"]),
+       (200, ["alguses", "bbay", "jvc", "silicon"], 10))
     await db.zayavka_edit_set(ДЕНЬ, ВЕЗДЕ, "tecom", 3)
     st, r = await ст(SR.handle_order_reset, {"day": ДЕНЬ, "as": "Тест-старший"})
     s = await у_старшего()
@@ -557,7 +562,6 @@ try{
       recalc();
       return {ok: true, total_qty: srv.total_qty, edited_count: srv.edited_count, rows: copy(srv.rows), districts: copy(srv.districts)};
     }
-    if(b.off && new Set([...offBy.keys(), b.district]).size >= srv.districts.length) throw boom(409, {error: 'last_district'});
     if(b.off) offBy.set(b.district, {by: b.as || '', op: true, at: AT}); else offBy.delete(b.district);
     recalc();
     return {ok: true, off: copy(srv.off), districts: copy(srv.districts), total_qty: srv.total_qty, rows_count: srv.rows.length};
@@ -1016,9 +1020,9 @@ def окно(заявка):
     eq("кто выключил: старший по имени, старший без имени, прежняя страница оператора, другой оператор",
        g("who"), {"senior": "не везём · Тест-старший · 06:31", "bare": "не везём · 06:31",
                   "oldPage": "не везём · оператор · 06:31", "other": "не везём · оператор Жанна · 06:31"})
-    eq("последний район: сервер отказал — слова, район на месте",
+    eq("последний район: снят, как любой (с 16 дек 2026; до того сервер отказывал — «Нельзя выключить все районы»)",
        (g("last", "calls"), g("last", "toasts"), g("last", "tile"), g("last", "tog")),
-       ([D("jvc", True), G], ["Нельзя выключить все районы"], "13", "Не везём сюда"))
+       ([D("jvc", True), G], [имя["jvc"] + " — не везём"], "не везём", "Вернуть в заявку"))
 
     print("── окно: «Добавить позицию» ───────────────────────────────────")
     eq("подбор: то, чего в заявке нет, по категориям в порядке полки; кнопка «Готово»",

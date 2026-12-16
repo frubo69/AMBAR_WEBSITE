@@ -698,7 +698,8 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
   }
 
   // Район снимают и возвращают одной кнопкой; старший видит это у себя и
-  // может вернуть. Последний район сервер снять не даст.
+  // может вернуть. Снять можно и последний: сняты все — заявки магазину нет
+  // (владелец, 16 дек 2026).
   async function toggle(){
     const x = S.sel === 'all' ? null : dist(S.sel);
     if(!x || !canD(x.id) || S.tog) return;
@@ -712,8 +713,7 @@ html.kb-up .ozv-body{padding-bottom:calc((100vh - var(--kb,0px)) * .4)}
       tap('medium');
     }catch(e){
       const why = ((e && e.payload) || {}).error;
-      say(why === 'last_district' ? 'Нельзя выключить все районы'
-        : why === 'not_yours' ? 'Район не ваш'
+      say(why === 'not_yours' ? 'Район не ваш'
         : why === 'shift_open' ? 'Смена района ещё идёт'
         : 'Не получилось — повторите', 'err');
     }

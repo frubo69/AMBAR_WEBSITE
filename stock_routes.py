@@ -5921,11 +5921,11 @@ async def handle_order_district(request):
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
     off = bool(body.get("off"))
-    было = set(await db.zayavka_off(day))
-    if off and len(было | {district}) >= len(OFFICE_IDS):
-        # Пустая заявка — это не заявка: магазину нечего везти, а файл всё
-        # равно уйдёт. Последний район выключить не даём.
-        return web.json_response({"error": "last_district"}, status=409, headers=CORS_HEADERS)
+    # Снять можно и последний район: сняты все — магазину сегодня не везём
+    # ничего (владелец, 16 дек 2026: «сделай так чтобы операторы могли ве
+    # районы отключить в заявке а то им выдает ошибкк типо нельзя выключить
+    # все районы»). Запрет «пустая заявка — не заявка» (409 last_district)
+    # стоял с 24 сен 2026 и был моим решением, не его.
     # Район снимает и оператор (operator_routes кладёт на запрос by_operator):
     # тогда это его правка заявки — с отметкой у заявки дня, как правка клетки,
     # — а у самого решения записано, что оно из операторской.

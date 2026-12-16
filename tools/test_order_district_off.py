@@ -4,7 +4,9 @@
 
 Выключенный район не идёт ни в итоги, ни в файл магазину; расчёт по нему
 остаётся виден, чтобы было понятно, от чего отказались. Решение живёт один
-день. Последний район выключить нельзя: пустая заявка — не заявка.
+день. С 16 дек 2026 выключить можно и последний район (владелец: «сделай так
+чтобы операторы могли ве районы отключить в заявке а то им выдает ошибкк типо
+нельзя выключить все районы»): сняты все — в заявке и в файле магазину ничего.
 
     python3 tools/test_order_district_off.py
 """
@@ -97,11 +99,26 @@ async def main():
 
     for oid in OFFICE_IDS[:-1]:
         await зови(sr.handle_order_district, {"day": ДЕНЬ, "district": oid, "off": True})
+    d = await sr.order_rows(ДЕНЬ)
+    eq("остался один район — его и везём", d["total_qty"], 10)
     st, r = await зови(sr.handle_order_district,
                        {"day": ДЕНЬ, "district": OFFICE_IDS[-1], "off": True})
-    eq("последний район выключить нельзя", (st, r.get("error")), (409, "last_district"))
+    eq("последний район выключить можно — сняты все (до 16 дек 2026 был отказ 409 last_district)",
+       (st, sorted(r.get("off") or []), r.get("total_qty"), r.get("rows_count")), (200, sorted(OFFICE_IDS), 0, 0))
     d = await sr.order_rows(ДЕНЬ)
-    eq("один район всё-таки везём", d["total_qty"], 10)
+    eq("в заявке ничего, все районы помечены",
+       (d["total_qty"], len(d["rows"]), [x["off"] for x in d["districts"]]), (0, 0, [True] * len(OFFICE_IDS)))
+    raw, name = await sup._build_book(ДЕНЬ)
+    ws = load_workbook(_io.BytesIO(raw)).active
+    шапка = next([c.value for c in row] for row in ws.iter_rows(min_row=1, max_row=8)
+                 if "№" in [c.value for c in row])
+    eq("файл магазину собирается и без районов: ни колонки района, ни строки позиции",
+       (sum(1 for v in шапка if v and any(str(v).startswith(OFFICE_CODES[o] + " ") for o in OFFICE_IDS)),
+        sum(1 for row in ws.iter_rows(min_row=4, max_row=40) if row[1].value not in (None, "") and str(row[1].value).isdigit())),
+       (0, 0))
+    st, r = await зови(sr.handle_order_district,
+                       {"day": ДЕНЬ, "district": OFFICE_IDS[-1], "off": False})
+    eq("последний вернули — снова везём один район", (st, (await sr.order_rows(ДЕНЬ))["total_qty"]), (200, 10))
 
     st, r = await зови(sr.handle_order_district, {"day": ДЕНЬ, "district": "нет-такого", "off": True})
     eq("чужой район — отказ", (st, r.get("error")), (400, "unknown_district"))

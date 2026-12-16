@@ -40689,8 +40689,8 @@ function ordDistricts(list, dist, q){
 
 // Район выключают, когда закупка нужна не всем: «честно прям именно на один
 // билдинг» (владелец, 24 сен 2026). Решение живёт один день — назавтра заявка
-// собирается заново и просит всё, что нужно. Последний район выключить нельзя:
-// пустая заявка магазину не заявка.
+// собирается заново и просит всё, что нужно. Снять можно и последний район:
+// сняты все — заявки магазину нет (владелец, 16 дек 2026).
 async function ordDistOff(id, off){
   if(ORD.busy) return;
   ORD.busy = true;
@@ -40705,8 +40705,7 @@ async function ordDistOff(id, off){
     _toast(off ? `${x.name || id} — не везём` : `${x.name || id} снова в заявке`);
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
   }catch(e){
-    _toast(((e && e.payload) || {}).error === 'last_district'
-      ? 'Нельзя выключить все районы' : 'Не получилось — повторите');
+    _toast('Не получилось — повторите');
   }
   ORD.busy = false;
   ordRenderKeep();

@@ -781,8 +781,11 @@ def _подмена(mod, имя, a, b):
      'cr_in = (calc._n(cr_days.get(d)) + sum(calc._n(x.get("amount")) for x in en["mv"] if x.get("pay") == "crypto" and x.get("to") == "rp")) if cr_on else 0.0'),
     ("наличный перевод в ЧП уменьшает «РП криптой» дня", fr, "build", "cr_in = calc._n(cr_days.get(d)) if cr_on else 0.0",
      'cr_in = (calc._n(cr_days.get(d)) - sum(calc._n(x.get("amount")) for x in en["mv"] if x.get("pay") != "crypto" and x.get("from") == "rp" and x.get("to") == "np")) if cr_on else 0.0'),
-    ("перевод крипты в ЧП прибавляет наличных к предложению дня", fr, "build", 'math.ceil(max(0.0, calc._n(budget["norm"]) - cr_in) - 1e-9)',
-     'math.ceil(max(0.0, calc._n(budget["norm"]) - cr_in + sum(calc._n(x.get("amount")) for x in en["mv"] if x.get("pay") == "crypto" and x.get("from") == "rp")) - 1e-9)'),
+    # с 16 дек 2026 предложение дней к распределению считается вторым проходом книги (budget_norm):
+    # порча — там, где оно считается теперь (у строки дня переводы — moves)
+    ("перевод крипты в ЧП прибавляет наличных к предложению дня", fr, "build",
+     'r["collected"] = _rp_offer(use, calc._n(r["cr_in"]), mt["base"], r["aside"])',
+     'r["collected"] = _rp_offer(use, calc._n(r["cr_in"]) - sum(calc._n(x.get("amount")) for x in r["moves"] if x.get("pay") == "crypto" and x.get("from") == "rp"), mt["base"], r["aside"])'),
     ("«можно взять из ЧП» считается по карману РП", fr, "build",
      '"np_days": {d: max(0.0, crypto_book.rp_min_from(cb["np_by_day"], d))', '"np_days": {d: max(0.0, crypto_book.rp_min_from(cb["by_day"], d))'),
     ("карман ЧП на начало месяца — ноль", fr, "build",

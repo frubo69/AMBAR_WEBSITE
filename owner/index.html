@@ -7828,6 +7828,7 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .fb-one .fb-card .fb-e-b i{margin-top:5px;line-height:1.45}
 .fb-one .fb-card .fb-bl.fb-kid{min-height:60px}
 .fb-e-b i .fb-due{display:block;margin-top:3px}
+.fb-e-b i .fb-save-from{display:block}
 /* Дата следующего платежа: цвет по срочности */
 .fb-e-b i .fb-due{font-family:'Space Grotesk',sans-serif;font-size:12.5px;font-weight:700;letter-spacing:.2px}
 .fb-due.ok{color:var(--up)} .fb-due.warn{color:var(--warn)} .fb-due.dn{color:var(--dn)}
@@ -26665,7 +26666,7 @@ function fbB(key, v, o){
   o = o || {};
   const cls = fbCls(v, o.mode);
   return `<b data-f="${key}"${o.mode ? ` data-fc="${o.mode}"` : ''}${o.dec ? ' data-dec="1"' : ''}${cls ? ` class="${cls}"` : ''}>${
-    fbFmtN(v, o.dec)}<u>${o.unit || 'AED'}</u></b>`;
+    fbFmtN(v, o.dec)}<u${o.uk ? ` data-fu="${o.uk}"` : ''}>${o.unit || 'AED'}</u></b>`;
 }
 function fbRow(label, key, v, o){
   o = o || {};
@@ -27674,6 +27675,13 @@ function fbValues(){
     const sal = bu.salary || {};
     V['bu.salary_plan'] = sal.plan || 0; V['bu.salary_fact'] = sal.fact || 0; V['bu.salary_left'] = sal.left || 0;
     for(const g of ['rent', 'auto', 'home', 'car', 'ads', 'sim']) for(const k of ['plan', 'fact', 'left']) V[`bu.${g}_${k}`] = ((bu[g] || {})[k]) || 0;
+    V['bu.rent_save'] = (bu.rent || {}).save || 0;
+    // страница нормы: нужно, уже есть и разделы — по той же книге
+    const nd = bu.need || {};
+    for(const k in nd) if(typeof nd[k] === 'number') V['nd.' + k] = nd[k];
+    V['nd.cr_wait_neg'] = -(nd.cr_wait || 0);
+    V['nd.norm_u'] = bu.norm_set ? 'по расчёту' : 'в день';   // норму задали или сняли рукой — подпись расчёта меняется на месте
+    for(const r of nd.rows || []) V['nd.r.' + r.k] = r.v;
     if(FB.page && FB.page.kind === 'line'){ const l = (bu.lines || []).find(x => x.id === FB.page.id); if(l) for(const k of ['plan', 'fact', 'left']) V['ln.' + k] = l[k]; }
     const pay = fbCur(mb);
     for(const k in pay.totals) V['pay.' + k] = pay.totals[k];
@@ -27701,6 +27709,7 @@ function fbPaint(){
                                                 : fbFmtN(v, el.dataset.dec) + (u ? u.outerHTML : '');
     if(el.dataset.fc){ el.classList.remove('dn', 'ok', 'none'); const c = fbCls(v, el.dataset.fc); if(c) el.classList.add(c); }
   });
+  document.querySelectorAll('#accMid [data-fu]').forEach(el => { const v = V[el.dataset.fu]; if(v !== undefined) el.textContent = v; });
   document.querySelectorAll('#accMid [data-fr]').forEach(el => {
     const v = V[el.dataset.fr]; if(v === undefined) return;
     el.classList.remove('dn', 'ok'); const c = fbCls(v, el.dataset.fc); if(c) el.classList.add(c);
@@ -30103,9 +30112,11 @@ async function accFinBud(keep){
       ${fbTile('Фактический расход', 'bu.fact', bu.fact)}
       ${fbTile('Осталось', 'bu.left', bu.left, {mode: 'neg'})}
     </div>
+    ${bu.need ? `<button class="sc-r fb-normh" id="fbNormH" onclick="fbPageOpen('norm','')">
+      <span class="fb-normt">РП+ ежедневная норма</span>${fbB('bu.norm', bu.norm, {unit: 'в день'})}<em class="fb-chev">${_SC_CHEV}</em></button>` : `
     <button class="sc-r fb-normh${FB.normOpen ? ' open' : ''}" id="fbNormH" onclick="fbNormToggle()">
-      <span class="fb-normt">РП+ ежедневная норма</span>${fbB('bu.norm', bu.norm, {unit: 'в день'})}<em class="fb-chev">${_SC_CHEV}</em></button>
-    <div class="fb-norm" id="fbNorm"${FB.normOpen ? '' : ' hidden'}>
+      <span class="fb-normt">РП+ ежедневная норма</span>${fbB('bu.norm', bu.norm, {unit: 'в день'})}<em class="fb-chev">${_SC_CHEV}</em></button>`}
+    <div class="fb-norm" id="fbNorm"${FB.normOpen && !bu.need ? '' : ' hidden'}>
       <div class="sc-r fb-r fb-eqn"><span><b data-f="bu.total">${fbFmt(bu.total)}</b><s class="sl">/</s><b data-f="bu.days">${fbFmt(bu.days)}</b><u>дн</u><s class="sl">=</s></span>${fbB('bu.per_day', bu.per_day)}</div>
       ${fbIn('Норма в день', 'norm', bu.norm_set ? bu.norm : null, m, {ph: fbFmt(bu.norm_auto), phk: 'bu.norm_auto', eu: 'по плану'})}
     </div>
@@ -30144,6 +30155,7 @@ function fbPageInfo(b){
   const pg = FB.page, bu = (b && b.budget) || {};
   if(!pg) return null;
   if(pg.kind === 'salary') return {title: 'Зарплаты', html: fbSalaryPage(b)};
+  if(pg.kind === 'norm') return bu.need ? {title: 'РП+ ежедневная норма', html: fbNormPage(b)} : null;
   if(pg.kind === 'rent') return {title: 'Аренда офисов', html: fbRentPage(b)};
   if(pg.kind === 'car') return {title: 'Аренда машин', html: fbCarPage(b)};
   if(pg.kind === 'ads') return {title: 'Реклама', html: fbAdsPage(b)};
@@ -30174,17 +30186,70 @@ function fbSalaryPage(b){
     </div></div>
     <div class="fb-kids fb-pgkids" id="fbList-bud">${fbSalaryBody(b)}</div>`;
 }
+// РП+ ежедневная норма (владелец, 16 дек 2026: «поделил эту сумму на 31, а не
+// на то количество дней, которое осталось до конца декабря … не учитывается
+// то, что у нас уже есть в РП … нужно правильно посчитать, сколько нам нужно
+// в день откладывать, чтобы до конца месяца нам хватило денег»). Считает
+// сервер (_norm_need): что ещё нужно до конца месяца по разделам бюджета,
+// что уже есть в РП, и сколько дней осталось к распределению.
+function fbNormMon(m, gen){
+  const i = +String(m || '').slice(5, 7) - 1;
+  return i >= 0 && i < 12 ? (gen ? MONTHS_GEN[i] : MONTHS_RU[i].toLowerCase()) : '';
+}
+function fbNormRow(t, sub, key, v){
+  return `<div class="fb-card"><div class="fb-e fb-bl"><span class="fb-e-b"><b>${t}</b>${sub ? `<i>${sub}</i>` : ''}</span><b class="fb-e-v" data-f="${key}">${
+    fbFmt(v)}<u>AED</u></b></div></div>`;
+}
+function fbNormNeedRows(nd){
+  return (nd.rows || []).map(r => {
+    let t = escS(r.t), sub = '';
+    if(r.k === 'save') t = `На аренду ${fbNormMon(nd.save_month, true)}`;
+    // зарплаты двух месяцев — с раскладкой; одного месяца — одним числом
+    if(r.k === 'salary' && nd.mode !== 'future' && r.prev)
+      sub = [r.cur ? `за ${fbNormMon(FB.month)} ${fbFmt(r.cur)}` : '', r.prev ? `за ${fbNormMon(nd.prev_month)} ${fbFmt(r.prev)}` : ''].filter(Boolean).join(' · ');
+    return fbNormRow(t, sub, 'nd.r.' + r.k, r.v);
+  }).join('') || `<div class="fb-card"><div class="fb-none">Ничего</div></div>`;
+}
+function fbNormHaveRows(nd){
+  if(nd.mode === 'future')
+    return fbNormRow(`Отложено в ${fbNormMonPrep(nd.prev_month)} на аренду`, '', 'nd.prev', nd.prev);
+  return [fbNormRow('В РП · наличными', '', 'nd.rp', nd.rp), nd.rp_cr ? fbNormRow('В РП · криптой', '', 'nd.rp_cr', nd.rp_cr) : '',
+          nd.owed > 0 ? fbNormRow('Барракуде из РП · не вернулось', '', 'nd.owed', nd.owed) : '',
+          nd.cr_wait > 0 ? fbNormRow('Крипта дней к распределению', '', 'nd.cr_wait_neg', -nd.cr_wait) : ''].join('');
+}
+// «в декабре», «в январе» — предложный падеж месяца для «Отложено в …»
+function fbNormMonPrep(m){
+  const i = +String(m || '').slice(5, 7) - 1;
+  return ['январе','феврале','марте','апреле','мае','июне','июле','августе','сентябре','октябре','ноябре','декабре'][i] || '';
+}
+function fbNormPage(b){
+  const bu = b.budget || {}, nd = bu.need || {}, m = `data-month="${b.month}"`;
+  const res = !nd.days ? `<div class="sc-r fb-r"><span>Дней к распределению</span><b>0<u>дн</u></b></div>`
+    // норма задана рукой — плитка «В день» показывает её, а расчёт подписан «по расчёту», как поле внизу
+    : nd.put > 0 ? `<div class="sc-r fb-r fb-eqn"><span><b data-f="nd.put">${fbFmt(nd.put)}</b><s class="sl">/</s><b data-f="nd.days">${fbFmt(nd.days)}</b><u>дн</u><s class="sl">=</s></span>${fbB('nd.norm', nd.norm, {unit: bu.norm_set ? 'по расчёту' : 'в день', uk: 'nd.norm_u'})}</div>`
+    : `<div class="sc-r fb-r"><span>Хватает · запас</span>${fbB('nd.spare', nd.spare)}</div>`;
+  return `<div class="sc"><div class="aud-g">
+      ${fbTile('Нужно', 'nd.sum', nd.sum)}
+      ${fbTile('Уже есть', 'nd.have', nd.have)}
+      ${fbTile('В день', 'bu.norm', bu.norm)}
+    </div>${res}</div>
+    <div class="sc">${fbCapT('Нужно до конца месяца')}<div class="fb-one">${fbNormNeedRows(nd)}</div></div>
+    <div class="sc">${fbCapT('Уже есть')}<div class="fb-one">${fbNormHaveRows(nd)}</div></div>
+    <div class="sc">${fbIn('Норма в день', 'norm', bu.norm_set ? bu.norm : null, m, {ph: fbFmt(bu.norm_auto), phk: 'bu.norm_auto', eu: 'по расчёту'})}</div>`;
+}
 // Аренда: офис отдельно, потом билдинги; правка раскрывается прямо в списке,
 // без отдельной страницы у каждого здания.
 function fbRentPage(b){
   const bu = b.budget || {}, rent = bu.rent || {}, all = (bu.lines || []).filter(l => l.group === 'rent');
   const office = all.filter(l => l.office), blds = all.filter(l => !l.office);
   const isNew = id => FB.edit && FB.edit.kind === 'new' && FB.edit.id === id;
+  // с декабря 2026 билдинг копят за месяц до платежа (владелец, 16 дек 2026):
+  // сколько к концу месяца отложить на платежи следующего
   return `<div class="sc"><div class="aud-g">
       ${fbTile('План', 'bu.rent_plan', rent.plan)}
       ${fbTile('Фактический расход', 'bu.rent_fact', rent.fact)}
       ${fbTile('Осталось', 'bu.rent_left', rent.left, {mode: 'neg'})}
-    </div></div>
+    </div>${rent.save ? `<div class="sc-r fb-r"><span>На аренду ${fbNormMon(rent.save_month, true)}</span>${fbB('bu.rent_save', rent.save)}</div>` : ''}</div>
     <div class="sc">${fbCapT('Офис')}<div class="fb-one">${office.map(l => `<div class="fb-card">${fbLineRow(l, false, fbBldName(l))}</div>`).join('')}${
       office.length ? '' : `<div class="fb-card add">${isNew('office') ? fbNewRow('office') : `<button class="sc-r fb-plus" onclick="fbFillEdit('new','office')"><span>Добавить офис</span><em>${_FB_PLUS}</em></button>`}</div>`}
     </div></div>
@@ -30527,6 +30592,9 @@ function fbDueHtml(ymd, to){
   return `${d2 ? 'Платёж' : 'Следующий платёж'}: <b class="fb-due ${cls}">${t}</b>`;
 }
 function fbLineSub(l){
+  // билдинг копят с той же даты месяцем раньше: окно началось — «копим с 5.12»
+  if(l.next_due && l.save_start && l.save_start <= _dayIsoFor(0))
+    return `${fbDueHtml(l.next_due, l.next_to)}<span class="fb-save-from">копим с ${+l.save_start.slice(8, 10)}.${l.save_start.slice(5, 7)}</span>`;
   if(l.next_due) return fbDueHtml(l.next_due, l.next_to);
   if(l.period > 1) return [`раз в ${l.period} мес`, `в месяц ${fbFmt(l.plan_m || 0)}`, l.note ? escS(l.note) : ''].filter(Boolean).join(' · ');
   return l.note ? escS(l.note) : '';   // «потратили · осталось» владелец просил не писать

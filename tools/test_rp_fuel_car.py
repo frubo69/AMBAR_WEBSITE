@@ -144,8 +144,10 @@ def приложение():
              "статья": _fn(src, "function fbLinePay(id, who, car, st){"),
              "плитки": _fn(src, "function fbRpSections(b){"),
              "строка истории": _fn(src, "function fbHistRow(e){"),
+             "чем платили": (_fn(src, "function fbPayWayT(e){") or "") + (_fn(src, "function fbPayBtn(e){") or "") or None,
              "история": _fn(src, "function fbHistOpen(line, from){"),
              "запись": _fn(src, "async function fbEntryAdd(book, day){"),
+             "запись с вопросами сервера": _fn(src, "async function fbCrSend(path, body, method){"),
              "кому": re.search(r"const FB_WHO = \[.*?\];", src).group(0) + "\n"
                      + re.search(r"function fbNeedsWho\(l\)\{.*?\}\n", src).group(0),
              "поля": re.search(r"function fbAmt\(id\)\{.*?\}\n", src).group(0) + re.search(r"function fbTxt\(id\)\{.*?\}\n", src).group(0)}
@@ -244,7 +246,8 @@ const walAed = v => v, fmtUsdt = v => v;
   out.sentNoList = SENT.map(b => [b.line, 'car' in b]); SENT.length = 0;
   console.log(JSON.stringify(out));
 })();
-""" % "\n".join(части[k] for k in ("кому", "поля", "плитки", "статья", "машины", "строка истории", "история", "запись"))
+""" % "\n".join(части[k] for k in ("кому", "поля", "плитки", "статья", "машины", "строка истории", "чем платили", "история", "запись",
+                                   "запись с вопросами сервера"))
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
         f.write(js)
     try:
@@ -288,7 +291,7 @@ const walAed = v => v, fmtUsdt = v => v;
     eq("машину убрали, пока смотрели «Историю»: стрелка — на список, со списка — в «РП−»",
        (o["histBackGone"]["first"], o["histBackGone"]["then"]), ([["mount", "people", "car:LF"]], [["rpout"]]))
     eq("в строке «Истории» машина стоит первой, у записи без машины её нет",
-       o["hist"], ["Toyota Yaris · A 10101 · полный бак · записал Тест", "карта"])
+       o["hist"], ["Toyota Yaris · A 10101 · наличными · полный бак · записал Тест", "наличными · карта"])
     eq("в запрос уходит id выбранной машины", o["sentFuel"], [["LF", "c2", 120]])
     eq("у другой статьи поля car в запросе нет", o["sentOther"], [["LO", False]])
     eq("чужая машина в состоянии в запрос другой статьи не попадает", o["sentStale"], [["LO", False]])

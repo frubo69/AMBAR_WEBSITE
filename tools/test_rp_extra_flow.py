@@ -327,6 +327,7 @@ def страница(данные):
         "fbAddToggle": _fn(src, "function fbAddToggle(book){"),
         "fbInSrc": _fn(src, "function fbInSrc(btn){"),
         "fbEntryAdd": _fn(src, "async function fbEntryAdd(book, day){"),
+        "fbCrSend": _fn(src, "async function fbCrSend(path, body, method){"),   # запись с вопросами сервера (16 дек 2026)
         "fbRpInPage": _fn(src, "function fbRpInPage(mode, o){"),
         "fbRpInHist / fbRpExtra": (_line(src, "function fbRpInHist(){") or "") + (_line(src, "function fbRpExtra(){") or "") or None,
         "fbRpExtraHist": _fn(src, "function fbRpExtraHist(from){"),

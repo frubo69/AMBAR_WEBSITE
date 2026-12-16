@@ -258,6 +258,7 @@ const fbWhoPage = id => { NAV.push('who'); }, fbFuelCars = id => { NAV.push('car
 const nbsp = x => typeof x === 'string' ? x.replace(/\u00a0/g, ' ') : x;     // неразрывный пробел в числах — обычным
 const _meName = () => 'Тест', _toast = t => { TOAST.push(nbsp(t)); }, closePinPop = () => {}, fbSelClose = () => false;
 const askDialog = async (...a) => { ASKED.push(a.map(nbsp)); return ASK; }, fbAskDay = async () => true, fbAskPay = async () => PAY;
+const askChoice = async (...a) => { ASKED.push(a.map(nbsp)); return ASK ? 'ok' : null; };   // «Это он / Это другой» (16 дек 2026)
 const accDay = () => F.today, fbShotMark = () => {}, fbBudRepaint = () => {}, fbCrHint = () => {};
 const fbRpDayHtml = () => '', fbRpDayBind = () => {}, fbRpDay = () => F.today, fbRpOutDayFit = () => {}, fbHistHtml = () => '<i>история</i>';
 const fbHistPaint = () => {}, fbRentPayPaint = () => {}, fbSalPayPaint = () => {}, fbSecPaint = () => {}, fbRpInPaint = () => {}, fbRpOutPaint = () => {},
@@ -483,6 +484,9 @@ def страница(данные):
         "fmtUsdt": _fn(src, "function fmtUsdt(n){"),
         "fbDayT": _fn(src, "function fbDayT(day){"),
         "fbCrErr": _fn(src, "function fbCrErr(e){"),
+        # запись с вопросами сервера: «уже есть в отчёте кошелька», «в кармане крипты меньше» (16 дек 2026)
+        "walAed": _line(src, "function walAed(v){"),
+        "fbCrSend": _fn(src, "async function fbCrSend(path, body, method){"),
         "fbAmt / fbTxt": (_line(src, "function fbAmt(id){") or "") + (_line(src, "function fbTxt(id){") or "") or None,
         "fbLineDay": _line(src, "function fbLineDay(b){"),
         # общий итог записи
@@ -580,6 +584,9 @@ def страница(данные):
         "fbHistOpen": _fn(src, "function fbHistOpen(line, from){"),
         "fbHistRow": _fn(src, "function fbHistRow(e){"),
         "fbDepBtnRp": _fn(src, "function fbDepBtnRp(e){"),
+        # чем платили — словами и кнопкой в строке «Истории» (16 дек 2026)
+        "fbPayWayT": _fn(src, "function fbPayWayT(e){"),
+        "fbPayBtn": _fn(src, "function fbPayBtn(e){"),
     }
     нет = [k for k, v in части.items() if not v]
     eq("нашли в owner/index.html все куски", нет, [])

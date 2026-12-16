@@ -226,7 +226,19 @@ async def _build() -> dict:
         log.warning(f"[wallet] сводка журнала не прочитана: {e}")
     return {**main, "label": "Кошелёк", "paid": paid, "old": old,
             "rate": _rate(), "usdt_all": round(всего, 2), "ours_all_aed": _ours(всего),
-            "orders": заказы, "book": книга, "ledger": журнал, "shifts": смены, "at": int(_t.time() * 1000)}
+            "orders": заказы, "book": книга, "ledger": журнал, "shifts": смены, "recon": await _recon(),
+            "at": int(_t.time() * 1000)}
+
+
+async def _recon(month: str = "") -> dict:
+    """Сверка книги с кошельком (wallet_check.recon): поступило и потратили — у
+    приложения и у кошелька. Не посчиталась — пусто: остаток важнее сверки."""
+    try:
+        import wallet_check
+        return await wallet_check.recon(month)
+    except Exception as e:                       # noqa: BLE001
+        log.warning(f"[wallet] сверка не посчитана: {e}")
+        return {}
 
 
 def _is_crypto(o: dict) -> bool:
@@ -1034,12 +1046,19 @@ async def handle_report(request):
     # Журнал по отчёту (владелец, 12 окт 2026): каждая строка — навсегда, а
     # расходы и снятия с первого дня учёта — в книгу финансов. Ошибка здесь
     # назначений не отменяет: они уже записаны.
+    #
+    # Под замком записей криптой: пока строки сверяются с книгой, новая запись
+    # той же траты задвоилась бы.
     журнал: dict = {}
     try:
+        import finance_routes
+        import wallet_check
         import wallet_ledger
         wallet_ledger.with_keys(rows)
-        журнал = await wallet_ledger.store(rows, who, имя)
-        журнал.update(await wallet_ledger.book([r["key"] for r in rows], who))
+        async with finance_routes._CR_LOCK:
+            журнал = await wallet_ledger.store(rows, who, имя)
+            журнал.update(await wallet_ledger.book([r["key"] for r in rows], who))
+            журнал["merged"] = await wallet_check.heal()
         bal = await wallet_ledger.report_balance()
         журнал["balance"] = bal["aed"] if bal else None
         журнал["balance_ts"] = bal["ts"] if bal else 0
@@ -1056,10 +1075,13 @@ async def handle_report(request):
     log.info(f"[wallet] отчёт «{имя}»: строк {len(rows)} · назначено {len(нашли)} · "
              f"спорных {len(спорные)} · трат без перевода {len(траты)} · "
              f"платежей не нашли {len(платежи)} · журнал: новых {журнал.get('new', 0)}, "
-             f"в книгу {журнал.get('booked', 0)}, неразобрано {журнал.get('unassigned', 0)}"
+             f"в книгу {журнал.get('booked', 0)}, уже внесены {журнал.get('dup', 0)}, "
+             f"переведены на крипту {len(журнал.get('switched') or [])}, "
+             f"неразобрано {журнал.get('unassigned', 0)}"
              f"{' · сеть молчала' if offline else ''} · {who or '—'}")
     return web.json_response({
         "ok": True, "rows": len(rows), "matched": len(нашли), "offline": offline, "ledger": журнал,
+        "recon": await _recon(),
         "disputed": [{**_row_out(r), "candidates": [
             {"txid": t["txid"], "amount": t.get("amount"), "ts": t.get("ts")} for t in c[:4]]}
             for r, c in спорные[:20]],
@@ -1146,6 +1168,45 @@ async def handle_ledger_assign(request):
     return web.json_response(r, headers=CORS_HEADERS)
 
 
+@require_owner
+async def handle_recon(request):
+    """GET ?month=YYYY-MM — сверка книги с кошельком за месяц (wallet_check.recon)."""
+    month = str(request.query.get("month") or "")[:7]
+    try:
+        if month:
+            datetime.strptime(month, "%Y-%m")
+    except ValueError:
+        return web.json_response({"error": "bad_month"}, status=400, headers=CORS_HEADERS)
+    import wallet_check
+    try:
+        data = await wallet_check.recon(month)
+    except Exception as e:                       # noqa: BLE001
+        log.warning(f"[wallet] сверка {month} не посчитана: {e}")
+        return web.json_response({"error": "recon_failed"}, status=500, headers=CORS_HEADERS)
+    return web.json_response(data, headers=CORS_HEADERS)
+
+
+@require_owner
+async def handle_ledger_enter(request):
+    """POST {key, as} — внести в книгу трату из отчёта, которой в ней нет."""
+    import finance_routes
+    import wallet_ledger
+    try:
+        body = await request.json()
+    except Exception:                            # noqa: BLE001
+        return web.json_response({"error": "bad_request"}, status=400, headers=CORS_HEADERS)
+    k = str(body.get("key") or "").strip()[:32]
+    if not k:
+        return web.json_response({"error": "no_key"}, status=400, headers=CORS_HEADERS)
+    async with finance_routes._CR_LOCK:
+        r = await wallet_ledger.enter(k, str(body.get("as") or "").strip()[:60])
+    if r.get("error"):
+        код = {"not_found": 404, "booked": 409, "before_start": 409}.get(r["error"], 400)
+        return web.json_response(r, status=код, headers=CORS_HEADERS)
+    _drop_cache()
+    return web.json_response(r, headers=CORS_HEADERS)
+
+
 async def _opt(request):
     return web.Response(status=200, headers=CORS_HEADERS)
 
@@ -1174,4 +1235,9 @@ def setup(app):
     app.router.add_post("/api/owner/wallet/ledger/assign", handle_ledger_assign)
     app.router.add_route("OPTIONS", "/api/owner/wallet/shifts", _opt)
     app.router.add_get("/api/owner/wallet/shifts", handle_shifts)
+    # Сверка (16 дек 2026): книга против кошелька и трата из отчёта — в книгу.
+    app.router.add_route("OPTIONS", "/api/owner/wallet/recon", _opt)
+    app.router.add_get("/api/owner/wallet/recon", handle_recon)
+    app.router.add_route("OPTIONS", "/api/owner/wallet/ledger/enter", _opt)
+    app.router.add_post("/api/owner/wallet/ledger/enter", handle_ledger_enter)
     log.info("[wallet] routes mounted")

@@ -45,9 +45,11 @@ cash_math.book_crypto считает и там, и здесь) с первого
 комиссии. Половина — расход РП «криптой» (обычная запись РП− с pay=crypto,
 связанная с выводом).
 
-Правило времени: ни один карман не уходит в минус НИ В ОДИН день. Расход,
-вывод или перевод днём D проходит, только если на конец D и каждого следующего
-дня в кармане хватает (rp_min_from).
+Правило времени: на конец дня D и каждого следующего дня в кармане должно
+хватать (rp_min_from). Не хватает — перевод между РП и ЧП не проходит, а
+расход, вывод и забранное из ЧП сервер сначала переспрашивает (409 no_crypto):
+деньги с кошелька уже ушли, и запись «всё равно» (force) принимается — не
+записать её значило бы, что кошелёк с книгой не сойдётся (16 дек 2026).
 
 Крипта дня вся идёт в РП+ этого дня, больше она нормы или нет; сколько
 наличных докладывать до нормы — решает finance_routes.build. На следующие дни
@@ -63,11 +65,11 @@ cash_math.book_crypto считает и там, и здесь) с первого
   на кошельке = остаток по отчёту (последняя строка с «Баланс после»)
                 + пришло по сети после неё (переводы, не вошедшие в отчёт)
                 − ушло после неё по нашим записям (РП− криптой, выводы в
-                  наличные, забранное из ЧП криптой — те, что не из самого
-                  отчёта).
+                  наличные со всей комиссией, забранное из ЧП криптой — те,
+                  которых в отчёте ещё нет: wallet_check).
 
-Карманы от этого числа не зависят; разница «на кошельке − (РП + ЧП)» — то, что
-пришло или ушло мимо книги.
+Карманы от этого числа не зависят; сходится ли книга с кошельком и из чего
+сложилась разница — wallet_check.recon (экран «Кошелёк» → «Сверка»).
 """
 import logging
 import time
@@ -274,46 +276,16 @@ def _deltas(заказы: dict, entries: list) -> tuple:
 
 async def _by_report(entries: list, book: float) -> dict | None:
     """Остаток по отчёту владельца кошелька и что было после него. None —
-    отчёта ещё не загружали."""
-    import wallet_ledger
-    bal = await wallet_ledger.report_balance(for_book=True)
-    if not bal or bal.get("aed") is None:
+    отчёта ещё не загружали. Какие наши записи в отчёте уже есть, решает
+    wallet_check: та же трата в пределах недели, а не только «день позже» —
+    расход, внесённый через два дня после того, как его оплатили, в остатке
+    уже сидит и второй раз его не уменьшает."""
+    import wallet_check
+    st = await wallet_check.standing(entries)
+    if not st:
         return None
-    ts0, day0 = int(bal["ts"] or 0), str(bal.get("day") or "")
-    k = rate()
-    # Пришло по сети после отчёта: переводы, которых в отчёте нет (сошедшиеся
-    # с его строками уже сидят в остатке).
-    свои = await db.wallet_ledger_txids()
-    moves = await db.crypto_moves("in")
-    inflow_after = _r(sum(float(m.get("usdt") or 0) * k for m in moves
-                          if int(m.get("ts") or 0) > ts0 - 60_000 and m.get("txid") not in свои
-                          and int(m.get("ts") or 0) > ts0 - 60_000))
-    # Ушло после отчёта по нашим записям — не из самого отчёта: РП−
-    # криптой (кроме строк комиссии: комиссия целиком сидит в выводе), выводы
-    # в наличные вместе с комиссией и забранное из ЧП криптой. Перевод криптой
-    # между карманами РП и ЧП с кошелька ничего не уносит.
-    spent_after = 0.0
-    for e in entries:
-        if e.get("wal"):
-            continue
-        day = str(e.get("day") or "")
-        at = e.get("at")
-        try:
-            at_ms = int(at.timestamp() * 1000) if at else 0
-        except Exception:                                   # noqa: BLE001
-            at_ms = 0
-        после = day > day0 or (day == day0 and at_ms > ts0)
-        if not после:
-            continue
-        if e.get("book") == "rp" and e.get("pay") == "crypto" and not e.get("fee_of"):
-            spent_after += float(e.get("amount") or 0)
-        elif e.get("book") == "in" and e.get("src") == "crypto":
-            spent_after += float(e.get("amount") or 0) + float(e.get("fee") or 0)
-        elif e.get("book") == "np" and e.get("pay") == "crypto":
-            spent_after += float(e.get("amount") or 0)
-    total = _r(float(bal["aed"]) + inflow_after - spent_after)
-    return {"balance": _r(bal["aed"]), "ts": ts0, "day": day0, "inflow_after": inflow_after,
-            "spent_after": _r(spent_after), "total": total, "diff": _r(total - book)}
+    return {"balance": st["aed"], "ts": st["ts"], "day": st["day"], "inflow_after": st["inflow_after"],
+            "spent_after": st["spent_after"], "total": st["total"], "diff": _r(st["total"] - book)}
 
 
 def rp_min_from(по_дням: dict, day: str) -> float:
@@ -434,6 +406,19 @@ async def loop(every: int = 300):
     видеть ночной приход, даже если экран кошелька никто не открывал."""
     import asyncio
     await asyncio.sleep(20)
+    try:
+        # Расходы, записанные дважды — отчётом и рукой другим днём (до 16 дек
+        # 2026 отчёт сверялся с записями только того же дня), — одной записью.
+        # Второй запуск ничего не находит.
+        import finance_routes
+        import wallet_check
+        async with finance_routes._CR_LOCK:
+            слито = await wallet_check.heal()
+        if слито:
+            log.info(f"[crypto] записей, задвоенных отчётом, убрано {len(слито)}: "
+                     + ", ".join(f"{x['amount']} ({x['day']} — внесено {x['hand_day']})" for x in слито))
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[crypto] задвоенные записи не проверены: {e}")
     while True:
         try:
             r = await sync()

@@ -20,7 +20,8 @@
        не меняет — ни у своего дня, ни у следующих; предел перевода — остаток
        кармана РП;
      • отказы без следа: больше, чем в кармане этим днём и каждым следующим
-       (409 no_crypto {have, pocket}, force не снимает), крипта в Барракуду
+       (409 no_crypto {have, pocket}, force не снимает; «Забрать» из ЧП
+       криптой с force с 16 дек 2026 принимается), крипта в Барракуду
        и из неё, счёт сам в себя, до начала учёта, незнакомое «чем», сумма
        не та, без входа;
      • обратно ЧП → РП: крипта возвращается в карман РП, в РП+ дня не идёт и
@@ -64,7 +65,7 @@ from aiohttp.test_utils import TestClient, TestServer                 # noqa: E4
 from mongomock_motor import AsyncMongoMockClient                      # noqa: E402
 import db, finance_routes as fr, finance_calc as calc, owner_auth, backdate, rates   # noqa: E402
 import crypto_book as cb, fin_start, wallet_ledger, tron              # noqa: E402
-import wallet_routes as wr                                            # noqa: E402
+import wallet_routes as wr, wallet_check as wc                        # noqa: E402
 import test_fin_done_flow as DF                                       # noqa: E402 — обвязка страницы: DOM, оболочки, сеть
 
 СТРАНИЦА = os.environ.get("AMBAR_PAGE") or os.path.join(ROOT, "owner", "index.html")
@@ -241,8 +242,11 @@ async def сценарий():
         eq("без входа — 401", st, 401)
         st, r = await post({"day": Д11, "book": "np", "amount": 6001, "pay": "crypto", "who": "Владелец", "comment": "себе", "as": "Старший"}); Ф["err_np_take"] = копия(r)
         eq("забрать из ЧП криптой 6 001 — отказ: в кармане ЧП 6 000", (st, r.get("error"), r.get("have"), r.get("pocket")), (409, "no_crypto", 6000.0, "np"))
+        st, r = await post({"day": Д8, "book": "np", "amount": 4001, "pay": "crypto", "who": "Владелец", "comment": "себе", "as": "Старший"})
+        eq("забрать 8-м числом 4 001 — отказ: на конец 8-го в ЧП 4 000", (st, r.get("error"), r.get("have"), r.get("pocket")), (409, "no_crypto", 4000.0, "np"))
+        # С 16 дек 2026 забранное «всё равно» (force) записывается: крипта с кошелька уже ушла.
         st, r = await post({"day": Д8, "book": "np", "amount": 4001, "pay": "crypto", "who": "Владелец", "comment": "себе", "force": True, "as": "Старший"})
-        eq("забрать 8-м числом 4 001 — отказ и с force: на конец 8-го в ЧП 4 000", (st, r.get("error"), r.get("have"), r.get("pocket")), (409, "no_crypto", 4000.0, "np"))
+        eq("с force — записано, и его можно убрать", ((st, r.get("ok")), (await убрать(r.get("id")))[0]), ((200, True), 200))
         st, r = await post({"day": Д7, "book": "np", "amount": 10, "pay": "crypto", "who": "Владелец", "comment": "себе", "as": "Старший"})
         eq("забрать криптой до начала учёта — 409 before_start", (st, r.get("error")), (409, "before_start"))
         eq("после отказов записей столько же, карманы те же", (await записей() - было, await карманы()), (0, (12750.0, 6000.0, 18750.0)))
@@ -470,8 +474,12 @@ const N = s => String(s == null ? '' : s).replace(/[  ]/g, ' ');
   out.takeUndo = {pay: FB.npAct && FB.npAct.pay, radios: radios('fbNpPay'), amt: EL.fbNpAmt && EL.fbNpAmt.value, who: EL.fbNpWho && EL.fbNpWho.value,
                   sub: N(TEXT.accSub), btn: EL.fbNpGo && N(B('fbNpGo')[0]), toast: toasts()};
   type('fbNpAmt', '99999');
+  // в кармане ЧП меньше: с 16 дек 2026 — вопрос «записать всё равно?»; «Вернуться назад» — форма как была
+  asked = ASKED.length; sent = SENT.length; ASK = false;
   ANSWERS.push({fail: F.err_np_take}); await click('fbNpGo'); await tick();
-  out.takeErr = {toast: toasts(), form: !!EL.fbNpAmt, card: !!EL.fdCard};
+  out.takeErr = {toast: toasts(), form: !!EL.fbNpAmt, card: !!EL.fdCard, asked: ASKED.slice(asked).map(a => a.slice(0, 4)), sent: SENT.length - sent,
+                 amt: EL.fbNpAmt && EL.fbNpAmt.value};
+  ASK = true;
   ANSWERS.push({fail: {error: 'boom'}}); await click('fbNpGo'); await tick();
   out.takeErrAny = toasts();
   // назад к наличным — запрос без «криптой»
@@ -506,6 +514,8 @@ def страница(данные, src=None):
         "fmtUsdt": _fn(src, "function fmtUsdt(n){"),
         "fbDayT": _fn(src, "function fbDayT(day){"),
         "fbCrErr": _fn(src, "function fbCrErr(e){"),
+        "walAed": _line(src, "function walAed(v){"),
+        "fbCrSend": _fn(src, "async function fbCrSend(path, body, method){"),
         "fbAmt / fbTxt": (_line(src, "function fbAmt(id){") or "") + (_line(src, "function fbTxt(id){") or "") or None,
         "fbLineDay": _line(src, "function fbLineDay(b){"),
         "FD": _line(src, "const FD = {x: null};"),
@@ -645,14 +655,16 @@ def сверка(r, src, части):
     eq("выбрали «Криптой»: под заголовком — крипта ЧП; кнопка ведёт по шагам и называет «криптой»",
        (g("takeCr", "pay"), g("takeCr", "sub"), g("takeCr", "btn1"), g("takeCr", "btn2")), ("crypto", "ЧП криптой · 6 000 AED", "Далее", "Забрать криптой 1 500 AED"))
     eq("запрос один: выплата из ЧП с пометкой «криптой»", g("takeSent"),
-       [["POST", "book/entry", {"day": СЕГОДНЯ, "book": "np", "amount": 1500, "comment": "себе", "who": "Владелец", "line": "", "as": "Тест", "pay": "crypto"}]])
+       [["POST", "book/entry", {"day": СЕГОДНЯ, "book": "np", "amount": 1500, "comment": "себе", "who": "Владелец", "line": "", "as": "Тест", "pay": "crypto", "ask": 1}]])
     eq("итог: «Забрано · криптой», что стало в кармане ЧП",
        (g("takeDone", "card"), g("takeDone", "text"), g("takeDone", "dock"), g("takeDone", "keys"), g("takeDone", "sub")),
        (True, "Забрано 1 500 AED криптой Кому Владелец За что себе День 11 декабря, ЧЧ:ММ На счёте ЧП криптой 4 500 AED", ["Отменить запись", "Готово"], ["safe.np_cr"], "ЧП криптой · 4 500 AED"))
     eq("«Отменить запись»: форма вернулась с набранным и с «Криптой»",
        (g("takeUndo", "pay"), g("takeUndo", "radios"), g("takeUndo", "amt"), g("takeUndo", "who"), g("takeUndo", "sub"), g("takeUndo", "btn"), g("takeUndo", "toast")),
        ("crypto", ["cash:false", "crypto:true"], "1500", "Владелец", "ЧП криптой · 6 000 AED", "Забрать криптой 1 500 AED", ["Запись отменена"]))
-    eq("отказ «в кармане ЧП столько нет» — словами, форма на месте", (g("takeErr", "toast"), g("takeErr", "form"), g("takeErr", "card")), (["В ЧП криптой только 6 000 AED"], True, False))
+    eq("в кармане ЧП меньше — вопрос «записать всё равно?»; «Вернуться назад» — второго запроса нет, форма с набранным на месте",
+       (g("takeErr", "asked"), g("takeErr", "sent"), g("takeErr", "toast"), g("takeErr", "form"), g("takeErr", "card"), g("takeErr", "amt")),
+       ([["В ЧП криптой только 6 000 AED", "", "Записать всё равно", "Вернуться назад"]], 1, [], True, False, "99999"))
     eq("прочий отказ — «Не удалось забрать»", g("takeErrAny"), ["Не удалось забрать"])
     eq("назад «Наличными»: под заголовком наличные ЧП, кнопка и запрос — без «криптой»",
        (g("takeCash", "pay"), g("takeCash", "sub"), g("takeCash", "btn"), [("pay" in x, x.get("book"), x.get("amount")) for x in (g("takeCashSent") or [])]),
@@ -732,15 +744,17 @@ def _подмена(mod, имя, a, b):
     ("в отказе не назван карман", fr, "_cr_spend_check", '"have": have, "pocket": pocket}', '"have": have}'),
     ("остаток кармана — на сегодня, а не на день записи", fr, "_cr_spend_check",
      'crypto_book.rp_min_from(st["np_by_day" if pocket == "np" else "by_day"], day)', 'sum(st["np_by_day" if pocket == "np" else "by_day"].values())'),
-    ("перевод из ЧП и выплата из ЧП проверяются по карману РП", fr, "handle_entry_add",
-     'отказ = await _cr_spend_check(day, amount, mv_from if book == "mv" else "np")', 'отказ = await _cr_spend_check(day, amount, "rp")'),
+    ("перевод из ЧП проверяется по карману РП", fr, "handle_entry_add",
+     'отказ = await _cr_spend_check(day, amount, mv_from)', 'отказ = await _cr_spend_check(day, amount, "rp")'),
+    ("выплата из ЧП проверяется по карману РП", fr, "handle_entry_add",
+     'pocket="np" if book == "np" else "rp")', 'pocket="rp")'),
     ("перевод криптой не проверяется вовсе", fr, "handle_entry_add",
-     'отказ = await _cr_spend_check(day, amount, mv_from if book == "mv" else "np")', 'отказ = None if book == "mv" else await _cr_spend_check(day, amount, "np")'),
+     'отказ = await _cr_spend_check(day, amount, mv_from)', 'отказ = None'),
     ("крипту переводят и в Барракуду", fr, "handle_entry_add", 'if book == "mv" and pay_way == "crypto" and {mv_from, mv_to} != {"rp", "np"}:', "if False:"),
     ("перевод криптой упирается в наличные стопки", fr, "handle_entry_add", 'if not force and pay_way != "crypto":', "if not force:"),
     ("наличный перевод наличных не проверяет", fr, "handle_entry_add", 'if not force and pay_way != "crypto":', "if False:"),
     ("пометка «криптой» в запись не пишется", fr, "handle_entry_add", '            doc["pay"] = "crypto"\n', "            pass\n"),
-    ("force снимает отказ «крипты нет»", fr, "handle_entry_add", "            if отказ:\n                return _json(отказ, 409)\n            doc[\"pay\"] = \"crypto\"",
+    ("force снимает отказ «крипты нет» у перевода", fr, "handle_entry_add", "            if отказ:\n                return _json(отказ, 409)\n            doc[\"pay\"] = \"crypto\"",
      "            if отказ and not force:\n                return _json(отказ, 409)\n            doc[\"pay\"] = \"crypto\""),
     ("владельцам о переводе не сказано «криптой»", fr, "handle_entry_add", '+ (" криптой" if pay_way == "crypto" and book != "rp" else ""),', '+ "",'),
     ("…а о расходе из РП сказано", fr, "handle_entry_add", '+ (" криптой" if pay_way == "crypto" and book != "rp" else ""),', '+ (" криптой" if pay_way == "crypto" else ""),'),
@@ -753,9 +767,9 @@ def _подмена(mod, имя, a, b):
     ("обратный перевод карманы не двигает", cb, "_deltas", 'итог["to_rp"] += a; put(чп, day, -a); put(рп, day, a)', 'итог["to_rp"] += a'),
     ("забранное криптой из кармана ЧП не уходит", cb, "_deltas", 'итог["np_out"] += a; put(чп, day, -a)', 'итог["np_out"] += a'),
     ("на кошельке — только карман РП", cb, "state", "book = _r(rp + np_)", "book = _r(rp)"),
-    ("переводы между карманами — «потрачено после отчёта»", cb, "_by_report",
-     'elif e.get("book") == "np" and e.get("pay") == "crypto":', 'elif e.get("pay") == "crypto":'),
-    ("забранное из ЧП после отчёта с кошелька «не ушло»", cb, "_by_report", 'elif e.get("book") == "np" and e.get("pay") == "crypto":', "elif False:"),
+    ("переводы между карманами — «потрачено после отчёта»", wc, "gone",
+     'if e.get("book") == "np" and e.get("pay") == "crypto":', 'if e.get("pay") == "crypto":'),
+    ("забранное из ЧП после отчёта с кошелька «не ушло»", wc, "gone", 'if e.get("book") == "np" and e.get("pay") == "crypto":', "if False:"),
     ("перевод криптой лёг и в наличные стопки сейфа", calc, "compute", "cr_to_rp += a\n                continue", "cr_to_rp += a"),
     ("забранное криптой уходит и из наличных ЧП", calc, "compute", "np_st = np_st + np_c - (pay_sum - pay_cr) - pay_b_extra + mv_np", "np_st = np_st + np_c - pay_sum - pay_b_extra + mv_np"),
     ("забранное криптой из крипты ЧП в книге месяца не уходит", calc, "compute", "np_cr = np_cr + mv_cr - pay_cr", "np_cr = np_cr + mv_cr"),
@@ -867,8 +881,11 @@ async def поломки():
      r"""x.cr ? ['На счёте ЧП криптой', fdAed(s.np_cr, 'safe.np_cr')] : ['На счёте ЧП', fdAed(s.np, 'safe.np')],""", r"""['На счёте ЧП', fdAed(s.np, 'safe.np')],"""),
     ("после отмены «Забрать» возвращается наличным",
      r"""fbNpAct(a.kind, {to, pay: a.pay, amt: typed,""", r"""fbNpAct(a.kind, {to, amt: typed,"""),
-    ("отказ «в ЧП столько нет» — без слов",
-     r"""_toast(fbCrErr(e) || 'Не удалось забрать'); return;""", r"""_toast('Не удалось забрать'); return;"""),
+    # с 16 дек 2026 «в кармане меньше» у «Забрать» — вопрос «записать всё равно?» (fbCrSend), а не отказ
+    ("в кармане ЧП меньше — вопрос не говорит, сколько есть",
+     r"""`В ${p.pocket === 'np' ? 'ЧП' : 'РП'} криптой только ${walAed(p.have)} AED`""", r"""'Криптой не хватает'"""),
+    ("в кармане ЧП меньше — молча пишет в минус, не спросив",
+     r"""if(p.error === 'no_crypto' && !extra.force){""", r"""if(p.error === 'no_crypto' && !extra.force && false){"""),
     ("операции ЧП не подписывают переводы «криптой»",
      r"""const cr = e.pay === 'crypto' ? ' · криптой' : '';
       if(e.from === 'np')""", r"""const cr = '';

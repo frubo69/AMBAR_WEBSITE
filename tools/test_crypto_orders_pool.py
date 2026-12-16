@@ -43,7 +43,8 @@ owner/index.html в node. Крипта первых дней — числа из
     крипту не трогает; дни подтверждают в любом порядке;
   • расход криптой и вывод в наличные (с нашей половиной комиссии) — из
     кармана РП; задним числом — не больше остатка на конец того дня и каждого
-    после него (409 no_crypto {have, pocket}, force не снимает); до начала
+    после него (409 no_crypto {have, pocket}; с 16 дек 2026 «записать всё
+    равно» — force — принимается: деньги уже ушли); до начала
     учёта — 409 before_start;
   • записи и дни, сделанные до 12 дек (cr_free / cr_rp / fee_free у записей,
     collected_cr у дня), читаются по новому правилу: расход и вывод — из
@@ -315,8 +316,12 @@ async def сценарий():
            ((31090.0, 9000.0, 22090.0, 62180.0, 18450.0, 0.0), 18450.0, 300.0, 300.0, 400.0, 1500))
         st, r = await post(ENTRY, {"day": Д8, "book": "rp", "amount": 11351, "pay": "crypto", "comment": "задним числом", "as": "Старший"})
         eq("8-м числом 11 351 — отказ: в кармане на конец 8-го было 11 350", (st, r.get("error"), r.get("have"), r.get("pocket")), (409, "no_crypto", 11350.0, "rp"))
+        # С 16 дек 2026 расход, которому не хватает кармана, записывают «всё равно»
+        # (force): деньги с кошелька уже ушли, а незаписанный расход — дыра в сверке.
         st, r = await post(ENTRY, {"day": Д8, "book": "rp", "amount": 11351, "pay": "crypto", "comment": "задним числом", "force": True, "as": "Старший"})
-        eq("force этого не снимает", (st, r.get("error")), (409, "no_crypto"))
+        eq("с force — записан: деньги уже ушли с кошелька", (st, r.get("ok")), (200, True))
+        st, _ = await зови("DELETE", ENTRY, {"id": r.get("id"), "as": "Старший"})
+        eq("его убрали — карман РП как был", (st, (await cb.state())["rp"]), (200, 18450.0))
         st, r = await post(ENTRY, {"day": Д8, "book": "rp", "amount": 11350, "pay": "crypto", "comment": "задним числом", "as": "Старший"})
         eq("8-м числом ровно 11 350 — принят", (st, r.get("ok")), (200, True))
         расход_8 = r.get("id")
@@ -803,10 +808,10 @@ def _подмена(mod, имя, a, b):
      'crypto_book.rp_min_from(st["np_by_day" if pocket == "np" else "by_day"], day)', 'sum(st["np_by_day" if pocket == "np" else "by_day"].values())'),
     ("остаток дня записи не считает дни после него", cb, "rp_min_from", "мин = бег if мин is None else min(мин, бег)", "мин = бег if мин is None else мин"),
     ("остаток дня записи берёт только конец периода", cb, "rp_min_from", "мин = бег if мин is None else min(мин, бег)", "мин = бег"),
-    ("force снимает отказ «крипты нет»", fr, "handle_entry_add", "            if отказ:\n                return _json(отказ, 409)\n            doc[\"pay\"] = \"crypto\"",
-     "            if отказ and not force:\n                return _json(отказ, 409)\n            doc[\"pay\"] = \"crypto\""),
+    ("расход «всё равно» (force) не записывается, как до 16 дек 2026", fr, "_cr_gate",
+     'if not двойник and not body.get("force"):', "if not двойник:"),
     ("вывод в наличные проверяется без нашей половины комиссии", fr, "handle_entry_add",
-     "отказ = await _cr_spend_check(day, round(amount + наша, 2))", "отказ = await _cr_spend_check(day, amount)"),
+     "need=round(amount + наша, 2))", "need=amount)"),
     ("наша половина комиссии — вся комиссия", fr, "handle_entry_add", "наша = round(fee * crypto_book.FEE_OURS, 2)", "наша = fee"),
     ("комиссия вывода не пишется расходом РП−", fr, "handle_entry_add", "        if комиссия:\n            await db.fin_entry_add(комиссия)", "        if False:\n            await db.fin_entry_add(комиссия)"),
     ("расход криптой до начала учёта принимается", fr, "handle_entry_add", 'if book != "rp" or deposit or src or pay_way == "crypto":', 'if book != "rp" or deposit or src:'),

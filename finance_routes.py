@@ -1638,6 +1638,61 @@ async def _cr_spend_check(day: str, amount: float, pocket: str = "rp") -> dict |
     return None
 
 
+async def _cr_gate(body: dict, book: str, day: str, amount: float, *, fee: float = 0.0,
+                   need: float | None = None, pocket: str = "rp") -> tuple:
+    """Что спросить, прежде чем записать трату криптой (под _CR_LOCK).
+    → (отказ 409 | None, запись из отчёта, которую эта заменит | None, строки
+    отчёта, про которые сказано «это другой расход»).
+
+    Владелец, 16 дек 2026: «нужно сделать все максимально понятно и
+    максимально правильно… на всех этапах». Два вопроса, оба задаёт страница:
+    • такая трата уже пришла отчётом кошелька — in_report {twin}: «это он»
+      (twin = id той записи) — останется эта, «другой» (twin = "no") — запишем
+      отдельно. Молча не решаем: записать — задвоить, слить — потерять.
+      Страница, открытая до выкладки, поля ask не шлёт — её не спрашиваем,
+      ответить ей нечем;
+    • крипты в кармане меньше — no_crypto {have, pocket}: деньги с кошелька уже
+      ушли, и с force запись принимается. До 16 дек 2026 не принималась вовсе."""
+    import wallet_check
+    ответ, двойник, другой = str(body.get("twin") or ""), None, []
+    if ответ or body.get("ask"):
+        похожие = await wallet_check.twins(book, day, amount, fee)
+        if ответ == "no":
+            другой = [x["key"] for x in похожие]
+        else:
+            двойник = next((x for x in похожие if x["id"] == ответ), None)
+            if похожие and not двойник:
+                return {"error": "in_report", "twin": похожие[0]}, None, []
+    if not двойник and not body.get("force"):
+        отказ = await _cr_spend_check(day, amount if need is None else need, pocket)
+        if отказ:
+            return отказ, None, []
+    return None, двойник, другой
+
+
+async def _cr_done(doc: dict, двойник: dict | None) -> None:
+    """После записи траты криптой: запись из отчёта, которую она заменила, —
+    убрать; ответ экрана «Кошелёк» из кэша больше не верен."""
+    import wallet_check
+    import wallet_routes
+    if двойник:
+        await wallet_check.absorb(двойник["id"], doc)
+    wallet_routes._drop_cache()
+
+
+async def _cr_gone(e: dict | None) -> None:
+    """Запись убрали или сказали, что платили наличными (под _CR_LOCK): если
+    она уносила крипту с кошелька, строка отчёта, в которой её узнали, снова
+    сама по себе (wallet_check.release)."""
+    if not e or (e.get("pay") != "crypto" and e.get("src") != "crypto"):
+        return
+    import wallet_check
+    import wallet_routes
+    if e.get("book") != "mv":
+        await wallet_check.release(e)
+    wallet_routes._drop_cache()
+
+
 @require_owner
 async def handle_day_set(request):
     """POST {day, field, value, as} — одно ручное поле дня. value пустое —
@@ -1960,7 +2015,9 @@ async def handle_entry_add(request):
     12 дек 2026: «надо добавить возможность забирать крипту из рп в чп тоже /
     то есть сделать такой вид перевода»), другие пары счетов — 400 bad_move;
     выплата из прибыли — из кармана ЧП. В кармане не хватает (этим днём или
-    любым следующим) — 409 no_crypto {have, pocket}; force этого не снимает."""
+    любым следующим) — 409 no_crypto {have, pocket}: перевод так и не пройдёт,
+    а расход, вывод в наличные и выплата пройдут с force — деньги уже ушли.
+    Такая трата уже пришла отчётом кошелька — 409 in_report (_cr_gate)."""
     try:
         body = await request.json()
         day = _day_arg(body.get("day"))
@@ -2123,14 +2180,22 @@ async def handle_entry_add(request):
             if amount > have + 0.005:
                 return _json({"error": "not_enough", "have": calc._i(have), "from": mv_from,
                               "from_t": STACK_T[mv_from]}, 409)
+    if book == "rp" and pay_way == "cash":
+        # «Наличными» — тоже ответ и лежит в записи: расход без поля pay — тот,
+        # у которого чем платили не спросили (wallet_check.lookalikes)
+        doc["pay"] = "cash"
     async with _CR_LOCK:
+        двойник, другой = None, []
         if pay_way == "crypto":
-            if book == "rp":
-                # криптой уходит только то, что не покрыто депозитом
-                отказ = await _cr_spend_check(day, amount - dep_use) if amount - dep_use > 0.005 else None
-            else:
-                # перевод — из кармана, откуда переводят; выплата из прибыли — из кармана ЧП
-                отказ = await _cr_spend_check(day, amount, mv_from if book == "mv" else "np")
+            отказ = None
+            if book == "mv":
+                # перевод — из кармана, откуда переводят
+                отказ = await _cr_spend_check(day, amount, mv_from)
+            elif amount - dep_use > 0.005:
+                # криптой уходит только то, что не покрыто депозитом; выплата из
+                # прибыли — из кармана ЧП
+                отказ, двойник, другой = await _cr_gate(body, book, day, amount - dep_use,
+                                                        pocket="np" if book == "np" else "rp")
             if отказ:
                 return _json(отказ, 409)
             doc["pay"] = "crypto"
@@ -2143,7 +2208,7 @@ async def handle_entry_add(request):
             курс = crypto_book.rate()
             fee = round(float(fee_usdt) * курс, 2)                 # вся комиссия, в наших дирхамах
             наша = round(fee * crypto_book.FEE_OURS, 2)            # половина — на нас
-            отказ = await _cr_spend_check(day, round(amount + наша, 2))
+            отказ, двойник, другой = await _cr_gate(body, book, day, amount, fee=fee, need=round(amount + наша, 2))
             if отказ:
                 return _json(отказ, 409)
             if наша > 0:
@@ -2155,16 +2220,21 @@ async def handle_entry_add(request):
                             "fee_of": doc["_id"], "fee_usdt": fee_usdt, "fee": fee}
                 doc.update(fee_usdt=fee_usdt, fee=fee, fee_ours=наша,
                            fee_entry=комиссия["_id"], fee_rate=курс)
+        if другой:
+            doc["chk"] = другой
         if photo:
             await db.expense_photo_set("fin:" + doc["_id"], photo, thumb)
         await db.fin_entry_add(doc)
         if комиссия:
             await db.fin_entry_add(комиссия)
+        if pay_way == "crypto" or src == "crypto":
+            await _cr_done(doc, двойник)
     await _touch(day[:7])
     log.info(f"[fin] {day} {book} +{amount} «{doc['comment']}» {who} · {by or '—'}"
              + (f" · машина {doc['car_t']}" if doc.get("car_t") else "")
              + (f" · {STACK_T[mv_from]} → {STACK_T[mv_to]}" + (" · force" if force else "") if book == "mv" else "")
-             + (" · криптой" if pay_way == "crypto" else "")
+             + (" · криптой" if pay_way == "crypto" else " · наличными" if pay_way == "cash" and book == "rp" else "")
+             + (" · запись из отчёта заменена" if двойник else " · не та, что в отчёте" if другой else "")
              + (" · депозит" if deposit else "")
              + (" · чек" if photo else " · чека нет" if no_receipt else "")
              + (f" · из депозита {doc['dep_use']}" if doc.get("dep_use") else "")
@@ -2177,7 +2247,7 @@ async def handle_entry_add(request):
                           f"{amount} AED {who} {doc['comment']}".strip()
                           + (f" · {doc['car_t']}" if doc.get("car_t") else ""))
     return _json({"ok": True, "id": doc["_id"], "fee": doc.get("fee"), "fee_ours": doc.get("fee_ours"),
-                  "fee_id": doc.get("fee_entry") or "",
+                  "fee_id": doc.get("fee_entry") or "", "in_report": bool(двойник),
                   "book": await build(day[:7])})
 
 
@@ -2353,6 +2423,79 @@ async def handle_entry_no_receipt(request):
 
 
 @require_owner
+async def handle_entry_pay(request):
+    """POST {id, pay: cash | crypto, ask, twin, force, as} — чем на самом деле
+    оплатили уже внесённый расход из РП. Владелец, 16 дек 2026: «почему когда я
+    заполняю rp-, мне не предлагаются опции, откуда это списывать… почему ты
+    просто из РП берешь»: расходы, записанные, пока страница не спрашивала,
+    стоят наличными, и поправить их можно было только отменив и внеся заново.
+
+    Деньги переезжают между наличной стопкой РП и кошельком тем же днём, каким
+    стоит расход. Депозит, выделенный из расхода, меняется вместе с ним — с
+    кошелька (или из сейфа) они ушли одним разом. Криптой — только с первого
+    дня учёта и теми же вопросами, что при записи (_cr_gate). Наличными — строка
+    отчёта, в которой этот расход узнали, снова сама по себе.
+
+    Не меняется: из выручки на руках у водителя, комиссия вывода (400
+    no_switch) и расход из отчёта кошелька (409 from_report): там сказано, что
+    деньги ушли с кошелька."""
+    try:
+        body = await request.json()
+        eid = str(body.get("id") or "")
+        way = str(body.get("pay") or "")
+    except Exception:                             # noqa: BLE001
+        return _json({"error": "bad_request"}, 400)
+    if way not in ("cash", "crypto"):
+        return _json({"error": "bad_pay"}, 400)
+    import crypto_book
+    by = _who(body)
+    двойник = None
+    async with _CR_LOCK:
+        old = await db.fin_entry_get(eid) if eid else None
+        if not old:
+            return _json({"error": "not_found"}, 404)
+        if (old.get("book") if old.get("book") in BOOKS else "rp") != "rp":
+            return _json({"error": "bad_book"}, 400)
+        if old.get("pay") == "hands" or old.get("fee_of"):
+            return _json({"error": "no_switch"}, 400)
+        if old.get("wal"):
+            return _json({"error": "from_report"}, 409)
+        day = str(old.get("day") or "")
+        root = str(old.get("split_of") or eid)
+        parts = await db.fin_entries_where({"$or": [{"_id": root}, {"split_of": root}]}) or [old]
+        сумма = calc._i(sum(crypto_book._spent(x) for x in parts))
+        было = "crypto" if old.get("pay") == "crypto" else "cash"
+        fields = {"pay": way, "pay_at": datetime.now(timezone.utc), "pay_by": by}
+        if way == "crypto" and было != "crypto":
+            if отказ := await _before_start(day):
+                return _json(отказ, 409)
+            другой = []
+            if сумма > 0.005:
+                отказ, двойник, другой = await _cr_gate(body, "rp", day, сумма)
+                if отказ:
+                    return _json(отказ, 409)
+            if другой:
+                fields["chk"] = другой
+        for x in parts:
+            await db.fin_entry_set(str(x["_id"]), fields)
+        if way != было:
+            if way == "crypto":
+                await _cr_done(next((x for x in parts if str(x["_id"]) == root), old), двойник)
+            else:
+                for x in parts:
+                    await _cr_gone(x)
+    if way != было:
+        await _touch(day[:7])
+        слово = {"cash": "наличными", "crypto": "криптой"}
+        log.info(f"[fin] {day} rp {сумма} «{old.get('comment') or ''}» оплачено {слово[way]} (было {слово[было]})"
+                 f"{' · запись из отчёта заменена' if двойник else ''} · {by or '—'}")
+        await backdate.notify(day, by, f"финансы: расход из РП оплачен {слово[way]}, а не {слово[было]}",
+                              f"{сумма} AED {old.get('who') or ''} {old.get('comment') or ''}".strip())
+    return _json({"ok": True, "id": eid, "pay": way, "was": было, "in_report": bool(двойник),
+                  "book": await build(day[:7])})
+
+
+@require_owner
 async def handle_entry_del(request):
     """DELETE {id, as} — убрать строку; аванс тянет за собой своё удержание.
     Перевод криптой между карманами РП и ЧП убирается, только пока крипта лежит
@@ -2401,6 +2544,8 @@ async def handle_entry_del(request):
         if old.get("fee_of"):
             await db.fin_entry_unset(str(old["fee_of"]),
                                      ["fee_usdt", "fee", "fee_ours", "fee_free", "fee_entry", "fee_rate"])
+        else:
+            await _cr_gone(old)
     if old.get("photo"):
         await db.expense_photo_del("fin:" + eid)
     if old.get("item"):
@@ -3155,15 +3300,19 @@ async def handle_pay_item_add(request):
     if kind in pay.CASH_KINDS:
         entry_id = secrets.token_hex(6)
         async with _CR_LOCK:
+            двойник, другой = None, []
             if pay_way == "crypto":
-                отказ = await _cr_spend_check(day, amount)
+                отказ, двойник, другой = await _cr_gate(body, "rp", day, amount)
                 if отказ:
                     return _json(отказ, 409)
-            await db.fin_entry_add({"_id": entry_id, "day": day, "book": "rp", "amount": amount,
-                                    "comment": note or pay.KINDS[kind], "who": name,
-                                    "line": "", "kind": kind, "item": iid,
-                                    **({"pay": "crypto"} if pay_way == "crypto" else {}),
-                                    "by": who, "at": datetime.now(timezone.utc)})
+            doc = {"_id": entry_id, "day": day, "book": "rp", "amount": amount,
+                   "comment": note or pay.KINDS[kind], "who": name,
+                   "line": "", "kind": kind, "item": iid,
+                   **({"pay": pay_way} if pay_way else {}), **({"chk": другой} if другой else {}),
+                   "by": who, "at": datetime.now(timezone.utc)}
+            await db.fin_entry_add(doc)
+            if pay_way == "crypto":
+                await _cr_done(doc, двойник)
     item = {"_id": iid, "name": name, "kind": kind, "amount": amount,
             "per_month": per_month, "from": start, "day": day, "note": note,
             **({"mode": mode} if mode else {}),
@@ -3372,7 +3521,10 @@ async def handle_pay_item_del(request):
     else:
         await db.fin_pay_item_del(iid)
         if old.get("entry"):
-            await db.fin_entry_del(str(old["entry"]))
+            async with _CR_LOCK:
+                расход = await db.fin_entry_get(str(old["entry"]))
+                await db.fin_entry_del(str(old["entry"]))
+                await _cr_gone(расход)
         await _pn.tell_safe(old.get("name"), _pn.removed(old, _who(body)))
     await _touch(min(month, str(old.get("from") or old.get("day") or month)[:7]))
     log.info(f"[fin] зарплаты: {old.get('name')} {old.get('kind')} {old.get('amount')} "
@@ -3481,22 +3633,28 @@ async def handle_pay_out(request):
     doc = {"_id": secrets.token_hex(6), "day": day, "book": "rp", "amount": amount,
            "comment": str(body.get("note") or "").strip()[:120] or "Зарплата",
            "who": name, "line": "", "kind": "salary", "pay_month": month,
-           **({"pay": "crypto"} if pay_way == "crypto" else {}),
+           **({"pay": pay_way} if pay_way else {}),
            **({"pay": "hands", "src": "hands", "hands_day": hands["day"]} if hands else {}),
            "by": who, "at": datetime.now(timezone.utc)}
     async with _CR_LOCK:
+        двойник, другой = None, []
         if pay_way == "crypto":
-            отказ = await _cr_spend_check(day, amount)
+            отказ, двойник, другой = await _cr_gate(body, "rp", day, amount)
             if отказ:
                 return _json(отказ, 409)
+        if другой:
+            doc["chk"] = другой
         if hands:
             doc["hands_extra"] = await _hands_extra_put(hands, doc, who)
         await db.fin_entry_add(doc)
+        if pay_way == "crypto":
+            await _cr_done(doc, двойник)
     await _touch(min(month, day[:7], (hands or {}).get("day", day)[:7]))
     await _pn.tell_safe(name, _pn.payout(amount, day, month, doc["comment"], who,
                                         hands_day=(hands or {}).get("day", "")))
     log.info(f"[fin] зарплата {name} {amount} за {month} ({day})"
-             + (f" · из наличных на руках за {hands['day']}" if hands else "") + f" · {who or '—'}")
+             + (f" · из наличных на руках за {hands['day']}" if hands else "")
+             + (" · криптой" if pay_way == "crypto" else "") + f" · {who or '—'}")
     await backdate.notify(day, who, f"финансы: зарплата {name}",
                           f"{amount} AED" + (f" · из выручки на руках за {hands['day']}" if hands else ""))
     return _json({"ok": True, "id": doc["_id"], "hands": hands and {"day": hands["day"], "extra": doc.get("hands_extra")},
@@ -3733,6 +3891,7 @@ def setup(app):
         ("/api/owner/finance/book/entry/photo", handle_entry_photo_set, "POST"),
         ("/api/owner/finance/book/entry/photo", handle_entry_photo_del, "DELETE"),
         ("/api/owner/finance/book/entry/no-receipt", handle_entry_no_receipt, "POST"),
+        ("/api/owner/finance/book/entry/pay", handle_entry_pay, "POST"),
         ("/api/owner/finance/book/month", handle_month_set, "POST"),
         ("/api/owner/finance/book/start", handle_start_set, "POST"),
         ("/api/owner/finance/book/budget", handle_budget_set, "POST"),

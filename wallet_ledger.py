@@ -15,21 +15,23 @@
 операции, и с тем, что из неё сделано в книге финансов. Повторная загрузка
 того же или следующего отчёта строки дописывает и обновляет, ничего не задваивая.
 
-Что уходит в книгу финансов (с crypto_book.START_DAY, раньше — только журнал):
-  • трата криптой (ENOC, билет, WPS…)   → РП− «криптой» с cr_free = сумма:
-    крипта пришла на счёт РП из свободной и тем же днём потрачена — счёт РП
-    не трогает, свободная уменьшается, статья бюджета получает факт;
+Что уходит в книгу финансов (с первого дня учёта, раньше — только журнал):
+  • трата криптой (ENOC, билет, WPS…)   → РП− «криптой»: из кармана РП на
+    кошельке, статья бюджета получает факт;
   • перевод в SIM-кошелёк                  → то же, статья «Пополнение» (Sim);
-  • снятие наличных                        → Доп. РП+ «из крипты» (in, src=crypto)
-    из свободной: крипта стала наличными фонда;
+  • снятие наличных                        → Доп. РП+ «из крипты» (in, src=crypto):
+    крипта стала наличными фонда;
   • приход от клиента                      → как раньше: назначение переводу
     (wallet_purposes), в книгу идёт по сети (crypto_moves);
   • возврат расхода / пополнение владельцем → только журнал, решает человек.
 
 Статью угадываем по словам описания (KEYWORDS); не угадали — «Что-то ещё» с
 пометкой «неразобрано»: владелец разносит их в STAR («Кошелёк → По отчёту»).
-Тот же расход, уже вписанный рукой (тот же день, та же сумма, криптой), второй
-раз не пишем — строка журнала ссылается на него (book = dup:<id>).
+Тот же расход, уже вписанный рукой, второй раз не пишем — строка журнала
+ссылается на него (book = dup:<id>). Какая запись какой строке соответствует,
+решает wallet_check.pairs: та же сумма в пределах недели, один к одному (до 16
+дек 2026 — только тот же день: расход, внесённый через день-три, отчёт заводил
+второй раз).
 """
 import hashlib
 import logging
@@ -238,102 +240,139 @@ async def _lines(month: str) -> list:
         return []
 
 
-async def _dup_of(row: dict) -> dict | None:
-    """Тот же расход уже вписан рукой: тот же день книги, та же сумма (±1),
-    криптой — у траты; у снятия наличных — Доп. РП+ «из крипты»."""
+async def _enter(row: dict, who: str, lines_by_month: dict) -> dict:
+    """Запись книги из строки отчёта: снятие наличных — Доп. РП+ «из крипты»,
+    остальное — РП− криптой, статья — по словам описания. → {id, line, line_name,
+    guessed, day, amount, desc, cash}."""
     aed = abs(float(row.get("aed") or 0))
-    if aed <= 0:
-        return None
+    day, k = row["day"], row["_id"]
+    eid = secrets.token_hex(6)
+    comment = (row.get("desc") or row.get("text") or KIND_T[row["kind"]])[:120]
+    base = {"_id": eid, "day": day, "amount": aed, "comment": comment, "who": "", "kind": "", "by": who,
+            "at": datetime.now(timezone.utc), "photo": False, "wal": k}
+    имя = ""
     if row["kind"] == "cash":
-        q = {"book": "in", "src": "crypto", "wal": {"$exists": False}}
-        for e in await db.fin_entries_same(row["day"], aed, q):
-            return e
-        # сумма вывода бывает с комиссией: наличных пришло меньше на неё
-        for e in await db.fin_entries_where({"day": row["day"], "book": "in", "src": "crypto",
-                                             "wal": {"$exists": False}}):
-            if abs(float(e.get("amount") or 0) + float(e.get("fee") or 0) - aed) <= 1.0:
-                return e
-        return None
-    q = {"book": "rp", "pay": "crypto", "wal": {"$exists": False}}
-    for e in await db.fin_entries_same(row["day"], aed, q):
-        return e
-    return None
+        line, guessed = "", True
+        await db.fin_entry_add({**base, "book": "in", "line": "", "src": "crypto", "cr_free": aed, "cr_rp": 0.0})
+    else:
+        month = day[:7]
+        if month not in lines_by_month:
+            lines_by_month[month] = await _lines(month)
+        line, guessed = guess_line(row.get("desc") or "", row["kind"], lines_by_month[month])
+        имя = next((ln.get("name") or "" for ln in lines_by_month[month] if str(ln.get("_id")) == str(line)), "")
+        await db.fin_entry_add({**base, "book": "rp", "line": line, "pay": "crypto", "src": "wallet", "cr_free": aed,
+                                **({} if guessed else {"wal_guess": False})})
+    await db.wallet_ledger_set(k, {"book": "entry:" + eid, "line": line, "guessed": guessed})
+    log.info(f"[ledger] {day} {KIND_T[row['kind']]} {aed} AED «{comment}» → "
+             f"{'статья ' + line if line else 'вне плана'}{'' if guessed else ' · неразобрано'}")
+    return {"id": eid, "line": line, "line_name": имя, "guessed": guessed, "day": day, "amount": _r(aed),
+            "desc": comment, "cash": row["kind"] == "cash"}
 
 
 async def book(keys: list, who: str) -> dict:
     """Строки журнала с этими ключами — в книгу финансов (кто ещё не там).
-    Возвращает счётчики: booked, dup, unassigned, history, pending."""
-    st = {"booked": 0, "dup": 0, "unassigned": 0, "history": 0, "pending": 0, "skipped": 0}
+    Под finance_routes._CR_LOCK у того, кто зовёт. Возвращает счётчики: booked,
+    dup, unassigned, history, pending — и что именно: entered — заведённые
+    записи, switched — расходы РП−, про которые не спросили, чем платили, а в
+    отчёте они есть: теперь «криптой» (wallet_check.lookalikes)."""
+    import crypto_book
+    import wallet_check
+    st = {"booked": 0, "dup": 0, "unassigned": 0, "history": 0, "pending": 0, "skipped": 0,
+          "entered": [], "switched": []}
     if not await book_enabled():
         st["off"] = True
         return st
     rows = await db.wallet_ledger_get(keys)
-    sd = start_day()
-    now = datetime.now(timezone.utc)
-    lines_by_month: dict = {}
+    sd = await crypto_book.start()
+    связь, _ = wallet_check.pairs(*await wallet_check.load(sd))
+    новые = []
     for k in keys:
         row = rows.get(k)
         if not row:
             continue
         b = str(row.get("book") or "")
-        if b.startswith("entry:"):
-            # запись могли убрать рукой — тогда второй раз не заводим
-            if not await db.fin_entry_get(b[6:]):
-                await db.wallet_ledger_set(k, {"book": "removed"})
-            continue
-        if b in ("skip", "removed", "history") or b.startswith("dup:"):
-            continue                              # решено раньше: человеком или прошлой загрузкой
+        u = связь.get(k)
+        if b in ("skip", "history"):
+            continue                              # решено раньше: «не наш расход» или до начала учёта
+        if b.startswith("entry:") and await db.fin_entry_get(b[6:]):
+            continue                              # запись, которую завела строка, на месте
         if row["kind"] == "in" or row["kind"] == "topup":
             continue                              # приход учитывает сеть; пополнение — только журнал
         if str(row.get("day") or "") < sd:        # смена до начала учёта — история: она уже в открытии
-            await db.wallet_ledger_set(k, {"book": "history"})
-            st["history"] += 1
+            if not b:
+                await db.wallet_ledger_set(k, {"book": "history"})
+                st["history"] += 1
             continue
         if row["kind"] == "refund":
             if b != "pending":
                 await db.wallet_ledger_set(k, {"book": "pending"})
             st["pending"] += 1
             continue
-        dup = await _dup_of(row)
-        if dup:
-            await db.wallet_ledger_set(k, {"book": "dup:" + str(dup["_id"]), "line": dup.get("line") or ""})
+        if abs(float(row.get("aed") or 0)) <= 0:
+            continue
+        if u:
+            # та же трата уже в книге — внесена рукой
+            if b != "dup:" + u["id"]:
+                await db.wallet_ledger_set(k, {"book": "dup:" + u["id"], "line": u["e"].get("line") or ""})
             st["dup"] += 1
             continue
-        aed = abs(float(row.get("aed") or 0))
-        if aed <= 0:
+        if b.startswith("entry:") or b == "removed" or (b.startswith("dup:") and not await db.fin_entry_get(b[4:])):
+            # запись, которую завела строка или в которой её узнали, убрали рукой
+            # (до 16 дек 2026 — без release): второй раз не заводим; в «Сверке» она
+            # стоит в «Нет в РП−», внести её можно оттуда
+            if b != "removed":
+                await db.wallet_ledger_set(k, {"book": "removed"})
             continue
-        day = row["day"]
-        eid = secrets.token_hex(6)
-        comment = (row.get("desc") or row.get("text") or KIND_T[row["kind"]])[:120]
-        if row["kind"] == "cash":
-            doc = {"_id": eid, "day": day, "book": "in", "amount": aed, "comment": comment, "who": "", "line": "",
-                   "kind": "", "by": who, "at": now, "photo": False, "src": "crypto",
-                   "cr_free": aed, "cr_rp": 0.0, "wal": k}
-            line, guessed = "", True
-        else:
-            month = day[:7]
-            if month not in lines_by_month:
-                lines_by_month[month] = await _lines(month)
-            line, guessed = guess_line(row.get("desc") or "", row["kind"], lines_by_month[month])
-            doc = {"_id": eid, "day": day, "book": "rp", "amount": aed, "comment": comment, "who": "", "line": line,
-                   "kind": "", "by": who, "at": now, "photo": False, "pay": "crypto", "cr_free": aed,
-                   "src": "wallet", "wal": k}
-            if not guessed:
-                doc["wal_guess"] = False
-        await db.fin_entry_add(doc)
-        await db.wallet_ledger_set(k, {"book": "entry:" + eid, "line": line, "guessed": guessed})
+        # dup: на запись, которую забрала другая строка (до 16 дек 2026 одну запись
+        # узнавали в двух строках одного дня), — трата, которой в книге нет
+        новые.append(row)
+    похожие = await wallet_check.lookalikes(новые, sd)
+    lines_by_month: dict = {}
+    for row in новые:
+        k, e = row["_id"], похожие.get(row["_id"])
+        if e:
+            await db.fin_entry_set(str(e["_id"]), {"pay": "crypto", "pay_at": datetime.now(timezone.utc), "pay_by": who})
+            await db.wallet_ledger_set(k, {"book": "dup:" + str(e["_id"]), "line": e.get("line") or ""})
+            st["switched"].append({"id": str(e["_id"]), "day": e.get("day") or "", "amount": _r(e.get("amount")),
+                                   "comment": e.get("comment") or "", "who": e.get("who") or ""})
+            log.info(f"[ledger] {e.get('day')} расход {e.get('amount')} «{e.get('comment') or ''}» есть в отчёте — "
+                     f"оплачен криптой")
+            continue
+        x = await _enter(row, who, lines_by_month)
+        st["entered"].append(x)
         st["booked"] += 1
-        if not guessed:
+        if not x["guessed"]:
             st["unassigned"] += 1
-        log.info(f"[ledger] {day} {KIND_T[row['kind']]} {aed} AED «{comment}» → "
-                 f"{'статья ' + line if line else 'вне плана'}{'' if guessed else ' · неразобрано'}")
     try:
         import finance_routes
-        for m in {rows[k]["day"][:7] for k in keys if k in rows and rows[k].get("day")}:
+        for m in ({rows[k]["day"][:7] for k in keys if k in rows and rows[k].get("day")}
+                  | {x["day"][:7] for x in st["switched"]}):
             await finance_routes._touch(m)
     except Exception as e:                        # noqa: BLE001
         log.debug(f"[ledger] кэш переносов: {e}")
     return st
+
+
+async def enter(k: str, who: str) -> dict:
+    """Внести в книгу строку отчёта, которой в ней нет: запись убрали рукой,
+    раньше сказали «не в книгу» — или её ещё не заводили («Сверка»)."""
+    import crypto_book
+    import wallet_check
+    row = (await db.wallet_ledger_get([k])).get(k)
+    if not row:
+        return {"error": "not_found"}
+    if row.get("kind") not in ("cash", "sim", "out") or float(row.get("aed") or 0) >= 0:
+        return {"error": "not_expense"}
+    sd = await crypto_book.start()
+    if str(row.get("day") or "") < sd:
+        return {"error": "before_start"}
+    связь, _ = wallet_check.pairs(*await wallet_check.load(sd))
+    if связь.get(k):
+        return {"error": "booked"}
+    x = await _enter(row, who, {})
+    import finance_routes
+    await finance_routes._touch(x["day"][:7])
+    return {"ok": True, **x}
 
 
 async def assign(k: str, line: str, who: str) -> dict:
@@ -386,12 +425,23 @@ async def skip(k: str, who: str) -> dict:
 
 
 # ── Остаток по отчёту и сводки ──────────────────────────────────────────────
+def last_of(rows: list) -> dict | None:
+    """Последняя из строк одной минуты. Отчёт подписывает операции минутой:
+    две траты в одну минуту по времени не различить, а по остаткам — можно:
+    последняя та, чей остаток ни одной другой не служит началом."""
+    if len(rows) < 2:
+        return rows[0] if rows else None
+    начало = lambda r: round(float(r["balance"]) - float(r.get("aed") or 0), 2)
+    концы = [r for r in rows if not any(x is not r and abs(начало(x) - float(r["balance"])) < 0.015 for x in rows)]
+    return (концы or rows)[-1]
+
+
 async def report_balance(for_book: bool = False) -> dict | None:
     """Последний известный остаток по отчёту: {aed, usdt, ts, day, key}.
     for_book — для книги крипты: пока выключатель не включён, None."""
     if for_book and not await book_enabled():
         return None
-    last = await db.wallet_ledger_last()
+    last = last_of(await db.wallet_ledger_tail())
     if not last:
         return None
     return {"aed": _r(last.get("balance")), "usdt": round(float(last.get("balance") or 0) / float(last.get("rate") or 3.5), 2)
@@ -422,7 +472,7 @@ async def summary() -> dict:
     if not bal:
         return {}
     months = await db.wallet_ledger_months()
-    cur = datetime.now(DUBAI).strftime("%Y-%m")
+    cur = bizday.biz_day()[:7]
     m = next((x for x in months if x["month"] == cur), None) or {"month": cur, "n": 0, "in_aed": 0.0, "out_aed": 0.0}
     un = await unassigned()
     return {"balance": bal["aed"], "balance_usdt": bal["usdt"], "balance_ts": bal["ts"], "report": bal["report"],

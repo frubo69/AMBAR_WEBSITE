@@ -8060,7 +8060,12 @@ async def fin_entries_crypto() -> list:
                                       {"book": "mv", "pay": "crypto"},
                                       {"book": "np", "pay": "crypto"}]},
                              {"day": 1, "book": 1, "amount": 1, "pay": 1, "src": 1,
-                              "from": 1, "to": 1, "deposit": 1, "dep_use": 1, "wal": 1, "at": 1})
+                              "from": 1, "to": 1, "deposit": 1, "dep_use": 1, "wal": 1, "at": 1,
+                              # сверка с отчётом (wallet_check): вся комиссия вывода и её строка
+                              # расхода, части одного расхода, строки отчёта, про которые сказали
+                              # «это другой расход»; остальное — подписи списков
+                              "fee": 1, "fee_of": 1, "split_of": 1, "chk": 1,
+                              "line": 1, "comment": 1, "who": 1, "kind": 1, "photo": 1, "by_line": 1})
     return await cur.to_list(length=20000)
 
 
@@ -8522,7 +8527,9 @@ async def recon_between(day_from: str, day_to: str) -> list:
 #                  month, kind: in|topup|refund|cash|sim|out, op, text, usdt,
 #                  rate, aed (со знаком, как в отчёте), balance (по отчёту),
 #                  txid/order_id (если сошлось с переводом), matched, report,
-#                  by, at, book: ''|entry:<id>|pending|skip|dup|history}
+#                  by, at, book: ''|entry:<id>|dup:<id>|pending|skip|removed|history,
+#                  was — запись, которую завёл отчёт и которую заменила внесённая
+#                  рукой (dup): уберут ту — эта вернётся}
 # Отчёт владельца кошелька — главный и окончательный: сеть видит только
 # переводы на адрес и с адреса, траты с баланса биржи — нет. Строки лежат
 # навсегда, повторная загрузка дописывает и обновляет.
@@ -8586,22 +8593,48 @@ async def wallet_ledger_txids() -> set:
     return out
 
 
-async def wallet_ledger_last() -> dict | None:
-    """Последняя по времени строка отчёта — её «баланс после» и есть деньги
-    на кошельке по отчёту."""
+async def wallet_ledger_tail(before_ts: int = 0) -> list:
+    """Строки отчёта с остатком в последнюю его минуту (before_ts — в
+    последнюю минуту раньше этого времени). Обычно одна; несколько операций в
+    одну минуту — все: какая из них последняя, видно по самим остаткам
+    (wallet_ledger.last_of)."""
+    d = _db_or_none()
+    if d is None: return []
+    q: dict = {"balance": {"$ne": None}}
+    if before_ts: q["ts"] = {"$lt": int(before_ts)}
+    rows = await d.wallet_ledger.find(q).sort("ts", -1).limit(1).to_list(1)
+    if not rows: return []
+    return await d.wallet_ledger.find({"balance": {"$ne": None}, "ts": rows[0].get("ts")}).to_list(length=100)
+
+
+async def wallet_ledger_first() -> dict | None:
+    """Первая по времени строка отчёта с остатком."""
     d = _db_or_none()
     if d is None: return None
-    rows = await d.wallet_ledger.find({"balance": {"$ne": None}}).sort("ts", -1).limit(1).to_list(1)
+    rows = await d.wallet_ledger.find({"balance": {"$ne": None}}).sort("ts", 1).limit(1).to_list(1)
     return rows[0] if rows else None
 
 
-async def fin_entries_same(day: str, amount: float, q: dict) -> list:
-    """Записи книги того же дня с той же суммой (±1) — чтобы отчёт кошелька не
-    задвоил расход, который старший уже вписал руками."""
+async def wallet_ledger_since(day: str) -> list:
+    """Строки отчёта с учётного дня day — то, чем живёт сверка (wallet_check)."""
     d = _db_or_none()
     if d is None: return []
-    rows = await d.fin_entries.find({"day": day, **q}).to_list(length=200)
-    return [r for r in rows if abs(float(r.get("amount") or 0) - float(amount)) <= 1.0]
+    return await d.wallet_ledger.find({"day": {"$gte": day}},
+                                      {"day": 1, "ts": 1, "kind": 1, "aed": 1, "balance": 1, "book": 1, "desc": 1,
+                                       "op": 1, "at": 1, "line": 1}).sort("ts", 1).to_list(length=50000)
+
+
+async def wallet_ledger_linked(eid: str) -> list:
+    """Строки отчёта, у которых наша запись — вот эта (book = dup:<id>)."""
+    d = _db_or_none()
+    if d is None or not eid: return []
+    return await d.wallet_ledger.find({"book": f"dup:{eid}"}).to_list(length=50)
+
+
+async def wallet_ledger_unset(key: str, fields: list) -> None:
+    d = _db_or_none()
+    if d is None or not fields: return
+    await d.wallet_ledger.update_one({"_id": key}, {"$unset": {k: "" for k in fields}})
 
 
 # ── Книжка клиентов (clients.py, владелец, 13 окт 2026) ─────────────────────

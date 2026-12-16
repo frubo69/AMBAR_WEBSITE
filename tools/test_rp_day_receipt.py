@@ -213,6 +213,7 @@ def приложение():
              "вопрос": _fn(src, "async function fbAskDay(day, что){"),
              "поля": (_line(src, "function fbAmt(id){") or "") + (_line(src, "function fbTxt(id){") or ""),
              "запись": _fn(src, "async function fbEntryAdd(book, day){"),
+             "запись с вопросами сервера": _fn(src, "async function fbCrSend(path, body, method){"),
              "оплата": _fn(src, "async function fbPayOpen(id){"),
              # с 13 дек 2026 «Оплатил» пишет не только план: сумму строки могли вписать карандашом (tools/test_pay_sum_edit.py)
              "разовая сумма": _line(src, "function fbPayOnce(l){"),

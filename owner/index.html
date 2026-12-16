@@ -4774,6 +4774,9 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 [data-safe-pages] .ap-table td:first-child,[data-safe-pages] .ap-table th:first-child{text-align:left}
 [data-safe-pages] .ap-table small{display:block;font-size:11px;color:var(--ap-muted)}
 [data-safe-pages] .ap-table tfoot{font-weight:500;background:#241c2c}
+/* «По сменам» сверкой кошелька (16 дек 2026): под сменой — её расход, мельче и без черты между ними */
+[data-safe-pages] .ap-table tr.wal-out td{border-top:0;padding-top:0;font-size:11px;color:var(--ap-muted)}
+[data-safe-pages] [data-wal-recon] .ap-value svg{width:17px;height:17px;vertical-align:-3px;margin-right:5px}
 [data-safe-pages] .ap-tag{display:inline-block;background:#302538;border-radius:6px;padding:3px 6px;color:var(--ap-muted);font-size:11px;margin:2px 4px 2px 0}
 [data-safe-pages] .ap-rp-home{display:grid!important;grid-template-rows:auto minmax(0,1fr) minmax(0,1fr);gap:12px}
 [data-safe-pages] .ap-rp-section{padding:10px;display:flex;flex-direction:column;gap:10px;min-height:0}
@@ -9128,6 +9131,9 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .fb-bsrc .crw-ask-r.main .crw-ask-i{background:rgba(26,20,8,.13);border-color:rgba(26,20,8,.2);color:#1a1408}
 .fb-bsrc .crw-ask-r.main .crw-ask-n i{color:rgba(26,20,8,.62)}
 .fb-bsrc .crw-ask-r.main .crw-ask-q u{color:rgba(26,20,8,.55)}
+/* «Чем платили?» (16 дек 2026): крипты на кошельке меньше суммы — её число красным */
+.fb-bsrc .crw-ask-r .crw-ask-n i.fb-pp-low{color:var(--dn)}
+.fb-bsrc .crw-ask-r.main .crw-ask-n i.fb-pp-low{color:#8c2323}
 .fb-bsrc .crw-ask-r.off{pointer-events:none;background:rgba(224,85,85,.06);border-color:rgba(224,85,85,.22);color:rgba(224,85,85,.55)}
 .fb-bsrc .crw-ask-r.off .crw-ask-i{background:rgba(224,85,85,.08);border-color:rgba(224,85,85,.2);color:rgba(224,85,85,.5)}
 .fb-bsrc .crw-ask-r.off .crw-ask-n i,.fb-bsrc .crw-ask-r.off .crw-ask-q u{color:rgba(224,85,85,.4)}
@@ -27473,15 +27479,79 @@ function fbCrErr(e){
     : p.error === 'before_start' ? `До начала учёта · учёт с ${p.from ? fbDayT(p.from) : '—'}`
     : p.error === 'not_collected' ? `Ждём выручку · ${(p.wait || []).join(' · ') || 'районы'}` : '';
 }
-// «Чем платили?» — последним вопросом расхода из РП (владелец: «в РП− надо
-// учитывать в конце, чем платили — наличными или криптой»). Крипты на счёте РП
-// нет — не спрашиваем: платить ею нечем. null — передумал.
-async function fbAskPay(month){
+// «Чем платили?» — последним вопросом каждой траты из РП (владелец, 2 окт 2026: «в РП− надо
+// учитывать в конце, чем платили — наличными или криптой»). До 16 дек 2026, пока крипты на счёте РП
+// не было, вопрос молча пропускался и расход ложился наличными, а кошелёк не трогался (владелец:
+// «почему ты меня не спрашиваешь? почему ты просто из РП берешь?»). Теперь спрашиваем всегда.
+// «Расход» с экрана «Кошелька» уже ответил «криптой» (FB.payPreset). null — передумал.
+async function fbAskPay(month, amount, day){
   if(FB.payPreset){ const p = FB.payPreset; FB.payPreset = ''; return p; }
-  const c = fbCr(month);
-  if(!c.ready || !(c.rp > 0)) return 'cash';
-  const a = await askChoice('Чем платили?', `На счёте РП криптой ${fmtUsdt(c.rp)} AED`, 'Наличными', 'Криптой', 'go', 'go');
-  return a === 'ok' ? 'cash' : a === 'no' ? 'crypto' : null;
+  return fbPayPick({month, amount, day});
+}
+// Окно «Чем платили?»: сумма траты и два ответа, у каждого — сколько им сейчас на счёте РП, те же
+// числа, что на странице «РП» («Наличные · в сейфе», «Крипта · на кошельке»). Крипты меньше суммы —
+// её число красным, но выбрать можно: деньги уже ушли, сервер переспросит (fbCrSend).
+// x: {month, amount, day, now} — now ('cash' | 'crypto') отмечает ответ, который стоит сейчас
+// (смена способа у уже внесённой траты). Ответ — 'cash', 'crypto' или null.
+function fbPayPick(x){
+  return new Promise(resolve => {
+    closePinPop();
+    const b = fbBook(x.month || FB.month || fbMonthNow()) || {}, s = b.safe || {}, c = b.crypto || {};
+    const day = x.day || b.today || b.last || '';
+    const low = c.ready && x.amount > 0 && x.amount > fbCrHave(c, day) + 0.005;
+    const back = document.createElement('div');
+    back.className = 'pin-back ask';
+    back.addEventListener('click', () => { closePinPop(); resolve(null); });
+    const box = document.createElement('div');
+    box.className = 'pin-pop crw-ask crw-pick fb-bsrc fb-paypick';
+    const row = (id, ico, t, sub, bad) => `<button class="crw-ask-r${x.now === id ? ' main' : ''}" data-pay="${id}">
+        <span class="crw-ask-i">${ico}</span>
+        <span class="crw-ask-n"><b>${t}</b><i${bad ? ' class="fb-pp-low"' : ''}>${sub}</i></span></button>`;
+    box.innerHTML = `<div class="crw-ask-t">Чем платили?</div>
+      ${x.amount > 0 ? `<div class="fb-bsrc-sum"><b>${fbFmt(x.amount)}</b>AED</div>` : ''}
+      <div class="crw-ask-box">
+        ${row('cash', luc('banknote'), 'Наличными', `в сейфе ${fbFmtN(s.rp != null ? s.rp : null)} AED`, false)}
+        ${row('crypto', luc('wallet'), 'Криптой', `на кошельке ${fbFmtN(s.rp_cr != null ? s.rp_cr : null)} AED`, low)}
+      </div>
+      <button class="crw-ask-b no" id="askNo">Вернуться назад</button>`;
+    document.body.append(back, box);
+    box.querySelectorAll('[data-pay]').forEach(el => { el.onclick = () => { closePinPop(); resolve(el.dataset.pay); }; });
+    box.querySelector('#askNo').onclick = () => { closePinPop(); resolve(null); };
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('warning'); }catch(e){}
+  });
+}
+// Запись траты криптой — с вопросами сервера (16 дек 2026). Ответ сервера; null — передумали на
+// вопросе, ничего не записано; сбой — бросает, как ownerFetch.
+// • in_report — такая трата уже пришла отчётом кошелька: «Это он» — останется эта запись, а та, что
+//   легла из отчёта, уберётся (twin — её id); «Это другой» — запишем отдельно (twin = 'no').
+//   Молча сервер не решает: записать — задвоить, слить — потерять.
+// • no_crypto — в кармане крипты меньше: деньги с кошелька уже ушли — «Записать всё равно» (force).
+//   Переводы между карманами (book mv) так не принимаются — их страница шлёт мимо этой функции.
+// Наличными сервер ничего не спрашивает: ask ему тогда ни к чему, но и не мешает.
+async function fbCrSend(path, body, method){
+  let extra = {ask: 1};
+  for(let turn = 0; turn < 4; turn++){
+    try{
+      return await ownerApi.ownerFetch(path, {method: method || 'POST', body: {...body, ...extra}});
+    }catch(e){
+      const p = (e && e.payload) || {}, t = p.twin || null;
+      if(p.error === 'in_report' && t && t.id !== extra.twin){
+        const a = await askChoice(t.cash ? 'Вывод уже есть в отчёте кошелька' : 'Расход уже есть в отчёте кошелька',
+          [fbDayT(t.day), walAed(t.amount) + ' AED', t.desc].filter(Boolean).join(' · '), 'Это он', 'Это другой', 'go', 'go');
+        if(a === null) return null;
+        extra = {...extra, twin: a === 'ok' ? t.id : 'no'};
+        continue;
+      }
+      if(p.error === 'no_crypto' && !extra.force){
+        if(!await askDialog(`В ${p.pocket === 'np' ? 'ЧП' : 'РП'} криптой только ${walAed(p.have)} AED`, '',
+                            'Записать всё равно', 'Вернуться назад', 'bad')) return null;
+        extra = {...extra, force: true};
+        continue;
+      }
+      throw e;
+    }
+  }
+  return null;
 }
 // Из «Сейфа» в кошелёк и обратно в «Сейф», а не в «Учёт».
 function fbOpenWal(back){
@@ -27683,7 +27753,9 @@ function fbEntries(list, book){
                       : e.src === 'deposit' && !/депозит/i.test(e.comment || '') ? 'возврат депозита' : '',
                       e.src === 'deposit' && e.lost ? 'удержали ' + fbFmt(e.lost) : '', e.who].filter(Boolean).join(' · '));
     const line = book === 'rp' ? (e.line_name ? escS(e.line_name) : 'вне плана') + (e.deposit ? ' · депозит' : '')
-        + (e.dep_use ? ` · из депозита ${fbFmt(e.dep_use)}` : '') + (e.pay === 'crypto' ? ' · криптой' : '')
+        + (e.dep_use ? ` · из депозита ${fbFmt(e.dep_use)}` : '')
+        // чем платили — у каждой траты (16 дек 2026); «по отчёту кошелька» скажет хвост ниже
+        + (e.pay === 'hands' ? ' · ' + fbPayWayT(e) : e.pay === 'crypto' ? ' · криптой' : ' · наличными')
         + (e.fee_of ? ` · наша половина от ${fmtUsdt(e.fee_usdt)} USDT` : '')
         + (e.wal ? (e.wal_guess === false ? ' · по отчёту кошелька, статья не разобрана' : ' · по отчёту кошелька') : '')
       : book === 'in' && e.src === 'crypto' && e.fee_ours
@@ -28025,14 +28097,15 @@ async function fbEntryAdd(book, day){
   // контрагента, остальное — из РП; «чем платили» спрашиваем только про остаток.
   const lnCur = book === 'rp' ? lines.find(l => l.id === FB.line) : null;
   const depUse = book === 'rp' && FB.depUse && lnCur ? Math.min(amount, fbLineBal(fbBook(day.slice(0, 7)), lnCur)) : 0;
-  const pay = book === 'rp' && amount - depUse > 0.005 ? await fbAskPay(day.slice(0, 7)) : '';
+  const pay = book === 'rp' && amount - depUse > 0.005 ? await fbAskPay(day.slice(0, 7), Math.round((amount - depUse) * 100) / 100, day) : '';
   if(pay === null) return;
   const feeUsdt = book === 'in' && FB.inSrc === 'crypto' ? fbAmt('fbFee-in') : 0;
   if(feeUsdt < 0 || Number.isNaN(feeUsdt)){ _toast('Комиссия — число в USDT'); return; }
   try{
     if(book === 'rp') rpoBusy(true);                    // «Внести расход» → «Вношу…», заперта до ответа
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
-      {method: 'POST', body: {day, book, amount, comment, who, line: book === 'rp' ? FB.line : '', as: _meName(),
+    // ответ «чем платили» уходит всегда, и «наличными» тоже: по записи видно, что спросили (16 дек 2026)
+    const res = await fbCrSend('/api/owner/finance/book/entry',
+      {day, book, amount, comment, who, line: book === 'rp' ? FB.line : '', as: _meName(),
                               ...(route_from || route_to ? {route_from, route_to} : {}),
                               // заправка — на машину, выбранную на странице машин (только у своей статьи)
                               ...(book === 'rp' && FB.lcar && FB.lcar.line === FB.line && FB.lpage === FB.line ? {car: FB.lcar.id} : {}),
@@ -28040,10 +28113,11 @@ async function fbEntryAdd(book, day){
                               ...(book === 'rp' && FB.dep ? {deposit: true} : {}),
                               ...(depUse > 0 ? {dep_use: depUse} : {}),
                               ...(feeUsdt > 0 ? {fee_usdt: feeUsdt} : {}),
-                              ...(pay === 'crypto' ? {pay} : {}),
+                              ...(pay ? {pay} : {}),
                               ...(book === 'rp' && FB.shot && FB.shot.photo ? {photo: FB.shot.photo, thumb: FB.shot.thumb}
                                   // «Чека нет» — нажата на форме этой статьи (FB.noRcp держит её id) и снимка нет
-                                  : book === 'rp' && FB.noRcp && FB.noRcp === FB.lpage && FB.lpage === FB.line ? {no_receipt: true} : {})}});
+                                  : book === 'rp' && FB.noRcp && FB.noRcp === FB.lpage && FB.lpage === FB.line ? {no_receipt: true} : {})});
+    if(!res) return;                                    // передумали на вопросе сервера — форма как была
     // «Доп. РП+» со страницы «РП+»: форма не сворачивается молча — на её месте итог записи
     // (apRpDoneHtml): что записано, раскладка крипты и «Отменить запись» по id из ответа.
     const done = book === 'in' && FB.rpPage === 'in' && res && res.id
@@ -28053,7 +28127,7 @@ async function fbEntryAdd(book, day){
     // Расход со страницы статьи: то же — итог на месте формы (fdOpen ниже, когда книга уже новая).
     // Набранное запоминаем до того, как поля очистятся: «Отменить расход» вернёт форму с ним.
     const lnDone = book === 'rp' && res && res.id && FB.lpage && FB.lpage === FB.line && lnCur && document.getElementById('fbAmt-rp')
-      ? {id: res.id, line: lnCur.id, name: lnCur.name, day, amount, comment, who, route_from, route_to, pay, depUse,
+      ? {id: res.id, line: lnCur.id, name: lnCur.name, day, amount, comment, who, route_from, route_to, pay, depUse, merged: !!res.in_report,
          dep: !!FB.dep, depT: fbDepT(lnCur), depFrom: fbDepFrom(lnCur), other: fbIsOther(lnCur),
          car: FB.lcar && FB.lcar.line === lnCur.id ? FB.lcar.t : '', shot: FB.shot || null, useOn: !!FB.depUse,
          noRcp: !FB.shot && !!FB.noRcp && FB.noRcp === lnCur.id,
@@ -29814,7 +29888,7 @@ function fbHistRow(e){
   const t = e.kind_t ? (e.who ? `${e.kind_t} · ${escS(e.who)}` : e.kind_t) : (e.line_name ? escS(e.line_name) : escS(e.comment || 'Расход'));
   const ждёт = (FB.noPend || {})[e.id], noR = !e.photo && (ждёт !== undefined ? ждёт : !!e.no_receipt);
   const sub = [!e.kind && e.who ? 'кому ' + escS(e.who) : '', e.car_t ? escS(e.car_t) : '',
-               e.pay === 'hands' ? 'из выручки на руках' + (e.hands_day ? ' за ' + escS(fbDayT(e.hands_day)) : '') : '',
+               fbPayWayT(e),
                e.route_from || e.route_to ? `${escS(e.route_from || '?')} → ${escS(e.route_to || '?')}` : '',
                e.line_name && e.comment ? escS(e.comment) : '', e.kind_t && e.comment ? escS(e.comment) : '',
                e.deposit ? 'депозит' : '', e.dep_use ? 'из депозита ' + fbFmt(e.dep_use) : '',
@@ -29823,11 +29897,51 @@ function fbHistRow(e){
   const acts = (e.photo ? `<button type="button" data-id="${escS(e.id)}" data-n="${escS(e.line_name || e.comment || 'Чек/документ')}" onclick="fbShotOpen(this.dataset.id, this.dataset.n)">Открыть фото чека</button>`
       : `<button type="button" data-id="${escS(e.id)}" onclick="fbHistRcp(this.dataset.id)"${FB.rcpBusy ? ' disabled' : ''}>${FB.rcpBusy === e.id ? 'Добавляю…' : 'Добавить чек'}</button>`
         + `<button type="button" data-id="${escS(e.id)}" data-on="${noR ? '0' : '1'}" aria-pressed="${noR ? 'true' : 'false'}" onclick="fbHistNoRcp(this.dataset.id, this.dataset.on === '1')"${FB.rcpBusy ? ' disabled' : ''}>Чека нет</button>`)
-    + fbDepBtnRp(e)
+    + fbDepBtnRp(e) + fbPayBtn(e)
     + `<button type="button" data-id="${escS(e.id)}" onclick="fbEntryDel(this.dataset.id, this)" aria-label="Отменить расход"${FB.delBusy === e.id ? ' disabled' : ''}>Отменить</button>`;
   return `<div class="rp-history-row rp-history-exp"><div class="rp-history-copy"><div class="rp-history-name">${t}</div>${sub ? `<div class="rp-history-meta">${sub}</div>` : ''}</div>
     <div class="rp-history-amount">${fbFmt(e.amount)}<small class="rp-unit"> AED</small></div>
     <div class="rp-history-actions">${acts}</div></div>`;
+}
+// Чем платили — словами у каждой траты из РП (16 дек 2026): «наличными», «криптой», «из выручки на руках
+// за …». Запись без ответа (внесена до 16 дек 2026, пока страница не спрашивала) сервер считает
+// наличными — так и написано. Трата из отчёта кошелька — ещё и «по отчёту кошелька».
+function fbPayWayT(e){
+  if(e.pay === 'hands') return 'из выручки на руках' + (e.hands_day ? ' за ' + escS(fbDayT(e.hands_day)) : '');
+  if(e.pay === 'crypto') return 'криптой' + (e.wal ? ' · по отчёту кошелька' : '');
+  return 'наличными';
+}
+// Способ оплаты у уже внесённой траты: кнопка «Криптой» в строке «Истории», нажата (золотом), когда
+// платили криптой. Нажатие — тот же вопрос «Чем платили?», что при записи, с отмеченным нынешним
+// ответом; другой ответ — POST book/entry/pay с вопросами сервера (fbCrSend). Кнопки нет у трат из
+// отчёта кошелька (там сказано, что ушло с кошелька), из выручки на руках, у комиссии вывода и у дней
+// до начала учёта крипты.
+function fbPayBtn(e){
+  const b = fbBook(FB.month) || {}, sd = (b.crypto || {}).start_day || b.start_day || '';
+  if(!e.id || e.wal || e.pay === 'hands' || e.fee_of || (sd && String(e.day || '') < sd)) return '';
+  return `<button type="button" data-id="${escS(e.id)}" aria-pressed="${e.pay === 'crypto'}" onclick="fbEntryPay(this.dataset.id)"${
+    FB.payBusy ? ' disabled' : ''}>${FB.payBusy === e.id ? 'Меняю…' : 'Криптой'}</button>`;
+}
+async function fbEntryPay(id){
+  if(FB.payBusy) return;
+  const x = fbEntryInfo(id); if(!x || x.book !== 'rp') return;
+  const e = x.e, now = e.pay === 'crypto' ? 'crypto' : 'cash';
+  const to = await fbPayPick({month: x.day.slice(0, 7), amount: Math.round(((+e.amount || 0) - (+e.dep_use || 0)) * 100) / 100, day: x.day, now});
+  if(!to || to === now || FB.payBusy) return;
+  FB.payBusy = id; fbPagePaint();
+  try{
+    const res = await fbCrSend('/api/owner/finance/book/entry/pay', {id, pay: to, as: _meName()});
+    if(!res) return;
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e2){}
+    if(res.book){ fbApply(res.book); fbPaint(); }
+    _toast(`${to === 'crypto' ? 'Оплачено криптой' : 'Оплачено наличными'} · ${fbFmt(e.amount)} AED${res.in_report ? ' · есть в отчёте кошелька' : ''}`);
+  }catch(err){
+    const p = (err && err.payload) || {};
+    _toast(fbCrErr(err) || (p.error === 'not_found' ? 'Записи уже нет' : p.error === 'from_report' ? 'Эта трата — из отчёта кошелька'
+      : p.error === 'no_switch' ? 'У этой траты способ не меняется' : 'Не удалось записать'));
+    // записи уже нет или она из отчёта — подтянуть месяц, чтобы строка стала настоящей
+    if(p.error === 'not_found' || p.error === 'from_report') try{ await fbLoad(FB.month, true); }catch(e3){}
+  }finally{ FB.payBusy = ''; fbPagePaint(); }
 }
 // «Депозит»/«Аванс» из уже записанного расхода — кнопка в строке истории
 // (то же правило, что у fbDepBtn на странице бюджета, в виде пакета)
@@ -30127,7 +30241,7 @@ function fbLineEntries(rows){
   // значок чека — тот же, что в списке месяца: нажал и смотришь снимок
   return rows.map(e => `<div class="fb-e">
     <span class="fb-e-b"><b>${escS(e.comment || (e.deposit ? 'Депозит' : 'Расход'))}</b><i>${escS(fbDayT(e.day))}${e.who ? ' · ' + escS(e.who) : ''}${
-      e.deposit ? ' · депозит' : ''}${e.dep_use ? ' · из депозита ' + fbFmt(e.dep_use) : ''}</i></span>
+      e.deposit ? ' · депозит' : ''}${e.dep_use ? ' · из депозита ' + fbFmt(e.dep_use) : ''} · ${fbPayWayT(e)}</i></span>
     <b class="fb-e-v">${fbFmt(e.amount)}<u>AED</u></b>${fbDepBtn(e)}
     <button class="fb-e-x" onclick="fbEntryDel('${escS(e.id)}')" aria-label="Убрать">${IC('xmark', 15)}</button>
   </div>${fbRcpBtn(e)}`).join('');
@@ -30188,11 +30302,11 @@ async function fbLineEntryAdd(lid){
   if(!(amount > 0)){ _toast('Нужна сумма'); const a = document.getElementById('fbAmt-ln'); if(a) a.focus(); return; }
   const day = FB.month === fbMonthNow() ? _dayIsoFor(0) : b.last;
   if(!await fbAskDay(day, 'Расход из фонда')) return;
-  const pay = await fbAskPay(day.slice(0, 7)); if(pay === null) return;
+  const pay = await fbAskPay(day.slice(0, 7), amount, day); if(pay === null) return;
   try{
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
-      {method: 'POST', body: {day, book: 'rp', amount, comment: fbTxt('fbCmt-ln'), who: '', line: lid, as: _meName(),
-                              ...(pay === 'crypto' ? {pay} : {})}});
+    const res = await fbCrSend('/api/owner/finance/book/entry',
+      {day, book: 'rp', amount, comment: fbTxt('fbCmt-ln'), who: '', line: lid, as: _meName(), pay});
+    if(!res) return;
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
     if(res.book){ fbApply(res.book); fbPaint(); }
     fbBudRepaint();
@@ -32807,13 +32921,14 @@ async function fbPayOpen(id){
     if(a === null) return;
     if(a === 'ok') depUse = Math.min(sum, bal);
   }
-  const pay = sum - depUse > 0.005 ? await fbAskPay(day.slice(0, 7)) : ''; if(pay === null) return;
+  const pay = sum - depUse > 0.005 ? await fbAskPay(day.slice(0, 7), Math.round((sum - depUse) * 100) / 100, day) : ''; if(pay === null) return;
   try{
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
-      {method: 'POST', body: {day, book: 'rp', amount: sum, comment: '', who: '', line: id, as: _meName(),
-                              ...(pay === 'crypto' ? {pay} : {}),
-                              ...(depUse > 0 ? {dep_use: depUse} : {}),
-                              ...(снимок ? {photo: снимок.photo, thumb: снимок.thumb} : безЧека ? {no_receipt: true} : {})}});
+    const res = await fbCrSend('/api/owner/finance/book/entry',
+      {day, book: 'rp', amount: sum, comment: '', who: '', line: id, as: _meName(),
+       ...(pay ? {pay} : {}),
+       ...(depUse > 0 ? {dep_use: depUse} : {}),
+       ...(снимок ? {photo: снимок.photo, thumb: снимок.thumb} : безЧека ? {no_receipt: true} : {})});
+    if(!res) return;
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
     if(снимок){ const r = {...(FB.rentShot || {})}; delete r[id]; FB.rentShot = r; }
     if(безЧека){ const r = {...(FB.rentNoRcp || {})}; delete r[id]; FB.rentNoRcp = r; }
@@ -33074,7 +33189,7 @@ function fbLineDoneRows(b, x){
           x.route_from || x.route_to ? ['Маршрут', `${escS(x.route_from || '?')} → ${escS(x.route_to || '?')}`] : null,
           x.comment ? [x.other ? 'За что' : 'Комментарий', escS(x.comment)] : null,
           ['День', escS(fbDayT(x.day)) + (e && e.at ? ', ' + fbAtT(e.at) : '')],
-          x.pay === 'crypto' ? ['Оплата', 'криптой'] : null,
+          x.pay ? ['Оплата', x.pay === 'crypto' ? 'криптой' + (x.merged ? ' · есть в отчёте кошелька' : '') : 'наличными'] : null,
           x.depUse > 0 ? [from, fdAed(x.depUse)] : null,
           x.depUse > 0 && x.amount - x.depUse > 0.005 ? ['Из РП', fdAed(x.amount - x.depUse)] : null,
           x.shot ? ['Чек/документ', 'добавлен'] : x.noRcp ? ['Чек/документ', 'нет'] : null,
@@ -36464,7 +36579,8 @@ function mountAdvancePage(root, adapter) {
       // Adapter has applied the authoritative returned book. UI never posts twice.
       busy=false;busyFocus=null;overlay(false);refresh();emitDraft();adapter.haptic?.('success');if(result?.message)adapter.notify?.(result.message,'success');
     }catch(error){
-      if(disposed)return;busy=false;busyFocus=null;overlay(false);refresh();adapter.notify?.(adapter.errorMessage?.(error)||error?.message||'Не удалось записать','error');
+      // quiet — передумали на вопросе сервера («Расход уже есть в отчёте кошелька», «В РП криптой только…»): ничего не записано, говорить нечего
+      if(disposed)return;busy=false;busyFocus=null;overlay(false);refresh();if(!error?.quiet)adapter.notify?.(adapter.errorMessage?.(error)||error?.message||'Не удалось записать','error');
     }finally{
       if(disposed){busy=false;if(advanceMounts.get(root)===api)advanceMounts.delete(root);}
     }
@@ -36477,7 +36593,7 @@ function mountAdvancePage(root, adapter) {
     if(target.dataset.avStart){draft.start=safeStart(target.dataset.avStart);preferences.start=draft.start;adapter.haptic?.('selection');emitDraft();refresh();return;}
     if(target.hasAttribute('data-av-confirm')){
       if(busy||!currentTransaction())return;
-      if(transaction.model.paymentChoiceNeeded===true){q('[data-av-crypto-balance]').textContent=transaction.model.cryptoBalance||'—';overlay(true,'payment');}
+      if(transaction.model.paymentChoiceNeeded===true){q('[data-av-crypto-balance]').textContent=transaction.model.cryptoBalance||'—';const cash=q('[data-av-cash-balance]');if(cash)cash.textContent=transaction.model.cashBalance||'—';overlay(true,'payment');}
       else if(transaction.model.paymentChoiceNeeded===false)void issue('cash');
       else adapter.onUnavailable?.(transaction.model);
       return;
@@ -36561,6 +36677,7 @@ const PYA_HTML = `<div id="ambar-advance-host"><div class="pya-month" aria-label
         <div class="av-confirm-buttons"><button type="button" class="av-primary" data-av-confirm>Выдать</button><button type="button" class="av-secondary" data-av-dismiss>Вернуться назад</button></div>
       </div>
       <div class="av-payment-content" hidden>
+        <div class="av-crypto-balance"><span>На счёте РП наличными</span><strong data-av-cash-balance>—</strong></div>
         <div class="av-crypto-balance"><span>На счёте РП криптой</span><strong data-av-crypto-balance>—</strong></div>
         <div class="av-payment-buttons"><button type="button" class="av-primary" data-av-payment="cash"><i data-lucide="banknote" aria-hidden="true"></i><span>Наличными</span></button><button type="button" class="av-primary" data-av-payment="crypto"><i data-lucide="wallet" aria-hidden="true"></i><span>Криптой</span></button></div>
       </div>
@@ -36601,7 +36718,7 @@ function pyaModel(d){
             summary: {title: mode === 'custom' ? 'Удержание' : 'К выплате', cells, ...(mode === 'custom' ? {meta: {label: 'Начиная с', value: start}} : {})}};
   }
   const a = pyaAmount(d, p), full = (p.accrued || 0) + (p.bonus_due != null ? p.bonus_due : (p.bonus_month || 0));
-  const c = fbCr(_dayIsoFor(0).slice(0, 7));
+  const c = fbCr(_dayIsoFor(0).slice(0, 7)), sNow = (fbBook(_dayIsoFor(0).slice(0, 7)) || {}).safe || {};
   let summary, rows;
   if(mode === 'part'){
     const after = a > 0 ? p.to_pay - a : p.to_pay;
@@ -36625,9 +36742,11 @@ function pyaModel(d){
     rows = [{label: 'В месяц', value: per > 0 ? aed(per) : '—'}, {label: 'Месяцев', value: known ? String(n) : '—'}, {label: 'Начиная с', value: start}];
   }
   return {...out, status: 'ready', canIssue: !PYA.lock, summary,
-    revision: JSON.stringify([p.to_pay, p.accrued, p.bonus_month, p.bonus_due == null ? null : p.bonus_due, c.ready ? 1 : 0, c.rp || 0]),
+    revision: JSON.stringify([p.to_pay, p.accrued, p.bonus_month, p.bonus_due == null ? null : p.bonus_due, c.ready ? 1 : 0, c.rp || 0, sNow.rp == null ? null : sNow.rp]),
     confirmation: {title: pyaWhat(mode, m), amount: fbFmt(a), subject: p.title || p.name, rows},
-    paymentChoiceNeeded: c.ready ? c.rp > 0 : true, cryptoBalance: c.ready ? fmtUsdt(c.rp) + ' AED' : '—'};
+    // «Чем платили?» — всегда (16 дек 2026; раньше без крипты на счёте РП аванс молча шёл наличными)
+    paymentChoiceNeeded: true, cryptoBalance: c.ready ? fmtUsdt(c.rp) + ' AED' : '—',
+    cashBalance: sNow.rp != null ? fbFmt(sNow.rp) + ' AED' : '—'};
 }
 function pyaValidate(d){
   const p = pyaPerson();
@@ -36646,12 +36765,13 @@ async function pyaIssue({contextKey, draft, payment}){
   const mode = PYA_MODE[draft.mode] || 'part', amount = pyaAmount(draft, p), per = mode === 'custom' ? (pyaNum(draft.monthly) || 0) : 0;
   PYA.lock = true;
   try{
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/item',
-      {method: 'POST', body: {name, kind: 'advance', mode, amount, per_month: per,
-                              ...(payment === 'crypto' ? {pay: 'crypto'} : {}),
-                              from: mode === 'custom' ? (draft.start === 'next' ? 'next' : 'this') : '', month, day: _dayIsoFor(0),
-                              note: String(draft.comment || '').trim(), as: _meName()}});
-    if(res && res.book){ fbApply(res.book); fbPaint(); }
+    const res = await fbCrSend('/api/owner/finance/book/pay/item',
+      {name, kind: 'advance', mode, amount, per_month: per, pay: payment === 'crypto' ? 'crypto' : 'cash',
+       from: mode === 'custom' ? (draft.start === 'next' ? 'next' : 'this') : '', month, day: _dayIsoFor(0),
+       note: String(draft.comment || '').trim(), as: _meName()});
+    // передумали на вопросе сервера — ничего не записано: контроллер закрывает окно молча
+    if(!res){ const q = new Error(''); q.quiet = true; throw q; }
+    if(res.book){ fbApply(res.book); fbPaint(); }
     delete PYA.drafts[contextKey];
     const message = `${pyaWhat(mode, month)} выдан${mode === 'ahead' ? 'а' : ''} · ${name}`;
     if(PYA.view !== view){
@@ -36661,7 +36781,7 @@ async function pyaIssue({contextKey, draft, payment}){
     }
     return {message};
   }catch(e){
-    if(PYA.view !== view){ pysTick('err'); _toast(fbCrErr(e) || 'Не удалось записать'); }
+    if(PYA.view !== view && !(e && e.quiet)){ pysTick('err'); _toast(fbCrErr(e) || 'Не удалось записать'); }
     throw e;
   }finally{
     PYA.lock = false;
@@ -37985,11 +38105,12 @@ async function fbItemAdd(name){
   const cash = FB.kind === 'advance' || FB.kind === 'loan';
   if(cash && !await askDialog(`${FB_KIND_T[FB.kind]} ${fbFmt(amount)} AED`, `Деньги выданы из фонда сегодня, с зарплаты снимутся с ${
       fbMonthGen(FB.from === 'next' ? fbMonthAdd(FB.month, 1) : FB.month)}${per ? ` по ${fbFmt(per)} в месяц` : ''}.`, 'Записать', 'Вернуться назад')) return;
-  const pay = cash ? await fbAskPay(_dayIsoFor(0).slice(0, 7)) : 'cash'; if(pay === null) return;
+  const pay = cash ? await fbAskPay(_dayIsoFor(0).slice(0, 7), amount, _dayIsoFor(0)) : 'cash'; if(pay === null) return;
   try{
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/item',
-      {method: 'POST', body: {name, kind: FB.kind, amount, per_month: per, from: FB.from, month: FB.month, day: _dayIsoFor(0), note: fbTxt('fbCmt-item'), as: _meName(),
-                              ...(pay === 'crypto' ? {pay} : {})}});
+    const res = await fbCrSend('/api/owner/finance/book/pay/item',
+      {name, kind: FB.kind, amount, per_month: per, from: FB.from, month: FB.month, day: _dayIsoFor(0), note: fbTxt('fbCmt-item'), as: _meName(),
+       ...(cash ? {pay} : {})});
+    if(!res) return;
     ['fbAmt-item', 'fbPer-item', 'fbCmt-item'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
     const f = document.getElementById('fbAdd-item'); if(f) f.hidden = true;
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
@@ -38020,8 +38141,7 @@ function fbPays(p){
   const rows = p.payouts || [];
   if(!rows.length) return '<div class="fb-none">В этом месяце ещё не платили</div>';
   return rows.map(e => `<div class="fb-e">
-    <span class="fb-e-b"><b>${escS(e.comment || 'Зарплата')}</b><i>${escS(fbDayT(e.day))}${
-      e.pay === 'hands' ? ' · из выручки на руках' + (e.hands_day ? ' за ' + escS(fbDayT(e.hands_day)) : '') : e.pay === 'crypto' ? ' · криптой' : ''}</i></span>
+    <span class="fb-e-b"><b>${escS(e.comment || 'Зарплата')}</b><i>${escS(fbDayT(e.day))} · ${fbPayWayT(e)}</i></span>
     <b class="fb-e-v">${fbFmt(e.amount)}<u>AED</u></b>
     <button class="fb-e-x" onclick="fbEntryDel('${escS(e.id)}')" aria-label="Убрать">${IC('xmark', 15)}</button>
   </div>`).join('');
@@ -38039,12 +38159,12 @@ async function fbPayOut(name){
     src = await fbAskPaySrc(p, amount); if(!src) return;
     amount = src.amount || amount;
   }else if(!await askDialog(`Выплатить ${fbFmt(amount)} AED`, `${name} · за ${fbMonthT(FB.month).toLowerCase()}, из фонда сегодняшним днём.`, 'Выплатить', 'Вернуться назад')) return;
-  const pay = src.src === 'hands' ? 'cash' : await fbAskPay(_dayIsoFor(0).slice(0, 7)); if(pay === null) return;
+  const pay = src.src === 'hands' ? 'cash' : await fbAskPay(_dayIsoFor(0).slice(0, 7), amount, _dayIsoFor(0)); if(pay === null) return;
   try{
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/out',
-      {method: 'POST', body: {name, amount, day: _dayIsoFor(0), month: FB.month, note: fbTxt('fbCmt-pay'), as: _meName(),
-                              ...(pay === 'crypto' ? {pay} : {}),
-                              ...(src.src === 'hands' ? {src: 'hands', hands_day: src.day, req: src.req || ''} : {})}});
+    const res = await fbCrSend('/api/owner/finance/book/pay/out',
+      {name, amount, day: _dayIsoFor(0), month: FB.month, note: fbTxt('fbCmt-pay'), as: _meName(),
+       ...(src.src === 'hands' ? {src: 'hands', hands_day: src.day, req: src.req || ''} : {pay})});
+    if(!res) return;
     ['fbAmt-pay', 'fbCmt-pay'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
     if(res.book){ fbApply(res.book); fbPaint(); }
@@ -38357,8 +38477,10 @@ async function fbNpActGo(){
     if(!await fbAskDay(day, take ? 'Забрали из ЧП' : 'Перевод из ЧП')) return;
     if(take){
       try{
-        const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
-          {method: 'POST', body: {day, book: 'np', amount, comment, who, line: '', as: _meName(), ...(cr ? {pay: 'crypto'} : {})}});
+        // криптой — с вопросами сервера (fbCrSend): та же выдача уже в отчёте кошелька, в ЧП крипты меньше
+        const res = await fbCrSend('/api/owner/finance/book/entry',
+          {day, book: 'np', amount, comment, who, line: '', as: _meName(), ...(cr ? {pay: 'crypto'} : {})});
+        if(!res) return;
         if(res.book) fbApply(res.book);
         id = res.id || '';
       }catch(e){ _toast(fbCrErr(e) || 'Не удалось забрать'); return; }
@@ -38870,6 +38992,7 @@ function accOpen(id, own){
   if(id === 'stock'){ openStock(); return; }          // у склада уже свой экран
   navBind();
   if(id !== 'finperson') FB.advFrom = null;            // «Аванс» со страницы «РП−» помнит, куда возвращаться, только пока открыт сам
+  if(id !== 'finrp') FB.payPreset = '';                // «криптой» от «Кошелёк → Расход» — только для расхода на «РП−», не для чужой записи
   if(!NAV.inGo){ navEnd(); NAV.under.length = 0; }     // переход мимо navGo — слоёв сдвига и «страниц под текущей» больше нет
   { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
   pysUnmount();                                        // страница «Оклад» уходит вместе с серединой — снять её слушатели
@@ -38973,6 +39096,7 @@ function accClose(){
 function _accClose(keepCkl){
   ACC_BACK = null; NM_BACK = null; NM_WANT = null;
   FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = ''; FB.advFrom = null;   // стрелки «назад» в список зарплат, в «Сейф», на вкладку из РП− и с «Аванса» на «РП−» → «Зарплаты» — только пока раздел открыт
+  FB.payPreset = '';                                   // «криптой» от «Кошелёк → Расход» — только пока раздел открыт
   SFY.view = 'home'; SFY.pos = {home: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
   document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'rpo', 'pys', 'pya');
   pysUnmount(); pyrAddUnmount(); pyaUnmount(); pyqClose(); PYS.extra = false; FB.payPos = null; FB.payBack = false;   // «Оклад» снят; место в ведомости помним только пока раздел открыт
@@ -44020,7 +44144,7 @@ function _walWhen(ms){
 
 async function accWallet(){
   ACC_BACK = null;
-  WAL_N = 60; WAL_CHAIN = false;
+  WAL_N = 60; WAL_CHAIN = false; WAL_RC_ON = false;
   _setRail('accRail', '');
   _setText('accTitle', 'Кошелёк');
   _setText('accSub', 'загрузка…');
@@ -44078,27 +44202,21 @@ function walBody(d){
   // приходом после него и минус записанные после него расходы и выдача.
   // Считает walRest — его же число стоит в «Сейфе» и на плитке «Финансов».
   const rest = walRest(d), остаток = rest.aed, курс = rest.rate;
-  const sh = (d && d.shifts) || {}, дни = sh.days || [], mon = MONTHS_NOM[+String(sh.month || L.month).slice(5) - 1] || '';
-  // Разница по смене: сошлось — галочка; не сошлось — со знаком, минус красным.
-  const diffTd = (v, галочка) => Math.abs(v) < 1 && галочка ? `<td class="ap-good">${luc('check')}</td>`
-    : `<td class="${v < 0 ? 'ap-bad' : v > 0 ? 'ap-gold' : 'ap-good'}">${v > 0 ? '+' : v < 0 ? '−' : ''}${walAed(Math.abs(v))}</td>`;
-  const смены = дни.length ? `<section class="ap-card"><h2 class="ap-heading">По сменам · ${escS(mon)}</h2>
-      <div class="ap-pad"><table class="ap-table">
-        <thead><tr><th>Смена</th><th>Заказы</th><th>Кошелёк</th><th>Разница</th></tr></thead>
-        <tbody>${дни.map(x => `<tr><td>${escS(fbDayT(x.day))}${x.out ? `<small>расход ${walAed(x.out)}</small>` : ''}</td><td>${walAed(x.orders)}</td><td>${walAed(x.in)}</td>${diffTd(x.diff, true)}</tr>`).join('')}</tbody>
-        <tfoot><tr><th>Итого</th><td>${walAed(sh.totals.orders)}</td><td>${walAed(sh.totals.in)}</td>${diffTd(sh.totals.diff, false)}</tr></tfoot>
-      </table></div></section>` : '';
+  const sh = (d && d.shifts) || {}, rc = (d && d.recon) || {};
+  const mon = MONTHS_NOM[+String(rc.month || sh.month || L.month).slice(5) - 1] || '';
+  // Сверка (16 дек 2026) и смены по ней; сервер её не посчитал — смены по-прежнему (shifts), без расходов.
+  const смены = rc.month ? walDaysHtml(rc) : walShiftsHtml(sh, mon);
   apMount(`<section class="ap-card ap-pad" data-wal-main>
       <p class="ap-sub">Остаток по отчёту</p>
       <p class="ap-hero">${walAed(остаток)} <small class="ap-unit">AED</small></p>
       <div class="ap-row"><div class="ap-row-main"><span class="ap-name">Остаток</span><p class="ap-sub">по ${String(курс).replace('.', ',')} за USDT</p></div>${wapU(rest.usdt)}</div>
       <button type="button" class="ap-button ap-primary" onclick="walExpense()">${luc('minus')}Расход</button>
     </section>
+    ${rc.month ? walReconHtml(rc) : ''}
     ${смены}
     <section class="ap-card">
       <h2 class="ap-heading">${escS(mon ? mon[0].toUpperCase() + mon.slice(1) : 'Месяц')}</h2>
-      ${wapRow('Приход', wapA(L.month_in, 'ap-good'))}
-      ${wapRow('Расход и выдача', wapA(L.month_out, '', '−'))}
+      ${rc.month ? '' : wapRow('Приход', wapA(L.month_in, 'ap-good')) + wapRow('Расход и выдача', wapA(L.month_out, '', '−'))}
       ${L.unassigned_n ? wapRow('Без статьи', `<strong class="ap-value ap-gold">${L.unassigned_n}</strong>`) : ''}
       <div class="ap-pad ap-form">
         <button type="button" class="ap-button" onclick="walLedger('', 'out')">Расходы и выдача${luc('chevron-right')}</button>
@@ -44111,6 +44229,201 @@ function walBody(d){
       <button type="button" class="ap-iconbutton" onclick="walSend(this)" aria-label="Прислать файлом" title="Файлом в чат">${luc('file-down')}</button>
       <button type="button" class="ap-iconbutton" onclick="walRefresh(this)" aria-label="Обновить кошелёк" title="Обновить">${luc('refresh-cw')}</button>
     </div>`, {keep: WAL_KEEP});
+}
+// Число сверки со знаком: минус — «−» (не дефис), плюс — когда просят; до сотни — с копейками.
+function walSgn(v, plus){ v = +v || 0; return (v < -0.004 ? '−' : plus && v > 0.004 ? '+' : '') + walAed(Math.abs(v)); }
+// Разница: сошлось (меньше дирхама) — галочка; не сошлось — со знаком, минус красным, плюс золотом.
+function walDiffTd(v){
+  v = +v || 0;
+  return Math.abs(v) < 1 ? `<td class="ap-good">${luc('check')}</td>` : `<td class="${v < 0 ? 'ap-bad' : 'ap-gold'}">${walSgn(v, true)}</td>`;
+}
+// Смены по-старому (ответ кошелька без сверки): заказы против пришедшего, расход одним числом.
+function walShiftsHtml(sh, mon){
+  const дни = (sh && sh.days) || [];
+  if(!дни.length) return '';
+  return `<section class="ap-card"><h2 class="ap-heading">По сменам · ${escS(mon)}</h2>
+      <div class="ap-pad"><table class="ap-table">
+        <thead><tr><th>Смена</th><th>Заказы</th><th>Кошелёк</th><th>Разница</th></tr></thead>
+        <tbody>${дни.map(x => `<tr><td>${escS(fbDayT(x.day))}${x.out ? `<small>расход ${walAed(x.out)}</small>` : ''}</td><td>${walAed(x.orders)}</td><td>${walAed(x.in)}</td>${walDiffTd(x.diff)}</tr>`).join('')}</tbody>
+        <tfoot><tr><th>Итого</th><td>${walAed(sh.totals.orders)}</td><td>${walAed(sh.totals.in)}</td>${walDiffTd(sh.totals.diff)}</tr></tfoot>
+      </table></div></section>`;
+}
+// ── Сверка книги с кошельком (владелец, 16 дек 2026) ───────────────────────
+// «Поступило на кошелёк… и вторым значением — потратил, РП−… когда загружается отчёт, смотреть,
+// совпадает ли: поступление плюс все РП с тем, сколько по факту осталось на кошельке». Считает сервер
+// (wallet_check.recon): «Приложение» — было + заказы криптой − траты криптой по книге, «Кошелёк» —
+// было + пришло − ушло по отчёту (после его последней строки — по сети и по нашим записям). «Было» у
+// обоих одно — с кошелька: сверяется движение. Пополнения и «не в книгу» одинаковы с обеих сторон.
+// Разница — сколько на кошельке больше (+) или меньше (−), чем должно быть по приложению.
+function walReconHtml(rc, from){
+  const mon = MONTHS_NOM[+String(rc.month).slice(5) - 1] || '';
+  const tr = (name, a, w, sub) => `<tr><td>${name}${sub ? `<small>${sub}</small>` : ''}</td><td>${a}</td><td>${w}</td></tr>`;
+  const n = (rc.no_report || []).length + (rc.no_book || []).length + (rc.other || []).length;
+  const diff = +((rc.rest || {}).diff) || 0;
+  return `<section class="ap-card" data-wal-recon>
+      <h2 class="ap-heading">Сверка · ${escS(mon)}</h2>
+      <div class="ap-pad"><table class="ap-table">
+        <thead><tr><th></th><th>Приложение</th><th>Кошелёк</th></tr></thead>
+        <tbody>
+          ${tr('Было', walAed(rc.open), walAed(rc.open), escS(fbDayT(rc.from)))}
+          ${tr('Поступило', walSgn(rc.in.app, true), walSgn(rc.in.wal, true))}
+          ${Math.abs(rc.extra || 0) >= 0.01 ? tr('Пополнения', walSgn(rc.extra, true), walSgn(rc.extra, true)) : ''}
+          ${Math.abs(rc.skip || 0) >= 0.01 ? tr('Не в книге', walSgn(-rc.skip), walSgn(-rc.skip)) : ''}
+          ${tr('Потратили', walSgn(-rc.out.app), walSgn(-rc.out.wal))}
+          ${Math.abs(rc.gap || 0) >= 0.01 ? tr('Без строки отчёта', '', walSgn(rc.gap, true)) : ''}
+        </tbody>
+        <tfoot><tr><th>Осталось</th><td>${walSgn(rc.rest.app)}</td><td>${walSgn(rc.rest.wal)}</td></tr></tfoot>
+      </table></div>
+      ${Math.abs(diff) < 1 ? wapRow('Разница', `<strong class="ap-value ap-good">${luc('check')}Сошлось</strong>`)
+                           : wapRow('Разница', `<strong class="ap-value ${diff < 0 ? 'ap-bad' : 'ap-gold'}">${walSgn(diff, true)} <small class="ap-unit">AED</small></strong>`)}
+      ${n ? `<div class="ap-pad"><button type="button" class="ap-button" onclick="walRecon('${from || ''}')"><span>Не сошлось · ${n}</span>${luc('chevron-right')}</button></div>` : ''}
+    </section>`;
+}
+// Смены той же сверкой: строка смены — поступило (заказы против пришедшего на кошелёк), под ней —
+// расход (траты криптой по книге против ушедшего по отчёту), если в смену тратили.
+function walDaysHtml(rc){
+  const дни = rc.days || [];
+  if(!дни.length) return '';
+  const mon = MONTHS_NOM[+String(rc.month).slice(5) - 1] || '';
+  const sum = k => дни.reduce((a, x) => a + (+x[k] || 0), 0);
+  const трата = (a, w) => `<tr class="wal-out"><td><small>расход</small></td><td>${walSgn(-a)}</td><td>${walSgn(-w)}</td>${walDiffTd(a - w)}</tr>`;
+  return `<section class="ap-card"><h2 class="ap-heading">По сменам · ${escS(mon)}</h2>
+      <div class="ap-pad"><table class="ap-table wal-days">
+        <thead><tr><th>Смена</th><th>Приложение</th><th>Кошелёк</th><th>Разница</th></tr></thead>
+        <tbody>${дни.map(x => `<tr><td>${escS(fbDayT(x.day))}</td><td>${walAed(x.in_app)}</td><td>${walAed(x.in_wal)}</td>${walDiffTd(x.in_wal - x.in_app)}</tr>${
+          (x.out_app || x.out_wal) ? трата(x.out_app, x.out_wal) : ''}`).join('')}</tbody>
+        <tfoot><tr><th>Поступило</th><td>${walAed(sum('in_app'))}</td><td>${walAed(sum('in_wal'))}</td>${walDiffTd(sum('in_wal') - sum('in_app'))}</tr>
+          <tr><th>Потратили</th><td>${walSgn(-sum('out_app'))}</td><td>${walSgn(-sum('out_wal'))}</td>${walDiffTd(sum('out_app') - sum('out_wal'))}</tr></tfoot>
+      </table></div></section>`;
+}
+// «Не сошлось» — отдельной страницей: траты, на которых книга и отчёт расходятся, и что с ними сделать.
+// • Есть в РП−, нет в отчёте — записали криптой, а отчёт такой траты не знает: «Наличными» (платили
+//   наличными — способ поменяется) или «Отменить» (записи не было).
+// • Есть в отчёте, нет в РП− — с кошелька ушло, в книге записи нет: «Внести» (запись по строке отчёта,
+//   как при загрузке) или «Не в книгу» (не наш расход — как в журнале).
+// • Сумма другая — трата нашлась, сумма не та: на странице видно обе.
+// WAL_RC_ON — страница открыта: ответ, пришедший после ухода с неё, её поверх другого экрана не рисует
+// (accWallet снимает метку).
+let WAL_RC = null, WAL_RC_BUSY = '', WAL_RC_ON = false;
+async function walRecon(from){
+  // с итога загрузки — его сверка (она свежее ответа кошелька в памяти) и стрелка назад на него же
+  const rep = from === 'rep' && WAL_REP ? WAL_REP : null;
+  WAL_RC = (rep ? rep.recon : ACC_WAL && ACC_WAL.recon) || null; WAL_RC_ON = true; WAL_RC_BUSY = '';
+  _setText('accTitle', 'Не сошлось');
+  ACC_BACK = () => {
+    WAL_RC_BUSY = ''; WAL_RC_ON = false;
+    if(rep && WAL_REP === rep){ if(WAL_RC && WAL_RC.month) rep.recon = WAL_RC; WAL_RC = null; walReportShow(); return; }
+    WAL_RC = null; accWallet();
+  };
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+  if(WAL_RC && WAL_RC.month) walReconBody();
+  else apMount('<section class="ap-card ap-empty"><p>Загрузка…</p></section>');
+  await walReconLoad();
+}
+async function walReconLoad(){
+  let r;
+  try{ r = await ownerApi.ownerFetch('/api/owner/wallet/recon', {params: WAL_RC && WAL_RC.month ? {month: WAL_RC.month} : undefined}); }
+  catch(e){ if(WAL_RC_ON && ACC_VIEW === 'wallet' && !(WAL_RC && WAL_RC.month)) apMount(loadFail('walRecon()')); return; }
+  if(ACC_WAL) ACC_WAL.recon = r || {};
+  if(!WAL_RC_ON || ACC_VIEW !== 'wallet') return;
+  WAL_RC = r || {};
+  walReconBody();
+}
+function walReconBody(){
+  const rc = WAL_RC || {}, нет_отчёта = rc.no_report || [], нет_книги = rc.no_book || [], другая = rc.other || [];
+  const mon = MONTHS_NOM[+String(rc.month || '').slice(5) - 1] || '';
+  _setText('accSub', mon ? `${mon} · с ${fbDayT(rc.from)}` : '');
+  const busy = x => WAL_RC_BUSY === x;
+  const кнопки = (...b) => { b = b.filter(Boolean); return `<div class="ap-buttons"${b.length < 2 ? ' style="grid-template-columns:minmax(0,1fr)"' : ''}>${b.join('')}</div>`; };
+  const btn = (t, go, cls) => `<button type="button" class="ap-button${cls ? ' ' + cls : ''}" onclick="${go}"${WAL_RC_BUSY ? ' disabled' : ''}>${t}</button>`;
+  const имя = x => escS(x.t || x.comment || 'Расход');
+  const подпись = x => [escS(fbDayT(x.day)), x.who ? 'кому ' + escS(x.who) : '', x.t && x.comment ? escS(x.comment) : ''].filter(Boolean).join(' · ');
+  const секция = (заг, список, строка) => список.length ? `<section class="ap-card"><h2 class="ap-heading"><span>${заг}</span><small>${список.length}</small></h2>${список.map(строка).join('')}</section>` : '';
+  const a = секция('Есть в РП−, нет в отчёте', нет_отчёта, x => `<div class="ap-pad ap-form" data-wal-rc="${escS(x.id)}">
+      ${wapRow(имя(x), wapA(x.amount), подпись(x))}
+      ${кнопки(x.book === 'rp' ? btn(busy(x.id + ':cash') ? 'Меняю…' : 'Наличными', `walReconCash('${escS(x.id)}')`) : '',
+               btn(busy(x.id + ':del') ? 'Отменяю…' : 'Отменить', `walReconDel('${escS(x.id)}')`, 'ap-danger'))}
+    </div>`);
+  const b = секция('Есть в отчёте, нет в РП−', нет_книги, x => `<div class="ap-pad ap-form" data-wal-rc="${escS(x.key)}">
+      ${wapRow(escS(x.desc || (x.cash ? 'Наличные' : 'Расход')), wapA(x.amount), [escS(_walWhen(x.ts)), x.cash ? 'вывод в наличные' : ''].filter(Boolean).join(' · '))}
+      ${кнопки(x.can ? btn(busy(x.key + ':enter') ? 'Вношу…' : 'Внести', `walReconEnter('${escS(x.key)}')`, 'ap-primary') : '',
+               btn(busy(x.key + ':skip') ? 'Убираю…' : 'Не в книгу', `walReconSkip('${escS(x.key)}')`))}
+    </div>`);
+  const c = секция('Сумма другая', другая, x => `<div class="ap-pad" data-wal-rc="${escS(x.id)}">
+      ${wapRow(имя(x), wapA(x.amount), подпись(x) + ' · в РП−')}
+      ${wapRow('В отчёте', wapA(x.wal), escS(fbDayT(x.row_day)), true)}
+      ${wapRow('Разница', `<strong class="ap-value ${x.diff < 0 ? 'ap-gold' : 'ap-bad'}">${walSgn(-x.diff, true)} <small class="ap-unit">AED</small></strong>`, '', true)}
+    </div>`);
+  // Трат, на которых книга и отчёт расходятся, не осталось — на странице сама сверка: «Сошлось» или
+  // разница, что осталась (в «Поступило» или без строки отчёта), а не «всё сошлось» поверх неё.
+  const есть = a + b + c;
+  _setText('accTitle', есть ? 'Не сошлось' : 'Сверка');
+  apMount(есть || (rc.month ? walReconHtml(rc) : `<div class="ap-empty">${luc('check')}<p>Всё сошлось</p></div>`),
+    '<button type="button" class="ap-button ap-primary" onclick="ACC_BACK()">Готово</button>');
+}
+// После правки на странице «Не сошлось»: книга месяца устарела (fbLoad перечитает её при входе на
+// экран), ответ кошелька — тоже: свежим запросом, страница — заново по свежей сверке.
+async function walReconAfter(month){
+  if(month && fbBook(month)) fbLoad(month, true).catch(() => {});
+  try{ const w = await ownerApi.ownerFetch('/api/owner/wallet', {params: {fresh: 1}}); if(w){ ACC_WAL = w; walBlockRender(); } }catch(e){}
+  await walReconLoad();
+}
+async function walReconCash(id){
+  if(WAL_RC_BUSY) return;
+  const x = ((WAL_RC || {}).no_report || []).find(z => z.id === id); if(!x) return;
+  const to = await fbPayPick({month: x.day.slice(0, 7), amount: x.amount, day: x.day, now: 'crypto'});
+  if(to !== 'cash') return;
+  WAL_RC_BUSY = id + ':cash'; walReconBody();
+  try{
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry/pay', {method: 'POST', body: {id, pay: 'cash', as: _meName()}});
+    if(res && res.book) fbApply(res.book);
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    _toast(`Оплачено наличными · ${fbFmt(x.amount)} AED`);
+  }catch(e){
+    const p = (e && e.payload) || {};
+    _toast(p.error === 'not_found' ? 'Записи уже нет' : p.error === 'from_report' ? 'Эта трата — из отчёта кошелька' : 'Не удалось записать');
+  }
+  WAL_RC_BUSY = ''; await walReconAfter('');
+}
+async function walReconDel(id){
+  if(WAL_RC_BUSY) return;
+  const x = ((WAL_RC || {}).no_report || []).find(z => z.id === id); if(!x) return;
+  if(!await askDialog('Отменить запись?', `${x.t || x.comment || 'Расход'} · ${fbFmt(x.amount)} AED от ${fbDayT(x.day)}. Запись уйдёт из книги.`,
+                      'Отменить запись', 'Вернуться назад', 'bad')) return;
+  WAL_RC_BUSY = id + ':del'; walReconBody();
+  try{
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry', {method: 'DELETE', body: {id, as: _meName()}});
+    if(res && res.book) fbApply(res.book);
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    _toast('Запись отменена');
+  }catch(e){ _toast(((e && e.payload) || {}).error === 'not_found' ? 'Записи уже нет' : fbCrErr(e) || 'Не удалось отменить'); }
+  WAL_RC_BUSY = ''; await walReconAfter('');
+}
+async function walReconEnter(key){
+  if(WAL_RC_BUSY) return;
+  const x = ((WAL_RC || {}).no_book || []).find(z => z.key === key); if(!x) return;
+  WAL_RC_BUSY = key + ':enter'; walReconBody();
+  let res = null;
+  try{
+    res = await ownerApi.ownerFetch('/api/owner/wallet/ledger/enter', {method: 'POST', body: {key, as: _meName()}});
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    _toast(`${x.cash ? 'Вывод внесён' : 'Расход внесён'} · ${walAed(x.amount)} AED${res && res.line_name ? ' · ' + res.line_name : res && !x.cash ? ' · без статьи' : ''}`);
+  }catch(e){
+    const p = (e && e.payload) || {};
+    _toast(p.error === 'booked' ? 'Эта трата уже в книге' : p.error === 'before_start' ? 'До начала учёта' : p.error === 'not_found' ? 'Строки уже нет' : 'Не удалось внести');
+  }
+  WAL_RC_BUSY = ''; await walReconAfter(res && res.day ? String(res.day).slice(0, 7) : '');
+}
+async function walReconSkip(key){
+  if(WAL_RC_BUSY) return;
+  const x = ((WAL_RC || {}).no_book || []).find(z => z.key === key); if(!x) return;
+  const a = await askChoice('Не писать в книгу?', `${x.desc || (x.cash ? 'Вывод в наличные' : 'Расход')} · ${walAed(x.amount)} AED от ${fbDayT(x.day)}`,
+                            'Не писать', 'Оставить', 'no', 'go');
+  if(a !== 'ok') return;
+  WAL_RC_BUSY = key + ':skip'; walReconBody();
+  try{ await ownerApi.ownerFetch('/api/owner/wallet/ledger/assign', {method: 'POST', body: {key, skip: true, as: _meName()}}); }
+  catch(e){ _toast('Не удалось убрать'); }
+  WAL_RC_BUSY = ''; await walReconAfter('');
 }
 // «Расход» с экрана кошелька: та же форма РП−, что в финансах, только «чем
 // платили» уже решено — криптой. Назад — в кошелёк.
@@ -44269,6 +44582,10 @@ let WAL_REP = null;               // {name, rows, matched, disputed[], missed[],
 
 function walReportDone(r, name){
   WAL_REP = {...(r || {}), name: name || ''};
+  walReportShow();
+}
+// Итог загрузки на экран (и обратно на него со страницы «Не сошлось» — стрелка назад ровно на шаг).
+function walReportShow(){
   _setText('accTitle', 'Отчёт кошелька');
   ACC_BACK = () => { WAL_REP = null; accWallet(); };
   walReportBody();
@@ -44283,7 +44600,18 @@ function walReportBody(){
   const список = (a, cnt, загл, пояснение) => (a && a.length) ? `<section class="ap-card"><h2 class="ap-heading"><span>${загл}</span><small>${cnt}</small></h2>${
       a.map(строка).join('')}<p class="ap-pad ap-sub">${пояснение}${cnt > a.length ? ` · показаны первые ${a.length}` : ''}</p></section>` : '';
   const спорных = r.disputed_n || спорные.length;
-  apMount(`<section class="ap-card"><h2 class="ap-heading">Результат загрузки</h2>
+  // Что загрузка сделала с книгой (16 дек 2026): повторы, которые сервер убрал (трата из отчёта уже была
+  // внесена рукой другим днём), расходы, записанные без ответа «чем платили» и найденные в отчёте, —
+  // они теперь криптой, и записи, заведённые по строкам отчёта.
+  const что = (x, cash) => escS(x.desc || x.comment || (cash ? 'Вывод в наличные' : 'Расход'));
+  const книга = (a, загл, sub) => (a && a.length) ? `<section class="ap-card"><h2 class="ap-heading"><span>${загл}</span><small>${a.length}</small></h2>${
+      a.map(x => wapRow(что(x, x.cash), wapA(x.amount), sub(x))).join('')}</section>` : '';
+  const убраны = книга(L.merged, 'Убраны повторы', x => `${escS(fbDayT(x.day))} · уже внесён ${escS(fbDayT(x.hand_day))}`);
+  const криптой = книга(L.switched, 'Оплачены криптой', x => [escS(fbDayT(x.day)), x.who ? 'кому ' + escS(x.who) : ''].filter(Boolean).join(' · '));
+  const внесены = книга(L.entered, 'Внесены из отчёта', x => [escS(fbDayT(x.day)), x.cash ? 'вывод в наличные' : x.line_name ? escS(x.line_name) : 'без статьи'].join(' · '));
+  apMount(`${r.recon && r.recon.month ? walReconHtml(r.recon, 'rep') : ''}
+    ${убраны}${криптой}${внесены}
+    <section class="ap-card"><h2 class="ap-heading">Результат загрузки</h2>
       ${n('Получили назначение', r.matched || 0)}
       ${n('Спорных', спорных, спорных ? 'ap-gold' : '')}
       ${r.spent_sum ? wapRow('Трат из остатка', `<strong class="ap-value">${r.spent_n || 0}</strong>`, fmtUsdt(r.spent_sum) + ' USDT') : n('Трат из остатка', r.spent_n || 0)}

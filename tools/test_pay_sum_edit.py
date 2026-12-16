@@ -561,6 +561,7 @@ const out = {};
          "fbLineSub": (_fn, "function fbLineSub(l){"), "fbLeftT": (_fn, "function fbLeftT(n){"), "pluralize": (_fn, "function pluralize(n, one, few, many){"),
          "fbPayCur": (_line, "function fbPayCur(l){"), "fbPayNum": (_line, "function fbPayNum(raw){"), "fbPaySame": (_line, "function fbPaySame(a, b){"),
          "fbPayT": (_fn, "function fbPayT(v){"),
+         "fbCrSend": (_fn, "async function fbCrSend(path, body, method){"), "walAed": (_line, "function walAed(v){"), "fmtUsdt": (_fn, "function fmtUsdt(n){"),
          "fbPayRate": (_line, "function fbPayRate(b){"), "fbPayOnce": (_line, "function fbPayOnce(l){"), "fbPayOwn": (_line, "function fbPayOwn(l){"),
          "fbPayAmt": (_fn, "function fbPayAmt(b, l){"), "fbPayEqT": (_line, "function fbPayEqT(b, raw){"), "fbPaySumSet": (_line, "function fbPaySumSet(id, v){"),
          "fbPayOn": (_line, "function fbPayOn(){"), "fbPaySumOff": (_line, "function fbPaySumOff(){"),
@@ -625,11 +626,11 @@ async def страница():
     # запросы, которые должна прислать страница, — по порядку; ответы — настоящих ручек
     сумма_постов = round(485 * курс, 2)                              # второй счёт: 485 $ по курсу месяца
     жду = [("POST", БЮДЖЕТ, {"month": М, "id": ид["Посты"], "name": "Посты", "plan": 485, "due": 0, "onward": True, "as": "Т"}, fr.handle_budget_set),
-           ("POST", ЗАПИСЬ, {"day": СЕГ, "book": "rp", "amount": сумма_постов, "comment": "", "who": "", "line": ид["Посты"], "as": "Т"}, fr.handle_entry_add),
-           ("POST", ЗАПИСЬ, {"day": СЕГ, "book": "rp", "amount": 350, "comment": "", "who": "", "line": ид["Интеграция бота"], "as": "Т"}, fr.handle_entry_add),
-           ("POST", ЗАПИСЬ, {"day": СЕГ, "book": "rp", "amount": 9100, "comment": "", "who": "", "line": ид["Аренда JVC"], "as": "Т"}, fr.handle_entry_add),
-           ("POST", ЗАПИСЬ, {"day": СЕГ, "book": "rp", "amount": 7000, "comment": "", "who": "", "line": ид["Аренда офис"], "as": "Т"}, fr.handle_entry_add),
-           ("POST", ЗАПИСЬ, {"day": СЕГ, "book": "rp", "amount": 4200, "comment": "", "who": "", "line": ид["Рент Тест"], "as": "Т"}, fr.handle_entry_add)]
+           ("POST", ЗАПИСЬ, {"day": СЕГ, "book": "rp", "amount": сумма_постов, "comment": "", "who": "", "line": ид["Посты"], "as": "Т", "ask": 1}, fr.handle_entry_add),
+           ("POST", ЗАПИСЬ, {"day": СЕГ, "book": "rp", "amount": 350, "comment": "", "who": "", "line": ид["Интеграция бота"], "as": "Т", "ask": 1}, fr.handle_entry_add),
+           ("POST", ЗАПИСЬ, {"day": СЕГ, "book": "rp", "amount": 9100, "comment": "", "who": "", "line": ид["Аренда JVC"], "as": "Т", "ask": 1}, fr.handle_entry_add),
+           ("POST", ЗАПИСЬ, {"day": СЕГ, "book": "rp", "amount": 7000, "comment": "", "who": "", "line": ид["Аренда офис"], "as": "Т", "ask": 1}, fr.handle_entry_add),
+           ("POST", ЗАПИСЬ, {"day": СЕГ, "book": "rp", "amount": 4200, "comment": "", "who": "", "line": ид["Рент Тест"], "as": "Т", "ask": 1}, fr.handle_entry_add)]
     ответы, коды = {}, []
     for method, url, body, ручка in жду:
         код, отв = await зови(ручка, method, body)

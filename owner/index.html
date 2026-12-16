@@ -24010,7 +24010,9 @@ async function accChecklist(keep){
   // Вернулись стрелкой из «Кошелька» (строка «Загрузить отчёт крипты»): его
   // оболочка (#accOv.apg) чек-листу не принадлежит — с ней карточки встают без
   // боковых полей, от края до края. accOpen её снимает, стрелка идёт мимо него.
-  document.getElementById('accOv').classList.remove('apg');
+  // То же с оболочкой страницы сбора (#accOv.sdc): из «Сбора выручки» и с этапа
+  // «Распределение» (строка чек-листа «Распределение») стрелка ведёт сюда.
+  document.getElementById('accOv').classList.remove('apg', 'sdc');
   if(!keep) document.getElementById('accMid').innerHTML = '<div class="exp-empty">Загрузка…</div>';
   else daySkel('accMid');            // перечитываем на месте — числа шиммерят
   let _p = {};
@@ -24412,6 +24414,9 @@ const CK_GO = {
   // Единственная задача, которую система знать не может: деньги переходят из
   // рук в руки, и подтвердить это может только человек.
   cash:      () => accOpen('cashround'),
+  // Строка «Распределение» (владелец, 16 дек 2026): сразу на этап
+  // «Распределение» того же дня; стрелка назад оттуда — в чек-лист.
+  dist:      () => { CR_GO = 2; CR_DIRECT = true; accOpen('cashround'); },
   // «Загрузить отчёт крипты» (владелец, 15 дек 2026): строка ведёт в «Кошелёк»,
   // где кнопка «Загрузить отчёт»; стрелка назад оттуда — в чек-лист.
   wallet:    () => accOpen('wallet'),
@@ -24643,6 +24648,12 @@ let CRD = {open: false, edit: null, busy: false, back: null};
 // «Финансах» всегда открывает этап «Сбор» (владелец, 2 дек 2026: «не важно,
 // есть ли что-то к распределению или нет, всегда открывай со сбора»).
 let CR_GO = 0;
+// Этап «Распределение» открыт прямо из чек-листа (строка «Распределение»,
+// владелец 16 дек 2026): стрелка назад с него — в чек-лист, ровно на
+// шаг, а не на этап «Сбор», которого человек в этот заход не видел. Флаг на один
+// вход, как CR_GO; на этапе он живёт в CRD.direct, «Касса дня» и «История»
+// уносят его с собой и возвращают, когда стрелка ведёт обратно на этап.
+let CR_DIRECT = false;
 // Положение ленты этапа «Распределение» на время «Кассы дня»: назад из кассы —
 // тот же список на том же месте (пакет AMBAR-REVENUE-DISTRIBUTION, 27 ноя 2026).
 let CR_POS = 0;
@@ -24769,6 +24780,7 @@ async function accCashRound(){
   const day = CR_DAY || (CKL && CKL.day) || accDay();
   CR_DAY = '';
   const go = CR_GO; CR_GO = 0;
+  const direct = go === 2 && CR_DIRECT; CR_DIRECT = false;
   if(go !== 2) CR_POS = 0;
   try{ CR = await ownerApi.ownerFetch('/api/owner/cash-round', {params:{day}}); }
   catch(e){
@@ -24778,7 +24790,10 @@ async function accCashRound(){
     return;
   }
   crRender();
-  if(go === 2 && !crDistState().locked) crDist();
+  if(go === 2 && !crDistState().locked){
+    crDist();
+    if(direct){ CRD.direct = true; ACC_BACK = null; }   // назад — туда, откуда пришли (чек-лист), мимо «Сбора»
+  }
 }
 
 // ── Оболочка страницы: создаётся один раз на заход ─────────────────────────
@@ -25355,6 +25370,7 @@ async function crHist(kind){
   const page = CRH.open ? CRH.page : (CR ? CR.day : accDay());
   CRH = {open: true, kind, data: CRH.open && CRH.kind === kind ? CRH.data : null,
          back: CRH.open ? CRH.back : ACC_BACK, back2: CRH.open ? CRH.back2 : (CRD.open ? CRD.back : null),
+         direct: CRH.open ? !!CRH.direct : !!(CRD.open && CRD.direct),
          page, busy: false, sel: CRH.open ? (CRH.sel || []) : []};
   ACC_BACK = crHistBack;
   document.getElementById('accOv').classList.remove('sdc');   // история — в шапке раздела
@@ -25376,10 +25392,10 @@ async function crHist(kind){
 function crHistBack(){
   const dist = CRH.kind === 'dist';
   ACC_BACK = (dist ? CRH.back2 : CRH.back) || null;
-  const page = CRH.page;
+  const page = CRH.page, direct = !!CRH.direct;
   CRH = {open: false, kind: 'cash', data: null, back: null, back2: null, page: '', busy: false, sel: []};
   CR_DAY = page;
-  if(dist) CR_GO = 2;                 // открыта с этапа «Распределение» — туда и назад
+  if(dist){ CR_GO = 2; CR_DIRECT = direct; }   // открыта с этапа «Распределение» — туда и назад
   const mid = document.getElementById('accMid'); if(mid) mid.scrollTop = 0;
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
   accCashRound();
@@ -25520,7 +25536,7 @@ async function crHistDistUndo(id){
   }
   CRH.busy = false;
   if(r && r.book) fbApply(r.book);
-  FB_CR_AT = 0; CKL = null;              // «Сейф», карточка сбора и чек-лист перечитаются
+  FB_CR_AT = 0; CKL = null; CKL_CNT = null; cklRefresh();   // «Сейф», карточка сбора и чек-лист перечитаются; день снова к распределению — значок вкладки сразу
   if(!CRH.open) return;
   CRH.data = r;
   crHistRender();
@@ -26181,10 +26197,10 @@ async function crDistConfirm(day, btn){
   if(t && err && err.isConnected){ err.textContent = t; err.hidden = false; }
 }
 function crDistOpenDay(day){
-  const d0 = CR ? CR.day : '', s = document.getElementById('sdcScroll');
+  const d0 = CR ? CR.day : '', s = document.getElementById('sdcScroll'), direct = !!CRD.direct;
   CR_POS = s ? s.scrollTop : 0;
   fbGoDay(day);
-  ACC_BACK = () => { CR_DAY = d0; CR_GO = 2; accOpen('cashround'); };
+  ACC_BACK = () => { CR_DAY = d0; CR_GO = 2; CR_DIRECT = direct; accOpen('cashround'); };
 }
 // «Подтвердить» со строки — предложенное как есть (поправить — в «Кассе дня»).
 // Всё распределено — назад к сбору (там внизу «Распределено»); остался ещё
@@ -26209,6 +26225,7 @@ async function crDistOk(day, aside, collected, quiet){
   }
   if(res && res.book) fbApply(res.book);
   fbHubRepaint();                   // карточка на «Финансах» под этим экраном — тоже
+  CKL = null; CKL_CNT = null; cklRefresh();   // строка чек-листа «Распределение»: чек-лист перечитается при возврате, значок вкладки — сразу
   // Подтвердили день прошлого месяца (перенос через первое число) — книга
   // сбрасывает следующие месяцы: их остатки теперь другие. Дотягиваем.
   const miss = [...new Set(crDistDays().map(d => d.slice(0, 7)))].filter(m => !fbBook(m));
@@ -29440,6 +29457,7 @@ async function fbDayOk(day, quiet){
     const res = await ownerApi.ownerFetch('/api/owner/finance/book/day/ok', {method: 'POST', body: {day, aside, collected, as: _meName()}});
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
     if(res.book){ fbApply(res.book); fbPaint(); }
+    CKL = null; CKL_CNT = null; cklRefresh();   // строка чек-листа «Распределение» — как после этапа «Распределение»
     if(ACC_VIEW === 'finday' || ACC_VIEW === 'finb') fbDayReload(); else fbRepaint();
     return '';
   }catch(e){

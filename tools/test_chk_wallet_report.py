@@ -323,8 +323,9 @@ async def main():
             t += timedelta(minutes=1)
     eq(f"A11 сетка: {len(расписания)} расписаний, {минут} минут — правило, формула и прогон по минутам сходятся",
        расход[:5], [])
-    eq("A12 строка стоит в плане чек-листа сразу после «Сбора выручки»",
-       [p[0] for p in orr.CHK_PLAN][[p[0] for p in orr.CHK_PLAN].index("cash") + 1:][:1], [ID])
+    # С 16 дек 2026 сразу под «Сбором выручки» — «Распределение» (test_chk_dist.py), за ним эта строка.
+    eq("A12 строка стоит в плане чек-листа за «Сбором выручки» и «Распределением»",
+       [p[0] for p in orr.CHK_PLAN][[p[0] for p in orr.CHK_PLAN].index("cash") + 1:][:2], ["dist", ID])
 
     print("── B. ручки на базе в памяти ───────────────────────────────────")
     async def transfers(addr): return []
@@ -364,7 +365,8 @@ async def main():
        (sum(d["counts"].values()) == len(d["rows"]), d["counts"]["late"] == sum(1 for x in d["rows"] if x["state"] == "late")),
        (True, True))
     ids = [x["id"] for x in d["rows"]]
-    eq("B1c в списке она сразу после «Сбора выручки»", ids[ids.index("cash") + 1] if ID in ids else None, ID)
+    eq("B1c в списке она сразу после «Сбора выручки» (распределять нечего — строки «Распределение» нет)",
+       (ids[ids.index("cash") + 1] if ID in ids else None, "dist" in ids), (ID, False))
     eq("B1d строка одна", ids.count(ID), 1)
     случаи = {"без отчётов": d}
 

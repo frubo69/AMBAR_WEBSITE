@@ -5603,6 +5603,38 @@ async def _chk_cash(day_start, day_end):
     return total
 
 
+async def _chk_dist(cr: dict) -> tuple[list, int]:
+    """Собранная выручка, которую ещё не распределили (владелец, 16 дек 2026:
+    «Сделай отдельный алерт на распределение, потому что сейчас есть только на
+    сбор алерт»): (дни по возрастанию, их выручка).
+
+    Дни — те же, что в сводке «К распределению» на этапе «Распределение»
+    страницы сбора (crDistState), куда строка и ведёт: дни сбора этого дня
+    (cash_round → days), готовые по сбору (сдали все районы, где за день было
+    что брать), с выручкой в книге (base > 0) и без подтверждения (ok). Сумма —
+    их выручка (base), то же число, что в сводке. День, где районы ещё не
+    сдали, — забота строки «Сбор выручки», здесь его нет.
+
+    Подтверждённые отсеиваются по отметкам дней, книгу (finance_routes.build,
+    лёгкую) собираем, только если осталось что проверять: открытый чек-лист
+    спрашивают раз в полминуты."""
+    ready = sorted({x["day"] for x in (cr.get("days") or []) if x.get("ready") and x.get("day")})
+    if not ready:
+        return [], 0
+    marks = await db.fin_days_get(ready[0], ready[-1])
+    left = [d for d in ready if not (marks.get(d) or {}).get("ok")]
+    if not left:
+        return [], 0
+    import finance_routes as fr
+    rows: dict = {}
+    for month in sorted({d[:7] for d in left}):
+        rows.update({r.get("day"): r for r in ((await fr.build(month, light=True)).get("days") or [])})
+    # «Подтверждён» у книги — та же отметка дня (и не раньше начала учёта):
+    # подтверждённые уже отсеяны выше.
+    days = [d for d in left if int((rows.get(d) or {}).get("base") or 0) > 0]
+    return days, sum(int(rows[d]["base"]) for d in days)
+
+
 def _is_prepaid_order(o: dict) -> bool:
     """Оплачено мимо водителя: крипта, карта, всё, что уже пришло на счёт."""
     m = str(o.get("payment_method") or "").lower()
@@ -5847,6 +5879,7 @@ CHK_PLAN = [
     ("short_open",  12.0, 12.0, False),   # недовоз по заявке Барракуде — пока бутылки не внесены
     ("unscanned",   12.0, 21.0, False),
     ("cash",         5.0,  6.0, True),
+    ("dist",         5.0,  6.0, True),    # распределение — пока есть собранная выручка без подтверждения (_chk_dist); цвет — по дню
     ("wallet_report", 9.0, 9.0, True),    # отчёт кошелька — с 9:00, пока за сегодня не загружен (_wallet_report_wait)
     ("costs",       12.0, 12.0, False),   # позиции без закупочной цены — пока они есть
     ("prices_new",  12.0, 12.0, False),   # новые цены магазина ждут решения — пока они есть
@@ -6324,6 +6357,26 @@ async def handle_checklist(request):
         for r in rows:
             if r["id"] == "cash":
                 r.update({"state": "late", "due": "", "late_min": 0})
+    # «Распределение» (владелец, 16 дек 2026: «Сделай отдельный алерт на
+    # распределение, потому что сейчас есть только на сбор алерт») — своей
+    # строкой под «Сбором выручки»: собрали, а не распределили — горит, пока
+    # не подтвердят все такие дни (_chk_dist), и ведёт сразу на этап
+    # «Распределение». Нечего распределять — строки нет. Красная всегда, как
+    # расход на решении: за эти сутки — «пора», за прошлые — «опаздывает».
+    # Не посчиталось — строки нет, чек-лист отвечает. Название — как у этапа,
+    # куда она ведёт: «Распределение выручки» при ширине 360 и 320 обрезалось.
+    try:
+        dist_days, dist_sum = await _chk_dist(cr)
+    except Exception as e:                       # noqa: BLE001
+        log.warning(f"[chk] распределение не посчитано: {e}")
+        dist_days, dist_sum = [], 0
+    if dist_days:
+        row = _chk_row("dist", "Распределение",
+                       f"{_chk_days_human(dist_days)} · {dist_sum:,}".replace(",", " ") + " AED",
+                       False, now, day, plan, go="dist", n=len(dist_days))
+        row.update({"state": "late" if dist_days[0] < day else "now", "due": "", "late_min": 0,
+                    "days": dist_days})
+        rows.append(row)
     # Несогласованный расход — красный сразу, в любой час и за любой день
     # (владелец, 7 ноя 2026); окно «с 12:00, к 23:00» из плана остаётся только
     # зелёному «все разобраны». За прошлую смену — «опаздывает», за эту —

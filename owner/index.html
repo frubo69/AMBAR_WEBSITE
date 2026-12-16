@@ -30751,8 +30751,9 @@ function fbLineListRow(l, kid){
 }
 // У группы в списке — только сумма в месяц (сумма месячных долей всех её
 // статей): это то, что надо вкладывать в бюджет; без «потратили / осталось».
-function fbGroupVal(g, key){
-  return g.plan ? `<b class="fb-e-v"${key ? ` data-f="${key}"` : ''}>${fbFmt(g.plan)}<u>в месяц</u></b>`
+// unit — своя подпись вместо «в месяц» («в декабре» у «Аренды офисов» с декабря 2026).
+function fbGroupVal(g, key, unit){
+  return g.plan ? `<b class="fb-e-v"${key ? ` data-f="${key}"` : ''}>${fbFmt(g.plan)}<u>${unit || 'в месяц'}</u></b>`
                 : `<b class="fb-fill">Заполнить</b>`;
 }
 // Зарплаты — люди по группам, как в «Зарплатах»: старшие (руководство),
@@ -30828,7 +30829,10 @@ function fbBudLines(b){
   const rent = bu.rent || {plan: 0, fact: 0, n: 0}, auto = bu.auto || {plan: 0, fact: 0, n: 0}, home = bu.home || {plan: 0, fact: 0, n: 0}, car = bu.car || {plan: 0, fact: 0, n: 0}, sim = bu.sim || {plan: 0, fact: 0, n: 0};
   let out = fbBudGroup('Зарплаты', '', fbGroupVal(sal, 'bu.salary_plan'), "fbPageOpen('salary','')");
   const rentLines = lines.filter(l => l.group === 'rent'), autoLines = lines.filter(l => l.group === 'auto'), homeLines = lines.filter(l => l.group === 'home'), carLines = lines.filter(l => l.group === 'car'), simLines = lines.filter(l => l.group === 'sim'), rest = lines.filter(l => !l.group);
-  if(rentLines.length) out += fbBudGroup('Аренда офисов', '', fbGroupVal(rent, 'bu.rent_plan'), "fbPageOpen('rent','')");
+  // «Аренда офисов» с декабря 2026 (bu.need — новое правило) — не доля в месяц, а план этого месяца: платежи, что в нём
+  // стоят, и копилка на следующие. Владелец, 17 дек 2026: «откуда ты 87 тысяч взял в месяц» — подпись «в декабре»;
+  // у месяцев до декабря там по-прежнему сумма / период — «в месяц», как было.
+  if(rentLines.length) out += fbBudGroup('Аренда офисов', '', fbGroupVal(rent, 'bu.rent_plan', bu.need ? `в ${fbMonthPrep(b.month)}` : ''), "fbPageOpen('rent','')");
   if(autoLines.length || carLines.length) out += fbBudGroupExpand('Расходы на автомобили', '', fbGroupVal(auto, 'bu.auto_plan'),
     FB.autoOpen === true, 'fbAutoToggle()', fbCarRow(car) + autoLines.map(l => l.kind === 'pool' ? fbPoolRow(l) : fbLineListRow(l, true)).join(''));
   if(homeLines.length) out += fbBudGroupExpand('Бытовые расходы', '', fbGroupVal(home, 'bu.home_plan'),

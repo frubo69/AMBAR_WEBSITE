@@ -646,6 +646,14 @@ global.fbLineRow = (l, kid, name) => `<row id="${l.id}">${fbLineSub(l)}</row>`;
 global.fbBldName = l => l.name; global.fbBudDepRow = () => ''; global.fbNewRow = () => ''; global._FB_PLUS = '+';
 global._SC_CHEV = '>'; global.fbCap = m => `<cap>${m}</cap>`; global.fbBudLines = () => '<lines></lines>'; global.fbDragInit = () => {};
 global.fbSalaryPage = () => 'salary'; global.fbCarPage = () => 'car'; global.fbAdsPage = () => 'ads'; global.fbLinePage = () => 'line';
+global.fbPoolRow = l => `<pool>${l.name}</pool>`; global.fbLineListRow = l => `<ln>${l.name}</ln>`;   // статьи списка; группы — настоящие
+// «Бюджет» списком (настоящая fbBudLines под именем fbBudLinesReal): у каждой группы — число и подпись под ним
+function группы(b){
+  const lh = fbBudLinesReal(b).replace(/[\u00a0\u202f]/g, ' '), out = {};
+  for(const g of lh.matchAll(/<span class="fb-e-b"><b>([^<]+)<\/b>(?:<i>[^<]*<\/i>)?<\/span><b class="fb-e-v"(?: data-f="([^"]+)")?>([^<]*)<u>([^<]*)<\/u><\/b>/g))
+    out[g[1]] = {key: g[2] || '', v: g[3], u: g[4]};
+  return out;
+}
 const mid = {innerHTML: ''};
 const QS = {};
 global.document = {getElementById: id => id === 'accMid' ? mid : null, querySelectorAll: sel => QS[sel] || []};
@@ -671,8 +679,27 @@ for(const [имя, b] of Object.entries(inp.books)){
   r.normRow = m ? m[1] : null;
   r.normBox = /id="fbNorm"(?! hidden)[^>]*>/.test(mid.innerHTML.replace(/id="fbNorm" hidden/, 'id="fbNorm"HID')) ? 'open' : 'hidden';
   r.V = fbValues();
+  r.groups = группы(b);
   out[имя] = r;
 }
+// «Аренда офисов» на «Бюджете»: пришла книга с другим планом — настоящая fbPaint меняет число на месте, подпись под ним та же
+function арендаНаМесте(имя){
+  const b0 = inp.books[имя];
+  FB.months = {[b0.month]: b0}; FB.month = b0.month; FB.page = null;
+  global.fbBook = m => FB.months[m] || null;
+  const um = fbBudLinesReal(b0).match(/<b class="fb-e-v" data-f="bu\.rent_plan">([^<]*)<u>([^<]*)<\/u><\/b>/);
+  if(!um) return null;
+  const u = {outerHTML: `<u>${um[2]}</u>`};
+  const el = {dataset: {f: 'bu.rent_plan'}, innerHTML: um[0], querySelector: q => q === 'u' ? u : null,
+              classList: {remove(){}, add(){}, contains: () => false}};
+  QS['#accMid [data-f]'] = [el];
+  const b1 = JSON.parse(JSON.stringify(b0)); b1.budget.rent.plan += 1000;
+  FB.months = {[b1.month]: b1};
+  fbPaint();
+  for(const k in QS) delete QS[k];
+  return strip(el.innerHTML.replace(/[\u00a0\u202f]/g, ' '));
+}
+out.арендаНаМесте = арендаНаМесте('начало');
 // перерисовка на месте (настоящая fbPaint): страница открыта по одной книге, пришла другая — число и подпись расчёта
 // меняются без перерисовки страницы. Узлы — подделки: <b data-f="nd.norm"> с <u data-fu="nd.norm_u"> внутри.
 function наМесте(с, на){
@@ -713,7 +740,16 @@ def страница_js(книги, src=None):
             return _функция(src, f)
         except ValueError:                # прежняя страница: функции нет — заглушка, пункты проваливаются
             return f"function {f}(){{ return ''; }}"
-    js = пост + "\n" + fb + "\n" + "\n".join(тело(f) for f in ФУНКЦИИ) + "\n(async () => {" + JS + "})();"
+    # «Бюджет» списком: настоящая fbBudLines под другим именем (accFinBud здесь рисует заглушку <lines>), с ней —
+    # сумма группы с подписью (fbGroupVal), сами группы и месяц в предложном падеже
+    try:
+        prep = _строка(src, "const MONTHS_PREP = ")
+    except ValueError:
+        prep = "const MONTHS_PREP = [];"
+    бюджет = "\n".join([тело("fbBudLines").replace("function fbBudLines(", "function fbBudLinesReal(", 1)]
+                       + [тело(f) for f in ("fbGroupVal", "fbBudGroup", "fbBudGroupExpand", "fbCarRow", "fbMonthPrep")])
+    js = (пост + "\n" + prep + "\n" + fb + "\n" + "\n".join(тело(f) for f in ФУНКЦИИ) + "\n" + бюджет
+          + "\n(async () => {" + JS + "})();")
     данные = {"books": книги, "today": СЕГОДНЯ, "month": МЕС}
     with tempfile.TemporaryDirectory() as tmp:
         open(os.path.join(tmp, "t.js"), "w", encoding="utf-8").write(js)
@@ -801,6 +837,18 @@ def страница(Ф, src=None):
        (subs.get(Б1), subs.get(Б2), subs.get(Б3)),
        ("Следующий платёж: 2027-01-05 копим с 5.12", "Следующий платёж: 2026-12-20 копим с 20.11", "Следующий платёж: 2027-03-10"))
     eq("в ноябре «копим с» нет", any("копим" in x for _, x in П["ноябрь"]["subs"]), False)
+    # Владелец, 17 дек 2026: «аренда офисов 87 185 в месяц … откуда ты 87 тысяч взял в месяц» — это не в месяц,
+    # а план декабря (платежи декабря и копилка); подпись — «в декабре».
+    г, гя, гн = п.get("groups") or {}, П["январь"].get("groups") or {}, П["ноябрь"].get("groups") or {}
+    ар = lambda гр: гр.get("Аренда офисов") or {}
+    прочие = {k: x["u"] for k, x in г.items() if k != "Аренда офисов"}
+    eq("«Бюджет»: у «Аренды офисов» — план декабря с подписью «в декабре», а не «в месяц»; число — bu.rent_plan",
+       (ар(г).get("v"), ар(г).get("u"), ар(г).get("key")), (f(r0(рента["plan"])), "в декабре", "bu.rent_plan"))
+    eq("остальные группы «Бюджета» — как были, «в месяц»", (len(прочие) >= 3, sorted(set(прочие.values()))), (True, ["в месяц"]))
+    eq("январь — «в январе»; ноябрь (прежнее правило, сумма / период) — «в месяц»",
+       (ар(гя).get("u"), ар(гн).get("u"), ар(гн).get("v")), ("в январе", "в месяц", f(r0(М(книги["ноябрь"]["budget"])["rent"]["plan"]))))
+    eq("пришла книга с планом аренды больше на 1 000 — число на «Бюджете» сменилось на месте, подпись «в декабре» та же",
+       П.get("арендаНаМесте"), f"{f(r0(рента['plan']) + 1000)} в декабре")
     V = п["V"]
     eq("числа страницы обновляются на месте: «Осталось», есть, отложить, дни, норма, разделы, копилка",
        ([V.get("bu.left"), V.get("nd.sum")] + [V.get("nd." + k) for k in ("have", "put", "days", "norm", "rp", "rp_cr", "cr_today_neg")]
@@ -879,6 +927,13 @@ def _подмена(mod, имя, a, b):
     ("норма руками — расчёт всё равно «в день»", "{unit: bu.norm_set ? 'по расчёту' : 'в день', uk: 'nd.norm_u'}", "{unit: 'в день', uk: 'nd.norm_u'}"),
     ("подпись расчёта на месте не меняется", "  document.querySelectorAll('#accMid [data-fu]').forEach(el => { const v = V[el.dataset.fu]; if(v !== undefined) el.textContent = v; });\n", ""),
     ("подпись расчёта в числах страницы — всегда «в день»", "    V['nd.norm_u'] = bu.norm_set ? 'по расчёту' : 'в день';", "    V['nd.norm_u'] = 'в день';"),
+    ("«Аренда офисов» на «Бюджете» с декабря — снова «в месяц»", "fbGroupVal(rent, 'bu.rent_plan', bu.need ? `в ${fbMonthPrep(b.month)}` : '')",
+     "fbGroupVal(rent, 'bu.rent_plan', '')"),
+    ("подпись «Аренды офисов» — сегодняшний месяц, а не месяц книги", "bu.need ? `в ${fbMonthPrep(b.month)}` : ''",
+     "bu.need ? `в ${fbMonthPrep(fbMonthNow())}` : ''"),
+    ("месяц в подписи и у ноября (прежнее правило)", "bu.need ? `в ${fbMonthPrep(b.month)}` : ''", "`в ${fbMonthPrep(b.month)}`"),
+    ("сумма группы не берёт своей подписи", "<u>${unit || 'в месяц'}</u>", "<u>в месяц</u>"),
+    ("своя подпись — у всех групп «Бюджета»", "<u>${unit || 'в месяц'}</u>", "<u>${unit || (FB.month ? 'в ' + fbMonthPrep(FB.month) : 'в месяц')}</u>"),
 )
 
 

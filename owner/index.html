@@ -27693,10 +27693,10 @@ function fbValues(){
     V['bu.salary_plan'] = sal.plan || 0; V['bu.salary_fact'] = sal.fact || 0; V['bu.salary_left'] = sal.left || 0;
     for(const g of ['rent', 'auto', 'home', 'car', 'ads', 'sim']) for(const k of ['plan', 'fact', 'left']) V[`bu.${g}_${k}`] = ((bu[g] || {})[k]) || 0;
     V['bu.rent_save'] = (bu.rent || {}).save || 0;
-    // страница нормы: нужно, уже есть и разделы — по той же книге
+    // страница нормы: осталось, уже есть и разделы — по той же книге
     const nd = bu.need || {};
     for(const k in nd) if(typeof nd[k] === 'number') V['nd.' + k] = nd[k];
-    V['nd.cr_wait_neg'] = -(nd.cr_wait || 0);
+    V['nd.cr_today_neg'] = -(nd.cr_today || 0);
     V['nd.norm_u'] = bu.norm_set ? 'по расчёту' : 'в день';   // норму задали или сняли рукой — подпись расчёта меняется на месте
     for(const r of nd.rows || []) V['nd.r.' + r.k] = r.v;
     if(FB.page && FB.page.kind === 'line'){ const l = (bu.lines || []).find(x => x.id === FB.page.id); if(l) for(const k of ['plan', 'fact', 'left']) V['ln.' + k] = l[k]; }
@@ -30206,10 +30206,10 @@ function fbSalaryPage(b){
 }
 // РП+ ежедневная норма (владелец, 16 дек 2026: «поделил эту сумму на 31, а не
 // на то количество дней, которое осталось до конца декабря … не учитывается
-// то, что у нас уже есть в РП … нужно правильно посчитать, сколько нам нужно
-// в день откладывать, чтобы до конца месяца нам хватило денег»). Считает
-// сервер (_norm_need): что ещё нужно до конца месяца по разделам бюджета,
-// что уже есть в РП, и сколько дней осталось к распределению.
+// то, что у нас уже есть в РП»; тем же днём, ~23:55: «осталось в бюджете 225
+// … минус 67 тысяч, которые у нас уже есть … делим на 16. Вот так вот должно
+// все считаться»). Считает сервер (_norm_need): «Осталось» с «Бюджета» — то
+// же число, по разделам, что уже есть в РП, и сколько дней до конца месяца.
 function fbNormMon(m, gen){
   const i = +String(m || '').slice(5, 7) - 1;
   return i >= 0 && i < 12 ? (gen ? MONTHS_GEN[i] : MONTHS_RU[i].toLowerCase()) : '';
@@ -30218,22 +30218,19 @@ function fbNormRow(t, sub, key, v){
   return `<div class="fb-card"><div class="fb-e fb-bl"><span class="fb-e-b"><b>${t}</b>${sub ? `<i>${sub}</i>` : ''}</span><b class="fb-e-v" data-f="${key}">${
     fbFmt(v)}<u>AED</u></b></div></div>`;
 }
-function fbNormNeedRows(nd){
-  return (nd.rows || []).map(r => {
-    let t = escS(r.t), sub = '';
-    if(r.k === 'save') t = `На аренду ${fbNormMon(nd.save_month, true)}`;
-    // зарплаты двух месяцев — с раскладкой; одного месяца — одним числом
-    if(r.k === 'salary' && nd.mode !== 'future' && r.prev)
-      sub = [r.cur ? `за ${fbNormMon(FB.month)} ${fbFmt(r.cur)}` : '', r.prev ? `за ${fbNormMon(nd.prev_month)} ${fbFmt(r.prev)}` : ''].filter(Boolean).join(' · ');
-    return fbNormRow(t, sub, 'nd.r.' + r.k, r.v);
-  }).join('') || `<div class="fb-card"><div class="fb-none">Ничего</div></div>`;
+// «Осталось» по разделам: план без потраченного, перерасход и «Вне плана» —
+// с минусом; копилка на платежи следующего месяца — «На аренду января»
+function fbNormLeftRows(nd){
+  return (nd.rows || []).map(r =>
+    fbNormRow(r.k === 'save' ? `На аренду ${fbNormMon(nd.save_month, true)}` : escS(r.t), '', 'nd.r.' + r.k, r.v)
+  ).join('') || `<div class="fb-card"><div class="fb-none">Ничего</div></div>`;
 }
 function fbNormHaveRows(nd){
   if(nd.mode === 'future')
     return fbNormRow(`Отложено в ${fbNormMonPrep(nd.prev_month)} на аренду`, '', 'nd.prev', nd.prev);
   return [fbNormRow('В РП · наличными', '', 'nd.rp', nd.rp), nd.rp_cr ? fbNormRow('В РП · криптой', '', 'nd.rp_cr', nd.rp_cr) : '',
           nd.owed > 0 ? fbNormRow('Барракуде из РП · не вернулось', '', 'nd.owed', nd.owed) : '',
-          nd.cr_wait > 0 ? fbNormRow('Крипта дней к распределению', '', 'nd.cr_wait_neg', -nd.cr_wait) : ''].join('');
+          nd.cr_today > 0 ? fbNormRow(nd.mode === 'past' ? 'Крипта дней к распределению' : 'Крипта сегодняшнего дня', '', 'nd.cr_today_neg', -nd.cr_today) : ''].join('');
 }
 // «в декабре», «в январе» — предложный падеж месяца для «Отложено в …»
 function fbNormMonPrep(m){
@@ -30242,16 +30239,16 @@ function fbNormMonPrep(m){
 }
 function fbNormPage(b){
   const bu = b.budget || {}, nd = bu.need || {}, m = `data-month="${b.month}"`;
-  const res = !nd.days ? `<div class="sc-r fb-r"><span>Дней к распределению</span><b>0<u>дн</u></b></div>`
+  const res = !nd.days ? `<div class="sc-r fb-r"><span>Дней до конца месяца</span><b>0<u>дн</u></b></div>`
     // норма задана рукой — плитка «В день» показывает её, а расчёт подписан «по расчёту», как поле внизу
     : nd.put > 0 ? `<div class="sc-r fb-r fb-eqn"><span><b data-f="nd.put">${fbFmt(nd.put)}</b><s class="sl">/</s><b data-f="nd.days">${fbFmt(nd.days)}</b><u>дн</u><s class="sl">=</s></span>${fbB('nd.norm', nd.norm, {unit: bu.norm_set ? 'по расчёту' : 'в день', uk: 'nd.norm_u'})}</div>`
     : `<div class="sc-r fb-r"><span>Хватает · запас</span>${fbB('nd.spare', nd.spare)}</div>`;
   return `<div class="sc"><div class="aud-g">
-      ${fbTile('Нужно', 'nd.sum', nd.sum)}
+      ${fbTile('Осталось', 'bu.left', bu.left, {mode: 'neg'})}
       ${fbTile('Уже есть', 'nd.have', nd.have)}
       ${fbTile('В день', 'bu.norm', bu.norm)}
     </div>${res}</div>
-    <div class="sc">${fbCapT('Нужно до конца месяца')}<div class="fb-one">${fbNormNeedRows(nd)}</div></div>
+    <div class="sc">${fbCapT('Осталось')}<div class="fb-one">${fbNormLeftRows(nd)}</div></div>
     <div class="sc">${fbCapT('Уже есть')}<div class="fb-one">${fbNormHaveRows(nd)}</div></div>
     <div class="sc">${fbIn('Норма в день', 'norm', bu.norm_set ? bu.norm : null, m, {ph: fbFmt(bu.norm_auto), phk: 'bu.norm_auto', eu: 'по расчёту'})}</div>`;
 }

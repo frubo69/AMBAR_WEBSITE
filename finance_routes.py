@@ -598,18 +598,21 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
     usd = calc._n(salary.get("usd")) or 3.67  # сумма статьи в $ считается в AED по курсу месяца
     today = _biz_day()
     # С декабря 2026 (budget_norm.NEW_FROM) билдинги — копилкой за месяц до
-    # платежа, а норма дня — от того, что ещё нужно до конца месяца (владелец,
-    # 16 дек 2026; см. budget_norm). total_old — план по прежнему правилу
-    # (сумма / период у каждой статьи): по нему норма дней, подтверждённых до
-    # этого, остаётся той, что была. need — «нужно до конца месяца» по
-    # разделам бюджета: что по статье ещё не потрачено (перерасход другой
-    # статьи его не уменьшает), у билдинга — платёж этого месяца, пока не
-    # оплачен, и отдельной строкой — что к концу месяца должно лежать на
-    # платежи следующего.
+    # платежа, а норма дня — от «Осталось» этого экрана (владелец, 16 дек 2026;
+    # см. budget_norm). total_old — план по прежнему правилу (сумма / период у
+    # каждой статьи): по нему норма дней, подтверждённых до этого, остаётся той,
+    # что была. У билдинга с датой платежа в плане месяца — платёж, что в нём
+    # стоит, всей суммой, и копилка на следующий платёж (save, доля его окна в
+    # этом месяце): владелец, 16 дек ~23:55, — норма = («Осталось» − что уже
+    # есть в РП) / оставшиеся дни, «и проверь, что … копим за месяц до того,
+    # как нужно по факту его оплачивать» — копилка, которой нет в «Плане», в
+    # «Осталось» не попала бы и в норму не вошла. secs — «Осталось» по
+    # разделам для страницы нормы: план без потраченного, со знаком
+    # (перерасход раздела уменьшает «Осталось», как и на этом экране).
     new = bn.on(month)
     total_old = 0.0
-    need: dict = {}
-    save_sum = prev_sum = 0.0
+    secs: dict = {}
+    save_left = prev_sum = 0.0
     for i, ln in enumerate(lines):
         plan = calc._n(ln.get("plan"))
         f = fact.get(ln.get("_id"), 0.0)
@@ -632,27 +635,29 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
         # (владелец: «не узнавать сюрпризом»); следующий платёж — рядом
         plan_m = plan_aed / sch["period"]
         total_old += plan_m
-        # Билдинг с датой платежа по новому правилу: в плане месяца — платёж,
-        # что в нём стоит, всей суммой (год не делится на 12), а копилка на
-        # следующий платёж — save, доля его окна в этом месяце
+        # Билдинг с датой платежа по новому правилу: платёж, что стоит в этом
+        # месяце, — всей суммой (год не делится на 12), это plan_m статьи; в
+        # план месяца с ним идёт копилка на следующий платёж — save, доля его
+        # окна в этом месяце
         rr = bn.rent_month(sch["next"], sch["period"], plan_aed, month) \
             if new and group == "rent" and not pool and sch.get("next") else None
+        save = 0.0
         if rr:
-            plan_m = rr["pay"]
-            save_sum += rr["save"]; prev_sum += rr["prev"]
+            plan_m, save = rr["pay"], rr["save"]
+            prev_sum += rr["prev"]
+            # оплачено сверх платежа месяца — это уже часть следующего
+            save_left += save - max(0.0, f - plan_m)
         if new:
             key, title = ("rent", "Аренда офисов") if group == "rent" else \
                 ("auto", "Расходы на автомобили") if group in ("auto", "car") else \
                 ("home", "Бытовые расходы") if group == "home" else ("sim", "Sim") if group == "sim" else \
                 ("ads", "Реклама") if group == "ads" else ("ln:" + str(ln.get("_id") or ""), name)
-            sec = need.setdefault(key, dict(k=key, t=title, v=0.0, save=0.0,
+            sec = secs.setdefault(key, dict(k=key, t=title, v=0.0,
                                             ord=int(ln.get("ord") if ln.get("ord") is not None else i)))
-            sec["v"] += max(0.0, plan_m - f)
-            if rr:   # оплачено сверх платежа месяца — это уже часть следующего
-                sec["save"] += max(0.0, rr["save"] - max(0.0, f - plan_m))
-        total += plan_m; fact_sum += f
+            sec["v"] += plan_m + save - f
+        total += plan_m + save; fact_sum += f
         if group == "rent":
-            rent["plan"] += plan_m; rent["fact"] += f; rent["n"] += 1
+            rent["plan"] += plan_m + save; rent["fact"] += f; rent["n"] += 1
         elif group == "auto":
             autog["plan"] += plan_m; autog["fact"] += f; autog["n"] += 1
         elif group == "home":
@@ -704,10 +709,25 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
     # статьи): ею живут месяцы до NEW_FROM и дни, подтверждённые до того, как
     # норма стала считаться от остатка (у них своей нормы в дне нет).
     legacy = calc._i(calc._n(norm)) if norm is not None else norm_auto(total_old + calc._n(salary.get("plan")), ndays)
+    left_rows = []
     if new:
-        rank = {"rent": 0, "auto": 1, "home": 2, "sim": 3, "ads": 9}
-        need_rows = sorted(need.values(), key=lambda s: (rank.get(s["k"], 5), s["ord"]))
-        rent["save"] = int(math.floor(((need.get("rent") or {}).get("save") or 0.0) + 0.5))
+        # «Осталось» по разделам — те же деньги, что «План» − «Фактический
+        # расход» этого экрана: зарплаты, разделы и статьи; у «Аренды офисов» —
+        # платежи этого месяца, что ещё не оплачены, а копилка на платежи
+        # следующего — своей строкой «На аренду …»; потраченное вне плана — с
+        # минусом
+        rank = {"rent": 0, "save": 1, "auto": 2, "home": 3, "sim": 4, "ads": 9}
+        if "rent" in secs:
+            secs["rent"]["v"] -= save_left
+            secs["save"] = dict(k="save", t="На аренду", v=save_left, ord=0)
+        left_rows = [dict(k="salary", t="Зарплаты", v=calc._n(salary.get("plan")) - sal_fact)] + \
+            [dict(k=s["k"], t=s["t"], v=s["v"]) for s in sorted(secs.values(), key=lambda s: (rank.get(s["k"], 5), s["ord"]))] + \
+            [dict(k="off", t="Вне плана", v=-off_plan)]
+        # целыми дирхамами, в сумме — ровно «Осталось» экрана (оно — целыми,
+        # половина вверх); «На аренду …» — то же число на «Аренде офисов»
+        fit = _fit([x["v"] for x in left_rows], int(math.floor(calc._n(calc._i(total - fact_all)) + 0.5)))
+        left_rows = [dict(x, v=v) for x, v in zip(left_rows, fit)]
+        rent["save"] = next((x["v"] for x in left_rows if x["k"] == "save"), 0)
         rent["save_month"] = bn.next_month(month)
     return dict(lines=rows, salary=salary, rent=rent, auto=autog, home=home, car=car, ads=ads, sim=sim, total=calc._i(total), fact=calc._i(fact_all),
                 left=calc._i(total - fact_all), off_plan=calc._i(off_plan),
@@ -715,8 +735,7 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
                 norm_auto=legacy if new else auto, norm=legacy if new else calc._i(calc._n(norm)) if norm is not None else auto,
                 norm_set=norm is not None, norm_legacy=legacy,
                 prev_has=prev_has, empty=not lines,
-                **({"_need": need_rows, "_save": (need.get("rent") or {}).get("save") or 0.0,
-                    "_save_raw": save_sum, "_prev": prev_sum} if new else {}))
+                **({"_left": left_rows, "_prev": prev_sum} if new else {}))
 
 
 def _rp_offer(norm: float, cr_in: float, base: float, aside) -> float:
@@ -736,97 +755,69 @@ def _last_norm(book: dict) -> int:
     return calc._i(calc._n(r.get("norm"))) if r else 0
 
 
-def _sal_rest(fund: list, pb: dict, closed: bool) -> float:
-    """Сколько зарплат за месяц ещё выплатить: у каждого — оклад месяца по фонду
-    (у ставки в день — за все дни, как в фонде) с премиями и удержаниями этого
-    месяца из ведомости, без того, что за месяц уже выплачено; закрытый месяц —
-    «к выплате» ведомости как есть. Переплата одного не уменьшает чужое."""
-    plan = {p.get("name"): calc._n(p.get("plan")) for p in fund}
-    seen, rest = set(), 0.0
-    for r in (pb or {}).get("people") or []:
-        n = r.get("name")
-        seen.add(n)
-        due = calc._n(r.get("to_pay")) if closed or n not in plan else \
-            plan[n] + calc._n(r.get("plus")) - calc._n(r.get("minus"))
-        rest += max(0.0, due - calc._n(r.get("paid")))
-    return rest + sum(v for n, v in plan.items() if n not in seen)
+def _fit(vals: list, target: int) -> list:
+    """Целые дирхамы строк, что в сумме дают target (то, что на экране): у
+    каждой — вниз до целого, недостающие дирхамы — строкам с самой большой
+    дробью (по одному). Каждая строка отличается от своего числа меньше чем на
+    дирхам, сумма — ровно target."""
+    if not vals:
+        return []
+    base = [math.floor(v) for v in vals]
+    d = int(target) - sum(base)
+    order = sorted(range(len(vals)), key=lambda i: -(vals[i] - base[i]))
+    for j in range(max(0, d)):
+        base[order[j % len(order)]] += 1
+    return base
 
 
-async def _sal_unpaid(month: str) -> float | None:
-    """Что по ведомости месяца ещё не выплачено (у каждого «осталось», без
-    переплат). Не прочиталась — None."""
-    try:
-        pb = await pay_month(month)
-    except Exception as e:                        # noqa: BLE001
-        log.warning(f"[fin] ведомость {month} для нормы не прочитана: {e}")
-        return None
-    return sum(max(0.0, calc._n(r.get("left"))) for r in pb.get("people") or [])
+async def _norm_need(month: str, days: list, today: str, budget: dict, book: dict, left_days: list) -> dict:
+    """Норма РП+ в день — счётом владельца (16 дек 2026, ~23:55 по Дубаю: «по
+    плану … 395 тысяч … уже потратили 170 … осталось в бюджете 225 накопить до
+    конца месяца … делим на оставшееся количество дней … сейчас 16 декабря …
+    16. Учитывая ещё то, что у нас есть 67 тысяч уже … 225 тысяч минус 67 тысяч
+    … делим на 16. Вот так вот должно всё считаться»): («Осталось» на «Бюджете»
+    − уже есть) / дней до конца месяца, вверх до сотни.
 
-
-async def _norm_need(month: str, days: list, today: str, budget: dict, book: dict,
-                     left_days: list, pay_block: dict | None, start: str | None = None) -> dict:
-    """Норма РП+ в день (владелец, 16 дек 2026; правила — budget_norm):
-    (нужно до конца месяца − уже есть) / дней к распределению, вверх до сотни.
-
-    Нужно — по разделам бюджета: что по каждой статье ещё не потрачено
-    (перерасход одной статьи другую не уменьшает), у билдинга — платёж месяца,
-    пока не оплачен, и отдельно — сколько к концу месяца отложить на платежи
-    следующего; зарплаты — что за этот месяц ещё выплатить и что по ведомости
-    прошлого ещё не выплачено (зарплату платят за прошлый месяц).
+    Осталось — то самое число экрана «Бюджет» (план − фактический расход); в
+    плане у билдинга с датой — и копилка на следующий платёж. Строки
+    «Осталось» по разделам — те же деньги, целыми дирхамами, в сумме — ровно
+    «Осталось» экрана (_budget, _fit).
 
     Уже есть — РП сейчас, наличными и криптой (те же числа, что на экране
     «РП»), плюс «Барракуде из РП · не вернулось»: его возвращает РП+ сверх
-    нормы, норма его не набирает (владелец, 24 окт 2026), — минус крипта дней
-    к распределению: она уже в РП и войдёт в их РП+.
+    нормы, норма его не набирает (владелец, 24 окт 2026), — минус крипта
+    сегодняшнего дня, пока он не распределён: она уже в РП и войдёт в его РП+.
 
-    Дни к распределению — сегодня, будущие и прошедшие с выручкой без
-    подтверждения. Месяц впереди — РП ещё нет: нужно — весь план и копилка,
-    есть — отложенное в прошлом месяце на его платежи.
-
-    Ведомость прошлого месяца — только если он в учёте (не раньше месяца
-    начала учёта, fin_start): до чистого старта выплаты шли мимо приложения, и
-    «не выплачено» там — не долг (по журналу сервера с 26 ноя 2026 по 16 дек
-    через «Выдать зарплату» не прошло ни одной выплаты)."""
+    Дней — с сегодняшнего по последний день месяца; сегодня уже распределён —
+    с завтрашнего. Прошедшие дни, которые ещё ждут распределения, — не в счёте
+    (выручку распределяют назавтра: РП+ вчерашнего дня — доля сегодняшнего
+    счёта, и норма следующих дней от него не меняется), но предложение РП+ у
+    них — по этой норме. Месяц прошёл, а дни ещё ждут распределения (31-е
+    распределяют 1-го) — делим на них: что не добрали, берёт их РП+ (крипта
+    этих дней — так же, как сегодняшняя). Месяц впереди — РП ещё нет:
+    осталось — весь план, есть — отложенное в прошлом месяце на его платежи."""
     first, last = days[0], days[-1]
     mode = "future" if first > today else "past" if last < today else "now"
-    sal = budget.get("salary") or {}
-    pm = _prev_month(month)
-    if mode == "future" or pay_block is None:
-        sal_cur, sal_prev = calc._n(sal.get("plan")), 0.0
-    else:
-        sal_cur = _sal_rest(sal.get("people") or [], pay_block, mode == "past")
-        sal_prev = (await _sal_unpaid(pm) or 0.0) if not start or pm >= str(start)[:7] else 0.0
-    # Всё — целыми дирхамами (половина — вверх, как на экране), и итоги — суммой
-    # уже округлённых строк: на странице нужно − есть = отложить сходится до
-    # дирхама, а «В РП» — те же числа, что на экране «РП».
-    r0 = lambda x: int(math.floor(calc._n(x) + 0.5))
-    cur, prev_sal = r0(sal_cur), r0(sal_prev)
-    rows = [dict(k="salary", t="Зарплаты", v=cur + prev_sal, cur=cur, prev=prev_sal)]
-    save = r0(budget.get("_save"))
-    for s in budget.get("_need") or []:
-        rows.append(dict(k=s["k"], t=s["t"], v=r0(s["v"])))
-        if s["k"] == "rent" and save > 0:
-            rows.append(dict(k="save", t="На аренду", v=save))
-    if save > 0 and not any(r["k"] == "save" for r in rows):
-        rows.append(dict(k="save", t="На аренду", v=save))
-    rows = [r for r in rows if r["v"] > 0]
-    need = sum(r["v"] for r in rows)
+    r0 = lambda x: int(math.floor(calc._n(x) + 0.5))      # целыми, половина — вверх, как на экране
+    need = r0(budget.get("left"))
+    rows = [dict(k=r["k"], t=r["t"], v=r["v"]) for r in budget.get("_left") or [] if r["v"]]
     safe = book.get("safe") or {}
     by_day = {r["day"]: r for r in book.get("days") or []}
+    rest = [d for d in left_days if d >= today] or list(left_days)
     if mode == "future":
-        rp = rp_cr = owed = cr_wait = 0
+        rp = rp_cr = owed = cr_today = 0
         prev = r0(budget.get("_prev"))
         have = prev
     else:
         rp, rp_cr, owed = r0(safe.get("rp")), r0(safe.get("rp_cr")), r0(safe.get("rp_owed"))
-        cr_wait = r0(sum(calc._n((by_day.get(d) or {}).get("cr_in")) for d in left_days))
+        cr_today = r0(sum(calc._n((by_day.get(d) or {}).get("cr_in")) for d in rest if d <= today))
         prev = 0
-        have = rp + rp_cr + owed - cr_wait
-    k = len(left_days)
-    return dict(mode=mode, rows=rows, sum=need, rp=rp, rp_cr=rp_cr, owed=owed, cr_wait=cr_wait,
+        have = rp + rp_cr + owed - cr_today
+    k = len(rest)
+    return dict(mode=mode, rows=rows, sum=need, rp=rp, rp_cr=rp_cr, owed=owed, cr_today=cr_today,
                 prev=prev, have=have, put=max(0, need - have), spare=max(0, have - need),
                 days=k, norm=bn.norm(need, have, k),
-                left=list(left_days), save_month=bn.next_month(month), prev_month=pm)
+                left=list(left_days), save_month=bn.next_month(month), prev_month=_prev_month(month))
 
 
 # ── Зарплаты ─────────────────────────────────────────────────────────────────
@@ -1580,8 +1571,8 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
     # с нормой, что была на минуту подтверждения (поле norm дня); подтверждённый
     # раньше — нормой по прежнему правилу (norm_legacy), как и показывал. Дни,
     # что ещё дадут РП+ («к распределению»: сегодня, будущие и прошедшие с
-    # выручкой без подтверждения), получают норму от того, что ещё нужно до
-    # конца месяца, и того, что уже есть в РП (_norm_need): сначала книга
+    # выручкой без подтверждения), получают норму от «Осталось» бюджета и того,
+    # что уже есть в РП, на дни до конца месяца (_norm_need): сначала книга
     # считается без них — сколько в РП сейчас, — потом с найденной нормой.
     new = bn.on(month)
     left_days: list = []
@@ -1662,12 +1653,8 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
                        extra_manual=m.get("extra_rp"), ok_by=m.get("ok_by") or "",
                        tips_cash=s["tips_cash"], base=base, past=past)
     book = calc.compute(rows, opening["opening"])
-    pay_block = None
-    if not light:
-        pay_block = await _payroll(month, days, today, entries, work, fx["usd"], tr_meals)
-        pay_block.update(fx)
     if new:
-        nb = await _norm_need(month, days, today, budget, book, left_days, pay_block, start) if not light else None
+        nb = await _norm_need(month, days, today, budget, book, left_days) if not light else None
         if nb is not None:
             # второй проход: дни к распределению — с найденной нормой (или с
             # вписанной руками, она главнее), предложение РП+ — по ней
@@ -1686,7 +1673,7 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
             budget["norm"] = use if nb["days"] else _last_norm(book)
             budget["norm_auto"] = nb["norm"]
             budget["need"] = nb
-        for k in ("_need", "_save", "_save_raw", "_prev"):
+        for k in ("_left", "_prev"):
             budget.pop(k, None)
     # Долг фонда (то, что фонд отдал Барракуде сверх её стопки) в предложение
     # РП+ НЕ добавляется (владелец, 24 окт 2026: «нам только 8 900 надо, что
@@ -1765,7 +1752,8 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
                 # депозиты за все месяцы: что лежит у контрагентов и что вернулось
                 deposits=await _deposits())
     if not light:
-        book["pay"] = pay_block
+        book["pay"] = await _payroll(month, days, today, entries, work, fx["usd"], tr_meals)
+        book["pay"].update(fx)
         # машины — «РП−»: заправку пишут на машину, у рента — его машины
         book["cars"] = await _book_cars()
     return book

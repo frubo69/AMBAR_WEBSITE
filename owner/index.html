@@ -7687,7 +7687,11 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .fb-add .aud-b.fb-del{background:var(--dn-soft);color:var(--dn)}
 .fb-add .fb-num[hidden]{display:none}
 .fb-i .fb-num[data-dec]{width:88px}
-#fbList-items .fb-e-b i,#fbList-bud .fb-e-b i,#fbRHist .fb-e-b i{white-space:normal;overflow:visible;text-overflow:clip}
+#fbList-items .fb-e-b i,#fbList-bud .fb-e-b i,#fbRHist .fb-e-b i,#fbLeftList .fb-e-b i{white-space:normal;overflow:visible;text-overflow:clip}
+/* «Осталось»: у раздела без раскрытия число стоит в том же столбце, что у раскрывающихся (место стрелки);
+   название на узком экране переносится, а не режется («На аренду января», «Расходы на автомобили» при 320) */
+#fbLeftList .fb-card:not(.group) > .fb-bl > .fb-e-v{margin-right:36px}
+#fbLeftList .fb-e-b b{white-space:normal;overflow:visible;text-overflow:clip}
 .fb-hint{flex:0 0 auto;font-style:normal;font-weight:600;font-size:13.5px;letter-spacing:0;
   color:var(--muted);white-space:nowrap}
 .fb-fill{flex:0 0 auto;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;color:var(--gold2);margin-right:2px}
@@ -30129,7 +30133,7 @@ async function accFinBud(keep){
     <div class="aud-g">
       ${fbTile('План', 'bu.total', bu.total)}
       ${fbTile('Фактический расход', 'bu.fact', bu.fact)}
-      ${fbTile('Осталось', 'bu.left', bu.left, {mode: 'neg'})}
+      ${fbTile('Осталось', 'bu.left', bu.left, {mode: 'neg', go: bu.left_by ? "fbPageOpen('left','')" : ''})}
     </div>
     ${bu.need ? `<button class="sc-r fb-normh" id="fbNormH" onclick="fbPageOpen('norm','')">
       <span class="fb-normt">РП+ ежедневная норма</span>${fbB('bu.norm', bu.norm, {unit: 'в день'})}<em class="fb-chev">${_SC_CHEV}</em></button>` : `
@@ -30175,6 +30179,7 @@ function fbPageInfo(b){
   if(!pg) return null;
   if(pg.kind === 'salary') return {title: 'Зарплаты', html: fbSalaryPage(b)};
   if(pg.kind === 'norm') return bu.need ? {title: 'РП+ ежедневная норма', html: fbNormPage(b)} : null;
+  if(pg.kind === 'left') return bu.left_by ? {title: 'Осталось', html: fbLeftPage(b)} : null;
   if(pg.kind === 'rent') return {title: 'Аренда офисов', html: fbRentPage(b)};
   if(pg.kind === 'renthist') return {title: 'История', sub: 'Аренда офисов', html: fbRentHistPage()};
   if(pg.kind === 'car') return {title: 'Аренда машин', html: fbCarPage(b)};
@@ -30256,6 +30261,49 @@ function fbNormPage(b){
     <div class="sc">${fbCapT('Осталось')}<div class="fb-one">${fbNormLeftRows(nd)}</div></div>
     <div class="sc">${fbCapT('Уже есть')}<div class="fb-one">${fbNormHaveRows(nd)}</div></div>
     <div class="sc">${fbIn('Норма в день', 'norm', bu.norm_set ? bu.norm : null, m, {ph: fbFmt(bu.norm_auto), phk: 'bu.norm_auto', eu: 'по расчёту'})}</div>`;
+}
+// «Осталось» (владелец, 17 дек 2026: «когда я нажимаю на осталось 244,
+// открывалась страница, чтобы я видел, на что бы конкретно у меня ещё остались
+// деньги … в максимально прозрачном, интуитивно понятном виде, не захламляй,
+// не нагромождай»). Сверху — те же три числа, что на «Бюджете»; ниже —
+// разделы и сколько в каждом осталось (те же числа, что в карточке «Осталось»
+// на странице нормы, в сумме — ровно «Осталось»); раздел раскрывается на
+// месте: кому, за какое здание, по какой статье. Считает сервер (left_by).
+function fbLeftPage(b){
+  const bu = b.budget || {}, secs = (bu.left_by || []).filter(s => s.v);
+  return `<div class="sc"><div class="aud-g">
+      ${fbTile('План', 'bu.total', bu.total)}
+      ${fbTile('Фактический расход', 'bu.fact', bu.fact)}
+      ${fbTile('Осталось', 'bu.left', bu.left, {mode: 'neg'})}
+    </div></div>
+    <div class="sc">${fbCapT('На что')}<div class="fb-one" id="fbLeftList">${
+      secs.map(s => fbLeftSec(b, s)).join('') || `<div class="fb-card"><div class="fb-none">Ничего</div></div>`}</div></div>`;
+}
+// Раздел: одна статья с тем же именем (или ничего внутри) — простой строкой;
+// иначе раскрывается, как «Расходы на автомобили» на «Бюджете».
+function fbLeftSec(b, s){
+  const t = s.k === 'save' ? `На аренду ${fbNormMon(((b.budget || {}).rent || {}).save_month, true)}` : escS(s.t);
+  const its = s.items || [];
+  const val = `<b class="fb-e-v${s.v < 0 ? ' dn' : ''}">${fbFmt(s.v)}<u>AED</u></b>`;
+  if(!its.length || (its.length === 1 && its[0].t === s.t))
+    return `<div class="fb-card"><div class="fb-e fb-bl"><span class="fb-e-b"><b>${t}</b></span>${val}</div></div>`;
+  return fbBudGroupExpand(t, '', val, !!(FB.leftOpen || {})[s.k], `fbLeftToggle('${escS(s.k)}')`, its.map(x => fbLeftItem(s.k, x)).join(''));
+}
+// Строка внутри раздела: человек, здание (код района, как на «Аренде офисов»)
+// или статья; под ней — откуда число: сколько уже выплачено, оплачено или
+// потрачено; у здания — день платежа. Перерасход — с минусом, красным.
+function fbLeftItem(k, x){
+  const bld = k === 'rent' || k === 'save';
+  const name = bld ? fbBldName({office: x.office, code: x.code, short: x.t}) : escS(x.t);
+  const done = x.paid > 0 ? `${k === 'salary' ? 'выплачено' : bld ? 'оплачено' : 'потрачено'} ${fbFmt(x.paid)}` : '';
+  const sub = [bld && x.day ? fbDayT(x.day) : '', k === 'save' ? '' : done].filter(Boolean).join(' · ');
+  return `<div class="fb-e fb-bl fb-kid"><span class="fb-e-b"><b>${name}</b>${sub ? `<i>${sub}</i>` : ''}</span><b class="fb-e-v${
+    x.v < 0 ? ' dn' : ''}">${fbFmt(x.v)}<u>AED</u></b></div>`;
+}
+function fbLeftToggle(k){
+  FB.leftOpen = Object.assign({}, FB.leftOpen, {[k]: !(FB.leftOpen || {})[k]});
+  fbBudRepaint();
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
 // Аренда: офис отдельно, потом билдинги; правка раскрывается прямо в списке,
 // без отдельной страницы у каждого здания.

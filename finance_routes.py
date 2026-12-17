@@ -582,11 +582,14 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
     paid: dict = {}                               # статья → день последней оплаты в этом месяце (для _schedule)
     off_plan = 0.0
     sal_fact = 0.0
+    paid_by: dict = {}                            # кому сколько выплачено в этом месяце — страница «Осталось»
     for e in entries:
         if e.get("book", "rp") != "rp":
             continue
         if e.get("kind") in pay.PAY_KINDS:
             sal_fact += calc._n(e.get("amount"))
+            who = str(e.get("who") or "")
+            paid_by[who] = paid_by.get(who, 0.0) + calc._n(e.get("amount"))
             continue
         # Внесённый депозит/аванс — не факт статьи: аренда этим не оплачена,
         # деньги лежат у контрагента (владелец, 5 окт 2026). Списание из него
@@ -623,6 +626,7 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
     new = bn.on(month)
     total_old = 0.0
     secs: dict = {}
+    its: dict = {}                                # раздел → его статьи: что по каждой осталось (страница «Осталось»)
     save_left = prev_sum = 0.0
     for i, ln in enumerate(lines):
         plan = calc._n(ln.get("plan"))
@@ -653,14 +657,27 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
             prev_sum += rr["prev"]
             # оплачено сверх платежа месяца — это уже часть следующего
             save_left += save - max(0.0, f - plan_m)
-        if new:
-            key, title = ("rent", "Аренда офисов") if group == "rent" else \
-                ("auto", "Расходы на автомобили") if group in ("auto", "car") else \
-                ("home", "Бытовые расходы") if group == "home" else ("sim", "Sim") if group == "sim" else \
-                ("ads", "Реклама") if group == "ads" else ("ln:" + str(ln.get("_id") or ""), name)
-            sec = secs.setdefault(key, dict(k=key, t=title, v=0.0,
-                                            ord=int(ln.get("ord") if ln.get("ord") is not None else i)))
-            sec["v"] += plan_m + save - f
+        # «Осталось» по разделам — во всех месяцах: страница «Осталось» есть у
+        # каждого месяца, норма (с декабря 2026) берёт те же разделы
+        key, title = ("rent", "Аренда офисов") if group == "rent" else \
+            ("auto", "Расходы на автомобили") if group in ("auto", "car") else \
+            ("home", "Бытовые расходы") if group == "home" else ("sim", "Sim") if group == "sim" else \
+            ("ads", "Реклама") if group == "ads" else ("ln:" + str(ln.get("_id") or ""), name)
+        sec = secs.setdefault(key, dict(k=key, t=title, v=0.0,
+                                        ord=int(ln.get("ord") if ln.get("ord") is not None else i)))
+        sec["v"] += plan_m + save - f
+        # Статья внутри раздела — те же деньги: у билдинга с датой платежа в
+        # «Аренде офисов» — неоплаченное из платежа этого месяца, в «На аренду
+        # …» — его копилка без оплаченного сверх платежа; у остальных — план
+        # без потраченного (перерасход — с минусом)
+        if rr:
+            its.setdefault("rent", []).append(dict(t=short, office=office, code=code, v=max(0.0, plan_m - f),
+                                                   day=rr["pay_day"], paid=calc._i(f)))
+            its.setdefault("save", []).append(dict(t=short, office=office, code=code,
+                                                   v=save - max(0.0, f - plan_m), day=rr["save_for"]))
+        elif not key.startswith("ln:"):
+            its.setdefault(key, []).append(dict(t=short, office=office, code=code, v=plan_m - f,
+                                                paid=calc._i(f), car=group == "car"))
         total += plan_m + save; fact_sum += f
         if group == "rent":
             rent["plan"] += plan_m + save; rent["fact"] += f; rent["n"] += 1
@@ -715,33 +732,78 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
     # статьи): ею живут месяцы до NEW_FROM и дни, подтверждённые до того, как
     # норма стала считаться от остатка (у них своей нормы в дне нет).
     legacy = calc._i(calc._n(norm)) if norm is not None else norm_auto(total_old + calc._n(salary.get("plan")), ndays)
-    left_rows = []
+    # «Осталось» по разделам — те же деньги, что «План» − «Фактический
+    # расход» этого экрана: зарплаты, разделы и статьи; у «Аренды офисов» с
+    # декабря 2026 — платежи этого месяца, что ещё не оплачены, а копилка на
+    # платежи следующего — своей строкой «На аренду …»; потраченное вне плана —
+    # с минусом. Норма (с декабря 2026) делит их сумму, страница «Осталось»
+    # (любого месяца) показывает их с тем, что внутри.
+    rank = {"rent": 0, "save": 1, "auto": 2, "home": 3, "sim": 4, "ads": 9}
+    if new and "rent" in secs:
+        secs["rent"]["v"] -= save_left
+        secs["save"] = dict(k="save", t="На аренду", v=save_left, ord=0)
+    left_rows = [dict(k="salary", t="Зарплаты", v=calc._n(salary.get("plan")) - sal_fact)] + \
+        [dict(k=s["k"], t=s["t"], v=s["v"]) for s in sorted(secs.values(), key=lambda s: (rank.get(s["k"], 5), s["ord"]))] + \
+        [dict(k="off", t="Вне плана", v=-off_plan)]
+    # целыми дирхамами, в сумме — ровно «Осталось» экрана (оно — целыми,
+    # половина вверх); «На аренду …» — то же число на «Аренде офисов»
+    fit = _fit([x["v"] for x in left_rows], int(math.floor(calc._n(calc._i(total - fact_all)) + 0.5)))
+    left_rows = [dict(x, v=v) for x, v in zip(left_rows, fit)]
     if new:
-        # «Осталось» по разделам — те же деньги, что «План» − «Фактический
-        # расход» этого экрана: зарплаты, разделы и статьи; у «Аренды офисов» —
-        # платежи этого месяца, что ещё не оплачены, а копилка на платежи
-        # следующего — своей строкой «На аренду …»; потраченное вне плана — с
-        # минусом
-        rank = {"rent": 0, "save": 1, "auto": 2, "home": 3, "sim": 4, "ads": 9}
-        if "rent" in secs:
-            secs["rent"]["v"] -= save_left
-            secs["save"] = dict(k="save", t="На аренду", v=save_left, ord=0)
-        left_rows = [dict(k="salary", t="Зарплаты", v=calc._n(salary.get("plan")) - sal_fact)] + \
-            [dict(k=s["k"], t=s["t"], v=s["v"]) for s in sorted(secs.values(), key=lambda s: (rank.get(s["k"], 5), s["ord"]))] + \
-            [dict(k="off", t="Вне плана", v=-off_plan)]
-        # целыми дирхамами, в сумме — ровно «Осталось» экрана (оно — целыми,
-        # половина вверх); «На аренду …» — то же число на «Аренде офисов»
-        fit = _fit([x["v"] for x in left_rows], int(math.floor(calc._n(calc._i(total - fact_all)) + 0.5)))
-        left_rows = [dict(x, v=v) for x, v in zip(left_rows, fit)]
         rent["save"] = next((x["v"] for x in left_rows if x["k"] == "save"), 0)
         rent["save_month"] = bn.next_month(month)
+    # Страница «Осталось» (владелец, 17 дек 2026: «на что бы конкретно у меня
+    # ещё остались деньги»): у раздела — люди, здания и статьи, целыми
+    # дирхамами, в сумме — ровно число раздела; офис — первым, как на «Аренде
+    # офисов», рент машин — первым, как «Аренда» в «Расходах на автомобили»
+    its["salary"] = _left_people(salary, paid_by)
+    for k in ("rent", "save"):
+        its.get(k, []).sort(key=lambda x: not x["office"])
+    its.get("auto", []).sort(key=lambda x: not x["car"])
+    left_by = [dict(r, items=_left_fit(its.get(r["k"]) or [], r["v"])) for r in left_rows]
     return dict(lines=rows, salary=salary, rent=rent, auto=autog, home=home, car=car, ads=ads, sim=sim, total=calc._i(total), fact=calc._i(fact_all),
                 left=calc._i(total - fact_all), off_plan=calc._i(off_plan),
                 days=ndays, per_day=calc._i(total / ndays) if ndays and total else 0,
                 norm_auto=legacy if new else auto, norm=legacy if new else calc._i(calc._n(norm)) if norm is not None else auto,
                 norm_set=norm is not None, norm_legacy=legacy,
-                prev_has=prev_has, empty=not lines,
+                prev_has=prev_has, empty=not lines, left_by=left_by,
                 **({"_left": left_rows, "_prev": prev_sum} if new else {}))
+
+
+# Порядок людей в «Зарплатах» на странице «Осталось» — группами, как на
+# странице «Зарплаты»: офис, старший оператор, операторы, водители, ученики
+_LEFT_ROLES = pay.ROLES
+
+
+def _left_people(salary: dict, paid_by: dict) -> list:
+    """«Зарплаты» на странице «Осталось»: каждому — его оклад в фонде месяца
+    без выплаченного ему в этом месяце (выплаты, авансы и долги из РП — то
+    же, что «Выплачено» на «Зарплатах»). Выплаченное тому, кого в фонде месяца
+    нет, — его именем с минусом: эти деньги тоже ушли из «Осталось»."""
+    rest = dict(paid_by)
+    roles = list(_LEFT_ROLES)
+    people = sorted(salary.get("people") or [],
+                    key=lambda p: roles.index(p.get("role")) if p.get("role") in roles else len(roles))
+    out = []
+    for p in people:
+        got = rest.pop(p.get("name") or "", 0.0)
+        out.append(dict(t=p.get("name") or "", v=calc._n(p.get("plan")) - got, paid=calc._i(got)))
+    return out + [dict(t=w or "Без имени", v=-got, paid=calc._i(got)) for w, got in rest.items() if got]
+
+
+def _left_fit(items: list, target: int) -> list:
+    """Статьи раздела на странице «Осталось» целыми дирхамами, в сумме — ровно
+    число раздела (target — его целое из _fit): как _fit; сложились копейки
+    выше target — лишние дирхамы снимаются со статей с самой малой дробью.
+    Статьи, где ничего не осталось, не идут."""
+    if not items:
+        return []
+    vals = [calc._n(x["v"]) for x in items]
+    fit = _fit(vals, target)
+    order = sorted(range(len(vals)), key=lambda i: vals[i] - math.floor(vals[i]))
+    for j in range(max(0, sum(fit) - int(target))):
+        fit[order[j % len(order)]] -= 1
+    return [dict(x, v=v) for x, v in zip(items, fit) if v]
 
 
 def _rp_offer(norm: float, cr_in: float, base: float, aside) -> float:

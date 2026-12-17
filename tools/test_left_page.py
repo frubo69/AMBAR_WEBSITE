@@ -10,7 +10,7 @@
 в памяти — оплаты зданий, траты по статьям, депозит и расход без статьи (POST
 book/entry), аванс и долг (POST book/pay/item), выплата зарплаты (POST
 book/pay/out), книга месяца (GET book); функции страницы из owner/index.html в
-node на ответах этих ручек (accFinBud, fbTile, fbB, fbIn, fbCap, fbCapT,
+node на ответах этих ручек (fbBudPages — прежняя accFinBud, fbTile, fbB, fbIn, fbCap, fbCapT,
 fbPageOpen, fbPageBack, fbPageInfo, fbPageRender, fbBudRepaint, fbLeftPage,
 fbLeftSec, fbLeftItem, fbLeftToggle, fbBudGroupExpand, fbBldName, fbDayT,
 fbNormMon, fbMonthT, fbFmt, escS). Ожидаемое — вторым счётом: план статей,
@@ -364,7 +364,7 @@ def _const(src, начало):
     return src[i:src.index(";", i) + 1]
 
 
-ФУНКЦИИ = ("accFinBud", "fbTile", "fbB", "fbIn", "fbInFmt", "fbFmt", "fbFmtN", "fbCls", "fbCap", "fbCapT", "fbMonthT",
+ФУНКЦИИ = ("fbBudPages", "fbTile", "fbB", "fbIn", "fbInFmt", "fbFmt", "fbFmtN", "fbCls", "fbCap", "fbCapT", "fbMonthT",
            "fbPageOpen", "fbPageBack", "fbPageInfo", "fbPageRender", "fbBudRepaint", "fbLeftPage", "fbLeftSec",
            "fbLeftItem", "fbLeftToggle", "fbBudGroupExpand", "fbBldName", "fbDayT", "fbNormMon", "escS")
 КОНСТАНТЫ = ("const MONTHS_RU = ", "const MONTHS_GEN = ")
@@ -423,13 +423,13 @@ const шапка = () => ({title: T.accTitle || null, sub: T.accSub || null, act
 const раскрыть = () => { for(const c of экран().cards) if(c.go && !c.open) eval(c.go); };
 (async () => {
   // 1. «Бюджет» декабря: плитка «Осталось» — кнопка на страницу
-  await accFinBud(false);
+  await fbBudPages(false);
   out.main = экран();
   // книга сервера до правки (без раскладки) — плитка простая, страницы нет
-  FB.month = '2026-10'; await accFinBud(false);
+  FB.month = '2026-10'; await fbBudPages(false);
   out.mainOld = экран();
   FB.page = {kind: 'left', id: '', from: null}; out.oldInfo = fbPageInfo(old); FB.page = null;
-  FB.month = '2026-12'; await accFinBud(false);
+  FB.month = '2026-12'; await fbBudPages(false);
   // 2. Нажали «Осталось»
   const go = (out.main.tiles.find(t => t.t === 'Осталось') || {}).go;
   if(go) eval(go); else fbPageOpen('left', '');
@@ -444,7 +444,7 @@ const раскрыть = () => { for(const c of экран().cards) if(c.go && !
   if(ACC_BACK) await ACC_BACK(); await flush();
   out.back = {kind: FB.page ? FB.page.kind : null, main: mid.innerHTML.includes('<lines></lines>'), act};
   // 5. Ноябрь (прежнее правило): та же плитка, своя страница
-  FB.month = '2026-11'; FB.leftOpen = {}; await accFinBud(false);
+  FB.month = '2026-11'; FB.leftOpen = {}; await fbBudPages(false);
   const ngo = (экран().tiles.find(t => t.t === 'Осталось') || {}).go;
   if(ngo) eval(ngo); else fbPageOpen('left', '');
   out.nov = {...шапка(), ...экран()};

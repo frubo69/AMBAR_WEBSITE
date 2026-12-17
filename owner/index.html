@@ -44,6 +44,7 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script src="book.js?v=1" defer></script>
 <link rel="stylesheet" href="/vendor/leaflet.css">
 <link rel="stylesheet" href="ambar-dds.css">
+<link rel="stylesheet" href="ambar-budget.css">
 <script src="/vendor/leaflet.js"></script>
 <style>
 :root{
@@ -3401,6 +3402,28 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #accOv.dds .stk-mid{display:flex;flex-direction:column;min-height:0;padding:var(--safe-top,0px) 0 var(--safe-bottom,0px);overflow:hidden;background:#0b0910}
 #accOv.dds.bar-on #accMid{padding-bottom:var(--tbh,80px)}
 #accOv.dds #af-dds{flex:1 1 auto;height:auto;min-height:0}
+/* «Бюджет» — модуль пакета AMBAR-Бюджет-все-экраны (17 дек 2026): вся середина раздела — #ab-budget,
+   шапка, рейка и подвал оболочки спрятаны (шапка со стрелкой у модуля); полоса вкладок видна, середина
+   кончается над ней (--budget-nav-height модуля — 0). Клавиатура прячет полосу (html.kb) — середина до низа. */
+#accOv.bud .stk-top,#accOv.bud #accRail,#accOv.bud .stk-foot{display:none}
+#accOv.bud .stk-mid{display:flex;flex-direction:column;min-height:0;padding:var(--safe-top,0px) 0 var(--safe-bottom,0px);overflow:hidden;background:#0b0910}
+#accOv.bud.bar-on #accMid{padding-bottom:var(--tbh,80px)}
+html.kb #accOv.bud.bar-on #accMid{padding-bottom:0}
+#accOv.bud #ab-budget{flex:1 1 auto;height:auto;min-height:0;--budget-nav-height:0px}
+/* Шрифты «Бюджета»: пакет ждёт Manrope 200–800 и Space Grotesk 300–700 с плавной толщиной (450, 560, 675…).
+   Файлы проекта (vendor/fonts) — те же переменные шрифты, но в vendor/fonts.css объявлены толщинами 400–700
+   по отдельности, и 560 рисовалось бы как 600. Свои имена семейств — только для #ab-budget: толщина на
+   остальных экранах STAR (и в «Отчёте ДДС») не меняется. */
+@font-face{font-family:'AB Space Grotesk';font-style:normal;font-weight:300 700;font-display:swap;src:url(/vendor/fonts/V8mDoQDjQSkFtoMM3T6r8E7mPb54C_k3HqUtEw.woff2) format('woff2');unicode-range:U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB}
+@font-face{font-family:'AB Space Grotesk';font-style:normal;font-weight:300 700;font-display:swap;src:url(/vendor/fonts/V8mDoQDjQSkFtoMM3T6r8E7mPb94C_k3HqUtEw.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'AB Space Grotesk';font-style:normal;font-weight:300 700;font-display:swap;src:url(/vendor/fonts/V8mDoQDjQSkFtoMM3T6r8E7mPbF4C_k3HqU.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+@font-face{font-family:'AB Manrope';font-style:normal;font-weight:200 800;font-display:swap;src:url(/vendor/fonts/xn7gYHE41ni1AdIRggqxSvfedN62Zw.woff2) format('woff2');unicode-range:U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F}
+@font-face{font-family:'AB Manrope';font-style:normal;font-weight:200 800;font-display:swap;src:url(/vendor/fonts/xn7gYHE41ni1AdIRggOxSvfedN62Zw.woff2) format('woff2');unicode-range:U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116}
+@font-face{font-family:'AB Manrope';font-style:normal;font-weight:200 800;font-display:swap;src:url(/vendor/fonts/xn7gYHE41ni1AdIRggmxSvfedN62Zw.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF}
+@font-face{font-family:'AB Manrope';font-style:normal;font-weight:200 800;font-display:swap;src:url(/vendor/fonts/xn7gYHE41ni1AdIRggexSvfedN4.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+#accOv #ab-budget{--numeric:"AB Space Grotesk","AB Manrope",-apple-system,"Helvetica Neue",Arial,sans-serif}
+#accOv #ab-budget .ab-phone{font-family:"AB Manrope",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+#accOv #ab-budget .ab-num small{font-family:"AB Manrope",-apple-system,Arial,sans-serif}
 /* Состояния, которых в макете нет, — теми же красками макета: район получен
    (снять отметку), «соберу завтра» нажата, день забран (вернуть), кнопка
    распределения открыта, одна кнопка в нижней зоне, отклонённый расход. */
@@ -27415,7 +27438,7 @@ async function fbMonthStep(d, quiet){
 // Перерисовать всё, что смотрит на месяц: карточку на странице и открытый
 // месячный экран. Экран дня месяц не листает — у него свой день.
 const FB_VIEWS = {finb: () => accFinB(), finrp: () => accFinRP(), finnp: () => accFinNP(), finsafe: () => accFinSafe('finsafe'), finsafedays: () => accFinSafe('finsafe'), finsafetools: () => accFinSafe('finsafetools'),
-                  finbud: () => accFinBud(true), finpay: () => accFinPay(), finperson: () => accFinPerson(), finitems: () => accFinItems(), finpend: () => accFinPend(), finhist: () => accFinHist(), finbonus: () => accFinBonus(), finarchive: () => accFinArchive(), fintrainee: () => { if(!PYT.sub && !PYT.busy) accFinTrainee(); },
+                  finbud: () => budRepaint(), finpay: () => accFinPay(), finperson: () => accFinPerson(), finitems: () => accFinItems(), finpend: () => accFinPend(), finhist: () => accFinHist(), finbonus: () => accFinBonus(), finarchive: () => accFinArchive(), fintrainee: () => { if(!PYT.sub && !PYT.busy) accFinTrainee(); },
                   finddc: () => ddsRepaint(), finexp: () => accFinExp(true), finpayroll: () => accFinPayroll()};
 function fbRepaint(){
   const box = document.getElementById('finBook');
@@ -29574,6 +29597,628 @@ function ddsUnmount(){
   ddsEntryDrop();
 }
 
+// ── «Бюджет» — модуль пакета AMBAR-Бюджет-все-экраны (17 дек 2026) ─────────────────────────────
+// Владелец, 17 дек 2026: файл пакета AMBAR-Бюджет-все-экраны-для-Claude-2026-12-17.txt и «доделывай,
+// выкладывай, не дожидаясь моего разрешения». Все экраны «Бюджета» — план по разделам, люди, здания,
+// ренты, реклама, «Осталось», «РП+ ежедневная норма», «История» аренды и формы — модуль
+// ./ambar-budget.mjs (с ./data.mjs и ambar-budget.css, байт в байт как в пакете). Здесь — то, что
+// пакет оставил приложению: снимок месяца для модуля из книги финансов (GET book — те же числа, что
+// у прежних страниц «Бюджета») и «Истории» аренды (GET book/rent/history), команды модуля — на те
+// же ручки, что у прежних страниц, стрелка назад оболочки и уход на «Финансы».
+// Деньги в снимке — целыми дирхамами (так требует пакет): операция — своим числом, как на «РП−»;
+// «Осталось» раздела — число сервера («Осталось» по разделам, left_by); «План» строки — её «Осталось»
+// и потраченное, «План» месяца — «Осталось» и «Потрачено» вместе (подробно — в budBuild).
+const BUD = {mod: null, tries: 0, api: null, seq: 0, snap: null, src: new Map(), used: null, rows: null,
+             hist: false, dists: [], refresh: null, today: '', pend: null, layout: 'list'};
+try{ if(localStorage.getItem('ambar.budget.layout') === 'tiles') BUD.layout = 'tiles'; }catch(e){}
+// Модуль грузится один раз; не загрузился — следующий заход берёт его заново (с меткой: неудачный
+// адрес модуля браузер помнит до перезагрузки страницы).
+function budMod(){
+  if(!BUD.mod) BUD.mod = import('./ambar-budget.mjs' + (BUD.tries ? '?r=' + BUD.tries : '')).catch(e => { BUD.mod = null; BUD.tries++; throw e; });
+  return BUD.mod;
+}
+// Месяц «Бюджета» — месяц финансов, но не позже текущего (пакет: стрелки дальше текущего месяца нет).
+function budMonth(){ const c = fbMonthNow(), m = FB.month || c; return m > c ? c : m; }
+const BUD_GROUP = {'': 'single', rent: 'office', auto: 'car', car: 'rent', home: 'home', sim: 'sim', ads: 'ads'};
+const BUD_SERVER_GROUP = {office: 'rent', rent: 'car', car: 'auto', home: 'home', sim: 'sim', ads: 'ads', single: ''};
+const BUD_ROLE = {other: 0, senior: 1, operator: 2, driver: 3, trainee: 3};
+const BUD_ROLE_KEY = ['other', 'senior', 'operator', 'driver'];
+const BUD_PAY = new Set(['salary', 'advance', 'loan']);
+function budHex(s){ return Array.from(new TextEncoder().encode(String(s)), b => b.toString(16).padStart(2, '0')).join(''); }
+function budLineId(id){ id = String(id || ''); return 'l-' + (/^[\w-]+$/.test(id) ? id : 'x' + budHex(id)); }
+function budPersonId(name){ return 'p-' + budHex(name || '—'); }
+function budHash(s){
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for(let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0');
+}
+function budAddDays(d, n){
+  const t = new Date(String(d) + 'T00:00:00Z');
+  if(isNaN(t)) return '';
+  t.setUTCDate(t.getUTCDate() + (+n || 0));
+  return t.toISOString().slice(0, 10);
+}
+// Целые с суммой ровно target, как _fit / _left_fit сервера: вниз до целого (не ниже lo[i]), недостающие
+// единицы — тем, у кого больше дробь (при равных — кто раньше в списке), лишние — у тех, у кого дробь
+// меньше, не ниже lo[i]; что так и не легло — out.rest.
+function budFit(vals, target, lo){
+  const n = vals.length, flo = vals.map(v => Math.floor((+v || 0) + 1e-7));
+  const out = flo.map((v, i) => lo ? Math.max(lo[i], v) : v);
+  let k = target - out.reduce((a, x) => a + x, 0);
+  const fr = vals.map((v, i) => [(+v || 0) - flo[i], i]);
+  if(k > 0 && n){
+    fr.sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+    for(let j = 0; k > 0; j = (j + 1) % n, k--) out[fr[j][1]]++;
+  }else if(k < 0 && n){
+    fr.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for(let j = 0, guard = 0; k < 0 && guard < n * 8 + 8; j = (j + 1) % n, guard++){
+      const i = fr[j][1];
+      if(lo && out[i] <= lo[i]) continue;
+      out[i]--; k++;
+    }
+  }
+  out.rest = k;
+  return out;
+}
+// Раздел модуля (data.mjs: зарплаты, аренда офисов, копилка, машины с рентами, …) → его строка в «Осталось»
+// сервера (left_by); у статьи вне разделов — 'ln:<id>'.
+const BUD_LEFT_KEY = {pay: 'salary', office: 'rent', reserve: 'save', car: 'auto', home: 'home', sim: 'sim', ads: 'ads', outside: 'off'};
+// Чем платили — словами, как в «Истории» аренды: «Наличными», «Криптой · по отчёту кошелька», «Из выручки
+// на руках за …»; покрыто депозитом — «Из депозита 2 000 · наличными» или «Из депозита».
+function budHow(e){
+  const dep = +e.dep_use || 0, all = dep > 0 && dep >= (+e.amount || 0) - 0.005;
+  const t = all ? 'из депозита' : (dep > 0 ? `из депозита ${fbFmt(dep)} · ` : '') + fbPayWayT(e);
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+// Выплата человеку: «Зарплата», «Аванс», «Долг»; за другой месяц — «Зарплата за ноябрь»; комментарий — через точку,
+// если он не то же слово.
+function budPayDesc(e, m){
+  let t = e.kind_t || 'Выплата';
+  const pm = String(e.pay_month || ''), c = String(e.comment || '').trim();
+  if(/^\d{4}-\d\d$/.test(pm) && pm !== m) t += ' за ' + MONTHS_RU[+pm.slice(5, 7) - 1].toLowerCase();
+  return c && c.toLowerCase() !== String(e.kind_t || '').toLowerCase() ? t + ' · ' + c : t;
+}
+// Значок статьи — из набора модуля по названию (как значки статей на «РП−»); не узнали — значок раздела.
+function budIcon(name){
+  const n = String(name || '').toLowerCase();
+  return /гараж/.test(n) ? 'wrench' : /парков/.test(n) ? 'circle-parking' : /страхов|пассинг/.test(n) ? 'shield-check'
+    : /хоз/.test(n) ? 'package' : /продукт/.test(n) ? 'shopping-basket' : /коммунал/.test(n) ? 'droplets'
+    : /покупка/.test(n) ? 'simcard' : /пополнен/.test(n) ? 'smartphone' : /билет/.test(n) ? 'tickets'
+    : /виз[аы]/.test(n) ? 'contact' : /бензин/.test(n) ? 'car-front' : /что-то/.test(n) ? 'ellipsis' : '';
+}
+// Депозиты статьи за все месяцы — как на «РП−» (fbLineDeps): по id статьи и по названию.
+function budDeps(b, l){
+  return ((b && b.deposits) || []).filter(d => String(d.line || '') === String(l.id) || (l.name && d.line_name === l.name));
+}
+// Депозит в снимке: лежит — сколько и с какого дня; последний закрытый сгорел без возврата — «сгорел».
+function budDeposit(b, l){
+  const deps = budDeps(b, l), open = deps.filter(d => d.open && +d.left > 0);
+  if(open.length){
+    const v = Math.round(open.reduce((a, d) => a + (+d.left || 0), 0));
+    const since = open.map(d => String(d.day || '')).filter(Boolean).sort()[0];
+    return v > 0 && since ? {value: v, since} : null;
+  }
+  const top = deps.slice().sort((a, z) => String(z.last || z.day || '').localeCompare(String(a.last || a.day || ''))
+                                         || String(z.day || '').localeCompare(String(a.day || '')))[0];
+  return top && +top.lost > 0 && !(+top.back > 0) ? {value: 0, lost: true} : null;
+}
+// Снимок месяца для модуля: [снимок, откуда каждая строка] (src: id строки → статья книги или человек).
+function budBuild(b, hrows){
+  const m = b.month, bu = b.budget || {}, sal = bu.salary || {}, nd = bu.need || null, legacy = !nd;
+  const today = _dayIsoFor(0), current = fbMonthNow();
+  const lines = bu.lines || [], people = sal.people || [];
+  const known = new Set(lines.map(l => String(l.id)));
+  const byLine = new Map(), byWho = new Map(), outside = [];
+  const put = (map, k, e) => { if(!map.has(k)) map.set(k, []); map.get(k).push(e); };
+  // Расходы месяца — как «Фактический расход» книги (_budget): выплаты людям (зарплата, аванс, долг из РП)
+  // — людям; внесённый депозит — не расход статьи; статья — своей строке; без статьи или статьи нет — «Вне плана».
+  for(const d of b.days || []) for(const e of d.expenses || []){
+    if(BUD_PAY.has(e.kind)){ put(byWho, String(e.who || ''), e); continue; }
+    if(e.deposit) continue;
+    const lid = String(e.line || '');
+    if(lid && known.has(lid)) put(byLine, lid, e); else outside.push(e);
+  }
+  const src = new Map(), rows = [], planV = [], planRef = [];
+  const dists = (sal.districts || []).map(x => ({id: String(x.id || ''), code: String(x.code || '').trim(), name: String(x.name || '').trim()}))
+    .filter(x => x.id && x.code && x.name);
+  let none = -1;
+  const distIx = id => {
+    const i = dists.findIndex(x => x.id === id);
+    if(i >= 0) return i;
+    if(none < 0){ dists.push({id: '', code: '—', name: 'Без района'}); none = dists.length - 1; }
+    return none;
+  };
+  const opsOf = es => es.slice().sort((a, z) => String(a.day || '').localeCompare(String(z.day || '')) || String(a.at || '').localeCompare(String(z.at || '')));
+  const addPlan = (x, key, v) => { planV.push(+v || 0); planRef.push([x, key]); };
+  // Зарплаты: люди фонда месяца по порядку «Зарплат» (роль, у водителей — район)
+  const seen = new Set();
+  for(const p of people){
+    const name = String(p.name || '');
+    if(!name || seen.has(name)) continue;
+    seen.add(name);
+    const role = BUD_ROLE[p.role] ?? 0;
+    const x = {id: budPersonId(name), title: name.split(' · ')[0] || name, group: 'pay', role,
+               amount: p.rate == null ? null : Math.max(0, Math.round(+p.rate || 0)), ops: []};
+    if(role === 3) x.district = distIx(String(p.district || ''));
+    if(p.cur === 'USD'){ x.currency = '$'; if(x.amount != null) x.amountAED = Math.max(0, Math.round(+p.rate_aed || 0)); }
+    const wd = p.unit === 'day' ? (p.work_set ? +p.work_days : +p.month_days)
+      : (p.work_set && +p.work_days < +p.month_days ? +p.work_days : null);
+    if(wd != null && wd >= 0 && wd <= 31) x.workedDays = Math.round(wd);
+    const note = [FB_PERSON_SUB[_fbKey(name)] || '', p.unit === 'day' ? 'в день' : ''].filter(Boolean).join(' · ');
+    if(note) x.note = note;
+    rows.push(x); addPlan(x, 'planned', p.plan);
+    src.set(x.id, {kind: 'person', name, row: x, es: opsOf(byWho.get(name) || [])});
+    byWho.delete(name);
+  }
+  // Выплачено тем, кого в фонде месяца нет (за прошлый месяц, убран из зарплат) — строкой вне фонда
+  for(const [name, es] of byWho){
+    const info = (((b.pay || {}).people) || []).find(z => z && z.name === name) || {};
+    const role = BUD_ROLE[info.role] ?? 0;
+    const x = {id: budPersonId(name), title: (name.split(' · ')[0]) || 'Без имени', group: 'pay', role, active: false,
+               amount: null, planned: 0, ops: []};
+    if(src.has(x.id)) continue;
+    if(role === 3) x.district = distIx(String(info.district || ''));
+    rows.push(x);
+    src.set(x.id, {kind: 'person', name, row: x, es: opsOf(es), out: true});
+  }
+  // Статьи бюджета в порядке книги
+  for(const l of lines){
+    const g = BUD_GROUP[l.group || ''] ?? 'single', pool = l.kind === 'pool', period = Math.max(1, +l.period || 1);
+    const usd = l.cur === 'USD' && g === 'ads';
+    const title = String(g === 'office' ? (l.office ? 'Офис' : (l.short || l.name || '')) : (l.name || '')).trim() || 'Без названия';
+    const x = {id: budLineId(l.id), title, group: g,
+               amount: +l.plan > 0 ? Math.round(usd ? +l.plan : +l.plan_aed) : null, ops: []};
+    if(usd){ x.currency = '$'; if(x.amount != null) x.amountAED = Math.round(+l.plan_aed || 0); }
+    if(!pool && period > 1 && period <= 12) x.interval = period;
+    if(!pool && period > 1) x.monthlyAED = Math.round((+l.plan_aed || 0) / period);
+    if(g === 'office' && !l.office) x.code = String(l.code || '').trim() || '—';
+    const es = opsOf(byLine.get(String(l.id)) || []);
+    if(!pool && l.next){
+      const day = String(l.pay_day || ''), span = Math.max(0, +l.span || 0);
+      if(g === 'office'){
+        // здание: дата — следующий платёж; платёж этого месяца — dueDate (не отмечен и прошёл — модуль
+        // скажет «Платёж не отмечен» с его датой)
+        x.date = String(l.next_due || l.next);
+        if(day) x.dueDate = day;
+        if(!legacy && l.save_start) x.since = String(l.save_start);
+        if(!legacy && +l.save > 0 && l.save_for && l.save_for !== x.date) x.saveBy = String(l.save_for);
+      }else{
+        // остальные: окно этого месяца прошло, а оплачено меньше плана месяца — дата окна этого месяца
+        const late = day && budAddDays(day, span) < today && (+l.fact || 0) < (+l.plan_m || 0) - 0.005;
+        x.date = late ? day : String(l.next_due || l.next);
+        if(g === 'rent' && span > 0) x.end = late ? budAddDays(day, span) : String(l.next_to || budAddDays(x.date, span));
+      }
+    }
+    if(l.note) x.note = String(l.note);
+    const ic = budIcon(l.name);
+    if(ic) x.icon = ic;
+    const dep = (g === 'office' && x.code) || g === 'rent';
+    if(dep){ const d = budDeposit(b, l); if(d) x.deposit = d; }
+    rows.push(x); addPlan(x, 'planned', l.plan_m);
+    if(g === 'office' && !legacy && +l.save > 0) addPlan(x, 'reserve', l.save);
+    src.set(x.id, {kind: 'line', l, row: x, es, dep});
+  }
+  if(outside.length){
+    const x = {id: 'outside', title: 'Вне плана', group: 'outside', amount: null, planned: 0, ops: []};
+    rows.push(x);
+    src.set(x.id, {kind: 'outside', row: x, es: opsOf(outside)});
+  }
+  // Пустой месяц (пакет: «У пустого месяца rows=[]»): статей нет, оклада ни у кого нет, выплат и трат нет —
+  // модуль показывает «Других статей ещё нет», «Из прошлого месяца» и «По образцу». Люди без оклада и
+  // без выплат в таком месяце ничего не значат.
+  if(!lines.length && !(Math.abs(+bu.total || 0) > 0.005) && rows.every(x => x.amount == null && !src.get(x.id).es.length)){
+    rows.length = 0; src.clear(); planV.length = 0; planRef.length = 0;
+  }
+  // Целые дирхамы (модуль считает целыми). Операция — своим числом, как на «РП−» (fbFmt: до целого, половина
+  // вверх); «Потрачено» строки — сумма её операций. «Осталось» раздела — число сервера (left_by: целыми, в
+  // сумме — «Осталось» экрана); внутри раздела — по строкам, как на странице «Осталось» (_left_fit); «План»
+  // строки — её «Осталось» и потраченное; «План» месяца — «Осталось» и «Потрачено» вместе.
+  const total = +bu.total || 0, fact = +bu.fact || 0;
+  const planSum = planV.reduce((a, v) => a + v, 0);
+  const paidRows = rows.map(x => src.get(x.id).es.reduce((a, e) => a + (+e.amount || 0), 0));
+  const paidSum = paidRows.reduce((a, v) => a + v, 0);
+  if(Math.abs(planSum - total) > 0.5 || Math.abs(paidSum - fact) > 0.5)
+    throw new Error(`budget ${m}: книга не сходится`);
+  const planE = new Map(), resE = new Map();
+  planRef.forEach(([x, key], i) => { const to = key === 'reserve' ? resE : planE; to.set(x, (to.get(x) || 0) + planV[i]); });
+  const R = rows.map((x, i) => {
+    const s = src.get(x.id);
+    s.ops = new Map();
+    x.ops = s.es.map(e => {
+      const id = String(e.id || '');
+      s.ops.set(id, e);
+      return {id, date: String(e.day || ''), value: Math.round(+e.amount || 0), how: budHow(e),
+              desc: s.kind === 'person' ? budPayDesc(e, m) : String(e.comment || '')};
+    });
+    const P = planE.get(x) || 0, Rs = resE.get(x) || 0, F = paidRows[i];
+    // здание с датой платежа (с декабря 2026), как у сервера: в «Аренде офисов» — неоплаченное из платежа
+    // месяца, в «На аренду …» — копилка без оплаченного сверх платежа
+    const rr = x.group === 'office' && !legacy && s.kind === 'line' && s.l.kind !== 'pool' && !!s.l.next;
+    return {x, P, Rs, rr, paid: x.ops.reduce((a, o) => a + o.value, 0),
+            sec: x.group === 'rent' ? 'car' : x.group === 'single' ? x.id : x.group,
+            key: x.group === 'single' ? 'ln:' + String(s.l.id) : '',
+            fixed: x.active === false || x.group === 'outside' || (P < 0.005 && Rs < 0.005),
+            a: rr ? Math.max(0, P - F) : P - F, b: rr ? Rs - Math.max(0, F - P) : 0};
+  });
+  // разделы — в порядке модуля (data.mjs)
+  const secs = [], secAdd = (id, key, mem, val) => { if(mem.length) secs.push({id, key, mem, val}); };
+  const va = r => r.a, vb = r => r.b, inSec = id => R.filter(r => r.sec === id);
+  secAdd('pay', BUD_LEFT_KEY.pay, inSec('pay'), va);
+  secAdd('office', BUD_LEFT_KEY.office, inSec('office'), va);
+  secAdd('reserve', BUD_LEFT_KEY.reserve, R.filter(r => r.rr), vb);
+  for(const k of ['car', 'home', 'sim']) secAdd(k, BUD_LEFT_KEY[k], inSec(k), va);
+  for(const r of R) if(r.x.group === 'single') secAdd(r.x.id, r.key, [r], va);
+  for(const k of ['ads', 'outside']) secAdd(k, BUD_LEFT_KEY[k], inSec(k), va);
+  // «Осталось» разделов: сервера, если его разделы — ровно эти и в сумме «Осталось» экрана; иначе — тем же счётом здесь
+  const leftT = Math.round(+bu.left || 0);
+  let V = null;
+  if(Array.isArray(bu.left_by)){
+    const by = new Map(bu.left_by.map(z => [String(z.k), Math.round(+z.v || 0)])), mine = new Set(secs.map(z => z.key));
+    const v = secs.map(z => by.get(z.key) || 0);
+    if(v.reduce((a, x) => a + x, 0) === leftT && [...by].every(([k, x]) => !x || mine.has(k))) V = v;
+  }
+  if(!V) V = budFit(secs.map(z => z.mem.reduce((a, r) => a + z.val(r), 0)), leftT);
+  // внутри раздела — по строкам; у строки без плана (вне фонда, «Вне плана», статья с нулём) «Осталось» — минус
+  // потраченное; ниже своего «Осталось» строка не уходит: «План» не меньше нуля
+  const A = new Map(), B = new Map();
+  let rest = 0;
+  secs.forEach((z, i) => {
+    const res = z.id === 'reserve', to = res ? B : A, fx = res ? [] : z.mem.filter(r => r.fixed), fr = z.mem.filter(r => !fx.includes(r));
+    let t = V[i];
+    for(const r of fx){ const v = r.rr ? 0 : -r.paid; to.set(r, v); t -= v; }
+    if(!fr.length){ rest += t; return; }
+    const out = budFit(fr.map(z.val), t, res ? null : fr.map(r => r.rr ? 0 : -r.paid));
+    fr.forEach((r, k) => to.set(r, out[k]));
+    rest += out.rest;
+  });
+  if(rest){
+    const r = R.filter(r => !r.fixed && r.x.group !== 'office').sort((p, q) => q.P - p.P)[0];
+    if(r) A.set(r, Math.max(-r.paid, (A.get(r) || 0) + rest));
+  }
+  for(const r of R){
+    const x = r.x, a = A.get(r) || 0;
+    if(r.rr){
+      // модуль: «Аренда офисов» = план − оплачено + зачёт, «На аренду» = копилка − зачёт, зачёт — оплаченное
+      // сверх платежа (не больше копилки)
+      const b = B.get(r) || 0, p0 = Math.max(0, Math.round(r.P));
+      if(a > 0){ x.planned = Math.max(0, a + r.paid + Math.min(0, b)); x.reserve = Math.max(0, b); }
+      else if(r.paid >= p0 && b + r.paid - p0 >= 0){ x.planned = p0; x.reserve = b + r.paid - p0; }
+      else{ x.planned = Math.max(0, r.paid + Math.min(0, b)); x.reserve = Math.max(0, b); }
+    }else x.planned = Math.max(0, a + r.paid);
+    if(!x.reserve) delete x.reserve;
+  }
+  const planT = rows.reduce((t, x) => t + x.planned + (x.reserve || 0), 0), paidT = R.reduce((t, r) => t + r.paid, 0);
+  // Средства РП для нормы — строки «Уже есть» страницы нормы (fbNormHaveRows)
+  const funds = [];
+  if(nd){
+    if(nd.mode === 'future') funds.push({label: `Отложено в ${fbNormMonPrep(nd.prev_month)} на аренду`, value: Math.round(+nd.prev || 0), icon: 'wallet'});
+    else{
+      funds.push({label: 'В РП · наличными', value: Math.round(+nd.rp || 0), icon: 'banknote'});
+      if(+nd.rp_cr) funds.push({label: 'В РП · криптой', value: Math.round(+nd.rp_cr), icon: 'wallet'});
+      if(+nd.owed > 0) funds.push({label: 'Барракуде из РП · не вернулось', value: Math.round(+nd.owed), icon: 'arrow-up-right'});
+      if(+nd.cr_today > 0) funds.push({label: nd.mode === 'past' ? 'Крипта дней к распределению' : 'Крипта сегодняшнего дня',
+                                       value: -Math.round(+nd.cr_today), icon: 'calendar-clock'});
+    }
+  }
+  const history = (hrows || []).filter(r => r && /^\d{4}-\d\d-\d\d$/.test(String(r.day || '')) && r.id).map(r => {
+    const it = {month: String(r.day).slice(0, 7), title: r.office ? 'Офис' : (String(r.short || '').trim() || 'Аренда'),
+                op: {id: String(r.id), date: String(r.day), value: Math.round(+r.amount || 0), how: budHow(r), desc: ''}};
+    if(r.code) it.code = String(r.code);
+    return it;
+  });
+  const days = Math.max(0, Math.min(31, Math.round(legacy ? +bu.days || 0 : +nd.days || 0)));
+  const snap = {month: m, current, today, version: '', legacy, days,
+                auto: Math.max(0, Math.round(+bu.norm_auto || 0)),
+                manual: bu.norm_set ? Math.max(0, Math.round(+bu.norm_legacy || 0)) : null,
+                fx: +sal.usd > 0 ? +sal.usd : null,
+                funds: legacy ? [] : funds, rows,
+                districts: dists.map(x => ({name: x.name, code: x.code})), history,
+                totals: {plan: planT, paid: paidT, left: planT - paidT}};
+  snap.version = budHash(JSON.stringify(snap) + (hrows ? '' : '|no-history'));
+  return [snap, src, dists];
+}
+// Снимок, по которому сейчас живёт модуль: из него can() и команды берут статьи и людей.
+function budUse(b, h){
+  const rows = h && h.rows ? h.rows : null;
+  const [snap, src, dists] = budBuild(b, rows);
+  BUD.snap = snap; BUD.src = src; BUD.dists = dists; BUD.used = b; BUD.rows = rows; BUD.hist = !!rows;
+  return snap;
+}
+function budAbort(){ const e = new Error('Загрузка отменена'); e.name = 'AbortError'; return e; }
+function budWait(p, signal){
+  if(!signal) return p;
+  if(signal.aborted) return Promise.reject(budAbort());
+  return new Promise((ok, no) => {
+    const stop = () => no(budAbort());
+    signal.addEventListener('abort', stop, {once: true});
+    p.then(v => { signal.removeEventListener('abort', stop); ok(v); }, e => { signal.removeEventListener('abort', stop); no(e); });
+  });
+}
+// Книга месяца (общая память книг, fbLoad) и лента «Истории» аренды (fbRentHistLoad): не пришла лента —
+// «История» недоступна, бюджет показывается.
+async function budLoad(m, signal){
+  const [b, h] = await budWait(Promise.all([fbLoad(m), fbRentHistLoad()]), signal);
+  if(signal && signal.aborted) throw budAbort();
+  if(!b || b.month !== m || !b.budget) throw new Error('budget: нет книги ' + m);
+  return budUse(b, h);
+}
+function budCan(c){
+  const s = BUD.snap;
+  if(!c || !s || c.month !== s.month) return false;
+  const x = c.id != null ? BUD.src.get(String(c.id)) : null;
+  switch(c.kind){
+    case 'history': return BUD.hist;
+    case 'create': return Object.hasOwn(BUD_SERVER_GROUP, c.group) || c.group === 'pay';
+    case 'copy': return s.rows.length === 0 && (c.source === 'default' || (c.source === 'previous' && !!((BUD.used || {}).budget || {}).prev_has));
+    case 'rate': return true;
+    case 'edit': return !!x && (x.kind === 'person' ? !x.out : x.kind === 'line' && !(+x.l.period > 12));
+    case 'remove': return !!x && (x.kind === 'line' || (x.kind === 'person' && !x.out));
+    case 'reorder': return !!x && x.kind === 'person' && !x.out;
+    case 'removeExpense': return !!x && x.kind !== 'person' && !!x.ops && x.ops.has(String(c.opId));
+    case 'receipt': return !!x && !!x.ops && !!(x.ops.get(String(c.opId)) || {}).photo;
+    case 'addDeposit': case 'returnDeposit': case 'loseDeposit':
+      return !!x && x.kind === 'line' && !!x.dep && s.month === fbMonthNow();
+  }
+  return false;
+}
+function budConflict(){ const e = new Error('Данные изменились'); e.code = 'CONFLICT'; return e; }
+// Отказ здесь же, до записи: ничего не записано (без «ответа не было»).
+function budNo(msg){ if(msg) _toast(msg); const e = new Error(msg || 'Действие недоступно'); e.local = true; return e; }
+function budSpan(date, end){
+  if(!date || !end) return 0;
+  const d = Math.round((Date.parse(end + 'T00:00:00Z') - Date.parse(date + 'T00:00:00Z')) / 86400000);
+  if(!(d >= 0)) throw budNo('Конец платежа раньше начала');
+  if(d > 31) throw budNo('Платёж — не дольше 31 дня');
+  return d;
+}
+async function budCall(path, body, method){
+  const r = await ownerApi.ownerFetch(path, {method: method || 'POST', body: {...body, as: _meName()}});
+  if(r && r.book) fbApply(r.book);
+  return r;
+}
+// Команда модуля → прежние ручки. Ответ — новый снимок месяца из книги после записи. Версия модуля не
+// та, что у снимка по нынешней книге, — CONFLICT (модуль просит открыть форму заново). Ответа сервера
+// не было (связь) — записалось ли, неизвестно: повтор той же команды (тот же requestId) сперва
+// перечитывает книгу и, если она уже другая, не пишет второй раз.
+async function budMutate(c){
+  const m = c && c.month;
+  if(!c || !BUD.snap || BUD.snap.month !== m) throw budConflict();
+  if(BUD.pend && BUD.pend === c.requestId){
+    BUD.pend = null;
+    const [b, h] = await Promise.all([fbLoad(m, true), fbRentHistLoad()]);
+    if(budUse(b, h).version !== c.version) throw budConflict();
+  }else{
+    const b0 = FB.months[m] || BUD.used;
+    if(!b0 || budBuild(b0, BUD.rows)[0].version !== c.version) throw budConflict();
+  }
+  const book0 = FB.months[m];
+  let createdId;
+  try{
+    createdId = await budRun(c, m, c.values || {});
+  }catch(e){
+    if(e && e.status === 409 && c.kind === 'copy') throw budConflict();
+    if(e && !e.status && !e.local && e.name !== 'AbortError') BUD.pend = c.requestId;
+    throw e;
+  }
+  const b = FB.months[m] && FB.months[m] !== book0 ? FB.months[m] : await fbLoad(m, true);
+  const snap = budUse(b, await fbRentHistLoad());
+  return {snapshot: snap, createdId, unchanged: snap.version === c.version};
+}
+async function budRun(c, m, v){
+  const x = c.id != null ? BUD.src.get(String(c.id)) : null;
+  switch(c.kind){
+    case 'create': {
+      const name = String(v.title || '').trim();
+      if(!name) throw budNo('Нужно название');
+      if(name.length > 40) throw budNo('Название — не длиннее 40 знаков');
+      if(c.group === 'pay'){
+        const had = BUD.src.get(budPersonId(name));
+        if(had && !had.out) throw budNo('Такой сотрудник уже есть');
+        const role = BUD_ROLE_KEY[+v.role] || 'other', body = {name, role, month: m};
+        if(role === 'driver'){
+          const d = BUD.dists.find(z => z.code === v.districtCode);
+          if(!d) throw budNo('Выберите район');
+          body.district = d.id;
+        }
+        await budCall('/api/owner/finance/book/pay/person', body);
+        if(v.amount != null && +v.amount > 0)
+          await budCall('/api/owner/finance/book/pay/month', {month: m, name, field: 'rate', value: +v.amount, cur: v.currency === '$' ? 'USD' : 'AED'});
+        return budPersonId(name);
+      }
+      if(!Object.hasOwn(BUD_SERVER_GROUP, c.group)) throw budNo('');
+      const body = {month: m, name, plan: v.amount == null ? 0 : +v.amount, group: BUD_SERVER_GROUP[c.group],
+                    cur: v.currency === '$' ? 'USD' : 'AED'};
+      if(c.group !== 'single'){
+        body.note = String(v.note || '');
+        body.period = +v.interval || 1;
+        body.next = v.date || '';
+        body.span = budSpan(v.date, v.end);
+      }
+      const r = await budCall('/api/owner/finance/book/budget', body);
+      if(!r || !r.id) throw new Error('budget: нет id статьи');
+      return budLineId(r.id);
+    }
+    case 'edit': {
+      if(!budCan({...c, kind: 'edit'})) throw budConflict();
+      if(x.kind === 'person'){
+        const a = v.amount == null ? null : +v.amount;
+        await budCall('/api/owner/finance/book/pay/month', {month: m, name: x.name, field: 'rate', value: a > 0 ? a : null,
+                                                          cur: v.currency === '$' ? 'USD' : 'AED'});
+        return;
+      }
+      const l = x.l, row = x.row, pool = l.kind === 'pool', per = +v.interval || 1;
+      if(pool && (per !== 1 || v.date)) throw budNo('У этой статьи платёж каждый месяц, без даты');
+      // не тронутое в форме — как в книге: сумма с дробью, дата первого платежа и окно не сдвигаются
+      const sameAmt = v.amount === row.amount && (v.currency || 'AED') === (row.currency || 'AED');
+      const sameDate = (v.date || null) === (row.date || null);
+      const body = {month: m, id: l.id, name: l.name, note: String(v.note || ''), due: +l.due || 0,
+                    plan: sameAmt ? +l.plan || 0 : (v.amount == null ? 0 : +v.amount),
+                    cur: sameAmt ? (l.cur || 'AED') : (v.currency === '$' ? 'USD' : 'AED')};
+      if(!pool){
+        body.period = per === (row.interval || 1) ? Math.max(1, +l.period || 1) : per;
+        body.next = sameDate ? String(l.next || '') : (v.date || '');
+        body.span = !('end' in v) || (sameDate && (v.end || null) === (row.end || null)) ? Math.max(0, +l.span || 0) : budSpan(v.date, v.end);
+      }
+      await budCall('/api/owner/finance/book/budget', body);
+      return;
+    }
+    case 'remove':
+      if(!budCan({...c, kind: 'remove'})) throw budConflict();
+      if(x.kind === 'person') await budCall('/api/owner/finance/book/pay/person', {name: x.name, hidden: true, month: m});
+      else await budCall('/api/owner/finance/book/budget', {id: x.l.id}, 'DELETE');
+      return;
+    case 'removeExpense':
+      if(!budCan({...c, kind: 'removeExpense'})) throw budConflict();
+      await budCall('/api/owner/finance/book/entry', {id: String(c.opId)}, 'DELETE');
+      return;
+    case 'reorder': {
+      const t = BUD.src.get(String(c.targetId));
+      if(!budCan({...c, kind: 'reorder'}) || !t || t.kind !== 'person' || t.out) throw budConflict();
+      const names = BUD.snap.rows.filter(r => r.group === 'pay' && r.active !== false).map(r => BUD.src.get(r.id).name);
+      const i = names.indexOf(x.name), j = names.indexOf(t.name);
+      if(i < 0 || j < 0) throw budConflict();
+      names.splice(i, 1); names.splice(j, 0, x.name);
+      await budCall('/api/owner/finance/book/pay/order', {names, month: m});
+      return;
+    }
+    case 'copy':
+      if(!budCan({...c, kind: 'copy'})) throw budConflict();
+      await budCall('/api/owner/finance/book/budget/fill', {month: m, from: c.source === 'previous' ? 'prev' : 'template'});
+      return;
+    case 'rate': {
+      const v2 = c.manual == null ? null : +c.manual;
+      if(v2 != null && !(Number.isSafeInteger(v2) && v2 >= 0)) throw budNo('Норма — целое число');
+      await budCall('/api/owner/finance/book/month', {month: m, field: 'norm', value: v2});
+      return;
+    }
+    case 'addDeposit': {
+      if(!budCan({...c, kind: 'addDeposit'})) throw budConflict();
+      const value = +c.value;
+      if(!(Number.isSafeInteger(value) && value > 0)) throw budNo('Нужна сумма');
+      // как депозит с «РП−»: расход из РП с отметкой «депозит», последний вопрос — «Чем платили?»
+      const day = _dayIsoFor(0), pay = await fbAskPay(day.slice(0, 7), value, day);
+      if(!pay) throw budNo('');
+      const r = await fbCrSend('/api/owner/finance/book/entry',
+        {day, book: 'rp', amount: value, comment: '', who: '', line: x.l.id, deposit: true, pay, as: _meName()});
+      if(!r) throw budNo('');
+      if(r.book) fbApply(r.book);
+      return;
+    }
+    case 'returnDeposit': case 'loseDeposit': {
+      if(!budCan({...c, kind: c.kind})) throw budConflict();
+      // весь депозит статьи: «Забрать» — вернулся в РП целиком, «Сгорел» — удержан целиком; как возврат
+      // на «РП−» (fbDepReturn): приход в РП с отметкой, какой депозит
+      const day = _dayIsoFor(0), open = budDeps(FB.months[m] || BUD.used, x.l).filter(d => d.open && +d.left > 0);
+      if(!open.length) throw budConflict();
+      for(const d of open){
+        const left = +d.left || 0, lost = c.kind === 'loseDeposit';
+        await budCall('/api/owner/finance/book/entry', {day, book: 'in', amount: lost ? 0 : left, src: 'deposit', dep_of: d.id,
+                                                        lost: lost ? left : 0,
+                                                        comment: `Возврат депозита · ${d.who || d.comment || ''}`.replace(/ · $/, '')});
+      }
+      return;
+    }
+  }
+  throw budNo('');
+}
+// Чек расхода — тот же просмотр, что на «РП−»
+async function budReceipt(q){
+  const x = q && BUD.src.get(String(q.id)), e = x && x.ops && x.ops.get(String(q.opId));
+  if(!e || !e.photo) throw new Error('budget: чека нет');
+  await fbShotOpen(String(q.opId), e.comment || x.row.title || 'Чек');
+}
+// Месяц, открытый в модуле, — общий месяц финансов; вид плана (список или плитки) помним.
+function budOnView(s){
+  if(!s) return;
+  if(/^\d{4}-\d\d$/.test(s.month || '') && s.month <= fbMonthNow()) FB.month = s.month;
+  if(s.layout === 'tiles' || s.layout === 'list'){
+    BUD.layout = s.layout;
+    try{ localStorage.setItem('ambar.budget.layout', s.layout); }catch(e){}
+  }
+}
+// Назад с главной «Бюджета» — на «Финансы»: плитка «Бюджет» берёт норму той же книги.
+function budLeave(s){
+  budOnView(s);
+  if(ACC_VIEW === 'finbud') accClose();
+}
+function budHost(){
+  return {
+    get month(){ return budMonth(); },
+    get layout(){ return BUD.layout; },
+    load: (m, o) => budLoad(m, o && o.signal),
+    can: c => budCan(c) === true,
+    mutate: c => budMutate(c),
+    receipt: q => budReceipt(q),
+    leave: s => budLeave(s),
+    onView: s => budOnView(s),
+    subscribe: fn => { BUD.refresh = fn; return () => { if(BUD.refresh === fn) BUD.refresh = null; }; },
+    onError: e => { try{ console.warn('[budget]', (e && e.message) || String(e)); }catch(x){} }
+  };
+}
+// Раздел «Бюджет»: вся середина — модуль (#accOv.bud: шапка, рейка и подвал оболочки спрятаны, шапка
+// со стрелкой — у модуля); полоса вкладок видна, модуль кончается над ней (--budget-nav-height: 0).
+async function accFinBud(){
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid'), tok = ++BUD.seq;
+  ACC_BACK = null;
+  _setText('accTitle', 'Бюджет'); _setText('accSub', '');
+  const gone = () => tok !== BUD.seq || ACC_VIEW !== 'finbud' || !ov.classList.contains('show');
+  let mod;
+  try{ mod = await budMod(); }
+  catch(e){ if(!gone()) mid.innerHTML = loadFail(`accOpen('finbud')`); return; }
+  if(gone()) return;
+  ov.classList.add('bud');
+  mid.innerHTML = '<div id="ab-budget" lang="ru"></div>';
+  document.getElementById('ab-budget').addEventListener('focusout', budKbOut);
+  try{
+    BUD.today = _dayIsoFor(0); BUD.pend = null;
+    BUD.api = mod.mountBudget(document.getElementById('ab-budget'), budHost());
+    BUD.api.ready.catch(() => {});
+  }catch(e){
+    BUD.api = null;
+    ov.classList.remove('bud');
+    mid.innerHTML = loadFail(`accOpen('finbud')`);
+  }
+}
+// Клавиатура ушла — высоту таббара (--tbh) заново (то же, что apKbOut у страниц «Сейфа» и rpoKbOut у «РП−»).
+// Пока в поле фокус, таббар спрятан (html.kb), а наблюдатель слоя зовёт cklBar на каждую перерисовку модуля
+// и меряет ноль: правка в «Ренте машин» → «Диапазон» — фокус ушёл, таббар вернулся, а модуль стоял до низа
+// экрана, его низ — под полосой вкладок. Через 160 мс после ухода фокуса сторож клавиатуры (80 мс) уже снял
+// класс kb; фокус перешёл в соседнее поле — не трогаем.
+function budKbOut(){
+  setTimeout(() => { if(!document.documentElement.classList.contains('kb')) cklBar(); }, 160);
+}
+// Стрелка «назад» оболочки и любой системный шаг назад, пока открыт «Бюджет», — ровно один api.back().
+function budBack(){
+  if(!BUD.api || ACC_VIEW !== 'finbud') return false;
+  BUD.api.back();
+  return true;
+}
+// Книга месяца поменялась не из «Бюджета» — модуль перечитывает месяц (сам решит, когда: форма открыта —
+// после неё); та же книга — ничего.
+function budRepaint(){
+  if(!BUD.api) return;
+  const m = BUD.snap && BUD.snap.month;
+  if(m && FB.months[m] === BUD.used) return;
+  if(BUD.refresh) BUD.refresh(); else BUD.api.refresh();
+}
+// Новые рабочие сутки — «сегодня» снимка другое: перечитать.
+function budDayTick(){
+  if(!BUD.api) return;
+  const t = _dayIsoFor(0);
+  if(!BUD.today || t === BUD.today) return;
+  BUD.today = t;
+  BUD.api.refresh();
+}
+setInterval(budDayTick, 60000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) budDayTick(); });
+function budUnmount(){
+  BUD.seq++;
+  if(BUD.api){ try{ BUD.api.destroy(); }catch(e){} BUD.api = null; }
+  BUD.refresh = null; BUD.pend = null;
+}
+
 // ── РП+: сколько откладывали по дням ──────────────────────────────────────
 // Карточка над расходами: раскрывается на месте, размер окна строго задан —
 // все дни месяца листаются внутри него (владелец: «листать внутри карточки»).
@@ -29921,7 +30566,10 @@ function fbSelKey(e){
 // ── Экран «Бюджет» ────────────────────────────────────────────────────────
 // План месяца по статьям и норма в день: план / дни месяца, вверх до сотни.
 // Старший может поднять норму руками — поле «Откладывать в день».
-async function accFinBud(keep){
+// Прежние страницы «Бюджета» (до модуля пакета AMBAR-Бюджет-все-экраны, 17 дек 2026): с экрана они больше
+// не открываются — раздел «Бюджет» теперь модуль (accFinBud). Код оставлен до чистки: по нему идут
+// tools/test_left_page.py и tools/test_budget_norm.py.
+async function fbBudPages(keep){
   const b = await fbMonthScreen('Бюджет'); if(!b) return;
   if(!keep) FB.page = null;
   if(FB.page){ fbPageRender('back'); return; }
@@ -29975,7 +30623,7 @@ function fbPageBack(){
   FB.edit = null;
   FB.page = FB.page ? FB.page.from : null;
   fbActSet('');
-  accFinBud(true);
+  fbBudPages(true);
 }
 function fbPageInfo(b){
   const pg = FB.page, bu = (b && b.budget) || {};
@@ -39015,8 +39663,9 @@ function accOpen(id, own){
   if(id !== 'finperson') FB.advFrom = null;            // «Аванс» со страницы «РП−» помнит, куда возвращаться, только пока открыт сам
   if(id !== 'finrp') FB.payPreset = '';                // «криптой» от «Кошелёк → Расход» — только для расхода на «РП−», не для чужой записи
   if(!NAV.inGo){ navEnd(); NAV.under.length = 0; }     // переход мимо navGo — слоёв сдвига и «страниц под текущей» больше нет
-  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
+  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
   ddsUnmount();                                        // отчёт ДДС и карточка «Сейфа» снимаются до замены середины
+  budUnmount();                                        // «Бюджет» (модуль пакета) — тоже
   pysUnmount();                                        // страница «Оклад» уходит вместе с серединой — снять её слушатели
   pyrAddUnmount(); pyaUnmount(); pyqClose();           // то же — окно «Новый сотрудник» ведомости, страница «Аванс» и вопрос архива
   _setRail('accRail', '');
@@ -39084,6 +39733,8 @@ function accBack(){
   try{ SCAN.stop(); }catch(e){}
   // Открыт отчёт ДДС — шаг назад делает он сам (лист → месяц → день → «Сейф»), ровно один
   if(ddsBack()) return;
+  // Открыт «Бюджет» — шаг назад делает модуль (окно, форма, страница → главная → «Финансы»), ровно один
+  if(budBack()) return;
   // Открыта панель фильтра «РП−» — стрелка сначала закрывает её, не применяя (ровно на шаг)
   if(fbSelClose()) return;
   // Открыт вопрос «с выплатой или без» («Оклад», «Архив уехавших») — стрелка закрывает его, ничего не записав
@@ -39121,8 +39772,9 @@ function _accClose(keepCkl){
   FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = ''; FB.advFrom = null;   // стрелки «назад» в список зарплат, в «Сейф», на вкладку из РП− и с «Аванса» на «РП−» → «Зарплаты» — только пока раздел открыт
   FB.payPreset = '';                                   // «криптой» от «Кошелёк → Расход» — только пока раздел открыт
   SFY.view = 'home'; SFY.pos = {home: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
-  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'rpo', 'pys', 'pya');
+  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'cdy', 'sfe', 'rpo', 'pys', 'pya');
   ddsUnmount(); DDS.scope = 1;                         // отчёт ДДС и карточка «Сейфа» — тоже; следующий вход — с наличных
+  budUnmount();                                        // «Бюджет» снят; следующий вход — с главной
   pysUnmount(); pyrAddUnmount(); pyaUnmount(); pyqClose(); PYS.extra = false; FB.payPos = null; FB.payBack = false;   // «Оклад» снят; место в ведомости помним только пока раздел открыт
   navEnd(); NAV.under.length = 0; NAV.from = null;      // слои сдвига экрана и «страницы под текущей» — тоже
   RPO.pos = {}; RPO.key = null; RPO.fail = null; FB.mvBack = null; FB.mvHist = false;   // «РП−» при следующем входе — с начала

@@ -2981,6 +2981,9 @@ PUBLIC_ROOT_FILES = {
     "promo_post_ru3.jpg",  "promo_post_ru3_thumb.jpg",
     "promo_gift_ru.jpg",    "promo_gift_en.jpg",
     "promo_smoke_ru.jpg",   "promo_smoke_en.jpg",
+    # уведомление о лицензии значков «Бюджета» (модуль пакета AMBAR-Бюджет, 17 дек 2026: значки Lucide
+    # вшиты в owner/ambar-budget.mjs) — одним файлом, .txt в каталогах наружу по-прежнему не отдаётся
+    "owner/LUCIDE-LICENSE.txt",
 }
 # products/ — фотографии товаров. Раньше они грузились с github.com: витрина
 # клиента целиком зависела от доступности чужого домена, и в ОАЭ плитки висели

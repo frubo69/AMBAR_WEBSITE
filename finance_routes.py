@@ -465,14 +465,16 @@ def _schedule(ln: dict, month: str, today: str, paid: str = "") -> dict:
     except ValueError:
         nxt = ""
     if not nxt:
-        return dict(period=period, span=0, next="", next_due="", next_to="", due_in=period == 1)
+        return dict(period=period, span=0, next="", next_due="", next_to="", due_in=period == 1, due_day="")
     first, last = month + "-01", _month_days(month)[-1]
     # платёж в этом месяце — любое окно ряда next ± k·period, задевшее месяц
     due_in = False
+    due_day = ""                                  # окно этого месяца: с какого дня (пусто — платежа в месяце нет)
     for k in range(-40, 41):
         d = _add_months(nxt, k * period)
         if d <= last and _add_days(d, span) >= first:
             due_in = True
+            due_day = d
             break
         if d > last and k >= 0:
             break
@@ -485,7 +487,7 @@ def _schedule(ln: dict, month: str, today: str, paid: str = "") -> dict:
     while _add_days(due, span) < today:        # окно ещё идёт — дата не убегает
         due = _add_months(due, period)
     return dict(period=period, span=span, next=nxt, next_due=due,
-                next_to=_add_days(due, span), due_in=due_in)
+                next_to=_add_days(due, span), due_in=due_in, due_day=due_day)
 
 
 def _is_pool(ln: dict) -> bool:
@@ -641,7 +643,7 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
         # здание в аренде: код района в золотой таблетке и короткое имя — «B1 JVC»
         office, short, code = _rent_label(ln) if group == "rent" else (False, name, "")
         pool = _is_pool(ln)
-        sch = dict(period=1, next="", next_due="", due_in=True) if pool \
+        sch = dict(period=1, next="", next_due="", due_in=True, due_day="") if pool \
             else _schedule(ln, month, today, paid.get(ln.get("_id"), ""))
         cur = "USD" if ln.get("cur") == "USD" else "AED"
         plan_aed = plan * usd if cur == "USD" else plan
@@ -704,6 +706,8 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
                          ord=int(ln.get("ord") if ln.get("ord") is not None else i),
                          # копилка билдинга: сколько к концу месяца отложить на
                          # следующий платёж и с какого дня копим на ближайший
+                         # день платежа этого месяца: у билдинга с копилкой — платёж месяца, у остальных — окно
+                         pay_day=(rr["pay_day"] if rr else sch.get("due_day") or ""),
                          save=calc._i(rr["save"]) if rr else 0, save_for=rr["save_for"] if rr else "",
                          save_start=bn.window(sch["next_due"])[0] if rr and sch.get("next_due") else ""))
     # записи без статьи и записи удалённой статьи — «вне плана», но потрачено
@@ -1001,9 +1005,14 @@ def _people(docs: list, dupes: list | None = None, hidden: bool = False) -> list
                         pnote=d.get("note") or "", work=pay.work_clean(d.get("work")), **kw))
     # Сначала те, кого вписали руками (руководство, старший), в порядке
     # добавления; потом расписание: старшие операторы, операторы, водители.
+    # вписанный руками водитель — со своим районом (district, «Бюджет» пакета, 17 дек 2026); района
+    # нет — как было, пустой список
+    def свой(d):
+        x = str(d.get("district") or "")
+        return [x] if x and (d.get("role") or "") == "driver" else []
     for d in docs:
         if d.get("manual") and d.get("role") != "trainee":
-            add(str(d.get("_id")), d.get("role") or "other", districts=[])
+            add(str(d.get("_id")), d.get("role") or "other", districts=свой(d))
     try:
         for s in staff.SENIOR_OPERATORS:
             add(ключ(s.get("name"), "senior"), "senior", title=s.get("name"),
@@ -1022,7 +1031,7 @@ def _people(docs: list, dupes: list | None = None, hidden: bool = False) -> list
             import trainee as _tr
             add(str(d.get("_id")), "trainee", districts=[_tr.district_of(d)], mentor=_tr.info(d)["mentor"])
             continue
-        add(str(d.get("_id")), d.get("role") or "other", districts=[])
+        add(str(d.get("_id")), d.get("role") or "other", districts=свой(d))
     # порядок руками (перетягиванием): у кого ord есть — по нему, остальные
     # остаются в прежнем порядке после них
     ords = {str(d.get("_id")): d.get("ord") for d in docs if d.get("ord") is not None}
@@ -1088,8 +1097,9 @@ async def _pay_plan(month: str, ndays: int, usd: float, entries: list | None = N
             if plan <= 0 and np_days >= w["days"]:
                 continue                          # уехал без выплаты и за месяц ничего не получал — в фонде его нет
         total += plan
-        # водителю — его район: в бюджете водители лежат по районам, как везде
-        dist = (p.get("districts") or [""])[0] if p["role"] == "driver" else ""
+        # водителю — его район: в бюджете водители лежат по районам, как везде; ученику — район
+        # наставника (trainee.district_of): в «Бюджете» пакета (17 дек 2026) он среди водителей
+        dist = (p.get("districts") or [""])[0] if p["role"] in ("driver", "trainee") else ""
         people.append(dict(name=p["name"], role=p["role"], role_t=pay.ROLE_T.get(p["role"], ""),
                            manual=bool(p.get("manual")),
                            district=dist, district_code=OFFICE_CODES.get(dist, ""),
@@ -1098,8 +1108,12 @@ async def _pay_plan(month: str, ndays: int, usd: float, entries: list | None = N
                            unit=unit, cur=cur, rate_aed=calc._i(rate_aed), plan=calc._i(plan),
                            work_set=w["set"], work_days=w["days"], month_days=w["of"],
                            work_spans=w["spans"]))
+    # районы по порядку — для «Бюджета» пакета (17 дек 2026): водители по районам и выбор района
+    # у нового водителя
+    from config_offices import OFFICES
     return dict(plan=calc._i(total), people=people, n=len(people),
-                set_n=sum(1 for x in people if x["rate"] is not None), usd=usd)
+                set_n=sum(1 for x in people if x["rate"] is not None), usd=usd,
+                districts=[dict(id=o["id"], code=o["code"], name=o["name"]) for o in OFFICES])
 
 
 def _days_auto(people: list, work: dict, shifts: list) -> dict:
@@ -3213,6 +3227,13 @@ async def handle_pay_person(request):
             fields["note"] = str(body.get("note") or "").strip()[:80]
         if "hidden" in body:
             fields["hidden"] = bool(body.get("hidden"))
+        if "district" in body:
+            # район водителя, вписанного руками («Бюджет» пакета, 17 дек 2026); пусто — без района
+            from config_offices import OFFICE_IDS
+            district = str(body.get("district") or "")
+            if district and district not in OFFICE_IDS:
+                return _json({"error": "bad_district"}, 400)
+            fields["district"] = district
     except Exception:                             # noqa: BLE001
         return _json({"error": "bad_request"}, 400)
     import config_staff as staff

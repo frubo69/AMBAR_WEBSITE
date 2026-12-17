@@ -633,7 +633,7 @@ def _строка(src, начало):
 
 ФУНКЦИИ = ("fbFmt", "fbFmtN", "fbCls", "fbB", "fbTile", "fbCapT", "fbIn", "fbInFmt", "escS", "fbNormMon", "fbNormRow",
            "fbNormLeftRows", "fbNormNeedRows", "fbNormHaveRows", "fbNormMonPrep", "fbNormPage", "fbPageInfo", "fbRentPage",
-           "fbLineSub", "fbValues", "accFinBud", "fbAn", "fbPaint")
+           "fbLineSub", "fbValues", "fbBudPages", "fbAn", "fbPaint")
 
 JS = r'''
 const fs = require('fs');
@@ -673,7 +673,7 @@ for(const [имя, b] of Object.entries(inp.books)){
   r.subs = ((b.budget || {}).lines || []).filter(l => l.group === 'rent').map(l => [l.id, strip(fbLineSub(l))]);
   FB.page = null;
   global.fbMonthScreen = async () => b;
-  await accFinBud();
+  await fbBudPages();
   r.bud = strip(mid.innerHTML);
   const m = mid.innerHTML.match(/<button class="sc-r fb-normh[^"]*" id="fbNormH" onclick="([^"]+)"/);
   r.normRow = m ? m[1] : null;
@@ -740,7 +740,7 @@ def страница_js(книги, src=None):
             return _функция(src, f)
         except ValueError:                # прежняя страница: функции нет — заглушка, пункты проваливаются
             return f"function {f}(){{ return ''; }}"
-    # «Бюджет» списком: настоящая fbBudLines под другим именем (accFinBud здесь рисует заглушку <lines>), с ней —
+    # «Бюджет» списком: настоящая fbBudLines под другим именем (fbBudPages здесь рисует заглушку <lines>), с ней —
     # сумма группы с подписью (fbGroupVal), сами группы и месяц в предложном падеже
     try:
         prep = _строка(src, "const MONTHS_PREP = ")
@@ -915,7 +915,7 @@ def _подмена(mod, имя, a, b):
     ("«На аренду» — не тем месяцем", "r.k === 'save' ? `На аренду ${fbNormMon(nd.save_month, true)}`", "r.k === 'save' ? `На аренду ${fbNormMon(FB.month, true)}`"),
     ("крипта сегодняшнего дня — без минуса", "'nd.cr_today_neg', -nd.cr_today)", "'nd.cr_today_neg', nd.cr_today)"),
     ("крипта дня, что ждёт распределения после конца месяца, названа сегодняшней",
-     "nd.mode === 'past' ? 'Крипта дней к распределению' : 'Крипта сегодняшнего дня'", "'Крипта сегодняшнего дня'"),
+     "fbNormRow(nd.mode === 'past' ? 'Крипта дней к распределению' : 'Крипта сегодняшнего дня'", "fbNormRow('Крипта сегодняшнего дня'"),
     ("долг фонда в «Уже есть» не показан", "nd.owed > 0 ? fbNormRow('Барракуде из РП · не вернулось'", "false ? fbNormRow('Барракуде из РП · не вернулось'"),
     ("январь: «Уже есть» — как у текущего месяца", "  if(nd.mode === 'future')\n", "  if(false)\n"),
     ("дней не осталось — прежняя подпись «к распределению»", "<span>Дней до конца месяца</span>", "<span>Дней к распределению</span>"),

@@ -337,7 +337,7 @@ global.fbDragInit = () => {}; global.fbFillFocus = () => {};
 global.loadFail = retry => `<fail data-retry="${retry}">Не удалось загрузить</fail>`;
 // «Бюджет» под страницами: страница открыта — рисует её, нет — главный экран
 let главный = 0;
-global.accFinBud = async keep => { if(!keep) FB.page = null; if(FB.page){ fbPageRender('back'); return; } главный++; mid.innerHTML = '<budget></budget>'; };
+global.fbBudPages = async keep => { if(!keep) FB.page = null; if(FB.page){ fbPageRender('back'); return; } главный++; mid.innerHTML = '<budget></budget>'; };
 // Ручка: ответы сервера, сорвать N раз, придержать ответ
 const calls = [];
 const M = {data: null, fail: 0, hold: false};
@@ -554,7 +554,8 @@ def _подмена(mod, имя, a, b):
     ("повтор не сбрасывает отказ", "function fbRentHistRetry(){\n  FB_RHIST.h = null;", "function fbRentHistRetry(){\n"),
     ("все месяцы — одной карточкой", "if(!by.length || by[by.length - 1].m !== m) by.push({m, rows: []});", "if(!by.length) by.push({m, rows: []});"),
     ("вся из депозита — «наличными»", "const way = all ? 'из депозита' :", "const way = false ? 'из депозита' :"),
-    ("часть из депозита не видна", "(dep > 0 ? `из депозита ${fbFmt(dep)} · ` : '')", "''"),
+    ("часть из депозита не видна", "const way = all ? 'из депозита' : (dep > 0 ? `из депозита ${fbFmt(dep)} · ` : '')",
+     "const way = all ? 'из депозита' : ''"),
     ("имя без кода района", "<b>${fbBldName(r)}</b>", "<b>${escS(r.short)}</b>"),
     ("день не виден", "<i>${escS(fbDayT(r.day))} · ${way}</i>", "<i>${way}</i>"),
     ("назад — мимо «Аренды офисов» на «Бюджет»", "FB.page = {kind, id: id || '', from: FB.page};", "FB.page = {kind, id: id || '', from: null};"),

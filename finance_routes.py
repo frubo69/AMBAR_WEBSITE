@@ -544,11 +544,22 @@ def _line_group(ln: dict) -> str:
     return "home" if name in HOME_NAMES else ""
 
 
+def _rent_label(ln: dict) -> tuple:
+    """Здание в «Аренде офисов»: офис ли это, короткое имя и код района — «Офис»
+    или код B1…B5 в золотой таблетке и имя района. Одно на «Бюджете» и в
+    «Истории» его оплат."""
+    from config_offices import OFFICES, OFFICE_CODES
+    name = ln.get("name") or ""
+    office = ln.get("kind") == "office" or name == "Аренда офис"
+    short = "Офис" if office else (name[7:] if name.startswith("Аренда ") else name)
+    oid = next((o["id"] for o in OFFICES if o["name"] == short), "")
+    return office, short, OFFICE_CODES.get(oid, "")
+
+
 async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dict) -> dict:
     """Статьи месяца с планом и фактом плюс зарплатный фонд (salary — из
     _pay_plan: люди и их оклады). Выплаты, авансы и долги людям идут в факт
     зарплат по виду записи, а не по статье."""
-    from config_offices import OFFICES, OFFICE_CODES
     try:
         lines = await db.fin_budget_get(month)
     except Exception as e:                        # noqa: BLE001
@@ -618,13 +629,8 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
         f = fact.get(ln.get("_id"), 0.0)
         name = ln.get("name") or ""
         group = _line_group(ln)
-        office = group == "rent" and (ln.get("kind") == "office" or name == "Аренда офис")
         # здание в аренде: код района в золотой таблетке и короткое имя — «B1 JVC»
-        code, short = "", name
-        if group == "rent":
-            short = "Офис" if office else (name[7:] if name.startswith("Аренда ") else name)
-            oid = next((o["id"] for o in OFFICES if o["name"] == short), "")
-            code = OFFICE_CODES.get(oid, "")
+        office, short, code = _rent_label(ln) if group == "rent" else (False, name, "")
         pool = _is_pool(ln)
         sch = dict(period=1, next="", next_due="", due_in=True) if pool \
             else _schedule(ln, month, today, paid.get(ln.get("_id"), ""))
@@ -4064,6 +4070,47 @@ async def handle_pay_history(request):
         return _json({"error": "unavailable"}, 503)
 
 
+async def rent_history() -> list:
+    """Оплаты аренды офиса и билдингов за все месяцы, свежие сверху — для
+    страницы «История» на «Бюджет» → «Аренда офисов» (владелец, 17 дек 2026:
+    «наверху аренды офисов сделай историю, чтобы я видел, когда за какие
+    билдинги платили»). Оплата — расход из РП по статье здания, как и в факте
+    «Бюджета»: взнос депозита оплатой не считается (деньги лежат у
+    контрагента), оплата из депозита — считается целиком. У статей бюджета в
+    каждом месяце свои id: здание узнаём по статье своего месяца, имя и код —
+    те же, что на «Бюджете» (_rent_label). Запись удалённой статьи — без
+    здания, в историю не идёт."""
+    blds: dict = {}
+    for m in await db.fin_budget_months():
+        for ln in await db.fin_budget_get(m):
+            if _line_group(ln) == "rent":
+                blds[str(ln.get("_id"))] = _rent_label(ln)
+    if not blds:
+        return []
+    rows = []
+    for e in await db.fin_entries_where({"line": {"$in": list(blds)}}):
+        if e.get("book", "rp") != "rp" or e.get("deposit") or e.get("kind") in pay.PAY_KINDS:
+            continue
+        office, short, code = blds[str(e.get("line"))]
+        rows.append(dict(id=str(e.get("_id")), day=str(e.get("day") or ""), amount=calc._i(calc._n(e.get("amount"))),
+                         pay=e.get("pay") or "", hands_day=e.get("hands_day") or "", wal=bool(e.get("wal")),
+                         dep_use=calc._i(calc._n(e.get("dep_use"))), office=office, short=short, code=code,
+                         _at=str(e.get("at") or "")))
+    rows.sort(key=lambda r: (r["day"], r["_at"]), reverse=True)
+    return [{k: v for k, v in r.items() if k != "_at"} for r in rows]
+
+
+@require_owner
+async def handle_rent_history(request):
+    """GET /api/owner/finance/book/rent/history — оплаты аренды офиса и
+    билдингов за все месяцы (rent_history)."""
+    try:
+        return _json({"rows": await rent_history()})
+    except Exception as e:                        # noqa: BLE001
+        log.warning(f"[fin] история аренды не прочитана: {e}")
+        return _json({"error": "unavailable"}, 503)
+
+
 FIELD_T = {
     "handed_fact": "сдали по факту", "ordered_fact": "заказали по счёту",
     "aside": "отложили Барракуде", "collected": "отложили в РП", "pay": "оплата Барракуде",
@@ -4119,6 +4166,7 @@ def setup(app):
         ("/api/owner/finance/book/pay/out", handle_pay_out, "POST"),
         ("/api/owner/finance/book/pay/hands", handle_pay_hands, "GET"),
         ("/api/owner/finance/book/pay/history", handle_pay_history, "GET"),
+        ("/api/owner/finance/book/rent/history", handle_rent_history, "GET"),
     )
     seen = set()
     for path, handler, method in routes:

@@ -7620,8 +7620,9 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .fb-pen-val.sub{font-size:14px;font-weight:500;color:#C4C4CF}
 .fb-nw{white-space:nowrap}
 /* «Зарплаты»: сколько сотрудников — золотая таблетка справа в шапке */
-/* «История» справа в шапке «РП−» (владелец, 30 ноя 2026): та же пилюля, что
-   действие раздела, со значком истории */
+/* «История» справа в шапке: та же пилюля, что действие раздела, со значком
+   истории. Была у «РП−» (владелец, 30 ноя 2026; с 1 дек там — кнопка внизу),
+   с 17 дек 2026 — у «Бюджет» → «Аренда офисов» (fbRentHistBtn) */
 .fb-hist-act{display:inline-flex;align-items:center;gap:7px;padding:0 13px 0 11px}
 .fb-hist-act svg{width:15px;height:15px;flex:0 0 auto}
 .fb-staffn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px 0 10px;border-radius:999px;
@@ -7686,7 +7687,7 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .fb-add .aud-b.fb-del{background:var(--dn-soft);color:var(--dn)}
 .fb-add .fb-num[hidden]{display:none}
 .fb-i .fb-num[data-dec]{width:88px}
-#fbList-items .fb-e-b i,#fbList-bud .fb-e-b i{white-space:normal;overflow:visible;text-overflow:clip}
+#fbList-items .fb-e-b i,#fbList-bud .fb-e-b i,#fbRHist .fb-e-b i{white-space:normal;overflow:visible;text-overflow:clip}
 .fb-hint{flex:0 0 auto;font-style:normal;font-weight:600;font-size:13.5px;letter-spacing:0;
   color:var(--muted);white-space:nowrap}
 .fb-fill{flex:0 0 auto;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:700;color:var(--gold2);margin-right:2px}
@@ -30175,6 +30176,7 @@ function fbPageInfo(b){
   if(pg.kind === 'salary') return {title: 'Зарплаты', html: fbSalaryPage(b)};
   if(pg.kind === 'norm') return bu.need ? {title: 'РП+ ежедневная норма', html: fbNormPage(b)} : null;
   if(pg.kind === 'rent') return {title: 'Аренда офисов', html: fbRentPage(b)};
+  if(pg.kind === 'renthist') return {title: 'История', sub: 'Аренда офисов', html: fbRentHistPage()};
   if(pg.kind === 'car') return {title: 'Аренда машин', html: fbCarPage(b)};
   if(pg.kind === 'ads') return {title: 'Реклама', html: fbAdsPage(b)};
   const l = (bu.lines || []).find(x => x.id === pg.id);
@@ -30185,15 +30187,18 @@ function fbPageRender(anim){
   const info = fbPageInfo(b);
   if(!info){ fbPageBack(); return; }
   ACC_BACK = fbPageBack;
-  _setText('accTitle', info.title); _setText('accSub', fbMonthT(b.month));
+  // у «Истории» аренды — за все месяцы — под заголовком страница, откуда пришли, а не месяц
+  _setText('accTitle', info.title); _setText('accSub', info.sub || fbMonthT(b.month));
   if(FB.page.kind === 'salary'){
     const sal = (b.budget || {}).salary || {}, roles = new Set(FB_SAL_GROUPS.map(g => g[0]));
     fbActSet(fbStaffPill((sal.people || []).filter(p => roles.has(p.role)).length));
-  } else fbActSet('');
+  } else if(FB.page.kind === 'rent') fbActSet(fbRentHistBtn());
+  else fbActSet('');
   const mid = document.getElementById('accMid');
   mid.innerHTML = `<div class="fb-page${anim ? ' ' + anim : ''}" id="fbPageBody">${info.html}</div>`;
   if(anim === 'in') mid.scrollTop = 0;
   fbDragInit(); fbFillFocus();
+  if(FB.page.kind === 'renthist') fbRentHistGo();
 }
 function fbSalaryPage(b){
   const sal = (b.budget || {}).salary || {};
@@ -30271,6 +30276,84 @@ function fbRentPage(b){
     <div class="sc">${fbCapT('Билдинги')}<div class="fb-one">${blds.map(l => `<div class="fb-card">${fbLineRow(l, false, fbBldName(l))}${fbBudDepRow(b, l)}</div>`).join('')}
       <div class="fb-card add">${isNew('rent') ? fbNewRow('rent') : `<button class="sc-r fb-plus" onclick="fbFillEdit('new','rent')"><span>Добавить билдинг</span><em>${_FB_PLUS}</em></button>`}</div>
     </div></div>`;
+}
+// ── История оплат аренды ──────────────────────────────────────────────────
+// Владелец, 17 дек 2026: «наверху аренды офисов сделай историю, чтобы я видел,
+// когда за какие билдинги платили». Кнопка «История» в шапке «Бюджет» →
+// «Аренда офисов» (fbRentHistBtn) открывает страницу: оплаты офиса и билдингов
+// за все месяцы, свежие сверху, карточкой на месяц — здание, день, чем платили,
+// сумма. Считает сервер (rent_history): оплата — расход из РП по статье здания,
+// как в «Фактическом расходе» «Бюджета», взнос депозита — не оплата; имя и код
+// здания — те же, что на «Бюджете». Книга поменялась (FB.applied вырос:
+// оплатили, отменили) — читаем заново, до ответа стоят прежние строки.
+// Сорвалось — ещё два раза сами, потом «Не удалось загрузить» с повтором.
+const FB_RHIST = {h: null};
+let _fbRHistBusy = null;
+function fbRentHistBtn(){
+  return `<button type="button" class="acc-act fb-hist-act" onclick="fbPageOpen('renthist','')" aria-label="История оплат аренды">${luc('history')}<span>История</span></button>`;
+}
+async function fbRentHistLoad(){
+  const seq = FB.applied, have = FB_RHIST.h;
+  if(have && have.rows && have.seq === seq) return have;
+  if(_fbRHistBusy) return _fbRHistBusy;
+  return _fbRHistBusy = (async () => {
+    try{
+      for(let i = 0; ; i++){
+        try{
+          const d = await ownerApi.ownerFetch('/api/owner/finance/book/rent/history');
+          return FB_RHIST.h = {seq, rows: d.rows || []};
+        }catch(e){
+          if(i >= 2){
+            if(!have || !have.rows) FB_RHIST.h = {seq, rows: null};
+            return FB_RHIST.h;
+          }
+          await new Promise(r => setTimeout(r, 1600 * (i + 1)));
+        }
+      }
+    } finally { _fbRHistBusy = null; }
+  })();
+}
+function fbRentHistPage(){ return `<div id="fbRHist" aria-busy="${FB_RHIST.h ? 'false' : 'true'}">${fbRentHistBody(FB_RHIST.h)}</div>`; }
+// Пока лента едет — карточка с тремя строками серыми полосками (экран не схлопывается); не пришла —
+// «Не удалось загрузить» с повтором; оплат нет — «История пока пуста»
+function fbRentHistBody(h){
+  if(!h) return `<div class="sc" aria-hidden="true"><div class="sc-cap"><span class="sk sk-line" style="width:96px"></span></div>${
+    [58, 46, 52].map(w => `<div class="fb-e"><span class="fb-e-b"><b><span class="sk sk-line" style="width:${w}%"></span></b><i><span class="sk sk-line" style="width:${w - 16}%"></span></i></span><b class="fb-e-v"><span class="sk sk-sm"></span></b></div>`).join('')}</div>`;
+  const rows = h.rows;
+  if(!rows) return `<div data-existing-component="load-fail">${loadFail('fbRentHistRetry()')}</div>`;
+  if(!rows.length) return '<div class="sc"><div class="fb-none">История пока пуста</div></div>';
+  const by = [];
+  rows.forEach(r => {
+    const m = String(r.day || '').slice(0, 7);
+    if(!by.length || by[by.length - 1].m !== m) by.push({m, rows: []});
+    by[by.length - 1].rows.push(r);
+  });
+  return by.map(g => `<div class="sc">${fbCapT(g.m.length === 7 ? fbMonthT(g.m) : '')}${g.rows.map(fbRentHistRow).join('')}</div>`).join('');
+}
+// Оплата: здание (код района в золотой таблетке и имя, как на «Бюджете»), день и чем платили, сумма.
+// Сгорел депозит — «из депозита»; покрыл не всё — сколько из него, остальное — чем платили.
+function fbRentHistRow(r){
+  const dep = +r.dep_use || 0, all = dep > 0 && dep >= (+r.amount || 0) - 0.005;
+  const way = all ? 'из депозита' : (dep > 0 ? `из депозита ${fbFmt(dep)} · ` : '') + fbPayWayT(r);
+  return `<div class="fb-e"><span class="fb-e-b"><b>${fbBldName(r)}</b><i>${escS(fbDayT(r.day))} · ${way}</i></span>
+    <b class="fb-e-v">${fbFmt(r.amount)}<u>AED</u></b></div>`;
+}
+function fbRentHistPaint(){
+  const box = document.getElementById('fbRHist'); if(!box) return;
+  box.setAttribute('aria-busy', FB_RHIST.h ? 'false' : 'true');
+  box.innerHTML = fbRentHistBody(FB_RHIST.h);
+}
+// Открыли страницу — дочитать, если ленты ещё нет или книга с тех пор поменялась; ответ перерисует ленту,
+// если страница ещё открыта
+function fbRentHistGo(){
+  const h = FB_RHIST.h;
+  if(h && h.rows && h.seq === FB.applied) return;
+  fbRentHistLoad().then(() => { if(ACC_VIEW === 'finbud' && FB.page && FB.page.kind === 'renthist') fbRentHistPaint(); });
+}
+function fbRentHistRetry(){
+  FB_RHIST.h = null;
+  fbRentHistPaint();
+  fbRentHistGo();
 }
 // Аренда машин — как здания: у кого арендуем, каждая строка с периодом и
 // датой платежа, правится на месте; «Добавить рент» — новая строка.

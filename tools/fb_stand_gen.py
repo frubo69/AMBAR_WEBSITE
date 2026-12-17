@@ -113,7 +113,6 @@ function accDayGo(off){
   if(off === DAY_OFFSET) return;
   DAY_OFFSET = off;
   const on = document.getElementById('accOv').classList.contains('show');
-  if(on && document.getElementById('finDdcCard')){ fbDdcReload(); return; }
   if(on && document.getElementById('finDayCard')){ fbDayReload(); }
 }
 // ── сценарий по параметрам ──

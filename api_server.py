@@ -2988,7 +2988,7 @@ PUBLIC_ROOT_FILES = {
 PUBLIC_DIRS = ("owner/", "operator/", "driver/", "TEXTURES/", "fonts/", "LOGOS/",
                "uploads/", "products/", "vendor/", "sounds/", "zvon/")
 PUBLIC_EXTS = {
-    ".html", ".js", ".css", ".json", ".map",
+    ".html", ".js", ".mjs", ".css", ".json", ".map",
     ".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".ico",
     ".ttf", ".otf", ".woff", ".woff2", ".mp3", ".wav", ".ogg",
 }
@@ -3039,6 +3039,10 @@ async def handle_static(request: web.Request) -> web.Response:
     if not filepath.exists() or not filepath.is_file():
         return web.Response(status=404, text="Not found")
     mime, _ = mimetypes.guess_type(str(filepath))
+    # Модуль ES (.mjs — отчёт ДДС, 17 дек 2026): браузер исполняет модуль только с
+    # типом JavaScript, а mimetypes знает .mjs не везде — тип ставим сами.
+    if filepath.suffix == ".mjs":
+        mime = "text/javascript"
     # For HTML files use no-store to prevent Telegram WebView from caching stale versions
     is_html = str(filepath).endswith(".html")
     # Наш собственный скрипт меняется вместе с приложением, а вебвью телеграма
@@ -3047,7 +3051,8 @@ async def handle_static(request: web.Request) -> web.Response:
     # только с перепроверкой: ETag есть, ответ будет пустой 304.
     # Только наши файлы: чужие библиотеки (leaflet, telegram-web-app) не меняются
     # и пусть спокойно лежат в кэше сутки.
-    is_code = filepath.name.startswith("ambar-") and filepath.suffix in (".js", ".css")
+    # Модули .mjs — все наши (их импорт идёт без метки версии): тоже с перепроверкой.
+    is_code = (filepath.name.startswith("ambar-") and filepath.suffix in (".js", ".css")) or filepath.suffix == ".mjs"
     cache_header = ("no-store, no-cache, must-revalidate, max-age=0" if is_html
                     else "no-cache" if is_code
                     else "public, max-age=86400")

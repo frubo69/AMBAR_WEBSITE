@@ -774,7 +774,8 @@ def _подмена(mod, имя, a, b):
 ПОРЧИ = (
     ("крипта дня ждёт подтверждения дня (как до 12 дек)", fr, "build",
      "cr_in = calc._n(cr_days.get(d)) if cr_on else 0.0", 'cr_in = calc._n(cr_days.get(d)) if cr_on and m.get("ok") else 0.0'),
-    ("крипта до начала учёта числится за РП", cb, "state", "заказы = await orders_by_day(sd)", 'заказы = await orders_by_day("2026-12-01")'),
+    ("крипта до начала учёта числится за РП", cb, "state", "заказы = await orders_by_day(sd, оплаты)",
+     'заказы = await orders_by_day("2026-12-01", оплаты)'),
     ("расход криптой, записанный днём до начала учёта, уходит из кармана РП (так случай 9 декабря давал карман −6 451)", cb, "state",
      'entries = [e for e in entries_all if str(e.get("day") or "") >= sd] if late else entries_all', "entries = entries_all"),
     # с 16 дек 2026 (budget_norm) предложение считает _rp_offer, у дней к распределению — вторым проходом

@@ -93,6 +93,11 @@ def _day_start(day: str) -> datetime:
 
 
 def _utc_iso(dt: datetime) -> str:
+    # Из базы время приходит без пояса и уже в UTC (pymongo без tz_aware): без пояса —
+    # это UTC, а не пояс машины. На сервере (Etc/UTC) одно и то же; в другом поясе
+    # pay_at и ok_at уезжали от времени записей (str(at)) — и очередь дня в отчёте ДДС.
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "")
 
 
@@ -1621,8 +1626,10 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
     else:
         opening["opening"]["rp_cr_open"] = crypto_book.rp_before(cb["by_day"], days[0])
         opening["opening"]["np_cr_open"] = crypto_book.rp_before(cb["np_by_day"], days[0])
-    # Крипта по заказам, по дням.
+    # Крипта по заказам, по дням; и каждая оплата дня с моментом заказа — по ним
+    # отчёт ДДС ставит криптооплаты в очередь дня (17 дек 2026).
     cr_days = cb.get("orders_days") or {}
+    cr_at_days = cb.get("orders_at") or {}
     # Сверка смены (shift_recon, владелец, 9 окт 2026): разница по факту —
     # подтверждённая оператором у водителя или вписанная старшим в «Сборе
     # выручки» — встаёт в «Собрал по факту», пока число не вписано руками здесь.
@@ -1719,7 +1726,8 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
             expenses=en["rp"], payouts=en["np"], moves=en["mv"]))
         meta[d] = dict(aside_src=aside_src, collected_src=collected_src, ins=en["in"],
                        extra_manual=m.get("extra_rp"), ok_by=m.get("ok_by") or "",
-                       tips_cash=s["tips_cash"], base=base, past=past)
+                       tips_cash=s["tips_cash"], base=base, past=past,
+                       cr_at=sorted(cr_at_days.get(d) or [], key=lambda x: str(x[0])) if cr_on else [])
     book = calc.compute(rows, opening["opening"])
     if new:
         nb = await _norm_need(month, days, today, budget, book, left_days) if not light else None
@@ -1763,6 +1771,10 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
                  ok_by=meta[d]["ok_by"], tips_cash=meta[d]["tips_cash"],
                  pay_by=m.get("pay_by") or "",
                  pay_at=_utc_iso(m["pay_at"]) if isinstance(m.get("pay_at"), datetime) else str(m.get("pay_at") or ""),
+                 # отчёт ДДС: когда подтвердили распределение (выручка легла в стопки) и
+                 # каждая криптооплата дня с моментом заказа — по ним очередь дня
+                 ok_at=_utc_iso(m["ok_at"]) if isinstance(m.get("ok_at"), datetime) and r["ok"] else "",
+                 cr_at=meta[d]["cr_at"],
                  pending=bool(d <= today and r["base"] > 0 and not r["ok"] and not r.get("before")),
                  salary_sum=calc._i(sum(calc._n(e["amount"]) for e in r["expenses"]
                                         if e.get("kind") in ("salary", "advance", "loan"))))

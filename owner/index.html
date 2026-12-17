@@ -43,6 +43,7 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <script src="book.js?v=1" defer></script>
 <link rel="stylesheet" href="/vendor/leaflet.css">
+<link rel="stylesheet" href="ambar-dds.css">
 <script src="/vendor/leaflet.js"></script>
 <style>
 :root{
@@ -3181,21 +3182,6 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe .sf-quick-actions svg.lucide{width:14px!important;height:14px!important;color:#a995b5}
 #ambar-safe .sf-quick-actions button>svg:first-child{color:#c4aa79;width:16px!important;height:16px!important}
 #ambar-safe .sf-quick-actions button+button{border-top:1px solid #352b3e}
-/* Кнопка «Отчёт ДДС» — последняя на главной и дотягивается до низа ленты (владелец,
-   2 дек 2026: «отчет ддс дотяни чтоб дозаполнял пространство внизу экрана»): лента —
-   колонка, главная растёт до её высоты, кнопка — до низа главной (flex:1 0 auto ниже,
-   в правилах оболочки); заголовок остаётся вверху карточки, приход/расход уходят
-   вниз, шеврон — в правом нижнем углу, как и был. Меньше min-height не становится. */
-#ambar-safe .sf-dds-entry{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:16px;width:100%;min-height:166px;padding:20px 22px;border:1px solid #3c3243;border-radius:17px;background:#191520}
-#ambar-safe .sf-dds-entry-title{display:flex;align-items:flex-start;gap:12px}
-#ambar-safe .sf-dds-entry-title>svg.lucide{color:#b6a5c2;margin-top:1px}
-#ambar-safe .sf-dds-entry-title>strong{font-size:14px;line-height:20px;font-weight:600;color:var(--sf-text)}
-#ambar-safe .sf-dds-entry-body{display:flex;flex-wrap:wrap;gap:10px 28px;padding-left:30px;padding-right:18px;min-width:0}
-#ambar-safe .sf-dds-flow{display:flex;flex-direction:column;gap:2px;min-width:0}
-#ambar-safe .sf-dds-flow>span{font-size:11px;line-height:17px;color:var(--sf-muted)}
-#ambar-safe .sf-dds-flow>strong{font:500 20px/26px "Space Grotesk",sans-serif;letter-spacing:-.03em;white-space:nowrap;color:var(--sf-text)}
-#ambar-safe .sf-dds-flow small{font:400 11px/17px Manrope,sans-serif;letter-spacing:0;color:var(--sf-muted)}
-#ambar-safe .sf-dds-entry>.sf-dds-entry-arrow{position:absolute;right:20px;bottom:24px;color:#b4a6bf;width:16px!important;height:16px!important}
 #ambar-safe .sf-app[data-view="tools"] .sf-header{display:grid;grid-template-columns:42px minmax(0,1fr);column-gap:12px;row-gap:1px}
 #ambar-safe .sf-app[data-view="tools"] .sf-back{grid-row:1 / 3}
 #ambar-safe .sf-app[data-view="tools"] .sf-header h1{font-size:16px;line-height:22px;letter-spacing:-.02em;align-self:end}
@@ -3332,7 +3318,10 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 #ambar-safe .sf-app{width:100%;max-width:none;height:100%;min-height:0;border:0;border-radius:0}
 #ambar-safe .sf-scroll{min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column}
 #ambar-safe .sf-main{flex:1 0 auto}
-#ambar-safe #sfHome>.sf-dds-entry{flex:1 0 auto}
+/* Карточка «Отчёт ДДС» (модуль ambar-dds.mjs, 17 дек 2026) — последняя на главной и
+   дотягивается до таббара (владелец, 2 дек 2026: «отчет ддс дотяни чтоб дозаполнял
+   пространство внизу экрана»); пока модуль не встал — место за ней то же. */
+#ambar-safe #sfHome>#af-dds{flex:1 1 0;min-height:140px}
 #ambar-safe[data-shell="existing"] :is(.sf-header,.sf-bottom-nav){display:none}
 #ambar-safe[data-hide-header="true"] .sf-header{display:none}
 #ambar-safe[data-hide-nav="true"] .sf-bottom-nav{display:none}
@@ -3391,9 +3380,6 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sfb-accounts{gap:7px}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sfb-account{min-height:56px;padding-top:9px;padding-bottom:9px}
 #ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-quick-actions button{min-height:42px;padding-top:6px;padding-bottom:6px}
-#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-dds-entry{min-height:132px;padding-top:14px;padding-bottom:14px;gap:10px}
-#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-dds-entry-body{gap:7px 28px}
-#ambar-safe .sf-app:is([data-density="compact"],[data-density="tight"]) .sf-dds-entry>.sf-dds-entry-arrow{bottom:18px}
 #accOv.sfe #ambar-safe[data-shell="existing"] .sf-app:is([data-density="compact"],[data-density="tight"]) #sfHome{padding-bottom:calc(var(--tbh,80px) + 10px)}
 #ambar-safe .sf-app[data-density="tight"] .sf-month{margin-bottom:6px;padding-top:2px;padding-bottom:2px}
 #ambar-safe .sf-app[data-density="tight"] #sfHome{gap:10px}
@@ -3406,178 +3392,15 @@ html.kb #accOv.sfe .sf-scroll{padding-bottom:50vh}
 #ambar-safe .sf-app[data-density="tight"] .sfb-account{min-height:50px;padding-top:6px;padding-bottom:6px}
 #ambar-safe .sf-app[data-density="tight"] .sfb-value{font-size:20px;line-height:26px}
 #ambar-safe .sf-app[data-density="tight"] .sf-quick-actions button{min-height:40px;padding-top:5px;padding-bottom:5px}
-#ambar-safe .sf-app[data-density="tight"] .sf-dds-entry{min-height:120px;padding-top:12px;padding-bottom:12px;gap:8px}
-#ambar-safe .sf-app[data-density="tight"] .sf-dds-entry-body{gap:6px 28px}
-#ambar-safe .sf-app[data-density="tight"] .sf-dds-entry>.sf-dds-entry-arrow{bottom:16px}
 #accOv.sfe #ambar-safe[data-shell="existing"] .sf-app[data-density="tight"] #sfHome{padding-bottom:calc(var(--tbh,80px) + 8px)}
-/* ── Отчёт ДДС за день (визуал 2 ноя 2026, бриф AMBAR-CASHFLOW-DAY): cashflow-visual.css и cashflow-integration.css из пакета дословно, ниже — адаптация под оболочку ── */
-#ambar-cashflow-day{font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
-#ambar-cashflow-day .cf-stage{display:flex;justify-content:center;padding:12px 8px}
-#ambar-cashflow-day .cf-app{--cf-width:390px;--cf-height:900px;--cf-bg:#07070c;--cf-panel:#12111f;--cf-text:#ece9e3;--cf-muted:#aaa2b4;--cf-gold:#e2c386;--cf-line:#2d2839;position:relative;display:flex;flex-direction:column;width:var(--cf-width);max-width:100%;height:var(--cf-height);min-width:0;box-sizing:border-box;overflow:hidden;border:1px solid #292532;border-radius:24px;background:var(--cf-bg);color:var(--cf-text);font-family:Manrope,-apple-system,BlinkMacSystemFont,sans-serif;color-scheme:dark;container:cf-phone / inline-size}
-#ambar-cashflow-day .cf-app *{box-sizing:border-box}
-#ambar-cashflow-day :where(.cf-app button){appearance:none;padding:0;margin:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-align:left;-webkit-tap-highlight-color:transparent}
-#ambar-cashflow-day :where(.cf-app h1,.cf-app h2,.cf-app p,.cf-app dl,.cf-app dd){margin:0}
-#ambar-cashflow-day .cf-app [hidden]{display:none!important}
-#ambar-cashflow-day .cf-app svg.lucide{display:block;width:18px!important;height:18px!important;flex:none;stroke-width:1.7}
-#ambar-cashflow-day .cf-header{display:flex;align-items:center;gap:12px;flex:none;min-height:74px;padding:13px 12px;background:#0a090f;border-bottom:1px solid #24202e}
-#ambar-cashflow-day .cf-back{display:grid;place-items:center;width:42px;min-height:44px;flex:none;border:1px solid #312a3d;border-radius:12px;background:#15121f;color:#b5a9c3}
-#ambar-cashflow-day .cf-back>svg.lucide{width:22px!important;height:22px!important}
-#ambar-cashflow-day .cf-header>div{min-width:0}
-#ambar-cashflow-day .cf-header h1{font-size:22px;line-height:28px;font-weight:700;letter-spacing:-.035em}
-#ambar-cashflow-day .cf-header>div>span{display:block;margin-top:2px;color:var(--cf-muted);font-size:11px;line-height:17px}
-#ambar-cashflow-day .cf-datebar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px 44px;align-items:center;gap:2px;flex:none;min-height:66px;padding:8px 12px;background:#100d18;border-bottom:1px solid #2e2738}
-#ambar-cashflow-day .cf-date-arrow,#ambar-cashflow-day .cf-calendar{display:grid;place-items:center;min-height:44px;border-radius:10px;color:#bba881}
-#ambar-cashflow-day .cf-date-arrow:disabled{color:#61586c}
-#ambar-cashflow-day .cf-selected-date{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;text-align:center}
-#ambar-cashflow-day .cf-selected-date>strong{font-size:14px;line-height:20px;font-weight:600}
-#ambar-cashflow-day .cf-selected-date>time{font-size:11px;line-height:16px;color:var(--cf-muted)}
-#ambar-cashflow-day .cf-calendar{border:1px solid #3b3245;background:#1c1726;color:#c4b090}
-#ambar-cashflow-day .cf-calendar>svg.lucide{width:19px!important;height:19px!important}
-#ambar-cashflow-day .cf-scroll{flex:1;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#494052 transparent}
-#ambar-cashflow-day .cf-content{display:flex;flex-direction:column;gap:12px;padding:12px 12px 16px}
-#ambar-cashflow-day .cf-panel{min-width:0;border:1px solid #39323f;border-radius:18px;background:linear-gradient(135deg,#191622,var(--cf-panel) 72%)}
-#ambar-cashflow-day .cf-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;min-height:52px;padding:12px 14px;border-bottom:1px solid #493d49;border-radius:17px 17px 0 0;background:#221d29}
-#ambar-cashflow-day .cf-section-head h2{font-size:19px;line-height:26px;font-weight:700;letter-spacing:-.025em;color:#e7ca92}
-#ambar-cashflow-day .cf-unit{font-size:11px;line-height:16px;color:var(--cf-muted);flex:none}
-#ambar-cashflow-day .cf-balance-flow{display:grid;grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);align-items:center;gap:12px;padding:16px 14px 17px}
-#ambar-cashflow-day .cf-balance-flow>div{display:flex;flex-direction:column;gap:6px;min-width:0}
-#ambar-cashflow-day .cf-balance-flow>div>span{font-size:11px;line-height:17px;color:var(--cf-muted)}
-#ambar-cashflow-day .cf-balance-flow strong{max-width:100%;font-family:"Space Grotesk",sans-serif;font-size:clamp(22px,6.7cqw,28px);line-height:32px;font-weight:500;letter-spacing:-.045em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#ambar-cashflow-day .cf-opening strong{color:#d5cddc}
-#ambar-cashflow-day .cf-closing strong{color:var(--cf-gold)}
-#ambar-cashflow-day .cf-balance-flow>.cf-flow-arrow{color:#81748f;align-self:end;margin-bottom:7px}
-#ambar-cashflow-day .cf-day-change{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:11px 14px 12px;border-top:1px solid #352c3e;background:#1b1522;border-radius:0 0 17px 17px}
-#ambar-cashflow-day .cf-day-change>span{font-size:11px;line-height:17px;color:var(--cf-muted)}
-#ambar-cashflow-day .cf-day-change>strong{font-family:"Space Grotesk",sans-serif;font-size:17px;line-height:22px;font-weight:500;letter-spacing:-.025em;font-variant-numeric:tabular-nums;color:#c59a9f}
-#ambar-cashflow-day .cf-day-change small,#ambar-cashflow-day .cf-section-total small,#ambar-cashflow-day .cf-account-total small,#ambar-cashflow-day .cf-empty-account small{font-family:Manrope,sans-serif;font-size:11px;line-height:16px;font-weight:400;letter-spacing:0;color:var(--cf-muted)}
-#ambar-cashflow-day .cf-section-total{font-family:"Space Grotesk",sans-serif;font-size:22px;line-height:27px;font-weight:500;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
-#ambar-cashflow-day .cf-section-total.cf-outflow{color:#d0a0a3}
-#ambar-cashflow-day .cf-income-items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:12px 0 13px}
-#ambar-cashflow-day .cf-income-items>div{display:flex;flex-direction:column;gap:4px;align-items:center;min-width:0;padding:0 8px}
-#ambar-cashflow-day .cf-income-items>div+div{border-left:1px solid #322a3d}
-#ambar-cashflow-day .cf-income-items dt{font-size:11px;line-height:17px;color:var(--cf-muted);text-align:center}
-#ambar-cashflow-day .cf-income-items dd{font-family:"Space Grotesk",sans-serif;font-size:18px;line-height:23px;font-weight:500;color:#b2a7c0}
-#ambar-cashflow-day .cf-expense-group>summary{display:grid;grid-template-columns:minmax(0,1fr) auto 14px;align-items:center;gap:9px;min-height:54px;padding:12px 14px;list-style:none}
-#ambar-cashflow-day .cf-expense-group>summary::-webkit-details-marker{display:none}
-#ambar-cashflow-day .cf-expense-group>summary::marker{content:""}
-#ambar-cashflow-day .cf-account-name{font-size:14px;line-height:20px;font-weight:600}
-#ambar-cashflow-day .cf-account-total{font-family:"Space Grotesk",sans-serif;font-size:18px;line-height:24px;font-weight:500;letter-spacing:-.025em;font-variant-numeric:tabular-nums;white-space:nowrap}
-#ambar-cashflow-day .cf-expense-group svg.cf-chevron{width:14px!important;height:14px!important;color:#9d90ae;transition:transform .16s ease}
-#ambar-cashflow-day .cf-expense-group[open] svg.cf-chevron{transform:rotate(180deg)}
-#ambar-cashflow-day .cf-payroll{margin:0 13px 13px;padding:0 12px 4px;border:1px solid #3b3143;border-radius:12px;background:#1c1725}
-#ambar-cashflow-day .cf-payroll-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px 12px;min-height:35px;padding:8px 0;color:#bcae9a;font-size:11px;line-height:17px}
-#ambar-cashflow-day .cf-payroll-heading>span:last-child{color:#a49aaf}
-#ambar-cashflow-day .cf-payroll-list>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:12px;min-height:39px;padding:9px 0;border-top:1px solid #302837}
-#ambar-cashflow-day .cf-payroll-list dt{font-size:13px;line-height:20px;font-weight:500;overflow-wrap:anywhere}
-#ambar-cashflow-day .cf-payroll-list dd{font-family:"Space Grotesk",sans-serif;font-size:16px;line-height:20px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#d3cbdc;white-space:nowrap}
-#ambar-cashflow-day .cf-empty-account{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-height:48px;padding:12px 14px;border-top:1px solid #302939;color:var(--cf-muted)}
-#ambar-cashflow-day .cf-empty-account>span{font-size:13px;line-height:20px;font-weight:500}
-#ambar-cashflow-day .cf-empty-account>strong{font-family:"Space Grotesk",sans-serif;font-size:18px;line-height:24px;font-weight:500}
-#ambar-cashflow-day .cf-footer{flex:none;padding:12px 12px 16px;border-top:1px solid #302736;background:#0e0b13}
-#ambar-cashflow-day .cf-month-report{display:grid;grid-template-columns:19px minmax(0,1fr) 14px;align-items:center;gap:10px;width:100%;min-height:53px;padding:13px 15px;border:1px solid #6a573b;border-radius:13px;background:#29212d}
-#ambar-cashflow-day .cf-month-report>span{font-size:14px;line-height:22px;font-weight:600;text-align:center}
-#ambar-cashflow-day .cf-month-report>svg.lucide{color:var(--cf-gold)}
-#ambar-cashflow-day .cf-month-report>svg.lucide:last-child{width:14px!important;height:16px!important}
-#ambar-cashflow-day .cf-expense-group>summary:hover{background:#e2c38605}
-#ambar-cashflow-day .cf-month-report:hover{background:#332a37}
-#ambar-cashflow-day .cf-back:hover,#ambar-cashflow-day .cf-calendar:hover{background:#241d2c}
-@container cf-phone (max-width:350px){
-  #ambar-cashflow-day .cf-header{padding-inline:10px;gap:10px}
-  #ambar-cashflow-day .cf-header h1{font-size:21px}
-  #ambar-cashflow-day .cf-datebar{padding-inline:8px}
-  #ambar-cashflow-day .cf-content{padding-inline:10px;gap:10px}
-  #ambar-cashflow-day .cf-section-head{padding-inline:12px}
-  #ambar-cashflow-day .cf-section-head h2{font-size:18px}
-  #ambar-cashflow-day .cf-section-total{font-size:20px}
-  #ambar-cashflow-day .cf-balance-flow{padding-inline:12px;gap:8px;grid-template-columns:minmax(0,1fr) 14px minmax(0,1fr)}
-  #ambar-cashflow-day .cf-balance-flow strong{font-size:22px}
-  #ambar-cashflow-day .cf-payroll{margin-inline:11px;padding-inline:10px}
-  #ambar-cashflow-day .cf-month-report{padding-inline:12px}
-}
-@media(prefers-reduced-motion:reduce){#ambar-cashflow-day .cf-chevron{transition:none}}
-/* Load after cashflow-visual.css. The existing app shell owns viewport and safe area. */
-#ambar-cashflow-day {
-  width: 100%;
-  height: var(--cf-available-height, 100%);
-  min-height: 0;
-}
-#ambar-cashflow-day .cf-stage {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
-  height: 100%;
-  min-height: 0;
-  padding: 0;
-}
-#ambar-cashflow-day .cf-app {
-  width: 100%;
-  max-width: none;
-  height: 100%;
-  min-height: 0;
-  border: 0;
-  border-radius: 0;
-  container-type: inline-size;
-}
-#ambar-cashflow-day .cf-back {
-  width: 44px;
-}
-#ambar-cashflow-day .cf-footer {
-  padding-bottom: calc(16px + var(--cf-safe-bottom, 0px));
-}
-#ambar-cashflow-day :is(button, summary):focus-visible {
-  outline: 2px solid #e2c386;
-  outline-offset: -3px;
-}
-/* Оболочка раздела для отчёта ДДС (#accOv.cfd, как у сбора выручки): шапка,
-   рейка и подвал спрятаны — у страницы свои; середина без отступов и без своей
-   прокрутки — прокручивается .cf-scroll. Высота — от оболочки (flex), safe
-   area снизу — только у подвала страницы, родитель её не добавляет. */
-#accOv.cfd .stk-top,#accOv.cfd #accRail,#accOv.cfd .stk-foot{display:none}
-#accOv.cfd .stk-mid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
-#accOv.cfd #ambar-cashflow-day{--cf-safe-bottom:var(--safe-bottom);flex:1 1 auto;min-height:0}
-#accOv.cfd .cf-header{padding-top:calc(13px + var(--safe-top))}
-/* Полоса дня — та же, что пилюля дня в разделах: жест daySwipe и полёт
-   _heroFlip (классы day-*), окошко с датой — кнопка «к сегодня». */
-#ambar-cashflow-day .cf-datebar{touch-action:pan-y}
-#ambar-cashflow-day .cf-datebar.day-drag{transition:none}
-#ambar-cashflow-day .cf-datebar.day-move{transition:transform .15s cubic-bezier(.3,0,.2,1)}
-#ambar-cashflow-day .cf-datebar.day-back{transition:transform .2s cubic-bezier(.2,.8,.3,1)}
-@media (prefers-reduced-motion:reduce){#ambar-cashflow-day .cf-datebar.day-move,#ambar-cashflow-day .cf-datebar.day-back{transition-duration:.01s}}
-#ambar-cashflow-day .cf-selected-date{justify-content:center;width:100%;min-height:44px;border-radius:10px}
-/* Состояния, которых в макете нет, — теми же красками макета: минус в сейфе,
-   плюс и ноль в изменении за день, расхождение с сейфом, четвёртая стопка
-   (Барракуда+), записи прихода под сеткой, неподтверждённая выручка, выплаты
-   одной рамкой и одной строкой, пустой день, загрузка. */
-#ambar-cashflow-day .cf-balance-flow strong.cf-neg,#ambar-cashflow-day .cf-day-change.cf-mismatch>span{color:#c59a9f}
-#ambar-cashflow-day .cf-day-change.cf-up>strong{color:#d5cddc}
-#ambar-cashflow-day .cf-day-change.cf-zero>strong{color:var(--cf-muted)}
-#ambar-cashflow-day .cf-day-change:not(:last-child){border-radius:0}
-#ambar-cashflow-day .cf-income-items.cf-four{grid-template-columns:repeat(4,minmax(0,1fr))}
-#ambar-cashflow-day .cf-income-items dd{text-align:center;overflow-wrap:anywhere}
-#ambar-cashflow-day .cf-income-lines{padding:0 14px 4px;border-top:1px solid #322a3d}
-#ambar-cashflow-day .cf-income-lines>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:12px;min-height:39px;padding:9px 0}
-#ambar-cashflow-day .cf-income-lines>div+div{border-top:1px solid #302837}
-#ambar-cashflow-day .cf-income-lines dt{font-size:13px;line-height:20px;font-weight:500;overflow-wrap:anywhere}
-#ambar-cashflow-day .cf-income-lines dt>span{color:var(--cf-muted)}
-#ambar-cashflow-day .cf-income-lines dd,#ambar-cashflow-day .cf-expense-row>strong{font-family:"Space Grotesk",sans-serif;font-size:16px;line-height:20px;font-weight:500;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:#d3cbdc;white-space:nowrap}
-#ambar-cashflow-day .cf-wait{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-height:48px;padding:12px 14px;border-top:1px solid #302939;color:var(--cf-muted)}
-#ambar-cashflow-day .cf-wait>span{min-width:0;font-size:13px;line-height:20px;font-weight:500}
-#ambar-cashflow-day .cf-wait>span>small{display:block;font-size:11px;line-height:16px;font-weight:400}
-#ambar-cashflow-day .cf-wait>strong{font-family:"Space Grotesk",sans-serif;font-size:18px;line-height:24px;font-weight:500;white-space:nowrap}
-#ambar-cashflow-day .cf-wait>strong>small{font-family:Manrope,sans-serif;font-size:11px;line-height:16px;font-weight:400;letter-spacing:0;color:var(--cf-muted)}
-#ambar-cashflow-day .cf-expense-body{display:flex;flex-direction:column;gap:8px;padding:0 13px 13px}
-#ambar-cashflow-day .cf-expense-body .cf-payroll{margin:0}
-#ambar-cashflow-day .cf-expense-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:12px;min-height:39px;padding:9px 12px;border:1px solid #3b3143;border-radius:12px;background:#1c1725}
-#ambar-cashflow-day .cf-expense-row>span{font-size:13px;line-height:20px;font-weight:500;overflow-wrap:anywhere}
-#ambar-cashflow-day .cf-expense-group+.cf-expense-group>summary,#ambar-cashflow-day .cf-empty-account+.cf-expense-group>summary{border-top:1px solid #302939}
-#ambar-cashflow-day .cf-state{padding:28px 14px;text-align:center;font-size:13px;line-height:20px;color:var(--cf-muted)}
-#ambar-cashflow-day .is-skel{min-width:0;border-radius:5px}
-@container cf-phone (max-width:350px){
-  #ambar-cashflow-day .cf-income-items.cf-four dt{font-size:10.5px}
-  #ambar-cashflow-day .cf-income-items.cf-four dd{font-size:15px}
-  #ambar-cashflow-day .cf-expense-body{padding-inline:11px}
-}
+/* Отчёт ДДС (модуль ambar-dds.mjs, пакет AMBAR-ДДС-День-Месяц-Таблицы, 17 дек 2026):
+   #accOv.dds — шапка, рейка и подвал оболочки спрятаны (заголовок со стрелкой у модуля),
+   середина без отступов и своей прокрутки — #af-dds занимает её целиком: сверху безопасное
+   поле, снизу — высота таббара (он остаётся виден), прокручивается сам отчёт. */
+#accOv.dds .stk-top,#accOv.dds #accRail,#accOv.dds .stk-foot{display:none}
+#accOv.dds .stk-mid{display:flex;flex-direction:column;min-height:0;padding:var(--safe-top,0px) 0 var(--safe-bottom,0px);overflow:hidden;background:#0b0910}
+#accOv.dds.bar-on #accMid{padding-bottom:var(--tbh,80px)}
+#accOv.dds #af-dds{flex:1 1 auto;height:auto;min-height:0}
 /* Состояния, которых в макете нет, — теми же красками макета: район получен
    (снять отметку), «соберу завтра» нажата, день забран (вернуть), кнопка
    распределения открыта, одна кнопка в нижней зоне, отклонённый расход. */
@@ -7269,7 +7092,6 @@ button.path:active{transform:scale(.995)}
   font-family:'Space Grotesk',sans-serif;text-transform:uppercase;letter-spacing:1.1px;
   font-size:15px;font-weight:700;color:var(--gold);
   background:linear-gradient(180deg,rgba(201,169,110,.2),rgba(201,169,110,.08))}
-#finDdcCard .exp-day.dds-head,#finDdcMCard .exp-day.dds-head{border-bottom:0;padding-bottom:8px;margin-bottom:0}
 .dds-tot span{flex:1;min-width:0}
 .dds-tot b{flex:0 0 auto;font-size:22px;font-weight:700;letter-spacing:0;color:var(--text);
   font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -16769,7 +16591,7 @@ function dpApply(){
   // и встаём на этот день: календарь тут способ уйти дальше,
   // чем удобно листать пальцем, а не выбрать отрезок.
   if(dpTarget === 'expDay' || dpTarget === 'stkDay' || dpTarget === 'stkByDay' || dpTarget === 'shDay'
-     || dpTarget === 'finDay' || dpTarget === 'ddcDay'){
+     || dpTarget === 'finDay'){
     const т = _bizToday(), в = new Date(dpFrom.getFullYear(), dpFrom.getMonth(), dpFrom.getDate());
     const cal = document.querySelector(`.cal-btn[onclick*="'${dpTarget}'"]`);
     if(cal) cal.classList.remove('on');
@@ -23556,7 +23378,6 @@ function accDayGo(off){
   // списания и расходы стояли на месте. «Учёт» лежит поверх склада, поэтому
   // при обоих открытых он первый.
   const on = id => document.getElementById(id).classList.contains('show');
-  if(on('accOv') && document.getElementById('finDdcCard')){ fbDdcReload(); return; }
   if(on('accOv') && document.getElementById('finDayCard')){ fbDayReload(); return; }
   if(on('accOv') && document.getElementById('shDay')){
     daySkel('accMid'); accShifts(true); return;
@@ -23799,7 +23620,6 @@ function barSync(){
   if(!acc || !stk) return;
   acc.classList.toggle('bar-on', acc.classList.contains('show') && !!ACC_VIEW
     && ACC_VIEW !== 'order' && ACC_VIEW !== 'checklist'
-    && !acc.classList.contains('cfd')
     && _footEmpty('accFoot') && !_camIn(acc));
   stk.classList.toggle('bar-on', stk.classList.contains('show')
     && !BAR_SKIP_STK.has(STK.view || '') && _footEmpty('stkFoot') && !_camIn(stk));
@@ -27135,7 +26955,7 @@ function fhSafeTile(b){
   const wal = fbWal(b), skel = !b, all = b ? fbSafeAll(b) : null;
   const pend = b ? (b.days || []).filter(d => !d.future && !d.before && d.base > 0 && !d.ok).length : 0;
   const lbl = `Сейф и кошелёк${b ? `. Всего наличными ${fbFmt(all)} AED` : ''}${pend ? `. Ждут подтверждения: ${pend} ${pluralize(pend, 'день', 'дня', 'дней')}` : ''}${wal ? `. Кошелёк ${walAed(wal.aed)} AED, ${fmtUsdt(wal.usdt)} USDT` : ''}`;
-  return `<button type="button" class="fh-tile fh-tile-wide" data-tile="safe" onclick="accOpen('finsafe')" aria-label="${escS(lbl)}">
+  return `<button type="button" class="fh-tile fh-tile-wide" data-tile="safe" onclick="ddsSafeEnter()" aria-label="${escS(lbl)}">
     <span class="fh-tile-head"><span class="fh-icon">${luc('vault')}</span><span class="fh-tile-title">Сейф и кошелёк</span><span class="fh-dot" aria-hidden="true"${pend ? '' : ' hidden'}></span></span>
     <span class="fh-tile-metric"><span class="fh-context">Всего в сейфе</span><span class="fh-number">${fhNum(all, {skel, neg: true, w: 110})}<small>AED</small></span></span>
     <span class="fh-safe-wallet"><span class="fh-context">Кошелёк</span><span class="fh-wallet-value">${wal ? `<strong>${walAed(wal.aed)}</strong><small>AED</small>` : '<strong class="fh-none">—</strong>'}</span><span class="fh-wallet-equivalent">${wal ? `${fmtUsdt(wal.usdt)} USDT` : '—'}</span></span>
@@ -27401,13 +27221,13 @@ function fbOpenToday(){
   accOpen('finday');
 }
 // Со страницы «Сейф» — на страницы стопок и в отчёт ДДС (пакет AMBAR-FINANCE-HUB,
-// 25 ноя 2026: прежние входы с вкладки «Финансы» переехали сюда). Барракуда и
-// ДДС — экраны дня: открываем сегодняшним, как с карточки. Назад — в «Сейф»:
+// 25 ноя 2026: прежние входы с вкладки «Финансы» переехали сюда). Барракуда —
+// экран дня: открываем сегодняшним, как с карточки (отчёт ДДС — ddsOpenDay). Назад — в «Сейф»:
 // FB.stackFrom говорит экранам стопок ставить стрелку сюда, и после своих
 // подэкранов тоже; снимается, когда раздел закрыт.
 function sfyGo(id){
   FB.stackFrom = 'finsafe';
-  if((id === 'finb' || id === 'finddc') && DAY_OFFSET) accDayGo(0);
+  if(id === 'finb' && DAY_OFFSET) accDayGo(0);
   accOpen(id);
   ACC_BACK = () => accOpen('finsafe');
 }
@@ -27596,7 +27416,7 @@ async function fbMonthStep(d, quiet){
 // месячный экран. Экран дня месяц не листает — у него свой день.
 const FB_VIEWS = {finb: () => accFinB(), finrp: () => accFinRP(), finnp: () => accFinNP(), finsafe: () => accFinSafe('finsafe'), finsafedays: () => accFinSafe('finsafe'), finsafetools: () => accFinSafe('finsafetools'),
                   finbud: () => accFinBud(true), finpay: () => accFinPay(), finperson: () => accFinPerson(), finitems: () => accFinItems(), finpend: () => accFinPend(), finhist: () => accFinHist(), finbonus: () => accFinBonus(), finarchive: () => accFinArchive(), fintrainee: () => { if(!PYT.sub && !PYT.busy) accFinTrainee(); },
-                  finddcm: () => accFinDdcM(), finexp: () => accFinExp(true), finpayroll: () => accFinPayroll()};
+                  finddc: () => ddsRepaint(), finexp: () => accFinExp(true), finpayroll: () => accFinPayroll()};
 function fbRepaint(){
   const box = document.getElementById('finBook');
   // Лист премий считается отдельной ручкой — дотягиваем его один раз, чтобы
@@ -29077,6 +28897,7 @@ async function accFinSafe(id){
     catch(e){
       if(gone()) return;
       ov.classList.remove('sfe');                 // картинка «Не удалось загрузить» — в обычной середине; повтор — на ту же страницу
+      ddsEntryDrop();                             // карточка «Отчёт ДДС» уходит вместе с каркасом
       mid.innerHTML = loadFail(`accFinSafe('${ACC_VIEW}')`);
       return;
     }
@@ -29211,14 +29032,7 @@ function sfyShell(){
             <button type="button" id="sfToolsButton" data-action="tools" onclick="sfyView('tools')">${luc('wrench')}<span>Временные тех инструменты</span>${luc('chevron-right')}</button>
           </div>
         </section>
-        <button type="button" class="sf-dds-entry" id="sfDdsButton" data-action="dds" onclick="sfyGo('finddc')">
-          <span class="sf-dds-entry-title">${luc('file-text')}<strong>Отчёт ДДС</strong></span>
-          <span class="sf-dds-entry-body">
-            <span class="sf-dds-flow"><span>Приход</span><strong><span id="sfDdsIn">—</span> <small>AED</small></strong></span>
-            <span class="sf-dds-flow"><span>Расход</span><strong><span id="sfDdsOut">—</span> <small>AED</small></strong></span>
-          </span>
-          ${luc('chevron-right', 'sf-dds-entry-arrow')}
-        </button>
+        <div id="af-dds"></div>
       </main>
       <section class="sf-main" id="sfToolsPage" aria-label="Временные тех инструменты" hidden>
         <div id="sfToolsStatus" class="sf-book-status" role="status" aria-live="polite" hidden></div>
@@ -29277,32 +29091,24 @@ async function sfyMonth(d){
 function sfyTransfer(){
   if(!fbBook(FB.month)) return;
   document.getElementById('accOv').classList.remove('sfe');   // страница перевода — в обычной середине раздела
+  ddsEntryDrop();                                             // карточка «Отчёт ДДС» уходит вместе с каркасом «Сейфа»
   fbMovePage(accFinSafe);
 }
-// Месяц грузится: суммы «—» (и приход/расход на большой кнопке «Отчёт ДДС»),
-// поля заперты; «Загрузка месяца…» — у каждой страницы своя строка (видна та,
+// Месяц грузится: суммы «—» (карточка «Отчёт ДДС» — прочерки нового месяца: модуль
+// читает ту же книгу, что едет), поля заперты; «Загрузка месяца…» — у каждой страницы своя строка (видна та,
 // что открыта). Пустого месяца из неизвестной книги не выдумываем.
 function sfyLoading(){
   const el = id => document.getElementById(id);
   for(const id of ['sfBookStatus', 'sfToolsStatus']){ const x = el(id); if(x){ x.innerHTML = `${luc('loader-circle')}<span>Загрузка месяца…</span>`; x.hidden = false; } }
   for(const id of ['sfTotal', 'sfBarra', 'sfRp', 'sfProfit']){ const x = el(id); if(x){ x.textContent = '—'; x.classList.remove('sf-negative'); x.dataset.valueState = 'unknown'; } }
-  for(const id of ['sfDdsIn', 'sfDdsOut']){ const x = el(id); if(x){ x.textContent = '—'; x.classList.remove('sf-negative'); } }
   for(const id of ['sfCash', 'sfAccounts']){ const x = el(id); if(x) x.setAttribute('aria-busy', 'true'); }
+  ddsEntrySync();   // карточка «Отчёт ДДС» — прочерки месяца, пока его книга едет
   sfyWallet();   // крипта — из кошелька, не из книги: пока книга грузится, она на месте
   { const x = el('sfRecountSummary'); if(x) x.hidden = true; }
   const root = el('ambar-safe'); if(!root) return;
   for(const inp of root.querySelectorAll('.sf-input-unit input, .sf-cutoff-input')){ inp.disabled = true; inp.value = ''; inp.dataset.was = ''; }
   for(const fb of root.querySelectorAll('.sf-field-feedback')){ fb.hidden = true; fb.innerHTML = ''; }
   const t = el('sfCutoffReadout'); if(t) t.textContent = '—';
-}
-// Большая кнопка «Отчёт ДДС» на главной: приход и расход сейфа за месяц — те же
-// числа и знаки, что строки «Приход» и «Расход» отчёта ДДС за месяц
-// (fbDdcMonthParts: движения стопок по дням месяца, не будущим). Нажатие
-// открывает отчёт ДДС, как прежняя строка списка.
-function sfyDds(b){
-  const m = fbDdcMonthParts(b).p, txt = (id, t) => { const x = document.getElementById(id); if(x) x.textContent = t; };
-  txt('sfDdsIn', (m.inSum > 0 ? '+' : m.inSum < 0 ? '−' : '') + fbFmt(Math.abs(m.inSum)));
-  txt('sfDdsOut', (m.outSum ? '−' : '') + fbFmt(Math.abs(m.outSum)));
 }
 function sfyDayLabel(day){
   const wd = ACC_WDF[new Date(day + 'T12:00:00Z').getUTCDay()] || '';
@@ -29399,7 +29205,7 @@ function sfySync(b){
   sfyNum('sfTotal', fbSafeAll(b), true); sfyNum('sfBarra', s.b, false); sfyNum('sfRp', s.rp, true); sfyNum('sfProfit', s.np, true);
   for(const id of ['sfCash', 'sfAccounts']){ const x = el(id); if(x) x.setAttribute('aria-busy', 'false'); }   // книга пришла
   sfyWallet();   // «Крипта» — по кошельку, независимо от книги
-  sfyDds(b);   // большая кнопка «Отчёт ДДС» — приход и расход месяца
+  ddsEntrySync();   // карточка «Отчёт ДДС» — месяц «Сейфа» (модуль ambar-dds.mjs)
   sfyDensitySoon();   // главная перерисована — не выросла ли лента за таббар
   // пересчёт: факт против книги на день пересчёта; пустое поле — стопку не считали
   const rs = el('sfRecountSummary'); if(rs){ rs.textContent = f.day ? `${fbDayT(f.day)} · пересчитано` : ''; rs.hidden = !f.day; }
@@ -29472,303 +29278,300 @@ async function fbDayOk(day, quiet){
   }
 }
 // ── Отчёт ДДС ─────────────────────────────────────────────────────────────
-// Весь день сейфа (владелец, 20 сен 2026: «отчёт за день, там должны быть видны
-// абсолютно все движения денег за день; сверху цифра изначальная общая, а
-// потом все минусы, плюс РП−, РП+, закупка на барракуда — в общей сложности
-// полная история и хронология движения средств»; 30 сен 2026: «ногу сломишь…
-// нужно что-то максимально простое, минималистичное и с очевидной логикой» —
-// начало, поступления, выплаты, сальдо, конец). Своей арифметики здесь нет:
-// всё из той же книги, что и «Касса дня», и сходится по построению — было +
-// приход − расход = стало (finance_calc.compute). Крипта лежит на кошельке, а
-// не в сейфе, поэтому оплаченное ею в отчёт не входит.
-//
-// Вид 2 ноя 2026 (владелец, бриф AMBAR-CASHFLOW-DAY): страница
-// #ambar-cashflow-day целиком в середине раздела, шапка, рейка и подвал
-// оболочки на это время спрятаны (#accOv.cfd, как у сбора выручки),
-// единственная прокрутка — .cf-scroll. Своя шапка со стрелкой назад
-// (accBack), полоса дня с теми же стрелками, календарём (openDate('ddcDay')),
-// жестом (bindDayBars → daySwipe) и тапом по окошку «к сегодня» (dayBarHome),
-// внизу кнопка месячного отчёта. Смена дня — через accDayGo → fbDdcReload.
-async function accFinDdc(){
-  if(FB.stackFrom === 'finsafe') ACC_BACK = () => accOpen('finsafe');
-  _setText('accTitle', 'Отчёт ДДС');
-  _setText('accSub', 'Движение денежных средств');
-  document.getElementById('accMid').innerHTML = cfdShell();
-  document.getElementById('accOv').classList.add('cfd');
-  requestAnimationFrame(bindDayBars);        // жест по полосе дня — тот же daySwipe
-  await fbDdcReload();
+// Пакет AMBAR-ДДС-День-Месяц-Таблицы (17 дек 2026): модуль owner/ambar-dds.mjs (с ним
+// ledger.mjs и ambar-dds.css) — карточка «Отчёт ДДС» на главной «Сейфа» (mountDdsEntry) и
+// сам отчёт за день, период и месяц с таблицами (mountDds). Своих чисел у модуля нет:
+// load() читает те же книги месяцев, что «Сейф» (fbLoad), и раскладывает каждый день книги
+// на проводки (ddsDay) — каждое движение трёх наличных стопок сейфа и двух криптокарманов
+// (РП и ЧП на кошельке) ровно так, как их двигает finance_calc.compute, в очереди записи.
+// Остатки на границах — независимая сверка: стопки книги на день до начала и на последний
+// день (у первого дня месяца — открытие месяца). Неподтверждённая выручка в стопки не
+// легла — её в отчёте нет (владелец, последняя правка пакета). Суммы — в филсах (целые
+// сотые AED): ничего не округляется по пути, модуль выводит дирхамы.
+const DDS = {mod: null, tries: 0, entry: null, entryRoot: null, entryWait: false, entryKey: null, api: null, used: null,
+             scope: 1, initial: null, seq: 0, today: ''};
+// Модуль грузится один раз; не загрузился — следующий заход берёт его заново (с меткой:
+// неудачный адрес модуля браузер помнит до перезагрузки страницы).
+function ddsMod(){
+  if(!DDS.mod) DDS.mod = import('./ambar-dds.mjs' + (DDS.tries ? '?r=' + DDS.tries : '')).catch(e => { DDS.mod = null; DDS.tries++; throw e; });
+  return DDS.mod;
 }
-function cfdShell(){
-  return `<div id="ambar-cashflow-day" lang="ru"><div class="cf-stage"><div class="cf-app" aria-label="Отчёт ДДС">
-    <header class="cf-header">
-      <button type="button" class="cf-back" aria-label="Назад" onclick="accBack()">${luc('chevron-left')}</button>
-      <div><h1>Отчёт ДДС</h1><span>Движение денежных средств</span></div>
-    </header>
-    <div class="cf-datebar" id="finDdcCard" data-day="общий" aria-label="Дата отчёта">
-      <button type="button" class="cf-date-arrow" onclick="dayBarArrow(this,1)" aria-label="Предыдущий день">${luc('chevron-left')}</button>
-      <button type="button" class="cf-selected-date" onclick="dayBarHome(this)"><strong></strong><time></time></button>
-      <button type="button" class="cf-date-arrow" onclick="dayBarArrow(this,-1)" aria-label="Следующий день">${luc('chevron-right')}</button>
-      <button type="button" class="cf-calendar" onclick="openDate('ddcDay')" aria-label="Выбрать дату отчёта">${luc('calendar-days')}</button>
-    </div>
-    <main class="cf-scroll" aria-label="Движение денег за день"><div class="cf-content" id="finDdcBody">${cfdBodyHtml(null, null, 'loading')}</div></main>
-    <footer class="cf-footer"><button type="button" class="cf-month-report" onclick="FB.month=accDay().slice(0,7);accOpen('finddcm')">${luc('calendar-range')}<span>Отчёт ДДС за месяц</span>${luc('chevron-right')}</button></footer>
-  </div></div></div>`;
+// Первый день учёта (fin_start) — из любой загруженной книги; книги ещё нет — первый день
+// месяца (до прихода книги «Сейф» всё равно перечитает карточку). Не позже сегодняшнего.
+function ddsFirst(){
+  const t = _dayIsoFor(0);
+  let f = '';
+  for(const b of Object.values(FB.months || {})) if(b && b.start_day){ f = b.start_day; break; }
+  if(!f){ const b = fbBook(FB.month || fbMonthNow()); f = (b && b.first) || (FB.month || fbMonthNow()) + '-01'; }
+  return f > t ? t : f;
 }
-// Подпись дня в полосе — те же слова, что у пилюли дня в разделах
-// (dayBarLabels): «Сегодня / Вчера / Позавчера / 29 октября», ниже число с
-// днём недели (у далёких дней — день недели и год). Стрелка вперёд заперта на
-// сегодня, как везде.
-function cfdDatePaint(){
-  const bar = document.getElementById('finDdcCard'); if(!bar) return;
-  const off = DAY_OFFSET, {имя, дата} = dayBarLabels(off), day = accDay();
-  const s = bar.querySelector('.cf-selected-date > strong'), t = bar.querySelector('.cf-selected-date > time');
-  if(s) s.textContent = имя;
-  if(t){ t.textContent = дата.replace(', ', ' · '); t.setAttribute('datetime', day); }
-  const next = bar.querySelectorAll('.cf-date-arrow')[1];
-  if(next){ next.disabled = off <= 0; next.setAttribute('aria-label', off <= 0 ? 'Следующий день недоступен' : 'Следующий день'); }
-  const app = bar.closest('.cf-app');
-  if(app) app.setAttribute('aria-label', `Отчёт ДДС за ${fbDayT(day)} ${day.slice(0, 4)}`);
-}
-async function fbDdcReload(){
-  const day = accDay(), month = day.slice(0, 7);
-  cfdDatePaint();
-  const body = () => document.getElementById('finDdcBody');
-  if(!fbBook(month)){
-    if(body()) body().innerHTML = cfdBodyHtml(null, null, 'loading');
-    try{ await fbLoad(month); }
-    catch(e){
-      if(accDay() === day && body()) body().innerHTML = loadFail();
-      return;
-    }
-  }
-  else if(fbStale(month)) fbLoad(month).then(() => {
-    if(accDay() === day && ACC_VIEW === 'finddc') fbDdcPaint(); }).catch(() => {});
-  if(accDay() !== day) return;                  // листнули дальше, пока грузилось
-  fbDdcPaint();
-}
-function fbDdcPaint(){
-  const body = document.getElementById('finDdcBody');
-  if(!body || !document.getElementById('finDdcCard')) return;
-  const day = accDay(), b = fbBook(day.slice(0, 7));
-  if(!b) return;
-  cfdDatePaint();
-  body.innerHTML = cfdBodyHtml(fbDayOf(b, day), fbDdcStart(b, day));
-}
-// Разметка дня по макету: «Сейф» — начало → конец и изменение за день (бывший
-// «Баланс»), разошлось с сейфом — строкой ниже, молчать нельзя; «Приход» —
-// итог и стопки сеткой, под ней записи, когда в стопку входила не только
-// выручка дня, неподтверждённая выручка — строкой; «Расход» — итог, стопка с
-// движениями раскрытой группой (выплаты одной статьи или вида — рамкой со
-// счётчиком, остальное — строкой), пустая стопка — строкой. Арифметика —
-// fbDdcParts и fbDdcStart, те же, что у таблицы месяца.
-function cfdBodyHtml(d, start, state){
-  const AED = ' <small>AED</small>';
-  if(state === 'loading'){
-    const sk = w => `<span class="is-skel">${'0'.repeat(w)}</span>`;
-    return `<section class="cf-panel cf-balance" aria-labelledby="cf-balance-title" aria-busy="true">
-      <div class="cf-section-head"><h2 id="cf-balance-title">Сейф</h2><span class="cf-unit">AED</span></div>
-      <div class="cf-balance-flow"><div class="cf-opening"><span>На начало дня</span><strong>${sk(7)}</strong></div>${luc('arrow-right', 'cf-flow-arrow')}<div class="cf-closing"><span>На конец дня</span><strong>${sk(7)}</strong></div></div>
-      <div class="cf-day-change"><span>Изменение за день</span><strong>${sk(6)}</strong></div></section>
-    <section class="cf-panel cf-income" aria-labelledby="cf-income-title" aria-busy="true">
-      <div class="cf-section-head"><h2 id="cf-income-title">Приход</h2><span class="cf-section-total">${sk(5)}</span></div>
-      <dl class="cf-income-items"><div><dt>РП+</dt><dd>${sk(4)}</dd></div><div><dt>Доп РП+</dt><dd>${sk(4)}</dd></div><div><dt>ЧП+</dt><dd>${sk(4)}</dd></div></dl></section>
-    <section class="cf-panel cf-expenses" aria-labelledby="cf-expenses-title" aria-busy="true">
-      <div class="cf-section-head"><h2 id="cf-expenses-title">Расход</h2><span class="cf-section-total">${sk(5)}</span></div>
-      <div class="cf-empty-account"><span>РП−</span><strong>${sk(4)}</strong></div><div class="cf-empty-account"><span>ЧП−</span><strong>${sk(4)}</strong></div></section>`;
-  }
-  const msg = !d ? 'За этот день ничего нет' : d.future ? 'Этот день ещё не наступил' : d.before ? 'До учёта' : '';
-  if(msg) return `<section class="cf-panel cf-state" role="status">${msg}</section>`;
-  const p = fbDdcParts(d), from = start.all, saldo = p.inSum - p.outSum, end = from + saldo;
-  const diff = Math.round(end - (+d.stack_total || 0));   // считаем сами и сверяем с сейфом
-  const wait = d.pending && +d.base ? +d.base : 0;
-  const plus = x => (x > 0 ? '+' : '') + fbFmt(x);
-  const grid = p.ins.map(r => `<div><dt>${escS(r.name)}</dt><dd>${fbFmt(r.v)}</dd></div>`).join('');
-  const lines = p.ins.map(r => r.items.length === 1 && r.items[0].src ? '' :
-    r.items.map(x => `<div><dt><span>${escS(r.name)} · </span>${escS(x.name)}</dt><dd>${fbFmt(x.v)}</dd></div>`).join('')).join('');
-  const acc = r => {
-    if(!r.items.length) return `<div class="cf-empty-account"><span>${escS(r.name)}</span><strong>${fbFmt(-r.v)}${AED}</strong></div>`;
-    const groups = [];
-    r.items.forEach(x => { const g = x.lbl ? groups.find(y => y.grp === x.grp) : null;
-      if(g) g.rows.push(x); else groups.push({grp: x.grp, rows: [x]}); });
-    const body = groups.map(g => g.rows.length > 1
-      ? `<div class="cf-payroll"><div class="cf-payroll-heading"><span>${escS(g.grp === 'Выплата' ? 'Выплаты' : g.grp)}</span><span>${g.rows.length} ${pluralize(g.rows.length, 'выплата', 'выплаты', 'выплат')}</span></div>
-          <dl class="cf-payroll-list" aria-label="${escS(g.grp)} из ${escS(r.name.slice(0, -1))}, AED">${g.rows.map(x => `<div><dt>${escS(x.lbl)}</dt><dd>${fbFmt(-x.v)}</dd></div>`).join('')}</dl></div>`
-      : `<div class="cf-expense-row"><span>${escS(g.rows[0].name)}</span><strong>${fbFmt(-g.rows[0].v)}</strong></div>`).join('');
-    const id = 'cf-acc-' + ({'РП−': 'rp', 'ЧП−': 'np'}[r.name] || 'b');
-    return `<details class="cf-expense-group" id="${id}" open><summary><span class="cf-account-name">${escS(r.name)}</span><span class="cf-account-total">${fbFmt(-r.v)}${AED}</span>${luc('chevron-down', 'cf-chevron')}</summary><div class="cf-expense-body">${body}</div></details>`;
+function ddsHost(o){
+  const h = {
+    get first(){ return ddsFirst(); },
+    get today(){ return _dayIsoFor(0); },        // рабочие сутки приложения (граница смены — _bizToday)
+    get month(){ return FB.month || fbMonthNow(); },
+    load: q => ddsLoad(q),
+    onError(e){ try{ console.warn('[ДДС]', e && e.message ? e.message : 'ошибка загрузки'); }catch(x){} }
   };
-  return `<section class="cf-panel cf-balance" aria-labelledby="cf-balance-title">
-    <div class="cf-section-head"><h2 id="cf-balance-title">Сейф</h2><span class="cf-unit">AED</span></div>
-    <div class="cf-balance-flow" role="group" aria-label="В начале дня ${fbFmt(from)} AED, на конец дня ${fbFmt(end)} AED">
-      <div class="cf-opening"><span>На начало дня</span><strong${from < 0 ? ' class="cf-neg"' : ''}>${fbFmt(from)}</strong></div>
-      ${luc('arrow-right', 'cf-flow-arrow')}
-      <div class="cf-closing"><span>На конец дня</span><strong${end < 0 ? ' class="cf-neg"' : ''}>${fbFmt(end)}</strong></div>
-    </div>
-    <div class="cf-day-change${saldo > 0 ? ' cf-up' : saldo ? '' : ' cf-zero'}"><span>Изменение за день</span><strong>${plus(saldo)}${AED}</strong></div>
-    ${diff ? `<div class="cf-day-change cf-mismatch"><span>Не сходится с сейфом</span><strong>${fbFmt(diff)}${AED}</strong></div>` : ''}
-  </section>
-  <section class="cf-panel cf-income" aria-labelledby="cf-income-title">
-    <div class="cf-section-head"><h2 id="cf-income-title">Приход</h2><span class="cf-section-total${p.inSum < 0 ? ' cf-outflow' : ''}">${plus(p.inSum)}${AED}</span></div>
-    <dl class="cf-income-items${p.ins.length > 3 ? ' cf-four' : ''}" aria-label="Приход по стопкам, AED">${grid}</dl>
-    ${lines ? `<dl class="cf-income-lines" aria-label="Из чего сложился приход, AED">${lines}</dl>` : ''}
-    ${wait ? `<div class="cf-wait"><span>Выручка дня<small>день не подтверждён — в сейф ещё не легла</small></span><strong>${fbFmt(wait)}${AED}</strong></div>` : ''}
-  </section>
-  <section class="cf-panel cf-expenses" aria-labelledby="cf-expenses-title">
-    <div class="cf-section-head"><h2 id="cf-expenses-title">Расход</h2><span class="cf-section-total${p.outSum > 0 ? ' cf-outflow' : ''}">${fbFmt(-p.outSum)}${AED}</span></div>
-    ${p.outs.map(acc).join('')}
-  </section>`;
+  for(const k of Object.keys(o || {})) h[k] = o[k];
+  return h;
 }
-// Сколько лежало в сейфе до этого дня: остаток прошлого дня, а у первого дня
-// месяца — переносы на начало месяца, те же три стопки.
-function fbDdcStart(b, day){
-  const days = b.days || [], i = days.findIndex(x => x.day === day);
-  const p = i > 0 ? days[i - 1] : null;
-  if(p) return {b: p.stack_b, rp: p.stack_rp, np: p.stack_np, all: p.stack_total};
-  const o = b.opening || {}, sb = +o.safe_b_open || 0, rp = +o.rp_open || 0, np = +o.np_open || 0;
-  return {b: sb, rp, np, all: sb + rp + np};
+// Книги месяцев периода → снимок для модуля. Книги — общие с «Сейфом» и остальными экранами
+// (fbLoad: свежая — из памяти, без запроса); по порядку месяцев: книга месяца, легшая в
+// память, выбрасывает книги следующих (fbApply), — так в памяти остаются все. report —
+// запомнить, по каким книгам построен отчёт (ddsRepaint перечитывает, только если они сменились).
+async function ddsLoad(q, report){
+  const from = q.from, to = q.to, sig = q.signal, books = {};
+  for(let m = from.slice(0, 7); m <= to.slice(0, 7); m = fbMonthAdd(m, 1)){
+    const b = await fbLoad(m);
+    if(sig && sig.aborted){ const e = new Error('Отменено'); e.name = 'AbortError'; throw e; }
+    if(!b || !Array.isArray(b.days)) throw new Error('Нет книги месяца');
+    books[m] = b;
+  }
+  if(report) DDS.used = books;
+  DDS.today = _dayIsoFor(0);
+  return ddsRaw(books, from, to);
 }
-// Отчёт одной таблицей (владелец, 30 сен 2026: «ногу сломишь… нужно что-то
-// максимально простое, минималистичное и с очевидной логикой» — и пример:
-// денег в начале, поступления по статьям, выплаты по статьям, сальдо, денег в
-// конце). Стопок, ленты по времени и «мимо сейфа» здесь больше нет: это отчёт
-// о наличных, а не устройство сейфа. Арифметика та же, из книги:
-// начало + поступления − выплаты = конец (= d.stack_total).
-function fbDdcParts(d, month){
-  // Владелец, 30 сен 2026 (вторая правка): «там должны быть движения ЧП+, ЧП−,
-  // РП+, допРП+, РП− и сколько в итоге осталось в сейфе». Строки — движения
-  // стопок сейфа, а не статьи расходов. Пять названных стоят всегда, даже
-  // нулём; Барракуда — только когда в неё клали или из неё платили: без неё
-  // итог не сойдётся с сейфом. ДопРП+ — приход в фонд не из выручки.
-  // День не подтверждён — раскладка ещё предложение, в сейф не легла.
-  const n = v => +v || 0, ok = !d.pending;
-  const rp = ok ? n(d.collected) : 0, b = ok ? n(d.aside) : 0, np = ok ? n(d.np_plus) : 0;
-  // Под каждым движением — за что (владелец: «везде помимо самой суммы надо
-  // писать за что: в РП — сим-карты −192, премия −283»). Запись — своей строкой.
-  // it(name, v, src): src — деньги из выручки дня, подпись-умолчание; экран дня
-  // её не повторяет, когда в стопку больше ничего не входило.
-  const it = (name, v, src) => ({name, v: n(v), src: !!src}), has = a => a.filter(x => x.v);
-  const extra = (d.ins || []).map(e => it(month && e.src === 'crypto' ? 'Из крипты' : month && e.src === 'deposit' ? 'Возврат депозита'
-    : [e.comment || 'Приход в фонд', e.src === 'crypto' && e.comment !== 'Из крипты' ? 'из крипты'
-       : e.src === 'deposit' && !/депозит/i.test(e.comment || '') ? 'возврат депозита' : '', month ? '' : e.who].filter(Boolean).join(' · '), e.amount));
-  if(n(d.extra_manual)) extra.push(it('Вписан руками', d.extra_manual));
-  // Переводы между стопками (3 окт 2026): из одной ушло, в другую пришло —
-  // сейф целиком не меняется, но в движениях стопок они есть.
-  const mvs = (d.moves || []).filter(m => m.pay !== 'crypto');      // крипта между карманами РП и ЧП в сейф не ложится (12 дек 2026)
-  const mvIn = k => mvs.filter(m => m.to === k).map(m => it(`Перевод из ${FB_MV_T[m.from] || '?'}${!month && m.comment ? ' · ' + m.comment : ''}`, m.amount));
-  const mvOut = k => mvs.filter(m => m.from === k).map(m => it(`Перевод в ${FB_MV_T[m.to] || '?'}${!month && m.comment ? ' · ' + m.comment : ''}`, m.amount));
-  const ins = [{name: 'РП+', v: rp + n(d.mv_rp_in), items: has([it(month ? 'Из выручки' : 'Из выручки дня', rp, true), ...mvIn('rp')])},
-               {name: 'Доп РП+', v: n(d.extra_rp), items: has(extra)},
-               {name: 'ЧП+', v: np + n(d.mv_np_in), items: has([it(month ? 'Остаток выручки' : 'Остаток выручки дня', np, true), ...mvIn('np')])}];
-  if(b || n(d.mv_b_in)) ins.push({name: 'Барракуда+', v: b + n(d.mv_b_in), items: has([it(month ? 'Из выручки' : 'Из выручки дня', b, true), ...mvIn('b')])});
-  // В сейф ложится выручка дня — та же сумма, что в окошке «Выручка» на главной
-  // (владелец, 30 сен 2026: «расходы водителей и чай туда не считаются, туда
-  // идёт именно выручка из окошка»). Отдельными движениями чая и расходов
-  // водителей здесь нет; выручка в минусе так и стоит минусом в ЧП+.
-  // РП− — то, что вбито в STAR из панели расходов. ЧП− — выплаты из прибыли и
-  // оплата Барракуде сверх её стопки.
-  // Оплаченное криптой из сейфа не выходило (владелец, 2 окт 2026: «криптой —
-  // из крипты»): в ДДС — только то, что платили наличными.
-  // Зарплата из наличных на руках у водителя (pay=hands, 3 окт 2026) из
-  // сейфа не выходила: её в ДДС нет, как и оплаченного криптой.
-  // Покрытое депозитом из сейфа не выходило: в ДДС — только остаток наличными,
-  // а то, что сгорело из депозита, подписано рядом.
-  // Экран дня (2 ноя 2026) группирует выплаты: grp — статья или вид, lbl — кому
-  // или за что; «Зарплата · 7 выплат» одной рамкой вместо семи строк
-  // «Зарплата · имя». name — та же строка, что и раньше: по ней складывает
-  // месяц, её же гоняет tools/fuzz_finance.py.
-  const rpOut = (d.expenses || []).filter(e => e.pay !== 'crypto' && e.pay !== 'hands').map(e => {
-    const grp = (e.deposit ? 'Депозит · ' : '') + (e.kind_t || e.line_name || 'Вне плана');
-    const lbl = [month ? '' : (e.kind_t ? e.who : e.comment), e.dep_use ? `из депозита ${fbFmt(e.dep_use)}` : ''].filter(Boolean).join(' · ');
-    return {...it(lbl ? `${grp} · ${lbl}` : grp, n(e.amount) - n(e.dep_use)), grp, lbl};
-  });
-  const npOut = (d.payouts || []).filter(e => e.pay !== 'crypto').map(e => {      // забранное криптой из сейфа не выходило
-    const lbl = (month ? (e.who || e.comment) : [e.who, e.comment].filter(Boolean).join(' · ')) || '';
-    return {...it(lbl || 'Выплата', e.amount), grp: 'Выплата', lbl};
-  });
-  npOut.push(it('Барракуде сверх её стопки', d.pay_b_extra));
-  // Барракуде из РП (владелец, 3 окт 2026) — тоже уход из стопки РП.
-  rpOut.push(it('Барракуде сверх её стопки', d.pay_rp));
-  rpOut.push(...mvOut('rp')); npOut.push(...mvOut('np'));
-  const outs = [{name: 'РП−', v: n(d.expenses_sum) - n(d.expenses_cr_sum) - n(d.expenses_hands_sum) + n(d.pay_rp) + n(d.mv_rp_out), items: has(rpOut)},
-                {name: 'ЧП−', v: n(d.payouts_sum) - n(d.payouts_cr_sum) + n(d.pay_b_extra) + n(d.mv_np_out), items: has(npOut)}];
-  if(n(d.pay_b) || n(d.mv_b_out)) outs.push({name: 'Барракуда−', v: n(d.pay_b) + n(d.mv_b_out), items: has([it('Оплата Барракуде', d.pay_b), ...mvOut('b')])});
-  const sum = a => a.reduce((t, r) => t + r.v, 0);
-  return {ins, outs, inSum: sum(ins), outSum: sum(outs)};
+const DDS_F = v => Math.round((+v || 0) * 100);           // AED → филсы
+function ddsRaw(books, from, to){
+  const dayOf = d => fbDayOf(books[d.slice(0, 7)], d);
+  const fb = books[from.slice(0, 7)], fd = dayOf(from), td = dayOf(to);
+  if(!fb || !fd || !td) return {status: 'missing'};
+  const prev = fb.days[fb.days.indexOf(fd) - 1], o = fb.opening || {};
+  const opening = prev ? {cash: DDS_F(prev.stack_total), rpCoin: DDS_F(prev.stack_rp_cr), profitCoin: DDS_F(prev.stack_np_cr)}
+                       : {cash: DDS_F(o.safe_b_open) + DDS_F(o.rp_open) + DDS_F(o.np_open), rpCoin: DDS_F(o.rp_cr_open), profitCoin: DDS_F(o.np_cr_open)};
+  const closing = {cash: DDS_F(td.stack_total), rpCoin: DDS_F(td.stack_rp_cr), profitCoin: DDS_F(td.stack_np_cr)};
+  const entries = [];
+  for(const m of Object.keys(books).sort())
+    for(const d of books[m].days) if(d.day >= from && d.day <= to) entries.push(...ddsDay(d));
+  return {status: 'ready', opening, closing, entries};
 }
-// Одна таблица на день и на месяц: откуда начали → приход → расход → баланс →
-// к чему пришли. fact — сколько в сейфе по книге: считаем сами и сверяем.
-function fbDdcTable(p, from, fact, t, wait){
-  const saldo = p.inSum - p.outSum, end = from + saldo;
-  // Считаем сами и сверяем с сейфом: разошлось — молчать нельзя.
-  const diff = Math.round(end - (+fact || 0));
-  // Под движением — за что (владелец: «везде помимо самой суммы надо писать за
-  // что»): все статьи одной подписью через точку.
-  const desc = r => (r.items || []).filter(x => x.v).map(x => `${escS(x.name)} ${fbFmt(Math.abs(x.v))}`).join(' · ');
-  const rows = (arr, sign, cls) => arr.map(r => apRow(escS(r.name), Math.abs(r.v),
-    {sub: desc(r), sign: r.v > 0 ? sign : (r.v < 0 ? '−' : ''), cls: !r.v ? 'ap-muted' : r.v < 0 ? 'ap-bad' : cls})).join('');
-  const heading = (title, v, cls, sign) => `<div class="ap-heading"><h2>${title}</h2>${apAmt(Math.abs(v), {cls, sign})}</div>`;
-  const hero = (label, v) => `<div class="ap-pad"><p class="ap-sub">${label}</p><p class="ap-hero${v < 0 ? ' ap-bad' : ''}">${v < 0 ? '−' : ''}${fbFmt(Math.abs(v))} <small class="ap-unit">AED</small></p></div>`;
-  return `<section class="ap-card" aria-label="Движение денежных средств за месяц">
-    ${hero(t.from, from)}
-    ${heading('Приход', p.inSum, p.inSum < 0 ? 'ap-bad' : 'ap-good', p.inSum > 0 ? '+' : p.inSum < 0 ? '−' : '')}
-    ${rows(p.ins, '+', 'ap-good')}
-    ${wait ? apRow(escS(wait.name), wait.v, {sub: escS(wait.sub), subCls: 'ap-gold', cls: 'ap-muted'}) : ''}
-    ${heading('Расход', p.outSum, '', p.outSum ? '−' : '')}
-    ${rows(p.outs, '−', '')}
-    <div class="ap-row"><span class="ap-row-main ap-name">Баланс</span>${apAmt(Math.abs(saldo), {cls: saldo < 0 ? 'ap-bad' : saldo > 0 ? 'ap-good' : '', sign: saldo > 0 ? '+' : saldo < 0 ? '−' : ''})}</div>
-    ${hero(t.to, end)}
-    ${diff ? `<div class="ap-row ap-bad"><span class="ap-row-main ap-name">Не сходится с сейфом</span>${apAmt(diff)}</div>` : ''}
-  </section>`;
+// Момент записи → микросекунды UTC для очереди дня («2026-12-16 10:23:45.123456», ISO с T,
+// с поясом или без — без пояса это UTC, как пишет сервер). Нет момента — null.
+function ddsT(s){
+  const m = /^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::(\d\d)(?:\.(\d{1,6})\d*)?)?\s*(Z|[+-]\d\d:?\d\d)?$/.exec(String(s || '').trim());
+  if(!m) return null;
+  let t = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) * 1000 + +(m[7] || '').padEnd(6, '0');
+  if(m[8] && m[8] !== 'Z'){ const z = m[8].replace(':', ''); t -= (z[0] === '-' ? -1 : 1) * (+z.slice(1, 3) * 60 + +z.slice(3, 5)) * 60e6; }
+  return t;
 }
-
-// ── ДДС месяц ─────────────────────────────────────────────────────────────
-// Владелец, 30 сен 2026: «кнопку ДДС месяц закрепи внизу, и чтобы всё выглядело
-// точно так же, просто писать, сколько перенесено с прошлого месяца, и после
-// всех приходов-расходов — сколько осталось в сейфе на текущий момент (если
-// месяц текущий) или на конец месяца… сверху переключаться уже не по дням, а
-// по месяцам». Те же движения, сложенные за месяц; «за что» — по статьям.
-async function accFinDdcM(){
-  const b = await fbMonthScreen('Отчёт ДДС'); if(!b) return;
-  ACC_BACK = () => accOpen('finddc');
-  const m = b.month || FB.month, now = m === fbMonthNow();
-  // Вид по пакету AMBAR-SAFE-ALL-PAGES (4 дек 2026): месяц сверху, одна карточка
-  // движения, в подвале над таббаром — «Отчёт ДДС день».
-  apMount(`${apMonth(m)}${fbDdcMonthHtml(b, now)}`,
-    `<button type="button" class="ap-button" onclick="accOpen('finddc')">${luc('calendar-days')}<span>Отчёт ДДС день</span>${luc('chevron-right')}</button>`);
+const DDS_GRP = {rp: ['РП+', 'РП−'], profit: ['ЧП+', 'ЧП−'], barra: ['Барракуда+', 'Барракуда−'], rpCoin: ['РП+', 'РП−'], profitCoin: ['ЧП+', 'ЧП−']};
+const DDS_ACC = {b: 'barra', rp: 'rp', np: 'profit'};
+const DDS_TO = {barra: 'Барракуду', rp: 'РП', profit: 'ЧП', rpCoin: 'РП', profitCoin: 'ЧП'};
+const DDS_FROM = {barra: 'Барракуды', rp: 'РП', profit: 'ЧП', rpCoin: 'РП', profitCoin: 'ЧП'};
+// День книги → проводки модуля: одна запись — одна сторона движения. Счета и суммы — как в
+// finance_calc.compute: Барракуда += отложили + переводы − оплата из её стопки; РП += РП+
+// наличными + Доп РП+ (приходы, вывод крипты) − расходы наличными − Барракуде из РП ± переводы;
+// ЧП += остаток выручки − выплаты наличными − Барракуде из ЧП ± переводы; крипта РП += крипта
+// по заказам − расходы криптой − вывод в наличные ± переводы крипты; крипта ЧП ± переводы
+// крипты − выплаты криптой. Выручка — только у подтверждённого дня (в стопки легла);
+// зарплата с рук водителя (pay=hands) и покрытое депозитом сейф не трогали — их нет.
+// Очередь дня — момент записи: расход, выплата, перевод, приход — at записи; выручка — минута
+// подтверждения распределения (ok_at); оплата Барракуде — pay_at; крипта — момент заказа.
+// Без момента (старые записи, «вписан руками») — в начале дня, как в книге (сортировка по at
+// ставит пустой первым), между собой — в порядке расчёта книги. Сторона перевода — парой с
+// общим transfer; вывод крипты в наличные — перевод «РП криптой → Доп РП+».
+function ddsDay(d){
+  if(!d || d.before) return [];
+  const n = v => +v || 0, F = DDS_F, day = d.day, items = [];
+  const leg = (account, amount, o) => {
+    const g = DDS_GRP[account];
+    const group = o.keep || (amount > 0 ? (account === 'rp' && o.plus ? o.plus : g[0]) : g[1]);
+    const x = {id: o.id, account, group, amount, category: o.category || 'Без названия', note: String(o.note || ''), person: String(o.person || '')};
+    if(o.deposit) x.deposit = o.deposit;
+    if(o.transfer) x.transfer = o.transfer;
+    return x;
+  };
+  const put = (t, rank, legs) => { legs = legs.filter(x => x.amount); if(legs.length) items.push({t, rank, i: items.length, legs}); };
+  const one = (t, rank, account, amount, o) => put(t, rank, [leg(account, amount, o)]);
+  // перевод: из счёта в счёт; сумма в минусе — деньги шли обратно. В наличную РП перевод
+  // приходит в «Доп РП+»: «РП+» — только выручка дня, то же число, что у распределения.
+  const pair = (t, rank, id, fa, ta, a, o) => {
+    if(!a) return;
+    if(a < 0){ [fa, ta] = [ta, fa]; a = -a; o = {...o, cats: null}; }
+    const c = o.cats || ['Перевод в ' + DDS_TO[ta], 'Перевод из ' + DDS_FROM[fa]];
+    put(t, rank, [leg(fa, -a, {id: id + ':out', transfer: id, category: c[0], note: o.note}),
+                  leg(ta, a, {id: id + ':in', transfer: id, category: c[1], note: o.note, plus: 'Доп РП+'})]);
+  };
+  if(d.counted){
+    const t = ddsT(d.ok_at);
+    put(t, 0, [leg('barra', F(d.aside), {id: 'rev:b:' + day, category: 'Из выручки'}),
+               leg('rp', F(d.collected), {id: 'rev:rp:' + day, category: 'Из выручки'}),
+               leg('profit', F(d.np_plus), {id: 'rev:np:' + day, category: 'Остаток выручки', keep: 'ЧП+'})]);
+  }
+  const cr = F(d.cr_in), crs = Array.isArray(d.cr_at) ? d.cr_at : [];
+  if(cr && crs.length && crs.reduce((s, x) => s + F(x && x[1]), 0) === cr)
+    crs.forEach((x, k) => one(ddsT(x[0]), 1, 'rpCoin', F(x[1]), {id: `cr:${day}:${k}`, category: 'Крипта по заказам'}));
+  else one(null, 1, 'rpCoin', cr, {id: 'cr:' + day, category: 'Крипта по заказам'});
+  one(null, 2, 'rp', F(d.extra_manual), {id: 'xm:' + day, category: 'Вписан руками', plus: 'Доп РП+'});
+  for(const e of d.ins || []){
+    const a = F(e.amount), t = ddsT(e.at), id = 'in:' + e.id;
+    if(e.src === 'crypto') pair(t, 2, id, 'rpCoin', 'rp', a, {cats: ['Вывод в наличные', 'Из крипты'], note: e.comment !== 'Из крипты' ? e.comment : ''});
+    else one(t, 2, 'rp', a, {id, category: e.src === 'deposit' ? 'Возврат депозита' : (e.comment || 'Приход в фонд'),
+                             note: [e.who, e.src === 'deposit' ? e.comment : ''].filter(Boolean).join(' · '), person: e.who, plus: 'Доп РП+'});
+  }
+  for(const e of d.expenses || []){
+    if(e.pay === 'hands') continue;
+    const use = e.deposit ? 0 : Math.max(0, Math.min(n(e.dep_use), n(e.amount)));
+    one(ddsT(e.at), 3, e.pay === 'crypto' ? 'rpCoin' : 'rp', F(use) - F(e.amount),
+        {id: 'rp:' + e.id, category: (e.deposit ? 'Депозит · ' : '') + (e.kind_t || e.line_name || 'Вне плана'),
+         note: [e.who, e.comment].filter(Boolean).join(' · '), person: e.who, deposit: F(use), plus: 'Доп РП+'});
+  }
+  for(const e of d.payouts || [])
+    one(ddsT(e.at), 4, e.pay === 'crypto' ? 'profitCoin' : 'profit', -F(e.amount),
+        {id: 'np:' + e.id, category: e.kind_t || 'Выплата', note: e.comment, person: e.who});
+  for(const e of d.moves || []){
+    const a = F(e.amount), t = ddsT(e.at), id = 'mv:' + e.id;
+    if(e.pay === 'crypto'){
+      const fa = e.from === 'rp' && e.to === 'np' ? 'rpCoin' : e.from === 'np' && e.to === 'rp' ? 'profitCoin' : '';
+      if(fa) pair(t, 5, id, fa, fa === 'rpCoin' ? 'profitCoin' : 'rpCoin', a, {note: e.comment});
+      continue;
+    }
+    const fa = DDS_ACC[e.from], ta = DDS_ACC[e.to];
+    if(fa && ta){ if(fa !== ta) pair(t, 5, id, fa, ta, a, {note: e.comment}); }
+    else if(fa || ta) one(t, 5, fa || ta, fa ? -a : a, {id, category: 'Перевод', note: e.comment, plus: 'Доп РП+'});
+  }
+  { const t = ddsT(d.pay_at);
+    put(t, 6, [leg('barra', -F(d.pay_b), {id: 'pay:b:' + day, category: 'Оплата Барракуде'}),
+               leg('rp', -F(d.pay_rp), {id: 'pay:rp:' + day, category: 'Барракуде сверх её стопки'}),
+               leg('profit', -F(d.pay_b_extra), {id: 'pay:np:' + day, category: 'Барракуде сверх её стопки'})]); }
+  items.sort((a, b) => (a.t === null ? (b.t === null ? 0 : -1) : b.t === null ? 1 : a.t - b.t) || a.rank - b.rank || a.i - b.i);
+  const out = [];
+  for(const it of items) for(const x of it.legs) out.push({...x, day, order: out.length, posted: true});
+  return out;
 }
-// Арифметика месяца — отдельно от разметки: её гоняет tools/fuzz_finance.py на
-// тысячах случайных месяцев и сверяет с сейфом сервера.
-function fbDdcMonthParts(b){
-  const n = v => +v || 0, o = (b.safe || {});
-  const from = n(o.open_b) + n(o.open_rp) + n(o.open_np);
-  // Складываем дни: движения — по названию, «за что» — по статье.
-  const acc = {ins: [], outs: []};
-  let waitV = 0, waitN = 0;
-  (b.days || []).filter(d => !d.future).forEach(d => {
-    const p = fbDdcParts(d, true);
-    if(d.pending && n(d.base)){ waitV += n(d.base); waitN++; }
-    ['ins', 'outs'].forEach(k => p[k].forEach(r => {
-      let x = acc[k].find(y => y.name === r.name);
-      if(!x){ x = {name: r.name, v: 0, items: []}; acc[k].push(x); }
-      x.v += r.v;
-      (r.items || []).forEach(i => { const y = x.items.find(z => z.name === i.name);
-        if(y) y.v += i.v; else x.items.push({...i}); });
-    }));
-  });
-  // Барракуда, которой в месяце не было, строкой не нужна; «за что» — крупное сверху.
-  const order = ['РП+', 'Доп РП+', 'ЧП+', 'Барракуда+', 'РП−', 'ЧП−', 'Барракуда−'];
-  ['ins', 'outs'].forEach(k => { acc[k].sort((x, y) => order.indexOf(x.name) - order.indexOf(y.name));
-    acc[k].forEach(r => r.items.sort((x, y) => Math.abs(y.v) - Math.abs(x.v))); });
-  const sum = a => a.reduce((t, r) => t + r.v, 0);
-  return {p: {ins: acc.ins, outs: acc.outs, inSum: sum(acc.ins), outSum: sum(acc.outs)},
-          from, fact: o.total, waitV, waitN};
+// Карточка «Отчёт ДДС» на главной «Сейфа»: месяц «Сейфа», срез — тот, с которым вернулись
+// из отчёта (по умолчанию наличные). Монтируется сразу с каркасом (до книги — прочерки),
+// книга пришла — sfySync перечитывает её (ddsEntrySync).
+const ddsEntryRoot = () => document.querySelector('#ambar-safe #af-dds');
+function ddsEntryMount(){
+  const root = ddsEntryRoot();
+  if(!root || DDS.entryWait || (DDS.entry && DDS.entryRoot === root && root.isConnected)) return;
+  ddsEntryDrop();
+  DDS.entryWait = true;
+  ddsMod().then(mod => {
+    DDS.entryWait = false;
+    const r = ddsEntryRoot();
+    if(!r || DDS.entry) return;
+    const m = FB.month || fbMonthNow();
+    try{
+      DDS.entry = mod.mountDdsEntry(r, ddsHost({scope: DDS.scope, openDay: ddsOpenDay}));
+      DDS.entryRoot = r; DDS.entryKey = {m, s: DDS.scope, b: fbBook(m)};
+      DDS.entry.ready.catch(() => {});
+    }catch(e){ DDS.entry = null; ddsEntryFallback(r); }
+  }).catch(() => { DDS.entryWait = false; const r = ddsEntryRoot(); if(r) ddsEntryFallback(r); });
 }
-function fbDdcMonthHtml(b, now){
-  const m = fbDdcMonthParts(b);
-  return fbDdcTable(m.p, m.from, m.fact,
-    {from: 'Перенесено с прошлого месяца', to: now ? 'Остаток на текущий момент' : 'Сейф конец месяца'},
-    m.waitN ? {name: 'Выручка не подтверждена', v: m.waitV,
-               sub: `${m.waitN} ${pluralize(m.waitN, 'день', 'дня', 'дней')} · в сейф ещё не легла`} : null);
+// Модуль не загрузился — та же кнопка без чисел: нажатие открывает отчёт (там — повтор).
+function ddsEntryFallback(r){
+  r.classList.add('af-entry-host');
+  r.innerHTML = `<button type="button" class="af-entry" data-safe-dds-entry onclick="ddsOpenDay()"><span class="af-entry-title">Отчёт ДДС</span><span class="af-entry-net"><span class="af-num gold">—<small>AED</small></span><span>Не удалось загрузить</span></span></button>`;
+}
+// Перечитывает карточку, когда сменились месяц «Сейфа», срез или книга месяца (force — новые
+// рабочие сутки); «Сейф» перерисовывается часто — без перемен карточка стоит как есть.
+function ddsEntrySync(force){
+  if(DDS.entry && DDS.entryRoot && DDS.entryRoot.isConnected){
+    const m = FB.month || fbMonthNow(), b = fbBook(m), k = DDS.entryKey;
+    if(!force && b && k && k.m === m && k.s === DDS.scope && k.b === b) return;
+    DDS.entryKey = {m, s: DDS.scope, b};
+    DDS.entry.refresh(m, DDS.scope).catch(() => {});
+    return;
+  }
+  ddsEntryMount();
+}
+function ddsEntryDrop(){
+  if(DDS.entry){ try{ DDS.entry.destroy(); }catch(e){} }
+  DDS.entry = null; DDS.entryRoot = null; DDS.entryKey = null;
+}
+// Нажатие на карточку: отчёт за текущий рабочий день, срез карточки, месяц «Сейфа».
+function ddsOpenDay(s){
+  const t = _dayIsoFor(0);
+  s = s || {};
+  DDS.initial = {view: 'day', from: s.from || t, to: s.to || s.from || t, month: s.month || FB.month || fbMonthNow(),
+                 scope: [0, 1, 2].includes(s.scope) ? s.scope : DDS.scope};
+  FB.stackFrom = 'finsafe';
+  accOpen('finddc');
+}
+// Отчёт: вся середина раздела (#accOv.dds — шапка, рейка и подвал оболочки спрятаны, свой
+// заголовок у модуля), над таббаром. Назад: лист → месяц → день → «Сейф» (api.back).
+async function accFinDdc(id){
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid'), tok = ++DDS.seq;
+  ACC_VIEW = 'finddc'; _navSave();                      // старый маршрут «ДДС месяц» — тот же отчёт, открытый месяцем
+  ACC_BACK = null;
+  // пока модуль и книга едут — обычная шапка раздела с «Загрузка…»; встал модуль — его шапка
+  _setText('accTitle', 'Отчёт ДДС'); _setText('accSub', 'Движение денежных средств');
+  const t = _dayIsoFor(0), m = FB.month || fbMonthNow();
+  const start = DDS.initial || (id === 'finddcm' ? {view: 'month', from: t, to: t, month: m, scope: DDS.scope} : {view: 'day', from: t, to: t, month: m, scope: DDS.scope});
+  DDS.initial = null;
+  const gone = () => tok !== DDS.seq || ACC_VIEW !== 'finddc' || !ov.classList.contains('show');
+  let mod;
+  try{
+    if(!Object.values(FB.months || {}).some(b => b && b.start_day)) await fbLoad(m);   // первый день учёта — из книги
+    mod = await ddsMod();
+  }catch(e){
+    if(gone()) return;
+    mid.innerHTML = loadFail(`accOpen('finddc')`);
+    return;
+  }
+  if(gone()) return;
+  ov.classList.add('dds');
+  mid.innerHTML = '<div id="af-dds"></div>';
+  try{
+    DDS.used = null; DDS.today = _dayIsoFor(0);
+    DDS.api = mod.mountDds(document.getElementById('af-dds'),
+                           ddsHost({initial: start, scope: start.scope, load: q => ddsLoad(q, true), backToSafe: ddsBackToSafe, onState: ddsOnState}));
+    DDS.api.ready.catch(() => {});
+  }catch(e){
+    DDS.api = null;
+    ov.classList.remove('dds');
+    mid.innerHTML = loadFail(`accOpen('finddc')`);
+  }
+}
+// Месяц, открытый на странице отчёта, — общий месяц финансов; срез и период живут в модуле.
+function ddsOnState(s){
+  if(s && s.view === 'month' && /^\d{4}-\d\d$/.test(s.month || '') && s.month <= fbMonthNow()) FB.month = s.month;
+}
+// Назад из дня — в «Сейф» со срезом отчёта. Отклик уже дал сам модуль — без второго толчка.
+function ddsBackToSafe(s){
+  if(s && [0, 1, 2].includes(s.scope)) DDS.scope = s.scope;
+  NAV.plain = true;
+  try{ accOpen('finsafe'); }finally{ NAV.plain = false; }
+}
+// Стрелка «назад» оболочки и любой системный шаг назад, пока открыт отчёт, — ровно один api.back().
+function ddsBack(){
+  if(!DDS.api || ACC_VIEW !== 'finddc') return false;
+  DDS.api.back();
+  return true;
+}
+// Книга поменялась (провели, изменили, отменили запись) — отчёт перечитывает тот же период;
+// книги отчёта те же (экран перерисовали по другому поводу) — открытый лист не трогаем.
+function ddsRepaint(){
+  if(!DDS.api) return;
+  const u = DDS.used;
+  if(u && Object.keys(u).every(m => FB.months[m] === u[m])) return;
+  DDS.api.refresh();
+}
+// Новые рабочие сутки (граница смены), пока открыт отчёт или карточка: модуль берёт host.today
+// при каждом чтении — перечитать. Проверка раз в минуту и при возвращении в приложение.
+function ddsDayTick(){
+  if(!DDS.api && !DDS.entry) return;
+  const t = _dayIsoFor(0);
+  if(!DDS.today || t === DDS.today) return;
+  DDS.today = t;
+  if(DDS.api) DDS.api.refresh();
+  if(DDS.entry) ddsEntrySync(true);
+}
+setInterval(ddsDayTick, 60000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) ddsDayTick(); });
+// Вход в «Сейф» с вкладки «Финансы» — новый вход: срез карточки и отчёта снова наличные.
+function ddsSafeEnter(){
+  DDS.scope = 1;
+  accOpen('finsafe');
+}
+// Раздел уходит или середина заменяется — модуль снимается до замены разметки.
+function ddsUnmount(){
+  DDS.seq++;
+  if(DDS.api){ try{ DDS.api.destroy(); }catch(e){} DDS.api = null; }
+  ddsEntryDrop();
 }
 
 // ── РП+: сколько откладывали по дням ──────────────────────────────────────
@@ -31080,7 +30883,7 @@ async function fbBudFill(from){
 function apMount(html, foot, o){
   o = o || {};
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
-  ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo');
+  ov.classList.remove('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'pyr', 'rpo');
   ov.classList.add('apg');
   mid.classList.remove('xs-fix', 'ap-host');
   document.getElementById('accFoot').innerHTML = '';
@@ -31547,7 +31350,7 @@ function rpoMount(page, key, content, dock, dockCls){
   fbSelClose(true);                                  // открытая панель фильтра не переживает смену страницы
   fbPaySumDrop();                                    // и поле суммы в строке оплаты — тоже
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
-  ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'apg');
+  ov.classList.remove('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'pyr', 'apg');
   ov.classList.add('rpo');
   mid.classList.remove('xs-fix', 'ap-host');
   // оболочку ищем в самой середине: страница-призрак сдвига экрана (.nav-ghost, уход на «Аванс») держит свою такую же
@@ -39212,7 +39015,8 @@ function accOpen(id, own){
   if(id !== 'finperson') FB.advFrom = null;            // «Аванс» со страницы «РП−» помнит, куда возвращаться, только пока открыт сам
   if(id !== 'finrp') FB.payPreset = '';                // «криптой» от «Кошелёк → Расход» — только для расхода на «РП−», не для чужой записи
   if(!NAV.inGo){ navEnd(); NAV.under.length = 0; }     // переход мимо navGo — слоёв сдвига и «страниц под текущей» больше нет
-  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
+  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
+  ddsUnmount();                                        // отчёт ДДС и карточка «Сейфа» снимаются до замены середины
   pysUnmount();                                        // страница «Оклад» уходит вместе с серединой — снять её слушатели
   pyrAddUnmount(); pyaUnmount(); pyqClose();           // то же — окно «Новый сотрудник» ведомости, страница «Аванс» и вопрос архива
   _setRail('accRail', '');
@@ -39252,8 +39056,7 @@ function accOpen(id, own){
   if(id === 'finrp')    accFinRP();
   if(id === 'finnp')    accFinNP();
   if(id === 'finsafe' || id === 'finsafedays' || id === 'finsafetools') accFinSafe(id);   // две страницы «Сейфа» в одной оболочке; finsafedays — старый маршрут, ведёт на главную
-  if(id === 'finddc')   accFinDdc();
-  if(id === 'finddcm')  accFinDdcM();
+  if(id === 'finddc' || id === 'finddcm') accFinDdc(id);   // finddcm — старый маршрут «ДДС месяц»: тот же отчёт месяцем
   if(id === 'finbud')   accFinBud();
   if(id === 'finpay')   accFinPay();
   if(id === 'finperson') accFinPerson();
@@ -39279,6 +39082,8 @@ function accBack(){
   // полноэкранный режим сканера висел поверх обычного списка, шапка ложилась
   // на карточки, и страница переставала слушаться пальца.
   try{ SCAN.stop(); }catch(e){}
+  // Открыт отчёт ДДС — шаг назад делает он сам (лист → месяц → день → «Сейф»), ровно один
+  if(ddsBack()) return;
   // Открыта панель фильтра «РП−» — стрелка сначала закрывает её, не применяя (ровно на шаг)
   if(fbSelClose()) return;
   // Открыт вопрос «с выплатой или без» («Оклад», «Архив уехавших») — стрелка закрывает его, ничего не записав
@@ -39316,7 +39121,8 @@ function _accClose(keepCkl){
   FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = ''; FB.advFrom = null;   // стрелки «назад» в список зарплат, в «Сейф», на вкладку из РП− и с «Аванса» на «РП−» → «Зарплаты» — только пока раздел открыт
   FB.payPreset = '';                                   // «криптой» от «Кошелёк → Расход» — только пока раздел открыт
   SFY.view = 'home'; SFY.pos = {home: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
-  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'rpo', 'pys', 'pya');
+  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'rpo', 'pys', 'pya');
+  ddsUnmount(); DDS.scope = 1;                         // отчёт ДДС и карточка «Сейфа» — тоже; следующий вход — с наличных
   pysUnmount(); pyrAddUnmount(); pyaUnmount(); pyqClose(); PYS.extra = false; FB.payPos = null; FB.payBack = false;   // «Оклад» снят; место в ведомости помним только пока раздел открыт
   navEnd(); NAV.under.length = 0; NAV.from = null;      // слои сдвига экрана и «страницы под текущей» — тоже
   RPO.pos = {}; RPO.key = null; RPO.fail = null; FB.mvBack = null; FB.mvHist = false;   // «РП−» при следующем входе — с начала
@@ -55481,7 +55287,7 @@ async function crewLoad(){
 async function crewOpen(){
   // Оболочки других разделов снимаем, как это делает accOpen: сюда входят мимо него, и после «Зарплат»,
   // закрытых полосой вкладок, класс pyr оставался на разделе — карточки районов сжимались в полоски.
-  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya');
+  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya');
   document.getElementById('accOv').classList.add('show');
   ACC_VIEW = 'crew';
   _setText('accTitle', 'Кто на каком районе');

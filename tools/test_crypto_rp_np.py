@@ -490,11 +490,12 @@ const N = s => String(s == null ? '' : s).replace(/[  ]/g, ' ');
   ANSWERS.push({res: {id: 'x1', book: F.book_np}}); await click('fbNpGo'); await tick();
   out.takeCashSent = SENT.slice(sent).map(s => s[2]);
   out.takeCashDone = N(text());
-  // ═══ раскладка дня: крипта между карманами и забранное криптой в сейф не ложатся ═══
+  // ═══ отчёт ДДС дня (переходник ddsDay, 17 дек 2026): крипта между карманами и забранное
+  // криптой — на счетах крипты, в сейф (наличные) не ложатся ═══
   const day = F.book_hist.days.find(d => d.day === F.today);
-  const p = fbDdcParts(day, false);
+  const es = ddsDay(day);
   out.ddc = {moves: (day.moves || []).map(m => [m.from, m.to, m.pay || '', m.amount]), payouts: (day.payouts || []).map(e => [e.pay || '', e.amount]),
-             ins: p.ins.map(r => [r.name, r.v, r.items.map(i => N(i.name) + ' ' + i.v)]), outs: p.outs.map(r => [r.name, r.v, r.items.map(i => N(i.name) + ' ' + i.v)])};
+             legs: es.map(e => [e.account, e.group, e.amount / 100, N(e.category), e.transfer ? 'пара' : ''])};
   console.log(JSON.stringify(out));
 })().catch(e => { console.error(e && e.stack || e); process.exit(1); });
 """
@@ -570,7 +571,9 @@ def страница(данные, src=None):
         "fbNpDoneRows": _fn(src, "function fbNpDoneRows(b, x){"),
         "fbNpTransfer": _fn(src, "async function fbNpTransfer(day, amount, comment, to){"),
         "fbPagePaint": _fn(src, "function fbPagePaint(){"),
-        "fbDdcParts": _fn(src, "function fbDdcParts(d, month){"),
+        "DDS_*": "\n".join((re.search(r"^const " + k + r" = .*$", src, re.M) or [""])[0] for k in ("DDS_F", "DDS_GRP", "DDS_ACC", "DDS_TO", "DDS_FROM")).strip() or None,
+        "ddsT": _fn(src, "function ddsT(s){"),
+        "ddsDay": _fn(src, "function ddsDay(d){"),
     }
     нет = [k for k, v in части.items() if not v]
     eq("нашли в owner/index.html все куски", нет, [])
@@ -672,9 +675,16 @@ def сверка(r, src, части):
     eq("итог наличной выплаты — остаток наличных ЧП", "На счёте ЧП 0 AED" in (g("takeCashDone") or "") and "криптой" not in (g("takeCashDone") or ""), True)
     eq("раскладка дня: в дне есть и переводы криптой, и наличные, и забранное криптой",
        (g("ddc", "moves"), g("ddc", "payouts")), ([["rp", "np", "crypto", 2000], ["np", "rp", "crypto", 500], ["rp", "np", "", 100], ["np", "rp", "", 50]], [["crypto", 1500]]))
-    eq("…а в сейф легли только наличные переводы: РП+ 50, ЧП+ 100, РП− 100, ЧП− 50",
-       (g("ddc", "ins"), g("ddc", "outs")),
-       ([["РП+", 50, ["Перевод из ЧП 50"]], ["Доп РП+", 0, []], ["ЧП+", 100, ["Перевод из РП 100"]]], [["РП−", 100, ["Перевод в ЧП 100"]], ["ЧП−", 50, ["Перевод в РП 50"]]]))
+    ноги = g("ddc", "legs") or []
+    eq("…а в отчёте ДДС на наличных счетах — только наличные переводы: РП− 100 → ЧП+ 100, ЧП− 50 → Доп РП+ 50",
+       sorted(x for x in ноги if x[0] in ("rp", "profit", "barra")),
+       sorted([["rp", "РП−", -100, "Перевод в ЧП", "пара"], ["profit", "ЧП+", 100, "Перевод из РП", "пара"],
+               ["profit", "ЧП−", -50, "Перевод в РП", "пара"], ["rp", "Доп РП+", 50, "Перевод из ЧП", "пара"]]))
+    eq("…переводы криптой — парами на счетах крипты, забранное криптой — ЧП− крипты",
+       sorted(x for x in ноги if x[0] in ("rpCoin", "profitCoin") and not x[3].startswith("Крипта по заказам")),
+       sorted([["rpCoin", "РП−", -2000, "Перевод в ЧП", "пара"], ["profitCoin", "ЧП+", 2000, "Перевод из РП", "пара"],
+               ["profitCoin", "ЧП−", -500, "Перевод в РП", "пара"], ["rpCoin", "РП+", 500, "Перевод из ЧП", "пара"],
+               ["profitCoin", "ЧП−", -1500, "Выплата", ""]]))
     # по тексту страницы
     спрос = DF._fn(src, "function fbMoveAsk(side){") or ""
     eq("окно выбора счёта: для крипты — только РП и ЧП, остаток — кармана", ("(cr ? ['rp', 'np'] : ['b', 'rp', 'np'])" in спрос, "cr ? {rp: s.rp_cr, np: s.np_cr}" in спрос), (True, True))
@@ -895,12 +905,15 @@ async def поломки():
       if(e.from === 'np')"""),
     ("операции ЧП не подписывают забранное «криптой»",
      r"""t: `Забрали${e.pay === 'crypto' ? ' криптой' : ''}${e.who ?""", r"""t: `Забрали${e.who ?"""),
-    ("крипта между карманами легла в раскладку дня",
-     r"""const mvs = (d.moves || []).filter(m => m.pay !== 'crypto');""", r"""const mvs = (d.moves || []);"""),
-    ("забранное криптой легло строкой в ЧП− дня",
-     r"""const npOut = (d.payouts || []).filter(e => e.pay !== 'crypto').map(e => {""", r"""const npOut = (d.payouts || []).map(e => {"""),
-    ("ЧП− дня считает и забранное криптой",
-     r"""n(d.payouts_sum) - n(d.payouts_cr_sum) + n(d.pay_b_extra)""", r"""n(d.payouts_sum) + n(d.pay_b_extra)"""),
+    # отчёт ДДС дня (переходник ddsDay, 17 дек 2026)
+    ("крипта между карманами легла в отчёт наличными",
+     "    if(e.pay === 'crypto'){\n      const fa = e.from === 'rp' && e.to === 'np' ? 'rpCoin'",
+     "    if(false){\n      const fa = e.from === 'rp' && e.to === 'np' ? 'rpCoin'"),
+    ("забранное криптой легло в отчёт наличными ЧП−",
+     r"""one(ddsT(e.at), 4, e.pay === 'crypto' ? 'profitCoin' : 'profit', -F(e.amount),""",
+     r"""one(ddsT(e.at), 4, 'profit', -F(e.amount),"""),
+    ("перевод в наличную РП лёг в «РП+», а не в «Доп РП+»",
+     r"""note: o.note, plus: 'Доп РП+'})]);""", r"""note: o.note})]);"""),
 )
 
 

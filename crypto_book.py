@@ -309,11 +309,30 @@ def rp_before(по_дням: dict, day: str) -> float:
     return _r(sum(v for d, v in по_дням.items() if d < day))
 
 
-async def orders_by_day(sd: str) -> dict:
+def _order_ts(o: dict) -> str:
+    """Момент заказа (bizday.order_at: принят, иначе создан) строкой UTC без
+    пояса, как pay_at и ok_at книги финансов; не разобрался — как есть."""
+    import bizday
+    t = bizday.order_at(o)
+    if isinstance(t, datetime):
+        dt = t
+    else:
+        try:
+            dt = datetime.fromisoformat(str(t or "").strip().replace("Z", "+00:00"))
+        except ValueError:
+            return str(t or "")
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "")
+
+
+async def orders_by_day(sd: str, at: dict | None = None) -> dict:
     """Крипта по заказам по учётным дням, с дня `sd`: {день: AED}. То же
     число, что «Крипта» дня в книге финансов: день заказа — bizday.order_day,
     сумма — cash_math.book_crypto (часть раскладки или весь заказ криптой;
-    «эмуляция», «без оплаты» и «в долг» — не крипта)."""
+    «эмуляция», «без оплаты» и «в долг» — не крипта). at — словарь, куда
+    сложить каждую оплату дня отдельно: {день: [[момент заказа, AED], …]} —
+    по ним отчёт ДДС ставит криптооплаты в очередь дня (17 дек 2026)."""
     import bizday
     import cash_math
     out: dict = {}
@@ -324,6 +343,8 @@ async def orders_by_day(sd: str) -> dict:
         v = cash_math.book_crypto(o)
         if v:
             out[day] = _r(out.get(day, 0.0) + v)
+            if at is not None:
+                at.setdefault(day, []).append([_order_ts(o), v])
     return out
 
 
@@ -341,7 +362,9 @@ async def state() -> dict:
     entries_all = await db.fin_entries_crypto()
     entries = [e for e in entries_all if str(e.get("day") or "") >= sd] if late else entries_all
     # Крипта по заказам с дня старта — вся за РП, своим днём (владелец, 12 дек 2026).
-    заказы = await orders_by_day(sd)
+    # Каждая оплата со своим моментом — для очереди дня в отчёте ДДС.
+    оплаты: dict = {}
+    заказы = await orders_by_day(sd, оплаты)
     рп_дни, чп_дни, итог = _deltas(заказы, entries)
     # Открытие кармана РП в день старта: лежит в движениях тем же днём —
     # остаток по дням, «можно ли снять» и открытие следующих месяцев видят его сами.
@@ -385,7 +408,7 @@ async def state() -> dict:
         wallet = rep["total"]
     return {"ready": True, "rate": float((c or {}).get("rate") or rate()), "start_day": sd,
             # orders — пришло по заказам с дня старта (и по дням); open_rp — открытие РП
-            "orders": _r(sum(заказы.values())), "orders_days": заказы, "open_rp": rp0,
+            "orders": _r(sum(заказы.values())), "orders_days": заказы, "orders_at": оплаты, "open_rp": rp0,
             # из кармана РП: расходы криптой, выводы в наличные, переводы в ЧП; в него — из ЧП
             "exp": итог["exp"], "wd": итог["wd"], "to_np": итог["to_np"], "to_rp": итог["to_rp"],
             # из кармана ЧП забрано криптой

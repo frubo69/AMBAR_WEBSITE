@@ -21,8 +21,11 @@
      на следующие дни ничего не переходит, а долг фонда она возвращает как
      наличные сверх нормы; сейф при этом крипты не видит.
   2. ЭКРАН. Те же месяцы отдаются настоящим функциям приложения (вынуты из
-     owner/index.html, исполняются в node): ДДС дня, ДДС месяца, Барракуда.
-     Ни одна строка «Не сходится с сейфом» появиться не должна.
+     owner/index.html, исполняются в node): отчёт ДДС (с 17 дек 2026 — модуль
+     owner/ambar-dds.mjs: переходник книги ddsDay / ddsRaw раскладывает день на
+     проводки, owner/ledger.mjs их принимает и сводит остатки) за каждый день и
+     за месяц, Барракуда. Ни одна проводка не отвергнута, ни одно «Проверьте
+     остатки» (расхождение с остатком книги) появиться не должно.
   3. СЕРВЕР ЦЕЛИКОМ. Настоящая книга (finance_routes.build) на базе в памяти:
      случайные заказы, расходы водителей и действия старшего настоящими
      ручками — подтвердить день, вписать суммы, расход, выплату, приход, оплату
@@ -325,46 +328,68 @@ def _функция(src, имя):
     raise ValueError(имя)
 
 
+def _константы(src, *имена):
+    """Однострочные const страницы (DDS_F, DDS_GRP…) — как есть."""
+    out = []
+    for имя in имена:
+        m = re.search(r"^const " + re.escape(имя) + r" = .*$", src, re.M)
+        if not m:
+            raise ValueError(имя)
+        out.append(m.group(0))
+    return "\n".join(out)
+
+
 def экран(books):
-    """books: [{days, opening, safe}] в том виде, в каком книгу получает
+    """books: [{days, opening, safe, month}] в том виде, в каком книгу получает
     приложение. Возвращает список расхождений."""
+    import pathlib
     src = open(os.path.join(ROOT, "owner", "index.html"), encoding="utf-8").read()
-    js = "const FB_MV_T = {b: 'Барракуда', rp: 'РП', np: 'ЧП'};\n" + "\n".join(_функция(src, f) for f in ("fbDdcParts", "fbDdcStart", "fbDdcMonthParts", "fbBParts"))
+    ledger = pathlib.Path(ROOT, "owner", "ledger.mjs").resolve().as_uri()
+    js = (f"import fs from 'fs';\nimport {{createReportSource, ordinal}} from '{ledger}';\n"
+          "const FB_MV_T = {b: 'Барракуда', rp: 'РП', np: 'ЧП'};\n"
+          + _константы(src, "DDS_F", "DDS_GRP", "DDS_ACC", "DDS_TO", "DDS_FROM") + "\n"
+          + "\n".join(_функция(src, f) for f in ("fbDayOf", "ddsT", "ddsDay", "ddsRaw", "fbBParts")))
     js += r'''
-const fs = require('fs');
 const books = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const bad = [];
 const n = v => +v || 0;
+// Отчёт за [from, to] — как его строит модуль: снимок переходника → ledger; проводки,
+// которые ledger отвергает (знак, группа, пара перевода), — тоже беда.
+const ддс = (b, bi, from, to, what) => {
+  let raw, r;
+  try{ raw = ddsRaw({[b.month]: b}, from, to); }catch(e){ bad.push({book: bi, day: from, what: 'переходник упал', err: String(e)}); return null; }
+  if(!raw || raw.status !== 'ready'){ bad.push({book: bi, day: from, what: 'дня нет в книге'}); return null; }
+  try{ r = createReportSource(raw, ordinal(from), ordinal(to))(ordinal(from), ordinal(to), 0); }
+  catch(e){ bad.push({book: bi, day: from, to, what: 'ДДС отверг проводки: ' + e.message}); return null; }
+  if(r.mismatches.length) bad.push({book: bi, day: from, to, what, mismatches: r.mismatches, closing: raw.closing});
+  return r;
+};
 books.forEach((b, bi) => {
+  const live = (b.days || []).filter(d => !d.future && !d.before);
   (b.days || []).forEach(d => {
     if(d.future) return;
-    const st = fbDdcStart(b, d.day), p = fbDdcParts(d);
-    const end = st.all + p.inSum - p.outSum;
-    if(Math.round(end - n(d.stack_total))) bad.push({book: bi, day: d.day, what: 'ДДС дня не сходится с сейфом', end, safe: d.stack_total});
-    const sub = a => a.reduce((t, r) => t + (r.items || []).reduce((q, x) => q + x.v, 0), 0);
-    // «за что» под движением в сумме даёт само движение (кроме тех, где подстрок нет)
-    [...p.ins, ...p.outs].forEach(r => { const s = (r.items || []).reduce((q, x) => q + x.v, 0);
-      if((r.items || []).length && Math.abs(s - r.v) > 0.011) bad.push({book: bi, day: d.day, what: 'подстроки ≠ строке ' + r.name, row: r.v, items: s}); });
+    if(!d.before){
+      ддс(b, bi, d.day, d.day, 'ДДС дня не сходится с сейфом');
+      // неподтверждённая выручка в отчёт не идёт (в стопки не легла), зарплата с рук — тоже
+      const es = ddsDay(d);
+      if(!d.counted && es.some(e => e.id.startsWith('rev:'))) bad.push({book: bi, day: d.day, what: 'неподтверждённая выручка в отчёте'});
+      if(es.some(e => (d.expenses || []).some(x => x.pay === 'hands' && e.id === 'rp:' + x.id))) bad.push({book: bi, day: d.day, what: 'зарплата с рук в отчёте'});
+    }
     const B = fbBParts(d, b);
     if(B.diff) bad.push({book: bi, day: d.day, what: 'Барракуда дня не сходится со стопкой', end: B.end, stack: d.stack_b});
     // Оплата одной суммой (pay) берёт из стопки не больше, чем в ней есть: день с
     // такой оплатой не может увести стопку ниже нуля (ниже, чем она уже была).
     if(d.manual && d.manual.pay != null && B.end < Math.min(0, B.from + B.aside + B.mvB) - 0.011) bad.push({book: bi, day: d.day, what: 'оплата увела стопку Барракуды в минус', from: B.from, end: B.end});
   });
-  const m = fbDdcMonthParts(b);
-  const end = m.from + m.p.inSum - m.p.outSum;
-  if(Math.round(end - n(m.fact))) bad.push({book: bi, what: 'ДДС месяца не сходится с сейфом', end, safe: m.fact});
-  // месяц = сумма дней
-  let s = 0; (b.days || []).filter(d => !d.future).forEach(d => { const p = fbDdcParts(d); s += p.inSum - p.outSum; });
-  if(Math.abs(s - (m.p.inSum - m.p.outSum)) > 0.011) bad.push({book: bi, what: 'ДДС месяца ≠ сумме дней', days: s, month: m.p.inSum - m.p.outSum});
+  if(live.length) ддс(b, bi, live[0].day, live[live.length - 1].day, 'ДДС месяца не сходится с сейфом');
 });
 const kinds = {}; bad.forEach(x => { kinds[x.what] = (kinds[x.what] || 0) + 1; });
 console.log(JSON.stringify({n: books.length, bad: bad.slice(0, 20), total: bad.length, kinds}));
 '''
     with tempfile.TemporaryDirectory() as tmp:
-        open(os.path.join(tmp, "t.js"), "w", encoding="utf-8").write(js)
+        open(os.path.join(tmp, "t.mjs"), "w", encoding="utf-8").write(js)
         json.dump(books, open(os.path.join(tmp, "b.json"), "w", encoding="utf-8"), default=str)
-        r = subprocess.run(["node", os.path.join(tmp, "t.js"), os.path.join(tmp, "b.json")], capture_output=True, text=True)
+        r = subprocess.run(["node", os.path.join(tmp, "t.mjs"), os.path.join(tmp, "b.json")], capture_output=True, text=True)
     if r.returncode:
         return [{"what": "node упал", "err": r.stderr[-600:]}], 0
     res = json.loads(r.stdout)
@@ -376,9 +401,19 @@ console.log(JSON.stringify({n: books.length, bad: bad.slice(0, 20), total: bad.l
 def для_экрана(book, days, opening):
     """Достроить книгу ядра до того, что отдаёт сервер (finance_routes.build)."""
     for d, src in zip(book["days"], days):
-        d.update(pending=bool(src.get("pending")), future=False, ins=[], extra_manual=src.get("extra_rp"),
-                 manual={k: src.get(k) for k in calc.DAY_MANUAL}, supplies=[])
-    return {"days": book["days"], "opening": opening, "safe": book["safe"], "month": "2026-09"}
+        # как у сервера: Доп РП+ = вписанное руками + приходы; вывод крипты в наличные — приход
+        # из крипты (cr_cash ядра — его часть Доп РП+); у записей — id, как у записей книги;
+        # дни — настоящими датами (в ядре бывает и «31 сентября»: октябрь, тот же 31 день)
+        вывод = float(src.get("cr_cash") or 0)
+        k = d["day"][-2:]
+        d.update(day=f"2026-10-{k}", pending=bool(src.get("pending")), future=False,
+                 ins=[{"id": f"w{k}", "amount": вывод, "src": "crypto", "comment": "Из крипты"}] if вывод else [],
+                 extra_manual=round(float(src.get("extra_rp") or 0) - вывод, 2),
+                 expenses=[{**e, "id": f"e{k}-{i}"} for i, e in enumerate(d.get("expenses") or [])],
+                 payouts=[{**e, "id": f"p{k}-{i}"} for i, e in enumerate(d.get("payouts") or [])],
+                 moves=[{**e, "id": f"m{k}-{i}"} for i, e in enumerate(d.get("moves") or [])],
+                 manual={k2: src.get(k2) for k2 in calc.DAY_MANUAL}, supplies=[])
+    return {"days": book["days"], "opening": opening, "safe": book["safe"], "month": "2026-10"}
 
 
 # ── сервер целиком: настоящая книга и настоящие ручки на базе в памяти ──────
@@ -721,7 +756,7 @@ def main():
             break
     print(f"ядро: {a.core} месяцев против второй модели — бед {len(БЕДЫ)}")
     плохо, всего = экран(books)
-    print(f"экран (ДДС дня, ДДС месяца, Барракуда): {len(books)} месяцев — расхождений {всего}")
+    print(f"экран (отчёт ДДС за день и за месяц, Барракуда): {len(books)} месяцев — расхождений {всего}")
     for x in плохо[:8]:
         print("   ", x)
     было = len(БЕДЫ)

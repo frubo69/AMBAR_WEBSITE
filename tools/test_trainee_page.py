@@ -497,7 +497,7 @@ def страница(F):
     eq("под ведомостью — «Добавить ученика»", 'data-action="add-trainee" onclick="pytNewGo()"' in src, True)
     eq("в «Зарплатах» из «РП−» учеников нет", "pay.roles || []).filter(r => r.id !== 'trainee')" in src, True)
     eq("«Кто на каком районе» снимает оболочки других разделов (после «Зарплат» карточки районов сжимались)",
-       bool(re.search(r"async function crewOpen\(\)\{[^}]*?classList\.remove\('pen-ui', 'sdc', 'cfd', 'cdy', 'sfe', 'pyr'", src, re.S)), True)
+       bool(re.search(r"async function crewOpen\(\)\{[^}]*?classList\.remove\('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'pyr'", src, re.S)), True)
     eq("в «Кто на каком районе» ученик стоит за наставником, счёт района — одной скобкой, ниже — карточка «Ученики»",
        ("crewTrOf(S, d, n).map(crewTrChip)" in src, "${crewTrCount(S, d)}" in src, "${crewTraineesHtml(S)}" in src), (True, True, True))
     eq("строка ученика в «Расходах смены» — своя", "if(r.trainee) return expTrRow(r);" in src, True)

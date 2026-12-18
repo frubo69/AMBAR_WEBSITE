@@ -2398,6 +2398,33 @@ async def car_set_rent(cid: str, rent: str, by: str = "") -> bool:
     return r.matched_count > 0
 
 
+async def car_set_rent_if(cid: str, expect: str, rent: str, by: str = "") -> bool:
+    """Как car_set_rent, но только если рент машины сейчас — expect ("" — ни за
+    каким, поля может и не быть): пакет машин из «Бюджета» (пакет AMBAR-Бюджет v9,
+    18 дек 2026) пишется целиком или никак — не сошлось, кто-то успел раньше."""
+    db = _db_or_none()
+    if db is None: return False
+    flt = {"_id": cid, "rent": expect} if expect else {"_id": cid, "$or": [{"rent": ""}, {"rent": None}]}
+    r = await db.cars.update_one(flt, {"$set": {"rent": rent or "", "rent_at": datetime.now(timezone.utc),
+                                                "rent_by": str(by or "")[:40]}})
+    return r.matched_count > 0
+
+
+async def car_rent_log_get(rid: str) -> dict | None:
+    """Пакет машин с этим id запроса уже записан — его запись в журнале."""
+    db = _db_or_none()
+    if db is None or not rid: return None
+    return await db.car_rent_log.find_one({"_id": rid})
+
+
+async def car_rent_log_add(doc: dict) -> None:
+    """Журнал пакетов машин между рентами: id запроса, месяц, кто, какие машины
+    откуда куда (статьи месяца и названия рентов)."""
+    db = _db_or_none()
+    if db is None: return
+    await db.car_rent_log.insert_one({**doc, "at": datetime.now(timezone.utc)})
+
+
 async def cars_rent_rename(old: str, new: str) -> int:
     """Рент переименовали в бюджете — его машины переезжают на новое название."""
     db = _db_or_none()

@@ -1,5 +1,6 @@
 """«Бюджет» — все экраны пакета AMBAR-Бюджет-все-экраны (17 дек 2026), встроенные в STAR: модуль пакета
-owner/ambar-budget.mjs (с owner/data.mjs и owner/ambar-budget.css, байт в байт как в пакете) и переходник
+owner/ambar-budget.mjs (с owner/data.mjs и owner/ambar-budget.css, байт в байт как в пакете; у модуля v9 — одна
+правка fleetDismiss, см. ПРАВКА_МОДУЛЯ) и переходник
 страницы (BUD, bud* в owner/index.html): снимок месяца для модуля из книги финансов и «Истории» аренды,
 команды модуля — на прежние ручки книги.
 
@@ -33,11 +34,19 @@ api_server.handle_static. Ожидаемое — вторым счётом: чт
   Д. Раздача и страница: файлы модуля — 200 и без кэша, .mjs — text/javascript, файлы — как в пакете;
      стиль и модуль подключены по разу, прежний вход в «Бюджет» не открывается, шрифты модуля — только
      в #ab-budget.
-  Е. Чуткость: порчи сервера и страницы ловятся пунктами.
+  Ж. Пакет v9 (18 дек 2026): автопарк — машины общего списка (db.cars) в снимке нынешнего месяца, ренткар
+     машины — статья рента месяца; прошлый месяц — без автопарка, автопарк не прочитан — тоже; перенос машин
+     одним пакетом (POST book/car/assign): проверка пакета модуля (checkVehicleChanges) до записи и после,
+     сумм и прошлых месяцев не трогает, где машина сейчас — сверяется (другой экран успел — «Данные
+     изменились», книга перечитывается), повтор с тем же id запроса не пишет второй раз, пакет — целиком
+     или никак (и в гонке — назад), прошлый месяц и чужой id запроса — отказ; рент с машинами не убирается;
+     оклад 0 — нулём; подпись человека — дни на работе.
+  Е. Чуткость: порчи сервера и страницы ловятся пунктами. Порчи гоняются долями в нескольких процессах
+     (этот же файл с BUD_SHARD=k/n): подряд их ~90 прогонов сценария — дольше 600 с, что run_all даёт тесту.
 
-    python3 tools/test_budget_module.py           (BUD_FAST=1 — без порч)
+    python3 tools/test_budget_module.py           (BUD_FAST=1 — без порч, BUD_ONLY=<часть имени> — эти порчи)
 """
-import asyncio, hashlib, inspect, json, os, pathlib, re, sys, tempfile
+import aiohttp, asyncio, hashlib, inspect, json, os, pathlib, re, sys, tempfile
 from datetime import datetime, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -69,10 +78,16 @@ logging.disable(logging.CRITICAL)
 ДАННЫЕ = os.path.join(ROOT, "owner", "data.mjs")
 СТИЛЬ = os.path.join(ROOT, "owner", "ambar-budget.css")
 ЛИЦЕНЗИЯ = os.path.join(ROOT, "owner", "LUCIDE-LICENSE.txt")
-# хеши файлов пакета (строки BEGIN FILE пакета 17 дек 2026)
-ХЕШИ = {МОДУЛЬ: "c323549ec792f6ab162a08bf05a1a165f43e3c64bbdd93af5c1e7de585f306bc",
-        ДАННЫЕ: "6f1cd2e4ed7529629372b4f574f5f58f39d1aa899b46c2f1d38b910fd18baa86",
-        СТИЛЬ: "a947eb17124693429c2bbb69c5d6916c84895f4741191d9260ad619d43150e5f",
+# хеши файлов пакета: v9 (18 дек 2026) — цели TARGET его заплатки к пакету 17 дек; лицензия — пакета 17 дек.
+# Модуль — v9 с одной правкой: fleetDismiss сперва убирает подложку, потом возвращает строку ошибки к низу формы
+# (в v9 — наоборот: в общем «Автопарке» нижняя полоса формы есть только внутри подложки «Перенести машину?»,
+# insertBefore бросает NotFoundError, «Отмена» и крестик окно не закрывают — так и на стенде пакета, qa.html).
+МОДУЛЬ_ПАКЕТА = "ca8f0875b7b4fa26d990091bba832c8b34ece98d28756c14ce5f1f0299ea7c1a"
+ПРАВКА_МОДУЛЯ = (" error.hidden=true;sheet.insertBefore(error,q('.rf-toolbar',sheet));\n cover.remove();\n",
+                 " error.hidden=true;cover.remove();sheet.insertBefore(error,q('.rf-toolbar',sheet));\n")
+ХЕШИ = {МОДУЛЬ: "75f42635c16093be9f91e6e5e15720542e18b9ffce551f420e1020aa9f99e981",
+        ДАННЫЕ: "bb85ab4d7134c70934567cfb6e96f7089a180b97940d11789b4a95f0475ad291",
+        СТИЛЬ: "dd30526a6967ddac113e51ba34bd7f80376cf0b2490018b7432b110eb870e175",
         ЛИЦЕНЗИЯ: "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57"}
 СЕГОДНЯ = ["2026-12-16"]
 КУРС = 3.67                                     # наличный курс доллара, что тест дал книге
@@ -299,11 +314,12 @@ def _const(src, head):
          ("const BUD_ROLE = ", _line), ("const BUD_ROLE_KEY = ", _line), ("const BUD_PAY = ", _line), ("const BUD_LEFT_KEY = ", _line),
          ("const MONTHS_GEN = ", _const), ("const MONTHS_RU = ", _line),
          ("fbFmt", _fn), ("fbDayT", _fn), ("fbPayWayT", _fn), ("fbNormMonPrep", _fn), ("escS", _fn),
-         ("budMonth", _fn), ("budHex", _fn), ("budLineId", _fn), ("budPersonId", _fn), ("budHash", _fn),
+         ("fbWorkDm", _fn), ("fbWorkLastDay", _fn), ("fbWorkLbl", _fn),
+         ("budMonth", _fn), ("budHex", _fn), ("budLineId", _fn), ("budPersonId", _fn), ("budVehId", _fn), ("budHash", _fn),
          ("budAddDays", _fn), ("budFit", _fn), ("budHow", _fn), ("budPayDesc", _fn), ("budIcon", _fn),
          ("budDeps", _fn), ("budDeposit", _fn), ("budBuild", _fn), ("budUse", _fn), ("budAbort", _fn),
          ("budWait", _fn), ("budLoad", _fn), ("budCan", _fn), ("budConflict", _fn), ("budNo", _fn),
-         ("budSpan", _fn), ("budCall", _fn), ("budMutate", _fn), ("budRun", _fn), ("budReceipt", _fn),
+         ("budSpan", _fn), ("budCall", _fn), ("budMutate", _fn), ("budMutateGo", _fn), ("budRun", _fn), ("budReceipt", _fn),
          ("budOnView", _fn), ("budLeave", _fn), ("budHost", _fn), ("accFinBud", _fn), ("budKbOut", _fn),
          ("budBack", _fn), ("budRepaint", _fn), ("budDayTick", _fn), ("budUnmount", _fn))
 
@@ -316,7 +332,7 @@ globalThis.localStorage = {getItem(){ return null; }, setItem(){}};
 let TODAY = IN.today;
 function _dayIsoFor(){ return TODAY; }
 function fbMonthNow(){ return TODAY.slice(0, 7); }
-const FB = {months: {}, month: TODAY.slice(0, 7), seq: 0, applied: 0};
+const FB = {months: {}, at: {}, month: TODAY.slice(0, 7), seq: 0, applied: 0};
 const NET = []; let NETFAIL = null;
 const ownerApi = {async ownerFetch(path, o = {}){
   const method = o.method || 'GET';
@@ -335,11 +351,12 @@ function fbApply(b, seq){
   if(!b || !b.month) return;
   if(seq === undefined) seq = ++FB.seq;
   if(seq < FB.applied) return;
-  FB.applied = seq; FB.months[b.month] = b;
+  FB.applied = seq; FB.months[b.month] = b; FB.at[b.month] = Date.now();
   for(const m of Object.keys(FB.months)) if(m > b.month) delete FB.months[m];
 }
+// как fbStale на странице: в памяти и не помечена «не та» (FB.at = 0) — из памяти
 async function fbLoad(month, force){
-  if(!force && FB.months[month]) return FB.months[month];
+  if(!force && FB.months[month] && FB.at[month] !== 0) return FB.months[month];
   const seq = ++FB.seq, b = await ownerApi.ownerFetch('/api/owner/finance/book', {params: {month}});
   fbApply(b, seq); return FB.months[month] || b;
 }
@@ -390,20 +407,33 @@ for(const st of IN.steps){
     if(st.op === 'today'){ TODAY = st.v; R.push(null); continue; }
     if(st.op === 'snap'){
       FB.month = st.month;
+      if(st.fresh) delete FB.months[st.month];
       let snap = null, err = null;
       try{ snap = await budLoad(st.month); }catch(e){ err = String(e && e.message || e); }
       R.push({snap, err, prep: snap ? prep(snap) : null, book: st.book ? await raw(st.month) : null}); continue;
     }
     if(st.op === 'can'){ R.push(budCan(fill(st.cmd)) === true); continue; }
     if(st.op === 'mutate'){
-      const c = st.same && last ? last : {...fill(st.cmd), requestId: 'rq-' + R.length};
+      const c = st.same && last ? last : {...fill(st.cmd), requestId: 'rq-' + String(R.length).padStart(8, '0')};
       last = c; NET.length = 0; TOASTS.length = 0; NETFAIL = st.netfail || null;
+      // автопарк — как модуль (write): пакет проверяется по снимку модуля до записи (checkVehicleChanges), ответ — после
+      let pre = null, verify = null, post = null;
+      if(st.fleet){ try{ verify = prepareBudget(BUD.snap, BUD.snap.month).checkVehicleChanges(c.changes); }catch(e){ pre = String(e && e.message || e); } }
       let res = null, err = null;
       try{ res = await budMutate(c); }catch(e){ err = {code: e.code || null, status: e.status || null, local: !!e.local, msg: String(e && e.message || e)}; }
+      if(st.fleet && res && verify){ try{ verify(prepareBudget(res.snapshot, res.snapshot.month)); post = true; }catch(e){ post = String(e && e.message || e); } }
       R.push({ok: !err, err, createdId: res && res.createdId, unchanged: res && res.unchanged, was: c.version,
               snap: res && res.snapshot, prep: res ? prep(res.snapshot) : null, net: NET.map(x => [x[0], x[1], x[2]]),
-              toasts: TOASTS.slice(), pend: BUD.pend, book: st.book ? await raw(st.book) : null});
+              toasts: TOASTS.slice(), pend: BUD.pend, book: st.book ? await raw(st.book) : null, rid: c.requestId,
+              fleet: st.fleet ? [pre, post] : null});
       continue;
+    }
+    // запись с другого экрана (например, «РП−»): мимо страницы, книга в её памяти остаётся прежней
+    if(st.op === 'post'){
+      const r = await fetch(BASE + '/api/owner/finance/' + st.path, {method: 'POST', headers: {'Content-Type': 'application/json',
+        'Authorization': 'tma 1'}, body: JSON.stringify({...st.body, as: 'Тест'})});
+      await r.text().catch(() => '');           // тело дочитать: иначе соединение висит и node не выходит ~30 с
+      R.push({status: r.status}); continue;
     }
     if(st.op === 'receipt'){
       let err = null;
@@ -456,7 +486,8 @@ async function glue(){
   MOD.fail = true; el('accMid').innerHTML = ''; await accFinBud(); G.fail = el('accMid').innerHTML; MOD.fail = false;
   return G;
 }
-console.log(JSON.stringify(R));
+// ответ — и выйти (после записи в трубу целиком): незакрытые соединения и таймеры не держат прогон
+process.stdout.write(JSON.stringify(R) + '\n', () => process.exit(0));
 """
 
 
@@ -607,6 +638,146 @@ async def сценарий_команды(src):
     return await с_клиентом(ход)
 
 
+# Машины общего списка (выдуманные): ключ, модель, номер, рент (название статьи), свой id — у машины, заведённой
+# из записи водителя, id — «car_» и номер, бывает кириллицей
+МАШИНЫ = (("A", "Nissan Sunny", "T 501", "Рент Nissan", None), ("B", "Toyota Yaris", "T 502", "Рент Toyota", None),
+          ("C", "Kia Pegas", "T 503", "", None), ("D", "Hyundai Accent", "Ж 777", "", "car_Ж777"),
+          ("E", "Mitsubishi Attrage", "", "Рент Старый", None), ("F", "", "T 506", "", None))
+
+
+def vid(cid):
+    """id машины для модуля — как budVehId страницы: латиница, цифры, _ и - как есть, иначе «x» и байты."""
+    return "v-" + (cid if re.fullmatch(r"[\w-]+", cid, re.ASCII) else "x" + _hex(cid))
+
+
+async def _сырой(base, method, path, body):
+    async with aiohttp.ClientSession() as ses:
+        async with ses.request(method, base + "/api/owner/finance/" + path, json={**body, "as": "Тест"},
+                               headers={"Authorization": "tma 1"}) as r:
+            try:
+                j = await r.json()
+            except Exception:                    # noqa: BLE001
+                j = {}
+            return r.status, j.get("error")
+
+
+async def _рент(cid):
+    return str(next((c.get("rent") or "" for c in await db.cars_all() if str(c.get("_id")) == cid), "нет машины"))
+
+
+async def сценарий_автопарк(src):
+    async def ход(post, книга, base):
+        ид = await засев(post)
+        r = await post("book/budget", {"month": "2026-12", "name": "Рент Kia", "plan": 6000, "group": "car", "period": 1,
+                                       "next": "2026-12-20", "span": 0, "note": ""})
+        ид["KIA"] = r.get("id")
+        М = {}
+        for k, model, plate, rent, own in МАШИНЫ:
+            if own:
+                await db._db.cars.insert_one({"_id": own, "model": model, "color": "", "plate": plate, "driver": "", "rent": ""})
+                cid = own
+            else:
+                cid = await db.car_add(model, "белый", plate)
+            if rent:
+                await db.car_set_rent(cid, rent, "Тест")
+            М[k] = cid
+        # вышел на работу 15 декабря — подпись «с 15.12», 17 дней из 31
+        await post("book/pay/person", {"name": "Тест Приехал", "role": "operator", "month": "2026-12"})
+        await post("book/pay/month", {"month": "2026-12", "name": "Тест Приехал", "field": "rate", "value": 3100, "cur": "AED"})
+        await post("book/pay/work", {"name": "Тест Приехал", "action": "start", "day": "2026-12-15", "month": "2026-12"})
+
+        def V(k):
+            return vid(М[k])
+
+        def ch(k, a, b):
+            return {"id": V(k), "from": L(ид, a) if a else None, "to": L(ид, b) if b else None}
+        шаги = [
+            {"op": "snap", "month": "2026-12", "book": True},                                              # 0
+            {"op": "snap", "month": "2026-11"},                                                            # 1
+            {"op": "snap", "month": "2026-12"},                                                            # 2
+            {"op": "can", "cmd": {"kind": "assignVehicles"}},                                              # 3
+            {"op": "mutate", "fleet": True, "book": "2026-12",
+             "cmd": {"kind": "assignVehicles", "changes": [ch("C", None, "RN")]}},                         # 4
+            {"op": "mutate", "fleet": True, "book": "2026-12",
+             "cmd": {"kind": "assignVehicles", "changes": [ch("A", "RN", "RT"), ch("B", "RT", None)]}},   # 5
+            {"op": "post", "path": "book/car/rent", "body": {"month": "2026-12", "car": М["C"], "rent": ""}},  # 6
+            {"op": "mutate", "fleet": True, "book": "2026-12",
+             "cmd": {"kind": "assignVehicles", "changes": [ch("C", "RN", "RT")]}},                         # 7
+            {"op": "snap", "month": "2026-12"},                                                            # 8
+            {"op": "mutate", "fleet": True, "netfail": "after",
+             "cmd": {"kind": "assignVehicles", "changes": [ch("D", None, "RT")]}},                         # 9
+            {"op": "mutate", "fleet": True, "same": True, "book": "2026-12", "cmd": {}},                   # 10
+            {"op": "mutate", "fleet": True, "netfail": "before",
+             "cmd": {"kind": "assignVehicles", "changes": [ch("E", None, "RN")]}},                         # 11
+            {"op": "mutate", "fleet": True, "same": True, "book": "2026-12", "cmd": {}},                   # 12
+            {"op": "mutate", "book": "2026-12", "cmd": {"kind": "remove", "id": L(ид, "RT")}},            # 13
+            {"op": "mutate", "book": "2026-12", "cmd": {"kind": "remove", "id": L(ид, "KIA")}},           # 14
+            # прошлый месяц после всех перестановок машин — перечитан с сервера
+            {"op": "snap", "month": "2026-11", "fresh": True},                                             # 15
+            {"op": "snap", "month": "2026-12"},                                                            # 16
+            {"op": "mutate", "book": "2026-12", "cmd": {"kind": "create", "group": "pay", "values": {
+                "title": "Тест Ноль", "amount": 0, "currency": "AED", "role": 0}}},                       # 17
+            {"op": "mutate", "book": "2026-12", "cmd": {"kind": "edit", "id": P("Тест Офис"), "values": {
+                "amount": 0, "currency": "AED"}}},                                                         # 18
+            {"op": "mutate", "book": "2026-12", "cmd": {"kind": "edit", "id": P("Тест Старший"), "values": {
+                "amount": 2500, "currency": "$"}}},                                                        # 19
+            {"op": "today", "v": "2027-01-01"},                                                            # 20
+            {"op": "can", "cmd": {"kind": "assignVehicles"}},                                              # 21
+            {"op": "today", "v": СЕГОДНЯ[0]}]                                                              # 22
+        у = await узел(src, base, шаги)
+        после = {k: await _рент(М[k]) for k in М}
+        Д = {}
+        if "R" in у and len(у["R"]) == len(шаги):
+            rid4 = у["R"][4].get("rid") or ""
+            Д["ноябрь"] = await _сырой(base, "POST", "book/car/assign", {
+                "month": "2026-11", "request_id": "rq-direct-0001", "changes": [{"car": М["C"], "from": None, "to": ид["RN"]}]})
+            Д["чужой id"] = await _сырой(base, "POST", "book/car/assign", {
+                "month": "2026-12", "request_id": rid4, "changes": [{"car": М["B"], "from": None, "to": ид["RN"]}]})
+            Д["короткий id"] = await _сырой(base, "POST", "book/car/assign", {
+                "month": "2026-12", "request_id": "rq1", "changes": [{"car": М["B"], "from": None, "to": ид["RN"]}]})
+            Д["пакет"] = (*await _сырой(base, "POST", "book/car/assign", {
+                "month": "2026-12", "request_id": "rq-direct-0002",
+                "changes": [{"car": М["C"], "from": None, "to": ид["RN"]}, {"car": М["B"], "from": ид["RN"], "to": None}]}),
+                await _рент(М["C"]), await _рент(М["B"]))
+            Д["убрать"] = (*await _сырой(base, "DELETE", "book/budget", {"id": ид["RT"]}),
+                           "Рент Toyota" in _lines(await книга("2026-12")))
+            # гонка: пока пакет писался, вторую машину переставили на другом экране — пакет назад целиком
+            было, n = getattr(db, "car_set_rent_if", None), [0]
+
+            async def гонка(cid, expect, rent, by=""):
+                n[0] += 1
+                if n[0] == 2:
+                    await db.car_set_rent(cid, "Рент Nissan", "другой экран")
+                return await было(cid, expect, rent, by)
+            if было is None:                      # прежний сервер: записи «если машина там, где была» нет
+                Д["гонка"] = ("нет db.car_set_rent_if",)
+            else:
+                db.car_set_rent_if = гонка
+                try:
+                    Д["гонка"] = (*await _сырой(base, "POST", "book/car/assign", {
+                        "month": "2026-12", "request_id": "rq-direct-0003",
+                        "changes": [{"car": М["C"], "from": None, "to": ид["RN"]}, {"car": М["B"], "from": None, "to": ид["RT"]}]}),
+                        await _рент(М["C"]), await _рент(М["B"]))
+                finally:
+                    db.car_set_rent_if = было
+            лог = await db._db.car_rent_log.find({}).to_list(100)
+            Д["журнал"] = sorted((x["_id"] == у["R"][9].get("rid"), len(x.get("changes") or [])) for x in лог)
+            Д["журнал D"] = [[(c["car"] == М["D"], c["from_line"], c["to_line"], c["from"], c["to"]) for c in x["changes"]]
+                             for x in лог if x["_id"] == у["R"][9].get("rid")]
+            # автопарк не прочитан (база машин не ответила) — у модуля «Нет данных об автопарке», а не «Автопарк пуст»
+            всё = db.cars_all
+
+            async def нет():
+                raise RuntimeError("машины не прочитаны")
+            db.cars_all = нет
+            try:
+                Д["без машин"] = await узел(src, base, [{"op": "snap", "month": "2026-12", "book": True}])
+            finally:
+                db.cars_all = всё
+        return {"ид": ид, "машины": М, "у": у, "после": после, "прямо": Д}
+    return await с_клиентом(ход)
+
+
 async def сценарий_связка(src):
     return {"у": await узел(src, "", [{"op": "glue"}])}
 
@@ -626,7 +797,8 @@ async def раздача():
 
 async def сценарии(src):
     return {"снимок": await сценарий_снимок(src), "права": await сценарий_права(src),
-            "команды": await сценарий_команды(src), "связка": await сценарий_связка(src), "раздача": await раздача()}
+            "команды": await сценарий_команды(src), "связка": await сценарий_связка(src), "раздача": await раздача(),
+            "автопарк": await сценарий_автопарк(src)}
 
 
 # ── Проверки ─────────────────────────────────────────────────────────────────
@@ -919,6 +1091,125 @@ def проверки_команд(Ф):
        (R[28]["ok"], (окт.get("Сентябрьская") or {}).get("plan")), (True, 777))
 
 
+def проверки_автопарка(Ф):
+    раздел("── Ж. Автопарк, оклад нулём, подпись человека (пакет v9) ──")
+    А = Ф["автопарк"]
+    у = А["у"]
+    if "R" not in у:
+        eq("переходник нашёлся и исполнился", у, "R")
+        return
+    eq("засев — без отказов ручек", А["отказы"], [])
+    R = у["R"]
+    упали = [x.get("crash") for x in R if isinstance(x, dict) and x.get("crash")]
+    eq("шаги исполнились: 23, без падений", (len(R), упали), (23, []))
+    if len(R) != 23 or упали:
+        return
+    ид, М = А["ид"], А["машины"]
+
+    def V(k):
+        return vid(М[k])
+
+    def sn(i):
+        return R[i].get("snap") or {}
+
+    def bk(i):
+        return R[i].get("book") or {}
+
+    def авто(snap):
+        return {v["id"]: (v["model"], v["plate"], v["rentId"]) for v in snap.get("vehicles") or []}
+
+    def на(snap, k):
+        return next((v["rentId"] for v in snap.get("vehicles") or [] if v["id"] == V(k)), "нет машины")
+
+    def в_книге(b, k):
+        return next(((c.get("rent"), c.get("line")) for c in b.get("cars") or [] if c.get("id") == М[k]), None)
+
+    def ppl(i):
+        return {p["name"]: p for p in ((bk(i).get("budget") or {}).get("salary") or {}).get("people") or []}
+
+    def записи(i):
+        return [(n[0], n[1]) for n in R[i]["net"] if n[0] != "GET"]
+    s0 = sn(0)
+    eq("снимок декабря с автопарком собран, проверка пакета проходит", (R[0].get("err"), (R[0].get("prep") or {}).get("ok")),
+       (None, True))
+    eq("автопарк — машины общего списка: модель, номер (нет — «—»), ренткар — статья рента этого месяца; "
+       "рента в месяце нет — без ренткара; id с кириллицей — латиницей",
+       авто(s0), {V("A"): ("Nissan Sunny", "T 501", L(ид, "RN")), V("B"): ("Toyota Yaris", "T 502", L(ид, "RT")),
+                  V("C"): ("Kia Pegas", "T 503", None), V("D"): ("Hyundai Accent", "Ж 777", None),
+                  V("E"): ("Mitsubishi Attrage", "—", None), V("F"): ("—", "T 506", None)})
+    eq("в книге у машины — модель и номер порознь, статья рента месяца",
+       [(c.get("model"), c.get("plate"), c.get("line")) for c in bk(0).get("cars") or [] if c.get("id") in (М["A"], М["E"])],
+       [("Mitsubishi Attrage", "", ""), ("Nissan Sunny", "T 501", ид["RN"])])
+    eq("прошлый месяц — без автопарка («Нет данных об автопарке»): сегодняшние закрепления туда не подставляются",
+       ("vehicles" in sn(1), (R[1].get("prep") or {}).get("ok")), (False, True))
+    eq("автопарк менять можно — нынешний месяц", R[3], True)
+    eq("C — в ренткар: проверка пакета до записи и подтверждение после (checkVehicleChanges)", (R[4]["ok"], R[4]["fleet"]),
+       (True, [None, True]))
+    тело = next((n[2] for n in R[4]["net"] if n[0] == "POST"), None) or {}
+    eq("…одна запись — пакет машин: машина общего списка, откуда и куда — статьи месяца, id запроса модуля",
+       (записи(4), тело.get("changes"), тело.get("request_id") == R[4]["rid"]),
+       ([("POST", "/api/owner/finance/book/car/assign")], [{"car": М["C"], "from": "", "to": ид["RN"]}], True))
+    eq("…в общем списке машин: C — за «Рент Nissan» (тот же рент видят «РП−» и «Бензин»)", в_книге(bk(4), "C"),
+       ("Рент Nissan", ид["RN"]))
+    eq("перенос и открепление одним пакетом: A — в Toyota, B — без ренткара; подтверждение проходит",
+       (R[5]["ok"], R[5]["fleet"], на(sn(5), "A"), на(sn(5), "B"), записи(5)),
+       (True, [None, True], L(ид, "RT"), None, [("POST", "/api/owner/finance/book/car/assign")]))
+    без = lambda x: {k: v for k, v in x.items() if k not in ("vehicles", "version")}   # noqa: E731
+    eq("машины между ренткарами не трогают денег: суммы, платежи, даты, депозиты и итоги — те же", без(sn(5)) == без(sn(2)),
+       True)
+    eq("C уже сняли на другом экране, снимок старый — «Данные изменились», ничего не записано",
+       (R[6]["status"], (R[7]["err"] or {}).get("code"), записи(7), в_книге(bk(7), "C")),
+       (200, "CONFLICT", [("POST", "/api/owner/finance/book/car/assign")], ("", "")))
+    eq("…после «Данные изменились» книга перечитывается с сервера: C — без ренткара", на(sn(8), "C"), None)
+    eq("ответа не было: ошибка без статуса, команда запомнена", ((R[9]["err"] or {}).get("status"), R[9]["pend"] is not None),
+       (None, True))
+    eq("…запись прошла — повтор с тем же id запроса не пишет второй раз, подтверждение проходит",
+       (R[10]["ok"], R[10]["fleet"], R[10]["rid"] == R[9]["rid"], записи(10), на(sn(10), "D"), (А["прямо"] or {}).get("журнал D")),
+       (True, [None, True], True, [("POST", "/api/owner/finance/book/car/assign")], L(ид, "RT"),
+        [[(True, "", ид["RT"], "", "Рент Toyota")]]))
+    eq("связь оборвалась до записи — повтор пишет, один раз",
+       ((R[11]["err"] or {}).get("status"), R[12]["ok"], R[12]["fleet"], на(sn(12), "E")), (None, True, [None, True], L(ид, "RN")))
+    eq("рент, за которым машины, не убирается — «Данные изменились», рент на месте",
+       ((R[13]["err"] or {}).get("code"), "Рент Toyota" in _lines(bk(13))), ("CONFLICT", True))
+    eq("рент без машин убирается", (R[14]["ok"], "Рент Kia" in _lines(bk(14))), (True, False))
+    eq("машины в общем списке после всех перестановок",
+       А["после"], {"A": "Рент Toyota", "B": "", "C": "", "D": "Рент Toyota", "E": "Рент Nissan", "F": ""})
+    eq("день сменился на январь — автопарк декабря менять нельзя", R[21], False)
+    eq("прошлый месяц после всех перестановок машин — тот же снимок, та же версия", sn(15) == sn(1) and bool(sn(1)), True)
+    # оклад нулём (пакет: «Подтверждённый ноль оставляй числом»)
+    нл = ppl(17).get("Тест Ноль") or {}
+    eq("новый человек с окладом 0 — в книге 0 (декабрь), у модуля 0 (не «Заполнить»)",
+       (R[17]["ok"], нл.get("rate"), (_row(sn(17), R[17].get("createdId")) or {}).get("amount"),
+        [n[2].get("month") for n in R[17]["net"] if n[0] == "POST"]), (True, 0, 0, ["2026-12", "2026-12"]))
+    оф = _row(sn(18), P("Тест Офис")) or {}
+    eq("оклад поправили на 0 — в книге 0, у модуля 0 AED (подтверждение модуля: сумма и валюта)",
+       (R[18]["ok"], (ppl(18).get("Тест Офис") or {}).get("rate"), оф.get("amount"), оф.get("currency") or "AED"),
+       (True, 0, 0, "AED"))
+    ст = _row(sn(19), P("Тест Старший")) or {}
+    eq("оклад 2 500 $ — в книге в долларах, у модуля «$» и дирхамы по курсу",
+       (R[19]["ok"], (ppl(19).get("Тест Старший") or {}).get("rate"), (ppl(19).get("Тест Старший") or {}).get("cur"),
+        ст.get("amount"), ст.get("currency"), ст.get("amountAED")), (True, 2500, "USD", 2500, "$", round(2500 * КУРС)))
+    пр = _row(s0, P("Тест Приехал")) or {}
+    eq("вышел 15 декабря — подпись «с 15.12», 17 дней, оклад за них", (пр.get("note"), пр.get("workedDays"), пр.get("planned")),
+       ("с 15.12", 17, 1700))
+    Д = А["прямо"]
+    if not Д:
+        eq("прямые запросы к ручке", Д, "есть")
+        return
+    eq("пакет за прошлый месяц — отказ", Д["ноябрь"], (409, "not_current"))
+    eq("тот же id запроса с другими машинами — отказ", Д["чужой id"], (409, "request_reused"))
+    eq("id запроса короче 8 знаков — отказ", Д["короткий id"], (400, "bad_request"))
+    eq("пакет, где вторая машина не там, — отказ целиком, первая не тронута", Д["пакет"], (409, "conflict", "", ""))
+    eq("убрать рент с машинами ручкой — отказ rent_has_cars, рент на месте", Д["убрать"], (409, "rent_has_cars", True))
+    eq("пока пакет писался, вторую машину переставили — отказ, первая возвращена", Д["гонка"],
+       (409, "conflict", "", "Рент Nissan"))
+    eq("журнал: запись на пакет — четыре, повтор второй не дал", Д["журнал"], [(False, 1), (False, 1), (False, 2), (True, 1)])
+    бм = (Д["без машин"].get("R") or [{}])[0] if isinstance(Д["без машин"], dict) else {}
+    eq("машины не прочитаны — у модуля нет автопарка («Нет данных»), а не пустой; в книге — пусто и cars_ok: false",
+       ("vehicles" in (бм.get("snap") or {}), (бм.get("prep") or {}).get("ok"), (бм.get("book") or {}).get("cars"),
+        (бм.get("book") or {}).get("cars_ok")), (False, True, [], False))
+
+
 def проверки_связки(Ф):
     раздел("── Г. Связка страницы с модулем ──")
     у = Ф["связка"]["у"]
@@ -958,9 +1249,88 @@ def проверки_раздачи(Ф):
        [Р_[p][0] for p in ("/owner/qa.html", "/owner/sample.mjs", "/owner/verify.mjs", "/owner/OTHER.txt")], [404] * 4)
 
 
+def _селекторы(css):
+    """Селекторы правил (и внутри @media) — текст перед «{», без комментариев и строк."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    css = re.sub(r"\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*'", "\"\"", css)
+    out, buf = [], ""
+    for ch in css:
+        if ch == "{":
+            if buf.strip() and not buf.strip().startswith("@"):
+                out.append(buf.strip())
+            buf = ""
+        elif ch in "};":
+            buf = ""
+        else:
+            buf += ch
+    return out
+
+
+def _части(sel):
+    out, d, cur = [], 0, ""
+    for ch in sel:
+        d += ch in "(["
+        d -= ch in ")]"
+        if ch == "," and not d:
+            out.append(cur.strip()); cur = ""
+        else:
+            cur += ch
+    return out + ([cur.strip()] if cur.strip() else [])
+
+
+def _стиль_задевает(src):
+    """Правила <style> страницы, что могут лечь на узлы модуля: последнее звено — только классы модуля (или голый
+    тег под классом модуля), звенья выше — то, что стоит над #ab-budget (#accMid, #accOv, body, html), или классы
+    модуля; селектор не под #ab-budget. Так было с .pr-line (строка отчёта по рекламе — на заголовке группы
+    «Зарплат») и .dp-head (шапка календаря — на шапке «Сумма депозита»)."""
+    css = open(os.path.join(ROOT, "owner", "ambar-budget.css"), encoding="utf-8").read()
+    mjs = open(МОДУЛЬ, encoding="utf-8").read()
+    КЛ = r"\.(-?[_a-zA-Z][\w-]*)"
+    мод = set(re.findall(КЛ, " ".join(_селекторы(css))))
+    for m in re.finditer(r"class=\\?[\"']([^\"']*)", mjs):
+        мод.update(t for t in re.split(r"\s+|\$\{[^}]*\}", m.group(1)) if re.fullmatch(r"-?[_a-zA-Z][\w-]*", t or ""))
+    атр = set(re.findall(r"\b([a-z][\w-]*)=\\?[\"']", mjs)) | {"hidden", "disabled", "inert", "open", "checked"}
+    ХОСТ_ID, ХОСТ_КЛ = {"accMid", "accOv"}, {"stk-mid", "stk-ov", "show", "bar-on", "bud"}
+
+    def звено(c, last):
+        c = re.sub(r"::?[\w-]+", "", c)
+        if re.match(r"^(html|body|:root)\b", c):
+            return not last
+        ids, cls = re.findall(r"#([\w-]+)", c), re.findall(КЛ, c)
+        if any(a not in атр for a in re.findall(r"\[\s*([\w-]+)", c)):
+            return False
+        if last:
+            return ("голый" if not cls else all(x in мод for x in cls)) if not ids else False
+        return all(i in ХОСТ_ID for i in ids) and all(x in мод or x in ХОСТ_КЛ for x in cls)
+
+    out = []
+    for st in re.findall(r"<style[^>]*>(.*?)</style>", src, flags=re.S):
+        for sel in _селекторы(st):
+            for p in _части(sel):
+                if "#ab-budget" in p:
+                    continue
+                cs = [c for c in re.split(r"\s*[>+~]\s*|\s+", re.sub(r"\((?:[^()]|\([^()]*\))*\)", "", p).strip()) if c]
+                if not cs:
+                    continue
+                last = звено(cs[-1], True)
+                if not last or not all(звено(c, False) for c in cs[:-1]):
+                    continue
+                if last == "голый" and not any(x in мод and x not in ХОСТ_КЛ for c in cs[:-1] for x in re.findall(КЛ, c)):
+                    continue
+                out.append(p[:80])
+    return out
+
+
 def проверки_файлов(src):
     for f, h in ХЕШИ.items():
-        eq(f"{os.path.basename(f)} — байт в байт как в пакете", hashlib.sha256(open(f, "rb").read()).hexdigest(), h)
+        if f == МОДУЛЬ:
+            м = open(f, encoding="utf-8").read()
+            eq("ambar-budget.mjs — как в пакете, кроме одной правки (fleetDismiss: сперва подложку)",
+               (м.count(ПРАВКА_МОДУЛЯ[1]), м.count(ПРАВКА_МОДУЛЯ[0]),
+                hashlib.sha256(м.replace(ПРАВКА_МОДУЛЯ[1], ПРАВКА_МОДУЛЯ[0]).encode("utf-8")).hexdigest()),
+               (1, 0, МОДУЛЬ_ПАКЕТА))
+        eq(f"{os.path.basename(f)} — байт в байт как в пакете" + (" (с этой правкой)" if f == МОДУЛЬ else ""),
+           hashlib.sha256(open(f, "rb").read()).hexdigest(), h)
     eq("стиль модуля подключён один раз", src.count('<link rel="stylesheet" href="ambar-budget.css">'), 1)
     eq("модуль грузится одним import", len(re.findall(r"import\('\./ambar-budget\.mjs'", src)), 1)
     eq("вход в «Бюджет» — один, это модуль", (len(re.findall(r"^async function accFinBud\(", src, re.M)),
@@ -980,6 +1350,8 @@ def проверки_файлов(src):
              if not m.group(0).lstrip().startswith("#accOv #ab-budget")]
     eq("свои имена шрифтов — только в правилах #ab-budget", чужие, [])
     eq("прежние страницы «Бюджета» с экрана не открываются", src.count("fbBudPages("), 2)
+    eq("стиль STAR не ложится на узлы модуля (классы модуля в правилах STAR — только под #ab-budget "
+       "или с :where(:not(#ab-budget *)))", _стиль_задевает(src), [])
 
 
 # ── Е. Чуткость ──────────────────────────────────────────────────────────────
@@ -1001,6 +1373,26 @@ def _подмена(mod, имя, a, b):
     ("водитель, вписанный руками, — без района", fr, "_people",
      '            add(str(d.get("_id")), d.get("role") or "other", districts=свой(d))\n    try:',
      '            add(str(d.get("_id")), d.get("role") or "other", districts=[])\n    try:'),
+    # пакет v9: автопарк
+    ("у машины нет статьи рента месяца", fr, "build", 'c["line"] = rl.get(c.get("rent") or "", "")', 'c["line"] = ""'),
+    ("машины не прочитаны — как «машин нет»", fr, "build", 'book["cars_ok"] = cars is not None', 'book["cars_ok"] = True'),
+    ("модель машины не передаётся", fr, "_book_cars", '"model": model,', ''),
+    ("номер машины не передаётся", fr, "_book_cars", '"plate": " ".join(str(c.get("plate") or "").split()),', ''),
+    ("пакет: где машина сейчас — не сверяется", fr, "handle_car_assign", 'by_name.get(was, "") != fr or ', ''),
+    ("пакет: повтор пишет второй раз", fr, "handle_car_assign", "        if done:\n", "        if False:\n"),
+    ("пакет: тот же id с другими машинами — принят", fr, "handle_car_assign",
+     '            if not same:\n                return _json({"error": "request_reused"}, 409)\n', ''),
+    ("пакет: прошлый месяц — принят", fr, "handle_car_assign",
+     '    if month != _biz_day()[:7]:\n        return _json({"error": "not_current"}, 409)\n', ''),
+    ("пакет: записанное не откатывается", fr, "handle_car_assign", "for car2, was2, rent2 in reversed(wrote):",
+     "for car2, was2, rent2 in []:"),
+    ("пакет: машина пишется без условия", db, "car_set_rent_if",
+     'flt = {"_id": cid, "rent": expect} if expect else {"_id": cid, "$or": [{"rent": ""}, {"rent": None}]}',
+     'flt = {"_id": cid}'),
+    ("пакет: журнал не пишется", fr, "handle_car_assign", "await db.car_rent_log_add({", "await asyncio.sleep(0, {"),
+    ("рент с машинами убирается", fr, "handle_budget_del", '            return _json({"error": "rent_has_cars"}, 409)\n',
+     '            pass\n'),
+    ("рент без машин не убирается", fr, "handle_budget_del", "if not twin and any(", "if not twin or any("),
 )
 
 ПОРЧИ_СТРАНИЦЫ = (
@@ -1080,6 +1472,35 @@ def _подмена(mod, имя, a, b):
     ("стрелка назад оболочки — мимо модуля", "  if(budBack()) return;\n", ""),
     ("переход в другой раздел — модуль остаётся", "  budUnmount();                                        // «Бюджет» (модуль пакета) — тоже\n", ""),
     ("шрифты «Бюджета» — на всю страницу", '#accOv #ab-budget .ab-phone{font-family:"AB Manrope"', '.ab-phone{font-family:"AB Manrope"'),
+    # пакет v9
+    ("автопарка нет в снимке", "  if(vehicles) snap.vehicles = vehicles;\n", ""),
+    ("автопарк — и в прошлых месяцах", "if(m === current && b.cars_ok === true && Array.isArray(b.cars)){",
+     "if(b.cars_ok === true && Array.isArray(b.cars)){"),
+    ("машины не прочитаны — «Автопарк пуст»", "b.cars_ok === true && ", ""),
+    ("id машины — как есть, с кириллицей", "return 'v-' + (/^[\\w-]+$/.test(id) ? id : 'x' + budHex(id));", "return 'v-' + id;"),
+    ("машина без модели — пустая модель", "model: String(c.model || '').trim() || '—'", "model: String(c.model || '').trim()"),
+    ("ренткар машины не виден", "rentId: rid && rentIds.has(rid) ? rid : null", "rentId: null"),
+    ("автопарк можно менять и в сменившемся месяце", "case 'assignVehicles': return s.month === fbMonthNow() && Array.isArray(s.vehicles);",
+     "case 'assignVehicles': return Array.isArray(s.vehicles);"),
+    ("пакет машин — без id запроса", "request_id: String(c.requestId || ''), changes", "changes"),
+    ("отказ пакета — не «Данные изменились»",
+     "try{ await budCall('/api/owner/finance/book/car/assign', {month: m, request_id: String(c.requestId || ''), changes}); }\n"
+     "      catch(e){ if(e && e.status === 409) throw budConflict(); throw e; }",
+     "await budCall('/api/owner/finance/book/car/assign', {month: m, request_id: String(c.requestId || ''), changes});"),
+    ("повтор пакета машин — «Данные изменились»", " && c.kind !== 'assignVehicles') throw budConflict();", ") throw budConflict();"),
+    ("после «Данные изменились» — книга из памяти",
+     "    if(e && e.code === 'CONFLICT' && c && c.month && FB.at) FB.at[c.month] = 0;\n", ""),
+    ("рент с машинами — сырой отказ",
+     "try{ await budCall('/api/owner/finance/book/budget', {id: x.l.id}, 'DELETE'); }\n"
+     "        catch(e){ if(e && e.status === 409) throw budConflict(); throw e; }",
+     "await budCall('/api/owner/finance/book/budget', {id: x.l.id}, 'DELETE');"),
+    ("оклад 0 у нового — не записывается", "if(v.amount != null && +v.amount >= 0)", "if(v.amount != null && +v.amount > 0)"),
+    ("оклад 0 при правке — сбрасывается", "field: 'rate', value: a,", "field: 'rate', value: a > 0 ? a : null,"),
+    ("подпись — без дней на работе", "FB_PERSON_SUB[_fbKey(name)] || '', fbWorkLbl(p), p.unit === 'day'",
+     "FB_PERSON_SUB[_fbKey(name)] || '', p.unit === 'day'"),
+    ("стиль STAR: плашка строки отчёта по рекламе — и на заголовке группы «Зарплат»",
+     ".pr-line:where(:not(#ab-budget *)){", ".pr-line{"),
+    ("стиль STAR: плашка календаря — и на шапке «Сумма депозита»", ".dp-head:where(:not(#ab-budget *)){", ".dp-head{"),
 )
 
 
@@ -1102,38 +1523,108 @@ async def проверки(src):
     проверки_снимка(Ф)
     проверки_прав(Ф)
     проверки_команд(Ф)
+    проверки_автопарка(Ф)
     проверки_связки(Ф)
     проверки_раздачи(Ф)
     проверки_файлов(src)
 
 
+def _порчи():
+    """Все порчи одним списком — сперва сервера, потом страницы; номер в нём — доля и порядок вывода."""
+    return ([("сервер", п) for п in ПОРЧИ] + [("страница", п) for п in ПОРЧИ_СТРАНИЦЫ])
+
+
+def _порча_нужна(п):
+    return not (os.environ.get("BUD_ONLY") and os.environ["BUD_ONLY"] not in п[0])
+
+
+МЕТКА = "@@порча "
+ДОЛЕЙ = max(2, min(8, (os.cpu_count() or 4) - 2))
+
+
+async def доля(k, n):
+    """Процесс-доля (BUD_SHARD=k/n): чистый прогон, порчи с номером i % n == k, снова чистый прогон —
+    каждое тихо, ответ — строки МЕТКА + json (их собирает поломки(); пункты считает только он)."""
+    чистая = open(СТРАНИЦА, encoding="utf-8").read()
+
+    def ответ(i, поймано, упал):
+        print(МЕТКА + json.dumps({"i": i, "поймано": поймано, "упал": упал}, ensure_ascii=False), flush=True)
+
+    ответ(-2, *await _тихо(lambda: проверки(чистая)))
+    for i, (вид, п) in enumerate(_порчи()):
+        if i % n != k or not _порча_нужна(п):
+            continue
+        if вид == "сервер":
+            имя, mod, функция, a, b = п
+            было = _подмена(mod, функция, a, b)
+            try:
+                поймано, упал = await _тихо(lambda: проверки(чистая))
+            finally:
+                setattr(mod, функция, было)
+        else:
+            имя, a, b = п
+            if чистая.count(a) != 1:
+                continue                                    # пишет главный процесс
+            испорчена = чистая.replace(a, b)
+            поймано, упал = await _тихо(lambda: проверки(испорчена))
+        ответ(i, поймано, упал)
+    ответ(-1, *await _тихо(lambda: проверки(чистая)))
+
+
 async def поломки():
     чистая = open(СТРАНИЦА, encoding="utf-8").read()
-    раздел("── Е. Порчи сервера: каждую ловят пункты ──")
-    for имя, mod, функция, a, b in ПОРЧИ:
-        if os.environ.get("BUD_ONLY") and os.environ["BUD_ONLY"] not in имя:
-            continue
-        было = _подмена(mod, функция, a, b)
-        try:
-            поймано, упал = await _тихо(lambda: проверки(чистая))
-        finally:
-            setattr(mod, функция, было)
-        eq(f"пойман ({поймано}{', упал: ' + упал if упал else ''}): {имя}", поймано > 0 and not упал, True)
-    раздел("── Е2. Порчи страницы: каждую ловят пункты ──")
-    for имя, a, b in ПОРЧИ_СТРАНИЦЫ:
-        if os.environ.get("BUD_ONLY") and os.environ["BUD_ONLY"] not in имя:
-            continue
-        if чистая.count(a) != 1:
-            eq(f"образец порчи встречается на странице один раз: {имя}", чистая.count(a), 1)
-            continue
-        испорчена = чистая.replace(a, b)
-        поймано, упал = await _тихо(lambda: проверки(испорчена))
-        eq(f"пойман ({поймано}{', упал: ' + упал if упал else ''}): {имя}", поймано > 0 and not упал, True)
-    поймано, упал = await _тихо(lambda: проверки(чистая))
-    eq("после возврата правил сценарий снова чистый", (поймано, упал), (0, ""))
+    n = ДОЛЕЙ
+    procs = [await asyncio.create_subprocess_exec(
+        sys.executable, os.path.abspath(__file__), env={**os.environ, "BUD_SHARD": f"{k}/{n}"},
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT) for k in range(n)]
+    try:
+        outs = await asyncio.wait_for(asyncio.gather(*(p.communicate() for p in procs)), 540)
+    except asyncio.TimeoutError:
+        for p in procs:
+            if p.returncode is None:
+                p.kill()
+                await p.wait()
+        outs = [(b"", None)] * n
+    итог, чисто, сбои = {}, {}, []
+    for k, (p, (out, _)) in enumerate(zip(procs, outs)):
+        txt = (out or b"").decode("utf-8", "replace")
+        for line in txt.splitlines():
+            if line.startswith(МЕТКА):
+                r = json.loads(line[len(МЕТКА):])
+                if r["i"] < 0:
+                    чисто[(k, r["i"])] = (r["поймано"], r["упал"])
+                else:
+                    итог[r["i"]] = (r["поймано"], r["упал"])
+        if p.returncode != 0:
+            сбои.append((k, p.returncode, "\n".join(l for l in txt.splitlines() if not l.startswith(МЕТКА))[-800:]))
+    все = _порчи()
+    for вид, заголовок in (("сервер", "── Е. Порчи сервера: каждую ловят пункты ──"),
+                           ("страница", "── Е2. Порчи страницы: каждую ловят пункты ──")):
+        раздел(заголовок)
+        for i, (в, п) in enumerate(все):
+            if в != вид or not _порча_нужна(п):
+                continue
+            имя = п[0]
+            if в == "страница" and чистая.count(п[1]) != 1:
+                eq(f"образец порчи встречается на странице один раз: {имя}", чистая.count(п[1]), 1)
+                continue
+            if i not in итог:
+                eq(f"порча прогнана: {имя}", False, True)
+                continue
+            поймано, упал = итог[i]
+            eq(f"пойман ({поймано}{', упал: ' + упал if упал else ''}): {имя}", поймано > 0 and not упал, True)
+    eq(f"доли порч ({n} процессов) кончились без сбоя", [(k, код) for k, код, _ in сбои], [])
+    for k, код, хвост in сбои:
+        print(f"   доля {k} (код {код}), конец вывода:\n{хвост}")
+    eq("в каждой доле сценарий чистый до порч и после возврата правил",
+       sorted(чисто.items()), sorted(((k, i), (0, "")) for k in range(n) for i in (-2, -1)))
 
 
 async def main():
+    if os.environ.get("BUD_SHARD"):
+        k, n = map(int, os.environ["BUD_SHARD"].split("/"))
+        await доля(k, n)
+        return 0
     await проверки(open(СТРАНИЦА, encoding="utf-8").read())
     if FAIL or os.environ.get("BUD_FAST"):
         print("── Е. порчи не гонялись" + (": сценарий не прошёл ──" if FAIL else " (BUD_FAST) ──"))

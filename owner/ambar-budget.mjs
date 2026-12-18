@@ -30,6 +30,7 @@ export function mountBudget(root,host){
   if(typeof host.can!=='function'||!data)return false;
   return host.can({...fields,kind,month,version:active().version})===true;
  }
+ function canManageFleet(){return month===CURRENT&&Array.isArray(active().vehicles)&&allowed('assignVehicles')}
  function permit(action){
   const [a,k]=action.split(':');
   if(a==='go'&&k==='history')return allowed('history');
@@ -73,6 +74,7 @@ export function mountBudget(root,host){
   if(modal?.inline)exitPaymentStep();
   else if(modal)closeSheet();
   else if(dailyDraft)closeRate(false);
+  else if(pr.searching)showPaySearch(false);
   else if(data)back();else leave();
  }
  function scheduleSync(){
@@ -119,6 +121,15 @@ export function mountBudget(root,host){
   if(disposed||saving||loading)return;
   if(!allowed(kind,fields)||typeof host.mutate!=='function'){reportProblem('Действие недоступно');return}
   if(dirty){reportProblem('Данные изменились. Откройте форму заново');return}
+  if(kind==='remove'&&find(fields.id)?.group==='rent'&&active().vehicles?.some(v=>v.rentId===fields.id)){
+   reportProblem('Сначала перенесите или открепите машины');return;
+  }
+  let verifyFleet;
+  if(kind==='assignVehicles'){
+   if(!canManageFleet()){reportProblem('Изменение автопарка недоступно');return}
+   try{verifyFleet=data.checkVehicleChanges(fields.changes)}
+   catch(error){reportProblem('Проверьте выбранные машины и ренткары');host.onError?.(error);return}
+  }
   const command={kind,...fields,month,version:active().version};
   const hash=JSON.stringify(command);
   if(retry?.hash!==hash){
@@ -133,12 +144,18 @@ export function mountBudget(root,host){
    if(disposed)return;
    const next=prepareBudget(result.snapshot,month);
    if(next.snapshot.version===command.version&&!result.unchanged)throw Error('Не подтверждена версия записи');
+   verifyFleet?.(next);
    if(kind==='create'&&!next.byId.has(result.createdId))throw Error('Не подтверждено создание');
    if(kind==='addDeposit'&&(next.byId.get(fields.id)?.deposit?.value!==fields.value))throw Error('Не подтверждена сумма депозита');
    if(kind==='returnDeposit'&&(!next.byId.has(fields.id)||next.byId.get(fields.id).deposit!=null))throw Error('Не подтверждён возврат депозита');
    if(kind==='loseDeposit'&&!next.byId.get(fields.id)?.deposit?.lost)throw Error('Не подтверждена потеря депозита');
    if(kind==='removeExpense'&&next.byId.get(fields.id)?.ops.some(x=>x.id===fields.opId))throw Error('Не подтверждено удаление расхода');
    if(kind==='edit'&&!next.byId.has(fields.id))throw Error('Не подтверждено изменение');
+   if(kind==='edit'&&find(fields.id)?.group==='pay'){
+    const person=next.byId.get(fields.id);
+    if(person.group!=='pay'||person.amount!==fields.values.amount||(person.currency||'AED')!==fields.values.currency)
+     throw Error('Не подтверждено изменение оклада');
+   }
    if(kind==='rate'&&next.snapshot.manual!==fields.manual)throw Error('Не подтверждена норма');
    use(next);retry=null;
   }catch(error){
@@ -179,7 +196,7 @@ export function mountBudget(root,host){
   if(disposed)return;
   disposed=true;epoch++;request?.abort();life.abort();unsubscribe?.();
   cancelAnimationFrame(raf);clearTimeout(timer);clearTimeout(skipTimer);
-  releasePlan();releaseDaily();modal?.inline?.observer?.disconnect();
+  releasePlan();releaseDaily();pr.previous=null;modal?.inline?.observer?.disconnect();
   root.getAnimations?.({subtree:true}).forEach(a=>a.cancel());
   root.removeAttribute('aria-busy');root.replaceChildren();instances.delete(root);
  }
@@ -384,7 +401,7 @@ function paymentSummary(x){
 }
 function paymentFormBody(){
  const x=draft,isNew=modal.kind==='new',standalone=x.id===page;
- const title=isNew?({office:'Добавить билдинг',ads:'Добавить рекламу',rent:'Добавить рент'})[modal.key]:x.title;
+ const title=isNew?({office:'Добавить билдинг',ads:'Добавить рекламу',rent:'Добавить ренткар'})[modal.key]:x.title;
  const head=standalone?'Сумма платежа':title;
  const remove=isNew?'':B('askRemove','pe-trash',I('trash-2',17),'Убрать статью');
  const controls=isNew?inputField('Название','title','Введите название'):'';
@@ -663,11 +680,17 @@ function removePrompt(ask){
  modal.inline.sync();
 }
 function exitPaymentStep(){
+ if(modal.inline?.fleet)return fleetBack();
+ if(modal.inline?.person)return modal.menu?personMenu(''):closePerson();
+ if(modal.inline?.salary)return modal.removing?salaryConfirm(false):closeSheet();
  if(modal.removing)removePrompt(false);
  else if(modal.step)finishPaymentStep(false);
  else closeSheet();
 }
 function paymentAction(act,key,keyboard){
+ if(modal.inline?.fleet)return fleetAction(act,key);
+ if(modal.inline?.person)return personAction(act,key);
+ if(modal.inline?.salary)return salaryAction(act,key);
  if(act==='peNudge')setPeriod((draft.interval||1)+Number(key));
  else if(act==='pePick')openPaymentStep(key,keyboard);
  else if(act==='peDone')modal.step?finishPaymentStep(true):commit();
@@ -692,6 +715,7 @@ const N=(n,unit='',cls='')=>`<span class="ab-num ${cls} ${n<0?'ab-loss':''}">${f
 const shape={simcard:'<path d="M5 4a2 2 0 0 1 2-2h7l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><rect x="9" y="10" width="6" height="8" rx="1"/><path d="M12 14v4"/>',tickets:'<path d="M3 9V7l14-5 1.5 6M4 8h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM8 11v1m0 3v2"/>',contact:'<rect x="2" y="5" width="20" height="14" rx="2.5"/><circle cx="9" cy="11" r="2.1"/><path d="M5.5 16c1-3 6-3 7 0m3-5H19m-3.5 4H18"/>'};
 // Static Lucide 1.17.0 paths. See LUCIDE-LICENSE.txt.
 Object.assign(shape,{
+ "arrow-right": "<path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/>",
  "arrow-down": "<path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/>",
  "arrow-up": "<path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/>",
  "arrow-up-right": "<path d=\"M7 7h10v10\"/><path d=\"M7 17 17 7\"/>",
@@ -741,7 +765,12 @@ Object.assign(shape,{
  "sparkles": "<path d=\"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z\"/><path d=\"M20 2v4\"/><path d=\"M22 4h-4\"/><circle cx=\"4\" cy=\"20\" r=\"2\"/>",
  "files": "<path d=\"M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8\"/><path d=\"M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z\"/><path d=\"M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1\"/>",
  "monitor": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"/><line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\"/><line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\"/>",
- "graduation-cap": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>"
+ "graduation-cap": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/><path d=\"M22 10v6\"/><path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>",
+ "search": "<path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/>",
+ "chevrons-up": "<path d=\"m17 11-5-5-5 5\"/><path d=\"m17 18-5-5-5 5\"/>",
+ "chevrons-down": "<path d=\"m7 6 5 5 5-5\"/><path d=\"m7 13 5 5 5-5\"/>",
+ "user-round-plus": "<path d=\"M2 21a8 8 0 0 1 13.292-6\"/><circle cx=\"10\" cy=\"8\" r=\"5\"/><path d=\"M19 16v6\"/><path d=\"M22 19h-6\"/>",
+ "search-x": "<path d=\"m13.5 8.5-5 5\"/><path d=\"m8.5 8.5 5 5\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>"
 });
 const I=(key,size=17)=>{
  const icon=Object.hasOwn(shape,key)?shape[key]:shape.folder;
@@ -757,12 +786,14 @@ const right=()=>I('chevron-right',16);
 const titleOf=id=>isLedger(id)?'Расходы за месяц':id.startsWith('due-')?labels[id.slice(4)]||find(id.slice(4))?.title||'Осталось':({index:'Бюджет',left:'Осталось',daily:'Ежедневная норма РП+',history:'История',finance:'Финансы'})[id]||labels[id]||find(id)?.title||'Бюджет';
 const unit='<span class="ab-unit">AED</span>';
 function header(){
- const count=staffList().length, salary=page==='pay', rental=page==='office';
+ head.pnFinish?.();
+ const salary=page==='pay', rental=page==='office';
+ if(salary&&pr.searching){head.innerHTML=paySearchHeader();return}
  const meta=isLedger(page)?titleOf(page.slice(6))+' · '+monthName(month):page==='history'?'Аренда офисов':page==='index'||page==='finance'?'':monthName(month);
  const back=trail.at(-1)?.page||'finance';
  head.innerHTML=(page==='finance'?'':B('back','ab-back',I('chevron-left',20),'Назад, '+titleOf(back)))+
  `<div class="ab-headcopy"><h1>${esc(titleOf(page))}</h1>${note(meta)}</div>`+
- (page==='index'?`<div class="ab-viewmode" role="group" aria-label="Вид разделов">${B('layout:tiles','',I('layout-grid',17),'Плитки','aria-pressed="'+(opts.layout==='tiles')+'"') }${B('layout:list','',I('list',19),'Список','aria-pressed="'+(opts.layout==='list')+'"')}</div>`:rental?B('go:history','ab-history',I('history',17)+'История'):salary?`<span class="ab-people">${I('users-round',15)}${count} ${plural(count,'сотрудник','сотрудника','сотрудников')}</span>`:'');
+ (page==='index'?`<div class="ab-viewmode" role="group" aria-label="Вид разделов">${B('layout:tiles','',I('layout-grid',17),'Плитки','aria-pressed="'+(opts.layout==='tiles')+'"') }${B('layout:list','',I('list',19),'Список','aria-pressed="'+(opts.layout==='list')+'"')}</div>`:rental?B('go:history','ab-history',I('history',17)+'История'):salary?payActions():page==='rent'?fleetAccess():'');
 }
 function monthBar(){
  return `<div class="ab-month">${B('month:-1','',I('chevron-left',18),'Предыдущий месяц')}<span>${monthName(month)}</span>${B('month:1','',I('chevron-right',18),'Следующий месяц',month>=CURRENT?'disabled':'')}</div>`
@@ -835,23 +866,6 @@ function budget(){
 function simpleLine(label,value,sub='',cls=''){
  return `<div class="ab-line ${cls} ab-record"><span>${esc(label)}${note(sub)}</span>${N(value,page==='history'?'AED':'')}</div>`
 }
-function payroll(){
- let groups='';
- roles.forEach((role,r)=>{
-  const arr=staffList().filter(p=>p.role===r);
-  if(!arr.length)return;
-  function emp(x){
-   const meta=[x.note,x.currency==='$'&&FX?'Курс '+String(FX).replace('.',','):''].filter(Boolean).join(' · ');
-   return `<div class="ab-staff" data-person="${x.id}">${B('grip:'+x.id,'ab-initial',esc(x.title.slice(0,2)),'Порядок, '+x.title)}${B('edit:'+x.id,'ab-employee',`<span>${esc(x.title)}${note(meta)}</span>${I('pencil',13)}`)}${B('edit:'+x.id,'ab-paynum',(hasAmount(x)?N(x.amount,x.currency||'AED'):'Заполнить')+(x.currency==='$'&&hasAmount(x)?note('= '+fmt(amount(x))+' AED'):'')+(x.workedDays==null?'':note('за '+x.workedDays+' дн = '+fmt(x.planned)+' AED')),'Оклад, '+x.title)}</div>`
-  }
-  const list=r!==3?arr.map(emp).join(''):districts.map((d,i)=>{
-   const people=arr.filter(x=>x.district===i);
-   return people.length?`<div class="ab-region">${code(active().districts[i].code)}${esc(d)}</div>`+people.map(emp).join(''):'';
-  }).join('');
-  groups+=panel(role,list,String(arr.length))
- });
- return summary('pay')+groups+add('pay','Добавить человека')
-}
 function buildingSchedule(x){
  if(active().legacy&&!x.date)return '';
  const when=x.date?dateText(x.date):'Указать дату';
@@ -887,17 +901,37 @@ function buildingCard(x){
  ${buildingFoot(x)}
  </article>`;
 }
+function buildingSkyline(){
+ return `<svg class="bl-skyline" aria-hidden="true" focusable="false" viewBox="0 -7 218 71" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round">
+  <g opacity=".18" stroke-width=".8">
+   <path d="M0 59h13V48h5v-4h7v15h6V34h6v-5h3v5h6v17h8V38h12v16h9V31h4v-6h4v6h5v16h6V35h8v18h22V32h8v17h6V25l6-5 6 5v18h24V32h9v18h7V22h7v-6h2v6h5v28h7V36h9"/>
+   <path d="M34 38v17m4-17v17m4-17v17m99-27v13m3-15v15m3-13v13m46-15v25m4-25v25m4-25v25"/>
+  </g>
+  <g stroke-width="1" opacity=".78">
+   <path d="M3 64h18V54h12v10m2-1h13M45 60q15-6 29 0M51 57Q64 44 61 21q13 11 7 37M61 21l-1-5m0 12h6M51 57l16-4-6-31"/>
+   <path d="M72 64V46h8v18m0-8h5V40l5-4 5 4v16h4v8"/>
+   <path d="M102 64V51h3v-9h3V31h2v-9h2v-8h2V3m0 11v4h2v9h2v9h2v10h3v9h3v9"/>
+   <path d="M114 19v42m-4-27v27m8-21v21m-12-7v7m16-3v3"/>
+   <path d="M127 64h4V46h7v13h6V36l12-13v38m-12-25h12m-7 0v22m4-22v22m7 3V29l12 13v18m-12-18h12m-8 0v16m4-16v15"/>
+   <path d="M174 64V51h10V37l6-4 6 4v27m1-13h9V41h6v23m0-11h6"/>
+  </g>
+  <g opacity=".42" stroke-width=".85">
+   <path d="M58 50l7-2m-5-2 5-1m-4-3 4-1m-3-3 2-.5M87 43h5m-5 4h5m-5 4h5m-5 4h5m-5 4h5M112 25h3m-5 7h6m-8 7h10m-11 7h13m-15 7h17M186 40h8m-8 4h8m-8 4h8m-8 4h8m-8 4h8m-8 4h8"/>
+   <path d="M8 62h21l6-4h8v6h30m57-3h13m2 1h26m3-4h6v6m17-5h9"/>
+  </g>
+ </svg>`;
+}
 function buildings(){
  const rows=group('office').filter(x=>x.code);
- const head=`<header class="bl-head"><h2>Билдинги</h2><span>${rows.length} ${plural(rows.length,'объект','объекта','объектов')}</span></header>`;
+ const head=`<header class="bl-head"><div class="bl-heading"><h2>Билдинги</h2><span>${rows.length} ${plural(rows.length,'объект','объекта','объектов')}</span></div>${buildingSkyline()}</header>`;
  return `<section class="bl-list" aria-label="Билдинги">${head}${rows.map(buildingCard).join('')}${add('office','Добавить билдинг')}</section>`;
 }
 function rental(){
  if(page==='office')return summary('office',reserve()?`<div class="ab-footline ab-static"><span>${esc(labels.reserve)}</span>${N(reserve(),'AED','ab-gold')}</div>`:'')+
  group('office').filter(x=>!x.code).map(x=>panel('',article(x))).join('')+
  buildings();
- const cars=page==='rent';
- return categorySummary(page)+panel(cars?'Рент':'Виды рекламы',group(page).map(x=>article(x)).join('')||'<div class="ab-empty">Статей пока нет</div>', '', 'ab-contracts')+(cars?'':recentPayments(page,2))+add(page,cars?'Добавить рент':'Добавить рекламу')
+ if(page==='rent')return rentalPage();
+ return categorySummary(page)+panel('Виды рекламы',group(page).map(x=>article(x)).join('')||'<div class="ab-empty">Статей пока нет</div>', '', 'ab-contracts')+recentPayments(page,2)+add(page,'Добавить рекламу')
 }
 function rentHistory(){
  const periods=new Map();
@@ -916,10 +950,11 @@ function articleDetail(x){
   const meta=x.ops.length===1?paymentDetails(p):note([dateText(p.date,false),p.who,p.how.toLowerCase()].filter(Boolean).join(' · '));
   return `<div class="ab-op"><div class="ab-opline"><span>${esc(p.desc||x.title)}</span>${N(p.value,'AED')}</div>${meta}<div class="ab-opbuttons">${B('check:'+i,'',I('receipt-text',16)+'Чек')}${B('dropop:'+i,'',I('x',15)+'Убрать')}</div></div>`
  }).join('');
- return top+panel('Расходы',ops||noPayments(true),'','ab-transactions')
+ return top+(x.group==='rent'?panel('',rentalVehicles(x,true),'','rf-detail'):'')+panel('Расходы',ops||noPayments(true),'','ab-transactions')
 }
 function draw(dir=0,scroll=main.scrollTop,anchor=planPosition()){
  dailyDraft=null;releasePlan();releaseDaily();
+ resetPayView();
  header();
  const detail=find(page);
  const view=overviewPages.includes(page)?category():isLedger(page)?ledger():page.startsWith('due-')?dueDetail():page==='index'?budget():page==='left'?remaining():page==='daily'?daily():page==='pay'?payroll():page==='history'?rentHistory():['office','rent','ads'].includes(page)?rental():articleDetail(find(page));
@@ -930,6 +965,1048 @@ function draw(dir=0,scroll=main.scrollTop,anchor=planPosition()){
  if(dir&&motion())main.firstElementChild.animate([{transform:'translateX('+dir*28+'px)',opacity:.42},{transform:'none',opacity:1}],{duration:225,easing:'cubic-bezier(.2,.72,.22,1)'});
 }
 
+// Only presentation state. The role and its monthly allocation come from the same records.
+const pr={period:null,closed:new Set(),searching:false,query:'',y:0,previous:null};
+const payCode=i=>active().districts[i].code;
+const payText=s=>String(s).toLocaleLowerCase('ru').replace(/ё/g,'е').trim();
+function resetPayView(){
+ // Any real redraw (including a refreshed salary or updated permissions) invalidates the saved view.
+ pr.previous=null;
+ if(page==='pay'&&pr.period===month)return;
+ pr.period=page==='pay'?month:null;
+ pr.closed.clear();pr.searching=false;pr.query='';pr.y=0;
+ if(page==='pay'){
+  const present=new Set(staffList().map(x=>x.role));
+  if(present.size>1)pr.closed=present;
+ }
+}
+function payActions(){
+ const search=B('paySearch','pr-magnify',I('search',19),'Найти сотрудника');
+ const add=B('new:pay','pr-new',I('plus',17)+'Добавить','Добавить человека','aria-expanded="false"');
+ return '<div class="pr-actions">'+search+add+'</div>';
+}
+function paySearchHeader(){
+ return `<div class="pr-search" role="search">${I('search',18)}
+ <input type="text" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="100"
+  aria-label="Поиск сотрудников" placeholder="Имя, роль или район" value="${esc(pr.query)}">
+ ${B('clearSearch','pr-clear',I('x',16),'Очистить поиск',pr.query?'':'hidden')}</div>${B('closeSearch','pr-cancel','Отмена')}`;
+}
+function payMatches(rows,query){
+ const words=payText(query).split(/\s+/u).filter(Boolean);
+ if(!words.length)return rows;
+ return rows.filter(x=>{
+  const location=x.role===3?payCode(x.district)+' '+districts[x.district]:'';
+  const text=payText([x.title,roles[x.role],location].join(' '));
+  return words.every(word=>text.includes(word));
+ });
+}
+function staffRow(x){
+ const name=x.title.trim(),words=name.split(/\s+/u);
+ const initials=([...words[0]][0]||'')+(words.length>1?[...words.at(-1)][0]:'');
+ const avatar=[...name].length<=2?I('user-round',17):esc(initials.toLocaleUpperCase('ru'));
+ const grip=pr.searching?'<span class="ab-initial pr-static" aria-hidden="true"><span class="ab-avatar">'+avatar+'</span></span>':B('grip:'+x.id,'ab-initial','<span class="ab-avatar" aria-hidden="true">'+avatar+'</span>','Порядок, '+name);
+ const filled=x.amount!=null&&x.amount!=='',usd=x.currency==='$';
+ const meta=[x.note,usd&&filled&&FX?'Курс '+String(FX).replace('.',','):''].filter(Boolean).join(' · ');
+ const money=filled?N(x.amount,x.currency||'AED'):'<span class="ab-blank">Заполнить</span>';
+ const equivalent=usd&&filled&&amount(x)!=null?note('= '+fmt(amount(x))+' AED'):'';
+ const partial=x.workedDays==null||x.planned==null?'':note('за '+x.workedDays+' дн. = '+fmt(x.planned)+' AED');
+ const content=`<span class="ab-identity"><span class="ab-staffname">${esc(name)}</span>${note(meta)}</span>
+  <span class="ab-paynum">${money}${equivalent}</span>
+  <span class="ab-editmark">${I(filled?'pencil':'plus',15)}</span>${partial?'<span class="ab-prorated">'+partial+'</span>':''}`;
+ const edit=B('edit:'+x.id,'ab-employee'+(filled&&fmt(x.amount).length>10?' ab-largepay':''),content,'','aria-expanded="false"');
+ return `<div class="ab-staff" data-person="${esc(x.id)}">${grip}${edit}</div>`;
+}
+function payCards(r,members){
+ return r===3?districts.map((d,i)=>{
+  const people=members.filter(x=>x.district===i);
+  return people.length?`<div class="ab-region">${code(payCode(i))}${esc(d)}</div>`+people.map(staffRow).join(''):'';
+ }).join(''):members.map(staffRow).join('');
+}
+function payGroup(r,members,fund){
+ const total=sum(members,budgeted),count=members.length;
+ const open=pr.searching||!pr.closed.has(r);
+ const districtRows=open?payCards(r,members):'';
+ const share=fund?Math.max(0,Math.min(1,total/fund)):0;
+ const groupLabel=roles[r]+', '+count+' '+plural(count,'человек','человека','человек')+', фонд '+fmt(total)+' AED';
+ const line=`<span class="pr-role"><span>${esc(roles[r])}</span><span class="pr-count">${count}</span></span>${N(total,'AED')}`;
+ const part=fund?`<span class="pr-share"><span><span class="pr-share-inner"><span class="pr-track"><span style="--share:${share}"></span></span><span>${esc(percentage(total,fund))} фонда</span></span></span></span>`:'';
+ const h=pr.searching?`<div class="pr-title">${line}</div>`:B('payRole:'+r,'pr-title',
+  `<span class="pr-line">${line}${I('chevron-down',17)}</span>`+part,groupLabel+(fund?', '+percentage(total,fund)+' фонда':''),'aria-expanded="'+open+'"');
+ return `<section class="ab-panel ab-roster" data-role="${r}">${h}
+ <div class="pr-fold" aria-hidden="${!open}"${open?'':' inert'}><div><div class="pr-cards">${districtRows}</div></div></div></section>`;
+}
+// A single mark for the entire team. Keep the individual avatars for people.
+const payTeamMark=`<svg class="pr-team" viewBox="0 0 38 28" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+ <g opacity=".64"><circle cx="7.8" cy="11" r="3.3"/><path d="M1.5 22v-1a6.3 6.3 0 0 1 8.7-4.1"/>
+ <circle cx="30.2" cy="11" r="3.3"/><path d="M36.5 22v-1a6.3 6.3 0 0 0-8.7-4.1"/></g>
+ <circle cx="19" cy="8.25" r="4.85"/><path d="M10 24.5v-1a9.06 8.1 0 0 1 18 0v1"/>
+</svg>`;
+function payRoster(){
+ const staff=staffList(),rows=payMatches(staff,pr.query);
+ if(!rows.length){
+  const message=staff.length?'Никого не нашли':'Пока нет сотрудников';
+  const hint=staff.length?'Проверьте имя, роль или район':'Нажмите «Добавить», чтобы указать имя и оклад';
+  return `<div class="pr-empty">${I(staff.length?'search-x':'users-round',30)}<h2>${message}</h2>${note(hint)}</div>`;
+ }
+ const fund=totals('pay').plan;
+ const roleIds=roles.map((_,r)=>r).filter(r=>rows.some(x=>x.role===r));
+ const allClosed=roleIds.every(r=>pr.closed.has(r));
+ const label=pr.searching&&pr.query.trim()?'Найдено '+rows.length+' из '+staff.length:'Сотрудники';
+ const count=pr.searching&&pr.query.trim()?'':'<span class="pr-total">'+staff.length+'</span>';
+ const toggle=roleIds.length>1&&!pr.searching?B('payFold','pr-toggle',
+  '<span>'+(allClosed?'Развернуть все':'Свернуть все')+'</span>'+I('chevrons-up',16),'','aria-expanded="'+!allClosed+'"'):'';
+ const heading=`<div class="pr-toolbar"><h2>${payTeamMark}${label}${count}</h2>${toggle}</div>`;
+ return heading+roleIds.map(r=>payGroup(r,rows.filter(x=>x.role===r),fund)).join('');
+}
+function payroll(){
+ const balance=pr.searching?'':categorySummary('pay',totals('pay'),'Осталось выплатить');
+ return balance+'<div class="pr-list">'+payRoster()+'</div>';
+}
+function togglePayroll(key){
+ if(pr.searching)return;
+ const buttons=Array.from(main.querySelectorAll('button.pr-title'));
+ const changeAll=key==null;
+ const expand=!buttons.some(b=>b.getAttribute('aria-expanded')==='true');
+ let mounted=false;
+ for(const b of buttons){
+  const r=Number(b.parentElement.dataset.role);
+  if(!changeAll&&r!==key)continue;
+  const open=changeAll?expand:pr.closed.has(r);
+  if(open)pr.closed.delete(r);else pr.closed.add(r);
+  b.setAttribute('aria-expanded',String(open));
+  const fold=b.nextElementSibling;
+  const cards=q('.pr-cards',fold);
+  if(open&&!cards.firstElementChild){
+   cards.innerHTML=payCards(r,staffList().filter(x=>x.role===r));
+   mounted=true;
+  }
+  fold.inert=!open;
+  fold.setAttribute('aria-hidden',String(!open));
+  fold.ontransitionend=null;
+  if(open&&!changeAll)revealPayGroup(b,fold);
+ }
+ if(mounted){}
+ const toggle=q('.pr-toggle',main);
+ if(toggle){
+  const open=buttons.some(b=>b.getAttribute('aria-expanded')==='true');
+  toggle.setAttribute('aria-expanded',String(open));
+  q('span',toggle).textContent=open?'Свернуть все':'Развернуть все';
+ }
+ if(changeAll)main.scrollTo({top:0,behavior:motion()?'smooth':'instant'});
+}
+function revealPayGroup(button,fold){
+ // Only scroll if the opened group would otherwise show no complete first row.
+ const start=main.scrollTop;
+ const reveal=()=>{
+  if(!main.contains(fold)||fold.inert||Math.abs(start-main.scrollTop)>1)return;
+  const first=q('.ab-staff',fold);
+  if(!first)return;
+  const bounds=main.getBoundingClientRect(),top=button.getBoundingClientRect().top;
+  if(first.getBoundingClientRect().bottom<=bounds.bottom-6)return;
+  const target=top-bounds.top-q('.pr-toolbar',main).offsetHeight;
+  if(target>1)main.scrollBy({top:target,behavior:motion()?'smooth':'instant'});
+ };
+ if(!motion()){reveal();return}
+ fold.ontransitionend=e=>{
+  if(e.target!==fold||e.propertyName!=='grid-template-rows')return;
+  fold.ontransitionend=null;reveal();
+ };
+}
+function showPaySearch(open){
+ if(page!=='pay'||open===pr.searching)return;
+ if(open){pr.y=main.scrollTop;pr.previous=main.firstElementChild}
+ pr.searching=open;pr.query='';
+ if(open){
+  header();main.innerHTML='<div class="ab-page ab-p-pay">'+payroll()+'</div>';
+  main.scrollTop=0;
+ }else if(pr.previous){
+  header();main.replaceChildren(pr.previous);pr.previous=null;
+  main.scrollTop=pr.y;
+ }else draw(0,pr.y);
+ q(open?'.pr-search input':'.pr-magnify',head)?.focus({preventScroll:true});
+}
+function filterPay(input){
+ if(!pr.searching||input.value===pr.query)return;
+ pr.query=input.value;
+ q('.pr-clear',head).hidden=!pr.query;
+ q('.pr-list',main).innerHTML=payRoster();
+ main.scrollTop=0;
+}
+
+// The employee row owns the editor. The amount and avatar share the same
+// coordinates on both sides of the transition, even in a filtered roster.
+function salaryFields(row){
+ const original=q('.ab-avatar',row).outerHTML;
+ const unit=draft.currency||'AED';
+ const title=esc(draft.title);
+ return `<div class="ps-top">
+  <span class="ps-portrait" aria-hidden="true">${original}</span>
+  <div class="ab-identity"><span class="ab-staffname" id="ab-sheet-title">${title}</span>${note(draft.note)}</div>
+  ${B('close','ps-close',I('x',17),'Отменить изменение оклада')}
+ </div>
+ <div class="ps-tools">
+  <form class="ps-form" novalidate>
+   <div class="ps-label"><label for="ps-amount">Оклад</label><span class="ps-info" aria-live="polite"></span></div>
+   <div class="ps-money">
+    <input id="ps-amount" type="text" name="amount" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="${draft.amount===''?'':fmt(draft.amount)}" placeholder="0" aria-describedby="ps-error">
+    <div class="ps-unit" role="group" aria-label="Валюта оклада">
+     ${['AED','$'].map(s=>B('currency:'+s,'',s,s==='AED'?'Дирхамы':'Доллары','aria-pressed="'+(s===unit)+'"')).join('')}
+    </div>
+   </div>
+   <div class="ps-actions">
+    ${B('askRemove','ps-trash',I('trash-2',17),'Убрать из зарплат')}
+    ${B('commit','ps-save',I('check',17)+'Сохранить','','disabled')}
+   </div>
+  </form>
+  <div class="ps-confirm" hidden>
+   <div><h3>Убрать из зарплат?</h3>${note('Прошлые выплаты сохранятся.')}</div>
+   <div class="ps-actions">${B('cancelRemove','ab-soft','Отмена')}${B('remove','ab-danger','Убрать')}</div>
+  </div>
+  <div id="ps-error" class="ab-error" role="alert" hidden></div>
+ </div>`;
+}
+function salaryChanged(original,value,unit){
+ return Number.isSafeInteger(value)&&value>=0&&value<=99999999&&
+  (value!==original.amount||unit!==(original.currency||'AED'));
+}
+function refreshSalary(){
+ if(modal?.inline?.person)return refreshPerson();
+ const src=find(modal.key),unit=draft.currency||'AED',usd=unit==='$';
+ const valid=!draft.invalidAmount&&(!usd||!!FX);
+ const changed=salaryChanged(src,draft.amount,unit);
+ const info=q('.ps-info',sheet);
+ info.textContent=usd&&!FX?'Курс недоступен':
+  !valid||draft.amount===''?'':usd?'× '+String(FX).replace('.',',')+' ≈ '+fmt(Math.round(draft.amount*FX))+' AED':
+  changed&&src.amount!=null?'Было '+fmt(src.amount)+' '+(src.currency||'AED'):'';
+ q('.ps-save',sheet).disabled=!valid||!changed;
+}
+function salaryInput(input,inputType=''){
+ const raw=input.value,digits=raw.replace(/\D/g,'');
+ const bad=!/^[0-9 \u00a0\u202f]*$/.test(raw)||digits.length>8;
+ draft.invalidAmount=bad;input.setAttribute('aria-invalid',String(bad));
+ if(!bad){
+  const after=raw.slice(input.selectionStart).replace(/\D/g,'').length;
+  draft.amount=digits?Number(digits):'';
+  const formatted=digits?fmt(draft.amount):'';
+  if(raw!==formatted){
+   input.value=formatted;
+   let index=formatted.length,rest=after;
+   while(index>0&&rest)if(/\d/.test(formatted[--index]))rest--;
+   // Move over a reinserted group separator in the direction of deletion.
+   if(inputType==='deleteContentBackward'&&index>0&&/\s/.test(formatted[index-1]))index--;
+   input.setSelectionRange(index,index);
+  }
+ }
+ refreshSalary();
+ if(bad)fail('Введите от 1 до 8 цифр без знака');
+ else q('.ab-error',sheet).hidden=true;
+}
+function salaryAction(action,key){
+ if(action==='currency'){
+  if(draft.currency===key)return true;
+  draft.currency=key;
+  for(const b of sheet.querySelectorAll('.ps-unit button'))b.setAttribute('aria-pressed',String(b.dataset.do==='currency:'+key));
+  if(!draft.invalidAmount)q('.ab-error',sheet).hidden=true;
+  refreshSalary();
+ }else if(action==='askRemove'||action==='cancelRemove')salaryConfirm(action==='askRemove');
+ else if(action==='close')exitPaymentStep();
+ else if(action==='commit')submitForm();
+ else if(action==='remove'&&modal.removing)removeRow();
+ return true;
+}
+function salaryConfirm(ask){
+ modal.removing=ask;
+ const field=q('.ps-form',sheet),warning=q('.ps-confirm',sheet);
+ field.hidden=ask;warning.hidden=!ask;
+ const error=q('.ab-error',sheet);
+ error.hidden=ask||!draft.invalidAmount;
+ if(!error.hidden)error.textContent='Введите от 1 до 8 цифр без знака';
+ const focus=q(ask?'[data-do="cancelRemove"]':'.ps-trash',sheet);
+ focus.focus({preventScroll:true});
+ if(motion())(ask?warning:field).animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:170,easing:peEase});
+ fitSalary(modal.inline);
+}
+// Follow the bottom edge only while it would otherwise disappear behind
+// navigation or the keyboard. Native scrolling always takes precedence.
+function fitSalary(state){
+ if(modal?.inline!==state||!state.source.isConnected)return;
+ const bounds=main.getBoundingClientRect(),card=state.source.getBoundingClientRect();
+ const top=Math.max(bounds.top,q('.pr-toolbar',main).getBoundingClientRect().bottom)+6;
+ const bottom=bounds.bottom-7;
+ const size=bottom-top;
+ if(size<=0)return;
+ let target=card;
+ if(card.height>size)target=q(modal.removing?'.ps-confirm':'.ps-money',sheet).getBoundingClientRect();
+ const dy=target.top<top?target.top-top:target.bottom>bottom?Math.min(target.bottom-bottom,target.top-top):0;
+ if(Math.abs(dy)<.6)return;
+ main.scrollTop+=dy;state.adjusted=main.scrollTop;
+}
+function salaryHeight(row,oldHeight,opening){
+ const height=row.getBoundingClientRect().height;
+ if(!motion()||Math.abs(height-oldHeight)<1)return;
+ return row.animate([{height:oldHeight+'px'},{height:height+'px'}],{duration:opening?360:300,easing:peEase});
+}
+function openSalary(trigger){
+ const row=trigger.closest('.ab-staff');
+ row.psFinish?.();
+ const start=row.getBoundingClientRect(),value=q('.ab-paynum .ab-num',row)?.getBoundingClientRect();
+ const state=modal.inline={salary:true,source:row,original:[...row.childNodes],disabled:[],scroll:main.scrollTop};
+ const content=salaryFields(row);
+ row.classList.add('ps-editing');
+ row.replaceChildren(layer);layer.classList.add('ps-inline');layer.hidden=false;
+ sheet.setAttribute('role','group');sheet.removeAttribute('aria-modal');sheet.innerHTML=content;
+ for(const el of body.querySelectorAll('button[data-do],.pr-search input')){
+  if(layer.contains(el)||el.dataset.do==='back'||el.inert)continue;
+  el.inert=true;state.disabled.push(el);
+ }
+ refreshSalary();
+ const input=q('#ps-amount',sheet);
+ const dest=input.getBoundingClientRect(),inset=parseFloat(getComputedStyle(input).paddingLeft);
+ const needsFollow=row.getBoundingClientRect().bottom>main.getBoundingClientRect().bottom-7;
+ state.anim=salaryHeight(row,start.height,true);
+ if(state.anim){
+  const close=q('.ps-close .ab-icon',sheet);
+  close.animate([{transform:'rotate(-50deg) scale(.68)',opacity:.4},{transform:'none',opacity:1}],{duration:255,easing:peEase});
+  const left=value?value.left-dest.left-inset:0;
+  const top=value?value.top+value.height/2-dest.top-dest.height/2:-9;
+  input.animate([{transform:`translate(${left}px,${top}px) scale(.82)`,opacity:value?1:0},{transform:'none',opacity:1}],{duration:320,easing:peEase});
+  q('.ps-label',sheet).animate([{opacity:0},{opacity:1}],{duration:165,delay:65,fill:'backwards'});
+  q('.ps-unit',sheet).animate([{opacity:0,transform:'translateX(9px)'},{opacity:1,transform:'none'}],{duration:220,delay:68,easing:peEase,fill:'backwards'});
+  q('.ps-actions',sheet).animate([{opacity:0,transform:'translateY(-7px)'},{opacity:1,transform:'none'}],{duration:220,delay:90,easing:peEase,fill:'backwards'});
+  state.anim.onfinish=()=>{state.observer?.unobserve(row);fitSalary(state)};
+ }
+ input.focus({preventScroll:true});input.select();
+ if(typeof ResizeObserver==='function'){
+  state.observer=new ResizeObserver(()=>fitSalary(state));
+  if(needsFollow&&state.anim)state.observer.observe(row);
+  state.observer.observe(sheet);state.observer.observe(main);
+ }
+ fitSalary(state);
+}
+function closeSalary(saved){
+ const state=modal.inline,{source,scroll,adjusted,original}=state;
+ const id=modal.key,removing=modal.removing;
+ const height=source.getBoundingClientRect().height,y=main.scrollTop;
+ const tools=q('.ps-tools',sheet),offset=tools.offsetTop;
+ const restore=adjusted!=null&&Math.abs(adjusted-y)<3;
+ state.observer?.disconnect();state.anim?.cancel();
+ for(const node of state.disabled)node.inert=false;
+ sheet.replaceChildren();sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');
+ layer.hidden=true;layer.classList.remove('ps-inline');phone.append(layer);
+ source.classList.remove('ps-editing');source.replaceChildren(...original);
+ modal=null;draft=null;lastFocus=null;queueMicrotask(scheduleSync);
+ let row=source;
+ if(saved){
+  // The server's fresh snapshot also owns the totals, the FX equivalent,
+  // the rest of the search results and the permissions on each control.
+  pr.previous=null;
+  const current=main.firstElementChild;
+  const fragment=document.createElement('template');fragment.innerHTML=payroll();
+  const replacement=fragment.content.querySelector('[data-person="'+id+'"]');
+  if(replacement){source.replaceChildren(...replacement.childNodes);replacement.replaceWith(source)}
+  else row=null;
+  current.replaceChildren(fragment.content);
+  if(!pr.searching){header();}
+  q('.ab-scale',main)?.getAnimations().forEach(a=>a.finish());
+ }
+ if(!row||removing){
+  main.scrollTop=scroll;
+  (q('.pr-search input',head)||q('.pr-toggle',main)||q('.pr-title',main)||q('.pr-new',head))?.focus({preventScroll:true});
+  if(saved&&removing)notify('Сотрудник убран из зарплат');
+  return;
+ }
+ const button=q('.ab-employee',row);
+ button.focus({preventScroll:true});
+ const collapse=salaryHeight(row,height,false);
+ if(collapse){
+  row.classList.add('ps-fold');
+  tools.inert=true;tools.setAttribute('aria-hidden','true');
+  for(const el of tools.querySelectorAll('[id],[data-do],[name]')){
+   el.removeAttribute('id');el.removeAttribute('data-do');el.removeAttribute('name');
+  }
+  tools.style.top=offset+'px';row.append(tools);
+  tools.animate([{opacity:1,transform:'none'},{opacity:0,transform:'translateY(-8px)'}],{duration:145,easing:'ease-out',fill:'forwards'});
+  q('.ab-editmark',row).animate([{opacity:.25,transform:'rotate(45deg) scale(.72)'},{opacity:1,transform:'none'}],{duration:225,easing:peEase});
+  q('.ab-paynum',row).animate([{opacity:0,transform:'translateY(10px)',color:'var(--gold)'},{opacity:1,transform:'none'}],{duration:240,delay:45,easing:peEase,fill:'backwards'});
+  const finish=()=>{
+   if(row.psFinish!==finish)return;
+   delete row.psFinish;tools.remove();row.classList.remove('ps-fold');
+   collapse.cancel();
+  };
+  row.psFinish=finish;collapse.oncancel=collapse.onfinish=finish;
+ }
+ main.scrollTop=y;
+ if(restore)main.scrollTo({top:scroll,behavior:collapse?'smooth':'instant'});
+}
+
+// The header keeps its own height and hands its lower edge to the opened card.
+// The list remains mounted, including its exact offset and the expanded groups.
+function personFields(){
+ return `<div class="pn-card">
+  <div class="pn-top">
+   <h2 id="ab-sheet-title">Новый сотрудник</h2>
+   ${B('close','pn-close',I('plus',19),'Отменить добавление')}
+  </div>
+  <form class="pn-body" novalidate>
+   <label class="pn-name">
+    <span class="ab-avatar" aria-hidden="true">${I('user-round',17)}<span></span></span>
+    <input name="title" aria-label="Имя" placeholder="Имя сотрудника" maxlength="70" autocomplete="off" autocapitalize="words" enterkeyhint="next">
+   </label>
+   <div class="pn-pickers">${personPickers()}</div>
+   <div class="pn-pay">
+    <div class="ps-label"><label for="pn-amount">Оклад</label><span class="ps-info" aria-live="polite"></span></div>
+    <div class="ps-money">
+     <input id="pn-amount" name="amount" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="0" aria-describedby="pn-error">
+     <div class="ps-unit" role="group" aria-label="Валюта оклада">
+      ${['AED','$'].map(s=>B('currency:'+s,'',s,s==='AED'?'Дирхамы':'Доллары','aria-pressed="'+(s===draft.currency)+'"')).join('')}
+     </div>
+    </div>
+   </div>
+   <div class="ab-error" role="alert" id="pn-error" hidden></div>
+   ${B('commit','pn-save',I('user-round-plus',18)+'Добавить','','disabled')}
+  </form>
+ </div>`;
+}
+function personPickers(){
+ const row=(key,label,values)=>{
+  const open=modal.menu===key,idx=draft[key];
+  const line=`<span>${label}</span><span>${esc(values[idx]||'Нет районов')}</span>${I('chevron-down',15)}`;
+  const menu=open?`<div class="pn-options" role="group" aria-label="${label}">${values.map((v,i)=>
+   B('choose:'+i,'',`<span>${esc(v)}</span>${i===idx?I('check',16):''}`,'','aria-pressed="'+(i===idx)+'"')
+  ).join('')}</div>`:'';
+  return '<div class="pn-select">'+B('menu:'+key,'pn-line',line,'','aria-expanded="'+open+'"'+(values.length?'':' disabled'))+menu+'</div>';
+ };
+ return row('role','Роль',roles)+(draft.role===3?row('district','Район',districts.map((d,i)=>payCode(i)+' · '+d)):'');
+}
+function refreshPerson(){
+ const usd=draft.currency==='$',empty=draft.amount==='',noDistrict=draft.role===3&&!districts[draft.district];
+ q('.ps-info',sheet).textContent=usd&&!FX?'Курс недоступен':
+  draft.invalidAmount?'':empty?'Необязательно':usd?'× '+String(FX).replace('.',',')+' ≈ '+fmt(Math.round(draft.amount*FX))+' AED':'';
+ q('.pn-save',sheet).disabled=!!(modal.menu||!draft.title.trim()||draft.invalidAmount||noDistrict||(usd&&!FX));
+}
+function personInput(input,type){
+ if(input.name==='amount')return salaryInput(input,type);
+ draft.title=input.value;
+ const words=draft.title.trim().split(/\s+/u);
+ const initials=(([...words[0]][0]||'')+(words.length>1?[...words.at(-1)][0]:'')).toLocaleUpperCase('ru');
+ const glyph=q('.ab-avatar .ab-icon',sheet),text=q('.ab-avatar>span:last-child',sheet);
+ if(initials!==text.textContent){
+  text.textContent=initials;glyph.hidden=!!initials;
+  if(motion())text.animate([{opacity:.35,transform:'scale(.85)'},{opacity:1,transform:'none'}],{duration:175,easing:peEase});
+ }
+ if(!draft.invalidAmount)q('.ab-error',sheet).hidden=true;
+ refreshPerson();
+}
+function personReveal(el){
+ const area=q('.pn-body',sheet);
+ if(!el||!area||area.scrollHeight<=area.clientHeight)return;
+ const box=area.getBoundingClientRect(),r=el.getBoundingClientRect();
+ if(r.top<box.top+5)area.scrollTop+=r.top-box.top-5;
+ else if(r.bottom>box.bottom-5)area.scrollTop+=Math.min(r.top-box.top-5,r.bottom-box.bottom+5);
+}
+function personMenu(next){
+ const host=q('.pn-pickers',sheet),old=modal.menu;
+ const start=host.getBoundingClientRect().height;
+ modal.inline.pick?.cancel();
+ modal.menu=next;host.innerHTML=personPickers();
+ refreshPerson();
+ const menu=q('.pn-options',host);
+ const target=menu?q('[aria-pressed="true"]',menu):q('[data-do="menu:'+(old||'role')+'"]',host);
+ target?.focus({preventScroll:true});
+ if(menu&&target)menu.scrollTop=target.offsetTop-(menu.clientHeight-target.offsetHeight)/2;
+ const end=host.getBoundingClientRect().height;
+ const reveal=()=>{
+  if(modal?.inline?.person&&target?.isConnected)personReveal(menu||target);
+ };
+ if(!motion()||Math.abs(end-start)<1){reveal();return}
+ const animation=modal.inline.pick=host.animate([{height:start+'px'},{height:end+'px'}],{duration:245,easing:peEase});
+ animation.onfinish=reveal;
+ if(menu)menu.animate([{opacity:0,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],{duration:175,easing:peEase});
+}
+function personAction(act,key){
+ if(act==='currency')return salaryAction(act,key);
+ if(act==='menu'){
+  if(key==='district'||key==='role')personMenu(modal.menu===key?'':key);
+ }else if(act==='choose'&&modal.menu){
+  const index=Number(key),options=modal.menu==='role'?roles:districts;
+  if(!Number.isInteger(index)||!options[index])return true;
+  draft[modal.menu]=index;
+  if(!draft.invalidAmount)q('.ab-error',sheet).hidden=true;
+  personMenu('');
+ }else if(act==='close')exitPaymentStep();
+ else if(act==='commit')submitForm();
+ return true;
+}
+function personSpace(){
+ return Math.max(0,layer.getBoundingClientRect().bottom-head.getBoundingClientRect().bottom);
+}
+function personOrigin(trigger,card,cross){
+ const pill=trigger.getBoundingClientRect(),surface=card.getBoundingClientRect();
+ const plus=q('.ab-icon',trigger).getBoundingClientRect(),x=cross.getBoundingClientRect();
+ const left=Math.max(0,pill.left-surface.left),top=pill.top+3-surface.top;
+ const dx=plus.left+plus.width/2-x.left-x.width/2,dy=plus.top+plus.height/2-x.top-x.height/2;
+ const round=getComputedStyle(card).borderTopLeftRadius;
+ return {
+  small:`inset(${Math.max(0,top)}px 0px ${Math.max(0,surface.bottom-pill.bottom+3)}px ${left}px round 12px)`,
+  full:`inset(0px 0px 0px 0px round ${round})`,
+  plus:`translate(${dx}px,${dy}px) rotate(0deg)`,
+  cross:'translate(0px,0px) rotate(45deg)'
+ };
+}
+function openPerson(trigger){
+ head.pnFinish?.();
+ const state=modal.inline={person:true,trigger,scroll:main.scrollTop,disabled:[]};
+ for(const node of [...head.children,main]){
+  if(!node.inert){node.inert=true;state.disabled.push(node)}
+ }
+ trigger.setAttribute('aria-expanded','true');
+ head.classList.add('pn-active');head.append(layer);
+ layer.classList.add('pn-inline');layer.hidden=false;
+ sheet.setAttribute('role','group');sheet.removeAttribute('aria-modal');
+ sheet.innerHTML=personFields();refreshPerson();
+ const card=q('.pn-card',sheet),cross=q('.pn-close .ab-icon',card);
+ const space=personSpace();
+ head.style.marginBottom=space+'px';
+ if(motion()){
+  const path=personOrigin(trigger,card,cross);
+  const curve={duration:390,easing:peEase};
+  state.push=head.animate([{marginBottom:'0px'},{marginBottom:space+'px'}],curve);
+  card.animate([{clipPath:path.small,backgroundColor:'#2c242e'},{clipPath:path.full,backgroundColor:'#1c1723'}],curve);
+  cross.animate([{transform:path.plus,color:'var(--gold)'},{transform:path.cross}],{duration:325,easing:peEase});
+  const parts=[q('.pn-top h2',card),q('.pn-name',card),q('.pn-pickers',card),q('.pn-pay',card),q('.pn-save',card)];
+  parts.forEach((el,i)=>el.animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:210,delay:55+20*i,easing:peEase,fill:'backwards'}));
+ }
+ const name=q('input[name="title"]',sheet);
+ name.focus({preventScroll:true});
+ if(typeof ResizeObserver==='function'){
+  state.observer=new ResizeObserver(()=>{
+   if(modal?.inline!==state)return;
+   const gap=personSpace();
+   if(Math.abs(parseFloat(head.style.marginBottom)-gap)>.5)head.style.marginBottom=gap+'px';
+   if(sheet.contains(document.activeElement))personReveal(document.activeElement);
+  });
+  state.observer.observe(layer);state.observer.observe(phone);
+ }
+}
+function closePerson(createdId){
+ const state=modal.inline,{trigger,scroll}=state;
+ const card=q('.pn-card',sheet),cross=q('.pn-close .ab-icon',card);
+ const prior=parseFloat(getComputedStyle(head).marginBottom);
+ const clip=getComputedStyle(card).clipPath;
+ state.observer?.disconnect();state.push?.cancel();state.pick?.cancel();
+ card.getAnimations({subtree:true}).forEach(a=>a.cancel());
+ const path=personOrigin(trigger,card,cross);
+ for(const el of state.disabled)el.inert=false;
+ trigger.setAttribute('aria-expanded','false');
+ layer.hidden=true;layer.classList.remove('pn-inline');phone.append(layer);
+ sheet.replaceChildren();sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');
+ head.classList.remove('pn-active');head.style.removeProperty('margin-bottom');
+ modal=null;draft=null;lastFocus=null;queueMicrotask(scheduleSync);
+ let button=trigger,added;
+ if(createdId){
+  pr.closed.delete(find(createdId).role);pr.previous=null;
+  header();main.firstElementChild.innerHTML=payroll();
+  q('.ab-scale',main)?.getAnimations().forEach(a=>a.finish());
+  added=q('[data-person="'+createdId+'"]',main);
+  button=added&&q('.ab-employee:enabled',added)||q('.pr-new',head);
+ }
+ main.scrollTop=scroll;
+ if(added){
+  const port=main.getBoundingClientRect(),row=added.getBoundingClientRect();
+  const top=port.top+q('.pr-toolbar',main).offsetHeight;
+  if(row.bottom>port.bottom-8||row.top<top+8)main.scrollTop+=row.top-top-Math.max(0,(port.bottom-top-row.height)/2);
+ }
+ button?.focus({preventScroll:true});
+ if(!motion()||prior<1)return;
+ card.inert=true;card.setAttribute('aria-hidden','true');card.classList.add('pn-out');
+ for(const el of card.querySelectorAll('[id],[name],[data-do],[for]')){
+  for(const attr of ['id','name','data-do','for'])el.removeAttribute(attr);
+ }
+ head.classList.add('pn-closing');head.append(card);
+ const curve={duration:310,easing:peEase};
+ const fold=head.animate([{marginBottom:prior+'px'},{marginBottom:'0px'}],curve);
+ card.animate([{clipPath:clip==='none'?path.full:clip},{clipPath:path.small,backgroundColor:'#2c242e'}],curve);
+ cross.animate([{transform:path.cross},{transform:path.plus,color:'var(--gold)'}],curve);
+ for(const el of card.querySelectorAll('.pn-top h2,.pn-body'))el.animate([{opacity:1},{opacity:0,transform:'translateY(-5px)'}],{duration:135,fill:'forwards'});
+ q('.pr-new',head)?.animate([{opacity:0},{opacity:1}],{duration:105,delay:215,fill:'backwards'});
+ if(added)added.animate([{borderColor:'#c8a46d',backgroundColor:'#332934'},{borderColor:'#392f41',backgroundColor:'#18141f'}],{duration:740,delay:170,fill:'backwards',easing:'ease-out'});
+ const finish=()=>{
+  if(head.pnFinish!==finish)return;
+  delete head.pnFinish;card.remove();head.classList.remove('pn-closing');fold.cancel();
+ };
+ head.pnFinish=finish;fold.oncancel=fold.onfinish=finish;
+}
+
+// Vehicle identities come from the fleet. Rental charges and deposits stay separate.
+const carsFor=id=>(active().vehicles||[]).filter(v=>v.rentId===id);
+const carCount=n=>n+' '+plural(n,'машина','машины','машин');
+const fleetOwner=id=>id===null?'Без ренткара':find(id)?.title||'';
+const fleetPlate=v=>'<span class="rf-plate">'+esc(v.plate)+'</span>';
+const fleetSearchKey=s=>String(s).toLocaleLowerCase('ru').replace(/ё/g,'е').replace(/[^\p{L}\p{N}]+/gu,'');
+function fleetArtwork(){
+ // Side elevation, wheel spokes and a faint road line. No external assets.
+ const wheel=c=>`<g transform="translate(${c},48)">
+ <circle r="11.3" fill="#241d29"/><circle r="8.15" opacity=".7"/><circle r="2.2"/>
+ ${Array.from({length:5},(_,i)=>'<path d="M-1.5-1.6 -3.4-7.3 M1-2 0-8.1" stroke-width=".72" transform="rotate('+i*72+')"/>').join('')}</g>`;
+ return `<svg class="rf-art" aria-hidden="true" viewBox="0 0 210 70" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round">
+ <g opacity=".23" stroke-width=".65"><path d="M4 60H205M10 56H33M43 64h102m7 0h28M36 24h27M9 29h33M19 36h10M136 18h41"/><path d="M23 52V16M188 56V28" stroke-dasharray="1 4"/></g>
+ <path d="M43 50 27 48 24 45 27 40 26 34 30 31 28 28 47 27 72 16Q78 13 103 13C120 13 134 22 146 28L170 32Q180 34 188 41L189 48L192 51 172 52C173 30 144 30 145 52H70Q70 34 55 35Q43 35 43 50Z" fill="#d9b16e0b"/>
+ <path d="M54 28 76 18Q83 15 102 16Q116 15 139 28L93 29ZM89 16 85 28M94 16 91 29 M51 31 127 31 149 29 M86 31 84 37 86 48 137 48 144 32M86 48 71 49M136 48 144 49"/>
+ <path d="M129 27 126 24Q134 23 135 29L129 28ZM91 34h6 M174 36 183 39 186 42 177 40 171 36Z M187 45l-9-1 3 4h7M28 34 40 35 35 32H28 M28 43l10 1M74 40 139 36" opacity=".85"/>
+ ${wheel(56)}${wheel(158.5)}<path d="M70 53H144" opacity=".55"/></svg>`;
+}
+function fleetAccess(){
+ return Array.isArray(active().vehicles)?B('fleetAll','ab-history rf-access',I('car-front',17)+'Автопарк','Автопарк'):'';
+}
+function vehicleLine(v){
+ return `<div class="rf-vehicle">${fleetPlate(v)}<span>${esc(v.model)}</span></div>`;
+}
+function rentalVehicles(x,detail=false){
+ return '<div class="rf-slot" data-rental="'+esc(x.id)+'">'+fleetContents(x,detail)+'</div>';
+}
+function fleetContents(x,detail){
+ if(!Array.isArray(active().vehicles))return detail?'<div class="rf-absent">Нет данных об автопарке</div>':'';
+ const list=carsFor(x.id),manage=canManageFleet();
+ const sample=list.slice(0,2).filter(v=>v.plate.length<=8);
+ const more=n=>n>0?'<span class="rf-more">+'+n+'</span>':'';
+ const small=sample.length?sample.map(fleetPlate).join('')+more(list.length-sample.length)+
+  (sample.length>1?'<span class="rf-narrow rf-more">+'+(list.length-1)+'</span>':''):'';
+ const label=list.length?carCount(list.length):'Нет машин';
+ const top=I('car-front',17)+'<span>'+label+'</span>';
+ if(!list.length)return manage?B('fleetEdit:'+x.id,'rf-empty-link','<span>Закрепить машины</span>'+I('plus',16),'Закрепить машины, '+x.title):'<div class="rf-absent">'+label+'</div>';
+ const edit=manage?B('fleetEdit:'+x.id,'rf-edit',I('plus',16),'Изменить состав машин, '+x.title):'';
+ const toggle=B('fleetFold:'+x.id,'rf-toggle',top+'<span class="rf-sample">'+small+'</span>'+I('chevron-down',15),label+', '+x.title,'aria-expanded="'+detail+'" aria-controls="rf-list-'+esc(x.id)+'"');
+ const lines=detail?list.map(vehicleLine).join(''):'';
+ return `<div class="rf-assignment"><div class="rf-control">${toggle}${edit}</div>
+ <div id="rf-list-${esc(x.id)}" class="rf-fold" ${detail?'':'inert'}><div><div class="rf-parts">${lines}</div></div></div></div>`;
+}
+function rentalCard(x){
+ const name=B('go:'+x.id,'bl-name','<span>'+esc(x.title)+'</span>'+right(),'Открыть '+x.title);
+ const amount=x.amount!=null?N(x.amount,'AED',delta(x)<0?'ab-loss':''):'Заполнить';
+ const edit=B('edit:'+x.id,'bl-edit',amount+I(x.amount!=null?'pencil':'plus',15),'Изменить платёж, '+x.title);
+ const date=x.dueDate||x.end||x.date,days=date?daysFromNow(date):null;
+ const late=days!==null&&days<0&&delta(x)>0;
+ const when=late&&x.dueDate?dateText(x.dueDate):x.date?paymentDateName(x.date,x.end):'Указать дату';
+ const tone=late?'ab-loss':days!==null&&days>=0&&days<=7?'ab-gold':'';
+ const dates=B('edit:'+x.id,'rf-date',I('calendar-days',15)+'<span>'+(late?'Платёж не отмечен':'Платёж')+'</span><span class="'+tone+'">'+esc(when)+'</span>',
+  'Дни платежа, '+x.title+', '+when,'data-mode="range" aria-expanded="false"');
+ const more=[x.interval>1&&x.amount!=null?intervalName(x.interval)+' · '+fmt(fee(x))+' AED в месяц':'',x.note].filter(Boolean).map(note).join('');
+ return `<article class="ab-panel ab-item bl-card rf-card" data-rent="${esc(x.id)}" aria-label="${esc(x.title)}">
+ <div class="bl-top">${name}${edit}</div>${dates}${more?'<div class="bl-more">'+more+'</div>':''}
+ ${rentalVehicles(x)}${buildingFoot(x)}</article>`;
+}
+function assignedCaption(){
+ const all=active().vehicles,free=carsFor(null).length;
+ return all?(all.length?'Закреплено '+(all.length-free)+' из '+all.length+(all.length%10===1&&all.length%100!==11?' машины':' машин'):'Автопарк пуст'):'Нет данных об автопарке';
+}
+function unassignedLink(){
+ const free=carsFor(null).length;
+ return free?B('fleetFree','rf-orphans',I('car-front',18)+'<span>Без ренткара</span><span>'+carCount(free)+'</span>'+right()):'';
+}
+function rentalPage(){
+ const rows=group('rent'),caption=assignedCaption(),orphan=unassignedLink();
+ const title=`<header class="bl-head"><div class="bl-heading"><h2>Ренткары</h2><span>${caption}</span></div>${fleetArtwork()}</header>`;
+ return categorySummary('rent')+'<section class="bl-list rf-rentals" aria-label="Ренткары">'+title+
+  rows.map(rentalCard).join('')+orphan+add('rent','Добавить ренткар')+'</section>';
+}
+function fillVehicles(button,fold){
+ const port=q('.rf-parts',fold);
+ if(!port.firstElementChild)port.innerHTML=carsFor(button.dataset.do.split(':')[1]).map(vehicleLine).join('');
+}
+function fleetFold(button){
+ const box=button.closest('.rf-assignment'),fold=q('.rf-fold',box),open=fold.inert;
+ if(open)fillVehicles(button,fold);
+ fold.inert=!open;button.setAttribute('aria-expanded',String(open));
+ if(open&&motion())Array.from(fold.querySelectorAll('.rf-vehicle')).slice(0,7).forEach((line,i)=>{
+  line.animate([{opacity:0,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],{duration:195,delay:i*18,easing:peEase,fill:'backwards'});
+ });
+ const reveal=()=>{
+  if(!open||fold.inert||!box.isConnected)return;
+  const r=box.getBoundingClientRect(),b=main.getBoundingClientRect();
+  const distance=Math.min(r.bottom-b.bottom+8,r.top-b.top-8);
+  if(distance>0)main.scrollBy({top:distance,behavior:motion()?'smooth':'instant'});
+ };
+ fold.ontransitionend=e=>{if(e.target===fold&&e.propertyName==='grid-template-rows'){fold.ontransitionend=null;reveal()}};
+ if(!motion())reveal();
+}
+function mayRemoveRental(id){
+ if(find(id)?.group!=='rent'||!carsFor(id).length)return true;
+ fail('Сначала открепите машины или перенесите их в другой ренткар.');return false;
+}
+function vehicleChanges(vehicles,target,selected){
+ return vehicles.filter(v=>selected.has(v.id)!==(v.rentId===target))
+  .map(v=>({id:v.id,from:v.rentId,to:selected.has(v.id)?target:null}));
+}
+function matchingVehicles(vehicles,query){
+ const terms=query.toLocaleLowerCase('ru').trim().split(/\s+/).map(fleetSearchKey).filter(Boolean);
+ return terms.length?vehicles.filter(v=>{
+  const s=fleetSearchKey(v.model+' '+v.plate+' '+fleetOwner(v.rentId));
+  return terms.every(word=>s.includes(word));
+ }):vehicles;
+}
+// The list view owns a local, disposable selection. IDs never come from labels.
+function openFleet(trigger,target=null,free=false){
+ if(!Array.isArray(active().vehicles)||target&&(!canManageFleet()||find(target)?.group!=='rent'))return;
+ const slot=trigger.closest('.rf-slot');
+ if(target&&!slot)return;
+ const screen=main.firstElementChild;
+ modal={kind:'fleet',key:target,inline:{fleet:true,trigger,screen,scroll:main.scrollTop,header:[...head.childNodes]}};
+ draft={target,free,query:'',selected:new Set(carsFor(target).map(v=>v.id)),changes:[],pick:null,confirm:false,y:0,updated:false};
+ if(target){openFleetCard(slot,trigger);return}
+ screen.hidden=true;layer.hidden=false;layer.classList.add('rf-inline');
+ sheet.setAttribute('role','group');sheet.removeAttribute('aria-modal');main.append(layer);main.scrollTop=0;
+ drawFleet();
+}
+function fleetHeader(title,sub){
+ head.innerHTML=B('back','ab-back',I('chevron-left',20),'Назад')+
+  '<div class="ab-headcopy"><h1 id="ab-sheet-title">'+esc(title)+'</h1>'+note(sub)+'</div>';
+}
+function fleetStepMotion(){
+ if(!motion())return;
+ sheet.animate([{opacity:.25,transform:'translateX(16px)'},{opacity:1,transform:'none'}],{duration:245,easing:peEase});
+}
+function fleetLine(v,select){
+ const selected=select&&draft.selected.has(v.id);
+ const prev=select&&v.rentId&&v.rentId!==draft.target?note(fleetOwner(v.rentId)):'';
+ const end=select?'<span class="rf-tick">'+I('check',15)+'</span>':canManageFleet()?right():'';
+ return B((select?'fleetPick:':'fleetMenu:')+v.id,'rf-line',fleetPlate(v)+'<span class="rf-model">'+esc(v.model)+prev+'</span>'+end,
+  v.model+', '+v.plate+', '+fleetOwner(v.rentId),select?'aria-pressed="'+selected+'"':canManageFleet()?'':'disabled');
+}
+function fleetGroups(){
+ const {target,query,free}=draft;
+ const entries=active().vehicles;
+ const rows=matchingVehicles(entries,query).filter(v=>!free||!v.rentId);
+ const byOwner=new Map();
+ for(const v of rows){
+  const k=target&&v.rentId&&v.rentId!==target?'':v.rentId;
+  if(!byOwner.has(k))byOwner.set(k,[]);
+  byOwner.get(k).push(v);
+ }
+ const sections=target?[null,target,'']:[null,...group('rent').map(x=>x.id)];
+ return sections.map(k=>{
+  const items=byOwner.get(k);
+  if(!items)return '';
+  const title=k===''?'В других ренткарах':k===target&&target?'Уже закреплены':fleetOwner(k);
+  return panel(title,items.map(v=>fleetLine(v,!!target)).join(''),String(items.length),'rf-group');
+ }).join('')||'<div class="rf-none">'+I('car-front',27)+'<span>'+(query?'Ничего не найдено':entries.length?'Все машины закреплены':'В автопарке пока нет машин')+'</span></div>';
+}
+function updateFleetAction(){
+ draft.changes=vehicleChanges(active().vehicles,draft.target,draft.selected);
+ const save=q('[data-do="fleetSave"]',sheet),n=draft.changes.length;
+ save.disabled=!n||!canManageFleet();
+ const count=q('.rf-count',sheet);
+ count.textContent='Выбрано '+draft.selected.size;
+ save.textContent=n&&draft.changes.some(c=>c.from!==null)?'Продолжить':'Сохранить';
+}
+function refreshFleetResults(){
+ const port=q('.rf-results',sheet),state=modal.inline;
+ const from=state.slot&&sheet.getBoundingClientRect().height,at=main.scrollTop;
+ port.innerHTML=fleetGroups();port.scrollTop=0;
+ q('.rf-clear',sheet).hidden=!draft.query;
+ 
+ if(state.slot){
+  state.anim?.cancel();
+  const top=fitFleetCard(state),to=sheet.offsetHeight;
+  if(Math.abs(from-to)>1||Math.abs(at-top)>1)state.anim=fleetHeight(sheet,from,to,top,195,at);
+ }
+}
+function drawFleet(){
+ const {target,query,free}=draft,items=active().vehicles;
+ if(!target)fleetHeader('Автопарк',carCount(items.length)+' · '+monthName(month));
+ const search=`<div class="rf-search">${I('search',17)}<input placeholder="Модель, номер или ренткар" autocomplete="off" maxlength="80" aria-label="Поиск по автопарку" enterkeyhint="search" value="${esc(query)}">${B('fleetClear','rf-clear',I('x',15),'Очистить поиск',query?'':'hidden')}</div>`;
+ const top=target?'<div class="rf-tools">'+search+B('fleetClose','rf-edit rf-close',I('plus',17),'Отменить выбор машин')+'</div>':search;
+ const filters=target?'':`<div class="rf-filter" role="group" aria-label="Показать машины">
+  ${B('fleetFilter:all','','Все · '+items.length,'','aria-pressed="'+!free+'"')}
+  ${B('fleetFilter:free','','Без ренткара · '+carsFor(null).length,'','aria-pressed="'+free+'"')}</div>`;
+ const footer=target?'<div class="rf-toolbar"><span class="rf-count" role="status"></span>'+B('fleetSave','ab-primary','Сохранить','','disabled')+'</div>':'';
+ sheet.innerHTML=top+filters+'<div class="rf-results">'+fleetGroups()+'</div><div class="ab-error" role="alert" hidden></div>'+footer;
+ if(target)updateFleetAction();
+ 
+ const input=q('.rf-search input',sheet);
+ input.oninput=()=>{draft.query=input.value;refreshFleetResults()};
+ input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();input.blur()}};
+ q('.rf-results',sheet).scrollTop=draft.y;
+ if(!target){q('.ab-back',head).focus({preventScroll:true});fleetStepMotion()}
+}
+function fleetPrompt(title,content){
+ const before=q('.rf-overlay',sheet);
+ if(before)fleetDismiss();
+ for(const child of sheet.children)child.inert=true;
+ const error=q('.ab-error',sheet);
+ error.hidden=true;error.inert=false;
+ const cover=document.createElement('div');
+ cover.className='rf-overlay';
+ cover.innerHTML='<section class="rf-prompt" role="group" aria-labelledby="rf-prompt-title">'+
+  '<div class="rf-prompt-head"><h2 id="rf-prompt-title">'+esc(title)+'</h2>'+
+   B('fleetCancel','ab-close',I('x',17),'Закрыть')+'</div>'+content+'</section>';
+ sheet.append(cover);
+ const card=q('.rf-prompt',cover),bottom=q('.rf-toolbar',card);
+ card.insertBefore(error,bottom);
+ 
+ q('.ab-close',card).focus({preventScroll:true});
+ // Selecting a distant row or dismissing the keyboard can shift the outer
+ // scroller. Keep the review and the company it belongs to in the same view.
+ if(modal.inline.slot){
+  const state=modal.inline;
+  if(state.anim?.playState==='running')state.anim.finish();
+  const top=fitFleetCard(state);
+  if(Math.abs(main.scrollTop-top)>1)main.scrollTo({top,behavior:motion()?'smooth':'instant'});
+ }
+ if(motion())card.animate([{opacity:0,transform:'translateY(6px) scale(.98)'},{opacity:1,transform:'none'}],{duration:245,easing:peEase});
+}
+function fleetDismiss(){
+ const cover=q('.rf-overlay',sheet);
+ if(!cover)return;
+ const error=q('.ab-error',cover);
+ error.hidden=true;cover.remove();sheet.insertBefore(error,q('.rf-toolbar',sheet));
+ for(const child of sheet.children)child.inert=false;
+}
+function fleetDestinations(){
+ const v=draft.pick;
+ const targets=[...group('rent').map(x=>x.id),null];
+ const lines=targets.map(id=>B('fleetTarget:'+(id||''),'rf-destination',
+  '<span>'+esc(fleetOwner(id))+'</span>'+(id===v.rentId?I('check',18):right()),'',
+  id===v.rentId?'disabled aria-current="true"':'')).join('');
+ fleetPrompt('Выберите ренткар',vehicleLine(v)+'<div class="rf-choices">'+lines+'</div>');
+}
+function fleetReview(){
+ const changes=draft.changes;
+ if(!changes.length)return;
+ draft.confirm=true;
+ const title=changes.length>1?'Проверить изменения':changes[0].to===null?'Открепить машину?':changes[0].from===null?'Закрепить машину?':'Перенести машину?';
+ const index=new Map(active().vehicles.map(v=>[v.id,v]));
+ const moves=changes.map(c=>`<div class="rf-move"><div>${fleetPlate(index.get(c.id))}<span>${esc(index.get(c.id).model)}</span></div>
+  <div><span>${esc(fleetOwner(c.from))}</span>${I('arrow-right',16)}<span>${esc(fleetOwner(c.to))}</span></div></div>`).join('');
+ const caption=changes.length>1?'Применить':changes[0].to===null?'Открепить':changes[0].from===null?'Закрепить':'Перенести';
+ fleetPrompt(title,'<div class="rf-confirm">'+moves+'</div>'+
+  '<div class="rf-toolbar rf-double">'+B('fleetCancel','ab-soft','Отмена')+B('fleetApply','ab-primary',caption)+'</div>');
+}
+function fleetAction(action,key){
+ const port=q('.rf-results',sheet);
+ if(action==='fleetCancel'||action==='fleetClose')return fleetBack(),true;
+ if(action==='fleetApply'&&draft.confirm){saveFleet();return true}
+ if(draft.confirm)return true;
+ if(action==='fleetTarget'&&draft.pick){
+  const to=key||null;
+  if(to===draft.pick.rentId||to&&find(to)?.group!=='rent')return true;
+  draft.changes=[{id:draft.pick.id,from:draft.pick.rentId,to}];fleetReview();return true;
+ }
+ if(draft.pick)return true;
+ if(action==='fleetClear'){
+  const input=q('.rf-search input',sheet);input.value=draft.query='';refreshFleetResults();input.focus({preventScroll:true});
+ }else if(action==='fleetFilter'&&!draft.target){
+  draft.free=key==='free';
+  for(const b of sheet.querySelectorAll('.rf-filter button'))b.setAttribute('aria-pressed',String(b.dataset.do==='fleetFilter:'+key));
+  refreshFleetResults();
+ }else if(action==='fleetMenu'&&!draft.target&&canManageFleet()){
+  draft.y=port.scrollTop;draft.pick=active().vehicles.find(v=>v.id===key);
+  if(draft.pick)fleetDestinations();
+ }else if(action==='fleetPick'&&draft.target&&canManageFleet()){
+  const button=q('[data-do="fleetPick:'+key+'"]',sheet);
+  if(!button)return true;
+  if(draft.selected.has(key))draft.selected.delete(key);else draft.selected.add(key);
+  button.setAttribute('aria-pressed',String(draft.selected.has(key)));
+  q('.ab-error',sheet).hidden=true;updateFleetAction();
+ }else if(action==='fleetSave'&&draft.target&&draft.changes.length){
+  draft.y=port.scrollTop;
+  if(draft.changes.some(c=>c.from!==null))fleetReview();else saveFleet();
+ }
+ return true;
+}
+function fleetBack(){
+ if(draft.confirm){
+  draft.confirm=false;
+  if(draft.pick)fleetDestinations();else {fleetDismiss();q('[data-do="fleetSave"]',sheet)?.focus({preventScroll:true})}
+ }else if(draft.pick){
+  const id=draft.pick.id;draft.pick=null;draft.changes=[];fleetDismiss();
+  q('[data-do="fleetMenu:'+id+'"]',sheet)?.focus({preventScroll:true});
+ }else closeFleet(draft.updated);
+}
+function saveFleet(){
+ if(!canManageFleet()||!draft.changes.length)return;
+ const changes=draft.changes.map(c=>({...c}));
+ commitFleet(changes,()=>{
+  if(draft.target){closeFleet(true);return}
+  const id=draft.pick.id;
+  draft.updated=true;draft.pick=null;draft.confirm=false;draft.changes=[];
+  drawFleet();const entry=q('[data-do="fleetMenu:'+id+'"]',sheet);
+  if(entry){
+   entry.focus({preventScroll:true});
+   const port=q('.rf-results',sheet),r=entry.getBoundingClientRect(),p=port.getBoundingClientRect();
+   port.scrollTop+=Math.max(0,r.bottom-p.bottom)+Math.min(0,r.top-p.top);
+  }
+  notify('Ренткар обновлён');
+ });
+}
+function closeFleet(saved){
+ if(modal.inline.slot){closeFleetCard(saved);return}
+ const {trigger,screen,scroll,header:oldHeader}=modal.inline;
+ const key=trigger.dataset.do,expanded=Array.from(screen.querySelectorAll('.rf-toggle[aria-expanded=true]'),e=>e.dataset.do);
+ layer.hidden=true;layer.classList.remove('rf-inline');sheet.replaceChildren();
+ sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');phone.append(layer);
+ screen.hidden=false;head.replaceChildren(...oldHeader);
+ modal=null;draft=null;queueMicrotask(scheduleSync);
+ if(saved){
+  draw(0,scroll);
+  for(const b of main.querySelectorAll('.rf-toggle')){
+   if(!expanded.includes(b.dataset.do))continue;
+   const fold=q('.rf-fold',b.closest('.rf-assignment'));
+   fillVehicles(b,fold);b.setAttribute('aria-expanded','true');fold.inert=false;
+  }
+  q('.ab-scale',main)?.getAnimations().forEach(a=>a.finish());
+  remember();
+ }
+ main.scrollTop=scroll;
+ const restore=trigger.isConnected?trigger:q('[data-do="'+key+'"]')||q('.rf-access',head)||q('.ab-back',head);
+ restore?.focus({preventScroll:true});
+ if(motion())main.firstElementChild.animate([{opacity:.35,transform:'translateX(-12px)'},{opacity:1,transform:'none'}],{duration:215,easing:peEase});
+}
+// The same slot owns both the compact fleet row and the editor. The page and
+// rental article never leave the DOM, including on a confirmed transfer.
+function fitFleetCard(state){
+ const {slot,card}=state,view=main.getBoundingClientRect();
+ const other=card.offsetHeight-slot.offsetHeight;
+ const limit=active().vehicles.length?494:244;
+ const height=Math.max(218,Math.min(limit,view.height-Math.min(other,158)-20));
+ sheet.style.setProperty('--rf-room',height+'px');
+ const r=card.getBoundingClientRect(),s=slot.getBoundingClientRect();
+ const whole=r.height<=view.height-14,area=whole?r:s;
+ const shift=area.top<view.top+8?area.top-view.top-8:Math.max(0,area.bottom-view.bottom+8);
+ return Math.min(main.scrollHeight-main.clientHeight,Math.max(0,main.scrollTop+shift));
+}
+// Couple the scroll correction to the existing reveal clock. Stop following
+// as soon as the user takes control of the page.
+function fleetHeight(slot,from,to,y,duration,start=main.scrollTop){
+ if(!motion()||!slot.animate){main.scrollTop=y;return}
+ const a=slot.animate([{height:from+'px'},{height:to+'px'}],{duration,easing:peEase});
+ main.scrollTop=start;
+ if(Math.abs(y-start)>1){
+  let raf=0,following=true;
+  const stop=()=>{
+   following=false;
+   cancelAnimationFrame(raf);
+   main.removeEventListener('wheel',stop);
+   main.removeEventListener('touchstart',stop);
+  };
+  const follow=()=>{
+   if(!following||!slot.isConnected||a.playState==='idle'){stop();return}
+   const progress=a.effect.getComputedTiming().progress;
+   main.scrollTop=a.playState==='finished'?y:start+(y-start)*(progress??0);
+   if(a.playState==='finished')stop();else raf=requestAnimationFrame(follow);
+  };
+  a.addEventListener('finish',()=>{if(following&&slot.isConnected)main.scrollTop=y;stop()},{once:true});
+  a.addEventListener('cancel',stop,{once:true});
+  listen(main,'wheel',stop,{passive:true});
+  listen(main,'touchstart',stop,{passive:true});
+  raf=requestAnimationFrame(follow);
+ }
+ return a;
+}
+function openFleetCard(slot,trigger){
+ slot.rfFinish?.();
+ const card=slot.closest('.rf-card,.rf-detail'),old=slot.firstElementChild;
+ const state=modal.inline;
+ Object.assign(state,{slot,card,old,disabled:[],startTop:slot.getBoundingClientRect().top+main.scrollTop});
+ const start=slot.offsetHeight;
+ main.scrollTop=state.scroll;
+ slot.classList.add('rf-working');
+ layer.hidden=false;layer.classList.add('rf-inline','rf-embedded');
+ sheet.setAttribute('role','group');sheet.removeAttribute('aria-modal');
+ sheet.removeAttribute('aria-labelledby');sheet.setAttribute('aria-label','Машины · '+fleetOwner(draft.target));
+ slot.replaceChildren(layer);
+ drawFleet();
+ for(const button of body.querySelectorAll('button[data-do]')){
+  if(layer.contains(button)||button.dataset.do==='back'||button.inert)continue;
+  button.inert=true;state.disabled.push(button);
+ }
+ const endY=fitFleetCard(state);
+ const cross=q('.rf-close',sheet);
+ cross.focus({preventScroll:true});
+ state.anim=fleetHeight(slot,start,slot.offsetHeight,endY,330);
+ if(motion()){
+  q('.ab-icon',cross).animate([{transform:'rotate(0deg)',color:'var(--gold)'},{transform:'rotate(45deg)'}],{duration:310,easing:peEase});
+  q('.rf-search',sheet).animate([{opacity:0,transform:'translateY(3px) scaleX(.96)'},{opacity:1,transform:'none'}],{duration:195,easing:peEase});
+  const port=q('.rf-results',sheet);
+  port.animate([{opacity:0,transform:'translateY(-8px)'},{opacity:1,transform:'none'}],{duration:245,delay:35,fill:'backwards',easing:peEase});
+  q('.rf-toolbar',sheet).animate([{opacity:0,transform:'translateY(-6px)'},{opacity:1,transform:'none'}],{duration:190,delay:100,fill:'backwards',easing:peEase});
+ }
+ if(typeof ResizeObserver==='function'){
+  let w=main.clientWidth,h=main.clientHeight;
+  state.observer=new ResizeObserver(()=>{
+   if(modal?.inline!==state||w===main.clientWidth&&h===main.clientHeight)return;
+   w=main.clientWidth;h=main.clientHeight;
+   state.anim?.cancel();
+   main.scrollTop=fitFleetCard(state);
+  });
+  state.observer.observe(main);
+ }
+}
+function refreshRentalSlots(state){
+ const ids=new Set(draft.changes.flatMap(c=>[c.from,c.to]));
+ for(const slot of main.querySelectorAll('.rf-slot')){
+  const id=slot.dataset.rental;
+  if(!ids.has(id))continue;
+  slot.rfFinish?.();
+  const expanded=slot.querySelector('.rf-toggle')?.getAttribute('aria-expanded')==='true';
+  const offset=slot.querySelector('.rf-parts')?.scrollTop||0;
+  slot.innerHTML=fleetContents(find(id),expanded||!!slot.closest('.rf-detail'));
+  const parts=q('.rf-parts',slot);
+  if(parts)parts.scrollTop=offset;
+ }
+ const group=q('.rf-rentals',main);
+ if(group){
+  q('.bl-heading>span',group).textContent=assignedCaption();
+  q('.rf-orphans',group)?.remove();
+  q('.ab-add',group).insertAdjacentHTML('beforebegin',unassignedLink());
+ }
+ 
+}
+function closeFleetCard(saved){
+ const state=modal.inline,{slot,old,disabled,scroll,startTop}=state;
+ state.observer?.disconnect();
+ const start=slot.getBoundingClientRect().height,at=main.scrollTop;
+ state.anim?.cancel();
+ const exiting=q('.rf-overlay',sheet)||q('.rf-results',sheet);
+ const offset=exiting.getBoundingClientRect().top-slot.getBoundingClientRect().top;
+ const height=exiting.offsetHeight,y=exiting.scrollTop;
+ const moves=q('.rf-confirm',exiting),moveY=moves?.scrollTop;
+ for(const button of disabled)button.inert=false;
+ sheet.replaceChildren();sheet.removeAttribute('aria-label');sheet.style.removeProperty('--rf-room');
+ sheet.setAttribute('aria-labelledby','ab-sheet-title');sheet.setAttribute('role','dialog');sheet.setAttribute('aria-modal','true');
+ layer.hidden=true;layer.classList.remove('rf-inline','rf-embedded');phone.append(layer);
+ slot.replaceChildren(old);
+ if(saved)refreshRentalSlots(state);
+ modal=null;draft=null;queueMicrotask(scheduleSync);
+ const button=q('[data-do^="fleetEdit:"]',slot)||q('.rf-toggle',slot);
+ button?.focus({preventScroll:true});
+ const end=slot.offsetHeight;
+ const restore=scroll+slot.getBoundingClientRect().top+main.scrollTop-startTop;
+ const clean=()=>slot.classList.remove('rf-working');
+ if(!motion()){clean();main.scrollTop=restore}
+ else{
+  const icon=button&&q('.ab-icon',button);
+  icon?.animate([{transform:'rotate(45deg)'},{transform:'none'}],{duration:260,easing:peEase});
+  const label=q('.rf-toggle',slot)||q('.rf-empty-link>span',slot);
+  label?.animate([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:205,delay:35,fill:'backwards',easing:peEase});
+  const clip=fleetHeight(slot,start,end,restore,295,at);
+  // Keep only the outgoing list under the restored row for the first 140ms.
+  const ghost=document.createElement('div');
+  ghost.inert=true;ghost.setAttribute('aria-hidden','true');ghost.className='rf-exit';
+  ghost.style.top=Math.max(52,offset)+'px';ghost.style.height=height+'px';
+  for(const el of exiting.querySelectorAll('[data-do],[id]')){el.removeAttribute('data-do');el.removeAttribute('id')}
+  ghost.append(exiting);slot.append(ghost);exiting.scrollTop=y;
+  if(moves)moves.scrollTop=moveY;
+  ghost.animate([{opacity:.85,transform:'none'},{opacity:0,transform:'translateY(-8px)'}],{duration:140,easing:'ease-out',fill:'forwards'});
+  const finish=()=>{
+   if(slot.rfFinish!==finish)return;
+   delete slot.rfFinish;ghost.remove();clean();clip?.cancel();
+  };
+  slot.rfFinish=finish;
+  if(clip)clip.onfinish=clip.oncancel=finish;else finish();
+ }
+ if(saved){remember();notify('Состав машин обновлён')}
+}
+function commitFleet(changes,done){write('assignVehicles',{changes},done)}
 const overviewPages=['car','home','sim'];
 const historyKeys=['car','home','sim','ads','rent'];
 const isLedger=id=>typeof id==='string'&&id.startsWith('costs-')&&historyKeys.includes(id.slice(6));
@@ -970,15 +2047,16 @@ function balanceDial(key,{plan,left}){
  const icon=key==='all'?'wallet':categoryGlyph(key);
  const pct=negative||!plan?'':percentage(left,plan);
  const ticks=dialTicks(ratio);
- return `<div class="ab-dial${negative?' ab-warn':''}" ${pct?'role="img" aria-label="Осталось '+esc(pct)+' от плана"':'aria-hidden="true"'}>
+ const description=key==='pay'?'Осталось выплатить '+pct+' фонда':'Осталось '+pct+' от плана';
+ return `<div class="ab-dial${negative?' ab-warn':''}" ${pct?'role="img" aria-label="'+esc(description)+'"':'aria-hidden="true"'}>
  <svg class="ab-scale" viewBox="0 0 120 120" aria-hidden="true" fill="none" stroke-width="2.1" stroke-linecap="round">${ticks}</svg>
  <div class="ab-dialcopy">${I(icon,25)}${pct?'<span>'+esc(pct)+'</span>':''}</div></div>`;
 }
-function categorySummary(key,values=totals(key)){
+function categorySummary(key,values=totals(key),label='Осталось на месяц'){
  const {plan,paid,left}=values;
  const scale=Math.min(sizeFor(plan,7.35),sizeFor(paid,7.35));
  const details=`<div class="ab-funds" style="--major:${sizeFor(left,6.7)};--minor:${scale}">
- <div class="ab-remainder"><span>${left<0?'Сверх плана':'Осталось на месяц'}</span>${N(Math.abs(left),'AED',left<0?'ab-loss':'ab-gold')}</div>
+ <div class="ab-remainder"><span>${left<0?'Сверх плана':esc(label)}</span>${N(Math.abs(left),'AED',left<0?'ab-loss':'ab-gold')}</div>
  <div class="ab-fund-pair"><div><span>${key==='pay'?'Фонд':'План'}</span>${N(plan)}</div><div><span>${key==='pay'?'Выплачено':'Потрачено'}</span>${N(paid)}</div></div>
  </div>`;
  return panel('',details+balanceDial(key,values),'','ab-hero');
@@ -1727,6 +2805,9 @@ function showForm(kind,key,trigger,keyboard=false){
  lastFocus=trigger||document.activeElement;modal={kind,key};
  const src=find(key);
  draft=src?structuredClone(src):{id:null,title:'',group:key,role:0,district:0,amount:'',currency:'AED',interval:1,ops:[]};
+ if(draft.group==='pay'&&draft.amount==null)draft.amount='';
+ if(kind==='new'&&key==='pay')return openPerson(trigger);
+ if(kind==='edit'&&draft.group==='pay'&&trigger?.closest('.ab-staff'))return openSalary(trigger);
  if(kind==='deposit'){
   draft.amount=src?.deposit?.value||'';
   const row=trigger?.closest('.bl-foot,.ab-deposit');
@@ -1744,12 +2825,18 @@ function showForm(kind,key,trigger,keyboard=false){
  else q('button',sheet)?.focus({preventScroll:true})
 }
 function closeSheet(){
+ if(modal?.inline?.fleet)return closeFleet(false);
+ if(modal?.inline?.person)return closePerson();
+ if(modal?.inline?.salary)return closeSalary(false);
  if(modal?.inline?.deposit)return closeDeposit(false);
  if(modal?.inline)detachEditor();
  body.inert=false;layer.hidden=true;sheet.inert=false;sheet.replaceChildren();lastFocus?.focus?.({preventScroll:true});modal=null;draft=null;queueMicrotask(scheduleSync)
 }
 function fail(s){
  const el=q('.ab-error',sheet);el.textContent=s;el.hidden=false;
+ if(modal?.inline?.fleet)return;
+ if(modal?.inline?.person){personReveal(el);return}
+ if(modal?.inline?.salary){fitSalary(modal.inline);return}
  if(modal?.inline){revealPayment(modal.inline.deposit?layer:el);return}
  if(el.getBoundingClientRect().bottom>sheet.getBoundingClientRect().bottom)sheet.scrollTop=sheet.scrollHeight
 }
@@ -1790,7 +2877,7 @@ function paintForm(){
   return present('Порядок в группе',`<div class="ab-prompt">${esc(x.title)}${note(roles[x.role])}</div><div class="ab-pair">${move(-1,'Выше') }${move(1,'Ниже')}</div>`+B('close','ab-primary','Готово'))
  }
  const isNew=kind==='new',staff=x.group==='pay', standalone=x.group==='single';
- const title=isNew?({office:'Добавить билдинг',ads:'Добавить рекламу',pay:'Добавить человека',rent:'Добавить рент',single:'Добавить раздел'})[key]:x.title;
+ const title=isNew?({office:'Добавить билдинг',ads:'Добавить рекламу',pay:'Добавить человека',rent:'Добавить ренткар',single:'Добавить раздел'})[key]:x.title;
  let fields=isNew?inputField(staff?'Имя':'Название','title',staff?'Имя сотрудника':'Введите название'):'';
  if(isNew&&staff){
   fields+=choice('Роль',roles,'role');if(x.role===3)fields+=choice('Район',districts.map((d,i)=>active().districts[i].code+' · '+d),'district')
@@ -1801,6 +2888,7 @@ function paintForm(){
  present(title,fields);
 }
 function finishForm(msg){
+ if(modal?.inline?.salary){closeSalary(true);remember();return}
  if(modal?.inline?.deposit){closeDeposit(true);remember();return}
  const source=modal?.inline?{key:modal.key,height:layer.getBoundingClientRect().height}:null;
  closeSheet();if(!reachable(page))back();else{draw();remember()}
@@ -1840,7 +2928,9 @@ function commit(){
  }
  const fields=fresh?{group:x.group,values}:{id:key,values};
  write(fresh?'create':'edit',fields,({createdId})=>{
+  if(fresh&&modal?.inline?.person){closePerson(createdId);remember();return}
   const onPlan=fresh&&page==='index';
+  if(fresh&&page==='pay')pr.closed.delete(find(createdId)?.role??x.role);
   finishForm(onPlan?'':fresh?'Добавлено':'Изменения сохранены');
   if(onPlan&&planView){
    const el=planView.buttons.find(b=>b.dataset.do==='go:'+createdId);
@@ -1852,7 +2942,7 @@ function commit(){
  });
 }
 function removeRow(){
- if(!modal?.removing)return;
+ if(!modal?.removing||!mayRemoveRental(modal.key))return;
  write('remove',{id:modal.key},()=>finishForm('Убрано из плана'));
 }
 function submitRate(){
@@ -1879,10 +2969,28 @@ function handleForm(act,key){
   const b=arr[arr.indexOf(a)+Number(key)];if(b)reorder(a,b)
  }
 }
-listen(sheet,'submit',e=>{e.preventDefault();if(modal&&!modal.removing&&!modal.step)commit()});
-listen(sheet,'keydown',e=>{if(!e.isComposing&&e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();if(modal?.step)finishPaymentStep(true);else commit()}});
+function submitForm(){
+ if(modal?.inline?.fleet)return;
+ if(!modal||modal.removing||modal.step)return;
+ if(modal.inline?.person&&(modal.menu||q('.pn-save',sheet).disabled))return;
+ if(modal.inline?.salary&&q('.ps-save',sheet).disabled)return;
+ commit();
+}
+listen(sheet,'submit',e=>{e.preventDefault();submitForm()});
+listen(sheet,'keydown',e=>{
+ if(e.isComposing||e.key!=='Enter'||e.target.tagName!=='INPUT')return;
+ e.preventDefault();
+ if(modal?.inline?.person&&e.target.name==='title'){
+  if(modal.menu)personMenu('');
+  q('[name="amount"]',sheet).focus({preventScroll:true});
+  personReveal(q('.ps-money',sheet));return;
+ }
+ if(modal?.step)finishPaymentStep(true);else submitForm();
+});
 listen(sheet,'input',e=>{
  const el=e.target;if(!draft||!el.name)return;
+ if(modal?.inline?.person){personInput(el,e.inputType);return}
+ if(modal?.inline?.salary){salaryInput(el,e.inputType);return}
  if(el.name==='amount'){
   draft.invalidAmount=!validMoneyText(el.value);
   el.setAttribute('aria-invalid',String(draft.invalidAmount));
@@ -1925,7 +3033,7 @@ function setLayout(layout){
 }
 let drag=null,skipClick=false;
 listen(main,'pointerdown',e=>{
- const grip=e.target.closest('.ab-initial');if(!grip||grip.disabled||saving||loading||modal||e.button!==0)return;
+ const grip=e.target.closest('button.ab-initial');if(!grip||grip.disabled||saving||loading||modal||e.button!==0)return;
  const node=grip.closest('[data-person]');drag={grip,node,id:node.dataset.person,y:e.clientY,active:false};
  grip.setPointerCapture(e.pointerId)
 });
@@ -1946,6 +3054,7 @@ function finishDrag(e){
 listen(main,'pointerup',finishDrag);listen(main,'pointercancel',finishDrag);
 listen(root,'click',e=>{
  if(saving||disposed)return;
+ head.pnFinish?.();
  if(skipClick){skipClick=false;return}
  if(e.target===layer&&!modal?.inline){closeSheet();return}
  const button=e.target.closest('button[data-do]');if(!button||button.disabled||!root.contains(button))return;
@@ -1960,11 +3069,21 @@ listen(root,'click',e=>{
   }
   handleForm(act,key);return
  }
+ if(act==='fleetFold'){fleetFold(button);return}
+ if(act==='fleetAll'||act==='fleetFree'||act==='fleetEdit'){openFleet(button,act==='fleetEdit'?key:null,act==='fleetFree');return}
  if(act==='override'){openRate(e.detail===0);return}
  if(dailyDraft){
   if(act==='saveRate'||act==='cancelRate'||act==='back'){act==='saveRate'?submitRate():closeRate(false);return}
   if(act==='stepRate'){stepDaily(Number(key));return}
   if(act==='clearRate'){clearRate();return}
+ }
+ if(page==='pay'){
+  if(act==='payRole'){togglePayroll(Number(key));return}
+  if(act==='payFold'){togglePayroll();return}
+  if(act==='paySearch'||act==='closeSearch'){showPaySearch(act==='paySearch');return}
+  if(act==='clearSearch'){
+   const input=q('.pr-search input',head);input.value='';filterPay(input);input.focus({preventScroll:true});return
+  }
  }
  if(act==='go')go(key);
  if(act==='payment')openPayment(key,Number(button.dataset.operation));
@@ -1983,10 +3102,17 @@ listen(root,'click',e=>{
  if(act==='check'){receipt(+key);return}
  if(['edit','new','grip','deposit','dropop'].includes(act))showForm(act,key,button,e.detail===0)
 });
+listen(root,'input',e=>{if(pr.searching&&!modal&&e.target.matches('.pr-search input')&&!e.isComposing)filterPay(e.target)});
+listen(root,'compositionend',e=>{if(pr.searching&&!modal&&e.target.matches('.pr-search input'))filterPay(e.target)});
 listen(main,'input',e=>{if(dailyDraft?.input===e.target&&!e.isComposing)inputRate(e.target)});
 listen(main,'compositionend',e=>{if(dailyDraft?.input===e.target)inputRate(e.target)});
 listen(root,'keydown',e=>{
  if(saving||disposed)return;
+ if(pr.searching&&!modal){
+  if(e.isComposing)return;
+  if(e.key==='Escape'){e.preventDefault();showPaySearch(false);return}
+  if(e.key==='Enter'&&e.target.matches('.pr-search input')){e.preventDefault();e.target.blur();return}
+ }
  if(dailyDraft&&!e.isComposing){
   if(e.key==='Escape'){e.preventDefault();closeRate();return}
   if(e.target===dailyDraft.input){

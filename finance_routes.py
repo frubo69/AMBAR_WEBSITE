@@ -506,7 +506,7 @@ def car_label(c: dict | None) -> str:
                                    " ".join(str(c.get("plate") or "").split())) if x)[:60]
 
 
-async def _book_cars() -> list:
+async def _book_cars() -> list | None:
     """Машины для «РП−»: страница «Бензин» и машины рентов в «Аренде машин».
     Общий список, по модели и номеру, без модели — в конце. Чья машина — тем же
     правилом, что экран «Кто на каком районе» (owner_routes._car_view /
@@ -514,26 +514,43 @@ async def _book_cars() -> list:
     — за каким рентом машина (название статьи, db.car_set_rent). Читаем
     db.cars_all, а не cars_fleet: тот при пустом списке переносит машины из
     записей водителей, а чтению книги писать в базу незачем. Не прочитали —
-    пусто: без списка плитка «Бензин» открывает форму сразу, как раньше, и книга
-    из-за машин не падает."""
+    None (в книге — пустой список и cars_ok: false): без списка плитка «Бензин»
+    открывает форму сразу, как раньше, книга из-за машин не падает, а «Бюджет»
+    отличает «автопарк не прочитан» от «машин нет». model и plate — порознь для
+    автопарка «Бюджета» (пакет AMBAR-Бюджет v9, 18 дек 2026)."""
     try:
         import config_staff as _staff
         names = {str(r.get("name") or "") for r in _staff.roster_rows()} - set(_staff.AWAY)
         cars = await db.cars_all()
     except Exception as e:                        # noqa: BLE001
         log.warning(f"[fin] машины для «Бензина» не прочитаны: {e}")
-        return []
+        return None
     out = []
     for c in cars:
         model = " ".join(str(c.get("model") or "").split())
         d = str(c.get("driver") or "")
-        row = {"id": str(c.get("_id") or ""), "t": car_label(c),
+        row = {"id": str(c.get("_id") or ""), "t": car_label(c), "model": model,
+               "plate": " ".join(str(c.get("plate") or "").split()),
                "color": " ".join(str(c.get("color") or "").split()),
                "driver": d if d in names else "", "rent": str(c.get("rent") or "")}
         if row["id"] and row["t"]:
             out.append((not model, model.lower(), db.car_plate_key(c.get("plate")), row))
     out.sort(key=lambda x: x[:3])
     return [x[3] for x in out]
+
+
+def _rent_line_ids(lines) -> dict:
+    """Рент → его статья в месяце: название статьи «Аренды машин» (группа car) → id
+    первой такой статьи в порядке книги. У машины рент — название (db.car_set_rent):
+    статьи каждый месяц заводятся заново, со своими id, а название переходит. lines —
+    пары (id, название, группа); статья с тем же названием ниже — не рент машин,
+    машины держатся первой."""
+    out: dict = {}
+    for lid, name, group in lines:
+        name = str(name or "")
+        if group == "car" and name and lid and name not in out:
+            out[name] = str(lid)
+    return out
 
 
 def _line_group(ln: dict) -> str:
@@ -1848,8 +1865,16 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
     if not light:
         book["pay"] = await _payroll(month, days, today, entries, work, fx["usd"], tr_meals)
         book["pay"].update(fx)
-        # машины — «РП−»: заправку пишут на машину, у рента — его машины
-        book["cars"] = await _book_cars()
+        # машины — «РП−»: заправку пишут на машину, у рента — его машины. line — статья
+        # рента в этом месяце (первая статья «Аренды машин» с названием рента машины, в
+        # порядке книги; рента в месяце нет — пусто): по ней «Бюджет» кладёт машину в
+        # ренткар (пакет AMBAR-Бюджет v9, 18 дек 2026). cars_ok — список прочитан.
+        cars = await _book_cars()
+        rl = _rent_line_ids((r.get("id"), r.get("name"), r.get("group")) for r in budget.get("lines") or [])
+        for c in cars or []:
+            c["line"] = rl.get(c.get("rent") or "", "")
+        book["cars"] = cars or []
+        book["cars_ok"] = cars is not None
     return book
 
 
@@ -3082,6 +3107,17 @@ async def handle_budget_del(request):
     old = await db.fin_budget_line_get(lid)
     if not old:
         return _json({"error": "not_found"}, 404)
+    # Рент, за которым стоят машины, не убирается (пакет AMBAR-Бюджет v9, 18 дек 2026):
+    # сначала их перенести или открепить. У машины рент — название статьи; машины держатся
+    # первой статьи с этим названием, и, пока в месяце есть другая такая, они переходят к ней.
+    # Только нынешний месяц: прошлый — история, машины сегодня от него не зависят.
+    name = str(old.get("name") or "")
+    month = str(old.get("month") or "")
+    if name and _line_group(old) == "car" and month == _biz_day()[:7]:
+        twin = any(str(ln.get("_id")) != lid and str(ln.get("name") or "") == name and _line_group(ln) == "car"
+                   and (ln.get("kind") or "") != "salary" for ln in await db.fin_budget_get(month))
+        if not twin and any(str(c.get("rent") or "") == name for c in await db.cars_all()):
+            return _json({"error": "rent_has_cars"}, 409)
     await db.fin_budget_del(lid)
     await _touch(str(old.get("month")))
     log.info(f"[fin] бюджет {old.get('month')}: убрана «{old.get('name')}» · {_who(body) or '—'}")
@@ -3117,6 +3153,85 @@ async def handle_car_rent(request):
     if was != rent:
         await db.car_set_rent(cid, rent, who)
         log.info(f"[fin] машина {car_label(car)}: рент «{was or '—'}» → «{rent or '—'}» · {who or '—'}")
+    return _json({"ok": True, "book": await build(month)})
+
+
+# Машины между рентами из «Бюджета» — пакетом (пакет AMBAR-Бюджет v9, 18 дек 2026):
+# весь пакет проверяется до записи и пишется целиком или никак. Повтор запроса с тем
+# же request_id второй раз не пишет — журнал db.car_rent_log (id запроса, месяц, кто,
+# какие машины откуда куда) отвечает и «было ли уже», и «кто когда переставлял».
+_CAR_LOCK = asyncio.Lock()
+
+
+@require_owner
+async def handle_car_assign(request):
+    """POST {month, request_id, changes: [{car, from, to}], as} — машины в ренткары
+    одним пакетом. car — id машины из общего списка (тот же, что в «Команде», в
+    «Бензине» и на «РП−» → «Аренда машин»); from и to — id статьи «Аренды машин»
+    этого месяца или пусто («Без ренткара»). from — где машина сейчас по книге,
+    которую видел экран: не сходится — 409 conflict, ничего не записано (кто-то
+    успел раньше). Только нынешний месяц: прошлые «Бюджет» показывает без машин,
+    на чтение. Деньги это не трогает — ни план, ни платежи, ни депозиты."""
+    try:
+        body = await request.json()
+        month = _month_arg(body.get("month"))
+        rid = str(body.get("request_id") or "")
+        raw = body.get("changes")
+        if not (8 <= len(rid) <= 64 and all(ch.isascii() and (ch.isalnum() or ch in "-_") for ch in rid)):
+            return _json({"error": "bad_request"}, 400)
+        if not isinstance(raw, list) or not 0 < len(raw) <= 500:
+            return _json({"error": "bad_request"}, 400)
+        changes = []
+        for ch in raw:
+            if not isinstance(ch, dict):
+                return _json({"error": "bad_request"}, 400)
+            car = str(ch.get("car") or "").strip()[:60]
+            fr = "" if ch.get("from") is None else str(ch.get("from")).strip()[:60]
+            to = "" if ch.get("to") is None else str(ch.get("to")).strip()[:60]
+            if not car or fr == to:
+                return _json({"error": "bad_request"}, 400)
+            changes.append((car, fr, to))
+        if len({c for c, _, _ in changes}) != len(changes):
+            return _json({"error": "bad_request"}, 400)
+    except Exception:                             # noqa: BLE001
+        return _json({"error": "bad_request"}, 400)
+    if month != _biz_day()[:7]:
+        return _json({"error": "not_current"}, 409)
+    who = _who(body)
+    async with _CAR_LOCK:
+        done = await db.car_rent_log_get(rid)
+        if done:
+            same = str(done.get("month") or "") == month and \
+                [(str(x.get("car") or ""), str(x.get("from_line") or ""), str(x.get("to_line") or ""))
+                 for x in done.get("changes") or []] == changes
+            if not same:
+                return _json({"error": "request_reused"}, 409)
+            return _json({"ok": True, "repeat": True, "book": await build(month)})
+        lines = [ln for ln in await db.fin_budget_get(month) if (ln.get("kind") or "") != "salary"]
+        by_name = _rent_line_ids((ln.get("_id"), ln.get("name"), _line_group(ln)) for ln in lines)
+        name_of = {lid: name for name, lid in by_name.items()}
+        cars = {str(c.get("_id") or ""): c for c in await db.cars_all()}
+        plan = []
+        for car, fr, to in changes:
+            c = cars.get(car)
+            if not c or not car_label(c):
+                return _json({"error": "no_car"}, 409)
+            was = str(c.get("rent") or "")
+            if by_name.get(was, "") != fr or (to and to not in name_of):
+                return _json({"error": "conflict"}, 409)
+            plan.append((car, was, name_of.get(to, ""), fr, to, c))
+        wrote = []
+        for car, was, rent, fr, to, c in plan:
+            if not await db.car_set_rent_if(car, was, rent, who):
+                for car2, was2, rent2 in reversed(wrote):        # назад, что успели
+                    await db.car_set_rent_if(car2, rent2, was2, who)
+                return _json({"error": "conflict"}, 409)
+            wrote.append((car, was, rent))
+        await db.car_rent_log_add({"_id": rid, "month": month, "by": who,
+                                   "changes": [{"car": car, "from_line": fr, "to_line": to, "from": was, "to": rent}
+                                               for car, was, rent, fr, to, c in plan]})
+        for car, was, rent, fr, to, c in plan:
+            log.info(f"[fin] машина {car_label(c)}: рент «{was or '—'}» → «{rent or '—'}» · {who or '—'}")
     return _json({"ok": True, "book": await build(month)})
 
 
@@ -4241,6 +4356,7 @@ def setup(app):
         ("/api/owner/finance/book/budget", handle_budget_del, "DELETE"),
         ("/api/owner/finance/book/budget/fill", handle_budget_fill, "POST"),
         ("/api/owner/finance/book/car/rent", handle_car_rent, "POST"),
+        ("/api/owner/finance/book/car/assign", handle_car_assign, "POST"),
         ("/api/owner/finance/book/pay/person", handle_pay_person, "POST"),
         ("/api/owner/finance/book/pay/month", handle_pay_month_set, "POST"),
         ("/api/owner/finance/book/pay/order", handle_pay_order, "POST"),

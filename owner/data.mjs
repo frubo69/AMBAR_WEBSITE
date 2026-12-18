@@ -6,6 +6,7 @@ const int=Number.isSafeInteger;
 const nonneg=v=>int(v)&&v>=0;
 const iso=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
 const named=x=>typeof x==='string'&&x.trim().length>0;
+const safeId=id=>named(id)&&/^[\w-]+$/.test(id)&&!Object.hasOwn(Object.prototype,id)&&!/^(due-|costs-)/.test(id);
 const add=(items,fn)=>items.reduce((a,x)=>a+fn(x),0);
 export function prepareBudget(input,expected){
  const s=structuredClone(input);
@@ -26,8 +27,7 @@ export function prepareBudget(input,expected){
   ok(iso(entry.month+'-01')&&named(entry.title),'объект истории');validateOp(entry.op);
  }
  for(const x of s.rows){
-  ok(named(x.id)&&/^[\w-]+$/.test(x.id)&&!byId.has(x.id)&&!Object.hasOwn(Object.prototype,x.id)&&
-    !/^(due-|costs-)/.test(x.id)&&(x.group==='outside'?x.id==='outside':!routes.has(x.id)),'ключ статьи');
+  ok(safeId(x.id)&&!byId.has(x.id)&&(x.group==='outside'?x.id==='outside':!routes.has(x.id)),'ключ статьи');
   ok(named(x.title)&&byGroup.has(x.group)&&Array.isArray(x.ops),'название, группа, операции');
   ok((x.amount===null||nonneg(x.amount))&&nonneg(x.planned)&&(!x.currency||['AED','$'].includes(x.currency)),'сумма и план');
   ok(x.interval==null||(int(x.interval)&&x.interval>0&&x.interval<=12),'периодичность');
@@ -56,6 +56,38 @@ export function prepareBudget(input,expected){
   x.reserve??=0;
   ok(nonneg(x.reserve)&&(!x.reserve||x.group==='office'&&!s.legacy),'резерв');
   byId.set(x.id,x);byGroup.get(x.group).push(x);
+ }
+ // The fleet is optional. Missing data is different from a known empty fleet.
+ const vehicles=new Map();
+ const isRent=id=>id===null||byId.get(id)?.group==='rent';
+ if(s.vehicles!==undefined){
+  ok(Array.isArray(s.vehicles),'автопарк');
+  for(const v of s.vehicles){
+   ok(safeId(v?.id)&&!routes.has(v.id)&&!vehicles.has(v.id),'ключ машины');
+   ok(named(v.model)&&named(v.plate),'модель и номер машины');
+   ok(isRent(v.rentId),'ренткар машины');
+   vehicles.set(v.id,v);
+  }
+ }
+ // Validate the whole batch before the request. Freeze the expected mapping by ID
+ // so a partial or unrelated response cannot be accepted as a successful change.
+ function checkVehicleChanges(changes){
+  ok(s.month===s.current&&Array.isArray(s.vehicles),'недоступный автопарк');
+  ok(Array.isArray(changes)&&changes.length>0,'изменения автопарка');
+  const targets=new Map();
+  for(const c of changes){
+   const v=vehicles.get(c?.id);
+   ok(v&&!targets.has(c.id)&&v.rentId===c.from&&c.to!==c.from&&isRent(c.to),'назначение машины');
+   targets.set(c.id,c.to);
+  }
+  return next=>{
+   const reply=next.snapshot;
+   ok(reply.month===s.month&&Array.isArray(reply.vehicles)&&reply.vehicles.length===vehicles.size,'состав автопарка');
+   for(const v of reply.vehicles){
+    const old=vehicles.get(v.id);
+    ok(old&&v.model===old.model&&v.plate===old.plate&&v.rentId===(targets.has(v.id)?targets.get(v.id):old.rentId),'подтверждение назначения машины');
+   }
+  };
  }
  byGroup.set('all',s.rows);
  byGroup.set('car',byGroup.get('rent').concat(byGroup.get('car')));
@@ -88,5 +120,5 @@ export function prepareBudget(input,expected){
  const have=s.legacy?0:add(s.funds,x=>x.value);
  const norm={left:overall.left,have,need:(s.legacy?overall.plan:overall.left)-have,
    auto:s.auto,days:s.days,rate:s.manual??s.auto};
- return {snapshot:s,byId,group,totals,reserve,sections,norm,order};
+ return {snapshot:s,byId,group,totals,reserve,sections,norm,order,checkVehicleChanges};
 }

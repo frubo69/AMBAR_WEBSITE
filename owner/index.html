@@ -9364,8 +9364,10 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
   text-overflow:ellipsis;white-space:nowrap}
 .acc-line-s{font-size:11px;color:var(--muted);white-space:nowrap}
 /* Строка канала: у чатов длинные имена, и в одну строку с цифрами они
-   превращались в «Dubai Ex…». Имя и деньги сверху, путь до денег — под ними. */
-.pr-line{padding:11px 13px;margin-bottom:6px;border-radius:12px;
+   превращались в «Dubai Ex…». Имя и деньги сверху, путь до денег — под ними.
+   Не внутри «Бюджета»: у модуля пакета свой .pr-line (строка заголовка группы «Зарплат»),
+   и эта плашка ложилась на неё; :where — вес селектора тот же, :active ниже по-прежнему сильнее. */
+.pr-line:where(:not(#ab-budget *)){padding:11px 13px;margin-bottom:6px;border-radius:12px;
   background:var(--card);border:1px solid var(--border2)}
 .pr-line-t{display:flex;align-items:baseline;gap:10px}
 .pr-line-n{flex:1;min-width:0;font-size:13.5px;font-weight:600;line-height:1.3}
@@ -14063,7 +14065,9 @@ body:has(#accOv.rpo.show #rpDock.rp-transfer-dock:not([hidden])) .toast{bottom:c
 .dp-sheet::before{content:'';position:absolute;left:0;right:0;top:0;height:1px;z-index:2;
   background:linear-gradient(90deg,transparent,rgba(201,169,110,.55),transparent)}
 
-.dp-head{position:relative;padding:18px 54px 16px 18px;
+/* Не внутри «Бюджета»: у модуля пакета свой .dp-head (шапка формы «Сумма депозита»),
+   и плашка календаря ложилась на неё (крестик уезжал влево); :where — вес селектора тот же. */
+.dp-head:where(:not(#ab-budget *)){position:relative;padding:18px 54px 16px 18px;
   background:linear-gradient(160deg,rgba(201,169,110,.09),transparent 70%),var(--card);
   border-bottom:1px solid var(--border2)}
 .dp-x{position:absolute;top:16px;right:16px;width:30px;height:30px;border:none;
@@ -29609,7 +29613,7 @@ function ddsUnmount(){
 // «Осталось» раздела — число сервера («Осталось» по разделам, left_by); «План» строки — её «Осталось»
 // и потраченное, «План» месяца — «Осталось» и «Потрачено» вместе (подробно — в budBuild).
 const BUD = {mod: null, tries: 0, api: null, seq: 0, snap: null, src: new Map(), used: null, rows: null,
-             hist: false, dists: [], refresh: null, today: '', pend: null, layout: 'list'};
+             hist: false, dists: [], cars: new Map(), refresh: null, today: '', pend: null, layout: 'list'};
 try{ if(localStorage.getItem('ambar.budget.layout') === 'tiles') BUD.layout = 'tiles'; }catch(e){}
 // Модуль грузится один раз; не загрузился — следующий заход берёт его заново (с меткой: неудачный
 // адрес модуля браузер помнит до перезагрузки страницы).
@@ -29627,6 +29631,9 @@ const BUD_PAY = new Set(['salary', 'advance', 'loan']);
 function budHex(s){ return Array.from(new TextEncoder().encode(String(s)), b => b.toString(16).padStart(2, '0')).join(''); }
 function budLineId(id){ id = String(id || ''); return 'l-' + (/^[\w-]+$/.test(id) ? id : 'x' + budHex(id)); }
 function budPersonId(name){ return 'p-' + budHex(name || '—'); }
+// Машина общего списка → id для модуля: только латиница, цифры, _ и - (data.mjs: safeId); id машины,
+// заведённой из записи водителя, бывает с кириллицей номера — тогда его байты.
+function budVehId(id){ id = String(id || ''); return 'v-' + (/^[\w-]+$/.test(id) ? id : 'x' + budHex(id)); }
 function budHash(s){
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
   for(let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
@@ -29746,7 +29753,9 @@ function budBuild(b, hrows){
     const wd = p.unit === 'day' ? (p.work_set ? +p.work_days : +p.month_days)
       : (p.work_set && +p.work_days < +p.month_days ? +p.work_days : null);
     if(wd != null && wd >= 0 && wd <= 31) x.workedDays = Math.round(wd);
-    const note = [FB_PERSON_SUB[_fbKey(name)] || '', p.unit === 'day' ? 'в день' : ''].filter(Boolean).join(' · ');
+    // подпись — как на прежней странице «Зарплат» бюджета (fbPersonFillRow): что за карта, дни на работе
+    // и отъезд («с 15.12», «до 20.12», «в отъезде»), «в день»; курс модуль пишет сам
+    const note = [FB_PERSON_SUB[_fbKey(name)] || '', fbWorkLbl(p), p.unit === 'day' ? 'в день' : ''].filter(Boolean).join(' · ');
     if(note) x.note = note;
     rows.push(x); addPlan(x, 'planned', p.plan);
     src.set(x.id, {kind: 'person', name, row: x, es: opsOf(byWho.get(name) || [])});
@@ -29810,6 +29819,25 @@ function budBuild(b, hrows){
   // без выплат в таком месяце ничего не значат.
   if(!lines.length && !(Math.abs(+bu.total || 0) > 0.005) && rows.every(x => x.amount == null && !src.get(x.id).es.length)){
     rows.length = 0; src.clear(); planV.length = 0; planRef.length = 0;
+  }
+  // Автопарк (пакет AMBAR-Бюджет v9, 18 дек 2026): машины общего списка (те же, что в «Команде», «Бензине»
+  // и на «РП−» → «Аренда машин»), только в нынешнем месяце и только когда список прочитан (cars_ok): у
+  // машины один рент сегодня, истории закреплений по месяцам нет — за прошлый месяц модуль пишет «Нет
+  // данных об автопарке», сегодняшние закрепления туда не подставляем. Ренткар машины — статья рента этого
+  // месяца (line: первая статья «Аренды машин» с названием рента машины); рента в месяце нет — без ренткара.
+  let vehicles;
+  const cars = new Map();
+  if(m === current && b.cars_ok === true && Array.isArray(b.cars)){
+    const rentIds = new Set(rows.filter(x => x.group === 'rent').map(x => x.id));
+    vehicles = [];
+    for(const c of b.cars){
+      const cid = String((c && c.id) || '');
+      if(!cid || cars.has(budVehId(cid))) continue;
+      const id = budVehId(cid), rid = c.line ? budLineId(c.line) : null;
+      vehicles.push({id, model: String(c.model || '').trim() || '—', plate: String(c.plate || '').trim() || '—',
+                     rentId: rid && rentIds.has(rid) ? rid : null});
+      cars.set(id, c);
+    }
   }
   // Целые дирхамы (модуль считает целыми). Операция — своим числом, как на «РП−» (fbFmt: до целого, половина
   // вверх); «Потрачено» строки — сумма её операций. «Осталось» раздела — число сервера (left_by: целыми, в
@@ -29916,14 +29944,15 @@ function budBuild(b, hrows){
                 funds: legacy ? [] : funds, rows,
                 districts: dists.map(x => ({name: x.name, code: x.code})), history,
                 totals: {plan: planT, paid: paidT, left: planT - paidT}};
+  if(vehicles) snap.vehicles = vehicles;
   snap.version = budHash(JSON.stringify(snap) + (hrows ? '' : '|no-history'));
-  return [snap, src, dists];
+  return [snap, src, dists, cars];
 }
 // Снимок, по которому сейчас живёт модуль: из него can() и команды берут статьи и людей.
 function budUse(b, h){
   const rows = h && h.rows ? h.rows : null;
-  const [snap, src, dists] = budBuild(b, rows);
-  BUD.snap = snap; BUD.src = src; BUD.dists = dists; BUD.used = b; BUD.rows = rows; BUD.hist = !!rows;
+  const [snap, src, dists, cars] = budBuild(b, rows);
+  BUD.snap = snap; BUD.src = src; BUD.dists = dists; BUD.cars = cars; BUD.used = b; BUD.rows = rows; BUD.hist = !!rows;
   return snap;
 }
 function budAbort(){ const e = new Error('Загрузка отменена'); e.name = 'AbortError'; return e; }
@@ -29960,6 +29989,8 @@ function budCan(c){
     case 'receipt': return !!x && !!x.ops && !!(x.ops.get(String(c.opId)) || {}).photo;
     case 'addDeposit': case 'returnDeposit': case 'loseDeposit':
       return !!x && x.kind === 'line' && !!x.dep && s.month === fbMonthNow();
+    // машины в ренткары — только в нынешнем месяце и когда автопарк прочитан (прошлые — на чтение)
+    case 'assignVehicles': return s.month === fbMonthNow() && Array.isArray(s.vehicles);
   }
   return false;
 }
@@ -29983,12 +30014,23 @@ async function budCall(path, body, method){
 // не было (связь) — записалось ли, неизвестно: повтор той же команды (тот же requestId) сперва
 // перечитывает книгу и, если она уже другая, не пишет второй раз.
 async function budMutate(c){
+  try{ return await budMutateGo(c); }
+  catch(e){
+    // «Данные изменились»: книга месяца в памяти уже не та — модуль перечитает её с сервера (fbStale), а не
+    // возьмёт ту же из памяти и не упрётся в тот же отказ ещё минуту (FB_TTL)
+    if(e && e.code === 'CONFLICT' && c && c.month && FB.at) FB.at[c.month] = 0;
+    throw e;
+  }
+}
+async function budMutateGo(c){
   const m = c && c.month;
   if(!c || !BUD.snap || BUD.snap.month !== m) throw budConflict();
   if(BUD.pend && BUD.pend === c.requestId){
     BUD.pend = null;
     const [b, h] = await Promise.all([fbLoad(m, true), fbRentHistLoad()]);
-    if(budUse(b, h).version !== c.version) throw budConflict();
+    // пакет машин сервер узнаёт по request_id (журнал car_rent_log): записан — второй раз не пишет и
+    // отвечает книгой; остальные команды — по перечитанной книге
+    if(budUse(b, h).version !== c.version && c.kind !== 'assignVehicles') throw budConflict();
   }else{
     const b0 = FB.months[m] || BUD.used;
     if(!b0 || budBuild(b0, BUD.rows)[0].version !== c.version) throw budConflict();
@@ -30023,7 +30065,8 @@ async function budRun(c, m, v){
           body.district = d.id;
         }
         await budCall('/api/owner/finance/book/pay/person', body);
-        if(v.amount != null && +v.amount > 0)
+        // оклад не указан — null (в книге его нет), явно введённый ноль — 0
+        if(v.amount != null && +v.amount >= 0)
           await budCall('/api/owner/finance/book/pay/month', {month: m, name, field: 'rate', value: +v.amount, cur: v.currency === '$' ? 'USD' : 'AED'});
         return budPersonId(name);
       }
@@ -30043,8 +30086,9 @@ async function budRun(c, m, v){
     case 'edit': {
       if(!budCan({...c, kind: 'edit'})) throw budConflict();
       if(x.kind === 'person'){
+        // ноль — нулём: «убрать» ставку в месяце (null) вернуло бы ставку прошлых месяцев (pay.effective)
         const a = v.amount == null ? null : +v.amount;
-        await budCall('/api/owner/finance/book/pay/month', {month: m, name: x.name, field: 'rate', value: a > 0 ? a : null,
+        await budCall('/api/owner/finance/book/pay/month', {month: m, name: x.name, field: 'rate', value: a,
                                                           cur: v.currency === '$' ? 'USD' : 'AED'});
         return;
       }
@@ -30067,7 +30111,11 @@ async function budRun(c, m, v){
     case 'remove':
       if(!budCan({...c, kind: 'remove'})) throw budConflict();
       if(x.kind === 'person') await budCall('/api/owner/finance/book/pay/person', {name: x.name, hidden: true, month: m});
-      else await budCall('/api/owner/finance/book/budget', {id: x.l.id}, 'DELETE');
+      else{
+        // за рентом встали машины (с другого экрана) — сервер не убирает (rent_has_cars): данные изменились
+        try{ await budCall('/api/owner/finance/book/budget', {id: x.l.id}, 'DELETE'); }
+        catch(e){ if(e && e.status === 409) throw budConflict(); throw e; }
+      }
       return;
     case 'removeExpense':
       if(!budCan({...c, kind: 'removeExpense'})) throw budConflict();
@@ -30104,6 +30152,24 @@ async function budRun(c, m, v){
         {day, book: 'rp', amount: value, comment: '', who: '', line: x.l.id, deposit: true, pay, as: _meName()});
       if(!r) throw budNo('');
       if(r.book) fbApply(r.book);
+      return;
+    }
+    case 'assignVehicles': {
+      // машины между ренткарами — одним пакетом (POST book/car/assign): сервер сверяет, где каждая машина
+      // сейчас (from), и пишет весь пакет или ничего; повтор с тем же requestId второй раз не пишет
+      if(!budCan({...c, kind: 'assignVehicles'})) throw budConflict();
+      const line = id => {
+        if(id === null) return '';
+        const z = BUD.src.get(String(id));
+        return z && z.kind === 'line' && z.row.group === 'rent' ? String(z.l.id) : null;
+      };
+      const changes = (Array.isArray(c.changes) ? c.changes : []).map(z => {
+        const car = z && BUD.cars.get(String(z.id)), from = z ? line(z.from) : null, to = z ? line(z.to) : null;
+        return car && from !== null && to !== null ? {car: String(car.id), from, to} : null;
+      });
+      if(!changes.length || changes.includes(null)) throw budConflict();
+      try{ await budCall('/api/owner/finance/book/car/assign', {month: m, request_id: String(c.requestId || ''), changes}); }
+      catch(e){ if(e && e.status === 409) throw budConflict(); throw e; }
       return;
     }
     case 'returnDeposit': case 'loseDeposit': {

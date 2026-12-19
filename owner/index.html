@@ -19819,6 +19819,7 @@ async function stkPicker(тихо){
         .catch(() => null),
     ]);
     STK.status = st; STK.reg = reg;
+    STK.flow = {};                        // остатки новые — и ленты движений читаем заново
     STK.audits = (aud && aud.audits) || [];
     STK.moves30 = (tr && tr.transfers) || [];
     STK.chg30 = chg || {};
@@ -20705,7 +20706,7 @@ async function stkByDistrict(тихо){
 // день и позицию (STK.flow), раскрытые позиции помнятся при листании дней.
 const STK_FLOW_T = {sale: 'Продажа', intake: 'Приёмка', noscan: 'Принято без сканирования', manual: 'Внесено руками',
                     move_in: 'Приехало из', move_out: 'Уехало в', writeoff: 'Списание', count: 'Ревизия', rescan: 'Досканировано',
-                    drop: 'Убран код', relabel: 'Стикер переклеен', found: 'Наклейка на ревизии'};
+                    drop: 'Удалено', back: 'Внесено заново', found: 'Наклейка на ревизии'};
 function stkFlowKey(pid, day){ return `${day}|${pid}|${STK.dsel || ''}`; }
 async function stkFlowToggle(pid){
   if(!STK.flowOpen) STK.flowOpen = new Set();
@@ -20740,7 +20741,7 @@ function stkFlowHtml(pid, day){
             : e.kind === 'count' ? (e.was != null ? `Ревизия · числилось ${fmtQty(e.was)}, насчитали ${fmtQty(e.ref || 0)}` : `Ревизия · насчитали ${fmtQty(e.ref || 0)}`)
             : e.kind === 'intake' || e.kind === 'rescan' ? `${STK_FLOW_T[e.kind]} · ${e.n} ${pluralize(e.n, 'код', 'кода', 'кодов')}`
             : e.kind === 'noscan' ? `${STK_FLOW_T.noscan} · QR код не внесён ${fmtQty(e.n || 0)}`
-            : e.kind === 'drop' || e.kind === 'relabel' || e.kind === 'found' ? `${STK_FLOW_T[e.kind]} · ${escS(e.ref || '')}`
+            : e.kind === 'drop' || e.kind === 'back' || e.kind === 'found' ? `${STK_FLOW_T[e.kind]} · ${escS(e.ref || '')}`
             : STK_FLOW_T[e.kind] || e.kind;
     const когда = _hm(e.at) + (e.to && _hm(e.to) !== _hm(e.at) ? '–' + _hm(e.to) : '');
     // Заказ другого района — «заказ B5»; списано сверх остатка — «сверх остатка N».
@@ -43296,10 +43297,6 @@ async function qrFoundPut(pid){
     r = await ownerApi.ownerFetch('/api/owner/qr/scan', {method: 'POST',
       body: {code: f.code, product_id: pid, district: QR_DIST, mode: 'new', as: _meName()}});
   }catch(e){ _toast('Не зачислили — попробуйте ещё'); return; }
-  if(r && r.error === 'elsewhere'){
-    _toast(`Числится на ${r.district_code || r.district_name || 'другом районе'}`);
-    return;
-  }
   if(r && r.error === 'busy'){ _toast(`${r.by || 'Старший'} вносит сейчас`); return; }
   if(r && !r.new){ _toast('Этот код уже в реестре'); }
   else{
@@ -44995,13 +44992,6 @@ SCANQ.onDone = (err, r, job) => {
     SCAN.seen.delete(job.code); SCAN.seenAt.delete(job.code);
     qrFlash('err', `вносит ${r.by || 'другой'}`);
   }
-  else if(r.error === 'elsewhere'){
-    // Убранная бутылка с поставки числится на другом районе: вернуть её можно
-    // только туда, сюда — перемещением (иначе приход остался бы там).
-    const где = r.district_code || r.district_name || 'другом районе';
-    row.state = 'fail'; row.label = r.label || ''; row.say = `числится на ${где}`;
-    qrFlash('err', `с поставки · числится на ${где}`);
-  }
   else{
     // Бутылка уже в реестре — её посчитали раньше, и в счётчик сессии она
     // попасть не должна: иначе остаток вырастет на пустом месте.
@@ -45937,12 +45927,21 @@ async function walUnlink(txid){
 // Обратное действие раздела и та же камера: бутылку опознаёт её собственный
 // код, поэтому ни точку, ни позицию спрашивать не надо — их знает сама запись.
 //
-// Запись при этом не стирается, у неё меняется статус: в остатке бутылки
-// больше нет, а история — где стояла, кто вносил, списывали ли — цела. Из
-// этого и следует главное: пока сессия открыта, каждую убранную бутылку
-// возвращает крестик в её строке, ровно как отменяется лишний скан на
-// «Внести товар».
+// Бутылка уходит и из реестра, и со склада района (владелец, 20 дек 2026:
+// «почему удалить qr код бутылки не списывает бутылку со склада»): в строке —
+// остаток позиции до и после. Запись при этом не стирается, у неё меняется
+// статус, а история — где стояла, кто вносил, списывали ли — цела. Из этого и
+// следует главное: пока сессия открыта, каждую убранную бутылку возвращает
+// крестик в её строке, ровно как отменяется лишний скан на «Внести товар».
 let QDEL_ROWS = [];
+
+// Что удаление сделало со складом: «5 → 4». Числа равны — снимать было нечего:
+// этой бутылки на складе не числилось.
+function qrDelStock(r){
+  const s = (r || {}).stock;
+  if(!s) return '';
+  return +s.now < +s.was ? `${fmtQty(s.was)} → ${fmtQty(s.now)}` : 'на складе не числилась';
+}
 
 const QDEL_STATE = {
   sending: ['убираю…',       'var(--muted)'],
@@ -45984,7 +45983,10 @@ async function qrDelSave(code){
       {method:'POST', body:{code, as: _meName()}});
     row.state = 'gone'; row.label = r.label || ''; row.name = r.product_name || '';
     row.district = r.district || ''; row.story = r.story || []; row.was = r.was || '';
-    qrFlash('ok', 'убрана из реестра');
+    row.pid = r.product_id || ''; row.stock = r.stock || null;
+    const s = row.stock;
+    if(s && +s.now >= +s.was) qrFlash('dup', 'на складе не числилась');
+    else qrFlash('ok', s ? `со склада · ${qrDelStock(row)}` : 'убрана из реестра');
   }catch(e){
     const p = (e || {}).payload || {};
     if(p.error === 'unknown_code'){ row.state = 'none'; qrFlash('dup', 'нет в реестре'); }
@@ -46009,7 +46011,7 @@ function qrDelRenderFeed(){
     // Вторая строка — про бутылку, а не про код: что это было и где стояло.
     // Пока сервер не ответил, показывать нечего, кроме самого кода.
     const под = r.name
-      ? `${r.name}${r.district ? ' · ' + _distName(r.district) : ''}` : raw;
+      ? [r.name, r.district ? _distName(r.district) : '', qrDelStock(r)].filter(Boolean).join(' · ') : raw;
     return `<div class="scan-row ${r.state === 'gone' ? 'new' : r.state}"
         onclick="qrDelRowInfo(${i})">
       <span class="scan-dot" style="background:${color}"></span>
@@ -46028,9 +46030,16 @@ function qrDelRenderFeed(){
 async function qrDelDrop(i){
   const row = QDEL_ROWS[i]; if(!row) return;
   if(row.state === 'gone'){
-    try{ await ownerApi.ownerFetch('/api/owner/qr/drop/undo',
+    let r = null;
+    try{ r = await ownerApi.ownerFetch('/api/owner/qr/drop/undo',
       {method:'POST', body:{code: row.code}}); }
     catch(e){ _toast('Не удалось вернуть'); return; }
+    if(r && r.ok === false){ _toast('Не удалось вернуть'); return; }
+    // Бутылка снова на складе — у тех, что удалили после неё, остаток на неё больше.
+    const s = row.stock, d = s ? s.was - s.now : 0;
+    if(d > 0) QDEL_ROWS.slice(0, i).forEach(x => {
+      if(x.stock && x.pid === row.pid && x.district === row.district){ x.stock.was += d; x.stock.now += d; }
+    });
   }
   SCAN.seen.delete(row.code); SCAN.seenAt.delete(row.code);
   QDEL_ROWS.splice(i, 1);
@@ -46064,6 +46073,7 @@ function qrDelRowInfo(i){
   const rows = [
     _siRow('Позиция', escS(r.name || '')),
     _siRow('Район', escS(r.district ? _distName(r.district) : '')),
+    _siRow('Остаток', escS(qrDelStock(r))),
     _siRow('Метка', escS(r.label || ''), 'mono'),
     _siRow('Код', escS(r.code), 'mono'),
   ];

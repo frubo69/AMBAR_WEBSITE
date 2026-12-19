@@ -187,8 +187,6 @@ async def main():
        (await живой(B, "p1"), await живой(B, "p80"), await живой(B, "p13")), (3, 2, 3))
     ev = await db.qr_manual_events(B, T(1, 6))
     eq("приходом наклейки не считаются", ev, {})
-    ev = await db.qr_new_since(B, "p1", T(1, 6))
-    eq("qr_new_since их не видит", ev, [])
 
     print("── лента движений: «наклейка на ревизии», не приход ──")
     fl = await SR._flow_events(ДЕНЬ, "p1", now - timedelta(hours=1), now + timedelta(hours=1), SR._catalog())

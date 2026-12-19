@@ -146,6 +146,11 @@ async def остаток(cat):
     sold = await sr._sold_after(since, None)
     broken = await db.writeoff_since(since, until=None)
     moved = await sr._moved_after(counts, since, None)
+    # Удалённые и внесённые заново — своей историей (sr._life_book): в простых
+    # суммах прихода (db.intake_since, db.qr_manual_events) их нет.
+    края = list(since.values())
+    жизни = [L for ряд in (await sr._life_book(
+        await db.qr_lives(None if not all(края) else min(края)), counts)).values() for L in ряд]
     sr.base_drop()
     base = await sr._district_base(sr._biz_day())
     минус = []
@@ -162,6 +167,11 @@ async def остаток(cat):
             ev += [q for _, q in (manual.get(pid) or [])]
             ev += [q for _, q in ((moved.get(oid) or {}).get(pid) or [])]
             сырой[pid] = сырой.get(pid, 0) + sum(ev)
+        for L in жизни:
+            if L["home"] == oid and L["in"]:
+                сырой[L["pid"]] = сырой.get(L["pid"], 0) + L["in"]
+            if L["out"].get(oid):
+                сырой[L["pid"]] = сырой.get(L["pid"], 0) - L["out"][oid]
         for pid, n in (broken.get(oid) or {}).items():
             сырой[pid] = сырой.get(pid, 0) - n
         факт = (base.get(oid) or {}).get("have_exact") or {}

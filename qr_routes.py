@@ -470,11 +470,18 @@ async def handle_scan(request):
     # кода. qty из приложения не слушаем.
     import stock_routes as _sr
     qty = _sr.code_qty(p)
-    # Убранную из реестра бутылку это вернёт (db.qr_readd): бутылка с поставки
-    # при этом остаётся приходом, какой бы кнопкой её ни вносили.
+    # Убранную из реестра бутылку это вернёт (db.qr_readd) — и она снова на
+    # складе: тем названием и в том районе, которые выбрали сейчас.
     res = await db.qr_register(code, product_id, p.get("name", ""), district, me, now, label,
                                extra={"src": src, "qty": qty, "origin": district})
     found = None
+    if res.get("readd"):
+        # Код вернули — идущие ревизии узнают сразу: скан, ушедший вместе с
+        # удалённым кодом, снова в проходе (stock_routes.audit_code_sync).
+        try:
+            await _sr.audit_code_sync(code)
+        except Exception as e:                   # noqa: BLE001
+            log.warning(f"[qr] ревизии про возврат {code[:40]} не узнали: {e}")
     if res.get("ok") and src == "new":
         try:
             import stock_routes
@@ -491,19 +498,6 @@ async def handle_scan(request):
             log.warning(f"[qr] наклейка на ревизии не засчитана ({code[:40]}): {e}")
     if not res.get("ok"):
         old = res.get("doc") or await db.qr_get(code) or {}
-        if res.get("why") == "elsewhere":
-            # Бутылка с поставки числится на другом районе: вернуть её можно
-            # только туда, сюда — перемещением. Отвечаем 200: очередь сканов
-            # повторяет только то, что не дошло, а это дошло и решено.
-            from config_offices import OFFICE_CODES, OFFICE_NAMES
-            home = old.get("district") or ""
-            log.info(f"[qr] {code[:40]}: бутылка с поставки числится на {home} — на {district} не вношу")
-            return web.json_response({
-                "ok": False, "new": False, "error": "elsewhere", "code": code,
-                "label": old.get("label") or "", "product_name": old.get("product_name") or "",
-                "district": home, "district_code": OFFICE_CODES.get(home, ""),
-                "district_name": OFFICE_NAMES.get(home, home),
-            }, headers=CORS_HEADERS)
         return web.json_response({
             "ok": True, "new": False,
             "code": code,
@@ -519,8 +513,6 @@ async def handle_scan(request):
         back = " · возвращена в реестр"
         if res.get("renamed"):
             back += f" (была {res.get('was') or '—'})"
-        if res.get("intake"):
-            back += " · приход с поставки сохранён"
     log.info(f"[qr] {label} · {p.get('name','')} · {code[:40]}"
              + (f" · {district}" if district else "") + back)
     return web.json_response({"ok": True, "new": True, "code": code,
@@ -548,8 +540,13 @@ async def handle_undo(request):
         return web.json_response({"error": "empty_code"}, status=400, headers=CORS_HEADERS)
     # Новую запись отмена стирает; бутылку, которую скан вернул из убранных, —
     # возвращает в убранные, с прежним названием и приходом (db.qr_scan_undo).
+    # Район с тех пор пересчитали — бутылка уже в снимке, и отмена удаляет её,
+    # как «Удалить товар»: со склада она уходит при любом раскладе.
+    import stock_routes as _st
     prev = await db.qr_get(code) or {}
-    res = await db.qr_scan_undo(code)
+    me = int(request.get("owner_id") or 0)
+    позже = await _st.counted_since(prev.get("district") or "", prev.get("re_at") or prev.get("at"))
+    res = await db.qr_scan_undo(code, drop_by=me if позже else None)
     if not res.get("ok") and res.get("why") == "supply":
         # Скан ушёл в приёмку (остаток без кодов, см. handle_scan) — убирает
         # его приёмка: место в строке возвращается, остаток снова горит.
@@ -562,8 +559,10 @@ async def handle_undo(request):
             res = {"ok": False, "why": "supply"}
     if res.get("ok"):
         log.info(f"[qr] отменён скан {code}"
-                 + (" — бутылка снова убрана, как до скана" if res.get("restored") else ""))
-        if prev.get("found"):
+                 + (" — бутылка снова убрана, как до скана" if res.get("restored") else "")
+                 + (" — район пересчитали, удалена со склада" if позже else ""))
+        await _st.audit_code_sync(code)
+        if prev.get("found") and not позже:
             # Это была наклейка на ревизии — ревизия узнаёт, что бутылки в
             # её счёте больше нет (stock_routes.audit_unfound).
             try:
@@ -763,6 +762,9 @@ async def _drop_send(me: int) -> None:
         if it.get("label"): часть.append(it["label"])
         if где: часть.append(где)
         if it.get("was") == "written": часть.append("была списана")
+        снято = it.get("off")
+        if снято is not None:
+            часть.append(f"со склада −{снято:g}".replace(".", ",") if снято else "на складе не числилась")
         строки.append("• " + _md(" · ".join(часть)))
     if n > 30:
         строки.append(f"…и ещё {n - 30}")
@@ -796,7 +798,13 @@ def _drop_forget(me: int, code: str) -> None:
 
 @require_owner
 async def handle_drop(request):
-    """Убрать бутылку из реестра по её коду.
+    """Удалить товар: бутылка уходит из реестра и со склада района.
+
+    Владелец, 20 дек 2026: «почему удалить qr код бутылки не списывает бутылку
+    со склада». В ответе — остаток позиции до и после (stock): человек сразу
+    видит, что снялось. Числа равны — снимать было нечего: бутылки на складе не
+    числилось, последняя ревизия района её на полке не видела
+    (stock_routes._life_held).
 
     Не стираем: запись остаётся со статусом «удалена», и потому решение
     отменяемо, а история бутылки не пропадает вместе с ней."""
@@ -807,6 +815,11 @@ async def handle_drop(request):
     code = _clean(body.get("code"))
     if not code:
         return web.json_response({"error": "empty_code"}, status=400, headers=CORS_HEADERS)
+    import stock_routes as _st
+    есть = await db.qr_get(code) or {}
+    было = None
+    if есть and есть.get("status") != "deleted":
+        было = await _st.on_stock(есть.get("district") or "", есть.get("product_id") or "")
     doc = await db.qr_drop(code, request.get("owner_id") or 0,
                            datetime.now(timezone.utc))
     if not doc:
@@ -814,7 +827,15 @@ async def handle_drop(request):
         return web.json_response(
             {"error": "already_deleted" if old else "unknown_code", "code": code},
             status=404, headers=CORS_HEADERS)
-    log.info(f"[qr] убрана из реестра {doc.get('label') or code}")
+    район, pid = doc.get("district") or "", doc.get("product_id") or ""
+    await _st.audit_code_sync(code)
+    стало = None if было is None else await _st.on_stock(район, pid)
+    склад = None
+    if стало is not None:
+        from config_offices import OFFICE_CODES
+        склад = {"code": OFFICE_CODES.get(район, ""), "was": было, "now": стало}
+    log.info(f"[qr] убрана из реестра {doc.get('label') or code}"
+             + (f" · склад {район}: {было:g} → {стало:g}" if склад else ""))
     # Имя приходит от приложения; если его нет — берём из базы. «—» вместо
     # человека в таком сообщении обесценивает его целиком.
     кто = str(body.get("as") or "").strip()[:40]
@@ -823,14 +844,17 @@ async def handle_drop(request):
     _drop_note(request.get("owner_id") or 0, кто,
                {"code": code, "label": doc.get("label") or "",
                 "product_name": doc.get("product_name") or "",
-                "district": doc.get("district") or "",
-                "was": doc.get("status") or ""})
+                "district": район,
+                "was": doc.get("status") or "",
+                "off": round(было - стало, 2) if склад else None})
     return web.json_response({
         "ok": True, "code": code,
         "label": doc.get("label") or "",
+        "product_id": pid,
         "product_name": doc.get("product_name") or "",
-        "district": doc.get("district") or "",
+        "district": район,
         "was": doc.get("status") or "active",
+        "stock": склад,
         "at": str(doc.get("at") or ""),
         "story": await _story(doc),
     }, headers=CORS_HEADERS,
@@ -839,7 +863,10 @@ async def handle_drop(request):
 
 @require_owner
 async def handle_drop_undo(request):
-    """Вернуть бутылку в реестр — тем же статусом, с каким её убирали."""
+    """Вернуть бутылку в реестр и на склад — тем же статусом, с каким убирали.
+
+    Район с тех пор пересчитали — снимок записан без неё, и отменить удаление
+    задним числом нельзя: бутылка встаёт на склад сейчас, как внесённая."""
     try:
         body = await request.json()
     except Exception:
@@ -847,10 +874,22 @@ async def handle_drop_undo(request):
     code = _clean(body.get("code"))
     if not code:
         return web.json_response({"error": "empty_code"}, status=400, headers=CORS_HEADERS)
-    ok = await db.qr_drop_undo(code)
+    import stock_routes as _st
+    me = request.get("owner_id") or 0
+    old = await db.qr_get(code) or {}
+    район = old.get("district") or ""
+    if (old.get("status") == "deleted" and (old.get("was") or "active") == "active"
+            and await _st.counted_since(район, old.get("del_at"))):
+        ok = bool((await db.qr_readd(
+            code, old.get("product_id") or "", old.get("product_name") or "", район, me,
+            datetime.now(timezone.utc), old.get("label") or "",
+            {"src": "new", "qty": old.get("qty") or 1, "origin": район})).get("ok"))
+    else:
+        ok = await db.qr_drop_undo(code)
     if ok:
         log.info(f"[qr] удаление отменено {code}")
-        _drop_forget(request.get("owner_id") or 0, code)
+        _drop_forget(me, code)
+        await _st.audit_code_sync(code)
     return web.json_response({"ok": ok, "code": code}, headers=CORS_HEADERS)
 
 

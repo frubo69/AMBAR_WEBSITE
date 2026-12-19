@@ -1309,8 +1309,9 @@ def _aware(v):
     return d
 
 
-async def _moved_after(counts: dict, since: dict, until: datetime | None = None) -> dict:
+async def _moved_after(counts: dict, since: dict, until: datetime | None = None, skip=()) -> dict:
     """{район: {позиция: [(момент, ±единиц), …]}} — переезды после пересчёта.
+    skip — номера переездов, которые не в счёт (ревизия, _audit_void).
 
     Переезд после пересчёта района двигает его остаток: минус у отдающего,
     плюс у принимающего, ровно в момент переезда. Переезд до пересчёта в
@@ -1336,6 +1337,8 @@ async def _moved_after(counts: dict, since: dict, until: datetime | None = None)
             continue
         if until is not None and at > until:
             continue                    # склад на прошедший момент: переезд позже
+        if skip and str(m.get("_id") or "") in skip:
+            continue
         day = str(m.get("day") or "")
         for oid, sign in ((m.get("from"), -1.0), (m.get("to"), 1.0)):
             if oid not in OFFICE_IDS:
@@ -1352,6 +1355,20 @@ async def _moved_after(counts: dict, since: dict, until: datetime | None = None)
                 continue
             out.setdefault(oid, {}).setdefault(pid, []).append((at, sign * q))
     return out
+
+
+def _code_home(d: dict) -> tuple:
+    """(с какого момента код числится, на каком районе встал, его переезды с
+    тех пор). Код убирали и внесли заново (db.qr_readd) — с возврата: до него
+    бутылки на складе не было, и прежние переезды уже не про неё."""
+    d = d or {}
+    moves = d.get("moves") or []
+    снова = _aware(d.get("re_at"))
+    if снова:
+        moves = [m for m in moves if (_aware(m.get("at")) or снова) > снова]
+        return снова, (moves[0].get("from") if moves else d.get("district")) or "", moves
+    home = d.get("origin") or (moves[0].get("from") if moves else d.get("district")) or ""
+    return _aware(d.get("at")), home, moves
 
 
 async def _left_before_count(m: dict, src: str, cnt: dict | None) -> bool:
@@ -1382,9 +1399,7 @@ async def _left_before_count(m: dict, src: str, cnt: dict | None) -> bool:
     except Exception as e:                           # noqa: BLE001
         log.warning(f"[stock] переезд излишка {code}: реестр не прочитан: {e}")
         return False
-    moves = d.get("moves") or []
-    born = _aware(d.get("at"))
-    home = d.get("origin") or (moves[0].get("from") if moves else d.get("district")) or ""
+    born, home, moves = _code_home(d)
     if home == src and born and born > edge:
         return False                                 # встала на район после пересчёта
     tid = str(m.get("_id") or "")
@@ -1397,60 +1412,161 @@ async def _left_before_count(m: dict, src: str, cnt: dict | None) -> bool:
     return True
 
 
-async def _dropped_after(since: dict, until: datetime | None = None) -> dict:
-    """{район: {позиция: [(момент, единиц), …]}} — коды приёмки и cover, убранные
-    из реестра после пересчёта района («Убрать из реестра», db.qr_drop) и не
-    возвращённые.
+# ── удалили и внесли заново ─────────────────────────────────────────────────
+# Владелец, 20 дек 2026: «а сейчас почему удалить qr код бутылки не списывает
+# бутылку со склада???!!!» — и следом: «а внести товар добавлял на склад, все
+# как и должно быть». Правило: «Удалить товар» снимает бутылку со склада района
+# в минуту удаления, «Внести товар» ставит её на склад — тем названием и в тот
+# район, куда внесли. До 20 дек было наоборот (19 сен, 6 окт): убранный код
+# бутылку не снимал — «она остаётся без кода», — а новый код рядом с убранным
+# считался переклеенным стикером и не прибавлял. Перепутанные на приёмке
+# бутылки при новом правиле тоже сходятся: −1 старым названием, +1 верным.
+#
+# Снимается только то, что на складе есть. Реестр не знает, какая бутылка
+# продана: её код так и стоит активным, и бутылки, которой нет в снимке
+# ревизии, нет и в остатке — удалять оттуда нечего, иначе минус лёг бы на
+# другую, стоящую на полке. Числится ли бутылка — решает пересчёт района, от
+# которого считается склад (_life_book, _life_held).
+async def _life_book(lives: dict, counts: dict) -> dict:
+    """Разложить жизни кодов (db.qr_lives) по складу от пересчётов counts
+    ({район: пересчёт}). В каждую жизнь кладёт:
+      in  — сколько единиц она прибавила своему району (home) в момент start;
+      out — {район: единиц}, сколько сняло удаление в момент end.
+    Событие старше пересчёта района ничего не двигает: оно уже в снимке.
+    Снимает удаление столько, сколько бутылка в остатке занимает: приход — с
+    чем пришла (qty: старый код пива — целая коробка), снимок и переезд — её
+    саму (unit)."""
+    if not lives:
+        return lives
+    eyes = {}
+    for o in OFFICE_IDS:
+        c = counts.get(o) or {}
+        eyes[o] = {"day": str(c.get("day") or ""), "S": _dt_of(c.get("counted_at") or ""),
+                   "F": _dt_of(str(c.get("audit_finished_at") or "")),
+                   "started": _dt_of(str(c.get("audit_started_at") or "")),
+                   "wait": {str(w) for w in (c.get("wo_wait") or {})}, "spans": None}
+    codes = list(lives)
+    scans = await db.audit_scans_at([(o, e["day"], c) for o, e in eyes.items()
+                                     if e["S"] and e["F"] for c in codes])
+    wos = await db.writeoffs_of_codes(codes)
+    for code, chain in lives.items():
+        prev = None
+        for L in chain:
+            S = (eyes.get(L["home"]) or {}).get("S")
+            L["in"], L["out"] = 0.0, {}
+            # Пересчёта не было — внесённое руками видно и без него, приёмка
+            # нет (как и у кодов, которые не трогали: _base_calc).
+            if L["home"] in eyes and not L["found"] and (S is None or L["start"] > S):
+                if not L["back"]:
+                    if L["src"] == "new" or (L["src"] == "intake" and S):
+                        L["in"] = L["qty"]
+                elif L["re_src"] != "cover" or (prev and prev["out"].get(L["home"])):
+                    # Кодом к посчитанной бутылке («QR код не внесён») вернули
+                    # ту, что удаление только что сняло, — она снова на складе.
+                    L["in"] = L["qty"]
+            if L["end"]:
+                for o, e in eyes.items():
+                    if await _life_held(L, o, e, scans.get((o, e["day"], code)), wos.get(code) or ()):
+                        L["out"][o] = (L["in"] if o == L["home"] else 0) or L["unit"]
+            prev = L
+    return lives
 
-    Убранный код бутылку с полки НЕ снимает (владелец, 19 сен 2026: коды
-    перепутали на приёмке, убрали и завели заново — склад не должен падать):
-    бутылка остаётся, просто без кода. Здесь эти коды нужны для пары с
-    «внесено руками» — см. _pair_relabels."""
-    live = [s for s in since.values() if s]
-    if not live:
-        return {}
-    out: dict = {}
-    for c in await db.qr_dropped_after(min(live)):
-        oid, pid = str(c.get("district") or ""), c.get("product_id")
-        at = c.get("del_at")
-        at = at if isinstance(at, datetime) else _dt_of(str(at or ""))
-        if not pid or not at or oid not in OFFICE_IDS:
-            continue
-        at = at if at.tzinfo else at.replace(tzinfo=timezone.utc)
-        edge = since.get(oid)
-        if not edge or at <= edge or (until is not None and at > until):
-            continue
-        try:
-            q = float(c.get("qty") or 1) or 1.0
-        except (TypeError, ValueError):
-            q = 1.0
-        out.setdefault(oid, {}).setdefault(pid, []).append((at, q))
+
+async def _life_held(L: dict, o: str, e: dict, scan: dict | None, wos) -> bool:
+    """Была ли бутылка в остатке района o, когда её код убрали (L["end"]).
+
+    e — пересчёт района: S — его момент (последний скан), F — когда ревизию
+    завершили (у пересчёта листом нет), started — когда начали; scan — что
+    камера той ревизии видела по этому коду; wos — списания бутылки сканом."""
+    S, F, end = e["S"], e["F"], L["end"]
+    # Списание сканом согласовали уже после удаления — бутылку снимает оно.
+    if any(w["counted"] and w["decided"] and w["decided"] >= end
+           and (not L["next"] or w["decided"] < L["next"]) for w in wos):
+        return False
+    видела = bool(F and scan and scan["pid"])
+    if L["was"] in ("written", "sold"):
+        # Со склада её уже сняло списание. Снова в остатке она, только если
+        # ревизия после него увидела бутылку на полке (вердикт written / sold).
+        return bool(видела and scan["verdict"] in ("written", "sold") and end > F)
+    if o != L["at_end"]:
+        # Чужая бутылка в снимке: ревизия района видела здесь код, который
+        # числится на другом, и «Внести на район» не нажали (_audit_held).
+        return bool(видела and scan["verdict"] == "other" and scan["at"] and scan["at"] >= L["start"]
+                    and end > F and not any(m["from"] == o and m["at"] and m["at"] > S for m in L["moves"]))
+    last = next((m for m in L["moves"][-1:] if m["to"] == o), None)
+    if S is None:
+        return bool(last or L["in"])                 # не считали: только внесённое и привезённое
+    if end <= S:
+        return False                                 # пересчитали уже без неё
+    приехала = bool(last and last["at"] and last["at"] > S)
+    if L["found"] and L["found"].get("district") == o:
+        # Наклейка на ревизии: бутылка — в снимке той ревизии, с её завершения.
+        её = str(L["found"].get("day") or "")
+        if её > e["day"]:
+            return False                             # ревизия ещё идёт
+        if её == e["day"]:
+            return F is None or end > F
+    if приехала or L["start"] > S:
+        return True                                  # встала на район после пересчёта
+    if F is None:
+        return True                                  # пересчёт листом: бутылка в его числе
+    if end <= F:
+        return False                                 # снимок записан уже без неё (_audit_recode)
+    if видела:
+        return True
+    # Камера не видела, а в снимке она есть: встала на район, пока его
+    # считали (_audit_drift), или её списание ждало решения (wo_wait).
+    встала = last["at"] if last and last["at"] else L["start"]
+    if e["started"] and встала > e["started"]:
+        if e["spans"] is None:
+            e["spans"] = await db.audit_scan_spans(o, e["day"])
+        sp = e["spans"].get(L["pid"])
+        if встала > (sp[0] if sp else e["started"]):
+            return True
+    return any(w["wid"] in e["wait"] for w in wos)
+
+
+def _lives_until(lives: dict, until: datetime) -> dict:
+    """Жизни кодов, какими они были к моменту until: внесённого позже ещё нет,
+    убранное позже ещё стоит."""
+    out = {}
+    for code, chain in lives.items():
+        ряд = [{**L, "end": None, "was": ""} if L["end"] and L["end"] > until else dict(L)
+               for L in chain if L["start"] <= until]
+        if ряд:
+            out[code] = ряд
     return out
 
 
-def _pair_relabels(news: list, drops: list) -> set:
-    """Какие из событий «внесено руками» (news, [(момент, …)]) на деле
-    переклеенный стикер, а не новая бутылка: на каждый убранный после
-    пересчёта код приёмки или cover (drops, [(момент, …)]) — ближайший по
-    времени новый код той же позиции в том же районе. Возвращает индексы news.
+async def counted_since(district: str, at) -> bool:
+    """Записали ли снимок района после момента at. Тогда сделанное в тот момент
+    уже в снимке, и отмена — это обратное действие сейчас, а не «как не было»."""
+    cnt = await db.get_last_stock_count(district, before_day=None) or {}
+    записан = _dt_of(str(cnt.get("audit_finished_at") or "")) or _dt_of(str(cnt.get("counted_at") or ""))
+    at = _aware(at)
+    return bool(записан and at and записан > at)
 
-    Ревизия JVC 25 сен 2026: бутылку JD Honey со стикером 15162, которого в
-    реестре не было, внесли «новым товаром» (+1), а старый код 27222 убрали —
-    и в отчёт ушла выдуманная недостача: убранный код бутылку не снимает
-    (она остаётся без кода), а новый прибавил вторую. Пара «убран + внесён»
-    в одном районе по одной позиции — это одна бутылка, в любом порядке."""
-    paired: set = set()
-    for d_at, *_ in sorted(drops, key=lambda e: e[0]):
-        best, dist = None, None
-        for i, (n_at, *_r) in enumerate(news):
-            if i in paired:
-                continue
-            gap = abs((n_at - d_at).total_seconds())
-            if dist is None or gap < dist:
-                best, dist = i, gap
-        if best is not None:
-            paired.add(best)
-    return paired
+
+async def on_stock(district: str, pid: str):
+    """Остаток одной позиции района прямо сейчас, мимо минутного кэша: так его
+    покажет склад. None — район не наш или остаток не посчитался."""
+    if district not in OFFICE_IDS or not pid:
+        return None
+    try:
+        base = await _base_calc(_biz_day(), only=(district,), norms=False)
+        return _num((base[district]["have_exact"] or {}).get(pid) or 0)
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[stock] остаток {district}/{pid} не посчитан: {e}")
+        return None
+
+
+async def _lives_now(since=None, codes=None) -> dict:
+    """Жизни кодов от нынешних пересчётов районов (_life_book)."""
+    lives = await db.qr_lives(since, codes)
+    if not lives:
+        return {}
+    return await _life_book(lives, {o: await db.get_last_stock_count(o, before_day=None)
+                                    for o in OFFICE_IDS})
 
 
 async def _sold_after(since: dict, until: datetime | None = None) -> dict:
@@ -1555,17 +1671,20 @@ async def stock_at(day: str) -> dict:
     return out
 
 
-async def _base_calc(day: str, until: datetime | None = None) -> dict:
+async def _base_calc(day: str, until: datetime | None = None, only=None, norms: bool = True) -> dict:
     """Основа склада по районам. until — на прошедший момент: пересчёт и все
     события берутся только те, что были к нему; норма тогда не нужна и не
-    считается. Без until — сейчас, для заявки и живой цифры склада."""
+    считается. Без until — сейчас, для заявки и живой цифры склада. only —
+    только эти районы, norms=False — без нормы: остаток одной точки, когда
+    нужен он один (qr_routes.handle_drop)."""
     cat = _catalog()
+    offices = [o for o in OFFICE_IDS if only is None or o in only]
     # Пересчёт — снимок на момент времени. Пока его не повторили, честный
     # остаток = снимок + приход − продажи. Оба слагаемых обязательны и по
     # одной причине: без прихода программа закажет то, что уже привезли, без
     # продаж — не закажет то, что уже продали. Второе дороже: это пустая полка.
     counts, since = {}, {}
-    for oid in OFFICE_IDS:
+    for oid in offices:
         counts[oid] = (await db.get_last_stock_count(oid, before_day=None) if until is None
                        else await _count_at(oid, until))
         since[oid] = _dt_of((counts[oid] or {}).get("counted_at") or "")
@@ -1580,14 +1699,21 @@ async def _base_calc(day: str, until: datetime | None = None) -> dict:
     except Exception as e:
         log.warning(f"[stock] переезды не учтены: {e}")
         moved = {}
+    # Удалённые и внесённые заново: у каждого своя история, и каждое событие
+    # двигает остаток в свою минуту (_life_book). Район без пересчёта помнит
+    # внесённое руками за всё время — тогда и жизни кодов нужны все.
     try:
-        dropped = await _dropped_after(since, until)
-    except Exception as e:
-        log.warning(f"[stock] убранные из реестра не учтены: {e}")
-        dropped = {}
+        края = [since[o] for o in offices]
+        lives = await db.qr_lives(None if not all(края) else min(края))
+        if until is not None:
+            lives = _lives_until(lives, until)
+        жизни = [L for ряд in (await _life_book(lives, counts)).values() for L in ряд]
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[stock] удалённые и внесённые заново не учтены: {e}")
+        жизни = []
 
     out = {}
-    for oid in OFFICE_IDS:
+    for oid in offices:
         cnt = counts[oid]
         have = {l["id"]: float(l.get("actual") or 0) for l in (cnt or {}).get("lines", [])}
         came, sales = {}, sold.get(oid) or {}
@@ -1598,6 +1724,11 @@ async def _base_calc(day: str, until: datetime | None = None) -> dict:
                 came = await db.intake_since(oid, since[oid], until=until)
         except Exception as e:
             log.warning(f"[stock] приход после пересчёта не учтён ({oid}): {e}")
+        # Приёмка кодом, который с тех пор убирали, — тоже приход, под тем
+        # названием, каким приняли; удаление снимет его в свою минуту (drops).
+        for L in жизни:
+            if L["home"] == oid and L["in"] and not L["back"] and L["src"] == "intake" and L["pid"]:
+                came[L["pid"]] = _num((came.get(L["pid"]) or 0) + L["in"])
         for pid, n in came.items():
             # Приёмка — в единицах: коробка пива — два кода по 0.5. Только
             # кодами: принятое без сканирования и остаток, закрытый с
@@ -1617,6 +1748,14 @@ async def _base_calc(day: str, until: datetime | None = None) -> dict:
                 manual = {pid: ats for pid, ats in manual.items() if ats}
         except Exception as e:
             log.warning(f"[stock] внесённое руками не учтено ({oid}): {e}")
+        drops: dict = {}
+        for L in жизни:
+            if L["pid"] not in cat and L["src"] != "intake":
+                continue
+            if L["home"] == oid and L["in"] and (L["back"] or L["src"] != "intake"):
+                manual.setdefault(L["pid"], []).append((L["start"], L["in"]))
+            if L["out"].get(oid):
+                drops.setdefault(L["pid"], []).append((L["end"], L["out"][oid]))
         if manual:
             log.info(f"[stock] внесённое руками {oid}: "
                      + ", ".join(f"{pid}×{len(ats)}" for pid, ats in manual.items()))
@@ -1631,10 +1770,8 @@ async def _base_calc(day: str, until: datetime | None = None) -> dict:
         # Раньше основа переезды не читала, и коробка, уехавшая из B1 в B3,
         # до следующего пересчёта числилась в B1 (владелец, 16 сен 2026:
         # «перемещение должно происходить мгновенно»).
-        # Убранный из реестра код бутылку не снимает (она остаётся без кода),
-        # но новый код, внесённый руками рядом с убранным того же товара, —
-        # переклеенный стикер той же бутылки, а не вторая бутылка.
-        drops = dropped.get(oid) or {}
+        # «Удалить товар» — минус в минуту удаления (drops), «Внести товар» того
+        # же кода — плюс в минуту внесения, среди прочих внесённых руками.
         # Сверх остатка: списание упёрлось в ноль по учёту — товар ушёл, а
         # числилось меньше. Полка от этого не уходит в минус (внесённая позже
         # бутылка должна быть видна), но и молчать нельзя: так выглядит заказ,
@@ -1645,17 +1782,18 @@ async def _base_calc(day: str, until: datetime | None = None) -> dict:
         # позиции, и упёршееся после скана возвращать нельзя — склад его не
         # вычитал (иначе «числится» выше на эту величину, и выходит недостача).
         zero_at: dict = {}
-        for pid in set(sales) | set(manual) | set(moves):
-            news = list(manual.get(pid) or [])
-            skip = _pair_relabels(news, drops.get(pid) or [])
-            ev = [(ts, -q) for ts, q in (sales.get(pid) or [])]
-            ev += [(at, q) for i, (at, q) in enumerate(news) if i not in skip]
-            ev += list(moves.get(pid) or [])
+        for pid in set(sales) | set(manual) | set(moves) | set(drops):
+            ev = [(ts, -q, True) for ts, q in (sales.get(pid) or [])]
+            ev += [(at, q, True) for at, q in (manual.get(pid) or [])]
+            ev += [(at, q, True) for at, q in (moves.get(pid) or [])]
+            # Удалённый код «сверх остатка» не бывает: полка на нуле — снимать
+            # нечего, и это не заказ с чужого района.
+            ev += [(at, -q, False) for at, q in (drops.get(pid) or [])]
             ev.sort(key=lambda e: e[0])
             bal = have.get(pid) or 0
-            for ts, dq in ev:
+            for ts, dq, сверх in ev:
                 nb = bal + dq
-                if nb < 0:
+                if nb < 0 and сверх:
                     zero[pid] = zero.get(pid, 0) - nb
                     zero_at.setdefault(pid, []).append((ts.isoformat(), -nb))
                 bal = max(0, nb)
@@ -1670,7 +1808,7 @@ async def _base_calc(day: str, until: datetime | None = None) -> dict:
                     # двенадцать банок, и карточке склада их терять нельзя;
                     # заявке хватает целых.
                     "have_exact": {k: round(float(v) * 2) / 2 for k, v in have.items()},
-                    "sug": await _suggested_norms(oid, day) if until is None else {},
+                    "sug": await _suggested_norms(oid, day) if until is None and norms else {},
                     "came": came,
                     "gone": gone, "lost": broken.get(oid) or {},
                     # Чистый итог переездов по позиции: приехало минус уехало.
@@ -2752,6 +2890,115 @@ def _in_audit(at, a: dict) -> bool:
     return t >= s
 
 
+def _scan_fields(doc: dict | None, district: str) -> dict:
+    """Что скан ревизии говорит о коде — по нынешней записи реестра."""
+    v = _scan_verdict(doc, district)
+    if v == "alien":
+        return {"verdict": v, "product_id": "", "product_name": "", "label": "", "home": "", "qty": 1.0}
+    doc = doc or {}
+    pid = doc.get("product_id") or ""
+    return {"verdict": v, "product_id": pid,
+            "product_name": doc.get("product_name") or (_catalog().get(pid) or {}).get("name", ""),
+            "label": doc.get("label") or "", "home": doc.get("district") or "",
+            "qty": float(doc.get("qty") or 1)}
+
+
+async def _audit_recode(district: str, day: str, codes=None) -> int:
+    """Сканы идущей ревизии — вслед за реестром (codes — только эти коды).
+
+    Код удалили — бутылки на складе больше нет: её скан уходит из прохода в
+    архив (audit_scans_dropped, причина deleted), иначе ревизия нашла бы
+    излишком то, что сняли руками. Код вернули — скан возвращается в свою
+    минуту, с тем названием, под которым внесли. Бутылка, которую до удаления
+    успели увезти отсюда, под камерой стояла честно — её скан остаётся. Скан,
+    сделанный уже после удаления, — код не из реестра, как и был. И код,
+    запись которого стёрла отмена (внесли или приняли и тут же отменили), —
+    тоже: вернутся к нему — скан снова получит свою позицию."""
+    n, now_iso = 0, datetime.now(timezone.utc).isoformat()
+    marks = (await db.audit_scan_marks(district, day) if codes is None else
+             {k[2]: v for k, v in (await db.audit_scans_at([(district, day, c) for c in codes])).items()})
+    уехал = lambda d, с: any((m.get("from") or "") == district and (_aware(m.get("at")) or с) > с
+                            for m in d.get("moves") or [])
+    убрать = []
+    for code, d in (await db.qr_deleted_of(list(marks))).items():
+        m, снят = marks[code], _aware(d.get("del_at"))
+        if not снят or not m.get("at"):
+            continue
+        if m["at"] > снят:
+            if m.get("verdict") != "alien":          # возврат отменили — код снова не из реестра
+                n += bool(await db.audit_scan_update(district, day, code, _scan_fields(None, district)))
+        elif (d.get("district") or "") == district or (m.get("verdict") == "other" and not уехал(d, m["at"])):
+            убрать.append(code)
+    for code in codes or ():
+        if code in marks and marks[code].get("verdict") != "alien" and not await db.qr_get(code):
+            n += bool(await db.audit_scan_update(district, day, code, _scan_fields(None, district)))
+    if убрать:
+        n += await db.audit_scans_archive_codes(district, day, убрать, now_iso, "deleted")
+        log.info(f"[audit] {district} {day}: код удалён — из прохода убрано сканов: {len(убрать)}")
+    for rec in await db.audit_scans_gone(district, day, codes):
+        doc = await db.qr_get(str(rec.get("code") or ""))
+        if _scan_verdict(doc, district) == "alien":
+            continue
+        # Здесь бутылка стоит, если её сюда и вернули, — или удаление
+        # отменили: жизнь у кода та же, что была под камерой.
+        born, at = _code_home(doc)[0], _aware(rec.get("at"))
+        if (doc.get("district") or "") == district or (born and at and born <= at):
+            n += bool(await db.audit_scan_back(rec, _scan_fields(doc, district)))
+    return n
+
+
+async def audit_code_sync(code: str) -> None:
+    """Код удалили, вернули или отменили то и другое — идущие ревизии всех
+    районов узнают об этом сразу: скан удалённого уходит из прохода и
+    возвращается с ним (_audit_recode), а скан «кода нет в реестре» получает
+    свою позицию (_audit_refresh_alien). Завершённых не трогаем: их снимок
+    записан, и дальше остаток двигает само событие (_life_book). Реестр к этой
+    минуте уже записан, поэтому сбой здесь — строка в журнале, а не отказ:
+    лист и завершение ревизии поправят скан сами (_audit_recode)."""
+    base_drop()
+    try:
+        идут = await db.audits_open()
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[audit] идущие ревизии не прочитаны, скан {code[:40]} не поправлен: {e}")
+        return
+    for a in идут:
+        где, ключ = str(a.get("district") or ""), str(a.get("day") or "")
+        try:
+            await _audit_recode(где, ключ, [code])
+            await _audit_refresh_alien(где, ключ, a, [code])
+        except Exception as e:                       # noqa: BLE001
+            log.warning(f"[audit] {где} {ключ}: скан {code[:40]} не поправлен: {e}")
+    base_drop()
+
+
+def _by_hand(doc: dict | None) -> bool:
+    """Последний раз код внесли кнопкой «Внести новый товар» — впервые или
+    заново, после удаления."""
+    doc = doc or {}
+    return (doc.get("re_src") if doc.get("re_at") else doc.get("src")) == "new"
+
+
+async def _back_counted(code: str) -> bool:
+    """Код внесли заново, и удаление перед этим сняло бутылку с нынешнего
+    остатка. Тогда возврат — обычный плюс, и наклейкой на ревизии (found) он
+    быть не может: минус уже вычтен, без плюса бутылка пропала бы."""
+    ряд = (await _lives_now(codes=[code])).get(code) or []
+    return len(ряд) > 1 and ряд[-1]["back"] and bool(ряд[-2]["out"])
+
+
+async def _stuck_now(code: str, doc: dict | None, a: dict) -> bool:
+    """Наклейка на ревизии: код внесли руками по ходу идущей ревизии a, а
+    бутылка — под её камерой (владелец, 4 ноя 2026; audit_found). Внесли на
+    другой район и привезли сюда — не наклейка: плюс стоит там, и без него
+    переезд снял бы с того района чужую единицу (20 дек 2026)."""
+    if not _by_hand(doc) or (doc or {}).get("found"):
+        return False
+    когда, где, _ = _code_home(doc)
+    if not _in_audit(когда, a) or где != (a.get("district") or ""):
+        return False
+    return not ((doc or {}).get("re_at") and await _back_counted(code))
+
+
 def _scan_state(district: str, day: str, counts: dict, odd: list,
                 stats: dict, cat: dict) -> dict:
     """Состояние прохода — одинаковое и после скана, и при открытии экрана."""
@@ -2807,9 +3054,9 @@ async def audit_scan(district: str, day: str, code: str, by: int, by_name: str =
     # Код внесли руками уже по ходу этой ревизии, и вот он под камерой:
     # наклейка на ревизии — бутылка в счёте прохода, приходом её не считать
     # (владелец, 4 ноя 2026; см. audit_found).
-    if verdict == "ok" and (doc or {}).get("src") == "new" and not (doc or {}).get("found"):
+    if verdict == "ok" and _by_hand(doc) and not (doc or {}).get("found"):
         a = await db.audit_get(district, day) or {}
-        if _in_audit((doc or {}).get("at"), a) and await db.qr_mark_found(code, district, day, rec["at"]):
+        if await _stuck_now(code, doc, a) and await db.qr_mark_found(code, district, day, rec["at"]):
             base_drop()
             log.info(f"[audit] {district} {day}: {(doc or {}).get('label') or code[:40]} внесён по ходу "
                      f"ревизии и отсканирован — наклейка на ревизии, не приход")
@@ -3057,10 +3304,38 @@ async def _audit_expected(district: str, day: str) -> tuple:
     return exp, noqr, False
 
 
+async def _audit_lives(district: str, since) -> tuple:
+    """(приход, переезды не в счёт) района после момента since — по кодам,
+    которые убирали или вносили заново (_life_book), вдобавок к db.income_codes.
+
+    Удаление ревизия назад не отматывает: бутылки нет ни в «числится», ни в
+    проходе (_audit_recode) — искать на полке нечего. Поэтому и то, чем она
+    сюда попала после since — приход, переезд, — вместе с удалением даёт ноль,
+    и отматывать его нельзя: «числится» стало бы меньше на бутылку, которой в
+    нём уже нет."""
+    приход, мимо = [], set()
+    for code, ряд in (await _lives_now(since)).items():
+        for L in ряд:
+            снята = bool(L["out"].get(district))
+            if снята and L["at_end"] == district:
+                мимо |= {m["tid"] for m in L["moves"] if m["tid"]}
+            if L["home"] == district and L["in"] and not снята and L["start"] > since:
+                приход.append({"code": code, "pid": L["pid"], "src": L["src"], "at": L["start"],
+                               "qty": L["in"]})
+    return приход, мимо
+
+
+async def _audit_income(district: str, since) -> tuple:
+    """(приход кодами района после since — поимённо и по времени, номера
+    переездов не в счёт)."""
+    приход, мимо = await _audit_lives(district, since)
+    return sorted(await db.income_codes(district, since) + приход, key=lambda c: c["at"]), мимо
+
+
 async def _audit_after(district: str, since_dt, seen: set = None) -> dict:
     """{позиция: [(момент, ±единиц), …]} — всё, что случилось с полкой района
     ПОСЛЕ момента: продажи (−), приёмка по кодам (+), внесённое руками (+),
-    переезды (±), списания (−).
+    переезды (±), списания (−). Удалённые коды — не события: см. _audit_lives.
 
     Нужно ревизии, чтобы отмотать остаток назад к моменту подсчёта.
 
@@ -3095,9 +3370,11 @@ async def _audit_after(district: str, since_dt, seen: set = None) -> dict:
                     add(pid, ts, -q)
     except Exception as e:                           # noqa: BLE001
         log.warning(f"[audit] продажи после подсчёта не прочитаны ({district}): {e}")
+    мимо: set = set()
     try:
-        # Приёмка по кодам и внесённое руками — поимённо (db.income_codes).
-        for c in await db.income_codes(district, since_dt):
+        # Приёмка по кодам и внесённое руками — поимённо (_audit_income).
+        приход, мимо = await _audit_income(district, since_dt)
+        for c in приход:
             if seen and c["code"] in seen:
                 continue
             add(c["pid"], c["at"], c["qty"])
@@ -3105,7 +3382,7 @@ async def _audit_after(district: str, since_dt, seen: set = None) -> dict:
         log.warning(f"[audit] приход после подсчёта не прочитан ({district}): {e}")
     try:
         counts = {district: await db.get_last_stock_count(district, before_day=None)}
-        moved = await _moved_after(counts, {district: since_dt})
+        moved = await _moved_after(counts, {district: since_dt}, skip=мимо)
         for pid, rows in (moved.get(district) or {}).items():
             for at, q in rows:
                 add(pid, at, q)
@@ -3180,13 +3457,16 @@ async def _audit_unseen_income(district: str, day: str, marks: dict, scanned: se
     if not started or a.get("finished_at") or a.get("dropped_at"):
         return {}
     out: dict = {}
-    for c in await db.income_codes(district, started):
+    приход, мимо = await _audit_income(district, started)
+    for c in приход:
         if c["pid"] in scanned or c["code"] in marks:
             continue
         out[c["pid"]] = out.get(c["pid"], 0.0) + float(c["qty"])
     for m in await db.stock_transfers_after(started.astimezone(timezone.utc).isoformat()):
         pid, code, at = m.get("product_id"), str(m.get("code") or ""), _dt_of(m.get("at") or "")
         if m.get("to") != district or not pid or pid in scanned or not code or code in marks:
+            continue
+        if str(m.get("_id") or "") in мимо:
             continue
         if not at or at <= started:
             continue
@@ -3300,9 +3580,13 @@ async def _audit_waiting(district: str) -> list:
         return []
     держит = {str(x) for x in (cnt.get("wo_wait") or {})}
     fly = {str(x) for x in (cnt.get("fly") or [])}
+    # Код бутылки с тех пор удалили — со склада её сняло удаление, ждать от
+    # списания нечего (согласуют — снимет оно, а удаление уступит: _life_held).
+    снятые = await _lives_now(codes=[r["code"] for r in rows if r["code"]])
     out = []
     for r in rows:
-        if r["qty"] <= 0:
+        if r["qty"] <= 0 or any(L["out"].get(district) and L["start"] <= r["at"] <= L["end"]
+                                for L in снятые.get(r["code"]) or ()):
             continue
         at, номер = r["at"], (r["order_id"] if r["src"] == "cancel" else "")
         if номер:
@@ -3488,7 +3772,10 @@ async def _audit_drift(district: str, day: str, a: dict, spans: dict, counted_dt
         cell(pid)["wb"] += q
     for w in await db.writeoff_rows(district, since):
         ушло(w["pid"], w["at"], float(w["qty"] or 0), w["code"])
+    приход, мимо = await _audit_income(district, since)
     for m in await db.stock_transfers_after(since_iso):
+        if str(m.get("_id") or "") in мимо:
+            continue                                 # бутылку с тех пор удалили
         pid, at = m.get("product_id"), _dt_of(m.get("at") or "")
         try:
             q = float(m.get("qty") or 0)
@@ -3503,7 +3790,7 @@ async def _audit_drift(district: str, day: str, a: dict, spans: dict, counted_dt
             # Переезд задним числом (день раньше дня пересчёта) склад после
             # снимка не применяет — см. _moved_after.
             пришло(pid, at, q, code, позже_сам=not (m.get("day") and str(m["day"]) < _day_of(day)))
-    for c in await db.income_codes(district, since):
+    for c in приход:
         пришло(c["pid"], c["at"], float(c["qty"]), c["code"])
     return {pid: v for pid, v in out.items() if v["fix0"] or v["wn"] or v["wb"]}
 
@@ -4358,12 +4645,10 @@ async def audit_finish(district: str, day: str, by: int, who: str, extra: dict =
 
 def _stood_at(d: dict, district: str, edge) -> bool:
     """Числилась ли бутылка за районом в момент edge — по реестру: где внесли
-    и куда с тех пор перевозили."""
-    born = _aware((d or {}).get("at"))
+    (или вернули после удаления) и куда с тех пор перевозили."""
+    born, где, moves = _code_home(d)
     if not d or not born or born > edge:
         return False
-    moves = d.get("moves") or []
-    где = d.get("origin") or (moves[0].get("from") if moves else d.get("district")) or ""
     for mv in moves:
         at = _aware(mv.get("at"))
         if at and at <= edge:
@@ -4464,6 +4749,7 @@ async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict 
     if not a.get("started_at"):
         return 409, {"error": "not_started"}
 
+    await _audit_recode(district, day)
     await _audit_refresh_alien(district, day, a)
     # Заказы в пути — один раз: по ним и «числится», и снимок, и список
     # вписанных в него (fly), всё от одного прочтения.
@@ -4673,39 +4959,30 @@ async def _audit_alien(district: str, day: str) -> dict | None:
     return {"qty": len(out), "left": left, "done": len(out) - left, "codes": out}
 
 
-async def _audit_refresh_alien(district: str, day: str, a: dict = None) -> int:
+async def _audit_refresh_alien(district: str, day: str, a: dict = None, codes=None) -> int:
     """Перед подсчётом: коды, внесённые в реестр после скана, получают
     настоящий вердикт и позицию — иначе возобновлённая ревизия увидела бы
-    в них недостачу (в реестре есть, камерой «не видела»).
+    в них недостачу (в реестре есть, камерой «не видела»). codes — только эти.
 
     Внесённый руками по ходу идущей ревизии (src=new после её начала) — это
     наклейка на ревизии: бутылка в счёте, приходом не считается (found)."""
     n = 0
-    cat = _catalog()
     for c in await db.audit_scan_codes(district, day):
-        if (c.get("verdict") or "") != "alien":
+        if (c.get("verdict") or "") != "alien" or (codes is not None and c.get("code") not in codes):
             continue
         doc = await db.qr_get(c.get("code") or "")
-        v = _scan_verdict(doc, district)
-        if v == "alien":
+        if _scan_verdict(doc, district) == "alien":
             continue
-        pid = (doc or {}).get("product_id") or ""
-        p = cat.get(pid) or {}
-        if doc.get("src") == "new" and not doc.get("found"):
+        if _by_hand(doc) and not doc.get("found"):
             if a is None:
                 a = await db.audit_get(district, day) or {}
-            if _in_audit(doc.get("at"), a) and await db.qr_mark_found(
+            if await _stuck_now(c.get("code") or "", doc, a) and await db.qr_mark_found(
                     c.get("code") or "", district, day, datetime.now(timezone.utc)):
                 base_drop()
-        if await db.audit_scan_update(district, day, c.get("code") or "", {
-                "verdict": v, "product_id": pid,
-                # Скан лёг с qty 1 — кода тогда не знали; реестр знает, что
-                # это полкоробки (владелец, 3 ноя 2026: Corona и Carlsberg
-                # на ревизии JVC — наклейки по 12 банок).
-                "qty": float((doc or {}).get("qty") or 1),
-                "product_name": (doc or {}).get("product_name") or p.get("name", ""),
-                "label": (doc or {}).get("label") or "",
-                "home": (doc or {}).get("district") or ""}):
+        # Скан лёг с qty 1 — кода тогда не знали; реестр знает, что это
+        # полкоробки (владелец, 3 ноя 2026: Corona и Carlsberg на ревизии
+        # JVC — наклейки по 12 банок).
+        if await db.audit_scan_update(district, day, c.get("code") or "", _scan_fields(doc, district)):
             n += 1
     return n
 
@@ -4806,13 +5083,36 @@ async def audit_found(code: str, district: str) -> dict | None:
     Завершена и ждёт решения — результат, недостача, излишек и снимок склада
     поправляются (_audit_adjust); закрывшаяся сама, когда решать было нечего,
     — тоже (камера видела код именно в ней), и с излишком откроется снова.
-    Решение по недостаче или излишку уже принято или заход отменён — код
-    остаётся обычным приходом, задним числом ничего не меняется.
+    Решение по недостаче или излишку уже принято, заход отменён или район с
+    тех пор пересчитали — код остаётся обычным приходом, задним числом ничего
+    не меняется: прежний снимок складу уже не основа, и бутылка, записанная в
+    него, на склад не попала бы.
+
+    Код, который убирали и внесли заново (20 дек 2026), — так же, кроме
+    одного: если удаление сняло бутылку с нынешнего остатка, возврат — это
+    плюс, а не наклейка (_back_counted). Наклейка этой же идущей ревизии,
+    убранная и внесённая снова, остаётся наклейкой.
     {day, state} или None, если ревизии это не касается."""
     doc = await db.qr_get(code) or {}
-    if (not doc or (doc.get("src") or "") != "new" or doc.get("status") == "deleted"
+    if (not _by_hand(doc) or doc.get("status") == "deleted"
             or (doc.get("district") or "") != district):
         return None
+    уже = doc.get("found") or {}
+    if уже.get("district") == district:              # только что засчитана (audit_code_sync)
+        return {"day": str(уже.get("day") or ""), "state": "running"}
+    if doc.get("re_at"):
+        ряд = (await _lives_now(codes=[code])).get(code) or []
+        было = ряд[-2] if len(ряд) > 1 and ряд[-1]["back"] else {}
+        if было.get("out"):
+            return None
+        наклейка = было.get("found") or {}
+        день = str(наклейка.get("day") or "")
+        if наклейка.get("district") == district and any(
+                a.get("district") == district and str(a.get("day") or "") == день
+                for a in await db.audits_open()):
+            await db.qr_mark_found(code, district, день, datetime.now(timezone.utc))
+            base_drop()
+            return {"day": день, "state": "running"}
     for s in await db.audit_scans_of_code(district, code):
         if (s.get("verdict") or "") != "alien":
             continue
@@ -4823,14 +5123,13 @@ async def audit_found(code: str, district: str) -> dict | None:
         fin = bool(a.get("finished_at"))
         if fin and ((a.get("short") or {}).get("resolved_at") or (a.get("over") or {}).get("resolved_at")):
             continue
+        if fin and str((await db.get_last_stock_count(district, before_day=None) or {}).get("day") or "") != day:
+            continue
         await db.qr_mark_found(code, district, day, datetime.now(timezone.utc))
         pid = doc.get("product_id") or ""
         p = _catalog().get(pid) or {}
         qty = float(doc.get("qty") or 1)
-        await db.audit_scan_update(district, day, code, {
-            "verdict": _scan_verdict(doc, district), "product_id": pid, "qty": qty,
-            "product_name": doc.get("product_name") or p.get("name", ""),
-            "label": doc.get("label") or "", "home": doc.get("district") or ""})
+        await db.audit_scan_update(district, day, code, _scan_fields(doc, district))
         base_drop()
         метка = doc.get("label") or code[:40]
         if fin:
@@ -4852,14 +5151,7 @@ async def audit_unfound(code: str, prev: dict) -> None:
         return
     doc = await db.qr_get(code)                  # после отмены: нет, убран или прежняя запись
     v = _scan_verdict(doc, district)
-    known = v != "alien"
-    p = _catalog().get((doc or {}).get("product_id") or "") or {}
-    await db.audit_scan_update(district, day, code, {
-        "verdict": v, "product_id": ((doc or {}).get("product_id") or "") if known else "",
-        "qty": float((doc or {}).get("qty") or 1),
-        "product_name": ((doc or {}).get("product_name") or p.get("name", "")) if known else "",
-        "label": ((doc or {}).get("label") or "") if known else "",
-        "home": ((doc or {}).get("district") or "") if known else ""})
+    await db.audit_scan_update(district, day, code, _scan_fields(doc, district))
     base_drop()
     a = await db.audit_get(district, day) or {}
     if (not a.get("finished_at") or a.get("dropped_at")
@@ -5236,6 +5528,8 @@ async def audit_reopen(district: str, day: str, by_name: str) -> tuple:
                                                 "back", "held"])
         a = await db.audit_set(district, day, {"reopened_at": now_iso, "reopened_by_name": by_name,
                                               "reopens": int(a.get("reopens") or 0) + 1})
+        # Пока ревизия была завершена, коды могли удалить и внести заново.
+        await _audit_recode(district, day)
         base_drop()
         log.info(f"[audit] {district} {day}: возобновлена — снято списаний {undone['writeoffs']}, "
                  f"переездов {undone['moves']}, возвратов {undone['restored']}")
@@ -5410,8 +5704,10 @@ async def handle_result(request):
 # Остаток на начало и конец суток — тем же расчётом, что экран склада
 # (stock_at / _district_base), поэтому лента и цифры в таблице из одного
 # источника. Досканирование принятого без кодов и коды cover остаток не
-# меняют — показываются нулём.
-FLOW_KINDS = ("sale", "intake", "noscan", "manual", "move_in", "move_out", "writeoff", "count", "rescan", "drop", "relabel", "found")
+# меняют — показываются нулём. Удаление кода — минус, внесение заново — плюс
+# (владелец, 20 дек 2026; _life_book); код, который на складе не числился,
+# удалён нулём.
+FLOW_KINDS = ("sale", "intake", "noscan", "manual", "move_in", "move_out", "writeoff", "count", "rescan", "drop", "back", "found")
 
 
 def _flow_iso(dt: datetime) -> str:
@@ -5440,38 +5736,43 @@ async def _flow_events(day: str, pid: str, start: datetime, end: datetime, cat: 
                 put(oid, kind="sale", at=ts, qty=-float(q), who=str(o.get("driver") or ""),
                     ref=str(o.get("order_id") or ""),
                     **({"office": OFFICE_CODES.get(o.get("office_id"), str(o.get("office_id")))} if foreign else {}))
-    # Убранные коды и переклеенные стикеры остаток не меняют, но в ленте видны
-    # нулём: «Убран код» и «Стикер переклеен» (пара — как в основе склада,
-    # _pair_relabels; внесённый руками код из пары приходом не считается).
-    relabeled: set = set()
+    # Коды, которые убирали и вносили заново: каждая жизнь — своими событиями,
+    # под названием, которое у кода тогда было. Сколько событие дало складу,
+    # решает пересчёт, действовавший в его минуту, — как в основе склада.
+    жизни: list = []
     try:
         from config_staff import display_name as _dn
+        пересчёты = {o: await db.get_stock_counts_recent(o, limit=40) for o in OFFICE_IDS}
 
-        def _at(v):
-            v = v if isinstance(v, datetime) else _dt_of(str(v or ""))
-            return (v if v.tzinfo else v.replace(tzinfo=timezone.utc)) if v else None
-        for oid in OFFICE_IDS:
-            cnt = await _count_at(oid, end)
-            edge = _dt_of(str((cnt or {}).get("counted_at") or "")) if cnt else None
-            if not edge:
-                continue
-            drops = [(_at(c.get("del_at")), c) for c in await db.qr_dropped_between(pid, edge, end)
-                     if str(c.get("district") or "") == oid and _at(c.get("del_at"))]
-            news = [(_at(c.get("at")), c) for c in await db.qr_new_since(oid, pid, edge, end) if _at(c.get("at"))]
-            pair = _pair_relabels(news, drops)
-            for at, c in drops:
-                if start <= at < end:
-                    who = _dn(c.get("del_by"), "")
-                    put(oid, kind="drop", at=at, qty=0.0, who="" if who == "—" else who, ref=str(c.get("_id") or ""))
-            for i, (at, c) in enumerate(news):
-                if i in pair:
-                    relabeled.add(str(c.get("_id")))
-                    if start <= at < end:
-                        put(oid, kind="relabel", at=at, qty=0.0, who=str(c.get("driver") or ""), ref=str(c.get("_id") or ""))
+        def тогда(t):
+            """Пересчёты районов, действовавшие в момент t (см. _count_at)."""
+            return {o: next((c for c in rows if (_dt_of(c.get("counted_at") or "") or end) <= t), None)
+                    for o, rows in пересчёты.items()}
+        for code, ряд in _lives_until(await db.qr_lives(start), end).items():
+            for i, L in enumerate(ряд):
+                if L["pid"] != pid:
+                    continue
+                for at, чем in ((L["start"], "in"), (L["end"], "out")):
+                    if not at or not start <= at < end:
+                        continue
+                    было = (await _life_book({code: [dict(x) for x in ряд[:i + 1]]}, тогда(at)))[code][-1]
+                    if чем == "in" and not L["back"]:
+                        жизни.append({**было, "_at": at})     # внесли впервые — вместе с остальными кодами
+                        continue
+                    who = _dn(L["del_by"] if чем == "out" else L["by"], "")
+                    who, ref = "" if who == "—" else who, L["label"] or code
+                    if чем == "in":
+                        put(L["home"], kind="back", at=at, qty=было["in"], who=who, ref=ref)
+                        continue
+                    for o in {L["at_end"], *было["out"]}:
+                        put(o, kind="drop", at=at, qty=-float(было["out"].get(o) or 0), who=who, ref=ref)
     except Exception as e:                                       # noqa: BLE001
-        log.warning(f"[stock] лента: убранные коды не прочитаны: {e}")
+        log.warning(f"[stock] лента: удалённые и внесённые заново не прочитаны: {e}")
     # коды: приёмка, cover, внесённые руками
     codes = await db.qr_codes_between(pid, start, end)
+    codes += [{"_id": L["code"], "at": L["_at"], "qty": L["qty"], "driver": L["driver"], "by": L["by"],
+               "supply_id": L["supply_id"], "origin": L["home"], "src": L["src"], "found": L["found"],
+               "label": L["label"]} for L in жизни if L["src"] in ("intake", "cover", "new")]
     groups: dict = {}
     for c in codes:
         at = c.get("at")
@@ -5488,8 +5789,6 @@ async def _flow_events(day: str, pid: str, start: datetime, end: datetime, cat: 
             q = 1.0
         src = c.get("src")
         if src == "new":
-            if c.get("status") == "deleted" or str(c.get("_id")) in relabeled:
-                continue                      # убран — или это переклеенный стикер (выше)
             if c.get("found"):
                 # Наклейка на ревизии: бутылка посчитана ревизией, прихода нет.
                 if start <= at < end:
@@ -5643,7 +5942,9 @@ async def handle_flow(request):
                 # Как в основе: ниже нуля полка не уходит, а списанное сверх
                 # остатка видно у самого события — «сверх остатка N».
                 nb = bal + float(e["qty"])
-                if nb < 0:
+                if nb < 0 and e["kind"] == "drop":
+                    e["qty"], nb = -bal, 0.0         # полка на нуле — снимать нечего
+                elif nb < 0:
                     e["zero"] = _num(-nb)
                 bal = max(0.0, nb)
         rows.append({"id": o, "code": OFFICE_CODES.get(o, ""), "name": OFFICE_NAMES.get(o, o),

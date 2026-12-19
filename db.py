@@ -4184,9 +4184,31 @@ def _qn(v):
     return int(v) if v == int(v) else v
 
 
+def _dt_utc(v):
+    """Момент из базы — со знаком пояса: дата монги (бывает без пояса, это UTC)
+    или строка ISO. Не разобрать — None."""
+    if isinstance(v, str):
+        try:
+            v = datetime.fromisoformat(v.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return None
+    if not isinstance(v, datetime):
+        return None
+    return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
+
+
+# Код, который ни разу не убирали из реестра и не вносили заново: у него одна
+# жизнь, и вся она — в его записи. Приход таких кодов счётчики ниже складывают
+# прямо по реестру. У остальных за плечами удаления и возвраты, и каждое
+# двигало склад — их считает qr_lives (stock_routes._life_book).
+QR_CALM = {"status": {"$ne": "deleted"}, "re_at": {"$exists": False},
+           "reused": {"$exists": False}}
+
+
 async def intake_since(district: str, since, until=None) -> dict:
     """Сколько единиц принято на район после указанного момента: позиция →
-    единиц (коды складываются по qty: бутылка 1, код пива 0.5).
+    единиц (коды складываются по qty: бутылка 1, код пива 0.5). Только коды,
+    которые с тех пор не убирали и не вносили заново (QR_CALM).
 
     Нужно заявке: пересчёт был вчера, ночью пришла поставка, и без этого
     программа завтра закажет то, что уже стоит на полке. until — не позже
@@ -4202,7 +4224,8 @@ async def intake_since(district: str, since, until=None) -> dict:
     # район не пересчитают (код старше пересчёта сюда уже не попадает).
     cur = db.qr_codes.aggregate([
         {"$match": {"src": "intake", "at": {"$gt": since, **({"$lte": until} if until else {})},
-                    "$or": [{"origin": district}, {"origin": {"$exists": False}, "district": district}]}},
+                    "$or": [{"origin": district}, {"origin": {"$exists": False}, "district": district}],
+                    **QR_CALM}},
         {"$group": {"_id": "$product_id",
                     "n": {"$sum": {"$add": [QR_QTY, {"$ifNull": ["$intake_extra", 0]}]}}}},
     ])
@@ -5253,7 +5276,7 @@ async def qr_register(code: str, product_id: str, product_name: str, district,
     """Записать бутылку: новую — вставкой, убранную из реестра — вернуть
     (qr_readd). {"ok": True, "readd": False} — новая запись; {"ok": True,
     "readd": True, …} — вернули убранную; {"ok": False, "why": "exists" |
-    "elsewhere" | "busy", "doc": …} — не записали.
+    "busy", "doc": …} — не записали.
 
     Код лежит в _id, поэтому вторая запись с тем же номером невозможна на
     уровне базы, а не «проверяется кодом»: между проверкой и вставкой два
@@ -5278,34 +5301,28 @@ async def qr_register(code: str, product_id: str, product_name: str, district,
 
 async def qr_readd(code: str, product_id: str, product_name: str, district,
                    by: int, at, label: str = "", extra: dict = None) -> dict:
-    """Вернуть в реестр убранную бутылку — под тем названием, которое выбрали
-    сейчас. Так чинят путаницу: на приёмке бутылку записали не той позицией,
-    её убирают из реестра и вносят заново правильной.
+    """Вернуть в реестр убранную бутылку — под тем названием и в тот район,
+    которые выбрали сейчас. Так чинят путаницу: на приёмке бутылку записали не
+    той позицией, её убирают из реестра и вносят заново правильной.
 
-    Бутылка с поставки (src intake) пришла на склад приёмкой, и это факт
-    поставки, а не записи в реестре: убранная из реестра, она по-прежнему
-    числится пришедшей (intake_since статус не смотрит). Поэтому при возврате у
-    неё остаются отметка прихода, время прихода, кто принял, район прихода,
-    поставка и водитель — меняются только название, метка и статус. Иначе
-    (18 сен 2026) четыре перепутанные на приёмке бутылки, внесённые заново
-    строкой «QR код не внесён», перестали быть приходом, и склад показал по
-    каждой на одну меньше. Какой кнопкой вносят — «Внести новый товар» или по
-    пересчёту, — для такой бутылки неважно: приход уже был.
+    Склад (владелец, 20 дек 2026: «почему удалить qr код бутылки не списывает
+    бутылку со склада», «а внести товар добавлял на склад»): удаление сняло
+    бутылку с остатка, возврат ставит её на остаток — в минуту возврата, новым
+    названием и в том районе, куда внесли. Прежняя жизнь кода при этом
+    остаётся как была: пришла приёмкой под старым названием, ездила, убрана
+    (qr_lives). Поэтому переезды, сделанные до удаления, не переименовываем —
+    они прежней позиции, — и вернуть бутылку можно на любой район, а не
+    только на тот, где её убрали.
 
-    Вернуть бутылку с поставки можно только на тот район, где она числится
-    (why="elsewhere"): на другой её переносят перемещением. Иначе приход
-    остался бы на одном районе, а бутылка — на другом.
-
-    Внесённые руками (new) и кодом к посчитанной бутылке (cover) — как прежде:
-    их удаление само снимает то, что они давали складу, и возврат решает
-    заново, по выбранной кнопке.
-
-    Сменилось название — у переездов этой бутылки тоже: переезд вёз её, а не
-    ту позицию, под которой она по ошибке числилась.
+    У бутылки с поставки (src intake) остаются отметка прихода, время прихода,
+    кто принял, район прихода, поставка и водитель: это факт поставки.
+    Меняются название, метка, район и статус, а сам возврат записан рядом
+    (re_at, re_by, re_src). Внесённые руками (new) и кодом к посчитанной
+    бутылке (cover) возвращаются новой записью — по выбранной кнопке.
 
     Что было до возврата — отдельной записью (qr_readds, по коду и моменту
-    возврата): отмена скана возвращает бутылку туда, откуда взяли, а не
-    стирает её запись вместе с приходом (qr_scan_undo)."""
+    возврата): из неё склад читает прежнюю жизнь кода, а отмена скана
+    возвращает бутылку туда, откуда взяли (qr_scan_undo)."""
     db = _db_or_none()
     if db is None: return {"ok": False, "why": "nodb"}
     extra = dict(extra or {})
@@ -5316,9 +5333,6 @@ async def qr_readd(code: str, product_id: str, product_name: str, district,
         if old.get("status") != "deleted":
             return {"ok": False, "why": "exists", "doc": old}
         intake = old.get("src") == "intake"
-        home = old.get("district") or ""
-        if intake and home and district != home:
-            return {"ok": False, "why": "elsewhere", "doc": old}
         renamed = (old.get("product_id") or "") != product_id
         qty = extra.get("qty")
         re_at = at.isoformat() if hasattr(at, "isoformat") else str(at)
@@ -5339,17 +5353,12 @@ async def qr_readd(code: str, product_id: str, product_name: str, district,
         else:
             s.update({"by": by, "at": at, **extra})
         # Как было — до правки: упади она на полпути, лишняя запись ничего не
-        # значит (отмена сверяет момент возврата), а пропавшая — отнимет отмену.
-        moved = []
-        if renamed:
-            moved = [{"id": t["_id"], "product_id": t.get("product_id"),
-                      "product_name": t.get("product_name"), "qty": t.get("qty")}
-                     for t in await db.stock_transfers.find(
-                         {"code": code}, {"product_id": 1, "product_name": 1, "qty": 1}).to_list(length=500)]
+        # значит (и отмена, и qr_lives сверяют момент возврата), а пропавшая —
+        # отнимет отмену и прежнюю жизнь кода.
         await db.qr_readds.replace_one(
             {"_id": f"{code}|{re_at}"},
             {"_id": f"{code}|{re_at}", "code": code, "re_at": re_at, "district": district,
-             "moves": len(old.get("moves") or []), "transfers": moved,
+             "moves": len(old.get("moves") or []),
              "prev": {k: v for k, v in old.items() if k != "_id"}},
             upsert=True)
         # Условие — та самая убранная запись: её могли вернуть или убрать
@@ -5359,14 +5368,9 @@ async def qr_readd(code: str, product_id: str, product_name: str, district,
             {"$set": s, "$unset": unset})
         if not r.modified_count:
             continue
-        if renamed and moved:
-            fix = {"product_id": product_id, "product_name": product_name}
-            if qty is not None:
-                fix["qty"] = qty
-            await db.stock_transfers.update_many({"code": code}, {"$set": fix})
         try:
             import stock_routes as _sr
-            _sr.base_drop()      # приход и переезды могли сменить позицию
+            _sr.base_drop()      # бутылка вернулась на остаток
         except Exception:
             pass
         return {"ok": True, "readd": True, "intake": intake, "renamed": renamed,
@@ -5387,8 +5391,10 @@ async def qr_reuse(code: str, product_id: str, product_name: str, district,
     наклейку, и строка не гасла ничем.
 
     Здесь не возврат (qr_readd), а новая жизнь кода: приход — этой поставкой и
-    сейчас, каким бы он ни был раньше. Прежняя запись целиком лежит в
-    reused.prev — отмена скана (qr_reuse_undo) возвращает её как была.
+    сейчас, каким бы он ни был раньше. Прежняя запись целиком (и то, что она
+    сама заняла раньше) лежит в reused.prev — по ней склад помнит прежнюю
+    жизнь кода (qr_lives), а отмена скана (qr_reuse_undo) возвращает её как
+    была.
 
     Не берём: запись, которая ездила между районами (у неё история переездов,
     и переписать её приходом значило бы оставить переезды без бутылки), и
@@ -5398,7 +5404,7 @@ async def qr_reuse(code: str, product_id: str, product_name: str, district,
     old = await db.qr_codes.find_one({"_id": code, "status": "deleted"})
     if not old or (old.get("moves") or []) or (old.get("was") or "active") != "active":
         return False
-    prev = {k: v for k, v in old.items() if k not in ("_id", "reused")}
+    prev = {k: v for k, v in old.items() if k != "_id"}
     doc = {"_id": code, "status": "active", "product_id": product_id,
            "product_name": product_name, "district": district, "label": label,
            "by": by, "at": at, **(extra or {}), "reused": {"at": at, "prev": prev}}
@@ -5432,14 +5438,18 @@ async def qr_reuse_undo(code: str) -> bool:
     return r.modified_count > 0
 
 
-async def qr_scan_undo(code: str, max_age_h: float = 24) -> dict:
+async def qr_scan_undo(code: str, max_age_h: float = 24, drop_by: int | None = None) -> dict:
     """Отменить скан «Внести товар» — вернуть как было до него.
 
     Новую запись стираем, как раньше. Возвращённую из убранных (qr_readd) —
     не стираем: у неё история (приход с поставки, переезды), а скан лишь вернул
     её в реестр. Восстанавливаем запись, какой она была до скана (убранной, с
-    прежним названием), и названия её переездов. Раньше отмена стирала и такую
-    запись — вместе с приходом, и бутылка с поставки пропадала со склада.
+    прежним названием). Раньше отмена стирала и такую запись — вместе с
+    приходом, и бутылка с поставки пропадала со склада.
+
+    drop_by — район с тех пор пересчитали (stock_routes.counted_since), и
+    бутылка уже в его снимке: стереть запись мало, со склада она уйдёт, только
+    если её удалить. Тогда отмена и есть «Удалить товар» — от этого человека.
 
     Не трогаем: бутылку с тех пор увезли, списали или продали (why="touched");
     скан старше суток (отменяют только что сделанное); бутылку с поставки,
@@ -5472,11 +5482,15 @@ async def qr_scan_undo(code: str, max_age_h: float = 24) -> dict:
         if (doc.get("status") != "active" or doc.get("district") != snap.get("district")
                 or len(doc.get("moves") or []) != int(snap.get("moves") or 0)):
             return {"ok": False, "why": "touched"}
+        if drop_by is not None:
+            return {"ok": bool(await qr_drop(code, drop_by, now)), "restored": False}
         r = await db.qr_codes.replace_one(
             {"_id": code, "status": "active", "re_at": doc["re_at"]},
             {"_id": code, **(snap.get("prev") or {})})
         if not r.modified_count:
             return {"ok": False, "why": "busy"}
+        # До 20 дек 2026 возврат под другим названием переименовывал и прежние
+        # переезды бутылки: у тех снимков их названия лежат здесь.
         for t in snap.get("transfers") or []:
             await db.stock_transfers.update_one(
                 {"_id": t.get("id")},
@@ -5493,6 +5507,8 @@ async def qr_scan_undo(code: str, max_age_h: float = 24) -> dict:
         return {"ok": False, "why": "supply"}
     if not fresh(doc.get("at")):
         return {"ok": False, "why": "too_late"}
+    if drop_by is not None:
+        return {"ok": bool(await qr_drop(code, drop_by, now)), "restored": False}
     return {"ok": await qr_remove(code), "restored": False}
 
 
@@ -5550,11 +5566,13 @@ async def qr_remove(code: str) -> bool:
 
 
 async def qr_drop(code: str, by: int, at) -> dict | None:
-    """Убрать бутылку из реестра, не стирая её историю.
+    """Убрать бутылку из реестра и со склада, не стирая её историю.
 
     Стереть запись насовсем нельзя: тогда исчезает и то, что с этой бутылкой
     было, — где стояла, кто её вносил, списывали ли её. Поэтому «удалить» —
     это статус: в остатке её больше нет, а история цела и удаление отменяемо.
+    Со склада района бутылка уходит этой же минутой (qr_lives,
+    stock_routes._life_book).
     Прежний статус запоминаем в `was`, иначе возврат сделает активной бутылку,
     которая была списана.
 
@@ -5581,16 +5599,101 @@ async def qr_drop_undo(code: str) -> bool:
     """Вернуть бутылку в реестр — тем статусом, с каким её убирали."""
     db = _db_or_none()
     if db is None: return False
+    d = await db.qr_codes.find_one({"_id": code, "status": "deleted"}, {"was": 1, "del_at": 1})
+    if not d: return False
+    # Условие — то самое удаление: пока читали, код могли вернуть или убрать заново.
     r = await db.qr_codes.update_one(
-        {"_id": code, "status": "deleted"},
-        [{"$set": {"status": {"$ifNull": ["$was", "active"]}}},
-         {"$unset": ["was", "del_at", "del_by"]}])
+        {"_id": code, "status": "deleted", "del_at": d.get("del_at")},
+        {"$set": {"status": d.get("was") or "active"}, "$unset": {"was": "", "del_at": "", "del_by": ""}})
     try:
         import stock_routes as _sr
         _sr.base_drop()          # код ушёл/вернулся — склад и долг считать заново
     except Exception:
         pass
     return bool(r.modified_count)
+
+
+def _qr_life(code: str, d: dict, snap: dict | None) -> dict:
+    """Одна жизнь кода — от внесения до удаления — по его записи d. snap —
+    снимок возврата (qr_readds), если эта жизнь началась возвратом убранного."""
+    moves = [{"from": m.get("from") or "", "to": m.get("to") or "", "at": _dt_utc(m.get("at")),
+              "tid": str(m.get("transfer") or "")}
+             for m in (d.get("moves") or [])[int((snap or {}).get("moves") or 0):]]
+    src = str(d.get("src") or "")
+    q = _qn(d.get("qty") or 1) or 1                  # сама бутылка; приход старого кода пива — коробка
+    home = ((snap.get("district") if snap else d.get("origin"))
+            or (moves[0]["from"] if moves else d.get("district")) or "")
+    start = _dt_utc(d.get("re_at") if snap else d.get("at"))
+    return {"code": code, "back": bool(snap), "src": src, "re_src": str(d.get("re_src") or ""),
+            "pid": d.get("product_id") or "", "name": d.get("product_name") or "",
+            "label": d.get("label") or "", "unit": float(q), "home": home,
+            "qty": float(q + (_qn(d.get("intake_extra") or 0) if src == "intake" else 0)),
+            "start": start or datetime.min.replace(tzinfo=timezone.utc),
+            "end": (_dt_utc(d.get("del_at")) or start) if d.get("status") == "deleted" else None,
+            "at_end": d.get("district") or "", "was": str(d.get("was") or ""),
+            "moves": moves, "found": dict(d.get("found") or {}),
+            "supply_id": str(d.get("supply_id") or ""), "driver": str(d.get("driver") or ""),
+            "by": (d.get("re_by") if snap else d.get("by")) or 0, "del_by": d.get("del_by") or 0,
+            "next": None}
+
+
+async def qr_lives(since=None, codes=None) -> dict:
+    """{код: [жизнь, …]} — всё, что было с кодами, которые убирали из реестра,
+    вносили заново или занимали приёмкой; старшая жизнь первой.
+
+    Владелец, 20 дек 2026: «почему удалить qr код бутылки не списывает бутылку
+    со склада», «а внести товар добавлял на склад, все как и должно быть».
+    Значит, складу мало знать, какой код сейчас: удаление — минус в свою
+    минуту, возврат — плюс в свою, каждое под тем названием и в том районе,
+    где это было. Нынешнее состояние лежит в самой записи, прежнее — в снимке
+    возврата (qr_readds.prev) или в записи, которую заняла приёмка
+    (reused.prev); отсюда цепочка.
+
+    since — только коды, с которыми что-то было с этого момента (у остальных
+    последняя жизнь кончилась или началась раньше); codes — только эти.
+    Удаление без даты поставить некуда — такой записи склад не видит."""
+    db = _db_or_none()
+    if db is None or (codes is not None and not codes): return {}
+    if since is None:
+        был = [{"status": "deleted", "del_at": {"$ne": None}}, {"re_at": {"$exists": True}},
+               {"reused": {"$exists": True}}]
+    else:
+        с = since - timedelta(seconds=1)
+        был = [{"status": "deleted", "del_at": {"$gte": с}},
+               {"re_at": {"$gte": с.astimezone(timezone.utc).isoformat()}},
+               {"reused.at": {"$gte": с}}]
+    q: dict = {"$or": был}
+    if codes is not None:
+        q["_id"] = {"$in": [str(c) for c in codes]}
+    docs = await db.qr_codes.find(q).to_list(length=20000)
+    if not docs: return {}
+    snaps = {s["_id"]: s for s in await db.qr_readds.find(
+        {"code": {"$in": [d["_id"] for d in docs]}}).to_list(length=20000)}
+    out = {}
+    for d in docs:
+        code, chain, cur = str(d["_id"]), [], d
+        for _ in range(60):
+            snap = snaps.get(f"{code}|{cur.get('re_at')}") if cur.get("re_at") else None
+            chain.append(_qr_life(code, cur, snap))
+            cur = snap.get("prev") if snap else (cur.get("reused") or {}).get("prev")
+            if not cur:
+                break
+        chain.reverse()
+        for a, b in zip(chain, chain[1:]):
+            a["next"] = b["start"]
+            a["end"] = a["end"] or b["start"]        # прежняя жизнь всегда кончилась удалением
+        out[code] = chain
+    return out
+
+
+async def qr_deleted_of(codes) -> dict:
+    """{код: запись} — какие из этих кодов сейчас убраны из реестра."""
+    db = _db_or_none()
+    codes = [str(c) for c in codes or () if c]
+    if db is None or not codes: return {}
+    rows = await db.qr_codes.find({"_id": {"$in": codes}, "status": "deleted"},
+                                  {"del_at": 1, "district": 1, "moves": 1}).to_list(length=len(codes))
+    return {str(r["_id"]): r for r in rows}
 
 
 async def qr_seen_in_checks(code: str, limit: int = 20) -> list:
@@ -5838,6 +5941,58 @@ async def audit_scans_archive_codes(district: str, day: str, codes: list, stamp:
     return len(rows)
 
 
+async def audit_scans_at(keys) -> dict:
+    """{(район, день, код): {at, pid, verdict, qty}} — видела ли камера ревизии
+    эти коды: по ключам прохода, без чтения всех его сканов."""
+    db = _db_or_none()
+    ids = [_audit_key(*k) for k in keys or ()]
+    if db is None or not ids: return {}
+    out = {}
+    async for s in db.audit_scans.find(
+            {"_id": {"$in": ids}},
+            {"district": 1, "day": 1, "code": 1, "at": 1, "product_id": 1, "verdict": 1, "qty": 1}):
+        out[(s.get("district"), s.get("day"), str(s.get("code") or ""))] = {
+            "at": _dt_utc(s.get("at")), "pid": s.get("product_id") or "",
+            "verdict": s.get("verdict") or "", "qty": _qn(s.get("qty") or 1) or 1}
+    return out
+
+
+async def audit_scans_gone(district: str, day: str, codes=None) -> list:
+    """Сканы прохода, ушедшие в архив вместе с удалённым кодом
+    (audit_scans_archive_codes с причиной deleted), — их возвращают, когда код
+    вернули."""
+    db = _db_or_none()
+    if db is None or (codes is not None and not codes): return []
+    q = {"district": district, "day": day, "dropped_why": "deleted"}
+    if codes is not None:
+        q["code"] = {"$in": list(codes)}
+    return await db.audit_scans_dropped.find(q).sort("at", 1).to_list(length=5000)
+
+
+async def audit_scan_back(rec: dict, fields: dict) -> bool:
+    """Скан из архива — обратно в проход, в свою минуту, с нынешними позицией
+    и вердиктом (fields). Код за это время отсканировали заново — правим тот
+    скан, а архивный больше не нужен. True — скан в проходе."""
+    db = _db_or_none()
+    if db is None or not rec or not rec.get("src_id"): return False
+    doc = {k: v for k, v in rec.items() if k not in ("_id", "src_id", "dropped", "dropped_why")}
+    try:
+        await db.audit_scans.insert_one({**doc, **fields, "_id": rec["src_id"]})
+    except DuplicateKeyError:
+        await db.audit_scans.update_one({"_id": rec["src_id"]}, {"$set": dict(fields)})
+    await db.audit_scans_dropped.delete_one({"_id": rec["_id"]})
+    return True
+
+
+async def audits_open() -> list:
+    """Идущие ревизии: начаты, не завершены и не отменены — за любой день."""
+    db = _db_or_none()
+    if db is None: return []
+    return await db.stock_audits.find(
+        {"started_at": {"$nin": [None, ""]}, "finished_at": {"$exists": False},
+         "dropped_at": {"$exists": False}}, {"_id": 0}).to_list(length=100)
+
+
 async def audit_scan_counts(district: str, day: str) -> dict:
     """{позиция: сколько бутылок увидела камера}. Чужие коды сюда не попадают:
     у них нет позиции, и приписать их некуда."""
@@ -5925,19 +6080,19 @@ async def audit_scan_seen(district: str, day: str, code: str) -> bool:
 
 async def income_codes(district: str, since) -> list:
     """Коды, которыми товар встал на склад района после момента since:
-    приёмка (src intake) и «внести новый товар» (src new, не убранные и не
-    наклейки на ревизии) — [{code, pid, at, qty, src}], по времени. То же, что
+    приёмка (src intake) и «внести новый товар» (src new, не наклейки на
+    ревизии) — [{code, pid, at, qty, src}], по времени. То же, что
     intake_since и qr_manual_events считают суммой, но поимённо: ревизии надо
-    знать про каждый код, видела ли его камера."""
+    знать про каждый код, видела ли его камера. Коды, которые убирали или
+    вносили заново, — отдельно (stock_routes._audit_income)."""
     db = _db_or_none()
     if db is None or not since: return []
     out = []
     async for d in db.qr_codes.find(
-            {"at": {"$gt": since},
+            {"at": {"$gt": since}, **QR_CALM,
              "$and": [
                  {"$or": [{"origin": district}, {"origin": {"$exists": False}, "district": district}]},
-                 {"$or": [{"src": "intake"},
-                          {"src": "new", "status": {"$ne": "deleted"}, "found": {"$exists": False}}]}]},
+                 {"$or": [{"src": "intake"}, {"src": "new", "found": {"$exists": False}}]}]},
             {"product_id": 1, "at": 1, "qty": 1, "intake_extra": 1, "src": 1}):
         pid, at = d.get("product_id") or "", d.get("at")
         if not pid or not isinstance(at, datetime):
@@ -6007,6 +6162,22 @@ async def writeoff_events(district: str, since) -> dict:
             (at if at.tzinfo else at.replace(tzinfo=timezone.utc), _qn(w.get("qty") or 0)))
     for ev in out.values():
         ev.sort(key=lambda e: e[0])
+    return out
+
+
+async def writeoffs_of_codes(codes) -> dict:
+    """{код: [{wid, at, decided, counted}]} — списания этих бутылок сканом, без
+    недостач ревизии. counted — уже вычтено со склада (WRITEOFF_COUNTED),
+    decided — когда согласовали."""
+    db = _db_or_none()
+    codes = [str(c) for c in codes or () if c]
+    if db is None or not codes: return {}
+    out: dict = {}
+    async for w in db.writeoffs.find({"code": {"$in": codes}, "src": {"$ne": "audit"}},
+                                     {"code": 1, "at": 1, "decided_at": 1, "state": 1}):
+        out.setdefault(str(w.get("code")), []).append({
+            "wid": str(w["_id"]), "at": _dt_utc(w.get("at")), "decided": _dt_utc(w.get("decided_at")),
+            "counted": (w.get("state") or "") not in ("pending", "no")})
     return out
 
 
@@ -6319,14 +6490,15 @@ async def qr_manual_events(district: str, since) -> dict:
     новый товар (src=new) после момента since (None — за всё время). Моменты
     по порядку и всегда со знаком пояса: складу они нужны рядом с продажами,
     а продажа, случившаяся ДО внесения, внесённую бутылку списывать не
-    должна. Удалённые из реестра не в счёт: убрали бутылку — убрали и приход.
-    Наклейки на ревизии (found, см. qr_mark_found) — тоже не в счёт: та
-    бутылка посчитана ревизией и лежит в её пересчёте."""
+    должна. Коды, которые с тех пор убирали или вносили заново, здесь не в
+    счёт (QR_CALM): их приход и расход — в qr_lives. Наклейки на ревизии
+    (found, см. qr_mark_found) — тоже: та бутылка посчитана ревизией и лежит в
+    её пересчёте."""
     db = _db_or_none()
     if db is None: return {}
     from datetime import datetime as _dt, timezone as _tz
     # По району внесения (origin): переехавшая сканом бутылка учтена переездом.
-    q = {"src": "new", "status": {"$ne": "deleted"}, "found": {"$exists": False},
+    q = {"src": "new", "found": {"$exists": False}, **QR_CALM,
          "$or": [{"origin": district}, {"origin": {"$exists": False}, "district": district}]}
     if since is not None:
         q["at"] = {"$gt": since}
@@ -6361,8 +6533,8 @@ async def qr_manual_since(district: str, since) -> dict:
 async def qr_mark_found(code: str, district: str, day: str, at) -> bool:
     """Наклейка на ревизии: код внесли руками к бутылке, которую камера уже
     видела в ревизии района (district, day). Бутылка — в счёте той ревизии и в
-    её пересчёте, поэтому приходом код не считается: qr_manual_events и
-    qr_new_since его не видят (владелец, 4 ноя 2026). True — пометили сейчас."""
+    её пересчёте, поэтому приходом код не считается: qr_manual_events его не
+    видит (владелец, 4 ноя 2026). True — пометили сейчас."""
     db = _db_or_none()
     if db is None: return False
     r = await db.qr_codes.update_one(
@@ -6619,13 +6791,18 @@ async def qr_move_undo(code: str, tid: str = "") -> dict | None:
     Отменяем только последний переезд и только если бутылка всё ещё там, куда
     он её поставил: иначе отмена перечеркнула бы чужой, более поздний. tid —
     когда отменяют не «последнее», а конкретную запись перемещения: если
-    последний переезд бутылки уже другой, отменять нечего."""
+    последний переезд бутылки уже другой, отменять нечего. Переезд, сделанный
+    до того, как код убрали и внесли заново, — из прежней жизни бутылки: её с
+    тех пор поставили на район руками, и отмена увезла бы её оттуда."""
     db = _db_or_none()
     if db is None: return None
-    d = await db.qr_codes.find_one({"_id": code}, {"moves": 1, "district": 1})
+    d = await db.qr_codes.find_one({"_id": code}, {"moves": 1, "district": 1, "re_at": 1})
     last = ((d or {}).get("moves") or [])[-1:]
     if not last: return None
     last = last[0]
+    if d.get("re_at"):
+        snap = await db.qr_readds.find_one({"_id": f"{code}|{d['re_at']}"}, {"moves": 1})
+        if len(d["moves"]) <= int((snap or {}).get("moves") or 0): return None
     if (d.get("district") or "") != (last.get("to") or ""): return None
     if tid and str(last.get("transfer") or "") != str(tid): return None
     await db.qr_codes.update_one(
@@ -7178,54 +7355,16 @@ async def sold_orders_between(since_iso: str, until_iso: str) -> list:
     return await cur.to_list(length=5000)
 
 
-async def qr_dropped_after(since) -> list:
-    """Коды, убранные из реестра (qr_drop) после момента since и до того
-    числившиеся на складе: приёмка и cover. Внесённые руками (new) сюда не
-    идут — их из прихода убирает сам qr_manual_events."""
-    db = _db_or_none()
-    if db is None: return []
-    cur = db.qr_codes.find({"status": "deleted", "src": {"$in": ["intake", "cover"]},
-                            "del_at": {"$gte": since}},
-                           {"_id": 1, "product_id": 1, "qty": 1, "district": 1, "del_at": 1,
-                            "del_by": 1, "src": 1})
-    return await cur.to_list(length=5000)
-
-
-async def qr_new_since(district: str, product_id: str, since, until=None) -> list:
-    """Внесённые руками (src=new, не убранные) коды позиции в районе после
-    since — с моментом и номером: ленте нужна пара «убран + внесён»
-    (stock_routes._pair_relabels), а qr_manual_events номеров не отдаёт."""
-    db = _db_or_none()
-    if db is None: return []
-    q = {"src": "new", "status": {"$ne": "deleted"}, "product_id": product_id,
-         "found": {"$exists": False},                  # наклейка на ревизии — не приход
-         "$or": [{"origin": district}, {"origin": {"$exists": False}, "district": district}],
-         "at": {"$gt": since, **({"$lt": until} if until else {})}}
-    cur = db.qr_codes.find(q, {"_id": 1, "at": 1, "qty": 1, "driver": 1})
-    return await cur.to_list(length=2000)
-
-
-async def qr_dropped_between(product_id: str, start, end) -> list:
-    """Коды позиции, убранные из реестра в окно — для ленты движений склада."""
-    db = _db_or_none()
-    if db is None: return []
-    cur = db.qr_codes.find({"product_id": product_id, "status": "deleted",
-                            "src": {"$in": ["intake", "cover"]},
-                            "del_at": {"$gte": start, "$lt": end}},
-                           {"_id": 1, "qty": 1, "district": 1, "del_at": 1, "del_by": 1, "src": 1})
-    return await cur.to_list(length=5000)
-
-
 async def qr_codes_between(product_id: str, start, end) -> list:
     """Коды позиции, заведённые в окно: приёмка (intake/cover) и внесённые
-    руками (new, кроме убранных) — для ленты движений склада."""
+    руками (new) — для ленты движений склада. Кто с тех пор убран или внесён
+    заново — в qr_lives."""
     db = _db_or_none()
     if db is None: return []
     cur = db.qr_codes.find({"product_id": product_id, "at": {"$gte": start, "$lt": end},
-                            "src": {"$in": ["intake", "cover", "new"]}},
+                            "src": {"$in": ["intake", "cover", "new"]}, **QR_CALM},
                            {"_id": 1, "at": 1, "qty": 1, "driver": 1, "by": 1, "supply_id": 1,
-                            "origin": 1, "district": 1, "src": 1, "status": 1,
-                            "found": 1, "label": 1})
+                            "origin": 1, "district": 1, "src": 1, "found": 1, "label": 1})
     return await cur.to_list(length=5000)
 
 

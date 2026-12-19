@@ -2046,6 +2046,16 @@ def _code_free(doc: dict | None) -> bool:
             and (doc.get("was") or "active") == "active")
 
 
+async def _recoded(code: str) -> None:
+    """Убранный код занят приёмкой или снова убран — идущие ревизии узнают
+    сразу (stock_routes.audit_code_sync)."""
+    try:
+        import stock_routes as _st
+        await _st.audit_code_sync(code)
+    except Exception as e:                                       # noqa: BLE001
+        log.warning(f"[supply] ревизии про код {code[:40]} не узнали: {e}")
+
+
 async def task_scan(sid: str, oid: str, pid: str, code: str, me: str,
                     tg_id: int, at_dev: str = "", owner: bool = False,
                     erev=None, found: bool = False) -> dict:
@@ -2221,6 +2231,8 @@ async def task_scan(sid: str, oid: str, pid: str, code: str, me: str,
         stock_routes.base_drop()
     except Exception:
         pass
+    if занять:
+        await _recoded(code)
 
     # ── то, что нельзя запретить, но нужно показать ──────────────────────────
     flags = []
@@ -2361,7 +2373,13 @@ async def task_undo(sid: str, oid: str, code: str, me: str,
     # с реестром не расходятся.
     if not await db.supply_untake(sid, oid, pid, qty):
         return {"ok": False, "verdict": "not_ours"}
-    await db.qr_remove(code)
+    # Код был из убранных (db.qr_reuse) — он снова убран, как до скана, со всей
+    # прежней историей: стереть его значило бы стереть и то, что он был на
+    # складе и ушёл с него (20 дек 2026).
+    if await db.qr_reuse_undo(code):
+        await _recoded(code)
+    else:
+        await db.qr_remove(code)
     now = datetime.now(timezone.utc)
     await db.supply_task_flag(sid, oid, {"kind": "undo", "code": code[:40],
                                          "product": doc.get("product_name", ""),
@@ -2425,7 +2443,9 @@ async def scan_undo_after(code: str, me: str) -> dict:
                    else db.supply_untake(sid, oid, pid, qty))
     if not снято:
         return {"ok": False, "why": "supply"}
-    if not await db.qr_reuse_undo(code):
+    if await db.qr_reuse_undo(code):
+        await _recoded(code)
+    else:
         await db.qr_remove(code)
     if not найдена:
         await db.supply_unscanned_reopen(sid, oid)

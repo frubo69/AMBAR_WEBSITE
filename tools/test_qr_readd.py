@@ -3,22 +3,28 @@
 „внести“, но уже под правильными наименованиями» — и склад показал по каждой
 на одну меньше; «исправь и сделай, чтобы не повторялось»).
 
+С 20 дек 2026 удаление снимает бутылку со склада, а внесение ставит её на
+склад («почему удалить qr код бутылки не списывает бутылку со склада», «а
+внести товар добавлял на склад, все как и должно быть») — и та же путаница
+сходится сама: минус старым названием, плюс верным.
+
 Сценарий 18 сен целиком, через настоящие ручки STAR (aiohttp-сервер с
 qr_routes) и настоящую приёмку водителя (supply_routes.task_scan):
-  • на приёмке Rose и Prosecco записали наоборот; STAR убрал оба кода и внёс
-    заново строкой «QR код не внесён» (cover) под верными названиями — склад
-    обязан остаться 3 и 3 (было 2 и 2), приход — с поставки, с тем же
-    временем и водителем;
-  • то же кнопкой «Внести новый товар» — ручного прихода не появляется;
-  • вернуть бутылку с поставки на другой район нельзя (перемещением);
+  • на приёмке Rose и Prosecco записали наоборот; STAR убрал оба кода (2 и 2)
+    и внёс заново строкой «QR код не внесён» (cover) под верными названиями —
+    склад снова 3 и 3, у кода — приход с поставки, с тем же временем и
+    водителем;
+  • то же кнопкой «Внести новый товар» — один плюс, а не два;
+  • бутылку с поставки вносят и на другой район: там плюс, здесь её уже нет;
   • отмена скана («✕», «Выйти») не стирает запись с приходом, а возвращает её
     в убранные с прежним названием; тронутую с тех пор — не трогает;
   • новая запись отменяется как раньше — стиранием;
-  • переименовали бутылку, которая уже переезжала, — переезд везёт новую
-    позицию (и отмена возвращает старую);
+  • переименовали бутылку, которая уже переезжала, — переезд остаётся за
+    прежним названием, новое начинается с внесения;
   • пиво ↔ бутылка: код несёт qty новой позиции, вторая половина коробки
     (intake_extra) у бутылки снимается;
-  • внесённые руками (new) и кодом к посчитанной (cover) — как прежде;
+  • внесённые руками (new) и кодом к посчитанной (cover): убрали — минус,
+    внесли — плюс;
   • два возврата разом — проходит один;
   • история внесений: «внесена заново» строкой и не в счёт внесённых;
     история бутылки — «внесена заново · была …»; ответы сериализуются."""
@@ -106,17 +112,20 @@ async def main():
 
         print("── STAR убрал оба и внёс заново строкой «QR код не внесён» ────")
         # Две бутылки каждой позиции из пересчёта кодов не имеют: долг без QR
-        # до удаления — 2, после — 3 (убранный код), после возврата — снова 2.
+        # 2 и до удаления, и после — ушёл код, ушла и бутылка.
         d0 = (await debt("silicon", ROSE), await debt("silicon", PROS))
         eq("долг без QR до удаления: 2 и 2", d0, (2, 2))
-        eq("убрать из реестра", [(await drop(c))[1].get("ok") for c in ("X-ROSE", "X-PROS")], [True, True])
-        eq("убранные — всё ещё приход: склад 3 и 3, долг без QR 3 и 3",
+        сняли = [(await drop(c))[1] for c in ("X-ROSE", "X-PROS")]
+        eq("убрать из реестра", [x.get("ok") for x in сняли], [True, True])
+        eq("в ответе — остаток до и после", [x.get("stock") for x in сняли],
+           [{"code": "B3", "was": 3, "now": 2}] * 2)
+        eq("бутылки ушли со склада: 2 и 2, долг без QR прежний: 2 и 2",
            (await have("silicon", ROSE), await have("silicon", PROS), await debt("silicon", ROSE), await debt("silicon", PROS)),
-           (3, 3, 3, 3))
+           (2, 2, 2, 2))
         st, a = await scan("X-ROSE", ROSE, "silicon", "cover")
         st2, b = await scan("X-PROS", PROS, "silicon", "cover")
         eq("внесены заново — «записана»", (st, a.get("new"), st2, b.get("new")), (200, True, 200, True))
-        eq("СКЛАД НЕ ПОТЕРЯЛ: Rose 3, Prosecco 3 (с ошибкой было бы 2 и 2)",
+        eq("СКЛАД НЕ ПОТЕРЯЛ: внесли — снова Rose 3, Prosecco 3",
            (await have("silicon", ROSE), await have("silicon", PROS)), (3, 3))
         eq("долг без QR — как до удаления", (await debt("silicon", ROSE), await debt("silicon", PROS)), d0)
         x = await db.qr_get("X-ROSE")
@@ -125,8 +134,9 @@ async def main():
            (ROSE, "intake", True, 201, "Азиз", "S1P", "silicon"))
         eq("отметка возврата: кто, когда, было", (x["re_by"], bool(x["re_at"]), x["re_from"], x["re_src"]),
            (1, True, "Bottega Prosecco 0.75", "cover"))
-        eq("приход по позициям: по одной, уже верными названиями", await db.intake_since("silicon", T0),
-           {ROSE: 1.0, PROS: 1.0})
+        eq("жизнь кода: пришёл Prosecco, убран, вернулся Rose",
+           [(L["pid"], L["back"], bool(L["end"])) for L in (await db.qr_lives(T0))["X-ROSE"]],
+           [(PROS, False, True), (ROSE, True, False)])
         eq("в «внесённые руками» после поставки не попали", await db.qr_marked_since(T0, ["silicon"]), {})
         eq("строки поставок: по одной (поставка знает, сколько пришло, не какой код)",
            [(i["id"], i["got"]["silicon"]) for sid in ("S1", "S1P") for i in (await db.supply_get(sid))["items"]],
@@ -139,15 +149,17 @@ async def main():
         eq("приход не задвоен и не пропал: склад 3, src intake", (a.get("new"), await have("silicon", ROSE), x["src"]), (True, 3, "intake"))
         eq("ручного прихода нет", await db.qr_manual_events("silicon", T0), {})
 
-        print("── на другой район — нельзя ───────────────────────────────────")
+        print("── на другой район — тоже внесение ────────────────────────────")
         await drop("X-ROSE")
         st, a = await scan("X-ROSE", ROSE, "alguses", "new")
-        eq("отказ: числится на B3", (st, a.get("ok"), a.get("error"), a.get("district"), a.get("district_code")),
-           (200, False, "elsewhere", "silicon", "B3"))
-        eq("запись осталась убранной, Алгусес не вырос", ((await db.qr_get("X-ROSE"))["status"], await have("alguses", ROSE)),
-           ("deleted", 0))
-        st, a = await scan("X-ROSE", ROSE, "silicon", "cover")
-        eq("на свой район — пожалуйста", (a.get("new"), (await db.qr_get("X-ROSE"))["status"]), (True, "active"))
+        eq("внесена на Алгусес", (st, a.get("ok"), a.get("new"), (await db.qr_get("X-ROSE"))["district"]),
+           (200, True, True, "alguses"))
+        eq("Алгусес +1, на Силиконе её больше нет", (await have("alguses", ROSE), await have("silicon", ROSE)), (1, 2))
+        await drop("X-ROSE")
+        eq("убрали и оттуда: 0 и 2", (await have("alguses", ROSE), await have("silicon", ROSE)), (0, 2))
+        st, a = await scan("X-ROSE", ROSE, "silicon", "new")
+        eq("и обратно на Силикон", (a.get("new"), (await db.qr_get("X-ROSE"))["status"], await have("silicon", ROSE),
+           await have("alguses", ROSE)), (True, "active", 3, 0))
 
         print("── отмена скана: не стирать приход, а вернуть как было ────────")
         await drop("X-PROS")
@@ -157,18 +169,19 @@ async def main():
         after = await db.qr_get("X-PROS")
         eq("отмена прошла и вернула в убранные", (u.get("ok"), u.get("restored"), after["status"]), (True, True, "deleted"))
         eq("запись — ровно как до скана", {k: v for k, v in after.items()}, {k: v for k, v in before.items()})
-        eq("склад не тронут: 3 и 3", (await have("silicon", ROSE), await have("silicon", PROS)), (3, 3))
+        eq("она снова убрана: Rose 3, Prosecco 2", (await have("silicon", ROSE), await have("silicon", PROS)), (3, 2))
         st, a = await scan("X-PROS", PROS, "silicon", "cover")
         eq("вносится заново верной позицией", (a.get("new"), (await db.qr_get("X-PROS"))["product_id"], await have("silicon", PROS)),
            (True, PROS, 3))
         st, u = await undo("X-PROS")
         eq("второй раз «Выйти» — тоже возврат в убранные, не стирание",
-           (u.get("restored"), (await db.qr_get("X-PROS")) is not None, await have("silicon", PROS)), (True, True, 3))
+           (u.get("restored"), (await db.qr_get("X-PROS")) is not None, await have("silicon", PROS)), (True, True, 2))
         await scan("X-PROS", PROS, "silicon", "cover")
         st, u = await undo("X-ROSE")                                        # его вернули раньше…
         st2, u2 = await undo("X-ROSE")                                      # …и повторное нажатие
         eq("двойная отмена не проходит дважды", (u.get("ok"), u2.get("ok"), u2.get("why")), (True, False, "touched"))
-        await scan("X-ROSE", ROSE, "silicon", "cover")
+        eq("склад после отмены: Rose 2", await have("silicon", ROSE), 2)
+        await scan("X-ROSE", ROSE, "silicon", "new")
 
         print("── тронутую после возврата — не отменяем ──────────────────────")
         await drop("X-ROSE")
@@ -201,13 +214,13 @@ async def main():
         await drop("M-1")
         st, a = await scan("M-1", STOL, "silicon", "cover")                # на деле это Столичная
         tr = await d.stock_transfers.find_one({"code": "M-1"})
-        eq("переезд везёт Столичную", (a.get("new"), tr["product_id"], tr["product_name"]), (True, STOL, "Stolichnaya 1 ltr"))
+        eq("переезд был до удаления — он за прежним названием", (a.get("new"), tr["product_id"]), (True, ABS))
         eq("склад: Absolut JVC 4, Силикон 0; Столичная Силикон 1, JVC 0",
            (await have("jvc", ABS), await have("silicon", ABS), await have("silicon", STOL), await have("jvc", STOL)), (4, 0, 1, 0))
         st, u = await undo("M-1")
         tr = await d.stock_transfers.find_one({"code": "M-1"})
-        eq("отмена вернула переезду Absolut", (u.get("restored"), tr["product_id"], await have("silicon", ABS), await have("silicon", STOL)),
-           (True, ABS, 1, 0))
+        eq("отмена: бутылка снова убрана, ни Absolut, ни Столичной на Силиконе",
+           (u.get("restored"), tr["product_id"], await have("silicon", ABS), await have("silicon", STOL)), (True, ABS, 0, 0))
 
         print("── пиво ↔ бутылка: qty кода и вторая половина коробки ─────────")
         await d.supplies.insert_one(supply("S3", "jvc", [(BEER, "Heineken 0.33 can", 1)], "Худоба", 202))
@@ -220,16 +233,17 @@ async def main():
         eq("стала бутылкой: qty 1, половины коробки нет", (a.get("qty"), x["qty"], "intake_extra" in x), (1, 1, False))
         eq("склад: пиво 2, Столичная JVC 1", (await have("jvc", BEER), await have("jvc", STOL)), (2, 1))
 
-        print("── внесённые руками и кодом к посчитанной — как прежде ────────")
+        print("── внесённые руками и кодом к посчитанной ─────────────────────")
         await scan("C-1", ABS, "jvc", "cover")
         eq("cover: склад JVC Absolut 4", await have("jvc", ABS), 4)
         await drop("C-1")
+        eq("убрали код посчитанной бутылки — бутылка ушла: 3", await have("jvc", ABS), 3)
         st, a = await scan("C-1", ABS, "jvc", "new")
         x = await db.qr_get("C-1")
         eq("вернули кнопкой «новый товар» — приход (+1), src new, время — сейчас",
-           (a.get("new"), x["src"], await have("jvc", ABS), x["at"] > T0.replace(tzinfo=None)), (True, "new", 5, True))
+           (a.get("new"), x["src"], await have("jvc", ABS), x["at"] > T0.replace(tzinfo=None)), (True, "new", 4, True))
         await drop("C-1")
-        eq("убрали — ручной приход снят", await have("jvc", ABS), 4)
+        eq("убрали — снова 3", await have("jvc", ABS), 3)
 
         print("── два возврата разом ─────────────────────────────────────────")
         await drop("X-ROSE")

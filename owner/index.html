@@ -2540,6 +2540,77 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
    водителя: первая карточка начинается с двух сумм, день — строкой над своими
    карточками (когда дней в записи несколько), водитель — строка-кнопка. */
 .cdr-top .cr-main{margin-top:2px}
+/* «История выручки» по дням (владелец, 19 дек 2026: «в самом сборе выручки всё очень
+   хорошо выглядит и всё очень понятно. Сделай понятнее, интуитивно понятно, сразу
+   прозрачно») — карточками, как район на «Сборе»: те же цвета, шрифты и рост; у дня
+   на месте кода района — плитка с числом и месяцем. Раскладка дня — три ячейки, как
+   у дня на этапе «Распределение». Кнопка «Вернуть» — сплошная, как «Изменить» там же. */
+.rh{--rh-surface:#15121e;--rh-line:#342b3e;--rh-text:#eeeae3;--rh-muted:#a69dae;--rh-gold:#dfc087;--rh-ok:#a5b39d;
+  display:flex;flex-direction:column;gap:10px;padding:2px 0 8px;font-family:Manrope,-apple-system,BlinkMacSystemFont,sans-serif;color:var(--rh-text)}
+.rh button{appearance:none;margin:0;font:inherit;color:inherit;text-align:left;-webkit-tap-highlight-color:transparent;cursor:pointer}
+.rh svg.lucide{display:block;flex:none;stroke-width:1.7}
+.rh-day,.rh-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto 14px;align-items:center;gap:11px;width:100%;min-height:76px;
+  padding:13px 12px;border:1px solid var(--rh-line);border-radius:17px;background:var(--rh-surface)}
+.rh-row{grid-template-columns:34px minmax(0,1fr) auto 14px;gap:9px;min-height:70px}
+.rh-day:active,.rh-row:active{background:#1b1724}
+.rh-sk{border-color:#2b2434;background:#120f19;pointer-events:none}
+.rh-date{display:flex;flex-direction:column;align-items:center;justify-content:center;width:42px;height:46px;border:1px solid #443647;
+  border-radius:12px;background:#241d2c;color:#d4bf94}
+.rh-date b{font:500 17px/19px "Space Grotesk",sans-serif}
+.rh-date i{font-style:normal;font-size:10px;line-height:13px;color:#a8977e}
+.rh-code{display:grid;place-items:center;width:34px;height:36px;border:1px solid #443647;border-radius:11px;background:#241d2c;color:#d4bf94;
+  font:500 14px "Space Grotesk",sans-serif}
+.rh-name{display:flex;flex-direction:column;gap:3px;min-width:0}
+.rh-name strong{font-size:16px;line-height:22px;font-weight:700;letter-spacing:-.025em;overflow-wrap:break-word}
+.rh-name span{font-size:11px;line-height:16px;color:var(--rh-muted)}
+.rh-name span.warn{color:#e2b46a}
+.rh-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:0}
+.rh-money{font:500 18px/23px "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rh-money small,.rh-base small{margin-left:4px;font-family:Manrope,sans-serif;font-size:11px;font-weight:400;color:var(--rh-muted)}
+.rh-money.neg,.rh-base b.neg,.rh-split dd.neg{color:#e08b8b}
+.rh-st{display:inline-flex;align-items:center;gap:4px;font-size:11px;line-height:16px;white-space:nowrap;color:var(--rh-muted)}
+.rh-st svg.lucide{width:12px;height:12px}
+.rh-st.ok{color:var(--rh-ok)}
+.rh-st.gold{color:var(--rh-gold)}
+.rh-more{color:#9e90ae}
+.rh-more svg.lucide{width:14px;height:14px}
+.rh-none{padding:28px 12px;text-align:center;font-size:13px;color:var(--rh-muted)}
+.rh-sec{display:flex;flex-direction:column;gap:8px}
+.rh-sec+.rh-sec{margin-top:8px}
+.rh-cap{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:26px;padding:0 4px;font-size:12px;line-height:18px;
+  font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#b6a3c7}
+.rh-cap i{font-style:normal;font-size:11px;font-weight:500;letter-spacing:0;text-transform:none;color:var(--rh-muted)}
+.rh-cap .rh-st{font-weight:500;letter-spacing:0;text-transform:none}
+.rh-card{border:1px solid var(--rh-line);border-radius:17px;background:var(--rh-surface);overflow:hidden}
+.rh-base{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:13px 14px 11px;font-size:12px;line-height:18px;color:var(--rh-muted)}
+.rh-base b{font:500 24px/29px "Space Grotesk",sans-serif;letter-spacing:-.03em;color:var(--rh-text);white-space:nowrap;font-variant-numeric:tabular-nums}
+.rh-split{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;padding:10px 14px 12px;border-top:1px solid #2b2434}
+.rh-split>div{min-width:0}
+.rh-split>div+div{border-left:1px solid #3d3243;padding-left:12px}
+.rh-split dt{font-size:11px;line-height:16px;color:#ab9bb4}
+.rh-split dd{margin:1px 0 0;font:500 17px/23px "Space Grotesk",sans-serif;letter-spacing:-.025em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rh-cr{margin:0;padding:0 14px 11px;font-size:11px;line-height:16px;color:#c4af8c}
+.rh-wait{display:flex;align-items:center;gap:7px;margin:0;padding:0 14px 13px;font-size:12px;line-height:18px;color:#b6a3c7}
+.rh-wait svg.lucide{width:14px;height:14px;color:#9b8ab0}
+.rh-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:8px 14px;border-top:1px solid #2b2434;
+  font-size:11px;line-height:16px;color:var(--rh-muted)}
+.rh-foot>span{min-width:0}
+.rh-act{appearance:none;display:inline-flex!important;align-items:center;justify-content:center;gap:6px;flex:none;min-height:38px;margin:0;
+  padding:8px 14px;border:1px solid #4a3f52;border-radius:10px;background:#2c2538;color:#e2c386;font-family:inherit;font-size:12px;line-height:18px;
+  font-weight:600;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rh-act.wide{width:100%;min-height:44px;margin-top:12px;font-size:13px}
+.rh-act svg.lucide{width:14px;height:14px;stroke-width:2}
+.rh-act:active{background:#352d42}
+/* Узкий экран (320): «Понедельник» и «Воскресенье» не помещались строкой и рвались
+   посреди слова — плитка, код, зазоры и имя дня чуть меньше. */
+@media (max-width:359px){
+  .rh-day,.rh-row{gap:8px;padding:12px 10px}
+  .rh-day{grid-template-columns:38px minmax(0,1fr) auto 14px}
+  .rh-row{grid-template-columns:32px minmax(0,1fr) auto 14px}
+  .rh-date{width:38px}
+  .rh-code{width:32px}
+  .rh-name strong{font-size:15px}
+}
 .cdr-r b.warn{color:var(--warn)}
 .cdr-day{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:20px 4px 0;
   font-family:'Space Grotesk',sans-serif;font-size:16px;font-weight:700;color:var(--text)}
@@ -4609,6 +4680,7 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 [data-safe-pages] .ap-note{padding:10px 15px;font-size:12px;line-height:18px;color:var(--ap-muted)}
 [data-safe-pages] .ap-good{color:var(--ap-green)!important}
 [data-safe-pages] .ap-bad{color:var(--ap-red)!important}
+#accSub .wal-mark.late{color:#ed8b91}
 [data-safe-pages] .ap-gold{color:var(--ap-gold)!important}
 [data-safe-pages] .ap-muted{color:var(--ap-muted)!important}
 [data-safe-pages] .ap-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:15px;padding:45px 22px;min-height:190px;color:var(--ap-muted);font-size:14px;line-height:22px}
@@ -24623,7 +24695,7 @@ function luc(name, cls){
 
 async function accCashRound(){
   CRD.open = false;
-  CRH = {open: false, data: null, back: null, page: '', busy: false};
+  CRH = crHistBlank();
   CRB = {open: false, ev: null, data: null, pos: 0, at: 0};
   _setText('accTitle', 'Ежедневный сбор и распределение выручки');
   _setText('accSub', 'загрузка…');
@@ -25199,60 +25271,160 @@ function sdcItem(e){
 // решениями, чай по людям, своё, заказы строками.
 // day — день водителя (день строки разбивки: вчерашний перенос на сегодняшней
 // странице); page — день открытой страницы сбора, назад ведёт на неё.
-// ── История сбора и распределения ──────────────────────────────────────────
-// Владелец, 4 ноя 2026: «в сборе выручки сделай историю и сделай возможность
-// возвращать выручку назад» — «Получил» дважды за три дня нажимали случайно,
-// а вернуть было негде. Страница в той же оболочке раздела, что и водитель
-// (CRH, ACC_BACK = crHistBack → сбор того же дня): каждое «Получил» и каждое
-// снятие отметки за 30 дней, новые сверху, по дням; у нажатия, которое ещё
-// держит отметки, — «Вернуть»: снимает их, и дни снова едут переносом на
-// текущую страницу сбора. С 2 дек 2026 историй две, и это две разные
-// страницы (владелец: «история должна быть и сбора и распределения» → «это
-// должны быть две разные истории»): кнопка «История» в шапке открывает
-// историю того этапа, на котором стоит, — с «Сбора» историю сбора (эта), с
-// «Распределения» историю распределения (CRH.kind = dist: каждое
-// «Подтвердить распределение» с раскладкой дня и каждая правка раскладки уже
-// подтверждённого дня — r.dist с сервера, crHistDistRow; фильтра по районам
-// нет, «Вернуть» нет); назад — на тот же этап того же дня.
-let CRH = {open: false, kind: 'cash', data: null, back: null, back2: null, page: '', busy: false, sel: []};
-async function crHist(kind){
-  // без вида — история этапа, на котором стоим; back2 — куда вела стрелка до
-  // этапа «Распределение», чтобы вернуться на него и дальше уйти одним шагом
-  kind = kind || (CRH.open ? CRH.kind : (CRD.open ? 'dist' : 'cash'));
-  const page = CRH.open ? CRH.page : (CR ? CR.day : accDay());
-  CRH = {open: true, kind, data: CRH.open && CRH.kind === kind ? CRH.data : null,
-         back: CRH.open ? CRH.back : ACC_BACK, back2: CRH.open ? CRH.back2 : (CRD.open ? CRD.back : null),
-         direct: CRH.open ? !!CRH.direct : !!(CRD.open && CRD.direct),
-         page, busy: false, sel: CRH.open ? (CRH.sel || []) : []};
+// ── История выручки: сбор и распределение по дням ─────────────────────────
+// Владелец, 19 дек 2026: «Нужно пофиксить историю сбора и историю
+// распределения. Сейчас это две раздельные истории, поэтому неудобно, когда,
+// допустим, нечего распределять, и в историю распределения я тоже не могу
+// зайти… придумай, как хитро их объединить в одну историю, и сделай всё
+// красиво»; «ты туда понапихал столько информации. Вот в самом сборе выручки
+// всё очень хорошо выглядит и всё очень понятно. Сделай понятнее, интуитивно
+// понятно, сразу прозрачно… не дожидаясь, пока что-то нужно будет
+// распределять». До того историй было две, обе — лентой нажатий (с 4 ноя и
+// 2 дек 2026): «Получил» / «Вернул» с днями, чаевыми, «по факту» и кто, и
+// подтверждения / правки раскладки; кнопка «История» открывала историю того
+// этапа, на котором стоишь, а этап «Распределение» без выручки заперт.
+// Теперь история одна и по дням — путь выручки дня: кнопка «История» в шапке
+// открывает её с любого этапа (CRH; назад — на тот же этап того же дня).
+// Список — день карточкой, как район на «Сборе»: число и месяц, день недели,
+// сколько районов собрано, справа выручка дня (та же, что у дня на этапе
+// «Распределение» и в «Сейфе») и одно слово, что с ней: «Распределено», «Не
+// распределено», «Ждём выручку». Нажатие — страница дня (CRH.day): «Сбор» —
+// районы карточками (код, название, когда и кто получил, выручка по
+// приложению, «получено» / «ждём» / «смена идёт»; нажатие — расклад района за
+// этот день, crBrk, где под «получил» — «Вернуть выручку»), «Распределение» — откуда
+// выручка дня, Барракуда · РП · ЧП, крипта дня, кто и когда подтвердил и
+// «Вернуть» (день снова к распределению). Подробности (водители, расходы,
+// чаевые, «сдали по факту») — только на странице района, как и было с 13 дек.
+// Числа — сервер, GET /api/owner/cash-round/days (owner_routes.cash_days).
+function crHistBlank(){
+  return {open: false, data: null, back: null, back2: null, from2: false, direct: false, page: '', busy: false, day: '', pos: 0};
+}
+let CRH = crHistBlank();
+function crHist(){
+  if(CRH.open) return;
+  // с этапа «Распределение» — назад на него же: back2 — куда вела его стрелка
+  const from2 = !!CRD.open;
+  CRH = {...crHistBlank(), open: true, back: ACC_BACK, back2: from2 ? CRD.back : null, from2,
+         direct: from2 && !!CRD.direct, page: CR ? CR.day : accDay()};
   ACC_BACK = crHistBack;
-  document.getElementById('accOv').classList.remove('sdc');   // история — в шапке раздела
-  _setText('accTitle', kind === 'dist' ? 'История распределения' : 'История сбора');
-  _setText('accSub', 'за 30 дней');
-  document.getElementById('accAct').innerHTML = '';
-  document.getElementById('accFoot').innerHTML = '';
-  const mid = document.getElementById('accMid');
-  mid.innerHTML = '<div class="exp-empty">Загрузка…</div>';
-  mid.scrollTop = 0;
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
-  let r;
-  try{ r = await ownerApi.ownerFetch('/api/owner/cash-round/history', {params: {days: 30, kind}}); }
-  catch(e){ if(CRH.open) mid.innerHTML = loadFail(`crHist('${kind}')`); return; }
+  crHistLoad();
+}
+// История на экране: открыта и в середине раздела её разметка (уход назад, в
+// расклад района, к водителю или в другой раздел стирает метку data-rh).
+function crHistOn(){
+  const mid = document.getElementById('accMid');
+  return CRH.open && !!(mid && mid.querySelector('[data-rh]'));
+}
+async function crHistLoad(){
   if(!CRH.open) return;
+  document.getElementById('accOv').classList.remove('sdc');   // история — в шапке раздела
+  const mid = document.getElementById('accMid');
+  if(CRH.data) crHistRender();
+  else{
+    crHistHead();
+    document.getElementById('accAct').innerHTML = '';
+    document.getElementById('accFoot').innerHTML = '';
+    // пока едет — серые карточки дней, экран не схлопывается
+    mid.innerHTML = `<div class="rh" data-rh aria-busy="true">${'<div class="rh-day rh-sk"></div>'.repeat(4)}</div>`;
+    mid.scrollTop = 0;
+  }
+  let r;
+  try{ r = await ownerApi.ownerFetch('/api/owner/cash-round/days', {params: {days: 30}}); }
+  catch(e){ if(crHistOn() && !CRH.data) mid.innerHTML = `<div data-rh>${loadFail('crHistLoad()')}</div>`; return; }
+  if(!crHistOn()) return;
+  const pos = mid.scrollTop;
   CRH.data = r;
   crHistRender();
+  mid.scrollTop = pos;
 }
 function crHistBack(){
-  const dist = CRH.kind === 'dist';
-  ACC_BACK = (dist ? CRH.back2 : CRH.back) || null;
+  const from2 = CRH.from2;
+  ACC_BACK = (from2 ? CRH.back2 : CRH.back) || null;
   const page = CRH.page, direct = !!CRH.direct;
-  CRH = {open: false, kind: 'cash', data: null, back: null, back2: null, page: '', busy: false, sel: []};
+  CRH = crHistBlank();
   CR_DAY = page;
-  if(dist){ CR_GO = 2; CR_DIRECT = direct; }   // открыта с этапа «Распределение» — туда и назад
+  if(from2){ CR_GO = 2; CR_DIRECT = direct; }   // открыта с этапа «Распределение» — туда и назад
   const mid = document.getElementById('accMid'); if(mid) mid.scrollTop = 0;
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
   accCashRound();
 }
-// «за 29 октября», «за 27–29 октября», «за 29 октября, 1 ноября».
+function crHistDay(day){ return ((CRH.data || {}).days || []).find(x => x.day === day) || null; }
+// «Сегодня», «Вчера», иначе день недели — у карточки дня и в подписи страницы дня.
+function crHistWd(day){
+  const t = (CRH.data || {}).today || '';
+  if(day === t) return 'Сегодня';
+  if(t && Date.parse(t + 'T12:00:00Z') - Date.parse(day + 'T12:00:00Z') === 86400000) return 'Вчера';
+  return sfyDayLabel(day).wd;
+}
+function crHistHead(){
+  const r = CRH.data || {};
+  if(CRH.day){
+    _setText('accTitle', fbDayT(CRH.day));
+    _setText('accSub', crHistWd(CRH.day));
+    return;
+  }
+  _setText('accTitle', 'История выручки');
+  // окно — 30 дней, но не раньше начала учёта: тогда «с 8 декабря»
+  const t = r.today ? Date.parse(r.today + 'T12:00:00Z') : 0, f = r.from ? Date.parse(r.from + 'T12:00:00Z') : 0;
+  _setText('accSub', t && f && t - f < 29 * 86400000 ? `с ${_dayName(r.from)}` : 'за 30 дней');
+}
+function crHistRender(){
+  const mid = document.getElementById('accMid'), r = CRH.data;
+  if(!mid || !CRH.open || !r) return;
+  // день пропал из ответа (вышел из окна) — обратно в список
+  if(CRH.day && !crHistDay(CRH.day)){ CRH.day = ''; ACC_BACK = crHistBack; }
+  crHistHead();
+  document.getElementById('accAct').innerHTML = '';
+  document.getElementById('accFoot').innerHTML = '';
+  if(CRH.day){ mid.innerHTML = crHistDayHtml(crHistDay(CRH.day)); return; }
+  const days = r.days || [];
+  mid.innerHTML = days.length ? `<div class="rh" data-rh>${days.map(crHistCard).join('')}</div>`
+    : '<div class="rh" data-rh><div class="rh-none">Выручки ещё не было</div></div>';
+}
+const RH_MON = ['янв', 'фев', 'мар', 'апр', 'мая', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
+// Что с распределением дня — одним словом, теми же у карточки и на странице дня.
+function crHistDistSt(s){
+  const st = (s || {}).state;
+  if(st === 'ok') return `<span class="rh-st ok">${luc('check')}Распределено</span>`;
+  if(st === 'ready') return '<span class="rh-st gold">Не распределено</span>';
+  if(st === 'wait') return `<span class="rh-st">${luc('lock-keyhole')}Ждём выручку</span>`;
+  if(st === 'before') return '<span class="rh-st">До начала учёта</span>';
+  return '<span class="rh-st">Нечего распределять</span>';
+}
+function crHistCard(x){
+  const d = new Date(x.day + 'T12:00:00Z'), s = x.dist || {};
+  const all = (x.need || 0) + (x.live || 0);
+  // сегодня, пока смены идут, — «Смена идёт»; иначе сколько районов из скольких получено
+  const sub = x.live ? 'Смена идёт' : all ? `Собрано ${x.got} из ${all}` : '';
+  const warn = !x.live && all && x.got < all;
+  // выручка дня — та же, что у дня на этапе «Распределение» и в «Сейфе»; пока смены идут — то, что уже собирать
+  const v = s.base != null && !x.live ? s.base : x.net;
+  return `<button type="button" class="rh-day" onclick="crHistOpen('${x.day}')" aria-label="${escS(fbDayT(x.day))}">
+    <span class="rh-date"><b>${d.getUTCDate()}</b><i>${RH_MON[d.getUTCMonth()]}</i></span>
+    <span class="rh-name"><strong>${escS(crHistWd(x.day))}</strong>${sub ? `<span${warn ? ' class="warn"' : ''}>${escS(sub)}</span>` : ''}</span>
+    <span class="rh-right"><span class="rh-money${v < 0 ? ' neg' : ''}">${sdcMoney(v)}<small>AED</small></span>${crHistDistSt(s)}</span>
+    <span class="rh-more">${luc('chevron-right')}</span></button>`;
+}
+function crHistOpen(day){
+  if(!CRH.open || !crHistDay(day)) return;
+  const mid = document.getElementById('accMid');
+  CRH.pos = mid ? mid.scrollTop : 0;
+  CRH.day = day;
+  ACC_BACK = crHistDayBack;
+  try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
+  crHistRender();
+  if(mid) mid.scrollTop = 0;
+}
+function crHistDayBack(){
+  CRH.day = '';
+  ACC_BACK = crHistBack;
+  crHistRender();
+  const mid = document.getElementById('accMid'); if(mid) mid.scrollTop = CRH.pos || 0;
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+// «за 3 ноября», «за 2–3 ноября», «за 30 ноября – 1 декабря», «за 2, 4 ноября» —
+// дни нажатия «Получил» в вопросе и итоге «Вернуть выручку».
 function crHistDays(days){
   const ds = [...new Set(days || [])].sort();
   if(!ds.length) return '';
@@ -25264,191 +25436,155 @@ function crHistDays(days){
     ? `за ${+first.slice(8, 10)}–${_dayName(last)}` : `за ${_dayName(first)} – ${_dayName(last)}`;
   return `за ${ds.map(_dayName).join(', ')}`;
 }
-function crHistRender(){
-  const mid = document.getElementById('accMid'), r = CRH.data;
-  if(!mid || !CRH.open || !r) return;
-  const dist = CRH.kind === 'dist';
-  const all = dist ? (r.dist || []) : (r.events || []), sel = dist ? [] : (CRH.sel || []);
-  const ev = sel.length ? all.filter(e => sel.includes(e.district)) : all;
-  const chips = dist ? '' : crHistChips(all);       // фильтр по районам — только у сбора
-  const выбраны = dist ? '' : crHistDistricts(all).filter(d => sel.includes(d.id)).map(d => d.code).join(', ');
-  _setText('accSub', выбраны ? `за 30 дней · ${выбраны}` : 'за 30 дней');
-  if(!ev.length){
-    mid.innerHTML = chips + `<div class="sc"><div class="fb-none">${
-      dist ? 'За 30 дней подтверждений не было'
-           : выбраны ? `За 30 дней по ${escS(выбраны)} нажатий не было` : 'За 30 дней нажатий не было'}</div></div>`;
-    return;
+// «18 декабря · 05:02» — когда нажали; кто — именем, прочерк не пишем.
+function crHistWhen(iso){ return iso ? `${_dayName(_slDay(iso))} · ${_hm(iso)}` : ''; }
+function crHistWho(v){ return v && v !== '—' ? v : ''; }
+function crHistDayHtml(x){
+  const rows = x.districts || [], all = (x.need || 0) + (x.live || 0);
+  const сбор = rows.length ? `<section class="rh-sec" aria-label="Сбор">
+    <div class="rh-cap"><span>Сбор</span>${all ? `<i>получено ${x.got} из ${all}</i>` : ''}</div>
+    ${rows.map(crHistDRow).join('')}</section>` : '';
+  return `<div class="rh" data-rh data-rh-day="${x.day}">${сбор}${crHistDistHtml(x)}</div>`;
+}
+// Район дня — как карточка района на «Сборе»: код, название, под ним когда и
+// кто получил (или когда вернули), справа выручка по приложению и одно слово.
+function crHistDRow(r){
+  const got = r.state === 'got', live = r.state === 'live';
+  const sub = (got ? [crHistWhen(r.at), crHistWho(r.by)]
+    : live ? ['смена идёт'] : r.back_at ? [`вернули ${crHistWhen(r.back_at)}`, crHistWho(r.back_by)] : [])
+    .filter(Boolean).map(escS).join(' · ');
+  const st = got ? `<span class="rh-st ok">${luc('check')}получено</span>` : live ? '' : '<span class="rh-st gold">ждём</span>';
+  return `<button type="button" class="rh-row" onclick="crBrk('${escS(r.id)}')" aria-label="${escS([r.code, r.name].filter(Boolean).join(' '))}">
+    <span class="rh-code">${escS(r.code)}</span>
+    <span class="rh-name"><strong>${escS(r.name)}</strong>${sub ? `<span>${sub}</span>` : ''}</span>
+    <span class="rh-right"><span class="rh-money${!live && r.net < 0 ? ' neg' : ''}">${live ? '—' : `${sdcMoney(r.net)}<small>AED</small>`}</span>${st}</span>
+    <span class="rh-more">${luc('chevron-right')}</span></button>`;
+}
+// Распределение дня: откуда выручка (как в «Кассе дня»), раскладка теми же
+// тремя ячейками, что у дня на этапе «Распределение», крипта дня, кто и когда
+// подтвердил и «Вернуть»; неподтверждённый день — одно слово и, если
+// возвращали, когда и кто.
+function crHistDistHtml(x){
+  const s = x.dist || {}, st = s.state || 'none';
+  const src = s.src === 'manual' ? 'Собрал по факту' : s.src === 'recon' ? 'По сверке' : 'По приложению';
+  // пока смены дня идут, выручка дня не окончательна — её строки нет, только кого ждём
+  const base = s.base != null && !x.live ? `<div class="rh-base"><span>${src}</span><b${s.base < 0 ? ' class="neg"' : ''}>${sdcMoney(s.base)}<small>AED</small></b></div>` : '';
+  let body;
+  if(st === 'ok'){
+    const cell = (t, v) => `<div><dt>${t}</dt><dd${v != null && v < 0 ? ' class="neg"' : ''}>${v == null ? '—' : sdcMoney(v)}</dd></div>`;
+    const кто = [crHistWhen(s.at), crHistWho(s.by)].filter(Boolean).map(escS).join(' · ');
+    body = base + `<dl class="rh-split" aria-label="Раскладка, AED">${cell('Барракуда', s.aside)}${cell('РП', s.collected)}${cell('ЧП', s.np_plus)}</dl>`
+      + (+s.cr_in ? `<p class="rh-cr">РП криптой · ${fbFmt(s.cr_in)} AED</p>` : '')
+      + `<div class="rh-foot"><span>${кто}</span><button type="button" class="rh-act" onclick="crHistDistUndo('${x.day}')">${luc('rotate-ccw')}Вернуть</button></div>`;
+  } else {
+    const ждём = st === 'wait' && (s.wait || []).length ? `<p class="rh-wait">${luc('lock-keyhole')}<span>${(s.wait || []).map(escS).join(' · ')}</span></p>` : '';
+    const вернули = s.undo_at ? `<div class="rh-foot"><span>${escS(['вернули ' + crHistWhen(s.undo_at), crHistWho(s.undo_by)].filter(Boolean).join(' · '))}</span></div>` : '';
+    body = base + ждём + вернули;
   }
-  const days = [], сегодня = _slDay(new Date().toISOString());   // календарный день, не учётный
-  ev.forEach(e => {
-    const day = _slDay(e.at);
-    let g = days.find(x => x.day === day);
-    if(!g){ g = {day, rows: []}; days.push(g); }
-    g.rows.push(e);
-  });
-  mid.innerHTML = chips + days.map(g => `<div class="sc">
-    <div class="sc-cap"><span>${escS(g.day === сегодня ? 'Сегодня' : _dayName(g.day))}</span><i>${g.rows.length} ${pluralize(g.rows.length, 'нажатие', 'нажатия', 'нажатий')}</i></div>
-    <div class="ch-list">${g.rows.map(dist ? crHistDistRow : crHistRow).join('')}</div></div>`).join('');
-}
-// Район в истории — кодом с названием, как везде: «B1 JVC» (владелец, 20 ноя
-// 2026: «пиши ещё и название района помимо просто букв b1 b2 b3»).
-function crHistDist(e){ return [e.code, e.name].filter(Boolean).join(' '); }
-// Фильтр по районам (владелец, 20 ноя 2026: «добавь в истории фильтр по
-// районам, чтобы можно было выбрать один или несколько и конкретно их историю
-// посмотреть»): ряд «Все» и районы кодом с названием; нажатие добавляет район
-// к выбранным или снимает его, «Все» снимает всё. Районы — те же, что на
-// странице сбора (CR), плюс те, что встретились в истории.
-function crHistDistricts(all){
-  const map = new Map();
-  ((CR && CR.districts) || []).forEach(x => map.set(x.id, {id: x.id, code: x.code || '', name: x.name || ''}));
-  (all || []).forEach(e => { if(e.district && !map.has(e.district)) map.set(e.district, {id: e.district, code: e.code || '', name: e.name || ''}); });
-  return [...map.values()].sort((a, b) => a.code.localeCompare(b.code));
-}
-function crHistChips(all){
-  const ds = crHistDistricts(all), sel = CRH.sel || [];
-  if(!(all || []).length || ds.length < 2) return '';
-  const chip = (id, t, on) => `<button type="button" class="ch-tab${on ? ' on' : ''}" aria-pressed="${on ? 'true' : 'false'}" onclick="crHistPick('${escS(id)}')">${t}</button>`;
-  return `<div class="ch-tabs" role="group" aria-label="Районы">${chip('', 'Все', !sel.length)}${
-    ds.map(d => chip(d.id, `<i>${escS(d.code)}</i>${escS(d.name)}`, sel.includes(d.id))).join('')}</div>`;
-}
-function crHistPick(id){
-  if(!CRH.open) return;
-  const sel = CRH.sel || [];
-  CRH.sel = !id ? [] : sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id];
-  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
-  crHistRender();
-}
-function crHistRow(e){
-  const got = e.kind === 'got', left = e.left || [], all = (e.days || []).map(d => d.day);
-  const returned = got && !e.active;
-  const dot = got ? (returned ? 'wait' : 'ok') : 'warn';
-  const facts = (e.days || []).filter(d => d.fact != null);
-  const meta = [crHistDays(all),
-                got && e.active && left.length < all.length ? `ещё держит ${crHistDays(left)}` : '',
-                returned ? 'возвращено' : '',
-                e.tips ? `чаевые ${fmt(e.tips)}` : '',
-                facts.length ? `по факту ${fmt(facts.reduce((a, d) => a + d.fact, 0))}` : '',
-                e.by && e.by !== '—' ? e.by : ''].filter(Boolean).map(escS).join(' · ');
-  const btn = got && e.active
-    ? `<button type="button" class="ch-back" onclick="crHistUndo('${escS(e.id)}')">Вернуть</button>` : '';
-  // «Получил» нажимается целиком — страница расклада этой записи (crBrk); «Вернуть» внутри строки — своя кнопка.
-  const go = got ? ` role="button" tabindex="0" aria-label="${escS(crHistDist(e))}, получил ${escS(crHistDays(all))}, расклад" onclick="crBrk('${escS(e.id)}', event)"` : '';
-  return `<div class="ch-r${returned ? ' dim' : ''}${got ? ' go' : ' back'}"${go}><b class="ch-t">${_hm(e.at)}</b><i class="dot ${dot}"></i>
-    <span class="ch-b"><em>${escS(crHistDist(e))} · ${got ? 'Получил' : 'Вернул'}</em><u>${meta}</u>${btn}</span>
-    <span class="ch-sum"><b${e.net < 0 ? ' class="neg"' : ''}>${sdcMoney(e.net)}</b><small>AED</small></span>${got ? `<span class="ch-more">${luc('chevron-right')}</span>` : ''}</div>`;
-}
-// Строка истории распределения (владелец, 2 дек 2026: «история должна быть
-// и сбора и распределения», «это должны быть две разные истории»):
-// «Подтвердить распределение» — золотая точка, в подписи раскладка дня
-// (Барракуда, РП+ наличными и криптой, ЧП) и кто, справа выручка дня; правка
-// поля уже подтверждённого дня — пустая точка, «было → стало», справа новое
-// число; возврат выручки дня к распределению — точка предупреждения,
-// раскладка, что была. У последнего подтверждения дня, пока день
-// подтверждён, — «Вернуть», тем же словом, что у сбора (владелец, 2 дек
-// 2026: «сделай так, чтобы распределение можно было отменить» → «ну как бы
-// вернуть»); подтверждение, после которого вернули, — тусклое, с
-// «возвращено» в подписи.
-const CRH_FIELD = {aside: 'Барракуда', collected: 'РП+ наличными', collected_cr: 'РП+ криптой'};
-function crHistDistRow(e){
-  const ok = e.kind === 'ok', undo = e.kind === 'undo', money = v => v == null ? '—' : fbFmt(v);
-  // пустое поле раскладки — число по предложению системы (как на странице «Распределение»)
-  const was = v => v == null ? 'по предложению' : fbFmt(v);
-  // криптой — крипта дня, вся в РП+ (cr_in, с 12 дек 2026); у событий до того — вписанная в РП+ крипта
-  const cr = +(e.cr_in != null ? e.cr_in : e.collected_cr) || 0;
-  const split = [`Барракуда ${money(e.aside)}`, `РП+ ${money(e.collected)}`,
-                 cr ? `криптой ${money(cr)}` : '', e.np_plus != null ? `ЧП ${money(e.np_plus)}` : ''];
-  const meta = [`за ${_dayName(e.day)}`]
-    .concat(ok || undo ? split : [`${CRH_FIELD[e.field] || e.field || ''} ${was(e.was)} → ${was(e.value)}`])
-    .concat([ok && e.undone ? 'возвращено' : '', e.by && e.by !== '—' ? e.by : '']).filter(Boolean).map(escS).join(' · ');
-  const sum = ok || undo ? e.base : e.value;
-  const title = ok ? (e.again ? 'подтверждено заново' : 'подтверждено') : undo ? 'возвращено' : 'изменено';
-  const btn = ok && e.active ? `<button type="button" class="ch-back" onclick="crHistDistUndo('${escS(e.id)}')">Вернуть</button>` : '';
-  return `<div class="ch-r dist${undo ? ' back' : ok ? (e.undone ? ' dim' : '') : ' set'}"><b class="ch-t">${_hm(e.at)}</b><i class="dot${ok ? '' : undo ? ' warn' : ' wait'}"></i>
-    <span class="ch-b"><em>Распределение · ${title}</em><u>${meta}</u>${btn}</span>
-    <span class="ch-sum"><b${sum < 0 ? ' class="neg"' : ''}>${money(sum)}</b>${sum == null ? '' : '<small>AED</small>'}</span></div>`;
+  return `<section class="rh-sec" aria-label="Распределение">
+    <div class="rh-cap"><span>Распределение</span>${crHistDistSt(s)}</div>
+    ${body ? `<div class="rh-card">${body}</div>` : ''}</section>`;
 }
 // Вернуть выручку дня к распределению — день снова не подтверждён, деньги
 // снова к распределению; вписанные суммы остаются в дне черновиком. Ответ ручки —
-// книга месяца и история распределения: книга в памяти обновляется сразу,
-// чтобы этап «Распределение», «Сейф» и «Финансы» под историей не отстали.
-async function crHistDistUndo(id){
-  const e = ((CRH.data || {}).dist || []).find(x => x.id === id);
-  if(!e || !e.active || CRH.busy) return;
-  const split = `Барракуда ${fbFmt(e.aside)} · РП+ ${fbFmt(e.collected)}`;      // крипта остаётся за РП: возвращаются наличные
-  if(!await askYes(`Вернуть выручку за ${_dayName(e.day)} к распределению (${split})?`)) return;
+// книга месяца и история по дням: книга в памяти обновляется сразу, чтобы этап
+// «Распределение», «Сейф» и «Финансы» под историей не отстали.
+async function crHistDistUndo(day){
+  const x = crHistDay(day), s = x && x.dist;
+  if(!s || s.state !== 'ok' || CRH.busy) return;
+  const split = `Барракуда ${fbFmt(s.aside)} · РП+ ${fbFmt(s.collected)}`;      // крипта остаётся за РП: возвращаются наличные
+  if(!await askYes(`Вернуть выручку за ${_dayName(day)} к распределению (${split})?`)) return;
   CRH.busy = true;
   let r;
-  try{ r = await ownerApi.ownerFetch('/api/owner/finance/book/day/undo', {method: 'POST', body: {day: e.day, as: _meName(), window: 30}}); }
-  catch(x){
+  try{ r = await ownerApi.ownerFetch('/api/owner/finance/book/day/undo', {method: 'POST', body: {day, as: _meName(), window: 30, view: 'days'}}); }
+  catch(e){
     CRH.busy = false;
-    const code = ((x && x.payload) || {}).error;
-    _toast(code === 'not_confirmed' ? 'Возвращать уже нечего — день не подтверждён' : fbCrErr(x) || 'Не удалось вернуть');
-    if(code === 'not_confirmed' && CRH.open) crHistLoad();
+    const code = ((e && e.payload) || {}).error;
+    _toast(code === 'not_confirmed' ? 'Возвращать уже нечего — день не подтверждён' : fbCrErr(e) || 'Не удалось вернуть');
+    if(code === 'not_confirmed') crHistFresh();
     return;
   }
   CRH.busy = false;
   if(r && r.book) fbApply(r.book);
   FB_CR_AT = 0; CKL = null; CKL_CNT = null; cklRefresh();   // «Сейф», карточка сбора и чек-лист перечитаются; день снова к распределению — значок вкладки сразу
   if(!CRH.open) return;
-  CRH.data = r;
-  crHistRender();
-  try{ Telegram.WebApp.HapticFeedback.notificationOccurred('warning'); }catch(x){}
-  _toast(`Вернули выручку за ${_dayName(e.day)} — снова к распределению`);
+  if(r && Array.isArray(r.days)) CRH.data = r;
+  if(crHistOn()){ const mid = document.getElementById('accMid'), pos = mid.scrollTop; crHistRender(); mid.scrollTop = pos; }
+  try{ Telegram.WebApp.HapticFeedback.notificationOccurred('warning'); }catch(e){}
+  _toast(`Вернули выручку за ${_dayName(day)} — снова к распределению`);
 }
-// Вернуть — снять отметки «получил», которые это нажатие ещё держит. Деньги
-// снова к получению: на странице сбора дни появятся переносом.
-async function crHistUndo(id){
-  const e = ((CRH.data || {}).events || []).find(x => x.id === id);
-  if(!e || !e.active || CRH.busy) return;
-  const left = e.left || [];
-  const sum = (e.days || []).filter(d => left.includes(d.day)).reduce((a, d) => a + (d.net || 0), 0);
-  const за = crHistDays(left);
-  if(!await askYes(`Вернуть выручку ${crHistDist(e)} ${за} — ${sdcMoney(sum)} AED?`)) return;
+// Вернуть выручку района — со страницы его расклада за день: снимается нажатие
+// «Получил» целиком (cash_back по странице сбора, с которой его нажали, whole),
+// все его дни — press: часть дней нажатия, вернувшись, стояла бы до смены суток
+// за «Выручка собрана» на странице нажатия. В вопросе — какие дни и сколько.
+// Деньги снова к получению — на «Сборе» дни едут переносом. Итог виден сразу:
+// назад на страницу дня, район там — «ждём» и «вернули».
+async function crHistUndo(){
+  const e = CRB.ev;
+  if(!CRB.open || !e || e.state !== 'got' || !e.page || CRH.busy) return;
+  const имя = [e.code, e.name].filter(Boolean).join(' ');
+  const days = (e.press || []).length ? e.press : [e.day];
+  const net = days.reduce((s, d) => s + ((((crHistDay(d) || {}).districts || []).find(k => k.id === e.id) || {}).net || 0), 0);
+  const за = crHistDays(days);
+  if(!await askYes(`Вернуть выручку ${имя} ${за} — ${sdcMoney(net)} AED?`)) return;
   CRH.busy = true;
   let r;
   try{ r = await ownerApi.ownerFetch('/api/owner/cash-round/back',
-         {method: 'POST', body: {district: e.district, page: e.page, days: left, window: 30}}); }
-  catch(x){ _toast('Не удалось вернуть'); CRH.busy = false; return; }
+         {method: 'POST', body: {district: e.id, page: e.page, days, whole: true, window: 30, view: 'days'}}); }
+  catch(x){ CRH.busy = false; _toast('Не удалось вернуть'); return; }
   CRH.busy = false;
-  if(!CRH.open) return;
-  CRH.data = r;
-  crHistRender();
-  try{ Telegram.WebApp.HapticFeedback.notificationOccurred('warning'); }catch(x){}
-  _toast((r.removed || []).length ? `${crHistDist(e)} · вернули ${за} — снова к получению` : 'Возвращать уже нечего');
   CKL = null;                       // строка чек-листа и карточка сбора перечитаются
   FB_CR_AT = 0;
+  if(!CRH.open) return;
+  if(r && Array.isArray(r.days)) CRH.data = r;
+  // история — из ответа возврата, свежая: сверять с раскладом и перечитывать нечего (CRB.data)
+  if(CRB.open && CRB.ev === e){ CRB.data = null; crBrkBack(); }
+  else if(crHistOn()) crHistRender();
+  try{ Telegram.WebApp.HapticFeedback.notificationOccurred('warning'); }catch(x){}
+  _toast((r.removed || []).length ? `${имя} · вернули ${за} — снова к получению` : 'Возвращать уже нечего');
+}
+async function crHistFresh(){
+  const was = CRH.data;
+  let r;
+  try{ r = await ownerApi.ownerFetch('/api/owner/cash-round/days', {params: {days: 30}}); }
+  catch(x){ return; }
+  // История за это время сменилась (вернули — её ответ свежее) или на экране уже
+  // не она (расклад, водитель, другой раздел) — ответ не нужен.
+  if(CRH.data !== was || !crHistOn()) return;
+  const mid = document.getElementById('accMid'), pos = mid.scrollTop;
+  CRH.data = r;
+  crHistRender();
+  mid.scrollTop = pos;
 }
 
-// ── Расклад записи «Истории сбора» ─────────────────────────────────────────
+// ── Расклад района за день ─────────────────────────────────────────────────
 // Владелец, 13 дек 2026: «сделай так чтобы в истории сбора можно было смотереть
 // весь расклад чтобы не возвращать выручу обратно / чтобы можно ьыло все
-// просмотреть сколько кто сдать дллжен был какие расхзоды блыи и тд / а то не оч
-// удобно»; «НО НЕ НАД ТАМ НИЧЕ захламлять / прилумай как это сделать
-// миниималистично монт переноси на отдельнуб страниук как то». Собранный район
-// на «Сборе» не раскрывается (2 дек 2026), и расклад смотрели, вернув выручку.
-// Строка «Получил» в истории нажимается целиком (в самой строке — только
-// стрелка справа) и открывает страницу района за дни этой записи — в оболочке
-// раздела, теми же карточками, что страница водителя: выручка и чаевые записи,
-// по дням — водители (сколько сдал каждый; нажатие — его страница за этот
-// день), расчёт выручки и расходы записями. Только просмотр: «Вернуть» остаётся
-// в строке истории. Назад — в историю на то же место с тем же фильтром районов;
-// со страницы водителя — сюда же (crDriverBack). Числа — сервер,
-// /api/owner/cash-round/detail (owner_routes.cash_detail): те же функции, что
-// считают карточку района и строку истории.
+// просмотреть сколько кто сдать дллжен был какие расхзоды блыи и тд»; «НО НЕ НАД
+// ТАМ НИЧЕ захламлять / прилумай как это сделать миниималистично монт переноси на
+// отдельнуб страниук как то». С 19 дек 2026 — со страницы дня «Истории выручки»:
+// район дня нажимается целиком и открывает его расклад за этот день — в
+// оболочке раздела, теми же карточками, что страница водителя: выручка и
+// чаевые, водители (сколько сдал каждый; нажатие — его страница за этот день),
+// расчёт выручки и расходы записями; у полученного района в первой карточке,
+// под «получил … · кто», — «Вернуть выручку» (crHistUndo; до 19 дек «Вернуть»
+// стояла в строке нажатия истории). Подвалом её не ставим: подвал прячет полосу
+// вкладок (barSync).
+// Назад — на страницу дня на то же место; со страницы водителя — сюда же
+// (crDriverBack). Числа — сервер, /api/owner/cash-round/detail
+// (owner_routes.cash_detail): те же функции, что считают карточку района.
 let CRB = {open: false, ev: null, data: null, pos: 0, at: 0};
-function crBrk(id, ev){
-  if(!CRH.open || CRH.kind !== 'cash' || CRH.busy) return;
-  // нажали «Вернуть» внутри строки — это её действие, страницу не открываем
-  if(ev && ev.target && ev.target.closest && ev.target.closest('.ch-back')) return;
-  const e = ((CRH.data || {}).events || []).find(x => x.id === id);
-  if(!e || e.kind !== 'got') return;
+function crBrk(id){
+  if(!CRH.open || !CRH.day || CRH.busy) return;
+  const x = crHistDay(CRH.day), row = x && (x.districts || []).find(r => r.id === id);
+  if(!row) return;
   const mid = document.getElementById('accMid');
-  CRB = {open: true, ev: e, data: null, pos: mid ? mid.scrollTop : 0, at: 0};
+  CRB = {open: true, ev: {...row, day: x.day}, data: null, pos: mid ? mid.scrollTop : 0, at: 0};
   ACC_BACK = crBrkBack;
-  try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(x){}
+  try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(er){}
   crBrkLoad();
 }
-// Страница расклада этой записи сейчас на экране: не ушли назад в историю, на
+// Страница расклада этого района сейчас на экране: не ушли назад в день, на
 // страницу водителя или в другой раздел, пока шёл запрос (они стирают метку data-crb).
 function crBrkOn(e){
   const mid = document.getElementById('accMid');
@@ -25457,10 +25593,9 @@ function crBrkOn(e){
 async function crBrkLoad(){
   const e = CRB.ev;
   if(!CRB.open || !e) return;
-  const days = (e.days || []).map(d => d.day);
   document.getElementById('accOv').classList.remove('sdc');
-  _setText('accTitle', crHistDist(e));
-  _setText('accSub', crHistDays(days));
+  _setText('accTitle', [e.code, e.name].filter(Boolean).join(' '));
+  _setText('accSub', _dayName(e.day));
   document.getElementById('accAct').innerHTML = '';
   document.getElementById('accFoot').innerHTML = '';
   const mid = document.getElementById('accMid');
@@ -25469,7 +25604,7 @@ async function crBrkLoad(){
   else{ mid.innerHTML = '<div class="exp-empty" data-crb>Загрузка…</div>'; mid.scrollTop = 0; }
   CRB.at = 0;
   let r;
-  try{ r = await ownerApi.ownerFetch('/api/owner/cash-round/detail', {params: {district: e.district, days: days.join(',')}}); }
+  try{ r = await ownerApi.ownerFetch('/api/owner/cash-round/detail', {params: {district: e.id, days: e.day}}); }
   catch(x){ if(crBrkOn(e) && !CRB.data) mid.innerHTML = `<div data-crb>${loadFail('crBrkLoad()')}</div>`; return; }
   if(!crBrkOn(e)) return;
   const pos = mid.scrollTop;
@@ -25481,30 +25616,16 @@ function crBrkBack(){
   const pos = CRB.pos || 0, e = CRB.ev, r = CRB.data;
   CRB = {open: false, ev: null, data: null, pos: 0, at: 0};
   if(!CRH.open || !CRH.data){ accCashRound(); return; }   // истории под страницей нет — в сбор
-  ACC_BACK = crHistBack;
-  _setText('accTitle', 'История сбора');
-  document.getElementById('accAct').innerHTML = '';
-  document.getElementById('accFoot').innerHTML = '';
-  crHistRender();                                           // подпись «за 30 дней · районы» ставит она
+  ACC_BACK = CRH.day ? crHistDayBack : crHistBack;
+  crHistRender();
   const mid = document.getElementById('accMid'); if(mid) mid.scrollTop = pos;
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(x){}
-  // Числа расклада разошлись со строкой, из которой пришли (история открыта давно
-  // или со страницы водителя решали расходы) — историю перечитать, место не трогая.
-  if(e && r && (r.net !== e.net || r.tips !== e.tips)) crHistFresh();
-}
-async function crHistFresh(){
-  const was = CRH.data;
-  let r;
-  try{ r = await ownerApi.ownerFetch('/api/owner/cash-round/history', {params: {days: 30, kind: 'cash'}}); }
-  catch(x){ return; }
-  const mid = document.getElementById('accMid');
-  // История за это время сменилась (вернули выручку — её ответ свежее; открыли заново) или на
-  // экране уже не её список (расклад, водитель, другой раздел) — ответ не нужен.
-  if(CRH.data !== was || !mid || !mid.querySelector('.ch-list')) return;
-  const pos = mid.scrollTop;
-  CRH.data = r;
-  crHistRender();
-  mid.scrollTop = pos;
+  // Числа расклада разошлись с районом дня в истории (открыта давно или со
+  // страницы водителя решали расходы) — историю перечитать, место не трогая.
+  // Сверяем с историей, что в памяти сейчас: после «Вернуть выручку» она — из
+  // ответа возврата, свежая, перечитывать нечего.
+  const x = e && crHistDay(e.day), now = x && (x.districts || []).find(k => k.id === e.id);
+  if(now && r && (r.net !== now.net || r.tips !== now.tips)) crHistFresh();
 }
 // Со строки водителя — его страница за этот день; место на странице расклада помним.
 function crBrkDrv(name, day){
@@ -25517,14 +25638,16 @@ function crBrkRender(){
   const mid = document.getElementById('accMid'), r = CRB.data, e = CRB.ev;
   if(!mid || !CRB.open || !r || !e) return;
   const days = r.days || [];
-  const когда = e.at ? `получил ${_dayName(_slDay(e.at))} · ${_hm(e.at)}` : '';
-  const кто = [когда, e.by && e.by !== '—' ? e.by : '', e.active ? '' : 'возвращено'].filter(Boolean).map(escS).join(' · ');
+  const кто = (e.state === 'got' ? [e.at ? `получил ${crHistWhen(e.at)}` : 'получено', crHistWho(e.by)]
+    : e.state === 'live' ? ['смена идёт'] : e.back_at ? [`вернули ${crHistWhen(e.back_at)}`, crHistWho(e.back_by)] : ['ждём'])
+    .filter(Boolean).map(escS).join(' · ');
   const top = `<div class="cr-card cdr cdr-top" data-crb>
     <div class="cr-main">
       <span class="cr-big"><i>Выручка</i><b${r.net < 0 ? ' class="dn"' : ''}>${sdcMoney(r.net)}<u>AED</u></b></span>
       <span class="cr-big"><i>Чаевые</i><b class="gold">${fmt(r.tips || 0)}<u>AED</u></b></span>
     </div>
     ${кто ? `<div class="cr-sub">${кто}</div>` : ''}
+    ${e.state === 'got' && e.page ? `<button type="button" class="rh-act wide" onclick="crHistUndo()">${luc('rotate-ccw')}Вернуть выручку</button>` : ''}
   </div>`;
   mid.innerHTML = top + days.map(d => crBrkDay(d, days.length > 1)).join('');
 }
@@ -44934,11 +45057,33 @@ function walChain(){
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
   if(ACC_WAL) walBody(ACC_WAL);
 }
+// Когда загружен последний отчёт держателя кошелька (владелец, 19 дек 2026: «сделай ещё где-то в кошельке
+// пометку, когда был загружен последний отчёт, чтобы было видно») — под заголовком «Кошелька»: «отчёт загружен
+// сегодня в 09:40» (вчера, 16 декабря — днём по Дубаю); отчётов не было — «отчёт ещё не загружали». Чек-лист ждёт
+// новый отчёт (строка «Загрузить отчёт крипты» горит, та же мерка сервера — report_last.wait) — красным. До 19 дек
+// под заголовком стояло время последней строки отчёта («отчёт · 04.10.2026 07:00»): его легко принять за время
+// загрузки. Сервер не дал пометку (report_last нет) — null, под заголовком прежнее.
+function walRepMark(d){
+  const r = d && d.report_last;
+  if(!r) return null;
+  let t = 'отчёт ещё не загружали';
+  if(r.at){
+    const day = _slDay(r.at), now = Date.now(),
+          сегодня = _slDay(new Date(now).toISOString()), вчера = _slDay(new Date(now - 864e5).toISOString());
+    t = `отчёт загружен ${day === сегодня ? 'сегодня' : day === вчера ? 'вчера' : _dayName(day)} в ${_hm(r.at)}`;
+  }
+  return `<span class="wal-mark${r.wait ? ' late' : ''}">${escS(t)}</span>`;
+}
+function walSubMark(d, прежнее){
+  const m = walRepMark(d), el = document.getElementById('accSub');
+  if(!el) return;
+  if(m) el.innerHTML = m; else el.textContent = прежнее;
+}
 function walBody(d){
   const L = (d && d.ledger) || {}, поОтчёту = L.balance != null;
   if(!поОтчёту || WAL_CHAIN){ walChainBody(d, поОтчёту); return; }
   _setText('accTitle', 'Кошелёк');
-  _setText('accSub', 'отчёт · ' + (_walWhen(L.balance_ts) || ''));
+  walSubMark(d, 'отчёт · ' + (_walWhen(L.balance_ts) || ''));
   // Единственный остаток (держатель кошелька, 18 окт 2026): по отчёту, с
   // приходом после него и минус записанные после него расходы и выдача.
   // Считает walRest — его же число стоит в «Сейфе» и на плитке «Финансов».
@@ -45213,7 +45358,9 @@ function walChainBody(d, поОтчёту){
                rep.spent_after ? wapRow('Потрачено после отчёта', wapA(rep.spent_after, 'ap-muted')) : ''}`
       : Math.abs(k.diff || 0) >= 0.01 ? wapRow(k.diff < 0 ? 'Ушло без записи' : 'Пришло без записи', wapA(Math.abs(k.diff), k.diff < 0 ? 'ap-bad' : 'ap-good')) : ''}
     </section>` : '';
-  _setText('accSub', v && v.address ? v.address : 'USDT · TRC-20');
+  // Главный экран кошелька без остатка по отчёту — и здесь пометка последней загрузки (walRepMark), если отчёт был.
+  if(!поОтчёту && WAL_SEL < 0 && d && d.report_last && d.report_last.at) walSubMark(d, '');
+  else _setText('accSub', v && v.address ? v.address : 'USDT · TRC-20');
   const переключатель = old.length ? `<div class="ap-pills" aria-label="Адрес кошелька">
       <button type="button" class="ap-chip" aria-pressed="${WAL_SEL < 0}" onclick="walSwitch(-1)">Кошелёк</button>
       ${old.map((w, i) => `<button type="button" class="ap-chip" aria-pressed="${WAL_SEL === i}" onclick="walSwitch(${i})">${

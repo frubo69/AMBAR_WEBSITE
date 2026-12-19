@@ -291,21 +291,45 @@ async def _all_transfers() -> list | None:
     return out if any_ok else None
 
 
+async def _report_last() -> dict | None:
+    """Когда загружен последний отчёт держателя кошелька (владелец, 19 дек
+    2026: «сделай ещё где-то в кошельке пометку, когда был загружен последний
+    отчёт, чтобы было видно»). at — момент приёма отчёта (UTC, ISO; отчётов не
+    было — пусто), wait — чек-лист ждёт новый отчёт: та же мерка, что у строки
+    «Загрузить отчёт крипты» (owner_routes._wallet_report_wait — с девяти утра
+    по Дубаю первого дня без отчёта). Считается на каждый запрос, мимо
+    полуминутного кэша ответа: загрузили — пометка новая сразу. Не прочиталось —
+    None: экран пометку не ставит, остальное не роняется."""
+    try:
+        import owner_routes as own
+        отчёты = await db.wallet_reports(limit=1)
+        r = (отчёты[0] or {}) if отчёты else {}
+        at = own._geo_dt(r.get("at"))
+        return {"at": at.astimezone(timezone.utc).isoformat() if at else "",
+                "wait": own._wallet_report_wait(datetime.now(own.DUBAI_TZ), at) is not None}
+    except Exception as e:                       # noqa: BLE001
+        log.warning(f"[wallet] последний отчёт не прочитан: {e}")
+        return None
+
+
 @require_owner
 async def handle_wallet(request):
-    """Баланс и последние переводы. Ответ держим полминуты на всех сразу."""
+    """Баланс и последние переводы. Ответ держим полминуты на всех сразу;
+    report_last — когда загружен последний отчёт (_report_last) — каждый раз
+    заново."""
     if not TRON_RECEIVE_ADDRESS:
         return web.json_response({"error": "no_wallet"}, status=404, headers=CORS_HEADERS)
     свежий = str(request.query.get("fresh") or "") in ("1", "true")
+    последний = await _report_last()
     if not свежий and _CACHE["data"] and _t.monotonic() - _CACHE["at"] < TTL:
-        return web.json_response({**_CACHE["data"], "cached": True},
+        return web.json_response({**_CACHE["data"], "cached": True, "report_last": последний},
                                  headers=CORS_HEADERS)
     data = await _build()
     # Ответ, в котором не дозвонились до сети, не кэшируем: следующее открытие
     # экрана должно попробовать заново, а не показывать ту же пустоту.
     if not data["offline"]:
         _CACHE.update(at=_t.monotonic(), data=data)
-    return web.json_response(data, headers=CORS_HEADERS)
+    return web.json_response({**data, "report_last": последний}, headers=CORS_HEADERS)
 
 
 def _drop_cache():

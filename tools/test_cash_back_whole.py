@@ -18,11 +18,16 @@
 они больше не держат. Остался день с деньгами — не трогаются. Отметки «за день»
 (solo) лишними не снимаются. Ничего не вернули — ничего не снимается.
 
+С 19 дек 2026 история одна и по дням («История выручки»): «Вернуть выручку» —
+на странице района за день, и возвращает нажатие «Получил» целиком (все его
+дни, whole); ручка с whole снимает с ними и остальные отметки того же нажатия.
+
 Исполняется настоящее. Сервер — ручки STAR на базе в памяти (mongomock):
-cash-round, checklist/mark, cash-round/history, cash-round/back, cash-round/later,
-cash-round/fact, cash-round/detail. Страница — функции из owner/index.html в node
-на малом DOM: карточка района, кнопки «Получил за …» и «Забрать за …», подпись
-вкладки «Сбор», плитка «Сбор» хаба «Финансов», строка истории и «Вернуть». Нажатие
+cash-round, checklist/mark, cash-round/history, cash-round/days, cash-round/back,
+cash-round/later, cash-round/fact, cash-round/detail. Страница — функции из
+owner/index.html в node на малом DOM: карточка района, кнопки «Получил за …» и
+«Забрать за …», подпись вкладки «Сбор», плитка «Сбор» хаба «Финансов», район дня
+«Истории выручки» и «Вернуть выручку» на странице района. Нажатие
 исполняет onclick кнопки; запрос, который страница при этом послала, уходит в
 настоящую ручку, и следующий экран рисуется на её ответе. Ожидаемые числа набраны
 от руки по списку внесённого.
@@ -91,10 +96,10 @@ staff.sync = _sync
 staff.DISPLAY_NAMES[1] = "Старший"
 MEAL = staff.meal_of({"working": True})
 NOW = datetime.now(timezone.utc)
-MARK, ROUND, HIST, BACK, LATER, FACT, DETAIL = (
+MARK, ROUND, HIST, BACK, LATER, FACT, DETAIL, DAYS = (
     "/api/owner/checklist/mark", "/api/owner/cash-round", "/api/owner/cash-round/history",
     "/api/owner/cash-round/back", "/api/owner/cash-round/later", "/api/owner/cash-round/fact",
-    "/api/owner/cash-round/detail")
+    "/api/owner/cash-round/detail", "/api/owner/cash-round/days")
 B1, B2, B3, B4, B5 = (own.OFFICE_CODES[o] for o in ("jvc", "bbay", "silicon", "alguses", "tecom"))
 НОМЕР = [0]
 
@@ -226,12 +231,16 @@ const Telegram = {WebApp: {HapticFeedback: {impactOccurred(){}, notificationOccu
 const luc = (n, cls) => '<svg data-i="' + n + '"' + (cls ? ' class="' + cls + '"' : '') + '></svg>';
 const fmt = v => String(Math.round(v || 0));
 const _toast = t => { TOAST.push(t); };
-const askYes = async () => true;
+const ASK = []; const askYes = async t => { ASK.push(t); return true; };
+const document = {getElementById: id => id === 'accMid' ? BODY : null};
 let CR = F.cr || null, CR_OPEN = new Set(), CR_BUSY = false, CKL = 1, FB_CR_AT = 1;
 let CRD = {open: false};
 let SDC = {open: new Set(), days: new Set(), calc: new Set(), stage: 1};
 let CR_DRV_OPEN = new Set();
-let CRH = {open: true, kind: 'cash', data: F.hist || null, busy: false};
+let CRH = {open: true, data: F.days || null, busy: false, day: F.day || ''};
+let CRB = {open: false, ev: null, data: null, pos: 0, at: 0}, BACKS = 0;
+// после возврата — назад на страницу дня (crBrkBack): здесь — заглушкой; расклад дней — не здесь
+const crBrkBack = () => { BACKS++; }, crHistOn = () => false, crBrkDay = () => '';
 const FB = {months: {}, month: ''};
 let FB_CR = F.cr || null, FB_CR_ERR = false;
 const _dayIsoFor = () => (F.cr || {}).today || '';
@@ -264,16 +273,21 @@ function run(el, code){ return (function(){ return eval(code); }).call(el); }
       if(b){ await run(b, unesc(b.attrs.onclick || '')); await tick(); }
     }
   }
-  if(F.hist){
-    const rows = (F.hist.events || []).map(e => { BODY.innerHTML = crHistRow(e);
-      return {id: e.id, text: text(BODY), btn: all(BODY, '.ch-back').map(b => [text(b), b.attrs.onclick || ''])}; });
-    out.hist = rows.map(r => ({id: r.id, text: r.text, btn: r.btn.map(b => b[0])}));
-    if(F.hist_press){
-      const r = rows.find(k => k.id === F.hist_press);
-      out.pressed = !!(r && r.btn.length);
-      if(out.pressed){ await run(BODY, unesc(r.btn[0][1])); await tick(); }
+  if(F.days){
+    // страница дня «Истории выручки»: район дня; нажатие — его расклад, вверху «Вернуть выручку»
+    const x = (F.days.days || []).find(d => d.day === F.day) || {districts: []};
+    const r = (x.districts || []).find(k => k.id === F.row);
+    BODY.innerHTML = r ? crHistDRow(r) : '';
+    out.row = {text: text(BODY), st: text(all(BODY, '.rh-st')[0]), press: r ? r.press : null};
+    if(r){
+      CRB = {open: true, ev: {...r, day: x.day}, data: {net: r.net, tips: r.tips, days: []}, pos: 0, at: 0};
+      crBrkRender();
+      const b = all(BODY, '.rh-act')[0];
+      out.btn = b ? text(b) : null;
+      if(F.back_press && b){ out.pressed = true; await run(b, unesc(b.attrs.onclick || '')); await tick(); await tick(); }
     }
   }
+  out.ask = ASK.slice(); out.backs = BACKS;
   out.sent = SENT.filter(s => s[0] === 'POST'); out.toast = TOAST.slice(); out.renders = RENDERS;
   process.stdout.write(JSON.stringify(out));
 })().catch(e => { process.stdout.write(JSON.stringify({error: String(e && e.stack || e)})); });
@@ -306,10 +320,15 @@ def куски():
             "crTakeDay": _fn(src, "async function crTakeDay(id, day, done){"),
             "crToggle": _fn(src, "async function crToggle(id){"),
             "crLater": _fn(src, "async function crLater(id, on){"),
+            "_tsMs": _const(src, "const _tsMs = x => {"),
+            "_slDay": _line(src, "const _slDay = "),
             "crHistDays": _fn(src, "function crHistDays(days){"),
-            "crHistDist": _line(src, "function crHistDist(e){"),
-            "crHistRow": _fn(src, "function crHistRow(e){"),
-            "crHistUndo": _fn(src, "async function crHistUndo(id){"),
+            "crHistDay": _line(src, "function crHistDay(day){"),
+            "crHistWhen": _line(src, "function crHistWhen(iso){"),
+            "crHistWho": _line(src, "function crHistWho(v){"),
+            "crHistDRow": _fn(src, "function crHistDRow(r){"),
+            "crBrkRender": _fn(src, "function crBrkRender(){"),
+            "crHistUndo": _fn(src, "async function crHistUndo(){"),
             # подпись вкладки «Сбор»
             "crSteps": _fn(src, "function crSteps(stage){"),
             "crDistState": _fn(src, "function crDistState(){"),
@@ -336,7 +355,7 @@ def куски():
 
 def страница(**F):
     """Исполнить страницу на ответе сервера: карточка района (и нажатие в ней), подпись вкладки
-    «Сбор», плитка хаба, история (и «Вернуть»)."""
+    «Сбор», плитка хаба, район дня в «Истории выручки» (и «Вернуть выручку» на его странице)."""
     код = куски()
     if not код:
         return {}
@@ -398,14 +417,18 @@ async def main():
                 коды.append(st)
             return r, коды
 
-        async def вернуть(hist, id_, cr=None):
-            """Нажать «Вернуть» у строки истории на настоящей странице; её запрос — в настоящую ручку.
-            cr — открытая под историей страница сбора (её день — сегодня)."""
-            r = страница(hist=hist, hist_press=id_, cr=cr)
-            строка = next((x for x in r.get("hist") or [] if x["id"] == id_), {})
+        async def вернуть(oid, день):
+            """«Вернуть выручку» на настоящей странице: «История выручки» по дням (настоящий ответ
+            /cash-round/days) → день → район → его страница → «Вернуть выручку»; запрос страницы —
+            в настоящую ручку. Отвечает: что сделала страница, район дня, статус и ответ ручки."""
+            r = страница(days=await get(DAYS, days=30), day=день, row=oid, back_press=True)
             ответы = [await post(url, body) for _метод, url, body in r.get("sent") or []]
             st, back = ответы[0] if ответы else (0, {})
-            return r, строка, st, back
+            return r, r.get("row") or {}, st, back
+
+        def возврат(oid, page, days):
+            """Запрос «Вернуть выручку» страницы: нажатие целиком, ответ — историей по дням."""
+            return [["POST", BACK, {"district": oid, "page": page, "days": days, "whole": True, "window": 30, "view": "days"}]]
 
         def запись(hist, oid, kind="got", page=None, mode=None):
             return next((e for e in hist.get("events") or [] if e["district"] == oid and e["kind"] == kind
@@ -465,16 +488,20 @@ async def main():
         e = запись(hist, "bbay")
         eq("история: «Получил» со страницы 4 ноября за 2 ноября — 800, держит его", (e.get("mode"), e.get("page"), дни(e), e.get("left"), e.get("active"), e.get("net"), e.get("by")),
            ("all", P, [D2], [D2], True, 800, "Старший"))
-        r, строка, st, back = await вернуть(hist, e.get("id"))
-        eq("строка истории: район, «Получил», день, кнопка «Вернуть»", (all(s in строка.get("text", "") for s in ("B2 Бизнес Бей · Получил", "за 2 ноября", "800")), строка.get("btn")), (True, ["Вернуть"]))
-        eq("«Вернуть» шлёт возврат показанного дня — 2 ноября", (r.get("pressed"), r.get("sent")),
-           (True, [["POST", BACK, {"district": "bbay", "page": P, "days": [D2], "window": 30}]]))
+        r, строка, st, back = await вернуть("bbay", D2)
+        eq("2 ноября в «Истории выручки»: B2 — «получено», нажатие — этот день; на странице района «Вернуть выручку» и вопрос — день и сумма",
+           (all(s in строка.get("text", "") for s in ("B2", "Бизнес Бей", "800")), строка.get("st"), строка.get("press"), r.get("btn"), r.get("ask")),
+           (True, "получено", [D2], "Вернуть выручку", ["Вернуть выручку B2 Бизнес Бей за 2 ноября — 800 AED?"]))
+        eq("«Вернуть выручку» шлёт возврат нажатия — 2 ноября, целиком", (r.get("pressed"), r.get("sent")), (True, возврат("bbay", P, [D2])))
         eq("страница говорит «снова к получению»", r.get("toast"), ["B2 Бизнес Бей · вернули за 2 ноября — снова к получению"])
         eq("ручка: вернула 2 ноября, с ним сняла отметки дней без денег — пустых дней переноса и дня страницы", (st, back.get("removed"), back.get("extra")), (200, [D2], [D1, D3, P]))
         eq("отметок района не осталось", await отметки("bbay"), {})
         eq("журнал: «получил» и «вернул» — одни и те же четыре дня", await журнал("bbay"), [("got", "all", P, [D1, D2, D3, P]), ("back", "hist", P, [D1, D2, D3, P])])
-        eq("ответ ручки — история: «Вернул за 2 ноября — 800», «Получил» больше ничего не держит", события(back, "bbay"),
+        eq("история нажатий: «Вернул за 2 ноября — 800», «Получил» больше ничего не держит", события(await история(), "bbay"),
            [("back", "hist", [D2], [], False, 800), ("got", "all", [D2], [], False, 800)])
+        рд = next((k for x in back.get("days") or [] if x["day"] == D2 for k in x.get("districts") or [] if k["id"] == "bbay"), {})
+        eq("ответ ручки — история по дням: 2 ноября B2 снова ждём, вернул — Старший", (рд.get("state"), рд.get("back_by"), bool(рд.get("back_at")), рд.get("press")),
+           ("wait", "Старший", True, []))
 
         cr = await сбор()
         b = рн(cr, "bbay")
@@ -510,7 +537,7 @@ async def main():
         hist = await история()
         eq("история: новое «Получил» держит 2 ноября, прежнее — возвращено", [(x[0], x[3], x[4]) for x in события(hist, "bbay")],
            [("got", [D2], True), ("back", [], False), ("got", [], False)])
-        r, строка, st, back = await вернуть(hist, запись(hist, "bbay").get("id"))
+        r, строка, st, back = await вернуть("bbay", D2)
         v, вкладка, плитка = экран(await сбор(), "bbay")
         eq("и его можно вернуть ещё раз — так же", (st, back.get("removed"), back.get("extra"), await отметки("bbay"), v.get("main"), вкладка),
            (200, [D2], [D1, D3, P], {}, ["Получил за 02.11", "Соберу завтра"], "0 из 3 районов"))
@@ -524,8 +551,7 @@ async def main():
         v, вкладка, плитка = экран(cr, "tecom")
         eq("район один: «Получил» закрывает сбор дня — вкладка «Выручка собрана», плитка «осталось 0»", (коды, счёт(cr), вкладка, плитка),
            ([200], (1, 1, True, True), "Выручка собрана", "0"))
-        hist = await история()
-        r, строка, st, back = await вернуть(hist, запись(hist, "tecom").get("id"))
+        r, строка, st, back = await вернуть("tecom", D3)
         eq("«Вернуть»: 3 ноября и отметки дней без денег", (st, back.get("removed"), back.get("extra"), await отметки("tecom")), (200, [D3], [D1, D2, P], {}))
         cr = await сбор()
         v, вкладка, плитка = экран(cr, "tecom")
@@ -565,8 +591,9 @@ async def main():
         hist = await история()
         e = запись(hist, "jvc")
         eq("история: запись за 2 и 4 ноября — 1 600", (дни(e), e.get("left"), e.get("net")), ([D2, P], [D2, P], 1600))
-        r, строка, st, back = await вернуть(hist, e.get("id"))
-        eq("страница шлёт оба дня с деньгами", r.get("sent"), [["POST", BACK, {"district": "jvc", "page": P, "days": [D2, P], "window": 30}]])
+        r, строка, st, back = await вернуть("jvc", P)
+        eq("страница 4 ноября: нажатие — 2 и 4 ноября; шлёт оба дня с деньгами, целиком", (строка.get("press"), r.get("ask"), r.get("sent")),
+           ([D2, P], ["Вернуть выручку B1 JVC за 2 ноября, 4 ноября — 1600 AED?"], возврат("jvc", P, [D2, P])))
         eq("ручка: вернула оба дня; пустые дни переноса сняты с ними", (st, back.get("removed"), back.get("extra"), await отметки("jvc")), (200, [D2, P], [D1, D3], {}))
         cr = await сбор()
         j = рн(cr, "jvc")
@@ -624,7 +651,8 @@ async def main():
         hist = await история()
         e = запись(hist, "bbay")
         eq("история: «Получил» при идущей смене за 1 и 3 ноября", (e.get("mode"), дни(e), e.get("left")), ("live", [D1, D3], [D1, D3]))
-        r, строка, st, back = await вернуть(hist, e.get("id"))
+        r, строка, st, back = await вернуть("bbay", D3)
+        eq("отметки по дням одним нажатием — одно нажатие: страница шлёт оба дня", (строка.get("press"), r.get("sent")), ([D1, D3], возврат("bbay", P, [D1, D3])))
         eq("ручка: вернула оба дня, лишнего нет", (st, back.get("removed"), back.get("extra")), (200, [D1, D3], []))
         eq("отметки «за день» лишними не снимаются: пустой 2 ноября как был", await отметки("bbay"), {D2: {"solo": P}})
         cr = await сбор()
@@ -650,7 +678,8 @@ async def main():
         eq("отметки: 1 ноября — «за день», 2 ноября, пустой 3-го и день страницы — целиком", await отметки("alguses"), {D1: {"solo": P}, D2: {"via": P}, D3: {"via": P}, P: {}})
         hist = await история()
         eq("история: две записи — целиком за 2 ноября и «за день» за 1 ноября", [(x[1], x[2], x[3]) for x in события(hist, "alguses")], [("all", [D2], [D2]), ("solo", [D1], [D1])])
-        r, строка, st, back = await вернуть(hist, запись(hist, "alguses", mode="all").get("id"))
+        r, строка, st, back = await вернуть("alguses", D2)
+        eq("2 ноября — нажатие целиком, только этот день с деньгами", (строка.get("press"), r.get("sent")), ([D2], возврат("alguses", P, [D2])))
         eq("вернули «Получил» целиком: 2 ноября и пустые; день, забранный «за день», не тронут", (st, back.get("removed"), back.get("extra"), await отметки("alguses")),
            (200, [D2], [D3, P], {D1: {"solo": P}}))
         cr = await сбор()
@@ -658,22 +687,22 @@ async def main():
         v, _, _ = экран(cr, "alguses")
         eq("карточка: 2 ноября к получению, 1 ноября по-прежнему забрано", (a.get("done"), перенос(a), [t_["day"] for t_ in a.get("taken") or []], a.get("net_all"), v.get("days"), v.get("main")),
            (False, [(D2, 400)], [D1], 400, ["2 ноября"], ["Получил за 02.11", "Соберу завтра"]))
-        e = запись(back, "alguses", mode="solo")
+        e = запись(await история(), "alguses", mode="solo")
         eq("запись «за день» в истории держит 1 ноября", (e.get("active"), e.get("left")), (True, [D1]))
         st, back = await post(BACK, {"district": "alguses", "page": P, "days": [D1]})
         eq("вернули и её: отметок нет, оба дня в переносе", (back.get("removed"), back.get("extra"), await отметки("alguses"), перенос(рн(await сбор(), "alguses"))), ([D1], [], {}, [(D2, 400), (D1, 300)]))
 
         await заготовка_Е("e2")
-        hist = await история()
-        r, строка, st, back = await вернуть(hist, запись(hist, "alguses", mode="solo").get("id"))
+        r, строка, st, back = await вернуть("alguses", D1)
+        eq("1 ноября — «забрать за день»: нажатие — один этот день", (строка.get("press"), r.get("sent")), ([D1], возврат("alguses", P, [D1])))
         eq("другой порядок — сначала вернули «за день»: «Получил» целиком держит 2 ноября, его отметки на месте", (st, back.get("removed"), back.get("extra"), await отметки("alguses")),
            (200, [D1], [], {D2: {"via": P}, D3: {"via": P}, P: {}}))
-        e = запись(back, "alguses", mode="all")
+        e = запись(await история(), "alguses", mode="all")
         eq("запись целиком в истории держит 2 ноября", (e.get("active"), e.get("left")), (True, [D2]))
         СЕГОДНЯ[0] = N
         eq("возвращённый 1 ноября — в переносе страницы следующего дня", перенос(рн(await сбор(N), "alguses")), [(D1, 300)])
         СЕГОДНЯ[0] = P
-        r, строка, st, back = await вернуть(back, e.get("id"))
+        r, строка, st, back = await вернуть("alguses", D2)
         eq("вернули и целиком: 2 ноября и пустые — отметок нет", (st, back.get("removed"), back.get("extra"), await отметки("alguses")), (200, [D2], [D3, P], {}))
         cr = await сбор()
         a = рн(cr, "alguses")
@@ -688,7 +717,7 @@ async def main():
         hist = await история()
         e = запись(hist, "jvc")
         eq("история: «за день» за 4 ноября", (e.get("mode"), дни(e), e.get("left")), ("solo", [P], [P]))
-        r, строка, st, back = await вернуть(hist, e.get("id"))
+        r, строка, st, back = await вернуть("jvc", P)
         j = рн(await сбор(), "jvc")
         eq("вернули: отметок нет, район к получению целиком", (st, back.get("removed"), back.get("extra"), await отметки("jvc"), j.get("done"), j.get("net_all")), (200, [P], [], {}, False, 1600))
 
@@ -700,7 +729,7 @@ async def main():
         eq("отметки: 2 ноября — «за день», пустые дни и день страницы — целиком", (st1, st2, await отметки("bbay")), (200, 200, {D1: {"via": P}, D2: {"solo": P}, D3: {"via": P}, P: {}}))
         hist = await история()
         eq("в истории одна запись — «за день» за 2 ноября (нажатие без дней с деньгами не показывается)", [(x[1], x[2], x[3]) for x in события(hist, "bbay")], [("solo", [D2], [D2])])
-        r, строка, st, back = await вернуть(hist, запись(hist, "bbay").get("id"))
+        r, строка, st, back = await вернуть("bbay", D2)
         eq("вернули день: отметки «Получил целиком» больше ничего с деньгами не держат — сняты и они", (st, back.get("removed"), back.get("extra"), await отметки("bbay")), (200, [D2], [D1, D3, P], {}))
         cr = await сбор()
         b = рн(cr, "bbay")
@@ -719,8 +748,8 @@ async def main():
         e = запись(hist, "silicon")
         eq("журнала нет — нажатие собрано из отметок", (await журнал("silicon"), str(e.get("id") or "").startswith(f"m:silicon:{P}:"), e.get("mode"), дни(e), e.get("left"), e.get("active")),
            ([], True, "all", [D2], [D2], True))
-        r, строка, st, back = await вернуть(hist, e.get("id"))
-        eq("«Вернуть» шлёт 2 ноября", r.get("sent"), [["POST", BACK, {"district": "silicon", "page": P, "days": [D2], "window": 30}]])
+        r, строка, st, back = await вернуть("silicon", D2)
+        eq("«Вернуть выручку» шлёт 2 ноября, целиком", r.get("sent"), возврат("silicon", P, [D2]))
         eq("ручка: вернула 2 ноября, сняла пустой 3-го и день страницы", (st, back.get("removed"), back.get("extra"), await отметки("silicon")), (200, [D2], [D3, P], {}))
         eq("старая отметка на весь день не тронута", ((await db.checklist_get(D1)).get("cash") or {}).get("done"), True)
         eq("в журнале — одна запись «вернул»", await журнал("silicon"), [("back", "hist", P, [D2, D3, P])])
@@ -738,7 +767,7 @@ async def main():
         eq("отметка дня страницы на десять минут новее отметок переноса", (st1, st2, разрыв > 120, await отметки("bbay")), (200, 200, True, ВСЕ()))
         hist = await история()
         eq("в истории одна запись с деньгами — первое нажатие, держит 2 ноября", [(x[1], x[2], x[3]) for x in события(hist, "bbay")], [("all", [D2], [D2])])
-        r, строка, st, back = await вернуть(hist, запись(hist, "bbay").get("id"))
+        r, строка, st, back = await вернуть("bbay", D2)
         v, _, _ = экран(await сбор(), "bbay")
         eq("вернули: отметка дня страницы снята, хоть и поставлена позже", (st, back.get("removed"), back.get("extra"), await отметки("bbay"), v.get("main")),
            (200, [D2], [D1, D3, P], {}, ["Получил за 02.11", "Соберу завтра"]))
@@ -777,19 +806,20 @@ async def main():
         hist = await история()
         e = запись(hist, "bbay", page=P)
         eq("история: запись страницы 4-го за 3 ноября", (дни(e), e.get("left")), ([D3], [D3]))
-        r, строка, st, back = await вернуть(hist, e.get("id"))
+        r, строка, st, back = await вернуть("bbay", D3)
+        eq("3 ноября: нажатие страницы 4-го — один этот день", (строка.get("press"), r.get("sent")), ([D3], возврат("bbay", P, [D3])))
         eq("ручка: вернула 3 ноября и сняла день страницы 4-го", (st, back.get("removed"), back.get("extra")), (200, [D3], [P]))
         eq("отметки страницы 2 ноября на месте", await отметки("bbay"), {D1: {"via": D2}, D2: {}})
         eq("соседи, «Соберу завтра» и «сдали по факту» не тронуты", (await отметки("silicon"), await отметки("alguses"), (await db.checklist_get(D3)).get("cashfact:bbay")) == чужое_до, True)
-        e2 = запись(back, "bbay", page=D2)
+        e2 = запись(await история(), "bbay", page=D2)
         eq("запись страницы 2 ноября по-прежнему держит свои дни", (e2.get("active"), e2.get("left")), (True, [D1, D2]))
         cr = await сбор()
         b = рн(cr, "bbay")
         eq("B2 к получению: 250 за 3 ноября; у B4 «соберу завтра» как было", (b.get("done"), перенос(b), рн(cr, "alguses").get("later"), рн(cr, "silicon").get("done")), (False, [(D3, 250)], True, True))
-        r, строка, st, back = await вернуть(back, e2.get("id"), cr=cr)
-        eq("вернули и запись страницы 2 ноября (сегодня — 4-е): запрос и запись журнала — со страницей 2 ноября",
-           (r.get("sent"), st, back.get("removed"), back.get("extra"), await отметки("bbay"), (await журнал("bbay"))[-1:]),
-           ([["POST", BACK, {"district": "bbay", "page": D2, "days": [D1, D2], "window": 30}]], 200, [D1, D2], [], {}, [("back", "hist", D2, [D1, D2])]))
+        r, строка, st, back = await вернуть("bbay", D2)
+        eq("вернули и нажатие страницы 2 ноября (сегодня — 4-е): запрос и запись журнала — со страницей 2 ноября",
+           (строка.get("press"), r.get("sent"), st, back.get("removed"), back.get("extra"), await отметки("bbay"), (await журнал("bbay"))[-1:]),
+           ([D1, D2], возврат("bbay", D2, [D1, D2]), 200, [D1, D2], [], {}, [("back", "hist", D2, [D1, D2])]))
         b = рн(await сбор(), "bbay")
         eq("все три дня B2 — в переносе сегодняшней страницы", (b.get("done"), перенос(b), b.get("net_all")), (False, [(D3, 250), (D2, 800), (D1, 100)], 1150))
         st, _ = await post(MARK, {"day": P, "item": "cash:bbay", "done": True})
@@ -881,8 +911,8 @@ async def main():
         hist = await история()
         e = запись(hist, "bbay")
         eq("история: запись страницы 20 ноября за 15 ноября", (e.get("page"), дни(e), e.get("left")), (P2, [день(15)], [день(15)]))
-        r, строка, st, back = await вернуть(hist, e.get("id"), cr=await сбор())
-        eq("«Вернуть» шлёт страницу нажатия — 20 ноября, хотя сегодня 23-е", r.get("sent"), [["POST", BACK, {"district": "bbay", "page": P2, "days": [день(15)], "window": 30}]])
+        r, строка, st, back = await вернуть("bbay", день(15))
+        eq("«Вернуть выручку» шлёт страницу нажатия — 20 ноября, хотя сегодня 23-е", r.get("sent"), возврат("bbay", P2, [день(15)]))
         лишние = back.get("extra") or []
         eq("ручка: вернула 15 ноября и сняла все 31 отметку без денег — от 20 октября до дня страницы", (st, back.get("removed"), len(лишние), лишние[:1], лишние[-1:]),
            (200, [день(15)], 31, [день(-11)], [P2]))
@@ -898,8 +928,7 @@ async def main():
         r2, коды2 = await нажать(await сбор(), "alguses", "Соберу завтра")
         eq("забрали 1 ноября, остальное — «Соберу завтра»", (коды, r2.get("sent"), коды2, await отметки("alguses")),
            ([200], [["POST", LATER, {"day": P, "on": True, "districts": ["alguses"]}]], [200], {D1: {"solo": P}, P: {"later": True}}))
-        hist = await история()
-        r, строка, st, back = await вернуть(hist, запись(hist, "alguses").get("id"))
+        r, строка, st, back = await вернуть("alguses", D1)
         a = рн(await сбор(), "alguses")
         eq("вернули 1 ноября: «Соберу завтра» как стояло", (st, back.get("removed"), back.get("extra"), await отметки("alguses"), a.get("later"), перенос(a)),
            (200, [D1], [], {P: {"later": True}}, True, [(D2, 400), (D1, 300)]))

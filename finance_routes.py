@@ -2217,7 +2217,8 @@ async def handle_day_undo(request):
     except (TypeError, ValueError):
         window = 30
     import owner_routes as _own
-    hist = await _own.cash_history(window, "dist")
+    # view: days — ответ историей «Выручки» по дням (её «Вернуть», 19 дек 2026), иначе — прежней историей распределения
+    hist = await _own.cash_days(window) if str(body.get("view") or "") == "days" else await _own.cash_history(window, "dist")
     return _json({"ok": True, "day": day, "book": await build(day[:7]), **hist})
 
 

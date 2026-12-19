@@ -5328,6 +5328,176 @@ async def _dist_history(since_at: str, first, today) -> list:
     return out
 
 
+async def cash_days(days_back: int = 30) -> dict:
+    """Одна история «Выручки» — по дням, сбор и распределение вместе
+    (владелец, 19 дек 2026: «сейчас это две раздельные истории, поэтому
+    неудобно, когда нечего распределять, и в историю распределения я тоже не
+    могу зайти… придумай, как хитро их объединить в одну историю»; «в самом
+    сборе выручки всё очень хорошо выглядит и всё очень понятно. Сделай
+    понятнее, интуитивно понятно, сразу прозрачно… не дожидаясь, пока что-то
+    нужно будет распределять»). До того — две страницы нажатий (cash_history:
+    «Получил» / «Вернул» и подтверждения / правки раскладки), каждая со своего
+    этапа, а с этапа «Распределение», запертого без выручки, истории было не
+    открыть.
+
+    Учётные дни с начала сбора (_cash_from: не раньше начала учёта) за
+    последние days_back дней, новые первыми; у каждого:
+      districts — районы, где за день было что собирать (суммы района не
+        empty — та же проверка, что прячет пустой район на странице сбора и
+        в замке сбора; у сегодняшнего дня — и район, чья смена ещё идёт):
+        выручка и чаевые по приложению (_cash_amounts — те же числа, что на
+        странице сбора); state: got — получено (отметка cash:<район> или
+        старая на весь день), wait — ещё не получено, live — смена ещё идёт
+        (только сегодня, денег района в итогах нет, как на странице сбора); у
+        полученного — когда и кто (нажатие «Получил» из журнала, без журнала
+        — сама отметка; у отметки «via» без времени — время отметки страницы,
+        с которой получили), page — страница сбора, чья это отметка, и press
+        — дни района в этом ответе, которые держит то же нажатие («Получил»
+        целиком — все дни отметок этой страницы; отметки по дням, solo, —
+        дни с тем же моментом нажатия: «Получил» при идущей смене — все
+        его дни, «забрать за день» — свой один): «Вернуть выручку»
+        возвращает нажатие целиком (cash_back, whole); у неполученного,
+        которое возвращали, — когда и кто вернул;
+      net, tips, need, got, live — выручка и чаевые дня без районов с идущей
+        сменой, сколько районов получать и сколько получено, сколько на смене;
+      dist — распределение дня по книге (finance_routes.build, light):
+        state ok — подтверждено (Барракуда, РП наличными, крипта дня, ЧП, когда
+        и кто), wait — ждём выручку (коды районов, что не получены или ещё на
+        смене — тот же замок, что cash_split у неподтверждённого дня), ready —
+        всё получено и ждёт подтверждения, none — делить нечего, before — до
+        начала учёта; base и src — выручка дня в книге и откуда она (manual —
+        «Собрал по факту», recon — по сверке, пусто — по приложению); у
+        неподтверждённого, которое возвращали, — когда и кто вернул.
+    День без районов и без выручки в книге не идёт. Кто — именем, id наружу
+    не идёт (display_name)."""
+    from datetime import date as _date
+    import finance_routes as fr
+    days_back = max(1, min(int(days_back or 30), 92))
+    today = _biz_date(_now_dubai())
+    t = today.isoformat()
+    since = max(await _cash_from(), (today - timedelta(days=days_back - 1)).isoformat())
+    out = {"days_back": days_back, "today": t, "from": since, "days": []}
+    if since > t:
+        return out
+    d0 = _date.fromisoformat(since)
+    day_list = [(d0 + timedelta(days=i)).isoformat() for i in range((today - d0).days + 1)]
+    try:
+        marks_all = await db.checklist_many(day_list)
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[cash] отметки для истории по дням: {e}")
+        marks_all = {}
+    await _staff_fresh()
+    try:
+        orders = list((await db.orders_from(_bizday.since_utc(since))).values())
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[cash] заказы для истории по дням: {e}")
+        orders = []
+    amounts = {}
+    for d in day_list:
+        amounts[d] = await _cash_amounts(d, orders)
+    try:
+        live = await _cash_live(t)
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[cash] идущие смены для истории: {e}")
+        live = {}
+    # Нажатия журналов: «Получил» / «Вернул» дня в окне не раньше его начала —
+    # с запасом в двое суток на пояс и границу учётного дня.
+    since_at = (datetime.now(timezone.utc) - timedelta(days=(today - d0).days + 2)).isoformat()
+    try:
+        cev = await db.cash_events_since(since_at)
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[cash] журнал для истории по дням: {e}")
+        cev = []
+    try:
+        dev = await db.dist_events_since(since_at)
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[cash] журнал распределения для истории по дням: {e}")
+        dev = []
+    cells: dict = {}
+    for e in sorted(cev, key=lambda e: _cash_ts(e.get("at"))):
+        for d in e.get("days") or []:
+            cells.setdefault((str(e.get("district") or ""), str(d)), []).append(e)
+    dists: dict = {}
+    for e in sorted(dev, key=lambda e: _cash_ts(e.get("at"))):
+        dists.setdefault(str(e.get("day") or ""), []).append(e)
+    presses: dict = {}       # нажатие «Получил» (район, страница, момент у отметок по дням) → [(день, строка)]
+    book: dict = {}
+    for month in sorted({d[:7] for d in day_list}):
+        try:
+            for r in (await fr.build(month, light=True)).get("days") or []:
+                book[r.get("day")] = r
+        except Exception as e:                               # noqa: BLE001
+            log.warning(f"[cash] книга {month} для истории по дням: {e}")
+    for d in reversed(day_list):
+        mk, am = marks_all.get(d) or {}, amounts.get(d) or {}
+        legacy = (mk.get("cash") or {}) if (mk.get("cash") or {}).get("done") else None
+        rows = []
+        for oid in OFFICE_IDS:
+            a = am.get(oid) or {}
+            m = mk.get(f"cash:{oid}") or {}
+            got = legacy is not None or bool(m.get("done"))
+            on = d == t and oid in live and not got
+            if (not a or a.get("empty")) and not on:
+                continue
+            evs = cells.get((oid, d)) or []
+            row = {"id": oid, "code": OFFICE_CODES.get(oid, ""), "name": OFFICE_NAMES.get(oid, oid),
+                   "net": int(a.get("net") or 0), "tips": int(a.get("tips") or 0),
+                   "state": "got" if got else ("live" if on else "wait"),
+                   "at": "", "by": "", "page": "", "press": [], "back_at": "", "back_by": ""}
+            if got and legacy is not None and not m.get("done"):
+                row["at"], row["by"] = str(legacy.get("at") or ""), staff.display_name(legacy.get("by"), "")
+            elif got:
+                row["page"] = _cash_holder(m, d)
+                m_at = str(m.get("at") or "")
+                if not m_at and m.get("via"):
+                    m_at = str(((marks_all.get(str(m["via"])) or {}).get(f"cash:{oid}") or {}).get("at") or "")
+                g = next((e for e in reversed(evs) if e.get("kind") == "got"), None)
+                # нажатие журнала — то, что поставило отметку (или позже неё), а не прежнее, которое вернули
+                if g is not None and (not m_at or _cash_ts(g.get("at")) >= _cash_ts(m_at) - 120):
+                    row["at"], row["by"] = str(g.get("at") or ""), str(g.get("by") or "—")
+                else:
+                    row["at"], row["by"] = m_at, staff.display_name(m.get("by"), "")
+                # одно нажатие: «Получил» целиком — одно на страницу; отметки по дням
+                # (solo: «забрать за день», «Получил» при идущей смене) — одним моментом
+                presses.setdefault((oid, row["page"], f"solo {row['at'] or d}" if m.get("solo") else ""), []).append((d, row))
+            elif evs and evs[-1].get("kind") == "back":
+                row["back_at"], row["back_by"] = str(evs[-1].get("at") or ""), str(evs[-1].get("by") or "—")
+            rows.append(row)
+        cnt = [r for r in rows if r["state"] != "live"]
+        b = book.get(d)
+        dist = {"state": "none", "base": None, "src": "", "aside": None, "collected": None, "cr_in": None,
+                "np_plus": None, "at": "", "by": "", "wait": [], "undo_at": "", "undo_by": ""}
+        if b is not None:
+            base = b.get("base")
+            dist.update(base=(round(float(base), 2) if base is not None else None),
+                        src=str(b.get("handed_src") or ""))
+            wait = [r["code"] for r in rows if r["state"] != "got"]
+            if b.get("before"):
+                dist["state"] = "before"
+            elif b.get("ok"):
+                dist.update(state="ok", aside=b.get("aside"), collected=b.get("collected"), cr_in=b.get("cr_in"),
+                            np_plus=b.get("np_plus"), at=str(b.get("ok_at") or ""), by=str(b.get("ok_by") or ""))
+            elif wait:
+                dist.update(state="wait", wait=wait)
+            elif (base or 0) > 0:
+                dist["state"] = "ready"
+            if dist["state"] != "ok":
+                de = dists.get(d) or []
+                if de and de[-1].get("kind") == "undo":
+                    dist.update(undo_at=str(de[-1].get("at") or ""), undo_by=str(de[-1].get("by") or "—"))
+        if not rows and dist["state"] not in ("ok", "ready"):
+            continue
+        out["days"].append({"day": d, "today": d == t,
+                            "net": sum(r["net"] for r in cnt), "tips": sum(r["tips"] for r in cnt),
+                            "need": len(cnt), "got": sum(1 for r in cnt if r["state"] == "got"),
+                            "live": len(rows) - len(cnt), "districts": rows, "dist": dist})
+    for лист in presses.values():
+        дни = sorted(d for d, _ in лист)
+        for _, row in лист:
+            row["press"] = дни
+    return out
+
+
 async def cash_detail(oid: str, days: list) -> dict:
     """Расклад района за названные дни — страница записи «Истории сбора»
     (владелец, 13 дек 2026: «сделай так чтобы в истории сбора можно было
@@ -5405,6 +5575,18 @@ async def handle_cash_history(request):
 
 
 @require_owner
+async def handle_cash_days(request):
+    """GET /api/owner/cash-round/days?days=30 — одна история «Выручки» по
+    дням: сбор по районам и распределение дня вместе (cash_days)."""
+    try:
+        days = int(request.query.get("days") or 30)
+    except ValueError:
+        days = 30
+    return web.json_response(await cash_days(days), headers=CORS_HEADERS,
+                             dumps=lambda o: __import__("json").dumps(o, default=str))
+
+
+@require_owner
 async def handle_cash_detail(request):
     """GET /api/owner/cash-round/detail?district=&days=2026-12-10,2026-12-11 —
     расклад района за дни записи «Истории сбора» (cash_detail): водители,
@@ -5425,7 +5607,8 @@ async def handle_cash_detail(request):
                              dumps=lambda o: __import__("json").dumps(o, default=str))
 
 
-async def cash_back(oid: str, page: str, days: list, who: str, name: str = "") -> tuple[list, list]:
+async def cash_back(oid: str, page: str, days: list, who: str, name: str = "",
+                    whole: bool = False) -> tuple[list, list]:
     """«Вернуть» из «Истории сбора»: снять отметки «получил» у названных дней,
     которые держит нажатие со страницы page (владелец, 4 ноя 2026: «сделай
     возможность возвращать выручку назад»). Отвечает (removed, extra):
@@ -5454,7 +5637,15 @@ async def cash_back(oid: str, page: str, days: list, who: str, name: str = "") -
     и района не закрывают: лишними они не снимаются. Ничего не вернули —
     ничего и не снимается. День без денег — тот же, что прячут история и
     страница сбора: ни наличных, ни расхода, ни чая (_cash_amounts → empty);
-    не сосчитали — отметки остаются."""
+    не сосчитали — отметки остаются.
+
+    whole — вернуть нажатие целиком (страница района за день в «Истории
+    выручки», 19 дек 2026: история по дням, «Вернуть выручку» — у района
+    одного дня). Названный день держит «Получил» целиком — снимаются и все
+    остальные его отметки этой страницы (extra), с деньгами и без: вернуть
+    часть дней нажатия значило бы оставить район на странице нажатия
+    «Выручка собрана», а возвращённый день — за ней до смены суток.
+    Названный день — «забрать за день» (solo) — только он."""
     from datetime import date as _date
     key = f"cash:{oid}"
     want = sorted(set(days))
@@ -5474,7 +5665,9 @@ async def cash_back(oid: str, page: str, days: list, who: str, name: str = "") -
     extra = []
     # Что «Получил целиком» этой страницы держит и после возврата.
     rest = sorted(d for d, m in held.items() if d not in removed and not m.get("solo"))
-    if removed and rest:
+    if whole and rest and any(not held[d].get("solo") for d in removed):
+        extra = rest                                         # нажатие целиком
+    elif removed and rest:
         try:
             await _staff_fresh()
             orders = list((await db.orders_from(_bizday.since_utc(rest[0]))).values())
@@ -5499,7 +5692,7 @@ async def cash_back(oid: str, page: str, days: list, who: str, name: str = "") -
 
 @require_owner
 async def handle_cash_back(request):
-    """POST /api/owner/cash-round/back {district, page, days: [...], window?} —
+    """POST /api/owner/cash-round/back {district, page, days: [...], whole?, window?, view?} —
     вернуть выручку (владелец, 4 ноя 2026: «сделай возможность возвращать
     выручку назад»; «Получил» дважды за три дня нажимали случайно): снять
     отметки «получил» у названных дней, которые держит нажатие со страницы
@@ -5509,7 +5702,10 @@ async def handle_cash_back(request):
     странице так и стоял бы «Выручка собрана» при возвращённом дне в
     переносе). Дни снова едут переносом на текущую страницу сбора —
     _cash_chain их больше не прячет. Книга и «сдали по факту» не трогаются.
-    Отвечает историей (window — её глубина в днях)."""
+    whole: true — нажатие целиком (со страницы района за день в «Истории
+    выручки»): с названными днями — все отметки того же «Получил» этой
+    страницы (cash_back). Отвечает историей (window — её глубина в днях;
+    view: days — историей по дням, cash_days)."""
     try:
         body = await request.json()
     except Exception:
@@ -5530,15 +5726,18 @@ async def handle_cash_back(request):
     who = str(request.get("owner_id") or "")
     u = request.get("owner_user") or {}
     name = (u.get("full_name") or f'{u.get("first_name", "")} {u.get("last_name", "")}').strip()
-    removed, extra = await cash_back(oid, page, days, who, name)
+    whole = body.get("whole") is True
+    removed, extra = await cash_back(oid, page, days, who, name, whole=whole)
     log.info(f"[cash] {OFFICE_CODES.get(oid, oid)}: вернули из истории за {', '.join(removed) or 'ничего'}"
-             f"{' · с ними сняты отметки дней без денег: ' + ', '.join(extra) if extra else ''}"
+             f"{(' · с ними — остальные дни нажатия: ' if whole else ' · с ними сняты отметки дней без денег: ') + ', '.join(extra) if extra else ''}"
              f" (страница {page}) — {staff.display_name(who, name)}")
     try:
         window = int(body.get("window") or 30)
     except (TypeError, ValueError):
         window = 30
-    return web.json_response({"ok": True, "removed": removed, "extra": extra, **(await cash_history(window))},
+    # view: days — ответ историей по дням (её «Вернуть», 19 дек 2026), иначе — прежней историей нажатий
+    hist = await cash_days(window) if str(body.get("view") or "") == "days" else await cash_history(window)
+    return web.json_response({"ok": True, "removed": removed, "extra": extra, **hist},
                              headers=CORS_HEADERS,
                              dumps=lambda o: __import__("json").dumps(o, default=str))
 
@@ -7224,6 +7423,8 @@ def setup(app):
     app.router.add_get(             "/api/owner/cash-round/driver", handle_cash_driver)
     app.router.add_route("OPTIONS", "/api/owner/cash-round/history", handle_cash_history)
     app.router.add_get(             "/api/owner/cash-round/history", handle_cash_history)
+    app.router.add_route("OPTIONS", "/api/owner/cash-round/days", handle_cash_days)
+    app.router.add_get(             "/api/owner/cash-round/days", handle_cash_days)
     app.router.add_route("OPTIONS", "/api/owner/cash-round/detail", handle_cash_detail)
     app.router.add_get(             "/api/owner/cash-round/detail", handle_cash_detail)
     app.router.add_route("OPTIONS", "/api/owner/cash-round/back", handle_cash_back)

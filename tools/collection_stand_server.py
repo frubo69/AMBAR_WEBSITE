@@ -39,6 +39,12 @@ B1 и B5 — смена идёт. «Получил» ставит настоящ
                         (парковка 25) — он ждёт согласования; со страницы расклада путь к нему:
                         водитель → «Расходы ждут согласования» → «Расходы смены» и назад по шагам
 
+    python3 tools/collection_stand_server.py 8851 hist2  # раскладка «История выручки» по дням
+
+Раскладка hist2 — «История выручки» одна, по дням (владелец, 19 дек 2026: «придумай, как хитро
+их объединить в одну историю»): шесть дней с начала учёта, у каждого сбор и распределение в своём
+состоянии (см. расставить_дни).
+
 STAR: http://127.0.0.1:8851/owner/  → «Учёт» → «Выручка»
 
 Вход без Telegram: владелец — учётная запись 1. Стенд никому ничего не шлёт: токены ботов и
@@ -104,7 +110,7 @@ owner_auth.require_owner = _стенд_владелец
 import bizday, db, backdate                                        # noqa: E402
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8851
-CASE = sys.argv[2] if len(sys.argv) > 2 else ""          # "bar" — «Распределение», "hist" — «История сбора» (см. шапку)
+CASE = sys.argv[2] if len(sys.argv) > 2 else ""          # "bar" — «Распределение», "hist" — «История сбора», "hist2" — «История выручки» по дням (см. шапку)
 MODULES = ["owner_routes", "broadcast_routes", "stock_routes", "expense_routes", "qr_routes", "wallet_routes",
            "clients_routes", "stock_value", "finance_routes", "trainee_routes", "rates", "supply_routes",
            "operator_routes"]
@@ -251,7 +257,98 @@ async def расставить_историю():
     return {"today": today, "carry": [d1, d2], "case": "hist"}
 
 
-РАСКЛАДКИ = {"bar": расставить_распределение, "hist": расставить_историю}
+async def расставить_дни():
+    """Раскладка hist2 — «История выручки» по дням (19 дек 2026): учёт с дня −6, в
+    каждом дне сбор и распределение в своём состоянии. −6: B3 и B4 получены, распределено; −5: B4
+    получен, распределили и вернули к распределению; −4: B2 и B3 получены, B5 — нет (ждём выручку);
+    −3: B3 и B4 получены, распределено, крипта дня 1 900; −2: выручки нет (в истории дня нет); вчера:
+    B2, B3, B4 получены, не распределено; сегодня: B1 и B5 — смена идёт, B4 закрыт и получен. «Получил»
+    — настоящей функцией сервера (cash_receive, «за день»), время нажатия — ночью после дня;
+    подтверждение и возврат распределения — теми же записями, что пишут ручки (fin_days и журнал)."""
+    import crypto_book as cb, fin_start, finance_routes as fr, owner_routes as own, pay_notify, rates, tron, wallet_routes as wr
+    d = db._db
+    for c in ("orders", "shift_opens", "shift_days", "driver_days", "checklist", "cash_events", "fin_days",
+              "dist_events", "fin_entries", "crypto_moves", "shift_recon"):
+        await d[c].delete_many({})
+    if hasattr(db, "_ORDERS_WIN"):
+        db._ORDERS_WIN.clear()                           # окно заказов держится в памяти
+
+    async def _курс(*a, **k):
+        return {"rates": [{"code": "USD", "aed": 3.6725, "cash_aed": 3.67}]}
+    async def _молча(*a, **k):
+        return None
+    async def _old():
+        return []
+    async def _bal(a):
+        return {"usdt": 0.0, "trx": 0.0, "unknown": False}
+    async def _tr(a, limit=200, pages=6, min_ts=0):
+        return []
+    rates.get_rates = _курс
+    pay_notify.tell_safe = _молча
+    wr.TRON_RECEIVE_ADDRESS = "TStandWallet0000000000000000000001"
+    wr.old_addresses = _old
+    tron.get_balance, tron.get_transfers = _bal, _tr
+
+    today = bizday.biz_day()
+    день = lambda k: (bizday.day_start(today) - timedelta(days=k)).strftime("%Y-%m-%d")
+    ночью = lambda day, m=0: bizday.day_start(day) + timedelta(hours=17, minutes=m)   # ~03:00 по Дубаю следующей ночи
+    for m in {день(6)[:7], today[:7]}:
+        await db.fin_month_set(m, {"norm": 8700})
+    await fin_start.set_day(день(6), "стенд")
+    await cb.sync()
+    n = [0]
+    async def заказ(day, office, driver, total, **k):
+        n[0] += 1
+        await _заказ(n[0], day, office, driver, total, **k)
+    await заказ(день(6), "silicon", "Игнат", 4200, tip=50)
+    await заказ(день(6), "alguses", "Лев", 3800)
+    await заказ(день(5), "alguses", "Матвей", 5100, tip=80)
+    await заказ(день(4), "silicon", "Кирилл", 2600)
+    await заказ(день(4), "bbay", "Денис", 1900)
+    await заказ(день(4), "tecom", "Виктор", 3300, tip=30)
+    await заказ(день(3), "silicon", "Игнат", 2750)
+    await заказ(день(3), "alguses", "Лев", 4460, tip=40)
+    await заказ(день(3), "alguses", "Матвей", 1900, payment_method="crypto", paid=True)
+    await заказ(день(1), "bbay", "Егор", 2150)
+    await заказ(день(1), "silicon", "Кирилл", 3020, tip=20)
+    await заказ(день(1), "alguses", "Лев", 2880)
+    await заказ(today, "alguses", "Матвей", 1640)
+    await cb.sync()
+    now = datetime.now(timezone.utc)
+    for oid in ("jvc", "tecom"):                         # смена идёт
+        s = next(x for x in СОСТАВ if x["district"] == oid)
+        await db.shift_open(today, oid, {"opened_at": now, "operator": s["operator"],
+                                         "drivers": {nm: True for nm in s["drivers"]}})
+        for nm in s["drivers"]:
+            await db.save_driver_day(today, nm, {"working": True, "shift_open_at": now, "shift_close_at": None})
+
+    async def получил(day, oid, m, кто="Савва"):
+        await own.cash_receive(today, oid, True, "1", day, кто)
+        at = (ночью(day, m) if day != today else now - timedelta(minutes=m)).astimezone(timezone.utc).isoformat()
+        await d.cash_events.update_many({"district": oid, "days": day, "kind": "got"}, {"$set": {"at": at}})
+        mk = ((await db.checklist_many([day])).get(day) or {}).get(f"cash:{oid}") or {}
+        await db.checklist_put(day, f"cash:{oid}", {**mk, "at": at})
+    for day, oid, m in ((день(6), "silicon", 2), (день(6), "alguses", 9), (день(5), "alguses", 4),
+                        (день(4), "silicon", 1), (день(4), "bbay", 6), (день(3), "silicon", 3), (день(3), "alguses", 7),
+                        (день(1), "bbay", 2), (день(1), "silicon", 5), (день(1), "alguses", 11), (today, "alguses", 15)):
+        await получил(day, oid, m)
+
+    async def распределил(day, aside, collected, m=30):
+        at = ночью(day, m).astimezone(timezone.utc)
+        await db.fin_day_set(day, {"aside": aside, "collected": collected, "ok": True, "ok_at": at, "ok_by": "Савва", "by": "Савва"})
+        await fr._dist_log("ok", day, "Савва", at=at.isoformat(), aside=aside, collected=collected)
+    await распределил(день(6), 4000, 2500)
+    await распределил(день(5), 2500, 2000)
+    await распределил(день(3), 3500, 1500)
+    # −5: вернули к распределению — как ручка book/day/undo
+    await db.fin_day_set(день(5), {"by": "Савва"}, unset=["ok", "ok_at", "ok_by", "norm"])
+    await fr._dist_log("undo", день(5), "Савва", at=ночью(день(5), 52).astimezone(timezone.utc).isoformat(),
+                       aside=2500, collected=2000)
+    wr._drop_cache()
+    return {"today": today, "carry": [день(1)], "case": "hist2"}
+
+
+РАСКЛАДКИ = {"bar": расставить_распределение, "hist": расставить_историю, "hist2": расставить_дни}
 
 
 async def seed(app):

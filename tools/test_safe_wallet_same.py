@@ -221,6 +221,12 @@ def _line(src, head):
     return m.group(0) if m else None
 
 
+def _const(src, head):
+    """Стрелочная функция в const: от заголовка до первой «};» в конце строки."""
+    m = re.search(r"^" + re.escape(head) + r".*?\};\n", src, re.S | re.M)
+    return m.group(0) if m else None
+
+
 УЗЕЛ = r"""
 const F = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'));
 // ── малый DOM ──
@@ -427,7 +433,12 @@ const put = b => { try{ fbApply(JSON.parse(JSON.stringify(b))); return null; }ca
              # сверка книги с кошельком на главном экране «Кошелька» (16 дек 2026)
              "walSgn": (_line, "function walSgn(v, plus){"), "walDiffTd": (_fn, "function walDiffTd(v){"),
              "walShiftsHtml": (_fn, "function walShiftsHtml(sh, mon){"), "walReconHtml": (_fn, "function walReconHtml(rc, from){"),
-             "walDaysHtml": (_fn, "function walDaysHtml(rc){")}
+             "walDaysHtml": (_fn, "function walDaysHtml(rc){"),
+             # пометка «отчёт загружен …» под заголовком «Кошелька» (19 дек 2026) и время, на котором она стоит
+             "walRepMark": (_fn, "function walRepMark(d){"), "walSubMark": (_fn, "function walSubMark(d, прежнее){"),
+             "_tsMs": (_const, "const _tsMs = x => {"), "_slDay": (_line, "const _slDay = "),
+             "_dayName": (_const, "const _dayName = d => {"), "_utcDate": (_fn, "function _utcDate(iso){"),
+             "_hm": (_const, "const _hm = iso => {")}
 
 
 def узел(src, данные):

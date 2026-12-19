@@ -659,12 +659,12 @@ out.head = STATS;
 global.SFY = {busy: new Set()}; global.sfyDayLabel = d => ({date: d.slice(8), wd: ''}); global.sfyDeltaCls = () => '';
 global.sfySigned = v => String(v); global.sfySource = () => '';
 out.safeRows = S.days.map(d => (/data-sf="crypto">([^<]*)</.exec(sfyPendRow(d)) || [])[1] || '');
-// «История» распределения: строки — по записям настоящего журнала; запись до 12 дек и запись без крипты — руками
-global._dayName = d => d; global.CRH_FIELD = {}; global._hm = () => '';
-const meta = e => (/<u>(.*?)<\/u>/.exec(crHistDistRow(e)) || [])[1] || '';
-out.hist = S.journal.map(meta).concat([
-  meta({kind: 'ok', day: '2026-12-05', aside: 100, collected: 50, collected_cr: 30, np_plus: 20, base: 170, by: 'Старший'}),
-  meta({kind: 'ok', day: '2026-12-10', aside: 8000, collected: 8000, cr_in: 0, np_plus: 0, base: 16000, by: 'Старший'})]);
+// «История выручки» (с 19 дек 2026 — одна, по дням): распределение дня — «РП криптой» дня из книги
+// (dist.cr_in, как его отдаёт cash_days: то же cr_in дня книги); у дня без крипты строки нет
+global._dayName = d => d; global._hm = () => ''; global._slDay = d => d; global.sdcMoney = v => String(v);
+const rhCr = d => (/<p class="rh-cr">(.*?)<\/p>/.exec(crHistDistHtml({day: d.day, live: 0,
+  dist: {state: 'ok', base: d.base, src: '', aside: d.aside, collected: d.collected, cr_in: d.cr_in, np_plus: d.np_plus, at: '', by: 'Старший'}})) || [])[1] || '';
+out.hist = S.days.map(rhCr);
 // проверочный случай с сервера (8–11 дек 2026): «Касса дня», строка дня «Сейфа», сколько в кармане
 out.caseDays = S.case.days.map(d => { dom(null); const p = cdyPreview(d); return [p.aside, p.cr, p.collected, p.np, p.cr + p.collected]; });
 out.caseSafe = S.case.days.map(d => (/data-sf="crypto">([^<]*)</.exec(sfyPendRow(d)) || [])[1] || '');
@@ -680,7 +680,7 @@ def экран(снимок, спросить, src=None):
     пост = "\n".join(l for l in src.split("\n") if l.startswith("const CDY_STEP = ") or l.startswith("const CDY_DIALS = "))
     части = []
     for f in ("cdyTyped", "cdyPreview", "cdyDialGrid", "cdyDialVal", "cdyDialPos", "cdyDialRange", "fbCrHave", "fbCrHintHtml", "apCrHintHtml", "fbRpInRows", "fbRpInHtml",
-              "sfyPendRow", "crHistDistRow"):
+              "sfyPendRow", "crHistDistSt", "crHistWhen", "crHistWho", "crHistDistHtml"):
         try:
             части.append(_функция(src, f))
         except ValueError:
@@ -739,11 +739,8 @@ def страница(снимок, src=None):
        э["head"], ["Отложено 19750 AED", "Дней 4 дня", "В среднем 4938 в день"])
     eq("строка дня в «Сейфе»: «РП криптой» — вся крипта дня, и та, что больше нормы; у дня без крипты строки нет",
        э["safeRows"], ["РП криптой · 11350 AED", "РП криптой · 7000 AED", "", "РП криптой · 400 AED"])
-    eq("«История» распределения: «криптой» — крипта дня из записи журнала (подтверждение и возврат); у записи до 12 дек — вписанное тогда; нет крипты — слова нет",
-       э["hist"], ["за 2026-12-08 · Барракуда 12725 · РП+ 0 · криптой 11350 · ЧП 12725 · Старший",
-                   "за 2026-12-08 · Барракуда 12725 · РП+ 0 · криптой 11350 · ЧП 12725 · Старший",
-                   "за 2026-12-05 · Барракуда 100 · РП+ 50 · криптой 30 · ЧП 20 · Старший",
-                   "за 2026-12-10 · Барракуда 8000 · РП+ 8000 · ЧП 0 · Старший"])
+    eq("«История выручки», распределение дня: «РП криптой» — вся крипта дня, как в «Сейфе»; у дня без крипты строки нет",
+       э["hist"], ["РП криптой · 11350 AED", "РП криптой · 7000 AED", "", "РП криптой · 400 AED"])
     eq("случай с сервера, «Касса дня»: 9 декабря — Барракуда 8 500, РП криптой 6 920, РП наличными 1 780, ЧП за день 6 570, РП+ всего 8 700; 8, 10 и 11-го криптой 11 350, 3 000 и 1 900",
        (э["caseDays"][1], [x[1] for x in э["caseDays"]], [x[2] for x in э["caseDays"]]),
        ([8500, 6920, 1780, 6570, 8700], [11350, 6920, 3000, 1900], [0, 1780, 5700, 6800]))
@@ -752,8 +749,8 @@ def страница(снимок, src=None):
     eq("всплывающее после подтверждения называет крипту дня рядом с наличными РП+",
        src.count("""РП+ ${fbFmt(nb.collected)}${\n    nb.cr_in ? ' + криптой ' + fbFmt(nb.cr_in) : ''}"""), 1)
     # прежних слов и полей на странице нет
-    eq("страница не шлёт и не правит «РП+ криптой»: поле осталось только в чтении прежней истории",
-       (src.count("collected_cr"), src.count("field: 'collected_cr'"), src.count("cdCrypto'"), src.count("fbCrFree")), (2, 0, 0, 0))
+    eq("страница не шлёт и не правит «РП+ криптой»: поля на странице нет вовсе (его читала прежняя история распределения, убрана 19 дек 2026)",
+       (src.count("collected_cr"), src.count("field: 'collected_cr'"), src.count("cdCrypto'"), src.count("fbCrFree")), (0, 0, 0, 0))
     eq("прежних «свободной крипты» и пределов дня на странице нет",
        [k for k in ("free_days", "cr_max", "cr_sug", "cr_left", "free_fact", "Свободная крипта", "Свободной крипты", "из свободной") if k in src], [])
     eq("«на следующие дни» страница ничего не откладывает: ни строки, ни чисел о закрытой норме и переносе",
@@ -942,12 +939,12 @@ async def поломки():
      r"""<p class="sf-day-crypto" data-sf="crypto">РП криптой · ${fbFmt(Math.min(d.cr_in, d.norm || 0))} AED</p>"""),
     ("строки «РП криптой» у дня в «Сейфе» нет",
      r"""${d.cr_in ? `<p class="sf-day-crypto" data-sf="crypto">""", r"""${false ? `<p class="sf-day-crypto" data-sf="crypto">"""),
-    ("в «Истории» распределения крипта дня не читается",
-     r"""const cr = +(e.cr_in != null ? e.cr_in : e.collected_cr) || 0;""", r"""const cr = +(e.collected_cr != null ? e.collected_cr : 0) || 0;"""),
-    ("в «Истории» распределения у записей до 12 дек крипты нет",
-     r"""const cr = +(e.cr_in != null ? e.cr_in : e.collected_cr) || 0;""", r"""const cr = +(e.cr_in != null ? e.cr_in : 0) || 0;"""),
-    ("в «Истории» распределения «криптой» стоит и без крипты",
-     r"""cr ? `криптой ${money(cr)}` : '', e.np_plus != null""", r"""`криптой ${money(cr)}`, e.np_plus != null"""),
+    ("в «Истории выручки» у распределения дня крипты не видно",
+     r"""+ (+s.cr_in ? `<p class="rh-cr">РП криптой · ${fbFmt(s.cr_in)} AED</p>` : '')""", r"""+ ''"""),
+    ("в «Истории выручки» «РП криптой» стоит и без крипты",
+     r"""+ (+s.cr_in ? `<p class="rh-cr">""", r"""+ (true ? `<p class="rh-cr">"""),
+    ("в «Истории выручки» крипта дня срезается по норму",
+     r"""РП криптой · ${fbFmt(s.cr_in)} AED</p>""", r"""РП криптой · ${fbFmt(Math.min(s.cr_in, 8000))} AED</p>"""),
     ("всплывающее после подтверждения крипту дня не называет",
      r"""nb.cr_in ? ' + криптой ' + fbFmt(nb.cr_in) : ''} · ЧП""", r"""''} · ЧП"""),
     ("у «Кассы дня» осталась третья шкала",

@@ -370,9 +370,9 @@ const код = [
   надо(/\nlet CR_GO = 0;\n/, 'CR_GO'),
   взять(/\nlet CR_DIRECT = false;\n/),            // на прежней странице его нет — тогда пункты провалятся, не прогон
   надо(/\nlet CR_POS = 0;\n/, 'CR_POS'),
-  надо(/\nlet CRH = \{[^\n]*\n/, 'CRH'),
+  fn('crHistBlank'), надо(/\nlet CRH = crHistBlank\(\);\n/, 'CRH'), fn1('crHistDay'), fn('crHistOn'),
   fn('accCashRound', true), fn('crDist', true), fn('crDistBack'), fn('crDistOpenDay'),
-  fn('crHist', true), fn('crHistBack'), fn('crStage'), fn('crDistState'), fn1('crWaitTxt'),
+  fn('crHist'), fn('crHistBack'), fn('crStage'), fn('crDistState'), fn1('crWaitTxt'),
   fn('crDistDays'), fn1('crWait'), fn1('crDayInfo'), fn1('crDayReady'), fn1('crDayWait'), fn1('crDistBook'),
   fn1('crDayBookWait'), fn1('crDayOpen'), fn1('crDayCodes'),
   fn1('fbBook'), fn1('fbDayOf'), fn1('fbStale'),
@@ -523,8 +523,9 @@ FB.months = {}; for(const [m, b] of Object.entries(DATA.books || {})) FB.months[
 await fbDayOk(DATA.D1, true); await тик();
 out.касса_подтвердила = {зов: зов.filter(x => /cklRefresh|book\\/day\\/ok/.test(x)), CKL: CKL, CKL_CNT: CKL_CNT};
 зов.length = 0; CKL = {day: ДЕНЬ, rows: []}; CKL_CNT = {late: 0};
-CRH = {open: true, kind: 'dist', data: {dist: [{id: 'x1', day: DATA.D1, active: true, aside: 1, collected: 2}]}, back: null, back2: null, page: ДЕНЬ, busy: false, sel: []};
-await crHistDistUndo('x1'); await тик();
+CRH = Object.assign(crHistBlank(), {open: true, page: ДЕНЬ,
+  data: {days: [{day: DATA.D1, districts: [], dist: {state: 'ok', aside: 1, collected: 2}}]}});
+await crHistDistUndo(DATA.D1); await тик();
 out.отменили = {зов: зов.filter(x => /cklRefresh|book\\/day\\/undo/.test(x)), CKL: CKL, CKL_CNT: CKL_CNT};
 CRH.open = false;
 return out;
@@ -733,9 +734,9 @@ async def прогон(порча=None):
      ("страница", None, "ACC_BACK = () => { CR_DAY = d0; CR_GO = 2; CR_DIRECT = direct; accOpen('cashround'); };",
       "ACC_BACK = () => { CR_DAY = d0; CR_GO = 2; accOpen('cashround'); };")),
     ("«История» не запоминает прямой заход",
-     ("страница", None, "direct: CRH.open ? !!CRH.direct : !!(CRD.open && CRD.direct),", "direct: false,")),
+     ("страница", None, "direct: from2 && !!CRD.direct,", "direct: false,")),
     ("«История» теряет прямой заход",
-     ("страница", None, "  if(dist){ CR_GO = 2; CR_DIRECT = direct; }", "  if(dist){ CR_GO = 2; }")),
+     ("страница", None, "  if(from2){ CR_GO = 2; CR_DIRECT = direct; }", "  if(from2){ CR_GO = 2; }")),
     ("чек-лист не снимает оболочку страницы сбора",
      ("страница", None, "classList.remove('apg', 'sdc');", "classList.remove('apg');")),
     ("подтверждение на этапе не перечитывает значок вкладки",

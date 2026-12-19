@@ -13,16 +13,18 @@
 
 Теперь прошлые дни, выручку за которые забрали, в список не идут: в нём только
 то, что ещё получать. Вернуть забранный день — в «Истории сбора» («Вернуть»),
-как и у района, полученного целиком.
+как и у района, полученного целиком; с 19 дек 2026 — в «Истории выручки» по
+дням: день → район → «Вернуть выручку» на странице района (нажатие целиком).
 
 А. Сервер, настоящие ручки STAR на базе в памяти (mongomock): /api/owner/cash-round,
-   /checklist/mark, /cash-round/history, /cash-round/back. Сервер не менялся —
-   здесь он даёт странице её настоящие ответы и принимает её настоящие запросы.
+   /checklist/mark, /cash-round/days, /cash-round/back. Здесь сервер даёт
+   странице её настоящие ответы и принимает её настоящие запросы.
 Б. Страница, настоящие функции из owner/index.html в node на маленьком DOM с
    разбором разметки: карточка района (sdcDistrict, sdcDay и что они зовут),
-   нажатия (crToggle, crTakeDay), строка истории и «Вернуть» (crHistRow,
-   crHistUndo). Нажатие исполняет onclick кнопки; запрос, который страница при
-   этом послала, уходит в ручку из А, и следующая карточка рисуется на её ответе.
+   нажатия (crToggle, crTakeDay), район дня «Истории выручки» и «Вернуть
+   выручку» на странице района (crHistDRow, crBrkRender, crHistUndo). Нажатие
+   исполняет onclick кнопки; запрос, который страница при этом послала, уходит
+   в ручку из А, и следующая карточка рисуется на её ответе.
 
 Три истории, три района:
   • B1 — как у владельца: два прошлых дня, смена идёт → «Получил за 2 дня» →
@@ -53,6 +55,12 @@ import db, owner_routes as own, config_staff as staff, owner_auth     # noqa: E4
 
 PAGE = os.environ.get("AMBAR_PAGE") or os.path.join(ROOT, "owner", "index.html")
 FAIL = []
+
+
+def dig(o, *ks):
+    for k in ks:
+        o = (o or {}).get(k) if isinstance(o, dict) else None
+    return o
 
 
 def eq(имя, дали, ждём):
@@ -147,13 +155,17 @@ const Telegram = {WebApp: {HapticFeedback: {impactOccurred(){}, notificationOccu
 const luc = (n, cls) => '<svg data-i="' + n + '"' + (cls ? ' class="' + cls + '"' : '') + '></svg>';
 const fmt = v => String(Math.round(v || 0));
 const _toast = t => { TOAST.push(t); };
-const askYes = async () => true;
+const ASK = []; const askYes = async t => { ASK.push(t); return true; };
+const document = {getElementById: id => id === 'accMid' ? BODY : null};
 let CR = F.cr, CR_OPEN = new Set(), CR_BUSY = false, CKL = 1, FB_CR_AT = 1;
 let CRD = {open: false};
 let SDC = {open: new Set(), days: new Set(), calc: new Set(), stage: 1};
 let CR_DRV_OPEN = new Set();
-let CRH = {open: true, kind: 'cash', data: F.hist || null, busy: false};
+let CRH = {open: true, data: F.hist || null, busy: false, day: F.day || ''};
+let CRB = {open: false, ev: null, data: null, pos: 0, at: 0}, BACKS = 0;
 const crRender = () => { RENDERS++; }, crBookDrop = () => {}, crHistRender = () => {};
+// после возврата — назад на страницу дня (crBrkBack): здесь — заглушкой; расклад дней — не здесь
+const crBrkBack = () => { BACKS++; }, crHistOn = () => false, crBrkDay = () => '';
 const ownerApi = {ownerFetch: async (url, o) => { o = o || {}; SENT.push([o.method || 'GET', url, o.body || null]);
   return url === '/api/owner/cash-round' ? F.cr : {ok: true, removed: ['—'], events: []}; }};
 function run(el, code){ return (function(){ return eval(code); }).call(el); }
@@ -179,15 +191,20 @@ function run(el, code){ return (function(){ return eval(code); }).call(el); }
     }
   }
   if(F.hist){
-    const rows = (F.hist.events || []).map(e => { BODY.innerHTML = crHistRow(e);
-      return {id: e.id, text: text(BODY), btn: all(BODY, '.ch-back').map(b => [text(b), b.attrs.onclick || ''])}; });
-    out.hist = rows.map(r => ({id: r.id, text: r.text, btn: r.btn.map(b => b[0])}));
-    if(F.hist_press){
-      const r = rows.find(k => k.id === F.hist_press);
-      out.pressed = !!(r && r.btn.length);
-      if(out.pressed){ await run(BODY, unesc(r.btn[0][1])); await tick(); }
+    // страница дня «Истории выручки»: район дня; нажатие — его расклад, вверху «Вернуть выручку»
+    const x = (F.hist.days || []).find(d => d.day === F.day) || {districts: []};
+    const r = (x.districts || []).find(k => k.id === F.hist_district);
+    BODY.innerHTML = r ? crHistDRow(r) : '';
+    out.row = {text: text(BODY), st: text(all(BODY, '.rh-st')[0]), onclick: unesc((all(BODY, '.rh-row')[0] || {attrs: {}}).attrs.onclick || '')};
+    if(r){
+      CRB = {open: true, ev: {...r, day: x.day}, data: {net: r.net, tips: r.tips, days: []}, pos: 0, at: 0};
+      crBrkRender();
+      const b = all(BODY, '.rh-act')[0];
+      out.btn = b ? text(b) : null;
+      if(F.hist_press && b){ out.pressed = true; await run(b, unesc(b.attrs.onclick || '')); await tick(); await tick(); }
     }
   }
+  out.ask = ASK.slice(); out.backs = BACKS;
   out.sent = SENT.filter(s => s[0] === 'POST'); out.toast = TOAST.slice(); out.renders = RENDERS;
   process.stdout.write(JSON.stringify(out));
 })().catch(e => { process.stdout.write(JSON.stringify({error: String(e && e.stack || e)})); });
@@ -219,10 +236,15 @@ def куски():
             "sdcItem": _fn(src, "function sdcItem(e){"),
             "crTakeDay": _fn(src, "async function crTakeDay(id, day, done){"),
             "crToggle": _fn(src, "async function crToggle(id){"),
+            "_tsMs": _const(src, "const _tsMs = x => {"),
+            "_slDay": _line(src, "const _slDay = "),
             "crHistDays": _fn(src, "function crHistDays(days){"),
-            "crHistDist": _line(src, "function crHistDist(e){"),
-            "crHistRow": _fn(src, "function crHistRow(e){"),
-            "crHistUndo": _fn(src, "async function crHistUndo(id){"),
+            "crHistDay": _line(src, "function crHistDay(day){"),
+            "crHistWhen": _line(src, "function crHistWhen(iso){"),
+            "crHistWho": _line(src, "function crHistWho(v){"),
+            "crHistDRow": _fn(src, "function crHistDRow(r){"),
+            "crBrkRender": _fn(src, "function crBrkRender(){"),
+            "crHistUndo": _fn(src, "async function crHistUndo(){"),
         }
         нет = [k for k, v in части.items() if not v]
         eq("функции карточки района и истории найдены на странице", нет, [])
@@ -231,7 +253,7 @@ def куски():
 
 
 def страница(**F):
-    """Исполнить страницу на ответе сервера: карточка района (и нажатие в ней) или история (и «Вернуть»)."""
+    """Исполнить страницу на ответе сервера: карточка района (и нажатие в ней) или район дня в истории (и «Вернуть выручку»)."""
     код = куски()
     if not код:
         return {}
@@ -281,6 +303,7 @@ async def main():
             return r, коды
 
         рн = lambda cr, oid: next(x for x in cr["districts"] if x["id"] == oid)
+        ряд = lambda h, d, oid: next((k for x in h.get("days") or [] if x["day"] == d for k in x.get("districts") or [] if k["id"] == oid), {})
         вид = lambda cr, oid: (страница(cr=cr, district=oid).get("view") or {})
 
         print("── B1: смена идёт, два прошлых дня не забраны ───────────────────")
@@ -314,18 +337,21 @@ async def main():
         eq("кнопок у дня нет — один день забирает «Получил»", (v.get("day_btn"), v.get("main")), ([], ["Получил", "Соберу завтра"]))
         eq("сверху — только сегодняшнее", (v.get("totals"), v.get("carry")), (f"Чаевые 0 AED Выручка {3195 - MEAL} AED", ""))
 
-        print("── B1: забранные дни — в «Истории сбора», оттуда и возвращаются ──")
-        hist = await get("/api/owner/cash-round/history", days=30, kind="cash")
-        e = next((x for x in hist["events"] if x["district"] == "jvc" and x["kind"] == "got"), {})
-        eq("в истории — нажатие «Получил» за оба дня, отметки держит", (e.get("mode"), [d["day"] for d in e.get("days") or []], e.get("left"), e.get("active")),
-           ("live", [D0, D1], [D0, D1], True))
-        r = страница(hist=hist, hist_press=e.get("id"))
-        строка = next((x for x in r.get("hist") or [] if x["id"] == e.get("id")), {})
-        eq("строка истории: район, «Получил», оба дня, кнопка «Вернуть»", (all(s in строка.get("text", "") for s in ("B1 JVC", "Получил", "за 1–2 ноября")), строка.get("btn")), (True, ["Вернуть"]))
-        eq("«Вернуть» шлёт возврат обоих дней", (r.get("pressed"), r.get("sent")),
-           (True, [["POST", "/api/owner/cash-round/back", {"district": "jvc", "page": D2, "days": [D0, D1], "window": 30}]]))
+        print("── B1: забранные дни — в «Истории выручки», оттуда и возвращаются ──")
+        hist = await get("/api/owner/cash-round/days", days=30)
+        eq("в истории по дням: B1 за 1 и 2 ноября — получено одним нажатием с сегодняшней страницы",
+           ([ряд(hist, d, "jvc").get("state") for d in (D0, D1)], [ряд(hist, d, "jvc").get("press") for d in (D0, D1)],
+            [ряд(hist, d, "jvc").get("page") for d in (D0, D1)]),
+           (["got", "got"], [[D0, D1], [D0, D1]], [D2, D2]))
+        r = страница(hist=hist, day=D1, hist_district="jvc", hist_press=True)
+        eq("2 ноября: B1 — «получено», нажатие — его расклад; там «Вернуть выручку»",
+           (dig(r, "row", "st"), dig(r, "row", "onclick"), r.get("btn")), ("получено", "crBrk('jvc')", "Вернуть выручку"))
+        eq("«Вернуть выручку» спрашивает про оба дня нажатия и шлёт возврат нажатия целиком",
+           (r.get("pressed"), r.get("ask"), r.get("sent"), r.get("backs")),
+           (True, [f"Вернуть выручку B1 JVC за 1–2 ноября — {2980 + 1960} AED?"],
+            [["POST", "/api/owner/cash-round/back", {"district": "jvc", "page": D2, "days": [D0, D1], "whole": True, "window": 30, "view": "days"}]], 1))
         st, back = await post(*r["sent"][0][1:]) if r.get("sent") else (0, {})
-        eq("ручка вернула оба дня", (st, back.get("removed")), (200, [D0, D1]))
+        eq("ручка вернула оба дня", (st, back.get("removed"), back.get("extra")), (200, [D0, D1], []))
         cr = await сбор()
         j, v = рн(cr, "jvc"), вид(cr, "jvc")
         eq("сервер: оба дня снова в переносе, забранного нет", ([c["day"] for c in j["carry"]], j["taken"]), ([D1, D0], []))
@@ -350,10 +376,11 @@ async def main():
         eq("2 ноября на карточке нет ни словом", [s for s in ("2 ноября", "получено", "Вернуть") if s in (v.get("whole") or "")], [])
         eq("кнопки — за то, что осталось", (v.get("day_btn"), v.get("main")), (["Забрать за сегодня", "Забрать за 1 ноября"], ["Получил за 2 дня", "Соберу завтра"]))
         eq("сверху — сегодня и 1 ноября", (v.get("totals"), v.get("carry")), ("Чаевые 0 AED Выручка 900 AED", "Из них 500 AED за 1 ноября"))
-        hist = await get("/api/owner/cash-round/history", days=30, kind="cash")
-        e = next((x for x in hist["events"] if x["district"] == "bbay" and x["kind"] == "got"), {})
-        строка = next((x for x in страница(hist=hist).get("hist") or [] if x["id"] == e.get("id")), {})
-        eq("в истории — «Получил» за 2 ноября с кнопкой «Вернуть»", (e.get("mode"), e.get("left"), строка.get("btn")), ("solo", [D1], ["Вернуть"]))
+        hist = await get("/api/owner/cash-round/days", days=30)
+        r = страница(hist=hist, day=D1, hist_district="bbay")
+        eq("в истории 2 ноября B2 — «получено», нажатие — один этот день, на странице района «Вернуть выручку»",
+           (ряд(hist, D1, "bbay").get("state"), ряд(hist, D1, "bbay").get("press"), dig(r, "row", "st"), r.get("btn")),
+           ("got", [D1], "получено", "Вернуть выручку"))
 
         print("── B3: забрали только «сегодня», вчера осталось — как было ──────")
         cr = await сбор()

@@ -495,17 +495,26 @@ async def handle_rates(request):
 
 @require_owner
 async def handle_take_set(request):
-    """POST {code, rate, as} — наш курс приёма валюты у клиентов (владелец,
-    19 сен 2026: «чтобы мы могли его посмотреть и менять»)."""
+    """POST {code, rate, as, was?} — наш курс приёма валюты у клиентов (владелец,
+    19 сен 2026: «чтобы мы могли его посмотреть и менять»). was — курс, что был на
+    экране (страница «Курсы валют» с 19 дек 2026): его уже поменяли — 409 conflict
+    со списком курсов, ничего не записано; курс не прочитан — 503."""
     try:
         body = await request.json()
     except Exception:                             # noqa: BLE001
         body = {}
+    if not isinstance(body, dict):
+        body = {}
     import fx_take
     ok, res = await fx_take.set_rate(body.get("code"), body.get("rate"),
-                                     str(body.get("as") or "").strip()[:40])
+                                     str(body.get("as") or "").strip()[:40],
+                                     **({"was": body["was"]} if "was" in body else {}))
     if not ok:
-        return web.json_response({"error": res}, status=400, headers=CORS_HEADERS)
+        if res == "conflict":
+            return web.json_response({"error": res, "take": await fx_take.rates()}, status=409,
+                                     headers=CORS_HEADERS)
+        return web.json_response({"error": res}, status=503 if res == "unavailable" else 400,
+                                 headers=CORS_HEADERS)
     return web.json_response({"ok": True, "row": res, "take": await fx_take.rates()},
                              headers=CORS_HEADERS)
 

@@ -1342,13 +1342,14 @@ def проверки_файлов(src):
     eq("переход и закрытие раздела снимают модуль и класс", ("budUnmount();" in ao, "'bud'" in ao, "budUnmount();" in ac,
                                                            "'bud'" in ac), (True, True, True, True))
     eq("перерисовка месячного экрана — budRepaint", "finbud: () => budRepaint()," in src, True)
-    # шрифты модуля — свои имена, только для #ab-budget
+    # шрифты модуля — свои имена, только для #ab-budget; те же начертания проекта с 19 дек 2026 — и у модуля
+    # «Курсов валют» (#am-rates: пакет велит один набор шрифтов), но тоже только под своим корнем
     ff = re.findall(r"@font-face\{font-family:'AB (Manrope|Space Grotesk)';font-style:normal;font-weight:([0-9 ]+);", src)
     eq("шрифты «Бюджета»: Manrope 200–800, Space Grotesk 300–700, из vendor/fonts",
        sorted(set(ff)), [("Manrope", "200 800"), ("Space Grotesk", "300 700")])
     чужие = [m.group(0)[:60] for m in re.finditer(r"[^\n{}]*\{[^{}]*\"AB (?:Manrope|Space Grotesk)\"[^{}]*\}", src)
-             if not m.group(0).lstrip().startswith("#accOv #ab-budget")]
-    eq("свои имена шрифтов — только в правилах #ab-budget", чужие, [])
+             if not m.group(0).lstrip().startswith(("#accOv #ab-budget", "#accOv #am-rates"))]
+    eq("свои имена шрифтов — только в правилах модулей (#ab-budget, #am-rates)", чужие, [])
     eq("прежние страницы «Бюджета» с экрана не открываются", src.count("fbBudPages("), 2)
     eq("стиль STAR не ложится на узлы модуля (классы модуля в правилах STAR — только под #ab-budget "
        "или с :where(:not(#ab-budget *)))", _стиль_задевает(src), [])

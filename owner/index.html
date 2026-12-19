@@ -45,6 +45,7 @@ html.kb .stk-mid{padding-bottom:50vh}
 <link rel="stylesheet" href="/vendor/leaflet.css">
 <link rel="stylesheet" href="ambar-dds.css">
 <link rel="stylesheet" href="ambar-budget.css">
+<link rel="stylesheet" href="rates.css?v=495d09b7">
 <script src="/vendor/leaflet.js"></script>
 <style>
 :root{
@@ -3495,6 +3496,24 @@ html.kb #accOv.bud.bar-on #accMid{padding-bottom:0}
 #accOv #ab-budget{--numeric:"AB Space Grotesk","AB Manrope",-apple-system,"Helvetica Neue",Arial,sans-serif}
 #accOv #ab-budget .ab-phone{font-family:"AB Manrope",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
 #accOv #ab-budget .ab-num small{font-family:"AB Manrope",-apple-system,Arial,sans-serif}
+/* «Курсы валют» — модуль пакета «Курсы валют · Полная страница для Claude» (19 дек 2026), rates.css байт в
+   байт; здесь — оболочка. Вся середина раздела — #rts-host (модуль кладёт в него #am-rates), шапка, рейка и
+   подвал оболочки спрятаны (шапка со стрелкой — у модуля). Середина — от верхнего безопасного края до низа
+   экрана: полоса вкладок лежит поверх, место под неё оставляет сам модуль (её высота — rtsMeasure) и на время
+   правки курса и поиска под клавиатурой сам её прячет (setDockHidden → html.rts-nodock). */
+#accOv.rts .stk-top,#accOv.rts #accRail,#accOv.rts .stk-foot{display:none}
+#accOv.rts .stk-mid{display:flex;flex-direction:column;min-height:0;padding:var(--safe-top,0px) 0 0;overflow:hidden;background:#0b0910}
+#accOv.rts.bar-on #accMid{padding-bottom:0}
+#accOv.rts:not(.bar-on) #accMid{padding-bottom:var(--safe-bottom,0px)}
+#accOv.rts #rts-host{flex:1 1 auto;min-height:0;position:relative}
+html.rts-nodock .tabbar{display:none}
+/* Шрифты «Курсов» — те же Manrope и Space Grotesk проекта, что у «Бюджета» ('AB Manrope' 200–800 и
+   'AB Space Grotesk' 300–700: переменные, только под своими именами); файлы шрифтов пакета не нужны (пакет:
+   при тех же начертаниях — единый набор). Правила rates.css, где семейство названо прямо, — здесь, весом выше. */
+#accOv #am-rates{--numeric:"AB Space Grotesk","AB Manrope",-apple-system,sans-serif}
+#accOv #am-rates .rf-phone{font-family:"AB Manrope",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+#accOv #am-rates .rf-item small,#accOv #am-rates .rf-buy small,#accOv #am-rates .rf-extra button small,#accOv #am-rates .rf-more h3,
+#accOv #am-rates .rf-editor .rf-for small.rf-author{font-family:"AB Manrope",-apple-system,sans-serif}
 /* Состояния, которых в макете нет, — теми же красками макета: район получен
    (снять отметку), «соберу завтра» нажата, день забран (вернуть), кнопка
    распределения открыта, одна кнопка в нижней зоне, отклонённый расход. */
@@ -3768,32 +3787,6 @@ html.kb #pg-finance.active{bottom:0}
 #ambar-finance-hub .fh-state.dn{color:var(--dn)}
 #ambar-finance-hub .fh-app[data-density="compact"] .fh-state{padding:0 10px 8px}
 #ambar-finance-hub .fh-caption>.is-skel{vertical-align:middle}
-/* ── Страница «Курсы валют» (за плиткой, 26 ноя 2026): прежний рабочий блок
-   курса без сворачиваемой оболочки, двумя карточками в языке страницы пакета:
-   обменник (три курса, поиск, список) и наш курс для клиентов (плитки и поля
-   fx-take-*). Классы fv-rates-* и fx-* — прежние, их стили — только здесь. ── */
-#accOv .fhr-page{display:flex;flex-direction:column;gap:14px;padding:0 0 20px}
-html.kb #accOv .fhr-page{padding-bottom:50vh}
-#accOv .fhr-sec{border:1px solid #39313f;border-radius:18px;background:#14111f;overflow:hidden}
-#accOv .fhr-sec>header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:52px;padding:10px 13px;background:#231e2b}
-#accOv .fhr-sec h3{margin:0;color:#e2c386;font-size:14px;line-height:20px;font-weight:600}
-#accOv .fhr-sec>header>span{min-width:0;font-size:11px;line-height:15px;color:#aaa1b3;text-align:right}
-#accOv .fhr-sec>header>span.dn{color:var(--dn)}
-#accOv .fhr-sec .fv-market-rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:14px 8px 8px}
-#accOv .fhr-sec .fv-market-rates>div,#accOv .fhr-sec .fv-customer-values>div{display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;padding:0 5px;text-align:center}
-#accOv .fhr-sec .fv-market-rates>div+div,#accOv .fhr-sec .fv-customer-values>div+div{border-left:1px solid #39313f}
-#accOv .fhr-sec .fv-market-rates strong,#accOv .fhr-sec .fv-customer-values strong{font-family:"Space Grotesk",sans-serif;font-size:22px;line-height:27px;font-weight:500;letter-spacing:-.035em;color:#e2c386;font-variant-numeric:tabular-nums}
-#accOv .fhr-sec .fv-market-rates>div>span,#accOv .fhr-sec .fv-customer-values>div>span{font-size:11px;line-height:16px;color:#aaa1b3}
-#accOv .fhr-sec .fv-rate-caption{padding:0 10px 12px;text-align:center;font-size:11px;line-height:16px;color:#aaa1b3}
-#accOv .fhr-sec .fv-rates-more{padding:12px 12px 4px;border-top:1px solid #39313f}
-#accOv .fhr-sec .fv-rates-more .fx-q{margin-top:0;font-family:inherit}
-#accOv .fhr-sec .fv-customer-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:14px 8px 12px}
-/* Числа «Нашего курса» нажимаются — ставят курсор в своё поле ниже. */
-#accOv .fhr-sec .fv-customer-values>div{cursor:pointer}
-#accOv .fhr-sec .fv-customer-edit{padding:2px 12px 6px;border-top:1px solid #39313f}
-#accOv .fhr-sec .fv-customer-edit:empty{display:none}
-#accOv .fhr-sec .fx-take-h{display:none}
-#accOv .fhr-sec .fx-take-sep{display:none}
 /* ── Раздел «Зарплаты» (визуал 27 ноя 2026, пакет ChatGPT AMBAR-PAYROLL): payroll-visual.css и
    payroll-integration.css из пакета дословно (без @import шрифтов — Manrope и Space Grotesk лежат в
    vendor/fonts.css), ниже — адаптация под оболочку. Главная «Зарплаты», «Зарплатная ведомость»,
@@ -6309,7 +6302,6 @@ button.path:active{transform:scale(.995)}
 .fin-sec.open .fin-x{max-height:900px;opacity:1;padding:0 16px 12px;border-top:1px solid var(--border2)}
 .fin-x-t{font-size:9px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);
   padding:12px 0 4px}
-.fin-x .fx-q{margin-top:12px}
 .fin-more{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 2px 4px;
   border:0;background:none;cursor:pointer;font-family:inherit;font-size:12.5px;font-weight:700;color:var(--gold2)}
 .fin-more:active{opacity:.7}
@@ -11426,45 +11418,10 @@ button.exp-wait:active{transform:scale(.99)}
   font-weight:700;color:var(--gold2);white-space:nowrap;
   font-variant-numeric:tabular-nums}
 
-/* ── Курс валют ───────────────────────────────────────────────────────────
-   Только обменник (Al Ansari): крупно — почём он продаёт единицу валюты.
-   Рынка на экране нет (владелец, 19 сен 2026). */
-.fx-q{width:100%;height:40px;margin:2px 0 10px;padding:0 13px;border-radius:12px;
-  border:1px solid var(--border2);background:var(--card2);color:var(--text);
-  font-family:inherit;font-size:13px}
-.fx-q:focus{outline:none;border-color:rgba(201,169,110,.45)}
-.fx-r{display:flex;align-items:center;gap:10px;padding:9px 2px;
-  border-top:1px solid var(--border2)}
-.fx-r:first-child{border-top:0}
-.fx-c{flex:0 0 42px;font-family:'DM Sans',sans-serif;font-size:12px;font-weight:800;
-  letter-spacing:.4px;color:var(--gold2)}
-.fx-n{flex:1;min-width:0;font-size:12.5px;color:var(--sub);overflow:hidden;
-  text-overflow:ellipsis;white-space:nowrap}
-.fx-v{flex:0 0 auto;text-align:right;font-family:'DM Sans',sans-serif;
-  font-variant-numeric:tabular-nums}
-.fx-v b{display:block;font-size:14px;font-weight:700;line-height:1.15}
-.fx-v i{display:block;font-style:normal;font-size:10.5px;font-weight:600;
-  color:var(--up);line-height:1.25;margin-top:2px}
-.fx-v i.none{color:var(--dim);font-weight:500}
-.fx-note{margin-top:12px;font-size:11px;line-height:1.55;color:var(--dim)}
-/* Наш курс для клиентов (владелец, 19 сен 2026): по нему водитель называет
-   клиенту сумму в валюте. Плитки под курсом обменника, правка — в раскрытом
-   разделе; тап по плитке раскрывает и ставит курсор в её поле. */
+/* Плитки по четыре в ряд — сводка «Прайса» (.opr-sum). */
 .fin-strip.four{grid-template-columns:repeat(4,1fr)}
 .fin-strip.four > div{cursor:pointer}
 .fin-strip.four > div:active{background:rgba(255,255,255,.03)}
-.fx-take-cap{padding:10px 16px 0;border-top:1px solid var(--border2);font-size:9px;font-weight:700;
-  letter-spacing:.8px;text-transform:uppercase;color:var(--gold2)}
-#fxTake{border-top:0}
-.fx-take-h{margin:12px 2px 6px;font-size:12.5px;font-weight:700;color:var(--text)}
-.fx-take-h i{display:block;font-style:normal;font-size:11px;font-weight:500;color:var(--muted);margin-top:2px}
-.fx-take-r{display:flex;align-items:center;gap:10px;padding:8px 2px;border-top:1px solid var(--border2)}
-.fx-take-r:first-of-type{border-top:0}
-.fx-take-r .fx-n i{display:block;font-style:normal;font-size:10.5px;color:var(--muted);margin-top:2px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fx-take-in{flex:0 0 84px;width:84px;text-align:right}
-.fx-take-r u{flex:0 0 auto;text-decoration:none;font-size:10.5px;font-weight:700;color:var(--muted)}
-.fx-take-sep{height:1px;margin:10px 0 12px;background:var(--border2)}
 
 /* ── Склад: сколько лежит и сколько это стоит ─────────────────────────────
    Три величины — три зоны. У каждой своя подложка, свои поля и своя треть
@@ -12581,7 +12538,7 @@ html:has(.pg-ov.show.bar-on) .tabbar{z-index:151}
      показывается, когда аналитика ушла вверх (fhCondensed). Аналитику и пять
      плиток (РП−, сбор, сейф, зарплаты, курсы) рисует fbHubPaint в #finBook
      (#finAn + #finRest); плотность (data-density у .fh-app) ставит fhDensity по
-     высоте области. Курс валют — отдельная страница finrates (fhRatesHtml). -->
+     высоте области. Курс валют — отдельная страница finrates (accFinRates, модуль rates.mjs). -->
 <div class="page" id="pg-finance">
   <div id="ambar-finance-hub" lang="ru" data-shell="existing"><div class="fh-stage"><div class="fh-app" aria-label="AMBAR — Финансы">
     <main class="fh-scroll" id="fhScroll" aria-label="Финансы">
@@ -16010,7 +15967,6 @@ document.querySelectorAll('.tb').forEach(btn=>{
     }
     if(pg === 'finance' && window.ownerApi){
       walBlockRender();
-      if(!FX) fxLoad();
       if(!ACC_PERIOD) accLoadSummaries();
       // Кошелёк в «Сейфе» — не тем, что загрузилось при старте: сервер держит
       // ответ полминуты, заход на «Финансы» того стоит.
@@ -26339,140 +26295,6 @@ function walBlockRender(){
         ? 'Сеть не ответила' : 'Поступлений пока не было'}</div>`;
 }
 
-// ── Курс валют ────────────────────────────────────────────────────────────
-// С 19 сен 2026 — только обменник Al Ansari, прямо с его сайта (rates.py).
-// На экране почём он ПРОДАЁТ валюту (владелец, 23 сен 2026: «поменяй их
-// местами, верхнее убери»): по этой цене мы у него покупаем и по ней же
-// считается зарплата в долларах. Курс, по которому он покупает у нас, остался
-// в ответе сервера и у водителя — он по нему сдаёт наличные. Валют, которых
-// обменник не меняет, и рыночного курса здесь нет — владелец: «то, что
-// обменник не меняет, убирай», «убери рынок».
-let FX = null;
-
-async function fxLoad(){
-  if(!window.ownerApi) return;
-  try{ FX = await ownerApi.ownerFetch('/api/owner/rates'); }
-  catch(e){ FX = null; }
-  fxRender();
-}
-
-function _fxWhen(ms){
-  if(!ms) return '';
-  const d = new Date(ms), n = new Date();
-  const hh = d.toLocaleTimeString('ru-RU', {hour:'2-digit', minute:'2-digit'});
-  return d.toDateString() === n.toDateString() ? `сегодня в ${hh}`
-       : `${d.toLocaleDateString('ru-RU', {day:'2-digit', month:'long'})}, ${hh}`;
-}
-
-// Дирхам за единицу. Владелец, 23 сен 2026: «не пиши тысячные — даже не
-// округляй, просто пиши с точностью до сотых»: 3.677 → 3.67. Округлили бы —
-// вышло 3.68, цена, которой в обменнике нет. У дешёвых валют знаков
-// по-прежнему четыре: рубль и сум на сотых превратились бы в ноль.
-// Считаем от четырёх знаков курса: 3.67 в двоичном виде это 3.66999…, и
-// «просто отбросить» превратило бы её в 3.66.
-function _fxN(v){
-  if(v < 1) return (+v).toFixed(4);
-  return (Math.floor(Math.round(v * 10000) / 100 + 1e-9) / 100).toFixed(2);
-}
-
-function fxRender(){
-  const box = document.getElementById('fxList'); if(!box) return;
-  const rows = (FX && FX.rates) || [];
-  // Крупно — почём обменник ПРОДАЁТ единицу валюты: по этой цене мы у него
-  // покупаем, по ней же считается зарплата в долларах. Владелец, 23 сен 2026:
-  // «поменяй их местами, а верхнее вообще убери» — того, по чему он покупает
-  // у нас, на плитках больше нет. Рынка здесь нет и не было.
-  const put = (id, c) => {
-    const el = document.getElementById(id); if(!el) return;
-    const r = rows.find(x => x.code === c);
-    el.classList.remove('is-skel');
-    const v = r && (r.cash_buy_aed || r.cash_aed);
-    el.textContent = v ? _fxN(v) : '—';
-  };
-  put('fxUsd','USD'); put('fxEur','EUR'); put('fxRub','RUB');
-  fxTakeRender();
-  // Подпись отвечает на единственный вопрос, который к ней есть: насколько
-  // это свежо. Молчащий источник тоже говорится словом.
-  const sub = document.getElementById('fxSub'), bad = !FX || !FX.fetched_at;
-  if(sub){ sub.classList.remove('is-skel'); sub.classList.toggle('dn', bad); }
-  _setText('fxSrc', (FX && FX.source) || 'Обменник');
-  _setText('fxSub', bad ? 'не удалось загрузить'
-    : (FX.silent ? `молчит · последнее ${_fxWhen(FX.fetched_at)}` : _fxWhen(FX.fetched_at)));
-  const q = (document.getElementById('fxQ')?.value || '').trim().toLowerCase();
-  // В списке — только то, что меняет обменник (владелец, 19 сен 2026: «то,
-  // что обменник не меняет, вообще оттуда убирай»); сервер других не отдаёт.
-  const shown = rows.filter(r => r.cash_aed && (!q || r.code.toLowerCase().includes(q)
-                                  || (r.name || '').toLowerCase().includes(q)));
-  box.innerHTML = shown.length ? shown.map(r => `
-    <div class="fx-r">
-      <span class="fx-c">${escS(r.code)}</span>
-      <span class="fx-n">${escS(r.name || r.code)}</span>
-      <span class="fx-v">
-        <b>${_fxN(r.cash_buy_aed || r.cash_aed)} AED</b>
-        <i${r.cash_buy_aed ? '' : ' class="none"'}>обменник ${r.cash_buy_aed ? 'продаёт' : 'покупает'}</i>
-      </span>
-    </div>`).join('')
-    : '<div class="cat-block-empty">Ничего не нашлось</div>';
-  // Пояснения под списком («крупное число — почём обменник продаёт…») больше
-  // нет: без поясняющих текстов (владелец, 3 окт 2026).
-}
-
-// ── Наш курс для клиентов ───────────────────────────────────────────────
-// Владелец, 19 сен 2026: «для клиентов у нас другой курс, наш внутренний, он
-// есть у водителей — добавь его в раздел курсов, чтобы мы могли его посмотреть
-// и менять». По нему водитель называет клиенту сумму в валюте, и на заказе он
-// замораживается в момент выбора: поменяли — новые выборы по-новому, уже
-// выбранные остаются. Сервер: fx_take.py, POST /api/owner/rates/take.
-const FX_TAKE_NAME = {USD: 'Доллар', EUR: 'Евро', GBP: 'Фунт', SAR: 'Риял'};
-function _fxT(v){ return (+(+v).toFixed(4)).toString(); }
-function fxTakeRender(){
-  const take = (FX && FX.take) || [];
-  const strip = document.getElementById('fxTake');
-  if(strip) strip.innerHTML = take.map(t => `<div role="button" tabindex="0" onclick="fxTakeGo('${escS(t.code)}')">
-      <strong>${_fxT(t.rate)}</strong><span>${escS(FX_TAKE_NAME[t.code] || t.code)}</span></div>`).join('');
-  const ed = document.getElementById('fxTakeEd'); if(!ed) return;
-  const rows = (FX && FX.rates) || [];
-  ed.innerHTML = take.length ? `<div class="fx-take-h">Наш курс для клиентов
-      <i>дирхамов за единицу — по нему водитель называет клиенту сумму в валюте</i></div>${
-    take.map(t => {
-      const ex = rows.find(r => r.code === t.code);
-      const sub = [ex && (ex.cash_buy_aed || ex.cash_aed)
-                     ? `обменник ${ex.cash_buy_aed ? 'продаёт' : 'даёт'} ${_fxN(ex.cash_buy_aed || ex.cash_aed)}` : '',
-                   t.by_name ? `изменил ${t.by_name}` : ''].filter(Boolean).join(' · ');
-      return `<div class="fx-take-r">
-        <span class="fx-c">${escS(t.code)}</span>
-        <span class="fx-n">${escS(FX_TAKE_NAME[t.code] || t.name || t.code)}${sub ? `<i>${escS(sub)}</i>` : ''}</span>
-        <input class="oprx-in fx-take-in" id="fxTakeIn-${escS(t.code)}" inputmode="decimal"
-               value="${_fxT(t.rate)}" data-was="${t.rate}" onfocus="this.select()"
-               onkeydown="if(event.key==='Enter')this.blur()" onblur="fxTakeSave('${escS(t.code)}', this)">
-        <u>AED</u>
-      </div>`; }).join('')}<div class="fx-take-sep"></div>` : '';
-}
-function fxTakeGo(code){
-  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
-  const i = document.getElementById('fxTakeIn-' + code); if(i) i.focus();
-}
-// Сохраняем на уходе с поля — как цены в прайсе, но с вопросом: это цена для
-// клиентов у всех водителей сразу, случайная цифра тут дорогая.
-async function fxTakeSave(code, input){
-  const was = +input.dataset.was;
-  const v = parseFloat(String(input.value).replace(',', '.'));
-  if(!(v > 0) || Math.abs(v - was) < 1e-9){ input.value = _fxT(was); return; }
-  if(v > 50){ input.value = _fxT(was); _toast('Курс — от 0 до 50 дирхамов'); return; }
-  const имя = FX_TAKE_NAME[code] || code;
-  const ok = await askDialog('Курс для клиентов',
-    `${имя}: ${_fxT(was)} → ${_fxT(v)} AED. Водители будут называть клиентам сумму по новому курсу; `
-    + 'уже выбранные на заказах не изменятся', 'Сохранить', 'Не менять');
-  if(!ok){ input.value = _fxT(was); return; }
-  let r;
-  try{ r = await ownerApi.ownerFetch('/api/owner/rates/take', {method:'POST', body:{code, rate: v, as: _meName()}}); }
-  catch(e){ input.value = _fxT(was); _toast('Не удалось сохранить курс'); return; }
-  if(FX) FX.take = r.take || FX.take;
-  fxTakeRender();
-  try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-  _toast(`Курс для клиентов: ${имя} — ${_fxT(v)} AED`);
-}
-
 // ── Финансы: долги и удержания ──────────────────────────────────────────
 // Кто кому должен — считает сервер из записей расходов и удержаний по
 // списаниям. Люди — по ролям, у каждого своё число: зелёное — должны нам,
@@ -27313,35 +27135,175 @@ async function accFinRpOut(){
   fbRpOutPage();
 }
 // ── Страница «Курсы валют» ────────────────────────────────────────────────
-// За плиткой «Курсы валют» (пакет AMBAR-FINANCE-HUB, 26 ноя 2026): прежний
-// рабочий блок курса без сворачиваемой оболочки — обменник (три курса, поиск и
-// список того, что он меняет) и наш курс для клиентов (плитки и поля с записью
-// fxTakeSave). Данные — те же FX и fxRender, что писали в блок на вкладке;
-// грузятся раз за сеанс при заходе на «Финансы» (fxLoad), сюда приходят из кэша;
-// не успели — страница сама дотянет.
-function accFinRates(){
-  _setText('accTitle', 'Курсы валют'); _setText('accSub', 'Финансы');
-  document.getElementById('accMid').innerHTML = fhRatesHtml();
-  if(FX) fxRender(); else fxLoad();
+// Модуль пакета «Курсы валют · Полная страница для Claude» (19 дек 2026): ./rates.mjs с ./rates-model.mjs и
+// rates.css — байт в байт как в пакете. Здесь — то, что пакет оставил приложению (мост mountRates): снимок
+// из той же ручки, что у прежней страницы (GET /api/owner/rates: курс обменника и наш курс для клиентов),
+// запись нашего курса — та же ручка (POST /api/owner/rates/take), размеры области, полоса вкладок и шаг
+// назад. Входы — плитка «Курсы валют» на «Финансах» и «Курс доллара» в ведомости (pyrRatesGo): назад с
+// главной модуля — туда, откуда пришли (ACC_BACK ведомости, иначе «Финансы»).
+const RTS = {mod: null, tries: 0, api: null, seq: 0, dock: 0, day: ''};
+const RTS_CODES = new Set(['USD', 'EUR', 'GBP', 'SAR']);     // наш курс для клиентов — эти четыре (fx_take.CODES)
+// Модуль грузится один раз; не загрузился — следующий заход берёт его заново (с меткой: неудачный адрес
+// модуля браузер помнит до перезагрузки страницы).
+function rtsMod(){
+  if(!RTS.mod) RTS.mod = import('./rates.mjs' + (RTS.tries ? '?r=' + RTS.tries : '')).catch(e => { RTS.mod = null; RTS.tries++; throw e; });
+  return RTS.mod;
 }
-function fhRatesHtml(){
-  const big = (id, name) => `<div><strong class="is-skel" id="${id}">0000</strong><span>${name}</span></div>`;
-  return `<div class="fhr-page">
-    <section class="fhr-sec" aria-labelledby="fxSrc">
-      <header><h3 id="fxSrc">Обменник</h3><span id="fxSub" class="is-skel" style="min-width:110px">0000</span></header>
-      <div class="fv-market-rates" aria-label="Покупка валюты">${big('fxUsd', 'Доллар')}${big('fxEur', 'Евро')}${big('fxRub', 'Рубль')}</div>
-      <div class="fv-rate-caption">Покупка · AED за единицу валюты</div>
-      <div class="fv-rates-more">
-        <input class="fx-q" id="fxQ" placeholder="Поиск валюты" autocomplete="off" oninput="fxRender()">
-        <div id="fxList"></div>
-      </div>
-    </section>
-    <section class="fhr-sec" aria-labelledby="fxTakeTitle">
-      <header><h3 id="fxTakeTitle">Наш курс для клиентов</h3></header>
-      <div class="fv-customer-values" id="fxTake"></div>
-      <div class="fv-customer-edit" id="fxTakeEd"></div>
-    </section>
-  </div>`;
+// Число сервера → десятичная строка без экспоненты: котировку модуль режет сам (0.0460, 3.67), не округляет.
+function rtsDec(v){
+  if(v === null || v === undefined) return null;
+  if(typeof v === 'string'){ v = v.trim(); return v || null; }
+  if(typeof v !== 'number' || !isFinite(v)) return null;
+  const s = String(v);
+  return /e/i.test(s) ? v.toFixed(20).replace(/\.?0+$/, '') : s;
+}
+// Одно и то же число (запятая или точка, нули в конце — не в счёт)?
+function rtsSame(a, b){
+  const n = x => (x === null || x === undefined || String(x).trim() === '') ? NaN : Number(String(x).trim().replace(',', '.'));
+  const x = n(a);
+  return isFinite(x) && x === n(b);
+}
+// Ответ ручки → снимок модуля. buy — почём обменник покупает у нас (cash_aed: по нему водитель сдаёт
+// наличные), sell — почём продаёт (cash_buy_aed: только у главных валют, по нему зарплата в долларах);
+// received — момент последнего курса (UTC), stale — «молчит» (сервер: последняя попытка позже удачной).
+// Наш курс — как записан; by — имя того, кто менял (не id).
+function rtsSnap(d){
+  if(!d || !Array.isArray(d.rates)) throw new Error('rates: нет ответа');
+  return {
+    name: String(d.source || ''),
+    received: d.fetched_at ? new Date(d.fetched_at).toISOString() : null,
+    stale: d.silent === true,
+    currencies: d.rates.filter(Boolean).map(r => ({code: String(r.code || ''), name: String(r.name || r.code || ''),
+                                                   buy: rtsDec(r.cash_aed), sell: rtsDec(r.cash_buy_aed)})),
+    clients: (Array.isArray(d.take) ? d.take : []).filter(Boolean)
+      .map(t => ({code: String(t.code || ''), rate: rtsDec(t.rate) || '', by: t.by_name || null}))
+  };
+}
+function rtsLoad(o){ return ownerApi.ownerFetch('/api/owner/rates', {signal: o && o.signal}).then(rtsSnap); }
+// Запись нашего курса — одна, той же ручкой. was — число, что было на экране: курс успели поменять с
+// другого телефона — сервер не пишет (409), модуль говорит «Не удалось сохранить курс», список — заново.
+// Ответа не было — записалось или нет, неизвестно: сначала перечитать (пакет); курс уже новый — это и есть
+// записанное, иначе — отказ. Сама запись не повторяется.
+async function rtsSave(c){
+  const {code, rate, previous, signal} = c || {};
+  let d;
+  try{
+    d = await ownerApi.ownerFetch('/api/owner/rates/take', {method: 'POST', body: {code, rate, was: previous, as: _meName()}, signal});
+  }catch(e){
+    if(signal && signal.aborted) throw e;
+    if(!(e && e.status)){
+      let row = null;
+      try{ row = (await rtsLoad({signal})).clients.find(x => x.code === code) || null; }catch(x){}
+      if(row && rtsSame(row.rate, rate)) return row;
+    }
+    rtsLater();
+    throw e;
+  }
+  const r = d && d.row;
+  if(!r || r.code !== code){ rtsLater(); throw new Error('rates: в ответе нет курса'); }
+  return {code: r.code, rate: rtsDec(r.rate) || '', by: r.by_name || null};
+}
+// Список — заново, когда модуль освободится (refresh сам ждёт конца правки и подтверждения).
+function rtsLater(){ if(RTS.api) try{ RTS.api.refresh(); }catch(e){} }
+// Размеры для модуля. Высоту области он берёт у контейнера и сам помнит её до клавиатуры (пакет: точной
+// нормальной высоты у оболочки нет — height не передаём). Полоса вкладок лежит поверх середины: её полная
+// высота с нижним безопасным краем; спрятал её модуль — последняя виденная; спрятана не им (полоса не над
+// разделом) — ноль.
+function rtsMeasure(){
+  const ov = document.getElementById('accOv'), bar = document.querySelector('.tabbar');
+  if(!ov || !bar || !ov.classList.contains('bar-on')) return {dockHeight: 0};
+  const h = bar.getBoundingClientRect().height;
+  if(h > 0){ RTS.dock = h; return {dockHeight: h}; }
+  return {dockHeight: document.documentElement.classList.contains('rts-nodock') ? RTS.dock : 0};
+}
+// Правка курса и поиск под клавиатурой — без полосы вкладок (пакет): прячет модуль, высота области та же.
+function rtsDock(hidden){ document.documentElement.classList.toggle('rts-nodock', !!hidden && ACC_VIEW === 'finrates'); }
+// Область приложения поменялась (телеграм: высота вебвью и безопасные края; полоса вкладок: высота) —
+// модуль пересчитает; окно, visualViewport и свой контейнер модуль слушает сам.
+function rtsViewport(notify){
+  const tg = window.Telegram && Telegram.WebApp, bar = document.querySelector('.tabbar'), on = () => notify();
+  const ev = ['viewportChanged', 'safeAreaChanged', 'contentSafeAreaChanged'];
+  try{ if(tg && tg.onEvent) ev.forEach(n => tg.onEvent(n, on)); }catch(e){}
+  const ro = bar && window.ResizeObserver ? new ResizeObserver(on) : null;
+  if(ro) ro.observe(bar);
+  return () => {
+    try{ if(tg && tg.offEvent) ev.forEach(n => tg.offEvent(n, on)); }catch(e){}
+    if(ro) ro.disconnect();
+  };
+}
+// Назад с главной модуля — ровно на шаг, как стрелка оболочки с корня раздела (accBack): в ведомость на прежнее
+// место (ACC_BACK из pyrRatesGo), в чек-лист, если раздел открыт из него, иначе — «Финансы».
+function rtsLeave(){
+  if(ACC_VIEW !== 'finrates') return;
+  if(ACC_BACK){ const f = ACC_BACK; ACC_BACK = null; f(); return; }
+  if(CKL_RETURN){ CKL_RETURN = false; accChecklist(); return; }
+  accClose();
+}
+function rtsBridge(){
+  return {
+    load: o => rtsLoad(o),
+    canEdit: code => RTS_CODES.has(code),
+    saveClientRate: c => rtsSave(c),
+    measure: () => rtsMeasure(),
+    setDockHidden: h => rtsDock(h),
+    onViewportChange: fn => rtsViewport(fn),
+    back: () => rtsLeave()
+  };
+}
+// Поля модуля (поиск, курс) — не дело сторожа клавиатуры STAR (vendor/ambar-kb.js): он прячет полосу
+// вкладок, подкладывает полэкрана снизу и докручивает поле в центр экрана — модуль всё это делает сам, по
+// пакету (полоса — setDockHidden, место над клавиатурой — свой расчёт, сдвиг — только у .rf-body). Фокус в
+// модуле до документа не доходит: ни класса kb, ни нижнего воздуха, ни прокрутки к полю, ни плавающей «Готово».
+function rtsFocusIn(e){ e.stopPropagation(); }
+// Раздел «Курсы валют»: вся середина — модуль (#accOv.rts: шапка, рейка и подвал оболочки спрятаны, шапка со
+// стрелкой — у модуля). ACC_BACK не трогаем: его ставит ведомость сразу за accOpen, и повтор после «Не удалось
+// загрузить» должен вести туда же.
+async function accFinRates(){
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid'), tok = ++RTS.seq;
+  _setText('accTitle', 'Курсы валют'); _setText('accSub', 'Финансы');
+  const gone = () => tok !== RTS.seq || ACC_VIEW !== 'finrates' || !ov.classList.contains('show');
+  let mod;
+  try{ mod = await rtsMod(); }
+  catch(e){ if(!gone()) mid.innerHTML = loadFail(`accOpen('finrates')`); return; }
+  if(gone()) return;
+  ov.classList.add('rts');
+  mid.innerHTML = '<div id="rts-host"></div>';
+  const host = document.getElementById('rts-host');
+  host.addEventListener('focusin', rtsFocusIn);
+  try{
+    RTS.day = rtsDay();
+    RTS.api = mod.mountRates(host, rtsBridge());
+    RTS.api.ready.catch(() => {});
+  }catch(e){
+    RTS.api = null;
+    ov.classList.remove('rts'); rtsDock(false);
+    mid.innerHTML = loadFail(`accOpen('finrates')`);
+  }
+}
+// Календарный день по Дубаю — у времени курса «сегодня в …» по нему же (rates-model.mjs: rateStamp).
+function rtsDay(){ try{ return new Date().toLocaleDateString('en-CA', {timeZone: 'Asia/Dubai'}); }catch(e){ return ''; } }
+// Стрелка «назад» оболочки и любой системный шаг назад, пока открыты «Курсы валют», — ровно один api.back().
+function rtsBack(){
+  if(!RTS.api || ACC_VIEW !== 'finrates') return false;
+  RTS.api.back();
+  return true;
+}
+// Новые сутки по Дубаю или телеграм вернул приложение из свёрнутого — снимок заново (свежесть курса и
+// «сегодня» у времени); видимость окна и pageshow модуль слушает сам.
+function rtsDayTick(){
+  if(!RTS.api) return;
+  const t = rtsDay();
+  if(!RTS.day || t === RTS.day) return;
+  RTS.day = t;
+  RTS.api.refresh();
+}
+function rtsWake(){ if(RTS.api){ RTS.day = rtsDay(); RTS.api.refresh(); } }
+setInterval(rtsDayTick, 60000);
+try{ Telegram.WebApp.onEvent('activated', rtsWake); }catch(e){}
+function rtsUnmount(){
+  RTS.seq++;
+  if(RTS.api){ try{ RTS.api.destroy(); }catch(e){} RTS.api = null; }
+  document.documentElement.classList.remove('rts-nodock');
 }
 // «Расходы водителей» — лента месяца своей ручкой (/api/owner/expenses/month),
 // а не из книги: книга несёт по дням только суммы, а здесь нужна каждая
@@ -34744,7 +34706,7 @@ function pyrAddBack(){
   if(PYR_ADD) PYR_ADD.api.close();                     // запись в пути — окно остаётся, шаг назад не идёт
   return true;
 }
-// «Курс доллара» в ведомости — вход на прежнюю страницу «Курсы валют» (пакет 7 дек 2026); курс здесь
+// «Курс доллара» в ведомости — вход на страницу «Курсы валют» (пакет 7 дек 2026); курс здесь
 // по-прежнему только число обменника. Назад — в ведомость того же месяца, на прежнее место списка.
 function pyrRatesGo(){
   const main = pyrBody();
@@ -39852,9 +39814,10 @@ function accOpen(id, own){
   if(id !== 'finperson') FB.advFrom = null;            // «Аванс» со страницы «РП−» помнит, куда возвращаться, только пока открыт сам
   if(id !== 'finrp') FB.payPreset = '';                // «криптой» от «Кошелёк → Расход» — только для расхода на «РП−», не для чужой записи
   if(!NAV.inGo){ navEnd(); NAV.under.length = 0; }     // переход мимо navGo — слоёв сдвига и «страниц под текущей» больше нет
-  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
+  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'rts', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
   ddsUnmount();                                        // отчёт ДДС и карточка «Сейфа» снимаются до замены середины
   budUnmount();                                        // «Бюджет» (модуль пакета) — тоже
+  rtsUnmount();                                        // «Курсы валют» (модуль пакета) — тоже
   pysUnmount();                                        // страница «Оклад» уходит вместе с серединой — снять её слушатели
   pyrAddUnmount(); pyaUnmount(); pyqClose();           // то же — окно «Новый сотрудник» ведомости, страница «Аванс» и вопрос архива
   _setRail('accRail', '');
@@ -39924,6 +39887,8 @@ function accBack(){
   if(ddsBack()) return;
   // Открыт «Бюджет» — шаг назад делает модуль (окно, форма, страница → главная → «Финансы»), ровно один
   if(budBack()) return;
+  // Открыты «Курсы валют» — шаг назад делает модуль (подтверждение, правка, выбор, список → страница → откуда пришли), ровно один
+  if(rtsBack()) return;
   // Открыта панель фильтра «РП−» — стрелка сначала закрывает её, не применяя (ровно на шаг)
   if(fbSelClose()) return;
   // Открыт вопрос «с выплатой или без» («Оклад», «Архив уехавших») — стрелка закрывает его, ничего не записав
@@ -39961,9 +39926,10 @@ function _accClose(keepCkl){
   FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = ''; FB.advFrom = null;   // стрелки «назад» в список зарплат, в «Сейф», на вкладку из РП− и с «Аванса» на «РП−» → «Зарплаты» — только пока раздел открыт
   FB.payPreset = '';                                   // «криптой» от «Кошелёк → Расход» — только пока раздел открыт
   SFY.view = 'home'; SFY.pos = {home: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
-  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'cdy', 'sfe', 'rpo', 'pys', 'pya');
+  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'rts', 'cdy', 'sfe', 'rpo', 'pys', 'pya');
   ddsUnmount(); DDS.scope = 1;                         // отчёт ДДС и карточка «Сейфа» — тоже; следующий вход — с наличных
   budUnmount();                                        // «Бюджет» снят; следующий вход — с главной
+  rtsUnmount();                                        // «Курсы валют» сняты; следующий вход — с главной
   pysUnmount(); pyrAddUnmount(); pyaUnmount(); pyqClose(); PYS.extra = false; FB.payPos = null; FB.payBack = false;   // «Оклад» снят; место в ведомости помним только пока раздел открыт
   navEnd(); NAV.under.length = 0; NAV.from = null;      // слои сдвига экрана и «страницы под текущей» — тоже
   RPO.pos = {}; RPO.key = null; RPO.fail = null; FB.mvBack = null; FB.mvHist = false;   // «РП−» при следующем входе — с начала

@@ -13,8 +13,10 @@
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time as _t
+from decimal import Decimal, InvalidOperation
 
 import db
 
@@ -34,10 +36,40 @@ TTL = 30.0                  # список заказов водителя оп�
                             # база не должна отвечать на каждый опрос
 
 _CACHE: dict = {"at": 0.0, "rows": None}
+# Проверка «курс тот же, что был на экране» и запись — одним шагом: два телефона не перепишут друг друга.
+_LOCK = asyncio.Lock()
+_ANY = object()             # was не прислали (прежняя страница STAR) — пишем без сверки, как раньше
 
 
 def drop() -> None:
     _CACHE["at"] = 0.0
+
+
+def _rate_of(saved: dict, code: str) -> float:
+    """Действующий курс валюты: вписанный в STAR, иначе — по умолчанию."""
+    s = saved.get(code) or {}
+    try:
+        v = float(s.get("rate") or 0)
+    except (TypeError, ValueError):
+        v = 0.0
+    return v if 0 < v <= RATE_MAX else next(r["rate"] for r in DEFAULT if r["code"] == code)
+
+
+def _value(rate):
+    """Курс, как его набрали («3,55» и «3.55» — одно число), или None: не число, ноль и меньше, больше
+    RATE_MAX — и число, которое в базе не встанет таким, как набрано (больше 15 значащих цифр). Не
+    округляем: с 19 дек 2026 STAR сверяет записанное с набранным (пакет «Курсы валют»), и округлённое
+    до 4 знаков «3.12345» он счёл бы незаписанным."""
+    try:
+        d = Decimal(str(rate).strip().replace(",", "."))
+    except (InvalidOperation, ValueError, TypeError):
+        return None
+    if not d.is_finite():
+        return None
+    v = float(d)
+    if not (0 < v <= RATE_MAX) or Decimal(repr(v)) != d:
+        return None
+    return v
 
 
 async def rates() -> list:
@@ -53,34 +85,45 @@ async def rates() -> list:
     rows = []
     for r in DEFAULT:
         s = saved.get(r["code"]) or {}
-        try:
-            v = float(s.get("rate") or 0)
-        except (TypeError, ValueError):
-            v = 0.0
-        rows.append({**r, "rate": v if 0 < v <= RATE_MAX else r["rate"],
+        rows.append({**r, "rate": _rate_of(saved, r["code"]),
                      "by_name": s.get("by_name") or "", "at": s.get("at") or ""})
     _CACHE.update(at=now, rows=rows)
     return [dict(r) for r in rows]
 
 
-async def set_rate(code: str, rate, who: str = "") -> tuple:
-    """(ok, строка или ошибка). Меняет курс одной валюты и пишет в журнал."""
+async def set_rate(code: str, rate, who: str = "", was=_ANY) -> tuple:
+    """(ok, строка или ошибка). Меняет курс одной валюты и пишет в журнал.
+
+    was — курс, что был на экране у того, кто меняет (STAR с 19 дек 2026): курс уже другой (поменяли с
+    другого телефона) — не пишем, "conflict"; уже стоит новый (повтор после оборванного ответа) — второй
+    раз не пишем, ответ тот же; курс из базы не прочитан — не пишем, "unavailable"."""
     code = str(code or "").strip().upper()
     if code not in CODES:
         return False, "unknown_code"
-    try:
-        v = round(float(str(rate).replace(",", ".")), 4)
-    except (TypeError, ValueError):
+    v = _value(rate)
+    if v is None:
         return False, "bad_rate"
-    if not (0 < v <= RATE_MAX):
-        return False, "bad_rate"
-    was = next((r["rate"] for r in await rates() if r["code"] == code), None)
-    await db.fx_take_put(code, v, who)
-    try:
-        await db.fx_take_log_add({"code": code, "was": was, "rate": v, "by_name": who})
-    except Exception as e:                        # noqa: BLE001
-        log.warning(f"[fx_take] журнал не записан: {e}")
-    drop()
-    log.info(f"[fx_take] курс для клиентов {code}: {was} → {v} · {who or '—'}")
+    async with _LOCK:
+        if was is _ANY:
+            cur = next((r["rate"] for r in await rates() if r["code"] == code), None)
+        else:
+            try:
+                cur = _rate_of(await db.fx_take_all(), code)
+            except Exception as e:                # noqa: BLE001
+                log.warning(f"[fx_take] курс для клиентов не прочитан, не пишу: {e}")
+                return False, "unavailable"
+            if cur == v:
+                drop()
+                row = next(r for r in await rates() if r["code"] == code)
+                return True, {**row, "was": cur}
+            if _value(was) != cur:
+                return False, "conflict"
+        await db.fx_take_put(code, v, who)
+        try:
+            await db.fx_take_log_add({"code": code, "was": cur, "rate": v, "by_name": who})
+        except Exception as e:                    # noqa: BLE001
+            log.warning(f"[fx_take] журнал не записан: {e}")
+        drop()
+    log.info(f"[fx_take] курс для клиентов {code}: {cur} → {v} · {who or '—'}")
     row = next(r for r in await rates() if r["code"] == code)
-    return True, {**row, "was": was}
+    return True, {**row, "was": cur}

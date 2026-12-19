@@ -55,9 +55,9 @@ parts += [line("let dpTarget ="), line("let dpView ="), line("let dpFrom ="), li
           "function movePill(){}"]
 overlay = src[src.index('<div class="stk-ov" id="accOv">'):]
 overlay = overlay[:overlay.index('<div class="stk-foot" id="accFoot"></div>') + len('<div class="stk-foot" id="accFoot"></div>')] + "\n</div>"
-# страница «Анализ» — поверх главной, наезжает справа
-_a0 = src.index('<div class="pg-ov" id="finAnOv">')
-an_html = src[_a0:src.index('<!-- /fbRcpOv -->', _a0) + len('<!-- /fbRcpOv -->')]   # + окно чека
+# окно чека (прежняя страница «Анализ» поверх главной убрана 19 дек 2026 — «Анализ» теперь раздел finanl)
+_a0 = src.index('<div class="rcp-ov" id="fbRcpOv"')
+an_html = src[_a0:src.index('<!-- /fbRcpOv -->', _a0) + len('<!-- /fbRcpOv -->')]
 
 stubs = r"""
 // ── заглушки панели ──
@@ -145,7 +145,6 @@ document.getElementById('phone').style.width = (Q.get('w') || 390) + 'px';
       const cell = n => [...document.querySelectorAll('#dpGrid .dp-cell:not(.off)')].find(e => e.textContent === String(n));
       if(Q.get('fwd')) { [...document.querySelectorAll('.dp-month-hdr .dp-nav')].pop().click(); await new Promise(r => setTimeout(r, 150)); }
       if(cell(a1)) cell(a1).click(); if(b1 && cell(b1)) cell(b1).click(); await new Promise(r => setTimeout(r, 150)); }
-    if(Q.get('an')){ await fbAnOpen(); await new Promise(r => setTimeout(r, 400)); }
     if(Q.get('due')){          // срок платежа у первого билдинга — через N дней от сегодня
       const l0 = ((fbBook(FB.month).budget || {}).lines || []).find(l => l.group === 'rent' && !l.office);
       if(l0){ const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + (+Q.get('due')));

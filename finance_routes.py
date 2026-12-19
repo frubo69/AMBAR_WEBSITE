@@ -580,6 +580,31 @@ def _rent_label(ln: dict) -> tuple:
     return office, short, OFFICE_CODES.get(oid, "")
 
 
+def _line_keys(lines: list) -> dict:
+    """Статья месяца → её ключ между месяцами (страница «Анализ», 19 дек 2026:
+    статьи двух месяцев сравниваются по ключу). Общего id у статьи разных
+    месяцев нет — у каждого месяца свои записи, перенос из прошлого месяца
+    заводит новые с теми же названиями (_rows_from_prev). Ключ — офис, у
+    здания — код района, у остальных — название без регистра и лишних
+    пробелов (как депозиты статьи ищутся по названию). Повтор в месяце — с
+    номером по порядку статей."""
+    import hashlib
+    out, seen = {}, {}
+    for ln in lines:
+        name = " ".join(str(ln.get("name") or "").split()).lower()
+        base = "n-" + hashlib.sha1(name.encode("utf-8")).hexdigest()[:16]
+        if _line_group(ln) == "rent":
+            office, _short, code = _rent_label(ln)
+            if office:
+                base = "office"
+            elif code:
+                base = "b-" + code.lower()
+        k = seen.get(base, 0) + 1
+        seen[base] = k
+        out[str(ln.get("_id"))] = base if k == 1 else f"{base}-{k}"
+    return out
+
+
 async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dict) -> dict:
     """Статьи месяца с планом и фактом плюс зарплатный фонд (salary — из
     _pay_plan: люди и их оклады). Выплаты, авансы и долги людям идут в факт
@@ -602,6 +627,7 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
             lines.append(doc)
         except Exception as e:                    # noqa: BLE001
             log.warning(f"[fin] статья «{OTHER_NAME}» не добавлена: {e}")
+    keys = _line_keys(lines)                      # ключ статьи между месяцами — для «Анализа»
     fact: dict = {}
     paid: dict = {}                               # статья → день последней оплаты в этом месяце (для _schedule)
     off_plan = 0.0
@@ -716,7 +742,8 @@ async def _budget(month: str, entries: list, mdoc: dict, ndays: int, salary: dic
             ads["plan"] += plan_m; ads["fact"] += f; ads["n"] += 1
         elif group == "sim":
             sim["plan"] += plan_m; sim["fact"] += f; sim["n"] += 1
-        rows.append(dict(id=ln.get("_id"), name=name, plan=calc._i(plan), cur=cur, plan_aed=calc._i(plan_aed), plan_m=calc._i(plan_m),
+        rows.append(dict(id=ln.get("_id"), key=keys.get(str(ln.get("_id")), ""),
+                         name=name, plan=calc._i(plan), cur=cur, plan_aed=calc._i(plan_aed), plan_m=calc._i(plan_m),
                          fact=calc._i(f), left=calc._i(plan_m - f), due=int(ln.get("due") or 0),
                          note=ln.get("note") or "", group=group, office=office, code=code, short=short, **sch,
                          kind="pool" if pool else "office" if office else "",
@@ -1925,6 +1952,132 @@ async def handle_book(request):
     except Exception:                             # noqa: BLE001
         book["months"] = []
     return _json(book)
+
+
+# ── «Анализ»: вал, расходы и прибыль по месяцам ──────────────────────────────
+# Страница «Анализ» (пакет «Анализ и динамика рентабельности», 19 дек 2026)
+# сравнивает месяцы целиком и «с 1-го по N-е» каждого месяца (N — сегодняшний
+# рабочий день). Книга месяца (build) срезов по дням не даёт: дни до начала
+# учёта в ней обнулены, а вал, закупка и расходы прошлых месяцев по одним
+# записям РП не восстановить. Здесь — те же числа тем же счётом: строки дней с
+# теми же значениями, что build кладёт в расчёт (вал, чай, расходы водителей,
+# закупка — вписанная руками главнее, записи РП, удержанное из депозитов), и
+# calc.compute — по всем дням месяца и по первым N; «Аналитика месяца» любого
+# месяца — те же totals и econ, что у его книги. Только чтение: бюджет месяца
+# берётся как есть (_budget не зовём — он дописывает «Что-то ещё»).
+AN_MONTHS = 36                  # история — не длиннее трёх лет от текущего месяца
+
+
+def _fils(v) -> int:
+    return int(round(calc._n(v) * 100))
+
+
+def _an_rows(exps: list, keys: dict, info: dict) -> list:
+    """Расходы из РП окна по статьям, как «Фактический расход» книги: выплаты
+    людям — «Зарплаты», внесённый депозит — не расход статьи, статья месяца —
+    своей строкой, без статьи или статьи нет — «Вне плана». Суммы — в филсах,
+    вся сумма записи (с покрытым депозитом, как у статьи в «Бюджете»)."""
+    acc: dict = {}
+    for e in exps:
+        if e.get("kind") in pay.PAY_KINDS:
+            k = "salary"
+        elif e.get("deposit"):
+            continue
+        else:
+            k = keys.get(str(e.get("line") or "")) or "outside"
+        acc[k] = acc.get(k, 0) + _fils(e.get("amount"))
+    out = []
+    for k, v in acc.items():
+        row = dict(key=k, fils=v)
+        row.update(info.get(k) or {"kind": k})
+        out.append(row)
+    return out
+
+
+def _an_view(res: dict, exps: list, keys: dict, info: dict) -> dict:
+    t = res["totals"]
+    return dict(gross=t["gross"], ordered=t["ordered"], expenses=t["expenses"],
+                dep_paid=t["dep_paid"], dep_lost=t["dep_lost"], dep_used=t["dep_used"],
+                spend=t["spend"], tips=t["tips"], tea=t["tea"], econ=res["econ"],
+                rows=_an_rows(exps, keys, info))
+
+
+async def _an_month(month: str, today: str) -> dict:
+    days = _month_days(month)
+    n = int(today[8:10])
+    sales, spend, purch, manual, entries = (
+        await _sales(days), await _spend(days), await _purchases(days),
+        await db.fin_days_get(days[0], days[-1]),
+        await db.fin_entries_get(days[0], days[-1]))
+    spend.pop("_work", None)
+    spend.pop("_tr", None)
+    try:
+        lines = [ln for ln in await db.fin_budget_get(month) if (ln.get("kind") or "") != "salary"]
+    except Exception as e:                        # noqa: BLE001
+        log.warning(f"[fin] анализ {month}: бюджет не прочитан: {e}")
+        lines = []
+    keys = _line_keys(lines)
+    info: dict = {}
+    for ln in lines:
+        k = keys[str(ln.get("_id"))]
+        group = _line_group(ln)
+        office, short, code = _rent_label(ln) if group == "rent" else (False, ln.get("name") or "", "")
+        info[k] = dict(kind="line", name=ln.get("name") or "", group=group, office=office,
+                       code=code, short=short, pool=_is_pool(ln))
+    line_names = {ln.get("_id"): ln.get("name") or "" for ln in lines}
+    by_day: dict = {}
+    for e in entries:
+        bk = e.get("book") if e.get("book") in BOOKS else "rp"
+        by_day.setdefault(e.get("day"), {"rp": [], "np": [], "in": [], "mv": []})[bk].append(
+            _entry_view(e, line_names))
+    rows, exps = [], []
+    for d in days:
+        s, sp, pu, m = sales[d], spend[d], purch[d], manual.get(d) or {}
+        en = by_day.get(d) or {"rp": [], "np": [], "in": [], "mv": []}
+        ordered = m["ordered_fact"] if m.get("ordered_fact") is not None else pu["ordered"]
+        dep_lost = sum(calc._n(x.get("lost")) for x in en["in"] if x.get("src") == "deposit")
+        # в аналитику месяца compute берёт эти поля как есть, у любого дня; before —
+        # чтобы стопки сейфа (здесь не нужные) ничего не считали
+        rows.append(dict(day=d, gross=s["gross"], cash=s["cash"], card=s["card"], crypto=s["crypto"],
+                         tips=s["tips"], tea=s["tea"], spend=sp["spend"], kept=sp["kept"],
+                         ordered=ordered, ordered_extra=pu["ordered_extra"],
+                         dep_lost=dep_lost, expenses=en["rp"], before=True))
+        exps.append(en["rp"])
+    flat = lambda k: [e for day in exps[:k] for e in day]          # noqa: E731
+    out = dict(ym=month, through=n if n <= len(days) else None, full=None, days=None)
+    if month < today[:7]:
+        out["full"] = _an_view(calc.compute(rows, {}), flat(len(days)), keys, info)
+    if n <= len(days):
+        out["days"] = _an_view(calc.compute(rows[:n], {}), flat(n), keys, info)
+    return out
+
+
+@require_owner
+async def handle_analysis(request):
+    """GET /api/owner/finance/analysis — история для страницы «Анализ»: каждый
+    месяц от первого месяца книги финансов (не дальше AN_MONTHS) до текущего —
+    целиком (прошедшие) и с 1-го по N-е, N — сегодняшний рабочий день.
+    Только чтение."""
+    today = _biz_day()
+    cur = today[:7]
+    try:
+        have = [m for m in await db.fin_months_list() if len(m) == 7 and m <= cur]
+    except Exception:                             # noqa: BLE001
+        have = []
+    floor = cur
+    for _ in range(AN_MONTHS - 1):
+        floor = _prev_month(floor)
+    first = max(min(have + [cur]), floor)
+    months, m = [], first
+    while m <= cur:
+        months.append(m)
+        m = _add_months(m + "-01", 1)[:7]
+    try:
+        out = [await _an_month(m, today) for m in months]
+    except Exception as e:                        # noqa: BLE001
+        log.warning(f"[fin] анализ не собран: {e}")
+        return _json({"error": "unavailable"}, 503)
+    return _json({"as_of": today, "first": first, "months": out})
 
 
 # ── Крипта на кошельке: проверка перед записью ───────────────────────────────
@@ -4339,6 +4492,7 @@ def setup(app):
     r = app.router
     routes = (
         ("/api/owner/finance/book", handle_book, "GET"),
+        ("/api/owner/finance/analysis", handle_analysis, "GET"),
         ("/api/owner/finance/book/day", handle_day_set, "POST"),
         ("/api/owner/finance/book/day/ok", handle_day_ok, "POST"),
         ("/api/owner/finance/book/day/undo", handle_day_undo, "POST"),

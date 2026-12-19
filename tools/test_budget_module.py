@@ -1348,8 +1348,8 @@ def проверки_файлов(src):
     eq("шрифты «Бюджета»: Manrope 200–800, Space Grotesk 300–700, из vendor/fonts",
        sorted(set(ff)), [("Manrope", "200 800"), ("Space Grotesk", "300 700")])
     чужие = [m.group(0)[:60] for m in re.finditer(r"[^\n{}]*\{[^{}]*\"AB (?:Manrope|Space Grotesk)\"[^{}]*\}", src)
-             if not m.group(0).lstrip().startswith(("#accOv #ab-budget", "#accOv #am-rates"))]
-    eq("свои имена шрифтов — только в правилах модулей (#ab-budget, #am-rates)", чужие, [])
+             if not m.group(0).lstrip().startswith(("#accOv #ab-budget", "#accOv #am-rates", "#accOv #ap19"))]
+    eq("свои имена шрифтов — только в правилах модулей (#ab-budget, #am-rates, #ap19 — «Анализ»)", чужие, [])
     eq("прежние страницы «Бюджета» с экрана не открываются", src.count("fbBudPages("), 2)
     eq("стиль STAR не ложится на узлы модуля (классы модуля в правилах STAR — только под #ab-budget "
        "или с :where(:not(#ab-budget *)))", _стиль_задевает(src), [])

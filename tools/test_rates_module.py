@@ -750,9 +750,11 @@ def _подмена(mod, имя, a, b):
     ("полоса прячется и вне «Курсов»", "!!hidden && ACC_VIEW === 'finrates'", "!!hidden"),
     ("область: отписка не снимает телеграм", "    try{ if(tg && tg.offEvent) ev.forEach(n => tg.offEvent(n, on)); }catch(e){}\n", ""),
     ("область: высота полосы вкладок не слушается", "  if(ro) ro.observe(bar);\n", ""),
-    ("назад с главной — всегда «Финансы»", "  if(ACC_BACK){ const f = ACC_BACK; ACC_BACK = null; f(); return; }\n", ""),
-    ("назад с главной — мимо чек-листа", "ACC_BACK = null; f(); return; }\n  if(CKL_RETURN){ CKL_RETURN = false; accChecklist(); return; }\n",
-     "ACC_BACK = null; f(); return; }\n"),
+    ("назад с главной — всегда «Финансы»", "  if(ACC_VIEW !== 'finrates') return;\n  if(ACC_BACK){ const f = ACC_BACK; ACC_BACK = null; f(); return; }\n",
+     "  if(ACC_VIEW !== 'finrates') return;\n"),
+    ("назад с главной — мимо чек-листа",
+     "  if(ACC_VIEW !== 'finrates') return;\n  if(ACC_BACK){ const f = ACC_BACK; ACC_BACK = null; f(); return; }\n  if(CKL_RETURN){ CKL_RETURN = false; accChecklist(); return; }\n",
+     "  if(ACC_VIEW !== 'finrates') return;\n  if(ACC_BACK){ const f = ACC_BACK; ACC_BACK = null; f(); return; }\n"),
     ("назад — и вне «Курсов»", "if(!RTS.api || ACC_VIEW !== 'finrates') return false;", "if(!RTS.api) return false;"),
     ("фокус модуля доходит до сторожа клавиатуры", "function rtsFocusIn(e){ e.stopPropagation(); }", "function rtsFocusIn(e){}"),
     ("слушатель фокуса не повешен", "  host.addEventListener('focusin', rtsFocusIn);\n", ""),
@@ -779,7 +781,7 @@ def _подмена(mod, имя, a, b):
      "  rtsUnmount();                                        // «Курсы валют» (модуль пакета) — тоже\n", ""),
     ("уход из раздела — модуль не снимается",
      "  rtsUnmount();                                        // «Курсы валют» сняты; следующий вход — с главной\n", ""),
-    ("класс раздела остаётся при входе в другой", "'bud', 'rts', 'cdy', 'sfe', 'pyr'", "'bud', 'cdy', 'sfe', 'pyr'"),
+    ("класс раздела остаётся при входе в другой", "'bud', 'rts', 'anl', 'cdy', 'sfe', 'pyr'", "'bud', 'anl', 'cdy', 'sfe', 'pyr'"),
 )
 
 

@@ -46,6 +46,7 @@ html.kb .stk-mid{padding-bottom:50vh}
 <link rel="stylesheet" href="ambar-dds.css">
 <link rel="stylesheet" href="ambar-budget.css">
 <link rel="stylesheet" href="rates.css?v=495d09b7">
+<link rel="stylesheet" href="analysis.css?v=b69bb412">
 <script src="/vendor/leaflet.js"></script>
 <style>
 :root{
@@ -333,7 +334,7 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
    и листать дни хочется, не возвращаясь наверх. По мере прокрутки она
    сжимается — непрерывно, а не переключением состояний. Высотой, размером
    числа и положением стрелок управляет скрипт. */
-.hero{position:sticky;top:var(--hero-top,124px);z-index:30;
+.hero:where(:not(#ap19 *)){position:sticky;top:var(--hero-top,124px);z-index:30;
   padding:14px 20px 18px;border-radius:var(--r);margin-bottom:20px;
   /* Базовая высота — дальше ею управляет скрипт, и это ЕДИНСТВЕННОЕ место,
      где она задана вместе с константой FULL в самом скрипте. Высота жёсткая,
@@ -368,7 +369,7 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
   opacity:0;transition:opacity .18s var(--e1);
   background:linear-gradient(180deg,var(--bg) 0%,rgba(10,10,20,0) 100%)}
 .hero-veil.on{opacity:1}
-.hero::before{content:'';position:absolute;inset:0;
+.hero:where(:not(#ap19 *))::before{content:'';position:absolute;inset:0;
   background:radial-gradient(ellipse 60% 40% at 100% 100%, rgba(76,175,125,.08), transparent 60%);
   pointer-events:none}
 .hero-lbl{font-size:10px;font-weight:600;color:var(--muted);letter-spacing:2px;text-transform:uppercase;
@@ -425,11 +426,11 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 /* Horizontal swipes on the hero are OURS — the page must not scroll under them.
    Needs [data-detail] in the selector to outrank the generic
    [data-detail]{touch-action:manipulation} rule declared further down. */
-.hero,.hero[data-detail]{touch-action:pan-y}
+.hero:where(:not(#ap19 *)),.hero[data-detail]:where(:not(#ap19 *)){touch-action:pan-y}
 /* Обычный свайп карточки, как листание в любом приложении: под пальцем едет
    один в один, отпустил — уехала и с другой стороны приехала новая. Двигается
    ТОЛЬКО карточка выручки; остальная страница просто перерисовывает цифры. */
-.hero{will-change:transform}
+.hero:where(:not(#ap19 *)){will-change:transform}
 
 /* Когда карточка уходит вверх, её место занимает тонкая полоса с тем же числом
    и теми же стрелками. Морфить саму карточку не вышло: она прилипает почти
@@ -3514,6 +3515,18 @@ html.rts-nodock .tabbar{display:none}
 #accOv #am-rates .rf-phone{font-family:"AB Manrope",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
 #accOv #am-rates .rf-item small,#accOv #am-rates .rf-buy small,#accOv #am-rates .rf-extra button small,#accOv #am-rates .rf-more h3,
 #accOv #am-rates .rf-editor .rf-for small.rf-author{font-family:"AB Manrope",-apple-system,sans-serif}
+/* «Анализ» — модуль пакета «Анализ и динамика рентабельности» (19 дек 2026), analysis.css как в пакете; здесь —
+   оболочка. Вся середина раздела — #anl-host (модуль кладёт в него #ap19), шапка, рейка и подвал оболочки
+   спрятаны (шапка со стрелкой и месяцем — у модуля). Полоса вкладок видна, середина кончается над ней;
+   клавиатура прячет полосу (html.kb) — середина до низа, видимую над клавиатурой часть модуль считает сам. */
+#accOv.anl .stk-top,#accOv.anl #accRail,#accOv.anl .stk-foot{display:none}
+#accOv.anl .stk-mid{display:flex;flex-direction:column;min-height:0;padding:var(--safe-top,0px) 0 var(--safe-bottom,0px);overflow:hidden;background:#0b0a10}
+#accOv.anl.bar-on #accMid{padding-bottom:var(--tbh,80px)}
+html.kb #accOv.anl.bar-on #accMid{padding-bottom:0}
+#accOv.anl #anl-host{flex:1 1 auto;min-height:0;position:relative}
+/* Шрифты «Анализа» — те же Manrope и Space Grotesk проекта, что у «Бюджета» и «Курсов» ('AB Manrope' 200–800,
+   'AB Space Grotesk' 300–700); файлы шрифтов пакета не нужны. */
+#accOv #ap19{--aptext:"AB Manrope",-apple-system,sans-serif;--apdigits:"AB Space Grotesk","AB Manrope",sans-serif}
 /* Состояния, которых в макете нет, — теми же красками макета: район получен
    (снять отметку), «соберу завтра» нажата, день забран (вернуть), кнопка
    распределения открыта, одна кнопка в нижней зоне, отклонённый расход. */
@@ -8004,25 +8017,9 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
   font-variant-numeric:tabular-nums;cursor:pointer;margin-right:2px;line-height:1}
 .fb-prop-v u{text-decoration:none;font-family:'DM Sans',sans-serif;font-size:10px;font-weight:600;color:var(--muted);margin-left:4px}
 .fb-okwrap{padding:10px 16px 14px}
-/* РП: чек у строки расхода, кнопка чека в форме, анализ плана и факта */
+/* РП: чек у строки расхода, кнопка чека в форме */
 .fb-rcpi{flex:0 0 auto;width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;
   color:var(--gold2);background:var(--gold-soft);font-style:normal;cursor:pointer;margin-right:2px}
-.fb-an-sum{display:flex;gap:10px;padding:12px 16px 4px}
-.fb-an-sum > div{flex:1;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04)}
-.fb-an-sum b{display:block;font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums}
-.fb-an-sum b.dn{color:var(--dn)} .fb-an-sum b.warn{color:var(--warn)}
-.fb-an-sum i{display:block;font-style:normal;font-size:10.5px;color:var(--muted);margin-top:2px}
-.fb-an{padding:11px 16px 12px;border-top:1px solid rgba(255,255,255,.05)}
-.fb-an-h{display:flex;align-items:baseline;gap:10px}
-.fb-an-h b{flex:1;min-width:0;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.fb-an-h b i{font-style:normal;font-size:11px;font-weight:500;color:var(--muted);margin-left:6px}
-.fb-an-h span{flex:0 0 auto;font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:700;font-variant-numeric:tabular-nums}
-.fb-an-h span u{text-decoration:none;font-family:'DM Sans',sans-serif;font-size:11px;font-weight:600;color:var(--muted);margin-left:5px}
-.fb-an-bar{position:relative;height:6px;border-radius:3px;background:rgba(255,255,255,.07);margin:8px 0 6px}
-.fb-an-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:3px;background:var(--gold)}
-.fb-an-bar i.dn{background:var(--dn)} .fb-an-bar i.ok{background:var(--up)} .fb-an-bar i.warn{background:var(--warn)}
-.fb-an-bar s{position:absolute;top:-3px;width:2px;height:12px;margin-left:-1px;border-radius:1px;background:var(--text);opacity:.5}
-.fb-an-s{font-size:11px;color:var(--muted)} .fb-an-s.dn{color:var(--dn)} .fb-an-s.warn{color:var(--warn)} .fb-an-s.ok{color:var(--up)}
 .fb-okday{width:100%;height:46px;border-radius:12px;font-size:14px;font-weight:700}
 .wal-act{display:flex;justify-content:flex-end;margin-top:12px}
 .wal-act .aud-b{min-width:150px}
@@ -14370,9 +14367,9 @@ button.pill:active{opacity:.6}
 .pill.dn{background:var(--dn-soft);color:var(--dn)}
 .pill.up{background:var(--up-soft);color:var(--up)}
 .chip-row{display:flex;gap:6px;flex-wrap:wrap;width:100%;padding-top:4px}
-.chip{font-size:11px;font-weight:600;padding:6px 10px;background:rgba(255,255,255,.04);border:1px solid var(--border2);color:var(--sub);border-radius:8px;cursor:pointer;transition-property:var(--tp);transition-duration:.12s;transition-timing-function:var(--e1);letter-spacing:.2px}
-.chip:active{transform:scale(.94)}
-.chip.on{background:rgba(201,169,110,.15);border-color:rgba(201,169,110,.35);color:var(--gold2)}
+.chip:where(:not(#ap19 *)){font-size:11px;font-weight:600;padding:6px 10px;background:rgba(255,255,255,.04);border:1px solid var(--border2);color:var(--sub);border-radius:8px;cursor:pointer;transition-property:var(--tp);transition-duration:.12s;transition-timing-function:var(--e1);letter-spacing:.2px}
+.chip:where(:not(#ap19 *)):active{transform:scale(.94)}
+.chip.on:where(:not(#ap19 *)){background:rgba(201,169,110,.15);border-color:rgba(201,169,110,.35);color:var(--gold2)}
 
 .notif-foot{display:flex;gap:10px;padding:12px 14px calc(12px + var(--safe-bottom));border-top:1px solid var(--border2);background:var(--bg3);flex-shrink:0}
 .nfoot-btn{flex:1;padding:13px 14px;border-radius:12px;font-size:13px;font-weight:600;letter-spacing:.2px;cursor:pointer;transition-property:var(--tp);transition-duration:.15s;transition-timing-function:var(--e1)}
@@ -14387,7 +14384,7 @@ button.pill:active{opacity:.6}
    вырастает ровно на ту высоту, которую мы пытались сэкономить. */
 .hero-amt-row{display:flex;align-items:baseline;flex:0 0 auto}
 /* Сумма и её разбор стоят рядом: число слева, четыре строки справа. */
-.hero-main{display:flex;align-items:center;gap:14px}
+.hero-main:where(:not(#ap19 *)){display:flex;align-items:center;gap:14px}
 /* Сдвинуты вниз относительным смещением, а не отступом: отступ раздвинул бы
    строку с числом, карточка бы выросла, и график снова уехал бы за нижний
    край. relative/top двигает только картинку, вёрстка остаётся прежней. */
@@ -14485,7 +14482,7 @@ button.pill:active{opacity:.6}
      иначе каждая растянута на пол-экрана ради одного числа. */
   .bento{grid-template-columns:repeat(4,1fr);gap:10px}
   .bento .wide{grid-column:span 2}
-  .hero{padding:26px 26px 22px}
+  .hero:where(:not(#ap19 *)){padding:26px 26px 22px}
   .tabbar{justify-content:center;gap:8px}
   .tb{flex:0 0 132px}
   /* Ряды со списками не должны расползаться на километр */
@@ -14497,7 +14494,7 @@ button.pill:active{opacity:.6}
 }
 /* Мышь вместо пальца: наведение подсказывает, что карточка кликабельна. */
 @media (hover:hover) and (pointer:fine){
-  .card[data-detail],.hero[data-detail],.off-card{cursor:pointer;transition-property:var(--tp);transition-duration:.16s;transition-timing-function:var(--e1)}
+  .card[data-detail],.hero[data-detail]:where(:not(#ap19 *)),.off-card{cursor:pointer;transition-property:var(--tp);transition-duration:.16s;transition-timing-function:var(--e1)}
   .card[data-detail]:hover,.off-card:hover{border-color:var(--border3);transform:translateY(-1px)}
   .tb:hover{color:var(--sub)}
 }
@@ -15932,13 +15929,11 @@ window.addEventListener('load', () => setTimeout(_navRestore, 600));
 document.querySelectorAll('.tb').forEach(btn=>{
   btn.addEventListener('click',()=>{
     const pg = btn.dataset.pg;
-    // Полоса видна над разделом (чек-лист, список учёта, склад, «Анализ») —
+    // Полоса видна над разделом (чек-лист, список учёта, «Анализ», склад) —
     // тап по вкладке сперва закрывает его; спросили о несохранённом —
     // остаёмся. Открытый чек-лист при тапе по CHECK не закрывается.
-    { const acc = document.getElementById('accOv'), stk = document.getElementById('stkOv'),
-            an = document.getElementById('finAnOv');
+    { const acc = document.getElementById('accOv'), stk = document.getElementById('stkOv');
       const over = el => el && el.classList.contains('show') && (el.classList.contains('bar-on') || el.classList.contains('ckl-bar'));
-      if(over(an)) fbAnClose();
       if(over(stk)) closeStock();                   // из чек-листа (CKL_RETURN) — вернёт чек-лист
       if(over(acc) && !(pg === 'checklist' && ACC_VIEW === 'checklist') && !accClose()) return; }
     if(pg === 'checklist'){ cklTab(); return; }     // раздел поверх страницы, полоса остаётся под ним
@@ -23670,22 +23665,20 @@ function _footEmpty(id){
 }
 function _camIn(el){ return !!(el && el.querySelector('.scan-cam,.aud-cam,video')); }
 function barSync(){
-  const acc = document.getElementById('accOv'), stk = document.getElementById('stkOv'),
-        an = document.getElementById('finAnOv');
+  const acc = document.getElementById('accOv'), stk = document.getElementById('stkOv');
   if(!acc || !stk) return;
   acc.classList.toggle('bar-on', acc.classList.contains('show') && !!ACC_VIEW
     && ACC_VIEW !== 'order' && ACC_VIEW !== 'checklist'
     && _footEmpty('accFoot') && !_camIn(acc));
   stk.classList.toggle('bar-on', stk.classList.contains('show')
     && !BAR_SKIP_STK.has(STK.view || '') && _footEmpty('stkFoot') && !_camIn(stk));
-  if(an) an.classList.toggle('bar-on', an.classList.contains('show'));
   cklBar();
 }
 // Наблюдатель зовёт barSync прямо: все изменения одной задачи приходят одной
 // пачкой, а повторный вызов от своих же классов ничего не меняет и затихает.
 window.addEventListener('load', () => {
   const obs = new MutationObserver(() => barSync());
-  ['accOv', 'stkOv', 'finAnOv'].forEach(id => {
+  ['accOv', 'stkOv'].forEach(id => {
     const el = document.getElementById(id);
     if(el) obs.observe(el, {attributes:true, attributeFilter:['class'], childList:true, subtree:true});
   });
@@ -26564,7 +26557,10 @@ function fbAn(b){
   // всегда сходится: вал − расходы = прибыль.
   const profit = b && b.econ !== undefined && b.econ !== null
     ? +b.econ : gross - ((+t.ordered || 0) + (+t.expenses || 0) + (+t.spend || 0) + (+t.tips || 0));
-  return {gross, out: gross - profit, profit, margin: gross ? Math.round(profit / gross * 100) : 0};
+  // Расходы и рентабельность — в филсах, тем же счётом, что у «Анализа» (anlBook): 1 000,3 − 500,8 — ровно 499,5,
+  // а не 499,4999… дробной арифметики, и на карточке то же число, что в «Анализе».
+  const G = Math.round(gross * 100), P = Math.round(profit * 100);
+  return {gross, out: (G - P) / 100, profit, margin: G ? Math.round(100 * P / G) : 0};
 }
 function fbCap(month, arrows){
   const fut = month >= fbMonthNow();
@@ -27305,6 +27301,245 @@ function rtsUnmount(){
   if(RTS.api){ try{ RTS.api.destroy(); }catch(e){} RTS.api = null; }
   document.documentElement.classList.remove('rts-nodock');
 }
+// Модуль пакета «Анализ и динамика рентабельности» (19 дек 2026): ./analysis.mjs с ./analysis-model.mjs и
+// analysis.css. Правка пакета одна — деньги в филсах, сотых AED (пакет: «при наличии филсов сохрани точную
+// денежную арифметику в адаптере и модели»); на экране — целые дирхамы, округлены как на карточке «Аналитика
+// месяца» (fbFmt). Вход — числа карточки «Аналитика месяца» на «Финансах» (fbAnOpen). Здесь — мост
+// mountAnalysis: снимок месяцев, назад, обновление.
+const ANL = {mod: null, tries: 0, api: null, seq: 0, day: '', first: '', hist: null, used: null, month: ''};
+const ANL_U = 100;
+const ANL_GROUP = {office: 'Аренда офисов', car: 'Расходы на автомобили', rent: 'Аренда машин', home: 'Бытовые расходы', sim: 'SIM', ads: 'Реклама'};
+// Значок строки — из набора модуля: по названию статьи (те же слова, что у значков «Бюджета», budIcon), не
+// узнали — по разделу; у «Вне плана» — свой (none, как в образце пакета).
+const ANL_ICON = {wrench: 'repair', 'circle-parking': 'car', 'shield-check': 'shield', package: 'box', 'shopping-basket': 'food',
+                  droplets: 'util', simcard: 'sim', smartphone: 'sim', tickets: 'ticket', contact: 'visa', 'car-front': 'oil', ellipsis: 'other'};
+const ANL_GICON = {office: 'rent', car: 'car', rent: 'car', home: 'box', sim: 'sim', ads: 'trend'};
+function anlMod(){
+  if(!ANL.mod) ANL.mod = import('./analysis.mjs' + (ANL.tries ? '?r=' + ANL.tries : '')).catch(e => { ANL.mod = null; ANL.tries++; throw e; });
+  return ANL.mod;
+}
+function anlF(v){ return Math.round((+v || 0) * ANL_U); }
+function anlIcon(name, g){ return ANL_ICON[budIcon(name)] || ANL_GICON[g] || 'other'; }
+function anlDue(iso){
+  return /^\d{4}-\d\d-\d\d$/.test(iso || '') ? +iso.slice(8, 10) + ' ' + MONTHS_RU_SHORT[+iso.slice(5, 7) - 1] : '';
+}
+// Итоги книги → вал, расходы и прибыль (филсы). Прибыль — та же, что у карточки (fbAn: econ сервера), расходы —
+// вал минус прибыль. Пять групп пакета: закупка у базы; расходы из РП — записи РП, кроме внесённых депозитов, без
+// покрытого депозитом; расходы водителей; чай и чаевые; из депозитов — удержано при возврате и списано в оплату.
+// Закупка — остаток до расходов; разошлась с закупкой книги больше чем на десять филсов — групп нет (пакет:
+// «невязка не превращается в „Что-то ещё“»), итоги остаются.
+function anlBook(t, profit){
+  t = t || {};
+  const G = anlF(t.gross), P = anlF(profit), E = G - P;
+  const paid = anlF(t.dep_paid), lost = anlF(t.dep_lost), used = anlF(t.dep_used);
+  const fund = anlF(t.expenses) - paid, drv = anlF(t.spend), tip = anlF(t.tips) + anlF(t.tea), dep = lost + used;
+  const base = E - fund - drv - tip - dep;
+  const ok = [base, fund, drv, tip, lost, used, paid].every(v => v >= 0) && Math.abs(base - anlF(t.ordered)) <= 10;
+  return {gross: G, expenses: E, profit: P, costs: ok ? [base, fund, drv, tip, dep] : null, dep: ok ? [lost, used, paid] : null};
+}
+// Операции строки: все с id, без повторов и в днях среза — иначе расшифровки нет (null), сумма остаётся.
+function anlTx(tx, day){
+  const seen = new Set();
+  for(const t of tx){
+    if(!t.id || seen.has(t.id) || !(t.d >= 1 && t.d <= day)) return null;
+    seen.add(t.id);
+  }
+  return tx;
+}
+// Бюджет выбранного месяца → строки пакета (филсы) — из того же снимка, что у «Бюджета» (budBuild). «Осталось»
+// строки — её число в «Бюджете» (план и копилка минус операции); «Потрачено» — точная сумма её записей; «План» —
+// одно и другое вместе. Статья с нулём («Что-то ещё») — план 0, траты без статьи — «Вне плана»; люди — одной
+// строкой «Зарплаты» (пакет: планом — фонд месяца, фактом — выплаченное из РП). Ключ строки между месяцами —
+// ключ статьи книги (key: офис, код здания, название), у людей — «salary», у трат без статьи — «outside».
+// «Осталось» месяца — книги (пакет: «сверка остатка — бери left из книги»; то же число, что в «Бюджете» и на
+// «Осталось»): филсы, которых строкам до него не хватает (операции «Бюджета» — целыми, «Осталось» книги — с
+// филсами), — строкам с планом, от самой большой, каждой меньше полудирхама: на экране «Осталось» каждой строки
+// то же, что в «Бюджете». Строк не хватило — остаток самой большой. Книга не сходится (budBuild бросает) —
+// бюджета нет, итоги остаются.
+function anlBudget(b, day){
+  let built;
+  try{ built = budBuild(b, null); }catch(e){ return null; }
+  const [snap, src] = built, m = b.month, rows = [];
+  const sal = {id: 'salary', name: 'Зарплаты', icon: 'sal', plan: 0, spent: 0, type: 'due', due: '', tx: []};
+  let people = false;
+  for(const x of snap.rows){
+    const s = src.get(x.id), es = (s && s.es) || [];
+    const spent = es.reduce((a, e) => a + anlF(e.amount), 0);
+    const paid = (x.ops || []).reduce((a, o) => a + (+o.value || 0), 0);
+    const planned = (+x.planned || 0) + (+x.reserve || 0);
+    const plan = planned > 0 ? Math.max(0, (planned - paid) * ANL_U + spent) : 0;
+    const tx = es.map(e => ({id: String(e.id || ''), d: +String(e.day || '').slice(8, 10), v: anlF(e.amount),
+                             t: s.kind === 'person' ? x.title + ' · ' + budPayDesc(e, m) : String(e.comment || '')}));
+    if(s.kind === 'person'){ people = true; sal.plan += plan; sal.spent += spent; sal.tx.push(...tx); continue; }
+    if(s.kind === 'outside'){ rows.push({id: 'outside', name: 'Вне плана', icon: 'none', plan: null, spent, type: 'outside', tx: anlTx(tx, day)}); continue; }
+    const l = s.l, g = x.group;
+    rows.push({id: String(l.key || 'line-' + l.id), name: x.title, group: ANL_GROUP[g] || '', icon: anlIcon(l.name, g), plan, spent,
+               type: !plan ? 'unbudgeted' : x.date ? 'due' : g === 'sim' || x.interval ? 'single' : 'limit',
+               due: plan && x.date ? anlDue(x.date) : '', tx: anlTx(tx, day)});
+  }
+  if(people){ if(!sal.plan) sal.type = 'unbudgeted'; sal.tx = anlTx(sal.tx, day); rows.unshift(sal); }
+  let plan = rows.reduce((a, r) => a + (r.plan || 0), 0);
+  const spent = rows.reduce((a, r) => a + r.spent, 0);
+  let d = anlF((b.budget || {}).left) + spent - plan;
+  const big = rows.filter(r => r.plan > 0).sort((p, q) => q.plan - p.plan);
+  for(const r of big){
+    if(!d) break;
+    const k = d > 0 ? Math.min(d, 49) : Math.max(d, -50, -r.plan);
+    r.plan += k; plan += k; d -= k;
+  }
+  if(d && big.length && big[0].plan + d >= 0){ big[0].plan += d; plan += d; }
+  return {plan, spent, left: plan - spent, rows};
+}
+// Книга выбранного месяца (GET book, та же, что у карточки) → Book пакета: итоги и бюджет. day — последний день
+// среза (у текущего месяца — сегодняшний рабочий день).
+function anlOwn(b, day){
+  const out = anlBook(b.totals, fbAn(b).profit);
+  out.budget = anlBudget(b, day);
+  return out;
+}
+// Срез истории (ручка analysis) → Book пакета: итоги и расходы из РП по статьям (rpRows, без плана) — для
+// сравнения статей с соседним месяцем; бюджета у истории нет.
+function anlHistRow(r){
+  const spent = Math.max(0, Math.round(+r.fils || 0)), k = String(r.key || '');
+  if(r.kind === 'salary') return {id: 'salary', name: 'Зарплаты', icon: 'sal', plan: 0, spent, type: 'unbudgeted', tx: null};
+  if(r.kind === 'outside' || !k) return {id: 'outside', name: 'Вне плана', icon: 'none', plan: null, spent, type: 'outside', tx: null};
+  const g = BUD_GROUP[r.group || ''] ?? 'single';
+  const name = String((g === 'office' ? (r.office ? 'Офис' : r.short || r.name) : r.name) || '').trim() || 'Без названия';
+  return {id: k, name, group: ANL_GROUP[g] || '', icon: anlIcon(r.name, g), plan: 0, spent, type: 'unbudgeted', tx: null};
+}
+function anlHistBook(v){
+  if(!v) return null;
+  const out = anlBook(v, v.econ);
+  const rows = new Map();
+  for(const r of v.rows || []){ const x = anlHistRow(r); if(!rows.has(x.id)) rows.set(x.id, x); else rows.get(x.id).spent += x.spent; }
+  out.rpRows = [...rows.values()];
+  return out;
+}
+// История — одним запросом на все месяцы, помним минуту (как книгу) и только до ухода с «Анализа»; ключ —
+// рабочий день (N срезов «1–N»). Новый запрос месяца отменяет прежний (signal модуля).
+async function anlHist(signal){
+  const day = _dayIsoFor(0), h = ANL.hist;
+  if(h && h.day === day && Date.now() - h.at < FB_TTL) return h.data;
+  const data = await ownerApi.ownerFetch('/api/owner/finance/analysis', {signal});
+  if(!data || !Array.isArray(data.months)) throw new Error('analysis: нет истории');
+  ANL.hist = {day, at: Date.now(), data};
+  return data;
+}
+// Снимок пакета. Выбранный месяц — книга «Финансов» (пакет: «для текущего месяца возьми уже загруженную книгу
+// „Финансов“, для прошедшего — закрытую книгу»): у текущего — срез по сегодня, у прошедшего — весь месяц, его
+// «1–N» — из истории. Остальные месяцы — из истории (ручка analysis: те же числа тем же счётом, что у их книг).
+// Рабочий день — сервера. История не далась — анализ месяца без неё (пакет: «ошибка истории не должна обнулять
+// текущую прибыль»).
+async function anlRead(month, signal){
+  // история и книга — вместе; отказ истории (и отмена) — не отказ промиса, пока ждём книгу: иначе в консоли
+  // «Uncaught (in promise)»; отмена — после обоих
+  const hp = anlHist(signal).then(h => h, () => null);
+  const b = await fbLoad(month);
+  const h = await hp;
+  if(signal && signal.aborted) throw new DOMException('Отменено', 'AbortError');
+  if(!b || b.month !== month) throw new Error('analysis: нет книги месяца');
+  let asOf = h && /^\d{4}-\d\d-\d\d$/.test(h.as_of || '') ? h.as_of : _dayIsoFor(0);
+  if(month > asOf.slice(0, 7)) asOf = _dayIsoFor(0);
+  const today = asOf.slice(0, 7), n = +asOf.slice(8, 10);
+  if(h && /^\d{4}-\d\d$/.test(h.first || '')) ANL.first = h.first;
+  ANL.used = b; ANL.month = month;
+  const hist = new Map(((h && h.months) || []).filter(x => x && /^\d{4}-\d\d$/.test(x.ym || '') && x.ym <= today).map(x => [x.ym, x]));
+  const mine = hist.get(month), slice = x => x && x.through === n ? {through: n, days: anlHistBook(x.days)} : {through: null, days: null};
+  const months = [...hist.values()].filter(x => x.ym !== month).map(x => ({ym: x.ym, full: x.ym < today ? anlHistBook(x.full) : null, ...slice(x)}));
+  // бюджет книги не собрался — расходы из РП по статьям хотя бы из истории (тот же срез)
+  const own = (day, v) => { const o = anlOwn(b, day); if(!o.budget && v) o.rpRows = anlHistBook(v).rpRows; return o; };
+  if(month === today) months.push({ym: month, full: null, through: n, days: own(n, mine && mine.days)});
+  else months.push({ym: month, full: own(new Date(+month.slice(0, 4), +month.slice(5, 7), 0).getDate(), mine && mine.full), ...slice(mine)});
+  return {month, asOf, months};
+}
+// Назад с главной «Анализа» — на шаг, как стрелка оболочки с корня раздела: в чек-лист, если раздел открыт из
+// него, иначе — «Финансы» с месяцем, открытым в «Анализе» последним (пакет).
+function anlLeave(month){
+  if(ACC_VIEW !== 'finanl') return;
+  if(/^\d{4}-\d\d$/.test(month || '') && month <= fbMonthNow()) FB.month = month;
+  if(ACC_BACK){ const f = ACC_BACK; ACC_BACK = null; f(); return; }
+  if(CKL_RETURN){ CKL_RETURN = false; accChecklist(); return; }
+  accClose();
+}
+function anlBridge(){
+  return {
+    month: FB.month && FB.month <= fbMonthNow() ? FB.month : fbMonthNow(),
+    get minMonth(){ return ANL.first || ''; },
+    read: o => anlRead(o.month, o.signal),
+    onBack: month => anlLeave(month),
+    onError: e => { try{ console.warn('[analysis]', (e && e.message) || String(e)); }catch(x){} }
+  };
+}
+// Раздел «Анализ»: вся середина — модуль (#accOv.anl: шапка, рейка и подвал оболочки спрятаны, шапка со
+// стрелкой и месяцем — у модуля); полоса вкладок видна, модуль кончается над ней. Поле сценария в фокусе —
+// полоса спрятана (общее правило STAR, html.kb, с «Готово» над цифровой клавиатурой); фокус ушёл — высота
+// полосы заново (budKbOut, как у «Бюджета»).
+async function accFinAnl(){
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid'), tok = ++ANL.seq;
+  _setText('accTitle', 'Анализ'); _setText('accSub', '');
+  const gone = () => tok !== ANL.seq || ACC_VIEW !== 'finanl' || !ov.classList.contains('show');
+  let mod;
+  try{ mod = await anlMod(); }
+  catch(e){ if(!gone()) mid.innerHTML = loadFail(`accOpen('finanl')`); return; }
+  if(gone()) return;
+  ov.classList.add('anl');
+  mid.innerHTML = '<div id="anl-host"></div>';
+  const host = document.getElementById('anl-host');
+  host.addEventListener('focusout', budKbOut);
+  try{
+    ANL.day = _dayIsoFor(0);
+    ANL.api = mod.mountAnalysis(host, anlBridge());
+    ANL.api.ready.catch(() => {});
+    anlRefit(ov, host, gone);
+  }catch(e){
+    ANL.api = null;
+    ov.classList.remove('anl');
+    mid.innerHTML = loadFail(`accOpen('finanl')`);
+  }
+}
+// Раздел влетает (ovIn: сдвиг и scale .992 за 0,2 с), а модуль меряет себя по прямоугольнику хоста (пакет:
+// пересечение с видимой областью) — пока раздел ещё уменьшен; после анимации размер хоста тот же, и
+// ResizeObserver модуля молчит: модуль оставался ниже полосы вкладок на 3–6 px (при 390×740 — 671 из 674).
+// Анимации раздела кончились — ещё один замер модуля: его fit() слушает focusout на своём корне; событие не
+// всплывает — сторож клавиатуры и budKbOut его не слышат.
+function anlRefit(ov, host, gone){
+  const run = (ov.getAnimations ? ov.getAnimations() : []).filter(a => a.playState === 'running');
+  if(!run.length) return;
+  Promise.all(run.map(a => a.finished.catch(() => {}))).then(() => {
+    const r = !gone() && host.querySelector('#ap19');
+    if(r) r.dispatchEvent(new FocusEvent('focusout'));
+  });
+}
+// Стрелка «назад» оболочки и любой системный шаг назад, пока открыт «Анализ», — ровно один api.back().
+function anlBack(){
+  if(!ANL.api || ACC_VIEW !== 'finanl') return false;
+  ANL.api.back();
+  return true;
+}
+// Книга открытого месяца поменялась не из «Анализа» — месяц заново (пакет: «после изменения книги в других
+// разделах обнови данные»); та же книга — ничего: refresh сбрасывает сценарий.
+function anlRepaint(){
+  if(!ANL.api || !ANL.used) return;
+  const b = FB.months[ANL.month];
+  if(!b || b === ANL.used) return;
+  ANL.hist = null;
+  ANL.api.refresh();
+}
+// Новые рабочие сутки — «сегодня» и срезы «1–N» другие: снимок заново.
+function anlDayTick(){
+  if(!ANL.api) return;
+  const t = _dayIsoFor(0);
+  if(!ANL.day || t === ANL.day) return;
+  ANL.day = t; ANL.hist = null;
+  ANL.api.refresh();
+}
+setInterval(anlDayTick, 60000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) anlDayTick(); });
+function anlUnmount(){
+  ANL.seq++;
+  if(ANL.api){ try{ ANL.api.destroy(); }catch(e){} ANL.api = null; }
+  ANL.hist = null; ANL.used = null; ANL.month = ''; ANL.first = '';
+}
 // «Расходы водителей» — лента месяца своей ручкой (/api/owner/expenses/month),
 // а не из книги: книга несёт по дням только суммы, а здесь нужна каждая
 // запись. Живёт минуту, как книга. Секция на вкладке «Финансы» снята 25 ноя
@@ -27528,7 +27763,7 @@ async function fbMonthStep(d, quiet){
 // месячный экран. Экран дня месяц не листает — у него свой день.
 const FB_VIEWS = {finb: () => accFinB(), finrp: () => accFinRP(), finnp: () => accFinNP(), finsafe: () => accFinSafe('finsafe'), finsafedays: () => accFinSafe('finsafe'), finsafetools: () => accFinSafe('finsafetools'),
                   finbud: () => budRepaint(), finpay: () => accFinPay(), finperson: () => accFinPerson(), finitems: () => accFinItems(), finpend: () => accFinPend(), finhist: () => accFinHist(), finbonus: () => accFinBonus(), finarchive: () => accFinArchive(), fintrainee: () => { if(!PYT.sub && !PYT.busy) accFinTrainee(); },
-                  finddc: () => ddsRepaint(), finexp: () => accFinExp(true), finpayroll: () => accFinPayroll()};
+                  finddc: () => ddsRepaint(), finanl: () => anlRepaint(), finexp: () => accFinExp(true), finpayroll: () => accFinPayroll()};
 function fbRepaint(){
   const box = document.getElementById('finBook');
   // Лист премий считается отдельной ручкой — дотягиваем его один раз, чтобы
@@ -27693,7 +27928,6 @@ function fbPaint(){
     const ncr = document.getElementById('fbNpCr'); if(ncr) ncr.hidden = !(+(mb.safe || {}).np_cr);      // крипта ЧП на кошельке — строка есть, пока там что-то лежит
     const nc = document.getElementById('fbNpCnt');
     if(nc){ const n = fbNpRows(mb).length; nc.textContent = n ? `${n} ${pluralize(n, 'запись', 'записи', 'записей')}` : ''; }
-    put('fbList-an', fbAnalysis(mb));
     put('fbList-people', fbPeopleHtml(mb));
     const p = FB.person ? (fbCur(mb).people || []).find(x => x.name === FB.person) : null;
     if(p){ put('fbList-items', fbItems(p, mb.month)); put('fbList-pays', fbPays(p)); }
@@ -34321,66 +34555,11 @@ function fbRcpInit(){
     else _RCP.tap = t;
   });
 }
-// Анализ плана и факта — своей страницей поверх главной: наезжает справа с
-// карточки месяца (все три плитки — «Доход», «Расходы», «Прибыль» — ведут
-// сюда), стрелка в шапке уводит обратно.
-async function fbAnOpen(){
-  const month = FB.month || fbMonthNow();
-  const ov = document.getElementById('finAnOv'), mid = document.getElementById('finAnMid');
-  ov.classList.add('show');
-  void ov.offsetWidth;                 // стартовое положение должно попасть в стиль,
-  ov.classList.add('in');              // иначе браузер прыгнет сразу в конец без выезда
-  try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
-  _setText('finAnSub', fbMonthT(month));
-  let b = fbBook(month);
-  if(!b){
-    mid.innerHTML = '<div class="exp-empty">Загрузка…</div>';
-    try{ b = await fbLoad(month); }
-    catch(e){ mid.innerHTML = loadFail(); return; }
-    if(!ov.classList.contains('show')) return;        // успели уйти назад
-  }
-  mid.innerHTML = `<div class="sc"><div id="fbList-an">${fbAnalysis(b)}</div></div>`;   // название — в шапке страницы
-}
-function fbAnClose(){
-  const ov = document.getElementById('finAnOv');
-  ov.classList.remove('in');
-  setTimeout(() => { ov.classList.remove('show'); document.getElementById('finAnMid').innerHTML = ''; }, 260);
-}
-// Анализ бюджета: по каждой статье — сколько потратили против плана к
-// сегодняшнему дню (план месяца × прошедшая доля месяца). Перерасход —
-// красным, почти не тратим — жёлтым (можно сократить), в норме — зелёным.
-// Статьи с датой платежа считаются по факту оплаты, без доли по дням.
-const FB_AN_G = {rent: 'Аренда офисов', auto: 'Автомобили', car: 'Аренда машин', home: 'Бытовые', ads: 'Реклама', sim: 'Sim'};
-function fbAnalysis(b){
-  const bu = b.budget || {}, nd = bu.days || 30, now = fbMonthNow(), month = b.month;
-  const passed = month < now ? nd : month > now ? 0 : +String(b.today || '').slice(8, 10) || 0;
-  const k = nd ? passed / nd : 0, over_month = month < now;
-  const rows = [];
-  const sal = bu.salary || {};
-  if(sal.plan) rows.push({name: 'Зарплаты', grp: '', dated: true, plan: sal.plan, fact: sal.fact || 0});
-  // по дням размазываются только статьи без даты (kind pool); аренда, ренты,
-  // реклама и зарплаты — платежи: сравниваем с планом месяца целиком
-  (bu.lines || []).forEach(l => { if(l.plan_m > 0 || l.fact) rows.push({name: l.group === 'rent' ? (l.short || l.name) : l.name, grp: FB_AN_G[l.group] || '', dated: l.kind !== 'pool', plan: l.plan_m || 0, fact: l.fact || 0}); });
-  if(!rows.length) return '<div class="fb-none">Бюджет ещё не заполнен</div>';
-  let over = 0, free = 0;
-  rows.forEach(r => {
-    r.planT = r.dated ? r.plan : r.plan * k;
-    r.dev = r.fact - r.planT;
-    if(r.fact > r.planT * 1.1 && r.dev > 50){ r.st = 'dn'; r.txt = `перерасход ${fbFmt(r.dev)}`; over += r.dev; }
-    else if(r.dated){ r.st = r.fact >= r.plan ? 'ok' : ''; r.txt = r.fact >= r.plan ? 'оплачено' : r.fact ? `ещё ${fbFmt(r.plan - r.fact)}` : 'не оплачено'; }
-    else if(passed >= 7 && r.fact < r.planT * 0.5){ r.st = 'warn'; r.txt = over_month ? `не потратили ${fbFmt(-r.dev)} — можно сократить` : `почти не тратим · свободно ${fbFmt(-r.dev)}`; free += -r.dev; }
-    else { r.st = 'ok'; r.txt = over_month ? `в плане · остаток ${fbFmt(Math.max(0, -r.dev))}` : `к сегодня по плану ${fbFmt(r.planT)}`; if(r.dev < 0) free += -r.dev; }
-    r.w = r.plan ? Math.min(100, Math.round(r.fact / r.plan * 100)) : (r.fact ? 100 : 0);
-    r.m = r.plan && !r.dated ? Math.min(100, Math.round(r.planT / r.plan * 100)) : -1;
-  });
-  rows.sort((a, c) => (c.st === 'dn') - (a.st === 'dn') || (c.st === 'warn') - (a.st === 'warn') || Math.abs(c.dev) - Math.abs(a.dev));
-  const head = `<div class="fb-an-sum"><div><b class="dn">${fbFmt(over)}</b><i>перерасход</i></div><div><b class="warn">${fbFmt(free)}</b><i>${over_month ? 'не потрачено' : 'свободно к сегодня'}</i></div></div>`;
-  return head + rows.map(r => `<div class="fb-an">
-    <div class="fb-an-h"><b>${escS(r.name)}${r.grp ? `<i>${r.grp}</i>` : ''}</b><span>${fbFmt(r.fact)}<u>из ${fbFmt(r.plan)}</u></span></div>
-    <div class="fb-an-bar"><i class="${r.st}" style="width:${r.w}%"></i>${r.m >= 0 ? `<s style="left:${r.m}%"></s>` : ''}</div>
-    <div class="fb-an-s ${r.st}">${r.txt}</div>
-  </div>`).join('');
-}
+// «Анализ» (рентабельность месяца) — раздел finanl, модуль пакета (accFinAnl): все числа карточки «Аналитика
+// месяца» — «Вал», «Расходы», «Чистая прибыль» и «Рентабельность» — ведут туда, месяц — месяц карточки.
+// Прежняя страница плана и факта (оверлей finAnOv, fbAnalysis) убрана: её «Бюджет» по статьям — во вкладке
+// «Бюджет» модуля.
+function fbAnOpen(){ accOpen('finanl'); }
 
 // ── Экран «Зарплаты» ──────────────────────────────────────────────────────
 async function accFinPay(){
@@ -39814,10 +39993,11 @@ function accOpen(id, own){
   if(id !== 'finperson') FB.advFrom = null;            // «Аванс» со страницы «РП−» помнит, куда возвращаться, только пока открыт сам
   if(id !== 'finrp') FB.payPreset = '';                // «криптой» от «Кошелёк → Расход» — только для расхода на «РП−», не для чужой записи
   if(!NAV.inGo){ navEnd(); NAV.under.length = 0; }     // переход мимо navGo — слоёв сдвига и «страниц под текущей» больше нет
-  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'rts', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
+  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'rts', 'anl', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
   ddsUnmount();                                        // отчёт ДДС и карточка «Сейфа» снимаются до замены середины
   budUnmount();                                        // «Бюджет» (модуль пакета) — тоже
   rtsUnmount();                                        // «Курсы валют» (модуль пакета) — тоже
+  anlUnmount();                                        // «Анализ» (модуль пакета) — тоже
   pysUnmount();                                        // страница «Оклад» уходит вместе с серединой — снять её слушатели
   pyrAddUnmount(); pyaUnmount(); pyqClose();           // то же — окно «Новый сотрудник» ведомости, страница «Аванс» и вопрос архива
   _setRail('accRail', '');
@@ -39870,6 +40050,7 @@ function accOpen(id, own){
   if(id === 'finpayroll') accFinPayroll();
   if(id === 'finrpout')  accFinRpOut();
   if(id === 'finrates')  accFinRates();
+  if(id === 'finanl')   accFinAnl();
   if(id === 'finexp')   accFinExp();
   if(id === 'orders')   { accOrders(_ordsWant === null ? '' : _ordsWant); _ordsWant = null; }
 }
@@ -39889,6 +40070,8 @@ function accBack(){
   if(budBack()) return;
   // Открыты «Курсы валют» — шаг назад делает модуль (подтверждение, правка, выбор, список → страница → откуда пришли), ровно один
   if(rtsBack()) return;
+  // Открыт «Анализ» — шаг назад делает модуль (сценарий, статья, причина, график → главная → «Финансы»), ровно один
+  if(anlBack()) return;
   // Открыта панель фильтра «РП−» — стрелка сначала закрывает её, не применяя (ровно на шаг)
   if(fbSelClose()) return;
   // Открыт вопрос «с выплатой или без» («Оклад», «Архив уехавших») — стрелка закрывает его, ничего не записав
@@ -39926,10 +40109,11 @@ function _accClose(keepCkl){
   FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = ''; FB.advFrom = null;   // стрелки «назад» в список зарплат, в «Сейф», на вкладку из РП− и с «Аванса» на «РП−» → «Зарплаты» — только пока раздел открыт
   FB.payPreset = '';                                   // «криптой» от «Кошелёк → Расход» — только пока раздел открыт
   SFY.view = 'home'; SFY.pos = {home: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
-  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'rts', 'cdy', 'sfe', 'rpo', 'pys', 'pya');
+  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'rts', 'anl', 'cdy', 'sfe', 'rpo', 'pys', 'pya');
   ddsUnmount(); DDS.scope = 1;                         // отчёт ДДС и карточка «Сейфа» — тоже; следующий вход — с наличных
   budUnmount();                                        // «Бюджет» снят; следующий вход — с главной
   rtsUnmount();                                        // «Курсы валют» сняты; следующий вход — с главной
+  anlUnmount();                                        // «Анализ» снят; следующий вход — с главной, история заново
   pysUnmount(); pyrAddUnmount(); pyaUnmount(); pyqClose(); PYS.extra = false; FB.payPos = null; FB.payBack = false;   // «Оклад» снят; место в ведомости помним только пока раздел открыт
   navEnd(); NAV.under.length = 0; NAV.from = null;      // слои сдвига экрана и «страницы под текущей» — тоже
   RPO.pos = {}; RPO.key = null; RPO.fail = null; FB.mvBack = null; FB.mvHist = false;   // «РП−» при следующем входе — с начала
@@ -59632,20 +59816,6 @@ function renderHours(h){
        оказывалась посреди него. -->
   <div class="stk-foot" id="accFoot"></div>
 </div>
-
-<!-- Анализ плана и факта: страница поверх главной, с плиток месяца. -->
-<div class="pg-ov" id="finAnOv">
-  <div class="stk-top">
-    <div class="stk-top-r">
-      <button class="stk-x" onclick="fbAnClose()" aria-label="Назад"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <div class="stk-ttl">
-        <div class="stk-ttl-t">Анализ</div>
-        <div class="stk-ttl-s" id="finAnSub">—</div>
-      </div>
-    </div>
-  </div>
-  <div class="stk-mid" id="finAnMid"></div>
-</div><!-- /finAnOv -->
 
 <!-- Чек: окно с крестиком, снимок приближается пальцами -->
 <div class="rcp-ov" id="fbRcpOv" onclick="if(event.target===this)fbShotClose()">

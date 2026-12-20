@@ -6088,6 +6088,7 @@ CHK_PLAN = [
 # утро — «закрыты ли»: это одно и то же дело в разных концах суток, и держать
 # под него две строки значило заставлять человека помнить, в какой он фазе.
 # Какая половина сейчас, решает время, а не он.
+#   с какого часа спрашиваем «закрыты ли», с какого горит, утро следующих суток
 CHK_SHIFT_CLOSE = (5.0, 6.0, True)
 
 
@@ -6508,11 +6509,14 @@ async def handle_checklist(request):
         now, day, plan, go="shifts",
         n=(total - sh["closed"]) if closing else (total - sh["open"]))
     if closing:
-        # У закрытия свой срок — раннее утро следующих суток, а не полдень.
-        since = _chk_at(day, CHK_SHIFT_CLOSE[0], CHK_SHIFT_CLOSE[2])
+        # У закрытия свой срок — раннее утро следующих суток, а не полдень. До
+        # срока строка уже говорит, сколько районов закрылось, но не горит:
+        # раньше она краснела с пяти, а закрываются около шести, и час каждое
+        # утро горела зря (владелец, 20 дек 2026, около 5:50: «а почему в чек
+        # листе смены открыты закрыты красным горит» → «Да, с 6:00»).
         due = _chk_at(day, CHK_SHIFT_CLOSE[1], CHK_SHIFT_CLOSE[2])
         shift_row.update({
-            "state": _chk_state(sh["closed"] >= total, now, since, due),
+            "state": _chk_state(sh["closed"] >= total, now, due, due),
             "due": due.strftime("%H:%M"), "due_at": due.isoformat(),
             "late_min": max(0, int((now - due).total_seconds() // 60)),
         })

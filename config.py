@@ -76,7 +76,8 @@ WIDGET_IDS = set(_id_list("AMBAR_WIDGET_IDS")) or set(TEST_ORDER_IDS)
 # У кого внизу профиля кнопка «Игра» (Delivery Run). Владелец: «сделай так чтобы
 # я в своем профиле клиентского бота ambar мог играть в мини игру» — строки в
 # .env нет → тест-заказчики (AMBAR_TEST_ORDER_IDS, то есть его аккаунты);
-# AMBAR_GAME_IDS=* — всем клиентам.
+# AMBAR_GAME_IDS=* — всем клиентам. Сверх списка — кому включена «Эмуляция»
+# (crypto_emu_allowed клиента, api_server.handle_me).
 GAME_ALL = os.getenv("AMBAR_GAME_IDS", "").strip() == "*"
 GAME_IDS = set(_id_list("AMBAR_GAME_IDS")) or set(TEST_ORDER_IDS)
 

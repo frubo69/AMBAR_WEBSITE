@@ -2072,8 +2072,10 @@ async def handle_me(request: web.Request) -> web.Response:
         # Флажок «Тестовый заказ» — только тем, кто проверяет приложение
         # (config.TEST_ORDER_IDS). Сервер верит списку, а не флажку.
         "test_orders": uid in _TEST_ORDER_IDS,
-        # Кнопка «Игра» внизу профиля — пока только владельцу (config.GAME_IDS).
-        "game": _GAME_ALL or uid in _GAME_IDS,
+        # Кнопка «Игра» внизу профиля — пока только владельцу (config.GAME_IDS) и
+        # аккаунту с «Эмуляцией» (владелец, 20 дек 2026: «аккаунту владельца у
+        # которого стоит эмуляция оплаты криптой тоже»).
+        "game": _GAME_ALL or uid in _GAME_IDS or bool((user_doc or {}).get("crypto_emu_allowed")),
     }, headers=CORS_HEADERS)
 
 

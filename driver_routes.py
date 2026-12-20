@@ -2385,6 +2385,10 @@ async def handle_delivered(request):
                                  status=409, headers=CORS_HEADERS)
     req = {"kind": "delivered", "text": "", "items": None, "diff": [], "total": None,
            "by": me["name"], "at": datetime.now(timezone.utc).isoformat(), "status": "open"}
+    from dr_ambar_auth import cash_receipt
+    dr_cash = cash_receipt(o, body.get("settled"))
+    if dr_cash is not None:
+        req["dr_cash_fils"] = dr_cash
     await db.update_order(oid, driver_req=req)
     log.info(f"[driver] {me['name']} привёз заказ #{oid} — ждём оператора")
     await _notify_operators(oid, me, req, o)

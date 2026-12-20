@@ -1,0 +1,35 @@
+/* Only the named extension points belong to Delivery Run. */
+.dr-shop-slot{flex:none;position:relative;margin:10px 12px 8px}
+.dr-shop-slot[hidden],#dr-stage[hidden],#dr-checkout[hidden],#dr-invite[hidden]{display:none!important}
+
+#dr-profile{margin:0 14px 12px}
+#dr-tracking{margin:14px 20px}
+#dr-cart{margin:2px 12px 10px}
+.dr-basket #pg-cart{overflow-y:auto;overscroll-behavior-y:contain}
+.dr-basket #pg-cart>*:not(#cart-empty){flex-shrink:0}
+.dr-basket #pg-cart.kbd-open #dr-cart{display:none}
+.dr-basket #pg-cart #cart-empty{min-height:145px}
+#dr-checkout{color:var(--gold2,#f4d490);gap:10px}#dr-checkout span:last-child{white-space:nowrap}
+#dr-stage{position:fixed;inset:0;height:var(--tg-h,100dvh);z-index:2147483000;overflow:hidden;background:#0e0b17;outline:none;isolation:isolate}
+#dr-stage .dr-root{--sb:var(--safe-bottom,env(safe-area-inset-bottom,0px))}
+
+#dr-invite{position:fixed;top:calc(var(--safe-top,0px) + 12px);left:12px;right:12px;max-width:456px;margin:auto;z-index:1200;filter:drop-shadow(0 9px 20px #0201089c)}
+#dr-invite .dr-entry{padding-right:46px}
+#dr-dismiss{color:#c4bdd3;position:absolute;top:50%;right:0;transform:translateY(-50%);font:24px/1 system-ui;border:0;background:none;width:42px;height:48px;cursor:pointer}
+#hub-game,#aod-game-wrap{display:none!important}
+@media(prefers-reduced-motion:no-preference){
+ #dr-invite,#dr-stage{animation:dr-welcome .32s cubic-bezier(.17,.83,.32,1) both}
+}
+@keyframes dr-welcome{from{opacity:0;transform:translateY(-7px)}}
+
+#dr-won-empty{display:none}
+body.dr-won #cart-empty{min-height:250px;flex:1 0 auto;justify-content:center;overflow:visible}
+body.dr-won #cart-empty .ce-brand-bg,body.dr-won #cart-empty .ce-line{display:none}
+body.dr-won #dr-won-empty{display:grid;justify-items:center;max-width:286px;padding:8px 16px 0;text-align:center;gap:7px;color:#c0b9ce;font:550 13px/1.45 DRMan,sans-serif}
+#dr-won-empty b{font:800 20px/1.25 DRMan,sans-serif;letter-spacing:-.03em;color:#fff4df}
+#dr-won-empty svg{width:82px;height:94px;overflow:visible;filter:drop-shadow(0 0 17px #ffcf893b)}
+body.dr-won #cart-empty .ce-btn{margin:20px auto}
+
+
+body.dr-won #pg-cart #cart-empty{min-height:270px;flex:1 0 auto;height:auto}
+body.dr-won #pg-cart #dr-cart{flex:none}

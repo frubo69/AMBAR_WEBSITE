@@ -592,7 +592,8 @@ async def handle_create_order(request: web.Request) -> web.Response:
         return _too_many()
     # Подарок и скидку кладёт сервер: присланные клиентом строки с такими
     # флагами или с минусом в цене отбрасываются (offers.py).
-    data["items"] = _offers.clean_client_items(data.get("items") or [])
+    data["items"] = [it for it in _offers.clean_client_items(data.get("items") or [])
+                     if "dr_prize" not in it and "dr_prize_ref" not in it]
     # Ban check — reject order if user is banned
     try:
         if await db.is_banned(uid):
@@ -753,7 +754,7 @@ async def handle_create_order(request: web.Request) -> web.Response:
         raise
     return web.json_response(
         {"ok": True, "order_id": oid, "needs_verification": result["needs_verification"],
-         "test": test},
+         "test": test, "dr_prize": result.get("dr_prize")},
         headers=CORS_HEADERS,
     )
 
@@ -807,7 +808,9 @@ async def _finalize_accepted_order(src: dict, user: dict, oid: str, *,
     except Exception:
         pass
 
-    items     = src.get("items", [])
+    # AMBAR DR gifts v1
+    items = [it for it in _offers.clean_client_items(src.get("items") or [])
+             if "dr_prize" not in it and "dr_prize_ref" not in it]
     # Персональное предложение: подарок и строку скидки кладёт сервер (offers.py).
     if offer:
         items = _offers.apply(items, offer, await asyncio.to_thread(_load_catalog_by_id), lang)
@@ -933,6 +936,8 @@ async def _finalize_accepted_order(src: dict, user: dict, oid: str, *,
         "status": "pending",    "timestamp": datetime.now(timezone.utc).isoformat(),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
+    from dr_ambar_auth import goods_snapshot
+    order_doc["dr_goods_fils"] = await goods_snapshot(order_doc, _load_catalog_by_id, _catalog_unit_price)
     if offer:
         # Код, скидка и подарок — на заказе: по ним карточки, лента и статус оффера.
         order_doc["offer"] = _offers.order_fields(offer)
@@ -966,7 +971,12 @@ async def _finalize_accepted_order(src: dict, user: dict, oid: str, *,
     # Тест-заказ пишем всегда: он должен дойти до панели и водителя. Старый
     # механизм AMBAR_TEST_IDS (заказ только в сообщениях) тест-режима не касается.
     if test or uid not in _TEST_ACCOUNTS:
-        await db.save_order(oid, order_doc)
+        from dr_gifts import save_app_order as _dr_save_order
+        if prepaid and CRYPTO_TEST_USDT > 0 and uid in _CRYPTO_TEST_IDS:
+            order_doc["dr_crypto_test"] = True
+        await _dr_save_order(db, order_doc)
+        items = order_doc["items"]
+        item_lines = order_doc["item_lines"]
         # книжка клиентов (clients.py): заказ из приложения с телефоном тоже
         # заводит или дополняет клиента — у операторов одна книжка на всех
         try:
@@ -1265,7 +1275,8 @@ async def _finalize_accepted_order(src: dict, user: dict, oid: str, *,
         except Exception as e:
             log.error(f"[owner-notif] customers.new failed: {e}")
 
-    return {"needs_verification": _needs_verification, "is_first_order": is_first_order}
+    return {"needs_verification": _needs_verification, "is_first_order": is_first_order,
+            "dr_prize": next((i for i in items if i.get("dr_prize") is True), None)}
 
 
 # ── Crypto payments: invoice create + status (USDT TRC-20, watch-only) ─────────
@@ -1484,6 +1495,8 @@ async def handle_crypto_invoice_create(request: web.Request) -> web.Response:
         log.warning(f"[crypto] ban check failed: {e}")
 
     oid = (data.get("order_id") or "").strip() or _new_order_id()
+    data["items"] = [it for it in _offers.clean_client_items(data.get("items") or [])
+                     if "dr_prize" not in it and "dr_prize_ref" not in it]
     # F4: never trust the client's `total`. Recompute the goods total from each
     # item's id + qty against the server-authoritative catalog (catalog.json).
     total_aed = await _recompute_order_total_aed(data.get("items", []), data.get("tip", 0))
@@ -2316,6 +2329,10 @@ async def handle_orders(request: web.Request) -> web.Response:
 
     uid        = user.get("id")
     user_orders = await db.get_user_orders(uid)
+    for _dr_hist in user_orders:
+        for _dr_key in ("dr_prize_ref", "dr_goods_fils", "dr_refunded_fils",
+                        "dr_payment_review", "dr_crypto_test"):
+            _dr_hist.pop(_dr_key, None)
     # Sanitise any raw datetime objects that would break JSON serialisation
     for o in user_orders:
         for k, v in o.items():
@@ -2722,6 +2739,7 @@ async def handle_active_order(request: web.Request) -> web.Response:
     if not user or not user.get("id"):
         return web.json_response({"error": "unauthorized"}, status=401, headers=CORS_HEADERS)
     uid = int(user["id"])
+    from dr_ambar_auth import pending_order as _dr_pending
     orders = await db.get_active_orders(uid)
     if not orders:
         return web.json_response({"active": False, "orders": []}, headers=CORS_HEADERS)
@@ -2730,6 +2748,7 @@ async def handle_active_order(request: web.Request) -> web.Response:
         "orders": [{
             "order_id":     o.get("order_id"),
             "status":       o.get("status"),
+            "dr_pending":   _dr_pending(o),
             "confirmed_at": o.get("confirmed_at"),
             "eta":          o.get("eta"),
             "items":        o.get("items", []),
@@ -3012,6 +3031,8 @@ def _is_public_asset(rel: str) -> bool:
         return False
     if rel in PUBLIC_ROOT_FILES:
         return True
+    if rel.startswith("delivery-run/"):
+        return parts[-1].endswith((".mjs", ".css", ".woff2", ".webp"))
     if not rel.startswith(PUBLIC_DIRS):
         return False
     return ("." + rel.rsplit(".", 1)[-1].lower()) in PUBLIC_EXTS if "." in parts[-1] else False
@@ -3065,6 +3086,10 @@ async def handle_static(request: web.Request) -> web.Response:
     cache_header = ("no-store, no-cache, must-revalidate, max-age=0" if is_html
                     else "no-cache" if is_code
                     else "public, max-age=86400")
+    if rel.startswith("delivery-run/"):
+        mime = {".mjs": "text/javascript", ".css": "text/css", ".woff2": "font/woff2",
+                ".webp": "image/webp"}.get(filepath.suffix, mime)
+        cache_header = "no-cache"
     headers = {
         "Content-Type": mime or "application/octet-stream",
         "Cache-Control": cache_header,
@@ -3089,6 +3114,8 @@ def build_app() -> web.Application:
     # показывало невнятный сбой. Держим потолок выше photos.MAX_PHOTO, чтобы
     # решение принимали мы, а не транспорт.
     app = web.Application(client_max_size=4 * 1024 * 1024)
+    from dr_ambar_auth import install_dr_routes
+    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
 

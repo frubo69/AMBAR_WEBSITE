@@ -1618,6 +1618,9 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
   .prof-scroll::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,rgba(201,169,110,.25),rgba(245,224,176,.7) 50%,rgba(201,169,110,.25))}
 }
 </style>
+<link rel="stylesheet" href="/delivery-run/game.css">
+<link rel="stylesheet" href="/delivery-run/entrypoints.css">
+<link rel="stylesheet" href="/delivery-run/store.css">
 </head>
 <body>
 
@@ -1904,6 +1907,7 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
   <!-- ═══ PROMO HERO BANNER ═══ -->
   <div id="promo-hero" class="promo-hero has-img" style="display:none" onclick="promoTap()">
     <button class="promo-hero-close" onclick="event.stopPropagation();dismissPromoHero()" aria-label="Close">✕</button>
+    <div id="dr-catalog" hidden></div>
     <div class="promo-track" id="promo-track"></div>
     <div class="promo-dots" id="promo-dots"></div>
   </div>
@@ -1935,7 +1939,9 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
       <span class="cab-change"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></span>
     </div>
   </div>
+  <div class="dr-shop-slot" id="dr-cart" hidden></div>
   <div id="cart-empty">
+    <div id="dr-won-empty"></div>
     <div class="ce-line"></div>
     <div class="ce-brand-bg">A<i></i>MBAR</div>
     <div class="ce-line"></div>
@@ -2110,6 +2116,7 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
   <!-- SCROLLABLE HUB AREA -->
   <div class="prof-scroll">
 
+  <div class="dr-shop-slot" id="dr-profile" hidden></div>
   <!-- HUB GROUP 1 — Status & Invite -->
   <div class="prof-hub-section">
     <div class="prof-hub-row" onclick="openVipSheet()">
@@ -2452,6 +2459,7 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
   <div class="sum-card">
     <div class="sum-title" id="sum-title">Ваш заказ</div>
     <div id="sum-items"></div>
+    <div class="sum-line" id="dr-checkout" hidden><span></span><span>0 AED</span></div>
     <div class="sum-div"></div>
     <div class="sum-line" id="sum-tip-row" style="display:none"><span id="sum-tip-lbl">Чаевые</span><span id="sum-tip-val">0 AED</span></div>
     <div class="sum-total"><span id="sum-tot-lbl">Итого</span><span id="sum-tot-val">0 AED</span></div>
@@ -2989,6 +2997,7 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
         </div>
       </div>
     </div>
+  <div class="dr-shop-slot" id="dr-tracking" hidden></div>
     <div class="aod-time-txt" id="aod-time-txt"></div>
     <div class="aod-sec">
       <div class="aod-sec-lbl" id="aod-items-lbl">Состав заказа</div>
@@ -3474,6 +3483,7 @@ let payMethod = localStorage.getItem('ambar_pay_method')||'cash';
 let TEST_ORDERS=false, testOrder=false;
 function toggleTestOrder(on){
   testOrder=!!on && TEST_ORDERS;
+  window.ambarDeliveryRun?.render();
   const row=el('pm-test'); if(row) row.classList.toggle('on', testOrder);
   const cb=el('pm-test-cb'); if(cb && cb.checked!==testOrder) cb.checked=testOrder;
   if(testOrder && (payMethod==='crypto'||payMethod==='cremu')){ selectPayMethod('cash'); }
@@ -3940,7 +3950,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   // Deep-link: #profile (from premium card welcome button) → auto-navigate to profile
   if(window.location.hash==='#profile'){try{history.replaceState(null,'',window.location.pathname);}catch(e){}setTimeout(()=>goPage('profile'),400);}
   // Preload game assets (images + audio) early so game opens instantly
-  _preloadGameAssets();
+  // Delivery Run preloads only the visible canvas.
   // Click fallback for non-touch (desktop) — touch is handled via ontouchstart/ontouchend on each chip
   el('cat-chips').addEventListener('click',function(e){
     if(_cTBlocked)return;
@@ -4119,6 +4129,7 @@ function flipLang(){
   _renderNotifList();
 }
 function applyLang(){
+  window.ambarDeliveryRun?.render();
   // The button shows the flag of the language you'd SWITCH TO (tap target), not the
   // current one — Russian set → English flag, English set → Russian flag. CSS-drawn disc.
   const target=lang==='ru'?'en':'ru';
@@ -4350,7 +4361,8 @@ function _promoFrame(now){
   if(f) f.style.width=(frac*100)+'%';
   _promoRAF=requestAnimationFrame(_promoFrame);
 }
-function _promoStartAuto(){ _promoStopAuto(); _promoT0=0; _promoRAF=requestAnimationFrame(_promoFrame); }
+function _promoStartAuto(){
+  if(window.ambarDeliveryRun&&!window.ambarDeliveryRun.canAuto())return _promoStopAuto(); _promoStopAuto(); _promoT0=0; _promoRAF=requestAnimationFrame(_promoFrame); }
 function _promoStopAuto(){ if(_promoRAF){cancelAnimationFrame(_promoRAF);_promoRAF=null;} }
 function _promoGo(n){ const len=_promoList().length; if(len<=1)return; _promoIdx=(n+len)%len; _promoSet(); _promoStartAuto(); }
 
@@ -4362,6 +4374,7 @@ function initPromoSwipe(){
   if(!hero||!track||hero._swipeReady)return; hero._swipeReady=true;
 
   hero.addEventListener('pointerdown',e=>{
+    if(window.ambarDeliveryRun&&(!window.ambarDeliveryRun.adsActive()||e.target.closest('#dr-promo-flag')))return;
     if(_promoList().length<2)return;
     _promoDrag={x:e.clientX,y:e.clientY,dx:0,lock:null};
     _promoStopAuto(); track.style.transition='none';
@@ -4382,7 +4395,7 @@ function initPromoSwipe(){
     hero.addEventListener(ev,()=>_promoEndDrag(true)));
   // Свайп заканчивается кликом по баннеру — карточку акции при этом открывать
   // не надо: человек листал, а не тыкал.
-  hero.addEventListener('click',e=>{ if(_promoSwiped){e.stopPropagation();e.preventDefault();} },true);
+  hero.addEventListener('click',e=>{ if(_promoSwiped&&!e.target.closest('#dr-promo-flag,#dr-catalog')){e.stopPropagation();e.preventDefault();} },true);
 }
 function _promoEndDrag(apply){
   const track=el('promo-track'); if(!_promoDrag||!track)return;
@@ -4662,6 +4675,7 @@ function go(p){
   }
   _NAV_PAGES.forEach(id=>el('nb-'+id)?.classList.toggle('on',id===p));
   const prev=curPg;curPg=p;
+  window.ambarDeliveryRun?.render();
   // 2) Immediately hide old page, show new page (no transition on old — user can't see it anyway)
   const oldPg=el('pg-'+prev);if(oldPg){oldPg.style.transition='none';oldPg.classList.add('hidden');void oldPg.offsetHeight;oldPg.style.transition='';}
   const newPg=el('pg-'+p);if(newPg)newPg.classList.remove('hidden');
@@ -6033,7 +6047,7 @@ function _addRecentSearch(q){
 function clearRecentSearches(){try{localStorage.removeItem('ambar_recent_q');}catch(e){}renderSearchSuggest();}
 function _popularSearchTerms(){
   const counts={};
-  (typeof orders!=='undefined'?orders:[]).forEach(o=>(o.items||[]).forEach(i=>{if(i.id)counts[i.id]=(counts[i.id]||0)+(i.qty||1);}));
+  (typeof orders!=='undefined'?orders:[]).forEach(o=>(o.items||[]).forEach(i=>{if(i.id&&!i.gift&&!i.dr_prize&&!i.offer)counts[i.id]=(counts[i.id]||0)+(i.qty||1);}));
   let prods=Object.keys(counts).sort((a,b)=>counts[b]-counts[a]).map(id=>P.find(p=>p.id===id)).filter(Boolean);
   if(prods.length<3){P.filter(p=>p.stock).forEach(p=>{if(prods.length<5&&prods.indexOf(p)<0)prods.push(p);});}
   return prods.slice(0,5).map(p=>lang==='ru'?p.name:p.nameE);
@@ -6368,6 +6382,7 @@ function setCat(c,btn){
   page.scrollTop=hdr.offsetTop-stickyH;
 }
 function renderGrid(){
+  window.ambarDeliveryRun?.render();
   // Reset p-grid layout (fav-empty state sets flex fill; reset every render)
   const _pg=el('p-grid');
   if(_pg){_pg.style.flex='';_pg.style.display='';_pg.style.alignItems='';_pg.style.justifyContent='';_pg.style.minHeight='';}
@@ -6683,10 +6698,12 @@ function updHdr(){
   const cnt=Object.values(cart).reduce((a,b)=>a+b,0);
   el('hdr-tot').textContent=(cartSub()-offerDiscount())+' AED';
   const dot=el('hdr-dot');dot.textContent=cnt;dot.style.display=cnt>0?'flex':'none';
+  window.ambarDeliveryRun?.render();
 }
 
 // ── CART ──────────────────────────────────────────────────────────────────────
 function renderCart(){
+  window.ambarDeliveryRun?.render();
   const entries=Object.entries(cart).filter(([,q])=>q>0);
   const foot=el('cart-foot'),tipSec=el('tip-section');
   const topbar=document.querySelector('.cart-topbar');
@@ -6849,7 +6866,8 @@ function pickTip(v,isCustom,btn){
   if(isCustom){inp.style.display='block';inp.focus();inp.oninput=()=>{tip=Math.max(0,parseFloat(inp.value)||0);updCartTot()};}
   else{inp.style.display='none';el('tip-done-btn').style.display='none';tip=v;updCartTot();}
 }
-function updCartTot(){el('tot-n').textContent=cartTotal();renderOfferBar();renderGift();buildSummary();}
+function updCartTot(){
+  window.ambarDeliveryRun?.render();el('tot-n').textContent=cartTotal();renderOfferBar();renderGift();buildSummary();}
 
 // ── Подарок за сумму заказа ──────────────────────────────────────────────────
 // Порог и позицию решает сервер, он же кладёт бутылку в заказ. Здесь только
@@ -7068,7 +7086,11 @@ function proceedToCheckout(){
   go('checkout');
 }
 
+// AMBAR DR checkout acknowledgement v1
+let _drOrderInFlight=false;
 function placeOrder(){
+  if(_drOrderInFlight)return;
+  const drExpected=window.ambarDeliveryRun?.expectsGift();
   const entries=Object.entries(cart).filter(([,q])=>q>0);
   if(!entries.length){showToast(t('emptyCart'),'err');return;}
 
@@ -7146,97 +7168,119 @@ function placeOrder(){
                          : (payMethod === 'transfer' && TRANSFER_ENABLED) ? 'transfer'
                          : 'cash';
 
-  orders.unshift({order_id:oid,items,total,address:addr.label||addr.address,status:'pending',timestamp:new Date().toISOString()});
-  localStorage.setItem('ambar_orders',JSON.stringify(orders.slice(0,50)));
 
-  // Optimistically show the verification wall the instant the user submits if
-  // they aren't verified yet — don't wait for the network round-trip. The server
-  // is still authoritative below, but the user gets immediate visual feedback.
-  if(!_isVerified()){
-    localStorage.setItem('ambar_verify_pending','1');
-    showVerifyWall();
-  }
+  // The paid and simulated crypto flows branch off above, before this lock.
+  _drOrderInFlight=true;
+  const ctl=el('place-btn'),label=el('place-btn-text');
+  const priorDisabled=ctl.disabled,priorLabel=label.textContent,addrIdx=activeAddrIdx;
+  const sentAddress=JSON.stringify(addr);
+  const sentTip=tip;
+  const ru=lang==='ru';
+  ctl.disabled=true;ctl.setAttribute('aria-busy','true');
+  label.textContent=ru?'Отправляем заказ…':'Sending order…';
+  return (async()=>{
+    const ac=new AbortController();
+    const timeout=setTimeout(()=>ac.abort(),18000);
+    const uncertain=()=>{
+      // The server may have committed even when the HTTP response was lost.
+      // Never replay, infer a match from the amount, or fake a local receipt.
+      if(curPg==='orders')syncOrders();else go('orders');
+      checkActiveOrder();
+      showToast(ru?'Нет подтверждения. Перед повтором проверьте заказы.':
+        'No confirmation. Check your orders before trying again.','info',true);
+    };
+    try{
+      let response,res;
+      try{
+        response=await fetch(AMBAR_API+'/api/order',{
+          method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...payload,initData:tg?.initData||''}),signal:ac.signal
+        });
+        res=await response.json();
+      }catch{uncertain();return}
+      if(!response.ok||res?.ok!==true||typeof res.order_id!=='string'||!res.order_id.trim()){
+        const refused=typeof res?.error==='string'&&
+          ((response.status>=400&&response.status<500&&response.status!==408)||
+            (response.ok&&res.ok===false));
+        if(!refused){uncertain();return}
+        // Nothing was cleared before the acknowledgement, including tips and
+        // changes made while waiting. Keep existing tobacco and offer feedback.
+        if(curPg==='checkout')go('cart');
+        if(res.error==='tobacco_needs_alcohol'){smokePush();renderSmokeBar();return}
+        if(/^offer_/.test(res.error)){
+          const state=res.error.slice(6);
+          if(state!=='items_missing'&&state!=='no_crypto'&&payload.offer===OFFER_CODE)offerClear();
+          updHdr();if(curPg==='cart')renderCart();
+          showToast(offerStateText(state),'err');return;
+        }
+        showToast(ru?'Заказ не принят. Корзина сохранена.':'Order not accepted. Your cart is saved.','err',true);
+        return;
+      }
 
-  // Send order via API (works from both menu button and reply keyboard)
-  let _oFail=false;   // заказ не принят — на каталог не уходим
-  const body={...payload, initData: tg?.initData||''};
-  fetch(`${AMBAR_API}/api/order`,{
-    method:'POST',
-    headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(body)
-  }).then(r=>r.json()).then(res=>{
-    if(res.ok){
-      console.log('Order sent via API:', res.order_id);
-      if(payload.offer) offerClear();   // код занят этим заказом; ссылка в оффере дальше просто открывает приложение
-      // Флажок теста снимаем после каждого заказа: следующий — настоящий,
-      // пока его не поставят снова.
-      if(res.test) showToast('Тест-заказ оформлен — операторы его не видят');
-      resetTestOrder();
-      // Номер заказа выдаёт сервер, наш был временным. Переписываем его в
-      // своей записи — иначе в истории полторы минуты висят ДВА заказа: наш
-      // и серверный (sync держит свежие «pending», которых не знает API).
-      if(res.order_id && res.order_id !== oid){
-        const _o = orders.find(x => x.order_id === oid);
-        if(_o){
-          _o.order_id = res.order_id;
-          localStorage.setItem('ambar_orders', JSON.stringify(orders.slice(0,50)));
-          if(typeof renderOrders === 'function') renderOrders();
-          if(typeof checkActiveOrder === 'function') checkActiveOrder();
+      // Use the server ID from the start. A background history refresh might
+      // already have returned this receipt, including a more recent status.
+      const id=res.order_id;
+      if(!orders.some(o=>o.order_id===id)){
+        orders.unshift({order_id:id,items:[...items],total,address:addr.label||addr.address,
+          status:'pending',timestamp:new Date().toISOString()});
+      }
+      try{localStorage.setItem('ambar_orders',JSON.stringify(orders.slice(0,50)))}catch{}
+      if(payload.offer&&payload.offer===OFFER_CODE)offerClear();
+      if(payload.test)resetTestOrder();
+      if(FOUNDER){
+        const saved=getSaved();
+        if(addrIdx===activeAddrIdx&&JSON.stringify(saved[addrIdx])===sentAddress){
+          saved.splice(addrIdx,1);setSaved(saved);setActiveAddr(saved.length?0:null);
+          if(typeof renderSavedCards==='function')renderSavedCards();
         }
       }
+      for(const item of items){
+        if(item.pcs&&+beerPcs[item.id]!==+item.pcs)continue;
+        if(cart[item.id]>item.qty)cart[item.id]-=item.qty;
+        else {delete cart[item.id];delete beerPcs[item.id]}
+      }
+      if(tip===sentTip)tip=0;
+      saveCart();
+      el('phone-err').classList.remove('on');el('phone-in').classList.remove('err');
+      items.forEach(item=>syncCtrl(item.id));
+      updHdr();buildTips();
+      if(curPg==='checkout')go('catalog');else if(curPg==='cart')renderCart();
+      haptic.success();
+      if(res.test)showToast(ru?'Тест-заказ оформлен':'Test order placed');
+      addNotification('cart',ru?'Заказ оформлен':'Order placed',
+        (ru?'Заказ ':'Order ')+'#'+id+(ru?' принят и ожидает подтверждения':' received, awaiting confirmation'),
+        {action:'orders',dedup_key:'placed_'+id,notif_type:'placed',notif_oid:id});
       if(res.needs_verification){
-        localStorage.removeItem('ambar_verified');
-        localStorage.removeItem('ambar_verify_requested');
-        localStorage.setItem('ambar_verify_pending','1');
-        // Wall is already up from the optimistic call above; this is a no-op
-        // for the common case but covers the rare race where _isVerified() was
-        // momentarily true (e.g., stale flag) but server says otherwise.
+        try{
+          localStorage.removeItem('ambar_verified');
+          localStorage.removeItem('ambar_verify_requested');
+          localStorage.setItem('ambar_verify_pending','1');
+        }catch{}
         showVerifyWall();
       }
-    } else if(res.error==='tobacco_needs_alcohol'){
-      // Досюда доходят только те, у кого корзина изменилась мимо приложения.
-      // Возвращаем всё как было: остаться без заказа и без корзины — худшее,
-      // что может случиться после нажатия «Подтвердить».
-      cart={..._snap.cart};beerPcs={..._snap.beerPcs};tip=_snap.tip;saveCart();
-      Object.keys(cart).forEach(id=>syncCtrl(id));updHdr();buildTips();
-      orders=orders.filter(o=>o.order_id!==oid);
-      localStorage.setItem('ambar_orders',JSON.stringify(orders.slice(0,50)));
-      smokePush();go('cart');
-    } else if(/^offer_/.test(res.error||'')){
-      // Код занят другим заказом, истёк или состав разошёлся: заказа нет,
-      // корзину возвращаем как была.
-      _oFail=true;
-      cart={..._snap.cart};beerPcs={..._snap.beerPcs};tip=_snap.tip;saveCart();
-      Object.keys(cart).forEach(id=>syncCtrl(id));buildTips();
-      orders=orders.filter(o=>o.order_id!==oid);
-      localStorage.setItem('ambar_orders',JSON.stringify(orders.slice(0,50)));
-      const _st=res.error.replace(/^offer_/,'');
-      if(_st!=='items_missing'&&_st!=='no_crypto') offerClear();
-      updHdr();haptic.error();showToast(offerStateText(_st),'err');go('cart');
-    } else {
-      console.error('Order API error:', res.error);
-    }
-  }).catch(err=>{console.error('Order fetch error:', err);});
+      
 
-  // Адрес фаундера — разовый: он ушёл в заказ (операторы и водитель его видят),
-  // а в сохранённых больше не лежит.
-  if(FOUNDER){
-    const _arr=getSaved(); _arr.splice(activeAddrIdx,1); setSaved(_arr);
-    setActiveAddr(_arr.length?0:null);
-    if(typeof renderSavedCards==='function') renderSavedCards();
-  }
-  const _placedIds=Object.keys(cart);
-  const _snap={cart:{...cart},beerPcs:{...beerPcs},tip};
-  cart={};beerPcs={};tip=0;saveCart();el('phone-err').classList.remove('on');el('phone-in').classList.remove('err');
-  _placedIds.forEach(id=>syncCtrl(id));
-  updHdr();buildTips();haptic.success();
-  // No bottom toast here — addNotification() fires the rich top push-toast
-  const _ru=lang==='ru';
-  addNotification('cart',_ru?'Заказ оформлен':'Order placed',(_ru?'Заказ ':'Order ')+'#'+oid+(_ru?' принят и ожидает подтверждения':' received, awaiting confirmation'),{action:'orders',dedup_key:'placed_'+oid,notif_type:'placed',notif_oid:oid});
-  setTimeout(()=>{
-    if(_oFail) return;
-    go('catalog');checkActiveOrder();
-  },1400);
+      const receipt=orders.find(x=>x.order_id===res.order_id);
+      const gift=res.dr_prize;
+      if(receipt&&gift?.dr_prize===true&&gift.qty===1&&gift.price===0&&
+        !receipt.items.some(i=>i.dr_prize)){
+        receipt.items=[...receipt.items,gift];
+        try{localStorage.setItem('ambar_orders',JSON.stringify(orders.slice(0,50)))}catch{}
+        if(typeof renderOrders==='function')renderOrders();
+      }
+      window.ambarDeliveryRun?.accepted(res,drExpected);
+
+
+      if(typeof renderOrders==='function')renderOrders();
+      checkActiveOrder();
+    }finally{
+      clearTimeout(timeout);
+      _drOrderInFlight=false;
+      ctl.disabled=priorDisabled;ctl.removeAttribute('aria-busy');
+      if(label.textContent===(ru?'Отправляем заказ…':'Sending order…'))label.textContent=priorLabel;
+    }
+  })();
+
 }
 
 // ── CRYPTO PAYMENT FLOW ─────────────────────────────────────────────────────
@@ -7356,6 +7400,7 @@ function refreshPayMethodUI(){
 function _fmtAed(v){const f=Math.round((+v||0)*100)/100;return f===Math.trunc(f)?String(Math.trunc(f)):f.toFixed(2);}
 
 function _applyPayMethodVisuals(){
+  window.ambarDeliveryRun?.render();
   const ru=lang==='ru';
   const cryptoSel=payMethod==='crypto'&&CRYPTO_ENABLED;
   const debtSel=payMethod==='debt'&&DEBT_ENABLED;
@@ -7909,6 +7954,7 @@ function _cryptoRestoreCart(o){
   if(!o)return;
   cart={};beerPcs={};
   (o.items||[]).forEach(it=>{
+    if(it.dr_prize||it.gift||it.offer)return;
     const p=P.find(x=>x.id===it.id);
     if(p){ cart[it.id]=it.qty; if(it.pcs)beerPcs[it.id]=it.pcs; }
   });
@@ -8062,6 +8108,7 @@ function repeatOrder(idx){
   oldCartIds.forEach(id=>syncCtrl(id));
   let addedCount=0;
   o.items.forEach(item=>{
+    if(item.dr_prize||item.gift||item.offer)return;
     let p=P.find(x=>x.id===item.id);
     if(!p)p=P.find(x=>x.name===item.name||x.nameE===item.name);
     if(p&&p.stock){
@@ -8551,7 +8598,7 @@ function _renderProfSection(id){
   }
   if(id==='usual-section'){
     const itemCounts={};
-    orders.forEach(o=>(o.items||[]).forEach(i=>{if(!i.id)return;if(!itemCounts[i.id])itemCounts[i.id]={id:i.id,count:0};itemCounts[i.id].count+=i.qty;}));
+    orders.forEach(o=>(o.items||[]).forEach(i=>{if(!i.id||i.dr_prize||i.gift||i.offer)return;if(!itemCounts[i.id])itemCounts[i.id]={id:i.id,count:0};itemCounts[i.id].count+=i.qty;}));
     const topItems=Object.values(itemCounts).sort((a,b)=>b.count-a.count).slice(0,6);
     el('usual-scroll').innerHTML=topItems.length
       ? topItems.map(item=>{
@@ -8584,7 +8631,7 @@ function _toggleProfSection(id){
 function orderTheUsual(){
   const itemCounts={};
   orders.forEach(o=>(o.items||[]).forEach(i=>{
-    if(!i.id)return;
+    if(!i.id||i.dr_prize||i.gift||i.offer)return;
     if(!itemCounts[i.id])itemCounts[i.id]={id:i.id,count:0};
     itemCounts[i.id].count+=i.qty;
   }));
@@ -9103,7 +9150,8 @@ function quickReorder(){
   const last=orders.filter(o=>o.items?.length).sort((a,b)=>new Date(b.timestamp)-new Date(a.timestamp))[0];
   if(!last){haptic.error();showToast(lang==='ru'?'Нет прошлых заказов':'No past orders','err');return;}
   const addedIds=[];
-  (last.items||[]).forEach(i=>{const p=P.find(x=>x.id===i.id);if(p&&p.stock){cart[p.id]=(cart[p.id]||0)+i.qty;addedIds.push(p.id);}});
+  (last.items||[]).forEach(i=>{
+    if(i.dr_prize||i.gift||i.offer)return;const p=P.find(x=>x.id===i.id);if(p&&p.stock){cart[p.id]=(cart[p.id]||0)+i.qty;addedIds.push(p.id);}});
   if(!addedIds.length){haptic.error();showToast(lang==='ru'?'Товары недоступны':'Items unavailable','err');return;}
   addedIds.forEach(id=>syncCtrl(id));updHdr();haptic.success();
   showToast(lang==='ru'?`Заказ #${last.order_id} добавлен в корзину`:`Order #${last.order_id} added to cart`,'ok');
@@ -10133,6 +10181,7 @@ async function checkActiveOrder(){
     const r=await fetch(`${AMBAR_API}/api/active-order`,{headers:{'Authorization':'tma '+(tg?.initData||'')}});
     if(!r.ok)return;
     const d=await r.json();
+    window.ambarDeliveryRun?.checkOrders(d.active&&Array.isArray(d.orders)?d.orders:[]);
     const bar=el('aob');
     if(d.active&&d.orders&&d.orders.length){
       _aobOrders=d.orders;
@@ -10640,6 +10689,7 @@ function _gameLoadAssets(cb){
 }
 
 function openGame(){
+  if(window.ambarDeliveryRun)return window.ambarDeliveryRun.open();
   closeAod();
   const ov=el('game-ov');
   ov.classList.add('is-open');
@@ -10663,6 +10713,7 @@ function openGame(){
 // Кнопка внизу профиля: игра та же, а назад — стрелкой на экране и кнопкой
 // телеграма. Обе закрывают игру; профиль под ней не трогается и стоит там же.
 function openProfileGame(){
+  if(window.ambarDeliveryRun)return window.ambarDeliveryRun.open();
   openGame();
   el('game-ov').classList.add('from-prof');
   try{tg.BackButton.onClick(closeGame);tg.BackButton.show();}catch(e){}
@@ -11329,5 +11380,38 @@ function _bossMode(){
   // вариант этой защиты как раз его и сломал.
 })();
 </script>
+
+<div id="dr-stage" tabindex="-1" role="dialog" aria-modal="true" aria-label="AMBAR Delivery Run" hidden></div>
+<aside id="dr-invite" aria-live="polite" hidden><div id="dr-invite-slot"></div><button type="button" id="dr-dismiss">×</button></aside>
+<script type="module" id="ambar-dr-store-v1">
+import {attachStore} from '/delivery-run/store.mjs';
+window.ambarDeliveryRun=attachStore({
+  telegram:tg, haptic, lang:()=>lang, page:()=>curPg,
+  hasAds:()=>_promoList().length>0,startAds:()=>_promoStartAuto(),stopAds:()=>_promoStopAuto(),
+  filtered:()=>!!(catFilter||showFavOnly||searchQ),
+  goodsFils:()=>Math.round(Math.max(0,cartSub()-offerDiscount())*100),
+  canAttach:()=>!testOrder&&!['debt','free','cremu'].includes(payMethod),
+  markGift:on=>{
+    const qty=Object.values(cart).reduce((n,x)=>n+x,0)+(on?1:0);
+    const dot=el('hdr-dot');
+    dot.textContent=qty;dot.style.display=qty?'flex':'none';
+    if(on&&!Object.keys(cart).length)el('ce-title').textContent=lang==='ru'?'Добавьте товары к призу':'Add items to your prize';
+  },
+  warn:message=>showToast(message,'err'),
+  closeDetails:()=>{if(el('aod-ov')?.classList.contains('open'))closeAod()},
+  browse:()=>{
+    go('catalog');
+    if(showFavOnly)toggleFavFilter();
+    catFilter=null;clearSearch();buildChips();
+    requestAnimationFrame(()=>{
+      const page=el('pg-catalog'),head=page.firstElementChild,grid=el('p-grid');
+      const top=grid.getBoundingClientRect().top-page.getBoundingClientRect().top-(head?.offsetHeight||0);
+      page.scrollTo({top:Math.max(0,page.scrollTop+top),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    });
+  },
+  cart:()=>{go('cart');renderCart();el('pg-cart').scrollTop=0}
+});
+</script>
+
 </body>
 </html>

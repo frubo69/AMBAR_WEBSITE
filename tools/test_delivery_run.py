@@ -40,6 +40,11 @@
      ухода выходит через 2,5 с; приглашение ждёт, пока уйдёт верхнее уведомление магазина, и ни в
      одном сценарии не видно вместе с ним. Экран здесь — заглушки; на настоящем экране то же
      пройдено нажатиями на стенде.
+  П. Репетиция (владелец, 21 дек 2026, на вопрос «засчитывать вашим аккаунтам тестовый заказ и заказ
+     по „Эмуляции“ как допуск к зачётным заездам?» — «Засчитывать»): пока турнир открыт только отбору,
+     аккаунту из отбора тест-заказ и «Эмуляция» идут в допуск, как обычный заказ, — от 300 AED и
+     принятые магазином; оплаченными они не считаются (права на приз нет); пробная оплата криптой,
+     «в долг», «без оплаты» и отменённый — не в счёт; чужим и после открытия турнира всем репетиции нет.
   Я. Наружу тест не ходит: карточка заказа виджетом (widget_card) заглушена, а любой запрос не на
      этот компьютер обрывается и проваливает пункт — и в основном прогоне, и в прогонах порч.
 
@@ -579,6 +584,127 @@ async def сервер():
     finally:
         api_server._GAME_ALL = всем
     eq("Л6 вернули список — обычному клиенту снова отказ", (await игра(553), (await сессия(553))[0]), (False, 401))
+
+    if not ТИХО[0]: print("── П. Репетиция: аккаунтам отбора тест-заказ и «Эмуляция» дают допуск ──")
+    api_server._rl_hits.clear()
+    app, _ = собрать()
+    if app is None:
+        app = api_server.web.Application()
+    СУММА = ЦЕНА * ШТУК * 100
+    на_порог = [строка(ТОВАР, ШТУК)]
+    принят, доставлен = [("accepted", СУММА, False, 0)], [("delivered", СУММА, False, 0)]
+    тестеры = (581, 582, 583, 584)                                  # как аккаунты владельца: флажок «Тестовый заказ» и место в списке «Игры»
+    api_server._TEST_ORDER_IDS.update(тестеры); api_server._GAME_IDS.update(тестеры)
+    async def в_счёт(*кто, мост=None):
+        """Что мост отдаёт серверу турнира: по каждому аккаунту — (статус, сумма товаров, оплачен, оплачено)."""
+        st, r = await внутр(мост or app, "orders", {"accounts": [str(a) for a in кто], "tournamentId": КУБОК})
+        if st != 200:
+            return st
+        return {int(p["account"]): [(x["status"], x["amountFils"], x["paid"], x["paidFils"]) for x in p["orders"]]
+                for p in r.get("players", [])}
+    async def ждущие(uid):
+        try:
+            a = await клиент(api_server.handle_active_order, uid)
+        except Exception as e:                                      # noqa: BLE001 — упавшая ручка — провал пункта, а не теста
+            return "упало: " + type(e).__name__
+        return [(x.get("status"), x.get("dr_pending")) for x in a.get("orders", [])]
+    async def пометить(oid, **поля):
+        await db._db.orders.update_one({"order_id": oid}, {"$set": поля})
+    async def снять(oid, поле):
+        await db._db.orders.update_one({"order_id": oid}, {"$unset": {поле: ""}})
+    try:
+        st, r = await заказ(581, на_порог, test=True); т1 = r.get("order_id")
+        o = await db.get_order(т1) or {}
+        eq("П1 тест-заказ аккаунта из списка на порог: записан с меткой теста и снимком суммы; ждёт — dr_pending есть, допуска ещё нет",
+           (st, r.get("test"), o.get("test"), o.get("dr_goods_fils"), await ждущие(581), await в_счёт(581)),
+           (200, True, True, СУММА, [("pending", True)], {581: []}))
+        await принять(т1)
+        eq("П2 магазин принял тест-заказ — он в счёт, допуск есть; dr_pending снят",
+           (await в_счёт(581), await ждущие(581)), ({581: принят}, [("approved", False)]))
+        await открыть(586)
+        st, r = await заказ(586, на_порог, payment_method="crypto_emu"); э1 = r.get("order_id")
+        o = await db.get_order(э1) or {}
+        до = (await ждущие(586), await в_счёт(586))
+        await принять(э1)
+        eq("П3 заказ по «Эмуляции» у аккаунта с «Эмуляцией»: ждёт — dr_pending есть, принят — в счёт",
+           (st, o.get("crypto_emu"), o.get("payment_method"), o.get("dr_goods_fils"), до, await в_счёт(586)),
+           (200, True, "crypto", СУММА, ([("pending", True)], {586: []}), {586: принят}))
+        await db.update_order(т1, status="delivered", delivered_at=iso(), settle={"taken": ЦЕНА * ШТУК})
+        await открыть(587)
+        st, r = await заказ(587, на_порог); н1 = r.get("order_id")     # тот же отбор, но заказ настоящий
+        await принять(н1)
+        await db.update_order(н1, status="delivered", delivered_at=iso(), settle={"taken": ЦЕНА * ШТУК})
+        настоящий = [("delivered", СУММА, True, СУММА)]
+        приз = [await dr_ambar_auth.has_fulfilled_order(str(u), dr_ambar_auth.MIN_FILS, мс()) for u in (581, 587)]
+        eq("П4 доставленный и рассчитанный тест-заказ: допуск есть, оплаченным не считается, права на приз нет; настоящий заказ того же отбора — оплачен и право даёт",
+           (await в_счёт(581, 587), приз), ({581: доставлен, 587: настоящий}, [False, True]))
+        st, r = await заказ(582, [строка(ТОВАР, 1)], test=True)
+        await принять(r.get("order_id"))
+        eq("П5 тест-заказ меньше порога допуска не даёт", await в_счёт(582),
+           {582: [("accepted", ЦЕНА * 100, False, 0)] if ЦЕНА >= ПОРОГ else []})
+        st, r = await заказ(583, на_порог, test=True); т3 = r.get("order_id")
+        await принять(т3)
+        цел, было, мимо = await db._db.orders.find_one({"order_id": т3}), await в_счёт(583), []
+        for поля in ({"crypto_test": True}, {"dr_crypto_test": True}, {"payment_method": "free"}, {"payment_method": "debt"},
+                     {"cancelled_at": iso()}, {"cancelled": True}, {"status": "cancelled"}):
+            await пометить(т3, **поля)
+            мимо.append(await в_счёт(583))
+            await db._db.orders.replace_one({"order_id": т3}, цел)
+        eq("П6 и на репетиции не в счёт: пробная оплата криптой (обе метки), «без оплаты», «в долг», отменённый (три вида); тот же заказ без пометок — в счёт",
+           (было, мимо, await в_счёт(583)), ({583: принят}, [{583: []}] * 7, {583: принят}))
+        await человек(588)                                           # обычный клиент: ни списка, ни «Эмуляции»
+        st, r = await заказ(588, на_порог, test=True); ч1 = r.get("order_id")
+        o = await db.get_order(ч1) or {}
+        await пометить(ч1, test=True)
+        ждёт_чужой = await ждущие(588)
+        await принять(ч1)
+        с_тестом = await в_счёт(581, 588)
+        await снять(ч1, "test"); await пометить(ч1, crypto_emu=True)
+        с_эмуляцией = await в_счёт(581, 588)
+        await снять(ч1, "crypto_emu")
+        eq("П7 чужим репетиции нет: флажок теста у обычного клиента сервер не слушает, а его заказ с меткой теста или «Эмуляции» не в счёт — и в одном запросе с аккаунтом из отбора; без меток — в счёт",
+           (r.get("test"), bool(o.get("test")), ждёт_чужой, с_тестом, с_эмуляцией, await в_счёт(581, 588)),
+           (False, False, [("pending", False)], {581: доставлен, 588: []}, {581: доставлен, 588: []}, {581: доставлен, 588: принят}))
+        await человек(586, crypto_emu_allowed=False)
+        сняли = await в_счёт(586)
+        await человек(586, crypto_emu_allowed=True)
+        eq("П8 «Эмуляцию» сняли — её заказ больше не в счёт; вернули — снова в счёт",
+           (сняли, await в_счёт(586)), ({586: []}, {586: принят}))
+        await заказ(584, на_порог, test=True)                        # ждущий тест-заказ ещё одного аккаунта из списка
+        до, всем = await ждущие(584), api_server._GAME_ALL
+        api_server._GAME_ALL = True                                 # AMBAR_GAME_IDS=* — турнир открыт всем
+        try:
+            открыто = (await ждущие(584), await в_счёт(581, 586, 587))
+        finally:
+            api_server._GAME_ALL = всем
+        eq("П9 турнир открыли всем — репетиция кончилась: тест-заказ и «Эмуляция» не в счёт и не «ждут», настоящий заказ в счёт; вернули отбор — всё как было",
+           (до, открыто, await ждущие(584), await в_счёт(581, 586)),
+           ([("pending", True)], ([("pending", False)], {581: [], 586: [], 587: настоящий}), [("pending", True)], {581: доставлен, 586: принят}))
+        пакетный = api_server.web.Application()                     # мост, как его ставит пакет: про репетицию магазин ему не сказал
+        dr_ambar_auth.install_dr_routes(пакетный, _проверка, api_server.INIT_DATA_MAX_AGE, allow=api_server._dr_allowed)
+        eq("П10 мост без репетиции (как в пакете) тест-заказ и «Эмуляцию» не считает",
+           await в_счёт(581, 586, 587, мост=пакетный), {581: [], 586: [], 587: настоящий})
+        await человек(589); await заказ(589, на_порог)                # обычный клиент с обычным ждущим заказом
+        спросили, отбор = [], api_server._dr_rehearsal
+        async def _счёт(uid):
+            спросили.append(uid); return await отбор(uid)
+        api_server._dr_rehearsal = _счёт
+        try:
+            обычный, свой = await ждущие(589), await ждущие(584)
+        finally:
+            api_server._dr_rehearsal = отбор
+        eq("П11 отбор ради dr_pending читается только при ждущем тест-заказе или «Эмуляции»: обычному клиенту лишнего чтения базы нет",
+           (обычный, свой, спросили), ([("pending", True)], [("pending", True)], [584]))
+        async def _сбой(uid):
+            raise RuntimeError("база недоступна")
+        api_server._dr_rehearsal = _сбой
+        try:
+            при_сбое = await ждущие(584)
+        finally:
+            api_server._dr_rehearsal = отбор
+        eq("П12 отбор не прочитался — ответ о заказах цел, dr_pending просто нет", при_сбое, [("pending", False)])
+    finally:
+        api_server._TEST_ORDER_IDS.difference_update(тестеры); api_server._GAME_IDS.difference_update(тестеры)
 
     if not ТИХО[0]: print("── М. Одна попытка — один заказ ──")
     api_server._rl_hits.clear(); api_server._order_try_locks.clear()
@@ -1310,7 +1436,8 @@ async def узел_турнира():
     api_server._rl_hits.clear()
     часы_на(В_ТУРНИРЕ); турнир(True)
     мост = web.Application()
-    dr_ambar_auth.install_dr_routes(мост, _проверка, api_server.INIT_DATA_MAX_AGE, allow=api_server._dr_allowed)
+    dr_ambar_auth.install_dr_routes(мост, _проверка, api_server.INIT_DATA_MAX_AGE, allow=api_server._dr_allowed,
+                                    rehearsal=api_server._dr_rehearsal)
     await открыть(521); await открыть(522); await человек(523)       # 523 — обычный клиент, «Игра» ему не открыта
     runner = web.AppRunner(мост); await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0); await site.start()
@@ -1365,6 +1492,31 @@ async def узел_турнира():
                 eq("И9 клиент без «Игры», даже с принятым заказом от порога: сервер турнира отвечает 401",
                    [(await турниру(путь, 523, тело))[0] for путь, тело in (("load", None), ("start", {"mode": "ranked", "requestId": "c" * 32}))],
                    [401, 401])
+                # ── репетиция: тест-заказ и «Эмуляция» аккаунта из отбора (клиент 1 — в списке владельца и тестер) ──
+                st, r = await заказ(1, [строка(ТОВАР, ШТУК)], test=True)
+                st, d0 = await турниру("load", 1)
+                await принять(r.get("order_id"))
+                st, d = await турниру("load", 1)
+                eq("И10 репетиция: тест-заказ аккаунта из списка — пока ждёт, допуска нет; магазин принял — допуск есть",
+                   (d0.get("me", {}).get("eligible"), st, d.get("me", {}).get("eligible")), (False, 200, True))
+                st, d = await турниру("start", 1, {"mode": "ranked", "requestId": "d" * 32})
+                eq("И11 репетиция: с тест-заказом заезд зачётный, попытка списана",
+                   (st, d.get("counted"), d.get("attempts", {}).get("remaining")), (200, True, 9))
+                st, r = await заказ(522, [строка(ТОВАР, ШТУК)], payment_method="crypto_emu")
+                await принять(r.get("order_id"))
+                st, d = await турниру("load", 522)
+                eq("И12 репетиция: принятый заказ по «Эмуляции» даёт допуск (обычный заказ этого аккаунта был меньше порога)",
+                   (st, d.get("me", {}).get("eligible")), (200, True))
+                всем = api_server._GAME_ALL
+                api_server._GAME_ALL = True                         # AMBAR_GAME_IDS=* — турнир открыт всем
+                try:
+                    _, d = await турниру("load", 1)
+                    _, d2 = await турниру("start", 1, {"mode": "ranked", "requestId": "e" * 32})
+                    _, d3 = await турниру("load", 521)
+                finally:
+                    api_server._GAME_ALL = всем
+                eq("И13 турнир открыли всем — репетиция кончилась: с тест-заказом допуска нет и заезд не зачётный; у настоящего заказа допуск остался",
+                   (d.get("me", {}).get("eligible"), d2.get("counted"), d3.get("me", {}).get("eligible")), (False, False, True))
     finally:
         if proc and proc.returncode is None:
             proc.terminate()
@@ -1447,7 +1599,7 @@ async def прогон(порча=None, полная=True):
     ("операторам и в ответ уходит состав, взятый до записи заказа",
      [("api_server", "_finalize_accepted_order", ПОСЛЕ_ЗАПИСИ, "        pass\n")]),
     ("«ждёт подтверждения» — у любого неподтверждённого заказа",
-     [("api_server", "handle_active_order", "\"dr_pending\":   _dr_pending(o),", "\"dr_pending\":   o.get(\"status\") == \"pending\",")]),
+     [("api_server", "handle_active_order", "\"dr_pending\":   _dr_pending(o, rehearsal),", "\"dr_pending\":   o.get(\"status\") == \"pending\",")]),
     ("порог турнира не сверяется",
      [("dr_ambar_auth", "_qualifying_amounts", "    if goods - refunded < MIN_FILS:\n", "    if goods - refunded < 0:\n")]),
     ("«ждёт подтверждения» показан и без включённого турнира",
@@ -1463,7 +1615,8 @@ async def прогон(порча=None, полная=True):
      [("api_server", "handle_static", "        mime = {\".mjs\": \"text/javascript\", \".css\": \"text/css\", \".woff2\": \"font/woff2\",\n                \".webp\": \"image/webp\"}.get(filepath.suffix, mime)\n",
        "        mime = \"application/octet-stream\"\n")]),
     ("закрытые ручки моста не подключены",
-     [("api_server", "build_app", "    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed)\n", "    pass\n")]),
+     [("api_server", "build_app",
+       "    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed, rehearsal=_dr_rehearsal)\n", "    pass\n")]),
     ("мост не сверяет Bearer",
      [("dr_ambar_auth", "install_dr_routes", "        if len(auth) != 1 or not hmac.compare_digest(auth[0].encode(), expected):\n",
        "        if len(auth) > 1:\n")]),
@@ -1562,6 +1715,42 @@ async def прогон(порча=None, полная=True):
      [("страница", None, "  });\n  checkActiveOrder();\n  }catch{drOff();}", "  });\n  }catch{drOff();}")]),
     ("страница: кому открывали, модуль заранее не грузится",
      [("страница", None, "if(localStorage.getItem('ambar_dr_on')==='1')drWarm=import(drBase+'store.mjs').catch(()=>null);", "")]),
+    # ── репетиция ──
+    ("репетиция: тест-заказ и «Эмуляция» в счёт не идут никому",
+     [("dr_ambar_auth", "_qualifying_amounts", "            or not rehearsal and any(o.get(k) for k in _TRIAL)):\n",
+       "            or any(o.get(k) for k in _TRIAL)):\n")]),
+    ("репетиция: метки теста и «Эмуляции» не смотрит никто — в счёт идут у всех",
+     [("dr_ambar_auth", "_qualifying_amounts", "            or not rehearsal and any(o.get(k) for k in _TRIAL)):\n", "            or False):\n")]),
+    ("репетиция: пробная оплата криптой идёт в счёт",
+     [("dr_ambar_auth", "_qualifying_amounts", "for k in (\"crypto_test\", \"dr_crypto_test\", \"cancelled\", \"cancelled_at\"))",
+       "for k in (\"cancelled\", \"cancelled_at\"))")]),
+    ("репетиция: выборка заказов тест-заказы аккаунта из отбора не достаёт",
+     [("dr_ambar_auth", "orders_for", "    if trial:\n", "    if False:\n")]),
+    ("репетиция одного аккаунта открывает счёт всем в том же запросе",
+     [("dr_ambar_auth", "orders_for", "        row = normalize(doc, start, now, key in trial)\n",
+       "        row = normalize(doc, start, now, bool(trial))\n")]),
+    ("репетиция: тест-заказ считается оплаченным — право на приз",
+     [("dr_ambar_auth", "normalize", "        if completed is not None and not any(o.get(k) for k in _TRIAL):\n",
+       "        if completed is not None:\n")]),
+    ("мост без репетиции считает тест-заказ и «Эмуляцию»",
+     [("dr_ambar_auth", "orders_for", "if rehearsal is not None else []\n", "if rehearsal is not None else list(accounts)\n")]),
+    ("мост про репетицию магазин не спрашивает",
+     [("dr_ambar_auth", "install_dr_routes", "(await orders_for(body[\"accounts\"], rehearsal=rehearsal)).items()]}",
+       "(await orders_for(body[\"accounts\"])).items()]}")]),
+    ("магазин репетицию мосту не передаёт",
+     [("api_server", "build_app", "allow=_dr_allowed, rehearsal=_dr_rehearsal)", "allow=_dr_allowed)")]),
+    ("репетиция не кончается, когда турнир открыт всем",
+     [("api_server", "_dr_rehearsal", "    return not _GAME_ALL and await _dr_allowed(uid)\n", "    return await _dr_allowed(uid)\n")]),
+    ("репетиция у любого аккаунта, а не только из отбора",
+     [("api_server", "_dr_rehearsal", "    return not _GAME_ALL and await _dr_allowed(uid)\n", "    return not _GAME_ALL\n")]),
+    ("ждущий тест-заказ на репетиции не показан ждущим",
+     [("api_server", "handle_active_order", "\"dr_pending\":   _dr_pending(o, rehearsal),", "\"dr_pending\":   _dr_pending(o),")]),
+    ("отбор ради dr_pending читается у каждого клиента",
+     [("api_server", "handle_active_order",
+       "    if any(o.get(\"status\") == \"pending\" and (o.get(\"test\") or o.get(\"crypto_emu\")) for o in orders):\n", "    if True:\n")]),
+    ("сбой чтения отбора роняет ответ о заказах",
+     [("api_server", "handle_active_order", "        except Exception as e:                     # noqa: BLE001\n",
+       "        except ZeroDivisionError as e:\n")]),
     # ── одна попытка — один заказ ──
     ("повтор попытки не узнаётся",
      [("api_server", "handle_create_order", "            again = await _order_try_seen(*key)\n", "            again = None\n")]),

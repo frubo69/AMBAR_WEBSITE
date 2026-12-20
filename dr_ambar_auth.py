@@ -129,11 +129,17 @@ def _paid_goods(o, total, tip, goods):
     return 0
 
 
-def _qualifying_amounts(o):
+_TRIAL = ("test", "crypto_emu")     # тест-заказ и «Эмуляция»: в счёт идут только на репетиции
+
+
+def _qualifying_amounts(o, rehearsal=False):
     """One pricing rule for the pending indicator and for confirmed orders."""
+    # rehearsal — у аккаунта репетиция (решает магазин, api_server._dr_rehearsal): метки из _TRIAL
+    # заказ из счёта не выводят. Всё остальное — как у любого заказа.
     if (o.get("source") != "app"
             or o.get("payment_method") in ("debt", "free")
-            or any(o.get(k) for k in ("test", "crypto_test", "dr_crypto_test", "crypto_emu", "cancelled", "cancelled_at"))):
+            or any(o.get(k) for k in ("crypto_test", "dr_crypto_test", "cancelled", "cancelled_at"))
+            or not rehearsal and any(o.get(k) for k in _TRIAL)):
         return None
     try:
         total, tip = _fils(o["total"]), _fils(o.get("tip") or 0)
@@ -149,10 +155,10 @@ def _qualifying_amounts(o):
     return total, tip, goods, refunded
 
 
-def pending_order(o):
+def pending_order(o, rehearsal=False):
     """Display hint only. This flag never grants permission to start a ranked run."""
     if (not os.environ.get("DR_INTERNAL_TOKEN") or o.get("status") != "pending"
-            or o.get("confirmed_at") or o.get("delivered_at") or _qualifying_amounts(o) is None):
+            or o.get("confirmed_at") or o.get("delivered_at") or _qualifying_amounts(o, rehearsal) is None):
         return False
     start = _ms(os.environ.get("DR_ORDERS_FROM"))
     created = _ms(o.get("timestamp"))
@@ -168,9 +174,9 @@ def pending_order(o):
     )
 
 
-def normalize(o, start, now):
+def normalize(o, start, now, rehearsal=False):
     """Only return the non-identifying fields used by cup.mjs. Never infer a missing timestamp."""
-    amounts = _qualifying_amounts(o)
+    amounts = _qualifying_amounts(o, rehearsal)
     if amounts is None or o.get("status") not in ("approved", "delivered"):
         return None
     total, tip, goods, refunded = amounts
@@ -183,7 +189,8 @@ def normalize(o, start, now):
         completed = None
     try:
         paid = 0
-        if completed is not None:
+        # Репетиция даёт допуск к заездам, но не приз: тест-заказ и «Эмуляция» оплаченными не считаются.
+        if completed is not None and not any(o.get(k) for k in _TRIAL):
             review = o.get("dr_payment_review")
             if review is not None:
                 # Explicit finance reconciliation for wire transfers, edited or split payments.
@@ -206,7 +213,7 @@ _FIELDS = ("customer_id source status payment_method confirmed_at delivered_at t
            "driver_req.kind driver_req.status driver_req.dr_cash_fils").split()
 
 
-async def orders_for(accounts, *, session=None):
+async def orders_for(accounts, *, session=None, rehearsal=None):
     if (not isinstance(accounts, list) or len(accounts) > 250 or not all(map(_account, accounts))
             or len(set(accounts)) != len(accounts)):
         raise ValueError("Invalid account set")
@@ -219,16 +226,22 @@ async def orders_for(accounts, *, session=None):
     result = {key: [] for key in accounts}
     if not accounts:
         return result
+    # rehearsal — вопрос магазину «у этого аккаунта репетиция?» (api_server._dr_rehearsal). Таким
+    # в счёт идут и их тест-заказы: остальным выборка прячет тест, как и раньше.
+    trial = [a for a in accounts if await rehearsal(int(a))] if rehearsal is not None else []
+    hide_test = db._test_filt(False)
+    if trial:
+        hide_test = {"$or": [hide_test, {"customer_id": {"$in": trial + list(map(int, trial))}}]}
     # Both integer and string Telegram IDs occur in the shop. A missing DB is never an empty list.
     query = {"source": "app", "customer_id": {"$in": accounts + list(map(int, accounts))},
-             "status": {"$in": ["approved", "delivered"]}, **db._test_filt(False),
+             "status": {"$in": ["approved", "delivered"]}, **hide_test,
              "confirmed_at": {"$gte": datetime.fromtimestamp(start // 1000, timezone.utc).isoformat()[:19]}}
     cursor = store.orders.find(query, {"_id": 0, **dict.fromkeys(_FIELDS, 1)}, session=session)
     async for doc in cursor:
         key = str(doc["customer_id"])
         if key not in result:
             raise RuntimeError("Invalid order owner")
-        row = normalize(doc, start, now)
+        row = normalize(doc, start, now, key in trial)
         if row:
             result[key].append(row)
     return result
@@ -260,8 +273,10 @@ def identify(raw, validate, max_age):
         return None
 
 
-def install_dr_routes(app, validate_init_data, max_age, allow=None):
+def install_dr_routes(app, validate_init_data, max_age, allow=None, rehearsal=None):
     # allow — отбор магазина (api_server._dr_allowed): кому турнир открыт. Не задан — открыт всем.
+    # rehearsal — у кого репетиция (api_server._dr_rehearsal): им в допуск идут тест-заказ и
+    # «Эмуляция». Не задан — репетиции нет ни у кого, считается только настоящий заказ.
     secret = os.environ.get("DR_INTERNAL_TOKEN", "")
     if not secret:
         return
@@ -303,7 +318,7 @@ def install_dr_routes(app, validate_init_data, max_age, allow=None):
                 if set(body) != {"accounts", "tournamentId"} or body["tournamentId"] != TOURNAMENT:
                     return fail(400)
                 result = {"players": [{"account": a, "orders": orders}
-                                      for a, orders in (await orders_for(body["accounts"])).items()]}
+                                      for a, orders in (await orders_for(body["accounts"], rehearsal=rehearsal)).items()]}
             else:
                 from dr_gifts import sync_gift
                 result = await sync_gift(body)

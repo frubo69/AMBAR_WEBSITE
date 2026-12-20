@@ -2070,6 +2070,16 @@ async def _dr_allowed(uid: int) -> bool:
     return _game_open(uid, await db.get_user(uid))
 
 
+async def _dr_rehearsal(uid: int) -> bool:
+    """Репетиция турнира. Владелец, 21 дек 2026, на вопрос «засчитывать вашим аккаунтам
+    тестовый заказ и заказ по „Эмуляции“ как допуск к зачётным заездам?» — «Засчитывать».
+    Пока турнир открыт только отбору, аккаунту из отбора тест-заказ и «Эмуляция» идут в
+    допуск наравне с обычным заказом: те же 300 AED за товары, так же принят магазином.
+    Права на приз такой заказ не даёт (dr_ambar_auth.normalize). Открыли турнир всем
+    (AMBAR_GAME_IDS=*) — репетиция кончилась: в счёт идёт только настоящий заказ."""
+    return not _GAME_ALL and await _dr_allowed(uid)
+
+
 async def handle_me(request: web.Request) -> web.Response:
     """Returns ban status, referral points, and card type (founder/premium/standard)."""
     if request.method == "OPTIONS":
@@ -2828,12 +2838,21 @@ async def handle_active_order(request: web.Request) -> web.Response:
     orders = await db.get_active_orders(uid)
     if not orders:
         return web.json_response({"active": False, "orders": []}, headers=CORS_HEADERS)
+    # Репетиция турнира (_dr_rehearsal): ждущий тест-заказ или «Эмуляция» аккаунта из отбора
+    # показывается «ждём подтверждения», как обычный заказ. Отбор читаем, только когда такой
+    # заказ есть: у остальных клиентов этот частый запрос базу лишний раз не трогает.
+    rehearsal = False
+    if any(o.get("status") == "pending" and (o.get("test") or o.get("crypto_emu")) for o in orders):
+        try:
+            rehearsal = await _dr_rehearsal(uid)
+        except Exception as e:                     # noqa: BLE001
+            log.warning(f"[dr] репетиция: отбор не прочитан ({type(e).__name__})")
     return web.json_response({
         "active": True,
         "orders": [{
             "order_id":     o.get("order_id"),
             "status":       o.get("status"),
-            "dr_pending":   _dr_pending(o),
+            "dr_pending":   _dr_pending(o, rehearsal),
             "confirmed_at": o.get("confirmed_at"),
             "eta":          o.get("eta"),
             "items":        o.get("items", []),
@@ -3200,7 +3219,7 @@ def build_app() -> web.Application:
     # решение принимали мы, а не транспорт.
     app = web.Application(client_max_size=4 * 1024 * 1024)
     from dr_ambar_auth import install_dr_routes
-    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed)
+    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed, rehearsal=_dr_rehearsal)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
 

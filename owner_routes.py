@@ -6074,6 +6074,7 @@ CHK_PLAN = [
     ("fin_req",     12.0, 12.0, False),   # просьба завершить без сканирования — горит с минуты просьбы
     ("noscan",      12.0, 12.0, False),   # горит с минуты приёмки; срок — сама приёмка
     ("audit",       12.0, 12.0, False),   # горит с минуты завершения ревизии
+    ("audit_drv",   12.0, 12.0, False),   # ревизию провёл водитель — горит, пока старший её не посмотрел
     ("unscanned_left", 12.0, 12.0, False),  # остаток без кодов после приёмки — пока он на полке
     ("short_open",  12.0, 12.0, False),   # недовоз по заявке Барракуде — пока бутылки не внесены
     ("unscanned",   12.0, 21.0, False),
@@ -6780,6 +6781,40 @@ async def handle_checklist(request):
                        "все решения приняты" if были else "ревизий не было",
                        True, now, day, plan, go="audit")
     rows.append(row)
+
+    # Ревизия водителя (владелец, 20 дек 2026: «она просто должна оповещать
+    # старшего, что ревизия была проведена, и её нужно просто проверить,
+    # посмотреть. На это должен быть отдельный алерт в чек-листе»). Склад она не
+    # меняет, решать в ней нечего — поэтому не в «Решениях по ревизиям», а своей
+    # строкой, по одной на ревизию: красная с минуты, как водитель завершил, и
+    # стоит, пока в её отчёте не нажали «Проверено» (stock_routes.handle_audit_seen).
+    try:
+        от_водителей = await db.driver_audits_unseen()
+    except Exception as e:                       # noqa: BLE001
+        log.warning(f"[chk] ревизии водителей не прочитаны: {e}")
+        от_водителей = []
+    от_водителей.sort(key=lambda a: str(a.get("finished_at") or ""))
+    for a in от_водителей:
+        sh, ov, d = a.get("short") or {}, a.get("over") or {}, a.get("district") or ""
+        # Только главное: с единицами и именем строка не входит в ширину
+        # телефона, а кто провёл и что ещё нашлось — в самом отчёте.
+        что = [f"{слово} {float(b.get('qty') or 0):g}".replace(".", ",")
+               for слово, b in (("недостача", sh), ("излишки", ov)) if b]
+        if not что and int(a.get("alien") or 0):
+            что = [f"не из реестра {int(a['alien'])}"]
+        hint = " · ".join([f"{OFFICE_CODES.get(d, '')} {OFFICE_NAMES.get(d, d)}".strip(),
+                           *(что or ["всё сошлось"])])
+        row = _chk_row("audit_drv", "Ревизия водителя", hint, False, now, day, plan, go="audit_drv", n=1)
+        at = _geo_dt(a.get("finished_at"))
+        row.update({"state": "late",
+                    "due": at.astimezone(DUBAI_TZ).strftime("%H:%M") if at else "",
+                    "late_min": max(0, int((now - at.astimezone(DUBAI_TZ)).total_seconds() // 60)) if at else 0,
+                    # Строк бывает несколько (районы, вторая за день): по ключу
+                    # страница отличает их, когда обновляет чек-лист на месте.
+                    "sid": f"{d}:{a.get('day') or ''}",
+                    "tasks": [{"district": d, "day": a.get("day") or "",
+                               "code": OFFICE_CODES.get(d, ""), "name": OFFICE_NAMES.get(d, "")}]})
+        rows.append(row)
 
     # Закупочные цены. Без них склад не оценить в деньгах, а удержание за бой
     # считается по закупке. Строка есть, пока есть позиции без цены, и ведёт

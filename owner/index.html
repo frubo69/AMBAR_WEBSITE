@@ -19752,7 +19752,8 @@ const _CHEV = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" strok
 // заголовок на экране уже занято, и просить второе под навигацию незачем.
 function _stkHead(title, sub, save){
   const t = document.getElementById('stkTitle');
-  const pick = !!(STK.district && (STK.view === 'sheet' || STK.view === 'report'));
+  const pick = !!(STK.district && (STK.view === 'sheet'
+    || STK.view === 'report' && !(STK.report && STK.report.driver)));
   t.innerHTML = pick ? `<span>${escS(title)}</span>${_CHEV}` : escS(title);
   const box = document.querySelector('#stkOv .stk-ttl');
   if(box){
@@ -21477,8 +21478,12 @@ function audReport(rep){
   STK.view = 'report'; STK.report = rep; _setRail('stkRail', '');
   const a = rep.audit || {}, t = rep.totals || {};
   const closed = a.state === 'closed';
-  _stkHead(`${rep.district_code} ${rep.district_name}`,
-           `ревизия · ${closed ? 'закрыта ' + fmtHM(a.closed_at) : 'ждёт решения'}`, false);
+  // Ревизию водителя только смотрят: склад она не меняла, решать нечего —
+  // разделы без кнопок, внизу одно «Проверено» (владелец, 20 дек 2026).
+  const его = !!rep.driver;
+  _stkHead(`${rep.district_code} ${rep.district_name}`, его
+           ? `ревизия водителя · ${closed ? 'проверена ' + fmtHM(a.closed_at) : 'завершена ' + fmtHM(a.finished_at)}`
+           : `ревизия · ${closed ? 'закрыта ' + fmtHM(a.closed_at) : 'ждёт решения'}`, false);
   const short = a.short, over = a.over;
   const allOk = !short && !over;
   const img = id => `<span class="ord-r-img"><img src="/products/${escS(id)}.webp" alt="" loading="lazy"
@@ -21511,7 +21516,7 @@ function audReport(rep){
     const rows = (short.lines || []).map(l => `<div class="aud-r">${img(l.id)}
       <span class="ord-r-n">${escS(l.name)}</span>
       <span class="aud-d"><b class="dn">−${fmtQty(l.qty || 0)}${_audUnitTag(l)}</b>${(l.due || l.loss) ? `<i>${fmt(l.due || l.loss)} AED</i>` : ''}</span></div>`).join('');
-    const foot = short.resolved_at
+    const foot = его ? '' : short.resolved_at
       ? `<div class="aud-done">${_AUD_CHECK}<span>${short.blame
           ? `Удержано <b>${fmt(short.amount)} AED</b> · ${escS(short.who || '')}`
           : 'Без виновного · за счёт компании'}</span></div>`
@@ -21560,7 +21565,7 @@ function audReport(rep){
         <span class="ord-r-n">${escS(l.name)}${b.length ? `<span class="aud-r-s${far}">${escS(b.join(' · '))}</span>` : ''}</span>
         <span class="aud-d"><b class="warn">+${fmtQty(n)}${_audUnitTag(l)}</b></span></div>`).join('');
     }).join('');
-    const foot = over.resolved_at
+    const foot = его ? '' : over.resolved_at
       ? `<div class="aud-done">${_AUD_CHECK}<span>Внесено на <b>${escS(rep.district_code)}</b>${
           (over.moved || over.restored) ? ` · перевезено ${fmt(over.moved || 0)} · возвращено ${fmt(over.restored || 0)}` : ''}</span></div>`
       : `<div class="aud-act"><button class="aud-b go" onclick="audOver()">Внести на район</button></div>`;
@@ -21577,10 +21582,10 @@ function audReport(rep){
         <span class="ord-r-n">${escS(c.done ? (c.name || 'внесена') : raw)}<span class="aud-r-s${c.done ? '' : ' dn'}">${
           c.done ? `внесена${c.home_code ? ' на ' + escS(c.home_code) : ''} · ${escS(raw)}` : 'кода нет в реестре'}</span></span>
         <span class="aud-d">${c.done ? _AUD_CHECK : '<b class="warn">+1</b>'}</span>${
-          c.done ? '' : `<button class="aud-r-x" aria-label="Убрать код"
+          c.done || его ? '' : `<button class="aud-r-x" aria-label="Убрать код"
             onclick="audAlienDrop('${escS(c.code)}')">✕</button>`}</div>`;
     }).join('');
-    const foot = !al.left
+    const foot = его ? '' : !al.left
       ? `<div class="aud-done">${_AUD_CHECK}<span>Внесено в реестр · <b>${fmt(al.done)}</b></span></div>`
       : `<div class="aud-act"><button class="aud-b go" onclick="audAlienGo()">Внести товар</button></div>`;
     secAlien = `<div class="aud-sec warn"><div class="aud-sec-h"><span>QR код не внесён</span>
@@ -21590,6 +21595,11 @@ function audReport(rep){
   // между итогом и расхождениями (владелец, 10 дек 2026: «в итогах ревизии тоже
   // можно было посмотреть подходы, прям как когда во время проведения ревизии»).
   document.getElementById('stkMid').innerHTML = head + audSesHtml(rep) + (ждётКодов ? secAlien + secs : secs + secAlien);
+  if(его){
+    document.getElementById('stkFoot').innerHTML = closed ? ''
+      : '<div class="qb-wrap"><button class="qb" onclick="audSeen(this)">Проверено</button></div>';
+    return;
+  }
   // Внизу — то, что ждёт человека: принять решение, пока оно не принято, и
   // изменить, когда принято. Назад ведёт стрелка в шапке; сошедшейся ревизии
   // решать нечего, и подвала у неё нет.
@@ -21599,6 +21609,23 @@ function audReport(rep){
     ? '<div class="qb-wrap"><button class="qb" onclick="audDecide()">Принять решение</button></div>'
     : done ? '<div class="qb-wrap"><button class="qb quiet" onclick="audRedo()">Изменить решение</button></div>'
     : '';
+}
+
+// «Проверено»: ревизию водителя посмотрели. Строка уходит из чек-листа, и
+// экран возвращается туда, откуда отчёт открывали.
+async function audSeen(b){
+  const rep = STK.report; if(!rep || (b && b.disabled)) return;
+  if(b) b.disabled = true;
+  try{ await ownerApi.ownerFetch('/api/owner/stock/audit/seen', {method:'POST',
+        body:{district: rep.district, day: rep.day, as: _meName()}}); }
+  catch(e){
+    const возобновил = ((e || {}).payload || {}).error === 'not_finished';
+    _toast(возобновил ? 'Водитель возобновил ревизию' : 'Не удалось — попробуйте ещё раз');
+    if(возобновил) stkBack(); else if(b) b.disabled = false;
+    return;
+  }
+  _audHap('ok'); _toast('Ревизия водителя проверена');
+  if(STK.view === 'report' && STK.report === rep) stkBack();
 }
 
 // Окно-выбор в стиле панели: строки — карточки с значком, названием и числом;
@@ -24336,6 +24363,10 @@ const CK_GO = {
   // Ревизия ждёт решения: строка ведёт прямо в её отчёт, где решение и
   // принимают. Решать нечего — просто на склад.
   audit:     () => chkAudit(),
+  // Ревизия водителя (владелец, 20 дек 2026: «её нужно просто проверить,
+  // посмотреть; на это должен быть отдельный алерт в чек-листе»): по строке на
+  // каждую, и каждая ведёт в свой отчёт — там «Проверено».
+  audit_drv: r => chkAuditDrv(r),
   // Позиции без закупочной цены: строка ведёт в прайс, и там сразу показаны
   // только они — это и есть работа, а не весь список.
   prices:    () => chkPrices(),
@@ -24395,6 +24426,13 @@ async function chkAudit(){
   await audReportOpen(t.district, t.day, 'checklist');
 }
 
+async function chkAuditDrv(row){
+  const t = ((row || {}).tasks || [])[0];
+  if(t) await audReportOpen(t.district, t.day, 'checklist');
+}
+// Ревизия водителя — отдельная запись со своим ключом («2026-12-20.d01»).
+const _audOfDriver = day => String(day || '').slice(10, 12) === '.d';
+
 // Отчёт ревизии района одним нажатием. Зовут трое: строка чек-листа, кнопка
 // «Открыть отчёт» под сообщением бота о ревизии водителя (?go=audit) и строка
 // «Алертов» (владелец, 19 сен 2026: «сделай, чтобы открывалось сразу одним
@@ -24411,13 +24449,22 @@ async function audReportOpen(district, day, from){
   document.getElementById('stkOv').classList.add('show');
   _navSave();
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
-  STK.view = 'report';
+  STK.view = 'report'; STK.repFrom = from;
   _stkHead('Ревизия', 'загрузка…', false);
   document.getElementById('stkMid').innerHTML = '<div class="stk-empty">Загрузка…</div>';
   let rep;
   try{ rep = await ownerApi.ownerFetch('/api/owner/stock/audit/report',
         {params:{district, day}}); }
   catch(e){
+    if(_audOfDriver(day)){
+      // Своего листа у этой ревизии в STAR нет: отчёт либо есть, либо водитель
+      // возобновил её и досчитывает.
+      if(STK.view !== 'report') return;
+      if(((e || {}).payload || {}).error){ _toast('Водитель возобновил ревизию'); stkBack(); }
+      else document.getElementById('stkMid').innerHTML =
+        loadFail(`audReportOpen('${escS(district)}','${escS(day)}','${escS(from || '')}')`, 'Отчёт не загрузился');
+      return;
+    }
     // Отчёта нет — ревизию возобновили или ещё не завершили: показываем, что
     // с ней сейчас, на странице района.
     _toast('Отчёта нет — ревизия идёт');

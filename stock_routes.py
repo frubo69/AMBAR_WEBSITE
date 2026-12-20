@@ -32,6 +32,7 @@ import asyncio
 import logging
 import re
 from datetime import datetime, timedelta, timezone
+from functools import wraps
 
 from aiohttp import web
 
@@ -3019,6 +3020,23 @@ def _scan_state(district: str, day: str, counts: dict, odd: list,
 AUDIT_FOREIGN_RUN = 5
 
 
+def _senior_audit(handler):
+    """Ручка меняет ревизию старшего. Ревизия водителя — другая запись со своим
+    ключом (db.audit_is_driver): склад она не меняет, ведёт её водитель, а
+    старший её только смотрит (handle_audit_report, handle_audit_seen). Ключ
+    приходит из запроса, поэтому отказ — здесь, до самой ручки."""
+    @wraps(handler)
+    async def wrapped(request):
+        try:
+            body = await request.json()
+        except Exception:                            # noqa: BLE001  (не разобрался — ответит сама ручка)
+            body = None
+        if isinstance(body, dict) and db.audit_is_driver(body.get("day")):
+            return web.json_response({"error": "driver_audit"}, status=409, headers=CORS_HEADERS)
+        return await handler(request)
+    return wrapped
+
+
 def audit_code(raw) -> str:
     """Код с крышки без пробелов и переносов, не длиннее 120 знаков."""
     import re as _re
@@ -3096,6 +3114,7 @@ async def audit_scan(district: str, day: str, code: str, by: int, by_name: str =
 
 
 @require_owner
+@_senior_audit
 async def handle_audit_scan(request):
     """Записать бутылку в проход. body: {district, code, day?}
 
@@ -3148,6 +3167,7 @@ async def audit_scan_undo(district: str, day: str, code: str) -> dict:
 
 
 @require_owner
+@_senior_audit
 async def handle_audit_scan_undo(request):
     """Убрать бутылку из прохода — ту, которую только что записали зря.
 
@@ -3163,38 +3183,48 @@ async def handle_audit_scan_undo(request):
     return web.json_response(await audit_scan_undo(district, day, code), headers=CORS_HEADERS)
 
 
-@require_owner
-async def handle_audit_scan_foreign_drop(request):
+async def audit_foreign_drop(district: str, day: str, home: str, by_name: str = "") -> tuple:
     """Считали не ту полку: убрать из прохода хвост — сканы подряд с одного
-    чужого района. body: {district, day?, home, as?}
+    чужого района home. (код, ответ)
 
     Оставлять их нельзя: чужие коды в итоге ревизии — излишек, и «Внести на
     район» перевезло бы сюда по бумагам полку соседнего района. Убираем в
     архив (audit_scans_dropped), не стирая, — как сканы отменённого захода."""
-    try:
-        body = await request.json()
-    except Exception:
-        return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
-    district = str(body.get("district") or "").strip()
-    home = str(body.get("home") or "").strip()
-    if district not in OFFICE_IDS or home not in OFFICE_IDS or home == district:
-        return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
-    day = str(body.get("day") or "").strip() or await audit_now(district)
+    if home not in OFFICE_IDS or home == district:
+        return 400, {"error": "unknown_district"}
     a = await db.audit_get(district, day) or {}
     if a.get("finished_at"):
-        return web.json_response({"error": "finished"}, status=409, headers=CORS_HEADERS)
+        return 409, {"error": "finished"}
     codes = await db.audit_foreign_tail(district, day, home)
     n = await db.audit_scans_archive_codes(district, day, codes,
                                            datetime.now(timezone.utc).isoformat(), "foreign")
     counts = await db.audit_scan_counts(district, day)
     log.info(f"[audit] {district} {day}: убран хвост чужой полки — {n} сканов с "
-             f"{OFFICE_CODES.get(home, home)} (кем: {str(body.get('as') or '')[:60]})")
-    return web.json_response({"ok": True, "removed": n, "codes": codes,
-                              "total": _num(sum(counts.values())), "positions": len(counts)},
-                             headers=CORS_HEADERS)
+             f"{OFFICE_CODES.get(home, home)} (кем: {by_name})")
+    return 200, {"ok": True, "removed": n, "codes": codes,
+                 "total": _num(sum(counts.values())), "positions": len(counts)}
 
 
 @require_owner
+@_senior_audit
+async def handle_audit_scan_foreign_drop(request):
+    """Убрать из прохода сканы чужой полки (audit_foreign_drop).
+    body: {district, day?, home, as?}"""
+    try:
+        body = await request.json()
+    except Exception:
+        return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
+    district = str(body.get("district") or "").strip()
+    if district not in OFFICE_IDS:
+        return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
+    day = str(body.get("day") or "").strip() or await audit_now(district)
+    st, res = await audit_foreign_drop(district, day, str(body.get("home") or "").strip(),
+                                       str(body.get("as") or "")[:60])
+    return web.json_response(res, status=st, headers=CORS_HEADERS)
+
+
+@require_owner
+@_senior_audit
 async def handle_audit_scan_reset(request):
     """Начать проход заново. Нужно редко и всегда по одной причине: посреди
     ревизии выяснилось, что считали не ту полку."""
@@ -4308,6 +4338,8 @@ async def _audit_report(district: str, day: str, a: dict = None) -> dict:
         "district_name": OFFICE_NAMES.get(district, district),
         "district_code": OFFICE_CODES.get(district, ""),
         "day": day, "audit": {**view, "over": _over_where(view["over"], где)}, "rows": rows,
+        # Ревизия водителя: только посмотреть — склад она не меняла, решений нет.
+        **({"driver": True} if db.audit_is_driver(day) else {}),
         "totals": a.get("result") or {},
         "alien": alien,
         # Подходы — те же, что на листе, пока ревизия шла: в итогах их видно
@@ -4465,6 +4497,7 @@ async def audit_start(district: str, day: str, by: int, by_name: str) -> tuple:
 
 
 @require_owner
+@_senior_audit
 async def handle_audit_start(request):
     """Начать ревизию района. body: {district, day?, as?}. Повтор — не ошибка:
     ревизию прерывают и возвращаются к ней."""
@@ -4480,6 +4513,7 @@ async def handle_audit_start(request):
 
 
 @require_owner
+@_senior_audit
 async def handle_audit_drop(request):
     """Убрать брошенную ревизию с глаз. body: {district, day, as?}
 
@@ -4574,7 +4608,8 @@ async def _audit_cancel_tell(district: str, day: str, a: dict, sh: dict, by_name
     where = f"{OFFICE_CODES.get(district, '')} {OFFICE_NAMES.get(district, district)}".strip()
     когда = audit_date(a, day)                  # календарный день начала, а не учётный ключ
     dm = f"{когда[8:10]}.{когда[5:7]}" if len(когда) == 10 else когда
-    строки = [f"🚫 <b>Ревизия отменена — {_h.escape(where)}</b> · за {dm}",
+    чья = "Ревизия водителя отменена" if db.audit_is_driver(day) else "Ревизия отменена"
+    строки = [f"🚫 <b>{чья} — {_h.escape(where)}</b> · за {dm}",
               f"Отменил: {_h.escape(by_name or '—')}"
               + (f" · начал {_h.escape(str(a.get('started_by_name') or ''))}" if a.get("started_by_name") else ""),
               "",
@@ -4595,6 +4630,7 @@ async def _audit_cancel_tell(district: str, day: str, a: dict, sh: dict, by_name
 
 
 @require_owner
+@_senior_audit
 async def handle_audit_alien_drop(request):
     """Убрать код не из реестра из итога ревизии. body: {district, day, code, as?}
 
@@ -4651,6 +4687,7 @@ async def handle_audit_alien_drop(request):
 
 
 @require_owner
+@_senior_audit
 async def handle_audit_finish(request):
     """Завершить ревизию: записать пересчёт по камере и разобрать, чего не
     хватает и чего лишнее. body: {district, day?, as?}
@@ -4679,12 +4716,11 @@ def _audit_lock(district: str, day: str) -> asyncio.Lock:
 
 
 async def audit_finish(district: str, day: str, by: int, who: str, extra: dict = None) -> tuple:
-    """(код, отчёт). Одно завершение на STAR и водителя района; extra — что
-    дописать в ревизию (кем завершена — водителем, его комментарий).
+    """(код, отчёт). extra — что дописать в ревизию.
 
-    Завершают теперь с двух сторон — старший в STAR и любой водитель района,
-    — и два нажатия в одну секунду записали бы пересчёт и отчёт дважды. Второй
-    ждёт первого и получает «уже завершена»."""
+    Под замком: два нажатия в одну секунду (два телефона, повтор запроса)
+    записали бы пересчёт и отчёт дважды. Второй ждёт первого и получает «уже
+    завершена»."""
     async with _audit_lock(district, day):
         return await _audit_finish(district, day, by, who, extra)
 
@@ -4789,6 +4825,8 @@ def _audit_verdicts(lines: list, codes: list, back: dict = None, held=()) -> tup
 
 
 async def _audit_finish(district: str, day: str, by: int, who: str, extra: dict = None) -> tuple:
+    if db.audit_is_driver(day):                      # её завершает driver_audit.finish — без снимка склада
+        return 409, {"error": "driver_audit"}
     a = await db.audit_get(district, day) or {}
     if a.get("finished_at"):
         return 409, {"error": "finished", "audit": _audit_view(a)}
@@ -5214,10 +5252,13 @@ async def audit_unfound(code: str, prev: dict) -> None:
 async def _audit_sync(district: str, day: str, a: dict) -> tuple:
     """(ревизия, коды не из реестра). Завершённая, где всё решено и чужие коды
     уже внесены, закрывается здесь — внесение идёт другим экраном, и момент
-    «внесли последнюю» ревизия узнаёт при следующем взгляде на себя."""
+    «внесли последнюю» ревизия узнаёт при следующем взгляде на себя.
+
+    Ревизию водителя закрывает только старший — «Проверено» в её отчёте
+    (handle_audit_seen): решать в ней нечего, её смотрят, и сошедшуюся тоже."""
     a = a or {}
     alien = await _audit_alien(district, day) if int(a.get("alien") or 0) else None
-    if a.get("finished_at") and not a.get("closed_at"):
+    if a.get("finished_at") and not a.get("closed_at") and not db.audit_is_driver(day):
         fields: dict = {}
         _audit_close_if_done(a, fields, datetime.now(timezone.utc).isoformat(),
                              alien["left"] if alien else 0)
@@ -5241,6 +5282,7 @@ async def audit_sync_pending() -> list:
 
 
 @require_owner
+@_senior_audit
 async def handle_audit_short(request):
     """Решение по недостаче. body: {district, day?, blame: bool, who?, amount?,
     split?: [{who, amount}], note?, as?}
@@ -5345,6 +5387,7 @@ async def handle_audit_short(request):
 
 
 @require_owner
+@_senior_audit
 async def handle_audit_over(request):
     """Внести излишек на район. body: {district, day?, as?}
 
@@ -5490,6 +5533,7 @@ def _fresh(block: dict, keys: tuple) -> dict:
 
 
 @require_owner
+@_senior_audit
 async def handle_audit_short_undo(request):
     """Снять решение по недостаче и выбрать заново. body: {district, day?}
     Ревизия при этом снова «ждёт решения»."""
@@ -5511,6 +5555,7 @@ async def handle_audit_short_undo(request):
 
 
 @require_owner
+@_senior_audit
 async def handle_audit_over_undo(request):
     """Вернуть внесённый излишек и решить заново. body: {district, day?}"""
     try:
@@ -5531,6 +5576,7 @@ async def handle_audit_over_undo(request):
 
 
 @require_owner
+@_senior_audit
 async def handle_audit_reopen(request):
     """Возобновить завершённую ревизию. body: {district, day?, as?}
 
@@ -5555,6 +5601,8 @@ async def audit_reopen(district: str, day: str, by_name: str) -> tuple:
     """(код, ответ). Под замком ревизии: два «Возобновить» разом (два телефона,
     повтор запроса) откатывали бы дважды — второй теперь ждёт первого и
     получает «не завершена» (глубокая проверка 6 дек 2026)."""
+    if db.audit_is_driver(day):                      # откатывать нечего: driver_audit.reopen
+        return 409, {"error": "driver_audit"}
     async with _audit_lock(district, day):
         a = await db.audit_get(district, day) or {}
         if not a.get("finished_at"):
@@ -5602,6 +5650,8 @@ async def audit_restart(district: str, day: str, by: int, by_name: str) -> tuple
     (_audit_back). Только сегодняшние сутки — в прошлых новая ревизия и так
     своя запись. Отменённый заход в хвосте занимает свой номер заново
     (audit_start уносит его сканы в архив)."""
+    if db.audit_is_driver(day):
+        return 409, {"error": "driver_audit"}
     today = _biz_day()
     if _day_of(day) != today:
         return 409, {"error": "not_today"}
@@ -5625,6 +5675,7 @@ async def audit_restart(district: str, day: str, by: int, by_name: str) -> tuple
 
 
 @require_owner
+@_senior_audit
 async def handle_audit_restart(request):
     """Начать ревизию района заново в те же сутки. body: {district, day?, as?}"""
     try:
@@ -5649,6 +5700,35 @@ async def handle_audit_report(request):
     if not a or not a.get("finished_at"):
         return web.json_response({"error": "not_found"}, status=404, headers=CORS_HEADERS)
     return web.json_response(await _audit_report(district, day, a), headers=CORS_HEADERS)
+
+
+@require_owner
+async def handle_audit_seen(request):
+    """«Проверено»: старший посмотрел ревизию водителя. body: {district, day, as?}
+
+    Владелец, 20 дек 2026: «она просто должна оповещать старшего, что ревизия
+    была проведена, и её нужно просто проверить, посмотреть; на это должен быть
+    отдельный алерт в чек-листе». Отметка снимает строку «Ревизия водителя» в
+    чек-листе, больше ничего не меняет. Повтор — не ошибка."""
+    try:
+        body = await request.json()
+    except Exception:                                # noqa: BLE001
+        return web.json_response({"error": "invalid_json"}, status=400, headers=CORS_HEADERS)
+    district, day = str(body.get("district") or "").strip(), str(body.get("day") or "").strip()
+    if district not in OFFICE_IDS or not db.audit_is_driver(day):
+        return web.json_response({"error": "unknown_audit"}, status=400, headers=CORS_HEADERS)
+    async with _audit_lock(district, day):
+        a = await db.audit_get(district, day) or {}
+        # Водитель мог возобновить её, пока отчёт был открыт: смотреть рано.
+        if not a.get("finished_at"):
+            return web.json_response({"error": "not_finished"}, status=409, headers=CORS_HEADERS)
+        if not a.get("closed_at"):
+            by_name = str(body.get("as") or "").strip()[:60]
+            a = await db.audit_set(district, day, {
+                "closed_at": datetime.now(timezone.utc).isoformat(),
+                "closed_by": int(request["owner_id"] or 0), "closed_by_name": by_name})
+            log.info(f"[audit] {district} {day}: ревизию водителя посмотрели · {by_name or '—'}")
+    return web.json_response({"ok": True, "audit": _audit_view(a)}, headers=CORS_HEADERS)
 
 
 def _minutes_between(a, b):
@@ -7205,6 +7285,7 @@ def setup(app):
         ("/api/owner/stock/audit/short",  handle_audit_short,  "POST"),
         ("/api/owner/stock/audit/over",   handle_audit_over,   "POST"),
         ("/api/owner/stock/audit/report", handle_audit_report, "GET"),
+        ("/api/owner/stock/audit/seen",   handle_audit_seen,   "POST"),
         ("/api/owner/stock/audit/reopen", handle_audit_reopen, "POST"),
         ("/api/owner/stock/audit/restart", handle_audit_restart, "POST"),
         ("/api/owner/stock/audit/short/undo", handle_audit_short_undo, "POST"),

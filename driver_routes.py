@@ -3482,8 +3482,9 @@ async def handle_move_receive(request):
     return await move_routes.handle_drv_receive(request)
 
 
-# Ревизия своего района (владелец, 19 сен 2026): та же, что у старшего в
-# STAR; район — из входа водителя, день — сегодняшний (driver_audit.py).
+# Ревизия своего района (владелец, 19 сен 2026; с 20 дек 2026 — самопроверка:
+# склад она не меняет, старшему приходит сообщение и строка в чек-листе).
+# Район — из входа водителя, какая ревизия — говорит страница (driver_audit.py).
 @require_driver
 @_no_test
 async def handle_audit(request):
@@ -3498,10 +3499,16 @@ async def handle_audit_brief(request):
     return await driver_audit.handle_brief(request)
 
 
-# Ревизия у водителей выключена (владелец, 10 дек 2026: «все что касается
-# ревизий у водителей сейчас отключаем, просто кнопку делаем неактивной»):
-# пока driver_audit.on() ложь, всё, что меняет ревизию, отвечает audit_off —
-# и со страницы, открытой до выключения. Лист и /brief читаются как раньше.
+@require_driver
+@_no_test
+async def handle_audit_scan_state(request):
+    import driver_audit
+    return await driver_audit.handle_scan_state(request)
+
+
+# Ревизию у водителей можно выключить (driver_audit.on, AMBAR_DRIVER_AUDIT=0):
+# тогда всё, что её меняет, отвечает audit_off — и со страницы, открытой до
+# выключения. Лист и /brief читаются и так.
 @require_driver
 @_no_test
 async def handle_audit_start(request):
@@ -3509,6 +3516,24 @@ async def handle_audit_start(request):
     if not driver_audit.on():
         return await driver_audit.refuse(request, status=409)
     return await driver_audit.handle_start(request)
+
+
+@require_driver
+@_no_test
+async def handle_audit_restart(request):
+    import driver_audit
+    if not driver_audit.on():
+        return await driver_audit.refuse(request, sheet=True)
+    return await driver_audit.handle_restart(request)
+
+
+@require_driver
+@_no_test
+async def handle_audit_reopen(request):
+    import driver_audit
+    if not driver_audit.on():
+        return await driver_audit.refuse(request, sheet=True)
+    return await driver_audit.handle_reopen(request)
 
 
 @require_driver
@@ -3527,6 +3552,15 @@ async def handle_audit_undo(request):
     if not driver_audit.on():
         return await driver_audit.refuse(request)
     return await driver_audit.handle_undo(request)
+
+
+@require_driver
+@_no_test
+async def handle_audit_foreign_drop(request):
+    import driver_audit
+    if not driver_audit.on():
+        return await driver_audit.refuse(request)
+    return await driver_audit.handle_foreign_drop(request)
 
 
 @require_driver
@@ -3620,8 +3654,12 @@ def setup(app):
         ("/api/driver/audit",                   handle_audit,         "GET"),
         ("/api/driver/audit/brief",             handle_audit_brief,   "GET"),
         ("/api/driver/audit/start",             handle_audit_start,   "POST"),
+        ("/api/driver/audit/restart",           handle_audit_restart, "POST"),
+        ("/api/driver/audit/reopen",            handle_audit_reopen,  "POST"),
+        ("/api/driver/audit/scan",              handle_audit_scan_state, "GET"),
         ("/api/driver/audit/scan",              handle_audit_scan,    "POST"),
         ("/api/driver/audit/undo",              handle_audit_undo,    "POST"),
+        ("/api/driver/audit/foreign-drop",      handle_audit_foreign_drop, "POST"),
         ("/api/driver/audit/finish",            handle_audit_finish,  "POST"),
         ("/api/driver/audit/cancel",            handle_audit_cancel,  "POST"),
     )
@@ -3634,4 +3672,6 @@ def setup(app):
         # геопозиция, доставка) осталось несмонтированным — молча, с одной
         # строкой в журнале.
         r.add_route(method, path, handler)
-    log.info(f"[driver] routes mounted · водителей с доступом: {len(staff.DRIVER_IDS)}")
+    import driver_audit
+    log.info(f"[driver] routes mounted · водителей с доступом: {len(staff.DRIVER_IDS)} · "
+             f"ревизия: {'включена' if driver_audit.on() else 'выключена'}")

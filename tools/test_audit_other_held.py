@@ -183,8 +183,7 @@ async def main():
     await SR.audit_scan(O, K2, "FOR", 1, "Старший", ""); await tick()
     sheet = await SR.audit_sheet(O, K2)
     eq("вторая, лист: числится 1, лежит 1, сошлось, чужих 0 (было: не хватает 1, чужая 1)", row(sheet), (1, 1, 0, 0, 0))
-    eq("лист водителя: недостачи и лишних нет",
-       (lambda t: (t["short"], t["over"]))(DA._sheet(sheet, await db.audit_get(O, K2) or {})["totals"]), (0, 0))
+    eq("лист водителя — те же числа: недостачи и чужих нет", row(DA._sheet(sheet, await db.audit_get(O, K2) or {})), (1, 1, 0, 0, 0))
     st, rep = await SR.audit_finish(O, K2, 1, "Старший")
     eq("вторая: недостачи нет (было: та же 1 заново), излишка нет (было: тот же заново), закрыта сама",
        (short(rep), over(rep), rep["audit"]["state"]), ([], [], "closed"))

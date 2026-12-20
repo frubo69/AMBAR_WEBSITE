@@ -1,25 +1,30 @@
-"""Ревизия у водителей выключена (владелец, 10 дек 2026: «все что касается
-ревизий у водителей сейчас отключаем, просто кнопку делаем неактивной / это
-тоже пока мешает … запускают их там не завершают»).
+"""Ревизию у водителей можно выключить: AMBAR_DRIVER_AUDIT=0 (так она стояла с
+10 по 20 дек 2026; владелец: «все что касается ревизий у водителей сейчас
+отключаем, просто кнопку делаем неактивной»). Не задано — включена.
 
 Через настоящие ручки (aiohttp, подпись телеграма) и код страницы водителя:
   • /brief отдаёт off: кнопка «Ревизия» на «Товаре» стоит на месте, но
-    неактивна — при любом состоянии ревизии района и пока /brief не ответил;
+    неактивна — при любом состоянии ревизии и пока /brief не ответил;
   • начать ревизию водитель не может (409 audit_off), записи о ревизии нет;
   • скан не пишется и сам ревизию не начинает; отмена скана — отказ;
-  • ревизию, начатую старшим в STAR, водитель не сканирует, не отменяет и не
-    завершает: отказ приходит вместе с листом (страница, открытая до
-    выключения, кладёт ответ на место листа), ревизия идёт дальше, отчётов нет;
+  • начатую до выключения не сканируют, не отменяют и не завершают: отказ
+    приходит вместе с листом (открытая страница кладёт ответ на место листа),
+    сообщений нет; включили — продолжают с того же места;
   • лист и /brief читаются; без подписи и тест-водителю — как раньше;
-  • STAR ведёт ревизию как вела;
-  • AMBAR_DRIVER_AUDIT=1 возвращает ревизию водителям целиком."""
+  • ревизию старшего это не касается.
+
+    python3 tools/test_driver_audit_off.py
+"""
 import asyncio, hashlib, hmac, json, os, re, subprocess, sys, tempfile, time
 from datetime import datetime, timezone
 from urllib.parse import urlencode
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-os.environ.setdefault("MONGO_URI", ""); os.environ.setdefault("AMBAR_OWNER_IDS", "1")
-os.environ.pop("AMBAR_DRIVER_AUDIT", None)          # как на сервере: не задано — выключена
+for _k in ("MONGO_URI", "BOT_TOKEN", "SUPPORT_BOT_TOKEN", "OPERATOR_BOT_TOKEN", "AMBAR_OWNER_BOT_TOKEN",
+           "DRIVER_BOT_TOKEN"):
+    os.environ[_k] = ""                              # пусто, но задано: .env такое не перекроет
+os.environ["AMBAR_OWNER_IDS"] = "1"
+os.environ["AMBAR_DRIVER_AUDIT"] = "0"
 import logging
 logging.disable(logging.CRITICAL)
 from aiohttp import web
@@ -112,15 +117,15 @@ async def main():
     print("── кнопка на странице водителя ──────────────────────────────────")
     o = page_button()
     if o:
-        dead = {"shown": True, "disabled": True, "click": False, "run": False, "text": "Ревизия · B1 JVC", "check": True}
+        dead = {"shown": True, "disabled": True, "click": False, "run": False, "text": "Ревизия B1\u00a0JVC", "check": True}
         eq("выключена, ревизии нет — кнопка на месте, неактивна", o["offIdle"], dead)
         eq("выключена, ревизия идёт — та же неактивная «Ревизия», не «Продолжить»", o["offRunning"], dead)
         eq("выключена, ревизия завершена — та же неактивная, не «Итог»", o["offPending"], dead)
         eq("сервер ещё не ответил — неактивна", (o["wait"]["shown"], o["wait"]["disabled"], o["wait"]["click"]), (True, True, False))
-        eq("включена — кнопка живая", (o["onIdle"]["disabled"], o["onIdle"]["click"], o["onIdle"]["text"]), (False, True, "Ревизия · B1 JVC"))
+        eq("включена — кнопка живая", (o["onIdle"]["disabled"], o["onIdle"]["click"], o["onIdle"]["text"]), (False, True, "Ревизия B1\u00a0JVC"))
         eq("включена, идёт — «Продолжить ревизию» золотом",
-           (o["onRunning"]["disabled"], o["onRunning"]["run"], o["onRunning"]["text"]), (False, True, "Продолжить ревизию · B1 JVC"))
-        eq("включена, завершена — «Итог ревизии»", (o["onPending"]["disabled"], o["onPending"]["text"]), (False, "Итог ревизии · B1 JVC"))
+           (o["onRunning"]["disabled"], o["onRunning"]["run"], o["onRunning"]["text"]), (False, True, "Продолжить ревизию"))
+        eq("включена, завершена — «Итог ревизии»", (o["onPending"]["disabled"], o["onPending"]["text"]), (False, "Итог ревизии"))
         eq("«Проверить бутылки» рядом остаётся", (o["offIdle"]["check"], o["onIdle"]["check"]), (True, True))
         eq("у водителя без района кнопок нет, как раньше", o["none"]["shown"], False)
 
@@ -145,21 +150,21 @@ async def main():
         async def own(method, path, body=None, params=None):
             r = await cl.request(method, path, json=body, params=params, headers={"Authorization": "tma 1"})
             return r.status, await r.json()
-        async def scans(oid):
-            return int((await db.audit_scan_stats(oid, await SR.audit_now(oid))).get("total") or 0)
+        async def scans():
+            return await d.driver_audit_scans.count_documents({})
 
         print("── выключена: водитель ничего не начинает ───────────────────────")
-        eq("по умолчанию выключена", DA.on(), False)
-        st, b = await drv(201, "GET", "/api/driver/audit/brief")
+        eq("AMBAR_DRIVER_AUDIT=0 — выключена", DA.on(), False)
+        st, b = await drv(201, "GET", "/api/driver/audit/brief?v=2")
         eq("/brief: кнопке сказано off", (st, b), (200, {"state": "idle", "district_code": "B1", "district_name": "JVC",
                                                        "scans": 0, "off": True}))
         st, b = await drv(201, "POST", "/api/driver/audit/start", {})
         eq("начать — отказ", (st, b.get("ok"), b.get("error")), (409, False, "audit_off"))
-        eq("ревизии в базе нет", bool((await db.audit_get("jvc", D) or {}).get("started_at")), False)
+        st, b = await drv(201, "POST", "/api/driver/audit/restart", {})
+        eq("начать новую — отказ вместе с листом", (b.get("ok"), b.get("error"), b["audit"]["state"]), (False, "audit_off", "idle"))
         st, b = await drv(201, "POST", "/api/driver/audit/scan", {"code": "a0"})
         eq("скан — отказ без повторов (200, ok false)", (st, b), (200, {"ok": False, "error": "audit_off"}))
-        eq("скан ревизию сам не начал и не записался",
-           (bool((await db.audit_get("jvc", D) or {}).get("started_at")), await scans("jvc")), (False, 0))
+        eq("скан ревизию сам не начал и не записался", (await d.driver_audits.count_documents({}), await scans()), (0, 0))
         st, b = await drv(201, "POST", "/api/driver/audit/undo", {"code": "a0"})
         eq("отмена скана — отказ", (st, b), (200, {"ok": False, "error": "audit_off"}))
         st, b = await drv(201, "GET", "/api/driver/audit")
@@ -168,48 +173,47 @@ async def main():
         st, b = await drv(204, "POST", "/api/driver/audit/start", {})
         eq("тест-водителю — как раньше", (st, b.get("error")), (403, "test_account"))
 
-        print("── выключена: ревизию старшего водитель не трогает ───────────────")
-        st, r = await own("POST", "/api/owner/stock/audit/start", {"district": "jvc", "as": "STAR"})
-        eq("STAR начал ревизию JVC", st, 200)
-        st, r = await own("POST", "/api/owner/stock/audit/scan", {"district": "jvc", "code": "a0"})
-        eq("STAR сканирует", (st, await scans("jvc")), (200, 1))
-        st, b = await drv(201, "GET", "/api/driver/audit/brief")
+        print("── включена (не задано) ─────────────────────────────────────────")
+        os.environ.pop("AMBAR_DRIVER_AUDIT")
+        eq("не задано — включена", DA.on(), True)
+        st, b = await drv(201, "GET", "/api/driver/audit/brief?v=2")
+        eq("/brief: кнопка живая", (b.get("state"), b.get("off")), ("idle", False))
+        st, b = await drv(201, "POST", "/api/driver/audit/start", {})
+        eq("водитель начинает", (st, b.get("ok"), b["audit"]["state"]), (200, True, "running"))
+        st, b = await drv(201, "POST", "/api/driver/audit/scan", {"code": "a0"})
+        eq("сканирует", (b.get("ok"), b.get("verdict"), await scans()), (True, "ok", 1))
+
+        print("── выключили посреди ревизии ────────────────────────────────────")
+        os.environ["AMBAR_DRIVER_AUDIT"] = "0"
+        st, b = await drv(201, "GET", "/api/driver/audit/brief?v=2")
         eq("/brief: идёт, но кнопка выключена", (b.get("state"), b.get("off")), ("running", True))
         st, b = await drv(201, "POST", "/api/driver/audit/scan", {"code": "a1"})
-        eq("водитель в неё не сканирует", (b, await scans("jvc")), ({"ok": False, "error": "audit_off"}, 1))
+        eq("больше не сканирует", (b, await scans()), ({"ok": False, "error": "audit_off"}, 1))
         st, b = await drv(201, "POST", "/api/driver/audit/undo", {"code": "a0"})
-        eq("и скан старшего не снимает", (b.get("error"), await scans("jvc")), ("audit_off", 1))
-        st, b = await drv(201, "POST", "/api/driver/audit/cancel", {})
-        eq("отменить — отказ вместе с листом", (st, b.get("ok"), b.get("error"), b.get("district_code"), b["audit"]["state"]),
-           (200, False, "audit_off", "B1", "running"))
-        st, b = await drv(201, "POST", "/api/driver/audit/finish", {"note": "x"})
-        eq("завершить — отказ вместе с листом", (st, b.get("ok"), b.get("error"), b.get("district_code"), b["audit"]["state"]),
-           (200, False, "audit_off", "B1", "running"))
-        a = await db.audit_get("jvc", await SR.audit_now("jvc")) or {}
-        eq("ревизия старшего идёт дальше: не отменена, не завершена",
-           (bool(a.get("started_at")), bool(a.get("finished_at")), bool(a.get("dropped_at"))), (True, False, False))
-        eq("снимка склада от водителя нет", (await db.get_last_stock_count("jvc") or {}).get("day"), "2026-12-09")
+        eq("и скан не снимает", (b.get("error"), await scans()), ("audit_off", 1))
+        for что in ("cancel", "finish", "reopen"):
+            st, b = await drv(201, "POST", "/api/driver/audit/" + что, {"note": "x"})
+            eq(f"{что} — отказ вместе с листом", (b.get("ok"), b.get("error"), b.get("district_code"), b["audit"]["state"]),
+               (False, "audit_off", "B1", "running"))
         for _ in range(10):
             await asyncio.sleep(0.01)
-        eq("отчётов старшему и операторам не ушло", SENT, [])
+        eq("сообщений старшему и операторам не ушло", SENT, [])
+
+        print("── ревизии старшего это не касается ─────────────────────────────")
+        st, r = await own("POST", "/api/owner/stock/audit/start", {"district": "jvc", "as": "STAR"})
+        eq("STAR начал ревизию JVC", (st, r["audit"]["state"]), (200, "running"))
+        st, r = await own("POST", "/api/owner/stock/audit/scan", {"district": "jvc", "code": "a0"})
         st, r = await own("POST", "/api/owner/stock/audit/scan", {"district": "jvc", "code": "a1"})
         st, r = await own("POST", "/api/owner/stock/audit/finish", {"district": "jvc", "as": "STAR"})
-        eq("STAR завершает как раньше", (st, (await db.get_last_stock_count("jvc") or {}).get("day")), (200, D))
+        eq("и завершил как раньше", (st, r["audit"]["state"], (await db.get_last_stock_count("jvc") or {}).get("day")),
+           (200, "closed", D))
 
         print("── включили обратно ─────────────────────────────────────────────")
         os.environ["AMBAR_DRIVER_AUDIT"] = "1"
-        eq("AMBAR_DRIVER_AUDIT=1 — включена", DA.on(), True)
-        st, b = await drv(202, "GET", "/api/driver/audit/brief")
-        eq("/brief: кнопка живая", (b.get("state"), b.get("off")), ("idle", False))
-        st, b = await drv(202, "POST", "/api/driver/audit/start", {})
-        eq("водитель начинает", (st, b.get("ok"), b["audit"]["state"]), (200, True, "running"))
-        st, b = await drv(202, "POST", "/api/driver/audit/scan", {"code": "b0"})
-        eq("сканирует", (b.get("ok"), b.get("verdict"), await scans("bbay")), (True, "ok", 1))
-        st, b = await drv(202, "POST", "/api/driver/audit/cancel", {})
-        eq("отменяет", (b.get("ok"), b["audit"]["state"]), (True, "idle"))
-        os.environ.pop("AMBAR_DRIVER_AUDIT", None)
-        st, b = await drv(202, "POST", "/api/driver/audit/start", {})
-        eq("сняли признак — снова отказ", (st, b.get("error")), (409, "audit_off"))
+        st, b = await drv(201, "POST", "/api/driver/audit/start", {})
+        eq("начатую продолжают с того же места", (b.get("ok"), b["audit"]["state"], b["scan"]["total"]), (True, "running", 1))
+        st, b = await drv(201, "POST", "/api/driver/audit/cancel", {})
+        eq("отменяют", (b.get("ok"), b["audit"]["state"]), (True, "idle"))
 
     print("\nвсё прошло" if not FAIL else f"\nНЕ ПРОШЛИ: {FAIL}")
     return 1 if FAIL else 0

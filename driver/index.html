@@ -213,7 +213,7 @@ body.test-drv .wo-fix{display:none}
 /* Две кнопки в нижней полосе «Товара»: ревизия и свободная проверка. */
 .wo-fix2{display:flex;gap:8px}
 .wo-fix2 .wo-btn{flex:1 1 0;min-width:0}
-.wo-fix2 .wo-btn span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wo-fix2 .wo-btn span{text-align:left;line-height:1.2}
 /* Список проверенных бутылок: последняя сверху, невнесённая — красной. */
 .ck-none{padding:16px;text-align:center;color:var(--muted);font-size:12.5px}
 .ck-list{max-height:34vh;overflow:auto;-webkit-overflow-scrolling:touch}
@@ -715,8 +715,6 @@ body.test-drv .wo-fix{display:none}
 .wo-btn svg{flex:0 0 auto;width:19px;height:19px;color:var(--dn);opacity:.85}
 /* Место под приклеенную кнопку, чтобы последняя запись не пряталась под ней. */
 .wo-sp{height:150px}
-/* Внизу «Товара» две кнопки: списание главной, перемещение тише. */
-.wo-fix .wo-btn + .wo-btn{margin-top:8px}
 .wo-btn.ghost{padding:14px 12px;font-size:14.5px;color:var(--sub);background:var(--card);
   border-color:var(--border2)}
 /* Ревизия — там, где раньше было «Переместить бутылки» (владелец, 19 сен
@@ -724,30 +722,382 @@ body.test-drv .wo-fix{display:none}
    целиком, чтобы к ней вернуться. */
 .wo-btn.aud svg{color:var(--gold2);opacity:1}
 .wo-btn.aud.run{color:var(--gold2);background:var(--gold-soft);border-color:rgba(201,169,110,.45)}
-/* Ревизия у водителей выключена (владелец, 10 дек 2026: «просто кнопку делаем
+/* Неактивная кнопка «Ревизия» (владелец, 10 дек 2026: «просто кнопку делаем
    неактивной»): та же сплошная плашка на том же месте, надпись и значок
    погашены. Гасим цветом, а не прозрачностью. */
 .wo-btn.aud:disabled{color:var(--muted);cursor:default;pointer-events:none}
 .wo-btn.aud:disabled svg{color:var(--dim)}
-/* Ревизия: строка позиции — «нашёл / числится с кодом». Не хватает — золотом,
-   как «осталось» в приёмке; нашёл больше, чем числится, — жёлтым; сошлось —
-   зелёным и гаснет, как добранная строка приёмки. */
-.dpl.aud-over .dpl-q{background:var(--warn-soft);color:var(--warn)}
-.dpl.aud-miss .dpl-q{background:var(--dn-soft);color:var(--dn)}
-.dpl-n i.warn{color:var(--warn)}
-.aud-none{margin:6px 2px 12px;font-size:12px;line-height:1.45;color:var(--muted)}
-/* Билдинг ревизии — главное в шапке: золотой код, как на карточках районов,
-   и название крупно (владелец, 19 сен 2026: «нужно более очевидно показывать,
-   что это за билдинг, на котором ревизию водитель делает»). */
-.aud-code{width:40px;height:40px;border-radius:12px;font-size:15px}
-#audScr .sup-top-t{font-size:19px;letter-spacing:-.2px}
-/* Подпись — в одну строку: на камере она меняется с каждым сканом, и шапка
-   не должна прыгать по высоте. */
-#audScr .sup-top-s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.aud-note{margin:0 2px 12px;padding:12px 14px;border-radius:14px;background:var(--card);
-  border:1px solid var(--border2);font-size:13px;line-height:1.45;color:var(--sub);font-style:italic}
-.aud-sent{display:flex;align-items:center;gap:8px;justify-content:center;font-size:12.5px;color:var(--sub)}
-.aud-sent svg{color:var(--up)}
+/* ── Ревизия ────────────────────────────────────────────────────────────────
+   Тот же экран, что у старшего в STAR (владелец, 20 дек 2026: «приведи
+   интерфейсы, поведение программы к тому состоянию, которое сейчас у старшего…
+   экран такой же большой, со сканом, те же самые реакции, тот же самый
+   прицел»). Имена классов и размеры — оттуда же; всё живёт под #audScr, вместе
+   с палитрой STAR, и на остальные экраны водителя не влияет. */
+#audScr{--bg2:#07070E;--card:#101020;--card2:#14142A;--border2:rgba(255,255,255,.06);
+  --border3:rgba(255,255,255,.10);--text:#EDE9E0;--sub:#9896AA;--muted:#54526A;--dim:#3a394d;
+  --gold-soft:rgba(201,169,110,.12);--dn-soft:rgba(224,85,85,.14);--e1:cubic-bezier(.25,.8,.25,1);
+  color:var(--text);font-size:14px;font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased}
+#audScr.show{animation:audIn .2s var(--e1)}
+@keyframes audIn{from{opacity:0;transform:translateY(10px) scale(.992)}to{opacity:1;transform:none}}
+#audScr button{border:0;background:none;color:inherit;font-family:inherit;cursor:pointer;outline:none}
+/* «Попробовать ещё раз» (vendor/ambar-fail.js) — та же кнопка, что на всех экранах. */
+#audScr .lf-b{border:1px solid rgba(201,169,110,.45);background:rgba(201,169,110,.10);color:#E8C98A}
+/* шапка, список, подвал */
+#audScr .stk-top{flex-shrink:0;padding:calc(10px + var(--safe-top)) 14px 10px;background:var(--bg2);
+  border-bottom:1px solid var(--border2)}
+#audScr .stk-top-r{display:flex;align-items:center;gap:10px}
+#audScr .stk-x{width:34px;height:34px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--sub)}
+#audScr .stk-ttl{flex:1;min-width:0}
+#audScr .stk-ttl-t{font-size:15px;font-weight:700}
+#audScr .stk-ttl-s{margin-top:1px;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+#audScr .stk-mid{flex:1;overflow-y:auto;overflow-anchor:none;-webkit-overflow-scrolling:touch;
+  padding:10px 14px calc(24px + var(--safe-bottom))}
+#audScr .stk-foot{flex-shrink:0;background:var(--bg);border-top:1px solid var(--border2)}
+#audScr .stk-foot:empty{display:none}
+#audScr .qb-wrap{display:flex;flex-direction:column;gap:9px;padding:12px 14px calc(12px + var(--safe-bottom))}
+#audScr .stk-skel{display:flex;flex-direction:column;gap:8px;padding-top:2px}
+#audScr .stk-skel i{display:block;height:58px;border-radius:14px;background:var(--card);
+  border:1px solid var(--border2);animation:audPulse 1.1s ease-in-out infinite}
+@keyframes audPulse{0%,100%{opacity:.35}50%{opacity:.7}}
+/* карточка итога */
+#audScr .aud-card,#audScr .sc,#audScr .aud-res{border-radius:16px;overflow:hidden;
+  background:linear-gradient(180deg,#161629 0%,#0F0F20 100%);border:1px solid rgba(201,169,110,.28)}
+#audScr .aud-card{margin:2px 0 10px}
+#audScr .aud-cap,#audScr .sc-cap{display:flex;align-items:center;gap:10px;min-height:50px;padding:0 16px;
+  font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:700;letter-spacing:1.1px;line-height:1.15;
+  text-transform:uppercase;color:var(--gold);border-bottom:1px solid rgba(201,169,110,.34);
+  background:linear-gradient(180deg,rgba(201,169,110,.2),rgba(201,169,110,.08))}
+#audScr .aud-cap span,#audScr .sc-cap span{flex:1}
+#audScr .aud-cap i,#audScr .sc-cap i{font-style:normal;font-size:11px;font-weight:600;letter-spacing:.2px;
+  text-transform:none;color:var(--muted)}
+#audScr .aud-cap i.run{color:var(--gold2)}
+#audScr .aud-cap i.ok{color:var(--up)}
+#audScr .aud-prog{display:flex;align-items:center;gap:10px;padding:12px 16px 0}
+#audScr .aud-prog b{font-family:'Space Grotesk',sans-serif;font-size:12.5px;font-weight:700;color:var(--gold2);
+  white-space:nowrap}
+#audScr .aud-prog i{font-style:normal;font-size:9px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;
+  color:var(--muted)}
+#audScr .aud-bar{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.06);overflow:hidden}
+#audScr .aud-bar u{display:block;height:100%;border-radius:3px;
+  background:linear-gradient(90deg,var(--gold),var(--gold2));transition:width .3s var(--e1)}
+#audScr .aud-bar u.ok{background:var(--up)}
+#audScr .aud-g{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;padding:12px 13px 13px}
+#audScr .aud-t{min-width:0;padding:11px 10px 12px;border-radius:14px;background:var(--card2);
+  border:1px solid var(--border2);text-align:left}
+#audScr .aud-tl{display:block;min-height:2.5em;margin-bottom:9px;font-size:8px;font-weight:700;letter-spacing:.4px;
+  line-height:1.25;text-transform:uppercase;color:var(--muted)}
+#audScr .aud-tv{display:block;font-family:'DM Sans',sans-serif;font-size:26px;font-weight:700;line-height:1;
+  letter-spacing:-1.2px}
+#audScr .aud-tu{display:block;margin-top:5px;font-size:9.5px;font-weight:600;color:var(--muted)}
+#audScr .aud-t.dn{border-color:rgba(224,85,85,.3)}
+#audScr .aud-t.dn .aud-tv{color:var(--dn)}
+#audScr .aud-t.warn .aud-tv{color:var(--warn)}
+#audScr .aud-t.ok .aud-tv{color:var(--up)}
+#audScr .aud-t.dim .aud-tv{color:var(--dim)}
+@media (max-width:380px){
+  #audScr .aud-t{padding-left:8px;padding-right:8px}
+  #audScr .aud-tl{letter-spacing:.25px}
+}
+#audScr .aud-fin{display:block;width:100%;padding:13px;font-size:13.5px;font-weight:700;color:var(--gold2);
+  border-top:1px solid rgba(201,169,110,.14)}
+#audScr .aud-fin:disabled{color:var(--dim);pointer-events:none}
+#audScr .aud-fin:active{background:var(--card2)}
+/* подходы */
+#audScr .ses-card{margin:12px 0}
+#audScr .ses-r{display:flex;align-items:center;gap:11px;width:100%;min-height:54px;padding:8px 12px 8px 14px;
+  text-align:left;border-top:1px solid rgba(255,255,255,.05)}
+#audScr .sc-cap + .ses-r{border-top:0}
+#audScr .ses-r:active{background:var(--card2)}
+#audScr .ses-n{flex:0 0 26px;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;font-family:'Space Grotesk',sans-serif;font-size:12px;font-weight:700;color:#1a1408;
+  background:linear-gradient(135deg,var(--gold),var(--gold2))}
+#audScr .ses-b{flex:1;min-width:0}
+#audScr .ses-b b{display:block;font-size:14px;font-weight:700}
+#audScr .ses-b i{display:block;margin-top:2px;font-style:normal;font-size:11.5px;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#audScr .ses-v{flex:0 0 auto;text-align:right;font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;
+  line-height:1;color:var(--gold2)}
+#audScr .ses-v u{display:block;margin-top:3px;text-decoration:none;font-family:'DM Sans',sans-serif;font-size:10px;
+  font-weight:600;color:var(--muted)}
+#audScr .ses-r em{flex:0 0 auto;display:flex;color:var(--dim);transition:transform .2s}
+#audScr .ses-r.open em{transform:rotate(90deg)}
+#audScr .ses-r.fresh{animation:sesFresh 2.2s ease-out}
+@keyframes sesFresh{0%{background:rgba(201,169,110,.28)}100%{background:transparent}}
+#audScr .ses-items{padding:2px 14px 10px 51px}
+#audScr .ses-items div{display:flex;align-items:baseline;gap:10px;padding:4px 0;font-size:12.5px;color:var(--sub)}
+#audScr .ses-items span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#audScr .ses-items span i{display:block;margin-top:1px;font-style:normal;font-size:10.5px;font-weight:600;
+  color:var(--warn)}
+#audScr .ses-items b{flex:0 0 auto;font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--text)}
+#audScr .ses-all{display:block;width:100%;padding:11px;font-size:12.5px;font-weight:600;color:var(--gold2);
+  border-top:1px solid rgba(255,255,255,.05)}
+/* позиции */
+#audScr .aud-rows,#audScr .aud-sec{border-radius:16px;overflow:hidden;background:var(--card);
+  border:1px solid var(--border2)}
+#audScr .aud-r{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;text-align:left;
+  border-top:1px solid rgba(255,255,255,.05)}
+#audScr .aud-r:first-child{border-top:0}
+#audScr .aud-r.find:active{background:var(--card2)}
+#audScr .aud-r-s{display:block;margin-top:2px;font-size:10.5px;font-weight:600;color:var(--muted)}
+#audScr .aud-r-s.dn{color:var(--dn)}
+#audScr .aud-r-s.far{color:var(--warn)}
+#audScr .aud-r-s.find{display:flex;align-items:center;gap:2px;color:var(--gold2)}
+#audScr .ord-r-i{flex:0 0 auto;width:22px;padding-right:4px;font-size:11px;font-weight:700;text-align:right;
+  color:var(--muted)}
+#audScr .ord-r-img{flex:0 0 auto;width:32px;height:32px;border-radius:9px;overflow:hidden;background:var(--card2);
+  border:1px solid var(--border2)}
+#audScr .ord-r-img img{display:block;width:100%;height:100%;object-fit:cover}
+#audScr .ord-r-n{flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis}
+#audScr .aud-n{flex:0 0 auto;display:flex;align-items:baseline;gap:5px}
+#audScr .aud-n b{min-width:26px;text-align:right;font-family:'Space Grotesk',sans-serif;font-size:22px;
+  font-weight:700;letter-spacing:-.4px;color:var(--dn)}
+#audScr .aud-n b.ok{color:var(--up)}
+#audScr .aud-n b.over{color:var(--warn)}
+#audScr .aud-n b.dim{color:var(--dim)}
+#audScr .aud-n i{font-style:normal;font-size:14px;font-weight:600;color:var(--sub)}
+#audScr .aud-r.dim .ord-r-n{color:var(--sub)}
+#audScr .aud-r.dim .ord-r-img{opacity:.6}
+#audScr .aud-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;padding:12px;
+  font-size:10.5px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--muted);
+  border-top:1px solid rgba(255,255,255,.05)}
+#audScr .aud-more svg{transition:transform .18s var(--e1)}
+#audScr .aud-more.open svg{transform:rotate(180deg)}
+#audScr .aud-more:active{background:var(--card2)}
+/* отчёт */
+#audScr .aud-res{margin:2px 0 10px;padding:18px 16px 16px;text-align:center}
+#audScr .aud-res-ico{width:52px;height:52px;margin:0 auto 10px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center}
+#audScr .aud-res-ico.ok{color:var(--up);background:rgba(76,175,125,.12);border:1px solid rgba(76,175,125,.35)}
+#audScr .aud-res-ico.dn{color:var(--dn);background:rgba(224,85,85,.12);border:1px solid rgba(224,85,85,.35)}
+#audScr .aud-res-t{font-family:'Space Grotesk',sans-serif;font-size:17px;font-weight:700;letter-spacing:.6px;
+  text-transform:uppercase}
+#audScr .aud-res-s{margin-top:5px;font-size:11.5px;color:var(--muted)}
+#audScr .aud-res-note{margin-top:8px;font-size:12.5px;font-style:italic;line-height:1.35;color:var(--sub);
+  overflow-wrap:anywhere}
+#audScr .aud-res-g{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:14px}
+#audScr .aud-res-g .aud-t{text-align:center}
+#audScr .aud-sec{margin:0 0 10px}
+#audScr .aud-sec-h{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 16px;
+  font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;
+  border-bottom:1px solid rgba(255,255,255,.05)}
+#audScr .aud-sec-h span{flex:1}
+#audScr .aud-sec-h b{font-size:15px}
+#audScr .aud-sec-h b u{margin-left:4px;text-decoration:none;font-family:'DM Sans',sans-serif;font-size:9px;
+  font-weight:600;letter-spacing:.4px;color:var(--muted)}
+#audScr .aud-sec.dn .aud-sec-h b,#audScr .aud-d b.dn{color:var(--dn)}
+#audScr .aud-sec.warn .aud-sec-h b,#audScr .aud-d b.warn{color:var(--warn)}
+#audScr .aud-d{flex:0 0 auto;text-align:right;color:var(--up)}
+#audScr .aud-d b{display:block;font-family:'Space Grotesk',sans-serif;font-size:15px;font-weight:700}
+#audScr .aud-d b small{margin-left:3px;font-size:11px;font-weight:600;opacity:.75}
+/* всплывающая строка — над кнопками подвала и лентой сканера, а не на них */
+body:has(#audScr.show) .toast{bottom:calc(164px + var(--safe-bottom))}
+/* кнопки подвала */
+#audScr .qb{display:flex;align-items:center;justify-content:center;width:100%;padding:19px;border-radius:17px;
+  font-size:16px;font-weight:700;letter-spacing:-.2px;color:#1a1408;
+  background:linear-gradient(135deg,var(--gold),var(--gold2));box-shadow:0 8px 26px rgba(201,169,110,.22);
+  transition:transform .15s var(--e1)}
+#audScr .qb:active{transform:scale(.985)}
+#audScr .qb:disabled{color:var(--muted);background:var(--card2);box-shadow:none;transform:none}
+#audScr .qb-row{display:flex;gap:9px}
+#audScr .qb-row .qb{flex:1;min-width:0;padding-left:8px;padding-right:8px}
+#audScr .qb.quiet,#audScr .qb.qb-ghost{color:var(--sub);background:var(--card2);border:1px solid var(--border2);
+  box-shadow:none}
+/* окно-вопрос; --kb — высота клавиатуры (vendor/ambar-kb.js), пока пишут комментарий */
+#audScr .pin-back{position:fixed;inset:0;z-index:130;background:rgba(4,4,10,.45);-webkit-backdrop-filter:blur(6px);
+  backdrop-filter:blur(6px)}
+#audScr .crw-ask{position:fixed;left:50%;top:50%;z-index:131;width:min(88vw,320px);padding:16px;text-align:center;
+  transform:translate(-50%,-50%);border-radius:13px;background:var(--card);border:1px solid var(--border3);
+  box-shadow:0 14px 34px rgba(0,0,0,.55);animation:askIn .14s var(--e1)}
+html.kb-up #audScr .crw-ask{top:calc((100% - var(--kb,0px)) / 2)}
+@keyframes askIn{from{opacity:0;transform:translate(-50%,-50%) scale(.96)}
+  to{opacity:1;transform:translate(-50%,-50%)}}
+#audScr .crw-ask-t{margin-bottom:4px;font-size:15px;font-weight:700}
+#audScr .crw-ask-s{margin-bottom:14px;font-size:12px;line-height:1.45;color:var(--muted)}
+#audScr .crw-ask textarea{display:block;width:100%;height:64px;padding:10px 12px;border-radius:11px;resize:none;
+  font-family:inherit;font-size:13px;line-height:1.4;color:var(--text);background:var(--bg2);
+  border:1px solid var(--border3);outline:none}
+#audScr .crw-ask textarea:focus{border-color:rgba(201,169,110,.5)}
+#audScr .crw-ask-b{display:block;width:100%;margin-top:8px;padding:12px;border-radius:11px;font-size:13px;
+  font-weight:700;border:1px solid transparent}
+#audScr .crw-ask-b:active{transform:scale(.98)}
+#audScr .crw-ask-b.go{color:#1a1408;background:linear-gradient(135deg,var(--gold),var(--gold2))}
+#audScr .crw-ask-b.bad{color:var(--dn);background:rgba(226,106,106,.14);border-color:rgba(226,106,106,.5)}
+#audScr .crw-ask-b.no{color:var(--info);background:rgba(91,141,239,.14);border-color:rgba(91,141,239,.5)}
+/* камера: слой поверх листа, выезжает снизу */
+#audScr .aud-cam{position:fixed;inset:0;z-index:5;transform:translateY(102%);will-change:transform;
+  transition:transform .46s cubic-bezier(.22,.8,.2,1)}
+#audScr .aud-cam.on{transform:none}
+#audScr.scan-live{background:#000}
+#audScr.scan-live .stk-top{position:absolute;top:0;left:0;right:0;z-index:6;padding-bottom:20px;border-bottom:0;
+  background:none}
+#audScr.scan-live .stk-x{display:none}
+#audScr.scan-live .stk-ttl-t{color:#fff;text-shadow:0 1px 10px rgba(0,0,4,.9),0 1px 3px rgba(0,0,4,.8)}
+#audScr.scan-live .stk-mid{overflow:hidden;padding:0}
+#audScr .scan-cam{position:absolute;inset:0;overflow:hidden;background:#000}
+#audScr .scan-cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#audScr .scan-cam::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:linear-gradient(180deg,rgba(0,0,4,.55) 0%,transparent 22%,transparent 62%,rgba(0,0,6,.66) 100%)}
+/* Прицел: читается только окно рамки (SCAN._aimZone), всё вокруг приглушено. */
+#audScr .scan-frame{position:absolute;top:46%;left:50%;z-index:3;transform:translate(-50%,-50%);
+  width:min(64vw,264px);aspect-ratio:1;border-radius:26px;pointer-events:none;transition:box-shadow .24s var(--e1)}
+#audScr .scan-frame::before{content:'';position:absolute;inset:0;border-radius:inherit;
+  box-shadow:0 0 0 200vmax rgba(0,0,6,.56),inset 0 0 0 1px rgba(255,255,255,.14)}
+#audScr .scan-frame .c{position:absolute;width:38px;height:38px;border:3px solid rgba(255,255,255,.92);
+  transition:border-color .2s var(--e1);animation:scanBreath 2.6s ease-in-out infinite}
+#audScr .scan-frame .tl{top:-2px;left:-2px;border-right:0;border-bottom:0;border-radius:28px 0 0 0}
+#audScr .scan-frame .tr{top:-2px;right:-2px;border-left:0;border-bottom:0;border-radius:0 28px 0 0}
+#audScr .scan-frame .bl{bottom:-2px;left:-2px;border-right:0;border-top:0;border-radius:0 0 0 28px}
+#audScr .scan-frame .br{bottom:-2px;right:-2px;border-left:0;border-top:0;border-radius:0 0 28px 0}
+@keyframes scanBreath{50%{opacity:.6}}
+#audScr .scan-frame.ok{box-shadow:0 0 42px 7px rgba(76,175,125,.42)}
+#audScr .scan-frame.dup,#audScr .scan-frame.again{box-shadow:0 0 42px 7px rgba(232,180,70,.4)}
+#audScr .scan-frame.err{box-shadow:0 0 42px 7px rgba(224,85,85,.42)}
+#audScr .scan-frame.ok .c{border-color:#5FD79E}
+#audScr .scan-frame.dup .c,#audScr .scan-frame.again .c{border-color:#F0C24A}
+#audScr .scan-frame.err .c{border-color:#FF7A7A}
+@keyframes aimTL{38%{transform:translate(-6px,-6px)}}
+@keyframes aimTR{38%{transform:translate(6px,-6px)}}
+@keyframes aimBL{38%{transform:translate(-6px,6px)}}
+@keyframes aimBR{38%{transform:translate(6px,6px)}}
+#audScr .scan-frame:is(.ok,.dup,.again,.err) .tl{animation:aimTL .42s cubic-bezier(.22,.9,.25,1)}
+#audScr .scan-frame:is(.ok,.dup,.again,.err) .tr{animation:aimTR .42s cubic-bezier(.22,.9,.25,1)}
+#audScr .scan-frame:is(.ok,.dup,.again,.err) .bl{animation:aimBL .42s cubic-bezier(.22,.9,.25,1)}
+#audScr .scan-frame:is(.ok,.dup,.again,.err) .br{animation:aimBR .42s cubic-bezier(.22,.9,.25,1)}
+/* слово на рамке и подсказка / название бутылки под ней */
+#audScr .scan-badge{position:absolute;left:50%;bottom:-32px;transform:translateX(-50%);font-size:12px;
+  font-weight:700;letter-spacing:1.2px;text-transform:uppercase;white-space:nowrap;opacity:0;
+  transition:opacity .16s var(--e1);text-shadow:0 1px 8px rgba(0,0,4,.95)}
+#audScr .scan-frame:is(.ok,.dup,.again,.err) .scan-badge{opacity:1;animation:badgeUp .24s ease-out}
+#audScr .scan-frame.ok .scan-badge{color:#6FD79E}
+#audScr .scan-frame:is(.dup,.again) .scan-badge{color:#F3CE6A}
+#audScr .scan-frame.err .scan-badge{color:#FF8A8A}
+@keyframes badgeUp{from{opacity:0;transform:translateX(-50%) translateY(6px)}
+  to{opacity:1;transform:translateX(-50%) translateY(0)}}
+#audScr .scan-tip{position:absolute;left:50%;top:calc(46% + min(64vw,264px) / 2 + 54px);transform:translateX(-50%);
+  width:max-content;max-width:80vw;padding:8px 14px;border-radius:12px;font-size:12px;font-weight:600;
+  letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;
+  color:rgba(255,255,255,.85);background:rgba(14,14,22,.5);border:1px solid rgba(255,255,255,.12);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+  transition:opacity .2s var(--e1)}
+#audScr .scan-tip:empty{opacity:0}
+#audScr .scan-tip.warn{color:#F3CE6A;border-color:rgba(243,206,106,.35)}
+#audScr .scan-tip.chk-name{max-width:88vw;padding:11px 18px;border-radius:15px;font-size:16px;font-weight:700;
+  letter-spacing:0;line-height:1.25;white-space:normal;text-align:center;color:#fff;animation:badgeUp .24s ease-out}
+#audScr .scan-tip.chk-name.alien{color:#FF8A8A;border-color:rgba(255,138,138,.35)}
+#audScr .scan-tip.chk-name i{display:block;margin-top:3px;font-style:normal;font-size:13px;font-weight:600;
+  letter-spacing:.3px;line-height:1.2;color:rgba(255,255,255,.66)}
+@media (max-height:720px){
+  #audScr .scan-tip.chk-name{top:calc(46% + min(64vw,264px) / 2 + 44px);padding:8px 16px;line-height:1.2}
+}
+/* поверх камеры: последняя бутылка слева, общий счёт и фонарик справа, лента и выход внизу */
+#audScr .scan-hud{position:absolute;inset:0;z-index:4;pointer-events:none}
+#audScr .scan-hud>*{pointer-events:auto}
+#audScr .scan-hud .scan-tip{pointer-events:none}
+#audScr .scan-tools{position:absolute;right:14px;top:calc(var(--safe-top) + 58px);display:flex;gap:8px}
+#audScr .aud-chip,#audScr .aud-tot,#audScr .scan-tool{height:44px;border:1px solid rgba(255,255,255,.14);
+  background:rgba(14,14,22,.5);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+#audScr .aud-chip{position:absolute;left:14px;top:calc(var(--safe-top) + 58px);z-index:5;display:flex;
+  align-items:center;gap:10px;padding:0 14px;border-radius:15px;white-space:nowrap;overflow:hidden;
+  background:rgba(14,14,22,.55);border-color:rgba(255,255,255,.12);
+  -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);
+  transition:width .3s cubic-bezier(.2,.9,.25,1),opacity .25s var(--e1),transform .25s var(--e1)}
+#audScr .aud-chip.off{opacity:0;transform:translateY(-6px);pointer-events:none}
+#audScr .aud-chip span{max-width:52vw;font-size:13px;font-weight:700;color:#fff;overflow:hidden;
+  text-overflow:ellipsis}
+#audScr .aud-chip b{display:inline-block;font-family:'Space Grotesk',sans-serif;font-size:17px;font-weight:700;
+  line-height:1;color:#FF8A8A}
+#audScr .aud-chip b.ok{color:#6FD79E}
+#audScr .aud-chip b.over{color:#F3CE6A}
+#audScr .aud-chip b.pop{animation:audPop .32s cubic-bezier(.22,.9,.25,1)}
+#audScr .aud-chip s{margin:0 .03em 0 .02em;text-decoration:none}
+@keyframes audPop{0%{transform:scale(1)}40%{transform:scale(1.22)}100%{transform:scale(1)}}
+#audScr .aud-tot{display:inline-flex;align-items:center;gap:3px;padding:0 14px;border-radius:15px;
+  font-family:'Space Grotesk',sans-serif;line-height:1}
+#audScr .aud-tot b{font-size:17px;font-weight:700;color:#fff}
+#audScr .aud-tot b.e{color:rgba(255,255,255,.55)}
+#audScr .aud-tot i{font-style:normal;font-size:14px;font-weight:600;color:rgba(255,255,255,.35)}
+#audScr .aud-tot.ok b{color:#6FD79E}
+#audScr .scan-tool{width:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff}
+#audScr .scan-tool:active{transform:scale(.92)}
+#audScr .scan-tool.on{color:#1a1408;background:var(--gold);border-color:var(--gold)}
+#audScr .scan-hud-bot{position:absolute;left:0;right:0;bottom:0;padding-bottom:calc(var(--safe-bottom) + 12px)}
+#audScr .scan-strip{display:flex;gap:8px;padding:0 14px 10px;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#audScr .scan-strip::-webkit-scrollbar{display:none}
+#audScr .scan-strip>*:first-child{animation:chipIn .28s cubic-bezier(.2,.9,.25,1)}
+@keyframes chipIn{from{opacity:0;transform:translateX(-14px) scale(.94)}to{opacity:1;transform:none}}
+#audScr .scan-row{flex:0 0 auto;display:flex;align-items:center;gap:10px;max-width:58vw;padding:9px 12px;
+  border-radius:13px;cursor:pointer;background:rgba(16,16,24,.52);border:1px solid rgba(255,255,255,.10);
+  border-left:3px solid rgba(255,255,255,.22);
+  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);transition:transform .12s var(--e1)}
+#audScr .scan-row.dup{border-left-color:#E8B446}
+#audScr .scan-row:active{transform:scale(.96)}
+#audScr .scan-row.sending{opacity:.6}
+#audScr .scan-dot{flex-shrink:0;width:7px;height:7px;border-radius:50%}
+#audScr .scan-code{min-width:0;font-family:'Space Grotesk',sans-serif;font-size:13px;font-weight:700;
+  letter-spacing:.3px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#audScr .scan-del{flex-shrink:0;width:22px;height:22px;margin-left:8px;display:flex;align-items:center;justify-content:center;
+  border-radius:7px;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+#audScr .scan-del:active{background:var(--dn-soft);color:var(--dn)}
+#audScr .scan-dockbar{display:flex;padding:0 14px}
+#audScr .aud-back{flex:1;height:52px;border-radius:15px;font-size:15px;font-weight:700;color:#1a1408;
+  background:linear-gradient(135deg,var(--gold),var(--gold2));box-shadow:0 8px 26px rgba(0,0,0,.35)}
+#audScr .aud-back:active{transform:scale(.98)}
+/* камера не открылась */
+#audScr .scan-deny{position:absolute;inset:0;z-index:7;display:flex;align-items:center;justify-content:center;
+  padding:24px;background:rgba(6,6,12,.94)}
+#audScr .sd-card{width:100%;max-width:300px;padding:26px 20px 16px;border-radius:24px;background:var(--bg2);
+  border:1px solid var(--border2);box-shadow:0 24px 60px rgba(0,0,0,.55);display:flex;flex-direction:column;
+  align-items:center;text-align:center}
+#audScr .sd-ico{width:60px;height:60px;margin-bottom:14px;border-radius:50%;display:flex;align-items:center;
+  justify-content:center;color:var(--gold2);background:var(--gold-soft);border:1px solid rgba(201,169,110,.3)}
+#audScr .sd-t{font-size:17px;font-weight:700;letter-spacing:-.2px}
+#audScr .sd-s{margin-top:8px;font-size:13px;line-height:1.5;color:var(--sub)}
+#audScr .sd-btns{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:20px}
+#audScr .sd-b{height:48px;border-radius:14px;font-size:15px;font-weight:700;background:var(--card);
+  border:1px solid var(--border2)}
+#audScr .sd-b.pri{color:#1a1408;border-color:transparent;background:linear-gradient(135deg,var(--gold),var(--gold2))}
+#audScr .sd-b:active{transform:scale(.98)}
+/* карточка бутылки снизу */
+#audScr .scan-info-scrim{position:fixed;inset:0;z-index:100;background:rgba(0,0,6,.5);opacity:0;pointer-events:none;
+  transition:opacity .24s var(--e1)}
+#audScr .scan-info-scrim.on{opacity:1;pointer-events:auto}
+#audScr .scan-info{position:fixed;left:0;right:0;bottom:0;z-index:101;max-height:86%;overflow-y:auto;
+  padding:0 18px calc(18px + var(--safe-bottom));border-radius:24px 24px 0 0;background:rgba(14,14,22,.72);
+  -webkit-backdrop-filter:blur(28px) saturate(160%);backdrop-filter:blur(28px) saturate(160%);
+  box-shadow:0 -1px 0 rgba(255,255,255,.08),0 -22px 50px rgba(0,0,0,.6);
+  visibility:hidden;transform:translateY(101%);
+  transition:transform .32s cubic-bezier(.22,.72,.2,1),visibility 0s .32s}
+#audScr .scan-info.on{visibility:visible;transform:none;transition:transform .32s cubic-bezier(.22,.72,.2,1)}
+#audScr .scan-info-grab{width:38px;height:4px;margin:10px auto 16px;border-radius:2px;
+  background:rgba(255,255,255,.16)}
+#audScr .si-top{display:flex;align-items:flex-start;gap:12px;margin-bottom:16px}
+#audScr .si-ava{flex-shrink:0;width:46px;height:46px;border-radius:13px;display:flex;align-items:center;
+  justify-content:center;color:var(--gold2);box-shadow:inset 0 0 0 1px rgba(201,169,110,.2);
+  background:radial-gradient(120% 120% at 30% 18%,rgba(201,169,110,.22),rgba(201,169,110,.05))}
+#audScr .si-h{flex:1;min-width:0}
+#audScr .si-name{font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:700;line-height:1.2;color:#fff}
+#audScr .si-tag{display:inline-flex;align-items:center;gap:6px;margin-top:7px;padding:5px 11px;border-radius:9px;
+  font-size:12px;font-weight:700}
+#audScr .si-tag::before{content:'';width:7px;height:7px;border-radius:50%;background:currentColor}
+#audScr .si-tag.ok{color:#6FD79E;background:rgba(76,175,125,.15)}
+#audScr .si-tag.warn{color:#F3CE6A;background:rgba(232,180,70,.15)}
+#audScr .si-tag.bad{color:#FF8A8A;background:rgba(224,85,85,.15)}
+#audScr .si-rows{display:flex;flex-direction:column;gap:1px;border-radius:14px;overflow:hidden;
+  background:rgba(255,255,255,.04)}
+#audScr .si-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 14px;
+  background:rgba(255,255,255,.02)}
+#audScr .si-row .k{font-size:12.5px;color:rgba(255,255,255,.5)}
+#audScr .si-row .v{min-width:0;font-size:13.5px;font-weight:600;line-height:1.35;text-align:right;color:#fff}
+#audScr .si-row .v.mono{font-family:'Space Grotesk',sans-serif;font-size:12.5px;letter-spacing:.3px;
+  color:rgba(255,255,255,.8);overflow-wrap:anywhere}
+@media (prefers-reduced-motion:reduce){
+  #audScr,#audScr *,#audScr *::before{animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important}
+}
 /* Перемещение: куда везём — пять кодов в ряд над камерой, выбранный золотом. */
 .mv-ret{flex:0 0 auto;padding:8px 11px;border-radius:9px;cursor:pointer;font-family:inherit;
   font-size:11.5px;font-weight:700;color:var(--sub);background:none;border:1px solid var(--border2)}
@@ -3098,7 +3448,7 @@ body.callbar-on #body{padding-top:calc(76px + var(--safe-top) + 36px)}
 .exp-why-r + .exp-why-r{margin-top:3px}
 /* Окно завершения зовут с экрана приёмки, а он стоит выше обычных шторок
    (95 против 90): без этого окно открывалось ПОД списком и его не было видно. */
-#finSheet,#audFinSheet{z-index:120}
+#finSheet{z-index:120}
 .sup-top{display:flex;align-items:center;gap:11px;flex-shrink:0;
   padding:calc(10px + var(--safe-top)) 13px 11px;
   background:rgba(7,7,15,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
@@ -3953,23 +4303,25 @@ body.callbar-on #body{padding-top:calc(76px + var(--safe-top) + 36px)}
   <div class="sup-bot" id="supBot"></div>
 </div>
 
-<!-- Ревизия своего района (владелец, 19 сен 2026): тот же каркас, что у
-     приёмки — список позиций «нашёл / числится», камера во весь экран, итог. -->
+<!-- Ревизия своего района: лист, камера и отчёт — как у старшего в STAR
+     (владелец, 20 дек 2026). Окна и карточка бутылки живут внутри экрана. -->
 <div class="sup-scr" id="audScr">
-  <div class="sup-top">
-    <button class="sup-back" onclick="audBack()" aria-label="Назад">
-      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-    </button>
-    <span class="dcode aud-code" id="audCode" style="display:none"></span>
-    <div class="sup-top-b">
-      <div class="sup-top-t" id="audT">Ревизия</div>
-      <div class="sup-top-s" id="audS"></div>
+  <div class="stk-top">
+    <div class="stk-top-r">
+      <button class="stk-x" onclick="audBack()" aria-label="Назад">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="stk-ttl"><div class="stk-ttl-t" id="audT">Ревизия</div><div class="stk-ttl-s" id="audS"></div></div>
     </div>
-    <div class="sup-top-v" id="audV"></div>
   </div>
-  <div class="sup-mid" id="audMid"></div>
-  <div class="sup-bot" id="audBot"></div>
+  <div class="stk-mid" id="audMid"></div>
+  <div class="stk-foot" id="audBot"></div>
+  <div class="scan-info-scrim" id="audInfoScrim" onclick="audInfoHide()"></div>
+  <div class="scan-info" id="audInfo" role="dialog" aria-label="Бутылка">
+    <div class="scan-info-grab"></div>
+    <div id="audInfoBody"></div>
+  </div>
 </div>
 
 <!-- Итоги смены перед закрытием: наличные на руках, чай операторов, заказы и
@@ -4122,23 +4474,6 @@ body.callbar-on #body{padding-top:calc(76px + var(--safe-top) + 36px)}
 
 <!-- Расчёт наличными: сколько денег реально в руке. Разницу с суммой заказа
      считаем сами — водитель не должен в уме превращать деньги в долг. -->
-<!-- Завершить ревизию: что не нашли и комментарий старшему. -->
-<div class="sheet" id="audFinSheet" onclick="if(event.target===this)audFinClose()">
-  <div class="sheet-in">
-    <div class="sheet-hd">
-      <div style="flex:1;min-width:0">
-        <div class="sheet-t" id="audFinT">Завершить ревизию?</div>
-        <div class="sheet-s" id="audFinS"></div>
-      </div>
-    </div>
-    <div id="audFinBody"></div>
-    <div class="sheet-acts">
-      <button class="btn btn-gh" onclick="audFinClose()">Назад</button>
-      <button class="btn btn-pri" id="audFinGo" onclick="audFinSend()">Завершить</button>
-    </div>
-  </div>
-</div>
-
 <div class="sheet" id="stlSheet" onclick="if(event.target===this)stlClose()">
   <div class="sheet-in">
     <div class="sheet-hd">
@@ -10799,7 +11134,7 @@ const SCAN = {
   _aimZone(v){
     const box = v.parentElement;
     if(!box || !box.classList.contains('aim')) return null;
-    const f = box.querySelector('.cam-frame');
+    const f = box.querySelector('.cam-frame, .scan-frame');
     const vr = v.getBoundingClientRect();
     if(!f || !f.offsetWidth || !f.offsetHeight || !v.offsetWidth || !v.offsetHeight
        || !vr.width || !vr.height) return false;
@@ -11430,28 +11765,32 @@ function woFoot(){
 }
 
 // ── Ревизия своего района ──────────────────────────────────────────────────
-// Владелец, 19 сен 2026: «можем водителям тоже сделать кнопку ревизия? там,
-// где у них раньше была кнопка „переместить“, во вкладке „Товар“; но ревизия
-// должна проходить исключительно по их билдингу; по итогам ревизии отчёт
-// старшему должен приходить и операторам». Та же ревизия, что у старшего в
-// STAR: район берёт сервер (из входа водителя), проход общий — начатую
-// старшим продолжают здесь и наоборот. Водитель сканирует и завершает;
-// решения по недостаче и излишку — у старшего, отчёт уходит ему и оператору
-// района (только ему — владелец, 19 сен 2026).
+// Владелец, 20 дек 2026: «приведи интерфейсы, поведение программы к тому
+// состоянию, которое сейчас у старшего: экран такой же большой, со сканом, те
+// же самые реакции, тот же самый прицел… должна быть опция „Отменить ревизию“…
+// смогут просматривать свои подходы… Единственное, что на склад она влиять не
+// должна». Это самопроверка района: завершили — старшему ушло сообщение и
+// встала строка в его чек-листе. Поэтому здесь нет ни денег, ни решений, а
+// «Завершить» ничего не списывает (driver_audit.py). Район берёт сервер — из
+// входа водителя; ревизия одна на всех водителей района.
 // Числа — в единицах склада: бутылки, у пива коробки (код — полкоробки).
-var AUDS = null;            // лист ревизии с сервера
+var AUDS = null;            // лист с сервера; после «Завершить» он же и отчёт
 var AUD_BRIEF = null;       // состояние для кнопки на «Товаре»
-var AUD_CAM = false;        // открыта камера
-var AUD_ROWS = [];          // лента сканов этого захода в камеру
-var AUD_LAST = '';          // последняя позиция — «3 из 5» на камере
-var AUD_BUSY = false, _audBriefAt = 0;
+var AUD_VIEW = '';          // '' — закрыта, sheet — лист, scan — камера, report — отчёт
+var AUD = {rows: [], counts: {}, info: new Map(), aim: null};   // проход камерой (audScanOpen)
+var AUD_SES = '';           // метка подхода: один заход в сканер
+var AUD_UI = {};            // раскрытое на листе: подход, все подходы, нулевые позиции
+var AUD_BUSY = false, _audBriefAt = 0, _audAimT = null;
 const AUDQ = {items:[], busy:false, onDone:null, push:SCANQ.push, _run:SCANQ._run};
+const _AUD_CHEV = svg(ICO.chev, 15), _AUD_CHEVR = svg(ICO.chevR, 13);
 
 async function audBriefLoad(force){
   if(!force && Date.now() - _audBriefAt < 10000) return;
   _audBriefAt = Date.now();
   try{
-    AUD_BRIEF = await drvApi.drvFetch('/api/driver/audit/brief');
+    // v — какой лист умеет эта страница: прежней, открытой до 20 дек 2026,
+    // сервер кнопку не включает (driver_audit.PAGE).
+    AUD_BRIEF = await drvApi.drvFetch('/api/driver/audit/brief', {params: {v: 2}});
     if(TAB === 'supply' && !document.getElementById('supScr').classList.contains('show')) renderSupply();
   }catch(e){}
 }
@@ -11554,15 +11893,15 @@ function audBtn(){
   const st = (AUD_BRIEF || {}).state || 'idle';
   if(st === 'none') return '';                 // у водителя нет района — ревизии нет
   const b = AUD_BRIEF || {};
-  // Ревизия у водителей выключена (владелец, 10 дек 2026: «все что касается
-  // ревизий у водителей сейчас отключаем, просто кнопку делаем неактивной …
-  // запускают их там не завершают»): кнопка стоит на месте, но не нажимается.
-  // Включена ли ревизия, говорит сервер (off в /brief); пока он не ответил,
-  // кнопка тоже неактивна — иначе её успевают нажать до ответа.
+  // Включена ли ревизия, говорит сервер (off в /brief, driver_audit.on):
+  // выключена — кнопка стоит на месте, но не нажимается. Пока он не ответил,
+  // она тоже неактивна — иначе её успевают нажать до ответа.
   const off = !AUD_BRIEF || !!b.off;
-  const where = `${b.district_code || ''} ${b.district_name || ''}`.trim();
-  const t = (off ? 'Ревизия' : st === 'running' ? 'Продолжить ревизию'
-          : (st === 'pending' || st === 'closed') ? 'Итог ревизии' : 'Ревизия') + (where ? ' · ' + where : '');
+  // Код и название не рвём: «Ревизия» — «B4 Алгусес» второй строкой. Пока идёт
+  // и после неё район не повторяем, он — в шапке самой ревизии.
+  const where = `${b.district_code || ''}\u00a0${b.district_name || ''}`.trim();
+  const t = !off && st === 'running' ? 'Продолжить ревизию'
+          : !off && (st === 'pending' || st === 'closed') ? 'Итог ревизии' : `Ревизия ${where}`.trim();
   return `<div class="wo-fix wo-fix2">
     <button class="wo-btn ghost aud${!off && st === 'running' ? ' run' : ''}"${off ? ' disabled' : ' onclick="audOpen()"'}>
       ${svg(ICO.audit, 19)}<span>${t}</span></button>
@@ -11570,430 +11909,711 @@ function audBtn(){
       ${svg(ICO_QR, 19)}<span>Проверить бутылки</span></button></div>`;
 }
 
-const _audU = r => (r && r.unit > 1) ? 'кор' : 'бут';
-function _audT(){
-  const rows = (AUDS && AUDS.rows) || [];
-  // found — найдено в пределах числящегося: лишняя бутылка одной позиции не
-  // закрывает недостачу другой, и «нашли 21 из 24» при «осталось 5» не бывает.
-  const t = {coded: 0, actual: 0, found: 0, noqr: 0, short: 0, over: 0, done: 0};
-  rows.forEach(r => {
-    t.coded += r.coded || 0; t.actual += r.actual || 0; t.noqr += r.noqr || 0;
-    t.found += Math.min(r.coded || 0, r.actual || 0);
-    const d = (r.coded || 0) - (r.actual || 0);
-    if(d > 0) t.short += d; else if(d < 0) t.over += -d;
-    if(r.coded && !d) t.done++;
+// Календарный день по Дубаю словами: ревизию подписывают днём начала.
+function audDay(d){
+  if(!d) return '';
+  d = String(d).slice(0, 10);
+  const тот = n => new Date(Date.now() + 4 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
+  return d === тот(0) ? 'сегодня' : d === тот(1) ? 'вчера' : `${+d.slice(8, 10)} ${PROF_MG[+d.slice(5, 7) - 1]}`;
+}
+const _audBut = n => plural(n, 'бутылка', 'бутылки', 'бутылок');
+// Почему сервер не сделал — словами; вместе с отказом приходит и свежий лист.
+const AUD_NO = {
+  finished: 'Ревизию уже завершили', already_finished: 'Ревизию уже завершили',
+  not_started: 'Ревизию отменили', no_audit: 'Ревизию отменили',
+  not_finished: 'Ревизия уже идёт', not_last: 'После этой ревизии уже была другая',
+  no_scans: 'Не отсканировано ни одной бутылки', audit_off: 'Ревизия сейчас выключена',
+};
+
+// Сводка по строкам — теми же правилами, что у старшего: бутылки с кодами
+// другого района лежат здесь, но своими не считаются — недостача по своим,
+// чужие всегда излишек. Бутылок без кода камера увидеть не может (coded).
+function audUnits(rows){
+  const t = {expected: 0, coded: 0, actual: 0, short: 0, over: 0, noqr: 0};
+  (rows || []).forEach(r => {
+    const c = r.coded || 0, чуж = r.other || 0, d = c - ((r.actual || 0) - чуж);
+    t.expected += r.expected || 0; t.coded += c; t.actual += r.actual || 0; t.noqr += r.noqr || 0;
+    if(d > 0) t.short += d; else t.over -= d;
+    t.over += чуж;
   });
-  t.live = rows.filter(r => r.coded || r.actual).length;
   return t;
 }
 
-async function audOpen(){
-  document.getElementById('audScr').classList.add('show');
-  AUD_CAM = false; AUD_ROWS = [];
-  audHead('Ревизия · загрузка…'); _setText('audV', '');
-  document.getElementById('audMid').innerHTML = '<div class="empty">Загрузка…</div>';
+// Шапка на всех видах: район, под ним — что происходит. Район известен ещё до
+// листа (из состояния кнопки) и виден сразу. Подвал каждый вид ставит сам.
+function audHead(sub){
+  const x = AUDS || AUD_BRIEF || {};
+  _setText('audT', `${x.district_code || ''} ${x.district_name || ''}`.trim() || 'Ревизия');
+  _setText('audS', sub);
   document.getElementById('audBot').innerHTML = '';
-  try{ tg.HapticFeedback.impactOccurred('light'); }catch(e){}
+}
+
+async function audOpen(){
+  AUD_VIEW = 'sheet'; AUDS = null; AUD_UI = {};
+  audHead('считаем…');
+  const mid = document.getElementById('audMid');
+  mid.innerHTML = '<div class="stk-skel">' + '<i></i>'.repeat(7) + '</div>';
+  mid.scrollTop = 0;
+  document.getElementById('audScr').classList.add('show');
+  _hap('light');
   await audReload();
 }
 
+// Какая ревизия сейчас у района, решает сервер: начатую другим водителем
+// продолжают здесь же.
 async function audReload(){
-  try{ AUDS = await drvApi.drvFetch('/api/driver/audit'); }
+  let r;
+  try{ r = await drvApi.drvFetch('/api/driver/audit'); }
   catch(e){
-    if(AUD_CAM) return;
-    const p = (e && e.payload) || {};
-    document.getElementById('audMid').innerHTML = p.error === 'no_district'
-      ? '<div class="empty">Вы не закреплены за районом — ревизию проводят водители района</div>'
-      : loadFail('audReload()', 'Ревизия не загрузилась');
-    audHead('Ревизия');
+    if(AUD_VIEW !== 'sheet') return;
+    if(AUDS){ toast('Не удалось обновить', 'err'); return audPage(); }
+    audHead('ревизия');
+    document.getElementById('audMid').innerHTML = ((e || {}).payload || {}).error === 'no_district'
+      ? blank(ICO.audit, 'Нет своего района', 'Ревизию проводят водители района', 'short')
+      : loadFail('audOpen()', 'Ревизия не загрузилась');
     return;
   }
-  if(AUD_CAM) audCamPaint(); else audRender();
+  if(!AUD_VIEW) return;                        // пока ехало — закрыли
+  AUDS = r;
+  if(AUD_VIEW === 'sheet') audPage();
+  else if(AUD_VIEW === 'scan') audPaint();
 }
 
-function audBack(){ if(AUD_CAM) return audCamClose(); audClose(); }
+// Назад — ровно на шаг: отчёт → лист → «Товар». На камере стрелки нет, выход
+// оттуда один — «Вернуться к результату».
+function audBack(){
+  if(AUD_VIEW === 'scan') return audScanClose();
+  if(AUD_VIEW === 'report' && AUDS){
+    audPage();
+    document.getElementById('audMid').scrollTop = AUD_UI.y || 0;
+    return;
+  }
+  audClose();
+}
 function audClose(){
-  SCAN.stop(); AUD_CAM = false;
-  document.getElementById('audScr').classList.remove('show');
-  AUDS = null; AUD_ROWS = [];
+  SCAN.stop(); clearTimeout(_audAimT);
+  AUD_VIEW = ''; AUDS = null;
+  audAskClose(); audInfoHide(); audHush();
+  const lay = document.getElementById('audCam'); if(lay) lay.remove();
+  document.getElementById('audScr').classList.remove('show', 'scan-live');
   audBriefLoad(true);
 }
 
-// Шапка ревизии на всех трёх видах — список, камера, итог: код и название
-// билдинга, ниже — что происходит. Билдинг известен ещё до листа (из
-// состояния кнопки), поэтому видно его сразу, а не после загрузки.
-function audHead(sub){
-  const code = (AUDS && AUDS.district_code) || (AUD_BRIEF && AUD_BRIEF.district_code) || '';
-  const name = (AUDS && AUDS.district_name) || (AUD_BRIEF && AUD_BRIEF.district_name) || '';
-  const c = document.getElementById('audCode');
-  if(c){ c.textContent = code; c.style.display = code ? '' : 'none'; }
-  _setText('audT', name || 'Ревизия');
-  _setText('audS', sub);
+// Действие с ревизией. В ответе всегда свежий лист — экран сразу показывает,
+// чем кончилось, в том числе у отказа. null — не дошло или экран уже закрыли.
+async function audDo(path, body, нет){
+  if(AUD_BUSY || !AUDS) return null;
+  AUD_BUSY = true;
+  document.querySelectorAll('#audBot .qb, #audMid .aud-fin').forEach(b => { b.disabled = true; });
+  try{
+    const r = await drvApi.drvFetch(`/api/driver/audit/${path}`,
+      {method: 'POST', body: {day: AUDS.day, ...(body || {})}});
+    audBriefLoad(true);
+    if(!AUD_VIEW) return null;
+    if(r.rows) AUDS = r;
+    if(!r.ok){ toast(AUD_NO[r.error] || нет, 'err'); audPage(); }
+    return r;
+  }catch(e){
+    if(AUD_VIEW){ toast(нет, 'err'); audPage(); }
+    return null;
+  }finally{ AUD_BUSY = false; }
 }
 
-function audRender(){
-  const A = AUDS; if(!A) return;
-  const a = A.audit || {}, st = a.state || 'idle';
-  if(st === 'pending' || st === 'closed') return audRenderDone();
-  audHead(`Ревизия · ${st === 'running'
-    ? 'идёт с ' + hhmm(a.started_at) + (a.started_by ? ' · ' + a.started_by : '') : 'не начата'}`);
-  _setText('audV', '');
-  const t = _audT();
-  const pct = t.coded ? Math.min(100, Math.round(t.found / t.coded * 100)) : 0;
-  const rows = (A.rows || []).filter(r => r.coded || r.actual).slice().sort((x, y) => {
-    const dx = (x.coded || 0) - (x.actual || 0), dy = (y.coded || 0) - (y.actual || 0);
-    return (!dx) - (!dy) || (x.no || 999) - (y.no || 999);
+// Окно-вопрос: «да» — true (с полем комментария — {note}), остальное — false.
+// Своё, а не confirm(): тот в телеграме показывается через раз.
+function audAsk(t, sub, yes, no, o){
+  o = o || {};
+  return new Promise(done => {
+    audAskClose();
+    audHush();
+    const back = document.createElement('div'), box = document.createElement('div');
+    back.className = 'pin-back'; box.className = 'crw-ask';
+    box.setAttribute('role', 'dialog');
+    box.innerHTML = `<div class="crw-ask-t">${esc(t)}</div>
+      ${sub ? `<div class="crw-ask-s">${esc(sub)}</div>` : ''}
+      ${o.note ? '<textarea maxlength="300" placeholder="Комментарий старшему" aria-label="Комментарий старшему"></textarea>' : ''}
+      <button class="crw-ask-b ${o.yes || 'go'}">${esc(yes)}</button>
+      <button class="crw-ask-b no">${esc(no)}</button>`;
+    const [да, нет] = box.querySelectorAll('button');
+    да.onclick = () => {
+      const поле = box.querySelector('textarea');
+      audAskClose(); done(o.note ? {note: поле.value.trim()} : true);
+    };
+    нет.onclick = back.onclick = () => { audAskClose(); done(false); };
+    document.getElementById('audScr').append(back, box);
+    try{ tg.HapticFeedback.notificationOccurred('warning'); }catch(e){}
   });
-  if(!A.coded_codes && st === 'idle'){
-    document.getElementById('audMid').innerHTML = blank(ICO.audit, 'Считать нечего',
-      'На районе нет бутылок с QR-кодом. Сначала старший вносит коды — потом ревизия', 'short');
-    document.getElementById('audBot').innerHTML = '';
+}
+// Сказанное о ревизии не ложится на вопрос и на кнопки «Товара».
+function audHush(){ const t = document.getElementById('_t'); if(t) t.classList.remove('on'); }
+function audAskClose(){ document.querySelectorAll('#audScr .pin-back, #audScr .crw-ask').forEach(x => x.remove()); }
+
+// Карточка снизу: бутылка из ленты или то, чего камера не видела.
+const _audSi = (k, v, cls) => v ? `<div class="si-row"><span class="k">${esc(k)}</span><span class="v ${cls || ''}">${esc(v)}</span></div>` : '';
+function audInfo(name, tag, cls, rows){
+  document.getElementById('audInfoBody').innerHTML = `<div class="si-top">
+      <span class="si-ava">${svg('<path d="M9 2h6M10 2v3.2a3 3 0 0 1-.5 1.6L8 9v11a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9l-1.5-2.2a3 3 0 0 1-.5-1.6V2"/><path d="M8.5 12h7"/>', 24)}</span>
+      <span class="si-h"><div class="si-name">${esc(name || 'Без метки')}</div>
+        <span class="si-tag ${cls}">${esc(tag)}</span></span></div>
+    <div class="si-rows">${rows.join('')}</div>`;
+  ['audInfo', 'audInfoScrim'].forEach(id => document.getElementById(id).classList.add('on'));
+  document.getElementById('audInfo').scrollTop = 0;
+  _hap('light');
+}
+function audInfoHide(){
+  ['audInfo', 'audInfoScrim'].forEach(id => document.getElementById(id).classList.remove('on'));
+}
+
+// ── лист ──
+const _audImg = id => `<span class="ord-r-img"><img src="/products/${esc(id)}.webp" alt="" loading="lazy"
+  onerror="this.style.visibility='hidden'"></span>`;
+
+// Строка позиции: номер, снимок, название, справа «лежит / числится». До
+// старта красных нулей нет: полку ещё не считали. Зелёное — увидели всё, что
+// числится; жёлтое — больше, чем числится.
+function audRow(r, idle){
+  const dim = !r.expected && !r.actual;
+  const cls = dim || idle ? 'dim' : r.other ? 'over' : r.actual === r.expected ? 'ok'
+            : r.actual > (r.coded || 0) ? 'over' : '';
+  const sub = (r.noqr ? `<span class="aud-r-s dn">QR код не внесён · ${fmtQty(r.noqr)}</span>` : '')
+            + (r.zero ? `<span class="aud-r-s dn">продано сверх остатка · ${fmtQty(r.zero)}</span>` : '')
+            + (r.other ? `<span class="aud-r-s dn">числился за ${esc(r.other_from || 'другим районом')} · ${fmtQty(r.other)}</span>` : '');
+  // Не хватает — строка открывает список бутылок, которых камера не видела.
+  const ищем = idle ? 0 : (r.missing || []).length;
+  const tag = ищем ? 'button' : 'div';
+  return `<${tag} class="aud-r${dim ? ' dim' : ''}${ищем ? ' find' : ''}"${ищем ? ` onclick="audMissing('${esc(r.id)}')"` : ''}>
+    <span class="ord-r-i">${r.no || ''}</span>${_audImg(r.id)}
+    <span class="ord-r-n">${esc(r.name)}${sub}${ищем
+      ? `<span class="aud-r-s find">не поднесли к камере · ${ищем}${_AUD_CHEV}</span>` : ''}</span>
+    <span class="aud-n"><b class="${cls}">${fmtQty(r.actual)}</b><i>/ ${fmtQty(r.expected)}</i></span>
+  </${tag}>`;
+}
+
+// Чего камера не видела. Кандидатов бывает больше, чем не хватает: у проданной
+// бутылки код из реестра не исчезает, и кто из них пропал, по нему не скажешь.
+function audMissing(pid){
+  const r = ((AUDS || {}).rows || []).find(x => x.id === pid), m = (r && r.missing) || [];
+  if(!m.length) return;
+  const нет = fmtQty(r.diff), точно = m.length === Math.round(r.diff || 0);
+  audInfo(r.name, `не хватает ${нет}`, 'bad',
+    [_audSi(точно ? 'Не нашли именно эти' : 'Искать среди них', `${m.length} ${_audBut(m.length)}`)]
+      .concat(m.map(x => _audSi(x.label || x.code,
+        x.from_code ? `приехала с ${x.from_code}${x.moved_at ? ' · ' + audDay(x.moved_at) : ''}`
+                    : x.at ? 'внесена ' + audDay(x.at) : 'без даты')))
+      .concat([_audSi('Если бутылка на полке', 'отсканируйте её')]));
+}
+
+const AUD_ST = {idle: ['не начата', ''], running: ['идёт', 'run'],
+                pending: ['завершена', 'ok'], closed: ['проверена', 'ok']};
+
+// Карточка итога. До старта расхождений не показываем: «не хватает 296» про
+// полку, к которой не подходили, — не итог. Полоса — от видимого камере.
+function audCard(A, st, u){
+  const idle = st === 'idle', идёт = st === 'running';
+  const pct = u.coded ? Math.min(100, Math.round(u.actual / u.coded * 100)) : (u.actual ? 100 : 0);
+  const full = !idle && u.coded > 0 && Math.abs(u.actual - u.coded) < 0.01;
+  const плитка = (cls, t, v) => `<div class="aud-t ${cls}"><span class="aud-tl">${t}</span>
+      <b class="aud-tv">${v}</b><span class="aud-tu">бут</span></div>`;
+  return `<div class="aud-card">
+    <div class="aud-cap"><span>Ревизия</span><i class="${AUD_ST[st][1]}">${AUD_ST[st][0]}</i></div>
+    <div class="aud-prog"><b>${fmtQty(u.actual)} / ${fmtQty(u.expected)}</b>
+      <div class="aud-bar"><u class="${full ? 'ok' : ''}" style="width:${idle ? 0 : pct}%"></u></div><i>бут</i></div>
+    <div class="aud-g">
+      ${плитка(idle ? 'dim' : u.short ? 'dn' : 'ok', 'Недостача', idle ? '—' : fmtQty(u.short))}
+      ${плитка(idle ? 'dim' : u.over ? 'warn' : '', 'Излишки', idle ? '—' : fmtQty(u.over))}
+      ${плитка(u.noqr ? 'dn' : '', 'QR не внесён', fmtQty(u.noqr))}
+    </div>
+    <button class="aud-fin" onclick="${идёт ? 'audFinish()' : 'audReport()'}"${idle || (идёт && audEmpty(u)) ? ' disabled' : ''}>${
+      idle || идёт ? 'Завершить ревизию' : 'Отчёт'}</button>
+  </div>`;
+}
+// Ни одного скана при непустой полке — не итог, а пустой заход: сервер такой
+// не завершает (no_scans), бросить его — «Отменить ревизию».
+const audEmpty = u => !u.actual && u.coded > 0;
+
+function audPage(){
+  const A = AUDS; if(!A) return;
+  AUD_VIEW = 'sheet';
+  if(AUD_UI.day !== A.day) AUD_UI = {day: A.day};      // другая ревизия — раскрытое от прежней не её
+  const a = A.audit || {}, st = a.state || 'idle', idle = st === 'idle';
+  const d = a.date ? audDay(a.date) : '', день = d && d !== 'сегодня' ? ` · за ${d}` : '';
+  audHead(st === 'running' ? `идёт с ${hhmm(a.started_at)}${день || (a.started_by ? ' · ' + a.started_by : '')}`
+        : st === 'pending' ? `завершена ${hhmm(a.finished_at)}${день}`
+        : st === 'closed'  ? `проверена ${hhmm(a.closed_at)}${день}` : 'ревизия');
+  const mid = document.getElementById('audMid'), bot = document.getElementById('audBot');
+  // Ни одного кода на районе — камере нечего узнавать: вносит их старший.
+  if(idle && !A.coded){
+    mid.innerHTML = blank(ICO.audit, 'Считать нечего', 'На районе нет бутылок с QR-кодом', 'short');
     return;
   }
-  const line = r => {
-    const d = (r.coded || 0) - (r.actual || 0);
-    const cls = !d ? 'ok' : d < 0 ? 'aud-over' : '';
-    const sub = d < 0 ? `<i class="warn">лишние: ${fmtQty(-d)} ${_audU(r)}</i>`
-              : r.noqr ? `<i>ещё ${fmtQty(r.noqr)}${r.unit > 1 ? ' кор' : ''} без QR-кода</i>` : '';
-    return `<div class="dpl dli ${cls}">
-      <img class="dimg" src="/products/${esc(r.id)}.webp" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
-      <span class="dpl-n">${esc(r.name)}${sub}</span>
-      <span class="dpl-q">${fmtQty(r.actual || 0)}<u>/${fmtQty(r.coded || 0)}${r.unit > 1 ? ' кор' : ''}</u></span>
-    </div>`;
+  // Что лежит или должно лежать — сверху; чего на районе нет — сложено под списком.
+  const rows = (A.rows || []).slice().sort((x, y) => (x.no || 999) - (y.no || 999));
+  const live = rows.filter(r => r.expected || r.actual), rest = rows.filter(r => !r.expected && !r.actual);
+  mid.innerHTML = audCard(A, st, audUnits(rows)) + audSesHtml(A) + `<div class="aud-rows">${
+    live.map(r => audRow(r, idle)).join('')}${rest.length ? `
+    <button class="aud-more${AUD_UI.more ? ' open' : ''}" onclick="audMore()">${
+      live.length ? '' : 'на складе пусто · '}ещё ${rest.length}${_AUD_CHEV}</button>${
+      AUD_UI.more ? rest.map(r => audRow(r, idle)).join('') : ''}` : ''}</div>`;
+  bot.innerHTML = `<div class="qb-wrap">${
+    idle ? '<button class="qb" onclick="audStart()">Начать ревизию</button>'
+    : st === 'running' ? `<button class="qb" onclick="audScanOpen()">Продолжить сканирование</button>
+      <button class="qb qb-ghost" onclick="audCancel()">Отменить ревизию</button>`
+    : `<div class="qb-row"><button class="qb quiet" onclick="audReopen()">Возобновить</button>
+      <button class="qb" onclick="audRestart()">Новая ревизия</button></div>`}</div>`;
+}
+function audMore(){ AUD_UI.more = !AUD_UI.more; _hap('sel'); audPage(); }
+
+// Подходы: сколько сняли за каждый заход в сканер. Последние три, остальные —
+// по «Все подходы»; нажатие раскрывает, что именно в нём было. Бутылка с чужого
+// района — своей строкой: «числился за B3». Пустых подходов нет.
+function audSesHtml(A){
+  const all = (A.sessions || []).filter(x => x.n > 0);
+  if(!all.length) return '';
+  const всего = all.reduce((t, x) => t + x.n, 0);
+  const row = x => {
+    const a = hhmm(x.from), b = hhmm(x.to), open = AUD_UI.ses === x.id;
+    const мин = x.from && x.to ? Math.floor((new Date(x.to) - new Date(x.from)) / 60000) : 0;
+    const sub = [a === b ? a : `${a} – ${b}`, мин > 0 ? `${мин} мин` : '', x.by_name || '',
+                 x.odd ? `${x.odd} с вопросом` : ''].filter(Boolean).join(' · ');
+    return `<button class="ses-r${open ? ' open' : ''}${AUD_UI.fresh === x.id ? ' fresh' : ''}" onclick="audSesToggle('${esc(x.id)}')">
+        <span class="ses-n">${x.no}</span>
+        <span class="ses-b"><b>Подход ${x.no}</b><i>${esc(sub)}</i></span>
+        <span class="ses-v">${fmt(x.n)}<u>${_audBut(x.n)}</u></span>
+        <em>${_AUD_CHEVR}</em></button>${open ? `<div class="ses-items">${(x.items || []).map(i =>
+          `<div><span>${esc(i.name || i.id)}${i.home_code != null
+            ? `<i>числился за ${esc(i.home_code || 'другим районом')}</i>` : ''}</span><b>${fmtQty(i.qty)}</b></div>`).join('')
+          || '<div><span>Коды не из реестра</span></div>'}</div>` : ''}`;
   };
-  document.getElementById('audMid').innerHTML = `<div class="dtop">
-      <span class="dtop-b"><span class="dchip">${st === 'running' ? 'идёт ревизия' : 'не начата'}</span>
-        <span class="dtop-s">${st === 'running'
-          ? `${t.done} из ${rows.length} ${plural(rows.length, 'позиции', 'позиций', 'позиций')} сошлось`
-          : 'Сканируйте каждую бутылку на полке — позицию камера найдёт сама'}</span></span>
-      <span class="dtop-n">${fmtQty(t.found)}<i>из ${fmtQty(t.coded)} ед. с QR-кодом</i></span>
-      <span class="sup-bar dbar"><i style="width:${pct}%"></i></span>
-    </div>
-    ${t.noqr ? `<div class="aud-none">Без QR-кода на районе ещё ${fmtQty(t.noqr)} ед. — камера их не видит, в недостачу они не идут.</div>` : ''}
-    ${rows.length ? `<div class="dcard dlist">${rows.map(line).join('')}</div>` : ''}`;
-  document.getElementById('audBot').innerHTML = st === 'running' ? `
-    <div class="sup-tot">
-      <span class="sup-tot-l">Осталось найти</span>
-      <span class="sup-tot-v">${fmtQty(t.short)}<u> ед.</u></span>
-    </div>
-    <button class="btn btn-pri" onclick="audCamOpen()">Продолжить сканирование</button>
-    <button class="btn btn-gh" onclick="audFinOpen()">Завершить ревизию</button>
-    <button class="btn btn-gh aud-cancel" onclick="audCancel()">Отменить ревизию</button>` : `
-    <div class="sup-tot">
-      <span class="sup-tot-l">Числится с QR-кодом</span>
-      <span class="sup-tot-v">${fmtQty(t.coded)}<u> ед.</u></span>
-    </div>
-    <button class="btn btn-pri" id="audGo" onclick="audStart()">Начать ревизию</button>`;
+  return `<div class="sc ses-card">
+    <div class="sc-cap"><span>Подходы</span><i>${all.length} · ${fmt(всего)} ${_audBut(всего)}</i></div>
+    ${(AUD_UI.all ? all : all.slice(0, 3)).map(row).join('')}
+    ${all.length > 3 ? `<button class="ses-all" onclick="audSesAll()">${AUD_UI.all ? 'Свернуть' : `Все подходы · ${all.length}`}</button>` : ''}
+  </div>`;
 }
+// Карточка стоит и на листе, и в отчёте — перерисовываем тот, что открыт.
+const _audPaint = () => AUD_VIEW === 'report' ? audReport() : audPage();
+function audSesToggle(id){ AUD_UI.ses = AUD_UI.ses === id ? '' : id; _hap('sel'); _audPaint(); }
+function audSesAll(){ AUD_UI.all = !AUD_UI.all; _hap('sel'); _audPaint(); }
 
-// Отменить начатую и недоделанную ревизию (владелец, 1 окт 2026): склад не
-// меняется, недостач не заводится; что успели насчитать, уходит старшему.
-// Спрашиваем своим окном: confirm() в телеграме показывается через раз.
-function audCancel(){
-  const t = _audT();
-  ASK = {t: 'Отменить ревизию?',
-         s: (t.actual ? `Отсканировано ${fmtQty(t.actual)} ед. — это уйдёт старшему сообщением. ` : '')
-            + 'Склад не изменится, недостач не будет. Потом ревизию можно начать заново.',
-         btn: 'Отменить ревизию', fn: audCancelSend};
-  renderAsk();
-}
-async function audCancelSend(){
-  if(AUD_BUSY) return; AUD_BUSY = true;
-  let r;
-  try{ r = await drvApi.drvFetch('/api/driver/audit/cancel', {method:'POST', body:{}}); }
-  catch(e){ toast('Не удалось отменить', 'err'); AUD_BUSY = false; return; }
-  AUD_BUSY = false;
-  AUDS = r;
-  if(!r.ok){ toast(r.error === 'already_finished' ? 'Ревизию уже завершили' : 'Не удалось отменить', 'err'); return audRender(); }
-  try{ tg.HapticFeedback.notificationOccurred('success'); }catch(e){}
-  toast('Ревизия отменена · старшему ушёл отчёт');
-  audBriefLoad(true);
-  audRender();
-}
-
+// ── действия ──
 async function audStart(){
-  if(AUD_BUSY) return; AUD_BUSY = true;
-  const b = document.getElementById('audGo'); if(b) b.disabled = true;
-  let r;
-  try{ r = await drvApi.drvFetch('/api/driver/audit/start', {method:'POST', body:{}}); }
-  catch(e){ toast('Не удалось начать', 'err'); if(b) b.disabled = false; AUD_BUSY = false; return; }
-  AUD_BUSY = false;
-  AUDS = r;
-  if(!r.ok){ toast('Ревизию за сегодня уже завершили', 'err'); return audRender(); }
-  try{ tg.HapticFeedback.impactOccurred('medium'); }catch(e){}
-  audBriefLoad(true);
-  audCamOpen();
+  const r = await audDo('start', null, 'Не удалось начать');
+  if(r && r.ok){ _hap('medium'); audScanOpen(); }
+}
+// Отменить начатую и недоделанную: сканы уходят в архив, старшему — сообщение,
+// что успели насчитать. После отмены район считают заново.
+async function audCancel(){
+  const n = ((AUDS || {}).scan || {}).total || 0;
+  if(!await audAsk('Отменить ревизию?', (n ? `Отсканировано ${fmt(n)} — результат уйдёт старшему. ` : '')
+      + 'Склад не изменится, недостач не будет. Район можно будет посчитать заново.',
+      'Отменить ревизию', 'Вернуться назад', {yes: 'bad'})) return;
+  const r = await audDo('cancel', null, 'Не удалось отменить');
+  if(!r || !r.ok) return;
+  _hap('medium');
+  toast('Ревизия отменена · отчёт у старшего');
+  audPage();
+  document.getElementById('audMid').scrollTop = 0;
+}
+async function audFinish(){
+  const u = audUnits((AUDS || {}).rows);
+  if(audEmpty(u)) return toast('Не отсканировано ни одной бутылки', 'err');
+  const да = await audAsk('Завершить ревизию?', `${fmtQty(u.actual)} из ${fmtQty(u.expected)} · недостача ${
+      fmtQty(u.short)} · излишки ${fmtQty(u.over)}${u.noqr ? ` · без\u00a0QR\u00a0${fmtQty(u.noqr)}` : ''}`,
+      'Завершить', 'Не сейчас', {note: true});
+  if(!да) return;
+  const r = await audDo('finish', {note: да.note}, 'Не удалось завершить');
+  if(!r || !r.ok) return;
+  _hap('ok');
+  audReport();
+}
+// Завершили рано — вернулись: сканы на месте, счёт идёт с того же места.
+async function audReopen(){
+  if(!await audAsk('Возобновить ревизию?', '', 'Возобновить', 'Вернуться назад')) return;
+  const r = await audDo('reopen', null, 'Не удалось возобновить');
+  if(r && r.ok){ _hap('medium'); audPage(); audScanOpen(); }
+}
+// Новая — новой записью: прежняя остаётся у старшего со своим отчётом.
+async function audRestart(){
+  if(!await audAsk('Начать новую ревизию?', '', 'Начать', 'Вернуться назад')) return;
+  const r = await audDo('restart', null, 'Не удалось начать');
+  if(r && r.ok){ _hap('medium'); audPage(); audScanOpen(); }
 }
 
 // ── камера ──
-// Подход — один заход в сканер: его сканы уходят с одной меткой, и старший в
-// STAR видит, сколько было в каждом (1 окт 2026).
-let AUD_SES = '';
-async function audCamOpen(){
+// Слой поверх листа: выезжает снизу, выход один — «Вернуться к результату».
+// Код сам находит свою строку, выбирать позицию не нужно.
+async function audScanOpen(){
+  if(AUD_VIEW === 'scan' || !AUDS) return;
+  AUD_VIEW = 'scan';
+  // info — что сервер ответил про код с камеры (название и район под рамкой),
+  // aim — код, на котором камера стоит сейчас (audAim).
+  AUD = {rows: [], counts: {}, info: new Map(), aim: null, ok: {}, hold: false};
+  clearTimeout(_audAimT); clearTimeout(_fT); _fOn = false;
+  // Подход — один заход в сканер: его сканы уходят с одной меткой.
   AUD_SES = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-  AUD_CAM = true; AUD_ROWS = []; AUD_LAST = '';
-  audCamPaint(true);
-  try{
-    await SCAN.start(document.getElementById('audVid'), audScan, audIdle,
-                     () => audFlash('dup', 'уже посчитана'), camHold);
-    const tb = document.getElementById('audTorch');
-    camTorchShow(tb);
-  }catch(e){
-    toast('Нет доступа к камере', 'err');
-    audCamClose();
-  }
-}
-
-async function audCamClose(){
-  SCAN.stop(); AUD_CAM = false; AUD_ROWS = [];
-  audRender();
-  await audReload();
-}
-
-// Шапка и полоса под камерой — без пересоздания видео: камера живёт, пока
-// открыт экран, перерисовываются только числа и лента.
-function audCamPaint(first){
-  const A = AUDS || {}, t = _audT();
-  const r = (A.rows || []).find(x => x.id === AUD_LAST);
-  audHead(r ? `${r.name} · ${fmtQty(r.actual || 0)} из ${fmtQty(r.coded || 0)}${r.unit > 1 ? ' кор' : ''}`
-             : 'Ревизия · наводите на код каждой бутылки');
-  const v = document.getElementById('audV');
-  v.innerHTML = `${fmtQty(t.found)}<u> / ${fmtQty(t.coded)}</u>`;
-  if(first || !document.getElementById('audVid')){
-    document.getElementById('audMid').innerHTML = `
-      <div class="cam aim">
-        <video id="audVid" playsinline muted autoplay></video>
-        <div class="cam-tools">
-          <button class="cam-t ${SFX.on ? '' : 'muted'}" onclick="camSound(this)" aria-label="Звук">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
-              stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M11 5 6 9H2v6h4l5 4z"/><path class="s-on" d="M15.5 8.5a5 5 0 0 1 0 7"/>
-              <path class="s-off" d="M22 9l-6 6M16 9l6 6"/></svg>
-          </button>
-          <button class="cam-t" id="audTorch" onclick="camTorch(this)" style="display:none" aria-label="Фонарик">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
-              stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 2h6l-1 7h4l-8 13 2-9H8z"/></svg>
-          </button>
+  const old = document.getElementById('audCam'); if(old) old.remove();
+  const lay = document.createElement('div');
+  lay.className = 'aud-cam'; lay.id = 'audCam';
+  lay.innerHTML = `<div class="scan-cam aim">
+      <video id="audVid" playsinline muted autoplay></video>
+      <div class="scan-frame" id="audF">
+        <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+        <div class="scan-badge" id="audB"></div>
+      </div>
+      <div class="scan-hud">
+        <div class="aud-chip off" id="audChip"><span id="audChipN"></span><b id="audChipC"></b></div>
+        <div class="scan-tools">
+          <div class="aud-tot" id="audTot"><b id="audTotN">0</b><i>/</i><b class="e" id="audTotE">0</b></div>
+          <button class="scan-tool" id="audTorch" onclick="camTorch(this)" style="display:none" aria-label="Фонарик">
+            ${svg('<path d="M9 2h6l-1 7h4l-8 13 2-9H8z"/>', 19)}</button>
         </div>
-        <div class="cam-frame" id="audF">
-          <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
-          <div class="cam-badge" id="audB"></div>
-        </div>
-        <div class="cam-left">
-          <b id="audLeft">${fmtQty(t.short)}</b><span>осталось</span>
-          <span class="cam-hint" id="audHint">Наведите на код</span>
+        <div class="scan-tip" id="audHint">Наведите на код</div>
+        <div class="scan-hud-bot">
+          <div class="scan-strip" id="audFeed"></div>
+          <div class="scan-dockbar"><button class="aud-back" onclick="audScanClose()">Вернуться к результату</button></div>
         </div>
       </div>
-      <div id="audFeed"></div>`;
-    document.getElementById('audBot').innerHTML = `
-      <div class="sc-acts">
-        <button class="btn btn-gh" id="audUndo" onclick="audUndo()" disabled>Отменить скан</button>
-        <button class="btn btn-pri" onclick="audCamClose()">К списку</button>
-      </div>`;
-  }
-  _setText('audLeft', fmtQty(t.short));
-  audFeed();
+    </div>`;
+  const scr = document.getElementById('audScr');
+  scr.appendChild(lay);
+  scr.classList.add('scan-live');
+  audHead('');
+  requestAnimationFrame(() => requestAnimationFrame(() => lay.classList.add('on')));
+  audLoadState();
+  await audCamStart();
+}
+async function audCamStart(){
+  try{
+    await SCAN.start(document.getElementById('audVid'), audSave, audIdle, audRepeat, audAim);
+    if(AUD_VIEW !== 'scan') return SCAN.stop();      // пока камера открывалась — вышли
+    camTorchShow(document.getElementById('audTorch'));
+  }catch(e){ if(AUD_VIEW === 'scan') audDeny(); }
+}
+// Камера не открылась — спросить доступ ещё раз, не выходя, или вернуться.
+function audDeny(){
+  const cam = document.querySelector('#audCam .scan-cam'); if(!cam || cam.querySelector('.scan-deny')) return;
+  const d = document.createElement('div');
+  d.className = 'scan-deny';
+  d.innerHTML = `<div class="sd-card"><span class="sd-ico">${svg(ICO.cam, 26)}</span>
+      <div class="sd-t">Нужен доступ к камере</div>
+      <div class="sd-s">QR-код читает камера телефона. Разрешите доступ, и сканирование начнётся сразу.</div>
+      <div class="sd-btns"><button class="sd-b pri">Разрешить доступ</button><button class="sd-b">Отмена</button></div></div>`;
+  const [ещё, нет] = d.querySelectorAll('button');
+  ещё.onclick = () => { d.remove(); audCamStart(); };
+  нет.onclick = audScanClose;
+  cam.appendChild(d);
+  _setText('audHint', '');
 }
 
-// Что сказать про бутылку — теми же словами, что у старшего в STAR.
+// Слой уезжает вниз тем же ходом; лист под ним перечитываем, когда сервер
+// получил все сканы подхода: на плохой связи последние ещё в пути.
+async function audScanClose(молча){
+  if(AUD_VIEW !== 'scan') return;
+  const lay = document.getElementById('audCam'), мой = AUD_SES;
+  AUD_VIEW = 'sheet';
+  clearTimeout(_audAimT); AUD.aim = null;
+  SCAN.stop();
+  audPage();
+  document.getElementById('audScr').classList.remove('scan-live');
+  if(lay){ lay.classList.remove('on'); setTimeout(() => lay.remove(), 480); }
+  await audDrain(6000);
+  await audReload();
+  // Что дал этот подход. Пустой заход молчит.
+  const s = ((AUDS || {}).sessions || []).find(x => x.id === мой);
+  if(!s || !s.n || AUD_VIEW !== 'sheet') return;
+  AUD_UI.fresh = мой;
+  if(молча !== true) toast(`Подход ${s.no} · ${fmt(s.n)} ${_audBut(s.n)}`);
+  audPage();
+  setTimeout(() => { AUD_UI.fresh = ''; }, 2500);
+}
+async function audDrain(мс){
+  const до = Date.now() + мс;
+  while((AUDQ.busy || AUDQ.items.length) && Date.now() < до) await new Promise(r => setTimeout(r, 120));
+}
+
+// Что сказать про бутылку: цвет рамки, слово, цвет точки в ленте.
 const AUD_SAY = {
-  ok:      ['посчитана',        'var(--up)',   'ok'],
-  other:   ['числится на другом районе', 'var(--warn)', 'dup'],
-  written: ['списана',          'var(--warn)', 'dup'],
-  sold:    ['ушла с заказом',   'var(--warn)', 'dup'],
-  alien:   ['нет в реестре',    'var(--dn)',   'err'],
+  ok:      ['ok',  'посчитана',      'var(--up)'],
+  other:   ['dup', 'с другой точки', 'var(--warn)'],
+  written: ['dup', 'была списана',   'var(--warn)'],
+  sold:    ['dup', 'ушла с заказом', 'var(--warn)'],
+  alien:   ['err', 'нет в реестре',  'var(--dn)'],
 };
-function _audSay(r){
-  if(r.state === 'sending') return ['отправляю…', 'var(--muted)'];
-  if(r.state === 'fail') return ['не сохранилось', 'var(--dn)'];
-  if(r.state === 'dup') return ['уже посчитана', 'var(--warn)'];
-  const [t, c] = AUD_SAY[r.verdict] || AUD_SAY.ok;
-  return [r.verdict === 'other' && r.home_code ? `числится на ${r.home_code}` : t, c];
-}
-function audFeed(){
-  const f = document.getElementById('audFeed'); if(!f) return;
-  f.innerHTML = AUD_ROWS.slice(0, 25).map(r => {
-    const [txt, color] = _audSay(r);
-    const raw = r.code.length > 24 ? r.code.slice(0, 22) + '…' : r.code;
-    return `<div class="sc-row">
-      <span class="sc-dot" style="background:${color}"></span>
-      <span class="sc-b">
-        <span class="sc-code">${esc(r.name || r.label || '…')}</span>
-        <span class="sc-raw">${esc(r.label ? r.label + ' · ' + raw : raw)}</span>
-      </span>
-      <span class="sc-st" style="color:${color}">${esc(txt)}</span></div>`;
-  }).join('');
-  const u = document.getElementById('audUndo');
-  if(u) u.disabled = !AUD_ROWS.some(r => r.state === 'new');
-}
+const _audSay = r => r.verdict === 'other' && r.home_code ? `числился за ${r.home_code}`
+                                                          : (AUD_SAY[r.verdict] || AUD_SAY.ok)[1];
 
-function audFlash(kind, text){
+// Ответ на скан — на самой рамке: цвет, слово, вибрация и звук. Подтверждение
+// висит, пока код перед камерой, и гаснет, когда её отвели.
+function audFlash(kind, say){
   const f = document.getElementById('audF'), b = document.getElementById('audB');
   if(!f || !b) return;
-  const hap = kind === 'ok' ? 'success' : kind === 'err' ? 'error' : 'warning';
-  b.textContent = text || '';
-  f.classList.remove('ok', 'dup', 'err'); void f.offsetWidth; f.classList.add(kind);
-  _fOn = true; _fAt = Date.now(); _hAt = Date.now();
-  try{ tg.HapticFeedback.notificationOccurred(hap); }catch(e){}
+  b.textContent = say;
+  f.classList.remove('ok', 'dup', 'again', 'err');
+  void f.offsetWidth;                    // две одинаковые вспышки подряд не должны слиться в одну
+  f.classList.add(kind);
+  _fOn = true; _fAt = _hAt = Date.now();
+  try{ tg.HapticFeedback.notificationOccurred(kind === 'ok' ? 'success' : kind === 'err' ? 'error' : 'warning'); }catch(e){}
   if(kind === 'ok') SFX.ok(); else if(kind === 'err') SFX.err(); else SFX.warn();
   clearTimeout(_fT);
-  _fT = setTimeout(audFlashClear, 6000);
+  _fT = setTimeout(audFlashClear, 6000);  // код исчез мгновенно и onIdle не пришёл — всё равно погаснет
 }
 function audFlashClear(){
-  const f = document.getElementById('audF'), b = document.getElementById('audB');
-  if(f) f.classList.remove('ok', 'dup', 'err');
-  if(b) b.textContent = '';
+  const f = document.getElementById('audF');
+  if(f) f.classList.remove('ok', 'dup', 'again', 'err');
+  _setText('audB', '');
   _fOn = false;
 }
-function audIdle(sinceMs, frames, fps){
+// Кадр без кода. Подтверждение гасим не раньше, чем его успеют прочитать;
+// подсказку пишем, только когда код не читается несколько секунд.
+function audIdle(sinceMs){
   if(_fOn && Date.now() - _hAt > 350 && Date.now() - _fAt > 700) audFlashClear();
-  const h = document.getElementById('audHint'); if(!h) return;
-  if(sinceMs < 2500){ h.textContent = 'Наведите на код'; h.className = 'cam-hint'; return; }
-  if(!fps || fps < 4) h.textContent = 'Телефон не успевает';
-  else if(sinceMs > 8000) h.textContent = SCAN.torchOn ? camGlare() : 'Ближе, ровнее, включите фонарик';
-  else h.textContent = 'Ищу код…';
-  h.className = 'cam-hint warn';
+  const h = document.getElementById('audHint'); if(!h || AUD.aim) return;
+  const плохо = sinceMs > 7000;
+  h.textContent = плохо ? (SCAN.torchOn ? camGlare() : 'Не вижу код') : sinceMs > 3500 ? 'Ищу код…' : '';
+  h.className = 'scan-tip' + (плохо ? ' warn' : '');
 }
 
-// Скан не ждёт сервера: зелёная вспышка сразу, рука тянется к следующей
-// бутылке; вердикт сервера перекрасит строку, если бутылка не наша.
-function audScan(code){
-  if(!AUD_CAM) return;
-  AUD_ROWS.unshift({code, state: 'sending', verdict: '', name: '', label: ''});
+// Название и район бутылки под рамкой, пока камера стоит на её коде. Сервер
+// говорит их в ответе на скан; ответ помним по коду (AUD.info), и на повторное
+// наведение название стоит сразу. Уходит, когда код не читался дольше
+// SCAN.GAP_MS: читается он не в каждом кадре, и мигать на пропуск нельзя.
+function audAim(code){
+  camHold();
+  AUD.aim = code;
+  clearTimeout(_audAimT);
+  _audAimT = setTimeout(() => { AUD.aim = null; audAimPaint(); }, SCAN.GAP_MS);
+  audAimPaint();
+}
+// Навели ещё раз. Та, что не сохранилась, ещё не посчитана — отправляем заново.
+function audRepeat(code){
+  const i = AUD.rows.findIndex(x => x.code === code);
+  if(i >= 0 && AUD.rows[i].state === 'fail'){ AUD.rows.splice(i, 1); audSave(code); }
+  else audFlash('again', 'уже посчитана');
+  audAim(code);
+}
+function audAimPaint(){
+  const h = document.getElementById('audHint'); if(!h) return;
+  const x = AUD.aim ? AUD.info.get(AUD.aim) : null, чужая = !!x && x.verdict === 'alien';
+  const t = !x ? '' : чужая ? 'Нет в реестре' : (x.name || x.label || '');
+  if(!t){
+    // Камера на коде, а сервер ещё не ответил, — плашка пустая; камеру отвели —
+    // название уходит. Подсказку, когда названия не было, ведёт audIdle.
+    if(h._имя || AUD.aim){ h.textContent = ''; h.className = 'scan-tip'; }
+    h._имя = '';
+    return;
+  }
+  const где = чужая ? '' : [x.home_code, x.home_name].filter(Boolean).join(' ');
+  const cls = 'scan-tip chk-name' + (чужая ? ' alien' : ''), вид = cls + '\n' + t + '\n' + где;
+  if(h._имя === вид && h.className === cls) return;     // то же название уже стоит
+  h.className = 'scan-tip'; void h.offsetWidth;          // другая бутылка — плашка появляется заново
+  h._имя = вид;
+  h.innerHTML = esc(t) + (где ? `<i>${esc(где)}</i>` : '');
+  h.className = cls;
+}
+
+// Последняя бутылка и «столько из стольких» по ней. Появляется с первым
+// сканом; дальше ширина едет за названием, а число коротко подпрыгивает.
+function audChipSet(name, n, exp){
+  const chip = document.getElementById('audChip'), c = document.getElementById('audChipC');
+  if(!chip || !c) return;
+  const first = chip.classList.contains('off'), w0 = chip.offsetWidth;
+  chip.style.width = 'auto';
+  _setText('audChipN', name);
+  c.innerHTML = `${fmtQty(n)}<s>/</s>${fmtQty(exp)}`;
+  c.className = Math.abs(n - exp) < 0.01 ? 'ok' : n > exp ? 'over' : '';
+  const w1 = chip.offsetWidth;
+  if(first) chip.classList.remove('off');
+  else{ chip.style.width = w0 + 'px'; void chip.offsetWidth; chip.style.width = w1 + 'px'; }
+  // Доехала — отпускаем ширину: замер мог пройти до догрузки шрифта.
+  clearTimeout(chip._fit);
+  chip._fit = setTimeout(() => { chip.style.width = 'auto'; }, 360);
+  void c.offsetWidth; c.classList.add('pop');
+}
+
+// Проход прерывают и возвращаются к нему: счёт и бутылки с вопросом — с сервера.
+async function audLoadState(){
+  const проход = AUD;
+  try{
+    const r = await drvApi.drvFetch('/api/driver/audit/scan', {params: {day: (AUDS || {}).day || ''}});
+    if(AUD !== проход) return;
+    AUD.counts = r.counts || {};
+    const есть = new Set(AUD.rows.map(x => x.code));
+    AUD.rows = AUD.rows.concat((r.odd || []).filter(o => !есть.has(o.code))
+      .map(o => ({code: o.code, state: 'old', verdict: o.verdict, label: o.label || '', name: o.name || ''})));
+  }catch(e){}
+  audPaint();
+}
+
+// Скан не ждёт сервера: зелёная вспышка сразу, рука уже тянется к следующей
+// бутылке. Возразит — цвет сменится.
+function audSave(code){
+  code = String(code || '').trim(); if(!code) return;
+  // Открыт вопрос «не та полка» — камера ждёт ответа, сканы не берём.
+  if(AUD.hold){ SCAN.seen.delete(code); SCAN.seenAt.delete(code); return; }
+  AUD.rows.unshift({code, state: 'sending', verdict: '', label: '', name: ''});
+  audPaint();
   audFlash('ok', 'посчитана');
-  audFeed();
-  AUDQ.push({path: '/api/driver/audit/scan', body: {code, ses: AUD_SES}, code});
+  AUDQ.push({path: '/api/driver/audit/scan', body: {code, day: (AUDS || {}).day || '', ses: AUD_SES}, code, проход: AUD});
 }
 AUDQ.onDone = (err, r, job) => {
-  const row = AUD_ROWS.find(x => x.code === job.code && x.state === 'sending');
+  // Ответ пришёл, когда из сканера уже вышли: лист перечитает audScanClose.
+  if(job.проход !== AUD || AUD_VIEW !== 'scan') return;
+  const i = AUD.rows.findIndex(x => x.code === job.code && x.state === 'sending'), row = AUD.rows[i];
   if(err || !r || !r.ok){
-    if(r && r.error === 'finished'){
-      toast('Ревизию уже завершили', 'err');
-      if(AUD_CAM) audCamClose();
-      return;
+    if(r && AUD_NO[r.error]){
+      // Ревизию завершили или отменили с другого телефона: сканировать не во что.
+      AUDQ.items = [];
+      audScanClose(true);
+      return toast(AUD_NO[r.error], 'err');
     }
-    if(row) row.state = 'fail';
-    SCAN.seen.delete(job.code); SCAN.seenAt.delete(job.code);   // отсканировать заново
-    audFlash('err', 'не сохранилось'); audFeed(); return;
+    if(row) row.state = 'fail';            // код ещё перед камерой — заново по новому наведению (audRepeat)
+    audFlash('err', 'не сохранилось');
+    return audPaint();
   }
-  if(row){
-    row.state = r.new ? 'new' : 'dup'; row.verdict = r.verdict;
-    row.name = r.name || (r.verdict === 'alien' ? 'Неизвестная бутылка' : '');
-    row.label = r.label || ''; row.home_code = r.home_code || '';
-    row.pid = r.product_id || '';
+  AUD.info.set(job.code, r); audAimPaint();
+  if(row) Object.assign(row, {state: r.new ? 'new' : 'dup', verdict: r.verdict, label: r.label || '',
+                              name: r.name || '', home_code: r.home_code || ''});
+  if(r.product_id){
+    AUD.counts[r.product_id] = r.count;
+    const l = ((AUDS || {}).rows || []).find(x => x.id === r.product_id);
+    audChipSet(r.name || (l && l.name) || '…', r.count || 0, (l && l.expected) || 0);
   }
-  // Счёт по позиции — с сервера: район могут проходить вдвоём.
-  if(r.product_id && AUDS){
-    let l = (AUDS.rows || []).find(x => x.id === r.product_id);
-    if(!l){ l = {id: r.product_id, name: r.name || '', unit: r.unit || 1, coded: 0, actual: 0, noqr: 0};
-            (AUDS.rows = AUDS.rows || []).push(l); }
-    l.actual = r.count;
-    AUD_LAST = r.product_id;
-  }
-  if(!r.new) audFlash('dup', 'уже посчитана');
-  else if(r.verdict !== 'ok'){
-    const [t] = _audSay({state: 'new', verdict: r.verdict, home_code: r.home_code});
-    audFlash((AUD_SAY[r.verdict] || AUD_SAY.ok)[2], t);
-  }
-  audCamPaint();
+  if(!r.new) audFlash('again', 'уже посчитана');
+  else if(r.verdict !== 'ok') audFlash((AUD_SAY[r.verdict] || AUD_SAY.ok)[0], _audSay(r));
+  audPaint();
+  if(r.new && r.verdict === 'other') audForeign(r);
 };
 
-async function audUndo(){
-  const row = AUD_ROWS.find(r => r.state === 'new'); if(!row) return;
-  let r;
-  try{ r = await drvApi.drvFetch('/api/driver/audit/undo', {method: 'POST', body: {code: row.code}}); }
-  catch(e){ return toast('Не удалось отменить', 'err'); }
-  if(!r.ok) return toast(r.error === 'finished' ? 'Ревизию уже завершили' : 'Не удалось отменить', 'err');
+// Не та полка: бутылки одного чужого района идут подряд. На пятой сканер встаёт
+// и спрашивает; «Убрать и выйти» снимает эти сканы из прохода, «Продолжить» —
+// бутылки и правда здесь, и про этот район больше не спрашиваем.
+async function audForeign(r){
+  const n = r.foreign_run || 0, проход = AUD;
+  if(AUD.hold || n < (r.foreign_stop || 5) || AUD.ok[r.home]) return;
+  AUD.hold = true;
+  const убрать = await audAsk(`Это полка ${r.home_code} ${r.home_name || ''}`.trim(),
+    `Ревизия ${AUDS.district_code} ${AUDS.district_name} · подряд ${n} с ${r.home_code}`,
+    'Убрать и выйти', 'Продолжить', {yes: 'bad'});
+  if(AUD !== проход) return;
+  if(!убрать){ AUD.ok[r.home] = true; AUD.hold = false; return; }
+  // Последние сканы могли не успеть уйти: без них хвост на сервере короче.
+  await audDrain(6000);
+  let res;
+  try{
+    res = await drvApi.drvFetch('/api/driver/audit/foreign-drop',
+      {method: 'POST', body: {day: AUDS.day, home: r.home}});
+    if(!res.ok) throw new Error(res.error);
+  }catch(e){ toast('Не удалось убрать', 'err'); AUD.hold = false; return; }
+  AUD.hold = false;
+  await audScanClose();
+  toast(`Убрано ${fmt(res.removed || 0)} ${plural(res.removed || 0, 'скан', 'скана', 'сканов')} с ${r.home_code}`);
+}
+
+// Общий счёт справа сверху и лента плашек внизу. Видео не трогаем: пересобрать
+// слой — погасить камеру.
+function audPaint(){
+  const u = audUnits((AUDS || {}).rows), n = Object.values(AUD.counts).reduce((a, x) => a + (x || 0), 0);
+  _setText('audTotN', fmtQty(n)); _setText('audTotE', fmtQty(u.expected));
+  const tot = document.getElementById('audTot');
+  if(tot) tot.classList.toggle('ok', u.coded > 0 && Math.abs(n - u.coded) < 0.01);
+  const feed = document.getElementById('audFeed'); if(!feed) return;
+  feed.innerHTML = AUD.rows.slice(0, 40).map((r, i) => {
+    const цвет = r.state === 'sending' ? 'var(--muted)' : r.state === 'fail' ? 'var(--dn)'
+               : (AUD_SAY[r.verdict] || AUD_SAY.ok)[2];
+    return `<div class="scan-row ${r.state}" onclick="audRowInfo(${i})">
+      <span class="scan-dot" style="background:${цвет}"></span>
+      <span class="scan-code">${esc(r.name || r.label || '…')}</span>${r.state === 'new'
+        ? `<button class="scan-del" onclick="event.stopPropagation();audDrop(${i})" aria-label="Убрать">${svg(ICO.close, 17)}</button>` : ''}</div>`;
+  }).join('');
+}
+function audRowInfo(i){
+  const r = AUD.rows[i]; if(!r) return;
+  const [слово, cls] = r.state === 'sending' ? ['отправляю…', 'warn'] : r.state === 'fail' ? ['не сохранилось', 'bad']
+    : r.state === 'dup' ? ['уже посчитана', 'warn']
+    : [_audSay(r), {ok: 'ok', err: 'bad'}[(AUD_SAY[r.verdict] || AUD_SAY.ok)[0]] || 'warn'];
+  audInfo(r.name || r.label, слово, cls, [_audSi('Метка', r.label, 'mono'), _audSi('Код', r.code, 'mono')]);
+}
+// Убрать бутылку, записанную зря. Код забываем и у сканера — иначе камера
+// промолчит на бутылку, которую только что стёрли.
+async function audDrop(i){
+  const row = AUD.rows[i]; if(!row || row.state !== 'new') return;
+  try{
+    const r = await drvApi.drvFetch('/api/driver/audit/undo', {method: 'POST', body: {day: (AUDS || {}).day || '', code: row.code}});
+    if(!r.ok) return toast(AUD_NO[r.error] || 'Не удалось убрать', 'err');
+  }catch(e){ return toast('Не удалось убрать', 'err'); }
   SCAN.seen.delete(row.code); SCAN.seenAt.delete(row.code);
-  AUD_ROWS.splice(AUD_ROWS.indexOf(row), 1);
-  try{ tg.HapticFeedback.impactOccurred('light'); }catch(e){}
-  await audReload();                         // счёт по позиции сервер в ответе не шлёт
+  AUD.rows = AUD.rows.filter(x => x !== row);
+  _hap('light');
+  audLoadState();                        // счёт по позиции сервер в ответе не шлёт
 }
 
-// ── завершение ──
-function audFinOpen(){
-  const t = _audT();
-  // Ни одного скана при непустой полке — пустой заход: его пересчёт обнулил
-  // бы склад района (B3, 6 дек 2026). Сервер такой не завершает (no_scans).
-  if(!t.actual && t.coded > 0) return toast('Не отсканировано ни одной бутылки', 'err');
-  const miss = ((AUDS && AUDS.rows) || []).filter(r => (r.coded || 0) > (r.actual || 0))
-    .sort((a, b) => (a.no || 999) - (b.no || 999));
-  _setText('audFinT', 'Завершить ревизию?');
-  _setText('audFinS', `Нашли ${fmtQty(t.found)} из ${fmtQty(t.coded)} ед.` + (t.short ? ` · не нашли ${fmtQty(t.short)}` : ' · всё сошлось')
-      + (t.over ? ` · лишние ${fmtQty(t.over)}` : ''));
-  document.getElementById('audFinBody').innerHTML =
-    (miss.length ? `<div class="card" style="margin-bottom:12px">${
-      miss.slice(0, 8).map(r => `<div class="ord-item" style="margin-bottom:7px">
-        <span>${esc(r.name)}</span><b>не нашли ${fmtQty((r.coded || 0) - (r.actual || 0))} ${_audU(r)}</b></div>`).join('')
-      }${miss.length > 8 ? `<div class="sup-row-s">…и ещё ${miss.length - 8}</div>` : ''}</div>` : '') +
-    `<textarea id="audNote" maxlength="300" placeholder="Комментарий старшему — если нужен"></textarea>`;
-  const go = document.getElementById('audFinGo');
-  go.textContent = 'Завершить';
-  go.disabled = false;
-  document.getElementById('audFinSheet').classList.add('show');
-}
-function audFinClose(){ document.getElementById('audFinSheet').classList.remove('show'); }
-
-async function audFinSend(){
-  if(AUD_BUSY) return; AUD_BUSY = true;
-  const go = document.getElementById('audFinGo'); go.disabled = true;
-  const note = ((document.getElementById('audNote') || {}).value || '').trim();
-  let r;
-  try{ r = await drvApi.drvFetch('/api/driver/audit/finish', {method: 'POST', body: {note}}); }
-  catch(e){ toast('Не удалось завершить', 'err'); go.disabled = false; AUD_BUSY = false; return; }
-  AUD_BUSY = false;
-  audFinClose();
-  SCAN.stop(); AUD_CAM = false; AUD_ROWS = [];
-  AUDS = r;
-  if(!r.ok) toast(r.error === 'finished' ? 'Ревизию уже завершили'
-                 : r.error === 'no_scans' ? 'Не отсканировано ни одной бутылки' : 'Не удалось завершить', 'err');
-  else{ try{ tg.HapticFeedback.notificationOccurred('success'); }catch(e){} }   // «отчёт ушёл» — строкой внизу итога
-  audBriefLoad(true);
-  audRender();
-}
-
-// ── итог ──
-// Что нашла ревизия — теми же разделами, что у старшего, но без денег и без
-// решений: их принимает старший, здесь видно только, ждёт ли он ещё.
-function audRenderDone(){
-  const A = AUDS, a = A.audit || {}, t = _audT();
-  const short = a.short || [], over = a.over || [];
-  const ok = !short.length && !over.length && !a.alien;
-  const closed = a.state === 'closed';
-  audHead(`Ревизия завершена в ${hhmm(a.finished_at)}`);
-  _setText('audV', '');
-  const who = a.finished_kind === 'driver' ? `Провёл ${a.finished_by || 'водитель'}` : 'Завершил старший';
-  const img = id => `<img class="dimg" src="/products/${esc(id)}.webp" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
-  let h = `<div class="dtop">
-      <span class="dtop-b"><span class="dchip ${ok || closed ? 'ok' : 'warn'}">${ok ? 'всё сошлось'
-          : closed ? 'старший решил' : 'ждёт решения старшего'}</span>
-        <span class="dtop-s">${esc(who)} · в ${hhmm(a.finished_at)}</span></span>
-      <span class="dtop-n ${ok ? '' : 'warn'}">${fmtQty(t.found)}<i>из ${fmtQty(t.coded)} ед. нашли</i></span>
-    </div>`;
-  if(short.length){
-    h += `<div class="sect"><span class="sect-t">Не хватает</span><span class="sect-v">${short.length}</span></div>
-      <div class="dcard dlist">${short.map(l => `<div class="dpl dli aud-miss">${img(l.id)}
-        <span class="dpl-n">${esc(l.name)}</span>
-        <span class="dpl-q">−${fmtQty(l.qty)}<u>&nbsp;${_audU(l)}</u></span></div>`).join('')}</div>`;
+// ── отчёт ──
+// Что увидела камера — теми же разделами, что у старшего, без денег и решений.
+function audReport(){
+  const A = AUDS; if(!A) return;
+  const mid = document.getElementById('audMid'), открыли = AUD_VIEW !== 'report';
+  if(открыли) AUD_UI.y = mid.scrollTop;          // назад — на то же место листа (audBack)
+  AUD_VIEW = 'report';
+  const a = A.audit || {}, t = A.totals || {}, short = a.short || [], over = a.over || [], al = a.alien_codes || [];
+  const u = audUnits(A.rows), сошлось = !short.length && !over.length;
+  audHead(`ревизия · ${a.state === 'closed' ? 'проверена ' + hhmm(a.closed_at) : 'завершена ' + hhmm(a.finished_at)}`);
+  const кор = l => l.unit > 1 ? '<small>кор</small>' : '';
+  const раздел = (cls, t, всего, ед, rows) => `<div class="aud-sec ${cls}"><div class="aud-sec-h"><span>${t}</span>
+      <b>${всего}<u>${ед}</u></b></div>${rows}</div>`;
+  const всего = list => [fmtQty(list.reduce((s, l) => s + (l.qty || 0), 0)), list.some(l => l.unit > 1) ? 'ед.' : 'бут'];
+  let h = `<div class="aud-res">
+    <div class="aud-res-ico ${сошлось ? 'ok' : 'dn'}">${svg(сошлось ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 5v9"/><path d="M12 18.5v.5"/>', 26)}</div>
+    <div class="aud-res-t">${сошлось ? 'Всё сошлось' : 'Есть расхождения'}</div>
+    <div class="aud-res-s">${esc(audDay(a.date || A.day))} · ${fmt(t.positions || 0)} ${
+      plural(t.positions || 0, 'позиция', 'позиции', 'позиций')} · сканом ${fmtQty(t.scan_qty)}</div>
+    ${a.finished_by ? `<div class="aud-res-s">Провёл водитель ${esc(a.finished_by)}</div>` : ''}
+    ${a.note ? `<div class="aud-res-note">«${esc(a.note)}»</div>` : ''}
+    ${сошлось ? '' : `<div class="aud-res-g">
+      <div class="aud-t ${u.short ? 'dn' : ''}"><span class="aud-tl">Недостача</span>
+        <b class="aud-tv">${fmtQty(u.short)}</b><span class="aud-tu">бут</span></div>
+      <div class="aud-t ${u.over ? 'warn' : ''}"><span class="aud-tl">Излишки</span>
+        <b class="aud-tv">${fmtQty(u.over)}</b><span class="aud-tu">бут</span></div></div>`}
+  </div>` + audSesHtml(A);
+  if(short.length) h += раздел('dn', 'Недостача', ...всего(short), short.map(l => `<div class="aud-r">${_audImg(l.id)}
+      <span class="ord-r-n">${esc(l.name)}</span>
+      <span class="aud-d"><b class="dn">−${fmtQty(l.qty)}${кор(l)}</b></span></div>`).join(''));
+  if(over.length) h += раздел('warn', 'Излишки', ...всего(over), over.map(l => audOverRows(l, кор)).join(''));
+  if(al.length){
+    const ждут = al.filter(c => !c.done).length;
+    h += раздел('warn', 'QR код не внесён', fmt(ждут || al.length), 'бут', al.map(c => {
+      const код = c.code.length > 26 ? c.code.slice(0, 24) + '…' : c.code;
+      return `<div class="aud-r${c.done ? ' dim' : ''}"><span class="ord-r-n">${esc(c.done ? (c.name || 'внесена') : код)}
+          <span class="aud-r-s${c.done ? '' : ' dn'}">${c.done ? `внесена${c.home_code ? ' на ' + esc(c.home_code) : ''} · ${esc(код)}` : 'кода нет в реестре'}</span></span>
+        <span class="aud-d">${c.done ? svg(ICO.ok, 16) : '<b class="warn">+1</b>'}</span></div>`;
+    }).join(''));
   }
-  if(over.length){
-    h += `<div class="sect"><span class="sect-t">Лишние</span><span class="sect-v">${over.length}</span></div>
-      <div class="dcard dlist">${over.map(l => {
-        const why = [];
-        if((l.homes || []).length) why.push('числится на ' + l.homes.join(', '));
-        if(l.written) why.push('была списана');
-        if(l.sold) why.push('ушла с заказом');
-        return `<div class="dpl dli aud-over">${img(l.id)}
-          <span class="dpl-n">${esc(l.name)}${why.length ? `<i>${esc(why.join(' · '))}</i>` : ''}</span>
-          <span class="dpl-q">+${fmtQty(l.qty)}<u>&nbsp;${_audU(l)}</u></span></div>`; }).join('')}</div>`;
-  }
-  if(a.alien) h += `<div class="aud-none">Кодов не из реестра: ${a.alien} — такие бутылки внесёт старший.</div>`;
-  if(a.note) h += `<div class="aud-note">«${esc(a.note)}»</div>`;
-  document.getElementById('audMid').innerHTML = h;
-  document.getElementById('audBot').innerHTML = `
-    ${a.finished_kind === 'driver' ? `<div class="aud-sent">${svg(ICO.ok, 15)}<span>Отчёт ушёл старшему и оператору района</span></div>` : ''}
-    <button class="btn btn-pri" onclick="audClose()">Готово</button>`;
+  mid.innerHTML = h;
+  if(открыли) mid.scrollTop = 0;
+}
+// Излишек позиции. Бутылка с чужого района — своей строкой: чья и в каком
+// подходе её сняли; свои лишние — строкой с причиной.
+function audOverRows(l, кор){
+  const чьи = вид => {
+    const дома = new Map();
+    (l.codes || []).filter(c => c.verdict === вид && c.home_code !== AUDS.district_code).forEach(c => {
+      const д = c.home_code || 'другим районом', h = дома.get(д) || {n: 0, ses: new Set()};
+      h.n += c.qty || 1; if(c.ses) h.ses.add(c.ses);
+      дома.set(д, h);
+    });
+    return [...дома].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([д, h]) => ({n: h.n, чья: `числился за ${д}`
+      + (h.ses.size ? ` · ${h.ses.size > 1 ? 'подходы' : 'подход'} ${[...h.ses].sort((a, b) => a - b).join(', ')}` : '')}));
+  };
+  const дома = чьи('other'), чужих = дома.reduce((t, h) => t + h.n, 0), своих = (l.qty || 0) - чужих;
+  const bits = [];
+  if(l.written) bits.push(`была списана${l.written > 1 ? ' · ' + l.written : ''}`, ...чьи('written').map(h => h.чья));
+  if(l.sold) bits.push(`ушла с заказом${l.sold > 1 ? ' · ' + l.sold : ''}`);
+  if(l.back) bits.push(`числилась, на ревизии${l.back_date ? ' ' + audDay(l.back_date) : ''} не найдена${l.back > 1 ? ' · ' + l.back : ''}`);
+  const части = дома.map(h => [h.n, [h.чья], ' far']);
+  if(своих > 0 || !части.length) части.push([своих, bits, '']);
+  else части[части.length - 1][1].push(...bits);
+  return части.map(([n, b, far]) => `<div class="aud-r">${_audImg(l.id)}
+      <span class="ord-r-n">${esc(l.name)}${b.length ? `<span class="aud-r-s${far}">${esc(b.join(' · '))}</span>` : ''}</span>
+      <span class="aud-d"><b class="warn">+${fmtQty(n)}${кор(l)}</b></span></div>`).join('');
 }
 
 async function supClaim(sid, oid){

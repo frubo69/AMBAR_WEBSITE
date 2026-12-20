@@ -249,11 +249,13 @@ async def main():
        (st, r.get("day"), await d.audit_scans.count_documents({"district": O, "day": K3}),
         await d.audit_scans_dropped.count_documents({"district": O, "day": K3})), (200, K3, 0, 1))
 
-    print("G. Водитель района сканирует в текущую")
+    print("G. У водителя района ревизия своя, к ревизиям старшего она не относится")
     class Rq(dict):
-        pass
-    rq = Rq(driver={"district": O})
-    eq("район и ключ водителя", await DA._where(rq), (O, K3))
+        query = {}
+    eq("район и ключ водителя: свой номер, а не текущая старшего", await DA._where(Rq(driver={"district": O})),
+       (O, f"{DAY}.d01", {}))
+    Rq.query = {"day": K3}
+    eq("и по ключу старшего он попадает в свою", (await DA._where(Rq(driver={"district": O})))[1], f"{DAY}.d01")
 
     print(("\nПРОВАЛЫ: " + ", ".join(FAIL)) if FAIL else "\nвсё сошлось")
     return 1 if FAIL else 0

@@ -116,7 +116,7 @@ function mvLine(pid, from, qty, got){
 function fresh(){
   const t = now();
   return {
-    v: 2, day: day(), born: t,
+    v: 3, day: day(), born: t,
     sh: {opened: false, opened_at: 0, closed: false, closed_at: 0},
     ord: [], ev: {}, chat: {},
     sup: {
@@ -144,16 +144,16 @@ function fresh(){
             lines: [mvLine('p6', 'jvc', 2)]},
     exp: [], noexp: {}, asked: [], wo: [], seq: 0, scans: 0,
     cr: null,               // просьба закрыть смену раньше
-    // Ревизия района (владелец, 19 сен 2026): та же, что у старшего, без денег.
-    aud: {state: 'idle', started_at: 0, started_by: '', finished_at: 0, finished_by: '',
-          note: '', codes: {}},
+    // Ревизия района: экран и действия те же, что у старшего, склад она не
+    // меняет (владелец, 20 дек 2026). codes: код → {pid, ses, at}.
+    aud: audFresh(1),
   };
 }
 let S = (function(){
   try{
     const raw = LS.get(KEY);
     const s = raw ? JSON.parse(raw) : null;
-    if(s && s.v === 2 && s.day === day()) return s;
+    if(s && s.v === 3 && s.day === day()) return s;
   }catch(e){}
   return fresh();
 })();
@@ -390,67 +390,79 @@ function summary(){
   };
 }
 /* ── ревизия района ──────────────────────────────────────────────────────
-   На полке демо-района числится десять единиц с QR-кодом: четыре Absolut,
-   три Gordon's (и ещё одна бутылка без кода — камера её не видит), два
-   Jameson и коробка пива (код пива = полкоробки). Камера показа находит не
-   всё: второго Jameson на полке нет, зато попадается бутылка, числящаяся на
-   B1. Итог выходит как в жизни — с недостачей и с лишней. */
+   На полке демо-района числится одиннадцать единиц: четыре Absolut, четыре
+   Gordon's (у одной бутылки кода нет — камера её не видит), два Jameson и
+   коробка пива (код пива = полкоробки). Камера показа находит не всё: второго
+   Jameson на полке нет, зато попадается бутылка, числившаяся на B1. Итог
+   выходит как в жизни — с недостачей и с лишней. */
 const AUD_SHELF = [
-  {id: 'p1',  no: 1, unit: 1,  coded: 4, noqr: 0},
-  {id: 'p55', no: 2, unit: 1,  coded: 3, noqr: 1},
-  {id: 'p14', no: 3, unit: 1,  coded: 2, noqr: 0},
-  {id: 'p31', no: 4, unit: 12, coded: 1, noqr: 0},
+  {id: 'p1',  no: 1, unit: 1,  expected: 4, coded: 4},
+  {id: 'p55', no: 2, unit: 1,  expected: 4, coded: 3},
+  {id: 'p14', no: 3, unit: 1,  expected: 2, coded: 2},
+  {id: 'p31', no: 4, unit: 24, expected: 1, coded: 1},
 ];
 const AUD_HOME = 'alguses';                     // чей чужой код попадётся
 const AUD_SEES = ['p1', 'p1', 'p1', 'p1', 'p55', 'p55', 'p55', 'p14',
                   'p31', 'p31', 'p12'];         // порядок бутылок на полке
+function audFresh(n){
+  return {n: n, state: 'idle', started_at: 0, started_by: '', finished_at: 0, finished_by: '', note: '', codes: {}};
+}
+const audKey = () => S.day + '.d0' + S.aud.n;
 const audQty = pid => (P[pid] && P[pid].pack) ? 0.5 : 1;
 const audOur = pid => AUD_SHELF.some(r => r.id === pid);
-function audCount(pid){
-  let q = 0;
-  Object.keys(S.aud.codes).forEach(function(c){ if(S.aud.codes[c] === pid) q += audQty(pid); });
-  return num(q);
-}
+const audScans = () => Object.keys(S.aud.codes).map(c => ({code: c, ...S.aud.codes[c]}));
+const audCount = pid => num(audScans().reduce((q, s) => q + (s.pid === pid ? audQty(pid) : 0), 0));
 function audRows(){
-  const rows = AUD_SHELF.map(r => ({id: r.id, name: P[r.id].name, no: r.no, unit: r.unit,
-                                    coded: r.coded, actual: audCount(r.id), noqr: r.noqr}));
-  Object.keys(S.aud.codes).forEach(function(c){
-    const pid = S.aud.codes[c];
-    if(audOur(pid) || rows.some(r => r.id === pid)) return;
-    rows.push({id: pid, name: P[pid] ? P[pid].name : 'Бутылка', no: rows.length + 1,
-               unit: 1, coded: 0, actual: audCount(pid), noqr: 0});
+  const row = function(r){
+    const нашли = audCount(r.id), чуж = audOur(r.id) ? 0 : нашли, мало = num(Math.max(0, r.coded - нашли + чуж));
+    return {id: r.id, name: P[r.id] ? P[r.id].name : 'Бутылка', no: r.no, unit: r.unit, expected: r.expected,
+            coded: r.coded, actual: нашли, diff: мало, noqr: num(r.expected - r.coded), other: чуж,
+            other_from: чуж ? DCODE[AUD_HOME] : '', zero: 0,
+            missing: Array.from({length: Math.round(мало / audQty(r.id))}, (_, i) =>
+              ({label: r.id + '#00000' + (i + 1), code: 'demo-' + r.id + '-' + i, from_code: '', moved_at: '',
+                at: iso(S.born - 2 * 864e5)}))};
+  };
+  const rows = AUD_SHELF.map(row);
+  audScans().forEach(function(s){
+    if(!rows.some(r => r.id === s.pid))
+      rows.push(row({id: s.pid, no: rows.length + 1, unit: 1, expected: 0, coded: 0}));
   });
   return rows;
 }
-function audView(rows){
-  const a = S.aud, short = [], over = [];
-  rows.forEach(function(r){
-    const d = num(r.coded - r.actual);
-    if(d > 0) short.push({id: r.id, name: r.name, qty: d, unit: r.unit});
-    else if(d < 0) over.push({id: r.id, name: r.name, qty: -d, unit: r.unit,
-                              homes: [DCODE[AUD_HOME]], written: 0, sold: 0});
+// Подходы — последний сверху, бутылка с чужого района своей строкой.
+function audSessions(){
+  const by = new Map();
+  audScans().sort((a, b) => a.at - b.at).forEach(function(s){
+    if(!by.has(s.ses)) by.set(s.ses, []);
+    by.get(s.ses).push(s);
   });
-  const done = a.state === 'pending' || a.state === 'closed';
-  return {state: a.state, started_at: a.started_at ? iso(a.started_at) : '',
-          started_by: a.started_by, finished_at: a.finished_at ? iso(a.finished_at) : '',
-          finished_by: a.finished_by, finished_kind: a.finished_at ? 'driver' : '',
-          note: a.note, closed_at: '', alien: 0,
-          short: done ? short : [], over: done ? over : [],
-          short_done: false, over_done: false};
+  return [...by].map(function([id, list], i){
+    const items = new Map();
+    list.forEach(function(s){
+      const x = items.get(s.pid) || {id: s.pid, name: P[s.pid].name, qty: 0};
+      x.qty = num(x.qty + audQty(s.pid));
+      if(!audOur(s.pid)) x.home_code = DCODE[AUD_HOME];
+      items.set(s.pid, x);
+    });
+    return {id: id, no: i + 1, from: iso(list[0].at), to: iso(list[list.length - 1].at), by_name: ME.name,
+            n: list.length, odd: list.filter(s => !audOur(s.pid)).length, items: [...items.values()]};
+  }).reverse();
 }
 function audFull(){
-  const rows = audRows();
-  const t = {coded: 0, actual: 0, noqr: 0, short: 0, over: 0};
-  rows.forEach(function(r){
-    t.coded += r.coded; t.actual += r.actual; t.noqr += r.noqr;
-    const d = r.coded - r.actual;
-    if(d > 0) t.short += d; else if(d < 0) t.over += -d;
-  });
-  Object.keys(t).forEach(function(k){ t[k] = num(t[k]); });
+  const a = S.aud, rows = audRows(), done = a.state === 'pending';
+  const line = (r, qty) => ({id: r.id, name: r.name, qty: qty, unit: r.unit});
   return {district: ME.district, district_code: ME.district_code, district_name: ME.district_name,
-          day: S.day, coded_codes: AUD_SHELF.reduce((a, r) => a + r.coded, 0),
-          rows: rows, totals: t, scan: {total: Object.keys(S.aud.codes).length, odd: 0},
-          audit: audView(rows)};
+          day: audKey(), coded: AUD_SHELF.reduce((n, r) => n + r.coded, 0), rows: rows,
+          totals: {positions: rows.length, scan_qty: num(rows.reduce((n, r) => n + r.actual, 0))},
+          scan: {total: audScans().length, odd: audScans().filter(s => !audOur(s.pid)).length},
+          sessions: audSessions(),
+          audit: {state: a.state, date: a.started_at ? S.day : '', started_at: a.started_at ? iso(a.started_at) : '',
+                  started_by: a.started_by, finished_at: a.finished_at ? iso(a.finished_at) : '',
+                  finished_by: a.finished_by, closed_at: '', note: a.note, alien: 0,
+                  short: done ? rows.filter(r => r.diff > 0).map(r => line(r, r.diff)) : [],
+                  over: done ? rows.filter(r => r.other).map(r => ({...line(r, r.other), written: 0, sold: 0, back: 0,
+                    codes: audScans().filter(s => s.pid === r.id).map(s => ({verdict: 'other', home_code: DCODE[AUD_HOME],
+                      qty: audQty(s.pid), ses: (audSessions().find(x => x.id === s.ses) || {}).no}))})) : []}};
 }
 
 // Две пачки — как на боевом сервере (cash_math.piles): выручка (валюта как
@@ -861,54 +873,66 @@ function route(path, opts){
   }
 
   /* ── ревизия района ── */
-  if(p === '/api/driver/audit/brief')
-    return {state: S.aud.state, district_code: ME.district_code, district_name: ME.district_name,
-            scans: S.aud.state === 'running' ? Object.keys(S.aud.codes).length : 0};
-  if(p === '/api/driver/audit' && m === 'GET') return audFull();
-  if(p === '/api/driver/audit/start'){
-    if(S.aud.finished_at) return {ok: false, error: 'finished', ...audFull()};
-    if(S.aud.state !== 'running'){
-      S.aud.state = 'running'; S.aud.started_at = now(); S.aud.started_by = ME.name; save();
+  if(p.indexOf('/api/driver/audit') === 0){
+    const a = S.aud, лист = (ok, error) => ({ok: ok, ...(error ? {error: error} : {}), ...audFull()});
+    const идёт = a.state === 'running', отказ = a.finished_at ? 'finished' : 'not_started';
+    if(p === '/api/driver/audit/brief')
+      return {state: a.state, district_code: ME.district_code, district_name: ME.district_name,
+              scans: audScans().length, off: false};
+    if(p === '/api/driver/audit') return audFull();
+    if(p === '/api/driver/audit/start'){
+      if(a.finished_at) return лист(false, 'finished');
+      if(!идёт) Object.assign(a, {state: 'running', started_at: now(), started_by: ME.name});
+      save(); return лист(true);
     }
-    return {ok: true, ...audFull()};
-  }
-  if(p === '/api/driver/audit/scan'){
+    if(p === '/api/driver/audit/restart'){
+      if(!a.finished_at) return лист(false, 'not_finished');
+      S.aud = Object.assign(audFresh(a.n + 1), {state: 'running', started_at: now(), started_by: ME.name});
+      save(); return лист(true);
+    }
+    if(p === '/api/driver/audit/reopen'){
+      if(!a.finished_at) return лист(false, 'not_finished');
+      Object.assign(a, {state: 'running', finished_at: 0, finished_by: '', note: ''});
+      save(); return лист(true);
+    }
+    if(p === '/api/driver/audit/cancel'){
+      if(!идёт) return лист(false, a.finished_at ? 'already_finished' : 'not_started');
+      S.aud = audFresh(a.n + 1);
+      save(); return лист(true);
+    }
+    if(p === '/api/driver/audit/finish'){
+      if(!идёт) return лист(false, отказ);
+      if(!audScans().length) return лист(false, 'no_scans');
+      Object.assign(a, {state: 'pending', finished_at: now(), finished_by: ME.name,
+                        note: String(body.note || '').slice(0, 300)});
+      save(); return лист(true);
+    }
+    if(p === '/api/driver/audit/scan' && m === 'GET'){
+      const counts = {};
+      audScans().forEach(function(s){ counts[s.pid] = audCount(s.pid); });
+      return {counts: counts, total: audScans().length, odd: audScans().filter(s => !audOur(s.pid)).map(s =>
+                ({code: s.code, verdict: 'other', label: s.pid + '#000001', name: P[s.pid].name, at: iso(s.at)}))};
+    }
+    if(!идёт) return {ok: false, error: отказ};
     const code = String(body.code || '');
+    if(p === '/api/driver/audit/undo'){
+      delete a.codes[code]; save();
+      return {ok: true, code: code, total: audScans().length, positions: audRows().filter(r => r.actual).length};
+    }
+    if(p === '/api/driver/audit/foreign-drop'){
+      const чужие = audScans().filter(s => !audOur(s.pid)).map(s => s.code);
+      чужие.forEach(function(c){ delete a.codes[c]; }); save();
+      return {ok: true, removed: чужие.length, codes: чужие};
+    }
+    // scan
     if(!code) return {ok: false, error: 'empty_code'};
-    if(S.aud.finished_at) return {ok: false, error: 'finished'};
-    if(S.aud.state !== 'running'){
-      S.aud.state = 'running'; S.aud.started_at = now(); S.aud.started_by = ME.name;
-    }
-    const pid = code.split('-')[1] || 'p1';
-    const fresh_ = !S.aud.codes[code];
-    if(fresh_){ S.aud.codes[code] = pid; save(); }
-    const our = audOur(pid);
-    return {ok: true, new: fresh_, code: code, verdict: our ? 'ok' : 'other',
-            product_id: pid, name: P[pid] ? P[pid].name : 'Бутылка',
-            label: (our ? ME.district_code : DCODE[AUD_HOME]) + '-' + (1000 + Object.keys(S.aud.codes).length),
-            home: our ? ME.district : AUD_HOME,
-            home_code: our ? ME.district_code : DCODE[AUD_HOME],
+    const pid = code.split('-')[1] || 'p1', новая = !a.codes[code], our = audOur(pid), дом = our ? ME.district : AUD_HOME;
+    if(новая){ a.codes[code] = {pid: pid, ses: String(body.ses || ''), at: now()}; save(); }
+    return {ok: true, new: новая, code: code, verdict: our ? 'ok' : 'other', product_id: pid,
+            name: P[pid] ? P[pid].name : 'Бутылка', label: pid + '#00000' + audScans().length,
+            home: дом, home_code: DCODE[дом], home_name: DNAME[дом], foreign_run: our ? 0 : 1, foreign_stop: 5,
             count: audCount(pid), unit: (AUD_SHELF.find(r => r.id === pid) || {}).unit || 1,
-            total: num(Object.keys(S.aud.codes).length), positions: audRows().filter(r => r.actual).length};
-  }
-  if(p === '/api/driver/audit/undo'){
-    if(S.aud.finished_at) return {ok: false, error: 'finished'};
-    const code = String(body.code || '');
-    if(S.aud.codes[code]){ delete S.aud.codes[code]; save(); }
-    return {ok: true, code: code, total: Object.keys(S.aud.codes).length,
-            positions: audRows().filter(r => r.actual).length};
-  }
-  if(p === '/api/driver/audit/cancel'){
-    if(S.aud.finished_at) return {ok: false, error: 'already_finished', ...audFull()};
-    S.aud.state = 'idle'; S.aud.started_at = ''; S.aud.codes = {}; save();
-    return {ok: true, ...audFull()};
-  }
-  if(p === '/api/driver/audit/finish'){
-    if(S.aud.finished_at) return {ok: false, error: 'finished', ...audFull()};
-    S.aud.state = 'pending'; S.aud.finished_at = now(); S.aud.finished_by = ME.name;
-    S.aud.note = String(body.note || '').slice(0, 300);
-    save();
-    return {ok: true, ...audFull()};
+            total: audScans().length, positions: audRows().filter(r => r.actual).length};
   }
 
   /* ── справочники ── */
@@ -1041,9 +1065,7 @@ function nextCode(id){
   if(id === 'audVid'){
     // Ревизия: бутылки полки по порядку, каждая — один раз за проход.
     const шли = {};
-    Object.keys(S.aud.codes).forEach(function(c){
-      const pid = S.aud.codes[c]; шли[pid] = (шли[pid] || 0) + 1;
-    });
+    audScans().forEach(function(s){ шли[s.pid] = (шли[s.pid] || 0) + 1; });
     for(let i = 0; i < AUD_SEES.length; i++){
       const pid = AUD_SEES[i];
       const было = AUD_SEES.slice(0, i).filter(x => x === pid).length;

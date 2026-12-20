@@ -91,13 +91,17 @@ async def main():
     print("── водитель — тот же отказ ────────────────────────────────────")
     import driver_audit as DA
     await подготовить("ambar_no_scans_3", 3)
-    req = make_mocked_request("POST", "/api/driver/audit/finish")
-    req._read_bytes = json.dumps({"note": ""}).encode()
-    req["driver"] = {"name": "Тест-водитель", "district": РАЙОН}
-    req["tg"] = {"id": 101}
-    resp = await DA.handle_finish(req)
-    body = json.loads(resp.text)
-    eq("ok: false, no_scans", (body.get("ok"), body.get("error")), (False, "no_scans"))
+    async def водитель(ручка):
+        req = make_mocked_request("POST", "/api/driver/audit")
+        req._read_bytes = json.dumps({"note": ""}).encode()
+        req["driver"] = {"name": "Тест-водитель", "district": РАЙОН}
+        req["tg"] = {"id": 101}
+        return json.loads((await ручка(req)).text)
+    eq("своей ревизии не начинал — завершать нечего, ревизия старшего не в счёт",
+       (await водитель(DA.handle_finish)).get("error"), "not_started")
+    eq("начал свою", (await водитель(DA.handle_start))["audit"]["state"], "running")
+    body = await водитель(DA.handle_finish)
+    eq("ok: false, no_scans, ревизия идёт", (body.get("ok"), body.get("error"), body["audit"]["state"]), (False, "no_scans", "running"))
     eq("пересчёта нет и у водителя", await db._db.stock_counts.count_documents({"district": РАЙОН, "day": ДЕНЬ}), 0)
     eq("склад как был", await склад(), 3.0)
 

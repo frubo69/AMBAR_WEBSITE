@@ -180,9 +180,8 @@ async def main():
     eq("своя бутылка — в списке «не поднесли к камере»",
        [m["code"] for m in next(r for r in sheet["rows"] if r["id"] == "p1").get("missing") or []], ["OWN1"])
     d = DA._sheet(sheet, await db.audit_get(O, DAY) or {})
-    eq("лист водителя: нашли 0 из 1 своих; недостача 1, лишних 1",
-       ([(r["actual"], r["coded"]) for r in d["rows"] if r["id"] == "p1"], d["totals"]["short"], d["totals"]["over"]),
-       ([(0, 1)], 1, 1))
+    eq("лист водителя — с теми же числами: лежит 1, своей не хватает, чужая 1 (с 20 дек 2026 он как у старшего)",
+       (ln(d, "p1"), ln(d, "p1") == ln(sheet, "p1")), ((1, 1, 1, 1), True))
     rep = await finish()
     a = rep["audit"]
     eq("отчёт: недостача 1 своей", [(l["id"], l["qty"]) for l in (a["short"] or {}).get("lines") or []], [("p1", 1)])

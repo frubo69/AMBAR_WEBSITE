@@ -59,6 +59,9 @@ async def connect():
         # скана, и без индекса это перебор всего прохода на каждую бутылку.
         await _db.audit_scans.create_index([("district", 1), ("day", 1)])
         await _db.stock_audits.create_index([("district", 1), ("day", 1)], unique=True)
+        # Ревизия водителя — в своих коллекциях (audit_is_driver), с теми же индексами.
+        await _db.driver_audit_scans.create_index([("district", 1), ("day", 1)])
+        await _db.driver_audits.create_index([("district", 1), ("day", 1)], unique=True)
         await _db.shift_days.create_index([("day", 1)])
         # Страховка на случай незакрытой смены: полтора суток без обновлений —
         # и запись о положении водителя уходит сама. Срок считается от «at», а
@@ -2136,6 +2139,11 @@ async def get_debtors() -> list:
 async def save_stock_count(district: str, day: str, doc: dict):
     db = _db_or_none()
     if db is None: return
+    if audit_is_driver(day):
+        # Ревизия водителя склад не меняет (владелец, 20 дек 2026): снимка от
+        # неё не бывает ни при каком пути сюда.
+        log.error(f"[stock] снимок склада от ревизии водителя не записан: {district} {day}")
+        return
     await db.stock_counts.update_one(
         {"district": district, "day": day}, {"$set": doc}, upsert=True)
 
@@ -5807,12 +5815,37 @@ def _audit_key(district: str, day: str, code: str) -> str:
     return f"{district}:{day}:{code}"
 
 
+# Ревизия водителя — отдельная от ревизии старшего (владелец, 20 дек 2026:
+# «ревизия водителей не должна влиять на склад никаким образом. Она просто
+# должна оповещать старшего, что ревизия была проведена»). Ключ у неё свой —
+# день с номером через d: «2026-12-20.d01», — и по ключу же выбирается, где она
+# лежит: driver_audits, driver_audit_scans, driver_audit_scans_dropped. Поэтому
+# функции ниже, которые получают (район, ключ), работают с обеими, а всё, что
+# читает ревизии без ключа, — склад, история, «Решения по ревизиям», идущие и
+# незавершённые, наклейки — ревизий водителей не видит вовсе.
+def audit_is_driver(key) -> bool:
+    """Ключ ревизии водителя: «2026-12-20.d01»."""
+    return str(key or "")[10:12] == ".d"
+
+
+def _audits_of(db, key):
+    return db.driver_audits if audit_is_driver(key) else db.stock_audits
+
+
+def _scans_of(db, key):
+    return db.driver_audit_scans if audit_is_driver(key) else db.audit_scans
+
+
+def _scans_off(db, key):
+    return db.driver_audit_scans_dropped if audit_is_driver(key) else db.audit_scans_dropped
+
+
 async def audit_scan_add(district: str, day: str, code: str, doc: dict) -> bool:
     """Записать бутылку в проход. False — эту уже сканировали сегодня."""
     db = _db_or_none()
     if db is None: return False
     try:
-        await db.audit_scans.insert_one({
+        await _scans_of(db, day).insert_one({
             "_id": _audit_key(district, day, code), "district": district,
             "day": day, "code": code, **doc})
         return True
@@ -5825,7 +5858,7 @@ async def audit_scan_update(district: str, day: str, code: str, fields: dict) ->
     теперь это бутылка с позицией, и в счёт прохода она входит."""
     db = _db_or_none()
     if db is None: return False
-    r = await db.audit_scans.update_one({"_id": _audit_key(district, day, code)},
+    r = await _scans_of(db, day).update_one({"_id": _audit_key(district, day, code)},
                                         {"$set": dict(fields)})
     return bool(r.matched_count)
 
@@ -5834,7 +5867,7 @@ async def audit_scan_del(district: str, day: str, code: str) -> bool:
     """Убрать последний скан — тот, что человек только что сделал зря."""
     db = _db_or_none()
     if db is None: return False
-    r = await db.audit_scans.delete_one({"_id": _audit_key(district, day, code)})
+    r = await _scans_of(db, day).delete_one({"_id": _audit_key(district, day, code)})
     return bool(r.deleted_count)
 
 
@@ -5858,7 +5891,7 @@ async def audit_sessions(district: str, day: str, own=()) -> list:
     они остаются в общей строке."""
     db = _db_or_none()
     if db is None: return []
-    rows = await db.audit_scans.find({"district": district, "day": day}) \
+    rows = await _scans_of(db, day).find({"district": district, "day": day}) \
                                .sort("at", 1).to_list(length=20000)
     out, cur = [], None
     for r in rows:
@@ -5910,13 +5943,13 @@ async def audit_scans_archive(district: str, day: str, stamp: str) -> int:
     бывают сотни сканов, и по ним потом разбирают, что именно считали."""
     db = _db_or_none()
     if db is None: return 0
-    rows = await db.audit_scans.find({"district": district, "day": day}).to_list(length=20000)
+    rows = await _scans_of(db, day).find({"district": district, "day": day}).to_list(length=20000)
     if not rows:
         return 0
     for r in rows:
         r["src_id"] = r.pop("_id"); r["dropped"] = stamp
-    await db.audit_scans_dropped.insert_many(rows)
-    await db.audit_scans.delete_many({"district": district, "day": day})
+    await _scans_off(db, day).insert_many(rows)
+    await _scans_of(db, day).delete_many({"district": district, "day": day})
     return len(rows)
 
 
@@ -5928,7 +5961,7 @@ async def audit_foreign_tail(district: str, day: str, home: str, limit: int = 20
     db = _db_or_none()
     if db is None or not home: return []
     out = []
-    async for s in db.audit_scans.find({"district": district, "day": day},
+    async for s in _scans_of(db, day).find({"district": district, "day": day},
                                        {"code": 1, "verdict": 1, "home": 1}) \
                                  .sort("at", -1).limit(int(limit)):
         if (s.get("verdict") or "") != "other" or (s.get("home") or "") != home:
@@ -5944,15 +5977,15 @@ async def audit_scans_archive_codes(district: str, day: str, codes: list, stamp:
     db = _db_or_none()
     if db is None or not codes: return 0
     ids = [_audit_key(district, day, c) for c in codes]
-    rows = await db.audit_scans.find({"_id": {"$in": ids}}).to_list(length=len(ids))
+    rows = await _scans_of(db, day).find({"_id": {"$in": ids}}).to_list(length=len(ids))
     if not rows:
         return 0
     for r in rows:
         r["src_id"] = r.pop("_id"); r["dropped"] = stamp
         if why:
             r["dropped_why"] = why
-    await db.audit_scans_dropped.insert_many(rows)
-    await db.audit_scans.delete_many({"_id": {"$in": [r["src_id"] for r in rows]}})
+    await _scans_off(db, day).insert_many(rows)
+    await _scans_of(db, day).delete_many({"_id": {"$in": [r["src_id"] for r in rows]}})
     return len(rows)
 
 
@@ -5960,15 +5993,19 @@ async def audit_scans_at(keys) -> dict:
     """{(район, день, код): {at, pid, verdict, qty}} — видела ли камера ревизии
     эти коды: по ключам прохода, без чтения всех его сканов."""
     db = _db_or_none()
-    ids = [_audit_key(*k) for k in keys or ()]
-    if db is None or not ids: return {}
+    keys = list(keys or ())
+    if db is None or not keys: return {}
     out = {}
-    async for s in db.audit_scans.find(
-            {"_id": {"$in": ids}},
-            {"district": 1, "day": 1, "code": 1, "at": 1, "product_id": 1, "verdict": 1, "qty": 1}):
-        out[(s.get("district"), s.get("day"), str(s.get("code") or ""))] = {
-            "at": _dt_utc(s.get("at")), "pid": s.get("product_id") or "",
-            "verdict": s.get("verdict") or "", "qty": _qn(s.get("qty") or 1) or 1}
+    for водителя in (False, True):
+        свои = [k for k in keys if audit_is_driver(k[1]) == водителя]
+        if not свои:
+            continue
+        async for s in _scans_of(db, свои[0][1]).find(
+                {"_id": {"$in": [_audit_key(*k) for k in свои]}},
+                {"district": 1, "day": 1, "code": 1, "at": 1, "product_id": 1, "verdict": 1, "qty": 1}):
+            out[(s.get("district"), s.get("day"), str(s.get("code") or ""))] = {
+                "at": _dt_utc(s.get("at")), "pid": s.get("product_id") or "",
+                "verdict": s.get("verdict") or "", "qty": _qn(s.get("qty") or 1) or 1}
     return out
 
 
@@ -5981,7 +6018,7 @@ async def audit_scans_gone(district: str, day: str, codes=None) -> list:
     q = {"district": district, "day": day, "dropped_why": "deleted"}
     if codes is not None:
         q["code"] = {"$in": list(codes)}
-    return await db.audit_scans_dropped.find(q).sort("at", 1).to_list(length=5000)
+    return await _scans_off(db, day).find(q).sort("at", 1).to_list(length=5000)
 
 
 async def audit_scan_back(rec: dict, fields: dict) -> bool:
@@ -5992,10 +6029,10 @@ async def audit_scan_back(rec: dict, fields: dict) -> bool:
     if db is None or not rec or not rec.get("src_id"): return False
     doc = {k: v for k, v in rec.items() if k not in ("_id", "src_id", "dropped", "dropped_why")}
     try:
-        await db.audit_scans.insert_one({**doc, **fields, "_id": rec["src_id"]})
+        await _scans_of(db, rec.get("day")).insert_one({**doc, **fields, "_id": rec["src_id"]})
     except DuplicateKeyError:
-        await db.audit_scans.update_one({"_id": rec["src_id"]}, {"$set": dict(fields)})
-    await db.audit_scans_dropped.delete_one({"_id": rec["_id"]})
+        await _scans_of(db, rec.get("day")).update_one({"_id": rec["src_id"]}, {"$set": dict(fields)})
+    await _scans_off(db, rec.get("day")).delete_one({"_id": rec["_id"]})
     return True
 
 
@@ -6013,7 +6050,7 @@ async def audit_scan_counts(district: str, day: str) -> dict:
     у них нет позиции, и приписать их некуда."""
     db = _db_or_none()
     if db is None: return {}
-    cur = db.audit_scans.aggregate([
+    cur = _scans_of(db, day).aggregate([
         {"$match": {"district": district, "day": day, "product_id": {"$ne": ""}}},
         {"$group": {"_id": "$product_id", "n": {"$sum": QR_QTY}}}])
     return {d["_id"]: _qn(d["n"]) for d in await cur.to_list(length=800) if d["_id"]}
@@ -6029,7 +6066,7 @@ async def audit_scan_spans(district: str, day: str) -> dict:
     момента её ещё считали (см. stock_routes._gone_after)."""
     db = _db_or_none()
     if db is None: return {}
-    cur = db.audit_scans.aggregate([
+    cur = _scans_of(db, day).aggregate([
         {"$match": {"district": district, "day": day, "product_id": {"$ne": ""}}},
         {"$group": {"_id": "$product_id", "at": {"$min": "$at"}, "last": {"$max": "$at"}}}])
     out = {}
@@ -6055,7 +6092,7 @@ async def audit_scan_marks(district: str, day: str) -> dict:
     db = _db_or_none()
     if db is None: return {}
     out = {}
-    async for s in db.audit_scans.find(
+    async for s in _scans_of(db, day).find(
             {"district": district, "day": day},
             {"_id": 0, "code": 1, "at": 1, "product_id": 1, "verdict": 1, "home": 1, "qty": 1}):
         at = s.get("at")
@@ -6075,7 +6112,7 @@ async def audit_scan_others(district: str, day: str) -> dict:
     db = _db_or_none()
     if db is None: return {}
     out = {}
-    async for s in db.audit_scans.find(
+    async for s in _scans_of(db, day).find(
             {"district": district, "day": day, "verdict": "other", "product_id": {"$nin": [None, ""]}},
             {"_id": 0, "code": 1, "product_id": 1, "qty": 1}):
         out[str(s.get("code") or "")] = (s.get("product_id") or "", _qn(s.get("qty") or 1) or 1)
@@ -6223,7 +6260,7 @@ async def audit_scan_odd(district: str, day: str, limit: int = 60) -> list:
     чужой точки и уже списанные. Каждая такая — вопрос, а не ошибка скана."""
     db = _db_or_none()
     if db is None: return []
-    cur = db.audit_scans.find({"district": district, "day": day,
+    cur = _scans_of(db, day).find({"district": district, "day": day,
                                "verdict": {"$ne": "ok"}}).sort("at", -1).limit(limit)
     return await cur.to_list(length=limit)
 
@@ -6231,10 +6268,10 @@ async def audit_scan_odd(district: str, day: str, limit: int = 60) -> list:
 async def audit_scan_stats(district: str, day: str) -> dict:
     db = _db_or_none()
     if db is None: return {"total": 0, "odd": 0, "at": ""}
-    total = await db.audit_scans.count_documents({"district": district, "day": day})
-    odd = await db.audit_scans.count_documents(
+    total = await _scans_of(db, day).count_documents({"district": district, "day": day})
+    odd = await _scans_of(db, day).count_documents(
         {"district": district, "day": day, "verdict": {"$ne": "ok"}})
-    last = await db.audit_scans.find({"district": district, "day": day}) \
+    last = await _scans_of(db, day).find({"district": district, "day": day}) \
                                .sort("at", -1).limit(1).to_list(length=1)
     return {"total": int(total), "odd": int(odd),
             "at": str((last[0].get("at") if last else "") or "")}
@@ -6245,7 +6282,7 @@ async def audit_scan_clear(district: str, day: str) -> int:
     считали не ту полку: дочищать по одной бутылке — не вариант."""
     db = _db_or_none()
     if db is None: return 0
-    r = await db.audit_scans.delete_many({"district": district, "day": day})
+    r = await _scans_of(db, day).delete_many({"district": district, "day": day})
     return int(r.deleted_count)
 
 
@@ -6254,7 +6291,7 @@ async def audit_scan_codes(district: str, day: str) -> list:
     чужую перевозят сюда, списанную возвращают в остаток."""
     db = _db_or_none()
     if db is None: return []
-    cur = db.audit_scans.find({"district": district, "day": day},
+    cur = _scans_of(db, day).find({"district": district, "day": day},
                               {"_id": 0, "code": 1, "product_id": 1, "verdict": 1,
                                "home": 1, "product_name": 1})
     return await cur.to_list(length=5000)
@@ -6269,7 +6306,7 @@ async def audit_scan_codes(district: str, day: str) -> list:
 async def audit_get(district: str, day: str) -> dict | None:
     db = _db_or_none()
     if db is None: return None
-    return await db.stock_audits.find_one({"district": district, "day": day}, {"_id": 0})
+    return await _audits_of(db, day).find_one({"district": district, "day": day}, {"_id": 0})
 
 
 async def audit_set(district: str, day: str, fields: dict) -> dict:
@@ -6277,7 +6314,7 @@ async def audit_set(district: str, day: str, fields: dict) -> dict:
     db = _db_or_none()
     if db is None: return {}
     from pymongo import ReturnDocument
-    doc = await db.stock_audits.find_one_and_update(
+    doc = await _audits_of(db, day).find_one_and_update(
         {"district": district, "day": day},
         {"$set": {**fields, "district": district, "day": day}},
         upsert=True, projection={"_id": 0}, return_document=ReturnDocument.AFTER)
@@ -6289,7 +6326,7 @@ async def audit_unset(district: str, day: str, fields: list) -> dict:
     db = _db_or_none()
     if db is None: return {}
     from pymongo import ReturnDocument
-    doc = await db.stock_audits.find_one_and_update(
+    doc = await _audits_of(db, day).find_one_and_update(
         {"district": district, "day": day},
         {"$unset": {f: "" for f in fields}},
         projection={"_id": 0}, return_document=ReturnDocument.AFTER)
@@ -6408,6 +6445,28 @@ async def audits_pending() -> list:
     return await db.stock_audits.find(
         {"finished_at": {"$exists": True}, "closed_at": {"$exists": False}},
         {"_id": 0}).to_list(length=100)
+
+
+async def driver_audits_of(district: str, limit: int = 40) -> list:
+    """Ревизии водителей района, свежие первыми (ключ растёт со временем), — без
+    строк и разбора: по этому списку выбирают текущую, и читают его при каждом
+    опросе вкладки «Товар»."""
+    db = _db_or_none()
+    if db is None or not district: return []
+    return await db.driver_audits.find(
+        {"district": district},
+        {"_id": 0, "lines": 0, "short": 0, "over": 0, "back": 0, "held": 0, "result": 0}) \
+        .sort("day", -1).limit(int(limit)).to_list(length=int(limit))
+
+
+async def driver_audits_unseen() -> list:
+    """Ревизии водителей, которые провели, а старший ещё не посмотрел: строки
+    «Ревизия водителя» в чек-листе STAR."""
+    db = _db_or_none()
+    if db is None: return []
+    return await db.driver_audits.find(
+        {"finished_at": {"$exists": True}, "closed_at": {"$exists": False}},
+        {"_id": 0, "lines": 0, "back": 0, "held": 0, "result": 0}).to_list(length=100)
 
 
 async def qr_restore(code: str, district: str, by: int, at) -> bool:
@@ -6549,9 +6608,12 @@ async def qr_mark_found(code: str, district: str, day: str, at) -> bool:
     """Наклейка на ревизии: код внесли руками к бутылке, которую камера уже
     видела в ревизии района (district, day). Бутылка — в счёте той ревизии и в
     её пересчёте, поэтому приходом код не считается: qr_manual_events его не
-    видит (владелец, 4 ноя 2026). True — пометили сейчас."""
+    видит (владелец, 4 ноя 2026). True — пометили сейчас.
+
+    Ревизия водителя метку не ставит: пересчёта от неё нет, и бутылка без
+    прихода пропала бы со склада."""
     db = _db_or_none()
-    if db is None: return False
+    if db is None or audit_is_driver(day): return False
     r = await db.qr_codes.update_one(
         {"_id": code, "found": {"$exists": False}},
         {"$set": {"found": {"district": district, "day": day, "at": at}}})
@@ -6667,7 +6729,7 @@ async def audit_unscanned(district: str, day: str, pids: list, limit: int = 12) 
     кандидаты на поиск, а не приговор."""
     d = _db_or_none()
     if d is None or not pids: return {}
-    видели = {str(s["code"]) async for s in d.audit_scans.find(
+    видели = {str(s["code"]) async for s in _scans_of(d, day).find(
         {"district": district, "day": day}, {"code": 1})}
     out: dict = {}
     for pid in pids:

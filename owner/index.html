@@ -790,6 +790,7 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 .aud-r .ord-r-n{font-size:13px}
 .aud-r-s{display:block;font-size:10.5px;font-weight:600;margin-top:2px;color:var(--muted)}
 .aud-r-s.dn{color:var(--dn)}
+.aud-r-s.far{color:var(--warn)}
 .aud-n{flex:0 0 auto;display:flex;align-items:baseline;gap:5px;font-variant-numeric:tabular-nums}
 .aud-n b{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;color:var(--dn);
   min-width:26px;text-align:right;letter-spacing:-.4px}
@@ -7185,6 +7186,7 @@ button.path:active{transform:scale(.995)}
 .ses-items{padding:2px 14px 10px 51px}
 .ses-items div{display:flex;align-items:baseline;gap:10px;padding:4px 0;font-size:12.5px;color:var(--sub)}
 .ses-items span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ses-items span i{display:block;font-style:normal;font-size:10.5px;font-weight:600;color:var(--warn);margin-top:1px}
 .ses-items b{flex:0 0 auto;font-family:'Space Grotesk',sans-serif;font-weight:700;color:var(--text)}
 .ses-all{display:block;width:100%;padding:11px;border:0;border-top:1px solid rgba(255,255,255,.05);background:transparent;
   color:var(--gold2);font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
@@ -18454,7 +18456,7 @@ function audRowInfo(i){
   const r = (AUD.rows || [])[i]; if(!r) return;
   const st = r.state === 'fail' ? ['не сохранилось','bad']
            : r.state === 'dup' ? ['уже посчитана','warn']
-           : (r.verdict === 'other' && r.home_code) ? [`числится на ${r.home_code}`,'warn']
+           : (r.verdict === 'other' && r.home_code) ? [`числился за ${r.home_code}`,'warn']
            : ['посчитана','ok'];
   scanInfo(r.name || r.label, st[0], st[1], [
     _siRow('Метка', escS(r.label || ''), 'mono'),
@@ -21119,7 +21121,7 @@ function audRow(r, idle){
   // того района или ошибка пересчёта; строка этого не прячет.
   const sub = (r.noqr ? `<span class="aud-r-s dn">QR код не внесён · ${fmtQty(r.noqr / u)}</span>` : '')
             + (r.zero ? `<span class="aud-r-s dn">продано сверх остатка · ${fmtQty(r.zero / u)}</span>` : '')
-            + (r.other ? `<span class="aud-r-s dn">числится на ${escS(r.other_from || 'другой точке')} · ${fmtQty(r.other / u)}</span>` : '');
+            + (r.other ? `<span class="aud-r-s dn">числился за ${escS(r.other_from || 'другим районом')} · ${fmtQty(r.other / u)}</span>` : '');
   // Не хватает — значит есть что искать: строка открывает список бутылок,
   // которых камера не видела (владелец, 24 сен 2026: «что теперь с
   // недостачей?»). Без списка «не хватает 1» идти к полке не с чем.
@@ -21287,6 +21289,8 @@ function audMore(){ STK.audMore = !STK.audMore; _audHap('sel'); audPage(); }
 // к списку — и хочет видеть, сколько было в последнем и в предыдущих. Карточка
 // между итогом и позициями: последние три подхода, остальные по «все N»;
 // нажатие на подход раскрывает, что именно в нём сняли. Пустых подходов нет.
+// Бутылка с чужого района — своей строкой: «числился за B3» (владелец, 20 дек
+// 2026). У бутылок этого района не пишем ничего.
 function audSesHtml(sh){
   // Раскрытый подход и «все подходы» — про одну ревизию: у другой (другой район,
   // другой день из истории) карточка открывается свёрнутой.
@@ -21307,7 +21311,8 @@ function audSesHtml(sh){
         <span class="ses-b"><b>Подход ${x.no}</b><i>${escS(sub)}</i></span>
         <span class="ses-v">${fmt(x.n)}<u>${pluralize(x.n, 'бутылка', 'бутылки', 'бутылок')}</u></span>
         <em>${_SC_CHEV}</em></button>${open ? `<div class="ses-items">${(x.items || []).map(i =>
-          `<div><span>${escS(i.name || i.id)}</span><b>${fmtQty(i.qty)}</b></div>`).join('')
+          `<div><span>${escS(i.name || i.id)}${i.home_code != null
+            ? `<i>числился за ${escS(i.home_code || 'другим районом')}</i>` : ''}</span><b>${fmtQty(i.qty)}</b></div>`).join('')
           || '<div><span>Коды не из реестра</span><b></b></div>'}</div>` : ''}`;
   };
   return `<div class="sc ses-card">
@@ -21520,20 +21525,40 @@ function audReport(rep){
   }
   if(over){
     const rows = (over.lines || []).map(l => {
+      // Бутылка с чужого района — своей строкой: чья и в каком подходе её сняли
+      // (владелец, 20 дек 2026: «нужно понимать конкретно, какой из них пришёл
+      // излишком с другого района»). Свои лишние — строкой без района.
+      const изДругих = вид => {
+        const дома = new Map();
+        (l.codes || []).filter(c => c.verdict === вид
+            && (вид === 'other' || c.home && c.home !== rep.district)).forEach(c => {
+          const д = c.home_code || 'другим районом', h = дома.get(д) || {n: 0, ses: new Set()};
+          h.n += c.qty || 1; if(c.ses) h.ses.add(c.ses);
+          дома.set(д, h);
+        });
+        return [...дома].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([д, h]) => ({n: h.n, дом: д,
+          чья: `числился за ${д}` + (h.ses.size ? ` · ${h.ses.size > 1 ? 'подходы' : 'подход'} ${
+            [...h.ses].sort((a, b) => a - b).join(', ')}` : '')}));
+      };
+      const дома = изДругих('other'), чужих = дома.reduce((t, h) => t + h.n, 0);
+      // До 16 ноя 2026 чужая бутылка закрывала дыру от своей, и в излишке их
+      // бывало меньше, чем чужих кодов, — такую строку не делим.
+      const делим = чужих <= (l.qty || 0);
+      const части = !чужих ? [] : делим ? дома.map(h => [h.n, [h.чья], ' far'])
+        : [[l.qty || 0, [`числился за ${дома.map(h => h.дом).join(', ')} · ${fmtQty(чужих)}`], ' far']];
       const bits = [];
-      if(l.other){
-        const homes = [...new Set((l.codes || []).filter(c => c.verdict === 'other')
-                                   .map(c => c.home_code).filter(Boolean))];
-        bits.push(`числится на ${homes.join(', ') || 'другой точке'}${l.other > 1 ? ' · ' + l.other : ''}`);
-      }
-      if(l.written) bits.push(`была списана${l.written > 1 ? ' · ' + l.written : ''}`);
+      if(l.written) bits.push(`была списана${l.written > 1 ? ' · ' + l.written : ''}`,
+                              ...изДругих('written').map(h => h.чья));
       if(l.sold)    bits.push(`ушла с заказом${l.sold > 1 ? ' · ' + l.sold : ''}`);
       // Своя бутылка из недостачи прежней ревизии: числилась, тогда не нашли,
       // теперь под камерой — вернулась в остаток с этим пересчётом.
       if(l.back)    bits.push(`числилась, на ревизии${l.back_date ? ' ' + _audCalT(l.back_date) : ''} не найдена${l.back > 1 ? ' · ' + l.back : ''}`);
-      return `<div class="aud-r">${img(l.id)}
-        <span class="ord-r-n">${escS(l.name)}${bits.length ? `<span class="aud-r-s">${escS(bits.join(' · '))}</span>` : ''}</span>
-        <span class="aud-d"><b class="warn">+${fmtQty(l.qty || 0)}${_audUnitTag(l)}</b></span></div>`;
+      const своих = делим ? (l.qty || 0) - чужих : 0;
+      if(своих > 0 || !части.length) части.push([своих, bits, '']);
+      else части[части.length - 1][1].push(...bits);
+      return части.map(([n, b, far]) => `<div class="aud-r">${img(l.id)}
+        <span class="ord-r-n">${escS(l.name)}${b.length ? `<span class="aud-r-s${far}">${escS(b.join(' · '))}</span>` : ''}</span>
+        <span class="aud-d"><b class="warn">+${fmtQty(n)}${_audUnitTag(l)}</b></span></div>`).join('');
     }).join('');
     const foot = over.resolved_at
       ? `<div class="aud-done">${_AUD_CHECK}<span>Внесено на <b>${escS(rep.district_code)}</b>${
@@ -22059,7 +22084,7 @@ function audDone(err, r, job){
   }
   if(!r.new) qrFlash('again', 'уже посчитана');
   else if(r.verdict !== 'ok') qrFlash(flash, r.verdict === 'other' && r.home_code
-    ? `числится на ${r.home_code}` : say);
+    ? `числился за ${r.home_code}` : say);
   audPaint();
   if(r.new && r.verdict === 'other') audForeign(r);
 }
@@ -22114,7 +22139,7 @@ function audPaint(){
     const txt = r.state === 'sending' ? 'отправляю…'
               : r.state === 'fail'    ? 'не сохранилось'
               : r.state === 'dup'     ? 'уже посчитана'
-              : (r.verdict === 'other' && r.home_code) ? `числится на ${r.home_code}` : say;
+              : (r.verdict === 'other' && r.home_code) ? `числился за ${r.home_code}` : say;
     const col = r.state === 'sending' ? 'var(--muted)' : r.state === 'fail' ? 'var(--dn)' : color;
     const del = r.state === 'new'
       ? `<button class="scan-del" onclick="event.stopPropagation();audDrop(${i})" aria-label="Убрать">✕</button>` : '';
@@ -22333,7 +22358,7 @@ async function stkAuditOpen(i){
 // говорит только одно — куда везёт. Дальше одна бутылка = один скан.
 //
 // Пишется это в две книги сразу, и обе обязательны: в реестре кодов бутылка
-// меняет офис (иначе ревизия на новом месте скажет «числится на B2»), а в
+// меняет офис (иначе ревизия на новом месте скажет «числился за B2»), а в
 // перемещениях появляется поправка к ожидаемому остатку (иначе переезд
 // выглядел бы недостачей у одного района и излишком у другого).
 let MOV = {to:'', rows:[], total:0, pending:null};
@@ -44843,7 +44868,7 @@ function qrFlash(kind, say){
   const f = document.getElementById('qrFrame'), b = document.getElementById('qrBadge');
   if(!f || !b) return;
   const [text, hap] = FLASH[kind] || FLASH.ok;
-  // Проход ревизии говорит про бутылку своё — «числится на B3», «списана», —
+  // Проход ревизии говорит про бутылку своё — «числился за B3», «списана», —
   // а цвет, вибрация и звук у него те же. Слова отдельно от цвета.
   b.textContent = say || text;
   f.classList.remove('ok','dup','again','err');

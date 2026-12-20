@@ -5847,9 +5847,15 @@ async def audit_scan_del(district: str, day: str, code: str) -> bool:
 AUDIT_SES_GAP = 180
 
 
-async def audit_sessions(district: str, day: str) -> list:
+async def audit_sessions(district: str, day: str, own=()) -> list:
     """Подходы ревизии, новые сверху: номер, с и по, кто, сколько кодов, сколько
-    единиц и какими позициями. Пустых подходов не бывает — их делают сканы."""
+    единиц и какими позициями. Пустых подходов не бывает — их делают сканы.
+
+    Бутылка с чужого района — отдельной строкой той же позиции:
+    {…, home: район, codes: {код: единиц}} (владелец, 20 дек 2026: «в 19-м
+    подходе отсканировали Black Label, но это какой?»). own — чужие коды,
+    которые ревизия считает наравне со своими (stock_routes._audit_held):
+    они остаются в общей строке."""
     db = _db_or_none()
     if db is None: return []
     rows = await db.audit_scans.find({"district": district, "day": day}) \
@@ -5878,14 +5884,23 @@ async def audit_sessions(district: str, day: str) -> list:
         if r.get("product_id"):
             q = float(r.get("qty") or 1)
             cur["qty"] += q
-            it = cur["_items"].setdefault(r["product_id"], {"id": r["product_id"],
-                                                             "name": r.get("product_name") or "", "qty": 0.0})
+            pid, code, home = r["product_id"], str(r.get("code") or ""), str(r.get("home") or "")
+            чужая = code not in own and (r.get("verdict") == "other" or home not in ("", district))
+            it = cur["_items"].setdefault((pid, home if чужая else None), {
+                "id": pid, "name": r.get("product_name") or "", "qty": 0.0,
+                **({"home": home, "codes": {}} if чужая else {})})
             it["qty"] += q
+            if чужая:
+                it["codes"][code] = q
     res = []
     for i, c in enumerate(out, 1):
+        # Порядок — по общему числу позиции в подходе, вместе с чужими.
+        всего: dict = {}
+        for it in c["_items"].values():
+            всего[it["id"]] = всего.get(it["id"], 0.0) + it["qty"]
         res.append({"no": i, "id": c["ses"] or f"auto{i}", "from": c["from"], "to": c["_to"],
                     "by_name": c["by_name"], "n": c["n"], "qty": c["qty"], "odd": c["odd"],
-                    "items": sorted(c["_items"].values(), key=lambda x: (-x["qty"], x["name"]))})
+                    "items": sorted(c["_items"].values(), key=lambda x: (-всего[x["id"]], x["name"]))})
     return res[::-1]
 
 

@@ -944,7 +944,7 @@ async def handle_transfer(request):
 #
 # Пишем в две книги сразу, и обе обязательны:
 #   • реестр кодов — там бутылка меняет офис, иначе ревизия на новом месте
-#     скажет «числится на B2», а на старом будет вечно её ждать;
+#     скажет «числился за B2», а на старом будет вечно её ждать;
 #   • перемещения — оттуда пересчёт берёт поправку к ожидаемому остатку,
 #     иначе переезд выглядел бы недостачей у одного и излишком у другого.
 MOVE_SAY = {
@@ -4275,9 +4275,29 @@ def _audit_rows_saved(a: dict) -> list:
     return rows
 
 
+def _over_where(over: dict | None, где: dict) -> dict | None:
+    """Излишек для экрана: у каждой бутылки с чужого района — сколько единиц
+    несёт её код и в каком подходе её сняли (ses). где — из _audit_sessions;
+    сканов ревизии уже нет — единицы по позиции, подход не называем."""
+    if not over:
+        return over
+    cat = _catalog()
+    lines = []
+    for l in over.get("lines") or []:
+        unit = code_qty(cat.get(l.get("id")) or {})
+        codes = []
+        for c in l.get("codes") or []:
+            no, q = где.get(str(c.get("code") or "")) or (0, unit)
+            codes.append({**c, "qty": _num(q), **({"ses": no} if no else {})})
+        lines.append({**l, "codes": codes})
+    return {**over, "lines": lines}
+
+
 async def _audit_report(district: str, day: str, a: dict = None) -> dict:
     a = a if a is not None else (await db.audit_get(district, day) or {})
     a, alien = await _audit_sync(district, day, a)
+    sessions, где = await _audit_sessions(district, day, a)
+    view = _audit_view(a)
     # Строки с расхождением: своих не хватает или больше, чем числится, либо
     # под камерой бутылка с кодом другого района (other) — она излишек и при
     # нулевой разнице по своим.
@@ -4287,13 +4307,13 @@ async def _audit_report(district: str, day: str, a: dict = None) -> dict:
         "district": district,
         "district_name": OFFICE_NAMES.get(district, district),
         "district_code": OFFICE_CODES.get(district, ""),
-        "day": day, "audit": _audit_view(a), "rows": rows,
+        "day": day, "audit": {**view, "over": _over_where(view["over"], где)}, "rows": rows,
         "totals": a.get("result") or {},
         "alien": alien,
         # Подходы — те же, что на листе, пока ревизия шла: в итогах их видно
         # так же (владелец, 10 дек 2026: «в итогах ревизии тоже можно было
         # посмотреть подходы, прям как когда во время проведения ревизии»).
-        "sessions": await _audit_sessions(district, day),
+        "sessions": sessions,
     }
 
 
@@ -4377,22 +4397,48 @@ async def audit_sheet(district: str, day: str) -> dict:
         "coded": int(coded),
         "audit": _audit_view(a), "scan": stats,
         # Подходы: сколько отсканировали за каждый заход в сканер.
-        "sessions": await _audit_sessions(district, day),
+        "sessions": (await _audit_sessions(district, day, a))[0],
     }
 
 
-async def _audit_sessions(district: str, day: str) -> list:
+async def _audit_as_own(district: str, day: str, a: dict) -> set:
+    """Коды других районов, которые ревизия считает наравне со своими: они уже
+    стоят в снимке района (_audit_held) и в излишек не идут. Завершённая их
+    помнит (held), у идущей — по нынешнему снимку."""
+    if (a or {}).get("finished_at"):
+        return set(a.get("held") or ())
+    if not await db.audit_scan_others(district, day):
+        return set()
+    return set(await _audit_held(district, day))
+
+
+async def _audit_sessions(district: str, day: str, a: dict) -> tuple:
+    """(подходы для экрана, {чужой код: (номер подхода, единиц)}).
+
+    Район пишем только у бутылки с чужого района — home_code у её строки
+    (владелец, 20 дек 2026: «если ревизия на B1 проходит, а black label этот
+    с B3, так и пиши: числился за B3»). Это те же бутылки, что в излишке
+    подписаны другим районом."""
     try:
-        rows = await db.audit_sessions(district, day)
+        rows = await db.audit_sessions(district, day, await _audit_as_own(district, day, a))
     except Exception as e:                           # noqa: BLE001
         log.warning(f"[audit] подходы не собраны ({district} {day}): {e}")
-        return []
+        return [], {}
+    где: dict = {}
     for r in rows:
         r["from"], r["to"] = _iso_of(r["from"]), _iso_of(r["to"])
         r["qty"] = _num(r["qty"])
         for it in r["items"]:
             it["qty"] = _num(it["qty"])
-    return rows
+            if "home" in it:
+                где.update({code: (r["no"], q) for code, q in it.pop("codes").items()})
+                it["home_code"] = OFFICE_CODES.get(it.pop("home"), "")
+        # Чужая — сразу под своими той же позиции, районы по порядку: B3, B4.
+        место = {}
+        for i, it in enumerate(r["items"]):
+            место.setdefault(it["id"], i)
+        r["items"].sort(key=lambda x: (место[x["id"]], "home_code" in x, x.get("home_code") or ""))
+    return rows, где
 
 
 async def audit_start(district: str, day: str, by: int, by_name: str) -> tuple:

@@ -26,6 +26,7 @@ AMBAR — приложение водителя.
 токеном, а значит вход в приложение водителя невозможен из операторского — и
 наоборот. Роли не пересекаются даже случайно.
 """
+import asyncio
 import hashlib
 import hmac
 import json
@@ -561,6 +562,40 @@ async def _district_open(me: dict, day: str) -> bool:
         return False
 
 
+async def _self_audit(me: dict, day: str, d: dict) -> dict | None:
+    """Саморевизия недели — пункт перед открытием смены у второго и третьего
+    водителя района (владелец, 20 дек 2026: «тот, кто второй, смену открыть не
+    сможет до того, как не сделает саморевизию… у второго и у третьего будет
+    смена заблокирована, пока хотя бы один из них не проведёт эту ревизию…
+    Первый водитель не должен быть от них зависим»).
+
+    None — пункта нет: район её не должен (driver_audit.weekly_due), свою смену
+    он сегодня уже открывал или из района не открывал ещё никто, и первым будет
+    он. Кто первый, считаем каждые сутки заново. need — смену пока не открыть."""
+    import driver_audit
+    district = me.get("district") or ""
+    if _tq(me) or d.get("shift_open_at") or not driver_audit.weekly_due(district, day):
+        return None
+    try:
+        # В дне водителя района нет — он по реестру, как у строки «Смена» чек-листа.
+        home = {x.get("name"): x.get("district") for x in staff.all_drivers()}
+        открыли = any(x.get("shift_open_at") and x.get("driver") != me["name"]
+                      and home.get(x.get("driver")) == district for x in await db.get_driver_days(day))
+        return await driver_audit.weekly_state(district, day) if открыли else None
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[driver] саморевизия {district} не прочиталась: {e}")
+        return None                                          # не читается — не запираем
+
+
+_OPEN_LOCKS: dict = {}
+
+
+def _open_lock(district: str) -> asyncio.Lock:
+    """Открытие смены — по одному на район: двое нажали разом, и первым должен
+    стать один, а второй — увидеть уже его смену."""
+    return _OPEN_LOCKS.setdefault(district, asyncio.Lock())
+
+
 def _mde(s: str) -> str:
     """Имя в Markdown-сообщении: служебные знаки — буквами."""
     return re.sub(r"([_*`\[])", r"\\\1", str(s or ""))
@@ -612,6 +647,9 @@ async def _shift_view(me: dict) -> dict:
     intake = await _intake_left(me) if opened and not closed else []
     moves = await _moves_left(me) if MOVES_HOLD_SHIFT and opened and not closed else []
     after = await _after_close(me, day, d)
+    # Саморевизия недели: пока второй или третий водитель района её не провёл,
+    # смену обоим не открыть (20 дек 2026). У первого пункта нет.
+    self_audit = None if after or (opened and not closed) else await _self_audit(me, day, d)
     # День района закрыт оператором — значит заказов сегодня больше не будет, и
     # неотвеченные расходы превращаются из «успею» в «держу всех». Водителю про
     # это надо сказать, а не ждать, пока он сам зайдёт на вкладку.
@@ -654,7 +692,8 @@ async def _shift_view(me: dict) -> dict:
         "moves": moves,
         "can_open": (d.get("working") is True or _tq(me) or (d.get("working") is None and district_open))
                     and geo["ok"] and not (opened and not closed) and not after
-                    and not car["need"],
+                    and not car["need"] and not (self_audit or {}).get("need"),
+        "self_audit": self_audit,
         "district_open": district_open,
         "late_hour": SHIFT_LATE_HOUR,
         # Смену закрывает сам водитель, когда отдал последний заказ и ответил
@@ -1133,12 +1172,19 @@ async def handle_shift_open(request):
     if not geo["ok"]:
         return web.json_response({"error": "no_geo", "geo": geo},
                                  status=409, headers=CORS_HEADERS)
-    now = datetime.now(timezone.utc)
-    await db.save_driver_day(day, me["name"], {
-        "shift_open_at": now, "shift_close_at": None,
-        # Тест-водителя на смену никто не отмечает — отмечается сам; метка test
-        # держит его день подальше от отчётов.
-        **({"working": True, "test": True} if _tq(me) else {})})
+    async with _open_lock(me.get("district") or ""):
+        # Саморевизия недели не проведена, а смену на районе уже кто-то открыл —
+        # значит, он не первый, и без неё нельзя (владелец, 20 дек 2026).
+        sa = await _self_audit(me, day, d)
+        if sa and sa["need"]:
+            log.info(f"[driver] {me['name']}: смену не открыть — саморевизия {sa['code']} не проведена")
+            return web.json_response({"error": "need_audit"}, status=409, headers=CORS_HEADERS)
+        now = datetime.now(timezone.utc)
+        await db.save_driver_day(day, me["name"], {
+            "shift_open_at": now, "shift_close_at": None,
+            # Тест-водителя на смену никто не отмечает — отмечается сам; метка test
+            # держит его день подальше от отчётов.
+            **({"working": True, "test": True} if _tq(me) else {})})
     log.info(f"[driver] {me['name']}: смена открыта · трансляция ещё {geo['left_min']} мин")
     if not _tq(me) and _shift_late(day, now):
         await _late_alert(me, now, day)

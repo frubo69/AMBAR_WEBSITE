@@ -13173,7 +13173,7 @@ html:has(.pg-ov.show.bar-on) .tabbar{z-index:151}
           <div class="nrow"><div class="nrow-body"><div class="nrow-t">Смена закрыта у всех</div><div class="nrow-s">Утренний итог и заявка в магазин файлом</div></div><label class="tg"><input type="checkbox" data-p="shift.closed" checked><i></i></label></div>
           <div class="nrow"><div class="nrow-body"><div class="nrow-t">Приёмка закрыта</div><div class="nrow-s">Что водитель забрал и чего не хватило</div></div><label class="tg"><input type="checkbox" data-p="supply.done" checked><i></i></label></div>
           <div class="nrow"><div class="nrow-body"><div class="nrow-t">Приёмка требует взгляда</div><div class="nrow-s">Темп сканирования, отмены, странные коды</div></div><label class="tg"><input type="checkbox" data-p="supply.flag" checked><i></i></label></div>
-          <div class="nrow"><div class="nrow-body"><div class="nrow-t">Ревизия водителя</div><div class="nrow-s">Итог по району: чего не хватает и что лишнее</div></div><label class="tg"><input type="checkbox" data-p="stock.audit" checked><i></i></label></div>
+          <div class="nrow"><div class="nrow-body"><div class="nrow-t">Саморевизия</div><div class="nrow-s">Итог по району: чего не хватает и что лишнее</div></div><label class="tg"><input type="checkbox" data-p="stock.audit" checked><i></i></label></div>
         </div>
       </div>
 
@@ -21482,7 +21482,7 @@ function audReport(rep){
   // разделы без кнопок, внизу одно «Проверено» (владелец, 20 дек 2026).
   const его = !!rep.driver;
   _stkHead(`${rep.district_code} ${rep.district_name}`, его
-           ? `ревизия водителя · ${closed ? 'проверена ' + fmtHM(a.closed_at) : 'завершена ' + fmtHM(a.finished_at)}`
+           ? `саморевизия · ${closed ? 'проверена ' + fmtHM(a.closed_at) : 'завершена ' + fmtHM(a.finished_at)}`
            : `ревизия · ${closed ? 'закрыта ' + fmtHM(a.closed_at) : 'ждёт решения'}`, false);
   const short = a.short, over = a.over;
   const allOk = !short && !over;
@@ -21624,7 +21624,7 @@ async function audSeen(b){
     if(возобновил) stkBack(); else if(b) b.disabled = false;
     return;
   }
-  _audHap('ok'); _toast('Ревизия водителя проверена');
+  _audHap('ok'); _toast('Саморевизия проверена');
   if(STK.view === 'report' && STK.report === rep) stkBack();
 }
 
@@ -24320,6 +24320,8 @@ function cklRowIn(el){
 // должен: он нажал на строку и уже там.
 let CKL_RETURN = false;
 const CK_GO = {
+  // Сюда же ведёт «Саморевизия не проведена» (владелец, 20 дек 2026): в «Сменах»
+  // видно, кто из водителей района смену ещё не открыл.
   shifts:    () => accOpen('shifts'),
   order:     () => accOpen('order'),
   // Открытая приёмка любого дня: строка ведёт в ту поставку, что не закрыта
@@ -24363,7 +24365,7 @@ const CK_GO = {
   // Ревизия ждёт решения: строка ведёт прямо в её отчёт, где решение и
   // принимают. Решать нечего — просто на склад.
   audit:     () => chkAudit(),
-  // Ревизия водителя (владелец, 20 дек 2026: «её нужно просто проверить,
+  // «Проверить саморевизию» (владелец, 20 дек 2026: «её нужно просто проверить,
   // посмотреть; на это должен быть отдельный алерт в чек-листе»): по строке на
   // каждую, и каждая ведёт в свой отчёт — там «Проверено».
   audit_drv: r => chkAuditDrv(r),

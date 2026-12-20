@@ -19,10 +19,11 @@
     запроса. Одна на всех водителей района; в подходах видно, кто сканировал;
   • денег водитель не видит: ни закупки, ни прайса, ни суммы недостачи;
   • по завершении старшему уходит сообщение (AMBAR STAR, событие stock.audit), а
-    в чек-листе встаёт строка «Ревизия водителя» — и стоит, пока он не откроет
-    отчёт и не нажмёт «Проверено» (closed_at, stock_routes.handle_audit_seen).
+    в чек-листе встаёт строка «Проверить саморевизию» — и стоит, пока он не
+    откроет отчёт и не нажмёт «Проверено» (closed_at, stock_routes.handle_audit_seen).
 
-С 10 по 20 дек 2026 ревизия у водителей была выключена (см. on).
+Раз в неделю, с понедельника, она обязательна — см. «саморевизия по
+понедельникам» ниже. С 10 по 20 дек 2026 ревизия у водителей была выключена (см. on).
 """
 from __future__ import annotations
 
@@ -30,11 +31,12 @@ import asyncio
 import json
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode
 
 from aiohttp import web
 
+import bizday
 import db
 import stock_routes as SR
 from config_offices import OFFICE_IDS, OFFICE_CODES, OFFICE_NAMES
@@ -126,6 +128,78 @@ async def _where(request, body: dict = None) -> tuple:
         if a:
             return district, key, a
     return (district, *await _current(district))
+
+
+# ── саморевизия по понедельникам ─────────────────────────────────────────────
+# Владелец, 20 дек 2026: «каждый понедельник теперь водители обязаны делать
+# саморевизию. Первый, кто открыл смену на районе, освобождается от этой
+# ответственности… И у второго и у третьего будет смена заблокирована, пока хотя
+# бы один из них не проведёт эту ревизию». С чего начинаем — в тот же день:
+# «давай с этого понедельника… это вот коснётся только водителей на B1 и B3… А со
+# следующей недели уже всех районов это коснётся».
+#
+# Здесь — за какую неделю район её должен и проведена ли. Кого она держит перед
+# открытием смены, решает driver_routes._self_audit.
+WEEKLY_FROM = {"B1": "2026-12-21", "B3": "2026-12-21"}
+WEEKLY_ALL = "2026-12-28"
+# Неделя саморевизии — с шести утра понедельника: воскресная смена к шести
+# кончилась, и посчитанное ещё на ней — за прошлую неделю.
+WEEKLY_HOUR = 6
+
+
+def _monday(day: str) -> datetime:
+    """Начало (10:00) понедельника той недели, где учётные сутки day."""
+    d = bizday.day_start(day)
+    return d - timedelta(days=d.weekday())
+
+
+def _utc(t: datetime) -> str:
+    """Момент так же, как лежит finished_at: ISO, UTC — сравнивается строкой."""
+    return t.astimezone(timezone.utc).isoformat()
+
+
+def weekly_due(district: str, day: str) -> str:
+    """Понедельник, за который район должен саморевизию в учётные сутки day.
+    Пусто — не должен: правило до района ещё не дошло или ревизия выключена.
+
+    Не провели в понедельник — должны и во вторник, и дальше, пока не проведут;
+    со следующего понедельника — новая."""
+    if not on() or district not in OFFICE_IDS:
+        return ""
+    mon = _monday(day).strftime("%Y-%m-%d")
+    return mon if mon >= WEEKLY_FROM.get(OFFICE_CODES.get(district, ""), WEEKLY_ALL) else ""
+
+
+async def weekly_done(day: str, district: str = "") -> dict:
+    """{район: ревизия} — где за неделю суток day саморевизия проведена. Идёт в
+    зачёт любая завершённая ревизия водителей района, кто бы из них её ни вёл.
+    Ревизия старшего — другая запись и саморевизии не заменяет."""
+    mon = _monday(day)
+    rows = await db.driver_audits_done(_utc(mon.replace(hour=WEEKLY_HOUR)),
+                                       _utc(mon + timedelta(days=7)), district)
+    return {r["district"]: r for r in rows}
+
+
+async def weekly_state(district: str, day: str) -> dict | None:
+    """Саморевизия района для экрана водителя. need — ещё не проведена: idle —
+    не начата, running — идёт, by и at — кто начал и когда. Проведена — кто и
+    когда завершил; проведена раньше этих суток — None, говорить не о чем. None и
+    там, где нет ни одной бутылки с кодом: начать такую ревизию нельзя, и смена
+    была бы заперта навсегда."""
+    where = {"code": OFFICE_CODES.get(district, ""), "name": OFFICE_NAMES.get(district, district)}
+    a = (await weekly_done(day, district)).get(district)
+    if a:
+        if str(a["finished_at"]) < _utc(bizday.day_start(day).replace(hour=WEEKLY_HOUR)):
+            return None
+        return {**where, "need": False, "state": "done",
+                "by": a.get("finished_by_name") or "", "at": a["finished_at"]}
+    _, a = await _current(district)
+    идёт = bool(a) and not a.get("finished_at")
+    if not идёт and not await db.qr_any(district):
+        return None
+    return {**where, "need": True, "state": "running" if идёт else "idle",
+            "by": (a.get("started_by_name") or "") if идёт else "",
+            "at": (a.get("started_at") or "") if идёт else ""}
 
 
 # ── лист без денег ───────────────────────────────────────────────────────────
@@ -447,7 +521,7 @@ def owner_text(a: dict, driver: str) -> str:
     where = f"{OFFICE_CODES.get(district, '')} {OFFICE_NAMES.get(district, district)}".strip()
     res = a.get("result") or {}
     m = SR._minutes_between(a.get("started_at"), a.get("finished_at"))
-    out = [f"📋 *Ревизия водителя — {_md(where)}*",
+    out = [f"📋 *Саморевизия — {_md(where)}*",
            _md(f"Провёл {driver} · отсканировано {int(res.get('scan_qty') or 0)}" + (f" · {m} мин" if m else ""))]
     short, over = a.get("short") or {}, a.get("over") or {}
     short_rows = [f"{l.get('name', '')} — {_q(l.get('qty'), l.get('unit'))}" for l in short.get("lines") or []]
@@ -480,7 +554,7 @@ def owner_text(a: dict, driver: str) -> str:
     if a.get("finished_note"):
         out += ["", f"_{_md(a['finished_note'])}_"]
     # Путь — ровно теми словами, что на экранах STAR.
-    return "\n".join(out + ["", "Склад не менялся. Посмотреть: STAR → Чек-лист смены → «Ревизия водителя»"])
+    return "\n".join(out + ["", "Склад не менялся. Посмотреть: STAR → Чек-лист смены → «Проверить саморевизию»"])
 
 
 def open_button(district: str, day: str) -> dict | None:

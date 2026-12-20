@@ -4608,7 +4608,7 @@ async def _audit_cancel_tell(district: str, day: str, a: dict, sh: dict, by_name
     where = f"{OFFICE_CODES.get(district, '')} {OFFICE_NAMES.get(district, district)}".strip()
     когда = audit_date(a, day)                  # календарный день начала, а не учётный ключ
     dm = f"{когда[8:10]}.{когда[5:7]}" if len(когда) == 10 else когда
-    чья = "Ревизия водителя отменена" if db.audit_is_driver(day) else "Ревизия отменена"
+    чья = "Саморевизия отменена" if db.audit_is_driver(day) else "Ревизия отменена"
     строки = [f"🚫 <b>{чья} — {_h.escape(where)}</b> · за {dm}",
               f"Отменил: {_h.escape(by_name or '—')}"
               + (f" · начал {_h.escape(str(a.get('started_by_name') or ''))}" if a.get("started_by_name") else ""),
@@ -5708,8 +5708,8 @@ async def handle_audit_seen(request):
 
     Владелец, 20 дек 2026: «она просто должна оповещать старшего, что ревизия
     была проведена, и её нужно просто проверить, посмотреть; на это должен быть
-    отдельный алерт в чек-листе». Отметка снимает строку «Ревизия водителя» в
-    чек-листе, больше ничего не меняет. Повтор — не ошибка."""
+    отдельный алерт в чек-листе». Отметка снимает строку «Проверить саморевизию»
+    в чек-листе, больше ничего не меняет. Повтор — не ошибка."""
     try:
         body = await request.json()
     except Exception:                                # noqa: BLE001

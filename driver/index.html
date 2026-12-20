@@ -738,6 +738,8 @@ body.test-drv .wo-fix{display:none}
   --gold-soft:rgba(201,169,110,.12);--dn-soft:rgba(224,85,85,.14);--e1:cubic-bezier(.25,.8,.25,1);
   color:var(--text);font-size:14px;font-variant-numeric:lining-nums tabular-nums;-webkit-font-smoothing:antialiased}
 #audScr.show{animation:audIn .2s var(--e1)}
+/* Открыта с экрана закрытой смены (shAudit): он той же высоты и ниже в разметке. */
+#audScr.lift{z-index:96}
 @keyframes audIn{from{opacity:0;transform:translateY(10px) scale(.992)}to{opacity:1;transform:none}}
 #audScr button{border:0;background:none;color:inherit;font-family:inherit;cursor:pointer;outline:none}
 /* «Попробовать ещё раз» (vendor/ambar-fail.js) — та же кнопка, что на всех экранах. */
@@ -6797,7 +6799,15 @@ function shPaint(){
     go.textContent = 'Итоги смены';
     return;
   }
-  document.getElementById('shS').textContent = 'Пока смена закрыта, заказы не приходят и отметить ничего нельзя';
+  // Саморевизия недели (владелец, 20 дек 2026: «придумай нормально, чтобы это
+  // выглядело, что смену открыть пока что нельзя, нужно сделать ревизию для
+  // этого»). Пункт приходит второму и третьему водителю района. Не проведена —
+  // заголовок говорит, что смену не открыть, а большая кнопка ведёт в ревизию;
+  // провёл хоть один — она снова «Открыть смену» у обоих.
+  const au = SH.self_audit || null, надо = !!(au && au.need);
+  if(надо) document.getElementById('shT').textContent = 'Смену пока не открыть';
+  document.getElementById('shS').textContent = надо ? 'Сначала саморевизия района'
+    : 'Пока смена закрыта, заказы не приходят и отметить ничего нельзя';
   // Шаг про геопозицию — только когда трансляции нет (владелец, 15 сен 2026):
   // если она идёт и приложение это видит, требовать нечего, и шага нет.
   const ready = marked && geoOn;
@@ -6808,6 +6818,8 @@ function shPaint(){
           : 'Оператор откроет смену района<br>в начале дня.')];
   if(!geoOn) steps.push(step(steps.length + 1, false, TUT_ICO.pin, 32, 'Трансляция геопозиции',
           'Включить хватит один раз —<br>она не кончится сама.', _geoWay()));
+  if(au) steps.push(step(steps.length + 1, !надо, ICO.audit, 30, 'Саморевизия',
+          `${esc(shAuditWhere(au))}<br>${esc(shAuditSay(au))}`));
   // Приём машины (29 сен 2026) — шаг, который водитель делает сам и прямо
   // сейчас, поэтому он первый: остальные два зависят от оператора и от
   // телефона, а этот только от него.
@@ -6819,12 +6831,14 @@ function shPaint(){
       + ' и впишите пробег.',
       `<button class="btn btn-pri gs-go" onclick="odoStart()">${ow.go}</button>`));
   }
-  const ready0 = ready && !SH.car_need;
+  const ready0 = ready && !SH.car_need && !надо;
   const sub = ready0 ? 'Всё готово.'
             : SH.car_need ? odoW().first
+            : надо ? (ready ? 'Осталась саморевизия.' : `Осталось ${marked || geoOn ? 'два' : 'три'} шага.`)
             : geoOn ? 'Ждём, когда оператор откроет смену района.' : 'Два шага — и кнопка загорится.';
   const note = ready0 ? `Всё готово — нажмите «Открыть смену».<br>Открывать — до ${SH.late_hour || 18}:00.`
              : SH.car_need ? odoW().no
+             : надо ? `${ready ? 'Проведёте саморевизию' : 'Все шаги выполнены'} —<br>смену можно будет открыть.`
              : geoOn ? 'Оператор откроет смену —<br>кнопка «Открыть смену» загорится.'
              : 'Оба шага выполнены —<br>кнопка «Открыть смену» загорится.';
   list.innerHTML = `
@@ -6834,10 +6848,16 @@ function shPaint(){
     </div>
     <div class="gs">${_gsNum(steps)}</div>
     <div class="gn">${svgThin(LOCK_ICO.bolt, 28)}<span>${note}</span></div>`;
-  go.onclick = shOpen;
-  go.disabled = !(marked && geo.ok) || !!SH.car_need;
-  go.textContent = 'Открыть смену';
+  go.onclick = надо ? shAudit : shOpen;
+  go.disabled = !надо && (!(marked && geo.ok) || !!SH.car_need);
+  go.textContent = надо ? shAuditGo(au) : 'Открыть смену';
 }
+
+// Саморевизия словами — одни и те же на замке и на вкладке «Смена».
+const shAuditWhere = au => `${au.code || ''} ${au.name || ''}`.trim();
+const shAuditSay = au => (au.state === 'done' ? `Проведена в ${hhmm(au.at)}`
+    : au.state === 'running' ? `Идёт с ${hhmm(au.at)}` : 'Ещё не проведена') + (au.by ? ` · ${au.by}` : '');
+const shAuditGo = au => au.state === 'running' ? 'Продолжить саморевизию' : 'Провести саморевизию';
 
 // Номер шага — по месту в списке: приём машины встаёт первым, и шаг
 // «отметка оператора» из первого становится вторым. Считать номера при
@@ -6874,6 +6894,7 @@ async function shOpen(){
         : err === 'not_marked' ? 'Оператор ещё не отметил вас на смене'
         : err === 'marked_off' ? 'Сегодня вы отмечены как выходной — напишите оператору'
         : err === 'need_car' ? 'Сначала снимок одометра и пробег'
+        : err === 'need_audit' ? 'Сначала саморевизия района'
         : 'Не получилось — повторите', 'err');
     await shLoad();
   }
@@ -9915,7 +9936,10 @@ function renderShift(){
     // Приём машины (владелец, 29 сен 2026): новенький и вернувшийся из отпуска
     // снимают одометр и вписывают пробег. Шаг стоит ПЕРВЫМ: остальные ждут
     // оператора и телефон, а этот водитель делает сам и прямо сейчас.
-    const car = !!SH.car_need, canOpen = marked && g && !car;
+    // Саморевизия недели (владелец, 20 дек 2026) — у второго и третьего водителя
+    // района: пока никто из них её не провёл, внизу вместо «Открыть смену» она.
+    const au = SH.self_audit || null, надо = !!(au && au.need);
+    const car = !!SH.car_need, canOpen = marked && g && !car && !надо;
     let n = 0;
     steps = (car ? step(++n, 'now', odoW().t,
         (odoW().why ? odoW().why + '. ' : '') + 'Снимите одометр и впишите пробег — без этого на смену нельзя',
@@ -9935,12 +9959,16 @@ function renderShift(){
         g ? ['ok', 'Готово'] : ['wait', 'Ожидание'],
         g ? {ico: SH_ICO.geo, t: 'Трансляция идёт', s: geo.endless ? 'Не кончится сама' : `Хватит ещё на ${_hleft(geo.left_min)}`}
           : {ico: SH_ICO.geo, t: 'Трансляция выключена', s: 'Включите в чате с ботом — показать по шагам', go: 'tutOpen()'})
+      + (au ? step(++n, надо ? 'now' : 'ok', 'Саморевизия', 'Без неё смену не открыть',
+        надо ? ['wait', au.state === 'running' ? 'Идёт' : 'Ожидание'] : ['ok', 'Готово'],
+        {ico: ICO.audit, t: esc(shAuditWhere(au)), s: esc(shAuditSay(au)), go: надо ? 'shAudit()' : ''}) : '')
       + step(++n, canOpen ? 'now' : '', SH.closed ? 'Открыть смену снова' : 'Открыть смену',
-        `Когда район открыт и трансляция идёт. Открывать — до ${SH.late_hour || 18}:00`,
+        `Когда район открыт${надо ? ', саморевизия проведена' : ''} и трансляция идёт. Открывать — до ${SH.late_hour || 18}:00`,
         SH.closed ? ['ok', 'Закрыта'] : ['wait', 'Ожидание'],
         SH.closed ? {ico: ICO.clock, t: `Смена закрыта в ${hhmm(SH.closed_at)}`, s: 'Оператор открыл новую смену — можно открыть'}
                   : {ico: ICO.clock, t: 'Смена не открыта', s: 'Пока закрыта, заказы не приходят и отметить ничего нельзя'});
-    btn = `<button class="st-go" ${canOpen ? '' : 'disabled'} onclick="shOpen()">${SH.closed ? 'Открыть смену снова' : 'Открыть смену'}</button>`;
+    btn = надо ? `<button class="st-go" onclick="shAudit()">${shAuditGo(au)}</button>`
+      : `<button class="st-go" ${canOpen ? '' : 'disabled'} onclick="shOpen()">${SH.closed ? 'Открыть смену снова' : 'Открыть смену'}</button>`;
   }
   box.innerHTML = `<div class="stl">${steps}</div><div class="dv-sp"></div><div class="dv-foot">${btn}</div>`;
 }
@@ -11781,6 +11809,7 @@ var AUD = {rows: [], counts: {}, info: new Map(), aim: null};   // проход 
 var AUD_SES = '';           // метка подхода: один заход в сканер
 var AUD_UI = {};            // раскрытое на листе: подход, все подходы, нулевые позиции
 var AUD_BUSY = false, _audBriefAt = 0, _audAimT = null;
+var AUD_SHIFT = false;      // открыта с закрытой смены (shAudit): после неё — обратно туда
 const AUDQ = {items:[], busy:false, onDone:null, push:SCANQ.push, _run:SCANQ._run};
 const _AUD_CHEV = svg(ICO.chev, 15), _AUD_CHEVR = svg(ICO.chevR, 13);
 
@@ -11958,6 +11987,13 @@ async function audOpen(){
   _hap('light');
   await audReload();
 }
+// Саморевизия перед открытием смены — тот же экран, что на «Товаре». Над замком
+// его поднимаем только отсюда: при выключенной трансляции замок закрывает и его.
+function shAudit(){
+  AUD_SHIFT = true;
+  document.getElementById('audScr').classList.add('lift');
+  return audOpen();
+}
 
 // Какая ревизия сейчас у района, решает сервер: начатую другим водителем
 // продолжают здесь же.
@@ -11995,8 +12031,9 @@ function audClose(){
   AUD_VIEW = ''; AUDS = null;
   audAskClose(); audInfoHide(); audHush();
   const lay = document.getElementById('audCam'); if(lay) lay.remove();
-  document.getElementById('audScr').classList.remove('show', 'scan-live');
+  document.getElementById('audScr').classList.remove('show', 'scan-live', 'lift');
   audBriefLoad(true);
+  if(AUD_SHIFT){ AUD_SHIFT = false; shLoad(); }       // пришли со смены — её шаги перечитать сразу
 }
 
 // Действие с ревизией. В ответе всегда свежий лист — экран сразу показывает,
@@ -12225,6 +12262,7 @@ async function audFinish(){
   if(!r || !r.ok) return;
   _hap('ok');
   audReport();
+  if(AUD_SHIFT) shLoad();                             // под отчётом — уже открытая дорога к смене
 }
 // Завершили рано — вернулись: сканы на месте, счёт идёт с того же места.
 async function audReopen(){
@@ -12588,6 +12626,9 @@ function audReport(){
     }).join(''));
   }
   mid.innerHTML = h;
+  // Ревизию проводили, чтобы открыть смену, — туда отсюда одним нажатием.
+  if(AUD_SHIFT) document.getElementById('audBot').innerHTML =
+    '<div class="qb-wrap"><button class="qb" onclick="audClose()">К открытию смены</button></div>';
   if(открыли) mid.scrollTop = 0;
 }
 // Излишек позиции. Бутылка с чужого района — своей строкой: чья и в каком

@@ -1,7 +1,8 @@
 """Стенд «Ревизия водителя»: приложение водителя и STAR — настоящие страницы поверх настоящих
 ручек — на одной базе в памяти. Люди и остатки ВЫДУМАНЫ, районы настоящие.
 
-    python3 tools/drv_audit_stand_server.py [port]       # по умолчанию 8861
+    python3 tools/drv_audit_stand_server.py [port]         # по умолчанию 8861
+    python3 tools/drv_audit_stand_server.py [port] shift   # саморевизия перед открытием смены
 
     водитель B4   http://127.0.0.1:8861/driver/   → «Товар» → «Ревизия»
     другой B4     http://127.0.0.1:8861/driver/?u=402
@@ -18,6 +19,10 @@
 Коды B4 — b4<товар>-<номер>; b5p10-0 — бутылка с B5; wr-0 — списанная; so-0 — ушла с
 заказом; sticker-1 — в реестре такого нет.
 
+С «shift» смену никто ещё не открывал, а саморевизию должны все районы: на B4 водителей трое
+(третий — ?u=403), на B5 двое (?u=502). Первый открывает свободно, остальных держит ревизия.
+
+    /stand/geo?on=0  выключить всем трансляцию; on=1 — вернуть
     /stand/stock     отпечаток всего, кроме ревизий водителей: до и после них он один и тот же
     /stand/notes     что ушло старшему
     /stand/reset     вернуть базу к виду при запуске
@@ -42,6 +47,9 @@ from mongomock_motor import AsyncMongoMockClient                   # noqa: E402
 import config_staff as staff                                       # noqa: E402
 ВОДИТЕЛИ = {401: {"name": "Лев", "district": "alguses"}, 402: {"name": "Матвей", "district": "alguses"},
             501: {"name": "Глеб", "district": "tecom"}}
+СМЕНА = "shift" in sys.argv[2:]
+if СМЕНА:
+    ВОДИТЕЛИ.update({403: {"name": "Тимур", "district": "alguses"}, 502: {"name": "Остап", "district": "tecom"}})
 
 
 async def _нет(*a, **k):
@@ -88,7 +96,25 @@ async def _смена_идёт(me):
             "geo": {"ok": True, "stream": True, "watch_ok": True}, "car_need": False, "must": []}
 
 
-DR._shift_view = _смена_идёт
+ГЕО = {"ok": True}
+if СМЕНА:
+    import car_intake, driver_audit                                # noqa: E402,E401
+    driver_audit.WEEKLY_FROM, driver_audit.WEEKLY_ALL = {}, "2020-01-06"
+    staff.all_drivers = lambda: [dict(m) for m in ВОДИТЕЛИ.values()]
+    staff.DISTRICT_DRIVERS = {o: [m["name"] for m in ВОДИТЕЛИ.values() if m["district"] == o]
+                              for o in {m["district"] for m in ВОДИТЕЛИ.values()}}
+    staff.here = lambda names: list(names or [])
+
+    async def _гео(me, since=None):
+        ok = ГЕО["ok"]
+        return {"ok": ok, "fresh": ok, "stream": ok, "watch_ok": ok, "left_min": 60, "endless": True}
+
+    async def _машина(me):
+        return {"need": False, "since": "", "why": "", "car": None, "free": [], "nocar": False}
+
+    DR._geo_for, DR._late_alert, car_intake.state = _гео, _нет, _машина
+else:
+    DR._shift_view = _смена_идёт
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8861
 MODULES = ["owner_routes", "broadcast_routes", "stock_routes", "expense_routes", "qr_routes", "wallet_routes",
@@ -120,6 +146,13 @@ async def посеять(*_):
         await d.qr_codes.insert_one({"_id": cid, "status": st, "product_id": p, "product_name": cat[p]["name"],
                                      "label": f"{p}#000099", "district": "alguses", "origin": "alguses",
                                      "src": "cover", "qty": 1, "at": вчера})
+    if СМЕНА:                                        # районы открыты оператором, все отмечены на работе
+        ГЕО["ok"] = True
+        for oid, кто in staff.DISTRICT_DRIVERS.items():
+            await d.shift_opens.insert_one({"day": day, "district": oid, "operator": "Олеся", "drivers": {n: True for n in кто},
+                                            "at": datetime.now(timezone.utc) - timedelta(minutes=20)})
+            for n in кто:
+                await db.save_driver_day(day, n, {"working": True})
     SR.base_drop()
 
 
@@ -147,6 +180,11 @@ async def h_notes(request):
 async def h_reset(request):
     await посеять()
     return web.json_response({"ok": True})
+
+
+async def h_geo(request):
+    ГЕО["ok"] = request.query.get("on") != "0"
+    return web.json_response(ГЕО)
 
 
 async def h_any(request):
@@ -216,7 +254,7 @@ def main():
             print(f"стенд: {name} не смонтирован — {e!r}", flush=True)
     app.on_startup.clear()                           # сторожа на стенде не нужны
     app.on_startup.append(посеять)
-    for path, h in (("stock", h_stock), ("notes", h_notes), ("reset", h_reset), ("qr", h_qr)):
+    for path, h in (("stock", h_stock), ("notes", h_notes), ("reset", h_reset), ("geo", h_geo), ("qr", h_qr)):
         app.router.add_get(f"/stand/{path}", h)
     app.router.add_route("*", "/api/{tail:.*}", h_any)
     for name, вставка in (("driver", ВХОД + КАМЕРА), ("owner", КАМЕРА)):

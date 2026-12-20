@@ -6461,12 +6461,25 @@ async def driver_audits_of(district: str, limit: int = 40) -> list:
 
 async def driver_audits_unseen() -> list:
     """Ревизии водителей, которые провели, а старший ещё не посмотрел: строки
-    «Ревизия водителя» в чек-листе STAR."""
+    «Проверить саморевизию» в чек-листе STAR."""
     db = _db_or_none()
     if db is None: return []
     return await db.driver_audits.find(
         {"finished_at": {"$exists": True}, "closed_at": {"$exists": False}},
         {"_id": 0, "lines": 0, "back": 0, "held": 0, "result": 0}).to_list(length=100)
+
+
+async def driver_audits_done(since: str, until: str, district: str = "") -> list:
+    """Ревизии водителей, завершённые с since до until (ISO, UTC), по времени, —
+    только кто и когда: проведена ли саморевизия недели (driver_audit.weekly_done)."""
+    db = _db_or_none()
+    if db is None: return []
+    q = {"finished_at": {"$gte": since, "$lt": until}}
+    if district:
+        q["district"] = district
+    return await db.driver_audits.find(
+        q, {"_id": 0, "district": 1, "day": 1, "finished_at": 1, "finished_by_name": 1}) \
+        .sort("finished_at", 1).to_list(length=200)
 
 
 async def qr_restore(code: str, district: str, by: int, at) -> bool:
@@ -6539,6 +6552,13 @@ async def qr_by_district() -> dict:
         {"$group": {"_id": "$district", "n": {"$sum": QR_QTY}}},
     ])
     return {d["_id"]: _qn(d["n"]) for d in await cur.to_list(length=50) if d["_id"]}
+
+
+async def qr_any(district: str) -> bool:
+    """Есть ли на районе хоть одна бутылка с кодом: нет — камере считать нечего."""
+    db = _db_or_none()
+    if db is None: return False
+    return bool(await db.qr_codes.find_one({"district": district, "status": "active"}, {"_id": 1}))
 
 
 async def qr_count_product(product_id: str) -> int:

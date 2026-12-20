@@ -61,7 +61,7 @@ TITLES = {
     "stock.out":             "Позиция кончилась",
     "qr.alien":              "Чужая бутылка",
     "qr.found":              "Код не из реестра",
-    "stock.audit":           "Ревизия водителя",
+    "stock.audit":           "Саморевизия",
     "expenses.request":      "Расход водителя",
     "finance.revenueLow":    "Выручка ниже нормы",
     "finance.avgDrop":       "Средний чек упал",

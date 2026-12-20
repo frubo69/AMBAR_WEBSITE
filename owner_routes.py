@@ -6074,6 +6074,7 @@ CHK_PLAN = [
     ("fin_req",     12.0, 12.0, False),   # просьба завершить без сканирования — горит с минуты просьбы
     ("noscan",      12.0, 12.0, False),   # горит с минуты приёмки; срок — сама приёмка
     ("audit",       12.0, 12.0, False),   # горит с минуты завершения ревизии
+    ("audit_self",  12.5, 12.5, False),   # саморевизия недели: час — понедельника, красная, пока её не проведут
     ("audit_drv",   12.0, 12.0, False),   # ревизию провёл водитель — горит, пока старший её не посмотрел
     ("unscanned_left", 12.0, 12.0, False),  # остаток без кодов после приёмки — пока он на полке
     ("short_open",  12.0, 12.0, False),   # недовоз по заявке Барракуде — пока бутылки не внесены
@@ -6782,7 +6783,30 @@ async def handle_checklist(request):
                        True, now, day, plan, go="audit")
     rows.append(row)
 
-    # Ревизия водителя (владелец, 20 дек 2026: «она просто должна оповещать
+    # Саморевизия недели (владелец, 20 дек 2026: «если они этого не делают, то …
+    # в чек-листе ещё должен быть алерт, саморевизия не проведена… До момента,
+    # пока эту саморевизию они не проведут. Когда провели, всё, там у нас будет
+    # алерт проверить саморевизию»). Одна строка на все районы, где её ещё ждут;
+    # в понедельник до 12:30 — впереди, дальше красная и назавтра тоже. Района,
+    # где водитель один, в ней нет: первый от саморевизии освобождён.
+    try:
+        import driver_audit
+        ждём_сами = [o for o in OFFICE_IDS if driver_audit.weekly_due(o, day)
+                     and len(staff.here(staff.DISTRICT_DRIVERS.get(o) or [])) > 1]
+        if ждём_сами:
+            провели = await driver_audit.weekly_done(day)
+            ждём_сами = [o for o in ждём_сами if o not in провели]
+    except Exception as e:                       # noqa: BLE001
+        log.warning(f"[chk] саморевизии не прочитаны: {e}")
+        ждём_сами = []
+    if ждём_сами:
+        rows.append(_chk_row(
+            "audit_self", "Саморевизия не проведена",
+            " · ".join(OFFICE_CODES.get(o, o) for o in ждём_сами) if len(ждём_сами) > 1
+            else f"{OFFICE_CODES.get(ждём_сами[0], '')} {OFFICE_NAMES.get(ждём_сами[0], '')}".strip(),
+            False, now, driver_audit.weekly_due(ждём_сами[0], day), plan, go="shifts", n=len(ждём_сами)))
+
+    # «Проверить саморевизию» (владелец, 20 дек 2026: «она просто должна оповещать
     # старшего, что ревизия была проведена, и её нужно просто проверить,
     # посмотреть. На это должен быть отдельный алерт в чек-листе»). Склад она не
     # меняет, решать в ней нечего — поэтому не в «Решениях по ревизиям», а своей
@@ -6804,7 +6828,7 @@ async def handle_checklist(request):
             что = [f"не из реестра {int(a['alien'])}"]
         hint = " · ".join([f"{OFFICE_CODES.get(d, '')} {OFFICE_NAMES.get(d, d)}".strip(),
                            *(что or ["всё сошлось"])])
-        row = _chk_row("audit_drv", "Ревизия водителя", hint, False, now, day, plan, go="audit_drv", n=1)
+        row = _chk_row("audit_drv", "Проверить саморевизию", hint, False, now, day, plan, go="audit_drv", n=1)
         at = _geo_dt(a.get("finished_at"))
         row.update({"state": "late",
                     "due": at.astimezone(DUBAI_TZ).strftime("%H:%M") if at else "",

@@ -40,6 +40,8 @@
      ухода выходит через 2,5 с; приглашение ждёт, пока уйдёт верхнее уведомление магазина, и ни в
      одном сценарии не видно вместе с ним. Экран здесь — заглушки; на настоящем экране то же
      пройдено нажатиями на стенде.
+  Я. Наружу тест не ходит: карточка заказа виджетом (widget_card) заглушена, а любой запрос не на
+     этот компьютер обрывается и проваливает пункт — и в основном прогоне, и в прогонах порч.
 
 Турнир привязан к датам (до 31 дек 2026, 12:00 Дубая), поэтому тест живёт в своём времени: часы
 магазина и модулей пакета — одни, поставлены на 25 дек 2026 и переводятся за полдень 31 дек.
@@ -55,7 +57,7 @@ sys.path.insert(0, ROOT)
 for _k in ("MONGO_URI", "BOT_TOKEN", "SUPPORT_BOT_TOKEN", "OPERATOR_BOT_TOKEN", "AMBAR_OWNER_BOT_TOKEN", "DRIVER_BOT_TOKEN"):
     os.environ[_k] = ""                                         # пусто, но задано: .env такое не перекроет — ни базы, ни телеграма
 _ТУРНИР_ENV = ("DR_INTERNAL_TOKEN", "DR_ORDERS_FROM", "DR_GIFTS_ENABLED", "DR_PRIZE_1_SKU", "DR_PRIZE_2_SKU", "DR_PRIZE_3_SKU")
-for _k in ("AMBAR_TEST_IDS", "AMBAR_FOUNDER_ID", "AMBAR_GAME_IDS", *_ТУРНИР_ENV):
+for _k in ("AMBAR_TEST_IDS", "AMBAR_FOUNDER_ID", "AMBAR_GAME_IDS", "AMBAR_WIDGET_IDS", *_ТУРНИР_ENV):
     os.environ[_k] = ""
 os.environ["AMBAR_OWNER_IDS"] = "1"
 os.environ["AMBAR_TEST_ORDER_IDS"] = "1"
@@ -69,6 +71,8 @@ import db, offers, api_server, op_route, owner_routes as owr          # noqa: E4
 import config_offices, config_gift, geo_watch                         # noqa: E402
 import driver_routes as dr, operator_routes as op                     # noqa: E402
 import dr_ambar_auth, dr_gifts                                        # noqa: E402
+import aiohttp, widget_card                                           # noqa: E402
+from yarl import URL                                                  # noqa: E402
 for _k in _ТУРНИР_ENV:
     os.environ.pop(_k, None)                                    # настройки турнира ставит сам тест: «не задано» — не пустая строка
 
@@ -152,6 +156,22 @@ config_offices.resolve_office = lambda src: (РАЙОН, "B4", "form")
 geo_watch.geo_bot_link = _none
 dr._notify_operators = _none; dr._notify_chat = _none
 op._refresh_cards = _none; op._customer_card = _none; op.tell_driver = _none; op._count_delivered = _none
+# Карточка заказа виджетом (widget_card, аккаунтам config.WIDGET_IDS — без списка это тестеры, то
+# есть клиент 1 этого теста) ходит в Telegram сама, мимо tg_send: без заглушки тест слал запросы на
+# api.telegram.org (с пустым токеном они никому не доходили). Ответ — как у Telegram без токена.
+async def _виджет(method, **kw): return {"ok": False, "description": "тест: в телеграм не ходим"}
+widget_card._call = _виджет
+# И сторож на всё остальное: запрос через aiohttp не на этот компьютер обрывается и попадает в НАРУЖУ
+# (пункты Я1 и К3 ждут, что список пуст). Свой сервер турнира на 127.0.0.1 (раздел И) — можно.
+НАРУЖУ = []
+_запрос_aiohttp = aiohttp.ClientSession._request
+async def _только_свои(self, method, str_or_url, **kw):
+    хост = URL(str(str_or_url)).host
+    if хост not in ("127.0.0.1", "localhost", "::1"):
+        НАРУЖУ.append(хост)
+        raise aiohttp.ClientConnectionError("тест наружу не ходит")
+    return await _запрос_aiohttp(self, method, str_or_url, **kw)
+aiohttp.ClientSession._request = _только_свои
 
 _прежняя_запись = db.save_order
 async def _запись(oid, data):                                       # видно, чем записан заказ: прежней db.save_order или вставкой
@@ -1604,6 +1624,7 @@ async def прогон(порча=None, полная=True):
 async def main():
     await прогон()
     await узел_турнира()
+    eq("Я1 наружу тест не ходил: запросов не на этот компьютер", НАРУЖУ, [])
     провалы, основных = list(FAIL), ВСЕГО[0]
     if "--без-порч" in sys.argv:
         print(("\nВСЁ СОШЛОСЬ — пунктов " + str(основных)) if not провалы else f"\nПРОВАЛЫ ({len(провалы)}): {провалы}")
@@ -1630,10 +1651,11 @@ async def main():
         FAIL.append("порча не поймана: " + имя)
     eq(f"К1 все {len(ПОРЧИ)} порч пойманы", не_пойманы, [])
     eq("К2 после возврата правил сценарий снова чистый", чисто, [])
+    eq("К3 и в прогонах порч наружу ни одного запроса", НАРУЖУ, [])
     if FAIL:
         print(f"\nПРОВАЛЫ ({len(FAIL)}): {FAIL}")
         return 1
-    print(f"\nВСЁ СОШЛОСЬ — пунктов {основных + 2} (из них порч {len(ПОРЧИ)}, все пойманы)")
+    print(f"\nВСЁ СОШЛОСЬ — пунктов {основных + 3} (из них порч {len(ПОРЧИ)}, все пойманы)")
     return 0
 
 

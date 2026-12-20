@@ -1080,7 +1080,7 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
 .aod-best-pill{position:absolute;top:-7px;right:-5px;min-width:22px;height:18px;padding:0 6px;border-radius:9px;background:linear-gradient(135deg,#F5E0B0,#C9A96E);color:#1a140a;font-size:9.5px;font-weight:800;letter-spacing:.3px;font-family:'Space Grotesk',sans-serif;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.45),0 0 0 2px rgba(12,10,6,.95);z-index:2;pointer-events:none}
 /* (legacy .push-toast styles replaced by unified .toast.toast-top above) */
 /* ── Delivery Run game overlay ── */
-.game-ov{position:fixed;inset:0;z-index:9500;background:#07070E;display:none}
+.game-ov{position:fixed;inset:0;z-index:9500;background:#07070E;display:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .game-ov.is-open{display:block}
 .game-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .game-hud{position:absolute;top:0;left:0;right:0;pointer-events:none;padding:calc(var(--safe-top,44px) + 14px) 18px 0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;z-index:2}
@@ -1103,7 +1103,13 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
 .game-close{position:absolute;bottom:calc(var(--safe-bottom,24px) + 18px);right:18px;height:44px;padding:0 20px;border-radius:22px;background:linear-gradient(180deg,rgba(14,14,22,.7),rgba(7,7,14,.55));backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.08);color:rgba(255,255,255,.62);font-size:10.5px;font-family:'DM Sans',sans-serif;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;cursor:pointer;z-index:3;display:inline-flex;align-items:center;gap:8px;box-shadow:0 6px 22px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.04);transition:transform .15s ease,opacity .15s ease;-webkit-tap-highlight-color:transparent}
 .game-close:active{transform:scale(.97);opacity:.75}
 .game-close svg{width:12px;height:12px;opacity:.7}
-.game-start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;pointer-events:none;padding:0 36px}
+/* Из профиля выход — стрелкой, как у страниц: вместо «Закрыть» и поверх «Игра окончена» */
+.game-back{display:none;position:absolute;top:calc(var(--safe-top,0px) + 25px);left:16px;z-index:5;background:#16161C}
+.game-back::after{content:'';position:absolute;inset:-8px}
+.game-ov.from-prof .game-back{display:flex}
+.game-ov.from-prof .game-close{display:none}
+.game-ov.from-prof .game-hud{padding-left:62px}
+.game-start{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;pointer-events:none;padding:0 28px}
 .game-start-brand{font-family:'Space Grotesk',sans-serif;font-size:10px;letter-spacing:6px;color:rgba(201,169,110,.55);margin-bottom:14px;font-weight:600;animation:gameFadeIn .6s ease .1s both}
 .game-start-brand::before,.game-start-brand::after{content:'';display:inline-block;width:24px;height:1px;background:linear-gradient(90deg,transparent,rgba(201,169,110,.4),transparent);vertical-align:middle;margin:0 12px}
 .game-start-title{font-family:'Space Grotesk',sans-serif;font-size:32px;font-weight:700;letter-spacing:4px;color:#fff;text-shadow:0 0 60px rgba(201,169,110,.3);line-height:1;text-transform:uppercase;animation:gameTitleIn .8s cubic-bezier(.16,1.1,.3,1) .15s both;background:linear-gradient(180deg,#fff 0%,rgba(245,224,176,.88) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
@@ -1121,15 +1127,17 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
 .game-newbest svg{width:12px;height:12px;flex-shrink:0}
 .game-newbest-txt{font-family:'Space Grotesk',sans-serif;font-size:9.5px;font-weight:700;letter-spacing:2.8px;color:#F5E0B0;text-transform:uppercase}
 .game-over-actions{display:flex;flex-direction:column;align-items:center;gap:12px;margin-top:28px}
-.game-retry{position:relative;padding:0 32px;height:48px;background:linear-gradient(135deg,rgba(201,169,110,.14) 0%,rgba(201,169,110,.05) 100%);border:1px solid rgba(201,169,110,.32);border-radius:14px;color:rgba(245,224,176,.92);font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;letter-spacing:2.4px;text-transform:uppercase;cursor:pointer;display:inline-flex;align-items:center;gap:10px;overflow:hidden;box-shadow:0 6px 22px rgba(201,169,110,.1),inset 0 1px 0 rgba(245,224,176,.06);-webkit-tap-highlight-color:transparent;transition:transform .15s ease;animation:gameFadeIn .5s ease .7s both}
+.game-retry{position:relative;padding:0 32px;height:48px;background:linear-gradient(135deg,rgba(201,169,110,.14) 0%,rgba(201,169,110,.05) 100%);border:1px solid rgba(201,169,110,.32);border-radius:14px;color:rgba(245,224,176,.92);font-family:'DM Sans',sans-serif;font-size:11px;font-weight:700;letter-spacing:2.4px;text-transform:uppercase;cursor:pointer;display:inline-flex;align-items:center;gap:10px;overflow:hidden;box-shadow:0 6px 22px rgba(201,169,110,.1),inset 0 1px 0 rgba(245,224,176,.06);-webkit-tap-highlight-color:transparent;transition:transform .15s ease;animation:gameBtnIn .5s ease .7s both}
 .game-retry::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,rgba(245,224,176,.18) 50%,transparent 100%);transform:translateX(-100%);transition:transform .8s ease;pointer-events:none}
 .game-retry:active{transform:scale(.97)}
 .game-retry:active::before{transform:translateX(100%);transition:transform .5s ease}
 .game-retry svg{width:14px;height:14px;opacity:.75;flex-shrink:0}
-.game-quit{padding:0 22px;height:38px;background:transparent;border:none;color:rgba(255,255,255,.42);font-family:'DM Sans',sans-serif;font-size:10px;font-weight:600;letter-spacing:2.6px;text-transform:uppercase;cursor:pointer;display:inline-flex;align-items:center;gap:8px;-webkit-tap-highlight-color:transparent;transition:color .15s ease,transform .15s ease;animation:gameFadeIn .5s ease .82s both}
+.game-quit{padding:0 22px;height:38px;background:transparent;border:none;color:rgba(255,255,255,.42);font-family:'DM Sans',sans-serif;font-size:10px;font-weight:600;letter-spacing:2.6px;text-transform:uppercase;cursor:pointer;display:inline-flex;align-items:center;gap:8px;-webkit-tap-highlight-color:transparent;transition:color .15s ease,transform .15s ease;animation:gameBtnIn .5s ease .82s both}
 .game-quit:active{color:rgba(255,255,255,.75);transform:scale(.97)}
 .game-quit svg{width:11px;height:11px;opacity:.6;flex-shrink:0}
 @keyframes gameFadeIn{from{opacity:0}to{opacity:1}}
+/* Кнопки конца игры нажимаются, только когда видны: палец, который ещё стучит в миг столкновения, не выкидывает из игры */
+@keyframes gameBtnIn{from{opacity:0;visibility:hidden}to{opacity:1;visibility:visible}}
 @keyframes gameTitleIn{from{opacity:0;transform:translateY(18px) scale(.94);letter-spacing:2px}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes gameStartBtnIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
 @keyframes gameStartPulse{0%,100%{box-shadow:0 8px 32px rgba(0,0,0,.5),inset 0 1px 0 rgba(245,224,176,.06),0 0 0 0 rgba(245,224,176,.15)}50%{box-shadow:0 8px 32px rgba(0,0,0,.5),inset 0 1px 0 rgba(245,224,176,.06),0 0 0 8px rgba(245,224,176,0)}}
@@ -2166,6 +2174,17 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
     </div>
   </div>
 
+  <!-- HUB GROUP 5 — игра: самая нижняя кнопка, видна только тем, кому открыл сервер
+       (/api/me → game). Верхний отступ −20 складывается с 32 группы выше в обычные 12:
+       у кого кнопки нет, у тех низ страницы прежний. -->
+  <div class="prof-hub-section" id="hub-game" style="margin:-20px 14px 32px" hidden>
+    <div class="prof-hub-row" onclick="openProfileGame()">
+      <div class="phub-icon"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><line x1="6" y1="12" x2="10" y2="12"/><line x1="8" y1="10" x2="8" y2="14"/><line x1="17" y1="10" x2="17.01" y2="10"/><line x1="15" y1="13" x2="15.01" y2="13"/></svg></div>
+      <div class="phub-text"><div class="phub-title" id="phub-t-game">Game</div><div class="phub-sub">Delivery Run</div></div>
+      <div class="phub-right"><svg class="phub-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></div>
+    </div>
+  </div>
+
   <!-- hidden scrolls needed by buildProfile() -->
   <div id="the-usual-wrap" style="display:none">
     <div class="prof-hscroll" id="usual-scroll-hidden"></div>
@@ -3086,6 +3105,8 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
     <svg class="ic-mute-off" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5L4 6H2v4h2l3 2.5v-9z" fill="currentColor" fill-opacity=".35"/><path d="M11 5.5a3.2 3.2 0 010 5M13 3.5a5.8 5.8 0 010 9"/></svg>
     <svg class="ic-mute-on" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3.5L4 6H2v4h2l3 2.5v-9z" fill="currentColor" fill-opacity=".35"/><path d="M10.5 6.5l4 4M14.5 6.5l-4 4"/></svg>
   </button>
+  <!-- Back — top left, only when opened from the profile -->
+  <button class="hdr-back game-back" onclick="closeGame()" aria-label="Back"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg></button>
   <!-- Close — bottom right -->
   <button class="game-close" onclick="closeGame()" aria-label="Close game">
     <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3l8 8M11 3l-8 8"/></svg>
@@ -3573,6 +3594,8 @@ async function checkBanStatus(){
       TEST_ORDERS=!!d.test_orders;
       const _pt=el('pm-test'); if(_pt) _pt.hidden=!TEST_ORDERS;
       if(!TEST_ORDERS) resetTestOrder();
+      // Кнопка «Игра» внизу профиля — только тем, кому сервер её открыл.
+      const _hg=el('hub-game'); if(_hg) _hg.hidden=!d.game;
       // Real on-chain flow once the server has a wallet+watcher; demo otherwise.
       // (undefined on an older backend ⇒ stays demo — safe default.)
       CRYPTO_SIM = !d.crypto_real_mode;
@@ -8500,6 +8523,7 @@ function buildProfile(){
   set('phub-s-support',ru?'Позвонить или написать':'Call or message us');
   set('phub-t-about','AMBAR');
   set('phub-s-about',ru?'Версия и инфо':'Version & info');
+  set('phub-t-game',ru?'Игра':'Game');
 
   // Re-render any section that was left open so content stays fresh
   if(el('wishlist-section').style.display!=='none')_renderProfSection('wishlist-section');
@@ -10608,13 +10632,11 @@ function _preloadGameAssets(){
 }
 
 function _gameLoadAssets(cb){
-  if(_G.imgs&&_G.imgs._ready){cb();return;}
-  // Assets should already be loading from preload, just wait
-  let called=false;
-  const done=()=>{if(!called){called=true;cb();}};
-  const check=()=>{if(_G.imgs&&_G.imgs._ready)done();else setTimeout(check,50);};
-  check();
-  setTimeout(done,2000);
+  // Assets should already be loading from preload, just wait (2 s at most).
+  // Таймер один и лежит в _G.wait: вышли раньше — closeGame его гасит.
+  const till=Date.now()+2000;
+  const check=()=>{if((_G.imgs&&_G.imgs._ready)||Date.now()>=till)cb();else _G.wait=setTimeout(check,50);};
+  clearTimeout(_G.wait);check();
 }
 
 function openGame(){
@@ -10635,15 +10657,26 @@ function openGame(){
   el('game-mute-btn').classList.toggle('is-muted',_gameMuted);
   _G.state='idle';
   cancelAnimationFrame(_G.raf);
-  if(_G.imgs&&_G.imgs._ready){requestAnimationFrame(_gameInit);}
-  else{_gameLoadAssets(()=>requestAnimationFrame(_gameInit));}
+  _gameLoadAssets(()=>{_G.raf=requestAnimationFrame(_gameInit);});
 }
 
+// Кнопка внизу профиля: игра та же, а назад — стрелкой на экране и кнопкой
+// телеграма. Обе закрывают игру; профиль под ней не трогается и стоит там же.
+function openProfileGame(){
+  openGame();
+  el('game-ov').classList.add('from-prof');
+  try{tg.BackButton.onClick(closeGame);tg.BackButton.show();}catch(e){}
+}
+
+// После выхода от игры не остаётся ничего: ни таймера, ни кадра, ни звука.
 function closeGame(){
+  clearTimeout(_G.wait);
   cancelAnimationFrame(_G.raf);
   _G.state='idle';
   _gameStopMusic();
-  el('game-ov').classList.remove('is-open');
+  if(_gameFailAudio){_gameFailAudio.pause();_gameFailAudio.currentTime=0;}
+  el('game-ov').classList.remove('is-open','from-prof');
+  try{tg.BackButton.offClick(closeGame);tg.BackButton.hide();}catch(e){}
 }
 
 function _gameInit(){

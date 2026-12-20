@@ -47,6 +47,7 @@ UPLOAD_DIR         = STATIC_DIR / "uploads" / "support"
 _TEST_ACCOUNTS     = TEST_ACCOUNT_IDS       # из .env: AMBAR_TEST_IDS
 # Тест-режим: у кого флажок «Тестовый заказ» и кому уходят тест-заказы (config.py)
 from config import TEST_ORDER_IDS as _TEST_ORDER_IDS, TEST_OPERATOR_IDS as _TEST_OPERATOR_IDS
+from config import GAME_ALL as _GAME_ALL, GAME_IDS as _GAME_IDS     # кнопка «Игра» в профиле клиента
 
 # ── Crypto payments: staged rollout gate ──────────────────────────────────────
 # While CRYPTO_PAYMENTS_FOR_ALL is off, only "admin" accounts see a working
@@ -80,7 +81,8 @@ log = logging.getLogger(__name__)
 # Сколько привилегированных id прочитано из .env — по этой строке видно, что
 # файл на месте и списки не пустые. Сами id в журнал не пишем.
 log.info(f"[ids] фаундер: {'есть' if FOUNDER_ID else 'НЕТ'} · ÉLITE: {len(PREMIUM_IDS)} · "
-         f"worldwide: {len(WORLDWIDE_IDS)} · тестовых: {len(TEST_ACCOUNT_IDS)}")
+         f"worldwide: {len(WORLDWIDE_IDS)} · тестовых: {len(TEST_ACCOUNT_IDS)} · "
+         f"игра в профиле: {'всем' if _GAME_ALL else len(_GAME_IDS)}")
 
 CORS_HEADERS = {
     "Access-Control-Allow-Origin":  "*",
@@ -2070,6 +2072,8 @@ async def handle_me(request: web.Request) -> web.Response:
         # Флажок «Тестовый заказ» — только тем, кто проверяет приложение
         # (config.TEST_ORDER_IDS). Сервер верит списку, а не флажку.
         "test_orders": uid in _TEST_ORDER_IDS,
+        # Кнопка «Игра» внизу профиля — пока только владельцу (config.GAME_IDS).
+        "game": _GAME_ALL or uid in _GAME_IDS,
     }, headers=CORS_HEADERS)
 
 

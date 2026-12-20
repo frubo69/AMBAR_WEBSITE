@@ -72,6 +72,14 @@ TEST_PERSON = "Тест"        # «кто за планшетом» у тест
 WIDGET_ALL = os.getenv("AMBAR_WIDGET_IDS", "").strip() == "*"
 WIDGET_IDS = set(_id_list("AMBAR_WIDGET_IDS")) or set(TEST_ORDER_IDS)
 
+# ── Игра в профиле клиентского приложения (20 дек 2026) ─────────────────────
+# У кого внизу профиля кнопка «Игра» (Delivery Run). Владелец: «сделай так чтобы
+# я в своем профиле клиентского бота ambar мог играть в мини игру» — строки в
+# .env нет → тест-заказчики (AMBAR_TEST_ORDER_IDS, то есть его аккаунты);
+# AMBAR_GAME_IDS=* — всем клиентам.
+GAME_ALL = os.getenv("AMBAR_GAME_IDS", "").strip() == "*"
+GAME_IDS = set(_id_list("AMBAR_GAME_IDS")) or set(TEST_ORDER_IDS)
+
 # Token for @ambar_manage_bot — the bot that launches the owner miniapp.
 # Separate from the customer BOT_TOKEN because initData is HMAC'd per-bot:
 # a miniapp launched from @ambar_manage_bot produces initData signed with

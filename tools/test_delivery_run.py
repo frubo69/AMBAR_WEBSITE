@@ -45,6 +45,8 @@
      аккаунту из отбора тест-заказ и «Эмуляция» идут в допуск, как обычный заказ, — от 300 AED и
      принятые магазином; оплаченными они не считаются (права на приз нет); пробная оплата криптой,
      «в долг», «без оплаты» и отменённый — не в счёт; чужим и после открытия турнира всем репетиции нет.
+     Путь владельца целиком: тест-заказ принимает панель оператора в тест-режиме — настоящая ручка
+     operator_routes.handle_accept со своим входом и своими воротами, — и мост отдаёт допуск.
   Я. Наружу тест не ходит: карточка заказа виджетом (widget_card) заглушена, а любой запрос не на
      этот компьютер обрывается и проваливает пункт — и в основном прогоне, и в прогонах порч.
 
@@ -52,6 +54,8 @@
 магазина и модулей пакета — одни, поставлены на 25 дек 2026 и переводятся за полдень 31 дек.
 База в памяти не умеет ни сессий, ни частичных индексов: dr_gifts._within и dr_gifts._ensure_indexes
 здесь заменены прямыми — откат при сбое и уникальность orders.dr_prize_ref этот тест не проверяет.
+Ещё она иначе, чем MongoDB, отвечает на find_one_and_update с документом «после» (см. _как_монго ниже):
+ответ подогнан под настоящую базу, сами db.claim_order и ручка панели — как есть.
 
     python3 tools/test_delivery_run.py [--без-порч]
 """
@@ -66,6 +70,7 @@ for _k in ("AMBAR_TEST_IDS", "AMBAR_FOUNDER_ID", "AMBAR_GAME_IDS", "AMBAR_WIDGET
     os.environ[_k] = ""
 os.environ["AMBAR_OWNER_IDS"] = "1"
 os.environ["AMBAR_TEST_ORDER_IDS"] = "1"
+os.environ["AMBAR_TEST_OPERATOR_IDS"] = "1"                       # он же тест-оператор панели (пункт П13)
 import logging; logging.disable(logging.CRITICAL)
 from datetime import datetime, timezone                               # noqa: E402
 from urllib.parse import urlencode, parse_qsl                         # noqa: E402
@@ -73,7 +78,7 @@ from multidict import CIMultiDict                                     # noqa: E4
 from aiohttp.test_utils import make_mocked_request                    # noqa: E402
 from mongomock_motor import AsyncMongoMockClient                      # noqa: E402
 import db, offers, api_server, op_route, owner_routes as owr          # noqa: E402
-import config_offices, config_gift, geo_watch                         # noqa: E402
+import config, config_offices, config_gift, geo_watch                 # noqa: E402
 import driver_routes as dr, operator_routes as op                     # noqa: E402
 import dr_ambar_auth, dr_gifts                                        # noqa: E402
 import aiohttp, widget_card                                           # noqa: E402
@@ -84,7 +89,7 @@ for _k in _ТУРНИР_ENV:
 СТРАНИЦА = os.environ.get("AMBAR_PAGE") or os.path.join(ROOT, "index-6.html")
 ИГРА = os.path.join(ROOT, "delivery-run")
 НАБОР = os.environ.get("AMBAR_DR_KIT") or ""
-МОДУЛИ = {"api_server": api_server, "driver_routes": dr, "dr_ambar_auth": dr_ambar_auth, "db": db}
+МОДУЛИ = {"api_server": api_server, "driver_routes": dr, "operator_routes": op, "dr_ambar_auth": dr_ambar_auth, "db": db}
 
 FAIL, ВСЕГО, ТИХО = [], [0], [False]
 
@@ -166,6 +171,23 @@ op._refresh_cards = _none; op._customer_card = _none; op.tell_driver = _none; op
 # api.telegram.org (с пустым токеном они никому не доходили). Ответ — как у Telegram без токена.
 async def _виджет(method, **kw): return {"ok": False, "description": "тест: в телеграм не ходим"}
 widget_card._call = _виджет
+# База в памяти (mongomock 4.3) на find_one_and_update с return_document=AFTER и проекцией без _id ищет
+# документ после правки заново по исходному фильтру — и не находит, если правка сняла его условие. Так
+# db.claim_order (status: pending → approved) возвращал бы None, и панель оператора отвечала бы «уже взят»
+# на только что принятый ею заказ. Настоящая MongoDB отдаёт документ после правки — здесь так же.
+from pymongo import ReturnDocument                                    # noqa: E402
+from mongomock_motor import AsyncMongoMockCollection as _Коллекция    # noqa: E402
+_найти_и_править = _Коллекция.find_one_and_update
+async def _как_монго(self, filter, update, *a, **kw):
+    проекция = kw.get("projection")
+    if kw.get("return_document") is ReturnDocument.AFTER and isinstance(проекция, dict) and проекция.get("_id") == 0:
+        doc = await _найти_и_править(self, filter, update, *a, **{**kw, "projection": None})
+        if doc is not None:
+            показать = {k for k, v in проекция.items() if v}
+            doc = {k: v for k, v in doc.items() if (k in показать if показать else проекция.get(k, 1))}
+        return doc
+    return await _найти_и_править(self, filter, update, *a, **kw)
+_Коллекция.find_one_and_update = _как_монго
 # И сторож на всё остальное: запрос через aiohttp не на этот компьютер обрывается и попадает в НАРУЖУ
 # (пункты Я1 и К3 ждут, что список пуст). Свой сервер турнира на 127.0.0.1 (раздел И) — можно.
 НАРУЖУ = []
@@ -703,6 +725,30 @@ async def сервер():
         finally:
             api_server._dr_rehearsal = отбор
         eq("П12 отбор не прочитался — ответ о заказах цел, dr_pending просто нет", при_сбое, [("pending", False)])
+        # Путь владельца целиком: ждущий тест-заказ принимает панель оператора в тест-режиме — настоящая ручка
+        # со своим входом (require_operator) и воротами смены (needs_open), а не прямая запись в базу.
+        т4 = (await db._db.orders.find_one({"customer_id": 584, "status": "pending", "test": True}) or {}).get("order_id")
+        н9 = (await db._db.orders.find_one({"customer_id": 589, "status": "pending"}) or {}).get("order_id")
+        вход = op._validate_operator_init_data
+        op._validate_operator_init_data = lambda s: {"id": 1, "first_name": "Т"}     # клиент 1 этого теста — владелец: тест-оператор
+        async def панель(oid):
+            req = make_mocked_request("POST", "/x", headers={"Authorization": "tma x"}, match_info={"oid": oid})
+            req._read_bytes = json.dumps({"as": config.TEST_PERSON, "driver": config.TEST_DRIVER_NAME, "eta": 30}).encode()
+            try:
+                r = await op.handle_accept(req)
+            except Exception as e:                                  # noqa: BLE001 — упавшая ручка — провал пункта, а не теста
+                return "упало: " + type(e).__name__, None
+            return r.status, json.loads(r.text).get("error")
+        try:
+            чужой, свой = await панель(н9), await панель(т4)
+        finally:
+            op._validate_operator_init_data = вход
+        o = await db.get_order(т4) or {}
+        eq("П13 путь владельца: тест-оператор в тест-режиме настоящий заказ принять не может, а тест-заказ принимает ручкой панели — "
+           "тест-водителю, с временем приёма; мост отдаёт допуск, «ждёт» снято",
+           (чужой, свой, o.get("status"), o.get("driver"), bool(o.get("confirmed_at")), o.get("accepted_via"),
+            await в_счёт(584), await ждущие(584)),
+           ((403, "test_mismatch"), (200, None), "approved", config.TEST_DRIVER_NAME, True, "pos", {584: принят}, [("approved", False)]))
     finally:
         api_server._TEST_ORDER_IDS.difference_update(тестеры); api_server._GAME_IDS.difference_update(тестеры)
 
@@ -1748,6 +1794,9 @@ async def прогон(порча=None, полная=True):
     ("отбор ради dr_pending читается у каждого клиента",
      [("api_server", "handle_active_order",
        "    if any(o.get(\"status\") == \"pending\" and (o.get(\"test\") or o.get(\"crypto_emu\")) for o in orders):\n", "    if True:\n")]),
+    ("панель оператора принимает заказ без времени приёма — мост такой заказ не видит",
+     [("operator_routes", "handle_accept", "        \"confirmed_at\": now.isoformat(), \"updated_at\": now.isoformat(),\n",
+       "        \"updated_at\": now.isoformat(),\n")]),
     ("сбой чтения отбора роняет ответ о заказах",
      [("api_server", "handle_active_order", "        except Exception as e:                     # noqa: BLE001\n",
        "        except ZeroDivisionError as e:\n")]),

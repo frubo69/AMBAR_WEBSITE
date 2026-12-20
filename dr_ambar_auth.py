@@ -260,7 +260,8 @@ def identify(raw, validate, max_age):
         return None
 
 
-def install_dr_routes(app, validate_init_data, max_age):
+def install_dr_routes(app, validate_init_data, max_age, allow=None):
+    # allow — отбор магазина (api_server._dr_allowed): кому турнир открыт. Не задан — открыт всем.
     secret = os.environ.get("DR_INTERNAL_TOKEN", "")
     if not secret:
         return
@@ -294,6 +295,8 @@ def install_dr_routes(app, validate_init_data, max_age):
                 if db._db_or_none() is None:
                     return fail(503)
                 if await db.is_banned(int(account)):
+                    return fail(401)
+                if allow is not None and not await allow(int(account)):
                     return fail(401)
                 result = {"account": account}
             elif request.path == "/internal/dr/orders":

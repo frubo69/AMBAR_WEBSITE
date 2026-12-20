@@ -10,7 +10,7 @@ export function attachStore(shop){
   const region=el('dr-stage'),notice=el('dr-invite'),line=el('dr-checkout');
   const views=new Map(), listeners=new AbortController();
   let bridge,game,lang,slider,dispose=false,loading=false,queued=false,placeholder=false,invitation,sign='',pending=false;
-  let lastOrders=[],data={},noticeTimer,previous=null,refreshTimer,confirmedPrize=false,loadingGame=false;
+  let lastOrders=[],data={},noticeTimer,noticeGap,noticeHeld=false,previous=null,refreshTimer,confirmedPrize=false,loadingGame=false;
   function close(){
     const focus=region._origin;
     game?.destroy();game=null;region.hidden=true;
@@ -39,14 +39,27 @@ export function attachStore(shop){
     finally{loadingGame=false}
   }
   function dismiss(){
-    clearTimeout(noticeTimer);notice.hidden=true;invitation?.destroy();invitation=null;
+    clearTimeout(noticeTimer);clearTimeout(noticeGap);noticeHeld=false;notice.hidden=true;invitation?.destroy();invitation=null;
   }
+  // Верхнее уведомление магазина («Заказ подтверждён») стоит на том же месте:
+  // пока оно на экране, приглашение ждёт и выходит вслед за ним (уведомление
+  // уезжает 0,32 с), а свои 8,5 с отсчитывает от показа.
+  const toast=el('push-toast');
+  function present(){
+    if(!invitation)return;
+    clearTimeout(noticeTimer);clearTimeout(noticeGap);
+    if(toast?.classList.contains('show')){noticeHeld=true;notice.hidden=true;return}
+    const show=()=>{noticeHeld=false;notice.hidden=false;noticeTimer=setTimeout(dismiss,8500)};
+    if(noticeHeld)noticeGap=setTimeout(show,340);else show();
+  }
+  const toastWatch=toast?new MutationObserver(present):null;
+  toastWatch?.observe(toast,{attributes:true,attributeFilter:['class']});
   function invite(){
     if(game||!previous||document.hidden||!['catalog','profile','orders','cart'].includes(shop.page())
         ||el('aod-ov')?.classList.contains('open'))return;
-    dismiss();notice.hidden=false;
+    dismiss();
     invitation=mountCupEntry(el('dr-invite-slot'),{kind:'tracking',lang,onOpen:open,state:{...data,me:{eligible:false}}});
-    invitation.update(data);noticeTimer=setTimeout(dismiss,8500);
+    invitation.update(data);present();
   }
   function render(){
     if(dispose)return;
@@ -140,7 +153,7 @@ export function attachStore(shop){
 
   render();refresh();
   return {render,checkOrders,open,accepted,canAuto:()=>slider.canAuto(),adsActive:()=>slider.adsActive(),expectsGift:()=>!line.hidden,destroy(){
-    dispose=true;clearTimeout(refreshTimer);dismiss();listeners.abort();
+    dispose=true;clearTimeout(refreshTimer);dismiss();listeners.abort();toastWatch?.disconnect();
     slider?.destroy();if(game)close();for(const v of views.values())v.destroy();bridge.destroy();
   }}
 }

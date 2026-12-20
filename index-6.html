@@ -1617,10 +1617,12 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
   .fav-cat-row::-webkit-scrollbar-thumb:hover{background:rgba(201,169,110,.55)}
   .prof-scroll::-webkit-scrollbar-thumb:hover{background:linear-gradient(180deg,rgba(201,169,110,.25),rgba(245,224,176,.7) 50%,rgba(201,169,110,.25))}
 }
+/* Слоты турнира Delivery Run. Стили игры грузятся только тем, кому турнир
+   открыт (модуль ambar-dr-store-v1 в конце страницы); без них слоты пусты и
+   не видны, а строка приза в «Оформлении» не показывает свой ноль. */
+[id^="dr-"][hidden]{display:none!important}
+#dr-won-empty{display:none}
 </style>
-<link rel="stylesheet" href="/delivery-run/game.css">
-<link rel="stylesheet" href="/delivery-run/entrypoints.css">
-<link rel="stylesheet" href="/delivery-run/store.css">
 </head>
 <body>
 
@@ -3553,6 +3555,12 @@ function _showBanWall(){
   });
 }
 
+// Турнир Delivery Run открыт не всем: кому — решает сервер (/api/me → game,
+// api_server._game_open). Модуль в конце страницы ждёт это обещание и
+// подключает турнир только при «да»; нет ответа — турнира на странице нет.
+let _drGateOpen;
+const _drGate=new Promise(r=>{_drGateOpen=r;});
+
 // Splash minimum-time gate: both the ban check AND the 2.8s timer must complete before exit
 let _splashBanOK=false,_splashTimeOK=false;
 function _hideBanBlocker(){
@@ -3569,13 +3577,13 @@ function _trySplashExit(){
 
 async function checkBanStatus(){
   const uid=tg?.initDataUnsafe?.user?.id;
-  if(!uid){_hideBanBlocker();return;}
+  if(!uid){_drGateOpen(false);_hideBanBlocker();return;}
   try{
     const _lc=tg?.initDataUnsafe?.user?.language_code||'';
     const resp=await fetch(`${AMBAR_API}/api/me?lc=${encodeURIComponent(_lc)}`,{headers:{'Authorization':'tma '+(tg?.initData||'')}});
     if(resp.ok){
       const d=await resp.json();
-      if(d.banned){_showBanWall();return;}
+      if(d.banned){_drGateOpen(false);_showBanWall();return;}
       // Demo mode: wipe localStorage so app acts like first-ever launch
       if(d.demo){
         const keys=[];
@@ -3606,6 +3614,8 @@ async function checkBanStatus(){
       if(!TEST_ORDERS) resetTestOrder();
       // Кнопка «Игра» внизу профиля — только тем, кому сервер её открыл.
       const _hg=el('hub-game'); if(_hg) _hg.hidden=!d.game;
+      // Им же открыт турнир Delivery Run: он встаёт на место этой кнопки.
+      _drGateOpen(!!d.game);
       // Real on-chain flow once the server has a wallet+watcher; demo otherwise.
       // (undefined on an older backend ⇒ stays demo — safe default.)
       CRYPTO_SIM = !d.crypto_real_mode;
@@ -3638,6 +3648,7 @@ async function checkBanStatus(){
       }
     }
   }catch(e){}
+  _drGateOpen(false);   // до сюда без «да» от сервера — турнира нет (уже решённое обещание это не меняет)
   _hideBanBlocker();
   // Show verification wall on boot if user has pending verification —
   // including the case where the wall was shown after an order but the user
@@ -3949,8 +3960,9 @@ window.addEventListener('DOMContentLoaded',()=>{
   buildTips();syncOrders();applyLang();loadCatalog().then(offerLoad);updateFavBtn();updateSortBtn();initSupportInput();checkFirstLaunchHomeScreen();initPromo();
   // Deep-link: #profile (from premium card welcome button) → auto-navigate to profile
   if(window.location.hash==='#profile'){try{history.replaceState(null,'',window.location.pathname);}catch(e){}setTimeout(()=>goPage('profile'),400);}
-  // Preload game assets (images + audio) early so game opens instantly
-  // Delivery Run preloads only the visible canvas.
+  // Preload game assets (images + audio) early so game opens instantly —
+  // прежней мини-игре. Кому открыт турнир, у того игра другая и грузит своё сама.
+  _drGate.then(on=>{if(!on)_preloadGameAssets();});
   // Click fallback for non-touch (desktop) — touch is handled via ontouchstart/ontouchend on each chip
   el('cat-chips').addEventListener('click',function(e){
     if(_cTBlocked)return;
@@ -7088,6 +7100,30 @@ function proceedToCheckout(){
 
 // AMBAR DR checkout acknowledgement v1
 let _drOrderInFlight=false;
+// Ключ попытки заказа. Ответ сервера мог не дойти (обрыв связи), а заказ —
+// записаться: пока корзина, адрес и оплата те же, повтор в ближайшие 15 минут
+// несёт тот же ключ, и сервер отвечает уже записанным заказом, а не пишет
+// второй (api_server.handle_create_order). Принятый заказ ключ снимает.
+let _orderTry=null;
+function _orderTryKey(payload){
+  const sig=JSON.stringify([payload.items.map(i=>[i.id,i.qty,i.pcs,i.price]),payload.total,payload.tip,
+    payload.phone,payload.phone_extra,payload.address,payload.comment,payload.office_id,
+    payload.payment_method,payload.offer||'',!!payload.test]);
+  let t=_orderTry;
+  if(!t){try{t=JSON.parse(localStorage.getItem('ambar_order_try')||'null');}catch(e){t=null;}}
+  const age=t?Date.now()-t.at:-1;
+  if(!t||t.sig!==sig||typeof t.key!=='string'||!(age>=0&&age<900000)){
+    const b=new Uint8Array(16);crypto.getRandomValues(b);
+    t={sig,at:Date.now(),key:Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')};
+    try{localStorage.setItem('ambar_order_try',JSON.stringify(t));}catch(e){}
+  }
+  _orderTry=t;
+  return t.key;
+}
+function _orderTryDone(){
+  _orderTry=null;
+  try{localStorage.removeItem('ambar_order_try');}catch(e){}
+}
 function placeOrder(){
   if(_drOrderInFlight)return;
   const drExpected=window.ambarDeliveryRun?.expectsGift();
@@ -7160,6 +7196,7 @@ function placeOrder(){
   // перевода. Ветка настоящей крипты выше не тронута.
   if(payMethod==='cremu' && CREMU_ENABLED){
     payload.payment_method='crypto_emu';
+    payload.client_req=_orderTryKey(payload);
     cremuSubmit({payload,oid,items,total,addr});
     return;
   }
@@ -7167,7 +7204,7 @@ function placeOrder(){
                          : (payMethod === 'debt' && DEBT_ENABLED) ? 'debt'
                          : (payMethod === 'transfer' && TRANSFER_ENABLED) ? 'transfer'
                          : 'cash';
-
+  payload.client_req=_orderTryKey(payload);
 
   // The paid and simulated crypto flows branch off above, before this lock.
   _drOrderInFlight=true;
@@ -7220,6 +7257,7 @@ function placeOrder(){
       // Use the server ID from the start. A background history refresh might
       // already have returned this receipt, including a more recent status.
       const id=res.order_id;
+      _orderTryDone();
       if(!orders.some(o=>o.order_id===id)){
         orders.unshift({order_id:id,items:[...items],total,address:addr.label||addr.address,
           status:'pending',timestamp:new Date().toISOString()});
@@ -7731,6 +7769,7 @@ function cremuSubmit(ctx){
         return;
       }
       const oid=res.order_id||ctx.oid;
+      _orderTryDone();
       orders.unshift({order_id:oid,items:ctx.items,total:ctx.total,address:ctx.addr.label||ctx.addr.address,
         status:'pending',payment_method:'crypto',paid:true,timestamp:new Date().toISOString()});
       localStorage.setItem('ambar_orders',JSON.stringify(orders.slice(0,50)));
@@ -11384,32 +11423,61 @@ function _bossMode(){
 <div id="dr-stage" tabindex="-1" role="dialog" aria-modal="true" aria-label="AMBAR Delivery Run" hidden></div>
 <aside id="dr-invite" aria-live="polite" hidden><div id="dr-invite-slot"></div><button type="button" id="dr-dismiss">×</button></aside>
 <script type="module" id="ambar-dr-store-v1">
-import {attachStore} from '/delivery-run/store.mjs';
-window.ambarDeliveryRun=attachStore({
-  telegram:tg, haptic, lang:()=>lang, page:()=>curPg,
-  hasAds:()=>_promoList().length>0,startAds:()=>_promoStartAuto(),stopAds:()=>_promoStopAuto(),
-  filtered:()=>!!(catFilter||showFavOnly||searchQ),
-  goodsFils:()=>Math.round(Math.max(0,cartSub()-offerDiscount())*100),
-  canAttach:()=>!testOrder&&!['debt','free','cremu'].includes(payMethod),
-  markGift:on=>{
-    const qty=Object.values(cart).reduce((n,x)=>n+x,0)+(on?1:0);
-    const dot=el('hdr-dot');
-    dot.textContent=qty;dot.style.display=qty?'flex':'none';
-    if(on&&!Object.keys(cart).length)el('ce-title').textContent=lang==='ru'?'Добавьте товары к призу':'Add items to your prize';
-  },
-  warn:message=>showToast(message,'err'),
-  closeDetails:()=>{if(el('aod-ov')?.classList.contains('open'))closeAod()},
-  browse:()=>{
-    go('catalog');
-    if(showFavOnly)toggleFavFilter();
-    catFilter=null;clearSearch();buildChips();
-    requestAnimationFrame(()=>{
-      const page=el('pg-catalog'),head=page.firstElementChild,grid=el('p-grid');
-      const top=grid.getBoundingClientRect().top-page.getBoundingClientRect().top-(head?.offsetHeight||0);
-      page.scrollTo({top:Math.max(0,page.scrollTop+top),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-    });
-  },
-  cart:()=>{go('cart');renderCart();el('pg-cart').scrollTop=0}
+// Турнир подключается только тем, кому сервер открыл «Игру» (_drGate, см.
+// checkBanStatus). Остальным страница остаётся прежней: ни стилей, ни модулей
+// турнира, ни запросов /api/dr/ — и прежняя мини-игра на своём месте.
+const drBase='/delivery-run/';
+const drCss=name=>new Promise(done=>{
+  const link=document.createElement('link');
+  link.rel='stylesheet';link.href=drBase+name+'.css';link.dataset.dr='1';
+  link.onload=()=>done(true);link.onerror=()=>done(false);
+  document.head.append(link);
+});
+// Кому турнир уже открывали, тому модули начинают грузиться сразу, не дожидаясь ответа сервера.
+let drWarm=null;
+try{if(localStorage.getItem('ambar_dr_on')==='1')drWarm=import(drBase+'store.mjs').catch(()=>null);}catch{}
+_drGate.then(async on=>{
+  try{if(on)localStorage.setItem('ambar_dr_on','1');else localStorage.removeItem('ambar_dr_on');}catch{}
+  if(!on)return;
+  // Не загрузилось или не встало — страница остаётся как без турнира.
+  const drOff=()=>{
+    window.ambarDeliveryRun=undefined;
+    document.querySelectorAll('link[data-dr]').forEach(l=>l.remove());
+    for(const id of ['dr-catalog','dr-cart','dr-profile','dr-checkout','dr-tracking','dr-stage','dr-invite'])el(id).hidden=true;
+    _preloadGameAssets();
+  };
+  try{
+  const styled=await Promise.all(['game','entrypoints','store'].map(drCss));
+  if(!styled.every(Boolean))return drOff();
+  const mod=await drWarm||await import(drBase+'store.mjs');
+  window.ambarDeliveryRun=mod.attachStore({
+    telegram:tg, haptic, lang:()=>lang, page:()=>curPg,
+    hasAds:()=>_promoList().length>0,startAds:()=>_promoStartAuto(),stopAds:()=>_promoStopAuto(),
+    filtered:()=>!!(catFilter||showFavOnly||searchQ),
+    goodsFils:()=>Math.round(Math.max(0,cartSub()-offerDiscount())*100),
+    canAttach:()=>!testOrder&&!['debt','free','cremu'].includes(payMethod),
+    markGift:on=>{
+      const qty=Object.values(cart).reduce((n,x)=>n+x,0)+(on?1:0);
+      const dot=el('hdr-dot');
+      dot.textContent=qty;dot.style.display=qty?'flex':'none';
+      if(on&&!Object.keys(cart).length)el('ce-title').textContent=lang==='ru'?'Добавьте товары к призу':'Add items to your prize';
+    },
+    warn:message=>showToast(message,'err'),
+    closeDetails:()=>{if(el('aod-ov')?.classList.contains('open'))closeAod()},
+    browse:()=>{
+      go('catalog');
+      if(showFavOnly)toggleFavFilter();
+      catFilter=null;clearSearch();buildChips();
+      requestAnimationFrame(()=>{
+        const page=el('pg-catalog'),head=page.firstElementChild,grid=el('p-grid');
+        const top=grid.getBoundingClientRect().top-page.getBoundingClientRect().top-(head?.offsetHeight||0);
+        page.scrollTo({top:Math.max(0,page.scrollTop+top),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+      });
+    },
+    cart:()=>{go('cart');renderCart();el('pg-cart').scrollTop=0}
+  });
+  checkActiveOrder();
+  }catch{drOff();}
 });
 </script>
 

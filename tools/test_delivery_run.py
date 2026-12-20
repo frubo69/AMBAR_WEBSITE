@@ -25,6 +25,21 @@
      до ответа, номер заказа — серверный, без ответа записи о заказе нет, отказ отличён от сбоя.
   И. Сервер турнира (node) с настоящим мостом — только если дан путь набора: AMBAR_DR_KIT=<папка>.
   К. Чуткость: нарочно испорченные правила сервера и страницы; поймана — только провалом пункта.
+  Л. Отбор (владелец, 20 дек 2026: «выкладывай сначала мне и владельцу у которого эмуляция крипты»):
+     /api/me → game и сессия у моста турнира — одно правило: аккаунт из списка владельца и аккаунт
+     с «Эмуляцией»; остальным мост отказывает.
+  М. Одна попытка — один заказ: повтор POST /api/order с тем же ключом попытки (client_req) отдаёт
+     уже записанный заказ; два одновременных запроса пишут один заказ; отменённый заказ, другой ключ,
+     другой клиент и запрос без ключа — новый заказ; через полчаса ключ не действует.
+  Н. Страница, настоящий код в node: турнир (стили, модули, витрина) подключается только при «да» от
+     сервера, иначе на странице ничего турнирного и прежняя мини-игра грузит своё; ключ попытки в
+     placeOrder() — тот же при повторе той же корзины в 15 минут, новый после принятого заказа,
+     смены корзины и по сроку.
+  О. Подсказка-рука у флажка «Акции» (promo.mjs как он есть) и приглашение «Турнир открыт» (кусок
+     store.mjs как он есть) в node на своих часах: под заставкой магазина рука не выходит, а после её
+     ухода выходит через 2,5 с; приглашение ждёт, пока уйдёт верхнее уведомление магазина, и ни в
+     одном сценарии не видно вместе с ним. Экран здесь — заглушки; на настоящем экране то же
+     пройдено нажатиями на стенде.
 
 Турнир привязан к датам (до 31 дек 2026, 12:00 Дубая), поэтому тест живёт в своём времени: часы
 магазина и модулей пакета — одни, поставлены на 25 дек 2026 и переводятся за полдень 31 дек.
@@ -60,7 +75,7 @@ for _k in _ТУРНИР_ENV:
 СТРАНИЦА = os.environ.get("AMBAR_PAGE") or os.path.join(ROOT, "index-6.html")
 ИГРА = os.path.join(ROOT, "delivery-run")
 НАБОР = os.environ.get("AMBAR_DR_KIT") or ""
-МОДУЛИ = {"api_server": api_server, "driver_routes": dr, "dr_ambar_auth": dr_ambar_auth}
+МОДУЛИ = {"api_server": api_server, "driver_routes": dr, "dr_ambar_auth": dr_ambar_auth, "db": db}
 
 FAIL, ВСЕГО, ТИХО = [], [0], [False]
 
@@ -175,10 +190,22 @@ def строка(pid, qty, **правка):
     return {"id": pid, "name": p["name"], "qty": qty, "price": p["price"], "line_total": p["price"] * qty, "pcs": None, **правка}
 
 
-async def заказ(uid, items, **extra):
+async def человек(uid, **поля):
+    """Выдуманный клиент: проверенный, с подтверждённым номером. поля — что у него иначе."""
     if not await db.get_user(uid):
         await db._db.users.insert_one({"telegram_id": uid, "first_name": "Т", "phone_verified": f"97150000{uid:04d}",
                                        "verified": True, "orders_total": 3})
+    if поля:
+        await db._db.users.update_one({"telegram_id": uid}, {"$set": поля})
+
+
+async def открыть(uid):
+    """Аккаунт с «Эмуляцией» — ему открыта «Игра», а с ней турнир."""
+    await человек(uid, crypto_emu_allowed=True)
+
+
+async def заказ(uid, items, **extra):
+    await человек(uid)
     body = {"initData": подпись(uid), "items": items, "phone": f"+97150000{uid:04d}", "address": "ул. Тест 1",
             "office_id": РАЙОН, "lang": "ru", "subtotal": sum(i.get("line_total", 0) for i in items), **extra}
     req = make_mocked_request("POST", "/api/order"); req._read_bytes = json.dumps(body).encode()
@@ -410,6 +437,7 @@ async def сервер():
        ("", ["/internal/dr/cart-prize", "/internal/dr/orders", "/internal/dr/session"]))
     if app is None:
         app = api_server.web.Application()
+    await открыть(511)                                              # сессию мост даёт только тому, кому открыта «Игра» (раздел Л)
     вход = {"initData": подпись(511)}
     eq("Г6 без Bearer, с чужим и с двумя — 403",
        [(await внутр(app, "session", вход, шапка=ш))[0] for ш in ([], ["Bearer " + "0" * 48], [f"Bearer {СЕКРЕТ}"] * 2)], [403] * 3)
@@ -418,7 +446,7 @@ async def сервер():
        [(await внутр(app, "session", {"initData": подпись(511, api_server.INIT_DATA_MAX_AGE + 600)}))[0],
         (await внутр(app, "session", {**вход, "account": "1"}))[0],
         (await внутр(app, "session", вход, тип="text/plain"))[0]], [401, 401, 400])
-    await db.ban_user(514, "тест", 1)
+    await открыть(514); await db.ban_user(514, "тест", 1)
     eq("Г9 session: заблокированный клиент — 401", (await внутр(app, "session", {"initData": подпись(514)}))[0], 401)
     st, r = await внутр(app, "orders", {"accounts": ["511", "512", "513"], "tournamentId": КУБОК})
     ряды = {p["account"]: p["orders"] for p in (r or {}).get("players", [])}
@@ -507,12 +535,123 @@ async def сервер():
     часы_на(В_ТУРНИРЕ)
     турнир(True)
 
+    if not ТИХО[0]: print("── Л. Отбор: турнир — только тем, кому открыта «Игра» ──")
+    app, _ = собрать()
+    if app is None:
+        app = api_server.web.Application()
+    await открыть(552); await человек(553)                           # 552 — с «Эмуляцией», 553 — обычный клиент, 554 — в базе его нет
+    async def игра(uid):
+        return (await клиент(api_server.handle_me, uid)).get("game")
+    async def сессия(uid):
+        return await внутр(app, "session", {"initData": подпись(uid)})
+    eq("Л1 /api/me → game: аккаунт владельца из списка и аккаунт с «Эмуляцией» — да; обычный клиент и новый — нет",
+       [await игра(u) for u in (1, 552, 553, 554)], [True, True, False, False])
+    eq("Л2 мост турнира даёт сессию тем же двоим",
+       [await сессия(u) for u in (1, 552)], [(200, {"account": "1"}), (200, {"account": "552"})])
+    eq("Л3 обычному клиенту и новому аккаунту мост отказывает — 401", [(await сессия(u))[0] for u in (553, 554)], [401, 401])
+    await человек(552, crypto_emu_allowed=False)
+    eq("Л4 «Эмуляцию» сняли — ни игры, ни сессии", (await игра(552), (await сессия(552))[0]), (False, 401))
+    всем = api_server._GAME_ALL
+    api_server._GAME_ALL = True                                     # AMBAR_GAME_IDS=* — открыть всем
+    try:
+        eq("Л5 открыто всем (AMBAR_GAME_IDS=*): обычный клиент видит игру и получает сессию",
+           (await игра(553), (await сессия(553))[0]), (True, 200))
+    finally:
+        api_server._GAME_ALL = всем
+    eq("Л6 вернули список — обычному клиенту снова отказ", (await игра(553), (await сессия(553))[0]), (False, 401))
+
+    if not ТИХО[0]: print("── М. Одна попытка — один заказ ──")
+    api_server._rl_hits.clear(); api_server._order_try_locks.clear()
+    ключ = lambda: secrets.token_hex(16)                             # так его делает страница: 32 знака
+    товар = [строка(ТОВАР, 1)]
+    async def всего(uid):
+        return await db._db.orders.count_documents({"customer_id": uid})
+    async def с_ключом(uid):
+        return [o.get("client_req") async for o in db._db.orders.find({"customer_id": uid})]
+    к1 = ключ()
+    st1, r1 = await заказ(561, товар, client_req=к1)
+    писем, записей = len(SENT), len(ЗАПИСИ)
+    st2, r2 = await заказ(561, товар, client_req=к1)
+    eq("М1 повтор с тем же ключом: отдан тот же заказ, второго нет, операторам второй раз не писали",
+       (st1, r1.get("ok"), r1.get("repeat"), st2, r2.get("ok"), r2.get("order_id") == r1.get("order_id"), r2.get("repeat"),
+        await всего(561), len(SENT) - писем, len(ЗАПИСИ) - записей), (200, True, None, 200, True, True, True, 1, 0, 0))
+    eq("М2 ключ попытки записан на заказе; клиенту в истории он не отдаётся",
+       (await с_ключом(561), ["client_req" in x for x in (await клиент(api_server.handle_orders, 561)).get("orders", [])]),
+       ([к1], [False]))
+    st3, r3 = await заказ(561, товар, client_req=ключ())
+    eq("М3 другой ключ — другой заказ", (st3, r3.get("repeat"), r3.get("order_id") != r1.get("order_id"), await всего(561)),
+       (200, None, True, 2))
+    a = await заказ(562, товар); b = await заказ(562, товар)
+    eq("М4 без ключа — как раньше: два запроса, два заказа, ключа на заказах нет",
+       (a[0], b[0], a[1].get("order_id") != b[1].get("order_id"), a[1].get("repeat"), b[1].get("repeat"), await с_ключом(562)),
+       (200, 200, True, None, None, [None, None]))
+    for плохой in ("короткий", "короткий", "с пробелом и длинный", "я" * 20, 12345678901234567890, "a" * 65):
+        await заказ(563, товар, client_req=плохой)
+    eq("М5 ключ не той формы ключом не считается: каждый запрос — заказ, на заказе его нет",
+       (await всего(563), set(await с_ключом(563))), (6, {None}))
+    st, r = await заказ(564, товар, client_req=к1)
+    eq("М6 тот же ключ у другого клиента — его собственный заказ",
+       (st, r.get("repeat"), r.get("order_id") != r1.get("order_id"), await всего(564), await всего(561)), (200, None, True, 1, 2))
+    await человек(565)
+    к2, бан = ключ(), db.is_banned
+    async def _медленно(uid):                                       # настоящая пауза между «такой попытки ещё не было» и записью заказа
+        await asyncio.sleep(0.03)
+        return False
+    db.is_banned = _медленно
+    try:
+        пара = await asyncio.gather(заказ(565, товар, client_req=к2), заказ(565, товар, client_req=к2))
+    finally:
+        db.is_banned = бан
+    eq("М7 два одновременных запроса с одним ключом: заказ один, второй запрос получил его же",
+       (sorted(x[0] for x in пара), len({x[1].get("order_id") for x in пара}), sorted(str(x[1].get("repeat")) for x in пара),
+        await всего(565)), ([200, 200], 1, ["None", "True"], 1))
+    к3 = ключ()
+    _, x1 = await заказ(566, товар, client_req=к3)
+    await db.update_order(x1.get("order_id"), status="cancelled")
+    _, x2 = await заказ(566, товар, client_req=к3)
+    _, x3 = await заказ(566, товар, client_req=к3)
+    eq("М8 заказ отменён — тот же ключ оформляет новый; дальше повтор отдаёт уже новый",
+       (x2.get("repeat"), x2.get("order_id") != x1.get("order_id"), x3.get("repeat"), x3.get("order_id") == x2.get("order_id"),
+        await всего(566)), (None, True, True, True, 2))
+    к4 = ключ()
+    _, y1 = await заказ(567, товар, client_req=к4)
+    часы_на(ЧАСЫ.time() + 29 * 60)
+    _, y2 = await заказ(567, товар, client_req=к4)
+    часы_на(ЧАСЫ.time() + 2 * 60)
+    _, y3 = await заказ(567, товар, client_req=к4)
+    часы_на(В_ТУРНИРЕ)
+    eq("М9 через 29 минут повтор ещё узнаётся, через 31 — это новый заказ",
+       (y2.get("repeat"), y2.get("order_id") == y1.get("order_id"), y3.get("repeat"), y3.get("order_id") != y1.get("order_id"),
+        await всего(567)), (True, True, None, True, 2))
+    await человек(568, verified=False, orders_total=0)
+    к5 = ключ()
+    _, z1 = await заказ(568, товар, client_req=к5)
+    _, z2 = await заказ(568, товар, client_req=к5)
+    eq("М10 повтор несёт признак первого ответа «нужна проверка клиента»",
+       (z1.get("needs_verification"), z2.get("needs_verification"), z2.get("repeat"), await всего(568)), (True, True, True, 1))
+    к6 = ключ()
+    _, t1 = await заказ(1, товар, client_req=к6, test=True)
+    _, t2 = await заказ(1, товар, client_req=к6, test=True)
+    eq("М11 повтор тест-заказа остаётся тест-заказом",
+       (t1.get("test"), t2.get("test"), t2.get("repeat"), t2.get("order_id") == t1.get("order_id")), (True, True, True, True))
+    await человек(569, phone_verified="")
+    к7 = ключ()
+    отказ = await заказ(569, товар, client_req=к7)
+    await человек(569, phone_verified="971500000569")
+    st, r = await заказ(569, товар, client_req=к7)
+    eq("М12 отказ ключа не занимает: после отказа тот же ключ оформляет заказ",
+       (отказ[0], отказ[1].get("error"), st, r.get("ok"), r.get("repeat"), await всего(569)),
+       (403, "phone_not_verified", 200, True, None, 1))
+    eq("М13 замки попыток не копятся", api_server._order_try_locks, {})
+
 
 # ── страница ──────────────────────────────────────────────────────────────────
 JS_ДО = r"""
 // Окружение страницы: только то, чего касается placeOrder(). Часы и сеть — в руках сценария.
 const ЖУРНАЛ = [], ЗАПРОСЫ = [], ХРАН = new Map(), таймеры = new Map();
 let сейчас = 0, ids = 0, АДРЕСА = [], ЖДЁТ_ПРИЗ = false, ЭЛ = {};
+const _ПУСК = Date.now(), ЭМУ = [], КРИПТА = [];
+Date.now = () => _ПУСК + сейчас;                             // срок ключа попытки идёт по часам сценария
 globalThis.setTimeout = (f, ms) => { таймеры.set(++ids, {f, at: сейчас + ms}); return ids; };
 globalThis.clearTimeout = i => { таймеры.delete(i); };
 const время = ms => { сейчас += ms; for (const [i, x] of [...таймеры]) if (x.at <= сейчас) { таймеры.delete(i); x.f(); } };
@@ -549,20 +688,23 @@ const smokePush = шпион('smokePush'), renderSmokeBar = шпион('renderSm
   syncOrders = шпион('syncOrders'), checkActiveOrder = шпион('checkActiveOrder'), saveCart = шпион('saveCart'),
   syncCtrl = шпион('syncCtrl'), updHdr = шпион('updHdr'), buildTips = шпион('buildTips'), renderOrders = шпион('renderOrders'),
   renderCart = шпион('renderCart'), resetTestOrder = шпион('resetTestOrder'), showVerifyWall = шпион('showVerifyWall'),
-  startCryptoPayment = шпион('startCryptoPayment'), cremuSubmit = шпион('cremuSubmit'), renderSavedCards = шпион('renderSavedCards');
+  renderSavedCards = шпион('renderSavedCards');
+const startCryptoPayment = ctx => { ЖУРНАЛ.push('startCryptoPayment'); КРИПТА.push(ctx.payload); };
+const cremuSubmit = ctx => { ЖУРНАЛ.push('cremuSubmit'); ЭМУ.push(ctx.payload); };
 const addNotification = (вид, заголовок, текст) => { ЖУРНАЛ.push('notify:' + текст); };
 """
 
 JS_ПОСЛЕ = r"""
 function начать(п = {}) {
   ЖУРНАЛ.length = 0; ЗАПРОСЫ.length = 0; таймеры.clear(); сейчас = 0; ЭЛ = {}; ХРАН.clear(); ЖДЁТ_ПРИЗ = false;
+  ЭМУ.length = 0; КРИПТА.length = 0; _orderTry = null;
   cart = {p1: 3}; beerPcs = {}; tip = 0; lang = 'ru'; curPg = 'checkout'; orders = []; payMethod = 'cash'; testOrder = false;
   activeAddrIdx = 0; PHONE_VERIFIED = true; FOUNDER = false; OFFER_CODE = ''; ПО_ОФФЕРУ = false; ПРОВЕРЕН = true;
   CRYPTO_ENABLED = CREMU_ENABLED = FREE_ENABLED = DEBT_ENABLED = TRANSFER_ENABLED = false;
   АДРЕСА = [{label: 'Дом', address: 'ул. Тест 1', office_id: 'b4'}];
   el('phone-in').value = '971500000001'; el('place-btn-text').textContent = 'Подтвердить заказ';
   if (п.cart) cart = п.cart; if (п.lang) lang = п.lang; if (п.payMethod) payMethod = п.payMethod;
-  for (const k of ['testOrder', 'FOUNDER', 'CRYPTO_ENABLED', 'TRANSFER_ENABLED']) if (k in п) eval(k + ' = п[k]');
+  for (const k of ['testOrder', 'FOUNDER', 'CRYPTO_ENABLED', 'CREMU_ENABLED', 'TRANSFER_ENABLED']) if (k in п) eval(k + ' = п[k]');
   if ('PHONE_VERIFIED' in п) PHONE_VERIFIED = п.PHONE_VERIFIED;
   if (п.OFFER_CODE) { OFFER_CODE = п.OFFER_CODE; ПО_ОФФЕРУ = true; }
   if (п.телефон !== undefined) el('phone-in').value = п.телефон;
@@ -632,10 +774,248 @@ let И_pending = '';
     И.перевод_выкл = await сцена({payMethod: 'transfer'}, дать(200, ОК));
     И.английский = await сцена({lang: 'en'}, дать(500, {error: 'boom'}));
     И.английский_отказ = await сцена({lang: 'en'}, дать(400, {error: 'refused'}));
+    // ── ключ попытки ──
+    const ключ = i => (ЗАПРОСЫ[i] ? ЗАПРОСЫ[i].body.client_req : null);
+    const оборвать = async i => { ЗАПРОСЫ[i].no(new TypeError('Failed to fetch')); await тик(); await тик(); };
+    const ещё = async () => { placeOrder(); await тик(); };
+    начать(); await ещё();
+    И.ключ = {первый: ключ(0), в_телефоне: (JSON.parse(ХРАН.get('ambar_order_try') || '{}').key || '') === ключ(0)};
+    await оборвать(0); await ещё();
+    И.ключ.повтор_тот_же = ключ(1) === ключ(0);
+    ЗАПРОСЫ[1].ok(ответ(200, {...ОК, repeat: true})); await тик(); await тик();
+    И.ключ.после_ответа = {в_телефоне: ХРАН.has('ambar_order_try'), cart: {...cart}, заказы: orders.map(o => o.order_id)};
+    cart = {p1: 3}; await ещё();
+    И.ключ.следующий_тот_же = ключ(2) === ключ(0); И.ключ.следующий = ключ(2);
+    await уборка();
+    И.ключ_смена = {};
+    for (const [имя, правка] of [['ничего', () => {}], ['корзина', () => { cart = {p1: 4}; }], ['чаевые', () => { tip = 20; }],
+        ['адрес', () => { АДРЕСА[0].address = 'ул. Тест 2'; }], ['телефон', () => { el('phone-in').value = '971500000002'; }],
+        ['оплата', () => { TRANSFER_ENABLED = true; payMethod = 'transfer'; }]]) {
+      начать(); await ещё(); await оборвать(0); правка(); await ещё();
+      И.ключ_смена[имя] = ключ(1) === ключ(0);
+      await уборка();
+    }
+    начать(); await ещё(); await оборвать(0);
+    время(14 * 60000); await ещё(); await оборвать(1);
+    время(60001); await ещё();
+    И.ключ_срок = {через14: ключ(1) === ключ(0), через15: ключ(2) === ключ(0)};
+    await уборка();
+    начать(); await ещё(); await оборвать(0);
+    _orderTry = null; await ещё(); await оборвать(1);
+    _orderTry = null; ХРАН.delete('ambar_order_try'); await ещё();
+    И.ключ_перезапуск = {память_телефона_цела: ключ(1) === ключ(0), стёрта: ключ(2) === ключ(0)};
+    await уборка();
+    начать(); await ещё(); ЗАПРОСЫ[0].ok(ответ(400, {ok: false, error: 'refused'})); await тик(); await тик(); await ещё();
+    И.ключ_отказ = ключ(1) === ключ(0);
+    await уборка();
+    начать({payMethod: 'cremu', CREMU_ENABLED: true}); await ещё();
+    И.ключ_эму = {ключ: ЭМУ[0] ? ЭМУ[0].client_req : null, оплата: ЭМУ[0] ? ЭМУ[0].payment_method : null, запросов: ЗАПРОСЫ.length};
+    await уборка();
+    начать({payMethod: 'crypto', CRYPTO_ENABLED: true}); await ещё();
+    И.ключ_крипта = КРИПТА[0] ? 'client_req' in КРИПТА[0] : null;
+    await уборка();
   } catch (e) { И.error = String((e && e.stack) || e).slice(0, 900); }
   console.log(JSON.stringify(И));
   process.exit(0);
 })();
+"""
+
+
+JS_ОТБОР = r"""
+// Модуль витрины (script#ambar-dr-store-v1) как он есть; подменён только import() — на заглушку.
+const тик = () => new Promise(r => setImmediate(r));
+async function сцена({да, тёплый = false, плохой_стиль = '', сбой_импорта = false, сбой_витрины = false}) {
+  const ЖУРНАЛ = [], ХРАН = new Map(), ССЫЛКИ = [], ЭЛ = {};
+  if (тёплый) ХРАН.set('ambar_dr_on', '1');
+  let открыть; const _drGate = new Promise(r => { открыть = r; });
+  const localStorage = {getItem: k => (ХРАН.has(k) ? ХРАН.get(k) : null), setItem: (k, v) => { ХРАН.set(k, String(v)); },
+    removeItem: k => { ХРАН.delete(k); }};
+  const document = {
+    createElement: tag => ({tag, dataset: {}, remove() { const i = ССЫЛКИ.indexOf(this); if (i >= 0) ССЫЛКИ.splice(i, 1); }}),
+    head: {append(l) { ССЫЛКИ.push(l); ЖУРНАЛ.push('стиль:' + l.href);
+      setImmediate(() => (l.href === плохой_стиль ? l.onerror() : l.onload())); }},
+    querySelectorAll: sel => (sel === 'link[data-dr]' ? ССЫЛКИ.filter(l => l.dataset.dr) : [])};
+  const window = {};
+  const el = id => ЭЛ[id] || (ЭЛ[id] = {id, hidden: false});
+  const ИМПОРТ = путь => { ЖУРНАЛ.push('импорт:' + путь);
+    return сбой_импорта ? Promise.reject(new Error('сеть')) : Promise.resolve({attachStore: shop => {
+      if (сбой_витрины) throw new Error('витрина');
+      ЖУРНАЛ.push('витрина:' + Object.keys(shop).sort().join(',')); return {витрина: true}; }}); };
+  const checkActiveOrder = () => { ЖУРНАЛ.push('checkActiveOrder'); }, _preloadGameAssets = () => { ЖУРНАЛ.push('старая игра'); };
+  const tg = {}, haptic = {};
+  /*МОДУЛЬ*/
+  await тик(); await тик();
+  const до = {импортов: ЖУРНАЛ.filter(x => x.startsWith('импорт:')).length, стилей: ССЫЛКИ.length, витрина: !!window.ambarDeliveryRun};
+  открыть(да);
+  for (let i = 0; i < 10; i++) await тик();
+  return {до, журнал: ЖУРНАЛ, стили: ССЫЛКИ.map(l => l.href), витрина: !!window.ambarDeliveryRun, метка: ХРАН.get('ambar_dr_on') || '',
+          скрыты: Object.values(ЭЛ).filter(e => e.hidden).map(e => e.id).sort()};
+}
+(async () => {
+  const И = {};
+  try {
+    И.нет = await сцена({да: false});
+    И.да = await сцена({да: true});
+    И.тёплый_да = await сцена({да: true, тёплый: true});
+    И.тёплый_нет = await сцена({да: false, тёплый: true});
+    И.плохой_стиль = await сцена({да: true, плохой_стиль: '/delivery-run/store.css'});
+    И.сбой_импорта = await сцена({да: true, сбой_импорта: true});
+    И.сбой_витрины = await сцена({да: true, сбой_витрины: true});
+  } catch (e) { И.error = String((e && e.stack) || e).slice(0, 900); }
+  console.log(JSON.stringify(И));
+  process.exit(0);
+})();
+"""
+
+JS_ВХОД = r"""
+// checkBanStatus() страницы как он есть: что он отвечает обещанию «турнир открыт» на каждый ответ /api/me.
+const тик = () => new Promise(r => setImmediate(r));
+async function сцена({uid = 7, ответ = {}, статус = 200, обрыв = false}) {
+  const ЖУРНАЛ = [], ХРАН = new Map(), ЭЛ = {};
+  const localStorage = {getItem: k => (ХРАН.has(k) ? ХРАН.get(k) : null), setItem: (k, v) => { ХРАН.set(k, String(v)); },
+    removeItem: k => { ХРАН.delete(k); }, get length() { return ХРАН.size; }, key: i => [...ХРАН.keys()][i]};
+  const el = id => ЭЛ[id] || (ЭЛ[id] = {id, hidden: false});
+  const document = {getElementById: () => null};
+  const tg = {initData: 'user=test', initDataUnsafe: uid ? {user: {id: uid, language_code: 'ru'}} : {}};
+  const AMBAR_API = '';
+  const fetch = async url => { ЖУРНАЛ.push('запрос:' + url.split('?')[0]);
+    if (обрыв) throw new TypeError('Failed to fetch');
+    return {ok: статус >= 200 && статус < 300, status: статус, json: async () => ответ}; };
+  const шпион = имя => () => { ЖУРНАЛ.push(имя); };
+  const _showBanWall = шпион('стена блокировки'), refreshPayMethodUI = шпион('refreshPayMethodUI'),
+    resetTestOrder = шпион('resetTestOrder'), showVerifyWall = шпион('showVerifyWall'), _isVerified = () => true;
+  let orders = [], CRYPTO_ENABLED, DEBT_ENABLED, FREE_ENABLED, CREMU_ENABLED, DEBT_BALANCE, TEST_ORDERS, CRYPTO_SIM;
+  /*ВХОД*/
+  let решено = 'ждёт';
+  _drGate.then(v => { решено = v; });
+  await тик();
+  const до = решено;
+  await checkBanStatus();
+  await тик(); await тик();
+  return {до, решено, игра_скрыта: el('hub-game').hidden, журнал: ЖУРНАЛ};
+}
+(async () => {
+  const И = {};
+  try {
+    И.да = await сцена({ответ: {game: true}});
+    И.нет = await сцена({ответ: {game: false}});
+    И.старый_сервер = await сцена({ответ: {}});
+    И.бан = await сцена({ответ: {banned: true, game: true}});
+    И.без_аккаунта = await сцена({uid: 0, ответ: {game: true}});
+    И.обрыв = await сцена({обрыв: true});
+    И.сбой500 = await сцена({статус: 500, ответ: {game: true}});
+  } catch (e) { И.error = String((e && e.stack) || e).slice(0, 900); }
+  console.log(JSON.stringify(И));
+  process.exit(0);
+})();
+"""
+
+
+JS_ПОДСКАЗКА = r"""
+// promo.mjs как он есть (import из его же папки): подсказка-рука у флажка «Акции» и заставка магазина.
+// Экран — заглушки ровно того, чего модуль касается; часы — свои.
+let сейчас = 0, ids = 0; const таймеры = new Map();
+globalThis.setTimeout = (fn, ms = 0) => { const id = ++ids; таймеры.set(id, {в: сейчас + ms, fn}); return id; };
+globalThis.clearTimeout = id => { таймеры.delete(id); };
+function время(ms) { const до = сейчас + ms;
+  for (;;) { let ближний = null;
+    for (const [id, t] of таймеры) if (t.в <= до && (!ближний || t.в < ближний[1].в)) ближний = [id, t];
+    if (!ближний) break; таймеры.delete(ближний[0]); сейчас = ближний[1].в; ближний[1].fn(); }
+  сейчас = до; }
+const узел = (id = '') => { const кл = new Set(), атр = new Map();
+  return {id, hidden: false, inert: false, dataset: {}, innerHTML: '', isConnected: true, parentNode: null,
+    classList: {add: (...a) => a.forEach(x => кл.add(x)), remove: (...a) => a.forEach(x => кл.delete(x)), contains: x => кл.has(x),
+      toggle: (x, on) => { (on === undefined ? !кл.has(x) : on) ? кл.add(x) : кл.delete(x); }},
+    setAttribute: (k, v) => { атр.set(k, String(v)); }, removeAttribute: k => { атр.delete(k); },
+    toggleAttribute: (k, on) => { on ? атр.set(k, '') : атр.delete(k); },
+    addEventListener() {}, append() {}, remove() {}, insertAdjacentHTML() {}, contains(x) { return x === this; },
+    matches: () => false, getClientRects: () => [], getBoundingClientRect: () => ({left: 0, top: 0, width: 100, height: 40}),
+    querySelector: () => узел()}; };
+async function сцена({заставка}) {
+  таймеры.clear(); сейчас = 0;
+  const наблюдатели = [];
+  globalThis.MutationObserver = class { constructor(cb) { this.cb = cb; this.цели = []; наблюдатели.push(this); }
+    observe(цель, что) { this.цели.push([цель, что]); } disconnect() { this.цели = []; } };
+  const корень = узел('корень'), щит = заставка ? узел('ban-check-blocker') : null;
+  if (щит) щит.parentNode = корень;
+  let кнопка = null;
+  globalThis.document = {hidden: false, addEventListener() {},
+    createElement: () => (кнопка = узел('dr-promo-flag')),
+    getElementById: id => (id === 'ban-check-blocker' && щит && щит.isConnected ? щит : null),
+    elementFromPoint: () => (щит && щит.isConnected ? щит : кнопка)};      // пока заставка стоит, под пальцем она
+  globalThis.window = {addEventListener() {}};
+  globalThis.matchMedia = () => ({matches: false, addEventListener() {}});
+  globalThis.localStorage = {getItem: () => null, setItem() {}};
+  const {mountPromos} = await import(МОДУЛЬ + '?' + Math.random());
+  const hero = узел('promo-hero'); hero.querySelector = () => узел();
+  const ход = [];
+  const витрина = mountPromos(hero, узел('dr-catalog'), {lang: 'ru', startAds() {}, stopAds() {}, hasAds: () => true});
+  const рука = () => кнопка.classList.contains('dr-tap-demo');
+  const шаг = (имя, ms) => { время(ms); ход.push([имя, сейчас, рука()]); };
+  if (щит) {
+    шаг('под заставкой, 2,6 с', 2600); шаг('под заставкой, 3,45 с', 850);
+    щит.isConnected = false;                                                // заставка ушла: её узел удалён
+    for (const н of наблюдатели) if (н.цели.some(([ц, что]) => ц === корень && что.childList)) н.cb([]);
+    шаг('заставка ушла, +2,4 с', 2400); шаг('заставка ушла, +2,6 с', 200);
+  } else { шаг('без заставки, 2,4 с', 2400); шаг('без заставки, 2,6 с', 200); }
+  витрина.destroy();
+  return ход.map(([имя, , есть]) => [имя, есть]);
+}
+(async () => {
+  const И = {};
+  try { И.с_заставкой = await сцена({заставка: true}); И.без_заставки = await сцена({заставка: false}); }
+  catch (e) { И.error = String((e && e.stack) || e).slice(0, 900); }
+  console.log(JSON.stringify(И));
+  process.exit(0);
+})();
+"""
+
+JS_ПРИГЛАШЕНИЕ = r"""
+// Кусок store.mjs как он есть (от dismiss() до render()): приглашение «Турнир открыт» и верхнее уведомление магазина.
+let сейчас = 0, ids = 0; const таймеры = new Map();
+const setTimeout = (fn, ms = 0) => { const id = ++ids; таймеры.set(id, {в: сейчас + ms, fn}); return id; };
+const clearTimeout = id => { таймеры.delete(id); };
+function время(ms) { const до = сейчас + ms;
+  for (;;) { let ближний = null;
+    for (const [id, t] of таймеры) if (t.в <= до && (!ближний || t.в < ближний[1].в)) ближний = [id, t];
+    if (!ближний) break; таймеры.delete(ближний[0]); сейчас = ближний[1].в; ближний[1].fn(); }
+  сейчас = до; }
+function сцена(ход) {
+  таймеры.clear(); сейчас = 0;
+  const notice = {hidden: true}, показ = new Set(); let следит = null, убрано = 0;
+  const уведомление = {classList: {contains: x => показ.has(x)}};
+  const el = id => (id === 'push-toast' ? уведомление : id === 'aod-ov' ? {classList: {contains: () => false}} : {id});
+  class MutationObserver { constructor(cb) { следит = cb; } observe() {} disconnect() {} }
+  const document = {hidden: false}, shop = {page: () => 'catalog'}, open = () => {}, lang = 'ru', data = {me: {eligible: true}};
+  const mountCupEntry = () => ({update() {}, destroy() { убрано++; }});
+  let invitation = null, noticeTimer, noticeGap, noticeHeld = false, game = null, previous = true;   // previous: допуск уже открыт
+  /*КУСОК*/
+  const тост = on => { on ? показ.add('show') : показ.delete('show'); if (следит) следит([]); };
+  const след = [];
+  for (const [что, ms] of ход) {
+    if (что === 'позвать') invite(); else if (что === 'тост') тост(true); else if (что === 'тост ушёл') тост(false);
+    else if (что === 'закрыть') dismiss();
+    время(ms || 0);
+    след.push([что, сейчас, !notice.hidden, !!(показ.has('show') && !notice.hidden)]);
+  }
+  return {след: след.map(x => x.slice(2)), убрано, следит: !!следит};
+}
+const И = {};
+try {
+  // уведомление уже на экране, приглашение зовут под ним
+  И.под_уведомлением = сцена([['тост', 100], ['позвать', 3000], ['тост ушёл', 300], ['ждать', 100], ['ждать', 8400], ['ждать', 200]]);
+  // уведомления нет
+  И.без_уведомления = сцена([['позвать', 0], ['ждать', 8400], ['ждать', 200]]);
+  // приглашение уже висит, приходит уведомление
+  И.уведомление_позже = сцена([['позвать', 2000], ['тост', 3200], ['тост ушёл', 300], ['ждать', 100], ['ждать', 8000], ['ждать', 600]]);
+  // закрыли, пока ждало своей очереди
+  И.закрыли_в_ожидании = сцена([['тост', 100], ['позвать', 500], ['закрыть', 0], ['тост ушёл', 1000]]);
+  // закрыли в ту треть секунды, пока уведомление уезжает
+  И.закрыли_в_паузе = сцена([['тост', 100], ['позвать', 100], ['тост ушёл', 100], ['закрыть', 0], ['ждать', 400]]);
+  // второе уведомление пришло, пока приглашение ждёт ухода первого
+  И.два_уведомления = сцена([['тост', 100], ['позвать', 100], ['тост ушёл', 200], ['тост', 500], ['тост ушёл', 300], ['ждать', 100]]);
+} catch (e) { И.error = String((e && e.stack) || e).slice(0, 900); }
+console.log(JSON.stringify(И));
 """
 
 
@@ -656,10 +1036,14 @@ def узел(код):
 _НЕТ = object()
 
 
-def страница(S, CSS, полная=True):
+def страница(S, CSS, полная=True, МОД=None):
+    МОД = МОД or модули_игры()
     if not ТИХО[0]: print("── Ж. Страница: стили, слоты, модуль, старые входы в игру ──")
-    eq("Ж1 стили игры подключены", re.findall(r'<link rel="stylesheet" href="/delivery-run/([\w.]+)">', S),
-       ["game.css", "entrypoints.css", "store.css"])
+    модуль = re.search(r'<script type="module" id="ambar-dr-store-v1">(.*?)</script>', S, re.S)
+    код = модуль.group(1) if модуль else ""
+    eq("Ж1 стили игры в страницу не вшиты: их подключает модуль витрины, три файла по порядку",
+       (re.findall(r'<link rel="stylesheet" href="/delivery-run/([\w.]+)">', S), "['game','entrypoints','store'].map(drCss)" in код),
+       ([], True))
     слоты = ["dr-catalog", "dr-cart", "dr-won-empty", "dr-profile", "dr-checkout", "dr-tracking", "dr-stage", "dr-invite",
              "dr-invite-slot", "dr-dismiss"]
     eq("Ж2 каждый слот турнира на странице один раз", [S.count(f'id="{i}"') for i in слоты], [1] * len(слоты))
@@ -669,11 +1053,9 @@ def страница(S, CSS, полная=True):
     eq("Ж3 слоты стоят в своих экранах: витрина, корзина, профиль, оформление, заказ",
        [внутри("dr-catalog", "promo-hero"), внутри("dr-cart", "pg-cart"), внутри("dr-won-empty", "cart-empty"),
         внутри("dr-profile", "pg-profile"), внутри("dr-checkout", "pg-checkout"), внутри("dr-tracking", "aod-ov")], [True] * 6)
-    модуль = re.search(r'<script type="module" id="ambar-dr-store-v1">(.*?)</script>', S, re.S)
-    код = модуль.group(1) if модуль else ""
-    eq("Ж4 модуль витрины: один, грузит store.mjs, кладёт window.ambarDeliveryRun",
-       (S.count('id="ambar-dr-store-v1"'), "import {attachStore} from '/delivery-run/store.mjs';" in код,
-        "window.ambarDeliveryRun=attachStore({" in код), (1, True, True))
+    eq("Ж4 модуль витрины: один, грузит /delivery-run/store.mjs, кладёт window.ambarDeliveryRun",
+       (S.count('id="ambar-dr-store-v1"'), "const drBase='/delivery-run/';" in код, код.count("import(drBase+'store.mjs')"),
+        "window.ambarDeliveryRun=mod.attachStore({" in код), (1, True, 2, True))
     eq("Ж5 старые входы в игру ведут в турнир",
        [bool(re.search(r"function %s\(\)\{\s*if\(window\.ambarDeliveryRun\)return window\.ambarDeliveryRun\.open\(\);" % f, S))
         for f in ("openGame", "openProfileGame")], [True, True])
@@ -689,6 +1071,14 @@ def страница(S, CSS, полная=True):
                 if r.returncode:
                     плохие.append(n)
         eq("Ж9 модули игры разбираются node", плохие, [])
+    eq("Ж10 без стилей игры слоты турнира не видны: правило на самой странице",
+       (S.count('[id^="dr-"][hidden]{display:none!important}'), S.count("#dr-won-empty{display:none}")), (1, 1))
+    eq("Ж11 прежняя мини-игра грузит своё, только когда турнир не открыт",
+       (S.count("_drGate.then(on=>{if(!on)_preloadGameAssets();});"), S.count("_preloadGameAssets();")), (1, 2))
+    п_ = МОД.get("promo.mjs", "")
+    в_ = МОД.get("store.mjs", "")
+    eq("Ж12 наблюдатели за заставкой и за уведомлением магазина при разборе витрины снимаются",
+       ("overlays.disconnect();splashGone?.disconnect();" in п_, "listeners.abort();toastWatch?.disconnect();" in в_), (True, True))
 
     if not ТИХО[0]: print("── З. placeOrder(): настоящий код страницы в node ──")
     a = S.find("// AMBAR DR checkout acknowledgement v1"); b = S.find("// ── CRYPTO PAYMENT FLOW", a)
@@ -772,6 +1162,104 @@ def страница(S, CSS, полная=True):
        ([True, "Sending order…", "true"], ["No confirmation. Check your orders before trying again."],
         ["Order not accepted. Your cart is saved."]))
 
+    if not ТИХО[0]: print("── Н. Страница: турнир по «да» сервера и ключ попытки заказа ──")
+    a = S.find("let _drGateOpen;"); b = S.find("// ── VERIFICATION WALL", a)
+    В = узел(JS_ВХОД.replace("/*ВХОД*/", S[a:b] if a != -1 and b != -1 else "async function checkBanStatus(){} const _drGate=new Promise(()=>{});"))
+    eq("Н0 ответ /api/me: сценарии в node дошли до конца", (a != -1 and b != -1, В.get("error", "")), (True, ""))
+    def в(имя, ключ_):
+        return (В.get(имя) or {}).get(ключ_, _НЕТ)
+    eq("Н1 пока сервер не ответил, турнир не решён; «да» — только при game: true",
+       ([в(k, "до") for k in ("да", "нет")], в("да", "решено"), в("нет", "решено"), в("старый_сервер", "решено")),
+       (["ждёт", "ждёт"], True, False, False))
+    eq("Н2 заблокирован, нет аккаунта, обрыв связи, сбой сервера — турнира нет, и ответ на это дан",
+       [в(k, "решено") for k in ("бан", "без_аккаунта", "обрыв", "сбой500")], [False] * 4)
+    eq("Н3 кнопка «Игра» в профиле по-прежнему слушает тот же флаг; заблокированному показана стена",
+       (в("да", "игра_скрыта"), в("нет", "игра_скрыта"), "стена блокировки" in (в("бан", "журнал") or [])), (False, True, True))
+    О = узел(JS_ОТБОР.replace("/*МОДУЛЬ*/", код.replace("import(drBase+'store.mjs')", "ИМПОРТ(drBase+'store.mjs')")))
+    eq("Н4 модуль витрины: сценарии в node дошли до конца", О.get("error", ""), "")
+    def о(имя, ключ_):
+        return (О.get(имя) or {}).get(ключ_, _НЕТ)
+    стили = ["/delivery-run/game.css", "/delivery-run/entrypoints.css", "/delivery-run/store.css"]
+    def чужое(имя):
+        return [x for x in (о(имя, "журнал") or []) if x.startswith(("стиль:", "витрина", "checkActiveOrder"))]
+    eq("Н5 «нет»: ни стилей, ни модулей, ни витрины турнира; пометки в телефоне нет",
+       (о("нет", "журнал"), о("нет", "стили"), о("нет", "витрина"), о("нет", "метка")), ([], [], False, ""))
+    eq("Н6 до ответа сервера на странице ничего турнирного", [о(k, "до") for k in ("да", "нет")],
+       [{"импортов": 0, "стилей": 0, "витрина": False}] * 2)
+    ж = о("да", "журнал") or []
+    eq("Н7 «да»: три стиля по порядку, потом модуль витрины, витрина встала, статус заказов перечитан",
+       (о("да", "стили"), ж[:3], ж[3:4], [x.split(":")[0] for x in ж[4:]], о("да", "витрина"), о("да", "метка")),
+       (стили, ["стиль:" + x for x in стили], ["импорт:/delivery-run/store.mjs"], ["витрина", "checkActiveOrder"], True, "1"))
+    eq("Н8 витрине переданы все привязки магазина",
+       next((x.split(":", 1)[1] for x in ж if x.startswith("витрина:")), ""),
+       "browse,canAttach,cart,closeDetails,filtered,goodsFils,haptic,hasAds,lang,markGift,page,startAds,stopAds,telegram,warn")
+    eq("Н9 кому турнир уже открывали: модуль грузится сразу, один раз; стили и витрина — только после «да»",
+       (о("тёплый_да", "до"), sum(1 for x in (о("тёплый_да", "журнал") or []) if x.startswith("импорт:")), о("тёплый_да", "витрина")),
+       ({"импортов": 1, "стилей": 0, "витрина": False}, 1, True))
+    eq("Н10 открывали раньше, а теперь «нет»: витрины и стилей нет, пометка снята",
+       (чужое("тёплый_нет"), о("тёплый_нет", "стили"), о("тёплый_нет", "витрина"), о("тёплый_нет", "метка")), ([], [], False, ""))
+    слоты_ = sorted(["dr-catalog", "dr-cart", "dr-profile", "dr-checkout", "dr-tracking", "dr-stage", "dr-invite"])
+    def откат(имя):
+        return (о(имя, "стили"), о(имя, "витрина"), "старая игра" in (о(имя, "журнал") or []), о(имя, "скрыты"),
+                "checkActiveOrder" in (о(имя, "журнал") or []))
+    как_без = ([], False, True, слоты_, False)
+    eq("Н11 стиль не загрузился: страница остаётся как без турнира, прежняя мини-игра грузит своё", откат("плохой_стиль"), как_без)
+    eq("Н12 модуль не загрузился — то же", откат("сбой_импорта"), как_без)
+    eq("Н13 витрина не встала — то же", откат("сбой_витрины"), как_без)
+    eq("Н14 ключ попытки уходит с заказом: 32 знака, он же в памяти телефона",
+       (bool(re.fullmatch(r"[0-9a-f]{32}", п("ключ", "первый") or "")), п("ключ", "в_телефоне")), (True, True))
+    eq("Н15 ответа не было — повтор той же корзины несёт тот же ключ", п("ключ", "повтор_тот_же"), True)
+    eq("Н16 сервер ответил уже записанным заказом: корзина снята, заказ в истории один, ключ снят",
+       (п("ключ", "после_ответа", "cart"), п("ключ", "после_ответа", "заказы"), п("ключ", "после_ответа", "в_телефоне")),
+       ({}, ["AMBSRV1"], False))
+    eq("Н17 следующий заказ — уже с новым ключом",
+       (п("ключ", "следующий_тот_же"), bool(re.fullmatch(r"[0-9a-f]{32}", п("ключ", "следующий") or ""))), (False, True))
+    eq("Н18 ключ тот же, только пока заказ тот же: корзина, чаевые, адрес, телефон или оплата сменились — ключ новый",
+       И.get("ключ_смена"), {"ничего": True, "корзина": False, "чаевые": False, "адрес": False, "телефон": False, "оплата": False})
+    eq("Н19 ключ живёт 15 минут", И.get("ключ_срок"), {"через14": True, "через15": False})
+    eq("Н20 приложение закрыли и открыли: ключ взят из памяти телефона; стёрта — ключ новый",
+       И.get("ключ_перезапуск"), {"память_телефона_цела": True, "стёрта": False})
+    eq("Н21 отказ сервера ключ не меняет", И.get("ключ_отказ"), True)
+    eq("Н22 «Эмуляция» уходит своей дорогой с ключом; настоящая крипта — без него",
+       (bool(re.fullmatch(r"[0-9a-f]{32}", п("ключ_эму", "ключ") or "")), п("ключ_эму", "оплата"), п("ключ_эму", "запросов"),
+        И.get("ключ_крипта")), (True, "crypto_emu", 0, False))
+    eq("Н23 принятый заказ «Эмуляции» ключ снимает",
+       S.count("      const oid=res.order_id||ctx.oid;\n      _orderTryDone();\n"), 1)
+
+    if not ТИХО[0]: print("── О. Подсказка у флажка и приглашение: настоящий код модулей в node ──")
+    with tempfile.TemporaryDirectory() as tmp:                       # испорченный текст модуля — в свою папку рядом с его соседями
+        for имя_ in os.listdir(ИГРА):
+            if имя_.endswith(".mjs") and имя_ != "promo.mjs":
+                os.symlink(os.path.join(ИГРА, имя_), os.path.join(tmp, имя_))
+        open(os.path.join(tmp, "promo.mjs"), "w", encoding="utf-8").write(МОД.get("promo.mjs", ""))
+        П = узел("const МОДУЛЬ = " + json.dumps("file://" + os.path.join(tmp, "promo.mjs")) + ";\n" + JS_ПОДСКАЗКА)
+    eq("О1 подсказка: сценарии в node дошли до конца", П.get("error", ""), "")
+    eq("О2 пока стоит заставка магазина, рука не выходит; ушла — рука через 2,5 с",
+       П.get("с_заставкой"), [["под заставкой, 2,6 с", False], ["под заставкой, 3,45 с", False],
+                              ["заставка ушла, +2,4 с", False], ["заставка ушла, +2,6 с", True]])
+    eq("О3 заставки уже нет — рука через 2,5 с после появления флажка",
+       П.get("без_заставки"), [["без заставки, 2,4 с", False], ["без заставки, 2,6 с", True]])
+    a = в_.find("  function dismiss(){"); b = в_.find("  function render(){", a)
+    Г = узел(JS_ПРИГЛАШЕНИЕ.replace("/*КУСОК*/", в_[a:b] if a != -1 and b != -1 else "function invite(){} function dismiss(){}"))
+    eq("О4 приглашение: сценарии в node дошли до конца", (a != -1 and b != -1, Г.get("error", "")), (True, ""))
+    def г(имя, ключ_="след"):
+        return (Г.get(имя) or {}).get(ключ_, _НЕТ)
+    ВМЕСТЕ = lambda имя: any(x[1] for x in (г(имя) if isinstance(г(имя), list) else [[0, True]]))
+    eq("О5 за уведомлением магазина приглашение следит", [г(k, "следит") for k in ("под_уведомлением", "без_уведомления")], [True, True])
+    eq("О6 уведомление на экране — приглашение ждёт; ушло — выходит следом через треть секунды и висит 8,5 с",
+       [x[0] for x in г("под_уведомлением")], [False, False, False, True, True, False])
+    eq("О7 уведомления нет — приглашение выходит сразу и висит 8,5 с", [x[0] for x in г("без_уведомления")], [True, True, False])
+    eq("О8 уведомление пришло позже — приглашение уступает место и возвращается на свои 8,5 с",
+       [x[0] for x in г("уведомление_позже")], [True, False, False, True, True, False])
+    eq("О9 закрыли, пока ждало, — после ухода уведомления не появляется",
+       ([x[0] for x in г("закрыли_в_ожидании")], г("закрыли_в_ожидании", "убрано")), ([False, False, False, False], 1))
+    eq("О10 второе уведомление подряд — приглашение ждёт и его", [x[0] for x in г("два_уведомления")], [False, False, False, False, False, True])
+    eq("О12 закрыли, пока уведомление уезжает, — пустое приглашение не выходит",
+       ([x[0] for x in г("закрыли_в_паузе")], г("закрыли_в_паузе", "убрано")), ([False] * 5, 1))
+    eq("О11 приглашение и уведомление ни в одном сценарии не видны вместе",
+       [ВМЕСТЕ(k) for k in ("под_уведомлением", "без_уведомления", "уведомление_позже", "закрыли_в_ожидании", "два_уведомления",
+                            "закрыли_в_паузе")], [False] * 6)
+
 
 # ── сервер турнира на node — только с набором пакета ───────────────────────────
 УЗЕЛ_ТУРНИРА = r"""
@@ -802,7 +1290,8 @@ async def узел_турнира():
     api_server._rl_hits.clear()
     часы_на(В_ТУРНИРЕ); турнир(True)
     мост = web.Application()
-    dr_ambar_auth.install_dr_routes(мост, _проверка, api_server.INIT_DATA_MAX_AGE)
+    dr_ambar_auth.install_dr_routes(мост, _проверка, api_server.INIT_DATA_MAX_AGE, allow=api_server._dr_allowed)
+    await открыть(521); await открыть(522); await человек(523)       # 523 — обычный клиент, «Игра» ему не открыта
     runner = web.AppRunner(мост); await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0); await site.start()
     порт_моста = runner.addresses[0][1]
@@ -851,6 +1340,11 @@ async def узел_турнира():
                 await принять(r.get("order_id"))
                 st, d = await турниру("load", 522)
                 eq("И8 принятый заказ меньше порога допуска не даёт", d.get("me", {}).get("eligible"), False)
+                st, r = await заказ(523, [строка(ТОВАР, ШТУК)])
+                await принять(r.get("order_id"))
+                eq("И9 клиент без «Игры», даже с принятым заказом от порога: сервер турнира отвечает 401",
+                   [(await турниру(путь, 523, тело))[0] for путь, тело in (("load", None), ("start", {"mode": "ranked", "requestId": "c" * 32}))],
+                   [401, 401])
     finally:
         if proc and proc.returncode is None:
             proc.terminate()
@@ -862,6 +1356,10 @@ async def узел_турнира():
 
 
 # ── прогон ───────────────────────────────────────────────────────────────────
+def модули_игры():
+    return {n: open(os.path.join(ИГРА, n), encoding="utf-8").read() for n in ("promo.mjs", "store.mjs")}
+
+
 def подменить(mod, имя, было, стало):
     """Нарочно испорченное правило сервера: функция модуля пересобирается из своего текста с правкой."""
     src = inspect.getsource(raw(getattr(mod, имя)))
@@ -873,6 +1371,7 @@ async def прогон(порча=None, полная=True):
     FAIL.clear(); ВСЕГО[0] = 0
     S = open(СТРАНИЦА, encoding="utf-8").read()
     CSS = open(os.path.join(ИГРА, "store.css"), encoding="utf-8").read()
+    МОД = модули_игры()
     прежние, часть = [], "всё"
     try:
         for где, имя, было, стало in (порча or []):
@@ -882,6 +1381,10 @@ async def прогон(порча=None, полная=True):
             elif где == "стили":
                 assert CSS.count(было) == 1, (где, было[:60], CSS.count(было))
                 CSS = CSS.replace(было, стало); часть = "страница"
+            elif где.startswith("модуль:"):
+                файл_ = где.split(":", 1)[1]
+                assert МОД[файл_].count(было) == 1, (где, было[:60], МОД[файл_].count(было))
+                МОД[файл_] = МОД[файл_].replace(было, стало); часть = "страница"
             else:
                 mod = МОДУЛИ[где]
                 прежние.append((mod, имя, getattr(mod, имя)))
@@ -889,7 +1392,7 @@ async def прогон(порча=None, полная=True):
         if часть != "страница":
             await сервер()
         if часть != "сервер":
-            страница(S, CSS, полная)
+            страница(S, CSS, полная, МОД)
     except Exception as e:                                          # noqa: BLE001
         FAIL.append(f"упал: {type(e).__name__}: {e}")
     finally:
@@ -906,7 +1409,7 @@ async def прогон(порча=None, полная=True):
 
 ПОРЧИ = [
     ("строки приза из запроса не отбрасываются ни на входе, ни при оформлении",
-     [("api_server", "handle_create_order", *ФИЛЬТР), ("api_server", "_finalize_accepted_order", *ФИЛЬТР2)]),
+     [("api_server", "_create_order", *ФИЛЬТР), ("api_server", "_finalize_accepted_order", *ФИЛЬТР2)]),
     ("при оформлении оплаченного счёта строки приза не отбрасываются",
      [("api_server", "_finalize_accepted_order", *ФИЛЬТР2)]),
     ("снимка суммы товаров на заказе нет",
@@ -918,7 +1421,7 @@ async def прогон(порча=None, полная=True):
     ("скидка по коду предложения в снимке не учтена",
      [("dr_ambar_auth", "_goods", "            cost += discount\n", "            pass\n")]),
     ("ответ на заказ без dr_prize",
-     [("api_server", "handle_create_order", "\"test\": test, \"dr_prize\": result.get(\"dr_prize\")},", "\"test\": test},")]),
+     [("api_server", "_create_order", "\"test\": test, \"dr_prize\": result.get(\"dr_prize\")},", "\"test\": test},")]),
     ("заказ пишется мимо призов — прежней db.save_order",
      [("api_server", "_finalize_accepted_order", ЗАПИСЬ, "        await db.save_order(oid, order_doc)\n")]),
     ("операторам и в ответ уходит состав, взятый до записи заказа",
@@ -940,7 +1443,7 @@ async def прогон(порча=None, полная=True):
      [("api_server", "handle_static", "        mime = {\".mjs\": \"text/javascript\", \".css\": \"text/css\", \".woff2\": \"font/woff2\",\n                \".webp\": \"image/webp\"}.get(filepath.suffix, mime)\n",
        "        mime = \"application/octet-stream\"\n")]),
     ("закрытые ручки моста не подключены",
-     [("api_server", "build_app", "    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE)\n", "    pass\n")]),
+     [("api_server", "build_app", "    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed)\n", "    pass\n")]),
     ("мост не сверяет Bearer",
      [("dr_ambar_auth", "install_dr_routes", "        if len(auth) != 1 or not hmac.compare_digest(auth[0].encode(), expected):\n",
        "        if len(auth) > 1:\n")]),
@@ -994,17 +1497,107 @@ async def прогон(порча=None, полная=True):
     ("страница: замок оформления ставится до ветки крипты",
      [("страница", None, "  if(payMethod==='crypto' && CRYPTO_ENABLED){\n", "  if(payMethod==='crypto' && CRYPTO_ENABLED){\n    _drOrderInFlight=true;\n")]),
     ("страница: стили витрины турнира не подключены",
-     [("страница", None, "<link rel=\"stylesheet\" href=\"/delivery-run/store.css\">\n", "")]),
+     [("страница", None, "['game','entrypoints','store'].map(drCss)", "['game','entrypoints'].map(drCss)")]),
     ("страница: слота турнира в оформлении нет",
      [("страница", None, "id=\"dr-checkout\"", "id=\"dr-checkout-x\"")]),
     ("страница: модуль витрины грузит не тот файл",
-     [("страница", None, "import {attachStore} from '/delivery-run/store.mjs';", "import {attachStore} from '/delivery-run/store.js';")]),
+     [("страница", None, "const mod=await drWarm||await import(drBase+'store.mjs');", "const mod=await drWarm||await import(drBase+'store.js');")]),
     ("страница: кнопка «Игра» в профиле открывает старую игру",
      [("страница", None, "function openProfileGame(){\n  if(window.ambarDeliveryRun)return window.ambarDeliveryRun.open();\n", "function openProfileGame(){\n")]),
     ("страница: статус заказов турниру не уходит",
      [("страница", None, "    window.ambarDeliveryRun?.checkOrders(d.active&&Array.isArray(d.orders)?d.orders:[]);\n", "")]),
     ("стили: прежние кнопки «Игра» не спрятаны",
      [("стили", None, "#hub-game,#aod-game-wrap{display:none!important}", "")]),
+    # ── отбор ──
+    ("отбор: мост турнира пускает всех",
+     [("api_server", "_dr_allowed", "    return _game_open(uid, await db.get_user(uid))\n", "    return True\n")]),
+    ("отбор: мост магазин не спрашивает",
+     [("dr_ambar_auth", "install_dr_routes",
+       "                if allow is not None and not await allow(int(account)):\n                    return fail(401)\n", "")]),
+    ("отбор: «Эмуляция» игру не открывает",
+     [("api_server", "_game_open", " or (user_doc or {}).get(\"crypto_emu_allowed\"))", ")")]),
+    ("отбор: список владельца не действует",
+     [("api_server", "_game_open", "_GAME_ALL or uid in _GAME_IDS or ", "_GAME_ALL or ")]),
+    ("отбор: /api/me открывает игру всем",
+     [("api_server", "handle_me", "\"game\": _game_open(uid, user_doc),", "\"game\": True,")]),
+    ("страница: турнир подключается, не дожидаясь «да» сервера",
+     [("страница", None, "  if(!on)return;\n  // Не загрузилось", "  // Не загрузилось")]),
+    ("страница: «да» турниру при любом ответе сервера",
+     [("страница", None, "_drGateOpen(!!d.game);", "_drGateOpen(true);")]),
+    ("страница: без ответа сервера вопрос о турнире остаётся открытым",
+     [("страница", None, "  _drGateOpen(false);   // до сюда", "  // до сюда")]),
+    ("страница: заблокированному ответа о турнире нет",
+     [("страница", None, "if(d.banned){_drGateOpen(false);_showBanWall();return;}", "if(d.banned){_showBanWall();return;}")]),
+    ("страница: без аккаунта ответа о турнире нет",
+     [("страница", None, "if(!uid){_drGateOpen(false);_hideBanBlocker();return;}", "if(!uid){_hideBanBlocker();return;}")]),
+    ("страница: прежняя мини-игра своё не грузит",
+     [("страница", None, "  _drGate.then(on=>{if(!on)_preloadGameAssets();});\n", "")]),
+    ("страница: правило скрытых слотов снято",
+     [("страница", None, "[id^=\"dr-\"][hidden]{display:none!important}\n", "")]),
+    ("страница: при сбое стили турнира остаются",
+     [("страница", None, "    document.querySelectorAll('link[data-dr]').forEach(l=>l.remove());\n", "")]),
+    ("страница: при сбое прежняя мини-игра своё не грузит",
+     [("страница", None, "el(id).hidden=true;\n    _preloadGameAssets();\n", "el(id).hidden=true;\n")]),
+    ("страница: статус заказов после подключения турнира не перечитан",
+     [("страница", None, "  });\n  checkActiveOrder();\n  }catch{drOff();}", "  });\n  }catch{drOff();}")]),
+    ("страница: кому открывали, модуль заранее не грузится",
+     [("страница", None, "if(localStorage.getItem('ambar_dr_on')==='1')drWarm=import(drBase+'store.mjs').catch(()=>null);", "")]),
+    # ── одна попытка — один заказ ──
+    ("повтор попытки не узнаётся",
+     [("api_server", "handle_create_order", "            again = await _order_try_seen(*key)\n", "            again = None\n")]),
+    ("ключ попытки на заказ не пишется",
+     [("api_server", "_finalize_accepted_order", "    if _order_try_ok(src.get(\"client_req\")):\n", "    if False:\n")]),
+    ("одновременные запросы с одним ключом идут не по одному",
+     [("api_server", "handle_create_order", "    slot = _order_try_locks.setdefault(key, [asyncio.Lock(), 0])\n",
+       "    slot = [asyncio.Lock(), 0]\n")]),
+    ("отменённый заказ считается повтором",
+     [("api_server", "_order_try_seen", "    if not o or o.get(\"status\") in _ORDER_TRY_GONE:\n", "    if not o:\n")]),
+    ("ключ попытки действует без срока",
+     [("api_server", "_order_try_seen", "    if not -60 <= age <= _ORDER_TRY_TTL:\n", "    if False:\n")]),
+    ("по чужому ключу отдаётся чужой заказ",
+     [("db", "get_order_by_client_req", "{\"customer_id\": customer_id, \"client_req\": client_req}", "{\"client_req\": client_req}")]),
+    ("ключом считается что угодно",
+     [("api_server", "_order_try_ok", "bool(_ORDER_TRY_RE.fullmatch(key))", "bool(key)")]),
+    ("повтор теряет «нужна проверка клиента»",
+     [("api_server", "_order_try_seen", "bool(o.get(\"pending_verification\"))", "False")]),
+    ("повтор тест-заказа отвечает как обычный",
+     [("api_server", "_order_try_seen", "\"test\": bool(o.get(\"test\")),", "\"test\": False,")]),
+    ("история клиента отдаёт ключ попытки",
+     [("api_server", "handle_orders", "\"dr_payment_review\", \"dr_crypto_test\", \"client_req\"):", "\"dr_payment_review\", \"dr_crypto_test\"):")]),
+    ("замки попыток копятся",
+     [("api_server", "handle_create_order", "            _order_try_locks.pop(key, None)\n", "            pass\n")]),
+    ("страница: ключ попытки с заказом не уходит",
+     [("страница", None, "  payload.client_req=_orderTryKey(payload);\n\n  // The paid", "\n  // The paid")]),
+    ("страница: принятый заказ ключ не снимает",
+     [("страница", None, "      const id=res.order_id;\n      _orderTryDone();\n", "      const id=res.order_id;\n")]),
+    ("страница: ключ не зависит от заказа",
+     [("страница", None, "if(!t||t.sig!==sig||typeof", "if(!t||typeof")]),
+    ("страница: ключ без срока",
+     [("страница", None, "||!(age>=0&&age<900000)){", "){")]),
+    ("страница: ключ в память телефона не пишется",
+     [("страница", None, "    try{localStorage.setItem('ambar_order_try',JSON.stringify(t));}catch(e){}\n", "")]),
+    ("страница: «Эмуляция» уходит без ключа",
+     [("страница", None, "    payload.client_req=_orderTryKey(payload);\n    cremuSubmit(", "    cremuSubmit(")]),
+    ("страница: принятый заказ «Эмуляции» ключ не снимает",
+     [("страница", None, "      const oid=res.order_id||ctx.oid;\n      _orderTryDone();\n", "      const oid=res.order_id||ctx.oid;\n")]),
+    # ── подсказка и приглашение: правила модулей (поведение проверено проходом на стенде) ──
+    ("подсказка: заставка магазина накрытием не считается",
+     [("модуль:promo.mjs", None, "covered=!!splash?.isConnected||blockers.some(", "covered=blockers.some(")]),
+    ("подсказка: уход заставки отсчёт не будит",
+     [("модуль:promo.mjs", None, "  splashGone?.observe(splash.parentNode,{childList:true});\n", "")]),
+    ("приглашение ложится поверх уведомления магазина",
+     [("модуль:store.mjs", None, "if(toast?.classList.contains('show')){noticeHeld=true;notice.hidden=true;return}", "")]),
+    ("приглашение за уведомлением магазина не следит",
+     [("модуль:store.mjs", None, "  const toastWatch=toast?new MutationObserver(present):null;\n", "  const toastWatch=null;\n")]),
+    ("приглашение выходит, не дожидаясь ухода уведомления",
+     [("модуль:store.mjs", None, "if(noticeHeld)noticeGap=setTimeout(show,340);else show();", "show();")]),
+    ("приглашение, закрытое пока уведомление уезжает, всё равно выходит",
+     [("модуль:store.mjs", None, "clearTimeout(noticeTimer);clearTimeout(noticeGap);noticeHeld=false;notice.hidden=true;invitation?.destroy();",
+       "clearTimeout(noticeTimer);noticeHeld=false;notice.hidden=true;invitation?.destroy();")]),
+    ("приглашение после уведомления висит без срока",
+     [("модуль:store.mjs", None, "notice.hidden=false;noticeTimer=setTimeout(dismiss,8500)};", "notice.hidden=false};")]),
+    ("наблюдатели при разборе витрины остаются",
+     [("модуль:store.mjs", None, "listeners.abort();toastWatch?.disconnect();", "listeners.abort();")]),
 ]
 
 

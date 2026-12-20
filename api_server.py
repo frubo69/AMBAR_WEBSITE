@@ -573,7 +573,72 @@ def _new_order_id() -> str:
     return f"AMB{int(time.time()) % 100000:05d}{uuid.uuid4().hex[:3].upper()}"
 
 
+# ── Одна попытка — один заказ ─────────────────────────────────────────────────
+# Ответ на POST /api/order мог не дойти до телефона (обрыв связи, 18 секунд без
+# ответа), а заказ — записаться. Приложение шлёт с заказом ключ попытки
+# (client_req) и, пока корзина та же, в ближайшие минуты шлёт его же: по ключу
+# отдаём уже записанный заказ, второй не пишем и никого не зовём. Запрос без
+# ключа (страница из старого кеша) идёт как шёл.
+_ORDER_TRY_RE = re.compile(r"[0-9A-Za-z_-]{16,64}")
+_ORDER_TRY_TTL = 30 * 60                      # секунд; приложение держит ключ 15 минут
+_ORDER_TRY_GONE = ("cancelled", "declined", "rejected")
+_order_try_locks: dict = {}                   # (uid, ключ) → [замок, сколько запросов его держат или ждут]
+
+
+def _order_try_ok(key) -> bool:
+    return isinstance(key, str) and bool(_ORDER_TRY_RE.fullmatch(key))
+
+
+async def _order_try_seen(uid, key) -> dict | None:
+    """Ответ по уже записанному заказу этой попытки; None — попытка новая."""
+    o = await db.get_order_by_client_req(uid, key)
+    if not o or o.get("status") in _ORDER_TRY_GONE:
+        return None                           # отменённый заказ повтором не считается: клиент заказывает заново
+    try:
+        age = (datetime.now(timezone.utc) - datetime.fromisoformat(o["timestamp"])).total_seconds()
+    except (KeyError, TypeError, ValueError):
+        return None
+    if not -60 <= age <= _ORDER_TRY_TTL:
+        return None
+    return {"ok": True, "order_id": o["order_id"],
+            "needs_verification": bool(o.get("pending_verification")), "test": bool(o.get("test")),
+            "dr_prize": next((i for i in (o.get("items") or []) if i.get("dr_prize") is True), None),
+            "repeat": True}
+
+
 async def handle_create_order(request: web.Request) -> web.Response:
+    """POST /api/order. Заказ пишет _create_order; здесь — «одна попытка — один
+    заказ»: запросы с одним ключом идут по одному, и второй получает заказ первого."""
+    key = None
+    if request.method == "POST":
+        try:
+            data = await request.json()
+            if isinstance(data, dict) and _order_try_ok(data.get("client_req")):
+                user = validate_init_data(data.get("initData", ""))
+                if user and user.get("id"):
+                    key = (user["id"], data["client_req"])
+        except Exception:                                # noqa: BLE001 — разбор и отказ ниже, в _create_order
+            key = None
+    if key is None:
+        return await _create_order(request)
+    slot = _order_try_locks.setdefault(key, [asyncio.Lock(), 0])
+    slot[1] += 1
+    try:
+        async with slot[0]:
+            again = await _order_try_seen(*key)
+            if again is None:
+                return await _create_order(request)
+            if _rate_limited("order", key[0], 10, 60):
+                return _too_many()
+            log.info(f"[order] повтор попытки: отдан уже записанный заказ #{again['order_id']}")
+            return web.json_response(again, headers=CORS_HEADERS)
+    finally:
+        slot[1] -= 1
+        if slot[1] <= 0:
+            _order_try_locks.pop(key, None)
+
+
+async def _create_order(request: web.Request) -> web.Response:
     if request.method == "OPTIONS":
         return web.Response(status=200, headers=CORS_HEADERS)
 
@@ -936,6 +1001,8 @@ async def _finalize_accepted_order(src: dict, user: dict, oid: str, *,
         "status": "pending",    "timestamp": datetime.now(timezone.utc).isoformat(),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
+    if _order_try_ok(src.get("client_req")):
+        order_doc["client_req"] = src["client_req"]      # ключ попытки: по нему повтор находит этот заказ
     from dr_ambar_auth import goods_snapshot
     order_doc["dr_goods_fils"] = await goods_snapshot(order_doc, _load_catalog_by_id, _catalog_unit_price)
     if offer:
@@ -1985,6 +2052,24 @@ _WORLDWIDE_IDS = WORLDWIDE_IDS      # WORLDWIDE, не больше 100
 assert len(_PREMIUM_IDS) <= 10, "ÉLITE premium is capped at 10 cards"
 assert len(_WORLDWIDE_IDS) <= 100, "Worldwide PREMIUM is capped at 100 cards"
 
+
+def _game_open(uid, user_doc) -> bool:
+    """Кому открыта «Игра», а с ней турнир Delivery Run: владельцу (config.GAME_IDS)
+    и аккаунту с «Эмуляцией». Владелец, 20 дек 2026, про турнир: «выкладывай
+    сначала мне и владельцу у которого эмуляция крипты». Один отбор на оба места:
+    /api/me → game (по нему страница подключает турнир) и мост турнира ниже."""
+    return bool(_GAME_ALL or uid in _GAME_IDS or (user_doc or {}).get("crypto_emu_allowed"))
+
+
+async def _dr_allowed(uid: int) -> bool:
+    """Тот же отбор для моста турнира (dr_ambar_auth.install_dr_routes): сессию у
+    сервера турнира получает только тот, кому открыта «Игра». Страница остальным
+    турнир не подключает вовсе, это — второй рубеж, уже на сервере."""
+    if _GAME_ALL or uid in _GAME_IDS:
+        return True
+    return _game_open(uid, await db.get_user(uid))
+
+
 async def handle_me(request: web.Request) -> web.Response:
     """Returns ban status, referral points, and card type (founder/premium/standard)."""
     if request.method == "OPTIONS":
@@ -2088,7 +2173,7 @@ async def handle_me(request: web.Request) -> web.Response:
         # Кнопка «Игра» внизу профиля — пока только владельцу (config.GAME_IDS) и
         # аккаунту с «Эмуляцией» (владелец, 20 дек 2026: «аккаунту владельца у
         # которого стоит эмуляция оплаты криптой тоже»).
-        "game": _GAME_ALL or uid in _GAME_IDS or bool((user_doc or {}).get("crypto_emu_allowed")),
+        "game": _game_open(uid, user_doc),
     }, headers=CORS_HEADERS)
 
 
@@ -2331,7 +2416,7 @@ async def handle_orders(request: web.Request) -> web.Response:
     user_orders = await db.get_user_orders(uid)
     for _dr_hist in user_orders:
         for _dr_key in ("dr_prize_ref", "dr_goods_fils", "dr_refunded_fils",
-                        "dr_payment_review", "dr_crypto_test"):
+                        "dr_payment_review", "dr_crypto_test", "client_req"):
             _dr_hist.pop(_dr_key, None)
     # Sanitise any raw datetime objects that would break JSON serialisation
     for o in user_orders:
@@ -3115,7 +3200,7 @@ def build_app() -> web.Application:
     # решение принимали мы, а не транспорт.
     app = web.Application(client_max_size=4 * 1024 * 1024)
     from dr_ambar_auth import install_dr_routes
-    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE)
+    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
 

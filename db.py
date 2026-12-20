@@ -406,6 +406,15 @@ async def get_order(oid: str) -> dict | None:
     return await db.orders.find_one({"order_id": oid}, {"_id": 0})
 
 
+async def get_order_by_client_req(customer_id: int, client_req: str) -> dict | None:
+    """Последний заказ клиента с этим ключом попытки (api_server.handle_create_order:
+    повтор той же попытки получает уже записанный заказ, а не второй)."""
+    db = _db_or_none()
+    if db is None: return None
+    return await db.orders.find_one({"customer_id": customer_id, "client_req": client_req},
+                                    {"_id": 0}, sort=[("timestamp", -1)])
+
+
 async def get_active_orders(telegram_id: int) -> list:
     """Return all pending/approved/delivered orders for a user, newest first.
     Delivered orders are included so the in-app review UI can be shown,

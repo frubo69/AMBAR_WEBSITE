@@ -85,6 +85,9 @@ export function mountPromos(hero,first,{lang='ru',startAds,stopAds,hasAds=()=>tr
   let mode='cup',visible=true,intersect=!window.IntersectionObserver,covered=false,disposed=false,running=false,ended=false;
   const abort=new AbortController(),listen=(node,key,cb)=>node.addEventListener(key,cb,{signal:abort.signal});
   const blockers=['hs-overlay','promo-modal','promo-info-ov','aod-ov'].map(id=>document.getElementById(id)).filter(Boolean);
+  // Заставка магазина при запуске накрывает весь экран и уходит сама (её узел
+  // удаляется): пока она стоит, флажок накрыт, и отсчёт подсказки идёт от её ухода.
+  const splash=document.getElementById('ban-check-blocker');
   const adsActive=()=>!disposed&&mode==='ads'&&visible&&!covered;
   const canAuto=()=>adsActive()&&intersect&&!document.hidden&&!reduce.matches;
   // Only schedule a cue when the ribbon itself is on screen. A partial hero
@@ -117,7 +120,7 @@ export function mountPromos(hero,first,{lang='ru',startAds,stopAds,hasAds=()=>tr
   });
   function sync(){
     if(disposed)return;
-    covered=blockers.some(el=>el.matches('.show,.open')&&el.getClientRects().length>0);
+    covered=!!splash?.isConnected||blockers.some(el=>el.matches('.show,.open')&&el.getClientRects().length>0);
     first.toggleAttribute('data-dr-paused',covered||!visible||mode!=='cup');
     if(!canHint())cancelHint();
     else if(hintTimer===null)hintTimer=setTimeout(suggest,2500);
@@ -171,6 +174,8 @@ export function mountPromos(hero,first,{lang='ru',startAds,stopAds,hasAds=()=>tr
   },{threshold:[0,.85]}):null;
   const overlays=new MutationObserver(sync);
   for(const el of blockers)overlays.observe(el,{attributes:true,attributeFilter:['class','style']});
+  const splashGone=splash?.isConnected?new MutationObserver(()=>{if(!splash.isConnected){splashGone.disconnect();sync()}}):null;
+  splashGone?.observe(splash.parentNode,{childList:true});
   listen(document,'visibilitychange',sync);listen(reduce,'change',sync);
   stopAds();show('cup',false);io?.observe(hero);flagIO?.observe(button);
   return {adsActive,canAuto,update(state,showHero=true){
@@ -180,7 +185,7 @@ export function mountPromos(hero,first,{lang='ru',startAds,stopAds,hasAds=()=>tr
     if(!hasAds()&&mode==='ads')show('cup',false);
     sync();
   },destroy(){
-    disposed=true;hint.destroy();cancelHint();flagIO?.disconnect();stopAds();abort.abort();io?.disconnect();overlays.disconnect();button.remove();
+    disposed=true;hint.destroy();cancelHint();flagIO?.disconnect();stopAds();abort.abort();io?.disconnect();overlays.disconnect();splashGone?.disconnect();button.remove();
     first.removeAttribute('data-dr-paused');hero.classList.remove('dr-promos','dr-promo-hidden');delete hero.dataset.mode;
     for(const el of [track,dots,first]){el.inert=false;el.removeAttribute('aria-hidden')}
   }};

@@ -17,8 +17,8 @@ SCAN (его _loop решает, новый это код, тот же или к
      раньше: пусто, через 3,5 с «Ищу код…», через 7 с «Не вижу код».
   B. Навели на бутылку района: пока сервер не ответил — плашка пустая, на рамке
      «посчитана»; ответил — под рамкой название и район.
-  C. Камеру держат: название стоит, слово на рамке держится и гаснет своим
-     сроком.
+  C. Камеру держат: название стоит, слово на рамке держится, пока код перед
+     камерой (с 21 дек 2026: раньше оно гасло через 6 с, хотя бутылку держали).
   D. Код читается не в каждом кадре — название не мигает.
   E. Камеру отвели: название держится, пока не прошло SCAN.GAP_MS без кода,
      потом уходит.
@@ -34,7 +34,8 @@ SCAN (его _loop решает, новый это код, тот же или к
   L. Нет названия позиции — стоит метка.
   M. Новый заход в сканер начинает с чистой памяти.
   N. «Вернуться к результату» посреди показа и ответ после выхода: подсказку
-     другого сканера не трогают.
+     другого сканера не трогают. Выход ждёт, пока сервер получит сканы подхода
+     (с 21 дек 2026), — лист под сканером перечитывается после них.
   V. Подсказка стёрла название, а камера снова на той же бутылке — название
      рисуется заново, а не считается «уже стоящим».
   P. Название с «&» и «<» не становится разметкой; район — своей строкой.
@@ -153,6 +154,7 @@ const page = [
   need(/\nlet AUD = \{[^\n]*\n/, 'AUD'), need(/\nlet AUDQ = null;[^\n]*\n/, 'AUDQ'),
   need(/\nfunction audQ\(\)\{[\s\S]*?\n\}\n/, 'audQ'),
   need(/\nconst AUD_V = \{[\s\S]*?\n\};/, 'AUD_V'),
+  need(/\nconst AUD_NO = \{[^\n]*\n/, 'AUD_NO'), need(/\nfunction _audHap\(k\)\{[\s\S]*?\n\}\n/, '_audHap'),
   need(/\nfunction escS\(s\)\{[^\n]*\}\n/, 'escS'),
   need(/\nconst FLASH = \{[\s\S]*?\n\};/, 'FLASH'),
   need(/\nlet _flashT = null, _flashAt = 0, _holdAt = 0, _flashOn = false;\n/, 'состояние слова на рамке'),
@@ -162,19 +164,22 @@ const page = [
   opt(/\nfunction qrFlashFade\(\)\{[\s\S]*?\n\}\n/),
   need(/\nfunction qrIdle\(sinceMs, frames, fps\)\{[\s\S]*?\n\}\n/, 'qrIdle'),
   need(/\nasync function audScanOpen\(\)\{[\s\S]*?\n\}\n/, 'audScanOpen'),
-  need(/\nasync function audScanClose\(\)\{[\s\S]*?\n\}\n/, 'audScanClose'),
+  need(/\nasync function audScanClose\(молча\)\{[\s\S]*?\n\}\n/, 'audScanClose'),
+  need(/\nasync function audDrain\(мс\)\{[\s\S]*?\n\}\n/, 'audDrain'),
+  need(/\nfunction audLate\(err, проход\)\{[\s\S]*?\n\}\n/, 'audLate'),
+  need(/\nfunction audLostSay\(проход\)\{[\s\S]*?\n\}\n/, 'audLostSay'),
   opt(/\nlet _audAimT = null;\n/), opt(/\nfunction audAim\(code\)\{[\s\S]*?\n\}\n/),
-  opt(/\nfunction audRepeat\(code\)\{[^\n]*\}\n/),
+  opt(/\nfunction audRepeat\(code\)\{[\s\S]*?\n\}\n/),
   opt(/\nfunction audIdle\(sinceMs, frames, fps\)\{[\s\S]*?\n\}\n/),
   opt(/\nfunction audAimPaint\(\)\{[\s\S]*?\n\}\n/),
   need(/\nasync function audLoadState\(\)\{[\s\S]*?\n\}\n/, 'audLoadState'),
-  need(/\nfunction audSave\(code\)\{[\s\S]*?\n\}\n/, 'audSave'),
+  need(/\nfunction audSave\(code, rid\)\{[\s\S]*?\n\}\n/, 'audSave'),
   need(/\nfunction audDone\(err, r, job\)\{[\s\S]*?\n\}\n/, 'audDone'),
 ].join('\n');
 const api = new Function('jsQR', 'requestAnimationFrame', 'cancelAnimationFrame', 'navigator', 'document',
   'SFX', 'AmbarTorch', 'Telegram', 'ownerApi', 'setTimeout', 'clearTimeout', 'Date',
   '_setRail', 'scanLive', '_stkHead', 'qrTorchShow', '_meName', 'audPaint', 'audChipSet', 'audForeign', '_audU',
-  'scanDeny', 'audOpen', '_toast', 'fmt', 'pluralize', 'audPage', 'qrGlare',
+  'scanDeny', 'audOpen', '_toast', 'fmt', 'pluralize', 'audPage', 'qrGlare', 'audRefresh',
   page + `
   let STK = {view: 'sheet', district: 'bbay',
              sheet: {district: 'bbay', district_code: 'B2', district_name: 'Бизнес Бей', day: '2026-12-10', rows: [], sessions: []}};
@@ -186,7 +191,7 @@ const api = new Function('jsQR', 'requestAnimationFrame', 'cancelAnimationFrame'
   {WebApp: {HapticFeedback: {notificationOccurred(){}, impactOccurred(){}, selectionChanged(){}}}},
   ownerApi, setT, clearT, fakeDate,
   () => {}, () => {}, () => {}, () => {}, () => 'Тест-старший', () => {}, () => {}, () => {}, () => 1,
-  () => {}, async () => {}, () => {}, n => String(n), (n, a) => a, () => {}, () => 'Блик');
+  () => {}, async () => {}, () => {}, n => String(n), (n, a) => a, () => {}, () => 'Блик', () => {});
 const {SCAN} = api;
 // Камеру не открываем: start только принимает то, что сканер ревизии ему даёт
 // (те же поля, что настоящий start), дальше работает настоящий _loop.
@@ -224,7 +229,7 @@ const out = {};
   await answer(); out.B = see();
 
   await frames('A', 30); out.C = see();                  // 3 секунды на той же бутылке
-  await frames('A', 35); out.C_долго = see();            // 6,5 с: слово погасло своим сроком
+  await frames('A', 35); out.C_долго = see();            // 6,5 с на бутылке: слово всё ещё стоит
 
   const d = [];                                          // читается через кадр: 1 из 3
   for(let i = 0; i < 12; i++){ await frame(i % 3 ? null : 'A'); d.push(see().под_рамкой); }
@@ -289,7 +294,8 @@ const out = {};
   await frames(null, 15);
   await frame('C2');
   await frame('A');
-  await api.audScanClose();
+  const выход = api.audScanClose();                      // ждёт, пока сервер получит C2
+  await flush();
   out.N_камера = api.aim();
   // слой ещё уезжает (0,48 с), камера работает: кадр без кода, потом та же бутылка
   await frame(null); out.V_подсказка = see();
@@ -298,6 +304,7 @@ const out = {};
   DOM.qrHint = el('scan-tip', 'Наведите на QR-код');       // подсказка другого сканера
   DOM.qrFrame = el('scan-frame'); DOM.qrBadge = el('scan-badge');
   await answer(); await tick(3000);
+  await выход;
   out.N = {html: DOM.qrHint.innerHTML, вид: DOM.qrHint.className};
 
   // другой сканер на общем qrIdle
@@ -358,7 +365,7 @@ def main():
         eq("B. сервер ещё не ответил — плашка пустая, на рамке «посчитана»", v.get("B_ждём"), {**пусто, "на_рамке": "посчитана"})
         eq("B. ответил — под рамкой название и район", v.get("B"), {**tanq, "на_рамке": "посчитана"})
         eq("C. держат 3 секунды — название и слово на рамке стоят", v.get("C"), {**tanq, "на_рамке": "посчитана"})
-        eq("C. держат 6,5 секунды — слово погасло, название стоит", v.get("C_долго"), {**tanq, "на_рамке": ""})
+        eq("C. держат 6,5 секунды — слово и название стоят", v.get("C_долго"), {**tanq, "на_рамке": "посчитана"})
         eq("D. код читается в одном кадре из трёх — название не мигает", v.get("D"), ["Tanqueray 1 ltr"])
         eq("E. камеру отвели на 0,8 с — название ещё стоит", g("E_ещё"), tanq)
         eq("E. кода нет дольше 0,9 с — названия нет", g("E_ушла"), пусто)

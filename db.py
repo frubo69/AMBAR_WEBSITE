@@ -5862,6 +5862,15 @@ async def audit_scan_add(district: str, day: str, code: str, doc: dict) -> bool:
         return False
 
 
+async def audit_scan_rid(district: str, day: str, code: str) -> str:
+    """Метка скана, которым эту бутылку записали в проход (rid): по ней сервер
+    узнаёт повтор того же скана с телефона. Скана нет или он без метки — пусто."""
+    db = _db_or_none()
+    if db is None: return ""
+    s = await _scans_of(db, day).find_one({"_id": _audit_key(district, day, code)}, {"rid": 1})
+    return str((s or {}).get("rid") or "")
+
+
 async def audit_scan_update(district: str, day: str, code: str, fields: dict) -> bool:
     """Поправить вердикт скана: код, которого в реестре не было, внесли —
     теперь это бутылка с позицией, и в счёт прохода она входит."""

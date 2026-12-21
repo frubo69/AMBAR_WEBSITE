@@ -11270,17 +11270,27 @@ const SCAN = {
 
 // Очередь отправки. Скан не должен ждать сервер: рука уже тянется к следующей
 // бутылке, а на плохой связи запрос идёт секунду.
+// ms — сколько ждать ответа (0 — сколько угодно): зависший запрос держал за
+// собой всю очередь, и плашка так и стояла без ответа. Только у ревизии (AUDQ).
 const SCANQ = {
-  items:[], busy:false, onDone:null,
+  items:[], busy:false, onDone:null, ms:0,
   push(job){ this.items.push(job); this._run(); },
   async _run(){
     if(this.busy || !this.items.length) return;
     this.busy = true;
     const job = this.items.shift();
+    let срок = null;
     try{
-      const r = await drvApi.drvFetch(job.path, {method:'POST', body:job.body});
+      const o = {method:'POST', body:job.body};
+      if(this.ms && typeof AbortController === 'function'){
+        const ac = new AbortController();
+        o.signal = ac.signal; срок = setTimeout(() => ac.abort(), this.ms);
+      }
+      const r = await drvApi.drvFetch(job.path, o);
+      clearTimeout(срок); срок = null;
       if(this.onDone) this.onDone(null, r, job);
     }catch(e){
+      clearTimeout(срок);
       // Не дошло — возвращаем в начало очереди и ждём. Терять скан нельзя:
       // бутылку уже отложили как посчитанную.
       job.tries = (job.tries || 0) + 1;
@@ -11810,7 +11820,9 @@ var AUD_SES = '';           // метка подхода: один заход в
 var AUD_UI = {};            // раскрытое на листе: подход, все подходы, нулевые позиции
 var AUD_BUSY = false, _audBriefAt = 0, _audAimT = null;
 var AUD_SHIFT = false;      // открыта с закрытой смены (shAudit): после неё — обратно туда
-const AUDQ = {items:[], busy:false, onDone:null, push:SCANQ.push, _run:SCANQ._run};
+// Ответа на скан ждём 8 с — дольше запрос считается потерянным и уходит заново
+// (его повтор сервер узнаёт по метке rid).
+const AUDQ = {items:[], busy:false, onDone:null, ms:8000, push:SCANQ.push, _run:SCANQ._run};
 const _AUD_CHEV = svg(ICO.chev, 15), _AUD_CHEVR = svg(ICO.chevR, 13);
 
 async function audBriefLoad(force){
@@ -12347,26 +12359,56 @@ function audDeny(){
 // получил все сканы подхода: на плохой связи последние ещё в пути.
 async function audScanClose(молча){
   if(AUD_VIEW !== 'scan') return;
-  const lay = document.getElementById('audCam'), мой = AUD_SES;
+  const lay = document.getElementById('audCam'), мой = AUD_SES, проход = AUD;
   AUD_VIEW = 'sheet';
   clearTimeout(_audAimT); AUD.aim = null;
   SCAN.stop();
   audPage();
   document.getElementById('audScr').classList.remove('scan-live');
   if(lay){ lay.classList.remove('on'); setTimeout(() => lay.remove(), 480); }
-  await audDrain(6000);
-  await audReload();
+  // 7,5 с: без сети шесть попыток скана занимают чуть больше шести секунд, и
+  // «Не сохранилось» должно прийти одной строкой, а не следом за «Подход N».
+  await audDrain(7500);
+  // Пока лист ехал, дошёл ещё скан подхода — в ответе его могло не быть: ещё раз.
+  let шло;
+  do{ шло = проход.out || 0; await audReload(); }
+  while(AUD_VIEW === 'sheet' && (проход.out || 0) < шло);
+  проход.shut = true;                    // лист перечитан: что дойдёт позже — см. audLate
+  // Не сохранившееся после выхода важнее итога подхода — говорим его одно.
+  const потеряно = !проход.out && audLostSay(проход);
   // Что дал этот подход. Пустой заход молчит.
   const s = ((AUDS || {}).sessions || []).find(x => x.id === мой);
   if(!s || !s.n || AUD_VIEW !== 'sheet') return;
   AUD_UI.fresh = мой;
-  if(молча !== true) toast(`Подход ${s.no} · ${fmt(s.n)} ${_audBut(s.n)}`);
+  if(молча !== true && !потеряно) toast(`Подход ${s.no} · ${fmt(s.n)} ${_audBut(s.n)}`);
   audPage();
   setTimeout(() => { AUD_UI.fresh = ''; }, 2500);
 }
 async function audDrain(мс){
   const до = Date.now() + мс;
   while((AUDQ.busy || AUDQ.items.length) && Date.now() < до) await new Promise(r => setTimeout(r, 120));
+}
+// Ответ на скан пришёл, когда из сканера уже вышли. Слова на рамке человек не
+// увидит, а лист мог перечитаться раньше, чем сервер получил этот скан.
+// Потерянные считаем и говорим о них, когда сканов подхода в пути не осталось
+// (проход.out); лист после этого перечитываем ещё раз. Отказ «ревизия не
+// идёт» — не потеря: говорим его слово.
+function audLate(плохо, проход, r){
+  if(плохо){
+    const отказ = r && AUD_NO[r.error];
+    if(отказ) проход.отказ = отказ; else проход.lost = (проход.lost || 0) + 1;
+  }
+  if(!проход.shut || проход.out) return;
+  audLostSay(проход);
+  if(AUD_VIEW === 'sheet') audReload();
+}
+function audLostSay(проход){
+  const n = проход.lost || 0, отказ = проход.отказ || '';
+  if(!n && !отказ) return false;
+  проход.lost = 0; проход.отказ = '';
+  _hap('err');
+  toast(отказ || `Не сохранилось · ${fmt(n)} ${plural(n, 'скан', 'скана', 'сканов')}`, 'err');
+  return true;
 }
 
 // Что сказать про бутылку: цвет рамки, слово, цвет точки в ленте.
@@ -12417,15 +12459,20 @@ function audIdle(sinceMs){
 // SCAN.GAP_MS: читается он не в каждом кадре, и мигать на пропуск нельзя.
 function audAim(code){
   camHold();
+  // Слово на рамке держится, пока код перед камерой: страховочный срок
+  // (audFlash) — на случай, когда кадры перестали идти совсем. Раньше слово
+  // гасло через 6 с, хотя бутылку держали.
+  if(_fOn){ clearTimeout(_fT); _fT = setTimeout(audFlashClear, 6000); }
   AUD.aim = code;
   clearTimeout(_audAimT);
   _audAimT = setTimeout(() => { AUD.aim = null; audAimPaint(); }, SCAN.GAP_MS);
   audAimPaint();
 }
-// Навели ещё раз. Та, что не сохранилась, ещё не посчитана — отправляем заново.
+// Навели ещё раз. Та, что не сохранилась, ещё не посчитана — отправляем заново,
+// тем же сканом (rid).
 function audRepeat(code){
   const i = AUD.rows.findIndex(x => x.code === code);
-  if(i >= 0 && AUD.rows[i].state === 'fail'){ AUD.rows.splice(i, 1); audSave(code); }
+  if(i >= 0 && AUD.rows[i].state === 'fail'){ const rid = AUD.rows[i].rid; AUD.rows.splice(i, 1); audSave(code, rid); }
   else audFlash('again', 'уже посчитана');
   audAim(code);
 }
@@ -12484,23 +12531,40 @@ async function audLoadState(){
 
 // Скан не ждёт сервера: зелёная вспышка сразу, рука уже тянется к следующей
 // бутылке. Возразит — цвет сменится.
-function audSave(code){
+function audSave(code, rid){
   code = String(code || '').trim(); if(!code) return;
-  // Открыт вопрос «не та полка» — камера ждёт ответа, сканы не берём.
-  if(AUD.hold){ SCAN.seen.delete(code); SCAN.seenAt.delete(code); return; }
-  AUD.rows.unshift({code, state: 'sending', verdict: '', label: '', name: ''});
+  // Открыт вопрос «не та полка» — камера ждёт ответа, сканы не берём. Но и не
+  // молчим: на новую бутылку — «внимание», по разу на бутылку.
+  if(AUD.hold){
+    SCAN.seen.delete(code); SCAN.seenAt.delete(code);
+    if(AUD.held !== code){
+      AUD.held = code;
+      try{ tg.HapticFeedback.notificationOccurred('warning'); }catch(e){}
+      SFX.warn();
+    }
+    return;
+  }
+  // rid — метка этого скана: запрос уходит заново (нет ответа, повторное
+  // наведение на несохранённую) с ней же, и сервер узнаёт в нём тот же скан.
+  rid = rid || Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  AUD.rows.unshift({code, state: 'sending', verdict: '', label: '', name: '', rid});
   audPaint();
   audFlash('ok', 'посчитана');
-  AUDQ.push({path: '/api/driver/audit/scan', body: {code, day: (AUDS || {}).day || '', ses: AUD_SES}, code, проход: AUD});
+  AUD.out = (AUD.out || 0) + 1;          // сканов подхода в пути (audLate)
+  AUDQ.push({path: '/api/driver/audit/scan', body: {code, day: (AUDS || {}).day || '', ses: AUD_SES, rid}, code, проход: AUD});
 }
 AUDQ.onDone = (err, r, job) => {
-  // Ответ пришёл, когда из сканера уже вышли: лист перечитает audScanClose.
-  if(job.проход !== AUD || AUD_VIEW !== 'scan') return;
+  const плохо = !!(err || !r || !r.ok), проход = job.проход || AUD;
+  проход.out = Math.max(0, (проход.out || 0) - 1);
+  // Ответ пришёл, когда из сканера уже вышли (или уже открыт другой заход):
+  // рамки нет, лист перечитает audScanClose — см. audLate.
+  if(проход !== AUD || AUD_VIEW !== 'scan') return audLate(плохо, проход, r);
   const i = AUD.rows.findIndex(x => x.code === job.code && x.state === 'sending'), row = AUD.rows[i];
-  if(err || !r || !r.ok){
+  if(плохо){
     if(r && AUD_NO[r.error]){
       // Ревизию завершили или отменили с другого телефона: сканировать не во что.
-      AUDQ.items = [];
+      AUDQ.items = []; AUD.out = 0;
+      _hap('err');
       audScanClose(true);
       return toast(AUD_NO[r.error], 'err');
     }
@@ -12514,7 +12578,13 @@ AUDQ.onDone = (err, r, job) => {
   if(r.product_id){
     AUD.counts[r.product_id] = r.count;
     const l = ((AUDS || {}).rows || []).find(x => x.id === r.product_id);
-    audChipSet(r.name || (l && l.name) || '…', r.count || 0, (l && l.expected) || 0);
+    AUD.chip = {pid: r.product_id, name: r.name || (l && l.name) || '…', n: r.count || 0};
+    audChipSet(AUD.chip.name, AUD.chip.n, (l && l.expected) || 0);
+  } else {
+    // Код не из реестра: позиции у него нет. Плашка слева осталась бы от
+    // прошлой бутылки, будто посчитали её, — убираем до следующей.
+    AUD.chip = null;
+    const chip = document.getElementById('audChip'); if(chip) chip.classList.add('off');
   }
   if(!r.new) audFlash('again', 'уже посчитана');
   else if(r.verdict !== 'ok') audFlash((AUD_SAY[r.verdict] || AUD_SAY.ok)[0], _audSay(r));
@@ -12543,7 +12613,9 @@ async function audForeign(r){
     if(!res.ok) throw new Error(res.error);
   }catch(e){ toast('Не удалось убрать', 'err'); AUD.hold = false; return; }
   AUD.hold = false;
-  await audScanClose();
+  try{ tg.HapticFeedback.notificationOccurred('warning'); }catch(e){}
+  // Выходим молча: строку «Подход N» тут же перекрывало бы «Убрано…».
+  await audScanClose(true);
   toast(`Убрано ${fmt(res.removed || 0)} ${plural(res.removed || 0, 'скан', 'скана', 'сканов')} с ${r.home_code}`);
 }
 
@@ -12558,9 +12630,13 @@ function audPaint(){
   feed.innerHTML = AUD.rows.slice(0, 40).map((r, i) => {
     const цвет = r.state === 'sending' ? 'var(--muted)' : r.state === 'fail' ? 'var(--dn)'
                : (AUD_SAY[r.verdict] || AUD_SAY.ok)[2];
+    // У кода не из реестра и у несохранённого скана названия нет — пишем, что
+    // это, а не «…»: обе плашки красные.
+    const имя = r.name || r.label || (r.state === 'fail' ? 'Не сохранилось'
+              : r.verdict === 'alien' ? 'Нет в реестре' : '…');
     return `<div class="scan-row ${r.state}" onclick="audRowInfo(${i})">
       <span class="scan-dot" style="background:${цвет}"></span>
-      <span class="scan-code">${esc(r.name || r.label || '…')}</span>${r.state === 'new'
+      <span class="scan-code">${esc(имя)}</span>${r.state === 'new'
         ? `<button class="scan-del" onclick="event.stopPropagation();audDrop(${i})" aria-label="Убрать">${svg(ICO.close, 17)}</button>` : ''}</div>`;
   }).join('');
 }
@@ -12582,7 +12658,17 @@ async function audDrop(i){
   SCAN.seen.delete(row.code); SCAN.seenAt.delete(row.code);
   AUD.rows = AUD.rows.filter(x => x !== row);
   _hap('light');
-  audLoadState();                        // счёт по позиции сервер в ответе не шлёт
+  // Счёт по позиции сервер в ответе не шлёт — перечитываем и поправляем плашку
+  // слева: она показывала счёт до крестика.
+  const проход = AUD;
+  await audLoadState();
+  const c = AUD.chip;
+  if(AUD !== проход || !c) return;
+  const n = AUD.counts[c.pid] || 0;
+  if(Math.abs(n - c.n) < 0.001) return;
+  c.n = n;
+  const l = ((AUDS || {}).rows || []).find(x => x.id === c.pid);
+  audChipSet(c.name, n, (l && l.expected) || 0);
 }
 
 // ── отчёт ──

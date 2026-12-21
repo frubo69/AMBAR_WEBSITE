@@ -433,8 +433,9 @@ def _closed(a: dict) -> str:
 
 
 async def handle_scan(request):
-    """POST {code, day, ses} — бутылка в проход. Вердикт — сервера, как у
-    старшего. Отказ — 200 с ok: false: страница не повторяет такой скан."""
+    """POST {code, day, ses, rid} — бутылка в проход. Вердикт — сервера, как у
+    старшего. Отказ — 200 с ok: false: страница не повторяет такой скан. rid —
+    метка этого скана: его повтор с телефона не «уже посчитана» (SR.audit_scan)."""
     b = await _body(request)
     district, key, a = await _where(request, b)
     if not district:
@@ -445,7 +446,7 @@ async def handle_scan(request):
     if _closed(a):
         return _json({"ok": False, "error": _closed(a)})
     return _json(await SR.audit_scan(district, key, code, _uid(request), request["driver"]["name"],
-                                     str(b.get("ses") or "")))
+                                     str(b.get("ses") or ""), str(b.get("rid") or "")))
 
 
 async def handle_undo(request):

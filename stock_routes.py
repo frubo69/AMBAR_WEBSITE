@@ -3043,11 +3043,38 @@ def audit_code(raw) -> str:
     return _re.sub(r"\s+", "", str(raw or ""))[:120]
 
 
+def audit_shut(a: dict | None) -> str:
+    """Почему в эту ревизию не сканируют; пусто — сканируют.
+
+    Сканируют от «Начать» до «Завершить» или «Отменить». Скан в завершённую
+    ложится мимо её итога: снимок и расхождения уже записаны, а бутылка встаёт
+    только подходом (B3, 8 ноя 2026: 158 сканов после завершения). Скан в
+    отменённую уйдёт в архив со следующим «Начать», скан в не начатую
+    достался бы той ревизии, которую начнут на этом ключе. Сканер при этом
+    говорил «посчитана» (21 дек 2026) — человек у полки верил, что бутылка в
+    счёте. Отказ один у старшего и у водителя (driver_audit._closed)."""
+    a = a or {}
+    if a.get("finished_at"):
+        return "finished"
+    return "" if a.get("started_at") and not a.get("dropped_at") else "not_started"
+
+
+def _scan_rid(raw) -> str:
+    """Метка одного скана с телефона: по ней узнают его повтор (audit_scan)."""
+    return re.sub(r"[^A-Za-z0-9_-]", "", str(raw or ""))[:24]
+
+
 async def audit_scan(district: str, day: str, code: str, by: int, by_name: str = "",
-                     ses: str = "") -> dict:
+                     ses: str = "", rid: str = "") -> dict:
     """Записать бутылку в проход — одно и то же у старшего в STAR и у водителя
     района (владелец, 19 сен 2026: «можем водителям тоже сделать кнопку
-    ревизия»). district уже проверен вызывающим, code — очищен (audit_code)."""
+    ревизия»). district уже проверен вызывающим, code — очищен (audit_code).
+
+    rid — метка этого скана. Запрос мог дойти, а ответ — нет: телефон шлёт тот
+    же скан ещё раз, с той же меткой. Это не «уже посчитана» — это он и есть,
+    и отвечаем как в первый раз (new). Без метки повтор неотличим от второго
+    наведения, и человек на плохой связи видел жёлтое на бутылке, которую сам
+    только что посчитал."""
     doc = await db.qr_get(code)
     verdict = _scan_verdict(doc, district)
     pid = (doc or {}).get("product_id") or ""
@@ -3069,6 +3096,9 @@ async def audit_scan(district: str, day: str, code: str, by: int, by_name: str =
     ses = re.sub(r"[^A-Za-z0-9_-]", "", str(ses or ""))[:24]
     if ses:
         rec["ses"] = ses
+    rid = _scan_rid(rid)
+    if rid:
+        rec["rid"] = rid
     # Код внесли руками уже по ходу этой ревизии, и вот он под камерой:
     # наклейка на ревизии — бутылка в счёте прохода, приходом её не считать
     # (владелец, 4 ноя 2026; см. audit_found).
@@ -3079,6 +3109,8 @@ async def audit_scan(district: str, day: str, code: str, by: int, by_name: str =
             log.info(f"[audit] {district} {day}: {(doc or {}).get('label') or code[:40]} внесён по ходу "
                      f"ревизии и отсканирован — наклейка на ревизии, не приход")
     fresh = await db.audit_scan_add(district, day, code, rec)
+    if not fresh and rid and await db.audit_scan_rid(district, day, code) == rid:
+        fresh = True                                 # тот же скан пришёл второй раз
     counts = await db.audit_scan_counts(district, day)
     unit = _unit(p) if p else 1
     if verdict == "alien":
@@ -3116,11 +3148,15 @@ async def audit_scan(district: str, day: str, code: str, by: int, by_name: str =
 @require_owner
 @_senior_audit
 async def handle_audit_scan(request):
-    """Записать бутылку в проход. body: {district, code, day?}
+    """Записать бутылку в проход. body: {district, code, day?, ses?, rid?}
 
     Повтор — не ошибка человека, а обычное дело: камера легко ловит ту же
     крышку дважды. Поэтому отвечаем спокойно и говорим, что эта бутылка уже
-    посчитана; вставить её вторым разом всё равно нельзя — ключ занят."""
+    посчитана; вставить её вторым разом всё равно нельзя — ключ занят.
+
+    Ревизия не идёт (завершена, отменена, не начата) — 409 с причиной
+    (audit_shut): сканер старшего закрывается и говорит почему, а страница,
+    открытая до 21 дек 2026, на такой ответ пишет «не сохранилось»."""
     try:
         body = await request.json()
     except Exception:
@@ -3132,9 +3168,14 @@ async def handle_audit_scan(request):
     code = audit_code(body.get("code"))
     if not code:
         return web.json_response({"error": "empty_code"}, status=400, headers=CORS_HEADERS)
+    a = await db.audit_get(district, day)
+    нет = audit_shut(a)
+    if нет:
+        return web.json_response({"error": нет, "audit": _audit_view(a)}, status=409, headers=CORS_HEADERS)
     return web.json_response(
         await audit_scan(district, day, code, request["owner_id"],
-                         str(body.get("as") or "").strip()[:60], str(body.get("ses") or "")),
+                         str(body.get("as") or "").strip()[:60], str(body.get("ses") or ""),
+                         str(body.get("rid") or "")),
         headers=CORS_HEADERS)
 
 
@@ -3172,7 +3213,8 @@ async def handle_audit_scan_undo(request):
     """Убрать бутылку из прохода — ту, которую только что записали зря.
 
     Убираем конкретный код, а не «последний по базе»: район могут проходить
-    вдвоём, и последним окажется чужой скан."""
+    вдвоём, и последним окажется чужой скан. Ревизия не идёт — 409, как у
+    скана: из завершённой сканы не вынимают, её подходы — часть отчёта."""
     try:
         body = await request.json()
     except Exception:
@@ -3180,6 +3222,10 @@ async def handle_audit_scan_undo(request):
     district = str(body.get("district") or "").strip()
     day = str(body.get("day") or "").strip() or await audit_now(district)
     code = audit_code(body.get("code"))
+    a = await db.audit_get(district, day)
+    нет = audit_shut(a)
+    if нет:
+        return web.json_response({"error": нет, "audit": _audit_view(a)}, status=409, headers=CORS_HEADERS)
     return web.json_response(await audit_scan_undo(district, day, code), headers=CORS_HEADERS)
 
 

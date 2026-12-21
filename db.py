@@ -4441,6 +4441,63 @@ async def writeoff_compensate(wid: str, who: str, amount: int, note: str,
         projection={"img": 0}, return_document=ReturnDocument.AFTER)
 
 
+def writeoff_comp_parts(doc: dict | None) -> list:
+    """С кого и сколько удержано по списанию: доли раскладки, а без неё — один
+    человек со всей суммой. Удержания нет — пусто."""
+    comp = (doc or {}).get("comp") or {}
+    if not int(comp.get("amount") or 0):
+        return []
+    return [{"who": str(x.get("who") or "").strip(), "amount": int(x.get("amount") or 0)}
+            for x in (comp.get("split") or [{"who": comp.get("who"), "amount": comp.get("amount")}])]
+
+
+async def writeoff_comp_drop(wid: str, who: str) -> tuple:
+    """Снять удержание по списанию с одного человека — остальным их доли
+    остаются (владелец, 21 дек 2026: «в любом из этих мест можно было снимать
+    штраф или удержание с человека»).
+
+    В «Истории штрафов» и в истории человека удержание по списанию стоит
+    строкой на каждого виноватого. Снять его с одного — не значит простить
+    остальным: их доли, время и автор записи остаются как были, общая сумма
+    меньше на снятую долю. Остался один — удержание снова обычное, без
+    раскладки; не осталось никого — удержания нет.
+
+    Возвращает (списание после, снятая доля). Доли этого человека нет (сняли
+    секундой раньше, нажали второй раз) — списание как есть и None: повтор
+    ничего не меняет. Списания нет или оно не согласовано — (None, None)."""
+    db = _db_or_none()
+    who = str(who or "").strip()
+    if db is None or not wid or not who: return None, None
+    from pymongo import ReturnDocument
+    for _ in range(3):
+        doc = await db.writeoffs.find_one({"_id": wid, "state": "ok"}, {"img": 0})
+        if not doc:
+            return None, None
+        comp = doc.get("comp") or {}
+        parts = writeoff_comp_parts(doc)
+        mine = [x for x in parts if x["who"] == who]
+        if not mine:
+            return doc, None
+        rest = [x for x in parts if x["who"] != who]
+        if rest:
+            new = {k: v for k, v in comp.items() if k != "split"}
+            new["who"] = ", ".join(x["who"] for x in rest)[:60]
+            new["amount"] = sum(x["amount"] for x in rest)
+            if len(rest) > 1:
+                new["split"] = [{"who": x["who"][:60], "amount": x["amount"]} for x in rest]
+            upd = {"$set": {"comp": new}}
+        else:
+            upd = {"$unset": {"comp": ""}}
+        # Меняем только то удержание, которое прочитали: второй владелец мог
+        # переписать его между чтением и записью — тогда читаем заново.
+        after = await db.writeoffs.find_one_and_update(
+            {"_id": wid, "state": "ok", "comp.who": comp.get("who"), "comp.amount": comp.get("amount")},
+            upd, projection={"img": 0}, return_document=ReturnDocument.AFTER)
+        if after:
+            return after, {"who": who, "amount": sum(x["amount"] for x in mine)}
+    return None, None
+
+
 async def writeoff_pending(limit: int = 100) -> list:
     """Списания, ждущие решения — старые сверху: первым разбирают то, что
     висит дольше всех."""

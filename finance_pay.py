@@ -283,6 +283,30 @@ def schedule(item: dict, month: str) -> dict:
                 active=left > 0, done=left <= 0)
 
 
+def penalty_view(item: dict, month: str) -> dict:
+    """Штраф или удержание так, как их читает страница «Пересмотреть» в STAR:
+    кто, за что, сколько, кем записан, снят ли (амнистия / отмена) и кем.
+
+    Один вид на все места, откуда штраф открывают: «История штрафов»
+    (finance_routes._penalty_history), «Дисциплина» (discipline.build) и
+    история человека в «Зарплатах» (finance_routes.pay_history) — иначе одна и
+    та же запись на странице пересмотра читалась бы по-разному, смотря откуда
+    пришли. month — месяц на экране: по нему график (left, done)."""
+    s = schedule(item, month)
+    gone = bool(item.get('cancelled_at'))
+    return dict(id=str(item.get('_id')), name=item.get('name') or '', kind=item.get('kind'),
+                t=KINDS.get(item.get('kind'), ''), amount=_i(_n(item.get('amount'))),
+                per_month=_i(_n(item.get('per_month'))), start=str(item.get('from') or '')[:7],
+                day=item.get('day') or '', note=item.get('note') or '', reason=item.get('reason') or '',
+                by=item.get('by') or '', cancelled=gone, cancelled_by=item.get('cancelled_by') or '',
+                cancelled_day=str(item.get('cancelled_at') or '')[:10],
+                revised=bool(item.get('revised_at')), revised_by=item.get('revised_by') or '',
+                src=item.get('src') or '', wid=item.get('wid') or '',
+                was=None if item.get('was') is None else _i(_n(item.get('was'))),
+                left=0 if gone else s['after'], done=False if gone else s['done'],
+                auto=item.get('auto') or '', declined=False, meal=False)
+
+
 def effective(person: dict, month_docs: list) -> dict:
     """Ставка человека на месяц: последняя вписанная не позже этого месяца.
     Дни и заметка — только из записи самого месяца."""

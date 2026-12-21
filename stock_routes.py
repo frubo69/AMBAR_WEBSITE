@@ -7076,7 +7076,11 @@ async def handle_writeoff_compensate(request):
     """Удержать сумму списания с виновного — или снять удержание.
 
     body: {who: str, amount: int, note?: str, as?: str}. Пустой who или нулевая
-    сумма снимают удержание.
+    сумма снимают удержание целиком. {drop: имя, as?} — снять его с одного
+    человека: в «Истории штрафов» и в истории человека удержание по списанию
+    стоит строкой на каждого виноватого, и снимают его там с того, чья строка;
+    доли остальных остаются (db.writeoff_comp_drop). В ответе dropped — снятая
+    доля; её уже не было (нажали второй раз) — null, и это не ошибка.
 
     Отдельным действием, а не частью согласования: решение «списываем» и
     решение «кто платит» принимают в разное время и иногда разные люди.
@@ -7094,6 +7098,17 @@ async def handle_writeoff_compensate(request):
     who = str(body.get("who") or "").strip()[:60]
     note = str(body.get("note") or "").strip()[:200]
     by_name = str(body.get("as") or "").strip()[:60]
+    drop = str(body.get("drop") or "").strip()[:60]
+    if drop:
+        doc, part = await db.writeoff_comp_drop(wid, drop)
+        if not doc:
+            return await _comp_refused(wid, "busy")
+        if part:
+            log.info(f"[writeoff] {wid}: удержание {part['amount']} снято с {drop} "
+                     f"({by_name or request.get('owner_id')})")
+            await _writeoff_comp_gone(doc, [part])
+        return web.json_response({"ok": True, "id": wid, "comp": _comp_view(doc), "dropped": part},
+                                 headers=CORS_HEADERS)
     try:
         amount = max(0, int(round(float(body.get("amount") or 0))))
     except (TypeError, ValueError):
@@ -7103,32 +7118,64 @@ async def handle_writeoff_compensate(request):
     if split:
         who = ", ".join(x["who"] for x in split)
         amount = sum(x["amount"] for x in split)
+    # Удержание снимают: с кого оно было — читаем до записи, после неё имени в
+    # списании уже нет, а сказать «снято» надо этому человеку.
+    было = []
     if who and amount:
         if await _comp_star_author(await db.writeoff_get(wid),
                                    [x["who"] for x in split] if split else [who]):
             return web.json_response({"error": "own_author"}, status=400,
                                      headers=CORS_HEADERS)
+    else:
+        было = db.writeoff_comp_parts(await db.writeoff_get(wid))
     doc = await db.writeoff_compensate(wid, who, amount, note,
                                        request.get("owner_id") or 0, by_name, split)
     if not doc:
-        cur = await db.writeoff_get(wid)
-        if not cur:
-            return web.json_response({"error": "not_found"}, status=404,
-                                     headers=CORS_HEADERS)
         # Удерживать по несогласованному нечего — и это не ошибка вызывающего,
         # а состояние, которое он мог не видеть: решение мог принять второй
         # владелец секунду назад.
-        return web.json_response({"error": "not_approved",
-                                  "state": cur.get("state") or "ok"},
-                                 status=409, headers=CORS_HEADERS)
+        return await _comp_refused(wid, "not_approved")
     log.info(f"[writeoff] {wid}: удержание "
              f"{amount} с {who or '—'} ({by_name or request.get('owner_id')})")
-    try:
-        await _writeoff_comp_tell(doc)
-    except Exception as e:
-        log.warning(f"[writeoff] про удержание не сообщили: {e}")
+    if who and amount:
+        try:
+            await _writeoff_comp_tell(doc)
+        except Exception as e:
+            log.warning(f"[writeoff] про удержание не сообщили: {e}")
+    else:
+        await _writeoff_comp_gone(doc, было)
     return web.json_response({"ok": True, "id": wid, "comp": _comp_view(doc)},
                              headers=CORS_HEADERS)
+
+
+async def _comp_refused(wid: str, иначе: str):
+    """Удержание не записано и не снято: списания нет (404), оно не согласовано
+    (409 not_approved с его состоянием) — или, при согласованном, причина иначе:
+    запись удержания без согласования не бывает, а снятие с одного человека
+    могло трижды подряд столкнуться с правкой второго владельца (busy)."""
+    cur = await db.writeoff_get(wid)
+    if not cur:
+        return web.json_response({"error": "not_found"}, status=404, headers=CORS_HEADERS)
+    state = cur.get("state") or "ok"
+    return web.json_response({"error": "not_approved" if state != "ok" else иначе, "state": state},
+                             status=409, headers=CORS_HEADERS)
+
+
+async def _writeoff_comp_gone(doc: dict, parts: list):
+    """Сказать «Удержание снято» тем, с кого его сняли.
+
+    Раньше сообщение уходило автору списания: имени виноватого в документе
+    после снятия уже нет. У заявки водителя это один и тот же человек, у
+    списания, внесённого в STAR, — нет: автором там стоит учётка STAR, и
+    человек, с которого удержание сняли, об этом не узнавал, хотя «С вас
+    удержано» ему приходило. Удержания не было — и говорить некому."""
+    for part in parts or []:
+        if not part.get("who"):
+            continue
+        try:
+            await _writeoff_comp_tell({**doc, "comp": {}, "by": part["who"]})
+        except Exception as e:                       # noqa: BLE001
+            log.warning(f"[writeoff] о снятом удержании не сообщили: {e}")
 
 
 async def _team_names() -> set:

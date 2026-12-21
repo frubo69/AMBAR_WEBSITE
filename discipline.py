@@ -46,12 +46,15 @@ async def build(days: int = 90, today: str = "") -> dict:
                                         "amnesty": 0, "forgiven": 0, "meal": 0, "pending": 0,
                                         "last": "", "kinds": {}, "rows": []})
 
-    def add(p, day, what, amount, state):
+    def add(p, day, what, amount, state, item=None):
         k = p["kinds"].setdefault(what, {"t": what, "n": 0, "sum": 0})
         k["n"] += 1
         if state == "fine":
             k["sum"] += amount
-        p["rows"].append({"day": day, "t": what, "amount": amount, "state": state})
+        row = {"day": day, "t": what, "amount": amount, "state": state}
+        if item is not None:
+            row["item"] = item
+        p["rows"].append(row)
         if state != "pending" and day > p["last"]:
             p["last"] = day
 
@@ -63,14 +66,19 @@ async def build(days: int = 90, today: str = "") -> dict:
             continue
         p, amount = P(it.get("name") or ""), pay._i(pay._n(it.get("amount")))
         what = _what(it.get("reason")) if it.get("kind") == "fine" else "Удержание"
+        # Сама запись — тем же видом, что в «Истории штрафов»: событие на «Дисциплине»
+        # открывается страницей «Пересмотреть», с неё штраф и удержание снимают
+        # (владелец, 21 дек 2026: «в любом из этих мест можно было снимать»). У решений
+        # без записи в зарплатах (прощён, питание, ждёт) её нет — они не открываются.
+        view = pay.penalty_view(it, today[:7])
         if it.get("cancelled_at"):
             p["amnesty"] += 1
-            add(p, day, what, amount, "amnesty")
+            add(p, day, what, amount, "amnesty", view)
             continue
         p["fines"] += 1; p["sum"] += amount
         if day >= month0:
             p["month_fines"] += 1; p["month_sum"] += amount
-        add(p, day, what, amount, "fine")
+        add(p, day, what, amount, "fine", view)
 
     for status in ("pending", "declined", "assigned"):
         for d in await db.fine_pending_list(status=status, limit=2000):

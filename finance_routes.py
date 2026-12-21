@@ -1449,19 +1449,7 @@ def _penalty_history(items: list, month: str, limit: int = 60, decided: list | N
             continue
         if it.get("kind") not in pay.PENALTY_KINDS:
             continue
-        s = pay.schedule(it, month)
-        gone = bool(it.get("cancelled_at"))
-        out.append(dict(id=str(it.get("_id")), name=it.get("name") or "", kind=it.get("kind"),
-                        t=pay.KINDS.get(it.get("kind"), ""), amount=pay._i(pay._n(it.get("amount"))),
-                        per_month=pay._i(pay._n(it.get("per_month"))), start=str(it.get("from") or "")[:7],
-                        day=it.get("day") or "", note=it.get("note") or "", reason=it.get("reason") or "",
-                        by=it.get("by") or "", cancelled=gone, cancelled_by=it.get("cancelled_by") or "",
-                        cancelled_day=str(it.get("cancelled_at") or "")[:10],
-                        revised=bool(it.get("revised_at")), revised_by=it.get("revised_by") or "",
-                        src=it.get("src") or "", wid=it.get("wid") or "",
-                        was=None if it.get("was") is None else pay._i(pay._n(it.get("was"))),
-                        left=0 if gone else s["after"], done=False if gone else s["done"],
-                        auto=it.get("auto") or "", declined=False, meal=False))
+        out.append(pay.penalty_view(it, month))
         if len(out) >= limit:
             break
     return out
@@ -4393,7 +4381,7 @@ async def pay_history(name: str, month: str) -> dict:
         k = str(it.get("kind") or "")
         s = pay.schedule(it, month)
         gone = bool(it.get("cancelled_at"))
-        rows.append(dict(
+        row = dict(
             type="item", id=str(it.get("_id")), kind=k,
             t=(pay.ADVANCE_MODES.get(it.get("mode") or "") if k == "advance" else "") or pay.KINDS.get(k, ""),
             mode=it.get("mode") or "", amount=pay._i(pay._n(it.get("amount"))),
@@ -4402,7 +4390,14 @@ async def pay_history(name: str, month: str) -> dict:
             reason=it.get("reason") or "", note=it.get("note") or "", src=it.get("src") or "",
             tenure=bool(it.get("tenure")), auto=it.get("auto") or "",
             cancelled=gone, cancelled_day=str(it.get("cancelled_at") or "")[:10],
-            due=0 if gone else s["due"], left=0 if gone else s["after"], done=False if gone else s["done"]))
+            due=0 if gone else s["due"], left=0 if gone else s["after"], done=False if gone else s["done"])
+        if k in pay.PENALTY_KINDS:
+            # Штраф и удержание открываются из этой ленты страницей «Пересмотреть» (владелец, 21 дек
+            # 2026: снимать их «в любом из этих мест») — ей нужно то же, что в «Истории штрафов»:
+            # чья запись, кто записал, кто снял, какой была сумма, с какого списания удержание.
+            v = pay.penalty_view(it, month)
+            row.update(name=v["name"], by=v["by"], cancelled_by=v["cancelled_by"], was=v["was"], wid=v["wid"])
+        rows.append(row)
     for e in paid:
         v = _entry_view(e, {})
         day = str(v.get("day") or "")[:10]

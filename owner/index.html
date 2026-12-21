@@ -4440,6 +4440,11 @@ html.kb #accOv.pys #ambar-salary-mobile .salary-phone>.salary-main{padding-botto
 #ambar-salary-mobile .salary-history-value>strong.is-plus{color:#a3bbaa}
 #ambar-salary-mobile .salary-history-record.is-off :is(strong,time,p,span){color:#8f8499}
 #ambar-salary-mobile .salary-history-record.is-off .salary-history-copy>strong{text-decoration:line-through}
+/* Штраф и удержание — кнопка: та же карточка, справа вверху стрелка (открывает страницу записи) */
+#ambar-salary-mobile .salary-history-tap{position:relative;display:block;width:100%;text-align:left}
+#ambar-salary-mobile .salary-history-tap>.salary-history-copy{padding-right:26px}
+#ambar-salary-mobile .salary-phone .salary-history-tap>svg.salary-history-go{position:absolute;top:19px;right:14px;width:16px;height:16px;stroke-width:1.6;color:#a99bb6}
+#ambar-salary-mobile .salary-history-tap:active{background:#292131}
 #ambar-salary-mobile .salary-history-record.salary-history-skeleton .sk{display:block;height:12px;border-radius:6px}
 #ambar-salary-mobile .salary-history-record.salary-history-skeleton .salary-history-meta{margin-top:20px}
 #ambar-salary-mobile .salary-history-page .lf{padding:18px 12px}
@@ -7403,7 +7408,15 @@ button.path:active{transform:scale(.995)}
 .dsc-k b{font-family:'Space Grotesk',sans-serif;color:var(--gold2)}
 .dsc-k i{flex:0 0 78px;text-align:right;font-style:normal;font-family:'Space Grotesk',sans-serif;font-weight:600;color:var(--sub)}
 .dsc-ev{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.06)}
-.dsc-ev div{display:flex;align-items:baseline;gap:8px;padding:4px 0;font-size:12px;color:var(--sub)}
+/* Строка события: с 21 дек 2026 штраф, удержание и амнистия — кнопки (открывают запись, справа стрелка),
+   решения без записи — как были. Высота у всех одна, под палец; место стрелки у некнопок пустое —
+   суммы стоят в одну колонку. */
+.dsc-evr{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:0;border:0;background:none;
+  font-family:inherit;font-size:12px;color:var(--sub);text-align:left}
+button.dsc-evr{cursor:pointer}
+button.dsc-evr:active{opacity:.6}
+.dsc-evr em{flex:0 0 14px;display:flex;align-items:center;justify-content:flex-end;color:var(--muted)}
+.dsc-evr em svg{width:14px;height:14px}
 .dsc-ev u{flex:0 0 40px;text-decoration:none;font-family:'Space Grotesk',sans-serif;font-weight:600;color:var(--muted)}
 .dsc-ev span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dsc-ev i{flex:0 0 auto;font-style:normal;font-size:10.5px;color:var(--muted)}
@@ -11107,6 +11120,11 @@ button.exp-wait:active{transform:scale(.99)}
   color:var(--text);opacity:0;pointer-events:none;transform:translateY(14px) scale(.985);
   transition:opacity .22s var(--e1),transform .26s cubic-bezier(.22,.9,.25,1)}
 .phv.show{opacity:1;pointer-events:auto;transform:none}
+/* Вопрос, заданный из просмотра («Снять удержание?», «Отклонить списание?», «Списать без виновного?»),
+   встаёт поверх него: у просмотра слой 210, у окна-вопроса — 130 и 131, и вопрос оставался под снимком
+   невидимым. Окно-вопрос дописывается в конец body, просмотр лежит в body раньше — поэтому «~». */
+.phv.show ~ .pin-back.ask{z-index:211}
+.phv.show ~ .pin-pop.crw-ask{z-index:212}
 /* Запись без снимка — пустая рамка со значком, той же ширины, что кадр. */
 .phv-none{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
   width:100%;height:100%;color:var(--muted);font-size:10.5px;font-weight:700;letter-spacing:.8px;
@@ -30893,12 +30911,19 @@ function fbSelHit(b, e, f){
 }
 // Ничего не выбрано — всё; выбрано несколько — подходит любой из них
 function fbSelFit(b, e, sel){ return !sel.length || sel.some(f => fbSelHit(b, e, f)); }
+// Вместе с расходами — переводы из РП (в Барракуду, в ЧП; наличными и криптой), строкой mv: деньги
+// из РП ушли, а видно это было только в «Истории переводов» (владелец, 21 дек 2026: «любой перевод из
+// рп должен отображаться там в истории, а не только в истории переводов»). Перевод — не статья расхода:
+// он в ленте, пока фильтр не выбран; выбрали статьи или открыли историю одной статьи — только они.
 function fbHistRows(b){
   const sel = ((FB.hist || {}).sel || []);
   const rows = [];
-  (b.days || []).forEach(d => (d.expenses || []).forEach(e => rows.push({...e, day: d.day})));
+  (b.days || []).forEach(d => {
+    (d.expenses || []).forEach(e => rows.push({...e, day: d.day}));
+    if(!sel.length) (d.moves || []).forEach(e => { if(e.from === 'rp') rows.push({...e, day: d.day, mv: true}); });
+  });
   rows.sort((x, y) => (y.day + String(y.at)).localeCompare(x.day + String(x.at)));
-  return rows.filter(e => fbSelFit(b, e, sel));
+  return rows.filter(e => e.mv || fbSelFit(b, e, sel));
 }
 // Чем фильтруем: группами, а не каждым билдингом (владелец: «не нужно сразу
 // раскрывать по билдингам»). Отдельными строками — только статьи без группы.
@@ -30936,7 +30961,8 @@ function fbSelTitle(b, sel){
 }
 // Страница по пакету: месяц со стрелками, сводка «Всего / Записей / Дней»,
 // карточка со строкой фильтра, дальше по дням — карточка на день с суммой в
-// шапке и строками расходов
+// шапке и строками расходов. Перевод из РП — строкой своего дня и в счёте дня,
+// «Всего», «Записей» и «Дней» этой страницы: счёт над списком — то, что в списке.
 function fbHistHtml(b){
   const st = FB.hist || {sel: []};
   const rows = fbHistRows(b);
@@ -30947,7 +30973,7 @@ function fbHistHtml(b){
     const d = byDay.length && byDay[byDay.length - 1].day === e.day ? byDay[byDay.length - 1] : null;
     if(d) d.rows.push(e); else byDay.push({day: e.day, rows: [e]});
   });
-  const days = byDay.map(d => `<section class="rp-panel"><div class="rp-section-head"><h3>${escS(fbDayT(d.day))}</h3><span>${fbFmt(d.rows.reduce((a, e) => a + (e.amount || 0), 0))} AED</span></div>${d.rows.map(fbHistRow).join('')}</section>`).join('');
+  const days = byDay.map(d => `<section class="rp-panel"><div class="rp-section-head"><h3>${escS(fbDayT(d.day))}</h3><span>${fbFmt(d.rows.reduce((a, e) => a + (e.amount || 0), 0))} AED</span></div>${d.rows.map(e => e.mv ? fbHistMvRow(e) : fbHistRow(e)).join('')}</section>`).join('');
   return rpoMonth(b.month)
     + rpoSummary([rpoStat('Всего', 'hist.sum', sum),
                   rpoStat('Записей', 'hist.n', rows.length, {unit: ''}),
@@ -30982,6 +31008,16 @@ function fbHistRow(e){
   return `<div class="rp-history-row rp-history-exp"><div class="rp-history-copy"><div class="rp-history-name">${t}</div>${sub ? `<div class="rp-history-meta">${sub}</div>` : ''}</div>
     <div class="rp-history-amount">${fbFmt(e.amount)}<small class="rp-unit"> AED</small></div>
     <div class="rp-history-actions">${acts}</div></div>`;
+}
+// Строка перевода из РП в «Истории РП−»: куда, чем (наличными или криптой), комментарий и кто записал;
+// действие одно — «Отменить» (fbEntryDel: вопрос называет перевод, деньги возвращаются в РП, строка
+// гаснет и уходит — и отсюда, и из «Истории переводов»).
+function fbHistMvRow(e){
+  const sub = [e.pay === 'crypto' ? 'криптой' : 'наличными', e.comment ? escS(e.comment) : '',
+               e.by ? 'записал ' + escS(e.by) : ''].filter(Boolean).join(' · ');
+  return `<div class="rp-history-row rp-history-exp"><div class="rp-history-copy"><div class="rp-history-name">Перевод в ${FB_MV_TO[e.to] || '?'}</div><div class="rp-history-meta">${sub}</div></div>
+    <div class="rp-history-amount">${fbFmt(e.amount)}<small class="rp-unit"> AED</small></div>
+    <div class="rp-history-actions"><button type="button" data-id="${escS(e.id)}" onclick="fbEntryDel(this.dataset.id, this)" aria-label="Отменить перевод"${FB.delBusy === e.id ? ' disabled' : ''}>Отменить</button></div></div>`;
 }
 // Чем платили — словами у каждой траты из РП (16 дек 2026): «наличными», «криптой», «из выручки на руках
 // за …». Запись без ответа (внесена до 16 дек 2026, пока страница не спрашивала) сервер считает
@@ -36204,6 +36240,9 @@ function pysHistOpen(who){
   if(!root || root.dataset.page !== 'history') mid.innerHTML = PYS_HIST_HTML;
   pysFit();
   pysHist(true);
+  // вернулись со страницы записи (fbPenExit) — лента на том месте, с которого ушли
+  if(PYS.histTop){ const main = mid.querySelector('.salary-main'); if(main) main.scrollTop = PYS.histTop; }
+  PYS.histTop = 0;
 }
 // Записи — карточки пакета (.salary-history-record). Пока лента едет — три такие же карточки серыми
 // полосками (экран не схлопывается); не пришла — картинка «Не удалось загрузить» с повтором; записей
@@ -36253,8 +36292,25 @@ function pyrHistRow(r, month){
     st = r.cancelled ? (r.kind === 'fine' ? FB_PH_ST.off : 'Отменено') : later ? FB_PH_ST.wait
        : plus ? '' : r.done ? (штраф ? FB_PH_ST.paid : 'Погашен') : FB_PH_ST.live;
   }
-  return `<article class="salary-history-record${r.cancelled ? ' is-off' : ''}"><div class="salary-history-copy"><strong>${escS(title)}</strong>${det.length ? `<p>${escS(det.join(' · '))}</p>` : ''}</div>
-    <div class="salary-history-meta"><time>${escS(fbDayT(r.day))}</time><div class="salary-history-value"><strong${plus && !r.cancelled ? ' class="is-plus"' : ''}>${v} AED</strong>${st ? `<span>${st}</span>` : ''}</div></div></article>`;
+  const body = `<div class="salary-history-copy"><strong>${escS(title)}</strong>${det.length ? `<p>${escS(det.join(' · '))}</p>` : ''}</div>
+    <div class="salary-history-meta"><time>${escS(fbDayT(r.day))}</time><div class="salary-history-value"><strong${plus && !r.cancelled ? ' class="is-plus"' : ''}>${v} AED</strong>${st ? `<span>${st}</span>` : ''}</div></div>`;
+  // Штраф и удержание (и по списанию, и уже снятые) — кнопка со стрелкой: открывает страницу записи,
+  // с неё их снимают и возвращают (pysHistItem; владелец, 21 дек 2026). Остальное — как было, карточкой.
+  return r.type === 'item' && (r.kind === 'fine' || r.kind === 'hold')
+    ? `<button type="button" class="salary-history-record salary-history-tap${r.cancelled ? ' is-off' : ''}" data-id="${escS(r.id)}" onclick="pysHistItem(this.dataset.id)">${body}${luc('chevron-right', 'salary-history-go')}</button>`
+    : `<article class="salary-history-record${r.cancelled ? ' is-off' : ''}">${body}</article>`;
+}
+// Штраф или удержание из ленты человека — страницей записи (fbPenReview): амнистия на штраф, отмена
+// удержания, «Снять удержание» у удержания по списанию, «Вернуть» у снятого. Назад (и после действия) —
+// в ленту, на то же место; лента перечитывается сама — книга после действия уже другая (FB.applied).
+function pysHistItem(id){
+  const m = FB.month || fbMonthNow(), h = PYR_HIST[FB.person + '|' + m];
+  const r = h && h.rows ? h.rows.find(x => x.type === 'item' && x.id === id) : null;
+  if(!r || (r.kind !== 'fine' && r.kind !== 'hold') || !fbBook(m)) return;
+  const main = document.querySelector('#ambar-salary-mobile .salary-main'), top = main ? main.scrollTop : 0;
+  pysLeave();
+  NAV.under.push(null);        // шаг вперёд мимо navGo: шаг назад (navGo −1) снимет со счёта его, а не страницу человека под лентой
+  fbPenReview({...r, name: r.name || FB.person}, 'personhist', top);
 }
 // Подстраница: прежний блок карточки целиком в зоне пакета.
 function pyrPersonSubHtml(p, b, sub){
@@ -36311,7 +36367,7 @@ function pyrPersonSubHtml(p, b, sub){
 // PYS.key — человек и месяц на экране: сменились — черновики закрыты (контроллеры
 // сверяют ключ сами), замок записи снят; PYS.seq — поздний ответ записи чужой
 // экран не трогает; PYS.off — снять слушатели контроллеров на уходе со страницы.
-const PYS = {key: '', off: [], ro: null, busy: false, pend: '', seq: 0, top: 0, back: false, extra: false, hist: null, menuTap: 0, wheelAt: 0, tickAt: 0};
+const PYS = {key: '', off: [], ro: null, busy: false, pend: '', seq: 0, top: 0, back: false, extra: false, hist: null, histTop: 0, menuTap: 0, wheelAt: 0, tickAt: 0};
 const PYS_FIELD = {amount: 'rate', days: 'days', currency: 'cur', period: 'unit', bonus: 'bonus', start: 'work', leave: 'work'};
 const PYS_HTML = `<div id="ambar-salary-mobile">
   <div class="salary-stage">
@@ -38130,8 +38186,8 @@ function fbItems(p, month){
 function fbItemRows(rows, month, del){
   return rows.map(it => {
     const later = it.start > month;
-    // Удержание по списанию (бой, брак, утеря) живёт на самом списании:
-    // здесь оно только показывается, снять или поменять его — в «Списаниях».
+    // Удержание по списанию (бой, брак, утеря) живёт на самом списании. Крестик у него свой
+    // (fbItemWoDel, 21 дек 2026): снимает с этого человека его долю; поменять сумму — в «Списаниях».
     const wo = it.src === 'writeoff';
     // Аванс, который водитель взял сам из наличных смены (владелец, 20 сен
     // 2026): деньги не из сейфа — это надо видеть сразу, иначе кажется, что
@@ -38142,7 +38198,8 @@ function fbItemRows(rows, month, del){
     return `<div class="fb-e">
       <span class="fb-e-b"><b>${it.t}${it.reason ? ' · ' + escS(it.reason) : ''}${it.note ? ' · ' + escS(it.note) : ''}</b><i>${sub}</i></span>
       <b class="fb-e-v${it.kind === 'bonus' ? ' ok' : later ? ' dim' : ''}">${it.kind === 'bonus' ? '+' : '−'}${fbFmt(later ? it.amount : it.due)}<u>AED</u></b>
-      ${del && !wo ? `<button class="fb-e-x" onclick="fbItemDel('${it.id}')" aria-label="Убрать">${IC('xmark', 15)}</button>` : ''}
+      ${!del ? '' : wo ? `<button class="fb-e-x" onclick="fbItemWoDel('${it.id}')" aria-label="Снять удержание"${FB.woDel === it.id ? ' disabled' : ''}>${IC('xmark', 15)}</button>`
+                       : `<button class="fb-e-x" onclick="fbItemDel('${it.id}')" aria-label="Убрать">${IC('xmark', 15)}</button>`}
     </div>`;
   }).join('');
 }
@@ -38747,18 +38804,29 @@ async function fbRulesSave(){
 // Владелец, 1 окт 2026 («1, 2, 7»): по каждому человеку — сколько и каких
 // нарушений, сумма, что ждёт решения и что простили. Считает сервер
 // (discipline.py) из тех же записей, что и «Штрафы»; здесь — только показать.
-let DISC = null, DISC_DAYS = 90, DISC_OPEN = '';
-async function fbDiscOpen(days){
+// С 21 дек 2026 событие с записью в зарплатах (штраф, удержание, амнистия) открывается страницей
+// «Пересмотреть» (fbDiscItem) — с неё штраф и удержание снимают. top — вернулись с неё: список сразу
+// стоит на прежнем месте прежними данными, свежие приезжают следом. DISC_SEQ — ушли со страницы (назад,
+// в запись, к удержаниям человека), пока ответ был в пути: чужой экран он не тронет.
+let DISC = null, DISC_DAYS = 90, DISC_OPEN = '', DISC_SEQ = 0;
+async function fbDiscOpen(days, top){
   if(days) DISC_DAYS = days;
+  const seq = ++DISC_SEQ, mid = document.getElementById('accMid');
   fbPenUi(false);
-  ACC_BACK = () => { DISC = null; document.getElementById('accFoot').innerHTML = ''; accOpen('finitems'); };
+  ACC_BACK = () => { DISC_SEQ++; DISC = null; document.getElementById('accFoot').innerHTML = ''; accOpen('finitems'); };
   FB.disc = true;
   _setText('accTitle', 'Дисциплина'); _setText('accSub', '');
   document.getElementById('accFoot').innerHTML = '';
-  if(!DISC) document.getElementById('accMid').innerHTML = '<div class="exp-empty">Загрузка…</div>';
-  try{ DISC = await ownerApi.ownerFetch('/api/owner/finance/discipline', {params: {days: DISC_DAYS}}); }
-  catch(e){ document.getElementById('accMid').innerHTML = loadFail('fbDiscOpen()'); return; }
+  if(!DISC) mid.innerHTML = '<div class="exp-empty">Загрузка…</div>';
+  else if(top !== undefined){ fbDiscPaint(); mid.scrollTop = top; }
+  let d;
+  try{ d = await ownerApi.ownerFetch('/api/owner/finance/discipline', {params: {days: DISC_DAYS}}); }
+  catch(e){ if(seq === DISC_SEQ) mid.innerHTML = loadFail('fbDiscOpen()'); return; }
+  if(seq !== DISC_SEQ) return;
+  DISC = d;
+  const at = mid.scrollTop;
   fbDiscPaint();
+  if(top !== undefined) mid.scrollTop = at;
 }
 function fbDiscPaint(){
   const d = DISC; if(!d) return;
@@ -38777,8 +38845,11 @@ function fbDiscPaint(){
         <span class="ses-b"><b>${escS(p.name)}</b><i>${escS(sub)}</i></span>
         <span class="ses-v dsc-v${p.sum ? '' : ' z'}">${n(p.sum)}<u>AED</u></span><em>${_SC_CHEV}</em></button>${open ? `<div class="dsc-in">
         ${(p.kinds || []).map(k => `<div class="dsc-k"><span>${escS(k.t)}</span><b>×${k.n}</b><i>${k.sum ? n(k.sum) + ' AED' : ''}</i></div>`).join('')}
-        <div class="dsc-ev">${(p.rows || []).map(r => `<div class="${(ST[r.state] || [])[1] || ''}"><u>${escS(fbWorkDm(r.day))}</u>
-          <span>${escS(r.t)}</span><i>${(ST[r.state] || [''])[0]}</i><b>${r.amount ? n(r.amount) : ''}</b></div>`).join('')}</div>
+        <div class="dsc-ev">${(p.rows || []).map((r, i) => { const row = `<u>${escS(fbWorkDm(r.day))}</u>
+          <span>${escS(r.t)}</span><i>${(ST[r.state] || [''])[0]}</i><b>${r.amount ? n(r.amount) : ''}</b>`, cls = (ST[r.state] || [])[1] || '';
+          // запись в зарплатах есть (штраф, удержание, амнистия) — строка открывает её страницу; у решения без записи открывать нечего
+          return r.item ? `<button type="button" class="dsc-evr ${cls}" data-n="${escS(p.name)}" data-i="${i}" onclick="fbDiscItem(this)">${row}<em>${_SC_CHEV}</em></button>`
+                        : `<div class="dsc-evr ${cls}">${row}<em></em></div>`; }).join('')}</div>
         <button class="dsc-go" data-n="${escS(p.name)}" onclick="fbItemPerson(this.dataset.n)">Открыть удержания · ${escS(p.name)}</button></div>` : ''}`;
   };
   document.getElementById('accMid').innerHTML = `
@@ -38793,6 +38864,15 @@ function fbDiscPaint(){
       ${d.people.map(person).join('')}</div>` : '<div class="exp-empty">За этот период нарушений нет</div>'}`;
 }
 function fbDiscToggle(name){ DISC_OPEN = DISC_OPEN === name ? '' : name; try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){} fbDiscPaint(); }
+// Событие «Дисциплины» с записью в зарплатах — её страницей (fbPenReview): амнистия на штраф, отмена
+// удержания, «Вернуть» у снятого. Запись — та же, что в «Истории штрафов» (r.item, finance_pay.penalty_view).
+// Назад — на «Дисциплину», на то же место списка, с тем же раскрытым человеком.
+function fbDiscItem(el){
+  const p = ((DISC || {}).people || []).find(x => x.name === el.dataset.n), r = p ? (p.rows || [])[+el.dataset.i] : null;
+  if(!r || !r.item || !fbBook(FB.month)) return;
+  DISC_SEQ++;
+  fbPenReview(r.item, 'disc', document.getElementById('accMid').scrollTop);
+}
 
 // ── Штрафной лист и свободное удержание ─────────────────────────────────
 // Штрафной лист — по шагам: за что (вид) → нарушение → степень с суммой →
@@ -38846,7 +38926,17 @@ function fbPenReason(){
 function fbPenOn(){ return !!(FB.pen && document.getElementById('fbPenBody')); }
 function fbPenOpen(){ FB.pen = {mode: 'fine', cat: null, vio: null, tier: null, who: null, how: 'once', months: 2, day: fbPenDay0()}; fbPenGo('cats'); }
 function fbHoldOpen(){ FB.pen = {mode: 'hold', who: null, day: fbPenDay0()}; fbPenGo('who'); }
-function fbPenExit(){ FB.pen = null; ACC_BACK = null; fbPenUi(false); fbPenFoot(); const to = FB.penFrom || 'finitems'; FB.penFrom = null; accOpen(to); }
+// Выход со страницы — туда, откуда пришли, ровно на шаг и на то же место списка (FB.penTop): с
+// пересмотра — в «Историю штрафов» (finhist), на «Дисциплину» (disc: не раздел, а экран внутри
+// «Штрафов / авансов / долгов») или в историю человека в «Зарплатах» (personhist).
+function fbPenExit(){
+  FB.pen = null; ACC_BACK = null; fbPenUi(false); fbPenFoot();
+  const to = FB.penFrom || 'finitems', top = FB.penTop || 0;
+  FB.penFrom = null; FB.penTop = 0;
+  if(to === 'disc'){ fbDiscOpen(0, top); return; }
+  if(to === 'personhist'){ FB.personSub = 'hist'; PYS.histTop = top; accOpen('finperson'); return; }
+  accOpen(to);
+}
 // Шапка шагов — как в макете владельца: крупный заголовок без месяца
 function fbPenUi(on){ const ov = document.getElementById('accOv'); if(ov) ov.classList.toggle('pen-ui', !!on); }
 function fbPenCur(){
@@ -38873,7 +38963,8 @@ function fbPenGo(step, anim){
   else if(step === 'hold'){ title = 'Удержание'; html = fbPenHoldHtml(); back = () => fbPenGo('who', 'back'); }
   else if(step === 'edit'){
     const it = P.item, чего = it.kind === 'hold' ? 'удержание' : 'штраф';
-    title = it.cancelled ? (it.kind === 'hold' ? 'Отменённое удержание' : 'Амнистия на штраф')
+    title = it.src === 'writeoff' ? 'Удержание по списанию'
+          : it.cancelled ? (it.kind === 'hold' ? 'Отменённое удержание' : 'Амнистия на штраф')
                          : 'Пересмотреть ' + чего;
     html = fbPenEditHtml(it); back = fbPenExit;
   }
@@ -39055,12 +39146,27 @@ function fbPenCatOf(h){
   const L = fbPenList();
   return L.find(c => c.t === first) || L.find(c => (c.items || []).some(v => v.t === first)) || null;
 }
+// Штраф и удержание открывают и из ленты человека, и с «Дисциплины» — там записи всех месяцев, а не
+// только месяца на экране. В ответ на действие приходит книга месяца на экране; книги остальных месяцев
+// в памяти держат запись прежней — выбрасываем, при следующем взгляде загрузятся заново.
+function fbPenStale(){ fbDropFrom('', FB.month); }
 function fbPenEdit(id, from){
   const b = fbBook(FB.month); if(!b) return;
   const h = (fbCur(b).history || []).find(x => x.id === id); if(!h) return;
-  if(h.src === 'writeoff'){ _toast('Удержание по списанию — меняется в «Списаниях»'); return; }
+  fbPenReview(h, from);
+}
+// Страница записи h — штрафа или удержания — откуда бы её ни открыли: из «Истории штрафов»
+// (fbPenEdit), с «Дисциплины» (fbDiscItem), из истории человека в «Зарплатах» (pysHistItem).
+// Владелец, 21 дек 2026: «сделай так чтобы в любом из этих мест можно было снимать штраф или удержание
+// с человека / сейчас нет такого инструмента». Инструмент один — эта страница: амнистия на штраф,
+// отмена свободного удержания, «Снять удержание» у удержания по списанию (раньше строка такого
+// удержания отвечала «меняется в „Списаниях“», а там кнопки не было). top — место списка, с которого
+// ушли: fbPenExit вернёт на него.
+function fbPenReview(h, from, top){
+  if(!h || !fbBook(FB.month)) return;
   pyrLeave();                   // оболочка пакета снимается, только когда пересмотр точно открывается
   FB.penFrom = from || null;    // откуда пришли — туда и вернёмся: стрелка ровно на шаг
+  FB.penTop = top || 0;
   const parts = h.per_month > 0 && h.per_month < h.amount;
   FB.pen = {mode: 'edit', item: h, how: parts ? 'parts' : 'once', months: parts ? Math.max(2, Math.ceil(h.amount / h.per_month)) : 2,
             who: {name: h.name, sub: fbPenSubOf(h.name) || (h.kind === 'hold' ? 'Удержание' : 'Штраф')}};
@@ -39081,7 +39187,11 @@ function fbPenEditHtml(h){
       <span class="fb-pen-cb"><b>${fbPenNb(escS(h.reason || (h.kind === 'hold' ? 'Свободное удержание' : 'Штраф')))}</b>
         <i class="fb-pen-cs">${escS(meta)}</i>${was}</span></div>
     ${fbPenWhoCard(false)}
-    ${h.cancelled ? `<div class="fb-pen-card fb-pen-form fb-pen-last">
+    ${h.src === 'writeoff' ? `<div class="fb-pen-card fb-pen-form fb-pen-last">
+        <div class="fb-pen-sec"><div class="fb-pen-cap">Сумма</div><div class="fb-pen-val">${fbFmt(h.amount)} AED</div></div>
+        ${h.note ? `<div class="fb-pen-sec"><div class="fb-pen-cap">Комментарий</div><div class="fb-pen-val sub">${escS(h.note)}</div></div>` : ''}
+      </div>`
+    : h.cancelled ? `<div class="fb-pen-card fb-pen-form fb-pen-last">
         <div class="fb-pen-sec"><div class="fb-pen-cap">Сумма</div><div class="fb-pen-val">${fbFmt(h.amount)} AED</div></div>
         ${h.note ? `<div class="fb-pen-sec"><div class="fb-pen-cap">Комментарий</div><div class="fb-pen-val sub">${escS(h.note)}</div></div>` : ''}
         <div class="fb-pen-sec"><div class="fb-pen-cap">${h.kind === 'hold' ? 'Отменено' : 'Амнистия'}</div><div class="fb-pen-val sub">${
@@ -39091,7 +39201,7 @@ function fbPenEditHtml(h){
       <div class="fb-pen-card fb-pen-form fb-pen-last">${fbPenAmtSec(h.amount)}${fbPenCmtSec(h.note)}</div>`}`;
 }
 async function fbPenSave(){
-  if(!fbPenOn() || FB.pen.busy || FB.pen.mode !== 'edit') return;
+  if(!fbPenOn() || FB.pen.busy || FB.pen.mode !== 'edit' || FB.pen.item.src === 'writeoff') return;
   const P = FB.pen, h = P.item, amount = fbAmt('fbPenAmt');
   if(!(amount > 0)){ _toast('Нужна сумма'); const a = document.getElementById('fbPenAmt'); if(a) a.focus(); return; }
   const per = P.how === 'parts' ? Math.ceil(amount / P.months) : 0, note = fbTxt('fbPenCmt');
@@ -39100,7 +39210,7 @@ async function fbPenSave(){
   try{
     const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/item/edit',
       {method: 'POST', body: {id: h.id, amount, per_month: per, note, month: FB.month, as: _meName()}});
-    if(res.book) fbApply(res.book);
+    if(res.book){ fbApply(res.book); fbPenStale(); }
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
     fbPenExit();
     _toast(`${h.kind === 'hold' ? 'Удержание пересмотрено' : 'Штраф пересмотрен'} · ${h.name}`);
@@ -39122,13 +39232,16 @@ function fbPenFoot(){
   const P = FB.pen;
   if(!P || P.step !== 'edit' || !P.item){ foot.innerHTML = ''; return; }
   const h = P.item, what = h.kind === 'hold' ? 'удержание' : 'штраф';
-  foot.innerHTML = `<div class="fb-pen-foot">${h.cancelled
+  // удержание по списанию здесь не правят (сумма и люди — на самом списании): одна кнопка — снять
+  foot.innerHTML = `<div class="fb-pen-foot">${h.src === 'writeoff'
+    ? `<button class="fb-pen-go dn" onclick="fbPenWoOff()">Снять удержание</button>`
+    : h.cancelled
     ? `<button class="fb-pen-go" onclick="fbPenRestore()">Вернуть ${what}</button>`
     : P.dirty ? `<button class="fb-pen-go" onclick="fbPenSave()">Сохранить изменения</button>`
               : `<button class="fb-pen-go dn" onclick="fbPenCancel()">${what === 'штраф' ? 'Амнистия на штраф' : 'Отменить удержание'}</button>`}</div>`;
 }
 function fbPenDirty(){
-  const P = FB.pen; if(!P || P.step !== 'edit' || !P.item || P.item.cancelled) return;
+  const P = FB.pen; if(!P || P.step !== 'edit' || !P.item || P.item.cancelled || P.item.src === 'writeoff') return;
   const d = fbPenDirtyNow();
   if(d !== P.dirty){ P.dirty = d; fbPenFoot(); }
 }
@@ -39139,7 +39252,7 @@ async function fbPenRestore(){
   try{
     const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/item/restore',
       {method: 'POST', body: {id: h.id, month: FB.month, as: _meName()}});
-    if(res.book) fbApply(res.book);
+    if(res.book){ fbApply(res.book); fbPenStale(); }
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
     fbPenExit();
     _toast(`${what === 'Штраф' ? 'Штраф возвращён' : 'Удержание возвращено'} · ${h.name}`);
@@ -39148,8 +39261,46 @@ async function fbPenRestore(){
     _toast('Не удалось вернуть');
   }
 }
+// Удержание по списанию живёт на самом списании (одно событие — одно место): снять его с человека —
+// убрать оттуда его долю (POST stock/writeoff/<id>/compensate {drop: имя}); остальным виноватым их доли
+// остаются. Запись при этом из истории уходит, а не остаётся зачёркнутой, как отменённое свободное
+// удержание: её больше нет и в списании. Вернуть — «Удержать с виновного» у самого списания. Книга
+// месяца в ответе не приходит — читаем её заново: история и ведомость уже без этой записи.
+async function fbPenWoOff(){
+  if(!fbPenOn() || FB.pen.busy || FB.pen.mode !== 'edit') return;
+  const P = FB.pen, h = P.item; if(h.src !== 'writeoff') return;
+  const wid = h.wid || String(h.id || '').replace(/^wo:/, '').replace(/:\d+$/, '');
+  if(!await askDialog('Снять удержание?', `${h.name} · ${fbFmt(h.amount)} AED. С зарплаты сниматься не будет, запись из истории уйдёт.`,
+                      'Снять удержание', 'Вернуться назад', 'bad')) return;
+  if(!fbPenOn() || FB.pen !== P || P.busy) return;
+  P.busy = true;
+  const reload = async () => {
+    fbPenStale();                                                      // книги других месяцев в памяти устарели
+    ACC_WO = null;                                                     // и список списаний: в «Браке / бое / утере» стояло бы прежнее «Удержано»
+    try{ await FB.flight[FB.month]; }catch(e){}                        // чтение, начатое до снятия, вернуло бы прежнее
+    try{ await fbLoad(FB.month, true); }catch(e){}
+  };
+  try{
+    await ownerApi.ownerFetch('/api/owner/stock/writeoff/' + encodeURIComponent(wid) + '/compensate',
+      {method: 'POST', body: {drop: h.name, as: _meName()}});
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    await reload();
+    if(!fbPenOn() || FB.pen !== P) return;
+    fbPenExit();
+    _toast(`Удержание снято\u00a0· ${h.name}\u00a0· ${fbFmt(h.amount)}\u00a0AED`);     // точка — при слове перед ней: строка итога с точки не начинается
+  }catch(e){
+    // списание убрали, пока страница была открыта, — удержания нет вместе с ним: оставаться на его странице незачем
+    const gone = ((e && e.payload) || {}).error === 'not_found';
+    _toast(gone ? 'Списания уже нет' : 'Не удалось снять');
+    if(gone) await reload();
+    if(!fbPenOn() || FB.pen !== P) return;
+    P.busy = false;
+    if(gone) fbPenExit();
+  }
+}
 async function fbPenCancel(){
   if(!fbPenOn() || FB.pen.busy || FB.pen.mode !== 'edit') return;
+  if(FB.pen.item.src === 'writeoff') return fbPenWoOff();
   const P = FB.pen, h = P.item, what = h.kind === 'hold' ? 'удержание' : 'штраф';
   // Для штрафа это амнистия (владелец, 15 сен 2026), для удержания — отмена.
   const amn = what === 'штраф';
@@ -39160,7 +39311,7 @@ async function fbPenCancel(){
   P.busy = true;
   try{
     const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/item', {method: 'DELETE', body: {id: h.id, month: FB.month, as: _meName()}});
-    if(res.book) fbApply(res.book);
+    if(res.book){ fbApply(res.book); fbPenStale(); }
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
     fbPenExit();
     _toast(`${h.kind === 'hold' ? 'Удержание отменено' : 'Амнистия'} · ${h.name}`);
@@ -39240,6 +39391,7 @@ async function fbPenApply(){
 function fbItemOn(){ return !!(FB.itemWho && document.getElementById('fbItemBody')); }
 function fbItemPerson(name){
   const b = fbBook(FB.month); if(!b) return;
+  DISC_SEQ++;                       // ответ «Дисциплины», который ещё в пути, эту страницу не перерисует
   FB.itemWho = {name: name || ''}; FB.person = name || ''; FB.personFrom = 'finitems';
   if(FB.kind === 'bonus') FB.kind = 'fine';
   _setText('accTitle', name || 'Другой человек');
@@ -39350,6 +39502,37 @@ async function fbItemDel(id){
     // скорее всего запись уже убрана — подтянуть месяц, чтобы не жали крестик ещё раз
     try{ await fbLoad(FB.month, true); paint(); }catch(_){}
   }
+}
+// Крестик у удержания по списанию в списке удержаний человека (страница «Открыть удержания» из
+// «Дисциплины», подстраница человека в «Зарплатах»). Раньше крестика у такой строки не было: «снять —
+// в „Списаниях“», а там кнопки не было тоже (владелец, 21 дек 2026: «сейчас нет такого инструмента»).
+// Тот же вопрос и тот же запрос, что на странице записи (fbPenWoOff): снимается доля этого человека,
+// остальным виноватым их доли остаются. Книга месяца в ответе не приходит — читаем её заново.
+async function fbItemWoDel(id){
+  const b = fbBook(FB.month); if(!b || FB.woDel) return;
+  let who = '', it = null;
+  for(const p of (fbCur(b).people || [])){ it = (p.items || []).find(x => x.id === id && x.src === 'writeoff'); if(it){ who = p.name; break; } }
+  if(!it) return;
+  if(!await askDialog('Снять удержание?', `${who} · ${fbFmt(it.amount)} AED. С зарплаты сниматься не будет, запись из истории уйдёт.`,
+                      'Снять удержание', 'Вернуться назад', 'bad')) return;
+  if(FB.woDel) return;
+  FB.woDel = id;
+  const paint = () => { if(fbItemOn()) fbItemPersonPaint(); else fbPaint(); };
+  paint();                       // крестик заперт, пока идёт запрос
+  let ok = false, gone = false;
+  try{
+    await ownerApi.ownerFetch('/api/owner/stock/writeoff/' + encodeURIComponent(String(id).replace(/^wo:/, '').replace(/:\d+$/, '')) + '/compensate',
+      {method: 'POST', body: {drop: who, as: _meName()}});
+    ok = true;
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+  }catch(e){ gone = ((e && e.payload) || {}).error === 'not_found'; }
+  fbPenStale();                                                      // книги других месяцев в памяти устарели
+  ACC_WO = null;                                                     // и список списаний: в «Браке / бое / утере» стояло бы прежнее «Удержано»
+  try{ await FB.flight[FB.month]; }catch(e){}                        // чтение, начатое до снятия, вернуло бы прежнее
+  try{ await fbLoad(FB.month, true); }catch(e){}
+  FB.woDel = '';
+  paint();
+  _toast(ok ? `Удержание снято\u00a0· ${who}\u00a0· ${fbFmt(it.amount)}\u00a0AED` : gone ? 'Списания уже нет' : 'Не удалось снять');
 }
 function fbPays(p){
   const rows = p.payouts || [];
@@ -55967,13 +56150,46 @@ function _phvPaintWo(){
       : `<button class="phv-no" onclick="phvWoReject()">Отклонить</button>
          <button class="phv-ok" onclick="phvWoApprove()">Согласовать</button>`)
     : (!no && !r.comp)
-      ? `<button class="phv-ok" onclick="phvWoHold()">Удержать с виновного</button>` : '';
+      ? `<button class="phv-ok" onclick="phvWoHold()">Удержать с виновного</button>`
+    : (!no && r.comp)
+      ? `<button class="phv-no" onclick="phvWoOff()"${PHV.woBusy ? ' disabled' : ''}>Снять удержание</button>` : '';
   const st = document.getElementById('phvSt');
   st.className = 'phv-st ' + (pend ? 'warn' : no ? 'no' : 'ok');
   st.textContent = pend ? `Ждёт решения · ${fmt(r.aed)} AED по прайсу`
     : no ? `${r.kind === 'отмена' ? 'Вернулась на полку' : 'Отклонено'}${r.decided_by_name ? ' · ' + r.decided_by_name : ''}`
     : r.comp ? `Удержано ${fmt(r.comp.amount)} AED · ${r.comp.who}`
     : `Списано · ${fmt(r.aed)} AED по прайсу`;
+}
+// Удержание снимают здесь же, глядя на запись (владелец, 21 дек 2026: «сделай так чтобы в любом из
+// этих мест можно было снимать штраф или удержание с человека / сейчас нет такого инструмента»). У
+// списания с удержанием под снимком стояла только подпись «Удержано … · имя»: окно удержания со своей
+// кнопкой «Снять удержание» открывает «Удержать с виновного», а её рисуют, пока удержания нет.
+// Вопрос называет, с кого и сколько; после ответа сервера просмотр остаётся на той же записи и
+// показывает, что с ней стало — «Списано» и «Удержать с виновного» (это и есть путь назад).
+async function phvWoOff(){
+  const c = PHV.ctx; if(!c || c.kind !== 'wo' || PHV.woBusy) return;
+  const r = _woFind(c.id); if(!r || !r.comp) return;
+  const who = r.comp.who, amount = r.comp.amount;
+  if(!await askDialog('Снять удержание?', `${who} · ${fmt(amount)} AED · ${r.name} × ${fmtQty(r.qty)}. С зарплаты сниматься не будет.`,
+                      'Снять удержание', 'Вернуться назад', 'bad')) return;
+  if(PHV.woBusy) return;
+  PHV.woBusy = true;
+  const здесь = () => { const el = document.getElementById('phv'); return !!el && el.classList.contains('show') && PHV.ctx && PHV.ctx.kind === 'wo' && PHV.ctx.id === c.id; };
+  if(здесь()) _phvPaintWo();
+  try{
+    await ownerApi.ownerFetch('/api/owner/stock/writeoff/' + encodeURIComponent(c.id) + '/compensate',
+      {method: 'POST', body: {who: '', amount: 0, as: _meName()}});
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    // ведомость месяца списания и следующих в памяти устарела (удержания в ней больше нет): при следующем взгляде перечитается
+    { const m = String(r.day || '').slice(0, 7); Object.keys(FB.at || {}).forEach(k => { if(k >= m) FB.at[k] = 0; }); }
+    _toast(`Удержание снято\u00a0· ${who}\u00a0· ${fmt(amount)}\u00a0AED`);
+  }catch(e){
+    const p = (e || {}).payload || {};
+    _toast(p.error === 'not_found' ? 'Списания уже нет' : 'Не удалось — попробуйте ещё раз');
+  }
+  PHV.woBusy = false;
+  await woReload();
+  if(здесь()){ if(_woFind(c.id)) _phvPaintWo(); else phvClose(); }
 }
 async function phvWoReject(){
   const c = PHV.ctx; if(!c || c.kind !== 'wo') return;

@@ -17,8 +17,13 @@ Endpoints (all owner-authenticated, mounted by setup(app) from api_server.main):
 Sending is server-side via the CUSTOMER bot (BOT_TOKEN), ~20 msg/s, with a
 per-job sent-set so a chat is never messaged twice. Text is sent as plain text
 (no Markdown parsing) so anything the owner types is delivered verbatim.
+
+Под каждым сообщением — одна кнопка, она открывает приложение (web_app,
+WEBAPP_URL). Надпись на ней владелец выбирает перед отправкой, отдельно для
+русской и английской версии: поля ru_btn / en_btn в test и send. Пустая —
+прежняя (BTN_DEFAULT). Какую из двух видит получатель, решает _bucket.
 """
-import os, json, uuid, asyncio, logging
+import os, json, uuid, asyncio, logging, unicodedata
 from pathlib import Path
 from datetime import datetime, timezone
 
@@ -85,8 +90,47 @@ def _match_target(u: dict, bucket: str, target: str) -> bool:
     return True
 
 
-def _btn(bucket: str) -> dict:
-    label = "🔑  Открыть AMBAR" if bucket == "ru" else "🔑  Open AMBAR"
+# ── кнопка под сообщением ───────────────────────────────────────────────────
+# Надпись, с которой рассылка уходила всегда, пока её нельзя было выбрать. Она
+# же встаёт на место пустой: поле text у кнопки в Bot API обязательное, а
+# рассылки без кнопки здесь не бывает.
+BTN_DEFAULT = {"ru": "🔑  Открыть AMBAR", "en": "🔑  Open AMBAR"}
+
+# Предел длины — свой, не телеграма: в Bot API (10.5, 22 ноября 2026) у поля
+# text кнопки стоит одно «Label text on the button», числа нет ни там, ни у
+# отказа сервера REPLY_MARKUP_TOO_LONG. 64 знака — с запасом для надписи в
+# одну строку; как телефон покажет длинную, видно на пробе себе. Считаем
+# знаками Python (кодовыми точками): поле на экране считает строже (парами
+# UTF-16), так что набранное в нём сюда проходит всегда.
+BTN_MAX = 64
+
+
+def _btn_text(raw, bucket: str) -> str:
+    """Надпись на кнопке, как её прислал экран.
+
+    Пустая, из одних пробелов или из одних невидимых знаков — прежняя. Переводы
+    строк и прочие управляющие знаки становятся пробелами: кнопка однострочная.
+    Пробелы внутри не схлопываются — в прежней надписи их два подряд после
+    ключа, и набранное должно уйти как набрано. Длину здесь не режем: молча
+    укороченная надпись — не та, которую выбрали; о длинной говорит ручка."""
+    s = raw if isinstance(raw, str) else ""
+    s = "".join(" " if unicodedata.category(ch) == "Cc" else ch for ch in s).strip()
+    # Невидимое — пробелы всех видов (Z*) и знаки без начертания (Cf: нулевой
+    # ширины, соединители). Неизвестное этой версии юникода (Cn) невидимым не
+    # считаем: так выглядит для сервера свежий эмодзи.
+    if all(unicodedata.category(ch)[0] == "Z" or unicodedata.category(ch) in ("Cc", "Cf") for ch in s):
+        return BTN_DEFAULT["ru" if bucket == "ru" else "en"]
+    return s
+
+
+def _btn_pair(body: dict):
+    """Обе надписи из запроса и «слишком длинная» — да или нет."""
+    pair = {b: _btn_text(body.get(b + "_btn"), b) for b in ("ru", "en")}
+    return pair, any(len(v) > BTN_MAX for v in pair.values())
+
+
+def _btn(bucket: str, label: str = "") -> dict:
+    label = label or BTN_DEFAULT["ru" if bucket == "ru" else "en"]
     return {"inline_keyboard": [[{"text": label, "web_app": {"url": WEBAPP_URL}}]]}
 
 
@@ -156,12 +200,15 @@ def _fail_reason(r: dict) -> str:
     return "other"
 
 
-async def _send_one(sess, chat_id, text: str, img_url: str, file_ids: dict, bucket: str):
+async def _send_one(sess, chat_id, text: str, img_url: str, file_ids: dict, bucket: str,
+                    label: str = ""):
     """Send one promo. Reuses a file_id per bucket after the first upload.
+
+    label — надпись на кнопке под сообщением; пустая — прежняя для этого языка.
 
     Возвращает (дошло, причина, что ответил телеграм) — причина нужна там, где
     считают итог рассылки."""
-    kb = _btn(bucket)
+    kb = _btn(bucket, label)
     if img_url:
         fid = file_ids.get(bucket)
         if fid:
@@ -193,7 +240,9 @@ async def _persist(job: dict):
     keep = ("job_id", "target", "created_by", "created_at", "state", "total", "reach",
             "sent", "skipped_banned", "skipped_filter", "failed", "by_ru", "by_en",
             "fail_by", "fail_said",
-            "done_at", "ru_text", "en_text", "ru_image", "en_image")
+            "done_at", "ru_text", "en_text", "ru_image", "en_image",
+            # С какой кнопкой ушла: надписи, как их видели получатели.
+            "ru_btn", "en_btn")
     try:
         await db.save_broadcast({k: job.get(k) for k in keep})
     except Exception as e:
@@ -242,8 +291,11 @@ async def _run_job(job_id: str):
                 text = text or job["en_text"] or job["ru_text"]
                 img  = (job["ru_image"] if bucket == "ru" else job["en_image"]) \
                     or job["en_image"] or job["ru_image"]
+                # Надпись на кнопке — по языку получателя, а не по тому, какой
+                # текст ему в итоге достался: у неё пустой не бывает.
+                label = job.get("ru_btn" if bucket == "ru" else "en_btn") or ""
                 try:
-                    ok, why, said = await _send_one(sess, tid, text, img, file_ids, bucket)
+                    ok, why, said = await _send_one(sess, tid, text, img, file_ids, bucket, label)
                 except Exception as e:
                     ok, why, said = False, "network", str(e)[:120]
                     log.debug(f"[broadcast] send error: {e}")
@@ -343,8 +395,12 @@ async def handle_bcast_test(request):
     if not text and not img:
         return web.json_response({"error": "nothing to send in this language"},
                                  status=400, headers=CORS_HEADERS)
+    btn, long_btn = _btn_pair(body)
+    if long_btn:
+        return web.json_response({"error": "btn_too_long", "max": BTN_MAX},
+                                 status=400, headers=CORS_HEADERS)
     async with aiohttp.ClientSession() as sess:
-        ok, why, said = await _send_one(sess, owner_id, text, img, {}, bucket)
+        ok, why, said = await _send_one(sess, owner_id, text, img, {}, bucket, btn[bucket])
     return web.json_response({"ok": bool(ok), "why": FAIL_SAY.get(why, why), "said": said},
                              headers=CORS_HEADERS)
 
@@ -375,12 +431,17 @@ async def handle_bcast_send(request):
         for t in (ru_text, en_text):
             if len(t) > 1024:
                 return web.json_response({"error": "caption_too_long"}, status=400, headers=CORS_HEADERS)
+    btn, long_btn = _btn_pair(body)
+    if long_btn:
+        return web.json_response({"error": "btn_too_long", "max": BTN_MAX},
+                                 status=400, headers=CORS_HEADERS)
 
     job_id = uuid.uuid4().hex[:12]
     job = {
         "job_id": job_id, "target": target,
         "ru_text": ru_text, "en_text": en_text,
         "ru_image": ru_image, "en_image": en_image,
+        "ru_btn": btn["ru"], "en_btn": btn["en"],
         "created_by": request["owner_id"], "created_at": _now(),
         "state": "sending", "total": 0, "reach": 0,
         "sent": 0, "skipped_banned": 0, "skipped_filter": 0, "failed": 0,

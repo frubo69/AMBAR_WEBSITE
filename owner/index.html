@@ -13899,12 +13899,14 @@ body:has(#stkOv.show:not(.scan-live) #stkFoot .qb-ghost) .toast{bottom:calc(164p
       <div class="bcast-lbl"><span class="lang-flag ru" style="width:13px;height:13px;display:inline-block;vertical-align:-1px;border-radius:50%;margin-right:6px"></span>Русский</div>
       <textarea class="bcast-ta" id="bcastRuText" rows="3" maxlength="4096" placeholder="Текст для клиентов с русским языком…"></textarea>
       <div class="bcast-img" id="bcastRuImg"></div>
+      <label class="bcast-tgb"><span class="bcast-tgb-l">Кнопка</span><input class="bcast-tgb-in" id="bcastRuBtnIn" type="text" maxlength="64" value="&#x1F511;  Открыть AMBAR" placeholder="&#x1F511;  Открыть AMBAR" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Надпись на кнопке, русская"></label>
 
       <div class="bcast-lbl"><span class="lang-flag en" style="width:13px;height:13px;display:inline-block;vertical-align:-1px;border-radius:50%;margin-right:6px"></span>English <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">· клиенты без языка получат это</span></div>
       <textarea class="bcast-ta" id="bcastEnText" rows="3" maxlength="4096" placeholder="Text for English / no-language customers…"></textarea>
       <div class="bcast-img" id="bcastEnImg"></div>
+      <label class="bcast-tgb"><span class="bcast-tgb-l">Button</span><input class="bcast-tgb-in" id="bcastEnBtnIn" type="text" maxlength="64" value="&#x1F511;  Open AMBAR" placeholder="&#x1F511;  Open AMBAR" enterkeyhint="done" autocomplete="off" spellcheck="false" aria-label="Надпись на кнопке, английская"></label>
 
-      <div class="bcast-note"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><circle cx="8" cy="14" r="4"/><path d="M11 11l9-9M17 5l2 2M14 8l2 2"/></svg> Кнопка «Открыть AMBAR» добавляется автоматически. Если картинка добавлена только в одном языке — она уйдёт обеим группам. С картинкой текст ≤ 1024 символов.</div>
+      <div class="bcast-note">Если картинка добавлена только в одном языке — она уйдёт обеим группам. С картинкой текст ≤ 1024 символов.</div>
 
       <div class="bcast-prog" id="bcastProg" style="display:none">
         <div class="bcast-prog-bar"><div class="bcast-prog-fill" id="bcastProgFill"></div></div>
@@ -13946,6 +13948,14 @@ body:has(#stkOv.show:not(.scan-live) #stkFoot .qb-ghost) .toast{bottom:calc(164p
 .bcast-thumb{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--border2)}
 .bcast-thumb img{width:100%;max-height:150px;object-fit:cover;display:block}
 .bcast-thumb-x{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.6);border:none;color:#fff;font-size:14px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+/* Надпись на кнопке под сообщением — своя у каждой версии. Строка «название |
+   поле» той же плашкой, что текст: что в поле, то и будет на кнопке. */
+.bcast-tgb{display:flex;align-items:center;margin-top:8px;height:44px;box-sizing:border-box;background:var(--card);border:1px solid var(--border2);border-radius:12px;padding:0 13px;cursor:text}
+.bcast-tgb:focus-within{border-color:rgba(201,169,110,.4)}
+.bcast-tgb-l{flex:none;align-self:stretch;display:flex;align-items:center;box-sizing:border-box;width:70px;margin-right:12px;border-right:1px solid var(--border2);font-size:11px;text-transform:uppercase;letter-spacing:1px;font-weight:600;color:var(--muted)}
+.bcast-tgb-in{flex:1;min-width:0;height:100%;background:none;border:0;outline:none;padding:0;margin:0;color:var(--text);font-size:14px;font-family:inherit}
+/* Клавиатура (vendor/ambar-kb.js): снизу воздух — поле у самого низа листа докручивается в середину. */
+html.kb .bcast-body{padding-bottom:50vh}
 .bcast-note{margin-top:15px;font-size:11.5px;color:var(--muted);line-height:1.55;background:var(--card);border:1px solid var(--border2);border-radius:10px;padding:10px 12px}
 .bcast-prog{margin-top:16px}
 .bcast-prog-bar{height:8px;border-radius:4px;background:var(--card2);overflow:hidden}
@@ -54140,10 +54150,16 @@ async function bcastUpload(lang,inp){
   bcastRenderThumb(lang);
 }
 
+// Надписи на кнопке под сообщением — как набраны в полях; пустую сервер заменит
+// прежней (она же стоит в поле подсказкой).
+function bcastBtnLabels(){
+  const v=id=>((document.getElementById(id)||{}).value||'').trim();
+  return {ru_btn:v('bcastRuBtnIn'),en_btn:v('bcastEnBtnIn')};
+}
 async function bcastTest(){
   const ru=document.getElementById('bcastRuText').value.trim();
   const en=document.getElementById('bcastEnText').value.trim();
-  const base={ru_text:ru,en_text:en,ru_image:_bcast.ru_image,en_image:_bcast.en_image};
+  const base={ru_text:ru,en_text:en,ru_image:_bcast.ru_image,en_image:_bcast.en_image,...bcastBtnLabels()};
   const btn=document.getElementById('bcastTestBtn'); const old=btn.textContent; btn.disabled=true; btn.textContent='Отправляю…';
   let sent=0,tried=0;
   for(const bucket of ['ru','en']){
@@ -54177,13 +54193,13 @@ async function bcastSend(){
   const sendBtn=document.getElementById('bcastSendBtn'); if(sendBtn) sendBtn.disabled=true;
   const ru=document.getElementById('bcastRuText').value.trim();
   const en=document.getElementById('bcastEnText').value.trim();
-  const body={target:_bcast.target,ru_text:ru,en_text:en,ru_image:_bcast.ru_image,en_image:_bcast.en_image};
+  const body={target:_bcast.target,ru_text:ru,en_text:en,ru_image:_bcast.ru_image,en_image:_bcast.en_image,...bcastBtnLabels()};
   let r;
   try{ r=await ownerApi.ownerFetch('/api/owner/broadcast/send',{method:'POST',body}); }
   catch(e){
     if(sendBtn) sendBtn.disabled=false;
     const err=(e.payload&&e.payload.error)||'';
-    bcastAlert(e.status===409?'Рассылка уже идёт — дождитесь конца':('Ошибка запуска рассылки'+(err?': '+err:'')));
+    bcastAlert(e.status===409?'Рассылка уже идёт — дождитесь конца':err==='btn_too_long'?'Надпись на кнопке слишком длинная':('Ошибка запуска рассылки'+(err?': '+err:'')));
     return;
   }
   _bcast.jobId=r.job_id; _bhaptic('heavy');

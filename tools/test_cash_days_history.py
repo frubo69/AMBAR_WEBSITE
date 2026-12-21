@@ -343,7 +343,8 @@ function dayView(){
     sbor: sb ? {got: T(sb, '.rh-cap i'), rows: all(sb, 'button.rh-row').map(r => ({onclick: unesc(r.attrs.onclick || ''),
       code: T(r, '.rh-code'), name: T(r, '.rh-name strong'), sub: T(r, '.rh-name span'), money: T(r, '.rh-money'), st: T(r, '.rh-st')}))} : null,
     dist: ds ? {st: T(ds, '.rh-cap .rh-st'), base: (all(ds, '.rh-base').map(b => [T(b, 'span'), T(b, 'b')])[0]) || null,
-      split: all(ds, 'dl.rh-split div').map(x => [T(x, 'dt'), T(x, 'dd')]), cr: T(ds, '.rh-cr'), wait: T(ds, '.rh-wait span'),
+      // ячейка — название и число; крипта дня — третьим в той ячейке, где стоит (22 дек 2026: в «РП», под её числом)
+      split: all(ds, 'dl.rh-split div').map(x => [T(x, 'dt'), T(x, 'dd')].concat(all(x, '.rh-cr').map(text))), cr: T(ds, '.rh-cr'), wait: T(ds, '.rh-wait span'),
       foot: T(ds, '.rh-foot span'), act: all(ds, '.rh-act').map(b => [text(b), unesc(b.attrs.onclick || '')])} : null};
 }
 const шаги = {};
@@ -669,8 +670,8 @@ async def сценарий(src):
            (v.get("sbor") or {}), {"got": "получено 3 из 3", "rows": ожид_ряды(D(3))})
         eq("Б6 «Распределение»: «Распределено», откуда выручка, Барракуда · РП · ЧП, крипта дня, когда и кто, «Вернуть»",
            v.get("dist"), {"st": "Распределено", "base": ["По приложению", f"{fmt(s3.get('base') or 0)} AED"],
-                           "split": [["Барракуда", "3 000"], ["РП", "1 500"], ["ЧП", fmt(s3.get("np_plus") or 0)]],
-                           "cr": "РП криптой · 1 900 AED", "wait": None, "foot": f"{когда(s3.get('at'))} · Старший",
+                           "split": [["Барракуда", "3 000"], ["РП", "1 500", "+ криптой 1 900"], ["ЧП", fmt(s3.get("np_plus") or 0)]],
+                           "cr": "+ криптой 1 900", "wait": None, "foot": f"{когда(s3.get('at'))} · Старший",
                            "act": [["Вернуть", f"crHistDistUndo('{D(3)}')"]]})
         v = ш.get("back3") or {}
         eq("Б7 назад со страницы дня — список на том же месте, стрелка — из истории", (v.get("day"), len(v.get("cards") or []), v.get("top"), v.get("back")),
@@ -849,7 +850,11 @@ def _подмена(mod, имя, a, b):
     ("недобор не выделен", "const warn = !x.live && all && x.got < all;", "const warn = false;"),
     ("«Вчера» нет", "  if(t && Date.parse(t + 'T12:00:00Z') - Date.parse(day + 'T12:00:00Z') === 86400000) return 'Вчера';\n", ""),
     ("«Собрал по факту» — как «По приложению»", "s.src === 'manual' ? 'Собрал по факту'", "s.src === 'manual' ? 'По приложению'"),
-    ("крипта дня не видна", "+ (+s.cr_in ? `<p class=\"rh-cr\">РП криптой · ${fbFmt(s.cr_in)} AED</p>` : '')", "+ ''"),
+    ("крипта дня не видна", "+s.cr_in ? `<dd class=\"rh-cr\">+\\u00a0криптой ${fbFmt(s.cr_in)}</dd>` : ''", "''"),
+    ("крипта дня — в ячейке «ЧП», а не «РП»",
+     "${cell('РП', s.collected, +s.cr_in ? `<dd class=\"rh-cr\">+\\u00a0криптой ${fbFmt(s.cr_in)}</dd>` : '')}${cell('ЧП', s.np_plus)}",
+     "${cell('РП', s.collected)}${cell('ЧП', s.np_plus, +s.cr_in ? `<dd class=\"rh-cr\">+\\u00a0криптой ${fbFmt(s.cr_in)}</dd>` : '')}"),
+    ("у крипты дня нет знака «+»", "<dd class=\"rh-cr\">+\\u00a0криптой ${", "<dd class=\"rh-cr\">криптой ${"),
     ("«Вернуть» никуда не ведёт", """onclick="crHistDistUndo('${x.day}')">""", """onclick="">"""),
     ("кого ждём — не видно", "const ждём = st === 'wait' && (s.wait || []).length ?", "const ждём = false ?"),
     ("кто вернул распределение — не видно", "const вернули = s.undo_at ?", "const вернули = false ?"),

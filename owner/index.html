@@ -2592,7 +2592,9 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 .rh-split>div+div{border-left:1px solid #3d3243;padding-left:12px}
 .rh-split dt{font-size:11px;line-height:16px;color:#ab9bb4}
 .rh-split dd{margin:1px 0 0;font:500 17px/23px "Space Grotesk",sans-serif;letter-spacing:-.025em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.rh-cr{margin:0;padding:0 14px 11px;font-size:11px;line-height:16px;color:#c4af8c}
+/* Крипта дня — третьей строкой в ячейке «РП», под её числом (22 дек 2026): она идёт сверх наличных ячейки.
+   На узком экране (320) число уходит на вторую строку; «+» от слова не отрывается (неразрывный пробел в тексте). */
+.rh-split dd.rh-cr{margin:0;padding-right:4px;font:inherit;font-size:11px;line-height:16px;letter-spacing:0;color:#c4af8c;white-space:normal}
 .rh-wait{display:flex;align-items:center;gap:7px;margin:0;padding:0 14px 13px;font-size:12px;line-height:18px;color:#b6a3c7}
 .rh-wait svg.lucide{width:14px;height:14px;color:#9b8ab0}
 .rh-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:8px 14px;border-top:1px solid #2b2434;
@@ -3413,7 +3415,7 @@ html.kb #accOv.cdy .cd-scroll{padding-bottom:50vh}
 /* Keep complete existing child components and their own inner styles. */
 /* Строки дней общие со страницей сбора: ошибка под строкой, «РП на кошельке», группа на время записи (23–27 ноя 2026). */
 :is(#ambar-safe,.sf-days-host) .sf-row-error{margin:0 15px 14px;padding:9px 10px;border:1px solid #68434d;border-radius:9px;background:#2e1d2a;color:#dda4af;font-size:11px;line-height:18px}
-:is(#ambar-safe,.sf-days-host) .sf-day-crypto{padding:0 15px 8px;font-size:11px;line-height:17px;color:#bcaacb}
+:is(#ambar-safe,.sf-days-host) .sf-split dd.sf-day-crypto{margin:0;padding-right:4px;font:inherit;font-size:11px;line-height:17px;letter-spacing:0;color:#bcaacb;white-space:normal;overflow-wrap:normal}
 :is(#ambar-safe,.sf-days-host) .sf-pending-group[aria-busy="true"] .sf-confirm{opacity:.7}
 /* Оболочка раздела для «Сейфа» (#accOv.sfe): шапка оболочки остаётся (заголовок и
    стрелка назад), пакетные шапка и нижняя навигация спрятаны (data-shell="existing"),
@@ -25653,10 +25655,10 @@ function crHistDistHtml(x){
   const base = s.base != null && !x.live ? `<div class="rh-base"><span>${src}</span><b${s.base < 0 ? ' class="neg"' : ''}>${sdcMoney(s.base)}<small>AED</small></b></div>` : '';
   let body;
   if(st === 'ok'){
-    const cell = (t, v) => `<div><dt>${t}</dt><dd${v != null && v < 0 ? ' class="neg"' : ''}>${v == null ? '—' : sdcMoney(v)}</dd></div>`;
+    // крипта дня — в ячейке «РП» под её числом, со знаком: она сверх наличных ячейки (как у дня на этапе «Распределение», sfyPendRow)
+    const cell = (t, v, sub) => `<div><dt>${t}</dt><dd${v != null && v < 0 ? ' class="neg"' : ''}>${v == null ? '—' : sdcMoney(v)}</dd>${sub || ''}</div>`;
     const кто = [crHistWhen(s.at), crHistWho(s.by)].filter(Boolean).map(escS).join(' · ');
-    body = base + `<dl class="rh-split" aria-label="Раскладка, AED">${cell('Барракуда', s.aside)}${cell('РП', s.collected)}${cell('ЧП', s.np_plus)}</dl>`
-      + (+s.cr_in ? `<p class="rh-cr">РП криптой · ${fbFmt(s.cr_in)} AED</p>` : '')
+    body = base + `<dl class="rh-split" aria-label="Раскладка, AED">${cell('Барракуда', s.aside)}${cell('РП', s.collected, +s.cr_in ? `<dd class="rh-cr">+\u00a0криптой ${fbFmt(s.cr_in)}</dd>` : '')}${cell('ЧП', s.np_plus)}</dl>`
       + `<div class="rh-foot"><span>${кто}</span><button type="button" class="rh-act" onclick="crHistDistUndo('${x.day}')">${luc('rotate-ccw')}Вернуть</button></div>`;
   } else {
     const ждём = st === 'wait' && (s.wait || []).length ? `<p class="rh-wait">${luc('lock-keyhole')}<span>${(s.wait || []).map(escS).join(' · ')}</span></p>` : '';
@@ -29724,10 +29726,16 @@ function sfySource(d){
 // открывает кассу дня; у запертого дня подпись «В сейф после сбора» осталась.
 // Обе кнопки сплошные и одной ширины (flex:1): «не делай этих дешёвых
 // полупрозрачных кнопок, и размер должен быть одинаковый у них».
+// Крипта дня (владелец, 22 дек 2026: «это уже крипта входит в эти 12 580 или ещё нет?… создаётся
+// ощущение, будто они разделены или вместе»): три ячейки — наличные, они в сумме дают выручку дня;
+// крипта дня идёт в РП СВЕРХ наличных ячейки (finance_routes._rp_offer: наличными — чего до нормы не
+// хватило после крипты). Поэтому она стоит в ячейке «РП» под её числом и со знаком: «+ криптой 420».
+// Отдельной строкой внизу слева («РП криптой · 420 AED») было не понять, в числе она или нет.
+// На узком экране число переносится под слова; «+» от «криптой» не отрывается (\u00a0).
 function sfyPendRow(d, wait){
   const {date, wd} = sfyDayLabel(d.day), busy = SFY.busy.has(d.day);
   if(!wait && d.cash_ready === false) wait = d.cash_wait || [];
-  const cell = (t, v, red) => { const c = sfyDeltaCls(v, red); return `<div><dt>${t}</dt><dd${c ? ` class="${c}"` : ''}>${sfySigned(v)}</dd></div>`; };
+  const cell = (t, v, red, sub) => { const c = sfyDeltaCls(v, red); return `<div><dt>${t}</dt><dd${c ? ` class="${c}"` : ''}>${sfySigned(v)}</dd>${sub || ''}</div>`; };
   const bottom = wait
     ? `<div class="sf-day-bottom"><span>В сейф после сбора</span><span class="sf-wait-tag">${luc('lock-keyhole')}<span data-sf="wait">${wait.map(escS).join(' · ') || '—'}</span></span></div>`
     : `<div class="sf-day-bottom"><button type="button" class="sf-day-edit" data-open-day="${d.day}" aria-label="Изменить кассу дня за ${escS(date)}">${luc('pencil')}<span>Изменить</span></button><button type="button" class="sf-confirm" data-confirm="${d.day}"${busy ? ' disabled' : ''}>${luc('check')}<span data-sf="confirm-label">${busy ? 'Подтверждаем…' : 'Подтвердить'}</span></button></div>
@@ -29735,8 +29743,7 @@ function sfyPendRow(d, wait){
   return `<article class="sf-day sf-pending${wait ? ' sf-wait' : ''}" role="listitem" data-day="${d.day}">
     <button type="button" class="sf-day-main" data-open-day="${d.day}" aria-label="Открыть распределение за ${escS(date)}"><span><strong data-sf="date">${escS(date)}</strong><small data-sf="weekday">${escS(wd)}</small></span><span class="sf-day-value"><small>Выручка · AED</small><strong data-sf="base">${fbFmt(d.base)}</strong></span>${luc('chevron-right')}</button>
     <p class="sf-allocation-caption">${luc('corner-down-right')}<span data-sf="source">${sfySource(d)}</span></p>
-    <dl class="sf-split" aria-label="Изменение наличных в сейфе после подтверждения, AED">${cell('Барракуда', d.aside, false)}${cell('РП', d.collected, true)}${cell('ЧП', d.np_plus, true)}</dl>
-    ${d.cr_in ? `<p class="sf-day-crypto" data-sf="crypto">РП криптой · ${fbFmt(d.cr_in)} AED</p>` : ''}
+    <dl class="sf-split" aria-label="Изменение наличных в сейфе после подтверждения, AED">${cell('Барракуда', d.aside, false)}${cell('РП', d.collected, true, d.cr_in ? `<dd class="sf-day-crypto" data-sf="crypto">+\u00a0криптой ${fbFmt(d.cr_in)}</dd>` : '')}${cell('ЧП', d.np_plus, true)}</dl>
     ${bottom}
   </article>`;
 }

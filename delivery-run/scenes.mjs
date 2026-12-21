@@ -1,4 +1,4 @@
-import { createArt } from './art.mjs';
+import { createArt, heroCoin } from './art.mjs';
 
 // All four vehicles always share the same hit zones, jumps and scoring rules.
 export const milestones = Object.freeze([0,1000,2000,3000]);
@@ -13,11 +13,13 @@ export function lobbyScene(s,time,height,reduced) {
   const t=reduced?0:time, d=t*previewSpeed, segment=Math.floor(d/600), phase=d-segment*600;
   const h=Math.ceil(height), scale=Math.min(1.48,h/152), v=segment%milestones.length;
   const x=45+39*scale, g=Math.round(h*.844), apex=Math.min(79,h*.262);
-  const u=(phase-250)/121;
-  const airborne=Math.max(0,1-u*u);
+  // Over the obstacle, then a separate hop for the bonus on the stretches that carry one.
+  const hop=heroCoin.on(segment)&&Math.abs(phase-heroCoin.at)<heroCoin.half;
+  const u=hop?(phase-heroCoin.at)/heroCoin.half:(phase-250)/121;
+  const airborne=Math.max(0,1-u*u), reach=hop?heroCoin.height:1;
   Object.assign(s,{time:t,distance:d,height,hero:true,reduced,ground:g,speed:previewSpeed,
     vehicle:v,previousVehicle:segment?(segment-1)%milestones.length:v,upgrade:segment?Math.min(1,phase/(previewSpeed*.58)):1,
-    heroLift:airborne*apex,heroTilt:airborne ? u*.205*Math.min(1,airborne*3) : 0,
+    heroLift:airborne*reach*apex,heroTilt:airborne ? u*.205*Math.min(1,airborne*3) : 0,
     heroX:x,heroScale:scale,heroPhase:phase,heroSegment:segment,heroApex:apex});
   return s;
 }

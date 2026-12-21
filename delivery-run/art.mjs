@@ -419,6 +419,12 @@ function racingScarf(c,time){
   }
 }
 
+// The lobby preview carries one bonus per 600-pixel stretch: on the open road past
+// the obstacle, with a hop of its own, and on some stretches none at all. 'at' is the
+// distance into the stretch, 'half' is half the hop length; the obstacle jump is 250 and 121.
+export const heroCoin=Object.freeze({at:484,half:100,height:(100/121)**2,
+  on:n=>(Math.imul(n,0x9E3779B1)>>>28)<11})
+
 // One open-wheel single-seater. Keep the axles close to the two existing
 // contact patches. The wing tips are cosmetic and never change the replay.
 const racerWidth=110, overhang=(racerWidth-78)/2, padX=overhang+2
@@ -1068,17 +1074,15 @@ function drawActor(c,assets,p,s,t,d){
         disk(c,rock,ground,r(w*.5)+2,'#11091b88',2)
         c.drawImage(pic,r(rock-w/2),ground-ht,w,ht)
       }
-      // Each coin is positioned on the trajectory that the rider follows.
-      // Pick-up stars are drawn on the leading edge instead of through the body.
-      for(let i=0;i<8;i++){
-        const at=i<5?250+(i-2)*47:446+(i-5)*46
-        const dx=origin+at
-        if(dx< -31||cx+dx>W+diameter+14)continue
-        const jump=apex*max(0,1-((at-250)/121)**2)
+      // One bonus on the open road past the obstacle, at the top of the hop that
+      // reaches it. Pick-up stars are drawn on the leading edge instead of through the body.
+      const dx=origin+heroCoin.at
+      if(heroCoin.on(group+z)&&dx>= -31&&cx+dx<=W+diameter+14){
+        const jump=apex*heroCoin.height
         const offset=geom.coinHeight*size
         const k=cx+dx+size*geom.reach,b=ground-offset-jump
         if(dx>0){
-          pickup(c,assets.coin,k-diameter/2,b-diameter/2,diameter,t,i+stage*2,false)
+          pickup(c,assets.coin,k-diameter/2,b-diameter/2,diameter,t,stage*2,false)
         }else if(!s.reduced){
           const u=-dx/31
           c.globalAlpha=1-u

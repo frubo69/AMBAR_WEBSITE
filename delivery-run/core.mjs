@@ -1,7 +1,7 @@
 // Shared competitive simulation. Coordinates are in world pixels, heights above the road.
 // Obstacle zones are [left, right, height] inset inside the painted silhouette.
 export const RULES = Object.freeze({
-  version: 1, hz: 60, width: 390, maxSteps: 5,
+  version: 2, hz: 60, width: 390, maxSteps: 5,
   gravity: 0.79, impulse: 15.9, maxJumps: 2,
   speed: 4.6, cap: 8, ramp: 3900, hard: 7500,
   rider: { x: 37, w: 78, h: 76, zones: [[8, 27, 5], [49, 70, 5], [15, 62, 14], [26, 51, 25]] },
@@ -13,15 +13,12 @@ export const RULES = Object.freeze({
     { type: 'stack', w: 35, h: 70, zones: [[5,30,66]] },
     { type: 'barrier', w: 76, h: 36, zones: [[5,71,30]] }
   ],
-  tickPoints: 10, coinPoints: 15, coinSize: 25, collectX: 28, collectY: 36,
+  tickPoints: 10, coinPoints: 20, coinSize: 25, collectX: 28, collectY: 36,
   firstCenter: 698, horizon: 640, cleanup: 40,
-  opening: [235, 280, 325], rowH: 34, rowStep: 43,
+  coinHorizon: 458, roadClear: 21, jumpClear: 45, boostClear: 43,
   gapBase: 100, gapMin: 46, gapJitter: 26, pairGap: 49,
-  introCount: 3, introTypes: 2, comboRate: 0.43, rowRate: 0.48, rowMinGap: 81,
-  highRate: 0.22, highStart: 900, highGap: 86, halfJump: 20,
-  // Each point is [horizontal offset in movement ticks, height].
-  arc: [[-15,101],[-8,160],[0,186],[8,160],[15,101]],
-  highArc: [[-20,179],[-10,286],[0,335],[10,298],[20,206]]
+  introCount: 3, introTypes: 2, comboRate: 0.43,
+  highRate: 0.22, highStart: 900, highGap: 86, halfJump: 20
 });
 
 const R = RULES;
@@ -48,7 +45,6 @@ function addGroup(s) {
   s.obstacles.push({ ...shape, x: x - shape.w / 2 });
   // A conservative upper bound on the speed when this group reaches the rider.
   const eta = s.ticks + (x - center) / s.speed;
-  const speed = velocity(eta);
   const progress = eta < R.hard ? eta / R.hard : 1;
   const combo = eta > R.ramp && s.random() < R.comboRate * progress;
   const high = !combo && s.ticks >= R.highStart && s.lastGap >= R.highGap && s.random() < R.highRate;
@@ -58,22 +54,90 @@ function addGroup(s) {
   // 'gap' is measured between obstacle centres. Even the shortest interval
   // is longer than a full single jump, with time left for the next takeoff.
   const span = gap * velocity(eta + gap);
-  for (const [dt, y] of high ? R.highArc : R.arc) s.pickups.push({ x: x + dt * speed, y });
-  if (!high && gap >= R.rowMinGap && s.random() < R.rowRate) {
-    for (let j = -1; j <= 1; j++) s.pickups.push({ x: x + span / 2 + j * R.rowStep, y: R.rowH });
-  }
+  // Keep the original course RNG sequence, including its old optional draw.
+  // A change in the bonus stream must never change the road for a given seed.
+  if (!high && gap >= 81) s.random();
   s.lastGap = gap;
   s.nextCenter += span;
 }
 
+// Exact sum of the per-tick speeds (including a window crossing the speed cap).
+// All candidate times are independent of obstacles and of the player's inputs.
+function targetX(t) {
+  const n = Math.min(t, R.ramp);
+  return center + n * (R.speed + (R.cap - R.speed) * (n + 1) / (2 * R.ramp)) + (t - n) * R.cap;
+}
+
+// Keep room on BOTH sides. Include the next unspawned centre, even if it
+// is far beyond the right edge. No snapping a rejected target to a gap.
+function clearRoad(s, at, before, after = before) {
+  const left = targetX(at - before) - s.distance;
+  const right = targetX(at + after) - s.distance;
+  if (s.nextCenter - s.distance <= right) return false;
+  for (const o of s.obstacles) {
+    const middle = o.x + o.w / 2;
+    if (middle >= left && middle <= right) return false;
+  }
+  return true;
+}
+
+function planPickups(s) {
+  const p = s.bonus;
+  while (p.x - s.distance <= R.coinHorizon) {
+    const at = p.at, worldX = p.x;
+    const kind = p.random(), height = p.random(), pause = p.random();
+    p.at += 3 + Math.floor(p.random() * 4);
+    p.x = targetX(p.at);
+    if (at < p.ready || worldX - p.xPrev2 <= R.width + R.coinSize) continue;
+    const gap = at - p.last;
+    // Pick the height first. As the road speeds up, there is less time for
+    // a separate jump, so sample more low bonuses instead of forcing a jump.
+    const speedup = Math.min(1, at / R.hard);
+    const lowRate = .13 + .34 * speedup;
+    const air = at < 100 || kind >= lowRate;
+    let y;
+    if (!air) {
+      // Low targets can be taken just by riding, even in a short gap.
+      if (!clearRoad(s, at, R.roadClear)) continue;
+      y = 21 + Math.floor(height * 44);
+    } else {
+      // A single jump lasts 40 ticks. Leave a full flight and recovery
+      // on either side. A second tap can extend an existing jump only
+      // on the way OUT of a hazard, with open road left for the landing.
+      if (gap < (p.air ? R.jumpClear : 24)) continue;
+      if (at < 100 || kind < .94 - .28 * speedup) {
+        if (!clearRoad(s, at, R.jumpClear)) continue;
+        y = 155 + Math.floor(height * 58);
+      } else if (clearRoad(s, at, R.roadClear, R.boostClear) &&
+                 !clearRoad(s, at, 32, R.boostClear)) {
+        // Second tap ~29 ticks before the target, back down by target+21.
+        y = 269 + Math.floor(height * 11);
+      } else continue;
+    }
+    // No horizontal train, even at walking speed.
+    if (gap < 54 && Math.abs(y - p.height) < 21) continue;
+    s.pickups.push({x:worldX - s.distance, y});
+    p.xPrev2 = p.xPrev;
+    p.xPrev = worldX;
+    p.last = at;
+    p.air = air;
+    p.height = y;
+    p.ready = at + (air ? 26 : 21) + Math.floor(pause * 10);
+  }
+}
+
 export function createRun(seed) {
+  const random = mulberry32(seed ^ 0x6a09e667);
+  const at = 47 + Math.floor(random() * 22);
   const s = {
     ticks: 0, score: 0, coins: 0, dead: false, impact: null,
     speed: R.speed, distance: 0, player: { lift: 0, vy: 0, jumps: 0 },
     random: mulberry32(seed), nextCenter: R.firstCenter, groups: 0, lastGap: 0,
-    obstacles: [], pickups: R.opening.map(x => ({ x, y: R.rowH }))
+    bonus: {random, at, x: targetX(at), last: -Infinity, xPrev: -Infinity, xPrev2: -Infinity, air: false, height: 0, ready: 0},
+    obstacles: [], pickups: []
   };
   addGroup(s);
+  planPickups(s);
   return s;
 }
 
@@ -130,6 +194,7 @@ export function step(s, jump = false) {
   }
   s.pickups.length = n;
   if (s.nextCenter - s.distance <= R.horizon) addGroup(s);
+  planPickups(s);
   s.score = Math.floor(s.ticks / R.tickPoints) + s.coins * R.coinPoints;
   return events || empty;
 }

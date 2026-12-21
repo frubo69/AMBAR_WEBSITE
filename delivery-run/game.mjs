@@ -257,7 +257,7 @@ export function mountGame(host,bridge){
  function ruleDetails(){
    const min=fmt(tour.minOrder)+' AED';
    const notes=[
-     [t('Зачёт и очки','Ranked scores'),t('Выберите «В турнир». Секунда езды даёт 6 очков, монета ещё 15. Чем больше очков, тем выше место. Заезды не суммируются.','Choose Tournament before starting. Earn 6 points per second of riding and 15 per coin. Scores from separate runs are never added together.')],
+     [t('Зачёт и очки','Ranked scores'),t('Выберите «В турнир». Секунда езды даёт 6 очков, монета ещё '+RULES.coinPoints+'. Чем больше очков, тем выше место. Заезды не суммируются.','Choose Tournament before starting. Earn 6 points per second of riding and '+RULES.coinPoints+' per coin. Scores from separate runs are never added together.')],
      [t('Когда тратится попытка','When an attempt is used'),t('У всех ваших устройств общий лимит. Попытка списывается при старте. Выход из игры её не вернёт. Пауза и повторная отправка очков не расходуют попытки.','The server counts an attempt when it confirms a start, even if you quit. Pausing and resending a score cost no attempts. All devices share one limit.')],
      ...(tour.minOrder?[[t('Заказы и возвраты','Orders and refunds'),t('Заказы не суммируются и не добавляют попыток. Если отменить заказ или вернуть часть покупки и оставить меньше '+min+', заезд зачтут, только если до старта магазин уже принял другой подходящий заказ.','One order must total at least '+min+' after refunds. Orders cannot be combined and repeat purchases do not add attempts. After cancellation or a refund below the minimum, only runs backed by another qualifying order accepted before their start remain eligible.')]]:[]),
      [t('Окончание турнира','End of the cup'),tour.endsAt?cutoffLabel()+t(' по Дубаю. Завершите заезд заранее, чтобы сервер успел принять результат. После закрытия таблица доступна всем.',' Dubai time. Finish early enough for the server to record your score. Final standings stay available to everyone.'):t('Когда организатор закроет приём новых заездов, начатый заезд можно будет доиграть без лимита времени. Итоги появятся в таблице после проверки.','The organizer closes new entries. Runs in progress have no time limit. Final standings are published after review.')],
@@ -282,7 +282,7 @@ export function mountGame(host,bridge){
    if(!tour){
      set('rules',`<div class="dr-page">${bar(t('Как играть','How to play'))}<div class="dr-scroll dr-in"><div class="dr-block dr-steps">
        <div>${icon('hand')}${t('Коснитесь экрана, чтобы прыгнуть. Коснитесь ещё раз в воздухе для двойного прыжка.','Tap to jump. Tap again in the air to jump twice.')}</div>
-       <div>${icon('star')}${t('За секунду езды вы получаете 6 очков, за монету ещё 15.','Earn 6 points per second and 15 per coin.')}</div>
+       <div>${icon('star')}${t('За секунду езды вы получаете 6 очков, за монету ещё '+RULES.coinPoints+'.','Earn 6 points per second and '+RULES.coinPoints+' per coin.')}</div>
      </div></div>${pair(freeBtn(),btn('back','back',t('Назад','Back')))}</div>`);return
    }
    const footer=pair(freeBtn(),isOpen()&&!outOfRuns()?cupBtn():boardBtn());

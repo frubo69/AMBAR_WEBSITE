@@ -280,32 +280,35 @@ async def on_chosen(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     """Кто-то открыл самого рекламного бота — уводим в основной.
 
-    Отдаём ту же карточку, что уходит инлайном: человек, попавший сюда по
+    Отдаём карточку из тех, что уходят инлайном: человек, попавший сюда по
     ссылке из поста, должен увидеть пост, а не короткую подсказку для чата.
     Заодно, если это владелец, картинка поста заодно загружается в телеграм:
     первым бот написать не может, и до «Start» ему просто некуда её отдать."""
     if update.effective_user.id in set(OWNER_IDS) | set(promo.POSTER_IDS):
         for card in promo.POSTS:
             await _photo_id(ctx, card["img"])
-    # Язык — по имени, но карточка существует только та, у которой есть
-    # картинка: английской пока нет, и инлайн её тоже не показывает. Отдать
+    # Какую карточку отдаём. Первой — названную в настройке (promo.START_POST: с
+    # 21 дек 2026 это пост с новогодним турниром, «В погоне за Dom Pérignon»).
+    # Нет её картинки — как раньше: пост по языку имени, а из них тот, у которого
+    # картинка есть: английской пока нет, и инлайн её тоже не показывает. Отдать
     # вместо поста короткую подсказку для чатов — не то же сообщение.
+    cards = {c["key"]: c for c in promo.POSTS}
     lang = _lang(update.effective_user.first_name or "")
-    if not os.path.exists(promo.POST_IMG.get(lang, "")):
-        lang = next((l for l in ("ru", "en") if os.path.exists(promo.POST_IMG[l])), "")
+    card = next((cards[k] for k in (promo.START_POST, lang, "ru", "en")
+                 if k in cards and os.path.exists(cards[k]["img"])), None)
     # Метка post_direct: переход считается постовым, но отличим от чатовых.
     url = f"https://t.me/{MAIN_BOT}?start=post_direct"
-    if not lang:
+    if card is None:
         log.error("[promo] нет ни одной картинки поста — на /start ответить нечем")
         await update.message.reply_text(promo.TEXT["ru"], parse_mode="HTML",
             reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton(promo.BTN["ru"], url=url)]]))
         return
-    path = promo.POST_IMG[lang]
+    path = card["img"]
     fid = await _photo_id(ctx, path)
     await update.message.reply_photo(
         photo=fid or f"{PUBLIC_ORIGIN}/{path}",
-        caption=promo.POST_TEXT[lang], parse_mode="HTML",
-        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton(promo.BTN[lang], url=url)]]))
+        caption=card["text"], parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton(promo.BTN[card["lang"]], url=url)]]))
 
 
 async def cmd_chats(update: Update, ctx: ContextTypes.DEFAULT_TYPE):

@@ -1,59 +1,60 @@
-"""STAR → склад → ревизия, сканер: огрехи, найденные при описании скана ревизии
-для ChatGPT (21 дек 2026), — что с ними стало. Владелец: «и чини ещё что нашёл».
+"""Сканер ревизии, STAR и водитель: очередь подхода, ответы сервера и то, что
+человек при этом видит и слышит.
 
-Было (каждое — со стенда, 21 дек 2026):
+История. 21 дек 2026 при описании скана ревизии для ChatGPT нашлись огрехи
+старой камеры (владелец: «и чини ещё что нашёл»), этот тест их держал:
   1. Скан не сохранился; навели на бутылку снова — «уже посчитана», а она не
      посчитана: повторно её было не отправить.
-  2. Карточка плашки писала зелёное «посчитана» коду не из реестра, списанной,
-     ушедшей с заказом.
-  3. После «Убрать и выйти» слой уезжает полсекунды, камера читает: бутылка,
-     оставшаяся в окне, записывалась в ревизию.
+  2. Зелёное «посчитана» у кода не из реестра, списанной, ушедшей с заказом.
+  3. После «Убрать и выйти» бутылка, оставшаяся в окне, записывалась в ревизию.
   4. Скан принимался в уже завершённую ревизию; сканер говорил «посчитана».
-  6. Слово на рамке гасло через 6 с, хотя бутылку держали перед камерой.
-  7. После крестика из ленты пропадали все обычные плашки; плашка слева
-     показывала старый счёт.
-  8. У кода не из реестра в ленте стояло «…», плашка слева оставалась от
-     прошлой бутылки.
-  10. «Подход N · K бутылок» ложилось на кнопку «Продолжить сканирование»;
-      после «Убрать и выйти» эту строку сразу перекрывало «Убрано…».
+  6. Слово на рамке гасло, хотя бутылку держали перед камерой.
+  7. После крестика пропадали плашки ленты, счёт оставался старым.
+  10. «Подход N» ложилось на кнопку листа; после «Убрать и выйти» его
+      перекрывало «Убрано…».
   12. Пока открыт вопрос «не та полка», камера молча не брала бутылки.
-  14. Запрос скана завис — плашка «отправляю…» навсегда, следующие за ней.
+  14. Запрос скана завис — «отправляю…» навсегда, следующие за ним.
 
-Проверяем исполнением настоящего кода страницы (как tools/test_aud_aim_name.py):
-из owner/index.html вынимаются SCAN с его _loop, очередь SCANQ и всё про сканер
-ревизии; вместо jsQR — «что в кадре», вместо сервера — ответы по команде
-(принял, нет сети, завис, принял-но-ответ-потерян, отказ 409), вместо часов и
-таймеров — свои.
+22 дек 2026 сканер ревизии заменён новым экраном (пакет владельца «Сканер V2»):
+один модуль в обеих страницах, своя очередь подхода, зелёного до ответа сервера
+нет вовсе. Те же огрехи проверяются на нём — в STAR и у водителя одним
+сценарием: настоящий блок сканера страницы, её SCAN и api.js исполняются на
+стенде tools/aud_lens_stand.js (камера, сеть, часы, звук и вибрация — по
+команде теста).
 
-  А. Не сохранилось → навели снова: скан уходит заново, тем же rid; «посчитана».
-  Б. Запрос завис: через 8 с обрывается и уходит заново, тем же rid; сервер,
-     уже получивший его, узнаёт тот же скан — «посчитана», не «уже посчитана».
-  В. Карточка плашки: слово и цвет по вердикту.
-  Г. Лента и плашка слева: «Нет в реестре», «Не сохранилось»; плашка слева у
-     кода не из реестра убрана, со следующей бутылкой возвращается.
-  Д. Крестик: обычные плашки на месте, счёт на плашке слева поправлен.
-  Е. Слово на рамке стоит, пока бутылку держат; кадры перестали идти — гаснет
-     через 6 с.
-  Ж. Открыт вопрос «не та полка»: новая бутылка — «внимание» по разу на
-     бутылку, запроса нет.
-  З. «Убрать и выйти»: бутылка в окне после нажатия не записывается, на давно
-     посчитанную сканер уже не отзывается; сказано одно «Убрано…», без «Подход N».
-  И. Обычный выход говорит «Подход N»; ждёт сканы в пути; второе нажатие, пока
-     слой уезжает, ничего не делает.
-  К. Ревизию завершили / отменили с другого телефона: сканер закрывается и
-     говорит почему, запрос не повторяется; то же по крестику.
-  Л. Скан не сохранился уже после выхода — «Не сохранилось · 1 скан» вместо
-     «Подход N»; дошёл после того, как лист перечитали, — лист перечитывается.
-  М. Состояние прохода приехало позже первых сканов — лента не стёрта.
-  Н. Остальные сканеры: у общей очереди срока ответа нет, запрос без signal.
-  О. Вёрстка: сообщение над подвалом идущей ревизии.
+  А. Не сохранилось → навели снова (или «Повторить»): скан уходит заново, тем
+     же rid; «Посчитана», а не «Уже посчитана».
+  Б. Запрос завис: через 8 с оборван и ушёл заново тем же rid; сервер, уже
+     получивший его, узнаёт тот же скан — «Посчитана».
+  В. Слово, цвет и сигнал — по вердикту сервера; зелёное только у своей.
+  Г. До ответа сервера зелёного нет: ни слова, ни цвета, ни звука, ни счёта.
+     Отказ, кривой ответ, чужой код в ответе — «Не сохранилось».
+  Д. Крестик: скан снят на сервере, счёт пересчитан, остальные плашки на месте.
+  Е. Бутылку держат — карточка стоит, запрос один, сигнал один.
+  Ж. Пятая подряд с одного чужого района — вопрос «Проверьте полку»; пока он
+     открыт, сканы не берутся и кнопки под ним не нажимаются.
+  З. «Убрать и выйти»: серия снята одним запросом, бутылка в окне после
+     нажатия не записана, на листе одно «Убрано сканов · N».
+  И. Выход: на листе «Подход N · кодов K · учтено M» в потоке листа; скан в
+     пути — «Сохраняю сканы», после ответа выход сам; не сохранился — окно с
+     «Повторить» и «Выйти без подтверждения».
+  К. Ревизию завершили / отменили с другого телефона: один запрос без
+     повторов, камера гаснет, сказано почему — на карточке и на листе.
+  М. Счёт подхода: пока не загружен, бутылки не берутся; не загрузился —
+     «Счёт не загружен» и «Повторить»; новый заход помнит прошлые.
+  Н. Остальные сканеры: у общей очереди SCANQ срока ответа нет, запрос без
+     signal; сканер ревизии к ней не обращается.
+  О. Один слой, одна камера, один набор слушателей — после входов и выходов.
+  Р. Камеру не дали: окно с «Разрешить» и «Отмена», само не закрывается.
+  П. Вёрстка: строка о подходе живёт в потоке листа.
 
     python3 tools/test_aud_scan_fixes.py
 """
 import json, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGE = os.environ.get("AMBAR_PAGE") or os.path.join(ROOT, "owner", "index.html")
+СТРАНИЦА = {"star": os.environ.get("AMBAR_OWNER_PAGE") or os.path.join(ROOT, "owner", "index.html"),
+            "driver": os.environ.get("AMBAR_DRIVER_PAGE") or os.path.join(ROOT, "driver", "index.html")}
 FAIL = []
 
 
@@ -65,607 +66,524 @@ def eq(имя, дали, ждём):
 
 
 УЗЕЛ = r"""
-const fs = require('fs');
-const src = fs.readFileSync(process.argv[2], 'utf8');
-const need = (re, what) => { const m = src.match(re);
-  if(!m){ console.log(JSON.stringify({error: 'на странице нет: ' + what})); process.exit(0); }
-  return m[0]; };
-
-// ── часы и таймеры по команде ──────────────────────────────────────────────
-let NOW = 1700000000000, TID = 0; const TIMERS = new Map();
-const fakeDate = {now: () => NOW};
-const setT = (fn, ms) => { TIMERS.set(++TID, {at: NOW + (ms || 0), fn}); return TID; };
-const clearT = id => { TIMERS.delete(id); };
-const flush = () => new Promise(r => setImmediate(r));
-async function tick(ms){
-  const end = NOW + ms;
-  for(;;){
-    await flush();
-    let next = null;
-    for(const [id, t] of TIMERS) if(t.at <= end && (!next || t.at < next.t.at)) next = {id, t};
-    if(!next) break;
-    NOW = Math.max(NOW, next.t.at); TIMERS.delete(next.id); next.t.fn();
-  }
-  NOW = end; await flush();
-}
-
-// ── экран: слой камеры со своей разметкой ──────────────────────────────────
-const plain = h => h.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-let DOM = {};
-const el = (cls, txt) => { const e = {className: cls || '', html: txt || '', offsetWidth: 1, style: {}, kids: {}, id: ''};
-  Object.defineProperty(e, 'innerHTML', {get: () => e.html, set: v => { e.html = String(v); e.kids = {};
-    const re = /<(\w+)((?:\s+[\w-]+(?:="[^"]*")?)*)\s*\/?>([^<]*)/g; let m;
-    while((m = re.exec(e.html))){
-      const id = (m[2].match(/\bid="([^"]*)"/) || [])[1]; if(!id) continue;
-      e.kids[id] = el((m[2].match(/\bclass="([^"]*)"/) || [])[1] || '', m[3].trim()); } }});
-  Object.defineProperty(e, 'textContent', {get: () => plain(e.html.replace(/<[^>]*>/g, '')),
-    set: v => { e.html = String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }});
-  const set = () => new Set(e.className.split(/\s+/).filter(Boolean));
-  e.classList = {
-    add: (...k) => { const s = set(); k.forEach(x => s.add(x)); e.className = [...s].join(' '); },
-    remove: (...k) => { const s = set(); k.forEach(x => s.delete(x)); e.className = [...s].join(' '); },
-    toggle: (k, on) => { const s = set(); (on === undefined ? !s.has(k) : on) ? s.add(k) : s.delete(k); e.className = [...s].join(' '); },
-    contains: k => set().has(k)};
-  e.appendChild = c => { DOM[c.id] = c; Object.assign(DOM, c.kids); };
-  e.remove = () => { if(DOM[e.id] === e) delete DOM[e.id];
-    for(const k in e.kids) if(DOM[k] === e.kids[k]) delete DOM[k]; };
-  return e; };
-const page0 = () => { DOM = {stkOv: el('ov'), stkBackBtn: el(''), stkMid: el(''), stkFoot: el('')}; };
-const document = {
-  getElementById: id => DOM[id] || null,
-  createElement: () => el(''),
-  querySelector: sel => { const [a, b] = String(sel).split(/\s+/).map(s => s.replace(/^#/, ''));
-    return (DOM[a] && DOM[a].kids && DOM[a].kids[b]) || null; }};
-
-// ── сервер ─────────────────────────────────────────────────────────────────
-// Что за бутылка — по первой букве кода.
-const B4 = {home: 'alguses', home_code: 'B4', home_name: 'Алгусес'};
-const КНИГА = {
-  A: {verdict: 'ok', label: 'abs#', name: 'Absolut 1 ltr', product_id: 'p1', ...B4},
-  R: {verdict: 'ok', label: 'red#', name: 'Red Label 1 ltr', product_id: 'p10', ...B4},
-  Z: {verdict: 'alien', label: '', name: '', product_id: '', home: '', home_code: '', home_name: ''},
-  W: {verdict: 'written', label: 'abs#9', name: 'Absolut 1 ltr', product_id: 'p1', ...B4},
-  S: {verdict: 'sold', label: 'red#9', name: 'Red Label 1 ltr', product_id: 'p10', ...B4},
-  F: {verdict: 'other', label: 'red#5', name: 'Red Label 1 ltr', product_id: 'p10',
-      home: 'tecom', home_code: 'B5', home_name: 'Тиком'},
-};
-const SCANS = new Map();                 // что в проходе: код → {rid, pid, verdict}
-let РЕЖИМ = 'ok', РЯД = 0, ДЕРЖАТЬ_СОСТОЯНИЕ = '', КРЕСТИК = 'ok';
-const ЖДУТ = [], ПОШЛО = [], ОБОРВАНО = [], СОСТОЯНИЯ = [], ПРОЧЕЕ = [];
-const счёт = () => { const c = {};
-  for(const s of SCANS.values()) if(s.pid && (s.verdict === 'ok' || s.verdict === 'other')) c[s.pid] = (c[s.pid] || 0) + 1;
-  return c; };
-// Как сервер: бутылка уже в проходе — «не новая», кроме повтора того же скана (rid).
-function принять(body){
-  const code = body.code, b = КНИГА[code[0]], был = SCANS.get(code);
-  if(!был){ SCANS.set(code, {rid: body.rid || '', pid: b.product_id, verdict: b.verdict});
-            РЯД = b.verdict === 'other' ? РЯД + 1 : 0; }
-  return {ok: true, new: !был || (!!body.rid && был.rid === body.rid), code, count: счёт()[b.product_id] || 0, unit: 1,
-          total: SCANS.size, positions: 1, foreign_run: b.verdict === 'other' ? РЯД : 0, foreign_stop: 5,
-          ...b, label: b.label ? b.label + code.slice(1) : ''};
-}
-const отказ = код => Object.assign(new Error('HTTP 409'), {status: 409, payload: {error: код}});
-const ownerApi = {ownerFetch(path, o){
-  o = o || {};
-  if(o.method !== 'POST'){               // состояние прохода при входе в сканер и после крестика
-    const ответ = () => ({counts: счёт(), total: SCANS.size,
-      odd: [...SCANS].filter(([, s]) => s.verdict !== 'ok').map(([code, s]) =>
-        ({code, verdict: s.verdict, label: КНИГА[code[0]].label, name: КНИГА[code[0]].name}))});
-    // придержать: 'ответ' — что сервер знает, когда ответ дойдёт; 'снимок' — что знал, когда спросили
-    if(ДЕРЖАТЬ_СОСТОЯНИЕ){ const снимок = ДЕРЖАТЬ_СОСТОЯНИЕ === 'снимок' ? ответ() : null;
-      return new Promise(res => СОСТОЯНИЯ.push(() => res(снимок || ответ()))); }
-    return Promise.resolve().then(ответ);
-  }
-  if(path.endsWith('/scan/undo')){
-    if(КРЕСТИК !== 'ok') return Promise.reject(отказ(КРЕСТИК));
-    SCANS.delete(o.body.code);
-    return Promise.resolve({ok: true, code: o.body.code, total: SCANS.size, positions: 1});
-  }
-  if(path.endsWith('/scan/foreign-drop')){
-    // как сервер: снимает хвост — чужие, что шли подряд
-    const codes = [...SCANS].filter(([, s]) => s.verdict === 'other').map(([c]) => c).slice(-РЯД);
-    codes.forEach(c => SCANS.delete(c)); РЯД = 0;
-    return Promise.resolve({ok: true, removed: codes.length, codes});
-  }
-  if(!path.endsWith('/audit/scan')){ ПРОЧЕЕ.push({path, signal: !!o.signal}); return Promise.resolve({ok: true}); }
-  const з = {body: o.body, готов: false, принят: false};
-  ПОШЛО.push({code: o.body.code, rid: o.body.rid || '', срок: !!o.signal});
-  return new Promise((res, rej) => {
-    з.res = res; з.rej = rej;
-    if(o.signal) o.signal.addEventListener('abort', () => {
-      if(з.готов) return; з.готов = true;
-      const i = ЖДУТ.indexOf(з); if(i >= 0) ЖДУТ.splice(i, 1);
-      ОБОРВАНО.push(o.body.code); rej(Object.assign(new Error('aborted'), {name: 'AbortError'})); });
-    ЖДУТ.push(з);
-  });
-}};
-// Ответить на всё, что ждёт, — как велит РЕЖИМ.
-async function ответ(){
-  for(const з of ЖДУТ.splice(0)){
-    if(з.готов) continue;
-    if(РЕЖИМ === 'нет_сети'){ з.готов = true; з.rej(new TypeError('Failed to fetch')); }
-    else if(РЕЖИМ === 'завис') ЖДУТ.push(з);                            // до сервера не дошло, ответа нет
-    else if(РЕЖИМ === 'потерян'){ if(!з.принят){ з.принят = true; принять(з.body); } ЖДУТ.push(з); }   // дошло, ответ потерян
-    else if(РЕЖИМ.startsWith('отказ:')){ з.готов = true; з.rej(отказ(РЕЖИМ.slice(6))); }
-    else { з.готов = true; з.res(принять(з.body)); }
-  }
-  await flush(); await flush();
-}
-
-// ── настоящий код страницы ─────────────────────────────────────────────────
-let FRAME = null;
-const jsQR = () => FRAME ? {data: FRAME} : null;
-const СКАЗАНО = [], ВИБРО = [], ЗВУК = [];
-let ВОПРОС = null, КАРТОЧКА = null;
-const ЛИСТ = {открыт: 0, обновлён: 0, подходы: ses => [{id: ses, no: 1, n: 3}], держать: false, ждут: []};
-const page = [
-  need(/const SCAN = \{[\s\S]*?\n\};/, 'SCAN'),
-  need(/\nconst SCANQ = \{[\s\S]*?\n\};/, 'SCANQ'),
-  need(/\nlet AUD = \{[^\n]*\n/, 'AUD'), need(/\nlet AUDQ = null;[^\n]*\n/, 'AUDQ'),
-  need(/\nfunction audQ\(\)\{[\s\S]*?\n\}\n/, 'audQ'),
-  need(/\nconst AUD_V = \{[\s\S]*?\n\};/, 'AUD_V'),
-  need(/\nconst AUD_NO = \{[^\n]*\n/, 'AUD_NO'), need(/\nfunction _audHap\(k\)\{[\s\S]*?\n\}\n/, '_audHap'),
-  need(/\nfunction escS\(s\)\{[^\n]*\}\n/, 'escS'),
-  need(/\nfunction _setText\(id, txt\)\{[^\n]*\}\n/, '_setText'),
-  need(/\nfunction pluralize\(n, one, few, many\)\{[\s\S]*?\n\}\n/, 'pluralize'),
-  need(/\nconst FLASH = \{[\s\S]*?\n\};/, 'FLASH'),
-  need(/\nlet _flashT = null, _flashAt = 0, _holdAt = 0, _flashOn = false;\n/, 'состояние слова на рамке'),
-  need(/\nfunction qrFlashClear\(\)\{[\s\S]*?\n\}\n/, 'qrFlashClear'),
-  need(/\nfunction qrFlash\(kind, say\)\{[\s\S]*?\n\}\n/, 'qrFlash'),
-  need(/\nfunction qrHold\(\)\{[^\n]*\}\n/, 'qrHold'),
-  need(/\nfunction qrFlashFade\(\)\{[\s\S]*?\n\}\n/, 'qrFlashFade'),
-  need(/\nfunction qrIdle\(sinceMs, frames, fps\)\{[\s\S]*?\n\}\n/, 'qrIdle'),
-  need(/\nasync function audScanOpen\(\)\{[\s\S]*?\n\}\n/, 'audScanOpen'),
-  need(/\nasync function audScanClose\(молча\)\{[\s\S]*?\n\}\n/, 'audScanClose'),
-  need(/\nasync function audDrain\(мс\)\{[\s\S]*?\n\}\n/, 'audDrain'),
-  need(/\nfunction audLate\(err, проход\)\{[\s\S]*?\n\}\n/, 'audLate'),
-  need(/\nfunction audLostSay\(проход\)\{[\s\S]*?\n\}\n/, 'audLostSay'),
-  need(/\nfunction audChipSet\(name, n, exp\)\{[\s\S]*?\n\}\n/, 'audChipSet'),
-  need(/\nlet _audAimT = null;\n/, '_audAimT'), need(/\nfunction audAim\(code\)\{[\s\S]*?\n\}\n/, 'audAim'),
-  need(/\nfunction audRepeat\(code\)\{[\s\S]*?\n\}\n/, 'audRepeat'),
-  need(/\nfunction audIdle\(sinceMs, frames, fps\)\{[\s\S]*?\n\}\n/, 'audIdle'),
-  need(/\nfunction audAimPaint\(\)\{[\s\S]*?\n\}\n/, 'audAimPaint'),
-  need(/\nasync function audLoadState\(\)\{[\s\S]*?\n\}\n/, 'audLoadState'),
-  need(/\nfunction audSave\(code, rid\)\{[\s\S]*?\n\}\n/, 'audSave'),
-  need(/\nfunction audDone\(err, r, job\)\{[\s\S]*?\n\}\n/, 'audDone'),
-  need(/\nasync function audForeign\(r\)\{[\s\S]*?\n\}\n/, 'audForeign'),
-  need(/\nfunction audPaint\(\)\{[\s\S]*?\n\}\n/, 'audPaint'),
-  need(/\nasync function audDrop\(i\)\{[\s\S]*?\n\}\n/, 'audDrop'),
-  need(/\nfunction audChipSync\(\)\{[\s\S]*?\n\}\n/, 'audChipSync'),
-  need(/\nfunction audRowInfo\(i\)\{[\s\S]*?\n\}\n/, 'audRowInfo'),
-].join('\n');
-const api = new Function('jsQR', 'requestAnimationFrame', 'cancelAnimationFrame', 'navigator', 'document',
-  'SFX', 'AmbarTorch', 'Telegram', 'ownerApi', 'setTimeout', 'clearTimeout', 'Date', 'AbortController',
-  '_setRail', 'scanLive', '_stkHead', 'qrTorchShow', '_meName', '_audU', 'audUnits', 'scanDeny', '_toast', 'fmt', 'fmtQty',
-  'audPage', 'qrGlare', 'audRefresh', 'askChoice', 'scanInfo', '_siRow', 'ЛИСТ',
-  page + `
-  let STK = {view: 'sheet', district: 'alguses',
-             sheet: {district: 'alguses', district_code: 'B4', district_name: 'Алгусес', day: '2026-12-21',
-                     rows: [{id: 'p1', name: 'Absolut 1 ltr', expected: 6}, {id: 'p10', name: 'Red Label 1 ltr', expected: 5}],
-                     sessions: []}};
-  // Лист под сканером. Настоящий audOpen ходит за ним на сервер; здесь — счёт
-  // открытий и подход этого захода, чтобы выходу было что сказать.
-  async function audOpen(district, тихо){ ЛИСТ.открыт++; await null;
-    if(ЛИСТ.держать) await new Promise(res => ЛИСТ.ждут.push(res));      // лист едет, пока не отпустят
-    STK.sheet.sessions = ЛИСТ.подходы(STK.ses); }
-  return {SCAN, SCANQ, audScanOpen, audScanClose, audDrop, audRowInfo,
-          aud: () => AUD, вид: () => STK.view, q: () => audQ()};`)(
-  jsQR, () => 0, () => {}, {}, document,
-  {wake(){}, ok: () => ЗВУК.push('ok'), err: () => ЗВУК.push('err'), warn: () => ЗВУК.push('warn')},
-  {screen(){}, has(){ return false; }, dimmable(){ return false; }},
-  {WebApp: {HapticFeedback: {notificationOccurred: k => ВИБРО.push(k), impactOccurred: k => ВИБРО.push(k),
-                             selectionChanged: () => ВИБРО.push('sel')}}},
-  ownerApi, setT, clearT, fakeDate, AbortController,
-  () => {}, () => {}, () => {}, () => {}, () => 'Тест-старший', () => 1, () => ({expected: 11, coded: 11}), () => {},
-  m => СКАЗАНО.push(m), n => String(n), n => String(n),
-  () => {}, () => 'Блик', () => { ЛИСТ.обновлён++; },
-  (...a) => new Promise(res => { ВОПРОС = {текст: a, res}; }),
-  (имя, слово, цвет) => { КАРТОЧКА = [слово, цвет]; }, () => '', ЛИСТ);
-const {SCAN} = api;
-// Камеру не открываем: start принимает то, что сканер ревизии ему даёт, дальше
-// работает настоящий _loop.
-SCAN.start = async function(v, onCode, onIdle, onRepeat, onHold){
-  Object.assign(this, {video: {readyState: 4, HAVE_ENOUGH_DATA: 4, isConnected: true, videoWidth: 1080, videoHeight: 1920,
-      clientWidth: 430, clientHeight: 932, parentElement: {classList: {contains: () => false}}},
-    onCode, onIdle, onRepeat, onHold, onLost: null, stream: {getTracks: () => []},
-    seen: new Set(), seenAt: new Map(), lastCode: null, missed: true, frames: 0, t0: NOW, lastHit: NOW,
-    lastDecode: -1e9, blind: 0, alt: false, cv: {width: 0, height: 0},
-    ctx: {drawImage(){}, getImageData(){ return {data: new Uint8ClampedArray(4)}; }}});
-  return true; };
-SCAN.stop = function(){ this.stream = null; };
-
-let TS = 0;
-// Кадр: прошло 100 мс, в окне рамки code (или пусто).
-async function frame(code){ await tick(100); FRAME = code || null; TS += 100; if(SCAN.stream) SCAN._loop(TS); await flush(); }
-async function frames(code, n){ for(let i = 0; i < n; i++) await frame(code); }
-const прочь = () => frames(null, 15);                       // камеру отвели на полторы секунды
-// Навели на бутылку и дождались ответа сервера.
-async function скан(code){ await frame(code); await ответ(); }
-const рамка = () => { const c = DOM.audCam; if(!c) return null;
-  return [c.kids.qrFrame.className.replace('scan-frame', '').trim(), c.kids.qrBadge.textContent]; };
-// Лента: вид плашки, что на ней написано, есть ли крестик.
-const лента = () => !DOM.audFeed ? null
-  : [...DOM.audFeed.innerHTML.matchAll(/<div class="scan-row (\w+)"[\s\S]*?<span class="scan-code">([^<]*)<\/span>[\s\S]*?<\/span>\s*<span class="scan-state"[^>]*>[^<]*<\/span>(<button class="scan-del")?/g)]
-      .map(m => [m[1], plain(m[2]), m[3] ? '✕' : '']);
-const плашка = () => { const c = DOM.audChip; if(!c) return null;
-  return c.classList.contains('off') ? 'нет' : DOM.audChipN.textContent + ' ' + DOM.audChipC.textContent; };
-const строка = code => api.aud().rows.findIndex(r => r.code === code);
-const карточка = code => { КАРТОЧКА = null; api.audRowInfo(строка(code)); return КАРТОЧКА; };
-const посылки = code => ПОШЛО.filter(p => p.code === code);
-const O = {};
-let напечатано = false;
-// Ждали то, что не случилось, — печатаем, что успели: остальные пункты провалятся словами.
-process.on('beforeExit', () => { if(!напечатано){ напечатано = true;
-  console.log(JSON.stringify({...O, error: 'сценарий повис: ждали то, что не случилось'})); } });
-// Дать времени идти, пока дело не сделано. Не сделано за срок — идём дальше.
-async function дождаться(p, мс, отвечать){
-  let готов = false; Promise.resolve(p).then(() => { готов = true; }, () => { готов = true; });
-  for(let t = 0; t < (мс || 20000) && !готов; t += 100){ await tick(100); if(отвечать) await ответ(); }
-  return готов; }
-// Каждый пункт — с чистого листа: сервер пуст, сканер открыт заново, что бы ни осталось от прошлого.
-async function чисто(){
-  РЕЖИМ = 'ok'; КРЕСТИК = 'ok'; ДЕРЖАТЬ_СОСТОЯНИЕ = '';
-  ЛИСТ.держать = false; ЛИСТ.ждут.splice(0).forEach(f => f());
-  СОСТОЯНИЯ.splice(0).forEach(f => f());
-  if(ВОПРОС){ ВОПРОС.res('no'); ВОПРОС = null; }
-  await ответ();
-  if(api.вид() === 'scan') await дождаться(api.audScanClose(true), 20000, true);
-  for(let i = 0; i < 150 && (api.q().busy || api.q().items.length); i++){ await tick(200); await ответ(); }
-  await tick(1000);
-  SCANS.clear(); РЯД = 0; ПОШЛО.length = 0; ОБОРВАНО.length = 0;
-  await api.audScanOpen(); await flush();
-  СКАЗАНО.length = 0; ВИБРО.length = 0; ЗВУК.length = 0;
-}
-async function пункт(имя, f){
-  try{ await чисто(); await f(); }catch(e){ O['сбой_' + имя] = String(e && e.stack || e).slice(0, 400); } }
+const {makeStand} = require(process.argv[2]);
+const ROOT = process.argv[3], role = process.argv[4], page = process.argv[5], star = role === 'star';
+const O = {}, СБОЙ = [];
+const пункт = async (имя, fn) => { try{ await fn(); }catch(e){ СБОЙ.push(имя + ': ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); } };
+const новый = async o => { const S = makeStand({root: ROOT, role, page, ...(o || {})}); await S.open(); S.cues(); return S; };
+// Поднесли бутылку к окну прицела, подержали, убрали.
+const навести = async (S, c, ms) => { S.show(c); await S.run(ms || 500); S.away(); await S.run(1000); };
+const только_сканы = S => { S.net.only = c => c.m === 'POST' && c.name === '/scan'; };
+const имена = S => S.sent().map(x => x.m + ' ' + x.name);
 
 (async () => {
-  page0();
-
-  await пункт('А', async () => {                                           // не сохранилось → навели снова
-    await скан('A1');
-    РЕЖИМ = 'нет_сети';
-    for(let i = 0; i < 80; i++){ await frame('R1'); await ответ(); }       // шесть попыток, камера на бутылке
-    O.А_не_дошёл = [рамка(), лента()[0], посылки('R1').length, SCANS.has('R1')];
-    O.А_карточка = карточка('R1');
-    РЕЖИМ = 'ok';
-    await прочь(); await frame('R1');                                      // навели на неё снова
-    O.А_снова_сразу = рамка();
-    await ответ();
-    O.А_снова = [рамка(), лента()[0], посылки('R1').length, SCANS.has('R1')];
-    const r1 = посылки('R1').map(p => p.rid), a1 = посылки('A1').map(p => p.rid);
-    O.А_тот_же_скан = [new Set(r1).size, (r1[0] || '').length >= 8, r1[0] !== a1[0]];
-    await прочь(); await frame('R1'); await ответ();                       // а на посчитанную — как раньше
-    O.А_посчитанная = [рамка(), посылки('R1').length];
+  await пункт('А', async () => {
+    const S = await новый(); только_сканы(S); S.net.down = 6;
+    S.show('r1'); await S.run(250);
+    O.А_идёт = [S.card(), S.reading(), S.cues(), S.total()];
+    await S.run(7250);
+    O.А_не = [S.card(), S.film(), S.cues(), S.total(), S.srv.scans.size, S.scans().length];
+    S.away(); await S.run(1200); O.А_отвели = S.card();
+    S.show('r1'); await S.run(300);
+    O.А_снова = [S.card(), S.film(), S.cues(), S.total(), S.srv.scans.size];
+    const rid = S.scans().map(x => x.rid);
+    S.show('r2'); await S.run(300);
+    O.А_rid = [new Set(rid).size, rid.length, /^[A-Za-z0-9_-]{1,24}$/.test(rid[0]), S.scans().at(-1).rid !== rid[0], S.scans().every(x => !x.без_срока)];
+    S.away(); await S.run(1200); S.cues(); S.show('r1'); await S.run(300);
+    O.А_повтор = [S.card(), S.cues(), S.scans().length];
+    // то же кнопкой «Повторить» на карточке
+    const T = await новый(); только_сканы(T); T.net.down = 6; T.show('a1'); await T.run(7500); T.cues();
+    const было = T.scans().length; O.А_кнопка = [T.press('Повторить')]; await T.run(300);
+    O.А_кнопка.push(T.card(), T.cues(), T.scans().length - было, new Set(T.scans().map(x => x.rid)).size);
   });
 
-  await пункт('Б', async () => {                                           // запрос завис
-    РЕЖИМ = 'потерян';                                                     // сервер получил, ответ не дошёл
-    await frame('R2'); await ответ();
-    await frames('R2', 40);
-    O.Б_ждём = [лента()[0], карточка('R2'), ОБОРВАНО.slice(), SCANS.has('R2')];
-    await frames('R2', 55);                                                // 9,6 с: срок вышел на восьмой, повтор ушёл
-    O.Б_оборван = [ОБОРВАНО.slice(), посылки('R2').length, посылки('R2').every(p => p.срок)];
-    РЕЖИМ = 'ok'; await ответ();
-    O.Б = [рамка(), лента()[0], new Set(посылки('R2').map(p => p.rid)).size, плашка()];
-    РЕЖИМ = 'завис';                                                       // до сервера не дошло вовсе
-    await прочь(); await frame('R3'); await ответ(); await frames('R3', 95);
-    РЕЖИМ = 'ok'; await ответ();
-    O.Б_не_дошло = [рамка(), лента()[0], посылки('R3').length, ОБОРВАНО.slice(), плашка()];
+  await пункт('Б', async () => {
+    let S = await новый(); только_сканы(S); S.net.hang = 1;
+    S.show('r1'); await S.run(4000);
+    O.Б_ждёт = [S.card(), S.cues(), S.srv.scans.size, S.scans().length, S.total()];
+    await S.run(4300);
+    O.Б_оборван = [S.card(), S.scans().map(x => [x.rid === S.scans()[0].rid, !!x.оборван, !x.без_срока])];
+    await S.run(1300);
+    O.Б_дошёл = [S.card(), S.film(), S.cues(), S.total(), S.srv.scans.size];
+    S = await новый(); только_сканы(S); S.net.deaf = 1; S.show('r1'); await S.run(7900);
+    O.Б_глухо = [S.card()[1], S.srv.scans.size]; await S.run(1800);
+    O.Б_глухо.push(S.card()[1], S.srv.scans.size, S.scans().length, S.cues());
+    S = await новый(); только_сканы(S); S.net.lost = 1; S.show('r1'); await S.run(200);
+    O.Б_потерян = [S.card()[1], S.srv.scans.size, S.cues()]; await S.run(1300);
+    O.Б_потерян.push(S.card()[1], S.cues(), S.scans().length, new Set(S.scans().map(x => x.rid)).size);
   });
 
-  await пункт('В', async () => {                                           // карточка, лента, плашка слева
-    await скан('A1');
-    await прочь(); await скан('Z1');
-    O.Г_не_из_реестра = [рамка(), лента()[0], плашка()];
-    await прочь(); await скан('W1'); O.В_списана = рамка();
-    await прочь(); await скан('S1');
-    await прочь(); await скан('F1');
-    O.Г_следующая = плашка();
-    O.В = {своя: карточка('A1'), не_из_реестра: карточка('Z1'), списана: карточка('W1'), с_заказом: карточка('S1'),
-           чужая: карточка('F1')};
-    SCANS.set('A9', {rid: '', pid: 'p1', verdict: 'ok'});                  // её посчитал второй телефон
-    await прочь(); await скан('A9');
-    O.В_уже = [рамка(), лента()[0], карточка('A9')];
+  await пункт('В', async () => {
+    const S = await новый(); O.В = {};
+    for(const c of ['r1', 'x1', 'zz', 'w1', 's1', 'c1', 'c2', 'n1']){
+      S.show(c); await S.run(700); O.В[c] = [S.card(), S.cues(), S.total()]; S.away(); await S.run(1000); }
+    O.В_лента = S.film();
+    S.srv.scan({code: 'r2', ses: 'другой', rid: 'другой'});          // посчитал другой телефон
+    S.show('r2'); await S.run(500); O.В_другой = [S.card(), S.cues(), S.film()[0], S.total()];
+    O.В_старое = S.log.concat(S.cues()).filter(x => /^old:|^page:/.test(x));
+    O.В_предупреждения = S.warnings.slice();
   });
 
-  await пункт('Д', async () => {                                           // крестик
-    for(const c of ['A1', 'Z1', 'R1', 'A2']){ await прочь(); await скан(c); }
-    O.Д_до = [плашка(), лента().map(x => x[1] + x[2])];
-    ВИБРО.length = 0;
-    await дождаться(api.audDrop(строка('A2')), 3000); await flush();
-    O.Д = [плашка(), лента().map(x => x[0] + ' ' + x[1] + x[2]), SCANS.has('A2'), ВИБРО.slice()];
-    await frame('A2'); await ответ();                                      // снятую камера берёт снова
-    O.Д_снова = [рамка(), плашка()];
+  await пункт('Г', async () => {
+    let S = await новый(); S.net.lag = 1600;
+    S.show('r1'); await S.run(1500);
+    O.Г_до = [S.card(), S.film(), S.total(), S.totalColor(), S.cues(), S.scans().length, S.reading()];
+    await S.run(400);
+    O.Г_после = [S.card(), S.film(), S.total(), S.cues()];
+    // всё посчитано — счёт района зеленеет только теперь
+    S = makeStand({root: ROOT, role, page}); S.srv.lines = S.srv.lines.slice(0, 1); await S.open(); S.cues();
+    for(const c of ['r1', 'r2']) await навести(S, c);
+    S.cues(); S.net.lag = 1000; S.show('r3'); await S.run(700); O.Г_все_до = [S.card()[1], S.totalColor(), S.total()];
+    await S.run(1100); O.Г_все = [S.card(), S.totalColor(), S.total(), S.cues()];
+    // сервер ответил не так, как положено: зелёного нет, скан не сохранён
+    const кривые = {
+      отказ_200: () => ({status: 200, body: {ok: false, error: 'empty_code'}}),
+      без_вердикта: a => ({status: 200, body: {...a.body, verdict: undefined}}),
+      чужой_код: a => ({status: 200, body: {...a.body, code: 'другой'}}),
+      не_объект: () => ({status: 200, body: 'ok'}),
+      http_400: () => ({status: 400, body: {error: 'empty_code'}}),
+    };
+    O.Г_кривые = {};
+    for(const [имя, ответ] of Object.entries(кривые)){
+      const T = await новый(); только_сканы(T); T.net.next.push(ответ);
+      T.show('r1'); await T.run(600);
+      O.Г_кривые[имя] = [T.card().slice(0, 3), T.cues().filter(x => /success/.test(x)).length, T.scans().length, T.total()];
+    }
+    // сервер не справился шесть раз подряд
+    const T = await новый(); только_сканы(T); for(let i = 0; i < 6; i++) T.net.next.push(() => ({status: 500, body: {error: 'boom'}}));
+    T.show('r1'); await T.run(7500); O.Г_500 = [T.card().slice(0, 3), T.scans().length, T.total()];
   });
 
-  await пункт('Е', async () => {                                           // слово на рамке
-    await скан('A3');
-    await frames('A3', 70);                                                // 7 с на бутылке
-    O.Е_держат = рамка();
-    await tick(5800); O.Е_кадров_нет = рамка();                            // кадры перестали идти
-    await tick(400); O.Е_погасло = рамка();
+  await пункт('Д', async () => {
+    const S = await новый();
+    for(const c of ['r1', 'r2', 'zz', 'a1']) await навести(S, c);
+    S.cues(); O.Д_до = [S.total(), S.film()];
+    const n = S.sent().length;
+    O.Д_нажали = S.pressChip(2, 'x'); await S.run(300);
+    O.Д_после = [S.total(), S.film(), S.cues(), имена(S).slice(n), S.sent()[n].code, S.srv.scans.has('r2')];
+    S.show('r2'); await S.run(400); O.Д_снова = [S.card(), S.total(), S.cues()];
+    // крестик не из ленты, а из окна бутылки
+    S.away(); await S.run(1000); S.cues();
+    O.Д_окно = [S.pressChip(1, 'd'), S.panel()]; S.cues();
+    const под = S.sent().length; S.show('r3'); await S.run(900); S.away(); await S.run(300);
+    O.Д_под_окном = [S.sent().length - под, S.film().length, S.cues()];
+    O.Д_убрать = [S.press('Убрать скан')]; await S.run(300);
+    O.Д_убрать.push(S.panel(), S.total(), S.film().length, S.cues(), S.srv.scans.has('a1'));
+    // сервер скан не нашёл (сняли с другого телефона) — не «убрано»
+    S.srv.scans.delete('r1'); const m = S.sent().length;
+    S.pressChip(S.film().length - 1, 'x'); await S.run(300);
+    O.Д_нет = [S.panel(), S.cues(), имена(S).slice(m), S.film().length];
+    O.Д_понятно = [S.press('Понятно'), S.panel()];
   });
 
-  await пункт('Ж', async () => {                                           // вопрос «не та полка» и «Убрать и выйти»
-    await скан('A1');
-    for(const c of ['F1', 'F2', 'F3', 'F4']){ await прочь(); await скан(c); }
-    O.Ж_до_пятой = !!ВОПРОС;
-    await прочь(); await скан('F5');
-    O.Ж_вопрос = ВОПРОС ? ВОПРОС.текст.slice(0, 4) : null;
-    let n = ПОШЛО.length; ВИБРО.length = 0; ЗВУК.length = 0;
-    await прочь(); await frames('A4', 6);                                  // новая бутылка под камерой, вопрос открыт
-    O.Ж_новая = [ПОШЛО.length - n, ВИБРО.slice(), ЗВУК.slice(), строка('A4')];
-    await прочь(); await frames('R4', 3); await frames('A4', 3);
-    O.Ж_ещё = [ПОШЛО.length - n, ВИБРО.slice(), ЗВУК.slice()];
-    n = ПОШЛО.length; ВИБРО.length = 0; СКАЗАНО.length = 0;
-    const было = ЛИСТ.открыт;
-    if(ВОПРОС){ ВОПРОС.res('ok'); ВОПРОС = null; } await flush();          // «Убрать и выйти»
-    await frames('A4', 2);                                                 // слой уезжает, камера читает: новая бутылка…
-    await frames('A1', 2);                                                 // …и давно посчитанная
-    await tick(1000);
-    O.З = [ПОШЛО.length - n, SCANS.has('A4'), api.вид(), !DOM.audCam, !!SCAN.stream, СКАЗАНО.slice(), ВИБРО.slice(),
-           [...SCANS.keys()].filter(c => c[0] === 'F').length, ЛИСТ.открыт - было];
+  await пункт('Е', async () => {
+    const S = await новый();
+    S.show('r1'); await S.run(7000);
+    O.Е_держат = [S.card(), S.cues(), S.scans().length];
+    S.frames = false; await S.run(20000);                              // камера замерла
+    O.Е_замерла = [S.card(), S.cues(), S.scans().length];
   });
 
-  await пункт('И', async () => {                                           // обычный выход
-    for(const c of ['Z1', 'W1', 'A1']){ await прочь(); await скан(c); }
-    await дождаться(api.audScanClose(), 3000); await tick(1000);
-    O.И_сказано = СКАЗАНО.slice();
-    await api.audScanOpen(); await flush();
-    O.И_лента_нового_захода = лента();
-    СКАЗАНО.length = 0; const было = ЛИСТ.открыт, обновлён = ЛИСТ.обновлён; РЕЖИМ = 'завис';
-    await frame('A5'); await ответ();                                      // скан в пути
-    const выход = api.audScanClose(), ещё = api.audScanClose();            // и второе нажатие, пока слой уезжает
-    await tick(1500);
-    O.И_ждёт = [ЛИСТ.открыт - было, СКАЗАНО.slice()];
-    РЕЖИМ = 'ok'; await ответ(); await дождаться(Promise.all([выход, ещё]), 3000);
-    O.И = [ЛИСТ.открыт - было, СКАЗАНО.slice(), SCANS.has('A5'), ЛИСТ.обновлён - обновлён];
+  await пункт('Ж', async () => {
+    let S = await новый();
+    for(const c of ['x1', 'x2', 'x3', 'x4']) await навести(S, c);
+    S.cues(); O.Ж_до = [S.panel(), S.total()];
+    S.show('x5'); await S.run(300); O.Ж_пятая = [S.panel(), S.card().slice(0, 2), S.cues()];
+    await S.run(500); O.Ж_вопрос = [S.panel(), S.cues()];
+    const n = S.sent().length;
+    S.show('r1'); await S.run(700); S.show('r2'); await S.run(300); S.show('r1'); await S.run(300);
+    O.Ж_ждёт = [S.sent().length - n, S.film().length, S.cues(), S.press('Вернуться к результату'), S.pressChip(0, 'x'), S.press('Звук')];
+    // З. «Убрать и выйти»; в окне прицела в это время своя бутылка
+    S.show('r3'); O.З_нажали = S.press('Убрать и выйти'); await S.run(100);
+    O.З_сразу = [S.view(), S.live(), S.cues(), имена(S).slice(n), S.sent()[n].home, Object.keys(S.sent()[n]).sort()];
+    await S.run(1500);
+    O.З_после = [S.lens(), S.note(), S.srv.scans.size, S.scans().length, S.cues()];
+    await S.run(4000); O.З_потом = S.note();
+    // «Продолжить»: сканы остаются, про этот район больше не спрашивают, про другой — спросят
+    S = await новый();
+    for(const c of ['x1', 'x2', 'x3', 'x4', 'x5']) await навести(S, c, 900);
+    S.cues(); O.Ж_продолжить = [S.press('Продолжить')]; await S.run(200);
+    O.Ж_продолжить.push(S.panel(), S.cues(), S.total(), S.srv.scans.size);
+    await навести(S, 'x6'); O.Ж_шестая = [S.panel(), S.total()];
+    for(const c of ['y1', 'y2', 'y3', 'y4', 'y5']) await навести(S, c, 900);
+    O.Ж_другой = S.panel() && S.panel().lines;
+    // серию успели поменять с другого телефона: сервер снял не всё, что назвал
+    S = await новый();
+    for(const c of ['x1', 'x2', 'x3', 'x4', 'x5']) await навести(S, c, 900);
+    S.cues(); S.net.only = c => /foreign-drop/.test(c.name); S.net.next.push(a => ({status: 200, body: {...a.body, removed: 3}}));
+    S.press('Убрать и выйти'); await S.run(300);
+    O.З_не_всё = [S.panel(), S.view(), S.cues()];
   });
 
-  await пункт('И2', async () => {                                          // скан дошёл, пока лист ехал
-    РЕЖИМ = 'завис';
-    await frame('A5'); await ответ();
-    const было = ЛИСТ.открыт; ЛИСТ.держать = true;
-    const выход = api.audScanClose();
-    await tick(9400);                                                      // очередь не дождались, лист запрошен; срок вышел, повтор ушёл
-    O.И2_едет = [ЛИСТ.открыт - было, ЛИСТ.ждут.length, SCANS.has('A5')];
-    РЕЖИМ = 'ok'; await ответ();                                           // скан дошёл, лист ещё едет
-    ЛИСТ.держать = false; ЛИСТ.ждут.splice(0).forEach(f => f());
-    await дождаться(выход, 3000);
-    O.И2 = [ЛИСТ.открыт - было, SCANS.has('A5'), СКАЗАНО.slice()];
+  await пункт('И', async () => {
+    let S = await новый();
+    for(const c of ['r1', 'c1', 'zz']) await навести(S, c);
+    S.cues(); const листов = S.srv.sheets;
+    O.И_нажали = [S.press('Вернуться к результату'), S.press('Вернуться к результату')]; await S.run(100);
+    O.И_сразу = [S.view(), S.live(), S.note(), S.cues(), S.srv.sheets - листов];
+    await S.run(600); O.И_лист = [S.lens(), S.note(), !!S.one('.ses-r.fresh'), S.srv.sheets - листов];
+    // строка стоит в потоке листа, прямо перед свежим подходом
+    const mid = S.one(star ? '#stkMid' : '#audMid'), строка = S.one('.rs-audit-summary');
+    const ряд = строка.parentElement.children;
+    O.И_место = [mid.contains(строка), строка.getAttribute('role'), ряд[ряд.indexOf(строка) + 1] === S.one('.ses-r.fresh')];
+    await S.run(4000); O.И_потом = S.note();
+    S = await новый(); S.press('Вернуться к результату'); await S.run(700);
+    O.И_пустой = [S.lens(), S.view(), S.note(), S.cues()];
+    // скан ещё в пути
+    S = await новый(); S.net.lag = 3000; S.show('r1'); await S.run(300); S.away();
+    O.И_в_пути = [S.press('Вернуться к результату')]; await S.run(100);
+    O.И_в_пути.push(S.panel(), S.view(), S.press('К результату'), S.cues());
+    S.net.lag = 0; await S.run(2500); O.И_ждём = [S.panel() && S.panel().title, S.view()];
+    await S.run(300); O.И_дошёл = [S.view(), S.live(), S.srv.scans.size, S.cues()];
+    await S.run(700); O.И_дошёл.push(S.lens(), S.note());
+    // «Назад» из этого окна — остаёмся в сканере и после ответа
+    S = await новый(); S.net.lag = 3000; S.show('r1'); await S.run(300); S.away(); S.press('Вернуться к результату'); await S.run(100);
+    O.И_назад = [S.press('Назад')]; S.net.lag = 0; await S.run(3500); O.И_назад.push(S.lens(), S.view(), S.panel(), S.total());
+    // скан не сохранился
+    S = await новый(); только_сканы(S); S.net.down = 6; S.show('r1'); await S.run(300); S.away();
+    S.press('Вернуться к результату'); await S.run(7200); S.cues();
+    O.И_не_сохранён = [S.panel(), S.view()];
+    const было = S.scans().length; O.И_повторить = [S.press('Повторить')]; await S.run(500);
+    O.И_повторить.push(S.panel(), S.view(), S.film(), S.scans().length - было, S.cues());
+    S.net.down = 6; S.show('r2'); await S.run(7500); S.away(); await S.run(1000); S.cues();
+    S.press('Вернуться к результату'); await S.run(100);
+    O.И_без = [S.panel(), S.press('Выйти без подтверждения')]; await S.run(700);
+    O.И_без.push(S.lens(), S.view(), S.note(), S.cues());
   });
 
-  await пункт('К', async () => {                                           // ревизию завершили с другого телефона
-    await скан('A6');
-    РЕЖИМ = 'отказ:finished'; const n = ПОШЛО.length; ВИБРО.length = 0; СКАЗАНО.length = 0;
-    await прочь(); await frame('A7');
-    O.К_сразу = рамка();
-    for(let i = 0; i < 100; i++){ await ответ(); await tick(100); }        // 10 с: повторов быть не должно
-    O.К = [ПОШЛО.length - n, api.вид(), !DOM.audCam, !!SCAN.stream, СКАЗАНО.slice(), ВИБРО.slice(-1), SCANS.has('A7')];
-  });
-  await пункт('К2', async () => {                                          // …отменили
-    await скан('A8');
-    РЕЖИМ = 'отказ:not_started'; СКАЗАНО.length = 0;
-    await прочь(); await frame('R5'); await ответ(); await tick(1000);
-    O.К_отменили = [api.вид(), СКАЗАНО.slice()];
-  });
-  await пункт('К3', async () => {                                          // …и нажали крестик
-    await скан('R6');
-    КРЕСТИК = 'finished'; СКАЗАНО.length = 0; ВИБРО.length = 0;
-    await дождаться(api.audDrop(строка('R6')), 3000); await tick(1000);
-    O.К_крестик = [api.вид(), СКАЗАНО.slice(), ВИБРО.slice(-1), SCANS.has('R6')];
+  await пункт('К', async () => {
+    O.К = {};
+    for(const почему of ['finished', 'not_started', 'audit_off']){
+      const S = await новый(); await навести(S, 'r1'); S.cues();
+      S.srv.closed = почему; S.show('r2'); await S.run(600);
+      const о = O.К[почему] = {закрыт: [S.card(), S.cues(), S.scans().length, S.live(), S.film(), S.panel(), S.srv.scans.has('r2')]};
+      const n = S.sent().length; S.show('r3'); await S.run(1500); о.дальше = S.sent().length - n;
+      о.выход = [S.press('Вернуться к результату')]; await S.run(700); о.выход.push(S.lens(), S.view(), S.note(), S.cues());
+    }
+    const S = await новый(); await навести(S, 'r1'); S.cues(); S.srv.closed = 'finished';
+    O.К_крестик = [S.pressChip(0, 'x')]; await S.run(400);
+    O.К_крестик.push(S.card().slice(0, 2), S.cues(), S.srv.scans.has('r1'), S.live(), S.panel());
   });
 
-  await пункт('Л', async () => {                                           // скан не сохранился уже после выхода
-    РЕЖИМ = 'нет_сети';
-    await frame('R7');
-    const выход = api.audScanClose();
-    for(let i = 0; i < 90; i++){ await tick(100); await ответ(); }         // шесть попыток за 6,6 с
-    await дождаться(выход, 3000);
-    O.Л = [СКАЗАНО.slice(), ВИБРО.slice(-1), SCANS.has('R7'), посылки('R7').length];
-  });
-  await пункт('Л2', async () => {                                          // …а этот дошёл, когда лист уже перечитали
-    const было = ЛИСТ.обновлён;
-    РЕЖИМ = 'завис';
-    await frame('R8'); await ответ();
-    const выход = api.audScanClose();
-    await tick(7700); await дождаться(выход, 1000);                        // очередь не дождались
-    O.Л_поздно_до = [СКАЗАНО.slice(), ЛИСТ.обновлён - было, SCANS.has('R8')];
-    await tick(1700); РЕЖИМ = 'ok'; await ответ(); await tick(200);        // срок вышел, повтор дошёл
-    O.Л_поздно = [СКАЗАНО.slice(), ЛИСТ.обновлён - было, SCANS.has('R8')];
-  });
-  await пункт('Л3', async () => {                                          // …а эти два не сохранились: сказать раз, про оба
-    const было = ЛИСТ.обновлён;
-    РЕЖИМ = 'завис';
-    await frame('R0'); await прочь(); await frame('A0');
-    const выход = api.audScanClose();
-    await tick(7700); await дождаться(выход, 1000);
-    РЕЖИМ = 'нет_сети';
-    for(let i = 0; i < 220; i++){ await tick(100); await ответ(); }
-    O.Л_два = [СКАЗАНО.slice(), ЛИСТ.обновлён - было, ВИБРО.filter(x => x === 'error').length];
+  await пункт('М', async () => {
+    let S = makeStand({root: ROOT, role, page}); S.net.only = c => c.name === '/scan' && c.m === 'GET'; S.net.down = 1;
+    await S.open(); S.cues();
+    O.М_нет = [S.card(), S.total()];
+    S.show('r1'); await S.run(1500); O.М_не_берёт = [S.scans().length, S.film().length, S.cues()];
+    O.М_повторить = [S.press('Повторить')]; await S.run(400); O.М_повторить.push(S.card(), S.total(), S.scans().length, S.cues());
+    S = makeStand({root: ROOT, role, page}); S.net.only = c => c.name === '/scan' && c.m === 'GET'; S.net.lag = 2000; S.show('r1');
+    await S.open(); await S.run(1500); O.М_грузится = [S.card(), S.total(), S.scans().length];
+    S.net.lag = 0; await S.run(1000); O.М_загрузился = [S.card(), S.total(), S.scans().length];
+    // новый заход в тот же подсчёт: счёт продолжается, странные бутылки прошлого захода — в ленте, без крестика
+    S = await новый(); for(const c of ['r1', 'x1', 'zz']) await навести(S, c);
+    const ses = S.scans()[0].ses;
+    S.press('Вернуться к результату'); await S.run(800);
+    S.eval('audScanOpen()'); await S.run(200); S.cues();
+    O.М_заход = [S.card(), S.total(), S.film()];
+    S.show('r1'); await S.run(400); O.М_прошлая = [S.card(), S.cues(), S.scans().at(-1).ses !== ses, S.scans().at(-1).ses.length > 0];
   });
 
-  await пункт('Л4', async () => {                                          // …а на этот пришёл отказ: ревизию завершили
-    РЕЖИМ = 'завис';
-    await frame('R6'); await ответ();
-    const выход = api.audScanClose();
-    await tick(1000);
-    РЕЖИМ = 'отказ:finished'; await ответ();
-    await дождаться(выход, 3000);
-    O.Л_отказ = [СКАЗАНО.slice(), ВИБРО.slice(-1), посылки('R6').length];
+  await пункт('Н', async () => {
+    const S = await новый();
+    S.eval(S.need(/\nconst SCANQ = \{[\s\S]*?\n\};/, 'SCANQ') + '\nSCANQ.push({path: "' + (star ? '/api/owner/qr/add' : '/api/driver/supply/scan') + '", body: {code: "X"}});');
+    await S.run(100);
+    const q = S.sent().at(-1);
+    O.Н = [q.m, !!q.без_срока, S.eval('"ms" in SCANQ || "timeout" in SCANQ'), /SCANQ\./.test(S.lensSrc), /AbortController|signal/.test(S.need(/\nconst SCANQ = \{[\s\S]*?\n\};/, 'SCANQ'))];
+    S.show('r1'); await S.run(300); O.Н.push(!S.scans()[0].без_срока);
   });
 
-  await пункт('Л5', async () => {                                          // вышли и сразу вернулись в сканер, а скан прошлого захода не сохранился
-    РЕЖИМ = 'нет_сети';
-    await frame('R7');
-    const выход = api.audScanClose();
-    await tick(600);                                                       // слой уехал
-    await api.audScanOpen(); await flush();                                // вернулись
-    const было = ЛИСТ.открыт;
-    for(let i = 0; i < 90; i++){ await tick(100); await ответ(); }
-    await дождаться(выход, 3000);
-    O.Л_вернулись = [СКАЗАНО.slice(), ВИБРО.filter(x => x === 'error').length, api.вид(), ЛИСТ.открыт - было, лента()];
+  await пункт('О', async () => {
+    const S = await новый();
+    for(let i = 0; i < 3; i++){ S.press('Вернуться к результату'); await S.run(50); S.eval('audScanOpen()'); await S.run(50); }
+    await S.run(1500); S.cues();
+    O.О = [S.document.querySelectorAll('#audCam').length, S.document.querySelectorAll('video').length, S.live(), S.listeners()];
+    S.show('r1'); await S.run(400); O.О.push(S.scans().length, S.cues().filter(x => !/^page:/.test(x)));
+    // вход, пока сканер уже открыт или ещё уезжает, второго слоя не даёт
+    S.eval('audScanOpen()'); S.eval('audScanOpen()'); await S.run(100); O.О.push(S.document.querySelectorAll('#audCam').length);
+    // экран закрыли снаружи посреди запроса
+    S.away(); await S.run(1000); S.net.lag = 3000; S.show('r2'); await S.run(300);
+    S.eval(star ? 'audDisposeLens()' : 'audClose()'); await S.run(100);
+    O.О_снаружи = [S.live(), S.eval('revisionLens'), S.listeners(), !!S.scans().at(-1).оборван];
+    S.cues(); await S.run(4000); O.О_снаружи.push(S.cues().filter(x => !/^page:/.test(x)), S.note());
+    // приложение свернули: камера ничего не шлёт; развернули — работает
+    const T = await новый(); T.hide(); T.show('a1'); await T.run(1500); O.О_свернули = [T.scans().length, T.cues()];
+    T.unhide(); await T.run(400); O.О_свернули.push(T.card()[1], T.cues(), T.live());
   });
 
-  await пункт('М', async () => {                                           // состояние прохода приехало позже
-    await скан('Z1');
-    await дождаться(api.audScanClose(true), 3000); await tick(1000);
-    ДЕРЖАТЬ_СОСТОЯНИЕ = 'ответ';
-    await api.audScanOpen(); await flush();
-    await скан('R9');
-    O.М_до = лента().map(x => x[1]);
-    ДЕРЖАТЬ_СОСТОЯНИЕ = ''; СОСТОЯНИЯ.splice(0).forEach(f => f()); await flush(); await flush();
-    O.М = лента().map(x => x[0] + ' ' + x[1] + x[2]);
-    // ответ про состояние прошлого захода приезжает в следующий — его счёт не трогает
-    await дождаться(api.audScanClose(true), 3000); await tick(1000);
-    ДЕРЖАТЬ_СОСТОЯНИЕ = 'снимок';
-    await api.audScanOpen(); await flush();                                // заход: состояние снято сейчас и в пути
-    ДЕРЖАТЬ_СОСТОЯНИЕ = '';
-    await скан('A1');
-    await дождаться(api.audScanClose(true), 3000); await tick(1000);
-    await api.audScanOpen(); await flush();                                // следующий заход
-    const до = DOM.audTotN.textContent;
-    СОСТОЯНИЯ.splice(0).forEach(f => f()); await flush(); await flush();   // старое состояние доехало
-    O.М_чужой = [до, DOM.audTotN.textContent];
+  await пункт('Р', async () => {
+    // камеру не дали; счёт подхода доезжает уже при открытом окне
+    let S = makeStand({root: ROOT, role, page}); S.media.deny = true; S.net.only = c => c.name === '/scan' && c.m === 'GET'; S.net.lag = 1500;
+    await S.open(); await S.run(300);
+    O.Р_нет = [S.panel(), S.live(), S.total()];
+    S.net.lag = 0; await S.run(1800);
+    O.Р_счёт = [S.panel() && S.panel().title, S.view(), S.lens(), S.total(), S.cues().filter(x => !/^page:/.test(x))];
+    S.media.deny = false; O.Р_разрешить = [S.press('Разрешить')]; await S.run(400);
+    O.Р_разрешить.push(S.panel(), S.live(), S.card());
+    S.show('r1'); await S.run(400); O.Р_разрешить.push(S.card()[1]);
+    S = makeStand({root: ROOT, role, page}); S.media.deny = true; await S.open(); S.cues();
+    O.Р_отмена = [S.press('Отмена')]; await S.run(700); O.Р_отмена.push(S.lens(), S.view(), S.live(), S.note(), S.cues());
+    O.Р_предупреждения = S.warnings.length;
   });
 
-  await пункт('Н', async () => {                                           // общая очередь остальных сканеров
-    api.SCANQ.push({path: '/api/owner/qr/add', body: {code: 'X'}}); await flush();
-    O.Н = [api.SCANQ.ms, api.SCANQ.stop, ПРОЧЕЕ.slice()];
-  });
-
-  напечатано = true;
-  console.log(JSON.stringify(O));
-})().catch(e => { напечатано = true; console.log(JSON.stringify({...O, error: String(e && e.stack || e)})); });
+  console.log(JSON.stringify({O, СБОЙ}));
+})().catch(e => { console.error(e); process.exit(1); });
 """
 
 
-def сцена():
-    with tempfile.TemporaryDirectory() as t:
-        js = os.path.join(t, "run.js")
+def узел(роль):
+    with tempfile.TemporaryDirectory() as d:
+        js = os.path.join(d, "s.js")
         open(js, "w", encoding="utf-8").write(УЗЕЛ)
-        r = subprocess.run(["node", js, PAGE], capture_output=True, text=True, timeout=180)
-    try:
-        v = json.loads(r.stdout.strip().splitlines()[-1])
-    except Exception:
-        v = {"error": f"узел ничего не напечатал (код {r.returncode}): {r.stderr.strip()[-600:]}"}
-    # Оборвался посередине — пункты до обрыва сверяем как есть, остальные провалятся словами.
-    eq("сценарий дошёл до конца", (v.get("error") or "")[:800], "")
-    eq("ни один пункт не оборвался", {k: v[k] for k in v if k.startswith("сбой_")}, {})
-    return v
+        r = subprocess.run(["node", js, os.path.join(ROOT, "tools", "aud_lens_stand.js"), ROOT, роль, СТРАНИЦА[роль]],
+                           capture_output=True, text=True, timeout=180)
+    if r.returncode or not r.stdout.strip():
+        print(r.stderr[-2500:])
+        return None
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+НЕТ = ["neutral", "Наведите на код", "B4 Четвёртый", "Сканер ревизии", ""]
+RED = "Red Label"
+ABS = "Absolut <1 ltr> & Co"
+СВОЯ = ["hap:success", "tone:740"]
+ПОВТОР = ["hap:light", "tone:523", "tone:523", "hap:light"]
+ЧУЖАЯ = ["hap:medium", "tone:784", "tone:1175", "hap:rigid"]
+НЕ_СОХР = ["hap:heavy", "tone:330", "tone:330", "hap:soft"]
+ЗАКРЫТА = ["hap:heavy", "tone:523", "tone:262", "hap:heavy"]
+УБРАН = ["hap:light", "tone:880"]
+МАРШРУТ = "Числилась B3 Третий → Найдена B4 Четвёртый"
+
+
+def проверить(роль, R):
+    star = роль == "star"
+    O = R["O"]
+    g = O.get
+    кто = "STAR" if star else "водитель"
+    print(f"\n══ {кто} ══")
+    eq("сценарий дошёл до конца, ни один пункт не оборвался", R["СБОЙ"], [])
+
+    print("А. Не сохранилось → навели снова")
+    eq("сеть пропала: «Нет ответа», повторная отправка; зелёного и сигнала нет, счёт прежний", g("А_идёт"),
+       [["neutral", "Нет ответа", "Повторная отправка…", "QR · r1", "2 / 6"], True, [], "0 / 9"])
+    eq("шесть попыток не дошли: «Не сохранилось» с «Повторить», в ленте без крестика, на сервере бутылки нет", g("А_не"),
+       [["offline", "Не сохранилось", "Счёт не изменён", "QR · r1", "Повторить"], [["offline", "QR · r1", "Не сохранилось", False]],
+        НЕ_СОХР, "0 / 9", 0, 6])
+    eq("камеру отвели — подсказка", g("А_отвели"), НЕТ)
+    eq("навели снова — «Посчитана», а не «Уже посчитана»: плашка с названием и крестиком, бутылка на сервере", g("А_снова"),
+       [["ok", "Посчитана", "B4 Четвёртый", RED, "1 / 3"], [["ok", RED, "Посчитана", True]], СВОЯ, "1 / 9", 1])
+    eq("все семь запросов — один скан: rid один, по форме сервера; у другой бутылки другой; у каждого запроса срок",
+       g("А_rid"), [1, 7, True, True, True])
+    eq("на посчитанную навели ещё раз — «Уже посчитана», запроса нет", g("А_повтор"),
+       [["duplicate", "Уже посчитана", "Счёт не изменён", RED, "2 / 3"], ПОВТОР, 8])
+    eq("кнопка «Повторить» на карточке — то же: один запрос тем же rid, «Посчитана»", g("А_кнопка"),
+       [True, ["ok", "Посчитана", "B4 Четвёртый", ABS, "1 / 2"], СВОЯ, 1, 1])
+
+    print("Б. Запрос завис")
+    eq("ответа нет 4 с: «Проверяю…», ни сигнала, ни счёта; сервер бутылку уже записал", g("Б_ждёт"),
+       [["neutral", "Проверяю…", "Жду ответа", "QR · r1", "В очереди"], [], 1, 1, "0 / 9"])
+    eq("через 8 с запрос оборван, человеку сказано «Нет ответа»", g("Б_оборван"),
+       [["neutral", "Нет ответа", "Повторная отправка…", "QR · r1", "2 / 6"], [[True, True, True]]])
+    eq("повтор тем же rid сервер узнал: «Посчитана» с крестиком, бутылка одна", g("Б_дошёл"),
+       [["ok", "Посчитана", "B4 Четвёртый", RED, "1 / 3"], [["ok", RED, "Посчитана", True]], СВОЯ, "1 / 9", 1])
+    eq("до сервера не дошло вовсе — после срока дошло повтором", g("Б_глухо"), ["Проверяю…", 0, "Посчитана", 1, 2, СВОЯ])
+    eq("ответ потерялся — повтор тем же rid: «Посчитана»", g("Б_потерян"), ["Нет ответа", 1, [], "Посчитана", СВОЯ, 2, 1])
+
+    print("В. Слово, цвет и сигнал — по вердикту")
+    в = g("В") or {}
+    eq("своя", в.get("r1"), [["ok", "Посчитана", "B4 Четвёртый", RED, "1 / 3"], СВОЯ, "1 / 9"])
+    eq("с другого района: откуда и где найдена, в счёт идёт", в.get("x1"), [["other", "Другой район", МАРШРУТ, RED, "2 / 3"], ЧУЖАЯ, "2 / 9"])
+    eq("не из реестра: счёт не тронут, названия нет", в.get("zz"),
+       [["unknown", "Нет в реестре", "Счёт не изменён", "QR · zz", ""], ["hap:error", "tone:831", "tone:622", "tone:415"], "2 / 9"])
+    eq("списанная — не зелёным, своими словами", в.get("w1"),
+       [["other", "Была списана", "Посчитана в B4", RED, "3 / 3"], ["hap:rigid", "tone:740", "tone:494", "hap:light"], "3 / 9"])
+    eq("ушедшая с заказом — не зелёным, своими словами", в.get("s1"),
+       [["other", "Ушла с заказом", "Посчитана в B4", ABS, "1 / 2"], ["hap:light", "tone:659", "tone:880", "tone:659", "hap:medium"], "4 / 9"])
+    eq("код пива — полкоробки в счёте позиции и района", [в.get("c1"), в.get("c2")],
+       [[["ok", "Посчитана", "B4 Четвёртый", "Corona", "0,5 / 3"], СВОЯ, "4,5 / 9"],
+        [["ok", "Посчитана", "B4 Четвёртый", "Corona", "1 / 3"], СВОЯ, "5 / 9"]])
+    eq("нет названия позиции — метка; позиция закрыта целиком — вторая нота", в.get("n1"),
+       [["ok", "Посчитана", "Позиция целиком", "lbl#7", "1 / 1"], ["hap:success", "tone:740", "tone:1109"], "6 / 9"])
+    eq("лента: новая слева, у каждой своё слово, зелёные только свои", g("В_лента"),
+       [["ok", "lbl#7", "Посчитана", True], ["ok", "Corona", "Посчитана", True], ["ok", "Corona", "Посчитана", True],
+        ["other", ABS, "Ушла с заказом", True], ["other", RED, "Была списана", True], ["unknown", "QR · zz", "Нет в реестре", True],
+        ["other", RED, "B3 → B4", True], ["ok", RED, "Посчитана", True]])
+    eq("посчитана другим телефоном: «Уже посчитана · Учтена ранее», в ленте без крестика", g("В_другой"),
+       [["duplicate", "Уже посчитана", "Учтена ранее", RED, "4 / 3"], ПОВТОР, ["duplicate", RED, "Уже посчитана", False], "7 / 9"])
+    eq("прежних звуков, вспышек и вибраций этой камеры нет; предупреждений нет", [g("В_старое"), g("В_предупреждения")], [[], []])
+
+    print("Г. До ответа сервера зелёного нет")
+    eq("ответ едет 1,6 с: «Проверяю…» серым, плашка без крестика, счёт и его цвет прежние, сигнала нет, запрос один", g("Г_до"),
+       [["neutral", "Проверяю…", "Жду ответа", "QR · r1", "В очереди"], [["neutral", "QR · r1", "Проверяю…", False]], "0 / 9", "", [], 1, True])
+    eq("ответил — тогда и слово, и цвет, и сигнал", g("Г_после"),
+       [["ok", "Посчитана", "B4 Четвёртый", RED, "1 / 3"], [["ok", RED, "Посчитана", True]], "1 / 9", СВОЯ])
+    eq("последняя бутылка района в пути — счёт района ещё не зелёный", g("Г_все_до"), ["Проверяю…", "", "2 / 3"])
+    eq("дошла — «Все QR найдены», счёт района зелёный", g("Г_все"),
+       [["ok", "Все QR найдены", "Все коды района", RED, "3 / 3"], "#78dbad", "3 / 3",
+        ["hap:success", "tone:659", "tone:831", "tone:988", "tone:1319", "hap:medium"]])
+    НЕ = [["offline", "Не сохранилось", "Счёт не изменён"], 0, 1, "0 / 9"]
+    eq("отказ с кодом 200, ответ без вердикта, с чужим кодом, не объектом, HTTP 400 — «Не сохранилось», один запрос, не зелёным",
+       g("Г_кривые"), {k: НЕ for k in ("отказ_200", "без_вердикта", "чужой_код", "не_объект", "http_400")})
+    eq("сервер шесть раз ответил 500 — шесть попыток и «Не сохранилось»", g("Г_500"),
+       [["offline", "Не сохранилось", "Счёт не изменён"], 6, "0 / 9"])
+
+    print("Д. Крестик")
+    eq("до: 3 из 9, четыре плашки", g("Д_до"),
+       ["3 / 9", [["ok", ABS, "Посчитана", True], ["unknown", "QR · zz", "Нет в реестре", True], ["ok", RED, "Посчитана", True],
+                  ["ok", RED, "Посчитана", True]]])
+    eq("после: скан снят на сервере, счёт перечитан — 2 из 9; остальные три плашки на месте, с крестиками", [g("Д_нажали"), g("Д_после")],
+       [True, ["2 / 9", [["ok", ABS, "Посчитана", True], ["unknown", "QR · zz", "Нет в реестре", True], ["ok", RED, "Посчитана", True]],
+               УБРАН, ["POST /scan/undo" if star else "POST /undo", "GET /scan"], "r2", False]])
+    eq("снятую бутылку камера берёт снова", g("Д_снова"), [["ok", "Посчитана", "B4 Четвёртый", RED, "2 / 3"], "3 / 9", СВОЯ])
+    eq("окно бутылки: слово, метка, код и «Убрать скан»", g("Д_окно"),
+       [True, {"title": ABS, "lines": ["Посчитана", "Метка A1", "Код a1"], "buttons": ["Убрать скан"]}])
+    eq("пока окно открыто, бутылка под камерой не берётся: ни запроса, ни плашки, ни сигнала", g("Д_под_окном"), [0, 4, []])
+    eq("«Убрать скан» из окна: окно закрыто, скан снят", g("Д_убрать"), [True, None, "2 / 9", 3, УБРАН, False])
+    eq("сервер скан не нашёл — «Не удалось убрать», без сигнала «убрано», плашка на месте", g("Д_нет"),
+       [{"title": "Не удалось убрать", "lines": [], "buttons": ["Понятно"]}, [], ["POST /scan/undo" if star else "POST /undo"], 3])
+    eq("«Понятно» закрывает окно", g("Д_понятно"), [True, None])
+
+    print("Е. Бутылку держат")
+    eq("7 с перед камерой: карточка стоит, запрос один, сигнал один", g("Е_держат"),
+       [["ok", "Посчитана", "B4 Четвёртый", RED, "1 / 3"], СВОЯ, 1])
+    eq("камера замерла на 20 с: новых запросов и сигналов нет", g("Е_замерла"), [["ok", "Посчитана", "B4 Четвёртый", RED, "1 / 3"], [], 1])
+
+    print("Ж. Не та полка")
+    ВОПРОС = {"title": "Проверьте полку", "lines": ["Сканирование на паузе", "Ревизия B4 Четвёртый", "5 подряд B3 Третий"],
+              "buttons": ["Убрать и выйти", "Продолжить"]}
+    eq("до пятой чужой подряд вопроса нет", g("Ж_до"), [None, "4 / 9"])
+    eq("пятая: сигнал сразу, вопрос — через две трети секунды", g("Ж_пятая"),
+       [None, ["other", "Другой район"], ["hap:warning", "tone:784", "tone:784", "tone:1175"]])
+    eq("вопрос называет свою полку и чужую", g("Ж_вопрос"), [ВОПРОС, ["hap:rigid"]])
+    eq("пока вопрос открыт: бутылки под камерой не берутся — ни запроса, ни плашки, ни сигнала; кнопки под окном не нажимаются",
+       g("Ж_ждёт"), [0, 5, [], False, False, False])
+
+    print("З. «Убрать и выйти»")
+    сняли = ["POST /scan/foreign-drop", "GET /sheet"] if star else ["POST /foreign-drop", "GET "]
+    поля = ["as", "day", "district", "home", "m", "name", "started_at"] if star else ["day", "home", "m", "name", "started_at"]
+    eq("один запрос с районом серии, камера выключена, сигнал один, бутылка в окне не записана", [g("З_нажали"), g("З_сразу")],
+       [True, ["sheet", 0, УБРАН, сняли, "d3", поля]])
+    eq("на листе одно «Убрано сканов · 5» — без «Подход N»; на сервере серии нет, сканов не прибавилось", g("З_после"),
+       [False, "Убрано сканов · 5", 0, 5, []])
+    eq("строка сама уходит", g("З_потом"), None)
+    eq("«Продолжить»: окно закрыто, сканы на месте", g("Ж_продолжить"), [True, None, ["hap:light"], "5 / 9", 5])
+    eq("шестая с того же района — уже без вопроса", g("Ж_шестая"), [None, "6 / 9"])
+    eq("пять подряд с другого чужого района — вопрос снова, про него", g("Ж_другой"),
+       ["Сканирование на паузе", "Ревизия B4 Четвёртый", "5 подряд B5 Пятый"])
+    eq("сервер снял не всё, что назвал: сканер стоит на паузе и просит сверить, «Убрать и выйти» больше не нажать", g("З_не_всё"),
+       [{"title": "Проверьте полку", "lines": ["Сканирование на паузе", "Ревизия B4 Четвёртый", "5 подряд B3 Третий",
+                                               "Серия изменилась. Проверьте сканы на листе."],
+         "buttons": ["Убрать и выйти (нельзя)", "Продолжить"]}, "scan", []])
+
+    print("И. Выход")
+    eq("второе нажатие, пока слой уезжает, не проходит", g("И_нажали"), [True, False])
+    eq("лист открыт сразу, камера выключена, сказано про подход, звука нет, лист перечитан один раз", g("И_сразу"),
+       ["sheet", 0, "Подход 1 · кодов 3 · учтено 1,5", [], 1])
+    eq("слой убран; три кода — это бутылка, полкоробки и код не из реестра: «кодов 3 · учтено 1,5»", g("И_лист"),
+       [False, "Подход 1 · кодов 3 · учтено 1,5", True, 1])
+    eq("строка — в потоке листа, перед свежим подходом; для чтения с экрана это статус", g("И_место"), [True, "status", True])
+    eq("через несколько секунд строки нет", g("И_потом"), None)
+    eq("пустой заход — на листе ничего не сказано", g("И_пустой"), [False, "sheet", None, []])
+    ЖДЁМ = {"title": "Сохраняю сканы", "lines": ["Дождитесь ответа перед выходом."], "buttons": ["Назад", "К результату (нельзя)"]}
+    eq("скан в пути: «Сохраняю сканы», выйти нельзя, лист не открыт", g("И_в_пути"), [True, ЖДЁМ, "scan", False, []])
+    eq("пока ответа нет — ждём", g("И_ждём"), ["Сохраняю сканы", "scan"])
+    eq("ответ пришёл — выход сам: лист, камера выключена, бутылка на сервере, сказано про подход", g("И_дошёл"),
+       ["sheet", 0, 1, [], False, "Подход 1 · кодов 1 · учтено 1"])
+    eq("«Назад» из окна ожидания — остались в сканере и после ответа", g("И_назад"), [True, True, "scan", None, "1 / 9"])
+    НЕПОДТВ = {"title": "Есть неподтверждённые сканы", "lines": ["Без подтверждения · 1"],
+               "buttons": ["Назад", "Повторить", "Выйти без подтверждения"]}
+    eq("скан не сохранился — выхода самого нет: окно с числом несохранённых", g("И_не_сохранён"), [НЕПОДТВ, "scan"])
+    eq("«Повторить»: один запрос, скан сохранён, остаёмся в сканере", g("И_повторить"),
+       [True, None, "scan", [["ok", RED, "Посчитана", True]], 1, СВОЯ])
+    eq("«Выйти без подтверждения» — на листе «Без подтверждения · 1»", g("И_без"),
+       [НЕПОДТВ, True, False, "sheet", "Без подтверждения · 1", []])
+
+    print("К. Ревизию закрыли с другого телефона")
+    слова = ({"finished": "Ревизия закрыта", "not_started": "Ревизия отменена", "audit_off": "Ревизия выключена"} if star else
+             {"finished": "Ревизию уже завершили", "not_started": "Ревизию отменили", "audit_off": "Ревизия сейчас выключена"})
+    к = g("К") or {}
+    for почему, слово in слова.items():
+        о = к.get(почему) or {}
+        eq(f"{почему}: один запрос без повторов, «{слово}», сигнал закрытия, камера выключена, крестиков нет, бутылки на сервере нет",
+           о.get("закрыт"),
+           [["unknown", слово, "Сканирование остановлено", "B4 Четвёртый", ""], ЗАКРЫТА, 2, 0,
+            [["unknown", "QR · r2", "Ревизия закрыта", False], ["ok", RED, "Посчитана", False]], None, False])
+        eq(f"{почему}: дальше ни одного запроса; на листе — та же причина", [о.get("дальше"), о.get("выход")],
+           [0, [True, False, "sheet", слово, []]])
+    eq("крестик в завершённой — то же, скан на сервере остался", g("К_крестик"),
+       [True, ["unknown", слова["finished"]], ЗАКРЫТА, True, 0, None])
+
+    print("М. Счёт подхода")
+    eq("счёт не загрузился: «Счёт не загружен» и «Повторить», вместо числа прочерк", g("М_нет"),
+       [["neutral", "Счёт не загружен", "B4 Четвёртый", "Сканер ревизии", "Повторить"], "— / 9"])
+    eq("бутылки при этом не берутся", g("М_не_берёт"), [0, 0, []])
+    eq("«Повторить» — счёт загружен, бутылка под камерой посчитана", g("М_повторить"),
+       [True, ["ok", "Посчитана", "B4 Четвёртый", RED, "1 / 3"], "1 / 9", 1, СВОЯ])
+    eq("счёт ещё едет: бутылка под камерой ждёт", g("М_грузится"),
+       [["neutral", "Загружаю счёт…", "B4 Четвёртый", "Сканер ревизии", ""], "— / 9", 0])
+    eq("приехал — бутылка посчитана, лента не стёрта", g("М_загрузился"), [["ok", "Посчитана", "B4 Четвёртый", RED, "1 / 3"], "1 / 9", 1])
+    eq("новый заход: счёт продолжается; странные бутылки прошлого захода в ленте, без крестика", g("М_заход"),
+       [НЕТ, "2 / 9", [["other", RED, "С другой точки", False], ["unknown", "QR · zz", "Нет в реестре", False]]])
+    eq("бутылка прошлого захода — «Уже посчитана · Учтена ранее»; у нового захода своя метка", g("М_прошлая"),
+       [["duplicate", "Уже посчитана", "Учтена ранее", RED, "2 / 3"], ПОВТОР, True, True])
+
+    print("Н. Остальные сканеры")
+    eq("общая очередь: запрос без срока и без signal, сканер ревизии к ней не обращается; у скана ревизии срок есть", g("Н"),
+       ["POST", True, False, False, False, True])
+
+    print("О. Один слой, одна камера")
+    слушатели = {"document": {"visibilitychange": 1}, "window": {"pagehide": 1, "pageshow": 1}}
+    eq("три выхода-входа подряд: один слой, одно видео, один поток, один набор слушателей; один скан — один запрос и один сигнал",
+       g("О"), [1, 1, 1, слушатели, 1, СВОЯ, 1])
+    eq("экран закрыли снаружи посреди запроса: камера выключена, слушатели сняты, запрос оборван, поздний ответ молчит",
+       g("О_снаружи"), [0, None, {"document": {"visibilitychange": 0}, "window": {"pagehide": 0, "pageshow": 0}}, True, [], None])
+    eq("приложение свернули — сканы не уходят; развернули — бутылка посчитана", g("О_свернули"), [0, [], "Посчитана", СВОЯ, 1])
+
+    print("Р. Доступ к камере")
+    ДОСТУП = {"title": "Нужен доступ к камере", "lines": [], "buttons": ["Отмена", "Разрешить"]}
+    eq("камеру не дали: окно с «Отмена» и «Разрешить», потока нет", g("Р_нет"), [ДОСТУП, 0, "— / 9"])
+    eq("счёт подхода доехал — окно на месте, сканер не закрылся сам, сигналов нет", g("Р_счёт"),
+       ["Нужен доступ к камере", "scan", True, "0 / 9", []])
+    eq("«Разрешить»: окно закрыто, камера идёт, бутылка считается", g("Р_разрешить"), [True, None, 1, НЕТ, "Посчитана"])
+    eq("«Отмена»: лист, камера выключена, на листе ничего не сказано", g("Р_отмена"), [True, False, "sheet", 0, None, []])
 
 
 def main():
-    O = сцена()
-    g = lambda k: O.get(k)                                   # нет пункта — None, и сравнение провалится словами
-    ЗЕЛ, ЖЁЛТ, КРАСН = ["ok", "посчитана"], ["again", "уже посчитана"], ["err", "не сохранилось"]
-    RED, ABS = "Red Label 1 ltr", "Absolut 1 ltr"
+    for роль in ("star", "driver"):
+        R = узел(роль)
+        if R is None:
+            FAIL.append(f"{роль}: узел не отработал")
+            continue
+        проверить(роль, R)
 
-    print("А. Не сохранилось → навели снова")
-    eq("шесть попыток не дошли: «не сохранилось», плашка красная, на сервере бутылки нет",
-       g("А_не_дошёл"), [КРАСН, ["fail", "Не сохранилось", ""], 6, False])
-    eq("карточка такой плашки", g("А_карточка"), ["не сохранилось", "bad"])
-    eq("навели снова — сразу «посчитана», а не «уже посчитана»", g("А_снова_сразу"), ЗЕЛ)
-    eq("ушла седьмым запросом и записана: плашка с названием и крестиком", g("А_снова"), [ЗЕЛ, ["new", RED, "✕"], 7, True])
-    eq("все семь запросов — один скан (rid один, не пустой, у другой бутылки другой)", g("А_тот_же_скан"), [1, True, True])
-    eq("на посчитанную навели ещё раз — «уже посчитана», запроса нет", g("А_посчитанная"), [ЖЁЛТ, 7])
-
-    print("Б. Запрос завис")
-    eq("ответа нет 4 с: плашка «отправляю…», сервер бутылку уже записал",
-       g("Б_ждём"), [["sending", "…", ""], ["отправляю…", "warn"], [], True])
-    eq("через 8 с запрос оборван и ушёл заново, оба — со сроком", g("Б_оборван"), [["R2"], 2, True])
-    eq("повтор сервер узнал: «посчитана», плашка с крестиком, счёт на плашке слева",
-       g("Б"), [ЗЕЛ, ["new", RED, "✕"], 1, RED + " 1/5"])
-    eq("до сервера не дошло вовсе — после срока дошло повтором",
-       g("Б_не_дошло"), [ЗЕЛ, ["new", RED, "✕"], 2, ["R2", "R3"], RED + " 2/5"])
-
-    print("В. Карточка плашки")
-    eq("слово и цвет — по вердикту", g("В"),
-       {"своя": ["посчитана", "ok"], "не_из_реестра": ["нет в реестре", "bad"], "списана": ["была списана", "warn"],
-        "с_заказом": ["ушла с заказом", "warn"], "чужая": ["числился за B5", "warn"]})
-    eq("списанная на рамке — жёлтым, своими словами", g("В_списана"), ["dup", "была списана"])
-    eq("посчитана другим телефоном: «уже посчитана» на рамке, в ленте без крестика и в карточке",
-       g("В_уже"), [ЖЁЛТ, ["dup", ABS, ""], ["уже посчитана", "warn"]])
-
-    print("Г. Лента и плашка слева")
-    eq("не из реестра: в ленте «Нет в реестре», плашки слева нет",
-       g("Г_не_из_реестра"), [["err", "нет в реестре"], ["new", "Нет в реестре", "✕"], "нет"])
-    eq("следующая бутылка — плашка слева снова на месте", g("Г_следующая"), RED + " 1/5")
-
-    print("Д. Крестик")
-    eq("до крестика: на плашке слева 2 из 6, в ленте четыре плашки",
-       g("Д_до"), [ABS + " 2/6", [ABS + "✕", RED + "✕", "Нет в реестре✕", ABS + "✕"]])
-    eq("после: на плашке 1 из 6; остальные три плашки на месте, с крестиками; бутылка с вопросом вторым разом "
-       "не добавлена; на сервере снятой нет",
-       g("Д"), [ABS + " 1/6", ["new " + RED + "✕", "new Нет в реестре✕", "new " + ABS + "✕"], False, ["light"]])
-    eq("снятую бутылку камера берёт снова", g("Д_снова"), [ЗЕЛ, ABS + " 2/6"])
-
-    print("Е. Слово на рамке")
-    eq("бутылку держат 7 с — слово стоит", g("Е_держат"), ЗЕЛ)
-    eq("кадры перестали идти: 5,8 с — ещё стоит", g("Е_кадров_нет"), ЗЕЛ)
-    eq("…через 6 с — погасло", g("Е_погасло"), ["", ""])
-
-    print("Ж. Открыт вопрос «не та полка»")
-    eq("до пятой чужой подряд вопроса нет", g("Ж_до_пятой"), False)
-    eq("на пятой — вопрос", g("Ж_вопрос"),
-       ["Это полка B5 Тиком", "Ревизия B4 Алгусес · подряд 5 с B5", "Убрать и выйти", "Продолжить"])
-    eq("новая бутылка под камерой шесть кадров: запроса нет, плашки нет, «внимание» один раз",
-       g("Ж_новая"), [0, ["warning"], ["warn"], -1])
-    eq("другая бутылка и снова первая — по разу на каждую смену", g("Ж_ещё"),
-       [0, ["warning", "warning", "warning"], ["warn", "warn", "warn"]])
-
-    print("З. «Убрать и выйти», бутылка в окне")
-    eq("после нажатия не записано ничего, на давно посчитанную сканер не отозвался; сканер закрыт; сказано одно "
-       "«Убрано…»; чужие сняты; лист перечитан раз",
-       g("З"), [0, False, "sheet", True, False, ["Убрано 5 сканов с B5"], ["warning"], 0, 1])
-
-    print("И. Обычный выход")
-    eq("выход говорит, что дал подход", g("И_сказано"), ["Подход 1 · 3 бутылки"])
-    eq("новый заход: в ленте бутылки с вопросом прошлых заходов, без крестика",
-       g("И_лента_нового_захода"), [["old", "Нет в реестре", ""], ["old", ABS, ""]])
-    eq("скан в пути: лист ещё не перечитан, ничего не сказано", g("И_ждёт"), [0, []])
-    eq("дошёл — лист перечитан один раз (второе нажатие не в счёт), сказано один раз",
-       g("И"), [1, ["Подход 1 · 3 бутылки"], True, 0])
-
-    eq("скан в пути, лист уже запрошен и едет", g("И2_едет"), [1, 1, False])
-    eq("скан дошёл, пока лист ехал, — лист перечитан ещё раз, сказано один раз", g("И2"), [2, True, ["Подход 1 · 3 бутылки"]])
-
-    print("К. Ревизию завершили или отменили с другого телефона")
-    eq("скан уходит как обычно — зелёным", g("К_сразу"), ЗЕЛ)
-    eq("отказ: один запрос без повторов, сканер закрыт, «Ревизию уже завершили», вибрация ошибки, на сервере бутылки нет",
-       g("К"), [1, "sheet", True, False, ["Ревизию уже завершили"], ["error"], False])
-    eq("отменили — «Ревизию отменили»", g("К_отменили"), ["sheet", ["Ревизию отменили"]])
-    eq("крестик в завершённой — то же, скан на сервере остался", g("К_крестик"),
-       ["sheet", ["Ревизию уже завершили"], ["error"], True])
-
-    print("Л. Скан не сохранился уже после выхода")
-    eq("сказано одно «Не сохранилось · 1 скан», вибрация ошибки", g("Л"), [["Не сохранилось · 1 скан"], ["error"], False, 6])
-    eq("очередь не дождались: лист перечитан, «Подход 1 · 3 бутылки»", g("Л_поздно_до"), [["Подход 1 · 3 бутылки"], 0, False])
-    eq("скан дошёл позже — лист перечитан ещё раз, нового не сказано", g("Л_поздно"), [["Подход 1 · 3 бутылки"], 1, True])
-    eq("два скана не сохранились после перечитанного листа — сказано один раз про оба, лист перечитан раз",
-       g("Л_два"), [["Подход 1 · 3 бутылки", "Не сохранилось · 2 скана"], 1, 1])
-
-    eq("после выхода пришёл отказ — сказано его слово, не «Не сохранилось»; запрос один",
-       g("Л_отказ"), [["Ревизию уже завершили"], ["error"], 1])
-
-    eq("вышли и сразу вернулись в сканер: про несохранённый скан сказано один раз, лист поверх сканера не открыт, лента нового захода пуста",
-       g("Л_вернулись"), [["Не сохранилось · 1 скан"], 1, "scan", 0, []])
-
-    print("М. Состояние прохода приехало позже первых сканов")
-    eq("до ответа — в ленте бутылка этого захода", g("М_до"), [RED])
-    eq("после — она на месте, бутылка с вопросом добавлена ниже", g("М"), ["new " + RED + "✕", "old Нет в реестре"])
-    eq("состояние прошлого захода доехало в следующий — его счёт не тронут", g("М_чужой"), ["2", "2"])
-
-    print("Н. Остальные сканеры")
-    eq("у общей очереди срока ответа и «не повторять» нет; запрос без signal",
-       g("Н"), [0, None, [{"path": "/api/owner/qr/add", "signal": False}]])
-
-    print("О. Вёрстка")
-    src = open(PAGE, encoding="utf-8").read()
+    print("\nП. Вёрстка")
+    for роль, путь in СТРАНИЦА.items():
+        src = open(путь, encoding="utf-8").read()
+        m = re.search(r"\.rs-audit-summary\{([^}]*)\}", src)
+        eq(f"{роль}: строка о подходе — обычный блок листа, не поверх кнопок", bool(m) and not re.search(r"position\s*:|z-index", m.group(1)), True)
+        # Айфон в Telegram во весь экран: нижний отступ телефона отнимал место у нижнего
+        # блока, и карточка «Другой район» резалась. Подгонка стоит после стилей сканера:
+        # на высоком экране ужимает ленту и отступ кнопки ровно на съеденное (снято в
+        # браузере на 19 размерах, 22 дек 2026).
+        a, b = src.find("<style data-revision-lens>"), src.find("<style data-revision-fit>")
+        блок = src[b:src.find("</style>", b)] if b > 0 else ""
+        eq(f"{роль}: подгонка нижнего блока под высокий экран с отступом телефона — одна, после стилей сканера",
+           (src.count("<style data-revision-fit>"), 0 < a < b, "@container rs (min-height:830.01px)" in блок,
+            "--rs-lost:max(0px,calc(var(--safe-bottom,env(safe-area-inset-bottom,0px)) - clamp(11px,2.1cqh,20px)))" in блок,
+            ".rs-logbar{height:max(38px,calc(clamp(37px,5.7cqh,53px) - var(--rs-lost)*.55))}" in блок,
+            ".rs-back{margin-top:max(7px,calc(clamp(11px,1.9cqh,18px) - var(--rs-lost)*.6))}" in блок), (1, True, True, True, True, True))
+    src = open(СТРАНИЦА["star"], encoding="utf-8").read()
     m = re.search(r"body:has\(#stkOv\.show:not\(\.scan-live\) #stkFoot \.qb-ghost\) \.toast\{bottom:calc\((\d+)px \+ var\(--safe-bottom\)\)\}", src)
-    eq("сообщение над подвалом идущей ревизии (подвал в две кнопки ≈ 145 px)", bool(m) and int(m.group(1)) >= 150, True)
-    eq("идущая ревизия — единственный лист склада с серой кнопкой в подвале",
+    eq("STAR: прочие сообщения листа идущей ревизии — над подвалом (подвал в две кнопки ≈ 145 px)", bool(m) and int(m.group(1)) >= 150, True)
+    # Спрятанная шторка «Бутылка» стоит под нижним краем экрана поверх всего и тенью
+    # (22 px вверх, размытие 50) ложится на нижние ~70 px. На золотой кнопке сканера это
+    # было тёмным пятном (снято в браузере 22 дек 2026: STAR и водитель расходились
+    # только этим). У водителя своя шторка спрятана вместе с тенью (visibility:hidden).
+    eq("STAR: пока открыт сканер ревизии, спрятанная шторка «Бутылка» не бросает тень на его низ; открытая — как была",
+       (src.count("body:has(#audCam.rs-live) .scan-info:not(.on){box-shadow:none}"),
+        bool(re.search(r"\n\.scan-info\{[^}]*z-index:601;[^}]*box-shadow:[^;}]*0 -22px 50px rgba\(0,0,0,\.6\)[^}]*transform:translateY\(101%\)", src)),
+        bool(re.search(r"#audScr \.scan-info\{[^}]*visibility:hidden;transform:translateY\(101%\)", open(СТРАНИЦА["driver"], encoding="utf-8").read()))),
+       (1, True, True))
+    eq("STAR: идущая ревизия — единственный лист склада с серой кнопкой в подвале",
        re.findall(r'<button class="qb qb-ghost" onclick="(aud\w+)\(\)"', src), ["audCancel"])
 
     print()

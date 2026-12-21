@@ -1,419 +1,306 @@
-"""STAR → склад → ревизия, сканер: пока камера стоит на коде, под рамкой видно
-название этой бутылки и район, на котором она числится, — как в «Проверке
-бутылки» (владелец, 10 дек 2026: «сделай еще чтобы во время ревизии я так же
-видел название и район»).
+"""Сканер ревизии, STAR и водитель: пока камера стоит на коде, под окном прицела
+видно название этой бутылки и район, на котором она числится (владелец, 10 дек
+2026: «сделай еще чтобы во время ревизии я так же видел название и район»).
 
-Было: под рамкой стояла только подсказка («Наведите на код», «Ищу код…»),
-название последней бутылки — в плашке слева сверху, района не было нигде.
+До 22 дек 2026 это была плашка под рамкой прежней камеры. С 22 дек сканер
+ревизии — новый экран (пакет владельца «Сканер V2»): название, район и счёт
+позиции стоят в карточке под окном прицела, и появляются они только после
+ответа сервера. Тест держит то же требование на новом экране, в обеих
+страницах одним сценарием.
 
-Проверяем исполнением настоящего кода страницы: из owner/index.html вынимаются
-SCAN (его _loop решает, новый это код, тот же или к нему вернулись), очередь
-отправки SCANQ, audScanOpen, audScanClose, audSave, audDone и всё, что рисует
-плашку и слово на рамке. Камеры и распознавания нет: вместо jsQR — расписание
-«что в кадре», вместо сервера — ответы по коду, вместо часов и таймеров —
-свои, чтобы секунды шли по команде.
+Исполняем настоящий код страниц на стенде tools/aud_lens_stand.js: блок
+сканера, SCAN (его _loop решает, новый это код, тот же или к нему вернулись),
+api.js; камера («что в кадре»), сеть, часы — по команде теста.
 
-  A. До первого кадра под рамкой «Наведите на код»; кода нет — подсказки как
-     раньше: пусто, через 3,5 с «Ищу код…», через 7 с «Не вижу код».
-  B. Навели на бутылку района: пока сервер не ответил — плашка пустая, на рамке
-     «посчитана»; ответил — под рамкой название и район.
-  C. Камеру держат: название стоит, слово на рамке держится, пока код перед
-     камерой (с 21 дек 2026: раньше оно гасло через 6 с, хотя бутылку держали).
-  D. Код читается не в каждом кадре — название не мигает.
+  A. До первого кода в карточке «Наведите на код» и район ревизии; кода нет —
+     через 3,5 с «Ищу код…», через 7 с «Не вижу код»; сигналов нет.
+  B. Навели на бутылку района: пока сервер не ответил — «Проверяю…» и код, без
+     названия; ответил — название, район и счёт позиции.
+  C. Камеру держат: название стоит, подсказка поверх не ложится.
+  D. Код читается не в каждом кадре — название не мигает, запрос один.
   E. Камеру отвели: название держится, пока не прошло SCAN.GAP_MS без кода,
-     потом уходит.
-  F. Навели снова на посчитанную: «уже посчитана» и её название с районом
-     сразу; отвели — слово гаснет раньше названия.
-  G. Не из реестра: «Нет в реестре» красным, района нет.
-  H. Ответ пришёл, когда камеру уже отвели: название не всплывает; навели на ту
-     же ещё раз — название сразу.
+     потом — подсказка.
+  F. Навели снова на посчитанную: «Уже посчитана» и её название сразу, без
+     запроса; у бутылки с другого района — откуда она.
+  G. Не из реестра: «Нет в реестре» красным, названия и района нет.
+  H. Ответ пришёл, когда камеру уже отвели: карточка ждала его — сигнал и
+     плашка в ленте; отвели давно — плашка и счёт без сигнала. Навели на ту же
+     ещё раз — название сразу.
   I. С одной бутылки сразу на бутылку другого района: пока про вторую нет
-     ответа, названия первой нет; ответ — её название и её район.
-  J. Бутылка посчитана в прошлом подходе: название и район видны.
-  K. Запрос не дошёл: «не сохранилось», названия нет.
+     ответа, названия первой нет; ответ — её название и её маршрут.
+  J. Бутылка посчитана в прошлом подходе: название видно, «Учтена ранее».
+  K. Запрос не дошёл: «Не сохранилось», названия нет.
   L. Нет названия позиции — стоит метка.
   M. Новый заход в сканер начинает с чистой памяти.
-  N. «Вернуться к результату» посреди показа и ответ после выхода: подсказку
-     другого сканера не трогают. Выход ждёт, пока сервер получит сканы подхода
-     (с 21 дек 2026), — лист под сканером перечитывается после них.
-  V. Подсказка стёрла название, а камера снова на той же бутылке — название
-     рисуется заново, а не считается «уже стоящим».
-  P. Название с «&» и «<» не становится разметкой; район — своей строкой.
+  P. Название с «&» и «<» не становится разметкой — в карточке, в ленте и в
+     окне бутылки; район — своей строкой.
   Q. Списанная — название и район; убранная из реестра — «Нет в реестре».
-  S. Подсказка «Ищу код…» не ложится поверх названия.
-  T. Остальные сканеры: общий qrIdle гасит слово на рамке и ведёт подсказку,
-     как прежде.
-  O. Вёрстка: плашка одна, вид названия общий с «Проверкой бутылки».
+  T. Остальные сканеры STAR: общие qrIdle и qrFlash на месте, сканер ревизии
+     их не трогает.
+  O. Вёрстка: карточка одна; полное название — в окне бутылки.
 
     python3 tools/test_aud_aim_name.py
 """
 import json, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGE = os.path.join(ROOT, "owner", "index.html")
+СТРАНИЦА = {"star": os.environ.get("AMBAR_OWNER_PAGE") or os.path.join(ROOT, "owner", "index.html"),
+            "driver": os.environ.get("AMBAR_DRIVER_PAGE") or os.path.join(ROOT, "driver", "index.html")}
 FAIL = []
 
 
 def eq(имя, дали, ждём):
     ок = дали == ждём
     print(("  ok  " if ок else "  FAIL") + f" {имя}: {дали!r}" + ("" if ок else f" ≠ {ждём!r}"))
-    if not ок: FAIL.append(имя)
+    if not ок:
+        FAIL.append(имя)
 
 
 УЗЕЛ = r"""
-const fs = require('fs');
-const src = fs.readFileSync(process.argv[2], 'utf8');
-const need = (re, what) => { const m = src.match(re);
-  if(!m){ console.log(JSON.stringify({error: 'на странице нет: ' + what})); process.exit(0); }
-  return m[0]; };
-const opt = re => { const m = src.match(re); return m ? m[0] : ''; };
-
-// ── часы и таймеры по команде ──────────────────────────────────────────────
-let NOW = 1700000000000, TID = 0; const TIMERS = new Map();
-const fakeDate = {now: () => NOW};
-const setT = (fn, ms) => { TIMERS.set(++TID, {at: NOW + (ms || 0), fn}); return TID; };
-const clearT = id => { TIMERS.delete(id); };
-const flush = () => new Promise(r => setImmediate(r));
-async function tick(ms){
-  const end = NOW + ms;
-  for(;;){
-    let next = null;
-    for(const [id, t] of TIMERS) if(t.at <= end && (!next || t.at < next.t.at)) next = {id, t};
-    if(!next) break;
-    NOW = Math.max(NOW, next.t.at); TIMERS.delete(next.id); next.t.fn(); await flush();
-  }
-  NOW = end;
-}
-
-// ── экран: слой камеры со своей разметкой ──────────────────────────────────
-const plain = h => h.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
-let DOM = {};
-const el = (cls, txt) => { const e = {className: cls || '', html: txt || '', offsetWidth: 1, style: {}, kids: {}, id: ''};
-  // innerHTML слоя: каждому узлу разметки с id — свой элемент (kids).
-  Object.defineProperty(e, 'innerHTML', {get: () => e.html, set: v => { e.html = String(v); e.kids = {};
-    const re = /<(\w+)((?:\s+[\w-]+(?:="[^"]*")?)*)\s*\/?>([^<]*)/g; let m;
-    while((m = re.exec(e.html))){
-      const id = (m[2].match(/\bid="([^"]*)"/) || [])[1]; if(!id) continue;
-      e.kids[id] = el((m[2].match(/\bclass="([^"]*)"/) || [])[1] || '', m[3].trim()); } }});
-  // textContent — как у настоящего узла: буквы без разметки; район лежит в <i>.
-  Object.defineProperty(e, 'textContent', {get: () => plain(e.html.replace(/<[^>]*>/g, '')),
-    set: v => { e.html = String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }});
-  const set = () => new Set(e.className.split(/\s+/).filter(Boolean));
-  e.classList = {
-    add: (...k) => { const s = set(); k.forEach(x => s.add(x)); e.className = [...s].join(' '); },
-    remove: (...k) => { const s = set(); k.forEach(x => s.delete(x)); e.className = [...s].join(' '); },
-    toggle: (k, on) => { const s = set(); (on === undefined ? !s.has(k) : on) ? s.add(k) : s.delete(k); e.className = [...s].join(' '); },
-    contains: k => set().has(k)};
-  e.appendChild = c => { DOM[c.id] = c; Object.assign(DOM, c.kids); };
-  e.remove = () => { if(DOM[e.id] === e) delete DOM[e.id];
-    for(const k in e.kids) if(DOM[k] === e.kids[k]) delete DOM[k]; };
-  return e; };
-const page0 = () => { DOM = {stkOv: el('ov'), stkBackBtn: el(''), stkMid: el(''), stkFoot: el('')}; };
-const document = {
-  getElementById: id => DOM[id] || null,
-  createElement: () => el(''),
-  // на странице плашку ищут внутри слоя камеры ревизии: «#audCam #qrHint»
-  querySelector: sel => { const [a, b] = String(sel).split(/\s+/).map(s => s.replace(/^#/, ''));
-    return (DOM[a] && DOM[a].kids && DOM[a].kids[b]) || null; }};
-
-// ── сервер: что он знает про код ───────────────────────────────────────────
-const B2 = {home: 'bbay', home_code: 'B2', home_name: 'Бизнес Бей'};
-const BOOK = {
-  A: {verdict: 'ok', label: 'tan#000002', name: 'Tanqueray 1 ltr', product_id: 'p59', ...B2},
-  B: {verdict: 'alien', label: '', name: '', product_id: '', home: '', home_code: '', home_name: ''},
-  C: {verdict: 'ok', label: 'abs#000004', name: 'Absolut 1 ltr', product_id: 'p1', ...B2},
-  C2: {verdict: 'ok', label: 'abs#000005', name: 'Absolut 1 ltr', product_id: 'p1', ...B2},
-  D: {verdict: 'other', label: 'abs#000011', name: 'Absolut 1 ltr', product_id: 'p1',
-      home: 'tecom', home_code: 'B5', home_name: 'Тиком', foreign_run: 1, foreign_stop: 5},
-  J: {verdict: 'ok', label: 'red#000001', name: 'Red Label 1 ltr', product_id: 'p10', ...B2},
-  K: {verdict: 'ok', label: 'cor#000001', name: 'Corona 0.33 bottle', product_id: 'p43', ...B2},
-  L: {verdict: 'ok', label: 'old#000009', name: '', product_id: 'p97', ...B2},
-  P: {verdict: 'ok', label: 'moe#000002', name: 'Moet & Chandon <Brut> 0.75', product_id: 'p77', ...B2},
-  W: {verdict: 'written', label: 'red#000003', name: 'Red Label 1 ltr', product_id: 'p10', ...B2},
-  X: {verdict: 'alien', label: 'dru#000001', name: 'Drumshanbo 0.7', product_id: 'p63', ...B2},
-};
-const INAUDIT = new Set(['J']);          // J посчитана в прошлом подходе
-const PENDING = []; let FAILALL = false; const POSTS = [];
-const ownerApi = {ownerFetch(path, o){
-  if(!o || o.method !== 'POST') return Promise.resolve({counts: {}, total: INAUDIT.size, odd: []});
-  const code = o.body.code; POSTS.push(code);
-  return new Promise((res, rej) => PENDING.push(() => {
-    if(FAILALL) return rej(new Error('сеть'));
-    const fresh = !INAUDIT.has(code); INAUDIT.add(code);
-    res({ok: true, new: fresh, code, count: 1, unit: 1, total: INAUDIT.size, positions: 1,
-         foreign_run: 0, foreign_stop: 5, ...BOOK[code]}); }));
-}};
-async function answer(){ while(PENDING.length) PENDING.shift()(); await flush(); await flush(); }
-
-// ── настоящий код страницы ─────────────────────────────────────────────────
-let FRAME = null;                        // что сейчас в окне рамки
-const jsQR = () => FRAME ? {data: FRAME} : null;
-const page = [
-  need(/const SCAN = \{[\s\S]*?\n\};/, 'SCAN'),
-  need(/\nconst SCANQ = \{[\s\S]*?\n\};/, 'SCANQ'),
-  need(/\nlet AUD = \{[^\n]*\n/, 'AUD'), need(/\nlet AUDQ = null;[^\n]*\n/, 'AUDQ'),
-  need(/\nfunction audQ\(\)\{[\s\S]*?\n\}\n/, 'audQ'),
-  need(/\nconst AUD_V = \{[\s\S]*?\n\};/, 'AUD_V'),
-  need(/\nconst AUD_NO = \{[^\n]*\n/, 'AUD_NO'), need(/\nfunction _audHap\(k\)\{[\s\S]*?\n\}\n/, '_audHap'),
-  need(/\nfunction escS\(s\)\{[^\n]*\}\n/, 'escS'),
-  need(/\nconst FLASH = \{[\s\S]*?\n\};/, 'FLASH'),
-  need(/\nlet _flashT = null, _flashAt = 0, _holdAt = 0, _flashOn = false;\n/, 'состояние слова на рамке'),
-  need(/\nfunction qrFlashClear\(\)\{[\s\S]*?\n\}\n/, 'qrFlashClear'),
-  need(/\nfunction qrFlash\(kind, say\)\{[\s\S]*?\n\}\n/, 'qrFlash'),
-  need(/\nfunction qrHold\(\)\{[^\n]*\}\n/, 'qrHold'),
-  opt(/\nfunction qrFlashFade\(\)\{[\s\S]*?\n\}\n/),
-  need(/\nfunction qrIdle\(sinceMs, frames, fps\)\{[\s\S]*?\n\}\n/, 'qrIdle'),
-  need(/\nasync function audScanOpen\(\)\{[\s\S]*?\n\}\n/, 'audScanOpen'),
-  need(/\nasync function audScanClose\(молча\)\{[\s\S]*?\n\}\n/, 'audScanClose'),
-  need(/\nasync function audDrain\(мс\)\{[\s\S]*?\n\}\n/, 'audDrain'),
-  need(/\nfunction audLate\(err, проход\)\{[\s\S]*?\n\}\n/, 'audLate'),
-  need(/\nfunction audLostSay\(проход\)\{[\s\S]*?\n\}\n/, 'audLostSay'),
-  opt(/\nlet _audAimT = null;\n/), opt(/\nfunction audAim\(code\)\{[\s\S]*?\n\}\n/),
-  opt(/\nfunction audRepeat\(code\)\{[\s\S]*?\n\}\n/),
-  opt(/\nfunction audIdle\(sinceMs, frames, fps\)\{[\s\S]*?\n\}\n/),
-  opt(/\nfunction audAimPaint\(\)\{[\s\S]*?\n\}\n/),
-  need(/\nasync function audLoadState\(\)\{[\s\S]*?\n\}\n/, 'audLoadState'),
-  need(/\nfunction audSave\(code, rid\)\{[\s\S]*?\n\}\n/, 'audSave'),
-  need(/\nfunction audDone\(err, r, job\)\{[\s\S]*?\n\}\n/, 'audDone'),
-].join('\n');
-const api = new Function('jsQR', 'requestAnimationFrame', 'cancelAnimationFrame', 'navigator', 'document',
-  'SFX', 'AmbarTorch', 'Telegram', 'ownerApi', 'setTimeout', 'clearTimeout', 'Date',
-  '_setRail', 'scanLive', '_stkHead', 'qrTorchShow', '_meName', 'audPaint', 'audChipSet', 'audForeign', '_audU',
-  'scanDeny', 'audOpen', '_toast', 'fmt', 'pluralize', 'audPage', 'qrGlare', 'audRefresh',
-  page + `
-  let STK = {view: 'sheet', district: 'bbay',
-             sheet: {district: 'bbay', district_code: 'B2', district_name: 'Бизнес Бей', day: '2026-12-10', rows: [], sessions: []}};
-  return {SCAN, audScanOpen, audScanClose, qrFlash, qrIdle,
-          aim: () => (AUD.aim === undefined ? undefined : AUD.aim),
-          rows: () => AUD.rows.map(r => r.state)};`)(
-  jsQR, () => 0, () => {}, {}, document, {wake(){}, ok(){}, err(){}, warn(){}},
-  {screen(){}, has(){ return false; }, dimmable(){ return false; }},
-  {WebApp: {HapticFeedback: {notificationOccurred(){}, impactOccurred(){}, selectionChanged(){}}}},
-  ownerApi, setT, clearT, fakeDate,
-  () => {}, () => {}, () => {}, () => {}, () => 'Тест-старший', () => {}, () => {}, () => {}, () => 1,
-  () => {}, async () => {}, () => {}, n => String(n), (n, a) => a, () => {}, () => 'Блик', () => {});
-const {SCAN} = api;
-// Камеру не открываем: start только принимает то, что сканер ревизии ему даёт
-// (те же поля, что настоящий start), дальше работает настоящий _loop.
-SCAN.start = async function(v, onCode, onIdle, onRepeat, onHold){
-  Object.assign(this, {video: {readyState: 4, HAVE_ENOUGH_DATA: 4, isConnected: true, videoWidth: 1080, videoHeight: 1920,
-      clientWidth: 430, clientHeight: 932, parentElement: {classList: {contains: () => false}}},
-    onCode, onIdle, onRepeat, onHold, onLost: null, stream: {getTracks: () => []},
-    seen: new Set(), seenAt: new Map(), lastCode: null, missed: true, frames: 0, t0: NOW, lastHit: NOW,
-    lastDecode: -1e9, blind: 0, alt: false, cv: {width: 0, height: 0},
-    ctx: {drawImage(){}, getImageData(){ return {data: new Uint8ClampedArray(4)}; }}});
-  return true; };
-SCAN.stop = function(){ this.stream = null; };
-
-let TS = 0;
-// Кадр: прошло 100 мс, в окне рамки code (или пусто).
-async function frame(code){ await tick(100); FRAME = code || null; TS += 100; if(SCAN.stream) SCAN._loop(TS); await flush(); }
-async function frames(code, n){ for(let i = 0; i < n; i++) await frame(code); }
-// Название — буквы плашки без строки района; район — то, что в <i> под названием.
-const hint = () => (DOM.audCam && DOM.audCam.kids.qrHint) || null;
-const see = () => { const e = hint(); if(!e) return null;
-  const h = e.innerHTML, m = h.match(/<i>([\s\S]*?)<\/i>/);
-  return {под_рамкой: plain(h.replace(/<i>[\s\S]*?<\/i>/, '').replace(/<[^>]*>/g, '')), вид: e.className,
-          на_рамке: DOM.audCam.kids.qrBadge.textContent, район: m ? plain(m[1]) : ''}; };
-const out = {};
+const {makeStand} = require(process.argv[2]);
+const ROOT = process.argv[3], role = process.argv[4], page = process.argv[5];
+const O = {}, СБОЙ = [];
+const пункт = async (имя, fn) => { try{ await fn(); }catch(e){ СБОЙ.push(имя + ': ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); } };
+const новый = async o => { const S = makeStand({root: ROOT, role, page, ...(o || {})}); if(o && o.до) o.до(S); await S.open(); S.cues(); return S; };
+const навести = async (S, c, ms) => { S.show(c); await S.run(ms || 500); const k = S.card(); S.away(); await S.run(1000); return k; };
+const только_сканы = S => { S.net.only = c => c.m === 'POST' && c.name === '/scan'; };
 
 (async () => {
-  page0();
-  await api.audScanOpen();
-  out.A = see();
-  await frames(null, 5); out.A_пусто = see();
-  await frames(null, 32); out.A_ищу = see();             // 3,7 с без кода
-  await frames(null, 36); out.A_не_вижу = see();         // 7,3 с без кода
+  await пункт('A', async () => {
+    const S = await новый(); O.A = []; const t0 = S.now();
+    for(const t of [500, 2900, 200, 3300, 300, 3000]){ await S.run(t); O.A.push([S.now() - t0, S.card()]); }
+    O.A_тихо = [S.cues(), S.sent().length, S.film()];
+    S.show('r1'); await S.run(300); O.A_потом = S.card();
+  });
 
-  await frame('A'); out.B_ждём = see();
-  await answer(); out.B = see();
+  await пункт('B', async () => {
+    const S = await новый(); только_сканы(S); S.net.lag = 1500;
+    S.show('r1'); await S.run(1000); O.B_до = [S.card(), S.film(), S.cues()];
+    await S.run(800); O.B_после = [S.card(), S.film(), S.cues()];
+    // C. держат 12 секунд
+    S.net.lag = 0; const c = [];
+    for(let i = 0; i < 4; i++){ await S.run(3000); c.push(S.card()[1] + ' · ' + S.card()[3]); }
+    O.C = [c, S.cues(), S.scans().length, S.document.querySelectorAll('.rs-verdict .rs-result').length];
+  });
 
-  await frames('A', 30); out.C = see();                  // 3 секунды на той же бутылке
-  await frames('A', 35); out.C_долго = see();            // 6,5 с на бутылке: слово всё ещё стоит
+  await пункт('D', async () => {
+    const S = await новый();
+    for(let i = 0; i < 20; i++){ if(i % 2) S.away(); else S.show('r1'); await S.run(100); }       // код в каждом втором кадре
+    O.D = [S.card(), S.cues(), S.scans().length];
+    const вид = new Set();
+    for(let i = 0; i < 24; i++){ if(i % 4) S.away(); else S.show('r1'); await S.run(100); вид.add(S.card()[1] + ' · ' + S.card()[3]); }   // в каждом четвёртом
+    O.D.push([...вид], S.cues(), S.scans().length);
+  });
 
-  const d = [];                                          // читается через кадр: 1 из 3
-  for(let i = 0; i < 12; i++){ await frame(i % 3 ? null : 'A'); d.push(see().под_рамкой); }
-  out.D = [...new Set(d)];
+  await пункт('E', async () => {
+    const S = await новый(); S.show('r1'); await S.run(400); S.cues(); S.away();
+    O.E = [S.eval('SCAN.GAP_MS')];
+    await S.run(800); O.E.push(S.card()); await S.run(300); O.E.push(S.card(), S.cues());
+  });
 
-  await frames('A', 2);
-  await frames(null, 8); out.E_ещё = see();              // 0,8 с без кода
-  await frames(null, 3); out.E_ушла = see();             // 1,1 с без кода
+  await пункт('F', async () => {
+    const S = await новый(); O.F = {};
+    for(const c of ['r1', 'x1', 'w1', 'zz']){
+      await навести(S, c); S.cues(); const n = S.sent().length;
+      S.show(c); await S.run(200); const k = S.card(); await S.run(300);
+      O.F[c] = [k, S.cues(), S.sent().length - n]; S.away(); await S.run(1000); }
+  });
 
-  await frames(null, 15);
-  await frame('A'); out.F = see();
-  await frames(null, 8); out.F_отвели = see();           // слово погасло, название ещё стоит
+  await пункт('G', async () => {
+    const S = await новый(); S.show('zz'); await S.run(400);
+    O.G = [S.card(), S.one('.rs-verdict .rs-route') ? 'маршрут' : 'нет', S.total(), S.film()];
+  });
 
-  await frames(null, 15);
-  await frame('B'); await answer(); out.G = see();
+  await пункт('H', async () => {
+    let S = await новый(); только_сканы(S); S.net.lag = 2500;
+    S.show('r1'); await S.run(300); S.away(); await S.run(1200); O.H_ждёт = [S.card(), S.film(), S.cues()];
+    await S.run(1500); O.H_пришёл = [S.card(), S.film(), S.cues(), S.total()];
+    S.net.lag = 0; const n = S.sent().length; S.show('r1'); await S.run(300); O.H_снова = [S.card(), S.cues(), S.sent().length - n];
+    S = await новый(); только_сканы(S); S.net.lag = 5000;
+    S.show('a1'); await S.run(300); S.away(); await S.run(3800); O.H_давно = [S.card()[1], S.film(), S.total()];
+    await S.run(1500); O.H_тихо = [S.card()[1], S.film(), S.total(), S.cues()];
+  });
 
-  await frames(null, 15);
-  await frame('C'); await frames(null, 14);              // ответа нет, камеру отвели
-  await answer(); out.H_поздно = see();
-  await frames(null, 15);
-  await frame('C'); out.H_снова = see();
+  await пункт('I', async () => {
+    const S = await новый(); S.show('r1'); await S.run(400); S.cues();
+    только_сканы(S); S.net.lag = 1500; S.show('x1'); await S.run(700); O.I_до = [S.card(), S.cues()];
+    await S.run(1200); O.I_после = [S.card(), S.cues()];
+  });
 
-  await frames(null, 15);
-  await frame('A'); await frame('D'); out.I_ждём = see();   // с A сразу на D
-  await answer(); out.I = see();
+  await пункт('J', async () => {
+    const S = await новый({до: S => { S.srv.scan({code: 'r1', ses: 'прошлый', rid: 'прошлый'}); S.srv.scan({code: 'x1', ses: 'прошлый', rid: 'прошлый2'}); }});
+    O.J = [S.total(), S.film()];
+    S.show('r1'); await S.run(400); O.J.push(S.card(), S.cues(), S.scans().length); S.away(); await S.run(1000); S.cues();
+    S.show('x1'); await S.run(400); O.J.push(S.card());
+  });
 
-  await frames(null, 15);
-  await frame('J'); await answer(); out.J = see();
+  await пункт('K', async () => {
+    const S = await новый(); только_сканы(S); S.net.down = 6; S.show('r1'); await S.run(7500);
+    O.K = [S.card(), S.film()];
+  });
 
-  await frames(null, 15);
-  FAILALL = true;
-  for(let i = 0; i < 80; i++){ await frame('K'); await answer(); }   // шесть попыток, камера на бутылке
-  FAILALL = false; out.K = see(); out.K_строка = api.rows()[0];
+  await пункт('L', async () => {
+    const S = await новый(); S.show('n1'); await S.run(400); O.L = [S.card(), S.film()];
+    S.pressChip(0, 'd'); O.L.push(S.panel());
+  });
 
-  await frames(null, 15);
-  await frame('L'); await answer(); out.L = see();
+  await пункт('M', async () => {
+    const S = await новый(); await навести(S, 'r1'); S.press('Вернуться к результату'); await S.run(900);
+    S.eval('audScanOpen()'); await S.run(200); S.cues();
+    O.M = [S.card(), S.film(), S.eval('SCAN.seen.size')]; const n = S.sent().length;
+    S.show('r1'); await S.run(400); O.M.push(S.card(), S.sent().length - n, S.scans().at(-1).ses !== S.scans()[0].ses);
+  });
 
-  await frames(null, 15);
-  await frame('P'); await answer(); out.P = see(); out.P_сырьё = hint().innerHTML;
+  await пункт('P', async () => {
+    const S = await новый({до: S => { S.srv.lines[0].name = 'Tom & <b>Jerry</b> <i>'; }});
+    S.show('r1'); await S.run(400);
+    const span = S.one('.rs-verdict .rs-line span'), chip = S.one('.rs-film .rs-chip span b'), res = S.one('.rs-verdict .rs-result');
+    O.P = [span.innerHTML, span.children.length, S.txt(span), chip.innerHTML, chip.children.length];
+    O.P_строки = [res.children.map(c => c.className), S.txt(res.querySelector('.rs-note')), !!res.querySelector('.rs-line .rs-note')];
+    S.away(); await S.run(1000); S.pressChip(0, 'd'); const t = S.one('.rs-dialog #rs-title');
+    O.P.push(t.innerHTML, t.children.length, S.warnings.length);
+    // чужой район с «<» в названии района
+    const T = await новый({до: S => { S.srv.homes.d3.name = 'Тре<u>тий'; }});
+    T.show('x1'); await T.run(400); const r = T.one('.rs-verdict .rs-route');
+    O.P_район = [T.card()[2], r.querySelectorAll('u').length, r.innerHTML.includes('&lt;u&gt;')];
+  });
 
-  await frames(null, 15);
-  await frame('W'); await answer(); out.Q_списана = see();
-  await frames(null, 15);
-  await frame('X'); await answer(); out.Q_убрана = see();
+  await пункт('Q', async () => {
+    const S = await новый(); O.Q = [await навести(S, 'w1'), await навести(S, 's1')];
+    S.srv.reg = () => null;                               // код убрали из реестра
+    O.Q.push(await навести(S, 'r9'));
+  });
 
-  await frames(null, 40); out.S_ищу = see();              // 4 с без кода
-  await frame('A'); out.S_название = see();
-  await frames(null, 8); out.S_держится = see();
-  await frames(null, 3); out.S_ушло = see();
+  await пункт('T', async () => {
+    const S = makeStand({root: ROOT, role, page});
+    O.T = role === 'star' ? ['function qrIdle(', 'function qrFlash(', 'function scanLive('].filter(x => !S.src.includes(x)) : [];
+    O.T_сканер = ['qrIdle', 'qrFlash', 'qrTip', 'audHint', 'chk-name', 'scan-tip'].filter(x => S.lensSrc.includes(x));
+  });
 
-  out.запросов = POSTS.length; out.бутылок_впервые = new Set(POSTS).size;
-
-  // новый заход в сканер
-  await api.audScanClose(); await tick(600);
-  out.M_слой_убран = !DOM.audCam;
-  await api.audScanOpen();
-  out.M_открыт = see();
-  await frame('A'); out.M_ждём = see();
-  await answer(); out.M = see();
-
-  // выход посреди показа; ответ про новую бутылку приходит уже после выхода
-  await frames(null, 15);
-  await frame('C2');
-  await frame('A');
-  const выход = api.audScanClose();                      // ждёт, пока сервер получит C2
-  await flush();
-  out.N_камера = api.aim();
-  // слой ещё уезжает (0,48 с), камера работает: кадр без кода, потом та же бутылка
-  await frame(null); out.V_подсказка = see();
-  await frame('A'); out.V = see();
-  await tick(600);
-  DOM.qrHint = el('scan-tip', 'Наведите на QR-код');       // подсказка другого сканера
-  DOM.qrFrame = el('scan-frame'); DOM.qrBadge = el('scan-badge');
-  await answer(); await tick(3000);
-  await выход;
-  out.N = {html: DOM.qrHint.innerHTML, вид: DOM.qrHint.className};
-
-  // другой сканер на общем qrIdle
-  api.qrFlash('ok'); out.T_слово = DOM.qrBadge.textContent;
-  await tick(800); api.qrIdle(800, 8, 10);
-  out.T_погасло = {на_рамке: DOM.qrBadge.textContent, под_рамкой: DOM.qrHint.textContent, вид: DOM.qrHint.className};
-  api.qrIdle(4000, 40, 10); out.T_ищу = {под_рамкой: DOM.qrHint.textContent, вид: DOM.qrHint.className};
-  api.qrIdle(8000, 80, 10); out.T_не_вижу = {под_рамкой: DOM.qrHint.textContent, вид: DOM.qrHint.className};
-
-  console.log(JSON.stringify(out));
-})().catch(e => { console.log(JSON.stringify({error: String(e && e.stack || e)})); });
+  console.log(JSON.stringify({O, СБОЙ}));
+})().catch(e => { console.error(e); process.exit(1); });
 """
 
 
-def сцена():
-    with tempfile.TemporaryDirectory() as t:
-        js = os.path.join(t, "run.js")
+def узел(роль):
+    with tempfile.TemporaryDirectory() as d:
+        js = os.path.join(d, "s.js")
         open(js, "w", encoding="utf-8").write(УЗЕЛ)
-        r = subprocess.run(["node", js, PAGE], capture_output=True, text=True, timeout=120)
+        r = subprocess.run(["node", js, os.path.join(ROOT, "tools", "aud_lens_stand.js"), ROOT, роль, СТРАНИЦА[роль]],
+                           capture_output=True, text=True, timeout=180)
     if r.returncode or not r.stdout.strip():
-        eq("узел выполнил сканер ревизии", (r.returncode, r.stderr.strip()[-600:]), (0, ""))
-        return {}
-    v = json.loads(r.stdout.strip().splitlines()[-1])
-    if "error" in v:
-        eq("сканер ревизии исполнился", v["error"][:600], "")
-        return {}
-    return v
+        print(r.stderr[-2500:])
+        return None
+    return json.loads(r.stdout.strip().splitlines()[-1])
 
 
-def вёрстка():
-    src = open(PAGE, encoding="utf-8").read()
-    m = re.search(r"\nasync function audScanOpen\(\)\{[\s\S]*?\n\}\n", src)
-    слой = m.group(0) if m else ""
-    eq("O. под рамкой сканера ревизии одна плашка, до скана в ней подсказка",
-       re.findall(r'<div class="scan-tip" id="qrHint">([^<]*)</div>', слой), ["Наведите на код"])
-    css = re.search(r"\n\.scan-tip\.chk-name\{([^}]*)\}", src)
-    eq("O. вид названия — общий с «Проверкой бутылки»", bool(css), True)
-    правило = css.group(1) if css else ""
-    eq("O. название переносится, а не режется точками", "white-space:normal" in правило, True)
-    eq("O. название не гасится прозрачностью", "opacity" in правило, False)
-    eq("O. не из реестра — красным", bool(re.search(r"\n\.scan-tip\.chk-name\.alien\{[^}]*color:#FF8A8A", src)), True)
-    район = re.search(r"\n\.scan-tip\.chk-name i\{([^}]*)\}", src)
-    eq("O. район стоит своей строкой под названием", bool(район and "display:block" in район.group(1)), True)
+НЕТ = ["neutral", "Наведите на код", "B4 Четвёртый", "Сканер ревизии", ""]
+ИЩУ = ["neutral", "Ищу код…", "B4 Четвёртый", "Сканер ревизии", ""]
+НЕ_ВИЖУ = ["neutral", "Не вижу код", "B4 Четвёртый", "Сканер ревизии", ""]
+RED = "Red Label"
+СВОЯ = ["ok", "Посчитана", "B4 Четвёртый", RED, "1 / 3"]
+ЗВУК = ["hap:success", "tone:740"]
+ПОВТОР = ["hap:light", "tone:523", "tone:523", "hap:light"]
+МАРШРУТ = "Числилась B3 Третий → Найдена B4 Четвёртый"
+
+
+def проверить(роль, R):
+    O = R["O"]
+    g = O.get
+    print(f"\n══ {'STAR' if роль == 'star' else 'водитель'} ══")
+    eq("сценарий дошёл до конца, ни один пункт не оборвался", R["СБОЙ"], [])
+
+    eq("A. кода нет: «Наведите на код» с районом ревизии → с 3,5 с «Ищу код…» → с 7 с «Не вижу код»", g("A"),
+       [[500, НЕТ], [3400, НЕТ], [3600, ИЩУ], [6900, ИЩУ], [7200, НЕ_ВИЖУ], [10200, НЕ_ВИЖУ]])
+    eq("A. подсказки без сигналов, запросов и плашек", g("A_тихо"), [[], 1 if роль == "star" else 2, []])
+    eq("A. после долгого поиска бутылка считается как обычно", g("A_потом"), СВОЯ)
+
+    eq("B. сервер ещё не ответил: «Проверяю…» и код — названия нет, плашка без крестика, сигнала нет", g("B_до"),
+       [["neutral", "Проверяю…", "Жду ответа", "QR · r1", "В очереди"], [["neutral", "QR · r1", "Проверяю…", False]], []])
+    eq("B. ответил: название, район, счёт позиции", g("B_после"), [СВОЯ, [["ok", RED, "Посчитана", True]], ЗВУК])
+    eq("C. держат 12 с: название стоит, подсказка поверх не ложится, сигналов и запросов нет, карточка одна", g("C"),
+       [["Посчитана · " + RED] * 4, [], 1, 1])
+    eq("D. код в каждом втором кадре, потом в каждом четвёртом: название не мигает, запрос и сигнал один", g("D"),
+       [СВОЯ, ЗВУК, 1, ["Посчитана · " + RED], [], 1])
+    eq("E. отвели: 0,8 с название ещё стоит, после SCAN.GAP_MS — подсказка, без сигнала", g("E"), [900, СВОЯ, НЕТ, []])
+
+    f = g("F") or {}
+    eq("F. снова на посчитанную: «Уже посчитана» и название сразу, запроса нет", f.get("r1"),
+       [["duplicate", "Уже посчитана", "Счёт не изменён", RED, "1 / 3"], ПОВТОР, 0])
+    eq("F. снова на бутылку с другого района: видно, откуда она", f.get("x1"),
+       [["duplicate", "Уже посчитана", "Счёт не изменён B3 → B4", RED, "2 / 3"], ПОВТОР, 0])
+    eq("F. снова на списанную и на код не из реестра: их слово при них", [f.get("w1"), f.get("zz")],
+       [[["duplicate", "Уже посчитана", "Счёт не изменён Была списана", RED, "3 / 3"], ПОВТОР, 0],
+        [["duplicate", "Уже посчитана", "Счёт не изменён Нет в реестре", "QR · zz", ""], ПОВТОР, 0]])
+
+    eq("G. не из реестра: красным, вместо названия код, района и маршрута нет, счёт района не тронут", g("G"),
+       [["unknown", "Нет в реестре", "Счёт не изменён", "QR · zz", ""], "нет", "0 / 9", [["unknown", "QR · zz", "Нет в реестре", True]]])
+
+    eq("H. отвели до ответа: карточка ждёт его", g("H_ждёт"),
+       [["neutral", "Проверяю…", "Жду ответа", "QR · r1", "В очереди"], [["neutral", "QR · r1", "Проверяю…", False]], []])
+    eq("H. ответ пришёл: сигнал, плашка с названием, счёт; карточка вернулась к подсказке", g("H_пришёл"),
+       [НЕТ, [["ok", RED, "Посчитана", True]], ЗВУК, "1 / 9"])
+    eq("H. навели на ту же ещё раз — название сразу, без запроса", g("H_снова"),
+       [["duplicate", "Уже посчитана", "Счёт не изменён", RED, "1 / 3"], ПОВТОР, 0])
+    eq("H. отвели давно (ответ через 5 с): в карточке уже подсказка", g("H_давно"),
+       ["Ищу код…", [["neutral", "QR · a1", "Проверяю…", False]], "0 / 9"])
+    eq("H. ответ пришёл: плашка и счёт обновлены, сигнала нет, подсказка на месте", g("H_тихо"),
+       ["Ищу код…", [["ok", "Absolut <1 ltr> & Co", "Посчитана", True]], "1 / 9", []])
+
+    eq("I. сразу на вторую: пока про неё нет ответа — её код, названия первой нет, сигнала нет", g("I_до"),
+       [["neutral", "Проверяю…", "Жду ответа", "QR · x1", "В очереди"], []])
+    eq("I. ответ — её название и её маршрут", g("I_после"),
+       [["other", "Другой район", МАРШРУТ, RED, "2 / 3"], ["hap:medium", "tone:784", "tone:1175", "hap:rigid"]])
+
+    eq("J. посчитана в прошлом подходе: счёт загружен, название видно, «Учтена ранее»; запрос ушёл один", (g("J") or [])[:5],
+       ["2 / 9", [["other", RED, "С другой точки", False]], ["duplicate", "Уже посчитана", "Учтена ранее", RED, "2 / 3"], ПОВТОР, 1])
+    eq("J. бутылка другого района из прошлого подхода: название и откуда она", (g("J") or [None] * 6)[5],
+       ["duplicate", "Уже посчитана", "Учтена ранее B3 → B4", RED, "2 / 3"])
+
+    eq("K. запрос не дошёл: «Не сохранилось», названия нет — только код", g("K"),
+       [["offline", "Не сохранилось", "Счёт не изменён", "QR · r1", "Повторить"], [["offline", "QR · r1", "Не сохранилось", False]]])
+    eq("L. нет названия позиции — метка: в карточке, в ленте, в окне бутылки", g("L"),
+       [["ok", "Посчитана", "Позиция целиком", "lbl#7", "1 / 1"], [["ok", "lbl#7", "Посчитана", True]],
+        {"title": "lbl#7", "lines": ["Посчитана", "Метка lbl#7", "Код n1"], "buttons": ["Убрать скан"]}])
+    eq("M. новый заход: подсказка, лента пуста, память камеры чистая; бутылка прошлого захода уходит запросом, метка захода новая", g("M"),
+       [НЕТ, [], 0, ["duplicate", "Уже посчитана", "Учтена ранее", RED, "1 / 3"], 1, True])
+
+    ИМЯ = "Tom &amp; &lt;b&gt;Jerry&lt;/b&gt; &lt;i&gt;"
+    eq("P. название с «&» и «<» — текстом: в карточке, в ленте, в окне бутылки", g("P"),
+       [ИМЯ, 0, "Tom & <b>Jerry</b> <i>", ИМЯ, 0, ИМЯ, 0, 0])
+    eq("P. район — своей строкой между словом и названием", g("P_строки"), [["rs-status", "rs-note", "rs-line"], "B4 Четвёртый", False])
+    eq("P. название чужого района с «<» — текстом", g("P_район"), ["Числилась B3 Тре<u>тий → Найдена B4 Четвёртый", 0, True])
+
+    eq("Q. списанная и ушедшая с заказом — название и район; убранная из реестра — «Нет в реестре»", g("Q"),
+       [["other", "Была списана", "Посчитана в B4", RED, "1 / 3"], ["other", "Ушла с заказом", "Посчитана в B4", "Absolut <1 ltr> & Co", "1 / 2"],
+        ["unknown", "Нет в реестре", "Счёт не изменён", "QR · r9", ""]])
+    eq("T. общие qrIdle, qrFlash и scanLive остальных сканеров на месте; сканер ревизии их и прежние плашки не трогает",
+       [g("T"), g("T_сканер")], [[], []])
 
 
 def main():
-    v = сцена()
-    if v:
-        g = lambda k: {x: (v.get(k) or {}).get(x) for x in ("под_рамкой", "вид", "район")}
-        пусто = {"под_рамкой": "", "вид": "scan-tip", "район": ""}
-        ищу = {"под_рамкой": "Ищу код…", "вид": "scan-tip", "район": ""}
-        tanq = {"под_рамкой": "Tanqueray 1 ltr", "вид": "scan-tip chk-name", "район": "B2 Бизнес Бей"}
-        absolut = {"под_рамкой": "Absolut 1 ltr", "вид": "scan-tip chk-name", "район": "B2 Бизнес Бей"}
-        eq("A. до первого кадра — подсказка", g("A"), {"под_рамкой": "Наведите на код", "вид": "scan-tip", "район": ""})
-        eq("A. камера работает, кода нет — пусто", g("A_пусто"), пусто)
-        eq("A. кода нет 3,7 с — «Ищу код…»", g("A_ищу"), ищу)
-        eq("A. кода нет 7,3 с — «Не вижу код»", g("A_не_вижу"), {"под_рамкой": "Не вижу код", "вид": "scan-tip warn", "район": ""})
-        eq("B. сервер ещё не ответил — плашка пустая, на рамке «посчитана»", v.get("B_ждём"), {**пусто, "на_рамке": "посчитана"})
-        eq("B. ответил — под рамкой название и район", v.get("B"), {**tanq, "на_рамке": "посчитана"})
-        eq("C. держат 3 секунды — название и слово на рамке стоят", v.get("C"), {**tanq, "на_рамке": "посчитана"})
-        eq("C. держат 6,5 секунды — слово и название стоят", v.get("C_долго"), {**tanq, "на_рамке": "посчитана"})
-        eq("D. код читается в одном кадре из трёх — название не мигает", v.get("D"), ["Tanqueray 1 ltr"])
-        eq("E. камеру отвели на 0,8 с — название ещё стоит", g("E_ещё"), tanq)
-        eq("E. кода нет дольше 0,9 с — названия нет", g("E_ушла"), пусто)
-        eq("F. навели снова на посчитанную — «уже посчитана» и название с районом", v.get("F"), {**tanq, "на_рамке": "уже посчитана"})
-        eq("F. отвели на 0,8 с — слово погасло, название ещё стоит", v.get("F_отвели"), {**tanq, "на_рамке": ""})
-        eq("G. не из реестра — «Нет в реестре» красным, района нет", v.get("G"),
-           {"под_рамкой": "Нет в реестре", "вид": "scan-tip chk-name alien", "на_рамке": "нет в реестре", "район": ""})
-        eq("H. ответ пришёл, когда камеру отвели, — название не всплывает", g("H_поздно"), пусто)
-        eq("H. навели на неё ещё раз — название сразу", v.get("H_снова"), {**absolut, "на_рамке": "уже посчитана"})
-        eq("I. с одной сразу на другую — пока нет ответа, названия первой нет", g("I_ждём"), пусто)
-        eq("I. ответ пришёл — название второй и район, где она числится", v.get("I"),
-           {"под_рамкой": "Absolut 1 ltr", "вид": "scan-tip chk-name", "на_рамке": "числился за B5", "район": "B5 Тиком"})
-        eq("J. посчитана в прошлом подходе — название и район видны", v.get("J"),
-           {"под_рамкой": "Red Label 1 ltr", "вид": "scan-tip chk-name", "на_рамке": "уже посчитана", "район": "B2 Бизнес Бей"})
-        eq("K. запрос не дошёл — «не сохранилось», названия нет", v.get("K"), {**пусто, "на_рамке": "не сохранилось"})
-        eq("K. в ленте такая бутылка помечена несохранённой", v.get("K_строка"), "fail")
-        eq("L. нет названия позиции — метка", g("L"), {"под_рамкой": "old#000009", "вид": "scan-tip chk-name", "район": "B2 Бизнес Бей"})
-        eq("P. «&» и «<» в названии остались буквами", g("P"),
-           {"под_рамкой": "Moet & Chandon <Brut> 0.75", "вид": "scan-tip chk-name", "район": "B2 Бизнес Бей"})
-        eq("P. в разметку название ушло экранированным, район — отдельной строкой", v.get("P_сырьё"),
-           "Moet &amp; Chandon &lt;Brut&gt; 0.75<i>B2 Бизнес Бей</i>")
-        eq("Q. списанная — название и район, на рамке «была списана»", v.get("Q_списана"),
-           {"под_рамкой": "Red Label 1 ltr", "вид": "scan-tip chk-name", "на_рамке": "была списана", "район": "B2 Бизнес Бей"})
-        eq("Q. убранная из реестра — «Нет в реестре», района нет", g("Q_убрана"),
-           {"под_рамкой": "Нет в реестре", "вид": "scan-tip chk-name alien", "район": ""})
-        eq("S. кода нет 4 с — «Ищу код…»", g("S_ищу"), ищу)
-        eq("S. навели на бутылку — название вместо подсказки", g("S_название"), tanq)
-        eq("S. отвели на 0,8 с — название стоит, подсказка поверх не легла", g("S_держится"), tanq)
-        eq("S. название ушло — под рамкой пусто", g("S_ушло"), пусто)
-        eq("запросов на сервер столько же, сколько бутылок навели впервые (без повторов «не дошло»)",
-           v.get("запросов", 0) - 5, v.get("бутылок_впервые"))
-        eq("M. слой прошлого захода убран", v.get("M_слой_убран"), True)
-        eq("M. новый заход открывается с подсказкой", g("M_открыт"), {"под_рамкой": "Наведите на код", "вид": "scan-tip", "район": ""})
-        eq("M. память чистая: до ответа сервера бутылку прошлого захода не называет", g("M_ждём"), пусто)
-        eq("M. ответил — название и район, «уже посчитана»", v.get("M"), {**tanq, "на_рамке": "уже посчитана"})
-        eq("N. после «Вернуться к результату» камера ни на чём не стоит", v.get("N_камера"), None)
-        eq("V. слой уезжает, кадр без кода — названия нет", g("V_подсказка"), пусто)
-        eq("V. камера снова на той же бутылке — название нарисовано заново", g("V"), tanq)
-        eq("N. подсказку другого сканера выход и поздний ответ не трогают", v.get("N"),
-           {"html": "Наведите на QR-код", "вид": "scan-tip"})
-        eq("T. у другого сканера слово на рамке появляется", v.get("T_слово"), "записана")
-        eq("T. …и гаснет общим qrIdle, подсказка пустая", v.get("T_погасло"), {"на_рамке": "", "под_рамкой": "", "вид": "scan-tip"})
-        eq("T. «Ищу код…» у другого сканера", v.get("T_ищу"), {"под_рамкой": "Ищу код…", "вид": "scan-tip"})
-        eq("T. «Не вижу код» у другого сканера", v.get("T_не_вижу"), {"под_рамкой": "Не вижу код", "вид": "scan-tip warn"})
-    вёрстка()
+    for роль in ("star", "driver"):
+        R = узел(роль)
+        if R is None:
+            FAIL.append(f"{роль}: узел не отработал")
+            continue
+        проверить(роль, R)
+
+    print("\nO. Вёрстка")
+    for роль, путь in СТРАНИЦА.items():
+        src = open(путь, encoding="utf-8").read()
+        eq(f"{роль}: не из реестра — красным", bool(re.search(r"#am-revision \.rs-phone \[data-tone=unknown\][^{]*\{--a:#ff8d8c", src)), True)
+        eq(f"{роль}: карточка не гасится прозрачностью", bool(re.search(r"#am-revision \.rs-(?:result|line|status)[^{}]*\{[^}]*opacity", src)), False)
+        eq(f"{роль}: полное название — в окне бутылки, с переносом",
+           bool(re.search(r"#am-revision \.rs-dhead h2\{[^}]*overflow-wrap:anywhere", src)), True)
+
+    print()
     if FAIL:
-        print(f"\nПРОВАЛ: {len(FAIL)}"); sys.exit(1)
-    print("\nвсё прошло")
+        print("НЕ ПРОШЛИ:", len(FAIL))
+        for f in FAIL:
+            print("  ·", f)
+        sys.exit(1)
+    print("всё прошло")
 
 
 if __name__ == "__main__":

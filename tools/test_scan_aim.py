@@ -31,6 +31,14 @@ SCAN (его _aimZone и _loop), настоящий jsQR.js читает кад�
   J. Прицел стоит на каждой камере сканера в обоих приложениях. Сначала
      просили приёмку и ревизию; в тот же день на «Поставить прицел и на
      остальные камеры?» — «Да, поставь». Новая камера без прицела роняет J.
+  K. Сканер ревизии с 22 дек 2026 — новый экран (пакет владельца «Сканер V2»),
+     один в обеих страницах: камера во весь экран, окно прицела — элемент
+     [data-revision-aim], он же рисует затемнение. Читается ровно это окно:
+     код рядом не читается, окно в другом месте — читается оно, экран едет —
+     окно то же. Здесь правило строже, чем у остальных камер: окно не измерить
+     или его нет — кадр пропускается всегда, и через секунду тоже: шире окна
+     сканер ревизии не читает никогда. Остальные камеры своё окно находят как
+     прежде (первым спрашивают окно ревизии, его у них нет).
 
     python3 tools/test_scan_aim.py
 """
@@ -38,6 +46,9 @@ import json, os, re, subprocess, sys, tempfile
 import segno
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Страницы можно подменить копией (прогон чуткости портит копию, а не репозиторий).
+СТР = {"owner": os.environ.get("AMBAR_OWNER_PAGE") or os.path.join(ROOT, "owner", "index.html"),
+       "driver": os.environ.get("AMBAR_DRIVER_PAGE") or os.path.join(ROOT, "driver", "index.html")}
 FAIL = []
 W, H = 1080, 1920                      # кадр камеры: просим 1920×1080, телефон отдаёт стоя
 
@@ -100,12 +111,14 @@ for(const c of cases){
   const fr = c.fr;       // рамка на экране: середина, размер по вёрстке, размер на экране
   const f = fr && {offsetWidth: fr.ow, offsetHeight: fr.oh,
     getBoundingClientRect: () => ({left: fr.cx - fr.rw / 2, top: fr.cy - fr.rh / 2, width: fr.rw, height: fr.rh})};
+  // Окно сканера ревизии — [data-revision-aim]; у остальных камер его нет, там рамка своя.
   const box = {classList: {contains: k => !!c.aim && k === 'aim'},
-               querySelector: s => { asked.push(s); return f || null; }};
+               querySelector: s => { asked.push(s); return ((s === '[data-revision-aim]') === !!c.lens) ? (f || null) : null; }};
   const b = c.box;       // видео: место на экране и размер по вёрстке
   const v = {videoWidth: c.W, videoHeight: c.H, readyState: 4, HAVE_ENOUGH_DATA: 4, isConnected: true,
     clientWidth: b.ow, clientHeight: b.oh, offsetWidth: b.ow, offsetHeight: b.oh,
     getBoundingClientRect: () => ({left: b.x, top: b.y, width: b.rw, height: b.rh}),
+    closest: s => (c.lens && s === '#am-revision') ? {} : null,
     parentElement: box};
   const calls = [];
   const px = (x, y) => (x < 0 || y < 0 || x >= c.W || y >= c.H) ? 0 : gray[y * c.W + x];
@@ -139,22 +152,23 @@ console.log(JSON.stringify(out));
 """
 
 
-def прогон(страница, случаи, папка):
+def прогон(кто, случаи, папка):
     """Запускает настоящий SCAN страницы узлом. случаи: [{name, frame(bytes), …}]."""
+    страница = СТР[кто]
     for i, c in enumerate(случаи):
-        путь = os.path.join(папка, f"{os.path.basename(os.path.dirname(страница))}_{i}.gray")
+        путь = os.path.join(папка, f"{кто}_{i}.gray")
         open(путь, "wb").write(c["frame"]); c["frame"] = путь
         c["W"], c["H"] = W, H
     cj = os.path.join(папка, "cases.json"); open(cj, "w", encoding="utf-8").write(json.dumps(случаи))
     js = os.path.join(папка, "run.js"); open(js, "w", encoding="utf-8").write(УЗЕЛ)
-    r = subprocess.run(["node", js, os.path.join(os.path.dirname(страница), "jsQR.js"), страница, cj],
+    r = subprocess.run(["node", js, os.path.join(ROOT, кто, "jsQR.js"), страница, cj],
                        capture_output=True, text=True)
     if r.returncode or not r.stdout.strip():
-        eq(f"узел выполнил сканер {страница}", (r.returncode, r.stderr.strip()[:300]), (0, ""))
+        eq(f"узел выполнил сканер {кто}", (r.returncode, r.stderr.strip()[:300]), (0, ""))
         return {}
     v = json.loads(r.stdout)
     if isinstance(v, dict):
-        eq(f"в {страница} найден SCAN", v, [])
+        eq(f"в {кто} найден SCAN", v, [])
         return {}
     return {x["name"]: x for x in v}
 
@@ -209,7 +223,7 @@ def батарея(имя, страница, селектор, box, fr, окно
     g = lambda n: r[n]
 
     eq("A. код в окне читается", g("цель")["got"], ["VODKA-1"])
-    eq("A. сканер спросил свою рамку", g("цель")["asked"], [селектор])
+    eq("A. сканер спросил свою рамку (окна ревизии у этой камеры нет)", g("цель")["asked"], ["[data-revision-aim]", селектор])
     # сосед действительно стоял в старой зоне и вне окна — иначе проверка B пустая
     sx, sy, sw, sh = старая_руками
     x0, y0, x1, y1 = м_сосед["WINE-1"]
@@ -239,12 +253,81 @@ def батарея(имя, страница, селектор, box, fr, окно
     eq("I. без класса aim код в середине читается", g("цель без прицела")["got"], ["VODKA-1"])
 
 
+def линза(имя, страница, папка):
+    """K. Сканер ревизии: камера во весь экран 430×932, окно 264 с серединой на
+    382 от верха (так его ставит вёрстка сканера на этом экране — снято со
+    стенда в браузере, одинаково в обеих страницах)."""
+    print(f"── сканер ревизии · {имя} ─────────────────────────────────────")
+    box, fr = (0, 0, 430, 932), (215, 382, 264)
+    bx = {"x": 0, "y": 0, "ow": 430, "oh": 932, "rw": 430, "rh": 932}
+    f0 = {"cx": fr[0], "cy": fr[1], "ow": fr[2], "oh": fr[2], "rw": fr[2], "rh": fr[2]}
+    ц = в_кадр(fr[0], fr[1], box)
+    scale = max(box[2] / W, box[3] / H)
+    пол = fr[2] / scale / 2
+    сосед_side = (21 + 2 * 4) * 5
+    сосед = (ц[0], ц[1] + пол + 12 + сосед_side / 2)
+    к_цель, _ = кадр([("VODKA-1", ц[0], ц[1], 8, 4)])
+    к_сосед, м_сосед = кадр([("WINE-1", сосед[0], сосед[1], 5, 4)])
+    к_оба, _ = кадр([("VODKA-1", ц[0], ц[1], 8, 4), ("WINE-1", сосед[0], сосед[1], 5, 4)])
+    к_край, _ = кадр([("EDGE-1", ц[0] + пол, ц[1], 6, 4)])
+    fr2 = (430 * 0.30, 932 * 0.26, round(fr[2] * 0.7))
+    ц2 = в_кадр(fr2[0], fr2[1], box)
+    f2 = {"cx": fr2[0], "cy": fr2[1], "ow": fr2[2], "oh": fr2[2], "rw": fr2[2], "rh": fr2[2]}
+    к_там, _ = кадр([("THERE-1", ц2[0], ц2[1], 6, 4)])
+    k = 0.9                                             # экран сжат и сдвинут переходом, окно «дышит»
+    bx_t = {"x": 21, "y": 40, "ow": 430, "oh": 932, "rw": 430 * k, "rh": 932 * k}
+    f_t = {"cx": 21 + fr[0] * k, "cy": 40 + fr[1] * k, "ow": fr[2], "oh": fr[2], "rw": fr[2] * k * 1.055, "rh": fr[2] * k * 1.055}
+    L = dict(aim=True, lens=True)
+    r = прогон(страница, [
+        dict(name="цель", frame=к_цель, box=bx, fr=f0, **L),
+        dict(name="сосед", frame=к_сосед, box=bx, fr=f0, **L),
+        dict(name="сосед, камера без прицела", frame=к_сосед, aim=False, box=bx, fr=f0),
+        dict(name="оба", frame=к_оба, box=bx, fr=f0, frames=12, **L),
+        dict(name="край", frame=к_край, box=bx, fr=f0, **L),
+        dict(name="окно в другом месте", frame=к_там, box=bx, fr=f2, **L),
+        dict(name="код на старом месте окна", frame=к_цель, box=bx, fr=f2, **L),
+        dict(name="экран едет", frame=к_цель, box=bx_t, fr=f_t, **L),
+        dict(name="окно не измерить", frame=к_цель, box=bx, fr=dict(f0, ow=0, oh=0), frames=20, **L),
+        dict(name="окна нет секунду", frame=к_цель, box=bx, fr=None, frames=20, **L),
+        dict(name="окна нет секунду, обычная камера", frame=к_цель, aim=True, box=bx, fr=None, frames=20),
+    ], папка)
+    if not r: return
+    g = lambda n: r[n]
+    # Руками: scale = 932/1920; окно 264·1920/932 = 543,86; середина по x — 540
+    # (кадр обрезан по бокам поровну), по y — 382·1920/932 = 786,95 → угол
+    # 540 − 271,93 = 268,07 и 786,95 − 271,93 = 515,02.
+    ОКНО = (268.07, 515.02, 543.86, 543.86)
+    # Что читала бы камера без прицела: 82 % от видимых 430·1920/932 = 885,84 →
+    # 726,39 с углом 540 − 363,19 = 176,81 и 960 − 363,19 = 596,81.
+    СТАРАЯ = (176.81, 596.81, 726.39, 726.39)
+    eq("K. код в окне читается", g("цель")["got"], ["VODKA-1"])
+    eq("K. сканер спросил окно ревизии — и только его", g("цель")["asked"], ["[data-revision-aim]"])
+    eq("K. вырезается ровно окно (числа руками)", g("цель")["crops"], [" ".join(str(x) for x in ОКНО)])
+    eq("K. в распознавание идёт 512 и 256 по очереди", g("цель")["sizes"], ["256x256", "512x512"])
+    x0, y0, x1, y1 = м_сосед["WINE-1"]
+    eq("K. сосед целиком под окном и целиком там, где читала бы камера без прицела",
+       (y0 > ОКНО[1] + ОКНО[3], x0 >= СТАРАЯ[0], y0 >= СТАРАЯ[1], x1 <= СТАРАЯ[0] + СТАРАЯ[2], y1 <= СТАРАЯ[1] + СТАРАЯ[3]), (True,) * 5)
+    eq("K. код рядом с окном не читается", g("сосед")["got"], [])
+    eq("K. …а камера без прицела его читала бы", (g("сосед, камера без прицела")["got"], g("сосед, камера без прицела")["crops"]),
+       (["WINE-1"], [" ".join(str(x) for x in СТАРАЯ)]))
+    eq("K. оба в кадре — записан только тот, что в окне", g("оба")["got"], ["VODKA-1"])
+    eq("K. код наполовину в окне не читается", g("край")["got"], [])
+    eq("K. окно в другом месте — читается оно", g("окно в другом месте")["got"], ["THERE-1"])
+    eq("K. код там, где окно стояло раньше, не читается", g("код на старом месте окна")["got"], [])
+    eq("K. экран едет, окно дышит — вырезается то же", (g("экран едет")["crops"], g("экран едет")["got"]), (g("цель")["crops"], ["VODKA-1"]))
+    eq("K. окно не измерить — не читаем, и через секунду тоже", (g("окно не измерить")["decodes"], g("окно не измерить")["got"]), (0, []))
+    eq("K. окна нет секунду — сканер ревизии шире окна не читает", (g("окна нет секунду")["decodes"], g("окна нет секунду")["got"]), (0, []))
+    h = g("окна нет секунду, обычная камера")
+    eq("K. …а обычная камера через секунду читает середину кадра, как раньше", (h["decodes"], h["crops"], h["got"]),
+       (9, [" ".join(str(x) for x in СТАРАЯ)], ["VODKA-1"]))
+
+
 def разметка():
     """J. Прицел — на каждой камере сканера. Камеру узнаём по её <video>:
     он стоит первой строкой внутри коробки."""
     print("── где стоит прицел ─────────────────────────────────────────")
     def камеры(путь, чем):
-        src = open(os.path.join(ROOT, путь), encoding="utf-8").read().split("\n")
+        src = open(СТР[путь.split("/")[0]], encoding="utf-8").read().split("\n")
         есть, нет = [], []
         for i, строка in enumerate(src):
             if not re.search(чем, строка): continue
@@ -253,31 +336,39 @@ def разметка():
             (есть if re.search(r'class="[^"]*\baim\b', строка) else нет).append(кто)
         return sorted(есть), sorted(нет)
     есть, нет = камеры("owner/index.html", r'<div class="scan-cam[ "]')
-    eq("STAR: прицел на всех девяти камерах", есть,
-       ["chkVideo", "gdVideo", "mvcVideo", "mvtVideo", "qrVideo", "qrVideo", "qrVideo", "qrVideo", "rcvVideo"])
+    # Девятая камера — ревизии — с 22 дек 2026 живёт в слое сканера (см. ниже).
+    eq("STAR: прицел на всех восьми камерах в разметке страницы", есть,
+       ["chkVideo", "gdVideo", "mvcVideo", "mvtVideo", "qrVideo", "qrVideo", "qrVideo", "rcvVideo"])
     eq("STAR: камер без прицела нет", нет, [])
     есть, нет = камеры("driver/index.html", r'<div class="cam[ "$]')
     eq("водитель: прицел на всех пяти камерах в окне", есть, ["botV", "camV", "ckV", "mvV", "woV"])
     eq("водитель: камер без прицела нет", нет, [])
-    # Ревизия — во весь экран, той же камерой, что у старшего (20 дек 2026).
+    # Ревизия — во весь экран, тем же сканером, что у старшего (20 дек 2026); с 22 дек
+    # 2026 её камера — в слое сканера, прежней коробки scan-cam у водителя нет.
     есть, нет = камеры("driver/index.html", r'<div class="scan-cam[ "]')
-    eq("водитель: у ревизии прицел STAR", (есть, нет), (["audVid"], []))
+    eq("водитель: прежней камеры ревизии в разметке нет", (есть, нет), ([], []))
+    for путь, роль in (("owner/index.html", "true"), ("driver/index.html", "false")):
+        src = open(СТР[путь.split("/")[0]], encoding="utf-8").read()
+        eq(f"{путь}: камера ревизии — в слое сканера: видео в коробке с прицелом, окно — [data-revision-aim], оно же затемняет",
+           (len(re.findall(r'class=\\"rs-view aim\\"[^>]*><video [^>]*></video><div class=\\"rs-mask\\" data-revision-aim></div>', src)),
+            bool(re.search(r"#am-revision \.rs-mask\{[^}]*width:var\(--win\);height:var\(--win\)[^}]*box-shadow:0 0 0 1200px", src)),
+            src.count("videoId:star?'qrVideo':'audVid'"), src.count(f"const star={роль};")), (1, True, 1, 1))
     # у водителя камера перемещения и проверки — во весь свободный экран: её окно
     # квадратное и того же размера, что в STAR (прежняя рамка была высотой через поля)
-    src = open(os.path.join(ROOT, "driver", "index.html"), encoding="utf-8").read()
+    src = open(СТР["driver"], encoding="utf-8").read()
     eq("водитель: окно полноэкранной камеры — квадрат, как в STAR",
        ".cam.mv-cam.aim .cam-frame{top:50%;width:min(64%,264px);height:auto;padding-bottom:0}" in src, True)
     # окно рисует сама рамка — значит, затемнение и зона чтения одно и то же место
     for путь, правило in (("owner/index.html", ".scan-cam.aim .scan-frame::before{"),
                           ("driver/index.html", ".cam.aim .cam-frame::before{")):
-        src = open(os.path.join(ROOT, путь), encoding="utf-8").read()
+        src = open(СТР[путь.split("/")[0]], encoding="utf-8").read()
         i = src.find(правило)
         кусок = src[i:i + 260] if i >= 0 else ""
         eq(f"{путь}: затемнение рисует рамка, по своему краю",
            ("inset:0" in кусок, "border-radius:inherit" in кусок, "200vmax" in кусок), (True, True, True))
     # у водителя ответ на скан живёт плашкой в середине рамки; пустая, она стояла
     # тёмной пилюлей ровно там, куда наводят код
-    src = open(os.path.join(ROOT, "driver", "index.html"), encoding="utf-8").read()
+    src = open(СТР["driver"], encoding="utf-8").read()
     eq("водитель: пустой плашки в середине окна нет", ".cam.aim .cam-badge:empty{display:none}" in src, True)
 
 
@@ -287,7 +378,7 @@ def main():
         # Руками: scale = 800/1920 = 1/2,4; окно 264·2,4 = 633,6; середина
         # (215+10)·2,4 = 540 и 368·2,4 = 883,2 → угол 223,2 / 566,4.
         # Старая зона: 82 % от видимых 1032 = 846,24 → угол 116,88 / 536,88.
-        батарея("STAR", os.path.join(ROOT, "owner", "index.html"), ".scan-frame",
+        батарея("STAR", "owner", ".scan-frame",
                 (0, 0, 430, 800), (215, 0.46 * 800, 264),
                 (223.2, 566.4, 633.6, 633.6), (116.88, 536.88, 846.24, 846.24), папка)
         # Водитель: квадрат камеры 404×404 (стоит не в углу экрана), окно 64 %
@@ -295,9 +386,11 @@ def main():
         # середина 540 и 420 + 0,48·1080 = 938,4 → угол 194,4 / 592,8.
         # Старая зона: 82 % от 1080 = 885,6 → угол 97,2 / 517,2.
         # Рамку сканер ищет и ту, и другую: камеры в окне — .cam-frame, ревизия — .scan-frame.
-        батарея("водитель", os.path.join(ROOT, "driver", "index.html"), ".cam-frame, .scan-frame",
+        батарея("водитель", "driver", ".cam-frame, .scan-frame",
                 (13, 120, 404, 404), (13 + 202, 120 + 0.48 * 404, 0.64 * 404),
                 (194.4, 592.8, 691.2, 691.2), (97.2, 517.2, 885.6, 885.6), папка)
+        линза("STAR", "owner", папка)
+        линза("водитель", "driver", папка)
     разметка()
     print("\nИТОГ:", "все прошли" if not FAIL else f"провалено {len(FAIL)}: {FAIL}")
     return 1 if FAIL else 0

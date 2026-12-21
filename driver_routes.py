@@ -562,6 +562,16 @@ async def _district_open(me: dict, day: str) -> bool:
         return False
 
 
+# Саморевизия смену не держит (владелец, 21 дек 2026: «срочно делай так чтобы
+# открыть смену можно было без саморевизии / сам функционал саморевизии
+# оставляй / но это не должно быть обязательным для открытия смены»). Замок
+# 20 дек (_self_audit) цел: в состоянии смены пункта «Саморевизия» нет, открытие
+# его не проверяет; вернуть — True. Сама ревизия водителя живёт как жила — на
+# «Товаре»; неделя считается (driver_audit.weekly_*), строка чек-листа STAR
+# «Саморевизия не проведена» стоит.
+AUDIT_HOLDS_SHIFT = False
+
+
 async def _self_audit(me: dict, day: str, d: dict) -> dict | None:
     """Саморевизия недели — пункт перед открытием смены у второго и третьего
     водителя района (владелец, 20 дек 2026: «тот, кто второй, смену открыть не
@@ -648,8 +658,10 @@ async def _shift_view(me: dict) -> dict:
     moves = await _moves_left(me) if MOVES_HOLD_SHIFT and opened and not closed else []
     after = await _after_close(me, day, d)
     # Саморевизия недели: пока второй или третий водитель района её не провёл,
-    # смену обоим не открыть (20 дек 2026). У первого пункта нет.
-    self_audit = None if after or (opened and not closed) else await _self_audit(me, day, d)
+    # смену обоим не открыть (20 дек 2026). У первого пункта нет. С 21 дек 2026
+    # смену она не держит (AUDIT_HOLDS_SHIFT), и пункта нет ни у кого.
+    self_audit = (None if not AUDIT_HOLDS_SHIFT or after or (opened and not closed)
+                  else await _self_audit(me, day, d))
     # День района закрыт оператором — значит заказов сегодня больше не будет, и
     # неотвеченные расходы превращаются из «успею» в «держу всех». Водителю про
     # это надо сказать, а не ждать, пока он сам зайдёт на вкладку.
@@ -1174,8 +1186,9 @@ async def handle_shift_open(request):
                                  status=409, headers=CORS_HEADERS)
     async with _open_lock(me.get("district") or ""):
         # Саморевизия недели не проведена, а смену на районе уже кто-то открыл —
-        # значит, он не первый, и без неё нельзя (владелец, 20 дек 2026).
-        sa = await _self_audit(me, day, d)
+        # значит, он не первый, и без неё нельзя (владелец, 20 дек 2026). С 21 дек
+        # 2026 выключено (AUDIT_HOLDS_SHIFT): смена открывается и без неё.
+        sa = await _self_audit(me, day, d) if AUDIT_HOLDS_SHIFT else None
         if sa and sa["need"]:
             log.info(f"[driver] {me['name']}: смену не открыть — саморевизия {sa['code']} не проведена")
             return web.json_response({"error": "need_audit"}, status=409, headers=CORS_HEADERS)

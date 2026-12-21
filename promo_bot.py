@@ -202,35 +202,40 @@ async def on_inline(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     tag = promo.slug(iq.query)
     url = f"https://t.me/{MAIN_BOT}?start=post_{tag}"
     results = []
-    for lang in ("ru", "en"):
-        # Карточку языка показываем, только если её картинка правда лежит:
+    # Карточек несколько: основной пост по языкам и добавочные следом (с 21 дек
+    # 2026 — два поста с новогодним турниром). Метка и кнопка у всех одни:
+    # метка — это площадка, а не картинка.
+    for card in promo.POSTS:
+        # Карточку показываем, только если её картинка правда лежит:
         # без файла результат окажется дырой без объяснений.
-        path = promo.POST_IMG[lang]
+        path = card["img"]
         if not os.path.exists(path):
             continue
-        kb = InlineKeyboardMarkup([[InlineKeyboardButton(promo.BTN[lang], url=url)]])
+        rid = f"post_{card['key']}_{tag}"
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton(promo.BTN[card["lang"]], url=url)]])
         fid = await _photo_id(ctx, path)
         if fid:
             results.append(InlineQueryResultCachedPhoto(
-                id=f"post_{lang}_{tag}", photo_file_id=fid,
-                title=f"Рекламный пост · {lang.upper()}",
+                id=rid, photo_file_id=fid,
+                title=card["title"],
                 description=f"метка «{tag}»",
-                caption=promo.POST_TEXT[lang], parse_mode="HTML",
+                caption=card["text"], parse_mode="HTML",
                 reply_markup=kb))
         else:
             # Запасной путь на случай, когда загрузить файл не вышло: пусть
             # телеграм сходит по ссылке сам. Превью отдельным файлом — за
             # тяжёлым он идёт неохотно и часто показывает пустоту.
             thumb = path.replace(".jpg", "_thumb.jpg")
+            w, h = card["size"]
             results.append(InlineQueryResultPhoto(
-                id=f"post_{lang}_{tag}",
+                id=rid,
                 photo_url=f"{PUBLIC_ORIGIN}/{path}",
                 thumbnail_url=f"{PUBLIC_ORIGIN}/"
                               f"{thumb if os.path.exists(thumb) else path}",
-                photo_width=1536, photo_height=1024,
-                title=f"Рекламный пост · {lang.upper()}",
+                photo_width=w, photo_height=h,
+                title=card["title"],
                 description=f"метка «{tag}»",
-                caption=promo.POST_TEXT[lang], parse_mode="HTML",
+                caption=card["text"], parse_mode="HTML",
                 reply_markup=kb))
     # cache_time=0: метка меняется от запроса к запросу, закэшированный ответ
     # отдал бы чужую.
@@ -255,12 +260,15 @@ async def on_chosen(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     r = update.chosen_inline_result
     if r is None:
         return
-    parts = (r.result_id or "").split("_", 2)      # post_<lang>_<tag>
-    lang = parts[1] if len(parts) > 2 else ""
+    parts = (r.result_id or "").split("_", 2)      # post_<key>_<tag>
+    # key — какая карточка ушла: у основного поста это язык, у добавочных — своё
+    # имя (ny1, ny2). В журнале язык остаётся языком, а карточка лежит рядом.
+    key = parts[1] if len(parts) > 2 else ""
+    lang = promo.POST_LANG.get(key, key)
     tag = parts[2] if len(parts) > 2 else promo.slug(r.query)
     try:
         await db.promo_log_add({
-            "kind": "post", "tag": tag, "lang": lang,
+            "kind": "post", "tag": tag, "lang": lang, "card": key,
             "by": r.from_user.id, "by_name": (r.from_user.full_name or "").strip(),
             "by_user": r.from_user.username or "",
             "inline_id": r.inline_message_id or ""})
@@ -277,8 +285,8 @@ async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     Заодно, если это владелец, картинка поста заодно загружается в телеграм:
     первым бот написать не может, и до «Start» ему просто некуда её отдать."""
     if update.effective_user.id in set(OWNER_IDS) | set(promo.POSTER_IDS):
-        for lang_ in ("ru", "en"):
-            await _photo_id(ctx, promo.POST_IMG[lang_])
+        for card in promo.POSTS:
+            await _photo_id(ctx, card["img"])
     # Язык — по имени, но карточка существует только та, у которой есть
     # картинка: английской пока нет, и инлайн её тоже не показывает. Отдать
     # вместо поста короткую подсказку для чатов — не то же сообщение.

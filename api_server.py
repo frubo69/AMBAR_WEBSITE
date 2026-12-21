@@ -3108,6 +3108,8 @@ PUBLIC_ROOT_FILES = {
     "promo_chat_ru.jpg",    "promo_chat_en.jpg",
     "promo_post_ru.jpg",    "promo_post_en.jpg",
     "promo_post_ru3.jpg",  "promo_post_ru3_thumb.jpg",
+    "promo_post_ny1.jpg",  "promo_post_ny1_thumb.jpg",     # два поста с новогодним турниром, 21 дек 2026
+    "promo_post_ny2.jpg",  "promo_post_ny2_thumb.jpg",
     "promo_gift_ru.jpg",    "promo_gift_en.jpg",
     "promo_smoke_ru.jpg",   "promo_smoke_en.jpg",
     # уведомление о лицензии значков «Бюджета» (модуль пакета AMBAR-Бюджет, 17 дек 2026: значки Lucide

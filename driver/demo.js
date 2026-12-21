@@ -1092,6 +1092,11 @@ function patchScan(){
     this.seen = new Set(); this.seenAt = new Map();
     this.video = videoEl;
     try{ videoEl.srcObject = demoStream().clone(); await videoEl.play(); }catch(e){}
+    // Сканер ревизии (новый экран, 22 дек 2026) после запуска камеры проверяет,
+    // что распознаватель загружен, иначе встаёт с «Сканер не загрузился». В демо
+    // кадр рисованный, распознавать нечего — код даём сами, — поэтому настоящий
+    // jsQR не грузим, а ставим пустой: приложению достаточно, что он есть.
+    if(typeof window.jsQR !== 'function') window.jsQR = function(){ return null; };
     const self = this;
     // Первый код — через полторы секунды: человек должен успеть увидеть, что
     // камера открылась и что он наводит её на бутылку.

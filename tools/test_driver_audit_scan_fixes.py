@@ -28,6 +28,10 @@
      Назад со сканера — то же, что «Вернуться к результату».
   Ж. Лист перечитали, пока идёт скан, — сканер на месте.
   З. Прежней камеры ревизии в странице нет; «Проверить бутылки» на месте.
+  И. Демо водителя (demo_page.py + driver/demo.js) собирается из этой же
+     страницы и подменяет камеру: распознаватель там не грузится, коды даёт
+     таймер демо. Сканер ревизии в демо открывается и считает их (22 дек 2026
+     новый экран встал в демо с «Сканер не загрузился» — он ждёт jsQR).
 
     python3 tools/test_driver_audit_scan_fixes.py
 """
@@ -35,6 +39,7 @@ import json, os, re, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGE = os.environ.get("AMBAR_DRIVER_PAGE") or os.environ.get("AMBAR_PAGE") or os.path.join(ROOT, "driver", "index.html")
+DEMO = os.environ.get("AMBAR_DRIVER_DEMO") or os.path.join(ROOT, "driver", "demo.js")
 FAIL = []
 
 
@@ -203,6 +208,29 @@ const ключи = x => Object.keys(x).filter(k => !['m', 'name', 'без_сро
     O.З_скрипт = /<\/script/i.test(S.lensSrc);
   });
 
+  await пункт('И', async () => {
+    // patchScan — настоящий, из driver/demo.js. Вокруг него от демо нужны две вещи: рисованный
+    // кадр (demoStream) и «что сейчас в кадре» (nextCode) — здесь это три кода стенда и конец полки.
+    const demo = require('fs').readFileSync(process.argv[5], 'utf8');
+    const m = demo.match(/\nfunction patchScan\(\)\{[\s\S]*?\n\}\n/);
+    if(!m) throw new Error('в demo.js нет patchScan');
+    const S = стенд(), G = S.G;
+    delete G.jsQR;                                   // в демо распознаватель не загружен
+    G.setInterval = (fn, ms) => { const id = {}; const tick = () => { id.t = G.setTimeout(() => { fn(); tick(); }, ms); }; tick(); return id; };
+    G.clearInterval = id => { if(id) G.clearTimeout(id.t); };
+    S.eval(`var __demoCodes = ['r1', 'r2', 'a1'];
+      function demoStream(){ return {clone(){ return {getTracks(){ return []; }, getVideoTracks(){ return []; }}; }}; }
+      function nextCode(id){ return id === 'audVid' ? (__demoCodes.shift() || null) : null; }` + m[0] + 'patchScan();');
+    O.И_требует = [S.lensSrc.split("if(!globalThis.jsQR)throw new Error('decode')").length - 1, S.eval('typeof jsQR')];
+    await S.open(); await S.run(300);
+    O.И_открыт = [S.lens(), S.card().slice(0, 2), S.panel() && S.panel().title, S.eval('SCAN.video && SCAN.video.id')];
+    await S.run(1700); O.И_первый = [S.card()[1], S.total(), S.scans().map(x => x.code)];
+    await S.run(3300); O.И_три = [S.total(), S.scans().map(x => x.code), S.film().length];
+    await S.run(3300); O.И_полка_кончилась = [S.card()[1], S.scans().length, S.panel() && S.panel().title, S.warnings.length];
+    S.press('Вернуться к результату'); await S.run(700);
+    O.И_выход = [S.lens(), S.view(), S.note(), S.eval('SCAN._t')];
+  });
+
   console.log(JSON.stringify({O, СБОЙ}));
 })().catch(e => { console.error(e); process.exit(1); });
 """
@@ -212,7 +240,7 @@ def узел():
     with tempfile.TemporaryDirectory() as d:
         js = os.path.join(d, "s.js")
         open(js, "w", encoding="utf-8").write(УЗЕЛ)
-        r = subprocess.run(["node", js, os.path.join(ROOT, "tools", "aud_lens_stand.js"), ROOT, PAGE],
+        r = subprocess.run(["node", js, os.path.join(ROOT, "tools", "aud_lens_stand.js"), ROOT, PAGE, DEMO],
                            capture_output=True, text=True, timeout=180)
     if r.returncode or not r.stdout.strip():
         print(r.stderr[-2500:])
@@ -316,6 +344,16 @@ def main():
     eq("audClose первым делом снимает сканер, потом камеру", g("З_закрытие"), True)
     eq("в странице один вход в сканер, один экран, одна очередь подхода, одна разметка", g("З_один"), [1, 1, 2, 1])
     eq("в тексте сканера нет закрывающего тега script", g("З_скрипт"), False)
+
+    print("И. Демо водителя")
+    eq("сканер после запуска камеры ждёт распознаватель; в демо его нет", g("И_требует"), [1, "undefined"])
+    eq("в демо сканер открыт: подсказка, окна «Сканер не загрузился» нет, камера демо отдана сканеру", g("И_открыт"),
+       [True, ["neutral", "Наведите на код"], None, "audVid"])
+    eq("первый код демо посчитан", g("И_первый"), ["Посчитана", "1 / 9", ["r1"]])
+    eq("три кода демо — три запроса, счёт 3, лента 3", g("И_три"), ["3 / 9", ["r1", "r2", "a1"], 3])
+    eq("полка демо кончилась — сканер ждёт, лишних запросов и окон нет", g("И_полка_кончилась"), ["Наведите на код", 3, None, 0])
+    eq("«Вернуться к результату» в демо: лист с «Подход N», таймер демо остановлен", g("И_выход"),
+       [False, "sheet", "Подход 1 · кодов 3 · учтено 3", None])
 
     print()
     if FAIL:

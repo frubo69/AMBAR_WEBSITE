@@ -418,6 +418,18 @@ async def handle_scan(request):
         return web.json_response({"error": "busy",
                                   "by": (holder or {}).get("name") or "другой сотрудник"},
                                  status=409, headers=CORS_HEADERS)
+    return web.json_response(await _place(code, product_id, p, district, me, body, now),
+                             headers=CORS_HEADERS)
+
+
+async def _place(code: str, product_id: str, p: dict, district: str, me: int,
+                 body: dict, now) -> dict:
+    """Поставить код на склад района позицией p — ответ для приложения.
+
+    Одна дорога у «Внести новый товар» и у «Поменять наименование»
+    (handle_relabel): остаток приёмки и недовоз района, номер и метка, возврат
+    убранного кода, идущие ревизии и наклейка на ревизии. Бронь позиции — дело
+    того, кто зовёт: смена наименования её не берёт."""
     # Бутылку этой позиции район ещё ждёт с приёмки — принято без сканирования
     # или район закрыт с остатком без кодов («QR код не внесён») — вносим её в
     # ПРИЁМКУ, какой бы кнопкой ни пришли. Владелец, 14 ноя 2026: остатки B2 и
@@ -445,18 +457,17 @@ async def handle_scan(request):
             if tr.get("ok"):
                 log.info(f"[qr] {tr.get('label') or code[:40]} · {p.get('name','')} · {district} — "
                          f"в приёмку {цель[0]} ({'недовоз' if tr.get('found') else 'остаток без кодов'})")
-                return web.json_response({
+                return {
                     "ok": True, "new": True, "code": code, "label": tr.get("label") or "",
                     "qty": tr.get("qty") or 0, "product_id": product_id,
                     "product_name": p.get("name", ""),
                     "product_total": await db.qr_count_product(product_id),
-                    "found": None, "intake": цель[0]}, headers=CORS_HEADERS)
+                    "found": None, "intake": цель[0]}
             if tr.get("verdict") == "busy":
                 # Остаток этой приёмки сейчас вносит другой: двух рук на одной
                 # задаче не бывает, а мимо неё — снова второй приход.
-                return web.json_response({"ok": False, "new": False, "error": "busy",
-                                          "by": tr.get("by") or "", "code": code},
-                                         headers=CORS_HEADERS)
+                return {"ok": False, "new": False, "error": "busy",
+                        "by": tr.get("by") or "", "code": code}
             # «Уже в реестре», «по этой всё» и прочее — обычным путём ниже.
     # Номер берём до вставки: если код окажется занят, потерянный номер не
     # страшен, а вот две бутылки с одним номером — уже беда.
@@ -498,14 +509,14 @@ async def handle_scan(request):
             log.warning(f"[qr] наклейка на ревизии не засчитана ({code[:40]}): {e}")
     if not res.get("ok"):
         old = res.get("doc") or await db.qr_get(code) or {}
-        return web.json_response({
+        return {
             "ok": True, "new": False,
             "code": code,
             "label": old.get("label") or "",
             "product_name": old.get("product_name", ""),
             "district": old.get("district") or "",
             "at": str(old.get("at") or ""),
-        }, headers=CORS_HEADERS)
+        }
 
     total = await db.qr_count_product(product_id)
     back = ""
@@ -515,14 +526,13 @@ async def handle_scan(request):
             back += f" (была {res.get('was') or '—'})"
     log.info(f"[qr] {label} · {p.get('name','')} · {code[:40]}"
              + (f" · {district}" if district else "") + back)
-    return web.json_response({"ok": True, "new": True, "code": code,
-                              "label": label, "seq": seq, "qty": qty,
-                              "product_id": product_id,
-                              "product_name": p.get("name", ""),
-                              "product_total": total,
-                              # Засчитана в ревизии: {day, state} или None.
-                              "found": found},
-                             headers=CORS_HEADERS)
+    return {"ok": True, "new": True, "code": code,
+            "label": label, "seq": seq, "qty": qty,
+            "product_id": product_id,
+            "product_name": p.get("name", ""),
+            "product_total": total,
+            # Засчитана в ревизии: {day, state} или None.
+            "found": found}
 
 
 @require_owner
@@ -538,13 +548,21 @@ async def handle_undo(request):
     code = _clean(body.get("code"))
     if not code:
         return web.json_response({"error": "empty_code"}, status=400, headers=CORS_HEADERS)
+    res = await _scan_undo(code, int(request.get("owner_id") or 0), body)
+    return web.json_response({"ok": bool(res.get("ok")), "code": code,
+                              "restored": bool(res.get("restored")),
+                              "why": res.get("why") or ""}, headers=CORS_HEADERS)
+
+
+async def _scan_undo(code: str, me: int, body: dict) -> dict:
+    """Отменить скан «Внести новый товар». Одна дорога у крестика в ленте
+    (handle_undo) и у возврата наименования (handle_relabel_undo)."""
     # Новую запись отмена стирает; бутылку, которую скан вернул из убранных, —
     # возвращает в убранные, с прежним названием и приходом (db.qr_scan_undo).
     # Район с тех пор пересчитали — бутылка уже в снимке, и отмена удаляет её,
     # как «Удалить товар»: со склада она уходит при любом раскладе.
     import stock_routes as _st
     prev = await db.qr_get(code) or {}
-    me = int(request.get("owner_id") or 0)
     позже = await _st.counted_since(prev.get("district") or "", prev.get("re_at") or prev.get("at"))
     res = await db.qr_scan_undo(code, drop_by=me if позже else None)
     if not res.get("ok") and res.get("why") == "supply":
@@ -552,7 +570,7 @@ async def handle_undo(request):
         # его приёмка: место в строке возвращается, остаток снова горит.
         try:
             import supply_routes as _sup
-            кто = await _as_name(body, request.get("owner_id") or 0)
+            кто = await _as_name(body, me)
             res = await _sup.scan_undo_after(code, кто)
         except Exception as e:                       # noqa: BLE001
             log.warning(f"[qr] скан приёмки {code[:40]} не отменён: {e}")
@@ -572,9 +590,7 @@ async def handle_undo(request):
                 log.warning(f"[qr] наклейка на ревизии не снята ({code[:40]}): {e}")
     elif res.get("why") not in (None, "unknown"):
         log.warning(f"[qr] скан {code[:40]} не отменён: {res.get('why')}")
-    return web.json_response({"ok": bool(res.get("ok")), "code": code,
-                              "restored": bool(res.get("restored")),
-                              "why": res.get("why") or ""}, headers=CORS_HEADERS)
+    return res
 
 
 @require_owner
@@ -601,12 +617,12 @@ async def handle_history(request):
         if not isinstance(v, datetime): return None
         return v if v.tzinfo else v.replace(tzinfo=timezone.utc)
     groups = {}
-    async def put(doc, kind, when, name):
+    async def put(doc, kind, when, name, было=""):
         at = aware(when)
         if not at: return
         day = SR._biz_day(at.astimezone(SR.DUBAI_TZ))
         oid = doc.get("district") or ""
-        key = (oid, doc.get("product_id") or "", name, kind)
+        key = (oid, doc.get("product_id") or "", name, kind, было)
         g = groups.setdefault(day, {})
         r = g.get(key)
         if not r:
@@ -615,10 +631,22 @@ async def handle_history(request):
                           "product_id": doc.get("product_id") or "",
                           "name": doc.get("product_name") or "", "who": name,
                           "kind": kind, "n": 0, "at": at}
+            if было:
+                r["from_name"] = было
         r["n"] += 1
         if at > r["at"]: r["at"] = at
     for d in added:
         kind = "intake" if d.get("src") == "intake" else "manual"
+        m = _relabel_mark(d) if kind == "manual" else {}
+        if m:
+            # У внесённой руками смена наименования переписала и момент записи
+            # (db.qr_readd): строкой «вручную» сегодня она была бы вторым
+            # приходом. Внесли бутылку тогда, когда внесли (first_at), — туда
+            # её строка и идёт, если тот день ещё в окне; сама смена — ниже.
+            when = aware(m.get("first_at"))
+            if when and when >= since:
+                await put(d, kind, when, await who(m.get("first_by") or d.get("by")))
+            continue
         name = d.get("driver") or await who(d.get("by")) if kind == "intake" else await who(d.get("by"))
         await put(d, kind, d.get("at"), name)
     for d in removed:
@@ -626,16 +654,24 @@ async def handle_history(request):
     # Возвращённые в реестр — отдельной строкой и не в счёт внесённых: новой
     # бутылки не прибавилось, её убрали и вернули (часто — под верным названием).
     for d in await db.qr_readded_since(since):
+        # Смена наименования («Поменять наименование») — тот же возврат, но
+        # строка говорит, что было и что стало: «Moët → Absolut». У кода,
+        # вставшего в остаток приёмки, возврата нет — момент берём из отметки.
+        m = _relabel_mark(d)
         try:
-            when = datetime.fromisoformat(str(d.get("re_at") or "").replace("Z", "+00:00"))
+            when = datetime.fromisoformat(str(d.get("re_at") or m.get("at") or "").replace("Z", "+00:00"))
         except ValueError:
             continue
-        await put(d, "readd", when, await who(d.get("re_by")))
+        if m:
+            await put(d, "relabel", when, await who(d.get("re_by") or m.get("by")),
+                      str(m.get("from_name") or d.get("re_from") or "—"))
+        else:
+            await put(d, "readd", when, await who(d.get("re_by")))
     out = []
     for day in sorted(groups, reverse=True):
         rows = sorted(groups[day].values(), key=lambda r: r["at"], reverse=True)
         for r in rows: r["at"] = r["at"].isoformat()
-        out.append({"day": day, "n": sum(r["n"] for r in rows if r["kind"] not in ("removed", "readd")),
+        out.append({"day": day, "n": sum(r["n"] for r in rows if r["kind"] not in ("removed", "readd", "relabel")),
                     "removed": sum(r["n"] for r in rows if r["kind"] == "removed"), "rows": rows})
     return web.json_response({"days": days, "groups": out}, headers=CORS_HEADERS)
 
@@ -670,7 +706,8 @@ async def _story(doc: dict) -> list:
         # Убрали и внесли заново (db.qr_readd): у бутылки с поставки «заведена»
         # остаётся приходом, а возврат — отдельной строкой.
         out.append({"at": _iso(doc.get("re_at")),
-                    "what": "внесена заново" + (f" · была {doc['re_from']}" if doc.get("re_from") else ""),
+                    "what": ("смена наименования" if _relabel_mark(doc) else "внесена заново")
+                            + (f" · была {doc['re_from']}" if doc.get("re_from") else ""),
                     "who": await _who(doc.get("re_by")),
                     "where": doc.get("district") or ""})
     for m in (doc.get("moves") or []):
@@ -874,8 +911,14 @@ async def handle_drop_undo(request):
     code = _clean(body.get("code"))
     if not code:
         return web.json_response({"error": "empty_code"}, status=400, headers=CORS_HEADERS)
+    ok = await _drop_undo(code, request.get("owner_id") or 0)
+    return web.json_response({"ok": ok, "code": code}, headers=CORS_HEADERS)
+
+
+async def _drop_undo(code: str, me: int) -> bool:
+    """Отменить «Удалить товар». Одна дорога у крестика в ленте
+    (handle_drop_undo) и у возврата наименования (handle_relabel_undo)."""
     import stock_routes as _st
-    me = request.get("owner_id") or 0
     old = await db.qr_get(code) or {}
     район = old.get("district") or ""
     if (old.get("status") == "deleted" and (old.get("was") or "active") == "active"
@@ -890,7 +933,375 @@ async def handle_drop_undo(request):
         log.info(f"[qr] удаление отменено {code}")
         _drop_forget(me, code)
         await _st.audit_code_sync(code)
-    return web.json_response({"ok": ok, "code": code}, headers=CORS_HEADERS)
+    return ok
+
+
+# ── смена наименования ──────────────────────────────────────────────────────
+# Владелец, 22 дек 2026: «во внести удалить товар ещё опцию поменять
+# наименование… чтобы когда я сканировал товар, он предлагал выбрать, что это на
+# самом деле за товар, и вносил под правильным наименованием», и следом: «она
+# должна сразу менять позицию на складе… если на абсолюте стоит от любого
+# шампанского QR-код… со склада должно одно шампанское убраться, а один абсолют
+# прибавится».
+#
+# Это «Удалить товар» и «Внести новый товар» одним сканом, на том же районе, где
+# код числится: удаление снимает бутылку прежним названием — сколько её на
+# складе числилось (stock_routes._life_held), — внесение ставит её выбранным, той
+# же дорогой, что у кнопки (_place: и остаток приёмки, и идущие ревизии). Своей
+# арифметики склада здесь нет, поэтому итог не может разойтись с двумя кнопками
+# (tools/test_qr_relabel.py сверяет их на случайных историях). Ревизии района,
+# «не наш район», решения — не про эту кнопку: район — тот, что записан у кода.
+#
+# «Вернуть как было» — тоже две прежние дороги: отмена внесения (_scan_undo) и
+# отмена удаления (_drop_undo), ровно то, что делают крестики двух кнопок: запись
+# кода становится прежней, будто смены не было. Район с тех пор пересчитали или
+# бутылку уже трогали — «как не было» не сделать, и возврат — это обратная смена
+# сейчас (так же отмена удаления после пересчёта вносит бутылку заново).
+#
+# Менять можно только бутылку, которая в остатке (active): у убранной, списанной
+# и проданной менять на складе нечего — ей сначала вернуться в реестр.
+_RELABELS: dict = {}                  # кто менял → накопленное для письма владельцу
+_RELABEL_LOCKS: dict = {}             # код → [замок, сколько ждут]: два запроса про одну бутылку — по очереди
+
+
+def _relabel_life(doc: dict) -> str:
+    """Чем нынешняя жизнь кода отличается от прежних: момент возврата в реестр,
+    а у кода, который не возвращали, — момент записи."""
+    return str((doc or {}).get("re_at") or (doc or {}).get("at") or "")
+
+
+def _relabel_mark(doc: dict) -> dict:
+    """Отметка смены наименования у НЫНЕШНЕЙ жизни кода (db.qr_relabel_mark) или
+    {}: убрали и внесли с тех пор — отметка осталась от прежней жизни."""
+    m = (doc or {}).get("relabel") or {}
+    return m if m and str(m.get("life") or "") == _relabel_life(doc) else {}
+
+
+def _relabel_shut(doc: dict | None) -> str:
+    """Почему наименование у этого кода не сменить, или ''."""
+    if not doc:
+        return "unknown_code"
+    st = (doc.get("status") or "active").strip()
+    if st != "active":
+        return st if st in ("deleted", "written", "sold") else "unavailable"
+    from config_offices import OFFICE_IDS
+    if (doc.get("district") or "") not in OFFICE_IDS:
+        return "no_district"
+    return ""
+
+
+def _relabel_view(code: str, doc: dict) -> dict:
+    from config_offices import OFFICE_CODES, OFFICE_NAMES
+    район = doc.get("district") or ""
+    return {"ok": True, "code": code, "label": doc.get("label") or "",
+            "district": район, "district_code": OFFICE_CODES.get(район, ""),
+            "district_name": OFFICE_NAMES.get(район, ""),
+            "from": {"id": doc.get("product_id") or "", "name": doc.get("product_name") or ""}}
+
+
+def _relabel_units(doc: dict) -> dict:
+    """Единицы для экрана выбора: сколько несёт этот код сейчас (qty) и у каких
+    позиций код — полкоробки (halves, пиво); у остальных код — бутылка."""
+    import stock_routes as _st
+    from operator_routes import _catalog_by_id
+    кат = _catalog_by_id()
+    return {"qty": _st.code_units(doc, кат.get(doc.get("product_id") or "") or {}),
+            "halves": sorted(pid for pid, p in кат.items() if _st.code_qty(p) != 1)}
+
+
+def _relabel_no(code: str, error: str, **more) -> dict:
+    return {"ok": False, "error": error, "code": code, **more}
+
+
+def _relabel_out(d: dict):
+    """Ответ приложению: отказ — с причиной и кодом HTTP по ней."""
+    e = "" if d.get("ok") else str(d.get("error") or "unavailable")
+    status = 200 if not e else 404 if e == "unknown_code" else 400 if e in (
+        "empty_code", "invalid_json", "invalid_product") else 409
+    return web.json_response(d, status=status, headers=CORS_HEADERS)
+
+
+async def _relabel_locked(code: str, job):
+    """Два запроса про одну бутылку — по очереди: второй увидит уже сделанное."""
+    замок = _RELABEL_LOCKS.setdefault(code, [asyncio.Lock(), 0])
+    замок[1] += 1
+    try:
+        async with замок[0]:
+            return await job()
+    finally:
+        замок[1] -= 1
+        if not замок[1]:
+            _RELABEL_LOCKS.pop(code, None)
+
+
+def _relabel_op(body: dict) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]", "", str(body.get("op") or ""))[:96]
+
+
+@require_owner
+async def handle_relabel_preview(request):
+    """Что за бутылка по этому коду — первый шаг смены наименования: под чем
+    она записана и на каком районе. Ничего не меняет."""
+    try:
+        body = await request.json()
+    except Exception:
+        return _relabel_out(_relabel_no("", "invalid_json"))
+    code = _clean(body.get("code"))
+    if not code:
+        return _relabel_out(_relabel_no("", "empty_code"))
+    doc = await db.qr_get(code)
+    нет = _relabel_shut(doc)
+    return _relabel_out(_relabel_no(code, нет) if нет else {**_relabel_view(code, doc), **_relabel_units(doc)})
+
+
+@require_owner
+async def handle_relabel(request):
+    """Поменять наименование: бутылка с этим кодом — на самом деле позиция to_id.
+
+    На районе, где код числится, сразу: прежняя позиция −1 (если бутылка на
+    складе числилась), выбранная +1. В ответе — остатки обеих до и после
+    (stock): человек видит, что снялось и что встало.
+
+    from_id — под чем код был записан, когда человек выбирал: записали иначе,
+    пока он выбирал, — «stale», пусть сканирует заново. op — метка запроса от
+    приложения: тот же запрос, пришедший второй раз (ответ не дошёл), вторую
+    смену не делает и получает прежний ответ."""
+    try:
+        body = await request.json()
+    except Exception:
+        return _relabel_out(_relabel_no("", "invalid_json"))
+    code = _clean(body.get("code"))
+    if not code:
+        return _relabel_out(_relabel_no("", "empty_code"))
+    to_id = str(body.get("to_id") or "").strip()
+    from_id = str(body.get("from_id") or "").strip()
+    from operator_routes import _catalog_by_id
+    p = _catalog_by_id().get(to_id)
+    if not p:
+        return _relabel_out(_relabel_no(code, "invalid_product"))
+    me = request.get("owner_id") or 0
+    return _relabel_out(await _relabel_locked(
+        code, lambda: _relabel(code, to_id, p, from_id, _relabel_op(body), me, body)))
+
+
+async def _relabel(code: str, to_id: str, p: dict, from_id: str, op: str, me: int, body: dict) -> dict:
+    import stock_routes as _st
+    doc = await db.qr_get(code)
+    нет = _relabel_shut(doc)
+    if нет:
+        return _relabel_no(code, нет)
+    pid, район = doc.get("product_id") or "", doc.get("district") or ""
+    метка = _relabel_mark(doc)
+    if op and метка.get("op") == op and pid == to_id:
+        # Тот же запрос второй раз: смена уже сделана — отвечаем тем же.
+        return {**_relabel_view(code, doc), "again": True, "op": op,
+                "from": {"id": метка.get("from_id") or "", "name": метка.get("from_name") or ""},
+                "to": {"id": pid, "name": doc.get("product_name") or ""},
+                "stock": метка.get("stock"), "intake": метка.get("intake") or "",
+                "found": метка.get("found")}
+    if pid == to_id:
+        return _relabel_no(code, "same_product")
+    if from_id and from_id != pid:
+        return _relabel_no(code, "stale", **{"from": _relabel_view(code, doc)["from"]})
+    было = await _st.on_stock_many(район, (pid, to_id))
+    now = datetime.now(timezone.utc)
+    prev = await db.qr_drop(code, me, now)
+    if not prev:
+        return _relabel_no(code, "busy")              # код убрали, пока мы читали
+    await _st.audit_code_sync(code)
+    placed, сбой = {}, ""
+    if (prev.get("product_id") or "") != pid or (prev.get("status") or "active") != "active":
+        сбой = "stale"                                # запись сменили между чтением и удалением
+    else:
+        try:
+            placed = await _place(code, to_id, p, район, me, {"as": body.get("as")}, now)
+        except Exception as e:                        # noqa: BLE001
+            log.error(f"[qr] смена наименования {code[:40]}: внести не вышло: {e}")
+        if not (placed.get("ok") and placed.get("new")):
+            сбой = "busy" if placed.get("error") == "busy" else "unavailable"
+    if сбой:
+        # Не встала под новым названием — возвращаем, как было: бутылка не
+        # должна пропасть со склада на полпути.
+        вернули = await db.qr_drop_undo(code)
+        await _st.audit_code_sync(code)
+        log.warning(f"[qr] смена наименования {prev.get('label') or code[:40]} не сделана ({сбой})"
+                    + ("" if вернули else " — запись прежней не вернулась"))
+        return _relabel_no(code, сбой, **({"by": placed.get("by") or ""} if сбой == "busy" else {}))
+    стало = await _st.on_stock_many(район, (pid, to_id))
+    склад = None
+    if было is not None and стало is not None:
+        склад = {"from": {"was": было.get(pid, 0), "now": стало.get(pid, 0)},
+                 "to": {"was": было.get(to_id, 0), "now": стало.get(to_id, 0)}}
+    doc2 = await db.qr_get(code) or {}
+    старое, новое = prev.get("product_name") or "", p.get("name", "")
+    прежняя = _relabel_mark(prev)                     # меняют второй раз подряд — первое внесение то же
+    await db.qr_relabel_mark(code, {
+        "life": _relabel_life(doc2), "op": op, "at": now.isoformat(), "by": me,
+        "first_at": прежняя.get("first_at") or prev.get("at"),
+        "first_by": прежняя.get("first_by") or prev.get("by") or 0,
+        "from_id": pid, "from_name": старое, "stock": склад, "intake": placed.get("intake") or "",
+        "found": placed.get("found") or None})
+    log.info(f"[qr] смена наименования {prev.get('label') or code[:40]} · {район}: {старое} → {новое}"
+             + _relabel_stock_log(склад)
+             + (f" · в приёмку {placed['intake']}" if placed.get("intake") else ""))
+    _relabel_note(me, await _relabel_who(body, me),
+                  _relabel_item(code, район, pid, to_id, старое, новое, склад, bool(placed.get("found"))))
+    return {**_relabel_view(code, doc2), "label": placed.get("label") or doc2.get("label") or "",
+            "from": {"id": pid, "name": старое}, "to": {"id": to_id, "name": новое},
+            "stock": склад, "intake": placed.get("intake") or "", "found": placed.get("found"),
+            "op": op}
+
+
+@require_owner
+async def handle_relabel_undo(request):
+    """Вернуть наименование, как было до смены.
+
+    op — метка той смены, которую возвращают; from_id — под чем код записан
+    сейчас, to_id — под чем был до смены. Этой смены у кода уже нет, а записан
+    он как просят, — возврат сделан раньше (ответ не дошёл): отвечаем «уже»."""
+    try:
+        body = await request.json()
+    except Exception:
+        return _relabel_out(_relabel_no("", "invalid_json"))
+    code = _clean(body.get("code"))
+    if not code:
+        return _relabel_out(_relabel_no("", "empty_code"))
+    me = request.get("owner_id") or 0
+    return _relabel_out(await _relabel_locked(code, lambda: _relabel_undo(
+        code, _relabel_op(body), str(body.get("to_id") or "").strip(), me, body)))
+
+
+async def _relabel_undo(code: str, op: str, to_id: str, me: int, body: dict) -> dict:
+    import stock_routes as _st
+    doc = await db.qr_get(code)
+    if not doc:
+        return _relabel_no(code, "unknown_code")
+    pid, район = doc.get("product_id") or "", doc.get("district") or ""
+    метка = _relabel_mark(doc)
+    if not (op and метка.get("op") == op):
+        if (doc.get("status") or "active") == "active" and to_id and pid == to_id:
+            return {**_relabel_view(code, doc), "again": True, "undone": "done", "op": op,
+                    "to": {"id": pid, "name": doc.get("product_name") or ""}}
+        return _relabel_no(code, "stale", **{"from": _relabel_view(code, doc)["from"]})
+    нет = _relabel_shut(doc)
+    if нет:
+        return _relabel_no(code, нет)
+    старый, старое, новое = метка.get("from_id") or "", метка.get("from_name") or "", doc.get("product_name") or ""
+    было = await _st.on_stock_many(район, (pid, старый))
+    как = ""
+    if not await _st.counted_since(район, doc.get("re_at") or doc.get("at")):
+        шаг = await _scan_undo(code, int(me or 0), body)   # запись снова убрана, как сразу после удаления
+        if шаг.get("ok"):
+            if not await _drop_undo(code, me):             # …и снова в остатке, какой была до смены
+                log.error(f"[qr] возврат наименования {code[:40]}: внесение отменено, удаление — нет")
+                return _relabel_no(code, "unavailable")
+            как = "exact"
+        elif шаг.get("why") == "busy":
+            return _relabel_no(code, "busy", by=шаг.get("by") or "")
+    if not как:
+        # Район пересчитали или бутылку с тех пор трогали — обратная смена сейчас.
+        from operator_routes import _catalog_by_id
+        p = _catalog_by_id().get(старый)
+        if not p:
+            return _relabel_no(code, "invalid_product")
+        r = await _relabel(code, старый, p, pid, (op + "-r")[:96], me, body)
+        return {**r, "undone": "reverse"} if r.get("ok") else r
+    стало = await _st.on_stock_many(район, (pid, старый))
+    склад = None
+    if было is not None and стало is not None:
+        склад = {"from": {"was": было.get(pid, 0), "now": стало.get(pid, 0)},
+                 "to": {"was": было.get(старый, 0), "now": стало.get(старый, 0)}}
+    doc2 = await db.qr_get(code) or {}
+    log.info(f"[qr] наименование возвращено {doc2.get('label') or code[:40]} · {район}: {новое} → {старое}"
+             + _relabel_stock_log(склад))
+    _relabel_note(me, await _relabel_who(body, me), _relabel_item(code, район, pid, старый, новое, старое, склад))
+    return {**_relabel_view(code, doc2), "from": {"id": pid, "name": новое},
+            "to": {"id": старый, "name": старое}, "stock": склад, "undone": "exact", "op": op}
+
+
+def _relabel_stock_log(склад: dict | None) -> str:
+    return (f" · склад {склад['from']['was']:g} → {склад['from']['now']:g} и "
+            f"{склад['to']['was']:g} → {склад['to']['now']:g}") if склад else ""
+
+
+async def _relabel_who(body: dict, me: int) -> str:
+    return str(body.get("as") or "").strip()[:40] or await _who(me)
+
+
+def _relabel_item(code: str, район: str, from_id: str, to_id: str, было: str, стало: str,
+                  склад: dict | None, found: bool = False) -> dict:
+    """Строка письма. found — бутылка встала наклейкой на ревизии (_place): в
+    остатке её пока нет, её посчитает ревизия."""
+    return {"code": code, "district": район, "from_id": from_id, "to_id": to_id,
+            "from_name": было, "to_name": стало, "found": found,
+            "off": round(склад["from"]["was"] - склад["from"]["now"], 2) if склад else None,
+            "on": round(склад["to"]["now"] - склад["to"]["was"], 2) if склад else None}
+
+
+# Письмо владельцу — как об убранных бутылках и по той же причине: смена
+# наименования — это минус одной позиции и плюс другой, сделанные руками. Без
+# письма ею можно было бы снять со склада дорогую бутылку, записав её дешёвой, —
+# и об этом никто бы не узнал, хотя «Удалить товар» о том же самом пишет. Копим
+# так же, полминуты тишины; смену, которую тут же вернули обратно, из письма
+# вынимаем.
+async def _relabel_send(me: int) -> None:
+    try:
+        await asyncio.sleep(DROP_QUIET)
+    except asyncio.CancelledError:
+        return
+    st = _RELABELS.pop(me, None)
+    if not st or not st["items"]:
+        return
+    try:
+        from owner_routes import notify_owners_force, _md
+    except Exception as e:                       # noqa: BLE001
+        log.error(f"[qr] сообщение о смене наименования не отправлено: {e}")
+        return
+    from config_offices import OFFICE_CODES, OFFICE_NAMES
+    n = len(st["items"])
+    строки = [
+        "🔁 *Смена наименования*",
+        f"{_md(st['who'])} сменил наименование у {n} "
+        + _plural(n, "бутылки", "бутылок", "бутылок"),
+        "",
+    ]
+    for it in st["items"][:30]:
+        d = it.get("district") or ""
+        где = f"{OFFICE_CODES.get(d, '')} {OFFICE_NAMES.get(d, '')}".strip() or d
+        часть = [f"{it.get('from_name') or '—'} → {it.get('to_name') or '—'}"]
+        if где: часть.append(где)
+        снято, встало = it.get("off"), it.get("on")
+        if снято is not None:
+            часть.append(f"со склада −{снято:g}".replace(".", ",") if снято else "на складе не числилась")
+        if встало is not None:
+            часть.append(f"на склад +{встало:g}".replace(".", ",") if встало
+                         else "наклейка на ревизии" if it.get("found") else "остаток прежний")
+        строки.append("• " + _md(" · ".join(часть)))
+    if n > 30:
+        строки.append(f"…и ещё {n - 30}")
+    try:
+        await notify_owners_force("qr.relabel", "\n".join(строки))
+    except Exception as e:                       # noqa: BLE001
+        log.error(f"[qr] сообщение о смене наименования не ушло: {e}")
+
+
+def _relabel_note(me: int, who: str, item: dict) -> None:
+    st = _RELABELS.setdefault(me, {"who": "—", "items": [], "task": None})
+    if who:
+        st["who"] = who
+    # Вернули обратно то, о чём ещё не написали, — в письме не будет ни того, ни другого.
+    назад = next((x for x in st["items"] if x.get("code") == item.get("code")
+                  and x.get("from_id") == item.get("to_id") and x.get("to_id") == item.get("from_id")), None)
+    if назад:
+        st["items"].remove(назад)
+    else:
+        st["items"].append(item)
+    if st["task"]:
+        st["task"].cancel()
+    if not st["items"]:
+        _RELABELS.pop(me, None)
+        return
+    st["task"] = asyncio.create_task(_relabel_send(me))
 
 
 @require_owner
@@ -1227,6 +1638,9 @@ def setup(app):
         ("/api/owner/qr/undo",        handle_undo,   "POST"),
         ("/api/owner/qr/drop",        handle_drop,   "POST"),
         ("/api/owner/qr/drop/undo",   handle_drop_undo, "POST"),
+        ("/api/owner/qr/relabel/preview", handle_relabel_preview, "POST"),
+        ("/api/owner/qr/relabel",     handle_relabel, "POST"),
+        ("/api/owner/qr/relabel/undo", handle_relabel_undo, "POST"),
         ("/api/owner/qr/code/{code}", handle_lookup, "GET"),
         ("/api/owner/qr/found",       handle_found_list, "GET"),
         ("/api/owner/qr/found/skip",  handle_found_skip, "POST"),

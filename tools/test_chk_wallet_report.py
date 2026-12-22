@@ -161,7 +161,7 @@ const document = {getElementById: узел};
 const location = {search: ''};
 let ACC_BACK = null, ACC_VIEW = '', CKL_SEQ = 0, СЕРВЕР = null;
 const SCAN = {stop(){}}, RPO = {back: false};
-const ddsBack = () => false, budBack = () => false, rtsBack = () => false, anlBack = () => false, fbSelClose = () => false, pyqBack = () => false, pysBack = () => false, pyrAddBack = () => false, pyaBack = () => false;
+const qrnBack = () => false, ddsBack = () => false, budBack = () => false, rtsBack = () => false, anlBack = () => false, fbSelClose = () => false, pyqBack = () => false, pysBack = () => false, pyrAddBack = () => false, pyaBack = () => false;
 const navFlow = () => false, navGo = () => {}, accClose = () => зов.push('accClose');
 const _setText = (id, t) => { узел(id).textContent = t; };
 const cklSkin = on => { узел('accOv').classList.toggle('ckl-bar', !!on); };

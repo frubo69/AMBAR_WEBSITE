@@ -1561,6 +1561,22 @@ async def on_stock(district: str, pid: str):
         return None
 
 
+async def on_stock_many(district: str, pids) -> dict | None:
+    """Остатки нескольких позиций района одним расчётом — те же числа, что у
+    on_stock. Смена наименования (qr_routes.handle_relabel) показывает сразу
+    две позиции, до и после: считать склад четыре раза незачем. None — район
+    не наш или остаток не посчитался."""
+    if district not in OFFICE_IDS:
+        return None
+    try:
+        base = await _base_calc(_biz_day(), only=(district,), norms=False)
+        have = base[district]["have_exact"] or {}
+        return {pid: _num(have.get(pid) or 0) for pid in pids if pid}
+    except Exception as e:                           # noqa: BLE001
+        log.warning(f"[stock] остатки {district}/{list(pids)} не посчитаны: {e}")
+        return None
+
+
 async def _lives_now(since=None, codes=None) -> dict:
     """Жизни кодов от нынешних пересчётов районов (_life_book)."""
     lives = await db.qr_lives(since, codes)

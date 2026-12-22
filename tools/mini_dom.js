@@ -140,7 +140,9 @@ class El {
         if(on) this.add(c); else this.remove(c); return on; }};
     this.dataset = new Proxy({}, {
       get: (t, k) => typeof k === 'string' ? el.attrs['data-' + k.replace(/[A-Z]/g, c => '-' + c.toLowerCase())] : undefined,
-      set: (t, k, v) => { el.attrs['data-' + String(k).replace(/[A-Z]/g, c => '-' + c.toLowerCase())] = String(v); return true; }});
+      set: (t, k, v) => { el.attrs['data-' + String(k).replace(/[A-Z]/g, c => '-' + c.toLowerCase())] = String(v); return true; },
+      // «delete el.dataset.x» убирает атрибут, как в браузере
+      deleteProperty: (t, k) => { delete el.attrs['data-' + String(k).replace(/[A-Z]/g, c => '-' + c.toLowerCase())]; return true; }});
   }
   _classes(){ return String(this.attrs.class || '').split(/\s+/).filter(Boolean); }
   get id(){ return this.attrs.id || ''; }

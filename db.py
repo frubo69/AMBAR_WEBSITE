@@ -5687,6 +5687,23 @@ async def qr_drop_undo(code: str) -> bool:
     return bool(r.modified_count)
 
 
+async def qr_relabel_mark(code: str, mark: dict) -> bool:
+    """Отметка «наименование сменили» у кода, который только что убрали и
+    внесли другой позицией одним сканом (qr_routes.handle_relabel).
+
+    Склад отметку не читает: смена наименования — это удаление и внесение, и
+    считаются они как всегда (qr_lives). Отметка нужна истории («смена
+    наименования» вместо «внесена заново»), повторному запросу (тот же ответ,
+    а не вторая смена) и письму владельцу. Она — про нынешнюю жизнь кода:
+    life — её момент возврата (re_at), а у кода, занявшего остаток приёмки
+    (qr_reuse), — момент записи (at); убрали и внесли снова — момент другой,
+    и прежняя отметка к новой жизни не относится."""
+    db = _db_or_none()
+    if db is None: return False
+    r = await db.qr_codes.update_one({"_id": code, "status": "active"}, {"$set": {"relabel": mark}})
+    return bool(r.matched_count)
+
+
 def _qr_life(code: str, d: dict, snap: dict | None) -> dict:
     """Одна жизнь кода — от внесения до удаления — по его записи d. snap —
     снимок возврата (qr_readds), если эта жизнь началась возвратом убранного."""
@@ -6755,7 +6772,8 @@ async def qr_history(since) -> tuple:
     db = _db_or_none()
     if db is None: return [], []
     f = {"_id": 0, "product_id": 1, "product_name": 1, "district": 1, "by": 1, "at": 1,
-         "src": 1, "driver": 1, "supply_id": 1, "del_at": 1, "del_by": 1, "status": 1}
+         "src": 1, "driver": 1, "supply_id": 1, "del_at": 1, "del_by": 1, "status": 1,
+         "re_at": 1, "relabel": 1}
     added = await db.qr_codes.find({"at": {"$gte": since}}, f).to_list(length=50000)
     removed = await db.qr_codes.find({"del_at": {"$gte": since}}, f).to_list(length=50000)
     return added, removed
@@ -6764,13 +6782,18 @@ async def qr_history(since) -> tuple:
 async def qr_readded_since(since) -> list:
     """Возвращённые в реестр после since (qr_readd) — для истории внесений:
     у бутылки с поставки время записи — время прихода, и сам возврат иначе
-    нигде бы не показался. Момент возврата — строкой ISO (re_at)."""
+    нигде бы не показался. Момент возврата — строкой ISO (re_at).
+
+    Сюда же — коды, у которых после since сменили наименование, а встали они
+    в остаток приёмки (qr_reuse): возврата у такой записи нет, момент смены —
+    в её отметке (relabel.at, тоже строкой ISO)."""
     db = _db_or_none()
     if db is None: return []
     iso = since.isoformat() if hasattr(since, "isoformat") else str(since)
-    f = {"_id": 0, "product_id": 1, "product_name": 1, "district": 1,
-         "re_at": 1, "re_by": 1, "re_from": 1, "src": 1}
-    return await db.qr_codes.find({"re_at": {"$gte": iso}}, f).to_list(length=50000)
+    f = {"_id": 0, "product_id": 1, "product_name": 1, "district": 1, "at": 1,
+         "re_at": 1, "re_by": 1, "re_from": 1, "src": 1, "relabel": 1}
+    return await db.qr_codes.find({"$or": [{"re_at": {"$gte": iso}}, {"relabel.at": {"$gte": iso}}]},
+                                  f).to_list(length=50000)
 
 
 async def qr_lock_take(key: str, by: int, name: str, now, until):

@@ -12176,6 +12176,99 @@ html:has(#stkOv.show.bar-on #rv-ambar.rv-modal) .tabbar::after{content:'';positi
    ревизии, у спрятанной шторки тени нет; открытая (.on) — как была. */
 body:has(#audCam.rs-live) .scan-info:not(.on){box-shadow:none}
 </style>
+<style data-rename-lens>
+/* «Смена наименования» в «Внести / удалить товар» (STAR). Экран — сканер ревизии по виду
+   (#am-revision .rs-phone: камера с окном прицела, шапка, карточка под окном, лента
+   «Последние»), в своём слое #qrnCam; здесь — слой, шапка без счёта района и панель
+   выбора позиции (.rn-*). Сканер ревизии (#audCam) этими правилами не задет. */
+#qrnCam.rs-live{position:fixed;inset:0;z-index:40;overflow:hidden;background:#0c0a10;transform:translateY(102%);transition:transform .46s cubic-bezier(.22,.8,.2,1);will-change:transform}
+#qrnCam.rs-live.on{transform:none}
+#qrnCam.rs-live.rs-calm{transition:none!important}
+body:has(#qrnCam.rs-live) .scan-info:not(.on){box-shadow:none}
+#qrnCam .rs-bid{color:var(--gold)}
+#qrnCam .rs-count{margin-bottom:0}
+#qrnCam .rs-note b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#qrnCam .rs-note>span{flex:none}
+#qrnCam .rs-line>b{font-size:16px}
+#qrnCam .rs-chip small{color:var(--mute)}
+#qrnCam .rs-chip[data-tone=offline] small{color:var(--a)}
+#qrnCam .rs-chip.rn-busy{opacity:.55}
+#qrnCam .rs-dialog .rn-say{color:#d3cbd8;font-size:14px;line-height:1.42;margin:0 0 4px}
+/* Панель открыта: камера и шапка под ней приглушены, нижняя часть экрана — её. */
+#qrnCam .rs-phone[data-rn] .rs-tray{visibility:hidden}
+#qrnCam .rs-phone[data-rn] .rs-main{opacity:.28;pointer-events:none}
+#qrnCam .rs-phone[data-rn] .rs-target{visibility:hidden}
+#qrnCam .rs-phone[data-rn] .rs-view:after{content:"";position:absolute;inset:0;background:#0a081190}
+#qrnCam .rs-phone .rn-box{--rn-pad:clamp(12px,4cqw,18px);--rn-edge:max(var(--safe-bottom,env(safe-area-inset-bottom,0px)),12px);position:absolute;z-index:4;left:var(--gap);right:var(--gap);bottom:calc(var(--rn-edge) + var(--kb,0px));max-height:calc(100% - var(--kb,0px) - var(--rn-edge) - max(10px,var(--safe-top,0px)));display:flex;flex-direction:column;gap:14px;padding:var(--rn-pad);background:linear-gradient(140deg,#29222c,#1b1721 65%);border:1px solid #524453;border-radius:22px;box-shadow:0 20px 45px #06030a66;overflow:auto;overscroll-behavior:contain;scrollbar-width:none}
+#qrnCam .rs-phone .rn-box::-webkit-scrollbar{display:none}
+#qrnCam .rs-phone .rn-box>*{flex:none}
+#qrnCam .rs-phone[data-rn=choose] .rn-box{height:min(69%,620px)}
+#qrnCam .rn-head{display:flex;align-items:center;gap:6px;min-height:44px;margin:-6px -5px -5px 0}
+#qrnCam .rn-box h2{flex:1;font-size:clamp(18px,5.15cqw,22px);line-height:1.21;font-weight:750;letter-spacing:-.036em;overflow-wrap:anywhere}
+#qrnCam .rs-phone .rn-bare{flex:none;width:44px;height:44px;border-radius:14px;color:#c4b9cd;background:#332b3d}
+#qrnCam .rn-box .rn-source,#qrnCam .rn-box .rn-pair{border:1px solid #453c49;border-radius:16px;background:#15121b}
+#qrnCam .rn-box .rn-prod{display:flex;align-items:center;gap:10px;padding:12px}
+#qrnCam .rn-prod>i{flex:none;display:grid;place-items:center;width:35px;height:40px;border-radius:10px;color:#d6c2a0;background:#2b242c}
+#qrnCam .rn-prod>div{flex:1}
+#qrnCam .rn-box small,#qrnCam .rn-box .rn-code,#qrnCam .rn-box .rn-meta{font:560 12px/1.35 RSMan,system-ui,sans-serif;color:var(--mute)}
+#qrnCam .rn-box small{display:block}
+#qrnCam .rn-prod strong{display:block;margin-top:3px;font-size:16px;font-weight:710;line-height:1.26;overflow-wrap:anywhere}
+#qrnCam .rn-box .rn-meta,#qrnCam .rn-box .rn-code{display:flex;align-items:center;justify-content:space-between;gap:6px}
+#qrnCam .rn-box .rn-code{flex:none;font-family:var(--num);white-space:nowrap;color:var(--gold)}
+#qrnCam .rn-box .rn-search{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 13px;border:1px solid #514358;border-radius:14px;background:#100d15;color:#baaec6}
+#qrnCam .rn-box .rn-search:focus-within{border-color:var(--gold)}
+#qrnCam .rn-box .rn-search input{flex:1;min-width:0;min-height:44px;padding:0;border:0;outline:0;background:transparent;color:#faf3ed;font:540 16px RSMan,system-ui,sans-serif;appearance:none;-webkit-appearance:none}
+#qrnCam .rn-search input::placeholder{color:#b9adc3}
+#qrnCam .rn-search input::-webkit-search-cancel-button{display:none}
+#qrnCam .rs-phone .rn-box .rn-items{flex:1 1 auto;min-height:75px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#79677c transparent;touch-action:pan-y}
+#qrnCam .rs-phone .rn-item{width:100%;min-height:55px;gap:11px;padding:9px 3px;border-bottom:1px solid #443849;border-radius:0;text-align:left;font-size:15px;font-weight:650}
+#qrnCam .rs-phone .rn-item>span{flex:1;overflow-wrap:anywhere}
+#qrnCam .rn-box .rn-item>svg:first-child{color:var(--gold)}
+#qrnCam .rn-box .rn-item>svg:last-child{color:#b9adc4}
+#qrnCam .rn-box .rn-item:active{background:#30293a}
+#qrnCam .rn-box .rn-item:last-of-type{border-bottom:0}
+#qrnCam .rn-box .rn-none{padding:18px 4px;color:#d3cbd8;font-size:14px;line-height:1.42}
+#qrnCam .rn-pair .rn-prod{padding-block:17px}
+#qrnCam .rn-pair .rn-prod>b{flex:none;min-width:44px;text-align:right;white-space:nowrap;font:670 22px/1 var(--num)}
+#qrnCam .rn-pair .rn-prod>b.rn-word{font:600 13px/1.25 RSMan,system-ui,sans-serif;color:var(--mute);white-space:normal;max-width:38%}
+#qrnCam .rn-pair .rn-old>b{color:#f1a49e}
+#qrnCam .rn-pair .rn-new>b,#qrnCam .rn-pair .rn-new>i{color:var(--gold)}
+#qrnCam .rn-pair .rn-prod>b.rn-word{color:var(--mute)}
+#qrnCam .rn-join{position:relative;height:1px;margin:0 12px;background:#403648}
+#qrnCam .rn-join svg{position:absolute;top:-10px;left:7px;width:21px;height:21px;padding:2px;border-radius:10px;background:#15121b;color:var(--gold)}
+#qrnCam .rn-ops{display:flex;flex-direction:column;gap:8px}
+#qrnCam .rs-phone .rn-primary,#qrnCam .rs-phone .rn-secondary{width:100%;min-height:49px;padding:10px;gap:9px;border-radius:14px;font-weight:730;font-size:15px;line-height:1.25;background:#332b3c;color:var(--iv)}
+#qrnCam .rs-phone .rn-primary{background:var(--gold);color:#21170c}
+#qrnCam .rs-phone .rn-box button:disabled{opacity:.5}
+#qrnCam .rn-mark{align-self:center;display:grid;place-items:center;width:50px;height:50px;border-radius:50%;color:var(--gold);background:#3c312a}
+#qrnCam .rn-mark+h2{flex:none;text-align:center}
+#qrnCam .rn-box .rn-msg{color:#d3cbd8;font-size:14px;line-height:1.42}
+/* Мало высоты (клавиатура): карточка «Сейчас по QR» уходит, список остаётся. */
+html.kb-up #qrnCam .rn-box .rn-source{display:none}
+html.kb-up #qrnCam .rs-phone .rn-box{--rn-edge:8px}
+html.kb-up #qrnCam .rs-phone[data-rn=choose] .rn-box{height:calc(100% - var(--kb,0px) - var(--rn-edge) - max(10px,var(--safe-top,0px)))}
+@container rs (max-height:600px){
+  #qrnCam .rs-phone .rn-box{gap:8px;--rn-edge:4px;--rn-pad:10px;border-radius:16px}
+  #qrnCam .rn-box .rn-source{display:none}
+  #qrnCam .rs-phone[data-rn=choose] .rn-box{height:calc(100% - 4px - max(10px,var(--safe-top,0px)))}
+  #qrnCam .rs-phone .rn-item{min-height:46px}
+  #qrnCam .rn-pair .rn-prod{padding-block:11px}
+}
+/* Окно плашки — шесть строк и «Вернуть как было»: на низком экране строки плотнее, чтобы кнопка была видна без
+   прокрутки (окну нужно 479 px, а при высоте экрана меньше 650 столько нет). */
+@container rs (max-height:660px){
+  #qrnCam .rs-dialog .rs-row{min-height:38px;padding:6px 0}
+  #qrnCam .rs-dialog .rs-banner{margin-bottom:10px}
+  #qrnCam .rs-dialog .rs-ops{margin-top:10px}
+}
+@container rs (max-width:359px){
+  #qrnCam .rn-source .rn-code{display:none}
+  #qrnCam .rn-box .rn-prod{gap:7px;padding:11px 9px}
+  #qrnCam .rn-box .rn-prod strong{font-size:14px}
+  #qrnCam .rn-pair .rn-prod>b{font-size:19px}
+}
+@media(prefers-reduced-motion:reduce){#qrnCam.rs-live{transition:none!important}}
+</style>
 </head>
 <body>
 <div id="safeProbe" aria-hidden="true"
@@ -22328,6 +22421,10 @@ function makeSignals(shared) {
   }
   return {unlock,play,stop,close};
 }
+
+// Те же сигналы — экрану «Смена наименования» («Внести / удалить товар»): у него свой экран,
+// но звучать и отзываться он должен как этот сканер.
+globalThis.makeRevisionSignals=makeSignals;
 
 globalThis.openRevisionLens=function openRevisionLens(host){
   const {parent,videoId,sheet,camera,bridge,units}=host;
@@ -40729,6 +40826,9 @@ function accBack(){
   // гасил только выход из раздела и «Готово», а стрелка оставляла её работать:
   // полноэкранный режим сканера висел поверх обычного списка, шапка ложилась
   // на карточки, и страница переставала слушаться пальца.
+  // Открыта «Смена наименования» — шаг назад делает она сама (окно → выбор → прицел → раздел),
+  // и камеру гасит сама, когда уходит с экрана.
+  if(qrnBack()) return;
   try{ SCAN.stop(); }catch(e){}
   // Открыт отчёт ДДС — шаг назад делает он сам (лист → месяц → день → «Сейф»), ровно один
   if(ddsBack()) return;
@@ -40784,6 +40884,7 @@ function _accClose(keepCkl){
   navEnd(); NAV.under.length = 0; NAV.from = null;      // слои сдвига экрана и «страницы под текущей» — тоже
   RPO.pos = {}; RPO.key = null; RPO.fail = null; FB.mvBack = null; FB.mvHist = false;   // «РП−» при следующем входе — с начала
   if(!keepCkl) CKL_RETURN = false;
+  qrnDispose();                                         // «Смена наименования» — вместе с разделом
   SCAN.stop();
   MVT = null;
   supPollStop();
@@ -43889,6 +43990,10 @@ async function qrHome(тихо){
         <span class="qr-free-i">${_QR_ICO}</span>
         <span>Внести новый товар<i>район → позиция → скан</i></span><em>${_SC_CHEV}</em>
       </button>
+      <button class="sc-r qr-free" onclick="qrNameStart()">
+        <span class="qr-free-i">${_QRN_ICO}</span>
+        <span>Поменять наименование<i>скан → позиция</i></span><em>${_SC_CHEV}</em>
+      </button>
     </div>
     <div id="qrFound">${qrFoundSec()}</div>
     <div class="sc grow">
@@ -44133,8 +44238,11 @@ async function qrDistTap(){
 // внёс (приёмка заявки или вручную) и сколько; убранное — тем же списком со
 // знаком минус. Коды в истории не нужны — ими живёт «Проверка бутылки».
 // «внесена заново» — убрали и вернули (часто под верным названием): новой
-// бутылки нет, поэтому без плюса и не в счёт внесённых за день.
-const _QR_KIND = {intake: 'приёмка заявки', manual: 'вручную', removed: 'удалено', readd: 'внесена заново'};
+// бутылки нет, поэтому без плюса и не в счёт внесённых за день. «смена
+// наименования» — то же одним сканом («Поменять наименование»): в строке
+// видно, чем бутылка была и чем стала.
+const _QR_KIND = {intake: 'приёмка заявки', manual: 'вручную', removed: 'удалено', readd: 'внесена заново',
+                  relabel: 'смена наименования'};
 async function qrHistory(){
   QR_IN = null;
   _qrHead('История внесений/удалений', 'загрузка…', () => qrHome());
@@ -44151,10 +44259,10 @@ async function qrHistory(){
       <div class="sc-cap"><span>${escS(_hstDay(g.day))}</span>${g.n ? `<b>${fmt(g.n)}<u>бут</u></b>` : ''}${
         g.removed ? `<b class="dn">−${fmt(g.removed)}<u>убрано</u></b>` : ''}</div>
       ${(g.rows || []).map(x => `<div class="hst-r plain">
-        <span class="hst-b"><b>${escS(x.name || x.product_id)}</b>
+        <span class="hst-b"><b>${escS((x.kind === 'relabel' && x.from_name ? x.from_name + ' → ' : '') + (x.name || x.product_id))}</b>
           <i>${escS([x.code, x.who, _QR_KIND[x.kind] || x.kind].filter(Boolean).join(' · '))}${
             x.at ? ' · ' + escS(_hm(x.at)) : ''}</i></span>
-        <span class="hst-v"><b class="${x.kind === 'removed' ? 'dn' : ''}">${x.kind === 'removed' ? '−' : x.kind === 'readd' ? '' : '+'}${fmt(x.n)}<u>бут</u></b></span>
+        <span class="hst-v"><b class="${x.kind === 'removed' ? 'dn' : ''}">${x.kind === 'removed' ? '−' : (x.kind === 'readd' || x.kind === 'relabel') ? '' : '+'}${fmt(x.n)}<u>бут</u></b></span>
       </div>`).join('')}
     </div>`).join('')
     : '<div class="scan-empty">За 30 дней в реестр ничего не вносили</div>';
@@ -46768,6 +46876,540 @@ function qrDelRowInfo(i){
     [_when(e.at), e.who, _placeName(e.where)].filter(Boolean).map(escS).join(' · '))));
   scanInfo(r.name || r.label, st[0], st[1], rows);
 }
+
+// ── Смена наименования (STAR) ──
+// Владелец, 22 дек 2026: «во внести удалить товар ещё опцию поменять наименование… чтобы когда я
+// сканировал товар, он предлагал выбрать, что это на самом деле за товар, и вносил под правильным
+// наименованием… сканер вида того, который сейчас у нас новый… с логикой чисто замены
+// наименования», и следом: «она должна сразу менять позицию на складе».
+//
+// По виду это сканер ревизии: та же разметка #am-revision .rs-phone и её стили (камера с окном
+// прицела, шапка, карточка под окном, лента «Последние») и те же сигналы. По сути — другой экран:
+// ни листа, ни районов, ни очереди. Скан → сервер говорит, под чем код записан и на каком районе
+// (qr/relabel/preview) → «Что в бутылке?» (поиск по каталогу) → «Проверить позицию» → «Сохранить»
+// (qr/relabel) → «Сохранено» с остатками обеих позиций до и после. «Вернуть как было» — у итога,
+// крестиком у плашки в ленте и в её окне (qr/relabel/undo). Слово, цвет и сигнал — только после
+// ответа сервера. Назад — ровно на шаг: окно → выбор → прицел → раздел (qrnBack, из accBack).
+let QRN = null;                       // открытый экран смены наименования
+
+const _QRN_PATHS = {
+  swap:'M4 8h14.5m-3.5-4 4 4-4 4M20 16H5.5m3.5 4-4-4 4-4',
+  ok:'M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0ZM7.5 12l3 3 6-6',
+  unknown:'M3 8V4a1 1 0 0 1 1-1h4m8 0h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4m-8 0H4a1 1 0 0 1-1-1v-4m5.5-7.5 7 7m0-7-7 7',
+  offline:'m2 2 20 20M3 8a15 15 0 0 1 2-1m4-1a16 16 0 0 1 12 2M6 12a10 10 0 0 1 3-1.6m5-.1a9 9 0 0 1 4 1.7M9 16a4.5 4.5 0 0 1 6 0m-3 4h.01',
+  sold:'M3 6h18l-1.1 14a1 1 0 0 1-1 1H5.1a1 1 0 0 1-1-1L3 6Zm5 3V6a4 4 0 1 1 8 0v3m-7 5 2 2 4-4',
+  written:'M4 7V5l2-2h12l2 2v2m-17 0h18M4 7v12q0 2 2 2h12q2 0 2-2V7m-12 7h8',
+  closed:'M6 10h12q2 0 2 2v8q0 2-2 2H6q-2 0-2-2v-8q0-2 2-2Zm1 0V7a5 5 0 0 1 10 0v3m-5 5v2',
+  neutral:'M3 8V4q0-1 1-1h4m8 0h4q1 0 1 1v4m0 8v4q0 1-1 1h-4m-8 0H4q-1 0-1-1v-4m2-4h14',
+  camera:'M3 6h4l1.5-3h7L17 6h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Zm13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0Z',
+  sound:'M11 4 5.5 9H2v6h3.5l5.5 5V4Zm4 5a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12',
+  mute:'M11 4 5.5 9H2v6h3.5l5.5 5V4Zm5 5.5 5 5m0-5-5 5',
+  light:'M6 3h12v4l-3 4v9q0 1-1 1h-4q-1 0-1-1v-9L6 7V3Zm0 4h12m-6 6v2',
+  tick:'M4 12.4 9 17l11-11', x:'m6 6 12 12M6 18 18 6', right:'m9 5 7 7-7 7', left:'m15 5-7 7 7 7',
+  down:'M12 4v15m-6-6 6 6 6-6', retry:'M3.5 9a9 9 0 1 1 .4 7M3 4v6h6', undo:'M3 5v6h6m-6 0 3-3a8.3 8.3 0 1 1 .3 10',
+  bottle:'M10 3h4m-4 0v6c0 2-3 2-3 5v6a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-6c0-3-3-3-3-5V3m-7 11h10m-10 4h10',
+  box:'m3 7 9-5 9 5v10l-9 5-9-5V7Zm0 0 9 5 9-5m-9 5v10M7.5 4.5l9 5',
+  search:'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0Zm-1.9 4.6L20 20',
+  qr:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18v3',
+};
+const _qrnIco = (k, w = 20) => '<svg width="' + w + '" height="' + w + '" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+  + ' stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="' + (_QRN_PATHS[k] || _QRN_PATHS.neutral) + '"/></svg>';
+// Значок строки на первом экране раздела: 18 px в квадрате 38, как у «Внести новый товар».
+const _QRN_ICO = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+  stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${_QRN_PATHS.swap}"/></svg>`;
+
+// Почему сервер отказал — словом на карточке под окном (до выбора позиции) и строкой в окне (после).
+const _QRN_CARD = {
+  unknown_code: ['Нет в реестре', 'unknown', 'unknown'], deleted: ['Убрана из реестра', 'unknown', 'closed'],
+  written: ['Была списана', 'other', 'written'], sold: ['Ушла с заказом', 'other', 'sold'],
+  offline: ['Нет ответа', 'offline', 'offline'],
+};
+const _QRN_SAY = {
+  unknown_code: 'Этого QR нет в реестре.', deleted: 'QR убран из реестра.', written: 'Бутылка уже списана.',
+  sold: 'Бутылка уже продана.', same_product: 'Выбрана прежняя позиция.', invalid_product: 'Позиции нет в каталоге.',
+  stale: 'Запись изменилась. Считайте QR заново.', busy: 'Позицию сейчас вносит другой. Повторите позже.',
+  offline: 'Нет ответа. Проверьте соединение.', denied: 'Нет доступа.',
+};
+const _qrnSay = e => _QRN_SAY[e] || 'Сменить наименование сейчас нельзя.';
+// Что смена сделала с остатком позиции: «6 → 5»; числа равны — менять было нечего.
+const _qrnMoved = s => !!s && Math.abs((+s.now || 0) - (+s.was || 0)) > .001;
+const _qrnStock = s => s ? fmtQty(s.was) + ' → ' + fmtQty(s.now) : '';
+// Остаток позиции не изменился. Прежняя: бутылки на складе не было — слова те же, что у «Удалить
+// товар» (qrDelStock). Выбранная: бутылка встала наклейкой на ревизии — её посчитает ревизия
+// (слово — как в «Движении» склада); иначе числа как есть.
+const _QRN_OFF = 'на складе не числилась', _QRN_FOUND = 'наклейка на ревизии';
+// Что встало на склад выбранной позицией — словами или числами (x — смена: stock, found).
+const _qrnOn = x => { const s = (x.stock || {}).to; return !s ? '' : _qrnMoved(s) || !x.found ? _qrnStock(s) : _QRN_FOUND; };
+
+function qrNameStart(){
+  if(QRN) return;
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+  qrPollStop();
+  QRN = qrnOpen();
+}
+// Шаг назад: true — экран открыт и сделал шаг сам (accBack дальше не идёт и камеру не гасит).
+function qrnBack(){ if(!QRN) return false; QRN.back(); return true; }
+// Раздел закрывают целиком (вкладка, выход) — экран убрать без вопросов.
+function qrnDispose(){ if(QRN) QRN.dispose(); }
+
+function qrnOpen(){
+  const parent = document.getElementById('accOv');
+  const layer = document.createElement('div');
+  layer.id = 'qrnCam'; layer.className = 'rs-live';
+  layer.innerHTML = '<div id="am-revision" lang="ru"><section class="rs-phone" data-tone="neutral" aria-label="Смена наименования">'
+    + '<div class="rs-view aim" aria-hidden="true"><video playsinline autoplay muted></video><div class="rs-mask" data-revision-aim></div>'
+    + '<div class="rs-glass"></div><div class="rs-edge"></div></div>'
+    + '<div class="rs-main"><header class="rs-top"><div class="rs-head">'
+    + '<div class="rs-bid">' + _qrnIco('swap', 22) + '</div>'
+    + '<div class="rs-name"><strong>Смена наименования</strong><span>Внести / удалить товар</span></div>'
+    + '<button type="button" class="rs-tool" data-action="sound" aria-label="Звук" aria-pressed="true"></button>'
+    + '<button type="button" class="rs-tool" data-action="light" aria-label="Фонарик" aria-pressed="false"></button>'
+    + '</div><div class="rs-count"><span>Изменено</span><div><b class="rn-total">0</b></div></div></header>'
+    + '<div class="rs-target" aria-hidden="true"><span class="rs-corner"></span><span class="rs-corner"></span>'
+    + '<span class="rs-corner"></span><span class="rs-corner"></span><span class="rs-read"></span></div>'
+    + '<div class="rs-tray"><div class="rs-verdict" role="status" aria-live="polite" aria-atomic="true"></div>'
+    + '<div class="rs-bottom"><div class="rs-logbar"><strong>Последние</strong></div>'
+    + '<div class="rs-film" aria-label="Последние смены"></div>'
+    + '<button type="button" class="rs-primary rs-back" data-action="return">Вернуться назад</button></div></div></div>'
+    + '<section class="rn-box" hidden role="region" aria-label="Смена наименования"></section>'
+    + '<div class="rs-shade" hidden><section class="rs-dialog" role="dialog" aria-modal="true" aria-labelledby="rs-title"></section></div>'
+    + '</section></div>';
+  parent.appendChild(layer);
+  const root = layer.querySelector('#am-revision'), $ = s => root.querySelector(s);
+  const phone = $('.rs-phone'), video = $('video'), verdict = $('.rs-verdict'), film = $('.rs-film');
+  const box = $('.rn-box'), shade = $('.rs-shade'), dialog = $('.rs-dialog'), main = $('.rs-main');
+  const soundBtn = $('[data-action=sound]'), torch = $('[data-action=light]');
+  const reduced = matchMedia('(prefers-reduced-motion:reduce)');
+  const fx = makeRevisionSignals(SFX);
+  const prefs = {sound: SFX.on !== false};
+  const rows = [];                    // смены этого захода, новые сверху: {id, code, label, place, from, to, stock, found, op, state}
+  let mode = '';                      // '' — прицел; reading, choose, confirm, saving, done, fail, unsure
+  let cur = null;                     // бутылка в работе: {code, label, place, from, qty, to, op}
+  let card = {k: 'seeking', step: 0}, cardAt = 0;
+  let dead = false, opening = false, serial = 0, ctrl = null, timer = 0, seq = 0;
+  let busy = false, last = null;      // идёт запись на сервер — экран ждёт ответа; последняя сохранённая смена
+  let query = '', list = [], shown = 0, items = null, itemsFail = false, catBusy = false, asked = '', askedRaw = '', lightObs = null, anims = [];
+  let halves = [];                    // позиции, у которых код — полкоробки (пиво): им значок коробки и «0,5»
+  const pic = p => halves.includes((p || {}).id) ? 'box' : 'bottle';
+  const esc = v => String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+  const key = raw => Array.from(String(raw || '').replace(/[\s\u001c-\u001f\u0085]+/gu, '')).slice(0, 120).join('');
+  const tag = code => 'QR · ' + esc(Array.from(code || '').slice(-6).join(''));
+  const btn = (act, html, cls, extra = '') => '<button type="button" class="cursor-interaction ' + cls + '" data-action="' + act + '" ' + extra + '>' + html + '</button>';
+  const row = (label, value) => '<div class="rs-row"><span>' + esc(label) + '</span><b>' + esc(value) + '</b></div>';
+  const tick = () => fx.play('light', {sound: false, haptic: true});
+  const _BAD = ['unknown', 'closed', 'written', 'sold', 'offline'];
+
+  function motion(node, frames, ms){
+    if(!node || !node.animate || reduced.matches) return;
+    const a = node.animate(frames, {duration: ms, easing: 'cubic-bezier(.22,.72,.27,1)'});
+    anims.push(a); a.onfinish = () => { anims = anims.filter(v => v !== a); };
+  }
+  function quiet(){ for(const a of anims) a.cancel(); anims = []; fx.stop(); }
+  // Исход: один сигнал на событие — звук и отклик, рамка прицела отзывается толчком, отказ — ещё и
+  // вспышкой края. Звать после того, как экран перерисован.
+  function cue(k){
+    if(document.hidden) return;
+    fx.play(k, {sound: prefs.sound, haptic: true});
+    const bad = _BAD.includes(k), at = 'translate(-50%,-50%) ';
+    if(bad) motion($('.rs-edge'), [{opacity: 0}, {opacity: 1, offset: .13}, {opacity: .72, offset: .48}, {opacity: 0}], 650);
+    motion($('.rs-target'), [{transform: at + 'scale(1)'}, {transform: at + 'scale(' + (bad ? .975 : 1.017) + ')', offset: .31}, {transform: at + 'scale(1)'}], 370);
+    motion($('.rs-status'), [{opacity: .48, transform: 'translateY(4px)'}, {opacity: 1, transform: 'translateY(0)'}], 235);
+  }
+
+  // ── что на экране ──
+  function tools(){
+    soundBtn.innerHTML = _qrnIco(prefs.sound ? 'sound' : 'mute', 21); soundBtn.setAttribute('aria-pressed', String(prefs.sound));
+    torch.innerHTML = _qrnIco('light', 22); torch.setAttribute('aria-pressed', String(!!SCAN.torchOn));
+  }
+  const done = () => rows.filter(x => x.state === 'done');
+  function counters(bump){
+    const el = $('.rn-total'), n = done().length;
+    el.textContent = String(n);
+    if(bump) motion(el, [{transform: 'scale(1)'}, {transform: 'scale(1.15)', offset: .38}, {transform: 'scale(1)'}], 350);
+  }
+  function log(fresh){
+    const old = film.scrollLeft;
+    film.innerHTML = rows.slice(0, 40).map(x => {
+      const unsure = x.state === 'unsure';
+      return '<div class="rs-chip' + (x.busy ? ' rn-busy' : '') + '" data-tone="' + (unsure ? 'offline' : 'ok') + '">'
+        + btn('details', _qrnIco(unsure ? 'offline' : pic(x.to), 19) + '<span><b>' + esc(x.to.name) + '</b><small>'
+          + (unsure ? 'Не подтверждено' : 'была ' + esc(x.from.name)) + '</small></span>', '', 'data-id="' + x.id + '"' + (x.busy ? ' disabled' : ''))
+        + (unsure ? '' : btn('undo', _qrnIco('x', 16), 'rs-remove', 'data-id="' + x.id + '" aria-label="Вернуть как было: ' + esc(x.to.name) + '"' + (x.busy ? ' disabled' : '')))
+        + '</div>';
+    }).join('') || '<div class="rs-note">Смен пока нет</div>';
+    film.scrollLeft = fresh ? 0 : old;
+    if(fresh) motion(film.firstElementChild, [{opacity: 0, transform: 'translateX(-13px)'}, {opacity: 1, transform: 'none'}], 255);
+  }
+  // Карточка под окном прицела: слово, строка пояснения, строка товара.
+  function paint(next){
+    if(next){ card = next; cardAt = Date.now(); }
+    const c = card, k = c.k;
+    let tone = 'neutral', glyph = 'neutral', head = '', note = '', item = '', tail = '', ico = 'neutral';
+    if(k === 'seeking'){
+      head = c.step === 2 ? (SCAN.torchOn ? qrGlare() : 'Не вижу код') : c.step === 1 ? 'Ищу код…' : 'Наведите на код';
+      note = 'Внести / удалить товар'; item = 'Смена наименования';
+    }else if(k === 'camera'){
+      glyph = 'camera'; head = 'Камера недоступна'; note = 'Нужен доступ'; item = 'Смена наименования';
+    }else if(k === 'reading'){
+      head = 'Проверяю…'; note = 'Жду ответа'; item = tag(c.code);
+    }else if(k === 'refuse'){
+      const v = _QRN_CARD[c.error] || ['Сменить нельзя', 'unknown', 'closed'];
+      head = v[0]; tone = v[1]; glyph = v[2]; note = 'Склад не изменён'; item = tag(c.code);
+      if(c.error === 'offline') tail = btn('again', _qrnIco('retry', 17) + ' Повторить', 'rs-retry');
+    }else if(k === 'saved' || k === 'undone'){
+      const x = c.row, back = k === 'undone', now = back ? x.from : x.to, s = (c.stock || {}).to;
+      tone = back ? 'neutral' : 'ok'; glyph = back ? 'undo' : 'ok'; ico = pic(now);
+      head = back ? 'Возвращено' : 'Сохранено';
+      note = '<span>' + (back ? 'Отменено' : 'Было') + '</span><b>' + esc((back ? x.to : x.from).name) + '</b>';
+      item = esc(now.name); tail = _qrnMoved(s) ? '<b>' + esc(_qrnStock(s)) + '</b>' : '';
+    }
+    phone.dataset.tone = tone; phone.dataset.reading = String(k === 'reading');
+    phone.dataset.seeking = String(k === 'seeking' || k === 'camera' || k === 'undone');
+    verdict.innerHTML = '<div class="rs-result"><div class="rs-status">' + _qrnIco(glyph, 24) + '<strong>' + esc(head) + '</strong></div>'
+      + '<div class="rs-note">' + note + '</div>'
+      + '<div class="rs-line">' + _qrnIco(ico, 19) + '<span>' + item + '</span>' + tail + '</div></div>';
+  }
+
+  // ── окно поверх экрана (подробности смены, камера, отказ возврата) ──
+  let panelKind = '', panelRow = null, panelFocus = null;
+  // Под панелью выбора и под окном ничего не нажать — не только пальцем (стили), но и с клавиатуры.
+  const guard = () => { main.inert = !shade.hidden || !box.hidden; box.inert = !shade.hidden; };
+  function showPanel(title, html, {kind = 'note', dismiss = true, mark = null, of = null} = {}){
+    if(shade.hidden) panelFocus = document.activeElement;
+    panelKind = kind; panelRow = of;
+    shade.hidden = false; guard();
+    dialog.innerHTML = (mark ? '<div class="rs-round">' + _qrnIco(mark, 27) + '</div>' : '') + '<div class="rs-dhead"><h2 id="rs-title">' + esc(title) + '</h2>'
+      + (dismiss ? btn('dismiss', _qrnIco('x'), 'rs-tool', 'aria-label="Закрыть"') : '') + '</div>' + html;
+    dialog.scrollTop = 0;
+    motion(dialog, [{transform: 'translateY(9px) scale(.975)', opacity: .25}, {transform: 'none', opacity: 1}], 235);
+    const b = dialog.querySelector('button'); if(b) b.focus({preventScroll: true});
+  }
+  function closePanel(){
+    const f = panelFocus; panelKind = ''; panelRow = null; panelFocus = null;
+    shade.hidden = true; guard();
+    if(f && f.isConnected && phone.contains(f)) f.focus({preventScroll: true});
+  }
+  const ops = (...b) => '<div class="rs-ops">' + b.join('') + '</div>';
+  function details(x){
+    if(!x) return;
+    if(x.state === 'unsure'){ cur = x.job; unsure(); return; }
+    const s = x.stock || {};
+    showPanel(x.to.name, '<div class="rs-banner" data-tone="ok">' + _qrnIco('ok') + ' Наименование изменено</div>'
+      + row('Было', x.from.name) + (x.place ? row('Район', x.place) : '')
+      + (s.from ? row('Со склада', _qrnMoved(s.from) ? _qrnStock(s.from) : _QRN_OFF) : '')
+      + (s.to ? row('На склад', _qrnOn(x)) : '')
+      + (x.label ? row('Метка', x.label) : '') + row('Код', x.code)
+      + ops(btn('undo', 'Вернуть как было', 'rs-negative', 'data-id="' + x.id + '"')), {kind: 'detail', of: x});
+  }
+
+  // ── панель выбора: «Что в бутылке?» → «Проверить позицию» → «Сохранено» ──
+  function render(state, body, heading, back){
+    const prev = box.hidden ? null : box.getBoundingClientRect();
+    mode = state; box.hidden = false; phone.dataset.rn = state; guard();
+    box.innerHTML = (heading == null ? '' : '<div class="rn-head">' + (back ? btn('step', _qrnIco('left'), 'rn-bare', 'aria-label="Назад"') : '')
+      + '<h2>' + esc(heading) + '</h2>'
+      + (state === 'saving' ? '' : btn('cancel', _qrnIco('x'), 'rn-bare', 'aria-label="Закрыть"')) + '</div>') + body;
+    box.scrollTop = 0;
+    if(box.animate && !reduced.matches){
+      const y = prev ? Math.max(-44, Math.min(75, prev.top - box.getBoundingClientRect().top)) : 14;
+      motion(box, [{transform: 'translateY(' + y + 'px)', opacity: .72}, {transform: 'none', opacity: 1}], 245);
+    }
+  }
+  // Панель закрыта: снова прицел. Бутылку, с которой работали, камера помнит — пока её не
+  // уберут из окна и не поднесут заново, второй раз она не прочтётся.
+  function leave(next){
+    cancelCall(); mode = ''; cur = null; query = ''; list = [];
+    box.hidden = true; box.innerHTML = ''; delete phone.dataset.rn; guard();
+    paint(next || {k: 'seeking', step: 0});
+  }
+  // Панель закрывает человек («Готово», крестик, «назад»): итог сохранённой смены остаётся на карточке.
+  const shut = () => leave(mode === 'done' && last ? {k: 'saved', row: last, stock: last.stock} : null);
+  const prod = (p, sub, tail, cls) => '<div class="rn-prod ' + (cls || '') + '"><i>' + _qrnIco(pic(p), 21) + '</i><div><small>' + esc(sub)
+    + '</small><strong>' + esc(p.name) + '</strong></div>' + (tail || '') + '</div>';
+  const codeTag = () => '<span class="rn-code">' + _qrnIco('qr', 15) + tag(cur.code) + '</span>';
+  // Поиск: без регистра, «ё» как «е», запятая как точка; объём — одним словом с числом: «1 литр»,
+  // «1 ltr», «1л» — это «1l», иначе «1 литр» находил бы всё, где есть единица и буква l. Ищем по
+  // названию и по категории: названия в каталоге латиницей, а пишут «шампанское», «водка», «пиво».
+  const norm = v => String(v ?? '').toLowerCase().replaceAll('ё', 'е').replace(/,/g, '.')
+    .replace(/(\d)\s*(?:литр[аов]*|ltr|л|l)(?![a-zа-я0-9])/g, '$1l').replace(/[^a-zа-я0-9.]+/g, ' ').trim();
+  function fill(){
+    const host = box.querySelector('.rn-items'); if(!host) return;
+    if(!items){
+      host.innerHTML = itemsFail ? '<p class="rn-none" role="alert">Каталог не загрузился</p>' + btn('reload', 'Повторить', 'rn-secondary')
+        : '<p class="rn-none" role="status">Загружаю каталог…</p>';
+      return;
+    }
+    const terms = norm(query).split(' ').filter(Boolean);
+    const slugs = (typeof ACC_QR !== 'undefined' && ACC_QR && ACC_QR.slugs) || {};
+    list = items.filter(p => p.id !== cur.from.id).filter(p => {
+      const hay = norm(p.name) + ' ' + norm(p.cat) + ' ' + String(slugs[p.id] || '').toLowerCase();
+      return terms.every(t => hay.includes(t));
+    });
+    shown = 0; host.innerHTML = '';
+    more();
+    if(!list.length) host.innerHTML = '<p class="rn-none" role="status">Ничего не нашлось</p>';
+    host.scrollTop = 0;
+  }
+  function more(){
+    const host = box.querySelector('.rn-items'); if(!host) return;
+    const rest = host.querySelector('[data-action=more]'); if(rest) rest.remove();
+    const cap = Math.min(list.length, shown + 40);
+    let html = '';
+    for(; shown < cap; shown++)
+      html += btn('pick', _qrnIco(pic(list[shown]), 19) + '<span>' + esc(list[shown].name) + '</span>' + _qrnIco('right', 16), 'rn-item', 'data-idx="' + shown + '"');
+    if(shown < list.length) html += btn('more', 'Показать ещё', 'rn-secondary');
+    host.insertAdjacentHTML('beforeend', html);
+  }
+  function choose(){
+    cur.to = null; cur.op = '';
+    render('choose', '<div class="rn-source">' + prod(cur.from, 'Сейчас по QR', codeTag()) + '</div>'
+      + '<label class="rn-search">' + _qrnIco('search') + '<input type="search" aria-label="Поиск по названию или объёму" placeholder="Название или объём"'
+      + ' autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" value="' + esc(query) + '"></label>'
+      + '<div class="rn-items" aria-label="Позиции каталога"></div>', 'Что в бутылке?');
+    box.querySelector('input').oninput = e => { query = e.target.value; fill(); };
+    fill();
+  }
+  const half = id => halves.includes(id) ? .5 : 1;
+  const pair = (a, b) => '<div class="rn-pair">' + a + '<div class="rn-join">' + _qrnIco('down', 16) + '</div>' + b + '</div>';
+  function confirmChoice(busy){
+    render(busy ? 'saving' : 'confirm', '<div class="rn-meta">' + codeTag() + '<span>' + esc(cur.place) + '</span></div>'
+      + pair(prod(cur.from, 'По коду', '<b>−' + fmtQty(cur.qty || 1) + '</b>', 'rn-old'),
+             prod(cur.to, 'По факту', '<b>+' + fmtQty(half(cur.to.id)) + '</b>', 'rn-new'))
+      + '<div class="rn-ops">' + btn('save', busy ? 'Сохраняю…' : 'Сохранить', 'rn-primary', busy ? 'disabled' : '')
+      + btn('rechoose', 'Изменить выбор', 'rn-secondary', busy ? 'disabled' : '') + '</div>', 'Проверить позицию', !busy);
+  }
+  function unsure(){
+    render('unsure', '<p class="rn-msg" role="alert">Ответ не получен.</p><div class="rn-ops">'
+      + btn('check', 'Проверить результат', 'rn-primary') + btn('cancel', 'Закрыть', 'rn-secondary') + '</div>', 'Статус не подтверждён');
+  }
+  function fail(error, by){
+    render('fail', '<p class="rn-msg" role="alert">' + esc(_qrnSay(error)) + (error === 'busy' && by ? ' ' + esc(by) + '.' : '') + '</p><div class="rn-ops">'
+      + btn('rescan', 'Сканировать заново', 'rn-primary') + btn('cancel', 'Закрыть', 'rn-secondary') + '</div>', 'Не сохранено');
+  }
+  function saved(x){
+    const s = x.stock || {};
+    const word = t => '<b class="rn-word">' + t + '</b>';
+    render('done', '<div class="rn-mark">' + _qrnIco('tick', 29) + '</div><h2 role="status">Сохранено</h2>'
+      + pair(prod(x.from, 'Со склада', !s.from ? '' : _qrnMoved(s.from) ? '<b>' + esc(_qrnStock(s.from)) + '</b>' : word(_QRN_OFF), 'rn-old'),
+             prod(x.to, 'На склад', !s.to ? '' : _qrnMoved(s.to) || !x.found ? '<b>' + esc(_qrnStock(s.to)) + '</b>' : word(_QRN_FOUND), 'rn-new'))
+      + '<div class="rn-ops">' + btn('close', 'Готово', 'rn-primary') + btn('undo', 'Вернуть как было', 'rn-secondary', 'data-id="' + x.id + '"') + '</div>', null);
+  }
+
+  // ── сервер ──
+  function cancelCall(){ serial++; if(ctrl) ctrl.abort(); clearTimeout(timer); ctrl = null; }
+  // Ответ или {ok: false, error}: отказ сервера — его словом, нет ответа за 11 секунд — offline.
+  async function call(path, body){
+    cancelCall();
+    const mine = serial, abort = new AbortController(); ctrl = abort;
+    let r;
+    try{
+      r = await Promise.race([ownerApi.ownerFetch(path, {method: 'POST', body, signal: abort.signal}),
+        new Promise((_, no) => { timer = setTimeout(() => { abort.abort(); no(new Error('timeout')); }, 11000); })]);
+      if(!r || r.ok !== true) r = {ok: false, error: (r && r.error) || 'offline'};
+    }catch(e){
+      const p = (e && e.payload) || {};
+      r = {...p, ok: false, error: p.error || ([401, 403].includes(e && e.status) ? 'denied' : 'offline')};
+    }
+    if(dead || serial !== mine) return null;
+    clearTimeout(timer); ctrl = null;
+    return r;
+  }
+  async function catalog(){
+    if(items || catBusy) return;
+    catBusy = true; itemsFail = false;
+    try{
+      if(!QR_CAT) QR_CAT = (await ownerApi.ownerFetch('/api/owner/catalog')).items || [];
+      items = QR_CAT.filter(p => p && p.id && p.name && p.id[0] !== '_').sort((a, b) => (a.no || 999) - (b.no || 999));
+    }catch(e){ itemsFail = true; }
+    catBusy = false;
+    if(!dead && mode === 'choose') fill();
+  }
+  // raw — код, каким его прочла камера: под ним она его помнит (forget).
+  async function preview(code, raw){
+    quiet(); asked = code; askedRaw = raw; mode = 'reading'; paint({k: 'reading', code});
+    const r = await call('/api/owner/qr/relabel/preview', {code});
+    if(!r) return;
+    if(!r.ok){ mode = ''; paint({k: 'refuse', error: r.error, code}); cue(r.error === 'offline' ? 'offline' : r.error === 'written' ? 'written'
+      : r.error === 'sold' ? 'sold' : r.error === 'unknown_code' ? 'unknown' : 'closed'); return; }
+    halves = r.halves || halves;
+    cur = {code, raw, label: r.label || '', place: [r.district_code, r.district_name].filter(Boolean).join(' '),
+      from: {id: (r.from || {}).id || '', name: (r.from || {}).name || tag(code)}, qty: +r.qty || 1, to: null, op: ''};
+    query = ''; choose(); cue('ok'); catalog();
+  }
+  async function save(){
+    if(!cur || !cur.to) return;
+    if(!cur.op) cur.op = 'rn' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    const job = cur;
+    confirmChoice(true); busy = true;
+    const r = await call('/api/owner/qr/relabel', {code: job.code, to_id: job.to.id, from_id: job.from.id, op: job.op, as: _meName()});
+    busy = false;
+    if(!r) return;
+    let x = rows.find(v => v.op === job.op);
+    if(r.ok){
+      if(!x){ x = {id: ++seq, op: job.op}; rows.unshift(x); }
+      Object.assign(x, {code: job.code, label: r.label || job.label, place: job.place, from: job.from, to: job.to, stock: r.stock || null,
+        found: !!r.found, state: 'done', job: null});
+      last = x; counters(true); log(true); saved(x); cue('full');
+      return;
+    }
+    if(r.error === 'offline'){
+      // Дошёл ли запрос — неизвестно: смена остаётся «не подтверждена», пока её не проверят тем же запросом.
+      if(!x){ x = {id: ++seq, op: job.op, code: job.code, label: job.label, place: job.place, from: job.from, to: job.to, stock: null}; rows.unshift(x); }
+      x.state = 'unsure'; x.job = job; log(true); unsure(); cue('offline');
+      return;
+    }
+    if(x){ rows.splice(rows.indexOf(x), 1); log(); }
+    fail(r.error, r.by); cue('closed');
+  }
+  async function undo(x){
+    if(!x || busy || x.state !== 'done') return;
+    if(mode === 'reading') leave();           // проверка другого кода ещё в пути — она подождёт следующего скана
+    busy = x.busy = true; log();
+    // Кнопки возврата этой смены (у итога и в её окне) ждут ответа вместе с экраном.
+    for(const b of root.querySelectorAll('[data-action=undo][data-id="' + x.id + '"]')){ b.disabled = true; if(!b.classList.contains('rs-remove')) b.textContent = 'Возвращаю…'; }
+    const r = await call('/api/owner/qr/relabel/undo', {code: x.code, op: x.op, to_id: x.from.id, as: _meName()});
+    busy = x.busy = false;
+    if(!r){ if(!dead) log(); return; }
+    if(r.ok){
+      rows.splice(rows.indexOf(x), 1); if(last === x) last = null;
+      if(!shade.hidden) closePanel();
+      counters(); log(); leave({k: 'undone', row: x, stock: r.stock || null}); cue('undo');
+      return;
+    }
+    log(); if(mode === 'done') saved(x);
+    showPanel('Не возвращено', '<p class="rn-say" role="alert">' + esc(_qrnSay(r.error)) + '</p>'
+      + ops(btn('dismiss', 'Закрыть', 'rs-secondary'), r.error === 'offline' ? btn('undo', 'Повторить', 'rs-primary', 'data-id="' + x.id + '"') : ''), {kind: 'note', dismiss: false});
+    cue(r.error === 'offline' ? 'offline' : 'closed');
+  }
+
+  // ── камера ──
+  function forget(raw){ SCAN.seen.delete(raw); SCAN.seenAt.delete(raw); }
+  const blocked = () => dead || busy || !!mode || !shade.hidden || document.hidden;
+  function read(raw){
+    const code = key(raw);
+    // Панель или окно открыты — код не запоминаем: закроют, и он прочтётся как новый.
+    if(!code || blocked()){ forget(raw); return; }
+    preview(code, raw);
+  }
+  function repeat(raw){ const code = key(raw); if(code && !blocked()) preview(code, raw); }
+  function idle(ms){
+    if(blocked() || ms <= 900) return;
+    const step = ms >= 7000 ? 2 : ms >= 3500 ? 1 : 0;
+    if(card.k === 'seeking'){ if(card.step !== step) paint({k: 'seeking', step}); return; }
+    // Итог последней бутылки стоит на карточке, пока его успеют прочесть.
+    if(card.k !== 'camera' && Date.now() - cardAt > 2600) paint({k: 'seeking', step});
+  }
+  function stopCamera(){
+    if(SCAN.video === video) SCAN.stop(true);
+    if(lightObs) lightObs.disconnect();
+    torch.hidden = true;
+  }
+  async function openCamera(){
+    if(dead || opening) return;
+    opening = true;
+    try{
+      await SCAN.start(video, read, idle, repeat, null);
+      if(dead){ stopCamera(); return; }
+      if(!globalThis.jsQR) throw new Error('decode');
+      torch.hidden = !SCAN.hasTorch();
+      if(!torch.hidden){
+        qrTorchShow(torch);
+        lightObs = new MutationObserver(() => torch.setAttribute('aria-pressed', String(torch.classList.contains('on'))));
+        lightObs.observe(torch, {attributes: true, attributeFilter: ['class']});
+      }
+      if(prefs.sound) fx.unlock();
+      if(card.k === 'camera') paint({k: 'seeking', step: 0});
+    }catch(e){
+      if(dead) return;
+      stopCamera(); paint({k: 'camera'});
+      const decode = e && e.message === 'decode';
+      showPanel(decode ? 'Сканер не загрузился' : 'Нужен доступ к камере',
+        ops(btn('return', 'Отмена', 'rs-secondary'), btn('allow', decode ? 'Повторить' : 'Разрешить', 'rs-primary')),
+        {kind: 'camera', dismiss: false, mark: 'camera'});
+    }finally{ opening = false; }
+  }
+  function visibility(){
+    if(document.hidden){ quiet(); return; }
+    if(dead) return;
+    if(prefs.sound) fx.unlock();
+    if(panelKind !== 'camera' && !SCAN.stream) openCamera();
+  }
+  function pagehide(e){ if(e.persisted){ quiet(); stopCamera(); } else finish(true); }
+
+  // ── выход ──
+  function finish(silent){
+    if(dead) return;
+    dead = true; cancelCall(); quiet(); stopCamera();
+    layer.classList.remove('on'); layer.inert = true;
+    document.removeEventListener('visibilitychange', visibility);
+    window.removeEventListener('pagehide', pagehide); window.removeEventListener('pageshow', visibility);
+    setTimeout(() => { fx.close(); layer.remove(); }, 480);
+    QRN = null;
+    if(silent) return;
+    const n = done().length;
+    if(n) _toast('Наименование изменено · ' + n);
+    qrHome();
+  }
+  // Выйти с неподтверждённой сменой молча нельзя: человек не знает, изменился ли склад.
+  function exit(){
+    const open = rows.filter(x => x.state === 'unsure');
+    if(!open.length){ finish(); return; }
+    showPanel('Смена не подтверждена', '<p class="rn-say">Без подтверждения · ' + open.length + '</p>'
+      + ops(btn('leave', 'Выйти', 'rs-negative'), btn('recheck', 'Проверить', 'rs-primary')), {kind: 'exit', dismiss: false});
+  }
+  function back(){
+    if(dead || busy) return;
+    if(!shade.hidden){
+      if(panelKind === 'camera'){ closePanel(); finish(); } else closePanel();
+      return;
+    }
+    if(mode === 'confirm'){ choose(); return; }
+    if(mode){ shut(); return; }
+    exit();
+  }
+
+  root.addEventListener('click', e => {
+    const b = e.target.closest('button'); if(!b || !root.contains(b) || dead || b.disabled) return;
+    const a = b.dataset.action, x = rows.find(v => v.id === Number(b.dataset.id));
+    if(prefs.sound || a === 'sound') fx.unlock();
+    if(busy && a !== 'sound' && a !== 'light') return;      // идёт запись — ждём ответа
+    if(a === 'sound'){
+      prefs.sound = !prefs.sound; fx.stop(); SFX.on = prefs.sound;
+      try{ localStorage.setItem('ambar_scan_sound', prefs.sound ? '1' : '0'); }catch(err){}
+      if(prefs.sound) fx.unlock(); tools(); tick();
+    }else if(a === 'light'){ qrTorch(torch); tick(); }
+    else if(a === 'return'){ if(panelKind === 'camera'){ closePanel(); finish(); } else exit(); }
+    else if(a === 'allow'){ camAsk(() => { if(dead) return; closePanel(); paint({k: 'seeking', step: 0}); openCamera(); }); }
+    else if(a === 'dismiss') closePanel();
+    else if(a === 'leave'){ closePanel(); finish(); }
+    else if(a === 'recheck'){ closePanel(); details(rows.find(v => v.state === 'unsure')); }
+    else if(a === 'details'){ tick(); details(x); }
+    else if(a === 'undo'){ tick(); undo(x); }
+    else if(a === 'again'){ if(!mode && asked) preview(asked, askedRaw); }
+    else if(a === 'cancel' || a === 'close') shut();
+    else if(a === 'step') back();
+    // «Сканировать заново»: бутылка чаще всего так и стоит в окне — камера её забывает и читает сразу.
+    else if(a === 'rescan'){ const raw = cur && cur.raw; leave(); if(raw != null) forget(raw); }
+    else if(a === 'reload'){ catalog(); fill(); }
+    else if(a === 'more') more();
+    else if(a === 'pick' && mode === 'choose' && list[+b.dataset.idx]){ cur.to = list[+b.dataset.idx]; tick(); confirmChoice(); }
+    else if(a === 'rechoose' && mode === 'confirm') choose();
+    else if((a === 'save' && mode === 'confirm') || (a === 'check' && mode === 'unsure')) save();
+  });
+  root.addEventListener('keydown', e => { if(e.key === 'Escape'){ e.preventDefault(); back(); } });
+
+  layer.classList.toggle('rs-calm', reduced.matches);
+  video.id = 'qrnVideo'; torch.hidden = true;
+  tools(); counters(); log(); paint();
+  document.addEventListener('visibilitychange', visibility);
+  window.addEventListener('pagehide', pagehide); window.addEventListener('pageshow', visibility);
+  if(prefs.sound) fx.unlock();
+  requestAnimationFrame(() => requestAnimationFrame(() => { if(!dead) layer.classList.add('on'); }));
+  catalog(); openCamera();
+  return {back, dispose: () => finish(true)};
+}
+// ── /Смена наименования (STAR) ──
 
 // ─── Поставка ───────────────────────────────────────────────────────────────
 // Экран отвечает на три вопроса подряд, в том порядке, в каком они возникают

@@ -19,7 +19,12 @@
  *                       прокрутку само, здесь видно
  *
  * Селекторы: тег, #id, .класс, [атрибут], [атрибут="значение"] (и ^= $= *=),
- * их сочетания, потомок (пробел) и ребёнок (>), перечисление через запятую.
+ * их сочетания, потомок (пробел) и ребёнок (>), перечисление через запятую,
+ * :not(простой селектор) и :scope (элемент, у которого спросили).
+ *
+ * Правка узлов на месте (так перерисовывают себя страницы ревизии,
+ * vendor/ambar-rev.js): nodeType, attributes, isEqualNode, replaceWith,
+ * replaceChildren, insertAdjacentHTML — у элементов и у текста.
  */
 const VOID = new Set(['input', 'img', 'br', 'hr', 'meta', 'link', 'path', 'circle', 'rect', 'line',
                       'ellipse', 'polyline', 'polygon', 'stop', 'use']);
@@ -30,7 +35,19 @@ const encodeAttr = s => String(s).replace(/[&"]/g, c => ({'&': '&amp;', '"': '&q
 
 class Text {
   constructor(t){ this.text = t; this.parentElement = null; }
+  get nodeType(){ return 3; }
+  get textContent(){ return this.text; }
+  isEqualNode(o){ return o instanceof Text && o.text === this.text; }
+  remove(){ if(this.parentElement) this.parentElement._drop(this); }
+  replaceWith(n){ swap(this, n); }
 }
+// Поставить узел n на место узла old.
+function swap(old, n){
+  const p = old.parentElement; if(!p || old === n) return;
+  if(n.parentElement) n.parentElement._drop(n);
+  p.childNodes[p.childNodes.indexOf(old)] = n; n.parentElement = p; old.parentElement = null;
+}
+let SCOPE = null;            // у кого спросили: его и значит :scope
 
 // ── селекторы ──────────────────────────────────────────────────────────────
 function splitChain(s){
@@ -39,8 +56,8 @@ function splitChain(s){
   for(const ch of s.trim()){
     if(quote){ cur += ch; if(ch === quote) quote = ''; continue; }
     if(ch === '"' || ch === "'"){ quote = ch; cur += ch; continue; }
-    if(ch === '['){ depth++; cur += ch; continue; }
-    if(ch === ']'){ depth--; cur += ch; continue; }
+    if(ch === '[' || ch === '('){ depth++; cur += ch; continue; }
+    if(ch === ']' || ch === ')'){ depth--; cur += ch; continue; }
     if(depth){ cur += ch; continue; }
     if(ch === '>'){ push(); comb = '>'; continue; }
     if(/\s/.test(ch)){ push(); continue; }
@@ -54,8 +71,8 @@ function splitList(sel){
   for(const ch of String(sel)){
     if(quote){ cur += ch; if(ch === quote) quote = ''; continue; }
     if(ch === '"' || ch === "'"){ quote = ch; cur += ch; continue; }
-    if(ch === '[') depth++;
-    if(ch === ']') depth--;
+    if(ch === '[' || ch === '(') depth++;
+    if(ch === ']' || ch === ')') depth--;
     if(ch === ',' && !depth){ out.push(cur); cur = ''; continue; }
     cur += ch;
   }
@@ -63,8 +80,8 @@ function splitList(sel){
   return out.map(splitChain).filter(c => c.length);
 }
 function compile(comp){
-  const m = {tag: null, id: null, cls: [], attrs: []};
-  const re = /([a-zA-Z][\w-]*|\*)|#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:([\^$*]?=)(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]/y;
+  const m = {tag: null, id: null, cls: [], attrs: [], not: [], scope: false};
+  const re = /([a-zA-Z][\w-]*|\*)|#([\w-]+)|\.([\w-]+)|\[([\w-]+)(?:([\^$*]?=)(?:"([^"]*)"|'([^']*)'|([^\]]*)))?\]|:not\(([^()]*)\)|:(scope)/y;
   let i = 0;
   while(i < comp.length){
     re.lastIndex = i;
@@ -73,6 +90,8 @@ function compile(comp){
     if(x[1]){ if(x[1] !== '*') m.tag = x[1].toUpperCase(); }
     else if(x[2]) m.id = x[2];
     else if(x[3]) m.cls.push(x[3]);
+    else if(x[9] !== undefined) m.not.push(compile(x[9].trim()));
+    else if(x[10]) m.scope = true;
     else m.attrs.push({name: x[4].toLowerCase(), op: x[5] || '',
                        val: x[6] !== undefined ? x[6] : x[7] !== undefined ? x[7] : x[8] !== undefined ? x[8] : ''});
     i = re.lastIndex;
@@ -80,6 +99,8 @@ function compile(comp){
   return m;
 }
 function matchComp(el, m){
+  if(m.scope && el !== SCOPE) return false;
+  if(m.not.length && m.not.some(n => matchComp(el, n))) return false;
   if(m.tag && el.tagName !== m.tag) return false;
   if(m.id && el.attrs.id !== m.id) return false;
   if(m.cls.length){ const have = el._classes(); if(!m.cls.every(c => have.includes(c))) return false; }
@@ -102,6 +123,7 @@ function matchChain(el, chain, i){
   return false;
 }
 const matchAny = (el, list) => list.some(chain => matchChain(el, chain, chain.length - 1));
+const scoped = (el, fn) => { const was = SCOPE; SCOPE = el; try{ return fn(); } finally{ SCOPE = was; } };
 
 // ── элемент ────────────────────────────────────────────────────────────────
 class El {
@@ -160,11 +182,27 @@ class El {
   get textContent(){ return this.childNodes.map(n => n instanceof Text ? n.text : n.textContent).join(''); }
   set textContent(v){ this._clear(); const t = new Text(String(v)); t.parentElement = this; this.childNodes.push(t); }
   _walk(fn){ for(const c of this.children){ if(fn(c) === false) return false; if(c._walk(fn) === false) return false; } return true; }
-  querySelectorAll(sel){ const list = splitList(sel), out = []; this._walk(e => { if(matchAny(e, list)) out.push(e); }); return out; }
+  querySelectorAll(sel){ const list = splitList(sel), out = [];
+    scoped(this, () => this._walk(e => { if(matchAny(e, list)) out.push(e); })); return out; }
   querySelector(sel){ const list = splitList(sel); let hit = null;
-    this._walk(e => { if(matchAny(e, list)){ hit = e; return false; } }); return hit; }
-  matches(sel){ return matchAny(this, splitList(sel)); }
-  closest(sel){ const list = splitList(sel); for(let e = this; e; e = e.parentElement) if(matchAny(e, list)) return e; return null; }
+    scoped(this, () => this._walk(e => { if(matchAny(e, list)){ hit = e; return false; } })); return hit; }
+  matches(sel){ return scoped(this, () => matchAny(this, splitList(sel))); }
+  closest(sel){ const list = splitList(sel);
+    return scoped(this, () => { for(let e = this; e; e = e.parentElement) if(matchAny(e, list)) return e; return null; }); }
+  get nodeType(){ return 1; }
+  get attributes(){ return Object.entries(this.attrs).map(([name, value]) => ({name, value})); }
+  isEqualNode(o){ return o instanceof El && o.outerHTML === this.outerHTML; }
+  replaceWith(n){ swap(this, n); }
+  replaceChildren(...n){ this._clear(); n.forEach(x => this.appendChild(x)); }
+  insertAdjacentHTML(pos, html){
+    const tmp = new El(this.ownerDocument, 'div'); parseInto(this.ownerDocument, tmp, String(html));
+    const nodes = tmp.childNodes; tmp.childNodes = [];
+    const into = pos === 'beforeend' || pos === 'afterbegin' ? this : this.parentElement;
+    const at = pos === 'beforeend' ? this.childNodes.length : pos === 'afterbegin' ? 0
+      : into.childNodes.indexOf(this) + (pos === 'afterend' ? 1 : 0);
+    nodes.forEach(x => { x.parentElement = into; });
+    into.childNodes.splice(at, 0, ...nodes);
+  }
   addEventListener(type, fn){ (this._listeners[type] = this._listeners[type] || []).push(fn); }
   removeEventListener(type, fn){ this._listeners[type] = (this._listeners[type] || []).filter(f => f !== fn); }
   fire(type, extra){

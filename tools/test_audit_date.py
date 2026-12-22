@@ -26,8 +26,14 @@
      утром и завершённая сегодня — «вчера», а не «позавчера».
   E. Отмена ревизии: в сообщении день её начала.
   F. Незавершённая с прошлых суток в списке районов — со своей датой.
-  G. Страница STAR: «Сегодня» / «Вчера» по календарю; решённая недостача —
-     жёлтым, ждущая решения — красным; статус в шапке уходит при раскрытии.
+  G. Страница STAR «История ревизий»: «Сегодня» / «Вчера» по календарю;
+     решённая недостача — жёлтым, ждущая решения — красным; статус в шапке
+     района уходит при раскрытии. С 22 дек 2026 историю рисует новый вид
+     ревизии (пакет владельца «Ревизия · STAR и приложение водителя», общий
+     модуль vendor/ambar-rev.js): исполняются настоящие блок «Ревизия · новый
+     вид (STAR)» страницы и модуль на стенде tools/aud_lens_stand.js, часы
+     стенда стоят на нужном моменте, история открывается как из склада
+     (stkAudits), район раскрывается нажатием.
 
     python3 tools/test_audit_date.py
 """
@@ -127,54 +133,43 @@ async def ревизия(key, начата, сканы):
         await tick()
 
 
-def страница():
-    """Функции истории ревизий из owner/index.html — под узлом, с часами на
-    заданный момент."""
-    src = open(os.path.join(ROOT, "owner", "index.html"), encoding="utf-8").read()
-    def fn(имя):
-        m = re.search(r"(?ms)^function %s\(.*?^\}" % re.escape(имя), src)
-        assert m, имя
-        return m.group(0)
-    тело = "\n".join(fn(n) for n in ("_calIso", "_audDate", "_audCalT", "_hstCal", "_hstDur",
-                                    "hstRow", "hstDistCard", "hstSummary"))
-    css = re.search(r"\.hst\.open \.hst-cap > span i\{([^}]*)\}", src)
-    return тело, (css.group(1) if css else ""), src
-
-
 УЗЕЛ = r"""
-const [,, nowIso, dataJson] = process.argv;
-const РЕАЛ = Date.now;
-Date.now = () => new Date(nowIso).getTime();
-const MONTHS_GEN = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
-const escS = s => String(s), fmt = v => String(v), fmtQty = v => String(v).replace('.', ',');
-const pluralize = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11) ? a : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? b : c;
-const _dayName = d => `${+d.slice(8, 10)} ${MONTHS_GEN[+d.slice(5, 7) - 1]}`;
-const _CHEV = '', _SC_CHEV = '';
+const {makeStand} = require(process.argv[2]);
+const [,,, ROOT, page, nowIso, dataJson] = process.argv;
 const D = JSON.parse(dataJson);
-const STK = {audits: D.audits, hstOpen: {}, hstAll: {}};
-/*ТЕЛО*/
-const строка = a => { const h = hstRow(a);
-  return {день: (h.match(/<b>([^<]*)/) || [])[1], цвет: (h.match(/<i class="([^"]*)">/) || [])[1],
-          хвост: (h.match(/<i class="([^"]*)">[^<]*<\/i><\/span>/) || [, null])[1]}; };
-const шапка = (open) => { STK.hstOpen = open ? {jvc: true} : {};
-  const h = hstDistCard({id: 'jvc', code: 'B1', name: 'JVC'}, D.audits);
-  return {открыта: /class="sc hst open"/.test(h), статус: (h.match(/<i class="([^"]*)">([^<]*)<\/i>/) || []).slice(1, 3)}; };
-console.log(JSON.stringify({сегодня: _calIso(0), вчера: _calIso(1), строки: D.audits.map(строка),
-  свёрнута: шапка(false), раскрыта: шапка(true),
-  сводка: (hstSummary(D.audits).match(/aud-tv">(\d+)/g) || []).map(x => x.replace(/\D/g, ''))}));
+// Часы стенда — на заданном моменте; сервер стенда отдаёт историю и районы теста.
+const S = makeStand({root: ROOT, role: 'star', page, pages: true, T0: new Date(nowIso).getTime(),
+  respond: имя => имя === '/api/owner/stock/audits' ? {audits: D.audits}
+    : имя === '/api/owner/stock/status' ? {districts: [{id: D.district, code: 'B1', name: 'Первый', audit: 'idle'}]} : undefined});
+const строки = () => S.document.querySelectorAll('#rv-ambar .hrow').filter(x => S.shown(x) !== null).map(b => {
+  const sp = b.querySelector('.grow').children, хв = sp[2] || null;
+  return {день: S.txt(sp[0]).split(' · ')[0], верх: S.txt(sp[0]), итог: S.txt(sp[1]), цвет: sp[1].className,
+          хвост: хв ? S.txt(хв) : null, хвост_красный: !!(хв && хв.querySelector('.red'))}; });
+const шапка = () => { const b = S.one('#rv-ambar [data-hist] button.entry'), sub = b.querySelector('.grow small'), i = sub.querySelector('span');
+  return {открыта: b.getAttribute('aria-expanded') === 'true', статус: [i ? i.className : '', S.txt(sub)]}; };
+(async () => {
+  await S.wait(S.G.stkAudits());
+  const R = {page: [S.page(), S.view(), S.head()[0]], сегодня: S.G._calIso(0), свёрнута: шапка(), строк_свёрнуто: строки().length,
+    сводка: S.document.querySelectorAll('#rv-ambar .overview .metric').map(m => S.txt(m)), период: S.txt(S.one('#rv-ambar .overview .rowhead'))};
+  S.go('fold.' + D.district); await S.run(300);
+  R.раскрыта = шапка(); R.строки = строки(); R.предупреждения = S.warnings.slice(); R.сказано = S.said.slice();
+  console.log(JSON.stringify(R));
+})().catch(e => { console.error(e); process.exit(1); });
 """
 
 
 def узел(когда_iso, audits):
-    тело, _, _ = страница()
+    """История ревизий STAR на стенде: часы на заданном моменте."""
     f = tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8")
-    f.write(УЗЕЛ.replace("/*ТЕЛО*/", тело)); f.close()
-    r = subprocess.run(["node", f.name, когда_iso, json.dumps({"audits": audits})], capture_output=True, text=True)
+    f.write(УЗЕЛ); f.close()
+    r = subprocess.run(["node", f.name, os.path.join(ROOT, "tools", "aud_lens_stand.js"), ROOT,
+                        os.environ.get("AMBAR_OWNER_PAGE") or os.path.join(ROOT, "owner", "index.html"),
+                        когда_iso, json.dumps({"audits": audits, "district": O})], capture_output=True, text=True, timeout=120)
     os.unlink(f.name)
-    if r.returncode:
-        eq("узел выполнил код страницы", r.stderr.strip()[:300], "")
+    if r.returncode or not r.stdout.strip():
+        eq("узел выполнил код страницы", (r.stderr or r.stdout).strip()[-400:], "")
         return {}
-    return json.loads(r.stdout)
+    return json.loads(r.stdout.strip().splitlines()[-1])
 
 
 async def main():
@@ -280,39 +275,51 @@ async def main():
     eq("F. строка «не завершена» несёт ключ и дату", ((d.get("audit_open") or {}).get("day"), (d.get("audit_open") or {}).get("date"),
                                                  (d.get("audit_open") or {}).get("scans")), (KEY, CAL, 1))
 
-    print("── G. страница STAR ───────────────────────────────────────")
-    ждёт = {"district": "jvc", "day": KEY, "date": CAL, "state": "pending", "short_qty": 7.5, "short_aed": 1000,
+    print("── G. страница STAR: «История ревизий» ───────────────────────")
+    ждёт = {"district": O, "district_code": "B1", "day": KEY, "date": CAL, "state": "pending", "short_qty": 7.5, "short_aed": 1000,
             "over_qty": 2, "scan_qty": 444, "started_by": "STAR", "minutes": 35}
-    решена = {"district": "jvc", "day": "2026-10-31", "date": "2026-10-31", "state": "closed", "short_qty": 15.5,
+    решена = {"district": O, "district_code": "B1", "day": "2026-10-31", "date": "2026-10-31", "state": "closed", "short_qty": 15.5,
               "short_aed": 2450, "over_qty": 2, "scan_qty": 517, "short_resolved": True, "over_resolved": True}
-    сошлась = {"district": "jvc", "day": "2026-10-01", "date": "2026-10-01", "state": "closed", "short_qty": 0,
+    сошлась = {"district": O, "district_code": "B1", "day": "2026-10-01", "date": "2026-10-01", "state": "closed", "short_qty": 0,
                "over_qty": 0, "scan_qty": 600}
-    излишек = {"district": "jvc", "day": "2026-09-25", "date": "2026-09-25", "state": "closed", "short_qty": 0,
+    излишек = {"district": O, "district_code": "B1", "day": "2026-09-25", "date": "2026-09-25", "state": "closed", "short_qty": 0,
                "over_qty": 1, "scan_qty": 602, "over_resolved": True}
-    старая = {"district": "jvc", "day": "2026-09-01", "state": "closed", "short_qty": 2, "short_aed": 300,
+    старая = {"district": O, "district_code": "B1", "day": "2026-09-01", "state": "closed", "short_qty": 2, "short_aed": 300,
               "over_qty": 0, "scan_qty": 10, "short_resolved": True}        # записи без поля date
     все = [ждёт, решена, сошлась, излишек, старая]
-    днём = узел("2026-11-17T08:00:00Z", все)          # 12:00 по Дубаю 17 ноября — день ревизии
-    eq("G. в день ревизии, после десяти: «Сегодня» (было «Вчера»)", (днём["сегодня"], днём["строки"][0]["день"]), (CAL, "Сегодня"))
-    eq("G. в шапке района — тоже «Сегодня»", днём["свёрнута"]["статус"], ["dn", "Сегодня · ждёт решения"])
-    утром = узел("2026-11-17T02:50:00Z", все)         # 06:50 по Дубаю, сразу после ревизии
-    eq("G. в 06:50 того же утра — «Сегодня»", утром["строки"][0]["день"], "Сегодня")
-    завтра = узел("2026-11-18T02:46:00Z", все)        # 06:46 по Дубаю 18 ноября — как на снимке владельца
-    eq("G. на следующее утро — «Вчера»", завтра["строки"][0]["день"], "Вчера")
-    eq("G. остальные — числом", [s["день"] for s in завтра["строки"][1:]], ["31 октября", "1 октября", "25 сентября", "1 сентября"])
-    eq("G. ждёт решения — красным, и хвост красный", (завтра["строки"][0]["цвет"], завтра["строки"][0]["хвост"]), ("dn", "dn"))
-    eq("G. решение принято — жёлтым, хвост серый", (завтра["строки"][1]["цвет"], завтра["строки"][1]["хвост"]), ("warn", ""))
+    пусто = {"строки": [{}] * 5, "свёрнута": {}, "раскрыта": {}, "сводка": [], "page": []}
+    днём = узел("2026-11-17T08:00:00Z", все) or пусто          # 12:00 по Дубаю 17 ноября — день ревизии
+    eq("G. открыта «История ревизий», район свёрнут, сообщений нет",
+       (днём["page"], днём.get("строк_свёрнуто"), днём.get("предупреждения"), днём.get("сказано")), (["history", "audits", "История ревизий"], 0, [], []))
+    eq("G. в день ревизии, после десяти: «Сегодня» (а не «Вчера» по учётному ключу)", (днём.get("сегодня"), днём["строки"][0].get("день")), (CAL, "Сегодня"))
+    eq("G. в шапке района — тоже «Сегодня»", днём["свёрнута"].get("статус"), ["red", "Сегодня · Ждёт решения"])
+    утром = узел("2026-11-17T02:50:00Z", все) or пусто         # 06:50 по Дубаю, сразу после ревизии
+    eq("G. в 06:50 того же утра — «Сегодня»", утром["строки"][0].get("день"), "Сегодня")
+    завтра = узел("2026-11-18T02:46:00Z", все) or пусто        # 06:46 по Дубаю 18 ноября — как на снимке владельца
+    eq("G. на следующее утро — «Вчера»; кто считал и сколько шла — там же", завтра["строки"][0].get("верх"), "Вчера · STAR · 35 мин")
+    eq("G. остальные — числом; запись без даты подписана своим ключом", [s.get("день") for s in завтра["строки"][1:]],
+       ["31 октября", "1 октября", "25 сентября", "1 сентября"])
+    eq("G. ждёт решения — красным, и хвост красный", (завтра["строки"][0].get("цвет"), завтра["строки"][0].get("хвост"), завтра["строки"][0].get("хвост_красный")),
+       ("red", "Ждёт решения", True))
+    eq("G. решение принято — жёлтым, хвост не красный: что решили",
+       (завтра["строки"][1].get("цвет"), завтра["строки"][1].get("хвост_красный"), завтра["строки"][1].get("итог"), завтра["строки"][1].get("хвост")),
+       ("gold", False, "Недостача 2 450 AED · Излишки 2", "Без виновного · за счёт компании · Внесено на B1 · перевезено 0 · возвращено 0"))
     eq("G. сошлась — зелёным; излишек — жёлтым; старая решённая — жёлтым",
-       [s["цвет"] for s in завтра["строки"][2:]], ["ok", "warn", "warn"])
-    eq("G. шапка района: последняя ждёт решения — красным", завтра["свёрнута"]["статус"], ["dn", "Вчера · ждёт решения"])
-    eq("G. шапка по решённой ревизии — жёлтым", узел("2026-11-18T02:46:00Z", [решена])["свёрнута"]["статус"],
-       ["warn", "31 октября · недостача 15,5 бут"])
-    eq("G. раскрытый район помечен open — по нему статус и прячется", (завтра["свёрнута"]["открыта"], завтра["раскрыта"]["открыта"]), (False, True))
-    _, css, src = страница()
-    eq("G. стиль: статус в шапке уходит, когда район раскрыт", ("opacity:0" in css, "max-height:0" in css), (True, True))
-    eq("G. сводка за 30 дней считает по дате: проведено 2, сошлось 0", завтра["сводка"][:1] + завтра["сводка"][2:3], ["2", "0"])
-    eq("G. страница нигде не подписывает ревизию учётным ключом",
-       ("_hstDay(a.day)" in src, "_hstDay(last.day)" in src, "_dayName(rep.day)" in src, "_audDayT(о.day)" in src), (False,) * 4)
+       [(s.get("цвет"), s.get("итог")) for s in завтра["строки"][2:]], [("green", "Всё сошлось"), ("gold", "Излишки 1"), ("gold", "Недостача 300 AED")])
+    eq("G. шапка района: последняя ждёт решения — красным", завтра["свёрнута"].get("статус"), ["red", "Вчера · Ждёт решения"])
+    eq("G. шапка по решённой ревизии — жёлтым", (узел("2026-11-18T02:46:00Z", [решена]) or пусто)["свёрнута"].get("статус"),
+       ["gold", "31 октября · Недостача 2 450 AED · Излишки 2"])
+    eq("G. район раскрыт — статуса в шапке нет, там число ревизий",
+       (завтра["свёрнута"].get("открыта"), завтра["раскрыта"].get("открыта"), завтра["раскрыта"].get("статус")), (False, True, ["", "5 ревизий"]))
+    eq("G. сводка за 30 дней считает по дате: проведено 2, сошлось 0 из 2", (завтра.get("период"), завтра["сводка"]),
+       ("Сводка За 30 дней", ["Проведено 2 ревизии", "Недостача 3 450 AED", "Сошлось 0 из 2"]))
+    # Код вне реестра: сервер отдаёт признак alien_open и число alien — на экране число, а не «1».
+    коды = {**ждёт, "short_qty": 0, "short_aed": 0, "over_qty": 0, "alien": 3, "alien_open": True}
+    eq("G. ждёт решения из-за кодов вне реестра — их число, а не признак", (узел("2026-11-18T02:46:00Z", [коды]) or пусто)["строки"][0].get("итог"),
+       "Неизвестные QR · 3")
+    src = open(os.path.join(ROOT, "owner", "index.html"), encoding="utf-8").read()
+    eq("G. прежней истории (свои строки и шапки района) на странице нет",
+       [f for f in ("hstRow", "hstDistCard", "hstSummary") if re.search(r"(?m)^function %s\(" % f, src)], [])
 
     print("\nИТОГ:", "все прошли" if not FAIL else f"провалено {len(FAIL)}: {FAIL}")
     return 1 if FAIL else 0

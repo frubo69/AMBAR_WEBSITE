@@ -741,7 +741,8 @@ body.test-drv .wo-fix{display:none}
 /* Открыта с экрана закрытой смены (shAudit): он той же высоты и ниже в разметке. */
 #audScr.lift{z-index:96}
 @keyframes audIn{from{opacity:0;transform:translateY(10px) scale(.992)}to{opacity:1;transform:none}}
-#audScr button{border:0;background:none;color:inherit;font-family:inherit;cursor:pointer;outline:none}
+/* Кнопки сканера. Кнопки страниц рисует модуль (#rv-ambar) — у него свои правила. */
+#audScr button:not(:where(#rv-ambar *)){border:0;background:none;color:inherit;font-family:inherit;cursor:pointer;outline:none}
 /* «Попробовать ещё раз» (vendor/ambar-fail.js) — та же кнопка, что на всех экранах. */
 #audScr .lf-b{border:1px solid rgba(201,169,110,.45);background:rgba(201,169,110,.10);color:#E8C98A}
 /* шапка, список, подвал */
@@ -757,6 +758,13 @@ body.test-drv .wo-fix{display:none}
 #audScr .stk-mid{flex:1;overflow-y:auto;overflow-anchor:none;-webkit-overflow-scrolling:touch;
   padding:10px 14px calc(24px + var(--safe-bottom))}
 #audScr .stk-foot{flex-shrink:0;background:var(--bg);border-top:1px solid var(--border2)}
+/* ── Ревизия · новый вид (vendor/ambar-rev.css, vendor/ambar-rev.js) ──────────
+   Страницы рисует общий со STAR модуль во всю высоту экрана: отступы под вырез
+   и нижнюю полосу телефона он берёт сам (--safe-top, --safe-bottom). Итог
+   захода сканер кладёт строкой в лист — здесь его место над нижней панелью,
+   сообщением модуля (audrvWatch). */
+#audScr > #audMid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
+#audMid > .rs-audit-summary{display:none}
 #audScr .stk-foot:empty{display:none}
 #audScr .qb-wrap{display:flex;flex-direction:column;gap:9px;padding:12px 14px calc(12px + var(--safe-bottom))}
 #audScr .stk-skel{display:flex;flex-direction:column;gap:8px;padding-top:2px}
@@ -4528,25 +4536,12 @@ body.callbar-on #body{padding-top:calc(76px + var(--safe-top) + 36px)}
   <div class="sup-bot" id="supBot"></div>
 </div>
 
-<!-- Ревизия своего района: лист, камера и отчёт — как у старшего в STAR
-     (владелец, 20 дек 2026). Окна и карточка бутылки живут внутри экрана. -->
+<!-- Ревизия своего района. Страницы — лист, «Не хватает», отчёт — рисует общий со
+     STAR модуль vendor/ambar-rev.js (пакет владельца «Ревизия · STAR и приложение
+     водителя», 22 дек 2026) в #audMid: шапка, список и нижние кнопки — его. Камера
+     сканера ложится слоем поверх (#audCam). -->
 <div class="sup-scr" id="audScr">
-  <div class="stk-top">
-    <div class="stk-top-r">
-      <button class="stk-x" onclick="audBack()" aria-label="Назад">
-        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-          stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
-      </button>
-      <div class="stk-ttl"><div class="stk-ttl-t" id="audT">Ревизия</div><div class="stk-ttl-s" id="audS"></div></div>
-    </div>
-  </div>
   <div class="stk-mid" id="audMid"></div>
-  <div class="stk-foot" id="audBot"></div>
-  <div class="scan-info-scrim" id="audInfoScrim" onclick="audInfoHide()"></div>
-  <div class="scan-info" id="audInfo" role="dialog" aria-label="Бутылка">
-    <div class="scan-info-grab"></div>
-    <div id="audInfoBody"></div>
-  </div>
 </div>
 
 <!-- Итоги смены перед закрытием: наличные на руках, чай операторов, заказы и
@@ -5327,6 +5322,8 @@ body.callbar-on #body{padding-top:calc(76px + var(--safe-top) + 36px)}
 <script src="/vendor/ambar-call.js?v=76"></script>
 <script src="/vendor/ambar-kb.js?v=2"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
+<link rel="stylesheet" href="/vendor/ambar-rev.css?v=1">
+<script src="/vendor/ambar-rev.js?v=1"></script>
 <script>
 const tg = window.Telegram?.WebApp;
 try{
@@ -12048,12 +12045,12 @@ function woFoot(){
 // Числа — в единицах склада: бутылки, у пива коробки (код — полкоробки).
 var AUDS = null;            // лист с сервера; после «Завершить» он же и отчёт
 var AUD_BRIEF = null;       // состояние для кнопки на «Товаре»
-var AUD_VIEW = '';          // '' — закрыта, sheet — лист, scan — камера, report — отчёт
+var AUD_VIEW = '';          // '' — закрыта, sheet — лист, find — «Не хватает», scan — камера, report — отчёт
 var AUD_SES = '';           // метка подхода: один заход в сканер
-var AUD_UI = {};            // раскрытое на листе: подход, все подходы, нулевые позиции
+var AUD_UI = {};            // fresh — подход, только что снятый камерой: лист его подсвечивает
 var AUD_BUSY = false, _audBriefAt = 0;
 var AUD_SHIFT = false;      // открыта с закрытой смены (shAudit): после неё — обратно туда
-const _AUD_CHEV = svg(ICO.chev, 15), _AUD_CHEVR = svg(ICO.chevR, 13);
+var AUDRV = null;           // экран ревизии (vendor/ambar-rev.js), пока он открыт
 
 async function audBriefLoad(force){
   if(!force && Date.now() - _audBriefAt < 10000) return;
@@ -12180,14 +12177,6 @@ function audBtn(){
       ${svg(ICO_QR, 19)}<span>Проверить бутылки</span></button></div>`;
 }
 
-// Календарный день по Дубаю словами: ревизию подписывают днём начала.
-function audDay(d){
-  if(!d) return '';
-  d = String(d).slice(0, 10);
-  const тот = n => new Date(Date.now() + 4 * 3600e3 - n * 864e5).toISOString().slice(0, 10);
-  return d === тот(0) ? 'сегодня' : d === тот(1) ? 'вчера' : `${+d.slice(8, 10)} ${PROF_MG[+d.slice(5, 7) - 1]}`;
-}
-const _audBut = n => plural(n, 'бутылка', 'бутылки', 'бутылок');
 // Почему сервер не сделал — словами; вместе с отказом приходит и свежий лист.
 const AUD_NO = {
   finished: 'Ревизию уже завершили', already_finished: 'Ревизию уже завершили',
@@ -12210,24 +12199,46 @@ function audUnits(rows){
   return t;
 }
 
-// Шапка на всех видах: район, под ним — что происходит. Район известен ещё до
-// листа (из состояния кнопки) и виден сразу. Подвал каждый вид ставит сам.
-function audHead(sub){
-  const x = AUDS || AUD_BRIEF || {};
-  _setText('audT', `${x.district_code || ''} ${x.district_name || ''}`.trim() || 'Ревизия');
-  _setText('audS', sub);
-  document.getElementById('audBot').innerHTML = '';
-}
+// ── Ревизия · новый вид (водитель) ──────────────────────────────────────────
+// Страницы — лист, «Не хватает», отчёт — рисует общий со STAR модуль
+// vendor/ambar-rev.js (пакет владельца «Ревизия · STAR и приложение водителя»,
+// 22 дек 2026): один вид на оба приложения. Здесь — только то, что знает
+// приложение водителя: ручки /api/driver/audit, слова отказов и дорога со
+// смены. Сервер и правила не менялись: район и текущую ревизию — одну на всех
+// водителей района — выбирает сервер; денег, решений и чужих районов тут нет.
+// Сканер прежний (audScanOpen): он читает AUDS, а вернувшись, зовёт audPage() и
+// audReload() — они здесь же.
+const AUDRV_VIEW = {sheet: 'sheet', find: 'find', report: 'report', none: 'sheet'};
+const _audrv = () => AUDRV && AUDRV.alive ? AUDRV : null;
+const _audHm = iso => iso ? hhmm(iso) : '';
+const _audWhere = x => [x.district_code, x.district_name].filter(Boolean).join(' · ');
+const _audSheetVM = () => AMBAR_REV.vm.sheet(AUDS, {star: false, hm: _audHm, canNew: true});
+// Ревизию проводили, чтобы открыть смену, — из отчёта туда одним нажатием.
+const _audReportVM = () => AMBAR_REV.vm.report(AUDS, {star: false, hm: _audHm,
+  exit: AUD_SHIFT ? {go: 'shift', label: 'К открытию смены'} : null});
+const _audDone = () => { const s = ((AUDS || {}).audit || {}).state; return s === 'pending' || s === 'closed'; };
 
+// Район известен ещё до листа (из состояния кнопки на «Товаре») — он в шапке
+// сразу, а форма будущей страницы — по тому, идёт ревизия или уже завершена.
 async function audOpen(){
+  const scr = document.getElementById('audScr'), mid = document.getElementById('audMid');
+  // Модуль страниц не загрузился (сеть на входе в приложение) — экран не открываем: он был бы пустым.
+  if(typeof AMBAR_REV === 'undefined'){
+    AUD_SHIFT = false; scr.classList.remove('lift');
+    toast('Не удалось загрузить', 'err');
+    return;
+  }
   AUD_VIEW = 'sheet'; AUDS = null; AUD_UI = {};
-  audHead('считаем…');
-  const mid = document.getElementById('audMid');
-  mid.innerHTML = '<div class="stk-skel">' + '<i></i>'.repeat(7) + '</div>';
+  const b = AUD_BRIEF || {}, st = b.state || 'idle';
+  audrvOff();
   mid.scrollTop = 0;
-  document.getElementById('audScr').classList.add('show');
+  scr.classList.add('show');
   _hap('light');
-  await audReload();
+  audrvWatch(mid);
+  AUDRV = AMBAR_REV.create({host: mid, role: 'driver', hm: _audHm, haptic: _hap,
+                            load: audrvLoad, command: audrvCmd, leave: audClose, painted: audrvPainted});
+  await AUDRV.reset({p: 'sheet', head: {title: _audWhere(b), sub: 'Лист ревизии'},
+                     hint: {done: st === 'pending' || st === 'closed', counts: st !== 'idle'}});
 }
 // Саморевизия перед открытием смены — тот же экран, что на «Товаре». Над замком
 // его поднимаем только отсюда: при выключенной трансляции замок закрывает и его.
@@ -12236,43 +12247,120 @@ function shAudit(){
   document.getElementById('audScr').classList.add('lift');
   return audOpen();
 }
+function audrvOff(){
+  if(AUDRV){ const r = AUDRV; AUDRV = null; try{ r.destroy(); }catch(e){} }
+}
+// Страница нарисована: остальное приложение узнаёт, что на экране. Пока открыт
+// сканер, экран — его ('scan').
+function audrvPainted(s){
+  if(AUD_VIEW && !revisionLens) AUD_VIEW = AUDRV_VIEW[s.page.p] || 'sheet';
+}
+// Итог захода сканер кладёт строкой в лист (div.rs-audit-summary). В новом виде
+// его место — сообщение над нижней панелью; про сам подход лист говорит своими
+// словами (audrvSheetRefresh), остальное — «Убрано сканов», «Без подтверждения»,
+// причина отказа — как сказал сканер.
+function audrvWatch(mid){
+  if(!mid || mid._audrvWatch) return;
+  mid._audrvWatch = new MutationObserver(list => {
+    for(const m of list) for(const n of m.addedNodes){
+      if(n.nodeType !== 1 || !n.classList.contains('rs-audit-summary')) continue;
+      const msg = n.textContent || '';
+      n.remove();
+      if(_audrv() && msg && !/^Подход /.test(msg)) AUDRV.toast(msg, 'info', 4200);
+    }
+  });
+  mid._audrvWatch.observe(mid, {childList: true});
+}
+// Свежий лист — на страницу. Другая ревизия (её завершили и начали новую, пока
+// экран был открыт) — раскрытое, фильтр и поиск от прежней не её.
+function audrvSheetSet(p, r){
+  const was = p.raw;
+  AUDS = r; p.raw = r; p.vm = _audSheetVM(); p.stale = false;
+  if(was && was.day !== r.day) Object.assign(p, {tab: 0, search: false, q: '', filter: null, more: false, y: 0, open: {}, fresh: ''});
+}
 
+// Данные страницы. Бросает — экран покажет «Не удалось загрузить» с «Повторить».
 // Какая ревизия сейчас у района, решает сервер: начатую другим водителем
 // продолжают здесь же.
-async function audReload(){
+async function audrvLoad(p){
+  if(p.p !== 'sheet') return null;
+  const rv = AUDRV;
   let r;
   try{ r = await drvApi.drvFetch('/api/driver/audit'); }
   catch(e){
-    if(AUD_VIEW !== 'sheet') return;
-    if(AUDS){ toast('Не удалось обновить', 'err'); return audPage(); }
-    audHead('ревизия');
-    document.getElementById('audMid').innerHTML = ((e || {}).payload || {}).error === 'no_district'
-      ? blank(ICO.audit, 'Нет своего района', 'Ревизию проводят водители района', 'short')
-      : loadFail('audOpen()', 'Ревизия не загрузилась');
-    return;
+    if(((e || {}).payload || {}).error !== 'no_district') throw e;
+    // У водителя нет своего района — считать нечего: так и скажем.
+    if(AUDRV === rv && rv && rv.page === p) rv.reset({p: 'none'});
+    return null;
   }
-  if(!AUD_VIEW) return;                        // пока ехало — закрыли
-  AUDS = r;
-  if(AUD_VIEW === 'sheet') audPage();
-  else if(AUD_VIEW === 'scan') audPaint();
+  if(!AUD_VIEW || AUDRV !== rv) return null;          // пока ехало — закрыли
+  audrvSheetSet(p, r);
+  return p.vm;
+}
+// Перечитать открытый лист на месте: после камеры и после отказа сервера. После
+// камеры — с движением чисел, свежим подходом наверху «Подходов» и итогом захода
+// над нижней панелью. true — лист обновлён.
+async function audrvSheetRefresh(p, scan){
+  const rv = AUDRV;
+  let r;
+  try{ r = await drvApi.drvFetch('/api/driver/audit'); }
+  catch(e){
+    p.stale = true;
+    if(AUDRV === rv && rv.page === p){ rv.paint('stay'); rv.toast('Не удалось обновить', 'info'); }
+    return false;
+  }
+  if(!AUD_VIEW || AUDRV !== rv || rv.page !== p) return false;
+  audrvSheetSet(p, r);
+  if(!scan){ rv.paint('stay'); return true; }
+  const F = AMBAR_REV.fmt, s = (r.sessions || []).find(x => x.id === AUD_SES), fresh = !!(s && s.n > 0);
+  Object.assign(p, {tab: fresh ? 1 : 0, search: false, q: '', filter: null, more: false, y: 0, open: {},
+                    fresh: fresh ? String(s.id) : ''});
+  rv.paint('scan');
+  rv.toast(fresh ? `Подход ${s.no} · ${F.scans(s.n)}${Number.isFinite(s.qty) ? ' · учтено ' + F.num(s.qty) : ''}` : 'Новых сканов нет',
+           fresh ? 'scan' : 'info', fresh ? 4200 : 3000);
+  return true;
+}
+// Сканер вернулся (или лист просят перечитать): со страницы «Не хватает» итог
+// захода смотрят на листе.
+async function audReload(){
+  const rv = _audrv(); if(!rv) return;
+  if(rv.page.p !== 'sheet' && !rv.exitTo('sheet')) return;
+  await audrvSheetRefresh(rv.page, revisionReturning);
+}
+// Лист на месте — без запроса: сканер зовёт его, вернувшись (свежий подход
+// подсвечен 2,5 с), и всякий, кто поменял AUDS.
+function audPage(){
+  const rv = _audrv(); if(!rv) return;
+  const p = rv.page;
+  if(p.p !== 'sheet' || !p.vm) return;
+  if(AUD_UI.fresh && p.fresh !== String(AUD_UI.fresh)
+     && (p.vm.sessions || []).some(s => s.id === String(AUD_UI.fresh))) p.fresh = String(AUD_UI.fresh);
+  rv.paint('stay');
+}
+// Отчёт завершённой ревизии — следующей страницей после листа: что увидела
+// камера, теми же разделами, что у старшего, без денег и решений. Строится из
+// листа: после «Завершить» сервер отдаёт его уже с итогом.
+function audReport(){
+  const rv = _audrv(); if(!rv || !_audDone() || rv.page.p === 'report') return;
+  if(rv.page.p !== 'sheet' && !rv.exitTo('sheet')) return;
+  const going = rv.go({p: 'report', raw: AUDS, vm: _audReportVM()});
+  rv.stale();                                         // вернутся на лист — он перечитается: ревизию могли проверить
+  return going;
 }
 
-// Назад — ровно на шаг: отчёт → лист → «Товар». На камере стрелки нет, выход
-// оттуда один — «Вернуться к результату».
+// Назад — ровно на шаг: отчёт → лист → «Товар», с прежней прокруткой. На камере
+// стрелки нет, выход оттуда один — «Вернуться к результату».
 function audBack(){
   if(AUD_VIEW === 'scan') return audScanClose();
-  if(AUD_VIEW === 'report' && AUDS){
-    audPage();
-    document.getElementById('audMid').scrollTop = AUD_UI.y || 0;
-    return;
-  }
+  const rv = _audrv();
+  if(rv) return rv.back();
   audClose();
 }
 function audClose(){
   audDisposeLens();
   SCAN.stop();
   AUD_VIEW = ''; AUDS = null;
-  audAskClose(); audInfoHide(); audHush();
+  audrvOff();
   const lay = document.getElementById('audCam'); if(lay) lay.remove();
   document.getElementById('audScr').classList.remove('show', 'scan-live', 'lift');
   audBriefLoad(true);
@@ -12282,245 +12370,109 @@ function audClose(){
 // Действие с ревизией. В ответе всегда свежий лист — экран сразу показывает,
 // чем кончилось, в том числе у отказа. null — не дошло или экран уже закрыли.
 async function audDo(path, body, нет){
-  if(AUD_BUSY || !AUDS) return null;
+  const rv = _audrv();
+  if(AUD_BUSY || !AUDS || !rv || rv.page.p !== 'sheet') return null;
+  const p = rv.page;
   AUD_BUSY = true;
-  document.querySelectorAll('#audBot .qb, #audMid .aud-fin').forEach(b => { b.disabled = true; });
   try{
     const r = await drvApi.drvFetch(`/api/driver/audit/${path}`,
       {method: 'POST', body: {day: AUDS.day, ...(body || {})}});
     audBriefLoad(true);
-    if(!AUD_VIEW) return null;
-    if(r.rows) AUDS = r;
-    if(!r.ok){ toast(AUD_NO[r.error] || нет, 'err'); audPage(); }
+    if(!AUD_VIEW || AUDRV !== rv || rv.page !== p) return null;
+    if(r.rows) audrvSheetSet(p, r);
+    if(!r.ok){ rv.paint('stay'); rv.toast(AUD_NO[r.error] || нет, 'info'); }
     return r;
   }catch(e){
-    if(AUD_VIEW){ toast(нет, 'err'); audPage(); }
+    if(AUD_VIEW && AUDRV === rv) rv.toast(нет, 'info');
     return null;
   }finally{ AUD_BUSY = false; }
 }
 
-// Окно-вопрос: «да» — true (с полем комментария — {note}), остальное — false.
-// Своё, а не confirm(): тот в телеграме показывается через раз.
-function audAsk(t, sub, yes, no, o){
-  o = o || {};
-  return new Promise(done => {
-    audAskClose();
-    audHush();
-    const back = document.createElement('div'), box = document.createElement('div');
-    back.className = 'pin-back'; box.className = 'crw-ask';
-    box.setAttribute('role', 'dialog');
-    box.innerHTML = `<div class="crw-ask-t">${esc(t)}</div>
-      ${sub ? `<div class="crw-ask-s">${esc(sub)}</div>` : ''}
-      ${o.note ? '<textarea maxlength="300" placeholder="Комментарий старшему" aria-label="Комментарий старшему"></textarea>' : ''}
-      <button class="crw-ask-b ${o.yes || 'go'}">${esc(yes)}</button>
-      <button class="crw-ask-b no">${esc(no)}</button>`;
-    const [да, нет] = box.querySelectorAll('button');
-    да.onclick = () => {
-      const поле = box.querySelector('textarea');
-      audAskClose(); done(o.note ? {note: поле.value.trim()} : true);
-    };
-    нет.onclick = back.onclick = () => { audAskClose(); done(false); };
-    document.getElementById('audScr').append(back, box);
-    try{ tg.HapticFeedback.notificationOccurred('warning'); }catch(e){}
-  });
-}
-// Сказанное о ревизии не ложится на вопрос и на кнопки «Товара».
-function audHush(){ const t = document.getElementById('_t'); if(t) t.classList.remove('on'); }
-function audAskClose(){ document.querySelectorAll('#audScr .pin-back, #audScr .crw-ask').forEach(x => x.remove()); }
-
-// Карточка снизу: бутылка из ленты или то, чего камера не видела.
-const _audSi = (k, v, cls) => v ? `<div class="si-row"><span class="k">${esc(k)}</span><span class="v ${cls || ''}">${esc(v)}</span></div>` : '';
-function audInfo(name, tag, cls, rows){
-  document.getElementById('audInfoBody').innerHTML = `<div class="si-top">
-      <span class="si-ava">${svg('<path d="M9 2h6M10 2v3.2a3 3 0 0 1-.5 1.6L8 9v11a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2V9l-1.5-2.2a3 3 0 0 1-.5-1.6V2"/><path d="M8.5 12h7"/>', 24)}</span>
-      <span class="si-h"><div class="si-name">${esc(name || 'Без метки')}</div>
-        <span class="si-tag ${cls}">${esc(tag)}</span></span></div>
-    <div class="si-rows">${rows.join('')}</div>`;
-  ['audInfo', 'audInfoScrim'].forEach(id => document.getElementById(id).classList.add('on'));
-  document.getElementById('audInfo').scrollTop = 0;
-  _hap('light');
-}
-function audInfoHide(){
-  ['audInfo', 'audInfoScrim'].forEach(id => document.getElementById(id).classList.remove('on'));
-}
-
-// ── лист ──
-const _audImg = id => `<span class="ord-r-img"><img src="/products/${esc(id)}.webp" alt="" loading="lazy"
-  onerror="this.style.visibility='hidden'"></span>`;
-
-// Строка позиции: номер, снимок, название, справа «лежит / числится». До
-// старта красных нулей нет: полку ещё не считали. Зелёное — увидели всё, что
-// числится; жёлтое — больше, чем числится.
-function audRow(r, idle){
-  const dim = !r.expected && !r.actual;
-  const cls = dim || idle ? 'dim' : r.other ? 'over' : r.actual === r.expected ? 'ok'
-            : r.actual > (r.coded || 0) ? 'over' : '';
-  const sub = (r.noqr ? `<span class="aud-r-s dn">QR код не внесён · ${fmtQty(r.noqr)}</span>` : '')
-            + (r.zero ? `<span class="aud-r-s dn">продано сверх остатка · ${fmtQty(r.zero)}</span>` : '')
-            + (r.other ? `<span class="aud-r-s dn">числился за ${esc(r.other_from || 'другим районом')} · ${fmtQty(r.other)}</span>` : '');
-  // Не хватает — строка открывает список бутылок, которых камера не видела.
-  const ищем = idle ? 0 : (r.missing || []).length;
-  const tag = ищем ? 'button' : 'div';
-  return `<${tag} class="aud-r${dim ? ' dim' : ''}${ищем ? ' find' : ''}"${ищем ? ` onclick="audMissing('${esc(r.id)}')"` : ''}>
-    <span class="ord-r-i">${r.no || ''}</span>${_audImg(r.id)}
-    <span class="ord-r-n">${esc(r.name)}${sub}${ищем
-      ? `<span class="aud-r-s find">не поднесли к камере · ${ищем}${_AUD_CHEV}</span>` : ''}</span>
-    <span class="aud-n"><b class="${cls}">${fmtQty(r.actual)}</b><i>/ ${fmtQty(r.expected)}</i></span>
-  </${tag}>`;
-}
-
-// Чего камера не видела. Кандидатов бывает больше, чем не хватает: у проданной
-// бутылки код из реестра не исчезает, и кто из них пропал, по нему не скажешь.
-function audMissing(pid){
-  const r = ((AUDS || {}).rows || []).find(x => x.id === pid), m = (r && r.missing) || [];
-  if(!m.length) return;
-  const нет = fmtQty(r.diff), точно = m.length === Math.round(r.diff || 0);
-  audInfo(r.name, `не хватает ${нет}`, 'bad',
-    [_audSi(точно ? 'Не нашли именно эти' : 'Искать среди них', `${m.length} ${_audBut(m.length)}`)]
-      .concat(m.map(x => _audSi(x.label || x.code,
-        x.from_code ? `приехала с ${x.from_code}${x.moved_at ? ' · ' + audDay(x.moved_at) : ''}`
-                    : x.at ? 'внесена ' + audDay(x.at) : 'без даты')))
-      .concat([_audSi('Если бутылка на полке', 'отсканируйте её')]));
-}
-
-const AUD_ST = {idle: ['не начата', ''], running: ['идёт', 'run'],
-                pending: ['завершена', 'ok'], closed: ['проверена', 'ok']};
-
-// Карточка итога. До старта расхождений не показываем: «не хватает 296» про
-// полку, к которой не подходили, — не итог. Полоса — от видимого камере.
-function audCard(A, st, u){
-  const idle = st === 'idle', идёт = st === 'running';
-  const pct = u.coded ? Math.min(100, Math.round(u.actual / u.coded * 100)) : (u.actual ? 100 : 0);
-  const full = !idle && u.coded > 0 && Math.abs(u.actual - u.coded) < 0.01;
-  const плитка = (cls, t, v) => `<div class="aud-t ${cls}"><span class="aud-tl">${t}</span>
-      <b class="aud-tv">${v}</b><span class="aud-tu">бут</span></div>`;
-  return `<div class="aud-card">
-    <div class="aud-cap"><span>Ревизия</span><i class="${AUD_ST[st][1]}">${AUD_ST[st][0]}</i></div>
-    <div class="aud-prog"><b>${fmtQty(u.actual)} / ${fmtQty(u.expected)}</b>
-      <div class="aud-bar"><u class="${full ? 'ok' : ''}" style="width:${idle ? 0 : pct}%"></u></div><i>бут</i></div>
-    <div class="aud-g">
-      ${плитка(idle ? 'dim' : u.short ? 'dn' : 'ok', 'Недостача', idle ? '—' : fmtQty(u.short))}
-      ${плитка(idle ? 'dim' : u.over ? 'warn' : '', 'Излишки', idle ? '—' : fmtQty(u.over))}
-      ${плитка(u.noqr ? 'dn' : '', 'QR не внесён', fmtQty(u.noqr))}
-    </div>
-    <button class="aud-fin" onclick="${идёт ? 'audFinish()' : 'audReport()'}"${idle || (идёт && audEmpty(u)) ? ' disabled' : ''}>${
-      idle || идёт ? 'Завершить ревизию' : 'Отчёт'}</button>
-  </div>`;
-}
-// Ни одного скана при непустой полке — не итог, а пустой заход: сервер такой
-// не завершает (no_scans), бросить его — «Отменить ревизию».
-const audEmpty = u => !u.actual && u.coded > 0;
-
-function audPage(){
-  const A = AUDS; if(!A) return;
-  AUD_VIEW = 'sheet';
-  if(AUD_UI.day !== A.day) AUD_UI = {day: A.day};      // другая ревизия — раскрытое от прежней не её
-  const a = A.audit || {}, st = a.state || 'idle', idle = st === 'idle';
-  const d = a.date ? audDay(a.date) : '', день = d && d !== 'сегодня' ? ` · за ${d}` : '';
-  audHead(st === 'running' ? `идёт с ${hhmm(a.started_at)}${день || (a.started_by ? ' · ' + a.started_by : '')}`
-        : st === 'pending' ? `завершена ${hhmm(a.finished_at)}${день}`
-        : st === 'closed'  ? `проверена ${hhmm(a.closed_at)}${день}` : 'ревизия');
-  const mid = document.getElementById('audMid'), bot = document.getElementById('audBot');
-  // Ни одного кода на районе — камере нечего узнавать: вносит их старший.
-  if(idle && !A.coded){
-    mid.innerHTML = blank(ICO.audit, 'Считать нечего', 'На районе нет бутылок с QR-кодом', 'short');
-    return;
+// Действия страниц. k — что нажали, key — на чём (номер строки в списке страницы).
+async function audrvCmd(k, key, rv){
+  const p = rv.page, t = p.vm, F = AMBAR_REV.fmt, H = rv.html;
+  const лист = p.p === 'sheet' && !!t;
+  switch(k){
+    case 'start': {
+      try{ if(SFX.on) SFX.wake(); }catch(e){}
+      if(!лист || !t.idle) return;
+      return rv.run(async () => {
+        const r = await audDo('start', null, 'Не удалось начать');
+        if(!r || !r.ok) return;
+        _hap('medium');
+        rv.paint('stay');
+        audScanOpen();
+      });
+    }
+    case 'scan':
+      audScanOpen();                         // читает AUDS — лист открытой ревизии
+      return;
+    case 'finish': {
+      if(!лист || !t.live) return;
+      if(p.stale && !(await audrvSheetRefresh(p))) return;       // числа устарели — сначала перечитать
+      const now = p.vm;
+      if(!now.live) return;
+      // Ни одного скана при непустой полке — не итог, а пустой заход: сервер такой
+      // не завершает (no_scans), бросить его — «Отменить ревизию» в меню листа.
+      if(!now.counts || (!now.actual && now.coded > 0)){ rv.toast('Не отсканировано ни одной бутылки', 'info'); return; }
+      const ok = await rv.askFinish(now);
+      if(!ok) return;
+      return rv.run(async () => {
+        const r = await audDo('finish', {note: String(ok.comment || '').trim()}, 'Не удалось завершить');
+        if(!r || !r.ok) return;
+        _hap('ok');
+        if(AUD_SHIFT) shLoad();                                  // под отчётом — уже открытая дорога к смене
+        await audReport();
+      });
+    }
+    case 'cancel':
+      if(лист && t.live) rv.sheetMenu(t);
+      return;
+    case 'removeAudit': {
+      // Отменить начатую и недоделанную: сканы уходят в архив, старшему —
+      // сообщение, что успели насчитать. После отмены район считают заново.
+      if(!лист || !t.live) return;
+      const ok = await rv.ask('Отменить ревизию?', H.words(F.scans(t.counts) + (t.a.date ? ' · ' + F.dateText(t.a.date) : ''))
+        + H.words('Итог уйдёт старшему. Склад не изменится.'), 'Отменить ревизию', 'trash', true, 'Оставить');
+      if(!ok) return;
+      return rv.run(async () => {
+        const r = await audDo('cancel', null, 'Не удалось отменить');
+        if(!r || !r.ok) return;
+        _hap('medium');
+        audClose();
+        toast('Ревизия отменена · отчёт старшему');
+      });
+    }
+    case 'reopen': case 'new': {
+      // Возобновить — завершили рано и вернулись: сканы на месте, счёт идёт с того
+      // же места. Новая — новой записью: прежняя остаётся у старшего со своим отчётом.
+      try{ if(SFX.on) SFX.wake(); }catch(e){}
+      if(!лист || !t.done) return;
+      const fresh = k === 'new';
+      const ok = await rv.ask(fresh ? 'Новая ревизия?' : 'Возобновить ревизию?',
+        H.words(fresh ? 'Предыдущий итог останется в отчёте.' : 'Старший увидит новый итог после завершения.'),
+        fresh ? 'Начать' : 'Возобновить', 'scan');
+      if(!ok) return;
+      return rv.run(async () => {
+        const r = await audDo(fresh ? 'restart' : 'reopen', null, fresh ? 'Не удалось начать' : 'Не удалось возобновить');
+        if(!r || !r.ok) return;
+        _hap('medium');
+        rv.paint('stay');
+        audScanOpen();
+      });
+    }
+    case 'report':
+      if(лист && t.done) return audReport();
+      return;
+    case 'find': {
+      // Чего камера не видела — отдельной страницей; в базу бутылок водитель не ходит.
+      const r = лист && t.rows && t.rows[+key]; if(!r) return;
+      return rv.go({p: 'find', vm: t, j: +key, sheetPage: p, head: {title: _audWhere(AUDS || {})}});
+    }
+    case 'shift':
+      audClose();                            // к замку смены: её шаги перечитает audClose
+      return;
   }
-  // Что лежит или должно лежать — сверху; чего на районе нет — сложено под списком.
-  const rows = (A.rows || []).slice().sort((x, y) => (x.no || 999) - (y.no || 999));
-  const live = rows.filter(r => r.expected || r.actual), rest = rows.filter(r => !r.expected && !r.actual);
-  mid.innerHTML = audCard(A, st, audUnits(rows)) + audSesHtml(A) + `<div class="aud-rows">${
-    live.map(r => audRow(r, idle)).join('')}${rest.length ? `
-    <button class="aud-more${AUD_UI.more ? ' open' : ''}" onclick="audMore()">${
-      live.length ? '' : 'на складе пусто · '}ещё ${rest.length}${_AUD_CHEV}</button>${
-      AUD_UI.more ? rest.map(r => audRow(r, idle)).join('') : ''}` : ''}</div>`;
-  bot.innerHTML = `<div class="qb-wrap">${
-    idle ? '<button class="qb" onclick="audStart()">Начать ревизию</button>'
-    : st === 'running' ? `<button class="qb" onclick="audScanOpen()">Продолжить сканирование</button>
-      <button class="qb qb-ghost" onclick="audCancel()">Отменить ревизию</button>`
-    : `<div class="qb-row"><button class="qb quiet" onclick="audReopen()">Возобновить</button>
-      <button class="qb" onclick="audRestart()">Новая ревизия</button></div>`}</div>`;
-}
-function audMore(){ AUD_UI.more = !AUD_UI.more; _hap('sel'); audPage(); }
-
-// Подходы: сколько сняли за каждый заход в сканер. Последние три, остальные —
-// по «Все подходы»; нажатие раскрывает, что именно в нём было. Бутылка с чужого
-// района — своей строкой: «числился за B3». Пустых подходов нет.
-function audSesHtml(A){
-  const all = (A.sessions || []).filter(x => x.n > 0);
-  if(!all.length) return '';
-  const всего = all.reduce((t, x) => t + x.n, 0);
-  const row = x => {
-    const a = hhmm(x.from), b = hhmm(x.to), open = AUD_UI.ses === x.id;
-    const мин = x.from && x.to ? Math.floor((new Date(x.to) - new Date(x.from)) / 60000) : 0;
-    const sub = [a === b ? a : `${a} – ${b}`, мин > 0 ? `${мин} мин` : '', x.by_name || '',
-                 x.odd ? `${x.odd} с вопросом` : ''].filter(Boolean).join(' · ');
-    return `<button class="ses-r${open ? ' open' : ''}${AUD_UI.fresh === x.id ? ' fresh' : ''}" onclick="audSesToggle('${esc(x.id)}')">
-        <span class="ses-n">${x.no}</span>
-        <span class="ses-b"><b>Подход ${x.no}</b><i>${esc(sub)}</i></span>
-        <span class="ses-v">${fmt(x.n)}<u>${_audBut(x.n)}</u></span>
-        <em>${_AUD_CHEVR}</em></button>${open ? `<div class="ses-items">${(x.items || []).map(i =>
-          `<div><span>${esc(i.name || i.id)}${i.home_code != null
-            ? `<i>числился за ${esc(i.home_code || 'другим районом')}</i>` : ''}</span><b>${fmtQty(i.qty)}</b></div>`).join('')
-          || '<div><span>Коды не из реестра</span></div>'}</div>` : ''}`;
-  };
-  return `<div class="sc ses-card">
-    <div class="sc-cap"><span>Подходы</span><i>${all.length} · ${fmt(всего)} ${_audBut(всего)}</i></div>
-    ${(AUD_UI.all ? all : all.slice(0, 3)).map(row).join('')}
-    ${all.length > 3 ? `<button class="ses-all" onclick="audSesAll()">${AUD_UI.all ? 'Свернуть' : `Все подходы · ${all.length}`}</button>` : ''}
-  </div>`;
-}
-// Карточка стоит и на листе, и в отчёте — перерисовываем тот, что открыт.
-const _audPaint = () => AUD_VIEW === 'report' ? audReport() : audPage();
-function audSesToggle(id){ AUD_UI.ses = AUD_UI.ses === id ? '' : id; _hap('sel'); _audPaint(); }
-function audSesAll(){ AUD_UI.all = !AUD_UI.all; _hap('sel'); _audPaint(); }
-
-// ── действия ──
-async function audStart(){
-  try{if(SFX.on)SFX.wake()}catch{}
-  const r = await audDo('start', null, 'Не удалось начать');
-  if(r && r.ok){ _hap('medium'); audScanOpen(); }
-}
-// Отменить начатую и недоделанную: сканы уходят в архив, старшему — сообщение,
-// что успели насчитать. После отмены район считают заново.
-async function audCancel(){
-  const n = ((AUDS || {}).scan || {}).total || 0;
-  if(!await audAsk('Отменить ревизию?', (n ? `Отсканировано ${fmt(n)} — результат уйдёт старшему. ` : '')
-      + 'Склад не изменится, недостач не будет. Район можно будет посчитать заново.',
-      'Отменить ревизию', 'Вернуться назад', {yes: 'bad'})) return;
-  const r = await audDo('cancel', null, 'Не удалось отменить');
-  if(!r || !r.ok) return;
-  _hap('medium');
-  toast('Ревизия отменена · отчёт у старшего');
-  audPage();
-  document.getElementById('audMid').scrollTop = 0;
-}
-async function audFinish(){
-  const u = audUnits((AUDS || {}).rows);
-  if(audEmpty(u)) return toast('Не отсканировано ни одной бутылки', 'err');
-  const да = await audAsk('Завершить ревизию?', `${fmtQty(u.actual)} из ${fmtQty(u.expected)} · недостача ${
-      fmtQty(u.short)} · излишки ${fmtQty(u.over)}${u.noqr ? ` · без\u00a0QR\u00a0${fmtQty(u.noqr)}` : ''}`,
-      'Завершить', 'Не сейчас', {note: true});
-  if(!да) return;
-  const r = await audDo('finish', {note: да.note}, 'Не удалось завершить');
-  if(!r || !r.ok) return;
-  _hap('ok');
-  audReport();
-  if(AUD_SHIFT) shLoad();                             // под отчётом — уже открытая дорога к смене
-}
-// Завершили рано — вернулись: сканы на месте, счёт идёт с того же места.
-async function audReopen(){
-  try{if(SFX.on)SFX.wake()}catch{}
-  if(!await audAsk('Возобновить ревизию?', '', 'Возобновить', 'Вернуться назад')) return;
-  const r = await audDo('reopen', null, 'Не удалось возобновить');
-  if(r && r.ok){ _hap('medium'); audPage(); audScanOpen(); }
-}
-// Новая — новой записью: прежняя остаётся у старшего со своим отчётом.
-async function audRestart(){
-  try{if(SFX.on)SFX.wake()}catch{}
-  if(!await audAsk('Начать новую ревизию?', '', 'Начать', 'Вернуться назад')) return;
-  const r = await audDo('restart', null, 'Не удалось начать');
-  if(r && r.ok){ _hap('medium'); audPage(); audScanOpen(); }
 }
 
 // ── камера ──
@@ -13507,78 +13459,6 @@ function audDisposeLens(){revisionLens?.dispose();revisionLens=null}
   }});
 }
 
-
-// ── отчёт ──
-// Что увидела камера — теми же разделами, что у старшего, без денег и решений.
-function audReport(){
-  const A = AUDS; if(!A) return;
-  const mid = document.getElementById('audMid'), открыли = AUD_VIEW !== 'report';
-  if(открыли) AUD_UI.y = mid.scrollTop;          // назад — на то же место листа (audBack)
-  AUD_VIEW = 'report';
-  const a = A.audit || {}, t = A.totals || {}, short = a.short || [], over = a.over || [], al = a.alien_codes || [];
-  const u = audUnits(A.rows), сошлось = !short.length && !over.length;
-  audHead(`ревизия · ${a.state === 'closed' ? 'проверена ' + hhmm(a.closed_at) : 'завершена ' + hhmm(a.finished_at)}`);
-  const кор = l => l.unit > 1 ? '<small>кор</small>' : '';
-  const раздел = (cls, t, всего, ед, rows) => `<div class="aud-sec ${cls}"><div class="aud-sec-h"><span>${t}</span>
-      <b>${всего}<u>${ед}</u></b></div>${rows}</div>`;
-  const всего = list => [fmtQty(list.reduce((s, l) => s + (l.qty || 0), 0)), list.some(l => l.unit > 1) ? 'ед.' : 'бут'];
-  let h = `<div class="aud-res">
-    <div class="aud-res-ico ${сошлось ? 'ok' : 'dn'}">${svg(сошлось ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 5v9"/><path d="M12 18.5v.5"/>', 26)}</div>
-    <div class="aud-res-t">${сошлось ? 'Всё сошлось' : 'Есть расхождения'}</div>
-    <div class="aud-res-s">${esc(audDay(a.date || A.day))} · ${fmt(t.positions || 0)} ${
-      plural(t.positions || 0, 'позиция', 'позиции', 'позиций')} · сканом ${fmtQty(t.scan_qty)}</div>
-    ${a.finished_by ? `<div class="aud-res-s">Провёл водитель ${esc(a.finished_by)}</div>` : ''}
-    ${a.note ? `<div class="aud-res-note">«${esc(a.note)}»</div>` : ''}
-    ${сошлось ? '' : `<div class="aud-res-g">
-      <div class="aud-t ${u.short ? 'dn' : ''}"><span class="aud-tl">Недостача</span>
-        <b class="aud-tv">${fmtQty(u.short)}</b><span class="aud-tu">бут</span></div>
-      <div class="aud-t ${u.over ? 'warn' : ''}"><span class="aud-tl">Излишки</span>
-        <b class="aud-tv">${fmtQty(u.over)}</b><span class="aud-tu">бут</span></div></div>`}
-  </div>` + audSesHtml(A);
-  if(short.length) h += раздел('dn', 'Недостача', ...всего(short), short.map(l => `<div class="aud-r">${_audImg(l.id)}
-      <span class="ord-r-n">${esc(l.name)}</span>
-      <span class="aud-d"><b class="dn">−${fmtQty(l.qty)}${кор(l)}</b></span></div>`).join(''));
-  if(over.length) h += раздел('warn', 'Излишки', ...всего(over), over.map(l => audOverRows(l, кор)).join(''));
-  if(al.length){
-    const ждут = al.filter(c => !c.done).length;
-    h += раздел('warn', 'QR код не внесён', fmt(ждут || al.length), 'бут', al.map(c => {
-      const код = c.code.length > 26 ? c.code.slice(0, 24) + '…' : c.code;
-      return `<div class="aud-r${c.done ? ' dim' : ''}"><span class="ord-r-n">${esc(c.done ? (c.name || 'внесена') : код)}
-          <span class="aud-r-s${c.done ? '' : ' dn'}">${c.done ? `внесена${c.home_code ? ' на ' + esc(c.home_code) : ''} · ${esc(код)}` : 'кода нет в реестре'}</span></span>
-        <span class="aud-d">${c.done ? svg(ICO.ok, 16) : '<b class="warn">+1</b>'}</span></div>`;
-    }).join(''));
-  }
-  mid.innerHTML = h;
-  // Ревизию проводили, чтобы открыть смену, — туда отсюда одним нажатием.
-  if(AUD_SHIFT) document.getElementById('audBot').innerHTML =
-    '<div class="qb-wrap"><button class="qb" onclick="audClose()">К открытию смены</button></div>';
-  if(открыли) mid.scrollTop = 0;
-}
-// Излишек позиции. Бутылка с чужого района — своей строкой: чья и в каком
-// подходе её сняли; свои лишние — строкой с причиной.
-function audOverRows(l, кор){
-  const чьи = вид => {
-    const дома = new Map();
-    (l.codes || []).filter(c => c.verdict === вид && c.home_code !== AUDS.district_code).forEach(c => {
-      const д = c.home_code || 'другим районом', h = дома.get(д) || {n: 0, ses: new Set()};
-      h.n += c.qty || 1; if(c.ses) h.ses.add(c.ses);
-      дома.set(д, h);
-    });
-    return [...дома].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([д, h]) => ({n: h.n, чья: `числился за ${д}`
-      + (h.ses.size ? ` · ${h.ses.size > 1 ? 'подходы' : 'подход'} ${[...h.ses].sort((a, b) => a - b).join(', ')}` : '')}));
-  };
-  const дома = чьи('other'), чужих = дома.reduce((t, h) => t + h.n, 0), своих = (l.qty || 0) - чужих;
-  const bits = [];
-  if(l.written) bits.push(`была списана${l.written > 1 ? ' · ' + l.written : ''}`, ...чьи('written').map(h => h.чья));
-  if(l.sold) bits.push(`ушла с заказом${l.sold > 1 ? ' · ' + l.sold : ''}`);
-  if(l.back) bits.push(`числилась, на ревизии${l.back_date ? ' ' + audDay(l.back_date) : ''} не найдена${l.back > 1 ? ' · ' + l.back : ''}`);
-  const части = дома.map(h => [h.n, [h.чья], ' far']);
-  if(своих > 0 || !части.length) части.push([своих, bits, '']);
-  else части[части.length - 1][1].push(...bits);
-  return части.map(([n, b, far]) => `<div class="aud-r">${_audImg(l.id)}
-      <span class="ord-r-n">${esc(l.name)}${b.length ? `<span class="aud-r-s${far}">${esc(b.join(' · '))}</span>` : ''}</span>
-      <span class="aud-d"><b class="warn">+${fmtQty(n)}${кор(l)}</b></span></div>`).join('');
-}
 
 async function supClaim(sid, oid){
   if(SUP_BUSY) return; SUP_BUSY = true;

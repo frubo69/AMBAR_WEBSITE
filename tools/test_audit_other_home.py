@@ -21,15 +21,21 @@ Black Label, но это какой? … мне нужно понимать ко
   4. Пиво: код чужого района — полкоробки.
   5. Списанная бутылка другого района.
   6. Сканов ревизии уже нет; подходы не прочитались.
-Страница (исполнением настоящих функций owner/index.html на ответах сервера):
+Страница — на ответах сервера. С 22 дек 2026 лист и отчёт рисует новый вид
+ревизии (пакет владельца «Ревизия · STAR и приложение водителя», общий модуль
+vendor/ambar-rev.js); правило то же, слова — пакета: «Числилась за B3». Здесь
+исполняются настоящие блок «Ревизия · новый вид (STAR)» страницы и модуль — на
+стенде tools/aud_lens_stand.js (pages: true), отчёт открывается так же, как из
+чек-листа (audReportOpen), подходы раскрываются нажатием:
   А. Подход раскрыт: чужая — своей строкой с пометкой, свои — без.
   Б. Излишек: строка на бутылку, сумма строк — число в шапке раздела.
   В. Крайние случаи строк излишка.
   Г. Лист и сканер говорят то же слово. С 22 дек 2026 сканер ревизии — новый
      экран (пакет владельца «Сканер V2»): откуда бутылка, он показывает
      маршрутом «Числилась B3 → Найдена B1»; прежнего «числится на» нет ни на
-     листе, ни в сканере.
-  Д. Чуткость: каждую порчу правила ловит провал пункта.
+     листе, ни в отчёте, ни в сканере.
+  Д. Чуткость: каждую порчу правила ловит провал пункта (порчи страниц — в
+     копии модуля, её стенду называет AMBAR_REV_JS).
 
     python3 tools/test_audit_other_home.py            (--без-порч — только сценарии)
 """
@@ -275,75 +281,84 @@ async def сервер():
 # ── страница ─────────────────────────────────────────────────────────────────
 УЗЕЛ = r"""
 const fs = require('fs');
-const src = fs.readFileSync(process.argv[2], 'utf8');
-const ОТВ = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
-const fn = имя => { const m = src.match(new RegExp('\\n((?:async )?function ' + имя + '\\([\\s\\S]*?\\n\\})\\n'))
-  || src.match(new RegExp('\\n(function ' + имя + '\\(.*\\})')); if(!m) throw new Error('на странице нет: ' + имя); return m[1]; };
-const EL = {};
-const el = id => EL[id] || (EL[id] = {id, innerHTML: '', textContent: '', classList: {add(){}, remove(){}, toggle(){}}});
-globalThis.document = {getElementById: el, querySelector: () => null};
-globalThis.STK = {view: 'report', sheet: null, report: null};
-globalThis._setRail = () => {}; globalThis._stkHead = () => {}; globalThis._audHap = () => {};
-globalThis.fmtHM = globalThis._hmDubai = iso => String(iso || '').slice(11, 16);
-globalThis._dayName = globalThis._audCalT = d => String(d);
-globalThis.fmt = n => String(n);
-globalThis._SC_CHEV = globalThis._AUD_CHECK = globalThis._CHEV = '';
-globalThis.audPage = () => {};
-(0, eval)(['escS', 'pluralize', 'fmtQty', '_audUnitTag', '_audSecUnit', '_audU', '_audCoded', 'audUnits', 'audRow',
-           'audSesHtml', '_audSesPaint', 'audSesToggle', 'audReport'].map(fn).join('\n'));
+const {makeStand} = require(process.argv[2]);
+const ROOT = process.argv[3], page = process.argv[4];
+const ОТВ = JSON.parse(fs.readFileSync(process.argv[5], 'utf8'));
+const src = fs.readFileSync(page, 'utf8'), модуль = fs.readFileSync(process.env.AMBAR_REV_JS || ROOT + '/vendor/ambar-rev.js', 'utf8');
+// Сервер стенда отвечает отчётом и листом, которые назначил тест (ответы настоящего
+// сервера из первой половины); районы — тот, чья ревизия.
+let ОТЧЁТ = null, ЛИСТ = null;
+const S = makeStand({root: ROOT, role: 'star', page, pages: true, T0: Date.UTC(2026, 11, 18, 12, 0),
+  respond: имя => имя === '/report' ? ОТЧЁТ : имя === '/sheet' ? ЛИСТ || undefined
+    : имя === '/api/owner/stock/status' ? {districts: [{id: (ОТЧЁТ || ЛИСТ).district, code: (ОТЧЁТ || ЛИСТ).district_code, name: 'Первый', audit: 'pending'}]} : undefined});
+const R = {}, СБОЙ = [];
+const пункт = async (имя, fn) => { try{ await fn(); }catch(e){ СБОЙ.push(имя + ': ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); } };
+// Строки: [название, подпись под ним или null, число справа]
+const ряды = el => (el ? el.querySelectorAll('.micro') : []).map(m => { const sub = m.querySelector('.grow small');
+  return [S.txt(m.querySelector('.grow strong')), sub ? S.txt(sub) : null, S.txt(m.querySelector('b.digits'))]; });
+const отчёт = async rep => { ОТЧЁТ = rep; ЛИСТ = null; await S.wait(S.G.audReportOpen(rep.district, rep.day, 'stock')); };
+// Раскрытый подход: вкладка «Подходы», «Все подходы», нажатие на строку подхода.
+const подход = async no => {
+  if(S.gos().includes('tab.1')){ S.go('tab.1'); await S.run(300); }
+  if(S.gos().includes('more') && S.txt(S.one('#rv-ambar [data-go="more"]')) !== 'Свернуть'){ S.go('more'); await S.run(100); }
+  const ses = S.document.querySelectorAll('#rv-ambar .session').find(x => S.txt(x.querySelector('strong')) === 'Подход ' + no);
+  if(!ses) return null;
+  S.tap(ses.querySelector('button')); await S.run(100);
+  return S.shown(ses.querySelector('.fold')) === null ? null : ряды(ses.querySelector('.fold'));
+};
+// Раздел «Излишки» отчёта: что в шапке и строки
+const излишки = async rep => { await отчёт(rep);
+  const p = S.document.querySelectorAll('#rv-ambar .panel').find(x => S.txt(x.querySelector('.rowhead strong')) === 'Излишки');
+  return p ? {шапка: S.txt(p.querySelector('.rowhead span')), строки: ряды(p)} : {шапка: null, строки: []}; };
 
-const txt = s => s.replace(/<[^>]+>/g, '\u0001').replace(/\u0001+/g, '|').replace(/\s+/g, ' ').replace(/^\||\|$/g, '').trim();
-const mid = () => el('stkMid').innerHTML;
-// Строки раскрытого подхода: [название, пометка или null, сколько]
-const подход = id => { STK.sesOpen = ''; audSesToggle(id);
-  const b = mid().split('<div class="ses-items">')[1]; if(!b) return null;
-  return [...b.split('</button>')[0].matchAll(/<div><span>([\s\S]*?)<\/span><b>([^<]*)<\/b><\/div>/g)].map(m => {
-    const i = m[1].match(/^([\s\S]*?)<i>([\s\S]*?)<\/i>$/); return i ? [i[1], i[2], m[2]] : [m[1], null, m[2]]; }); };
-// Раздел «Излишки»: число шапки и строки [название, подпись или null, сколько]
-const излишки = rep => { STK.sesOpen = ''; audReport(rep);
-  const b = (mid().match(/<div class="aud-sec warn"><div class="aud-sec-h"><span>Излишки<\/span>([\s\S]*)$/) || [])[1] || '';
-  const rows = b.split('<div class="aud-r">').slice(1).map(r => [
-    (r.match(/<span class="ord-r-n">([^<]*)/) || [])[1],
-    (r.match(/<span class="aud-r-s(?: far)?">([^<]*)<\/span>/) || [])[1] ?? null,
-    txt((r.match(/<span class="aud-d">([\s\S]*?)<\/span>/) || [])[1] || '')]);
-  // Цветом — только строки с чужого района
-  const цвет = b.split('<div class="aud-r">').slice(1).filter(r => r.includes('class="aud-r-s far"')).length;
-  return {шапка: (b.match(/<b>([^<]*)<u>/) || [])[1], строки: rows, цвет}; };
-const R = {};
-const ит = ОТВ['итоги'];
-audReport(ит);
-R.подход3 = подход(ит.sessions.find(s => s.no === 3).id);
-audReport(ит); R.подход2 = подход(ит.sessions.find(s => s.no === 2).id);
-R.итоги = излишки(ит); R.внесено = излишки(ОТВ['внесено']); R.два = излишки(ОТВ['два района']);
-R.пиво = излишки(ОТВ['пиво']); R.безрайона = излишки(ОТВ['без района']); R.списана = излишки(ОТВ['списана']); R.без = излишки(ОТВ['без сканов']);
-const с1 = ОТВ['два района']; audReport(с1); R.два_подход1 = подход(с1.sessions.find(s => s.no === 1).id);
-
-// Крайние строки излишка — собранные руками
-const C = (verdict, home, home_code, ses, qty) => ({code: 'c', verdict, home, home_code, ...(ses ? {ses} : {}), qty: qty || 1});
-const одна = l => излишки({...ит, audit: {...ит.audit, over: {qty: l.qty, lines: [{id: 'p11', name: 'Black <Label> & Co', unit: 1,
-  other: 0, written: 0, sold: 0, ...l}]}}}).строки;
-R.своя = одна({qty: 1, codes: []});
-R.старая = одна({qty: 1, other: 2, codes: [C('other', 'silicon', 'B3', 2), C('other', 'alguses', 'B4', 5)]});
-R.безсвоих = одна({qty: 1, other: 1, sold: 1, codes: [C('other', 'silicon', 'B3', 2), C('sold', 'jvc', 'B1')]});
-R.неизвестен = одна({qty: 1, other: 1, codes: [C('other', 'office_x', '', 4)]});
-R.своясписана = одна({qty: 1, written: 1, codes: [C('written', 'jvc', 'B1', 3)]});
-R.порядок = одна({qty: 3, other: 3, codes: [C('other', 'silicon', 'B3', 12), C('other', 'silicon', 'B3', 3), C('other', 'silicon', 'B3', 3)]});
-STK.sesOpen = '';
-R.разметка = подходТекст([{id: 'x', name: 'A <b> & C', home_code: 'B3', qty: 1}, {id: 'y', name: 'D', home_code: '', qty: 2}]);
-function подходТекст(items){ audReport({...ит, sessions: [{no: 1, id: 'z1', from: '', to: '', by_name: '', n: 3, qty: 3, odd: 0, items}]}); return подход('z1'); }
-
-// Лист идущей ревизии: строка позиции
-R.лист = ОТВ['лист'].rows.filter(r => r.other).map(r => txt(audRow(r, false)).split('|').filter(x => /числи/.test(x)));
-// Сканер и лист: в ревизии одно слово. Лист и отчёт — их функции; сканер — весь
-// его блок на странице (от своей метки до audDisposeLens).
-R.слова = ['audRow', 'audReport', 'audSesHtml'].map(f => { const c = fn(f);
-  return [f, (c.match(/числится на/g) || []).length, (c.match(/числился за \$/g) || []).length > 0]; });
-const лa = src.indexOf('// Скан ревизии · star'), лb = src.indexOf('function audDisposeLens(){');
-const линза = лa > 0 && лb > лa ? src.slice(лa, лb) : '';
-R.сканер = [линза.length > 20000, (линза.match(/числится на/g) || []).length,
-  (линза.match(/<small>Числилась<\/small>/g) || []).length, (линза.match(/<small>Найдена<\/small>/g) || []).length];
-R.старый_сканер = ['audRowInfo', 'audDone'].filter(f => new RegExp('\\nfunction ' + f + '\\(').test(src));
-console.log(JSON.stringify(R));
+(async () => {
+  const ит = ОТВ['итоги'];
+  await пункт('А', async () => {
+    await отчёт(ит); R.открыт = [S.page(), S.view(), S.head()];
+    R.подход3 = await подход(3);
+    await отчёт(ит); R.подход2 = await подход(2);
+    const с1 = ОТВ['два района']; await отчёт(с1); R.два_подход1 = await подход(1);
+    await отчёт({...ит, sessions: [{no: 1, id: 'z1', from: '', to: '', by_name: '', n: 3, qty: 3, odd: 0,
+      items: [{id: 'x', name: 'A <b> & C', home_code: 'B3', qty: 1}, {id: 'y', name: 'D', home_code: '', qty: 2}]}]});
+    R.разметка = await подход(1);
+    const html = S.one('#stkMid').innerHTML; R.разметка_html = [html.includes('A <b> & C'), html.includes('A &lt;b&gt; &amp; C')];
+  });
+  await пункт('Б', async () => {
+    R.итоги = await излишки(ит); R.внесено = await излишки(ОТВ['внесено']); R.два = await излишки(ОТВ['два района']);
+    R.пиво = await излишки(ОТВ['пиво']); R.безрайона = await излишки(ОТВ['без района']); R.списана = await излишки(ОТВ['списана']); R.без = await излишки(ОТВ['без сканов']);
+  });
+  await пункт('В', async () => {
+    // Крайние строки излишка — собранные руками
+    const C = (verdict, home, home_code, ses, qty) => ({code: 'c', verdict, home, home_code, ...(ses ? {ses} : {}), qty: qty || 1});
+    const одна = async l => (await излишки({...ит, audit: {...ит.audit, over: {qty: l.qty, lines: [{id: 'p11', name: 'Black <Label> & Co', unit: 1,
+      other: 0, written: 0, sold: 0, ...l}]}}})).строки;
+    R.своя = await одна({qty: 1, codes: []});
+    R.старая = await одна({qty: 1, other: 2, codes: [C('other', 'd3', 'B3', 2), C('other', 'd4', 'B4', 5)]});
+    R.безсвоих = await одна({qty: 1, other: 1, sold: 1, codes: [C('other', 'd3', 'B3', 2), C('sold', ит.district, ит.district_code)]});
+    R.неизвестен = await одна({qty: 1, other: 1, codes: [C('other', 'office_x', '', 4)]});
+    R.своясписана = await одна({qty: 1, written: 1, codes: [C('written', ит.district, ит.district_code, 3)]});
+    R.порядок = await одна({qty: 3, other: 3, codes: [C('other', 'd3', 'B3', 12), C('other', 'd3', 'B3', 3), C('other', 'd3', 'B3', 3)]});
+    const html = S.one('#stkMid').innerHTML; R.излишек_html = [html.includes('<Label>'), html.includes('Black &lt;Label&gt; &amp; Co')];
+  });
+  await пункт('Г', async () => {
+    // Лист идущей ревизии: строка позиции
+    ОТЧЁТ = null; ЛИСТ = ОТВ['лист']; await S.openSheet({district: ЛИСТ.district});
+    R.лист_открыт = [S.page(), S.view()];
+    R.лист = S.document.querySelectorAll('#rv-ambar .prod').map(x => S.txt(x)).map(t => (t.match(/Числил[а-я]+ за [^·]*· [\d,]+/) || [])[0]).filter(Boolean);
+    // Одно слово в ревизии: в модуле страниц — «Числилась за»; сканер — весь его блок
+    // на странице (от своей метки до audDisposeLens).
+    R.слова = [(модуль.match(/числится на/g) || []).length, (модуль.match(/числился за/g) || []).length, (модуль.match(/Числилась за/g) || []).length];
+    const лa = src.indexOf('// Скан ревизии · star'), лb = src.indexOf('function audDisposeLens(){');
+    const линза = лa > 0 && лb > лa ? src.slice(лa, лb) : '';
+    R.сканер = [линза.length > 20000, (линза.match(/числится на/g) || []).length,
+      (линза.match(/<small>Числилась<\/small>/g) || []).length, (линза.match(/<small>Найдена<\/small>/g) || []).length];
+    R.старый_сканер = ['audRowInfo', 'audDone'].filter(f => new RegExp('\\nfunction ' + f + '\\(').test(src));
+    // прежних листа и отчёта (свои строки и разделы) на странице нет
+    R.старый_лист = ['audRow', 'audSesHtml', '_audUnitTag'].filter(f => new RegExp('\\nfunction ' + f + '\\(').test(src));
+  });
+  R.СБОЙ = СБОЙ; R.предупреждения = S.warnings.slice();
+  console.log(JSON.stringify(R));
+})().catch(e => { console.error(e); process.exit(1); });
 """
 
 
@@ -352,54 +367,59 @@ def страница():
         js, ans = os.path.join(t, "u.js"), os.path.join(t, "ans.json")
         open(js, "w", encoding="utf-8").write(УЗЕЛ)
         json.dump(ОТВЕТЫ, open(ans, "w", encoding="utf-8"), ensure_ascii=False)
-        p = subprocess.run(["node", js, PAGE, ans], capture_output=True, text=True, timeout=60)
+        p = subprocess.run(["node", js, os.path.join(ROOT, "tools", "aud_lens_stand.js"), ROOT, PAGE, ans], capture_output=True, text=True, timeout=120)
     if p.returncode != 0 or not p.stdout.strip():
         скажи("  FAIL узел не отработал: " + (p.stderr or p.stdout).strip()[-700:]); FAIL.append("упал: узел"); return
     R = json.loads(p.stdout.strip().splitlines()[-1])
+    if os.environ.get("HOME_DUMP"):
+        for key, v in sorted(R.items()): print("   ", key, "=", json.dumps(v, ensure_ascii=False)[:700])
     Б, А, П = CAT[BL]["name"], CAT[AB]["name"], CAT[BEER]["name"]
+    eq("сценарий страницы дошёл до конца, предупреждений нет", (R["СБОЙ"], R["предупреждения"]), ([], []))
 
     скажи("А. Подход раскрыт")
-    eq("подход 3: обе подписаны, чья какая", R["подход3"], [[А, "числился за B4", "1"], [Б, "числился за B3", "1"]])
-    eq("подход 2: свои — без пометок", R["подход2"], [[Б, None, "2"], [А, None, "1"]])
-    eq("свои и чужие одной позиции — рядом", R["два_подход1"],
-       [[Б, None, "2"], [Б, "числился за B3", "1"], [Б, "числился за B4", "1"], [А, None, "3"]])
-    eq("«<» и «&» остались буквами, район неизвестен — словами", R["разметка"],
-       [["A &lt;b&gt; &amp; C", "числился за B3", "1"], ["D", "числился за другим районом", "2"]])
+    о = R.get("открыт") or ["", "", ["", ""]]
+    eq("открыт отчёт ревизии района", [о[0], о[1], о[2][0].split(" · ")[0], о[2][1]], ["report", "report", "B1", "Отчёт · Ждёт решения"])
+    eq("подход 3: обе подписаны, чья какая", R.get("подход3"), [[А, "Числилась за B4", "1"], [Б, "Числилась за B3", "1"]])
+    eq("подход 2: свои — без пометок", R.get("подход2"), [[Б, None, "2"], [А, None, "1"]])
+    eq("свои и чужие одной позиции — рядом", R.get("два_подход1"),
+       [[Б, None, "2"], [Б, "Числилась за B3", "1"], [Б, "Числилась за B4", "1"], [А, None, "3"]])
+    eq("«<» и «&» читаются буквами и не стали разметкой; район неизвестен — словами", (R.get("разметка"), R.get("разметка_html")),
+       ([["A <b> & C", "Числилась за B3", "1"], ["D", "Числилась за другим районом", "2"]], [False, True]))
 
     скажи("Б. Излишек")
     когда = next(l["back_date"] for l in ОТВЕТЫ["итоги"]["audit"]["over"]["lines"] if l.get("back"))
-    строки = [[Б, "числился за B3 · подход 3", "+1"], [Б, f"числилась, на ревизии {когда} не найдена", "+1"],
-              [А, "числился за B4 · подход 3", "+1"]]
-    eq("Black Label двумя строками: одна с B3, вторая — своя", sorted(R["итоги"]["строки"], key=str), sorted(строки, key=str))
-    eq("строки в сумме — число раздела", (R["итоги"]["шапка"], len(R["итоги"]["строки"])), ("3", 3))
-    eq("цветом выделены только чужие: две из трёх; списанная — нет", (R["итоги"]["цвет"], R["два"]["цвет"], R["списана"]["цвет"]), (2, 2, 0))
+    день = f"{int(когда[8:10])} декабря"
+    строки = [[Б, "Числилась за B3 · подход 3", "+1"], [Б, f"Не найдена {день}", "+1"],
+              [А, "Числилась за B4 · подход 3", "+1"]]
+    eq("Black Label двумя строками: одна с B3, вторая — своя, не найденная прошлой ревизией", sorted(R["итоги"]["строки"], key=str), sorted(строки, key=str))
+    eq("строки в сумме — число раздела", (R["итоги"]["шапка"], len(R["итоги"]["строки"])), ("3 бутылки", 3))
     eq("после «Внести на район» — те же строки", R["внесено"]["строки"], R["итоги"]["строки"])
     eq("два района — две строки, у B3 оба подхода", (R["два"]["шапка"], R["два"]["строки"]),
-       ("3", [[Б, "числился за B3 · подходы 1, 2", "+2"], [Б, "числился за B4 · подход 1", "+1"]]))
-    eq("пиво: +0,5 коробки", R["пиво"]["строки"], [[П, "числился за B4 · подход 1", "+0,5|кор"]])
-    eq("списанная с B3", R["списана"]["строки"], [[Б, "была списана · числился за B3 · подход 2", "+1"]])
+       ("3 бутылки", [[Б, "Числилась за B3 · подходы 1, 2", "+2"], [Б, "Числилась за B4 · подход 1", "+1"]]))
+    eq("пиво: +0,5 коробки", R["пиво"]["строки"], [[П, "Числилась за B4 · подход 1", "+0,5 коробки"]])
+    eq("списанная с B3", R["списана"]["строки"], [[Б, "Была списана · Числилась за B3 · подход 2", "+1"]])
     eq("района в реестре нет: чужая — словами, списанная — без района", R["безрайона"]["строки"],
-       [[Б, "числился за другим районом · подход 1", "+1"], [Б, "была списана", "+1"]])
+       [[Б, "Числилась за другим районом · подход 1", "+1"], [Б, "Была списана", "+1"]])
     eq("сканов нет — район без подхода", sorted(R["без"]["строки"], key=str),
-       sorted([[Б, "числился за B3", "+1"], [П, "числился за B4", "+0,5|кор"]], key=str))
+       sorted([[Б, "Числилась за B3", "+1"], [П, "Числилась за B4", "+0,5 коробки"]], key=str))
 
     скажи("В. Крайние случаи")
-    и = "Black &lt;Label&gt; &amp; Co"
-    eq("своя лишняя без истории — просто строка", R["своя"], [[и, None, "+1"]])
+    и = "Black <Label> & Co"
+    eq("своя лишняя без истории — просто строка; название — буквами, не разметкой", (R["своя"], R.get("излишек_html")), ([[и, None, "+1"]], [False, True]))
     eq("чужих кодов больше, чем излишка (ревизии до 16 ноя) — одной строкой, сумма та же", R["старая"],
-       [[и, "числился за B3, B4 · 2", "+1"]])
+       [[и, "Числилась за B3, B4 · 2", "+1"]])
     eq("своих лишних нет, а пометка о своей есть — не теряется", R["безсвоих"],
-       [[и, "числился за B3 · подход 2 · ушла с заказом", "+1"]])
-    eq("район неизвестен", R["неизвестен"], [[и, "числился за другим районом · подход 4", "+1"]])
-    eq("своя списанная — без района", R["своясписана"], [[и, "была списана", "+1"]])
-    eq("подходы по порядку и без повторов", R["порядок"], [[и, "числился за B3 · подходы 3, 12", "+3"]])
+       [[и, "Числилась за B3 · подход 2 · Ушла с заказом", "+1"]])
+    eq("район неизвестен", R["неизвестен"], [[и, "Числилась за другим районом · подход 4", "+1"]])
+    eq("своя списанная — без района", R["своясписана"], [[и, "Была списана", "+1"]])
+    eq("подходы по порядку и без повторов", R["порядок"], [[и, "Числилась за B3 · подходы 3, 12", "+3"]])
 
     скажи("Г. Одно слово в ревизии")
-    eq("лист: строка позиции", sorted(R["лист"]), [["числился за B3 · 1"], ["числился за B4 · 1"]])
-    eq("«числится на» на листе и в отчёте не осталось, «числился за» — везде", R["слова"],
-       [[f, 0, True] for f in ("audRow", "audReport", "audSesHtml")])
+    eq("лист: строка позиции", (R.get("лист_открыт"), sorted(R.get("лист") or [])), (["sheet", "sheet"], ["Числилась за B3 · 1", "Числилась за B4 · 1"]))
+    eq("«числится на» и «числился за» в страницах ревизии не осталось, «Числилась за» — на листе, в подходе и в излишке",
+       (R["слова"][:2], R["слова"][2] >= 3), ([0, 0], True))
     eq("сканер ревизии: «числится на» нет; откуда бутылка — «Числилась», где нашли — «Найдена»", R["сканер"], [True, 0, 1, 1])
-    eq("прежней карточки сканера на странице нет", R["старый_сканер"], [])
+    eq("прежней карточки сканера и прежних листа и отчёта на странице нет", (R["старый_сканер"], R["старый_лист"]), ([], []))
 
 
 # ── Д. чуткость ──────────────────────────────────────────────────────────────
@@ -430,24 +450,24 @@ def страница():
     ("сканов нет — пиво целой коробкой", "stock_routes.py", "or (0, unit)", "or (0, 1)"),
     ("излишек — без подходов", "stock_routes.py", '"over": _over_where(view["over"], где)', '"over": view["over"]'),
 
-    ("в подходе пометки нет", "страница", "${i.home_code != null", "${false"),
-    ("в подходе пометка у всех", "страница", "${i.home_code != null", "${true"),
-    ("излишек — одной строкой", "страница", "const делим = чужих <= (l.qty || 0);", "const делим = false;"),
-    ("излишек делим всегда", "страница", "const делим = чужих <= (l.qty || 0);", "const делим = true;"),
-    ("своих лишних не видно", "страница", "if(своих > 0 || !части.length) части", "if(!части.length) части"),
-    ("своя — тем же цветом", "страница", "части.push([своих, bits, '']);", "части.push([своих, bits, ' far']);"),
-    ("своя строка и при нуле", "страница", "if(своих > 0 || !части.length) части", "if(true) части"),
-    ("пометка о своей потеряна", "страница", "else части[части.length - 1][1].push(...bits);", ""),
-    ("подходы — как попались", "страница", "[...h.ses].sort((a, b) => a - b).join(', ')", "[...h.ses].join(', ')"),
-    ("подходы — по буквам", "страница", "[...h.ses].sort((a, b) => a - b).join(', ')", "[...h.ses].sort().join(', ')"),
-    ("несколько подходов — «подход»", "страница", "h.ses.size > 1 ? 'подходы' : 'подход'", "'подход'"),
-    ("бутылки, а не единицы", "страница", "h.n += c.qty || 1;", "h.n += 1;"),
-    ("районы излишка — наоборот", "страница", "[...дома].sort((a, b) => a[0] < b[0] ? -1 : 1).map(",
-     "[...дома].sort((a, b) => a[0] < b[0] ? 1 : -1).map("),
-    ("списанная чужая в излишке — без района", "страница", "...изДругих('written').map(h => h.чья)", ""),
-    ("списанная своя — с районом", "страница", "c.home && c.home !== rep.district", "c.home"),
-    ("чужая без района — не названа", "страница", "(вид === 'other' || c.home", "(c.home"),
-    ("лист говорит по-старому", "страница", "числился за ${escS(r.other_from", "числится на ${escS(r.other_from"),
+    ("в подходе пометки нет", "модуль", "origin:i.home_code!=null?", "origin:false?"),
+    ("в подходе пометка у всех", "модуль", "origin:i.home_code!=null?", "origin:true?"),
+    ("излишек — одной строкой", "модуль", "split=foreign<=(l.qty||0)", "split=false"),
+    ("излишек делим всегда", "модуль", "split=foreign<=(l.qty||0)", "split=true"),
+    ("своих лишних не видно", "модуль", "if(own>0||!parts.length)parts.push([own,bits]);", "if(!parts.length)parts.push([own,bits]);"),
+    ("своя строка и при нуле", "модуль", "if(own>0||!parts.length)parts.push([own,bits]);", "if(true)parts.push([own,bits]);"),
+    ("пометка о своей потеряна", "модуль", "else parts[parts.length-1][1].push(...bits);", ""),
+    ("подходы — как попались", "модуль", "[...h.ses].sort((x,y)=>x-y).join(', ')", "[...h.ses].join(', ')"),
+    ("подходы — по буквам", "модуль", "[...h.ses].sort((x,y)=>x-y).join(', ')", "[...h.ses].sort().join(', ')"),
+    ("несколько подходов — «подход»", "модуль", "(h.ses.size>1?'подходы':'подход')", "('подход')"),
+    ("бутылки, а не единицы", "модуль", "h.n+=c.qty||1;", "h.n+=1;"),
+    ("районы излишка — наоборот", "модуль", "return [...m].sort((x,y)=>x[0]<y[0]?-1:1).map(", "return [...m].sort((x,y)=>x[0]<y[0]?1:-1).map("),
+    ("списанная чужая в излишке — без района", "модуль", ",...from('written').map(h=>h.text)", ""),
+    ("списанная своя — с районом", "модуль", "(c.home?c.home!==rep.district:", "(c.home?true:"),
+    ("чужая без района — не названа", "модуль", "(kind==='other'||(c.home?", "((c.home?"),
+    ("лист говорит по-старому", "модуль", "from:other?'Числилась за '+", "from:other?'числится на '+"),
+    ("подход говорит по-старому", "модуль", "origin:i.home_code!=null?'Числилась за '+", "origin:i.home_code!=null?'числится на '+"),
+    ("излишек говорит по-старому", "модуль", "text:'Числилась за '+d+", "text:'числится на '+d+"),
     ("сканер говорит по-старому", "страница", "<small>Числилась</small>", "<small>числится на</small>"),
 )
 
@@ -463,16 +483,18 @@ def _прогон(**env):
 
 def _порча(папка, порча):
     имя, файл, было, стало = порча
-    путь = os.path.join(ROOT, *(("owner", "index.html") if файл == "страница" else (файл,)))
+    путь = os.path.join(ROOT, *(("owner", "index.html") if файл == "страница" else ("vendor", "ambar-rev.js") if файл == "модуль" else (файл,)))
     txt = open(путь, encoding="utf-8").read()
     if txt.count(было) != 1:
         return имя, [f"упал: образец встречается {txt.count(было)} раз"]
     где = tempfile.mkdtemp(dir=папка)
-    цель = os.path.join(где, "index.html" if файл == "страница" else файл)
+    цель = os.path.join(где, "index.html" if файл == "страница" else "ambar-rev.js" if файл == "модуль" else файл)
     with open(цель, "w", encoding="utf-8") as f:
         f.write(txt.replace(было, стало))
     if файл == "страница":
         return имя, _прогон(HOME_PAGE=цель)
+    if файл == "модуль":
+        return имя, _прогон(AMBAR_REV_JS=цель)
     os.symlink(os.path.join(ROOT, "catalog.json"), os.path.join(где, "catalog.json"))
     return имя, _прогон(HOME_PATCH=где)
 

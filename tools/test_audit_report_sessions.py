@@ -12,19 +12,24 @@
   3. Ответ на решение по недостаче — те же: карточка не пропадает после решения.
   4. Вторая ревизия за сутки: у каждой в отчёте свои подходы.
 
-Страница (исполнением настоящего кода owner/index.html: audReport, audSesHtml,
-audSesToggle, audSesAll):
-  A. В итогах карточка «Подходы» стоит между итогом и расхождениями: три
-     последних подхода, «Все подходы · N».
-  B. Нажали на подход — раскрылись его позиции, на экране по-прежнему итоги
-     (не лист), подвал с решением на месте; нажали ещё раз — свернулся.
+Страница. С 22 дек 2026 отчёт и лист рисует новый вид ревизии (пакет владельца
+«Ревизия · STAR и приложение водителя», общий модуль vendor/ambar-rev.js); здесь
+исполняются настоящие блок «Ревизия · новый вид (STAR)» страницы и модуль — на
+стенде tools/aud_lens_stand.js (pages: true), отчёт открывается так же, как из
+чек-листа (audReportOpen), кнопки нажимаются настоящие:
+  A. В отчёте с расхождениями две вкладки — «Итог» и «Подходы · N»; на
+     «Подходах» — счёт сканов, три последних подхода, «Все подходы · N»;
+     решение внизу на обеих.
+  B. Нажали на подход — раскрылись его позиции, на экране по-прежнему отчёт
+     (не лист), запросов нет, решение на месте; нажали ещё раз — свернулся.
   C. «Все подходы» — все строки и «Свернуть».
   D. Название позиции и имя с «<» и «&» не становятся разметкой.
-  E. Подходов нет (или сервер их не прислал) — карточки нет, итоги как были.
-  F. Итоги другой ревизии открываются со свёрнутой карточкой, даже если номер
-     подхода совпал с раскрытым в прежней.
-  G. «Всё сошлось» — карточка тоже есть.
-  H. На листе идущей ревизии нажатие перерисовывает лист, как раньше.
+  E. Подходов нет (или сервер их не прислал, или подход без сканов) — на
+     вкладке «Сканов нет», итог как был.
+  F. Отчёт другой ревизии открывается со свёрнутыми подходами, даже если метка
+     подхода совпала с раскрытым в прежней; вернулись к прежней — тоже.
+  G. «Всё сошлось» — подходы на самой странице, решать нечего.
+  H. На листе идущей ревизии подходы — вкладкой листа, раскрываются так же.
 
     python3 tools/test_audit_report_sessions.py
 """
@@ -40,7 +45,7 @@ import owner_routes, pay_notify, backdate                          # noqa: E402
 from config_offices import OFFICE_CODES                            # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGE = os.path.join(ROOT, "owner", "index.html")
+PAGE = os.environ.get("AMBAR_OWNER_PAGE") or os.path.join(ROOT, "owner", "index.html")
 U = timezone.utc
 DAY = "2026-11-15"
 K2 = DAY + ".02"
@@ -157,47 +162,8 @@ async def сервер():
 
 # ── страница ─────────────────────────────────────────────────────────────────
 УЗЕЛ = r"""
-const fs = require('fs');
-const src = fs.readFileSync(process.argv[2], 'utf8');
-const need = (re, what) => { const m = src.match(re);
-  if(!m){ console.log(JSON.stringify({error: 'на странице нет: ' + what})); process.exit(0); }
-  return m[0]; };
-const opt = re => { const m = src.match(re); return m ? m[0] : ''; };
-
-// ── экран: два блока склада, в которые пишут лист и отчёт ───────────────────
-const EL = {};
-const el = id => EL[id] || (EL[id] = {id, innerHTML: '', textContent: '', onclick: null,
-  classList: {add(){}, remove(){}, toggle(){}}});
-globalThis.document = {getElementById: el, querySelector: () => null};
-
-// ── то, что отчёту нужно от остальной страницы ──────────────────────────────
-globalThis.STK = {view: 'report', district: 'silicon', sheet: null, report: null};
-globalThis._setRail = () => {}; globalThis._stkHead = () => {}; globalThis._audHap = () => {};
-globalThis.fmtHM = iso => String(iso || '').slice(11, 16);
-globalThis._hmDubai = globalThis.fmtHM;
-globalThis._dayName = d => String(d); globalThis._audCalT = d => String(d);
-globalThis.fmt = n => String(n);
-globalThis.fmtQty = n => String(n).replace('.', ',');
-globalThis.audUnits = rows => ({short: 2, over: 0});
-globalThis._SC_CHEV = ''; globalThis._AUD_CHECK = ''; globalThis._CHEV = '';
-// Лист ревизии: настоящая карточка подходов под пометкой, что это лист.
-globalThis.ЛИСТОВ = 0;
-globalThis.audPage = () => { ЛИСТОВ++; el('stkMid').innerHTML = 'ЛИСТ' + audSesHtml(STK.sheet || {}); el('stkFoot').innerHTML = 'подвал листа'; };
-
-// ── настоящий код страницы ───────────────────────────────────────────────────
-const code = [
-  need(/function escS\(s\)\{.*\}/, 'escS'),
-  need(/function pluralize\(n, one, few, many\)\{[\s\S]*?\n\}/, 'pluralize'),
-  need(/function _audUnitTag\(l\)\{.*\}/, '_audUnitTag'),
-  need(/function _audSecUnit\(b\)\{.*\}/, '_audSecUnit'),
-  need(/function audSesHtml\(sh\)\{[\s\S]*?\n\}/, 'audSesHtml'),
-  opt(/function _audSesPaint\(\)\{.*\}/),
-  need(/function audSesToggle\(id\)\{.*\}/, 'audSesToggle'),
-  need(/function audSesAll\(\)\{.*\}/, 'audSesAll'),
-  need(/function audReport\(rep\)\{[\s\S]*?\n\}/, 'audReport'),
-].join('\n');
-(0, eval)(code);
-
+const {makeStand} = require(process.argv[2]);
+const ROOT = process.argv[3], page = process.argv[4];
 const T = (h, m, s) => `2026-12-10T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s || 0).padStart(2, '0')}+00:00`;
 const SES = [
   {no: 5, id: 's5', from: T(12, 13), to: T(12, 14, 10), by_name: 'Тест-старший', n: 4, qty: 2, odd: 0,
@@ -218,71 +184,76 @@ const REP = (district, code, name, sessions, short) => ({
   totals: {positions: 6, scan_qty: 16, short_qty: short ? 2 : 0, short_aed: short ? 400 : 0},
   rows: [], alien: null, sessions});
 
-const mid = () => el('stkMid').innerHTML;
-const cnt = (re) => (mid().match(re) || []).length;
+// Сервер стенда отвечает отчётом, который назначил тест; остальное (районы, лист) — полка стенда.
+let ОТЧЁТ = null;
+const S = makeStand({root: ROOT, role: 'star', page, pages: true, T0: Date.UTC(2026, 11, 10, 9, 30),
+  respond: имя => имя === '/report' ? ОТЧЁТ : undefined});
+const mid = () => S.one('#stkMid').innerHTML;
+const отчёт = async rep => { ОТЧЁТ = rep; await S.wait(S.G.audReportOpen(rep.district, rep.day, 'stock')); };
+const подходы = () => S.document.querySelectorAll('#rv-ambar .session').filter(x => S.shown(x) !== null);
+const подход = no => S.shown(подходы().find(x => S.txt(x.querySelector('strong')) === 'Подход ' + no) || null);
 const see = () => ({
-  card: cnt(/class="sc ses-card"/g),
-  cap: (mid().match(/<span>Подходы<\/span><i>([^<]*)<\/i>/) || [])[1] || null,
-  nos: (mid().match(/<b>Подход (\d+)<\/b>/g) || []).map(s => +s.replace(/\D/g, '')),
-  open: cnt(/class="ses-items"/g),
-  all: (mid().match(/<button class="ses-all"[^>]*>([^<]*)<\/button>/) || [])[1] || null,
-  report: cnt(/class="aud-res"/g), secs: cnt(/class="aud-sec /g),
-  order: [mid().indexOf('class="aud-res"'), mid().indexOf('class="sc ses-card"'), mid().indexOf('class="aud-sec ')],
-  foot: el('stkFoot').innerHTML.replace(/<[^>]+>/g, ''),
-  view: STK.view, листов: ЛИСТОВ,
+  page: S.page(), view: S.view(), head: S.head(), foot: S.foot(),
+  tabs: S.document.querySelectorAll('#rv-ambar [data-go^="tab."]').filter(b => S.shown(b) !== null).map(b => S.txt(b)),
+  nos: подходы().map(x => +S.txt(x.querySelector('strong')).replace(/\D/g, '')),
+  open: S.document.querySelectorAll('#rv-ambar .session .fold.unfold').length,
+  all: S.txt(S.one('#rv-ambar [data-go="more"]')),
+  text: S.body(), ушло: S.sent().length,
 });
-const R = {};
+const R = {}, СБОЙ = [];
+const пункт = async (имя, fn) => { try{ await fn(); }catch(e){ СБОЙ.push(имя + ': ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); } };
 
-// A. Итоги с расхождениями
-audReport(REP('silicon', 'B3', 'Силикон', SES, true));
-R.A = see();
-R.A_sub5 = (mid().match(/<b>Подход 5<\/b><i>([^<]*)<\/i>/) || [])[1] || null;
-R.A_sub4 = (mid().match(/<b>Подход 4<\/b><i>([^<]*)<\/i>/) || [])[1] || null;
-
-// B. Нажали на подход
-audSesToggle('s5');
-R.B = see();
-R.B_items = (mid().match(/<div class="ses-items">([\s\S]*?)<\/div><\/div>/) || [])[1] || null;
-audSesToggle('s5');
-R.B2 = see();
-
-// C. Все подходы
-audSesAll();
-R.C = see();
-// D. Разметка в названии и имени
-audSesToggle('s4');
-R.D = {raw: mid().includes('<Noir>') || mid().includes('<b>старший</b>'),
-       esc: mid().includes('Pinot &lt;Noir&gt; &amp; Co') && mid().includes('Тест &lt;b&gt;старший&lt;/b&gt;')};
-audSesAll();
-R.C2 = see();
-
-// F. Итоги другой ревизии — подход с тем же номером и меткой не раскрыт
-audSesAll();                                   // у прежней: раскрыт s4 и «все»
-audReport(REP('alguses', 'B4', 'Алгусес', [{...SES[1], no: 1}], true));
-R.F = see();
-audReport(REP('silicon', 'B3', 'Силикон', SES, true));
-R.F2 = see();
-
-// E. Подходов нет
-audReport(REP('silicon', 'B3', 'Силикон', undefined, true));
-R.E1 = see();
-audReport(REP('silicon', 'B3', 'Силикон', [], true));
-R.E2 = see();
-audReport(REP('silicon', 'B3', 'Силикон', [{...SES[0], n: 0}], true));
-R.E3 = see();
-
-// G. Всё сошлось
-audReport(REP('tecom', 'B5', 'Тиком', SES.slice(4), false));
-R.G = see();
-
-// H. Лист идущей ревизии
-STK.view = 'sheet'; STK.report = null;
-STK.sheet = {district: 'bbay', day: '2026-12-10', sessions: SES.slice(3)};
-ЛИСТОВ = 0; audPage(); ЛИСТОВ = 0;
-audSesToggle('s2');
-R.H = see(); R.H_sheet = mid().startsWith('ЛИСТ');
-
-console.log(JSON.stringify(R));
+(async () => {
+  await пункт('A', async () => {
+    await отчёт(REP('d3', 'B3', 'Третий', SES, true));
+    R.A_итог = see();
+    R.A_нажали = S.go('tab.1'); await S.run(300);
+    R.A = see(); R.A_5 = подход(5); R.A_4 = подход(4);
+  });
+  await пункт('B', async () => {
+    const n = S.sent().length;
+    S.go('fold.s5'); await S.run(100);
+    R.B = see(); R.B_5 = подход(5); R.B_ушло = S.sent().length - n;
+    S.go('fold.s5'); await S.run(100);
+    R.B2 = see(); R.B2_5 = подход(5);
+  });
+  await пункт('C', async () => {
+    S.go('more'); await S.run(100); R.C = see();
+    // D. Разметка в названии и имени
+    S.go('fold.s4'); await S.run(100);
+    R.D = {raw: mid().includes('<Noir>') || mid().includes('<b>старший</b>'),
+           esc: mid().includes('Pinot &lt;Noir&gt; &amp; Co') && mid().includes('Тест &lt;b&gt;старший&lt;/b&gt;'), текст: подход(4)};
+    S.go('more'); await S.run(100); R.C2 = see();
+  });
+  await пункт('F', async () => {
+    // у прежней: раскрыт s4 и «все»
+    S.go('more'); await S.run(100); R.F0 = see();
+    await отчёт(REP('d4', 'B4', 'Четвёртый', [{...SES[1], no: 1}], true)); S.go('tab.1'); await S.run(300);
+    R.F = see();
+    await отчёт(REP('d3', 'B3', 'Третий', SES, true)); S.go('tab.1'); await S.run(300);
+    R.F2 = see();
+  });
+  await пункт('E', async () => {
+    for(const [k, ses] of [['E1', undefined], ['E2', []], ['E3', [{...SES[0], n: 0}]]]){
+      await отчёт(REP('d3', 'B3', 'Третий', ses, true)); const итог = see();
+      S.go('tab.1'); await S.run(300); R[k] = {итог, подходы: see()}; }
+  });
+  await пункт('G', async () => {
+    await отчёт(REP('d5', 'B5', 'Пятый', SES.slice(4), false));
+    R.G = see(); R.G_1 = подход(1);
+  });
+  await пункт('H', async () => {
+    // Лист идущей ревизии: два захода камерой — два подхода
+    for(const [c, ses] of [['r1', 'h1'], ['r2', 'h1'], ['a1', 'h2']]) S.srv.scan({code: c, ses, rid: c});
+    await S.openSheet();
+    R.H_лист = see(); S.go('tab.1'); await S.run(300);
+    const n = S.sent().length; R.H = see();
+    S.go('fold.h2'); await S.run(100);
+    R.H_раскрыт = see(); R.H_2 = подход(2); R.H_ушло = S.sent().length - n;
+  });
+  R.СБОЙ = СБОЙ; R.предупреждения = S.warnings.slice(); R.сказано = S.said.slice();
+  console.log(JSON.stringify(R));
+})().catch(e => { console.error(e); process.exit(1); });
 """
 
 
@@ -290,55 +261,70 @@ def страница():
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
         f.write(УЗЕЛ); js = f.name
     try:
-        p = subprocess.run(["node", js, PAGE], capture_output=True, text=True, timeout=60)
+        p = subprocess.run(["node", js, os.path.join(ROOT, "tools", "aud_lens_stand.js"), ROOT, PAGE], capture_output=True, text=True, timeout=120)
     finally:
         os.unlink(js)
     if p.returncode != 0 or not p.stdout.strip():
-        print("  FAIL узел не отработал:", (p.stderr or p.stdout).strip()[-600:]); FAIL.append("узел"); return
+        print("  FAIL узел не отработал:", (p.stderr or p.stdout).strip()[-900:]); FAIL.append("узел"); return
     R = json.loads(p.stdout.strip().splitlines()[-1])
-    if R.get("error"):
-        print("  FAIL", R["error"]); FAIL.append(R["error"]); return
-    k = lambda x, *ключи: tuple(x.get(i) for i in ключи)
+    k = lambda x, *ключи: tuple((x or {}).get(i) for i in ключи)
+    eq("сценарий страницы дошёл до конца, предупреждений и всплывающих сообщений нет", (R["СБОЙ"], R["предупреждения"], R["сказано"]), ([], [], []))
+    for key, v in sorted(R.items()):
+        if os.environ.get("AUD_SES_DUMP"): print("   ", key, "=", json.dumps(v, ensure_ascii=False)[:900])
 
-    print("A. Итоги с расхождениями: карточка между итогом и расхождениями")
-    a = R["A"]
-    eq("карточка «Подходы» в итогах есть (было: нет)", k(a, "card", "cap"), (1, "5 · 16 бутылок"))
-    eq("три последних подхода и «Все подходы · 5»", k(a, "nos", "all"), ([5, 4, 3], "Все подходы · 5"))
-    eq("стоит после итога и перед расхождениями", a["order"][0] < a["order"][1] < a["order"][2] and a["order"][0] >= 0, True)
-    eq("строка подхода: время, сколько шёл, кто", R["A_sub5"], "12:13 – 12:14 · 1 мин · Тест-старший")
-    eq("код с вопросом в подходе назван", (R["A_sub4"] or "").endswith("1 с вопросом"), True)
-    eq("итоги и решение на месте", k(a, "report", "secs", "foot"), (1, 1, "Принять решение"))
+    print("A. Отчёт с расхождениями: «Итог» и «Подходы»")
+    eq("открыт отчёт: шапка, две вкладки, внизу решение", k(R.get("A_итог"), "page", "view", "head", "tabs", "foot"),
+       ("report", "report", ["B3 · Третий", "Отчёт · Ждёт решения"], ["Итог", "Подходы 5"], ["Принять решение"]))
+    eq("на «Итоге» — расхождения, подходов нет", ("Недостача 2 бутылки Absolut 1 ltr −2 400 AED" in R["A_итог"]["text"], R["A_итог"]["nos"]), (True, []))
+    a = R.get("A") or {}
+    eq("«Подходы»: счёт сканов, три последних подхода и «Все подходы · 5»", (R.get("A_нажали"), "Всего 16 сканов" in a.get("text", ""), *k(a, "nos", "all")),
+       (True, True, [5, 4, 3], "Все подходы · 5"))
+    eq("строка подхода: время, сколько шёл, кто, сколько сканов", R.get("A_5"), "Подход 5 16:13 – 16:14 · 1 мин · Тест-старший 4 скана")
+    eq("код с вопросом в подходе назван", "С вопросом · 1" in (R.get("A_4") or ""), True)
+    eq("расхождений на «Подходах» нет, решение на месте, страница та же", ("Absolut 1 ltr" in a.get("text", ""), *k(a, "page", "foot")),
+       (False, "report", ["Принять решение"]))
 
     print("B. Нажали на подход")
-    b = R["B"]
-    eq("раскрылся, на экране по-прежнему итоги, лист не рисовался", k(b, "open", "report", "secs", "view", "листов"),
-       (1, 1, 1, "report", 0))
-    eq("в раскрытом — его позиции", "Corona Extra 0.355 bottle" in (R["B_items"] or "") and "<b>2</b>" in (R["B_items"] or ""), True)
-    eq("подвал с решением остался", b["foot"], "Принять решение")
-    eq("нажали ещё раз — свернулся", k(R["B2"], "open", "report"), (0, 1))
+    eq("раскрылся: его позиции; на экране по-прежнему отчёт, запросов нет", (R.get("B_5"), *k(R.get("B"), "open", "page", "view"), R.get("B_ушло")),
+       ("Подход 5 16:13 – 16:14 · 1 мин · Тест-старший 4 скана Corona Extra 0.355 bottle 2", 1, "report", "report", 0))
+    eq("решение осталось внизу", (R.get("B") or {}).get("foot"), ["Принять решение"])
+    eq("нажали ещё раз — свернулся", (R.get("B2_5"), *k(R.get("B2"), "open", "page")),
+       ("Подход 5 16:13 – 16:14 · 1 мин · Тест-старший 4 скана", 0, "report"))
 
     print("C. «Все подходы»")
-    eq("все пять и «Свернуть»", k(R["C"], "nos", "all", "report"), ([5, 4, 3, 2, 1], "Свернуть", 1))
-    eq("«Свернуть» — снова три", k(R["C2"], "nos", "all"), ([5, 4, 3], "Все подходы · 5"))
+    eq("все пять и «Свернуть»", k(R.get("C"), "nos", "all", "page"), ([5, 4, 3, 2, 1], "Свернуть", "report"))
+    eq("«Свернуть» — снова три", k(R.get("C2"), "nos", "all"), ([5, 4, 3], "Все подходы · 5"))
 
     print("D. Разметка")
     eq("название и имя с «<» и «&» — текстом", (R["D"]["raw"], R["D"]["esc"]), (False, True))
+    eq("на экране они читаются как есть", R["D"]["текст"], "Подход 4 16:10 · Тест <b>старший</b> С вопросом · 1 2 скана Pinot <Noir> & Co 2")
 
     print("E. Подходов нет")
-    eq("сервер не прислал — карточки нет, итоги как были", k(R["E1"], "card", "report", "secs", "foot"), (0, 1, 1, "Принять решение"))
-    eq("пустой список — карточки нет", k(R["E2"], "card", "report"), (0, 1))
-    eq("подход без сканов — не подход", k(R["E3"], "card", "report"), (0, 1))
+    for key, что in (("E1", "сервер не прислал"), ("E2", "пустой список"), ("E3", "подход без сканов — не подход")):
+        e = R.get(key) or {}
+        eq(f"{что}: итог как был, на вкладке «Подходы 0» — «Сканов нет», решение на месте",
+           (k(e.get("итог"), "page", "tabs", "foot"), "Недостача 2 бутылки Absolut 1 ltr −2 400 AED" in (e.get("итог") or {}).get("text", ""),
+            (e.get("подходы") or {}).get("nos"), "Подходы Сканов нет" in (e.get("подходы") or {}).get("text", ""), (e.get("подходы") or {}).get("foot")),
+           (("report", ["Итог", "Подходы 0"], ["Принять решение"]), True, [], True, ["Принять решение"]))
 
-    print("F. Итоги другой ревизии")
-    eq("карточка свёрнута: подход с той же меткой не раскрыт", k(R["F"], "card", "nos", "open", "all"), (1, [1], 0, None))
-    eq("вернулись к прежней — тоже свёрнута", k(R["F2"], "nos", "open", "all"), ([5, 4, 3], 0, "Все подходы · 5"))
+    print("F. Отчёт другой ревизии")
+    eq("у прежней раскрыт подход и показаны все", k(R.get("F0"), "nos", "open", "all"), ([5, 4, 3, 2, 1], 1, "Свернуть"))
+    eq("другая открыта со свёрнутыми подходами: подход с той же меткой не раскрыт", k(R.get("F"), "head", "tabs", "nos", "open", "all"),
+       (["B4 · Четвёртый", "Отчёт · Ждёт решения"], ["Итог", "Подходы 1"], [1], 0, None))
+    eq("вернулись к прежней — тоже свёрнута, три последних", k(R.get("F2"), "head", "nos", "open", "all"),
+       (["B3 · Третий", "Отчёт · Ждёт решения"], [5, 4, 3], 0, "Все подходы · 5"))
 
     print("G. Всё сошлось")
-    eq("карточка есть, расхождений нет, решать нечего", k(R["G"], "card", "nos", "report", "secs", "foot"), (1, [1], 1, 0, ""))
+    g = R.get("G") or {}
+    eq("подходы на самой странице, вкладок и расхождений нет, решать нечего", (*k(g, "page", "head", "tabs", "nos", "foot"), "Всё сошлось" in g.get("text", ""), "Недостача" in g.get("text", "")),
+       ("report", ["B5 · Пятый", "Отчёт · Закрыта 17:00"], [], [1], [], True, False))
+    eq("строка подхода", R.get("G_1"), "Подход 1 15:51 – 15:52 · 1 мин · Тест-старший 5 сканов")
 
     print("H. Лист идущей ревизии")
-    eq("нажатие перерисовало лист, подход раскрыт", (R["H_sheet"], *k(R["H"], "open", "листов", "report", "view")),
-       (True, 1, 1, 0, "sheet"))
+    eq("лист открыт: «Позиции 4» и «Подходы 2»", k(R.get("H_лист"), "page", "view", "tabs", "nos"), ("sheet", "sheet", ["Позиции 4", "Подходы 2"], []))
+    eq("на «Подходах» два подхода, оба свёрнуты", k(R.get("H"), "nos", "open", "all"), ([2, 1], 0, None))
+    eq("нажали — подход раскрыт на листе, запросов нет", (R.get("H_2"), *k(R.get("H_раскрыт"), "open", "page", "view"), R.get("H_ушло")),
+       ("Подход 2 13:00 · Проверяющий 1 скан Absolut <1 ltr> & Co 1", 1, "sheet", "sheet", 0))
 
 
 async def main():

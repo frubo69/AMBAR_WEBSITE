@@ -41,6 +41,8 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script src="/vendor/ambar-call.js?v=76"></script>
 <script src="/vendor/ambar-kb.js?v=3"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
+<link rel="stylesheet" href="/vendor/ambar-rev.css?v=1">
+<script src="/vendor/ambar-rev.js?v=1"></script>
 <script src="book.js?v=1" defer></script>
 <link rel="stylesheet" href="/vendor/leaflet.css">
 <link rel="stylesheet" href="ambar-dds.css">
@@ -11884,6 +11886,24 @@ html:has(#stkOv.show.bar-on):not(:has(.pg-ov.show)) .tabbar{z-index:121}
 html:has(.pg-ov.show.bar-on) .tabbar{z-index:151}
 #accOv:is(.ckl-bar,.bar-on) #accMid,#stkOv.bar-on #stkMid,.pg-ov.bar-on .stk-mid{padding-bottom:calc(var(--tbh,80px) + 16px)}
 
+/* ── Ревизия · новый вид (vendor/ambar-rev.css, vendor/ambar-rev.js) ──────────
+   Страницы ревизии рисует общий модуль внутри #stkMid — со своей шапкой и своей
+   нижней панелью. Штатные шапка, полоса районов и подвал склада на это время
+   сняты (класс rvn ставит rvnOn, снимает rvnOff). Под выбором района, историей
+   и закрытым отчётом стоит штатная полоса вкладок: место под неё даёт #stkMid,
+   нижний безопасный отступ тогда держит она. Окно модуля затемняет и полосу —
+   как в макете, где оно накрывает экран целиком. Итог захода сканер кладёт
+   строкой в #stkMid — в новом виде это сообщение над нижней панелью (rvnWatch). */
+#stkOv.rvn > .stk-top,#stkOv.rvn > #stkRail,#stkOv.rvn > #stkFoot{display:none}
+#stkOv.rvn #stkMid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
+#stkOv.rvn.bar-on #stkMid{padding-bottom:var(--tbh,80px)}
+#stkOv.rvn.bar-on #rv-ambar{--rv-sb:0px}
+html.kb #stkOv.rvn #stkMid{padding-bottom:0}
+#stkMid > .rs-audit-summary{display:none}
+html:has(#stkOv.show.bar-on #rv-ambar.rv-modal) .tabbar{pointer-events:none}
+html:has(#stkOv.show.bar-on #rv-ambar.rv-modal) .tabbar::after{content:'';position:absolute;inset:0;border-radius:inherit;
+  background:#07050dc4;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+
 /* Tiny legend / footnote */
 .foot{font-size:10px;color:var(--dim);text-align:center;padding:18px 0 4px;letter-spacing:.5px}
 
@@ -18652,10 +18672,6 @@ function _siRow(k, v, cls){
   if(v === undefined || v === null || v === '') return '';
   return `<div class="si-row"><span class="k">${k}</span><span class="v ${cls||''}">${v}</span></div>`;
 }
-function _siTap(k, v, onclick){
-  return `<button class="si-row tap" onclick="${onclick}"><span class="k">${k}</span>
-    <span class="v">${v}</span></button>`;
-}
 function scanInfo(name, tagText, tagCls, rows, icon){
   const b = document.getElementById('scanInfoBody'); if(!b) return;
   b.innerHTML = `<div class="si-top">
@@ -19838,7 +19854,7 @@ async function _officeLoad(id){
 // Экран — обычный список: всё видно сразу, править можно в любом порядке и
 // сколько угодно раз. Сохранение отдельным действием, до него ничего не пишется.
 let STK = {view:'pick', district:null, sheet:null, vals:{}, showAll:false, q:'',
-           audit:false, marks:{}, report:null, repFrom:'', audMore:false};
+           marks:{}, report:null};
 
 // Последний район запоминается на устройство и привязан к учётной записи:
 // панель открывают с разных телефонов и разными людьми, и подставлять соседу
@@ -19959,6 +19975,7 @@ function closeStock(){
   const cam = document.getElementById('audCam'); if(cam) cam.remove();
   document.getElementById('stkBackBtn').style.display = '';
   _setRail('stkRail', '');
+  rvnOff();                        // страницы ревизии снимаются вместе со складом
   document.getElementById('stkOv').classList.remove('show');
   _navSave();
   accLoadSummaries();              // плитка «Пересчёт склада» в «Учёте» — с новыми цифрами
@@ -19976,23 +19993,10 @@ function stkBack(){
   if(STK.view === 'move-pick'){ stkMoveDone(); return; }
   if(STK.view === 'move-choose'){ stkPicker(); return; }
   if(STK.view === 'mvn'){ mvnBack(); return; }
-  // Отчёт открывают и со страницы района, и из истории — назад туда же.
-  if(STK.view === 'report'){
-    // Из чек-листа — обратно в чек-лист (closeStock откроет его по CKL_RETURN);
-    // из кнопки бота или «Алертов» — закрыть склад, туда, где были.
-    if(STK.repFrom === 'checklist' || STK.repFrom === 'link'){ closeStock(); return; }
-    if(STK.repFrom === 'audits') stkAudits(STK.audFocus, STK.audFrom); else stkAuditPick(); return; }
-  // Страница района открыта сразу (чек-лист или кнопка бота, когда отчёта ещё
-  // нет) — назад туда, откуда пришли; изнутри склада — к выбору района.
-  if(STK.view === 'sheet'){
-    if(STK.sheetFrom === 'checklist' || STK.sheetFrom === 'link'){ STK.sheetFrom = ''; closeStock(); return; }
-    stkAuditPick(); return; }
-  // История открывается с плитки склада, с карточки района и из чек-листа
-  // (несколько ревизий ждут решения) — назад туда же.
-  if(STK.view === 'audits'){
-    if(STK.audFrom === 'checklist'){ closeStock(); return; }
-    if(STK.audFrom === 'pick') stkAuditPick(); else stkPicker(); return; }
-  if(STK.view === 'moves' || STK.view === 'moves-hist' || STK.view === 'audit-pick'
+  // Страницы ревизии (новый вид) ходят назад сами: шаг по своим страницам, а с
+  // первой — туда, откуда пришли: на «Склад», в чек-лист, наружу (rvnLeave).
+  if(_rvnAlive()){ RVN.back(); return; }
+  if(STK.view === 'moves' || STK.view === 'moves-hist'
      || STK.view === 'norms-hist' || STK.view === 'prices-hist'){ stkPicker(); return; }
   if(STK.view === 'pick') closeStock(); else stkPicker();
 }
@@ -20003,6 +20007,7 @@ const _CHEV = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" strok
 // Шапка экрана. Когда открыт район, его название — кнопка выбора: место под
 // заголовок на экране уже занято, и просить второе под навигацию незачем.
 function _stkHead(title, sub, save){
+  rvnOff();                        // штатная шапка — значит, страница не из ревизии
   const t = document.getElementById('stkTitle');
   const pick = !!(STK.district && (STK.view === 'sheet'
     || STK.view === 'report' && !(STK.report && STK.report.driver)));
@@ -20147,44 +20152,13 @@ async function stkPicker(тихо){
 }
 
 // ── Ревизия: сперва район ───────────────────────────────────────────────────
-// Список районов занимает экран целиком, той же анатомией, что выбор точки в
-// «Внести / удалить товар». Под названием — в каком состоянии ревизия за этот
-// день; справа — сколько бутылок лежит по реестру.
-async function stkAuditPick(){
-  STK.view = 'audit-pick'; STK.sheet = null; STK.district = null; STK.report = null;
-  _setRail('stkRail', '');
-  _stkHead('Ревизия', 'выберите район', false);
-  const box = document.getElementById('stkMid');
-  box.innerHTML = '<div class="stk-empty">Загрузка…</div>';
-  try{
-    // История — третьим запросом тем же залпом: под каждым районом стоит,
-    // сколько раз его считали, и ждать её после районов значило бы показать
-    // карточки с пустым низом.
-    const [st, reg, aud] = await Promise.all([
-      ownerApi.ownerFetch('/api/owner/stock/status'),
-      ownerApi.ownerFetch('/api/owner/qr').catch(() => null),
-      ownerApi.ownerFetch('/api/owner/stock/audits', {params:{limit: 120}}).catch(() => null)]);
-    STK.status = st; STK.reg = reg; STK.districts = st.districts;
-    if(aud && aud.audits) STK.audits = aud.audits;
-  }catch(e){
-    box.innerHTML = loadFail();
-    return;
-  }
-  if(STK.view !== 'audit-pick') return;
-  const left = (STK.reg && STK.reg.left_by_district) || {};
-  const без = (STK.reg && STK.reg.unscanned) || {};
-  const по = {};
-  (STK.audits || []).forEach(a => { (по[a.district] = по[a.district] || []).push(a); });
-  box.innerHTML = `<div class="qd-page"><div class="stk-drs">${
-    (STK.status.districts || []).map(d => audDistRow(d, left, без, по[d.id] || [])).join('')
-  }</div></div>`;
+// Выбор района — первая страница нового вида ревизии (vendor/ambar-rev.js):
+// в каком состоянии ревизия района, чем она кончилась и сколько раз его
+// считали. Данные и переходы — в блоке «Ревизия · новый вид (STAR)» ниже.
+function stkAuditPick(){
+  return rvnRoot({p: 'areas'}, 'stock');
 }
 
-// Карточка района: сверху — сам район и состояние ревизии за день, снизу
-// строкой «История» — сколько раз его считали. Обе ведут на страницы, и та,
-// что снизу, открывает общую историю уже на этом районе.
-// Справа у строки только стрелка: число бутылок по реестру там стояло
-// («1 бут») и владелец его снял — «вообще не должно быть никакого текста».
 // «2026-09-22» → «22 сентября»; сегодня и вчера — словами. День смены, а не
 // календарный: _dayIsoFor знает, что до десяти утра идёт вчерашний.
 function _audDayT(day){
@@ -20204,53 +20178,11 @@ function _calIso(off){
   return new Date(Date.now() + 4 * 3600e3 - (off || 0) * 864e5).toISOString().slice(0, 10);
 }
 function _audDate(a){ return (a && (a.date || a.day)) || ''; }
-function _audCalT(d){
-  if(!d) return '';
-  if(d === _calIso(0)) return 'сегодня';
-  if(d === _calIso(1)) return 'вчера';
-  return `${+d.slice(8, 10)} ${MONTHS_GEN[+d.slice(5, 7) - 1]}`;
-}
 function _hstCal(d){
   if(d === _calIso(0)) return 'Сегодня';
   if(d === _calIso(1)) return 'Вчера';
   const s = _dayName(d), y = String(d || '').slice(0, 4);
   return y && +y !== +_calIso(0).slice(0, 4) ? `${s} ${y}` : s;
-}
-
-function audDistRow(d, left, без, hist){
-  const b = (без || {})[d.id] || 0;
-  hist = hist || [];
-  // Незавершённая с прошлых дней: сканы целы, просто день другой. Строкой
-  // ниже — чтобы её было видно и чтобы открыть именно её, а не начать новую.
-  const о = d.audit_open;
-  const [sub, cls] = d.audit === 'running' ? ['идёт ревизия', 'run']
-    : d.audit === 'pending' ? ['ждёт решения', 'dn']
-    : d.audit === 'closed'
-      ? (d.short_aed ? [`недостача <u>${fmt(d.short_aed)} AED</u>`, 'dn'] : ['закрыта · всё сошлось', 'ok'])
-    : b ? [`QR код не внесён <u>${fmt(b)}</u>`, 'warn'] : ['не начата', 'idle'];
-  const k = hist.length;
-  return `<div class="stk-drw${о ? ' aud-open' : ''}">
-    <button class="stk-dr" onclick="stkAuditGo('${d.id}')">
-      <span class="stk-dr-c">${escS(d.code || '')}</span>
-      <span class="stk-dr-b">
-        <span class="stk-dr-n">${escS(d.name || '')}</span>
-        <span class="aud-st ${cls}">${sub}</span>
-      </span>
-      <span class="stk-dr-go">›</span>
-    </button>
-    ${о ? `<div class="aud-back-w"><button class="stk-dr-h aud-back-row"
-        onclick="stkAuditGo('${d.id}', '${escS(о.day)}')">
-      <span>Не завершена ${escS(_audCalT(_audDate(о)))}</span>
-      <b>${fmt(о.scans || 0)}<u>${pluralize(о.scans || 0, 'бутылка', 'бутылки', 'бутылок')}</u></b>
-      <em>${_SC_CHEV}</em></button>
-      <button class="aud-back-x" aria-label="Убрать заход"
-        onclick="stkAuditDrop('${d.id}', '${escS(о.day)}', ${о.scans || 0}, '${escS(_audDate(о))}')">✕</button></div>` : ''}
-    <button class="stk-dr-h" onclick="stkAudits('${d.id}', 'pick')">
-      <span>История</span>${k
-        ? `<b>${fmt(k)}<u>${pluralize(k, 'ревизия', 'ревизии', 'ревизий')}</u></b>`
-        : '<i>ещё не считали</i>'}<em>${_SC_CHEV}</em>
-    </button>
-  </div>`;
 }
 
 // ── История перемещений ─────────────────────────────────────────────────────
@@ -21206,18 +21138,13 @@ function _chgRow(kind, c){
   </button>`;
 }
 
-// ── РЕВИЗИЯ ────────────────────────────────────────────────────────────────
-// Одна страница района: карточка итога, список позиций и одна кнопка внизу.
-// Считаем в бутылках — человек у полки сканирует бутылки, и «не хватает 3»
-// значит три бутылки. Что числится — считает сервер по кодам
+// ── РЕВИЗИЯ ─────────────────────────────────────────────────────────────────
+// Жизнь ревизии: не начата → идёт (камера) → ждёт решения → закрыта. Считаем в
+// единицах склада — человек у полки сканирует бутылки, и «не хватает 3» значит
+// три бутылки. Что числится — считает сервер по кодам
 // (stock_routes._audit_expected): бутылки без кодов в ожидаемое не идут, они
-// отдельный красный долг «QR не внесён», и по нему отсюда уходят вносить.
-//
-// Жизнь ревизии: не начата → идёт (камера) → ждёт решения → закрыта. Кнопки
-// появляются ровно тогда, когда действие возможно: «Завершить» горит только у
-// идущей, решения — только в отчёте, и только по тому, что разошлось.
+// отдельный долг «Без QR», и по нему отсюда уходят вносить.
 
-let HOLD = null;                             // окно удержания: {parts, total}
 let QR_WANT = null;                          // район, на который открыть «Внести товар»
 let QR_WANT_NEW = false;                     // …и сразу как новый товар (приход), не код к остатку
 let QR_WANT_IN = null;                       // район, на который открыть «с незавершённого приёма» (чек-лист)
@@ -21234,11 +21161,6 @@ function _audHap(k){
 const _AUD_CHECK = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
   stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
 
-// Пиво считают ящиками, и половина ящика — норма. Нужно истории и отчёту
-// старых пересчётов, которые по-прежнему пишут «12.5».
-function _stkStep(r){ return r.step || 1; }
-function _stkFmt(v){ v = Math.round(v * 2) / 2; return v === Math.trunc(v) ? String(v) : v.toFixed(1); }
-
 async function stkLoadContext(){
   if(!STK.districts){
     try{
@@ -21248,90 +21170,602 @@ async function stkLoadContext(){
   }
 }
 
-// ── страница района ─────────────────────────────────────────────────────────
+// ── Ревизия · новый вид (STAR) ──────────────────────────────────────────────
+// Страницы ревизии — выбор района, лист, «Не хватает», бутылка, отчёт, решения,
+// удержание, история — рисует общий модуль vendor/ambar-rev.js (пакет владельца
+// «Ревизия · STAR и приложение водителя», 22 дек 2026): один вид на STAR и на
+// приложение водителя. Здесь — только то, что знает STAR: какие ручки сервера
+// звать, что сказать на отказ и куда уводит «назад» с первой страницы. Сервер и
+// правила не менялись. Сканер прежний (audScanOpen): он читает STK.sheet, а
+// вернувшись, зовёт audOpen(район, true, день) и audPage() — они здесь же.
+let RVN = null;                              // экран ревизии, пока он открыт
+const RVN_VIEW = {areas: 'audit-pick', sheet: 'sheet', report: 'report', history: 'audits',
+                  find: 'aud-find', bottle: 'aud-bottle', decide: 'aud-decide', undo: 'aud-undo', hold: 'aud-hold'};
+const _rvnHm = iso => iso ? _hmDubai(String(iso)) : '';
+const _rvnErr = e => ((e || {}).payload || {}).error || '';
+const _rvnDist = id => (STK.districts || []).find(x => x.id === id) || null;
+const _rvnHead = (d, sub) => ({title: d ? [d.code, d.name].filter(Boolean).join(' · ') : '', sub});
+const _rvnAlive = () => RVN && RVN.alive ? RVN : null;
+
+// null — модуль страниц не загрузился (сеть оборвалась на загрузке приложения):
+// говорим об этом и оставляем человека там, где он был, а не на пустом экране.
+function rvnOn(){
+  const ov = document.getElementById('stkOv'), mid = document.getElementById('stkMid');
+  if(typeof AMBAR_REV === 'undefined'){ _toast('Не удалось загрузить'); return null; }
+  if(_rvnAlive()){ ov.classList.add('rvn'); return RVN; }
+  rvnOff();
+  _setRail('stkRail', '');
+  document.getElementById('stkFoot').innerHTML = '';
+  ov.classList.add('rvn');
+  mid.scrollTop = 0;
+  rvnWatch(mid);
+  RVN = AMBAR_REV.create({host: mid, role: 'star', hm: _rvnHm, haptic: _audHap,
+                          load: rvnLoad, command: rvnCmd, leave: rvnLeave, painted: rvnPainted});
+  return RVN;
+}
+// Снять новый вид: штатные шапка и подвал склада возвращаются. Зовёт любая
+// страница склада, которая ставит свою шапку (_stkHead), и closeStock.
+function rvnOff(){
+  const ov = document.getElementById('stkOv');
+  if(RVN){ const r = RVN; RVN = null; try{ r.destroy(); }catch(e){} }
+  if(ov){ ov.classList.remove('rvn'); delete ov.dataset.rvBar; }
+}
+// Ревизия с первой страницы. origin — откуда пришли: туда и уведёт «назад».
+function rvnRoot(page, origin){
+  page.origin = origin || 'stock';
+  const rv = rvnOn();
+  if(!rv){ rvnLeave(page); return; }
+  return rv.reset(page);
+}
+// «Назад» с первой страницы: из чек-листа и с кнопки бота — закрыть склад (он
+// вернёт в чек-лист по CKL_RETURN), иначе — на «Склад».
+function rvnLeave(p){
+  const o = (p && p.origin) || 'stock';
+  if(o === 'checklist' || o === 'link'){ closeStock(); return; }
+  rvnOff();
+  if(o === 'hist') stkHistory(); else stkPicker();
+}
+// Страница нарисована: остальной склад узнаёт, что на экране (STK.view), сканер
+// получает открытый лист (STK.sheet), полоса вкладок — нужна ли она под страницей.
+function rvnPainted(s){
+  const ov = document.getElementById('stkOv'), p = s.page;
+  if(!revisionLens) STK.view = RVN_VIEW[p.p] || STK.view;      // пока открыт сканер, экран — его ('scan')
+  const sp = p.p === 'sheet' ? p : p.sheetPage, rp = p.p === 'report' ? p : p.reportPage;
+  if(sp){ STK.district = sp.district; STK.auditDay = sp.day || ''; STK.sheet = sp.raw || null; }
+  if(rp){ STK.district = rp.district; STK.report = rp.raw || null; }
+  if(p.p === 'areas'){ STK.sheet = null; STK.district = null; STK.report = null; }
+  if(ov){ ov.dataset.rvBar = s.bar ? '1' : ''; }
+  barSync();
+}
+// Итог захода сканер кладёт строкой в лист (div.rs-audit-summary). В новом виде
+// его место — сообщение над нижней панелью; про сам подход лист говорит своими
+// словами (rvnSheetRefresh), остальное — «Убрано сканов», «Без подтверждения»,
+// причина отказа — как сказал сканер.
+function rvnWatch(mid){
+  if(!mid || mid._rvnWatch) return;
+  mid._rvnWatch = new MutationObserver(list => {
+    for(const m of list) for(const n of m.addedNodes){
+      if(n.nodeType !== 1 || !n.classList.contains('rs-audit-summary')) continue;
+      const msg = n.textContent || '';
+      n.remove();
+      if(_rvnAlive() && msg && !/^Подход /.test(msg)) RVN.toast(msg, 'info', 4200);
+    }
+  });
+  mid._rvnWatch.observe(mid, {childList: true});
+}
+
+const _rvnSheetVM = p => AMBAR_REV.vm.sheet(p.raw, {star: true, hm: _rvnHm,
+  // «Новая ревизия» — только у сегодняшней: лист без дня — сегодняшние сутки по
+  // часам сервера, с днём — сверяем его с сегодняшним (ключ второй ревизии за
+  // сутки с номером — берём сам день).
+  canNew: !p.day || String((p.raw || {}).day || '').slice(0, 10) === _dayIsoFor(0)});
+const _rvnReportVM = rep => AMBAR_REV.vm.report(rep, {star: true, hm: _rvnHm});
+function rvnReportSet(rp, rep){ rp.raw = rep; rp.vm = _rvnReportVM(rep); rp.stale = false; }
+const _rvnSheetGet = p => ownerApi.ownerFetch('/api/owner/stock/audit/sheet',
+  {params: p.day ? {district: p.district, day: p.day} : {district: p.district}});
+const _rvnReportGet = p => ownerApi.ownerFetch('/api/owner/stock/audit/report',
+  {params: {district: p.district, day: p.day}});
+
+// Данные страницы. Бросает — экран покажет «Не удалось загрузить» с «Повторить».
+async function rvnLoad(p){
+  const V = AMBAR_REV.vm;
+  if(p.p === 'areas'){
+    // История и остаток без QR — тем же залпом; не пришли — район всё равно
+    // открывается, а неизвестного числа на карточке нет.
+    const [st, reg, aud] = await Promise.all([
+      ownerApi.ownerFetch('/api/owner/stock/status'),
+      ownerApi.ownerFetch('/api/owner/qr').catch(() => null),
+      ownerApi.ownerFetch('/api/owner/stock/audits', {params:{limit: 120}}).catch(() => null)]);
+    STK.status = st; STK.reg = reg; STK.districts = st.districts;
+    if(aud && aud.audits) STK.audits = aud.audits;
+    return V.areas(st, reg, (aud && aud.audits) || null);
+  }
+  if(p.p === 'history'){
+    const res = await ownerApi.ownerFetch('/api/owner/stock/audits', {params:{limit: 120}});
+    await stkLoadContext();
+    p.raw = res.audits || [];
+    STK.audits = p.raw;
+    return V.history(p.raw, STK.districts);
+  }
+  if(p.p === 'sheet'){
+    const sh = await _rvnSheetGet(p);
+    if(!STK.districts) await stkLoadContext();
+    p.raw = sh;
+    return _rvnSheetVM(p);
+  }
+  if(p.p === 'report'){
+    let rep;
+    try{ rep = await _rvnReportGet(p); }
+    catch(e){
+      if(!_rvnErr(e) || !_rvnAlive() || RVN.page !== p) throw e;
+      // Сервер ответил, что отчёта нет: ревизию возобновили или ещё не завершили.
+      if(_audOfDriver(p.day)){ rvnGone('Водитель возобновил ревизию'); return null; }
+      if(!p.direct){ rvnGone('Отчёт не найден'); return null; }
+      // Открывали сразу отчёт (чек-лист, кнопка бота) — показываем, что с
+      // ревизией района сейчас; «назад» ведёт туда же, откуда пришли.
+      await stkLoadContext();
+      const rv = RVN;
+      await rv.reset({p: 'sheet', district: p.district, day: '', origin: p.origin,
+                      head: _rvnHead(_rvnDist(p.district), 'Лист ревизии')}, rv.trail.slice());
+      if(RVN === rv) rv.toast('Отчёта нет — ревизия идёт', 'info');
+      return null;
+    }
+    await stkLoadContext();
+    p.raw = rep;
+    return _rvnReportVM(rep);
+  }
+  if(p.p === 'bottle'){
+    let d = null;
+    try{ d = await ownerApi.ownerFetch('/api/owner/qr/code/' + encodeURIComponent(p.code)); }
+    catch(e){ if(!(e && e.status === 404)) throw e; }          // кода нет в реестре — так и скажем
+    return V.bottle(d, {code: p.code, name: p.name, pid: p.pid, box: p.box, place: _placeName, when: _when});
+  }
+  return null;
+}
+// Страницы не стало (отчёт пропал, ревизию возобновили): шаг назад и слово, почему.
+function rvnGone(msg){
+  const rv = _rvnAlive(); if(!rv) return;
+  const out = !rv.trail.length;
+  rv.back(true);
+  if(out || !_rvnAlive()) _toast(msg); else rv.toast(msg, 'info');
+}
+// Перечитать открытый лист на месте: после камеры, после «Внести товар», после
+// отказа сервера. После камеры — с движением чисел, свежим подходом наверху
+// «Подходов» и итогом захода над нижней панелью. true — лист обновлён.
+async function rvnSheetRefresh(p, scan){
+  const rv = RVN;
+  let sh;
+  try{ sh = await _rvnSheetGet(p); }
+  catch(e){
+    p.stale = true;
+    if(RVN === rv && rv.page === p){ rv.paint('stay'); rv.toast('Не удалось обновить', 'info'); }
+    return false;
+  }
+  if(RVN !== rv || rv.page !== p) return false;
+  if(!STK.districts) await stkLoadContext();
+  p.raw = sh; p.vm = _rvnSheetVM(p); p.stale = false;
+  if(!scan){ rv.paint('stay'); return true; }
+  const F = AMBAR_REV.fmt, s = (sh.sessions || []).find(x => x.id === STK.ses), fresh = !!(s && s.n > 0);
+  Object.assign(p, {tab: fresh ? 1 : 0, search: false, q: '', filter: null, more: false, y: 0, open: {},
+                    fresh: fresh ? String(s.id) : ''});
+  rv.stale();
+  rv.paint('scan');
+  rv.toast(fresh ? `Подход ${s.no} · ${F.scans(s.n)}${Number.isFinite(s.qty) ? ' · учтено ' + F.num(s.qty) : ''}` : 'Новых сканов нет',
+           fresh ? 'scan' : 'info', fresh ? 4200 : 3000);
+  return true;
+}
+// Отчёт, который сервер уже отдал (после «Завершить»), — следующей страницей.
+function rvnReportGo(rep){
+  const rv = RVN;
+  const going = rv.go({p: 'report', district: rep.district, day: rep.day, raw: rep, vm: _rvnReportVM(rep)});
+  rv.stale();
+  return going;
+}
+// Решение принято, сервер вернул отчёт: возвращаемся в него со страницы решений
+// и говорим, что сделано; закрылась ревизия — так и сказано. «Изменить» в
+// сообщении снимает это решение.
+function rvnDecided(rp, rep, msg, key){
+  const rv = _rvnAlive(); if(!rv) return;
+  rvnReportSet(rp, rep);
+  rv.stale(); rp.stale = false;
+  rv.exitTo('report');
+  rp.y = 0; rp.tab = 0;
+  rv.show('back');
+  rv.toast(msg + (rp.vm.pending ? '' : ' · Закрыта'), 'circle', 3800, key ? 'revert.' + key : '');
+}
+const _rvnDecide = rp => ({p: 'decide', vm: rp.vm, raw: rp.raw, reportPage: rp,
+  open: {short: rp.vm.lack.length <= 3, over: rp.vm.over.length <= 3}});
+// Сервер не решает недостачу, пока в итоге есть коды вне реестра (страница была
+// открыта раньше, чем такой код появился): перечитываем отчёт — раздел кодов
+// встанет первым — и говорим, с чего начать.
+async function rvnAlienFirst(e, rp){
+  if(_rvnErr(e) !== 'alien_first') return false;
+  const rv = RVN;
+  let rep = null;
+  try{ rep = await _rvnReportGet(rp); }catch(x){}
+  if(RVN !== rv) return true;
+  if(rep) rvnReportSet(rp, rep);
+  rv.exitTo('report');
+  await rv.go(_rvnDecide(rp), 'in');
+  if(RVN === rv) rv.toast('Сначала разберите неизвестные QR', 'qr');
+  return true;
+}
+
+// Действия страниц. k — что нажали, key — на чём (номер строки в списке страницы).
+async function rvnCmd(k, key, rv){
+  const p = rv.page, t = p.vm, i = +key, F = AMBAR_REV.fmt, H = rv.html;
+  const sp = p.p === 'sheet' ? p : p.sheetPage, rp = p.p === 'report' ? p : p.reportPage;
+  const post = (path, body) => ownerApi.ownerFetch('/api/owner/stock/audit/' + path,
+    {method: 'POST', body: {...body, as: _meName()}});
+  const origin = ((rv.trail[0] || p).origin) || 'stock';
+  const say = (msg, ico) => rv.toast(msg, ico || 'info');
+  switch(k){
+    // ── выбор района ──
+    case 'areas':
+      return rv.reset({p: 'areas', origin}, []);
+    case 'sheet': case 'old': {
+      const d = t && t.list && t.list[i]; if(!d) return;
+      distRemember('stk', d.id);
+      // Не завершена со вчера — открываем её днём: считали вчера, значит и
+      // сверять надо со вчерашним складом, иначе ночные заказы станут излишками.
+      return rv.go({p: 'sheet', district: d.id, day: k === 'old' ? d.old.day : '', head: _rvnHead(d, 'Лист ревизии'),
+                    hint: {done: k !== 'old' && (d.state === 'pending' || d.state === 'closed'),
+                           counts: k === 'old' || d.state !== 'idle'}});
+    }
+    case 'history': case 'hist': {
+      const id = k === 'hist' ? (sp && sp.district) : key != null && t && t.list ? (t.list[i] || {}).id : null;
+      return rv.go({p: 'history', open: id ? {[id]: true} : {}, jump: id || null});
+    }
+    case 'report': {
+      if(p.p === 'history'){
+        const a = (p.raw || [])[i]; if(!a) return;
+        p.open = p.open || {}; p.open[a.district] = true;      // вернёмся — район раскрыт
+        return rv.go({p: 'report', district: a.district, day: a.day,
+                      head: {title: [a.district_code, a.district_name].filter(Boolean).join(' · '), sub: 'Отчёт'},
+                      hint: {different: !!(+a.short_qty || +a.over_qty || +a.alien)}});
+      }
+      if(p.p === 'sheet' && p.raw) return rv.go({p: 'report', district: p.district, day: p.raw.day || p.day || '',
+                      head: _rvnHead(_rvnDist(p.district), 'Отчёт'), hint: {different: t.different}});
+      return;
+    }
+    // ── смена района из шапки ──
+    case 'picker': {
+      if(!STK.districts) await stkLoadContext();
+      const cur = (sp || rp || {}).district;
+      return rv.pickArea(AMBAR_REV.vm.areas({districts: STK.districts || []}, STK.reg, STK.audits || null).list, cur);
+    }
+    case 'pick': {
+      const d = (STK.districts || [])[i]; if(!d) return;
+      if(sp && p.p === 'sheet' && d.id === sp.district && !sp.day) return;      // тот же район — просто закрыли окно
+      distRemember('stk', d.id);
+      // Район меняют на месте: под новым листом остаётся то, откуда пришли к
+      // прежнему району (выбор района, история), а не сам прежний район.
+      const tr = rv.trail, n = tr.findIndex(x => x.p !== 'areas' && x.p !== 'history');
+      return rv.reset({p: 'sheet', district: d.id, day: '', origin, head: _rvnHead(d, 'Лист ревизии')},
+                      n < 0 ? tr.slice() : tr.slice(0, n));
+    }
+    case 'allAreas':
+      distRemember('stk', '');
+      rvnOff(); stkPicker();
+      return;
+    // ── лист ──
+    case 'filter': case 'qr': {
+      // «Без QR» и «Внести QR-коды» ведут вносить — на тот же район; склад
+      // остаётся под разделом, по возвращении лист перечитывается (audRefresh).
+      if(!sp) return;
+      QR_WANT = sp.district; QR_WANT_NEW = false;
+      distRemember('qr', sp.district);
+      accOpen('qr');
+      return;
+    }
+    case 'cancel':
+      if(sp && t.live) rv.sheetMenu(t);
+      return;
+    case 'removeAudit': {
+      // Отменить начатую и недоделанную ревизию: склад не меняется, недостач не
+      // заводится; что успели насчитать, уходит сообщением в бот.
+      if(!sp || !sp.raw || !t.live) return;
+      const ok = await rv.ask('Отменить ревизию?', H.words(F.scans(t.counts) + (t.a.date ? ' · ' + F.dateText(t.a.date) : ''))
+        + H.words('Итог уйдёт в бот. Склад не изменится.'), 'Отменить ревизию', 'trash', true, 'Оставить');
+      if(!ok) return;
+      return rv.run(async () => {
+        try{ await post('drop', {district: sp.district, day: sp.raw.day || sp.day || ''}); }
+        catch(e){
+          const c = _rvnErr(e);
+          say(c === 'already_finished' ? 'Эта ревизия уже завершена' : c === 'no_audit' ? 'Такой ревизии уже нет' : 'Не удалось отменить');
+          if(c) await rvnSheetRefresh(sp);
+          return;
+        }
+        _audHap('medium');
+        STK.auditDay = '';
+        await rv.reset({p: 'areas', origin}, []);
+        if(RVN === rv) rv.toast('Ревизия отменена · отчёт в бот');
+      });
+    }
+    case 'start': {
+      try{ if(SFX.on) SFX.wake(); }catch(e){}
+      if(!sp || !sp.raw || !t.idle) return;
+      return rv.run(async () => {
+        let r;
+        try{ r = await post('start', {district: sp.district, day: sp.raw.day}); }
+        catch(e){ say(_rvnErr(e) === 'finished' ? 'Ревизия за этот день уже завершена' : 'Не удалось начать'); return; }
+        sp.raw.audit = r.audit || sp.raw.audit;
+        sp.vm = _rvnSheetVM(sp);
+        _audHap('medium');
+        rv.stale();
+        rv.paint('stay');
+        audScanOpen();
+      });
+    }
+    case 'scan':
+      audScanOpen();                         // читает STK.sheet — лист открытой страницы
+      return;
+    case 'finish': {
+      if(!sp || !sp.raw || !t.live) return;
+      if(sp.stale && !(await rvnSheetRefresh(sp))) return;       // числа устарели — сначала перечитать
+      const now = sp.vm;
+      if(!now.live){ return; }
+      // Ни одного скана при непустой кодовой полке — не итог, а пустой заход: его
+      // пересчёт обнулил бы склад района (B3, 6 дек 2026). Сервер такой не
+      // завершает (no_scans); бросить его — «Отменить ревизию» в меню листа.
+      if(!now.counts || (!now.actual && now.coded > 0)){ say('Не отсканировано ни одной бутылки'); return; }
+      // Сканировали не сегодня — пересчёт ляжет днём сканов (владелец, 5 окт 2026).
+      const sd = audScanDay(sp.raw);
+      const ok = await rv.askFinish(now, sd && sd !== _calIso(0) ? 'Пересчёт за ' + F.dateText(sd) : '');
+      if(!ok) return;
+      return rv.run(async () => {
+        let rep;
+        try{ rep = await post('finish', {district: sp.district, day: sp.raw.day}); }
+        catch(e){
+          const c = _rvnErr(e);
+          say(c === 'not_started' ? 'Сначала начните ревизию' : c === 'finished' ? 'Уже завершена'
+            : c === 'no_scans' ? 'Не отсканировано ни одной бутылки' : 'Не удалось завершить');
+          if(c) await rvnSheetRefresh(sp);
+          return;
+        }
+        _audHap('ok');
+        await rvnReportGo(rep);
+      });
+    }
+    case 'reopen': case 'new': {
+      // Возобновить — завершили рано и вернулись: всё, что ревизия успела
+      // записать, сервер откатывает, сканы остаются. Новая — новой записью:
+      // прежняя остаётся как есть, с отчётом и решениями (владелец, 7 дек 2026).
+      try{ if(SFX.on) SFX.wake(); }catch(e){}
+      if(!sp || !sp.raw || !t.done) return;
+      const fresh = k === 'new';
+      if(fresh && !t.canNew) return;
+      const a = sp.raw.audit || {};
+      const decided = !!((a.short && a.short.resolved_at) || (a.over && a.over.resolved_at));
+      const ok = await rv.ask(fresh ? 'Новая ревизия?' : 'Возобновить ревизию?',
+        H.words(fresh ? 'Предыдущий итог останется в отчёте.'
+              : decided ? 'Удержания снимутся, перемещения вернутся. Пересчёт запишется заново.'
+              : 'Пересчёт запишется заново при завершении.'), fresh ? 'Начать' : 'Возобновить', 'scan');
+      if(!ok) return;
+      return rv.run(async () => {
+        try{ await post(fresh ? 'restart' : 'reopen', {district: sp.district, day: sp.raw.day}); }
+        catch(e){
+          const c = _rvnErr(e);
+          say(fresh ? (c === 'not_today' ? 'Новую можно начать только сегодня' : c === 'not_finished' ? 'Ревизия уже идёт' : 'Не удалось начать')
+                    : (c === 'not_last' ? 'После этой ревизии уже была другая' : 'Не удалось возобновить'));
+          if(c) await rvnSheetRefresh(sp);
+          return;
+        }
+        _audHap('medium');
+        if(fresh){ sp.day = ''; STK.auditDay = ''; }             // новая — текущая за сегодня, её ключ назовёт сервер
+        rv.stale();
+        if(await rvnSheetRefresh(sp)) audScanOpen();
+      });
+    }
+    case 'find': {
+      const r = t && t.rows && t.rows[i]; if(!r || p.p !== 'sheet') return;
+      return rv.go({p: 'find', vm: t, j: i, sheetPage: p, head: {title: [t.a.code, t.a.name].filter(Boolean).join(' · ')}});
+    }
+    case 'bottle': {
+      const r = t && t.rows && t.rows[p.j], m = r && r.missing[i]; if(!m || p.p !== 'find') return;
+      return rv.go({p: 'bottle', code: String(m.code || ''), name: r.name, pid: r.id, box: r.box,
+                    sheetPage: p.sheetPage, head: {title: m.label || m.code || ''}});
+    }
+    // ── отчёт и решения ──
+    case 'checked': {
+      // «Проверено»: ревизию водителя посмотрели. Строка уходит из чек-листа,
+      // экран возвращается туда, откуда отчёт открывали.
+      if(!rp) return;
+      return rv.run(async () => {
+        try{ await post('seen', {district: rp.district, day: rp.day}); }
+        catch(e){
+          if(_rvnErr(e) === 'not_finished'){ rvnGone('Водитель возобновил ревизию'); return; }
+          say('Не удалось — попробуйте ещё раз'); return;
+        }
+        _audHap('ok');
+        rv.stale();
+        const out = !rv.trail.length;
+        rv.back(true);
+        if(out || !_rvnAlive()) _toast('Саморевизия проверена'); else rv.toast('Саморевизия проверена');
+      });
+    }
+    case 'decide': case 'undo':
+      if(!rp || p !== rp) return;
+      if(k === 'decide') return rv.go(_rvnDecide(rp), 'in');
+      return rv.go({p: 'undo', vm: t, raw: rp.raw, reportPage: rp}, 'in');
+    case 'company': {
+      if(!rp || !t.missing || t.shortDone || t.unknown.length) return;
+      const ok = await rv.ask('Списать без виновного?', H.words(F.qty(t.missing, t.lack)
+        + (t.amount != null ? ' · ' + F.money(t.amount) : '') + ' за счёт компании'), 'Списать', 'money');
+      if(!ok) return;
+      return rv.run(async () => {
+        let r;
+        try{ r = await post('short', {district: rp.district, day: rp.day, blame: false}); }
+        catch(e){ if(await rvnAlienFirst(e, rp)) return; say('Не удалось — попробуйте ещё раз'); return; }
+        _audHap('ok');
+        rvnDecided(rp, r, 'Списано за счёт компании', 'short');
+      });
+    }
+    case 'deduct': {
+      // Удержание за недостачу: с кого (можно нескольких), сколько, за что. Сумма
+      // по умолчанию — полная цена пропавшего по прайсу (правило владельца,
+      // 14 сен 2026: утеря и недостача — полная компенсация).
+      if(!rp || !t.missing || t.shortDone || t.unknown.length) return;
+      return rv.run(async () => {
+        if(!CREW) try{ CREW = await ownerApi.ownerFetch('/api/owner/staff'); }catch(e){ CREW = null; }
+        if(RVN !== rv || rv.page !== p) return;
+        await rv.go({p: 'hold', vm: t, raw: rp.raw, reportPage: rp, crew: CREW || {districts: [], seniors: []}}, 'in');
+      });
+    }
+    case 'hold': {
+      // Форма удержания ждёт ответа: бросили — она скажет «Не удалось сохранить».
+      const data = key || {}, names = (data.split || []).map(x => x.name).filter(Boolean);
+      if(!rp || !names.length || !data.amount) throw new Error('hold');
+      const body = {district: rp.district, day: rp.day, blame: true, who: names[0], amount: data.amount, note: data.note || ''};
+      if(names.length > 1) body.split = data.split.map(x => ({who: x.name, amount: x.amount}));
+      let r;
+      try{ r = await post('short', body); }
+      catch(e){ if(await rvnAlienFirst(e, rp)) return; throw e; }
+      _audHap('ok');
+      rvnDecided(rp, r, `Удержано ${F.money(data.amount)} · ${names.join(', ')}`, 'short');
+      return;
+    }
+    case 'move': {
+      if(!rp || !t.surplus || t.overDone) return;
+      const ok = await rv.ask('Внести излишки?', H.words(F.qty(t.surplus, t.over) + ' · ' + H.full(t.a)), 'Внести', 'area');
+      if(!ok) return;
+      return rv.run(async () => {
+        let r;
+        try{ r = await post('over', {district: rp.district, day: rp.day}); }
+        catch(e){ say('Не удалось — попробуйте ещё раз'); return; }
+        _audHap('ok');
+        rvnDecided(rp, r, 'Внесено на ' + (t.a.code || 'район'), 'over');
+      });
+    }
+    case 'remove': {
+      // Код попал в итог по ошибке — наклейка с чужой коробки, случайный штрихкод
+      // (владелец, 25 сен 2026). Вносить такое товаром нельзя: склад вырос бы на
+      // пустом месте. Бутылка на полке правда есть — её вносят, а не убирают.
+      const c = rp && t.codes && t.codes[i]; if(!c || c.done) return;
+      const ok = await rv.ask('Убрать код из итога?', H.words(F.esc(c.code) + ' · нет в реестре')
+        + H.words('Если бутылка на полке, выберите «Внести товар».'), 'Убрать', 'qr', true, 'Оставить');
+      if(!ok) return;
+      return rv.run(async () => {
+        let r;
+        try{ r = await post('alien/drop', {district: rp.district, day: rp.day, code: c.code}); }
+        catch(e){
+          const x = _rvnErr(e);
+          say(x === 'code_known' ? 'Этот код уже в реестре' : x === 'no_scan' ? 'Такого скана в ревизии нет'
+            : x === 'not_alien' ? 'Этот код в реестре есть — убирать нечего' : 'Не удалось убрать');
+          if(x) await audRefresh();
+          return;
+        }
+        _audHap('medium');
+        let rep = null;
+        try{ rep = await _rvnReportGet(rp); }catch(e){}
+        if(RVN !== rv) return;
+        if(rep) rvnReportSet(rp, rep); else rp.stale = true;
+        rv.stale(); if(rep) rp.stale = false;
+        if(rv.page !== rp) rv.page.vm = rp.vm;
+        if(rv.page.p === 'decide' && !rp.vm.pending){ rv.exitTo('report'); rv.show('back'); }
+        else rv.paint('stay');
+        rv.toast('Код убран из итога' + (r && r.closed ? ' · Закрыта' : ''));
+      });
+    }
+    case 'register':
+      // Коды вне реестра: бутылка есть, места в учёте нет. Её вносят как новый
+      // товар — камерой, на том же районе; ревизия закроется сама, когда внесены
+      // все (сервер сверяет по реестру, а не по нажатию).
+      if(!rp) return;
+      QR_WANT = rp.district; QR_WANT_NEW = true;
+      distRemember('qr', rp.district);
+      accOpen('qr');
+      return;
+    case 'revert': {
+      if(!rp) return;
+      const s = key === 'short';
+      if(s ? !t.shortDone : !t.overDone) return;
+      const ok = await rv.ask(s ? 'Снять решение?' : 'Вернуть излишки?',
+        H.words(s ? (t.blame ? F.esc(t.shortText) + '. Удержание снимется. Водитель получит уведомление.'
+                             : 'Списание за счёт компании отменится.')
+                  : 'Бутылки вернутся на прежние районы, списания восстановятся.'),
+        s ? 'Снять' : 'Вернуть', 'undo', true, 'Оставить');
+      if(!ok) return;
+      return rv.run(async () => {
+        let r;
+        try{ r = await post(s ? 'short/undo' : 'over/undo', {district: rp.district, day: rp.day}); }
+        catch(e){ say('Не удалось — попробуйте ещё раз'); return; }
+        _audHap('warn');
+        rvnReportSet(rp, r);
+        rv.stale(); rp.stale = false;
+        rv.exitTo('report');
+        await rv.go(_rvnDecide(rp), 'in');
+        if(RVN === rv) rv.toast(s ? 'Решение снято' : 'Излишки возвращены');
+      });
+    }
+  }
+}
+
+// Лист района. Тихо — перечитать на месте: так возвращается сканер и так
+// обновляется лист после «Внести товар». Иначе — открыть страницей.
+async function audOpen(district, тихо, day){
+  // День ревизии. Обычно сегодняшний — его называет сервер. Но незавершённую
+  // со вчера открываем ЕЁ днём (см. «old» в rvnCmd).
+  if(day !== undefined) STK.auditDay = day || '';
+  const rv = _rvnAlive();
+  if(тихо && rv){
+    const cur = rv.page.p === 'sheet' ? rv.page : rv.page.sheetPage;
+    if(cur && cur.district === district){
+      if(rv.page !== cur) rv.exitTo('sheet');                  // сканировали со страницы «Не хватает» — итог на листе
+      if(day !== undefined) cur.day = day || '';
+      await rvnSheetRefresh(cur, revisionReturning);
+      return;
+    }
+  }
+  const dest = {p: 'sheet', district, day: STK.auditDay || '', head: _rvnHead(_rvnDist(district), 'Лист ревизии')};
+  if(rv && rv.page.p !== 'blank') return rv.go(dest);
+  // Лист открыт сразу, мимо выбора района — «назад» с него ведёт к выбору района.
+  dest.origin = 'stock';
+  const on = rvnOn();
+  if(!on){ rvnLeave(dest); return; }
+  return on.reset(dest, [{p: 'areas', origin: 'stock'}]);
+}
+// Район из меню районов штатной шапки склада (stkGo) — его лист.
 async function stkAuditGo(id, day){
   distRemember('stk', id);
   _audHap('sel');
-  // День передаём всегда. Без него audOpen оставлял день прошлого открытия:
-  // открыли «Не завершена 26 сен», вернулись, нажали на район — и снова
-  // попадали в старую ревизию вместо сегодняшней («новую начать не даёт»).
-  STK.sheetFrom = '';               // пришли изнутри склада — «назад» к выбору района
   await audOpen(id, false, day || '');
 }
 
-// Убрать брошенный заход. Так бывает, когда район посчитали заново и довели до
-// конца, а прежний висит строкой «не завершена» и мешает читать карточку
-// (владелец, 25 сен 2026). Сканы остаются в базе — об этом и говорим в
-// вопросе, чтобы «убрать» не читалось как «стереть».
-async function stkAuditDrop(id, day, scans, date){
-  const имя = ((STK.districts || []).find(x => x.id === id) || {}).name || id;
-  const сколько = scans ? `Под ней ${fmt(scans)} ${pluralize(scans, 'скан', 'скана', 'сканов')} — `
-                        + 'они уйдут в архив, не сотрутся.\n\n' : '';
-  if(!await askYes(`Отменить незавершённую ревизию ${имя} за ${_audCalT(date || day)}?\n\n${сколько}`
-                   + 'Склад не изменится. Что успели насчитать, уйдёт сообщением в бот.')) return;
-  try{
-    await ownerApi.ownerFetch('/api/owner/stock/audit/drop',
-      {method: 'POST', body: {district: id, day, as: _meName()}});
-  }catch(e){
-    const код = ((e || {}).payload || {}).error;
-    _toast(код === 'already_finished' ? 'Эта ревизия завершена — она в истории'
-         : код === 'no_audit' ? 'Такой ревизии уже нет' : 'Не удалось убрать');
+// Перерисовать открытую страницу на месте: после «Внести / удалить товар» числа
+// другие (сервер уже сверил коды и, может быть, закрыл ревизию), а прокрутку и
+// внимание человека терять незачем.
+async function audRefresh(){
+  const rv = _rvnAlive(); if(!rv) return;
+  const p = rv.page;
+  const sp = p.p === 'sheet' ? p : p.sheetPage, rp = p.p === 'report' ? p : p.reportPage;
+  if(rp){
+    let rep;
+    try{ rep = await _rvnReportGet(rp); }catch(e){ return; }
+    if(RVN !== rv || rv.page !== p) return;
+    rvnReportSet(rp, rep);
+    rv.stale(); rp.stale = false;
+    if(p !== rp) p.vm = rp.vm;
+    // Со страницы решений: решать больше нечего — обратно в отчёт.
+    if(p.p === 'decide' && !rp.vm.pending){ rv.exitTo('report'); rv.show('back'); return; }
+    if(p.p !== 'hold') rv.paint('stay');
     return;
   }
-  _audHap('medium');
-  await stkAuditPick();                   // возвращаемся в тот же список, уже без строки
-}
-
-async function audOpen(district, тихо, day){
-  STK.district = district; STK.audit = true;
-  // День ревизии. Обычно сегодняшний — его называет сервер. Но незавершённую
-  // со вчера открываем ЕЁ днём: считали вчера, значит и сверять надо со
-  // вчерашним складом, иначе ночные заказы превратятся в излишки.
-  if(day !== undefined) STK.auditDay = day || '';
-  const d0 = (STK.districts || []).find(x => x.id === district);
-  STK.view = 'sheet';
-  // Название района встаёт в шапку сразу, до ответа сервера: лист считается не
-  // мгновенно, и всё это время экран не должен показывать старый район.
-  if(!тихо){
-    _stkHead(d0 ? `${d0.code} ${d0.name}` : 'Загрузка…', 'считаем…', false);
-    document.getElementById('stkMid').innerHTML =
-      '<div class="stk-skel">' + '<i></i>'.repeat(7) + '</div>';
+  if(sp){
+    if(p === sp) await rvnSheetRefresh(sp); else sp.stale = true;
+    return;
   }
-  let sh;
-  // День ревизии — всегда сегодняшний (владелец: «перемещение и ревизия не
-  // относятся к дате сверху»); какой именно, говорит сервер (sh.day).
-  try{ sh = await ownerApi.ownerFetch('/api/owner/stock/audit/sheet',
-        {params: STK.auditDay ? {district, day: STK.auditDay} : {district}}); }
-  catch(e){ _toast('Не удалось загрузить'); return stkAuditPick(); }
-  if(STK.view !== 'sheet' || STK.district !== district) return;   // пока ехало — ушли
-  STK.sheet = sh;
-  if(!STK.districts) await stkLoadContext();
-  audPage();
+  if(p.p === 'areas' || p.p === 'history') await rv.refresh('stay');
 }
 
-// Перерисовать страницу на месте: после камеры и после «Внести / удалить
-// товар» числа другие, а прокрутку и внимание человека терять незачем.
-async function audRefresh(){
-  if(STK.view === 'sheet' && STK.district && STK.audit) await audOpen(STK.district, true, STK.auditDay);
-  // Отчёт: внесли коды не из реестра — сервер уже сверил и, может быть, закрыл.
-  else if(STK.view === 'report' && STK.report){
-    try{
-      const rep = await ownerApi.ownerFetch('/api/owner/stock/audit/report',
-        {params:{district: STK.report.district, day: STK.report.day}});
-      audReport(rep);
-    }catch(e){}
-  }
-}
-
-// Строка позиции: номер, снимок, название, справа «лежит / числится».
 // Числа ревизии — в единицах склада: бутылки, у пива коробки (владелец, 16 сен
 // 2026: «у нас 16 бутылок на районе, а не 2» — раньше числились только
-// заведённые кодами). Сервер отдаёт бутылки/банки — делим на unit здесь.
-function _audU(r){ return 1; }   // сервер отдаёт единицы: коды несут коробки и полкоробки
+// заведённые кодами). Сервер отдаёт единицы: коды несут коробки и полкоробки.
+function _audU(r){ return 1; }
 function _audCoded(r){ return r.coded != null ? r.coded : Math.max(0, (r.expected || 0) - (r.noqr || 0)); }
 // Сводка по строкам в единицах: числится, видимых камере, увидела, недостача,
 // излишек, без кодов. Считаем от строк, а не от серверных итогов: те в
-// бутылках и у старых ревизий без «видимых».
+// бутылках и у старых ревизий без «видимых». Этим же считает сканер.
 function audUnits(rows){
   const t = {expected: 0, coded: 0, actual: 0, short: 0, over: 0, noqr: 0};
   (rows || []).forEach(r => {
@@ -21347,288 +21781,16 @@ function audUnits(rows){
   });
   return t;
 }
-function audRow(r, idle){
-  const dim = !r.expected && !r.actual;
-  const u = _audU(r), c = _audCoded(r);
-  // До старта камера ничего и не должна была увидеть: красный ноль у каждой
-  // строки — не недостача, а «ещё не подходили». Гасим его тем же правилом,
-  // каким карточка не показывает расхождения до старта (владелец, 27 сен
-  // 2026: «что значит не поднесли к камере?» — вся полка была в красном).
-  //
-  // Зелёное — увидели всё, что числится; «излишек» — больше, чем кодовых;
-  // остальное нейтрально: бутылки без кодов камера увидеть не может.
-  const cls = dim || idle ? 'dim' : r.other ? 'over' : r.actual === r.expected ? 'ok' : r.actual > c ? 'over' : '';
-  // «сверх остатка» — после пересчёта списали больше, чем числилось: заказ не
-  // того района или ошибка пересчёта; строка этого не прячет.
-  const sub = (r.noqr ? `<span class="aud-r-s dn">QR код не внесён · ${fmtQty(r.noqr / u)}</span>` : '')
-            + (r.zero ? `<span class="aud-r-s dn">продано сверх остатка · ${fmtQty(r.zero / u)}</span>` : '')
-            + (r.other ? `<span class="aud-r-s dn">числился за ${escS(r.other_from || 'другим районом')} · ${fmtQty(r.other / u)}</span>` : '');
-  // Не хватает — значит есть что искать: строка открывает список бутылок,
-  // которых камера не видела (владелец, 24 сен 2026: «что теперь с
-  // недостачей?»). Без списка «не хватает 1» идти к полке не с чем.
-  // До старта список не предлагаем вовсе: искать нечего, ревизию ещё не
-  // начинали, а строка «не поднесли к камере» стояла бы у каждой позиции.
-  const ищем = idle ? 0 : (r.missing || []).length;
-  const найти = ищем ? `<span class="aud-r-s find">не поднесли к камере · ${ищем}${_CHEV}</span>` : '';
-  const tag = ищем ? 'button' : 'div';
-  return `<${tag} class="aud-r${dim ? ' dim' : ''}${ищем ? ' find' : ''}"${
-      ищем ? ` onclick="audMissing('${escS(r.id)}')"` : ''}>
-    <span class="ord-r-i">${r.no || ''}</span>
-    <span class="ord-r-img"><img src="/products/${escS(r.id)}.webp" alt="" loading="lazy"
-      onerror="this.style.visibility='hidden'"></span>
-    <span class="ord-r-n">${escS(r.name)}${sub}${найти}</span>
-    <span class="aud-n"><b class="${cls}">${fmtQty((r.actual || 0) / u)}</b><i>/ ${fmtQty((r.expected || 0) / u)}</i></span>
-  </${tag}>`;
-}
 
-// Список бутылок, которых камера не видела. Их бывает больше, чем недостача:
-// у проданной бутылки код из реестра не исчезает — поэтому это кандидаты на
-// поиск, а не приговор, и так и написано.
-function audMissing(pid){
-  const sh = STK.sheet; if(!sh) return;
-  const r = (sh.rows || []).find(x => x.id === pid); if(!r || !(r.missing || []).length) return;
-  const u = _audU(r);
-  const нет = fmtQty((r.diff || 0) / u);
-  // Кандидатов ровно столько, сколько не хватает, — значит это именно они.
-  // Больше — у части кодов бутылки уже проданы, и кто из них пропал, по
-  // реестру не скажешь: тогда это список для поиска, и так и написано.
-  const точно = r.missing.length === Math.round(r.diff || 0);
-  scanInfo(r.name, `не хватает ${нет}`, 'bad',
-    [_siRow(точно ? 'Не нашли именно эти' : 'Кандидаты — искать среди них',
-            точно ? `${r.missing.length} ${pluralize(r.missing.length, 'бутылка', 'бутылки', 'бутылок')}`
-                  : `${r.missing.length} не поднесли к камере, а не хватает ${нет}`, 'wrap')]
-    .concat(r.missing.map(m => _siTap(
-      escS(m.label || m.code),
-      escS(m.from_code ? `приехала с ${m.from_code}${m.moved_at ? ' · ' + _audDayT(String(m.moved_at).slice(0, 10)) : ''}`
-                       : (m.at ? 'внесена ' + _audDayT(String(m.at).slice(0, 10)) : '')) + _CHEV,
-      `audBottle('${escS(m.code)}','${escS(pid)}')`)))
-    .concat([_siRow('Почему их больше', точно ? '' : 'у проданной бутылки код из реестра не исчезает', 'wrap'),
-             _siRow('Если бутылка на полке', 'отсканируйте её — недостача уйдёт сама', 'wrap'),
-             _siRow('Если её нет', 'закройте ревизию: недостача станет списанием', 'wrap')]));
-}
-
-// Карточка итога. До старта числа расхождений не показываем: «не хватает
-// 296» про полку, к которой ещё не подходили, — не итог, а испуг.
-function audCard(sh){
-  const a = sh.audit || {}, t = sh.totals || {}, st = a.state || 'idle';
-  const idle = st === 'idle';
-  const u = audUnits(sh.rows || []);
-  // Полоса — от видимого камере: бутылки без кодов она увидеть не может, и
-  // мерить ими ход ревизии значило бы никогда не дойти до конца.
-  const pct = u.coded ? Math.min(100, Math.round(u.actual / u.coded * 100)) : (u.actual ? 100 : 0);
-  const state = {idle:['не начата',''], running:['идёт','run'],
-                 pending:['ждёт решения','dn'], closed:['закрыта','ok']}[st] || ['', ''];
-  const noqr = u.noqr || 0;
-  const full = !idle && u.coded > 0 && Math.abs(u.actual - u.coded) < 0.01;
-  return `<div class="aud-card">
-    <div class="aud-cap"><span>Ревизия</span><i class="${state[1]}">${state[0]}</i></div>
-    <div class="aud-prog"><b>${fmtQty(u.actual)} / ${fmtQty(u.expected)}</b>
-      <div class="aud-bar"><u class="${full ? 'ok' : ''}" style="width:${idle ? 0 : pct}%"></u></div><i>бут</i></div>
-    <div class="aud-g">
-      <div class="aud-t ${idle ? 'dim' : u.short ? 'dn' : 'ok'}"><span class="aud-tl">Недостача</span>
-        <b class="aud-tv">${idle ? '—' : fmtQty(u.short)}</b>
-        <span class="aud-tu">${!idle && t.short_aed ? fmt(t.short_aed) + ' AED' : 'бут'}</span></div>
-      <div class="aud-t ${idle ? 'dim' : u.over ? 'warn' : ''}"><span class="aud-tl">Излишки</span>
-        <b class="aud-tv">${idle ? '—' : fmtQty(u.over)}</b><span class="aud-tu">бут</span></div>
-      <button class="aud-t tap ${noqr ? 'dn' : ''}" onclick="audQrGo()"><span class="aud-tl">QR не внесён</span>
-        <b class="aud-tv">${fmtQty(noqr)}</b><span class="aud-tu">бут</span></button>
-    </div>
-    <button class="aud-fin" onclick="${st === 'running' ? 'audFinish()' : 'audReportGo()'}"
-      ${idle || (st === 'running' && audEmpty(u)) ? 'disabled' : ''}>${st === 'idle' || st === 'running' ? 'Завершить ревизию' : 'Отчёт'}</button>
-  </div>`;
-}
-
+// Лист на месте — без запроса: сканер зовёт его, вернувшись (свежий подход
+// подсвечен 2,5 с), и всякий, кто поменял STK.sheet.
 function audPage(){
-  const sh = STK.sheet; if(!sh) return;
-  const box = document.getElementById('stkMid');
-  const a = sh.audit || {}, st = a.state || 'idle';
-  // Не сегодняшнюю подписываем днём: иначе человек не поймёт, почему числа
-  // другие, и решит, что склад врёт.
-  const чужой = a.date ? (a.date !== _calIso(0) ? ` · за ${_audCalT(a.date)}` : '')
-              : sh.day && String(sh.day).slice(0, 10) !== _dayIsoFor(0) ? ` · за ${_audDayT(sh.day)}` : '';
-  const sub = st === 'running' ? `идёт с ${fmtHM(a.started_at)}${чужой || (a.started_by ? ' · ' + a.started_by : '')}`
-            : st === 'pending' ? 'ждёт решения'
-            : st === 'closed'  ? `закрыта ${fmtHM(a.closed_at)}` : 'ревизия' + чужой;
-  _stkHead(`${sh.district_code} ${sh.district_name}`, sub, false);
-  const rows = (sh.rows || []).slice().sort((x, y) => (x.no || 999) - (y.no || 999));
-  // Что лежит или должно лежать — сверху; чего на этом складе нет — сложено
-  // под списком: сто строк с нулями заслоняли бы те сорок, ради которых пришли.
-  const live = rows.filter(r => r.expected || r.actual);
-  const rest = rows.filter(r => !r.expected && !r.actual);
-  const пусто = st === 'idle';            // ревизию ещё не начинали
-  const строка = r => audRow(r, пусто);
-  box.innerHTML = audCard(sh) + audSesHtml(sh) + `<div class="aud-rows">${live.map(строка).join('')}${rest.length ? `
-    <button class="aud-more${STK.audMore ? ' open' : ''}" onclick="audMore()">${
-      live.length ? '' : 'на складе пусто · '}ещё ${rest.length}${_CHEV}</button>${
-      STK.audMore ? rest.map(строка).join('') : ''}` : ''}</div>`;
-  // Внизу — всегда следующий шаг работы. У завершённой это «возобновить»:
-  // забыли полку, спутали район — всякое бывает; отчёт открывается из карточки.
-  // Ни одного кода на районе — камере нечего узнавать, и ревизия сказала бы
-  // «всё пропало» про полку, которую просто не заводили. Сначала вносят.
-  const go = st === 'idle' && !sh.coded ? ['audQrGo()', 'Внести QR коды']
-           : st === 'idle'    ? ['audStart()', 'Начать ревизию']
-           : st === 'running' ? ['audScanOpen()', 'Продолжить сканирование']
-           :                    ['audReopen()', 'Возобновить ревизию'];
-  // Завершённая сегодня — рядом с «Возобновить» новая ревизия (владелец,
-  // 6 дек 2026, B3: «почему мне пишет возобновить ревизию — я новую начать хочу»).
-  // Лист без дня — это сегодняшние сутки по часам сервера; с днём — сверяем его
-  // с сегодняшним (у второй ревизии за сутки ключ с номером — берём сам день).
-  const заново = (st === 'pending' || st === 'closed') && (!STK.auditDay || String(sh.day || '').slice(0, 10) === _dayIsoFor(0));
-  document.getElementById('stkFoot').innerHTML = заново
-    ? `<div class="qb-wrap"><div class="qb-row"><button class="qb quiet" onclick="audReopen()">Возобновить</button><button class="qb" onclick="audRestart()">Новая ревизия</button></div></div>`
-    : `<div class="qb-wrap"><button class="qb" onclick="${go[0]}">${go[1]}</button>${
-      st === 'running' ? `<button class="qb qb-ghost" onclick="audCancel()">Отменить ревизию</button>` : ''}</div>`;
-}
-// Новая ревизия после завершённой сегодня — новой записью: прежняя остаётся
-// как есть, с отчётом и решениями, новая считает полку против того, что склад
-// числит сейчас (владелец, 7 дек 2026: «зачем мне высвечивается что все
-// решения откатятся … мне надо чтобы каждая новая ревизия была новой ревизией
-// а не переделкой старой»). Камера открывается сразу.
-async function audRestart(){
-  try{if(SFX.on)SFX.wake()}catch{}
-  const sh = STK.sheet; if(!sh) return;
-  const ok = await askDialog('Начать новую ревизию?', '', 'Начать', 'Вернуться назад');
-  if(!ok) return;
-  try{ await ownerApi.ownerFetch('/api/owner/stock/audit/restart', {method:'POST',
-        body:{district: STK.district, day: sh.day, as: _meName()}}); }
-  catch(e){
-    const код = ((e || {}).payload || {}).error;
-    _toast(код === 'not_today' ? 'Новую можно начать только сегодня' : код === 'not_finished' ? 'Ревизия уже идёт' : 'Не удалось начать');
-    await audOpen(STK.district, true);
-    return;
-  }
-  _audHap('medium');
-  STK.auditDay = '';                    // новая — текущая за сегодня, её ключ назовёт сервер
-  await audOpen(STK.district, true);
-  audScanOpen();
-}
-// Отменить начатую и недоделанную ревизию (владелец, 1 окт 2026): склад не
-// меняется, недостач не заводится; что успели насчитать, уходит сообщением в
-// бот. После отмены район можно считать заново.
-async function audCancel(){
-  const sh = STK.sheet || {}, n = ((sh.scan || {}).total) || 0;
-  const имя = `${sh.district_code || ''} ${sh.district_name || ''}`.trim();
-  if(!await askYes(`Отменить ревизию ${имя}?\n\n`
-      + (n ? `Отсканировано ${fmt(n)} — результат уйдёт сообщением в бот. ` : '')
-      + 'Склад не изменится, недостач не будет. Район можно будет посчитать заново.')) return;
-  try{
-    await ownerApi.ownerFetch('/api/owner/stock/audit/drop',
-      {method: 'POST', body: {district: STK.district, day: sh.day || STK.auditDay || '', as: _meName()}});
-  }catch(e){
-    const код = ((e || {}).payload || {}).error;
-    _toast(код === 'already_finished' ? 'Эта ревизия уже завершена' : 'Не удалось отменить');
-    return;
-  }
-  _audHap('medium');
-  _toast('Ревизия отменена · отчёт в боте');
-  STK.auditDay = '';
-  await stkAuditPick();
-}
-function audMore(){ STK.audMore = !STK.audMore; _audHap('sel'); audPage(); }
-
-// ── подходы ───────────────────────────────────────────────────────────────
-// Владелец, 1 окт 2026: старший сканирует подходами — 10–15 бутылок, вернулся
-// к списку — и хочет видеть, сколько было в последнем и в предыдущих. Карточка
-// между итогом и позициями: последние три подхода, остальные по «все N»;
-// нажатие на подход раскрывает, что именно в нём сняли. Пустых подходов нет.
-// Бутылка с чужого района — своей строкой: «числился за B3» (владелец, 20 дек
-// 2026). У бутылок этого района не пишем ничего.
-function audSesHtml(sh){
-  // Раскрытый подход и «все подходы» — про одну ревизию: у другой (другой район,
-  // другой день из истории) карточка открывается свёрнутой.
-  const чья = `${sh.district || ''}|${sh.day || ''}`;
-  if(STK.sesOf !== чья){ STK.sesOf = чья; STK.sesOpen = ''; STK.sesAll = false; }
-  const all = (sh.sessions || []).filter(x => x.n > 0);
-  if(!all.length) return '';
-  const total = all.reduce((t, x) => t + x.n, 0);
-  const list = STK.sesAll ? all : all.slice(0, 3);
-  const hm = iso => iso ? _hmDubai(iso) : '';
-  const row = x => {
-    const a = hm(x.from), b = hm(x.to), open = STK.sesOpen === x.id;
-    const мин = x.from && x.to ? Math.floor((new Date(x.to) - new Date(x.from)) / 60000) : 0;
-    const sub = [a === b ? a : `${a} – ${b}`, мин > 0 ? `${мин} мин` : '', x.by_name || '',
-                 x.odd ? `${x.odd} с вопросом` : ''].filter(Boolean).join(' · ');
-    return `<button class="ses-r${open ? ' open' : ''}${STK.sesFresh === x.id ? ' fresh' : ''}" onclick="audSesToggle('${escS(x.id)}')">
-        <span class="ses-n">${x.no}</span>
-        <span class="ses-b"><b>Подход ${x.no}</b><i>${escS(sub)}</i></span>
-        <span class="ses-v">${fmt(x.n)}<u>${pluralize(x.n, 'бутылка', 'бутылки', 'бутылок')}</u></span>
-        <em>${_SC_CHEV}</em></button>${open ? `<div class="ses-items">${(x.items || []).map(i =>
-          `<div><span>${escS(i.name || i.id)}${i.home_code != null
-            ? `<i>числился за ${escS(i.home_code || 'другим районом')}</i>` : ''}</span><b>${fmtQty(i.qty)}</b></div>`).join('')
-          || '<div><span>Коды не из реестра</span><b></b></div>'}</div>` : ''}`;
-  };
-  return `<div class="sc ses-card">
-    <div class="sc-cap"><span>Подходы</span><i>${all.length} · ${fmt(total)} ${pluralize(total, 'бутылка', 'бутылки', 'бутылок')}</i></div>
-    ${list.map(row).join('')}
-    ${all.length > 3 ? `<button class="ses-all" onclick="audSesAll()">${STK.sesAll ? 'Свернуть' : `Все подходы · ${all.length}`}</button>` : ''}
-  </div>`;
-}
-// Карточка стоит и на листе ревизии, и в её итогах (отчёте) — перерисовываем тот
-// экран, что открыт.
-function _audSesPaint(){ if(STK.view === 'report' && STK.report) audReport(STK.report); else audPage(); }
-function audSesToggle(id){ STK.sesOpen = STK.sesOpen === id ? '' : id; _audHap('sel'); _audSesPaint(); }
-function audSesAll(){ STK.sesAll = !STK.sesAll; _audHap('sel'); _audSesPaint(); }
-
-// «QR не внесён» ведёт вносить — на ту же точку, экран склада остаётся под
-// разделом, и по возвращении числа перечитываются (см. _accClose).
-function audQrGo(){
-  QR_WANT = STK.district; QR_WANT_NEW = false;
-  distRemember('qr', STK.district);
-  accOpen('qr');
-}
-
-// Коды, которых нет в реестре: бутылка есть, места в учёте нет. Вносят её
-// как новый товар — камерой, на той же точке; ревизия закроется сама, когда
-// внесены все (сервер сверяет по реестру, а не по нажатию).
-function audAlienGo(){
-  const rep = STK.report; if(!rep) return;
-  QR_WANT = rep.district; QR_WANT_NEW = true;
-  distRemember('qr', rep.district);
-  accOpen('qr');
-}
-
-// Второй выход из «QR код не внесён»: выкинуть код. «Внести товар» годится,
-// когда бутылка на полке правда есть. А код попадает сюда и по ошибке —
-// наклейка с чужой коробки, случайный штрихкод (владелец, 25 сен 2026: «это
-// код, который по ошибке внесён в систему, убирай его из итога ревизии»).
-// Вносить такое товаром нельзя: склад вырастет на пустом месте.
-async function audAlienDrop(code){
-  const rep = STK.report; if(!rep) return;
-  if(!await askDialog('Убрать код из итога?',
-      `${code} — в реестре его нет. Если бутылка на полке правда есть, её надо вносить товаром, `
-      + 'а не убирать отсюда.', 'Убрать', 'Оставить')) return;
-  let r;
-  try{ r = await ownerApi.ownerFetch('/api/owner/stock/audit/alien/drop', {method: 'POST',
-        body: {district: rep.district, day: rep.day, code, as: _meName()}}); }
-  catch(e){
-    const код = ((e || {}).payload || {}).error;
-    _toast(код === 'code_known' ? 'Этот код уже в реестре — обновите отчёт'
-         : код === 'no_scan' ? 'Такого скана в ревизии нет'
-         : код === 'not_alien' ? 'Этот код в реестре есть — убирать нечего'
-         : 'Не удалось убрать');
-    return;
-  }
-  _audHap('medium');
-  _toast(r.closed ? 'Код убран · ревизия закрыта' : 'Код убран из итога');
-  await audReportOpen(rep.district, rep.day, STK.repFrom);   // откуда открывали отчёт — оттуда и «назад»
-}
-
-async function audStart(){
-  try{if(SFX.on)SFX.wake()}catch{}
-  if(!STK.sheet) return;
-  // Вопроса про прошедший день нет: ревизия всегда сегодняшняя, полоса дня
-  // на складе двигает только «Остатки всего».
-  let r;
-  try{ r = await ownerApi.ownerFetch('/api/owner/stock/audit/start', {method:'POST',
-        body:{district: STK.district, day: STK.sheet.day, as: _meName()}}); }
-  catch(e){
-    _toast(((e || {}).payload || {}).error === 'finished' ? 'Ревизия за этот день уже завершена'
-                                                         : 'Не удалось начать');
-    return;
-  }
-  STK.sheet.audit = r.audit || STK.sheet.audit;
-  _audHap('medium');
-  audScanOpen();
+  const rv = _rvnAlive(); if(!rv) return;
+  const p = rv.page;
+  if(p.p !== 'sheet' || !p.vm) return;
+  if(STK.sesFresh && p.fresh !== String(STK.sesFresh)
+     && (p.vm.sessions || []).some(s => s.id === String(STK.sesFresh))) p.fresh = String(STK.sesFresh);
+  rv.paint('stay');
 }
 
 // Календарный день последнего скана ревизии по Дубаю: ревизия датируется по
@@ -21640,503 +21802,7 @@ function audScanDay(sh){
   // Календарный день Дубая: до десяти утра это уже сегодня, а не вчера.
   return new Date(d.getTime() + 4 * 3600e3).toISOString().slice(0, 10);
 }
-function _bizToday_iso(){ return _dayIsoFor(0); }
-// Ни одного скана при непустой кодовой полке — не итог, а пустой заход: его
-// пересчёт обнулил бы склад района, а недостача списала бы всё (B3, 6 дек
-// 2026). Сервер такой заход не завершает (no_scans); бросить его —
-// «Отменить ревизию». Бутылки без кодов здесь не в счёт: камера их не видит.
-function audEmpty(u){ return !(u.actual || 0) && (u.coded || 0) > 0; }
-
-async function audFinish(){
-  const sh = STK.sheet; if(!sh) return;
-  const u = audUnits(sh.rows || []);
-  if(audEmpty(u)){ _toast('Не отсканировано ни одной бутылки'); return; }
-  const ok = await askDialog('Завершить ревизию?',
-        `${fmtQty(u.actual)} из ${fmtQty(u.expected)} · недостача ${fmtQty(u.short)}`
-        + ` · излишки ${fmtQty(u.over)}${u.noqr ? ` · без QR ${fmtQty(u.noqr)}, остаются на складе` : ''}`
-        // Сканировали не сегодня — пересчёт ляжет днём сканов (владелец, 5 окт 2026)
-        + (audScanDay(sh) && audScanDay(sh) !== _calIso(0) ? `<br>Сканы ${escS(_dayName(audScanDay(sh)))} — пересчёт ляжет тем днём` : ''),
-        'Завершить', 'Не сейчас');
-  if(!ok) return;
-  const b = document.querySelector('.aud-fin');
-  if(b){ b.disabled = true; b.textContent = 'Закрываю…'; }
-  let rep;
-  try{ rep = await ownerApi.ownerFetch('/api/owner/stock/audit/finish', {method:'POST',
-        body:{district: STK.district, day: sh.day, as: _meName()}}); }
-  catch(e){
-    const p = (e || {}).payload || {};
-    _toast(p.error === 'not_started' ? 'Сначала начните ревизию'
-         : p.error === 'finished'    ? 'Уже завершена'
-         : p.error === 'no_scans'    ? 'Не отсканировано ни одной бутылки' : 'Не удалось завершить');
-    audPage(); return;
-  }
-  _audHap('ok');
-  STK.repFrom = 'sheet';
-  audReport(rep);
-}
-
-async function audReportGo(){
-  let rep;
-  try{ rep = await ownerApi.ownerFetch('/api/owner/stock/audit/report',
-        {params:{district: STK.district, day: (STK.sheet || {}).day || ''}}); }
-  catch(e){ _toast('Отчёт не найден'); return; }
-  STK.repFrom = 'sheet';
-  audReport(rep);
-}
-
-// Завершили рано — вернулись. Всё, что ревизия успела записать, сервер
-// откатывает: пересчёт, списания недостачи с удержанием, переезды излишка.
-// Сканы остаются, камера открывается там же, где остановились.
-async function audReopen(){
-  try{if(SFX.on)SFX.wake()}catch{}
-  const sh = STK.sheet; if(!sh) return;
-  const a = sh.audit || {};
-  const решено = !!((a.short && a.short.resolved_at) || (a.over && a.over.resolved_at));
-  const ok = await askDialog('Возобновить ревизию?',
-    решено ? 'Удержание снимется, переезды вернутся, пересчёт запишется заново'
-           : 'Пересчёт запишется заново при завершении', 'Возобновить', 'Вернуться назад');
-  if(!ok) return;
-  try{ await ownerApi.ownerFetch('/api/owner/stock/audit/reopen', {method:'POST',
-        body:{district: STK.district, day: sh.day, as: _meName()}}); }
-  catch(e){
-    _toast(((e || {}).payload || {}).error === 'not_last' ? 'После этой ревизии уже была другая' : 'Не удалось возобновить');
-    return;
-  }
-  _audHap('medium');
-  await audOpen(STK.district, true);
-  audScanOpen();
-}
-
-// ── отчёт ───────────────────────────────────────────────────────────────────
-// Сошлось — одна зелёная карточка. Нет — недостача и излишек разделами, и под
-// каждым решение: с кого удержать (или без виновного) и «внести на район».
-// Закрыта ревизия только когда решено всё.
-// Строки отчёта — в единицах склада, как их отдаёт сервер: у пива коробки,
-// полкоробки — 0,5 (раньше делили на 24, и полкоробки Heineken выходила «−0»).
-// Итог раздела одним числом: есть пиво — «ед.», одно слово «бут» на две
-// единицы соврало бы.
-function _audUnitTag(l){ return l && l.unit > 1 ? '<small class="aud-u">кор</small>' : ''; }
-function _audSecUnit(b){ return ((b && b.lines) || []).some(l => l.unit > 1) ? 'ед.' : 'бут'; }
-function audReport(rep){
-  STK.view = 'report'; STK.report = rep; _setRail('stkRail', '');
-  const a = rep.audit || {}, t = rep.totals || {};
-  const closed = a.state === 'closed';
-  // Ревизию водителя только смотрят: склад она не меняла, решать нечего —
-  // разделы без кнопок, внизу одно «Проверено» (владелец, 20 дек 2026).
-  const его = !!rep.driver;
-  _stkHead(`${rep.district_code} ${rep.district_name}`, его
-           ? `саморевизия · ${closed ? 'проверена ' + fmtHM(a.closed_at) : 'завершена ' + fmtHM(a.finished_at)}`
-           : `ревизия · ${closed ? 'закрыта ' + fmtHM(a.closed_at) : 'ждёт решения'}`, false);
-  const short = a.short, over = a.over;
-  const allOk = !short && !over;
-  const img = id => `<span class="ord-r-img"><img src="/products/${escS(id)}.webp" alt="" loading="lazy"
-      onerror="this.style.visibility='hidden'"></span>`;
-  const head = `<div class="aud-res">
-    <div class="aud-res-ico ${allOk ? 'ok' : 'dn'}">${allOk
-      ? '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
-      : '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v9"/><path d="M12 18.5v.5"/></svg>'}</div>
-    <div class="aud-res-t">${allOk ? 'Всё сошлось' : 'Есть расхождения'}</div>
-    <div class="aud-res-s">${escS(_dayName(a.date || rep.day))} · ${fmt(t.positions || 0)} ${
-      pluralize(t.positions || 0, 'позиция', 'позиции', 'позиций')} · сканом ${fmtQty(t.scan_qty || 0)}</div>
-    ${a.finished_kind === 'driver' ? `<div class="aud-res-s">Провёл водитель ${escS(a.finished_by || '')}</div>` : ''}
-    ${a.note ? `<div class="aud-res-note">«${escS(a.note)}»</div>` : ''}
-    ${allOk ? '' : `<div class="aud-res-g">
-      <div class="aud-t ${t.short_qty ? 'dn' : ''}"><span class="aud-tl">Недостача</span>
-        <b class="aud-tv">${fmtQty(audUnits(rep.rows || []).short)}</b>
-        <span class="aud-tu">${t.short_aed ? fmt(t.short_aed) + ' AED' : 'бут'}</span></div>
-      <div class="aud-t ${t.over_qty ? 'warn' : ''}"><span class="aud-tl">Излишки</span>
-        <b class="aud-tv">${fmtQty(audUnits(rep.rows || []).over)}</b><span class="aud-tu">бут</span></div></div>`}
-  </div>`;
-  let secs = '';
-  // Коды не из реестра решают первыми: бутылка с такой наклейкой стояла под
-  // камерой, и чаще всего это и есть «пропавшая». Пока её не внесли или не
-  // убрали, недостачу не решают — сервер ответит alien_first. Раздел кодов
-  // поэтому встаёт над недостачей, а у недостачи нет кнопок.
-  const al = rep.alien;
-  const ждётКодов = !!(al && al.left);
-  let secAlien = '';
-  if(short){
-    const rows = (short.lines || []).map(l => `<div class="aud-r">${img(l.id)}
-      <span class="ord-r-n">${escS(l.name)}</span>
-      <span class="aud-d"><b class="dn">−${fmtQty(l.qty || 0)}${_audUnitTag(l)}</b>${(l.due || l.loss) ? `<i>${fmt(l.due || l.loss)} AED</i>` : ''}</span></div>`).join('');
-    const foot = его ? '' : short.resolved_at
-      ? `<div class="aud-done">${_AUD_CHECK}<span>${short.blame
-          ? `Удержано <b>${fmt(short.amount)} AED</b> · ${escS(short.who || '')}`
-          : 'Без виновного · за счёт компании'}</span></div>`
-      : ждётКодов ? ''
-      : `<div class="aud-act">
-          <button class="aud-b soft" onclick="audShortNone()">Без виновного</button>
-          <button class="aud-b go" onclick="audHoldOpen()">Удержать с виновного</button></div>`;
-    secs += `<div class="aud-sec dn"><div class="aud-sec-h"><span>Недостача</span>
-      <b>${fmtQty(short.qty)}<u>${_audSecUnit(short)}</u></b>${short.aed ? `<b>${fmt(short.aed)}<u>AED</u></b>` : ''}</div>
-      ${rows}${foot}</div>`;
-  }
-  if(over){
-    const rows = (over.lines || []).map(l => {
-      // Бутылка с чужого района — своей строкой: чья и в каком подходе её сняли
-      // (владелец, 20 дек 2026: «нужно понимать конкретно, какой из них пришёл
-      // излишком с другого района»). Свои лишние — строкой без района.
-      const изДругих = вид => {
-        const дома = new Map();
-        (l.codes || []).filter(c => c.verdict === вид
-            && (вид === 'other' || c.home && c.home !== rep.district)).forEach(c => {
-          const д = c.home_code || 'другим районом', h = дома.get(д) || {n: 0, ses: new Set()};
-          h.n += c.qty || 1; if(c.ses) h.ses.add(c.ses);
-          дома.set(д, h);
-        });
-        return [...дома].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([д, h]) => ({n: h.n, дом: д,
-          чья: `числился за ${д}` + (h.ses.size ? ` · ${h.ses.size > 1 ? 'подходы' : 'подход'} ${
-            [...h.ses].sort((a, b) => a - b).join(', ')}` : '')}));
-      };
-      const дома = изДругих('other'), чужих = дома.reduce((t, h) => t + h.n, 0);
-      // До 16 ноя 2026 чужая бутылка закрывала дыру от своей, и в излишке их
-      // бывало меньше, чем чужих кодов, — такую строку не делим.
-      const делим = чужих <= (l.qty || 0);
-      const части = !чужих ? [] : делим ? дома.map(h => [h.n, [h.чья], ' far'])
-        : [[l.qty || 0, [`числился за ${дома.map(h => h.дом).join(', ')} · ${fmtQty(чужих)}`], ' far']];
-      const bits = [];
-      if(l.written) bits.push(`была списана${l.written > 1 ? ' · ' + l.written : ''}`,
-                              ...изДругих('written').map(h => h.чья));
-      if(l.sold)    bits.push(`ушла с заказом${l.sold > 1 ? ' · ' + l.sold : ''}`);
-      // Своя бутылка из недостачи прежней ревизии: числилась, тогда не нашли,
-      // теперь под камерой — вернулась в остаток с этим пересчётом.
-      if(l.back)    bits.push(`числилась, на ревизии${l.back_date ? ' ' + _audCalT(l.back_date) : ''} не найдена${l.back > 1 ? ' · ' + l.back : ''}`);
-      const своих = делим ? (l.qty || 0) - чужих : 0;
-      if(своих > 0 || !части.length) части.push([своих, bits, '']);
-      else части[части.length - 1][1].push(...bits);
-      return части.map(([n, b, far]) => `<div class="aud-r">${img(l.id)}
-        <span class="ord-r-n">${escS(l.name)}${b.length ? `<span class="aud-r-s${far}">${escS(b.join(' · '))}</span>` : ''}</span>
-        <span class="aud-d"><b class="warn">+${fmtQty(n)}${_audUnitTag(l)}</b></span></div>`).join('');
-    }).join('');
-    const foot = его ? '' : over.resolved_at
-      ? `<div class="aud-done">${_AUD_CHECK}<span>Внесено на <b>${escS(rep.district_code)}</b>${
-          (over.moved || over.restored) ? ` · перевезено ${fmt(over.moved || 0)} · возвращено ${fmt(over.restored || 0)}` : ''}</span></div>`
-      : `<div class="aud-act"><button class="aud-b go" onclick="audOver()">Внести на район</button></div>`;
-    secs += `<div class="aud-sec warn"><div class="aud-sec-h"><span>Излишки</span>
-      <b>${fmtQty(over.qty)}<u>${_audSecUnit(over)}</u></b></div>${rows}${foot}</div>`;
-  }
-  // Коды не из реестра — свой раздел с решением, как недостача и излишек:
-  // бутылка на полке есть, в учёте нет — её вносят как новый товар. Раздел
-  // зовётся словами владельца, теми же, что плитка на листе.
-  if(al && al.qty){
-    const rows = (al.codes || []).map(c => {
-      const raw = c.code.length > 26 ? c.code.slice(0, 24) + '…' : c.code;
-      return `<div class="aud-r${c.done ? ' dim' : ''}">
-        <span class="ord-r-n">${escS(c.done ? (c.name || 'внесена') : raw)}<span class="aud-r-s${c.done ? '' : ' dn'}">${
-          c.done ? `внесена${c.home_code ? ' на ' + escS(c.home_code) : ''} · ${escS(raw)}` : 'кода нет в реестре'}</span></span>
-        <span class="aud-d">${c.done ? _AUD_CHECK : '<b class="warn">+1</b>'}</span>${
-          c.done || его ? '' : `<button class="aud-r-x" aria-label="Убрать код"
-            onclick="audAlienDrop('${escS(c.code)}')">✕</button>`}</div>`;
-    }).join('');
-    const foot = его ? '' : !al.left
-      ? `<div class="aud-done">${_AUD_CHECK}<span>Внесено в реестр · <b>${fmt(al.done)}</b></span></div>`
-      : `<div class="aud-act"><button class="aud-b go" onclick="audAlienGo()">Внести товар</button></div>`;
-    secAlien = `<div class="aud-sec warn"><div class="aud-sec-h"><span>QR код не внесён</span>
-      <b>${fmt(al.left || al.done)}<u>бут</u></b></div>${rows}${foot}</div>`;
-  }
-  // Подходы — та же карточка, что на листе, пока ревизия шла, и на том же месте:
-  // между итогом и расхождениями (владелец, 10 дек 2026: «в итогах ревизии тоже
-  // можно было посмотреть подходы, прям как когда во время проведения ревизии»).
-  document.getElementById('stkMid').innerHTML = head + audSesHtml(rep) + (ждётКодов ? secAlien + secs : secs + secAlien);
-  if(его){
-    document.getElementById('stkFoot').innerHTML = closed ? ''
-      : '<div class="qb-wrap"><button class="qb" onclick="audSeen(this)">Проверено</button></div>';
-    return;
-  }
-  // Внизу — то, что ждёт человека: принять решение, пока оно не принято, и
-  // изменить, когда принято. Назад ведёт стрелка в шапке; сошедшейся ревизии
-  // решать нечего, и подвала у неё нет.
-  const pend = !!((short && !short.resolved_at) || (over && !over.resolved_at) || (al && al.left));
-  const done = !!((short && short.resolved_at) || (over && over.resolved_at));
-  document.getElementById('stkFoot').innerHTML = pend
-    ? '<div class="qb-wrap"><button class="qb" onclick="audDecide()">Принять решение</button></div>'
-    : done ? '<div class="qb-wrap"><button class="qb quiet" onclick="audRedo()">Изменить решение</button></div>'
-    : '';
-}
-
-// «Проверено»: ревизию водителя посмотрели. Строка уходит из чек-листа, и
-// экран возвращается туда, откуда отчёт открывали.
-async function audSeen(b){
-  const rep = STK.report; if(!rep || (b && b.disabled)) return;
-  if(b) b.disabled = true;
-  try{ await ownerApi.ownerFetch('/api/owner/stock/audit/seen', {method:'POST',
-        body:{district: rep.district, day: rep.day, as: _meName()}}); }
-  catch(e){
-    const возобновил = ((e || {}).payload || {}).error === 'not_finished';
-    _toast(возобновил ? 'Водитель возобновил ревизию' : 'Не удалось — попробуйте ещё раз');
-    if(возобновил) stkBack(); else if(b) b.disabled = false;
-    return;
-  }
-  _audHap('ok'); _toast('Саморевизия проверена');
-  if(STK.view === 'report' && STK.report === rep) stkBack();
-}
-
-// Окно-выбор в стиле панели: строки — карточки с значком, названием и числом;
-// золотая — главный ответ, синяя — выход ничего не сделав.
-const I_AUD_HOLD = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-  stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="3.5"/>
-  <path d="M3.5 20v-1a6 6 0 0 1 6-6h1.5"/><circle cx="17.5" cy="17" r="3.5"/><path d="M17.5 15.5v3M16 17h3"/></svg>`;
-const I_AUD_NONE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-  stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V8l7-4 7 4v13"/>
-  <path d="M9.5 21v-5h5v5"/></svg>`;
-const I_AUD_IN = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
-  stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v11"/><path d="M8 10l4 4 4-4"/>
-  <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>`;
-function _audAsk(title, html, exitLabel){
-  closePinPop();
-  const back = document.createElement('div');
-  back.className = 'pin-back ask';
-  back.addEventListener('click', closePinPop);
-  const box = document.createElement('div');
-  box.className = 'pin-pop crw-ask crw-pick';
-  box.innerHTML = `<div class="crw-ask-t">${escS(title)}</div>${html}
-    <button class="crw-ask-b no" onclick="closePinPop()">${escS(exitLabel)}</button>`;
-  document.body.append(back, box);
-  _audHap('light');
-}
-function _audRow(main, ico, t, sub, q, u, go){
-  return `<button class="crw-ask-r${main ? ' main' : ''}" onclick="closePinPop(); ${go}">
-    <span class="crw-ask-i">${ico}</span>
-    <span class="crw-ask-n"><b>${escS(t)}</b>${sub ? `<i>${escS(sub)}</i>` : ''}</span>
-    ${q ? `<span class="crw-ask-q">${escS(q)}<u>${escS(u || '')}</u></span>` : ''}
-  </button>`;
-}
-
-// Что решаем — одним окном, строки только по тому, что ещё не решено.
-function audDecide(){
-  const rep = STK.report; if(!rep) return;
-  const a = rep.audit || {}, s = a.short, o = a.over;
-  const al = a.alien_codes || rep.alien;
-  let html = '';
-  if(s && !s.resolved_at && !(al && al.left)){
-    html += `<div class="crw-ask-g">Недостача · ${fmtQty(s.qty)} ${pluralize(s.qty, 'бутылка', 'бутылки', 'бутылок')}</div>
-      <div class="crw-ask-box">${
-        _audRow(true, I_AUD_HOLD, 'Удержать с виновного', 'с кого и сколько',
-                s.aed ? fmt(s.aed) : '', 'AED', 'audHoldOpen()')}${
-        _audRow(false, I_AUD_NONE, 'Без виновного', 'за счёт компании', '', '', 'audShortNone()')}</div>`;
-  }
-  if(o && !o.resolved_at){
-    html += `<div class="crw-ask-g">Излишки · ${fmtQty(o.qty)} ${pluralize(o.qty, 'бутылка', 'бутылки', 'бутылок')}</div>
-      <div class="crw-ask-box">${
-        _audRow(true, I_AUD_IN, 'Внести на район', `${rep.district_code} ${rep.district_name}`,
-                fmtQty(o.qty), 'бут', 'audOver()')}</div>`;
-  }
-  if(al && al.left){
-    html += `<div class="crw-ask-g">QR код не внесён · ${fmt(al.left)} ${pluralize(al.left, 'бутылка', 'бутылки', 'бутылок')}</div>
-      <div class="crw-ask-box">${
-        _audRow(true, _QR_ICO, 'Внести товар', `${rep.district_code} ${rep.district_name} · новым товаром`,
-                fmt(al.left), 'бут', 'audAlienGo()')}</div>`;
-  }
-  if(!html) return;
-  _audAsk('Что решаем?', html, 'Позже');
-}
-
-// Решение можно переиграть: строка снимает его, и выбор возвращается.
-function audRedo(){
-  const rep = STK.report; if(!rep) return;
-  const a = rep.audit || {}, s = a.short, o = a.over;
-  let html = '';
-  if(s && s.resolved_at){
-    html += `<div class="crw-ask-g">Недостача</div><div class="crw-ask-box">${
-      _audRow(true, s.blame ? I_AUD_HOLD : I_AUD_NONE,
-              s.blame ? `Удержано ${fmt(s.amount)} AED` : 'Без виновного',
-              s.blame ? (s.who || '') : 'за счёт компании', '', '', 'audShortUndo()')}</div>`;
-  }
-  if(o && o.resolved_at){
-    html += `<div class="crw-ask-g">Излишки</div><div class="crw-ask-box">${
-      _audRow(true, I_AUD_IN, `Внесено на ${rep.district_code}`,
-              `перевезено ${fmt(o.moved || 0)} · возвращено ${fmt(o.restored || 0)}`, '', '', 'audOverUndo()')}</div>`;
-  }
-  if(!html) return;
-  _audAsk('Изменить решение', html, 'Оставить');
-}
-
-async function audShortUndo(){
-  const rep = STK.report, s = rep && rep.audit && rep.audit.short; if(!s) return;
-  const ok = await askDialog('Снять решение по недостаче?',
-    s.blame ? `Удержание ${fmt(s.amount)} AED · ${s.who || ''} снимется, водителю уйдёт сообщение`
-            : 'Списание без виновного отменится', 'Снять', 'Оставить');
-  if(!ok) return;
-  let r;
-  try{ r = await ownerApi.ownerFetch('/api/owner/stock/audit/short/undo', {method:'POST',
-        body:{district: rep.district, day: rep.day, as: _meName()}}); }
-  catch(e){ _toast('Не удалось — попробуйте ещё раз'); return; }
-  _audHap('warn'); _toast('Решение снято — выберите заново');
-  audReport(r); audDecide();
-}
-
-async function audOverUndo(){
-  const rep = STK.report, o = rep && rep.audit && rep.audit.over; if(!o) return;
-  const ok = await askDialog('Вернуть излишки?',
-    'Переезды вернутся, списанное снова будет списанным', 'Вернуть', 'Оставить');
-  if(!ok) return;
-  let r;
-  try{ r = await ownerApi.ownerFetch('/api/owner/stock/audit/over/undo', {method:'POST',
-        body:{district: rep.district, day: rep.day, as: _meName()}}); }
-  catch(e){ _toast('Не удалось — попробуйте ещё раз'); return; }
-  _audHap('warn'); _toast('Излишки возвращены — решите заново');
-  audReport(r); audDecide();
-}
-
-async function audShortNone(){
-  const rep = STK.report, s = rep && rep.audit && rep.audit.short; if(!s) return;
-  const ok = await askDialog('Списать без виновного?',
-    `${fmtQty(s.qty)} ${pluralize(s.qty, 'бутылка', 'бутылки', 'бутылок')} · ${fmt(s.aed || 0)} AED за счёт компании`,
-    'Списать', 'Вернуться назад');
-  if(!ok) return;
-  let r;
-  try{ r = await ownerApi.ownerFetch('/api/owner/stock/audit/short', {method:'POST',
-        body:{district: rep.district, day: rep.day, blame: false, as: _meName()}}); }
-  catch(e){ if(_audAlienFirst(e)) return; _toast('Не удалось — попробуйте ещё раз'); return; }
-  _audHap('ok'); _toast('Списано без виновного');
-  audReport(r);
-}
-// Сервер не решает недостачу, пока в итоге есть коды не из реестра: страница
-// была открыта раньше, чем такой код появился. Перечитываем отчёт — раздел
-// «QR код не внесён» встанет первым.
-function _audAlienFirst(e){
-  if(((e || {}).payload || {}).error !== 'alien_first') return false;
-  _toast('Сначала QR код не внесён');
-  audReportGo();
-  return true;
-}
-
-async function audOver(){
-  const rep = STK.report, o = rep && rep.audit && rep.audit.over; if(!o) return;
-  const ok = await askDialog('Внести излишки на район?',
-    `${fmtQty(o.qty)} ${pluralize(o.qty, 'бутылка', 'бутылки', 'бутылок')} · ${rep.district_code} ${rep.district_name}`,
-    'Внести', 'Не сейчас');
-  if(!ok) return;
-  let r;
-  try{ r = await ownerApi.ownerFetch('/api/owner/stock/audit/over', {method:'POST',
-        body:{district: rep.district, day: rep.day, as: _meName()}}); }
-  catch(e){ _toast('Не удалось — попробуйте ещё раз'); return; }
-  _audHap('ok');
-  const v = (r.audit || {}).over || {};
-  _toast(`Внесено · перевезено ${fmt(v.moved || 0)} · возвращено ${fmt(v.restored || 0)}`);
-  audReport(r);
-}
-
-// ── удержание за недостачу ──────────────────────────────────────────────────
-// То же окно, что у боя: с кого (можно нескольких), сколько, за что. Сумма по
-// умолчанию — полная цена пропавших бутылок по прайсу (правило владельца,
-// 14 сен 2026: утеря и недостача — полная компенсация; бой, брак и просрочка —
-// по закупке). Двое и больше — доли поровну, правятся, «Удержать» горит
-// только при точной сумме.
-async function audHoldOpen(){
-  const rep = STK.report, s = rep && rep.audit && rep.audit.short; if(!s) return;
-  if(!CREW) try{ CREW = await ownerApi.ownerFetch('/api/owner/staff'); }catch(e){ CREW = null; }
-  const dist = [...((CREW || {}).districts || [])]
-    .sort((a, b) => (b.id === rep.district) - (a.id === rep.district));
-  const nm = n => typeof n === 'string' ? n : (n && n.name) || '';
-  const chip = (n, ico) => `<button class="crw-p aud-who" data-n="${escS(n)}" onclick="audHoldPick(this)">
-      <span class="crw-p-a">${IC(ico, 15)}</span><span class="crw-p-n">${escS(n)}</span></button>`;
-  const cards = dist.map(d => `<div class="crw-c">
-      <div class="crw-c-h"><span class="crew-code">${escS(d.code || '')}</span>
-        <span class="crw-c-n">${escS(d.name || '')}</span>
-        ${d.operator ? `<button class="crw-op aud-who" data-n="${escS(d.operator)}" onclick="audHoldPick(this)">
-          <span class="crw-op-n">${IC('headset', 15)}${escS(d.operator)}</span></button>` : ''}</div>
-      <div class="crw-c-b">${(d.drivers || []).map(nm).filter(Boolean).map(n => chip(n, 'car')).join('')
-        || '<span class="crw-none">никого нет</span>'}</div></div>`).join('');
-  const seniors = ((CREW || {}).seniors || []).filter(Boolean);
-  const tail = seniors.length ? `<div class="crw-c"><div class="crw-c-h"><span class="crw-c-n">Старшие</span></div>
-      <div class="crw-c-b">${seniors.map(n => chip(n, 'headset')).join('')}</div></div>` : '';
-  HOLD = {parts: {}, total: 0};
-  document.getElementById('woCompOv').innerHTML = `
-    <div class="wo-c-sheet">
-      <div class="wo-c-body">
-        <div class="wo-c-h">
-          <div class="wo-c-t">Удержать за недостачу</div>
-          <div class="wo-c-s">${fmtQty(s.qty)} ${pluralize(s.qty, 'бутылка', 'бутылки', 'бутылок')} · ${
-            s.aed ? `прайс ${fmt(s.aed)} AED` : 'цены в прайсе нет'}</div>
-        </div>
-        <div class="wo-c-l">С кого <i>можно нескольких</i></div>
-        <div class="wo-c-crew" id="audHoldWho">${(cards + tail)
-          || '<span class="wo-c-none">Список смены пуст</span>'}</div>
-        <div class="wo-c-l">Сумма</div>
-        <div class="wo-c-amt">
-          <input id="audHoldAmt" type="text" inputmode="numeric" value="${s.aed || ''}" oninput="audHoldSplit()">
-          <span>AED</span>
-        </div>
-        <div id="audHoldSplit"></div>
-        <div class="wo-c-l">Комментарий <i>необязательно</i></div>
-        <input class="wo-c-note" id="audHoldNote" type="text" maxlength="120" placeholder="чья смена">
-      </div>
-      <div class="wo-c-acts">
-        <button class="wo-c-no" onclick="woCompClose()">Отмена</button>
-        <button class="wo-c-go" id="audHoldGo" onclick="audHoldSave()" disabled>Удержать</button>
-      </div>
-    </div>`;
-  document.getElementById('woCompOv').classList.add('show');
-  audHoldCheck();
-}
-function audHoldNames(){
-  return [...document.querySelectorAll('#audHoldWho .aud-who.on')].map(b => b.dataset.n).filter(Boolean);
-}
-function audHoldAmount(){
-  const i = document.getElementById('audHoldAmt');
-  return parseInt(((i && i.value) || '').replace(/\D/g, ''), 10) || 0;
-}
-function audHoldPick(b){ b.classList.toggle('on'); _audHap('sel'); audHoldSplit(); }
-function audHoldSplit(){
-  const box = document.getElementById('audHoldSplit'); if(!box || !HOLD) return;
-  const names = audHoldNames(), total = audHoldAmount();
-  if(names.length < 2){ box.innerHTML = ''; HOLD.parts = {}; HOLD.total = 0; audHoldCheck(); return; }
-  const same = HOLD.total === total && names.length === Object.keys(HOLD.parts).length
-               && names.every(n => n in HOLD.parts);
-  if(!same){
-    const base = Math.floor(total / names.length), rest = total - base * names.length;
-    HOLD.parts = {}; HOLD.total = total;
-    names.forEach((n, i) => { HOLD.parts[n] = base + (i === 0 ? rest : 0); });
-    const ops = new Set([...((CREW || {}).districts || []).map(d => d.operator),
-                         ...((CREW || {}).seniors || [])].filter(Boolean));
-    box.innerHTML = `<div class="wo-c-l">Доли</div>` + names.map(n => `<div class="wo-sp-r">
-        <span class="wo-sp-n">${IC(ops.has(n) ? 'headset' : 'car', 15)}${escS(n)}</span>
-        <input class="wo-sp-a" type="text" inputmode="numeric" data-n="${escS(n)}"
-               value="${HOLD.parts[n]}" oninput="audHoldCheck()" onfocus="this.select()"><i>AED</i>
-      </div>`).join('') + `<div class="wo-sp-hint" id="audHoldHint"></div>`;
-  }
-  audHoldCheck();
-}
-function audHoldCheck(){
-  const names = audHoldNames(), total = audHoldAmount();
-  const go = document.getElementById('audHoldGo'), h = document.getElementById('audHoldHint');
-  let ok = !!(names.length && total);
-  if(names.length > 1 && HOLD){
-    const parts = {};
-    document.querySelectorAll('#audHoldSplit .wo-sp-a').forEach(i => {
-      parts[i.dataset.n] = parseInt((i.value || '').replace(/\D/g, ''), 10) || 0;
-    });
-    HOLD.parts = parts;
-    const sum = Object.values(parts).reduce((a, b) => a + b, 0), diff = total - sum;
-    if(h){
-      h.className = 'wo-sp-hint' + (diff ? ' bad' : ' ok');
-      h.textContent = diff === 0 ? `Сходится: ${fmt(sum)} из ${fmt(total)} AED`
-        : diff > 0 ? `Осталось распределить ${fmt(diff)} AED` : `Лишние ${fmt(-diff)} AED`;
-    }
-    ok = ok && diff === 0 && Object.values(parts).every(v => v > 0);
-  }
-  if(go) go.disabled = !ok;
-}
-async function audHoldSave(){
-  const rep = STK.report; if(!rep) return;
-  const names = audHoldNames(), amount = audHoldAmount();
-  if(!names.length || !amount){ _toast(!names.length ? 'Выберите, с кого' : 'Впишите сумму'); return; }
-  const note = ((document.getElementById('audHoldNote') || {}).value || '').trim();
-  const body = {district: rep.district, day: rep.day, blame: true, who: names[0], amount, note, as: _meName()};
-  if(names.length > 1) body.split = names.map(n => ({who: n, amount: (HOLD && HOLD.parts[n]) || 0}));
-  const go = document.getElementById('audHoldGo'); if(go) go.disabled = true;
-  let r;
-  try{ r = await ownerApi.ownerFetch('/api/owner/stock/audit/short', {method:'POST', body}); }
-  catch(e){
-    if(go) go.disabled = false;
-    if(((e || {}).payload || {}).error === 'alien_first'){ woCompClose(); _audAlienFirst(e); return; }
-    _toast('Не удалось — попробуйте ещё раз'); return;
-  }
-  woCompClose(); _audHap('ok');
-  _toast(`Удержано ${fmt(amount)} AED · ${names.join(', ')}`);
-  audReport(r);
-}
+// ── /Ревизия · новый вид (STAR) ─────────────────────────────────────────────
 
 // ── камера ──────────────────────────────────────────────────────────────────
 // Слой поверх списка: выезжает снизу, стрелки «назад» в шапке нет — единственный
@@ -23127,44 +22793,20 @@ function audDisposeLens(){revisionLens?.dispose();revisionLens=null}
 
 
 // ── история ревизий ─────────────────────────────────────────────────────────
-// ── История ревизий ────────────────────────────────────────────────
-// Одна страница на оба входа. С плитки склада — сверху, без акцента: сводка
-// за 30 дней и карточки районов по порядку. С карточки района — та же самая
-// страница, прокрученная к его карточке и подсвеченная: человек нажал
-// «История» у B4 и должен увидеть B4, а не искать его глазами.
-async function stkAudits(district, from){
-  STK.view = 'audits'; _setRail('stkRail', '');
-  STK.audFocus = district || null;
-  STK.audFrom = from || (district ? 'pick' : 'stock');
-  STK.hstOpen = STK.hstOpen || {};
-  if(district) STK.hstOpen[district] = true;
-  _stkHead('История ревизий', 'загрузка…', false);
-  const box = document.getElementById('stkMid');
-  box.innerHTML = '<div class="stk-empty">Загрузка…</div>';
-  let res;
-  try{ res = await ownerApi.ownerFetch('/api/owner/stock/audits', {params:{limit: 120}}); }
-  catch(e){ box.innerHTML = loadFail(); return; }
-  if(STK.view !== 'audits') return;
-  await stkLoadContext();
-  const list = res.audits || [];
-  STK.audits = list;
-  const n = list.length;
-  _stkHead('История ревизий', n
-    ? `${n} ${pluralize(n, 'ревизия', 'ревизии', 'ревизий')} · с ${_hstCal(_audDate(list[n - 1]))}`
-    : 'пока пусто', false);
-  const районы = [...(STK.districts || [])].sort((a, b) => String(a.code || '').localeCompare(String(b.code || '')));
-  box.innerHTML = `<div class="sc-page">${hstSummary(list)}${
-    районы.map(d => hstDistCard(d, list)).join('')}</div>`;
-  if(!STK.audFocus) return;
-  // Акцент на районе: его карточка подсвечивается и подъезжает под шапку.
-  const el = document.getElementById('hst-' + STK.audFocus);
-  if(!el) return;
-  el.classList.add('focus');
-  // Сразу, без плавного хода: страница открывается уже на районе, а вспышка
-  // рамки говорит, куда смотреть.
-  requestAnimationFrame(() => {
-    box.scrollTop = Math.max(0, el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 8);
-  });
+// Одна страница на оба входа: с плитки склада — сверху, с карточки района —
+// прокрученная к нему и с раскрытым районом (человек нажал «История» у B4 и
+// должен увидеть B4, а не искать его глазами). Рисует её новый вид ревизии.
+function stkAudits(district, from){
+  const dest = {p: 'history', open: district ? {[district]: true} : {}, jump: district || null};
+  const rv = _rvnAlive();
+  if(rv && rv.page.p !== 'blank') return rv.go(dest);
+  return rvnRoot(dest, from === 'checklist' ? 'checklist' : 'stock');
+}
+// Отчёт ревизии по номеру в списке STK.audits — со страницы «История» склада.
+function stkAuditOpen(i){
+  const a = (STK.audits || [])[i]; if(!a) return;
+  return rvnRoot({p: 'report', district: a.district, day: a.day,
+    head: {title: [a.district_code, a.district_name].filter(Boolean).join(' · '), sub: 'Отчёт'}}, 'hist');
 }
 
 function _hstDay(day){
@@ -23172,134 +22814,6 @@ function _hstDay(day){
   if(day === _dayIsoFor(1)) return 'Вчера';
   const s = _dayName(day), y = String(day || '').slice(0, 4);
   return y && +y !== _bizToday().getFullYear() ? `${s} ${y}` : s;
-}
-function _hstDur(m){
-  m = Math.max(0, Math.round(m || 0));
-  if(m < 60) return `${m} мин`;
-  const h = Math.floor(m / 60), r = m % 60;
-  return r ? `${h} ч ${r} мин` : `${h} ч`;
-}
-
-// Сводка — три плитки той же анатомии, что на складе: сколько провели, во
-// сколько обошлась недостача и сколько ревизий сошлось. Окно — 30 дней, а если
-// в нём пусто, то всё, что было: пустые плитки не отвечают ни на что.
-function hstSummary(list){
-  const since = _calIso(30);
-  let src = list.filter(a => _audDate(a) >= since), окно = 'за 30 дней';
-  if(!src.length){ src = list; окно = 'за всё время'; }
-  const n = src.length;
-  const short = src.reduce((s, a) => s + (a.short_aed || 0), 0);
-  const ok = src.filter(a => !(a.short_qty || 0) && !(a.over_qty || 0)).length;
-  return `<div class="sc">
-    <div class="sc-cap"><span>Ревизии</span><i>${окно}</i></div>
-    <div class="aud-g">
-      <div class="aud-t${n ? '' : ' dim'}"><span class="aud-tl">Проведено</span>
-        <b class="aud-tv">${fmt(n)}</b><span class="aud-tu">${pluralize(n, 'ревизия', 'ревизии', 'ревизий')}</span></div>
-      <div class="aud-t${short ? ' dn' : ' dim'}"><span class="aud-tl">Недостача</span>
-        <b class="aud-tv">${fmt(short)}</b><span class="aud-tu">AED</span></div>
-      <div class="aud-t${ok ? ' ok' : ' dim'}"><span class="aud-tl">Сошлось</span>
-        <b class="aud-tv">${fmt(ok)}</b><span class="aud-tu">из ${fmt(n)}</span></div>
-    </div>
-  </div>`;
-}
-
-// Карточка района свёрнута по умолчанию: списки бывают длинные, и пять
-// раскрытых районов — это простыня. В шапке видно главное и так: сколько
-// ревизий и чем кончилась последняя. Нажатие раскрывает строки; открытый
-// с полки района или из отчёта — уже раскрыт.
-function hstDistCard(d, list){
-  const rows = list.filter(a => a.district === d.id);     // свежие первыми
-  const k = rows.length;
-  const open = !!(STK.hstOpen || {})[d.id];
-  const all = !!(STK.hstAll || {})[d.id];
-  const shown = all ? rows : rows.slice(0, 8);
-  const more = k - shown.length;
-  const last = rows[0];
-  let итог = '', cls = '';
-  if(last){
-    const short = +last.short_qty || 0, over = +last.over_qty || 0;
-    // Красным — только то, что ждёт решения. Решённая недостача — жёлтым:
-    // дело закрыто, гореть ей незачем (владелец, 18 ноя 2026).
-    if(last.state === 'pending'){ итог = 'ждёт решения'; cls = 'dn'; }
-    else if(!short && !over){ итог = 'всё сошлось'; cls = 'ok'; }
-    else if(short){ итог = `недостача ${fmtQty(short)} бут`; cls = 'warn'; }
-    else{ итог = `излишки ${fmtQty(over)} бут`; cls = 'warn'; }
-    итог = `${_hstCal(_audDate(last))} · ${итог}`;
-  }
-  return `<div class="sc hst${open ? ' open' : ''}" id="hst-${escS(d.id)}">
-    <button class="sc-cap hst-cap" onclick="hstToggle('${escS(d.id)}')" aria-expanded="${open}">
-      <span>${escS(d.code || '')} · ${escS(d.name || '')}${
-        итог ? `<i class="${cls}">${escS(итог)}</i>` : ''}</span>${
-      k ? `<b>${fmt(k)}<u>${pluralize(k, 'ревизия', 'ревизии', 'ревизий')}</u></b>` : '<i>ещё не было</i>'}
-      <em>${_CHEV}</em>
-    </button>
-    <div class="hst-body"><div>${k
-      ? shown.map(hstRow).join('') + (more
-          ? `<button class="hst-more" onclick="hstMore('${escS(d.id)}')">Ещё ${fmt(more)}</button>` : '')
-      : '<div class="hst-none">Ревизий ещё не было</div>'}</div></div>
-  </div>`;
-}
-function hstToggle(id){
-  STK.hstOpen = STK.hstOpen || {};
-  STK.hstOpen[id] = !STK.hstOpen[id];
-  const el = document.getElementById('hst-' + id); if(!el) return;
-  el.classList.toggle('open', STK.hstOpen[id]);
-  el.querySelector('.hst-cap').setAttribute('aria-expanded', String(STK.hstOpen[id]));
-  _audHap('sel');
-}
-function hstMore(id){
-  STK.hstAll = STK.hstAll || {}; STK.hstAll[id] = true;
-  const d = (STK.districts || []).find(x => x.id === id), el = document.getElementById('hst-' + id);
-  if(d && el) el.outerHTML = hstDistCard(d, STK.audits || []);
-}
-
-// Строка ревизии: день и кто считал, исход цветом, чем кончилось решение.
-// Справа — сколько бутылок насчитала камера; нажатие открывает отчёт.
-function hstRow(a){
-  const i = (STK.audits || []).indexOf(a);
-  const pend = a.state === 'pending';
-  const short = +a.short_qty || 0, over = +a.over_qty || 0;
-  let res, cls;
-  if(!short && !over){ res = 'всё сошлось'; cls = 'ok'; }
-  else{
-    const p = [];
-    if(short) p.push(`недостача ${fmtQty(short)} бут · ${fmt(a.short_aed || 0)} AED`);
-    if(over) p.push(`излишки ${fmtQty(over)} бут`);
-    // Красным — пока ждёт решения; решение принято — жёлтым.
-    res = p.join(' · '); cls = short && pend ? 'dn' : 'warn';
-  }
-  const tail = [];
-  if(pend) tail.push('ждёт решения');
-  else{
-    if(short && a.short_resolved)
-      tail.push(a.short_blame && a.short_who
-        ? `удержано с ${a.short_who}${a.short_amount ? ' · ' + fmt(a.short_amount) + ' AED' : ''}`
-        : 'за счёт компании');
-    if(over && a.over_resolved){
-      if(a.over_moved) tail.push(`внесено на район ${fmtQty(a.over_moved)}`);
-      if(a.over_restored) tail.push(`возвращено в учёт ${fmtQty(a.over_restored)}`);
-    }
-  }
-  const meta = [a.finished_by || a.started_by || '', a.minutes != null ? _hstDur(a.minutes) : '']
-    .filter(Boolean).join(' · ');
-  return `<button class="hst-r" onclick="stkAuditOpen(${i})">
-    <span class="hst-b"><b>${escS(_hstCal(_audDate(a)))}${meta ? `<s>${escS(meta)}</s>` : ''}</b>
-      <i class="${cls}">${escS(res)}</i>${tail.length
-        ? `<i class="${pend ? 'dn' : ''}">${escS(tail.join(' · '))}</i>` : ''}</span>
-    <span class="hst-v"><b>${fmtQty(a.scan_qty || 0)}<u>бут</u></b></span>
-    <em>${_SC_CHEV}</em>
-  </button>`;
-}
-
-async function stkAuditOpen(i){
-  const a = (STK.audits || [])[i]; if(!a) return;
-  let rep;
-  try{ rep = await ownerApi.ownerFetch('/api/owner/stock/audit/report',
-        {params:{district: a.district, day: a.day}}); }
-  catch(e){ _toast('Отчёт не найден'); return; }
-  STK.district = a.district; STK.repFrom = 'audits';
-  STK.hstOpen = STK.hstOpen || {}; STK.hstOpen[a.district] = true;   // вернёмся — район раскрыт
-  audReport(rep);
 }
 
 // ── перемещение сканом ──────────────────────────────────────────────────────
@@ -24650,8 +24164,11 @@ function barSync(){
   acc.classList.toggle('bar-on', acc.classList.contains('show') && !!ACC_VIEW
     && ACC_VIEW !== 'order' && ACC_VIEW !== 'checklist'
     && _footEmpty('accFoot') && !_camIn(acc));
+  // У страниц ревизии (новый вид) подвала склада нет — нужна ли под страницей
+  // полоса, говорит она сама (rvnPainted): выбор района, история, закрытый отчёт.
   stk.classList.toggle('bar-on', stk.classList.contains('show')
-    && !BAR_SKIP_STK.has(STK.view || '') && _footEmpty('stkFoot') && !_camIn(stk));
+    && !BAR_SKIP_STK.has(STK.view || '') && !_camIn(stk)
+    && (stk.classList.contains('rvn') ? stk.dataset.rvBar === '1' : _footEmpty('stkFoot')));
   cklBar();
 }
 // Наблюдатель зовёт barSync прямо: все изменения одной задачи приходят одной
@@ -25348,7 +24865,6 @@ async function chkAudit(){
     document.getElementById('stkOv').classList.add('show');
     _navSave();
     try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
-    STK.hstOpen = {};
     await stkAudits(null, 'checklist');
     return;
   }
@@ -25378,33 +24894,11 @@ async function audReportOpen(district, day, from){
   document.getElementById('stkOv').classList.add('show');
   _navSave();
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
-  STK.view = 'report'; STK.repFrom = from;
-  _stkHead('Ревизия', 'загрузка…', false);
-  document.getElementById('stkMid').innerHTML = '<div class="stk-empty">Загрузка…</div>';
-  let rep;
-  try{ rep = await ownerApi.ownerFetch('/api/owner/stock/audit/report',
-        {params:{district, day}}); }
-  catch(e){
-    if(_audOfDriver(day)){
-      // Своего листа у этой ревизии в STAR нет: отчёт либо есть, либо водитель
-      // возобновил её и досчитывает.
-      if(STK.view !== 'report') return;
-      if(((e || {}).payload || {}).error){ _toast('Водитель возобновил ревизию'); stkBack(); }
-      else document.getElementById('stkMid').innerHTML =
-        loadFail(`audReportOpen('${escS(district)}','${escS(day)}','${escS(from || '')}')`, 'Отчёт не загрузился');
-      return;
-    }
-    // Отчёта нет — ревизию возобновили или ещё не завершили: показываем, что
-    // с ней сейчас, на странице района.
-    _toast('Отчёта нет — ревизия идёт');
-    STK.sheetFrom = from;           // с чек-листа или из кнопки бота — «назад» наружу, а не к выбору района
-    await audOpen(district);
-    return;
-  }
-  if(STK.view !== 'report') return;            // пока ехало — ушли
-  await stkLoadContext();
-  STK.district = district; STK.repFrom = from; STK.audFocus = district; STK.audFrom = 'stock';
-  audReport(rep);
+  // Отчёта может не быть — ревизию возобновили или ещё не завершили: у ревизии
+  // водителя своего листа в STAR нет (скажем и вернёмся), у обычной покажем,
+  // что с ней сейчас, на листе района (rvnLoad, страница «report», direct).
+  await rvnRoot({p: 'report', district, day, direct: true, head: _rvnHead(_rvnDist(district), 'Отчёт')},
+                from || 'stock');
 }
 
 function chkNoscan(row){
@@ -47273,38 +46767,6 @@ function qrDelRowInfo(i){
     escS(e.what || ''),
     [_when(e.at), e.who, _placeName(e.where)].filter(Boolean).map(escS).join(' · '))));
   scanInfo(r.name || r.label, st[0], st[1], rows);
-}
-
-// Бутылка, которую не нашли на ревизии, — та же карточка, что при проверке
-// бутылки: что за позиция, где числится, метка и код, и вся её жизнь с
-// сервера — заведена, переезды, проверки, списание (владелец, 24 сен 2026:
-// «он сможет просмотреть информацию о бутылке, которую не нашёл? что должна
-// быть такая-то бутылка, она была внесена тогда-то — как при проверке»).
-async function audBottle(code, pid){
-  scanInfo('Бутылка ' + code, 'смотрю…', 'warn', [_siRow('Код', escS(code), 'mono')]);
-  let d = null;
-  try{ d = await ownerApi.ownerFetch('/api/owner/qr/code/' + encodeURIComponent(code)); }
-  catch(e){
-    scanInfo('Бутылка ' + code, e && e.status === 404 ? 'нет в реестре' : 'не открылась', 'bad',
-      [_siTap('‹ Назад', 'к списку ненайденных', `audMissing('${escS(pid)}')`)]);
-    return;
-  }
-  const где = d.district ? _distName(d.district) : '';
-  const ст = {active:['числится на складе','ok'], written:['списана','bad'],
-              sold:['ушла с заказом','warn'], deleted:['убрана из реестра','bad']}[d.status || 'active']
-           || ['', ''];
-  const rows = [
-    _siTap('‹ Назад', 'к списку ненайденных', `audMissing('${escS(pid)}')`),
-    _siRow('Позиция', escS(d.product_name || '')),
-    _siRow('Район', escS(где)),
-    _siRow('Метка', escS(d.label || ''), 'mono'),
-    _siRow('Код', escS(code), 'mono'),
-  ];
-  (d.story || []).forEach(e => rows.push(_siRow(
-    escS(e.what || ''),
-    [_when(e.at), e.who, _placeName(e.where)].filter(Boolean).map(escS).join(' · '))));
-  rows.push(_siRow('Камера её не видела', 'на этой ревизии'));
-  scanInfo(d.product_name || d.label || code, ст[0], ст[1], rows);
 }
 
 // ─── Поставка ───────────────────────────────────────────────────────────────

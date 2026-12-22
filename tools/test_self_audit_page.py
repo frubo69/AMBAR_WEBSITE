@@ -4,14 +4,17 @@
 проводит, смену можно открыть, если все остальные требования тоже соблюдены. То есть
 это должен быть один из пунктов»).
 
-Исполняем настоящий код driver/index.html под node, ответы сервера — по команде:
+Исполняем настоящий код driver/index.html под node, ответы сервера — по команде
+(экран ревизии в пункте D — на стенде tools/aud_lens_stand.js: с 22 дек 2026 лист
+и отчёт рисует общий модуль vendor/ambar-rev.js, и там он настоящий):
   A. Замок: пункта нет — экран прежний; не проведена — «Смену пока не открыть», среди
      шагов «Саморевизия», большая кнопка ведёт в ревизию, а не в открытие; идёт —
      «Продолжить»; проведена — снова «Открыть смену». Остальные требования держат.
   B. Вкладка «Смена» — те же слова и та же кнопка.
   C. Сервер отказал (need_audit) — сказано почему, смена перечитана.
-  D. Ревизия со смены: экран поднят над замком, после «Завершить» внизу «К открытию
-     смены», закрыли — замок перечитан. С «Товара» — всё как было.
+  D. Ревизия со смены: экран поднят над замком, после «Завершить» под отчётом
+     «К открытию смены», нажали — замок перечитан, смену можно открыть. С «Товара» —
+     не поднят, под отчётом пусто, смену не перечитываем.
   E. Имя водителя — не разметка.
 
     python3 tools/test_self_audit_page.py
@@ -80,7 +83,7 @@ const S = new Function('document', 'drvApi', 'toast', `
 const чисто = h => h.replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 const СМЕНА = o => ({day: '2026-12-21', working: true, opened: false, closed: false, after_close: false, district_open: true, late_hour: 18,
   geo: {ok: true, stream: true, watch_ok: true, left_min: 60}, must: [], car_need: false, car_plate: '', car_why: '', ...(o || {})});
-const САМО = o => ({self_audit: {code: 'B1', name: 'JVC', need: true, state: 'idle', by: '', at: '', ...(o || {})}});
+const САМО = o => ({self_audit: {code: 'B1', name: 'Первый', need: true, state: 'idle', by: '', at: '', ...(o || {})}});
 const ИДЁТ = {state: 'running', by: 'Водитель Б', at: '2026-12-21T08:20:00+00:00'}, ЕСТЬ = {state: 'done', need: false, by: 'Водитель Б', at: '2026-12-21T08:55:00+00:00'};
 // Замок: что на нём написано, какие шаги и что делает большая кнопка.
 const замок = sh => { S.tab('orders'); S.sh(sh); S.shPaint(); const go = DOM.shGo, l = DOM.shList.innerHTML;
@@ -93,7 +96,7 @@ const вкладка = sh => { S.tab('shift'); S.sh(sh); S.shPaint(); const h = 
     шаги: [...h.matchAll(/<div class="st ([^"]*)">[\s\S]*?<b class="st-t">([^<]*)<\/b><i class="st-s">([^<]*)<\/i>[\s\S]*?<span class="st-k [^"]*">([\s\S]*?)<\/span>[\s\S]*?<(button|div) class="st-r[^"]*"([^>]*)>([\s\S]*?)<\/\5>/g)]
       .map(m => [m[1], m[2], m[3], чисто(m[4]), чисто(m[7]), (m[6].match(/onclick="([^"]*)"/) || [0, ''])[1]]),
     кнопка: [k[2], !/ disabled/.test(k[1]), (k[1].match(/onclick="([^"]*)"/) || [])[1]]}; };
-const лист = state => ({ok: true, district_code: 'B1', district_name: 'JVC', day: '2026-12-21.d01', coded: 1, totals: {positions: 1, scan_qty: 1}, scan: {total: 1, odd: 0},
+const лист = state => ({ok: true, district_code: 'B1', district_name: 'Первый', day: '2026-12-21.d01', coded: 1, totals: {positions: 1, scan_qty: 1}, scan: {total: 1, odd: 0},
   rows: [{id: 'p1', no: 1, name: 'Absolut', unit: 1, expected: 1, coded: 1, actual: 1, diff: 0, noqr: 0, other: 0, zero: 0, missing: []}], sessions: [],
   audit: {state, date: '2026-12-21', started_at: ИДЁТ.at, started_by: 'Водитель Б', finished_at: ЕСТЬ.at, finished_by: 'Водитель Б', note: '', alien: 0, alien_codes: [], short: [], over: []}});
 
@@ -114,16 +117,27 @@ const лист = state => ({ok: true, district_code: 'B1', district_name: 'JVC',
   замок(СМЕНА()); ПОШЛО.length = 0; СКАЗАНО.length = 0;
   отвечает = (p, м) => { if(p === 'shift/open') throw Object.assign(new Error('409'), {payload: {error: 'need_audit'}}); return СМЕНА(САМО()); };
   await S.shOpen(); O.отказ = [СКАЗАНО.slice(), ПОШЛО.slice(), DOM.shT.textContent, DOM.shGo.textContent, DOM.shGo.disabled];
-  // D
+  // D. Замок — тот же, что выше; экран ревизии — на стенде страниц (настоящие раздел
+  // ревизии и модуль). Их связывают две дороги: кнопка замка зовёт shAudit, а экран
+  // ревизии, закрываясь, зовёт shLoad — здесь это shLoad замка.
   let провели = false;
-  отвечает = p => p === 'shift' ? СМЕНА(САМО(провели ? ЕСТЬ : {})) : p.startsWith('audit/brief') ? {state: 'idle'} : лист(провели ? 'pending' : 'running');
+  отвечает = p => СМЕНА(САМО(провели ? ЕСТЬ : {}));
   await S.shLoad(); ПОШЛО.length = 0;
-  await DOM.shGo.onclick(); await flush();
-  O.вошли = [S.вид(), DOM.audScr.classList.contains('show'), DOM.audScr.classList.contains('lift'), ПОШЛО.slice()];
-  провели = true; await S.audOpen(); S.audReport(); O.внизу = чисто(DOM.audBot.innerHTML); O.внизу_ведёт = (DOM.audBot.innerHTML.match(/onclick="([^"]*)"/) || [])[1];
-  ПОШЛО.length = 0; S.audClose(); await flush(); await flush();
-  O.вышли = [S.вид(), DOM.audScr.classList.contains('show'), DOM.audScr.classList.contains('lift'), ПОШЛО.includes('GET shift'), DOM.shGo.textContent, DOM.shGo.disabled];
-  ПОШЛО.length = 0; await S.audOpen(); O.с_товара = [DOM.audScr.classList.contains('lift')]; S.audReport(); O.с_товара.push(DOM.audBot.innerHTML); S.audClose(); await flush();
+  O.замок_ведёт = [DOM.shGo.textContent, (DOM.shGo.onclick || {}).name];
+  const {makeStand} = require(process.argv[3]);
+  const R = makeStand({root: process.argv[4], role: 'driver', page: process.argv[2], T0: Date.UTC(2026, 11, 21, 9, 0),
+    respond: (имя, т, м) => { if(имя === '/finish') провели = true;
+      return имя === '/brief' ? {state: провели ? 'pending' : 'running', district_code: 'B1', district_name: 'Первый', off: false} : лист(провели ? 'pending' : 'running'); }});
+  R.G.shLoad = () => { R.said.push('shLoad'); return S.shLoad(); };
+  const экран = () => [R.view(), R.one('#audScr').classList.contains('show'), R.one('#audScr').classList.contains('lift')];
+  await R.openSheet({shift: true});
+  O.вошли = [...экран(), R.sent().map(x => x.m + ' ' + x.name), R.head(), R.foot()];
+  R.go('finish'); await R.run(100); R.answer(true, ''); await R.run(400); await flush();
+  O.внизу = [R.page(), R.foot(), R.gos().filter(x => x !== 'back' && !/^tab\./.test(x)), ПОШЛО.slice()];
+  ПОШЛО.length = 0; R.tapSheet('К открытию смены'); await R.run(100); await flush(); await flush();
+  O.вышли = [...экран(), ПОШЛО.includes('GET shift'), DOM.shGo.textContent, DOM.shGo.disabled];
+  ПОШЛО.length = 0; await R.openSheet(); O.с_товара = [экран()[2], R.go('report')]; await R.run(400);
+  O.с_товара.push(R.page(), R.foot(), R.gos().includes('shift')); R.eval('audClose()'); await R.run(100); await flush();
   O.с_товара.push(ПОШЛО.includes('GET shift'));
   console.log(JSON.stringify(O));
 })().catch(e => { console.error(e); process.exit(1); });
@@ -134,7 +148,7 @@ def прогон(page):
     with tempfile.TemporaryDirectory() as d:
         js = os.path.join(d, "p.js")
         open(js, "w", encoding="utf-8").write(УЗЕЛ)
-        r = subprocess.run(["node", js, page], capture_output=True, text=True, timeout=60)
+        r = subprocess.run(["node", js, page, os.path.join(ROOT, "tools", "aud_lens_stand.js"), ROOT], capture_output=True, text=True, timeout=120)
     if r.returncode or not r.stdout.strip():
         print(r.stderr[-2500:]); print("НЕ ПРОШЛИ: node"); sys.exit(1)
     o = json.loads(r.stdout.strip().splitlines()[-1])
@@ -157,14 +171,14 @@ if __name__ == "__main__":
     н = З["не_проведена"]
     eq("не проведена: заголовок", (н["виден"], н["t"], н["s"]), (True, "Смену пока не открыть", "Сначала саморевизия района"))
     eq("шаг: район и «ещё не проведена»", н["шаги"],
-       [[True, "Отметка оператора", "Отмечено — питание за рабочий день."], [False, "Саморевизия", "B1 JVC Ещё не проведена"]])
+       [[True, "Отметка оператора", "Отмечено — питание за рабочий день."], [False, "Саморевизия", "B1 Первый Ещё не проведена"]])
     eq("осталась одна она", (н["шапка"].endswith("Осталась саморевизия."), н["плашка"]), (True, "Проведёте саморевизию — смену можно будет открыть."))
     eq("большая кнопка — в ревизию, «Открыть смену» на экране нет", н["кнопка"], ПРОВЕСТИ)
     eq("идёт: с какого времени и кто", (САМ(З, "идёт"), З["идёт"]["кнопка"]),
-       ([[False, "Саморевизия", "B1 JVC Идёт с 12:20 · Водитель Б"]], ["Продолжить саморевизию", True, "shAudit"]))
+       ([[False, "Саморевизия", "B1 Первый Идёт с 12:20 · Водитель Б"]], ["Продолжить саморевизию", True, "shAudit"]))
     п = З["проведена"]
     eq("проведена: галочка, кто и когда, снова «Открыть смену»", (п["t"], САМ(З, "проведена"), п["шапка"].endswith("Всё готово."), п["кнопка"]),
-       ("Смена не открыта", [[True, "Саморевизия", "B1 JVC Проведена в 12:55 · Водитель Б"]], True, ОТКРЫТЬ))
+       ("Смена не открыта", [[True, "Саморевизия", "B1 Первый Проведена в 12:55 · Водитель Б"]], True, ОТКРЫТЬ))
     eq("без трансляции и без отметки: сколько осталось; провести можно уже сейчас",
        [(З[k]["шапка"].split("Осталось ")[-1], З[k]["кнопка"]) for k in ("без_гео", "без_отметки", "ни_того_ни_другого")],
        [("два шага.", ПРОВЕСТИ), ("два шага.", ПРОВЕСТИ), ("три шага.", ПРОВЕСТИ)])
@@ -177,13 +191,13 @@ if __name__ == "__main__":
        (["1. Отметка оператора", "2. Геопозиция", "3. Открыть смену"], ["Открыть смену", True, "shOpen()"]))
     eq("пустое поле — то же самое", В["null"], В["нет"])
     eq("не проведена: шаг ведёт в ревизию", САМ(В, "не_проведена"),
-       [["now", "3. Саморевизия", "Без неё смену не открыть", "Ожидание", "B1 JVC Ещё не проведена", "shAudit()"]])
+       [["now", "3. Саморевизия", "Без неё смену не открыть", "Ожидание", "B1 Первый Ещё не проведена", "shAudit()"]])
     eq("после неё — «Открыть смену», ещё не сейчас", (В["не_проведена"]["шаги"][-1][:3], В["не_проведена"]["кнопка"]),
        (["", "4. Открыть смену", "Когда район открыт, саморевизия проведена и трансляция идёт. Открывать — до 18:00"],
         ["Провести саморевизию", True, "shAudit()"]))
-    eq("идёт", (САМ(В, "идёт")[0][3:], В["идёт"]["кнопка"][0]), (["Идёт", "B1 JVC Идёт с 12:20 · Водитель Б", "shAudit()"], "Продолжить саморевизию"))
+    eq("идёт", (САМ(В, "идёт")[0][3:], В["идёт"]["кнопка"][0]), (["Идёт", "B1 Первый Идёт с 12:20 · Водитель Б", "shAudit()"], "Продолжить саморевизию"))
     eq("проведена: готово, никуда не ведёт, смену можно открыть", (САМ(В, "проведена")[0], В["проведена"]["шаги"][-1][0], В["проведена"]["кнопка"]),
-       (["ok", "3. Саморевизия", "Без неё смену не открыть", "Готово", "B1 JVC Проведена в 12:55 · Водитель Б", ""], "now", ["Открыть смену", True, "shOpen()"]))
+       (["ok", "3. Саморевизия", "Без неё смену не открыть", "Готово", "B1 Первый Проведена в 12:55 · Водитель Б", ""], "now", ["Открыть смену", True, "shOpen()"]))
     eq("проведена, но нет трансляции — «Открыть смену» неактивна", В["проведена_без_гео"]["кнопка"][:2], ["Открыть смену", False])
 
     print("C. Отказ сервера")
@@ -191,10 +205,15 @@ if __name__ == "__main__":
        [["Сначала саморевизия района"], ["POST shift/open", "GET shift"], "Смену пока не открыть", "Провести саморевизию", False])
 
     print("D. Ревизия со смены")
-    eq("открылась над замком", O.get("вошли"), ["sheet", True, True, ["GET audit"]])
-    eq("после «Завершить» внизу отчёта — «К открытию смены»", (O.get("внизу"), O.get("внизу_ведёт")), ("К открытию смены", "audClose()"))
-    eq("закрыли — замок перечитан, смену можно открыть", O.get("вышли"), ["", False, False, True, "Открыть смену", False])
-    eq("с «Товара»: не поднята, под отчётом пусто, смену не перечитываем", O.get("с_товара"), [False, "", False])
+    eq("кнопка замка ведёт в ревизию", O.get("замок_ведёт"), ["Провести саморевизию", "shAudit"])
+    eq("открылась над замком: лист района одним запросом, идёт — «Завершить» и «Продолжить»", O.get("вошли"),
+       ["sheet", True, True, ["GET "], ["B1 · Первый", "Идёт с 12:20 · Водитель Б"], ["Завершить", "Продолжить"]])
+    eq("после «Завершить» — отчёт, под ним одна кнопка «К открытию смены»; замок перечитан уже сейчас", O.get("внизу"),
+       ["report", ["К открытию смены"], ["shift"], ["GET shift"]])
+    eq("«К открытию смены» — экран закрыт и опущен, замок перечитан, смену можно открыть", O.get("вышли"),
+       ["", False, False, True, "Открыть смену", False])
+    eq("с «Товара»: не поднята, отчёт открыт, под ним пусто, смену не перечитываем", O.get("с_товара"),
+       [False, True, "report", [], False, False])
 
     print("E. Имя")
     eq("имя — не разметка: замок и вкладка", (O["имя"], O["имя2"]), (True, True))

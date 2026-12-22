@@ -7,8 +7,11 @@
  * странице, — вместе с её настоящими SCAN (его _loop решает, новый это код,
  * тот же или к нему вернулись, и читает только окно прицела), SFX и
  * транспортом (owner/api.js, driver/api.js). У водителя исполняется весь раздел
- * ревизии: лист, подходы, вопросы. У старшего лист подменён: он сидит в общем
- * экране склада.
+ * ревизии и настоящие страницы нового вида (vendor/ambar-rev.js, с 22 дек 2026):
+ * лист, подходы, вопросы, отчёт. У старшего лист по умолчанию подменён (он сидит
+ * в общем экране склада); с pages: true исполняется и его настоящий блок
+ * «Ревизия · новый вид (STAR)» с теми же страницами — тогда S.srv отвечает и на
+ * ручки листа, отчёта, истории и решений старшего (см. «страницы старшего»).
  *
  * Подменено то, чего в node нет: камера и распознавание («что в кадре» ставит
  * тест), сеть (ответы по команде), часы и таймеры (секунды идут по команде),
@@ -20,6 +23,13 @@
  *   await S.open();                      — «Продолжить сканирование»
  *   S.show('r1'); await S.run(300);      — бутылка в окне прицела, идут кадры
  *   S.card() S.film() S.total() S.cues() S.sent() S.panel() S.press('Продолжить')
+ *
+ * Страницы нового вида (корень #rv-ambar): S.page() — какая открыта, S.head() —
+ * шапка, S.body() — видимый текст страницы (S.shown(узел) — любого узла),
+ * S.foot() — кнопки нижней панели, S.gos() —
+ * что можно нажать (data-go), S.go('finish') — нажать, S.ask() — окно поверх
+ * страницы, S.answer(true | false, комментарий), S.said2() — сообщение над
+ * нижней панелью, S.type(поле, текст) — набрать в поле.
  *
  * Полка стенда (S.srv): позиции p1…p4 и реестр кодов по первой букве —
  *   r → p1 своего района, a → p2, c → p3 (пиво, код — полкоробки), n → p4 (без
@@ -38,8 +48,15 @@ def('isConnected', {get(){ for(let n = this; n; n = n.parentElement) if(n === th
 def('nextElementSibling', {get(){ const c = this.parentElement ? this.parentElement.children : []; return c[c.indexOf(this) + 1] || null; }});
 def('style', {get(){ return this._style; },
   set(v){ this._style = Object.defineProperties(v, {setProperty: {value(k, x){ this[k] = x; }}, removeProperty: {value(k){ delete this[k]; }}}); }});
-P.prepend = function(n){ n.remove(); n.parentElement = this; this.childNodes.unshift(n); };
-P.before = function(n){ const p = this.parentElement; n.remove(); n.parentElement = p; p.childNodes.splice(p.childNodes.indexOf(this), 0, n); };
+// Наблюдатель за детьми узла (MutationObserver, только childList): лист ревизии
+// так убирает строку итога, которую сканер кладёт в него после выхода, и говорит
+// её своим сообщением. Как в браузере, узнаёт не сразу, а следующим шагом.
+class Watch { constructor(fn){ this.fn = fn; } observe(el){ (el._watch = el._watch || []).push(this); } disconnect(){} }
+const added = (parent, n) => { for(const w of (parent && parent._watch) || []) Promise.resolve().then(() => w.fn([{addedNodes: [n]}])); };
+P.prepend = function(n){ n.remove(); n.parentElement = this; this.childNodes.unshift(n); added(this, n); };
+P.before = function(n){ const p = this.parentElement; n.remove(); n.parentElement = p; p.childNodes.splice(p.childNodes.indexOf(this), 0, n); added(p, n); };
+const appendChild = P.appendChild;
+P.appendChild = function(n){ const r = appendChild.call(this, n); added(this, n); return r; };
 P.append = function(...n){ n.forEach(x => this.appendChild(x)); };
 P.play = async function(){};
 // Нажатие всплывает к предкам, как в браузере: сканер слушает его на корне своего
@@ -66,15 +83,21 @@ def('videoWidth', {get(){ return this.srcObject ? stand(this).layout.frame.w : 0
 def('videoHeight', {get(){ return this.srcObject ? stand(this).layout.frame.h : 0; }});
 P.getContext = function(){ const S = stand(this);
   return {drawImage(v, sx, sy, sw, sh){ S.crop = {sx, sy, sw, sh}; }, getImageData: () => ({data: null})}; };
-P.animate = function(frames, o){ stand(this).motion.push([(this.className || this.tagName.toLowerCase()).split(' ')[0], o.duration]);
-  return {cancel(){}, onfinish: null}; };
+// Движение. У сканера оно только записывается. Страницы нового вида по концу
+// движения убирают остаток заготовки — у них оно кончается по часам стенда.
+P.animate = function(frames, o){ const S = stand(this), a = {cancel(){}, onfinish: null};
+  if(this.closest('#rv-ambar')){ if(S.setT) S.setT(() => { if(a.onfinish) a.onfinish(); }, (o.duration || 0) + (o.delay || 0)); }
+  else S.motion.push([(this.className || this.tagName.toLowerCase()).split(' ')[0], o.duration]);
+  return a; };
 
 const flush = () => new Promise(r => setImmediate(r));
 const num = n => Math.round(n * 100) / 100;
 
-function makeStand({root, role, page, reduced = false, T0 = Date.UTC(2026, 11, 22, 10, 0, 0), respond = null}){
+function makeStand({root, role, page, rev, pages = false, reduced = false, T0 = Date.UTC(2026, 11, 22, 10, 0, 0), respond = null}){
   const star = role === 'star';
   page = page || path.join(root, star ? 'owner' : 'driver', 'index.html');
+  // Модуль страниц нового вида: свой файл можно подставить (проверка чуткости).
+  rev = rev || process.env.AMBAR_REV_JS || path.join(root, 'vendor', 'ambar-rev.js');
   const src = fs.readFileSync(page, 'utf8');
   const need = (re, what) => { const m = src.match(re); if(!m) throw new Error('на странице нет: ' + what); return m[0]; };
   const S = {role, star, src, motion: [], warnings: [], said: [], crop: null, scene: null, frames: true, reads: 0,
@@ -109,9 +132,10 @@ function makeStand({root, role, page, reduced = false, T0 = Date.UTC(2026, 11, 2
   document.addEventListener = (t, f) => { (onDoc[t] = onDoc[t] || []).push(f); };
   document.removeEventListener = (t, f) => { onDoc[t] = (onDoc[t] || []).filter(x => x !== f); };
   document.body.innerHTML = star
-    ? '<div id="stkOv"><button id="stkBackBtn"></button><div id="stkRail"></div><div id="stkMid"></div><div id="stkBot"></div></div>'
-    : '<div id="audScr"><div id="audT"></div><div id="audS"></div><div id="audMid"></div><div id="audBot"></div></div>'
-      + '<div id="audInfo"><div id="audInfoBody"></div></div><div id="audInfoScrim"></div><div id="supScr"></div><div id="_t"></div>';
+    ? pages ? '<div id="stkOv" class="show"><div class="stk-top"><button id="stkBackBtn"></button></div><div id="stkRail"></div>'
+              + '<div class="stk-mid" id="stkMid"></div><div id="stkFoot"></div></div><div id="accOv"></div>'
+            : '<div id="stkOv"><button id="stkBackBtn"></button><div id="stkRail"></div><div id="stkMid"></div><div id="stkBot"></div></div>'
+    : '<div class="sup-scr" id="audScr"><div class="stk-mid" id="audMid"></div></div><div id="supScr"></div><div id="_t"></div>';
   S.listeners = () => ({document: Object.fromEntries(Object.entries(onDoc).map(([k, v]) => [k, v.length])),
                         window: Object.fromEntries(Object.entries(onWin).map(([k, v]) => [k, v.length]))});
 
@@ -193,9 +217,14 @@ function makeStand({root, role, page, reduced = false, T0 = Date.UTC(2026, 11, 2
     sessions(){ const by = new Map();
       for(const s of [...srv.scans.values()].sort((a, b) => a.no - b.no)){
         const x = by.get(s.ses) || {id: s.ses, n: 0, qty: 0, odd: 0, items: []}; by.set(s.ses, x);
-        x.n++; if(s.verdict !== 'alien') x.qty = num(x.qty + s.qty); if(s.verdict !== 'ok') x.odd++; }
+        x.n++; if(s.verdict !== 'alien') x.qty = num(x.qty + s.qty); if(s.verdict !== 'ok') x.odd++;
+        // Что сняли в подходе: позиция, а у бутылки другого района — ещё и чей код.
+        if(s.verdict !== 'alien'){ const hc = s.verdict === 'other' ? (srv.homes[s.home] || {}).code || '' : null;
+          const it = x.items.find(i => i.id === s.pid && (i.home_code ?? null) === hc) || x.items[x.items.push({id: s.pid, name: s.name, qty: 0, ...(hc === null ? {} : {home_code: hc})}) - 1];
+          it.qty = num(it.qty + s.qty); } }
       return [...by.values()].map((x, i) => ({...x, no: i + 1, from: srv.started, to: srv.started, by_name: 'Проверяющий'})).reverse(); },
-    sheet(){ const c = srv.counts(); srv.sheets++;
+    sheet(){ srv.sheets++; return srv.body(); },
+    body(){ const c = srv.counts();
       return {ok: true, district: here, district_code: srv.code, district_name: srv.name, day: srv.day, coded: srv.lines.reduce((a, l) => a + l.coded, 0),
         rows: srv.lines.map((l, i) => ({...l, no: i + 1, actual: c[l.id] || 0, diff: 0, other: 0, zero: 0, missing: []})),
         totals: {positions: srv.lines.length, scan_qty: srv.total()}, scan: {total: srv.scans.size, odd: 0}, sessions: srv.sessions(),
@@ -213,12 +242,39 @@ function makeStand({root, role, page, reduced = false, T0 = Date.UTC(2026, 11, 2
       else return null;
       return srv.sheet();
     },
+    // ── страницы старшего (pages: true) ──
+    // Районы «Склада», история ревизий и действия с ревизией: начать, завершить
+    // (в ответе отчёт), отменить, возобновить, начать новую, «Проверено».
+    audits: [], crew: {districts: [], seniors: []},
+    areas(){ return [{id: 'd3', code: 'B3', name: 'Третий', audit: 'idle'}, {id: here, code: srv.code, name: srv.name, audit: srv.state},
+                     {id: 'd5', code: 'B5', name: 'Пятый', audit: 'idle'}]; },
+    ownerAct(name){
+      const st = srv.state, no = error => ({status: 409, body: {error}}), ok = body => ({status: 200, body});
+      if(name === '/start'){ if(st !== 'idle') return no('finished'); srv.state = 'running'; return ok({ok: true, audit: srv.body().audit}); }
+      if(name === '/finish'){ if(st !== 'running') return no(st === 'idle' ? 'not_started' : 'finished'); if(!srv.scans.size) return no('no_scans');
+        srv.state = 'pending'; return ok(srv.body()); }
+      if(name === '/drop'){ if(st !== 'running') return no(st === 'idle' ? 'no_audit' : 'already_finished'); srv.state = 'idle'; srv.scans.clear(); return ok({ok: true}); }
+      if(name === '/reopen'){ if(st !== 'pending' && st !== 'closed') return no('not_finished'); srv.state = 'running'; return ok({ok: true}); }
+      if(name === '/restart'){ if(st === 'running') return no('not_finished');
+        srv.state = 'running'; srv.scans.clear(); srv.day = srv.day.slice(0, 10) + '.' + String((+srv.day.slice(11) || 1) + 1).padStart(2, '0'); return ok({ok: true, day: srv.day}); }
+      if(name === '/seen') return ok({ok: true});
+      return null;
+    },
   };
   // Отказ: у старшего — 409 с причиной, у водителя — 200 с ok: false.
   const refuse = error => star ? {status: 409, body: {error}} : {status: 200, body: {ok: false, error}};
   srv.answer = (m, name, b) => {
     if(name === '/scan' && m === 'GET') return {status: 200, body: srv.view()};
     if(name === (star ? '/sheet' : '') && m === 'GET') return {status: 200, body: srv.sheet()};
+    if(star && pages){
+      if(m === 'GET'){
+        if(name === '/report') return srv.state === 'pending' || srv.state === 'closed' ? {status: 200, body: srv.body()} : {status: 404, body: {error: 'not_found'}};
+        if(name === '/api/owner/stock/status') return {status: 200, body: {districts: srv.areas()}};
+        if(name === '/api/owner/qr') return {status: 200, body: {unscanned: {}}};
+        if(name === '/api/owner/stock/audits') return {status: 200, body: {audits: srv.audits}};
+        if(name === '/api/owner/staff') return {status: 200, body: srv.crew};
+      }else{ const r = srv.ownerAct(name); if(r) return r; }
+    }
     if(!star && name === '/brief' && m === 'GET') return {status: 200, body: {state: srv.state, district_code: srv.code, district_name: srv.name,
       scans: srv.scans.size, off: false, v: b.v}};
     if(m !== 'POST') return {status: 404, body: {error: 'not_found'}};
@@ -239,7 +295,8 @@ function makeStand({root, role, page, reduced = false, T0 = Date.UTC(2026, 11, 2
   S.sent = f => net.calls.filter(f || (() => true)).map(c => c.view);
   S.scans = () => S.sent(c => c.m === 'POST' && c.name === '/scan');
   const fetch = (url, init = {}) => new Promise((resolve, reject) => {
-    const u = new URL(url), m = init.method || 'GET', name = u.pathname.replace(base, '');
+    // Имя ручки — хвост после ручек ревизии («/sheet», «/scan», у водителя лист — ''); прочие — путём целиком.
+    const u = new URL(url), m = init.method || 'GET', p = u.pathname, name = p === base || p.startsWith(base + '/') ? p.slice(base.length) : p;
     const b = init.body ? JSON.parse(init.body) : Object.fromEntries(u.searchParams);
     const call = {m, name, body: b, signal: init.signal || null, auth: (init.headers || {}).Authorization || '',
       view: {m, name, ...b, ...(init.signal ? {} : {без_срока: true})}};
@@ -251,7 +308,8 @@ function makeStand({root, role, page, reduced = false, T0 = Date.UTC(2026, 11, 2
     if(hit('down')) return fail(new TypeError('Failed to fetch'));
     if(hit('deaf')) return;
     const own = (!net.only || net.only(call)) && net.next.length ? net.next.shift() : null;
-    const a = typeof own === 'function' ? own(srv.answer(m, name, b), call) : own || (respond ? respond(name, b, m, call) : srv.answer(m, name, b));
+    // respond теста может не ответить (undefined) — тогда отвечает полка стенда.
+    const a = typeof own === 'function' ? own(srv.answer(m, name, b), call) : own || (respond && respond(name, b, m, call)) || srv.answer(m, name, b);
     if(hit('lost')) return fail(new TypeError('Failed to fetch'));
     if(hit('hang')) return;
     const send = () => { if(done) return; done = true;
@@ -262,6 +320,7 @@ function makeStand({root, role, page, reduced = false, T0 = Date.UTC(2026, 11, 2
 
   // ── страница ──
   const setT = (fn, ms) => { timers.set(++tid, {at: now + (ms || 0), fn}); return tid; };
+  S.setT = setT;
   const store = {};
   const G = S.G = {
     console: {warn: (...a) => S.warnings.push(a.map(String).join(' ')), error: (...a) => S.warnings.push(a.map(String).join(' ')), log(){}},
@@ -272,7 +331,7 @@ function makeStand({root, role, page, reduced = false, T0 = Date.UTC(2026, 11, 2
     localStorage: {getItem: k => k in store ? store[k] : null, setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; }},
     navigator: {mediaDevices: {getUserMedia, enumerateDevices: async () => []}, vibrate: p => { S.log.push('vib:' + JSON.stringify(p)); return true; }},
     matchMedia: () => ({matches: reduced, addEventListener(){}, removeEventListener(){}}),
-    MutationObserver: class { observe(){} disconnect(){} },
+    MutationObserver: Watch,
     AudioContext: Audio, location: {search: '', origin: 'http://stand'},
     addEventListener: (t, f) => { (onWin[t] = onWin[t] || []).push(f); },
     removeEventListener: (t, f) => { onWin[t] = (onWin[t] || []).filter(x => x !== f); },
@@ -297,7 +356,35 @@ function makeStand({root, role, page, reduced = false, T0 = Date.UTC(2026, 11, 2
   // Блок пакета кончается строкой audDisposeLens; за ней — добавка «выход после сохранения».
   const add = src.indexOf('\n// Скан ревизии · выход после сохранения', z), addEnd = add < 0 ? -1 : src.indexOf('\n}\n', add);
   S.lensSrc = src.slice(a, add > 0 && add - z < 200 && addEnd > 0 ? addEnd + 3 : src.indexOf('\n', z + 1) + 1);
-  if(star){
+  if(star && pages){
+    // Настоящие страницы старшего: блок «Ревизия · новый вид (STAR)» целиком и входы в
+    // него (выбор района, история, отчёт одним нажатием) — тем текстом, что в странице,
+    // на настоящем модуле. Вокруг — то, что блок зовёт у остального приложения: куда
+    // ушли (S.went), что сказали всплывающим сообщением (S.said), вибрация (журнал).
+    const from = src.indexOf('\n// ── Ревизия · новый вид (STAR) ──'), to = src.indexOf('\n// ── /Ревизия · новый вид (STAR) ──');
+    if(from < 0 || to < from) throw new Error('на странице нет: блок страниц ревизии старшего');
+    S.went = [];
+    runJs(fs.readFileSync(rev, 'utf8'), 'ambar-rev.js');
+    runJs([need(/\nfunction scanLive\(id\)\{[\s\S]*?\n\}/, 'scanLive'), need(/\nfunction _calIso\(off\)\{[\s\S]*?\n\}/, '_calIso'),
+      need(/\nfunction _hmDubai\(iso\)\{[\s\S]*?\n\}/, '_hmDubai'), need(/\nconst _audOfDriver = [^\n]*/, '_audOfDriver'),
+      need(/\nasync function stkLoadContext\(\)\{[\s\S]*?\n\}/, 'stkLoadContext'), need(/\nfunction stkAuditPick\(\)\{[\s\S]*?\n\}/, 'stkAuditPick'),
+      need(/\nfunction stkAudits\(district, from\)\{[\s\S]*?\n\}/, 'stkAudits'), need(/\nfunction stkAuditOpen\(i\)\{[\s\S]*?\n\}/, 'stkAuditOpen'),
+      need(/\nasync function audReportOpen\(district, day, from\)\{[\s\S]*?\n\}/, 'audReportOpen'),
+      `var STK = {district: null, sheet: null, report: null, view: '', ses: '', sesFresh: '', audit: true, districts: null, reg: null, audits: null, auditDay: ''};
+       var CREW = null, QR_WANT = null, QR_WANT_NEW = false, ACC_VIEW = null, CKL_RETURN = false;
+       function _setRail(){} function _navSave(){} function barSync(){} function _meName(){ return 'Старший'; }
+       function qrGlare(){ return 'Блик — отведите'; } function qrTorch(){} function qrTorchShow(){}
+       function camAsk(retry){ __stand.said.push('camAsk'); retry(); }
+       function qrFlash(){ __stand.log.push('old:qrFlash'); }
+       function _audHap(k){ __stand.log.push('page:_audHap:' + k); } function _toast(t){ __stand.said.push(t); }
+       function accOpen(x){ __stand.went.push('accOpen:' + x); } function distRemember(k, id){ __stand.went.push('район:' + k + ':' + (id || '')); }
+       function stkHistory(){ STK.view = 'hist'; __stand.went.push('stkHistory'); } function stkPicker(){ STK.view = 'pick'; __stand.went.push('stkPicker'); }
+       function closeStock(){ audDisposeLens(); rvnOff(); document.getElementById('stkOv').classList.remove('show'); STK.view = ''; __stand.went.push('closeStock'); }
+       // Учётные сутки: до десяти утра по Дубаю идёт вчерашний день.
+       function _dayIsoFor(off){ return new Date(Date.now() - 6 * 3600e3 - (off || 0) * 864e5).toISOString().slice(0, 10); }`,
+      src.slice(from, to)].join('\n'), 'star-audit');
+    runJs(S.lensSrc, 'lens-star');
+  }else if(star){
     runJs(need(/\nfunction scanLive\(id\)\{[\s\S]*?\n\}/, 'scanLive') + need(/\nfunction _audU\(r\)\{[^\n]*/, '_audU')
       + need(/\nfunction _audCoded\(r\)\{[^\n]*/, '_audCoded') + need(/\nfunction audUnits\(rows\)\{[\s\S]*?\n\}/, 'audUnits'), 'star-helpers');
     // Лист ревизии старшего живёт в экране склада; здесь от него — запрос листа
@@ -318,6 +405,7 @@ function makeStand({root, role, page, reduced = false, T0 = Date.UTC(2026, 11, 2
   }else{
     const from = src.indexOf('\nvar AUDS = null;'), to = src.indexOf('\nasync function supClaim(');
     if(from < 0 || to < from) throw new Error('на странице нет: раздел ревизии водителя');
+    runJs(fs.readFileSync(rev, 'utf8'), 'ambar-rev.js');
     runJs([need(/const ICO = \{[\s\S]*?\n\};/, 'ICO'), need(/const ICO_QR = [\s\S]*?;\n/, 'ICO_QR'),
       need(/const svg = [\s\S]*?;\n/, 'svg'), need(/const esc = [\s\S]*?\]\)\);\n/, 'esc'), need(/const fmt = [^\n]*\n/, 'fmt'),
       need(/const fmtQty = [\s\S]*?\};?\n/, 'fmtQty'), need(/const _d = [\s\S]*?\};\n/, '_d'), need(/const hhmm = [\s\S]*?;\n/, 'hhmm'),
@@ -367,29 +455,54 @@ function makeStand({root, role, page, reduced = false, T0 = Date.UTC(2026, 11, 2
   S.unhide = () => { document.hidden = false; (onDoc.visibilitychange || []).slice().forEach(f => f()); };
   S.pagehide = persisted => { (onWin.pagehide || []).slice().forEach(f => f({persisted})); };
 
-  // ── лист под сканером (у водителя — настоящий) ──
+  // ── страницы нового вида: лист, отчёт и остальные (vendor/ambar-rev.js) ──
+  const real = !star || pages;                    // на экране настоящие страницы, а не подмена листа
+  const over = () => { const o = one('#rv-ambar .rv-overlay'); return o && !o.hidden ? o : null; };
+  const gos = () => document.querySelectorAll('#rv-ambar [data-go]').filter(b => seen(b) && (!over() || !!b.closest('.rv-overlay')));
+  S.page = () => { const r = one('#rv-ambar'); return r ? r.dataset.page || '' : null; };
+  S.head = () => { const h = one('#rv-ambar .rv-body > header'); return h ? [txt(h.querySelector('h2')), txt(h.querySelector('small'))] : null; };
+  // Текст страницы — то, что видно: свёрнутое (inert) и спрятанное (hidden) не читается
+  const shown = (e, out) => { for(const n of e.childNodes){
+    if(n instanceof Text){ const t = n.text.replace(/\s+/g, ' ').trim(); if(t) out.push(t); }
+    else if(!n.hidden && !n.inert) shown(n, out); } return out; };
+  S.shown = s => { const e = typeof s === 'string' ? one(s) : s; return e && seen(e) ? shown(e, []).join(' ') : null; };
+  S.body = () => S.shown('#rv-ambar .rv-body');
+  // Нижняя панель страницы: подписи кнопок (неактивная — с «(нельзя)»)
+  S.foot = () => document.querySelectorAll('#rv-ambar .rv-body > .rvfoot button').filter(seen).map(b => txt(b) + (b.disabled ? ' (нельзя)' : ''));
+  // Что можно нажать: команды видимых кнопок; при открытом окне — только его
+  S.gos = () => gos().map(b => b.dataset.go + (b.disabled ? ' (нельзя)' : ''));
+  S.go = cmd => click(gos().find(b => b.dataset.go === cmd));
+  // Окно поверх страницы: его текст; ответить — «да» (ok) или «нет» (dismiss), с комментарием
+  S.ask = () => { const o = over(); return o ? txt(o) : null; };
+  S.answer = (yes, note) => { const o = over(); if(!o) return false;
+    if(note !== undefined && o.querySelector('textarea')) o.querySelector('textarea').value = note;
+    return click(o.querySelector(yes ? '[data-go="ok"]' : '[data-go="dismiss"]')); };
+  // Сообщение над нижней панелью (пока оно на экране)
+  S.said2 = () => { const t = one('#rv-ambar .rv-toast'); return t && !t.hidden ? txt(t) : null; };
+  // Набрать в поле: значение и событие input, которое всплывает к корню страниц
+  S.type = (sel, text) => { const el = typeof sel === 'string' ? one(sel) : sel; if(!el) return false; el.value = text;
+    const ev = {type: 'input', target: el}; for(let n = el; n; n = n.parentElement) (n._listeners.input || []).slice().forEach(f => f.call(n, ev)); return true; };
+
+  // ── лист под сканером ──
   const scr = star ? '#stkOv' : '#audScr';
   const outside = b => !b.closest('#audCam');
-  // Кнопки листа: подписи тех, что видны (неактивная — с «(нельзя)»)
-  S.sheetButtons = () => document.querySelectorAll(scr + ' button').filter(b => outside(b) && seen(b) && !b.closest('.crw-ask'))
-    .map(b => txt(b) + (b.disabled ? ' (нельзя)' : ''));
-  S.tapSheet = label => click(document.querySelectorAll(scr + ' button').find(b => outside(b) && seen(b) && txt(b) === label));
+  // Кнопки листа: у настоящих страниц — нижняя панель; у подмены — все видимые
+  S.sheetButtons = () => real ? S.foot()
+    : document.querySelectorAll(scr + ' button').filter(b => outside(b) && seen(b)).map(b => txt(b) + (b.disabled ? ' (нельзя)' : ''));
+  S.tapSheet = label => click(document.querySelectorAll(scr + ' button').find(b => outside(b) && seen(b) && txt(b) === label
+    && (!real || !over() || !!b.closest('.rv-overlay'))));
   S.tap = sel => click(typeof sel === 'string' ? one(sel) : sel);
-  // Окно-вопрос листа водителя: текст и кнопки; ответить — нажать кнопку по номеру
-  S.ask = () => { const q = one('#audScr .crw-ask'); return q ? txt(q) : null; };
-  S.answer = (i, note) => { const q = one('#audScr .crw-ask'); if(!q) return false;
-    if(note !== undefined && q.querySelector('textarea')) q.querySelector('textarea').value = note;
-    return click(q.querySelectorAll('button')[i]); };
-  S.sheetText = () => txt(one(star ? '#stkMid' : '#audMid'));
-  S.head = () => star ? null : [txt(one('#audT')), txt(one('#audS'))];
+  S.sheetText = () => real ? S.body() : txt(one('#stkMid'));
 
   // ── вход в сканер ──
   // Лист едет по часам стенда. shift — дорога с закрытой смены (shAudit).
-  S.openSheet = async o => { let ok = false; (o && o.shift ? G.shAudit() : G.audOpen()).then(() => { ok = true; });
+  // Дождаться того, что страница начала (ответов и движения), — по часам стенда.
+  S.wait = async p => { let ok = false; Promise.resolve(p).then(() => { ok = true; }, () => { ok = true; });
     for(let i = 0; i < 400 && !ok; i++) await S.run(50); };
+  S.openSheet = o => S.wait(star ? G.audOpen((o && o.district) || srv.district, false, (o && o.day) || '') : o && o.shift ? G.shAudit() : G.audOpen());
   S.open = async o => {
-    if(star){ G.STK.sheet = srv.sheet(); G.STK.view = 'sheet'; }
-    else if(!G.AUDS) await S.openSheet(o);
+    if(star && !pages){ G.STK.sheet = srv.sheet(); G.STK.view = 'sheet'; }
+    else if(star ? !G.STK.sheet : !G.AUDS) await S.openSheet(o);
     G.audScanOpen(); await S.run(0);
     return S.lens();
   };

@@ -20,7 +20,11 @@
 нет вовсе. Те же огрехи проверяются на нём — в STAR и у водителя одним
 сценарием: настоящий блок сканера страницы, её SCAN и api.js исполняются на
 стенде tools/aud_lens_stand.js (камера, сеть, часы, звук и вибрация — по
-команде теста).
+команде теста). С того же дня лист под сканером — страница нового вида (пакет
+владельца «Ревизия · STAR и приложение водителя», общий модуль
+vendor/ambar-rev.js): здесь он тоже настоящий в обеих ролях — строку, которую
+сканер кладёт в лист после выхода, лист убирает и говорит сам, сообщением над
+нижней панелью.
 
   А. Не сохранилось → навели снова (или «Повторить»): скан уходит заново, тем
      же rid; «Посчитана», а не «Уже посчитана».
@@ -35,8 +39,9 @@
      открыт, сканы не берутся и кнопки под ним не нажимаются.
   З. «Убрать и выйти»: серия снята одним запросом, бутылка в окне после
      нажатия не записана, на листе одно «Убрано сканов · N».
-  И. Выход: на листе «Подход N · кодов K · учтено M» в потоке листа; скан в
-     пути — «Сохраняю сканы», после ответа выход сам; не сохранился — окно с
+  И. Выход: на листе «Подход N · K сканов · учтено M» над нижней панелью,
+     открыты «Подходы», свежий подход первый и подсвечен; скан в пути —
+     «Сохраняю сканы», после ответа выход сам; не сохранился — окно с
      «Повторить» и «Выйти без подтверждения».
   К. Ревизию завершили / отменили с другого телефона: один запрос без
      повторов, камера гаснет, сказано почему — на карточке и на листе.
@@ -46,7 +51,7 @@
      signal; сканер ревизии к ней не обращается.
   О. Один слой, одна камера, один набор слушателей — после входов и выходов.
   Р. Камеру не дали: окно с «Разрешить» и «Отмена», само не закрывается.
-  П. Вёрстка: строка о подходе живёт в потоке листа.
+  П. Вёрстка: строка сканера о подходе — обычный блок, в новом листе не видна.
 
     python3 tools/test_aud_scan_fixes.py
 """
@@ -70,11 +75,17 @@ const {makeStand} = require(process.argv[2]);
 const ROOT = process.argv[3], role = process.argv[4], page = process.argv[5], star = role === 'star';
 const O = {}, СБОЙ = [];
 const пункт = async (имя, fn) => { try{ await fn(); }catch(e){ СБОЙ.push(имя + ': ' + String(e && e.stack || e).split('\n').slice(0, 3).join(' | ')); } };
-const новый = async o => { const S = makeStand({root: ROOT, role, page, ...(o || {})}); await S.open(); S.cues(); return S; };
+const новый = async o => { const S = makeStand({root: ROOT, role, page, pages: true, ...(o || {})}); await S.open(); S.cues(); return S; };
 // Поднесли бутылку к окну прицела, подержали, убрали.
 const навести = async (S, c, ms) => { S.show(c); await S.run(ms || 500); S.away(); await S.run(1000); };
 const только_сканы = S => { S.net.only = c => c.m === 'POST' && c.name === '/scan'; };
 const имена = S => S.sent().map(x => x.m + ' ' + x.name);
+// Что лист сказал после сканера. Лист в обеих страницах настоящий (новый вид,
+// vendor/ambar-rev.js): строку, которую сканер кладёт в лист, он убирает и говорит
+// сам — сообщением над нижней панелью.
+const слово = S => S.said2();
+const свежий = S => !!S.one('#rv-ambar .session.fresh');
+const mid = star ? '#stkMid' : '#audMid';
 
 (async () => {
   await пункт('А', async () => {
@@ -131,7 +142,7 @@ const имена = S => S.sent().map(x => x.m + ' ' + x.name);
     await S.run(400);
     O.Г_после = [S.card(), S.film(), S.total(), S.cues()];
     // всё посчитано — счёт района зеленеет только теперь
-    S = makeStand({root: ROOT, role, page}); S.srv.lines = S.srv.lines.slice(0, 1); await S.open(); S.cues();
+    S = makeStand({root: ROOT, role, page, pages: true}); S.srv.lines = S.srv.lines.slice(0, 1); await S.open(); S.cues();
     for(const c of ['r1', 'r2']) await навести(S, c);
     S.cues(); S.net.lag = 1000; S.show('r3'); await S.run(700); O.Г_все_до = [S.card()[1], S.totalColor(), S.total()];
     await S.run(1100); O.Г_все = [S.card(), S.totalColor(), S.total(), S.cues()];
@@ -197,8 +208,8 @@ const имена = S => S.sent().map(x => x.m + ' ' + x.name);
     S.show('r3'); O.З_нажали = S.press('Убрать и выйти'); await S.run(100);
     O.З_сразу = [S.view(), S.live(), S.cues(), имена(S).slice(n), S.sent()[n].home, Object.keys(S.sent()[n]).sort()];
     await S.run(1500);
-    O.З_после = [S.lens(), S.note(), S.srv.scans.size, S.scans().length, S.cues()];
-    await S.run(4000); O.З_потом = S.note();
+    O.З_после = [S.lens(), слово(S), S.srv.scans.size, S.scans().length, S.cues()];
+    await S.run(4000); O.З_потом = слово(S);
     // «Продолжить»: сканы остаются, про этот район больше не спрашивают, про другой — спросят
     S = await новый();
     for(const c of ['x1', 'x2', 'x3', 'x4', 'x5']) await навести(S, c, 900);
@@ -220,22 +231,22 @@ const имена = S => S.sent().map(x => x.m + ' ' + x.name);
     for(const c of ['r1', 'c1', 'zz']) await навести(S, c);
     S.cues(); const листов = S.srv.sheets;
     O.И_нажали = [S.press('Вернуться к результату'), S.press('Вернуться к результату')]; await S.run(100);
-    O.И_сразу = [S.view(), S.live(), S.note(), S.cues(), S.srv.sheets - листов];
-    await S.run(600); O.И_лист = [S.lens(), S.note(), !!S.one('.ses-r.fresh'), S.srv.sheets - листов];
-    // строка стоит в потоке листа, прямо перед свежим подходом
-    const mid = S.one(star ? '#stkMid' : '#audMid'), строка = S.one('.rs-audit-summary');
-    const ряд = строка.parentElement.children;
-    O.И_место = [mid.contains(строка), строка.getAttribute('role'), ряд[ряд.indexOf(строка) + 1] === S.one('.ses-r.fresh')];
-    await S.run(4000); O.И_потом = S.note();
+    O.И_сразу = [S.view(), S.live(), слово(S), S.cues(), S.srv.sheets - листов];
+    await S.run(600); O.И_лист = [S.lens(), слово(S), свежий(S), S.srv.sheets - листов];
+    // строки сканера в листе нет; сообщение — статус над нижней панелью; открыты «Подходы», свежий — первый
+    const т = S.one('#rv-ambar .rv-toast');
+    O.И_место = [!S.one(mid + ' .rs-audit-summary'), т.getAttribute('role'), т.style.bottom, S.eval(star ? 'RVN.page.tab' : 'AUDRV.page.tab'),
+      S.document.querySelectorAll('#rv-ambar .session')[0] === S.one('#rv-ambar .session.fresh')];
+    await S.run(4000); O.И_потом = слово(S);
     S = await новый(); S.press('Вернуться к результату'); await S.run(700);
-    O.И_пустой = [S.lens(), S.view(), S.note(), S.cues()];
+    O.И_пустой = [S.lens(), S.view(), слово(S), S.cues()];
     // скан ещё в пути
     S = await новый(); S.net.lag = 3000; S.show('r1'); await S.run(300); S.away();
     O.И_в_пути = [S.press('Вернуться к результату')]; await S.run(100);
     O.И_в_пути.push(S.panel(), S.view(), S.press('К результату'), S.cues());
     S.net.lag = 0; await S.run(2500); O.И_ждём = [S.panel() && S.panel().title, S.view()];
     await S.run(300); O.И_дошёл = [S.view(), S.live(), S.srv.scans.size, S.cues()];
-    await S.run(700); O.И_дошёл.push(S.lens(), S.note());
+    await S.run(700); O.И_дошёл.push(S.lens(), слово(S));
     // «Назад» из этого окна — остаёмся в сканере и после ответа
     S = await новый(); S.net.lag = 3000; S.show('r1'); await S.run(300); S.away(); S.press('Вернуться к результату'); await S.run(100);
     O.И_назад = [S.press('Назад')]; S.net.lag = 0; await S.run(3500); O.И_назад.push(S.lens(), S.view(), S.panel(), S.total());
@@ -248,7 +259,7 @@ const имена = S => S.sent().map(x => x.m + ' ' + x.name);
     S.net.down = 6; S.show('r2'); await S.run(7500); S.away(); await S.run(1000); S.cues();
     S.press('Вернуться к результату'); await S.run(100);
     O.И_без = [S.panel(), S.press('Выйти без подтверждения')]; await S.run(700);
-    O.И_без.push(S.lens(), S.view(), S.note(), S.cues());
+    O.И_без.push(S.lens(), S.view(), слово(S), S.cues());
   });
 
   await пункт('К', async () => {
@@ -258,7 +269,7 @@ const имена = S => S.sent().map(x => x.m + ' ' + x.name);
       S.srv.closed = почему; S.show('r2'); await S.run(600);
       const о = O.К[почему] = {закрыт: [S.card(), S.cues(), S.scans().length, S.live(), S.film(), S.panel(), S.srv.scans.has('r2')]};
       const n = S.sent().length; S.show('r3'); await S.run(1500); о.дальше = S.sent().length - n;
-      о.выход = [S.press('Вернуться к результату')]; await S.run(700); о.выход.push(S.lens(), S.view(), S.note(), S.cues());
+      о.выход = [S.press('Вернуться к результату')]; await S.run(700); о.выход.push(S.lens(), S.view(), слово(S), S.cues());
     }
     const S = await новый(); await навести(S, 'r1'); S.cues(); S.srv.closed = 'finished';
     O.К_крестик = [S.pressChip(0, 'x')]; await S.run(400);
@@ -266,12 +277,12 @@ const имена = S => S.sent().map(x => x.m + ' ' + x.name);
   });
 
   await пункт('М', async () => {
-    let S = makeStand({root: ROOT, role, page}); S.net.only = c => c.name === '/scan' && c.m === 'GET'; S.net.down = 1;
+    let S = makeStand({root: ROOT, role, page, pages: true}); S.net.only = c => c.name === '/scan' && c.m === 'GET'; S.net.down = 1;
     await S.open(); S.cues();
     O.М_нет = [S.card(), S.total()];
     S.show('r1'); await S.run(1500); O.М_не_берёт = [S.scans().length, S.film().length, S.cues()];
     O.М_повторить = [S.press('Повторить')]; await S.run(400); O.М_повторить.push(S.card(), S.total(), S.scans().length, S.cues());
-    S = makeStand({root: ROOT, role, page}); S.net.only = c => c.name === '/scan' && c.m === 'GET'; S.net.lag = 2000; S.show('r1');
+    S = makeStand({root: ROOT, role, page, pages: true}); S.net.only = c => c.name === '/scan' && c.m === 'GET'; S.net.lag = 2000; S.show('r1');
     await S.open(); await S.run(1500); O.М_грузится = [S.card(), S.total(), S.scans().length];
     S.net.lag = 0; await S.run(1000); O.М_загрузился = [S.card(), S.total(), S.scans().length];
     // новый заход в тот же подсчёт: счёт продолжается, странные бутылки прошлого захода — в ленте, без крестика
@@ -304,7 +315,7 @@ const имена = S => S.sent().map(x => x.m + ' ' + x.name);
     S.away(); await S.run(1000); S.net.lag = 3000; S.show('r2'); await S.run(300);
     S.eval(star ? 'audDisposeLens()' : 'audClose()'); await S.run(100);
     O.О_снаружи = [S.live(), S.eval('revisionLens'), S.listeners(), !!S.scans().at(-1).оборван];
-    S.cues(); await S.run(4000); O.О_снаружи.push(S.cues().filter(x => !/^page:/.test(x)), S.note());
+    S.cues(); await S.run(4000); O.О_снаружи.push(S.cues().filter(x => !/^page:/.test(x)), слово(S));
     // приложение свернули: камера ничего не шлёт; развернули — работает
     const T = await новый(); T.hide(); T.show('a1'); await T.run(1500); O.О_свернули = [T.scans().length, T.cues()];
     T.unhide(); await T.run(400); O.О_свернули.push(T.card()[1], T.cues(), T.live());
@@ -312,7 +323,7 @@ const имена = S => S.sent().map(x => x.m + ' ' + x.name);
 
   await пункт('Р', async () => {
     // камеру не дали; счёт подхода доезжает уже при открытом окне
-    let S = makeStand({root: ROOT, role, page}); S.media.deny = true; S.net.only = c => c.name === '/scan' && c.m === 'GET'; S.net.lag = 1500;
+    let S = makeStand({root: ROOT, role, page, pages: true}); S.media.deny = true; S.net.only = c => c.name === '/scan' && c.m === 'GET'; S.net.lag = 1500;
     await S.open(); await S.run(300);
     O.Р_нет = [S.panel(), S.live(), S.total()];
     S.net.lag = 0; await S.run(1800);
@@ -320,8 +331,8 @@ const имена = S => S.sent().map(x => x.m + ' ' + x.name);
     S.media.deny = false; O.Р_разрешить = [S.press('Разрешить')]; await S.run(400);
     O.Р_разрешить.push(S.panel(), S.live(), S.card());
     S.show('r1'); await S.run(400); O.Р_разрешить.push(S.card()[1]);
-    S = makeStand({root: ROOT, role, page}); S.media.deny = true; await S.open(); S.cues();
-    O.Р_отмена = [S.press('Отмена')]; await S.run(700); O.Р_отмена.push(S.lens(), S.view(), S.live(), S.note(), S.cues());
+    S = makeStand({root: ROOT, role, page, pages: true}); S.media.deny = true; await S.open(); S.cues();
+    O.Р_отмена = [S.press('Отмена')]; await S.run(700); O.Р_отмена.push(S.lens(), S.view(), S.live(), слово(S), S.cues());
     O.Р_предупреждения = S.warnings.length;
   });
 
@@ -476,18 +487,22 @@ def проверить(роль, R):
 
     print("И. Выход")
     eq("второе нажатие, пока слой уезжает, не проходит", g("И_нажали"), [True, False])
+    # Лист настоящий (новый вид): про подход он говорит сам, своими словами
+    # («3 скана», а не «кодов 3», как строка сканера), и пустой заход называет — «Новых сканов нет».
+    подход3 = "Подход 1 · 3 скана · учтено 1,5"
     eq("лист открыт сразу, камера выключена, сказано про подход, звука нет, лист перечитан один раз", g("И_сразу"),
-       ["sheet", 0, "Подход 1 · кодов 3 · учтено 1,5", [], 1])
-    eq("слой убран; три кода — это бутылка, полкоробки и код не из реестра: «кодов 3 · учтено 1,5»", g("И_лист"),
-       [False, "Подход 1 · кодов 3 · учтено 1,5", True, 1])
-    eq("строка — в потоке листа, перед свежим подходом; для чтения с экрана это статус", g("И_место"), [True, "status", True])
-    eq("через несколько секунд строки нет", g("И_потом"), None)
-    eq("пустой заход — на листе ничего не сказано", g("И_пустой"), [False, "sheet", None, []])
+       ["sheet", 0, подход3, [], 1])
+    eq("слой убран; три кода — это бутылка, полкоробки и код не из реестра: учтено 1,5; свежий подход подсвечен", g("И_лист"),
+       [False, подход3, True, 1])
+    eq("строки сканера в листе нет; сообщение — статус над нижней панелью; открыты «Подходы», свежий — первый", g("И_место"),
+       [True, "status", "28px", 1, True])
+    eq("через несколько секунд сообщения нет", g("И_потом"), None)
+    eq("пустой заход — «Новых сканов нет»", g("И_пустой"), [False, "sheet", "Новых сканов нет", []])
     ЖДЁМ = {"title": "Сохраняю сканы", "lines": ["Дождитесь ответа перед выходом."], "buttons": ["Назад", "К результату (нельзя)"]}
     eq("скан в пути: «Сохраняю сканы», выйти нельзя, лист не открыт", g("И_в_пути"), [True, ЖДЁМ, "scan", False, []])
     eq("пока ответа нет — ждём", g("И_ждём"), ["Сохраняю сканы", "scan"])
     eq("ответ пришёл — выход сам: лист, камера выключена, бутылка на сервере, сказано про подход", g("И_дошёл"),
-       ["sheet", 0, 1, [], False, "Подход 1 · кодов 1 · учтено 1"])
+       ["sheet", 0, 1, [], False, "Подход 1 · 1 скан · учтено 1"])
     eq("«Назад» из окна ожидания — остались в сканере и после ответа", g("И_назад"), [True, True, "scan", None, "1 / 9"])
     НЕПОДТВ = {"title": "Есть неподтверждённые сканы", "lines": ["Без подтверждения · 1"],
                "buttons": ["Назад", "Повторить", "Выйти без подтверждения"]}
@@ -544,7 +559,7 @@ def проверить(роль, R):
     eq("счёт подхода доехал — окно на месте, сканер не закрылся сам, сигналов нет", g("Р_счёт"),
        ["Нужен доступ к камере", "scan", True, "0 / 9", []])
     eq("«Разрешить»: окно закрыто, камера идёт, бутылка считается", g("Р_разрешить"), [True, None, 1, НЕТ, "Посчитана"])
-    eq("«Отмена»: лист, камера выключена, на листе ничего не сказано", g("Р_отмена"), [True, False, "sheet", 0, None, []])
+    eq("«Отмена»: лист, камера выключена, на листе «Новых сканов нет»", g("Р_отмена"), [True, False, "sheet", 0, "Новых сканов нет", []])
 
 
 def main():
@@ -572,19 +587,22 @@ def main():
             ".rs-logbar{height:max(38px,calc(clamp(37px,5.7cqh,53px) - var(--rs-lost)*.55))}" in блок,
             ".rs-back{margin-top:max(7px,calc(clamp(11px,1.9cqh,18px) - var(--rs-lost)*.6))}" in блок), (1, True, True, True, True, True))
     src = open(СТРАНИЦА["star"], encoding="utf-8").read()
-    m = re.search(r"body:has\(#stkOv\.show:not\(\.scan-live\) #stkFoot \.qb-ghost\) \.toast\{bottom:calc\((\d+)px \+ var\(--safe-bottom\)\)\}", src)
-    eq("STAR: прочие сообщения листа идущей ревизии — над подвалом (подвал в две кнопки ≈ 145 px)", bool(m) and int(m.group(1)) >= 150, True)
+    # Страницы ревизии с 22 дек 2026 рисует новый вид (vendor/ambar-rev.js): свои шапка,
+    # нижняя панель и сообщения над ней; штатные шапка, районы и подвал склада под ним
+    # спрятаны, а строку сканера лист убирает и говорит сам (см. «И» у водителя).
+    eq("STAR: под новым видом ревизии штатные шапка, районы и подвал склада спрятаны",
+       src.count("#stkOv.rvn > .stk-top,#stkOv.rvn > #stkRail,#stkOv.rvn > #stkFoot{display:none}"), 1)
+    drv = open(СТРАНИЦА["driver"], encoding="utf-8").read()
+    eq("водитель: строка сканера в новом листе не видна ни на миг", drv.count("#audMid > .rs-audit-summary{display:none}"), 1)
     # Спрятанная шторка «Бутылка» стоит под нижним краем экрана поверх всего и тенью
     # (22 px вверх, размытие 50) ложится на нижние ~70 px. На золотой кнопке сканера это
     # было тёмным пятном (снято в браузере 22 дек 2026: STAR и водитель расходились
-    # только этим). У водителя своя шторка спрятана вместе с тенью (visibility:hidden).
-    eq("STAR: пока открыт сканер ревизии, спрятанная шторка «Бутылка» не бросает тень на его низ; открытая — как была",
+    # только этим). У водителя шторки «Бутылка» в экране ревизии с новым видом нет вовсе.
+    eq("STAR: пока открыт сканер ревизии, спрятанная шторка «Бутылка» не бросает тень на его низ; открытая — как была; у водителя шторки в ревизии нет",
        (src.count("body:has(#audCam.rs-live) .scan-info:not(.on){box-shadow:none}"),
         bool(re.search(r"\n\.scan-info\{[^}]*z-index:601;[^}]*box-shadow:[^;}]*0 -22px 50px rgba\(0,0,0,\.6\)[^}]*transform:translateY\(101%\)", src)),
-        bool(re.search(r"#audScr \.scan-info\{[^}]*visibility:hidden;transform:translateY\(101%\)", open(СТРАНИЦА["driver"], encoding="utf-8").read()))),
-       (1, True, True))
-    eq("STAR: идущая ревизия — единственный лист склада с серой кнопкой в подвале",
-       re.findall(r'<button class="qb qb-ghost" onclick="(aud\w+)\(\)"', src), ["audCancel"])
+        'id="audInfo"' in drv),
+       (1, True, False))
 
     print()
     if FAIL:

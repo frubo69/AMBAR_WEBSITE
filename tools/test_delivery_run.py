@@ -47,6 +47,10 @@
      «в долг», «без оплаты» и отменённый — не в счёт; чужим и после открытия турнира всем репетиции нет.
      Путь владельца целиком: тест-заказ принимает панель оператора в тест-режиме — настоящая ручка
      operator_routes.handle_accept со своим входом и своими воротами, — и мост отдаёт допуск.
+  Р. Допуск без заказа (владелец, 26 дек 2026: «сделай так чтоб мой аккаунт тоже в турнире мог
+     учавствовать», «я заказ на 300 дирхам не делал а все равно хочу»): аккаунтам владельца
+     (config.DR_FREE_IDS) зачётные заезды открыты без единого заказа — и под отбором, и когда турнир
+     открыт всем; права на приз это не даёт; остальным клиентам по-прежнему нужен заказ.
   Я. Наружу тест не ходит: карточка заказа виджетом (widget_card) заглушена, а любой запрос не на
      этот компьютер обрывается и проваливает пункт — и в основном прогоне, и в прогонах порч.
 
@@ -59,14 +63,14 @@
 
     python3 tools/test_delivery_run.py [--без-порч]
 """
-import asyncio, inspect, json, math, os, re, secrets, subprocess, sys, tempfile
+import asyncio, inspect, json, math, os, pathlib, re, secrets, subprocess, sys, tempfile
 import time as _time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 for _k in ("MONGO_URI", "BOT_TOKEN", "SUPPORT_BOT_TOKEN", "OPERATOR_BOT_TOKEN", "AMBAR_OWNER_BOT_TOKEN", "DRIVER_BOT_TOKEN"):
     os.environ[_k] = ""                                         # пусто, но задано: .env такое не перекроет — ни базы, ни телеграма
 _ТУРНИР_ENV = ("DR_INTERNAL_TOKEN", "DR_ORDERS_FROM", "DR_GIFTS_ENABLED", "DR_PRIZE_1_SKU", "DR_PRIZE_2_SKU", "DR_PRIZE_3_SKU")
-for _k in ("AMBAR_TEST_IDS", "AMBAR_FOUNDER_ID", "AMBAR_GAME_IDS", "AMBAR_WIDGET_IDS", *_ТУРНИР_ENV):
+for _k in ("AMBAR_TEST_IDS", "AMBAR_FOUNDER_ID", "AMBAR_GAME_IDS", "AMBAR_WIDGET_IDS", "AMBAR_DR_FREE_IDS", *_ТУРНИР_ENV):
     os.environ[_k] = ""
 os.environ["AMBAR_OWNER_IDS"] = "1"
 os.environ["AMBAR_TEST_ORDER_IDS"] = "1"
@@ -751,6 +755,51 @@ async def сервер():
            ((403, "test_mismatch"), (200, None), "approved", config.TEST_DRIVER_NAME, True, "pos", {584: принят}, [("approved", False)]))
     finally:
         api_server._TEST_ORDER_IDS.difference_update(тестеры); api_server._GAME_IDS.difference_update(тестеры)
+
+    if not ТИХО[0]: print("── Р. Допуск без заказа: аккаунты владельца ──")
+    api_server._rl_hits.clear()
+    хозяин, гость = 591, 592                                         # 591 — как аккаунт владельца, 592 — обычный клиент; заказов нет у обоих
+    await человек(хозяин); await человек(гость)
+    допуск = ("accepted", dr_ambar_auth.MIN_FILS, False, 0)
+    async def с_какого(uid):
+        """Время допуска (мс), как его видит сервер турнира."""
+        _, r = await внутр(app, "orders", {"accounts": [str(uid)], "tournamentId": КУБОК})
+        return [x["acceptedAt"] for x in ((r or {}).get("players") or [{}])[0].get("orders", [])]
+    async def право_на_приз(uid):
+        return await dr_ambar_auth.has_fulfilled_order(str(uid), dr_ambar_auth.MIN_FILS, мс())
+    eq("Р1 списка в .env нет — допуск без заказа у тест-заказчиков, то есть у аккаунтов владельца", api_server._DR_FREE_IDS, {1})
+    до, всем = await в_счёт(хозяин, гость), api_server._GAME_ALL
+    api_server._DR_FREE_IDS.add(хозяин)
+    try:
+        под_отбором = await в_счёт(хозяин, гость)
+        api_server._GAME_ALL = True                                 # AMBAR_GAME_IDS=* — турнир открыт всем, как на сервере
+        eq("Р2 заказов нет: аккаунту из списка мост отдаёт допуск — и под отбором, и когда турнир открыт всем; "
+           "обычному клиенту в том же запросе — ничего",
+           (до, под_отбором, await в_счёт(хозяин, гость)),
+           ({хозяин: [], гость: []}, {хозяин: [допуск], гость: []}, {хозяин: [допуск], гость: []}))
+        начало, сейчас = dr_ambar_auth._ms(os.environ["DR_ORDERS_FROM"]), await с_какого(хозяин)
+        часы_на(В_ТУРНИРЕ + 3600)
+        через_час = await с_какого(хозяин)
+        часы_на(В_ТУРНИРЕ)
+        eq("Р3 допуск — с начала турнира и на месте стоит: через час то же время, заезды не пересчитываются",
+           (сейчас, через_час), ([начало], [начало]))
+        eq("Р4 права на приз допуск без заказа не даёт", await право_на_приз(хозяин), False)
+        пакетный = api_server.web.Application()                     # мост, как его ставит пакет: про допуск без заказа магазин ему не сказал
+        dr_ambar_auth.install_dr_routes(пакетный, _проверка, api_server.INIT_DATA_MAX_AGE, allow=api_server._dr_allowed)
+        eq("Р5 мост без этого списка (как в пакете) без заказа не пускает никого", await в_счёт(хозяин, гость, мост=пакетный),
+           {хозяин: [], гость: []})
+        st, r = await заказ(хозяин, на_порог); х1 = r.get("order_id")
+        await принять(х1)
+        await db.update_order(х1, status="delivered", delivered_at=iso(), settle={"taken": ЦЕНА * ШТУК})
+        свой = ("delivered", СУММА, True, СУММА)
+        eq("Р6 настоящий заказ того же аккаунта считается как у всех: оплачен и доставлен — право на приз есть",
+           (st, await в_счёт(хозяин), await право_на_приз(хозяин)), (200, {хозяин: [свой, допуск]}, True))
+        api_server._DR_FREE_IDS.discard(хозяин)
+        eq("Р7 убрали из списка — допуска без заказа нет, настоящий заказ остался", await в_счёт(хозяин), {хозяин: [свой]})
+    finally:
+        api_server._GAME_ALL = всем
+        api_server._DR_FREE_IDS.discard(хозяин)
+        часы_на(В_ТУРНИРЕ)
 
     if not ТИХО[0]: print("── М. Одна попытка — один заказ ──")
     api_server._rl_hits.clear(); api_server._order_try_locks.clear()
@@ -1469,6 +1518,15 @@ console.log(await service.listen(port));
 """
 
 
+async def без_прыжков(зерно):
+    """Заезд без единого прыжка до столкновения — тем же ядром, что у сервера турнира из набора."""
+    js = ("const {createRun, step} = await import(process.argv[1]); const s = createRun(Number(process.argv[2]));"
+          "while (!s.dead && s.ticks < 20000) step(s, false); console.log(JSON.stringify({ticks: s.ticks, score: s.score}));")
+    ядро = pathlib.Path(НАБОР, "public", "core.mjs").resolve().as_uri()
+    p = await asyncio.create_subprocess_exec("node", "--input-type=module", "-e", js, ядро, str(зерно), stdout=asyncio.subprocess.PIPE)
+    return json.loads((await p.communicate())[0])
+
+
 async def узел_турнира():
     """Сервер турнира из набора (node) ходит в настоящие закрытые ручки моста по настоящей сети на 127.0.0.1."""
     print("── И. Сервер турнира (node) с настоящим мостом ──")
@@ -1483,8 +1541,10 @@ async def узел_турнира():
     часы_на(В_ТУРНИРЕ); турнир(True)
     мост = web.Application()
     dr_ambar_auth.install_dr_routes(мост, _проверка, api_server.INIT_DATA_MAX_AGE, allow=api_server._dr_allowed,
-                                    rehearsal=api_server._dr_rehearsal)
+                                    rehearsal=api_server._dr_rehearsal, free=api_server._dr_free)
     await открыть(521); await открыть(522); await человек(523)       # 523 — обычный клиент, «Игра» ему не открыта
+    тестер = 524                                                    # в списках «Игры» и тест-заказов, но без допуска без заказа
+    api_server._TEST_ORDER_IDS.add(тестер); api_server._GAME_IDS.add(тестер)
     runner = web.AppRunner(мост); await runner.setup()
     site = web.TCPSite(runner, "127.0.0.1", 0); await site.start()
     порт_моста = runner.addresses[0][1]
@@ -1538,14 +1598,14 @@ async def узел_турнира():
                 eq("И9 клиент без «Игры», даже с принятым заказом от порога: сервер турнира отвечает 401",
                    [(await турниру(путь, 523, тело))[0] for путь, тело in (("load", None), ("start", {"mode": "ranked", "requestId": "c" * 32}))],
                    [401, 401])
-                # ── репетиция: тест-заказ и «Эмуляция» аккаунта из отбора (клиент 1 — в списке владельца и тестер) ──
-                st, r = await заказ(1, [строка(ТОВАР, ШТУК)], test=True)
-                st, d0 = await турниру("load", 1)
+                # ── репетиция: тест-заказ и «Эмуляция» аккаунта из отбора ──
+                st, r = await заказ(тестер, [строка(ТОВАР, ШТУК)], test=True)
+                st, d0 = await турниру("load", тестер)
                 await принять(r.get("order_id"))
-                st, d = await турниру("load", 1)
+                st, d = await турниру("load", тестер)
                 eq("И10 репетиция: тест-заказ аккаунта из списка — пока ждёт, допуска нет; магазин принял — допуск есть",
                    (d0.get("me", {}).get("eligible"), st, d.get("me", {}).get("eligible")), (False, 200, True))
-                st, d = await турниру("start", 1, {"mode": "ranked", "requestId": "d" * 32})
+                st, d = await турниру("start", тестер, {"mode": "ranked", "requestId": "d" * 32})
                 eq("И11 репетиция: с тест-заказом заезд зачётный, попытка списана",
                    (st, d.get("counted"), d.get("attempts", {}).get("remaining")), (200, True, 9))
                 st, r = await заказ(522, [строка(ТОВАР, ШТУК)], payment_method="crypto_emu")
@@ -1556,13 +1616,34 @@ async def узел_турнира():
                 всем = api_server._GAME_ALL
                 api_server._GAME_ALL = True                         # AMBAR_GAME_IDS=* — турнир открыт всем
                 try:
-                    _, d = await турниру("load", 1)
-                    _, d2 = await турниру("start", 1, {"mode": "ranked", "requestId": "e" * 32})
+                    _, d = await турниру("load", тестер)
+                    _, d2 = await турниру("start", тестер, {"mode": "ranked", "requestId": "e" * 32})
                     _, d3 = await турниру("load", 521)
+                    eq("И13 турнир открыли всем — репетиция кончилась: с тест-заказом допуска нет и заезд не зачётный; у настоящего заказа допуск остался",
+                       (d.get("me", {}).get("eligible"), d2.get("counted"), d3.get("me", {}).get("eligible")), (False, False, True))
+                    # ── допуск без заказа: клиент 1 — аккаунт владельца, заказов у него нет ни одного ──
+                    await человек(1); await человек(525)
+                    _, чужой = await турниру("load", 525)
+                    _, витрина = await турниру("load?view=store", 1)
+                    st, d = await турниру("load", 1)
+                    eq("И14 турнир открыт всем: владелец без единого заказа допущен сразу — и на витрине, и в игре; обычному клиенту без заказа отказ",
+                       (await db._db.orders.count_documents({"customer_id": 1}), витрина.get("me", {}).get("eligible"),
+                        st, d.get("me", {}).get("eligible"), d.get("me", {}).get("place"), чужой.get("me", {}).get("eligible")),
+                       (0, True, 200, True, None, False))
+                    st, t = await турниру("start", 1, {"mode": "ranked", "requestId": "f" * 32})
+                    eq("И15 его заезд зачётный, попытка списана",
+                       (st, t.get("counted"), t.get("attempts", {}).get("remaining")), (200, True, 9))
+                    заезд = await без_прыжков(t.get("seed") or 0)
+                    await asyncio.sleep(заезд["ticks"] / 60 + 0.3)   # сервер сверяет, что заезд не быстрее часов
+                    st, f = await турниру("finish", 1, {"run": t.get("run"), "score": заезд["score"], "ticks": заезд["ticks"], "jumps": []})
+                    _, d = await турниру("load", 1)                  # каждый вход сверяет допуск с магазином заново
+                    _, доска = await турниру("board", 521)
+                    eq("И16 заезд доигран: сервер турнира его засчитал, владелец в таблице — и у себя, и у другого игрока",
+                       (st, f.get("accepted"), f.get("counted"), d.get("me", {}).get("place"), d.get("me", {}).get("best"),
+                        [(x.get("place"), x.get("score")) for x in доска.get("rows", [])]),
+                       (200, True, True, 1, заезд["score"], [(1, заезд["score"])]))
                 finally:
                     api_server._GAME_ALL = всем
-                eq("И13 турнир открыли всем — репетиция кончилась: с тест-заказом допуска нет и заезд не зачётный; у настоящего заказа допуск остался",
-                   (d.get("me", {}).get("eligible"), d2.get("counted"), d3.get("me", {}).get("eligible")), (False, False, True))
     finally:
         if proc and proc.returncode is None:
             proc.terminate()
@@ -1571,6 +1652,7 @@ async def узел_турнира():
             except asyncio.TimeoutError:
                 proc.kill()
         await runner.cleanup()
+        api_server._TEST_ORDER_IDS.discard(тестер); api_server._GAME_IDS.discard(тестер)
 
 
 # ── прогон ───────────────────────────────────────────────────────────────────
@@ -1662,7 +1744,8 @@ async def прогон(порча=None, полная=True):
        "        mime = \"application/octet-stream\"\n")]),
     ("закрытые ручки моста не подключены",
      [("api_server", "build_app",
-       "    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed, rehearsal=_dr_rehearsal)\n", "    pass\n")]),
+       "    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed, rehearsal=_dr_rehearsal, free=_dr_free)\n",
+       "    pass\n")]),
     ("мост не сверяет Bearer",
      [("dr_ambar_auth", "install_dr_routes", "        if len(auth) != 1 or not hmac.compare_digest(auth[0].encode(), expected):\n",
        "        if len(auth) > 1:\n")]),
@@ -1781,10 +1864,10 @@ async def прогон(порча=None, полная=True):
     ("мост без репетиции считает тест-заказ и «Эмуляцию»",
      [("dr_ambar_auth", "orders_for", "if rehearsal is not None else []\n", "if rehearsal is not None else list(accounts)\n")]),
     ("мост про репетицию магазин не спрашивает",
-     [("dr_ambar_auth", "install_dr_routes", "(await orders_for(body[\"accounts\"], rehearsal=rehearsal)).items()]}",
-       "(await orders_for(body[\"accounts\"])).items()]}")]),
+     [("dr_ambar_auth", "install_dr_routes", "(await orders_for(body[\"accounts\"], rehearsal=rehearsal, free=free)).items()]}",
+       "(await orders_for(body[\"accounts\"], free=free)).items()]}")]),
     ("магазин репетицию мосту не передаёт",
-     [("api_server", "build_app", "allow=_dr_allowed, rehearsal=_dr_rehearsal)", "allow=_dr_allowed)")]),
+     [("api_server", "build_app", "allow=_dr_allowed, rehearsal=_dr_rehearsal, free=_dr_free)", "allow=_dr_allowed, free=_dr_free)")]),
     ("репетиция не кончается, когда турнир открыт всем",
      [("api_server", "_dr_rehearsal", "    return not _GAME_ALL and await _dr_allowed(uid)\n", "    return await _dr_allowed(uid)\n")]),
     ("репетиция у любого аккаунта, а не только из отбора",
@@ -1800,6 +1883,24 @@ async def прогон(порча=None, полная=True):
     ("сбой чтения отбора роняет ответ о заказах",
      [("api_server", "handle_active_order", "        except Exception as e:                     # noqa: BLE001\n",
        "        except ZeroDivisionError as e:\n")]),
+    # ── допуск без заказа ──
+    ("допуск без заказа: мост магазин не спрашивает",
+     [("dr_ambar_auth", "install_dr_routes", "(await orders_for(body[\"accounts\"], rehearsal=rehearsal, free=free)).items()]}",
+       "(await orders_for(body[\"accounts\"], rehearsal=rehearsal)).items()]}")]),
+    ("допуск без заказа: магазин его мосту не передаёт",
+     [("api_server", "build_app", "allow=_dr_allowed, rehearsal=_dr_rehearsal, free=_dr_free)", "allow=_dr_allowed, rehearsal=_dr_rehearsal)")]),
+    ("допуск без заказа — у всех клиентов",
+     [("api_server", "_dr_free", "    return uid in _DR_FREE_IDS\n", "    return True\n")]),
+    ("допуск без заказа пропадает, когда турнир открыт всем",
+     [("api_server", "_dr_free", "    return uid in _DR_FREE_IDS\n", "    return not _GAME_ALL and uid in _DR_FREE_IDS\n")]),
+    ("допуск без заказа сдвигается на каждой сверке",
+     [("dr_ambar_auth", "orders_for", "result[key].append(_free_row(start))", "result[key].append(_free_row(now))")]),
+    ("допуск без заказа даёт право на приз",
+     [("dr_ambar_auth", "_free_row",
+       "\"completedAt\": None,\n            \"amountFils\": MIN_FILS, \"paid\": False, \"paidFils\": 0,",
+       "\"completedAt\": start,\n            \"amountFils\": MIN_FILS, \"paid\": True, \"paidFils\": MIN_FILS,"),
+      ("dr_ambar_auth", "has_fulfilled_order", "orders_for([account], session=session)",
+       "orders_for([account], session=session, free=lambda a: asyncio.sleep(0, True))")]),
     # ── одна попытка — один заказ ──
     ("повтор попытки не узнаётся",
      [("api_server", "handle_create_order", "            again = await _order_try_seen(*key)\n", "            again = None\n")]),

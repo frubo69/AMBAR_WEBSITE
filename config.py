@@ -81,6 +81,14 @@ WIDGET_IDS = set(_id_list("AMBAR_WIDGET_IDS")) or set(TEST_ORDER_IDS)
 GAME_ALL = os.getenv("AMBAR_GAME_IDS", "").strip() == "*"
 GAME_IDS = set(_id_list("AMBAR_GAME_IDS")) or set(TEST_ORDER_IDS)
 
+# ── Турнир Delivery Run: допуск без заказа (26 дек 2026) ────────────────────
+# Кому зачётные заезды открыты без заказа от 300 AED. Владелец: «сделай так чтоб
+# мой аккаунт тоже в турнире мог учавствовать» и «я заказ на 300 дирхам не делал
+# а все равно хочу» — строки в .env нет → тест-заказчики (AMBAR_TEST_ORDER_IDS,
+# то есть его аккаунты). Права на приз такой допуск не даёт: оно — только за
+# доставленным и оплаченным заказом (dr_ambar_auth.has_fulfilled_order).
+DR_FREE_IDS = set(_id_list("AMBAR_DR_FREE_IDS")) or set(TEST_ORDER_IDS)
+
 # Token for @ambar_manage_bot — the bot that launches the owner miniapp.
 # Separate from the customer BOT_TOKEN because initData is HMAC'd per-bot:
 # a miniapp launched from @ambar_manage_bot produces initData signed with

@@ -48,6 +48,7 @@ _TEST_ACCOUNTS     = TEST_ACCOUNT_IDS       # из .env: AMBAR_TEST_IDS
 # Тест-режим: у кого флажок «Тестовый заказ» и кому уходят тест-заказы (config.py)
 from config import TEST_ORDER_IDS as _TEST_ORDER_IDS, TEST_OPERATOR_IDS as _TEST_OPERATOR_IDS
 from config import GAME_ALL as _GAME_ALL, GAME_IDS as _GAME_IDS     # кнопка «Игра» в профиле клиента
+from config import DR_FREE_IDS as _DR_FREE_IDS                      # турнир: допуск без заказа
 
 # ── Crypto payments: staged rollout gate ──────────────────────────────────────
 # While CRYPTO_PAYMENTS_FOR_ALL is off, only "admin" accounts see a working
@@ -82,7 +83,8 @@ log = logging.getLogger(__name__)
 # файл на месте и списки не пустые. Сами id в журнал не пишем.
 log.info(f"[ids] фаундер: {'есть' if FOUNDER_ID else 'НЕТ'} · ÉLITE: {len(PREMIUM_IDS)} · "
          f"worldwide: {len(WORLDWIDE_IDS)} · тестовых: {len(TEST_ACCOUNT_IDS)} · "
-         f"игра в профиле: {'всем' if _GAME_ALL else len(_GAME_IDS)}")
+         f"игра в профиле: {'всем' if _GAME_ALL else len(_GAME_IDS)} · "
+         f"турнир без заказа: {len(_DR_FREE_IDS)}")
 
 CORS_HEADERS = {
     "Access-Control-Allow-Origin":  "*",
@@ -2080,6 +2082,12 @@ async def _dr_rehearsal(uid: int) -> bool:
     return not _GAME_ALL and await _dr_allowed(uid)
 
 
+async def _dr_free(uid: int) -> bool:
+    """Кому допуск к зачётным заездам без заказа (config.DR_FREE_IDS) — аккаунтам владельца.
+    Действует всегда, открыт турнир всем или только отбору. Права на приз не даёт."""
+    return uid in _DR_FREE_IDS
+
+
 async def handle_me(request: web.Request) -> web.Response:
     """Returns ban status, referral points, and card type (founder/premium/standard)."""
     if request.method == "OPTIONS":
@@ -3221,7 +3229,7 @@ def build_app() -> web.Application:
     # решение принимали мы, а не транспорт.
     app = web.Application(client_max_size=4 * 1024 * 1024)
     from dr_ambar_auth import install_dr_routes
-    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed, rehearsal=_dr_rehearsal)
+    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed, rehearsal=_dr_rehearsal, free=_dr_free)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
 

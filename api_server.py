@@ -2088,6 +2088,13 @@ async def _dr_free(uid: int) -> bool:
     return uid in _DR_FREE_IDS
 
 
+async def _dr_bonus(uids) -> dict:
+    """Попытки турнира за друзей. Владелец, 26 дек 2026: «за каждого приглашенного в бот друга
+    который запустил приложение выдавать +5 попыток». Друг — новый в боте человек; заказ его не нужен."""
+    from dr_notices import RUNS_PER_FRIEND
+    return {uid: n * RUNS_PER_FRIEND for uid, n in (await db.friends_opened(uids)).items()}
+
+
 async def handle_me(request: web.Request) -> web.Response:
     """Returns ban status, referral points, and card type (founder/premium/standard)."""
     if request.method == "OPTIONS":
@@ -2115,6 +2122,12 @@ async def handle_me(request: web.Request) -> web.Response:
         log.warning(f"ban check /api/me failed: {e}")
         banned = False
         ref_points = 0
+    # Приглашённый другом впервые открыл приложение — пригласившему +5 попыток турнира (_dr_bonus).
+    try:
+        if user_doc and user_doc.get("referred_new") and not user_doc.get("ref_opened_at") and not banned:
+            await db.friend_opened(uid)
+    except Exception as e:                               # noqa: BLE001
+        log.warning(f"[турнир] запуск приложения приглашённым не записан: {type(e).__name__}")
 
     # Determine card type server-side (IDs never leave the server)
     if uid == _FOUNDER_ID:
@@ -3229,7 +3242,9 @@ def build_app() -> web.Application:
     # решение принимали мы, а не транспорт.
     app = web.Application(client_max_size=4 * 1024 * 1024)
     from dr_ambar_auth import install_dr_routes
-    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed, rehearsal=_dr_rehearsal, free=_dr_free)
+    import dr_notices
+    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed, rehearsal=_dr_rehearsal, free=_dr_free,
+                      friends=_dr_bonus, notices=dr_notices.deliver)
     app.on_startup.append(on_startup)
     app.on_cleanup.append(on_cleanup)
 

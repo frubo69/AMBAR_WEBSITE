@@ -33,7 +33,7 @@ export function attachStore(shop){
       region._back=!!shop.telegram?.BackButton?.isVisible;
       shop.closeDetails();region.hidden=false;document.body.classList.add('dr-playing');
       shop.telegram?.BackButton?.onClick(goBack);shop.telegram?.BackButton?.show();
-      game=mountGame(region,{...bridge,destroy:()=>{}});
+      game=mountGame(region,{...bridge,invite:shop.invite,destroy:()=>{}});
       render();region.focus({preventScroll:true});
     }catch{shop.warn(lang==='ru'?'Игра временно недоступна':'Game temporarily unavailable');if(!region.hidden)close()}
     finally{loadingGame=false}

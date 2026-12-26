@@ -14,7 +14,8 @@
   В. Раздача /delivery-run/: модули, стили, картинки и шрифты — со своим типом и no-cache; исходники
      Python и всё прочее — 404; каждый файл, на который ссылаются модули и стили, отдаётся.
   Г. Закрытые ручки /internal/dr/*: без секрета их нет, с секретом без даты начала приложение не
-     собирается; без Bearer — 403; session, orders и cart-prize отвечают как описано в пакете.
+     собирается; без Bearer — 403; session, orders и cart-prize отвечают как описано в пакете
+     (четвёртая, notices, — своя, см. С).
   Д. Водитель «Доставил» с точной суммой → оператор подтвердил → турнир видит заказ доставленным и
      оплаченным (настоящие ручки водителя и оператора).
   Е. Призы: до конца турнира заказ пишется по-прежнему и приз не выдаётся; после конца приз
@@ -51,6 +52,15 @@
      учавствовать», «я заказ на 300 дирхам не делал а все равно хочу»): аккаунтам владельца
      (config.DR_FREE_IDS) зачётные заезды открыты без единого заказа — и под отбором, и когда турнир
      открыт всем; права на приз это не даёт; остальным клиентам по-прежнему нужен заказ.
+  С. Друзья и сообщения в бот (владелец, 26 дек 2026: «за каждого приглашенного в бот друга который
+     запустил приложение выдавать +5 попыток», «присылать сообщения в бот если их кто то обогнал»;
+     тексты согласованы с ним в тот же день — «Да, делай», здесь они дословно): друг — новый человек,
+     пришедший в бот по ссылке клиента (настоящая команда /start) и открывший приложение
+     (настоящий /api/me), один раз; мост отдаёт турниру попытки за друзей и принимает от него
+     новости; каждому — на его языке, одна новость — одно сообщение, повтор — только если точно не ушло.
+     Telegram здесь — заглушка на месте api.telegram.org.
+  Т. Страница: «Пригласить друга» из турнира (текст и ссылка — те же, что в сообщении), кнопка из
+     сообщения (?startapp=cup) открывает турнир; кнопки и счётчик попыток — настоящий кусок game.mjs.
   Я. Наружу тест не ходит: карточка заказа виджетом (widget_card) заглушена, а любой запрос не на
      этот компьютер обрывается и проваливает пункт — и в основном прогоне, и в прогонах порч.
 
@@ -67,7 +77,8 @@ import asyncio, inspect, json, math, os, pathlib, re, secrets, subprocess, sys, 
 import time as _time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-for _k in ("MONGO_URI", "BOT_TOKEN", "SUPPORT_BOT_TOKEN", "OPERATOR_BOT_TOKEN", "AMBAR_OWNER_BOT_TOKEN", "DRIVER_BOT_TOKEN"):
+for _k in ("MONGO_URI", "BOT_TOKEN", "SUPPORT_BOT_TOKEN", "OPERATOR_BOT_TOKEN", "AMBAR_OWNER_BOT_TOKEN", "DRIVER_BOT_TOKEN",
+           "BOT_USERNAME", "WEBAPP_URL"):
     os.environ[_k] = ""                                         # пусто, но задано: .env такое не перекроет — ни базы, ни телеграма
 _ТУРНИР_ENV = ("DR_INTERNAL_TOKEN", "DR_ORDERS_FROM", "DR_GIFTS_ENABLED", "DR_PRIZE_1_SKU", "DR_PRIZE_2_SKU", "DR_PRIZE_3_SKU")
 for _k in ("AMBAR_TEST_IDS", "AMBAR_FOUNDER_ID", "AMBAR_GAME_IDS", "AMBAR_WIDGET_IDS", "AMBAR_DR_FREE_IDS", *_ТУРНИР_ENV):
@@ -77,6 +88,7 @@ os.environ["AMBAR_TEST_ORDER_IDS"] = "1"
 os.environ["AMBAR_TEST_OPERATOR_IDS"] = "1"                       # он же тест-оператор панели (пункт П13)
 import logging; logging.disable(logging.CRITICAL)
 from datetime import datetime, timezone                               # noqa: E402
+from types import SimpleNamespace                                     # noqa: E402
 from urllib.parse import urlencode, parse_qsl                         # noqa: E402
 from multidict import CIMultiDict                                     # noqa: E402
 from aiohttp.test_utils import make_mocked_request                    # noqa: E402
@@ -84,7 +96,7 @@ from mongomock_motor import AsyncMongoMockClient                      # noqa: E4
 import db, offers, api_server, op_route, owner_routes as owr          # noqa: E402
 import config, config_offices, config_gift, geo_watch                 # noqa: E402
 import driver_routes as dr, operator_routes as op                     # noqa: E402
-import dr_ambar_auth, dr_gifts                                        # noqa: E402
+import dr_ambar_auth, dr_gifts, dr_notices, bot                       # noqa: E402
 import aiohttp, widget_card                                           # noqa: E402
 from yarl import URL                                                  # noqa: E402
 for _k in _ТУРНИР_ENV:
@@ -93,7 +105,8 @@ for _k in _ТУРНИР_ENV:
 СТРАНИЦА = os.environ.get("AMBAR_PAGE") or os.path.join(ROOT, "index-6.html")
 ИГРА = os.path.join(ROOT, "delivery-run")
 НАБОР = os.environ.get("AMBAR_DR_KIT") or ""
-МОДУЛИ = {"api_server": api_server, "driver_routes": dr, "operator_routes": op, "dr_ambar_auth": dr_ambar_auth, "db": db}
+МОДУЛИ = {"api_server": api_server, "driver_routes": dr, "operator_routes": op, "dr_ambar_auth": dr_ambar_auth, "db": db,
+          "bot": bot, "dr_notices": dr_notices}
 
 FAIL, ВСЕГО, ТИХО = [], [0], [False]
 
@@ -134,7 +147,7 @@ class _Время(datetime, metaclass=_МетаВремя):
 
 
 ЧАСЫ = _Часы()
-dr_ambar_auth.time = ЧАСЫ; dr_gifts.time = ЧАСЫ
+dr_ambar_auth.time = ЧАСЫ; dr_gifts.time = ЧАСЫ; dr_notices.time = ЧАСЫ
 api_server.datetime = _Время; op.datetime = _Время; dr.datetime = _Время; offers.datetime = _Время
 В_ТУРНИРЕ = datetime(2026, 12, 25, 8, 0, tzinfo=timezone.utc).timestamp()      # 25 дек 2026, 12:00 Дубая
 ПОСЛЕ_КОНЦА = dr_ambar_auth.ENDS_MS / 1000 + 3600                                # 31 дек 2026, 13:00 Дубая
@@ -195,9 +208,18 @@ _Коллекция.find_one_and_update = _как_монго
 # И сторож на всё остальное: запрос через aiohttp не на этот компьютер обрывается и попадает в НАРУЖУ
 # (пункты Я1 и К3 ждут, что список пуст). Свой сервер турнира на 127.0.0.1 (раздел И) — можно.
 НАРУЖУ = []
+ТЕЛЕГРАМ = [None]                                                   # заглушка Telegram для сообщений турнира (раздел С); None — нельзя
+class _Ответ:
+    """Ответ Telegram, каким его видит aiohttp-клиент: только то, что от него берут."""
+    def __init__(self, тело): self.тело = тело
+    async def json(self, **k): return self.тело
+    async def __aenter__(self): return self
+    async def __aexit__(self, *a): return None
 _запрос_aiohttp = aiohttp.ClientSession._request
 async def _только_свои(self, method, str_or_url, **kw):
     хост = URL(str(str_or_url)).host
+    if хост == "api.telegram.org" and ТЕЛЕГРАМ[0]:
+        return _Ответ(await ТЕЛЕГРАМ[0](URL(str(str_or_url)).name, kw.get("json")))
     if хост not in ("127.0.0.1", "localhost", "::1"):
         НАРУЖУ.append(хост)
         raise aiohttp.ClientConnectionError("тест наружу не ходит")
@@ -359,6 +381,248 @@ dr_gifts._read_catalog = lambda: dict(ПРИЗ_КАТАЛОГ)                 #
 
 
 # ── сервер ────────────────────────────────────────────────────────────────────
+async def старт(uid, аргумент=None):
+    """/start настоящей командой бота (bot.cmd_start); Telegram — заглушка. Отвечает запись клиента."""
+    async def ответить(*a, **k): return SimpleNamespace(message_id=1)
+    кто = SimpleNamespace(id=uid, first_name="Т", last_name="", username="t", language_code="ru")
+    await bot.cmd_start(SimpleNamespace(effective_user=кто, message=SimpleNamespace(reply_text=ответить)),
+                        SimpleNamespace(args=[аргумент] if аргумент else [], bot=SimpleNamespace(
+                            set_chat_menu_button=_none, unpin_all_chat_messages=_none, pin_chat_message=_none)))
+    return await db.get_user(uid) or {}
+
+
+# Тексты, которые владелец одобрил 26 дек 2026. Менять — только вместе с ним.
+ССЫЛКА_В_ТУРНИР = "https://t.me/AmBarDelivery_bot?startapp=cup"
+ПОЗВАТЬ = {"ru": "Гоняю в AMBAR за бутылку Dom Pérignon 🍾 Обгонишь меня?",
+           "en": "I'm racing for a bottle of Dom Pérignon on AMBAR 🍾 Think you can beat me?"}
+def новость(kind, uid=641, key=None, **поля):
+    общее = {"account": str(uid), "remaining": 6, "last": False, "kind": kind, "key": key or f"{kind}:1"}
+    return {**общее, **{"passed": dict(place=5, was=4, count=1, nick="Speedy", score=1240, gap=85),
+                        "spent": dict(remaining=0), "friends": dict(added=5, remaining=11)}[kind], **поля}
+ТЕКСТЫ = [
+    ("обогнали", новость("passed"),
+     "<b>🏍 Вас обогнали</b>\nИгрок Speedy набрал 1\u00a0240 очков и обошёл вас на 85. Вы теперь на 5-м месте.\nПопыток на сегодня: 6.",
+     "Вернуть место",
+     "<b>🏍 You've been overtaken</b>\nSpeedy scored 1,240 and beat you by 85. You're now 5th.\nRuns left today: 6.", "Take it back"),
+    ("обогнали, попыток нет", новость("passed", remaining=0),
+     "<b>🏍 Вас обогнали</b>\nИгрок Speedy набрал 1\u00a0240 очков и обошёл вас на 85. Вы теперь на 5-м месте.\n"
+     "Попытки на сегодня закончились. Пригласите друга: он откроет приложение, а вы получите +5 попыток.", "Пригласить друга",
+     "<b>🏍 You've been overtaken</b>\nSpeedy scored 1,240 and beat you by 85. You're now 5th.\n"
+     "You're out of runs for today. Invite a friend: once they open the app, you get +5 runs.", "Invite a friend"),
+    ("был первым", новость("passed", place=2, was=1),
+     "<b>🍾 Дон Периньон ускользает</b>\nИгрок Speedy набрал 1\u00a0240 очков и обошёл вас на 85. Вы теперь на 2-м месте.\nПопыток на сегодня: 6.",
+     "Вернуть место",
+     "<b>🍾 Dom Pérignon is slipping away</b>\nSpeedy scored 1,240 and beat you by 85. You're now 2nd.\nRuns left today: 6.", "Take it back"),
+    ("выпал из тройки", новость("passed", place=4, was=3),
+     "<b>🎁 Вы больше не в призовой тройке</b>\nИгрок Speedy набрал 1\u00a0240 очков и обошёл вас на 85. Вы теперь на 4-м месте.\nПопыток на сегодня: 6.",
+     "Вернуть место",
+     "<b>🎁 You're out of the top three</b>\nSpeedy scored 1,240 and beat you by 85. You're now 4th.\nRuns left today: 6.", "Take it back"),
+    ("второй стал третьим — ещё в тройке", новость("passed", place=3, was=2),
+     "<b>🏍 Вас обогнали</b>\nИгрок Speedy набрал 1\u00a0240 очков и обошёл вас на 85. Вы теперь на 3-м месте.\nПопыток на сегодня: 6.", "Вернуть место",
+     "<b>🏍 You've been overtaken</b>\nSpeedy scored 1,240 and beat you by 85. You're now 3rd.\nRuns left today: 6.", "Take it back"),
+    ("обошли трое", новость("passed", place=7, was=4, count=3),
+     "<b>🏍 Вас обогнали</b>\nВас обошли 3 игрока. Вы теперь на 7-м месте.\nПопыток на сегодня: 6.", "Вернуть место",
+     "<b>🏍 You've been overtaken</b>\n3 players passed you. You're now 7th.\nRuns left today: 6.", "Take it back"),
+    ("первого обошли сразу пятеро — «тройка», а не «Дон Периньон»; ника нет, счёт меньше тысячи", новость("passed", place=6, was=1, count=5, nick=None),
+     "<b>🎁 Вы больше не в призовой тройке</b>\nВас обошли 5 игроков. Вы теперь на 6-м месте.\nПопыток на сегодня: 6.", "Вернуть место",
+     "<b>🎁 You're out of the top three</b>\n5 players passed you. You're now 6th.\nRuns left today: 6.", "Take it back"),
+    ("без ника", новость("passed", place=23, was=22, nick=None, score=901, gap=1, remaining=1),
+     "<b>🏍 Вас обогнали</b>\nДругой игрок набрал 901 очко и обошёл вас на 1. Вы теперь на 23-м месте.\nПопыток на сегодня: 1.", "Вернуть место",
+     "<b>🏍 You've been overtaken</b>\nAnother player scored 901 and beat you by 1. You're now 23rd.\nRuns left today: 1.", "Take it back"),
+    ("21 игрок и 11-е место", новость("passed", place=111, was=90, count=21),
+     "<b>🏍 Вас обогнали</b>\nВас обошёл 21 игрок. Вы теперь на 111-м месте.\nПопыток на сегодня: 6.", "Вернуть место",
+     "<b>🏍 You've been overtaken</b>\n21 players passed you. You're now 111th.\nRuns left today: 6.", "Take it back"),
+    ("попытки кончились", новость("spent"),
+     "<b>🏁 Попытки на сегодня закончились</b>\nНовые 10 будут в 00:00 по Дубаю. Не хотите ждать? Пригласите друга: он откроет приложение, "
+     "а вы получите +5 попыток. И так за каждого друга.", "Пригласить друга",
+     "<b>🏁 No runs left today</b>\n10 new ones at midnight, Dubai time. Can't wait? Invite a friend: once they open the app, "
+     "you get +5 runs. Same for every friend.", "Invite a friend"),
+    ("попытки кончились 31 декабря", новость("spent", last=True),
+     "<b>🏁 Попытки на сегодня закончились</b>\nТурнир закрывается сегодня в 12:00. Пригласите друга: он откроет приложение, "
+     "а вы получите +5 попыток. И так за каждого друга.", "Пригласить друга",
+     "<b>🏁 No runs left today</b>\nThe cup closes today at 12:00. Invite a friend: once they open the app, "
+     "you get +5 runs. Same for every friend.", "Invite a friend"),
+    ("друг открыл приложение", новость("friends"),
+     "<b>🎉 +5 попыток</b>\nДруг открыл AMBAR по вашему приглашению. Теперь у вас 11 попыток.", "В турнир",
+     "<b>🎉 +5 runs</b>\nYour friend opened AMBAR with your invite. You now have 11 runs.", "Play"),
+    ("два друга сразу", новость("friends", added=10, remaining=21),
+     "<b>🎉 +10 попыток</b>\nДрузья открыли AMBAR по вашему приглашению. Теперь у вас 21 попытка.", "В турнир",
+     "<b>🎉 +10 runs</b>\nYour friends opened AMBAR with your invite. You now have 21 runs.", "Play"),
+]
+
+
+async def друзья(app):
+    """С. Приглашённый друг → +5 попыток у моста; новости турнира → сообщения клиентам в бот."""
+    if not ТИХО[0]: print("── С. Друзья: +5 попыток и сообщения в бот ──")
+    api_server._rl_hits.clear()
+    открыл = lambda uid: клиент(api_server.handle_me, uid)          # так приложение начинает каждый запуск
+    async def отметки(uid):
+        u = await db.get_user(uid) or {}
+        return u.get("referred_by"), bool(u.get("referred_new")), bool(u.get("ref_opened_at"))
+    async def мост(*кто, у=None):
+        st, r = await внутр(у or app, "orders", {"accounts": [str(u) for u in кто], "tournamentId": КУБОК})
+        return st, {int(p["account"]): (len(p["orders"]), p.get("bonus", "нет")) for p in (r or {}).get("players", [])}
+    зовёт, другой = 601, 607
+    await человек(зовёт); await человек(другой); await человек(603)  # 603 — давний клиент
+    for uid, ссылка in ((602, "ref_601"), (603, "ref_601"), (604, None), (605, "op_5"), (зовёт, "ref_601")):
+        await старт(uid, ссылка)
+    eq("С1 /start: новый в боте человек по ссылке клиента — друг; давний клиент по той же ссылке — нет, "
+       "как и пришедший сам, по ссылке оператора или по своей же",
+       [(await отметки(u))[:2] for u in (602, 603, 604, 605, зовёт)],
+       [(601, True), (601, False), (None, False), (None, False), (None, False)])
+    await старт(602, "ref_607"); await старт(604, "ref_601")
+    eq("С2 второй /start по чужой ссылке пригласившего не меняет, а пришедшего сам другом не делает",
+       [(await отметки(u))[:2] for u in (602, 604)], [(601, True), (601, False)])
+    до = await мост(зовёт, другой)
+    for uid in (602, 603, 604, 605):
+        await открыл(uid)
+    eq("С3 друг открыл приложение — мост отдаёт турниру +5 пригласившему; в боте, но не открывал, — ещё нет; остальным ноль",
+       (до, await мост(зовёт, другой), [(await отметки(u))[2] for u in (602, 603, 604, 605)]),
+       ((200, {601: (0, 0), 607: (0, 0)}), (200, {601: (0, 5), 607: (0, 0)}), [True, False, False, False]))
+    когда = (await db.get_user(602)).get("ref_opened_at")
+    часы_на(ЧАСЫ.time() + 3600); await открыл(602)
+    ещё = await db.friend_opened(602)
+    часы_на(В_ТУРНИРЕ)
+    eq("С4 второй запуск того же друга попыток не прибавляет", (ещё, (await db.get_user(602)).get("ref_opened_at") == когда, await мост(зовёт)),
+       (False, True, (200, {601: (0, 5)})))
+    await старт(606, "ref_601"); await db.ban_user(606, "тест", 1); await открыл(606)
+    без_бана = await мост(зовёт)
+    await старт(608, "ref_601"); await открыл(608)
+    eq("С5 заблокированный не считается; второй друг — ещё +5", (без_бана, await мост(зовёт)),
+       ((200, {601: (0, 5)}), (200, {601: (0, 10)})))
+    await старт(609, "ref_601")
+    настоящая = db.friend_opened
+    async def _сбой(*a, **k): raise RuntimeError("тест")
+    db.friend_opened = _сбой
+    try:
+        r = await открыл(609)
+    except RuntimeError:
+        r = {"banned": "ответа нет"}
+    finally:
+        db.friend_opened = настоящая
+    eq("С6 сбой записи запуска ответа приложению не роняет", (r.get("banned"), "game" in r), (False, True))
+    _, r = await заказ(зовёт, [строка(ТОВАР, ШТУК)]); await принять(r.get("order_id"))
+    счёт = db.friends_opened
+    db.friends_opened = _сбой
+    try:
+        сбой = await мост(зовёт, другой)
+    finally:
+        db.friends_opened = счёт
+    пакетный = api_server.web.Application()
+    dr_ambar_auth.install_dr_routes(пакетный, _проверка, api_server.INIT_DATA_MAX_AGE, allow=api_server._dr_allowed)
+    eq("С7 друзей не посчитали — допуск отдан без них (турнир оставит прежнее число), нулём не подменён; "
+       "мост как в пакете о друзьях не говорит и новостей не берёт",
+       (сбой, await мост(зовёт, у=пакетный), (await внутр(пакетный, "notices", {"items": [новость("spent")]}))[0]),
+       ((200, {601: (1, "нет"), 607: (0, "нет")}), (200, {601: (1, "нет")}), None))
+
+    # ── сообщения ──
+    УШЛО, ответ, стоп = [], {"ok": True}, []
+    async def телеграм(метод, тело):
+        УШЛО.append((метод, тело))
+        x = ответ if not callable(ответ) else ответ(тело)
+        if isinstance(x, BaseException):
+            raise x
+        return x
+    async def послать(*items, как={"ok": True}):
+        """Новости мосту так, как их шлёт сервер турнира. (код, ответ, что ушло в Telegram)."""
+        nonlocal ответ
+        ответ = как; УШЛО.clear()
+        st, r = await внутр(app, "notices", {"items": list(items)})
+        return st, (r or {}).get("done"), [т["chat_id"] for _, т in УШЛО]
+    async def сказано(uid):
+        return ((await db.get_user(uid) or {}).get("dr_told") or {})
+    прежний, ТЕЛЕГРАМ[0] = ТЕЛЕГРАМ[0], телеграм
+    try:
+        await человек(641, language_code="ru"); await человек(642, language_code="en"); await человек(643)
+        def ссылка_другу(uid, язык):
+            return "https://t.me/share/url?" + urlencode({"url": f"https://t.me/AmBarDelivery_bot?start=ref_{uid}", "text": ПОЗВАТЬ[язык]}).replace("+", "%20")
+        for i, (имя, что, ru, кн_ru, en, кн_en) in enumerate(ТЕКСТЫ):
+            вышло = []
+            for uid, язык in ((641, "ru"), (642, "en")):
+                st, done, _ = await послать({**что, "account": str(uid), "key": f"{что['kind']}:{100 + i}"})
+                т = УШЛО[0][1] if len(УШЛО) == 1 else {}
+                кн = ((т.get("reply_markup") or {}).get("inline_keyboard") or [[{}]])[0][0]
+                вышло.append((st, done, т.get("chat_id"), т.get("parse_mode"), т.get("text"), кн.get("text"), кн.get("url")))
+            зовём = кн_ru == "Пригласить друга"
+            eq(f"С8.{i + 1} текст и кнопка — {имя}", вышло,
+               [(200, [True], 641, "HTML", ru, кн_ru, ссылка_другу(641, "ru") if зовём else ССЫЛКА_В_ТУРНИР),
+                (200, [True], 642, "HTML", en, кн_en, ссылка_другу(642, "en") if зовём else ССЫЛКА_В_ТУРНИР)])
+        await послать(новость("passed", 643, nick="<b>A&B</b>"))
+        eq("С9 язык телефона неизвестен — по-английски, как рассылка; знаки разметки в нике текст не ломают",
+           [т["text"].split("\n")[1] for _, т in УШЛО], ["&lt;b&gt;A&amp;B&lt;/b&gt; scored 1,240 and beat you by 85. You're now 5th."])
+        раз, два = await послать(новость("spent", key="spent:7")), await послать(новость("spent", key="spent:7"))
+        три = await послать(новость("spent", key="spent:8")), await послать(новость("friends", key="friends:8"))
+        eq("С10 одна новость — одно сообщение: повтор того же ключа принят, но второй раз не ушёл; новая и другого вида — ушли",
+           (раз, два, *три), ((200, [True], [641]), (200, [True], []), (200, [True], [641]), (200, [True], [641])))
+        нет_бота = {"ok": False, "error_code": 403, "description": "Forbidden: bot was blocked by the user"}
+        нет_чата = {"ok": False, "error_code": 400, "description": "Bad Request: chat not found"}
+        await человек(644); await db.ban_user(644, "тест", 1)
+        eq("С11 остановил бота, чата нет, заблокирован у нас, в боте не был — писать некому: больше не присылать",
+           (await послать(новость("spent", key="spent:20"), как=нет_бота), await послать(новость("spent", key="spent:21"), как=нет_чата),
+            await послать(новость("spent", 644)), await послать(новость("spent", 699)), bool(await db.get_user(699))),
+           ((200, [True], [641]), (200, [True], [641]), (200, [True], []), (200, [True], []), False))
+        много = {"ok": False, "error_code": 429, "description": "Too Many Requests: retry after 5"}
+        for имя, сбой in (("просит подождать", много), ("внутренняя ошибка", {"ok": False, "error_code": 502, "description": "Bad Gateway"}),
+                          ("нет связи", aiohttp.ClientConnectorError(SimpleNamespace(host="x", port=1, ssl=None, is_ssl=False), OSError("тест")))):
+            ключ_ = f"spent:{30 + len(стоп)}"; стоп.append(имя)
+            не_ушло = await послать(новость("spent", key=ключ_), новость("spent", 642, key=ключ_), как=сбой)
+            осталось = [(await сказано(u)).get("spent") for u in (641, 642)]
+            снова = await послать(новость("spent", key=ключ_), новость("spent", 642, key=ключ_))
+            eq(f"С12 Telegram: {имя} — сообщение не ушло, остальных в этот раз не трогаем; в следующий раз ушли оба",
+               (не_ушло, ключ_ in осталось, снова), ((200, [False, False], [641]), False, (200, [True, True], [641, 642])))
+        for имя, сбой in (("ответа не дождались", asyncio.TimeoutError()), ("связь оборвалась после отправки", aiohttp.ServerDisconnectedError()),
+                          ("ответ не разобрать", ValueError("тест")), ("ответ — не то", ["нет"])):
+            ключ_ = f"spent:{40 + len(стоп)}"; стоп.append(имя)
+            eq(f"С13 {имя} — сообщение могло дойти, второго не шлём",
+               (await послать(новость("spent", key=ключ_), как=сбой), await послать(новость("spent", key=ключ_))),
+               ((200, [True], [641]), (200, [True], [])))
+        class _Ход:                                                 # каждое сообщение занимает семь секунд
+            t = 0.0
+            time = staticmethod(ЧАСЫ.time)
+            monotonic = staticmethod(lambda: _Ход.t)
+        def долго(тело): _Ход.t += 7; return {"ok": True}
+        for u in range(651, 656): await человек(u)
+        пять = [новость("spent", u) for u in range(651, 656)]
+        dr_notices.time = _Ход
+        try:
+            первый = await послать(*пять, как=долго); _Ход.t = 0.0
+            второй = await послать(*пять, как=долго)
+        finally:
+            dr_notices.time = ЧАСЫ
+        eq("С14 Telegram медленный: за раз — сколько успели за 18 секунд, остальные — следующим разом и без повторов",
+           (первый, второй), ((200, [True] * 3 + [False] * 2, [651, 652, 653]), (200, [True] * 5, [654, 655])))
+        тихо = []
+        for час in ("2026-12-27T00:59", "2026-12-27T01:00", "2026-12-27T09:59", "2026-12-27T10:00"):
+            часы_на(datetime.fromisoformat(час + ":00+04:00").timestamp())
+            await послать(новость("friends", key=f"friends:{int(ЧАСЫ.time())}"))
+            тихо += [т["disable_notification"] for _, т in УШЛО]
+        часы_на(В_ТУРНИРЕ)
+        eq("С15 с 01:00 до 10:00 по Дубаю — без звука", тихо, [False, True, True, False])
+        ок = новость("passed")
+        кривые = [{**ок, "account": 641}, {**ок, "account": "0641"}, {**ок, "account": "641 "}, {**ок, "kind": "sale"}, {**ок, "key": "x"},
+                  {**ок, "place": 0}, {**ок, "place": "5"}, {**ок, "score": True}, {**ок, "gap": -1}, {**ок, "nick": ""}, {**ок, "nick": "я" * 65},
+                  {**ок, "nick": 5}, {**ок, "last": 1}, {k: v for k, v in ок.items() if k != "was"}, {**новость("friends"), "added": 0}, "нет"]
+        УШЛО.clear()
+        eq("С16 кривая новость — 400, и из всей пачки не уходит ничего",
+           ([(await внутр(app, "notices", {"items": [новость("spent", key="spent:90"), x]}))[0] for x in кривые],
+            [(await внутр(app, "notices", x))[0] for x in ({}, {"items": []}, {"items": "нет"}, {"items": [ок], "text": "x"},
+                                                          {"items": [новость("spent", key=f"spent:{i}") for i in range(51)]}, [ок])], УШЛО),
+           ([400] * len(кривые), [400] * 6, []))
+        eq("С17 без ключа, с чужим и с двумя — 403, никому не ушло",
+           ([(await внутр(app, "notices", {"items": [ок]}, шапка=ш))[0] for ш in ([], ["Bearer " + "0" * 48], [f"Bearer {СЕКРЕТ}"] * 2)], УШЛО),
+           ([403] * 3, []))
+        база, db._db = db._db, None
+        try:
+            без_базы = await послать(новость("spent", key="spent:91"))
+        finally:
+            db._db = база
+        eq("С18 база не отвечает — 503: турнир пришлёт новость снова", (без_базы, await послать(новость("spent", key="spent:91"))),
+           ((503, None, []), (200, [True], [641])))
+    finally:
+        ТЕЛЕГРАМ[0] = прежний
+        часы_на(В_ТУРНИРЕ)
+
+
 async def сервер():
     db._db = AsyncMongoMockClient()["delivery_run"]
     api_server._rl_hits.clear(); SENT.clear(); ЗАПИСИ.clear()
@@ -484,8 +748,8 @@ async def сервер():
     eq("Г4 секрет не той формы — не собирается", собрать()[1], "RuntimeError")
     турнир(True)
     app, сбой = собрать()
-    eq("Г5 с секретом и датой: три закрытые ручки", (сбой, закрытые(app) if app else None),
-       ("", ["/internal/dr/cart-prize", "/internal/dr/orders", "/internal/dr/session"]))
+    eq("Г5 с секретом и датой: четыре закрытые ручки", (сбой, закрытые(app) if app else None),
+       ("", ["/internal/dr/cart-prize", "/internal/dr/notices", "/internal/dr/orders", "/internal/dr/session"]))
     if app is None:
         app = api_server.web.Application()
     await открыть(511)                                              # сессию мост даёт только тому, кому открыта «Игра» (раздел Л)
@@ -801,6 +1065,8 @@ async def сервер():
         api_server._DR_FREE_IDS.discard(хозяин)
         часы_на(В_ТУРНИРЕ)
 
+    await друзья(app)
+
     if not ТИХО[0]: print("── М. Одна попытка — один заказ ──")
     api_server._rl_hits.clear(); api_server._order_try_locks.clear()
     ключ = lambda: secrets.token_hex(16)                             # так его делает страница: 32 знака
@@ -1065,8 +1331,8 @@ let И_pending = '';
 JS_ОТБОР = r"""
 // Модуль витрины (script#ambar-dr-store-v1) как он есть; подменён только import() — на заглушку.
 const тик = () => new Promise(r => setImmediate(r));
-async function сцена({да, тёплый = false, плохой_стиль = '', сбой_импорта = false, сбой_витрины = false}) {
-  const ЖУРНАЛ = [], ХРАН = new Map(), ССЫЛКИ = [], ЭЛ = {};
+async function сцена({да, тёплый = false, плохой_стиль = '', сбой_импорта = false, сбой_витрины = false, пришёл, стена = 'none'}) {
+  const ЖУРНАЛ = [], ХРАН = new Map(), ССЫЛКИ = [], ЭЛ = {'verify-wall': {id: 'verify-wall', style: {display: стена}}};
   if (тёплый) ХРАН.set('ambar_dr_on', '1');
   let открыть; const _drGate = new Promise(r => { открыть = r; });
   const localStorage = {getItem: k => (ХРАН.has(k) ? ХРАН.get(k) : null), setItem: (k, v) => { ХРАН.set(k, String(v)); },
@@ -1081,15 +1347,18 @@ async function сцена({да, тёплый = false, плохой_стиль =
   const ИМПОРТ = путь => { ЖУРНАЛ.push('импорт:' + путь);
     return сбой_импорта ? Promise.reject(new Error('сеть')) : Promise.resolve({attachStore: shop => {
       if (сбой_витрины) throw new Error('витрина');
-      ЖУРНАЛ.push('витрина:' + Object.keys(shop).sort().join(',')); return {витрина: true}; }}); };
+      магазин = shop; ЖУРНАЛ.push('витрина:' + Object.keys(shop).sort().join(','));
+      return {витрина: true, open() { ЖУРНАЛ.push('турнир открыт'); }}; }}); };
   const checkActiveOrder = () => { ЖУРНАЛ.push('checkActiveOrder'); }, _preloadGameAssets = () => { ЖУРНАЛ.push('старая игра'); };
-  const tg = {}, haptic = {};
+  const tg = пришёл === undefined ? {} : {initDataUnsafe: {start_param: пришёл}}, haptic = {}, ПОЗВАЛИ = [];
+  let магазин = null; const shareInvite = (...a) => { ПОЗВАЛИ.push(a); };
   /*МОДУЛЬ*/
   await тик(); await тик();
   const до = {импортов: ЖУРНАЛ.filter(x => x.startsWith('импорт:')).length, стилей: ССЫЛКИ.length, витрина: !!window.ambarDeliveryRun};
   открыть(да);
   for (let i = 0; i < 10; i++) await тик();
-  return {до, журнал: ЖУРНАЛ, стили: ССЫЛКИ.map(l => l.href), витрина: !!window.ambarDeliveryRun, метка: ХРАН.get('ambar_dr_on') || '',
+  if (магазин && магазин.invite) магазин.invite();
+  return {до, позвали: ПОЗВАЛИ, журнал: ЖУРНАЛ, стили: ССЫЛКИ.map(l => l.href), витрина: !!window.ambarDeliveryRun, метка: ХРАН.get('ambar_dr_on') || '',
           скрыты: Object.values(ЭЛ).filter(e => e.hidden).map(e => e.id).sort()};
 }
 (async () => {
@@ -1102,6 +1371,11 @@ async function сцена({да, тёплый = false, плохой_стиль =
     И.плохой_стиль = await сцена({да: true, плохой_стиль: '/delivery-run/store.css'});
     И.сбой_импорта = await сцена({да: true, сбой_импорта: true});
     И.сбой_витрины = await сцена({да: true, сбой_витрины: true});
+    И.из_сообщения = await сцена({да: true, пришёл: 'cup'});
+    И.из_сообщения_закрыт = await сцена({да: false, пришёл: 'cup'});
+    И.из_сообщения_стена = await сцена({да: true, пришёл: 'cup', стена: 'flex'});
+    И.домой = await сцена({да: true, пришёл: 'home'});
+    И.оффер = await сцена({да: true, пришёл: 'offer_cup'});
   } catch (e) { И.error = String((e && e.stack) || e).slice(0, 900); }
   console.log(JSON.stringify(И));
   process.exit(0);
@@ -1255,6 +1529,55 @@ try {
   И.закрыли_в_паузе = сцена([['тост', 100], ['позвать', 100], ['тост ушёл', 100], ['закрыть', 0], ['ждать', 400]]);
   // второе уведомление пришло, пока приглашение ждёт ухода первого
   И.два_уведомления = сцена([['тост', 100], ['позвать', 100], ['тост ушёл', 200], ['тост', 500], ['тост ушёл', 300], ['ждать', 100]]);
+} catch (e) { И.error = String((e && e.stack) || e).slice(0, 900); }
+console.log(JSON.stringify(И));
+"""
+
+
+JS_ПОЗВАТЬ = r"""
+// shareInvite() страницы как она есть: что уходит в «Поделиться» Telegram из профиля и из турнира.
+const И = {};
+try {
+  for (const lang of ['ru', 'en']) for (const [откуда, арг] of [['турнир', [true]], ['профиль', []]]) {
+    const ссылки = [], tg = {initDataUnsafe: {user: {id: 641}}, openTelegramLink: u => { ссылки.push(u); }};
+    const f = new Function('tg', 'lang', 'navigator', 'showToast', КОД + '\nreturn shareInvite;')(tg, lang, {}, () => {});
+    f(...арг);
+    const u = new URL(ссылки[0]);
+    И[lang + ' ' + откуда] = [ссылки.length, u.origin + u.pathname, u.searchParams.get('url'), u.searchParams.get('text')];
+  }
+} catch (e) { И.error = String((e && e.stack) || e).slice(0, 900); }
+console.log(JSON.stringify(И));
+"""
+
+JS_ПОПЫТКИ = r"""
+// Кнопки и счётчик попыток — куски game.mjs как они есть; разметка сведена к тому, что видит человек.
+const слова = x => String(x).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+function сцена({lang = 'ru', попыток, друзья = 0, лимит = 10, допуск = true, звать = true, последний = false, статус = 'live'}) {
+  const t = (ru, en) => (lang === 'ru' ? ru : en), icon = n => '', bridge = звать ? {invite() {}} : {};
+  const tour = {status: статус}, me = {eligible: допуск, attempts: {limit: лимит, remaining: попыток, ...(друзья ? {bonus: друзья} : {})}};
+  const isOpen = () => tour.status === 'live', canPlay = () => isOpen() && me.eligible !== false, finalDay = () => последний;
+  const btn = (act, ic, label, main = false) => [act, слова(label), main ? 'главная' : 'вторая'].join(':') + ';';
+  const pair = (a, b) => a + b, boardBtn = () => btn('board', 'board', t('Таблица', 'Standings'));
+  /*КНОПКИ*/
+  /*СЧЁТЧИК*/
+  const m = quotaMeter();
+  return {кнопки: modeBtns().split(';').filter(Boolean), ещё_раз: freeBtn(true).slice(0, -1),
+    число: слова((m.match(/<strong>(.*?)<\/strong>/s) || [])[1] || ''), текст: слова((m.match(/<p>(.*?)<\/p>/s) || [])[1] || ''),
+    горит: (m.match(/class="dr-lit/g) || []).length, друзей: (m.match(/dr-pal/g) || []).length, всего: (m.match(/<i /g) || []).length};
+}
+const И = {};
+try {
+  И.девять = сцена({попыток: 9}); И.девять_en = сцена({попыток: 9, lang: 'en'});
+  И.кончились = сцена({попыток: 0}); И.кончились_en = сцена({попыток: 0, lang: 'en'});
+  И.кончились_в_последний = сцена({попыток: 0, последний: true});
+  И.звать_некому = сцена({попыток: 0, звать: false});
+  И.друг = сцена({попыток: 13, друзья: 5}); И.друг_en = сцена({попыток: 13, друзья: 5, lang: 'en'});
+  И.только_друзья = сцена({попыток: 2, друзья: 2}); И.последняя = сцена({попыток: 1, друзья: 1});
+  И.двадцать_одна = сцена({попыток: 21, друзья: 15});
+  И.сто = сцена({попыток: 110, друзья: 100});
+  И.без_заказа = сцена({попыток: 10, допуск: false}); И.без_заказа_с_другом = сцена({попыток: 15, друзья: 5, допуск: false});
+  И.заказ_сняли = сцена({попыток: 12, друзья: 5, допуск: false});
+  И.закрыт = сцена({попыток: 0, статус: 'ended'});
 } catch (e) { И.error = String((e && e.stack) || e).slice(0, 900); }
 console.log(JSON.stringify(И));
 """
@@ -1433,7 +1756,7 @@ def страница(S, CSS, полная=True, МОД=None):
        (стили, ["стиль:" + x for x in стили], ["импорт:/delivery-run/store.mjs"], ["витрина", "checkActiveOrder"], True, "1"))
     eq("Н8 витрине переданы все привязки магазина",
        next((x.split(":", 1)[1] for x in ж if x.startswith("витрина:")), ""),
-       "browse,canAttach,cart,closeDetails,filtered,goodsFils,haptic,hasAds,lang,markGift,page,startAds,stopAds,telegram,warn")
+       "browse,canAttach,cart,closeDetails,filtered,goodsFils,haptic,hasAds,invite,lang,markGift,page,startAds,stopAds,telegram,warn")
     eq("Н9 кому турнир уже открывали: модуль грузится сразу, один раз; стили и витрина — только после «да»",
        (о("тёплый_да", "до"), sum(1 for x in (о("тёплый_да", "журнал") or []) if x.startswith("импорт:")), о("тёплый_да", "витрина")),
        ({"импортов": 1, "стилей": 0, "витрина": False}, 1, True))
@@ -1501,6 +1824,61 @@ def страница(S, CSS, полная=True, МОД=None):
        [ВМЕСТЕ(k) for k in ("под_уведомлением", "без_уведомления", "уведомление_позже", "закрыли_в_ожидании", "два_уведомления",
                             "закрыли_в_паузе")], [False] * 6)
 
+    if not ТИХО[0]: print("── Т. «Пригласить друга» в игре и вход в турнир из сообщения ──")
+    a = S.find("function shareInvite("); b = S.find("function openAboutSheet(", a)
+    З = узел("const КОД = " + json.dumps(S[a:b] if a != -1 and b != -1 else "") + ";\n" + JS_ПОЗВАТЬ)
+    eq("Т1 «Поделиться»: сценарии в node дошли до конца", (a != -1 and b != -1, З.get("error", "")), (True, ""))
+    адрес_, моя = "https://t.me/share/url", "https://t.me/AmBarDelivery_bot?start=ref_641"
+    eq("Т2 из турнира уходит одобренный текст и своя ссылка — та же, что в сообщении бота; из профиля — прежний текст",
+       ([З.get(f"{я} турнир") for я in ("ru", "en")], [(З.get(f"{я} профиль") or [""] * 4)[2:] for я in ("ru", "en")],
+        [dict(parse_qsl(URL(dr_notices.message(новость("spent"), я)[2]).raw_query_string)) for я in ("ru", "en")]),
+       ([[1, адрес_, моя, ПОЗВАТЬ[я]] for я in ("ru", "en")],
+        [[моя, "Заказывай экспресс-доставку алкогольных напитков в Дубае через AMBAR🥃"], [моя, "Order premium spirits delivered in UAE via AMBAR 🥃"]],
+        [{"url": моя, "text": ПОЗВАТЬ[я]} for я in ("ru", "en")]))
+    eq("Т3 витрина отдаёт игре приглашение магазина — с текстом турнира",
+       (о("да", "позвали"), "mountGame(region,{...bridge,invite:shop.invite," in в_), ([[True]], True))
+    eq("Т4 кнопка сообщения (?startapp=cup) открывает турнир, когда витрина встала; обычный запуск и ссылка предложения — нет; "
+       "на экране верификации — не открывает поверх него; кому турнир не открыт — страница как без него; заставка доигрывает поверх турнира",
+       ([(о(k, "журнал") or []).count("турнир открыт") for k in ("из_сообщения", "да", "домой", "оффер", "из_сообщения_закрыт", "из_сообщения_стена")],
+        (о("из_сообщения", "журнал") or [])[-1:], о("из_сообщения_закрыт", "витрина"), о("из_сообщения_стена", "витрина"),
+        "#ban-check-blocker~#dr-stage{z-index:99997}" in CSS,
+        0 < S.find('<div id="ban-check-blocker" style="position:fixed;inset:0;z-index:99999;') < S.find('<div id="dr-stage"')),
+       ([1, 0, 0, 0, 0, 0], ["турнир открыт"], False, True, True, True))
+    г_ = МОД.get("game.mjs", "")
+    def кусок(от, до):
+        i = г_.find(от); j = г_.find(до, i)
+        return г_[i:j] if i != -1 and j != -1 else ""
+    Б = узел(JS_ПОПЫТКИ.replace("/*КНОПКИ*/", кусок(" const outOfRuns=", " const cupName=")).replace("/*СЧЁТЧИК*/", кусок(" function quotaMeter(){", " function ruleRows(){")))
+    eq("Т5 кнопки и счётчик: сценарии в node дошли до конца", Б.get("error", ""), "")
+    def б(имя, *ключи):
+        x = Б.get(имя) or {}
+        return x.get(ключи[0], _НЕТ) if len(ключи) == 1 else tuple(x.get(k, _НЕТ) for k in ключи)
+    eq("Т6 попытки есть — кнопки, как были, звать не предлагаем", (б("девять", "кнопки"), б("девять_en", "кнопки")),
+       (["play:Просто играть:вторая", "ranked:В турнир Осталось 9 из 10:главная"], ["play:Free play:second".replace("second", "вторая"), "ranked:Tournament 9 of 10 left:главная"]))
+    eq("Т7 попытки кончились: сверху золотая «Пригласить друга · +5 попыток», остальные — вторые; и в последний день",
+       (б("кончились", "кнопки"), б("кончились_en", "кнопки"), б("кончились_в_последний", "кнопки"), б("кончились", "ещё_раз")),
+       (["invite:Пригласить друга · +5 попыток:главная", "play:Просто играть:вторая", "quota:В турнир С 00:00 по Дубаю:вторая"],
+        ["invite:Invite a friend · +5 runs:главная", "play:Free play:вторая", "quota:Tournament Midnight in Dubai:вторая"],
+        ["invite:Пригласить друга · +5 попыток:главная", "play:Просто играть:вторая", "quota:В турнир Попытки исчерпаны:вторая"],
+        "play:Ещё раз:вторая"))
+    eq("Т8 без заказа, турнир закрыт или звать нечем — кнопки «Пригласить» нет, главная — «Просто играть»",
+       [б(k, "кнопки")[0] for k in ("звать_некому", "без_заказа", "без_заказа_с_другом", "закрыт")], ["play:Просто играть:главная"] * 4)
+    eq("Т9 с попытками за друзей кнопка говорит, сколько всего осталось, без «из 10»",
+       [б(k, "кнопки")[1] for k in ("друг", "друг_en", "только_друзья", "последняя", "двадцать_одна", "сто")],
+       [f"ranked:{x}:главная" for x in ("В турнир Ещё 13 попыток", "Tournament 13 runs left", "В турнир Ещё 2 попытки",
+                                       "В турнир Осталась 1 попытка", "В турнир Ещё 21 попытка", "В турнир Ещё 110 попыток")])
+    eq("Т10 счётчик в правилах: число, сколько делений горит, сколько из них за друзей, сколько всего",
+       {k: б(k, "число", "горит", "друзей", "всего") for k in ("девять", "друг", "только_друзья", "кончились", "сто", "без_заказа", "без_заказа_с_другом", "заказ_сняли")},
+       {"девять": ("9 из 10", 9, 0, 10), "друг": ("13", 13, 5, 15), "только_друзья": ("2", 2, 2, 12), "кончились": ("0 из 10", 0, 0, 10),
+        "сто": ("110", 40, 30, 40), "без_заказа": ("10 в день", 10, 0, 10), "без_заказа_с_другом": ("10 в день", 10, 0, 10),
+        "заказ_сняли": ("12", 12, 5, 15)})
+    eq("Т11 «из них за друзей» — словом у самого числа; без них строки нет; сгорает в полночь только дневное",
+       ([б(k, "текст").split(". ")[0] for k in ("друг", "друг_en", "девять", "без_заказа_с_другом")], "Остаток дневных не копится" in б("друг", "текст")),
+       (["Из них 5 за друзей", "5 of them from friends", "Один старт в турнире — одна попытка", "Один старт в турнире — одна попытка"], True))
+    eq("Т12 строка о друзьях есть в правилах турнира, и число за друга на странице и в сообщениях одно",
+       (кусок(" function ruleRows(){", " function ruleDetails(").count("t('+5 попыток за друга','+5 runs for a friend')"),
+        sorted(set(re.findall(r"\+(\d+) (?:попыток|runs)", г_))), dr_notices.RUNS_PER_FRIEND), (1, ["5"], 5))
+
 
 # ── сервер турнира на node — только с набором пакета ───────────────────────────
 УЗЕЛ_ТУРНИРА = r"""
@@ -1514,16 +1892,34 @@ const adapter = (await import(pathToFileURL(resolve(kit, 'ambar-auth/adapter-tel
 const config = JSON.parse(await readFile(resolve(kit, 'server/config.ambar.json'), 'utf8'));
 const service = createTournamentServer({config, adapter, filename: process.env.DR_DB, origin: process.env.DR_ORIGIN,
   clock: () => Date.now() + shift});
+// «tell» на вход — то, что сервер турнира сам делает раз в полминуты: сверить допуски и разослать новости.
+process.stdin.on('data', async () => {
+  try { await service.refreshOrders(); await service.tell(); console.log('сказано'); }
+  catch (e) { console.log('сбой ' + e.message); }
+});
 console.log(await service.listen(port));
 """
 
 
-async def без_прыжков(зерно):
-    """Заезд без единого прыжка до столкновения — тем же ядром, что у сервера турнира из набора."""
-    js = ("const {createRun, step} = await import(process.argv[1]); const s = createRun(Number(process.argv[2]));"
-          "while (!s.dead && s.ticks < 20000) step(s, false); console.log(JSON.stringify({ticks: s.ticks, score: s.score}));")
+async def проехать(зерно, цель=-1):
+    """Заезд до столкновения тем же ядром, что у сервера турнира из набора. С целью — прыгаем через
+    препятствия, пока счёт её не превысит; без цели — ни одного прыжка."""
+    js = """const {createRun, step} = await import(process.argv[1]), цель = Number(process.argv[3]);
+        const доехать = jumps => { const s = createRun(Number(process.argv[2])); let i = 0;
+          while (!s.dead && s.ticks < 20000) { const j = jumps[i] === s.ticks + 1; if (j) i++; step(s, j); } return s; };
+        let jumps = [], s = доехать(jumps);
+        while (s.score <= цель) {                       // прыжок, после которого уедем дальше всего
+          let лучше = null;
+          for (let t = s.ticks - 1; t > Math.max(jumps.at(-1) || 0, s.ticks - 45); t--) {
+            const далее = доехать([...jumps, t]);
+            if (далее.ticks > (лучше?.s.ticks ?? s.ticks)) лучше = {s: далее, jumps: [...jumps, t]};
+          }
+          if (!лучше) break;
+          ({s, jumps} = лучше);
+        }
+        console.log(JSON.stringify({ticks: s.ticks, score: s.score, jumps}));"""
     ядро = pathlib.Path(НАБОР, "public", "core.mjs").resolve().as_uri()
-    p = await asyncio.create_subprocess_exec("node", "--input-type=module", "-e", js, ядро, str(зерно), stdout=asyncio.subprocess.PIPE)
+    p = await asyncio.create_subprocess_exec("node", "--input-type=module", "-e", js, ядро, str(зерно), str(цель), stdout=asyncio.subprocess.PIPE)
     return json.loads((await p.communicate())[0])
 
 
@@ -1541,7 +1937,8 @@ async def узел_турнира():
     часы_на(В_ТУРНИРЕ); турнир(True)
     мост = web.Application()
     dr_ambar_auth.install_dr_routes(мост, _проверка, api_server.INIT_DATA_MAX_AGE, allow=api_server._dr_allowed,
-                                    rehearsal=api_server._dr_rehearsal, free=api_server._dr_free)
+                                    rehearsal=api_server._dr_rehearsal, free=api_server._dr_free,
+                                    friends=api_server._dr_bonus, notices=dr_notices.deliver)
     await открыть(521); await открыть(522); await человек(523)       # 523 — обычный клиент, «Игра» ему не открыта
     тестер = 524                                                    # в списках «Игры» и тест-заказов, но без допуска без заказа
     api_server._TEST_ORDER_IDS.add(тестер); api_server._GAME_IDS.add(тестер)
@@ -1559,7 +1956,7 @@ async def узел_турнира():
             env = dict(os.environ, DR_DB=os.path.join(tmp, "cup.sqlite"), DR_ORIGIN=адрес,
                        DR_INTERNAL_URL=f"http://127.0.0.1:{порт_моста}", DR_INTERNAL_TOKEN=СЕКРЕТ)
             proc = await asyncio.create_subprocess_exec("node", js, НАБОР, str(порт), str(int(ЧАСЫ.сдвиг * 1000)), env=env,
-                                                        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+                                                        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
             try:
                 первая = (await asyncio.wait_for(proc.stdout.readline(), 20)).decode().strip()
             except asyncio.TimeoutError:
@@ -1633,7 +2030,7 @@ async def узел_турнира():
                     st, t = await турниру("start", 1, {"mode": "ranked", "requestId": "f" * 32})
                     eq("И15 его заезд зачётный, попытка списана",
                        (st, t.get("counted"), t.get("attempts", {}).get("remaining")), (200, True, 9))
-                    заезд = await без_прыжков(t.get("seed") or 0)
+                    заезд = await проехать(t.get("seed") or 0)
                     await asyncio.sleep(заезд["ticks"] / 60 + 0.3)   # сервер сверяет, что заезд не быстрее часов
                     st, f = await турниру("finish", 1, {"run": t.get("run"), "score": заезд["score"], "ticks": заезд["ticks"], "jumps": []})
                     _, d = await турниру("load", 1)                  # каждый вход сверяет допуск с магазином заново
@@ -1642,6 +2039,39 @@ async def узел_турнира():
                        (st, f.get("accepted"), f.get("counted"), d.get("me", {}).get("place"), d.get("me", {}).get("best"),
                         [(x.get("place"), x.get("score")) for x in доска.get("rows", [])]),
                        (200, True, True, 1, заезд["score"], [(1, заезд["score"])]))
+                    # ── друзья и сообщения: от ссылки клиента до текста в боте ──
+                    УШЛО = []
+                    async def телеграм(метод, тело):
+                        УШЛО.append((тело["chat_id"], тело["text"], тело["reply_markup"]["inline_keyboard"][0][0]["text"]))
+                        return {"ok": True}
+                    ТЕЛЕГРАМ[0] = телеграм
+                    async def сказать():
+                        УШЛО.clear(); proc.stdin.write(b"tell\n"); await proc.stdin.drain()
+                        return (await asyncio.wait_for(proc.stdout.readline(), 30)).decode().strip(), list(УШЛО)
+                    await человек(521, language_code="ru"); await человек(1, language_code="en")
+                    тихо = await сказать()
+                    await старт(526, "ref_521"); await клиент(api_server.handle_me, 526)       # друг пришёл по ссылке и открыл приложение
+                    await старт(527, "ref_525"); await клиент(api_server.handle_me, 527)       # 525 — без заказа
+                    _, d = await турниру("load", 521)
+                    _, d2 = await турниру("load", 525)
+                    _, t2 = await турниру("start", 525, {"mode": "ranked", "requestId": "1" * 32})
+                    eq("И17 друг открыл приложение: у клиента с заказом 9 попыток стали 14; у клиента без заказа попытки в запасе, "
+                       "но заезд по-прежнему не зачётный",
+                       (тихо, [(x.get("me", {}).get("attempts", {}).get("remaining"), x.get("me", {}).get("attempts", {}).get("bonus")) for x in (d, d2)],
+                        d2.get("me", {}).get("eligible"), t2.get("counted")), (("сказано", []), [(14, 5), (15, 5)], False, False))
+                    eq("И18 о друге написали тому, кто его позвал, один раз; клиенту без заказа не писали", (await сказать(), await сказать()),
+                       (("сказано", [(521, "<b>🎉 +5 попыток</b>\nДруг открыл AMBAR по вашему приглашению. Теперь у вас 14 попыток.", "В турнир")]),
+                        ("сказано", [])))
+                    st, t = await турниру("start", 521, {"mode": "ranked", "requestId": "2" * 32})
+                    обгон = await проехать(t.get("seed") or 0, заезд["score"])
+                    await asyncio.sleep(обгон["ticks"] / 60 + 0.3)
+                    st, f = await турниру("finish", 521, {"run": t.get("run"), **обгон})
+                    первый, повтор = await сказать(), await сказать()
+                    eq("И19 обогнали лидера настоящим заездом: ему — кто, сколько и какое место теперь, на его языке и один раз; обогнавшему — ничего",
+                       (st, f.get("counted"), обгон["score"] > заезд["score"], первый, повтор),
+                       (200, True, True, ("сказано", [(1, "<b>🍾 Dom Pérignon is slipping away</b>\nAnother player scored "
+                        f"{обгон['score']:,} and beat you by {обгон['score'] - заезд['score']:,}. You're now 2nd.\nRuns left today: 9.", "Take it back")]),
+                        ("сказано", [])))
                 finally:
                     api_server._GAME_ALL = всем
     finally:
@@ -1651,13 +2081,14 @@ async def узел_турнира():
                 await asyncio.wait_for(proc.wait(), 5)
             except asyncio.TimeoutError:
                 proc.kill()
+        ТЕЛЕГРАМ[0] = None
         await runner.cleanup()
         api_server._TEST_ORDER_IDS.discard(тестер); api_server._GAME_IDS.discard(тестер)
 
 
 # ── прогон ───────────────────────────────────────────────────────────────────
 def модули_игры():
-    return {n: open(os.path.join(ИГРА, n), encoding="utf-8").read() for n in ("promo.mjs", "store.mjs")}
+    return {n: open(os.path.join(ИГРА, n), encoding="utf-8").read() for n in ("promo.mjs", "store.mjs", "game.mjs")}
 
 
 def подменить(mod, имя, было, стало):
@@ -1744,7 +2175,8 @@ async def прогон(порча=None, полная=True):
        "        mime = \"application/octet-stream\"\n")]),
     ("закрытые ручки моста не подключены",
      [("api_server", "build_app",
-       "    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed, rehearsal=_dr_rehearsal, free=_dr_free)\n",
+       "    install_dr_routes(app, validate_init_data, INIT_DATA_MAX_AGE, allow=_dr_allowed, rehearsal=_dr_rehearsal, free=_dr_free,\n"
+       "                      friends=_dr_bonus, notices=dr_notices.deliver)\n",
        "    pass\n")]),
     ("мост не сверяет Bearer",
      [("dr_ambar_auth", "install_dr_routes", "        if len(auth) != 1 or not hmac.compare_digest(auth[0].encode(), expected):\n",
@@ -1841,7 +2273,7 @@ async def прогон(порча=None, полная=True):
     ("страница: при сбое прежняя мини-игра своё не грузит",
      [("страница", None, "el(id).hidden=true;\n    _preloadGameAssets();\n", "el(id).hidden=true;\n")]),
     ("страница: статус заказов после подключения турнира не перечитан",
-     [("страница", None, "  });\n  checkActiveOrder();\n  }catch{drOff();}", "  });\n  }catch{drOff();}")]),
+     [("страница", None, "  });\n  checkActiveOrder();\n", "  });\n")]),
     ("страница: кому открывали, модуль заранее не грузится",
      [("страница", None, "if(localStorage.getItem('ambar_dr_on')==='1')drWarm=import(drBase+'store.mjs').catch(()=>null);", "")]),
     # ── репетиция ──
@@ -1867,7 +2299,7 @@ async def прогон(порча=None, полная=True):
      [("dr_ambar_auth", "install_dr_routes", "(await orders_for(body[\"accounts\"], rehearsal=rehearsal, free=free)).items()]}",
        "(await orders_for(body[\"accounts\"], free=free)).items()]}")]),
     ("магазин репетицию мосту не передаёт",
-     [("api_server", "build_app", "allow=_dr_allowed, rehearsal=_dr_rehearsal, free=_dr_free)", "allow=_dr_allowed, free=_dr_free)")]),
+     [("api_server", "build_app", "allow=_dr_allowed, rehearsal=_dr_rehearsal, free=_dr_free,", "allow=_dr_allowed, free=_dr_free,")]),
     ("репетиция не кончается, когда турнир открыт всем",
      [("api_server", "_dr_rehearsal", "    return not _GAME_ALL and await _dr_allowed(uid)\n", "    return await _dr_allowed(uid)\n")]),
     ("репетиция у любого аккаунта, а не только из отбора",
@@ -1888,7 +2320,7 @@ async def прогон(порча=None, полная=True):
      [("dr_ambar_auth", "install_dr_routes", "(await orders_for(body[\"accounts\"], rehearsal=rehearsal, free=free)).items()]}",
        "(await orders_for(body[\"accounts\"], rehearsal=rehearsal)).items()]}")]),
     ("допуск без заказа: магазин его мосту не передаёт",
-     [("api_server", "build_app", "allow=_dr_allowed, rehearsal=_dr_rehearsal, free=_dr_free)", "allow=_dr_allowed, rehearsal=_dr_rehearsal)")]),
+     [("api_server", "build_app", "allow=_dr_allowed, rehearsal=_dr_rehearsal, free=_dr_free,", "allow=_dr_allowed, rehearsal=_dr_rehearsal,")]),
     ("допуск без заказа — у всех клиентов",
      [("api_server", "_dr_free", "    return uid in _DR_FREE_IDS\n", "    return True\n")]),
     ("допуск без заказа пропадает, когда турнир открыт всем",
@@ -1957,6 +2389,92 @@ async def прогон(порча=None, полная=True):
      [("модуль:store.mjs", None, "notice.hidden=false;noticeTimer=setTimeout(dismiss,8500)};", "notice.hidden=false};")]),
     ("наблюдатели при разборе витрины остаются",
      [("модуль:store.mjs", None, "listeners.abort();toastWatch?.disconnect();", "listeners.abort();")]),
+    # ── друзья ──
+    ("друг: засчитан и давний клиент, пришедший по ссылке",
+     [("bot", "cmd_start", "            if existing is None:\n                user_fields[\"referred_new\"] = True\n",
+       "            user_fields[\"referred_new\"] = True\n")]),
+    ("друг: метки нового человека нет", [("bot", "cmd_start", "                user_fields[\"referred_new\"] = True\n", "                pass\n")]),
+    ("друг: запуск приложения не отмечен", [("api_server", "handle_me", "            await db.friend_opened(uid)\n", "            pass\n")]),
+    ("друг: заблокированный засчитан",
+     [("api_server", "handle_me", " and not user_doc.get(\"ref_opened_at\") and not banned:", " and not user_doc.get(\"ref_opened_at\"):")]),
+    ("друг: сбой записи запуска роняет ответ приложению",
+     [("api_server", "handle_me", "    except Exception as e:                               # noqa: BLE001\n        log.warning(f\"[турнир]",
+       "    except ZeroDivisionError as e:\n        log.warning(f\"[турнир]")]),
+    ("друг: засчитан, не открыв приложение",
+     [("db", "friends_opened", "\"referred_new\": True,\n                                  \"ref_opened_at\": {\"$exists\": True}}", "\"referred_new\": True}")]),
+    ("друг: каждый запуск — как первый",
+     [("db", "friend_opened", "\"referred_new\": True, \"ref_opened_at\": {\"$exists\": False}}", "\"referred_new\": True}")]),
+    ("друг: одна попытка вместо пяти", [("api_server", "_dr_bonus", "n * RUNS_PER_FRIEND", "n")]),
+    ("друзья: мост их турниру не отдаёт", [("dr_ambar_auth", "install_dr_routes", "                if friends is not None:\n", "                if False:\n")]),
+    ("друзья: сбой счёта роняет допуск",
+     [("dr_ambar_auth", "install_dr_routes", "                    except Exception as exc:\n                        LOG.warning(\"Tournament invites",
+       "                    except ZeroDivisionError as exc:\n                        LOG.warning(\"Tournament invites")]),
+    ("друзья: сбой счёта выдан за ноль",
+     [("dr_ambar_auth", "install_dr_routes", "                        LOG.warning(\"Tournament invites unavailable (%s)\", type(exc).__name__)\n",
+       "                        for p in result[\"players\"]: p[\"bonus\"] = 0\n")]),
+    ("друзья: магазин мосту их не считает",
+     [("api_server", "build_app", "friends=_dr_bonus, notices=dr_notices.deliver)", "notices=dr_notices.deliver)")]),
+    # ── сообщения: текст, язык, кнопка ──
+    ("сообщения: магазин новостей от турнира не берёт",
+     [("api_server", "build_app", "friends=_dr_bonus, notices=dr_notices.deliver)", "friends=_dr_bonus)")]),
+    ("сообщения: первый, вылетевший из тройки, — «Дон Периньон ускользает»",
+     [("dr_notices", "message", "        if item[\"was\"] <= 3 < place:\n", "        if 1 < item[\"was\"] <= 3 < place:\n")]),
+    ("сообщения: четвёртый «выпал из тройки»",
+     [("dr_notices", "message", "        if item[\"was\"] <= 3 < place:\n", "        if item[\"was\"] <= 4 < place:\n")]),
+    ("сообщения: второму — как первому", [("dr_notices", "message", "        elif item[\"was\"] == 1:\n", "        elif item[\"was\"] <= 2:\n")]),
+    ("сообщения: ник уходит разметкой",
+     [("dr_notices", "message", "f\"{escape(nick) if nick else 'Another player'} scored", "f\"{nick if nick else 'Another player'} scored")]),
+    ("сообщения: «111st»", [("dr_notices", "_th", "\"th\" if 10 < n % 100 < 20 else ", "")]),
+    ("сообщения: «21 игроков»", [("dr_notices", "_ru", "one if n % 10 == 1 else", "one if n == 1 else")]),
+    ("сообщения: последний день не узнан", [("dr_notices", "message", "        if item[\"last\"]:\n", "        if False:\n")]),
+    ("сообщения: попыток нет, а кнопка — «Вернуть место»", [("dr_notices", "message", "        if left:\n", "        if True:\n")]),
+    ("сообщения: ссылка другу без имени пригласившего",
+     [("dr_notices", "message", "?start=ref_' + item['account'], safe='')", "?start=ref_', safe='')")]),
+    ("сообщения: кнопка турнир не открывает",
+     [("dr_notices", "message", "\"Take it back\", CUP_LINK)", "\"Take it back\", f\"https://t.me/{BOT}\")")]),
+    ("сообщения: всем по-русски", [("dr_notices", "deliver", "message(item, _bucket(user))", "message(item, \"ru\")")]),
+    # ── сообщения: отправка ──
+    ("отправка: повтор новости уходит второй раз",
+     [("dr_notices", "deliver", " or not await _claim(uid, kind, key):", " or not await _claim(uid, kind, key) and False:")]),
+    ("отправка: не ушло — и больше не пробуем",
+     [("dr_notices", "deliver", "{\"$unset\": {f\"dr_told.{kind}\": \"\"}}", "{\"$set\": {f\"dr_told.{kind}\": key}}")]),
+    ("отправка: Telegram просит подождать, а мы шлём дальше", [("dr_notices", "deliver", "                wait = True\n", "                wait = False\n")]),
+    ("отправка: заблокированному у нас", [("dr_notices", "deliver", "if not user or await db.is_banned(uid) or", "if not user or")]),
+    ("отправка: ночью со звуком", [("dr_notices", "deliver", "\"disable_notification\": silent,", "\"disable_notification\": False,")]),
+    ("отправка: ночь не по Дубаю", [("dr_notices", "deliver", "(time.time() + 4 * 3600)", "time.time()")]),
+    ("отправка: срок на пачку не смотрим", [("dr_notices", "deliver", "if wait or time.monotonic() > till:", "if wait:")]),
+    ("отправка: на неушедшее отвечаем «ушло»", [("dr_notices", "deliver", "done.append(how != \"later\")", "done.append(True)")]),
+    ("отправка: кривая новость проходит", [("dr_notices", "deliver", "    for item in items:\n        _check(item)\n", "")]),
+    ("отправка: базы нет, а отвечаем «ушло»",
+     [("dr_notices", "deliver", "        raise RuntimeError(\"User store unavailable\")\n", "        return [True] * len(items)\n")]),
+    ("Telegram: бота остановили — шлём вечно", [("dr_notices", "_send", "    return \"gone\"\n", "    return \"later\"\n")]),
+    ("Telegram: «подождите» принято за отправленное", [("dr_notices", "_send", "why == \"flood\" or ", "")]),
+    ("Telegram: их сбой принят за отправленное", [("dr_notices", "_send", " or int(res.get(\"error_code\") or 0) >= 500:", ":")]),
+    ("Telegram: нет связи — принято за отправленное",
+     [("dr_notices", "_send", "        return \"later\"\n    except (aiohttp.ClientError", "        return \"lost\"\n    except (aiohttp.ClientError")]),
+    ("Telegram: ответа не дождались — шлём второй раз",
+     [("dr_notices", "_send", "        return \"lost\"\n    if not isinstance", "        return \"later\"\n    if not isinstance")]),
+    # ── «Пригласить друга» на странице и вход из сообщения ──
+    ("страница: из турнира уходит текст профиля", [("страница", None, "const text=cup?(lang", "const text=false?(lang")]),
+    ("страница: игра зовёт друга текстом профиля", [("страница", None, "invite:()=>shareInvite(true)", "invite:()=>shareInvite()")]),
+    ("страница: кнопка сообщения турнир не открывает",
+     [("страница", None, "  if(tg?.initDataUnsafe?.start_param==='cup'&&el('verify-wall').style.display!=='flex')window.ambarDeliveryRun.open();\n", "")]),
+    ("страница: турнир открывается при каждом запуске",
+     [("страница", None, "  if(tg?.initDataUnsafe?.start_param==='cup'&&el('verify-wall').style.display!=='flex')window.ambarDeliveryRun.open();\n", "  window.ambarDeliveryRun.open();\n")]),
+    ("страница: турнир из сообщения открывается поверх экрана верификации",
+     [("страница", None, "==='cup'&&el('verify-wall').style.display!=='flex')", "==='cup')")]),
+    ("страница: турнир из сообщения обрывает заставку", [("стили", None, "#ban-check-blocker~#dr-stage{z-index:99997}", "")]),
+    ("витрина приглашение игре не отдаёт", [("модуль:store.mjs", None, "{...bridge,invite:shop.invite,destroy", "{...bridge,destroy")]),
+    ("игра: «Пригласить друга» висит всегда", [("модуль:game.mjs", None, "inviteBtn=()=>outOfRuns()&&bridge.invite?", "inviteBtn=()=>bridge.invite?")]),
+    ("игра: «Пригласить друга» не выходит", [("модуль:game.mjs", None, "inviteBtn=()=>outOfRuns()&&bridge.invite?", "inviteBtn=()=>false?")]),
+    ("игра: золотых кнопок две", [("модуль:game.mjs", None, "!canPlay()||outOfRuns()&&!bridge.invite)", "!canPlay()||outOfRuns())")]),
+    ("игра: «Осталось 13 из 10»", [("модуль:game.mjs", None, "q.bonus?t(`Ещё", "false?t(`Ещё")]),
+    ("счётчик: попытки за друзей в число не вошли", [("модуль:game.mjs", None, ":extra?count.remaining:", ":extra?left:")]),
+    ("счётчик: делений за друзей нет", [("модуль:game.mjs", None, "limit+(active?Math.min(extra,30):0)", "limit")]),
+    ("счётчик: не сказано, сколько из них за друзей", [("модуль:game.mjs", None, "const gift=active&&extra?", "const gift=false?")]),
+    ("счётчик: потраченные дневные за попытками друзей не видны",
+     [("модуль:game.mjs", None, "(canPlay()||count.remaining-extra<limit)", "(canPlay()||count.remaining<limit)")]),
+    ("правила: строки о друзьях нет", [("модуль:game.mjs", None, "t('+5 попыток за друга','+5 runs for a friend')", "t('За друга','For a friend')")]),
 ]
 
 

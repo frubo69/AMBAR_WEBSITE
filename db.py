@@ -47,6 +47,7 @@ async def connect():
         # Окно по времени — самый частый запрос всех экранов денег.
         await _db.orders.create_index("timestamp")
         await _db.users.create_index("telegram_id", unique=True)
+        await _db.users.create_index("referred_by", partialFilterExpression={"referred_new": True})   # friends_opened
         await _db.support_messages.create_index("conv_key", unique=True)
         await _db.support_map.create_index("fwd_msg_id", unique=True)
         # Персональные предложения: код — ключ ссылки, второго такого быть не может.
@@ -773,6 +774,29 @@ async def set_user_field(telegram_id: int, **fields):
     db = _db_or_none()
     if db is None: return
     await db.users.update_one({"telegram_id": telegram_id}, {"$set": fields})
+
+
+async def friend_opened(telegram_id: int) -> bool:
+    """Новый человек, пришедший в бот по ссылке клиента (referred_new), впервые открыл приложение.
+    Отмечаем один раз: следующие запуски ничего не меняют."""
+    db = _db_or_none()
+    if db is None: return False
+    r = await db.users.update_one(
+        {"telegram_id": telegram_id, "referred_new": True, "ref_opened_at": {"$exists": False}},
+        {"$set": {"ref_opened_at": datetime.now(timezone.utc)}})
+    return r.modified_count == 1
+
+
+async def friends_opened(inviters) -> dict:
+    """{пригласивший: сколько новых людей пришли по его ссылке и открыли приложение}. Счётчика нет —
+    считаем самих людей, поэтому никто не зачтётся дважды."""
+    db = _db_or_none()
+    if db is None: raise RuntimeError("DB unavailable")
+    n = {}
+    async for u in db.users.find({"referred_by": {"$in": list(inviters)}, "referred_new": True,
+                                  "ref_opened_at": {"$exists": True}}, {"_id": 0, "referred_by": 1}):
+        n[u["referred_by"]] = n.get(u["referred_by"], 0) + 1
+    return n
 
 
 async def verify_user(telegram_id: int):

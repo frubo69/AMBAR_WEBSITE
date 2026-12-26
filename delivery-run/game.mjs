@@ -79,16 +79,20 @@ export function mountGame(host,bridge){
    return true
  }
  const outOfRuns=()=>canPlay()&&me.attempts?.remaining===0;
- const freeBtn=(again=false)=>btn('play','play',again?t('Ещё раз','Retry'):t('Просто играть','Free play'),!canPlay()||outOfRuns());
+ // Попытки кончились — друга зовут прямо отсюда: ссылку и текст собирает магазин (shareInvite).
+ const inviteBtn=()=>outOfRuns()&&bridge.invite?btn('invite','users',t('Пригласить друга · +5 попыток','Invite a friend · +5 runs'),true):'';
+ const freeBtn=(again=false)=>btn('play','play',again?t('Ещё раз','Retry'):t('Просто играть','Free play'),!canPlay()||outOfRuns()&&!bridge.invite);
+ const runsWord=n=>t(n%10===1&&n%100!==11?'попытка':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'попытки':'попыток',n===1?'run':'runs');
  const cupBtn=(again=false)=>{
    const q=me.attempts;
    if(outOfRuns())return btn('quota','clock',`<span class="dr-btnnote">${t('В турнир','Tournament')}<small>${finalDay()?t('Попытки исчерпаны','No runs left'):t('С 00:00 по Дубаю','Midnight in Dubai')}</small></span>`);
    if(!canPlay())return btn('ranked','lock',t('В турнир','Tournament'));
    const title=again?t('Ещё раз','Retry'):t('В турнир','Tournament');
-   const hint=!q?'':q.remaining===1?t('Осталась 1 попытка','Last run today'):t(`Осталось ${q.remaining} из ${q.limit}`,`${q.remaining} of ${q.limit} left`);
+   const hint=!q?'':q.remaining===1?t('Осталась 1 попытка','Last run today'):q.bonus?t(`Ещё ${q.remaining} ${runsWord(q.remaining)}`,`${q.remaining} runs left`):
+     t(`Осталось ${q.remaining} из ${q.limit}`,`${q.remaining} of ${q.limit} left`);
    return btn('ranked','cup',hint?`<span class="dr-btnnote">${title}<small>${hint}</small></span>`:title,true)
  };
- const modeBtns=()=>pair(freeBtn(),isOpen()?cupBtn():tour?boardBtn():btn('rules','info',t('Как играть','How to play')));
+ const modeBtns=()=>inviteBtn()+pair(freeBtn(),isOpen()?cupBtn():tour?boardBtn():btn('rules','info',t('Как играть','How to play')));
  const cupName=()=>tour&&/^Dom Pérignon$/iu.test(prizeTitle(1))?t('В погоне за Дон Периньон','Chasing Dom Pérignon'):t('Новогодний кубок','New Year Cup');
  const vehicleName=i=>t(['Велосипед','Мопед','Спортбайк','Болид'][i],['Bicycle','Moped','Sportbike','Race car'][i]);
  const oldBest=()=>tour?me.best:Math.max(me.best||0,practice)||null;
@@ -230,13 +234,15 @@ export function mountGame(host,bridge){
  function quotaMeter(){
    const count=me.attempts,limit=count?.limit;
    if(!limit)return '';
-   const active=isOpen()&&(canPlay()||count.remaining<limit),left=active?count.remaining:limit;
+   const extra=count.bonus||0;                       // за друзей: входят в remaining, тратятся после дневных
+   const active=isOpen()&&(canPlay()||count.remaining-extra<limit),left=active?count.remaining-extra:limit;
    const title=active?t('Попыток на сегодня','Ranked runs left today'):t('Попытки в турнире','Ranked runs');
-   const value=active?`${left} <small>${t('из','of')} ${limit}</small>`:`${limit} <small>${t('в день','per day')}</small>`;
+   const value=!active?`${limit} <small>${t('в день','per day')}</small>`:extra?count.remaining:`${left} <small>${t('из','of')} ${limit}</small>`;
+   const gift=active&&extra?`<b>${t(`Из них ${extra} за друзей.`,`${extra} of them from friends.`)}</b> `:'';
    return `<div class="dr-ticket${outOfRuns()?' dr-spent':''}">
       <div class="dr-tickethead">${icon('flag',18)}<b>${title}</b><strong>${value}</strong></div>
-      <div class="dr-punch" aria-hidden="true">${Array.from({length:limit},(_,i)=>`<i class="${i<left?'dr-lit':''}" style="--step:${i}"></i>`).join('')}</div>
-      <p>${finalDay()?t('Сегодня последний день. В зачёт идут только результаты, принятые до закрытия.','Final day. Only scores recorded before closing count.'):outOfRuns()?t('Все попытки использованы. В 00:00 по Дубаю снова '+limit+'. Ваш рекорд сохраняется.','All runs used. You get '+limit+' more at midnight in Dubai. Your best score stays.'):t('Один старт в турнире — одна попытка. В 00:00 по Дубаю снова '+limit+'. Остаток не копится.','Each ranked start uses one attempt. You get '+limit+' at midnight in Dubai. Unused attempts expire.')}</p>
+      <div class="dr-punch" aria-hidden="true">${Array.from({length:limit+(active?Math.min(extra,30):0)},(_,i)=>`<i class="${i<left||i>=limit?'dr-lit':''}${i>=limit?' dr-pal':''}" style="--step:${i}"></i>`).join('')}</div>
+      <p>${gift}${finalDay()?t('Сегодня последний день. В зачёт идут только результаты, принятые до закрытия.','Final day. Only scores recorded before closing count.'):outOfRuns()?t('Все попытки использованы. В 00:00 по Дубаю снова '+limit+'. Ваш рекорд сохраняется.','All runs used. You get '+limit+' more at midnight in Dubai. Your best score stays.'):t('Один старт в турнире — одна попытка. В 00:00 по Дубаю снова '+limit+'. Остаток дневных не копится.','Each ranked start uses one attempt. You get '+limit+' at midnight in Dubai. Unused daily attempts expire.')}</p>
    </div>`
  }
  function ruleRows(){
@@ -249,7 +255,7 @@ export function mountGame(host,bridge){
     ${state?row('flag',state,tour.status==='counting'?t('Проверяем результаты.','Results are being verified.'):tour.status==='ended'?t('Итоги зафиксированы. Свободная игра остаётся доступной.','Standings are final. Free play remains available.'):t('Пока можно тренироваться без ограничений.','Enjoy unlimited practice in the meantime.')):''}
     ${tour.endsAt?row('clock',cutoffLabel()+t(' по Дубаю',' Dubai time'),t('В это время зачётные заезды останавливаются. Учитываем результаты, принятые до закрытия.','Ranked runs stop then. Only scores recorded before closing count.')):''}
     ${['live','before'].includes(tour.status)?row(active?'check':'lock',entry,unlock):''}
-    ${['live','before'].includes(tour.status)?quotaMeter():''}
+    ${['live','before'].includes(tour.status)?quotaMeter()+row('users',t('+5 попыток за друга','+5 runs for a friend'),t('За каждого, кто впервые придёт в бот по вашей ссылке и откроет приложение. В полночь они не сгорают и тратятся после дневных.','For everyone new who joins the bot with your link and opens the app. They do not expire at midnight and are used after your daily runs.')):''}
     ${row('cup',t('Побеждают три лучших игрока','Top three players win'),t('Считаем лучший заезд за все дни. При равном счёте выше тот, чей результат принят раньше.','Only your best run across all days counts. Ties go to the first score recorded.'))}
     ${row('play',t('Тренировки без ограничений','Unlimited practice'),t('«Просто играть» можно без заказа. Рейтинг и число попыток не меняются.','Free play needs no order. Practice runs do not use attempts or affect the standings.'))}
    </div>`
@@ -285,11 +291,11 @@ export function mountGame(host,bridge){
        <div>${icon('star')}${t('За секунду езды вы получаете 6 очков, за монету ещё '+RULES.coinPoints+'.','Earn 6 points per second and '+RULES.coinPoints+' per coin.')}</div>
      </div></div>${pair(freeBtn(),btn('back','back',t('Назад','Back')))}</div>`);return
    }
-   const footer=pair(freeBtn(),isOpen()&&!outOfRuns()?cupBtn():boardBtn());
+   const footer=`<div class="dr-ends">${inviteBtn()}${pair(freeBtn(),isOpen()&&!outOfRuns()?cupBtn():boardBtn())}</div>`;
    if(stage==='rules'&&$('.dr-conditions')){
      // Preserve the reading position, open disclosure and sparkle timelines across live updates.
      $('.dr-conditions').outerHTML=ruleRows();
-     $('.dr-rules .dr-pair').outerHTML=footer;return
+     $('.dr-rules .dr-ends').outerHTML=footer;return
    }
    set('rules',`<section class="dr-page dr-rules">${bar(t('Призы и правила','Prizes & rules'))}
      <div class="dr-scroll dr-in">${prizeStrip()}${ruleRows()}${ruleDetails()}</div>
@@ -563,7 +569,7 @@ export function mountGame(host,bridge){
        if(v===version&&!stopped){
          if(p){p.disabled=false;p.innerHTML=orig}
          if(error.code==='daily_limit'){
-           if(me.attempts)me.attempts.remaining=0;
+           if(me.attempts)me.attempts={...me.attempts,remaining:0,bonus:0};
            if(stage==='lobby')lobby(true);else if(stage==='result')showResult(false);else if(stage==='rules')rules();else if(stage==='access')access();
            notice(t('Сегодня все попытки использованы','All attempts used today'))
          }else notice(error.code==='offline'?t('Для зачёта нужна связь','Go online to compete'):t('Проверяем доступ','Checking entry'));
@@ -730,7 +736,7 @@ export function mountGame(host,bridge){
     ${resultScene(r,title,animate)}${frame}
     ${r.practice&&isOpen()?`<button data-act="${outOfRuns()?'quota':canPlay()?'board':'access'}" class="dr-whatif dr-block">${estimateView(r)}</button>`:''}
     ${verified&&!me.nick?btn('nick','pen',t('Выбрать ник','Choose nickname')):''}
-   </div>${!r.practice&&outOfRuns()?`<button class="dr-refill dr-in" data-act="quota">${icon('clock',18)}<span><b class="dr-aim">${refillTarget()}</b><small>${finalDay()?t('Попытки закончились. Ждём итогов.','No runs left. Awaiting results.'):t('На сегодня всё. Ещё ','Done for today. ')+me.attempts.limit+t(' попыток в 00:00 по Дубаю.',' more at midnight in Dubai.')}</small></span>${icon('next',15)}</button>`:''}
+   </div>${!r.practice&&outOfRuns()?`<button class="dr-refill dr-in" data-act="quota">${icon('clock',18)}<span><b class="dr-aim">${refillTarget()}</b><small>${finalDay()?t('Попытки закончились. Ждём итогов.','No runs left. Awaiting results.'):t('На сегодня всё. Ещё ','Done for today. ')+me.attempts.limit+t(' попыток в 00:00 по Дубаю.',' more at midnight in Dubai.')}</small></span>${icon('next',15)}</button>`:''}${inviteBtn()}
    ${r.practice?pair(freeBtn(true),isOpen()?cupBtn():tour?.status==='ended'||due()?btn('final','cup',t('Итоги','Results')):tour?boardBtn():btn('back','back',t('В лобби','Lobby'))):pair(isOpen()&&!outOfRuns()?cupBtn(true):freeBtn(),boardBtn())}</div>`);
    const artPanel=$('.dr-cardart');
    finishAnimation=playFinish(artPanel,stageFor(r.score),animate);
@@ -784,6 +790,7 @@ export function mountGame(host,bridge){
        if(invalidated)refresh();break;
      case 'jump':jumpToMe();break;
      case 'quota':case 'rules':openRules();break;
+     case 'invite':bridge.invite?.();break;
      case 'details':toggleDetails();break;
      case 'sound':muted=!muted;write('ambar_dr_muted',muted?'1':'0');runner.unlock();runner.setMuted(muted);$('[data-act="sound"]').outerHTML=sound();break;
      case 'back':back();break;

@@ -11,6 +11,8 @@
 .dr-basket #pg-cart #cart-empty{min-height:145px}
 #dr-checkout{color:var(--gold2,#f4d490);gap:10px}#dr-checkout span:last-child{white-space:nowrap}
 #dr-stage{position:fixed;inset:0;height:var(--tg-h,100dvh);z-index:2147483000;overflow:hidden;background:#0e0b17;outline:none;isolation:isolate}
+/* Кнопка из сообщения бота открывает турнир сразу при запуске — заставка доигрывает поверх него. */
+#ban-check-blocker~#dr-stage{z-index:99997}
 #dr-stage .dr-root{--sb:var(--safe-bottom,env(safe-area-inset-bottom,0px))}
 
 #dr-invite{position:fixed;top:calc(var(--safe-top,0px) + 12px);left:12px;right:12px;max-width:456px;margin:auto;z-index:1200;filter:drop-shadow(0 9px 20px #0201089c)}

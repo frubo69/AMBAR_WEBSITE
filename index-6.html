@@ -9314,10 +9314,14 @@ function _toggleNotif(key){
 }
 function closeNotifsSheet(){_closeSheet('notifs-ov');}
 
-function shareInvite(){
+// cup — зовут из турнира: другой текст, ссылка та же. За нового человека, который по ней
+// придёт в бот и откроет приложение, пригласившему +5 попыток (dr_notices.RUNS_PER_FRIEND).
+function shareInvite(cup=false){
   const uid=tg?.initDataUnsafe?.user?.id||'';
   const botUsername=(tg?.initDataUnsafe?.user?.username)||'';
-  const text=lang==='ru'
+  const text=cup?(lang==='ru'?'Гоняю в AMBAR за бутылку Dom Pérignon 🍾 Обгонишь меня?'
+      :"I'm racing for a bottle of Dom Pérignon on AMBAR 🍾 Think you can beat me?")
+    :lang==='ru'
     ?'Заказывай экспресс-доставку алкогольных напитков в Дубае через AMBAR🥃'
     :'Order premium spirits delivered in UAE via AMBAR 🥃';
   try{
@@ -11474,9 +11478,12 @@ _drGate.then(async on=>{
         page.scrollTo({top:Math.max(0,page.scrollTop+top),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
       });
     },
-    cart:()=>{go('cart');renderCart();el('pg-cart').scrollTop=0}
+    cart:()=>{go('cart');renderCart();el('pg-cart').scrollTop=0},
+    invite:()=>shareInvite(true)
   });
   checkActiveOrder();
+  // Кнопка из сообщения бота («Вернуть место», «В турнир»): t.me/<бот>?startapp=cup. Экран верификации турнир не закрывает.
+  if(tg?.initDataUnsafe?.start_param==='cup'&&el('verify-wall').style.display!=='flex')window.ambarDeliveryRun.open();
   }catch{drOff();}
 });
 </script>

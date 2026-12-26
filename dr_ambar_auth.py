@@ -287,11 +287,14 @@ def identify(raw, validate, max_age):
         return None
 
 
-def install_dr_routes(app, validate_init_data, max_age, allow=None, rehearsal=None, free=None):
+def install_dr_routes(app, validate_init_data, max_age, allow=None, rehearsal=None, free=None,
+                      friends=None, notices=None):
     # allow — отбор магазина (api_server._dr_allowed): кому турнир открыт. Не задан — открыт всем.
     # rehearsal — у кого репетиция (api_server._dr_rehearsal): им в допуск идут тест-заказ и
     # «Эмуляция». Не задан — репетиции нет ни у кого, считается только настоящий заказ.
     # free — кому допуск без заказа (api_server._dr_free). Не задан — никому.
+    # friends — сколько попыток у кого за приглашённых друзей (api_server._dr_bonus).
+    # notices — отправка сообщений игрокам в бот (dr_notices.deliver). Не задана — ручки нет.
     secret = os.environ.get("DR_INTERNAL_TOKEN", "")
     if not secret:
         return
@@ -334,6 +337,19 @@ def install_dr_routes(app, validate_init_data, max_age, allow=None, rehearsal=No
                     return fail(400)
                 result = {"players": [{"account": a, "orders": orders}
                                       for a, orders in (await orders_for(body["accounts"], rehearsal=rehearsal, free=free)).items()]}
+                if friends is not None:
+                    # Друзей не посчитали — допуск отдаём без них: попытки в турнире остаются прежними.
+                    try:
+                        extra = await friends([int(p["account"]) for p in result["players"]])
+                    except Exception as exc:
+                        LOG.warning("Tournament invites unavailable (%s)", type(exc).__name__)
+                    else:
+                        for p in result["players"]:
+                            p["bonus"] = extra.get(int(p["account"]), 0)
+            elif request.path == "/internal/dr/notices":
+                if set(body) != {"items"}:
+                    return fail(400)
+                result = {"done": await notices(body["items"])}
             else:
                 from dr_gifts import sync_gift
                 result = await sync_gift(body)
@@ -343,5 +359,5 @@ def install_dr_routes(app, validate_init_data, max_age, allow=None, rehearsal=No
         except Exception as exc:
             LOG.warning("AMBAR tournament bridge unavailable (%s)", type(exc).__name__)
             return fail(503)
-    for name in ("session", "orders", "cart-prize"):
+    for name in ("session", "orders", "cart-prize", *(("notices",) if notices is not None else ())):
         app.router.add_post("/internal/dr/" + name, route)

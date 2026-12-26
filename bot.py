@@ -257,6 +257,10 @@ async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             existing = await db.get_user(uid)
         if referrer_id and (existing is None or not existing.get("referred_by")):
             user_fields["referred_by"] = referrer_id
+            # Новый в боте человек. Откроет приложение — пригласившему +5 попыток турнира
+            # (api_server.handle_me → db.friend_opened). Старый клиент по чужой ссылке другом не считается.
+            if existing is None:
+                user_fields["referred_new"] = True
             log.info(f"[referral] user {uid} referred by {referrer_id}")
         if invited_by_operator is not None and (existing is None or existing.get("invited_by_operator") is None):
             user_fields["invited_by_operator"] = invited_by_operator

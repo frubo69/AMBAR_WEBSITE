@@ -3242,7 +3242,9 @@ async function loadCatalog(){
   try{
     const r=await fetch('catalog.json?t='+Date.now());
     if(!r.ok)throw new Error('HTTP '+r.status);
-    P=await r.json();
+    // Позиция без снимка на витрину не выходит: её завели из STAR и фото ещё
+    // не поставили (catalog_edit, 26 дек 2026). У операторов и на складе она есть.
+    P=(await r.json()).filter(p=>p&&p.img);
   }catch(e){
     console.warn('Catalog fetch failed, using embedded fallback');
     P=CATALOG_FALLBACK;
@@ -5988,10 +5990,10 @@ const ALIASES={
   'шабли':['p117'],'chablis':['p117'],
   'мерло':['p122'],'merlot':['p122'],
   'шираз':['p121'],'shiraz':['p121'],
-  'мальбек':['p128'],'malbec':['p128'],
-  'шато':['p124','p125','p127','p130','p133'],'chateau':['p124','p125','p127','p130','p133'],
-  'ангел':['p134'],'whispering angel':['p134'],
-  'дростди хоф':['p137','p138'],'drostdy hof':['p137','p138'],
+  'шато':['p124','p125'],'chateau':['p124','p125'],
+  // Номера после p126 сюда не вписывать: их получают позиции, заведённые из STAR,
+  // и чужой синоним поднял бы такую позицию на чужой запрос. По названию она
+  // находится и так — латиницей и кириллицей.
 };
 
 function _phoneNorm(s){return s.replace(/j/g,'y').replace(/ph/g,'f').replace(/ck/g,'k').replace(/w/g,'v');}

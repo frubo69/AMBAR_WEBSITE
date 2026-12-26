@@ -3335,6 +3335,12 @@ def build_app() -> web.Application:
         stock_value.setup(app)
     except Exception as e:
         _setup_failed("stock value", e)
+    # Состав каталога из STAR: завести позицию, убрать, вернуть, фото, чай оператору.
+    try:
+        import catalog_edit
+        catalog_edit.setup(app)
+    except Exception as e:
+        _setup_failed("catalog edit", e)
     # Книга учёта денег: касса дня, Баракуда, фонд расходов, чистая прибыль.
     try:
         import finance_routes

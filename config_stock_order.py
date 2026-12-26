@@ -23,6 +23,9 @@ AMBAR — порядок позиций в пересчёте склада.
 фотографии игристое с пино нуар, то есть строка 74. Тихого вина в каталоге не
 было вовсе; теперь оно заведено (p123) и стоит в своей строке.
 """
+from __future__ import annotations
+
+import re
 
 STOCK_ORDER = [
     "p1",     #   1 Absolut 1 ltr  # ABSOLUT BLUE LTR
@@ -160,7 +163,30 @@ STOCK_ORDER = [
 
 STOCK_ORDER_INDEX = {pid: i for i, pid in enumerate(STOCK_ORDER)}
 
+# Позиции, заведённые из STAR («Склад» → «Прайс» → «Добавить позицию», 26 дек
+# 2026), в списке выше не стоят и руками сюда не вписываются: их место — в
+# конце обхода, по собственному номеру. Номер id выдаётся один раз и заново не
+# выдаётся (catalog_edit.next_id), а первая заведённая позиция получает p127 —
+# следующий за последней строкой списка, — поэтому «p127 → строка 127» и есть
+# её постоянное место: оно не сдвигается ни когда рядом заводят другую позицию,
+# ни когда соседнюю убирают в архив. Раньше у всех позиций вне списка ключ был
+# один на всех, и номер строки в файле заявки зависел от их порядка в каталоге.
+_NEW_ID = re.compile(r"p(\d+)$")
+
+
+def own_no(product_id: str) -> int | None:
+    """Номер строки позиции в обходе, с единицы; None — места у неё нет (id не
+    из списка и не «pN» с номером после списка)."""
+    k = STOCK_ORDER_INDEX.get(product_id)
+    if k is not None:
+        return k + 1
+    m = _NEW_ID.match(str(product_id or ""))
+    if m and int(m.group(1)) > len(STOCK_ORDER):
+        return int(m.group(1))
+    return None
+
 
 def order_key(product_id: str) -> int:
     """Место позиции в обходе. Незнакомые — в конец, но перед этим стабильно."""
-    return STOCK_ORDER_INDEX.get(product_id, len(STOCK_ORDER))
+    no = own_no(product_id)
+    return no - 1 if no is not None else len(STOCK_ORDER)

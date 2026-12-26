@@ -31,7 +31,7 @@ import db
 import supply_log
 from owner_auth import require_owner, CORS_HEADERS
 from config_offices import OFFICE_IDS, OFFICE_NAMES, OFFICE_CODES
-from config_stock_order import order_key, STOCK_ORDER   # порядок обхода полок, как в их таблице
+from config_stock_order import order_key, own_no, STOCK_ORDER   # порядок обхода полок, как в их таблице
 
 log = logging.getLogger("supply")
 
@@ -132,22 +132,29 @@ def _nums() -> tuple[dict, dict]:
     рабочей таблице «отчёт-заявка». Проверено 27 сен 2026: все 126 позиций
     каталога есть в обходе, номера 1…126 без повторов.
 
-    Позиции, которой в обходе НЕТ, `order_key` отдаёт один и тот же ключ на
-    всех — номер такой позиции дали бы одинаковый, и ответ магазина лёг бы не
-    на ту строку. Поэтому такие идут хвостом, по порядку каталога. Правильное
-    лечение — вписать позицию в config_stock_order руками, как и сказано в
-    его пояснении."""
+    Позиция, заведённая из STAR, в обходе руками не вписана, но место у неё
+    своё и постоянное — её собственный номер (config_stock_order.own_no:
+    p127 → 127): он не зависит от того, где она стоит в каталоге и что завели
+    или убрали рядом, иначе ответ магазина по вчерашнему файлу лёг бы не на ту
+    строку.
+
+    Позиции, у которой места нет вовсе, `order_key` отдаёт один и тот же ключ
+    на всех — номер такой позиции дали бы одинаковый. Поэтому такие идут
+    хвостом, по порядку каталога, мимо занятых номеров."""
     cat = _catalog_by_id()
-    край = len(STOCK_ORDER)
     прямо, хвост = {}, []
     for pid in cat:
-        k = order_key(pid)
-        if k < край:
-            прямо[pid] = k + 1
+        no = own_no(pid)
+        if no is not None:
+            прямо[pid] = no
         else:
             хвост.append(pid)
-    for i, pid in enumerate(хвост, 1):
-        прямо[pid] = край + i
+    занято, n = set(прямо.values()), len(STOCK_ORDER)
+    for pid in хвост:
+        n += 1
+        while n in занято:
+            n += 1
+        прямо[pid] = n
     return прямо, {n: pid for pid, n in прямо.items()}
 
 

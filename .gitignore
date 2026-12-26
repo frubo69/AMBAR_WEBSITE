@@ -35,3 +35,12 @@ strix_runs/
 
 drv.html
 .run_all/
+
+# Состав каталога из STAR (catalog_edit.py): архив убранных позиций, прежняя копия каталога,
+# недописанные файлы и снимки позиций, загруженные из STAR, — рабочее состояние сервера,
+# как и сам его catalog.json. В репозиторий не идут.
+catalog_archive.json
+catalog_archive.json.tmp
+catalog.json.prev
+catalog.json.tmp
+products/p*_*.*

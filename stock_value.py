@@ -316,7 +316,20 @@ async def handle_prices(request):
         "rows": rows, "total": len(rows), "cost_known": known,
         "cost_cover": round(known / len(rows) * 100) if rows else 0,
         "proposals": await price_proposals_pending(),
+        "catalog": _catalog_edit_state(request),
     }, headers=CORS_HEADERS)
+
+
+def _catalog_edit_state(request) -> dict:
+    """Состав каталога правит только владелец (catalog_edit): can — рисовать ли
+    «Добавить позицию» и вход в позицию, archived — сколько позиций убрано."""
+    try:
+        import catalog_edit
+        can = catalog_edit.may(request["owner_id"])
+        return {"can": can, "archived": len(catalog_edit.archive_read()) if can else 0}
+    except Exception as e:                          # noqa: BLE001
+        log.warning(f"[value] состав каталога не прочитан: {e}")
+        return {"can": False, "archived": 0}
 
 
 @require_owner

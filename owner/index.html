@@ -11709,6 +11709,125 @@ button.exp-wait:active{transform:scale(.99)}
 .oprx-list{border-radius:16px;background:var(--card);border:1px solid var(--border2);
   overflow:hidden}
 
+/* ── Состав каталога из «Прайса» ───────────────────────────────────────────
+   «Добавить позицию», страница позиции («Убрать из каталога», фото, чай
+   оператору) и «Убранные» (владелец, 26 дек 2026). Свой слой #ctgOv поверх
+   «Прайса», свои классы ctg-; кнопки сплошные, парные — одной ширины. */
+.oprx-h.go{cursor:pointer}
+.oprx-go{flex:0 0 auto;align-self:center;display:flex;color:var(--muted)}
+.oprx-r.ctg-new{animation:ctgNew 1.8s var(--e1)}
+@keyframes ctgNew{0%,55%{background:rgba(201,169,110,.2)}100%{background:transparent}}
+.ctg-dock{flex-shrink:0;padding:10px 14px calc(10px + var(--safe-bottom));background:var(--bg);
+  border-top:1px solid var(--border2)}
+.ctg-dock:empty{display:none}
+html.kb .ctg-dock{display:none}
+/* Вопрос («Убрать из каталога?») — над слоем: окно вопроса стоит ниже страниц
+   .pg-ov (130 против 150) и без этого открывалось бы под страницей. */
+#ctgOv.show ~ .pin-back.ask{z-index:211}
+#ctgOv.show ~ .pin-pop.crw-ask{z-index:212}
+.ctg-go,.ctg-b2,.ctg-rm{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
+  height:54px;padding:0 12px;border-radius:16px;cursor:pointer;font-family:inherit;font-size:15.5px;
+  font-weight:700;line-height:1.15}
+.ctg-go{border:1px solid transparent;color:#1a1408;background:linear-gradient(135deg,var(--gold),var(--gold2))}
+.ctg-b2{border:1px solid #2e2e4c;color:var(--gold2);background:var(--card3)}
+.ctg-rm{border:1px solid #5b262c;color:#f08a8a;background:#2a1317}
+.ctg-go:active,.ctg-b2:active,.ctg-rm:active{transform:scale(.985)}
+.ctg-go:disabled,.ctg-b2:disabled,.ctg-rm:disabled{opacity:.55;pointer-events:none}
+.ctg-pair{display:flex;gap:10px}
+.ctg-pair > *{flex:1 1 0;min-width:0}
+/* «Убранные» — низом списка прайса: строка-вход, как у разделов. */
+.ctg-arch{display:flex;align-items:center;gap:12px;width:100%;height:60px;margin:12px 0 0;padding:0 14px;
+  border-radius:16px;border:1px solid var(--border2);background:var(--card);cursor:pointer;
+  font-family:inherit;color:var(--text);text-align:left}
+.ctg-arch:active{transform:scale(.99)}
+.ctg-arch-i{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:36px;height:36px;
+  border-radius:11px;color:var(--gold2);background:var(--bg2);border:1px solid var(--border2)}
+.ctg-arch b{flex:1;min-width:0;font-size:14.5px;font-weight:700}
+.ctg-arch u{flex:0 0 auto;text-decoration:none;font-family:'DM Sans',sans-serif;font-size:15px;font-weight:700;
+  font-variant-numeric:tabular-nums;color:var(--sub)}
+.ctg-arch > svg{flex:0 0 auto;color:var(--muted)}
+/* Страницы слоя. */
+.ctg-page{display:flex;flex-direction:column;gap:10px}
+.ctg-card{display:block;width:100%;padding:13px 14px 14px;border-radius:16px;background:var(--card);
+  border:1px solid var(--border2);font-family:inherit;color:var(--text);text-align:left}
+.ctg-card.bad{border-color:rgba(224,85,85,.7)}
+.ctg-l{display:block;font-size:9.5px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;
+  color:var(--muted);margin-bottom:7px}
+.ctg-in{display:block;width:100%;height:46px;padding:0 12px;border-radius:12px;border:1px solid var(--border2);
+  background:var(--bg2);color:var(--text);font-family:inherit;font-size:16px;font-weight:600;min-width:0}
+.ctg-in:focus{outline:none;border-color:rgba(201,169,110,.55);background:var(--bg3)}
+.ctg-in.bad{border-color:rgba(224,85,85,.8)}
+.ctg-in.gold{color:var(--gold2)}
+.ctg-in::placeholder{color:var(--dim);font-weight:600}
+.ctg-ta{height:auto;min-height:64px;padding:11px 12px;line-height:1.35;resize:none;font-size:15px;font-weight:500}
+.ctg-chips{display:flex;flex-wrap:wrap;gap:8px}
+.ctg-chip{height:36px;padding:0 13px;border-radius:11px;cursor:pointer;font-family:inherit;font-size:13px;
+  font-weight:600;color:var(--sub);background:var(--bg2);border:1px solid var(--border2)}
+.ctg-chip.on{color:#1a1408;border-color:transparent;background:linear-gradient(135deg,var(--gold),var(--gold2))}
+.ctg-chip:active{transform:scale(.97)}
+.ctg-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px}
+.ctg-fld{min-width:0}
+.ctg-norms{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.ctg-nc{display:block;min-width:0}
+.ctg-nc b{display:block;margin-bottom:6px;text-align:center;font-family:'Space Grotesk',sans-serif;
+  font-size:11.5px;font-weight:700;letter-spacing:.4px;color:var(--sub)}
+.ctg-nc .ctg-in{padding:0 4px;text-align:center;font-variant-numeric:tabular-nums}
+/* Строка-кнопка: «Фото» и «Чай оператору». */
+.ctg-line{display:flex;align-items:center;gap:12px;min-height:62px;padding:9px 14px;cursor:pointer}
+.ctg-line:active{background:var(--card2)}
+.ctg-line-t{flex:1;min-width:0;font-size:14.5px;font-weight:700}
+.ctg-line-v{flex:0 0 auto;font-family:'DM Sans',sans-serif;font-size:14px;font-weight:700;
+  font-variant-numeric:tabular-nums;color:var(--sub)}
+.ctg-line > svg{flex:0 0 auto;color:var(--muted)}
+.ctg-ph{flex:0 0 auto;display:flex;align-items:center;justify-content:center;width:44px;height:44px;
+  border-radius:12px;overflow:hidden;color:var(--gold2);background:var(--bg2);border:1px solid var(--border2)}
+.ctg-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ctg-k{flex:0 0 auto;position:relative;width:46px;height:28px;border-radius:14px;background:#26263e;
+  border:1px solid #34345a;transition:background .16s var(--e1)}
+.ctg-k i{position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#8b8aa2;
+  transition:transform .16s var(--e1),background .16s var(--e1)}
+.ctg-line.on .ctg-k{background:linear-gradient(135deg,var(--gold),var(--gold2));border-color:transparent}
+.ctg-line.on .ctg-k i{transform:translateX(18px);background:#1a1408}
+.ctg-line.on .ctg-line-v{color:var(--gold2)}
+/* Итог: «Позиция добавлена». */
+.ctg-done{min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.ctg-ok{align-self:center;display:flex;align-items:center;justify-content:center;width:68px;height:68px;
+  border-radius:50%;color:#1a1408;background:linear-gradient(135deg,var(--gold),var(--gold2));
+  animation:ctgPop .32s var(--e1)}
+@keyframes ctgPop{0%{transform:scale(.6);opacity:0}100%{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){ .ctg-ok,.oprx-r.ctg-new{animation:none} }
+.ctg-done-h{text-align:center}
+.ctg-done-h b{display:block;font-size:19px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.ctg-done-h i{display:block;margin-top:4px;font-style:normal;font-size:12.5px;color:var(--sub)}
+.ctg-rows{padding:2px 14px}
+.ctg-row{display:flex;align-items:baseline;gap:12px;min-height:44px;padding:11px 0;
+  border-top:1px solid var(--border2)}
+.ctg-row:first-child{border-top:0}
+.ctg-row span{flex:0 0 auto;font-size:13px;color:var(--sub)}
+.ctg-row b{flex:1;min-width:0;text-align:right;font-family:'DM Sans',sans-serif;font-size:14.5px;font-weight:700;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.ctg-row b.dn{color:#f08a8a}
+.ctg-row b .sk{vertical-align:middle}
+/* Страница позиции. */
+.ctg-shot{align-self:center;position:relative;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:8px;width:min(100%,42vh);aspect-ratio:1/1;border-radius:20px;overflow:hidden;
+  color:var(--muted);background:var(--card);border:1px solid var(--border2);font-size:12.5px;font-weight:600}
+.ctg-shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.ctg-shot.sk{display:flex;border-radius:20px}
+.ctg-hold .ctg-l{margin:0;padding:13px 0 2px;color:#f08a8a}
+/* «Убранные». */
+.ctg-list{border-radius:16px;background:var(--card);border:1px solid var(--border2);overflow:hidden}
+.ctg-ar{display:flex;align-items:center;gap:10px;width:100%;min-height:62px;padding:10px 14px;border:0;
+  border-top:1px solid var(--border2);background:none;cursor:pointer;font-family:inherit;color:var(--text);
+  text-align:left}
+.ctg-ar:first-child{border-top:0}
+.ctg-ar:active{background:var(--card2)}
+.ctg-ar-b{flex:1;min-width:0}
+.ctg-ar-b b{display:block;font-size:13.5px;font-weight:600;line-height:1.25}
+.ctg-ar-b i{display:block;margin-top:2px;font-style:normal;font-size:11.5px;color:var(--sub)}
+.ctg-ar > svg{flex:0 0 auto;color:var(--muted)}
+.ctg-ar.sk-r{cursor:default}
+
 /* Шапка раздела «Клиенты» */
 .cust-hero{margin:6px 0 4px;padding:16px 16px 14px;border-radius:16px;cursor:pointer;
   background:linear-gradient(150deg,rgba(201,169,110,.09),rgba(201,169,110,.02) 60%);
@@ -42667,6 +42786,7 @@ async function ordPrices(only){
   _setText('oprSub', 'загрузка…');
   document.getElementById('oprMid').innerHTML = '<div class="opr-none">Загрузка…</div>';
   document.getElementById('oprFoot').innerHTML = '';
+  document.getElementById('ctgDock').innerHTML = '';
   let d;
   try{ d = await ownerApi.ownerFetch('/api/owner/stock/prices'); }
   catch(e){
@@ -42777,12 +42897,14 @@ function oprPaint(keepFocus){
       <input type="file" id="oprFile" accept=".xlsx" style="display:none" onchange="oprPropFile(this)">
     </div>
     ${rows.length ? `<div class="oprx-list">${rows.map(r => oprRow(r)).join('')}</div>`
-      : '<div class="opr-none">Ничего не нашлось</div>'}`;
+      : '<div class="opr-none">Ничего не нашлось</div>'}
+    ${ctgArchEntry()}`;
   if(keepFocus){
     const i = document.getElementById('oprQ');
     if(i){ i.focus(); i.selectionStart = i.value.length; }
   }
   oprFootPaint();
+  ctgDockPaint();
 }
 
 // Сводка прайса — окошко, как было в «Финансах» (владелец, 19 сен 2026:
@@ -42867,11 +42989,14 @@ function oprFootPaint(){
 function oprRow(r){
   const ед = r.unit > 1 ? 'за коробку' : 'за бутылку';
   const рука = r.cost_src === 'вручную';
+  // У владельца шапка строки ведёт на страницу позиции (фото, чай оператору,
+  // «Убрать из каталога»); в самой строке — одна стрелка.
+  const can = ctgCan();
   return `<div class="oprx-r" id="opr-${escS(r.id)}">
-    <div class="oprx-h">
+    <div class="oprx-h${can ? ' go' : ''}"${can ? ` onclick="ctgPos('${escS(r.id)}')"` : ''}>
       <span class="oprx-i">${r.no}</span>
       <span class="oprx-n">${escS(r.name)}</span>
-      <span class="oprx-u">${ед}</span>
+      <span class="oprx-u">${ед}</span>${can ? `<span class="oprx-go">${CTG_IC.go}</span>` : ''}
     </div>
     <div class="oprx-g">
       <div class="oprx-c">
@@ -43028,6 +43153,642 @@ function ordPricesClose(){
   setTimeout(() => ov.classList.remove('show'), 260);
   prPaint();
   stkChgPaint();
+}
+
+// ── Состав каталога из «Прайса» ────────────────────────────────────────────
+// Владелец, 26 дек 2026: «чтобы я сам мог добавлять, удалять товар из каталога
+// из STAR… чтобы при добавлении всё везде правильно заводилось», и следом:
+// «и чай оператору тоже, да, галочку делай». До этого дня в STAR у позиции
+// правились только цены, «в наличии» и нормы, а новую заводили руками в коде.
+//
+// Вход — из «Прайса» и только у владельца (сервер отдаёт catalog.can; у
+// старших страница прежняя): кнопка «Добавить позицию» под списком, название
+// в строке открывает страницу позиции (фото, чай оператору, «Убрать из
+// каталога» или то, что её держит), «Убранные» — низом списка.
+//
+// Страницы — один слой #ctgOv со стопкой: form (новая позиция) → done (итог с
+// «Отменить»), pos (позиция каталога), arch (убранные) → apos (убранная
+// позиция: «Вернуть в каталог», «Удалить совсем»). «Назад» снимает верхнюю.
+// Сервер — catalog_edit.py; после каждого действия прайс перечитывается.
+let CTG = {stack: [], meta: null, f: null, done: null, pos: null, arch: null, archFail: false,
+           busy: false, flash: ''};
+const CTG_PX = 900;                       // снимок позиции — квадрат, как у прежних
+const CTG_ERR = {
+  bad_name: 'В названии — буквы, цифры и . , & + - / ( ) %',
+  bad_cat: 'Выберите категорию',
+  bad_price: 'Цена от 1 до 100 000', bad_price_12: 'Цена от 1 до 100 000', bad_price_24: 'Цена от 1 до 100 000',
+  bad_cost: 'Закупка от 0 до 100 000', bad_norm: 'Норма от 0 до 9 999',
+  bad_desc: 'Описание — до 300 знаков, без < и >',
+  bad_photo: 'Не смогли прочитать снимок', photo_big: 'Снимок слишком большой',
+  forbidden: 'Нет доступа', not_found: 'Позиции уже нет',
+};
+const CTG_IC = {
+  go: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  cam: '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l1.6-2.4h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.2" r="3.4"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.6 4.6L19 7.5"/></svg>',
+  box: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7.5h17v3h-17zM5 10.5V19h14v-8.5M10 14h4"/></svg>',
+};
+
+function ctgCan(){ return !!(OPR.d && OPR.d.catalog && OPR.d.catalog.can); }
+function ctgErr(e){ return (((e || {}).payload || {}).error) || ''; }
+function ctgTop(){ return CTG.stack[CTG.stack.length - 1] || null; }
+function ctgBuzz(kind){
+  try{
+    const h = Telegram.WebApp.HapticFeedback;
+    if(kind === 'ok') h.notificationOccurred('success'); else h.impactOccurred('light');
+  }catch(e){}
+}
+function ctgImg(src){ return src && src.indexOf('data:') !== 0 ? (ownerApi.AMBAR_API || '') + src : (src || ''); }
+function ctgDay(iso){
+  const d = new Date(iso || '');
+  if(isNaN(d)) return '';
+  try{ return d.toLocaleDateString('ru-RU', {day: 'numeric', month: 'short', timeZone: 'Asia/Dubai'}).replace('.', ''); }
+  catch(e){ return ''; }
+}
+function ctgSkel(n){
+  return `<div class="ctg-page">${Array.from({length: n}, () =>
+    '<div class="ctg-card"><span class="sk" style="width:38%;height:10px"></span>'
+    + '<span class="sk" style="display:block;width:100%;height:46px;margin-top:8px;border-radius:12px"></span></div>').join('')}</div>`;
+}
+
+// ── стопка страниц
+function ctgOpen(v, id){
+  if(!CTG.stack.length){
+    const ov = document.getElementById('ctgOv');
+    ov.classList.add('show');
+    requestAnimationFrame(() => ov.classList.add('in'));
+    ctgBuzz();
+  }
+  CTG.stack.push({v, id: id || ''});
+  ctgPaint(true);
+}
+function ctgSwap(v, id){
+  CTG.stack[CTG.stack.length - 1] = {v, id: id || ''};
+  ctgPaint(true);
+}
+function ctgBack(){
+  if(CTG.busy) return;
+  CTG.stack.pop();
+  if(!CTG.stack.length){ ctgClose(); return; }
+  ctgPaint(true);
+}
+function ctgClose(){
+  CTG.stack = [];
+  const ov = document.getElementById('ctgOv');
+  ov.classList.remove('in');
+  setTimeout(() => { if(!CTG.stack.length) ov.classList.remove('show'); }, 260);
+  ctgFlash();
+}
+function ctgPaint(load){
+  const t = ctgTop(); if(!t) return;
+  const fn = {form: ctgFormPaint, done: ctgDonePaint, pos: ctgPosPaint, apos: ctgPosPaint, arch: ctgArchPaint}[t.v];
+  if(fn) fn(load === true);
+  if(load === true){ const mid = document.getElementById('ctgMid'); if(mid) mid.scrollTop = 0; }
+}
+
+// ── «Прайс»: кнопка под списком, «Убранные», прайс после правки состава
+function ctgDockPaint(){
+  const el = document.getElementById('ctgDock'); if(!el) return;
+  el.innerHTML = ctgCan()
+    ? `<button class="ctg-go" onclick="ctgNew()">${CTG_IC.plus}<span>Добавить позицию</span></button>` : '';
+}
+function ctgArchEntry(){
+  const n = ctgCan() ? (+OPR.d.catalog.archived || 0) : 0;
+  if(!n) return '';
+  return `<button class="ctg-arch" id="ctgArchEntry" onclick="ctgArchive()">
+    <span class="ctg-arch-i">${CTG_IC.box}</span><b>Убранные</b><u>${fmtQty(n)}</u>${CTG_IC.go}</button>`;
+}
+// Состав или запись позиции изменились: каталог и склад перечитают сами, а
+// «Прайс» перечитываем здесь — новая строка должна стоять в нём сразу.
+function ctgChanged(flash){
+  CTG.flash = flash || '';
+  try{ catLoaded = false; }catch(e){}
+  try{ STK.val = null; }catch(e){}
+  ctgPricesReload(0);
+}
+async function ctgPricesReload(n){
+  let d;
+  try{ d = await ownerApi.ownerFetch('/api/owner/stock/prices'); }
+  catch(e){ if(n < 2) setTimeout(() => ctgPricesReload(n + 1), 1600); return; }
+  OPR.rows = d.rows || []; OPR.d = d; PR_D = d;
+  const ov = document.getElementById('oprOv');
+  if(ov && ov.classList.contains('show')){ oprPaint(); ctgFlash(); }
+}
+// Новая (или возвращённая) строка — на виду: докрутить и подсветить, когда
+// слой закрыт и строка уже в списке.
+function ctgFlash(){
+  if(!CTG.flash || CTG.stack.length) return;
+  const row = document.getElementById('opr-' + CTG.flash);
+  if(!row) return;
+  CTG.flash = '';
+  try{ row.scrollIntoView({block: 'center'}); }catch(e){}
+  row.classList.add('ctg-new');
+  setTimeout(() => row.classList.remove('ctg-new'), 1900);
+}
+
+// ── «Новая позиция»
+function ctgBlank(){
+  return {name: '', cat: '', price: '', p12: '', p24: '', cost: '', norms: {}, tip: false, desc: '', photo: '',
+          rid: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8)};
+}
+function ctgNew(){
+  if(!ctgCan()) return;
+  if(!CTG.f) CTG.f = ctgBlank();          // недописанная форма ждёт, пока STAR открыт
+  ctgOpen('form');
+}
+async function ctgFormLoad(){
+  const t = ctgTop(); if(!t || t.v !== 'form') return;
+  document.getElementById('ctgMid').innerHTML = ctgSkel(5);
+  document.getElementById('ctgFoot').innerHTML = '';
+  let m;
+  try{ m = await ownerApi.ownerFetch('/api/owner/catalog/edit/form'); }
+  catch(e){
+    if(ctgTop() === t) document.getElementById('ctgMid').innerHTML = loadFail('ctgFormLoad()');
+    return;
+  }
+  CTG.meta = m;
+  if(ctgTop() === t) ctgPaint();
+}
+function ctgBeer(){
+  const c = ((CTG.meta || {}).cats || []).find(x => x.cat === (CTG.f || {}).cat);
+  return !!(c && c.beer);
+}
+function ctgChips(){
+  return CTG.meta.cats.map((c, i) =>
+    `<button class="ctg-chip${c.cat === CTG.f.cat ? ' on' : ''}" onclick="ctgCat(${i})">${escS(c.cat)}</button>`).join('');
+}
+function ctgPrices(){
+  const f = CTG.f, beer = ctgBeer();
+  const cell = (k, label, mode) => `<div class="ctg-fld"><label class="ctg-l" for="ctg_${k}">${label}</label>
+    <input class="ctg-in${k === 'cost' ? '' : ' gold'}" id="ctg_${k}" inputmode="${mode}" placeholder="—"
+           value="${escS(f[k])}" oninput="ctgSet('${k}', this)"></div>`;
+  return `<div class="ctg-cols">${beer
+    ? cell('p12', 'Продажа за 12', 'numeric') + cell('p24', 'Продажа за 24', 'numeric')
+      + cell('cost', 'Закупка за коробку', 'decimal')
+    : cell('price', 'Продажа', 'numeric') + cell('cost', 'Закупка', 'decimal')}</div>`;
+}
+function ctgPhLine(){
+  const f = CTG.f;
+  return `<span class="ctg-ph">${f.photo ? `<img src="${escS(f.photo)}" alt="">` : CTG_IC.cam}</span>
+    <span class="ctg-line-t">Фото</span><span class="ctg-line-v">${f.photo ? 'выбрано' : 'нет'}</span>${CTG_IC.go}`;
+}
+function ctgFormPaint(load){
+  const f = CTG.f || (CTG.f = ctgBlank()), m = CTG.meta;
+  _setText('ctgTtl', 'Новая позиция');
+  _setText('ctgSub', m ? '№ ' + m.no : '');
+  if(!m){
+    document.getElementById('ctgMid').innerHTML = ctgSkel(5);
+    document.getElementById('ctgFoot').innerHTML = '';
+    if(load) ctgFormLoad();
+    return;
+  }
+  document.getElementById('ctgMid').innerHTML = `<div class="ctg-page">
+    <div class="ctg-card">
+      <label class="ctg-l" for="ctgName">Название</label>
+      <input class="ctg-in" id="ctgName" maxlength="60" autocomplete="off" autocorrect="off" spellcheck="false"
+             value="${escS(f.name)}" oninput="ctgSet('name', this)">
+    </div>
+    <div class="ctg-card" id="ctgCatCard">
+      <div class="ctg-l">Категория</div>
+      <div class="ctg-chips" id="ctgChips">${ctgChips()}</div>
+    </div>
+    <div class="ctg-card" id="ctgPrCard">${ctgPrices()}</div>
+    <button class="ctg-card ctg-line" id="ctgPhRow" onclick="ctgPick()">${ctgPhLine()}</button>
+    <div class="ctg-card">
+      <div class="ctg-l">Норма</div>
+      <div class="ctg-norms">${m.districts.map(d => `<label class="ctg-nc"><b>${escS(d.code)}</b>
+        <input class="ctg-in" id="ctgNorm_${escS(d.id)}" inputmode="decimal" placeholder="—"
+               value="${escS(f.norms[d.id] || '')}" oninput="ctgNorm('${escS(d.id)}', this)"></label>`).join('')}</div>
+    </div>
+    <button class="ctg-card ctg-line${f.tip ? ' on' : ''}" id="ctgTipRow" onclick="ctgTipForm()">
+      <span class="ctg-line-t">Чай оператору</span><span class="ctg-line-v">${fmtQty(m.tip_rate)}</span>
+      <span class="ctg-k"><i></i></span>
+    </button>
+    <div class="ctg-card">
+      <label class="ctg-l" for="ctgDesc">Описание</label>
+      <textarea class="ctg-in ctg-ta" id="ctgDesc" rows="2" maxlength="300"
+                oninput="ctgSet('desc', this)">${escS(f.desc)}</textarea>
+    </div>
+  </div>`;
+  ctgFormFoot();
+}
+function ctgFormFoot(){
+  const st = ctgStep();
+  document.getElementById('ctgFoot').innerHTML =
+    `<button class="ctg-go" id="ctgGoBtn" onclick="ctgSubmit()"${CTG.busy ? ' disabled' : ''}>${
+      CTG.busy ? 'Добавляю…' : st && !st[1] ? 'Далее' : 'Добавить позицию'}</button>`;
+}
+function ctgSet(k, el){
+  CTG.f[k] = el.value;
+  el.classList.remove('bad');
+  const b = document.getElementById('ctgGoBtn'), st = ctgStep();
+  if(b && !CTG.busy) b.textContent = st && !st[1] ? 'Далее' : 'Добавить позицию';
+}
+function ctgNorm(d, el){ CTG.f.norms[d] = el.value; el.classList.remove('bad'); }
+function ctgCat(i){
+  const c = CTG.meta.cats[i]; if(!c || CTG.busy) return;
+  CTG.f.cat = c.cat;
+  document.getElementById('ctgChips').innerHTML = ctgChips();
+  document.getElementById('ctgPrCard').innerHTML = ctgPrices();
+  document.getElementById('ctgCatCard').classList.remove('bad');
+  ctgFormFoot();
+  ctgBuzz();
+}
+function ctgTipForm(){
+  if(CTG.busy) return;
+  CTG.f.tip = !CTG.f.tip;
+  document.getElementById('ctgTipRow').classList.toggle('on', CTG.f.tip);
+  ctgBuzz();
+}
+function ctgNameOf(v){ return String(v || '').replace(/[\u2018\u2019\u02bc`]/g, "'").replace(/\s+/g, ' ').trim(); }
+function ctgNameOk(v){
+  const s = ctgNameOf(v);
+  return s.length >= 2 && s.length <= 60 && /^[0-9A-Za-zА-Яа-яЁё .,&+\-\/()%']+$/.test(s) && /[A-Za-zА-Яа-яЁё]/.test(s);
+}
+function ctgInt(v){ const s = String(v == null ? '' : v).replace(/\s/g, ''); return /^\d+$/.test(s) ? parseInt(s, 10) : NaN; }
+function ctgDec(v){
+  const s = String(v == null ? '' : v).replace(/\s/g, '').replace(',', '.');
+  return /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN;
+}
+// Чего не хватает форме: [id поля, слово]. Слово пустое — поле просто не
+// заполнено, и кнопка под формой ведёт в него («Далее»); со словом — число
+// или название не годится. null — можно добавлять.
+function ctgStep(){
+  const f = CTG.f, m = CTG.meta;
+  if(!f || !m) return ['ctgName', ''];
+  if(!ctgNameOf(f.name)) return ['ctgName', ''];
+  if(!ctgNameOk(f.name)) return ['ctgName', CTG_ERR.bad_name];
+  if(!f.cat) return ['ctgCatCard', ''];
+  for(const k of (ctgBeer() ? ['p12', 'p24'] : ['price'])){
+    if(!String(f[k] || '').trim()) return ['ctg_' + k, ''];
+    const v = ctgInt(f[k]);
+    if(!(v >= 1 && v <= 100000)) return ['ctg_' + k, CTG_ERR.bad_price];
+  }
+  if(String(f.cost || '').trim()){
+    const c = ctgDec(f.cost);
+    if(!(c > 0 && c <= 100000)) return ['ctg_cost', CTG_ERR.bad_cost];
+  }
+  for(const d of m.districts){
+    const raw = String(f.norms[d.id] || '').trim();
+    if(raw){ const n = ctgDec(raw); if(!(n >= 0 && n <= 9999)) return ['ctgNorm_' + d.id, CTG_ERR.bad_norm]; }
+  }
+  if(/[<>]/.test(f.desc || '')) return ['ctgDesc', CTG_ERR.bad_desc];
+  return null;
+}
+async function ctgSubmit(){
+  if(CTG.busy) return;
+  const f = CTG.f, st = ctgStep(), t = ctgTop();
+  if(st){
+    const el = document.getElementById(st[0]);
+    if(el){
+      el.classList.add('bad');
+      try{ el.scrollIntoView({block: 'center', behavior: 'smooth'}); }catch(e){}
+      if(/^(INPUT|TEXTAREA)$/.test(el.tagName)){ try{ el.focus(); }catch(e){} }
+    }
+    if(st[1]) _toast(st[1]);
+    ctgBuzz();
+    return;
+  }
+  const beer = ctgBeer(), norms = {};
+  CTG.meta.districts.forEach(d => {
+    const raw = String(f.norms[d.id] || '').trim();
+    if(raw) norms[d.id] = ctgDec(raw);
+  });
+  const body = {rid: f.rid, name: ctgNameOf(f.name), cat: f.cat, tip: !!f.tip,
+                desc: String(f.desc || '').replace(/\s+/g, ' ').trim(), norms, as: _meName()};
+  if(beer){ body.price_12 = ctgInt(f.p12); body.price_24 = ctgInt(f.p24); }
+  else body.price = ctgInt(f.price);
+  if(String(f.cost || '').trim()) body.cost = ctgDec(f.cost);
+  if(f.photo) body.photo = f.photo;
+  CTG.busy = true; ctgFormFoot();
+  try{
+    const res = await ownerApi.ownerFetch('/api/owner/catalog/edit/add', {method: 'POST', body});
+    CTG.busy = false;
+    // Форма остаётся при итоге: «Отменить» возвращает её заполненной.
+    CTG.done = {res, f, rate: CTG.meta.tip_rate, codes: CTG.meta.districts};
+    CTG.f = null; CTG.meta = null;        // следующей позиции — чистая форма и свой номер
+    ctgChanged(res.item.id);
+    ctgBuzz('ok');
+    if(ctgTop() === t) ctgSwap('done');
+  }catch(e){
+    CTG.busy = false;
+    const p = (e || {}).payload || {};
+    _toast(p.error === 'exists' ? (p.where === 'archive' ? 'Такая позиция есть в убранных' : 'Такая позиция уже есть')
+           : CTG_ERR[p.error] || 'Не удалось — попробуйте ещё раз');
+    if(ctgTop() === t) ctgFormFoot();
+  }
+}
+
+// ── «Позиция добавлена»
+function ctgRow(label, val, cls){
+  return `<div class="ctg-row"><span>${label}</span><b${cls ? ` class="${cls}"` : ''}>${val}</b></div>`;
+}
+function ctgShowcase(it){
+  return !it.img ? 'Скрыта · нет фото' : it.stock === false ? 'Показана · нет в наличии' : 'Показана';
+}
+function ctgDonePaint(){
+  const d = CTG.done;
+  if(!d){ ctgBack(); return; }
+  const it = d.res.item, beer = it.unit > 1;
+  const norms = d.codes.filter(x => d.res.norms && d.res.norms[x.id] != null)
+    .map(x => `${escS(x.code)} ${fmtQty(d.res.norms[x.id])}`).join(' · ');
+  _setText('ctgTtl', 'Позиция добавлена');
+  _setText('ctgSub', '');
+  document.getElementById('ctgMid').innerHTML = `<div class="ctg-done">
+    <div class="ctg-ok">${CTG_IC.ok}</div>
+    <div class="ctg-done-h"><b>${escS(it.name)}</b><i>№ ${it.no} · ${escS(it.cat)}</i></div>
+    <div class="ctg-card ctg-rows">
+      ${beer ? ctgRow('Продажа за 12', fmt(it.price_12)) + ctgRow('Продажа за 24', fmt(it.price))
+             : ctgRow('Продажа', fmt(it.price))}
+      ${ctgRow(beer ? 'Закупка за коробку' : 'Закупка', d.res.cost != null ? fmtP(d.res.cost) : '—')}
+      ${ctgRow('Норма', norms || '—')}
+      ${ctgRow('Чай оператору', it.tip ? fmtQty(d.rate) : '—')}
+      ${ctgRow('Витрина', ctgShowcase(it), it.img ? '' : 'dn')}
+    </div>
+  </div>`;
+  ctgDoneFoot();
+}
+function ctgDoneFoot(){
+  document.getElementById('ctgFoot').innerHTML = `<div class="ctg-pair">
+    <button class="ctg-b2" onclick="ctgUndoAdd()"${CTG.busy ? ' disabled' : ''}>${CTG.busy ? 'Отменяю…' : 'Отменить'}</button>
+    <button class="ctg-go" onclick="ctgBack()"${CTG.busy ? ' disabled' : ''}>Готово</button></div>`;
+}
+// «Отменить» у итога: позицию только что завели и ею никто не пользовался —
+// сервер убирает её совсем (и нормы, и закупку, и строки истории), номер
+// достаётся следующей. Форма возвращается заполненной.
+async function ctgUndoAdd(){
+  const d = CTG.done, t = ctgTop();
+  if(CTG.busy || !d) return;
+  if(!await askDialog('Отменить добавление?', d.res.item.name, 'Отменить добавление', 'Вернуться назад', 'bad')) return;
+  CTG.busy = true; ctgDoneFoot();
+  try{
+    await ownerApi.ownerFetch('/api/owner/catalog/edit/remove',
+      {method: 'POST', body: {id: d.res.item.id, purge: true, as: _meName()}});
+    CTG.busy = false;
+    CTG.f = Object.assign(d.f, {rid: ctgBlank().rid});
+    CTG.done = null; CTG.meta = null;
+    ctgChanged();
+    _toast('Добавление отменено');
+    ctgBuzz('ok');
+    if(ctgTop() === t) ctgSwap('form');
+  }catch(e){
+    CTG.busy = false;
+    _toast(ctgErr(e) === 'busy' ? 'Позицией уже пользуются' : 'Не удалось — попробуйте ещё раз');
+    if(ctgTop() === t) ctgDoneFoot();
+  }
+}
+
+// ── страница позиции: в каталоге (pos) и убранной (apos)
+function ctgPos(id){ if(ctgCan()) ctgOpen('pos', id); }
+function ctgApos(id){ if(ctgCan()) ctgOpen('apos', id); }
+function ctgPosPaint(load){
+  const t = ctgTop(), arch = t.v === 'apos';
+  if(load || !CTG.pos || CTG.pos.id !== t.id || CTG.pos.arch !== arch){
+    // Шапка — сразу, из того, что уже на руках: строка прайса или убранных.
+    const had = CTG.pos && CTG.pos.id === t.id ? CTG.pos.d || CTG.pos.row : null;
+    const row = (arch ? ((CTG.arch || {}).rows || []) : (OPR.rows || [])).find(r => r.id === t.id) || had || null;
+    CTG.pos = {id: t.id, arch, row, d: arch && row && row.at ? row : null, fail: false, phBusy: false, tipBusy: false};
+    if(!CTG.pos.d) ctgPosLoad();
+  }
+  ctgPosDraw();
+}
+async function ctgPosLoad(){
+  const t = ctgTop(), p = CTG.pos;
+  if(!t || !p) return;
+  p.fail = false; ctgPosDraw();
+  try{
+    if(p.arch){
+      const a = await ownerApi.ownerFetch('/api/owner/catalog/edit/archive');
+      CTG.arch = a;
+      p.d = (a.rows || []).find(r => r.id === p.id) || null;
+      if(!p.d){ if(ctgTop() === t) ctgBack(); return; }       // её уже вернули или удалили
+    }else{
+      p.d = await ownerApi.ownerFetch('/api/owner/catalog/edit/pos', {params: {id: p.id}});
+    }
+  }catch(e){ p.fail = true; }
+  if(ctgTop() === t && CTG.pos === p) ctgPosDraw();
+}
+const CTG_HOLD = {
+  stock: b => [`${escS(b.code || b.name || '')} · остаток`, fmtQty(b.qty)],
+  qr: b => ['Коды в реестре', fmtQty(b.n)],
+  orders: b => ['Заказы в работе', fmtQty(b.n)],
+  supply: () => ['Заявка или приёмка', 'идёт'],
+  gift: () => ['Подарок по акции', 'да'],
+  prize: () => ['Приз турнира', 'да'],
+  offer: b => ['Действующие офферы', fmtQty(b.n)],
+  unknown: () => ['Остаток', 'не посчитан'],
+};
+function ctgPosDraw(){
+  const p = CTG.pos; if(!p) return;
+  const d = p.d, h = d || p.row || {}, sk = '<span class="sk" style="width:74px;height:14px"></span>';
+  const sale = +(d ? d.price : h.price_list || h.price) || 0;      // за единицу учёта: у пива — за коробку
+  _setText('ctgTtl', h.name || 'Позиция');
+  _setText('ctgSub', h.no ? `№ ${h.no}${h.cat ? ' · ' + h.cat : ''}` : '');
+  const mid = document.getElementById('ctgMid');
+  if(p.fail){
+    mid.innerHTML = loadFail('ctgPosLoad()');
+    document.getElementById('ctgFoot').innerHTML = '';
+    return;
+  }
+  const img = d ? d.img : '', blocks = (d && !p.arch && d.blocks) || [];
+  mid.innerHTML = `<div class="ctg-page">
+    ${!d ? '<div class="ctg-shot sk"></div>'
+         : `<div class="ctg-shot" id="ctgShotBox">${img ? `<img src="${escS(ctgImg(img))}" alt="">`
+            : CTG_IC.cam + '<span>Нет фото</span>'}</div>`}
+    ${p.arch || !d ? '' : `<button class="${img ? 'ctg-b2' : 'ctg-go'}" id="ctgPhBtn" onclick="ctgPick()"${
+        p.phBusy ? ' disabled' : ''}>${p.phBusy ? 'Сохраняю…' : img ? 'Заменить фото' : 'Добавить фото'}</button>`}
+    <div class="ctg-card ctg-rows">
+      ${ctgRow('Единица', h.unit ? (h.unit > 1 ? 'коробка' : 'бутылка') : sk)}
+      ${ctgRow('Продажа', sale ? fmt(sale) : d ? '—' : sk)}
+      ${p.arch ? ctgRow('Убрана', d ? escS(ctgDay(d.at)) || '—' : sk)
+               : ctgRow('Витрина', d ? ctgShowcase(d) : sk, d && !d.img ? 'dn' : '')}
+    </div>
+    ${p.arch ? '' : `<button class="ctg-card ctg-line${d && d.tip ? ' on' : ''}" id="ctgTipRow" onclick="ctgTipPos()">
+      <span class="ctg-line-t">Чай оператору</span>
+      <span class="ctg-line-v">${fmtQty((CTG.meta || {}).tip_rate || 50)}</span><span class="ctg-k"><i></i></span>
+    </button>`}
+    ${blocks.length ? `<div class="ctg-card ctg-rows ctg-hold" id="ctgHold">
+      <div class="ctg-l">Убрать из каталога нельзя</div>
+      ${blocks.map(b => { const r = (CTG_HOLD[b.k] || CTG_HOLD.unknown)(b); return ctgRow(r[0], r[1]); }).join('')}
+    </div>` : ''}
+  </div>`;
+  ctgPosFoot();
+}
+function ctgPosFoot(){
+  const p = CTG.pos, d = p && p.d, foot = document.getElementById('ctgFoot');
+  const off = CTG.busy ? ' disabled' : '';
+  if(!d || p.fail){ foot.innerHTML = ''; return; }
+  if(p.arch){
+    foot.innerHTML = `<div class="ctg-pair">
+      ${d.clean ? `<button class="ctg-rm" onclick="ctgPurge()"${off}>Удалить совсем</button>` : ''}
+      <button class="ctg-go" onclick="ctgRestore()"${off}>Вернуть в каталог</button></div>`;
+    return;
+  }
+  // Кнопки, на которую сервер ответит отказом, нет: что держит позицию —
+  // списком на странице.
+  foot.innerHTML = (d.blocks || []).length ? ''
+    : `<button class="ctg-rm" onclick="ctgRemove()"${off}>${CTG.busy ? 'Убираю…' : 'Убрать из каталога'}</button>`;
+}
+async function ctgTipPos(){
+  const p = CTG.pos;
+  if(!p || !p.d || p.arch || p.tipBusy || CTG.busy) return;
+  const on = !p.d.tip, row = document.getElementById('ctgTipRow');
+  p.tipBusy = true; p.d.tip = on;
+  if(row) row.classList.toggle('on', on);
+  try{
+    await ownerApi.ownerFetch('/api/owner/catalog/edit/tip', {method: 'POST', body: {id: p.id, on}});
+    try{ catLoaded = false; }catch(e){}
+    ctgBuzz('ok');
+  }catch(e){
+    p.d.tip = !on;
+    _toast(CTG_ERR[ctgErr(e)] || 'Не удалось — попробуйте ещё раз');
+    const r2 = document.getElementById('ctgTipRow');
+    if(r2 && CTG.pos === p) r2.classList.toggle('on', !on);
+  }
+  p.tipBusy = false;
+}
+async function ctgRemove(){
+  const p = CTG.pos, t = ctgTop();
+  if(CTG.busy || !p || !p.d || p.arch) return;
+  if(!await askDialog('Убрать из каталога?', p.d.name, 'Убрать', 'Вернуться назад', 'bad')) return;
+  CTG.busy = true; ctgPosFoot();
+  try{
+    await ownerApi.ownerFetch('/api/owner/catalog/edit/remove', {method: 'POST', body: {id: p.id, as: _meName()}});
+    CTG.busy = false; CTG.arch = null;
+    ctgChanged();
+    _toast('Убрана из каталога');
+    ctgBuzz('ok');
+    if(ctgTop() === t) ctgSwap('apos', p.id);        // там же — «Вернуть в каталог»
+  }catch(e){
+    CTG.busy = false;
+    const pl = (e || {}).payload || {};
+    if(pl.error === 'busy'){ p.d.blocks = pl.blocks || [{k: 'unknown'}]; _toast('Убрать нельзя'); }
+    else _toast(CTG_ERR[pl.error] || 'Не удалось — попробуйте ещё раз');
+    if(ctgTop() === t && CTG.pos === p) ctgPosDraw();
+  }
+}
+async function ctgRestore(){
+  const p = CTG.pos, t = ctgTop();
+  if(CTG.busy || !p || !p.d || !p.arch) return;
+  CTG.busy = true; ctgPosFoot();
+  try{
+    await ownerApi.ownerFetch('/api/owner/catalog/edit/restore', {method: 'POST', body: {id: p.id}});
+    CTG.busy = false; CTG.arch = null;
+    ctgChanged(p.id);
+    _toast('Возвращена в каталог');
+    ctgBuzz('ok');
+    if(ctgTop() === t) ctgSwap('pos', p.id);
+  }catch(e){
+    CTG.busy = false;
+    _toast(ctgErr(e) === 'exists' ? 'Такая позиция уже есть' : CTG_ERR[ctgErr(e)] || 'Не удалось — попробуйте ещё раз');
+    if(ctgTop() === t && CTG.pos === p) ctgPosFoot();
+  }
+}
+async function ctgPurge(){
+  const p = CTG.pos, t = ctgTop();
+  if(CTG.busy || !p || !p.d || !p.arch || !p.d.clean) return;
+  if(!await askDialog('Удалить совсем?', p.d.name, 'Удалить', 'Вернуться назад', 'bad')) return;
+  CTG.busy = true; ctgPosFoot();
+  try{
+    await ownerApi.ownerFetch('/api/owner/catalog/edit/purge', {method: 'POST', body: {id: p.id}});
+    CTG.busy = false; CTG.arch = null;
+    ctgChanged();
+    _toast('Удалена');
+    ctgBuzz('ok');
+    if(ctgTop() === t) ctgBack();
+  }catch(e){
+    CTG.busy = false;
+    if(ctgErr(e) === 'used'){ p.d.clean = false; _toast('Позицией пользовались'); }
+    else _toast(CTG_ERR[ctgErr(e)] || 'Не удалось — попробуйте ещё раз');
+    if(ctgTop() === t && CTG.pos === p) ctgPosFoot();
+  }
+}
+
+// ── фото: с телефона, квадратом по центру (витрина режет так же)
+function ctgPick(){
+  const t = ctgTop();
+  if(!t || CTG.busy || (t.v === 'pos' && (!CTG.pos || !CTG.pos.d || CTG.pos.phBusy))) return;
+  document.getElementById('ctgFile').click();
+}
+function ctgShot(inp){
+  const f = inp.files && inp.files[0]; inp.value = '';
+  if(!f) return;
+  const img = new Image(), fr = new FileReader();
+  const bad = () => _toast(CTG_ERR.bad_photo);
+  fr.onload = () => { img.src = fr.result; };
+  fr.onerror = bad; img.onerror = bad;
+  img.onload = () => {
+    const side = Math.min(img.width, img.height);
+    if(!side){ bad(); return; }
+    const c = document.createElement('canvas');
+    c.width = c.height = CTG_PX;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0c0c0c'; g.fillRect(0, 0, CTG_PX, CTG_PX);
+    g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, CTG_PX, CTG_PX);
+    let q = .86, url = c.toDataURL('image/jpeg', q);
+    while(url.length > 1300000 && q > .5){ q -= .12; url = c.toDataURL('image/jpeg', q); }
+    ctgShotDone(url);
+  };
+  fr.readAsDataURL(f);
+}
+function ctgShotDone(url){
+  const t = ctgTop(); if(!t) return;
+  if(t.v === 'form'){
+    CTG.f.photo = url;
+    const row = document.getElementById('ctgPhRow');
+    if(row) row.innerHTML = ctgPhLine();
+    ctgBuzz('ok');
+  }else if(t.v === 'pos') ctgPhotoSend(url);
+}
+async function ctgPhotoSend(url){
+  const p = CTG.pos, t = ctgTop();
+  if(!p || !p.d || p.arch || p.phBusy) return;
+  p.phBusy = true; ctgPosDraw();
+  try{
+    const r = await ownerApi.ownerFetch('/api/owner/catalog/edit/photo', {method: 'POST', body: {id: p.id, photo: url}});
+    p.d.img = r.img;
+    try{ catLoaded = false; }catch(e){}
+    _toast('Фото сохранено');
+    ctgBuzz('ok');
+  }catch(e){ _toast(CTG_ERR[ctgErr(e)] || 'Не удалось — попробуйте ещё раз'); }
+  p.phBusy = false;
+  if(ctgTop() === t && CTG.pos === p) ctgPosDraw();
+}
+
+// ── «Убранные»
+function ctgArchive(){ if(ctgCan()) ctgOpen('arch'); }
+async function ctgArchLoad(){
+  const t = ctgTop(); if(!t || t.v !== 'arch') return;
+  CTG.archFail = false;
+  if(!CTG.arch) ctgArchDraw();
+  try{ CTG.arch = await ownerApi.ownerFetch('/api/owner/catalog/edit/archive'); }
+  catch(e){ CTG.archFail = true; }
+  if(ctgTop() === t) ctgArchDraw();
+}
+function ctgArchPaint(load){
+  if(load){ ctgArchDraw(); ctgArchLoad(); }
+  else ctgArchDraw();
+}
+function ctgArchDraw(){
+  const a = CTG.arch, rows = (a && a.rows) || [];
+  _setText('ctgTtl', 'Убранные');
+  _setText('ctgSub', a ? `${rows.length} ${pluralize(rows.length, 'позиция', 'позиции', 'позиций')}` : '');
+  document.getElementById('ctgFoot').innerHTML = '';
+  const mid = document.getElementById('ctgMid');
+  if(CTG.archFail && !a){ mid.innerHTML = loadFail('ctgArchLoad()'); return; }
+  if(!a){
+    mid.innerHTML = `<div class="ctg-list">${Array.from({length: 3}, () => `<div class="ctg-ar sk-r">
+      <span class="sk" style="width:24px;height:12px"></span><span class="ctg-ar-b">
+      <span class="sk" style="display:block;width:62%;height:13px"></span>
+      <span class="sk" style="display:block;width:38%;height:10px;margin-top:6px"></span></span></div>`).join('')}</div>`;
+    return;
+  }
+  mid.innerHTML = rows.length ? `<div class="ctg-list">${rows.map(r => `<button class="ctg-ar" onclick="ctgApos('${escS(r.id)}')">
+      <span class="oprx-i">${r.no}</span>
+      <span class="ctg-ar-b"><b>${escS(r.name)}</b><i>${escS(r.cat)}${ctgDay(r.at) ? ' · ' + escS(ctgDay(r.at)) : ''}</i></span>
+      ${CTG_IC.go}</button>`).join('')}</div>`
+    : '<div class="opr-none">Убранных нет</div>';
 }
 
 function ordSearch(v){
@@ -61083,6 +61844,29 @@ function renderHours(h){
   </div>
   <div class="stk-mid" id="oprMid"></div>
   <div class="opr-foot" id="oprFoot"></div>
+  <!-- «Добавить позицию» — под списком, только у владельца (ctgDockPaint). -->
+  <div class="ctg-dock" id="ctgDock"></div>
+</div>
+
+<!-- Состав каталога: «Новая позиция», «Позиция добавлена», страница позиции
+     и «Убранные». Страница поверх «Прайса»: открывается из него и уходит
+     обратно в него; «назад» — ровно на шаг. -->
+<div class="pg-ov" id="ctgOv">
+  <div class="stk-top">
+    <div class="stk-top-r">
+      <button class="stk-x" onclick="ctgBack()" aria-label="Назад">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+             stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="stk-ttl">
+        <div class="stk-ttl-t" id="ctgTtl">Новая позиция</div>
+        <div class="stk-ttl-s" id="ctgSub"></div>
+      </div>
+    </div>
+  </div>
+  <div class="stk-mid" id="ctgMid"></div>
+  <div class="ctg-dock" id="ctgFoot"></div>
+  <input type="file" id="ctgFile" accept="image/*" style="display:none" onchange="ctgShot(this)">
 </div>
 
 <!-- Своё списание: то, что разбилось не при водителе. Фото обязательно везде,

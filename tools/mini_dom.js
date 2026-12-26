@@ -10,6 +10,7 @@
  *   const {makeDocument} = require('./mini_dom.js');
  *   const document = makeDocument();
  *   el.click()        — исполняет встроенный onclick="…" (this — сам элемент)
+ *                       и обработчик, поставленный свойством (el.onclick = fn)
  *   el.fire('change') — то же для любого on<событие>
  *   el.focus() / el.blur() — document.activeElement
  *   document.paints[id] — сколько раз элементу с этим id писали innerHTML
@@ -160,6 +161,7 @@ class El {
   get children(){ return this.childNodes.filter(n => n instanceof El); }
   get firstElementChild(){ return this.children[0] || null; }
   appendChild(n){ if(n.parentElement) n.parentElement._drop(n); n.parentElement = this; this.childNodes.push(n); return n; }
+  append(...n){ n.forEach(x => this.appendChild(x)); }
   _drop(n){ this.childNodes = this.childNodes.filter(x => x !== n); n.parentElement = null; }
   remove(){ if(this.parentElement) this.parentElement._drop(this); }
   contains(n){ for(; n; n = n.parentElement) if(n === this) return true; return false; }
@@ -212,6 +214,9 @@ class El {
     const code = this.attrs['on' + type];
     let res;
     if(code) res = new Function('event', code).call(this, ev);
+    // обработчик, поставленный свойством: el.onclick = () => …
+    if(Object.prototype.hasOwnProperty.call(this, 'on' + type) && typeof this['on' + type] === 'function')
+      res = this['on' + type].call(this, ev);
     (this._listeners[type] || []).slice().forEach(f => f.call(this, ev));
     return res;
   }

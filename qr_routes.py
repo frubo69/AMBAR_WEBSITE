@@ -83,6 +83,38 @@ def _base_slug(name: str) -> tuple:
 _SLUGS = {"map": None, "mtime": 0}
 
 
+def slug_pick(name: str, pid: str, taken: set) -> str:
+    """Метка позиции, которой ещё нет среди занятых.
+
+    Разводим по возрастанию: сначала — то, чем позиции реально отличаются
+    (18y, honey, bottle). Удлинять первое слово нельзя вперёд этого: chi_rega
+    и chiv_rega различаются одной буквой, и перепутать их проще, чем
+    совпавшие. Потом удлиняем первое слово, в крайнем случае — номер."""
+    base, extra = _base_slug(name)
+    ws = [w for w in _words(name) if not _SIZE.match(w)]
+    cands = [base]
+    cands += [f"{base}_{e[:5]}" for e in extra]
+    if ws:
+        cands.append(ws[0][:4] + (f"_{ws[1][:4]}" if len(ws) > 1 else ""))
+    cands += [f"{base}{i}" for i in range(2, 12)]
+    for c in cands:
+        if c not in taken:
+            return c
+    return f"{base}_{pid}"
+
+
+def _slug_files() -> tuple:
+    """Каталог и архив убранных позиций — те же файлы, что правит STAR
+    (owner_routes.CATALOG_FILE и архив рядом с ним)."""
+    import os
+    try:
+        from owner_routes import CATALOG_FILE
+        path = str(CATALOG_FILE)
+    except Exception:                            # noqa: BLE001
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalog.json")
+    return path, os.path.join(os.path.dirname(path), "catalog_archive.json")
+
+
 def slug_map() -> dict:
     """id позиции → короткая метка, уникальная по всему каталогу.
 
@@ -90,41 +122,50 @@ def slug_map() -> dict:
     ту же основу, три «Chivas Regal» — тоже. Метка, совпавшая у двух позиций,
     делает весь учёт бессмысленным: по abs#000042 нельзя понять, что за бутылка.
 
-    Разводим по возрастанию: сначала удлиняем первое слово, потом добавляем
-    отличающий хвост (12y, honey, can), в крайнем случае номер. Порядок обхода
-    каталога стабилен, поэтому у уже записанных бутылок метки не разъезжаются —
-    к тому же метка хранится в самой записи и после этого не пересчитывается."""
+    Порядок обхода каталога стабилен, поэтому у уже записанных бутылок метки не
+    разъезжаются — к тому же метка хранится в самой записи и после этого не
+    пересчитывается.
+
+    С 26 дек 2026 позиции заводят и убирают из STAR (catalog_edit), и порядок
+    обхода стабильным быть перестал: новая позиция встаёт в середину каталога,
+    в конец своей категории, убранная — из него исчезает. Чтобы метки прежних
+    позиций от этого не менялись, а метка убранной не досталась другой, метка
+    заведённой из STAR и убранной в архив позиции записана в ней самой (поле
+    slug) и занята заранее, до обхода. Остальные считаются как раньше, по
+    порядку каталога, и получают прежние метки: записанная метка в момент
+    записи была свободна, то есть ни одной из остальных позиций не досталась,
+    а значит и не была первой свободной ни у одной из них."""
     import os
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "catalog.json")
-    try:
-        mt = os.path.getmtime(path)
-    except OSError:
-        mt = 0
+    path, arch = _slug_files()
+    mt = []
+    for f in (path, arch):
+        try:
+            mt.append(os.path.getmtime(f))
+        except OSError:
+            mt.append(0)
+    mt = (path, *mt)
     if _SLUGS["map"] is not None and _SLUGS["mtime"] == mt:
         return _SLUGS["map"]
 
     import json
     with open(path, encoding="utf-8") as f:
         catalog = json.load(f)
+    try:
+        with open(arch, encoding="utf-8") as f:
+            archive = json.load(f)
+    except (OSError, ValueError):
+        archive = []
 
     out, taken = {}, set()
+    for p in list(catalog) + [a for a in archive if isinstance(a, dict)]:
+        pid, slug = p.get("id"), str(p.get("slug") or "")
+        if pid and slug and pid not in out and slug not in taken:
+            out[pid] = slug; taken.add(slug)
     for p in catalog:
-        pid, name = p.get("id"), p.get("name", "")
-        base, extra = _base_slug(name)
-        ws = [w for w in _words(name) if not _SIZE.match(w)]
-        # Сначала — то, чем позиции реально отличаются (18y, honey, bottle).
-        # Удлинять первое слово нельзя вперёд этого: chi_rega и chiv_rega
-        # различаются одной буквой, и перепутать их проще, чем совпавшие.
-        cands = [base]
-        cands += [f"{base}_{e[:5]}" for e in extra]
-        if ws:
-            cands.append(ws[0][:4] + (f"_{ws[1][:4]}" if len(ws) > 1 else ""))
-        cands += [f"{base}{i}" for i in range(2, 12)]
-        for c in cands:
-            if c not in taken:
-                out[pid] = c; taken.add(c); break
-        else:
-            out[pid] = f"{base}_{pid}"; taken.add(out[pid])
+        pid = p.get("id")
+        if pid in out:
+            continue
+        out[pid] = slug_pick(p.get("name", ""), pid, taken); taken.add(out[pid])
     _SLUGS["map"], _SLUGS["mtime"] = out, mt
     return out
 

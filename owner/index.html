@@ -9420,6 +9420,9 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .crew-e-b i{display:block;font-style:normal;font-size:11.5px;color:var(--sub);
   margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crew-e-go{display:flex;align-items:center;color:var(--gold2);flex-shrink:0}
+/* «Визы» внизу «Районов»: сроков нет — одно название, по центру строки. */
+#visEntry{margin:14px 0 0}
+#visEntryS:empty{display:none}
 .crew-d{display:flex;align-items:center;gap:11px;padding:13px;margin-bottom:7px;border-radius:13px;
   background:var(--card);border:1px solid var(--border2)}
 .crew-d.moved{border-color:rgba(201,169,110,.32)}
@@ -12793,6 +12796,20 @@ html.kb-up #qrnCam .rs-phone[data-rn=choose] .rn-box{height:calc(100% - var(--kb
   <div id="opExtra"></div>
 
   <div class="foot">Нажми на район, чтобы раскрыть детали</div>
+
+  <!-- Визы — в самом низу «Районов» (владелец, 23 дек 2026: «давай лучше в
+       районы в самый низ пока»): до этого страница открывалась только строкой
+       чек-листа, а та есть, лишь пока у кого-то подходит срок. Под названием —
+       та же строка, что под заголовком самой страницы (vsSoonTxt). -->
+  <button class="crew-entry" id="visEntry" onclick="accOpen('visas')">
+    <span class="crew-e-ico">
+      <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor"
+           stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8.5 17h7"/></svg>
+    </span>
+    <span class="crew-e-b"><b>Визы</b><i id="visEntryS"></i></span>
+    <span class="crew-e-go"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>
+  </button>
 </div>
 
 <!-- ============ PEOPLE ============ -->
@@ -16324,6 +16341,7 @@ document.querySelectorAll('.tb').forEach(btn=>{
     window.scrollTo({top:0,behavior:'instant'});
     // Команда живёт на странице районов — тянем её при первом заходе туда.
     if(pg === 'offices' && !OPS.data && !OPS.loading && window.ownerApi) loadOperators();
+    if(pg === 'offices' && window.ownerApi) vsEntryLoad();          // «Визы» внизу страницы
     if(pg === 'money' && window.ownerApi){
       accDayPaint();
       accRender();
@@ -55898,11 +55916,27 @@ function vsDays(p){
   if(p.days === 0) return ['истекает сегодня', 'late'];
   return [`через ${p.days} ${pluralize(p.days, 'день', 'дня', 'дней')}`, p.days <= 3 ? 'late' : p.days <= (VS.horizon || 14) ? 'now' : 'ok'];
 }
+// Сколько сроков подходит — одна строка на оба места: под заголовком страницы
+// и на кнопке «Визы» внизу «Районов».
+function vsSoonTxt(d){
+  const h = d.horizon || 14;
+  const n = (d.people || []).filter(p => !p.abroad && !p.away && p.days != null && p.days <= h).length;
+  return n ? `${n} ${pluralize(n, 'срок', 'срока', 'сроков')} в ближайшие ${h} дней` : '';
+}
+// Строка кнопки — при каждом заходе на «Районы». Пока ответ шёл, сроки
+// поправили на самой странице — её число свежее, запоздавший ответ не берём.
+async function vsEntryLoad(){
+  const was = VS;
+  try{
+    const d = await ownerApi.ownerFetch('/api/owner/visas');
+    if(VS === was) _setText('visEntryS', vsSoonTxt(d));
+  }catch(e){}
+}
 function vsPaint(){
   const d = VS; if(!d) return;
   const people = d.people || [];
-  const горит = people.filter(p => !p.abroad && !p.away && p.days != null && p.days <= (d.horizon || 14)).length;
-  _setText('accSub', горит ? `${горит} ${pluralize(горит, 'срок', 'срока', 'сроков')} в ближайшие ${d.horizon || 14} дней` : '');
+  _setText('accSub', vsSoonTxt(d));
+  _setText('visEntryS', vsSoonTxt(d));
   const row = p => {
     const [слово, кл] = vsDays(p), open = VS_OPEN === p.name;
     return `<div class="vs-p${open ? ' open' : ''}">
@@ -59314,6 +59348,7 @@ function navTo(pg){
   const pgEl = document.getElementById('pg-'+pg);
   if(pgEl) pgEl.classList.add('active');
   window.scrollTo({top:0,behavior:'instant'});
+  if(pg === 'offices' && window.ownerApi) vsEntryLoad();           // «Визы» внизу «Районов» — и когда сюда пришли не вкладкой
   // re-measure any sliding pills on the freshly visible page.
   // Hidden pages report offsetWidth=0, so wait until browser lays out the now-visible page.
   if(pgEl){

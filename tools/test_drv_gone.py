@@ -181,18 +181,26 @@ async def мир():
     await staff.sync(force=True)
 
 
-def подпись(uid, token=БОТ):
-    d = {"auth_date": str(int(time.time())), "user": json.dumps({"id": uid, "first_name": "Т"}, separators=(",", ":"))}
+ВИСЕЛО = 26 * 3600                       # столько приложение простояло свёрнутым: подпись телеграма живёт сутки
+
+
+def подпись(uid, token=БОТ, давно=0):
+    d = {"auth_date": str(int(time.time()) - давно), "user": json.dumps({"id": uid, "first_name": "Т"}, separators=(",", ":"))}
     chk = "\n".join(f"{k}={v}" for k, v in sorted(d.items()))
     d["hash"] = hmac.new(hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest(), chk.encode(), hashlib.sha256).hexdigest()
     return urllib.parse.urlencode(d)
 
 
-async def вход(uid):
-    """Приложение водителя спрашивает сервер: (код, что ответил — ok или причина отказа)."""
-    r = await КЛИЕНТ[0].get("/api/driver/ping", headers={"Authorization": "tma " + подпись(uid)})
-    j = await r.json()
-    return r.status, "ok" if j.get("ok") else j.get("error")
+async def ответ(uid, давно=0, token=БОТ):
+    """Приложение водителя спрашивает сервер: (код, что ответил). давно — сколько секунд назад его открыли."""
+    r = await КЛИЕНТ[0].get("/api/driver/ping", headers={"Authorization": "tma " + подпись(uid, token, давно)})
+    return r.status, await r.json() if r.content_type == "application/json" else {}
+
+
+async def вход(uid, давно=0, token=БОТ):
+    """То же коротко: (код, ok или причина отказа)."""
+    код, j = await ответ(uid, давно, token)
+    return код, "ok" if j.get("ok") else j.get("error")
 
 
 async def стар(path, **body):
@@ -267,12 +275,25 @@ async def часть_а():
     шапка("── А. «Отвязать» ──")
     await мир()
     eq("А до отвязки приложение открывается", await вход(5001), (200, "ok"))
+    eq("А висело открытым больше суток: работающему — обычный отказ", await вход(5001, ВИСЕЛО), (401, "unauthorized"))
     до = TG.чат(5002)
     st, j = await стар("/api/owner/drivers/unlink", name="Первый")
     строка = next((r for r in j.get("links", []) if r.get("name") == "Первый"), {})
     eq("А ручка отвязки: принято, в списке — не привязан", (st, bool(строка), bool(строка.get("linked"))), (200, True, False))
     eq("А приложение закрыто сразу, не дожидаясь чистки, и сервер говорит «бывший»", await вход(5001), (403, "gone"))
-    eq("А чужой аккаунт бывшим не считается", await вход(777), (403, "forbidden"))
+    eq("А висело открытым больше суток — и тогда «бывший»: на экране старые заказы", await вход(5001, ВИСЕЛО), (403, "gone"))
+    eq("А чужой аккаунт бывшим не считается", (await вход(777), await вход(777, ВИСЕЛО)), ((403, "forbidden"), (401, "unauthorized")))
+    eq("А подпись не телеграма — обычный отказ, кем ни назовись", (await вход(5001, 0, "11:ЧУЖОЙ"), await вход(5001, ВИСЕЛО, "11:ЧУЖОЙ")),
+       ((401, "unauthorized"), (401, "unauthorized")))
+    читаем = staff.sync
+
+    async def _молчит(*a, **k):
+        raise RuntimeError("база молчит")
+    staff.sync = _молчит
+    try:
+        eq("А база не отвечает — обычный отказ, а не сбой", await вход(5001, ВИСЕЛО), (401, "unauthorized"))
+    finally:
+        staff.sync = читаем
     await дочистить()
     eq("А чат с ботом: осталось только то, что телеграм стирать не даёт", TG.чат(5001), [СТАРОЕ])
     eq("А чаты остальных не тронуты", (TG.чат(5002), await вход(5002)), (до, (200, "ok")))
@@ -405,8 +426,11 @@ async def часть_г():
             "location": {"latitude": 25.0, "longitude": 55.0, "live_period": 3600}}}, app.bot))
     p4, p2 = [(await db._db.driver_pos.find_one({"_id": n})) for n in ("Четвёртый", "Второй")]
     eq("Г точку уехавшего не берём, работающего — берём", (p4["at"] == т0, p2["lat"]), (True, 25.0))
+    eq("Г висело открытым больше суток — ответ уехавшему тот же, с днём отъезда",
+       (await ответ(5004, ВИСЕЛО), (await ответ(5004))[1].get("since")), (await ответ(5004), staff.away_since("Четвёртый")))
     await вернулся("Четвёртый")
     eq("Г вернулся: приложение открыто сразу, бот снова пишет", (await вход(5004), staff.driver_chats("Четвёртый")), ((200, "ok"), [5004]))
+    eq("Г вернулся, а страница висит с прошлых суток: обычный отказ", await вход(5004, ВИСЕЛО), (401, "unauthorized"))
     await drv_gone.run()
     eq("Г вернулся: кнопка общая, записи нет", (TG.menu.get(5004), await бывший(5004)), (ОБЩАЯ, (None, False)))
     TG.put(БОТ, 5004, "новый заказ")
@@ -428,12 +452,16 @@ async def часть_г():
     # Отвязали того, кто уже уехал, — и вернулся он в расписание без телефона.
     await db.unlink_driver("Пятый"); await staff.sync(force=True); await drv_gone.run()
     eq("Г уехавшего отвязали: бывший и дальше", (await бывший(5005), await вход(5005)), (("unlink", True), (403, "gone")))
+    # Отвязала другая служба, а в приложении, висевшем больше суток, никто больше сервер не спрашивал.
+    await db.unlink_driver("Третий"); staff._ROSTER["at"] = 0.0
+    eq("Г отвязали мимо этой службы — висевшее открытым узнаёт с первого вопроса", await вход(5003, ВИСЕЛО), (403, "gone"))
     # Новый: привязали до первого рабочего дня. Он не уехал — игры, чистки и молчания бота быть не должно.
     await мир()
     await выйдет("Четвёртый", 3)
     await drv_gone.run(); await driver_bot.away_sync(ПРИЛОЖЕНИЕ[0].bot)
     r = await КЛИЕНТ[0].get("/api/driver/ping", headers={"Authorization": "tma " + подпись(5004)})
     eq("Г новый до первого дня: приложение закрыто, дня отъезда в ответе нет", (r.status, await r.json()), (403, {"error": "away", "since": ""}))
+    eq("Г новый до первого дня, висело больше суток: обычный отказ, не игра", await вход(5004, ВИСЕЛО), (401, "unauthorized"))
     eq("Г новый до первого дня: не бывший, чат цел, кнопка общая, бот пишет",
        (staff.has_left(5004), len(TG.чат(5004)), TG.menu.get(5004), await бывший(5004), staff.driver_chats("Четвёртый")),
        (False, 6, ОБЩАЯ, (None, False), [5004]))
@@ -551,9 +579,11 @@ async def часть_е():
     eq("Е и трансляцию его уже не трогает", await геочат("Первый"), (6, True, True, True))
     # Тест-водитель записан ещё и в .env: отвязанный кнопкой, он обратно не войдёт.
     await мир()
-    eq("Е тест-водитель до отвязки входит", await вход(5006), (200, "ok"))
+    await уехал("Тестовый")
+    eq("Е тест-водитель до отвязки входит, отъезд его не касается", (await вход(5006), await вход(5006, ВИСЕЛО)), ((200, "ok"), (401, "unauthorized")))
     await стар("/api/owner/drivers/unlink", name="Тестовый"); await дочистить()
     eq("Е тест-водителя отвязали — игра и у него", (await вход(5006), TG.чат(5006), await бывший(5006)), ((403, "gone"), [СТАРОЕ], ("unlink", True)))
+    eq("Е и в висевшем открытым больше суток", await вход(5006, ВИСЕЛО), (403, "gone"))
     # Просят чистить, пока чистка идёт: вторая не начинается рядом, а идёт следом.
     круги, сразу = [], []
     настоящий = drv_gone.tick
@@ -920,6 +950,15 @@ D, B, S, Q, R, O, W, C = ("drv_gone.py", "db.py", "config_staff.py", "driver_rou
     ("смена телефона не оставляет записи", B, "        await drv_gone_add(was[\"telegram_id\"], name, \"change\")", "        pass"),
     ("привязанный снова остаётся в бывших", B, "        await drv_gone_del(telegram_id)               # был бывшим", "        # был бывшим"),
     ("самый свежий номер в чате не помним", B, "    return top\n\n\nasync def drv_msgs_due", "    return 0\n\n\nasync def drv_msgs_due"),
+    ("висевшее открытым больше суток у бывшего — обычный отказ", Q, "            left = await _late_left(request, init_data)\n", "            left = None\n"),
+    ("висевшее открытым больше суток у уехавшего — обычный отказ", Q, "    return {\"error\": \"away\", \"since\": since} if since else None", "    return None"),
+    ("висевшее открытым больше суток у работающего — игра", Q, "    return {\"error\": \"away\", \"since\": since} if since else None", "    return {\"error\": \"away\", \"since\": since}"),
+    ("висевшее открытым больше суток у чужого — «бывший»", Q, "        return {\"error\": \"gone\"} if staff.is_gone(uid) else None", "        return {\"error\": \"gone\"}"),
+    ("просроченная подпись пускает", Q, "        if abs(time.time() - int(pairs.get(\"auth_date\", 0))) > INIT_DATA_MAX_AGE:", "        if False:"),
+    ("подпись не телеграма годится", Q, "        return pairs if hmac.compare_digest(calc, got) else None", "        return pairs"),
+    ("висевшее открытым: реестр не перечитан", Q, "        uid = json.loads(pairs.get(\"user\", \"{}\")).get(\"id\")\n        await staff.sync()\n", "        uid = json.loads(pairs.get(\"user\", \"{}\")).get(\"id\")\n"),
+    ("висевшее открытым: база молчит — сбой", Q, "        log.warning(f\"[driver] просроченный вход не разобран: {e}\")\n        return None", "        raise"),
+    ("висевшее открытым: отъезд касается и тест-водителя", Q, "    since = \"\" if me.get(\"test\") else staff.away_since(me[\"name\"])", "    since = staff.away_since(me[\"name\"])"),
     ("бывшего сервер не отличает от чужого", Q, "        if not me and staff.is_gone(uid):", "        if False:"),
     ("перед отказом бывшему реестр не перечитан", Q, "            try:\n                await staff.sync(force=True)\n            except Exception as e:\n                log.warning(f\"[driver] реестр не перечитан: {e}\")\n            me = staff.driver_by_tg(uid)\n", ""),
     ("уехавшему бот пишет", S, "        _refilter()\n    _mute_away()", "        _refilter()"),

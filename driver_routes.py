@@ -70,8 +70,9 @@ def _biz_day(ref: datetime = None) -> str:
     return (ref if ref >= anchor else ref - timedelta(days=1)).strftime("%Y-%m-%d")
 
 
-def _valid_init_data(init_data: str, token: str) -> dict | None:
-    """Проверка подписи Telegram. Та же схема, что у остальных приложений."""
+def _signed(init_data: str, token: str) -> dict | None:
+    """Поля, подписанные телеграмом; подпись не его — None. Срок здесь не
+    смотрят, поэтому пускать по этому ответу нельзя: вход — _valid_init_data."""
     if not init_data or not token:
         return None
     try:
@@ -80,14 +81,58 @@ def _valid_init_data(init_data: str, token: str) -> dict | None:
         check = "\n".join(f"{k}={v}" for k, v in sorted(pairs.items()))
         secret = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
         calc = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
-        if not hmac.compare_digest(calc, got):
-            return None
+        return pairs if hmac.compare_digest(calc, got) else None
+    except Exception:
+        return None
+
+
+def _valid_init_data(init_data: str, token: str) -> dict | None:
+    """Проверка подписи Telegram. Та же схема, что у остальных приложений."""
+    pairs = _signed(init_data, token)
+    if not pairs:
+        return None
+    try:
         # Просроченный initData — украденный initData: живой клиент присылает свежий.
         if abs(time.time() - int(pairs.get("auth_date", 0))) > INIT_DATA_MAX_AGE:
             return None
         return json.loads(pairs.get("user", "{}"))
     except Exception:
         return None
+
+
+def _whois(request, uid) -> dict | None:
+    """Настоящий водитель — по AMBAR_DRIVER_IDS; иначе тест-водитель
+    (config.TEST_DRIVER_IDS): тот же экран, но только тест-заказы. Кто и то и
+    другое — по умолчанию настоящий, тест включает переключатель в профиле
+    приложения (заголовок X-Ambar-Test)."""
+    from config import TEST_DRIVER_IDS as _TD_IDS
+    me = staff.driver_by_tg(uid)
+    if uid in _TD_IDS and (not me or request.headers.get("X-Ambar-Test", "") == "1"):
+        me = staff.test_driver(uid, force=True) or me
+    return me
+
+
+async def _late_left(request, init_data: str) -> dict | None:
+    """Ответ бывшему, чья подпись настоящая, но старше суток; остальным — None.
+
+    Свёрнутое приложение телеграм держит живым сутками, вместе с последними
+    заказами и адресами. Работающему хватает обычного отказа: закроет и откроет
+    заново. Отвязанному и уехавшему отвечаем то же, что по свежей подписи: по
+    этому ответу страница стирает своё и становится игрой (goneSet)."""
+    pairs = _signed(init_data, DRIVER_BOT_TOKEN)
+    if not pairs:
+        return None
+    try:
+        uid = json.loads(pairs.get("user", "{}")).get("id")
+        await staff.sync()
+    except Exception as e:
+        log.warning(f"[driver] просроченный вход не разобран: {e}")
+        return None
+    me = _whois(request, uid)
+    if not me:
+        return {"error": "gone"} if staff.is_gone(uid) else None
+    since = "" if me.get("test") else staff.away_since(me["name"])
+    return {"error": "away", "since": since} if since else None
 
 
 def require_driver(fn):
@@ -99,6 +144,9 @@ def require_driver(fn):
         init_data = auth[4:] if auth.startswith("tma ") else ""
         user = _valid_init_data(init_data, DRIVER_BOT_TOKEN)
         if not user:
+            left = await _late_left(request, init_data)
+            if left:
+                return web.json_response(left, status=403, headers=CORS_HEADERS)
             return web.json_response({"error": "unauthorized"}, status=401, headers=CORS_HEADERS)
         # Водителя могли переставить на другой район — узнаём об этом до того,
         # как отдадим ему заказы: иначе он до перезапуска сервиса возит по
@@ -107,15 +155,8 @@ def require_driver(fn):
             await staff.sync()                    # реестр водителей и перестановки из базы
         except Exception as e:
             log.warning(f"[driver] реестр не прочитан: {e}")
-        # Настоящий водитель — по AMBAR_DRIVER_IDS; иначе тест-водитель
-        # (config.TEST_DRIVER_IDS): тот же экран, но только тест-заказы. Кто и
-        # то и другое — по умолчанию настоящий, тест включает переключатель
-        # в профиле приложения (заголовок X-Ambar-Test).
-        from config import TEST_DRIVER_IDS as _TD_IDS
         uid = user.get("id")
-        me = staff.driver_by_tg(uid)
-        if uid in _TD_IDS and (not me or request.headers.get("X-Ambar-Test", "") == "1"):
-            me = staff.test_driver(uid, force=True) or me
+        me = _whois(request, uid)
         # Телефон отвязали: на нём с этой минуты только игра (drv_gone.py), и
         # страница отличает его от чужого аккаунта по этому ответу. Привязывает
         # заново бот, а он — другая служба, поэтому перед отказом перечитываем:

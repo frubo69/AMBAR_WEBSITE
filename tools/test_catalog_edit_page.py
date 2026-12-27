@@ -952,14 +952,14 @@ def проверить(R):
 
 # Настоящий поиск клиентской страницы: синонимы и счёт совпадений.
 ПОИСК = r"""
-const h = require('fs').readFileSync(0, 'utf8'), a = h.indexOf('const RU2EN='), b = h.indexOf('function onSearch(val){');
+const h = require('fs').readFileSync(0, 'utf8'), a = h.indexOf('const SEARCH_RU={'), b = h.indexOf('function onSearch(val){');
 if(a < 0 || b < a) throw new Error('блок поиска не найден');
 require('vm').runInThisContext(h.slice(a, b).replace(/^const /gm, 'var '));
-const поз = (id, name) => ({id, name, nameE: name, cat: 'Пиво', catE: 'Beer', desc: '', descE: ''});
+const поз = (id, name, cat) => ({id, name, nameE: name, cat: cat || '', catE: '', desc: '', descE: ''});
 const новые = Array.from({length: 74}, (_, i) => поз('p' + (127 + i), 'Zq 0.5'));
-const слова = Object.keys(ALIASES).concat(['шато', 'chateau', 'мальбек', 'malbec', 'ангел', 'whispering angel', 'дростди хоф', 'drostdy hof']);
-const чужие = слова.filter(q => новые.some(p => searchScore(p, q) >= 200));
-console.log(JSON.stringify({чужие, своя: ['peroni', 'перони', 'пер'].map(q => searchScore(поз('p127', 'Peroni 0.33 bottle'), q) >= 100)}));
+const слова = Object.entries(SEARCH_RU).flatMap(([k, v]) => [k].concat(v.split(' ')));
+const чужие = слова.concat(['мальбек', 'whispering angel', 'дростди хоф']).filter(q => srchList(новые, q).length);
+console.log(JSON.stringify({слов: слова.length, чужие, своя: ['peroni', 'перони', 'пер'].map(q => srchList(новые.concat([поз('p201', 'Peroni 0.33 bottle', 'Пиво')]), q).map(p => p.id).join())}));
 """
 
 
@@ -995,8 +995,8 @@ def разметка():
     eq("П витрина клиента не берёт позиции без фото", кл.count("P=(await r.json()).filter(p=>p&&p.img);"), 1)
     r = subprocess.run(["node", "-e", ПОИСК], input=кл, capture_output=True, text=True, timeout=120)
     о = json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else {"сбой": (r.stderr or "")[-300:]}
-    eq("П поиск клиента: новые позиции не всплывают по чужим словам", (о.get("сбой"), о.get("чужие")), (None, []))
-    eq("П поиск клиента: новая позиция находится по названию — латиницей и кириллицей", о.get("своя"), [True, True, True])
+    eq("П поиск клиента: новые позиции не всплывают по чужим словам", (о.get("сбой"), о.get("слов", 0) > 150, о.get("чужие")), (None, True, []))
+    eq("П поиск клиента: новая позиция находится по названию — латиницей и кириллицей", о.get("своя"), ["p201"] * 3)
 
 
 # ── С. чуткость ───────────────────────────────────────────────────────────────
@@ -1086,8 +1086,8 @@ def разметка():
     ("при причинах кнопка «Убрать» остаётся", "  foot.innerHTML = (d.blocks || []).length ? ''\n    : `<button", "  foot.innerHTML = false ? ''\n    : `<button"),
     ("приз турнира — без своих слов", "  prize: () => ['Приз турнира', 'да'],\n", ""),
     ("витрина клиента берёт позиции без фото", "P=(await r.json()).filter(p=>p&&p.img);", "P=await r.json();", КЛИЕНТ),
-    ("чужой синоним поднимает новую позицию", "'шато':['p124','p125'],", "'шато':['p124','p125','p127'],", КЛИЕНТ),
-    ("поиск клиента не читает кириллицу", "  return[str,ru2en,en2ru];", "  return[str];", КЛИЕНТ),
+    ("чужое слово поднимает новую позицию", "beer:'пивко',", "beer:'пивко',zq:'шато',", КЛИЕНТ),
+    ("поиск клиента не читает кириллицу", ".replace(/[а-я]/g,c=>SRCH_LAT[c])", "", КЛИЕНТ),
     ("причины не показываются", "    ${blocks.length ? `<div class=\"ctg-card ctg-rows ctg-hold\" id=\"ctgHold\">", "    ${false ? `<div class=\"ctg-card ctg-rows ctg-hold\" id=\"ctgHold\">"),
     ("у остатка нет кода района", "  stock: b => [`${escS(b.code || b.name || '')} · остаток`, fmtQty(b.qty)],", "  stock: b => ['Остаток', fmtQty(b.qty)],"),
     ("без фото кнопка «Заменить фото»", "${p.phBusy ? 'Сохраняю…' : img ? 'Заменить фото' : 'Добавить фото'}</button>`}", "${p.phBusy ? 'Сохраняю…' : 'Заменить фото'}</button>`}"),

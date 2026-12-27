@@ -5863,173 +5863,126 @@ function selectMapSearchResult(lat,lon,displayName){
 // ── SEARCH ────────────────────────────────────────────────────────────────────
 let searchQ='';
 
-// Transliteration: both directions
-const RU2EN={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'sch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
-const EN2RU={a:'а',b:'б',v:'в',g:'г',d:'д',e:'е',z:'з',i:'и',y:'й',k:'к',l:'л',m:'м',n:'н',o:'о',p:'п',r:'р',s:'с',t:'т',u:'у',f:'ф',zh:'ж',kh:'х',ts:'ц',ch:'ч',sh:'ш',sch:'щ',yu:'ю',ya:'я',yo:'ё'};
-
-function translit(str){
-  // Convert Cyrillic → Latin
-  let ru2en=str.split('').map(c=>RU2EN[c]||c).join('');
-  // Convert Latin → Cyrillic (try longer sequences first)
-  let en2ru='';
-  let i=0;
-  while(i<str.length){
-    let found=false;
-    for(let len=3;len>=1;len--){
-      const chunk=str.slice(i,i+len);
-      if(EN2RU[chunk]){en2ru+=EN2RU[chunk];i+=len;found=true;break;}
-    }
-    if(!found){en2ru+=str[i];i++;}
-  }
-  return[str,ru2en,en2ru];
-}
-
-// ── SEARCH ALIASES (Russian names → product IDs) ─────────────────────────────
-const ALIASES={
-  // Водка
-  'абсолют':['p1'],'absolut':['p1'],
-  'столичная':['p2'],'stolichnaya':['p2'],
-  'русский стандарт':['p3'],'russian standard':['p3'],
-  'скай':['p4'],'skyy':['p4'],
-  'смирнофф':['p5'],'смирнов':['p5'],'smirnoff':['p5'],
-  'белуга':['p6'],'beluga':['p6'],
-  'серый гусь':['p7'],'grey goose':['p7'],
-  'бельведер':['p8'],'belvedere':['p8'],
-  'сирок':['p9'],'ciroc':['p9'],
-  // Виски
-  'красная этикетка':['p10'],'рэд лейбл':['p10'],'red label':['p10'],
-  'чёрная этикетка':['p11'],'черная этикетка':['p11'],'блэк лейбл':['p11'],'black label':['p11'],
-  'джек дэниэлс':['p12','p19'],'джек даниэлс':['p12','p19'],'jack daniels':['p12','p19'],
-  'чивас':['p13','p18','p22','p24'],'chivas':['p13','p18','p22','p24'],
-  'джеймсон':['p14'],'jameson':['p14'],
-  'баллантайнс':['p15'],'ballantines':['p15'],
-  'дабл блэк':['p16'],'double black':['p16'],
-  'голд лейбл':['p17'],'gold label':['p17'],
-  'джек мёд':['p19'],'jack honey':['p19'],
-  'джентльмен джек':['p20'],'gentleman jack':['p20'],
-  'синяя этикетка':['p21'],'блю лейбл':['p21'],'blue label':['p21'],
-  'роял салют':['p22'],'royal salute':['p22'],
-  'гленфиддик':['p25','p26','p27'],'glenfiddich':['p25','p26','p27'],
-  'макаллан':['p28','p29','p30'],'макалан':['p28','p29','p30'],'macallan':['p28','p29','p30'],
+// Как набирают слова из названий: слово названия или категории → варианты через пробел.
+// Ключ — слово, а не номер позиции: до 27 дек 2026 здесь была таблица по номерам, она осталась
+// от старой нумерации и на «хеннесси» показывала просекко, а самого Hennessy — нет.
+// Позиция, заведённая из STAR, со знакомым словом находится сама. Здесь только то, что
+// не находится по звучанию (srchSnd): «корона», «малибу», «белуга» работают без таблицы.
+const SEARCH_RU={
+  // Объём и тара, категории
+  ltr:'литр л liter',y:'лет years',can:'банка',bottle:'бутылка',
+  whisky:'whiskey вискарь',beer:'пивко',champagne:'шампань игристое',prosecco:'игристое',cognac:'бренди brandy',liqueur:'liquor',cigarettes:'сиги табак',
+  // Общие слова названий
+  red:'рэд красный красная',black:'блэк чёрный чёрная',white:'уайт вайт белый белая',blue:'синий синяя',gold:'золотой золотая золото',silver:'серебро серебряный серебряная',
+  pink:'розовый',rose:'розе роуз розовое',rosa:'роза',grey:'серый',honey:'хани мёд медовый',ice:'айс',light:'лайт',dry:'драй',
+  royal:'роял королевский',cream:'крем',strawberry:'строберри клубника клубничный',melon:'дыня',cafe:'кофе',finest:'файнест',collection:'коллекшн коллекция',
+  saint:'сен сент сан',blanc:'блан',noir:'нуар',premier:'премьер',chateau:'шато',des:'де',xo:'хо',xxl:'ххл',
+  // Johnnie Walker: в названиях его нет, есть Red / Black / Gold / Blue Label и Double Black
+  label:'лейбл лейбел этикетка johnnie johnny walker джонни уокер волкер',double:'дабл двойной johnnie johnny walker джонни уокер волкер',
+  // Водка, виски
+  russian:'русский рашн',standard:'стандарт',skyy:'скай',smirnoff:'смирнов',goose:'гусь',
+  jack:'джек',daniels:'дэниэлс',regal:'ригал',jameson:'джеймсон',ballantines:'баллантайнс',gentleman:'джентльмен',salute:'салют',jb:'джей би джиби j b',glenfiddich:'гленфиддик',
   // Пиво
-  'хайнекен':['p31','p32','p59','p60'],'heineken':['p31','p32','p59','p60'],
-  'бадвайзер':['p33','p34','p61','p62'],'budweiser':['p33','p34','p61','p62'],
-  'карлсберг':['p35','p36'],'carlsberg':['p35','p36'],
-  'ред хорс':['p37','p38'],'red horse':['p37','p38'],
-  'стелла артуа':['p39','p40','p63','p64'],'stella artois':['p39','p40','p63','p64'],'стелла':['p39','p40','p63','p64'],
-  'амстел':['p41','p42'],'amstel':['p41','p42'],
-  'гиннесс':['p43','p44'],'guinness':['p43','p44'],
-  'корона':['p51','p52'],'corona':['p51','p52'],
-  'перони':['p53','p54'],'peroni':['p53','p54'],
-  'смирнофф айс':['p55','p56'],'smirnoff ice':['p55','p56'],
-  'бакарди бризер':['p57','p58'],'bacardi breezer':['p57','p58'],
-  'асахи':['p47','p48'],'asahi':['p47','p48'],
-  'хугарден':['p49','p50'],'hoegaarden':['p49','p50'],
-  // Ром
-  'бакарди белый':['p65'],'bacardi white':['p65'],
-  'бакарди чёрный':['p66'],'bacardi black':['p66'],
-  'бакарди голд':['p67'],'bacardi gold':['p67'],
-  'бакарди':['p65','p66','p67'],'bacardi':['p65','p66','p67'],
-  'капитан морган':['p68','p69'],'captain morgan':['p68','p69'],
-  'малибу':['p70'],'malibu':['p70'],
-  // Вермут
-  'мартини бьянко':['p71'],'martini bianco':['p71'],'мартини':['p71','p110'],
-  // Джин
-  'гордонс':['p72','p75'],'gordons':['p72','p75'],'gordon':['p72','p75'],
-  'бомбей сапфир':['p73'],'bombay sapphire':['p73'],'бомбей':['p73'],
-  'хендрикс':['p74'],'hendricks':['p74'],
-  'розовый гордон':['p75'],'gordon pink':['p75'],
-  'танкерей':['p76'],'tanqueray':['p76'],
-  'манки 47':['p77'],'monkey 47':['p77'],
-  'малфи апельсин':['p78'],'malfy arancia':['p78'],
-  'малфи роза':['p79'],'malfy rosa':['p79'],
-  'малфи':['p78','p79'],'malfy':['p78','p79'],
-  'драмшанбо':['p80'],'drumshanbo':['p80'],'gunpowder':['p80'],
-  // Текила
-  'хосе куэрво серебро':['p81'],'jose cuervo silver':['p81'],
-  'хосе куэрво голд':['p82'],'jose cuervo gold':['p82'],
-  'хосе куэрво':['p81','p82'],'jose cuervo':['p81','p82'],
-  'патрон':['p83','p84','p85'],'patron':['p83','p84','p85'],
-  'дон хулио бланко':['p86'],'don julio blanco':['p86'],
-  'дон хулио репосадо':['p87'],'don julio reposado':['p87'],
-  'дон хулио аньехо':['p88'],'don julio anejo':['p88'],
-  'дон хулио 1942':['p89'],'don julio 1942':['p89'],
-  'дон хулио':['p86','p87','p88','p89'],'don julio':['p86','p87','p88','p89'],
-  'класе азул':['p90'],'clase azul':['p90'],
-  // Коньяк
-  'хеннесси':['p91','p92','p93'],'hennessy':['p91','p92','p93'],
-  'хеннесси вс':['p91'],'hennessy vs':['p91'],
-  'хеннесси всоп':['p92'],'hennessy vsop':['p92'],
-  'хеннесси хо':['p93'],'hennessy xo':['p93'],
-  'реми мартен':['p94'],'remy martin':['p94'],'реми мартин':['p94'],
-  // Ликёр
-  'бейлис':['p95'],'baileys':['p95'],
-  'амарула':['p96'],'amarula':['p96'],
-  'егермейстер':['p97'],'егерь':['p97'],'jagermeister':['p97'],
-  'апероль':['p98'],'aperol':['p98'],
-  // Арак
-  'арак тума':['p99'],'arak touma':['p99'],
-  'эфе раки':['p100'],'efe raki':['p100'],'раки':['p100'],
-  // Шампанское
-  'моэт брют':['p101'],'moet brut':['p101'],
-  'моэт розе':['p102'],'moet rose':['p102'],
-  'моэт айс':['p103'],'moet ice':['p103'],
-  'моэт':['p101','p102','p103'],'moet':['p101','p102','p103'],
-  'вёв клико':['p104'],'вдова клико':['p104'],'veuve clicquot':['p104'],
-  'руинар':['p105'],'ruinart':['p105'],
-  'дом периньон':['p106'],'dom perignon':['p106'],
-  // Просекко
-  'боттега':['p107','p108','p109'],'bottega':['p107','p108','p109'],
-  'мартини асти':['p110'],'martini asti':['p110'],
-  'зонин':['p111'],'zonin':['p111'],
-  // Вино
-  'джейкоб крик':['p112','p121'],'jacob creek':['p112','p121'],
-  'пино гриджо':['p113'],'pinot grigio':['p113'],
-  'совиньон блан':['p114','p115','p120'],'sauvignon blanc':['p114','p115','p120'],
-  'сансер':['p116'],'sancerre':['p116'],
-  'шабли':['p117'],'chablis':['p117'],
-  'мерло':['p122'],'merlot':['p122'],
-  'шираз':['p121'],'shiraz':['p121'],
-  'шато':['p124','p125'],'chateau':['p124','p125'],
-  // Номера после p126 сюда не вписывать: их получают позиции, заведённые из STAR,
-  // и чужой синоним поднял бы такую позицию на чужой запрос. По названию она
-  // находится и так — латиницей и кириллицей.
+  heineken:'хайнекен',budweiser:'бадвайзер будвайзер',artois:'артуа',horse:'хорс лошадь',guinness:'гиннесс',hoegaarden:'хугарден',azzurro:'адзурро',
+  // Ром, вермут, джин
+  captain:'капитан кэптен',bianco:'бьянко',bombay:'бомбей',sapphire:'сапфир',tanqueray:'танкерей',monkey:'манки обезьяна',arancia:'аранча апельсин',gordons:'гордон',gordon:'гордонс',drumshanbo:'драмшанбо',gunpowder:'ганпаудер порох',
+  // Текила, коньяк, ликёр
+  jose:'хосе',julio:'хулио',anejo:'аньехо анехо',clase:'класс',martin:'мартен',hennessy:'эннесси',baileys:'бейлис',jagermeister:'егермейстер ягермейстер егерь',
+  // Шампанское, просекко, вино
+  veuve:'вёв вдова',clicquot:'клико',ruinart:'руинар рюинар',jacob:'джейкоб джейкобс',chardonnay:'шардоне',pinot:'пино',grigio:'гриджо гриджио',cesari:'чезари',sauvignon:'совиньон',
+  sancerre:'сансер',calvet:'кальве',louis:'луи',moreau:'моро',chablis:'шабли',bourgogne:'бургонь бургундия',jadot:'жадо',oyster:'устрица',bay:'бэй',barreyres:'баррейр',
+  viejo:'вьехо',laurets:'лоре',lagrange:'лагранж',mateus:'матеуш',cotes:'кот',provence:'прованс',whispering:'уисперинг шепчущий',angel:'эйнджел',maur:'мор',
+  // Сигареты
+  marlboro:'мальборо',terea:'терея стики айкос iqos'
 };
-
-function _phoneNorm(s){return s.replace(/j/g,'y').replace(/ph/g,'f').replace(/ck/g,'k').replace(/w/g,'v');}
-function _trigrams(s){
-  const t=new Set();
-  for(let i=0;i<=s.length-3;i++)t.add(s.slice(i,i+3));
-  return t;
+const SRCH_LAT={а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ж:'j',з:'z',и:'i',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'h',ц:'ts',ч:'ch',ш:'sh',щ:'sh',ъ:'',ы:'i',ь:'',э:'e',ю:'u',я:'a'};
+// Строка → слова. «ё» = «е», «ñ» = «n», «Gordon's» — одно слово, «12Y» и «1л» — два, «0,7» = «0.7».
+function srchWords(s){
+  return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’`´&]/g,'').replace(/(\d),(?=\d)/g,'$1.').match(/\d+(?:\.\d+)?|[a-zа-я]+/g)||[];
 }
-function searchScore(p,q){
-  if(!q)return 1;
-  const raw=(p.name+' '+(p.nameE||'')+' '+(p.cat||'')+' '+(p.catE||'')+' '+(p.desc||'')+' '+(p.descE||'')).toLowerCase();
-  const hayNorm=_phoneNorm(raw);
-  const variants=translit(q);
-  let score=0;
-  // 1. Alias match — strongest signal
-  for(const[alias,ids]of Object.entries(ALIASES)){
-    if(q.includes(alias)||alias.includes(q)){
-      if(ids.includes(p.id)){score+=200;break;}
-    }
+// Слово, как оно звучит: «корона» и «corona», «хенеси» и «hennessy» дают одно и то же.
+function srchSnd(w){
+  let s=w.replace(/дж/g,'j').replace(/[а-я]/g,c=>SRCH_LAT[c]);
+  if(s===w)s=w.replace(/ph/g,'f').replace(/kh/g,'h').replace(/wh|w/g,'v').replace(/ck|qu(?=[ei])|q/g,'k').replace(/c(?=[eiy])/g,'s').replace(/c(?!h)/g,'k')
+    .replace(/x/g,'ks').replace(/y/g,'i').replace(/ee|ea/g,'i').replace(/oo|ou/g,'u').replace(/gn/g,'n');
+  return s.replace(/([a-z])\1+/g,'$1');
+}
+const _srchIdx=new WeakMap();   // позиция каталога → её слова; каталог перечитали — объекты новые, и слова новые
+function srchIndex(p){
+  let x=_srchIdx.get(p);
+  if(!x){
+    const pair=v=>[v,srchSnd(v)];
+    const all=s=>srchWords(s).map(w=>[w].concat(srchWords(SEARCH_RU[w])).map(pair)).flat();
+    const name=String(p.name||''),nameE=String(p.nameE||'');
+    x={name:all(nameE===name?name:name+' '+nameE),cat:all((p.cat||'')+' '+(p.catE||'')),desc:srchWords((p.desc||'')+' '+(p.descE||'')).map(pair),
+      len:srchWords(name.replace(/\s\d[\d.\/]*\s*(ltr|cl|can|bottle)?$/i,'')).length};
+    _srchIdx.set(p,x);
   }
-  // 2. Direct substring match (both raw + phonetic-normalized)
-  if(variants.some(v=>v&&(raw.includes(v)||hayNorm.includes(_phoneNorm(v)))))score+=100;
-  // 3. Trigram scoring — best-of-variants, require ≥50% ratio
-  if(q.length>=3){
-    const hTri=_trigrams(hayNorm);
-    let best=0;
-    for(const v of variants){
-      if(!v||v.length<3)continue;
-      const qTri=_trigrams(_phoneNorm(v));
-      let m=0;
-      for(const t of qTri)if(hTri.has(t))m++;
-      if(m/qTri.size>=0.5&&m>best)best=m;
-    }
-    score+=best;
+  return x;
+}
+// Слово запроса против слов позиции: 4 — это слово, 3 — его начало, 1 — середина или латинское «gin» против «гиннесс», 0 — нет.
+function srchHit(q,words){
+  let best=0;
+  for(const [v,s] of words){
+    const like=s.startsWith(q[1]),r=v===q[0]||s===q[1]?4:v.startsWith(q[0])||like&&(q[0]>='а'||v<'а')?3:like||q[0].length>2&&v.includes(q[0])?1:0;
+    if(r>best){best=r;if(r===4)break;}
   }
-  return score;
+  return best;
+}
+// Набрано слитно: «блэклейбл», «jackdanielshoney» — складывается из слов позиции, последнее может быть не дописано.
+function srchGlue(s,words,n){
+  return words.some(([,w])=>w.length>1&&(n&&w.startsWith(s)||s.startsWith(w)&&s.length>w.length&&(srchGlue(s.slice(w.length),words,1)||srchGlue(s.slice(w.length-1),words,1))));
+}
+// Сколько букв надо поправить, чтобы из набранного вышло слово позиции (две соседние местами — одна правка).
+// Можно одну в слове из 4–6 букв и две от 7, больше — уже другое слово. С пяти букв слово может быть не дописано.
+function srchNear(q,words){
+  const a=q[1],n=a.length,max=n<4||/\d/.test(a)?0:n<7?1:2;
+  let best=Infinity;
+  if(max)for(let [,b] of words){
+    if(b.length<n-max||n<5&&b.length>n+max)continue;
+    b=b.slice(0,n+max);
+    let old,row=Array.from({length:b.length+1},(_,j)=>j);
+    for(let i=1;i<=n;i++){
+      const next=[i];
+      for(let j=1;j<=b.length;j++){
+        next[j]=Math.min(row[j]+1,next[j-1]+1,row[j-1]+(a[i-1]===b[j-1]?0:1));
+        if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])next[j]=Math.min(next[j],old[j-2]+1);
+      }
+      old=row;row=next;
+    }
+    best=Math.min(best,n>4?Math.min(...row):row[b.length]);
+  }
+  return best<=max?best:Infinity;
+}
+// Что показать на запрос и в каком порядке. Сначала позиции, у которых все слова запроса — в названии или
+// категории, за ними те, где недостающее слово стоит в описании. Нет ни тех, ни других — ближайшие по
+// написанию, а если и таких нет — те, где в названии нашлось больше всего слов запроса.
+function srchList(list,q){
+  const Q=srchWords(q).map(w=>{const s=srchSnd(w);return [w,s.length>1||w.length<2?s:w];});   // «ааа» звучит как «а» — это не оно
+  if(!Q.length)return [];
+  const rows=list.map(p=>{
+    const x=srchIndex(p),miss=[];let sum=0,low=4,own=false;
+    for(const w of Q){
+      const n=srchHit(w,x.name),c=srchHit(w,x.cat),r=Math.max(n,c)||(w[1].length>4&&srchGlue(w[1],x.name.concat(x.cat),0)?3:0);
+      if(!r){miss.push(w);continue;}
+      sum+=r;low=Math.min(low,r);if(n>c&&!/\d/.test(w[0]))own=true;
+    }
+    return {p,x,miss,low,near:0,found:Q.length-miss.length,score:sum*20-(own?x.len:0)};   // нашлось по названию — короткое название раньше: «бакарди» — ром, потом бризер
+  });
+  const out=r=>r.sort((a,b)=>a.near-b.near||b.score-a.score).map(r=>r.p);
+  const rest=rows.filter(r=>r.miss.length);
+  const inDesc=exact=>rest.filter(r=>r.miss.every(w=>w[0].length>2&&r.x.desc.some(([v,s])=>v===w[0]||s===w[1]||!exact&&v.startsWith(w[0]))));
+  let full=rows.filter(r=>!r.miss.length);
+  if(full.some(r=>r.low>1))full=full.filter(r=>r.low>1);   // «rum» — ром, а не dRUMshanbo
+  if(full.length)return out(full).concat(out(inDesc(true)));
+  const desc=inDesc(false);
+  if(desc.length)return out(desc);
+  rest.forEach(r=>{r.near=r.miss.reduce((s,w)=>s+Math.min(srchNear(w,r.x.name),srchNear(w,r.x.cat)),0);});
+  const near=Math.min(Infinity,...rest.map(r=>r.near));
+  if(near<Infinity)return out(rest.filter(r=>r.near===near));
+  rest.forEach(r=>{r.near=0;});
+  const most=Math.max(0,...rest.map(r=>r.found));
+  return most?out(rest.filter(r=>r.found===most)):[];
 }
 
 function onSearch(val){
@@ -6403,15 +6356,7 @@ function renderGrid(){
   let list=[...P];
   if(catFilter)list=list.filter(p=>p.cat===catFilter);
   if(showFavOnly)list=list.filter(p=>favs.has(p.id));
-  if(searchQ){
-    const sc=new Map();
-    list.forEach(p=>sc.set(p.id,searchScore(p,searchQ)));
-    list=list.filter(p=>sc.get(p.id)>0);
-    // If any strong match exists (alias/substring ≥100), drop weak trigram-only hits
-    const hasStrong=list.some(p=>sc.get(p.id)>=100);
-    if(hasStrong)list=list.filter(p=>sc.get(p.id)>=100);
-    list.sort((a,b)=>sc.get(b.id)-sc.get(a.id));
-  }
+  if(searchQ)list=srchList(list,searchQ);
   if(sortMode==='asc')list=[...list].sort((a,b)=>a.price-b.price);
   else if(sortMode==='desc')list=[...list].sort((a,b)=>b.price-a.price);
   else if(sortMode==='name')list=[...list].sort((a,b)=>(lang==='ru'?a.name:a.nameE).localeCompare(lang==='ru'?b.name:b.nameE));

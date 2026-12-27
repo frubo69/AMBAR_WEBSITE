@@ -15,6 +15,12 @@
 Формат файлов — Extended JSON построчно в gzip: читается глазами, не зависит
 от версии драйвера, восстанавливается тем же скриптом.
 
+В этих же файлах, в самом начале, — каталог товаров: `catalog.json` и архив
+убранных позиций (с 27 дек 2026). Цены, «в наличии» и новые позиции владелец
+правит из STAR прямо на сервере, в гите каталог старый. В Atlas каталога нет —
+там только база. Снимки позиций, загруженные из STAR, лежат рядом с копиями, в
+`backups/photos/products/`, и в B2 — архивом `db/products-….tar.enc`.
+
 Хранение: последние двое суток целиком, дальше по копии в день за две недели
 и по воскресеньям за восемь недель.
 
@@ -32,6 +38,10 @@ venv/bin/python tools/b2_upload.py --list     # что лежит в храни�
 venv/bin/python tools/b2_upload.py            # отправить свежую копию
 openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in ФАЙЛ.enc -out ФАЙЛ.gz -pass file:/opt/ambar/.b2-pass
 ```
+
+Архив снимков расшифровывается той же командой. Он уходит, когда в STAR
+загрузили новый снимок, и раз в 25 дней заново, поэтому самый свежий
+`db/products-…` всегда полный.
 
 ## Кто за что отвечает
 
@@ -59,16 +69,36 @@ systemctl restart ambar-api ambar-bot ambar-operator ambar-owner-bot ambar-drive
 Обратно — `--to local`. Скрипт сам разбирается, где какая строка подключения,
 и оставляет по одной строке на ключ в `.env`.
 
+## Вернуть каталог товаров
+
+Пропали или испортились позиции, цены, «в наличии» — базу при этом трогать не
+нужно:
+
+```
+venv/bin/python tools/backup.py --catalog backups/ФАЙЛ.jsonl.gz                        # что в копии
+venv/bin/python tools/backup.py --catalog backups/ФАЙЛ.jsonl.gz --to /tmp/katalog      # достать и посмотреть
+venv/bin/python tools/backup.py --catalog backups/ФАЙЛ.jsonl.gz --to /opt/ambar --yes  # вернуть на место
+```
+
+Перезапускать ничего не нужно. Каталог, который был до этого, останется в
+`backups/catalog-before-….json`.
+
 ## Если сервер потерян целиком
 
 1. Новый сервер, Ubuntu 24.04, поставить MongoDB 8:
    `curl -fsSL https://www.mongodb.org/static/pgp/server-8.0.asc | gpg -o /usr/share/keyrings/mongodb-server-8.0.gpg --dearmor`
    плюс репозиторий `mongodb-org/8.0` и `apt install mongodb-org`.
 2. Забрать `/opt/ambar` из гита, положить `.env` (копия у владельца).
-3. Взять самый свежий файл копии — с Мака владельца или из Atlas.
-4. Восстановить:
+3. Взять самый свежий файл копии — из B2 (расшифровать, команда выше) или с
+   Мака владельца — и положить в `backups/`. В Atlas есть база, но нет каталога.
+4. Восстановить базу:
    `venv/bin/python tools/backup.py --restore backups/ФАЙЛ.jsonl.gz --into ambar --yes`
-5. Поднять сервисы из `deploy/*.service`.
+5. Вернуть снимки позиций: самый свежий `db/products-….tar.enc` из B2
+   расшифровать и распаковать —
+   `mkdir -p backups/photos/products && tar xf products.tar -C backups/photos/products`
+6. Вернуть каталог товаров — в гите он старый:
+   `venv/bin/python tools/backup.py --catalog backups/ФАЙЛ.jsonl.gz --to /opt/ambar --yes`
+7. Поднять сервисы из `deploy/*.service`.
 
 Проверка, что всё встало: `venv/bin/python tools/watchdog.py --report`.
 

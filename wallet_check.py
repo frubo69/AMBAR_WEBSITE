@@ -391,7 +391,7 @@ async def _names(us: list) -> dict:
                 статьи[str(ln.get("_id"))] = ln.get("name") or ""
         except Exception as e:                    # noqa: BLE001
             log.warning(f"[check] статьи {m}: {e}")
-    return {u["id"]: ("Вывод в наличные" if u["book"] == "in" else "Забрали из ЧП" if u["book"] == "np"
+    return {u["id"]: ("Вывод в наличные" if u["book"] == "in" else "Выдали из ЧП" if u["book"] == "np"
                       else статьи.get(str(u["e"].get("line") or "")) or KIND_T.get(u["e"].get("kind") or "") or "Вне статей")
             for u in us}
 

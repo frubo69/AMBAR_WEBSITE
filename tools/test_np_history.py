@@ -12,7 +12,7 @@
 Стало: карточка «История» — всё, что меняет счёт ЧП за месяц, новые сверху:
   • «Распределение» каждого подтверждённого дня: сколько из выручки дня легло в ЧП
     (ноль тоже строка: день распределён, в ЧП ничего);
-  • «Забрали…» и переводы — как были, с крестиком отмены;
+  • «Выдали…» и переводы — как были, с крестиком отмены (до 27 дек 2026 — «Забрали…»);
   • «Барракуде из ЧП» — что из оплаты Барракуде взято из ЧП;
   • «На начало учёта» / «На начало месяца» — с чем начали; записи до начала учёта
     стоят под этой строкой серыми и в счёт не идут.
@@ -240,7 +240,7 @@ JS = r'''
 const fs = require('fs');
 const inp = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const FB = {delBusy: ''};
-const LUC = new Proxy({}, {get: () => '<path d="M0 0"/>'});
+const LUC = inp.luc;
 function fbMonthNow(){ return inp.now; }
 const sp = s => String(s === undefined || s === null ? '' : s).replace(/[\u00A0\u202F]/g, ' ');
 const strip = h => sp(String(h || '').replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
@@ -270,7 +270,8 @@ for(const key of Object.keys(inp.books)){
       inCard: html.includes('<div id="fbList-npm">' + lh + '</div></section>'),
       hero: strip((html.match(/<p class="ap-hero[^"]*" id="fbNpHero">([\s\S]*?)<\/p>/) || [])[1]),
       crRow: /id="fbNpCr" hidden/.test(html) ? null : strip((html.match(/id="fbNpCr">([\s\S]*?)<\/div>/) || [])[1]),
-      btns: (html.match(/<button type="button" class="ap-button[^"]*" onclick="fbNpAct\('(mv|take)'\)">/g) || []).length,
+      btns: [...((html.match(/<div class="ap-buttons ap-np-acts">([\s\S]*?)<\/div>/) || [])[1] || '').matchAll(/<button type="button" class="([^"]*)" onclick="([^"]*)"><svg class="lucide lucide-([a-z-]+)"[^>]*>([\s\S]*?)<\/svg>([^<]*)<\/button>/g)]
+        .map(m => [m[5], m[3], m[2], m[1], !!m[4]]),
       emoji: /[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(lh + html),
     };
   }catch(e){ out[key] = {err: String(e && e.stack || e).slice(0, 400)}; }
@@ -289,13 +290,15 @@ def страница(данные, src=None):
         пост = [re.search(r"^const MONTHS_GEN = \[[\s\S]*?\];", src, re.M).group(0),
                 re.search(r"^const MONTHS_RU = \[.*?\];", src, re.M).group(0),
                 re.search(r"^const FB_MV_T = \{.*?\};", src, re.M).group(0)]
+        # значки — из набора самой страницы: имени, которого в нём нет, на экране соответствует пустое место
+        набор = dict(re.findall(r"^  '?([a-z0-9-]+)'?: +'(<[^']*)',?$", re.search(r"^const LUC = \{\n[\s\S]*?^\};", src, re.M).group(0), re.M))
         js = "\n".join(пост) + "\n" + "\n".join(_функция(src, f) for f in ФУНКЦИИ) + JS
     except (ValueError, AttributeError) as e:
         eq("куски страницы найдены", repr(e), "")
         return None, src
     with tempfile.TemporaryDirectory() as tmp:
         open(os.path.join(tmp, "t.js"), "w", encoding="utf-8").write(js)
-        json.dump({"books": данные["books"], "now": данные["now"]}, open(os.path.join(tmp, "c.json"), "w", encoding="utf-8"), default=str)
+        json.dump({"books": данные["books"], "now": данные["now"], "luc": набор}, open(os.path.join(tmp, "c.json"), "w", encoding="utf-8"), default=str)
         r = subprocess.run(["node", os.path.join(tmp, "t.js"), os.path.join(tmp, "c.json")], capture_output=True, text=True)
     if r.returncode:
         eq("страница исполнилась", r.stderr[-600:], "")
@@ -309,11 +312,11 @@ def Р(день, сумма):                          # распределен�
     return ("Распределение", f"{день} декабря", сумма)
 
 ЗАПИСАЛ = f"записал {КТО}"
-ДО = [("Забрали · Тест Первый", f"7 декабря, ЧЧ:ММ · старое · {ЗАПИСАЛ} · до начала учёта", "300", "ap-muted", ЗАП),
+ДО = [("Выдали · Тест Первый", f"7 декабря, ЧЧ:ММ · старое · {ЗАПИСАЛ} · до начала учёта", "300", "ap-muted", ЗАП),
       ("Перевод в РП", f"6 декабря, ЧЧ:ММ · {ЗАПИСАЛ} · до начала учёта", "400", "ap-muted", ПЕР)]
 НАЧАЛО = ("На начало учёта", "8 декабря", "1 500", "", МИМО)
-ЗАБРАЛИ = ("Забрали · Тест Первый", f"11 декабря, ЧЧ:ММ · на дом &lt;b&gt; · {ЗАПИСАЛ}", "−1 000", "", ЗАП)
-ВЕРХ = [("Забрали криптой · Тест Второй", f"14 декабря, ЧЧ:ММ · {ЗАПИСАЛ}", "−1 200", "", ЗАП),
+ЗАБРАЛИ = ("Выдали · Тест Первый", f"11 декабря, ЧЧ:ММ · на дом &lt;b&gt; · {ЗАПИСАЛ}", "−1 000", "", ЗАП)
+ВЕРХ = [("Выдали криптой · Тест Второй", f"14 декабря, ЧЧ:ММ · {ЗАПИСАЛ}", "−1 200", "", ЗАП),
         Р(13, "+800") + ("ap-good", МИМО)]
 ТРИ = [("Перевод из РП · криптой", f"13 декабря, ЧЧ:ММ · {ЗАПИСАЛ}", "+3 000", "ap-good", ПЕР),
        ("Перевод из Барракуда", f"13 декабря, ЧЧ:ММ · {ЗАПИСАЛ}", "+700", "ap-good", ПЕР),
@@ -335,7 +338,7 @@ def низ(девятое=("0", "ap-muted"), забрали=True):
                         Р(13, "+800") + ("ap-good", МИМО), Р(12, "+1 800") + ("ap-good", МИМО), Р(11, "+3 480") + ("ap-good", МИМО),
                         Р(10, "+5 272") + ("ap-good", МИМО), Р(9, "0") + ("ap-muted", МИМО), Р(8, "+2 300") + ("ap-good", МИМО),
                         ("На начало учёта", "8 декабря", "417", "", МИМО)], 13069.0, 0.0),
-    "учёта нет": ([("Забрали · Тест Первый", f"7 декабря, ЧЧ:ММ · старое · {ЗАПИСАЛ}", "−300", "", ЗАП),
+    "учёта нет": ([("Выдали · Тест Первый", f"7 декабря, ЧЧ:ММ · старое · {ЗАПИСАЛ}", "−300", "", ЗАП),
                    ("Перевод в РП", f"6 декабря, ЧЧ:ММ · {ЗАПИСАЛ}", "−400", "", ПЕР)], -700.0, 0.0),
     "старт": ([НАЧАЛО] + ДО, 1500.0, 0.0),
     "дни": ([Р(13, "+800") + ("ap-good", МИМО), Р(11, "+3 480") + ("ap-good", МИМО), Р(10, "+10 372") + ("ap-good", МИМО),
@@ -417,7 +420,10 @@ def сверка(r, src, данные):
        [(x["name"], x["sub"], x["amt"]) for x in сн.get("list") or []], [x[:3] for x in ЖДЁМ["снимок"][0]])
     eq("«Доступно сейчас» — 14 069; пустого «…в этом месяце нет» больше нет", (сн.get("hero"), сн.get("empty")), ("14 069 AED", ""))
     сверка_книги("снимок", сн, К["снимок"])
-    eq("кнопки «Перевести» и «Забрать» на месте, строки крипты нет", (сн.get("btns"), сн.get("crRow")), (2, None))
+    eq("под остатком — «Перевести между счетами» со стрелками влево-вправо и «Выдать» со стрелкой наружу; строки крипты нет", (сн.get("btns"), сн.get("crRow")),
+       ([["Перевести между счетами", "arrow-left-right", "fbNpAct('mv')", "ap-button ap-primary", True],
+         ["Выдать", "arrow-up-from-line", "fbNpAct('take')", "ap-button", True]], None))
+    eq("стоят друг под другом, обе во всю ширину карточки", src.count("[data-safe-pages] .ap-hero-card .ap-np-acts{grid-template-columns:minmax(0,1fr)}"), 1)
     раздел("── Б. Перевод с того же экрана: строка с крестиком, у остальных — отступ ────")
     сверка_книги("снимок+перевод", r.get("снимок+перевод") or {}, К["снимок+перевод"])
     eq("«Доступно сейчас» после перевода — 13 069", (r.get("снимок+перевод") or {}).get("hero"), "13 069 AED")
@@ -530,8 +536,15 @@ def сверка(r, src, данные):
      "const isOwn = e => e.k === 'take' || e.k === 'mv';", "const isOwn = e => true;"),
     ("у переводов нет крестика",
      "const isOwn = e => e.k === 'take' || e.k === 'mv';", "const isOwn = e => e.k === 'take';"),
-    ("у «Забрали» нет крестика",
+    ("у «Выдали» нет крестика",
      "const isOwn = e => e.k === 'take' || e.k === 'mv';", "const isOwn = e => e.k === 'mv';"),
+    ("кнопка перевода — прежняя «Перевести»", "${luc('arrow-left-right')}Перевести между счетами</button>", "${luc('arrow-left-right')}Перевести</button>"),
+    ("у перевода прежняя стрелка вверх-вправо", "${luc('arrow-left-right')}Перевести между счетами", "${luc('arrow-up-right')}Перевести между счетами"),
+    ("вторая кнопка — прежняя «Забрать»", "${luc('arrow-up-from-line')}Выдать</button>", "${luc('arrow-up-from-line')}Забрать</button>"),
+    ("у «Выдать» прежняя стрелка внутрь", "${luc('arrow-up-from-line')}Выдать</button>", "${luc('download')}Выдать</button>"),
+    ("значка вывода нет в наборе страницы — пустое место", "  'arrow-up-from-line': '<path", "  'arrow-up-from-lin': '<path"),
+    ("кнопки снова рядом, длинная подпись в две-три строки", ".ap-hero-card .ap-np-acts{grid-template-columns:minmax(0,1fr)}", ".ap-hero-card .ap-np-acts{grid-template-columns:repeat(2,minmax(0,1fr))}"),
+    ("в истории прежнее «Забрали»", "t: `Выдали${e.pay", "t: `Забрали${e.pay"),
     ("отступ на месте крестика стоит всегда, и когда крестиков нет",
      "const gap = rows.some(isOwn) ? '<span class=\"ap-rowgap\" aria-hidden=\"true\"></span>' : '';",
      "const gap = '<span class=\"ap-rowgap\" aria-hidden=\"true\"></span>';"),

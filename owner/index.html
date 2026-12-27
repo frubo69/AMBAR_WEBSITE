@@ -4735,6 +4735,9 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 [data-safe-pages] .ap-hero-card .ap-subtitle{margin-top:0}
 /* «ЧП»: крипта ЧП на кошельке — строкой под наличным остатком (12 дек 2026) */
 [data-safe-pages] .ap-hero-card .ap-np-crypto{min-height:0;margin-top:14px;padding:12px 0 0;border-top:1px solid var(--ap-line)}
+/* «ЧП»: «Перевести между счетами» и «Выдать» — друг под другом, каждая в одну строку и во всю ширину
+   (27 дек 2026): рядом длинная подпись ломалась на две строки, а на 390 px — на три */
+[data-safe-pages] .ap-hero-card .ap-np-acts{grid-template-columns:minmax(0,1fr)}
 [data-safe-pages] .ap-heading h2{font:inherit}
 [data-safe-pages] span.ap-sub{display:block}
 [data-safe-pages] fieldset{margin:0;padding:0;border:0;min-width:0}
@@ -4827,7 +4830,7 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 [data-safe-pages] .ap-check input{appearance:auto}
 /* Итог записи на месте формы и отмена в истории. Начато с «Доп. РП+» (владелец, 10 дек 2026:
    «нет внятной анимации, чтобы было понятно, что расход вписан» / «а я вообще сделал че то или
-   нет»); с 11 дек 2026 та же карточка — у перевода между счетами, «Забрать / Перевести из ЧП»,
+   нет»); с 11 дек 2026 та же карточка — у перевода между счетами, «Выдать / Перевести из ЧП»,
    расхода «РП−» и возврата депозита (владелец: «сделай такие же анимации и исправление логики
    записи расхода в переводе между счетами и чп- и везде где мы вот так заполняем»). Разметка одна
    (fdHtml) на обе оболочки — страницы «Сейфа» ([data-safe-pages]) и «РП−» (#ambar-rp-design);
@@ -4836,7 +4839,7 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
    истории уходит влево и гаснет; число плитки «Доп РП+» после записи встаёт на место тем же
    подъёмом. */
 /* рамка фокуса — у всей карточки суммы: у самого поля она шла прямоугольником поперёк подписи «Сумма»
-   («Доп. РП+», с 11 дек 2026 и «Забрать / Перевести из ЧП») */
+   («Доп. РП+», с 11 дек 2026 и «Выдать / Перевести из ЧП») */
 [data-safe-pages] .ap-amount-field input:focus-visible{outline:none}
 [data-safe-pages] .ap-amount-field:focus-within{outline:2px solid var(--ap-gold);outline-offset:3px}
 [data-safe-pages] .ap-done{--fd-line:#322838}
@@ -25363,6 +25366,7 @@ const LUC = {
   'circle':           '<circle cx="12" cy="12" r="10"/>',
   // страницы «Сейфа» по пакету AMBAR-SAFE-ALL-PAGES (4 дек 2026)
   'download':         '<path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/>',
+  'arrow-up-from-line': '<path d="m18 9-6-6-6 6"/><path d="M12 3v14"/><path d="M5 21h14"/>',
   'upload':           '<path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>',
   'file-down':        '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/>',
   'refresh-cw':       '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
@@ -28416,7 +28420,7 @@ function fbSafeAll(mb){
 // взять записью этого дня. Считает сервер (crypto_book). С 12 дек 2026 «свободной»
 // крипты нет: вся крипта по заказам — сразу за РП, в ЧП она попадает только переводом.
 function fbCr(month){ const b = fbBook(month || FB.month || fbMonthNow()); return (b && b.crypto) || {}; }
-// Больше, чем лежит на счету сейфа, не уходит: ни переводом, ни «Забрать», ни оплатой, ни расходом
+// Больше, чем лежит на счету сейфа, не уходит: ни переводом, ни «Выдать» из ЧП, ни оплатой, ни расходом
 // (владелец, 27 дек 2026: «Он должен просто выдавать ошибку и писать: на счете не хватает средств.
 // Все, никаких минусов»). Решает сервер (_cash_check), здесь то же число для глаз: сколько можно взять
 // со счёта k записью дня day — не больше, чем на нём лежит в этот день и в каждый следующий. day — когда
@@ -28563,7 +28567,7 @@ function fbRepaint(){
   if(fbItemOn()){ fbItemPersonPaint(); return; }
   // шаги штрафного листа и удержания от месяца не зависят — не трогаем вовсе
   if(fbPenOn()) return;
-  // экран «перевести / забрать из ЧП» держит набранную сумму
+  // экран «перевести / выдать из ЧП» держит набранную сумму
   if(FB.npAct && ACC_VIEW === 'finnp') return;
   // экран правил штрафов держит черновик — книга под ним обновится сама
   if(typeof RULES !== 'undefined' && RULES) return;
@@ -33852,10 +33856,10 @@ function fbEntryInfo(id){
 function fbEntryAsk(x){
   if(!x) return {t: 'Отменить запись?', sub: 'Запись уйдёт из книги.', ok: 'Отменить запись', done: 'Запись отменена'};
   const e = x.e, head = n => `${n} · ${fbFmt(e.amount)} AED от ${fbDayT(x.day)}`;
-  const cr = e.pay === 'crypto';      // крипта между карманами РП и ЧП, забранное из ЧП криптой (12 дек 2026)
+  const cr = e.pay === 'crypto';      // крипта между карманами РП и ЧП, выданное из ЧП криптой (12 дек 2026)
   if(x.book === 'mv') return {t: 'Отменить перевод?', sub: `${head(`${FB_MV_T[e.from] || '?'} → ${FB_MV_T[e.to] || '?'}${cr ? ' · криптой' : ''}`)}. ${cr ? 'Крипта вернётся' : 'Деньги вернутся'} в ${FB_MV_TO[e.from] || 'прежний счёт'}.`,
                               ok: 'Отменить перевод', done: 'Перевод отменён'};
-  if(x.book === 'np') return {t: 'Отменить запись?', sub: `${head('Забрали' + (cr ? ' криптой' : '') + (e.who ? ' · ' + e.who : ''))}. ${cr ? 'Крипта вернётся' : 'Деньги вернутся'} в ЧП.`,
+  if(x.book === 'np') return {t: 'Отменить запись?', sub: `${head('Выдали' + (cr ? ' криптой' : '') + (e.who ? ' · ' + e.who : ''))}. ${cr ? 'Крипта вернётся' : 'Деньги вернутся'} в ЧП.`,
                               ok: 'Отменить запись', done: 'Запись отменена'};
   if(x.book === 'in') return {t: 'Отменить запись?', sub: `${head(e.src === 'crypto' ? 'Из крипты' : e.src === 'deposit' ? 'Возврат депозита' : (e.comment || 'Приход в фонд'))} уйдёт из РП+.`,
                               ok: 'Отменить запись', done: 'Запись отменена'};
@@ -40342,12 +40346,16 @@ async function accFinNP(){
   if(FB.stackFrom === 'finsafe') ACC_BACK = () => accOpen('finsafe');
   const b = await fbMonthScreen('ЧП'); if(!b) return;
   // Владелец, 3 окт 2026: «как банковская система: две опции и по механике так
-  // же». Счёт с остатком чистой прибыли, под ним две кнопки — «Перевести» и
-  // «Забрать», каждая открывает свой экран с крупным полем суммы и кнопкой
-  // внизу; ниже — выписка операций. Вид — по пакету AMBAR-SAFE-ALL-PAGES.
+  // же». Счёт с остатком чистой прибыли, под ним две кнопки — «Перевести между
+  // счетами» и «Выдать», каждая открывает свой экран с крупным полем суммы и
+  // кнопкой внизу; ниже — выписка операций. Вид — по пакету AMBAR-SAFE-ALL-PAGES.
+  // До 27 дек 2026 кнопки звались «Перевести» и «Забрать» (владелец: «сделай
+  // перевести между счетами со стрелками лево право и выдать со стрелкой вывода
+  // а не просто перевести и забрать»). «Выдать» — то же слово и дальше: на
+  // форме, в итоге, в истории и в вопросе об отмене.
   FB.npAct = null; if(fdOn('np')) FD.x = null;
   apMount(fbNpHtml(b));
-  // Вернулись с итога «Забрать / Перевести» (11 дек 2026): число «Доступно сейчас» встаёт на место подъёмом —
+  // Вернулись с итога «Выдать / Перевести» (11 дек 2026): число «Доступно сейчас» встаёт на место подъёмом —
   // видно, что остаток уже новый. Метка живёт минуту: позже это уже не «только что сделал».
   if(FB.npBump && Date.now() - FB.npBump < 60000){ const v = document.querySelector('#apScroll .ap-hero [data-f="safe.np"]'); if(v) v.classList.add('ap-bump'); }
   FB.npBump = 0;
@@ -40358,16 +40366,16 @@ function fbNpHtml(b){
   <section class="ap-card ap-hero-card"><p class="ap-subtitle">Доступно сейчас</p>
     <p class="ap-hero${s.np < 0 ? ' ap-bad' : ''}" id="fbNpHero"><span data-f="safe.np">${fbFmt(s.np)}</span> <small class="ap-unit">AED</small></p>
     <div class="ap-row ap-np-crypto" id="fbNpCr"${s.np_cr ? '' : ' hidden'}><span class="ap-row-main"><span class="ap-name">Крипта</span><span class="ap-sub">на кошельке</span></span><span class="ap-value"><span data-f="safe.np_cr">${fbFmtN(s.np_cr || 0)}</span> <small class="ap-unit">AED</small></span></div>
-    <div class="ap-buttons">
-      <button type="button" class="ap-button ap-primary" onclick="fbNpAct('mv')">${luc('arrow-up-right')}Перевести</button>
-      <button type="button" class="ap-button" onclick="fbNpAct('take')">${luc('download')}Забрать</button>
+    <div class="ap-buttons ap-np-acts">
+      <button type="button" class="ap-button ap-primary" onclick="fbNpAct('mv')">${luc('arrow-left-right')}Перевести между счетами</button>
+      <button type="button" class="ap-button" onclick="fbNpAct('take')">${luc('arrow-up-from-line')}Выдать</button>
     </div></section>
   <section class="ap-card"><h2 class="ap-heading">История <small id="fbNpCnt">${rows.length ? `${rows.length} ${pluralize(rows.length, 'запись', 'записи', 'записей')}` : ''}</small></h2>
     <div id="fbList-npm">${fbNpList(b)}</div></section>`;
 }
 // История ЧП за месяц — всё, что меняет счёт (владелец, 15 дек 2026: «в чп сделай лбщую историю чтобы еще и
 // распределения были видны все а то не понятно … когда сколько добавляли»). До этого здесь были только
-// «Забрали» и переводы — откуда взялось «Доступно сейчас», со страницы было не понять. Теперь рядом:
+// «Выдали» и переводы — откуда взялось «Доступно сейчас», со страницы было не понять. Теперь рядом:
 // распределение каждого подтверждённого дня — день и сколько из его выручки легло в ЧП (и ноль тоже:
 // день распределён, в ЧП ничего); оплата Барракуде сверх её стопки, взятая из ЧП, — день и из какой
 // оплаты; последней строкой — с чем месяц начали. У этих строк только день: час и кто — у записей книги,
@@ -40382,7 +40390,7 @@ function fbNpRows(b){
     const off = !!d.before;
     if(!off && !d.future && d.counted && (d.ok || n(d.np_plus))) rows.push({k: 'dist', day: d.day, t: 'Распределение', v: n(d.np_plus)});
     if(!off && n(d.pay_b_extra) > 0) rows.push({k: 'bar', day: d.day, at: d.pay_at || '', t: 'Барракуде из ЧП', v: -n(d.pay_b_extra), paid: n(d.pay)});
-    (d.payouts || []).forEach(e => rows.push({...e, k: 'take', off, cr: e.pay === 'crypto', day: d.day, t: `Забрали${e.pay === 'crypto' ? ' криптой' : ''}${e.who ? ' · ' + escS(e.who) : ''}`, v: -(+e.amount || 0)}));
+    (d.payouts || []).forEach(e => rows.push({...e, k: 'take', off, cr: e.pay === 'crypto', day: d.day, t: `Выдали${e.pay === 'crypto' ? ' криптой' : ''}${e.who ? ' · ' + escS(e.who) : ''}`, v: -(+e.amount || 0)}));
     (d.moves || []).forEach(e => {
       const cr = e.pay === 'crypto' ? ' · криптой' : '';
       if(e.from === 'np') rows.push({...e, k: 'mv', off, cr: e.pay === 'crypto', day: d.day, t: `Перевод в ${FB_MV_T[e.to] || '?'}${cr}`, v: -(+e.amount || 0)});
@@ -40432,8 +40440,8 @@ function fbNpList(b){
 // между счетами и чп- и везде где мы вот так заполняем»): как у «Доп. РП+» — кнопка подвала ведёт по
 // шагам: без суммы неактивна, дальше «Далее» ставит курсор в следующее пустое поле, где ещё не были
 // («Кому», потом «За что»; у перевода — комментарий; то же делает Enter в сумме и в «Кому»), и только
-// потом «Забрать N AED» / «Перевести N AED в РП»; на время записи — «Забираю…» / «Перевожу…», второе
-// нажатие вторую запись не делает. После записи на месте формы итог (fdOpen): «Забрано» или
+// потом «Выдать N AED» / «Перевести N AED в РП»; на время записи — «Выдаю…» / «Перевожу…», второе
+// нажатие вторую запись не делает. После записи на месте формы итог (fdOpen): «Выдано» или
 // «Переведено», сумма, кому и за что, день и час, что стало на счетах; «Отменить запись» / «Отменить
 // перевод» убирает запись и возвращает форму с набранным, «Готово» и стрелка ведут на «ЧП», где число
 // «Доступно сейчас» встаёт на место подъёмом. keep — с чем открыть форму после отмены.
@@ -40442,11 +40450,11 @@ function fbNpAct(kind, keep){
   keep = keep || {};
   FD.x = null;
   FB.npAct = {kind, to: keep.to || 'rp', pay: kind === 'take' && keep.pay === 'crypto' ? 'crypto' : 'cash', seen: keep.seen || {}, busy: false};
-  _setText('accTitle', kind === 'mv' ? 'Перевести из ЧП' : 'Забрать из ЧП');
+  _setText('accTitle', kind === 'mv' ? 'Перевести из ЧП' : 'Выдать из ЧП');
   fbNpActSub();
   // кнопка подвала ставится один раз, дальше fbNpActFoot меняет на ней слова и запор;
   // pointerdown не забирает фокус у поля — клавиатура между шагами не прячется
-  apMount(fbNpActHtml(b, keep), `<button type="button" class="ap-button ap-primary" id="fbNpGo" onpointerdown="event.preventDefault()" onclick="fbNpActGo()" disabled>${kind === 'mv' ? 'Перевести' : 'Забрать'}</button>`);
+  apMount(fbNpActHtml(b, keep), `<button type="button" class="ap-button ap-primary" id="fbNpGo" onpointerdown="event.preventDefault()" onclick="fbNpActGo()" disabled>${kind === 'mv' ? 'Перевести' : 'Выдать'}</button>`);
   ACC_BACK = accFinNP;
   fbNpActFoot();
   if(!keep.quiet) setTimeout(() => { const a = document.getElementById('fbNpAmt'); if(a) a.focus(); }, 60);
@@ -40463,7 +40471,7 @@ function fbNpActHtml(b, k){
       <div class="ap-buttons">${['rp', 'b'].map(x => `<label class="ap-radio-row"><input type="radio" name="fbNpTo" value="${x}"${a.to === x ? ' checked' : ''} onchange="fbNpActTo('${x}')">${FB_MV_T[x]}</label>`).join('')}</div>
       ${cmt('Комментарий')}
     </section></div>`;
-  // «Чем» — когда в ЧП есть крипта (пришла переводом из РП, 12 дек 2026): забрать можно и её, прямо с кошелька
+  // «Чем» — когда в ЧП есть крипта (пришла переводом из РП, 12 дек 2026): выдать можно и её, прямо с кошелька
   const crOn = +(b.safe || {}).np_cr > 0 || a.pay === 'crypto';
   return `<div class="ap-form">${amt('Сумма', 'Сумма, AED')}
     <section class="ap-card ap-pad ap-form">
@@ -40524,9 +40532,9 @@ function fbNpActFoot(){
   const v = fbAmt('fbNpAmt'), lack = fbNpLack(), ok = v > 0 && !lack;
   fbLackPaint(document.querySelector('#apScroll .ap-amount-field > span'), document.getElementById('fbNpAmt'), lack, a.kind === 'mv' ? 'Сумма перевода' : 'Сумма');
   btn.disabled = !!a.busy || !ok;
-  btn.textContent = a.busy ? (a.kind === 'mv' ? 'Перевожу…' : 'Забираю…')
+  btn.textContent = a.busy ? (a.kind === 'mv' ? 'Перевожу…' : 'Выдаю…')
     : fbNpStepOf() ? 'Далее'
-    : a.kind === 'mv' ? `Перевести${ok ? ' ' + fbFmt(v) + ' AED' : ''} в ${FB_MV_T[a.to]}` : `Забрать${a.pay === 'crypto' ? ' криптой' : ''}${ok ? ' ' + fbFmt(v) + ' AED' : ''}`;
+    : a.kind === 'mv' ? `Перевести${ok ? ' ' + fbFmt(v) + ' AED' : ''} в ${FB_MV_T[a.to]}` : `Выдать${a.pay === 'crypto' ? ' криптой' : ''}${ok ? ' ' + fbFmt(v) + ' AED' : ''}`;
 }
 async function fbNpActGo(){
   const a = FB.npAct, b = fbBook(FB.month); if(!a || !b || a.busy) return;
@@ -40542,7 +40550,7 @@ async function fbNpActGo(){
   let id = '';
   a.busy = true; fbNpActFoot();
   try{
-    if(!await fbAskDay(day, take ? 'Забрали из ЧП' : 'Перевод из ЧП')) return;
+    if(!await fbAskDay(day, take ? 'Выдали из ЧП' : 'Перевод из ЧП')) return;
     if(take){
       try{
         // криптой — с вопросами сервера (fbCrSend): та же выдача уже в отчёте кошелька, в ЧП крипты меньше
@@ -40551,7 +40559,7 @@ async function fbNpActGo(){
         if(!res) return;
         if(res.book) fbApply(res.book);
         id = res.id || '';
-      }catch(e){ await fbNpRefused(e, 'Не удалось забрать'); return; }
+      }catch(e){ await fbNpRefused(e, 'Не удалось выдать'); return; }
     }else{
       const res = await fbNpTransfer(day, amount, comment, to);
       if(!res) return;
@@ -40559,12 +40567,12 @@ async function fbNpActGo(){
     }
   }finally{ a.busy = false; if(FB.npAct === a) fbNpActFoot(); }
   try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-  const said = take ? `Забрали${cr ? ' криптой' : ''} ${fbFmt(amount)} AED` : `ЧП → ${FB_MV_T[to]} · ${fbFmt(amount)} AED`;
+  const said = take ? `Выдали${cr ? ' криптой' : ''} ${fbFmt(amount)} AED` : `ЧП → ${FB_MV_T[to]} · ${fbFmt(amount)} AED`;
   // ушли со страницы, пока шёл запрос, — только строка снизу; сервер без id записи — как раньше, на «ЧП»
   if(FB.npAct !== a || ACC_VIEW !== 'finnp' || !document.getElementById('fbNpAmt')){ fbPaint(); _toast(said); return; }
   if(!id){ FB.npAct = null; await accFinNP(); _toast(said); return; }
   fbNpActSub();
-  fdOpen({page: 'np', shell: 'ap', id, title: take ? 'Забрано' : 'Переведено', sum: amount, sub: take ? (cr ? 'криптой' : '') : `ЧП → ${FB_MV_T[to]}`,
+  fdOpen({page: 'np', shell: 'ap', id, title: take ? 'Выдано' : 'Переведено', sum: amount, sub: take ? (cr ? 'криптой' : '') : `ЧП → ${FB_MV_T[to]}`,
           rows: bk => fbNpDoneRows(bk, {id, day, take, to, who, comment, cr}),
           undoT: take ? 'Отменить запись' : 'Отменить перевод', undoneT: take ? 'Запись отменена' : 'Перевод отменён',
           ok: () => { FB.npAct = null; FB.npBump = Date.now(); accFinNP(); },

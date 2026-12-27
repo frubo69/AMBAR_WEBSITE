@@ -15,7 +15,7 @@ import os, re, sys
 from collections import defaultdict
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = ("owner/index.html", "driver/index.html", "operator/index.html")
+PAGES = ("owner/index.html", "driver/index.html", "operator/index.html", "index-6.html")
 FN = re.compile(r"^(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(", re.M)
 
 FAIL = []

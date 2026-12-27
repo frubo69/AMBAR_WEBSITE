@@ -147,6 +147,10 @@ def месяц(r, n=None):
         d["ok"] = r.random() < 0.6
         d["pending"] = bool(база > 0 and not d["ok"])
         days.append(d)
+    # поправка долга по согласованному отчёту Барракуды (27 дек 2026): в любую сторону, сейф не трогает
+    for d in days:
+        if r.random() < 0.08:
+            d["debt_fix"] = r.choice([1, -1]) * _сумма(r, True)
     return days, opening
 
 
@@ -205,7 +209,7 @@ def модель(days, opening):
         b += a_c + mv["b"] - из_б
         rp += c_c + extra - exp - из_рп + mv["rp"]
         np_ += n_c - pays - из_чп + mv["np"]
-        debt += C(d.get("ordered")) - из_б - из_чп - из_рп
+        debt += C(d.get("ordered")) - из_б - из_чп - из_рп + C(d.get("debt_fix"))
         # долг фонда: отданное сегодня прибавляется, собранное сверх нормы возвращает — наличные
         # подтверждённого дня и вся крипта дня (она в РП этим же днём, ждёт день или нет)
         норма = C(d.get("norm"))
@@ -502,9 +506,9 @@ def _книга_ок(book, метка, шаг):
             return беда(метка, "сервер: сейф дня ≠ вчера + движения", шаг=шаг, день=d["day"],
                         было=prev / 100, движ=движ / 100, стало=d["stack_total"])
         prev = C(d["stack_total"])
-        долг += C(d["ordered"]) - C(d["pay_b"]) - C(d["pay_b_extra"]) - C(d["pay_rp"])
+        долг += C(d["ordered"]) - C(d["pay_b"]) - C(d["pay_b_extra"]) - C(d["pay_rp"]) + C(d["debt_fix"])
         if abs(долг - C(d["debt_b"])) > 1:
-            return беда(метка, "сервер: долг Барракуде ≠ вчера + заявка − оплата", шаг=шаг, день=d["day"])
+            return беда(метка, "сервер: долг Барракуде ≠ вчера + заявка − оплата + поправка", шаг=шаг, день=d["day"])
         if d.get("future") and (C(d["base"]) or C(d["expenses_sum"]) or d.get("pending")):
             return беда(метка, "сервер: в будущем дне есть деньги", шаг=шаг, день=d["day"])
         if abs(C(d["expenses_sum"]) - sum(C(e["amount"]) for e in d["expenses"])) > 1:

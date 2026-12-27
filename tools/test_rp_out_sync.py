@@ -209,6 +209,7 @@ const out = {};
          "fbBook": (_line, "function fbBook(month){"), "fbDayOf": (_line, "function fbDayOf(book, day){"), "fbCur": (_line, "function fbCur(b){"),
          "fbAn": (_fn, "function fbAn(b){"), "fbItemSums": (_fn, "function fbItemSums(pay){"), "fbWal": (_fn, "function fbWal(mb){"),
          "fbSafeAll": (_fn, "function fbSafeAll(mb){"), "fbValues": (_fn, "function fbValues(){"), "fbPaint": (_fn, "function fbPaint(){"),
+         "fbBRepPaint": (_fn, "function fbBRepPaint(){"),
          "fbRpOutDay": (_line, "function fbRpOutDay(){"), "fbRpOutCard": (_fn, "function fbRpOutCard(b){"), "fbRpOutSum": (_fn, "function fbRpOutSum(b){"),
          "fbExpCash": (_line, "function fbExpCash(e){"), "fbSelHit": (_fn, "function fbSelHit(b, e, f){"), "fbSelFit": (_line, "function fbSelFit(b, e, sel){")}
 ЕСЛИ_ЕСТЬ = {"fbRpOutMonth": (_fn, "function fbRpOutMonth(b){"),

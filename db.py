@@ -8226,6 +8226,47 @@ async def fin_months_list() -> list:
     return sorted(m for m in out if len(m) == 7)
 
 
+# ── Отчёты Барракуды, загруженные документом (27 дек 2026) ──────────────────
+#   fin_barra {_id, at, by, name, digest, first, day, opening, balance, calc,
+#              bills: [{day, no, sum}], pays: [{day, kind, name, sum}],
+#              ok: {orders: {день: {sum, ids}}, fix, items, diff, from, at, by} —
+#                  согласован: закупка этих дней — по его счетам, fix — поправка
+#                  долга на day, items — из чего она;
+#              no: {diff, at, by} — такую разницу отклонили}
+async def fin_barra_last() -> dict | None:
+    """Последний загруженный отчёт."""
+    d = _db_or_none()
+    if d is None: return None
+    got = await d.fin_barra.find({}).sort([("at", -1)]).limit(1).to_list(length=1)
+    return got[0] if got else None
+
+
+async def fin_barra_agreed() -> list:
+    """Согласованные отчёты — в том порядке, в каком их согласовали."""
+    d = _db_or_none()
+    if d is None: return []
+    cur = d.fin_barra.find({"ok": {"$exists": True}}, {"bills": 0, "pays": 0}).sort([("ok.at", 1)])
+    return await cur.to_list(length=2000)
+
+
+async def fin_barra_add(doc: dict) -> None:
+    d = _db_or_none()
+    if d is None: return
+    await d.fin_barra.insert_one(doc)
+
+
+async def fin_barra_set(rid: str, fields: dict | None = None, unset: list | None = None) -> bool:
+    d = _db_or_none()
+    if d is None: return False
+    upd: dict = {}
+    if fields:
+        upd["$set"] = fields
+    if unset:
+        upd["$unset"] = {k: "" for k in unset}
+    r = await d.fin_barra.update_one({"_id": rid}, upd)
+    return r.matched_count > 0
+
+
 # ── Финансы: бюджет, люди, зарплаты ─────────────────────────────────────────
 #   fin_budget_lines {_id, month, name, plan, due, note, kind: '' | 'salary', ord, by, at}
 #   fin_people       {_id: имя, role, note, hidden, manual, by, at}

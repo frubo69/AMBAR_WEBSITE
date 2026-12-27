@@ -633,7 +633,7 @@ def _строка(src, начало):
 
 ФУНКЦИИ = ("fbFmt", "fbFmtN", "fbCls", "fbB", "fbTile", "fbCapT", "fbIn", "fbInFmt", "escS", "fbNormMon", "fbNormRow",
            "fbNormLeftRows", "fbNormNeedRows", "fbNormHaveRows", "fbNormMonPrep", "fbNormPage", "fbPageInfo", "fbRentPage",
-           "fbLineSub", "fbValues", "fbBudPages", "fbAn", "fbPaint")
+           "fbLineSub", "fbValues", "fbBudPages", "fbAn", "fbPaint", "fbBRepPaint")
 
 JS = r'''
 const fs = require('fs');

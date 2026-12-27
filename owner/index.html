@@ -4828,6 +4828,17 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 [data-safe-pages] .ap-row .ap-row-main>.ap-value{display:block;margin-top:4px;text-align:left}
 [data-safe-pages] .ap-amount-field input::-webkit-outer-spin-button,[data-safe-pages] .ap-amount-field input::-webkit-inner-spin-button{appearance:none}
 [data-safe-pages] .ap-check input{appearance:auto}
+/* «Барракуда», плашка «Долг»: отчёт магазина документом (27 дек 2026). Строки отчёта — в своей обёртке:
+   она перерисовывается сама и полосу дня над ней не трогает. */
+[data-safe-pages] .ap-brep>*{border-top:1px solid #322838}
+[data-safe-pages] .ap-brep .ap-sub svg.lucide{width:14px;height:14px;margin-right:5px;vertical-align:-2px;stroke-width:2.4}
+[data-safe-pages] .ap-brep button.is-open>svg.lucide{transform:rotate(180deg)}
+[data-safe-pages] .ap-brep .ap-button[aria-busy=true]>svg.lucide{animation:ap-brep-spin 1s linear infinite}
+[data-safe-pages] .ap-brep-list{background:#18121e}
+[data-safe-pages] .ap-brep-list .ap-row{min-height:0;padding-block:11px}
+[data-safe-pages] .ap-brep-list .ap-value{font-size:16px;line-height:22px}
+@keyframes ap-brep-spin{to{transform:rotate(360deg)}}
+@container ap-device (max-width:370px){[data-safe-pages] .ap-brep .ap-buttons .ap-button{padding-inline:6px;gap:6px;font-size:13px}}
 /* Итог записи на месте формы и отмена в истории. Начато с «Доп. РП+» (владелец, 10 дек 2026:
    «нет внятной анимации, чтобы было понятно, что расход вписан» / «а я вообще сделал че то или
    нет»); с 11 дек 2026 та же карточка — у перевода между счетами, «Выдать / Перевести из ЧП»,
@@ -28787,6 +28798,7 @@ function fbPaint(){
   const day = accDay(), d = fbDayOf(fbBook(day.slice(0, 7)), day);
   const mb = fbBook(FB.month || fbMonthNow());
   const put = (id, html) => { const el = document.getElementById(id); if(el) el.innerHTML = html; };
+  fbBRepPaint();                            // «Барракуда»: отчёт на плашке «Долг»
   if(d){
     put('fbList-rp', fbEntries(d.expenses, 'rp'));
     put('fbList-np', fbEntries(d.payouts, 'np'));
@@ -32889,7 +32901,7 @@ async function accFinB(){
   if(FB.stackFrom === 'finsafe') ACC_BACK = () => accOpen('finsafe');
   _setText('accTitle', 'Барракуда');
   _setText('accSub', accDayWord());
-  FB.edit = null;
+  FB.edit = null; FB.bRepErr = '';
   apMount(`<section class="ap-card ap-dayhost" id="finDayCard" data-day="общий" aria-label="День Барракуды">${fbBCardInner(null)}</section>
      <div class="ap-stack" id="finDayBody"><section class="ap-card ap-empty"><p>Загрузка…</p></section></div>`);
   requestAnimationFrame(bindDayBars);
@@ -32901,7 +32913,123 @@ function fbBCardInner(d){
       aria-expanded="${FB.bDebt ? 'true' : 'false'}" aria-controls="fbBDebtHist">
       <span class="ap-row-main ap-name">Долг</span>
       <span class="ap-value${d && d.debt_b > 0 ? ' ap-bad' : ''}"><span data-f="d.debt_b">${d ? fbFmt(d.debt_b) : '—'}</span> <small class="ap-unit">AED</small></span>
-      ${luc('chevron-down')}</button>`;
+      ${luc('chevron-down')}</button>
+    <div class="ap-brep" id="fbBRep">${fbBRepHtml(d && fbBook(d.day.slice(0, 7)))}</div>`;
+}
+// ── Отчёт Барракуды документом ──────────────────────────────────────────────
+// Владелец, 27 дек 2026: «сделай на самой плашке долг сверху… возможность загружать этот отчет
+// документом. И по нему сравнивай его. Автоматически подтягивай данные с этого документа в текущий
+// долг… если долг совпадает, значит совпадает. Если нет, крестик, галочка, типа согласовать такой
+// расход, какой в документе по отчету или нет».
+// Файл читает и сверяет сервер (POST /finance/barra); ответ приходит с книгой, в ней barra — последний
+// отчёт: day и balance — на какой день и какой в нём долг, ours — наш на тот же день без закупок, которых
+// в отчёте ещё нет (wait), diff — разница, items — из чего она, state: match | ask | agreed | no.
+// Галочка — их счета становятся закупкой дня, остальное — поправкой долга; крестик — остаётся наш.
+const FB_BREP_ERR = {photo: 'Это снимок — нужен документ, Excel или PDF', scan: 'В PDF только снимок — нужна таблица',
+  locked: 'Файл под паролем', unreadable: 'Не удалось прочитать файл', no_rows: 'В файле нет таблицы со счетами',
+  no_balance: 'В файле нет остатка долга', too_big: 'Файл больше 750 КБ', changed: 'Числа изменились — проверьте ещё раз'};
+let _fbBRepIn = null;
+function fbBRepErr(e, otherwise){
+  const p = (e && e.payload) || {};
+  return p.error === 'before_start' && p.day ? `Отчёт на ${fbDayT(p.day)}, а учёт — с ${fbDayT(p.from)}`
+    : p.error === 'older' ? `Уже согласован отчёт на ${fbDayT(p.agreed)}` : FB_BREP_ERR[p.error] || otherwise;
+}
+function fbBRepDay(day){ return fbDayT(day).replace(' ', '\u00a0'); }      // день не рвётся между строк
+function fbBRepItem(x){
+  const f = v => v === null || v === undefined ? 'нет' : fbFmt(v), on = fbBRepDay(x.day);
+  const both = `в отчёте ${f(x.theirs)}${x.their_day ? ` (${fbBRepDay(x.their_day)})` : ''} · у нас ${f(x.ours)}`;
+  const [name, sub] = {open: ['Долг на начало ' + on, both], bill: ['Счёт · ' + on, both], pay: ['Оплата · ' + on, both],
+    ret: ['Возврат · ' + on, both], calc: ['Итог отчёта', `написано ${f(x.theirs)} · по строкам ${f(x.ours)}`],
+    fix: ['Прошлая поправка', '']}[x.kind] || ['Округление', ''];
+  return apRow(name, x.diff, {sub, sign: x.diff > 0 ? '+' : '−', cls: x.diff > 0 ? 'ap-bad' : 'ap-good'});
+}
+function fbBRepHtml(b){
+  const r = (b || {}).barra, busy = FB.bRep || '';
+  const btn = (go, icon, text, cls, on) => `<button type="button" class="ap-button${cls ? ' ' + cls : ''}" onclick="${go}"${on ? ' aria-busy="true"' : ''}>${
+    luc(on ? 'loader-circle' : icon)}<span>${text}</span></button>`;
+  const load = `<div class="ap-row"><div class="ap-row-main"><p class="ap-name">Отчёт Барракуды</p>${
+      FB.bRepErr ? `<p class="ap-sub ap-bad" role="alert">${escS(FB.bRepErr)}</p>` : ''}</div>
+    ${btn('fbBRepPick()', 'upload', busy === 'load' ? 'Читаю…' : 'Загрузить', '', busy === 'load')}</div>`;
+  if(!r) return load;
+  const on = fbBRepDay(r.day), wait = r.wait || [], plus = r.diff > 0 ? '+' : '−';
+  // закупки, которых в отчёте ещё нет: одна-две — днями, больше — числом и с какого дня
+  const w = wait.map(x => fbBRepDay(x.day)), k = w.length, рядом = k > 1 && wait[0].day.slice(0, 7) === wait[1].day.slice(0, 7);
+  const less = k ? `без ${k > 2 ? `${k} ${pluralize(k, 'заявки', 'заявок', 'заявок')} с ${w[0]}`
+    : k > 1 ? `заявок ${рядом ? +wait[0].day.slice(8) : w[0]} и ${w[1]}` : 'заявки ' + w[0]} · ${
+    fbFmt(wait.reduce((a, x) => a + x.sum, 0)).replace(/ /g, '\u00a0')}` : '';
+  const said = (icon, text, cls) => `<p class="ap-sub ${cls}">${luc(icon)}${text}</p>${less ? `<p class="ap-sub">${less}</p>` : ''}`;
+  if(r.state === 'match') return load + `<div class="ap-row"><div class="ap-row-main"><p class="ap-name">По отчёту на ${on}</p>${
+      said('check', 'Совпадает', 'ap-good')}</div>${apAmt(r.balance)}</div>`;
+  if(r.state !== 'ask') return load + `<div class="ap-row"><div class="ap-row-main"><p class="ap-name">По отчёту на ${on}</p>${apAmt(r.balance)}${
+      r.state === 'agreed' ? said('check', 'Согласовано', 'ap-good') : said('x', `Отклонено · разница ${plus}${fbFmt(Math.abs(r.diff))}`, 'ap-bad')}</div>
+    ${btn("fbBRepSay('undo')", 'rotate-ccw', 'Отменить', '', busy === 'undo')}</div>`;
+  return load + apRow('По отчёту на ' + on, r.balance) + apRow('У нас на ' + on, r.ours, {sub: less})
+    + `<button type="button" class="ap-row${FB.bRepOpen ? ' is-open' : ''}" onclick="fbBRepToggle()" aria-expanded="${FB.bRepOpen ? 'true' : 'false'}" aria-controls="fbBRepList">
+      <span class="ap-row-main ap-name">Разница</span>${apAmt(r.diff, {sign: plus, cls: r.diff > 0 ? 'ap-bad' : 'ap-good'})}${luc('chevron-down')}</button>
+    ${FB.bRepOpen ? `<div class="ap-brep-list" id="fbBRepList">${(r.items || []).map(fbBRepItem).join('')}</div>` : ''}
+    <div class="ap-pad"><div class="ap-buttons">${btn("fbBRepSay('no')", 'x', 'Отклонить', 'ap-danger', busy === 'no')}${
+      btn("fbBRepSay('yes')", 'check', 'Согласовать', 'ap-primary', busy === 'yes')}</div></div>`;
+}
+function fbBRepPaint(){
+  const el = document.getElementById('fbBRep'); if(el) el.innerHTML = fbBRepHtml(fbBook(accDay().slice(0, 7)));
+}
+function fbBRepToggle(){
+  FB.bRepOpen = !FB.bRepOpen;
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+  fbBRepPaint();
+}
+function fbBRepPick(){
+  if(FB.bRep) return;
+  if(!_fbBRepIn){
+    _fbBRepIn = document.createElement('input');
+    _fbBRepIn.type = 'file'; _fbBRepIn.style.display = 'none';
+    _fbBRepIn.accept = '.xlsx,.xls,.pdf,.csv,application/pdf,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv';
+    _fbBRepIn.onchange = () => { const f = _fbBRepIn.files && _fbBRepIn.files[0]; if(f) fbBRepSend(f).finally(() => { _fbBRepIn.value = ''; }); };
+    document.body.appendChild(_fbBRepIn);
+  }
+  _fbBRepIn.click();
+}
+function fbBRepSend(file){
+  return fbBRepGo('load', '/api/owner/finance/barra', async () => {
+    if(file.size > 750000) throw {payload: {error: 'too_big'}};
+    const data = await new Promise((ok, no) => {
+      const fr = new FileReader();
+      fr.onerror = () => no({payload: {error: 'unreadable'}});
+      fr.onload = () => ok(String(fr.result || '').split(',')[1] || '');
+      fr.readAsDataURL(file);
+    });
+    return {name: file.name, data};
+  }, 'Не удалось загрузить отчёт');
+}
+function fbBRepSay(say){
+  const r = (fbBook(accDay().slice(0, 7)) || {}).barra; if(!r) return;
+  return fbBRepGo(say, '/api/owner/finance/barra/say', () => ({id: r.id, say, diff: r.diff}), 'Не удалось записать');
+}
+// Загрузка и ответ — одним ходом: одно за раз, пока едет — крутится нажатая кнопка. Согласованный отчёт
+// меняет закупку и долг не только открытого месяца — остальные книги из памяти выбрасываем.
+async function fbBRepGo(what, url, body, otherwise){
+  if(FB.bRep) return;
+  FB.bRep = what; FB.bRepErr = ''; fbBRepPaint();
+  const debt = () => { const el = document.querySelector('#finDayCard [data-f="d.debt_b"]'); return el && {el, text: el.textContent}; };
+  let book = null, ok = false; const was = debt();
+  try{
+    const send = await body(), month = accDay().slice(0, 7);
+    book = (await ownerApi.ownerFetch(url, {method: 'POST', body: {...send, month, as: _meName()}})).book; ok = true;
+  }catch(e){
+    book = ((e && e.payload) || {}).book; FB.bRepErr = fbBRepErr(e, otherwise);
+  }
+  FB.bRep = '';
+  if(book){ fbApply(book); fbDropFrom('', book.month); }
+  try{ Telegram.WebApp.HapticFeedback.notificationOccurred(ok ? 'success' : 'error'); }catch(e){}
+  if(ACC_VIEW !== 'finb' || !document.getElementById('fbBRep')) return;
+  if(!book){ fbBRepPaint(); return; }
+  await fbDayReload();
+  // Ответ виден по самому долгу: его число — вверху плашки, а кнопки могли быть ниже края экрана.
+  if(ok && what !== 'load'){
+    const now = debt(), box = document.getElementById('apScroll');
+    if(now && was && now.text !== was.text) now.el.classList.add('ap-bump');
+    if(box && box.scrollTop) box.scrollTo({top: 0, behavior: 'smooth'});
+  }
 }
 function fbBDebtToggle(){
   FB.bDebt = !FB.bDebt;
@@ -32934,7 +33062,7 @@ function fbBParts(d, b){
   // переводы между стопками (3 окт 2026): в стопку Барракуды и из неё — до оплаты
   const mvIn = n(d.mv_b_in), mvOut = n(d.mv_b_out), mvB = mvIn - mvOut;
   const end = from + aside + mvB - payB;
-  return {from, aside, mvIn, mvOut, mvB, payB, payX, payR, pay, end, diff: Math.round(end - n(d.stack_b)), move: n(d.ordered) - pay, owed: n(d.rp_owed)};
+  return {from, aside, mvIn, mvOut, mvB, payB, payX, payR, pay, end, diff: Math.round(end - n(d.stack_b)), move: n(d.ordered) - pay + n(d.debt_fix), owed: n(d.rp_owed)};
 }
 // С каких счетов деньги за день перевели Барракуде (side 'from') или на какие ушли от неё ('to'):
 // «РП», «ЧП» или «РП и ЧП»; переводов не было — пусто.
@@ -32948,7 +33076,7 @@ function fbBBodyHtml(d){
   const day = d.day, b = fbBook(day.slice(0, 7)) || {}, n = v => +v || 0;
   const paid = d.manual.pay !== null && d.manual.pay !== undefined;
   const sup = (d.supplies || []).find(x => x.kind === 'main');
-  const {from, aside, mvIn, mvOut, payB, payX, payR, pay, end, diff, owed} = fbBParts(d, b);
+  const {from, aside, mvIn, mvOut, payB, payX, payR, pay, end, diff, move, owed} = fbBParts(d, b);
   const src = (name, val) => `<div class="ap-row"><span class="ap-row-main ap-sub">${name}</span>${apAmt(val, {sign: '−'})}</div>`;
   // Оплата — строка чтения с кнопкой «Вписать» / «Исправить»; нажали — под ней
   // поле и «Подтвердить» (FB.edit — тот же механизм правки, что в бюджете).
@@ -32978,20 +33106,20 @@ function fbBBodyHtml(d){
         <button type="button" class="ap-button ap-b-add" onclick="fbBMove('${day}')" aria-label="Перевести Барракуде">${luc('plus')}</button>
       </div>
       ${mvOut ? apRow('Переведено в ' + fbBMvOf(d, 'to'), mvOut, {sign: '−'}) : ''}`;
-  // Долг: заявка прибавляет, оплата убавляет.
-  const move = n(d.ordered) - pay;
+  // Долг: заявка прибавляет, оплата убавляет; день согласованного отчёта — ещё и его поправка.
   const долг = move > 0 ? `долг вырос на ${fbFmt(move)}` : move < 0 ? `долг уменьшился на ${fbFmt(-move)}` : 'долг не изменился';
   return `<section class="ap-card" aria-label="Деньги на Барракуду за день">
     <div class="ap-pad"><p class="ap-sub">Сейф на Барракуду · начало дня</p>
       <p class="ap-hero${from < 0 ? ' ap-bad' : ''}">${from < 0 ? '−' : ''}${fbFmt(Math.abs(from))} <small class="ap-unit">AED</small></p></div>
-    <button type="button" class="ap-row" onclick="fbBToSupply('${day}')"><span class="ap-row-main"><span class="ap-name">Заявка Барракуде</span>${
-      sup ? '' : '<span class="ap-sub">Заявки нет</span>'}</span>${apAmt(n(d.ordered))}${luc('chevron-right')}</button>
+    <button type="button" class="ap-row" onclick="fbBToSupply('${day}')"><span class="ap-row-main"><span class="ap-name">${d.ordered_bill ? 'Счёт Барракуды' : 'Заявка Барракуде'}</span>${
+      !sup ? '<span class="ap-sub">Заявки нет</span>' : d.ordered_bill && n(d.ordered_auto) !== n(d.ordered) ? `<span class="ap-sub">по заявке ${fbFmt(d.ordered_auto)}</span>` : ''}</span>${apAmt(n(d.ordered))}${luc('chevron-right')}</button>
     ${d.pending && n(d.aside) ? apRow('Выделено из выручки', n(d.aside), {sub: 'День не подтверждён', subCls: 'ap-gold', cls: 'ap-muted'})
                               : apRow('Выделено из выручки', aside, {sign: aside ? '+' : '', cls: aside ? 'ap-good' : 'ap-muted'})}
     ${mvRow}
     ${payRow}
     <div class="ap-row"><span class="ap-row-main ap-name">Остаётся в сейфе<br>на Барракуду</span>${apAmt(end, {cls: end < 0 ? 'ap-bad' : 'ap-gold'})}</div>
     ${diff ? `<div class="ap-row ap-bad"><span class="ap-row-main ap-name">Не сходится с сейфом</span>${apAmt(diff)}</div>` : ''}
+    ${n(d.debt_fix) ? apRow('Поправка по отчёту', d.debt_fix, {sign: d.debt_fix > 0 ? '+' : '−'}) : ''}
     ${apRow('Долг после дня', n(d.debt_b), {sub: долг, cls: d.debt_b > 0 ? 'ap-bad' : ''})}
     ${owed > 0 ? `<div class="ap-row"><span class="ap-row-main ap-name">Взято из РП — ещё не вернулось</span>${apAmt(owed, {cls: 'ap-bad'})}</div>` : ''}
   </section>
@@ -33007,6 +33135,7 @@ function fbBDebtHtml(b){
     ${row('На начало месяца', bb.debt_open, bb.debt_open > 0 ? 'ap-bad' : '')}
     ${row('Заказали за месяц', bb.bought, '', '+')}
     ${row('Оплатили за месяц', bb.paid, 'ap-muted', '−')}
+    ${bb.fixed ? row('Поправка по отчёту', bb.fixed, '', bb.fixed > 0 ? '+' : '−') : ''}
     ${row(сейчас ? 'Должны сейчас' : 'Долг на конец месяца', bb.debt_end, bb.debt_end > 0 ? 'ap-bad' : '')}
   </section>
   <section class="ap-card">
@@ -33017,10 +33146,11 @@ function fbBDebtHtml(b){
 // Движение долга по дням месяца: что заказали, что оплатили и сколько стало
 // должны после этого дня. Дни без движения не показываем — долг в них тот же.
 function fbBDays(b){
-  const rows = (b.days || []).filter(x => !x.future && (x.ordered || x.pay)).reverse();
+  const rows = (b.days || []).filter(x => !x.future && (x.ordered || x.pay || x.debt_fix)).reverse();
   if(!rows.length) return '<div class="ap-pad ap-muted">В этом месяце ни заказов, ни оплат</div>';
   return rows.map(x => apRow(escS(fbDayT(x.day)), x.debt_b, {cls: x.debt_b > 0 ? 'ap-bad' : '',
-    sub: [x.ordered ? 'заказали ' + fbFmt(x.ordered) : '', x.pay ? 'оплатили ' + fbFmt(x.pay) : ''].filter(Boolean).join(' · ')})).join('');
+    sub: [x.ordered ? 'заказали ' + fbFmt(x.ordered) : '', x.pay ? 'оплатили ' + fbFmt(x.pay) : '',
+      x.debt_fix ? `поправка ${x.debt_fix > 0 ? '+' : '−'}${fbFmt(Math.abs(x.debt_fix))}` : ''].filter(Boolean).join(' · ')})).join('');
 }
 // Строка суммы в трёх состояниях: предложение (золотая сумма — нажать и
 // вписать свою — и «Подтвердить»), подтверждено (серое окошко и карандаш),

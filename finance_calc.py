@@ -60,6 +60,11 @@ def compute(days: list[dict], opening: dict) -> dict:
                         движения с начала учёта лежат в итогах ключами *_since
          ordered        заказали у Баракуды (закупочные цены)
          ordered_extra  закупили на других базах (для справки)
+         debt_fix       поправка долга Баракуде по согласованному отчёту
+                        магазина (владелец, 27 дек 2026), в день отчёта и со
+                        знаком: то, чем отчёт расходится с книгой помимо счетов
+                        закупки (остаток на начало, оплаты, возвраты). Сейф и
+                        закупку не трогает
          aside          отложили в сейф Б
          collected      собрал в фонд РП — НАЛИЧНЫМИ из выручки
          cr_in          крипта дня по заказам (владелец, 12 дек 2026: кошелёк —
@@ -169,7 +174,7 @@ def compute(days: list[dict], opening: dict) -> dict:
              cr_to_np=0.0, cr_to_rp=0.0, payouts_cr=0.0,
              pay_rp=0.0, rp_back=0.0,
              mv_b_in=0.0, mv_b_out=0.0, mv_rp_in=0.0, mv_rp_out=0.0, mv_np_in=0.0, mv_np_out=0.0,
-             dep_paid=0.0, dep_back=0.0, dep_lost=0.0, dep_used=0.0,
+             debt_fix=0.0, dep_paid=0.0, dep_back=0.0, dep_lost=0.0, dep_used=0.0,
              # движения с начала учёта (дни «до учёта» не входят): по ним
              # считаются фонд, прибыль в остатке и строка Барракуды
              ordered_since=0.0, expenses_since=0.0, dep_paid_since=0.0, dep_back_since=0.0,
@@ -201,6 +206,7 @@ def compute(days: list[dict], opening: dict) -> dict:
         norm = _n(d.get('norm'))
         ordered = z(d.get('ordered'))
         ordered_extra = z(d.get('ordered_extra'))
+        debt_fix = z(d.get('debt_fix'))
         exps_all = d.get('expenses') or []
         exps = [] if before else exps_all
         # Списано из депозита/аванса (владелец, 5 окт 2026): часть суммы расхода,
@@ -272,7 +278,7 @@ def compute(days: list[dict], opening: dict) -> dict:
             pay_b_extra = short - pay_rp
         # книга «Баракуда»: сейф и долг — бегущие остатки
         safe_b = safe_b + aside_c + mv_b - pay_b
-        debt_b = debt_b + ordered - pay_b - pay_b_extra - pay_rp
+        debt_b = debt_b + ordered - pay_b - pay_b_extra - pay_rp + debt_fix
         # Долг фонда: отданное Баракуде сегодня прибавляется, а собранное в РП+
         # сверх нормы его возвращает — в тот же день или в следующие. РП+ дня —
         # наличные подтверждённого дня и вся крипта дня: крипта сверх нормы
@@ -305,7 +311,7 @@ def compute(days: list[dict], opening: dict) -> dict:
             tips=_i(_n(d.get('tips'))), tea=_i(tea), spend=_i(spend), handed=_i(handed),
             handed_fact=None if fact is None else _i(_n(fact)), handed_src='' if before else (d.get('handed_src') or ''),
             base=_i(base), gap=_i(gap),
-            ordered=_i(ordered), ordered_extra=_i(ordered_extra),
+            ordered=_i(ordered), ordered_extra=_i(ordered_extra), debt_fix=_i(debt_fix),
             aside=_i(aside), collected=_i(collected), extra_rp=_i(extra_rp),
             cr_in=_i(cr_in), cr_cash=_i(cr_cash),
             cr_to_np=_i(cr_to_np), cr_to_rp=_i(cr_to_rp),
@@ -351,6 +357,7 @@ def compute(days: list[dict], opening: dict) -> dict:
         t['cr_to_np'] += cr_to_np; t['cr_to_rp'] += cr_to_rp; t['payouts_cr'] += pay_cr
         t['expenses_hands'] += exp_hands
         t['pay_b'] += pay_b; t['pay_b_extra'] += pay_b_extra; t['pay_rp'] += pay_rp; t['rp_back'] += rp_back
+        t['debt_fix'] += debt_fix
         t['np_plus'] += np_c; t['payouts'] += pay_sum
         for k in ('b', 'rp', 'np'):
             t[f'mv_{k}_in'] += mv_in[k]; t[f'mv_{k}_out'] += mv_out[k]
@@ -434,12 +441,12 @@ def compute(days: list[dict], opening: dict) -> dict:
                 diff=None if safe_np_diff is None else _i(safe_np_diff)),
         b=dict(safe_open=_i(_n(opening.get('safe_b_open'))),
                debt_open=_i(_n(opening.get('debt_b_open'))),
-               # «на начало + заказали − оплатили = долг»: заказали — с начала
-               # учёта, как и долг; закупка за весь месяц — в totals.ordered
+               # «на начало + заказали − оплатили + поправка = долг»: заказали — с
+               # начала учёта, как и долг; закупка за весь месяц — в totals.ordered
                sold=_i(sold), bought=_i(t['ordered_since']),
                ratio=None if ratio is None else round(ratio, 1),
                paid=_i(paid), pay_safe=_i(t['pay_b']), pay_extra=_i(t['pay_b_extra']),
-               pay_rp=_i(t['pay_rp']),
+               pay_rp=_i(t['pay_rp']), fixed=_i(t['debt_fix']),
                aside=_i(t['aside']), debt_end=_i(debt_b), safe_end=_i(safe_b),
                balance=_i(safe_b - debt_b),
                safe_fact=None if safe_b_fact is None else _i(_n(safe_b_fact)),

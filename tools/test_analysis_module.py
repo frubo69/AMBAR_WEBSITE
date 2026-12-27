@@ -1131,8 +1131,8 @@ def _подмена(mod, имя, a, b):
 ПОРЧИ = (
     ("внесённый депозит — расход статьи", fr, "_an_rows", "        elif e.get(\"deposit\"):\n            continue\n", ""),
     ("выплаты людям — не «Зарплаты»", fr, "_an_rows", "if e.get(\"kind\") in pay.PAY_KINDS:", "if False:"),
-    ("закупка руками не главнее", fr, "_an_month", "ordered = m[\"ordered_fact\"] if m.get(\"ordered_fact\") is not None else pu[\"ordered\"]",
-     "ordered = pu[\"ordered\"]"),
+    ("закупка руками не главнее", fr, "_an_month", "ordered = br.day_order(bills.get(d), pu[\"by_id\"], m.get(\"ordered_fact\"), pu[\"ordered\"])",
+     "ordered = br.day_order(bills.get(d), pu[\"by_id\"], None, pu[\"ordered\"])"),
     ("удержанное из депозита не считается", fr, "_an_month", "dep_lost = sum(calc._n(x.get(\"lost\")) for x in en[\"in\"] if x.get(\"src\") == \"deposit\")",
      "dep_lost = 0"),
     ("срез «1–N» — на день длиннее", fr, "_an_month", "calc.compute(rows[:n], {})", "calc.compute(rows[:n + 1], {})"),

@@ -154,7 +154,7 @@ for _было, _стало in (
 
 УЗЕЛ = "const ASKD = [], BUMP = [], OPENS = []; let ASKDAY = true, NOLOAD = false, DAY_OFFSET = 1;\nconst BODY = () => (EL.finDayBody && EL.finDayBody.innerHTML) || '';\n" + ПРЕЖДЕ + r"""
 const requestAnimationFrame = () => 0, bindDayBars = () => {}, dayBarPaint = () => {}, fbFillFocus = () => {}, cdyDatePaint = () => {}, loadFail = t => '<i>' + t + '</i>';
-const _dayNav = () => '<i>полоса дня</i>', fbStale = m => !FB.months[m], apMonth = m => '<i>' + m + '</i>', fbBDebtHtml = () => '<i>долг</i>';
+const _dayNav = () => '<i>полоса дня</i>', fbStale = m => !FB.months[m], apMonth = m => '<i>' + m + '</i>', fbBDebtHtml = () => '<i>долг</i>', fbBRepHtml = () => '<i>отчёт</i>';
 // вход в раздел: своя страница (own) или корень; что было с откликом и стрелкой в эту минуту
 function accOpen(id, own){ OPENS.push({id, own: !!own, plain: !!NAV.plain, back: ACC_BACK === null}); ACC_VIEW = id; if(id === 'finb'){ own ? own() : accFinB(); } }
 /*КУСКИ*/

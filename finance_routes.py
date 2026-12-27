@@ -31,6 +31,7 @@ from aiohttp import web
 import db
 import cash_math
 import backdate
+import barra_report as br        # отчёт Барракуды документом: разбор и сверка с долгом
 import budget_norm as bn          # норма РП+ от остатка месяца и копилка аренды (с декабря 2026)
 import finance_calc as calc
 import finance_pay as pay
@@ -297,7 +298,7 @@ async def _purchases(days: list[str]) -> dict:
         log.warning(f"[fin] цены закупки не прочитаны: {e}")
         cost = {}
     out = {d: dict(ordered=0.0, ordered_extra=0.0, bottles=0.0, known=0.0,
-                   supplies=[]) for d in days}
+                   supplies=[], by_id={}) for d in days}
     for sup in sups:
         if sup.get("cancelled_at"):
             continue
@@ -335,6 +336,7 @@ async def _purchases(days: list[str]) -> dict:
             s["ordered_extra"] += total
         else:
             s["ordered"] += total
+            s["by_id"][str(sup.get("supply_id"))] = total     # какие заявки покрыл согласованный отчёт
         s["supplies"].append({"id": sup.get("supply_id"), "kind": "extra" if extra else "main",
                               "base": ("Барракуда · свободная" if sup.get("free_order")
                                        else sup.get("base") or ""), "aed": round(total),
@@ -1661,6 +1663,8 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
         await db.fin_days_get(days[0], days[-1]),
         await db.fin_entries_get(days[0], days[-1]),
         await _opening(month, depth))
+    agreed = await db.fin_barra_agreed()
+    bills, fixes = br.orders_of(agreed), br.fix_of(agreed)
     work = spend.pop("_work", {})
     tr_meals = spend.pop("_tr", {})
     mdoc = opening["doc"]
@@ -1739,7 +1743,7 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
         if fact is None and past and recon_gaps.get(d):
             fact, fact_src = handed + recon_gaps[d], "recon"
         base = handed if fact is None else calc._n(fact)
-        ordered = m["ordered_fact"] if m.get("ordered_fact") is not None else pu["ordered"]
+        ordered = br.day_order(bills.get(d), pu["by_id"], m.get("ordered_fact"), pu["ordered"])
         # предложение раскладки (владелец, 12 сен 2026): Барракуде — половина
         # выручки (с 12 дек 2026 — вверх до пятисот, bar_offer), в РП+ — норма
         # дня из бюджета, остаток — ЧП+; старший подтверждает или правит,
@@ -1788,6 +1792,7 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
             day=d, gross=s["gross"], cash=s["cash"], card=s["card"], crypto=s["crypto"],
             debt=s["debt"], tips=s["tips"], tea=s["tea"], spend=sp["spend"], handed=handed, before=before,
             handed_fact=fact, handed_src=fact_src, ordered=ordered, ordered_extra=pu["ordered_extra"], kept=sp["kept"],
+            debt_fix=fixes.get(d, 0),
             aside=aside, collected=collected, cr_in=cr_in, cr_cash=cr_cash,
             extra_rp=calc._n(m.get("extra_rp")) + extra_in,
             dep_back=dep_back, dep_lost=dep_lost,
@@ -1834,7 +1839,7 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
         r, s, sp, pu, m = book["days"][i], sales[d], spend[d], purch[d], manual.get(d) or {}
         r.update(orders=s["orders"], debt=s["debt"], spend_pending=sp["pending"],
                  spend_cash=calc._i(sp["spend"] - sp["card"]), spend_card=calc._i(sp["card"]),
-                 ordered_auto=pu["ordered"], ordered_fact=m.get("ordered_fact"),
+                 ordered_auto=pu["ordered"], ordered_fact=m.get("ordered_fact"), ordered_bill=d in bills,
                  ordered_cover=pu["cover"], supplies=pu["supplies"],
                  note=m.get("note") or "", future=d > today, today=d == today,
                  aside_src=meta[d]["aside_src"], collected_src=meta[d]["collected_src"],
@@ -1906,6 +1911,8 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
         # строки дней, из которых книга сосчитана, — проверке «что станет со счетами»
         # (_after); наружу лёгкая книга не уходит
         book["_rows"] = rows
+    if not light and depth == 0:
+        book["barra"] = await _barra_view(book, agreed)
     if not light:
         book["pay"] = await _payroll(month, days, today, entries, work, fx["usd"], tr_meals)
         book["pay"].update(fx)
@@ -1920,6 +1927,69 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
         book["cars"] = cars or []
         book["cars_ok"] = cars is not None
     return book
+
+
+# ── Отчёт Барракуды ──────────────────────────────────────────────────────────
+# Владелец, 27 дек 2026: «сделай на самой плашке долг сверху… возможность загружать
+# этот отчет документом. И по нему сравнивай его. Автоматически подтягивай данные с
+# этого документа в текущий долг… если долг совпадает, значит совпадает. Если нет,
+# крестик, галочка, типа согласовать такой расход, какой в документе по отчету или
+# нет». Разбор файла и сверка — barra_report; здесь — наша сторона сверки, ответ
+# «галочка / крестик» и что из него выходит в книгу (br.day_order и debt_fix в build).
+async def _debt_month(month: str, agreed: list) -> dict:
+    """Долг Барракуде по дням месяца тем же счётом, что у книги, но без выручки и
+    счетов сейфа: сверке, чей день отчёта лежит не в открытом месяце."""
+    import fin_start
+    days = _month_days(month)
+    op = await _opening(month)
+    purch, manual = await _purchases(days), await db.fin_days_get(days[0], days[-1])
+    bills, fixes = br.orders_of(agreed), br.fix_of(agreed)
+    rows = []
+    for d in days:
+        m, pu = manual.get(d) or {}, purch[d]
+        rows.append(dict(day=d, before=fin_start.before(d, op["start"]), debt_fix=fixes.get(d, 0),
+                         ordered=br.day_order(bills.get(d), pu["by_id"], m.get("ordered_fact"), pu["ordered"]),
+                         **{k: m.get(k) for k in ("pay", "pay_src", "pay_b", "pay_b_extra", "pay_rp")}))
+    return {"month": month, **calc.compute(rows, {"debt_b_open": op["opening"].get("debt_b_open")})}
+
+
+async def _barra_cmp(doc: dict, agreed: list, book: dict | None = None) -> dict:
+    """Отчёт против книги, какая она сейчас: с начала учёта (или с первого дня
+    отчёта, если он позже) по день отчёта. book — уже собранный месяц."""
+    import fin_start
+    w = max(await fin_start.get() or "", doc["first"])
+    days, before, month = [], 0.0, w[:7]
+    while month <= doc["day"][:7]:
+        bk = book if book is not None and book.get("month") == month else await _debt_month(month, agreed)
+        if month == w[:7]:
+            before = calc._n(bk["b"]["debt_open"])
+        for r in bk["days"]:
+            if r["day"] < w:
+                before = calc._n(r["debt_b"])
+            elif r["day"] <= doc["day"]:
+                days.append({"day": r["day"], "ordered": calc._n(r["ordered"]), "pay": calc._n(r["pay"]), "debt": calc._n(r["debt_b"])})
+        month = _add_months(month + "-01", 1)[:7]
+    ok_day = max((x["day"] for x in agreed if x["_id"] != doc["_id"] and x["day"] <= doc["day"]), default="")
+    ok_debt = next((r["debt"] for r in days if r["day"] == ok_day), before)
+    return {"from": w, **br.compare(doc, w, before, days, ok_day, ok_debt, doc.get("ok"))}
+
+
+async def _barra_view(book: dict, agreed: list) -> dict | None:
+    """Последний загруженный отчёт — плашке «Долг»: match — сошлось, ask — нет и
+    ждёт ответа, agreed — согласован, no — отклонён. Сверка живая: поправили
+    оплату или приехала закупка задним числом — разница другая, и спросим снова."""
+    try:
+        doc = await db.fin_barra_last()
+        if not doc:
+            return None
+        c = await _barra_cmp(doc, agreed, book)
+    except Exception as e:                        # noqa: BLE001 — без сверки книга всё равно нужна
+        log.error(f"[fin] отчёт Барракуды не сверен: {e!r}")
+        return None
+    ok, no = doc.get("ok"), doc.get("no")
+    state = ("agreed" if ok else "match") if c["match"] else "no" if no and no.get("diff") == c["diff"] else "ask"
+    return {"id": doc["_id"], "state": state,
+            **{k: c[k] for k in ("day", "balance", "debt", "ours", "wait", "diff", "items")}}
 
 
 # ── Ручки ────────────────────────────────────────────────────────────────────
@@ -1978,7 +2048,8 @@ async def handle_book(request):
 # учёта в ней обнулены, а вал, закупка и расходы прошлых месяцев по одним
 # записям РП не восстановить. Здесь — те же числа тем же счётом: строки дней с
 # теми же значениями, что build кладёт в расчёт (вал, чай, расходы водителей,
-# закупка — вписанная руками главнее, записи РП, удержанное из депозитов), и
+# закупка — счета согласованного отчёта Барракуды или вписанная руками главнее,
+# записи РП, удержанное из депозитов), и
 # calc.compute — по всем дням месяца и по первым N; «Аналитика месяца» любого
 # месяца — те же totals и econ, что у его книги. Только чтение: бюджет месяца
 # берётся как есть (_budget не зовём — он дописывает «Что-то ещё»).
@@ -2042,6 +2113,7 @@ async def _an_month(month: str, today: str) -> dict:
         info[k] = dict(kind="line", name=ln.get("name") or "", group=group, office=office,
                        code=code, short=short, pool=_is_pool(ln))
     line_names = {ln.get("_id"): ln.get("name") or "" for ln in lines}
+    bills = br.orders_of(await db.fin_barra_agreed())
     by_day: dict = {}
     for e in entries:
         bk = e.get("book") if e.get("book") in BOOKS else "rp"
@@ -2051,7 +2123,7 @@ async def _an_month(month: str, today: str) -> dict:
     for d in days:
         s, sp, pu, m = sales[d], spend[d], purch[d], manual.get(d) or {}
         en = by_day.get(d) or {"rp": [], "np": [], "in": [], "mv": []}
-        ordered = m["ordered_fact"] if m.get("ordered_fact") is not None else pu["ordered"]
+        ordered = br.day_order(bills.get(d), pu["by_id"], m.get("ordered_fact"), pu["ordered"])
         dep_lost = sum(calc._n(x.get("lost")) for x in en["in"] if x.get("src") == "deposit")
         # в аналитику месяца compute берёт эти поля как есть, у любого дня; before —
         # чтобы стопки сейфа (здесь не нужные) ничего не считали
@@ -2409,6 +2481,93 @@ async def handle_pay_b(request):
                           "" if pay is None else f"{pay} AED{откуда}")
     return _json({"ok": True, "day": day, "pay": pay, "from_b": calc._i(from_b), "from_np": calc._i(from_np),
                   "from_rp": calc._i(from_rp), "book": await build(month)})
+
+
+@require_owner
+async def handle_barra_load(request):
+    """POST {name, data: base64, month, as} — отчёт Барракуды документом: прочитать
+    и сверить с долгом. Книга от загрузки не меняется — меняет ответ
+    (handle_barra_say). Не прочитали — 400 с причиной: photo (это снимок), scan
+    (снимок внутри PDF), locked, unreadable, no_rows (нет таблицы со счетами),
+    no_balance (нет остатка), too_big. 409 before_start — отчёт кончается раньше
+    начала учёта; older — уже согласован отчёт на более поздний день."""
+    import base64
+    try:
+        body = await request.json()
+        raw = base64.b64decode(str(body.get("data") or ""), validate=True)
+        month = _month_arg(body.get("month") or _biz_day()[:7])
+    except Exception:                             # noqa: BLE001
+        return _json({"error": "bad_request"}, 400)
+    who, name = _who(body), str(body.get("name") or "").strip()[:120]
+    if len(raw) > br.MAX_BYTES:
+        return _json({"error": "too_big"}, 400)
+    try:
+        rep = await asyncio.to_thread(br.parse, raw, _biz_day())
+    except br.Bad as e:
+        log.info(f"[fin] отчёт Барракуды не прочитан: {e.code} · {len(raw)} байт · {who or '—'}")
+        return _json({"error": e.code}, 400)
+    if отказ := await _before_start(rep["day"]):
+        return _json({**отказ, "day": rep["day"]}, 409)
+    async with _CR_LOCK:
+        last_ok = max((x["day"] for x in await db.fin_barra_agreed()), default="")
+        if rep["day"] < last_ok:
+            return _json({"error": "older", "day": rep["day"], "agreed": last_ok}, 409)
+        now, last = datetime.now(timezone.utc), await db.fin_barra_last()
+        if last and last.get("digest") == rep["digest"]:
+            # Тот же документ ещё раз: согласованный так и остаётся согласованным,
+            # об отклонённом спрашиваем снова.
+            await db.fin_barra_set(last["_id"], {"at": now, "by": who, "name": name}, unset=["no"])
+        else:
+            await db.fin_barra_add({"_id": secrets.token_hex(8), "at": now, "by": who, "name": name, **rep})
+    log.info(f"[fin] отчёт Барракуды на {rep['day']}: остаток {rep['balance']} · счетов {len(rep['bills'])},"
+             f" оплат {len(rep['pays'])} · {who or '—'}")
+    return _json({"ok": True, "book": await build(month)})
+
+
+@require_owner
+async def handle_barra_say(request):
+    """POST {id, say: 'yes' | 'no' | 'undo', diff, month, as} — ответ на разницу с
+    отчётом. yes — согласовать: закупка сверенных дней — по счетам отчёта,
+    остальное расхождение — поправкой долга на его день, долг становится как в
+    отчёте. no — оставить наш. undo — снять последний ответ. diff — разница, на
+    которую человек смотрел: пока смотрел, она могла стать другой — тогда 409
+    changed и свежая книга."""
+    try:
+        body = await request.json()
+        rid, say, diff = str(body.get("id") or ""), str(body.get("say") or ""), _num(body.get("diff"))
+        month = _month_arg(body.get("month") or _biz_day()[:7])
+        if say not in ("yes", "no", "undo") or not rid or (diff is None and say != "undo"):
+            return _json({"error": "bad_request"}, 400)
+    except Exception:                             # noqa: BLE001
+        return _json({"error": "bad_request"}, 400)
+    who, now = _who(body), datetime.now(timezone.utc)
+    async with _CR_LOCK:
+        doc = await db.fin_barra_last()
+        c = await _barra_cmp(doc, await db.fin_barra_agreed()) if doc and doc["_id"] == rid else None
+        drop = say == "undo" and c and next((k for k in ("no", "ok") if doc.get(k)), None)
+        if c is None or (say == "undo" and not drop) or (say != "undo" and (c["match"] or c["diff"] != diff)):
+            return _json({"error": "changed", "book": await build(month)}, 409)
+        since = (doc.get("ok") or {}).get("from") or c["from"]
+        if say == "yes":
+            first = datetime.strptime(c["from"], "%Y-%m-%d")
+            n = (datetime.strptime(doc["day"], "%Y-%m-%d") - first).days + 1
+            purch = await _purchases([(first + timedelta(days=i)).strftime("%Y-%m-%d") for i in range(n)])
+            orders = {d: {"sum": v, "ids": list(purch[d]["by_id"])} for d, v in c["orders"].items()}
+            await db.fin_barra_set(rid, {"ok": {"orders": orders, "fix": c["fix"], "items": c["parts"], "diff": c["diff"],
+                                                "from": c["from"], "at": now, "by": who}}, unset=["no"])
+        elif say == "no":
+            await db.fin_barra_set(rid, {"no": {"diff": c["diff"], "at": now, "by": who}})
+        else:
+            await db.fin_barra_set(rid, unset=[drop])
+        moved = say == "yes" or drop == "ok"
+        if moved:
+            await _touch(min(since, c["from"])[:7])
+            after = (await _barra_cmp(await db.fin_barra_last(), await db.fin_barra_agreed()))["debt"]
+    log.info(f"[fin] отчёт Барракуды на {doc['day']}: {say} · разница {c['diff']} · {who or '—'}")
+    if moved:
+        await backdate.notify(doc["day"], who, "финансы: отчёт Барракуды" + ("" if say == "yes" else " — согласование отменено"),
+                              f"долг {c['debt']} → {after} AED")
+    return _json({"ok": True, "book": await build(month)})
 
 
 @require_owner
@@ -4702,6 +4861,8 @@ def setup(app):
         ("/api/owner/finance/book/day/ok", handle_day_ok, "POST"),
         ("/api/owner/finance/book/day/undo", handle_day_undo, "POST"),
         ("/api/owner/finance/book/day/pay", handle_pay_b, "POST"),
+        ("/api/owner/finance/barra", handle_barra_load, "POST"),
+        ("/api/owner/finance/barra/say", handle_barra_say, "POST"),
         ("/api/owner/finance/book/photo/{id}", handle_entry_photo, "GET"),
         ("/api/owner/finance/book/entry", handle_entry_add, "POST"),
         ("/api/owner/finance/book/entry", handle_entry_del, "DELETE"),

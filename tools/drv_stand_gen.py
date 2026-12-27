@@ -397,7 +397,7 @@ async function standBoot(){
            last: ST_Q.get('car') === 'free' ? 0 : 84210, confirm: false};
     odoAsk(ODO.photo, '');
     if(ST_Q.get('km')) document.getElementById('odoKm').value = ST_Q.get('km');
-    if(ST_Q.get('err') === 'less') _odoSay('Меньше, чем в прошлый приём (84 210 км). Проверьте число', true);
+    if(ST_Q.get('err') === 'less') _odoSure('54210', 'Это меньше прошлого приёма (84 210 км). Если верно — нажмите ещё раз', 'Всё верно, принять');
     if(ST_Q.get('err') === 'jump'){ _odoSay('Это намного больше прошлого приёма (84 210 км). Если верно — нажмите ещё раз', true);
       document.getElementById('odoGo').textContent = 'Всё верно, принять'; }
   }

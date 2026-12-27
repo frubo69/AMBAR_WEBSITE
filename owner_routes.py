@@ -2040,8 +2040,8 @@ async def handle_cars_repairs(request):
 async def handle_cars_repair(request):
     """POST /api/owner/cars/repair {car_id, back?, km?, note?, as?} — старший
     сдаёт машину в ремонт или забирает из него. Снимка не требуем: старший
-    чаще не у машины. Пробег — по желанию, но если вписан, то не меньше
-    прошлого показания этой машины."""
+    чаще не у машины. Пробег — по желанию; меньше прошлого показания этой
+    машины — переспрос, как у водителя (car_intake.ASK)."""
     import car_intake as ci
     try:
         body = await request.json()
@@ -2060,7 +2060,7 @@ async def handle_cars_repair(request):
     if str(body.get("km") or "").strip():
         last = await db.car_intake_last(cid)
         km, беда = ci.check_km(body.get("km"), last)
-        if беда in ("jump", "small") and body.get("confirm"):
+        if беда in ci.ASK and body.get("confirm"):
             беда = ""
         if беда:
             return web.json_response({"error": беда, "last_km": int((last or {}).get("km") or 0)},

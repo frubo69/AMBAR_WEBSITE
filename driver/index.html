@@ -3349,7 +3349,7 @@ body.callbar-on #body{padding-top:calc(76px + var(--safe-top) + 36px)}
 .odo .odo-f .amt{text-align:center;font-size:26px;letter-spacing:1px;padding:14px;outline:none;
   color:var(--text);font-family:'Space Grotesk',sans-serif;font-weight:700;caret-color:var(--gold2)}
 .odo .odo-f .amt::placeholder{color:var(--muted);font-weight:500}
-.odo-note{margin-top:12px;min-height:18px;max-width:320px;font-size:12.5px;
+.odo-note{flex:0 0 auto;margin-top:12px;min-height:18px;max-width:320px;font-size:12.5px;
   line-height:1.35;text-align:center;color:var(--sub)}
 .odo-note.err{color:var(--dn)}
 .odo .odo-why{margin-top:12px}
@@ -4920,7 +4920,7 @@ body.callbar-on #body{padding-top:calc(76px + var(--safe-top) + 36px)}
     <img class="odo-img" id="odoImg" alt="">
     <div class="odo-q">Впишите пробег с одометра</div>
     <div class="exp-field odo-f"><input class="amt" id="odoKm" type="text" inputmode="numeric"
-      autocomplete="off" placeholder="км"></div>
+      autocomplete="off" placeholder="км" oninput="odoEdit()"></div>
     <div class="odo-note" id="odoNote"></div>
     <div class="exp-field odo-f odo-why" id="odoWhyBox" hidden><input id="odoWhy" type="text" maxlength="120"
       autocomplete="off" placeholder="Что с машиной — если нужно"></div>
@@ -6201,7 +6201,7 @@ function repOpen(){
 async function repStart(back){
   const st = await odoLoad();
   if(!st || !st.car){ toast(st ? 'За вами нет машины — скажите старшему' : 'Не удалось загрузить — повторите', 'err'); return; }
-  ODO = {photo: '', thumb: '', car: st.car, last: +st.last_km || 0, confirm: false, mode: back ? 'back' : 'repair'};
+  ODO = {photo: '', thumb: '', car: st.car, last: +st.last_km || 0, confirm: '', mode: back ? 'back' : 'repair'};
   carOpen('', 'odo');
 }
 function testToggle(){
@@ -9373,7 +9373,9 @@ window.addEventListener('resize', () => { try{ _carFit(); }catch(e){} });
 //
 // Два шага и ни одного лишнего: снял одометр — вписал число. Галереи в камере
 // нет (общее правило этого экрана), так что кадр снят здесь и сейчас.
-let ODO = {photo: '', thumb: '', car: null, last: 0, confirm: false};
+// confirm — число, про которое переспросили: ушло второй раз таким же — водитель
+// подтвердил, поправил — это уже другое число, и спрашивают заново.
+let ODO = {photo: '', thumb: '', car: null, last: 0, confirm: ''};
 
 // С 1 окт 2026 пробег снимают не только на въезде: каждый месяц и когда
 // пересел на другую машину. Слова на экране — по причине (SH.car_why).
@@ -9407,7 +9409,7 @@ async function odoStart(){
   const st = await odoLoad();
   if(!st){ toast('Не удалось загрузить — повторите', 'err'); return; }
   if(!st.need){ await shLoad(); return; }
-  ODO = {photo: '', thumb: '', car: st.car, last: +st.last_km || 0, confirm: false};
+  ODO = {photo: '', thumb: '', car: st.car, last: +st.last_km || 0, confirm: ''};
   if(!st.car){
     if(!(st.free || []).length){
       toast('Свободных машин нет — скажите старшему', 'err'); return;
@@ -9434,12 +9436,11 @@ function odoTake(id, plate){
 
 // Кадр снят — экран числа. Снимок остаётся на виду: цифру переписывают с него.
 function odoAsk(photo, thumb){
-  ODO.photo = photo; ODO.thumb = thumb; ODO.confirm = false;
+  ODO.photo = photo; ODO.thumb = thumb; ODO.confirm = '';
   const img = document.getElementById('odoImg'); if(img) img.src = photo;
   _setText('odoCar', ODO.car && ODO.car.plate ? ODO.car.plate : 'пробег на въезде');
   _setText('odoTtl', odoFW().t);
-  _setText('odoNote', ODO.last ? `В прошлый раз было ${fmt(ODO.last)} км` : '');
-  document.getElementById('odoNote').classList.remove('err');
+  _odoLast();
   const wb = document.getElementById('odoWhyBox');
   if(wb){ wb.hidden = ODO.mode !== 'repair'; document.getElementById('odoWhy').value = ''; }
   const km = document.getElementById('odoKm');
@@ -9458,10 +9459,27 @@ function _odoSay(t, плохо){
   n.textContent = t; n.classList.toggle('err', !!плохо);
 }
 
+// Под полем — прошлое показание этой машины: с ним сверяют число.
+function _odoLast(){ _odoSay(ODO.last ? `В прошлый раз было ${fmt(ODO.last)} км` : '', false); }
+// Переспросили — и ждут второго нажатия с этим же числом.
+function _odoSure(km, t, go){
+  ODO.confirm = km;
+  _odoSay(t, true);
+  document.getElementById('odoGo').textContent = go;
+}
+// Число поправили — вопрос был не про него: экран снова как до вопроса.
+function odoEdit(){
+  if(!ODO.confirm) return;
+  ODO.confirm = '';
+  document.getElementById('odoGo').textContent = odoFW().go;
+  _odoLast();
+}
+
 async function odoSend(){
   const поле = document.getElementById('odoKm');
   const km = String(поле.value || '').replace(/[^0-9]/g, '');
   if(!km){ _odoSay('Впишите пробег — число с одометра', true); поле.focus(); return; }
+  const sure = ODO.confirm === km;
   const go = document.getElementById('odoGo');
   go.disabled = true; go.textContent = 'Отправляем…';
   try{
@@ -9471,7 +9489,7 @@ async function odoSend(){
       const r = await drvApi.drvFetch('/api/driver/car/repair', {method: 'POST', body: {
         km: +km, photo: ODO.photo, thumb: ODO.thumb, back,
         note: back ? '' : String((document.getElementById('odoWhy') || {}).value || '').trim(),
-        ...(ODO.confirm ? {confirm: 1} : {})}});
+        ...(sure ? {confirm: 1} : {})}});
       odoBack(); ODO.mode = '';
       try{ tg.HapticFeedback.notificationOccurred('success'); }catch(e){}
       toast(back ? `Машина забрана из ремонта · ${fmt(r.km)} км` : `Машина сдана в ремонт · ${fmt(r.km)} км`);
@@ -9483,7 +9501,7 @@ async function odoSend(){
     const r = await drvApi.drvFetch('/api/driver/car', {method: 'POST', body: {
       car_id: ODO.car && ODO.car.id ? ODO.car.id : '',
       km: +km, photo: ODO.photo, thumb: ODO.thumb,
-      ...(ODO.confirm ? {confirm: 1} : {})}});
+      ...(sure ? {confirm: 1} : {})}});
     odoBack();
     try{ tg.HapticFeedback.notificationOccurred('success'); }catch(e){}
     toast(`Машина принята · ${fmt(r.km)} км`);
@@ -9493,22 +9511,19 @@ async function odoSend(){
     const p = e.payload || {}, err = p.error;
     go.disabled = false; go.textContent = odoFW().go;
     if(err === 'less'){
-      // Одометр назад не ходит: почти всегда это опечатка или чужая машина.
-      _odoSay(`Меньше, чем в прошлый приём (${fmt(p.last_km)} км). Проверьте число`, true);
-      поле.focus(); return;
+      // Опечатка сейчас — или ошибся тот, кто снимал до него (27 дек 2026:
+      // записали 99 тысяч, на одометре 54). Не запрет, а переспрос.
+      _odoSure(km, `Это меньше прошлого приёма (${fmt(p.last_km)} км). Если верно — нажмите ещё раз`, 'Всё верно, принять');
+      return;
     }
     if(err === 'small'){
       // Первое показание машины, и число короче четырёх цифр: скорее всего недописано.
-      ODO.confirm = true;
-      _odoSay('Это весь пробег? На одометре обычно пять–шесть цифр. Если верно — нажмите ещё раз', true);
-      go.textContent = 'Всё верно, отправить';
+      _odoSure(km, 'Это весь пробег? На одометре обычно пять–шесть цифр. Если верно — нажмите ещё раз', 'Всё верно, отправить');
       return;
     }
     if(err === 'jump'){
       // Не запрет, а переспрос: машина могла простоять месяцы.
-      ODO.confirm = true;
-      _odoSay(`Это намного больше прошлого приёма (${fmt(p.last_km)} км). Если верно — нажмите ещё раз`, true);
-      go.textContent = 'Всё верно, принять';
+      _odoSure(km, `Это намного больше прошлого приёма (${fmt(p.last_km)} км). Если верно — нажмите ещё раз`, 'Всё верно, принять');
       return;
     }
     _odoSay(err === 'bad_km' ? 'Непохоже на пробег — проверьте число'

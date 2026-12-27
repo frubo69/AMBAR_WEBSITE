@@ -4691,6 +4691,7 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 [data-safe-pages] input::placeholder,[data-safe-pages] textarea::placeholder{color:#8e809b;opacity:1}
 [data-safe-pages] .ap-amount-field{display:block;position:relative;background:#18111f;padding:21px 18px;border:1px solid #3c3044;border-radius:18px}
 [data-safe-pages] .ap-amount-field>span{display:block;font-size:12px;color:var(--ap-muted)}
+[data-safe-pages] .ap-amount-field>span.fb-lack{color:var(--ap-red)}
 [data-safe-pages] .ap-amount-field input{width:100%;padding:12px 44px 0 0;background:transparent;border:0;color:var(--ap-text);font-size:40px;line-height:50px;font-weight:500;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 [data-safe-pages] .ap-amount-field small{position:absolute;right:19px;bottom:28px;color:var(--ap-muted);font-size:13px}
 [data-safe-pages] .ap-note{padding:10px 15px;font-size:12px;line-height:18px;color:var(--ap-muted)}
@@ -5059,6 +5060,7 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-account-copy small{color:var(--rp-muted);font-size:11px}
 #ambar-rp-design .rp-account-copy b{font-size:17px;font-weight:600}
 #ambar-rp-design .rp-account-copy>span{font-size:12px;color:var(--rp-muted);font-variant-numeric:tabular-nums}
+#ambar-rp-design .rp-account-copy>span u{text-decoration:none}
 #ambar-rp-design .rp-swap{position:absolute;right:36px;top:calc(50% - 22px);background:var(--rp-raised);width:44px;height:44px;border:4px solid var(--rp-panel);border-radius:50%;display:grid;place-items:center;color:var(--rp-gold);z-index:1}
 #ambar-rp-design .rp-swap svg{width:16px;height:16px}
 #ambar-rp-design .rp-transfer-form{display:flex;flex-direction:column;gap:18px}
@@ -5067,6 +5069,7 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-page-content[data-page=transfer] .rp-transfer-form{gap:12px}
 #ambar-rp-design .rp-transfer-details .rp-transfer-amount{padding:12px 16px 10px;display:grid;gap:4px;text-align:left;align-items:stretch}
 #ambar-rp-design .rp-transfer-amount>span:first-child{font-size:12px;color:var(--rp-muted)}
+#ambar-rp-design .rp-transfer-amount>span.fb-lack{color:var(--rp-red)}
 #ambar-rp-design .rp-transfer-details .rp-transfer-number{display:flex;width:100%;gap:12px;justify-content:flex-start;align-items:center}
 #ambar-rp-design .rp-transfer-details .rp-transfer-number input{flex:1;width:100%;max-width:none;min-width:0;min-height:44px;text-align:left;background:transparent;border:0;color:var(--rp-text);font-family:'Space Grotesk',Manrope,sans-serif;font-size:32px;letter-spacing:-1px;font-weight:500;line-height:1.15;padding:0;outline-offset:1px;font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
 #ambar-rp-design .rp-transfer-details .rp-transfer-number input::placeholder{color:#897e96}
@@ -26879,6 +26882,8 @@ async function crDistOk(day, aside, collected, quiet){
   catch(e){
     CRD.busy = false;
     const t = fbCrErr(e) || 'Не удалось сохранить распределение';
+    // выручка дня уже меньше, чем в строке: книга перечитывается и строка рисуется заново — слова снизу
+    if(((e && e.payload) || {}).error === 'over_split'){ _toast(t); crBookDrop(); return; }
     if(!quiet) _toast(t);
     // районы ещё не сдали (409 not_collected): книга перечитывается — день уходит в «Ждём выручку» по данным сервера
     if(((e && e.payload) || {}).error === 'not_collected') crBookDrop();
@@ -28395,14 +28400,38 @@ function fbSafeAll(mb){
 // взять записью этого дня. Считает сервер (crypto_book). С 12 дек 2026 «свободной»
 // крипты нет: вся крипта по заказам — сразу за РП, в ЧП она попадает только переводом.
 function fbCr(month){ const b = fbBook(month || FB.month || fbMonthNow()); return (b && b.crypto) || {}; }
-// Отказ сервера по крипте и по замку сбора — словами. Пусто — отказ не про них.
+// Больше, чем лежит на счету сейфа, не уходит: ни переводом, ни «Забрать», ни оплатой, ни расходом
+// (владелец, 27 дек 2026: «Он должен просто выдавать ошибку и писать: на счете не хватает средств.
+// Все, никаких минусов»). Решает сервер (_cash_check), здесь то же число для глаз: сколько можно взять
+// со счёта k записью дня day — не больше, чем на нём лежит в этот день и в каждый следующий. day — когда
+// столько лежало: сегодня, если сегодня столько же.
+function fbLow(b, k, day){
+  let r = null;
+  for(const d of (b && b.days) || []){
+    if(d.day < day) continue;
+    const v = +d['stack_' + k] || 0;
+    if(!r || v < r.have - .005 || (d.day === b.today && v < r.have + .005)) r = {have: v, day: d.day};
+  }
+  return r || {have: +((b && b.safe) || {})[k] || 0, day: ''};
+}
+// Отказ одной строкой. Число — с неразрывными пробелами, как в fbCrErr.
+function fbNoCash(p){
+  const was = p.day && p.day < _dayIsoFor(0) ? fbDayT(p.day) + ' было' : 'есть';
+  return `На счёте ${FB_MV_T[p.from] || p.from_t || ''} не хватает средств: ${was} ${fbFmt(p.have)} AED`.replace(/(\d) (?=\d|AED)/g, '$1\u00a0');
+}
+// Отказ сервера по деньгам и по замку сбора — словами. Пусто — отказ не про них.
 // no_crypto — в кармане (pocket: rp / np) столько крипты нет; cr_spent — перевод крипты
-// не отменить: карман, куда она пришла, её уже потратил.
+// не отменить: карман, куда она пришла, её уже потратил; not_enough — на счету сейфа меньше;
+// spent — перевод или приход не отменить: эти деньги со счёта уже ушли; over_split — Барракуде и в РП
+// вместе больше выручки дня.
 function fbCrErr(e){
   // числа — с неразрывными пробелами: во всплывающей строке «18 750 AED» рвалось пополам между строками
   const p = (e && e.payload) || {}, f = v => fmtUsdt(v).replace(/ /g, '\u00a0'), где = p.pocket === 'np' ? 'ЧП' : 'РП';
   return p.error === 'no_crypto' ? `В ${где} криптой только ${f(p.have)}\u00a0AED`
     : p.error === 'cr_spent' ? `Отменить нельзя: в ${где} криптой осталось ${f(p.have)}\u00a0AED`
+    : p.error === 'not_enough' && p.from ? fbNoCash(p)
+    : p.error === 'spent' ? `Отменить нельзя: на счёте ${FB_MV_T[p.from]} осталось ${fbFmt(p.have).replace(/ /g, '\u00a0')}\u00a0AED`
+    : p.error === 'over_split' ? 'Распределено больше выручки'
     : p.error === 'before_start' ? `До начала учёта · учёт с ${p.from ? fbDayT(p.from) : '—'}`
     : p.error === 'not_collected' ? `Ждём выручку · ${(p.wait || []).join(' · ') || 'районы'}` : '';
 }
@@ -28416,8 +28445,8 @@ async function fbAskPay(month, amount, day){
   return fbPayPick({month, amount, day});
 }
 // Окно «Чем платили?»: сумма траты и два ответа, у каждого — сколько им сейчас на счёте РП, те же
-// числа, что на странице «РП» («Наличные · в сейфе», «Крипта · на кошельке»). Крипты меньше суммы —
-// её число красным, но выбрать можно: деньги уже ушли, сервер переспросит (fbCrSend).
+// числа, что на странице «РП» («Наличные · в сейфе», «Крипта · на кошельке»). Меньше суммы — число
+// красным. Крипту выбрать можно: деньги уже ушли, сервер переспросит (fbCrSend); наличными он откажет.
 // x: {month, amount, day, now} — now ('cash' | 'crypto') отмечает ответ, который стоит сейчас
 // (смена способа у уже внесённой траты). Ответ — 'cash', 'crypto' или null.
 function fbPayPick(x){
@@ -28426,6 +28455,8 @@ function fbPayPick(x){
     const b = fbBook(x.month || FB.month || fbMonthNow()) || {}, s = b.safe || {}, c = b.crypto || {};
     const day = x.day || b.today || b.last || '';
     const low = c.ready && x.amount > 0 && x.amount > fbCrHave(c, day) + 0.005;
+    // днём до начала учёта расход ложится только в факт бюджета — счёт сейфа ему не предел
+    const lowCash = x.now !== 'cash' && x.amount > 0 && !!b.days && !(fbDayOf(b, day) || {}).before && x.amount > fbLow(b, 'rp', day).have + 0.005;
     const back = document.createElement('div');
     back.className = 'pin-back ask';
     back.addEventListener('click', () => { closePinPop(); resolve(null); });
@@ -28437,7 +28468,7 @@ function fbPayPick(x){
     box.innerHTML = `<div class="crw-ask-t">Чем платили?</div>
       ${x.amount > 0 ? `<div class="fb-bsrc-sum"><b>${fbFmt(x.amount)}</b>AED</div>` : ''}
       <div class="crw-ask-box">
-        ${row('cash', luc('banknote'), 'Наличными', `в сейфе ${fbFmtN(s.rp != null ? s.rp : null)} AED`, false)}
+        ${row('cash', luc('banknote'), 'Наличными', `в сейфе ${fbFmtN(s.rp != null ? s.rp : null)} AED`, lowCash)}
         ${row('crypto', luc('wallet'), 'Криптой', `на кошельке ${fbFmtN(s.rp_cr != null ? s.rp_cr : null)} AED`, low)}
       </div>
       <button class="crw-ask-b no" id="askNo">Вернуться назад</button>`;
@@ -29380,9 +29411,11 @@ function cdyAlloc(d){
   // отличается от того, что предлагает приложение (владелец, 2 дек 2026: «если
   // ничего не поменял… недоступно нажать, надо вернуться назад и подтвердить так
   // как приложение предлагает» — кнопкой «Подтвердить» на этапе «Распределение»).
-  // Набрали ровно предложение — раскладка та же, кнопка заперта.
+  // Набрали ровно предложение — раскладка та же, кнопка заперта. Заперта и когда набрано больше выручки
+  // («Распределено больше выручки» вместо круга): столько денег нет (владелец, 27 дек 2026).
   const ok = $('cdConfirm'), diff = (a, b) => Math.abs(n(a) - n(b)) > .005;
-  if(ok) ok.disabled = !(P.dirty && (diff(P.aside, d.aside) || diff(P.collected, d.collected)));
+  if(ok) ok.disabled = !(P.dirty && (diff(P.aside, d.aside) || diff(P.collected, d.collected)))
+    || P.np < -.005 || P.aside < 0 || P.collected < 0;
 }
 // Ввод в поле легенды: круг и остаток — сразу, без записи.
 function cdyLive(){
@@ -30362,6 +30395,8 @@ async function fbDayOk(day, quiet){
   }catch(e){
     const t = fbCrErr(e) || 'Не удалось подтвердить';
     if(!quiet) _toast(t);
+    // выручка дня на сервере уже меньше, чем на экране, — экран берёт её заново
+    if(((e && e.payload) || {}).error === 'over_split') fbLoad(day.slice(0, 7), true).then(() => { if(ACC_VIEW === 'finday') fbPaint(); }).catch(() => {});
     return t;
   }
 }
@@ -31171,8 +31206,10 @@ async function budRun(c, m, v){
     }
     case 'remove':
       if(!budCan({...c, kind: 'remove'})) throw budConflict();
-      if(x.kind === 'person') await budCall('/api/owner/finance/book/pay/person', {name: x.name, hidden: true, month: m});
-      else{
+      if(x.kind === 'person'){
+        try{ await budCall('/api/owner/finance/book/pay/person', {name: x.name, hidden: true, month: m}); }
+        catch(e){ const t = fbOnDistrict(e, x.name); if(t) throw budNo(t); throw e; }
+      }else{
         // за рентом встали машины (с другого экрана) — сервер не убирает (rent_has_cars): данные изменились
         try{ await budCall('/api/owner/finance/book/budget', {id: x.l.id}, 'DELETE'); }
         catch(e){ if(e && e.status === 409) throw budConflict(); throw e; }
@@ -31209,8 +31246,10 @@ async function budRun(c, m, v){
       // как депозит с «РП−»: расход из РП с отметкой «депозит», последний вопрос — «Чем платили?»
       const day = _dayIsoFor(0), pay = await fbAskPay(day.slice(0, 7), value, day);
       if(!pay) throw budNo('');
-      const r = await fbCrSend('/api/owner/finance/book/entry',
-        {day, book: 'rp', amount: value, comment: '', who: '', line: x.l.id, deposit: true, pay, as: _meName()});
+      let r;
+      try{ r = await fbCrSend('/api/owner/finance/book/entry',
+        {day, book: 'rp', amount: value, comment: '', who: '', line: x.l.id, deposit: true, pay, as: _meName()}); }
+      catch(e){ const t = fbCrErr(e); if(t) throw budNo(t); throw e; }
       if(!r) throw budNo('');
       if(r.book) fbApply(r.book);
       return;
@@ -32232,6 +32271,13 @@ async function fbPayOrder(names, role, district){
     fbBudRepaint();
   }catch(e){ _toast('Порядок не сохранился'); fbBudRepaint(); }
 }
+// Водителя, который стоит на районе, из зарплат не убрать (409 on_district): в ведомости он пропал бы, а на
+// районе остался (владелец, 27 дек 2026: «почему не синхронизировано у нас, кто на каком районе, вместе с
+// зарплатной ведомостью?»). Уезжает — «В архив уехавших», и его нет ни там, ни там. Пусто — отказ не об этом.
+function fbOnDistrict(e, name){
+  const p = (e && e.payload) || {};
+  return p.error === 'on_district' ? `${String(name).split(' · ')[0]} на районе${p.code ? ' ' + p.code : ''} — сначала в архив уехавших` : '';
+}
 async function fbPersonHideBud(name){
   if(!await askDialog('Убрать из зарплат?', `${name} пропадёт из списка. Записи о выплатах останутся в книге.`,
                       'Убрать', 'Вернуться назад', 'bad')) return;
@@ -32241,7 +32287,7 @@ async function fbPersonHideBud(name){
     FB.edit = null;
     if(res.book){ fbApply(res.book); fbPaint(); }
     fbBudRepaint();
-  }catch(e){ _toast('Не удалось убрать'); }
+  }catch(e){ _toast(fbOnDistrict(e, name) || 'Не удалось убрать'); }
 }
 // Перерисовать список бюджета или тело открытой страницы — прокрутка на месте.
 function fbBudRepaint(){
@@ -32901,20 +32947,22 @@ async function fbBOk(kind, day){
 // истории пишем, что брали и сколько».
 // Сумма одна; из стопки Барракуды — сколько там есть; не хватило — вопрос.
 // Сервер делит так же и отказывает, если в выбранной стопке столько нет
-// (409 not_enough): тогда вопрос повторяется с его остатками. true — записано.
+// (409 not_enough): тогда вопрос повторяется с его остатками. later_pay — на эту
+// оплату хватает, но взять её с Барракуды значит оставить без денег оплату одного
+// из следующих дней: отказ словами. true — записано.
 async function fbPayB(day, amount, asked, preset){
   if(amount !== null && amount !== undefined && !(amount >= 0)){ _toast('Нужно число'); return false; }
   if(!asked && !await fbAskDay(day, 'Оплатили Барракуде')) return false;
-  let pick = {src: '', rp: 0, force: false}, info = amount > 0 ? fbBShort(day, amount) : null;
+  let pick = {src: '', rp: 0}, info = amount > 0 ? fbBShort(day, amount) : null;
   if(info && info.short > 0){
     // источник уже выбран на подэкране «Кассы дня» — не спрашивать; не хватит — сервер скажет, спросим окном
-    if(preset && preset.src) pick = {src: preset.src, rp: +preset.rp || 0, force: false};
+    if(preset && preset.src) pick = {src: preset.src, rp: +preset.rp || 0};
     else { pick = await fbAskBSrc(info); if(!pick) return false; }
   }
   for(let turn = 0; turn < 3; turn++){
     try{
       const res = await ownerApi.ownerFetch('/api/owner/finance/book/day/pay',
-        {method: 'POST', body: {day, pay: amount, src: pick.src, rp: pick.rp, force: !!pick.force, as: _meName()}});
+        {method: 'POST', body: {day, pay: amount, src: pick.src, rp: pick.rp, as: _meName()}});
       try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
       if(res.book){ fbApply(res.book); fbPaint(); }
       if(ACC_VIEW === 'finb') fbDayReload();
@@ -32928,7 +32976,9 @@ async function fbPayB(day, amount, asked, preset){
         pick = await fbAskBSrc(info); if(!pick) return false;
         continue;
       }
-      _toast(p.error === 'future' ? 'Этот день ещё не наступил' : p.error === 'bad_split' ? 'Из РП больше, чем не хватает' : 'Не удалось сохранить');
+      // later_pay: деньгами Барракуды, что нужны этой оплате, уже оплачен один из следующих дней, и заменить их нечем
+      _toast(p.error === 'future' ? 'Этот день ещё не наступил' : p.error === 'bad_split' ? 'Из РП больше, чем не хватает'
+        : p.error === 'later_pay' ? `На счёте ${FB_MV_T[p.from]} не хватает средств на оплату за ${fbDayT(p.day)}` : 'Не удалось сохранить');
       return false;
     }
   }
@@ -32944,32 +32994,32 @@ function fbBShort(day, amount){
   const b = fbBook(day.slice(0, 7)), d = fbDayOf(b, day); if(!d) return null;
   const n = v => +v || 0, r2 = v => Math.round(v * 100) / 100, P = fbBParts(d, b);
   const bHave = Math.max(0, P.from + P.aside + P.mvB), fromB = Math.min(amount, bHave), short = r2(amount - fromB);
-  const np = r2(n(d.stack_np) + n(d.pay_b_extra)), rp = r2(n(d.stack_rp) + n(d.pay_rp));
+  const np = r2(fbLow(b, 'np', day).have + n(d.pay_b_extra)), rp = r2(fbLow(b, 'rp', day).have + n(d.pay_rp));
   const wait = (b.days || []).filter(x => x.pending && x.day <= day && n(x.base) > 0);
   const m = d.manual || {};
   return {day, amount, bHave, fromB, short, np, rp, wait, cur: {src: m.pay_src || '', rp: n(m.pay_rp)}};
 }
 // Окно «не хватает в стопке Барракуды»: три источника карточками — из ЧП, из
 // РП, понемногу отовсюду. Предлагаем то, что покроет: ЧП, если в ней хватает
-// (возвращать не надо); иначе ЧП целиком и остальное из РП; иначе РП. Ни одна
-// не покрывает — записать можно, но окно говорит, какая стопка уйдёт в минус,
-// и кнопка краснеет. Ответ: {src, rp, force} или null — передумал.
+// (возвращать не надо); иначе ЧП целиком и остальное из РП; иначе РП. Не
+// покрывает ничего — выбрать нечего, «На счетах не хватает средств», кнопка
+// заперта (владелец, 27 дек 2026: «никаких минусов»; до этого дня здесь было
+// «Записать всё равно»). Ответ: {src, rp} или null — передумал.
 const FB_ICO_MIX = '<svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="7.5" height="13" rx="2"/><rect x="13.5" y="5.5" width="7.5" height="13" rx="2"/><path d="M10.5 12h3"/></svg>';
 function fbAskBSrc(info){
   return new Promise(resolve => {
     closePinPop();
     const r2 = v => Math.round(v * 100) / 100, short = r2(info.short), npHave = r2(info.np), rpHave = r2(info.rp);
     // Источник, где не хватает, выбрать нельзя (владелец, 3 окт 2026: «если там
-    // не хватает — не давай выбрать вообще»). Не хватает нигде — выбирать можно
-    // всё, кнопка станет «Записать всё равно».
+    // не хватает — не давай выбрать вообще»).
     const canNp = npHave + 0.005 >= short, canRp = rpHave + 0.005 >= short;
     const canMix = npHave > 0.005 && rpHave > 0.005 && npHave + rpHave + 0.005 >= short;
     const any = canNp || canRp || canMix;
-    const can = {np: canNp || !any, rp: canRp || !any, mix: canMix || !any};
-    let src = canNp ? 'np' : canMix ? 'mix' : canRp ? 'rp' : 'np';
+    const can = {np: canNp, rp: canRp, mix: canMix};
+    let src = canNp ? 'np' : canMix ? 'mix' : canRp ? 'rp' : '';
     // поля «понемногу»: из ЧП сколько есть, остальное из РП — и ни одно не больше своего счёта
     const clampNp = v => { let a = r2(Math.min(Math.max(0, v), short, Math.max(0, npHave))), b = r2(short - a);
-      if(b > rpHave + 0.005 && any){ b = r2(Math.max(0, rpHave)); a = r2(short - b); } return [a, b]; };
+      if(b > rpHave + 0.005){ b = r2(Math.max(0, rpHave)); a = r2(short - b); } return [a, b]; };
     let [mixNp, mixRp] = clampNp(npHave);
     // правка записанной оплаты — с тем выбором, что был, если он ещё возможен
     if(info.cur && can[info.cur.src]) src = info.cur.src;
@@ -33011,7 +33061,7 @@ function fbAskBSrc(info){
     document.body.append(back, box);
     const $ = q => box.querySelector(q);
     const num = id => { const v = +String(($('#' + id) || {}).value || '').replace(/\s/g, '').replace(',', '.'); return Number.isNaN(v) ? 0 : v; };
-    const parts = () => src === 'np' ? {np: short, rp: 0} : src === 'rp' ? {np: 0, rp: short} : {np: num('fbMixNp'), rp: num('fbMixRp')};
+    const parts = () => src === 'np' ? {np: short, rp: 0} : src === 'rp' ? {np: 0, rp: short} : src ? {np: num('fbMixNp'), rp: num('fbMixRp')} : {np: 0, rp: 0};
     const q = v => `${fbFmt(v)}<u>AED</u>`;
     const paint = () => {
       box.querySelectorAll('.crw-ask-r').forEach(el => { el.classList.toggle('main', el.dataset.src === src); el.classList.toggle('off', !can[el.dataset.src]); });
@@ -33019,26 +33069,18 @@ function fbAskBSrc(info){
       const mixOn = src === 'mix';
       $('#fbMixNp').disabled = !mixOn; $('#fbMixRp').disabled = !mixOn;
       if(!mixOn){ $('#fbMixNp').value = fbFmt(src === 'np' ? short : 0); $('#fbMixRp').value = fbFmt(src === 'rp' ? short : 0); }
-      const p = parts(), lackNp = r2(p.np - npHave), lackRp = r2(p.rp - rpHave);
+      const p = parts();
       $('[data-q="np"]').innerHTML = q(short); $('[data-q="rp"]').innerHTML = q(short);
       // справа у всех одна и та же сумма — строка не меняет высоту при выборе
       $('[data-q="mix"]').innerHTML = q(src === 'mix' ? r2(p.np + p.rp) : short);
       $('[data-sub="np"]').textContent = `в ЧП ${fbFmt(npHave)}`;
       $('[data-sub="rp"]').textContent = `в РП ${fbFmt(rpHave)}`;
-      $('[data-sub="mix"]').textContent = `ЧП ${fbFmt(mixNp)} · РП ${fbFmt(mixRp)}`;
-      let note = '', bad = false;
-      if(src === 'mix' && Math.abs(p.np + p.rp - short) > 0.005){ note = `Вместе должно быть ${fbFmt(short)} AED`; bad = true; }
-      else{
-        const lacks = [];
-        if(lackNp > 0.005) lacks.push(`ЧП уйдёт в минус на ${fbFmt(lackNp)}`);
-        if(lackRp > 0.005) lacks.push(`РП уйдёт в минус на ${fbFmt(lackRp)}`);
-        note = lacks.join(' · ');
-      }
+      // не хватает и вместе — раскладывать нечего: в строке оба остатка
+      $('[data-sub="mix"]').textContent = any ? `ЧП ${fbFmt(mixNp)} · РП ${fbFmt(mixRp)}` : `вместе ${fbFmt(r2(Math.max(0, npHave) + Math.max(0, rpHave)))}`;
+      const note = !any ? 'На счетах не хватает средств'
+        : src === 'mix' && Math.abs(p.np + p.rp - short) > 0.005 ? `Вместе должно быть ${fbFmt(short)} AED` : '';
       $('#fbBsrcNote').textContent = note;
-      const ok = $('#askOk');
-      ok.disabled = bad;
-      ok.textContent = !bad && note ? 'Записать всё равно' : 'Записать оплату';
-      ok.classList.toggle('bad', !bad && !!note); ok.classList.toggle('go', bad || !note);
+      $('#askOk').disabled = !!note;
     };
     box.querySelectorAll('.crw-ask-r').forEach(el => el.onclick = () => {
       if(!can[el.dataset.src]) return;
@@ -33051,9 +33093,9 @@ function fbAskBSrc(info){
     $('#fbMixNp').oninput = () => { [mixNp, mixRp] = clampNp(num('fbMixNp')); $('#fbMixRp').value = fbFmt(mixRp); paint(); };
     $('#fbMixRp').oninput = () => { [mixNp, mixRp] = clampNp(short - Math.min(Math.max(0, num('fbMixRp')), short, Math.max(0, rpHave))); $('#fbMixNp').value = fbFmt(mixNp); paint(); };
     $('#askOk').onclick = () => {
-      const p = parts(), force = p.np > npHave + 0.005 || p.rp > rpHave + 0.005;
+      const p = parts();
       closePinPop();
-      resolve({src, rp: src === 'mix' ? r2(p.rp) : (src === 'rp' ? short : 0), force});
+      resolve({src, rp: src === 'mix' ? r2(p.rp) : (src === 'rp' ? short : 0)});
     };
     $('#askNo').onclick = () => { closePinPop(); resolve(null); };
     if(src === 'mix'){ $('#fbMixNp').value = fbFmt(mixNp); $('#fbMixRp').value = fbFmt(mixRp); }
@@ -33853,7 +33895,8 @@ function fbMovePaint(force){
   if(fdKeep('mv')) return;
   const a = document.activeElement, f = document.querySelector('#fbPayBody .rp-transfer-form');
   const typing = !!(a && f && f.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName));
-  if(typing && !force && f.dataset.month === b.month) return;
+  // остатки на форме уже свежие (data-f, fbPaint) — по ним же и подпись над суммой с кнопкой
+  if(typing && !force && f.dataset.month === b.month){ fbMoveStep(); return; }
   fbMoveKeep();
   rpoPaint(fbMoveHtml(b), fbMoveDock(b), 'rp-transfer-dock');
   fbMoveStep();
@@ -33923,7 +33966,7 @@ function fbMoveHtml(b){
   const s = b.safe || {}, mv = FB.mv, cr = !!mv.cr, key = k => cr ? k + '_cr' : k;
   const acc = side => { const k = mv[side], v = s[key(k)];
     return `<button type="button" class="rp-account" onclick="fbMoveAsk('${side}')"><span class="rp-account-icon">${luc(FB_MV_I[k])}</span>
-      <span class="rp-account-copy"><small>${side === 'from' ? 'Откуда' : 'Куда'}</small><b>${FB_MV_T[k]}</b><span${v < 0 ? ' class="dn"' : ''}>${fbFmtN(v)} AED</span></span>${luc('chevron-down')}</button>`; };
+      <span class="rp-account-copy"><small>${side === 'from' ? 'Откуда' : 'Куда'}</small><b>${FB_MV_T[k]}</b><span data-f="safe.${key(k)}" data-fc="neg"${v < 0 ? ' class="dn"' : ''}>${fbFmtN(v)}<u> AED</u></span></span>${luc('chevron-down')}</button>`; };
   const seg = (on, t) => `<button type="button" role="tab" aria-selected="${cr === on ? 'true' : 'false'}" onclick="fbMoveCr(${on})">${t}</button>`;
   // с «Барракуды»: вместо месяца со стрелками — день, за который ляжет перевод; «Криптой» нет — у неё крипты
   // не бывает, и нажатие молча сменило бы «Куда» на ЧП
@@ -33952,16 +33995,37 @@ function fbMoveStepOf(){
   const c = document.getElementById('fbCmt-mv');
   return c && !c.value.trim() && !(FB.mv && FB.mv.seen) ? 'next' : 'save';
 }
+// Набрано больше, чем лежит на «Откуда», — чем это сказать; пусто — хватает. У перевода за прошедший
+// день (плюсом с «Барракуды») на счету могло лежать меньше, чем стоит на экране сейчас, — тогда называем
+// тот день и сумму.
+function fbMoveLack(){
+  const b = fbBook(FB.month), mv = FB.mv, v = fbAmt('fbAmt-mv'); if(!b || !mv || !(v > 0)) return '';
+  const day = mv.day || fbLineDay(b);
+  const low = mv.cr ? {have: fbCrHave(b.crypto || {}, day, mv.from)} : fbLow(b, mv.from, day);
+  if(v <= low.have + .005) return '';
+  return mv.day && !mv.cr && low.day < b.today && low.have < (+(b.safe || {})[mv.from] || 0) - .005
+    ? `${fbDayT(low.day)} на счёте было ${fbFmt(low.have)} AED` : 'На счёте не хватает средств';
+}
+// Подпись над суммой становится отказом на том же месте: строка не прыгает, поле и набранное целы
+function fbLackPaint(cap, inp, lack, name){
+  if(!cap) return;
+  if(lack && !cap.classList.contains('fb-lack')) try{ Telegram.WebApp.HapticFeedback.notificationOccurred('error'); }catch(e){}
+  cap.classList.toggle('fb-lack', !!lack);
+  cap.textContent = lack || name;
+  if(inp) inp.setAttribute('aria-invalid', String(!!lack));
+}
 function fbMoveStep(){
   const btn = document.getElementById('fbMvGo'), mv = FB.mv; if(!btn || !mv) return;
-  btn.disabled = !!FB.mvBusy || !(fbAmt('fbAmt-mv') > 0);
+  const lack = fbMoveLack();
+  fbLackPaint(document.querySelector('#fbPayBody .rp-transfer-amount > span'), document.getElementById('fbAmt-mv'), lack, 'Сумма перевода');
+  btn.disabled = !!FB.mvBusy || !(fbAmt('fbAmt-mv') > 0) || !!lack;
   if(FB.mvBusy) btn.textContent = 'Перевожу…';
   else if(fbMoveStepOf() === 'next') btn.textContent = 'Далее';
   else btn.innerHTML = `<span>Перевести${mv.cr ? ' криптой' : ''}<span class="rp-transfer-direction"> ${FB_MV_T[mv.from]} → ${FB_MV_T[mv.to]}</span></span>`;
 }
 function fbMoveNext(){
   const c = document.getElementById('fbCmt-mv'); if(!c || !FB.mv) return;
-  if(!(fbAmt('fbAmt-mv') > 0)){ const a = document.getElementById('fbAmt-mv'); if(a) a.focus(); return; }
+  if(!(fbAmt('fbAmt-mv') > 0) || fbMoveLack()){ const a = document.getElementById('fbAmt-mv'); if(a) a.focus(); return; }
   FB.mv.seen = true;
   c.focus();
   fbMoveStep();
@@ -33971,6 +34035,7 @@ async function fbMoveGo(){
   if(FB.mvBusy || !FB.mv) return;
   const b = fbBook(FB.month); if(!b) return;
   if(!(fbAmt('fbAmt-mv') > 0)){ _toast('Нужна сумма'); const a = document.getElementById('fbAmt-mv'); if(a) a.focus(); return; }
+  if(fbMoveLack()){ const a = document.getElementById('fbAmt-mv'); if(a) a.focus(); return; }
   if(fbMoveStepOf() === 'next'){ fbMoveNext(); return; }
   FB.mvBusy = true; fbMoveStep();
   try{ await fbMoveAdd(FB.mv.day || fbLineDay(b)); }
@@ -34019,49 +34084,41 @@ async function fbMoveAdd(day){
   if(!(amount > 0)){ _toast('Нужна сумма'); const a = document.getElementById('fbAmt-mv'); if(a) a.focus(); return; }
   if(from === to){ _toast('Откуда и куда — разные счета'); return; }
   if(!await fbAskDay(day, cr ? 'Перевод крипты между счетами' : 'Перевод между счетами')) return;
-  let force = false;
-  for(let turn = 0; turn < 2; turn++){
-    try{
-      // перевод криптой (pay: 'crypto') — из кармана в карман на кошельке; сервер в минус его не пустит и с force
-      const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
-        {method: 'POST', body: {day, book: 'mv', amount, comment, from, to, force, as: _meName(), ...(cr ? {pay: 'crypto'} : {})}});
-      const typed = String((document.getElementById('fbAmt-mv') || {}).value || '');   // как набрано — вернётся в поле после отмены
-      mv.amt = ''; mv.cmt = ''; mv.seen = false;
-      if(FB.mv === mv) ['fbAmt-mv', 'fbCmt-mv'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
-      try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-      if(res.book){ fbApply(res.book); fbPaint(); }
-      // Плюсом с «Барракуды»: итога на месте формы нет — сразу назад, на страницу того же дня, где в строке
-      // «Переведено из …» уже общая сумма; снизу — что сделано, без ещё одного числа. Вернулись на неё
-      // стрелкой раньше ответа — страница перечитывается на месте.
-      if(mv.day){
-        if(FB.mv === mv && FB.movePage && document.querySelector('#fbPayBody .rp-transfer-form')) FB.mvBack(true);
-        else if(ACC_VIEW === 'finb' && document.getElementById('finDayBody')) fbDayReload();
-        _toast(to === 'b' ? `Переведено из ${FB_MV_T[from]}` : from === 'b' ? `Переведено в ${FB_MV_T[to]}` : `${FB_MV_T[from]} → ${FB_MV_T[to]} · ${fbFmt(amount)} AED`);
-        return;
-      }
-      // На месте формы — итог перевода с отменой; ушли со страницы, пока шёл запрос, — только строка снизу
-      if(res.id && FB.movePage && document.querySelector('#fbPayBody .rp-transfer-form')){
-        fdOpen({page: 'mv', shell: 'rp', id: res.id, title: 'Переведено', sum: amount, sub: `${FB_MV_T[from]} → ${FB_MV_T[to]}${cr ? ' · криптой' : ''}`,
-                rows: bk => fbMoveDoneRows(bk, {id: res.id, day, comment, from, to, cr}),
-                undoT: 'Отменить перевод', undoneT: 'Перевод отменён',
-                ok: () => (FB.mvBack || accFinRP)(),
-                back: () => { FB.mv = {from, to, amt: typed, cmt: comment, seen: true, cr}; ACC_BACK = FB.mvBack || accFinRP; fbMovePaint(true); }});
-      }else{
-        fbMovePaint(true);
-        _toast(`${FB_MV_T[from]} → ${FB_MV_T[to]}${cr ? ' · криптой' : ''} · ${fbFmt(amount)} AED`);
-      }
-      return;
-    }catch(e){
-      const p = (e && e.payload) || {};
-      if(p.error === 'not_enough' && !force){
-        // в стопке столько нет: сказать сколько и спросить, переводить ли в минус
-        if(!await askDialog(`В ${p.from_t || FB_MV_T[from]} только ${fbFmt(p.have)} AED`, 'Перевести всё равно? Этот счёт уйдёт в минус.',
-                            'Перевести всё равно', 'Отмена', 'bad')) return;
-        force = true; continue;
-      }
-      _toast(p.error === 'bad_move' ? (cr ? 'Крипта переводится между РП и ЧП' : 'Откуда и куда — разные счета') : fbCrErr(e) || 'Не удалось перевести');
+  try{
+    // перевод криптой (pay: 'crypto') — из кармана в карман на кошельке. Больше, чем лежит на счету,
+    // сервер не переведёт ни наличными, ни криптой: набранное остаётся, остатки берём свежие
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
+      {method: 'POST', body: {day, book: 'mv', amount, comment, from, to, as: _meName(), ...(cr ? {pay: 'crypto'} : {})}});
+    const typed = String((document.getElementById('fbAmt-mv') || {}).value || '');   // как набрано — вернётся в поле после отмены
+    mv.amt = ''; mv.cmt = ''; mv.seen = false;
+    if(FB.mv === mv) ['fbAmt-mv', 'fbCmt-mv'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    if(res.book){ fbApply(res.book); fbPaint(); }
+    // Плюсом с «Барракуды»: итога на месте формы нет — сразу назад, на страницу того же дня, где в строке
+    // «Переведено из …» уже общая сумма; снизу — что сделано, без ещё одного числа. Вернулись на неё
+    // стрелкой раньше ответа — страница перечитывается на месте.
+    if(mv.day){
+      if(FB.mv === mv && FB.movePage && document.querySelector('#fbPayBody .rp-transfer-form')) FB.mvBack(true);
+      else if(ACC_VIEW === 'finb' && document.getElementById('finDayBody')) fbDayReload();
+      _toast(to === 'b' ? `Переведено из ${FB_MV_T[from]}` : from === 'b' ? `Переведено в ${FB_MV_T[to]}` : `${FB_MV_T[from]} → ${FB_MV_T[to]} · ${fbFmt(amount)} AED`);
       return;
     }
+    // На месте формы — итог перевода с отменой; ушли со страницы, пока шёл запрос, — только строка снизу
+    if(res.id && FB.movePage && document.querySelector('#fbPayBody .rp-transfer-form')){
+      fdOpen({page: 'mv', shell: 'rp', id: res.id, title: 'Переведено', sum: amount, sub: `${FB_MV_T[from]} → ${FB_MV_T[to]}${cr ? ' · криптой' : ''}`,
+              rows: bk => fbMoveDoneRows(bk, {id: res.id, day, comment, from, to, cr}),
+              undoT: 'Отменить перевод', undoneT: 'Перевод отменён',
+              ok: () => (FB.mvBack || accFinRP)(),
+              back: () => { FB.mv = {from, to, amt: typed, cmt: comment, seen: true, cr}; ACC_BACK = FB.mvBack || accFinRP; fbMovePaint(true); }});
+    }else{
+      fbMovePaint(true);
+      _toast(`${FB_MV_T[from]} → ${FB_MV_T[to]}${cr ? ' · криптой' : ''} · ${fbFmt(amount)} AED`);
+    }
+    return;
+  }catch(e){
+    const p = (e && e.payload) || {};
+    _toast(p.error === 'bad_move' ? (cr ? 'Крипта переводится между РП и ЧП' : 'Откуда и куда — разные счета') : fbCrErr(e) || 'Не удалось перевести');
+    if(p.error === 'not_enough' || p.error === 'no_crypto') try{ await fbLoad(FB.month, true); fbPaint(); if(FB.movePage && FB.mv === mv) fbMoveStep(); }catch(e2){}
   }
 }
 // Страница РП+ (владелец, 5 окт 2026): плитки месяца и «Доп. РП+»; список
@@ -40432,7 +40489,7 @@ function fbNpStepOf(){
 }
 function fbNpNext(){
   const a = FB.npAct; if(!a) return;
-  if(!(fbAmt('fbNpAmt') > 0)){ const n = document.getElementById('fbNpAmt'); if(n) n.focus(); return; }
+  if(!(fbAmt('fbNpAmt') > 0) || fbNpLack()){ const n = document.getElementById('fbNpAmt'); if(n) n.focus(); return; }
   const id = fbNpStepOf(), el = id ? document.getElementById(id) : null;
   if(!el){ const cur = document.activeElement; if(cur && cur.blur) cur.blur(); return; }   // шагов больше нет: клавиатура уходит, кнопка дела на месте
   (a.seen = a.seen || {})[id === 'fbNpWho' ? 'who' : 'cmt'] = true;
@@ -40440,10 +40497,16 @@ function fbNpNext(){
   fbNpActFoot();
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
-// Кнопка в подвале живёт суммой и шагом: пока суммы нет — заперта
+// Набрано больше, чем в ЧП наличными. Криптой — не здесь: деньги с кошелька уже ушли, спросит сервер
+function fbNpLack(){
+  const a = FB.npAct, b = fbBook(FB.month), v = fbAmt('fbNpAmt');
+  return a && b && a.pay !== 'crypto' && v > fbLow(b, 'np', fbLineDay(b)).have + .005 ? 'На счёте не хватает средств' : '';
+}
+// Кнопка в подвале живёт суммой и шагом: пока суммы нет или столько нет на счету — заперта
 function fbNpActFoot(){
   const a = FB.npAct, btn = document.getElementById('fbNpGo'); if(!a || !btn) return;
-  const v = fbAmt('fbNpAmt'), ok = v > 0;
+  const v = fbAmt('fbNpAmt'), lack = fbNpLack(), ok = v > 0 && !lack;
+  fbLackPaint(document.querySelector('#apScroll .ap-amount-field > span'), document.getElementById('fbNpAmt'), lack, a.kind === 'mv' ? 'Сумма перевода' : 'Сумма');
   btn.disabled = !!a.busy || !ok;
   btn.textContent = a.busy ? (a.kind === 'mv' ? 'Перевожу…' : 'Забираю…')
     : fbNpStepOf() ? 'Далее'
@@ -40454,6 +40517,7 @@ async function fbNpActGo(){
   const day = FB.month === fbMonthNow() ? b.today : b.last;
   const amount = fbAmt('fbNpAmt');
   if(!(amount > 0)){ _toast('Нужна сумма'); const n = document.getElementById('fbNpAmt'); if(n) n.focus(); return; }
+  if(fbNpLack()){ const n = document.getElementById('fbNpAmt'); if(n) n.focus(); return; }
   if(fbNpStepOf()){ fbNpNext(); return; }
   const take = a.kind === 'take', to = a.to, cr = take && a.pay === 'crypto';
   const comment = fbTxt('fbNpCmt'), who = take ? fbTxt('fbNpWho') : '';
@@ -40471,7 +40535,7 @@ async function fbNpActGo(){
         if(!res) return;
         if(res.book) fbApply(res.book);
         id = res.id || '';
-      }catch(e){ _toast(fbCrErr(e) || 'Не удалось забрать'); return; }
+      }catch(e){ await fbNpRefused(e, 'Не удалось забрать'); return; }
     }else{
       const res = await fbNpTransfer(day, amount, comment, to);
       if(!res) return;
@@ -40500,27 +40564,20 @@ function fbNpDoneRows(b, x){
           x.cr ? ['На счёте ЧП криптой', fdAed(s.np_cr, 'safe.np_cr')] : ['На счёте ЧП', fdAed(s.np, 'safe.np')],
           x.take ? null : [`На счёте ${FB_MV_T[x.to]}`, fdAed(s[x.to], 'safe.' + x.to)]];
 }
-// Перевод из ЧП в другую стопку: в ЧП не хватает — вопрос «перевести всё равно».
-// Отдаёт ответ сервера (с id записи — по нему итог умеет отменить перевод) или null.
+// Перевод из ЧП в другую стопку. Отдаёт ответ сервера (с id записи — по нему итог умеет отменить
+// перевод) или null: в ЧП столько нет (до 27 дек 2026 здесь был вопрос «Перевести всё равно?»).
 async function fbNpTransfer(day, amount, comment, to){
-  let force = false;
-  for(let turn = 0; turn < 2; turn++){
-    try{
-      const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
-        {method: 'POST', body: {day, book: 'mv', amount, comment, from: 'np', to, force, as: _meName()}});
-      if(res.book) fbApply(res.book);
-      return res || {};
-    }catch(e){
-      const p = (e && e.payload) || {};
-      if(p.error === 'not_enough' && !force){
-        if(!await askDialog(`В ЧП только ${fbFmt(p.have)} AED`, 'Перевести всё равно? ЧП уйдёт в минус.', 'Перевести всё равно', 'Отмена', 'bad')) return null;
-        force = true; continue;
-      }
-      _toast(fbCrErr(e) || 'Не удалось перевести');
-      return null;
-    }
-  }
-  return null;
+  try{
+    const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
+      {method: 'POST', body: {day, book: 'mv', amount, comment, from: 'np', to, as: _meName()}});
+    if(res.book) fbApply(res.book);
+    return res || {};
+  }catch(e){ await fbNpRefused(e, 'Не удалось перевести'); return null; }
+}
+// Отказ: слова снизу; в ЧП уже меньше, чем на экране, — остаток под заголовком берём свежий
+async function fbNpRefused(e, t){
+  _toast(fbCrErr(e) || t);
+  if(((e && e.payload) || {}).error === 'not_enough') try{ await fbLoad(FB.month, true); fbNpActSub(); fbPaint(); }catch(e2){}
 }
 
 (function initWalBlock(){
@@ -47069,7 +47126,7 @@ async function walReconCash(id){
     _toast(`Оплачено наличными · ${fbFmt(x.amount)} AED`);
   }catch(e){
     const p = (e && e.payload) || {};
-    _toast(p.error === 'not_found' ? 'Записи уже нет' : p.error === 'from_report' ? 'Эта трата — из отчёта кошелька' : 'Не удалось записать');
+    _toast(p.error === 'not_found' ? 'Записи уже нет' : p.error === 'from_report' ? 'Эта трата — из отчёта кошелька' : fbCrErr(e) || 'Не удалось записать');
   }
   WAL_RC_BUSY = ''; await walReconAfter('');
 }
@@ -59260,7 +59317,11 @@ async function crewLinkAddGo(){
     CREW = await ownerApi.ownerFetch('/api/owner/drivers/add', {method: 'POST', body: {name, district: CREW_ADD_D, as: _meName()}});
     CREW_D = _copy(CREW); crewRender();
     await crewLinkIssue(name, false, true);
-  }catch(e){ closePinPop(); _toast('Не удалось добавить'); }
+  }catch(e){
+    closePinPop();
+    // уехавшего район не покажет: сначала «Вернулся» в архиве уехавших (сервер, 409 away)
+    _toast(((e && e.payload) || {}).error === 'away' ? `${name} в архиве уехавших — сначала «Вернулся»` : 'Не удалось добавить');
+  }
 }
 
 

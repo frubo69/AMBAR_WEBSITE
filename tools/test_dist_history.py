@@ -81,13 +81,17 @@ async def main():
         h = await get(HIST, days=30)
         eq("история пуста: ни сбора, ни распределения", (h["n"], h["events"], h["dist"]), (0, [], []))
         st, r = await post(OK, {"day": D(2), "aside": 100, "collected": 50, "as": "Старший"})
+        eq("выручки у дня нет — раскладывать нечего: 409, в журнале пусто (27 дек 2026)",
+           (st, r.get("error"), r.get("base"), (await get(HIST, days=30))["dist"]), (409, "over_split", 0, []))
+        for k, v in ((2, 1000), (1, 500)): await db.fin_day_set(D(k), {"handed_fact": v})          # выручка — «собрал по факту»
+        st, r = await post(OK, {"day": D(2), "aside": 100, "collected": 50, "as": "Старший"})
         eq("подтвердили D-2", (st, r.get("ok")), (200, True))
         h = await get(HIST, days=30); e = h["dist"][0]
         eq("одна запись: подтверждено, раскладка, кто", (len(h["dist"]), e["kind"], e["day"], e["aside"], e["collected"], e["by"], e["again"]),
            (1, "ok", D(2), 100, 50, "Старший", False))
         # с 12 дек 2026 крипту в раскладку не вписывают: в записи — вся крипта дня, она вся в РП этим днём (здесь её нет)
         eq("в записи — крипта дня; «РП+ криптой» числом и «закрыто криптой» в ней нет", (e["cr_in"], e["collected_cr"], "cr_cover" in e), (0, None, False))
-        eq("выручка и ЧП дня на момент подтверждения — из книги", (e["base"], e["np_plus"] is not None, isinstance(e["id"], str) and not e["id"].startswith("ok:")), (0, True, True))
+        eq("выручка и ЧП дня на момент подтверждения — из книги", (e["base"], e["np_plus"] is not None, isinstance(e["id"], str) and not e["id"].startswith("ok:")), (1000, True, True))
         eq("сбор не тронут", (h["n"], h["events"]), (0, []))
 
         print("── Правка раскладки подтверждённого дня ─────────────────────────")

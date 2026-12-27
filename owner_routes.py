@@ -1905,7 +1905,9 @@ def _invite_link(username: str, code: str) -> str:
 @require_owner
 async def handle_drivers_add(request):
     """POST {name, district, test?} — завести водителя. Телефон появится после
-    привязки по ссылке."""
+    привязки по ссылке. Водитель с таким именем в архиве уехавших — 409 away:
+    район его не показал бы, а на его телефоне была бы одна игра (drv_gone).
+    Сначала «Вернулся» в архиве: кто стоял на районе, появится там сам."""
     try:
         body = await request.json()
     except Exception:
@@ -1916,6 +1918,9 @@ async def handle_drivers_add(request):
         return web.json_response({"error": "bad_name"}, status=400, headers=CORS_HEADERS)
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
+    import finance_routes as fin
+    if not body.get("test") and (уехал := await fin.away_today(name)):
+        return web.json_response({"error": "away", "gone": уехал["gone"]}, status=409, headers=CORS_HEADERS)
     await db.driver_add(name, district, request.get("owner_id") or 0, bool(body.get("test")))
     await staff.sync(force=True)
     log.info(f"[staff] заведён водитель {name} · {OFFICE_CODES.get(district)} ({request.get('owner_id')})")
@@ -6080,7 +6085,7 @@ CHK_PLAN = [
     ("fin_req",     12.0, 12.0, False),   # просьба завершить без сканирования — горит с минуты просьбы
     ("noscan",      12.0, 12.0, False),   # горит с минуты приёмки; срок — сама приёмка
     ("audit",       12.0, 12.0, False),   # горит с минуты завершения ревизии
-    ("audit_self",  12.5, 12.5, False),   # саморевизия недели: час — понедельника, красная, пока её не проведут
+    ("audit_self",  12.5, 12.5, False),   # саморевизия недели, пока она обязательна: час — понедельника, красная, пока её не проведут
     ("audit_drv",   12.0, 12.0, False),   # ревизию провёл водитель — горит, пока старший её не посмотрел
     ("unscanned_left", 12.0, 12.0, False),  # остаток без кодов после приёмки — пока он на полке
     ("short_open",  12.0, 12.0, False),   # недовоз по заявке Барракуде — пока бутылки не внесены
@@ -6795,9 +6800,15 @@ async def handle_checklist(request):
     # алерт проверить саморевизию»). Одна строка на все районы, где её ещё ждут;
     # в понедельник до 12:30 — впереди, дальше красная и назавтра тоже. Района,
     # где водитель один, в ней нет: первый от саморевизии освобождён.
+    #
+    # Только пока саморевизия обязательна — держит смену (AUDIT_HOLDS_SHIFT). С 21 дек
+    # 2026 не держит, водитель её не проводит, и снять строку было нечем (владелец,
+    # 27 дек 2026: «сейчас пока саморевизия для открытия смены не обязательно. Убери
+    # алерт из чек-листа на нее, а то его, получается, никак не снять»). Вернут
+    # замок — вернётся и она.
     try:
-        import driver_audit
-        ждём_сами = [o for o in OFFICE_IDS if driver_audit.weekly_due(o, day)
+        import driver_audit, driver_routes
+        ждём_сами = [o for o in OFFICE_IDS if driver_routes.AUDIT_HOLDS_SHIFT and driver_audit.weekly_due(o, day)
                      and len(staff.here(staff.DISTRICT_DRIVERS.get(o) or [])) > 1]
         if ждём_сами:
             провели = await driver_audit.weekly_done(day)

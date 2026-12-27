@@ -982,8 +982,32 @@ def _removed(d: dict) -> bool:
     бюджете и листе премий его нет, как и раньше. Уехал ли он — вопрос периодов
     работы: убранный с закрытым периодом стоит в архиве уехавших (_away_rows по
     _people(hidden=True)), и «Вернулся» снимает hidden; убранный без отъезда
-    (старые офисные записи без периодов) — нигде."""
+    (старые офисные записи без периодов) — нигде. Водителя, который стоит на
+    районе, пометка не прячет (_drivers_here)."""
     return bool(d.get("hidden"))
+
+
+# hidden и след первой версии архива (hidden_from / hidden_at / gone) — снимаются вместе
+HIDDEN_MARKS = ["hidden", "hidden_from", "hidden_at", "gone"]
+
+
+def _drivers_here(by_name: dict) -> set:
+    """Водители, которые сейчас стоят на районах: есть в реестре и не в отъезде —
+    тот же ответ, что на странице «Кто на каком районе» (уехавших и она узнаёт по
+    этим же периодам, config_staff.sync_away). by_name — {имя: запись зарплат}.
+
+    Владелец, 27 дек 2026: «почему не синхронизировано у нас, кто на каком районе,
+    вместе с зарплатной ведомостью?» Водителя убрали из зарплат, а уехавшим не
+    отметили: на районе он стоял, а ни в ведомости, ни в архиве его не было —
+    районы пометку hidden не читают. Теперь кто на районе — тот в ведомости."""
+    import config_staff as staff
+    try:
+        names = {str(d.get("name")) for d in staff.all_drivers() if d.get("name")}
+    except Exception as e:                        # noqa: BLE001
+        log.warning(f"[fin] водители не прочитаны: {e}")
+        return set()
+    today = _biz_day()
+    return {n for n in names if not _away_of((by_name.get(n) or {}).get("work"), today)}
 
 
 def _people(docs: list, dupes: list | None = None, hidden: bool = False) -> list[dict]:
@@ -1001,6 +1025,7 @@ def _people(docs: list, dupes: list | None = None, hidden: bool = False) -> list
     docs = sorted(docs, key=lambda d: str(d.get("created") or d.get("at") or ""))
     by_name = {str(d.get("_id")): d for d in docs}
     out, seen = [], {}
+    на_районах = _drivers_here(by_name)
     try:
         водители = {str(d.get("name")) for d in staff.all_drivers() if d.get("name")}
     except Exception as e:                        # noqa: BLE001
@@ -1042,7 +1067,7 @@ def _people(docs: list, dupes: list | None = None, hidden: bool = False) -> list
             return
         d = by_name.get(name) or {}
         seen[name] = {"role": d.get("role") or role, "roster": roster}
-        if _removed(d) and not hidden:
+        if _removed(d) and not hidden and name not in на_районах:
             return                                # hidden=True — вместе с убранными (архив)
         out.append(dict(name=name, title=title or name, role=d.get("role") or role,
                         manual=bool(d.get("manual")),
@@ -1877,6 +1902,10 @@ async def build(month: str, depth: int = 0, light: bool = False) -> dict:
                                     for d in days if sd <= d <= today}},
                 # депозиты за все месяцы: что лежит у контрагентов и что вернулось
                 deposits=await _deposits())
+    if light:
+        # строки дней, из которых книга сосчитана, — проверке «что станет со счетами»
+        # (_after); наружу лёгкая книга не уходит
+        book["_rows"] = rows
     if not light:
         book["pay"] = await _payroll(month, days, today, entries, work, fx["usd"], tr_meals)
         book["pay"].update(fx)
@@ -2068,6 +2097,95 @@ async def handle_analysis(request):
     return _json({"as_of": today, "first": first, "months": out})
 
 
+# ── Наличные счета сейфа: больше, чем лежит, не уходит ───────────────────────
+# Владелец, 27 дек 2026: «у меня лежит в РП 20 тысяч, я пытаюсь перевести 25.
+# Как это в минус уйдет? Он должен просто выдавать ошибку и писать: на счете не
+# хватает средств. Все, никаких минусов. Сколько денег есть, столько мы и
+# распределяем, столько мы и переводим. Столькими деньгами мы распоряжаемся,
+# никак иначе». До этого дня перевод и оплата Барракуде после вопроса «всё равно»
+# уводили счёт в минус, а «Забрать» из ЧП, расход из РП наличными и распределение
+# больше выручки — и без вопроса. Теперь сервер такой записи не принимает ни от
+# какой страницы; force у наличных не читается. Проверка и запись — под одним
+# замком (_CR_LOCK), как у крипты: иначе два запроса разом оба увидят остаток.
+#
+# Мимо правила — то, что говорит, как было, а не распоряжается деньгами: «Собрал
+# по факту», остатки на начало, «Вернуть» выручку к распределению (день тут же
+# подтверждают заново) и траты криптой (кошелёк — настоящий, _cr_gate).
+RP_OUT_STRICT = True          # и расход из РП наличными: по статье, аванс, долг, зарплата
+
+
+async def _books_from(day: str) -> list:
+    """Лёгкие книги с месяца дня day по сегодняшний, по порядку. Под _CR_LOCK у
+    того, кто зовёт: сборка книги этот замок не берёт."""
+    out, month, last = [], day[:7], max(day, _biz_day())[:7]
+    while month <= last:
+        out.append(await build(month, light=True))
+        month = _add_months(month + "-01", 1)[:7]
+    return out
+
+
+def _stack_low(books: list, day: str, k: str) -> tuple:
+    """Сколько наличных можно взять со счёта k записью дня day: не больше, чем на
+    нём лежит в этот день и в каждый следующий, — иначе он ушёл бы в минус задним
+    числом. Месяц, где остаток этого счёта на начало вписан руками, и месяцы после
+    него не в счёт: запись раньше их не двигает.
+    → (сколько, день, когда столько лежало; сегодня, если сегодня столько же)."""
+    today, дни = _biz_day(), []
+    for i, b in enumerate(books):
+        if i and ("safe_b_open" if k == "b" else k + "_open") in b["opening_explicit"]:
+            break
+        дни += [x for x in b["days"] if x["day"] >= day]
+    r = min(дни, key=lambda x: (calc._n(x["stack_" + k]), x["day"] != today))
+    return calc._n(r["stack_" + k]), r["day"]
+
+
+def _after(books: list, day: str, change) -> dict:
+    """Какие счета сейфа уйдут в минус, если строку дня day поправить: change меняет
+    её копию тем, что собираются записать, дальше считает то же ядро. Месяцы после —
+    с переносом из поправленного (вписанные руками остатки главнее, как в _opening).
+    → {счёт: первый день, когда ему не хватит}; пусто — хватает всем. В минус — это
+    меньше нуля и меньше, чем было: счёт, который в минусе и так, записям мимо него
+    не мешает."""
+    bad: dict = {}
+    carry = None
+    for b in books:
+        opening, rows = dict(b["opening"]), b["_rows"]
+        if carry is None:
+            rows = [dict(r) for r in rows]
+            for r in rows:
+                if r["day"] == day:
+                    change(r)
+        else:
+            opening.update({k: v for k, v in carry.items() if k not in b["opening_explicit"]})
+        res = calc.compute(rows, opening)
+        for was, now in zip(b["days"], res["days"]):
+            if now["day"] < day:
+                continue
+            for k in STACKS:
+                v = calc._n(now["stack_" + k])
+                if v < -0.005 and v < calc._n(was["stack_" + k]) - 0.005:
+                    bad.setdefault(k, now["day"])
+        end = calc.carry_from(res)
+        carry = {k: end[k] for k in ("safe_b_open", "rp_open", "np_open")}
+    return bad
+
+
+def _not_enough(books: list, day: str, k: str, error: str = "not_enough") -> dict:
+    """Тело отказа: какой счёт, сколько на нём есть и в какой день столько."""
+    have, when = _stack_low(books, day, k)
+    return {"error": error, "from": k, "from_t": STACK_T[k], "have": calc._i(max(0.0, have)), "day": when}
+
+
+async def _cash_check(day: str, k: str, amount: float) -> dict | None:
+    """Наличные уходят со счёта k записью дня day: перевод, «Забрать», расход из РП.
+    Хватает — None, иначе — тело отказа (409). День до начала учёта счетов не
+    трогает: расход по статье там ложится только в факт бюджета."""
+    if amount <= 0.005 or await _before_start(day):
+        return None
+    books = await _books_from(day)
+    return _not_enough(books, day, k) if amount > _stack_low(books, day, k)[0] + 0.005 else None
+
+
 # ── Крипта на кошельке: проверка перед записью ───────────────────────────────
 # Под _CR_LOCK у того, кто зовёт. None — можно, иначе тело отказа (409).
 async def _cr_spend_check(day: str, amount: float, pocket: str = "rp") -> dict | None:
@@ -2138,6 +2256,34 @@ async def _cr_gone(e: dict | None) -> None:
     wallet_routes._drop_cache()
 
 
+def _day_change(field: str, value, m: dict):
+    """Правка одного поля дня в строке книги — для _after: ставит туда то же, что
+    build поставит из базы; пустое значение поля распределения — предложение."""
+    def change(r):
+        if field == "pay":
+            r.update(pay=value, pay_src="", pay_rp=None)
+        elif field == "extra_rp":
+            r["extra_rp"] = calc._n(r["extra_rp"]) - calc._n(m.get("extra_rp")) + calc._n(value)
+        elif value is not None:
+            r[field] = value
+        else:
+            base = calc._n(r["handed"] if r.get("handed_fact") is None else r["handed_fact"])
+            r[field] = (0.0 if base <= 0 else bar_offer(base) if field == "aside"
+                        else _rp_offer(r["norm"], calc._n(r["cr_in"]), base, r["aside"]))
+    return change
+
+
+def _over_split(books: list, day: str, change) -> dict | None:
+    """Барракуде и в РП+ вместе — не больше выручки дня («сколько денег есть,
+    столько мы и распределяем»): остаток, ЧП за день, меньше нуля не бывает."""
+    r = dict(next(x for x in books[0]["_rows"] if x["day"] == day))
+    change(r)
+    base = calc._n(next(x for x in books[0]["days"] if x["day"] == day)["base"])
+    if calc._n(r["aside"]) + calc._n(r["collected"]) > max(0.0, base) + 0.005:
+        return {"error": "over_split", "base": calc._i(max(0.0, base))}
+    return None
+
+
 @require_owner
 async def handle_day_set(request):
     """POST {day, field, value, as} — одно ручное поле дня. value пустое —
@@ -2159,8 +2305,16 @@ async def handle_day_set(request):
         return _json(отказ, 409)
     who = _who(body)
     async with _CR_LOCK:
-        # День как он был — для журнала распределения (что было в поле)
-        m = ((await db.fin_days_get(day, day)).get(day) or {}) if field in DIST_FIELDS else {}
+        # День как он был — для журнала распределения (что было в поле) и для проверки счетов
+        m = (await db.fin_days_get(day, day)).get(day) or {}
+        if field in DIST_FIELDS + ("extra_rp", "pay"):
+            # правка поля двигает счета — в минус она их не уводит
+            books = await _books_from(day)
+            правка = _day_change(field, value, m)
+            if m.get("ok") and field in DIST_FIELDS and (отказ := _over_split(books, day, правка)):
+                return _json(отказ, 409)
+            if bad := _after(books, day, правка):
+                return _json(_not_enough(books, day, min(bad, key=bad.get)), 409)
         # Оплата этим путём — без источника: недостающее из ЧП, как было до
         # 3 окт 2026 (STAR теперь пишет оплату через /book/day/pay).
         src_fields = ["pay_src", "pay_rp", "pay_at", "pay_by"] if field == "pay" else []
@@ -2183,20 +2337,20 @@ async def handle_day_set(request):
 
 @require_owner
 async def handle_pay_b(request):
-    """POST {day, pay, src, rp, force, as} — оплата Барракуде за день одной
+    """POST {day, pay, src, rp, as} — оплата Барракуде за день одной
     суммой и откуда взято то, чего не хватило в её стопке (владелец, 3 окт
     2026: «пусть программа предлагает взять или из РП, или из ЧП, или понемногу
     отовсюду»): src 'np' — из ЧП, 'rp' — из РП, 'mix' — из РП rp, остальное из
     ЧП. pay пустое — снять оплату. Больше, чем лежит в ЧП или в РП по книге,
-    не взять — 409 not_enough с остатками; force — записать всё равно (стопка
-    уйдёт в минус, старший это видел и подтвердил)."""
+    не взять — 409 not_enough с остатками; «записать всё равно» нет с 27 дек
+    2026 (владелец: «никаких минусов»). Взятое с Барракуды оставит без денег
+    оплату следующего дня — 409 later_pay {from, day}."""
     try:
         body = await request.json()
         day = _day_arg(body.get("day"))
         pay = _num(body.get("pay"))
         src = str(body.get("src") or "")
         rp_part = _num(body.get("rp")) or 0
-        force = bool(body.get("force"))
         if src not in PAY_SRC or (pay is not None and pay < 0) or rp_part < 0:
             return _json({"error": "bad_request"}, 400)
     except Exception:                             # noqa: BLE001
@@ -2208,40 +2362,49 @@ async def handle_pay_b(request):
     who = _who(body)
     month = day[:7]
     from_b = from_np = from_rp = 0.0
-    if pay is None:
-        await db.fin_day_set(day, {"by": who}, unset=["pay", "pay_src", "pay_rp", "pay_at", "pay_by"])
-    else:
-        book = await build(month, light=True)
-        r = next(x for x in book["days"] if x["day"] == day)
-        # стопки без сегодняшней оплаты — что лежало в сейфе, когда платили
-        b_have = calc._n(r["stack_b"]) + calc._n(r["pay_b"])
-        np_have = calc._n(r["stack_np"]) + calc._n(r["pay_b_extra"])
-        rp_have = calc._n(r["stack_rp"]) + calc._n(r["pay_rp"])
-        from_b = min(pay, max(0.0, b_have))
-        short = round(pay - from_b, 2)
-        if src == "rp":
-            from_rp = short
-        elif src == "mix":
-            if rp_part > short + 0.005:
-                return _json({"error": "bad_split", "short": short}, 400)
-            from_rp = round(rp_part, 2)
-        from_np = round(short - from_rp, 2)
-        if not force and (from_rp > rp_have + 0.005 or from_np > np_have + 0.005):
-            return _json({"error": "not_enough", "pay": pay, "short": short, "b": calc._i(b_have),
-                          "np": calc._i(np_have), "rp": calc._i(rp_have),
-                          "from_np": calc._i(from_np), "from_rp": calc._i(from_rp)}, 409)
-        fields = {"pay": pay, "pay_src": src if short > 0 else "", "pay_at": datetime.now(timezone.utc),
-                  "pay_by": who, "by": who}
-        unset = []
-        if src == "mix" and short > 0:
-            fields["pay_rp"] = round(from_rp, 2)
+    async with _CR_LOCK:
+        if pay is None:
+            await db.fin_day_set(day, {"by": who}, unset=["pay", "pay_src", "pay_rp", "pay_at", "pay_by"])
         else:
-            unset.append("pay_rp")
-        await db.fin_day_set(day, fields, unset=unset or None)
+            books = await _books_from(day)
+            r = next(x for x in books[0]["days"] if x["day"] == day)
+            # Барракуда без сегодняшней оплаты — что лежало на её счету, когда платили
+            b_have = calc._n(r["stack_b"]) + calc._n(r["pay_b"])
+            from_b = min(pay, max(0.0, b_have))
+            short = round(pay - from_b, 2)
+            if src == "rp":
+                from_rp = short
+            elif src == "mix":
+                if rp_part > short + 0.005:
+                    return _json({"error": "bad_split", "short": short}, 400)
+                from_rp = round(rp_part, 2)
+            from_np = round(short - from_rp, 2)
+            mix = src == "mix" and short > 0
+            if bad := _after(books, day, lambda x: x.update(
+                    pay=pay, pay_src=src if short > 0 else "", pay_rp=round(from_rp, 2) if mix else None)):
+                # сколько можно взять на эту оплату с ЧП и с РП — без прежней оплаты этого же дня
+                np_have = max(0.0, _stack_low(books, day, "np")[0] + calc._n(r["pay_b_extra"]))
+                rp_have = max(0.0, _stack_low(books, day, "rp")[0] + calc._n(r["pay_rp"]))
+                if from_np > np_have + 0.005 or from_rp > rp_have + 0.005:
+                    return _json({"error": "not_enough", "pay": pay, "short": short, "b": calc._i(b_have),
+                                  "np": calc._i(np_have), "rp": calc._i(rp_have),
+                                  "from_np": calc._i(from_np), "from_rp": calc._i(from_rp)}, 409)
+                # На эту хватает, но её деньгами с Барракуды уже оплачен один из следующих
+                # дней — и ему взять будет неоткуда
+                k = min(bad, key=bad.get)
+                return _json({"error": "later_pay", "from": k, "from_t": STACK_T[k], "day": bad[k]}, 409)
+            fields = {"pay": pay, "pay_src": src if short > 0 else "", "pay_at": datetime.now(timezone.utc),
+                      "pay_by": who, "by": who}
+            unset = []
+            if mix:
+                fields["pay_rp"] = round(from_rp, 2)
+            else:
+                unset.append("pay_rp")
+            await db.fin_day_set(day, fields, unset=unset or None)
     await _touch(month)
     откуда = (f" · из Барракуды {calc._i(from_b)}" + (f", из ЧП {calc._i(from_np)}" if from_np else "")
               + (f", из РП {calc._i(from_rp)}" if from_rp else "")) if pay is not None else " снята"
-    log.info(f"[fin] {day} оплата Барракуде {pay!r}{откуда}" + (" · force" if force else "") + f" · {who or '—'}")
+    log.info(f"[fin] {day} оплата Барракуде {pay!r}{откуда} · {who or '—'}")
     await backdate.notify(day, who, "финансы: оплата Барракуде",
                           "" if pay is None else f"{pay} AED{откуда}")
     return _json({"ok": True, "day": day, "pay": pay, "from_b": calc._i(from_b), "from_np": calc._i(from_np),
@@ -2253,7 +2416,9 @@ async def handle_day_ok(request):
     """POST {day, aside, collected, as} — старший подтвердил раскладку дня:
     суммы Барракуде и в РП+ замораживаются, день помечен подтверждённым
     (остаток — ЧП+ — считается сам). 409 not_collected {wait: [коды]} — за
-    день ещё не сдал район: сначала сбор."""
+    день ещё не сдал район: сначала сбор; over_split {base} — Барракуде и в РП+
+    вместе больше выручки дня; not_enough — день уже был подтверждён, и деньги,
+    которые новая раскладка забирает со счёта, с него уже ушли."""
     try:
         body = await request.json()
         day = _day_arg(body.get("day"))
@@ -2270,8 +2435,7 @@ async def handle_day_ok(request):
     who = _who(body)
     # Норма дня на минуту подтверждения (с декабря 2026, budget_norm): дальше
     # день живёт с ней — сколько из его РП+ вернуло долг фонда, не меняется,
-    # что бы потом ни стало с бюджетом и остатком РП. Книга — до замка: её
-    # сборка сама берёт замок крипты.
+    # что бы потом ни стало с бюджетом и остатком РП.
     keep_norm = None
     if bn.on(day[:7]):
         try:
@@ -2291,6 +2455,12 @@ async def handle_day_ok(request):
             wait, _got = await _cash_wait(day)
             if wait:
                 return _json({"error": "not_collected", "wait": wait}, 409)
+        books = await _books_from(day)
+        раскладка = lambda r: r.update(aside=aside, collected=collected)      # noqa: E731
+        if отказ := _over_split(books, day, раскладка):
+            return _json(отказ, 409)
+        if m.get("ok") and (bad := _after(books, day, раскладка)):
+            return _json(_not_enough(books, day, min(bad, key=bad.get)), 409)
         # Крипты в раскладке нет (владелец, 12 дек 2026): делятся наличные.
         # Крипта дня вся в РП+ и без подтверждения (cr_in) — в журнал
         # распределения она идёт числом на минуту подтверждения.
@@ -2479,7 +2649,11 @@ async def handle_entry_add(request):
     выплата из прибыли — из кармана ЧП. В кармане не хватает (этим днём или
     любым следующим) — 409 no_crypto {have, pocket}: перевод так и не пройдёт,
     а расход, вывод в наличные и выплата пройдут с force — деньги уже ушли.
-    Такая трата уже пришла отчётом кошелька — 409 in_report (_cr_gate)."""
+    Такая трата уже пришла отчётом кошелька — 409 in_report (_cr_gate).
+
+    Наличные уходят только в пределах того, что на счету лежит, — этим днём и
+    каждым следующим: 409 not_enough {from, from_t, have, day}, force не читается
+    (владелец, 27 дек 2026: «никаких минусов»)."""
     try:
         body = await request.json()
         day = _day_arg(body.get("day"))
@@ -2512,7 +2686,6 @@ async def handle_entry_add(request):
         mv_to = str(body.get("to") or "") if book == "mv" else ""
         if book == "mv" and (mv_from not in STACKS or mv_to not in STACKS or mv_from == mv_to):
             return _json({"error": "bad_move"}, 400)
-        force = bool(body.get("force"))
         # Доп. РП+ «из крипты» (владелец, 30 сен 2026): вывели USDT наличными в
         # фонд. Отметка нужна, чтобы потом знать, сколько крипты уже забрали.
         src = str(body.get("src") or "") if book == "in" else ""
@@ -2631,23 +2804,18 @@ async def handle_entry_add(request):
         doc["dep_use"] = calc._i(dep_use)
         doc["dep_uses"] = _dep_allocate(dep_use, rows)
     if book == "mv":
-        # Больше, чем лежит в стопке (с этого дня и дальше — чтобы ни один
-        # день не ушёл в минус), не перевести: 409 с остатком; force — всё равно.
         doc["from"], doc["to"] = mv_from, mv_to
-        # перевод криптой стопок сейфа не трогает: хватает ли крипты в кармане,
-        # проверяется ниже, под замком
-        if not force and pay_way != "crypto":
-            книга = await build(day[:7], light=True)
-            have = min(calc._n(r["stack_" + mv_from]) for r in книга["days"] if r["day"] >= day)
-            if amount > have + 0.005:
-                return _json({"error": "not_enough", "have": calc._i(have), "from": mv_from,
-                              "from_t": STACK_T[mv_from]}, 409)
     if book == "rp" and pay_way == "cash":
         # «Наличными» — тоже ответ и лежит в записи: расход без поля pay — тот,
         # у которого чем платили не спросили (wallet_check.lookalikes)
         doc["pay"] = "cash"
     async with _CR_LOCK:
         двойник, другой = None, []
+        # Наличные уходят со счёта сейфа — не больше, чем на нём лежит
+        счёт = mv_from if book == "mv" else book if book == "np" or (book == "rp" and RP_OUT_STRICT) else ""
+        if счёт and pay_way != "crypto":
+            if отказ := await _cash_check(day, счёт, amount - dep_use):
+                return _json(отказ, 409)
         if pay_way == "crypto":
             отказ = None
             if book == "mv":
@@ -2694,7 +2862,7 @@ async def handle_entry_add(request):
     await _touch(day[:7])
     log.info(f"[fin] {day} {book} +{amount} «{doc['comment']}» {who} · {by or '—'}"
              + (f" · машина {doc['car_t']}" if doc.get("car_t") else "")
-             + (f" · {STACK_T[mv_from]} → {STACK_T[mv_to]}" + (" · force" if force else "") if book == "mv" else "")
+             + (f" · {STACK_T[mv_from]} → {STACK_T[mv_to]}" if book == "mv" else "")
              + (" · криптой" if pay_way == "crypto" else " · наличными" if pay_way == "cash" and book == "rp" else "")
              + (" · запись из отчёта заменена" if двойник else " · не та, что в отчёте" if другой else "")
              + (" · депозит" if deposit else "")
@@ -2896,7 +3064,8 @@ async def handle_entry_pay(request):
     стоит расход. Депозит, выделенный из расхода, меняется вместе с ним — с
     кошелька (или из сейфа) они ушли одним разом. Криптой — только с первого
     дня учёта и теми же вопросами, что при записи (_cr_gate). Наличными — строка
-    отчёта, в которой этот расход узнали, снова сама по себе.
+    отчёта, в которой этот расход узнали, снова сама по себе; наличных в РП
+    столько нет — 409 not_enough.
 
     Не меняется: из выручки на руках у водителя, комиссия вывода (400
     no_switch) и расход из отчёта кошелька (409 from_report): там сказано, что
@@ -2938,6 +3107,9 @@ async def handle_entry_pay(request):
                     return _json(отказ, 409)
             if другой:
                 fields["chk"] = другой
+        if way == "cash" and было == "crypto" and RP_OUT_STRICT:
+            if отказ := await _cash_check(day, "rp", сумма):
+                return _json(отказ, 409)
         for x in parts:
             await db.fin_entry_set(str(x["_id"]), fields)
         if way != было:
@@ -2962,7 +3134,8 @@ async def handle_entry_del(request):
     """DELETE {id, as} — убрать строку; аванс тянет за собой своё удержание.
     Перевод криптой между карманами РП и ЧП убирается, только пока крипта лежит
     в кармане, куда её перевели: уже потрачена или забрана — 409 cr_spent
-    {have, pocket}."""
+    {have, pocket}. Так же и наличные: перевод и приход в РП убираются, пока эти
+    деньги не потратили и счёт не уйдёт в минус, — иначе 409 spent {from, have}."""
     try:
         body = await request.json()
         eid = str(body.get("id") or "")
@@ -2978,14 +3151,24 @@ async def handle_entry_del(request):
         used += await db.fin_entries_where({"book": "rp", "dep_uses.of": eid})
         if used:
             return _json({"error": "dep_used", "n": len(used)}, 409)
+    day = str(old.get("day") or "")
     async with _CR_LOCK:
         if old.get("book") == "mv" and old.get("pay") == "crypto":
             # перевод вернётся в карман, откуда ушёл, — значит, уйдёт из того,
             # куда пришёл: там должно хватать этим днём и каждым следующим
-            отказ = await _cr_spend_check(str(old.get("day") or ""), calc._n(old.get("amount")),
+            отказ = await _cr_spend_check(day, calc._n(old.get("amount")),
                                           "np" if old.get("to") == "np" else "rp")
             if отказ:
                 return _json({**отказ, "error": "cr_spent"}, 409)
+        elif old.get("book") in ("mv", "in") and not await _before_start(day):
+            def без_неё(r):
+                r["moves"] = [x for x in r["moves"] if x.get("id") != eid]
+                if old["book"] == "in":
+                    r["extra_rp"] = calc._n(r["extra_rp"]) - calc._n(old.get("amount"))
+            books = await _books_from(day)
+            if _after(books, day, без_неё):
+                # называем счёт, куда эти деньги пришли: с него их уже нет
+                return _json(_not_enough(books, day, str(old.get("to") or "rp"), "spent"), 409)
         await db.fin_entry_del(eid)
         if old.get("split_of"):
             # Депозит, выделенный из расхода (handle_entry_split): убрали его —
@@ -3494,6 +3677,11 @@ async def handle_pay_person(request):
     except Exception:                             # noqa: BLE001
         return _json({"error": "bad_request"}, 400)
     import config_staff as staff
+    if fields.get("hidden") and name in _drivers_here({str(d.get("_id")): d for d in await db.fin_people_get()}):
+        # Стоит на районе: из ведомости он пропал бы, а на районе остался. Уезжает — «В архив уехавших».
+        from config_offices import OFFICE_CODES
+        oid = next((d.get("district") for d in staff.all_drivers() if d.get("name") == name), "")
+        return _json({"error": "on_district", "code": OFFICE_CODES.get(oid, "")}, 409)
     known = set(staff.all_driver_names()) | set(staff.operator_names())
     fields["manual"] = name not in known
     if "hidden" not in fields:
@@ -3547,6 +3735,15 @@ def _idle_row(r: dict, today: str = "") -> bool:
     if not r.get("work_days"):
         return True
     return bool(r.get("nopay_all")) and bool(_away_of(r.get("work"), today or _biz_day()))
+
+
+async def away_today(name: str) -> dict:
+    """Уехал ли человек и день выхода ещё не назначен — его строка архива
+    ({gone, since, …}) или пусто. Спрашивает «Кто на каком районе», когда водителя
+    заводят на район (owner_routes.handle_drivers_add)."""
+    d = next((x for x in await db.fin_people_get() if str(x.get("_id") or "") == name), {})
+    a = _away_of(d.get("work"), _biz_day())
+    return a if a.get("gone") and not a.get("back") else {}
 
 
 def _away_rows(people: list, day: str) -> list:
@@ -3641,7 +3838,7 @@ async def handle_pay_archive(request):
         else:
             work[-1].pop("nopay", None)
     who = _who(body)
-    await db.fin_person_set(name, {"work": work, "by": who})
+    await db.fin_person_set(name, {"work": work, "by": who}, unset=_unhide(by_name, name, work))
     await _away_sync()
     await _trainee_sync(name, who)
     log.info(f"[fin] архив: {name} уехал {work[-1]['to']}"
@@ -3676,14 +3873,23 @@ async def handle_pay_return(request):
     if ученик:
         d0 = next((d for d in docs if str(d.get("_id")) == name), {})
         fields["trainee"] = {**(d0.get("trainee") or {}), "since": max(day, _biz_day())}
-    # hidden — убран кнопкой «Убрать из зарплат» (на проде так убраны уехавшие
-    # водители); hidden_from / hidden_at / gone — след первой версии архива
-    await db.fin_person_set(name, fields,
-                            unset=["hidden", "hidden_from", "hidden_at", "gone"])
+    # hidden — убран кнопкой «Убрать из зарплат» (на проде так убраны уехавшие водители)
+    await db.fin_person_set(name, fields, unset=HIDDEN_MARKS)
     await _away_sync()
     await _trainee_sync(name, who)
     log.info(f"[fin] архив: {name} вернулся {day} · {who or '—'}")
     return _json({"ok": True, "book": await build(month), "archive": await _archive_list()})
+
+
+def _unhide(by_name: dict, name: str, work: list) -> list | None:
+    """Периоды водителя правят, а на нём старая пометка hidden: стоял на районе или
+    встаёт на него этой правкой — пометка снимается. Иначе с отъездом она снова
+    спрятала бы его из месяцев, где он работал и где ему ещё должны."""
+    d = by_name.get(name) or {}
+    if not _removed(d):
+        return None
+    after = {**by_name, name: {**d, "work": work}}
+    return HIDDEN_MARKS if name in _drivers_here(by_name) | _drivers_here(after) else None
 
 
 async def _trainee_sync(name: str, who: str = "") -> None:
@@ -3732,7 +3938,7 @@ async def handle_pay_work(request):
     if err:
         return _json({"error": err}, 400)
     who = _who(body)
-    await db.fin_person_set(name, {"work": work, "by": who})
+    await db.fin_person_set(name, {"work": work, "by": who}, unset=_unhide(docs, name, work))
     await _trainee_sync(name, who)
     log.info(f"[fin] на работе: {name} {action} {day or f'{a}…{b}'} → "
              f"{', '.join((w['from'] or '…') + '–' + (w['to'] or 'сейчас') for w in work) or 'без периодов'}"
@@ -3864,6 +4070,8 @@ async def handle_pay_item_add(request):
                 отказ, двойник, другой = await _cr_gate(body, "rp", day, amount)
                 if отказ:
                     return _json(отказ, 409)
+            elif RP_OUT_STRICT and (отказ := await _cash_check(day, "rp", amount)):
+                return _json(отказ, 409)
             doc = {"_id": entry_id, "day": day, "book": "rp", "amount": amount,
                    "comment": note or pay.KINDS[kind], "who": name,
                    "line": "", "kind": kind, "item": iid,
@@ -4201,6 +4409,8 @@ async def handle_pay_out(request):
             отказ, двойник, другой = await _cr_gate(body, "rp", day, amount)
             if отказ:
                 return _json(отказ, 409)
+        elif not hands and RP_OUT_STRICT and (отказ := await _cash_check(day, "rp", amount)):
+            return _json(отказ, 409)
         if другой:
             doc["chk"] = другой
         if hands:

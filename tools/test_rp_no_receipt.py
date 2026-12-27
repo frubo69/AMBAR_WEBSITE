@@ -115,6 +115,8 @@ def деньги(book):
 
 async def _готовь():
     db, fr = await FF._сервер_готовь()
+    # с 27 дек 2026 расход, которого в РП нет, не принимается: в РП здесь есть деньги (сам отказ — tools/test_no_minus.py)
+    await db.fin_month_set("2026-08", {"rp_open": 100000, "np_open": 10000})
     import owner_auth, backdate
     owner_auth.install_alerter(None)
     ПРАВКИ = []

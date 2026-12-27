@@ -17,7 +17,8 @@
     из событий-причин;
   • замок смены стоит тогда и только тогда, когда показание нужно;
   • машина в ремонте смену не держит;
-  • пробег машины по журналу не убывает;
+  • пробег машины по журналу убывает только там, где меньшее число переспросили
+    и подтвердили, — в том числе когда показание между ними погасили;
   • ремонт: «сейчас в сервисе» у старшего = машины с отметкой.
 
     python3 tools/fuzz_car.py                    # 300 цепочек по 120 событий
@@ -103,8 +104,7 @@ class Модель:
         self.repair = set()
         self.since = {}           # водитель → день начала периода
         self.away = set()
-        self.rows = []            # показания и пропуски: seq, driver, car, day, km, id, void
-        self.меньше = set()       # (машина, км) — меньше прошлого, но переспросили и подтвердили
+        self.rows = []            # показания и пропуски, строки — от записать()
 
     def шаг(self):
         self.seq += 1
@@ -130,12 +130,45 @@ class Модель:
                     best = x
         return best
 
-    def пробег(self, car):
+    def _живое(self, car):
+        """Последнее непогашенное показание машины: с ним и сверяют новое."""
         best = None
         for x in self.rows:
             if x["car"] == car and x["km"] and not x["void"] and (best is None or x["seq"] > best["seq"]):
                 best = x
-        return best["km"] if best else 0
+        return best
+
+    def пробег(self, car):
+        x = self._живое(car)
+        return x["km"] if x else 0
+
+    def записать(self, driver, car, km, да=False):
+        """Показание (km = 0 — пропуск). «от» — с каким показанием его сверяли; «да» —
+        число меньше, переспросили, и его подтвердили."""
+        self.rows.append({"от": self._живое(car) if km else None, "да": да, "seq": self.шаг(), "driver": driver,
+                          "car": car, "day": сегодня(), "km": km, "void": False})
+
+    def убыл(self):
+        """Где журнал убывает без подтверждения: (машина, было, стало) или None.
+
+        Сосед по журналу — не всегда тот, с кем сверяли: между ними могло стоять
+        показание, которое потом погасили («переснять»). 217, 213 (подтвердили), 216 —
+        сверили с 213, вопроса нет; погасили 213, и рядом остались 217 и 216. Поэтому
+        от нового идём к тому, с кем сверяли, и дальше, пока не дойдём до соседа:
+        убыль законна, только если на этом пути число подтверждали."""
+        посл = {}
+        for x in self.rows:
+            if not x["km"] or x["void"]:
+                continue
+            сосед = посл.get(x["car"])
+            if сосед and x["km"] < сосед["km"]:
+                y = x
+                while y is not None and y is not сосед and not y["да"]:
+                    y = y["от"]
+                if y is None or y is сосед:
+                    return x["car"], сосед["km"], x["km"]
+            посл[x["car"]] = x
+        return None
 
     def нужно(self, driver, день):
         """(нужно, почему, без_машины)."""
@@ -215,14 +248,15 @@ async def прогон(seed, шагов):
             if заперто != want[0]:
                 return беда(метка, "замок смены не совпал с «нужно показание»", после=после, водитель=n,
                             нужно=want[0], ответ=(код, тело.get("error")))
-        # пробег машины по журналу убывает только там, где меньшее подтвердили
+        # журнал в базе — тот же, что сдавали, и убывает только там, где меньшее подтвердили
         rows = await db._db.car_intakes.find({"km": {"$gt": 0}, "void": {"$ne": True}}).sort("at", 1).to_list(5000)
-        посл = {}
-        for x in rows:
-            c = x.get("car_id")
-            if c in посл and x["km"] < посл[c] and (c, x["km"]) not in m.меньше:
-                return беда(метка, "пробег машины убыл", после=после, машина=c, было=посл[c], стало=x["km"])
-            посл[c] = x["km"]
+        база = [(x.get("car_id"), x["km"]) for x in rows]
+        мои = [(x["car"], x["km"]) for x in m.rows if x["km"] and not x["void"]]
+        if база != мои:
+            return беда(метка, "журнал пробега не тот, что сдавали", после=после, база=база[-4:], модель=мои[-4:])
+        убыл = m.убыл()
+        if убыл:
+            return беда(метка, "пробег машины убыл", после=после, машина=убыл[0], было=убыл[1], стало=убыл[2])
         # ремонт: у старшего «сейчас в сервисе» = машины с отметкой
         код, тело = await зови(orr.handle_cars_repairs)
         if sorted(x["car_id"] for x in тело.get("now", [])) != sorted(m.repair):
@@ -242,18 +276,18 @@ async def прогон(seed, шагов):
         if как == "прыжок" and было:
             body["km"] = было + ci.KM_JUMP + 10
         код, тело = await зови(dr.handle_car_intake_post, "POST", body)
+        да = False
         if код == 400 and тело.get("error") in ("jump", "small"):
             код, тело = await зови(dr.handle_car_intake_post, "POST", {**body, "confirm": 1})
         if как == "меньше" and код == 400 and тело.get("error") == "less" and r.random() < .5:
             код, тело = await зови(dr.handle_car_intake_post, "POST", {**body, "confirm": 1})
-            if код == 200:
-                m.меньше.add((car, тело["km"]))
-            else:
+            да = код == 200
+            if not да:
                 беда(метка, "меньший пробег подтвердили, а он не принят", водитель=n, ответ=(код, тело))
         if код == 200:
             if cid and not m.car_of.get(n):
                 m.закрепить(cid, n)
-            m.rows.append({"seq": m.шаг(), "driver": n, "car": m.car_of[n], "day": сегодня(), "km": тело["km"], "void": False})
+            m.записать(n, m.car_of[n], тело["km"], да)
         return код, тело
 
     async def ход_показание():
@@ -328,7 +362,7 @@ async def прогон(seed, шагов):
         if нужно != (код == 200):
             беда(метка, "пропуск: ответ не по правилу", водитель=n, нужно=нужно, ответ=(код, тело))
         if код == 200:
-            m.rows.append({"seq": m.шаг(), "driver": n, "car": m.car_of.get(n), "day": сегодня(), "km": 0, "void": False})
+            m.записать(n, m.car_of.get(n), 0)
         return f"пропуск {n} → {код}"
 
     async def ход_переснять():
@@ -356,7 +390,7 @@ async def прогон(seed, шагов):
             код, тело = await зови(dr.handle_car_repair, "POST", {"km": km, "photo": КАДР, "back": back, "confirm": 1})
             if код != 200:
                 return беда(метка, "ремонт у водителя не прошёл", водитель=n, back=back, ответ=(код, тело))
-            m.rows.append({"seq": m.шаг(), "driver": n, "car": car, "day": сегодня(), "km": km, "void": False})
+            m.записать(n, car, km)
         else:
             car = r.choice(машины)
             back = car in m.repair
@@ -365,7 +399,7 @@ async def прогон(seed, шагов):
             if код != 200:
                 return беда(метка, "ремонт у старшего не прошёл", машина=car, back=back, ответ=(код, тело))
             if km:
-                m.rows.append({"seq": m.шаг(), "driver": "Старший", "car": car, "day": сегодня(), "km": km, "void": False})
+                m.записать("Старший", car, km)
         (m.repair.discard if back else m.repair.add)(car)
         return f"ремонт {кто}: {'забрал' if back else 'сдал'}"
 

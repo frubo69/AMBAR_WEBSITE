@@ -285,11 +285,14 @@ async def main():
         cl = inspect.getclosurevars(h).nonlocals
         return cl.get("handler") or h
     r = await raw(inner["handle_day_set"])(_req("POST", dict(day="2026-09-03", field="aside", value="150", **{"as": "Ст"})))
+    eq("подтверждённому дню Барракуде 150 и в РП+ 80 при выручке 200 — отказ, не записано (27 дек 2026)",
+       (r.status, json.loads(r.text), [w for w in WRITES if w[0] == "day"]), (409, {"error": "over_split", "base": 200}, []))
+    r = await raw(inner["handle_day_set"])(_req("POST", dict(day="2026-09-03", field="aside", value="110", **{"as": "Ст"})))
     eq("day_set ok", json.loads(r.text)["ok"], True)
-    eq("day_set write", WRITES[-2], ("day", "2026-09-03", {"aside": 150, "by": "Ст"}, None))
+    eq("day_set write", WRITES[-2], ("day", "2026-09-03", {"aside": 110, "by": "Ст"}, None))
     eq("day_set notify (прошлый день)", WRITES[-1][0], "notify")
-    r = await raw(inner["handle_day_set"])(_req("POST", dict(day="2026-09-03", field="aside", value="")))
-    eq("day_set unset", WRITES[-2], ("day", "2026-09-03", {"by": ""}, ["aside"]))
+    r = await raw(inner["handle_day_set"])(_req("POST", dict(day="2026-09-03", field="collected", value="")))
+    eq("day_set unset", WRITES[-2], ("day", "2026-09-03", {"by": ""}, ["collected"]))
     r = await raw(inner["handle_day_set"])(_req("POST", dict(day="2026-09-03", field="hack", value=1)))
     eq("bad field → 400", r.status, 400)
     r = await raw(inner["handle_day_set"])(_req("POST", dict(day="2026-09-03", field="aside", value="abc")))
@@ -343,6 +346,11 @@ async def main():
     eq("entry: зарплата без имени → 400", r.status, 400)
     r = await raw(inner["handle_entry_add"])(_req("POST", dict(day="2026-09-10", book="in", amount=250, comment="с крипты")))
     eq("entry in ok (приход — без чека)", (r.status, WRITES[-2][1]["book"], WRITES[-2][1]["line"]), (200, "in", ""))
+    r = await raw(inner["handle_entry_add"])(_req("POST", dict(day="2026-09-10", book="rp", amount=70, comment="симка")))
+    eq("расход, которого в РП нет, → 409, записи нет (27 дек 2026)", (r.status, {k: json.loads(r.text)[k] for k in ("error", "from", "have")}, WRITES[-2][1]["book"]),
+       (409, {"error": "not_enough", "from": "rp", "have": 0}, "in"))
+    СЕЙФ = dict(_id="safe", day="2026-09-03", book="in", amount=100000, comment="в РП", who="", by="Ст", at="t")
+    ENTRIES.append(СЕЙФ)
     r = await raw(inner["handle_entry_add"])(_req("POST", dict(day="2026-09-10", book="rp", amount=70, comment="симка")))
     # Чек — по желанию (владелец, 9 дек 2026: «Сделать так, чтобы расходы РП− можно было
     # вносить без обязательной загрузки чека»); до этого дня здесь был отказ 400 no_photo.
@@ -602,8 +610,13 @@ async def main():
     eq("снять дни → unset", WRITES[-1], ("paym", M, "Али", {"by": ""}, ["days"]))
     r = await raw(inner2["handle_pay_person"])(_req("POST", dict(name="Слон", role="senior", month=M)))
     eq("новый человек руками: manual True", (r.status, WRITES[-1][0], WRITES[-1][2]["manual"]), (200, "person", True))
+    # 27 дек 2026: водитель, который стоит на районе, из ведомости не убирается (tools/test_lists_sync.py)
+    было = len(WRITES)
     r = await raw(inner2["handle_pay_person"])(_req("POST", dict(name="Али", role="driver", hidden=True, month=M)))
-    eq("скрыть водителя из расписания: manual False", (WRITES[-1][2]["hidden"], WRITES[-1][2]["manual"]), (True, False))
+    eq("скрыть водителя, который на работе, — отказ, записи нет", (r.status, json.loads(r.text)["error"], len(WRITES) - было), (409, "on_district", 0))
+    PEOPLE.append(dict(_id="Али", work=[{"from": "2026-07-01", "to": "2026-09-01"}]))          # уехал
+    r = await raw(inner2["handle_pay_person"])(_req("POST", dict(name="Али", role="driver", hidden=True, month=M)))
+    eq("скрыть уехавшего водителя из расписания: manual False", (WRITES[-1][2]["hidden"], WRITES[-1][2]["manual"]), (True, False))
     r = await raw(inner2["handle_pay_person"])(_req("POST", dict(name="Али", hidden=True, month=M)))
     eq("скрыть без роли: роль и заметка не затираются", ("role" in WRITES[-1][2], "note" in WRITES[-1][2]), (False, False))
     r = await raw(inner2["handle_pay_person"])(_req("POST", dict(name="Али", month="2026-13")))

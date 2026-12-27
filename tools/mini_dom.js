@@ -160,6 +160,7 @@ class El {
   removeAttribute(k){ delete this.attrs[String(k).toLowerCase()]; }
   get children(){ return this.childNodes.filter(n => n instanceof El); }
   get firstElementChild(){ return this.children[0] || null; }
+  get lastElementChild(){ const c = this.children; return c[c.length - 1] || null; }
   appendChild(n){ if(n.parentElement) n.parentElement._drop(n); n.parentElement = this; this.childNodes.push(n); return n; }
   append(...n){ n.forEach(x => this.appendChild(x)); }
   _drop(n){ this.childNodes = this.childNodes.filter(x => x !== n); n.parentElement = null; }

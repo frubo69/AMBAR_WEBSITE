@@ -269,10 +269,10 @@ function listOf(html){
 }
 function shot(){
   const html = SCROLL, list = listOf(html);
-  const iMonth = html.indexOf('<div class="ap-month">'), iStats = html.indexOf('<div class="ap-stats'), iList = list ? html.indexOf(list) : -1;
+  const iMonth = html.indexOf('<div class="ap-month" data-month-bar="'), iStats = html.indexOf('<div class="ap-stats'), iList = list ? html.indexOf(list) : -1;
   return {
     title: TEXT.accTitle || '', sub: TEXT.accSub || '',
-    month: sp((html.match(/<div class="ap-month">[\s\S]*?<span>([^<]*)<\/span>/) || [])[1]),
+    month: sp((html.match(/<div class="ap-month" data-month-bar="[\d-]+">[\s\S]*?<span>([^<]*)<\/span>/) || [])[1]),
     nextOff: /aria-label="Следующий месяц" disabled/.test(html),
     stats: [...html.matchAll(/<div class="ap-stat"><span>([^<]*)<\/span><strong[^>]*>([^<]*)<\/strong><small>([^<]*)<\/small><\/div>/g)].map(m => [sp(m[1]), sp(m[2]), sp(m[3])]),
     statKey: (html.match(/<strong data-f="([^"]*)">/) || [])[1] || '',
@@ -346,6 +346,7 @@ async function monthWalk(dec, other){
 '''
 
 ФУНКЦИИ = ("escS", "luc", "pluralize", "fbFmt", "fbFmtN", "fbDayT", "fbAtT", "_hmDubai", "fbMonthT", "fbMonthAdd", "fbMonthStep",
+           "fbMonthOn", "fbMonthSay", "fbMonthWait", "fbMonthBack",
            "fbPagePaint", "fbAmt", "fbTxt", "fbAddToggle", "apAmt", "apStat", "apMonth", "apEmpty", "apRow",
            "fbRpInPage", "fbRpInHist", "fbRpExtra", "fbRpExtraHist", "fbRpInPaint", "apRpToggle", "apRpSync", "apRpStepOf",
            "apRpStep", "apRpFormGet", "apRpExtraForm", "fbRpInHtml", "fbRpInRows", "fbRpExtraRows")

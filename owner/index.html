@@ -4638,7 +4638,7 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 [data-safe-pages] svg.lucide{width:20px;height:20px;stroke-width:1.7;flex:none;display:inline-block;vertical-align:middle}
 [data-safe-pages] .ap-viewport{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 [data-safe-pages] .ap-page{flex:1;min-height:0;display:flex;flex-direction:column;animation:ap-enter .18s ease-out}
-[data-safe-pages] .ap-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px;display:flex;flex-direction:column;gap:13px;scrollbar-width:none;scroll-padding-bottom:16px}
+[data-safe-pages] .ap-scroll{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;padding:14px;display:flex;flex-direction:column;gap:13px;scrollbar-width:none;scroll-padding-bottom:16px}
 [data-safe-pages] .ap-scroll>*{flex-shrink:0}
 [data-safe-pages] .ap-scroll::-webkit-scrollbar{display:none}
 [data-safe-pages] .ap-fill{flex:1;min-height:0;padding:14px;display:flex;flex-direction:column;gap:12px}
@@ -5416,6 +5416,31 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 .dayslide.day-back{transition:transform .2s cubic-bezier(.2,.8,.3,1)}
 @media (prefers-reduced-motion:reduce){
   .dayslide.day-back{transition-duration:.01s}
+}
+/* Полоса месяца со стрелками листается пальцем (fbMonthSwipe) — «Сейф» и страницы внутри него: РП, РП+ и
+   их истории, «Барракуде из РП», «Депозиты», ЧП, «История РП−», «Перевод» и «История переводов»
+   (владелец, 27 дек 2026: «почему слайдер по месяцам сверху не двигается когда я слайд делаю / только
+   стрелки»). Как у «Зарплат»: зона касания чуть больше самой полосы, запертая стрелка касание не съедает. */
+[data-month-bar]{position:relative;touch-action:pan-y}
+[data-month-bar]::before{content:"";position:absolute;inset:-3px -1px -7px}
+[data-month-bar]>button{position:relative}
+[data-month-bar]>button:disabled{pointer-events:none}
+[data-month-bar].day-drag{transition:none}
+[data-month-bar].day-move{transition:transform .15s cubic-bezier(.3,0,.2,1)}
+[data-month-bar].day-back{transition:transform .2s cubic-bezier(.2,.8,.3,1)}
+/* Месяц перелистнули, а его книга ещё едет (fbMonthWait): числа и записи прежнего месяца закрыты
+   полосками своего же размера — ничего не прыгает и не нажимается, живая только сама полоса. */
+.mon-wait button{pointer-events:none}
+.mon-wait [data-month-bar]>button:not(:disabled){pointer-events:auto}
+.mon-wait :is(.ap-stat>strong,.ap-rp-tile-value,.ap-hero,.ap-value,.ap-heading small,.ap-heading>.ap-muted,p.ap-name,p.ap-sub,.ap-empty p,.rp-stat-value,.rp-section-head>:is(h3,span),.rp-history-name,.rp-history-meta,.rp-history-amount,.rp-account-copy>span,.rp-recent-end small){width:fit-content;color:transparent!important;-webkit-text-fill-color:transparent!important;background:#2b2234!important;border-radius:6px}
+.mon-wait button.ap-row .ap-value{background:#3b3047!important}
+.mon-wait .rp-empty{color:transparent!important}
+.mon-wait :is(.ap-stat>strong,.ap-rp-tile-value,.ap-hero,.rp-stat-value){background:linear-gradient(90deg,#2b2234 0%,rgba(201,169,110,.22) 50%,#2b2234 100%) 0 0/200% 100%!important;animation:skelShimmer 1.3s ease-in-out infinite}
+.mon-wait :is(.ap-rp-tile-value,.ap-hero,.ap-value,.ap-heading small,.rp-history-amount,.rp-account-copy>span)>*{visibility:hidden}
+.mon-wait .rp-history-actions{visibility:hidden}
+@media (prefers-reduced-motion:reduce){
+  [data-month-bar].day-move,[data-month-bar].day-back{transition-duration:.01s}
+  .mon-wait :is(.ap-stat>strong,.ap-rp-tile-value,.ap-hero,.rp-stat-value){animation:none}
 }
 .ck-list{display:flex;flex-direction:column;gap:10px}
 /* Строка — та же плитка, что вход в чек-лист и настройки: 66 ростом,
@@ -27767,21 +27792,9 @@ function pyrMonthBar(m){
   if(l) l.textContent = fbMonthT(m);
   if(n) n.disabled = m >= fbMonthNow();
 }
-// Полоса месяца листается пальцем (владелец, 7 дек 2026: «почему не листается сверху декабрь ноябрь
-// и тд свайпов пальца» — у полосы в ведомости были только стрелки, слушателя касаний не было). Жест
-// тот же, что у окна аналитики в «Финансах» (daySwipe): полоса идёт за пальцем, улетает и прилетает
-// с другой стороны уже с новым месяцем; пальцем вправо — месяц назад, влево — вперёд; вперёд
-// текущего месяца хода нет, полоса возвращается. Одна на все страницы «Зарплат» с полосой месяца и
-// на страницу человека («Оклад»). Отдача — в pyrMonth.
-function pyrMonthSwipe(bar){
-  if(!bar || bar._swipe) return;
-  bar._swipe = true;
-  daySwipe(bar, {день: () => (FB.month || fbMonthNow()) >= fbMonthNow() ? 0 : 1, шаг: d => {
-    if(fbMonthAdd(FB.month || fbMonthNow(), -d) > fbMonthNow()) return false;
-    _heroFlip(d, bar).then(() => pyrMonth(-d));
-    return true;
-  }});
-}
+// Полоса месяца листается пальцем (fbMonthSwipe) — одна на все страницы «Зарплат» с полосой месяца и
+// на страницу человека («Оклад», «Аванс»). Отдача — в pyrMonth.
+function pyrMonthSwipe(bar){ fbMonthSwipe(bar, pyrMonth); }
 // Месяц общий для всех финансовых экранов, вперёд — не дальше текущего.
 async function pyrMonth(d){
   const m = fbMonthAdd(FB.month || fbMonthNow(), d);
@@ -28544,8 +28557,79 @@ async function fbMonthStep(d, quiet){
   if(fbBook(m)){ fbRepaint(); return; }      // экран сам обновит устаревшее фоном
   const box = document.getElementById('finBook'); if(box) fbHubPaint(null);
   if(FB.mvHist){ RPO.fail = null; fbMvHistPaint(); }     // «История переводов»: пока книги нет — «Загрузка переводов…»
-  try{ await fbLoad(m); }catch(e){ if(FB.mvHist && FB.month === m){ RPO.fail = m; fbMvHistPaint(); } _toast('Не удалось загрузить'); return; }
+  else fbMonthWait(m);
+  try{ await fbLoad(m); }
+  catch(e){
+    if(FB.month === m){ if(FB.mvHist){ RPO.fail = m; fbMvHistPaint(); } else fbMonthBack(); }
+    _toast('Не удалось загрузить'); return;
+  }
   if(FB.month === m) fbRepaint();
+}
+// ── Полоса месяца под пальцем ────────────────────────────────────────────
+// Одна на все страницы, где над числами стоит месяц со стрелками (владелец, 7 дек 2026, «Зарплаты»:
+// «почему не листается сверху декабрь ноябрь и тд свайпов пальца»; 27 дек 2026, «Сейф»: «почему слайдер
+// по месяцам сверху не двигается когда я слайд делаю / только стрелки» — 7 дек жест повесили только на
+// «Зарплаты»). Жест тот же, что у окна аналитики в «Финансах» (daySwipe): полоса идёт за пальцем,
+// улетает и прилетает с другой стороны уже с новым месяцем; пальцем вправо — месяц назад, влево —
+// вперёд; вперёд текущего месяца хода нет, полоса возвращается. go — шаг страницы, тот же, что у её
+// стрелок: sfyMonth у «Сейфа», pyrMonth у «Зарплат», fbMonthStep у остальных; отдача — в нём.
+function fbMonthSwipe(bar, go){
+  if(!bar || bar._swipe) return;
+  bar._swipe = true;
+  daySwipe(bar, {день: () => (FB.month || fbMonthNow()) >= fbMonthNow() ? 0 : 1, шаг: d => {
+    if(fbMonthAdd(FB.month || fbMonthNow(), -d) > fbMonthNow()) return false;
+    _heroFlip(d, bar).then(() => go(-d));
+    return true;
+  }});
+}
+// Страницы внутри «Сейфа» (apMount) и «РП−» (rpoMount, rpoPaint) рисуются заново целиком, вместе с
+// полосой. Узел полосы при этом остаётся прежним: книга обновилась посреди жеста — палец ведёт ту же
+// полосу; пришла, пока полоса прилетает, — та долетает с того места, где была. fbMonthHeld зовут до
+// перерисовки, fbMonthBind — после; data-month-bar — месяц, чьи числа на экране.
+function fbMonthHeld(root){
+  const bar = root && root.querySelector('[data-month-bar]'); if(!bar) return null;
+  const at = bar.classList.contains('day-back') ? /matrix\(([^)]+)\)/.exec(getComputedStyle(bar).transform) : null;
+  return {bar, x: at ? +at[1].split(',')[4] || 0 : 0};
+}
+function fbMonthBind(root, held){
+  const shell = root.closest('#apRoot, #ambar-rp-design'); if(shell) shell.classList.remove('mon-wait');
+  let bar = root.querySelector('[data-month-bar]'); if(!bar) return;
+  if(held && held.bar !== bar){
+    const m = bar.dataset.monthBar, old = held.bar;
+    bar.replaceWith(old); bar = old;
+    bar.dataset.monthBar = m; fbMonthSay(bar, m);
+    if(held.x){
+      bar.style.transition = 'none'; bar.style.transform = `translateX(${held.x}px)`; void bar.offsetWidth;
+      bar.style.transition = ''; bar.classList.add('day-back'); bar.style.transform = '';
+      setTimeout(() => bar.classList.remove('day-back'), 220);
+    }
+  }
+  fbMonthSwipe(bar, fbMonthStep);
+}
+function fbMonthSay(bar, m){
+  bar.querySelector('span').textContent = fbMonthT(m);
+  bar.lastElementChild.disabled = m >= fbMonthNow();
+}
+function fbMonthOn(){
+  const bar = document.querySelector('#accOv.show #accMid [data-month-bar]');
+  return bar && bar.closest('#apRoot, #ambar-rp-design') ? bar : null;
+}
+// Книги нового месяца в памяти нет: на полосе он уже стоит, а числа и записи прежнего закрыты полосками
+// (.mon-wait), пока книга едет; пришла — страница рисуется заново, и полоски уходят сами.
+function fbMonthWait(m){
+  const bar = fbMonthOn(); if(!bar) return;
+  fbMonthSay(bar, m); _setText('accSub', fbMonthT(m));
+  bar.closest('#apRoot, #ambar-rp-design').classList.add('mon-wait');
+}
+// Не пришла: на экране числа прежнего месяца — возвращается и он сам, а не остаётся новый над чужими
+// числами (до 27 дек 2026 месяц оставался новым, и страница переставала открывать свои разделы).
+function fbMonthBack(){
+  const bar = fbMonthOn(), m = bar && bar.dataset.monthBar; if(!m) return;
+  FB.month = m;
+  fbMonthSay(bar, m); _setText('accSub', fbMonthT(m));
+  bar.closest('#apRoot, #ambar-rp-design').classList.remove('mon-wait');
+  if(document.getElementById('finBook')) fbHubPaint(fbBook(m));
+  if(!fbBook(m)) fbLoad(m).then(() => { if(FB.month === m) fbRepaint(); }).catch(() => {});
 }
 // Перерисовать всё, что смотрит на месяц: карточку на странице и открытый
 // месячный экран. Экран дня месяц не листает — у него свой день.
@@ -30135,7 +30219,7 @@ function sfyOpeningRows(){
 }
 function sfyShell(){
   return `<div id="ambar-safe" data-shell="existing"><div class="sf-stage"><section class="sf-app" aria-label="Сейф" data-view="home" data-density="${SFY.density || 'regular'}">
-    <div class="sf-month" id="sfMonthBar">
+    <div class="sf-month" id="sfMonthBar" data-month-bar>
       <button type="button" data-action="previous-month" aria-label="Предыдущий месяц" onclick="sfyMonth(-1)">${luc('chevron-left')}</button>
       <strong id="sfMonthLabel"></strong>
       <button type="button" data-action="next-month" id="sfNextMonth" aria-label="Следующий месяц" onclick="sfyMonth(1)">${luc('chevron-right')}</button>
@@ -30193,6 +30277,7 @@ function sfyBind(){
   const root = document.getElementById('ambar-safe'); if(!root) return;
   const sc = document.getElementById('sfScroll');
   if(sc) sc.addEventListener('scroll', () => { SFY.pos[SFY.view] = sc.scrollTop; }, {passive: true});
+  fbMonthSwipe(document.getElementById('sfMonthBar'), sfyMonth);   // месяц листается и пальцем, не только стрелками
   if(_sfyRO) _sfyRO.disconnect();
   if(window.ResizeObserver){
     _sfyRO = new ResizeObserver(sfyDensitySoon);
@@ -32753,10 +32838,11 @@ function apMount(html, foot, o){
     document.getElementById('apRoot').addEventListener('focusout', apKbOut);
   }
   sc.className = o.fill ? `ap-fill ${o.fill}` : 'ap-scroll';
-  const top = o.keep ? sc.scrollTop : 0;
+  const top = o.keep ? sc.scrollTop : 0, held = fbMonthHeld(sc);
   sc.innerHTML = html;
   sc.scrollTop = top;
   apFoot(foot || '');
+  fbMonthBind(sc, held);
   barSync();
 }
 function apFoot(html){ const f = document.getElementById('apFoot'); if(!f) return; f.innerHTML = html || ''; f.hidden = !html; }
@@ -32781,7 +32867,7 @@ function apStat(label, v, unit, key, cls){
 }
 function apMonth(month){
   const fut = month >= fbMonthNow();
-  return `<div data-month-control><div class="ap-month">
+  return `<div data-month-control><div class="ap-month" data-month-bar="${month}">
     <button type="button" onclick="fbMonthStep(-1)" aria-label="Предыдущий месяц">${luc('chevron-left')}</button>
     <span>${escS(fbMonthT(month))}</span>
     <button type="button" onclick="fbMonthStep(1)" aria-label="Следующий месяц"${fut ? ' disabled' : ''}>${luc('chevron-right')}</button>
@@ -33288,7 +33374,9 @@ function rpoMount(page, key, content, dock, dockCls){
   app.dataset.page = page; body.dataset.page = page;
   body.className = 'rp-page-content'; void body.offsetWidth;          // въезд страницы запускается заново
   body.classList.add(back ? 'rp-bk' : 'rp-fwd');
+  const held = fbMonthHeld(body);
   body.innerHTML = content;
+  fbMonthBind(body, held);
   rpoDock(dock, dockCls);
   RPO.key = key;
   sc.scrollTop = back ? (RPO.pos[key] || 0) : 0;
@@ -33307,7 +33395,9 @@ function rpoKbOut(){
 // Перерисовка открытой страницы: тело и док на месте, прокрутка не трогается
 function rpoPaint(content, dock, dockCls){
   const body = document.getElementById('fbPayBody'); if(!body) return;
+  const held = fbMonthHeld(body);
   body.innerHTML = content;
+  fbMonthBind(body, held);
   rpoDock(dock, dockCls);
 }
 function rpoDock(html, cls){
@@ -33335,7 +33425,7 @@ function rpoBusy(on){
 }
 // Кирпичи пакета: месяц со стрелками, число сводки, плитка, широкая кнопка, сумма строки
 function rpoMonth(month){
-  return `<div class="rp-month"><button type="button" onclick="fbMonthStep(-1)" aria-label="Месяц назад">${luc('chevron-left')}</button><span>${escS(fbMonthT(month))}</span><button type="button" onclick="fbMonthStep(1)" aria-label="Месяц вперёд"${month >= fbMonthNow() ? ' disabled' : ''}>${luc('chevron-right')}</button></div>`;
+  return `<div class="rp-month" data-month-bar="${month}"><button type="button" onclick="fbMonthStep(-1)" aria-label="Месяц назад">${luc('chevron-left')}</button><span>${escS(fbMonthT(month))}</span><button type="button" onclick="fbMonthStep(1)" aria-label="Месяц вперёд"${month >= fbMonthNow() ? ' disabled' : ''}>${luc('chevron-right')}</button></div>`;
 }
 function rpoStat(label, key, v, o){
   o = o || {};

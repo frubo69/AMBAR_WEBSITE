@@ -2239,7 +2239,7 @@ async def handle_pay_b(request):
             unset.append("pay_rp")
         await db.fin_day_set(day, fields, unset=unset or None)
     await _touch(month)
-    откуда = (f" · из стопки {calc._i(from_b)}" + (f", из ЧП {calc._i(from_np)}" if from_np else "")
+    откуда = (f" · из Барракуды {calc._i(from_b)}" + (f", из ЧП {calc._i(from_np)}" if from_np else "")
               + (f", из РП {calc._i(from_rp)}" if from_rp else "")) if pay is not None else " снята"
     log.info(f"[fin] {day} оплата Барракуде {pay!r}{откуда}" + (" · force" if force else "") + f" · {who or '—'}")
     await backdate.notify(day, who, "финансы: оплата Барракуде",

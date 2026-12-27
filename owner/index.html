@@ -4738,6 +4738,7 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 [data-safe-pages] span.ap-sub{display:block}
 [data-safe-pages] fieldset{margin:0;padding:0;border:0;min-width:0}
 [data-safe-pages] .ap-row .ap-button{width:auto;flex-shrink:0}
+[data-safe-pages] .ap-row .ap-b-add{width:48px;padding:0}
 [data-safe-pages] .ap-row .ap-value{max-width:60%}
 [data-safe-pages] label.ap-check{display:flex;justify-content:flex-start;letter-spacing:0;border:0;min-height:44px}
 [data-safe-pages] label.ap-check input{width:18px;height:18px;accent-color:var(--ap-gold)}
@@ -4925,6 +4926,7 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 #ambar-rp-design .rp-recent-chevron svg{width:16px;height:16px}
 #ambar-rp-design .rp-panel{background:var(--rp-panel);border:1px solid var(--rp-line);border-radius:var(--rp-radius);overflow:hidden}
 #ambar-rp-design .rp-month{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:14px;font-weight:600}
+#ambar-rp-design .rp-month.rp-mv-day{justify-content:center}
 #ambar-rp-design .rp-month button{width:44px;height:44px;background:transparent;display:grid;place-items:center;color:var(--rp-gold)}
 #ambar-rp-design .rp-overview{padding:0 16px 18px}
 #ambar-rp-design .rp-overview .rp-month{margin:0 -8px 14px;border-bottom:1px solid var(--rp-line);padding-bottom:8px}
@@ -30519,8 +30521,8 @@ function ddsDay(d){
   }
   { const t = ddsT(d.pay_at);
     put(t, 6, [leg('barra', -F(d.pay_b), {id: 'pay:b:' + day, category: 'Оплата Барракуде'}),
-               leg('rp', -F(d.pay_rp), {id: 'pay:rp:' + day, category: 'Барракуде сверх её стопки'}),
-               leg('profit', -F(d.pay_b_extra), {id: 'pay:np:' + day, category: 'Барракуде сверх её стопки'})]); }
+               leg('rp', -F(d.pay_rp), {id: 'pay:rp:' + day, category: 'Барракуде из РП'}),
+               leg('profit', -F(d.pay_b_extra), {id: 'pay:np:' + day, category: 'Барракуде из ЧП'})]); }
   items.sort((a, b) => (a.t === null ? (b.t === null ? 0 : -1) : b.t === null ? 1 : a.t - b.t) || a.rank - b.rank || a.i - b.i);
   const out = [];
   for(const it of items) for(const x of it.legs) out.push({...x, day, order: out.length, posted: true});
@@ -32782,6 +32784,12 @@ function fbBParts(d, b){
   const end = from + aside + mvB - payB;
   return {from, aside, mvIn, mvOut, mvB, payB, payX, payR, pay, end, diff: Math.round(end - n(d.stack_b)), move: n(d.ordered) - pay, owed: n(d.rp_owed)};
 }
+// С каких счетов деньги за день перевели Барракуде (side 'from') или на какие ушли от неё ('to'):
+// «РП», «ЧП» или «РП и ЧП»; переводов не было — пусто.
+function fbBMvOf(d, side){
+  const b = side === 'from' ? 'to' : 'from', ks = (d.moves || []).filter(e => e[b] === 'b' && +e.amount > 0).map(e => e[side]);
+  return ['rp', 'np'].filter(k => ks.includes(k)).map(k => FB_MV_T[k]).join(' и ');
+}
 function fbBBodyHtml(d){
   if(!d) return apEmpty('calendar-days', 'За этот день ничего нет', true);
   if(d.before) return apEmpty('calendar-clock', 'До учёта', true);
@@ -32805,18 +32813,30 @@ function fbBBodyHtml(d){
         <div class="ap-buttons"><button type="button" class="ap-button ap-primary" onclick="fbFillOk()">Подтвердить</button>
           <button type="button" class="ap-button" onclick="fbFillCancel()" aria-label="Отменить ввод оплаты">${luc('x')}<span>Отмена</span></button></div>
       </div>` : ''}
-      ${payX || payR ? `<div class="ap-pad">${src('Из стопки Барракуды', payB)}${payX ? src('Сверх стопки — из ЧП', payX) : ''}${payR ? src('Сверх стопки — из РП', payR) : ''}</div>` : ''}`;
+      ${payX || payR ? `<div class="ap-pad">${src('Из Барракуды', payB)}${payX ? src('Из ЧП', payX) : ''}${payR ? src('Из РП', payR) : ''}</div>` : ''}`;
+  // Переводы на её счёт за день — одной строкой и одной суммой, сколько бы их ни было (владелец, 27 дек
+  // 2026: «вместо этого должно быть написано, переведено из рп (или из чп если взяли из чп)… пиши общую
+  // сумму сколько перевели в общем, не надо много разных сумм писать»). Строка стоит и без переводов:
+  // на ней плюс, он открывает перевод с уже выбранной Барракудой (fbBMove). Не переводили — счёт в ней тот,
+  // с которого переводят по умолчанию; но если недостающее взяли прямо при оплате (строки под ней), счёта
+  // не называем: «из РП 0» спорило бы с «Из РП 4 139».
+  const mvSrc = mvIn ? fbBMvOf(d, 'from') : payX || payR ? '' : FB_MV_T.rp;
+  const mvRow = `<div class="ap-row" id="fbBMvRow">
+        <div class="ap-row-main"><p class="ap-name">Переведено${mvSrc ? ' из ' + mvSrc : ''}</p>${apAmt(mvIn, mvIn ? {sign: '+', cls: 'ap-good'} : {cls: 'ap-muted'})}</div>
+        <button type="button" class="ap-button ap-b-add" onclick="fbBMove('${day}')" aria-label="Перевести Барракуде">${luc('plus')}</button>
+      </div>
+      ${mvOut ? apRow('Переведено в ' + fbBMvOf(d, 'to'), mvOut, {sign: '−'}) : ''}`;
   // Долг: заявка прибавляет, оплата убавляет.
   const move = n(d.ordered) - pay;
   const долг = move > 0 ? `долг вырос на ${fbFmt(move)}` : move < 0 ? `долг уменьшился на ${fbFmt(-move)}` : 'долг не изменился';
-  return `<section class="ap-card" aria-label="Движение стопки Барракуды за день">
+  return `<section class="ap-card" aria-label="Деньги на Барракуду за день">
     <div class="ap-pad"><p class="ap-sub">Сейф на Барракуду · начало дня</p>
       <p class="ap-hero${from < 0 ? ' ap-bad' : ''}">${from < 0 ? '−' : ''}${fbFmt(Math.abs(from))} <small class="ap-unit">AED</small></p></div>
     <button type="button" class="ap-row" onclick="fbBToSupply('${day}')"><span class="ap-row-main"><span class="ap-name">Заявка Барракуде</span>${
       sup ? '' : '<span class="ap-sub">Заявки нет</span>'}</span>${apAmt(n(d.ordered))}${luc('chevron-right')}</button>
     ${d.pending && n(d.aside) ? apRow('Выделено из выручки', n(d.aside), {sub: 'День не подтверждён', subCls: 'ap-gold', cls: 'ap-muted'})
                               : apRow('Выделено из выручки', aside, {sign: aside ? '+' : '', cls: aside ? 'ap-good' : 'ap-muted'})}
-    ${mvIn ? apRow('Переведено в стопку', mvIn, {sign: '+', cls: 'ap-good'}) : ''}${mvOut ? apRow('Переведено из стопки', mvOut, {sign: '−'}) : ''}
+    ${mvRow}
     ${payRow}
     <div class="ap-row"><span class="ap-row-main ap-name">Остаётся в сейфе<br>на Барракуду</span>${apAmt(end, {cls: end < 0 ? 'ap-bad' : 'ap-gold'})}</div>
     ${diff ? `<div class="ap-row ap-bad"><span class="ap-row-main ap-name">Не сходится с сейфом</span>${apAmt(diff)}</div>` : ''}
@@ -32898,7 +32918,7 @@ async function fbPayB(day, amount, asked, preset){
       try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
       if(res.book){ fbApply(res.book); fbPaint(); }
       if(ACC_VIEW === 'finb') fbDayReload();
-      if(res.from_np > 0 || res.from_rp > 0) _toast(`Из стопки ${fbFmt(res.from_b)}${res.from_np ? ` · из ЧП ${fbFmt(res.from_np)}` : ''}${res.from_rp ? ` · из РП ${fbFmt(res.from_rp)}` : ''}`);
+      if(res.from_np > 0 || res.from_rp > 0) _toast(`Из Барракуды ${fbFmt(res.from_b)}${res.from_np ? ` · из ЧП ${fbFmt(res.from_np)}` : ''}${res.from_rp ? ` · из РП ${fbFmt(res.from_rp)}` : ''}`);
       return true;
     }catch(e){
       const p = (e && e.payload) || {};
@@ -32917,11 +32937,13 @@ async function fbPayB(day, amount, asked, preset){
 // Сколько не хватает в стопке Барракуды на эту оплату и что лежит в ЧП и РП —
 // без сегодняшней оплаты (её ведь переписываем). Та же арифметика, что в
 // fbBParts и в ядре: стопка = вчерашняя + выделенное сегодня (если день
-// подтверждён).
+// подтверждён) + переведённое ей за день. Переводов здесь не было до 27 дек
+// 2026: докинули недостающее переводом, а окно «Не хватает в Барракуде» при
+// оплате всё равно выходило — хотя сервер брал всю сумму с её счёта.
 function fbBShort(day, amount){
   const b = fbBook(day.slice(0, 7)), d = fbDayOf(b, day); if(!d) return null;
   const n = v => +v || 0, r2 = v => Math.round(v * 100) / 100, P = fbBParts(d, b);
-  const bHave = Math.max(0, P.from + P.aside), fromB = Math.min(amount, bHave), short = r2(amount - fromB);
+  const bHave = Math.max(0, P.from + P.aside + P.mvB), fromB = Math.min(amount, bHave), short = r2(amount - fromB);
   const np = r2(n(d.stack_np) + n(d.pay_b_extra)), rp = r2(n(d.stack_rp) + n(d.pay_rp));
   const wait = (b.days || []).filter(x => x.pending && x.day <= day && n(x.base) > 0);
   const m = d.manual || {};
@@ -33043,6 +33065,52 @@ function fbAskBSrc(info){
 function fbBToSupply(day){
   accOpen('supply');
   ACC_BACK = () => accOpen('finb');
+}
+// Плюс в строке «Переведено из …» — в перевод между счетами и обратно сюда же (владелец, 27 дек 2026:
+// «добавь там плюсик чтобы если свои можно было докинуть на него нажав и сразу переместиться на меню
+// перевода между счетами с заранее выбранной барракудой как куда а откуда рп по умолчанию но можно выбрать
+// и чп / после перевела возвращай на ту страницу откуда начали и там уже пиши общую сумму»).
+// Страница перевода та же (fbMovePage), но день у неё — этой страницы, а не сегодняшний: иначе перевод за
+// вчера лёг бы в сегодня, и общая сумма здесь не сдвинулась бы. День помнит само «назад» (back.day): другой
+// вход на страницу перевода приносит своё «назад» без дня, и форма снова общая.
+function fbBMove(day){
+  const sc = document.getElementById('apScroll'), top = sc ? sc.scrollTop : 0, month = FB.month;
+  const back = made => fbBMoveBack(day, month, top, made === true);
+  back.day = day;
+  FB.mv = null;                                     // каждый раз с начала: из РП, суммы нет
+  return fbBMoveForm(back);
+}
+// Форма стоит на книге месяца этого дня. Из «Последних переводов» могли уйти в месяц раньше — тогда книга
+// этого из памяти выброшена (fbApply): дочитываем. Не пришла — остаёмся там, стрелка попробует ещё раз.
+async function fbBMoveForm(back){
+  const m = back.day.slice(0, 7);
+  if(!fbBook(m)){
+    const hist = FB.mvHist;
+    if(hist) ACC_BACK = () => fbBMoveForm(back);
+    try{ await fbLoad(m); }catch(e){ _toast('Не удалось загрузить'); return; }
+    if(ACC_VIEW !== 'finb' || FB.mvHist !== hist) return;          // пока грузилось, ушли
+  }
+  FB.month = m;
+  fbMovePage(back);
+}
+// Обратно: тот же день, та же прокрутка, месяц «Финансов» — какой был. made — перевод сделан: общая сумма в
+// строке коротко приподнимается, как остаток «ЧП» после записи.
+function fbBMoveBack(day, month, top, made){
+  // поле с курсором сейчас уйдёт вместе с формой: фокус снимаем сами — как fdOpen, иначе сторож клавиатуры
+  // не узнает, что она закрылась, и таббар останется спрятанным
+  const a = document.activeElement; if(a && a !== document.body && a.blur) try{ a.blur(); }catch(e){}
+  FB.movePage = false; FB.mvHist = false; FB.mvBack = null; FB.month = month;
+  const off = Math.round((Date.parse(_dayIsoFor(0)) - Date.parse(day)) / 86400000);
+  if(off >= 0) DAY_OFFSET = off;                    // пока форма стояла, могли начаться новые сутки
+  ACC_BACK = null;
+  const plain = NAV.plain;
+  if(made) NAV.plain = true;                        // отклик на перевод уже был — без второго толчка
+  try{
+    accOpen('finb', () => accFinB().then(() => {
+      const sc = document.getElementById('apScroll'); if(sc) sc.scrollTop = top;
+      const v = made && document.querySelector('#fbBMvRow .ap-value'); if(v) v.classList.add('ap-bump');
+    }));
+  }finally{ NAV.plain = plain; }
 }
 
 // ── Экран «Расходы» (фонд) ────────────────────────────────────────────────
@@ -33764,11 +33832,14 @@ function fbMovePage(back){
   const b = fbBook(FB.month); if(!b) return;
   FB.movePage = true; FB.mvHist = false; FB.loanPage = false; FB.depPage = false; FB.rpPage = false; FB.sec = null; FB.lpage = null; FB.rentGrp = null; FB.salPage = false; FB.hist = null; FB.who = null; FB.rpOut = false;
   FD.x = null; FB.mvBusy = false;
-  FB.mv = FB.mv || {from: 'rp', to: 'np', amt: '', cmt: '', cr: false};
-  FB.mv.seen = false;
   if(typeof back === 'function') FB.mvBack = back;   // стрелка с «Истории переводов» вернёт сюда с тем же «назад»
+  // плюсом с «Барракуды» (fbBMove): у формы свой день, «Куда» — Барракуда. Набранное живёт в своей форме:
+  // общая и эта друг другу сумму и счета не оставляют.
+  const day = (FB.mvBack && FB.mvBack.day) || '';
+  if(!FB.mv || (FB.mv.day || '') !== day) FB.mv = {from: 'rp', to: day ? 'b' : 'np', amt: '', cmt: '', cr: false, day};
+  FB.mv.seen = false;
   fbActSet('');
-  _setText('accTitle', 'Перевод'); _setText('accSub', fbMonthT(b.month));
+  _setText('accTitle', 'Перевод'); _setText('accSub', day ? accDayWord() : fbMonthT(b.month));
   rpoMount('transfer', 'mv', fbMoveHtml(b), fbMoveDock(b), 'rp-transfer-dock');
   fbMoveStep();
   ACC_BACK = typeof back === 'function' ? back : (FB.mvBack || accFinRP);
@@ -33778,6 +33849,7 @@ function fbMovePage(back){
 // перевода не трогается вовсе, а форма, в которой стоит курсор, — пока месяц на ней тот же.
 function fbMovePaint(force){
   const b = fbBook(FB.month); if(!b) return;
+  if(FB.mv && FB.mv.day) _setText('accSub', accDayWord());   // fbPagePaint пишет под заголовком месяц
   if(fdKeep('mv')) return;
   const a = document.activeElement, f = document.querySelector('#fbPayBody .rp-transfer-form');
   const typing = !!(a && f && f.contains(a) && /^(INPUT|TEXTAREA)$/.test(a.tagName));
@@ -33853,8 +33925,11 @@ function fbMoveHtml(b){
     return `<button type="button" class="rp-account" onclick="fbMoveAsk('${side}')"><span class="rp-account-icon">${luc(FB_MV_I[k])}</span>
       <span class="rp-account-copy"><small>${side === 'from' ? 'Откуда' : 'Куда'}</small><b>${FB_MV_T[k]}</b><span${v < 0 ? ' class="dn"' : ''}>${fbFmtN(v)} AED</span></span>${luc('chevron-down')}</button>`; };
   const seg = (on, t) => `<button type="button" role="tab" aria-selected="${cr === on ? 'true' : 'false'}" onclick="fbMoveCr(${on})">${t}</button>`;
-  return rpoMonth(b.month)
-    + `<div class="rp-seg rp-transfer-kind" role="tablist" aria-label="Чем переводим">${seg(false, 'Наличными')}${seg(true, 'Криптой')}</div>`
+  // с «Барракуды»: вместо месяца со стрелками — день, за который ляжет перевод; «Криптой» нет — у неё крипты
+  // не бывает, и нажатие молча сменило бы «Куда» на ЧП
+  return (mv.day ? `<div class="rp-month rp-mv-day"><span>${fbDayT(mv.day)}, ${ACC_WDF[new Date(mv.day + 'T12:00:00Z').getUTCDay()]}</span></div>`
+    : rpoMonth(b.month)
+    + `<div class="rp-seg rp-transfer-kind" role="tablist" aria-label="Чем переводим">${seg(false, 'Наличными')}${seg(true, 'Криптой')}</div>`)
     + (cr ? `<div class="rp-account-balances rp-two" role="group" aria-label="Крипта на кошельке по счетам, AED">${rpoStat('РП', 'safe.rp_cr', s.rp_cr, {mode: 'neg', unit: 'AED · крипта'})}${rpoStat('ЧП', 'safe.np_cr', s.np_cr, {mode: 'neg', unit: 'AED · крипта'})}</div>`
           : `<div class="rp-account-balances" role="group" aria-label="Остатки счетов в AED">${rpoStat('Барракуда', 'safe.b', s.b)}${rpoStat('РП', 'safe.rp', s.rp, {mode: 'neg', unit: 'AED · наличные'})}${rpoStat('ЧП', 'safe.np', s.np, {mode: 'neg'})}</div>`)
     + `<form class="rp-transfer-form" data-month="${b.month}" novalidate onsubmit="return false">
@@ -33898,7 +33973,7 @@ async function fbMoveGo(){
   if(!(fbAmt('fbAmt-mv') > 0)){ _toast('Нужна сумма'); const a = document.getElementById('fbAmt-mv'); if(a) a.focus(); return; }
   if(fbMoveStepOf() === 'next'){ fbMoveNext(); return; }
   FB.mvBusy = true; fbMoveStep();
-  try{ await fbMoveAdd(fbLineDay(b)); }
+  try{ await fbMoveAdd(FB.mv.day || fbLineDay(b)); }
   finally{ FB.mvBusy = false; fbMoveStep(); }
 }
 // Строки итога перевода: комментарий, день и час записи, что стало на обоих счетах
@@ -33922,7 +33997,7 @@ function fbMvHistPage(){
   fbActSet('');
   _setText('accTitle', 'История переводов'); _setText('accSub', fbMonthT(b.month));
   rpoMount('transferHistory', 'mvhist', fbMvHistHtml(b), '');
-  ACC_BACK = () => fbMovePage(FB.mvBack);
+  ACC_BACK = () => FB.mvBack && FB.mvBack.day ? fbBMoveForm(FB.mvBack) : fbMovePage(FB.mvBack);
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
 }
 function fbMvHistPaint(){ rpoPaint(fbMvHistHtml(fbBook(FB.month)), ''); }
@@ -33940,7 +34015,7 @@ function fbMvHistHtml(b){
         <div class="rp-history-actions"><button type="button" data-id="${escS(e.id)}" onclick="fbEntryDel(this.dataset.id, this)" aria-label="Отменить перевод"${FB.delBusy === e.id ? ' disabled' : ''}>Отменить</button></div></div></div>`).join('')}</section>`;
 }
 async function fbMoveAdd(day){
-  const amount = fbAmt('fbAmt-mv'), comment = fbTxt('fbCmt-mv'), {from, to} = FB.mv, cr = !!FB.mv.cr;
+  const amount = fbAmt('fbAmt-mv'), comment = fbTxt('fbCmt-mv'), mv = FB.mv, {from, to} = mv, cr = !!mv.cr;
   if(!(amount > 0)){ _toast('Нужна сумма'); const a = document.getElementById('fbAmt-mv'); if(a) a.focus(); return; }
   if(from === to){ _toast('Откуда и куда — разные счета'); return; }
   if(!await fbAskDay(day, cr ? 'Перевод крипты между счетами' : 'Перевод между счетами')) return;
@@ -33951,10 +34026,19 @@ async function fbMoveAdd(day){
       const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry',
         {method: 'POST', body: {day, book: 'mv', amount, comment, from, to, force, as: _meName(), ...(cr ? {pay: 'crypto'} : {})}});
       const typed = String((document.getElementById('fbAmt-mv') || {}).value || '');   // как набрано — вернётся в поле после отмены
-      FB.mv.amt = ''; FB.mv.cmt = ''; FB.mv.seen = false;
-      ['fbAmt-mv', 'fbCmt-mv'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
+      mv.amt = ''; mv.cmt = ''; mv.seen = false;
+      if(FB.mv === mv) ['fbAmt-mv', 'fbCmt-mv'].forEach(id => { const el = document.getElementById(id); if(el) el.value = ''; });
       try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
       if(res.book){ fbApply(res.book); fbPaint(); }
+      // Плюсом с «Барракуды»: итога на месте формы нет — сразу назад, на страницу того же дня, где в строке
+      // «Переведено из …» уже общая сумма; снизу — что сделано, без ещё одного числа. Вернулись на неё
+      // стрелкой раньше ответа — страница перечитывается на месте.
+      if(mv.day){
+        if(FB.mv === mv && FB.movePage && document.querySelector('#fbPayBody .rp-transfer-form')) FB.mvBack(true);
+        else if(ACC_VIEW === 'finb' && document.getElementById('finDayBody')) fbDayReload();
+        _toast(to === 'b' ? `Переведено из ${FB_MV_T[from]}` : from === 'b' ? `Переведено в ${FB_MV_T[to]}` : `${FB_MV_T[from]} → ${FB_MV_T[to]} · ${fbFmt(amount)} AED`);
+        return;
+      }
       // На месте формы — итог перевода с отменой; ушли со страницы, пока шёл запрос, — только строка снизу
       if(res.id && FB.movePage && document.querySelector('#fbPayBody .rp-transfer-form')){
         fdOpen({page: 'mv', shell: 'rp', id: res.id, title: 'Переведено', sum: amount, sub: `${FB_MV_T[from]} → ${FB_MV_T[to]}${cr ? ' · криптой' : ''}`,
@@ -40224,7 +40308,7 @@ function fbNpRows(b){
   (b.days || []).forEach(d => {
     const off = !!d.before;
     if(!off && !d.future && d.counted && (d.ok || n(d.np_plus))) rows.push({k: 'dist', day: d.day, t: 'Распределение', v: n(d.np_plus)});
-    if(!off && n(d.pay_b_extra) > 0) rows.push({k: 'bar', day: d.day, at: d.pay_at || '', t: 'Барракуде сверх её стопки', v: -n(d.pay_b_extra), paid: n(d.pay)});
+    if(!off && n(d.pay_b_extra) > 0) rows.push({k: 'bar', day: d.day, at: d.pay_at || '', t: 'Барракуде из ЧП', v: -n(d.pay_b_extra), paid: n(d.pay)});
     (d.payouts || []).forEach(e => rows.push({...e, k: 'take', off, cr: e.pay === 'crypto', day: d.day, t: `Забрали${e.pay === 'crypto' ? ' криптой' : ''}${e.who ? ' · ' + escS(e.who) : ''}`, v: -(+e.amount || 0)}));
     (d.moves || []).forEach(e => {
       const cr = e.pay === 'crypto' ? ' · криптой' : '';

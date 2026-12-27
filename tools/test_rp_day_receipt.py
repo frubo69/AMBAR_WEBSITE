@@ -55,6 +55,9 @@ def eq(name, got, want):
 async def сервер():
     print("── сервер ─────────────────────────────────────────────────────")
     db, fr = await FF._сервер_готовь()
+    # с 27 дек 2026 расход, которого в РП нет, не принимается: в РП здесь есть деньги (сам отказ — tools/test_no_minus.py)
+    for м in ("2026-08", FF.МЕС):
+        await db.fin_month_set(м, {"rp_open": 100000})
     import owner_auth, backdate, fin_start
     owner_auth.install_alerter(None)
     СЕГ, МЕС, зови = FF.СЕГОДНЯ, FF.МЕС, FF._зови                     # 2026-09-24, 2026-09

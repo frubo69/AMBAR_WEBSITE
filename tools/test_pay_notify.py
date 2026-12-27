@@ -38,6 +38,7 @@ TOUCH, BD = [], []
 async def _touch(month, *a, **k): TOUCH.append(month)
 async def build(month): return {"month": month}
 fin._touch = _touch; fin.build = build
+fin._cash_check = _none                                  # сколько лежит в РП, здесь не проверяем — tools/test_no_minus.py
 async def _bd(day, who, what, detail="", shown=""): BD.append((day, who, what, detail))
 fin.backdate.notify = _bd
 

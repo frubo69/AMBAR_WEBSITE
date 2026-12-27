@@ -157,7 +157,8 @@ async def база(имя):
     wr._drop_cache()
     await db.setting_set(cb.KEY, {"start_ts": 1764547200000, "open_aed": 0, "rate": КУРС})
     await fin_start.set_day(Д(8), "тест")
-    await db.fin_month_set(МЕС, {"norm": 8000, "rp_cr_open": ОТКРЫТИЕ})
+    # наличные РП на начало: чего на счету нет, с 27 дек 2026 не потратить (tools/test_no_minus.py)
+    await db.fin_month_set(МЕС, {"norm": 8000, "rp_cr_open": ОТКРЫТИЕ, "rp_open": 2000})
     await db.setting_set(WL.BOOK_KEY, {"on": True})
     for i, (день, сумма) in enumerate(ЗАКАЗЫ.items()):
         await заказ(f"K{i}", день, сумма)
@@ -718,6 +719,9 @@ def куски(src):
         "fbCr": _line(src, "function fbCr(month){"),
         "fbCrHave": _fn(src, "function fbCrHave(c, day, pocket){"),
         "fbCrErr": _fn(src, "function fbCrErr(e){"),
+        "fbLow": _fn(src, "function fbLow(b, k, day){"),
+        "fbDayOf": _line(src, "function fbDayOf(book, day){"),
+        "fbNoCash": _fn(src, "function fbNoCash(p){"),
         "fbAskPay": _fn(src, "async function fbAskPay("),
         "fbPayPick": _fn(src, "function fbPayPick(x){"),
         "fbCrSend": _fn(src, "async function fbCrSend(path, body, method){"),
@@ -790,7 +794,7 @@ async def страница_вживую(src=None):
     eq("нашли в owner/index.html все куски", [k for k, v in куски(src).items() if not v], [])
     await база("ambar_rp_pay_page")
     # как у владельца 16 дек: в кармане крипты РП ноль — прежняя страница молча писала «наличными»
-    await db.fin_month_set(МЕС, {"rp_cr_open": 0})
+    await db.fin_month_set(МЕС, {"rp_cr_open": 0, "rp_open": 0})
     await db._db.orders.delete_many({})
     app = web.Application(); fr.setup(app); wr.setup(app)
     async with TestClient(TestServer(app)) as cl:

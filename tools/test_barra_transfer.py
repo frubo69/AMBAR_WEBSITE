@@ -87,7 +87,7 @@ async def сервер():
 
     async def перевод(имя, сумма, откуда, куда, **k):
         код, r = await зови(fr.handle_entry_add, "POST", {"day": ВЧЕРА, "book": "mv", "amount": сумма, "comment": "", "from": откуда, "to": куда,
-                                                         "force": False, "as": "Т", **k})
+                                                         "as": "Т", **k})
         Ф["код"][имя], Ф["res"][имя] = код, r
         return r
 
@@ -213,10 +213,14 @@ const out = {};
   // сегодня — без вопроса, запись сегодняшним днём
   await fresh(F.books.b0, 0); await plus(); put('fbAmt-mv', '5'); put('fbCmt-mv', 'проба'); ANSWERS.push({res: F.res.rp}); await go(); await tick();
   out.today = {asked: ASKD.length, day: SENT[0] && SENT[0][2].day, head: head()};
-  // в РП столько нет: «Отмена» — форма цела; «всё равно» — перевод и назад
-  await fresh(); await plus(); put('fbAmt-mv', '30000'); put('fbCmt-mv', 'много'); ASK = false; ANSWERS.push({fail: F.much}); await go(); await tick();
-  out.muchNo = {asked: ASKED[0] && ASKED[0].slice(0, 2), sent: SENT.length, head: head(), amt: val('fbAmt-mv')};
-  ASK = true; ANSWERS.push({fail: F.much}); ANSWERS.push({res: F.res.rp}); await go(); await tick(); out.muchYes = {force: SENT.map(s => s[2].force), head: head(), row: row()};
+  // в РП столько нет: подпись суммы — отказ, кнопка заперта, ничего не ушло; весь остаток — можно (27 дек 2026)
+  const cap = () => { const c = document.querySelector('#fbPayBody .rp-transfer-amount > span'); return c && [c.textContent, c.classList.contains('fb-lack')]; };
+  await fresh(); await plus(); put('fbCmt-mv', 'много'); put('fbAmt-mv', '21301'); const shut = await go(); await tick();
+  out.much = {cap: cap(), btn: B('fbMvGo'), go: shut, sent: SENT.length, asked: [ASKED.length, ASKD.length], head: head()};
+  put('fbAmt-mv', '21300'); out.muchFit = [cap(), B('fbMvGo')];
+  // у сервера денег уже меньше, чем в книге на экране: отказ словами, форма цела, книга перечитана
+  ANSWERS.push({fail: {...F.much, have: 1200}}); await go(); await tick(); await tick();
+  out.muchSrv = {toast: TOAST.slice(), asked: ASKED.length, force: SENT.map(s => 'force' in s[2]), head: head(), vals: [val('fbAmt-mv'), val('fbCmt-mv')], btn: B('fbMvGo'), loads: LOADS};
   // отказ сервера
   await fresh(); await plus(); put('fbAmt-mv', '5'); put('fbCmt-mv', 'проба'); ANSWERS.push({fail: {error: 'boom'}}); await go(); await tick();
   out.fail = {toast: TOAST.slice(), head: head(), vals: [val('fbAmt-mv'), val('fbCmt-mv')], btn: B('fbMvGo'), busy: !!FB.mvBusy};
@@ -270,6 +274,11 @@ def части(src):
         "fbDayT": f(src, "function fbDayT(day){"),
         "fbDayOf": l(src, "function fbDayOf(book, day){"),
         "fbCrErr": f(src, "function fbCrErr(e){"),
+        "fbLow": f(src, "function fbLow(b, k, day){"),
+        "fbNoCash": f(src, "function fbNoCash(p){"),
+        "fbCrHave": f(src, "function fbCrHave(c, day, pocket){"),
+        "fbMoveLack": f(src, "function fbMoveLack(){"),
+        "fbLackPaint": f(src, "function fbLackPaint(cap, inp, lack, name){"),
         "fbAmt / fbTxt": (l(src, "function fbAmt(id){") or "") + (l(src, "function fbTxt(id){") or "") or None,
         "fbLineDay": l(src, "function fbLineDay(b){"),
         "FD": l(src, "const FD = {x: null};"),
@@ -376,8 +385,12 @@ def сверка(o):
     eq("«нет» на вопрос про прошедший день: ничего не записано, форма цела", o["dayNo"],
        {"asked": 1, "sent": 0, "head": ФОРМА, "vals": ["5", "проба"], "btn": ["Перевести РП → Барракуда", False]})
     eq("сегодняшний день — без вопроса, запись сегодняшним, назад на сегодня", o["today"], {"asked": 0, "day": СЕГ, "head": ["Барракуда", "сегодня"]})
-    eq("в РП столько нет, «Отмена»: форма цела", o["muchNo"], {"asked": ["В РП только 21 300 AED", "Перевести всё равно? Этот счёт уйдёт в минус."], "sent": 1, "head": ФОРМА, "amt": "30000"})
-    eq("«Перевести всё равно» — перевод и назад с суммой", o["muchYes"], {"force": [False, False, True], "head": ТУТ, "row": ["Переведено из РП", "+4 139 AED"]})
+    eq("в РП 21 300, набрали 21 301: «На счёте не хватает средств», кнопка заперта, ни вопроса, ни запроса", o["much"],
+       {"cap": ["На счёте не хватает средств", True], "btn": ["Перевести РП → Барракуда", True], "go": "заперта", "sent": 0, "asked": [0, 0], "head": ФОРМА})
+    eq("ровно 21 300 — можно", o["muchFit"], [["Сумма перевода", False], ["Перевести РП → Барракуда", False]])
+    eq("у сервера денег уже меньше: сказано, где и сколько есть, форма цела, книга перечитана", o["muchSrv"],
+       {"toast": ["На счёте РП не хватает средств: есть 1 200 AED"], "asked": 0, "force": [False], "head": ФОРМА, "vals": ["21300", "много"],
+        "btn": ["Перевести РП → Барракуда", False], "loads": 1})
     eq("сервер отказал: сказано, форма цела", o["fail"], {"toast": ["Не удалось перевести"], "head": ФОРМА, "vals": ["5", "проба"], "btn": ["Перевести РП → Барракуда", False], "busy": False})
     eq("ушли раньше ответа: сумма встала на место сама, без нового входа", o["early"],
        {"before": ["Переведено из РП", "0 AED"], "after": ["Переведено из РП", "+4 139 AED"], "head": ТУТ, "toast": ["Переведено из РП"], "again": 0})
@@ -471,7 +484,7 @@ def слова():
     ("под заголовком формы — месяц", "_setText('accSub', day ? accDayWord() : fbMonthT(b.month));", "_setText('accSub', fbMonthT(b.month));"),
     ("фоновое обновление возвращает под заголовок месяц", "if(FB.mv && FB.mv.day) _setText('accSub', accDayWord());", "if(false) _setText('accSub', accDayWord());"),
     ("перевод пишется сегодняшним днём", "await fbMoveAdd(FB.mv.day || fbLineDay(b));", "await fbMoveAdd(fbLineDay(b));"),
-    ("после перевода остаётся карточка итога", "      if(mv.day){\n        if(FB.mv === mv", "      if(false){\n        if(FB.mv === mv"),
+    ("после перевода остаётся карточка итога", "    if(mv.day){\n      if(FB.mv === mv", "    if(false){\n      if(FB.mv === mv"),
     ("после перевода остаёмся в форме", "querySelector('#fbPayBody .rp-transfer-form')) FB.mvBack(true);", "querySelector('#fbPayBody .rp-transfer-form')) {}"),
     ("ушли раньше ответа — сумма сама не встаёт", "else if(ACC_VIEW === 'finb' && document.getElementById('finDayBody')) fbDayReload();", "else if(false) fbDayReload();"),
     ("ответ старой формы выкидывает из новой", "if(FB.mv === mv && FB.movePage && document.querySelector('#fbPayBody .rp-transfer-form')) FB.mvBack(true);", "if(FB.movePage && document.querySelector('#fbPayBody .rp-transfer-form')) FB.mvBack(true);"),
@@ -498,6 +511,8 @@ def слова():
     ("книга не пришла — стрелка мертва", "    if(hist) ACC_BACK = () => fbBMoveForm(back);\n", ""),
     ("общая форма продолжает форму дня", "if(!FB.mv || (FB.mv.day || '') !== day) FB.mv = {", "if(!FB.mv) FB.mv = {"),
     ("«Не хватает» не видит перевода", "Math.max(0, P.from + P.aside + P.mvB)", "Math.max(0, P.from + P.aside)"),
+    ("больше остатка переводить дают", "!(fbAmt('fbAmt-mv') > 0) || !!lack;", "!(fbAmt('fbAmt-mv') > 0);"),
+    ("отказа над суммой нет", "cap.textContent = lack || name;", "cap.textContent = name;"),
 )
 
 

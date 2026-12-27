@@ -16,8 +16,8 @@
   А. Сервер, настоящие ручки на базе в памяти (сервер не менялся — здесь
      закреплено то, на что опирается страница): перевод, «забрали из ЧП», расход
      по статье, депозит и его возврат отдают id записи и книгу; DELETE по id
-     возвращает всё как было; перевод больше остатка — 409 not_enough, с force
-     проходит; депозит, у которого есть возврат, убрать нельзя — 409 dep_used.
+     возвращает всё как было; перевод больше остатка — 409 not_enough, и force
+     этого не снимает (27 дек 2026); депозит, у которого есть возврат, убрать нельзя — 409 dep_used.
   Б. Страница, настоящие функции из owner/index.html, исполненные в node, на
      ответах сервера из пункта А, с нажатиями и вводом:
        · перевод — шаг «Далее → Перевести», «Перевожу…», одна запись на двойное
@@ -90,7 +90,7 @@ async def сервер():
     книга0 = старт["book"]
 
     # перевод РП → ЧП
-    тело = {"day": СЕГ, "book": "mv", "amount": 500, "comment": "На зарплаты", "from": "rp", "to": "np", "force": False, "as": "Т"}
+    тело = {"day": СЕГ, "book": "mv", "amount": 500, "comment": "На зарплаты", "from": "rp", "to": "np", "as": "Т"}
     код, mv = await зови(fr.handle_entry_add, "POST", тело)
     eq("перевод: 200, id и книга в ответе, 500 переехало из РП в ЧП", (код, bool(mv.get("id")), _стопки(mv.get("book", {}))), (200, True, [0, 4500, 500]))
     eq("перевод лежит в книге дня со счетами и id", [(m["id"], m["from"], m["to"], m["amount"]) for m in _день(mv["book"], СЕГ).get("moves") or []],
@@ -102,8 +102,8 @@ async def сервер():
     код, отв = await зови(fr.handle_entry_del, "DELETE", {"id": mv["id"], "as": "Т"})
     eq("повторный DELETE — 404 not_found", (код, отв.get("error")), (404, "not_found"))
     код, сила = await зови(fr.handle_entry_add, "POST", {**тело, "amount": 6000, "force": True})
-    eq("с force перевод больше остатка проходит: РП в минусе", (код, _стопки(сила.get("book", {}))), (200, [0, -1000, 6000]))
-    await зови(fr.handle_entry_del, "DELETE", {"id": сила["id"], "as": "Т"})
+    eq("с force — тот же отказ, ничего не записано (27 дек 2026: «никаких минусов»)",
+       (код, сила.get("error"), сила.get("have"), _стопки(await fr.build(МЕС)), len(await db.fin_entries_get(МЕС + "-01", МЕС + "-30"))), (409, "not_enough", 5000, [0, 5000, 0], 1))
 
     # чтобы в ЧП было что брать
     код, mv2 = await зови(fr.handle_entry_add, "POST", тело)
@@ -213,7 +213,9 @@ function parse(html, where){
 EL.fbPayBody = mk('main', {id: 'fbPayBody'}, '', 'root'); EL.fbPayBody.contains = a => !!a && a._where === 'scroll';
 EL.rpScroll = mk('div', {id: 'rpScroll'}, '', 'root'); EL.rpScroll.scrollTop = 77;
 const document = {getElementById: id => EL[id] || null, body: {}, contains: () => true,
-  querySelector: sel => { const m = String(sel).match(/^#fbPayBody \.([\w-]+)$/); return m ? (ALL.scroll.find(e => e._cls.has(m[1])) || null) : null; },
+  // «#fbPayBody .класс» и «#apScroll .класс», с хвостом « > span» — первый span после него (подпись суммы)
+  querySelector: sel => { const m = String(sel).match(/^#(?:fbPayBody|apScroll) \.([\w-]+)( > span)?$/), i = m ? ALL.scroll.findIndex(e => e._cls.has(m[1])) : -1;
+    return i < 0 ? null : m[2] ? (ALL.scroll.slice(i + 1).find(e => e.tagName === 'SPAN') || null) : ALL.scroll[i]; },
   querySelectorAll: sel => /name="fbNpTo"/.test(sel) ? ALL.scroll.filter(e => e.attrs.name === 'fbNpTo') : [],
   get activeElement(){ return ACTIVE || document.body; }, documentElement: {classList: {contains: c => c === 'kb' && KB}}};
 // оболочки: «РП−» (лента и док) и страницы «Сейфа» (лента и подвал) — куда страница кладёт разметку
@@ -283,7 +285,7 @@ const out = {};
   await click('fbMvGo');
   out.mv_next = {focus: ACTIVE && ACTIVE.id, sent: SENT.length, btn: B('fbMvGo'), card: !!EL.fdCard};
   n = PAINTS.length; fbPagePaint(); out.mv_bg = {paints: PAINTS.length - n, amt: EL['fbAmt-mv'].value, focus: ACTIVE && ACTIVE.id};
-  fbMoveSwap(); out.mv_swap = {dir: [FB.mv.from, FB.mv.to], amt: EL['fbAmt-mv'].value, focus: ACTIVE && ACTIVE.id, btn: B('fbMvGo')}; fbMoveSwap();
+  fbMoveSwap(); out.mv_swap = {dir: [FB.mv.from, FB.mv.to], amt: EL['fbAmt-mv'].value, focus: ACTIVE && ACTIVE.id, btn: B('fbMvGo'), lack: !!fbMoveLack()}; fbMoveSwap(); out.mv_swap.back = [B('fbMvGo'), !!fbMoveLack()];
   type('fbCmt-mv', 'На зарплаты');
   ANSWERS.push({wait: new Promise(r => { release = r; }), res: F.mv});
   p1 = click('fbMvGo'); p2 = click('fbMvGo'); await tick();
@@ -311,14 +313,17 @@ const out = {};
   const e1 = enter('fbAmt-mv'); out.mv_enter1 = [ACTIVE && ACTIVE.id, SENT.length, e1[0], B('fbMvGo')];
   ANSWERS.push({res: F.mv}); const e2 = enter('fbCmt-mv'); await e2[1]; await tick();
   out.mv_enter2 = {sent: SENT.map(s => [s[0], s[2].amount, s[2].comment, s[2].from, s[2].to]), card: !!EL.fdCard, text: text()};
-  // в счёте не хватает: вопрос, потом тот же перевод с force
-  SENT.length = 0; ASKED.length = 0; fbMovePage(accFinRP); type('fbAmt-mv', '99999'); type('fbCmt-mv', 'много');
-  ANSWERS.push({fail: {error: 'not_enough', have: 4500, from: 'rp'}}); ANSWERS.push({res: F.mv}); await click('fbMvGo');
-  out.mv_force = {asked: ASKED[0] && ASKED[0].slice(0, 3), sent: SENT.map(s => s[2].force), card: !!EL.fdCard};
-  // на вопрос ответили «Отмена»: ничего не записано, форма цела
-  SENT.length = 0; ASKED.length = 0; ASK = false; fbMovePage(accFinRP); type('fbAmt-mv', '99999'); type('fbCmt-mv', 'много');
-  ANSWERS.push({fail: {error: 'not_enough', have: 4500, from: 'rp'}}); await click('fbMvGo'); ASK = true;
-  out.mv_forceNo = {sent: SENT.length, card: !!EL.fdCard, vals: [EL['fbAmt-mv'].value, EL['fbCmt-mv'].value], btn: B('fbMvGo'), busy: !!FB.mvBusy};
+  // на счёте столько нет: подпись суммы становится отказом, кнопка заперта, на сервер ничего не уходит (27 дек 2026)
+  const cap = sel => { const c = document.querySelector(sel); return c && [nbsp(c.textContent), c.classList.contains('fb-lack')]; }, MVCAP = '#fbPayBody .rp-transfer-amount > span', NPCAP = '#apScroll .ap-amount-field > span';
+  SENT.length = 0; ASKED.length = 0; TOAST.length = 0; fbMovePage(accFinRP); type('fbAmt-mv', '4500'); out.mv_full = {cap: cap(MVCAP), btn: B('fbMvGo')};
+  type('fbAmt-mv', '4501'); const lk = {cap: cap(MVCAP), btn: B('fbMvGo'), bad: EL['fbAmt-mv'].attrs['aria-invalid'], click: click('fbMvGo')};
+  const el1 = enter('fbAmt-mv'), lf1 = ACTIVE && ACTIVE.id; await fbMoveGo(); out.mv_lack = {...lk, enter: [el1[0], lf1], focus: ACTIVE && ACTIVE.id, sent: SENT.length, asked: ASKED.length, toast: TOAST.slice()};
+  type('fbAmt-mv', '4500'); out.mv_lackBack = {cap: cap(MVCAP), btn: B('fbMvGo'), bad: EL['fbAmt-mv'].attrs['aria-invalid']};
+  // у сервера денег уже меньше, чем в книге на экране: отказ словами, без вопроса «всё равно», форма цела, книга перечитана
+  type('fbCmt-mv', 'много'); const ld1 = LOADS;
+  ANSWERS.push({fail: {error: 'not_enough', from: 'rp', from_t: 'РП', have: 1200, day: F.today}}); await click('fbMvGo');
+  out.mv_stale = {asked: ASKED.length, sent: SENT.map(s => 'force' in s[2]), card: !!EL.fdCard, vals: [EL['fbAmt-mv'].value, EL['fbCmt-mv'].value], btn: B('fbMvGo'), busy: !!FB.mvBusy,
+                  toast: TOAST.slice(), loads: LOADS - ld1}; TOAST.length = 0;
   // сервер отказал
   SENT.length = 0; TOAST.length = 0; fbMovePage(accFinRP); type('fbAmt-mv', '10'); type('fbCmt-mv', 'проба');
   ANSWERS.push({fail: {error: 'boom'}}); await click('fbMvGo');
@@ -355,6 +360,15 @@ const out = {};
   // «Кому» и «За что» пусты, в обоих были — отказ словами, ничего не уходит
   SENT.length = 0; TOAST.length = 0; fbNpAct('take'); type('fbNpAmt', '10'); await click('fbNpGo'); await click('fbNpGo'); out.np_emptyBtn = B('fbNpGo'); await click('fbNpGo');
   out.np_empty = {sent: SENT.length, toast: TOAST.slice(), focus: ACTIVE && ACTIVE.id}; TOAST.length = 0;
+  // в ЧП столько нет: то же правило на «Забрать» и «Перевести из ЧП» (27 дек 2026); в ЧП 200
+  SENT.length = 0; TOAST.length = 0; ASKED.length = 0; fbNpAct('take'); type('fbNpAmt', '200'); out.np_full = {cap: cap(NPCAP), btn: B('fbNpGo')};
+  type('fbNpAmt', '201'); const nl = {cap: cap(NPCAP), btn: B('fbNpGo'), bad: EL.fbNpAmt.attrs['aria-invalid'], click: click('fbNpGo')};
+  await fbNpActGo(); out.np_lack = {...nl, sent: SENT.length, focus: ACTIVE && ACTIVE.id};
+  fbNpAct('mv'); type('fbNpAmt', '201'); out.np_lackMv = {cap: cap(NPCAP), btn: B('fbNpGo')}; type('fbNpAmt', '200'); out.np_lackMv.back = {cap: cap(NPCAP), btn: B('fbNpGo')};
+  const ld2 = LOADS; fbNpAct('take'); type('fbNpAmt', '200'); type('fbNpWho', 'Тест Тестов'); type('fbNpCmt', 'Личное');
+  ANSWERS.push({fail: {error: 'not_enough', from: 'np', from_t: 'ЧП', have: 50, day: F.today}}); await click('fbNpGo');
+  out.np_stale = {asked: ASKED.length, sent: SENT.map(s => 'force' in s[2]), toast: TOAST.slice(), vals: [EL.fbNpAmt.value, EL.fbNpWho.value], card: !!EL.fdCard, loads: LOADS - ld2, btn: B('fbNpGo')}; TOAST.length = 0;
+  FB.months[F.month] = F.book1;
   // ═══ ЧП: «Перевести» ═══
   SENT.length = 0; NAV.length = 0; fbNpAct('mv'); type('fbNpAmt', '200'); out.npm_typed = B('fbNpGo');
   await click('fbNpGo'); out.npm_s1 = {focus: ACTIVE && ACTIVE.id, btn: B('fbNpGo')};
@@ -468,6 +482,7 @@ const out = {};
   const ask = id => { const q = fbEntryAsk(fbEntryInfo(id)); return [q.t, q.sub, q.ok, q.done].map(nbsp); };
   out.asks = {dep: ask(F.dep_id), ret: ask(F.ret.id), none: ask('нет-такой')};
   ANSWERS.push({fail: {error: 'dep_used'}}); await fbEntryDel(F.dep_id); out.depUsed = TOAST.slice(); TOAST.length = 0;
+  ANSWERS.push({fail: {error: 'spent', from: 'rp', from_t: 'РП', have: 1200, day: F.today}}); await fbEntryDel(F.ret.id); out.spent = TOAST.slice(); TOAST.length = 0;
   return out;
 })().then(r => console.log(JSON.stringify(r)), e => console.log(JSON.stringify({...out, error: String(e && e.stack || e).slice(0, 900)})));
 """
@@ -484,6 +499,17 @@ def страница(данные):
         "fmtUsdt": _fn(src, "function fmtUsdt(n){"),
         "fbDayT": _fn(src, "function fbDayT(day){"),
         "fbCrErr": _fn(src, "function fbCrErr(e){"),
+        # сколько лежит на счету и отказ «не хватает средств» (27 дек 2026)
+        "SHIFT_START_HOUR": _line(src, "const SHIFT_START_HOUR = "),
+        "_bizToday": _fn(src, "function _bizToday(){"),
+        "_dayIsoFor": _fn(src, "function _dayIsoFor(off){"),
+        "fbLow": _fn(src, "function fbLow(b, k, day){"),
+        "fbNoCash": _fn(src, "function fbNoCash(p){"),
+        "fbCrHave": _fn(src, "function fbCrHave(c, day, pocket){"),
+        "fbMoveLack": _fn(src, "function fbMoveLack(){"),
+        "fbLackPaint": _fn(src, "function fbLackPaint(cap, inp, lack, name){"),
+        "fbNpLack": _fn(src, "function fbNpLack(){"),
+        "fbNpRefused": _fn(src, "async function fbNpRefused(e, t){"),
         # запись с вопросами сервера: «уже есть в отчёте кошелька», «в кармане крипты меньше» (16 дек 2026)
         "walAed": _line(src, "function walAed(v){"),
         "fbCrSend": _fn(src, "async function fbCrSend(path, body, method){"),
@@ -625,12 +651,14 @@ def страница(данные):
     eq("кнопка стала «Перевести РП → ЧП»", g("mv_next", "btn"), ["Перевести РП → ЧП", False])
     eq("фоновая перерисовка форму с курсором не трогает", (g("mv_bg", "paints"), g("mv_bg", "amt"), g("mv_bg", "focus")), (0, "500", "fbCmt-mv"))
     eq("поменяли счета местами: набранное и курсор на месте, на кнопке новое направление",
-       (g("mv_swap", "dir"), g("mv_swap", "amt"), g("mv_swap", "focus"), g("mv_swap", "btn")), (["np", "rp"], "500", "fbCmt-mv", ["Перевести ЧП → РП", False]))
+       (g("mv_swap", "dir"), g("mv_swap", "amt"), g("mv_swap", "focus"), g("mv_swap", "btn", 0)), (["np", "rp"], "500", "fbCmt-mv", "Перевести ЧП → РП"))
+    eq("в ЧП пусто — перевести оттуда нельзя, обратно на РП — снова можно", (g("mv_swap", "btn", 1), g("mv_swap", "lack"), g("mv_swap", "back")),
+       (True, True, [["Перевести РП → ЧП", False], False]))
     eq("пока сервер не ответил — «Перевожу…», кнопка заперта", g("mv_busy", "btn"), ["Перевожу…", True])
     eq("двойное нажатие — один запрос", (g("mv_busy", "sent"), g("mv_busy", "second")), (1, "заперта"))
     eq("ушло: POST book/entry, перевод сегодняшним днём",
-       (g("mv_sent", 0), g("mv_sent", 1), {k: (g("mv_sent", 2) or {}).get(k) for k in ("day", "book", "amount", "comment", "from", "to", "force")}),
-       ("POST", "book/entry", {"day": СЕГ, "book": "mv", "amount": 500, "comment": "На зарплаты", "from": "rp", "to": "np", "force": False}))
+       (g("mv_sent", 0), g("mv_sent", 1), g("mv_sent", 2)),
+       ("POST", "book/entry", {"day": СЕГ, "book": "mv", "amount": 500, "comment": "На зарплаты", "from": "rp", "to": "np", "as": "Тест"}))
 
     print("перевод: итог, отмена, «Готово»")
     текст = g("mv_done", "text") or ""
@@ -657,12 +685,16 @@ def страница(данные):
     eq("Enter в сумме: курсор в комментарии, запроса нет, кнопка «Перевести…»", g("mv_enter1"), ["fbCmt-mv", 0, True, ["Перевести РП → ЧП", False]])
     eq("Enter в комментарии переводит (комментарий можно не писать)", (g("mv_enter2", "sent"), g("mv_enter2", "card")), ([["POST", 75, "", "rp", "np"]], True))
     eq("в итоге без комментария строки «Комментарий» нет", "Комментарий" in (g("mv_enter2", "text") or "Комментарий"), False)
-    eq("в счёте не хватает: вопрос называет остаток, после «Перевести всё равно» — тот же перевод с force и итог",
-       (g("mv_force", "asked"), g("mv_force", "sent"), g("mv_force", "card")),
-       (["В РП только 4 500 AED", "Перевести всё равно? Этот счёт уйдёт в минус.", "Перевести всё равно"], [False, True], True))
-    eq("на вопрос ответили «Отмена»: один запрос, итога нет, набранное цело, кнопка снова живая",
-       (g("mv_forceNo", "sent"), g("mv_forceNo", "card"), g("mv_forceNo", "vals"), g("mv_forceNo", "btn"), g("mv_forceNo", "busy")),
-       (1, False, ["99999", "много"], ["Перевести РП → ЧП", False], False))
+    eq("весь остаток РП, 4 500, — можно: подпись обычная, кнопка живая", (g("mv_full", "cap"), g("mv_full", "btn")), (["Сумма перевода", False], ["Далее", False]))
+    eq("на дирхам больше — вместо подписи «На счёте не хватает средств», кнопка заперта",
+       (g("mv_lack", "cap"), g("mv_lack", "btn"), g("mv_lack", "bad"), g("mv_lack", "click")), (["На счёте не хватает средств", True], ["Далее", True], "true", "заперта"))
+    eq("Enter и шаг формы с такой суммой никуда не ведут: курсор в сумме, ничего не ушло, «всё равно» не спрашивают",
+       (g("mv_lack", "enter"), g("mv_lack", "focus"), g("mv_lack", "sent"), g("mv_lack", "asked"), g("mv_lack", "toast")), ([True, "fbAmt-mv"], "fbAmt-mv", 0, 0, []))
+    eq("исправили сумму — подпись и кнопка прежние", (g("mv_lackBack", "cap"), g("mv_lackBack", "btn"), g("mv_lackBack", "bad")), (["Сумма перевода", False], ["Далее", False], "false"))
+    eq("у сервера денег уже меньше: сказано, на каком счёте и сколько есть; вопроса нет, force в запросе нет, книга перечитана",
+       (g("mv_stale", "toast"), g("mv_stale", "asked"), g("mv_stale", "sent"), g("mv_stale", "loads")), (["На счёте РП не хватает средств: есть 1 200 AED"], 0, [False], 1))
+    eq("…итога нет, набранное цело, кнопка снова живая", (g("mv_stale", "card"), g("mv_stale", "vals"), g("mv_stale", "btn"), g("mv_stale", "busy")),
+       (False, ["4500", "много"], ["Перевести РП → ЧП", False], False))
     eq("сервер отказал: итога нет, набранное цело, кнопка снова «Перевести…», причина сказана",
        (g("mv_fail", "card"), g("mv_fail", "vals"), g("mv_fail", "btn"), g("mv_fail", "busy"), g("mv_fail", "toast")),
        (False, ["10", "проба"], ["Перевести РП → ЧП", False], False, ["Не удалось перевести"]))
@@ -704,6 +736,15 @@ def страница(данные):
     eq("«Готово» ведёт на «ЧП», число остатка там поднимется", (g("np_ok", "nav"), g("np_ok", "npAct"), g("np_ok", "bump"), g("np_ok", "on")), (["np"], None, True, False))
     eq("«Кому» и «За что» пусты: кнопка «Забрать 10 AED» говорит, чего не хватает, и ничего не шлёт",
        (g("np_emptyBtn"), g("np_empty", "sent"), g("np_empty", "toast"), g("np_empty", "focus")), (["Забрать 10 AED", False], 0, ["Кому или за что"], "fbNpWho"))
+
+    eq("весь ЧП, 200, забрать можно; 201 — «На счёте не хватает средств», кнопка заперта, ничего не ушло",
+       (g("np_full", "cap"), g("np_full", "btn"), g("np_lack", "cap"), g("np_lack", "btn"), g("np_lack", "bad"), g("np_lack", "click"), g("np_lack", "sent"), g("np_lack", "focus")),
+       (["Сумма", False], ["Далее", False], ["На счёте не хватает средств", True], ["Далее", True], "true", "заперта", 0, "fbNpAmt"))
+    eq("то же у «Перевести из ЧП»; исправили — подпись прежняя", (g("np_lackMv", "cap"), g("np_lackMv", "btn"), g("np_lackMv", "back")),
+       (["На счёте не хватает средств", True], ["Далее", True], {"cap": ["Сумма перевода", False], "btn": ["Далее", False]}))
+    eq("у сервера в ЧП уже меньше: отказ словами, набранное цело, книга перечитана",
+       (g("np_stale", "toast"), g("np_stale", "asked"), g("np_stale", "sent"), g("np_stale", "vals"), g("np_stale", "card"), g("np_stale", "loads"), g("np_stale", "btn")),
+       (["На счёте ЧП не хватает средств: есть 50 AED"], 0, [False], ["200", "Тест Тестов"], False, 1, ["Забрать 200 AED", False]))
 
     print("«Перевести из ЧП»")
     eq("сумма набрана — «Далее», потом курсор в комментарии и «Перевести 200 AED в РП»",
@@ -818,6 +859,7 @@ def страница(данные):
     eq("вопрос у возврата депозита", g("asks", "ret"), ["Отменить запись?", "Возврат депозита · 1 850 AED от 24 сентября уйдёт из РП+.", "Отменить запись", "Запись отменена"])
     eq("записи в книге не нашлось — вопрос всё равно задан", g("asks", "none"), ["Отменить запись?", "Запись уйдёт из книги.", "Отменить запись", "Запись отменена"])
     eq("депозит с возвратом: сервер отказал — сказано, что сделать", g("depUsed"), ["Сначала отмените возврат этого депозита"])
+    eq("отменить приход, который уже потратили, нельзя: сказано, сколько на счёте осталось", g("spent"), ["Отменить нельзя: на счёте РП осталось 1 200 AED"])
 
 
 def _путь(r, path):

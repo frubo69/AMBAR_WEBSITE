@@ -87,6 +87,9 @@ eq("отдал и собрал сверх нормы в тот же день —
 
 async def сервер():
     db, fr = await FF._сервер_готовь()
+
+    async def _собрано(day, orders=None, marks=None): return [], ["JVC"]                      # районы выручку сдали
+    fr._cash_wait = _собрано
     import owner_auth
     owner_auth.install_alerter(None)
     СЕГ = FF.СЕГОДНЯ; МЕС = FF.МЕС
@@ -112,8 +115,9 @@ async def сервер():
     код, отв = await зови(fr.handle_pay_b, "POST", {"day": СЕГ, "pay": 40000, "src": "np", "as": "Т"})
     eq("ЧП не хватает → 409", (код, отв["error"]), (409, "not_enough"))
     код, отв = await зови(fr.handle_pay_b, "POST", {"day": СЕГ, "pay": 40000, "src": "np", "force": True, "as": "Т"})
-    d = next(x for x in отв["book"]["days"] if x["day"] == СЕГ)
-    eq("force: записано, ЧП в минусе", (код, отв["from_np"], d["stack_np"]), (200, 30000, -27000))
+    d = next(x for x in (await fr.build(МЕС))["days"] if x["day"] == СЕГ)
+    eq("и «всё равно» (force) — 409: записанная оплата прежняя, ЧП не в минусе (27 дек 2026)",
+       (код, отв["error"], d["pay"], d["stack_np"]), (409, "not_enough", 16000, 500))
     код, отв = await зови(fr.handle_pay_b, "POST", {"day": СЕГ, "pay": None, "as": "Т"})
     d = next(x for x in отв["book"]["days"] if x["day"] == СЕГ)
     eq("снять оплату", (код, d["pay"], d["manual"]["pay"], d["manual"]["pay_src"]), (200, 0, None, None))
@@ -121,12 +125,17 @@ async def сервер():
     eq("будущий день → 400", (код, отв["error"]), (400, "future"))
     код, отв = await зови(fr.handle_pay_b, "POST", {"day": СЕГ, "pay": 16000, "src": "rp", "as": "Т"})
     код, отв = await зови(fr.handle_day_set, "POST", {"day": СЕГ, "field": "pay", "value": 16000, "as": "Т"})
+    eq("старый путь (поле pay): недостающие 6000 — из ЧП, а там 3000 → 409 (27 дек 2026)", (код, отв["error"], отв["from"], отв["have"]), (409, "not_enough", "np", 3000))
+    код, отв = await зови(fr.handle_day_set, "POST", {"day": СЕГ, "field": "pay", "value": 13000, "as": "Т"})
     d = next(x for x in отв["book"]["days"] if x["day"] == СЕГ)
-    eq("старый путь (поле pay) сбрасывает источник — из ЧП", (код, d["pay_b_extra"], d["pay_rp"], d["manual"]["pay_src"]), (200, 6000, 0, None))
+    eq("старый путь (поле pay) сбрасывает источник — из ЧП", (код, d["pay_b_extra"], d["pay_rp"], d["manual"]["pay_src"]), (200, 3000, 0, None))
 
     print("— сервер: предложение РП+ при долге фонда — норма, долг не добавляется (24 окт 2026)")
-    await зови(fr.handle_pay_b, "POST", {"day": "2026-09-20", "pay": 16000, "src": "rp", "as": "Т"})
+    код, отв = await зови(fr.handle_pay_b, "POST", {"day": "2026-09-20", "pay": 16000, "src": "rp", "as": "Т"})
+    eq("20-го платить деньгами Барракуды, которыми уже оплачено сегодня, нельзя: сегодняшним 13000 хватило бы только ЧП, а там 3000 — 409 later_pay (27 дек 2026)",
+       (код, отв["error"], отв["from"], отв["day"]), (409, "later_pay", "np", СЕГ))
     await зови(fr.handle_pay_b, "POST", {"day": СЕГ, "pay": None, "as": "Т"})
+    await зови(fr.handle_pay_b, "POST", {"day": "2026-09-20", "pay": 16000, "src": "rp", "as": "Т"})
     # выручка 21 сен — заказ наличными 30 000
     await db._db.orders.insert_one({"order_id": "B1", "timestamp": "2026-09-21T10:00:00", "status": "delivered",
                                     "total": 30000, "tip": 0, "office_id": "jvc"})
@@ -166,8 +175,9 @@ async def сервер():
     eq("РП− и бюджет перевод не считают", (d["expenses_sum"], отв["book"]["budget"]["off_plan"], отв["book"]["rp"]["expenses"]), (0, 0, 0))
     mid = отв["id"]
     код, отв = await зови(fr.handle_entry_add, "POST", {"day": СЕГ, "book": "mv", "amount": 999999, "from": "np", "to": "b", "force": True, "as": "Т"})
-    eq("force: ЧП → Барракуда сверх остатка записан, ЧП в минусе", (код, отв["book"]["safe"]["np"] < 0, отв["book"]["safe"]["b"]), (200, True, b0 + 999999))
-    код, отв = await зови(fr.handle_entry_del, "DELETE", {"id": отв["id"], "as": "Т"})
+    s_ = (await fr.build(МЕС))["safe"]
+    eq("ЧП → Барракуда сверх остатка — 409 и с force: счета прежние (27 дек 2026)", (код, отв["error"], отв["from"], отв["have"], s_["np"], s_["b"]),
+       (409, "not_enough", "np", np0 + 5000, np0 + 5000, b0))
     код, отв = await зови(fr.handle_entry_del, "DELETE", {"id": mid, "as": "Т"})
     s_ = отв["book"]["safe"]
     eq("переводы убраны — стопки как были", (s_["rp"], s_["np"], s_["b"]), (rp0, np0, b0))

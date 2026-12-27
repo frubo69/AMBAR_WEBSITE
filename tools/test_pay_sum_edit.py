@@ -160,6 +160,8 @@ def правило(fr):
 async def сервер_срок():
     print("── сервер: оплата и срок (настоящие ручки, база в памяти) ──────")
     db, fr = await FF._сервер_готовь()
+    # с 27 дек 2026 расход, которого в РП нет, не принимается: в РП здесь есть деньги (сам отказ — tools/test_no_minus.py)
+    await db.fin_month_set(FF.МЕС, {"rp_open": 100000})
     import owner_auth
     owner_auth.install_alerter(None)
     М, зови, СЕГ = FF.МЕС, FF._зови, FF.СЕГОДНЯ                       # 2026-09; сегодня — 2026-09-24
@@ -602,6 +604,8 @@ def ключ(method, url, body):
 async def страница():
     print("── STAR: сервер для страницы (настоящие ручки, база в памяти) ──")
     db, fr = await FF._сервер_готовь()
+    # с 27 дек 2026 расход, которого в РП нет, не принимается: в РП здесь есть деньги (сам отказ — tools/test_no_minus.py)
+    await db.fin_month_set("2026-08", {"rp_open": 100000})
     import owner_auth
     owner_auth.install_alerter(None)
     М, зови, СЕГ = FF.МЕС, FF._зови, FF.СЕГОДНЯ

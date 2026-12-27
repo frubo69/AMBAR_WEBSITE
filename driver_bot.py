@@ -10,6 +10,7 @@ AMBAR — бот водителя.
 токеном. Значит вход в приложение водителя невозможен из операторского бота.
 """
 import asyncio
+import functools
 import logging
 import os
 import re
@@ -24,6 +25,7 @@ from telegram.ext import (Application, CommandHandler, MessageHandler,
 
 import config_staff as staff
 import db
+import drv_gone
 
 load_dotenv()
 DRIVER_BOT_TOKEN = os.getenv("DRIVER_BOT_TOKEN", "")
@@ -45,8 +47,9 @@ log = logging.getLogger("driver-bot")
 
 # Что сказано в этом чате, помним по номерам сообщений: в скрытом режиме
 # приложение маскируется, и переписка должна уйти вместе с ним. Здесь это
-# только два ответа на команды — всё остальное водителю шлёт сервер и
-# запоминает у себя. Ничего, кроме чата водителя с его ботом, сюда не попадает.
+# ответы на команды и то, что человек написал боту сам (keep_all), — остальное
+# водителю шлёт сервер и запоминает у себя. Ничего, кроме чата водителя с его
+# ботом, сюда не попадает.
 async def _remember(msg):
     if not msg:
         return
@@ -54,6 +57,42 @@ async def _remember(msg):
         await db.drv_msg_add(msg.chat_id, msg.message_id, datetime.now(timezone.utc))
     except Exception as e:
         log.debug(f"номер сообщения не записан: {e}")
+
+
+async def keep_all(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Своё сообщение боту — в тот же реестр: через восемь часов оно уйдёт из
+    чата вместе с ответами. Иначе у уволенного оставалось бы ровно то, что он
+    писал сам, а старше двух суток телеграм стирать уже не даёт."""
+    if not update.message or not update.effective_user:
+        return
+    uid = update.effective_user.id
+    if staff.driver_or_test(uid) or staff.has_left(uid):
+        await _remember(update.message)
+
+
+# ── бывший: на всё — игра ───────────────────────────────────────────────────
+# Телефон отвязали или человек уехал (drv_gone.py): бот для него — игра, и
+# отвечает она той же карточкой, какую кладёт в чат скрытый режим. В реестр
+# карточка не идёт: стирать её незачем.
+async def _play(update: Update):
+    kb = InlineKeyboardMarkup([[
+        InlineKeyboardButton(drv_gone.GAME_BTN, web_app=WebAppInfo(url=drv_gone.game_url()))]])
+    if drv_gone.GAME_IMG.exists():
+        await update.message.reply_photo(drv_gone.GAME_IMG.read_bytes(), caption=drv_gone.GAME_TEXT,
+                                         parse_mode="Markdown", reply_markup=kb)
+    else:
+        await update.message.reply_text(drv_gone.GAME_TEXT, parse_mode="Markdown", reply_markup=kb)
+
+
+def for_crew(fn):
+    """Команда не для бывшего: ему вместо неё — игра."""
+    @functools.wraps(fn)
+    async def run(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+        if staff.has_left(update.effective_user.id):
+            await _play(update)
+            return
+        await fn(update, ctx)
+    return run
 
 
 async def post_init(app):
@@ -78,37 +117,37 @@ async def post_init(app):
     asyncio.get_event_loop().create_task(away_loop(app.bot))
 
 
-# ── кнопка «Панель» у уехавших ──────────────────────────────────────────────
-# Сервер уехавшего и так не пускает (driver_routes: 403 away), но кнопка у поля
-# ввода осталась бы на месте, и человек жал бы её впустую. Владелец, 29 сен
-# 2026: «отзывать доступ к водительскому боту». Значит и кнопку.
+# ── кнопка у поля ввода: «Панель» и «Играть» ────────────────────────────────
+# Сервер уехавшего и так не пускает (driver_routes: 403 away), но кнопка
+# «Панель» осталась бы на месте. Владелец, 29 сен 2026: «отзывать доступ к
+# водительскому боту»; 27 дек 2026: «чтобы на их телефоне было так, будто они
+# никогда на нас не работали». Поэтому у бывшего там «Играть».
 #
 # Кнопка у бота двухэтажная: общая по умолчанию (её ставит post_init) и своя у
-# конкретного чата. Своя перекрывает общую, поэтому уехавшему ставим
-# MenuButtonCommands (панели нет), а вернувшемуся возвращаем Default — он
-# снова берёт общую.
+# конкретного чата. Своя перекрывает общую, поэтому бывшему ставим свою, а
+# вернувшемуся возвращаем Default — он снова берёт общую.
 #
 # Ходим не чаще раза в пять минут и только когда состояние человека
-# изменилось: телеграм считает такие вызовы наравне с сообщениями.
+# изменилось: телеграм считает такие вызовы наравне с сообщениями. Сразу после
+# отвязки кнопку меняет сервер (drv_gone.clean), после привязки — _bind.
 AWAY_EVERY_SEC = 300
-_MENU: dict = {}                           # telegram_id → уехал ли, как мы его последний раз отметили
+_MENU: dict = {}                           # telegram_id → бывший ли, как мы его последний раз отметили
 
 
 async def _menu_for(bot, tid: int, away: bool) -> None:
-    from telegram import MenuButtonCommands, MenuButtonDefault
+    from telegram import MenuButtonDefault
     await bot.set_chat_menu_button(
-        chat_id=tid, menu_button=MenuButtonCommands() if away else MenuButtonDefault())
+        chat_id=tid,
+        menu_button=MenuButtonWebApp(text=drv_gone.MENU_TEXT, web_app=WebAppInfo(url=drv_gone.game_url()))
+        if away else MenuButtonDefault())
 
 
 async def away_sync(bot) -> int:
-    """Развесить кнопки по тому, кто сейчас уехал. Возвращает число правок."""
+    """Развесить кнопки по тому, кто сейчас у нас не работает. Возвращает число
+    правок."""
     правок = 0
-    for name, tid in list(staff.DRIVER_IDS.items()):
-        try:
-            tid = int(tid)
-        except (TypeError, ValueError):
-            continue
-        away = staff.is_away(name)
+    for tid, name in staff.driver_accounts().items():
+        away = staff.has_left(tid)
         if _MENU.get(tid) == away:
             continue
         try:
@@ -206,18 +245,34 @@ async def _bind(update: Update, code: str):
     u = update.effective_user
     status, row = await bind_code(u.id, code, {"first_name": u.first_name or "",
                                                "username": u.username or ""})
-    if status == "rate":
-        await update.message.reply_text("Слишком много попыток. Попробуйте через час.")
-        return
-    if status != "ok":
-        await update.message.reply_text(
-            "Ссылка недействительна или уже использована.\nПопросите у менеджера новую.")
-        log.info(f"привязка отклонена: {u.id} (@{u.username})")
-        return
     try:
         await staff.sync(force=True)
     except Exception as e:                     # noqa: BLE001
         log.warning(f"реестр после привязки: {e}")
+    # Код не подошёл бывшему — старая ссылка-приглашение у него в переписке и
+    # осталась. Слова про ссылку и менеджера ему говорить нельзя: отвечает игра.
+    if status != "ok" and staff.has_left(u.id):
+        await _play(update)
+        return
+    # Отказ и сообщение, на которое он отвечает, тоже в реестр: привяжется
+    # следующей попыткой — уйдут из чата вместе со всем остальным.
+    if status != "ok":
+        await _remember(update.message)
+    if status == "rate":
+        await _remember(await update.message.reply_text("Слишком много попыток. Попробуйте через час."))
+        return
+    if status != "ok":
+        await _remember(await update.message.reply_text(
+            "Ссылка недействительна или уже использована.\nПопросите у менеджера новую."))
+        log.info(f"привязка отклонена: {u.id} (@{u.username})")
+        return
+    # Был бывшим — у поля ввода сразу «Панель». Не сверяясь с _MENU: «Играть»
+    # ставит и сервер, и здесь о том могли ещё не знать.
+    try:
+        await _menu_for(update.get_bot(), u.id, False)
+        _MENU[u.id] = False
+    except Exception as e:                     # noqa: BLE001
+        log.debug(f"кнопка после привязки: {e}")
     me = staff.driver_or_test(u.id) or {}
     name = row.get("name") or me.get("name") or "водитель"
     where = "" if me.get("test") else (me.get("district_name") or "")
@@ -259,6 +314,7 @@ DEMO_TEXT = ("Демо приложения водителя.\n\n"
              "наводить не нужно.")
 
 
+@for_crew
 async def cmd_demo(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     sent = await update.message.reply_text(DEMO_TEXT, reply_markup=_demo_kb())
     await _remember(sent)
@@ -276,28 +332,29 @@ async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         await staff.sync(force=True)
     except Exception as e:                     # noqa: BLE001
         log.warning(f"реестр: {e}")
+    # Уехал или телефон отвязали — панели нет, на её месте игра. Вернётся на
+    # работу — панель появится сама.
+    if staff.has_left(uid):
+        await _play(update)
+        return
     me = staff.driver_or_test(uid)
     if not me:
         # Без id в ответе: номер аккаунта чужому ничего не должен говорить, а
         # доступ теперь выдают ссылкой, а не по id (владелец, 15 сен 2026).
-        await update.message.reply_text(
+        await _remember(update.message)
+        await _remember(await update.message.reply_text(
             "Этот аккаунт не подключён.\n\n"
             "Откройте ссылку-приглашение от менеджера или пришлите сюда код из неё.\n\n"
-            "Посмотреть, как выглядит приложение, можно и без доступа — команда /demo.")
+            "Посмотреть, как выглядит приложение, можно и без доступа — команда /demo."))
         log.info(f"вход без доступа: {uid} (@{update.effective_user.username})")
         return
 
-    await _remember(update.message)
-    # Уехал — панели нет (владелец, 29 сен 2026: «отзывать доступ на время,
-    # пока они не работают»). Ни имени, ни даты: в скрытом режиме чат
-    # прикидывается игрой, и чужая рука не должна узнать отсюда ничего о
-    # хозяине телефона. Вернётся на работу — панель появится сама.
+    # Новый, первый рабочий день ещё впереди: приложение ему пока закрыто.
     if staff.is_away(me["name"]):
-        sent = await update.message.reply_text(
+        await _remember(await update.message.reply_text(
             "Панель закрыта: вы сейчас не на работе.\n\n"
-            "Она откроется сама, когда вы снова выйдете на смену.")
-        await _remember(sent)
-        log.info(f"вход уехавшего: {me['name']} ({uid})")
+            "Она откроется сама, когда вы выйдете на смену."))
+        log.info(f"вход до первого дня: {me['name']} ({uid})")
         return
     # Ответ нарочно ни о чём: ни имени, ни района, ни слова о заказах. В
     # скрытом режиме чат прикидывается игрой, и /start, набранный чужой рукой,
@@ -355,7 +412,7 @@ async def on_location(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if not loc or not update.effective_user:
         return
     me = staff.driver_or_test(update.effective_user.id)
-    if not me:
+    if not me or staff.has_left(update.effective_user.id):
         return                       # чужие координаты нам не нужны и не хранятся
     now = datetime.now(timezone.utc)
     until = None
@@ -415,11 +472,11 @@ async def on_location(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
                  + ("бессрочно" if period > 86400 else f"{period // 3600} ч"))
 
 
+@for_crew
 async def cmd_where(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     """Напоминание, как включить трансляцию: словами и один раз."""
     if not staff.driver_or_test(update.effective_user.id):
         return
-    await _remember(update.message)
     import geo_watch
     link = await geo_watch.geo_bot_link()
     sent = await update.message.reply_text(
@@ -434,9 +491,8 @@ async def cmd_where(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await _remember(sent)
 
 
+@for_crew
 async def cmd_id(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    if staff.driver_or_test(update.effective_user.id):
-        await _remember(update.message)
     sent = await update.message.reply_text(f"Ваш ID: {update.effective_user.id}")
     if staff.driver_or_test(update.effective_user.id):
         await _remember(sent)
@@ -450,11 +506,13 @@ async def cmd_id(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 MIC_TEST_URL = DRIVER_WEBAPP_URL.rstrip("/") + "/mic.html"
 
 
+@for_crew
 async def cmd_mic(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text(
+    sent = await update.message.reply_text(
         "Проверка микрофона. Откройте и скажите что-нибудь вслух.",
         reply_markup=InlineKeyboardMarkup([[
             InlineKeyboardButton("Открыть проверку", web_app=WebAppInfo(url=MIC_TEST_URL))]]))
+    await _remember(sent)
     log.info(f"[mic] пробник открыт: {update.effective_user.id}")
 
 
@@ -474,6 +532,9 @@ def main():
         filters.UpdateType.EDITED_MESSAGE & filters.LOCATION, on_location))
     # Код привязки текстом — запасной путь к ссылке.
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text))
+    # Второй группой — после ответа: номер самого сообщения, каким бы оно ни
+    # было. Кроме геопозиции: у неё своё правило (on_location).
+    app.add_handler(MessageHandler(filters.UpdateType.MESSAGE & ~filters.LOCATION, keep_all), group=1)
     log.info(f"бот водителя запущен · доступ у {len(staff.DRIVER_IDS)}")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 

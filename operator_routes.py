@@ -4661,7 +4661,7 @@ async def _drv_cover(name: str, on: bool) -> None:
     """Прикрытие в чате водителя: положить, когда прячем, и снять, когда вернули."""
     from api_server import tg_send, tg_delete
     from owner_routes import tg_send_photo_bytes
-    from pathlib import Path
+    from drv_gone import GAME_BTN, GAME_IMG, GAME_TEXT
     tid = _staff_mod.DRIVER_IDS.get((name or "").strip())
     token = _os.getenv("DRIVER_BOT_TOKEN", "")
     if not (tid and token):
@@ -4676,23 +4676,16 @@ async def _drv_cover(name: str, on: bool) -> None:
                 log.debug(f"[where] прикрытие не снято: {e}")
         return
     kb = {"inline_keyboard": [[{
-        "text": "\u25B6\uFE0F Играть",
+        "text": GAME_BTN,
         "web_app": {"url": _os.getenv("DRIVER_WEBAPP_URL",
                                       "https://driver.ambar-delivery.com/")},
     }]]}
-    текст = ("\U0001F3AE *BLOCK DRIVE — классический тетрис*\n\n"
-             "Тот самый: фигуры падают, ряды исчезают, скорость растёт. "
-             "Без регистрации, без интернета, без рекламы.\n\n"
-             "Управление одной рукой, партия занимает пару минут — "
-             "как раз чтобы скоротать ожидание.\n\n"
-             "Рекорд сохраняется. Побейте свой.")
-    img = Path(__file__).parent / "cover_game_drive.jpg"
     try:
-        if img.exists():
-            res = await tg_send_photo_bytes(token, tid, img.read_bytes(), текст,
+        if GAME_IMG.exists():
+            res = await tg_send_photo_bytes(token, tid, GAME_IMG.read_bytes(), GAME_TEXT,
                                             parse_mode="Markdown", reply_markup=kb)
         else:
-            res = await tg_send(token, tid, текст, parse_mode="Markdown", reply_markup=kb)
+            res = await tg_send(token, tid, GAME_TEXT, parse_mode="Markdown", reply_markup=kb)
         mid = ((res or {}).get("result") or {}).get("message_id")
         if mid:
             # Та же причина, что у операторского прикрытия: снимается выходом

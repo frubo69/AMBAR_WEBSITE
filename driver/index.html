@@ -5,8 +5,10 @@
      Флаг лежит в localStorage, но читался он глубоко в теле страницы, а штора
      опускалась ещё позже — и на входе в приложение панель успевала мелькнуть.
      Здесь это первое, что выполняет документ: класс на <html> ставится раньше,
-     чем браузер нарисует хоть один пиксель тела. -->
-<script>try{ if(localStorage.getItem('ambar_panic') === '1')
+     чем браузер нарисует хоть один пиксель тела. Так же — у бывшего водителя
+     (GONE ниже): метка в памяти телефона или g=1 в адресе кнопки «Играть». -->
+<script>try{ if(/[?&]g=1(&|$)/.test(location.search) || localStorage.getItem('ambar_gone') === '1'
+  || localStorage.getItem('ambar_panic') === '1')
   document.documentElement.classList.add('hid-boot'); }catch(e){}</script>
 <style>
 /* Двойной тап не должен масштабировать страницу: это приложение,
@@ -5377,6 +5379,10 @@ try{
 
 let ME = null, ORDERS = null, EXP = null, HIST = null;
 let LOCKED = false;        // вход закрыт сторожем геопозиции — не опрашиваем
+// Бывший: телефон отвязали или человек уехал (drv_gone.py на сервере). Вместо
+// приложения у него игра — с первого кадра и без выхода.
+let GONE = false;
+try{ GONE = /[?&]g=1(&|$)/.test(location.search) || localStorage.getItem('ambar_gone') === '1'; }catch(e){}
 let TAB = 'orders', EDIT_OID = null, EDIT_TAGS = [];
 let OPEN_OID = '';   // какой из активных заказов раскрыт
 
@@ -5506,7 +5512,11 @@ async function boot(){
   // Скрытый режим рисуем до того, как о чём-то спросим сервер: между запуском
   // и ответом — полсекунды, и все полсекунды на экране был бы список заказов.
   try{ PANIC = localStorage.getItem('ambar_panic') === '1'; }catch(e){}
-  if(PANIC) paintPanic();
+  if(PANIC || GONE) paintPanic();
+  if(GONE && !await goneBack()) return;
+  // Бывшего узнаём, не дожидаясь телеграма: о геопозиции он отвечает до пяти
+  // секунд, и всё это время на экране стояла бы рамка приложения.
+  drvApi.drvFetch('/api/driver/ping').catch(e => { if(isGone(e)) goneSet(); });
 
   let r;
   // Заодно говорим серверу, что у нас с геопозицией: версия телеграма живёт
@@ -5518,7 +5528,7 @@ async function boot(){
       lm: geoCan ? 'есть' : (tg.LocationManager ? 'клиент не умеет' : 'нет объекта')}});
     ME = r.driver;
   }
-  catch(e){ if(!PANIC) lockOut(e); return; }
+  catch(e){ if(isGone(e)) goneSet(); else if(!PANIC) lockOut(e); return; }
   document.getElementById('dAv').textContent = ME.name.slice(0,2).toUpperCase();
   document.getElementById('dName').textContent = ME.name;
   // Тест-водитель: пометка в шапке, «Товар» спрятан — склад и приёмка
@@ -5569,33 +5579,64 @@ async function boot(){
 // За этим экраном ничего нет. Три случая, и различать их надо: «нет доступа» —
 // человека нет в списке водителей, и это вопрос к старшему; «вход закрыт» —
 // он в списке, но на смене пропала геопозиция и не вернулась до её конца;
-// «вы не на работе» — уехал, и приложение закрыто, пока не вернулся.
-// Причину он должен прочитать сам, а не гадать, за что.
-//
-// Уехавшему обязательно сказать, что это само пройдёт: иначе закрытое
-// приложение выглядит как увольнение (владелец, 29 сен 2026).
+// «вы не на работе» — новый, и первый рабочий день у него ещё впереди.
+// Причину он должен прочитать сам, а не гадать, за что. Уехавший и тот, чей
+// телефон отвязали, сюда не попадают: у них вместо приложения игра (goneSet).
 function lockOut(e){
-  const код = ((e && e.payload) || {}).error;
-  const locked = код === 'geo_locked', away = код === 'away';
-  LOCKED = locked;
-  const с = ((e && e.payload) || {}).since;
-  const д = с ? new Date(с + 'T12:00:00Z') : null;
-  const дата = д && !isNaN(д) ? д.toLocaleDateString('ru-RU', {day:'numeric', month:'long'}) : '';
+  LOCKED = errCode(e) === 'geo_locked';
   document.getElementById('denyT').textContent =
-    locked ? 'Вход закрыт' : away ? 'Вы не на работе' : 'Нет доступа';
-  document.getElementById('denyS').textContent = locked
+    LOCKED ? 'Вход закрыт' : isEarly(e) ? 'Вы не на работе' : 'Нет доступа';
+  document.getElementById('denyS').textContent = LOCKED
     ? 'На смене трансляция геопозиции была выключена и не включилась до её конца. Открыть доступ может старший.'
-    : away
-    ? (дата ? `Вы отмечены уехавшим с ${дата}. ` : '')
-      + 'Приложение откроется само, когда вы снова выйдете на работу.'
-    : '';
+    : isEarly(e) ? 'Приложение откроется само, когда вы выйдете на работу.' : '';
   document.getElementById('deny').classList.add('show');
   try{ incHide(); }catch(err){}
 }
-function isLockOut(e){
-  const код = ((e && e.payload) || {}).error;
-  return код === 'geo_locked' || код === 'away';
+const errCode = e => ((e && e.payload) || {}).error;
+const isEarly = e => errCode(e) === 'away' && !e.payload.since;      // дня отъезда нет — ещё и не начинал
+const isLockOut = e => errCode(e) === 'geo_locked' || isEarly(e);
+const isGone = e => errCode(e) === 'gone' || (errCode(e) === 'away' && !isEarly(e));
+
+// ── бывший ─────────────────────────────────────────────────────────────────
+// Владелец, 27 дек 2026: «чтобы на их телефоне было так, будто они никогда в
+// жизни на нас не работали». Сервер ответил gone или away — своё с телефона
+// стираем (рекорд игры остаётся) и открываем страницу заново: в ней ещё лежат
+// заказы, адреса и переписка. Если уже идёт скрытый режим, игру не обрываем: на
+// экран кто-то смотрит, — перестаёт работать только выход из неё.
+function goneSet(){
+  if(GONE) return;
+  GONE = LOCKED = true;
+  let kept = false;
+  try{
+    ['ambar_panic', 'drv_test', CAR_SHOT_KEY, XP_DRAFT_KEY, 'ambar_map'].forEach(k => localStorage.removeItem(k));
+    localStorage.setItem('ambar_gone', '1');
+    kept = localStorage.getItem('ambar_gone') === '1';
+  }catch(e){}
+  paintPanic();
+  try{ if(CALL) CALL.close(); }catch(e){}
+  if(kept && !PANIC) setTimeout(() => location.reload(), 120);
 }
+
+// Снова работает — приложение возвращается само. Спрашиваем молча: при запуске
+// и когда страница опять на экране; не дошло — ещё раз через десять секунд.
+let _goneAsk = false;
+async function goneBack(){
+  _goneAsk = true;
+  try{ await drvApi.drvFetch('/api/driver/ping'); }
+  catch(e){
+    if(!isLockOut(e)){
+      if(!e.status || e.status >= 500) setTimeout(goneAgain, 10000);
+      return false;
+    }
+  }finally{ _goneAsk = false; }
+  GONE = LOCKED = false;
+  try{ localStorage.removeItem('ambar_gone'); }catch(e){}
+  if(ME){ location.reload(); return false; }   // страница уже работала — поднимаем её заново, а не поверх
+  paintPanic();
+  return true;
+}
+function goneAgain(){ if(GONE && !_goneAsk && !document.hidden) boot(); }
+document.addEventListener('visibilitychange', goneAgain);
 
 // ══════════════════════════════════════════════════════════════════════════
 //  ГЕОПОЗИЦИЯ
@@ -5738,7 +5779,7 @@ async function load(){
     if(_expSig !== null && подпись !== _expSig) _handAt = 0;
     _expSig = подпись;
     if(TAB === 'expenses') handLoad();          // наличные на руках — своим темпом
-  }catch(err){ if(isLockOut(err) && !PANIC) lockOut(err); return; }
+  }catch(err){ if(isGone(err)) goneSet(); else if(isLockOut(err) && !PANIC) lockOut(err); return; }
   // Заказ, который назначили и который водитель ещё не подтвердил, показываем
   // поверх всего. Первый в очереди — тот, что ждёт дольше.
   const fresh = (ORDERS.active || []).filter(o => !o.driver_ack_at);
@@ -6806,6 +6847,7 @@ const SH_ICO = {
 async function shLoad(loud){
   try{ SH = await drvApi.drvFetch('/api/driver/shift'); }
   catch(e){
+    if(isGone(e)){ goneSet(); return; }
     if(isLockOut(e) && !PANIC){ lockOut(e); return; }
     if(loud) toast('Не удалось проверить', 'err');
     return;
@@ -14810,7 +14852,7 @@ async function panicWatch(){
   try{
     const r = await drvApi.drvFetch('/api/driver/ping');
     if(!r.panic) panicRemote(false);
-  }catch(e){}
+  }catch(e){ if(isGone(e)) goneSet(); }
 }
 
 // Включение и выключение — одна дорога, разница только в направлении.
@@ -14828,14 +14870,18 @@ async function panicSet(on){
   if(!on) setTimeout(() => location.reload(), 120);
 }
 
+// Игра вместо приложения: скрытый режим или бывший водитель (GONE).
+const APP_TITLE = document.title;
 function paintPanic(){
+  const on = PANIC || GONE;
   // Класс, поднимающий штору до первой отрисовки, держим в согласии с флагом.
-  document.documentElement.classList.toggle('hid-boot', !!PANIC);
+  document.documentElement.classList.toggle('hid-boot', on);
+  document.title = on ? 'BLOCK DRIVE' : APP_TITLE;
   const c = document.getElementById('gameApp');
   document.getElementById('pncOv').classList.remove('show');
-  c.classList.toggle('show', PANIC);
-  document.body.style.overflow = PANIC ? 'hidden' : '';
-  if(PANIC){
+  c.classList.toggle('show', on);
+  document.body.style.overflow = on ? 'hidden' : '';
+  if(on){
     gmInit();
     // Всё, что может выдать: опрос заказов, звук нового заказа, экран заказа.
     try{ incHide(); }catch(e){}
@@ -14872,7 +14918,7 @@ function gmInit(){
       b.addEventListener('click', act);
     });
     // Долгое нажатие на название — выход. Чужой человек название не держит, а
-    // водитель делает это одной рукой, не глядя.
+    // водитель делает это одной рукой, не глядя. У бывшего выхода нет.
     // Долгое нажатие пальцем по тексту телефон понимает по-своему: показывает
     // лупу и меню «Скопировать», а нам присылает touchcancel — таймер сбрасывался,
     // и выход не срабатывал ни разу. Поэтому у названия отключено выделение и
@@ -14885,7 +14931,7 @@ function gmInit(){
       logo.classList.remove('hold');
     };
     const down = e => {
-      if(t) return;
+      if(t || GONE) return;
       // На середине пути — короткий толчок: палец узнаёт, что удержание
       // засчитывается, и его не убирают раньше времени.
       arm = setTimeout(() => { _tap('light'); logo.classList.add('hold'); }, 900);

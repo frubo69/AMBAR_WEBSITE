@@ -222,6 +222,13 @@ async def on_startup(app):
         app["owner_sweep"] = asyncio.create_task(owner_sweep.loop(app))
     except Exception as e:
         log.warning(f"[owner-sweep] не запустился: {e}")
+    # Водитель уехал или его телефон отвязали — чат с ботом и прочее, что
+    # говорило о работе, с телефона уходит (27 дек 2026).
+    try:
+        import drv_gone
+        app["drv_gone"] = asyncio.create_task(drv_gone.loop(app))
+    except Exception as e:
+        log.warning(f"[gone] не запустился: {e}")
     # Клиент оформил заказ и завис на анкете верификации: через две минуты о
     # нём узнают операторы, и он сам — что остался один шаг (21 сен 2026).
     try:

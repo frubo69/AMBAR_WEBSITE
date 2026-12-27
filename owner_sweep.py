@@ -107,6 +107,10 @@ def _token_for(chat_id: int) -> str:
           if x.isdigit()}
     if int(chat_id) in оп:
         return os.getenv("OPERATOR_BOT_TOKEN", "")
+    # Уехал или телефон отвязали — чат с ботом водителя у него остался, и
+    # дочистить в нём надо именно теперь (drv_gone.py).
+    if staff.has_left(chat_id):
+        return os.getenv("DRIVER_BOT_TOKEN", "")
     return ""
 
 

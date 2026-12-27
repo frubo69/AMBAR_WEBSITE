@@ -197,8 +197,40 @@ def driver_by_tg(telegram_id) -> dict | None:
         # Тест-водитель, привязанный через базу, — та же персона, что и по
         # списку AMBAR_TEST_DRIVER_IDS.
         return test_driver(tid, force=True) if tid in _ROSTER["test"] else None
-    # Уехавшего тоже узнаём: ему отвечают «вы не на работе», а не «вас нет».
+    # Уехавшего тоже узнаём: доступ у него закрыт на время, а не насовсем.
     return next((d for d in all_drivers() if d["name"] == name), None)
+
+
+# ── бывшие ───────────────────────────────────────────────────────────────────
+# Аккаунт, с которого телефон отвязали или сменили (db.drv_gone, 27 дек 2026).
+# Отличать его от чужого надо затем, что на его телефоне остались чат с ботом и
+# кнопка приложения: чат дочищают, а приложение показывает там только игру
+# (drv_gone.py, driver/index.html).
+def is_gone(telegram_id) -> bool:
+    """Работал у нас, телефон отвязан. Привязали снова — уже не бывший."""
+    try:
+        tid = int(telegram_id or 0)
+    except (TypeError, ValueError):
+        return False
+    return tid in _ROSTER.get("gone", ()) and tid not in DRIVER_BY_TG and tid not in _ROSTER["test"]
+
+
+def has_left(telegram_id) -> bool:
+    """Сейчас у нас не работает: телефон отвязан или человек уехал. На его
+    телефоне о работе не должно говорить ничего. Новый, у кого первый рабочий
+    день ещё впереди, — не бывший: дня отъезда у него нет."""
+    try:
+        tid = int(telegram_id or 0)
+    except (TypeError, ValueError):
+        return False
+    name = DRIVER_BY_TG.get(tid)
+    return bool(away_since(name)) if name else is_gone(tid)
+
+
+def driver_accounts() -> dict:
+    """{аккаунт: имя} — все, у кого есть чат с ботом водителя: работающие,
+    уехавшие, тест-водители и бывшие."""
+    return {**_ROSTER.get("gone", {}), **_ROSTER["test"], **DRIVER_BY_TG}
 
 
 # ── тест-водитель ────────────────────────────────────────────────────────────
@@ -217,6 +249,9 @@ def test_driver(telegram_id, force: bool = False) -> dict | None:
     except (TypeError, ValueError):
         return None
     if (tid not in TEST_DRIVER_IDS and tid not in _ROSTER["test"]) or (tid in DRIVER_BY_TG and not force):
+        return None
+    # Телефон отвязали кнопкой — список из .env его обратно не пускает.
+    if is_gone(tid):
         return None
     from config_offices import TEST_OFFICE
     st = DISTRICT_STAFF[0]
@@ -373,6 +408,22 @@ async def sync_away(day: str = ""):
     # уехавшего в них нет вовсе (см. apply_moves).
     if set(AWAY) != было:
         _refilter()
+    _mute_away()
+
+
+# Уехавшему бот не пишет ничего — ни о зарплате, ни о штрафах (владелец, 27 дек
+# 2026: «чтобы на их телефоне было так, будто они никогда на нас не работали»).
+# Все отправки берут адрес из DRIVER_IDS, поэтому решается это здесь, а не в
+# каждой: уехавшего в DRIVER_IDS нет, вернулся — его аккаунт снова на месте.
+# Узнают уехавшего по DRIVER_BY_TG — там он остаётся.
+_AWAY_IDS: dict = {}      # {имя: аккаунт}, отложенные до возвращения
+
+
+def _mute_away():
+    for n in [n for n in DRIVER_IDS if away_since(n)]:
+        _AWAY_IDS[n] = DRIVER_IDS.pop(n)
+    for n in [n for n in _AWAY_IDS if not away_since(n)]:
+        DRIVER_IDS.setdefault(n, _AWAY_IDS.pop(n))
 
 
 def _refilter():
@@ -440,7 +491,7 @@ def drivers(all: bool = False) -> list:
     список они могут только там, где их спросили нарочно — all=True. Таких
     мест три: «Зарплаты» (там отъезд и отмечают), деньги прошедших дней
     (расходы и сбор выручки за смены, которые человек отработал) и вход в
-    приложение (чтобы ответить «вы не на работе», а не «вас нет»)."""
+    приложение (чтобы отличить уехавшего от чужого)."""
     from config_offices import OFFICE_CODES, OFFICE_NAMES
     out, seen = [], set()
     for st in DISTRICT_STAFF:
@@ -489,7 +540,7 @@ _BASE_DRIVER_AT = {n: s["district"] for s in DISTRICT_STAFF for n in s["drivers"
 _ENV_DRIVER_IDS = dict(DRIVER_IDS)
 _CODE_DRIVERS = {d: list(v) for d, v in _BASE_DRIVERS.items()}
 _CODE_DRIVER_AT = dict(_BASE_DRIVER_AT)
-_ROSTER = {"rows": [], "test": {}, "at": 0.0}
+_ROSTER = {"rows": [], "test": {}, "gone": {}, "at": 0.0}
 _LAST_MOVES = ({}, {})
 
 
@@ -537,6 +588,7 @@ def apply_roster(rows: list):
         _BASE_DRIVERS.setdefault(d, []).append(n)
     DRIVER_IDS.clear(); DRIVER_IDS.update(ids)
     DRIVER_BY_TG.clear(); DRIVER_BY_TG.update({v: k for k, v in ids.items()})
+    _AWAY_IDS.clear(); _mute_away()
     _ROSTER["test"] = test
     apply_moves(*_LAST_MOVES)
 
@@ -554,6 +606,16 @@ async def sync(force: bool = False, min_age: float = 3.0):
     moves, dm = await db.staff_map_get(), await db.driver_map_get()
     apply_moves(moves, dm)
     apply_roster(rows)
+    try:
+        # Не прочитали — остаётся прежний список: забытый на минуту бывший
+        # увидел бы в приложении не игру, а отказ.
+        gone = await db.drv_gone_all()
+        if gone is not None:
+            _ROSTER["gone"] = {int(r["_id"]): str(r.get("name") or "") for r in gone
+                               if r.get("why") != "away"}
+    except Exception as e:                           # noqa: BLE001
+        import logging as _lg
+        _lg.getLogger("staff").warning(f"[staff] бывшие телефоны — не прочитаны: {e}")
     try:
         await sync_away()
     except Exception as e:                           # noqa: BLE001

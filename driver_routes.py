@@ -116,6 +116,18 @@ def require_driver(fn):
         me = staff.driver_by_tg(uid)
         if uid in _TD_IDS and (not me or request.headers.get("X-Ambar-Test", "") == "1"):
             me = staff.test_driver(uid, force=True) or me
+        # Телефон отвязали: на нём с этой минуты только игра (drv_gone.py), и
+        # страница отличает его от чужого аккаунта по этому ответу. Привязывает
+        # заново бот, а он — другая служба, поэтому перед отказом перечитываем:
+        # «Открыть панель» человек нажимает через секунду после ссылки.
+        if not me and staff.is_gone(uid):
+            try:
+                await staff.sync(force=True)
+            except Exception as e:
+                log.warning(f"[driver] реестр не перечитан: {e}")
+            me = staff.driver_by_tg(uid)
+            if not me:
+                return web.json_response({"error": "gone"}, status=403, headers=CORS_HEADERS)
         if not me:
             log.warning(f"[driver] отказ: tg={user.get('id')} ({user.get('username')}) не в списке")
             return web.json_response({"error": "forbidden"}, status=403, headers=CORS_HEADERS)

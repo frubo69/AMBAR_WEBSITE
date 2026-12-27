@@ -2257,15 +2257,18 @@ async def get_driver_links() -> list:
 
 
 async def set_driver_code(name: str, code: str, by: int):
-    """Выдать (или перевыпустить) код привязки. Старый код с этого момента мёртв."""
+    """Выдать (или перевыпустить) код привязки. Старый код с этого момента мёртв.
+    Был привязан телефон — его аккаунт уходит в бывшие (drv_gone)."""
     db = _db_or_none()
     if db is None: return
-    await db.drivers.update_one(
+    was = await db.drivers.find_one_and_update(
         {"name": name},
         {"$set": {"name": name, "code": code, "telegram_id": None,
                   "code_by": by, "code_at": datetime.now(timezone.utc)}},
         upsert=True,
     )
+    if (was or {}).get("telegram_id"):
+        await drv_gone_add(was["telegram_id"], name, "change")
 
 
 async def link_driver(code: str, telegram_id: int, tg: dict) -> dict | None:
@@ -2291,19 +2294,69 @@ async def link_driver(code: str, telegram_id: int, tg: dict) -> dict | None:
             {"telegram_id": int(telegram_id), "name": {"$ne": r.get("name")}},
             {"$set": {"telegram_id": None, "unlinked_at": datetime.now(timezone.utc),
                       "unlinked_why": "rebound"}})
+        await drv_gone_del(telegram_id)               # был бывшим — снова рабочий
         r.pop("_id", None)
     return r
 
 
 async def unlink_driver(name: str) -> bool:
-    """Отвязать аккаунт — водитель уволился или потерял телефон."""
+    """Отвязать аккаунт — водитель уволился или потерял телефон. Аккаунт
+    остаётся в бывших (drv_gone): по этой записи чистят его чат и по ней же
+    приложение на его телефоне показывает только игру."""
     db = _db_or_none()
     if db is None: return False
-    r = await db.drivers.update_one(
+    was = await db.drivers.find_one_and_update(
         {"name": name},
         {"$set": {"telegram_id": None, "code": None, "unlinked_at": datetime.now(timezone.utc)}},
     )
-    return bool(r.modified_count)
+    if (was or {}).get("telegram_id"):
+        await drv_gone_add(was["telegram_id"], name, "unlink")
+    return bool(was)
+
+
+# ── Бывшие телефоны водителей (27 дек 2026) ─────────────────────────────────
+# Аккаунт, у которого доступ забрали: телефон отвязали («unlink»), сменили
+# («change») или человек уехал («away» — такой телефон привязан и вернётся
+# вместе с ним). Без этой записи отвязанный аккаунт неотличим от чужого: его
+# чат с ботом некому дочистить, а приложение отвечает «Нет доступа» вместо
+# игры. Чистит и отвечает drv_gone.py.
+async def drv_gone_add(telegram_id, name: str, why: str, since: str = "") -> None:
+    """Записать в бывшие — с этого места чат считается ещё не чищенным."""
+    db = _db_or_none()
+    if db is None or not telegram_id: return
+    await db.drv_gone.replace_one(
+        {"_id": int(telegram_id)},
+        {"_id": int(telegram_id), "name": name, "why": why, "since": since,
+         "at": datetime.now(timezone.utc)},
+        upsert=True)
+
+
+async def drv_gone_del(telegram_id) -> None:
+    """Снова работает: привязали по новой ссылке или вернулся из отъезда."""
+    db = _db_or_none()
+    if db is None or not telegram_id: return
+    await db.drv_gone.delete_one({"_id": int(telegram_id)})
+
+
+async def drv_gone_get(telegram_id) -> dict | None:
+    db = _db_or_none()
+    if db is None or not telegram_id: return None
+    return await db.drv_gone.find_one({"_id": int(telegram_id)})
+
+
+async def drv_gone_all() -> list | None:
+    """Все бывшие. None — базы нет: «никого» и «не знаем» — разные ответы."""
+    db = _db_or_none()
+    if db is None: return None
+    return await db.drv_gone.find({}).to_list(length=2000)
+
+
+async def drv_gone_done(telegram_id) -> None:
+    """Телефон почищен: второй раз к нему не возвращаемся."""
+    db = _db_or_none()
+    if db is None or not telegram_id: return
+    await db.drv_gone.update_one({"_id": int(telegram_id)},
+                                 {"$set": {"cleaned_at": datetime.now(timezone.utc)}})
 
 
 async def driver_add(name: str, district: str, by: int = 0, test: bool = False) -> None:
@@ -4682,7 +4735,8 @@ async def drv_msg_add(chat_id: int, mid: int, at):
     try:
         await db.driver_msgs.update_one(
             {"_id": int(chat_id)},
-            {"$push": {"msgs": {"$each": [{"m": int(mid), "at": at}], "$slice": -300}}},
+            {"$push": {"msgs": {"$each": [{"m": int(mid), "at": at}], "$slice": -300}},
+             "$max": {"top": int(mid)}},
             upsert=True)
         await db.driver_msgs.update_one(
             {"_id": int(chat_id)}, {"$pull": {"msgs": {"at": {"$lt": edge}}}})
@@ -4700,6 +4754,19 @@ async def drv_msgs_take(chat_id: int) -> list:
         {"_id": int(chat_id)}, {"$set": {"msgs": []}},
         return_document=ReturnDocument.BEFORE)
     return [int(m["m"]) for m in ((doc or {}).get("msgs") or []) if m.get("m")]
+
+
+async def drv_msgs_top(chats) -> int:
+    """Самый старший известный номер сообщения в этих чатах. Номера у бота
+    общие на все личные чаты, поэтому свежий номер в любом из них говорит,
+    откуда вниз идти чистке (drv_gone.py). Не знаем — 0."""
+    db = _db_or_none()
+    chats = [int(c) for c in chats or [] if c]
+    if db is None or not chats: return 0
+    top = 0
+    async for d in db.driver_msgs.find({"_id": {"$in": chats}}, {"top": 1, "msgs.m": 1}):
+        top = max([top, int(d.get("top") or 0)] + [int(m.get("m") or 0) for m in d.get("msgs") or []])
+    return top
 
 
 async def drv_msgs_due(before, limit: int = 300) -> list:

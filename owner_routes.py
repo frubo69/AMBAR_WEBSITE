@@ -22,6 +22,7 @@ import db
 import os, re, logging
 import secrets
 import geo_watch                 # ключи трекеров: префикс старшего
+import drv_gone                  # что остаётся на телефоне бывшего водителя
 # Premium card lists live in api_server (single source of truth).
 from api_server import _FOUNDER_ID, _PREMIUM_IDS, _WORLDWIDE_IDS, tg_send, tg_delete, BOT_TOKEN
 
@@ -2201,6 +2202,8 @@ async def handle_drivers_code(request):
     code = "".join(secrets.choice(_CODE_ABC) for _ in range(8))
     await db.set_driver_code(name, code, request.get("owner_id") or 0)
     await staff.sync(force=True)
+    if row.get("telegram_id"):
+        drv_gone.wake()                      # прежний телефон — чистим сразу
     until = datetime.now(timezone.utc) + timedelta(days=CODE_TTL_DAYS)
     link = _invite_link(await _driver_bot_username(), code)
     log.info(f"[staff] ссылка для входа: {name} ({request.get('owner_id')})")
@@ -2279,7 +2282,8 @@ async def handle_drivers_tracker(request):
 
 @require_owner
 async def handle_drivers_unlink(request):
-    """POST {name} — отвязать телефон. Запись, история и деньги остаются."""
+    """POST {name} — отвязать телефон. Запись, история и деньги остаются, а с
+    телефона уходит всё, что о них говорило (drv_gone.py)."""
     try:
         body = await request.json()
     except Exception:
@@ -2288,7 +2292,9 @@ async def handle_drivers_unlink(request):
     if not next((r for r in staff.roster_rows() if r.get("name") == name), None):
         return web.json_response({"error": "unknown_driver"}, status=404, headers=CORS_HEADERS)
     await db.unlink_driver(name)
+    await db.tracker_revoke(name)            # приложение-трекер дальше шлёт точки в никуда
     await staff.sync(force=True)
+    drv_gone.wake()
     log.info(f"[staff] телефон отвязан: {name} ({request.get('owner_id')})")
     return web.json_response(await _staff_payload(), headers=CORS_HEADERS)
 

@@ -360,6 +360,17 @@ def _sessions(key: str) -> list:
     return [_PEERS[s] for s in _BY_KEY.get(key, set()) if s in _PEERS]
 
 
+async def kick_driver(account: int) -> None:
+    """Телефон отвязали или человек уехал: закрыть его живое соединение, иначе
+    открытое приложение ещё держало бы список людей и принимало звонки."""
+    for p in [p for p in _PEERS.values() if p.kind == "drv" and p.account == int(account or 0)]:
+        await p.send(t="denied")
+        try:
+            await p.ws.close(code=4403, message=b"forbidden")
+        except Exception:
+            pass
+
+
 def _free_sessions(key: str) -> list:
     """Свободные — те, кто не в разговоре. Занятому звонить незачем."""
     return [p for p in _sessions(key) if not p.call]
@@ -976,11 +987,14 @@ async def _identify(hello: dict):
         u = driver_routes._valid_init_data(tma, driver_routes.DRIVER_BOT_TOKEN)
         if u:
             me = staff.driver_by_tg(u.get("id"))
-            if me:
+            # Уехавшего не пускаем: связь с нами закрыта у него вся, а не одно
+            # приложение (driver_routes.require_driver). Тест-водитель — вне
+            # «Зарплат», его отъезд не касается.
+            if me and (me.get("test") or not staff.is_away(me["name"])):
                 # Район водителя мог смениться утром — оператора берём из
                 # свежего ростера, а не из того, что было при запуске сервиса.
                 return Peer(sid, None, "drv", f"drv:{me['name']}", me["name"],
-                            own_op=(me.get("operator") or "").strip())
+                            own_op=(me.get("operator") or "").strip(), account=u.get("id"))
             return None
     except Exception as e:
         log.warning(f"[call] проверка водителя: {e}")

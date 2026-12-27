@@ -982,8 +982,32 @@ def _removed(d: dict) -> bool:
     бюджете и листе премий его нет, как и раньше. Уехал ли он — вопрос периодов
     работы: убранный с закрытым периодом стоит в архиве уехавших (_away_rows по
     _people(hidden=True)), и «Вернулся» снимает hidden; убранный без отъезда
-    (старые офисные записи без периодов) — нигде."""
+    (старые офисные записи без периодов) — нигде. Водителя, который стоит на
+    районе, пометка не прячет (_drivers_here)."""
     return bool(d.get("hidden"))
+
+
+# hidden и след первой версии архива (hidden_from / hidden_at / gone) — снимаются вместе
+HIDDEN_MARKS = ["hidden", "hidden_from", "hidden_at", "gone"]
+
+
+def _drivers_here(by_name: dict) -> set:
+    """Водители, которые сейчас стоят на районах: есть в реестре и не в отъезде —
+    тот же ответ, что на странице «Кто на каком районе» (уехавших и она узнаёт по
+    этим же периодам, config_staff.sync_away). by_name — {имя: запись зарплат}.
+
+    Владелец, 27 дек 2026: «почему не синхронизировано у нас, кто на каком районе,
+    вместе с зарплатной ведомостью?» Водителя убрали из зарплат, а уехавшим не
+    отметили: на районе он стоял, а ни в ведомости, ни в архиве его не было —
+    районы пометку hidden не читают. Теперь кто на районе — тот в ведомости."""
+    import config_staff as staff
+    try:
+        names = {str(d.get("name")) for d in staff.all_drivers() if d.get("name")}
+    except Exception as e:                        # noqa: BLE001
+        log.warning(f"[fin] водители не прочитаны: {e}")
+        return set()
+    today = _biz_day()
+    return {n for n in names if not _away_of((by_name.get(n) or {}).get("work"), today)}
 
 
 def _people(docs: list, dupes: list | None = None, hidden: bool = False) -> list[dict]:
@@ -1001,6 +1025,7 @@ def _people(docs: list, dupes: list | None = None, hidden: bool = False) -> list
     docs = sorted(docs, key=lambda d: str(d.get("created") or d.get("at") or ""))
     by_name = {str(d.get("_id")): d for d in docs}
     out, seen = [], {}
+    на_районах = _drivers_here(by_name)
     try:
         водители = {str(d.get("name")) for d in staff.all_drivers() if d.get("name")}
     except Exception as e:                        # noqa: BLE001
@@ -1042,7 +1067,7 @@ def _people(docs: list, dupes: list | None = None, hidden: bool = False) -> list
             return
         d = by_name.get(name) or {}
         seen[name] = {"role": d.get("role") or role, "roster": roster}
-        if _removed(d) and not hidden:
+        if _removed(d) and not hidden and name not in на_районах:
             return                                # hidden=True — вместе с убранными (архив)
         out.append(dict(name=name, title=title or name, role=d.get("role") or role,
                         manual=bool(d.get("manual")),
@@ -3652,6 +3677,11 @@ async def handle_pay_person(request):
     except Exception:                             # noqa: BLE001
         return _json({"error": "bad_request"}, 400)
     import config_staff as staff
+    if fields.get("hidden") and name in _drivers_here({str(d.get("_id")): d for d in await db.fin_people_get()}):
+        # Стоит на районе: из ведомости он пропал бы, а на районе остался. Уезжает — «В архив уехавших».
+        from config_offices import OFFICE_CODES
+        oid = next((d.get("district") for d in staff.all_drivers() if d.get("name") == name), "")
+        return _json({"error": "on_district", "code": OFFICE_CODES.get(oid, "")}, 409)
     known = set(staff.all_driver_names()) | set(staff.operator_names())
     fields["manual"] = name not in known
     if "hidden" not in fields:
@@ -3705,6 +3735,15 @@ def _idle_row(r: dict, today: str = "") -> bool:
     if not r.get("work_days"):
         return True
     return bool(r.get("nopay_all")) and bool(_away_of(r.get("work"), today or _biz_day()))
+
+
+async def away_today(name: str) -> dict:
+    """Уехал ли человек и день выхода ещё не назначен — его строка архива
+    ({gone, since, …}) или пусто. Спрашивает «Кто на каком районе», когда водителя
+    заводят на район (owner_routes.handle_drivers_add)."""
+    d = next((x for x in await db.fin_people_get() if str(x.get("_id") or "") == name), {})
+    a = _away_of(d.get("work"), _biz_day())
+    return a if a.get("gone") and not a.get("back") else {}
 
 
 def _away_rows(people: list, day: str) -> list:
@@ -3799,7 +3838,7 @@ async def handle_pay_archive(request):
         else:
             work[-1].pop("nopay", None)
     who = _who(body)
-    await db.fin_person_set(name, {"work": work, "by": who})
+    await db.fin_person_set(name, {"work": work, "by": who}, unset=_unhide(by_name, name, work))
     await _away_sync()
     await _trainee_sync(name, who)
     log.info(f"[fin] архив: {name} уехал {work[-1]['to']}"
@@ -3834,14 +3873,23 @@ async def handle_pay_return(request):
     if ученик:
         d0 = next((d for d in docs if str(d.get("_id")) == name), {})
         fields["trainee"] = {**(d0.get("trainee") or {}), "since": max(day, _biz_day())}
-    # hidden — убран кнопкой «Убрать из зарплат» (на проде так убраны уехавшие
-    # водители); hidden_from / hidden_at / gone — след первой версии архива
-    await db.fin_person_set(name, fields,
-                            unset=["hidden", "hidden_from", "hidden_at", "gone"])
+    # hidden — убран кнопкой «Убрать из зарплат» (на проде так убраны уехавшие водители)
+    await db.fin_person_set(name, fields, unset=HIDDEN_MARKS)
     await _away_sync()
     await _trainee_sync(name, who)
     log.info(f"[fin] архив: {name} вернулся {day} · {who or '—'}")
     return _json({"ok": True, "book": await build(month), "archive": await _archive_list()})
+
+
+def _unhide(by_name: dict, name: str, work: list) -> list | None:
+    """Периоды водителя правят, а на нём старая пометка hidden: стоял на районе или
+    встаёт на него этой правкой — пометка снимается. Иначе с отъездом она снова
+    спрятала бы его из месяцев, где он работал и где ему ещё должны."""
+    d = by_name.get(name) or {}
+    if not _removed(d):
+        return None
+    after = {**by_name, name: {**d, "work": work}}
+    return HIDDEN_MARKS if name in _drivers_here(by_name) | _drivers_here(after) else None
 
 
 async def _trainee_sync(name: str, who: str = "") -> None:
@@ -3890,7 +3938,7 @@ async def handle_pay_work(request):
     if err:
         return _json({"error": err}, 400)
     who = _who(body)
-    await db.fin_person_set(name, {"work": work, "by": who})
+    await db.fin_person_set(name, {"work": work, "by": who}, unset=_unhide(docs, name, work))
     await _trainee_sync(name, who)
     log.info(f"[fin] на работе: {name} {action} {day or f'{a}…{b}'} → "
              f"{', '.join((w['from'] or '…') + '–' + (w['to'] or 'сейчас') for w in work) or 'без периодов'}"

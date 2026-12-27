@@ -31206,8 +31206,10 @@ async function budRun(c, m, v){
     }
     case 'remove':
       if(!budCan({...c, kind: 'remove'})) throw budConflict();
-      if(x.kind === 'person') await budCall('/api/owner/finance/book/pay/person', {name: x.name, hidden: true, month: m});
-      else{
+      if(x.kind === 'person'){
+        try{ await budCall('/api/owner/finance/book/pay/person', {name: x.name, hidden: true, month: m}); }
+        catch(e){ const t = fbOnDistrict(e, x.name); if(t) throw budNo(t); throw e; }
+      }else{
         // за рентом встали машины (с другого экрана) — сервер не убирает (rent_has_cars): данные изменились
         try{ await budCall('/api/owner/finance/book/budget', {id: x.l.id}, 'DELETE'); }
         catch(e){ if(e && e.status === 409) throw budConflict(); throw e; }
@@ -32269,6 +32271,13 @@ async function fbPayOrder(names, role, district){
     fbBudRepaint();
   }catch(e){ _toast('Порядок не сохранился'); fbBudRepaint(); }
 }
+// Водителя, который стоит на районе, из зарплат не убрать (409 on_district): в ведомости он пропал бы, а на
+// районе остался (владелец, 27 дек 2026: «почему не синхронизировано у нас, кто на каком районе, вместе с
+// зарплатной ведомостью?»). Уезжает — «В архив уехавших», и его нет ни там, ни там. Пусто — отказ не об этом.
+function fbOnDistrict(e, name){
+  const p = (e && e.payload) || {};
+  return p.error === 'on_district' ? `${String(name).split(' · ')[0]} на районе${p.code ? ' ' + p.code : ''} — сначала в архив уехавших` : '';
+}
 async function fbPersonHideBud(name){
   if(!await askDialog('Убрать из зарплат?', `${name} пропадёт из списка. Записи о выплатах останутся в книге.`,
                       'Убрать', 'Вернуться назад', 'bad')) return;
@@ -32278,7 +32287,7 @@ async function fbPersonHideBud(name){
     FB.edit = null;
     if(res.book){ fbApply(res.book); fbPaint(); }
     fbBudRepaint();
-  }catch(e){ _toast('Не удалось убрать'); }
+  }catch(e){ _toast(fbOnDistrict(e, name) || 'Не удалось убрать'); }
 }
 // Перерисовать список бюджета или тело открытой страницы — прокрутка на месте.
 function fbBudRepaint(){
@@ -59308,7 +59317,11 @@ async function crewLinkAddGo(){
     CREW = await ownerApi.ownerFetch('/api/owner/drivers/add', {method: 'POST', body: {name, district: CREW_ADD_D, as: _meName()}});
     CREW_D = _copy(CREW); crewRender();
     await crewLinkIssue(name, false, true);
-  }catch(e){ closePinPop(); _toast('Не удалось добавить'); }
+  }catch(e){
+    closePinPop();
+    // уехавшего район не покажет: сначала «Вернулся» в архиве уехавших (сервер, 409 away)
+    _toast(((e && e.payload) || {}).error === 'away' ? `${name} в архиве уехавших — сначала «Вернулся»` : 'Не удалось добавить');
+  }
 }
 
 

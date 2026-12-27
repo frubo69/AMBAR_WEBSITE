@@ -1905,7 +1905,9 @@ def _invite_link(username: str, code: str) -> str:
 @require_owner
 async def handle_drivers_add(request):
     """POST {name, district, test?} — завести водителя. Телефон появится после
-    привязки по ссылке."""
+    привязки по ссылке. Водитель с таким именем в архиве уехавших — 409 away:
+    район его не показал бы, а на его телефоне была бы одна игра (drv_gone).
+    Сначала «Вернулся» в архиве: кто стоял на районе, появится там сам."""
     try:
         body = await request.json()
     except Exception:
@@ -1916,6 +1918,9 @@ async def handle_drivers_add(request):
         return web.json_response({"error": "bad_name"}, status=400, headers=CORS_HEADERS)
     if district not in OFFICE_IDS:
         return web.json_response({"error": "unknown_district"}, status=400, headers=CORS_HEADERS)
+    import finance_routes as fin
+    if not body.get("test") and (уехал := await fin.away_today(name)):
+        return web.json_response({"error": "away", "gone": уехал["gone"]}, status=409, headers=CORS_HEADERS)
     await db.driver_add(name, district, request.get("owner_id") or 0, bool(body.get("test")))
     await staff.sync(force=True)
     log.info(f"[staff] заведён водитель {name} · {OFFICE_CODES.get(district)} ({request.get('owner_id')})")

@@ -7167,6 +7167,11 @@ button.path:active{transform:scale(.995)}
 .oprp-b b{display:block;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .oprp-b i{display:block;font-style:normal;font-size:11px;color:var(--muted);margin-top:2px}
 .oprp .aud-b{min-width:0;padding:0 12px;height:34px;font-size:12.5px}
+/* Вопрос из «Прайса» («Принять все цены магазина?», «Оставить наши цены?») встаёт поверх него: у страниц
+   .pg-ov слой 150, у окна-вопроса — 130 и 131, и окно открывалось под страницей: его не видно, а касание
+   попадало в строку прайса. Окно-вопрос дописывается в конец body, «Прайс» лежит в body раньше — поэтому «~». */
+#oprOv.show ~ .pin-back.ask{z-index:211}
+#oprOv.show ~ .pin-pop.crw-ask{z-index:212}
 .fb-e-dep{flex:0 0 auto;height:26px;padding:0 9px;border-radius:8px;border:1px solid #2a2b3e;background:none;
   color:var(--muted);font:600 11px/1 'DM Sans',sans-serif;cursor:pointer;white-space:nowrap}
 .fb-e-dep:active{color:#c9a96e;border-color:rgba(201,169,110,.55)}

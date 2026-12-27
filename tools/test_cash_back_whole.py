@@ -242,7 +242,7 @@ let CRB = {open: false, ev: null, data: null, pos: 0, at: 0}, BACKS = 0;
 // после возврата — назад на страницу дня (crBrkBack): здесь — заглушкой; расклад дней — не здесь
 const crBrkBack = () => { BACKS++; }, crHistOn = () => false, crBrkDay = () => '';
 const FB = {months: {}, month: ''};
-let FB_CR = F.cr || null, FB_CR_ERR = false;
+let FB_CR = F.cr || null, FB_CR_ERR = false, CR_BOOK = 0;      // книга в пути — не здесь (test_dist_open.py)
 const _dayIsoFor = () => (F.cr || {}).today || '';
 const fbDayT = d => d;
 const crRender = () => { RENDERS++; }, crBookDrop = () => {}, crHistRender = () => {};

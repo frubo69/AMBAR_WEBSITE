@@ -17,7 +17,8 @@
      шапки, сводка «К распределению» (crDistState) — те же дни и та же сумма, что в строке; нажатие
      — сразу этап «Распределение», стрелка назад — чек-лист без оболочки страницы сбора; «Касса
      дня», «История» и вкладка «Сбор» с этапа — назад по шагам; прежний вход со «Сбора выручки» не
-     изменился и после прямого захода; подтверждение и отмена перечитывают значок вкладки.
+     изменился и после прямого захода; распределять уже нечего — всё равно этап (с 27 дек 2026, вид
+     его — в test_dist_open.py); подтверждение и отмена перечитывают значок вкладки.
   В. Чуткость: нарочно испорченные правила сервера и страницы. Поймана — только провалом пункта:
      порча, от которой прогон упал или страница не исполнилась, ничего не доказывает.
 
@@ -372,9 +373,9 @@ const код = [
   надо(/\nlet CR_POS = 0;\n/, 'CR_POS'),
   fn('crHistBlank'), надо(/\nlet CRH = crHistBlank\(\);\n/, 'CRH'), fn1('crHistDay'), fn('crHistOn'),
   fn('accCashRound', true), fn('crDist', true), fn('crDistBack'), fn('crDistOpenDay'),
-  fn('crHist'), fn('crHistBack'), fn('crStage'), fn('crDistState'), fn1('crWaitTxt'),
-  fn('crDistDays'), fn1('crWait'), fn1('crDayInfo'), fn1('crDayReady'), fn1('crDayWait'), fn1('crDistBook'),
-  fn1('crDayBookWait'), fn1('crDayOpen'), fn1('crDayCodes'),
+  fn('crHist'), fn('crHistBack'), fn('crStage'), fn('crDistState'),
+  fn('crDistDays'), fn1('crWait'), fn1('crDayInfo'), fn1('crDayReady'), fn1('crDistBook'),
+  fn1('crDayBookWait'), fn1('crDayOpen'), fn1('crBookMonths'), fn('crBookOld'), fn('crBookGet', true), надо(/\nlet CR_BOOK = 0;[^\n]*\n/, 'CR_BOOK'),
   fn1('fbBook'), fn1('fbDayOf'), fn1('fbStale'),
   fn('accBack'), fn('accChecklist', true), fn('crDistOk', true), fn('fbDayOk', true), fn('crHistDistUndo', true),
 ].join('\n');
@@ -400,7 +401,7 @@ const document = {getElementById: элемент, querySelector: () => null, que
 const location = {search: ''};
 const Telegram = {WebApp: {HapticFeedback: {impactOccurred(){}, selectionChanged(){}, notificationOccurred(){}}}};
 let ACC_VIEW = 'checklist', ACC_BACK = null, CKL_RETURN = false, CKL = null, CKL_CNT = null, CKL_SEQ = 0, CR_B = null;
-let CRB = {open: false}, FB_CR = null, FB_CR_AT = 0, CKL_BUSY = false;
+let CRB = {open: false}, CRV = {open: false}, FB_CR = null, FB_CR_AT = 0, CKL_BUSY = false;
 const RPO = {back: false}, SCAN = {stop(){}};
 const FB = {months: {}, at: {}};
 const FB_TTL = 60000;
@@ -481,7 +482,7 @@ out.шапка = {со_строкой: cklHeadHtml(DATA.ck_one), без: cklHead
 // 2. сводка «К распределению» — на тех же ответах сервера
 CR = DATA.cr_two; FB.months = {}; for(const [m, b] of Object.entries(DATA.books || {})) FB.months[m] = b;
 const st = crDistState();
-out.сводка = {дни: st.pend.map(b => b.day).sort(), сумма: st.sum, замок: st.locked};
+out.сводка = {дни: st.pend.map(b => b.day).sort(), сумма: st.sum};
 CR = DATA.cr_one; FB.months = {}; for(const [m, b] of Object.entries(DATA.books_one || {})) FB.months[m] = b;
 const st1 = crDistState();
 out.сводка_один = {дни: st1.pend.map(b => b.day).sort(), сумма: st1.sum};
@@ -504,8 +505,8 @@ await путь('касса_дня', [dist, () => crDistOpenDay(DATA.D1), accBack
 await путь('история', [dist, () => crHist(), accBack, accBack]);
 await путь('вкладка_сбор', [dist, () => crStage(1), accBack]);
 await путь('после_прямого_со_сбора', [cash, () => crStage(2), accBack, accBack]);
-ответы.cr = DATA.cr_locked;
-await путь('замок', [dist, accBack]);
+ответы.cr = DATA.cr_wait;
+await путь('не_сдали', [dist, accBack]);
 ответы.cr = DATA.cr_two;
 // день сбора — день чек-листа
 вЧекЛист(); зов.length = 0; await шаг(dist);
@@ -565,14 +566,14 @@ def сумма_подписи(s):
 def звезда(fx, src):
     шапка("── Б. страница ───────────────────────────────────────────────────")
     D1, D2, ДЕНЬ = fx["D1"], fx["D2"], fx["day"]
-    # Замок: тот же ответ сбора, но день ещё не сдан ни одним районом.
-    locked = json.loads(json.dumps(fx["cr_two"]))
-    for x in locked.get("days") or []:
+    # Распределять нечего: тот же ответ сбора, но день ещё не сдан ни одним районом.
+    не_сдали = json.loads(json.dumps(fx["cr_two"]))
+    for x in не_сдали.get("days") or []:
         x["ready"] = False; x["wait"] = (x.get("wait") or []) + (x.get("got") or []); x["got"] = []
-    for x in locked.get("districts") or []:
+    for x in не_сдали.get("districts") or []:
         if not x.get("empty"):
             x["done"] = False
-    data = {**fx, "cr_locked": locked, "books": fx["book_two"], "books_one": fx["book_one"],
+    data = {**fx, "cr_wait": не_сдали, "books": fx["book_two"], "books_one": fx["book_one"],
             "ok": {D2: fx.get("ok_D2"), D1: fx.get("ok_D1")}}
     out = страница(data, src)
     eq("Б0 страница исполняется", out.get("error"), None)
@@ -590,7 +591,7 @@ def звезда(fx, src):
     с = out.get("сводка") or {}
     r2 = строка(fx["ck_two"]) or {}
     eq("Б3 сводка «К распределению» на этапе — те же дни и та же сумма, что в строке (два дня)",
-       (с.get("дни"), с.get("сумма"), с.get("замок")), (r2.get("days"), сумма_подписи(r2.get("s")), False))
+       (с.get("дни"), с.get("сумма")), (r2.get("days"), сумма_подписи(r2.get("s"))))
     eq("Б3a и в случае владельца (один день)",
        ((out.get("сводка_один") or {}).get("дни"), (out.get("сводка_один") or {}).get("сумма")),
        (r.get("days"), сумма_подписи(r.get("s"))))
@@ -616,8 +617,8 @@ def звезда(fx, src):
        (out.get("вкладка_сбор") or {}).get("экраны"), ["распределение", "сбор", "чек-лист"])
     eq("Б10 после прямого захода прежний вход со «Сбора выручки» — тот же путь",
        (out.get("после_прямого_со_сбора") or {}).get("экраны"), ["сбор", "распределение", "сбор", "чек-лист"])
-    eq("Б11 распределять нечего (районы не сдали) — открывается «Сбор», назад — чек-лист",
-       (out.get("замок") or {}).get("экраны"), ["сбор", "чек-лист"])
+    eq("Б11 распределять нечего (районы не сдали) — всё равно этап «Распределение», назад — чек-лист",
+       (out.get("не_сдали") or {}).get("экраны"), ["распределение", "чек-лист"])
     eq("Б12 сбор открыт за день чек-листа", out.get("день_сбора"), [f"GET /api/owner/cash-round?day={ДЕНЬ}"])
     п = out.get("подтвердили_один") or {}
     eq("Б13 подтвердили день на этапе — значок вкладки перечитан, чек-лист в памяти сброшен, этап на месте",
@@ -726,6 +727,8 @@ async def прогон(порча=None):
     ("нажатие открывает «Сбор», а не этап «Распределение»",
      ("страница", None, "  dist:      () => { CR_GO = 2; CR_DIRECT = true; accOpen('cashround'); },\n",
       "  dist:      () => accOpen('cashround'),\n")),
+    ("распределять нечего — вместо этапа остаётся «Сбор», как до 27 дек 2026",
+     ("страница", None, "  if(go === 2){\n    crDist();\n", "  if(go === 2 && crDistState().ready.length){\n    crDist();\n")),
     ("стрелка назад с этапа — на «Сбор», а не в чек-лист",
      ("страница", None, "    if(direct){ CRD.direct = true; ACC_BACK = null; }", "    if(direct){ CRD.direct = true; }")),
     ("прямой заход не помнится на этапе",

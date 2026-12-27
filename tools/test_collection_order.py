@@ -158,8 +158,8 @@ function crDistPrefetch(){} function crBookDrop(){} function _dayIsoFor(){ retur
 // После нажатия страница перечитывает сбор: отдаём ей настоящий ответ сервера «после» (F.after), когда он есть.
 const ownerApi = {ownerFetch: async (url, o) => { o = o || {}; const m = o.method || 'GET'; SENT.push([m, url, o.body || null]);
   return m === 'GET' && F.after ? F.after : F.cr; }};
-// Вкладка «Распределение» здесь не проверяется: её состояние — «заперта», книги не нужны.
-function crDistState(){ return {wait: [], waiting: [], ready: [], known: true, any: false, pend: [], sum: 0, confirmed: 0, locked: true, done: false}; }
+// Вкладка «Распределение» здесь не проверяется (она — в test_dist_open.py): готовых дней нет, книги не нужны.
+function crDistState(){ return {waiting: [], ready: [], known: true, any: false, pend: [], sum: 0, confirmed: 0, done: false}; }
 const fbFmt = fmt;
 function run(el, code){ return (function(){ return eval(code); }).call(el); }
 /*КУСКИ*/

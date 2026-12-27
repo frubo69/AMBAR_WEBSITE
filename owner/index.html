@@ -25261,6 +25261,7 @@ let CRD = {open: false, edit: null, busy: false, back: null};
 // «Финансах» всегда открывает этап «Сбор» (владелец, 2 дек 2026: «не важно,
 // есть ли что-то к распределению или нет, всегда открывай со сбора»).
 let CR_GO = 0;
+let CR_BOOK = 0;      // сколько перечитываний книги для этой страницы сейчас в пути (crBookGet)
 // Этап «Распределение» открыт прямо из чек-листа (строка «Распределение»,
 // владелец 16 дек 2026): стрелка назад с него — в чек-лист, ровно на
 // шаг, а не на этап «Сбор», которого человек в этот заход не видел. Флаг на один
@@ -25383,6 +25384,7 @@ function luc(name, cls){
 }
 
 async function accCashRound(){
+  ACC_VIEW = 'cashround';                // из «Расходов смены» сюда возвращаются мимо accOpen, а книга в фоне рисует только на этой странице
   CRD.open = false;
   CRH = crHistBlank();
   CRB = {open: false, ev: null, data: null, pos: 0, at: 0};
@@ -25395,15 +25397,19 @@ async function accCashRound(){
   const go = CR_GO; CR_GO = 0;
   const direct = go === 2 && CR_DIRECT; CR_DIRECT = false;
   if(go !== 2) CR_POS = 0;
+  // Пока ответ ехал, ушли — ещё раз «назад» (в чек-лист), в «Историю», к водителю: страницу поверх не ставим.
+  const drv = CRV, gone = () => ACC_VIEW !== 'cashround' || CRH.open || CRB.open || (CRV !== drv && CRV.open);
   try{ CR = await ownerApi.ownerFetch('/api/owner/cash-round', {params:{day}}); }
   catch(e){
+    if(gone()) return;
     document.getElementById('accOv').classList.remove('sdc');
     document.getElementById('accMid').innerHTML =
       loadFail();
     return;
   }
+  if(gone()) return;
   crRender();
-  if(go === 2 && !crDistState().locked){
+  if(go === 2){
     crDist();
     if(direct){ CRD.direct = true; ACC_BACK = null; }   // назад — туда, откуда пришли (чек-лист), мимо «Сбора»
   }
@@ -25554,6 +25560,7 @@ function crRender(){
   const d = CR; if(!d) return;
   _setText('accSub', d.day === d.today ? 'сегодня' : _dayName(d.day));
   sdcMount();
+  crDistPrefetch();                      // до подписей: пока книга в пути, вкладка и этап знают, что она в пути
   crStepsPaint();
   // Районы стоят по коду, B1…B5, — всегда, что бы ни было с их выручкой
   // (владелец, 12 дек 2026, по снимку, где районы стояли B3, B4, B1, B2, B5:
@@ -25566,9 +25573,9 @@ function crRender(){
   if(col) col.innerHTML = `<div class="sc-districts">${list.map(sdcDistrict).join('')}</div>${d.before ? '<p class="sc-before">До начала учёта</p>' : ''}`;
   const pin = document.getElementById('sdcPin'); if(pin) pin.innerHTML = sdcLaterAll(d);   // закреплена под лентой, над полосой вкладок; всегда, без выручки к сбору — неактивная
   sdcStage(CRD.open ? 2 : 1);
+  if(CRD.open) crDistRender();           // «Получил» дописался, когда уже открыли «Распределение»: этап — по новому сбору
   sdcEven();
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if(ACC_VIEW === 'cashround') sdcEven(); }).catch(() => {});
-  crDistPrefetch();
   // Строка «Сбор выручки» на «Финансах» — те же числа сразу, а не при
   // следующем заходе: отметили район «получил» — там тоже на один больше.
   if(d.day === _dayIsoFor(0)){
@@ -26579,26 +26586,31 @@ function crItem(e){
 
 // Состояние второго этапа — одно на переключатель этапов и сводку «К распределению».
 function crDistState(){
-  const wait = crWait();
   const all = crDistDays();
   const ready = all.filter(crDayOpen), waiting = all.filter(d => !crDayOpen(d));
   const days = ready.map(crDistBook);
-  const known = days.every(Boolean);
+  // Сбор уже знает, что день сдан, а книга в памяти ещё ждёт его районы и перечитывается: говорить «нечего» рано.
+  const coming = CR_BOOK > 0 && all.some(d => crDayReady(d) && crDayBookWait(d));
+  const known = days.every(Boolean) && !coming;
   const pend = days.filter(b => b && b.base > 0 && !b.ok);
   const any = days.some(b => b && b.base > 0);
-  return {wait, waiting, ready, known, any, pend, sum: pend.reduce((a, b) => a + b.base, 0),
+  return {waiting, ready, known, any, pend, sum: pend.reduce((a, b) => a + b.base, 0),
           confirmed: days.filter(b => b && b.ok).length,
-          locked: !CR || !ready.length,
           done: known && any && !pend.length && !waiting.length};
 }
-function crWaitTxt(wait){ return wait.map(x => escS(x.code) + (x.later ? ' — завтра' : '')).join(', '); }
 
 // Одна страница из двух этапов (владелец, 19 сен 2026: «сделай так, чтобы эта
 // страница была двусоставной, из двух этапов: к распределению не перейти, пока
 // не собрал всю выручку, но когда собрал — мог обратно вернуться посмотреть,
 // сколько с какого района забрал»). Переключатель наверху обоих этапов и
-// прилипает к шапке: «Сбор» — всегда можно вернуться; «Распределение» — под
-// замком, пока ждём хоть один район.
+// прилипает к шапке: «Сбор» — всегда можно вернуться. «Распределение» с 27 дек
+// 2026 тоже открывается всегда (владелец, на снимке «0 из 5 районов» с подсказкой
+// «Сначала получите выручку»: «я же просил чтобы туда все равно можно было зайти и
+// было написано просто нечего на распределять, там же даже картинку мы делали»).
+// До того вкладка была под замком, пока не собран хоть один день, и картинку
+// «Пока нечего распределять» (crDistRender) почти никто не видел. Распределить
+// несобранное по-прежнему нельзя: такого дня на этапе нет (crDayOpen), и сервер
+// его не подтверждает (409 not_collected).
 function crSteps(stage){
   const d = CR || {}, st = crDistState();
   // Получать больше нечего — собрано всё или и не было что получать — одним
@@ -26608,15 +26620,13 @@ function crSteps(stage){
   const got = !!CR && (!d.need || d.done >= d.need);
   const s1 = !CR ? '' : got ? SDC_GOT : `${d.done} из ${d.need} районов`;
   const nw = st.waiting.length;
-  const s2 = st.locked ? (d.need > 0 || nw ? 'После сбора' : 'Нечего распределять')
-    : !st.known ? 'Выручка дня' : st.pend.length ? `${fbFmt(st.sum)} AED`
+  const s2 = !CR ? '' : !st.known ? 'Выручка дня' : !st.ready.length ? 'Нечего распределять'
+    : st.pend.length ? `${fbFmt(st.sum)} AED`
     : nw ? `Ждём ещё ${nw} ${pluralize(nw, 'день', 'дня', 'дней')}` : st.done ? 'Подтверждено' : 'Нечего распределять';
   return `<button id="sc-tab-collection" type="button" role="tab" aria-selected="${stage === 1}" aria-controls="sc-collection" data-stage="collection" onclick="crStage(1)"><span class="sc-step-number">${
       got && stage !== 1 ? luc('check') : '1'}</span><span><strong>Сбор</strong><small>${s1}</small></span></button>
-    <button id="sc-tab-distribution" type="button" role="tab" aria-selected="${stage === 2}" aria-controls="sc-distribution"${
-      st.locked ? ' aria-disabled="true"' : ''} data-stage="distribution" onclick="crStage(2)"><span class="sc-step-number">${
-      st.locked ? luc('lock-keyhole') : st.done && stage !== 2 ? luc('check') : '2'}</span><span><strong>Распределение</strong><small>${
-      st.locked ? luc('lock-keyhole') : ''}${s2}</small></span></button>`;
+    <button id="sc-tab-distribution" type="button" role="tab" aria-selected="${stage === 2}" aria-controls="sc-distribution" data-stage="distribution" onclick="crStage(2)"><span class="sc-step-number">${
+      st.done && stage !== 2 ? luc('check') : '2'}</span><span><strong>Распределение</strong><small>${s2}</small></span></button>`;
 }
 function crStepsPaint(){
   const el = document.getElementById('sdcSteps');
@@ -26626,14 +26636,6 @@ function crStepsPaint(){
 function crStage(n){
   if(n === 1){ if(CRD.open) crDistBack(); return; }
   if(CRD.open) return;
-  const st = crDistState();
-  if(st.locked){
-    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('warning'); }catch(e){}
-    const codes = st.wait.length ? crWaitTxt(st.wait) : [...new Set(st.waiting.flatMap(crDayCodes))].join(', ');
-    _toast(codes ? `Сначала получите выручку: ${codes}`.replace(/<[^>]+>/g, '')
-                 : 'Распределять нечего — в этот день нечего было получать');
-    return;
-  }
   crDist();
 }
 
@@ -26728,22 +26730,38 @@ function crWait(){ return ((CR && CR.districts) || []).filter(x => !x.empty && !
 // сдали все районы; сегодняшний, пока смена идёт, ждёт — и не держит остальные.
 function crDayInfo(day){ return ((CR && CR.days) || []).find(x => x.day === day) || null; }
 function crDayReady(day){ const x = crDayInfo(day); return x ? !!x.ready : !crWait().length; }
-function crDayWait(day){ const x = crDayInfo(day); return x ? (x.wait || []) : crWait().map(z => z.code); }
 function crDistBook(day){ return fbDayOf(fbBook(day.slice(0, 7)), day); }
 // Замок сбора в книге (владелец, 27 ноя 2026: «сделай замок в обоих»): у
 // ждущего дня сервер считает ту же готовность (cash_ready; cash_wait — коды
 // районов) и такой день не подтверждает. День открыт к распределению, когда
-// готов и по сбору, и по книге; коды — вместе.
+// готов и по сбору, и по книге.
 function crDayBookWait(day){ const b = crDistBook(day); return b && b.cash_ready === false ? (b.cash_wait || []) : null; }
 function crDayOpen(day){ return crDayReady(day) && !crDayBookWait(day); }
-function crDayCodes(day){ return [...new Set([...crDayWait(day), ...(crDayBookWait(day) || [])])]; }
 function crDistNorm(day){ return (((fbBook(day.slice(0, 7)) || {}).budget) || {}).norm || 0; }
 // Книгу месяца (двух — перенос через первое число) подтягиваем, пока идёт
 // сбор: к нажатию «Распределить» числа уже на месте.
-function crDistPrefetch(){
-  [...new Set(crDistDays().map(d => d.slice(0, 7)))].forEach(m => {
-    if(fbBook(m) && !fbStale(m)) return;
-    fbLoad(m).then(() => { if(ACC_VIEW === 'cashround' && !CRD.open) crStepsPaint(); }).catch(() => {});
+function crDistPrefetch(){ if(crBookMonths().some(crBookOld)) crBookLoad(); }
+function crBookMonths(){ return [...new Set(crDistDays().map(d => d.slice(0, 7)))]; }
+// Книга месяца старая: её нет, вышел срок — или сбор уже знает, что день сдан, а она ещё ждёт его районы.
+function crBookOld(m){
+  return fbStale(m) || crDistDays().some(d => d.slice(0, 7) === m && crDayReady(d) && crDayBookWait(d));
+}
+// От раннего месяца к позднему: ранний, ложась в память, выбрасывает следующие (fbApply). Ответ, который
+// сервер считал ещё до «Получил», не годится — спрашиваем ещё раз, один. CR_BOOK — книга в пути (crDistState).
+async function crBookGet(){
+  CR_BOOK++;
+  try{ for(const m of crBookMonths()) for(let i = 0; i < 2 && crBookOld(m); i++) await fbLoad(m, true); }
+  finally{ CR_BOOK--; }
+}
+// В фоне: пришла — этап или подпись вкладки по новым числам; не пришла, а сданному дню нужна, — экран сбоя с «Повторить».
+function crBookLoad(){
+  crBookGet().then(() => {
+    if(ACC_VIEW !== 'cashround') return;
+    if(CRD.open) crDistRender(); else crStepsPaint();
+  }, () => {
+    const p = document.getElementById('sc-distribution');
+    if(p && ACC_VIEW === 'cashround' && CRD.open && crDistDays().some(d => crDayReady(d) && (!crDistBook(d) || crDayBookWait(d))))
+      p.innerHTML = loadFail('crDist()');
   });
 }
 
@@ -26759,8 +26777,8 @@ async function crDist(){
   if(p) p.innerHTML = '<div class="sf-days-host"><div class="rd-message" role="status">Загрузка…</div></div>';
   sdcStage(2);
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
-  const months = [...new Set(crDistDays().map(d => d.slice(0, 7)))];
-  try{ await Promise.all(months.map(m => (fbBook(m) && !fbStale(m)) ? null : fbLoad(m))); }
+  // Ни один день не сдан — книга ничего не изменит: картинка сразу, без «Загрузка…» и без сбоя, если книга молчит.
+  try{ if(crDistDays().some(crDayReady)) await crBookGet(); }
   catch(e){ if(CRD.open && p) p.innerHTML = loadFail('crDist()'); return; }
   if(!CRD.open) return;
   crDistRender();
@@ -26771,10 +26789,8 @@ async function crDist(){
 // месяцев в памяти больше не свежие — перечитываем, чтобы замок на этапе
 // «Распределение», в «Сейфе» и в «Кассе дня» не отстал от сбора.
 function crBookDrop(){
-  for(const m of new Set(crDistDays().map(d => d.slice(0, 7)))){
-    FB.at[m] = 0;
-    fbLoad(m).then(() => { if(ACC_VIEW !== 'cashround') return; if(CRD.open) crDistRender(); else crStepsPaint(); }).catch(() => {});
-  }
+  for(const m of crBookMonths()) FB.at[m] = 0;
+  crBookLoad();
 }
 // Назад — к сбору того же дня; дальше «назад» ведёт туда, откуда пришли в сбор.
 function crDistBack(){
@@ -26798,7 +26814,7 @@ function crDistBack(){
 // (crDayOpen). С 2 дек 2026 здесь только готовые к распределению дни (владелец:
 // «отсюда убирай в сейфе и ожидаем выручку, это здесь не нужно, здесь будут
 // только готовые к распределению»): групп «В сейфе» и «Ждём выручку» нет —
-// ждущих держит замок вкладки и сводка сверху, подтверждённые — в «Истории
+// ждущие видны на «Сборе», подтверждённые — в «Истории
 // распределения». Готовый день без выручки — одной строкой без действий.
 // Готовых дней нет, а книга пришла целиком (пакет revenue-addendum, владелец
 // 2 дек 2026: «в распределении как чат гпт сказал так и делай») — сверху ленты

@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="AMBAR POS">
 <link rel="stylesheet" href="/vendor/fonts.css">
-<link rel="stylesheet" href="/vendor/ambar-support.css?v=1">
+<link rel="stylesheet" href="/vendor/ambar-support.css?v=2">
 <link rel="stylesheet" href="/vendor/leaflet.css">
 <script src="/vendor/leaflet.js"></script>
 <!-- Скрипт телеграма — со своего сервера. Раньше он грузился с telegram.org
@@ -34,7 +34,7 @@
 <script src="/vendor/ambar-call.js?v=76"></script>
 <script src="/vendor/ambar-kb.js?v=2"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
-<script src="/vendor/ambar-support.js?v=1"></script>
+<script src="/vendor/ambar-support.js?v=2"></script>
 <style>
 /* Двойной тап не должен масштабировать страницу: это приложение,
    а не документ. Одиночные и быстрые тапы при этом работают. */
@@ -7763,7 +7763,7 @@ function supUi(){
 // Скрипт модуля не загрузился: пробуем ещё раз, не перезагружая панель.
 function supUiRetry(){
   const sc=document.createElement('script');
-  sc.src='/vendor/ambar-support.js?v=1&r='+Date.now();
+  sc.src='/vendor/ambar-support.js?v=2&r='+Date.now();
   sc.onload=()=>{ $('supUI').innerHTML='';
     if(SUP_TAB === 'clients' && $('supOv').classList.contains('show')) supUiOpen(); };
   document.head.appendChild(sc);

@@ -1231,10 +1231,14 @@
 .as-host{--as-space:0px;--as-round:0px;--as-h:100%;min-width:0;min-height:0}
 .as-host[hidden]{display:none!important}
 
-/* Клиент: экран поверх приложения, высота — видимая часть окна над клавиатурой. */
+/* Клиент: экран поверх приложения, высота — видимая часть окна над клавиатурой.
+   Низ экрана: у страницы клиента --safe-bottom — только отступ браузера, а в телеграме он
+   нулевой, и поле ввода садилось в самый низ, под скругление экрана телефона. Берём больший
+   из него и замера самого телеграма (--support-bottom ставит мост модуля на это же место).
+   Над клавиатурой отступа нет — открыта ли она, решает связка (keyboard в adapter.js). */
 .as-host-client{position:fixed;left:0;right:0;top:0;height:var(--support-height,100dvh);
  transform:translateY(var(--support-offset,0px));z-index:300;background:#0f0f1b;overflow:hidden;
- --as-pad:var(--safe-top,0px);--as-bottom:var(--safe-bottom,0px)}
+ --as-pad:var(--safe-top,0px);--as-bottom:max(var(--safe-bottom,0px),var(--support-bottom,0px))}
 .as-host-client.as-kb{--as-bottom:0px}
 .as-host-client #as-support .as-ui{box-shadow:none}
 

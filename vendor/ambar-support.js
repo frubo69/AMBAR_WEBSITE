@@ -5456,15 +5456,25 @@ root.addEventListener('scroll',e=>{
  const f=log()
  if(f&&e.target===f&&f.scrollTop<160)void loadOlder()
 },true)
+// Клавиатура открыта — отступа под полем ввода нет: низ видимой части уже не край телефона.
+// В браузере окно при этом прежнее, короче становится его видимая часть. В телеграме на телефоне
+// короче становится само окно, видимая часть с ним совпадает, и по разнице между ними клавиатуру
+// не увидеть. Поэтому сравниваем видимую высоту с самой большой, какая была у окна при этой
+// ширине; повернули экран — отсчёт заново. Высоту помним и между открытиями экрана поддержки.
 function keyboard(){
  const v=window.visualViewport
- host.classList.toggle('as-kb',!!v&&window.innerHeight-v.height>120)
+ if(v&&Math.abs(v.scale-1)>.01)return
+ const wide=window.innerWidth,seen=v?.height||window.innerHeight
+ if(keyboard.wide!==wide){keyboard.wide=wide;keyboard.tall=0}
+ keyboard.tall=Math.max(keyboard.tall,window.innerHeight,seen)
+ host.classList.toggle('as-kb',keyboard.tall-seen>120)
 }
 function start(){
  if(shown)return
  shown=true
  bridge=mountAmbarSupport({container:host,onBack:CFG.backButton?()=>API.back():null,onVisible:()=>void pollNow()})
  window.visualViewport?.addEventListener('resize',keyboard)
+ window.addEventListener('resize',keyboard)
  keyboard()
  pollId=setInterval(tick,role==='client'?3000:role==='op'?4000:8000)
 }
@@ -5517,6 +5527,7 @@ const API={
    shown=false
    clearInterval(pollId);pollId=0
    window.visualViewport?.removeEventListener('resize',keyboard)
+   window.removeEventListener('resize',keyboard)
    bridge?.destroy();bridge=null
  },
  // «Назад» страницы: true — экран поддержки сам закрыл меню, историю правок или

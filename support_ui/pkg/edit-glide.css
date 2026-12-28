@@ -1,0 +1,23 @@
+/* Only the shell changes size. Its text wraps once at the committed width. */
+#as-support .as-bubble.as-edit-glide{
+ min-width:0;width:var(--edit-w);height:var(--edit-h);
+ animation:as-edit-edge .34s var(--smooth)
+}
+#as-support .as-edit-glide>.as-body{width:var(--edit-wrap)}
+#as-support .as-edit-glide>.as-body>span:first-child{animation:as-edit-ink .34s ease-out}
+#as-support .as-edit-glide .as-edited{animation:as-edit-ink .24s .09s ease-out backwards}
+@keyframes as-edit-edge{
+ from{border-color:#ebcb8788;box-shadow:0 0 0 2px #ebcb8717}
+}
+@keyframes as-edit-ink{
+ from{opacity:.18;color:#f9d998}
+ 55%{opacity:.96;color:#ffe7ba}
+}
+#as-support .as-glide-dock{height:var(--edit-h);overflow:hidden}
+#as-support .as-compose.as-glide-dock{display:flex;flex-direction:column;justify-content:flex-end}
+#as-support .as-compose.as-glide-dock>*{flex-shrink:0}
+@media(prefers-reduced-motion:reduce){
+ #as-support .as-bubble.as-edit-glide,
+ #as-support .as-edit-glide>.as-body>span:first-child,
+ #as-support .as-edit-glide .as-edited{animation:none}
+}

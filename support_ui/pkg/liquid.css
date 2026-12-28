@@ -1,0 +1,102 @@
+/* The list scrolls beneath one fixed material. Only the small selector travels. */
+#as-support .as-queue{
+ --bar-height:52px;--bar-pad:4px;--bar-gap:12px;
+ background:radial-gradient(110% 195px at 9% 45px,#20202e 0%,transparent 79%),#0c0c16
+}
+#as-support .as-queue .as-header{position:relative;z-index:2}
+#as-support .as-queue .as-tickets{
+ padding-top:calc(var(--bar-height) + var(--bar-gap) - 4px);
+ scroll-padding-top:calc(var(--bar-height) + var(--bar-gap) + 10px);
+ -webkit-mask-image:linear-gradient(transparent 4px,#0001 var(--bar-gap),#000a 38px,#000 71px);
+ mask-image:linear-gradient(transparent 4px,#0001 var(--bar-gap),#000a 38px,#000 71px)
+}
+#as-support .as-queue .as-filters{
+ position:relative;z-index:3;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+ height:var(--bar-height);gap:0;flex:none;
+ margin:var(--bar-gap) 12px calc(0px - var(--bar-height) - var(--bar-gap));
+ border-radius:999px;padding:var(--bar-pad);border:0;
+ background:linear-gradient(164deg,#282832,#20202a);
+ box-shadow:0 3px 10px #0303092e,inset 0 0 0 1px #ffffff0e;
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+ touch-action:pan-y pinch-zoom
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ #as-support .as-queue .as-filters{
+  background:linear-gradient(164deg,#3939459c,#262633b0);
+  -webkit-backdrop-filter:blur(18px) saturate(152%);backdrop-filter:blur(18px) saturate(152%)
+ }
+}
+#as-support .as-queue .as-filters button{
+ position:relative;z-index:2;min-width:0;min-height:44px;padding:0 2px;gap:0;
+ background:transparent;border-radius:999px;touch-action:pan-y pinch-zoom;
+ font-family:-apple-system,BlinkMacSystemFont,RSMan,sans-serif;font-size:14px;
+ font-weight:580;letter-spacing:-.02em;color:#c7c7d1;transition:none
+}
+#as-support .as-queue .as-filters button[aria-pressed=true]{color:#fafafd;background:transparent}
+#as-support .as-queue .as-filters button:active:not(:disabled){opacity:1;transform:none}
+#as-support .as-filter-name{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;gap:5px;line-height:1.16}
+#as-support .as-queue .as-filters .as-count{
+ font:650 11.5px/1 RSNums,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;
+ min-width:18px;height:18px;padding:0 4px;background:#f1d296;color:#241b10
+}
+#as-support .as-lens{
+ --q-lift:0;--q-tide:0;--q-halo:0;
+ position:absolute;pointer-events:none;z-index:1;top:var(--bar-pad);bottom:var(--bar-pad);
+ left:var(--bar-pad);width:calc((100% - 2 * var(--bar-pad)) / 4);
+ transform:translate3d(calc(100% * var(--q-slot)),0,0);
+ border-radius:999px
+}
+#as-support .as-glass{
+ display:block;position:absolute;inset:0;border-radius:inherit;
+ transform:scale(calc(1 + .055 * var(--q-lift) + .071 * var(--q-tide)),calc(1 + .17 * var(--q-lift) - .046 * var(--q-tide)));
+ background:linear-gradient(155deg,#ffffff31,#f1f2ff25 57%,#e8eaff2d);
+ box-shadow:0 1px 4px #04040c26,inset 0 0 0 .5px #ffffff17
+}
+/* Two thin arcs, no opaque bevel. Moving the thumb changes where the edge catches light. */
+#as-support .as-queue .as-filters:before,#as-support .as-glass:before{
+ content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+ background:none
+}
+@supports ((mask-composite:exclude) or (-webkit-mask-composite:xor)){
+ #as-support .as-queue .as-filters:before,#as-support .as-glass:before{
+  padding:1px;-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude
+ }
+ #as-support .as-queue .as-filters:before{
+  background:linear-gradient(165deg,#ffffff46,#ffffff09 30%,#ffffff05 74%,#ffffff32)
+ }
+ #as-support .as-glass:before{
+  background:linear-gradient(calc(151deg + 12deg * var(--q-halo)),#ffffffdc 1%,#ffffff3a 24%,#ffffff03 40%,#ffffff0a 63%,#ffffff35 82%,#ffffffab 99%);
+  opacity:calc(.64 + .36 * var(--q-lift))
+ }
+}
+#as-support .as-glass:after{
+ content:"";position:absolute;inset:0;border-radius:inherit;
+ background:radial-gradient(ellipse 61% 92% at calc(50% + 39% * var(--q-halo)) 9%,#ffffff26,transparent 94%),
+  radial-gradient(ellipse 36% 72% at calc(21% - 17% * var(--q-halo)) 103%,#cbdcff2b,transparent),
+  linear-gradient(105deg,#eff5ff10,transparent 21%,transparent 74%,#f3edff0e);
+ box-shadow:inset 0 0 5px #fff3,0 6px 13px #04041230;
+ opacity:var(--q-lift);pointer-events:none
+}
+#as-support .as-queue .as-q-slide button{cursor:grabbing}
+#as-support .as-queue .as-q-in{animation:as-q-card .245s cubic-bezier(.19,.72,.2,1) var(--q-delay) backwards}
+@keyframes as-q-card{from{opacity:.32;transform:translate3d(0,7px,0)}to{opacity:1;transform:none}}
+@container ui (max-width:350px){
+ #as-support .as-queue .as-filters{margin-inline:8px}
+ #as-support .as-queue .as-filters button{font-size:12.5px;gap:3px;padding:0}
+ #as-support .as-filter-name{gap:3px}
+ #as-support .as-queue .as-filters .as-count{padding:0 3px;min-width:17px;height:17px;font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){
+ #as-support .as-queue .as-q-in{animation:none}
+ #as-support .as-glass{transform:none}
+}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #as-support .as-queue .as-filters{background:#22222b;-webkit-backdrop-filter:none;backdrop-filter:none}
+ #as-support .as-glass{background:#55555e}
+ #as-support .as-queue .as-filters button{color:#fff}
+}
+@media(forced-colors:active){
+ #as-support .as-queue .as-filters button[aria-pressed=true]{outline:2px solid Highlight}
+}

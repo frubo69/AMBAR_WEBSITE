@@ -1,0 +1,8 @@
+/* Animate the photo independently from the veil and keep the same controls mounted. */
+#as-support .as-view{animation:none;overflow:hidden}
+#as-support .as-view>.as-line{position:relative;z-index:1;flex:none}
+#as-support .as-zoom img{animation:none}
+#as-support .as-zoom.as-photo-air{overflow:visible}
+#as-support .as-photo-air img{position:absolute;transform-origin:0 0;pointer-events:none}
+#as-support .as-zoom.as-photo-slide{position:relative;overflow:hidden}
+#as-support .as-photo-slide .as-photo-past{position:absolute;inset:0;pointer-events:none}

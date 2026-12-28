@@ -106,7 +106,8 @@ def _раз(s, было, стало, раз=1):
     ("подпись кнопки ожидания не переводится", lambda s: _раз(s, "  el('verify-wait-btn-text').textContent=ru?'Написать в поддержку':'Contact support';\n", "")),
     ("одна из ссылок ведёт не в тот бот", lambda s: _раз(s, f'<a id="verify-declined-btn" href="{БОТ}"', '<a id="verify-declined-btn" href="https://t.me/ambar_bot"')),
     ("кнопка бана телеграма не видит", lambda s: _раз(s, f"    if(tg&&tg.openTelegramLink) tg.openTelegramLink('{БОТ}');", f"    if(window.tg&&tg.openTelegramLink) tg.openTelegramLink('{БОТ}');")),
-    ("«Общий вопрос» получает событие вместо заказа", lambda s: _раз(s, "openSupportChat('general')", "openSupportChat(event)")),
+    # «Общий вопрос» открывают два места — кнопка в шапке и строка профиля (с 28 дек 2026 сразу, без шторки).
+    ("«Общий вопрос» получает событие вместо заказа", lambda s: _раз(s, "openSupportChat('general')", "openSupportChat(event)", 2)),
 )
 
 

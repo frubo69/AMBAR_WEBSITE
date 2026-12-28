@@ -723,13 +723,12 @@ async def get_recent_support_convs(limit: int = 50) -> list:
 
 
 async def append_support_msg(conv_key: str, msg: dict):
-    db = _db_or_none()
-    if db is None: return
-    await db.support_messages.update_one(
-        {"conv_key": conv_key},
-        {"$push": {"messages": msg}},
-        upsert=True,
-    )
+    """Дописать сообщение в переписку поддержки. Запись одна на все входы —
+    support_core.append: у сообщения появляются имя и номер, а состояние
+    переписки (ждёт ли клиент ответа, кто ведёт) меняется той же операцией.
+    База недоступна — исключение, а не молчаливое «записано»."""
+    import support_core
+    return (await support_core.append(conv_key, dict(msg))).msg
 
 
 async def save_support_map_entry(fwd_id: str, entry: dict):

@@ -319,7 +319,38 @@ async def on_widget_query(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     await _widget.answer(q.get("id") or "", res)
 
 
+def _own_card(msg, ctx) -> bool:
+    """Сообщение, отправленное через наш же бот (карточка приглашения из
+    встроенного режима), — не обращение в поддержку. Узнаём по отправителю, а
+    не по тексту: клиент может написать те же слова сам."""
+    via = getattr(msg, "via_bot", None)
+    return bool(via and via.id == ctx.bot.id)
+
+
+async def _support_edit(update: Update):
+    """Клиент исправил сообщение, которое уже лежит в переписке поддержки.
+    Нового обращения из правки не делаем: меняем ту же реплику."""
+    msg = update.edited_message
+    if msg is None or update.effective_user is None:
+        return
+    uid = update.effective_user.id
+    body = msg.text or msg.caption or ""
+    try:
+        got = await support_inbox.edited(uid, channel=support_inbox.CHANNEL_MAIN,
+                                         tg_mid=msg.message_id, text=body)
+        if got:
+            await support_inbox.notify_operators(
+                uid, await db.get_user(uid), "✏️ изменил сообщение: " + body[:3000],
+                support_inbox.CHANNEL_MAIN, got.get("conv_key") or support_inbox.conv_key(uid))
+    except Exception as e:
+        log.error(f"[support] правка из основного бота: {e}")
+
+
 async def fallback(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    if update.message is None:
+        return await _support_edit(update)
+    if _own_card(update.message, ctx):     # своя же карточка приглашения — не обращение и не команда
+        return
     uid  = update.effective_user.id
     try:
         if await db.is_banned(uid):
@@ -377,22 +408,25 @@ async def fallback(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
         body = text.strip()[:3000]
         try:
             u = await db.get_user(uid)
-            key, _ = await support_inbox.capture(
-                uid, channel=support_inbox.CHANNEL_MAIN, text=body)
+            lang = _lang_of(update.effective_user)
+            rt = update.message.reply_to_message
+            key, saved = await support_inbox.capture(
+                uid, channel=support_inbox.CHANNEL_MAIN, text=body,
+                tg_mid=update.message.message_id, reply_tg_mid=rt.message_id if rt else 0, lang=lang)
             await support_inbox.notify_operators(
                 uid, u, body, support_inbox.CHANNEL_MAIN, key)
-            lang = _lang_of(update.effective_user)
-            # Часто пишут в чат те, кто не нашёл, как открыть приложение:
-            # обращение принимаем, но тут же даём кнопку.
-            await update.message.reply_text(
-                ("✅ Приняли! Ответим здесь же.\n\nЗаказать можно в приложении — кнопка ниже 👇"
-                 if lang == "ru" else
-                 "✅ Got it! We'll reply right here.\n\nTo order, open the app — button below 👇"),
-                reply_markup=_app_kb(lang))
-            log.info(f"[support] main-bot user={uid}")
+            # «Получили» — один раз на вопрос. Часто пишут в чат те, кто не
+            # нашёл, как открыть приложение: тут же даём кнопку.
+            if saved.get("first_in_wait", True):
+                await update.message.reply_text(
+                    ("Получили сообщение. Ответим здесь.\n\nЗаказать можно в приложении — кнопка ниже 👇"
+                     if lang == "ru" else
+                     "We got your message. We’ll reply here.\n\nTo order, open the app — button below 👇"),
+                    reply_markup=_app_kb(lang))
+            log.info("[support] main-bot message")
             return
         except Exception as e:
-            log.error(f"[support] приём из основного бота uid={uid}: {e}")
+            log.error(f"[support] приём из основного бота: {e}")
 
     await cmd_start(update, ctx)
 
@@ -405,10 +439,16 @@ async def on_media(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     сообщения просто не существовало."""
     msg = update.message
     if msg is None:            # деловые сообщения разбирает свой обработчик
+        if update.edited_message is not None:
+            await _support_edit(update)
+        return
+    if _own_card(msg, ctx):    # своя же карточка приглашения — не обращение
         return
     uid = update.effective_user.id
     lang = _lang_of(update.effective_user)
     cap = (msg.caption or "").strip()
+    common = dict(channel=support_inbox.CHANNEL_MAIN, tg_mid=msg.message_id, lang=lang,
+                  reply_tg_mid=msg.reply_to_message.message_id if msg.reply_to_message else 0)
     try:
         u = await db.get_user(uid)
         if msg.photo:
@@ -417,22 +457,33 @@ async def on_media(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
             d.mkdir(parents=True, exist_ok=True)
             fname = f"{uuid.uuid4().hex[:12]}.jpg"
             await f.download_to_drive(str(d / fname))
-            key, _ = await support_inbox.capture(
-                uid, channel=support_inbox.CHANNEL_MAIN,
-                photo_url=f"/uploads/support/{fname}", caption=cap[:600])
+            key, saved = await support_inbox.capture(
+                uid, photo_url=f"/uploads/support/{fname}", caption=cap[:600], **common)
             body = "📷 фото" + (f": {cap[:300]}" if cap else "")
         else:
-            key, _ = await support_inbox.capture(
-                uid, channel=support_inbox.CHANNEL_MAIN, text=(cap or "(файл)")[:600])
-            body = "📎 файл" + (f": {cap[:300]}" if cap else "")
+            voice = None
+            if msg.voice:
+                # Голосовое до минуты можно слушать в панели; длиннее — строкой.
+                try:
+                    import support_voice
+                    if support_voice.available() and (msg.voice.file_size or 0) <= support_voice.MAX_BYTES:
+                        vf = await msg.voice.get_file()
+                        voice = await support_voice.accept(bytes(await vf.download_as_bytearray()))
+                except Exception as e:                       # noqa: BLE001
+                    log.warning(f"[support] голосовое не принято: {type(e).__name__}")
+            key, saved = await support_inbox.capture(
+                uid, voice=voice,
+                text=(cap or ("(голосовое сообщение)" if msg.voice else "(файл)"))[:600], **common)
+            body = ("🎤 голосовое" if msg.voice else "📎 файл") + (f": {cap[:300]}" if cap else "")
         # Само изображение операторам не уходит — его видно в панели, в этой же
         # переписке; в чат летит только то, что кто-то написал.
         await support_inbox.notify_operators(uid, u, body, support_inbox.CHANNEL_MAIN, key)
-        await msg.reply_text("✅ Приняли! Ответим здесь же."
-                             if lang == "ru" else "✅ Got it! We'll reply right here.")
-        log.info(f"[support] main-bot media uid={uid}")
+        if saved.get("first_in_wait", True):
+            await msg.reply_text("Получили сообщение. Ответим здесь."
+                                 if lang == "ru" else "We got your message. We’ll reply here.")
+        log.info("[support] main-bot media")
     except Exception as e:
-        log.error(f"[support] медиа из основного бота uid={uid}: {e}")
+        log.error(f"[support] медиа из основного бота: {e}")
 
 
 async def post_init(app: Application):

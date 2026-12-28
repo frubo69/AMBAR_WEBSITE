@@ -27,7 +27,8 @@
 import ast, asyncio, io, os, re, sys
 
 КОРЕНЬ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ОХРАНА = {"require_owner", "require_operator", "require_driver", "require_room"}
+ОХРАНА = {"require_owner", "require_operator", "require_driver", "require_room",
+          "require_client"}     # ручки клиента в поддержке (support_routes): подпись клиентского бота
 
 # Ручки без декоратора, которые такими и должны быть. Каждая — с причиной.
 МОЖНО = {
@@ -42,7 +43,8 @@ import ast, asyncio, io, os, re, sys
 # Не маршруты вовсе: фоновые задачи и хуки, просто упомянуты внутри setup().
 НЕ_РУЧКИ = {"_backfill_delivery_times", "_monitor_pending_orders", "_monitor_quiet_hours",
             "_start_monitors", "on_shutdown",
-            "_changes_seed_old"}    # хук старта stock_routes: «было» в истории прайса, один раз
+            "_changes_seed_old",    # хук старта stock_routes: «было» в истории прайса, один раз
+            "_support_bg_start", "_support_bg_stop"}   # фон поддержки: индексы, «клиент ждёт», рассылка
 # Модули, где права проверяет не декоратор, а ключ в адресе или сама ручка.
 # В статической проверке их пропускаем — их проверяет живой стук.
 СВОЯ_ОХРАНА = {"track_routes.py", "pixoo_routes.py", "demo_page.py", "rates.py", "stock_value.py",

@@ -43,6 +43,8 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-rev.css?v=1">
 <script src="/vendor/ambar-rev.js?v=1"></script>
+<link rel="stylesheet" href="/vendor/ambar-support.css?v=1">
+<script src="/vendor/ambar-support.js?v=1" defer></script>
 <script src="book.js?v=1" defer></script>
 <link rel="stylesheet" href="/vendor/leaflet.css">
 <link rel="stylesheet" href="ambar-dds.css">
@@ -3786,6 +3788,13 @@ html.kb #accOv.anl.bar-on #accMid{padding-bottom:0}
 #pg-finance .fh-content{height:auto;min-height:100%}
 /* Клавиатура (vendor/ambar-kb.js): панель вкладок прячется. */
 html.kb #pg-finance.active{bottom:0}
+/* ── «Чаты» — переписка поддержки с клиентами (vendor/ambar-support.js, роль STAR) ──
+   Страница стоит между шапкой и полосой вкладок, как «Финансы»: прокручивается
+   только список или лента внутри модуля, сама страница — нет. */
+#pg-support.active{position:fixed;top:calc(66px + var(--safe-top));bottom:calc(68px + var(--safe-bottom));left:0;right:0;
+  padding:0;overflow:hidden;display:flex;flex-direction:column}
+/* Клавиатура (vendor/ambar-kb.js): панель вкладок прячется — список идёт до самого низа. */
+html.kb #pg-support.active{bottom:0}
 /* Карточка аналитики идёт за пальцем и улетает при смене месяца — как карточка
    выручки на «Обзоре» (daySwipe / _heroFlip). */
 #pg-finance .fh-an-card{min-width:0;touch-action:pan-y}
@@ -13101,6 +13110,11 @@ html.kb-up #qrnCam .rs-phone[data-rn=choose] .rn-box{height:calc(100% - var(--kb
   </div></div></div>
 </div>
 
+<!-- «Чаты»: переписка поддержки с клиентами, только просмотр. Экран целиком рисует общий
+     модуль поддержки (vendor/ambar-support.js) в роли STAR; страница — его место. Вход —
+     плитка «Чаты» в настройках и уведомления поддержки (chatsRoute). -->
+<div class="page" id="pg-support"><div class="as-host as-host-star" id="chatsUI"></div></div>
+
 <div class="page" id="pg-more">
   <!-- Заголовка страницы здесь нет намеренно: вкладка внизу уже называет её,
        а подпись «рассылки · отчёты · настройки» повторяла то, что написано на
@@ -13356,6 +13370,13 @@ html.kb-up #qrnCam .rs-phone[data-rn=choose] .rn-box{height:calc(100% - var(--kb
       <button class="set-tile" onclick="openPeople()">
         <span class="set-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><circle cx="17" cy="7" r="3"/><path d="M21 21v-1a3 3 0 0 0-3-3"/></svg></span>
         <span class="set-b"><b>Клиенты</b><i>база · vip · должники · книжка</i></span>
+        <span class="set-go"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+      </button>
+      <!-- «Чаты» — переписка поддержки с клиентами, только просмотр (28 дек 2026). Раньше её
+           открывало только уведомление, окном поверх страницы; постоянного входа не было. -->
+      <button class="set-tile" onclick="openChats()">
+        <span class="set-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.4 8.6 8.6 0 0 1-3.9-.9L3 21l1.9-5.3A8.4 8.4 0 1 1 21 11.5z"/><path d="M8.5 10.5h7M8.5 14h4.5"/></svg></span>
+        <span class="set-b"><b>Чаты</b><i>поддержка · заказы · общие вопросы</i></span>
         <span class="set-go"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
       </button>
       <button class="set-tile" onclick="openNotif()">
@@ -16481,6 +16502,7 @@ function _navRestore(){
     if(btn && !btn.classList.contains('on')) btn.click();
     else if(!btn && nav.pg === 'more') openMore();
     else if(!btn && nav.pg === 'people') openPeople();
+    else if(!btn && nav.pg === 'support') openChats();              // «Чаты» — с корня раздела: списка
     // Раздел учёта или склад открываем на их корне: середина сканирования
     // или лист района после перезагрузки не восстановимы, а корень — да.
     if(nav.stock) setTimeout(openStock, 250);
@@ -18602,6 +18624,7 @@ function paintHide(){
   gmInit();
   // Всё, что может всплыть поверх игры: открытые окна, листы, разделы.
   try{ whereClose(); }catch(e){}
+  try{ chatsClose(); }catch(e){}                       // «Чаты»: переписки из памяти страницы — вон
   ['cmdOverlay','setOverlay','alertsOverlay','dtOverlay','accOv','stkOv',
    'crewOv','dateOv','bcOv','whOv'].forEach(id => {
     const el = document.getElementById(id);
@@ -55263,14 +55286,17 @@ window._alertDetailMap = window._alertDetailMap || {};
 //   3) otherwise a generic detail card showing the full (untruncated) event text.
 function _alertClickTarget(n, fullText, ts, ico){
   const txt = (n && n.text) || '';
-  // Support events ALWAYS open the conversation window — never the bare order card.
-  // New alerts carry meta.conv_key; older ones fall back to the order id in the
-  // text, and with no hint at all we open the threads list.
+  // Support events ALWAYS open the conversation — раздел «Чаты», never the bare order card.
+  // New alerts carry meta.conv_key; older ones fall back to the order number: from meta,
+  // then from the full text — whole token (#AMB48213K7F, а не одни цифры в его начале:
+  // по обрезанному номеру переписка заказа не находилась). No hint at all — the list.
   const ek = (n && n.event_key) || '';
   if(ek.indexOf('support.') === 0){
     const meta = (n && n.meta) || {};
     if(meta.conv_key) return ()=>{ closeAlerts(); openDetail('support:'+meta.conv_key); };
-    const som = txt.match(/#(AMB\d+)/i);
+    const som = /^#?AMB[A-Z0-9]+$/i.test(String(meta.order_id || ''))
+      ? [0, String(meta.order_id).replace(/^#/, '')]
+      : String(fullText || txt).match(/#(AMB[A-Z0-9]+)\b/i);
     if(som) return ()=>{ closeAlerts(); openDetail('support:order-'+som[1]); };
     return ()=>{ closeAlerts(); openDetail('support:list'); };
   }
@@ -61866,17 +61892,6 @@ const DETAIL = {
   // Generic fallback view for a server-pushed alert that has no order/customer
   // to deep-link into (e.g. support tickets, shift events). Shows the full,
   // untruncated event text — the alert row itself only shows the first 80 chars.
-  // Support conversation window. id: 'list' | <conv_key> | 'order-AMB…'.
-  // openDetail is sync → render a skeleton now, _supportLoad() fills it in.
-  support: id=>{
-    _supportLoad(id);
-    const isList = id==='list';
-    return {
-      title:`<div class="dt-tit-av plain" style="background:var(--warn-soft);color:var(--warn);font-size:18px">${IC('chat',18)}</div><div><div class="dt-tit-name">${isList?'Поддержка · обращения':'Поддержка · переписка'}</div><div class="dt-sub" id="supThreadSub">загрузка…</div></div>`,
-      body:`<div class="dt-sect">${isList?'Последние диалоги':'Сообщения'}</div><div id="supThreadBody"><div class="dt-card"><div class="dt-row"><div class="dt-row-l"><div class="dt-row-t" style="color:var(--muted)">Загрузка…</div></div></div></div></div>`,
-      foot:''
-    };
-  },
   alert: dkey=>{
     const a = (window._alertDetailMap||{})[dkey] || {ev:'', ico:IC('bell',18), text:'', ts:''};
     const EVN = {
@@ -61928,6 +61943,8 @@ async function geoUnlockCard(name, id){
 }
 
 function openDetail(key){
+  // Поддержка — не карточка, а раздел «Чаты»: в стопку карточек (_dtStack) она не попадает.
+  if(String(key).indexOf('support:') === 0){ chatsRoute(String(key).slice(8)); return; }
   const [type, id] = key.split(':');
   const tpl = DETAIL[type]?.(id);
   if(!tpl){ console.warn('No template for', key); return; }
@@ -61945,52 +61962,83 @@ function openDetail(key){
   try{Telegram.WebApp.HapticFeedback.impactOccurred('light')}catch(e){}
 }
 
-// Fills the support window opened by DETAIL.support once the API answers.
-// Bails out silently if the user has already navigated elsewhere (_dtCurrent moved).
-async function _supportLoad(id){
-  const key='support:'+id;
-  const bodyEl=()=>document.getElementById('supThreadBody');
-  const subEl=()=>document.getElementById('supThreadSub');
-  try{
-    if(id==='list'){
-      const r=await ownerApi.ownerFetch('/api/owner/support-threads');
-      if(_dtCurrent!==key||!bodyEl())return;
-      const th=r.threads||[];
-      if(subEl())subEl().textContent=th.length?('диалогов: '+th.length):'нет обращений';
-      bodyEl().innerHTML='<div class="dt-card">'+(th.length?th.map(t=>{
-        const who=`${escS(t.name||'—')}${t.username?' <span style="color:var(--muted)">@'+escS(t.username)+'</span>':''}`;
-        const ctx=t.order_id?('заказ #'+escS(t.order_id)):'общий вопрос';
-        const prev=(t.last_role==='operator'?IC('headset',12)+' ':IC('user',12)+' ')+escS(t.last_text||'');
-        return `<div class="dt-row" data-detail="support:${escS(t.key)}"><div class="dt-row-l"><div class="dt-row-t">${who} <span class="dt-row-tiny" style="color:var(--muted)">${ctx}</span></div><div class="dt-row-s">${fmtWhen(t.last_ts)} · ${prev}</div></div><div class="dt-row-r" style="color:var(--muted)">${t.count}</div><div class="dt-row-r" style="color:var(--muted);font-size:16px;margin-left:2px">›</div></div>`;
-      }).join(''):'<div class="dt-row"><div class="dt-row-l"><div class="dt-row-t" style="color:var(--muted)">Обращений пока нет</div></div></div>')+'</div>';
-      return;
-    }
-    const params = id.indexOf('order-')===0 ? {order:id.slice(6)} : {key:id};
-    const r=await ownerApi.ownerFetch('/api/owner/support-thread',{params});
-    if(_dtCurrent!==key||!bodyEl())return;
-    const c=r.client||{};
-    if(subEl())subEl().textContent=`${escS(c.name||'—')}${c.username?' @'+escS(c.username):''}${r.order_id?' · заказ #'+r.order_id:' · общий вопрос'}`;
-    const msgs=r.messages||[];
-    const base=(window.ownerApi&&ownerApi.AMBAR_API)||'';
-    const rows=msgs.map(m=>{
-      const op=m.role==='operator';
-      const when=(fmtDMY(m.ts)+' '+fmtHM(m.ts)).trim();
-      const body=m.type==='photo'
-        ? `<img src="${base+escS(m.url||'')}" style="max-width:180px;border-radius:10px;display:block" loading="lazy"/>${m.caption?`<div style="margin-top:4px">${escS(m.caption)}</div>`:''}`
-        : escS(m.text||'');
-      return `<div style="display:flex;justify-content:${op?'flex-end':'flex-start'};margin:6px 0">
-        <div style="max-width:82%;padding:9px 12px;border-radius:${op?'14px 14px 4px 14px':'14px 14px 14px 4px'};background:${op?'rgba(201,169,110,.12)':'var(--card2)'};border:1px solid ${op?'rgba(201,169,110,.3)':'var(--border2)'}">
-          <div style="font-size:10px;color:${op?'var(--gold2)':'var(--muted)'};margin-bottom:3px">${op?IC('headset',12)+' Оператор':IC('user',12)+' Клиент'} · ${when}</div>
-          <div style="font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word">${body}</div>
-        </div></div>`;
-    }).join('');
-    const orderCard=r.order_id?`<div class="dt-card" style="margin-bottom:8px"><div class="dt-row" data-detail="order:${escS(r.order_id)}"><div class="dt-row-l"><div class="dt-row-t" style="color:var(--gold2)">Открыть заказ #${escS(r.order_id)}</div></div><div class="dt-row-r" style="color:var(--muted);font-size:16px">›</div></div></div>`:'';
-    bodyEl().innerHTML=orderCard+`<div style="padding:2px 2px 12px">${rows||'<div style="color:var(--muted);font-size:13px;padding:12px">Сообщений нет</div>'}</div>`;
-  }catch(e){
-    if(_dtCurrent===key&&bodyEl())
-      bodyEl().innerHTML=`<div class="dt-card"><div class="dt-row"><div class="dt-row-l"><div class="dt-row-t" style="color:var(--dn)">Не удалось загрузить переписку${e&&e.status?' ('+e.status+')':''}</div></div></div></div>`;
-  }
+// ── «Чаты»: переписка поддержки с клиентами, только просмотр ────────────────
+// Экран целиком рисует общий модуль поддержки (vendor/ambar-support.js) — тот же, что у клиента и
+// оператора, — в роли STAR: список с ответственным оператором и временем ожидания, переписка,
+// профиль клиента. Страница даёт ему место (#pg-support между шапкой и полосой вкладок), входы —
+// плитку «Чаты» в настройках и уведомления поддержки (openDetail('support:…')) — и карточку заказа.
+// В этой роли модуль только читает: ни ответа, ни назначения, ни отметки «прочитано».
+// До 28 дек 2026 переписку показывало окно поверх страницы (DETAIL.support) — только из уведомления.
+var CHATS = {ui: null, from: '', want: 'list'};
+function chatsShown(){
+  const pg = document.getElementById('pg-support');
+  return !!pg && pg.classList.contains('active');
 }
+function chatsUi(){
+  if(CHATS.ui) return CHATS.ui;
+  const host = document.getElementById('chatsUI');
+  if(!host) return null;
+  // Модуль не приехал (сеть на входе) — та же картинка, что у любой страницы, с повтором.
+  if(!window.AmbarSupport){ host.innerHTML = loadFail('chatsRetry()'); return null; }
+  host.innerHTML = '';
+  CHATS.ui = AmbarSupport.mount(host, {role: 'star', base: ownerApi.AMBAR_API, lang: () => 'ru',
+    headers: () => ({'Authorization': 'tma ' + ((window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) || '')}),
+    backButton: false,
+    authorized: () => !HIDE && chatsShown(),            // под шторой и вне страницы модуль в сеть не ходит
+    onExit: chatsLeave,
+    onOrder: id => openDetail('order:' + id)});         // заказ — карточкой поверх: закрыли — переписка на месте
+  return CHATS.ui;
+}
+function chatsRetry(){
+  const s = document.createElement('script');
+  s.src = '/vendor/ambar-support.js?v=1&r=' + Date.now();
+  s.onload = s.onerror = () => { if(chatsShown()) chatsRoute(CHATS.want); };
+  document.head.appendChild(s);
+}
+// Вход. Страницу, с которой пришли, запоминаем один раз — на неё ведёт «назад» из списка.
+function chatsEnter(){
+  if(HIDE) return false;
+  try{ closeSet(); }catch(e){}
+  if(dtOv.classList.contains('show')) closeDetail();
+  if(!chatsShown()){
+    CHATS.from = ((document.querySelector('.page.active') || {}).id || 'pg-overview').slice(3);
+    navTo('support');
+    _navSave();                                         // в память сессии — только «раздел открыт»: ни ключей, ни имён
+  }
+  return true;
+}
+// id: 'list' — список; 'order-AMB…' — переписка заказа; иначе — ключ переписки (из уведомления).
+// Список и нужная переписка грузятся независимо: чата может не быть среди последних.
+function chatsRoute(id){
+  id = String(id || 'list');
+  if(!chatsEnter()) return;
+  CHATS.want = id;
+  const ui = chatsUi();
+  if(!ui) return;
+  if(id === 'list') ui.open();
+  else if(id.indexOf('order-') === 0) ui.open({order: id.slice(6)});
+  else ui.open({key: id});
+}
+function openChats(){
+  chatsRoute('list');
+  try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
+}
+// Уход со страницы любым путём — вкладка, настройки, уведомление, штора: модуль закрывается и
+// забывает всё, что показывал, — список, переписки, снимки, поиск и место в списке.
+function chatsClose(){
+  if(CHATS.ui){ try{ CHATS.ui.close(); }catch(e){} }
+}
+// Модуль просит выйти («назад» из списка) — на страницу, с которой пришли.
+function chatsLeave(){
+  const to = CHATS.from && CHATS.from !== 'support' && document.getElementById('pg-' + CHATS.from) ? CHATS.from : 'overview';
+  CHATS.from = '';
+  switchPage(to);
+}
+function chatsWatch(){ if(!chatsShown()) chatsClose(); }
+(function(){
+  const pg = document.getElementById('pg-support');
+  if(pg && window.MutationObserver) new MutationObserver(chatsWatch).observe(pg, {attributes: true, attributeFilter: ['class']});
+})();
 
 function backDetail(){
   const prev = _dtStack.pop();

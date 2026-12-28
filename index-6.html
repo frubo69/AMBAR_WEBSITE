@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="AmBar">
 <meta name="theme-color" content="#07070E">
 <link rel="stylesheet" href="/vendor/fonts.css">
+<link rel="stylesheet" href="/vendor/ambar-support.css?v=1">
 <!-- Скрипт телеграма — со своего сервера. Раньше он грузился с telegram.org
      блокирующим тегом: пока чужой домен не ответит, страница не рисуется вовсе,
      а недоступен он ровно тогда, когда недоступно всё остальное. Копия лежит
@@ -24,6 +25,7 @@
 <script src="/vendor/leaflet.js"></script>
 <script>if(!window.L){document.write('<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/><scr'+'ipt src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/scr'+'ipt>');}</script>
 <script src="qrcode.min.js"></script>
+<script src="/vendor/ambar-support.js?v=1"></script>
 <style>
 /* Двойной тап не должен масштабировать страницу: это приложение,
    а не документ. Одиночные и быстрые тапы при этом работают. */
@@ -1413,52 +1415,11 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
 .pts-row-title{font-size:13px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pts-row-sub{font-size:11px;color:var(--muted);margin-top:2px}
 .pts-row-amount{font-family:'Space Grotesk',sans-serif;font-size:14px;font-weight:700;color:var(--gold2);flex-shrink:0}
-/* ── Support Chat Overlay ── */
-.support-overlay{position:fixed;inset:0;z-index:300;background:var(--bg);display:flex;flex-direction:column;transform:translateY(100%);transition:transform .3s cubic-bezier(.34,1,.64,1)}
-.support-overlay.show{transform:translateY(0)}
-.support-hdr{display:flex;align-items:center;gap:12px;padding:12px 16px;padding-top:calc(18px + var(--safe-top));background:rgba(7,7,14,.96);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);flex-shrink:0}
+/* Экран поддержки — модуль vendor/ambar-support.js со своими стилями; здесь остаётся только
+   круглая кнопка «назад», которой пользуется «История баллов». */
 .support-back{width:32px;height:32px;border-radius:50%;border:1px solid var(--border2);background:var(--card2);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--sub);flex-shrink:0;transition:.15s}
 .support-back:active{transform:scale(.85)}
-.support-hdr-info{flex:1;min-width:0}
-.support-hdr-title{font-size:14px;font-weight:600;color:var(--gold2)}
-.support-hdr-sub{font-size:11px;color:var(--muted);margin-top:1px}
-.support-msgs{flex:1;overflow-y:auto;padding:16px 14px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
-.support-empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:var(--muted);font-size:13px;text-align:center;letter-spacing:.2px}
-.support-empty-icon{opacity:.7;line-height:0}
-.msg-bubble{max-width:80%;padding:10px 14px;font-size:13px;line-height:1.45;word-break:break-word;position:relative;touch-action:pan-y;transition:transform .15s ease-out}
-.msg-bubble.user{align-self:flex-end;background:rgba(201,169,110,.12);border:1px solid rgba(201,169,110,.2);border-radius:16px 16px 4px 16px;color:var(--text)}
-.msg-bubble.operator{align-self:flex-start;background:var(--card);border:1px solid var(--border2);border-radius:16px 16px 16px 4px;color:var(--text)}
-.msg-ts{font-size:10px;color:var(--muted);margin-top:3px}
-.msg-bubble.user .msg-ts{text-align:right}
-.msg-bubble.operator .msg-ts{text-align:left}
-.msg-quote{padding:6px 10px;margin-bottom:6px;border-left:2px solid var(--gold);border-radius:4px;background:rgba(201,169,110,.06);font-size:11px;color:var(--sub);line-height:1.35;max-height:40px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.msg-quote-name{font-size:10px;font-weight:600;color:var(--gold2);margin-bottom:2px}
-.support-reply-bar{display:none;align-items:center;gap:10px;padding:8px 14px;background:rgba(7,7,14,.96);border-top:1px solid var(--border);border-bottom:none}
-.support-reply-bar.show{display:flex}
-.support-reply-preview{flex:1;min-width:0;padding:6px 10px;border-left:2px solid var(--gold);border-radius:4px;background:rgba(201,169,110,.06)}
-.support-reply-name{font-size:10px;font-weight:600;color:var(--gold2)}
-.support-reply-text{font-size:12px;color:var(--sub);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.support-reply-close{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.07);border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;color:var(--muted)}
-.support-reply-close:active{opacity:.6}
-.msg-reply-icon{position:absolute;right:calc(100% + 8px);top:50%;transform:translateY(-50%);opacity:0;transition:opacity .15s;pointer-events:none;color:var(--muted)}
-.msg-bubble.operator .msg-reply-icon{left:calc(100% + 8px);right:auto}
-.support-input-bar{display:flex;align-items:flex-end;gap:8px;padding:10px 14px calc(24px + var(--safe-bottom));background:rgba(7,7,14,.96);backdrop-filter:blur(20px);border-top:1px solid var(--border);flex-shrink:0}
-.support-input{flex:1;background:var(--bg3);border:1px solid var(--border2);border-radius:20px;padding:10px 16px;font-size:13px;color:var(--text);font-family:inherit;resize:none;max-height:100px;line-height:1.4;overflow-y:auto}
-.support-input::placeholder{color:var(--muted)}
-.support-input:focus{border-color:rgba(201,169,110,.5)}
-.support-send{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--gold),var(--gold2));border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;transition:.15s}
-.support-send:active{transform:scale(.85)}
-.support-send:disabled{opacity:.4;cursor:not-allowed}
-.support-send svg{width:16px;height:16px;fill:#07070E}
 /* Support button on order cards */
-.support-attach{width:36px;height:36px;border-radius:50%;border:1px solid var(--border2);background:rgba(255,255,255,.05);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;color:var(--sub);transition:.15s}
-.support-attach:active{transform:scale(.85)}
-.msg-bubble img.chat-photo{max-width:100%;border-radius:10px;margin-bottom:4px;cursor:pointer;display:block}
-.msg-photo-wrap{position:relative;display:inline-block;max-width:100%}
-.msg-photo-wrap img.chat-photo{margin-bottom:0}
-.msg-fail-btn{position:absolute;bottom:6px;right:6px;width:24px;height:24px;border-radius:50%;background:#e53935;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 6px rgba(0,0,0,.5);transition:transform .15s}
-.msg-fail-btn:active{transform:scale(.85)}
-.msg-fail-btn svg{width:12px;height:12px;stroke:#fff;fill:none;stroke-width:2.5;stroke-linecap:round}
 .ocard-support-btn{flex:1;padding:10px;border-radius:var(--r3);border:1px solid var(--border2);background:rgba(255,255,255,.04);color:var(--text);font-size:12px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:.15s;font-family:'DM Sans',sans-serif}
 .ocard-support-btn:active{background:rgba(255,255,255,.08);transform:scale(.97)}
 .ocard-support-btn svg{stroke:var(--sub)}
@@ -1879,8 +1840,9 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
       <!-- Right: Cart + Lang -->
       <div class="hdr-right" style="flex:1;justify-content:flex-end">
         <div class="cart-pill" onclick="go('cart')"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--gold2)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg><span class="cart-txt" id="hdr-tot">0 AED</span><span class="cart-dot" id="hdr-dot">0</span></div>
-        <button class="notif-btn" onclick="openSupportOptions()" id="hdr-support-btn" aria-label="Support" style="color:var(--gold)">
+        <button class="notif-btn" onclick="openSupportChat('general')" id="hdr-support-btn" aria-label="Support" style="color:var(--gold)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><circle cx="9" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="10" r="1" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r="1" fill="currentColor" stroke="none"/></svg>
+          <span class="notif-dot" id="hdr-support-dot" style="display:none"></span>
         </button>
         <button class="notif-btn" aria-label="Notifications" onclick="openNotifSheet()" id="notif-btn">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="15" height="15"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -2167,7 +2129,7 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
       <div class="phub-text"><div class="phub-title" id="phub-t-lang">Language</div><div class="phub-sub" id="phub-s-lang">App language</div></div>
       <div class="phub-right"><span class="phub-val" id="phub-v-lang">RU</span><svg class="phub-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></div>
     </div>
-    <div class="prof-hub-row" onclick="openSupportOptions()">
+    <div class="prof-hub-row" onclick="openSupportChat('general')">
       <div class="phub-icon"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
       <div class="phub-text"><div class="phub-title" id="phub-t-support">Support</div><div class="phub-sub" id="phub-s-support">Call or message us</div></div>
       <div class="phub-right"><svg class="phub-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></div>
@@ -2227,41 +2189,6 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
     <div class="confirm-btns">
       <button class="confirm-btn confirm-btn-cancel" id="confirm-cancel-btn" onclick="_confirmResolve&&_confirmResolve(false)">Cancel</button>
       <button class="confirm-btn confirm-btn-ok" id="confirm-ok-btn" onclick="_confirmResolve&&_confirmResolve(true)">OK</button>
-    </div>
-  </div>
-</div>
-
-<!-- SUPPORT OPTIONS SHEET -->
-<div class="cancel-ov" id="support-options-ov" onclick="if(event.target===this)closeSupportOptions()" style="z-index:900">
-  <div class="cancel-sheet">
-    <div class="sheet-hdr" style="margin-bottom:22px">
-      <div class="sheet-hdr-ttl" id="supp-opt-title">SUPPORT</div>
-      <button class="sheet-close-btn" aria-label="Close" onclick="closeSupportOptions()">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-      </button>
-    </div>
-    <div style="display:flex;flex-direction:column;gap:10px;padding-bottom:8px">
-      <button id="supp-call-btn" class="supp-soon" onclick="supportCallSoon()"
-        style="display:flex;align-items:center;gap:14px;width:100%;padding:16px 18px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);border-radius:16px;text-align:left;transition:.15s;box-sizing:border-box;opacity:.55">
-        <div style="width:42px;height:42px;border-radius:12px;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center;flex-shrink:0">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.63 3.4 2 2 0 0 1 3.6 1.22h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.78a16 16 0 0 0 6 6l.94-1.94a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 15z"/></svg>
-        </div>
-        <div>
-          <div style="font-size:15px;font-weight:600;color:var(--sub)" id="supp-call-lbl">Call</div>
-          <div style="font-size:12px;color:var(--muted);margin-top:2px" id="supp-call-sub">Soon</div>
-        </div>
-      </button>
-      <button id="supp-msg-btn" onclick="closeSupportOptions();setTimeout(()=>{openSupportChat('general');},250)"
-        style="display:flex;align-items:center;gap:14px;width:100%;padding:16px 18px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:16px;text-align:left;transition:.15s"
-        onpointerdown="this.style.background='rgba(255,255,255,.09)'" onpointerup="this.style.background='rgba(255,255,255,.05)'" onpointercancel="this.style.background='rgba(255,255,255,.05)'">
-        <div style="width:42px;height:42px;border-radius:12px;background:rgba(201,169,110,.15);display:flex;align-items:center;justify-content:center;flex-shrink:0">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--gold2)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        </div>
-        <div>
-          <div style="font-size:15px;font-weight:600;color:var(--text)" id="supp-msg-lbl">Send message</div>
-          <div style="font-size:12px;color:var(--muted);margin-top:2px" id="supp-msg-sub">Telegram chat</div>
-        </div>
-      </button>
     </div>
   </div>
 </div>
@@ -2868,53 +2795,8 @@ body.aob-on.cpb-on .page{padding-bottom:calc(252px + var(--safe-bottom))}
   </div>
 </div>
 
-<div class="support-overlay" id="support-overlay">
-  <div class="support-hdr">
-    <button class="support-back" onclick="closeSupportChat()">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
-    </button>
-    <div class="support-hdr-info">
-      <div class="support-hdr-title" id="support-hdr-title">Поддержка</div>
-      <div class="support-hdr-sub" id="support-hdr-sub"></div>
-    </div>
-    <button class="support-back" onclick="openSupportOptions(true)" style="border-color:rgba(52,199,89,.3);background:rgba(52,199,89,.08)">
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#34c759" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.63 3.4 2 2 0 0 1 3.6 1.22h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.78a16 16 0 0 0 6 6l.94-1.94a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.73 15z"/></svg>
-    </button>
-  </div>
-  <div class="support-msgs" id="support-msgs">
-    <div class="support-empty" id="support-empty">
-      <div class="support-empty-icon"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="rgba(201,169,110,.45)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a8 8 0 0 0-8 8v5a3 3 0 0 0 3 3h1a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1H7v-2a5 5 0 0 1 10 0v2h-1a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h1a3 3 0 0 0 3-3v-5a8 8 0 0 0-8-8z"/><path d="M18 18v1a2 2 0 0 1-2 2h-2" stroke="rgba(201,169,110,.35)"/></svg></div>
-      <div id="support-empty-txt">Задайте вопрос по заказу</div>
-    </div>
-  </div>
-  <div class="support-reply-bar" id="support-reply-bar">
-    <div class="support-reply-preview">
-      <div class="support-reply-name" id="support-reply-name"></div>
-      <div class="support-reply-text" id="support-reply-text"></div>
-    </div>
-    <button class="support-reply-close" onclick="cancelReply()">
-      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-    </button>
-  </div>
-  <div class="support-input-bar">
-    <label class="support-attach" for="support-file-input">
-      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
-      <input type="file" id="support-file-input" accept="image/*" style="display:none" onchange="onSupportFileSelect(this)">
-    </label>
-    <textarea class="support-input" id="support-input" rows="1" placeholder="Введите сообщение..." maxlength="1000" enterkeyhint="send"></textarea>
-    <button class="support-send" id="support-send-btn" onclick="sendSupportMsg()">
-      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-    </button>
-  </div>
-</div>
-
-<!-- Photo Viewer Overlay -->
-<div id="photo-viewer" style="position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.95);display:none;align-items:center;justify-content:center;opacity:0;transition:opacity .2s;touch-action:none;">
-  <button onclick="closePhotoViewer()" class="sheet-close-btn" style="position:absolute;top:calc(16px + var(--safe-top));right:16px;z-index:1;">
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-  </button>
-  <img id="photo-viewer-img" src="" alt="" style="max-width:100%;max-height:100%;object-fit:contain;transform-origin:center;will-change:transform;user-select:none;-webkit-user-drag:none;">
-</div>
+<!-- Поддержка: экран рисует модуль vendor/ambar-support.js (пакет «Поддержка», 28 дек 2026) -->
+<div class="as-host as-host-client" id="support-overlay" hidden></div>
 
 <!-- ═══ PROMO POPUP MODAL ═══ -->
 <div class="promo-modal-ov" id="promo-modal" onclick="if(event.target===this)dismissPromoModal()">
@@ -3960,7 +3842,7 @@ window.addEventListener('DOMContentLoaded',()=>{
   if(saved!==null) activeAddrIdx=parseInt(saved);
   // Validate it still exists
   if(activeAddrIdx!==null&&!getSaved()[activeAddrIdx]) activeAddrIdx=null;
-  buildTips();syncOrders();applyLang();loadCatalog().then(offerLoad);updateFavBtn();updateSortBtn();initSupportInput();checkFirstLaunchHomeScreen();initPromo();
+  buildTips();syncOrders();applyLang();loadCatalog().then(offerLoad);updateFavBtn();updateSortBtn();checkFirstLaunchHomeScreen();initPromo();
   // Deep-link: #profile (from premium card welcome button) → auto-navigate to profile
   if(window.location.hash==='#profile'){try{history.replaceState(null,'',window.location.pathname);}catch(e){}setTimeout(()=>goPage('profile'),400);}
   // Preload game assets (images + audio) early so game opens instantly —
@@ -9110,29 +8992,6 @@ function showConfirm(title,opts={}){
   });
 }
 
-// ── ПОДДЕРЖКА ────────────────────────────────────────────────────────────────
-// Номера в приложении нет: звонок ещё не сделан, кнопка приглушена и говорит
-// «скоро». Появится звонок — номер придёт с сервера, а не будет лежать в коде.
-
-function openSupportOptions(hideMsg){
-  const ru=lang==='ru';
-  set('supp-opt-title',ru?'ПОДДЕРЖКА':'SUPPORT');
-  set('supp-call-lbl',ru?'Позвонить':'Call');
-  // Звонок пока не работает: номер не показываем, кнопка приглушена
-  set('supp-call-sub',ru?'Скоро':'Soon');
-  set('supp-msg-lbl',ru?'Написать сообщение':'Send message');
-  set('supp-msg-sub',ru?'Чат в приложении':'In-app chat');
-  el('supp-msg-btn').style.display=hideMsg?'none':'flex';
-  _openSheet('support-options-ov');
-}
-function closeSupportOptions(){_closeSheet('support-options-ov');}
-// Пока звонок не сделан — говорим об этом прямо, а не молчим по нажатию
-function supportCallSoon(){
-  haptic.light();
-  showToast(lang==='ru'?'Ведётся разработка — звонок скоро будет доступен'
-                       :'Under development — calls will be available soon','info');
-}
-
 function quickReorder(){
   const last=orders.filter(o=>o.items?.length).sort((a,b)=>new Date(b.timestamp)-new Date(a.timestamp))[0];
   if(!last){haptic.error();showToast(lang==='ru'?'Нет прошлых заказов':'No past orders','err');return;}
@@ -9736,421 +9595,45 @@ async function loadPointsHistory(){
   });
 }
 
-// ── SUPPORT CHAT ─────────────────────────────────────────────────────────────
-let _supportConvKey='',_supportOrderId='',_supportPollTimer=null,_supportLastTs='';
-let _supportRenderedTs=new Set(); // dedup: ts values already in the DOM
-
+// ── ПОДДЕРЖКА ────────────────────────────────────────────────────────────────
+// Экран целиком рисует модуль vendor/ambar-support.js (пакет «Поддержка», 28 дек
+// 2026): переписка, «Мои обращения», фото, голосовые, правка, обратный звонок.
+// Страница только открывает его на нужной переписке и держит значок на кнопке.
+let _supUI=null,_supOpen=false;
+function _supMount(){
+  if(_supUI||!window.AmbarSupport)return _supUI;
+  _supUI=AmbarSupport.mount(el('support-overlay'),{role:'client',base:AMBAR_API,lang:()=>lang,
+    headers:()=>({'Authorization':'tma '+(tg?.initData||'')}),
+    // Сумма заказа под названием переписки — из заказов, которые страница уже знает.
+    order:id=>{const o=orders.find(x=>x.order_id===id)||_aobOrders.find(x=>x.order_id===id);return o?{total:o.total}:{};},
+    onExit:closeSupportChat,
+    onUnread:n=>_supBadge(n)});
+  return _supUI;
+}
+// orderId — номер заказа; 'general' или пусто — общий вопрос.
 function openSupportChat(orderId){
   const uid=tg?.initDataUnsafe?.user?.id;
   if(!uid){showToast('No Telegram context','err');return;}
-  _supportOrderId=orderId;
-  _supportConvKey=uid+'_'+orderId;
-  _supportLastTs='';
-  _supportRenderedTs=new Set();
-
-  // Kill any existing poll before starting a new one
-  if(_supportPollTimer){clearInterval(_supportPollTimer);_supportPollTimer=null;}
-
-  el('support-hdr-title').textContent=t('supportTitle');
-  el('support-hdr-sub').textContent=orderId==='general'?(lang==='ru'?'Общий вопрос':'General inquiry'):'#'+orderId;
-  el('support-input').placeholder=t('supportPlaceholder');
-  el('support-input').value='';
-
-  // Reset messages area to empty state
-  const _suppSvg='<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="rgba(201,169,110,.45)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a8 8 0 0 0-8 8v5a3 3 0 0 0 3 3h1a1 1 0 0 0 1-1v-4a1 1 0 0 0-1-1H7v-2a5 5 0 0 1 10 0v2h-1a1 1 0 0 0-1 1v4a1 1 0 0 0 1 1h1a3 3 0 0 0 3-3v-5a8 8 0 0 0-8-8z"/><path d="M18 18v1a2 2 0 0 1-2 2h-2" stroke="rgba(201,169,110,.35)"/></svg>';
-  el('support-msgs').innerHTML=`<div class="support-empty" id="support-empty"><div class="support-empty-icon">${_suppSvg}</div><div id="support-empty-txt">${t('supportEmpty')}</div></div>`;
-
-  el('support-overlay').classList.add('show');
+  if(!_supMount()){showToast(lang==='ru'?'Не удалось открыть поддержку':'Couldn’t open support','err');return;}
+  const host=el('support-overlay');
+  host.hidden=false;host.classList.add('show');
+  _supOpen=true;
   haptic.select();
-
-  // Fetch existing messages
-  fetchSupportMsgs();
-  // Poll every 3 seconds
-  _supportPollTimer=setInterval(fetchSupportMsgs,3000);
-
-  setTimeout(()=>el('support-input').focus(),350);
+  _supUI.open({order:orderId&&orderId!=='general'?String(orderId):''});
 }
-
 function closeSupportChat(){
-  el('support-overlay').classList.remove('show');
-  clearInterval(_supportPollTimer);
-  _supportPollTimer=null;
-  _supportConvKey='';_supportOrderId='';
-  cancelReply();
-  el('support-input').blur();
+  if(!_supOpen)return;
+  _supOpen=false;
+  try{_supUI?.close();}catch(e){}
+  const host=el('support-overlay');
+  host.classList.remove('show');host.hidden=true;
+  _bgSupportPoll();
 }
-
-function _escHtml(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
-function _fmtTime(ts){const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
-
-// ── Reply state ──
-let _replyTo=null; // {text, role, ts}
-
-function _initSwipeReply(bubble,msgData){
-  let startX=0,dx=0,swiping=false;
-  const isUser=bubble.classList.contains('user');
-  const dir=isUser?-1:1; // swipe left for user, right for operator
-  bubble.addEventListener('touchstart',e=>{
-    startX=e.touches[0].clientX;dx=0;swiping=true;
-    bubble.style.transition='none';
-  },{passive:true});
-  bubble.addEventListener('touchmove',e=>{
-    if(!swiping)return;
-    const raw=(e.touches[0].clientX-startX)*dir;
-    dx=Math.max(0,Math.min(raw,80));
-    bubble.style.transform=`translateX(${dx*dir}px)`;
-    // Show reply icon at threshold
-    const icon=bubble.querySelector('.msg-reply-icon');
-    if(icon)icon.style.opacity=dx>30?'1':'0';
-  },{passive:true});
-  bubble.addEventListener('touchend',()=>{
-    if(!swiping)return;
-    swiping=false;
-    bubble.style.transition='transform .15s ease-out';
-    bubble.style.transform='';
-    const icon=bubble.querySelector('.msg-reply-icon');
-    if(icon)setTimeout(()=>{icon.style.opacity='0';},150);
-    if(dx>=40){
-      setReply(msgData);
-      haptic.light();
-    }
-    dx=0;
-  },{passive:true});
+// Точка на кнопке поддержки в шапке: есть непрочитанный ответ.
+function _supBadge(n){
+  const dot=el('hdr-support-dot');
+  if(dot)dot.style.display=n>0?'':'none';
 }
-
-function setReply(msgData){
-  _replyTo=msgData;
-  const bar=el('support-reply-bar');
-  const nameEl=el('support-reply-name');
-  const textEl=el('support-reply-text');
-  const isOp=msgData.role==='operator';
-  nameEl.textContent=isOp?(lang==='ru'?'Оператор':'Operator'):(lang==='ru'?'Вы':'You');
-  textEl.textContent=msgData.text||'';
-  bar.classList.add('show');
-  el('support-input')?.focus();
-}
-
-function cancelReply(){
-  _replyTo=null;
-  el('support-reply-bar').classList.remove('show');
-}
-
-function _getMsgText(bubble){
-  // Extract plain text from bubble, ignoring timestamp and quote
-  const clone=bubble.cloneNode(true);
-  clone.querySelectorAll('.msg-ts,.msg-quote,.msg-reply-icon').forEach(e=>e.remove());
-  const img=clone.querySelector('img.chat-photo');
-  return img?'[photo]':(clone.textContent||'').trim();
-}
-
-async function fetchSupportMsgs(){
-  if(!_supportConvKey)return;
-  const initData=tg?.initData;if(!initData)return;
-  try{
-    let url=`${AMBAR_API}/api/support/messages?conv_key=${encodeURIComponent(_supportConvKey)}`;
-    if(_supportLastTs) url+=`&after=${encodeURIComponent(_supportLastTs)}`;
-    const resp=await fetch(url,{headers:{'Authorization':'tma '+initData}});
-    if(!resp.ok)return;
-    const{messages=[]}=await resp.json();
-    if(!messages.length&&!_supportLastTs)return; // no messages yet
-    if(messages.length){
-      if(!_supportLastTs){
-        // First load — replace empty state
-        el('support-msgs').innerHTML='';
-      }
-      const container=el('support-msgs');
-      messages.forEach(m=>{
-        if(_supportRenderedTs.has(m.ts))return; // already in DOM
-        // Adopt an optimistic pending user bubble (prevents duplicate when poll arrives before send response)
-        if(m.role==='user'){
-          const wantText=m.type==='photo'?(m.caption||''):(m.text||'');
-          const pending=Array.from(container.querySelectorAll('.msg-bubble.user[data-pending="1"]'))
-            .find(b=>(b.dataset.pendingText||'')===wantText&&(b.dataset.pendingType||'text')===(m.type==='photo'?'photo':'text'));
-          if(pending){
-            delete pending.dataset.pending;
-            delete pending.dataset.pendingText;
-            delete pending.dataset.pendingType;
-            _supportRenderedTs.add(m.ts);
-            const tsEl=pending.querySelector('.msg-ts');
-            if(tsEl)tsEl.textContent=_fmtTime(m.ts);
-            return;
-          }
-        }
-        _supportRenderedTs.add(m.ts);
-        const bubble=document.createElement('div');
-        bubble.className='msg-bubble '+m.role;
-        let quoteHtml='';
-        if(m.reply_to_text){
-          const qName=m.reply_to_role==='operator'?(lang==='ru'?'Оператор':'Operator'):(lang==='ru'?'Вы':'You');
-          quoteHtml=`<div class="msg-quote"><div class="msg-quote-name">${_escHtml(qName)}</div>${_escHtml(m.reply_to_text)}</div>`;
-        }
-        const replyIcon=`<div class="msg-reply-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg></div>`;
-        if(m.type==='photo'){
-          const cap=m.caption?`<div>${_escHtml(m.caption)}</div>`:'';
-          bubble.innerHTML=`${replyIcon}${quoteHtml}<img class="chat-photo" src="${AMBAR_API}${m.url}" alt="photo" onclick="openPhotoViewer(this.src)">${cap}<div class="msg-ts">${_fmtTime(m.ts)}</div>`;
-        }else{
-          bubble.innerHTML=`${replyIcon}${quoteHtml}<div>${_escHtml(m.text)}</div><div class="msg-ts">${_fmtTime(m.ts)}</div>`;
-        }
-        _initSwipeReply(bubble,{text:m.text||m.caption||'',role:m.role,ts:m.ts});
-        container.appendChild(bubble);
-      });
-      _supportLastTs=messages[messages.length-1].ts;
-      container.scrollTop=container.scrollHeight;
-      // Haptic for new operator messages
-      if(messages.some(m=>m.role==='operator'))haptic.light();
-    }
-  }catch(e){console.log('[AMBAR] support poll:',e.message);}
-}
-
-async function sendSupportMsg(){
-  const inp=el('support-input');
-  const text=(inp.value||'').trim();
-  if(!text)return;
-  const initData=tg?.initData;
-  if(!initData){showToast('No Telegram context','err');return;}
-
-  const btn=el('support-send-btn');
-  btn.disabled=true;
-
-  // Remove empty state if present
-  const emptyEl=el('support-empty');if(emptyEl)emptyEl.remove();
-
-  // Capture reply state before clearing
-  const replyData=_replyTo?{..._replyTo}:null;
-  cancelReply();
-
-  // Optimistically add bubble
-  const container=el('support-msgs');
-  const bubble=document.createElement('div');
-  bubble.className='msg-bubble user';
-  bubble.dataset.pending='1';
-  bubble.dataset.pendingText=text;
-  bubble.dataset.pendingType='text';
-  const now=new Date();
-  let quoteHtml='';
-  if(replyData){
-    const qName=replyData.role==='operator'?(lang==='ru'?'Оператор':'Operator'):(lang==='ru'?'Вы':'You');
-    quoteHtml=`<div class="msg-quote"><div class="msg-quote-name">${_escHtml(qName)}</div>${_escHtml(replyData.text)}</div>`;
-  }
-  bubble.innerHTML=`${quoteHtml}<div>${_escHtml(text)}</div><div class="msg-ts">${_fmtTime(now.toISOString())}</div>`;
-  container.appendChild(bubble);
-  container.scrollTop=container.scrollHeight;
-
-  inp.value='';
-  _autoResizeSupport(inp);
-  haptic.light();
-
-  // Build payload
-  const payload={initData,order_id:_supportOrderId,text};
-  if(replyData){
-    payload.reply_to_text=replyData.text;
-    payload.reply_to_role=replyData.role;
-    payload.reply_to_ts=replyData.ts;
-  }
-
-  try{
-    const resp=await fetch(`${AMBAR_API}/api/support/send`,{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(payload)
-    });
-    const res=await resp.json();
-    if(!res.ok){showToast('Send failed','err');bubble.style.opacity='.5';delete bubble.dataset.pending;delete bubble.dataset.pendingText;delete bubble.dataset.pendingType;}
-    else if(res.ts){
-      _supportLastTs=res.ts;
-      _supportRenderedTs.add(res.ts);
-      // Clear pending flags (poll may have already adopted the bubble)
-      delete bubble.dataset.pending;
-      delete bubble.dataset.pendingText;
-      delete bubble.dataset.pendingType;
-      // Update bubble timestamp to server time
-      const tsEl=bubble.querySelector('.msg-ts');
-      if(tsEl)tsEl.textContent=_fmtTime(res.ts);
-    }
-  }catch(e){showToast('Network error','err');bubble.style.opacity='.5';delete bubble.dataset.pending;delete bubble.dataset.pendingText;delete bubble.dataset.pendingType;}
-  btn.disabled=false;
-}
-
-async function onSupportFileSelect(input){
-  const file=input.files[0];if(!file)return;
-  input.value='';
-  const initData=tg?.initData;
-  if(!initData){showToast('No Telegram context','err');return;}
-  const thumbUrl=URL.createObjectURL(file);
-  _uploadSupportPhoto(file,thumbUrl,initData);
-}
-
-async function _uploadSupportPhoto(file,thumbUrl,initData){
-  const container=el('support-msgs');
-  const emptyEl=el('support-empty');if(emptyEl)emptyEl.remove();
-
-  const bubble=document.createElement('div');
-  bubble.className='msg-bubble user';
-  bubble.dataset.pending='1';
-  bubble.dataset.pendingText='';
-  bubble.dataset.pendingType='photo';
-  bubble.innerHTML=`<div class="msg-photo-wrap"><img class="chat-photo" src="${thumbUrl}" alt="photo" onclick="openPhotoViewer(this.src)"></div><div class="msg-ts" style="opacity:.5"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>`;
-  container.appendChild(bubble);
-  container.scrollTop=container.scrollHeight;
-  haptic.light();
-
-  const fd=new FormData();
-  fd.append('initData',initData||tg?.initData||'');
-  fd.append('order_id',_supportOrderId);
-  fd.append('image',file);
-
-  const _markFailed=()=>{
-    const wrap=bubble.querySelector('.msg-photo-wrap');
-    if(!wrap||wrap.querySelector('.msg-fail-btn'))return;
-    const btn=document.createElement('button');
-    btn.className='msg-fail-btn';
-    btn.title='Failed';
-    btn.innerHTML=`<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
-    btn.onclick=(e)=>{
-      e.stopPropagation();
-      haptic.light&&haptic.light();
-      const _ru=lang==='ru';
-      const sheet=document.createElement('div');
-      sheet.style.cssText='position:fixed;inset:0;z-index:9100;display:flex;align-items:flex-end;background:rgba(0,0,0,.6)';
-      sheet.innerHTML=`<div style="width:100%;background:var(--card);border-radius:20px 20px 0 0;padding:16px 16px calc(16px + var(--safe-bottom));display:flex;flex-direction:column;gap:10px">
-        <div style="font-size:13px;color:var(--muted);text-align:center;margin-bottom:4px">${_ru?'Не удалось отправить фото':'Photo failed to send'}</div>
-        <button onclick="this.closest('[style*=fixed]')._resend()" style="width:100%;padding:14px;border-radius:14px;background:rgba(201,169,110,.12);border:1px solid rgba(201,169,110,.3);color:var(--gold);font-size:15px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif">${_ru?'Повторить':'Resend'}</button>
-        <button onclick="this.closest('[style*=fixed]')._del()" style="width:100%;padding:14px;border-radius:14px;background:rgba(229,57,53,.1);border:1px solid rgba(229,57,53,.3);color:#e53935;font-size:15px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif">${_ru?'Удалить':'Delete'}</button>
-      </div>`;
-      sheet._resend=()=>{
-        sheet.remove();
-        btn.remove();
-        bubble.querySelector('.msg-ts').style.opacity='.5';
-        bubble.querySelector('.msg-ts').innerHTML='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
-        _uploadSupportPhoto(file,thumbUrl,null);
-        bubble.remove(); // old bubble replaced by new one in _uploadSupportPhoto
-      };
-      sheet._del=()=>{sheet.remove();bubble.remove();};
-      sheet.addEventListener('click',ev=>{if(ev.target===sheet)sheet.remove();});
-      document.body.appendChild(sheet);
-    };
-    wrap.appendChild(btn);
-  };
-
-  try{
-    const resp=await fetch(`${AMBAR_API}/api/support/send-image`,{method:'POST',body:fd});
-    const res=await resp.json();
-    if(!res.ok){_markFailed();delete bubble.dataset.pending;delete bubble.dataset.pendingText;delete bubble.dataset.pendingType;}
-    else{
-      if(res.ts){_supportLastTs=res.ts;_supportRenderedTs.add(res.ts);}
-      if(res.url){bubble.querySelector('.chat-photo').src=`${AMBAR_API}${res.url}`;}
-      delete bubble.dataset.pending;
-      delete bubble.dataset.pendingText;
-      delete bubble.dataset.pendingType;
-      const tsEl=bubble.querySelector('.msg-ts');
-      if(tsEl){tsEl.style.opacity='1';tsEl.textContent=_fmtTime(res.ts);}
-    }
-  }catch(e){_markFailed();delete bubble.dataset.pending;delete bubble.dataset.pendingText;delete bubble.dataset.pendingType;}
-}
-
-function _autoResizeSupport(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,100)+'px';}
-
-// ── Photo Viewer ─────────────────────────────────────────────────────────────
-(function(){
-  let _scale=1,_tx=0,_ty=0;
-  let _pinchStartDist=0,_pinchStartScale=1;
-  let _panStart={x:0,y:0},_isPanning=false;
-  let _lastTap=0;
-
-  function _applyTransform(){
-    const img=document.getElementById('photo-viewer-img');
-    if(img)img.style.transform=`translate(${_tx}px,${_ty}px) scale(${_scale})`;
-  }
-  function _clampPan(){
-    // Allow panning only when zoomed in
-    if(_scale<=1){_tx=0;_ty=0;return;}
-    const img=document.getElementById('photo-viewer-img');
-    if(!img)return;
-    const r=img.getBoundingClientRect();
-    const vw=window.innerWidth,vh=window.innerHeight;
-    const maxX=Math.max(0,(r.width-vw)/2);
-    const maxY=Math.max(0,(r.height-vh)/2);
-    _tx=Math.max(-maxX,Math.min(maxX,_tx));
-    _ty=Math.max(-maxY,Math.min(maxY,_ty));
-  }
-
-  window.openPhotoViewer=function(src){
-    const v=document.getElementById('photo-viewer');
-    const img=document.getElementById('photo-viewer-img');
-    _scale=1;_tx=0;_ty=0;
-    img.style.transform='';
-    img.src=src;
-    v.style.display='flex';
-    v.offsetHeight;
-    v.style.opacity='1';
-    haptic.light&&haptic.light();
-  };
-  window.closePhotoViewer=function(){
-    const v=document.getElementById('photo-viewer');
-    v.style.opacity='0';
-    setTimeout(()=>{v.style.display='none';document.getElementById('photo-viewer-img').src='';},220);
-  };
-
-  // Tap to close (when not zoomed), double-tap to zoom
-  document.addEventListener('DOMContentLoaded',()=>{
-    const v=document.getElementById('photo-viewer');
-    const img=document.getElementById('photo-viewer-img');
-
-    // Double-tap to zoom in/out
-    img.addEventListener('click',e=>{
-      const now=Date.now();
-      if(now-_lastTap<280){
-        if(_scale>1){_scale=1;_tx=0;_ty=0;}
-        else{_scale=2.5;}
-        _applyTransform();
-      } else if(_scale<=1){
-        // single tap on background (not zoomed) → close
-      }
-      _lastTap=now;
-    });
-    v.addEventListener('click',e=>{
-      if(e.target===v)closePhotoViewer();
-    });
-
-    // Pinch to zoom
-    v.addEventListener('touchstart',e=>{
-      if(e.touches.length===2){
-        _pinchStartDist=Math.hypot(
-          e.touches[0].clientX-e.touches[1].clientX,
-          e.touches[0].clientY-e.touches[1].clientY);
-        _pinchStartScale=_scale;
-        e.preventDefault();
-      } else if(e.touches.length===1&&_scale>1){
-        _isPanning=true;
-        _panStart={x:e.touches[0].clientX-_tx,y:e.touches[0].clientY-_ty};
-        e.preventDefault();
-      }
-    },{passive:false});
-
-    v.addEventListener('touchmove',e=>{
-      if(e.touches.length===2){
-        const dist=Math.hypot(
-          e.touches[0].clientX-e.touches[1].clientX,
-          e.touches[0].clientY-e.touches[1].clientY);
-        _scale=Math.max(1,Math.min(5,_pinchStartScale*(dist/_pinchStartDist)));
-        _clampPan();
-        _applyTransform();
-        e.preventDefault();
-      } else if(e.touches.length===1&&_isPanning){
-        _tx=e.touches[0].clientX-_panStart.x;
-        _ty=e.touches[0].clientY-_panStart.y;
-        _clampPan();
-        _applyTransform();
-        e.preventDefault();
-      }
-    },{passive:false});
-
-    v.addEventListener('touchend',e=>{
-      if(e.touches.length<2)_isPanning=false;
-      if(_scale<1.05){_scale=1;_tx=0;_ty=0;_applyTransform();}
-    });
-  });
-})();
 
 // ── Active Order Bar & Detail ──────────────────────────────────────────────
 let _aobOrders=[],_aobIdx=0,_aobPollTimer=null,_aobTickTimer=null;
@@ -11105,36 +10588,32 @@ function _initSaveSheetSwipe(){
 }
 document.addEventListener('DOMContentLoaded',_initSaveSheetSwipe);
 
-/* Background support poll — checks for new operator messages when chat is closed */
-let _bgSupportCache={}; // conv_key → last ts seen
+/* Пока экран поддержки закрыт: раз в 20 секунд список обращений — точка на кнопке
+   поддержки и уведомление, когда пришёл ответ. Первая проверка только запоминает,
+   что уже есть: о старых ответах заново не уведомляем. */
+let _bgSupportSeen=null; // ключ переписки → время последнего сообщения, о котором уже знаем
 async function _bgSupportPoll(){
-  if(_supportConvKey)return; // chat is open, foreground poll handles it
-  const uid=tg?.initDataUnsafe?.user?.id;
+  if(_supOpen)return; // экран открыт — модуль сам ведёт счёт
   const initData=tg?.initData;
-  if(!uid||!initData)return;
-  // Find orders that have been active recently (pending or confirmed)
-  const activeIds=[...(new Set([..._aobOrders.map(o=>o.order_id),...orders.filter(o=>o.status==='pending'||o.status==='confirmed').slice(0,5).map(o=>o.order_id)]))];
-  if(!activeIds.length)return;
-  const _ru=lang==='ru';
-  for(const oid of activeIds){
-    try{
-      const convKey=uid+'_'+oid;
-      const lastTs=_bgSupportCache[convKey]||'';
-      let url=`${AMBAR_API}/api/support/messages?conv_key=${encodeURIComponent(convKey)}`;
-      if(lastTs)url+=`&after=${encodeURIComponent(lastTs)}`;
-      const resp=await fetch(url,{headers:{'Authorization':'tma '+initData}});
-      if(!resp.ok)continue;
-      const{messages=[]}=await resp.json();
-      const opMsgs=messages.filter(m=>m.role==='operator');
-      if(opMsgs.length&&lastTs){
-        // New operator messages while chat was closed
-        const preview=opMsgs[opMsgs.length-1];
-        const text=preview.type==='photo'?'__photo__':(preview.text||'').slice(0,80);
-        addNotification('chat',_ru?'Ответ от поддержки':'Support reply',text,{action:'support',order_id:oid,dedup_key:'support_'+oid+'_'+preview.ts,notif_type:'support_reply',notif_oid:oid});
-      }
-      if(messages.length)_bgSupportCache[convKey]=messages[messages.length-1].ts;
-    }catch(e){}
-  }
+  if(!initData)return;
+  try{
+    const resp=await fetch(`${AMBAR_API}/api/support/threads`,{headers:{'Authorization':'tma '+initData}});
+    if(!resp.ok)return;
+    const{threads=[],unread_total=0}=await resp.json();
+    if(_supOpen)return;
+    _supBadge(unread_total);
+    const first=!_bgSupportSeen;
+    _bgSupportSeen=_bgSupportSeen||{};
+    const _ru=lang==='ru';
+    for(const r of threads){
+      const p=r.preview,was=_bgSupportSeen[r.key];
+      _bgSupportSeen[r.key]=r.last_public_at;
+      if(first||!p||p.role!=='operator'||!r.unread_count||was===r.last_public_at)continue;
+      const text=p.type==='voice'?(_ru?'Голосовое сообщение':'Voice message'):p.type==='photo'&&!p.text?'__photo__':(p.text||'').slice(0,80);
+      const oid=r.order_id||'general';
+      addNotification('chat',_ru?'Ответ от поддержки':'Support reply',text,{action:'support',order_id:oid,dedup_key:'support_'+oid+'_'+p.ts,notif_type:'support_reply',notif_oid:oid});
+    }
+  }catch(e){}
 }
 
 function startOrderPolling(){
@@ -11150,15 +10629,7 @@ function startOrderPolling(){
     if(!document.hidden)checkActiveOrder();
   });
   setInterval(()=>_bgSupportPoll(),20000);
-}
-
-// Wire up support input events (called from DOMContentLoaded)
-function initSupportInput(){
-  const inp=el('support-input');if(!inp)return;
-  inp.addEventListener('input',()=>_autoResizeSupport(inp));
-  inp.addEventListener('keydown',e=>{
-    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendSupportMsg();}
-  });
+  setTimeout(()=>_bgSupportPoll(),1500);
 }
 
 // ── BACK TO CART PROMPT ───────────────────────────────────────────────────────
@@ -11191,7 +10662,7 @@ function dismissToast(){
 // Bottom-anchored sheets/modals that would eat a bottom toast — flip it up.
 // NB: #pdm-overlay is intentionally NOT in this list — users want the toast
 // at the bottom when they add from the full-screen product card.
-const _TOP_WHEN_OPEN='#addr-modal.show,#addr-save-overlay.show,#map-overlay.show,#map-search-overlay.show,#support-overlay.show,#pts-overlay.show,#hs-overlay.show,#notifs-ov.show,#cancel-ov.show,#rename-ov.show,#budget-ov.show,#sort-overlay.show,#support-options-ov.show,#back-cart-overlay.show,#confirm-ov.show,#dnote-ov.show,#vip-ov.show,#about-ov.show,#boss-ov.show,#aod-ov.show,#verify-wall.show,#verify-declined.show';
+const _TOP_WHEN_OPEN='#addr-modal.show,#addr-save-overlay.show,#map-overlay.show,#map-search-overlay.show,#support-overlay.show,#pts-overlay.show,#hs-overlay.show,#notifs-ov.show,#cancel-ov.show,#rename-ov.show,#budget-ov.show,#sort-overlay.show,#back-cart-overlay.show,#confirm-ov.show,#dnote-ov.show,#vip-ov.show,#about-ov.show,#boss-ov.show,#aod-ov.show,#verify-wall.show,#verify-declined.show';
 function _toastShouldFlipTop(){
   try{return !!document.querySelector(_TOP_WHEN_OPEN);}catch(e){return false;}
 }

@@ -1,0 +1,731 @@
+"""Экран поддержки: сборка модуля и связка трёх страниц (пакет «AMBAR • Поддержка • Клиент, оператор и
+STAR», версия 13, и дополнение «Профиль клиента и чаты STAR», 28 дек 2026).
+
+Экран один на три роли — vendor/ambar-support.js; страницы только открывают его. Что здесь держится:
+
+  А. Сборка. Файлы пакета — те самые (контрольные суммы), серверный файл дополнения star_owner.py — без
+     правок; vendor/ambar-support.* совпадает со сборкой; сборка разбирается и не зовёт имён, которых нет;
+     демо в неё не попало (выдуманные переписки, примеры STAR и профиля, переключатель ролей, стартовые
+     хеши); наружу — только ссылка на профиль в телеграме; в память браузера экран не пишет; стили не
+     выходят за свой корень; шрифты — файлы, которые лежат в vendor/fonts. У STAR в модуле — только
+     ручки чтения.
+  Б. Страницы. Клиент, оператор и STAR подключают одну сборку одной версии и открывают её своей ролью;
+     прежних функций переписки на страницах нет; STAR сам к ручкам поддержки не ходит.
+  В. STAR, раздел «Чаты» — настоящие функции owner/index.html в node: вход по плитке, по ключу, по номеру
+     заказа; уведомления поддержки (ключ, номер из метки, номер из текста — целиком, без привязки —
+     список); «откуда пришли» запоминается один раз; штора; уход со страницы; сбой загрузки модуля и
+     повтор; карточка заказа из чата — обычная карточка, а не чат.
+  Г. Клиент и оператор — их настоящие функции в node: чем открывается экран, что на странице меняется
+     при входе и выходе, значок, сумма заказа, имя оператора, замок панели, сбой загрузки модуля.
+  Д. Чуткость: порчи страниц и связки. Поймана — только провалом пункта, а не тем, что прогон упал.
+
+Чего здесь нет и что смотрели в браузере на стенде: вид, движение, клавиатура, размеры экрана.
+
+    python3 tools/test_support_ui.py
+"""
+import hashlib, json, os, re, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+
+КОРЕНЬ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(КОРЕНЬ, "tools"))
+import build_support_ui as B                                         # noqa: E402
+
+# Серверный файл дополнения: кладётся как прислан.
+STAR_OWNER_SHA = "a3dc9457eeb0660bd330b3edd370002027d7020825690ac30b94862470b3d112"
+ФАЙЛЫ = {"клиент": "index-6.html", "оператор": os.path.join("operator", "index.html"),
+         "star": os.path.join("owner", "index.html"), "связка": os.path.join("support_ui", "adapter.js")}
+ДЕМО = ("starExamples", "demoStar", "demoProfile", "function seed(", "const me='Анна'", "location.hash",
+        "profile-sample", "voice-example")
+ПАМЯТЬ = ("localStorage", "sessionStorage", "indexedDB", "document.cookie")
+ОПАСНОЕ = ("document.write", "currentScript", "eval(", "new Function", "console.log")
+БЫЛО_У_КЛИЕНТА = ("_autoResizeSupport", "_getMsgText", "_initSwipeReply", "_uploadSupportPhoto", "cancelReply",
+                  "closeSupportOptions", "fetchSupportMsgs", "initSupportInput", "onSupportFileSelect",
+                  "openSupportOptions", "sendSupportMsg", "setReply", "supportCallSoon")
+БЫЛО_У_ОПЕРАТОРА = ("_supRow", "supBack", "supChat", "supGrow", "supKeys", "supList", "supSearch", "supSend")
+ЧТЕНИЕ_STAR = {"thread": "/api/owner/support/open", "list": "/api/owner/support-threads",
+               "history": "/api/owner/support/history", "photo": "/api/owner/support/photo/",
+               "audio": "/api/owner/support/voice/"}
+
+ВСЕГО = [0]
+
+
+def читать(путь):
+    with open(os.path.join(КОРЕНЬ, путь), encoding="utf-8") as f:
+        return f.read()
+
+
+def сверка(тихо=False):
+    """→ (провалы, eq): свой список провалов на каждый прогон — порчи идут разом."""
+    провалы = []
+
+    def eq(имя, дали, ждём):
+        ок = дали == ждём
+        ВСЕГО[0] += not тихо
+        if not тихо:
+            print(("  ok  " if ок else "  FAIL") + f" {имя}: {дали!r}" + ("" if ок else f" ≠ {ждём!r}"))
+        if not ок:
+            провалы.append(имя)
+    return провалы, eq
+
+
+# ── А. сборка ───────────────────────────────────────────────────────────────
+def _селекторы(css):
+    """Селекторы правил вне @keyframes и @font-face, каждый отдельно."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    out, глубина, пропуск, начало, i = [], 0, None, 0, 0
+    while i < len(css):
+        c = css[i]
+        if c == "{":
+            голова = css[начало:i].strip()
+            if пропуск is None:
+                if голова.startswith(("@keyframes", "@font-face", "@property")):
+                    пропуск = глубина
+                elif not голова.startswith("@"):
+                    # запятые внутри :is(...) и :not(...) селекторы не делят
+                    часть, скобки = "", 0
+                    for ch in голова:
+                        if ch == "(":
+                            скобки += 1
+                        elif ch == ")":
+                            скобки -= 1
+                        if ch == "," and not скобки:
+                            out.append(часть.strip()); часть = ""
+                        else:
+                            часть += ch
+                    out.append(часть.strip())
+            глубина += 1
+            начало = i + 1
+        elif c == "}":
+            глубина -= 1
+            if пропуск is not None and глубина == пропуск:
+                пропуск = None
+            начало = i + 1
+        elif c == ";":
+            начало = i + 1
+        i += 1
+    return out
+
+
+def _ручки_star(связка):
+    m = re.search(r"\n star:\{(.*?)\}\n\}", связка, re.S)
+    return dict(re.findall(r"(\w+):'([^']*)'", m.group(1))) if m else {}
+
+
+def сборка(eq, связка):
+    eq("А1 файлы пакета — те, что записаны в support_ui/pkg.sha256",
+       (B.manifest() == B._manifest_file(), len(B.manifest())), (True, 41))
+    with open(os.path.join(КОРЕНЬ, "star_owner.py"), "rb") as f:
+        eq("А2 серверный файл дополнения star_owner.py — без правок", hashlib.sha256(f.read()).hexdigest(), STAR_OWNER_SHA)
+    try:
+        js, css = B.build()
+        ошибка = ""
+    except B.BuildError as e:
+        js = css = ""
+        ошибка = str(e)
+    eq("А3 сборка собирается", ошибка, "")
+    eq("А4 vendor/ambar-support.js и .css — ровно сборка, руками не правлены",
+       (читать(os.path.join("vendor", "ambar-support.js")) == js, читать(os.path.join("vendor", "ambar-support.css")) == css),
+       (True, True))
+    try:
+        B.node_check(js)
+        ошибка = ""
+    except B.BuildError as e:
+        ошибка = str(e)[:300]
+    eq("А5 сборка разбирается", ошибка, "")
+    r = subprocess.run([shutil.which("node") or "node", "--expose-internals", os.path.join(КОРЕНЬ, "tools", "js_scope_check.js"),
+                        os.path.join(КОРЕНЬ, "vendor", "ambar-support.js")], capture_output=True, text=True, timeout=120)
+    if r.returncode == 3:
+        print("  …   А6 разбор имён в этой версии node недоступен — пункт пропущен")
+    else:
+        eq("А6 сборка не зовёт имён, которых нет", (r.returncode, r.stdout.strip()[-200:]), (0, "неизвестных имён нет"))
+    eq("А7 демо в сборку не попало", [x for x in ДЕМО if x in js], [])
+    eq("А8 в память браузера экран не пишет", [x for x in ПАМЯТЬ if x in js], [])
+    eq("А9 ни document.write, ни своего адреса скрипта, ни печати в журнал", [x for x in ОПАСНОЕ if x in js], [])
+    eq("А10 адрес наружу один — профиль в телеграме (второе — имя разметки SVG, по нему никто не ходит)",
+       sorted(set(re.findall(r"https?://[A-Za-z0-9./_-]*", js + css))), ["http://www.w3.org/2000/svg", "https://t.me/"])
+    вне = [s for s in _селекторы(css) if "#as-support" not in s and not s.startswith(".as-host")]
+    eq("А11 стили не выходят за свой корень", (вне[:5], len(_селекторы(css)) > 500), ([], True))
+    eq("А12 имена анимаций — свои", [k for k in re.findall(r"@keyframes\s+([\w-]+)", css) if not k.startswith("as-")], [])
+    адреса = re.findall(r"url\(([^)]*)\)", css)
+    eq("А13 в стилях — только свои картинки и шрифты, которые лежат в vendor/fonts",
+       ([a[:40] for a in адреса if not a.strip("\"'").startswith("data:") and not
+         (a.startswith("fonts/") and os.path.isfile(os.path.join(КОРЕНЬ, "vendor", a)))], "@import" in css), ([], False))
+    eq("А14 у STAR в модуле — только ручки чтения", _ручки_star(связка), ЧТЕНИЕ_STAR)
+    eq("А15 модуль ставит одно имя на страницу и ничего не делает, пока его не позвали",
+       (js.count("window.AmbarSupport="), bool(re.search(r"window\.AmbarSupport=\{mount:function\(host,cfg\)\{", js)),
+        js.rstrip().endswith("})();")), (1, True, True))
+    # Рабочий адрес режет запрос на 1 МБ: снимок вместе с подписью (до 1000 знаков)
+    # и обвязкой формы обязан уложиться, иначе фото не дойдёт вовсе.
+    порог = [int(x) for x in re.findall(r"outputLimit = (\d+)", js)]
+    eq("А16 снимок сжимается под запрос рабочего адреса: до 1 МБ вместе с подписью",
+       (len(порог), bool(порог) and порог[0] + 64 * 1024 < 1024 * 1024), (1, True))
+
+
+# ── Б. страницы ─────────────────────────────────────────────────────────────
+def _вызовы(страница, имена):
+    return [n for n in имена if re.search(r"(?<![\w$.])" + re.escape(n) + r"\s*\(", страница)]
+
+
+def страницы(eq, кл, оп, st):
+    версии = {имя: sorted(set(re.findall(r"/vendor/ambar-support\.(js|css)\?v=(\d+)", стр)))
+              for имя, стр in (("клиент", кл), ("оператор", оп), ("star", st))}
+    eq("Б1 три страницы подключают стили и скрипт одной версии",
+       (len({v for пары in версии.values() for _, v in пары}), [sorted(t for t, _ in пары) for пары in версии.values()]),
+       (1, [["css", "js"]] * 3))
+    eq("Б2 клиент: место экрана, своя роль, подпись запроса, выход и значок",
+       ('<div class="as-host as-host-client" id="support-overlay" hidden></div>' in кл,
+        "AmbarSupport.mount(el('support-overlay'),{role:'client',base:AMBAR_API,lang:()=>lang," in кл,
+        "headers:()=>({'Authorization':'tma '+(tg?.initData||'')})," in кл,
+        "onExit:closeSupportChat," in кл, "onUnread:n=>_supBadge(n)});" in кл), (True,) * 5)
+    eq("Б3 клиент: «Поддержка» открывает общий вопрос, заказ — свою переписку",
+       ("_supUI.open({order:orderId&&orderId!=='general'?String(orderId):''});" in кл,
+        len(re.findall(r"openSupportChat\('general'\)", кл)) >= 2), (True, True))
+    eq("Б4 клиент: прежней переписки на странице нет", _вызовы(кл, БЫЛО_У_КЛИЕНТА), [])
+    eq("Б5 оператор: место экрана, своя роль, имя оператора, замок панели, выход, карточки заказа и клиента",
+       ('<div class="as-host as-host-op" id="supUI"></div>' in оп,
+        "AmbarSupport.mount(host, {role:'op', base:opApi.AMBAR_API, lang:()=>'ru'," in оп,
+        "me:()=>curOp, headers:supHeaders, backButton:false, authorized:()=>!PANIC," in оп,
+        "onState:supState, onExit:supClose," in оп, "onOrder:id=>openOrder(id)," in оп,
+        "onClient:key=>{ const cid=parseInt(key,10); if(cid) openCust(cid); }});" in оп), (True,) * 6)
+    eq("Б6 оператор: прежних списка и переписки клиентов на странице нет", _вызовы(оп, БЫЛО_У_ОПЕРАТОРА), [])
+    eq("Б7 оператор: значок считает сервер, переписка из ленты и из карточки клиента открывается модулем",
+       ("opApi.opFetch('/api/operator/support/badge',{params:{as:curOp}})" in оп,
+        "function supUiOpen(key){ const ui=supUi(); if(ui) ui.open(key ? {key} : {}); }" in оп,
+        "function supStart(cid){ supThread(cid+'_general'); }" in оп), (True, True, True))
+    eq("Б8 STAR: страница раздела между шапкой и полосой вкладок, плитка входа в «Настройках»",
+       ('<div class="page" id="pg-support"><div class="as-host as-host-star" id="chatsUI"></div></div>' in st,
+        "#pg-support.active{position:fixed;top:calc(66px + var(--safe-top));bottom:calc(68px + var(--safe-bottom));left:0;right:0;" in st,
+        "html.kb #pg-support.active{bottom:0}" in st,
+        bool(re.search(r'<button class="set-tile" onclick="openChats\(\)">[\s\S]{0,700}?<b>Чаты</b>', st))), (True,) * 4)
+    eq("Б9 STAR: прежнего окна переписок нет — ни шаблона карточки, ни загрузчика, ни своих запросов к поддержке",
+       ("_supportLoad" in st, bool(re.search(r"^\s*support:\s*\w+\s*=>", st, re.M)),
+        [x for x in ("/api/owner/support", "/api/operator/support", "support-thread") if x in st]), (False, False, []))
+    eq("Б10 STAR: штора закрывает раздел, перезагрузка возвращает на его корень, уход со страницы виден",
+       ("try{ chatsClose(); }catch(e){}" in st,
+        "else if(!btn && nav.pg === 'support') openChats();" in st,
+        "if(!nav || HIDE || GO_AUDIT || GO_FINES) return;" in st,
+        "new MutationObserver(chatsWatch).observe(pg, {attributes: true, attributeFilter: ['class']});" in st), (True,) * 4)
+    eq("Б11 повтор загрузки модуля — той же версии, что на странице",
+       (sorted(set(re.findall(r"'/vendor/ambar-support\.js\?v=(\d+)&r='", st + оп))),
+        sorted({v for _, v in версии["star"]})), (sorted({v for _, v in версии["star"]}),) * 2)
+
+
+# ── В. STAR: связка раздела в node ──────────────────────────────────────────
+def _функция(src, имя):
+    m = re.search(r"^(?:async )?function " + re.escape(имя) + r"\(", src, re.M)
+    if not m:
+        raise ValueError("нет функции " + имя)
+    s = src[m.start():]
+    первая = s.split("\n", 1)[0]
+    if первая.rstrip().endswith("}"):
+        return первая
+    return s[:s.index("\n}\n") + 2]
+
+
+ФУНКЦИИ = ("chatsShown", "chatsUi", "chatsRetry", "chatsEnter", "chatsRoute", "openChats", "chatsClose",
+           "chatsLeave", "chatsWatch", "openDetail", "_alertClickTarget")
+
+JS = r"""
+globalThis.window = globalThis;
+const LOG = [], ИТОГ = {};
+const эл = {};
+function узел(id, классы){
+  const set = new Set(классы || []);
+  return эл[id] = {id, innerHTML: '', style: {}, scrollTop: 0, _set: set,
+    classList: {contains: c => set.has(c), add: c => set.add(c), remove: c => set.delete(c)}};
+}
+const СТРАНИЦЫ = ['overview', 'money', 'people', 'more', 'support'].map(p => узел('pg-' + p, ['page']));
+эл['pg-overview']._set.add('active');
+узел('chatsUI'); узел('dtTitle'); узел('dtBody'); узел('dtFoot'); узел('dtBack');
+const dtOv = узел('dtOverlay');
+const СКРИПТЫ = [];
+const document = {
+  getElementById: id => эл[id] || null,
+  querySelector: sel => sel === '.page.active' ? (СТРАНИЦЫ.find(p => p._set.has('active')) || null) : null,
+  createElement: tag => ({tag}),
+  head: {appendChild: s => { СКРИПТЫ.push(s); }},
+};
+const активная = () => ((СТРАНИЦЫ.find(p => p._set.has('active')) || {}).id || '').slice(3);
+function navTo(pg){ LOG.push('navTo:' + pg); СТРАНИЦЫ.forEach(p => p._set.delete('active')); эл['pg-' + pg]._set.add('active'); }
+function _navSave(){ LOG.push('navSave'); }
+function closeSet(){ LOG.push('closeSet'); }
+function closeDetail(){ LOG.push('closeDetail'); dtOv._set.delete('show'); _dtCurrent = null; _dtStack = []; }
+function closeAlerts(){ LOG.push('closeAlerts'); }
+function switchPage(pg){ LOG.push('switchPage:' + pg); СТРАНИЦЫ.forEach(p => p._set.delete('active')); эл['pg-' + pg]._set.add('active'); }
+function loadFail(act){ return '<сбой ' + act + '>'; }
+function applyCurrency(){}
+function audReportOpen(){ LOG.push('audit'); }
+function IC(){ return ''; }
+const console = {warn(){ LOG.push('warn'); }, error(){ LOG.push('error'); }, log(){}};
+var HIDE = false;
+let _dtStack = [], _dtCurrent = null;
+const DETAIL = {order: id => ({title: 'Заказ ' + id, body: '', foot: ''}), alert: id => ({title: 'Событие', body: '', foot: ''}),
+                customer: id => ({title: 'Клиент', body: '', foot: ''})};
+const ownerApi = {AMBAR_API: 'https://api.test'};
+globalThis.Telegram = {WebApp: {initData: 'ПОДПИСЬ', HapticFeedback: {selectionChanged(){}, impactOccurred(){}}}};
+globalThis._alertDetailMap = {};
+const ЭКРАНЫ = [];
+function модуль(){
+  return {mount(host, cfg){
+    const ui = {host, cfg, calls: [],
+      open(a){ this.calls.push(a === undefined ? 'open' : 'open:' + JSON.stringify(a)); },
+      close(){ this.calls.push('close'); }, back(){ return false; }};
+    ЭКРАНЫ.push(ui); return ui; }};
+}
+globalThis.AmbarSupport = модуль();
+
+/*КУСКИ*/
+
+const ui = () => ЭКРАНЫ[ЭКРАНЫ.length - 1];
+const после = f => { const было = LOG.length, прежний = ui(), зв = прежний ? прежний.calls.length : 0; f();
+  // экран мог смениться (повторная загрузка модуля): у нового все вызовы — новые
+  return {log: LOG.slice(было), calls: ui() ? ui().calls.slice(ui() === прежний ? зв : 0) : [], pg: активная(), from: CHATS.from, want: CHATS.want}; };
+
+// 1. вход по плитке
+ИТОГ.плитка = после(() => openChats());
+ИТОГ.экранов = ЭКРАНЫ.length;
+const cfg = ui().cfg;
+ИТОГ.настройка = {role: cfg.role, base: cfg.base, lang: cfg.lang?.(), headers: cfg.headers?.(), back: cfg.backButton,
+  host: ui().host === эл.chatsUI, keys: Object.keys(cfg).sort(), allowed: cfg.authorized?.()};
+// 2. по ключу и по номеру заказа — уже находясь в разделе
+ИТОГ.ключ = после(() => openDetail('support:700001_general'));
+ИТОГ.заказ = после(() => openDetail('support:order-AMB48931M1B'));
+ИТОГ.список = после(() => openDetail('support:list'));
+ИТОГ.стопка = {stack: _dtStack.length, cur: _dtCurrent, show: dtOv._set.has('show'), экранов: ЭКРАНЫ.length};
+// 3. карточка заказа из чата — обычная карточка поверх, чат на месте
+ИТОГ.карточка = после(() => cfg.onOrder?.('AMB48931M1B'));
+ИТОГ.карточка.cur = _dtCurrent; ИТОГ.карточка.show = dtOv._set.has('show');
+// 4. открыта карточка — вход в «Чаты» её закрывает
+ИТОГ.поверх = после(() => openDetail('support:700002_general'));
+ИТОГ.поверх.show = dtOv._set.has('show');
+// 5. права: штора и чужая страница
+HIDE = true; ИТОГ.штора_права = cfg.authorized?.(); HIDE = false;
+// 6. уход: назад туда, откуда пришли; раздел закрыт
+ИТОГ.уход = после(() => cfg.onExit?.());
+ИТОГ.чужая_права = cfg.authorized?.();
+ИТОГ.сторож_ушли = после(() => chatsWatch());
+// 7. вход с «Клиентов» → второй вход изнутри «откуда» не трогает → выход на «Клиентов», потом — на «Обзор»
+switchPage('people');
+ИТОГ.с_клиентов = после(() => openChats());
+ИТОГ.изнутри = после(() => openDetail('support:700001_general'));
+ИТОГ.сторож_внутри = после(() => chatsWatch());
+ИТОГ.выход1 = после(() => chatsLeave());
+navTo('support'); CHATS.from = '';
+ИТОГ.выход2 = после(() => chatsLeave());
+// 8. штора: вход не открывается, закрытие зовёт модуль
+HIDE = true;
+ИТОГ.штора = после(() => openChats());
+ИТОГ.штора_ключ = после(() => openDetail('support:700001_general'));
+HIDE = false;
+ИТОГ.закрыть = после(() => chatsClose());
+// 9. уведомления поддержки
+const цель = (n, текст) => после(() => _alertClickTarget(n, текст || n.text || '', '', '')());
+ИТОГ.ув_ключ = цель({event_key: 'support.new', text: 'Новое обращение', meta: {conv_key: '700003_AMB48213K7F', order_id: 'AMB48213K7F'}});
+ИТОГ.ув_метка = цель({event_key: 'support.reply', text: 'Ответ', meta: {order_id: '#AMB48931M1B'}});
+ИТОГ.ув_текст = цель({event_key: 'support.new', text: 'Вопрос по заказу…'}, 'Вопрос по заказу #AMB48931M1B от Сергея');
+ИТОГ.ув_пусто = цель({event_key: 'support.noreply', text: 'Клиент ждёт ответа'});
+ИТОГ.ув_мусор = цель({event_key: 'support.new', text: 'Вопрос', meta: {order_id: 'не номер'}});
+ИТОГ.ув_заказ = после(() => { switchPage('overview'); _alertClickTarget({event_key: 'order.new', text: 'Новый заказ #AMB48213'}, '', '', '')(); });
+ИТОГ.ув_заказ.cur = _dtCurrent;
+closeDetail();
+// 10. модуль не загрузился: картинка сбоя, повтор, после загрузки — туда же, куда шли
+CHATS.ui = null; delete globalThis.AmbarSupport; switchPage('overview');
+const было = ЭКРАНЫ.length;
+ИТОГ.нет_модуля = после(() => openDetail('support:700001_general'));
+ИТОГ.нет_модуля.html = эл.chatsUI.innerHTML; ИТОГ.нет_модуля.экранов = ЭКРАНЫ.length - было;
+chatsRetry();
+const s = СКРИПТЫ[СКРИПТЫ.length - 1];
+ИТОГ.повтор = {tag: s.tag, src: String(s.src).replace(/\d+$/, 'N'), onerror: s.onerror === s.onload};
+globalThis.AmbarSupport = модуль();
+ИТОГ.загрузился = после(() => s.onload());
+ИТОГ.загрузился.html = эл.chatsUI.innerHTML; ИТОГ.загрузился.экранов = ЭКРАНЫ.length - было;
+// ушли со страницы, пока скрипт ехал: ничего не открывается
+CHATS.ui = null; switchPage('money');
+ИТОГ.загрузился_мимо = после(() => s.onload());
+ИТОГ.загрузился_мимо.экранов = ЭКРАНЫ.length - было;
+
+process.stdout.write(JSON.stringify(ИТОГ));
+"""
+
+
+def исполнить(st):
+    """→ (что вышло, ошибка)."""
+    try:
+        m = re.search(r"^var CHATS = \{.*?\};$", st, re.M)
+        if not m:
+            raise ValueError("нет CHATS")
+        код = JS.replace("/*КУСКИ*/", m.group(0) + "\n" + "\n".join(_функция(st, f) for f in ФУНКЦИИ))
+    except ValueError as e:
+        return None, f"куски страницы не найдены: {e}"
+    with tempfile.TemporaryDirectory() as tmp:
+        f = os.path.join(tmp, "t.js")
+        with open(f, "w", encoding="utf-8") as h:
+            h.write(код)
+        r = subprocess.run(["node", f], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        return None, r.stderr[-700:]
+    return json.loads(r.stdout), ""
+
+
+def раздел_star(o, eq):
+    eq("В1 плитка: страница «Чаты», место запомнено, модуль открыт списком",
+       (o["плитка"]["log"], o["плитка"]["calls"], o["плитка"]["pg"], o["плитка"]["from"], o["экранов"]),
+       (["closeSet", "navTo:support", "navSave"], ["open"], "support", "overview", 1))
+    н = o["настройка"]
+    eq("В2 модуль открыт владельцем: роль STAR, адрес и подпись — как у остальных запросов STAR, кнопкой «назад» телеграма не владеет",
+       (н["role"], н["base"], н["lang"], н["headers"], н["back"], н["host"], н["allowed"]),
+       ("star", "https://api.test", "ru", {"Authorization": "tma ПОДПИСЬ"}, False, True, True))
+    eq("В3 у STAR нет ни имени оператора, ни карточки клиента оператора — только выход, заказ и права",
+       н["keys"], ["authorized", "backButton", "base", "headers", "lang", "onExit", "onOrder", "role"])
+    eq("В4 «support:<ключ>» — сразу переписка; экран тот же, страница та же, «откуда» прежнее",
+       (o["ключ"]["calls"], o["ключ"]["log"], o["ключ"]["from"]), (['open:{"key":"700001_general"}'], ["closeSet"], "overview"))
+    eq("В5 «support:order-<номер>» — переписка заказа", o["заказ"]["calls"], ['open:{"order":"AMB48931M1B"}'])
+    eq("В6 «support:list» — список", o["список"]["calls"], ["open"])
+    eq("В7 поддержка в стопку карточек не попадает", o["стопка"], {"stack": 0, "cur": None, "show": False, "экранов": 1})
+    eq("В8 «Открыть заказ» из чата — обычная карточка поверх; модуль не тронут, страница та же",
+       (o["карточка"]["cur"], o["карточка"]["show"], o["карточка"]["calls"], o["карточка"]["pg"]),
+       ("order:AMB48931M1B", True, [], "support"))
+    eq("В9 вход в чат при открытой карточке её закрывает",
+       (o["поверх"]["log"], o["поверх"]["show"], o["поверх"]["calls"]),
+       (["closeSet", "closeDetail"], False, ['open:{"key":"700002_general"}']))
+    eq("В10 под шторой и вне своей страницы модулю запросы запрещены", (o["штора_права"], o["чужая_права"]), (False, False))
+    eq("В11 выход из раздела — туда, откуда пришли; ушли — модуль закрыт",
+       (o["уход"]["log"], o["уход"]["pg"], o["уход"]["from"], o["сторож_ушли"]["calls"]),
+       (["switchPage:overview"], "overview", "", ["close"]))
+    eq("В12 «откуда» запоминается один раз на вход: переход внутри раздела его не меняет",
+       (o["с_клиентов"]["from"], o["изнутри"]["from"], o["изнутри"]["log"], o["сторож_внутри"]["calls"]),
+       ("people", "people", ["closeSet"], []))
+    eq("В13 выход — на «Клиентов»; откуда пришли, неизвестно — на «Обзор»",
+       (o["выход1"]["log"], o["выход1"]["from"], o["выход2"]["log"]), (["switchPage:people"], "", ["switchPage:overview"]))
+    eq("В14 под шторой раздел не открывается ни плиткой, ни по ключу",
+       (o["штора"]["log"], o["штора"]["calls"], o["штора"]["pg"], o["штора_ключ"]["log"], o["штора_ключ"]["calls"]),
+       ([], [], "overview", [], []))
+    eq("В15 закрытие раздела зовёт модуль", o["закрыть"]["calls"], ["close"])
+    eq("В16 уведомление с ключом переписки — она сама; лента событий сначала закрывается",
+       (o["ув_ключ"]["log"][:1], o["ув_ключ"]["calls"], o["ув_ключ"]["pg"]),
+       (["closeAlerts"], ['open:{"key":"700003_AMB48213K7F"}'], "support"))
+    eq("В17 прежнее уведомление: номер заказа из метки и из текста — целиком, с буквами; лента событий закрыта",
+       (o["ув_метка"]["calls"], o["ув_текст"]["calls"], o["ув_метка"]["log"][:1], o["ув_текст"]["log"][:1]),
+       (['open:{"order":"AMB48931M1B"}'], ['open:{"order":"AMB48931M1B"}'], ["closeAlerts"], ["closeAlerts"]))
+    eq("В18 привязки нет или в метке не номер — список чатов",
+       (o["ув_пусто"]["calls"], o["ув_мусор"]["calls"], o["ув_пусто"]["log"][:1]), (["open"], ["open"], ["closeAlerts"]))
+    eq("В19 уведомление не о поддержке идёт прежней дорогой — в карточку",
+       (o["ув_заказ"]["cur"], o["ув_заказ"]["calls"], o["ув_заказ"]["pg"]), ("order:AMB48213", [], "overview"))
+    eq("В20 модуль не загрузился: картинка «Не удалось загрузить» с повтором, страница открыта, падения нет",
+       (o["нет_модуля"]["html"], o["нет_модуля"]["pg"], o["нет_модуля"]["экранов"], o["нет_модуля"]["want"]),
+       ("<сбой chatsRetry()>", "support", 0, "700001_general"))
+    eq("В21 повтор грузит тот же скрипт заново, мимо памяти браузера; сбой и успех ведут в одно место",
+       o["повтор"], {"tag": "script", "src": "/vendor/ambar-support.js?v=1&r=N", "onerror": True})
+    eq("В22 загрузился — открылась та переписка, к которой шли; картинки сбоя нет",
+       (o["загрузился"]["calls"], o["загрузился"]["html"], o["загрузился"]["экранов"]),
+       (['open:{"key":"700001_general"}'], "", 1))
+    eq("В23 ушли со страницы, пока скрипт ехал, — ничего не открывается",
+       (o["загрузился_мимо"]["calls"], o["загрузился_мимо"]["экранов"], o["загрузился_мимо"]["pg"]), ([], 1, "money"))
+
+
+# ── Г. клиент и оператор: связка в node ─────────────────────────────────────
+ОБЩЕЕ_JS = r"""
+globalThis.window = globalThis;
+const LOG = [], ИТОГ = {}, узлы = {}, СКРИПТЫ = [], ЭКРАНЫ = [];
+function узел(id){
+  const set = new Set();
+  const u = {id, innerHTML: '', hidden: true, style: {display: 'none'}, _set: set, _слуш: {},
+    classList: {add: c => set.add(c), remove: c => set.delete(c), contains: c => set.has(c),
+                toggle: (c, on) => { on ? set.add(c) : set.delete(c); }},
+    addEventListener(t, f){ u._слуш[t] = f; }};
+  return узлы[id] = u;
+}
+const document = {createElement: tag => ({tag}), head: {appendChild: s => { СКРИПТЫ.push(s); }}};
+function модуль(){
+  return {mount(host, cfg){
+    const ui = {host, cfg, calls: [], open(a){ this.calls.push('open:' + JSON.stringify(a)); },
+      close(){ this.calls.push('close'); }, compose(){ this.calls.push('compose'); }, shown(){ return true; }};
+    ЭКРАНЫ.push(ui); return ui; }};
+}
+const ui = () => ЭКРАНЫ[ЭКРАНЫ.length - 1];
+const после = f => { const было = LOG.length, прежний = ui(), зв = прежний ? прежний.calls.length : 0; f();
+  return {log: LOG.slice(было), calls: ui() ? ui().calls.slice(ui() === прежний ? зв : 0) : [], экранов: ЭКРАНЫ.length}; };
+"""
+
+КЛИЕНТ_JS = ОБЩЕЕ_JS + r"""
+['support-overlay', 'hdr-support-dot'].forEach(узел);
+const el = id => узлы[id] || null;
+let tg = {initData: 'ПОДПИСЬ', initDataUnsafe: {user: {id: 700001}}};
+const AMBAR_API = 'https://api.test';
+let lang = 'ru';
+let orders = [{order_id: 'AMB-1', total: 310}], _aobOrders = [{order_id: 'AMB-2', total: 120}];
+function showToast(t){ LOG.push('toast:' + t); }
+const haptic = {select(){}};
+function _bgSupportPoll(){ LOG.push('poll'); }
+
+/*КУСКИ*/
+
+const экран = узлы['support-overlay'], точка = узлы['hdr-support-dot'];
+const вид = () => ({hidden: экран.hidden, show: экран._set.has('show')});
+ИТОГ.нет_модуля = Object.assign(после(() => openSupportChat('general')), вид());
+globalThis.AmbarSupport = модуль();
+ИТОГ.общий = Object.assign(после(() => openSupportChat('general')), вид());
+ИТОГ.заказ = после(() => openSupportChat('AMB-1'));
+ИТОГ.пусто = после(() => openSupportChat());
+const cfg = ui().cfg;
+ИТОГ.настройка = {role: cfg.role, base: cfg.base, headers: cfg.headers?.(), keys: Object.keys(cfg).sort(), host: ui().host === экран,
+  lang: [cfg.lang?.(), (lang = 'en', cfg.lang?.())], суммы: [cfg.order?.('AMB-1'), cfg.order?.('AMB-2'), cfg.order?.('AMB-9')]};
+lang = 'ru';
+cfg.onUnread?.(2); ИТОГ.значок = [точка.style.display]; cfg.onUnread?.(0); ИТОГ.значок.push(точка.style.display);
+ИТОГ.выход = Object.assign(после(() => cfg.onExit?.()), вид());
+ИТОГ.выход_ещё = после(() => closeSupportChat());
+tg = {initData: '', initDataUnsafe: {}};
+ИТОГ.без_телеграма = Object.assign(после(() => openSupportChat('general')), вид());
+process.stdout.write(JSON.stringify(ИТОГ));
+"""
+
+ОПЕРАТОР_JS = ОБЩЕЕ_JS + r"""
+['supUI', 'supOv', 'supBody'].forEach(узел);
+const $ = id => узлы[id];
+const localStorage = {_v: {}, getItem(k){ return this._v[k] ?? null; }};
+globalThis.Telegram = {WebApp: {initData: 'ПОДПИСЬ'}};
+const opApi = {AMBAR_API: 'https://api.test'};
+let curOp = 'Олеся', PANIC = false;
+function supMode(chat){ LOG.push('mode:' + !!chat); }
+function supBadge(){ LOG.push('badge:' + SUP.waiting); }
+function supOpen(){ LOG.push('supOpen'); $('supOv').classList.add('show'); }
+function supTab(t){ LOG.push('tab:' + t); SUP_TAB = t; }
+function supClose(){ LOG.push('supClose'); }
+function openOrder(id){ LOG.push('order:' + id); }
+function openCust(id){ LOG.push('cust:' + id); }
+function loadFail(act){ return '<сбой ' + act + '>'; }
+
+/*КУСКИ*/
+
+const место = узлы.supUI;
+ИТОГ.нет_модуля = Object.assign(после(() => supUiOpen()), {html: место.innerHTML});
+supUiRetry();
+const s = СКРИПТЫ[СКРИПТЫ.length - 1];
+ИТОГ.повтор = {tag: s.tag, src: String(s.src).replace(/\d+$/, 'N')};
+globalThis.AmbarSupport = модуль();
+ИТОГ.загрузился_закрыто = Object.assign(после(() => s.onload()), {html: место.innerHTML});
+$('supOv').classList.add('show');
+ИТОГ.загрузился = Object.assign(после(() => s.onload()), {html: место.innerHTML});
+const cfg = ui().cfg;
+let остановлено = 0;
+место._слуш.focusin && место._слуш.focusin({stopPropagation(){ остановлено++; }});
+ИТОГ.настройка = {role: cfg.role, base: cfg.base, lang: cfg.lang?.(), back: cfg.backButton, keys: Object.keys(cfg).sort(),
+  host: ui().host === место, фокус: остановлено,
+  имя: [cfg.me?.(), (curOp = 'Жанна', cfg.me?.())], замок: [cfg.authorized?.(), (PANIC = true, cfg.authorized?.())],
+  headers: [cfg.headers?.(), (localStorage._v.pos_test = '1', cfg.headers?.())]};
+PANIC = false;
+ИТОГ.телефон_чат = после(() => cfg.onState?.({chat: true, wide: false, counts: {waiting: 3}}));
+ИТОГ.планшет_чат = после(() => cfg.onState?.({chat: true, wide: true}));
+ИТОГ.список = после(() => cfg.onState?.({chat: false, wide: false, counts: {waiting: 0}}));
+ИТОГ.ещё_раз = после(() => supUiOpen());
+$('supOv').classList.remove('show'); SUP_TAB = 'drivers';
+ИТОГ.из_ленты = после(() => supThread('700001_AMB-1'));
+ИТОГ.из_ленты_пусто = после(() => supThread(''));
+ИТОГ.из_карточки = после(() => supStart(700002));
+ИТОГ.написать = после(() => supNew());
+ИТОГ.карточки = после(() => { cfg.onOrder?.('AMB-1'); cfg.onClient?.('700001_general'); cfg.onClient?.('мусор'); });
+ИТОГ.выход = после(() => cfg.onExit?.());
+ИТОГ.закрыть = после(() => supUiClose());
+process.stdout.write(JSON.stringify(ИТОГ));
+"""
+
+ФУНКЦИИ_КЛИЕНТА = ("_supMount", "openSupportChat", "closeSupportChat", "_supBadge")
+ФУНКЦИИ_ОПЕРАТОРА = ("supHeaders", "supUi", "supUiRetry", "supState", "supUiOpen", "supUiClose", "supThread", "supNew", "supStart")
+
+
+def _в_node(код):
+    with tempfile.TemporaryDirectory() as tmp:
+        f = os.path.join(tmp, "t.js")
+        with open(f, "w", encoding="utf-8") as h:
+            h.write(код)
+        r = subprocess.run(["node", f], capture_output=True, text=True, timeout=60)
+    if r.returncode:
+        return None, r.stderr[-700:]
+    return json.loads(r.stdout), ""
+
+
+def исполнить_клиента(кл):
+    try:
+        m = re.search(r"^let _supUI=null,_supOpen=false;$", кл, re.M)
+        if not m:
+            raise ValueError("нет _supUI")
+        куски = m.group(0) + "\n" + "\n".join(_функция(кл, f) for f in ФУНКЦИИ_КЛИЕНТА)
+    except ValueError as e:
+        return None, f"куски страницы не найдены: {e}"
+    return _в_node(КЛИЕНТ_JS.replace("/*КУСКИ*/", куски))
+
+
+def исполнить_оператора(оп):
+    try:
+        a = re.search(r"^let SUP=\{waiting:0\}, supTimer=null, _supUI=null;$", оп, re.M)
+        b = re.search(r"^let SUP_TAB = 'clients', DRV_CHATS = null, _drvListHtml='';$", оп, re.M)
+        if not a or not b:
+            raise ValueError("нет SUP")
+        куски = a.group(0) + "\n" + b.group(0) + "\n" + "\n".join(_функция(оп, f) for f in ФУНКЦИИ_ОПЕРАТОРА)
+    except ValueError as e:
+        return None, f"куски страницы не найдены: {e}"
+    return _в_node(ОПЕРАТОР_JS.replace("/*КУСКИ*/", куски))
+
+
+def связка_клиента(o, eq):
+    eq("Г1 клиент: модуль не загрузился — сказано словами, экран не открыт",
+       (o["нет_модуля"]["log"], o["нет_модуля"]["hidden"], o["нет_модуля"]["show"], o["нет_модуля"]["экранов"]),
+       (["toast:Не удалось открыть поддержку"], True, False, 0))
+    eq("Г2 клиент: «Поддержка» — экран показан, открыт общий вопрос",
+       (o["общий"]["calls"], o["общий"]["hidden"], o["общий"]["show"], o["общий"]["экранов"]),
+       (['open:{"order":""}'], False, True, 1))
+    eq("Г3 клиент: из заказа — его переписка; без номера — общий вопрос; экран один на всё время",
+       (o["заказ"]["calls"], o["пусто"]["calls"], o["пусто"]["экранов"]), (['open:{"order":"AMB-1"}'], ['open:{"order":""}'], 1))
+    н = o["настройка"]
+    eq("Г4 клиент: своя роль, подпись запроса, язык — тот, что сейчас; сумма заказа — из заказов, которые страница знает",
+       (н["role"], н["base"], н["headers"], н["host"], н["lang"], н["суммы"]),
+       ("client", "https://api.test", {"Authorization": "tma ПОДПИСЬ"}, True, ["ru", "en"], [{"total": 310}, {"total": 120}, {}]))
+    eq("Г5 клиент: ни имени оператора, ни служебных входов модулю не передано",
+       н["keys"], ["base", "headers", "lang", "onExit", "onUnread", "order", "role"])
+    eq("Г6 клиент: точка на кнопке в шапке — пока есть непрочитанный ответ", o["значок"], ["", "none"])
+    eq("Г7 клиент: выход закрывает модуль, прячет экран и сразу сверяет значок; второй раз — ничего",
+       (o["выход"]["calls"], o["выход"]["log"], o["выход"]["hidden"], o["выход"]["show"], o["выход_ещё"]["calls"], o["выход_ещё"]["log"]),
+       (["close"], ["poll"], True, False, [], []))
+    eq("Г8 клиент: без телеграма экран не открывается", (o["без_телеграма"]["log"], o["без_телеграма"]["calls"], o["без_телеграма"]["hidden"]),
+       (["toast:No Telegram context"], [], True))
+
+
+def связка_оператора(o, eq):
+    eq("Г9 оператор: модуль не загрузился — картинка сбоя с повтором, а не пустое место",
+       (o["нет_модуля"]["html"], o["нет_модуля"]["экранов"], o["повтор"]), ("<сбой supUiRetry()>", 0, {"tag": "script", "src": "/vendor/ambar-support.js?v=1&r=N"}))
+    eq("Г10 оператор: загрузился при закрытом окне — картинка убрана, экран не открыт; при открытом — очередь",
+       (o["загрузился_закрыто"]["html"], o["загрузился_закрыто"]["экранов"], o["загрузился"]["calls"], o["загрузился"]["экранов"]),
+       ("", 0, ["open:{}"], 1))
+    н = o["настройка"]
+    eq("Г11 оператор: своя роль, кнопкой «назад» телеграма не владеет, поле ответа не двигает страницу под окном",
+       (н["role"], н["base"], н["lang"], н["back"], н["host"], н["фокус"]), ("op", "https://api.test", "ru", False, True, 1))
+    eq("Г12 оператор: имя — того, кто за панелью сейчас; запертая панель модулю запросы запрещает",
+       (н["имя"], н["замок"]), (["Олеся", "Жанна"], [True, False]))
+    eq("Г13 оператор: подпись запроса и тестовый режим — как у остальной панели",
+       н["headers"], [{"Authorization": "tma ПОДПИСЬ"}, {"Authorization": "tma ПОДПИСЬ", "X-Ambar-Test": "1"}])
+    eq("Г14 оператор: модулю переданы очередь, выход, карточки заказа и клиента",
+       н["keys"], ["authorized", "backButton", "base", "headers", "lang", "me", "onClient", "onExit", "onOrder", "onState", "role"])
+    eq("Г15 оператор: в переписке на телефоне шапка окна прячется, на планшете — нет; число ждущих идёт на значок",
+       (o["телефон_чат"]["log"], o["планшет_чат"]["log"], o["список"]["log"]),
+       (["mode:true", "badge:3"], ["mode:false"], ["mode:false", "badge:0"]))
+    eq("Г16 оператор: экран один — второе открытие его не создаёт заново", (o["ещё_раз"]["экранов"], o["ещё_раз"]["calls"]), (1, ["open:{}"]))
+    eq("Г17 оператор: переписка из ленты событий — окно открыто, вкладка «Клиенты», нужный ключ; без ключа — ничего",
+       (o["из_ленты"]["log"], o["из_ленты"]["calls"], o["из_ленты_пусто"]["log"], o["из_ленты_пусто"]["calls"]),
+       (["supOpen", "tab:clients"], ['open:{"key":"700001_AMB-1"}'], [], []))
+    eq("Г18 оператор: «Написать» из карточки клиента — его общий вопрос; «Написать клиенту» — поиск модуля",
+       (o["из_карточки"]["calls"], o["написать"]["calls"]), (['open:{"key":"700002_general"}'], ["compose"]))
+    eq("Г19 оператор: заказ и клиент из переписки открываются карточками панели; ключ без номера — ничем",
+       o["карточки"]["log"], ["order:AMB-1", "cust:700001"])
+    eq("Г20 оператор: выход из модуля закрывает окно; закрытие окна закрывает модуль и возвращает шапку",
+       (o["выход"]["log"], o["закрыть"]["calls"], o["закрыть"]["log"]), (["supClose"], ["close"], ["mode:false"]))
+
+
+# ── Д. порчи ────────────────────────────────────────────────────────────────
+ПОРЧИ = [
+    ("клиент открыт ролью оператора", "клиент", "AmbarSupport.mount(el('support-overlay'),{role:'client',", "AmbarSupport.mount(el('support-overlay'),{role:'op',"),
+    ("клиент: заказ открывает общий вопрос", "клиент", "_supUI.open({order:orderId&&orderId!=='general'?String(orderId):''});", "_supUI.open({order:''});"),
+    ("клиент: значок с экрана не доходит", "клиент", "onUnread:n=>_supBadge(n)});", "});"),
+    ("клиент: скрипт другой версии", "клиент", '<script src="/vendor/ambar-support.js?v=1"></script>', '<script src="/vendor/ambar-support.js?v=2"></script>'),
+    ("клиент: выход не прячет экран", "клиент", "  host.classList.remove('show');host.hidden=true;\n  _bgSupportPoll();", "  host.classList.remove('show');\n  _bgSupportPoll();"),
+    ("клиент: второй выход снова закрывает модуль", "клиент", "function closeSupportChat(){\n  if(!_supOpen)return;", "function closeSupportChat(){"),
+    ("клиент: сумма заказа — только из списка заказов", "клиент", "const o=orders.find(x=>x.order_id===id)||_aobOrders.find(x=>x.order_id===id);return o?{total:o.total}:{};", "const o=orders.find(x=>x.order_id===id);return o?{total:o.total}:{};"),
+    ("клиент: модуль не загрузился — молча", "клиент", "  if(!_supMount()){showToast(lang==='ru'?'Не удалось открыть поддержку':'Couldn’t open support','err');return;}", "  if(!_supMount()){return;}"),
+    ("клиент: после выхода значок не сверяется", "клиент", "  host.classList.remove('show');host.hidden=true;\n  _bgSupportPoll();", "  host.classList.remove('show');host.hidden=true;"),
+    ("клиент: язык застыл на момент открытия", "клиент", "{role:'client',base:AMBAR_API,lang:()=>lang,", "{role:'client',base:AMBAR_API,lang:(l=>()=>l)(lang),"),
+    ("оператор открыт ролью STAR", "оператор", "AmbarSupport.mount(host, {role:'op',", "AmbarSupport.mount(host, {role:'star',"),
+    ("оператор: запертая панель продолжает опрос", "оператор", "authorized:()=>!PANIC,", "authorized:()=>true,"),
+    ("оператор: ответ без имени оператора", "оператор", "me:()=>curOp, headers:supHeaders,", "headers:supHeaders,"),
+    ("оператор: стили без версии", "оператор", '<link rel="stylesheet" href="/vendor/ambar-support.css?v=1">', '<link rel="stylesheet" href="/vendor/ambar-support.css">'),
+    ("оператор: переписка из ленты не открывает окно", "оператор", "  if(!key) return;\n  if(!$('supOv').classList.contains('show')) supOpen();\n", "  if(!key) return;\n"),
+    ("оператор: переписка из ленты остаётся на «Водителях»", "оператор", "  if(SUP_TAB !== 'clients') supTab('clients');\n  supUiOpen(key);", "  supUiOpen(key);"),
+    ("оператор: число ждущих не доходит до значка", "оператор", "  if(st.counts){ SUP.waiting = st.counts.waiting || 0; supBadge(); }", ""),
+    ("оператор: шапка окна остаётся над перепиской на телефоне", "оператор", "  supMode(st.chat && !st.wide);", "  supMode(false);"),
+    ("оператор: сбой загрузки модуля — пустое место", "оператор", "  if(!window.AmbarSupport){ host.innerHTML = loadFail('supUiRetry()'); return null; }", "  if(!window.AmbarSupport){ return null; }"),
+    ("оператор: повтор открывает экран при закрытом окне", "оператор", "    if(SUP_TAB === 'clients' && $('supOv').classList.contains('show')) supUiOpen(); };", "    supUiOpen(); };"),
+    ("оператор: «Написать» из карточки — в переписку без общего вопроса", "оператор", "function supStart(cid){ supThread(cid+'_general'); }", "function supStart(cid){ supThread(String(cid)); }"),
+    ("оператор: клавиатура двигает страницу под окном", "оператор", "  host.addEventListener('focusin', e => e.stopPropagation());\n", ""),
+    ("оператор: тестовый режим до поддержки не доходит", "оператор", "  try{ if(localStorage.getItem('pos_test') === '1') h['X-Ambar-Test'] = '1'; }catch(e){}\n  return h;\n}\nfunction supUi(){", "  return h;\n}\nfunction supUi(){"),
+    ("STAR: поддержка снова идёт карточкой", "star", "  if(String(key).indexOf('support:') === 0){ chatsRoute(String(key).slice(8)); return; }\n", ""),
+    ("STAR открыт ролью оператора", "star", "CHATS.ui = AmbarSupport.mount(host, {role: 'star',", "CHATS.ui = AmbarSupport.mount(host, {role: 'op',"),
+    ("STAR: под шторой модуль продолжает опрос", "star", "    authorized: () => !HIDE && chatsShown(),", "    authorized: () => chatsShown(),"),
+    ("STAR: с чужой страницы модуль продолжает опрос", "star", "    authorized: () => !HIDE && chatsShown(),", "    authorized: () => !HIDE,"),
+    ("STAR: раздел открывается под шторой", "star", "function chatsEnter(){\n  if(HIDE) return false;", "function chatsEnter(){"),
+    ("STAR: «откуда» затирается при каждом входе", "star", "  if(!chatsShown()){\n    CHATS.from =", "  if(true){\n    CHATS.from ="),
+    ("STAR: выход всегда на «Обзор»", "star", "  const to = CHATS.from && CHATS.from !== 'support' && document.getElementById('pg-' + CHATS.from) ? CHATS.from : 'overview';", "  const to = 'overview';"),
+    ("STAR: ушли со страницы — модуль не закрыт", "star", "function chatsWatch(){ if(!chatsShown()) chatsClose(); }", "function chatsWatch(){ }"),
+    ("STAR: номер заказа открывается как ключ", "star", "  else if(id.indexOf('order-') === 0) ui.open({order: id.slice(6)});\n", ""),
+    ("STAR: «Открыть заказ» из чата уходит в чаты", "star", "    onOrder: id => openDetail('order:' + id)});", "    onOrder: id => openDetail('support:order-' + id)});"),
+    ("STAR: карточка остаётся поверх чата", "star", "  if(dtOv.classList.contains('show')) closeDetail();\n  if(!chatsShown()){", "  if(!chatsShown()){"),
+    ("STAR: уведомление с ключом открывает список", "star", "    if(meta.conv_key) return ()=>{ closeAlerts(); openDetail('support:'+meta.conv_key); };", "    if(false) return ()=>{ closeAlerts(); openDetail('support:'+meta.conv_key); };"),
+    ("STAR: номер заказа в уведомлении обрезан до цифр", "star", ": String(fullText || txt).match(/#(AMB[A-Z0-9]+)\\b/i);", ": String(fullText || txt).match(/#(AMB\\d+)/i);"),
+    ("STAR: номер из метки не читается", "star", "    const som = /^#?AMB[A-Z0-9]+$/i.test(String(meta.order_id || ''))", "    const som = false"),
+    ("STAR: уведомление без привязки — в карточку события", "star", "    return ()=>{ closeAlerts(); openDetail('support:list'); };", "    return ()=>{ closeAlerts(); openDetail('alert:x'); };"),
+    ("STAR: лента событий остаётся поверх чата", "star", "    if(som) return ()=>{ closeAlerts(); openDetail('support:order-'+som[1]); };", "    if(som) return ()=>{ openDetail('support:order-'+som[1]); };"),
+    ("STAR: сбой загрузки модуля — пустая страница", "star", "  if(!window.AmbarSupport){ host.innerHTML = loadFail('chatsRetry()'); return null; }\n  host.innerHTML = '';", "  if(!window.AmbarSupport){ return null; }\n  host.innerHTML = '';"),
+    ("STAR: после повтора — список вместо нужной переписки", "star", "  s.onload = s.onerror = () => { if(chatsShown()) chatsRoute(CHATS.want); };", "  s.onload = s.onerror = () => { if(chatsShown()) chatsRoute('list'); };"),
+    ("STAR: повтор открывает раздел, с которого ушли", "star", "  s.onload = s.onerror = () => { if(chatsShown()) chatsRoute(CHATS.want); };", "  s.onload = s.onerror = () => { chatsRoute(CHATS.want); };"),
+    ("STAR: штора раздел не закрывает", "star", "  try{ chatsClose(); }catch(e){}", "  try{ }catch(e){}"),
+    ("STAR: перезагрузка на раздел не возвращает", "star", "    else if(!btn && nav.pg === 'support') openChats();", "    else if(!btn && nav.pg === 'support') openMore();"),
+    ("STAR: страница сама ходит в ручки поддержки", "star", "function chatsClose(){", "function chatsPeek(){ return ownerApi.ownerFetch('/api/owner/support-threads'); }\nfunction chatsClose(){"),
+    ("STAR: в модуле есть ручка отправки", "связка", " star:{thread:'/api/owner/support/open',", " star:{send:'/api/operator/support/send',thread:'/api/owner/support/open',"),
+    ("STAR: список — из ручки оператора", "связка", "list:'/api/owner/support-threads',", "list:'/api/operator/support/queue',"),
+]
+
+
+def прогон(тексты, тихо=False, со_сборкой=True):
+    провалы, eq = сверка(тихо)
+    if со_сборкой:
+        сборка(eq, тексты["связка"])
+    else:
+        eq("А14 у STAR в модуле — только ручки чтения", _ручки_star(тексты["связка"]), ЧТЕНИЕ_STAR)
+    страницы(eq, тексты["клиент"], тексты["оператор"], тексты["star"])
+    o, ошибка = исполнить(тексты["star"])
+    if ошибка:
+        eq("В0 связка STAR исполнилась", ошибка, "")
+        return провалы, False
+    раздел_star(o, eq)
+    o, ошибка = исполнить_клиента(тексты["клиент"])
+    if ошибка:
+        eq("Г0 связка клиента исполнилась", ошибка, "")
+        return провалы, False
+    связка_клиента(o, eq)
+    o, ошибка = исполнить_оператора(тексты["оператор"])
+    if ошибка:
+        eq("Г0 связка оператора исполнилась", ошибка, "")
+        return провалы, False
+    связка_оператора(o, eq)
+    return провалы, True
+
+
+def main():
+    тексты = {имя: читать(путь) for имя, путь in ФАЙЛЫ.items()}
+    print("── А–Г. сборка, страницы, связка STAR, клиента и оператора ───────")
+    провалы, _ = прогон(тексты)
+    if провалы:
+        print(f"\nПРОВАЛЫ ({len(провалы)}): {провалы}")
+        return 1
+    print("── Д. чуткость: нарочно испорченные страницы и связка ────────────")
+    for имя, где, было, _ in ПОРЧИ:
+        assert тексты[где].count(было) == 1, (имя, тексты[где].count(было))
+
+    def порча(п):
+        имя, где, было, стало = п
+        return прогон({**тексты, где: тексты[где].replace(было, стало)}, True, со_сборкой=False)
+
+    with ThreadPoolExecutor(6) as ex:
+        вышло = list(ex.map(порча, ПОРЧИ))
+    не_пойманы = []
+    for (имя, *_), (пр, целая) in zip(ПОРЧИ, вышло):
+        поймана = bool(пр) and целая
+        print(("  ok  " if поймана else "  FAIL") + f" {имя}: " + (f"пунктов {len(пр)}" if целая else "связка не исполнилась"))
+        if not поймана:
+            не_пойманы.append(имя)
+    if не_пойманы:
+        print(f"\nНЕ ПОЙМАНЫ ({len(не_пойманы)}): {не_пойманы}")
+        return 1
+    print(f"\nВСЁ СОШЛОСЬ: {ВСЕГО[0]} пунктов, порч {len(ПОРЧИ)}, все пойманы")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

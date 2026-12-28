@@ -59,20 +59,97 @@ def status_line(u: dict | None) -> str:
     return " | ".join(tags)
 
 
+async def _replied_to(uid: int, channel: str, reply_tg_mid: int) -> tuple[str, str]:
+    """На какое наше сообщение клиент ответил в телеграме → (переписка, сообщение).
+
+    Ответ поддержки по заказу приходит клиенту копией в бот; ответ на эту копию
+    должен вернуться в переписку того же заказа, а не в «Общий вопрос»."""
+    import support_core as sc
+    if not reply_tg_mid:
+        return "", ""
+    for d in await sc.client_docs(uid):
+        for m in sc.messages_of(d):
+            t = m.get("tg") or {}
+            if m.get("role") == "operator" and t.get("mid") == int(reply_tg_mid) \
+                    and (t.get("channel") or "app") in (channel, "app" if channel == CHANNEL_MAIN else channel):
+                return d.get("conv_key") or "", m["id"]
+            t = m.get("tgm") or {}
+            if m.get("role") == "user" and t.get("bot") == channel and t.get("mid") == int(reply_tg_mid):
+                return d.get("conv_key") or "", m["id"]
+    return "", ""
+
+
 async def capture(uid: int, *, channel: str, text: str = "",
-                  photo_url: str = "", caption: str = "") -> tuple[str, dict]:
-    """Сохранить входящее клиента. Возвращает (ключ переписки, сообщение)."""
+                  photo_url: str = "", caption: str = "", tg_mid: int = 0,
+                  reply_tg_mid: int = 0, lang: str = "", voice: dict | None = None) -> tuple[str, dict]:
+    """Сохранить входящее клиента. Возвращает (ключ переписки, сообщение).
+
+    Запись — общая на все входы (support_core): сообщение получает имя и номер,
+    переписка — «ждёт ответа», канал ответа меняется той же операцией.
+    tg_mid — номер сообщения в чате с ботом: по нему находим реплику, когда
+    клиент правит её в телеграме. reply_tg_mid — на какое сообщение бота он
+    ответил. voice — принятое голосовое (support_voice.accept).
+    В сообщении first_in_wait: с него ли началось ожидание ответа или клиент
+    перешёл писать в другой чат — только тогда ему пишут «получили: ответим
+    здесь»; на каждое письмо подряд подтверждение не шлём."""
+    import support_core
     key = conv_key(uid)
     ts = datetime.now(timezone.utc).isoformat()
-    if photo_url:
+    if voice:
+        msg = {"role": "user", "type": "voice", "ts": ts, "via": channel,
+               "transcript_status": "off", **voice}
+    elif photo_url:
         msg = {"role": "user", "type": "photo", "url": photo_url,
                "caption": caption or "", "ts": ts, "via": channel}
     else:
         msg = {"role": "user", "type": "text",
                "text": text or caption or "(файл)", "ts": ts, "via": channel}
-    await db.append_support_msg(key, msg)
-    await db.support_set_channel(key, channel)
+    if tg_mid:
+        msg["tgm"] = {"bot": channel, "mid": int(tg_mid)}
+    first = True
+    try:
+        quote = ""
+        if reply_tg_mid:
+            k, quote = await _replied_to(uid, channel, reply_tg_mid)
+            key = k or key
+        was = support_core.state_of(await support_core.thread_doc(key), key).get("channel") or ""
+        res = await support_core.append(key, msg, channel=channel, lang=lang, reply_to_id=quote)
+        first = res.state.get("waiting_start_seq") == res.msg.get("seq") or was != channel
+        msg = dict(res.msg)
+    except support_core.Unavailable:
+        # Базы нет — обращение всё равно уходит операторам в телеграм: бот для
+        # клиента остаётся живым каналом, даже когда панель его не видит.
+        print("⚠️ support: база недоступна, обращение не записано")
+    msg["first_in_wait"] = first
     return key, msg
+
+
+async def edited(uid: int, *, channel: str, tg_mid: int, text: str) -> dict | None:
+    """Клиент исправил в телеграме сообщение, которое уже лежит в переписке.
+
+    Находим его по точному совпадению бота и номера сообщения. Не нашли, текст
+    тот же или правка невозможна — ничего не делаем: новое обращение из правки
+    не рождается. Возвращает исправленное сообщение или None."""
+    import support_core as sc
+    body = (text or "").strip()
+    if not body or not tg_mid:
+        return None
+    try:
+        for doc in await sc.client_docs(uid):
+            key = doc.get("conv_key") or ""
+            for m in sc.messages_of(doc):
+                t = m.get("tgm") or {}
+                if m.get("role") != "user" or t.get("bot") != channel or t.get("mid") != int(tg_mid):
+                    continue
+                if m["type"] == "voice" or \
+                        body == str(m.get("caption" if m["type"] == "photo" else "text") or "").strip():
+                    return None
+                got, _st = await sc.edit(key, m["id"], principal=sc.client_principal(uid),
+                                         text=body, expected_version=m["version"], limit=4096)
+                return {**got, "conv_key": key} if got["version"] > m["version"] else None
+    except sc.SupportError as e:
+        print(f"⚠️ support: правка из телеграма не принята ({e.code})")
+    return None
 
 
 async def _tg(token: str, method: str, payload: dict) -> dict:
@@ -102,11 +179,13 @@ async def notify_operators(uid: int, user_doc: dict | None, text: str,
     запомнить связку сообщение→клиент: ответ реплаем в телеграме должен
     работать и после перезапуска ботов."""
     u = user_doc or {}
-    name = (u.get("first_name") or u.get("name") or str(uid)).strip()
-    uname = u.get("username") or "—"
+    # Номера телеграма в сообщении нет: клиента называем по имени и нику.
+    name = (u.get("first_name") or u.get("name") or "Клиент").strip() or "Клиент"
+    uname = str(u.get("username") or "").strip().lstrip("@")
+    uname = "" if uname in ("—", "-", "None") else uname
     st = status_line(u)
     header = (f"{_CHANNEL_LABEL.get(channel, '🤖 Бот')}\n"
-              f"👤 {name} (@{uname}, ID: {uid})\n"
+              f"👤 {name}" + (f" (@{uname})" if uname else "") + "\n"
               + (f"{st}\n" if st else "")
               + f"\n💬 {text}")
     for op_id in _operator_ids():

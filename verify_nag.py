@@ -152,12 +152,6 @@ async def _tell_operators(uid: int, user: dict, order: dict, mins: int) -> None:
     Не «ещё одно уведомление», а обычная переписка: ответ реплаем поддержка
     доставит клиенту в основной бот, где он и ждёт."""
     key = support_inbox.conv_key(uid)
-    # Канал переписки — основной бот: клиент туда уже получил наше сообщение,
-    # и ответ оператора должен прийти в тот же чат, а не «откройте приложение».
-    try:
-        await db.support_set_channel(key, support_inbox.CHANNEL_MAIN)
-    except Exception as e:                                   # noqa: BLE001
-        log.warning(f"канал переписки не выставлен uid={uid}: {e}")
     имя = (user.get("first_name") or user.get("name") or "Клиент").strip()
     тел = str(user.get("phone_verified") or "").strip()
     office = order.get("office_name") or order.get("office") or ""
@@ -183,13 +177,16 @@ async def _tell_operators(uid: int, user: dict, order: dict, mins: int) -> None:
         except Exception as e:                               # noqa: BLE001
             log.warning(f"связка сообщение→клиент не сохранена uid={uid}: {e}")
     # В переписке остаётся след: оператор, открыв её, видит, что клиенту уже
-    # написали и что именно.
+    # написали и что именно. Это служебная строка, а не ответ поддержки: клиенту
+    # она не показывается, в очередь переписку не ставит и ответом не считается.
+    # Канал переписки — основной бот: клиент туда уже получил наше сообщение,
+    # и ответ оператора должен прийти в тот же чат, а не «откройте приложение».
     try:
-        await db.append_support_msg(key, {
-            "role": "operator", "type": "text",
-            "text": f"🤖 Автоматически: клиенту напомнили про верификацию "
-                    f"(заказ #{order.get('order_id','—')})",
-            "ts": datetime.now(timezone.utc).isoformat()})
+        import support_core
+        await support_core.append(key, {
+            "role": "system", "type": "event", "service": True, "event": "verify_nag",
+            "text": f"Клиенту напомнили про верификацию (заказ #{order.get('order_id','—')})"},
+            channel=support_inbox.CHANNEL_MAIN)
     except Exception as e:                                   # noqa: BLE001
         log.warning(f"след в переписке не записан uid={uid}: {e}")
 

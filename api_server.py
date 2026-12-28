@@ -2565,186 +2565,8 @@ _COMPLAINT_KEYWORDS = [
     "idiot", "moron", "stupid",
 ]
 
-# ── POST /api/support/send ────────────────────────────────────────────────────
-async def handle_support_send(request: web.Request) -> web.Response:
-    if request.method == "OPTIONS":
-        return web.Response(status=200, headers=CORS_HEADERS)
-
-    try:
-        data = await request.json()
-    except Exception:
-        return web.json_response({"error": "invalid json"}, status=400, headers=CORS_HEADERS)
-
-    user = validate_init_data(data.get("initData", ""))
-    if not user:
-        return web.json_response({"error": "auth failed"}, status=401, headers=CORS_HEADERS)
-
-    uid       = user.get("id")
-    # Each message is relayed into the operators' Telegram — unthrottled it is a
-    # spam cannon pointed at the team's chat.
-    if _rate_limited("support", uid, 20, 60):
-        log.warning(f"[rl] support flood from uid={uid}")
-        return _too_many()
-    user_name = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
-    username  = user.get("username", "—")
-    order_id  = data.get("order_id", "")
-    text      = (data.get("text", "") or "").strip()
-    reply_to_text = (data.get("reply_to_text", "") or "").strip()
-    reply_to_role = data.get("reply_to_role", "")
-    reply_to_ts   = data.get("reply_to_ts", "")
-
-    try:
-        if await db.is_banned(uid):
-            return web.json_response({"error": "banned"}, status=403, headers=CORS_HEADERS)
-    except Exception as e:
-        log.warning(f"ban check failed: {e}")
-
-    if not text:
-        return web.json_response({"error": "empty message"}, status=400, headers=CORS_HEADERS)
-
-    conv_key  = f"{uid}_{order_id}" if order_id else str(uid)
-    server_ts = datetime.now(timezone.utc).isoformat()
-
-    msg_doc = {"role": "user", "text": text, "ts": server_ts}
-    if reply_to_text:
-        msg_doc["reply_to_text"] = reply_to_text
-        msg_doc["reply_to_role"] = reply_to_role
-    await db.append_support_msg(conv_key, msg_doc)
-    # Куда отвечать: человек пишет из приложения — ответ ждёт там же.
-    await db.support_set_channel(conv_key, "app")
-
-    # Build context line
-    if order_id and order_id != "general":
-        context_line = f"📦 Заказ: `#{order_id}`"
-    else:
-        context_line = "📋 Общий вопрос"
-    # Check user status
-    status_tags = []
-    highlight = False
-    try:
-        user_doc = await db.get_user(uid)
-        if user_doc:
-            if user_doc.get("is_banned"):
-                status_tags.append("🚫 Забанен")
-            if user_doc.get("verify_declined"):
-                status_tags.append("❌ Верификация отклонена")
-                highlight = True
-            elif user_doc.get("verify_requested") and not _is_vetted(user_doc):
-                status_tags.append("⏳ Ожидает верификации")
-                highlight = True
-            elif not _is_vetted(user_doc):
-                status_tags.append("🔴 Не верифицирован")
-    except Exception:
-        pass
-    if status_tags:
-        joined = " | ".join(status_tags)
-        status_line = (f"⚠️ *{joined}*\n" if highlight else f"{joined}\n")
-    else:
-        status_line = ""
-    header = (
-        f"{context_line}\n"
-        f"👤 {user_name} (@{username}, ID: `{uid}`)\n"
-        f"{status_line}\n"
-        f"💬 {text}"
-    )
-    token = SUPPORT_BOT_TOKEN or BOT_TOKEN
-    # If the support message references an order, add a URL button that
-    # deep-links the operator bot straight into that order's card.
-    op_kb = None
-    if order_id and order_id != "general":
-        op_bot_name = await _resolve_op_bot_username()
-        if op_bot_name:
-            op_kb = {"inline_keyboard": [[{
-                "text": f"👁 Открыть заказ #{order_id}",
-                "url": f"https://t.me/{op_bot_name}?start=order_{order_id}",
-            }]]}
-    for op_id in OPERATOR_IDS:
-        try:
-            # Look up fwd_msg_id of the message being replied to (for native Telegram reply)
-            reply_msg_id = None
-            if reply_to_ts:
-                reply_msg_id = await db.get_support_fwd_id(conv_key, reply_to_ts, op_id)
-
-            result = await tg_send(token, op_id, header, reply_markup=op_kb, reply_to_message_id=reply_msg_id)
-            fwd_id = result.get("result", {}).get("message_id")
-            if fwd_id:
-                await db.save_support_map_entry(str(fwd_id), {
-                    "user_id": uid, "conv_key": conv_key, "order_id": order_id
-                })
-                # Save mapping: this message's ts → fwd_id for this operator
-                await db.save_support_fwd_id(conv_key, server_ts, op_id, fwd_id)
-        except Exception as e:
-            log.error(f"Support forward {op_id}: {e}")
-
-    log.info(f"[support] user={uid} order={order_id}")
-
-    try:
-        from owner_routes import notify_owners, OWNER_BOT_TOKEN
-        import re as _re
-        ctx_lbl = f"заказ #{order_id}" if order_id and order_id != "general" else "общий вопрос"
-        # Routing hint for the owner app: tapping the alert opens THIS conversation.
-        _meta = {"conv_key": conv_key,
-                 "order_id": order_id if order_id and order_id != "general" else ""}
-
-        # Check for complaint keywords first
-        text_lower = text.lower()
-        matched = [kw for kw in _COMPLAINT_KEYWORDS
-                   if _re.search(r'\b' + _re.escape(kw), text_lower)]
-
-        text_new = (f"💬 *Новое обращение в поддержку*\n"
-                    f"Клиент: {user_name} (@{username})\n"
-                    f"Контекст: {ctx_lbl}\n"
-                    f"_{text[:100]}_")
-
-        if matched:
-            # Build complaint message with highlighted keywords
-            highlighted = text[:200]
-            for kw in matched:
-                highlighted = _re.sub(
-                    r'\b(' + _re.escape(kw) + r'\w*)',
-                    r"⟨ *\1* ⟩",
-                    highlighted,
-                    flags=_re.IGNORECASE,
-                )
-            text_complaint = (f"⚠️ *Жалоба — ключевые слова*\n"
-                              f"Клиент: {user_name} (@{username})\n"
-                              f"Контекст: {ctx_lbl}\n\n"
-                              f"\"{highlighted}\"")
-
-            # Dedup: users with both support.new + support.complaint ON
-            # get only the complaint version (higher priority)
-            complaint_subs = await db.get_owners_subscribed_to("support.complaint")
-            new_subs = await db.get_owners_subscribed_to("support.new")
-            complaint_set = set(complaint_subs)
-
-            # Send complaint to complaint subscribers
-            await db.insert_notification("support.complaint", text_complaint, meta=_meta)
-            for oid in complaint_subs:
-                try:
-                    result = await tg_send(OWNER_BOT_TOKEN, oid, text_complaint, parse_mode="Markdown")
-                    if not result or not result.get("ok"):
-                        log.error(f"[owner-notif] support.complaint → {oid} TG error: {result}")
-                except Exception as e:
-                    log.error(f"[owner-notif] support.complaint → {oid} failed: {e}")
-
-            # Send regular support.new only to those NOT getting complaint
-            await db.insert_notification("support.new", text_new, meta=_meta)
-            for oid in new_subs:
-                if oid in complaint_set:
-                    continue  # already got the complaint version
-                try:
-                    result = await tg_send(OWNER_BOT_TOKEN, oid, text_new, parse_mode="Markdown")
-                    if not result or not result.get("ok"):
-                        log.error(f"[owner-notif] support.new → {oid} TG error: {result}")
-                except Exception as e:
-                    log.error(f"[owner-notif] support.new → {oid} failed: {e}")
-        else:
-            # No trigger words — just send support.new normally
-            await notify_owners("support.new", text_new, meta=_meta)
-    except Exception as e:
-        log.error(f"[owner-notif] support notification failed: {e}")
-
-    return web.json_response({"ok": True, "ts": server_ts}, headers=CORS_HEADERS)
+# Ручки поддержки клиента (/api/support/…) — в support_routes.py: одна запись
+# на все входы, ответы без служебных полей. Слова жалобы выше нужны ей же.
 
 
 # ── POST /api/review ──────────────────────────────────────────────────────────
@@ -2911,144 +2733,6 @@ def _sniff_image_ext(blob: bytes) -> str | None:
     if blob[4:8] == b"ftyp" and blob[8:12] in (b"heic", b"heix", b"mif1", b"msf1"):
         return ".heic"
     return None
-
-
-# ── POST /api/support/send-image ──────────────────────────────────────────────
-async def handle_support_send_image(request: web.Request) -> web.Response:
-    if request.method == "OPTIONS":
-        return web.Response(status=200, headers=CORS_HEADERS)
-
-    # Не форма — отвечаем отказом, а не падением (audit_auth, 1 окт 2026).
-    try:
-        reader = await request.multipart()
-    except Exception:
-        return web.json_response({"error": "bad_form"}, status=400, headers=CORS_HEADERS)
-    init_data = order_id = caption = ""
-    image_data = None
-    image_ext  = ".jpg"
-
-    async for part in reader:
-        if   part.name == "initData":  init_data  = (await part.read()).decode()
-        elif part.name == "order_id":  order_id   = (await part.read()).decode()
-        elif part.name == "caption":   caption    = (await part.read()).decode()
-        elif part.name == "image":
-            image_data = await part.read()
-            image_ext  = Path(part.filename or "photo.jpg").suffix or ".jpg"
-
-    user = validate_init_data(init_data)
-    if not user:
-        return web.json_response({"error": "auth failed"}, status=401, headers=CORS_HEADERS)
-    if not image_data:
-        return web.json_response({"error": "no image"}, status=400, headers=CORS_HEADERS)
-    if len(image_data) > 5 * 1024 * 1024:
-        return web.json_response({"error": "file too large"}, status=400, headers=CORS_HEADERS)
-
-    uid       = user.get("id")
-    if _rate_limited("upload", uid, 12, 300):
-        log.warning(f"[rl] upload flood from uid={uid}")
-        return _too_many(300)
-    user_name = f"{user.get('first_name', '')} {user.get('last_name', '')}".strip()
-    username  = user.get("username", "—")
-
-    # The extension used to come from the client's filename, and uploads/ is
-    # publicly served — so a support "photo" called evil.html or evil.svg became
-    # attacker-controlled markup hosted on our own origin. Ignore the claimed
-    # name entirely and derive the type from the actual bytes.
-    image_ext = _sniff_image_ext(image_data)
-    if not image_ext:
-        return web.json_response({"error": "not_an_image"}, status=400, headers=CORS_HEADERS)
-
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-    fname    = f"{uuid.uuid4().hex[:12]}{image_ext}"
-    fpath    = UPLOAD_DIR / fname
-    fpath.write_bytes(image_data)
-    url_path = f"/uploads/support/{fname}"
-
-    conv_key  = f"{uid}_{order_id}" if order_id else str(uid)
-    server_ts = datetime.now(timezone.utc).isoformat()
-
-    await db.append_support_msg(conv_key, {
-        "role": "user", "type": "photo", "url": url_path,
-        "caption": caption, "ts": server_ts
-    })
-    await db.support_set_channel(conv_key, "app")
-
-    if order_id and order_id != "general":
-        ctx_line = f"📦 Заказ: #{order_id}"
-    else:
-        ctx_line = "📋 Общий вопрос"
-    # Check user status
-    status_tags = []
-    highlight = False
-    try:
-        user_doc = await db.get_user(uid)
-        if user_doc:
-            if user_doc.get("is_banned"):
-                status_tags.append("🚫 Забанен")
-            if user_doc.get("verify_declined"):
-                status_tags.append("❌ Верификация отклонена")
-                highlight = True
-            elif user_doc.get("verify_requested") and not _is_vetted(user_doc):
-                status_tags.append("⏳ Ожидает верификации")
-                highlight = True
-            elif not _is_vetted(user_doc):
-                status_tags.append("🔴 Не верифицирован")
-    except Exception:
-        pass
-    if status_tags:
-        joined = " | ".join(status_tags)
-        status_line = ("\n⚠️ " + joined) if highlight else ("\n" + joined)
-    else:
-        status_line = ""
-    header_caption = (
-        f"📸 Фото\n"
-        f"{ctx_line}\n"
-        f"👤 {user_name} (@{username}, ID: {uid})"
-        + status_line
-        + (f"\n💬 {caption}" if caption else "")
-    )
-    token = SUPPORT_BOT_TOKEN or BOT_TOKEN
-    for op_id in OPERATOR_IDS:
-        try:
-            result = await tg_send_photo(token, op_id, str(fpath), header_caption)
-            fwd_id = result.get("result", {}).get("message_id")
-            if fwd_id:
-                await db.save_support_map_entry(str(fwd_id), {
-                    "user_id": uid, "conv_key": conv_key, "order_id": order_id
-                })
-        except Exception as e:
-            log.error(f"Support photo forward {op_id}: {e}")
-
-    log.info(f"[support-img] user={uid} file={fname}")
-    return web.json_response({"ok": True, "ts": server_ts, "url": url_path}, headers=CORS_HEADERS)
-
-
-# ── GET /api/support/messages ─────────────────────────────────────────────────
-async def handle_support_messages(request: web.Request) -> web.Response:
-    if request.method == "OPTIONS":
-        return web.Response(status=200, headers=CORS_HEADERS)
-
-    auth = request.headers.get("Authorization", "")
-    if not auth.startswith("tma "):
-        return web.json_response({"error": "missing auth"}, status=401, headers=CORS_HEADERS)
-
-    user = validate_init_data(auth[4:])
-    if not user:
-        return web.json_response({"messages": []}, headers=CORS_HEADERS)
-
-    uid      = user.get("id")
-    conv_key = request.query.get("conv_key", "")
-    # Keys are "<uid>" or "<uid>_<order_id>". A bare startswith() also matched a
-    # longer id with the same prefix — uid 12345 could read 123456's thread.
-    if conv_key != str(uid) and not conv_key.startswith(f"{uid}_"):
-        return web.json_response({"error": "forbidden"}, status=403, headers=CORS_HEADERS)
-
-    conversation = await db.get_support_conv(conv_key)
-    after = request.query.get("after", "")
-    if after:
-        conversation = [m for m in conversation if m.get("ts", "") > after]
-
-    return web.json_response({"messages": conversation}, headers=CORS_HEADERS)
 
 
 # ── GET /api/points-history ───────────────────────────────────────────────────
@@ -3281,12 +2965,6 @@ def build_app() -> web.Application:
     app.router.add_get(            "/api/crypto/receipt/{oid}",  handle_crypto_receipt_pdf)
     app.router.add_route("OPTIONS", "/api/cancel-order",       handle_cancel_order)
     app.router.add_post(           "/api/cancel-order",        handle_cancel_order)
-    app.router.add_route("OPTIONS", "/api/support/send",       handle_support_send)
-    app.router.add_post(           "/api/support/send",        handle_support_send)
-    app.router.add_route("OPTIONS", "/api/support/send-image", handle_support_send_image)
-    app.router.add_post(           "/api/support/send-image",  handle_support_send_image)
-    app.router.add_route("OPTIONS", "/api/support/messages",   handle_support_messages)
-    app.router.add_get(            "/api/support/messages",    handle_support_messages)
     app.router.add_route("OPTIONS", "/api/points-history",     handle_points_history)
     app.router.add_get(            "/api/points-history",      handle_points_history)
     # Owner dashboard routes (/api/owner/*). Kept in a separate module so the
@@ -3300,6 +2978,14 @@ def build_app() -> web.Application:
         log.warning("⚠️  AMBAR_OWNER_BOT_TOKEN not set — /api/owner/* will 401 on every request!")
     install_validator(validate_owner_init_data)
     setup_owner_routes(app)
+    # Поддержка: переписки клиента, панели оператора и STAR. Модулю отдаём сами
+    # себя — подпись клиента, лимиты и отправку в телеграм он берёт отсюда.
+    try:
+        import sys as _sys
+        import support_routes
+        support_routes.setup(app, _sys.modules[__name__])
+    except Exception as e:
+        _setup_failed("support", e)
     # Self-serve broadcast (owner sends promos from ambar star) — same auth.
     try:
         import broadcast_routes

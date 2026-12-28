@@ -1,0 +1,74 @@
+/* ═══ Место экрана поддержки на страницах AMBAR ═══
+   Выше — стили пакета без правок. Здесь только то, чего в макете не было:
+   шрифты из папки приложения, размеры экрана на каждой из трёх страниц и
+   несколько строк, которые появились вместе с настоящими данными. */
+@font-face{font-family:RSMan;font-style:normal;font-weight:400 800;font-display:swap;
+ src:url(fonts/xn7gYHE41ni1AdIRggOxSvfedN62Zw.woff2) format("woff2");unicode-range:U+0400-052F,U+2116}
+@font-face{font-family:RSMan;font-style:normal;font-weight:400 800;font-display:swap;
+ src:url(fonts/xn7gYHE41ni1AdIRggexSvfedN4.woff2) format("woff2");unicode-range:U+0000-00FF,U+2000-206F}
+@font-face{font-family:RSNums;font-style:normal;font-weight:400 700;font-display:swap;
+ src:url(fonts/V8mDoQDjQSkFtoMM3T6r8E7mPbF4C_k3HqU.woff2) format("woff2")}
+
+.as-host{--as-space:0px;--as-round:0px;--as-h:100%;min-width:0;min-height:0}
+.as-host[hidden]{display:none!important}
+
+/* Клиент: экран поверх приложения, высота — видимая часть окна над клавиатурой. */
+.as-host-client{position:fixed;left:0;right:0;top:0;height:var(--support-height,100dvh);
+ transform:translateY(var(--support-offset,0px));z-index:300;background:#0f0f1b;overflow:hidden;
+ --as-pad:var(--safe-top,0px);--as-bottom:var(--safe-bottom,0px)}
+.as-host-client.as-kb{--as-bottom:0px}
+.as-host-client #as-support .as-ui{box-shadow:none}
+
+/* Оператор: экран занимает тело окна «Поддержка», шапка окна — страницы. */
+.as-host-op{flex:1;display:flex;flex-direction:column;--as-bottom:var(--safe-bottom,0px)}
+.as-host-op.as-kb{--as-bottom:0px}
+.as-host-op #as-support{flex:1;min-height:0;height:auto;width:100%}
+.as-host-op #as-support .as-stage{max-width:none}
+.as-host-op #as-support .as-ui{width:100%;max-width:none;box-shadow:none}
+.as-host-op #as-support .as-queue>.as-header{display:none}
+
+/* STAR: раздел «Чаты» во всю страницу — список и переписка только для чтения. */
+.as-host-star{flex:1;display:flex;flex-direction:column}
+.as-host-star #as-support{flex:1;min-height:0;height:auto;width:100%}
+.as-host-star #as-support .as-stage{max-width:none}
+.as-host-star #as-support .as-ui{width:100%;max-width:none;box-shadow:none}
+
+/* Заголовок переписки клиента — кнопка: открывает «Мои обращения». */
+#as-support .as-title{justify-content:flex-start;gap:8px;min-height:44px;border-radius:14px;font-weight:inherit}
+#as-support .as-title>.as-grow{display:block}
+#as-support .as-title-more{display:inline-flex;align-items:center;gap:6px;flex:none;color:var(--dim)}
+
+/* Служебные строки ленты у сотрудников и подгрузка старых сообщений. */
+#as-support .as-date.as-event{font-weight:500;margin:12px auto;text-align:center;max-width:100%}
+#as-support .as-date.as-older{margin:8px auto 4px}
+#as-support .as-date.as-older:before,#as-support .as-date.as-older:after{display:none}
+
+/* Планшет оператора и широкий экран STAR: переписка не выбрана. */
+#as-support .as-idle{justify-content:center}
+/* STAR: переписки нет — шапка со стрелкой сверху, знак по центру остального места. */
+#as-support .as-gone{justify-content:flex-start}
+#as-support .as-gone>.as-blank{flex:1;height:auto;min-height:0}
+
+/* Очередь, пока сервер не ответил: заготовки строк своего размера. */
+#as-support .as-ghosts{padding-top:44px}
+#as-support .as-ghosts i{display:block;height:78px;margin:7px 0;border-radius:18px;background:#161623;
+ border:1px solid #ffffff10;animation:as-breathe 1.1s alternate infinite}
+#as-support .as-more{display:flex;width:100%;margin:10px 0 0;background:#1a181d;box-shadow:inset 0 0 0 1px #3a3230}
+#as-support .as-more:disabled{opacity:.55}
+
+/* Фото приходит по защищённой ссылке: до ответа — заготовка, при сбое — знак повтора. */
+#as-support img[data-aid]{background:#1d1c30;animation:as-breathe 1.1s alternate infinite}
+#as-support img[data-aid][data-fail]{animation:none;background:#1d1c30 center/30px no-repeat
+ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e8c98a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5'/%3E%3C/svg%3E")}
+
+/* Запись грузится по нажатию: кольцо на самой кнопке. */
+#as-support .as-vplay.as-vload{position:relative}
+#as-support .as-vplay.as-vload svg{opacity:.35}
+#as-support .as-vplay.as-vload:after{content:"";position:absolute;inset:5px;border-radius:50%;
+ border:2px solid #241b1033;border-top-color:#241b10;animation:as-host-spin .8s linear infinite}
+@keyframes as-host-spin{to{transform:rotate(360deg)}}
+
+@media(prefers-reduced-motion:reduce){
+ #as-support .as-ghosts i,#as-support img[data-aid]{animation:none}
+ #as-support .as-vplay.as-vload:after{animation-duration:2.4s}
+}

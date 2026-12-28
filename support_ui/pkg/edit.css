@@ -1,0 +1,124 @@
+/* Isolate the dimmed chat from the crisp message and the action surface. */
+#as-support .as-curtain{
+ position:absolute;inset:0;z-index:6;overflow:hidden;overscroll-behavior:contain;
+ -webkit-touch-callout:none;user-select:none;-webkit-user-select:none
+}
+#as-support .as-curtain::before{
+ content:"";position:absolute;inset:0;pointer-events:none;background:rgba(2,2,7,.47);
+ -webkit-backdrop-filter:blur(9px) saturate(1.14);backdrop-filter:blur(9px) saturate(1.14);
+ animation:as-fade .17s
+}
+#as-support .as-picked{visibility:hidden}
+#as-support .as-lift{
+ position:absolute;pointer-events:none;z-index:1;border-radius:var(--r) var(--r) var(--r) 6px;
+ box-shadow:0 3px 8px #0002,0 15px 36px #0004
+}
+#as-support .as-lift:not(.as-own){border-radius:var(--r) var(--r) 6px var(--r)}
+#as-support .as-lift .as-bubble{width:100%;max-width:none;box-shadow:inset 0 1px #ffffff17;filter:brightness(1.17)}
+#as-support .as-lift.as-trimmed{overflow:hidden;mask-image:linear-gradient(#000 79%,transparent);-webkit-mask-image:linear-gradient(#000 79%,transparent)}
+#as-support .as-popmenu{
+ --rim:27px;--from-x:5%;--from-y:0%;--reflection:rgba(166,172,225,.095);
+ position:absolute;z-index:2;min-height:0;width:max-content;min-width:min(196px,66cqw);max-width:min(268px,92cqw);
+ border-radius:var(--rim);padding:6px;isolation:isolate;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;
+ background-color:rgb(45 45 49 / .98);color:#f9f9fa;
+ background-image:radial-gradient(105% 105% at var(--from-x) var(--from-y),var(--reflection),transparent 94%),
+  linear-gradient(155deg,#ffffff0b,transparent 51%,#ffffff04);
+ box-shadow:0 0 0 .5px #0005,inset 0 .5px 1px #ffffff26,inset 0 -1px 2px #ffffff0d,0 3px 8px #0002,0 15px 38px -6px #0006;
+}
+#as-support .as-popmenu::-webkit-scrollbar{display:none}
+#as-support .as-lift.as-own+.as-popmenu{--from-x:95%;--reflection:rgba(244,205,156,.105)}
+#as-support .as-popmenu.as-above{--from-y:100%}
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+ #as-support .as-popmenu{
+  background-color:rgba(59,59,63,.67);
+  -webkit-backdrop-filter:blur(30px) saturate(1.7) brightness(1.25);
+  backdrop-filter:blur(30px) saturate(1.7) brightness(1.25)
+ }
+}
+@supports ((mask-composite:exclude) or (-webkit-mask-composite:xor)){
+ #as-support .as-popmenu::before,#as-support .as-choice-glow::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:linear-gradient(139deg,#ffffff63 0%,#ffffff1a 20%,#ffffff08 49%,#ffffff12 74%,#ffffff48);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude
+ }
+}
+#as-support .as-choice-glow{
+ position:absolute;left:6px;right:6px;top:0;height:var(--choice-h,46px);pointer-events:none;border-radius:22px;
+ background:linear-gradient(125deg,#ffffff29,#ffffff19);opacity:0;
+ transform:translateY(var(--choice-y,0px)) scale(.94);transition:opacity .12s,transform .16s var(--smooth),height .14s var(--smooth)
+}
+#as-support .as-choice-glow::before{opacity:.42}
+#as-support .as-popmenu.as-tracking .as-choice-glow{opacity:1;transform:translateY(var(--choice-y)) scale(1)}
+#as-support .as-choice{
+ position:relative;display:flex;align-items:center;justify-content:flex-start;gap:13px;
+ padding:10px 20px 10px 14px;min-height:46px;width:100%;text-align:left;
+ font:450 16px/1.28 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
+ letter-spacing:-.023em;border-radius:22px;color:inherit;overflow-wrap:anywhere
+}
+#as-support .as-choice span{flex:1;min-width:0}
+#as-support .as-choice svg{color:inherit;stroke-width:1.7;opacity:.98}
+#as-support .as-choice[data-act^="discard"]{color:#ff8785}
+#as-support .as-choice[data-act^="discard"]::before{
+ content:"";position:absolute;top:0;left:14px;right:14px;height:1px;background:#ffffff1e
+}
+#as-support .as-choice:active:not(:disabled){transform:scale(.982);opacity:.94}
+#as-support .as-choice.as-pointed svg{animation:as-press-symbol .22s var(--smooth)}
+@keyframes as-press-symbol{0%{transform:scale(.93)}65%{transform:scale(1.06)}100%{transform:scale(1)}}
+@media(hover:hover){#as-support .as-was:hover{background:#fff1}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #as-support .as-popmenu{background:#303034;backdrop-filter:none;-webkit-backdrop-filter:none}
+ #as-support .as-curtain::before{background:#020207d6;backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+#as-support .as-body:active:not(:disabled){opacity:1;transform:none}
+#as-support .as-stamp{white-space:nowrap}
+#as-support .as-edited{font:500 11px/1.36 RSMan,sans-serif;letter-spacing:-.01em;margin-right:2px}
+#as-support .as-bubble:has(.as-audit){min-width:min(225px,76%)}
+#as-support .as-audit{margin:0 6px 5px;background:#09091855;border-radius:12px;overflow:hidden}
+#as-support .as-was{width:100%;min-height:42px;color:#c4becf;font-size:12px;font-weight:520;padding:4px 9px;gap:6px}
+#as-support .as-was b,#as-support .as-was svg:first-child{color:var(--accent)}
+#as-support .as-was span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#as-support .as-was svg:last-child{transition:transform .22s var(--smooth)}
+#as-support .as-was[aria-expanded=true] svg:last-child{transform:rotate(-180deg)}
+#as-support .as-history{display:grid;grid-template-rows:0fr;transition:grid-template-rows .29s var(--smooth)}
+#as-support .as-history>div{overflow:hidden;min-height:0}
+#as-support .as-was[aria-expanded=true]+.as-history{grid-template-rows:1fr}
+#as-support .as-revision{position:relative;overflow-wrap:anywhere;padding:6px 11px 11px 27px;text-align:left;font-size:12px;color:#c8c3d4}
+#as-support .as-revision:before{content:"";position:absolute;left:13px;top:12px;width:6px;height:6px;border-radius:50%;background:#a39cb5}
+#as-support .as-revision:not(:last-child):after{content:"";position:absolute;left:15px;top:22px;bottom:-9px;width:1px;background:#a39cb54d}
+#as-support .as-revision:last-child:before{background:var(--accent)}
+#as-support .as-revision:last-child b{color:var(--accent)}
+#as-support .as-revision small{font-size:11px;margin:1px 0 4px;color:#bcb6c9}
+#as-support .as-revision p{font-size:14px;white-space:pre-wrap;color:var(--ink)}
+#as-support .as-editing .as-bubble{border-color:#ebcb8788;box-shadow:0 0 0 2px #ebcb8717}
+#as-support .as-in-edit .as-reply{visibility:hidden;pointer-events:none}
+#as-support .as-editbar{display:flex;align-items:center;color:var(--accent);gap:10px;padding:0 2px 7px 10px;font-size:13px;animation:as-pop .23s var(--smooth)}
+#as-support .as-editbar .as-grow{border-left:2px solid var(--accent);padding-left:10px}
+#as-support .as-editbar small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+#as-support .as-editbar button{background:#fff1;width:38px;height:38px}
+#as-support .as-editbox .as-warning{margin-bottom:8px}
+#as-support .as-editbox .as-send{animation:as-pop .22s var(--smooth)}
+#as-support .as-star-tag{color:var(--accent);border-radius:13px;padding:6px 10px;background:#eac78613;letter-spacing:.08em;font:650 12px RSNums,sans-serif}
+#as-support .as-readonly{justify-content:center;gap:7px;padding-block:16px;color:#c1bbcf;font-size:13px}
+#as-support .as-readonly svg{color:var(--accent)}
+#as-support .as-option .as-grow{overflow-wrap:anywhere}
+#as-support .as-option .as-grow small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:382px){#as-support .as-roles svg{display:none}#as-support .as-tools button{padding-inline:7px}}
+@container ui (max-height:390px){
+ #as-support .as-editbar{padding-block:0 4px}
+ #as-support .as-editbar small{display:none}
+ #as-support .as-editbar button{height:34px}
+ #as-support .as-choice{min-height:42px}
+}
+
+
+#as-support .as-was strong{display:none;flex:1;font-weight:640}
+#as-support .as-was[aria-expanded=true]>strong{display:block}
+#as-support .as-was[aria-expanded=true]>:is(b,span){display:none}
+#as-support .as-was{min-height:44px}
+#as-support .as-was[aria-expanded=true]{color:var(--accent)}
+#as-support .as-history{overflow-anchor:none}
+#as-support .as-audit{overflow-anchor:none}
+#as-support .as-readonly{padding-bottom:max(16px,var(--as-bottom,0px))}
+#as-support .as-chat:has(.as-history) .as-body .as-edited{font-weight:600}

@@ -10,6 +10,7 @@ stock.json
 support_messages.json
 support_map.json
 uploads/
+support_private/
 .claude/
 *.bak
 

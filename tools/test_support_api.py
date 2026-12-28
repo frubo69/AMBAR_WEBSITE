@@ -21,11 +21,16 @@
      истории правок; номера телеграма нет ни в одном сообщении;
   И. «клиент ждёт 15 минут» — один раз на ожидание; недоделанная рассылка
      доделывается после перезапуска; старые переписки встают в очередь;
-  К. порчи: каждая ломает одно правило и должна быть поймана пунктом.
+  К. расшифровка голосового: очередь, одна запись за раз, повторы через 5 и 30
+     секунд, «не удалось» после третьей попытки; меняются только текст, его
+     статус и версия сообщения; движок подменён — что он «услышал», задаёт тест;
+  Л. номера телеграма нет ни в одном сообщении за весь прогон;
+  М. порчи: каждая ломает одно правило и должна быть поймана пунктом.
 
     python3 tools/test_support_api.py [--без-порч]
 """
 import asyncio, inspect, io, json, os, re, struct, subprocess, sys, tempfile, zlib
+from types import SimpleNamespace
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -46,7 +51,7 @@ from aiohttp.test_utils import TestClient, TestServer              # noqa: E402
 from mongomock_motor import AsyncMongoMockClient                   # noqa: E402
 import db, api_server, owner_auth, owner_routes, operator_routes   # noqa: E402
 import support_core as sc, support_routes as sr, support_tg as stg  # noqa: E402
-import support_inbox, support_voice, verify_nag                    # noqa: E402
+import support_inbox, support_stt, support_voice, verify_nag       # noqa: E402
 
 FAIL, ВСЕГО, ТИХО = [], [0], [False]
 ГЛАВНЫЙ, ПОДДЕРЖКА = "111:test", "222:test"
@@ -64,6 +69,34 @@ FAIL, ВСЕГО, ТИХО = [], [0], [False]
 ВЛАДЕЛЬЦАМ = []          # (событие, текст)
 СБОЙ = set()             # токены, которыми сейчас «не отправляется»
 КЛ = [None]
+ДВИЖОК = {}              # подменный движок расшифровки: есть ли он, что «услышит», сколько раз его звали
+
+
+async def _stt_pcm(path):
+    """Вместо ffmpeg: запись «раскодирована»."""
+    ДВИЖОК["читал"] += 1
+    r = ДВИЖОК["звук"]
+    if isinstance(r, BaseException):
+        raise r
+    return r
+
+
+async def _stt_engine(pcm):
+    """Вместо модели: что «услышал» движок — по очереди из ДВИЖОК["ответы"]."""
+    ДВИЖОК["слушал"] += 1
+    r = ДВИЖОК["ответы"].pop(0) if ДВИЖОК["ответы"] else "Привезите лёд"
+    if isinstance(r, BaseException):
+        raise r
+    return r
+
+
+class _Журнал(logging.Handler):
+    def __init__(self):
+        super().__init__()
+        self.строки = []
+
+    def emit(self, r):
+        self.строки.append(r.getMessage())
 
 
 def eq(name, got, want):
@@ -147,6 +180,12 @@ async def мир():
     support_inbox._tg = _inbox_tg
     owner_routes.notify_owners = _notify_owners
     verify_nag._quiet = lambda now=None: False
+    # Движка расшифровки в тесте нет: вместо ffmpeg и модели — подмены, а всё,
+    # что вокруг них (очередь, сроки, чистка текста), настоящее.
+    ДВИЖОК.update(есть=False, ответы=[], звук=b"\0" * 32000, читал=0, слушал=0)
+    ДВИЖОК.setdefault("запуск", support_stt._engine)       # настоящий запуск движка — для пунктов о запоре
+    support_stt.available = lambda: ДВИЖОК["есть"]
+    support_stt._pcm, support_stt._engine = _stt_pcm, _stt_engine
     await sc.ensure_indexes()
     await db.upsert_user(МАРК, first_name="Марк", username="mark_test", phone_verified="+971500000001")
     await db.upsert_user(ЛЕЯ, first_name="Лея", username="—")
@@ -869,12 +908,270 @@ async def _сценарий():
        ([s for s, _ in out] == [200] * 30, sorted(b["message"]["seq"] for _, b in out) == list(range(2, 32)),
         len(d["messages"])), (True, True, 31))
 
-    раздел("── К. Номер телеграма ───────────────────────────────────────────────────")
+    await _расшифровка(кгет, ответы_клиенту)
+
+    раздел("── Л. Номер телеграма ───────────────────────────────────────────────────")
     номера = [str(x) for x in (МАРК, ЛЕЯ, ТИМ, НИК, АДА, 700050, 700051)]
     eq("за весь прогон номера клиента нет ни в одном сообщении телеграма",
        ([t["text"][:60] for t in ВСЁ_ТГ if any(n in t["text"] or n in " ".join(_надписи(t["kb"])) for n in номера)],
         len(ВСЁ_ТГ) > 40), ([], True))
     eq("и ни в одном письме владельцам", [x[:60] for _, x in ВЛАДЕЛЬЦАМ if any(n in x for n in номера)], [])
+
+
+def _разница(a, b):
+    """Что в записи переписки изменилось, кроме положенного расшифровке."""
+    a, b = a or {}, b or {}
+    можно = {"revision", "change_cursor", "changes", "stt", "messages"}
+    в_сообщении = {"transcript_status", "transcript", "version", "stt_due", "stt_tries"}
+    out = sorted(k for k in set(a) | set(b) if k not in можно and a.get(k) != b.get(k))
+    ma, mb = a.get("messages") or [], b.get("messages") or []
+    if len(ma) != len(mb):
+        out.append("messages.length")
+    for i, (x, y) in enumerate(zip(ma, mb)):
+        out += [f"messages.{i}.{k}" for k in sorted(set(x) | set(y)) if k not in в_сообщении and x.get(k) != y.get(k)]
+    return out
+
+
+async def _расшифровка(кгет, ответы_клиенту):
+    """К. Расшифровка голосового. Часы свои (now), движок подменён."""
+    раздел("── К. Расшифровка голосового ────────────────────────────────────────────")
+    НК = f"{НИК}_general"
+    начало, Т, СЕК = len(ответы_клиенту), sc.now_ms(), 1000
+    ТЕКСТ = "Привезите, пожалуйста, лёд"
+
+    async def принять(data):
+        """Запись принята без ffmpeg: расшифровке всё равно, чем её проверяли."""
+        aid = "v" + os.urandom(10).hex() + "w"
+        support_voice.DIR.mkdir(parents=True, exist_ok=True)
+        (support_voice.DIR / f"{aid}.webm").write_bytes(data)
+        return {"attachment_id": aid, "duration_ms": 4000, "waveform": [9] * 48}
+
+    async def шлёт(cmid, кто="ник"):
+        s, b = await форма(кто, "/api/support/send-voice", {"client_msg_id": cmid}, b"\x1aE\xdf\xa3" + cmid.encode(), "audio")
+        ответы_клиенту.append(b)
+        return сбщ(b)
+
+    async def клиенту(m, кто="ник", key=НК):
+        s, t = await кгет(кто, "/api/support/thread", key=key)
+        return next((x for x in (t.get("messages") or []) if x.get("id") == m.get("id")), {})
+
+    async def сотруднику(m, кто="оператор"):
+        путь, q = ("/api/operator/support/open", {"as": "Олеся"}) if кто == "оператор" else ("/api/owner/support/open", {})
+        s, t = await гет(кто, путь, key=НК, **q)
+        return next((x for x in (t.get("messages") or []) if x.get("id") == m.get("id")), {})
+
+    def вид(m):
+        return m.get("transcript_status"), m.get("transcript"), m.get("version")
+
+    async def очередь():
+        return [(k, mid) for k, mid, _due in await sc.stt_queue()]
+
+    async def одна(cmid, ответ=None, звук=None, файл=True):
+        """Одно голосовое через фон. → (статус и текст, сколько раз читали запись,
+        сколько раз слушал движок, что осталось в очереди)."""
+        m = await шлёт(cmid)
+        ДВИЖОК.update(ответы=[] if ответ is None else [ответ], звук=b"\0" * 32000 if звук is None else звук,
+                      читал=0, слушал=0)
+        if not файл:
+            for f in support_voice.DIR.glob((m.get("attachment_id") or "нет") + ".*"):
+                f.unlink()
+        await sr._stt_once(Т)
+        return вид(await клиенту(m))[:2], ДВИЖОК["читал"], ДВИЖОК["слушал"], await очередь()
+
+    # Запор движка: на сервере — без сети и без прав сервера; запереть нечем — не запускать.
+    def запор(платформа, кто, есть):
+        """support_stt._cage() на машине с такой системой, пользователем и набором программ."""
+        было = support_stt.sys, support_stt.os, support_stt.shutil
+        support_stt.sys = SimpleNamespace(platform=платформа)
+        support_stt.os = SimpleNamespace(geteuid=lambda: кто)
+        support_stt.shutil = SimpleNamespace(which=lambda n: "/usr/bin/" + n if n in есть else None)
+        try:
+            return support_stt._cage()
+        finally:
+            support_stt.sys, support_stt.os, support_stt.shutil = было
+
+    async def запуск(cage):
+        """Настоящий _engine с подменённым запором: что и с каким окружением он запустил бы."""
+        пуски = []
+
+        async def _exec(cmd, *, data=None, timeout=0, env=None):
+            пуски.append((list(cmd), env))
+            return b'{"text": "ok", "lang": "ru"}'
+        было = support_stt._cage, support_stt._exec, support_stt.shutil
+        support_stt._cage, support_stt._exec = (lambda: cage), _exec
+        support_stt.shutil = SimpleNamespace(which=lambda n: "/usr/bin/" + n)      # на машине есть всё, как на сервере
+        try:
+            try:
+                итог = await ДВИЖОК["запуск"](b"\0" * 32000)
+            except Exception as e:                       # noqa: BLE001
+                итог = type(e).__name__
+        finally:
+            support_stt._cage, support_stt._exec, support_stt.shutil = было
+        return итог, пуски
+
+    на_сервере = запор("linux", 0, {"unshare", "setpriv"}) or []
+    eq("сервер (Linux, root): движок запускается в пространстве без сети и не от root, без групп и без права вернуть права",
+       (на_сервере[:4], [x.split("=")[0] for x in на_сервере[4:]],
+        [x for x in на_сервере if x.startswith(("--reuid=", "--regid=")) and x.split("=")[1] in ("0", "root")]),
+       (["unshare", "--net", "--", "setpriv"], ["--reuid", "--regid", "--clear-groups", "--no-new-privs"], []))
+    eq("запереть нечем — запора нет: Linux не от root, Linux без unshare, без setpriv; машина разработчика — без запора",
+       (запор("linux", 1000, {"unshare", "setpriv"}), запор("linux", 0, {"setpriv"}), запор("linux", 0, {"unshare"}),
+        запор("darwin", 501, set())), (None, None, None, []))
+    итог, пуски = await запуск(None)
+    eq("запора нет — движок не запускается вовсе, запись ждёт следующей попытки", (итог, пуски), ("Busy", []))
+    итог, пуски = await запуск(["unshare", "--net", "--", "setpriv", "--reuid=65534"])
+    cmd, env = пуски[0] if пуски else ([], {})
+    eq("с запором: команда начинается с него; окружение своё — ключей и настроек сервера в нём нет, телеметрия "
+       "библиотеки выключена, модель берётся только с диска",
+       (итог, cmd[:5], "-I" in cmd, sorted(env or ["всё окружение сервера"])),
+       ("ok", ["unshare", "--net", "--", "setpriv", "--reuid=65534"], True,
+        ["HF_HUB_OFFLINE", "HOME", "LANG", "OMP_NUM_THREADS", "ORT_DISABLE_TELEMETRY", "PATH"]))
+    eq("за запором: кончится память — первым снимут движок, а не базу и не сайт; процессор движок уступает сайту",
+       cmd[5:12], ["choom", "-n", "1000", "--", "nice", "-n", "10"])
+
+    # Голосовое из раздела Д (оно есть, когда на машине есть ffmpeg) принято без движка.
+    раньше = [(d["conv_key"], m["id"]) for d in await db._db.support_messages.find({}).to_list(None)
+              for m in sc.messages_of(d) if m["type"] == "voice" and m.get("transcript_status") == "off"]
+    настоящие = support_voice.available, support_voice.accept
+    support_voice.available, support_voice.accept = (lambda: True), принять
+    try:
+        s, b = await кгет("ник", "/api/support/threads")
+        eq("движка расшифровки нет — страница о расшифровке не знает", (b.get("features") or {}).get("transcript"), False)
+        г0 = await шлёт("s0")
+        eq("голосовое без движка: текста не ждёт, в очередь не встало, фону делать нечего",
+           (вид(г0), await очередь(), await sr._stt_once(Т)), (("off", "", 1), [], False))
+
+        ДВИЖОК["есть"] = True
+        s, b = await кгет("ник", "/api/support/threads")
+        eq("движок есть — расшифровка включена", (b.get("features") or {}).get("transcript"), True)
+        г1 = await шлёт("s1")
+        eq("голосовое с движком ждёт текста и стоит в очереди",
+           (вид(г1), await очередь()), (("pending", "", 1), [(НК, г1.get("id"))]))
+
+        s, t = await кгет("ник", "/api/support/thread", key=НК)
+        курсор = t.get("change_cursor") or 0
+        s, t = await гет("оператор", "/api/operator/support/open", key=НК, **{"as": "Олеся"})
+        курсор_оп = (t.get("state") or {}).get("change_cursor") or 0
+        ДВИЖОК["ответы"] = ["  Привезите,   пожалуйста,\n лёд  "]
+        ловец, уровень = _Журнал(), sr.log.level
+        sr.log.addHandler(ловец); sr.log.setLevel(logging.INFO); logging.disable(logging.NOTSET)
+        до, тг, вл = await sc.thread_doc(НК), len(ВСЁ_ТГ), len(ВЛАДЕЛЬЦАМ)
+        try:
+            сделал = await sr._stt_once(Т)
+        finally:
+            logging.disable(logging.CRITICAL); sr.log.removeHandler(ловец); sr.log.setLevel(уровень)
+        после = await sc.thread_doc(НК)
+        eq("фон взял запись, движок слушал её один раз, очередь пуста", (сделал, ДВИЖОК["слушал"], await очередь()), (True, 1, []))
+        eq("расшифровка поменяла только текст, его статус и версию сообщения: время, ожидание, место в очереди, "
+           "непрочитанное и последняя строка — прежние", _разница(до, после), [])
+        eq("в телеграм и владельцам из-за расшифровки не ушло ничего", (len(ВСЁ_ТГ) - тг, len(ВЛАДЕЛЬЦАМ) - вл), (0, 0))
+        eq("в журнале — итог и время, без текста записи и без клиента",
+           (len(ловец.строки), [x for x in ловец.строки if "лёд" in x or "Привезите" in x or str(НИК) in x]), (1, []))
+        у_кл = await клиенту(г1)
+        eq("клиенту: то же сообщение, текст готов, версия 2; лишние пробелы и переводы строк убраны; «изменено» нет",
+           (вид(у_кл), у_кл.get("seq") == г1.get("seq"), у_кл.get("edited_at")), (("ready", ТЕКСТ, 2), True, None))
+        у_оп, у_вл = await сотруднику(г1), await сотруднику(г1, "владелец")
+        eq("оператор и владелец видят текст; «изменено» и истории правок у голосового нет",
+           ([вид(x)[:2] for x in (у_оп, у_вл)], [(x.get("edited_at"), x.get("can_view_history")) for x in (у_оп, у_вл)]),
+           ([("ready", ТЕКСТ)] * 2, [(None, False)] * 2))
+        s, t = await кгет("ник", "/api/support/thread", key=НК, after_change=курсор, after_seq=г1.get("seq") or 0)
+        eq("открытой странице клиента текст приходит событием, нового сообщения при этом нет",
+           ([(c.get("type"), c.get("message_id") == г1.get("id"), вид(c.get("message") or {})) for c in t.get("changes") or []],
+            t.get("messages")), ([("transcript_updated", True, ("ready", ТЕКСТ, 2))], []))
+        s, t = await гет("оператор", "/api/operator/support/open", key=НК, after_change=курсор_оп,
+                         after_seq=г1.get("seq") or 0, **{"as": "Олеся"})
+        eq("и открытой панели оператора — тоже", [(c.get("type"), вид(c.get("message") or {})[:2]) for c in t.get("changes") or []],
+           [("transcript_updated", ("ready", ТЕКСТ))])
+        eq("опоздавший итог готовый текст не затирает",
+           (await sc.stt_publish(НК, г1.get("id"), у_оп.get("attachment_id"), text="другое"), вид(await клиенту(г1))),
+           ("", ("ready", ТЕКСТ, 2)))
+
+        г2 = await шлёт("s2")
+        eq("итог по другой записи к сообщению не пристаёт",
+           (await sc.stt_publish(НК, г2.get("id"), "v" + "0" * 20 + "w", text="чужое"), вид(await клиенту(г2))),
+           ("", ("pending", "", 1)))
+        ДВИЖОК.update(ответы=[support_stt.Busy("x")] * 3, слушал=0)
+        ход = []
+        for сдвиг in (0, 1, 5, 6, 35):                 # секунд от первой попытки
+            ход.append((await sr._stt_once(Т + сдвиг * СЕК), ДВИЖОК["слушал"], вид(await клиенту(г2))[0]))
+        eq("движок не справился: повтор через 5 секунд, потом через 30, после третьей попытки — «не удалось»; "
+           "раньше срока запись не берут", ход,
+           [(True, 1, "pending"), (False, 1, "pending"), (True, 2, "pending"), (False, 2, "pending"), (True, 3, "failed")])
+        eq("после отказа: очередь пуста, текста нет, версия выросла — страница узнает", (await очередь(), вид(await клиенту(г2))),
+           ([], ("failed", "", 2)))
+
+        eq("в записи тишина — «не удалось» сразу, без повторов", await одна("s3", "   "), (("failed", ""), 1, 1, []))
+        eq("подпись из ролика вместо речи («Субтитры сделал…») — не слова клиента",
+           await одна("s4", "Субтитры сделал DimaTorzok"), (("failed", ""), 1, 1, []))
+        eq("то же с «Продолжение следует…»", await одна("s5", "Продолжение следует..."), (("failed", ""), 1, 1, []))
+        eq("а фраза клиента с такими же словами остаётся", await одна("s6", "Спасибо за просмотр заказа, всё привезли"),
+           (("ready", "Спасибо за просмотр заказа, всё привезли"), 1, 1, []))
+        eq("запись не раскодировалась — «не удалось» сразу, движок не звали", await одна("s7", звук=OSError("x")),
+           (("failed", ""), 1, 0, []))
+        eq("запись короче трети секунды — движок не звали", await одна("s8", звук=b"\0" * 3200), (("failed", ""), 1, 0, []))
+        eq("файла записи нет — «не удалось», ни чтения, ни движка", await одна("s9", файл=False), (("failed", ""), 0, 0, []))
+        eq("длинный текст обрезается до 4000 знаков", len((await одна("s10", "слово " * 2000))[0][1] or ""), 4000)
+
+        г11 = await шлёт("s11")
+        взял = await sc.stt_claim(НК, г11.get("id"), now=Т)
+        eq("взятую запись второй не берёт, пока её держит первый; срок вышел — берёт, и это вторая попытка",
+           ((взял or {}).get("stt_tries"), await sc.stt_claim(НК, г11.get("id"), now=Т + sc.STT_LEASE_MS - 1),
+            await sr._stt_once(Т + 60 * СЕК), ((await sc.stt_claim(НК, г11.get("id"), now=Т + sc.STT_LEASE_MS)) or {}).get("stt_tries")),
+           (1, None, False, 2))
+        eq("итог того, кто держит запись, записывается",
+           (await sc.stt_publish(НК, г11.get("id"), г11.get("attachment_id"), text="Жду у подъезда"), вид(await клиенту(г11))),
+           ("ready", ("ready", "Жду у подъезда", 2)))
+
+        г12 = await шлёт("s12")
+        s, t = await кгет("ник", "/api/support/thread", key=НК)
+        курсор = t.get("change_cursor") or 0
+        await пост("ник", "/api/support/hide", {"key": НК, "message_id": г12.get("id")})
+        ДВИЖОК.update(ответы=["Это было не вам"])
+        await sr._stt_once(Т)
+        s, t = await кгет("ник", "/api/support/thread", key=НК, after_change=курсор, after_seq=0)
+        eq("клиент убрал голосовое до расшифровки: ему текст не приходит ни сообщением, ни событием; сотрудник его видит",
+           ("Это было не вам" in json.dumps(t, ensure_ascii=False), [c.get("type") for c in t.get("changes") or []],
+            вид(await сотруднику(г12))[:2]), (False, ["message_hidden"], ("ready", "Это было не вам")))
+
+        давно = (datetime.now(timezone.utc) - timedelta(days=9)).isoformat()
+        старое = (await sc.append(НК, {"role": "user", "type": "voice", "via": "app", "transcript_status": "off",
+                                      "attachment_id": "v" + "1" * 20 + "w", "duration_ms": 3000, "ts": давно},
+                                  channel="app")).msg
+        неделя = Т - 7 * 86400 * СЕК
+        было, встало = await очередь(), await sc.stt_requeue(неделя)
+        eq("голосовые, принятые без движка, встают в очередь, когда он появился; старше недели — нет",
+           (было, встало, await очередь(), вид(await клиенту(г0)), (await клиенту(старое)).get("transcript_status")),
+           ([], len(раньше) + 1, раньше + [(НК, г0.get("id"))], ("pending", "", 1), "off"))
+        eq("второй проход никого не добавляет", (await sc.stt_requeue(неделя), await очередь()),
+           (0, раньше + [(НК, г0.get("id"))]))
+        for _ in раньше:
+            await sr._stt_once(Т)
+
+        АК = f"{АДА}_general"
+        г13 = await шлёт("s13", "ада")
+        ДВИЖОК.update(ответы=["раз", "два"])
+        порядок = await очередь()
+        await sr._stt_once(Т)
+        eq("очередь: раньше отправленное расшифровывается первым",
+           (порядок, вид(await клиенту(г0))[:2], вид(await клиенту(г13, "ада", АК))[:2], await очередь()),
+           ([(НК, г0.get("id")), (АК, г13.get("id"))], ("ready", "раз"), ("pending", ""), [(АК, г13.get("id"))]))
+        eq("фон доделывает очередь до конца", (await sr._stt_once(Т), await sr._stt_once(Т), вид(await клиенту(г13, "ада", АК))[:2]),
+           (True, False, ("ready", "два")))
+
+        г14 = await шлёт("s14")
+        ДВИЖОК.update(есть=False, читал=0, слушал=0)
+        for сдвиг in (0, 5, 35):
+            await sr._stt_once(Т + сдвиг * СЕК)
+        eq("движок пропал, пока запись ждала: три попытки и «не удалось»; запись при этом никто не читал",
+           (вид(await клиенту(г14))[0], ДВИЖОК["читал"], ДВИЖОК["слушал"], await очередь()), ("failed", 0, 0, []))
+
+        служебное = {"stt", "stt_due", "stt_tries"}
+        s, t = await гет("оператор", "/api/operator/support/open", key=НК, **{"as": "Олеся"})
+        eq("служебные поля расшифровки не уходят ни клиенту, ни оператору",
+           (sorted(ключи(ответы_клиенту[начало:]) & (ЛИШНЕЕ | служебное)), sorted(ключи(t) & служебное)), ([], []))
+    finally:
+        support_voice.available, support_voice.accept = настоящие
+        ДВИЖОК["есть"] = False
 
 
 async def копия_mid(m):
@@ -915,7 +1212,7 @@ async def статус(путь, **q):
         return r.status
 
 
-# ── К. Порчи ─────────────────────────────────────────────────────────────────
+# ── М. Порчи ─────────────────────────────────────────────────────────────────
 def _подмена(mod, имя, a, b):
     """Функция модуля с испорченной строкой."""
     src = inspect.getsource(getattr(mod, имя))
@@ -963,6 +1260,41 @@ def _подмена(mod, имя, a, b):
     ("очередь не слушает, сколько строк просили", sr, "op_queue", "limit=_int(request.query.get(\"limit\"), 60))", "limit=60)"),
     ("прежняя переписка клиента — вся «новая»", sr, "c_thread", "int(seen if seen is not None else (msgs[-1][\"seq\"] if msgs else 0))", "int(seen or 0)"),
     ("строка очереди не знает, чей последний ответ", sr, "_rows", "and st.get(\"last_author\") == sc.staff_principal(sid),", "and False,"),
+    ("голосовое с движком не встаёт в очередь расшифровки", sc, "append", "if new[\"type\"] == \"voice\" and new.get(\"transcript_status\") == \"pending\":", "if False:"),
+    ("расшифровка не поднимает версию сообщения", sc, "stt_publish", "f\"messages.{i}.version\": m[\"version\"] + 1, \"change_cursor\": cc}", "f\"messages.{i}.version\": m[\"version\"], \"change_cursor\": cc}"),
+    ("расшифровка не оставляет события открытым страницам", sc, "stt_publish", "{\"type\": \"transcript_updated\", \"message_id\": m[\"id\"],", "{\"type\": \"transcript_off\", \"message_id\": m[\"id\"],"),
+    ("опоздавший итог затирает готовый текст", sc, "stt_publish", " or m.get(\"transcript_status\") != \"pending\"", ""),
+    ("итог по другой записи пристаёт к сообщению", sc, "stt_publish", "\n                or attachment_of(m) != str(aid)", ""),
+    ("сбой движка повторяется без конца", sc, "stt_publish", "if retry_ms and int(m.get(\"stt_tries\") or 0) < STT_TRIES:", "if retry_ms:"),
+    ("тишина записывается готовым пустым текстом", sc, "stt_publish", "status = \"ready\" if body and not retry_ms else \"failed\"", "status = \"ready\""),
+    ("расшифрованное остаётся в очереди", sc, "stt_publish", "\"$pull\": {\"stt\": m[\"id\"]}", "\"$pull\": {\"stt_off\": m[\"id\"]}"),
+    ("расшифровка помечает голосовое изменённым", sc, "stt_publish", "f\"messages.{i}.version\": m[\"version\"] + 1, \"change_cursor\": cc}", "f\"messages.{i}.version\": m[\"version\"] + 1, \"change_cursor\": cc,\n                f\"messages.{i}.edited_at\": now_iso()}"),
+    ("расшифровка поднимает переписку в очереди", sc, "stt_publish", "f\"messages.{i}.version\": m[\"version\"] + 1, \"change_cursor\": cc}", "f\"messages.{i}.version\": m[\"version\"] + 1, \"change_cursor\": cc, \"last_ms\": t}"),
+    ("длинная расшифровка не обрезается", sc, "stt_publish", "[:STT_TEXT_MAX]", ""),
+    ("взятую запись берёт и второй", sc, "stt_claim", "f\"messages.{i}.stt_due\": t + STT_LEASE_MS,", "f\"messages.{i}.stt_due\": t,"),
+    ("запись берут раньше срока", sc, "stt_claim", "if int(m.get(\"stt_due\") or 0) > t:", "if False:"),
+    ("попытки расшифровки не считаются", sc, "stt_claim", "tries = int(m.get(\"stt_tries\") or 0) + 1", "tries = 1"),
+    ("в очередь встают и давние голосовые", sc, "stt_requeue", "\n                        and ms_of(m[\"ts\"]) >= since_ms", ""),
+    ("очередь расшифровки — с конца", sc, "stt_queue", "rows.sort()", "rows.sort(reverse=True)"),
+    ("у голосового с расшифровкой — «история правок»", sc, "staff_message", "out[\"can_view_history\"] = m[\"version\"] > 1 and m[\"type\"] != \"voice\"", "out[\"can_view_history\"] = m[\"version\"] > 1"),
+    ("страница не узнаёт, что расшифровка включена", sr, "_features", "\"transcript\": support_stt.available()", "\"transcript\": False"),
+    ("голосовое с движком принимается без ожидания текста", sr, "c_send_voice", "stt = \"pending\" if support_stt.available() else \"off\"", "stt = \"off\""),
+    ("голосовое без движка вечно ждёт текста", sr, "c_send_voice", "stt = \"pending\" if support_stt.available() else \"off\"", "stt = \"pending\""),
+    ("сбой движка — сразу «не удалось», без повторов", sr, "_stt_once", "retry = STT_RETRY_MS[min(int(job[\"stt_tries\"]), len(STT_RETRY_MS)) - 1]", "retry = 0"),
+    ("нечитаемую запись пробуют снова", sr, "_stt_once", "except support_stt.Busy:", "except Exception:"),
+    ("текст записи попадает в журнал", sr, "_stt_once", "с записи за {time.monotonic() - began:.1f} с\")", "с записи за {time.monotonic() - began:.1f} с: {text}\")"),
+    ("подпись из ролика принимается за слова клиента", support_stt, "clean", "if any(g in low for g in _GHOST_PARTS):", "if False:"),
+    ("«Продолжение следует» принимается за слова клиента", support_stt, "clean", "if re.sub(r\"[\\W_]+\", \" \", low).strip() in _GHOST_WHOLE:", "if False:"),
+    ("обрывок записи уходит в движок", support_stt, "transcribe", "if len(pcm) < 16000 * 2 * 3 // 10:", "if False:"),
+    ("движка нет, а запись читают", support_stt, "transcribe", "if not available():", "if False:"),
+    ("движок на сервере запускается с сетью", support_stt, "_cage", "return [\"unshare\", \"--net\", \"--\", \"setpriv\",", "return [\"setpriv\","),
+    ("движок на сервере запускается от root", support_stt, "_cage", "f\"--reuid={who.pw_uid}\", ", ""),
+    ("не root на Linux считается запертым", support_stt, "_cage", "if os.geteuid() != 0 or not (", "if not ("),
+    ("запереть нечем — движок запускается без запора", support_stt, "_engine", "if cage is None:\n        raise Busy(\"cage\")", "if cage is None:\n        cage = []"),
+    ("движку видно окружение сервера", support_stt, "_engine", "timeout=TIMEOUT, env=env)", "timeout=TIMEOUT, env=None)"),
+    ("телеметрия библиотеки движка не выключена", support_stt, "_engine", "\"ORT_DISABLE_TELEMETRY\": \"1\", ", ""),
+    ("при нехватке памяти движок — не первый под нож", support_stt, "_engine", "cmd = [\"choom\", \"-n\", \"1000\", \"--\", *cmd]", "pass"),
+    ("движок не уступает сайту процессор", support_stt, "_engine", "cmd = [\"nice\", \"-n\", \"10\", *cmd]", "pass"),
     ("сторож верификации пишет ответом поддержки", verify_nag, "_tell_operators", "\"role\": \"system\", \"type\": \"event\", \"service\": True, \"event\": \"verify_nag\",", "\"role\": \"operator\", \"type\": \"text\","),
 )
 

@@ -90,6 +90,10 @@ def now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def now_ms() -> int:
+    return int(datetime.now(timezone.utc).timestamp() * 1000)
+
+
 def ms_of(ts) -> int:
     """Время сообщения → миллисекунды эпохи. Нечитаемое — ноль, а не падение:
     по этому числу только сортируют и считают «ждёт N минут»."""
@@ -497,6 +501,8 @@ async def append(key: str, msg: dict, *, author: str = "", cmid: str = "",
         upd = {"$push": {"messages": new}, "$set": sets}
         if job:
             upd["$push"]["jobs"] = {**job, "mid": new["id"], "at": new["ts"]}
+        if new["type"] == "voice" and new.get("transcript_status") == "pending":
+            upd["$push"]["stt"] = new["id"]
         shown = dict(new)
         if service:
             shown["service"] = True
@@ -868,6 +874,108 @@ async def jobs_pending(limit: int = 20) -> list:
     return out
 
 
+# ── расшифровка голосового ───────────────────────────────────────────────────
+# Очередь — сами сообщения: голосовое со статусом «pending» ждёт текста, а его
+# имя лежит в списке stt у переписки, чтобы ждущие находились без перебора всех
+# сообщений. Отдельной таблицы заданий нет: второй рассказ о том же сообщении
+# рано или поздно с ним разойдётся.
+STT_TRIES = 3              # попыток на запись
+STT_LEASE_MS = 180_000     # на столько запись занята тем, кто её взял
+STT_TEXT_MAX = 4000
+
+
+async def stt_queue() -> list:
+    """Что ждёт расшифровки: [(ключ, имя сообщения, с какого времени можно
+    брать — мс)], раньше отправленное — первым."""
+    rows = []
+    cur = _coll().find({"stt.0": {"$exists": True}},
+                       {"_id": 0, "conv_key": 1, "stt": 1, "messages": 1})
+    async for d in cur:
+        by_id = {m["id"]: m for m in messages_of(d)}
+        for mid in d.get("stt") or []:
+            m = by_id.get(str(mid)) or {}
+            rows.append((ms_of(m.get("ts")), d["conv_key"], str(mid), int(m.get("stt_due") or 0)))
+    rows.sort()
+    return [(key, mid, due) for _ts, key, mid, due in rows]
+
+
+async def stt_claim(key: str, mid: str, now: int | None = None) -> dict | None:
+    """Взять запись в работу. → сообщение, либо None: текст уже есть, запись
+    занята другим или её время ещё не пришло.
+
+    Взявший держит запись STT_LEASE_MS: упал посреди — через этот срок её
+    возьмут снова, и попытка при этом уже посчитана."""
+    def build(doc):
+        t = now_ms() if now is None else int(now)
+        i, m = find_msg(messages_of(doc), mid)
+        if m is None or m["type"] != "voice" or m.get("transcript_status") != "pending":
+            # Отметка в очереди осталась, а ждать уже нечего — снимаем её.
+            stale = str(mid) in [str(x) for x in (doc or {}).get("stt") or []]
+            return ({"$pull": {"stt": str(mid)}} if stale else None), None
+        if int(m.get("stt_due") or 0) > t:
+            return None, None
+        tries = int(m.get("stt_tries") or 0) + 1
+        return ({"$set": {f"messages.{i}.stt_due": t + STT_LEASE_MS,
+                          f"messages.{i}.stt_tries": tries}}, dict(m, stt_tries=tries))
+
+    return await _mutate(key, build)
+
+
+async def stt_publish(key: str, mid: str, aid: str, *, text: str = "", retry_ms: int = 0,
+                      now: int | None = None) -> str:
+    """Итог попытки. → "ready" | "failed" | "pending" (попробуем ещё) | "" (не наша).
+
+    Меняются только текст, его статус и версия сообщения. Время, место в
+    очереди, «ждёт ответа», непрочитанное и телеграм расшифровка не трогает:
+    нового сообщения не появилось. «Не наша» — запись, у которой итог уже есть,
+    или другая запись под тем же именем: опоздавший ответ готовый текст не
+    затирает. retry_ms — сбой был временный: повторить через столько, пока
+    попытки не кончились."""
+    body = " ".join(str(text or "").split())[:STT_TEXT_MAX]
+
+    def build(doc):
+        t = now_ms() if now is None else int(now)
+        i, m = find_msg(messages_of(doc), mid)
+        if (m is None or m["type"] != "voice" or m.get("transcript_status") != "pending"
+                or attachment_of(m) != str(aid)):
+            return None, ""
+        if retry_ms and int(m.get("stt_tries") or 0) < STT_TRIES:
+            return {"$set": {f"messages.{i}.stt_due": t + int(retry_ms)}}, "pending"
+        status = "ready" if body and not retry_ms else "failed"
+        cc = int(state_of(doc, key).get("change_cursor") or 0) + 1
+        sets = {f"messages.{i}.transcript_status": status,
+                f"messages.{i}.transcript": body if status == "ready" else "",
+                f"messages.{i}.version": m["version"] + 1, "change_cursor": cc}
+        upd = {"$set": sets, "$pull": {"stt": m["id"]}}
+        upd.update(_push_change(doc, sets, {"type": "transcript_updated", "message_id": m["id"],
+                                            "cursor": cc, "at": now_iso()}))
+        return upd, status
+
+    return await _mutate(key, build)
+
+
+async def stt_requeue(since_ms: int = 0) -> int:
+    """Голосовым, принятым, пока расшифровки не было, — встать в очередь.
+    → сколько встало. Старше since_ms не трогаем."""
+    cur = _coll().find({"messages": {"$elemMatch": {"type": "voice", "transcript_status": "off"}}},
+                       {"_id": 0, "conv_key": 1})
+    total = 0
+    for key in [d["conv_key"] async for d in cur]:
+        def build(doc):
+            sets, ids = {}, []
+            for i, m in enumerate(messages_of(doc)):
+                if (m["type"] == "voice" and m.get("transcript_status") == "off"
+                        and ms_of(m["ts"]) >= since_ms):
+                    sets[f"messages.{i}.transcript_status"] = "pending"
+                    ids.append(m["id"])
+            if not ids:
+                return None, 0
+            return {"$set": sets, "$push": {"stt": {"$each": ids}}}, len(ids)
+
+        total += await _mutate(key, build)
+    return total
+
+
 # ── что отдаём клиенту ───────────────────────────────────────────────────────
 def _base_public(m: dict) -> dict:
     out = {"id": m["id"], "seq": m["seq"], "ts": m["ts"], "role": m["role"],
@@ -1022,7 +1130,8 @@ def staff_message(m: dict, msgs: list, st: dict, *, viewer: str = "", can_write:
         can_write and mine and m["role"] == "operator" and not m.get("service")
         and m["type"] != "voice"
         and staff_principal((st.get("assignee") or {}).get("id") or 0) == viewer)
-    out["can_view_history"] = m["version"] > 1
+    # У голосового версия растёт, когда приходит расшифровка; правок у него нет.
+    out["can_view_history"] = m["version"] > 1 and m["type"] != "voice"
     if m["role"] == "operator" and not m.get("service"):
         tg = m.get("tg") or {}
         # «Сохранено» — запись есть; «Принято Telegram» — копия ушла клиенту;

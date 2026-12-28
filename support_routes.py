@@ -38,6 +38,7 @@ from aiohttp import web
 import db
 import operator_routes as opr
 import support_core as sc
+import support_stt
 import support_tg as stg
 import support_voice
 from operator_routes import require_operator
@@ -214,7 +215,8 @@ async def _client_key(uid: int, src, *, create: bool = False) -> str:
 
 
 def _features(*, phone: bool = False) -> dict:
-    return {"voice": support_voice.available(), "transcript": False, "callback": bool(phone),
+    return {"voice": support_voice.available(), "transcript": support_stt.available(),
+            "callback": bool(phone),
             "photos": True, "photo_max": PHOTO_MAX, "text_max": sc.CLIENT_TEXT_MAX}
 
 
@@ -616,7 +618,10 @@ async def c_send_voice(request):
     except support_voice.BadVoice as e:
         code = str(e.args[0] if e.args else "format")
         return _j({"error": "bad_voice", "reason": code}, 413 if code == "size" else 415)
-    msg = {"role": "user", "type": "voice", "via": "app", "transcript_status": "off",
+    # Есть чем расшифровать — запись ждёт текста («pending»); нечем — текста у
+    # неё не будет («off»), и обещать его никому не надо.
+    stt = "pending" if support_stt.available() else "off"
+    msg = {"role": "user", "type": "voice", "via": "app", "transcript_status": stt,
            "digest": hashlib.sha256(data).hexdigest(), **info}
     job = _job("inbound", who=_who(request["client"]))
     try:
@@ -627,6 +632,7 @@ async def c_send_voice(request):
         raise
     if res.created:
         _spawn(_run_job(key, {**job, "mid": res.msg["id"]}))
+        _stt_kick()
     else:
         support_voice.discard(info["attachment_id"])
     return await _client_sent(request, key, res)
@@ -1414,6 +1420,76 @@ async def _sweep_jobs():
         await _run_job(key, job)
 
 
+# ── фон: расшифровка голосовых ───────────────────────────────────────────────
+STT_RETRY_MS = (5_000, 30_000)      # пауза перед второй и перед третьей попыткой
+STT_REQUEUE_DAYS = 7                # голосовые не старше этого, принятые без расшифровки, расшифровываем
+_STT = {"wake": None}
+
+
+def _stt_kick():
+    """Пришло голосовое — очередь смотрим сейчас, а не по расписанию."""
+    ev = _STT.get("wake")
+    if ev is not None:
+        ev.set()
+
+
+async def _stt_once(now: int | None = None) -> bool:
+    """Одна запись из очереди: взять, расшифровать, записать итог.
+    False — брать нечего: очередь пуста, занята или её время не пришло."""
+    t = sc.now_ms() if now is None else int(now)
+    for key, mid, due in await sc.stt_queue():
+        if due > t:
+            continue
+        job = await sc.stt_claim(key, mid, now=t)
+        if not job:
+            continue
+        aid = sc.attachment_of(job)
+        found = support_voice.path_of(aid)
+        text, retry, began = "", 0, time.monotonic()
+        if found:
+            try:
+                text = await support_stt.transcribe(found[0])
+            except support_stt.Busy:
+                retry = STT_RETRY_MS[min(int(job["stt_tries"]), len(STT_RETRY_MS)) - 1]
+            except Exception as e:                           # noqa: BLE001 — запись не читается, повтор не поможет
+                log.warning(f"[support] расшифровка: {type(e).__name__}")
+        status = await sc.stt_publish(key, mid, aid, text=text, retry_ms=retry, now=now)
+        # В журнал — только итог и время: ни текста, ни того, чья запись.
+        log.info(f"[support] расшифровка: {status or 'уже не нужна'}, "
+                 f"{int(job.get('duration_ms') or 0) / 1000:.0f} с записи за {time.monotonic() - began:.1f} с")
+        return True
+    return False
+
+
+async def _stt_loop():
+    _STT["wake"] = asyncio.Event()
+    await asyncio.sleep(5)
+    try:
+        if support_stt.available():
+            n = await sc.stt_requeue(sc.now_ms() - STT_REQUEUE_DAYS * 86400 * 1000)
+            if n:
+                log.info(f"[support] голосовых без расшифровки поставлено в очередь: {n}")
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[support] расшифровка, подготовка: {e}")
+    while True:
+        _STT["wake"].clear()
+        pause = 60.0
+        try:
+            while await _stt_once():
+                pass
+            dues = [due for _k, _m, due in await sc.stt_queue()]
+            if dues:
+                pause = min(pause, max(1.0, (min(dues) - sc.now_ms()) / 1000))
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:                               # noqa: BLE001
+            log.warning(f"[support] расшифровка, фон: {e}")
+        try:
+            await asyncio.wait_for(_STT["wake"].wait(), pause)
+        except asyncio.TimeoutError:
+            pass
+
+
 async def _background():
     await asyncio.sleep(3)
     try:
@@ -1439,12 +1515,14 @@ async def _background():
 
 async def _support_bg_start(app):
     app["support_bg"] = asyncio.create_task(_background())
+    app["support_stt"] = asyncio.create_task(_stt_loop())
 
 
 async def _support_bg_stop(app):
-    t = app.get("support_bg")
-    if t:
-        t.cancel()
+    for name in ("support_bg", "support_stt"):
+        t = app.get(name)
+        if t:
+            t.cancel()
 
 
 def setup(app, api):

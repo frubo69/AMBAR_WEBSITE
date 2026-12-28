@@ -1169,6 +1169,54 @@ async def _расшифровка(кгет, ответы_клиенту):
         s, t = await гет("оператор", "/api/operator/support/open", key=НК, **{"as": "Олеся"})
         eq("служебные поля расшифровки не уходят ни клиенту, ни оператору",
            (sorted(ключи(ответы_клиенту[начало:]) & (ЛИШНЕЕ | служебное)), sorted(ключи(t) & служебное)), ([], []))
+
+        # Запуск сервера: фон расшифровки стартует вместе с остальным фоном поддержки, сам
+        # разбирает очередь и одной строкой говорит в журнал, идёт ли расшифровка.
+        async def ждём_очередь(сек):
+            for _ in range(int(сек * 100)):
+                await asyncio.sleep(0.01)
+                if not await очередь():
+                    return
+
+        ДВИЖОК.update(есть=True, ответы=["Жду у подъезда"], читал=0, слушал=0)
+        г15 = await шлёт("s15")
+        ловец, уровень, пауза = _Журнал(), sr.log.level, sr.STT_START_DELAY
+        sr.log.addHandler(ловец); sr.log.setLevel(logging.INFO); logging.disable(logging.NOTSET)
+        sr.STT_START_DELAY = 0
+        сервер = {}
+        try:
+            await sr._support_bg_start(сервер)
+            await ждём_очередь(4)
+            фон = сервер.get("support_stt")
+            eq("сервер запустился — фон расшифровки идёт сам: запись из очереди расшифрована без ручного прохода",
+               (bool(фон) and not фон.done(), вид(await клиенту(г15))[:2], await очередь()),
+               (True, ("ready", "Жду у подъезда"), []))
+            eq("при запуске в журнале одна строка: расшифровка включена",
+               [x for x in ловец.строки if "расшифровка голосовых" in x], ["[support] расшифровка голосовых: включена"])
+            ДВИЖОК["ответы"] = ["Ещё вопрос"]
+            г16 = await шлёт("s16")
+            await ждём_очередь(3)
+            eq("новое голосовое фон берёт сразу, не дожидаясь своей минуты", вид(await клиенту(г16))[:2], ("ready", "Ещё вопрос"))
+            await sr._support_bg_stop(сервер)
+            await asyncio.sleep(0.05)
+            eq("остановка сервера снимает фон расшифровки", bool(фон) and (фон.cancelled() or фон.done()), True)
+        finally:
+            for задача in сервер.values():
+                задача.cancel()
+            await asyncio.sleep(0)
+            ловец.строки.clear()
+            ДВИЖОК["есть"] = False
+            try:
+                один = asyncio.ensure_future(sr._stt_loop())
+                await asyncio.sleep(0.05)
+                один.cancel()
+                await asyncio.sleep(0)
+                eq("движка нет — при запуске в журнале сказано, что расшифровка выключена",
+                   [x for x in ловец.строки if "расшифровка голосовых" in x],
+                   ["[support] расшифровка голосовых: выключена — движка на машине нет"])
+            finally:
+                logging.disable(logging.CRITICAL); sr.log.removeHandler(ловец); sr.log.setLevel(уровень)
+                sr.STT_START_DELAY = пауза
     finally:
         support_voice.available, support_voice.accept = настоящие
         ДВИЖОК["есть"] = False
@@ -1295,6 +1343,10 @@ def _подмена(mod, имя, a, b):
     ("телеметрия библиотеки движка не выключена", support_stt, "_engine", "\"ORT_DISABLE_TELEMETRY\": \"1\", ", ""),
     ("при нехватке памяти движок — не первый под нож", support_stt, "_engine", "cmd = [\"choom\", \"-n\", \"1000\", \"--\", *cmd]", "pass"),
     ("движок не уступает сайту процессор", support_stt, "_engine", "cmd = [\"nice\", \"-n\", \"10\", *cmd]", "pass"),
+    ("фон расшифровки не стартует вместе с сервером", sr, "_support_bg_start", "app[\"support_stt\"] = asyncio.create_task(_stt_loop())", "pass"),
+    ("остановка сервера не снимает фон расшифровки", sr, "_support_bg_stop", "for name in (\"support_bg\", \"support_stt\"):", "for name in (\"support_bg\",):"),
+    ("новое голосовое не будит фон расшифровки", sr, "c_send_voice", "        _stt_kick()\n", ""),
+    ("в журнале расшифровка названа включённой и без движка", sr, "_stt_loop", "(\"включена\" if on else \"выключена — движка на машине нет\")", "\"включена\""),
     ("сторож верификации пишет ответом поддержки", verify_nag, "_tell_operators", "\"role\": \"system\", \"type\": \"event\", \"service\": True, \"event\": \"verify_nag\",", "\"role\": \"operator\", \"type\": \"text\","),
 )
 

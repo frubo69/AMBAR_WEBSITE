@@ -1423,6 +1423,7 @@ async def _sweep_jobs():
 # ── фон: расшифровка голосовых ───────────────────────────────────────────────
 STT_RETRY_MS = (5_000, 30_000)      # пауза перед второй и перед третьей попыткой
 STT_REQUEUE_DAYS = 7                # голосовые не старше этого, принятые без расшифровки, расшифровываем
+STT_START_DELAY = 5                 # секунд от запуска сервера до первого прохода очереди
 _STT = {"wake": None}
 
 
@@ -1463,9 +1464,12 @@ async def _stt_once(now: int | None = None) -> bool:
 
 async def _stt_loop():
     _STT["wake"] = asyncio.Event()
-    await asyncio.sleep(5)
+    await asyncio.sleep(STT_START_DELAY)
     try:
-        if support_stt.available():
+        on = support_stt.available()
+        # Одна строка на запуск: по журналу видно, идёт ли на этой машине расшифровка.
+        log.info("[support] расшифровка голосовых: " + ("включена" if on else "выключена — движка на машине нет"))
+        if on:
             n = await sc.stt_requeue(sc.now_ms() - STT_REQUEUE_DAYS * 86400 * 1000)
             if n:
                 log.info(f"[support] голосовых без расшифровки поставлено в очередь: {n}")

@@ -284,6 +284,37 @@ def клавиатура(eq, связка):
         связка.count("window.removeEventListener('resize',keyboard)")), (1, 1, 1, 1))
 
 
+СТРОКА_ОЧЕРЕДИ_JS = r"""
+let serial = 0;
+const me = 'Олеся', staff = () => true, msOf = x => Date.parse(x) || 0;
+const T = {messages: [], loaded: false, updated: 0};
+const threadOf = () => T, applyClient = () => {}, applyOrder = () => {}, applyState = () => {};
+/*ФУНКЦИИ*/
+const вид = r => { T.messages = []; T.loaded = false; staffRow(r);
+  const m = T.messages[0] || {}; return [m.voice ? m.voice.ms : null, m.body || '', m.from || '']; };
+console.log(JSON.stringify([
+  вид({key: 'k', last_role: 'user', last_type: 'voice', last_text: 'Голосовое сообщение', last_ts: '2026-12-28T10:00:00Z', last_duration_ms: 9000}),
+  вид({key: 'k', last_role: 'user', last_type: 'text', last_text: 'Привезите лёд', last_ts: '2026-12-28T10:01:00Z', last_duration_ms: 0}),
+  вид({key: 'k', last_role: 'operator', last_type: 'voice', last_text: 'Голосовое сообщение', last_ts: '2026-12-28T10:02:00Z'}),
+]));
+"""
+
+
+def строка_очереди(eq, связка):
+    """Последнее слово в строке очереди — настоящие функции связки в node."""
+    try:
+        куски = "\n".join(_функция(связка, имя) for имя in ("previewStub", "staffRow"))
+        вид, ошибка = _в_node(СТРОКА_ОЧЕРЕДИ_JS.replace("/*ФУНКЦИИ*/", куски))
+    except ValueError as e:
+        вид, ошибка = None, str(e)
+    if ошибка:
+        eq("Б16 строка очереди исполнилась", ошибка, "")
+        return
+    eq("Б16 строка очереди: у голосового — длина записи, какую прислал сервер; у текста записи нет; "
+       "сервер длину не прислал — ноль, а не поломка",
+       вид, [[9000, "Голосовое сообщение", "client"], [None, "Привезите лёд", "client"], [0, "Голосовое сообщение", "op"]])
+
+
 # ── В. STAR: связка раздела в node ──────────────────────────────────────────
 def _функция(src, имя):
     m = re.search(r"^(?:async )?function " + re.escape(имя) + r"\(", src, re.M)
@@ -489,7 +520,7 @@ def раздел_star(o, eq):
        (o["нет_модуля"]["html"], o["нет_модуля"]["pg"], o["нет_модуля"]["экранов"], o["нет_модуля"]["want"]),
        ("<сбой chatsRetry()>", "support", 0, "700001_general"))
     eq("В21 повтор грузит тот же скрипт заново, мимо памяти браузера; сбой и успех ведут в одно место",
-       o["повтор"], {"tag": "script", "src": "/vendor/ambar-support.js?v=2&r=N", "onerror": True})
+       o["повтор"], {"tag": "script", "src": "/vendor/ambar-support.js?v=3&r=N", "onerror": True})
     eq("В22 загрузился — открылась та переписка, к которой шли; картинки сбоя нет",
        (o["загрузился"]["calls"], o["загрузился"]["html"], o["загрузился"]["экранов"]),
        (['open:{"key":"700001_general"}'], "", 1))
@@ -666,7 +697,7 @@ def связка_клиента(o, eq):
 
 def связка_оператора(o, eq):
     eq("Г9 оператор: модуль не загрузился — картинка сбоя с повтором, а не пустое место",
-       (o["нет_модуля"]["html"], o["нет_модуля"]["экранов"], o["повтор"]), ("<сбой supUiRetry()>", 0, {"tag": "script", "src": "/vendor/ambar-support.js?v=2&r=N"}))
+       (o["нет_модуля"]["html"], o["нет_модуля"]["экранов"], o["повтор"]), ("<сбой supUiRetry()>", 0, {"tag": "script", "src": "/vendor/ambar-support.js?v=3&r=N"}))
     eq("Г10 оператор: загрузился при закрытом окне — картинка убрана, экран не открыт; при открытом — очередь",
        (o["загрузился_закрыто"]["html"], o["загрузился_закрыто"]["экранов"], o["загрузился"]["calls"], o["загрузился"]["экранов"]),
        ("", 0, ["open:{}"], 1))
@@ -699,7 +730,7 @@ def связка_оператора(o, eq):
     ("клиент открыт ролью оператора", "клиент", "AmbarSupport.mount(el('support-overlay'),{role:'client',", "AmbarSupport.mount(el('support-overlay'),{role:'op',"),
     ("клиент: заказ открывает общий вопрос", "клиент", "_supUI.open({order:orderId&&orderId!=='general'?String(orderId):''});", "_supUI.open({order:''});"),
     ("клиент: значок с экрана не доходит", "клиент", "onUnread:n=>_supBadge(n)});", "});"),
-    ("клиент: скрипт другой версии", "клиент", '<script src="/vendor/ambar-support.js?v=2"></script>', '<script src="/vendor/ambar-support.js?v=3"></script>'),
+    ("клиент: скрипт другой версии", "клиент", '<script src="/vendor/ambar-support.js?v=3"></script>', '<script src="/vendor/ambar-support.js?v=4"></script>'),
     ("клиент: выход не прячет экран", "клиент", "  host.classList.remove('show');host.hidden=true;\n  _bgSupportPoll();", "  host.classList.remove('show');\n  _bgSupportPoll();"),
     ("клиент: второй выход снова закрывает модуль", "клиент", "function closeSupportChat(){\n  if(!_supOpen)return;", "function closeSupportChat(){"),
     ("клиент: сумма заказа — только из списка заказов", "клиент", "const o=orders.find(x=>x.order_id===id)||_aobOrders.find(x=>x.order_id===id);return o?{total:o.total}:{};", "const o=orders.find(x=>x.order_id===id);return o?{total:o.total}:{};"),
@@ -709,6 +740,8 @@ def связка_оператора(o, eq):
     ("клиент: низ экрана — только отступ браузера, в телеграме нулевой", "стили", "--as-bottom:max(var(--safe-bottom,0px),var(--support-bottom,0px))}\n.as-host-client.as-kb", "--as-bottom:var(--safe-bottom,0px)}\n.as-host-client.as-kb"),
     ("клиент: отступ низа остаётся и над клавиатурой", "стили", ".as-host-client.as-kb{--as-bottom:0px}\n", ""),
     ("клиент: замер телеграма ставится не на место экрана", "связка", "bridge=mountAmbarSupport({container:host,", "bridge=mountAmbarSupport({container:document.body,"),
+    ("строка очереди не передаёт длину голосового — в очереди «0:00»", "связка",
+     "by:r.last_by,mine:r.last_mine,duration_ms:r.last_duration_ms})", "by:r.last_by,mine:r.last_mine})"),
     ("клавиатуру, сжавшую само окно, модуль не видит — так в телеграме на телефоне", "связка",
      "host.classList.toggle('as-kb',keyboard.tall-seen>120)", "host.classList.toggle('as-kb',!!v&&window.innerHeight-seen>120)"),
     ("после поворота экрана высота окна меряется от прежней", "связка",
@@ -720,7 +753,7 @@ def связка_оператора(o, eq):
     ("оператор открыт ролью STAR", "оператор", "AmbarSupport.mount(host, {role:'op',", "AmbarSupport.mount(host, {role:'star',"),
     ("оператор: запертая панель продолжает опрос", "оператор", "authorized:()=>!PANIC,", "authorized:()=>true,"),
     ("оператор: ответ без имени оператора", "оператор", "me:()=>curOp, headers:supHeaders,", "headers:supHeaders,"),
-    ("оператор: стили без версии", "оператор", '<link rel="stylesheet" href="/vendor/ambar-support.css?v=2">', '<link rel="stylesheet" href="/vendor/ambar-support.css">'),
+    ("оператор: стили без версии", "оператор", '<link rel="stylesheet" href="/vendor/ambar-support.css?v=3">', '<link rel="stylesheet" href="/vendor/ambar-support.css">'),
     ("оператор: переписка из ленты не открывает окно", "оператор", "  if(!key) return;\n  if(!$('supOv').classList.contains('show')) supOpen();\n", "  if(!key) return;\n"),
     ("оператор: переписка из ленты остаётся на «Водителях»", "оператор", "  if(SUP_TAB !== 'clients') supTab('clients');\n  supUiOpen(key);", "  supUiOpen(key);"),
     ("оператор: число ждущих не доходит до значка", "оператор", "  if(st.counts){ SUP.waiting = st.counts.waiting || 0; supBadge(); }", ""),
@@ -766,6 +799,7 @@ def прогон(тексты, тихо=False, со_сборкой=True):
     страницы(eq, тексты["клиент"], тексты["оператор"], тексты["star"])
     низ_экрана(eq, тексты["стили"], тексты["связка"], тексты["клиент"])
     клавиатура(eq, тексты["связка"])
+    строка_очереди(eq, тексты["связка"])
     o, ошибка = исполнить(тексты["star"])
     if ошибка:
         eq("В0 связка STAR исполнилась", ошибка, "")

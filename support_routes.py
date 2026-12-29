@@ -830,6 +830,7 @@ async def _rows(docs: list, sid: str = "") -> list:
                "order": _order_brief(orders.get(oid)) if oid else None,
                "last_ts": st.get("last_ts") or "", "last_role": st.get("last_role") or "",
                "last_text": st.get("last_text") or "", "last_type": st.get("last_type") or "",
+               "last_duration_ms": int(st.get("last_voice_ms") or 0),
                "last_hidden": bool(st.get("last_hidden")),
                "last_by": st.get("last_by") or "",
                "last_mine": bool(sid) and bool(st.get("last_author"))
@@ -1501,6 +1502,9 @@ async def _background():
         done = await sc.backfill()
         if done:
             log.info(f"[support] состояние поставлено прежним перепискам: {done}")
+        done = await sc.voice_len_backfill()
+        if done:
+            log.info(f"[support] длина голосового поставлена в сводку переписок: {done}")
     except Exception as e:                                   # noqa: BLE001
         log.warning(f"[support] подготовка базы: {e}")
     tick = 0

@@ -223,7 +223,8 @@ def attachment_of(m: dict) -> str:
 
 # ── состояние переписки ──────────────────────────────────────────────────────
 _STATE_KEYS = ("uid", "order_id", "n", "pn", "last_ts", "last_ms", "last_role", "last_text",
-               "last_type", "last_hidden", "last_by", "last_author", "last_public_at", "status", "assignee",
+               "last_type", "last_voice_ms", "last_hidden", "last_by", "last_author", "last_public_at",
+               "status", "assignee",
                "waiting_since", "waiting_ms", "waiting_start_seq", "last_inbound_seq",
                "resolved_at", "resolution_id", "rating", "change_cursor", "callback",
                "tg_issue", "alert_seq", "reopened", "channel")
@@ -243,6 +244,9 @@ def _summary(msgs: list) -> dict:
         "last_role": (last or {}).get("role", ""),
         "last_text": preview_of(last),
         "last_type": (last or {}).get("type", ""),
+        # Длина записи, если последнее слово — голосовое: строка очереди пишет её ту же,
+        # что стоит в самой переписке, а не «0:00».
+        "last_voice_ms": int(last.get("duration_ms") or 0) if last and last.get("type") == "voice" else 0,
         "last_hidden": bool(last and last.get("client_hidden_at")),
         # Чьё последнее слово, если оно за сотрудником: строка очереди подписывает
         # его так же, как сама переписка, — «Вы» или имя коллеги.
@@ -1358,6 +1362,28 @@ async def ensure_indexes() -> None:
             await c.create_index(spec)
         except Exception:                                    # noqa: BLE001
             pass
+
+
+async def voice_len_backfill() -> int:
+    """Перепискам, чьё последнее слово — голосовое, записанное до того, как длина записи
+    попала в сводку: ставим её. Переписку, которую за это время изменили, пропускаем — ей
+    длину поставит сама запись. Возвращает, скольким поставлено."""
+    c = _coll()
+    done = 0
+    keys = [d["conv_key"] async for d in c.find({"last_type": "voice", "last_voice_ms": {"$exists": False}},
+                                                {"_id": 0, "conv_key": 1}) if d.get("conv_key")]
+    for key in keys:
+        try:
+            doc = await c.find_one({"conv_key": key}, {"_id": 0, "conv_key": 1, "messages": 1, "revision": 1})
+            if not doc:
+                continue
+            ms = _summary(messages_of(doc))["last_voice_ms"]
+            r = await c.update_one({"conv_key": key, "last_voice_ms": {"$exists": False},
+                                    "revision": doc.get("revision")}, {"$set": {"last_voice_ms": ms}})
+            done += int(bool(r.modified_count))
+        except Exception:                                    # noqa: BLE001
+            pass
+    return done
 
 
 async def backfill(pause: float = 0.03) -> int:

@@ -4382,7 +4382,7 @@ function staffRow(r){
  applyClient(t,r.client);applyOrder(t,r.order);applyState(t,r)
  if(r.last_ts)t.updated=Math.max(t.loaded?t.updated||0:0,msOf(r.last_ts))
  previewStub(t,{role:r.last_role,type:r.last_type,text:r.last_text,ts:r.last_ts,hidden:r.last_hidden,
-   by:r.last_by,mine:r.last_mine})
+   by:r.last_by,mine:r.last_mine,duration_ms:r.last_duration_ms})
  return t
 }
 const photoRef=s=>s.attachment_id?'aid:'+s.attachment_id:s.url?BASE+s.url:''

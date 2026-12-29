@@ -1,0 +1,74 @@
+@keyframes apPulse{50%{scale:1.04}}
+@keyframes apIn{0%{opacity:0;transform:scale(.6) translateY(9px)}70%{transform:scale(1.045)}100%{opacity:1;transform:scale(1)}}
+@keyframes apShine{to{background-position:-230% 0}}
+@keyframes apArrow{0%,100%{transform:translateX(-4px);opacity:.5}60%{transform:translateX(4px);opacity:1}}
+@keyframes apSlide{0%{transform:translateX(70%);opacity:.35}100%{opacity:1;transform:none}}
+@keyframes apSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#ap27 *,#ap27 *:before,#ap27 *:after{animation:none!important;transition:none!important}}
+@media(max-width:580px){#ap27.solo .holder{border-radius:0}#ap27.solo{padding-top:env(safe-area-inset-top)}}
+@media(max-width:369px){#ap27 .labs button{font-size:11.5px;padding:0 4px;min-width:31px}}
+@container (height < 470px){
+ #ap27 .surface:has(.portrait){flex-direction:row}
+ #ap27 .portrait{width:37%;height:100%}
+ #ap27 .callingname{width:57%;margin-bottom:5px}
+ #ap27 .callingname h2{font-size:22px}
+ #ap27 .callingname p{font-size:12px}
+ #ap27 .pins{display:none}
+ #ap27 .callnav{height:48px}
+ #ap27 .portrait .avatar{width:min(50cqw,52cqh)}
+ #ap27 .bottomcall .round{gap:4px}
+ #ap27 .deck{--size:44px}
+ #ap27 .inways{gap:6px}
+ #ap27 .surface .floatpip{top:auto;bottom:0}
+ #ap27 .alerts{bottom:100%;right:5px}
+ #ap27 .deck .round>span{display:none}
+}
+@media(prefers-reduced-transparency:reduce){#ap27 .device .glass,#ap27 .device .deck,#ap27 .device .dock,#ap27 .sheet,#ap27 .keyglass,#ap27 .device .callnav .keys{background:#292831!important;backdrop-filter:none}}
+@media(max-width:355px){#ap27 .lab .roles button{padding-inline:3px}#ap27 .roles button:nth-child(3){min-width:64px}}
+
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){#ap27 .device .dock{background:#24232bef}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){#ap27 .device .dock{background:#21212b!important;backdrop-filter:none;-webkit-backdrop-filter:none}}
+
+@container (height < 505px){
+ #ap27 .device .surface .floatpip.tr,#ap27 .device .surface .floatpip.tl{top:auto;bottom:2px;max-height:42%;height:42%}
+ #ap27 .device .overlayVideo{top:3px}
+ #ap27 .device .surface:has(.lightKey.holding) .floatpip.tr{translate:-57px 0}
+}
+@media (prefers-reduced-transparency:reduce){#ap27 .device .vt:not(:has(.holding)):before{background:#24232b;backdrop-filter:none}}
+@container (height < 670px){#ap27 .device .rail .favrow .person{aspect-ratio:1.03}#ap27 .device .rail .pins{padding-bottom:6px}#ap27 .device .rail .title{height:59px}#ap27 .device .rail .segments{height:43px}#ap27 .device .feed h3{padding-block:10px 4px}}
+@container (height < 530px){#ap27 .device .pins,#ap27 .device .priority{display:none}}
+
+
+@keyframes apLevels{to{background:#ffde9e;opacity:1}}
+@container (height < 630px){
+ #ap27 .device .full.ring .posterName{padding-top:2.8cqh}
+ #ap27 .device .full.ring .posterName h2{margin-top:5px;margin-bottom:0}
+ #ap27 .device .full.ring .inways{gap:15px}
+ #ap27 .device .full.ring .bottomcall{padding-bottom:22px}
+}
+@container (height < 470px){
+ #ap27 .device .full.ring .inways{gap:9px}
+ #ap27 .device .full.ring .bottomcall{padding-bottom:12px}
+ #ap27 .device .full.ring .slider{height:55px}
+ #ap27 .device .full.ring .round{gap:4px;--size:44px;font-size:12px}
+ #ap27 .device .full.ring .posterName h2{font-size:24px;margin-top:1px}
+ #ap27 .device .full.ring .posterName p{font-size:13px}
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){#ap27 .device .full.ring .slider,#ap27 .device .ring .answerText i{background:#292831!important;backdrop-filter:none}}
+
+
+@container (height < 490px){#ap27 .tonePage .titleSound{gap:4px;padding-bottom:5px}#ap27 .device .mainListen{width:44px}#ap27 .tonePage .seeds{display:none}#ap27 .tonePage .soundList{max-height:54%}}
+@media(prefers-reduced-transparency:reduce){#ap27 .device .mainListen{background:#2b2830;backdrop-filter:none}}
+
+
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){#ap27 .device .routeRail .routeLens{background:#f7f6f7}#ap27 .device .routeRail .outputKey.hot{color:#17151e}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){#ap27 .device .full .deck{background:none!important}#ap27 .device .deckGlass{background:#292831!important;backdrop-filter:none}#ap27 .device .routeRail .outputKey:not(.hot){color:white}}
+@container (height < 520px){
+ #ap27 .device .full{--reveal:64px}
+ #ap27 .device .full:has(.routing) .portrait{scale:.82}
+ #ap27 .device .routeRail .outputKey{font-size:11px;gap:3px}
+ #ap27 .device .routeRail .outputKey svg{width:22px;height:22px}
+ #ap27 .device .full:has(.routing) .alerts{right:auto}
+}
+
+

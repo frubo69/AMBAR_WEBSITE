@@ -1,0 +1,58 @@
+/* AMBAR · звонки: обвязка вида пакета под мини-приложение. Идёт последней, после стилей пакета.
+   Здесь только то, чего у стенда нет: место на странице приложения, отступы телеграма,
+   режим «телефон закрыт» и настоящие кадры камеры. Вёрстку экранов эти правила не трогают. */
+
+/* Корень живёт в теневом дереве: стили страницы сюда не заходят, наши — не выходят.
+   Слой страница может поднять или опустить сама: #ambarCalls[data-mode=…]{z-index:…}. */
+:host{all:initial;position:fixed;inset:0;display:block;pointer-events:none;z-index:200;
+ --ct:var(--safe-top,0px);--cb:var(--safe-bottom,0px);--bar:0px}
+#ap27{position:absolute;inset:0;margin:0;pointer-events:none;-webkit-user-select:none;user-select:none;
+ -webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-touch-callout:none}
+#ap27 input{-webkit-user-select:text;user-select:text}
+#ap27 .vpark{display:none}
+#ap27 .ctprobe{position:absolute;left:0;top:0;width:1px;height:var(--ct);visibility:hidden;pointer-events:none}
+
+/* Доступная область. Сверху — полоса высотой в отступ телеграма (её считает сама страница:
+   --safe-top); ниже — сцена пакета. Снизу сцена идёт до края экрана, как в рамке эталона,
+   а отступ нижней панели берётся от домашней полосы: 16 при ней, 11 без неё. */
+#ap27 .device{flex:1 1 auto;height:auto;min-height:0;align-self:stretch;--strip:var(--ct)}
+#ap27 .device.hosted{--pad:max(11px,calc(var(--cb) - 18px))}
+#ap27 .device.hosted .system{display:block;flex:none;height:var(--strip);padding:0;
+ transition:height .3s cubic-bezier(.2,.8,.2,1),background-color .24s}
+/* Свёрнутый звонок: строка с именем (44) встаёт ровно в ряд кнопок телеграма (он же 44) —
+   между «закрыть» и «ещё», где прежняя страница держала состояние звонка. */
+#ap27 .device.hosted:has(.hasmini){--strip:max(0px,calc(var(--ct) - 44px))}
+#ap27 .device.hosted:has(.hasmini) .system{pointer-events:auto;cursor:pointer}
+/* Цвет полосы над экраном вызова — те же правила, что у строки состояния в рамке эталона. */
+#ap27 .device.hosted.incall .system{background:linear-gradient(180deg,#1e191d,#281f21)}
+#ap27 .device.hosted:has(.hasvideo) .system{background:#131017}
+/* Кнопки телеграма висят поверх полосы: имя встаёт между ними. */
+#ap27 .device.chrome .miniline .backcall{padding-inline:76px}
+#ap27 .device.chrome .stage.hasmini:has(.detail) .compact .backcall{padding-inline:76px}
+#ap27 .device.chrome .stage.hasmini:has(.detail) .compact .tinyvideo:is(.tl,.tr,.bl,.br,.audioWindow){display:none}
+
+/* Телефон открыт — область наша целиком. Закрыт — под нами страница приложения: видны и
+   нажимаются только экран вызова, листы и свёрнутый звонок. */
+#ap27:not(.closed) .device{pointer-events:auto}
+#ap27.closed .device{background:none}
+#ap27.closed .device .stage{background:none}
+#ap27.closed .background{display:none}
+#ap27.closed .session{pointer-events:auto}
+/* Закрытый телефон на широком экране: списка слева нет — вызов и его итог занимают всю область. */
+#ap27.closed .device.tablet .session{left:0}
+/* Окно свёрнутого звонка не ложится на нижнюю панель приложения. */
+#ap27.closed .device .stage.hasmini .compact .tinyvideo.bl,
+#ap27.closed .device .stage.hasmini .compact .tinyvideo.br{bottom:max(104px,calc(var(--bar) + 14px))}
+#ap27.closed .device .stage.hasmini .compact .tinyvideo.audioWindow.bl,
+#ap27.closed .device .stage.hasmini .compact .tinyvideo.audioWindow.br{bottom:calc(var(--bar) + 14px)}
+
+/* Настоящие кадры камеры на месте постановочных снимков. Свою переднюю камеру человек
+   видит зеркалом, заднюю — как есть. Свет вспышки в кадре уже есть: дорисовывать нечего. */
+#ap27 .stream .vslot{position:absolute;inset:0}
+#ap27 .stream video{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;background:#191720}
+#ap27 .stream[data-camera=local] video{transform:scaleX(-1)}
+#ap27 .stream.localRear video{transform:none}
+#ap27 .device .stream.localRear:after{content:none}
+
+/* Пока движок связь не измерил, полоски серые. */
+#ap27 .device[data-q=wait] .signal.ok{color:#67616b}

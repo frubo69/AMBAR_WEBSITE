@@ -1,0 +1,41 @@
+
+/* Proposed treatment, isolated from the accepted reference. Enable with ?glass=unified.
+   Keep the single blur already used by each surface. No per-frame video sampling. */
+html[data-glass="unified"] #ap27 .device{
+ --call-glass:linear-gradient(147deg,#ffffff38 1%,#ffffff09 41%,transparent 66%,#ffffff19),#211b2914;
+ --call-rim:inset 0 1px 0 #ffffff6b,inset 0 -1px 0 #ffffff28,inset 1px 0 1px #ffffff38,inset -1px 0 1px #ffffff1a,0 2px 8px #0000000d;
+ --call-filter:blur(14px) saturate(175%) brightness(.55) contrast(.46)
+}
+html[data-glass="unified"] #ap27 .device :is(
+ .overlayVideo .videoname,.full.hasvideo .callnav .keys,.full .callnav .glass,
+ .full .deck:not(.routing) .deckGlass,.full.ring .slider,.personpage .contactKey,
+ .contactButtons .contactVideo,.rail .dock,.rail .glass),
+html[data-glass="unified"] #ap27 .device .overlayVideo .vt:before{
+ background:var(--call-glass);
+ box-shadow:var(--call-rim);
+ -webkit-backdrop-filter:var(--call-filter);
+ backdrop-filter:var(--call-filter)
+}
+/* Leave the plain emoji strip, active states and the expanding route selector intact. */
+html[data-glass="unified"] #ap27 .device .full:not(.hasvideo) .callnav .keys{
+ background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none
+}
+html[data-glass="unified"] #ap27 .device .full .deck.routing .deckGlass{
+ background:linear-gradient(151deg,#ffffff1a,transparent 58%),#34313bdd;
+ box-shadow:var(--call-rim)
+}
+html[data-glass="unified"] #ap27 .device .rail .dock{
+ --call-filter:blur(10px) saturate(155%) brightness(.62) contrast(.55)
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ html[data-glass="unified"] #ap27 .device{
+  --call-glass:#393840;--call-filter:none
+ }
+ html[data-glass="unified"] #ap27 .device .rail .dock{--call-filter:none}
+ html[data-glass="unified"] #ap27 .device .full .deck.routing .deckGlass{
+  background:#2b2930;-webkit-backdrop-filter:none;backdrop-filter:none
+ }
+}
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+ html[data-glass="unified"] #ap27 .device{--call-glass:#393840}
+}

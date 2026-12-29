@@ -1,0 +1,78 @@
+
+/* The camera divides into two decisions without moving the portrait or the end-call control. */
+#ap27 .device .deck.asking{--ask-rise:clamp(28px,4.2cqh,35px)}
+#ap27 .device .full .deck.asking:not(.routing) .deckGlass{top:calc(-1 * var(--ask-rise));border-radius:clamp(30px,8.5cqw,42px)}
+#ap27 .cameraChoice{display:flex;align-items:center;justify-content:center;flex:2;min-width:88px;height:var(--size)}
+#ap27 .cameraChoice button{height:100%;flex:1;min-width:44px;isolation:isolate;border-radius:100px;position:relative}
+#ap27 .cameraChoice i{width:min(92%,calc(var(--size) - 7px));aspect-ratio:1;display:grid;place-items:center;border-radius:50%;box-shadow:inset 0 1px 1px #fff4,inset 0 0 0 .6px #ffffff18}
+#ap27 .cameraChoice .cameraNo i{color:#fbf9ff;background:linear-gradient(145deg,#ffffff22,#ffffff10)}
+#ap27 .cameraChoice .cameraYes i{color:#fff;background:linear-gradient(150deg,#41db91,#16b56e);box-shadow:inset 0 1px 1px #ffffff70,0 2px 12px #17b36e29}
+#ap27 .cameraChoice svg{width:49%;height:49%;stroke-width:2}
+#ap27 .cameraQuestion{position:absolute;inset:auto calc(var(--size) + 2 * var(--rimGap) + var(--sep)) calc(100% - 6px) 0;height:var(--ask-rise);text-align:center;display:flex;align-items:center;justify-content:center;letter-spacing:-.3px;font-size:clamp(14px,4.05cqw,17px);font-weight:550;white-space:nowrap;line-height:1.2;color:#fffaf6;pointer-events:none}
+#ap27 .device .deck.asking.routing .cameraChoice{visibility:hidden;flex:1;min-width:0}
+
+
+
+/* The first row never changes height. The glass behind Message opens in place. */
+#ap27 .device .full.ring .inways{
+ position:relative;display:grid;grid-template-columns:100%;grid-template-rows:auto auto;justify-items:center;
+ --action-d:clamp(48px,6.7cqh,60px);--caption-gap:9px;
+ --offset:min(22.75%,88.75px);
+ --tray-start:calc(50% - var(--offset) + var(--action-d) / 2 + clamp(9px,3.8cqw,17px));
+ --tray-end:max(3%,50% - 182px)
+}
+#ap27 .device .full.ring .inways .answers{--size:var(--action-d)}
+#ap27 .device .full.ring .inways .answerText i{background:none;box-shadow:none}
+#ap27 .full.ring .replyGlass{
+ display:block;position:absolute;pointer-events:none;top:0;height:var(--action-d);border-radius:100px;
+ left:calc(50% + var(--offset) - var(--action-d) / 2);right:calc(50% - var(--offset) - var(--action-d) / 2);
+ background:linear-gradient(145deg,#ffffff19,#ffffff02 65%),#ffffff0d;
+ box-shadow:inset 1px 1px 1px #fff3,inset -1px -1px 1px #ffffff18,0 5px 16px #0e0b1118;
+ transition:left .22s cubic-bezier(.44,0,.2,1),right .22s cubic-bezier(.44,0,.2,1),box-shadow .22s
+}
+#ap27 .full.ring .choosingReply .replyGlass{
+ left:var(--tray-start);right:var(--tray-end);
+ box-shadow:inset 0 1px 1px #ffffff40,inset 0 0 0 .6px #ffffff23,0 4px 12px #0001;
+ transition:left .31s cubic-bezier(.2,.8,.2,1),right .28s cubic-bezier(.2,.8,.2,1),box-shadow .25s
+}
+#ap27 .full.ring .inways .answerText{transition:opacity .13s .09s,scale .15s}
+#ap27 .full.ring .choosingReply .answerText{opacity:0;pointer-events:none;transition:opacity .09s}
+/* Keep the red hit target identical throughout the morph, clear of the first phrase. */
+#ap27 .device .full.ring .inways .round.red{width:max-content;min-width:var(--action-d)}
+#ap27 .full.ring :is(.inlineReplies,.closingReplies){
+ position:absolute;top:0;left:var(--tray-start);right:var(--tray-end);height:var(--action-d);
+ display:flex;align-items:stretch;justify-content:center;z-index:1;gap:0;letter-spacing:-.3px
+}
+#ap27 .full.ring :is(.inlineReplies,.closingReplies)::after{
+ content:"С ответом";position:absolute;top:calc(100% + var(--caption-gap));left:0;right:0;
+ text-align:center;font-size:clamp(13px,3.4cqw,14px);line-height:1.2;font-weight:500;
+ letter-spacing:-.15px;color:#e3dee4;pointer-events:none
+}
+#ap27 .full.ring .replyPhrase{
+ display:flex;position:relative;justify-content:center;align-items:center;min-width:44px;
+ flex:1 1 0;height:100%;border:0;background:none;box-shadow:none;padding:0 6px;
+ font-size:clamp(13px,4cqw,16px);font-weight:500;line-height:1.13;
+ color:#f9f6f7;transition:background-color .12s,opacity .12s
+}
+#ap27 .full.ring .replyPhrase:first-child{flex-grow:1.34;border-radius:80px 0 0 80px}
+#ap27 .full.ring .replyPhrase:last-child{border-radius:0 80px 80px 0}
+#ap27 .full.ring :is(.inlineReplies,.closingReplies)[data-count="3"]{
+ display:grid;grid-template-columns:42.5fr minmax(44px,27fr) 30.5fr;container-type:inline-size
+}
+#ap27 .full.ring [data-count="3"] .replyPhrase{font-size:clamp(11px,6.65cqi,14px);padding:0 2px}
+#ap27 .full.ring [data-count="3"] .replyPhrase:first-child{padding-left:6px}
+#ap27 .full.ring [data-count="3"] .replyPhrase:last-child{padding-right:6px}
+#ap27 .full.ring .replyPhrase span{text-align:center;text-wrap:balance}
+#ap27 .full.ring .replyPhrase+.replyPhrase:before{content:'';position:absolute;inset:23% auto 23% 0;width:1px;transform:scaleX(.65);background:#ffffff42}
+#ap27 .full.ring .replyPhrase:active{scale:1;background-color:#ffffff12}
+#ap27 .full.ring .closingReplies{pointer-events:none}
+@container (width < 355px){
+ #ap27 .device .full.ring .inways:has([data-count="3"]){--tray-end:0px;--tray-start:calc(50% - var(--offset) + var(--action-d) / 2 + 8px)}
+}
+@container (height < 470px){
+ #ap27 .device .full.ring .inways{--action-d:44px;--caption-gap:4px}
+ #ap27 .full.ring :is(.inlineReplies,.closingReplies)::after{font-size:12px}
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #ap27 .cameraChoice .cameraNo i,#ap27 .full.ring .replyGlass{background:#343239}
+}

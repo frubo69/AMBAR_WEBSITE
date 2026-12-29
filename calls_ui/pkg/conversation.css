@@ -1,0 +1,142 @@
+/* One contact, one optical axis across dialing, joining and the live call. */
+#ap27 .device .full:is(.live,.dial,.joining,.finished,.resultExit):not(.hasvideo){
+ background:radial-gradient(ellipse at 45% 45%,#0a080532 0%,#0e0e16a8 62%,#090a12db 100%),radial-gradient(ellipse 75% 65% at 20% 27%,var(--toneA),transparent),radial-gradient(ellipse 76% 75% at 83% 63%,var(--toneB),transparent),#15131a
+}
+#ap27 .device .full:is(.live,.dial,.joining,.finished,.resultExit) .callnav{flex:none}
+#ap27 .device .full:not(.hasvideo) .callnav .keys{gap:4px;padding-inline:12px;box-shadow:none;background:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+#ap27 .device .full:not(.hasvideo) .callnav .keys:after{display:none}
+#ap27 .device .full:not(.hasvideo) .callnav .keys .roller{width:24px;line-height:25px;font-size:19px}
+#ap27 .device .full:not(.hasvideo) .callnav .glass{width:44px;height:44px;background:linear-gradient(145deg,#fff1,transparent 58%,#ffffff0d),#ffffff0b;box-shadow:inset 0 1px 1px #ffffff24,inset 0 0 0 .6px #ffffff18}
+#ap27 .device .full:not(.hasvideo) .callnav .glass:before{opacity:.42}
+#ap27 .device .full:is(.live,.joining,.dial,.finished,.resultExit) .callingname{width:100%;max-width:92%;padding:0;gap:4px;flex:none}
+#ap27 .device .callingname .contactLine{letter-spacing:-.043em;font-size:clamp(31px,10.2cqw,48px);font-weight:620;line-height:1.13}
+#ap27 .device .callingname .contactLine.longName{font-size:clamp(21px,6.6cqw,32px)}
+#ap27 .device .callingname .chronoGlass{display:flex;align-items:center;justify-content:center;min-height:25px;max-width:100%}
+#ap27 .device .callingname .elapsed,#ap27 .device .callingname .calling{min-width:0;color:#e6e3e3d9;margin:0;font-size:18px;font-weight:510;gap:8px;letter-spacing:-.01em;line-height:1.35;font-variant-numeric:tabular-nums}
+#ap27 .device .callingname .signal{height:13px;gap:2px}
+#ap27 .peerSilence{display:inline-flex;color:#ffaea1;align-items:center}
+#ap27 .device .full:is(.live,.joining,.dial,.finished,.resultExit) .portrait{height:clamp(64px,69%,440px);width:min(100%,560px);flex-shrink:1;min-height:0}
+#ap27 .device .full:is(.live,.joining,.dial,.finished,.resultExit) .portrait>.avatar{width:min(46cqw,53cqh,212px);box-shadow:0 0 0 2px #332528,inset 0 0 0 .8px #fff3,0 0 0 3px #f7d9a85e,0 10px 24px #100f151f;animation:none}
+#ap27 .device .full:is(.live,.joining,.dial,.finished,.resultExit) .portrait .avatar.initial{font-size:min(18cqw,21cqh,82px);font-weight:520}
+#ap27 .device .full:is(.live,.joining,.dial,.finished,.resultExit) .portrait:before{background:radial-gradient(circle,#ffdb8d14 23%,#ffc26e18 34%,transparent 67%)}
+#ap27 .device .full:is(.live,.joining,.dial,.finished,.resultExit) .bottomcall{flex:none;padding-bottom:clamp(19px,5.4cqh,50px)}
+/* The first group houses ongoing controls. End stays in easy reach across all states. */
+#ap27 .device .full .deck{--size:clamp(55px,min(16.1cqw,10cqh),70px);--sep:clamp(10px,3.8cqw,19px);--rimGap:6px;gap:0;justify-content:space-between;width:min(94%,376px);padding:var(--rimGap) 0 var(--rimGap) var(--rimGap)}
+#ap27 .device .full .deck.n3{width:min(78%,285px)}
+#ap27 .device .full .deck.n2{width:min(58%,207px)}
+#ap27 .device .full .deckGlass{right:calc(var(--size) + 2 * var(--rimGap) + var(--sep));border-radius:100px;background:linear-gradient(147deg,#ffffff1e,#ffffff07 63%,#ffffff0e),#ffffff09;box-shadow:inset 0 1px 0 #ffffff17,inset 0 -3px 6px #ffffff08,0 6px 21px #0001;transition:top .31s cubic-bezier(.27,.75,.22,1),right .28s cubic-bezier(.22,.75,.26,1),border-radius .31s}
+#ap27 .device .full.hasvideo .deckGlass{background:linear-gradient(145deg,#ffffff29,#ffffff0d 60%,#ffffff21),#121118a8}
+#ap27 .device .full .deck:not(.routing) .deckGlass:after{opacity:.72}
+#ap27 .device .full .deck.routing .deckGlass{right:0;border-radius:clamp(29px,8cqw,39px);background-color:#2b272fdb}
+#ap27 .device .full .deck .round{height:var(--size);width:var(--size);flex:1}
+#ap27 .device .full .deck .round.red{margin-left:calc(var(--sep) + var(--rimGap));margin-right:0;flex:0 0 calc(var(--size) + 2 * var(--rimGap))}
+#ap27 .device .full .deck .round.red i{width:calc(var(--size) + 2 * var(--rimGap));height:calc(var(--size) + 2 * var(--rimGap));flex:none;background:linear-gradient(145deg,#ff6054,#fd3b39 54%,#ed3338);box-shadow:inset 0 1px 1px #ffffff73,inset 0 0 0 .8px #ffffff24,0 5px 16px #f8303117;transition:transform .28s cubic-bezier(.24,.84,.21,1)}
+#ap27 .device .full .deck .round.red i>svg:first-child{width:46%;height:46%}
+#ap27 .device .full .deck.routing .round.red i{transform:scale(.82)}
+#ap27 .device .full .deck .round:not(.red,.white,.active,.locked) i{box-shadow:none;background:none}
+#ap27 .device .full .deck .round:not(.red) i{position:relative;isolation:isolate}
+#ap27 .device .full .deck .round:not(.red) i>svg:first-child{width:46%;height:46%}
+#ap27 .device .full .deck .round.micControl{scale:1}
+#ap27 .device .full .deck .round.micControl i{overflow:hidden;background:none;box-shadow:none;color:#fcfcfc;transition:color .14s,transform .24s cubic-bezier(.19,.89,.28,1)}
+#ap27 .device .full .deck .round.micControl i:before{content:'';position:absolute;inset:0;z-index:-1;background:#fff;border-radius:50%;opacity:0;transform:scale(.65);transition:transform .24s cubic-bezier(.2,.8,.2,1.08),opacity .145s}
+#ap27 .device .full .deck .round.micControl[aria-pressed=true] i:before{opacity:1;transform:none}
+#ap27 .device .full .deck .round.micControl[aria-pressed=true] i{color:#17161b}
+#ap27 .device .full .deck .round.micControl i>svg{grid-area:1/1;width:46%;height:46%;transition:opacity .115s}
+#ap27 .micControl[aria-pressed=true] .i-Mic,#ap27 .micControl[aria-pressed=false] .i-MicOff{opacity:0}
+#ap27 .micControl .i-MicOff path:last-child{stroke-dasharray:27;stroke-dashoffset:27;transition:stroke-dashoffset .2s cubic-bezier(.3,.72,.24,1)}
+#ap27 .micControl[aria-pressed=true] .i-MicOff path:last-child{stroke-dashoffset:0}
+@container (height < 610px){
+ #ap27 .device .full:is(.live,.joining,.dial,.finished,.resultExit) .callingname .contactLine{font-size:28px}
+ #ap27 .device .full:is(.live,.joining,.dial,.finished,.resultExit) .callingname .elapsed,#ap27 .device .full .callingname .calling{font-size:16px}
+ #ap27 .device .full:is(.live,.joining,.dial,.finished,.resultExit) .callingname{gap:0}
+ #ap27 .device .full .deck{--size:clamp(47px,13.8cqw,58px);--rimGap:5px}
+ #ap27 .device .full:is(.live,.joining,.dial,.finished,.resultExit) .bottomcall{padding-bottom:18px}
+}
+@container (height < 470px){
+ #ap27 .device .full:is(.live,.joining,.dial,.finished,.resultExit) .callingname{width:48%}
+ #ap27 .device .full:is(.live,.joining,.dial,.finished,.resultExit) .portrait{width:48%;height:97%}
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #ap27 .device .full .deckGlass{background:#2b2930!important}
+}
+
+#ap27 .device .full .deck .round.micControl:active{scale:1}
+#ap27 .device .full .deck .round.micControl:active i{transform:scale(.94)}
+#ap27 .device .full .deck .round.micControl i svg{max-width:31px;max-height:31px}
+#ap27 .device .full .deck .round.locked i{background:none;box-shadow:none;color:#b9b6c1}
+#ap27 .device .full .deck .round.locked:active{scale:1}
+#ap27 .device .full .deck .round.locked:active i{transform:none}
+#ap27 .videoPadlock{transform-box:fill-box;transform-origin:center}
+#ap27 .locked:active .videoPadlock{color:#ffda93}
+/* The name is centered independently of the district. The avatar only carries the role. */
+#ap27 .device .portrait .avatar .staffMark.large{
+ --mark:clamp(23px,min(7.4cqw,10cqh),30px);
+ width:var(--mark);height:var(--mark);padding:0;border-radius:50%;
+ top:14.65%;left:85.35%;color:#fff3dc;
+ background:linear-gradient(145deg,#ffffff33,#ffffff07 62%,#ffffff1a),#27211ece;backdrop-filter:blur(8px) saturate(115%);-webkit-backdrop-filter:blur(8px) saturate(115%);
+ box-shadow:inset 0 1px .7px #ffffff57,inset 0 0 0 .7px #ffffff2a,0 1px 5px #150f194a
+}
+#ap27 .device .portrait .avatar .staffMark.large svg{width:58%;height:58%}
+#ap27 .device .portrait .avatar .staffMark.large.role-op{background-color:#1d2736dd;color:#dbedff}
+#ap27 .device .portrait .avatar .staffMark.large.role-star{background-color:#362612dd;color:#ffe0a2}
+#ap27 .device .full .districtText{display:inline-flex;align-items:center;font-size:inherit;color:inherit;font-weight:520;letter-spacing:-.02em;line-height:1.1;flex:none;font-variant-numeric:tabular-nums}
+#ap27 .device .full .districtText:before{content:'';width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.62;margin:0 9px}
+#ap27 .device .callingname .districtText{font-size:16px;color:#e0d9cfd9}
+#ap27 .device .inviteType .districtText:before{margin-left:1px;margin-right:7px}
+@container (height < 610px){#ap27 .device .callingname .districtText{font-size:15px}}
+
+/* Signal quality belongs to the call clock. Keep the 44px touch area out of layout. */
+#ap27 .device .elapsed .signal i{transform-origin:50% 100%}
+#ap27 .device .elapsed .weakControl{display:inline-flex;position:relative;align-items:center;gap:7px;line-height:1.2;font-size:clamp(13px,3.8cqw,16px);font-weight:550;letter-spacing:-.012em;white-space:nowrap;color:#ffcb83;background:none;box-shadow:none;padding:0;border:0}
+#ap27 .device .elapsed .weakControl:before{content:"";position:absolute;inset:50% -4px auto;height:44px;transform:translateY(-50%)}
+#ap27 .device .elapsed .weakControl:after{content:"";width:3px;height:3px;background:#fff5;border-radius:50%;margin-left:2px}
+#ap27 .device .elapsed .weakControl .signal.weak{color:inherit}
+#ap27 .device .elapsed .signal.weak i:not(:first-child){background:currentColor;opacity:.29}
+
+/* The video chip has exactly the same geometry at every signal level. */
+#ap27 .device .overlayVideo .videoname{
+ position:relative;gap:7px;padding:7px 13px 7px 7px;
+ background:linear-gradient(145deg,#fff3,transparent 54%,#fff1),#52505aeb;
+ color:#fff;text-shadow:0 1px 3px #15111a52;
+ box-shadow:inset 0 1px 0 #ffffff6b,inset 0 -1px 0 #ffffff28,inset 1px 0 1px #ffffff38,inset -1px 0 1px #ffffff1a,0 2px 8px #0000000d
+}
+/* Lift shadows and tame highlights in the existing glass layer, without sampling video frames. */
+@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){
+ #ap27 .device .overlayVideo .videoname{
+  background:linear-gradient(147deg,#ffffff38 1%,#ffffff09 41%,transparent 66%,#ffffff19),#211b2914;
+  -webkit-backdrop-filter:blur(14px) saturate(175%) brightness(.55) contrast(.46);
+  backdrop-filter:blur(14px) saturate(175%) brightness(.55) contrast(.46)
+ }
+}
+#ap27 .device .overlayVideo .videoname>.avatar{width:36px;height:36px;flex:none}
+#ap27 .device .overlayVideo .videoname>span:last-child{min-width:0}
+#ap27 .device .overlayVideo .videoname b{line-height:18px;font-size:15px;letter-spacing:-.02em;font-weight:625}
+#ap27 .device .videoname .elapsed{color:#fff;margin-top:1px;font-size:12px;line-height:15px;gap:5px;font-weight:560;letter-spacing:0;font-variant-numeric:tabular-nums}
+#ap27 .device .videoname .elapsed .signal{height:11px;gap:1.75px;flex:none}
+#ap27 .device .videoname .elapsed .signal i{width:2.5px}
+#ap27 .device .videoname .elapsed .signal i:first-child{height:33%}
+#ap27 .device .videoname .elapsed .weakControl{position:static;color:#ffcc78;line-height:0;border-radius:0;transform:none;scale:none}
+#ap27 .device .videoname .elapsed .weakControl:before{inset:0;height:auto;transform:none;border-radius:30px}
+#ap27 .device .videoname .elapsed .weakControl:after{display:none}
+#ap27 .device .videoname .elapsed .weakControl:active .signal{opacity:.7}
+
+/* Keep the key and both lines on one optical axis, even across a landscape tablet. */
+#ap27 .device .layers .sheet.keys{
+ width:min(100%,272px);padding:0;gap:clamp(10px,1.55cqh,13px)
+}
+#ap27 .device .sheet.keys .keydetail{
+ width:min(100%,clamp(216px,64cqw,248px))
+}
+#ap27 .device .sheet.keys .keydetail span{
+ font-size:clamp(36px,11.3cqw,46px);width:1.2em;height:1.2em
+}
+#ap27 .device .sheet.keys .keyCaption{
+ display:flex;align-items:center;justify-content:center;gap:5px;line-height:1.27;
+ font-size:clamp(15px,4.35cqw,17px);font-weight:600;letter-spacing:-.4px;
+ color:#f9f5ee;white-space:nowrap;pointer-events:none
+}
+#ap27 .device .sheet.keys .keyCaption svg{width:1em;height:1em;color:#eed09c;margin:0}
+#ap27 .device .sheet.keys p.keyCopy{
+ color:#d5cfd5;font-size:clamp(13px,3.55cqw,14px);line-height:1.35;
+ letter-spacing:-.15px;font-weight:450;text-wrap:balance
+}

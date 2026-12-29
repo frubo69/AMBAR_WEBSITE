@@ -1,0 +1,54 @@
+/* Operator workspace. Each column has its own responsive coordinates. */
+#ap27 .device.tablet .stage>.resultExit{container-type:size}
+#ap27 .device.tablet .stage{--call-list:clamp(318px,34%,452px)}
+#ap27 .device.tablet .rail{width:var(--call-list);--u:clamp(14px,1.55cqw,22px);container-type:inline-size}
+#ap27 .device.tablet .rail .title{gap:7px}
+#ap27 .device.tablet .rail .title h1{font-size:clamp(22px,6.6cqw,29px);letter-spacing:-.043em}
+#ap27 .device.tablet .rail .toptools>.ic{width:43px}
+#ap27 .device.tablet .session,#ap27 .device.tablet .detail{left:var(--call-list);container-type:size}
+#ap27 .device.tablet .session:has(.hasvideo),#ap27 .device.tablet .stage:has(.launch) .session{left:0}
+#ap27 .device.tablet .detail .personpage{max-width:100%}
+#ap27 .device.tablet .callnav{height:clamp(65px,9cqh,94px);padding-inline:clamp(16px,3.8cqw,36px)}
+#ap27 .device.tablet .full{--u:clamp(16px,3.8cqw,36px)}
+#ap27 .device.tablet .full .deck{width:min(94%,408px)}
+#ap27 .device.tablet .full .deck.n3{width:min(78%,298px)}
+#ap27 .device.tablet .full .deck.n2{width:min(58%,222px)}
+#ap27 .device.tablet .stage:has(.session:not([hidden])) .rail .focusrow{background:#ffffff0b}
+#ap27 .device.tablet .stage:has(.session:not([hidden])) .rail .feed .callNow{visibility:hidden}
+#ap27 .device.tablet .stage:has(.session:not([hidden])) .detail{visibility:hidden}
+#ap27 .device.tablet .session .floatpip{width:clamp(130px,19cqw,212px)}
+#ap27 .device.tablet .session .hasvideo .stream .photo{transform:scale(1.002)}
+#ap27 .device.tablet .session .floatpip:is(.tl,.tr){top:76px}
+#ap27 .device.tablet .session .full.hasvideo .callnav{height:72px}
+#ap27 .device.tablet .rail .dock{width:calc(100% - 2*var(--u));max-width:378px}
+#ap27 .device.tablet .stage.hasmini .compact .tinyvideo.bl{bottom:104px}
+#ap27 .device.tablet .rail .pins .favrow .person{flex:1}
+#ap27 .device.tablet .rail .pins .favrow{gap:9px}
+#ap27 .device.tablet .rail .title:has(+.searchon){display:none}
+#ap27 .device.tablet .session .full .inways{width:min(90%,444px)}
+#ap27 .device.tablet .session .full.ring .posterName{padding-top:clamp(15px,5cqh,70px)}
+#ap27 .device.tablet .session .full .bottomcall .slider{max-width:380px}
+@container (orientation:landscape){
+ #ap27 .device.tablet .session .floatpip{aspect-ratio:4/3;width:clamp(144px,17cqw,244px);max-height:34cqh}
+ #ap27 .device.tablet .compact .tinyvideo:not(.audioWindow){aspect-ratio:4/3}
+}
+@container (width < 370px){
+ #ap27 .device.tablet .rail .title .toptools .ic{width:40px}
+ #ap27 .device.tablet .rail .title h1{font-size:22px}
+ #ap27 .device.tablet .rail .title{gap:5px}
+ #ap27 .device.tablet .rail .title .toptools{padding:0}
+}
+@container (height < 630px){
+ #ap27 .device.tablet .session .full.ring .posterName{padding-top:12px}
+ #ap27 .device.tablet .session .full.ring .posterName h2{font-size:32px}
+ #ap27 .device.tablet .session .floatpip{max-height:30cqh}
+}
+@container (width > 630px){
+ #ap27 .device.tablet .session .full:not(.ring) .portrait{height:clamp(140px,70%,520px)}
+ #ap27 .device.tablet .session .full:not(.ring) .portrait>.avatar{width:min(45cqw,53cqh,238px)}
+}
+@container (height > 975px){
+ #ap27 .device.tablet .session .full .bottomcall{padding-bottom:clamp(50px,9cqh,140px)}
+ #ap27 .device.tablet .session .full:not(.ring) .portrait{height:min(56%,520px)}
+}
+

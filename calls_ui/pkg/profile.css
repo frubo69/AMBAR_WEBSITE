@@ -1,0 +1,125 @@
+/* Full-width contact page. Scrolling stops at the viewport, never at the source row. */
+#ap27 .rail.underContact{visibility:hidden;pointer-events:none}
+#ap27 .device .rail .journal .personrow{border-radius:16px;transition:opacity .13s}
+#ap27 .device .journal .personrow:active{scale:1;opacity:.68}
+#ap27 .device .priority{display:flex;align-items:center;padding:8px 13px 8px 10px;gap:4px;flex-shrink:0}
+#ap27 .device .priorityPeer{flex:1;min-width:0;justify-content:flex-start;gap:12px;text-align:left}
+#ap27 .device .priorityPeer>span:last-child{display:grid;gap:2px;flex:1}
+#ap27 .device .priorityPeer strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ap27 .device .priorityDial{border-radius:50%;color:#30220e;background:linear-gradient(150deg,#ffe4aa,#e0b56d)}
+#ap27 .device .hasmini .priorityDial{display:none}
+#ap27 .device .detail{--edge:clamp(16px,5.5cqw,26px);--head:clamp(58px,9cqh,72px);outline:0;isolation:isolate;overflow-x:hidden;overflow-y:auto;touch-action:pan-y pinch-zoom;overscroll-behavior-y:contain;overscroll-behavior-x:auto;background:#0e0e13;scroll-padding-top:var(--head)}
+#ap27 .device .personpage{display:block;position:relative;width:100%;height:auto;min-height:100%;margin:auto;padding:0 0 max(25px,var(--pad));color:#fcf9f7;--floor:#0e0e13}
+#ap27 .device .contactTop{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:2;height:var(--head);margin-bottom:calc(-1 * var(--head));padding:0 var(--edge);pointer-events:none;background:linear-gradient(to bottom,#09090f57,transparent)}
+#ap27 .device .contactKey{height:44px;width:44px;border-radius:50%;pointer-events:auto;background:linear-gradient(147deg,#ffffff22,#ffffff05 63%,#ffffff0c),#11111870;color:#fff;box-shadow:inset 0 1px 1px #fff3,inset 0 0 0 .65px #fff3,0 3px 6px #0001;backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4)}
+#ap27 .device .contactSave[aria-pressed=true]{color:#ffdc91}
+#ap27 .device .contactSave[aria-pressed=true] svg{fill:currentColor}
+#ap27 .contactBody{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(17px,3cqh,30px);width:100%;max-width:580px;margin:0 auto}
+#ap27 .contactHero{min-width:0}
+#ap27 .contactScene{isolation:isolate;position:relative;display:flex;align-items:flex-end;min-height:clamp(265px,min(103cqw,54cqh),520px);overflow:hidden;background:var(--floor)}
+#ap27 .contactPortrait{position:absolute;inset:0;z-index:-1;overflow:hidden;background:radial-gradient(ellipse at 18% 0%,var(--toneA),transparent 90%),radial-gradient(ellipse at 96% 28%,var(--toneB),transparent 87%),var(--floor)}
+#ap27 .contactPortrait:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#0d0b1014,transparent 30%,#0a0a1012 51%,#0e0e13a8 77%,var(--floor) 100%)}
+#ap27 .device .contactPortrait>.avatar{width:100%;position:absolute;top:0;left:0;border-radius:0;height:100%;box-shadow:none;background-color:transparent}
+#ap27 .device .contactPortrait>.avatar.photo{height:auto;aspect-ratio:1;top:0}
+#ap27 .device .contactPortrait .avatar .staffMark.large{--mark:36px;right:var(--edge);left:auto;top:calc(var(--head)/2);translate:0 -50%;z-index:1;box-shadow:inset 0 1px 1px #ffffff38,inset 0 0 0 .7px #ffffff26,0 5px 16px #0002;background:linear-gradient(140deg,#ffffff1e,#ffffff07),#10101598;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+#ap27 .personpage:has(.contactSave) .contactPortrait .avatar .staffMark.large{right:calc(var(--edge) + 52px)}
+#ap27 .device .monogram .contactPortrait>.avatar.initial{padding:0 0 10%;background:none;color:#fff2db;font-weight:510;font-size:clamp(72px,min(26cqw,14cqh),132px);text-shadow:0 2px 12px #100f1512}
+#ap27 .device .monogram .contactPortrait:before{content:'';position:absolute;inset:0;background:repeating-radial-gradient(circle at 50% 44%, #fff0 0 3px,#ffedd50d 3.5px 4px,#fff0 4.5px 8px);mask-image:radial-gradient(circle at 50% 44%,transparent 23%,black 42%,transparent 65%)}
+#ap27 .contactFocus{display:flex;align-items:center;justify-content:space-between;width:100%;gap:12px;padding:calc(var(--head) + 32px) var(--edge) 10px}
+#ap27 .contactWords{min-width:0;flex:1}
+#ap27 .device .contactHero h2{margin:0 0 4px;line-height:1.13;font-size:clamp(29px,9.3cqw,42px);font-weight:680;letter-spacing:-.04em;overflow-wrap:anywhere;text-wrap:balance;color:#fff}
+#ap27 .contactCaption{display:flex;align-items:center;flex-wrap:wrap;gap:2px 9px;font-size:15px;line-height:1.4;color:#e3dee3;letter-spacing:-.25px}
+#ap27 .contactCaption .presence{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#ap27 .presence:before{content:'';display:block;width:6px;height:6px;background:#a5a2ac;border-radius:50%}
+#ap27 .presence.online:before{background:#75e3b2}
+#ap27 .presence.telegram:before{background:#7ccaff}
+#ap27 .contactButtons{display:flex;align-items:center;gap:10px;flex:none}
+#ap27 .device .contactScene .contactButtons button{width:clamp(48px,14cqw,62px);aspect-ratio:1;min-height:0;border-radius:50%;color:#fff;box-shadow:inset 0 1px 1px #ffffff60,inset 0 0 0 .65px #fff2,0 3px 12px #0001}
+#ap27 .contactButtons .contactPrimary{background:linear-gradient(153deg,#45df91,#16bc6c 74%,#26c478)}
+#ap27 .contactButtons .contactVideo{background:linear-gradient(135deg,#ffffff32,#ffffff0d),#ffffff14;backdrop-filter:blur(22px) saturate(150%);-webkit-backdrop-filter:blur(22px) saturate(150%)}
+#ap27 .contactButtons button svg{width:44%;height:44%}
+#ap27 .device .contactScene .contactButtons button:disabled{background:#37363e;color:#a6a4ae;box-shadow:none;cursor:default}
+#ap27 .contactPin{width:calc(100% - var(--edge)*2);min-height:48px;justify-content:flex-start;gap:10px;letter-spacing:-.31px;font-size:16px;text-align:left;padding:7px 0;margin:6px var(--edge) 0;color:#e9e9eb}
+#ap27 .contactPin:active{scale:1}
+#ap27 .contactPin svg{color:#f3d396}
+#ap27 .contactPin i{margin-left:auto;display:block;flex:none;border-radius:100px;padding:3px;width:47px;background:#484851;transition:background .19s}
+#ap27 .contactPin i:before{content:'';width:23px;height:23px;display:block;background:white;border-radius:50%;box-shadow:0 1px 3px #0003;transition:transform .23s cubic-bezier(.27,.96,.29,1.12)}
+#ap27 .contactPin[aria-checked=true] i{background:#2bbb7f}
+#ap27 .contactPin[aria-checked=true] i:before{transform:translateX(18px)}
+#ap27 .contactTimeline{padding-inline:var(--edge)}
+#ap27 .device .contactTimeline h3{margin:0 0 6px;padding:0;color:#f6f5f7;letter-spacing:-.035em;font-weight:630;font-size:20px;text-transform:none}
+#ap27 .callLog,#ap27 .logEmpty{margin:0;padding:0;list-style:none}
+#ap27 .callLog li{min-height:68px;display:flex;align-items:center;gap:13px;position:relative;padding:11px 0}
+#ap27 .callLog li+li:before{content:'';position:absolute;inset:0 0 auto 36px;height:.6px;background:#ffffff1a}
+#ap27 .callLog li>i{color:#c4c3cd;flex:none;display:grid;place-items:center;width:23px}
+#ap27 .callLog li>span{display:grid;gap:3px;flex:1}
+#ap27 .callLog b{font-size:16px;font-weight:550}
+#ap27 .callLog li.unanswered b,#ap27 .callLog li.unanswered i{color:#ff786e}
+#ap27 .callLog small{font-size:14px;color:#acaab6;letter-spacing:-.2px}
+#ap27 .callLog time{color:#b4b1bf;letter-spacing:-.3px;font-size:15px;font-variant-numeric:tabular-nums}
+#ap27 .logEmpty{font-size:15px;padding:14px 0;color:#b9b6c1}
+@container (height < 615px){
+ #ap27 .contactPin{min-height:44px;margin-top:3px}
+ #ap27 .callLog li{min-height:59px}
+}
+@container (width < 365px){
+ #ap27 .contactCaption,#ap27 .callLog small{font-size:13px}
+ #ap27 .contactPin,#ap27 .callLog b{font-size:15px}
+ #ap27 .contactButtons{gap:7px}
+}
+@container (width >= 630px){
+ #ap27 .device .personpage .contactBody{grid-template-columns:minmax(0,1fr) minmax(0,1fr);max-width:900px;align-items:start;gap:0;padding-top:0}
+ #ap27 .device .personpage .contactTop{width:50%}
+ #ap27 .contactTimeline{padding-top:var(--edge)}
+ #ap27 .contactScene{min-height:clamp(230px,min(100cqh - 62px,48cqw),460px)}
+ #ap27 .device .contactScene .contactButtons button{width:49px}
+ #ap27 .device .contactHero h2{font-size:31px}
+ #ap27 .contactCaption{font-size:14px}
+}
+@media (prefers-reduced-transparency:reduce){
+ #ap27 .device .contactKey,#ap27 .contactButtons .contactVideo{background:#2b292e;backdrop-filter:none}
+}
+
+
+#ap27 .speedContact{position:relative;flex:0 0 calc((100% - 27px)/4);scroll-snap-align:start}
+#ap27 .device .favrow .speedContact>.person{width:100%;height:100%}
+#ap27 .speedDial{position:absolute;width:37px;height:37px;top:0;left:0;color:#ffe1a3}
+#ap27 .speedDial svg{fill:currentColor;padding:5px;width:23px;height:23px;border-radius:50%;background:#151112aa;box-shadow:inset 0 0 0 1px #ffffff38}
+#ap27 .hasmini .speedDial{display:none}
+#ap27 .speedDial:active{scale:.86}
+#ap27 .device .contactPortrait .avatar.photo{background-size:301% 301%}
+#ap27 .device .contactPin[aria-checked=true] svg{fill:currentColor}
+#ap27 .device .journal .who>span{min-width:0}
+#ap27 .device .journal .who small{flex-wrap:nowrap;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+#ap27 .device .journal .who small svg{display:inline-block;margin-right:5px;vertical-align:-2px}
+#ap27 .device .journal .who>span small{flex-shrink:0}
+@container (height < 515px){
+ #ap27 .device .rail .title{height:51px;padding:3px 0}
+ #ap27 .device .rail .pins{display:none}
+ #ap27 .device .rail .priority{margin:2px 0 5px;padding-block:4px}
+ #ap27 .device .rail .priority .avatar{width:41px;height:41px}
+ #ap27 .device .rail .priorityPeer strong{font-size:17px}
+ #ap27 .device .rail .segments{height:40px}
+ #ap27 .device .rail .dock{height:59px;bottom:6px}
+}
+@container (height < 395px){
+ #ap27 .device .rail:has(.searchon) .dock,#ap27 .device .rail:after,#ap27 .device .rail .priority,#ap27 .device .rail .perm{display:none}
+ #ap27 .device .rail .feed{padding-bottom:80px;mask-image:none;-webkit-mask-image:none}
+ #ap27 .device .rail .search.searchon{margin-bottom:3px}
+ #ap27 .device .rail:has(.searchon) .feed{padding-bottom:32px}
+ #ap27 .device .rail .title:has(~.searchon){display:none}
+ #ap27 .device .rail .title~.searchon~.segments{display:none}
+}
+
+/* Dock the live preview inside the persistent call strip while reading a profile. */
+#ap27 .device .stage.hasmini:has(.detail) .compact .tinyvideo:is(.tl,.tr,.bl,.br,.audioWindow){
+ inset:4px 12px auto auto; width:34px;height:34px;border-radius:12px;
+ pointer-events:none;box-shadow:0 0 0 .75px #ffffff56;animation:none;
+}
+#ap27 .device .stage.hasmini:has(.detail) .compact .tinyvideo.audioWindow{border-radius:50%;background:#0002}
+#ap27 .device .stage.hasmini:has(.detail) .compact .tinyvideo.audioWindow .avatar{width:89%;height:89%;font-size:15px}
+#ap27 .device .stage.hasmini:has(.detail) .compact .tinyvideo:not(.audioWindow) svg{display:none}
+#ap27 .device .stage.hasmini:has(.detail) .compact .tinyvideo .camDot{top:3px;left:4px;width:6px;height:6px}
+#ap27 .device .stage.hasmini:has(.detail) .compact .backcall{padding-inline:49px}
+#ap27 .device .stage.hasmini:has(.detail) .compact .backcall span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#ap27 .device .stage.hasmini:has(.detail) .compact .backcall time{flex:none}

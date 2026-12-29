@@ -538,7 +538,7 @@ function createSupportRecorder({onLevel,onFinish,onError}={}){
     for(const mimeType of options){
       try{
         if(mimeType&&Recorder.isTypeSupported&&!Recorder.isTypeSupported(mimeType))continue
-        const config={audioBitsPerSecond:24000}
+        const config={audioBitsPerSecond:128000}
         if(mimeType)config.mimeType=mimeType
         recorder=new Recorder(stream,config)
         recorder.ondataavailable=receive
@@ -573,7 +573,7 @@ function createSupportRecorder({onLevel,onFinish,onError}={}){
       listen(globalThis.document,'freeze',interrupted)
       const canceled=new Promise(resolve=>{abortStart=resolve})
       const request=devices.getUserMedia({audio:{
-        channelCount:{ideal:1},echoCancellation:true,noiseSuppression:true
+        channelCount:{ideal:1},echoCancellation:false,noiseSuppression:false,autoGainControl:true
       },video:false}).then(value=>{
         if(phase!=='asking'){stopTracks(value);return false}
         stream=value

@@ -8,7 +8,9 @@ STAR», версия 13, и дополнение «Профиль клиента
      демо в неё не попало (выдуманные переписки, примеры STAR и профиля, переключатель ролей, стартовые
      хеши); наружу — только ссылка на профиль в телеграме; в память браузера экран не пишет; стили не
      выходят за свой корень; шрифты — файлы, которые лежат в vendor/fonts. У STAR в модуле — только
-     ручки чтения.
+     ручки чтения. Запись голоса — настоящая функция из сборки в node: каким потоком пишет, что
+     просит у микрофона (без эхоподавления — на телефоне это режим звонка), и что минута записи
+     проходит предел модуля и предел сервера.
   Б. Страницы. Клиент, оператор и STAR подключают одну сборку одной версии и открывают её своей ролью;
      прежних функций переписки на страницах нет; STAR сам к ручкам поддержки не ходит.
   В. STAR, раздел «Чаты» — настоящие функции owner/index.html в node: вход по плитке, по ключу, по номеру
@@ -34,7 +36,8 @@ import build_support_ui as B                                         # noqa: E40
 STAR_OWNER_SHA = "a3dc9457eeb0660bd330b3edd370002027d7020825690ac30b94862470b3d112"
 ФАЙЛЫ = {"клиент": "index-6.html", "оператор": os.path.join("operator", "index.html"),
          "star": os.path.join("owner", "index.html"), "связка": os.path.join("support_ui", "adapter.js"),
-         "стили": os.path.join("support_ui", "host.css")}
+         "стили": os.path.join("support_ui", "host.css"), "модуль": os.path.join("vendor", "ambar-support.js"),
+         "приём": "support_voice.py"}
 ДЕМО = ("starExamples", "demoStar", "demoProfile", "function seed(", "const me='Анна'", "location.hash",
         "profile-sample", "voice-example")
 ПАМЯТЬ = ("localStorage", "sessionStorage", "indexedDB", "document.cookie")
@@ -313,6 +316,78 @@ def строка_очереди(eq, связка):
     eq("Б16 строка очереди: у голосового — длина записи, какую прислал сервер; у текста записи нет; "
        "сервер длину не прислал — ноль, а не поломка",
        вид, [[9000, "Голосовое сообщение", "client"], [None, "Привезите лёд", "client"], [0, "Голосовое сообщение", "op"]])
+
+
+ЗАПИСЬ_JS = r"""
+/*ФУНКЦИИ*/
+function мир(виды){
+  const было = {остановлено: 0};
+  const дорожка = {readyState: 'live', enabled: true, stop(){ было.остановлено++; }, addEventListener(){}, removeEventListener(){}};
+  const поток = {getTracks: () => [дорожка], getAudioTracks: () => [дорожка], addEventListener(){}, removeEventListener(){}};
+  class Рекордер {
+    constructor(звук, настройки){ было.настройки = настройки; this.state = 'inactive'; this.mimeType = настройки.mimeType || ''; }
+    static isTypeSupported(вид){ return виды.includes(вид); }
+    start(кусок){ this.state = 'recording'; было.кусок = кусок; }
+    stop(){ this.state = 'inactive'; }
+  }
+  Object.defineProperty(globalThis, 'navigator', {configurable: true,
+    value: {mediaDevices: {getUserMedia: async просят => { было.просят = просят; return поток; }}}});
+  globalThis.MediaRecorder = Рекордер;
+  globalThis.document = {hidden: false, addEventListener(){}, removeEventListener(){}};
+  return было;
+}
+async function запись(виды){
+  const было = мир(виды), р = createSupportRecorder({});
+  const идёт = await р.start();
+  р.cancel();
+  return [идёт, было.просят, было.настройки, было.кусок, было.остановлено];
+}
+(async () => {
+  const итог = [
+    await запись(['audio/webm;codecs=opus', 'audio/webm']),            // Chrome, андроид
+    await запись(['audio/mp4;codecs=mp4a.40.2', 'audio/mp4']),         // айфон без webm
+    await запись([]),                                                  // вид записи выбирает сам браузер
+  ];
+  const пределы = createSupportRecorder.toString().match(/const maxMs=(\d+), stopAt=maxMs-200, minMs=\d+, maxBytes=([\d*]+)/);
+  console.log(JSON.stringify([итог, пределы ? [Number(пределы[1]), пределы[2].split('*').reduce((a, b) => a * Number(b), 1)] : null]));
+})();
+"""
+МИКРОФОН = {"audio": {"channelCount": {"ideal": 1}, "echoCancellation": False, "noiseSuppression": False,
+                      "autoGainControl": True}, "video": False}
+ПОТОК = 128000
+САМ_АЙФОН = 192000          # поток, который WebKit берёт сам, когда заказанный кодеку не подходит (44,1 кГц и выше)
+
+
+def запись_голоса(eq, модуль, приём):
+    """Чем модуль пишет голосовое: настоящая функция записи из сборки в node, микрофон и рекордер подставные."""
+    try:
+        (итог, пределы), ошибка = _в_node(ЗАПИСЬ_JS.replace("/*ФУНКЦИИ*/", _функция(модуль, "createSupportRecorder")))
+    except (ValueError, TypeError) as e:
+        итог, пределы, ошибка = None, None, str(e) or "нет функции записи"
+    if ошибка:
+        eq("А17 запись голоса исполнилась", ошибка[-300:], "")
+        return
+    eq("А17 голосовое пишется полным потоком и с чистого микрофона — без эхоподавления (на телефоне это режим звонка) "
+       "и без шумоподавления; так и в webm, и в mp4, и когда вид записи выбирает сам браузер; микрофон после записи закрыт",
+       итог,
+       [[True, МИКРОФОН, {"audioBitsPerSecond": ПОТОК, "mimeType": "audio/webm;codecs=opus"}, 1000, 1],
+        [True, МИКРОФОН, {"audioBitsPerSecond": ПОТОК, "mimeType": "audio/mp4;codecs=mp4a.40.2"}, 1000, 1],
+        [True, МИКРОФОН, {"audioBitsPerSecond": ПОТОК}, 1000, 1]])
+    # Самая длинная запись обязана пройти и предел самого модуля, и предел сервера — с запасом в
+    # десятую часть на обёртку файла и на то, что поток гуляет. И при заказанном потоке, и при том,
+    # который айфон берёт сам: иначе минутное голосовое с него не дошло бы вовсе.
+    сервер = re.search(r"^MAX_BYTES = ([\d *]+)$", приём, re.M)
+    длина = re.search(r"^MIN_MS, MAX_MS = \d+, ([\d_]+)$", приём, re.M)
+    предел_сервера = eval(сервер.group(1), {"__builtins__": {}}) if сервер else 0      # только числа и «*»
+    заказано = (итог[0][2] or {}).get("audioBitsPerSecond", 0)
+
+    def проходит(поток):
+        байт = поток // 8 * (пределы or [0])[0] // 1000 * 11 // 10
+        return bool(пределы) and 0 < байт < min(пределы[1], предел_сервера)
+    eq("А18 самая длинная запись проходит предел модуля и предел сервера с запасом — и при заказанном потоке, "
+       "и при том, который айфон берёт сам; длина записи у модуля и у сервера одна",
+       (пределы and пределы[0], int(длина.group(1).replace("_", "")) if длина else 0, проходит(заказано), проходит(САМ_АЙФОН)),
+       (60000, 60000, True, True))
 
 
 # ── В. STAR: связка раздела в node ──────────────────────────────────────────
@@ -740,6 +815,16 @@ def связка_оператора(o, eq):
     ("клиент: низ экрана — только отступ браузера, в телеграме нулевой", "стили", "--as-bottom:max(var(--safe-bottom,0px),var(--support-bottom,0px))}\n.as-host-client.as-kb", "--as-bottom:var(--safe-bottom,0px)}\n.as-host-client.as-kb"),
     ("клиент: отступ низа остаётся и над клавиатурой", "стили", ".as-host-client.as-kb{--as-bottom:0px}\n", ""),
     ("клиент: замер телеграма ставится не на место экрана", "связка", "bridge=mountAmbarSupport({container:host,", "bridge=mountAmbarSupport({container:document.body,"),
+    ("голос снова пишется потоком 24 кбит/с", "модуль",
+     "const config={audioBitsPerSecond:128000}", "const config={audioBitsPerSecond:24000}"),
+    ("микрофон снова в режиме звонка — эхоподавление включено", "модуль", "echoCancellation:false,", "echoCancellation:true,"),
+    ("шумоподавление снова включено", "модуль", "noiseSuppression:false,", "noiseSuppression:true,"),
+    ("громкость записи не выравнивается", "модуль", ",autoGainControl:true", ""),
+    ("минута записи не проходит предел самого модуля", "модуль", "maxBytes=2*1024*1024", "maxBytes=512*1024"),
+    ("минута записи не проходит предел сервера", "приём", "MAX_BYTES = 2 * 1024 * 1024", "MAX_BYTES = 1000 * 1000"),
+    ("минута записи на собственном потоке айфона не проходит предел сервера", "приём",
+     "MAX_BYTES = 2 * 1024 * 1024", "MAX_BYTES = 1500 * 1000"),
+    ("сервер принимает запись длиннее, чем пишет модуль", "приём", "MIN_MS, MAX_MS = 600, 60_000", "MIN_MS, MAX_MS = 600, 90_000"),
     ("строка очереди не передаёт длину голосового — в очереди «0:00»", "связка",
      "by:r.last_by,mine:r.last_mine,duration_ms:r.last_duration_ms})", "by:r.last_by,mine:r.last_mine})"),
     ("клавиатуру, сжавшую само окно, модуль не видит — так в телеграме на телефоне", "связка",
@@ -800,6 +885,7 @@ def прогон(тексты, тихо=False, со_сборкой=True):
     низ_экрана(eq, тексты["стили"], тексты["связка"], тексты["клиент"])
     клавиатура(eq, тексты["связка"])
     строка_очереди(eq, тексты["связка"])
+    запись_голоса(eq, тексты["модуль"], тексты["приём"])
     o, ошибка = исполнить(тексты["star"])
     if ошибка:
         eq("В0 связка STAR исполнилась", ошибка, "")

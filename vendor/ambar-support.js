@@ -1345,6 +1345,33 @@ async function prepareSupportPhoto(file) {
 }
 
 ;
+// Support staff only. The inner circle is already rendered by the caller.
+const asAvatarStatus = (() => {
+  const seal = 'M9.89 1.14C10.92 -0.37 13.08 -0.37 14.11 1.14Q15.14 2.35 16.67 1.98C18.4 1.35 20.15 2.63 20.09 4.46Q20.21 6.03 21.67 6.64C23.43 7.15 24.1 9.21 22.98 10.65Q22.15 12 22.98 13.35C24.1 14.79 23.43 16.85 21.67 17.36Q20.21 17.97 20.09 19.54C20.15 21.37 18.4 22.65 16.67 22.02Q15.14 21.65 14.11 22.86C13.08 24.37 10.92 24.37 9.89 22.86Q8.86 21.65 7.33 22.02C5.6 22.65 3.85 21.37 3.91 19.54Q3.79 17.97 2.33 17.36C0.57 16.85 -0.1 14.79 1.02 13.35Q1.85 12 1.02 10.65C-0.1 9.21 0.57 7.15 2.33 6.64Q3.79 6.03 3.91 4.46C3.85 2.63 5.6 1.35 7.33 1.98Q8.86 2.35 9.89 1.14Z'
+  function state(p) {
+    if (p?.banned === true || p?.is_banned === true) return 'banned'
+    return p?.verified === true ? 'verified' : ''
+  }
+  function label(p) {
+    const s = state(p)
+    return s === 'banned' ? 'Клиент заблокирован' : s === 'verified' ? 'Клиент проверен' : ''
+  }
+  function wrap(circle, p) {
+    const s = state(p)
+    if (!s) return circle
+    const blocked = s === 'banned'
+    const bg = blocked ? '<circle cx="12" cy="12" r="11.75" fill="#F34651"/>' :
+      '<path d="' + seal + '" fill="#1D96FA"/>'
+    const ink = blocked ? 'M8 8L16 16M16 8L8 16' : 'M6.7 12.2L10.3 15.8L17.6 8.5'
+    return '<span class="as-status-anchor">' + circle +
+      '<svg class="as-status-seal" data-status="' + s + '" viewBox="-2 -2 28 28" role="img" aria-label="' + label(p) + '" focusable="false">' +
+      '<g stroke="var(--as-status-rim,#181724)" stroke-width="4" paint-order="stroke fill" stroke-linejoin="round">' + bg + '</g>' +
+      '<path d="' + ink + '" stroke="#fff" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>'
+  }
+  return {state, label, wrap}
+})()
+
+;
 const queueKeys=['all','waiting','mine','done']
 const queueLabels={all:'Все',waiting:'Ждут',mine:'Мои',done:'Решено'}
 const queueTitles={all:'Все обращения',waiting:'Ждут ответа',mine:'Мои обращения',done:'Решено'}
@@ -1397,7 +1424,7 @@ function queueItems(animate=false,q=queueFor(threads,filter,me)){
    const detail='<span class="as-grow">'+title+(preview?'<small>'+esc(preview)+'</small>':'')+tags+'</span>'
    const rise=animate&&index<8
    const delay=rise?' style="--q-delay:'+(index++*19)+'ms"':''
-   return button('enter:'+esc(t.id),avatar+detail,'as-ticket'+(urgent?' as-wait':'')+(selected?' as-marked':'')+(rise?' as-q-in':''),(selected?'aria-current="true"':'')+delay)
+   return button('enter:'+esc(t.id),asAvatarStatus.wrap(avatar,t.client)+detail,'as-ticket'+(urgent?' as-wait':'')+(selected?' as-marked':'')+(rise?' as-q-in':''),(selected?'aria-current="true"':'')+delay)
  }
  if(filter!=='all'){
    return separator(queueTitles[filter],filter==='waiting'?'':cap(rows.length))+rows.map(row).join('')+queueTail()
@@ -3003,7 +3030,9 @@ book.people=(()=>{
    const name=esc(t.name)
    const nick=star()&&(t.client?.username||book.starInbox?.username(t.id))
    const subtitle=star()?(nick?'@'+nick.replace(/^@/,''):'Только просмотр'):chatSubtitle(t)
-   const identity=button('person',avatar(t.name)+`<span class="as-grow"><strong><span>${name}</span>${icon('right',14)}</strong><small>${esc(subtitle)}</small></span>`,'as-id-trigger','aria-label="Профиль клиента · '+name+'" aria-haspopup="dialog"')
+   const flags=t.client
+   const status=asAvatarStatus.label(flags)
+   const identity=button('person',asAvatarStatus.wrap(avatar(t.name),flags)+`<span class="as-grow"><strong><span>${name}</span>${icon('right',14)}</strong><small>${esc(subtitle)}</small></span>`,'as-id-trigger','aria-label="Профиль клиента · '+name+(status?' · '+status:'')+'" aria-haspopup="dialog"')
    return `<header class="as-line as-header">${back()}${identity}${star()?'<span class="as-star-tag">STAR</span>':''}${ib('manage','menu','Действия','as-soft',20,'aria-haspopup="dialog"')}</header>`
  }
  function contact(p,compact=false){
@@ -3027,7 +3056,7 @@ book.people=(()=>{
  function menu(t,body){
    const p=frame(t,'manage')
    if(!p)return ''
-   const profile=button('person',avatar(p.name)+`<span class="as-grow"><b>Профиль клиента</b><small>${esc(p.name)}</small></span>`+icon('right',17),'as-id-row')
+   const profile=button('person',asAvatarStatus.wrap(avatar(p.name),p)+`<span class="as-grow"><b>Профиль клиента</b><small>${esc(p.name)}</small></span>`+icon('right',17),'as-id-row')
    return `<div class="as-shade as-id-shade as-menu-shade">
     <section class="as-people-menu as-scroll" role="dialog" aria-modal="true" aria-label="Действия с клиентом">
       ${profile}${contact(p,true)}${body?'<div class="as-people-more">'+body+'</div>':''}
@@ -3082,13 +3111,12 @@ book.people=(()=>{
    const p=frame(t,'person')
    if(!p)return ''
    tab='orders'
-   const since=date(p.since),label=statusLabel(p),verified=p.verified&&!p.banned
-   const badge=verified?`<span class="as-id-check" role="img" aria-label="Клиент проверен">${icon('yes',14)}</span>`:''
+   const since=date(p.since),label=statusLabel(p),verified=asAvatarStatus.state(p)==='verified'
    const lines=[!verified&&label,since&&'С нами с '+since].filter(Boolean)
    const historyRows=scope.source?3:Math.min(3,Math.max(2,p.last.length,scope.related.length))
    const head=`<div class="as-id-lead">
-     ${avatar(p.name,true)}
-     <div class="as-grow"><h2 id="as-id-name"><span>${esc(p.name)}</span>${badge}</h2>
+     ${asAvatarStatus.wrap(avatar(p.name,true),p)}
+     <div class="as-grow"><h2 id="as-id-name"><span>${esc(p.name)}</span></h2>
      <small>${esc(lines.join(' · ')||'Профиль клиента')}</small></div>
    </div>`
    const tabs=['Заказы','Переписки'].map((text,i)=>button('pTab:'+i,text,'','aria-pressed="'+(i===0)+'"')).join('')
@@ -3233,6 +3261,10 @@ book.people=(()=>{
      if(s!==scope||leaving||!sheet.isConnected)return
      if(!valid())return close(false)
    }
+   return redraw(sheet)
+ }
+ function redraw(sheet=over.querySelector('[role="dialog"]')){
+   if(!sheet||leaving||!valid())return
    const history=tab
    const focused=document.activeElement?.dataset?.act
    const scroll=sheet.querySelector('.as-person-scroll')||sheet
@@ -3331,7 +3363,12 @@ book.people=(()=>{
      run[0].onfinish=run[0].oncancel=()=>finish(run)
    }catch{finish(run)}
  }
- return {header,menu,html,act,motion,reset,hydrate}
+ function renew(){
+   const run=tracks[0]
+   if(run?.playState==='running'&&run.finished)run.finished.then(()=>redraw(),()=>redraw())
+   else redraw()
+ }
+ return {header,menu,html,act,motion,reset,hydrate,renew}
 })()
 
 ;
@@ -3415,6 +3452,8 @@ const createStarSource=({authorized,request})=>{
         next.set(id,{key,order_id:order,last_text:preview,last_ts:ts})
         rows.push({id,name:name&&name!==parts.uid?name:username?'@'+username:'Клиент',
           username,order,updated:Number.isFinite(ms)?ms:null,preview,...staffFields(t,serverTime),
+          verified:typeof t.verified==='boolean'?t.verified:undefined,
+          banned:typeof t.banned==='boolean'?t.banned:undefined,
           author:t.last_role==='operator'?'op':t.last_role==='user'?'client':''})
       }
       if(threads.length&&!rows.length)throw new Error('Invalid owner support rows')
@@ -3544,7 +3583,7 @@ const createStarInbox=({timeZone='Asia/Dubai',now=Date.now}={})=>{
    const wait=Number.isFinite(r.wait)&&r.wait>0?`<span class="as-star-wait" data-star-wait="${r.id}" hidden>${icon('clock',13)}<span></span></span>`:''
    const context='<span class="as-line as-star-meta">'+subject+wait+'</span>'
    const preview=(r.author==='op'?'<span class="as-star-from">Поддержка · </span>':'')+esc(r.preview||'Сообщение')
-   return button('starRow:'+r.id,avatar+'<span class="as-grow">' +title+context+'<span class="as-star-preview">'+preview+'</span></span>','as-star-row',r.id===chosen?'aria-current="true"':'')
+   return button('starRow:'+r.id,asAvatarStatus.wrap(avatar,r)+'<span class="as-grow">' +title+context+'<span class="as-star-preview">'+preview+'</span></span>','as-star-row',r.id===chosen?'aria-current="true"':'')
  }
  function shell(){
    const filters=Object.entries(tabs).map(([key,title])=>button('starFilter:'+key,title,'','aria-pressed="'+(key===tab)+'"')).join('')
@@ -4222,6 +4261,10 @@ const tkeys=new Map(),alias=new Map()
 const qrows={},qtail={},qnext={},qtailNext={},qlimit={}
 let qbusy=false
 const find={q:'',done:'',rows:[],fail:false,timer:0,gen:0}
+// Отметки клиента на аватаре («проверен», «заблокирован»): что известно о человеке и каким по
+// счёту запросом это узнали. Счёт запросов общий: по нему видно, какой ответ свежее.
+const marks=new Map(),sentAt=new WeakMap()
+let markSeq=0,markDue=null
 // Пустое место вместо переписки: у пакета «текущая переписка» есть всегда.
 const NONE={id:0,key:'',name:'',order:'',phase:'new',agent:'',wait:null,messages:[],events:[],
  lastCustomer:null,updated:0,unread:0,channel:'Приложение',prospect:true,byId:new Map(),
@@ -4235,6 +4278,7 @@ function address(path,params){
  return url
 }
 async function call(path,o={}){
+ const at=++markSeq
  const headers={...(CFG.headers?.()||{})}
  let payload
  if(o.form)payload=o.form
@@ -4249,7 +4293,9 @@ async function call(path,o={}){
    if(res.status===401||res.status===403)starDenied()
    throw e
  }
- return data||{}
+ const out=data||{}
+ if(typeof out==='object')sentAt.set(out,at)
+ return out
 }
 async function blobOf(path){
  let res
@@ -4284,7 +4330,7 @@ function forget(){
  threads=[NONE];tkeys.clear();alias.clear();drafts.clear()
  for(const box of [qrows,qtail,qnext,qtailNext,qlimit])for(const k of Object.keys(box))delete box[k]
  counts=null;people=[];tid=0;page='queue';broken='';panel='';auditId=null
- book.staffProfile?.drop();card=null
+ book.staffProfile?.drop();card=null;marks.clear()
  asked=asName();me=asked||NOBODY
 }
 
@@ -4345,14 +4391,58 @@ function clientRow(r){
  previewStub(t,r.preview)
  return t
 }
-function applyClient(t,c){
+const accessOf=c=>c.banned?'Ограничен':c.verify_wait?'На проверке':c.verify_declined?'Проверка отклонена':''
+function applyClient(t,c,at){
  if(!c)return
  // Клиент с номером аккаунта приходит только с самой перепиской; строки очереди
- // его не несут и запомненное не затирают — лишь освежают имя, ник и телефон.
- if(staff())t.client=c.id!=null?c:t.client?{...t.client,...c}:null
+ // его не несут и запомненное не затирают — лишь освежают имя, ник, телефон и отметки.
+ // У строки, чью переписку ещё не открывали, клиент без номера: аватару хватает отметок,
+ // а профилю такой клиент не годится — он открывается только у загруженной переписки.
+ if(staff()){
+   t.client=c.id!=null?c:{...(t.client||{}),...c}
+   markSet(uidOf(t.key),t.client,at)
+ }
  t.name=c.name||'Клиент'
  t.username=c.username||'';t.phone=c.phone||''
- t.access=c.banned?'Ограничен':c.verify_wait?'На проверке':c.verify_declined?'Проверка отклонена':''
+ t.access=accessOf(staff()?t.client:c)
+}
+// Отметки одного человека — одни на все его переписки. Кто он, говорит номер аккаунта в ключе
+// переписки, а не имя: тёзки не смешиваются. Ответ, запрошенный раньше того, чьи отметки уже
+// стоят, устарел: его отметки не берутся, а на их место встают известные. Бан сняли — приходит
+// «не заблокирован», и синий значок возвращается, только если человек по-прежнему проверен.
+function markSet(uid,holder,at){
+ if(!staff()||!uid||!holder||typeof holder.verified!=='boolean'||typeof holder.banned!=='boolean')return
+ const had=marks.get(uid),when=at??++markSeq
+ if(had&&when<had.at){holder.verified=had.verified;holder.banned=had.banned;return}
+ marks.set(uid,{verified:holder.verified,banned:holder.banned,at:when})
+ if(had&&(had.verified!==holder.verified||had.banned!==holder.banned))markSpread(uid)
+}
+// Отметки поменялись: они встают во все переписки этого человека, в строки списка STAR и в
+// открытый профиль, а экран перерисовывается обычным кадром — один раз на весь ответ сервера.
+function markSpread(uid){
+ const m=marks.get(uid)
+ for(const t of threads)if(t.client&&uidOf(t.key)===uid){
+   t.client.verified=m.verified;t.client.banned=m.banned
+   t.access=accessOf(t.client)
+ }
+ starBox.raw.forEach((r,i)=>{if(uidOf(starBox.keys[i])===uid){r.verified=m.verified;r.banned=m.banned}})
+ const p=book.staffProfile?.view()?.profile
+ if(p&&p.id===uid){p.verified=m.verified;p.banned=m.banned}
+ if(markDue){markDue.add(uid);return}
+ markDue=new Set([uid])
+ queueMicrotask(()=>{const who=markDue;markDue=null;markShow(who)})
+}
+function markShow(who){
+ if(!shown)return
+ if(star()){starMap();starShow()}
+ // Открыто окно (профиль, меню): страница под ним перерисуется, когда его закроют.
+ if(modal)dirty=true
+ else if(page==='chat'&&current().id)softPaint()
+ else if(op())refreshQueue()
+ // Открытый профиль или меню — заново, только если отметки сменились у его клиента. Профиль
+ // ещё грузится — он сам нарисуется со свежими отметками, когда ответ придёт.
+ const open=(modal==='person'||modal==='manage')&&book.staffProfile?.view()
+ if(open&&who.has(open.profile.id)&&open.phase!=='loading')book.people.renew()
 }
 function applyOrder(t,o){
  if(!o)return
@@ -4376,10 +4466,10 @@ function applyState(t,s){
  t.prospect=!s.count&&!t.call&&!real(t)
  if(s.read_seq!=null)t.readSeq=Math.max(t.readSeq||0,s.read_seq)
 }
-function staffRow(r){
+function staffRow(r,at){
  const t=threadOf(r.key,true)
  t.order=r.order_id||''
- applyClient(t,r.client);applyOrder(t,r.order);applyState(t,r)
+ applyClient(t,r.client,at);applyOrder(t,r.order);applyState(t,r)
  if(r.last_ts)t.updated=Math.max(t.loaded?t.updated||0:0,msOf(r.last_ts))
  previewStub(t,{role:r.last_role,type:r.last_type,text:r.last_text,ts:r.last_ts,hidden:r.last_hidden,
    by:r.last_by,mine:r.last_mine,duration_ms:r.last_duration_ms})
@@ -4511,7 +4601,7 @@ function applyPage(t,r){
  if(r.me?.name)setMe(r.me.name)
  if(r.state)applyState(t,r.state)
  if(r.thread)clientRow(r.thread)
- if(r.client)applyClient(t,r.client)
+ if(r.client)applyClient(t,r.client,sentAt.get(r))
  if(r.order!==undefined)applyOrder(t,r.order)
  if(Array.isArray(r.notes))t.note=r.notes.at(-1)?.text||''
  if(Array.isArray(r.staff))people=r.staff
@@ -4666,7 +4756,9 @@ function findAsk(){
      find.rows=(r.customers||[]).map(c=>{
        const t=threadOf(c.key,true)
        if(!t.order)t.order=c.order_id||''
-       applyClient(t,c)
+       // Список для поиска сервер держит до минуты: его отметки — самые давние из возможных.
+       // Что уже известно из очереди или переписки, поиск не затирает.
+       applyClient(t,c,0)
        return t
      })
    }catch{
@@ -4789,7 +4881,8 @@ async function queueLoad(more=false){
    const r=await call(route('queue'),{params:{filter:f,as:who,limit:qlimit[f]||QPAGE,before}})
    if(who!==asName())return
    setMe(r.me?.name)
-   const rows=(r.rows||[]).map(staffRow)
+   const at=sentAt.get(r)
+   const rows=(r.rows||[]).map(row=>staffRow(row,at))
    counts=r.counts||counts
    if(before){qtail[f]=[...(qtail[f]||[]),...rows];qtailNext[f]=r.next||0}
    else{
@@ -5366,6 +5459,9 @@ function starMap(){
    handles.set(t.id,r.id)
    t.order=r.order
    if(!t.loaded){t.name=r.name;t.username=r.username}
+   // Отметки для шапки чата, пока сама переписка не пришла: клиент без номера аккаунта.
+   const m=marks.get(uidOf(t.key))
+   if(m&&!t.client)t.client={verified:m.verified,banned:m.banned}
    if(r.updated)t.updated=Math.max(t.updated||0,r.updated)
    return {...r,id:t.id}
  })
@@ -5377,12 +5473,14 @@ async function starLoad(retry=false){
  if(retry&&starBox.phase==='error'){starBox.phase='loading';starShow()}
  const run=starBox.busy=(async()=>{
    try{
+     const at=++markSeq
      const rows=await starSrc.list()
      // Сервер отказал (401/403): списка нет и не будет, пока доступ не вернут, — «Повторить».
      if(!rows&&starBox.locked){starBox.phase='error';return}
      const keys=rows&&starSrc.ownerRows()
      if(!rows||!shown||!keys||keys.length!==rows.length)return
      starBox.raw=rows;starBox.keys=keys.map(k=>k.key)
+     rows.forEach((r,i)=>markSet(uidOf(starBox.keys[i]),r,at))
      starMap()
      starBox.phase='ready';starBox.got=true;starBox.locked=false
      online(true)
@@ -5426,7 +5524,7 @@ function starWipe(){
  for(const t of threads)for(const m of t.messages)if(m.voice)book.voice?.release(m.voice)
  for(const x of shots.values())if(x.url?.startsWith('blob:'))URL.revokeObjectURL(x.url)
  shots.clear()
- threads=[NONE];tkeys.clear();alias.clear();drafts.clear()
+ threads=[NONE];tkeys.clear();alias.clear();drafts.clear();marks.clear()
  tid=0;page='inbox';broken='';auditId=null;card=null
  Object.assign(starBox,{raw:[],keys:[],rows:[],handles:new Map(),phase:'loading',got:false})
 }

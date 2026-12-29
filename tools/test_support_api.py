@@ -16,7 +16,9 @@
   Д. фото и голосовые: тип по байтам, чужое вложение не открыть, закрытый каталог
      наружу не раздаётся;
   Е. прежние ручки отвечают в прежнем виде — страницам, открытым до выкладки;
-  Ж. STAR только читает;
+  Ж. STAR только читает; «проверен» и «заблокирован» — два признака клиента для значка
+     на аватаре: одни и те же в списке STAR, в очереди оператора и в переписке у обоих,
+     из той же пачки записей клиентов; самому клиенту они не уходят;
   З. наружу: клиенту — ни имени оператора, ни заметок, ни служебных строк, ни
      истории правок; номера телеграма нет ни в одном сообщении;
   И. «клиент ждёт 15 минут» — один раз на ожидание; недоделанная рассылка
@@ -741,8 +743,8 @@ async def _сценарий():
     р = стр(сп, АДК)
     eq("строка списка STAR — только то, что на экране: ни телефона, ни номера, ни служебных полей",
        sorted(set().union(*[set(r) for r in L["threads"]])),
-       sorted(["key", "order_id", "name", "username", "count", "last_ts", "last_role", "last_text",
-               "assignee_name", "waiting_since"]))
+       sorted(["key", "order_id", "name", "username", "verified", "banned", "count", "last_ts", "last_role",
+               "last_text", "assignee_name", "waiting_since"]))
     eq("два вопроса подряд, никто не ведёт: так и сказано, ждут с первого — то же число, что в очереди оператора",
        ("assignee_name" in р, р.get("assignee_name"), мс(р.get("waiting_since")) == стр(оч, АДК).get("waiting_ms"),
         (await sc.thread_doc(АДК))["waiting_start_seq"], стр(оч, АДК).get("assignee")), (True, None, True, 1, None))
@@ -823,6 +825,84 @@ async def _сценарий():
        ([АДЗ, АДК], [АДЗ], True, [АДК]))
     s, t = await гет("владелец", "/api/owner/support/open", order="AMB-7010")
     eq("появилась переписка по заказу — владелец находит её по номеру", (s, t.get("key")), (200, АДЗ))
+    раздел("── Ж3. Значок на аватаре: «проверен» и «заблокирован» ───────────────────")
+    ТИК = f"{ТИМ}_general"
+
+    def пара(d):
+        return (d or {}).get("verified"), (d or {}).get("banned")
+
+    async def признаки(key):
+        """Два признака клиента — отовсюду, откуда их берёт экран сотрудника: строка списка STAR,
+        строка очереди оператора, открытая переписка у оператора и у владельца, прежняя ручка STAR."""
+        _, сп, оч = await чаты()
+        _, оп = await гет("оператор", "/api/operator/support/open", key=key, **{"as": "Савва"})
+        _, вл = await гет("владелец", "/api/owner/support/open", key=key)
+        _, ст = await гет("владелец", "/api/owner/support-thread", key=key)
+        return [пара(стр(сп, key)), пара(стр(оч, key).get("client")), пара(оп.get("client")),
+                пара(вл.get("client")), пара(ст.get("client"))]
+
+    async def поле(uid, **поля):
+        await db._db.users.update_one({"telegram_id": uid}, {"$set": поля})
+
+    eq("обычный клиент: оба признака — «нет», и это именно «нет», а не пропуск: в списке STAR, в очереди оператора, "
+       "в переписке у оператора и у владельца", await признаки(АДК), [(False, False)] * 5)
+    await db.verify_user(АДА)
+    _, сп, оч = await чаты()
+    eq("клиента проверили — «проверен» везде, и в обоих его чатах (общий вопрос и заказ) одно и то же",
+       (await признаки(АДК), пара(стр(сп, АДЗ)), пара(стр(оч, АДЗ).get("client"))), ([(True, False)] * 5, (True, False), (True, False)))
+    await кгет("ада", "/api/support/threads")
+    await кгет("ада", "/api/support/thread", key=АДК)
+    await db.ban_user(АДА, "проверка значка", 1)
+    eq("проверенного заблокировали — оба признака «да»: какой значок рисовать, решает экран (красный)",
+       await признаки(АДК), [(True, True)] * 5)
+    await кгет("ада", "/api/support/threads")
+    await кгет("ада", "/api/support/thread", key=АДК)
+    eq("самому клиенту — ни одного признака: ни пока он проверен, ни когда заблокирован",
+       sorted(ключи(ответы_клиенту) & {"verified", "banned", "is_banned", "verify_wait", "verify_declined"}), [])
+    await db.unban_user(АДА)
+    eq("бан сняли — «заблокирован» снова «нет», «проверен» остался: синий значок возвращается",
+       await признаки(АДК), [(True, False)] * 5)
+    await db.ban_user(ТИМ, "проверка значка", 1)
+    было = await признаки(ТИК)
+    await db.unban_user(ТИМ)
+    eq("непроверенного заблокировали и разблокировали: после снятия бана «проверен» не появляется",
+       (было, await признаки(ТИК)), ([(False, True)] * 5, [(False, False)] * 5))
+    await поле(ТИМ, verify_requested=True)
+    ждёт = await признаки(ТИК)
+    _, оч = (await чаты())[1:]
+    await поле(ТИМ, verify_requested=False, verify_declined=True)
+    eq("заявка на проверке и отклонённая заявка — не «проверен» и не «заблокирован»; что заявка ждёт, оператор знает отдельно",
+       (ждёт, (стр(оч, ТИК).get("client") or {}).get("verify_wait"), await признаки(ТИК)),
+       ([(False, False)] * 5, True, [(False, False)] * 5))
+    await поле(ТИМ, verify_declined=False)
+    await поле(МАРК, banned=True)
+    по_старому = await признаки(ОБЩ)
+    await db._db.users.update_one({"telegram_id": МАРК}, {"$unset": {"banned": ""}})
+    eq("бан, записанный прежним полем, тоже виден", по_старому, [(False, True)] * 5)
+    L, сп, оч = await чаты()
+    eq("признаки — всегда «да» или «нет», в каждой строке списка STAR и очереди",
+       ({type(v) for r in L["threads"] for v in пара(r)}, {type(v) for r in оч.values() for v in пара(r.get("client"))}),
+       ({bool}, {bool}))
+    счёт = {"пачек": 0, "по_одному": 0}
+    пачкой, по_одному = sc.users_brief, db.get_user
+
+    async def _пачкой(ids):
+        счёт["пачек"] += 1
+        return await пачкой(ids)
+
+    async def _по_одному(uid):
+        счёт["по_одному"] += 1
+        return await по_одному(uid)
+    sc.users_brief, db.get_user = _пачкой, _по_одному
+    try:
+        _, L = await гет("владелец", "/api/owner/support-threads")
+    finally:
+        sc.users_brief, db.get_user = пачкой, по_одному
+    eq("список STAR читает клиентов одной пачкой, как и до значков: признаки — из неё же, запросов по одному клиенту нет",
+       (счёт["пачек"], счёт["по_одному"], len(L["threads"]) > 3), (1, 0, True))
+    await поле(АДА, verified=False)
+    eq("после проверок клиенты — как были: без признаков", (await признаки(АДК), await признаки(ТИК), await признаки(ОБЩ)),
+       ([(False, False)] * 5,) * 3)
     раздел("── З. Что уходит наружу ─────────────────────────────────────────────────")
     все = ключи(ответы_клиенту)
     eq("клиенту не ушло ни одного служебного поля", sorted(все & ЛИШНЕЕ), [])
@@ -1327,6 +1407,28 @@ def _подмена(mod, имя, a, b):
     ("правка в телеграме рождает новое сообщение", support_inbox, "edited", "if m.get(\"role\") != \"user\" or t.get(\"bot\") != channel or t.get(\"mid\") != int(tg_mid):", "if m.get(\"role\") != \"user\":"),
     ("в списке STAR — не тот, кто ведёт", sr, "_star_states", "names[aid] = str(a.get(\"name\") or \"\")", "names[aid] = \"Савва\""),
     ("в списке STAR ждут с другого времени, чем в очереди", sr, "_star_states", "row.update(waiting_since=datetime.fromtimestamp(ms / 1000, timezone.utc),", "row.update(waiting_since=datetime.fromtimestamp(ms / 1000 - 90, timezone.utc),"),
+    ("в списке STAR признака «проверен» нет", sr, "ow_threads_old", "\"verified\": r[\"client\"][\"verified\"], ", ""),
+    ("в списке STAR «заблокирован» — всегда «нет»", sr, "ow_threads_old", "\"banned\": r[\"client\"][\"banned\"],", "\"banned\": False,"),
+    ("в списке STAR вместо «проверен» — «заблокирован»", sr, "ow_threads_old",
+     "\"verified\": r[\"client\"][\"verified\"],", "\"verified\": r[\"client\"][\"banned\"],"),
+    ("признаки для списка STAR читаются запросом на каждого клиента, а не одной пачкой", sr, "ow_threads_old",
+     "\"verified\": r[\"client\"][\"verified\"],",
+     "\"verified\": bool(((await sc.users_brief([sc.parts(r[\"key\"])[0]])).get(sc.parts(r[\"key\"])[0]) or {}).get(\"verified\")),"),
+    ("прежняя переписка STAR не несёт признаков клиента", sr, "ow_thread_old",
+     "\"username\": b[\"username\"],\n                          \"verified\": b[\"verified\"], \"banned\": b[\"banned\"]},",
+     "\"username\": b[\"username\"]},"),
+    ("бан, записанный настоящим полем, сотруднику не виден", sr, "_brief",
+     "\"banned\": bool(u.get(\"banned\") or u.get(\"is_banned\")),", "\"banned\": bool(u.get(\"banned\")),"),
+    ("бан, записанный прежним полем, сотруднику не виден", sr, "_brief",
+     "\"banned\": bool(u.get(\"banned\") or u.get(\"is_banned\")),", "\"banned\": bool(u.get(\"is_banned\")),"),
+    ("заявка на проверке принята за проверку", sr, "_brief",
+     "\"verified\": bool(u.get(\"verified\")),", "\"verified\": bool(u.get(\"verified\") or u.get(\"verify_requested\")),"),
+    ("отклонённая заявка принята за бан", sr, "_brief",
+     "\"banned\": bool(u.get(\"banned\") or u.get(\"is_banned\")),",
+     "\"banned\": bool(u.get(\"banned\") or u.get(\"is_banned\") or u.get(\"verify_declined\")),"),
+    ("признаки клиента уходят самому клиенту", sr, "c_threads",
+     "\"features\": _features(phone=bool(u.get(\"phone_verified\")))})",
+     "\"features\": _features(phone=bool(u.get(\"phone_verified\"))), \"client\": _brief(u)})"),
     ("в строке списка STAR — телефон", sr, "ow_threads_old", "\"last_text\": r[\"last_text\"][:80]} for r in rows]", "\"last_text\": r[\"last_text\"][:80], \"phone\": r[\"client\"][\"phone\"]} for r in rows]"),
     ("владелец, открыв чат, отмечает его прочитанным", sr, "ow_open", "    return _j(await _thread_out(await _owner_key(request), request.query, me=None, must_exist=True))", "    key = await _owner_key(request)\n    await sc.mark_read(key, \"ops.star\", 99)\n    return _j(await _thread_out(key, request.query, me=None, must_exist=True))"),
     ("владельцу вместо «чат не найден» — пустая переписка", sr, "ow_open", "must_exist=True", "must_exist=False"),

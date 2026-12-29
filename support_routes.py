@@ -1354,11 +1354,17 @@ def _star_states(docs: list) -> tuple[dict, dict]:
 @_safe
 async def ow_threads_old(request):
     """Список «Чаты» STAR: последние переписки, у каждой — ответственный и
-    начало ожидания. Время — серверное: часы телефона сверяются по server_now."""
+    начало ожидания. Время — серверное: часы телефона сверяются по server_now.
+
+    «Проверен» и «заблокирован» — для значка на аватаре: те же два признака, что
+    видит оператор, из той же пачки записей клиентов, которой строится список
+    (_rows читает всех разом), — отдельных запросов на клиента нет."""
     docs, _nxt = await sc.recent_rows(limit=50)
     rows = await _rows(docs)
     public = [{"key": r["key"], "order_id": r["order_id"], "name": r["client"]["name"],
-               "username": r["client"]["username"], "count": r["count"],
+               "username": r["client"]["username"],
+               "verified": r["client"]["verified"], "banned": r["client"]["banned"],
+               "count": r["count"],
                "last_ts": r["last_ts"], "last_role": r["last_role"],
                "last_text": r["last_text"][:80]} for r in rows]
     states, names = _star_states(docs)
@@ -1373,8 +1379,10 @@ async def ow_thread_old(request):
     uid, oid = sc.parts(key)
     u = (await sc.users_brief([uid])).get(uid) or {}
     msgs = sc.messages_of(await sc.thread_doc(key))
+    b = _brief(u)
     return _j({"key": key, "order_id": oid,
-               "client": {"id": uid, "name": _name(u), "username": _uname(u.get("username"))},
+               "client": {"id": uid, "name": b["name"], "username": b["username"],
+                          "verified": b["verified"], "banned": b["banned"]},
                "messages": [x for x in map(_old_msg, msgs) if x]})
 
 

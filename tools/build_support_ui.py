@@ -8,6 +8,13 @@
 доставки, примеры профиля и списка — и на эти места встаёт связка с настоящим
 сервером (support_ui/adapter.js). Вид и движение остаются файлами пакета.
 
+Дополнение «Значки на аватаре клиента» (версия 17 → 18) пришло не полным набором
+файлов, а двумя новыми файлами и адресными правками пяти прежних. Новые —
+avatar-status.js и avatar-status.css — лежат в support_ui/pkg/ как присланы.
+Правки прежних файлов — названные замены ниже, слово в слово по тексту
+дополнения: файлы версии 17 остаются теми же, а что именно в них меняет
+версия 18, видно здесь.
+
 Каждая замена названа и обязана найти своё место ровно один раз. Пришёл новый
 пакет, и место уехало — сборка падает с именем замены, а не собирает молча
 что-то похожее. То же с контрольными суммами файлов пакета.
@@ -34,14 +41,16 @@ OUT_CSS = ROOT / "vendor" / "ambar-support.css"
 # (выдуманная запись), profile-sample.js (выдуманные контакты) и faces.css
 # (шрифты демо) в приложение не идут. profile-staff.js и star-data.js — связки
 # дополнения с настоящими ручками: в макете их нет, в приложении они обязательны.
+# avatar-status.js — значок на аватаре клиента (версия 18): в общей области экрана
+# до первого кадра; его стили — после всех стилей пакета.
 JS = ["icons", "sync", "platform", "changes", "model", "record", "voice", "voice-motion",
-      "transcript-motion", "media", "queue", "dialog", "handset", "pages", "interaction",
+      "transcript-motion", "media", "avatar-status", "queue", "dialog", "handset", "pages", "interaction",
       "dust", "removal", "send-flight", "photo-flight", "edit-glide",
       "profile-data", "profile-contacts", "profile-staff", "profile", "star-data",
       "star-inbox", "app"]
 CSS = ["style", "liquid", "edit", "picker", "voice", "voice-motion", "handset",
        "transcript-motion", "removal", "send-flight", "photo-flight", "edit-glide",
-       "profile", "star-inbox"]
+       "profile", "star-inbox", "avatar-status"]
 
 
 class BuildError(Exception):
@@ -148,6 +157,12 @@ def patch_js(name: str, s: str) -> str:
         s = swap(s, "смена фильтра спрашивает сервер",
                  " filter=key\n refreshQueue(true)\n haptic('select')\n",
                  " filter=key\n refreshQueue(true)\n haptic('select')\n queueLoad()\n")
+        s = swap(s, "версия 18: значок на аватаре в строке очереди",
+                 "   return button('enter:'+esc(t.id),avatar+detail,'as-ticket'+(urgent?' as-wait':'')+"
+                 "(selected?' as-marked':'')+(rise?' as-q-in':''),(selected?'aria-current=\"true\"':'')+delay)\n",
+                 "   return button('enter:'+esc(t.id),asAvatarStatus.wrap(avatar,t.client)+detail,'as-ticket'+"
+                 "(urgent?' as-wait':'')+(selected?' as-marked':'')+(rise?' as-q-in':''),"
+                 "(selected?'aria-current=\"true\"':'')+delay)\n")
     elif name == "dialog":
         s = cut(s, "поиск клиента — на сервере", "function results(){")
         s = swap(s, "список переписок клиента",
@@ -413,6 +428,61 @@ def patch_js(name: str, s: str) -> str:
         s = swap(s, "подсказка макета про Telegram",
                  "     if(result==='preview')notice(pane,'Демо · Здесь откроется личный чат в Telegram')\n",
                  "")
+        s = swap(s, "версия 18: значок на аватаре в шапке чата, его слова — в подписи кнопки",
+                 "   const identity=button('person',avatar(t.name)+`<span class=\"as-grow\"><strong>"
+                 "<span>${name}</span>${icon('right',14)}</strong><small>${esc(subtitle)}</small></span>`,"
+                 "'as-id-trigger','aria-label=\"Профиль клиента · '+name+'\" aria-haspopup=\"dialog\"')\n",
+                 "   const flags=t.client\n"
+                 "   const status=asAvatarStatus.label(flags)\n"
+                 "   const identity=button('person',asAvatarStatus.wrap(avatar(t.name),flags)+`<span class=\"as-grow\"><strong>"
+                 "<span>${name}</span>${icon('right',14)}</strong><small>${esc(subtitle)}</small></span>`,"
+                 "'as-id-trigger','aria-label=\"Профиль клиента · '+name+(status?' · '+status:'')+'\" "
+                 "aria-haspopup=\"dialog\"')\n")
+        s = swap(s, "версия 18: значок на миниатюре профиля в меню",
+                 "   const profile=button('person',avatar(p.name)+`<span class=\"as-grow\"><b>Профиль клиента</b>"
+                 "<small>${esc(p.name)}</small></span>`+icon('right',17),'as-id-row')\n",
+                 "   const profile=button('person',asAvatarStatus.wrap(avatar(p.name),p)+`<span class=\"as-grow\">"
+                 "<b>Профиль клиента</b><small>${esc(p.name)}</small></span>`+icon('right',17),'as-id-row')\n")
+        s = swap(s, "версия 18: жёлтой галочки у имени больше нет",
+                 "   const since=date(p.since),label=statusLabel(p),verified=p.verified&&!p.banned\n"
+                 "   const badge=verified?`<span class=\"as-id-check\" role=\"img\" aria-label=\"Клиент проверен\">"
+                 "${icon('yes',14)}</span>`:''\n",
+                 "   const since=date(p.since),label=statusLabel(p),verified=asAvatarStatus.state(p)==='verified'\n")
+        s = swap(s, "версия 18: значок на большом аватаре профиля",
+                 "     ${avatar(p.name,true)}\n"
+                 "     <div class=\"as-grow\"><h2 id=\"as-id-name\"><span>${esc(p.name)}</span>${badge}</h2>\n",
+                 "     ${asAvatarStatus.wrap(avatar(p.name,true),p)}\n"
+                 "     <div class=\"as-grow\"><h2 id=\"as-id-name\"><span>${esc(p.name)}</span></h2>\n")
+        # Свежие отметки клиента при открытом профиле или меню: окно рисуется заново тем же
+        # кадром, что после загрузки профиля, — вкладка, фокус и место прокрутки остаются.
+        # Для этого хвост загрузки вынесен в свою функцию; сама загрузка зовёт её же.
+        s = swap(s, "кадр открытого профиля — своей функцией",
+                 "   const history=tab\n   const focused=document.activeElement?.dataset?.act\n",
+                 "   return redraw(sheet)\n }\n"
+                 " function redraw(sheet=over.querySelector('[role=\"dialog\"]')){\n"
+                 "   if(!sheet||leaving||!valid())return\n"
+                 "   const history=tab\n   const focused=document.activeElement?.dataset?.act\n")
+        # Пока окно ещё раскрывается, его содержимое не подменяют (как и загрузка профиля).
+        s = swap(s, "кадр открытого профиля доступен связке",
+                 " return {header,menu,html,act,motion,reset,hydrate}\n",
+                 " function renew(){\n"
+                 "   const run=tracks[0]\n"
+                 "   if(run?.playState==='running'&&run.finished)run.finished.then(()=>redraw(),()=>redraw())\n"
+                 "   else redraw()\n"
+                 " }\n"
+                 " return {header,menu,html,act,motion,reset,hydrate,renew}\n")
+    elif name == "star-inbox":
+        s = swap(s, "версия 18: значок на аватаре в строке списка STAR",
+                 "   return button('starRow:'+r.id,avatar+'<span class=\"as-grow\">' +title+context+",
+                 "   return button('starRow:'+r.id,asAvatarStatus.wrap(avatar,r)+'<span class=\"as-grow\">' +title+context+")
+    elif name == "star-data":
+        s = swap(s, "версия 18: строка списка STAR несёт два признака клиента",
+                 "          username,order,updated:Number.isFinite(ms)?ms:null,preview,...staffFields(t,serverTime),\n"
+                 "          author:t.last_role==='operator'?'op':t.last_role==='user'?'client':''})\n",
+                 "          username,order,updated:Number.isFinite(ms)?ms:null,preview,...staffFields(t,serverTime),\n"
+                 "          verified:typeof t.verified==='boolean'?t.verified:undefined,\n"
+                 "          banned:typeof t.banned==='boolean'?t.banned:undefined,\n"
+                 "          author:t.last_role==='operator'?'op':t.last_role==='user'?'client':''})\n")
     return s
 
 
@@ -421,6 +491,11 @@ def patch_css(name: str, s: str) -> str:
         s = swap(s, "ширина оператора — классом страницы, а не панелью ролей",
                  "#as-support:has(.as-roles [data-act=\"role:op\"][aria-pressed=true]) .as-ui"
                  "{width:100%;max-width:1180px}\n", "")
+    elif name == "profile":
+        s = swap(s, "версия 18: стили жёлтой галочки у имени убраны",
+                 "#as-support .as-id-check{width:18px;height:18px;background:#e9c787;display:grid;"
+                 "place-items:center;color:#261f17;border-radius:50%;flex:none}\n"
+                 "#as-support .as-id-check svg{stroke-width:3}\n", "")
     return s
 
 

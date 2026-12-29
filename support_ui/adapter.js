@@ -60,6 +60,10 @@ const tkeys=new Map(),alias=new Map()
 const qrows={},qtail={},qnext={},qtailNext={},qlimit={}
 let qbusy=false
 const find={q:'',done:'',rows:[],fail:false,timer:0,gen:0}
+// Отметки клиента на аватаре («проверен», «заблокирован»): что известно о человеке и каким по
+// счёту запросом это узнали. Счёт запросов общий: по нему видно, какой ответ свежее.
+const marks=new Map(),sentAt=new WeakMap()
+let markSeq=0,markDue=null
 // Пустое место вместо переписки: у пакета «текущая переписка» есть всегда.
 const NONE={id:0,key:'',name:'',order:'',phase:'new',agent:'',wait:null,messages:[],events:[],
  lastCustomer:null,updated:0,unread:0,channel:'Приложение',prospect:true,byId:new Map(),
@@ -73,6 +77,7 @@ function address(path,params){
  return url
 }
 async function call(path,o={}){
+ const at=++markSeq
  const headers={...(CFG.headers?.()||{})}
  let payload
  if(o.form)payload=o.form
@@ -87,7 +92,9 @@ async function call(path,o={}){
    if(res.status===401||res.status===403)starDenied()
    throw e
  }
- return data||{}
+ const out=data||{}
+ if(typeof out==='object')sentAt.set(out,at)
+ return out
 }
 async function blobOf(path){
  let res
@@ -122,7 +129,7 @@ function forget(){
  threads=[NONE];tkeys.clear();alias.clear();drafts.clear()
  for(const box of [qrows,qtail,qnext,qtailNext,qlimit])for(const k of Object.keys(box))delete box[k]
  counts=null;people=[];tid=0;page='queue';broken='';panel='';auditId=null
- book.staffProfile?.drop();card=null
+ book.staffProfile?.drop();card=null;marks.clear()
  asked=asName();me=asked||NOBODY
 }
 
@@ -183,14 +190,58 @@ function clientRow(r){
  previewStub(t,r.preview)
  return t
 }
-function applyClient(t,c){
+const accessOf=c=>c.banned?'Ограничен':c.verify_wait?'На проверке':c.verify_declined?'Проверка отклонена':''
+function applyClient(t,c,at){
  if(!c)return
  // Клиент с номером аккаунта приходит только с самой перепиской; строки очереди
- // его не несут и запомненное не затирают — лишь освежают имя, ник и телефон.
- if(staff())t.client=c.id!=null?c:t.client?{...t.client,...c}:null
+ // его не несут и запомненное не затирают — лишь освежают имя, ник, телефон и отметки.
+ // У строки, чью переписку ещё не открывали, клиент без номера: аватару хватает отметок,
+ // а профилю такой клиент не годится — он открывается только у загруженной переписки.
+ if(staff()){
+   t.client=c.id!=null?c:{...(t.client||{}),...c}
+   markSet(uidOf(t.key),t.client,at)
+ }
  t.name=c.name||'Клиент'
  t.username=c.username||'';t.phone=c.phone||''
- t.access=c.banned?'Ограничен':c.verify_wait?'На проверке':c.verify_declined?'Проверка отклонена':''
+ t.access=accessOf(staff()?t.client:c)
+}
+// Отметки одного человека — одни на все его переписки. Кто он, говорит номер аккаунта в ключе
+// переписки, а не имя: тёзки не смешиваются. Ответ, запрошенный раньше того, чьи отметки уже
+// стоят, устарел: его отметки не берутся, а на их место встают известные. Бан сняли — приходит
+// «не заблокирован», и синий значок возвращается, только если человек по-прежнему проверен.
+function markSet(uid,holder,at){
+ if(!staff()||!uid||!holder||typeof holder.verified!=='boolean'||typeof holder.banned!=='boolean')return
+ const had=marks.get(uid),when=at??++markSeq
+ if(had&&when<had.at){holder.verified=had.verified;holder.banned=had.banned;return}
+ marks.set(uid,{verified:holder.verified,banned:holder.banned,at:when})
+ if(had&&(had.verified!==holder.verified||had.banned!==holder.banned))markSpread(uid)
+}
+// Отметки поменялись: они встают во все переписки этого человека, в строки списка STAR и в
+// открытый профиль, а экран перерисовывается обычным кадром — один раз на весь ответ сервера.
+function markSpread(uid){
+ const m=marks.get(uid)
+ for(const t of threads)if(t.client&&uidOf(t.key)===uid){
+   t.client.verified=m.verified;t.client.banned=m.banned
+   t.access=accessOf(t.client)
+ }
+ starBox.raw.forEach((r,i)=>{if(uidOf(starBox.keys[i])===uid){r.verified=m.verified;r.banned=m.banned}})
+ const p=book.staffProfile?.view()?.profile
+ if(p&&p.id===uid){p.verified=m.verified;p.banned=m.banned}
+ if(markDue){markDue.add(uid);return}
+ markDue=new Set([uid])
+ queueMicrotask(()=>{const who=markDue;markDue=null;markShow(who)})
+}
+function markShow(who){
+ if(!shown)return
+ if(star()){starMap();starShow()}
+ // Открыто окно (профиль, меню): страница под ним перерисуется, когда его закроют.
+ if(modal)dirty=true
+ else if(page==='chat'&&current().id)softPaint()
+ else if(op())refreshQueue()
+ // Открытый профиль или меню — заново, только если отметки сменились у его клиента. Профиль
+ // ещё грузится — он сам нарисуется со свежими отметками, когда ответ придёт.
+ const open=(modal==='person'||modal==='manage')&&book.staffProfile?.view()
+ if(open&&who.has(open.profile.id)&&open.phase!=='loading')book.people.renew()
 }
 function applyOrder(t,o){
  if(!o)return
@@ -214,10 +265,10 @@ function applyState(t,s){
  t.prospect=!s.count&&!t.call&&!real(t)
  if(s.read_seq!=null)t.readSeq=Math.max(t.readSeq||0,s.read_seq)
 }
-function staffRow(r){
+function staffRow(r,at){
  const t=threadOf(r.key,true)
  t.order=r.order_id||''
- applyClient(t,r.client);applyOrder(t,r.order);applyState(t,r)
+ applyClient(t,r.client,at);applyOrder(t,r.order);applyState(t,r)
  if(r.last_ts)t.updated=Math.max(t.loaded?t.updated||0:0,msOf(r.last_ts))
  previewStub(t,{role:r.last_role,type:r.last_type,text:r.last_text,ts:r.last_ts,hidden:r.last_hidden,
    by:r.last_by,mine:r.last_mine,duration_ms:r.last_duration_ms})
@@ -349,7 +400,7 @@ function applyPage(t,r){
  if(r.me?.name)setMe(r.me.name)
  if(r.state)applyState(t,r.state)
  if(r.thread)clientRow(r.thread)
- if(r.client)applyClient(t,r.client)
+ if(r.client)applyClient(t,r.client,sentAt.get(r))
  if(r.order!==undefined)applyOrder(t,r.order)
  if(Array.isArray(r.notes))t.note=r.notes.at(-1)?.text||''
  if(Array.isArray(r.staff))people=r.staff
@@ -504,7 +555,9 @@ function findAsk(){
      find.rows=(r.customers||[]).map(c=>{
        const t=threadOf(c.key,true)
        if(!t.order)t.order=c.order_id||''
-       applyClient(t,c)
+       // Список для поиска сервер держит до минуты: его отметки — самые давние из возможных.
+       // Что уже известно из очереди или переписки, поиск не затирает.
+       applyClient(t,c,0)
        return t
      })
    }catch{
@@ -627,7 +680,8 @@ async function queueLoad(more=false){
    const r=await call(route('queue'),{params:{filter:f,as:who,limit:qlimit[f]||QPAGE,before}})
    if(who!==asName())return
    setMe(r.me?.name)
-   const rows=(r.rows||[]).map(staffRow)
+   const at=sentAt.get(r)
+   const rows=(r.rows||[]).map(row=>staffRow(row,at))
    counts=r.counts||counts
    if(before){qtail[f]=[...(qtail[f]||[]),...rows];qtailNext[f]=r.next||0}
    else{
@@ -1204,6 +1258,9 @@ function starMap(){
    handles.set(t.id,r.id)
    t.order=r.order
    if(!t.loaded){t.name=r.name;t.username=r.username}
+   // Отметки для шапки чата, пока сама переписка не пришла: клиент без номера аккаунта.
+   const m=marks.get(uidOf(t.key))
+   if(m&&!t.client)t.client={verified:m.verified,banned:m.banned}
    if(r.updated)t.updated=Math.max(t.updated||0,r.updated)
    return {...r,id:t.id}
  })
@@ -1215,12 +1272,14 @@ async function starLoad(retry=false){
  if(retry&&starBox.phase==='error'){starBox.phase='loading';starShow()}
  const run=starBox.busy=(async()=>{
    try{
+     const at=++markSeq
      const rows=await starSrc.list()
      // Сервер отказал (401/403): списка нет и не будет, пока доступ не вернут, — «Повторить».
      if(!rows&&starBox.locked){starBox.phase='error';return}
      const keys=rows&&starSrc.ownerRows()
      if(!rows||!shown||!keys||keys.length!==rows.length)return
      starBox.raw=rows;starBox.keys=keys.map(k=>k.key)
+     rows.forEach((r,i)=>markSet(uidOf(starBox.keys[i]),r,at))
      starMap()
      starBox.phase='ready';starBox.got=true;starBox.locked=false
      online(true)
@@ -1264,7 +1323,7 @@ function starWipe(){
  for(const t of threads)for(const m of t.messages)if(m.voice)book.voice?.release(m.voice)
  for(const x of shots.values())if(x.url?.startsWith('blob:'))URL.revokeObjectURL(x.url)
  shots.clear()
- threads=[NONE];tkeys.clear();alias.clear();drafts.clear()
+ threads=[NONE];tkeys.clear();alias.clear();drafts.clear();marks.clear()
  tid=0;page='inbox';broken='';auditId=null;card=null
  Object.assign(starBox,{raw:[],keys:[],rows:[],handles:new Map(),phase:'loading',got:false})
 }

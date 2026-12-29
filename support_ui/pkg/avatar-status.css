@@ -1,0 +1,30 @@
+#as-support .as-status-anchor {
+  display:inline-grid;
+  position:relative;
+  flex:0 0 auto;
+  overflow:visible;
+  vertical-align:middle;
+  line-height:1;
+}
+#as-support .as-status-anchor > svg.as-status-seal {
+  position:absolute;
+  z-index:1;
+  left:var(--as-mark-x,85.355%);
+  top:var(--as-mark-y,14.645%);
+  width:var(--as-mark-size,20px);
+  height:var(--as-mark-size,20px);
+  display:block;
+  transform:translate(-50%,-50%);
+  pointer-events:none;
+  user-select:none;
+}
+#as-support .as-id-lead .as-status-anchor {
+  --as-mark-x:89%; --as-mark-y:11%; --as-mark-size:29px; --as-status-rim:#251f2b;
+}
+#as-support .as-ticket.as-marked {--as-status-rim:#2c2729}
+#as-support .as-star-row {--as-mark-size:21px; --as-status-rim:#11111e}
+#as-support .as-star-row[aria-current=true] {--as-status-rim:#2d2630}
+#as-support .as-people-menu .as-status-anchor {--as-mark-size:16px}
+@container ui (max-height:560px) {
+  #as-support .as-id-lead .as-status-anchor {--as-mark-size:22px}
+}

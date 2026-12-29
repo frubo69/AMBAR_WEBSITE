@@ -1004,8 +1004,6 @@
 #as-support .as-id-lead h2{font-size:25px;line-height:1.16;display:flex;align-items:center;gap:8px;font-weight:780}
 #as-support .as-id-lead h2 span:first-child{overflow-wrap:anywhere}
 #as-support .as-id-lead small{font-weight:530;font-size:13px;color:#bfbbcd;margin-top:6px}
-#as-support .as-id-check{width:18px;height:18px;background:#e9c787;display:grid;place-items:center;color:#261f17;border-radius:50%;flex:none}
-#as-support .as-id-check svg{stroke-width:3}
 #as-support .as-id-group{background:linear-gradient(135deg,#272535,#201f2f);border:1px solid #ffffff12;border-radius:20px;overflow:hidden}
 #as-support .as-id-row{display:flex;align-items:center;gap:12px;min-height:61px;width:100%;border-radius:0;padding:10px 14px;text-align:left;color:var(--ink);font-size:14px;overflow-wrap:anywhere;position:relative;letter-spacing:-.015em}
 #as-support .as-id-row+.as-id-row:before,#as-support .as-id-order+.as-id-order>.as-id-row:before{
@@ -1216,6 +1214,37 @@
 }
 @container star-list (max-height:340px){#as-support .as-star-top>.as-line{display:none}}
 @media(prefers-reduced-motion:reduce){#as-support .as-star-filters span{transition:none}}
+
+#as-support .as-status-anchor {
+  display:inline-grid;
+  position:relative;
+  flex:0 0 auto;
+  overflow:visible;
+  vertical-align:middle;
+  line-height:1;
+}
+#as-support .as-status-anchor > svg.as-status-seal {
+  position:absolute;
+  z-index:1;
+  left:var(--as-mark-x,85.355%);
+  top:var(--as-mark-y,14.645%);
+  width:var(--as-mark-size,20px);
+  height:var(--as-mark-size,20px);
+  display:block;
+  transform:translate(-50%,-50%);
+  pointer-events:none;
+  user-select:none;
+}
+#as-support .as-id-lead .as-status-anchor {
+  --as-mark-x:89%; --as-mark-y:11%; --as-mark-size:29px; --as-status-rim:#251f2b;
+}
+#as-support .as-ticket.as-marked {--as-status-rim:#2c2729}
+#as-support .as-star-row {--as-mark-size:21px; --as-status-rim:#11111e}
+#as-support .as-star-row[aria-current=true] {--as-status-rim:#2d2630}
+#as-support .as-people-menu .as-status-anchor {--as-mark-size:16px}
+@container ui (max-height:560px) {
+  #as-support .as-id-lead .as-status-anchor {--as-mark-size:22px}
+}
 
 /* ═══ Место экрана поддержки на страницах AMBAR ═══
    Выше — стили пакета без правок. Здесь только то, чего в макете не было:

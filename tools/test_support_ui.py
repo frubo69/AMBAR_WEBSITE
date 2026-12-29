@@ -1,5 +1,6 @@
 """Экран поддержки: сборка модуля и связка трёх страниц (пакет «AMBAR • Поддержка • Клиент, оператор и
-STAR», версия 13, и дополнение «Профиль клиента и чаты STAR», 28 дек 2026).
+STAR», версия 13, дополнение «Профиль клиента и чаты STAR», 28 дек 2026, и дополнение «Значки на
+аватаре клиента», версия 17 → 18, 29 дек 2026).
 
 Экран один на три роли — vendor/ambar-support.js; страницы только открывают его. Что здесь держится:
 
@@ -22,6 +23,12 @@ STAR», версия 13, и дополнение «Профиль клиента
      повтор; карточка заказа из чата — обычная карточка, а не чат.
   Г. Клиент и оператор — их настоящие функции в node: чем открывается экран, что на странице меняется
      при входе и выходе, значок, сумма заказа, имя оператора, замок панели, сбой загрузки модуля.
+  Е. Значок на аватаре клиента у сотрудников: «проверен» — синяя печать, «заблокирован» — красный круг,
+     оба признака — один красный. Настоящий значок из сборки в node: только по «да» двух признаков, ни по
+     чему другому; клиенту без отметок аватар отдаётся как был. Пять мест, где он рисуется, и ни одной
+     галочки у имени. Настоящие функции связки в node: отметки — по номеру аккаунта, а не по имени;
+     устаревший ответ свежих не затирает; бан и его снятие доходят до всех переписок клиента, строк
+     списка STAR и открытого профиля; клиенту отметки не достаются.
   Д. Чуткость: порчи страниц и связки. Поймана — только провалом пункта, а не тем, что прогон упал.
 
 Чего здесь нет и что смотрели в браузере на стенде: вид, движение, клавиатура, размеры экрана.
@@ -37,6 +44,9 @@ import build_support_ui as B                                         # noqa: E40
 
 # Серверный файл дополнения: кладётся как прислан.
 STAR_OWNER_SHA = "a3dc9457eeb0660bd330b3edd370002027d7020825690ac30b94862470b3d112"
+# Файлы значка на аватаре из дополнения «Значки на аватаре клиента»: кладутся как присланы.
+ЗНАЧОК_SHA = {"avatar-status.js": "fd6a67151f2926c12bbb033d7fd064bb49433a2f78141f5b1a96b8edb29da59d",
+              "avatar-status.css": "a52a9d7bee42ece75728424cc0e880d25d05fd104ce04413a5573a2bd35dbeef"}
 ФАЙЛЫ = {"клиент": "index-6.html", "оператор": os.path.join("operator", "index.html"),
          "star": os.path.join("owner", "index.html"), "связка": os.path.join("support_ui", "adapter.js"),
          "стили": os.path.join("support_ui", "host.css"), "модуль": os.path.join("vendor", "ambar-support.js"),
@@ -120,7 +130,7 @@ def _ручки_star(связка):
 
 def сборка(eq, связка):
     eq("А1 файлы пакета — те, что записаны в support_ui/pkg.sha256",
-       (B.manifest() == B._manifest_file(), len(B.manifest())), (True, 41))
+       (B.manifest() == B._manifest_file(), len(B.manifest())), (True, 43))
     with open(os.path.join(КОРЕНЬ, "star_owner.py"), "rb") as f:
         eq("А2 серверный файл дополнения star_owner.py — без правок", hashlib.sha256(f.read()).hexdigest(), STAR_OWNER_SHA)
     try:
@@ -166,6 +176,20 @@ def сборка(eq, связка):
     порог = [int(x) for x in re.findall(r"outputLimit = (\d+)", js)]
     eq("А16 снимок сжимается под запрос рабочего адреса: до 1 МБ вместе с подписью",
        (len(порог), bool(порог) and порог[0] + 64 * 1024 < 1024 * 1024), (1, True))
+    суммы = {}
+    for имя in ЗНАЧОК_SHA:
+        with open(os.path.join(КОРЕНЬ, "support_ui", "pkg", имя), "rb") as f:
+            суммы[имя] = hashlib.sha256(f.read()).hexdigest()
+    eq("А19 два файла значка на аватаре — как присланы в дополнении", суммы, ЗНАЧОК_SHA)
+    якорь, печать = _правило(css, "#as-support .as-status-anchor"), _правило(css, "#as-support .as-status-anchor > svg.as-status-seal")
+    знак = читать(os.path.join("support_ui", "pkg", "avatar-status.css")).strip()
+    до_него = читать(os.path.join("support_ui", "pkg", "star-inbox.css")).strip().splitlines()[-1]
+    eq("А20 стили значка — целиком, после всех стилей пакета и до стилей места экрана; значок не перехватывает нажатия, "
+       "обёртка аватара ничего не обрезает и своей ширины не задаёт; стилей прежней галочки у имени нет",
+       (0 <= css.find(до_него) < css.find(знак) < css.find("\n.as-host{"),
+        css.count(знак), печать.get("pointer-events"), печать.get("position"),
+        якорь.get("overflow"), [k for k in ("width", "min-width", "padding", "margin") if k in якорь], "as-id-check" in css),
+       (True, 1, "none", "absolute", "visible", [], False))
 
 
 # ── Б. страницы ─────────────────────────────────────────────────────────────
@@ -396,6 +420,288 @@ def строка_очереди(eq, связка):
     eq("Б16 строка очереди: у голосового — длина записи, какую прислал сервер; у текста записи нет; "
        "сервер длину не прислал — ноль, а не поломка",
        вид, [[9000, "Голосовое сообщение", "client"], [None, "Привезите лёд", "client"], [0, "Голосовое сообщение", "op"]])
+
+
+ЗНАЧОК_JS = r"""
+/*ЗНАЧОК*/
+const круг = '<span class="as-avatar" aria-hidden="true">А</span>';
+const вид = p => {
+  const h = asAvatarStatus.wrap(круг, p);
+  return [asAvatarStatus.state(p), asAvatarStatus.label(p), h === круг ? 'аватар как был' : [
+    (h.match(/<svg /g) || []).length, (/data-status="(\w+)"/.exec(h) || [])[1],
+    h.includes('#1D96FA') ? 'синий' : h.includes('#F34651') ? 'красный' : '?',
+    h.startsWith('<span class="as-status-anchor">' + круг + '<svg class="as-status-seal"') && h.endsWith('</svg></span>'),
+    (/ aria-label="([^"]*)"/.exec(h.replace(круг, '')) || [])[1]].join('|')];
+};
+console.log(JSON.stringify({
+  'проверен': вид({verified: true, banned: false}),
+  'заблокирован': вид({verified: false, banned: true}),
+  'проверен и заблокирован': вид({verified: true, banned: true}),
+  'бан прежним полем': вид({verified: true, is_banned: true}),
+  'обычный': вид({verified: false, banned: false}),
+  'заявка на проверке': вид({verified: false, banned: false, verify_wait: true}),
+  'заявка отклонена': вид({verified: false, banned: false, verify_declined: true}),
+  'слова вместо «да»': вид({verified: 'true', banned: 1, is_banned: 'yes'}),
+  'текст «Ограничен», заказ, оплата': вид({access: 'Ограничен', phone: '+971500000001', orders_total: 9, verified: false, banned: false}),
+  'клиента нет': [вид(null), вид(undefined), вид({})],
+}));
+"""
+ЗНАЧОК_ВИД = {
+    "проверен": ["verified", "Клиент проверен", "1|verified|синий|true|Клиент проверен"],
+    "заблокирован": ["banned", "Клиент заблокирован", "1|banned|красный|true|Клиент заблокирован"],
+    "проверен и заблокирован": ["banned", "Клиент заблокирован", "1|banned|красный|true|Клиент заблокирован"],
+    "бан прежним полем": ["banned", "Клиент заблокирован", "1|banned|красный|true|Клиент заблокирован"],
+    "обычный": ["", "", "аватар как был"],
+    "заявка на проверке": ["", "", "аватар как был"],
+    "заявка отклонена": ["", "", "аватар как был"],
+    "слова вместо «да»": ["", "", "аватар как был"],
+    "текст «Ограничен», заказ, оплата": ["", "", "аватар как был"],
+    "клиента нет": [["", "", "аватар как был"]] * 3,
+}
+# Пять мест, где рисуется аватар клиента у сотрудников, — и слова значка в подписи кнопки шапки.
+ЗНАЧОК_МЕСТА = (
+    "button('enter:'+esc(t.id),asAvatarStatus.wrap(avatar,t.client)+detail,'as-ticket'",
+    "   const flags=t.client\n   const status=asAvatarStatus.label(flags)\n"
+    "   const identity=button('person',asAvatarStatus.wrap(avatar(t.name),flags)+",
+    "'as-id-trigger','aria-label=\"Профиль клиента · '+name+(status?' · '+status:'')+'\" aria-haspopup=\"dialog\"')",
+    "   const profile=button('person',asAvatarStatus.wrap(avatar(p.name),p)+",
+    "     ${asAvatarStatus.wrap(avatar(p.name,true),p)}\n"
+    "     <div class=\"as-grow\"><h2 id=\"as-id-name\"><span>${esc(p.name)}</span></h2>\n",
+    "button('starRow:'+r.id,asAvatarStatus.wrap(avatar,r)+'<span class=\"as-grow\">'",
+)
+# Кадр открытого профиля: тот же, что после загрузки профиля, и его может позвать связка.
+ЗНАЧОК_ПРОФИЛЬ = (
+    "   return redraw(sheet)\n }\n function redraw(sheet=over.querySelector('[role=\"dialog\"]')){\n"
+    "   if(!sheet||leaving||!valid())return\n   const history=tab\n",
+    " function renew(){\n   const run=tracks[0]\n"
+    "   if(run?.playState==='running'&&run.finished)run.finished.then(()=>redraw(),()=>redraw())\n"
+    "   else redraw()\n }\n return {header,menu,html,act,motion,reset,hydrate,renew}\n",
+)
+СПИСОК_STAR_JS = r"""
+/*ИСТОЧНИК*/
+(async () => {
+  const строка = (key, name, extra) => ({key, order_id: '', name, username: '', count: 1, last_ts: '2026-12-29T09:59:00Z',
+    last_role: 'user', last_text: 'Здравствуйте', ...extra});
+  const тело = {server_now: '2026-12-29T10:00:00.000Z', threads: [
+    строка('700005_general', 'Ада', {verified: true, banned: false}),
+    строка('700009_general', 'Ада', {verified: false, banned: true}),
+    строка('700011_general', 'Нил', {}),
+    строка('700012_general', 'Ян', {verified: 'yes', banned: 1}),
+  ]};
+  const src = createStarSource({authorized: () => true, request: async () => тело});
+  const rows = await src.list();
+  const поле = (r, k) => !(k in r) ? 'нет поля' : r[k] === undefined ? 'неизвестно' : r[k];
+  console.log(JSON.stringify(rows.map(r => [r.name, поле(r, 'verified'), поле(r, 'banned')])));
+})();
+"""
+# Отметки клиента в связке — её настоящие функции; сеть, экран и профиль подменены.
+ОТМЕТКИ_ФУНКЦИИ = ("address", "call", "threadOf", "previewStub", "applyClient", "markSet", "markSpread", "markShow",
+                   "staffRow", "starMap")
+ОТМЕТКИ_СТРОКИ = ("const marks=new Map(),sentAt=new WeakMap()", "let markSeq=0,markDue=null", "const uidOf=",
+                  "const starBox=", "const accessOf=")
+ОТМЕТКИ_JS = r"""
+let role = 'op', shown = true, modal = '', page = 'queue', dirty = false, serial = 0;
+const me = 'Олеся', msOf = x => Date.parse(x) || 0, BASE = '', CFG = {headers: () => ({})};
+globalThis.location = {href: 'http://stand.test/'};
+const op = () => role === 'op', star = () => role === 'star', staff = () => op() || star();
+let threads = [], cur = {id: 0}, анкета = null, грузится = false;
+const tkeys = new Map(), current = () => cur;
+const applyOrder = () => {}, applyState = () => {}, starDenied = () => {};
+const кадры = [];
+const softPaint = () => кадры.push('чат'), refreshQueue = () => кадры.push('очередь'), starShow = () => кадры.push('список STAR');
+const book = {staffProfile: {view: () => анкета ? {profile: анкета, phase: грузится ? 'loading' : 'ready'} : null},
+              people: {renew: () => кадры.push('профиль')}};
+// сеть: каждый запрос ждёт, пока сценарий его отпустит, — ответы приходят в нужном порядке
+const почта = [];
+globalThis.fetch = () => new Promise(ok => почта.push(тело => ok({ok: true, status: 200, json: async () => тело})));
+/*ФУНКЦИИ*/
+const тик = () => new Promise(r => setImmediate(r));
+const бриф = o => ({name: 'Ада', username: '', phone: '', verified: false, banned: false, verify_wait: false, verify_declined: false, ...o});
+const вид = t => t && t.client ? [t.client.verified, t.client.banned, t.access || ''] : null;
+const строки = r => r.rows.forEach(row => staffRow(row, sentAt.get(r)));
+function ответ(путь, тело){ const p = call(путь); почта.shift()(тело); return p; }
+const А = '700005_general', Б = '700005_AMB-7010', ТЁЗКА = '700009_general';
+(async () => {
+  const итог = {};
+  // очередь: три строки, ни одну переписку ещё не открывали; у клиента две переписки, у тёзки — своя
+  let r = await ответ('/q', {rows: [{key: А, client: бриф({verified: true})}, {key: Б, client: бриф({verified: true})},
+                                    {key: ТЁЗКА, client: бриф()}]});
+  строки(r); await тик();
+  const [a, b, c] = [А, Б, ТЁЗКА].map(k => threadOf(k));
+  итог['очередь'] = [вид(a), вид(b), вид(c), 'id' in a.client, кадры.splice(0)];
+  // запрос очереди ушёл раньше, запрос переписки — позже; ответ переписки пришёл первым: клиента заблокировали
+  const старый = call('/q'), новый = call('/thread');
+  const [пустить_старый, пустить_новый] = почта.splice(0);
+  пустить_новый({key: А, client: {id: 700005, ...бриф({verified: true, banned: true})}});
+  r = await новый; applyClient(a, r.client, sentAt.get(r)); await тик();
+  итог['бан'] = [вид(a), вид(b), вид(c), a.client.id, кадры.splice(0)];
+  // а теперь пришла та очередь: её «не заблокирован» устарело
+  пустить_старый({rows: [{key: А, client: бриф({verified: true})}, {key: Б, client: бриф({verified: true})}]});
+  r = await старый; строки(r); await тик();
+  итог['устаревший ответ'] = [вид(a), вид(b), a.client.id, кадры.splice(0)];
+  // бан сняли: свежая очередь говорит об этом строкой другой переписки
+  r = await ответ('/q', {rows: [{key: Б, client: бриф({verified: true})}]}); строки(r); await тик();
+  итог['бан сняли'] = [вид(a), вид(b), вид(c), кадры.splice(0)];
+  // тёзку заблокировали и разблокировали: проверки у него нет — синему значку взяться неоткуда
+  r = await ответ('/q', {rows: [{key: ТЁЗКА, client: бриф({banned: true})}]}); строки(r); await тик();
+  const тёзка_в_бане = [вид(c), вид(a), кадры.splice(0)];
+  r = await ответ('/q', {rows: [{key: ТЁЗКА, client: бриф()}]}); строки(r); await тик();
+  итог['тёзка'] = [тёзка_в_бане, [вид(c), вид(a), кадры.splice(0)]];
+  // открыт профиль клиента: бан доходит до него, окно рисуется заново, страница под ним — когда его закроют
+  анкета = {id: '700005', verified: true, banned: false}; modal = 'person'; page = 'chat'; cur = a;
+  r = await ответ('/q', {rows: [{key: А, client: бриф({verified: true, banned: true})}]}); строки(r); await тик();
+  итог['открытый профиль'] = [анкета.verified, анкета.banned, кадры.splice(0), dirty];
+  dirty = false;
+  r = await ответ('/q', {rows: [{key: ТЁЗКА, client: бриф({banned: true})}]}); строки(r); await тик();
+  итог['отметки сменились у другого клиента'] = [анкета.banned, кадры.splice(0), dirty];
+  грузится = true; dirty = false;
+  r = await ответ('/q', {rows: [{key: А, client: бриф({verified: true})}]}); строки(r); await тик();
+  итог['профиль ещё грузится'] = [анкета.banned, кадры.splice(0), dirty];
+  грузится = false; modal = ''; анкета = null; dirty = false;
+  // открыт чат без окон, отметки сменились сразу у двоих: экран рисуется один раз
+  r = await ответ('/q', {rows: [{key: А, client: бриф({verified: true, banned: true})}, {key: Б, client: бриф({verified: true, banned: true})},
+                                {key: ТЁЗКА, client: бриф()}]});
+  строки(r); await тик();
+  итог['один кадр на ответ'] = [кадры.splice(0), вид(a), вид(c)];
+  // поиск: его список сервер держит до минуты — известного он не затирает, а неизвестному клиенту отметки даёт
+  applyClient(a, бриф({verified: true}), 0);
+  const новичок = threadOf('700011_general', true);
+  applyClient(новичок, бриф({name: 'Нил', verified: true}), 0); await тик();
+  const после_поиска = [вид(a), вид(новичок), кадры.splice(0)];
+  r = await ответ('/q', {rows: [{key: '700011_general', client: бриф({name: 'Нил'})}]}); строки(r); await тик();
+  итог['поиск'] = [после_поиска, [вид(новичок), кадры.splice(0)]];
+  // прежний сервер отметок не шлёт: ничего не ломается и ничего не появляется
+  const прежний = threadOf('700012_general', true);
+  applyClient(прежний, {name: 'Ян', username: '', phone: ''}, 99);
+  итог['сервер без отметок'] = ['verified' in прежний.client, marks.has('700012'), прежний.name];
+  // STAR: отметки приходят строками списка; чат, который ещё не открывали, берёт их для шапки
+  role = 'star'; page = 'inbox'; marks.clear(); threads = []; tkeys.clear(); cur = {id: 0};
+  starBox.raw = [{id: 1, name: 'Ада', username: '', order: '', verified: true, banned: false},
+                 {id: 2, name: 'Ада', username: '', order: 'AMB-7010', verified: true, banned: false},
+                 {id: 3, name: 'Ада', username: '', order: '', verified: false, banned: false}];
+  starBox.keys = [А, Б, ТЁЗКА];
+  const at = ++markSeq;
+  starBox.raw.forEach((row, i) => markSet(uidOf(starBox.keys[i]), row, at));
+  starMap(); await тик();
+  const sa = threadOf(А);
+  итог['список STAR'] = [starBox.rows.map(x => [x.verified, x.banned]), sa.client, кадры.splice(0)];
+  r = await ответ('/thread', {key: А, client: {id: 700005, ...бриф({verified: true, banned: true})}});
+  applyClient(sa, r.client, sentAt.get(r)); await тик();
+  итог['бан в STAR'] = [starBox.rows.map(x => [x.verified, x.banned]), вид(threadOf(Б)), кадры.splice(0)];
+  // клиент: его переписка ни клиента, ни отметок не держит
+  role = 'client'; marks.clear(); threads = []; tkeys.clear();
+  const своя = threadOf(А, true);
+  applyClient(своя, бриф({verified: true, banned: true}), 5);
+  итог['клиент'] = ['client' in своя, marks.size, своя.name];
+  console.log(JSON.stringify(итог));
+})();
+"""
+ДА, БАН, НЕТ = [True, False, ""], [True, True, "Ограничен"], [False, False, ""]
+ОТМЕТКИ_ИТОГ = {
+    "очередь": [ДА, ДА, НЕТ, False, []],
+    "бан": [БАН, БАН, НЕТ, 700005, ["очередь"]],
+    "устаревший ответ": [БАН, БАН, 700005, []],
+    "бан сняли": [ДА, ДА, НЕТ, ["очередь"]],
+    "тёзка": [[[False, True, "Ограничен"], ДА, ["очередь"]], [НЕТ, ДА, ["очередь"]]],
+    "открытый профиль": [True, True, ["профиль"], True],
+    "отметки сменились у другого клиента": [True, [], True],
+    "профиль ещё грузится": [False, [], True],
+    "один кадр на ответ": [["чат"], БАН, НЕТ],
+    "поиск": [[БАН, ДА, []], [НЕТ, ["чат"]]],
+    "сервер без отметок": [False, False, "Ян"],
+    "список STAR": [[[True, False], [True, False], [False, False]], {"verified": True, "banned": False}, []],
+    "бан в STAR": [[[True, True], [True, True], [False, False]], БАН, ["список STAR"]],
+    "клиент": [False, 0, "Ада"],
+}
+# Кто передаёт отметкам давность ответа и где они сбрасываются.
+ОТМЕТКИ_ПРОВОДКА = (
+    "   const at=sentAt.get(r)\n   const rows=(r.rows||[]).map(row=>staffRow(row,at))\n",       # очередь оператора
+    " if(r.client)applyClient(t,r.client,sentAt.get(r))\n",                                      # переписка
+    "       applyClient(t,c,0)\n",                                                               # поиск: давнее всего
+    "     const at=++markSeq\n     const rows=await starSrc.list()\n",                           # список STAR: счёт до запроса
+    "     rows.forEach((r,i)=>markSet(uidOf(starBox.keys[i]),r,at))\n     starMap()\n",          # список STAR
+    " book.staffProfile?.drop();card=null;marks.clear()\n",                                      # выход оператора
+    "drafts.clear();marks.clear()\n",                                                            # выход из раздела STAR
+)
+
+
+def _кусок(src, начало, конец):
+    """Кусок текста от единственного начала до первого конца после него."""
+    if src.count(начало) != 1:
+        raise ValueError(f"кусок «{начало[:40]}» встречается {src.count(начало)} раз")
+    i = src.index(начало)
+    return src[i:src.index(конец, i) + len(конец)]
+
+
+def _строка(src, начало):
+    m = re.search(r"^" + re.escape(начало) + r".*$", src, re.M)
+    if not m:
+        raise ValueError("нет строки " + начало)
+    return m.group(0)
+
+
+def значок(eq, модуль, связка):
+    """Значок на аватаре клиента: настоящий значок и настоящий источник списка STAR из сборки,
+    настоящие функции связки — в node."""
+    try:
+        вид, ошибка = _в_node(ЗНАЧОК_JS.replace("/*ЗНАЧОК*/", _кусок(модуль, "const asAvatarStatus = (() => {", "\n})()\n")))
+    except ValueError as e:
+        вид, ошибка = None, str(e)
+    if ошибка:
+        eq("Е1 значок исполнился", ошибка, "")
+        return
+    eq("Е1 значок: «проверен» — синяя печать, «заблокирован» — красный круг, оба признака — один красный; "
+       "рисуется только по «да» двух признаков — ни по заявке на проверку, ни по тексту, ни по непустому значению; "
+       "клиенту без отметок аватар отдаётся как был, без обёртки и пустого места; значок — сосед аватара в одной обёртке",
+       вид, ЗНАЧОК_ВИД)
+    внутри, сам, очередь = (модуль.find(x) for x in ("window.AmbarSupport={mount:function(host,cfg){",
+                                                     "const asAvatarStatus = (() => {", ЗНАЧОК_МЕСТА[0]))
+    eq("Е2 аватар со значком — в пяти местах: строка очереди, шапка чата (со словами значка в подписи кнопки), "
+       "миниатюра в меню, большой профиль, строка списка STAR; галочки у имени больше нет; значок объявлен один раз, "
+       "внутри экрана поддержки и до первого места, где рисуется",
+       (tuple(модуль.count(x) for x in ЗНАЧОК_МЕСТА), модуль.count("asAvatarStatus.wrap("),
+        [x for x in ("as-id-check", "${badge}") if x in модуль], 0 <= внутри < сам < очередь),
+       ((1,) * 6, 5, [], True))
+    eq("Е3 открытый профиль или меню связка может нарисовать заново — тем же кадром, что после загрузки профиля, "
+       "и не посреди его раскрытия", tuple(модуль.count(x) for x in ЗНАЧОК_ПРОФИЛЬ), (1, 1))
+    try:
+        ряды, ошибка = _в_node(СПИСОК_STAR_JS.replace("/*ИСТОЧНИК*/", _кусок(модуль, "const createStarSource=", "\n}\n")))
+    except ValueError as e:
+        ряды, ошибка = None, str(e)
+    if ошибка:
+        eq("Е4 источник списка STAR исполнился", ошибка, "")
+        return
+    eq("Е4 строка списка STAR несёт оба признака, как их прислал сервер; сервер их не прислал или прислал не «да/нет» — "
+       "признак неизвестен, значка нет", ряды,
+       [["Ада", True, False], ["Ада", False, True], ["Нил", "неизвестно", "неизвестно"], ["Ян", "неизвестно", "неизвестно"]])
+    try:
+        куски = "\n".join([_строка(связка, x) for x in ОТМЕТКИ_СТРОКИ] + [_функция(связка, x) for x in ОТМЕТКИ_ФУНКЦИИ])
+        итог, ошибка = _в_node(ОТМЕТКИ_JS.replace("/*ФУНКЦИИ*/", куски))
+    except ValueError as e:
+        итог, ошибка = None, str(e)
+    if ошибка:
+        eq("Е5 отметки клиента в связке исполнились", ошибка, "")
+        return
+
+    def часть(*имена):
+        return {k: итог.get(k) for k in имена}, {k: ОТМЕТКИ_ИТОГ[k] for k in имена}
+    eq("Е5 строка очереди несёт отметки и у переписки, которую не открывали (клиент без номера аккаунта); бан доходит "
+       "до всех переписок клиента — по номеру аккаунта: тёзка с тем же именем не тронут; экран рисуется заново",
+       *часть("очередь", "бан"))
+    eq("Е6 ответ, запрошенный раньше того, чьи отметки уже стоят, их не затирает — и на самой переписке остаются свежие",
+       *часть("устаревший ответ"))
+    eq("Е7 бан сняли — «не заблокирован» доходит до всех переписок; синий значок возвращается только проверенному",
+       *часть("бан сняли", "тёзка"))
+    eq("Е8 открытый профиль узнаёт о бане и рисуется заново; страница под ним — когда его закроют; из-за другого "
+       "клиента и пока сам грузится — не рисуется", *часть("открытый профиль", "отметки сменились у другого клиента",
+                                                           "профиль ещё грузится"))
+    eq("Е9 отметки сменились сразу у двоих — экран рисуется один раз; поиск известного не затирает, а первый настоящий "
+       "ответ его перекрывает; сервер без отметок ничего не ломает", *часть("один кадр на ответ", "поиск", "сервер без отметок"))
+    eq("Е10 STAR: отметки — из строк списка; чат, который ещё не открывали, берёт их для шапки; бан из открытой "
+       "переписки доходит до строк этого клиента и только до них", *часть("список STAR", "бан в STAR"))
+    eq("Е11 клиенту отметки не достаются: его переписка не держит ни клиента, ни отметок", *часть("клиент"))
+    eq("Е12 давность ответа отметкам передают очередь, переписка и список STAR; поиск — как самое давнее; "
+       "выход из поддержки и из раздела STAR отметки стирает", tuple(связка.count(x) for x in ОТМЕТКИ_ПРОВОДКА), (1,) * 7)
 
 
 ЗАПИСЬ_JS = r"""
@@ -675,7 +981,7 @@ def раздел_star(o, eq):
        (o["нет_модуля"]["html"], o["нет_модуля"]["pg"], o["нет_модуля"]["экранов"], o["нет_модуля"]["want"]),
        ("<сбой chatsRetry()>", "support", 0, "700001_general"))
     eq("В21 повтор грузит тот же скрипт заново, мимо памяти браузера; сбой и успех ведут в одно место",
-       o["повтор"], {"tag": "script", "src": "/vendor/ambar-support.js?v=4&r=N", "onerror": True})
+       o["повтор"], {"tag": "script", "src": "/vendor/ambar-support.js?v=5&r=N", "onerror": True})
     eq("В22 загрузился — открылась та переписка, к которой шли; картинки сбоя нет",
        (o["загрузился"]["calls"], o["загрузился"]["html"], o["загрузился"]["экранов"]),
        (['open:{"key":"700001_general"}'], "", 1))
@@ -852,7 +1158,7 @@ def связка_клиента(o, eq):
 
 def связка_оператора(o, eq):
     eq("Г9 оператор: модуль не загрузился — картинка сбоя с повтором, а не пустое место",
-       (o["нет_модуля"]["html"], o["нет_модуля"]["экранов"], o["повтор"]), ("<сбой supUiRetry()>", 0, {"tag": "script", "src": "/vendor/ambar-support.js?v=4&r=N"}))
+       (o["нет_модуля"]["html"], o["нет_модуля"]["экранов"], o["повтор"]), ("<сбой supUiRetry()>", 0, {"tag": "script", "src": "/vendor/ambar-support.js?v=5&r=N"}))
     eq("Г10 оператор: загрузился при закрытом окне — картинка убрана, экран не открыт; при открытом — очередь",
        (o["загрузился_закрыто"]["html"], o["загрузился_закрыто"]["экранов"], o["загрузился"]["calls"], o["загрузился"]["экранов"]),
        ("", 0, ["open:{}"], 1))
@@ -885,7 +1191,7 @@ def связка_оператора(o, eq):
     ("клиент открыт ролью оператора", "клиент", "AmbarSupport.mount(el('support-overlay'),{role:'client',", "AmbarSupport.mount(el('support-overlay'),{role:'op',"),
     ("клиент: заказ открывает общий вопрос", "клиент", "_supUI.open({order:orderId&&orderId!=='general'?String(orderId):''});", "_supUI.open({order:''});"),
     ("клиент: значок с экрана не доходит", "клиент", "onUnread:n=>_supBadge(n)});", "});"),
-    ("клиент: скрипт другой версии", "клиент", '<script src="/vendor/ambar-support.js?v=4"></script>', '<script src="/vendor/ambar-support.js?v=5"></script>'),
+    ("клиент: скрипт другой версии", "клиент", '<script src="/vendor/ambar-support.js?v=5"></script>', '<script src="/vendor/ambar-support.js?v=6"></script>'),
     ("клиент: выход не прячет экран", "клиент", "  host.classList.remove('show');host.hidden=true;\n  _bgSupportPoll();", "  host.classList.remove('show');\n  _bgSupportPoll();"),
     ("клиент: второй выход снова закрывает модуль", "клиент", "function closeSupportChat(){\n  if(!_supOpen)return;", "function closeSupportChat(){"),
     ("клиент: сумма заказа — только из списка заказов", "клиент", "const o=orders.find(x=>x.order_id===id)||_aobOrders.find(x=>x.order_id===id);return o?{total:o.total}:{};", "const o=orders.find(x=>x.order_id===id);return o?{total:o.total}:{};"),
@@ -953,7 +1259,7 @@ def связка_оператора(o, eq):
     ("оператор открыт ролью STAR", "оператор", "AmbarSupport.mount(host, {role:'op',", "AmbarSupport.mount(host, {role:'star',"),
     ("оператор: запертая панель продолжает опрос", "оператор", "authorized:()=>!PANIC,", "authorized:()=>true,"),
     ("оператор: ответ без имени оператора", "оператор", "me:()=>curOp, headers:supHeaders,", "headers:supHeaders,"),
-    ("оператор: стили без версии", "оператор", '<link rel="stylesheet" href="/vendor/ambar-support.css?v=4">', '<link rel="stylesheet" href="/vendor/ambar-support.css">'),
+    ("оператор: стили без версии", "оператор", '<link rel="stylesheet" href="/vendor/ambar-support.css?v=5">', '<link rel="stylesheet" href="/vendor/ambar-support.css">'),
     ("оператор: переписка из ленты не открывает окно", "оператор", "  if(!key) return;\n  if(!$('supOv').classList.contains('show')) supOpen();\n", "  if(!key) return;\n"),
     ("оператор: переписка из ленты остаётся на «Водителях»", "оператор", "  if(SUP_TAB !== 'clients') supTab('clients');\n  supUiOpen(key);", "  supUiOpen(key);"),
     ("оператор: число ждущих не доходит до значка", "оператор", "  if(st.counts){ SUP.waiting = st.counts.waiting || 0; supBadge(); }", ""),
@@ -985,6 +1291,56 @@ def связка_оператора(o, eq):
     ("STAR: штора раздел не закрывает", "star", "  try{ chatsClose(); }catch(e){}", "  try{ }catch(e){}"),
     ("STAR: перезагрузка на раздел не возвращает", "star", "    else if(!btn && nav.pg === 'support') openChats();", "    else if(!btn && nav.pg === 'support') openMore();"),
     ("STAR: страница сама ходит в ручки поддержки", "star", "function chatsClose(){", "function chatsPeek(){ return ownerApi.ownerFetch('/api/owner/support-threads'); }\nfunction chatsClose(){"),
+    ("значок в строке очереди не рисуется", "модуль", "asAvatarStatus.wrap(avatar,t.client)+detail", "avatar+detail"),
+    ("значок в строке списка STAR не рисуется", "модуль", "asAvatarStatus.wrap(avatar,r)+'<span class=\"as-grow\">'", "avatar+'<span class=\"as-grow\">'"),
+    ("значок на миниатюре в меню не рисуется", "модуль", "asAvatarStatus.wrap(avatar(p.name),p)+", "avatar(p.name)+"),
+    ("в шапке чата у кнопки профиля нет слов значка", "модуль", "+name+(status?' · '+status:'')+'\" aria-haspopup", "+name+'\" aria-haspopup"),
+    ("у имени в профиле снова галочка", "модуль", "<h2 id=\"as-id-name\"><span>${esc(p.name)}</span></h2>",
+     "<h2 id=\"as-id-name\"><span>${esc(p.name)}</span><span class=\"as-id-check\"></span></h2>"),
+    ("проверенному и заблокированному — синий значок", "модуль", "    if (p?.banned === true || p?.is_banned === true) return 'banned'\n",
+     "    if (p?.verified !== true && (p?.banned === true || p?.is_banned === true)) return 'banned'\n"),
+    ("значок — по непустому значению, а не по «да»", "модуль", "    return p?.verified === true ? 'verified' : ''\n", "    return p?.verified ? 'verified' : ''\n"),
+    ("бан прежним полем значком не виден", "модуль", "    if (p?.banned === true || p?.is_banned === true) return 'banned'\n", "    if (p?.banned === true) return 'banned'\n"),
+    ("заявка на проверке рисуется значком «проверен»", "модуль", "    return p?.verified === true ? 'verified' : ''\n",
+     "    return p?.verified === true || p?.verify_wait === true ? 'verified' : ''\n"),
+    ("клиенту без отметок — пустая обёртка под значок", "модуль", "    if (!s) return circle\n", "    if (!s) return '<span class=\"as-status-anchor\">' + circle + '</span>'\n"),
+    ("значок — внутри аватара, а не рядом с ним", "модуль", "    return '<span class=\"as-status-anchor\">' + circle +\n      '<svg class=\"as-status-seal\"",
+     "    return '<span class=\"as-status-anchor\"><span>' + circle + '</span>' +\n      '<svg class=\"as-status-seal\""),
+    ("открытый профиль связке не перерисовать", "модуль", " return {header,menu,html,act,motion,reset,hydrate,renew}\n", " return {header,menu,html,act,motion,reset,hydrate}\n"),
+    ("открытый профиль перерисовывается посреди раскрытия", "модуль",
+     "   if(run?.playState==='running'&&run.finished)run.finished.then(()=>redraw(),()=>redraw())\n   else redraw()\n", "   redraw()\n"),
+    ("строка списка STAR теряет признак «заблокирован»", "модуль", "          banned:typeof t.banned==='boolean'?t.banned:undefined,\n", ""),
+    ("строка списка STAR берёт признак и не из «да/нет»", "модуль", "          verified:typeof t.verified==='boolean'?t.verified:undefined,\n", "          verified:t.verified,\n"),
+    ("устаревший ответ затирает свежие отметки", "связка", " if(had&&when<had.at){holder.verified=had.verified;holder.banned=had.banned;return}\n",
+     " if(false){holder.verified=had.verified;holder.banned=had.banned;return}\n"),
+    ("устаревший ответ отброшен, а его отметки остались на переписке", "связка",
+     " if(had&&when<had.at){holder.verified=had.verified;holder.banned=had.banned;return}\n", " if(had&&when<had.at){return}\n"),
+    ("давность ответа — по приходу, а не по отправке запроса", "связка", " if(typeof out==='object')sentAt.set(out,at)\n", " if(typeof out==='object')sentAt.set(out,++markSeq)\n"),
+    ("смена отметок не доходит до другой переписки клиента", "связка",
+     " if(had&&(had.verified!==holder.verified||had.banned!==holder.banned))markSpread(uid)\n", ""),
+    ("снятие бана не доходит до другой переписки клиента", "связка", "   t.client.verified=m.verified;t.client.banned=m.banned\n",
+     "   t.client.verified=m.verified;if(m.banned)t.client.banned=true\n"),
+    ("тёзке ставят чужие отметки — сопоставление по имени", "связка", " for(const t of threads)if(t.client&&uidOf(t.key)===uid){\n",
+     " for(const t of threads)if(t.client&&(uidOf(t.key)===uid||t.name===threads.find(x=>uidOf(x.key)===uid)?.name)){\n"),
+    ("строка очереди без открытой переписки — без отметок", "связка", "   t.client=c.id!=null?c:{...(t.client||{}),...c}\n",
+     "   t.client=c.id!=null?c:t.client?{...t.client,...c}:{name:c.name}\n"),
+    ("отметки клиента попадают в экран самого клиента", "связка", " if(staff()){\n   t.client=c.id!=null?c:", " if(true){\n   t.client=c.id!=null?c:"),
+    ("открытый профиль не узнаёт о бане", "связка", " if(p&&p.id===uid){p.verified=m.verified;p.banned=m.banned}\n", " if(false){p.verified=m.verified;p.banned=m.banned}\n"),
+    ("открытый профиль после бана не рисуется заново", "связка", " if(open&&who.has(open.profile.id)&&open.phase!=='loading')book.people.renew()\n", ""),
+    ("открытый профиль рисуется заново из-за чужого клиента", "связка", " if(open&&who.has(open.profile.id)&&open.phase!=='loading')", " if(open&&open.phase!=='loading')"),
+    ("профиль рисуется заново, пока сам грузится", "связка", " if(open&&who.has(open.profile.id)&&open.phase!=='loading')", " if(open&&who.has(open.profile.id))"),
+    ("страница под открытым профилем рисуется сразу", "связка", " if(modal)dirty=true\n else if(page==='chat'&&current().id)softPaint()\n else if(op())refreshQueue()\n",
+     " if(page==='chat'&&current().id)softPaint()\n else if(op())refreshQueue()\n"),
+    ("смена отметок у двоих рисует экран дважды", "связка", " if(markDue){markDue.add(uid);return}\n", " if(false){markDue.add(uid);return}\n"),
+    ("список STAR не узнаёт о смене отметок", "связка",
+     " starBox.raw.forEach((r,i)=>{if(uidOf(starBox.keys[i])===uid){r.verified=m.verified;r.banned=m.banned}})\n", ""),
+    ("STAR: чат, который ещё не открывали, — без отметок в шапке", "связка", "   if(m&&!t.client)t.client={verified:m.verified,banned:m.banned}\n", ""),
+    ("поиск затирает свежие отметки", "связка", "       applyClient(t,c,0)\n", "       applyClient(t,c,sentAt.get(r))\n"),
+    ("очередь не передаёт отметкам давность ответа", "связка", "(r.rows||[]).map(row=>staffRow(row,at))", "(r.rows||[]).map(row=>staffRow(row))"),
+    ("список STAR считает давность после ответа, а не до запроса", "связка", "     const at=++markSeq\n     const rows=await starSrc.list()\n",
+     "     const rows=await starSrc.list()\n     const at=++markSeq\n"),
+    ("выход из поддержки оставляет отметки клиентов в памяти", "связка", " book.staffProfile?.drop();card=null;marks.clear()\n", " book.staffProfile?.drop();card=null\n"),
+    ("выход из раздела STAR оставляет отметки клиентов в памяти", "связка", "drafts.clear();marks.clear()\n", "drafts.clear()\n"),
     ("STAR: в модуле есть ручка отправки", "связка", " star:{thread:'/api/owner/support/open',", " star:{send:'/api/operator/support/send',thread:'/api/owner/support/open',"),
     ("STAR: список — из ручки оператора", "связка", "list:'/api/owner/support-threads',", "list:'/api/operator/support/queue',"),
 ]
@@ -1000,6 +1356,7 @@ def прогон(тексты, тихо=False, со_сборкой=True):
     низ_экрана(eq, тексты["стили"], тексты["связка"], тексты["клиент"])
     клавиатура(eq, тексты["связка"])
     строка_очереди(eq, тексты["связка"])
+    значок(eq, тексты["модуль"], тексты["связка"])
     запись_голоса(eq, тексты["модуль"], тексты["приём"])
     o, ошибка = исполнить(тексты["star"])
     if ошибка:

@@ -160,8 +160,9 @@ body:not(.aob-on):not(.cpb-on) #cart-foot::after{content:'';position:absolute;le
 .hdr-addr-sub{display:none}
 .hdr-addr-row{display:flex;align-items:center;gap:5px;min-width:0}
 .hdr-addr-txt{font-size:12px;font-weight:600;color:var(--gold2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-/* ── Новогоднее оформление шапки: пакет владельца AMBAR-Holiday-Only, 29 дек 2026 ──
-   Только оформление логотипа и его переключатель. Код — mountAmbarHoliday, срок — HOLIDAY_UNTIL. */
+/* ── Новогоднее оформление шапки: пакет владельца AMBAR-Holiday-Only, 29 дек 2026 (вторая версия: снег) ──
+   Ветви и частицы у логотипа, снег на кромках поиска, адреса и корзины, переключатель. Код — mountAmbarHoliday,
+   срок — HOLIDAY_UNTIL. */
 .ambSeason26{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:1;visibility:hidden}
 .ambSeason26[data-fit]{visibility:visible}
 .ambSeason26 .am26-art{position:absolute;top:0;left:0;width:100%;height:var(--artH,100px);overflow:hidden;pointer-events:none;transform-origin:center top;transition:opacity .42s ease,transform .52s cubic-bezier(.18,.79,.19,1);background:radial-gradient(ellipse at 50% 0%,#8d643224,transparent 71%);mask-image:radial-gradient(ellipse 29% 56% at 50% 84%,transparent 65%,#000 100%);-webkit-mask-image:radial-gradient(ellipse 29% 56% at 50% 84%,transparent 65%,#000 100%)}
@@ -178,7 +179,7 @@ body:not(.aob-on):not(.cpb-on) #cart-foot::after{content:'';position:absolute;le
 .am26-row{column-gap:8px;box-sizing:border-box;flex-wrap:nowrap}
 .am26-row>.am26-left{flex:1 1 0%!important;min-width:0;gap:6px!important;align-items:center}
 .am26-row>.am26-right{flex:0 0 auto!important;align-items:center}
-.am26-row .am26-left>.hdr-addr-btn{min-width:0;flex-shrink:1;overflow:hidden}
+.am26-row .am26-left>.hdr-addr-btn{min-width:0;flex-shrink:1}
 .am26-row .hdr-addr-btn svg{flex-shrink:0}
 .am26-row .hdr-addr-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .am26-row .am26-lang{flex:0 0 30px;box-sizing:border-box}
@@ -207,6 +208,78 @@ body:not(.aob-on):not(.cpb-on) #cart-foot::after{content:'';position:absolute;le
  .ambSeason26 *,.am26-row .am26-switch *{animation:none!important;transition:none!important}
  .ambSeason26 .am26-flake{opacity:.44}
  .ambSeason26 .am26-glint{opacity:.7}
+}
+/* Маленькие сугробы привязаны к верхней кромке самих элементов. */
+[data-am26-snow] .search-wrap,
+[data-am26-snow] .am26-row .am26-left>.hdr-addr-btn,
+[data-am26-snow] .am26-row .cart-pill{position:relative;overflow:visible}
+[data-am26-snow] .search-wrap::before,
+[data-am26-snow] .search-wrap::after,
+[data-am26-snow] .am26-row .hdr-addr-btn::before,
+[data-am26-snow] .am26-row .cart-pill::before{
+ content:"";display:block;position:absolute;pointer-events:none;user-select:none;
+ background-repeat:no-repeat;background-size:100% 100%;
+ transform-origin:50% var(--am-edge); opacity:0;
+ transform:translateY(1px) scale(.93,.04);visibility:hidden;
+ transition:opacity .17s ease,transform .28s ease-in,visibility 0s .28s
+}
+[data-am26-snow] .search-wrap::before{
+ --am-edge:10px;left:2px;top:-11px;width:min(34%,140px);height:19px;
+ background-image:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%20136%2019%22%20preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient%20y1=%220%22%20x1=%220%22%20y2=%221%22%20x2=%220%22%20id=%22f%22%3E%3Cstop%20stop-color=%22%23fffefa%22/%3E%3Cstop%20offset=%22.36%22%20stop-color=%22%23f0f5ff%22/%3E%3Cstop%20offset=%22.56%22%20stop-color=%22%23c5d5eb%22/%3E%3Cstop%20offset=%22.88%22%20stop-color=%22%239caec8%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%237687a5%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20fill=%22url(%23f)%22%20d=%22M1%2017C2.5%2012%206%208.5%2010%208C15%202.8%2022%205.2%2026%204.7C36%201.6%2039%205.8%2048%206C52%206%2055%205.3%2060%207C65%206.7%2066%208%2071%208.1C77%208.3%2081%205.6%2085%206.2C90%205.6%2092%208.2%2099%208.5C103%207.7%20108%208.3%20109%209.5Q108%2011%20103%2010.7C93%2010.4%2090%2012.5%2084%2011.6Q80%2011%2077%2011.9C72%2013.5%2067%2011.1%2061%2011.5Q52%2010.6%2043%2012Q38%2012.6%2034.8%2014Q32.5%2015%2030%2013.7C25%2011.5%2022%2011.6%2018%2012C14%2012%2012%2013%2010.6%2015Q9%2017.2%207.5%2016C4.7%2014.3%201%2021%201%2017ZM113%2010C115%208%20123%207.3%20126%209.7Q125%2011.5%20119%2010.8Q115%2011.6%20113%2010Z%22/%3E%3Cpath%20fill=%22%23fff%22%20opacity=%22.8%22%20d=%22M6%2011Q10%207.5%2019%208Q28%208%2034%206Q25%206.8%2017%206.7Q10%206.4%206%2011ZM73%209Q85%206%2093%208.7Q84%207%2073%209Z%22/%3E%3Cg%20fill=%22%23e1edff%22%3E%3Cellipse%20cx=%22132%22%20cy=%229.9%22%20rx=%221.7%22%20ry=%221%22/%3E%3Ccircle%20cx=%2255%22%20cy=%223%22%20r=%22.75%22/%3E%3Ccircle%20cx=%2296%22%20cy=%225.6%22%20r=%22.65%22/%3E%3Ccircle%20cx=%227%22%20cy=%226%22%20r=%22.65%22/%3E%3C/g%3E%3C/svg%3E")
+}
+[data-am26-snow] .search-wrap::after{
+ --am-edge:9px;right:3px;top:-10px;width:min(23%,95px);height:16px;
+ background-image:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2092%2016%22%20preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient%20y1=%220%22%20x1=%220%22%20y2=%221%22%20x2=%220%22%20id=%22f%22%3E%3Cstop%20stop-color=%22%23fffffa%22/%3E%3Cstop%20offset=%22.38%22%20stop-color=%22%23ecf3ff%22/%3E%3Cstop%20offset=%22.68%22%20stop-color=%22%23b9c9e2%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%238896af%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20fill=%22url(%23f)%22%20d=%22M0%209Q3%207%206.4%208.5Q5%2010%200%209ZM11%209C13%207%2018%208.3%2022%207.2C32%203.5%2036%207.8%2042%206C50%203%2055%204.5%2062%203.6C70%201%2073%204%2077%204.5C83%204%2090%2010%2090%2014.5Q88%2016%2084%2013C81%2012%2081%209%2077%2010C75%2011%2073%2010%2069%2011C65%2013.2%2063%2010.5%2059%2010.7Q51%2011.2%2045%2010C40%208.8%2035%2011.6%2027%2010Q23%209.4%2018%209.8Q12%2010.7%2011%209Z%22/%3E%3Cpath%20fill=%22%23fff%22%20opacity=%22.78%22%20d=%22M48%206.8Q54%205%2064%205.5Q80%204%2085%2010Q78%205.8%2066%206.7Q55%206%2048%206.8Z%22/%3E%3Ccircle%20r=%22.68%22%20cx=%2239%22%20cy=%223%22%20fill=%22%23d9e7ff%22/%3E%3C/svg%3E")
+}
+[data-am26-snow] .am26-row .hdr-addr-btn::before{
+ --am-edge:6px;left:4px;top:-7px;width:min(62%,54px);height:13px;
+ background-image:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2056%2013%22%20preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient%20y1=%220%22%20y2=%221%22%20x1=%220%22%20x2=%220%22%20id=%22f%22%3E%3Cstop%20stop-color=%22%23fff%22/%3E%3Cstop%20offset=%22.32%22%20stop-color=%22%23e7f1ff%22/%3E%3Cstop%20offset=%22.71%22%20stop-color=%22%23b2c2d9%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%238998ae%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20fill=%22url(%23f)%22%20d=%22M.6%2010C2%206%205%204%209%204.2Q13%201.1%2018%202.1C24%200%2028%203.8%2033%203.6C39%202.7%2041%205.1%2046%205.4Q49%206%2047%207Q43%208%2037%207Q31%206%2028%207.5Q25%209.4%2023%208.2C18%206.5%2017%208%2013.5%207.4Q10%207.5%208.2%209.5C7%2011.3%206%209.3%204%2010Q0%2014%20.6%2010ZM51%206Q54%204.3%2056%206.4Q51%208.2%2051%206Z%22/%3E%3Cpath%20fill=%22%23fff%22%20opacity=%22.8%22%20d=%22M5%206.3Q11%202.4%2022%203.2Q28%203%2030%204.4Q19%203.5%2016%204Q10%203.8%205%206.3Z%22/%3E%3C/svg%3E")
+}
+[data-am26-snow] .am26-row .cart-pill::before{
+ --am-edge:6px;left:7px;top:-7px;width:min(52%,41px,calc(100% - 26px));height:11px;
+ background-image:url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2040%2011%22%20preserveAspectRatio=%22none%22%3E%3Cdefs%3E%3ClinearGradient%20y1=%220%22%20y2=%221%22%20x1=%220%22%20x2=%220%22%20id=%22f%22%3E%3Cstop%20stop-color=%22%23fff%22/%3E%3Cstop%20offset=%22.35%22%20stop-color=%22%23eef5ff%22/%3E%3Cstop%20offset=%22.84%22%20stop-color=%22%23a8bedb%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%238f9ebb%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20fill=%22url(%23f)%22%20d=%22M1%208Q2%204.5%207%204.5Q12%20.3%2018%202C23%201.4%2025.3%204.5%2029%204Q35%203.6%2037%205.6Q36.5%207.5%2032%207Q26%206.5%2023%207.5Q20%209%2017%207.8Q12%206%208%208C6.5%2010%203%207%202%209Q.2%2010%201%208Z%22/%3E%3Cpath%20fill=%22white%22%20opacity=%22.8%22%20d=%22M7%205Q17%201%2022%204Q17%203%207%205Z%22/%3E%3C/svg%3E")
+}
+[data-am26-snow="1"] .search-wrap::before,
+[data-am26-snow="1"] .search-wrap::after,
+[data-am26-snow="1"] .am26-row .hdr-addr-btn::before,
+[data-am26-snow="1"] .am26-row .cart-pill::before{
+ visibility:visible;opacity:var(--am-powder,.96);transform:scale(1,var(--am-depth,1));
+ transition:opacity .23s ease-out,transform .5s cubic-bezier(.21,.76,.28,1)
+}
+[data-am26-snow="1"] .search-wrap::before{transition-delay:65ms}
+[data-am26-snow="1"] .search-wrap::after{transition-delay:120ms}
+[data-am26-snow="1"] .am26-row .cart-pill::before{transition-delay:35ms}
+[data-am26-snow="1"] .search-wrap:focus-within{--am-depth:.7;--am-powder:.74}
+@media(prefers-reduced-motion:reduce){
+ [data-am26-snow] .search-wrap::before,[data-am26-snow] .search-wrap::after,
+ [data-am26-snow] .am26-row .hdr-addr-btn::before,[data-am26-snow] .am26-row .cart-pill::before{transition:none!important}
+}
+/* Оседание снега. Геометрия элементов не участвует в анимации. */
+.ambSeason26 .am26-fall{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.ambSeason26 .am26-bit{position:absolute;display:block;margin:0;padding:0;border:0;pointer-events:none;opacity:0;transform-origin:50% 50%;background-repeat:no-repeat}
+[data-am26-snow="1"] .am26-row [data-am26-shed="bare"]::before,
+[data-am26-snow="1"] [data-am26-shed="bare"]::before,
+[data-am26-snow="1"] .search-wrap[data-am26-shed="bare"]::after{
+ opacity:0;transform:translateY(.6px) scale(1,.04);
+ transition:opacity 45ms linear 25ms,transform 72ms ease-in
+}
+[data-am26-snow="1"] .am26-row [data-am26-shed="fill"]::before,
+[data-am26-snow="1"] [data-am26-shed="fill"]::before,
+[data-am26-snow="1"] .search-wrap[data-am26-shed="fill"]::after{
+ transition:none;animation:am26cover 5.45s linear both
+}
+[data-am26-snow="1"] .search-wrap[data-am26-shed="fill"]::after{animation-duration:5.7s;animation-delay:.11s}
+@keyframes am26cover{
+ 0%{opacity:0;transform:scale(.49,.025)}
+ 12%{opacity:.42;transform:scale(.62,.12)}
+ 32%{opacity:.72;transform:scale(.76,calc(var(--am-depth,1)*.32))}
+ 58%{opacity:var(--am-powder,.96);transform:scale(.9,calc(var(--am-depth,1)*.63))}
+ 84%{opacity:var(--am-powder,.96);transform:scale(.985,calc(var(--am-depth,1)*.93))}
+ 100%{opacity:var(--am-powder,.96);transform:scale(1,var(--am-depth,1))}
+}
+@media(prefers-reduced-motion:reduce){
+ .ambSeason26 .am26-fall{display:none}
+ [data-am26-snow] [data-am26-shed]::before,[data-am26-snow] .search-wrap[data-am26-shed]::after{animation:none!important}
 }
 /* Не из пакета, под нашу страницу. Раздел у нас прячут классом, а не display:none, и игра ложится поверх каталога:
    сам пакет их не замечает, и всё под ними двигалось бы дальше. */
@@ -10917,8 +10990,8 @@ function _bossMode(){
 </script>
 
 <script>
-// Новогоднее оформление шапки каталога — код пакета владельца AMBAR-Holiday-Only (29 дек 2026). Отличия от пакета
-// помечены словами; ставит и снимает его syncHoliday().
+// Новогоднее оформление шапки каталога — код пакета владельца AMBAR-Holiday-Only (29 дек 2026, вторая
+// версия). Отличия от пакета помечены словами; ставит и снимает его syncHoliday().
 function mountAmbarHoliday({header,flag,cart,lang=()=>document.documentElement.lang,key='ambar.holiday.2026',initial,onToggle}){
  if(!header||!flag||!cart)return null;
  if(header.__am26)return header.__am26;
@@ -10959,9 +11032,150 @@ function mountAmbarHoliday({header,flag,cart,lang=()=>document.documentElement.l
  const svg='<svg preserveAspectRatio="none" viewBox="0 0 440 100">'; // первая — ветви, они стоят; вторая — всё, что движется
  art.innerHTML=svg+side+'<g transform="translate(440 0) scale(-1 1)">'+side+'</g></svg>'+svg+defs+ornament(69,54,9)+ornament(103,36,5)+ornament(367,61,7.4)+ornament(394,47,5.5)+sparkle(131,68,6)+sparkle(303,80,7)+sparkle(37,71,4)+sparkle(325,33,5)+sparkle(268,30,4)+sparkle(195,21,3.8)+a+'</svg>';
  }
+ // Each control owns its own fall and recovery. No polling or per-frame layout.
+ const reduce=window.matchMedia('(prefers-reduced-motion: reduce)');
+ const piles=new Map();
+ function stopSpray(job){
+  for(const a of job.holder.getAnimations?.({subtree:true})||[])a.cancel();
+  job.holder.remove()
+ }
+ function resetSnow(el){
+  const job=piles.get(el);
+  if(!job)return;
+  clearTimeout(job.timer);
+  stopSpray(job);
+  delete el.dataset.am26Shed;
+  piles.delete(el)
+ }
+ function resetAllSnow(){for(const el of piles.keys())resetSnow(el)}
+ function snowBounds(el,pseudo,host,box){
+  const style=getComputedStyle(el,pseudo),w=parseFloat(style.width),h=parseFloat(style.height);
+  if(style.visibility==='hidden'||style.backgroundImage==='none'||!(w>0&&h>0))return null;
+  const tr=style.transform==='none'?null:new DOMMatrixReadOnly(style.transform);
+  const sx=tr?.a??1,sy=tr?.d??1;
+  if(sy<.09||Number(style.opacity)<.18)return null;
+  const edge=parseFloat(style.getPropertyValue('--am-edge'));
+  const boxX=box.left-host.left+el.clientLeft;
+  const x=boxX+(pseudo==='::after'?el.clientWidth-parseFloat(style.right)-w:parseFloat(style.left));
+  return {x:x+w*(1-sx)/2,y:box.top-host.top+el.clientTop+parseFloat(style.top)+edge,
+   w:w*sx,h:h*sy,width:w,edge:edge*sy,amount:Math.min(1,sy),image:style.backgroundImage}
+ }
+ function shed(e){
+  if(!enabled||!visible||document.hidden||reduce.matches||!layer.animate||!window.DOMMatrixReadOnly)return;
+  if(e.type==='pointerdown'&&(e.button!==0||!e.isPrimary))return;
+  const el=e.target.closest?.('.hdr-addr-btn,.cart-pill,.search-wrap');
+  if(!el||e.target.closest('.search-clr')||el.matches(':disabled,[aria-disabled="true"]'))return;
+  const search=el.matches('.search-wrap');
+  if(!search&&el!==cart&&!left.contains(el))return;
+  const prev=piles.get(el);
+  if(prev&&(performance.now()-prev.start<1350||(e.type==='click'&&e.detail>0&&window.PointerEvent)))return;
+  const box=el.getBoundingClientRect(),host=layer.getBoundingClientRect();
+  const banks=(search?['::before','::after']:['::before']).map(p=>snowBounds(el,p,host,box)).filter(Boolean);
+  if(!banks.length)return;
+  resetSnow(el);
+  const holder=document.createElement('span');
+  holder.className='am26-fall';
+  holder.setAttribute('aria-hidden','true');
+  const job={start:performance.now(),holder,timer:0};
+  piles.set(el,job);
+  const rand=(a,b)=>a+(b-a)*Math.random();
+  const hit=(e.detail||e.type==='pointerdown')?e.clientX-host.left:box.left-host.left+box.width/2;
+  const paths=[];
+  function bit(x,y,w,h,style,frames,duration,delay){
+   const b=document.createElement('span');
+   b.className='am26-bit';
+   b.style.cssText='left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+h+'px;'+style;
+   holder.append(b);
+   paths.push({b,frames,duration,delay})
+  }
+  for(const cap of banks){
+   const {x,y,w,h,width,amount}=cap;
+   const drift=rand(-6,6),mass=Math.sqrt(amount);
+   const count=Math.max(3,Math.round(w/6.4));
+   const grains=Math.round(Math.min(19,8+w*.12)*mass);
+   let from=0;
+   for(let i=0;i<count+grains;i++){
+    const clump=i<count;
+    const to=i===count-1?w:Math.min(w,w*(i+rand(.73,1.26))/count);
+    const at=clump?(from+to)/2:rand(0,w);
+    const d=rand(1.05,2.7)*mass;
+    const bw=clump?to-from:d,bh=clump?rand(4.2,6.8)*amount:d*rand(.75,1.16);
+    const crop=Math.max(0,cap.edge-bh*.65);
+    const shape=i%2?'51% 47% 60% 39% / 64% 44% 57% 36%':'62% 38% 42% 60% / 39% 61% 40% 60%';
+    const look=clump?'border-radius:'+shape+';background-image:'+cap.image+';background-position:-'+from+'px -'+crop+'px;background-size:'+w+'px '+h+'px;':
+     'border-radius:50%;background:'+(i%3?'#f3f8ff':'#b4cbe6')+';';
+    if(clump)from=to;
+    const posX=x+at-bw/2,posY=clump?y-cap.edge+crop:y-rand(0,4)*amount;
+    const dir=(at/w-.5)*2;
+    const dist=Math.abs(x+at-hit);
+    const vx=(dir*(clump?12:19)+rand(-13,13)+drift)*mass;
+    const vy=clump?rand(4,26):rand(14,53);
+    const spin=rand(-130,130),fall=clump?rand(40,61):rand(25,41);
+    const duration=clump?rand(505,695):rand(570,860);
+    const delay=Math.min(62,dist*.17)+rand(0,26);
+    const frames=[];
+    for(let k=0;k<=12;k++){
+     const t=k/12;
+     const dx=vx*t+Math.sin(Math.PI*t)*drift*(clump ? .3 : 1);
+     const dy=(vy+fall)*t*t-vy*t;
+     const scale=clump?1-.83*t:.9-.45*t;
+     const opacity=(k===0 ? .15 : Math.min(1,(1-t)*1.86))*(clump ? .97 : .88);
+     frames.push({transform:'translate('+dx+'px,'+dy+'px) rotate('+spin*t+'deg) scale('+scale+')',opacity})
+    }
+    bit(posX,posY,bw,bh,look,frames,duration,delay)
+   }
+   // The next flakes land on the moving ridge. Most land in the middle first.
+   const n=search?8:7;
+   for(let i=0;i<n;i++){
+    const t=(i+rand(.05,.95))/n;
+    const catchX=x+w/2+rand(-.43,.43)*width*(.58+.42*t);
+    const r=rand(1.1,2.3);
+    const tx=rand(-8,8),ty=rand(13,29);
+    const style='border-radius:50%;background:#eef6ff;';
+    bit(catchX,y-r*.6-t*(search?4:3),r,r,style,[
+     {transform:'translate('+tx+'px,-'+ty+'px) scale(.5)',opacity:0},
+     {transform:'translate('+tx*.3+'px,-'+ty*.6+'px)',opacity:.78,offset:.46},
+     {transform:'translateY(0)',opacity:.97,offset:.88},
+     {transform:'scale(1.6,.4)',opacity:0}
+    ],rand(530,820),120+t*4900)
+   }
+  }
+  layer.append(holder);
+  el.dataset.am26Shed='bare';
+  for(const {b,frames,duration,delay} of paths){
+   const a=b.animate(frames,{duration,delay,easing:'linear'});
+   a.onfinish=()=>b.remove()
+  }
+  job.timer=setTimeout(()=>{
+   if(!header.contains(el)||!enabled||reduce.matches){resetSnow(el);return}
+   el.dataset.am26Shed='fill';
+   job.timer=setTimeout(()=>resetSnow(el),5920)
+  },720)
+ }
+ function motionChanged(){if(reduce.matches)resetAllSnow()}
+ if(reduce.addEventListener)reduce.addEventListener('change',motionChanged);
+ else reduce.addListener(motionChanged);
+ const snowPress={capture:true,passive:true};
+ header.addEventListener('pointerdown',shed,snowPress);
+ header.addEventListener('click',shed,snowPress);
+ function destroySnow(){
+  resetAllSnow();
+  if(reduce.removeEventListener)reduce.removeEventListener('change',motionChanged);
+  else reduce.removeListener(motionChanged);
+  header.removeEventListener('pointerdown',shed,true);
+  header.removeEventListener('click',shed,true)
+ }
+
+ // Снег на кромках — только вместе с переключателем: где его некуда поставить, снег было бы нечем выключить.
+ function edges(){
+  if(layer.hidden){resetAllSnow();delete header.dataset.am26Snow}
+  else if(header.dataset.am26Snow!==layer.dataset.enabled)header.dataset.am26Snow=layer.dataset.enabled;
+ }
  function render(v){
+  if(!v)resetAllSnow();
   enabled=v;
   layer.dataset.enabled=v?'1':'0';
+  edges();
   button.setAttribute('aria-checked',String(v));
  }
  function layout(){
@@ -10972,6 +11186,7 @@ function mountAmbarHoliday({header,flag,cart,lang=()=>document.documentElement.l
    // сдвигал бы флаг на логотип — шапка остаётся прежней, пока место не появится.
    const fits=artH>=60;
    layer.hidden=button.hidden=!fits;
+   edges();
    row.classList.toggle('am26-row',fits);
    left.classList.toggle('am26-left',fits);
    right.classList.toggle('am26-right',fits);
@@ -10985,7 +11200,11 @@ function mountAmbarHoliday({header,flag,cart,lang=()=>document.documentElement.l
   button.setAttribute('aria-label',/^en/i.test(lang()||'')?'Holiday decorations':'Новогоднее оформление');
  }
  let visible=true,drawn;
- function pause(){layer.toggleAttribute('data-paused',document.hidden||!visible)}
+ function pause(){
+  const suspended=document.hidden||!visible;
+  layer.toggleAttribute('data-paused',suspended);
+  if(suspended)for(const job of piles.values())stopSpray(job)
+ }
  button.addEventListener('click',e=>{
   e.stopPropagation();
   render(!enabled);
@@ -11009,11 +11228,13 @@ function mountAmbarHoliday({header,flag,cart,lang=()=>document.documentElement.l
  return header.__am26={refresh:layout,setEnabled:render,destroy(){
   observer.disconnect();io?.disconnect();changes.disconnect();
   document.removeEventListener('visibilitychange',pause);
+  destroySnow();
   button.remove();layer.remove();
   row.classList.remove('am26-row','am26-compact');
   left.classList.remove('am26-left');
   right.classList.remove('am26-right');
   flag.classList.remove('am26-lang');
+  delete header.dataset.am26Snow;
   delete header.__am26
  }};
 }

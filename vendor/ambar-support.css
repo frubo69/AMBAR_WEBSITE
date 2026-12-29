@@ -1231,14 +1231,22 @@
 .as-host{--as-space:0px;--as-round:0px;--as-h:100%;min-width:0;min-height:0}
 .as-host[hidden]{display:none!important}
 
-/* Клиент: экран поверх приложения, высота — видимая часть окна над клавиатурой.
+/* Клиент: место экрана — всегда всё окно, поверх приложения: страница под ним не видна и не
+   нажимается, что бы ни делала клавиатура. Раньше под клавиатуру сжималось само место (его высота
+   была замером видимой части), а замер приходит с опозданием: клавиатуру убрали, окно уже выросло,
+   число телеграма ещё прежнее — и долю секунды под коротким экраном был виден каталог, и он нажимался.
+   Теперь под клавиатуру сжимается экран внутри места, и только пока человек печатает (as-typing —
+   фокус в поле ввода, ставит связка): без фокуса клавиатуры на телефоне нет, экран занимает всё окно
+   и опускается вместе с ним, не дожидаясь замера. Шторка телеграма, развёрнутая не до конца
+   (as-sheet), видна не вся — там экран по замеру и без фокуса.
    Низ экрана: у страницы клиента --safe-bottom — только отступ браузера, а в телеграме он
    нулевой, и поле ввода садилось в самый низ, под скругление экрана телефона. Берём больший
    из него и замера самого телеграма (--support-bottom ставит мост модуля на это же место).
    Над клавиатурой отступа нет — открыта ли она, решает связка (keyboard в adapter.js). */
-.as-host-client{position:fixed;left:0;right:0;top:0;height:var(--support-height,100dvh);
- transform:translateY(var(--support-offset,0px));z-index:300;background:#0f0f1b;overflow:hidden;
+.as-host-client{position:fixed;top:0;right:0;bottom:0;left:0;z-index:300;background:#0f0f1b;overflow:hidden;
  --as-pad:var(--safe-top,0px);--as-bottom:max(var(--safe-bottom,0px),var(--support-bottom,0px))}
+.as-host-client.as-typing,.as-host-client.as-sheet{--as-h:var(--support-height,100%)}
+.as-host-client.as-typing #as-support,.as-host-client.as-sheet #as-support{transform:translateY(var(--support-offset,0px))}
 .as-host-client.as-kb{--as-bottom:0px}
 .as-host-client #as-support .as-ui{box-shadow:none}
 

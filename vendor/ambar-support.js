@@ -5456,15 +5456,28 @@ root.addEventListener('scroll',e=>{
  const f=log()
  if(f&&e.target===f&&f.scrollTop<160)void loadOlder()
 },true)
+// Печатает ли человек: фокус стоит в поле ввода этого экрана. Без него клавиатуры на телефоне нет.
+function typing(a){
+ return !!a&&host.contains(a)&&(a.tagName==='TEXTAREA'||a.isContentEditable===true||
+  a.tagName==='INPUT'&&!/^(?:button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/i.test(a.type||''))
+}
 // Клавиатура открыта — отступа под полем ввода нет: низ видимой части уже не край телефона.
 // В браузере окно при этом прежнее, короче становится его видимая часть. В телеграме на телефоне
 // короче становится само окно, видимая часть с ним совпадает, и по разнице между ними клавиатуру
 // не увидеть. Поэтому сравниваем видимую высоту с самой большой, какая была у окна при этой
 // ширине; повернули экран — отсчёт заново. Высоту помним и между открытиями экрана поддержки.
-function keyboard(){
+// Замер видимой части опаздывает: клавиатуру убрали, а он ещё прежний. Поэтому без фокуса в поле
+// ему не верим — берём высоту самого окна, а месту экрана говорим, печатает ли человек (as-typing):
+// по замеру экран сжимается только тогда (правило в host.css). Куда ушёл фокус, говорит само событие:
+// document.activeElement в этот миг у разных браузеров разный. as-sheet — шторка телеграма развёрнута
+// не до конца, видна только часть окна.
+function keyboard(e){
  const v=window.visualViewport
+ const busy=typing(e?.type==='focusout'?e.relatedTarget:document.activeElement)
+ host.classList.toggle('as-typing',busy)
+ host.classList.toggle('as-sheet',globalThis.Telegram?.WebApp?.isExpanded===false)
  if(v&&Math.abs(v.scale-1)>.01)return
- const wide=window.innerWidth,seen=v?.height||window.innerHeight
+ const wide=window.innerWidth,seen=busy?v?.height||window.innerHeight:Math.max(window.innerHeight,v?.height||0)
  if(keyboard.wide!==wide){keyboard.wide=wide;keyboard.tall=0}
  keyboard.tall=Math.max(keyboard.tall,window.innerHeight,seen)
  host.classList.toggle('as-kb',keyboard.tall-seen>120)
@@ -5475,6 +5488,9 @@ function start(){
  bridge=mountAmbarSupport({container:host,onBack:CFG.backButton?()=>API.back():null,onVisible:()=>void pollNow()})
  window.visualViewport?.addEventListener('resize',keyboard)
  window.addEventListener('resize',keyboard)
+ host.addEventListener('focusin',keyboard)
+ host.addEventListener('focusout',keyboard)
+ globalThis.Telegram?.WebApp?.onEvent?.('viewportChanged',keyboard)
  keyboard()
  pollId=setInterval(tick,role==='client'?3000:role==='op'?4000:8000)
 }
@@ -5528,6 +5544,9 @@ const API={
    clearInterval(pollId);pollId=0
    window.visualViewport?.removeEventListener('resize',keyboard)
    window.removeEventListener('resize',keyboard)
+   host.removeEventListener('focusin',keyboard)
+   host.removeEventListener('focusout',keyboard)
+   globalThis.Telegram?.WebApp?.offEvent?.('viewportChanged',keyboard)
    bridge?.destroy();bridge=null
  },
  // «Назад» страницы: true — экран поддержки сам закрыл меню, историю правок или

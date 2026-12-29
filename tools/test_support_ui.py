@@ -12,7 +12,10 @@ STAR», версия 13, и дополнение «Профиль клиента
      просит у микрофона (без эхоподавления — на телефоне это режим звонка), и что минута записи
      проходит предел модуля и предел сервера.
   Б. Страницы. Клиент, оператор и STAR подключают одну сборку одной версии и открывают её своей ролью;
-     прежних функций переписки на страницах нет; STAR сам к ручкам поддержки не ходит.
+     прежних функций переписки на страницах нет; STAR сам к ручкам поддержки не ходит. Место экрана
+     клиента — всегда всё окно: страница под ним не видна и не нажимается, а под клавиатуру сжимается
+     экран внутри места, и только пока человек печатает — настоящие функции связки в node: фокус,
+     клавиатура поверх окна и сжавшая окно, замер, опоздавший к уходу клавиатуры.
   В. STAR, раздел «Чаты» — настоящие функции owner/index.html в node: вход по плитке, по ключу, по номеру
      заказа; уведомления поддержки (ключ, номер из метки, номер из текста — целиком, без привязки —
      список); «откуда пришли» запоминается один раз; штора; уход со страницы; сбой загрузки модуля и
@@ -236,55 +239,132 @@ def низ_экрана(eq, стили, связка, кл):
         "const names=['--support-height','--support-offset','--support-top','--support-bottom']" in читать(os.path.join("support_ui", "pkg", "platform.js")),
         "const bottom=Math.max(app?.contentSafeAreaInset?.bottom||0,app?.safeAreaInset?.bottom||0)" in читать(os.path.join("support_ui", "pkg", "platform.js")),
         '<div class="as-host as-host-client" id="support-overlay" hidden></div>' in кл), (True,) * 4)
+    # Место экрана — всё окно при любой клавиатуре. Пока его высотой был замер видимой части, оно
+    # оставалось коротким, когда клавиатуру уже убрали: под ним был виден каталог, и он нажимался.
+    eq("Б17 клиент: место экрана поддержки — всегда всё окно, сплошное: своей высоты, сдвига и замера у него нет",
+       (хост.get("position"), [хост.get(k) for k in ("top", "right", "bottom", "left")],
+        [k for k in ("height", "max-height", "transform", "inset", "--as-h") if k in хост],
+        хост.get("background"), хост.get("overflow"), хост.get("z-index")),
+       ("fixed", ["0"] * 4, [], "#0f0f1b", "hidden", "300"))
+    eq("Б18 клиент: по замеру сжимается и сдвигается экран внутри места — только пока человек печатает "
+       "или шторка телеграма не развёрнута; иначе экран — всё место",
+       (_правило(стили, ".as-host-client.as-typing,.as-host-client.as-sheet"),
+        _правило(стили, ".as-host-client.as-typing #as-support,.as-host-client.as-sheet #as-support"),
+        _правило(стили, ".as-host").get("--as-h"),
+        читать(os.path.join("vendor", "ambar-support.css")).count("height:var(--as-h,842px)")),
+       ({"--as-h": "var(--support-height,100%)"}, {"transform": "translateY(var(--support-offset,0px))"}, "100%", 1))
 
 
 КЛАВИАТУРА_JS = r"""
 const классы = new Set();
-const host = {classList: {toggle: (c, on) => { on ? классы.add(c) : классы.delete(c); }}};
+const поле = {tagName: 'TEXTAREA', свой: true}, поиск = {tagName: 'INPUT', type: 'text', свой: true};
+const кнопка = {tagName: 'BUTTON', свой: true}, галочка = {tagName: 'INPUT', type: 'checkbox', свой: true};
+const файл = {tagName: 'INPUT', type: 'file', свой: true}, правка = {tagName: 'DIV', isContentEditable: true, свой: true};
+const чужое = {tagName: 'TEXTAREA', свой: false};
+const host = {classList: {toggle: (c, on) => { on ? классы.add(c) : классы.delete(c); }}, contains: e => !!e && e.свой === true};
+globalThis.document = {activeElement: null};
 globalThis.window = {innerWidth: 440, innerHeight: 956, visualViewport: {height: 956, scale: 1}};
-/*ФУНКЦИЯ*/
+/*ФУНКЦИИ*/
 const ход = [];
-function шаг(имя, окно, видно, ширина, масштаб){
+// окно — высота окна, видно — его видимой части; фокус — где он по словам страницы;
+// ушёл — событие ухода фокуса и куда он идёт (страница при этом ещё может называть прежнее поле)
+function шаг(имя, окно, видно, фокус, o){
+  o = o || {};
   window.innerHeight = окно;
-  if (ширина) window.innerWidth = ширина;
-  if (window.visualViewport) { window.visualViewport.height = видно; window.visualViewport.scale = масштаб || 1; }
-  keyboard();
-  ход.push([имя, классы.has('as-kb')]);
+  if (o.ширина) window.innerWidth = o.ширина;
+  if (window.visualViewport) { window.visualViewport.height = видно; window.visualViewport.scale = o.масштаб || 1; }
+  document.activeElement = фокус;
+  if ('шторка' in o) globalThis.Telegram = o.шторка === null ? undefined : {WebApp: {isExpanded: o.шторка}};
+  keyboard('ушёл' in o ? {type: 'focusout', relatedTarget: o.ушёл} : o.событие);
+  ход.push([имя, классы.has('as-kb'), классы.has('as-typing'), классы.has('as-sheet')]);
 }
-шаг('экран открыт', 956, 956);
-шаг('клавиатура поверх окна, как в браузере', 956, 620);
-шаг('клавиатура убрана', 956, 956);
-шаг('клавиатура сжала само окно, как в телеграме', 620, 620);
-шаг('клавиатура убрана', 956, 956);
-шаг('окно стало ниже на 80 — это не клавиатура', 876, 876);
-шаг('экран повернули', 440, 440, 956);
-шаг('клавиатура на повёрнутом экране', 220, 220);
-шаг('экран вернули', 956, 956, 440);
-шаг('страницу увеличили пальцами', 956, 478, 0, 2);
+шаг('экран открыт', 956, 956, null);
+шаг('нажали в поле, клавиатуры ещё нет', 956, 956, поле, {событие: {type: 'focusin'}});
+шаг('клавиатура поверх окна, как в браузере', 956, 620, поле);
+шаг('нажали мимо поля: фокус ушёл, видимая часть ещё прежняя', 956, 620, поле, {ушёл: null});
+шаг('видимая часть догнала', 956, 956, null);
+шаг('снова в поле: клавиатура сжала само окно, как в телеграме', 620, 620, поле);
+шаг('нажали мимо поля: фокус ушёл, окно ещё короткое', 620, 620, null, {ушёл: null});
+шаг('окно выросло, число телеграма ещё прежнее', 956, 956, null, {событие: {type: 'resize'}});
+шаг('окно стало ниже на 80 — это не клавиатура', 876, 876, поле);
+шаг('экран повернули', 440, 440, null, {ширина: 956});
+шаг('клавиатура на повёрнутом экране', 220, 220, поле);
+шаг('экран вернули', 956, 956, null, {ширина: 440});
+шаг('страницу увеличили пальцами', 956, 478, поле, {масштаб: 2});
+шаг('фокус перешёл из поля в поиск', 956, 956, поле, {ушёл: поиск});
+шаг('фокус перешёл из поля на кнопку', 956, 956, поле, {ушёл: кнопка});
+шаг('фокус на галочке', 956, 956, галочка);
+шаг('фокус на выборе файла', 956, 956, файл);
+шаг('правка прямо в строке', 956, 956, правка);
+шаг('поле самой страницы, не поддержки', 956, 956, чужое);
+шаг('шторка телеграма развёрнута не до конца', 956, 956, null, {шторка: false});
+шаг('шторка развёрнута', 956, 956, null, {шторка: true});
+шаг('телеграма нет', 956, 956, null, {шторка: null});
 window.visualViewport = undefined;
-шаг('браузер без замера видимой части: окно сжалось', 620, 0);
-шаг('и вернулось', 956, 0);
+шаг('браузер без замера видимой части: поле в фокусе, окно сжалось', 620, 0, поле);
+шаг('фокус ушёл, окно ещё короткое', 620, 0, null, {ушёл: null});
+шаг('и вернулось', 956, 0, null);
 console.log(JSON.stringify(ход));
 """
+# что должно выйти: [отступа под полем нет (as-kb), экран по замеру (as-typing), шторка (as-sheet)]
+КЛАВИАТУРА_ХОД = [
+    ("экран открыт", 0, 0, 0),
+    ("нажали в поле, клавиатуры ещё нет", 0, 1, 0),
+    ("клавиатура поверх окна, как в браузере", 1, 1, 0),
+    ("нажали мимо поля: фокус ушёл, видимая часть ещё прежняя", 0, 0, 0),
+    ("видимая часть догнала", 0, 0, 0),
+    ("снова в поле: клавиатура сжала само окно, как в телеграме", 1, 1, 0),
+    ("нажали мимо поля: фокус ушёл, окно ещё короткое", 1, 0, 0),
+    ("окно выросло, число телеграма ещё прежнее", 0, 0, 0),
+    ("окно стало ниже на 80 — это не клавиатура", 0, 1, 0),
+    ("экран повернули", 0, 0, 0),
+    ("клавиатура на повёрнутом экране", 1, 1, 0),
+    ("экран вернули", 0, 0, 0),
+    ("страницу увеличили пальцами", 0, 1, 0),
+    ("фокус перешёл из поля в поиск", 0, 1, 0),
+    ("фокус перешёл из поля на кнопку", 0, 0, 0),
+    ("фокус на галочке", 0, 0, 0),
+    ("фокус на выборе файла", 0, 0, 0),
+    ("правка прямо в строке", 0, 1, 0),
+    ("поле самой страницы, не поддержки", 0, 0, 0),
+    ("шторка телеграма развёрнута не до конца", 0, 0, 1),
+    ("шторка развёрнута", 0, 0, 0),
+    ("телеграма нет", 0, 0, 0),
+    ("браузер без замера видимой части: поле в фокусе, окно сжалось", 1, 1, 0),
+    ("фокус ушёл, окно ещё короткое", 1, 0, 0),
+    ("и вернулось", 0, 0, 0),
+]
 
 
 def клавиатура(eq, связка):
-    """Открыта ли клавиатура — настоящая функция связки в node: и поверх окна, и сжавшая окно."""
+    """Клавиатура и фокус — настоящие функции связки в node. Клавиатура видна и поверх окна, и сжавшая
+    окно; печатает ли человек — по фокусу, а куда фокус ушёл — по событию; без фокуса опоздавшему
+    замеру видимой части модуль не верит."""
     try:
-        ход, ошибка = _в_node(КЛАВИАТУРА_JS.replace("/*ФУНКЦИЯ*/", _функция(связка, "keyboard")))
+        ход, ошибка = _в_node(КЛАВИАТУРА_JS.replace("/*ФУНКЦИИ*/", _функция(связка, "typing") + "\n" + _функция(связка, "keyboard")))
     except ValueError as e:
         ход, ошибка = None, str(e)
     if ошибка:
         eq("Б14 распознавание клавиатуры исполнилось", ошибка, "")
         return
+    вышло = [(x[0], int(x[1]), int(x[2]), int(x[3])) for x in ход]
     eq("Б14 клавиатура видна модулю и поверх окна (браузер), и когда она сжала само окно (телеграм на телефоне); "
-       "мелкая смена высоты, поворот экрана и увеличение пальцами за клавиатуру не считаются",
-       [x[1] for x in ход], [False, True, False, True, False, False, False, True, False, False, True, False])
-    eq("Б15 модуль слушает и видимую часть окна, и само окно; уходя, снимает оба слушателя",
-       (связка.count("window.visualViewport?.addEventListener('resize',keyboard)"),
-        связка.count("window.addEventListener('resize',keyboard)"),
-        связка.count("window.visualViewport?.removeEventListener('resize',keyboard)"),
-        связка.count("window.removeEventListener('resize',keyboard)")), (1, 1, 1, 1))
+       "мелкая смена высоты, поворот экрана и увеличение пальцами за клавиатуру не считаются; фокус ушёл из поля — "
+       "опоздавшему замеру модуль не верит, пока окно короткое — отступа под полем по-прежнему нет",
+       [(x[0], x[1]) for x in вышло], [(x[0], x[1]) for x in КЛАВИАТУРА_ХОД])
+    eq("Б19 печатает ли человек — по фокусу в поле ввода самой поддержки; куда фокус ушёл — по событию, "
+       "а не по словам страницы; кнопка, галочка, выбор файла и чужое поле — не печать",
+       [(x[0], x[2]) for x in вышло], [(x[0], x[2]) for x in КЛАВИАТУРА_ХОД])
+    eq("Б20 шторка телеграма, развёрнутая не до конца, отмечена на месте экрана; без телеграма её нет",
+       [(x[0], x[3]) for x in вышло], [(x[0], x[3]) for x in КЛАВИАТУРА_ХОД])
+    слушатели = ("window.visualViewport?.addEventListener('resize',keyboard)", "window.addEventListener('resize',keyboard)",
+                 "host.addEventListener('focusin',keyboard)", "host.addEventListener('focusout',keyboard)",
+                 "globalThis.Telegram?.WebApp?.onEvent?.('viewportChanged',keyboard)",
+                 "window.visualViewport?.removeEventListener('resize',keyboard)", "window.removeEventListener('resize',keyboard)",
+                 "host.removeEventListener('focusin',keyboard)", "host.removeEventListener('focusout',keyboard)",
+                 "globalThis.Telegram?.WebApp?.offEvent?.('viewportChanged',keyboard)")
+    eq("Б15 модуль слушает видимую часть окна, само окно, приход и уход фокуса, шторку телеграма; уходя, снимает всех",
+       tuple(связка.count(x) for x in слушатели), (1,) * 10)
 
 
 СТРОКА_ОЧЕРЕДИ_JS = r"""
@@ -595,7 +675,7 @@ def раздел_star(o, eq):
        (o["нет_модуля"]["html"], o["нет_модуля"]["pg"], o["нет_модуля"]["экранов"], o["нет_модуля"]["want"]),
        ("<сбой chatsRetry()>", "support", 0, "700001_general"))
     eq("В21 повтор грузит тот же скрипт заново, мимо памяти браузера; сбой и успех ведут в одно место",
-       o["повтор"], {"tag": "script", "src": "/vendor/ambar-support.js?v=3&r=N", "onerror": True})
+       o["повтор"], {"tag": "script", "src": "/vendor/ambar-support.js?v=4&r=N", "onerror": True})
     eq("В22 загрузился — открылась та переписка, к которой шли; картинки сбоя нет",
        (o["загрузился"]["calls"], o["загрузился"]["html"], o["загрузился"]["экранов"]),
        (['open:{"key":"700001_general"}'], "", 1))
@@ -772,7 +852,7 @@ def связка_клиента(o, eq):
 
 def связка_оператора(o, eq):
     eq("Г9 оператор: модуль не загрузился — картинка сбоя с повтором, а не пустое место",
-       (o["нет_модуля"]["html"], o["нет_модуля"]["экранов"], o["повтор"]), ("<сбой supUiRetry()>", 0, {"tag": "script", "src": "/vendor/ambar-support.js?v=3&r=N"}))
+       (o["нет_модуля"]["html"], o["нет_модуля"]["экранов"], o["повтор"]), ("<сбой supUiRetry()>", 0, {"tag": "script", "src": "/vendor/ambar-support.js?v=4&r=N"}))
     eq("Г10 оператор: загрузился при закрытом окне — картинка убрана, экран не открыт; при открытом — очередь",
        (o["загрузился_закрыто"]["html"], o["загрузился_закрыто"]["экранов"], o["загрузился"]["calls"], o["загрузился"]["экранов"]),
        ("", 0, ["open:{}"], 1))
@@ -805,14 +885,14 @@ def связка_оператора(o, eq):
     ("клиент открыт ролью оператора", "клиент", "AmbarSupport.mount(el('support-overlay'),{role:'client',", "AmbarSupport.mount(el('support-overlay'),{role:'op',"),
     ("клиент: заказ открывает общий вопрос", "клиент", "_supUI.open({order:orderId&&orderId!=='general'?String(orderId):''});", "_supUI.open({order:''});"),
     ("клиент: значок с экрана не доходит", "клиент", "onUnread:n=>_supBadge(n)});", "});"),
-    ("клиент: скрипт другой версии", "клиент", '<script src="/vendor/ambar-support.js?v=3"></script>', '<script src="/vendor/ambar-support.js?v=4"></script>'),
+    ("клиент: скрипт другой версии", "клиент", '<script src="/vendor/ambar-support.js?v=4"></script>', '<script src="/vendor/ambar-support.js?v=5"></script>'),
     ("клиент: выход не прячет экран", "клиент", "  host.classList.remove('show');host.hidden=true;\n  _bgSupportPoll();", "  host.classList.remove('show');\n  _bgSupportPoll();"),
     ("клиент: второй выход снова закрывает модуль", "клиент", "function closeSupportChat(){\n  if(!_supOpen)return;", "function closeSupportChat(){"),
     ("клиент: сумма заказа — только из списка заказов", "клиент", "const o=orders.find(x=>x.order_id===id)||_aobOrders.find(x=>x.order_id===id);return o?{total:o.total}:{};", "const o=orders.find(x=>x.order_id===id);return o?{total:o.total}:{};"),
     ("клиент: модуль не загрузился — молча", "клиент", "  if(!_supMount()){showToast(lang==='ru'?'Не удалось открыть поддержку':'Couldn’t open support','err');return;}", "  if(!_supMount()){return;}"),
     ("клиент: после выхода значок не сверяется", "клиент", "  host.classList.remove('show');host.hidden=true;\n  _bgSupportPoll();", "  host.classList.remove('show');host.hidden=true;"),
     ("клиент: язык застыл на момент открытия", "клиент", "{role:'client',base:AMBAR_API,lang:()=>lang,", "{role:'client',base:AMBAR_API,lang:(l=>()=>l)(lang),"),
-    ("клиент: низ экрана — только отступ браузера, в телеграме нулевой", "стили", "--as-bottom:max(var(--safe-bottom,0px),var(--support-bottom,0px))}\n.as-host-client.as-kb", "--as-bottom:var(--safe-bottom,0px)}\n.as-host-client.as-kb"),
+    ("клиент: низ экрана — только отступ браузера, в телеграме нулевой", "стили", "--as-bottom:max(var(--safe-bottom,0px),var(--support-bottom,0px))}\n.as-host-client.as-typing", "--as-bottom:var(--safe-bottom,0px)}\n.as-host-client.as-typing"),
     ("клиент: отступ низа остаётся и над клавиатурой", "стили", ".as-host-client.as-kb{--as-bottom:0px}\n", ""),
     ("клиент: замер телеграма ставится не на место экрана", "связка", "bridge=mountAmbarSupport({container:host,", "bridge=mountAmbarSupport({container:document.body,"),
     ("голос снова пишется потоком 24 кбит/с", "модуль",
@@ -835,10 +915,45 @@ def связка_оператора(o, eq):
     ("мелкая смена высоты окна принята за клавиатуру", "связка", "keyboard.tall-seen>120)", "keyboard.tall-seen>60)"),
     ("сжатие самого окна модуль не слушает", "связка", " window.addEventListener('resize',keyboard)\n", ""),
     ("уходя, модуль оставляет слушателя окна", "связка", "   window.removeEventListener('resize',keyboard)\n", ""),
+    ("клиент: место экрана снова сжимается под клавиатуру — под ним виден каталог, и он нажимается", "стили",
+     ".as-host-client{position:fixed;top:0;right:0;bottom:0;left:0;z-index:300;",
+     ".as-host-client{position:fixed;left:0;right:0;top:0;height:var(--support-height,100dvh);z-index:300;"),
+    ("клиент: место экрана сдвигается вместе с видимой частью окна — страница видна сверху", "стили",
+     "background:#0f0f1b;overflow:hidden;\n --as-pad", "background:#0f0f1b;overflow:hidden;transform:translateY(var(--support-offset,0px));\n --as-pad"),
+    ("клиент: место экрана прозрачное — страница видна сквозь него", "стили",
+     "z-index:300;background:#0f0f1b;overflow:hidden;", "z-index:300;overflow:hidden;"),
+    ("клиент: экран по замеру всегда, а не только пока печатают, — без фокуса он остаётся коротким", "стили",
+     ".as-host-client.as-typing,.as-host-client.as-sheet{--as-h:var(--support-height,100%)}", ".as-host-client.as-kb,.as-host-client:not(.as-kb){--as-h:var(--support-height,100%)}"),
+    ("клиент: над клавиатурой экран остаётся во всё окно — поле под клавиатурой", "стили",
+     ".as-host-client.as-typing,.as-host-client.as-sheet{--as-h:var(--support-height,100%)}\n", ""),
+    ("клиент: в недоразвёрнутой шторке экран во всё окно — поле за краем", "стили",
+     ".as-host-client.as-typing,.as-host-client.as-sheet{--as-h:", ".as-host-client.as-typing{--as-h:"),
+    ("клиент: экран не идёт за видимой частью окна, когда её сдвинула клавиатура", "стили",
+     ".as-host-client.as-typing #as-support,.as-host-client.as-sheet #as-support{transform:translateY(var(--support-offset,0px))}\n", ""),
+    ("без фокуса модуль верит опоздавшему замеру видимой части", "связка",
+     "seen=busy?v?.height||window.innerHeight:Math.max(window.innerHeight,v?.height||0)", "seen=v?.height||window.innerHeight"),
+    ("куда ушёл фокус, модуль смотрит по словам страницы, а не по событию", "связка",
+     "typing(e?.type==='focusout'?e.relatedTarget:document.activeElement)", "typing(document.activeElement)"),
+    ("уход фокуса в другое поле поддержки принят за конец печати", "связка",
+     "typing(e?.type==='focusout'?e.relatedTarget:document.activeElement)", "typing(e?.type==='focusout'?null:document.activeElement)"),
+    ("место экрана не знает, печатает ли человек", "связка", " host.classList.toggle('as-typing',busy)\n", ""),
+    ("недоразвёрнутую шторку телеграма модуль не отмечает", "связка",
+     " host.classList.toggle('as-sheet',globalThis.Telegram?.WebApp?.isExpanded===false)\n", ""),
+    ("без телеграма модуль считает шторку недоразвёрнутой", "связка", "WebApp?.isExpanded===false)", "WebApp?.isExpanded!==true)"),
+    ("фокус в поле самой страницы принят за печать в поддержке", "связка", " return !!a&&host.contains(a)&&(", " return !!a&&("),
+    ("кнопка, галочка и выбор файла приняты за поле ввода", "связка",
+     "a.tagName==='INPUT'&&!/^(?:button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/i.test(a.type||''))", "a.tagName==='INPUT'||a.tagName==='BUTTON')"),
+    ("правка прямо в строке печатью не считается", "связка", "a.tagName==='TEXTAREA'||a.isContentEditable===true||", "a.tagName==='TEXTAREA'||"),
+    ("приход фокуса модуль не слушает", "связка", " host.addEventListener('focusin',keyboard)\n", ""),
+    ("уход фокуса модуль не слушает", "связка", " host.addEventListener('focusout',keyboard)\n", ""),
+    ("уходя, модуль оставляет слушателей фокуса", "связка",
+     "   host.removeEventListener('focusin',keyboard)\n   host.removeEventListener('focusout',keyboard)\n", ""),
+    ("шторку телеграма модуль не слушает", "связка", " globalThis.Telegram?.WebApp?.onEvent?.('viewportChanged',keyboard)\n", ""),
+    ("уходя, модуль оставляет слушателя шторки телеграма", "связка", "   globalThis.Telegram?.WebApp?.offEvent?.('viewportChanged',keyboard)\n", ""),
     ("оператор открыт ролью STAR", "оператор", "AmbarSupport.mount(host, {role:'op',", "AmbarSupport.mount(host, {role:'star',"),
     ("оператор: запертая панель продолжает опрос", "оператор", "authorized:()=>!PANIC,", "authorized:()=>true,"),
     ("оператор: ответ без имени оператора", "оператор", "me:()=>curOp, headers:supHeaders,", "headers:supHeaders,"),
-    ("оператор: стили без версии", "оператор", '<link rel="stylesheet" href="/vendor/ambar-support.css?v=3">', '<link rel="stylesheet" href="/vendor/ambar-support.css">'),
+    ("оператор: стили без версии", "оператор", '<link rel="stylesheet" href="/vendor/ambar-support.css?v=4">', '<link rel="stylesheet" href="/vendor/ambar-support.css">'),
     ("оператор: переписка из ленты не открывает окно", "оператор", "  if(!key) return;\n  if(!$('supOv').classList.contains('show')) supOpen();\n", "  if(!key) return;\n"),
     ("оператор: переписка из ленты остаётся на «Водителях»", "оператор", "  if(SUP_TAB !== 'clients') supTab('clients');\n  supUiOpen(key);", "  supUiOpen(key);"),
     ("оператор: число ждущих не доходит до значка", "оператор", "  if(st.counts){ SUP.waiting = st.counts.waiting || 0; supBadge(); }", ""),

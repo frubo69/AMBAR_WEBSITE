@@ -43,8 +43,8 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-rev.css?v=1">
 <script src="/vendor/ambar-rev.js?v=1"></script>
-<link rel="stylesheet" href="/vendor/ambar-support.css?v=3">
-<script src="/vendor/ambar-support.js?v=3" defer></script>
+<link rel="stylesheet" href="/vendor/ambar-support.css?v=4">
+<script src="/vendor/ambar-support.js?v=4" defer></script>
 <script src="book.js?v=1" defer></script>
 <link rel="stylesheet" href="/vendor/leaflet.css">
 <link rel="stylesheet" href="ambar-dds.css">
@@ -61991,7 +61991,7 @@ function chatsUi(){
 }
 function chatsRetry(){
   const s = document.createElement('script');
-  s.src = '/vendor/ambar-support.js?v=3&r=' + Date.now();
+  s.src = '/vendor/ambar-support.js?v=4&r=' + Date.now();
   s.onload = s.onerror = () => { if(chatsShown()) chatsRoute(CHATS.want); };
   document.head.appendChild(s);
 }

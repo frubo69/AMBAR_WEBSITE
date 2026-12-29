@@ -11729,6 +11729,7 @@ function supCard(t){
   const lines = t.lines || [];
   const held = !!(t.hold && t.hold.live);
   const sub = held ? `<span class="sup-held">${esc(t.hold.who)} вносит сейчас</span>`
+    : t.owed ? esc(owFrom(t))
     : t.fin_req && t.fin_req.status === 'pending' ? 'ждёт решения старшего'
     : ns ? 'принято без сканирования'
     : t.stale
@@ -11746,7 +11747,7 @@ function supCard(t){
       <span class="dpl-n">${esc(l.name)}</span>
       <span class="dpl-q">${l.got ? `${fmtQty(l.got)}<u>/${fmtQty(l.need)}</u>` : fmtQty(l.need)}</span>
     </div>`).join('');
-  return `<div class="dcard ${t.mine ? 'mine' : ''} ${t.stale ? 'stale' : ''} ${ns ? 'noscan' : ''}">
+  return `<div class="dcard ${t.mine || t.owed ? 'mine' : ''} ${t.stale ? 'stale' : ''} ${ns ? 'noscan' : ''}">
     <div class="dcard-h">
       <span class="dcode">${esc(t.district_code)}</span>
       <span class="dcard-b"><b>${esc(t.district_name)}${t.extra
@@ -11760,7 +11761,10 @@ function supCard(t){
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
     </button>
     ${open ? `<div class="dfold-b">${list}</div>` : ''}
-    ${t.mine
+    ${t.owed
+      ? `<button class="dc-btn${held ? ' dim' : ''}" onclick="owOpen('${t.supply_id}','${t.district}')">${
+          held ? 'Смотреть' : 'Сканировать'}</button>`
+      : t.mine
       ? `<button class="dc-btn${held ? ' dim' : ''}" onclick="supOpen('${t.supply_id}','${t.district}')">${
           held ? 'Смотреть' : ns ? 'Сканировать' : started ? 'Продолжить приёмку' : 'Начать приёмку'}</button>`
       : `<button class="dc-btn" onclick="supClaim('${t.supply_id}','${t.district}')">Взять</button>`}
@@ -11985,10 +11989,50 @@ async function mvdSend(){
   await mvqLoad(); shLoad();
 }
 
+// ── Недовоз закрытой приёмки ───────────────────────────────────────────────
+// Владелец, 29 дек 2026: «вчера был недовоз по заявке у B2, сейчас сделай пож
+// так чтобы водители могли сейчас этот недовоз принять». Район закрыли с
+// недовозом, магазин довёз — водитель района сканирует бутылки в ту же
+// заявку. Карточка и камера — как у приёмки, числа — про недовоз: сколько
+// не довезли и сколько из этого уже внесли. Последняя бутылка закрывает его
+// сама; не довезли и теперь — остаток так и остаётся недовозом, говорить об
+// этом отдельно незачем. Смену карточка не держит и значка на вкладке не
+// ставит: привезёт ли магазин, зависит не от водителя.
+function owDay(day){
+  const p = String(day || '').split('-').map(Number);
+  return p.length === 3 && p[0] ? new Date(p[0], p[1] - 1, p[2]).toLocaleDateString('ru-RU', {day:'numeric', month:'long'}) : '';
+}
+function owFrom(t){
+  const d = owDay(t.day);
+  return (t.free_order ? 'свободная заявка' : 'заявка') + (d ? ' от ' + d : '');
+}
+function owOpen(sid, oid){
+  const t = ((SUP && SUP.owed) || []).find(x => x.supply_id === sid && x.district === oid);
+  if(!t) return;
+  supOpen(sid, oid, {...t, lines: (t.lines || []).map(l => ({...l}))});
+  supPollTick();                 // карточка могла пролежать на экране — сверяемся сразу
+}
+// Вносить больше нечего: приняли последнюю бутылку сами — или недовоз закрыли
+// без нас, пока экран открыт (внёс другой, магазин вернул деньги).
+function owDone(){
+  if(!TASK || !TASK.owed) return;
+  const сами = !TASK.left;
+  SCAN.stop(); holdStop(); LINE = null; SCAN_ROWS = []; RM = false;
+  supPollStop();
+  document.getElementById('supScr').classList.remove('show');
+  TASK = null; TASK_UPD = null;
+  try{ tg.HapticFeedback.notificationOccurred('success'); }catch(e){}
+  toast(сами ? 'Недовоз принят' : 'Недовоз закрыт');
+  supLoad();
+}
+// Недовоз бывает в полкоробки пива — «0,5»; числа приёмки пишутся как писались.
+function supNum(n){ return TASK && TASK.owed ? fmtQty(n) : fmt(n); }
+
 function renderSupply(){
   const body = document.getElementById('body');
   const S = SUP || {mine:[], free:[], extra:[], taken:[]};
   S.extra = S.extra || [];
+  const OW = S.owed || [];
   // Район, который взял другой водитель, у остальных исчезает (владелец,
   // 14 сен 2026): список товара — это то, что ещё можно взять, а не сводка
   // по всем. Когда взяли всё — экран пуст, как если бы заявки не было.
@@ -11998,7 +12042,7 @@ function renderSupply(){
   const MQ = MVQ || {};
   const MG = MQ.give || [], MT = MQ.take || [];
   const мвВсего = MG.length + MT.length;
-  if(!S.mine.length && !S.free.length && !S.extra.length && !мвВсего){
+  if(!S.mine.length && !S.free.length && !S.extra.length && !мвВсего && !OW.length){
     body.innerHTML = blank('<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4"/><path d="M12 11v10"/>',
       S.taken.length ? 'Всё разобрали' : 'Принимать нечего',
       S.taken.length ? 'Районы этой поставки уже взяли другие водители'
@@ -12021,6 +12065,10 @@ function renderSupply(){
   if(S.mine.length){
     h += `<div class="sect"><span class="sect-t">Моя приёмка</span></div>`;
     h += S.mine.map(supCard).join('');
+  }
+  if(OW.length){
+    h += `<div class="sect"><span class="sect-t">Недовоз</span></div>`;
+    h += OW.map(supCard).join('');
   }
   // Основная заявка — то, что уходило в магазин на всю сеть. Другие базы —
   // заявки, которые старший собрал руками, чтобы добрать недобор: другая
@@ -13565,13 +13613,17 @@ function supBack(){
 var TASK_UPD = null, _supPollT = null, _supPollBusy = false;
 var PRICES_OPEN = false;      // экран цен открыт руками («изменить»), а не по необходимости
 function supPollStart(){ supPollStop(); _supPollT = setInterval(supPollTick, 5000); }
+// Что перечитывать открытому экрану: задачу района или его недовоз.
+function supOneQ(t){ return t.owed ? {district: t.district, owed: 1} : {district: t.district}; }
 function supPollStop(){ if(_supPollT){ clearInterval(_supPollT); _supPollT = null; } }
 async function supPollTick(){
   if(!TASK || document.hidden || _supPollBusy) return;
   _supPollBusy = true;
   try{
-    const r = await drvApi.drvFetch(`/api/driver/supply/${TASK.supply_id}`, {params:{district: TASK.district}});
+    const r = await drvApi.drvFetch(`/api/driver/supply/${TASK.supply_id}`, {params: supOneQ(TASK)});
     if(!TASK || !r) return;
+    // Недовоз внесли или закрыли без нас: старший — из STAR, магазин вернул деньги.
+    if(TASK.owed && r.gone) return owDone();
     // Приёмку закрыли без нас: старший внёс последнюю бутылку с полки — или
     // разрешил завершить без сканирования остатка.
     if(r.done_at){
@@ -13751,7 +13803,7 @@ function supRenderTask(){
   if(t.extra && (PRICES_OPEN || t.prices_ok === false)) return supRenderPrices();
   const ns = !!t.noscan_at;
   _setText('supT', `${t.district_code} · ${t.district_name}`);
-  _setText('supS', t.extra ? (t.base || 'другая база') : supWhen(t));
+  _setText('supS', t.owed ? 'Недовоз · ' + owFrom(t) : t.extra ? (t.base || 'другая база') : supWhen(t));
   // Число в шапке здесь лишнее — оно крупно стоит в карточке ниже. Вместо него
   // справа обходной путь: пока ничего не принято, задачу можно вернуть; когда
   // принято не всё — закрыть с недобором. Главная кнопка внизу всегда одна.
@@ -13759,7 +13811,7 @@ function supRenderTask(){
   const act = document.getElementById('supAct');
   const занято = !!(t.hold && t.hold.live);
   if(занято){ act.style.display = 'none'; }
-  else if(t.got === 0 && !ns){
+  else if(t.got === 0 && !ns && !t.owed){
     act.textContent = 'Вернуть задачу'; act.className = 'sup-act';
     act.onclick = supGiveBack; act.style.display = '';
   }else if(t.got > 0){
@@ -13781,6 +13833,7 @@ function supRenderTask(){
     (a.left === 0) - (b.left === 0) || a.name.localeCompare(b.name, 'ru'));
   const pct = t.need ? Math.min(100, Math.round(t.got / t.need * 100)) : 0;
   const doneN = lines.filter(l => !l.left).length;
+  const кол = t.owed ? fmtQty : n => n;
   // Тот же вид, что у карточек снаружи: сверху состояние и принятое со шкалой,
   // ниже строки с картинкой и числом в бейдже. Строка — кнопка: тап открывает
   // камеру на эту позицию; добранная гаснет и не нажимается.
@@ -13796,19 +13849,19 @@ function supRenderTask(){
   const held = !!(t.hold && t.hold.live);
   const holdCard = held ? `<div class="dupd dhold">
       <div class="dupd-h">${svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 18)}
-        <b>${esc(t.hold.who)} вносит сейчас</b><i>${fmt(t.got)} из ${fmt(t.need)}</i></div>
-      <div class="dupd-s">Коды с полки вносит старший. Здесь видно, сколько уже внесено; сканировать можно будет, когда он закончит.</div>
+        <b>${esc(t.hold.who)} вносит сейчас</b><i>${supNum(t.got)} из ${supNum(t.need)}</i></div>
+      ${t.owed ? '' : '<div class="dupd-s">Коды с полки вносит старший. Здесь видно, сколько уже внесено; сканировать можно будет, когда он закончит.</div>'}
     </div>` : '';
   // У заявки на другую базу над списком — что она стоила; отсюда цены правят.
   const xprSum = t.extra && t.prices_ok ? `<button class="dcard xpr-sum" onclick="supPricesOpen()">
       <span>Закупка на базе</span><b>${fmt(t.cost || 0)} AED</b><i>изменить</i></button>` : '';
   document.getElementById('supMid').innerHTML = upd + holdCard + `<div class="dtop">
       <span class="dtop-b"><span class="dchip ${t.left ? (ns ? 'warn' : '') : 'ok'}">${
-          t.left ? (ns ? 'без сканирования' : t.got ? 'идёт приёмка' : 'ждёт')
+          t.owed ? 'недовоз' : t.left ? (ns ? 'без сканирования' : t.got ? 'идёт приёмка' : 'ждёт')
                  : (ns ? 'всё отсканировано' : 'взято полностью')}</span>
         <span class="dtop-s">${doneN} из ${lines.length} ${plural(lines.length,'позиции','позиций','позиций')} ${
           ns ? 'отсканировано' : 'добрано'}</span></span>
-      <span class="dtop-n ${ns && t.left ? 'warn' : ''}">${fmt(t.got)}<i>из ${fmt(t.need)} ${plural(t.need,'бутылки','бутылок','бутылок')}</i></span>
+      <span class="dtop-n ${ns && t.left ? 'warn' : ''}">${supNum(t.got)}<i>из ${supNum(t.need)} ${plural(t.need,'бутылки','бутылок','бутылок')}</i></span>
       <span class="sup-bar dbar"><i style="width:${pct}%"></i></span>
     </div>${xprSum}
     <div class="dcard dlist">${lines.map(l => `
@@ -13816,8 +13869,8 @@ function supRenderTask(){
         <img class="dimg" src="/products/${esc(l.id)}.webp" alt="" loading="lazy"
              onerror="this.style.visibility='hidden'">
         <span class="dpl-n">${esc(l.name)}${l.na ? '<i>нет в наличии</i>'
-          : l.left && l.got ? `<i>осталось ${fmt(l.left)}</i>` : ''}</span>
-        <span class="dpl-q">${l.na ? '—' : l.got ? `${l.got}<u>/${l.need}</u>` : l.need}</span>
+          : l.left && l.got ? `<i>осталось ${supNum(l.left)}</i>` : ''}</span>
+        <span class="dpl-q">${l.na ? '—' : l.got ? `${кол(l.got)}<u>/${кол(l.need)}</u>` : кол(l.need)}</span>
       </button>`).join('')}</div>`;
   const all = t.left === 0;
   // Одна главная кнопка — следующий шаг. Всё отсканировано — завершить;
@@ -13842,10 +13895,13 @@ function supRenderTask(){
   document.getElementById('supBot').innerHTML = shLine + frLine + `
     <div class="sup-tot">
       <span class="sup-tot-l">${all ? (ns ? 'Всё отсканировано' : 'Взято полностью')
-                                    : (ns ? 'Не отсканировано' : 'Осталось забрать')}</span>
-      <span class="sup-tot-v">${all ? fmt(t.got) : fmt(t.left)}<u> ${all ? 'бут.' : 'из ' + fmt(t.need)}</u></span>
+                                    : (ns ? 'Не отсканировано' : t.owed ? 'Осталось принять' : 'Осталось забрать')}</span>
+      <span class="sup-tot-v">${all ? supNum(t.got) : supNum(t.left)}<u> ${all ? 'бут.' : 'из ' + supNum(t.need)}</u></span>
     </div>
-    ${held ? '' : all
+    ${held || t.owed && all ? '' : t.owed
+      ? `<button class="btn btn-pri" onclick="supNext()">${
+           t.got ? 'Продолжить сканирование' : 'Начать сканирование'}</button>`
+      : all
       ? `<button class="btn btn-pri" onclick="finOpen()">Завершить приёмку</button>`
       : `<button class="btn btn-pri" onclick="supNext()">${
            t.got ? 'Продолжить сканирование' : 'Начать сканирование'}</button>${
@@ -13928,7 +13984,7 @@ var _holdT = null;
 async function holdSend(on){
   if(!TASK) return null;
   try{ return await drvApi.drvFetch(`/api/driver/supply/${TASK.supply_id}/hold`,
-    {method:'POST', body:{district: TASK.district, on: !!on}}); }
+    {method:'POST', body:{district: TASK.district, on: !!on, ...(TASK.owed ? {found: true} : {})}}); }
   catch(e){ return null; }
 }
 function holdStop(){ if(_holdT){ clearInterval(_holdT); _holdT = null; } if(TASK) holdSend(false); }
@@ -14153,7 +14209,7 @@ function supRenderCam(){
 function camNums(){
   if(RM || !LINE) return;
   const v = document.getElementById('supV');
-  if(v) v.innerHTML = `${fmt(LINE.got)}<u> / ${fmt(LINE.need)}</u>`;
+  if(v) v.innerHTML = `${supNum(LINE.got)}<u> / ${supNum(LINE.need)}</u>`;
   _setText('camLeft', fmtQty(LINE.left));
 }
 
@@ -14173,7 +14229,7 @@ function camPaint(){
   }else if(LINE){
     _setText('supT', LINE.name);
     _setText('supS', 'Наводите на код каждой бутылки');
-    if(v){ v.style.display = ''; v.innerHTML = `${fmt(LINE.got)}<u> / ${fmt(LINE.need)}</u>`; }
+    if(v){ v.style.display = ''; v.innerHTML = `${supNum(LINE.got)}<u> / ${supNum(LINE.need)}</u>`; }
     _setText('camLeft', fmtQty(LINE.left));
     _setText('camLeftS', 'осталось');
     _setText('camHint', 'Наведите на код');
@@ -14300,7 +14356,8 @@ function supScan(code){
   camFeed();
   SCANQ.push({path:`/api/driver/supply/${TASK.supply_id}/scan`,
               body:{district: TASK.district, product_id: LINE.id, code,
-                    at_dev: new Date().toISOString(), erev: TASK.erev}, code});
+                    at_dev: new Date().toISOString(), erev: TASK.erev,
+                    ...(TASK.owed ? {found: true} : {})}, code});
 }
 
 SCANQ.onDone = (err, r, job) => {
@@ -14319,6 +14376,7 @@ SCANQ.onDone = (err, r, job) => {
     // Последняя бутылка приёма без кодов — задача закрылась сама, у всех.
     if(r.finished){
       camFlash('ok', 'всё внесено');
+      if(r.found){ setTimeout(owDone, 700); return; }
       setTimeout(() => {
         SCAN.stop(); holdStop(); LINE = null; SCAN_ROWS = [];
         supPollStop();
@@ -14365,7 +14423,8 @@ SCANQ.onDone = (err, r, job) => {
   if(r.verdict === 'outdated'){
     if(row){ row.state = 'fail'; row.label = 'заявка обновлена'; }
     SCAN.seen.delete(job.code); SCAN.seenAt.delete(job.code);
-    if(r.task) supTaskApply(r.task);
+    if(TASK && TASK.owed) supResync();
+    else if(r.task) supTaskApply(r.task);
     camFlash('err', 'заявку обновили');
     camFeed();
     return;
@@ -14396,7 +14455,8 @@ SCANQ.onDone = (err, r, job) => {
     camFlash('err', `вносит ${r.by || 'старший'}`);
     toast(`${r.by || 'Старший'} вносит сейчас`, 'err');
     camFeed();
-    if(r.task) TASK = supAdopt(r.task);
+    if(TASK && TASK.owed) TASK.hold = {live: true, who: r.by || 'старший'};
+    else if(r.task) TASK = supAdopt(r.task);
     setTimeout(() => { if(LINE) supLineClose(); }, 600);
     return;
   }
@@ -14426,7 +14486,7 @@ function supSyncLine(r, pid){
   if(LINE && LINE.id === pid){ LINE.got = r.got; LINE.left = r.left; if(r.need != null) LINE.need = r.need; }
   if(!LINE || LINE.id !== pid || RM) return;      // на экране другая позиция или «убрать»
   const v = document.getElementById('supV');
-  if(v) v.innerHTML = `${fmt(r.got)}<u> / ${fmt(r.need)}</u>`;
+  if(v) v.innerHTML = `${supNum(r.got)}<u> / ${supNum(r.need)}</u>`;
   _setText('camLeft', fmtQty(r.left));
 }
 
@@ -14550,9 +14610,10 @@ async function camRemove(code){
 // пока камера открыта.
 async function supResync(){
   if(!TASK) return;
-  const sid = TASK.supply_id, oid = TASK.district;
+  const sid = TASK.supply_id;
   try{
-    const r = await drvApi.drvFetch(`/api/driver/supply/${sid}`, {params:{district: oid}});
+    const r = await drvApi.drvFetch(`/api/driver/supply/${sid}`, {params: supOneQ(TASK)});
+    if(r && r.gone) return owDone();
     if(r && TASK && TASK.supply_id === sid && !r.done_at && !r.cancelled_at) supTaskApply(r);
   }catch(e){}
 }

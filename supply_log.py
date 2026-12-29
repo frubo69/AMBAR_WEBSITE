@@ -213,6 +213,23 @@ def _from_log(e: dict) -> dict:
                e.get("note") or "", src="log", seq=str(e.get("_id") or ""))
 
 
+def _found_runs(evs: list) -> list:
+    """Недовоз вносят по бутылке, и запись в журнале — на каждую: 131 бутылка
+    дала бы 131 строку (владелец, 29 дек 2026: недовоз принимают водители).
+    Подряд идущие по одной позиции — одной строкой, последней: «Black Label ·
+    16 из 16». Прервались другой записью журнала — строка новая. Шаги самой
+    заявки не в счёт: «последний скан» встаёт посреди любой пачки."""
+    def чьё(e):
+        return e["kind"], e["who"], e["district"], e["note"].rsplit(" · ", 1)[0]
+    out = []
+    for e in evs:
+        if e["kind"] == "short_found" and out and чьё(out[-1]) == чьё(e):
+            out[-1] = e
+        else:
+            out.append(e)
+    return out
+
+
 async def _order_day_of(sup: dict, logs: list) -> str:
     """День заявки (zayavki._id), на которую отвечает эта поставка: из записи
     журнала о загрузке, иначе — заявка, закупка по которой шла в день
@@ -390,7 +407,7 @@ async def timeline(sid: str) -> dict | None:
         # «Убрано»: несколько за минуту — разные бутылки, сверяем позицию.
         return a["kind"] != "undo" or a["note"].startswith(b["note"])
 
-    out = list(jl)
+    out = _found_runs(sorted(jl, key=lambda e: (e["at"], e["seq"])))
     for d in der:
         if not d["at"]:
             continue

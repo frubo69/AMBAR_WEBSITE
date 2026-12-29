@@ -1649,6 +1649,11 @@ def _need_eff(it: dict, oid: str, task: dict) -> float:
 # поэтому «Докупить на доп. складах» (_shortfall) возврат не вычитает, а
 # заявка по норме заказывает её заново.
 #
+# Вносит не только старший: недовоз, который магазин довёз, принимает и
+# водитель — с «Товара» (владелец, 29 дек 2026: «вчера был недовоз по заявке у
+# B2, сейчас сделай пож так чтобы водители могли сейчас этот недовоз
+# принять»). Кто именно — _owed_driver; карточка и камера — owed_for_driver.
+#
 # Только заявки Барракуде (основная и свободная): на другой базе платят у
 # прилавка за то, что забрали, а её недобор уходит следующей доп. заявкой.
 # Решён ли отчёт о недовозе (подтверждён, отклонён, ждёт) — не важно: бутылки
@@ -1694,6 +1699,14 @@ def _owed_lines(sup: dict, oid: str, task: dict) -> list:
 
 def _owed_line(sup: dict, oid: str, task: dict, pid: str) -> dict | None:
     return next((l for l in _owed_lines(sup, oid, task) if l["id"] == pid), None)
+
+
+def _owed_driver(task: dict, oid: str, me: str, home: str) -> bool:
+    """Водитель, который может принять недовоз закрытого района: он сам на этом
+    районе (home — район из реестра водителей) или это он закрытую приёмку и
+    принимал. Остальным чужой недовоз не показываем: бутылки едут на полку
+    этого района."""
+    return bool(me) and (bool(home) and home == oid or (task or {}).get("driver") == me)
 
 
 def _buy_unit(pid: str) -> dict:
@@ -1951,12 +1964,16 @@ async def tasks_for_driver(me: str, district: str) -> dict:
     от того, чего не хватает сейчас, и ехать за августовским заказом в
     сентябре некуда. Исключение одно: если в старую задачу уже приняли
     бутылки, она остаётся — те бутылки записаны в тот документ, и бросить его
-    значит потерять приёмку на полпути. Закрыть её должен человек."""
+    значит потерять приёмку на полпути. Закрыть её должен человек.
+
+    owed — недовоз закрытых районов, который ещё не внесли (owed_for_driver):
+    отдельным списком, это не приёмка — район закрыт, и смену он не держит."""
+    owed = await owed_for_driver(me, district)
     sups = [s for s in await db.supplies_with_open_tasks(limit=12)
             if any(not t.get("done_at") and not t.get("cancelled_at")
                    for t in (s.get("tasks") or {}).values())]
     if not sups:
-        return {"mine": [], "free": [], "extra": [], "taken": []}
+        return {"mine": [], "free": [], "extra": [], "taken": [], "owed": owed}
     is_extra = lambda s: (s.get("kind") or "main") == "extra"
     main = next((s for s in sups if not is_extra(s)), None)   # идут от новых к старым
     mine, free, extra, other = [], [], [], []
@@ -1991,7 +2008,44 @@ async def tasks_for_driver(me: str, district: str) -> dict:
                 free.append(v)
     # Свой район первым и в доп. заявках тоже.
     extra.sort(key=lambda v: (not v["home"], v["at"]))
-    return {"mine": mine, "free": free, "extra": extra, "taken": other}
+    return {"mine": mine, "free": free, "extra": extra, "taken": other, "owed": owed}
+
+
+async def owed_for_driver(me: str, home: str) -> list:
+    """Недовоз, который этот водитель может принять, — карточки «Недовоз» на
+    «Товаре» (владелец, 29 дек 2026). Те же записи, что у страницы STAR
+    (short_open_tasks), в форме задачи: числа — про недовоз, а не про весь
+    район. Кто и как решал отчёт, водителю не отдаём. Не прочиталось — пусто:
+    из-за недовоза не должна пропасть сама приёмка."""
+    try:
+        rows = await short_open_tasks(me, full=True)
+    except Exception as e:                                       # noqa: BLE001
+        log.warning(f"[supply] недовоз для водителя не прочитан: {e}")
+        return []
+    return [_owed_brief(x) for x in rows
+            if _owed_driver({"driver": x.get("driver")}, x["district"], me, home)]
+
+
+def _owed_brief(x: dict) -> dict:
+    """Запись short_open_tasks для приложения водителя."""
+    return {**{k: x.get(k) for k in ("owed", "supply_id", "at", "day", "district", "district_code",
+                                     "district_name", "free_order", "base", "need", "got", "left",
+                                     "positions", "rev", "erev", "hold")},
+            "lines": [{k: l.get(k) for k in ("id", "name", "unit", "need", "got", "left")}
+                      for l in x.get("lines") or []]}
+
+
+async def owed_task(sid: str, oid: str, me: str, home: str) -> dict | None:
+    """Один недовоз — экран водителя перечитывает его раз в пять секунд, пока
+    открыт. Внесли всё (или магазин вернул деньги) — пустая запись с gone:
+    экран закрывается. Заявки или района нет — None."""
+    sup = await db.supply_get(sid)
+    t = ((sup or {}).get("tasks") or {}).get(oid)
+    if not t:
+        return None
+    x = _short_open_row(sup, oid, t, me, full=True) if _owed_driver(t, oid, me, home) else None
+    return _owed_brief(x) if x else {"owed": True, "supply_id": sid, "district": oid, "lines": [],
+                                     "need": 0, "got": 0, "left": 0, "gone": True}
 
 
 def held_by_staff(task: dict) -> bool:
@@ -2065,7 +2119,7 @@ async def _recoded(code: str) -> None:
 
 async def task_scan(sid: str, oid: str, pid: str, code: str, me: str,
                     tg_id: int, at_dev: str = "", owner: bool = False,
-                    erev=None, found: bool = False) -> dict:
+                    erev=None, found: bool = False, home: str = "") -> dict:
     """Принять одну бутылку. Возвращает исход, а не «ок» — их несколько.
 
     Порядок важен: сначала занимаем место в задаче, потом пишем бутылку в
@@ -2075,7 +2129,11 @@ async def task_scan(sid: str, oid: str, pid: str, code: str, me: str,
     found — скан со страницы «Недовоз по заявке»: это найденная бутылка
     недовоза закрытого района, а не остаток без кодов (см. SHORT_OPEN_FROM).
     Без него закрытый район сам решает, что это: остаток без кодов по позиции
-    ещё есть — остаток, нет — бутылка недовоза."""
+    ещё есть — остаток, нет — бутылка недовоза.
+
+    home — район водителя из реестра: недовоз закрытого района принимает и
+    водитель, но только с карточки «Недовоз» (found) и только свой
+    (_owed_driver; владелец, 29 дек 2026)."""
     sup = await db.supply_get(sid)
     if not sup:
         return {"ok": False, "verdict": "no_supply"}
@@ -2084,9 +2142,12 @@ async def task_scan(sid: str, oid: str, pid: str, code: str, me: str,
     # с полки уже после закрытия — и сама поставка к тому времени обычно done.
     uns_open = _unscanned_open(sup, task, oid)
     # Район закрыли с недовозом, и бутылку этой позиции ещё не внесли: старший
-    # вносит найденную в ту же заявку (владелец, 11 дек 2026). Водителю
-    # закрытый район по-прежнему закрыт.
-    owed = _owed_line(sup, oid, task, pid) if owner else None
+    # вносит найденную в ту же заявку (владелец, 11 дек 2026), водитель района —
+    # со своей карточки «Недовоз» (29 дек 2026). Обычным сканом, без неё,
+    # закрытый район водителю по-прежнему закрыт.
+    if found and not owner and not _owed_driver(task, oid, me, home):
+        return {"ok": False, "verdict": "not_mine", "driver": task.get("driver") or ""}
+    owed = _owed_line(sup, oid, task, pid) if owner or found else None
     owed_left = float(owed["left"]) if owed else 0.0
     if found and owed_left <= 0:
         # Со страницы недовоза, а вносить уже нечего: внёс другой или позиции
@@ -2332,7 +2393,7 @@ def _code_ours(doc: dict, sid: str, oid: str) -> bool:
 
 
 async def task_undo(sid: str, oid: str, code: str, me: str,
-                    owner: bool = False) -> dict:
+                    owner: bool = False, home: str = "") -> dict:
     """Убрать бутылку из приёмки — камера поймала не ту.
 
     Любую бутылку этой приёмки, пока район не закрыт (см. UNDO_ALERT). Код
@@ -2342,9 +2403,11 @@ async def task_undo(sid: str, oid: str, code: str, me: str,
     if not sup:
         return {"ok": False, "verdict": "no_supply"}
     task = (sup.get("tasks") or {}).get(oid) or {}
-    if task.get("done_at") and not task.get("cancelled_at") and owner:
+    if task.get("done_at") and not task.get("cancelled_at") \
+            and (owner or _owed_driver(task, oid, me, home)):
         # Найденную бутылку недовоза убирают и из закрытого района — сутки,
         # пока она лежит на месте (scan_undo_after): недовоз снова открыт.
+        # Водитель — у недовоза, который принимает сам (_owed_driver).
         doc = await db.qr_get(code)
         if doc and doc.get("short_found") and doc.get("supply_id") == sid \
                 and (doc.get("origin") or doc.get("district")) == oid:
@@ -3022,7 +3085,39 @@ async def unscanned_tasks() -> list:
     return out
 
 
-async def short_open_tasks(me: str = "") -> list:
+def _short_open_row(sup: dict, oid: str, t: dict, me: str = "", full: bool = False) -> dict | None:
+    """Невнесённый недовоз одного района одной заявки или None, когда вносить
+    нечего (см. short_open_tasks)."""
+    if oid not in OFFICE_IDS or not isinstance(t, dict):
+        return None
+    lines = _owed_lines(sup, oid, t)
+    if not any(l["left"] > 0 for l in lines):
+        return None
+    lines = [l for l in lines if l["left"] > 0 or full and l["need"] > 0]
+    lines.sort(key=lambda l: l["name"])
+    sh = _short_view(t.get("short")) or {}
+    need = _qn(sum(l["need"] for l in lines))
+    got = _qn(sum(l["got"] for l in lines))
+    return {
+        "owed": True,
+        "supply_id": sup.get("_id"), "at": str(sup.get("at") or ""), "day": sup.get("day") or "",
+        "district": oid, "district_code": OFFICE_CODES.get(oid, ""),
+        "district_name": OFFICE_NAMES.get(oid, oid),
+        "free_order": _is_free(sup), "base": _base_label(sup),
+        "driver": t.get("driver") or "",
+        # Когда район закрыли с недовозом — с этой минуты он долг.
+        "done_at": t.get("done_at"),
+        # Отчёт о недовозе: чей и чем решён (ok / no / pending); района
+        # без отчёта (закрыл старший) — пусто.
+        "status": sh.get("status") or "", "by": sh.get("by") or "",
+        "by_kind": sh.get("by_kind") or "", "decided_by": sh.get("decided_by") or "",
+        "need": need, "got": got, "left": _qn(sum(l["left"] for l in lines)),
+        "positions": len(lines), "lines": lines,
+        "rev": int(t.get("rev") or 0), "erev": int(t.get("erev") or 0),
+        "hold": _hold_view(t, me)}
+
+
+async def short_open_tasks(me: str = "", full: bool = False) -> list:
     """Недовоз по заявкам Барракуды, который ещё не внесён, — по району
     заявки: какие бутылки не довезли, сколько из них уже нашли, чей отчёт и
     чем он решён. Самые давние первыми. Этим живут строка чек-листа «Недовоз
@@ -3030,36 +3125,17 @@ async def short_open_tasks(me: str = "") -> list:
 
     Строки — в числах недовоза (need — не довезли, got — внесено, left —
     осталось), и вся запись — в форме задачи приёмки: страница отдаёт её
-    камере приёмки как есть."""
+    камере приёмки как есть.
+
+    full — со строками, которые уже внесли целиком: водитель принимает десятки
+    позиций подряд, и «внесено 3 из 131» не должно превращаться в «0 из 128»,
+    когда позиция добрана (владелец, 29 дек 2026)."""
     out = []
     for sup in await db.supplies_short_closed(SHORT_OPEN_FROM, list(OFFICE_IDS)):
-        sid = sup.get("_id")
         for oid, t in (sup.get("tasks") or {}).items():
-            if oid not in OFFICE_IDS or not isinstance(t, dict):
-                continue
-            lines = [l for l in _owed_lines(sup, oid, t) if l["left"] > 0]
-            if not lines:
-                continue
-            lines.sort(key=lambda l: l["name"])
-            sh = _short_view(t.get("short")) or {}
-            need = _qn(sum(l["need"] for l in lines))
-            got = _qn(sum(l["got"] for l in lines))
-            out.append({
-                "owed": True,
-                "supply_id": sid, "at": str(sup.get("at") or ""), "day": sup.get("day") or "",
-                "district": oid, "district_code": OFFICE_CODES.get(oid, ""),
-                "district_name": OFFICE_NAMES.get(oid, oid),
-                "free_order": _is_free(sup), "base": _base_label(sup),
-                "driver": t.get("driver") or "",
-                # Когда район закрыли с недовозом — с этой минуты он долг.
-                "done_at": t.get("done_at"),
-                # Отчёт о недовозе: чей и чем решён (ok / no / pending); района
-                # без отчёта (закрыл старший) — пусто.
-                "status": sh.get("status") or "", "by": sh.get("by") or "",
-                "by_kind": sh.get("by_kind") or "", "decided_by": sh.get("decided_by") or "",
-                "need": need, "got": got, "left": _qn(sum(l["left"] for l in lines)),
-                "positions": len(lines), "lines": lines,
-                "rev": int(t.get("rev") or 0), "hold": _hold_view(t, me)})
+            x = _short_open_row(sup, oid, t, me, full)
+            if x:
+                out.append(x)
     out.sort(key=lambda x: str(x["done_at"] or ""))
     return out
 
@@ -3245,7 +3321,7 @@ async def task_noscan(sid: str, oid: str, me: str, owner: bool = False,
 
 
 async def task_hold(sid: str, oid: str, me: str, tg_id: int, on: bool,
-                    owner: bool = False) -> dict:
+                    owner: bool = False, found: bool = False, home: str = "") -> dict:
     """Занять задачу под сканирование (on) или отпустить (off).
 
     Экран камеры шлёт это при открытии и раз в десять секунд, а при выходе —
@@ -3258,8 +3334,10 @@ async def task_hold(sid: str, oid: str, me: str, tg_id: int, on: bool,
     # Закрытый без сканирования остатка район досканируют и после закрытия.
     uns_open = _unscanned_open(sup, task, oid)
     # Район закрыт с недовозом, который ещё не внесён: старший вносит
-    # найденную бутылку (task_scan) — камеру открывает и после закрытия.
-    owed_open = bool(owner) and any(l["left"] > 0 for l in _owed_lines(sup, oid, task))
+    # найденную бутылку (task_scan) — камеру открывает и после закрытия;
+    # водитель района — со своей карточки «Недовоз» (found).
+    owed_open = (bool(owner) or bool(found) and _owed_driver(task, oid, me, home)) \
+        and any(l["left"] > 0 for l in _owed_lines(sup, oid, task))
     late = uns_open or owed_open
     if sup.get("status") != "open" and not (late and sup.get("status") == "done"):
         return {"ok": False, "verdict": "no_supply"}

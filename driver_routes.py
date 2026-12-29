@@ -3191,7 +3191,7 @@ async def handle_supply_list(request):
     import supply_routes
     me = request["driver"]
     if _tq(me):
-        return web.json_response({"mine": [], "free": [], "extra": [], "taken": []},
+        return web.json_response({"mine": [], "free": [], "extra": [], "taken": [], "owed": []},
                                  headers=CORS_HEADERS)
     return web.json_response(
         await supply_routes.tasks_for_driver(me["name"], me.get("district") or ""),
@@ -3282,11 +3282,17 @@ async def handle_supply_release(request):
 @require_driver
 @_no_test
 async def handle_supply_task(request):
-    """Одна задача целиком — экран приёмки."""
+    """Одна задача целиком — экран приёмки. ?owed=1 — недовоз закрытого района
+    (карточка «Недовоз»): числа про недовоз, а не про всю приёмку."""
     import supply_routes
     me = request["driver"]
     sid = request.match_info.get("sid") or ""
     oid = (request.query.get("district") or "").strip()
+    if request.query.get("owed"):
+        x = await supply_routes.owed_task(sid, oid, me["name"], me.get("district") or "")
+        if not x:
+            return web.json_response({"error": "not_found"}, status=404, headers=CORS_HEADERS)
+        return web.json_response(x, headers=CORS_HEADERS, dumps=lambda o: json.dumps(o, default=str))
     sup = await db.supply_get(sid)
     task = ((sup or {}).get("tasks") or {}).get(oid)
     if not sup or not task:
@@ -3315,7 +3321,7 @@ async def handle_supply_scan(request):
         str(body.get("product_id") or "").strip(),
         code, me["name"], request["tg"].get("id") or 0,
         str(body.get("at_dev") or ""),
-        erev=body.get("erev"))
+        erev=body.get("erev"), found=bool(body.get("found")), home=me.get("district") or "")
     return web.json_response(res, headers=CORS_HEADERS,
                              dumps=lambda o: json.dumps(o, default=str))
 
@@ -3332,7 +3338,8 @@ async def handle_supply_undo(request):
     res = await supply_routes.task_undo(
         request.match_info.get("sid") or "",
         str(body.get("district") or "").strip(),
-        re.sub(r"\s+", "", str(body.get("code") or ""))[:120], me["name"])
+        re.sub(r"\s+", "", str(body.get("code") or ""))[:120], me["name"],
+        home=me.get("district") or "")
     return web.json_response(res, headers=CORS_HEADERS)
 
 
@@ -3407,7 +3414,8 @@ async def handle_supply_hold(request):
     res = await supply_routes.task_hold(
         request.match_info.get("sid") or "",
         str(body.get("district") or "").strip(), me["name"],
-        request["tg"].get("id") or 0, bool(body.get("on", True)))
+        request["tg"].get("id") or 0, bool(body.get("on", True)),
+        found=bool(body.get("found")), home=me.get("district") or "")
     return web.json_response(res, headers=CORS_HEADERS,
                              dumps=lambda o: json.dumps(o, default=str))
 

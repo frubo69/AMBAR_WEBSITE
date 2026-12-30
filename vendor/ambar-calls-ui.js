@@ -206,7 +206,11 @@ let ringStart=0
 
 // Что движок сообщил о звонке. Экран показывает только это.
 const E={ready:false,cam:false,facing:'user',rcam:false,rvideo:false,rmic:true,camOk:false,camKnown:false,canGrant:false,gave:false,quality:'',rejoin:false,safe:null,muted:false}
-function resetFacts(){E.cam=false;E.facing='user';E.rcam=false;E.rvideo=false;E.rmic=true;E.camOk=false;E.camKnown=false;E.canGrant=false;E.gave=false;E.quality='';E.rejoin=false;E.safe=null;E.muted=false}
+// Что о моей камере было сказано в прошлый раз (null — в этом звонке ещё не говорили). Отдельно
+// от E.camOk: тот на каждом шаге сверяется с движком, а движок гасит камеру и снимает разрешение
+// раньше, чем сообщает об этом, — к приходу слова «выключили» прежнего состояния там уже нет.
+let camSaid=null
+function resetFacts(){camSaid=null;E.cam=false;E.facing='user';E.rcam=false;E.rvideo=false;E.rmic=true;E.camOk=false;E.camKnown=false;E.canGrant=false;E.gave=false;E.quality='';E.rejoin=false;E.safe=null;E.muted=false}
 
 // ── память устройства: прежние ключи, прежний смысл ─────────────────────────
 const LS={fav:'ambar_call_fav',quick:'ambar_call_quick',seen:'ambar_call_seen'}
@@ -2149,7 +2153,8 @@ function onEvent(t,d){
   // Как и раньше: grant — можно ли мне включать камеру водителя; on — последнее слово о камере.
   E.canGrant=!!d.grant;E.gave=!!d.on
   if(!d.own){
-   const had=camFree()
+   const had=camSaid===null?camFree():camSaid
+   camSaid=!!d.on
    E.camOk=!!d.on;E.camKnown=true
    if(!d.on)E.cam=!!(CALL&&CALL.camLive&&CALL.camLive())
    syncCall(true)
@@ -2243,5 +2248,5 @@ return {
 }
 
 }
-window.AmbarCallsUI={mount:mount,build:'939ff359d6a1'};
+window.AmbarCallsUI={mount:mount,build:'34ef5d87cdb1'};
 })();

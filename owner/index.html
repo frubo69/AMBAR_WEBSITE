@@ -39,7 +39,7 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script src="api.js"></script>
 <script src="/vendor/ambar-torch.js?v=1"></script>
 <script src="/vendor/ambar-call.js?v=76"></script>
-<script src="/vendor/ambar-calls-ui.js?v=1"></script>
+<script src="/vendor/ambar-calls-ui.js?v=2"></script>
 <script src="/vendor/ambar-kb.js?v=3"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-rev.css?v=1">
@@ -61453,8 +61453,11 @@ function renderHours(h){
 <script>
 (function(){
   var ZONE = 76;            // высота полосы, считая от верха окна
+  // #ambarCalls — телефон и полоса свёрнутого звонка: касание по ним в верхней
+  // полосе не должно увозить наверх страницу, что лежит под ними, — после
+  // звонка человек возвращается туда, где был.
   var IGNORE = 'button,a,input,select,textarea,label,summary,[onclick],[role="button"],'
-             + '.tog,.tab,.chip,.cmd-close,.off-card,.dt-row,.lrow';
+             + '.tog,.tab,.chip,.cmd-close,.off-card,.dt-row,.lrow,#ambarCalls';
 
   function scroller(x, y){
     var el = document.elementFromPoint(x, y);

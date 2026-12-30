@@ -57,7 +57,8 @@ API = {"star": "API STAR", "оператор": "API оператора", "вод
 ОПАСНОЕ = ("document.write", "currentScript", "eval(", "new Function", "console.log", "sessionStorage",
            "indexedDB", "document.cookie")
 КЛЮЧИ = ["ambar_call_fav", "ambar_call_quick", "ambar_call_seen"]
-НАРУЖНЕЕ = ["back", "close", "dial", "el", "event", "isOpen", "mode", "open", "reset", "state", "unread"]
+НАРУЖНЕЕ = ["askMic", "back", "can", "close", "dial", "el", "event", "favs", "isOpen", "log", "mark", "mode", "open",
+            "perm", "quick", "reset", "resume", "see", "state", "unread"]
 # Действия вида: у каждого в связке модуля одно место вызова (свет гасится ещё и при сбросе звонка).
 ДЕЙСТВИЯ = {"dial": 1, "accept": 1, "reject": 1, "hangup": 1, "mute": 1, "camera": 1, "grantCam": 1, "flip": 1,
             "warm": 1, "retry": 1, "cover": 1, "closed": 1, "badge": 1, "haptic": 1, "torch": 2}
@@ -70,7 +71,7 @@ API = {"star": "API STAR", "оператор": "API оператора", "вод
         "водитель": ("callRender(", "callAccept(", "callHangup(", "callDial(", "callMini(", "callTab(", "callBar(",
                      "callTick(", "pipMeasure(", "lampPaint(", "safeToggle(", "heroHtml(", 'id="callScr"',
                      'id="callBarWrap"', "callbar-on", "call-lock")}
-ТАП = "'.tog,.tab,.chip,.cmd-close,.off-card,.dt-row,.lrow,#ambarCalls';"
+ТАП = "'.tog,.tab,.chip,.cmd-close,.off-card,.dt-row,.lrow,#ambarCalls,#ambarTeam';"
 ЗАМОК_CSS = "body.ca-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}"
 
 ВСЕГО = [0]
@@ -247,20 +248,25 @@ def _вход(src):
     return ms[0]
 
 
+# Раздел «Контакты · Звонки · Чаты» здесь не загружен: проверяется прежняя дорога звонков. С разделом —
+# tools/test_team_ui.py.
+РАЗДЕЛ = (("строка", "let TEAM = null;"), ("функция", "teamUi"), ("строка", "let CALL_MISS = 0, TEAM_NEW = 0;"),
+          ("функция", "callMark"))
 КУСКИ = {
     "оператор": (("строка", "let CALL = null;"), ("строка", "let CALLS = null;"), ("строка", "let _callAs = '';"),
-                 ("строка", "const CALL_SAYS = "), ("строка", "let _callWanted = false;"), ("вход",),
+                 ("строка", "const CALL_SAYS = "), ("строка", "let _callWanted = false;"), ("вход",), *РАЗДЕЛ,
+                 ("строка", "let _teamWanted = false;"),
                  ("функция", "callInit"), ("функция", "callEvent"), ("функция", "callBadge"), ("функция", "_hap"),
                  ("строка", "const CALL_HAP = "), ("функция", "callsUi"), ("функция", "callOpen")),
     "водитель": (("строка", "const cel = id =>"), ("строка", "let CALL = null;"), ("строка", "let CALLS = null;"),
-                 ("строка", "let _callWanted = false;"), ("строка", "const CALL_SAYS = "), ("вход",),
+                 ("строка", "let _callWanted = false;"), ("строка", "const CALL_SAYS = "), ("вход",), *РАЗДЕЛ,
                  ("функция", "callInit"), ("функция", "callEvent"), ("строка", "let _buzzT = null;"),
-                 ("функция", "callBuzz"), ("строка", "let CA_SCROLL = 0;"), ("функция", "caLock"),
+                 ("функция", "callBuzz"), ("функция", "caSync"), ("строка", "let CA_SCROLL = 0;"), ("функция", "caLock"),
                  ("функция", "callBadge"), ("функция", "_hap"), ("строка", "const CALL_HAP = "),
                  ("функция", "callsUi"), ("функция", "callShift"), ("функция", "callOpen")),
     "star": (("строка", "let CALL = null;"), ("строка", "let CALLS = null;"), ("строка", "const CALL_SAYS = "),
-             ("строка", "const _cq = id =>"), ("функция", "callInit"), ("функция", "callEvent"),
-             ("функция", "callBadge"), ("строка", "let CA_SCROLL = 0;"), ("функция", "caLock"),
+             ("строка", "const _cq = id =>"), *РАЗДЕЛ, ("функция", "callInit"), ("функция", "callEvent"),
+             ("функция", "callBadge"), ("функция", "caSync"), ("строка", "let CA_SCROLL = 0;"), ("функция", "caLock"),
              ("функция", "_hap"), ("строка", "const CALL_HAP = "), ("функция", "callsUi"), ("функция", "callOpen")),
 }
 
@@ -276,7 +282,7 @@ const РЯД = () => [['ready', {}], ['ring', {peer: 'Артём'}], ['talking',
 // Страница без браузера: движок и вид подставные, всё, что они услышали, — в LOG.
 function мир(нач){
   нач = нач || {};
-  const LOG = [], MOUNTS = [], T = {id: 0, живые: new Map()};
+  const LOG = [], MOUNTS = [], T = {id: 0, живые: new Map()}, слой = {is: 'off'};
   const cls = () => { const s = new Set(); return {
     add(x){ s.add(x); }, remove(x){ s.delete(x); },
     toggle(x, on){ if(on === undefined) on = !s.has(x); if(on) s.add(x); else s.delete(x); return on; },
@@ -304,7 +310,7 @@ function мир(нач){
   const VIEW = {
     event(t, d){ LOG.push(['вид.event', t, d]); }, open(){ LOG.push(['вид.open']); },
     close(){ LOG.push(['вид.close']); }, state(s){ LOG.push(['вид.state', JSON.stringify(s)]); },
-    reset(){ LOG.push(['вид.reset']); }};
+    reset(){ LOG.push(['вид.reset']); }, mode: () => слой.is};
   const ctx = {
     document, URLSearchParams,
     console: {warn(){ LOG.push(['warn', [...arguments].map(String).join(' ')]); }, log(){}},
@@ -326,11 +332,12 @@ function мир(нач){
     curOp: 'curOp' in нач ? нач.curOp : 'Олеся',
     SH: 'SH' in нач ? нач.SH : {opened: true, closed: false},
     _ac: 'ac' in нач ? нач.ac : null,
+    PANIC: false, HIDE: false, GONE: false,
   };
   ctx.window = ctx; ctx.globalThis = ctx;
   vm.createContext(ctx);
   vm.runInContext(D.куски + '\n;globalThis.__в = () => ({CALL, CALLS});', ctx);
-  return {ctx, LOG, MOUNTS, T, эл, body, scroller, взять: () => ctx.__в(),
+  return {ctx, LOG, MOUNTS, T, эл, body, scroller, слой, взять: () => ctx.__в(),
           с(){ const n = LOG.length; return виды => LOG.slice(n).filter(x => (виды || ДВИЖОК).includes(x[0])); }};
 }
 
@@ -392,8 +399,9 @@ function вход(нач){
 }
 
 function замок(m){
-  const h = m.MOUNTS[0].hooks, b = m.body, s = m.scroller, шаг = [];
-  if(!h.cover){ out['страница под телефоном стоит и возвращается на место'] = 'нет такого действия'; return; }
+  const хуки = m.MOUNTS[0].hooks, b = m.body, s = m.scroller, шаг = [];
+  if(!хуки.cover){ out['страница под телефоном стоит и возвращается на место'] = 'нет такого действия'; return; }
+  const h = {cover: вид => { m.слой.is = вид; хуки.cover(вид); }};   // слой меняет вид, страница его спрашивает
   s.scrollTop = 240;
   h.cover('page'); шаг.push([b.classList.list(), b.style.top, s.scrollTop]); s.scrollTop = 0;
   h.cover('call'); шаг.push([b.classList.list(), b.style.top]);
@@ -625,10 +633,10 @@ def порчи(тексты):
          "grantCam: on => { if(CALL) CALL.allowCam(on, false); },"),
         ("оператор: связь без выбранного оператора", "оператор", "  if(!window.AmbarCall || !curOp) return;\n",
          "  if(!window.AmbarCall) return;\n"),
-        ("оператор: смена не закрывает прежнюю связь", "оператор", "  if(CALL){ CALL.close(); CALL = null; if(вид) вид.reset(); }",
-         "  if(CALL){ CALL = null; if(вид) вид.reset(); }"),
-        ("оператор: смена не сбрасывает журнал", "оператор", "  if(CALL){ CALL.close(); CALL = null; if(вид) вид.reset(); }",
-         "  if(CALL){ CALL.close(); CALL = null; }"),
+        ("оператор: смена не закрывает прежнюю связь", "оператор", "  if(CALL){ CALL.close(); CALL = null; if(вид) вид.reset(); if(раздел)",
+         "  if(CALL){ CALL = null; if(вид) вид.reset(); if(раздел)"),
+        ("оператор: смена не сбрасывает журнал", "оператор", "  if(CALL){ CALL.close(); CALL = null; if(вид) вид.reset(); if(раздел)",
+         "  if(CALL){ CALL.close(); CALL = null; if(раздел)"),
         ("оператор: связь без имени оператора", "оператор", "    as: curOp,\n", "    as: '',\n"),
         ("оператор: вид не знает, что оператор не выбран", "оператор", "  if(вид) вид.state({pick: !curOp});",
          "  if(вид) вид.state({pick: false});"),
@@ -647,7 +655,7 @@ def порчи(тексты):
         ("оператор: чужая роль", "оператор", "      role: 'op',\n", "      role: 'star',\n"),
         ("оператор: чужие фразы", "оператор", "const CALL_SAYS = ['Перезвоню', 'Занят', 'Пишите в заказ'];",
          "const CALL_SAYS = ['Перезвоню', 'Занят'];"),
-        ("оператор: значок пропущенных не гаснет", "оператор", "  $('callBtn')?.classList.toggle('has-missed', !!n);",
+        ("оператор: значок пропущенных не гаснет", "оператор", "  $('callBtn')?.classList.toggle('has-missed', !!CALL_MISS);",
          "  $('callBtn')?.classList.add('has-missed');"),
         ("оператор: версия модуля разошлась", "оператор", вер["оператор"], вер["оператор"] + "9"),
         ("оператор: тап по шапке увозит список под телефоном", "оператор", ТАП, ТАП.replace(",#ambarCalls", "")),
@@ -656,7 +664,7 @@ def порчи(тексты):
         ("оператор: телефон под листами", "оператор", "#ambarCalls[data-mode=page]{z-index:160}", "#ambarCalls[data-mode=page]{z-index:130}"),
         ("оператор: вызов поверх скрытого режима", "оператор", "#ambarCalls[data-mode=call]{z-index:399}", "#ambarCalls[data-mode=call]{z-index:401}"),
         ("оператор: открытый телефон панель окном не считает", "оператор",
-         ",#ambarCalls[data-mode=page],#ambarCalls[data-mode=call]')) return true;", "')) return true;"),
+         ",#ambarCalls[data-mode=page],#ambarCalls[data-mode=call],#ambarTeam", ",#ambarTeam"),
         ("оператор: скрытый режим телефон не закрывает", "оператор", "    try{ if(CALLS) CALLS.close(); }catch(e){}", "    try{ }catch(e){}"),
         ("оператор: кнопка «Связь» телефон не открывает", "оператор", КНОПКА["оператор"], 'id="callBtn" onclick="moreOpen()"'),
         ("оператор: «Связь» снова в конце ряда, за краем стоящего планшета", "оператор", '<div class="hdr-grp hdr-ctx">', '<div class="hdr-grp">'),
@@ -690,8 +698,8 @@ def порчи(тексты):
         ("водитель: смена сменилась — вид не узнаёт", "водитель", "  if(typeof callShift === 'function') callShift();\n", ""),
         ("водитель: страница не возвращается на место", "водитель",
          "    if(document.scrollingElement) document.scrollingElement.scrollTop = CA_SCROLL;", "    void 0;"),
-        ("водитель: страница под телефоном не закреплена", "водитель", "        cover:    слой => caLock(слой === 'page' || слой === 'call'),\n", ""),
-        ("водитель: свёрнутый звонок держит страницу", "водитель", "caLock(слой === 'page' || слой === 'call')", "caLock(слой !== 'off')"),
+        ("водитель: страница под телефоном не закреплена", "водитель", "        cover:    caSync,\n", ""),
+        ("водитель: свёрнутый звонок держит страницу", "водитель", "caLock(слой === 'page' || слой === 'call' ||", "caLock(слой !== 'off' ||"),
         ("водитель: событие уходит виду дважды", "водитель", "  if(вид) вид.event(t, d);\n", "  if(вид){ вид.event(t, d); вид.event(t, d); }\n"),
         ("водитель: вход из бота открывает телефон на каждое подключение", "водитель",
          "  if(t === 'ready' && _callWanted){ _callWanted = false; callOpen(); }", "  if(t === 'ready' && _callWanted){ callOpen(); }"),
@@ -723,7 +731,7 @@ def порчи(тексты):
         ("STAR: чужие фразы", "star", "const CALL_SAYS = ['Перезвоню', 'Занят'];", "const CALL_SAYS = ['Перезвоню', 'Занят', 'Пишите в заказ'];"),
         ("STAR: версия модуля разошлась", "star", вер["star"], вер["star"] + "9"),
         ("STAR: тап по шапке увозит страницу под телефоном", "star", ТАП, ТАП.replace(",#ambarCalls", "")),
-        ("STAR: страница под телефоном не закреплена", "star", "        cover:    слой => caLock(слой === 'page' || слой === 'call'),\n", ""),
+        ("STAR: страница под телефоном не закреплена", "star", "        cover:    caSync,\n", ""),
         ("STAR: окошко свёрнутого звонка — на панели вкладок", "star", "#ambarCalls{--bar:calc(68px + var(--safe-bottom))}", "#ambarCalls{--bar:0px}"),
         ("STAR: трубка телефон не открывает", "star", КНОПКА["star"], 'id="callBtn" aria-label="Связь" onclick="void 0"'),
         # модуль

@@ -109,7 +109,7 @@ function makeWire({api,headers,awake,dress}){
     try{a=await res.json()}catch{}
     const word=String(a?.error||''),code=String(a?.code||'')||(/^[a-z_]+$/.test(word)?word:'')
     const say=/[а-яё]/i.test(word)?word:res.status===401?REOPEN:res.status===403?'Доступ закрыт':'Сервер не ответил. Повторите попытку'
-    throw Object.assign(Error(say),{status:res.status,code})
+    throw Object.assign(Error(say),{status:res.status,code,payload:a})
    }
    return blob?await res.blob():await res.json()
   }finally{clearTimeout(timer);flying.delete(stop)}
@@ -381,8 +381,7 @@ function instance(opts){
  }
  function destroy(){
   close();drop();life.abort();clearTimeout(syncWait);clearInterval(beat)
-  hostEl.remove();SHADOW=null;made=null
-  tell('badge',0)
+  hostEl.remove();SHADOW=null;made=null   // число на кнопке остаётся: раздел закрыл скрытый режим, а не чтение
  }
 
  // ── события движка звонков: страница пересылает их все ──

@@ -4531,7 +4531,7 @@ body.ca-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 <script src="/vendor/ambar-torch.js?v=1"></script>
 <script src="/vendor/ambar-call.js?v=77"></script>
 <script src="/vendor/ambar-calls-ui.js?v=3"></script>
-<script src="/vendor/ambar-team.js?v=1"></script>
+<script src="/vendor/ambar-team.js?v=2"></script>
 <script src="/vendor/ambar-kb.js?v=2"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-rev.css?v=1">
@@ -15035,6 +15035,7 @@ function callEvent(t, d){
   if(вид) вид.event(t, d);
   const раздел = teamUi();
   if(раздел) раздел.event(t, d);
+  else if(t === 'team'){ TEAM_NEW = Number(d.unread) || 0; callMark(); }   // скрытый режим: число ждёт возвращения
   // Подняли по звонку из бота — сразу показываем экран, не заставляя искать.
   if(t === 'ready' && _callWanted){ _callWanted = false; callOpen(); }
 }
@@ -15168,8 +15169,9 @@ function teamUi(){
         // Смена не открыта — водитель пишет и читает, но сам не звонит, как и раньше.
         mayCall: () => { try{ return !SH || !!(SH.opened && !SH.closed); }catch(e){ return true; } },
         // Больше не работает — дальше решает страница: игра или закрытый вход.
-        denied: код => {
-          const e = {payload: {error: код}};
+        // Ответ сервера нужен целиком: по дню отъезда страница отличает уехавшего от ещё не вышедшего.
+        denied: (код, ошибка) => {
+          const e = {payload: (ошибка && ошибка.payload) || {error: код}};
           if(isGone(e)) goneSet(); else if(isLockOut(e)) lockOut(e); else return false;
           return true;
         },

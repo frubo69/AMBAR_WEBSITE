@@ -422,11 +422,6 @@ async def badge(uid: str) -> int:
     return n
 
 
-async def fresh_unread(uid: str) -> bool:
-    """Есть ли что-то, о чём стоит написать в бот."""
-    return await badge(uid) > 0
-
-
 # ── снимок для страницы ──────────────────────────────────────────────────────
 def _user(who: Who, uid: str) -> dict | None:
     d = _PEOPLE.get(uid)

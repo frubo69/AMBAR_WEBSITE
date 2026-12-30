@@ -13,15 +13,20 @@
   Ж. поиск; З. файлы; И. голосовые и расшифровка;
   К. живые обновления и «в сети»; Л. сообщение бота закрытому приложению;
   М. страница получает только то, что изменилось; Н. в журнале нет переписки;
-  О. порчи: каждая ломает одно правило и должна быть поймана пунктом.
+  О. порчи: каждая ломает одно правило сервера. Испорченный файл лежит в своей папке
+     и подменяет настоящий в отдельном процессе; поймана — только если провален пункт,
+     а не упал сам прогон.
 
-    python3 tools/test_team_api.py [--без-порч]
+    python3 tools/test_team_api.py [--без-порч] [--часть=АБ] [--порча=слово из названия]
 """
-import asyncio, hashlib, hmac, inspect, json, os, re, struct, subprocess, sys, tempfile, time, urllib.parse, zlib
-from datetime import datetime, timedelta, timezone
+import asyncio, hashlib, hmac, json, os, re, struct, subprocess, sys, tempfile, time, urllib.parse, zlib
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from pathlib import Path
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+if os.environ.get("TEAM_TEST_BROKEN"):                             # испорченные файлы — раньше настоящих
+    sys.path.insert(0, os.environ["TEAM_TEST_BROKEN"])
 import dotenv, dotenv.main                                         # noqa: E402
 dotenv.load_dotenv = dotenv.main.load_dotenv = lambda *a, **k: False       # имена и ключи из .env тесту не нужны
 for _k in ("AMBAR_SENIOR_STAR_IDS", "AMBAR_DEVICE_IDS", "AMBAR_TEST_IDS", "AMBAR_TEST_OPERATOR_IDS", "PROMO_BOT_TOKEN",
@@ -60,7 +65,7 @@ import team_core as tc, team_files as tf, team_routes as tr         # noqa: E402
 
 ЛЮДИ = {"владелец": (700001, Т_STAR), "старший": (700002, Т_STAR), "менеджер": (700003, Т_STAR),
         "новый": (700004, Т_STAR), "чужой": (700999, Т_STAR),
-        "олеся": (700501, Т_ОПЕР), "жанна": (700502, Т_ОПЕР), "планшет": (700601, Т_ОПЕР), "безымянный": (700700, Т_ОПЕР),
+        "олеся": (700501, Т_ОПЕР), "жанна": (700502, Т_ОПЕР), "планшет": (700601, Т_ОПЕР), "безымянный": (700700, Т_ОПЕР), "посторонний": (700998, Т_ОПЕР),
         "артём": (700801, Т_ВОД), "богдан": (700802, Т_ВОД), "виктор": (700803, Т_ВОД), "денис": (700805, Т_ВОД),
         "лев": (700810, Т_ВОД), "прохожий": (700899, Т_ВОД)}
 КЛЮЧ = {"владелец": "star:700001", "старший": "star:700002", "менеджер": "star:700003", "новый": "star:700004",
@@ -280,6 +285,10 @@ async def _движок(pcm):
     """Вместо модели: что «услышал» движок — по очереди."""
     ДВИЖОК["слушал"] += 1
     ДВИЖОК.setdefault("секунд", []).append(len(pcm) / 32000)
+    ДВИЖОК["разом"] = ДВИЖОК.get("разом", 0) + 1
+    ДВИЖОК["больше"] = max(ДВИЖОК.get("больше", 0), ДВИЖОК["разом"])
+    await asyncio.sleep(0)
+    ДВИЖОК["разом"] -= 1
     r = ДВИЖОК["ответы"].pop(0) if ДВИЖОК["ответы"] else "Буду через десять минут"
     if isinstance(r, BaseException):
         raise r
@@ -308,6 +317,8 @@ async def вход():
     eq("на планшете никто не выбран — чатов нет", (s, d["code"], "rooms" in d), (403, "no_person", False))
     eq("на планшете назвались не оператором — нет", (await зови("планшет", "state", {}, как="Артём"))[0], 403)
     eq("в панель пускают, а имени нет — личных чатов нет", (await зови("безымянный", "state"))[1]["code"], "no_person")
+    s, d = await зови("посторонний", "state", {}, как="Олеся")
+    eq("не из панели операторов — нет, кем бы ни назвался", (s, d["code"], "rooms" in d), (403, "forbidden", False))
     eq("менеджер из приложения входит", (await зови("новый", "state"))[0], 200)
     await db._db.owner_managers.update_one({"telegram_id": 700004}, {"$set": {"blocked": True}})
     eq("закрыли доступ — чаты закрыты той же минутой", (await зови("новый", "state"))[1]["code"], "blocked")
@@ -353,9 +364,11 @@ async def видимость():
     м = next((u for u in а["users"] if u["name"] == "Тимофей"), Пусто())
     eq("он написал сам — собеседник виден, но в контакты не встал", (м["aside"], имена(а) & {"Тимофей"}, тексты(а["rooms"][0])), (True, set(), ["Привет"]))
     eq("ответить ему можно", (await пишу("артём", rid, "Здравствуйте"))["text"], "Здравствуйте")
-    eq("имя пользователя: занято — 409, негодное — 400, своё — ставится",
-       [await код("артём", "username", value="Ёж_77"), await код("олеся", "username", value="@ёж_77"),
-        await код("олеся", "username", value="a b"), await код("олеся", "username", value="xy")], [200, 409, 400, 400])
+    eq("имя пользователя: своё — ставится, негодное — 400",
+       [await код("артём", "username", value="Ёж_77"), await код("олеся", "username", value="a b"),
+        await код("олеся", "username", value="xy")], [200, 400, 400])
+    s, d = await дело("олеся", "username", value="@ёж_77")
+    eq("занято — так и сказано, в каком бы регистре ни написали", (s, d["error"]), (409, "Это имя уже занято"))
     коды = [u["staffCode"] for u in (await вид("владелец"))["users"]]
     eq("код сотрудника у каждого свой, из шести цифр", (len(set(коды)) == len(коды), all(re.fullmatch(r"1\d{5}", k) for k in коды)), (True, True))
 
@@ -435,6 +448,7 @@ async def группы():
     первое = await пишу("олеся", rid, "до входа")
     s = await вид("владелец")
     eq("у приглашённого — приглашение, а не чат", (s["rooms"], [(i["id"], i["name"], i["from"]) for i in s["invites"]]), ([], [(rid, "Смена", ид("олеся"))]))
+    eq("приглашение входит в число на кнопке", await tc.badge(ид("владелец")), 1)
     eq("до ответа внутрь нельзя", [await код("владелец", "send", room=rid, text="x", nonce="1"), (await файл("владелец", rid))[0],
                                    (await зови("владелец", "history", {"room": rid, "before": 99}))[0]], [403, 403, 403])
     p = (await дело("владелец", "previewInvite", room=rid))[1]
@@ -497,8 +511,9 @@ async def своё():
     for op, поле in (("muteRoom", "muted"), ("archiveRoom", "archived")):
         await дело("олеся", op, room=a, active=True)
         eq(f"{поле}: у себя — да, у собеседника — нет", ((await комната("олеся", a))[поле], (await комната("артём", a))[поле]), (True, False))
-    await дело("олеся", "archiveRoom", room=a, active=False)
-    await дело("олеся", "muteRoom", room=a, active=False)
+        eq(f"{поле}: число на кнопке этого чата не считает", await tc.badge(ид("олеся")), 0)
+        await дело("олеся", op, room=a, active=False)
+        eq(f"{поле}: вернули — снова считает", await tc.badge(ид("олеся")), 1)
     await дело("олеся", "markRoom", room=a, unread=False)
     eq("«прочитано» из списка — настоящее", (await комната("артём", a))["read"][ид("олеся")], m1["id"])
     await дело("олеся", "markRoom", room=a, unread=True)
@@ -540,6 +555,8 @@ async def папки():
     eq("сначала «Личные» и «Группы»", ([(f["id"], f["name"]) for f in s["folders"]], s["folderVersion"]), ([("direct", "Личные"), ("group", "Группы")], 0))
     g1 = await чат("олеся", "group", name="Общая", users=[ид("артём")])
     g2 = await чат("олеся", "group", name="Другая", users=[ид("лев")])
+    d1 = await чат("лев", "direct", user=ид("олеся"))
+    await пишу("лев", d1, "мимо папки")
     своя = {"id": "f_1", "name": "Утро", "types": [], "include": [g1, g2], "exclude": [], "color": "green"}
     eq("сохранить", (await дело("олеся", "setFolders", version=0, folders=[своя]))[1]["folderVersion"], 1)
     eq("устаревшая версия — 409", await код("олеся", "setFolders", version=0, folders=[]), 409)
@@ -549,8 +566,9 @@ async def папки():
     await пишу("артём", g1, "новое")
     await дело("олеся", "folderAction", version=1, folder="f_1", action="mute")
     await дело("олеся", "folderAction", version=1, folder="f_1", action="read")
-    r = await комната("олеся", g1)
+    r, мимо = await комната("олеся", g1), await комната("олеся", d1)
     eq("действие папки — на её чаты", (r["muted"], r["unread"]), (True, 0))
+    eq("и только на её", (мимо["muted"], мимо["unread"]), (False, 1))
     ссылка = (await дело("олеся", "shareFolder", version=1, folder="f_1"))[1]["code"]
     p = (await дело("артём", "previewFolder", code=ссылка))[1]
     eq("по ссылке видны только общие группы", (p["folder"]["name"], p["folder"]["include"]), ("Утро", [g1]))
@@ -567,8 +585,10 @@ async def папки():
     eq("карточку не переслать и не поправить", (await код("олеся", "forward", room=g1, ids=[m["id"]], to=[g2], nonce="q"),
                                                 await код("олеся", "edit", room=g1, id=m["id"], text="x")), (403, 403))
     eq("чужой папкой не поделиться", await код("артём", "send", room=g1, folderCode=ссылка, nonce="ч"), 403)
-    await дело("олеся", "setFolders", version=1, folders=[])
-    eq("набор изменился — код не действует, все папки удалены", (await код("артём", "previewFolder", code=ссылка), (await вид("олеся"))["folders"]), (404, []))
+    await дело("олеся", "setFolders", version=1, folders=[{**своя, "name": "Вечер"}])
+    eq("набор изменился — прежний код не действует", await код("артём", "previewFolder", code=ссылка), 404)
+    await дело("олеся", "setFolders", version=2, folders=[])
+    eq("удалила все папки — первые две сами не возвращаются", (await вид("олеся"))["folders"], [])
     код2 = (await дело("артём", "shareFolder", version=1, folder="direct"))[1]["code"]
     настоящее, tc.now = tc.now, lambda: int(time.time() * 1000) + 8 * 86400_000
     eq("через неделю код протух", await код("олеся", "previewFolder", code=код2), 404)
@@ -623,6 +643,9 @@ async def файлы():
     eq("типа телефон не назвал — смотрим на имя", (await файл("артём", g, "акт.pdf", "", b"%PDF-1.4 x"))[0], 200)
     eq("не участнику не загрузить", (await файл("денис", g))[0], 403)
     d = await чат("олеся", "direct", user=ид("лев"))
+    чужой = await чат("денис", "direct", user=ид("лев"))
+    eq("в чат, где тебя нет, не переслать", (await код("олеся", "forward", room=g, ids=[m["id"]], to=[чужой], nonce="ч"),
+                                              (await комната("лев", чужой))["messages"]), (403, []))
     await дело("олеся", "forward", room=g, ids=[m["id"]], to=[d], nonce="к")
     await дело("олеся", "forward", room=g, ids=[m["id"]], to=[d], nonce="к")
     к = (await комната("лев", d))["messages"]
@@ -634,8 +657,8 @@ async def файлы():
     было = len(лежит())
     await дело("олеся", "delete", room=d, id=к[0]["id"])
     eq("удалили последнюю — байтов на диске нет", было - len(лежит()), 1)
-    eq("каталог наружу не раздаётся", [(await КЛ[0].get(п)).status for п in ("/team_private/", "/team_private/" + (лежит() or ["x"])[0])], [404, 404]
-       if (await КЛ[0].get("/team_private/")).status == 404 else [403, 403])
+    eq("каталог наружу не раздаётся",
+       [(await КЛ[0].get(п)).status for п in ("/team_private/", "/team_private/" + (лежит() or ["x"])[0])], [404, 404])
     настоящее, tc.now = tc.now, lambda: int(time.time() * 1000) + 40 * 60_000
     await tr._sweep()
     tc.now = настоящее
@@ -679,6 +702,9 @@ async def голос():
     await tr._voice_once()
     eq("дольше минуты — двумя частями, обе не длиннее минуты, текст целиком", ((await комната("артём", d))["messages"][-1]["file"]["transcript"],
        len(ДВИЖОК["секунд"]), max(ДВИЖОК["секунд"]) <= 60, round(sum(ДВИЖОК["секунд"]))), ("первая часть вторая часть", 2, True, 100))
+    ДВИЖОК.update(ответы=[], разом=0, больше=0)
+    await asyncio.gather(*(support_stt.read(b"\0" * 32000) for _ in range(3)))
+    eq("движок один на чаты и поддержку: записи читает по одной", ДВИЖОК["больше"], 1)
     ДВИЖОК["ответы"] = [""]
     m5 = await пишу("артём", d, file=(await файл("артём", d, "v.webm", "audio/webm", звук(1), True, 1))[1]["id"])
     await дело("артём", "delete", room=d, id=m5["id"])
@@ -705,6 +731,11 @@ class Сокет:
             self.почта.append(json.loads(msg.data))
         return Пусто()
 
+    async def слей(self, секунд=0.3):
+        """Дочитать всё, что ещё в пути, и забыть."""
+        await self.жди("", секунд)
+        self.почта.clear()
+
     async def закрой(self):
         await self.ws.close()
         await asyncio.sleep(0.05)
@@ -726,11 +757,11 @@ async def живое():
        (стр["drv:Артём"], стр["star:700001"], стр["dev:tablet"]), (ид("артём"), ид("владелец"), {}))
     а = await открыл("артём")
     d = await чат("артём", "direct", user=ид("олеся"))
-    await о.жди("team", 0.4)
-    о.почта.clear()
+    await о.слей()
     await пишу("артём", d, "Привет")
     m = await о.жди("team")
     eq("написали — приложение узнаёт сразу, с числом", (m["unread"], m["ring"], set(m) - {"t", "unread", "ring"}), (1, True, set()))
+    await а.слей()
     await дело("олеся", "read", room=d, id=(await комната("олеся", d))["messages"][-1]["id"])
     eq("прочитали — число гаснет", (await о.жди("team", где=lambda m: not m["unread"]))["unread"], 0)
     eq("и автору пришло, что прочитано", "unread" in await а.жди("team"), True)
@@ -752,6 +783,11 @@ async def живое():
     о = await открыл("олеся", "Олеся")
     eq("в журнале звонков собеседник — тем же id, и звонивший из STAR тоже", [(r["sid"], r["video"], r["missed"]) for r in о.ready["recent"]],
        [(ид("владелец"), False, True), (ид("артём"), True, False)])
+    await db._db.calls.insert_many([{"from": "Олеся", "from_kind": "op", "to": "Лев", "to_kind": "drv", "outcome": "hangup",
+                                     "at": f"2026-12-29T10:{i:02d}:00+00:00", "talk_sec": 1} for i in range(45)])
+    await о.закрой()
+    о = await открыл("олеся", "Олеся")
+    eq("в журнале — сорок последних", len(о.ready["recent"] or []), 40)
     eq("дошло до открытого — бот молчит", БОТ, [])
     а = await открыл("артём")
     await отвязать("Артём", 700801)
@@ -821,15 +857,16 @@ async def обмен():
     have = {r["id"]: r["v"] for r in n["rooms"]}
     await дело("олеся", "clearHistory", room=b, before=(await комната("олеся", b))["messages"][-1]["id"])
     n = (await зови("олеся", "state", {"have": have, "tag": n["tag"]}))[1]
-    eq("очистила у себя — чат приходит заново", [тексты(r) for r in n["rooms"] if r["id"] == b], [[]])
+    eq("очистила у себя — чат приходит заново, пустым", [("messages" in r, тексты(r)) for r in n["rooms"] if r["id"] == b], [(True, [])])
 
 
 async def журнал():
     раздел("Н. Следы")
     всё = json.dumps(ОТВЕТЫ, ensure_ascii=False)
-    eq("номеров телеграма нет ни в одном ответе", sorted({m for m in re.findall(r"7005\d\d|7008\d\d|70000\d|700601", всё)}), [])
+    номера = "|".join(sorted({str(uid) for uid, _ in ЛЮДИ.values()} | {"700503"}))      # целым числом: внутри времени и id — не номер
+    eq("номеров телеграма нет ни в одном ответе", sorted(set(re.findall(rf"(?<![0-9a-z])(?:{номера})(?![0-9a-z])", всё))), [])
     eq("ключей звонков — тоже", re.findall(r'"(?:star|drv|op):[^"]*"', всё)[:3], [])
-    строки = "\n".join(s for s in ЖУРНАЛ.строки if "[team]" in s)
+    строки = "\n".join(ЖУРНАЛ.строки)
     eq("в журнале сервера нет переписки", [w for w in ("Привет", "Секретный", "ёлка", "заметка", "Смена") if w in строки], [])
 
 
@@ -843,16 +880,238 @@ async def прогон(какие):
         try:
             await СЦЕНАРИИ[k]()
             if k in "БВГЕЗКЛ":
-                await журнал() if not ТИХО[0] or k == "Б" else None
+                await журнал()
         finally:
             await закрыть()
 
 
+# ── О. порчи ─────────────────────────────────────────────────────────────────
+# (что сломано, файл, было, стало, в какой части ловится). Правило, которое держат
+# два места сразу, портится в обоих: было и стало — списками.
+Я, Ф, Р, З = "team_core.py", "team_files.py", "team_routes.py", "call_routes.py"
+ПОРЧИ = [
+    # вход
+    ("отвязанному отвечаем просто отказом", Р, "            raise Refused(answer)\n", "            raise Problem(403, CLOSED, \"forbidden\")\n", "А"),
+    ("на своём телефоне можно назваться другим", Р, "        if not name:  ", "        if not name or \"X-Team-As\" in request.headers:  ", "А"),
+    ("на планшете верим любому имени", Р, "            need(name in cr._operator_names(), 403,", "            need(name, 403,", "А"),
+    ("закрытый менеджер входит", Р, "    need(not (await db.is_manager_blocked(uid) or await db.is_access_blocked(uid)), 403, CLOSED, \"blocked\")\n", "", "А"),
+    ("в STAR входит кто угодно", Р, "    need(uid in OWNER_IDS or uid in MANAGER_IDS or await db.is_manager(uid), 403, CLOSED, \"forbidden\")\n", "", "А"),
+    ("в панель входит кто угодно", Р, "        need(u.get(\"id\") in operator_routes.OPERATOR_IDS, 403, CLOSED, \"forbidden\")\n", "", "А"),
+    # кто кого видит
+    ("планшет среди людей", Р, " if not r[\"key\"].startswith(\"dev:\")]", "]", "Б"),
+    ("водителю видно, кто владелец", Я, "return \"owner\" if who.top and OWNER(key)", "return \"owner\" if OWNER(key)", "Б"),
+    ("написать можно и тому, кого не видишь", Я, "    need(d and user in who.sees and ACTIVE(d[\"key\"]), 403,", "    need(d and ACTIVE(d[\"key\"]), 403,", "Б"),
+    ("в группу зовём и того, кого не видишь", Я, "        need(d and uid in who.sees and ACTIVE(d[\"key\"]), 403,", "        need(d and ACTIVE(d[\"key\"]), 403,", "Б"),
+    ("написавший сам встал в контакты", Я, "        out[\"aside\"] = True ", "        out[\"aside\"] = False ", "Б"),
+    ("занятое имя — без объяснения", Я, "        need(not taken, 409, \"Это имя уже занято\")\n", "", "Б"),
+    ("имя пользователя — любое", Я, "need(isinstance(value, str) and _NAME.fullmatch(value), 400,", "need(isinstance(value, str), 400,", "Б"),
+    ("ключ звонков уходит на страницу", Я, "    out = {\"id\": uid, \"name\":", "    out = {\"id\": uid, \"key\": key, \"name\":", "Б"),
+    ("район — словом", Р, "d.get(\"district_code\") or \"\"", "d.get(\"district\") or \"\"", "Б"),
+    ("код сотрудника у всех один", Я, "str(100000 + int(d[\"n\"]))", "str(100000)", "Б"),
+    # чат на двоих
+    ("у каждого из двоих свой чат", Я, "\"|\".join(sorted((who.id, user)))", "\"|\".join((who.id, user))", "В"),
+    ("повтор отправки — ошибка вместо «дошло»", Я, "    if old:                                                  # ответ", "    if False:                                                # ответ", "В"),
+    ("под тем же ключом проходит другой текст", Я, "        need(old[\"fp\"] == fp, 409, \"Этот идентификатор уже использован\")\n        return\n    _reaches", "        return\n    _reaches", "В"),
+    ("правим чужое", Я, "        need(m[\"author\"] == who.id, 403, \"Можно изменить только своё сообщение\")\n", "", "В"),
+    ("удаляем чужое", Я, "        need(all(m[\"author\"] == who.id for m in items), 403, \"Можно удалить только свои сообщения\")\n", "", "В"),
+    ("правка без пометки", Я, "{\"$set\": {\"edited\": True, \"text\": text,", "{\"$set\": {\"edited\": False, \"text\": text,", "В"),
+    ("удалённое отдаёт прежний текст", Я, "\"$set\": {\"deleted\": True, \"text\": \"\", \"s\"", "\"$set\": {\"deleted\": True, \"s\"", "В"),
+    ("реакции удваиваются", Я, "        if active == there:\n            return\n", "", "В"),
+    ("реакция — любым словом", Я, "        need(_EMOJI.fullmatch(emoji))\n", "", "В"),
+    ("непрочитанное считается и автору", Я, " and m[\"author\"] != me[\"u\"] and not m[\"deleted\"])", " and not m[\"deleted\"])", "В"),
+    ("непрочитанное — только из последней сотни", Я, "    return n + t.counts[k]\n", "    return n\n", "В"),
+    ("автор не видит, что прочитали", Я, "for m in inside},\n             # Чужую", "for m in inside if m[\"u\"] == who.id},\n             # Чужую", "В"),
+    ("страница — не сто сообщений", Я, "\nPAGE = 100\n", "\nPAGE = 40\n", "В"),
+    ("правка старого не меняет версию истории", Я, "{\"$inc\": {\"arch\": 1}}", "{\"$inc\": {\"arch\": 0}}", "В"),
+    ("открыть можно любой чат", Я, ["    r = await _x().team_rooms.find_one({\"_id\": checked(rid), \"members.u\": who.id})\n    need(r, 403,", "    return r, member(r, who.id)\n"],
+     ["    r = await _x().team_rooms.find_one({\"_id\": checked(rid)})\n    need(r, 403,", "    return r, member(r, who.id) or _new_member(who.id, 0)\n"], "В"),
+    ("уехавшему пишем в пустоту", Я, "        return\n    _reaches(r)\n", "        return\n", "В"),
+    ("текст без предела", Я, "\nMAX_TEXT = 4000\n", "\nMAX_TEXT = 40000\n", "В"),
+    ("страница не узнаёт о новом", Я, "    _stale(room[\"_id\"])\n    fx.room(room)\n    fx.news", "    fx.room(room)\n    fx.news", "В"),
+    # группы
+    ("старшего ставим в группу молча", Я, "        if PROTECTED(d[\"key\"]):\n", "        if False:\n", "Г"),
+    ("приглашённый видит историю до входа", Я, "_new_member(who.id, await _last_id(r[\"_id\"]))", "_new_member(who.id, 0)", "Г"),
+    ("вернувшийся видит, что писали без него", Я, "    start = await _last_id(r[\"_id\"])\n", "    start = 0\n", "Г"),
+    ("ждущих ответа видят все", Я, "[i[\"u\"] for i in _pending(r)] if own == who.id else []", "[i[\"u\"] for i in _pending(r)]", "Г"),
+    ("цитата показывает то, чего при человеке не было", Я, "    if not card and not (m[\"reply\"] and m[\"reply\"] <= low):", "    if not card:", "Г"),
+    ("составом правит любой", Я, "        need(not r.get(\"pair\") and (op == \"leave\" or owner(r) == who.id), 403,", "        need(not r.get(\"pair\"), 403,", "Г"),
+    ("отказался, а приглашение висит", Я, "        r[\"invites\"] = [i for i in r[\"invites\"] if i[\"u\"] != who.id]\n", "", "Г"),
+    ("приглашение уехавшего действует", Я, "if own and i[\"from\"] == own and not member", "if own and not member", "Г"),
+    ("создатель ушёл — группой никто не правит", Я, "    return next((m[\"u\"] for m in room[\"members\"] if ACTIVE(key_of(m[\"u\"]))), None)\n", "    return None\n", "Г"),
+    ("исключённый остаётся в чате", Я, "    r[\"members\"] = [m for m in r[\"members\"] if m[\"u\"] != user]\n", "", "Г"),
+    ("уехавший числится в группе", Я, "    return [m for m in room[\"members\"] if m[\"u\"] == uid or ACTIVE(key_of(m[\"u\"]))]\n", "    return room[\"members\"]\n", "Г"),
+    ("владельца ставим в группу молча", Р, "(not _ONLY or cr._is_owner(ident) or int(ident) in _ONLY)", "(not _ONLY or int(ident) in _ONLY)", "Г"),
+    ("чужое приглашение можно посмотреть", Я, ["{\"_id\": checked(rid), \"invites.u\": who.id})\n    mine", "next((i for i in _pending(r) if i[\"u\"] == who.id), None) if r"],
+     ["{\"_id\": checked(rid)})\n    mine", "next(iter(_pending(r)), None) if r"], "Г"),
+    ("группа из одного себя", Я, "    need(any(u != who.id for u in ids))\n", "", "Г"),
+    ("приглашение в число не входит", Я, "        n += any(i[\"u\"] == uid for i in _pending(r))\n", "        pass\n", "Г"),
+    # своё у каждого
+    ("закреплённый — не первым", Я, "    rooms.sort(key=lambda r: (int(member(r, who.id).get(\"pinnedAt\") or 0), ", "    rooms.sort(key=lambda r: (", "Д"),
+    ("«без звука» — у всех сразу", Я, "        me[\"muted\" if op == \"muteRoom\" else \"archived\"] = p[\"active\"]\n", "        for k in r[\"members\"]:\n            k[\"muted\" if op == \"muteRoom\" else \"archived\"] = p[\"active\"]\n", "Д"),
+    ("чат без звука растит число на кнопке", Я, "        if me.get(\"archived\") or me.get(\"muted\") or me", "        if me.get(\"archived\") or me", "Д"),
+    ("чат из архива растит число на кнопке", Я, "        if me.get(\"archived\") or me.get(\"muted\") or me", "        if me.get(\"muted\") or me", "Д"),
+    ("«прочитано» из списка — только на вид", Я, "        me[\"seen\"], me[\"manual\"] = max(int(me.get(\"seen\") or 0), through), False\n", "        me[\"manual\"] = False\n", "Д"),
+    ("собеседник видит, что я очистил у себя", Я, "low if m[\"u\"] == who.id else int(m.get(\"after\") or 0) for m in inside", "floor(m) for m in inside", "Д"),
+    ("до очищенного можно дотянуться", Я, "if mid > floor(me) else None", "if mid > int(me.get(\"after\") or 0) else None", "Д"),
+    ("очищенное остаётся на экране", Я, "    return [_for(uid, m, low) for m in msgs if m[\"id\"] > low]\n", "    return [_for(uid, m, low) for m in msgs]\n", "Д"),
+    ("новое сообщение не возвращает убранный чат", Я, "            k[\"hidden\"] = False\n", "            pass\n", "Д"),
+    ("убрали чат вместе с только что пришедшим", Я, "hidden=not later)", "hidden=True)", "Д"),
+    ("фон — любая строка", Я, "need(isinstance(p.get(\"value\"), str) and p[\"value\"] in WALLPAPERS, 400,", "need(isinstance(p.get(\"value\"), str), 400,", "Д"),
+    ("один негодный, а остальные уже изменились", Я, "        r, me = await _access(who, rid)\n        if action in", "        r, me = await _access(who, rid)\n        me[\"archived\"] = action == \"archive\"\n        await _save(r, \"members\")\n        if action in", "Д"),
+    # папки
+    ("устаревший набор папок затирает новый", Я, "    need(asked == version, 409, \"Настройки папок изменились. Обновите список\")\n", "", "Е"),
+    ("в папку кладём чужой чат", Я, "                need(set(values) <= visible, 403, \"Один из чатов недоступен\")\n", "                pass\n", "Е"),
+    ("цвет папки — любая строка", Я, "        need(color in FOLDER_COLORS)\n", "", "Е"),
+    ("папок сколько угодно", Я, "len(raw) <= MAX_FOLDERS, 400, \"Допустимо", "True, 400, \"Допустимо", "Е"),
+    ("действие папки — на все чаты", Я, "        if f and kind not in f[\"types\"] and r[\"_id\"] not in f[\"include\"]:\n            continue\n", "", "Е"),
+    ("по ссылке видны чужие чаты", Я, "    _keep([f], mine & theirs)\n", "    _keep([f], theirs)\n", "Е"),
+    ("код папки лежит в базе открыто", Я, "insert_one({\"_id\": folder_digest(code), \"uid\"", "insert_one({\"_id\": folder_digest(code), \"code\": code, \"uid\"", "Е"),
+    ("код папки вечный", Я, "ok = row and row[\"expires\"] > now() and d", "ok = row and d", "Е"),
+    ("набор сменился, а код действует", Я, ["    await x.team_shares.delete_many({\"uid\": uid}) ", " and int(d.get(\"fv\") or 0) == row[\"version\"]\n"], ["    pass ", "\n"], "Е"),
+    ("чужой папкой можно делиться", Я, "        need(own == who.id, 403, \"Можно поделиться только своей папкой\")\n", "", "Е"),
+    ("добавил дважды — папок две", Я, "    if not any(f[\"id\"] == target for f in folders):\n", "    if True:\n", "Е"),
+    ("получателю виден чужой номер папки", Я, "    if actor == own:\n        return source\n", "    if True:\n        return source\n", "Е"),
+    ("карточку папки можно переслать", Я, "    need(not any(m.get(\"card\") for m in items), 403, \"Карточки папок нельзя пересылать\")\n", "", "Е"),
+    ("карточку папки можно поправить", Я, "        need(not m.get(\"card\"), 403, \"Карточку папки нельзя изменить\")\n", "", "Е"),
+    # поиск
+    ("поиск достаёт историю до входа", Я, "        if m[\"_id\"] > low[m[\"room\"]]:\n", "        if True:\n", "Ж"),
+    ("знаки в запросе — команды", Я, "{\"$regex\": re.escape(term)}", "{\"$regex\": term}", "Ж"),
+    ("большие и малые буквы — разные", Я, "    term = checked(query, 160).casefold()\n", "    term = checked(query, 160)\n", "Ж"),
+    ("удалённое находится", Я, ["low)}, \"deleted\": False, \"s\"", "\"text\": \"\", \"s\": \"\", \"edited\""], ["low)}, \"s\"", "\"text\": \"\", \"edited\""], "Ж"),
+    ("поправили, а ищется по-старому", Я, "{\"$set\": {\"edited\": True, \"text\": text,\n                                                                 \"s\": _words(text, f)}}", "{\"$set\": {\"edited\": True, \"text\": text}}", "Ж"),
+    ("поиск в архиве ищет везде", Я, "if not me.get(\"hidden\") and (me.get(\"archived\") or not archived):", "if not me.get(\"hidden\"):", "Ж"),
+    ("страница поиска — не сорок", Я, "\nSEARCH_PAGE = 40\n", "\nSEARCH_PAGE = 400\n", "Ж"),
+    ("запрос любой длины", Я, "    term = checked(query, 160).casefold()\n", "    term = checked(query, 9999).casefold()\n", "Ж"),
+    # файлы
+    ("файл открывает посторонний", Я, ["{\"_id\": f[\"room\"], \"members.u\": uid})", "    need(m and m[\"_id\"] > floor(member(r, uid)), 404,"], ["{\"_id\": f[\"room\"]})", "    need(m, 404,"], "З"),
+    ("чужую загрузку можно отправить", Я, "{\"_id\": fid, \"room\": r[\"_id\"], \"author\": who.id, \"msg\": None,", "{\"_id\": fid, \"room\": r[\"_id\"], \"msg\": None,", "З"),
+    ("файл прикрепляется к двум сообщениям", Я, ["\"author\": who.id, \"msg\": None,\n", "        need(file and not await x.team_messages.find_one({\"file\": fid}, {\"_id\": 1}), 409,"], ["\"author\": who.id,\n", "        need(file, 409,"], "З"),
+    ("верим типу со слов страницы", Ф, "    need(ok and (not voice", "    need(ok is not None and (not voice", "З"),
+    ("принимаем страницы и рисунки с кодом", Ф, "        \"text/plain\": True, **", "        \"text/plain\": True, \"image/svg+xml\": True, \"text/html\": True, **", "З"),
+    ("текст не проверяем", Ф, "        need(b\"\\x00\" not in body, 415, NOT_IT)\n        try:\n            body.decode(\"utf-8\")", "        try:\n            body.decode(\"latin-1\")", "З"),
+    ("имя файла — с путём", Ф, "    need(not _BAD_NAME.search(name))\n", "", "З"),
+    ("размер без предела", Р, ["    need((request.content_length or 1) <= tf.MAX_FILE, 413, tf.TOO_BIG)\n", "                need(size <= tf.MAX_FILE, 413, tf.TOO_BIG)\n"], ["", ""], "З"),
+    ("пустой файл принимаем", Р, "        need(size, 413, tf.TOO_BIG)\n", "", "З"),
+    ("файл открывается страницей", Р, "\"attachment; filename*", "\"inline; filename*", "З"),
+    ("пересланное — без пометки", Я, "file=file, forwarded=True)", "file=file, forwarded=False)", "З"),
+    ("повтор пересылки плодит копии", Я, ["        if old.get(\"done\"):\n            return\n", "f\"{key}:{rid}:{m['_id']}\".encode()"], ["", "f\"{key}:{rid}:{m['_id']}:{token()}\".encode()"], "З"),
+    ("удалили исходное — пропала и копия", Я, "    if not await x.team_files.find_one({\"blob\": f[\"blob\"]}, {\"_id\": 1}):\n", "    if True:\n", "З"),
+    ("удалённое остаётся на диске", Р, "    _unlink(fx.unlink)\n", "", "З"),
+    ("брошенные загрузки копятся", Я, "find({\"msg\": None, \"ts\": {\"$lt\": now() - DRAFT_MS}})", "find({\"msg\": None, \"ts\": {\"$lt\": now() - DRAFT_MS * 9}})", "З"),
+    # голосовые
+    ("длительность — со слов страницы", Р, "            tmp, seconds, wave = await tf.accept_voice(tmp)\n", "            tmp, _s, wave = await tf.accept_voice(tmp)\n", "И"),
+    ("рисунок громкости ровный", Ф, "    return [max(2, round(16 * (v / top) ** 0.62)) for v in out]\n", "    return [9 for v in out]\n", "И"),
+    ("запись с андроида не приводим", Ф, "    if (box, stream[\"codec_name\"]) != (\"mov\", \"aac\"):\n", "    if False:\n", "И"),
+    ("запись с айфона пережимаем", Ф, "    if (box, stream[\"codec_name\"]) != (\"mov\", \"aac\"):\n", "    if True:\n", "И"),
+    ("запись длиннее двух минут", Ф, "\nMAX_VOICE = 121 ", "\nMAX_VOICE = 1210 ", "И"),
+    ("расшифровываем неотправленное", Я, "find({\"asr\": \"queued\", \"msg\": {\"$ne\": None}, \"next\"", "find({\"asr\": \"queued\", \"next\"", "И"),
+    ("в пересланной копии текста нет", Я, "find({\"blob\": blob, \"asr\": \"queued\"}):", "find({\"blob\": blob, \"asr\": \"queued\"}).limit(1):", "И"),
+    ("движок занят — бросаем запись", Р, "            if tries <= len(VOICE_PAUSES):\n", "            if False:\n", "И"),
+    ("по словам записи не найти", Я, "{\"$set\": {\"s\": _words(m[\"text\"], f)}}", "{\"$set\": {\"s\": _words(m[\"text\"])}}", "И"),
+    ("длинная запись — одним куском", Ф, "    while len(pcm) > 60 * _RATE:\n", "    while False:\n", "И"),
+    ("удалили запись, а мы её слушаем", Я, "    await _drop_file(fx, m.get(\"file\"))\n    await _changed", "    await _changed", "И"),
+    ("две записи разом", "support_stt.py", "    async with _ONE:\n", "    if True:\n", "И"),
+    # живые обновления
+    ("в событии — кто написал", Р, "await p.send(t=\"team\", unread=n,", "await p.send(t=\"team\", who=uid, unread=n,", "К"),
+    ("новое сообщение не звякает", Р, "    _poke(uids, ring=True)\n", "    _poke(uids)\n", "К"),
+    ("автор не узнаёт, что прочитали", Я, "        await _mark(r, me, False, m[\"_id\"])\n        fx.room(r)\n", "        await _mark(r, me, False, m[\"_id\"])\n", "К"),
+    ("открытое приложение — не в сети", Я, "(bool(_fresh(uid, ONLINE_MS)) or bool(LIVE(d[\"key\"])))", "bool(_fresh(uid, ONLINE_MS))", "К"),
+    ("видно, как печатаешь сам", Я, "        if m[\"u\"] == me[\"u\"] or not ACTIVE", "        if not ACTIVE", "К"),
+    ("запись голосового не важнее печати", Я, "\"recording\" if \"recording\" in does else \"typing\"", "\"typing\"", "К"),
+    ("закрыл приложение, а всё печатает", Р, "        tc.drop_presence(uid)\n", "", "К"),
+    ("в звонках люди без чатов", Р, "    cr.SID = tc.sid\n", "", "К"),
+    ("в журнале не видно, был ли это видеозвонок", З, "                \"video\": bool(c.get(\"video\")),\n", "                \"video\": False,\n", "К"),
+    ("звонившего из STAR в журнале не узнать", З, "        ident = next((str(u) for u in sorted(_star_ids()) if _star_name(u) == ident), ident)\n", "        pass\n", "К"),
+    ("в журнале — дюжина звонков", З, "async def _recent(peer, limit: int = 40)", "async def _recent(peer, limit: int = 12)", "К"),
+    # сообщение бота
+    ("водителю — с именем", Р, "        if not key.startswith(\"drv:\"):\n", "        if True:\n", "Л"),
+    ("бот пишет на каждое сообщение", Р, "    return not d or bool(d.get(\"notice\")) or not", "    return not d or not", "Л"),
+    ("сообщение бота остаётся", Р, "        _spawn(cr._tg_delete(_address(tc.key_of(uid))[0], n[\"chat\"], n[\"mid\"]))\n", "", "Л"),
+    ("бот пишет в скрытом режиме", Р, " or await _hidden(key):", ":", "Л"),
+    ("бот пишет из чата без звука", Я, [" and not m.get(\"muted\") and not m.get(\"archived\")]", "        if me.get(\"archived\") or me.get(\"muted\") or me"],
+     [" and not m.get(\"archived\")]", "        if me.get(\"archived\") or me"], "Л"),
+    ("бот пишет о прочитанном", Р, "        if _busy(uid) or not await tc.badge(uid):\n", "        if _busy(uid):\n", "Л"),
+    ("бот пишет уехавшему", Р, [" or not tc.ACTIVE(d[\"key\"]) or tc.online", "        chat = (staff.driver_chats(name) or [0])[0]\n"], [" or tc.online", "        chat = staff.DRIVER_TG.get(name) or 700810\n"], "Л"),
+    ("о приглашении бот молчит", Р, "        _spawn(_notify(uid, rid, \"Приглашение в группу\"))\n", "", "Л"),
+    ("кнопка бота открывает не чаты", Р, "{\"url\": url + \"/?team=1\"}", "{\"url\": url}", "Л"),
+    # обмен и следы
+    ("страница каждый раз получает всё", Р, "    if p.get(\"tag\") == tag and not any(", "    if False and not any(", "М"),
+    ("сообщения всех чатов — каждый раз", Я, "        if have.get(r[\"_id\"]) != d[\"v\"]:\n", "        if True:\n", "М"),
+    ("очистил у себя, а страница не знает", Я, "\"v\": f\"{t.ver}.{low}\"}", "\"v\": f\"{t.ver}\"}", "М"),
+    ("переписка — в журнале сервера", Р, "    out, fx = await tc.act(who, await _body(request, 64 * 1024))\n", "    p = await _body(request, 64 * 1024)\n    log.info(f\"[team] {p}\")\n    out, fx = await tc.act(who, p)\n", "Л"),
+]
+РАЗОМ = 6
+
+
+def _заготовка(п) -> tuple:
+    """→ (испорченный текст, '') или ('', что не так с самой порчей)."""
+    имя, файл, было, стало, _ = п
+    src = Path(ROOT, файл).read_text(encoding="utf-8")
+    for a, b in zip([было] if isinstance(было, str) else было, [стало] if isinstance(стало, str) else стало):
+        if src.count(a) != 1:
+            return "", f"образец встречается {src.count(a)} раз: {a[:70]!r}"
+        src = src.replace(a, b)
+    try:
+        compile(src, файл, "exec")
+    except SyntaxError as e:
+        return "", f"не разбирается: {e}"
+    return src, ""
+
+
+def _испорченный(папка, k, п) -> tuple:
+    src, беда = _заготовка(п)
+    if беда:
+        return п[0], None, беда
+    d = Path(папка, str(k))
+    d.mkdir()
+    (d / п[1]).write_text(src, encoding="utf-8")
+    try:
+        r = subprocess.run([sys.executable, os.path.abspath(__file__), "--итог", "--часть=" + п[4]], capture_output=True, text=True,
+                           timeout=120, env={**os.environ, "TEAM_TEST_BROKEN": str(d)})
+        итог = json.loads(r.stdout.strip().splitlines()[-1])
+    except subprocess.TimeoutExpired:
+        return п[0], None, "не уложилась во время"
+    except (ValueError, IndexError):
+        return п[0], None, "прогон упал: " + r.stderr[-300:]
+    return п[0], итог["провалы"], итог["упал"]
+
+
+def порчи(слово="") -> bool:
+    раздел("О. Порчи")
+    взять = [п for п in ПОРЧИ if слово in п[0]]
+    with tempfile.TemporaryDirectory() as папка, ThreadPoolExecutor(РАЗОМ) as ex:
+        вышло = list(ex.map(lambda kp: _испорченный(папка, *kp), enumerate(взять)))
+    мимо = []
+    for имя, провалы, беда in вышло:
+        поймана = bool(провалы) and not беда
+        print(("  ok  " if поймана else "  FAIL") + f" {имя}: " + (беда or (f"«{провалы[0]}»" + (f" и ещё {len(провалы) - 1}" if len(провалы) > 1 else "")
+                                                                            if провалы else "не поймана")))
+        if not поймана:
+            мимо.append(имя)
+    print("\nПОРЧИ:", f"{len(взять)}, все пойманы" if not мимо else f"не пойманы {len(мимо)} из {len(взять)}: {мимо}")
+    return not мимо
+
+
 def main():
-    какие = next((a[8:] for a in sys.argv[1:] if a.startswith("--часть=")), "".join(СЦЕНАРИИ))
+    дано = {a.split("=")[0]: a.partition("=")[2] for a in sys.argv[1:]}
+    какие = дано.get("--часть") or "".join(СЦЕНАРИИ)
+    if "--итог" in дано:                                           # прогон порчи: одной строкой, для старшего процесса
+        ТИХО[0], упал = True, ""
+        try:
+            asyncio.run(прогон(какие))
+        except Exception as e:                                     # noqa: BLE001
+            упал = f"прогон упал: {type(e).__name__}: {e}"[:300]
+        print(json.dumps({"провалы": FAIL, "упал": упал}, ensure_ascii=False))
+        return 0
+    if "--порча" in дано:
+        return 0 if порчи(дано["--порча"]) else 1
     asyncio.run(прогон(какие))
     print("\nИТОГ:", f"все прошли — пунктов {ВСЕГО[0]}" if not FAIL else f"провалено: {FAIL}")
-    return 1 if FAIL else 0
+    if FAIL:
+        return 1
+    if "--без-порч" in дано or "--часть" in дано:
+        return 0
+    return 0 if порчи() else 1
 
 
 if __name__ == "__main__":

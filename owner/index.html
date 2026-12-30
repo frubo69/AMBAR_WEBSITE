@@ -40,7 +40,7 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script src="/vendor/ambar-torch.js?v=1"></script>
 <script src="/vendor/ambar-call.js?v=77"></script>
 <script src="/vendor/ambar-calls-ui.js?v=3"></script>
-<script src="/vendor/ambar-team.js?v=1"></script>
+<script src="/vendor/ambar-team.js?v=2"></script>
 <script src="/vendor/ambar-kb.js?v=3"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-rev.css?v=1">
@@ -61554,6 +61554,7 @@ function callEvent(t, d){
   if(вид) вид.event(t, d);
   const раздел = teamUi();
   if(раздел) раздел.event(t, d);
+  else if(t === 'team'){ TEAM_NEW = Number(d.unread) || 0; callMark(); }   // скрытый режим: число ждёт возвращения
 }
 
 // Пропущенные звонки и непрочитанные сообщения — одной цифрой на трубке в шапке.

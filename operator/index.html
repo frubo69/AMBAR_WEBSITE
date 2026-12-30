@@ -33,7 +33,7 @@
 <script src="book.js?v=1" defer></script>
 <script src="/vendor/ambar-call.js?v=77"></script>
 <script src="/vendor/ambar-calls-ui.js?v=3"></script>
-<script src="/vendor/ambar-team.js?v=1"></script>
+<script src="/vendor/ambar-team.js?v=2"></script>
 <script src="/vendor/ambar-kb.js?v=2"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <script src="/vendor/ambar-support.js?v=5"></script>
@@ -7131,6 +7131,7 @@ function callEvent(t, d){
   if(вид) вид.event(t, d);
   const раздел = teamUi();
   if(раздел) раздел.event(t, d);
+  else if(t === 'team'){ TEAM_NEW = Number(d.unread) || 0; callMark(); }   // скрытый режим: число ждёт возвращения
   // Открыли панель кнопкой «Взять звонок» из бота — экран связи сразу.
   if(t === 'ready' && _callWanted){ _callWanted = false; callOpen(); }
 }

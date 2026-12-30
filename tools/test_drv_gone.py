@@ -1030,7 +1030,7 @@ D, B, S, Q, R, O, W, C = ("drv_gone.py", "db.py", "config_staff.py", "driver_rou
     ("страницу заново не открываем", V, "  if(kept && !PANIC) setTimeout(() => location.reload(), 120);\n", ""),
     ("черновики остаются в телефоне", V, "    ['ambar_panic', 'drv_test', CAR_SHOT_KEY, XP_DRAFT_KEY, 'ambar_map'].forEach", "    ['ambar_panic'].forEach"),
     ("память телефона стираем всю", V, "    localStorage.setItem('ambar_gone', '1');\n", "    Object.keys(__store).forEach(k => localStorage.removeItem(k)); localStorage.setItem('ambar_gone', '1');\n"),
-    ("звонки не закрываем", V, "  try{ if(CALL) CALL.close(); }catch(e){}\n  if(kept", "  if(kept"),
+    ("звонки не закрываем", V, "  try{ if(CALL) CALL.close(); }catch(e){}\n  try{ indexedDB", "  try{ indexedDB"),
     ("вернувшемуся — игра", V, "  try{ localStorage.removeItem('ambar_gone'); }catch(e){}\n", ""),
     ("геозамок вернувшегося — игра", V, "    if(!isLockOut(e)){\n", "    if(true){\n"),
     ("нет сети — больше не спрашиваем", V, "setTimeout(goneAgain, 10000)", "void 0"),

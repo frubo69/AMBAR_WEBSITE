@@ -1,6 +1,6 @@
 // Folder membership is a private projection over existing, accessible rooms.
 function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,haptic,motion,reduced,allowExternal,
- getData,refreshList,refresh,service,rails,announce,disabled,ava,match,peer,openSent}){
+ getData,refreshList,refresh,service,rails,announce,canPage,previewPage,disabled,ava,match,peer,openSent}){
  const all={id:'all',name:'Все',types:['direct','group'],include:[],exclude:[],color:''}
  const initial=['direct','group'].map((type,i)=>({...all,id:type,name:i?'Группы':'Личные',types:[type]}))
  const layout=root.querySelector('.layout'),rows=layout.querySelector('.rows')
@@ -15,26 +15,49 @@ function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,ha
  const make=(key,label,glyph,cl='')=>'<button type="button" class="cursor-interaction '+cl+'" data-fd="'+esc(key)+'" aria-label="'+esc(label)+'">'+(glyph?icon(glyph,21):'')+'<span>'+esc(label)+'</span></button>'
  const tool=(key,label,glyph,cl='')=>'<button type="button" class="cursor-interaction fdTool '+cl+'" data-fd="'+key+'" aria-label="'+esc(label)+'">'+icon(glyph,22)+'</button>'
  const rail=bar.querySelector('.folderScroll'),lens=rail.querySelector('.fdLens'),add=bar.querySelector('.folderNew')
- let selected='all',onlyUnread=false,signature='',lastTab,session,overlay,press,suppress=0,busy=false,origin,editor,base,revision,owner
- const findTab=id=>Array.from(rail.querySelectorAll('button')).find(b=>b.dataset.folder===id)
- function position(center=false){
+ // The scrolling track keeps the thumb, artwork and optics in one coordinate
+ // space. Only the artwork changes when folders or unread badges change.
+ const track=document.createElement('div'),strip=document.createElement('div')
+ track.className='fdTrack';strip.className='tabItems'
+ lens.classList.add('tabLens');lens.setAttribute('aria-hidden','true')
+ lens.append(document.createElement('canvas'))
+ track.append(lens,strip);rail.append(track)
+ const thumb=wireTabLens({nav:rail,signal,haptic,initial:0,variable:true,scrollable:true})
+ const edge=lens.cloneNode(true),glyph=document.createElement('span')
+ edge.classList.remove('fdLens');glyph.append(...add.childNodes);add.append(edge,glyph)
+ const optics=makeTabOptics(add,edge,glyph)
+ const opaque=matchMedia('(prefers-reduced-transparency: reduce), (prefers-contrast: more)')
+ function highlight(down){
+   const up=down&&!reduced()&&!opaque.matches
+   const w=add.clientWidth,h=add.clientHeight
+   if(up&&w&&h)optics.prepare(w,h,.45)
+   edge.style.setProperty('--lift',up?1:0)
+   optics.paint(w/2,0,1,1,up ? .5 : 0)
+ }
+ on(add,'pointerdown',e=>{if(e.isPrimary&&e.button===0)highlight(true)})
+ on(add,'keydown',e=>{if(e.key===' '||e.key==='Enter')highlight(true)})
+ for(const event of ['pointerup','pointercancel','pointerleave','keyup','blur'])on(add,event,()=>highlight(false))
+ let selected='all',onlyUnread=false,signature='',lastTab,lastFilter,session,overlay,press,suppress=0,busy=false,origin,editor,base,revision,owner
+ const findTab=id=>Array.from(strip.children).find(b=>b.dataset.folder===id)
+ function position(center=false,animate=false){
    const b=findTab(selected)
    if(!b||!bar.offsetWidth)return
-   const x=b.offsetLeft,w=b.offsetWidth
-   lens.style.width=w+'px';lens.style.transform='translate3d('+x+'px,0,0)'
-   if(center){
-     const left=x-(rail.clientWidth-w)/2
+   const overflow=track.offsetWidth>rail.clientWidth+1
+   rail.classList.toggle('canScroll',overflow)
+   thumb.select(Array.from(strip.children).indexOf(b),animate&&!turn?.drag)
+   if(center&&overflow){
+     const left=b.offsetLeft+strip.offsetLeft-(rail.clientWidth-b.offsetWidth)/2
      rail.scrollTo({left,behavior:reduced()?'instant':'smooth'})
    }
  }
  const observer=new ResizeObserver(()=>position(true));observer.observe(rail)
- function render(rooms,hidden,editing=false){
+ function render(rooms,hidden){
    if(owner&&owner!==doc().me)reset()
    const fs=folders()
+   if(turn&&(hidden||!byId(selected)))clearTurn()
    if(!byId(selected)){selected='all';onlyUnread=false}
    const chosen=hidden?all:byId(selected)
-   bar.hidden=hidden||editing
-   const content=rooms.filter(r=>inFolder(chosen,r))
+   bar.hidden=hidden
    if(!bar.hidden){
      const parts=[all,...fs].map(f=>{
        const list=rooms.filter(r=>unread(r)&&inFolder(f,r)),n=list.length
@@ -42,35 +65,160 @@ function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,ha
        const name=esc(f.name)
        return '<button type="button" class="cursor-interaction fdTab" data-folder="'+esc(f.id)+'" data-action="kind:'+esc(f.id)+'" aria-haspopup="menu" aria-label="'+name+(n?', с непрочитанными · '+n:'')+'"><span class="ell">'+name+'</span>'+badge+'</button>'
      }).join('')
-     if(parts!==signature){
+     const changed=parts!==signature
+     if(changed){
        const left=rail.scrollLeft
        signature=parts
-       for(const el of Array.from(rail.querySelectorAll('button')))el.remove()
-       rail.insertAdjacentHTML('beforeend',parts)
+       cancel();strip.innerHTML=parts
        rail.scrollLeft=left
      }
-     for(const b of rail.querySelectorAll('button')){
+     for(const b of strip.children){
        const current=selected===b.dataset.folder
        b.setAttribute('aria-pressed',String(current))
        b.classList.toggle('fdFiltered',current&&onlyUnread)
      }
-     position(lastTab!==selected);lastTab=selected
+     if(changed||lastTab!==selected||lastFilter!==onlyUnread){
+       position(lastTab!==selected,lastTab!=null&&lastTab!==selected)
+       lastTab=selected;lastFilter=onlyUnread
+     }
    }
+   return project(chosen,rooms,hidden,onlyUnread)
+ }
+ // Preview the same accessible rooms without changing selection, unread counts or edit state.
+ function project(chosen,rooms,hidden=false,onlyUnread=false){
+   const content=rooms.filter(r=>inFolder(chosen,r))
    const tag=r=>{
      if(hidden)return ''
-     const f=chosen.color?chosen:chosen.id==='all'?fs.find(o=>o.color&&inFolder(o,r)):null
+     const f=chosen.color?chosen:chosen.id==='all'?folders().find(o=>o.color&&inFolder(o,r)):null
      return f?'<span class="fdLabel ell" data-tint="'+esc(f.color)+'">'+esc(f.name)+'</span>':''
    }
-   return {id:chosen.id,list:onlyUnread&&!hidden?content.filter(unread):content,tag,
-     invites:chosen.types.includes('group')&&(hidden||!onlyUnread),onlyUnread:!hidden&&onlyUnread}
+   return {id:chosen.id,list:onlyUnread&&!hidden?content.filter(unread):content,tag,onlyUnread:!hidden&&onlyUnread}
+ }
+ // A horizontal gesture begins on the content of a row. Its outer
+ // quarters remain available for the conversation's own actions.
+ let turn
+ const offset=x=>'translate3d('+x+'px,0,0)'
+ const ready=()=>!disabled()&&!overlay&&!busy&&canPage()&&!bar.hidden&&!rows.closest('[inert]')&&!!rows.clientWidth
+ function clearTurn(){
+   if(!turn)return
+   const t=turn
+   turn=null
+   thumb.restore()
+   t.thumb?.cancel()
+   t.anim?.cancel()
+   t.other?.cancel()
+   t.layer?.remove()
+   rows.style.transform=''
+ }
+ // A temporary page has the same viewport and scroll range as the real
+ // list. Strip all action targets before inserting it into the document.
+ function stage(t,content,top,archive){
+   const layer=t.layer||document.createElement('div')
+   layer.className='fdAdjacent'+(archive?' hasArchive':'')
+   layer.inert=true
+   layer.setAttribute('aria-hidden','true')
+   layer.style.top=rows.offsetTop+'px'
+   layer.style.height=rows.clientHeight+'px'
+   layer.style.paddingBottom=getComputedStyle(rows).paddingBottom
+   for(const node of content.querySelectorAll('[data-action],[data-rid],[data-key]')){
+     node.removeAttribute('data-action');node.removeAttribute('data-rid');node.removeAttribute('data-key')
+   }
+   layer.replaceChildren(content)
+   if(!t.layer){t.layer=layer;rows.after(layer)}
+   layer.scrollTop=top
+ }
+ function preview(t,id){
+   const {html,top,hasArchive}=previewPage(project(byId(id),active()))
+   const template=document.createElement('template')
+   template.innerHTML=html
+   stage(t,template.content,top,hasArchive)
+ }
+ // Keep a picture of the visible portion only. The original, live nodes
+ // are returned to their own folder's cache by refreshList().
+ function outgoing(t){
+   const copy=document.createDocumentFragment(),top=rows.getBoundingClientRect().top
+   for(const child of rows.children){
+     const rect=child.getBoundingClientRect()
+     if(rect.bottom<=top)continue
+     if(rect.top>=top+rows.clientHeight)break
+     const item=child.cloneNode(true)
+     item.style.cssText='position:absolute;left:0;right:0;top:'+(rect.top-top)+'px'
+     for(const tools of item.querySelectorAll('.swActions'))tools.remove()
+     copy.append(item)
+   }
+   stage(t,copy,0,rows.classList.contains('hasArchive'))
+ }
+ function select(id,filter){
+   selected=id;onlyUnread=filter
+   rails.close();refreshList();haptic()
+ }
+ // Incoming and outgoing pages travel together, using the same signed
+ // width and the same easing for a tab press, a swipe or a cancelled drag.
+ function slide(t,commit){
+   const edge=t.direction*t.width
+   const from=t.dx-(commit?edge:0)
+   if(commit){
+     if(!reduced()&&from)outgoing(t)
+     select(t.id,t.filter||false)
+   }
+   rows.style.transform=''
+   if(reduced()||!from||turn!==t)return clearTurn()
+   const duration=commit?(t.drag?255:310):215
+   const move=(node,end)=>motion(node,[{transform:offset(from+end)},{transform:offset(end)}],duration,{easing:'cubic-bezier(.22,.74,.24,1)'})
+   if(t.layer){
+     const end=commit?edge:-edge
+     t.layer.style.transform=offset(end)
+     t.other=move(t.layer,end)
+   }
+   t.anim=move(rows,0)
+   if(!t.anim)return clearTurn()
+   if(t.drag)t.thumb=thumb.scrub(-from/t.width,t.anim)
+   const done=()=>{if(turn===t)clearTurn()}
+   t.anim.finished.then(done,done)
+ }
+ const pager={
+   reset:clearTurn,
+   start(d){
+     if(d.scroll!==rows||!ready()||!folders().length)return false
+     clearTurn()
+     const bounds=rows.getBoundingClientRect(),at=(d.startX-bounds.left)/bounds.width
+     if(d.chat&&(at<.26||at>.74))return false
+     rails.close()
+     const ids=['all',...folders().map(f=>f.id)]
+     turn=d.turn={width:bounds.width,ids,index:ids.indexOf(selected),rev:version(),start:selected,dx:0,direction:0,drag:true}
+     return true
+   },
+   move(d,x){
+     const t=d.turn
+     if(t!==turn)return
+     if(!ready()||t.start!==selected||t.rev!==version())return clearTurn()
+     const sign=t.direction=Math.sign(x),id=sign?t.ids[t.index-sign]:undefined
+     if(t.id!==id){
+       t.id=id
+       if(id&&!reduced())preview(t,id)
+       else {t.layer?.remove();t.layer=null}
+     }
+     t.dx=sign*(id?Math.min(t.width,Math.abs(x)):32*(1-Math.exp(-Math.abs(x)/115)))
+     if(reduced())return
+     thumb.scrub(-t.dx/t.width)
+     rows.style.transform=offset(t.dx)
+     if(t.layer)t.layer.style.transform=offset(t.dx-sign*t.width)
+   },
+   end(d){
+     const t=d.turn
+     if(t!==turn)return
+     if(!ready()||t.start!==selected||t.rev!==version())return clearTurn()
+     slide(t,t.id&&Math.abs(t.dx)>=Math.min(96,t.width*.21))
+   }
  }
  function choose(id,filter=false){
    if(!byId(id))return
+   clearTurn()
    const order=['all',...folders().map(f=>f.id)]
-   const dx=order.indexOf(id)>=order.indexOf(selected)?12:-12
-   selected=id;onlyUnread=filter
-   rails.close();refreshList();rows.scrollTop=0;haptic()
-   motion(rows,[{opacity:.55,transform:'translateX('+dx+'px)'},{opacity:1,transform:'none'}],210)
+   const direction=Math.sign(order.indexOf(selected)-order.indexOf(id))
+   if(!direction||!ready()||reduced())return select(id,filter)
+   turn={id,filter,direction,width:rows.getBoundingClientRect().width,dx:0}
+   slide(turn,true)
  }
  function release(){
    session?.abort();session=null;editor=null
@@ -84,8 +232,9 @@ function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,ha
    return true
  }
  function reset(){
+   clearTurn()
    close();clearTimeout(press?.timer);press=null;suppress=0;busy=false;selected='all';onlyUnread=false
-   signature='';lastTab=null;rail.scrollLeft=0
+   thumb.reset();signature='';lastTab=null;rail.scrollLeft=0
  }
  function back(){
    if(!overlay)return false
@@ -115,7 +264,7 @@ function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,ha
      if(b)dispatch(b.dataset.fd,b)
    }
    el.onkeydown=e=>{
-     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();back()}
+     if(e.key==='Escape'&&!editor){e.preventDefault();e.stopPropagation();back()}
    }
    return el
  }
@@ -168,7 +317,7 @@ function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,ha
  let focusId='all'
  function menu(id,anchor){
    if(overlay||disabled()||!byId(id))return
-   focusId=id;rails.close()
+   thumb.reset();focusId=id;rails.close()
    const f=byId(id),list=active().filter(r=>inFolder(f,r))
    const muted=list.length&&list.every(r=>r.muted)
    const unreadOnly=selected===id&&onlyUnread
@@ -418,15 +567,17 @@ function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,ha
  on(rail,'pointermove',e=>{
    if(!press)return
    const dx=e.clientX-press.x
-   if(Math.hypot(dx,e.clientY-press.y)>8){
+   if(Math.hypot(dx,e.clientY-press.y)>=4){
      clearTimeout(press.timer)
-     if(e.pointerType==='mouse'&&e.buttons===1){
+     if(rail.classList.contains('canScroll')&&e.pointerType==='mouse'&&e.buttons===1){
        rail.setPointerCapture(e.pointerId);rail.scrollLeft=press.left-dx;suppress=performance.now()+350
      }
    }
  })
  for(const event of ['pointerup','pointercancel','lostpointercapture','pointerleave'])on(rail,event,cancel)
- on(rail,'click',e=>{if(performance.now()<suppress){e.preventDefault();e.stopImmediatePropagation()}}, {capture:true})
+ on(window,'blur',cancel)
+ on(document,'keydown',e=>{if(e.key==='Escape')cancel()},{capture:true})
+ on(rail,'click',e=>{if(e.detail&&performance.now()<suppress){e.preventDefault();e.stopImmediatePropagation()}}, {capture:true})
  on(rail,'contextmenu',e=>{
    const b=e.target.closest('[data-folder]');if(!b)return
    e.preventDefault();cancel();menu(b.dataset.folder,b)
@@ -435,9 +586,9 @@ function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,ha
    if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey){e.preventDefault();menu(e.target.dataset.folder,e.target)}
  })
  on(rail,'wheel',e=>{
-   if(!e.deltaX&&e.deltaY&&!e.ctrlKey&&rail.scrollWidth>rail.clientWidth){rail.scrollLeft+=e.deltaY;e.preventDefault()}
+   if(!e.deltaX&&e.deltaY&&!e.ctrlKey&&rail.classList.contains('canScroll')){rail.scrollLeft+=e.deltaY;e.preventDefault()}
  },{passive:false})
- on(add,'click',e=>{e.stopPropagation();if(!disabled()){rails.close();manage()}})
+ on(add,'click',e=>{e.stopPropagation();highlight(false);if(!disabled()){rails.close();manage()}})
  signal.addEventListener('abort',()=>{reset();observer.disconnect()},{once:true})
- return {back,close,reset,tab,choose,render,active:()=>!!overlay}
+ return {back,close,reset,tab,choose,render,pager,turning:()=>!!turn,active:()=>!!overlay}
 }

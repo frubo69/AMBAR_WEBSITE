@@ -243,7 +243,7 @@ async def state(request, who):
     p = await _body(request, 128 * 1024)
     if p.get("open"):                                        # раздел на экране — сообщение бота больше не нужно
         await _withdraw(who.id)
-    full = await tc.state(who, p.get("have"))
+    full = await tc.state(who, p.get("have"), p.get("pics"))
     slim = {**full, "rooms": [{k: v for k, v in r.items() if k not in ("messages", "pins")} for r in full["rooms"]]}
     tag = hashlib.sha1(json.dumps(slim, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
     if p.get("tag") == tag and not any("messages" in r for r in full["rooms"]):

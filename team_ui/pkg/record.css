@@ -1,3 +1,37 @@
+/* A short tap demonstrates a press and release entirely inside the microphone. */
+#amt .compose:has(.recKey){position:relative}
+#amt .recHint{
+  position:absolute;right:0;bottom:0;width:1px;height:1px;overflow:hidden;
+  clip-path:inset(50%);white-space:nowrap;pointer-events:none
+}
+#amt .recKey[hidden]+.recHint,#amt .recKey:disabled+.recHint{display:none}
+#amt .recKey .recCue{
+  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--blue,#609cff)
+}
+#amt .recCue circle{
+  fill:currentColor;fill-opacity:.14;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;
+  stroke-dasharray:100;stroke-dashoffset:24
+}
+#amt .recKey.isHinting>svg:not(.recCue){position:relative;z-index:1}
+@media(prefers-reduced-motion:no-preference){
+  #amt .recKey.recArming>svg{transform:translateY(.6px) scale(.91);transition:transform .12s ease-out}
+  #amt .recKey.isHinting>svg:not(.recCue){animation:recPressDemo 1.8s cubic-bezier(.27,.75,.32,1) both}
+  #amt .recCue circle{animation:recHoldArc 1.8s linear both}
+}
+@keyframes recPressDemo{
+  0%{transform:translateY(.6px) scale(.91)}
+  9%{transform:translateY(-.45px) scale(1.09)}
+  22%,51%{transform:translateY(.65px) scale(.9)}
+  62%{transform:translateY(-.5px) scale(1.08)}
+  75%,100%{transform:none}
+}
+@keyframes recHoldArc{
+  0%{stroke-dashoffset:96;opacity:0}
+  8%{stroke-dashoffset:82;opacity:1}
+  28%{stroke-dashoffset:31}
+  51%,62%{stroke-dashoffset:13;opacity:1}
+  86%,100%{stroke-dashoffset:10;opacity:0}
+}
 /* The recorder occupies the same row and button slots as the composer. */
 #amt .recHost{
   --rec-panel:#2c2e3eed;--rec-control:#272735ed;--rec-ink:#fff;--rec-secondary:#c7c9d6;
@@ -64,10 +98,43 @@
 #amt .recLocked .recLock{height:43px;bottom:calc(100% + 34px);animation:recLocked .32s ease-out both}
 #amt .recLocked .shackle{transform:none}
 #amt .recLocked .recLock svg:last-child{display:none}
-#amt .recClear{animation:recClear .2s both;pointer-events:none}
+/* Keep the waveform in its original slot throughout the Support bin animation. */
+#amt .recTrash svg{overflow:visible;transform-origin:50% 80%}
+#amt .recLid{transform-box:view-box;transform-origin:4.5px 6.5px;transition:transform .22s ease-out}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  #amt .recHost:not(.recClear) .recTrash:hover .recLid{transform:rotate(-19deg)}
+}
+#amt .recClear{pointer-events:none}
+#amt .recClear .recStrip{background:transparent;box-shadow:none;transition:background .16s,box-shadow .16s}
+#amt .recHost.recClear .recTrash{
+  color:#ffb3ad;background:transparent;box-shadow:none;transform:none;
+  transition:none;opacity:1;visibility:visible;z-index:2
+}
+#amt .room[data-wallpaper$="-day"] .recClear .recTrash{color:#c63236}
+#amt .recClear .recLid{transition:none}
+#amt .recClear .recTrash::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;background:#ff938a1f;
+  animation:recBinHalo 505ms ease-out both
+}
+#amt .recClear .recWave{position:relative;overflow:visible;z-index:3;pointer-events:none}
+#amt .recWave .recFold{
+  position:absolute;top:0;display:flex;align-items:flex-end;justify-content:space-between;
+  height:100%;pointer-events:none;transform-origin:center
+}
+#amt .recFold i{flex:none;transition:none}
+#amt .recClear :is(.recDot,time,.recPlay,.recLock,.recSwipeHint),#amt .recClear+.recKey{
+  animation:recRecede 135ms cubic-bezier(.2,.8,.24,1) forwards
+}
+#amt .recHold.recClear .recDot{visibility:hidden}
+@keyframes recRecede{to{opacity:0;transform:translateY(2px) scale(.75)}}
+@keyframes recBinHalo{
+  0%{transform:scale(.95);opacity:.6}
+  36%{transform:scale(1.03);opacity:1}
+  74%{transform:scale(.94);opacity:.85}
+  100%{transform:scale(1.18);opacity:0}
+}
 @keyframes recLocked{0%,55%{opacity:1;background:var(--rec-action);color:white;transform:translateY(-5px) scale(1.04)}100%{opacity:0;transform:translateY(1px) scale(.82)}}
 @keyframes recPulse{50%{opacity:.48}}
-@keyframes recClear{to{opacity:0;transform:translateX(-10px)}}
 #amt .room[data-wallpaper$="-day"] .recHost{--rec-panel:#fff;--rec-control:#fff;--rec-ink:#192136;--rec-secondary:#606b83;--rec-edge:inset 0 0 0 .7px #25488622,0 1px 4px #25488614}
 @media(prefers-reduced-motion:reduce){
   #amt .recHost,#amt .recHost *,#amt .recKey[data-rec],#amt .recKey[data-rec]::before{animation:none!important;transition:none!important}

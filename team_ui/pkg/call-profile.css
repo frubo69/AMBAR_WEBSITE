@@ -28,7 +28,9 @@
  box-shadow:inset 0 1px 1px #ffffff42,inset 0 0 0 .65px #fff3,0 3px 6px #0001;
  -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4)
 }
+#amt .callProfile:focus{outline:none}
 #amt .cpTop [data-cp=back]{margin-right:auto}
+#amt [data-cp=back] span,#amt .cpButtons button span{display:none}
 #amt .cpTop [aria-pressed=true]{color:#ffdc91}
 #amt .cpTop [aria-pressed=true] svg,#amt [data-cp=quick][aria-checked=true] svg{fill:currentColor}
 #amt .cpBadge{width:36px;height:36px;display:grid;place-items:center;pointer-events:none;background:#10101588;color:#ead6a9}
@@ -109,13 +111,93 @@
  #amt [data-cp=quick],#amt .cpHistory b{font-size:15px}
  #amt .cpButtons{gap:7px}
 }
-@container amteam (width >= 630px){
- #amt .cpBody{grid-template-columns:repeat(2,minmax(0,1fr));max-width:960px;align-items:start;gap:0}
- #amt .cpTimeline{grid-area:1/2;padding-top:calc(var(--cpTop) + var(--cpEdge))}
- #amt .cpScene{min-height:clamp(230px,min(100cqh - 62px,48cqw),460px)}
- #amt .cpButtons button{width:49px}
- #amt .cpWords h2{font-size:31px}
- #amt .cpWords p{font-size:14px}
+/* The header responds to the available detail width, independently of the list. */
+@container amteam (min-width:560px){
+ #amt .callProfile{
+  --cpEdge:clamp(24px,4.6cqw,42px);
+  --cpSize:clamp(112px,15cqh,156px);
+  --cpHead:calc(var(--cpTop) + clamp(56px,9cqh,72px))
+ }
+ #amt .cpBody{max-width:744px;gap:0}
+ #amt .cpHero,#amt .cpTop{grid-area:auto}
+ #amt .cpTop{background:var(--cpFloor);pointer-events:auto}
+ #amt .cpTop button{background:#ffffff0e;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+ #amt .cpTop [data-cp=back]{
+  width:auto;gap:2px;margin-left:-7px;padding-right:10px;
+  background:none;color:var(--blue);font-size:17px;font-weight:510
+ }
+ #amt [data-cp=back] span,#amt .cpButtons button span{display:block}
+ #amt .cpBadge{display:none}
+ #amt .cpScene{
+  flex-direction:column;align-items:center;min-height:0;gap:13px;
+  padding:clamp(8px,2cqh,24px) var(--cpEdge) 0;text-align:center
+ }
+ #amt .cpPortrait{
+  position:relative;inset:auto;z-index:auto;width:var(--cpSize);height:var(--cpSize);
+  flex:none;border-radius:50%
+ }
+ #amt .cpPortrait .ava{font-size:40cqw;padding:0}
+ #amt .cpPortrait:after{border-radius:50%;background:none;box-shadow:inset 0 0 0 1px #fff2}
+ #amt .cpWords{flex:auto;max-width:100%}
+ #amt .cpWords h2{font-size:clamp(27px,4cqw,34px);letter-spacing:-.9px;font-weight:660;text-shadow:none}
+ #amt .cpWords p{font-size:16px;justify-content:center;color:#b5b5bf}
+ #amt .cpButtons{width:100%;margin:10px 0 0;gap:12px}
+ #amt .cpButtons:not(:has(button:not([hidden]))){display:none}
+ #amt .cpButtons button{
+  flex:1;aspect-ratio:auto;min-height:48px;border-radius:25px;background:#158752;
+  box-shadow:inset 0 1px #ffffff18;font-size:16px;font-weight:590;letter-spacing:-.24px;
+  -webkit-backdrop-filter:none;backdrop-filter:none
+ }
+ #amt .cpButtons [data-cp=video]{background:#29292f}
+ #amt .cpButtons svg{width:20px;height:20px}
+ #amt [data-cp=quick]{
+  min-height:60px;margin-top:clamp(14px,3cqh,28px);font-size:17px;
+  border-bottom:1px solid #ffffff17
+ }
+ #amt [data-cp=quick] svg{color:#d0ced8}
+ #amt .cpTimeline{margin-top:clamp(18px,3.8cqh,36px)}
+ #amt .cpTimeline h3{margin-bottom:8px;font-size:21px;letter-spacing:-.55px}
+ #amt .cpHistory li{min-height:clamp(60px,10cqh,76px)}
+ #amt .cpHistory b{font-size:17px;font-weight:560}
+ #amt .cpHistory small{font-size:15px}
+ #amt .cpHistory time{font-weight:400;font-variant-numeric:tabular-nums}
+}
+@container amteam (min-width:560px) and (aspect-ratio >= 1/1){
+ #amt .callProfile{--cpSize:clamp(76px,min(16cqw,18cqh),152px)}
+ #amt .cpBody{max-width:920px}
+ #amt .cpScene{flex-direction:row;gap:clamp(15px,2.7cqw,28px);text-align:left}
+ #amt .cpWords{flex:1}
+ #amt .cpWords p{justify-content:flex-start}
+ #amt .cpButtons{width:auto;margin:0;gap:clamp(8px,1.3cqw,14px)}
+ #amt .cpButtons button{flex:none;width:auto;padding-inline:clamp(14px,2.5cqw,26px)}
+ #amt [data-cp=quick]{border-top:1px solid #ffffff17}
+}
+@container amteam (min-width:700px) and (aspect-ratio >= 1/1){
+ #amt .layout.withList~.callProfile{left:var(--team-list);container:callDetail / inline-size}
+}
+@container callDetail (min-width:0px){
+ #amt .cpBody{
+   --cpEdge:clamp(20px,4.6cqw,42px);
+   --cpSize:clamp(76px,min(16cqw,18cqh),144px)
+ }
+ #amt .cpScene{gap:clamp(14px,2.7cqw,26px)}
+ #amt .cpWords h2{font-size:clamp(27px,4.4cqw,34px)}
+ #amt .cpWords p{font-size:15px;gap:3px 8px}
+ #amt .cpButtons{gap:clamp(8px,1.4cqw,14px)}
+ #amt .cpButtons button{padding-inline:clamp(14px,2.5cqw,26px)}
+}
+@container callDetail (width < 560px){
+ #amt .cpBody{--cpSize:clamp(74px,min(21cqw,15cqh),104px)}
+ #amt .cpScene{display:grid;grid-template-columns:auto minmax(0,1fr);gap:17px}
+ #amt .cpButtons{grid-column:1/-1;width:100%;gap:10px}
+ #amt .cpButtons button{flex:1;min-height:46px}
+ #amt .cpTimeline{margin-top:clamp(14px,3cqh,24px)}
+ #amt .cpHistory li{min-height:clamp(60px,9cqh,70px)}
+}
+@container amteam (min-width:560px) and (height < 490px){
+ #amt .cpScene{padding-top:2px}
+ #amt [data-cp=quick]{min-height:46px}
+ #amt .cpButtons button{min-height:44px}
 }
 @media (prefers-reduced-motion:reduce){
  #amt [data-cp=quick] i,#amt [data-cp=quick] i:before{transition:none}

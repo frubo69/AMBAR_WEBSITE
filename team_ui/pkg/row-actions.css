@@ -1,6 +1,6 @@
 /* Keep the dividers and hit targets in place while the conversation moves. */
 #amt .swipeRow{position:relative;overflow:hidden;isolation:isolate;touch-action:pan-y;--swSize:64px}
-#amt .rows .swipeRow>.chatRow{--swFill:0;display:flex;position:relative;z-index:1;gap:12px;transition:transform .32s cubic-bezier(.16,.84,.21,1),box-shadow .24s,border-radius .24s,background-color .2s}
+#amt :is(.rows,.fdAdjacent) .swipeRow>.chatRow{--swFill:0;display:flex;position:relative;z-index:1;gap:12px;transition:transform .32s cubic-bezier(.16,.84,.21,1),box-shadow .24s,border-radius .24s,background-color .2s}
 #amt .swipeRow:not(:last-child)>.chatRow::after{display:block;bottom:0;left:calc(var(--face) + var(--hub-pad) + 12px);right:0;height:1px;transform:scaleY(.5);transform-origin:bottom;background:#e6e9ff52;transition:opacity .15s}
 #amt .swipeRow.sliding>.chatRow:after,#amt .swipeRow:has(+.sliding)>.chatRow:after{opacity:0}
 #amt .swipeRow.sliding>.chatRow{box-shadow:inset 0 0 0 1px rgb(225 232 255 / calc(.13 * var(--swFill))),inset 0 1px 0 rgb(255 255 255 / calc(.045 * var(--swFill)));border-radius:calc(26px * var(--swFill));background:rgb(111 115 131 / calc(.17 * var(--swFill)));opacity:1}
@@ -31,5 +31,5 @@
  #amt .swipeRow .swAction{font-size:10px}
 }
 @media (prefers-reduced-motion:reduce){
- #amt .rows .swipeRow>.chatRow,#amt .rows .swAction,#amt .swCircle{transition:none!important}
+ #amt :is(.rows,.fdAdjacent) .swipeRow>.chatRow,#amt .rows .swAction,#amt .swCircle{transition:none!important}
 }

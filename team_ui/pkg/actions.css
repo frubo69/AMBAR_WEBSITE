@@ -23,26 +23,27 @@
 @keyframes teamTyping{0%,55%,100%{opacity:.55;transform:none}25%{opacity:1;transform:translateY(-2px)}}
 @keyframes teamSpeaking{0%,100%{transform:scaleY(.5)}26%{transform:scaleY(1)}54%{transform:scaleY(.36)}76%{transform:scaleY(.77)}}
 /* Lift a single message from the feed. Keep the visual copy inert. */
-#amt .overlay.anchored{background:linear-gradient(150deg,#110c1955,#06081091);-webkit-backdrop-filter:blur(11px) saturate(115%);backdrop-filter:blur(11px) saturate(115%);animation:teamDim .18s ease-out}
+#amt .feed .line.menuSource{visibility:hidden}
+#amt .context .emoji{max-width:352px}
+#amt .overlay.anchored{animation:teamDim .18s ease-out}
 @keyframes teamDim{from{opacity:0}}
 #amt .anchored .context{width:352px;max-height:calc(100% - 24px);gap:10px;overflow:visible;animation:none;align-items:flex-start}
 #amt .anchored .context.right{align-items:flex-end}
-#amt .context .glass{background:linear-gradient(144deg,#554853ae,#37323daf 53%,#282937c9),#1d192461;box-shadow:var(--halo),inset 0 0 0 .6px #ffffff18,0 13px 36px #06050c24;backdrop-filter:blur(23px) saturate(140%);-webkit-backdrop-filter:blur(23px) saturate(140%)}
 #amt .context .emoji{padding:4px;display:grid;grid-template-columns:repeat(var(--cols,7),minmax(0,1fr));place-items:center;flex:none;border-radius:30px;position:relative;max-height:55%;transform-origin:20% 100%}
 #amt .context .emoji.expanded{border-radius:24px;flex:0 1 auto}
 #amt .emoji button{width:100%;height:44px;font-size:26px;line-height:1;text-align:center;border-radius:24px;position:relative}
 #amt .emoji button span{display:block;transition:transform .23s cubic-bezier(.15,.83,.31,1.35)}
 #amt .emoji .moreEmoji::before{content:'';position:absolute;inset:calc(50% - 15px);border-radius:50%;background:#ffffff21}
 #amt .emoji .moreEmoji svg{stroke-width:2.6;position:relative}
-#amt .emoji button.picked{background:#ffdfae20}
+#amt .emoji button.picked{background:#609cff20}
 #amt .context .emoji.expanded .moreEmoji{grid-column:var(--cols);grid-row:1}
 #amt .context .lifted{max-width:100%;min-height:34px;flex:0 1 auto;position:relative;overflow:hidden;border-radius:18px 18px 18px 6px}
 #amt .context .lifted.self{border-radius:18px 18px 6px 18px}
 #amt .lifted.truncated{mask-image:linear-gradient(black calc(100% - 19px),transparent);-webkit-mask-image:linear-gradient(black calc(100% - 19px),transparent)}
 #amt .context .lifted .bub{max-width:100%;pointer-events:none;box-shadow:inset 0 1px #ffffff16}
-#amt .context .opt{width:min(222px,100%);padding:6px;flex:0 1 auto;min-height:48px;transform-origin:12% 0%;border-radius:26px;position:relative;overflow-x:hidden}
+#amt .context .opt{width:min(222px,100%);padding:6px;flex:0 1 auto;min-height:48px;transform-origin:12% 0%;border-radius:var(--menu-radius);position:relative;overflow-x:hidden}
 #amt .context.right .opt,#amt .context.right .emoji{transform-origin:88% 0}
-#amt .opt button{font-size:15.5px;letter-spacing:-.3px;gap:14px;min-height:44px;position:relative;border-radius:18px;font-weight:570;transition:background .12s,transform .15s}
+#amt .opt button{font-size:15.5px;letter-spacing:-.3px;gap:14px;min-height:44px;position:relative;border-radius:18px;font-weight:var(--label-weight);transition:background .12s,transform .15s}
 #amt .opt button svg{stroke-width:1.75}
 #amt .opt button.danger{color:#ff807b!important}
 #amt .opt .pickAction{margin-top:7px}
@@ -59,45 +60,43 @@
  #amt .opt button:hover{background:#ffffff17}
  #amt .targets .person:hover,#amt .pinBar button:hover{background:#ffffff0b}
 }
-@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
- #amt .context .glass{background:#302e3a;backdrop-filter:none}
- #amt .overlay.anchored{background:#0e0e16e5;backdrop-filter:none}
-}
 /* Pin strip, forwarding destinations and batch actions. */
 #amt .pinBar,#amt .pinnedItem{display:flex;gap:6px;align-items:center}
-#amt .pinBar{margin:0 12px 4px;flex:none;border-radius:15px;background:#e4c8ad10;box-shadow:inset 0 0 0 1px #ffdaa010;min-height:48px}
+#amt .pinBar{margin:0 12px 4px;flex:none;border-radius:15px;background:#92baff10;box-shadow:inset 0 0 0 1px #80afff10;min-height:48px}
 #amt .pinBar button,#amt .pinnedItem button{border-radius:14px;min-height:44px}
 #amt .pinJump{flex:1;padding:5px 10px 6px;text-align:left;justify-content:flex-start;gap:9px}
-#amt .pinJump i{width:2.5px;height:30px;border-radius:1.5px;background:var(--gold);flex:none}
+#amt .pinJump i{width:2.5px;height:30px;border-radius:1.5px;background:var(--blue);flex:none}
 #amt .pinJump .col{gap:0;font-size:13px;color:#ded9df}
-#amt .pinJump b{font-size:12px;color:var(--gold);letter-spacing:-.1px}
-#amt .pinList{min-width:44px;padding-inline:12px;color:var(--gold);font-size:13px}
+#amt .pinJump b{font-size:12px;color:var(--blue);letter-spacing:-.1px}
+#amt .pinList{min-width:44px;padding-inline:12px;color:var(--blue);font-size:13px}
 #amt .pinnedItem{padding:5px 0}
 #amt .pinnedItem+.pinnedItem{border-top:1px solid var(--line)}
-#amt .pinnedItem .pinJump strong{font-size:14px;color:var(--gold)}
-#amt .forwarded,#amt .sourceLine{display:flex;gap:5px;align-items:center;color:var(--gold);font-size:12px;font-weight:670;line-height:18px;padding-bottom:3px}
+#amt .pinnedItem .pinJump strong{font-size:14px;color:var(--blue)}
+#amt .forwarded,#amt .sourceLine{display:flex;gap:5px;align-items:center;color:var(--blue);font-size:12px;font-weight:670;line-height:18px;padding-bottom:3px}
 #amt .sourceLine{margin:0 5px 10px;gap:8px;font-size:13px;color:#d9d4df}
-#amt .sourceLine svg{color:var(--gold)}
+#amt .sourceLine svg{color:var(--blue)}
 #amt .targets .select{flex:none}
 #amt .targets .select svg{opacity:0;transform:scale(.45);transition:transform .2s,opacity .2s}
 #amt .targets .chosen svg{opacity:1;transform:scale(1)}
 #amt .pickerFoot .primary:disabled{opacity:.48}
 #amt .batch{display:flex;align-items:center;gap:5px;padding:4px 12px 12px;flex:none;animation:teamIn .27s ease-out}
 #amt .batch strong{flex:1;font-size:13px;text-align:center;font-weight:630;white-space:nowrap;font-variant-numeric:tabular-nums}
-#amt .forwardMany{border-radius:26px;background:linear-gradient(130deg,#ffe6bc,#f3cb8b);color:#322212;font-weight:690;font-size:14px;padding:0 14px;height:44px}
+#amt .forwardMany{border-radius:26px;background:var(--action);color:white;font-weight:var(--label-weight);font-size:14px;padding:0 14px;height:44px}
 #amt .selecting footer{display:none}
 #amt .selecting .line{padding-left:34px;transition:background-color .19s;isolation:isolate}
 #amt .selecting .miniav,#amt .selecting .bubbleActions{display:none}
 #amt .selecting .line .bub,#amt .selecting .reactions{pointer-events:none;cursor:default}
 #amt .selecting .line:not(.self) .bub{animation:teamChoose .24s cubic-bezier(.14,.83,.3,1)}
-#amt .selecting .line.isPicked:before{content:'';position:absolute;inset:-2px -50px;background:#ffda8a0f;z-index:-1;animation:teamDim .18s linear}
+#amt .selecting .line.isPicked:before{content:'';position:absolute;inset:-2px -50px;background:#609cff16;z-index:-1;animation:teamDim .18s linear}
 #amt .pickMark{height:44px;width:40px;position:absolute;left:-6px;bottom:0;animation:teamDot .23s ease}
 #amt .pickMark i{height:22px;width:22px;display:grid;place-items:center;border-radius:50%;box-shadow:inset 0 0 0 1.4px #ffffff68;transition:box-shadow .16s,background .17s}
 #amt .pickMark i svg{opacity:0;transform:scale(.4);stroke-width:2.8;transition:transform .25s cubic-bezier(.25,.91,.27,1.4),opacity .14s}
-#amt .isPicked .pickMark i{background:var(--gold);box-shadow:none}
+#amt .isPicked .pickMark i{background:var(--blue);box-shadow:none}
 #amt .isPicked .pickMark i svg{opacity:1;color:#3b2b15;transform:scale(1)}
-#amt .flecks{position:absolute;inset:0;pointer-events:none}
-#amt .flecks i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fee1aba6}
+#amt .dissolveLayer{position:absolute;overflow:hidden;pointer-events:none;z-index:2;contain:strict}
+#amt .dissolveLayer .dustSource,#amt .dissolveLayer .messageDust{position:absolute;pointer-events:none}
+#amt .dissolveLayer .bub{width:100%;max-width:none;transition:none}
+#amt .dissolveLayer .messageDust{z-index:1}
 @keyframes teamChoose{from{transform:translateX(-22px)}}
 @container amteam (max-width:357px){
  #amt .batch{gap:1px;padding-inline:5px}
@@ -117,8 +116,8 @@
 @keyframes teamInNote{from{opacity:0;transform:translate(-50%,7px) scale(.93)}}
 #amt .context:not(.side) .lifted::before{content:none}
 #amt .context:not(.side) .emoji:not(.expanded){overflow:visible}
-#amt .context:not(.side) .emoji:not(.expanded)::before,#amt .context:not(.side) .emoji:not(.expanded)::after{content:'';position:absolute;bottom:-5px;left:36px;width:13px;height:7px;border-radius:0 0 8px 8px;background:#423b46;box-shadow:inset 0 -1px 0 #ffffff20;pointer-events:none}
-#amt .context:not(.side) .emoji:not(.expanded)::after{bottom:-10px;left:32px;width:5px;height:5px;border-radius:50%;background:#726777}
+#amt .context:not(.side) .emoji:not(.expanded)::before,#amt .context:not(.side) .emoji:not(.expanded)::after{content:'';position:absolute;bottom:-5px;left:36px;width:13px;height:7px;border-radius:0 0 8px 8px;background:var(--glass-fill);box-shadow:inset 0 -1px 0 #ffffff20;pointer-events:none}
+#amt .context:not(.side) .emoji:not(.expanded)::after{bottom:-10px;left:32px;width:5px;height:5px;border-radius:50%;background:var(--glass-fill)}
 #amt .context.right:not(.side) .emoji:not(.expanded)::before{left:auto;right:36px}
 #amt .context.right:not(.side) .emoji:not(.expanded)::after{left:auto;right:32px}
 #amt .pinBar .pinJump .col,#amt .context .opt button{font-variant-numeric:tabular-nums}

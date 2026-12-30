@@ -98,6 +98,7 @@ function openFolderEditor({container,folder,rooms,mode,signal,title,face,icon,es
   editor.hidden=true
   picker.hidden=false
   listPicker()
+  picker.querySelector('.feRound').focus({preventScroll:true})
   motion(picker,[{opacity:.55,transform:'translateX(32px)'},{opacity:1,transform:'none'}],240)
  }
  function closePicker(apply){
@@ -196,5 +197,6 @@ function openFolderEditor({container,folder,rooms,mode,signal,title,face,icon,es
  search.addEventListener('input',listPicker,{signal})
  render()
  if(mode==='add')showPicker('include')
+ else editor.querySelector('.feRound').focus({preventScroll:true})
  return {back:goBack}
 }

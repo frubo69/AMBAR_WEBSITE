@@ -18,6 +18,8 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import hashlib
 import json
 import logging
@@ -42,7 +44,10 @@ ACTIVITY_MS = 6_000
 DRAFT_MS = 30 * 60 * 1000            # столько живёт вложение, которое так и не отправили
 FOLDER_TTL = 7 * 24 * 60 * 60 * 1000
 MAX_FOLDERS = 30
-WALLPAPERS = {t + s for t in ("default", "midnight", "lagoon", "dusk", "graphite", "forest", "photo")
+JPEG_URI = "data:image/jpeg;base64,"
+MAX_PICTURE = 32_000                 # знаков вместе с началом: фото контакта и группы — маленький JPEG
+MAX_REPORTS = 20                     # жалоб от одного человека за сутки
+WALLPAPERS = {t + s for t in ("default", "midnight", "lagoon", "dusk", "graphite", "forest", "love", "photo")
               for s in ("", "-day")}
 FOLDER_COLORS = ("", "blue", "green", "orange", "red", "purple", "cyan", "pink")
 BAD = "Проверьте введённые данные"
@@ -82,6 +87,23 @@ def checked(value, size: int = 128, optional: bool = False) -> str:
 
 def number(value) -> int:
     need(type(value) is int and 0 < value < 2 ** 53)
+    return value
+
+
+def checked_picture(value) -> str:
+    """Фото контакта или группы: пусто — убрать, иначе настоящий JPEG строкой data:."""
+    if value == "":
+        return ""
+    need(isinstance(value, str))
+    need(len(value) <= MAX_PICTURE, 413, "Слишком большое фото")
+    need(value.startswith(JPEG_URI), 400, "Нужно фото в формате JPEG")
+    payload = value[len(JPEG_URI):]
+    try:
+        raw = base64.b64decode(payload, validate=True)
+    except (ValueError, binascii.Error):
+        raise Problem(400, "Некорректное фото") from None
+    need(raw.startswith(b"\xff\xd8\xff") and raw.endswith(b"\xff\xd9")
+         and base64.b64encode(raw).decode("ascii") == payload, 400, "Некорректное фото")
     return value
 
 
@@ -203,6 +225,8 @@ async def ensure_indexes():
     await x.team_files.create_index([("asr", 1), ("next", 1)])
     await x.team_files.create_index("blob")
     await x.team_shares.create_index("uid")
+    await x.team_contacts.create_index("viewer")
+    await x.team_reports.create_index([("reporter", 1), ("ts", -1)])
     await x.team_requests.create_index("at", expireAfterSeconds=30 * 86400)
 
 
@@ -463,9 +487,17 @@ def role(who: Who, key: str) -> str:
 OWNER = lambda key: False                                                       # noqa: E731
 
 
-async def state(who: Who, have: dict | None = None) -> dict:
+def wallpaper(room: dict, me: dict) -> str:
+    """Фон чата для человека: свой (фото с его телефона или выбранный до общих
+    тем) — иначе общая тема чата."""
+    mine = me.get("wallpaper") or "default"
+    return mine if mine != "default" else (room.get("theme") or "default")
+
+
+async def state(who: Who, have: dict | None = None, pics=None) -> dict:
     """Всё, что показывает страница. have — {чат: версия}: сообщения чата, копия
-    которого у страницы свежая, второй раз не шлём."""
+    которого у страницы свежая, второй раз не шлём. pics — фото, которые у
+    страницы уже есть (их метки): такие идут меткой «#…», а не картинкой."""
     have = have if isinstance(have, dict) else {}
     x = _x()
     rooms = await x.team_rooms.find({"members.u": who.id}).to_list(None)
@@ -486,9 +518,11 @@ async def state(who: Who, have: dict | None = None) -> dict:
              # Чужую границу «очистил у себя» не показываем — только когда человек вошёл.
              "since": {m["u"]: low if m["u"] == who.id else int(m.get("after") or 0) for m in inside},
              "unread": await _unread(r, me, t), "pinnedAt": int(me.get("pinnedAt") or 0),
-             "wallpaper": me.get("wallpaper") or "default", "manualUnread": bool(me.get("manual")),
+             "wallpaper": wallpaper(r, me), "manualUnread": bool(me.get("manual")),
              "muted": bool(me.get("muted")), "archived": bool(me.get("archived")),
              "hidden": bool(me.get("hidden")), "activity": _activity(r, me), "v": f"{t.ver}.{low}"}
+        if not r.get("pair"):
+            d["picture"] = r.get("picture") or ""
         known.update(d["pending"])
         if have.get(r["_id"]) != d["v"]:
             d["messages"], d["pins"] = _view(who.id, t.msgs, low), _view(who.id, t.pins, low)
@@ -504,8 +538,34 @@ async def state(who: Who, have: dict | None = None) -> dict:
     _keep(folders, {r["id"] for r in out if not r["hidden"]})
     first = [who.id, *who.sees]
     users = [u for u in (_user(who, i) for i in [*first, *sorted(known.difference(first))]) if u]
-    return {"me": who.id, "users": users, "rooms": out, "invites": invites,
-            "folders": folders, "folderVersion": int(d.get("fv") or 0)}
+    # Имя, заметка и фото, которые человек сам дал другому, видит только он.
+    mine = {c["target"]: c async for c in x.team_contacts.find({"viewer": who.id})}
+    for u in users:
+        c = mine.get(u["id"])
+        if c:
+            u["contact"] = {k: c.get(k) or "" for k in ("first", "last", "note", "picture")}
+            u["originalName"] = u["name"]
+            u["name"] = " ".join((u["contact"]["first"], u["contact"]["last"])).strip() or u["originalName"]
+    res = {"me": who.id, "users": users, "rooms": out, "invites": invites,
+           "folders": folders, "folderVersion": int(d.get("fv") or 0)}
+    if isinstance(pics, list):
+        has, fresh = {h for h in pics if isinstance(h, str)}, {}
+
+        def ref(data: str) -> str:
+            if not data:
+                return ""
+            h = hashlib.sha1(data.encode()).hexdigest()[:20]
+            if h not in has:
+                fresh[h] = data
+            return "#" + h
+        for u in users:
+            if u.get("contact"):
+                u["contact"]["picture"] = ref(u["contact"]["picture"])
+        for d in out:
+            if d.get("picture"):
+                d["picture"] = ref(d["picture"])
+        res["pictures"] = fresh
+    return res
 
 
 async def history(who: Who, rid, before) -> dict:
@@ -1128,6 +1188,10 @@ async def _act(fx: Fx, who: Who, op: str, p: dict) -> dict:
         await _rooms_action(who, p)
         fx.touch.add(who.id)
         return {"ok": True, "room": None}
+    if op == "editContact":
+        await _edit_contact(who, p)
+        fx.touch.add(who.id)
+        return {"ok": True, "room": None}
     if op == "username":
         value = p.get("value")
         need(isinstance(value, str) and _NAME.fullmatch(value), 400,
@@ -1177,9 +1241,28 @@ async def _act(fx: Fx, who: Who, op: str, p: dict) -> dict:
     elif op == "hideRoom":
         await _hide(who, r, me, p.get("before"))
     elif op == "wallpaper":
+        need(r.get("pair") or owner(r) == who.id, 403, "Тему группы может менять только администратор")
         need(isinstance(p.get("value"), str) and p["value"] in WALLPAPERS, 400, "Выберите фон из списка")
-        me["wallpaper"] = p["value"]
-        await _save(r, "members")
+        if p["value"] in ("photo", "photo-day"):             # фото лежит на телефоне человека — фон только его
+            me["wallpaper"] = p["value"]
+            await _save(r, "members")
+        else:                                                # готовая тема — общая: свои фоны чата снимаются
+            for m in r["members"]:
+                m["wallpaper"] = "default"
+            r["theme"] = "" if p["value"] == "default" else p["value"]
+            await _save(r, "members", "theme")
+            fx.room(r)
+    elif op == "reportGroup":
+        need(not r.get("pair"), 403, "Пожаловаться можно только на группу")
+        reason = p.get("reason")
+        need(isinstance(reason, str) and 1 <= len(reason.strip()) <= 500, 400,
+             "Укажите причину жалобы от 1 до 500 символов")
+        day = await x.team_reports.count_documents({"reporter": who.id, "ts": {"$gt": now() - 86_400_000}})
+        need(day < MAX_REPORTS, 429, "Слишком много жалоб. Повторите позже")
+        # Отдельно от переписки: в снимок, поиск и счётчики жалоба не попадает.
+        await x.team_reports.insert_one({"room": rid, "name": r.get("name") or "", "reporter": who.id,
+                                         "ts": now(), "reason": checked(reason.strip(), 500)})
+        return {"ok": True, "room": rid}
     elif op == "clearHistory":
         await _clear(r, me, p.get("before"))
     elif op in ("rename", "add", "remove", "leave"):
@@ -1189,8 +1272,12 @@ async def _act(fx: Fx, who: Who, op: str, p: dict) -> dict:
             r["invites"] = [i for i in r.get("invites") or [] if i["from"] == who.id]
             await _save(r, "owner", "invites")
         if op == "rename":
-            r["name"] = checked(p.get("name"), 80)
-            await _save(r, "name")
+            name, fields = checked(p.get("name"), 80), ["name"]
+            if "picture" in p:                               # нет поля — фото прежнее, пусто — убрать
+                r["picture"] = checked_picture(p["picture"])
+                fields.append("picture")
+            r["name"] = name
+            await _save(r, *fields)
             fx.touch.update(i["u"] for i in r.get("invites") or [])
         elif op == "add":
             await _add(fx, who, r, p.get("users"))
@@ -1231,6 +1318,32 @@ async def _act(fx: Fx, who: Who, op: str, p: dict) -> dict:
         raise Problem(400, "Неизвестная команда")
     fx.touch.add(who.id)
     return {"ok": True, "room": rid}
+
+
+async def _edit_contact(who: Who, p: dict):
+    """Своя запись о другом сотруднике: имя, заметка, фото. Видит её только
+    автор; роли, общее имя, код и права человека остаются прежними."""
+    x, target = _x(), checked(p.get("user"))
+    need(target != who.id)
+    d = _PEOPLE.get(target)
+    seen = d and (target in who.sees or await x.team_rooms.find_one(
+        {"$and": [{"members.u": who.id}, {"members.u": target}]}, {"_id": 1}))
+    need(seen, 404, "Сотрудник не найден")
+    first = checked(p.get("first"), 64, optional=True)
+    last = checked(p.get("last"), 64, optional=True)
+    note = checked(p.get("note"), 500, optional=True)
+    key = f"{who.id}:{target}"
+    if "picture" in p:
+        picture = checked_picture(p["picture"])
+    else:
+        old = await x.team_contacts.find_one({"_id": key}, {"picture": 1})
+        picture = (old or {}).get("picture") or ""
+    if not any((first, last, note, picture)):
+        await x.team_contacts.delete_one({"_id": key})
+        return
+    await x.team_contacts.update_one({"_id": key}, {"$set": {
+        "viewer": who.id, "target": target, "first": first, "last": last, "note": note, "picture": picture}},
+        upsert=True)
 
 
 # ── вложения ─────────────────────────────────────────────────────────────────

@@ -1,21 +1,14 @@
 /* Fixed first baseline for every conversation regardless of preview length. */
-#amt .layout[data-view=chats] .inbox{background:var(--header);--hub-pad:16px;--page:#000;--header:#1c1c1e;--avatar:59px;--row-gap:11px;--inbox-type:17px}
-#amt .inbox .ibhead{background:var(--header);padding-block:10px;min-height:64px}
-#amt .ibhead h1{font-size:18px;font-weight:650;letter-spacing:-.34px}
-#amt .ibhead .editRooms,#amt .ibhead .archiveBack{font-size:16px;font-weight:520;background-color:#ffffff12;box-shadow:inset 0 1px 1px #ffffff42,inset 0 0 0 .6px #ffffff16,0 1px 4px #0001}
-#amt .ibhead .newChat{background:#5088ef;box-shadow:inset 0 1px 1px #ffffff45}
-#amt .inbox>.find{height:42px;border-radius:22px;background:#323235;color:#919196;margin-bottom:10px}
-#amt .inbox>.find:focus-within{box-shadow:inset 0 0 0 1px #6aa9ff70}
-#amt .inbox>.find input{font-size:17px;font-weight:400;letter-spacing:-.3px}
-#amt .inbox>.find input::placeholder{color:#99999d}
+#amt .layout[data-view=chats] .inbox{background:var(--header);--hub-pad:16px;--page:#000;--avatar:59px;--row-gap:11px;--inbox-type:17px}
+#amt .inbox .ibhead,#amt .layout[data-view=contacts] .hubHead{background:var(--header);padding-block:10px;min-height:64px}
+#amt .ibhead h1,#amt .layout[data-view=contacts] .hubHead h1{font-size:var(--title-size);font-weight:var(--title-weight);letter-spacing:-.34px}
+#amt .ibhead .editRooms,#amt .ibhead .archiveBack{font-size:16px;font-weight:400;letter-spacing:-.22px;line-height:1.2;padding-inline:14px;font-synthesis:none}
+#amt .ibhead .newChat,#amt .layout[data-view=contacts] .hubHead .ic:last-child{color:white;background:var(--action);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:inset 0 1px 1px #ffffff45}
+#amt :is(.inbox,.layout[data-view=contacts] .hubPane)>.find{height:42px;border-radius:22px;background:#323235;color:#919196;margin-bottom:10px}
+#amt :is(.inbox,.layout[data-view=contacts] .hubPane)>.find:focus-within{box-shadow:inset 0 0 0 1px #6aa9ff70}
+#amt :is(.inbox,.layout[data-view=contacts] .hubPane)>.find input{font-size:17px;font-weight:400;letter-spacing:-.3px}
+#amt :is(.inbox,.layout[data-view=contacts] .hubPane)>.find input::placeholder{color:#99999d}
 #amt .inbox>.rows{background:#000}
-#amt .rows .invRow.invBundle{background:var(--header);border-radius:0;box-shadow:none;padding:6px var(--hub-pad) 9px;margin:0;width:100%;min-height:52px;gap:12px}
-#amt .rows .invBundle .invFaces{justify-content:center;min-width:var(--avatar)}
-#amt .rows .invBundle .ava{box-shadow:0 0 0 2px var(--header)}
-#amt .rows .invBundle .ava+.ava{margin-left:-15px}
-#amt .rows .invBundle strong{font-size:15.5px;font-weight:610}
-#amt .rows .invBundle small{color:#99999e;font-size:14px;font-weight:400}
-#amt .rows .invBundle b{background:#474749;color:#f1f1f2}
 #amt .rows .swipeRow:has(>.pinned){background:var(--header);--page:var(--header)}
 #amt .inbox .swipeRow>.chatRow{--face:var(--avatar);height:80px;min-height:0;padding:9px var(--hub-pad);gap:var(--row-gap);color:#fff}
 #amt .swipeRow .chatRow .col{gap:1px;align-self:stretch;justify-content:flex-start;padding:0}
@@ -42,11 +35,21 @@
 }
 @container amteam (max-width:359px){
  #amt .layout[data-view=chats] .inbox{--avatar:49px;--hub-pad:12px;--row-gap:10px;--inbox-type:16px}
- #amt .ibhead .editRooms{font-size:14px;padding-inline:11px}
+ #amt .ibhead .editRooms{font-size:15px;padding-inline:11px}
 }
 @container amteam (max-height:510px){
  #amt .layout .ibhead{min-height:48px;padding-block:4px}
- #amt .inbox>.find{height:36px;margin-bottom:5px}
- #amt .rows .invRow.invBundle{padding-block:4px;min-height:43px}
+ #amt :is(.inbox,.layout[data-view=contacts] .hubPane)>.find{height:36px;margin-bottom:5px}
 }
 #amt .swipeRow .chatRow .prv:has(.previewAuthor){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Only the archive has its own back action. */
+#amt .inboxStart{display:flex;min-width:max-content;align-items:center;gap:7px;justify-self:start}
+#amt .inbox.archived:not(.editingRooms) .inboxStart,
+#amt .inbox.archived .exitTeam{display:none}
+#amt .exitTeam svg{margin-left:-2px;stroke-width:2.2}
+#amt .inboxStart:has(.exitTeam) .editRooms{padding-inline:11px}
+@container amteam (max-width:359px) or ((min-width:700px) and (max-width:943px) and (aspect-ratio >= 1/1)){
+ #amt .inboxStart{gap:4px}
+ #amt .inboxStart:has(.exitTeam) .editRooms{font-size:14px;padding-inline:7px}
+}

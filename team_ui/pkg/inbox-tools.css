@@ -1,18 +1,58 @@
-/* Editing uses the same cells and baselines as the inbox. */
-#amt .layout:is(.archiveOpen,.selectRooms) .hubTabs,
+/* Selecting chats keeps the header, folder rail and scroll viewport in place. */
+#amt .layout.archiveOpen .hubDock,
+#amt .layout:has(>.inbox>.roomTools.hasSelection) .hubDock,
 #amt .inbox:not(.archived) .archiveMore,
-#amt .inbox.editingRooms :is(.newChat,.archiveMore,.archiveBack,.pinnedChat),
-#amt .inbox.editingRooms>.find{display:none}
-#amt .inbox.editingRooms .editRooms{display:flex;color:#f6f6f7}
-#amt .layout .inbox:is(.archived,.editingRooms),#amt .inbox:is(.archived,.editingRooms) .ibhead{background:#000}
+#amt .inbox.editingRooms :is(.archiveBack,.archiveMore){display:none}
+#amt .inbox .editRooms{position:relative;display:grid;place-items:center;gap:0}
+#amt .inbox .editRooms:before,#amt .inbox .editRooms span{grid-area:1/1}
+#amt .inbox .editRooms:before{content:'Править';visibility:hidden}
+#amt .inbox .editRooms:active{transform:none}
+#amt .inbox.editingRooms .editRooms{display:grid;color:#f6f6f7}
+#amt .inbox .editRooms[data-count]:after{
+ content:attr(data-count);position:absolute;right:-3px;top:-3px;
+ min-width:19px;height:19px;padding-inline:5px;border-radius:12px;
+ background:var(--action);color:white;font-size:12px;font-weight:500;line-height:19px;text-align:center
+}
+#amt .layout .inbox.archived,#amt .inbox.archived .ibhead{background:#000}
 #amt .inbox.archived:not(.editingRooms) .rows{padding-bottom:var(--nav-bottom)}
 #amt .ibhead .archiveMore{justify-self:end}
-#amt .roomTools,#amt .roomUndo{position:absolute;left:11px;right:11px;z-index:3;display:flex;align-items:center;justify-content:space-between}
-#amt .roomTools{bottom:calc(6px + var(--nav-bottom));gap:5px;pointer-events:none}
-#amt .roomTools button{border-radius:24px;padding:0 13px;min-height:44px;background:#28282bc9;pointer-events:auto;font-weight:540;white-space:nowrap;letter-spacing:-.3px;font-size:15px}
-#amt .roomTools [data-action=roomsDelete]{color:#ff6964}
-#amt .roomTools button:disabled{opacity:1;color:#959598}
-#amt .roomUndo{bottom:calc(76px + var(--nav-bottom));border-radius:21px;padding:3px 6px 3px 14px;gap:8px;background:#232326f5;box-shadow:0 2px 10px #0002,inset 0 0 0 .65px #fff1;font-size:14px}
+
+/* Until the first pick, only the read-all shortcut is needed, beside Compose. */
+#amt .roomTools{position:absolute;z-index:3;display:flex;align-items:center;border-radius:40px}
+#amt .roomTools:not(.hasSelection){top:calc(10px + var(--team-top,env(safe-area-inset-top,0px)));right:calc(var(--hub-pad) + 51px)}
+#amt .archived .roomTools:not(.hasSelection){right:var(--hub-pad)}
+#amt .roomTools:not(.hasSelection) button{width:44px}
+#amt .roomTools:not(.hasSelection) :is(span,button:not([data-action=roomsRead])),
+#amt .roomTools.hasSelection svg{display:none}
+#amt .roomTools.hasSelection{
+ bottom:var(--nav-bottom);left:0;right:0;margin-inline:auto;width:min(420px,100% - 30px);
+ height:65px;padding:4px;display:grid;grid-template-columns:1.16fr 1fr 1fr
+}
+#amt .roomTools button{
+ position:relative;height:100%;min-height:44px;border-radius:inherit;
+ font-size:16px;line-height:1.25;font-weight:400;letter-spacing:-.15px;font-synthesis:none;
+ color:var(--text);white-space:nowrap;transition:background-color .15s,color .15s
+}
+#amt .roomTools.hasSelection button+button:before{
+ content:'';position:absolute;left:0;top:calc(50% - 10px);height:20px;width:1px;background:#ffffff24
+}
+#amt .roomTools button:active{transform:none;opacity:1;background-color:#ffffff12}
+#amt .roomTools [data-action=roomsDelete]{color:var(--red)}
+#amt .roomTools button:disabled{opacity:1;color:#a1a1a7}
+@container amteam (min-width:700px) and (aspect-ratio >= 1/1){
+ #amt .roomTools.hasSelection{width:calc(100% - 24px)}
+}
+@container amteam (max-width:359px) or ((min-width:700px) and (aspect-ratio >= 1/1)){
+ #amt .roomTools button{font-size:15px;letter-spacing:normal}
+}
+@container amteam (max-height:510px){
+ #amt .roomTools:not(.hasSelection){top:calc(4px + var(--team-top,env(safe-area-inset-top,0px)))}
+}
+@container amteam (max-height:490px){
+ #amt .roomTools.hasSelection{bottom:5px;height:56px}
+}
+#amt .roomUndo{position:absolute;left:11px;right:11px;z-index:3;display:flex;align-items:center;justify-content:space-between}
+#amt .roomUndo{bottom:calc(76px + var(--nav-bottom));border-radius:21px;padding:3px 6px 3px 14px;gap:8px;font-size:14px}
 #amt .archived .roomUndo{bottom:calc(9px + var(--nav-bottom))}
 #amt .roomUndo span{flex:1;letter-spacing:-.3px}
 @container amteam (max-height:510px){
@@ -23,29 +63,32 @@
  #amt .inbox:not(.archived):has(.roomUndo:not([hidden])) .inboxTitle{visibility:hidden}
 }
 #amt .roomUndo button{color:#74b8ff;padding:0 8px;min-height:42px}
-#amt .inbox.editingRooms .swipeRow>.chatRow{padding-left:12px}
-#amt .roomCheck{display:grid;place-items:center;flex:none;width:23px;height:23px;border:1.55px solid #74747a;border-radius:50%}
+/* The check occupies the status dot's corner without consuming any row width. */
+#amt .chatRow>.roomCheck{
+ position:absolute;z-index:2;pointer-events:none;display:grid;place-items:center;
+ left:calc(var(--hub-pad) + var(--avatar) - 19px);top:calc(50% + var(--avatar) / 2 - 19px);
+ width:21px;height:21px;border-radius:50%;border:1.5px solid #ffffff96;
+ background:#161619b8;box-shadow:0 0 0 2px var(--page)
+}
+#amt .inbox.editingRooms .chatRow>.ava.online:after{visibility:hidden}
 #amt .roomCheck svg{stroke-width:2.6px}
-#amt .inbox.editingRooms .chatRow[aria-pressed=true]{background:#1d1d1f}
-#amt .chatRow[aria-pressed=true] .roomCheck{background:#5088ef;color:white;border-color:#5088ef}
-#amt .editingRooms .swipeRow .chatRow:after{margin-left:31px}
-@container amteam (max-width:370px){
- #amt .roomTools{left:7px;right:7px}
- #amt .roomTools button{padding:0 10px;font-size:13px}
-}
-@container amteam (min-width:700px) and (aspect-ratio >= 1/1){
- #amt .roomTools button{padding:0 10px;font-size:13px}
-}
+#amt .inbox.editingRooms .swipeRow>.chatRow[aria-pressed=true]{background-color:#5088ef24}
+#amt .chatRow[aria-pressed=true]>.roomCheck{background:var(--action);color:white;border-color:var(--action)}
 /* Archive sits underneath the top edge until pulled into the list. */
-#amt .rows{--pull:0}
-#amt .rows.hasArchive{--pull:1}
-#amt .rows .archiveLine{
- height:calc(76px * var(--pull));min-height:0;padding:0 var(--hub-pad);gap:var(--row-gap);
- opacity:var(--pull);overflow:hidden;background:#101012;transition:height .25s cubic-bezier(.15,.83,.26,1),opacity .2s
+#amt :is(.rows,.fdAdjacent){--pull:0}
+#amt :is(.rows,.fdAdjacent).hasArchive{--pull:1}
+#amt .archiveSlot{
+ display:flex;align-items:stretch;overflow:hidden;height:calc(76px * var(--pull));padding-right:calc(var(--hub-pad) - 8px);
+ background:#101012;touch-action:pinch-zoom;opacity:var(--pull);transition:height .25s cubic-bezier(.2,.8,.25,1),opacity .2s
 }
-#amt .rows.pulling .archiveLine{transition:none}
-#amt .rows .archiveLine>i{margin:0;width:var(--avatar);height:var(--avatar);flex:none;color:#eee;background:#505055;transform:scale(calc(.72 + var(--pull) * .28))}
-#amt .rows .archiveLine>.col{flex:1;align-items:flex-start;gap:1px;color:#96969c;font-weight:430}
+#amt .rows.pulling .archiveSlot,#amt .fdAdjacent .archiveSlot{transition:none}
+#amt .archiveSlot .archiveLine{width:auto;min-width:0;min-height:0;flex:1;padding:0 0 0 var(--hub-pad);gap:var(--row-gap)}
+#amt .archiveSlot .archiveLine>i{margin:0;width:var(--avatar);height:var(--avatar);flex:none;color:#eee;background:#505055;transform:scale(calc(.72 + var(--pull) * .28))}
+#amt .archiveSlot .archiveLine>.col{flex:1;align-items:flex-start;gap:1px;color:#96969c;font-weight:430}
+#amt .archiveSlot .archiveHide{width:44px;min-height:0;flex:none;color:#a6a6af;touch-action:pinch-zoom}
+#amt .archiveHide svg{stroke-width:2.2}
+#amt :is(.rows,.fdAdjacent):not(.hasArchive,.pulling) .archiveHide{visibility:hidden}
+@media (prefers-reduced-motion:reduce){#amt .archiveSlot{transition:none}}
 #amt .archiveLine strong{font-size:var(--inbox-type);font-weight:620;color:#fff}
 #amt .archiveLine .ell{display:block;max-width:100%}
 #amt .archiveLine>b{background:#67676a;color:#fff;line-height:21px;min-width:21px;border-radius:15px;padding-inline:5px;text-align:center}

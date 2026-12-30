@@ -81,13 +81,15 @@ const SKY={
  snow:skyIcon('<path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9.3 4.4 12 7l2.7-2.6M9.3 19.6 12 17l2.7 2.6"/>'),
  gem:skyIcon('<path d="M6.5 4h11L21 9.5 12 20.5 3 9.5zM3 9.5h18M9.5 4 8 9.5l4 11 4-11L14.5 4"/>'),
  waves:skyIcon('<path d="M2.5 7c1.6 0 1.6 1.4 3.2 1.4S7.300 7 8.900 7s1.6 1.4 3.100 1.400S13.500 7 15.100 7s1.600 1.400 3.200 1.400S19.900 7 21.500 7M2.500 12c1.600 0 1.600 1.400 3.200 1.400S7.300 12 8.900 12s1.600 1.400 3.100 1.400 1.500-1.400 3.100-1.400 1.600 1.400 3.200 1.400S19.900 12 21.500 12M2.500 17c1.600 0 1.600 1.400 3.200 1.400S7.300 17 8.900 17s1.600 1.400 3.100 1.400 1.500-1.400 3.100-1.400 1.600 1.400 3.200 1.400S19.900 17 21.500 17"/>'),
+ heart:skyIcon('<path d="M12 20.300 4.600 13.100a4.700 4.700 0 0 1 0-6.700 4.800 4.800 0 0 1 6.800 0l.6.600.6-.600a4.800 4.800 0 0 1 6.800 0 4.700 4.700 0 0 1 0 6.700z"/>'),
  orbit:skyIcon('<circle cx="12" cy="12" r="5"/><path d="M7.500 9.700C4.400 11.600 2.400 13.600 2.900 14.700c.8 1.800 7.300.6 12.400-2.100S22 6.900 21.100 5.300c-.6-1-3-.8-5.900.1"/>')
 }
 
 //==[after]
 const paintIcon=(name,size=21)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[name]||'')+'</svg>'
 const plain=x=>String(x??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[k]))
-const CLOSE_KEY='<button class="cursor-interaction ic glass hubClose" type="button" aria-label="Закрыть" data-action="hubClose">'+paintIcon('ChevronLeft',25)+'</button>'
+// Стрелка «назад» на наших экранах (загрузка, сбой, закрытый доступ) — та же, что рисует пакет.
+const CLOSE_KEY='<button class="cursor-interaction ic glass exitTeam hubClose" type="button" aria-label="Вернуться в AMBAR" data-action="hubClose">'+paintIcon('ChevronLeft',23)+'</button>'
 const REOPEN='Закройте приложение и откройте заново'
 const grayRows=size=>('<div class="tmRow"><i style="--av:'+size+'px"></i><span><b></b><b></b></span></div>').repeat(9)
 
@@ -95,7 +97,7 @@ const grayRows=size=>('<div class="tmRow"><i style="--av:'+size+'px"></i><span><
 // Сообщения комнаты приходят, только когда в ней что-то изменилось: страница говорит, какой
 // вид каждой комнаты у неё уже есть (have), и достаёт прежние сообщения из своей памяти.
 function makeWire({api,headers,awake,dress}){
- const rooms=new Map(),flying=new Set(),files=new Map()
+ const rooms=new Map(),flying=new Set(),files=new Map(),pics=new Map()
  let tag='',last=null,turn=0,dead=false,wakeUp=null,filesSize=0
  async function call(path,{body,raw,head,blob,keepalive=false,wait=16000}={}){
   if(dead)throw new DOMException('closed','AbortError')
@@ -128,20 +130,31 @@ function makeWire({api,headers,awake,dress}){
   if(last&&!awake())return null
   const my=++turn,have={}
   for(const [id,c] of rooms)have[id]=c.v
-  let a=await ask({have,open:true,...(!force&&tag?{tag}:{})})
+  let a=await ask({have,open:true,pics:[...pics.keys()],...(!force&&tag?{tag}:{})})
   if(a.same)return null
-  if(a.rooms.some(r=>!r.messages&&!rooms.has(r.id)))a=await ask({have:{},open:true})
+  if(a.rooms.some(r=>!r.messages&&!rooms.has(r.id)))a=await ask({have:{},open:true,pics:[...pics.keys()]})
+  // Фото контакта и группы приезжает один раз; потом сервер называет его меткой «#…».
+  for(const [mark,data] of Object.entries(a.pictures||{}))pics.set(mark,data)
+  const used=new Set()
+  const photo=v=>{
+   if(typeof v!=='string'||v[0]!=='#')return v||''
+   used.add(v.slice(1))
+   return pics.get(v.slice(1))||''
+  }
   const list=a.rooms.map(r=>{
-   if(r.messages){rooms.set(r.id,{v:r.v,messages:r.messages,pins:r.pins||[]});return {...r,messages:r.messages.slice(),pins:(r.pins||[]).slice()}}
+   const pic='picture' in r?{picture:photo(r.picture)}:{}
+   if(r.messages){rooms.set(r.id,{v:r.v,messages:r.messages,pins:r.pins||[]});return {...r,...pic,messages:r.messages.slice(),pins:(r.pins||[]).slice()}}
    const c=rooms.get(r.id)
-   return {...r,messages:c.messages.slice(),pins:c.pins.slice()}
+   return {...r,...pic,messages:c.messages.slice(),pins:c.pins.slice()}
   })
-  const now={...a,rooms:list,users:dress(a.users)}
-  delete now.tag
+  const people=a.users.map(u=>u.contact?{...u,contact:{...u.contact,picture:photo(u.contact.picture)}}:u)
+  const now={...a,rooms:list,users:dress(people)}
+  delete now.tag;delete now.pictures
   if(my===turn){
    tag=a.tag||'';last=now
    const live=new Set(list.map(r=>r.id))
    for(const id of rooms.keys())if(!live.has(id))rooms.delete(id)
+   for(const mark of pics.keys())if(!used.has(mark))pics.delete(mark)
   }
   return now
  }
@@ -170,7 +183,7 @@ function makeWire({api,headers,awake,dress}){
  }
  const service={
   subscribe(fn){wakeUp=fn;return ()=>{wakeUp=null}},
-  dispose(){dead=true;wakeUp=null;for(const c of flying)c.abort();rooms.clear();files.clear();last=null},
+  dispose(){dead=true;wakeUp=null;for(const c of flying)c.abort();rooms.clear();files.clear();pics.clear();last=null},
   state,
   history:async(room,before)=>(await call('/api/team/history',{body:{room,before}})).messages,
   searchMessages:(query,before=null,archivedOnly=false)=>call('/api/team/search',{body:{query,before,archivedOnly}}),
@@ -254,6 +267,7 @@ function instance(opts){
   canVideo:()=>true,
   onCall(id,kind){const key=keyFor(id);if(key)phone()?.dial(key,kind==='video')},
   haptic:()=>tell('haptic','selection'),
+  leaveSection:()=>close(),
   isCovered:covered,
   onDenied:denied,
   onChange(x){page=x.page;journal()}

@@ -1,32 +1,4 @@
-function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,announce,haptic,stopTrack,allowExternal=false}){
- const tabs={media:'Медиа',files:'Файлы',music:'Музыка',voice:'Голосовые',links:'Ссылки'}
- const empty={media:'Пока нет фото и видео',files:'Пока нет файлов',music:'Пока нет музыки',voice:'Пока нет голосовых',links:'Пока нет ссылок'}
- const keyOf={image:'media',video:'media',file:'files',audio:'music',voice:'voice'}
- const $=(sel,node=el)=>node.querySelector(sel)
- const action=(what,label,html,cls,attrs='')=>'<button type="button" class="cursor-interaction '+cls+'" aria-label="'+esc(label)+'" data-shared="'+what+'" '+attrs+'>'+html+'</button>'
- const describe=m=>day(m.ts)+' · '+now(m.ts)
- const stamp=t=>duration(Math.max(0,Math.floor(t||0)))
- const original=id=>action('jump:'+id,'К сообщению',icon('ChevronRight',18),'shJump')
- const events=new AbortController(),listen=(target,name,fn)=>target.addEventListener(name,fn,{signal:events.signal})
- const opened=new Set(),downloads=new Map()
- let selected='media',manual=false,groups={},byId=new Map(),painted='',player=null,viewer=null,dead=false
- el.innerHTML='<div class="shTabs" role="tablist" aria-label="Общие материалы"><i aria-hidden="true"></i>'+
-   Object.keys(tabs).map(k=>action('tab:'+k,tabs[k],tabs[k],'shTab','role="tab"')).join('')+
-   '</div><div class="shBody" role="tabpanel"></div>'
- const rail=$('.shTabs'),body=$('.shBody'),pill=$('i',rail),options=[...rail.querySelectorAll('button')]
- function align(){
-   const w=rail.clientWidth
-   if(!w)return
-   const label=w<353?'Голос':'Голосовые'
-   if(options[3].textContent!==label)options[3].textContent=label
-   rail.style.fontSize=Math.min(15,Math.max(10,w/(w<353?24:26)))+'px'
-   const current=options.find(b=>b.dataset.shared==='tab:'+selected)
-   pill.style.width=current.offsetWidth+'px'
-   pill.style.transform='translateX('+current.offsetLeft+'px)'
- }
- const resize=new ResizeObserver(align)
- resize.observe(rail)
- function links(m){
+function messageLinks(m){
    const urls=new Map()
    for(const text of [m.text,m.caption,m.file?.caption]){
      if(!text)continue
@@ -42,6 +14,36 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
    }
    return [...urls.values()]
  }
+function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,announce,haptic,stopTrack,allowExternal=false}){
+ const tabs={media:'Медиа',files:'Файлы',music:'Музыка',voice:'Голосовые',links:'Ссылки'}
+ const empty={media:'Пока нет фото и видео',files:'Пока нет файлов',music:'Пока нет музыки',voice:'Пока нет голосовых',links:'Пока нет ссылок'}
+ const keyOf={image:'media',video:'media',file:'files',audio:'music',voice:'voice'}
+ const $=(sel,node=el)=>node.querySelector(sel)
+ const action=(what,label,html,cls,attrs='')=>'<button type="button" class="cursor-interaction '+cls+'" aria-label="'+esc(label)+'" data-shared="'+what+'" '+attrs+'>'+html+'</button>'
+ const describe=m=>day(m.ts)+' · '+now(m.ts)
+ const stamp=t=>duration(Math.max(0,Math.floor(t||0)))
+ const original=id=>action('jump:'+id,'К сообщению',icon('ChevronRight',18),'shJump')
+ const events=new AbortController(),listen=(target,name,fn)=>target.addEventListener(name,fn,{signal:events.signal})
+ const opened=new Set(),downloads=new Map()
+ let selected='media',manual=false,groups={},byId=new Map(),painted='',player=null,viewer=null,dead=false
+ const keys=Object.keys(tabs)
+ el.innerHTML='<div class="shTabs" role="tablist" aria-label="Общие материалы">'+
+   '<i class="tabLens" aria-hidden="true"><canvas></canvas></i><div class="tabItems">'+
+   keys.map(k=>action('tab:'+k,tabs[k],tabs[k],'shTab','role="tab"')).join('')+
+   '</div></div><div class="shBody" role="tabpanel"></div>'
+ const rail=$('.shTabs'),body=$('.shBody'),options=[...rail.querySelectorAll('button')]
+ const lens=wireTabLens({nav:rail,signal:events.signal,haptic:()=>haptic?.(),initial:0,scrollable:true,variable:true})
+ function align(){
+   const w=rail.clientWidth
+   if(!w)return
+   const label=w<353?'Голос':'Голосовые'
+   if(options[3].textContent!==label)options[3].textContent=label
+   rail.style.fontSize=Math.min(15,Math.max(10,w/(w<353?24:26)))+'px'
+   lens.select(keys.indexOf(selected),false)
+ }
+ const resize=new ResizeObserver(align)
+ resize.observe(rail)
+ align()
  function tile({id,file:f}){
    const video=type(f)==='video'
    return action('view:'+id,video?'Смотреть видео':'Открыть фото',icon(video?'CirclePlay':'Image',23)+
@@ -250,7 +252,6 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
      const on=b.dataset.shared==='tab:'+selected
      b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1
    }
-   align()
    const draw={media:tile,files:fileRow,voice:soundRow,music:soundRow,links:linkRow}[selected]
    const html=list.length?list.map(draw).join(''):'<div class="shEmpty">'+empty[selected]+'</div>'
    const signature=selected+html+(selected==='media'?list.map(m=>m.file.id).join(','):'')
@@ -272,18 +273,23 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
      if(!m||m.deleted||!Number.isSafeInteger(m.id)||byId.has(m.id))continue
      byId.set(m.id,m)
      if(m.file)groups[keyOf[type(m.file)]||'files'].push(m)
-     for(const url of links(m))groups.links.push({m,url})
+     for(const url of messageLinks(m))groups.links.push({m,url})
    }
    for(const k of opened)if(!byId.has(k))opened.delete(k)
    if(viewer&&byId.get(viewer.id)?.file?.id!==viewer.file)closePreview()
    if(player&&byId.get(player.id)?.file?.id!==player.file)stopAudio()
-   if(!manual&&!player&&!viewer)selected=Object.keys(tabs).find(k=>groups[k].length)||'media'
+   if(!manual&&!player&&!viewer){
+     const first=keys.find(k=>groups[k].length)||'media'
+     if(first!==selected){selected=first;lens.select(keys.indexOf(first),false)}
+   }
    render()
  }
  function select(k){
    manual=true
    if(selected===k)return
-   stopAudio();selected=k;render();haptic?.()
+   const lifted=rail.classList.contains('isLifting')
+   stopAudio();selected=k;lens.select(keys.indexOf(k),true);render()
+   if(!lifted)haptic?.()
  }
  async function activate(control){
    const [act,key]=control.dataset.shared.split(':'),m=byId.get(+key)
@@ -324,9 +330,10 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
      return
    }
    if(!options.includes(e.target))return
-   const i=options.indexOf(e.target),to={ArrowLeft:(i+4)%5,ArrowRight:(i+1)%5,Home:0,End:4}[e.key]
+   const i=options.indexOf(e.target),n=keys.length
+   const to={ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1}[e.key]
    if(to===undefined)return
-   e.preventDefault();select(Object.keys(tabs)[to]);options[to].focus()
+   e.preventDefault();select(keys[to]);options[to].focus()
  })
  function destroy(){
    dead=true;events.abort();resize.disconnect();clearTiles();stopAudio();closePreview()

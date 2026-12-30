@@ -1,6 +1,6 @@
 /* AMBAR · раздел «Контакты · Звонки · Чаты»: обвязка пакета под мини-приложение. Идёт последней,
    после стилей пакета. Здесь только то, чего у стенда нет: место на странице, отступы телеграма,
-   клавиатура, кнопка «закрыть» и экраны загрузки и сбоя. */
+   клавиатура и экраны загрузки и сбоя. Стрелку выхода из раздела рисует сам пакет. */
 
 /* Корень живёт в теневом дереве: стили страницы сюда не заходят, наши — не выходят.
    Высоту слоя среди прочих назначает страница: #ambarTeam{z-index:…}. */
@@ -22,16 +22,6 @@
 
 /* Длинное имя в «Звонках» обрезается многоточием, а не раздвигает страницу за край узкого экрана. */
 #amt .hubPane{min-width:0}
-
-/* «Закрыть» слева в шапке: стрелка, как на остальных страницах приложений. */
-#amt .ibLead{display:flex;align-items:center;gap:7px;justify-self:start}
-#amt .inbox.archived:not(.editingRooms) .ibLead{display:none}
-#amt .inbox.editingRooms .hubClose{display:none}
-/* Узкий экран: «Чаты» — по центру оставшегося места, а не под кнопкой «Править». */
-@container amteam (max-width:374px){#amt .ibhead:has(.ibLead){grid-template-columns:max-content 1fr max-content}}
-/* «Нет связи» — второй строкой под словом «Чаты», а не сбоку: слева теперь две кнопки. */
-#amt.offline .ibhead h1{display:block;line-height:1.05;text-align:center}
-#amt .hubClose{background-color:#ffffff12;box-shadow:inset 0 1px 1px #ffffff42,inset 0 0 0 .6px #ffffff1c}
 
 /* Микрофон ещё не разрешён — первой строкой в «Звонках». */
 #amt .micAsk{width:100%;min-height:48px;margin:2px 0 9px;padding:0 14px;gap:11px;border-radius:20px;justify-content:flex-start;font-weight:610;color:#f2effa}

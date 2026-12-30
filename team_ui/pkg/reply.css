@@ -5,14 +5,14 @@
 #amt .write .ref:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:0;padding:0 0 7px;animation:none}
 #amt .refLine{display:flex;align-items:center;gap:1px}
 #amt .refSource{display:flex;align-items:stretch;justify-content:center;flex-direction:column;flex:1;gap:1px;text-align:left;position:relative;padding-left:12px;min-height:44px;font-size:13px;letter-spacing:-.13px;line-height:1.35;color:#f5f2f6}
-#amt .refSource:before{content:'';position:absolute;inset:4px auto 4px 2px;width:3px;border-radius:4px;background:var(--gold)}
+#amt .refSource:before{content:'';position:absolute;inset:4px auto 4px 2px;width:3px;border-radius:4px;background:var(--blue)}
 #amt .refSource strong{font-weight:690}
 #amt .refAttachment .refSource:before{background:#e2dce697}
 #amt .refAttachment .refSource strong{color:#d8d1de}
 #amt .compose .refClose{width:44px;height:44px;color:#d4ced9;position:relative}
 #amt .refClose:before{content:'';position:absolute;inset:10px;border-radius:50%;background:#ffffff12}
 #amt .refClose svg{stroke-width:2}
-#amt .ref button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px;border-radius:12px}
+#amt .ref button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;border-radius:12px}
 #amt .compose .plus{position:relative}
 #amt .compose .plus svg{position:absolute;transition:opacity .15s,transform .28s cubic-bezier(.16,.85,.25,1)}
 #amt .plus svg:last-child{opacity:0;transform:rotate(-60deg) scale(.5)}

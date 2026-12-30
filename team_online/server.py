@@ -182,7 +182,7 @@ async def enter(request):
                                           "busy": bool(cr._sessions(_key_of(p)))} for p in PEOPLE]})
 
 
-VENDOR = {"ambar-call.js", "ambar-calls-ui.js", "ambar-team.js"}
+VENDOR = {"ambar-call.js", "ambar-calls-ui.js", "ambar-team.js", "ambar-fail.js"}   # последний — картинка «Не удалось загрузить»
 
 
 async def page(_request):

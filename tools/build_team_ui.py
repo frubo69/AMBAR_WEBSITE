@@ -32,11 +32,11 @@ PKG = SRC / "pkg"
 OUT = ROOT / "vendor" / "ambar-team.js"
 
 # Порядок — как в build.cjs пакета.
-JS = ["presence", "gestures", "row-actions", "account", "invites", "shared", "theme-picker", "profile",
-      "tab-lens", "hub", "record", "folders", "folder-editor", "inbox-tools", "thread-search",
+JS = ["presence", "dissolve", "gestures", "row-actions", "account", "invites", "shared", "theme-picker", "profile",
+      "group-profile", "tab-lens", "hub", "record", "folders", "folder-editor", "inbox-tools", "thread-search",
       "inbox-search", "call-profile", "chat"]
 CSS = ["theme", "record", "actions", "reply", "hub", "row-actions", "account", "invites", "shared",
-       "profile", "patterns", "theme-picker", "inbox", "inbox-tools", "thread-search", "inbox-search",
+       "profile", "group-profile", "patterns", "theme-picker", "inbox", "inbox-tools", "thread-search", "inbox-search",
        "call-profile", "tab-lens", "folders", "folder-editor"]
 
 HEAD = ("/* AMBAR · раздел «Контакты · Звонки · Чаты» для STAR, оператора и водителя.\n"
@@ -70,9 +70,9 @@ SWAPS = {
     ],
     # Знаки тем — рисунком: эмодзи в интерфейсе нет.
     "theme-picker": [
-        ("themes.glyphs", "{default:['Сияние','✨'],forest:['Лес','🌿'],midnight:['Снег','⛄'],"
+        ("themes.glyphs", "{default:['Сияние','✨'],love:['Любовь','❤️'],forest:['Лес','🌿'],midnight:['Снег','⛄'],"
                           "dusk:['Кристалл','💎'],lagoon:['Лагуна','🐳'],graphite:['Графит','🪐']}",
-         "{default:['Сияние',SKY.glow],forest:['Лес',SKY.tree],midnight:['Снег',SKY.snow],"
+         "{default:['Сияние',SKY.glow],love:['Любовь',SKY.heart],forest:['Лес',SKY.tree],midnight:['Снег',SKY.snow],"
          "dusk:['Кристалл',SKY.gem],lagoon:['Лагуна',SKY.waves],graphite:['Графит',SKY.orbit]}", 1),
     ],
     "profile": [
@@ -80,24 +80,40 @@ SWAPS = {
         # Почему файл не открылся, говорит сама ошибка.
         ("profile.fail", "fail:()=>hint('Не удалось открыть вложение')",
          "fail:e=>hint(/[а-яё]/i.test(e?.message||'')?e.message:'Не удалось открыть вложение')", 1),
+        # Поясняющих строк в приложениях нет.
+        ("profile.private-note", "    <p>Имя, фото и заметка видны только вам.</p>\n", "", 1),
+    ],
+    "group-profile": [
+        ("group.focus", *FOCUS, 3),
+        ("group.shared-note", "'<small aria-hidden=\"true\"></small></label>'+\n"
+                              "     '<p>Название и фото видны всем участникам группы.</p></div>')",
+         "'<small aria-hidden=\"true\"></small></label></div>')", 1),
+    ],
+    "inbox-tools": [
+        ("tools.focus", *FOCUS, 1),
     ],
     "hub": [
-        ("hub.focus", *FOCUS, 1),
+        ("hub.focus", *FOCUS, 4),
         ("hub.quick", "?.role==='star'?host.getQuickCall?.():null", "?.role)?host.getQuickCall?.():null", 1),
         ("hub.quick-who", "const quick=data.users.find(u=>u.id===data.me)", "const quick=isBoss(data.users.find(u=>u.id===data.me)", 1),
-        # Планшету операторов звонят, но не пишут.
-        ("hub.device", "const defs=[['dm:'+u.id,'Написать','MessageCircle']]",
-         "const defs=u.device?[]:[['dm:'+u.id,'Написать','MessageCircle']]", 1),
-        # Кто знаком только по журналу или общему чату, в контактах не стоит.
-        ("hub.aside", "for(const u of users.filter(byName).sort(", "for(const u of users.filter(u=>!u.aside&&byName(u)).sort(", 1),
+        # Кто знаком только по журналу или общему чату, в контактах не стоит и в счёт не идёт.
+        ("hub.aside-count", "const count=i?users.filter(u=>u.online).length:users.length",
+         "const count=users.filter(u=>!u.aside&&(!i||u.online)).length", 1),
+        ("hub.aside", "const people=users.filter(u=>byName(u)&&(", "const people=users.filter(u=>!u.aside&&byName(u)&&(", 1),
         # Район — как на прежней странице контактов телефона.
-        ("hub.district", "<small class=\"ell\">${esc(role(u))}${u.online?",
-         "<small class=\"ell\">${esc([role(u),u.district].filter(Boolean).join(' · '))}${u.online?", 1),
-        ("hub.close", "'<span></span><h1>'", "CLOSE_KEY+'<h1>'", 1),
-        ("hub.mic", "     if(!search&&fav.length)html+='<section class=\"favs\">'",
-         "     if(!search&&host.micNotice?.())html+=btn('micAccess','Разрешить микрофон',icon('Mic',20)+"
-         "'<span>Разрешить микрофон</span>'+icon('ChevronRight',16),'micAsk glass')\n"
-         "     if(!search&&fav.length)html+='<section class=\"favs\">'", 1),
+        ("hub.district", "<small class=\"ell\">'+esc(role(u))+'</small></span>'",
+         "<small class=\"ell\">'+esc([role(u),u.district].filter(Boolean).join(' · '))+'</small></span>'", 1),
+        # Микрофон ещё не разрешён — строкой над избранным.
+        ("hub.mic", " const favorites=document.createElement('section'),callRows=document.createElement('div')\n",
+         " const favorites=document.createElement('section'),callRows=document.createElement('div')\n"
+         " const micRow=document.createElement('div')\n"
+         " micRow.className='micRow';micRow.hidden=true\n"
+         " micRow.innerHTML=btn('micAccess','Разрешить микрофон',icon('Mic',20)+'<span>Разрешить микрофон</span>'"
+         "+icon('ChevronRight',16),'micAsk glass')\n", 1),
+        ("hub.mic-place", "if(isCalls)$('.hubScroll').append(favorites,callFilter,callRows)",
+         "if(isCalls)$('.hubScroll').append(micRow,favorites,callFilter,callRows)", 1),
+        ("hub.mic-show", "     favorites.hidden=!favoriteRows\n",
+         "     favorites.hidden=!favoriteRows\n     micRow.hidden=!!search||!host.micNotice?.()\n", 1),
         # Журнал ещё едет — серые строки, а не «Пока нет звонков».
         ("hub.waiting", "     if(!date)html+=empty(", "     if(!log.length&&host.callsReady?.()===false)html+=grayRows(46)\n"
                                                         "     else if(!date)html+=empty(", 1),
@@ -105,7 +121,8 @@ SWAPS = {
     # Настройки записи — те, что владелец уже слушал в поддержке (29 дек 2026).
     "record": [
         # Отключённая кнопка (идёт разговор) в новых вебвью всё равно получает касание — запись бы началась.
-        ("record.disabled", "if(!e.isPrimary||e.button!==0||pointer)return\n    if(current)", "if(!e.isPrimary||e.button!==0||pointer||button.disabled)return\n    if(current)", 1),
+        ("record.disabled", "if(!e.isPrimary||e.button!==0||pointer)return\n    ignoreClick=false\n",
+         "if(!e.isPrimary||e.button!==0||pointer||button.disabled)return\n    ignoreClick=false\n", 1),
         ("record.mic", "getUserMedia({audio:{channelCount:1},video:false})",
          "getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:false,noiseSuppression:false,"
          "autoGainControl:true},video:false})", 1),
@@ -131,18 +148,18 @@ SWAPS = {
     "chat": [
         # Цифра на «Связи» снаружи и на вкладке «Чаты» внутри — одна: приглашение тоже ждёт ответа.
         ("chat.badge-invites", "  hub.update(unread)\n", "  hub.update(unread+db.invites.length)\n", 1),
-        ("chat.focus", *FOCUS, 2),
+        ("chat.focus", *FOCUS, 1),
         ("chat.role", "const role=u=>names[u?.role]||'Сотрудник'", "const role=u=>u?.label||names[u?.role]||'Сотрудник'", 1),
-        ("chat.close", "${btn('editRooms','Править','Править','editRooms glass','aria-pressed=\"false\"')}<h1>",
-         "<div class=\"ibLead\">${CLOSE_KEY}${btn('editRooms','Править','Править','editRooms glass','aria-pressed=\"false\"')}</div><h1>", 1),
         ("chat.start", "hub.showTab('calls',false)", "hub.showTab(host.startTab||'calls',false)", 1),
         # Подпись телеграма живёт сутки: повторный вход в раздел её не обновит, только приложение.
         ("chat.expired", "Сеанс завершён. Откройте раздел заново.", "Закройте приложение и откройте заново", 1),
         ("chat.denied", "root.textContent='Доступ закрыт. Откройте раздел заново.'", "host.onDenied?.(error)", 1),
         # Планшет операторов: из контактов — сразу страница звонка.
-        ("chat.device", "if(!fromThread&&hub.page()==='calls')return openCallProfile(uid)",
-         "if(!fromThread&&(hub.page()==='calls'||get(uid).device))return openCallProfile(uid)", 1),
-        ("chat.device-open", "||callProfile.active()||hub.page()!=='calls')return", "||callProfile.active()||hub.page()!=='calls'&&!get(uid).device)return", 1),
+        ("chat.device", "if(!fromThread&&hub.page()==='calls')return openCallProfile(uid,origin)",
+         "if(!fromThread&&(hub.page()==='calls'||get(uid).device))return openCallProfile(uid,origin)", 1),
+        ("chat.device-open", "||profile.active()||hub.page()!=='calls')return", "||profile.active()||hub.page()!=='calls'&&!get(uid).device)return", 1),
+        # Поясняющих строк в приложениях нет.
+        ("chat.report-note", "'<p>Жалобу видят только модераторы.</p>'+", "", 1),
         ("chat.device-back", "onReturn(){hub.render();host.onChange?.({page:'calls',", "onReturn(){hub.render();host.onChange?.({page:hub.page(),", 1),
         # Меню сообщения держится между верхом и низом телеграма: их отступы стоят полями слоя (host.css).
         ("chat.edges", "   const h=s.height,w=s.width\n",

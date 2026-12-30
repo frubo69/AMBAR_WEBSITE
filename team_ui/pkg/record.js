@@ -1,11 +1,11 @@
 // One instance per visible composer. No microphone or local audio survives destroy().
 function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=>{}}){
-  const max=120, holdDelay=360, base=button.innerHTML, label=button.getAttribute('aria-label')
+  const max=120, holdDelay=280, minAudio=360, base=button.innerHTML, label=button.getAttribute('aria-label')
   const events=new AbortController(), options={signal:events.signal}
   const $=s=>host.querySelector(s)
   const time=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
   const bin='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="recLid" d="M3.3 6.4h17.4 M8.7 6.4V5A1.7 1.7 0 0 1 10.4 3.3h3.2A1.7 1.7 0 0 1 15.3 5v1.4"/><path d="M5.5 9 6.3 19q.2 2 2.4 2h6.6q2.2 0 2.4-2l.8-10M10 10.5l.2 6.5M14 10.5l-.2 6.5"/></svg>'
-  let current=null, pointer=null, ignoreClick=0, destroyed=false
+  let current=null, pointer=null, ignoreClick=false, destroyed=false
   host.classList.add('recHost')
   host.hidden=true
   button.classList.add('recKey')
@@ -31,7 +31,6 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
   }
   function release(t){
     clearInterval(t.tick)
-    clearTimeout(t.hold)
     t.observer?.disconnect()
     clearTimeout(t.limit)
     t.stream?.getTracks().forEach(track=>{track.onended=null;track.stop()})
@@ -39,27 +38,30 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     const ctx=t.ctx
     if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{})
     t.ctx=null
-  }
-  function reset(){
-    const t=current
-    if(!t)return
-    current=null
-    pointer=null
-    clearTimeout(t.discard)
-    if(t.rec){
-      t.rec.ondataavailable=t.rec.onstop=t.rec.onerror=null
-      if(t.rec.state!=='inactive')try{t.rec.stop()}catch{}
-    }
-    release(t)
     if(t.audio){
       t.audio.onerror=t.audio.onended=t.audio.ontimeupdate=null
       t.audio.pause()
       t.audio.removeAttribute('src')
       t.audio.load()
       URL.revokeObjectURL(t.url)
+      t.audio=null
     }
+  }
+  function reset(){
+    clearHint();clearPointer()
+    const t=current
+    if(!t)return
+    current=null
+    clearTimeout(t.discard)
+    clearTimeout(t.binClick)
+    if(t.rec){
+      t.rec.ondataavailable=t.rec.onstop=t.rec.onerror=null
+      if(t.rec.state!=='inactive')try{t.rec.stop()}catch{}
+    }
+    release(t)
     host.replaceChildren()
     host.hidden=true
+    host.inert=false
     host.classList.remove('recClear','recHold','recSwipe','recLocked','recPress')
     for(const key of ['--lift','--pull'])host.style.removeProperty(key)
     button.style.removeProperty('--level')
@@ -74,16 +76,88 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
   }
   function discard(t){
     if(!t||current!==t||t.discard)return
-    pointer=null
+    clearPointer()
     if(t.mode==='requesting'){reset();return}
     if(t.rec)t.rec.onstop=t.rec.onerror=t.rec.ondataavailable=null
     if(t.rec?.state==='recording')try{t.rec.stop()}catch{}
     release(t)
-    t.audio?.pause()
-    haptic()
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches){reset();return}
+    const target=$('.recTrash'),wave=$('.recWave')
+    if(!target?.animate||!wave?.childElementCount||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches){
+      reset();haptic();return
+    }
+    const keyboard=target.matches(':focus-visible')
+    // Keep the row in place until the lid closes, without keeping any live media.
+    t.discard=setTimeout(()=>{
+      if(current!==t)return
+      reset()
+      if(keyboard&&button.isConnected&&!document.hidden)button.focus({preventScroll:true})
+    },528)
+    t.binClick=setTimeout(()=>{if(current===t&&!document.hidden)haptic()},428)
+    t.mode='discarding'
+    onMode(t.mode)
+    host.inert=true
     host.classList.add('recClear')
-    t.discard=setTimeout(()=>{if(current===t)reset()},210)
+    try{foldWave(target,wave)}catch{reset()}
+  }
+
+  // Same hinge, impact and curved waveform motion as the Support recorder.
+  function foldWave(target,wave){
+    const fly=(node,frames,duration,delay,easing,fill)=>node.animate(frames,{duration,delay,easing,fill})
+    const bin=target.querySelector('svg'),lid=target.querySelector('.recLid')
+    const strips=Array.from(wave.children)
+    const b=target.getBoundingClientRect(),w=wave.getBoundingClientRect()
+    const cx=b.left+b.width/2+3,cy=b.top+b.height/2
+    const widths=strips.map(el=>el.getBoundingClientRect())
+    // The hinge is on the left. The open mouth faces the arriving wave.
+    fly(lid,[
+      {transform:'rotate(0deg)'},{transform:'rotate(6deg)',offset:.09},
+      {transform:'rotate(-91deg)',offset:.29},{transform:'rotate(-79deg)',offset:.42},
+      {transform:'rotate(-84deg)',offset:.73},{transform:'rotate(0deg)',offset:.84},
+      {transform:'rotate(-13deg)',offset:.90},{transform:'rotate(0deg)'}
+    ],510,0,'linear','forwards')
+    fly(bin,[
+      {transform:'none'},{transform:'translate(0,2px) scale(1.03,.84)',offset:.10},
+      {transform:'translate(3px,-1px) scale(1.25) rotate(-5deg)',offset:.32},
+      {transform:'translate(3px,0) scale(1.17) rotate(2deg)',offset:.66},
+      {transform:'translate(3px,1px) scale(1.2,1.09)',offset:.78},
+      {transform:'translate(3px,3px) scale(1.23,.94)',offset:.835},
+      {transform:'translateY(-1px) scale(1.04,1.09)',offset:.92},
+      {transform:'translateY(1px) scale(.86)',opacity:1,offset:.96},
+      {transform:'scale(.5)',opacity:0}
+    ],528,0,'linear','forwards')
+    // Match the original heights. Animate at most 16 groups along a common curved path.
+    const stride=Math.ceil(strips.length/16)
+    const pool=document.createDocumentFragment()
+    const flights=[]
+    for(let i=0;i<strips.length;i+=stride){
+      const start=widths[i],last=widths[Math.min(strips.length,i+stride)-1]
+      const group=document.createElement('span')
+      const x=(start.left+last.right)/2
+      group.className='recFold'
+      group.style.left=(start.left-w.left)+'px'
+      group.style.width=(last.right-start.left)+'px'
+      for(let j=i;j<Math.min(strips.length,i+stride);j++){
+        const bar=strips[j]
+        bar.style.width=widths[j].width+'px'
+        bar.style.height=widths[j].height+'px'
+        group.append(bar)
+      }
+      pool.append(group)
+      const dx=cx-x,dy=cy-(w.top+w.height/2),part=i/strips.length
+      const arc=19+Math.min(10,-dx*.048)
+      // Quadratic approach. All motion is on transform and opacity.
+      const keys=[{transform:'none',opacity:1,offset:0}]
+      for(let j=1;j<=12;j++){
+        const u=j/12,a=u*u*(2.7-1.7*u),q=1-u
+        const px=dx*a,py=dy*a-4*arc*q*u-1.5*u
+        const k=1-.89*a
+        keys.push({offset:u,opacity:u<.86?1:Math.max(0,(1-u)/.14),
+           transform:'translate3d('+px.toFixed(2)+'px,'+py.toFixed(2)+'px,0) rotate('+Math.round(40*Math.sin(u*Math.PI))+'deg) scale('+k.toFixed(3)+')'})
+      }
+      flights.push([group,keys,264+part*34,12+part*102])
+    }
+    wave.replaceChildren(pool)
+    for(const f of flights)fly(...f,'linear','both')
   }
 
   function strip(t,preview=false){
@@ -98,6 +172,7 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     t.clock=$('time')
     const rail=$('.recWave')
     function resize(){
+      if(current!==t||t.discard)return
       const n=Math.max(8,Math.min(96,Math.round(rail.clientWidth/4.5)))
       if(t.bars?.length===n&&rail.firstChild)return
       rail.innerHTML='<i></i>'.repeat(n)
@@ -146,7 +221,7 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     play.onclick=()=>{
       if(t!==current||t.discard)return
       if(!audio.paused){audio.pause();showPlaying(false);return}
-      audio.play().then(()=>{if(current===t)showPlaying(true)}).catch(()=>{if(current===t&&!t.discard)onError('Не удалось воспроизвести запись.')})
+      audio.play().then(()=>{if(current===t&&!t.discard)showPlaying(true)}).catch(()=>{if(current===t&&!t.discard)onError('Не удалось воспроизвести запись.')})
     }
     audio.ontimeupdate=()=>{
       const fraction=audio.currentTime/(Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:t.seconds)
@@ -199,7 +274,7 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
   async function begin(){
     if(current||destroyed)return
     if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){
-      pointer=null
+      clearPointer()
       onError('Микрофон недоступен. Откройте в браузере по HTTPS или прикрепите аудиофайл.')
       return
     }
@@ -219,46 +294,71 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
       rec.start()
       t.start=performance.now()
       strip(t)
-      if(pointer&&!pointer.locked)host.classList.add('recPress')
+      host.classList.add('recPress','recHold')
       mode(t,'recording')
-      if(pointer&&!pointer.locked)t.hold=setTimeout(()=>{
-        if(current===t&&pointer&&!pointer.locked&&!t.stopping)host.classList.add('recHold')
-      },holdDelay)
+      if(pointer)move(pointer.dx,pointer.dy)
       meter(t)
       t.limit=setTimeout(()=>stop(t),max*1000)
     }catch(error){
       fail(t,error.name==='NotAllowedError'?'Разрешите доступ к микрофону в настройках устройства.':'Не удалось начать запись. Проверьте микрофон.')
     }
   }
-  function press(){
-    const t=current
-    if(!t){begin();return}
-    if(t.discard)return
-    if(t.mode==='requesting'){reset();return}
-    if(t.mode==='recording'){stop(t);return}
-    if(t.mode==='preview')send(t)
+  let hint,timer
+  function clearHint(){
+    if(!hint)return
+    clearTimeout(timer)
+    button.classList.remove('isHinting')
+    button.querySelector('.recCue')?.remove()
+    hint.remove();hint=null
   }
-  button.addEventListener('pointerdown',e=>{
-    if(!e.isPrimary||e.button!==0||pointer)return
-    if(current){ignoreClick=0;return}
-    pointer={id:e.pointerId,x:e.clientX,y:e.clientY,start:performance.now()}
-    ignoreClick=performance.now()+800
-    try{button.setPointerCapture(e.pointerId)}catch{}
-    begin()
-  },options)
-  function drag(e){
-    if(pointer?.id!==e.pointerId||!current||pointer.locked||current.stopping)return
-    const dx=Math.max(0,pointer.x-e.clientX),dy=Math.max(0,pointer.y-e.clientY)
+  function showHint(){
+    if(destroyed||current||button.disabled||button.hidden)return
+    clearHint()
+    // The visual cue stays inside the key. Its accessible equivalent is outside the button.
+    hint=document.createElement('span')
+    hint.className='recHint'
+    hint.setAttribute('role','status')
+    hint.setAttribute('aria-atomic','true')
+    button.after(hint)
+    hint.textContent='Удерживайте для записи'
+    button.insertAdjacentHTML('beforeend','<svg class="recCue" aria-hidden="true" viewBox="0 0 46 46"><circle cx="23" cy="23" r="20" pathLength="100" transform="rotate(-90 23 23)"/></svg>')
+    button.classList.add('isHinting')
+    timer=setTimeout(clearHint,1800)
+  }
+  function clearPointer(){
+    if(pointer&&pointer.id!=='key')ignoreClick=true
+    clearTimeout(pointer?.delay)
+    pointer=null
+    button.classList.remove('recArming')
+  }
+  // Arm on press. Permission, presence, streams and timers only start on hold.
+  function arm(id,x,y){
+    if(pointer||current||destroyed||button.disabled||button.hidden)return
+    clearHint()
+    const p=pointer={id,x,y,dx:0,dy:0,locked:false}
+    button.classList.add('recArming')
+    p.delay=setTimeout(()=>{
+      if(pointer!==p)return
+      button.classList.remove('recArming')
+      if(document.hidden||button.disabled||button.hidden||!button.isConnected||button.closest('[inert]'))return clearPointer()
+      begin()
+    },holdDelay)
+  }
+  function move(dx,dy){
+    if(!pointer||pointer.locked)return
+    pointer.dx=dx;pointer.dy=dy
+    if(dx>=78&&dx>=dy){
+      if(current)discard(current)
+      else clearPointer()
+      return
+    }
+    if(!current||current.mode!=='recording'||current.stopping)return
     if(dy>=56&&dy>dx){
       pointer.locked=true
       host.classList.remove('recHold','recSwipe','recPress')
       host.classList.add('recLocked')
       haptic()
-    }else if(dx>=78){
-      ignoreClick=performance.now()+600
-      discard(current)
     }else{
-      if(dx>9||dy>9)host.classList.add('recHold')
       const lift=Math.min(1,dy/56)
       host.style.setProperty('--lift',lift)
       button.style.setProperty('--rise',lift)
@@ -266,46 +366,82 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
       host.classList.toggle('recSwipe',dx>27)
     }
   }
-  button.addEventListener('pointermove',drag,options)
-  button.addEventListener('pointerup',e=>{
-    drag(e)
-    if(pointer?.id!==e.pointerId)return
-    ignoreClick=performance.now()+550
+  function finish(){
     const t=current,p=pointer
-    pointer=null
+    if(!p)return
+    clearPointer()
+    if(!t){showHint();return}
     host.classList.remove('recHold','recSwipe','recPress')
-    if(!t||p.locked)return
-    // A long press released before permission was granted must not start recording later.
-    if(performance.now()-p.start<holdDelay)return
+    if(p.locked||t.stopping)return
+    // A release during permission capture must never leave the microphone on.
     if(t.mode==='requesting'){reset();return}
     if(t.mode==='recording'){
-      if(performance.now()-t.start<holdDelay){discard(t);return}
+      if(performance.now()-t.start<minAudio){reset();showHint();return}
       stop(t,true)
     }
-  },options)
+  }
   function cancelPointer(e){
     if(pointer?.id!==e.pointerId)return
-    if(!pointer.locked)reset()
-    pointer=null
+    if(pointer.locked)clearPointer()
+    else reset()
   }
+  function drag(e){
+    if(pointer?.id!==e.pointerId)return
+    move(Math.max(0,pointer.x-e.clientX),Math.max(0,pointer.y-e.clientY))
+  }
+  button.addEventListener('pointerdown',e=>{
+    if(!e.isPrimary||e.button!==0||pointer)return
+    ignoreClick=false
+    if(current)return
+    arm(e.pointerId,e.clientX,e.clientY)
+    try{button.setPointerCapture(e.pointerId)}catch{}
+  },options)
+  button.addEventListener('pointermove',drag,options)
+  button.addEventListener('pointerup',e=>{
+    if(pointer?.id!==e.pointerId)return
+    drag(e);finish()
+  },options)
   button.addEventListener('pointercancel',cancelPointer,options)
   button.addEventListener('lostpointercapture',cancelPointer,options)
   button.addEventListener('contextmenu',e=>e.preventDefault(),options)
+  const activation=e=>e.key===' '||e.key==='Enter'
+  button.addEventListener('keydown',e=>{
+    if(pointer?.id==='key'&&e.key==='ArrowUp'){
+      e.preventDefault();move(0,56);return
+    }
+    if(!activation(e))return
+    if(!current||pointer){
+      e.preventDefault()
+      if(!e.repeat&&!pointer)arm('key',0,0)
+    }else if(e.repeat)e.preventDefault()
+  },options)
+  button.addEventListener('keyup',e=>{
+    if(pointer?.id==='key'&&activation(e)){e.preventDefault();finish()}
+  },options)
+  button.addEventListener('blur',()=>cancelPointer({pointerId:'key'}),options)
   button.addEventListener('click',e=>{
     e.preventDefault()
     e.stopPropagation()
-    if(e.detail&&performance.now()<ignoreClick){ignoreClick=0;return}
-    press()
+    if(e.detail&&ignoreClick){ignoreClick=false;return}
+    const t=current
+    if(pointer||t?.discard)return
+    if(!t){showHint();return}
+    if(t.mode==='requesting'){reset();return}
+    if(t.mode==='recording'){stop(t);return}
+    if(t.mode==='preview')send(t)
   },options)
+  document.addEventListener('pointerdown',clearHint,{capture:true,...options})
   document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden||!current)return
+    if(!document.hidden)return
+    clearHint();clearPointer()
+    if(!current)return
     if(current.mode==='recording')stop(current)
-    else if(current.mode==='requesting')reset()
+    else if(current.mode==='requesting'||current.discard)reset()
     else if(current.audio&&!current.audio.paused)$('.recPlay')?.click()
   },options)
   window.addEventListener('pagehide',reset,options)
   return {
-    active:()=>!!current,
+    active:()=>!!current||!!pointer,
     cancel:reset,
     destroy(){
       destroyed=true

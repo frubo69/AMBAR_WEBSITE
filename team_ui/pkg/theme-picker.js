@@ -1,6 +1,6 @@
 // Preview paints the current room in place, keeping the composer and scroll position intact. Only Apply writes to the service.
 function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,room,act,haptic,reduced,motion,stopTrack,allowLocal,showRoom,onDone}){
- const styles={default:['Сияние','✨'],forest:['Лес','🌿'],midnight:['Снег','⛄'],dusk:['Кристалл','💎'],lagoon:['Лагуна','🐳'],graphite:['Графит','🪐']}
+ const styles={default:['Сияние','✨'],love:['Любовь','❤️'],forest:['Лес','🌿'],midnight:['Снег','⛄'],dusk:['Кристалл','💎'],lagoon:['Лагуна','🐳'],graphite:['Графит','🪐']}
  let pane,store,scene,token=0,edit,scope='',photoURL='',serial=0
  const cache=new Map()
  function persist(key,file){
@@ -60,7 +60,8 @@ function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,ro
    return true
  }
  function valid(){
-   if(edit&&(actor()!==edit.me||edit.source!==room()?.id||edit.rid&&!edit.exists(edit.rid)))close()
+   if(edit&&(actor()!==edit.me||edit.source!==room()?.id||edit.rid&&!edit.exists(edit.rid)||
+      !edit.empty&&room()?.type==='group'&&room().owner!==edit.me))close()
  }
  function dismiss(saved=false){
    const d=edit
@@ -84,6 +85,7 @@ function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,ro
    return true
  }
  async function open({r,user,exists,leaveProfile}){
+   if(r?.type==='group'&&r.owner!==actor())return
    close();stopTrack()
    const me=actor(),start=r?.wallpaper||'default'
    const gen=++token
@@ -107,14 +109,14 @@ function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,ro
    let key=start.replace(/-day$/,''),light=start.endsWith('-day'),busy=false,selection=0
    if(!styles[key]&&key!=='photo')key='default'
    el.className='themeStage';el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Тема чата')
-   for(const node of [...target.children,...root.querySelectorAll('.inbox,.hubTabs,.hubPane')]){
+   for(const node of [...target.children,...root.querySelectorAll('.inbox,.hubDock,.hubPane')]){
      if(!node.inert){node.inert=true;d.locked.push(node)}
    }
    const button=(k,label,html,cl='')=>'<button type="button" class="cursor-interaction '+cl+'" aria-label="'+label+'" data-theme="'+k+'">'+html+'</button>'
    const options=Object.entries(styles).map(([v,[label,glyph]])=>
      '<button type="button" aria-label="'+label+'" class="cursor-interaction themeCard" data-profile="wallpaper" data-value="'+v+'" data-wallpaper="'+v+'"><span class="paper"></span><i></i><i></i><span class="symbol">'+glyph+'</span></button>').join('')
    const photo=button('photo','Выбрать фото',icon('Images',25)+'<small>Фото</small>','themeCard photoChoice')
-   el.innerHTML='<div class="themeTray"><div class="themeTopbar">'+button('cancel','Отмена',icon('X',24),'glass')+'<h2>Тема чата</h2>'+button('day','Светлая тема',icon('MoonStar',24),'glass')+'</div>'+
+   el.innerHTML='<div class="themeTray"><div class="themeTopbar">'+button('cancel','Отмена',icon('X',24),'glass')+'<div><h2>Тема чата</h2><small class="themeScope" aria-live="polite"></small></div>'+button('day','Светлая тема',icon('MoonStar',24),'glass')+'</div>'+
      '<div class="themeRail">'+photo+options+'</div><input hidden type="file" class="themeFile" accept="image/png,image/webp,image/jpeg,image/avif"><div class="themeStatus" role="status" hidden></div>'+button('apply','Применить тему','Применить тему','themeApply')+'</div>'
    target.append(el)
    const q=s=>el.querySelector(s),field=q('.themeFile'),day=q('[data-theme=day]'),rail=q('.themeRail'),apply=q('.themeApply')
@@ -122,6 +124,7 @@ function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,ro
    const value=()=>key+(light?'-day':'')
    function update(animate=true){
      target.dataset.wallpaper=el.dataset.wallpaper=value()
+     q('.themeScope').textContent=key==='photo'?'Фото · Только для вас':styles[key][0]+(r?.type==='group'?' · Для всей группы':' · Для обоих')
      day.setAttribute('aria-pressed',String(light));day.setAttribute('aria-label',light?'Тёмная тема':'Светлая тема')
      day.innerHTML=icon(light?'Sun':'MoonStar',23)
      for(const b of rail.children){
@@ -184,13 +187,19 @@ function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,ro
        }
        if(!d.rid)throw Error('Диалог недоступен')
        const dest=keyOf(me,d.rid)
-       if(key==='photo'&&d.file){
-         await persist(dest,d.file)
-         if(gen!==token||me!==actor())return
-       }
-       const res=await act('wallpaper',{room:d.rid,value:value()})
+       const replacing=key==='photo'&&!!d.file
+       const previous=replacing?await persist(dest):null
        if(gen!==token||me!==actor())return
-       if(!res)throw Error('Повторите попытку')
+       if(replacing)await persist(dest,d.file)
+       try{
+         if(gen!==token||me!==actor())return
+         const res=await act('wallpaper',{room:d.rid,value:value()})
+         if(!res||res.ok===false)throw Error('Повторите попытку')
+         d.applied=true
+       }finally{
+         if(replacing&&!d.applied)await persist(dest,previous||null)
+       }
+       if(gen!==token||me!==actor())return
        if(key!=='photo'&&start.startsWith('photo'))persist(dest,null).catch(()=>{})
        if(d.file&&key==='photo'&&!d.empty){
          serial++;if(photoURL)URL.revokeObjectURL(photoURL)

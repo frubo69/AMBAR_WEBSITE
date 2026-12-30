@@ -2,18 +2,20 @@
 #amt .personLibrary{min-width:0;width:100%;padding-block:16px 18px;--shInk:#fcfcfe;--shHint:#a6a6af;--shBlue:var(--pBlue,#559dfb)}
 @container amteam (max-height:490px) and (min-width:620px){#amt .personLibrary{padding-top:3px}}
 #amt .personLibrary .shTabs{
- position:relative;display:flex;align-items:stretch;width:min(94%,418px);margin:0 auto 15px;padding:3px;height:44px;
- border-radius:99px;background:linear-gradient(180deg,#ffffff0b,#fff0 50%,#ffffff05),#1e1e21;
- box-shadow:inset 0 1px 1px #ffffff38,inset 0 -1px 1px #ffffff27,inset 0 0 1px #ffffff30;isolation:isolate
+ position:relative;width:min(94%,418px);margin:0 auto 15px;padding:3px;height:44px;
+ border-radius:99px;isolation:isolate;overflow:clip;touch-action:pan-y;
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
 }
-#amt .personLibrary .shTabs i{
- position:absolute;z-index:-1;inset:3px auto 3px 0;width:20%;border-radius:99px;pointer-events:none;
- background:linear-gradient(156deg,#111113,#0d0d0f);box-shadow:0 1px 1px #ffffff0f,0 1px 8px #0001;
- transition:transform .32s cubic-bezier(.15,.83,.26,1),width .29s cubic-bezier(.15,.83,.26,1)
+#amt .personLibrary .shTabs .tabItems{display:flex}
+#amt .personLibrary .shTabs .tabLens{inset:3px auto 3px 3px;transform:none;width:0}
+#amt .personLibrary .shTabs:is(.isLifting,.isTravelling) .tabLens{will-change:transform}
+#amt .personLibrary .shTab{
+ flex:1 1 auto;padding:0 2px;color:#ebebef;white-space:nowrap;letter-spacing:-.24px;line-height:1.15;
+ font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-weight:500;border-radius:99px;touch-action:pan-y
 }
-#amt .personLibrary .shTab{flex:1 1 auto;padding:0 2px;color:#ebebef;white-space:nowrap;letter-spacing:-.24px;font-weight:595;line-height:1.15;border-radius:99px}
-#amt .personLibrary .shTab[aria-selected=true]{color:white}
-#amt .personLibrary .shTab:active{transform:scale(.94)}
+#amt .personLibrary .shTabs:not(.isLifting) [aria-selected=true],#amt .personLibrary .shTab.isTarget{color:#fff}
+#amt .personLibrary .shTab:active{transform:none;opacity:1}
+#amt .personLibrary .shTabs.isLifting .shTab{cursor:grabbing}
 #amt .personLibrary .shEmpty{font-size:14px;color:var(--shHint);display:grid;place-items:center;min-height:110px;text-align:center;padding:20px}
 #amt .personLibrary .shGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5px}
 #amt .personLibrary .shTile{
@@ -71,6 +73,6 @@
 #amt .personLibrary .shStage :is(img,video){width:100%;height:100%;object-fit:contain;animation:teamSharedIn .18s ease-out}
 @keyframes teamSharedIn{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){
- #amt .personLibrary .shTabs i,#amt .personLibrary .shLetters svg{transition:none}
+ #amt .personLibrary .shLetters svg{transition:none}
  #amt .personLibrary :is(.shViewer,.shTranscript,.shCaption),#amt .personLibrary :is(.shTile,.shStage) :is(img,video){animation:none}
 }

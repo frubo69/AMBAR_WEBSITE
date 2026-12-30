@@ -1,6 +1,6 @@
 // Adapted from AMBAR Calls. Keep the journal mounted and never open a thread here.
-function wireCallProfile({root,signal,host,getData,ava,icon,esc,day,now,role,duration,motion,reduced,haptic,canCall,dial,onReturn}){
- const base=root.querySelector('.layout')
+function wireCallProfile({root,signal,host,getData,ava,icon,esc,day,now,role,duration,motion,reduced,haptic,canCall,dial,select,onReturn}){
+ const base=root.querySelector('.layout'),detail=base.querySelector('.hubDetail')
  let current
  const person=id=>getData()?.users.find(u=>u.id===id)
  const control=(key,label,glyph)=>'<button type="button" class="cursor-interaction" data-cp="'+key+'" aria-label="'+esc(label)+'">'+glyph+'</button>'
@@ -12,7 +12,7 @@ function wireCallProfile({root,signal,host,getData,ava,icon,esc,day,now,role,dur
    return '<ol>'+log.map(r=>{
      const video=r.kind==='video',out=r.direction==='out',lost=r.result==='missed'
      const label=({missed:'Пропущенный',cancelled:'Вызов отменён',declined:'Отклонён',answered:out?'Исходящий':'Входящий'})[r.result]||'Вызов'
-     const glyph=lost?missed:icon(video?'HubVideo':out?'ArrowOut':'ArrowIn',19)
+     const glyph=lost?missed:icon(video?'CallCamera':out?'ArrowOut':'ArrowIn',19)
      const details=[day(r.ts),video?'Видео':'',r.result==='answered'&&r.duration>0?duration(Math.floor(r.duration)):''].filter(Boolean).join(' · ')
      return '<li'+(lost||r.result==='declined'?' class="cpLost"':'')+'>'+glyph+'<span><b>'+esc(label)+'</b><small>'+esc(details)+'</small></span><time>'+esc(now(r.ts))+'</time></li>'
    }).join('')+'</ol>'
@@ -95,7 +95,7 @@ function wireCallProfile({root,signal,host,getData,ava,icon,esc,day,now,role,dur
    clearTimeout(s.timer)
    s.slide?.cancel()
    s.el.remove()
-   base.inert=false
+   select(null)
  }
  function back(){
    const s=current
@@ -148,17 +148,29 @@ function wireCallProfile({root,signal,host,getData,ava,icon,esc,day,now,role,dur
      el.style.transform=''
    }
  }
- function open(id){
+ function open(id,origin=document.activeElement){
    const actor=getData()?.me
-   if(current||signal.aborted||base.inert||!actor||id===actor||!person(id))return
+   if(signal.aborted||base.inert||!actor||id===actor||!person(id))return
+   const replacing=!!current
+   if(replacing){
+     if(!detail.clientWidth)return
+     if(current.id===id&&!current.closing){
+       current.origin=origin
+       select(id,origin,current.el)
+       current.el.scrollTo({top:0,behavior:reduced()?'instant':'smooth'})
+       current.el.focus({preventScroll:true})
+       return
+     }
+     release()
+   }
    const el=document.createElement('section'),$=selector=>el.querySelector(selector)
-   const s=current={el,$,id,actor,origin:document.activeElement,button:key=>$('[data-cp="'+key+'"]')}
-   base.inert=true
+   const s=current={el,$,id,actor,origin,button:key=>$('[data-cp="'+key+'"]')}
    el.className='callProfile scroll'
    el.setAttribute('aria-label','Профиль в звонках')
+   el.tabIndex=-1
    el.innerHTML=`<div class="cpBody">
      <header class="cpTop">
-       ${control('back','Назад к звонкам',icon('ChevronLeft',25))}
+       ${control('back','Назад к звонкам',icon('ChevronLeft',25)+'<span>Звонки</span>')}
        <span class="cpBadge" aria-hidden="true"></span>
        ${control('favorite','В избранное',icon('Star',21))}
      </header>
@@ -170,9 +182,9 @@ function wireCallProfile({root,signal,host,getData,ava,icon,esc,day,now,role,dur
            <p><span class="cpRole"></span><span class="cpPresence"></span></p>
          </div>
          <div class="cpButtons">
-           ${control('video','Видео',icon('HubVideo',24))}
-           ${control('audio','Позвонить',icon('PhoneTab',24))}
-           ${control('resume','Вернуться к звонку',icon('PhoneTab',24))}
+           ${control('video','Видео',icon('CallCamera',24)+'<span>Видео</span>')}
+           ${control('audio','Позвонить',icon('CallHandset',24)+'<span>Позвонить</span>')}
+           ${control('resume','Вернуться к звонку',icon('CallHandset',24)+'<span>Вернуться к звонку</span>')}
          </div>
        </div>
        ${control('quick','Быстрый вызов',zap+'Быстрый вызов<i aria-hidden="true"></i>')}
@@ -188,9 +200,12 @@ function wireCallProfile({root,signal,host,getData,ava,icon,esc,day,now,role,dur
    el.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();back()}}
    edge(s)
    root.append(el)
+   select(id,origin,el)
    update()
-   s.button('back').focus({preventScroll:true})
-   s.slide=motion(el,[{transform:'translateX(100%)'},{transform:'none'}],310,{easing:'cubic-bezier(.22,.74,.19,1)'})
+   el.focus({preventScroll:true})
+   if(replacing){
+     for(const part of ['.cpHero','.cpTimeline'])motion($(part),[{transform:'translateX(12px)'},{transform:'none'}],180)
+   }else s.slide=motion(el,[{transform:'translateX(100%)'},{transform:'none'}],310,{easing:'cubic-bezier(.22,.74,.19,1)'})
  }
  signal.addEventListener('abort',release,{once:true})
  return {open,active:()=>!!current,back,release,update}

@@ -13,13 +13,16 @@ async function staffCopy(value,allowExternal,notify){
  catch{notify('Не удалось скопировать')}
 }
 
-function accountRow(user,{ava,btn,esc,icon}){
- if(!user)return ''
+// Keep the button mounted through tab changes, polling and username edits.
+function updateAccountButton(button,user,ava){
+ button.hidden=!user
+ if(!user){button._avatar=null;button.replaceChildren();button.removeAttribute('aria-label');return}
  const handle=String(user.username||'').replace(/^@/,'')
  const note=handle?'@'+handle:'Выбрать имя пользователя'
- return btn('myAccount','Мой профиль · '+note,ava(user,45)+
-   '<span class="col"><strong class="ell">Мой профиль</strong><small class="ell">'+esc(note)+'</small></span>'+
-   icon('SquarePen',20),'accountRow')
+ const label='Мой профиль · '+user.name+' · '+note
+ const content=ava(user,45)
+ if(button.getAttribute('aria-label')!==label)button.setAttribute('aria-label',label)
+ if(button._avatar!==content){button.innerHTML=content;button._avatar=content}
 }
 
 function accountDialog({dialog,db,me,get,esc,icon,ava,root,act,announce,allowExternal=false}){

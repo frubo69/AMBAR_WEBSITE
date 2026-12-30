@@ -1,12 +1,56 @@
-#amt .accountRow{
- display:flex;align-items:center;text-align:left;gap:12px;width:100%;margin:1px 0 0;padding:10px 0 12px;
- box-shadow:inset 0 -1px 0 #ffffff17
+/* Each directory row opens one contact. */
+#amt .layout[data-view=contacts] .hubPane{
+ container:directory / inline-size;--page:#000;--hub-pad:16px;--directory-face:52px;--directory-gap:12px;
+ background:var(--header)
 }
-#amt .accountRow>svg{margin:0 10px 0 auto;color:var(--blue)}
-#amt .accountRow strong,#amt .accountIdentity strong{font-size:16.5px;font-weight:720;letter-spacing:-.34px}
-#amt .accountRow small,#amt .accountIdentity small{font-size:13px;font-weight:530;line-height:1.45;letter-spacing:-.15px;color:#adaeba}
-#amt .accountRow:active{opacity:.68;transform:scale(.994)}
-#amt .panel:has(.accountForm){background:#1b1b20}
+#amt .layout[data-view=contacts] .hubScroll{background:var(--page);overflow-x:hidden}
+#amt .contactTop{
+ margin-inline:calc(-1 * var(--hub-pad));padding:0 var(--hub-pad) 11px;background:var(--header)
+}
+#amt .layout .contactRows .hubPerson strong{
+ font-size:17px;font-weight:var(--title-weight);letter-spacing:-.32px;line-height:21px
+}
+#amt .layout .contactRows .hubPerson small{
+ font-size:15px;font-weight:400;line-height:20px;letter-spacing:-.17px;color:var(--muted)
+}
+#amt .contactTools{display:flex;align-items:center;gap:8px}
+#amt .contactTools .contactFilter{flex:1;margin:0;height:42px}
+#amt .contactTools .contactFilter button{font-size:15px;font-weight:var(--label-weight)}
+#amt .contactFilter b{
+ font-size:12px;line-height:18px;min-width:18px;text-align:center;padding:0 4px;
+ border-radius:12px;font-weight:500;letter-spacing:0;color:#fff;background:#ffffff25;transition:background .18s
+}
+#amt .contactFilter :is([aria-pressed=true],.isTarget) b{background:var(--action)}
+#amt .orderLabel{
+ display:grid;place-items:center;position:relative;width:42px;height:42px;border-radius:50%;
+ color:#f1f1f4;transition:transform .23s
+}
+#amt .orderLabel:active{transform:scale(.95)}
+#amt .orderLabel.sorted{color:var(--blue)}
+#amt .contactOrder{position:absolute;inset:-1px;width:44px;height:44px;opacity:0;cursor:pointer;font-size:16px}
+#amt .orderLabel:has(:focus-visible){outline:2px solid var(--blue);outline-offset:2px}
+#amt .contactRows .hubLine{min-height:72px;gap:0}
+#amt .contactRows .hubLine:after{left:calc(var(--directory-face) + var(--directory-gap));right:calc(-1 * var(--hub-pad));background:#ffffff24;transform:scaleY(.7)}
+#amt .contactRows .hubLine:last-child:after{display:none}
+#amt .layout .contactRows .hubPerson{gap:var(--directory-gap);min-height:72px}
+#amt .contactRows .hubPerson .ava{--av:var(--directory-face)!important}
+#amt .contactRows .ava.online:after{width:22%;height:22%;background:#42ca93}
+@container directory (width < 356px){
+ #amt .layout[data-view=contacts] .hubScroll{--directory-gap:10px;--directory-face:46px}
+ #amt .layout .contactRows .hubPerson strong{font-size:16px}
+ #amt .layout .contactRows .hubPerson small,#amt .contactTools .contactFilter button{font-size:14px}
+ #amt .contactRows .hubLine,#amt .layout .contactRows .hubPerson{min-height:64px}
+}
+@container amteam (min-width:700px) and (aspect-ratio >= 1/1){
+ #amt .layout[data-view=contacts] .hubPane{--hub-pad:13px}
+}
+@container amteam (max-height:490px){
+ #amt .layout[data-view=contacts] .hubHead{padding-block:3px;min-height:50px}
+ #amt .layout[data-view=contacts] .hubFind{height:34px;margin-bottom:6px}
+}
+#amt .accountIdentity>svg{margin-left:auto;color:var(--blue)}
+#amt .accountIdentity strong{font-size:16.5px;font-weight:var(--title-weight);letter-spacing:-.34px}
+#amt .accountIdentity small{font-size:13px;font-weight:530;line-height:1.45;letter-spacing:-.15px;color:#adaeba}
 #amt .accountForm{min-height:0;max-width:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:1px 2px 2px}
 #amt .accountIdentity{display:flex;align-items:center;text-align:left;gap:11px;width:100%;padding:0 5px 16px}
 #amt .accountIdentity svg{color:var(--blue);margin:0 6px}
@@ -19,7 +63,7 @@
 #amt .accountField .accountInput{font-size:16px;flex:1;align-self:stretch;color:#f5f5f8;caret-color:var(--blue);outline:none;min-width:0}
 #amt .accountHelp,#amt .accountError{display:block;padding:7px 6px 0;min-height:40px;color:#afafbd;line-height:1.4;font-size:12px}
 #amt .accountError{color:var(--red)}
-#amt .accountSave{margin-top:12px;min-height:46px;width:100%;border-radius:26px;font-size:15px;font-weight:690;color:#fff;background:#317bea;box-shadow:inset 0 1px 0 #ffffff34}
+#amt .accountSave{margin-top:12px;min-height:46px;width:100%;border-radius:26px;font-size:15px;font-weight:var(--label-weight);color:#fff;background:var(--action);box-shadow:inset 0 1px 0 #ffffff34}
 #amt .accountSave:disabled{background:#ffffff12;color:#b5b6c3;opacity:1;box-shadow:none}
 @container amteam (max-height:430px){
  #amt .accountIdentity{padding-bottom:8px}

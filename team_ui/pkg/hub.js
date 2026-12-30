@@ -1,8 +1,46 @@
 // Directory, call journal and persistent tab bar. Rows reference staff IDs, never phone numbers.
-function wireHub({root,host,profile,dial,$,$$,btn,ib,ava,icon,esc,day,now,role,lastSeen,duration,match,empty,motion,getData,signal,showRoom,closeOverlay,haptic,announce}){
+function teamPlaceholder(icon,view){
+ const chat=view==='chats'
+ const glyph=chat?'ChatTab':view==='calls'?'PhoneTab':'BookTab'
+ return '<div class="teamPlaceholder">'+icon(glyph,18)+(chat?'Выберите чат':'Выберите контакт')+'</div>'
+}
+
+function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day,now,role,lastSeen,duration,match,empty,motion,getData,signal,showRoom,closeOverlay,haptic,announce}){
  const tabs=[['contacts','Контакты','BookTab'],['calls','Звонки','PhoneTab'],['chats','Чаты','ChatTab']]
  let view='calls',missed=false,search='',last='',displayed='',latest=null
- const layout=$('.layout'),pane=$('.hubPane'),nav=$('.hubTabs')
+ const layout=$('.layout'),pane=$('.hubPane'),nav=$('.hubTabs'),dock=$('.hubDock'),account=$('.accountDock'),detail=$('.hubDetail')
+ let selected=null
+ function markContact(){
+   const previous=pane.querySelector(':is(.hubPerson,.favorite)[aria-current=true]')
+   const candidates=selected?$$('.hubPerson,.favorite',pane).filter(el=>el.dataset.action==='contact:'+selected.id):[]
+   const active=candidates.find(el=>el.dataset.call===selected?.stamp)
+     ||candidates.find(el=>el.classList.contains('hubPerson'))||candidates[0]
+   if(active===previous)return
+   previous?.removeAttribute('aria-current')
+   active?.setAttribute('aria-current','true')
+ }
+ // Only lock the list when the detail actually covers it. The CSS
+ // container query controls both layout and focus after a rotation.
+ function resize(){
+   if(!selected)return
+   const compact=!detail.clientWidth
+   if(compact&&(dock.contains(document.activeElement)||pane.contains(document.activeElement))){
+     selected.screen.focus({preventScroll:true})
+   }
+   pane.inert=dock.inert=compact
+ }
+ function selectContact(id,origin,screen){
+   selected=id?{id,stamp:origin?.dataset.call,screen}:null
+   detail.inert=!!selected
+   if(selected){
+     detail.setAttribute('aria-hidden','true')
+     resize()
+   }else{
+     pane.inert=dock.inert=false
+     detail.removeAttribute('aria-hidden')
+   }
+   markContact()
+ }
  let external,scroll={contacts:0,calls:0}
  nav.innerHTML='<i class="tabLens" aria-hidden="true"><canvas></canvas></i><div class="tabItems">'+tabs.map(([tab,name,glyph])=>btn('tab:'+tab,name,`<span class="tabIcon">${icon(glyph,25)}<b hidden></b></span>${name}`,'hubTab',`data-tab="${tab}"`)).join('')+'</div>'
  // The count and label stay fixed while individual shapes settle into place.
@@ -29,6 +67,21 @@ function wireHub({root,host,profile,dial,$,$$,btn,ib,ava,icon,esc,day,now,role,l
    }
  }
  const thumb=wireTabLens({nav,signal,haptic})
+ // Keep both segments mounted while the list changes. Pointer capture, focus
+ // and the optical map survive incoming calls and rapid changes of direction.
+ const callFilter=document.createElement('div')
+ callFilter.className='callFilter'
+ callFilter.setAttribute('role','group')
+ callFilter.setAttribute('aria-label','Показать звонки')
+ callFilter.innerHTML='<i class="tabLens filterLens" aria-hidden="true"><canvas></canvas></i><div class="tabItems">'+
+   btn('filterLog:all','Все звонки','Все')+btn('filterLog:missed','Пропущенные','Пропущенные<b hidden></b>')+'</div>'
+ const filterThumb=wireTabLens({nav:callFilter,signal,haptic,initial:0,scrollable:true})
+ const segments=$$('button',callFilter),badge=$('b',callFilter)
+ const favorites=document.createElement('section'),callRows=document.createElement('div')
+ favorites.className='favs'
+ callRows.className='callRows'
+ let lastFavorites='',order='name'
+
  const enabled=(uid,kind='audio')=>!!(host.onCall&&host.canCall?.(uid,kind)&& (kind!=='video'||host.canVideo?.(uid)))
  const mark=(tab,n)=>{
    const badge=$('[data-tab="'+tab+'"] b',nav)
@@ -42,12 +95,18 @@ function wireHub({root,host,profile,dial,$,$$,btn,ib,ava,icon,esc,day,now,role,l
    if(i<0)return
    const prev=tabs.findIndex(([key])=>key===view),before=view
    if(before!==next){
+     if(before==='calls')filterThumb.reset()
+     if(before==='contacts')contactThumb.reset()
      if(before!=='chats')scroll[before]=$('.hubScroll')?.scrollTop||0
      search='';last='';displayed=''
    }
-   const start=animate&&before!==next?nav.getBoundingClientRect():null
+   const start=animate&&before!==next?dock.getBoundingClientRect():null
    view=next
    layout.dataset.view=view
+   // The app owns the layout of an externally mounted call journal.
+   const builtIn=view==='contacts'||view==='calls'&&!host.mountCalls&&!host.openCallProfile
+   layout.classList.toggle('withList',builtIn)
+   detail.innerHTML=builtIn?teamPlaceholder(icon,view):''
    pane.hidden=view==='chats'
    if(pane.hidden){external?.setVisible?.(false)}
    thumb.select(i,animate,start)
@@ -56,21 +115,76 @@ function wireHub({root,host,profile,dial,$,$$,btn,ib,ava,icon,esc,day,now,role,l
    if(animate&&before!==next){
      const x=prev<i?19:-19
      const dest=view==='chats'?$('.inbox'):pane
-     motion(dest,[{opacity:.42,transform:'translateX('+x+'px)'},{opacity:1,transform:'none'}],235)
+     if(dest.clientWidth<layout.clientWidth-1){
+       // A tablet changes the contents of the rail, never the divider or dock.
+       motion(dest,[{opacity:.68},{opacity:1}],180)
+     }else motion(dest,[{opacity:.42,transform:'translateX('+x+'px)'},{opacity:1,transform:'none'}],235)
    }
  }
  function update(unread){
    mark('chats',unread)
    render()
  }
- function actions(u){
-   const defs=[['dm:'+u.id,'Написать','MessageCircle']]
-   if(enabled(u.id))defs.push(['dial:'+u.id+':audio','Аудио','Phone'])
-   
-   return defs.map(([act,name,glyph])=>btn(act,name+' · '+u.name,icon(glyph,20),'ic hubQuick')).join('')
+ function sortContacts(a,b){
+   if(order==='online'&&!!a.online!==!!b.online)return a.online?-1:1
+   if(order==='role'){
+     const diff=role(a).localeCompare(role(b),'ru')
+     if(diff)return diff
+   }
+   return a.name.localeCompare(b.name,'ru')
+ }
+ // Keep the live counts and selection separate from the sorted rows.
+ const contactFilter=document.createElement('div')
+ contactFilter.className='contactFilter glass'
+ contactFilter.setAttribute('role','group')
+ contactFilter.setAttribute('aria-label','Показать контакты')
+ contactFilter.innerHTML='<i class="tabLens filterLens" aria-hidden="true"><canvas></canvas></i><div class="tabItems">'+
+   ['Все','В сети'].map((text,i)=>'<button type="button" data-directory="'+i+'">'+text+'<b></b></button>').join('')+'</div>'
+ const contactThumb=wireTabLens({nav:contactFilter,signal,haptic,initial:0,scrollable:true})
+ const filters=$$('button',contactFilter)
+ let onlineOnly=false
+ filters.forEach((button,i)=>{
+   button.onclick=()=>{
+     if(view!=='contacts'||onlineOnly===!!i)return
+     onlineOnly=!!i
+     contactThumb.select(i,true)
+     render()
+     $('.hubScroll').scrollTop=0
+     haptic()
+   }
+ })
+ function mountDirectory(list){
+   list.innerHTML=`<div class="contactTop">
+     <div class="contactTools">
+       <label class="orderLabel glass">
+         <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/></svg>
+         <select class="contactOrder" aria-label="Сортировка контактов">
+           <option value="name">По имени</option>
+           <option value="online">Сначала в сети</option>
+           <option value="role">По роли</option>
+         </select>
+       </label>
+     </div></div>
+     <div class="contactRows"></div>`
+   $('.contactTools',list).prepend(contactFilter)
+   const control=$('.contactOrder',list)
+   control.value=order
+   const caption=()=>{
+     control.parentNode.title='Сортировка · '+control.selectedOptions[0].textContent
+     control.parentNode.classList.toggle('sorted',order!=='name')
+   }
+   caption()
+   control.onchange=()=>{
+     order=control.value
+     caption()
+     render()
+     list.scrollTop=0
+     motion($('.contactRows',list),[{opacity:.62},{opacity:1}],160)
+   }
  }
  function render(){
    const data=getData();if(!data||signal.aborted)return
+   updateAccountButton(account,data.users.find(u=>u.id===data.me),ava)
    const users=data.users.filter(u=>u.id!==data.me)
    const index=new Map(users.map(u=>[u.id,u]))
    const all=host.getCalls?.()||[]
@@ -81,7 +195,7 @@ function wireHub({root,host,profile,dial,$,$$,btn,ib,ava,icon,esc,day,now,role,l
 
    
    if(view==='calls'&&host.mountCalls){
-     if(!latest){latest=document.createElement('div');latest.className='callMount';pane.append(latest);external=host.mountCalls(latest,{showContact:profile,onCall:dial,signal})}
+     if(!latest){latest=document.createElement('div');latest.className='callMount';pane.append(latest);external=host.mountCalls(latest,{showContact:profile,onCall:dial,signal,leaveSection:host.leaveSection})}
      latest.hidden=false;external?.setVisible?.(true)
      for(const el of Array.from(pane.children))if(el!==latest)el.remove()
      displayed='external';return
@@ -93,17 +207,19 @@ function wireHub({root,host,profile,dial,$,$$,btn,ib,ava,icon,esc,day,now,role,l
      const video=c.kind==='video',out=c.direction==='out',bad=c.result==='missed'||c.result==='declined'
      const caption=({missed:'Пропущенный',cancelled:'Отменён',declined:'Отклонён'})[c.result]||(out?'Исходящий':'Входящий')
      const meta=caption+(c.result==='answered'&&c.duration>0?' · '+duration(c.duration):'')
-     const kind=video?'video':'audio',target=enabled(c.user,kind)?btn('dial:'+u.id+':'+kind, (video?'Видеозвонок':'Позвонить')+' · '+u.name,icon(video?'HubVideo':'Phone',20),'ic hubQuick'):''
+     const kind=video?'video':'audio',target=enabled(c.user,kind)?btn('dial:'+u.id+':'+kind, (video?'Видеозвонок':'Позвонить')+' · '+u.name,icon(video?'CallCamera':'CallHandset',20),'ic hubQuick'):''
      const lead=ava(u,46)
-     const copy=`${lead}<span class="col"><strong class="ell">${esc(u.name)}</strong><small class="ell">${icon(video?'HubVideo':out?'ArrowOut':'ArrowIn',14)+meta}</small></span><time>${now(c.ts)}</time>`
-     return `<div class="hubLine ${bad?'lost':''}">${btn('contact:'+u.id,u.name+' · '+meta,copy,'hubPerson')}${target}</div>`
+     const copy=`${lead}<span class="col"><strong class="ell">${esc(u.name)}</strong><small class="ell">${icon(video?'CallCamera':out?'ArrowOut':'ArrowIn',14)+meta}</small></span><time>${now(c.ts)}</time>`
+     return `<div class="hubLine ${bad?'lost':''}">${btn('contact:'+u.id,u.name+' · '+meta,copy,'hubPerson','data-call="'+c.ts+'"')}${target}</div>`
    }
    if(displayed!==key){
      for(const el of Array.from(pane.children))if(el!==latest)el.remove()
      displayed=key;last=''
      const hdr=
-       '<span></span><h1>'+(isCalls?'Звонки':'Контакты')+'</h1>'+ib(isCalls?'directory':'newDirect',isCalls?'Выбрать контакт':'Новый чат',isCalls?'AddCall':'SquarePen','glass',21)
+       (exitButton||'<span></span>')+'<h1>'+(isCalls?'Звонки':'Контакты')+'</h1>'+ib(isCalls?'directory':'newDirect',isCalls?'Выбрать контакт':'Новый чат',isCalls?'AddCall':'SquarePen','glass',21)
      pane.insertAdjacentHTML('beforeend',`<div class="hubHead">${hdr}</div>${'<label class="find hubFind">'+icon('Search',18)+'<input type="search" aria-label="'+(isCalls?'Поиск звонков':'Поиск контактов')+'" placeholder="Поиск" maxlength="160" autocomplete="off"></label>'}<div class="scroll hubScroll"></div>`)
+     if(isCalls)$('.hubScroll').append(favorites,callFilter,callRows)
+     else mountDirectory($('.hubScroll'))
      const input=$('.hubFind input')
      if(input){input.value=search;input.oninput=()=>{search=input.value;render();$('.hubScroll').scrollTop=0}}
    }
@@ -111,11 +227,25 @@ function wireHub({root,host,profile,dial,$,$$,btn,ib,ava,icon,esc,day,now,role,l
    if(isCalls){
      const quick=data.users.find(u=>u.id===data.me)?.role==='star'?host.getQuickCall?.():null
      const fav=[...new Set([quick,...(host.getFavorites?.()||[])])].map(id=>index.get(id)).filter(Boolean)
-     if(!search&&fav.length)html+='<section class="favs">'+fav.map(u=>{
+     const favoriteRows=search?'':fav.map(u=>{
        const item=btn('contact:'+u.id,u.name,ava(u,57).replace('ava ',u.online?'ava online ':'ava ')+'<span class="ell">'+esc(u.name)+'</span>','favorite')
        return u.id===quick&&enabled(u.id)&&!host.isCallActive?.()?'<div class="speedContact">'+item+btn('dial:'+u.id+':audio','Быстрый вызов · '+u.name,icon('Zap',14),'speedDial')+'</div>':item
-     }).join('')+'</section>'
-     if(log.length)html+=`<div class="callFilter ${missed?'onlyMissed':''}"><span class="filterLens" aria-hidden="true"></span>${btn('filterLog:all','Все звонки','Все','','aria-pressed="'+!missed+'"')}${btn('filterLog:missed','Пропущенные','Пропущенные'+(missedCount?' <b>'+missedCount+'</b>':''),'','aria-pressed="'+missed+'"')}</div>`
+     }).join('')
+     if(lastFavorites!==favoriteRows){
+       const focus=document.activeElement,action=favorites.contains(focus)&&focus.dataset.action
+       favorites.innerHTML=lastFavorites=favoriteRows
+       if(action)$$('[data-action]',favorites).find(el=>el.dataset.action===action)?.focus({preventScroll:true})
+     }
+     favorites.hidden=!favoriteRows
+     callFilter.hidden=!log.length
+     segments[0].setAttribute('aria-pressed',String(!missed))
+     segments[1].setAttribute('aria-pressed',String(missed))
+     badge.hidden=!missedCount
+     const count=missedCount>999?'999+':String(missedCount)
+     if(badge.textContent!==count){
+       badge.textContent=count
+       segments[1].setAttribute('aria-label',missedCount?'Пропущенные, '+missedCount:'Пропущенные')
+     }
      for(const c of log){
        const u=index.get(c.user)
        if((!byName(u)||missed&&c.result!=='missed'))continue
@@ -125,24 +255,44 @@ function wireHub({root,host,profile,dial,$,$$,btn,ib,ava,icon,esc,day,now,role,l
      }
      if(!date)html+=empty(search?'Ничего не найдено':missed?'Нет пропущенных звонков':'Пока нет звонков','Phone')+(!search&&!missed?btn('directory','Открыть контакты','Открыть контакты','directoryLink glass'):'')
    }else{
-     if(!search)html+=accountRow(data.users.find(u=>u.id===data.me),{ava,btn,esc,icon})
+     $('.contactTop').hidden=!!search
+     filters.forEach((button,i)=>{
+       button.setAttribute('aria-pressed',String(onlineOnly===!!i))
+       const count=i?users.filter(u=>u.online).length:users.length
+       const badge=$('b',button)
+       if(badge.textContent!==String(count))badge.textContent=String(count)
+     })
+     // Searching always spans the whole directory, even with the online filter selected.
+     const people=users.filter(u=>byName(u)&&(search||!onlineOnly||u.online)).sort(sortContacts)
      let letter=''
-     for(const u of users.filter(byName).sort((a,b)=>a.name.localeCompare(b.name,'ru'))){
-       const key=Array.from(u.name.trim())[0]?.toLocaleUpperCase()||'#'
-       if(key!==letter)html+='<h3 class="hubGroup">'+esc(letter=key)+'</h3>'
-       html+=`<div class="hubLine">${btn('contact:'+u.id,u.name,ava(u,45).replace('ava ',u.online?'ava online ':'ava ')+`<span class="col"><strong class="ell">${esc(u.name)}</strong><small class="ell">${esc(role(u))}${u.online?' · <span class="onlineText">в сети</span>':''}</small></span>`,'hubPerson')}${actions(u)}</div>`
+     for(const u of people){
+       // Retain alphabetical landmarks in longer directories.
+       if(order==='name'&&!search&&people.length>12){
+         const key=Array.from(u.name.trim())[0]?.toLocaleUpperCase()||'#'
+         if(key!==letter)html+='<h3 class="hubGroup">'+esc(letter=key)+'</h3>'
+       }
+       const label=[u.name,role(u),u.online?'в сети':''].filter(Boolean).join(' · ')
+       const lead=ava(u,50).replace('ava ',u.online?'ava online ':'ava ')
+       const copy=lead+'<span class="col"><strong class="ell">'+esc(u.name)+'</strong><small class="ell">'+esc(role(u))+'</small></span>'
+       html+='<div class="hubLine">'+btn('contact:'+u.id,label,copy,'hubPerson')+'</div>'
      }
-     if(!letter)html=empty(search?'Ничего не найдено':'Нет доступных контактов','UsersRound')
+     if(!people.length)html=empty(search?'Ничего не найдено':onlineOnly?'Сейчас никого нет в сети':'Нет доступных контактов','UsersRound')
    }
    if(html!==last){
      const list=$('.hubScroll'),y=last?list.scrollTop:(scroll[view])
-     const focus=document.activeElement,action=list.contains(focus)&&focus.dataset.action
-     list.innerHTML=last=html;list.scrollTop=y
-     if(action)$$('[data-action]',list).find(el=>el.dataset.action===action)?.focus({preventScroll:true})
+     const rows=isCalls?callRows:$('.contactRows',list)
+     const focus=document.activeElement,action=rows.contains(focus)&&focus.dataset.action
+     rows.innerHTML=last=html;list.scrollTop=y
+     if(action)$$('[data-action]',rows).find(el=>el.dataset.action===action)?.focus({preventScroll:true})
    }
+   if(selected)markContact()
  }
  function reset(){
+   selected=null;order='name'
    thumb.reset()
+   filterThumb.select(0,false)
+   onlineOnly=false;contactThumb.select(0,false)
+   favorites.replaceChildren();callRows.replaceChildren();lastFavorites=''
    scroll={contacts:0,calls:0};search='';last='';missed=false;displayed=''
    if(latest){external?.destroy?.();latest.remove();latest=external=null}
  }
@@ -154,16 +304,14 @@ function wireHub({root,host,profile,dial,$,$$,btn,ib,ava,icon,esc,day,now,role,l
    haptic();showTab(tab)
  }
  function filter(k){
-   const old=$('.callFilter')
-   missed=k==='missed';render()
-   const next=$('.callFilter')
-   if(old!==next&&next){
-     const x=missed?'-100%':'100%'
-     motion($('.filterLens',next),[{transform:'translateX('+x+')'},{transform:'none'}],305)
-     motion($('.hubScroll'),[{opacity:.69},{opacity:1}],215)
-   }
+   const next=k==='missed'
+   if(next===missed||view!=='calls')return
+   missed=next
+   filterThumb.select(Number(missed),true)
+   render()
+   motion(callRows,[{opacity:.69},{opacity:1}],215)
  }
  signal.addEventListener('abort',reset,{once:true})
- return {showTab,change,filter,update,enabled,reset,render,page:()=>view}
+ return {showTab,change,filter,update,enabled,reset,render,selectContact,resize,page:()=>view}
 }
 

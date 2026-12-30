@@ -9,34 +9,44 @@ function wireInboxTools({root,signal,btn,icon,esc,unreadCount,haptic,motion,redu
  const item=r=>({room:r.id,before:r.messages.at(-1)?.id||0})
  const unread=r=>r.manualUnread||unreadCount(r)
  const on=(el,key,fn,opts={})=>el.addEventListener(key,fn,{...opts,signal})
- let visible=[],archived=false,editing=false,available=false,lastUndo,timer,confirmItems,pull,shown=false,actor
+ let visible=[],eligible=[],archived=false,editing=false,available=false,lastUndo,timer,confirmItems,pull,shown=false,collapsedEmpty=false,actor
  const read=tools.querySelector('[data-action=roomsRead]'),archive=tools.querySelector('[data-action=roomsArchive]'),remove=tools.querySelector('[data-action=roomsDelete]')
  function clearUndo(){
    clearTimeout(timer);lastUndo=null;undo.hidden=true
  }
  function reset(){
-   clearUndo();picked.clear();confirmItems=null;pull=null;shown=false
+   clearUndo();picked.clear();confirmItems=null;pull=null;shown=false;collapsedEmpty=false
    ghost?.remove();ghost=null;inbox.style.zIndex=''
    rows.style.removeProperty('--pull')
    rows.classList.remove('hasArchive','pulling')
  }
  on(signal,'abort',reset)
- function update(user,editingNow,inArchive,list,hasArchive){
+ function update(user,editingNow,inArchive,list,hasArchive,availableRooms){
    if(actor!==user){reset();actor=user}
-   visible=list;archived=inArchive;available=hasArchive
+   visible=list;eligible=availableRooms;archived=inArchive;available=hasArchive
    if(!editingNow||editing!==editingNow){picked.clear();confirmItems=null}
    editing=editingNow
    if(lastUndo&&(editing||archived&&!lastUndo.restore))clearUndo()
-   if(!archived&&!visible.length&&available)shown=true
+   if(available&&visible.length)collapsedEmpty=false
+   if(available&&!visible.length&&!collapsedEmpty)shown=true
    rows.classList.toggle('hasArchive',shown&&available)
    if(!available&&pull)settle(false)
+   // Filters only change what is visible. Keep the original read boundary of each pick.
+   if(picked.size){
+     const ids=new Set(eligible.map(r=>r.id))
+     for(const id of picked.keys())if(!ids.has(id))picked.delete(id)
+   }
+   const edit=inbox.querySelector('.editRooms')
+   tools.classList.toggle('hasSelection',!!picked.size)
+   if(picked.size)edit.dataset.count=String(picked.size)
+   else delete edit.dataset.count
    if(!editing)return
-   const ids=new Set(visible.map(r=>r.id))
-   for(const id of picked.keys())if(!ids.has(id))picked.delete(id)
-   read.textContent=picked.size?'Прочитать':'Прочитать все'
-   read.disabled=!visible.some(r=>(!picked.size||picked.has(r.id))&&unread(r))
+   edit.setAttribute('aria-label',picked.size?'Готово · Выбрано чатов '+picked.size:'Готово')
+   read.title=picked.size?'Прочитать':'Прочитать все'
+   read.setAttribute('aria-label',read.title)
+   read.disabled=picked.size?!eligible.some(r=>picked.has(r.id)&&unread(r)):!visible.some(unread)
    archive.textContent=archived?'Вернуть':'В архив'
-   for(const b of [archive,read])b.setAttribute('aria-label',b.textContent)
+   archive.setAttribute('aria-label',archive.textContent)
    archive.disabled=remove.disabled=!picked.size
  }
  function toggle(key){
@@ -48,7 +58,7 @@ function wireInboxTools({root,signal,btn,icon,esc,unreadCount,haptic,motion,redu
    haptic();refreshList()
    const b=Array.from(rows.querySelectorAll('.chatRow')).find(n=>n.dataset.rid===key)
    if(!root.classList.contains('pointerInput'))b?.focus({preventScroll:true})
-   if(picked.has(key))motion(b?.querySelector('.roomCheck'),[{transform:'scale(.64)'},{transform:'scale(1.1)',offset:.65},{transform:'none'}],260)
+   if(picked.has(key))motion(b?.querySelector('.roomCheck'),[{opacity:.6},{opacity:1}],120)
  }
  function offerUndo(items,restore=false){
    clearUndo()
@@ -74,7 +84,7 @@ function wireInboxTools({root,signal,btn,icon,esc,unreadCount,haptic,motion,redu
    if(!await act('roomsAction',{action:op,items}))return
    cleared(op,items)
    setEditRooms(false)
-   if(archived&&!visible.length)folder(false)
+   if(archived&&!eligible.length)folder(false)
    if(!undoing&&(op==='archive'||op==='restore')){
      if(op==='archive')hideArchive()
      offerUndo(items,op==='restore')
@@ -85,43 +95,56 @@ function wireInboxTools({root,signal,btn,icon,esc,unreadCount,haptic,motion,redu
    const names=recent.map(r=>esc(title(r))).join(', ')
    const count=recent.filter(unread).length
    const label='<span class="col"><strong>Архив</strong><span class="ell">'+names+'</span></span>'
-   return btn('archiveList','Архив','<i>'+icon('BoxIn',26)+'</i>'+label+(count?'<b>'+count+'</b>':''),'archiveLine')
+   const open=btn('archiveList','Архив','<i>'+icon('BoxIn',26)+'</i>'+label+(count?'<b>'+count+'</b>':''),'archiveLine')
+   const fold=btn('archiveHide','Скрыть архив',icon('ChevronUp',18),'archiveHide','title="Скрыть архив"')
+   return '<div class="archiveSlot" data-key="@archive">'+open+fold+'</div>'
  }
- // The row unfolds under the header. Scroll up to tuck it away again.
+ // Drag down at the top to reveal. Only a drag starting on the archive
+ // itself folds it interactively, leaving normal list scrolling untouched.
  function reveal(){
    if(!available||!canPull()||shown)return
-   shown=true;rails.close();rows.classList.add('hasArchive');haptic()
+   collapsedEmpty=false;shown=true;rails.close();rows.classList.add('hasArchive');haptic()
  }
  function hideArchive(){
    shown=false;rows.classList.remove('hasArchive')
  }
- function settle(open){
+ function dismiss(){
+   if(!available||!shown)return
+   if(rows.querySelector('.archiveSlot')?.contains(document.activeElement)){
+     rows.querySelector('.chatRow')?.focus({preventScroll:true})
+   }
+   collapsedEmpty=!visible.length;hideArchive();haptic()
+ }
+ function settle(commit){
+   const closing=pull?.closing
    pull=null;rows.classList.remove('pulling')
-   if(open)reveal()
+   if(commit)closing?dismiss():reveal()
    rows.style.removeProperty('--pull')
  }
- function start(x,y){
-   if(!available||!canPull()||shown||rows.scrollTop>0)return
-   pull={x,y,amount:0}
+ function start(x,y,target){
+   if(!available||!canPull()||rows.scrollTop>0)return
+   if(shown&&!target.closest('.archiveSlot'))return
+   pull={x,y,amount:0,closing:shown}
  }
  function drag(x,y){
    if(!pull)return
-   const dy=y-pull.y
-   if(!pull.amount){
+   const dy=(y-pull.y)*(pull.closing?-1:1)
+   if(!pull.moving){
      if(Math.max(Math.abs(x-pull.x),Math.abs(dy))<6)return
      if(dy<=0||Math.abs(x-pull.x)>dy*.85||rows.scrollTop>0)return settle(false)
-     rails.close();rows.classList.add('pulling')
+     rails.close();rows.classList.add('pulling');pull.moving=true
    }
    pull.amount=Math.max(0,dy)
-   rows.style.setProperty('--pull',Math.min(1,pull.amount/90))
+   const fraction=Math.min(1,pull.amount/(pull.closing?76:90))
+   rows.style.setProperty('--pull',String(pull.closing?1-fraction:fraction))
    return true
  }
  function finish(cancel=false){
-   if(pull)settle(!cancel&&pull.amount>=54)
+   if(pull)settle(!cancel&&pull.amount>=(pull.closing?28:54))
  }
  on(rows,'touchstart',e=>{
    if(e.touches.length!==1)return finish(true)
-   const t=e.touches[0];start(t.clientX,t.clientY)
+   const t=e.touches[0];start(t.clientX,t.clientY,e.target)
  },{passive:true})
  on(rows,'touchmove',e=>{
    if(e.touches.length!==1)return finish(true)
@@ -130,20 +153,29 @@ function wireInboxTools({root,signal,btn,icon,esc,unreadCount,haptic,motion,redu
  },{passive:false})
  on(rows,'touchend',()=>finish())
  on(rows,'touchcancel',()=>finish(true))
- on(rows,'pointerdown',e=>{if(e.pointerType==='mouse'&&!e.button)start(e.clientX,e.clientY)})
+ on(rows,'pointerdown',e=>{if(e.pointerType==='mouse'&&!e.button)start(e.clientX,e.clientY,e.target)})
  on(window,'pointermove',e=>{if(e.pointerType==='mouse'&&e.buttons===1)drag(e.clientX,e.clientY)})
  on(window,'pointerup',e=>{if(e.pointerType==='mouse')finish()})
  on(window,'pointercancel',e=>{if(e.pointerType==='mouse')finish(true)})
+ on(window,'blur',()=>finish(true))
+ on(window,'resize',()=>finish(true))
  on(rows,'focusin',e=>{if(e.target.matches('.archiveLine'))reveal()})
  on(rows,'wheel',e=>{
-   if(!e.ctrlKey&&!e.shiftKey&&e.deltaY<0&&-e.deltaY>Math.abs(e.deltaX)*1.5&&rows.scrollTop<=0)reveal()
- },{passive:true})
+   if(e.ctrlKey||e.shiftKey||rows.scrollTop>0||Math.abs(e.deltaY)<=Math.abs(e.deltaX)*1.5)return
+   if(e.deltaY<0)reveal()
+   else if(shown&&canPull()&&(e.target.closest('.archiveSlot')||rows.scrollHeight<=rows.clientHeight)){
+     if(e.cancelable)e.preventDefault()
+     dismiss()
+   }
+ },{passive:false})
  on(rows,'scroll',()=>{
-   if(available&&shown&&rows.scrollTop>90){
+   if(!available||!shown||pull)return
+   const height=rows.querySelector('.archiveSlot')?.offsetHeight
+   if(height&&rows.scrollTop>=height){
      const y=rows.scrollTop
      rows.classList.add('pulling')
      hideArchive()
-     rows.scrollTop=y-76
+     rows.scrollTop=y-height
      rows.classList.remove('pulling')
    }
  },{passive:true})
@@ -177,6 +209,6 @@ function wireInboxTools({root,signal,btn,icon,esc,unreadCount,haptic,motion,redu
    if(leaving)leaving.finished.then(done,done)
    else done()
  }
- return {update,toggle,action,archiveRow,offerUndo,hideArchive,transition,selected:key=>picked.has(key)}
+ return {update,toggle,action,archiveRow,archiveVisible:empty=>shown||(empty&&!collapsedEmpty),offerUndo,hideArchive,dismiss,transition,selected:key=>picked.has(key)}
 }
 

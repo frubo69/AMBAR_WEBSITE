@@ -1,5 +1,5 @@
 // One gesture at a time. Bind once per mount so swapping rooms never stacks listeners.
-function wireChatGestures({root,signal,icon,reduced,rails,allowReply,allowBack,reply,showList,options,heart,closePanel}){
+function wireChatGestures({root,signal,icon,reduced,rails,pager,allowReply,allowBack,reply,stopEntry,showList,options,heart,closePanel}){
  let drag=null,tap=null,suppress=false,coast=0,settle=0,finishing=null,wheelBlock=0,verticalUntil=0
  const listen=(el,name,fn,opts={})=>el.addEventListener(name,fn,{...opts,signal})
  const clearTap=()=>{clearTimeout(tap?.timer);tap=null}
@@ -7,7 +7,7 @@ function wireChatGestures({root,signal,icon,reduced,rails,allowReply,allowBack,r
  const translate=(node,x,y=0)=>{node.style.transform='translate3d('+x+'px,'+y+'px,0)'}
  const clamp=(n,max)=>Math.max(0,Math.min(n,max))
  function bubbleAt(node){
-   return node.closest('input,textarea,button:not(.media),a,audio,video,[contenteditable]')?null:node.closest('.bub:not(.removed)')
+   return node.closest('input,textarea,button:not(.media),a,audio,video,[contenteditable]')?null:node.closest('.bub')
  }
  function sameTap(e,b){
    return tap&&b&&b.closest('[data-mid]').dataset.mid===tap.key&&
@@ -31,25 +31,29 @@ function wireChatGestures({root,signal,icon,reduced,rails,allowReply,allowBack,r
  function inspect(e){
    const el=e.target
    if(el.closest('.fdLayer,.chatKinds,.themeStage,.profileScreen,.callMount,input,textarea,a,video,audio,[contenteditable],.mic,.recordArea'))return
-   const feed=el.closest('.feed'),scroll=el.closest('.scroll'),panel=el.closest('.panelTop')&&!el.closest('button')&&el.closest('.panel')
+   const shelf=el.closest('.inbox>.invShelf')
+   const feed=el.closest('.feed'),scroll=shelf?shelf.parentElement.querySelector('.rows'):el.closest('.scroll'),panel=el.closest('.panelTop')&&!el.closest('button')&&el.closest('.panel')
    if(!scroll&&!panel)return
    const b=feed&&bubbleAt(el)
    const edge=feed&&e.clientX-feed.getBoundingClientRect().left<=25
    const plain=feed&&!el.closest('.bub,.miniav,button,.reactions')
    const chat=el.closest('.chatRow[data-action^="room:"]')
-   return {scroll,panel,b,edge,plain,chat,mid:b&&+b.closest('[data-mid]').dataset.mid}
+   const inbox=scroll?.matches('.inbox>.rows')&&!el.closest('.swActions,.swipeRow[data-open]')
+   return {scroll,panel,b,edge,plain,chat,inbox,onArchive:!!el.closest('.archiveSlot'),mid:b&&+b.closest('[data-mid]').dataset.mid}
  }
  function setMode(d,x,y){
    if(Math.max(Math.abs(x),Math.abs(y))<7)return
    clearTimeout(d.timer);clearTap()
    if(Math.abs(x)>1.24*Math.abs(y)){
-     if(d.chat&&d.chat.isConnected&&rails.start(d)){
+     if(d.inbox&&pager()?.start(d)){
+       d.mode='folder'
+     }else if(d.chat&&d.chat.isConnected&&rails.start(d)){
        d.mode='rowActions'
      }else if(x>0&&(d.edge||d.plain)&&allowBack()){
        d.mode='back';d.room=d.scroll.closest('.room');d.layout=d.room.parentElement
        d.width=d.room.clientWidth
        d.layout.classList.add('revealing')
-       d.room.getAnimations?.().filter(a=>a.animationName==='teamSlide').forEach(a=>a.finish())
+       stopEntry()
      }else if(d.b&&d.b.isConnected&&allowReply(d.mid)){
        d.mode='reply';d.dir=Math.sign(x)
        d.row=d.b.closest('.line')
@@ -63,6 +67,8 @@ function wireChatGestures({root,signal,icon,reduced,rails,allowReply,allowBack,r
      }else d.mode='ignore'
    }else if(d.panel&&y>0){
      d.mode='dismiss'
+   }else if(d.onArchive){
+     d.mode='ignore' // The archive owns vertical drags on its row.
    }else if(d.pointer==='mouse'&&d.scroll){
      d.mode='scroll';d.top=d.scroll.scrollTop
    }else d.mode='ignore'
@@ -77,7 +83,9 @@ function wireChatGestures({root,signal,icon,reduced,rails,allowReply,allowBack,r
  function update(d,x,y){
    if(!d.mode)setMode(d,x,y)
    if(!d.mode||d.mode==='ignore')return
-   if(d.mode==='rowActions'){
+   if(d.mode==='folder'){
+     pager().move(d,x)
+   }else if(d.mode==='rowActions'){
      if(!d.chat.isConnected)return reset()
      rails.move(d,x)
    }else if(d.mode==='scroll'){
@@ -139,12 +147,13 @@ function wireChatGestures({root,signal,icon,reduced,rails,allowReply,allowBack,r
    if(d.pid!=null&&root.hasPointerCapture?.(d.pid))root.releasePointerCapture(d.pid)
  }
  function reset(){
-   stopScroll();clearTap();stopTransition();rails.close()
+   stopScroll();clearTap();stopTransition();rails.close();pager()?.reset()
    if(drag){const d=drag;release(d);cleanup(d)}
  }
  function finish(d){
    release(d)
    if(d.wheel)wheelBlock=performance.now()+140
+   if(d.mode==='folder')return pager().end(d)
    if(d.mode==='rowActions')return rails.end(d)
    if(d.mode==='scroll')return momentum(d)
    if(d.mode==='reply'){
@@ -183,7 +192,7 @@ function wireChatGestures({root,signal,icon,reduced,rails,allowReply,allowBack,r
      return
    }
    suppress=false
-   stopScroll();stopTransition()
+   stopScroll();stopTransition();pager()?.reset()
    if(drag){reset();if(!e.isPrimary)return}
    const hit=inspect(e)
    if(!hit||!e.isPrimary||e.button!==0){clearTap();return}
@@ -212,8 +221,8 @@ function wireChatGestures({root,signal,icon,reduced,rails,allowReply,allowBack,r
    if(!drag){
      if(finishing||performance.now()<Math.max(verticalUntil,wheelBlock))return
      const hit=inspect(e)
-     if(!hit?.chat&&(!hit?.scroll?.matches('.feed')||!hit.b&&!(horizontal<0&&(hit.edge||hit.plain))))return
-     drag={...hit,wheel:true,total:0,startY:e.clientY}
+     if(!hit?.inbox&&!hit?.chat&&(!hit?.scroll?.matches('.feed')||!hit.b&&!(horizontal<0&&(hit.edge||hit.plain))))return
+     drag={...hit,wheel:true,total:0,startX:e.clientX,startY:e.clientY}
    }
    if(!horizontal)return
    if(e.cancelable)e.preventDefault()
@@ -230,6 +239,9 @@ function wireChatGestures({root,signal,icon,reduced,rails,allowReply,allowBack,r
  listen(window,'pointercancel',e=>{if(drag?.pid===e.pointerId)reset()})
  listen(root,'lostpointercapture',e=>{if(e.target===root&&drag?.pid===e.pointerId)reset()})
  listen(root,'wheel',wheel,{passive:false})
+ // The synthetic mousedown after a long touch would blur the focused menu
+ // item, routing Escape to the document body rather than the messenger.
+ listen(root,'mousedown',e=>{if(suppress&&e.button===0&&e.cancelable)e.preventDefault()},{capture:true})
  listen(root,'click',e=>{if(suppress&&e.detail){suppress=false;e.preventDefault();e.stopImmediatePropagation()}},{capture:true})
  listen(root,'dragstart',e=>{if(e.target.closest('.feed,.rows'))e.preventDefault()})
  listen(window,'blur',reset)

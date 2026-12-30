@@ -25,12 +25,15 @@ function mountTeam(root,service,host={}){
  const group=r=>r?.type==='group'
  const messages=r=>[...(history.get(r.id)||[]),...r.messages]
  const msg=k=>room()&&messages(room()).find(m=>m.id===+k)
+ // Keep deletion records for pagination and read boundaries, never for presentation.
+ const latest=r=>r.messages.findLast(m=>!m.deleted)||history.get(r.id)?.findLast(m=>!m.deleted)
  const sub=r=>group(r)?members(r.members.length):role(peer(r))
  const members=n=>n+' '+(n%100>=11&&n%100<=14?'участников':n%10===1?'участник':n%10>=2&&n%10<=4?'участника':'участников')
  const tick=(r,m)=>!m||m.author!==me?'':icon(r.members.some(u=>u!==me&&Number(r.since?.[u]||0)<m.id&&Number(r.read?.[u])>=m.id)?'CheckCheck':'Check',16)
  const type=f=>!f?'':f.voice?'voice':f.mime?.startsWith('image/')?'image':f.mime?.startsWith('video/')?'video':f.mime?.startsWith('audio/')?'audio':'file'
- const summary=m=>!m?'Начните переписку':m.deleted?'Сообщение удалено':m.text||({voice:'Голосовое · '+duration(Math.round(m.file?.duration||0)),image:'Фото',video:'Видео',audio:'Аудио',file:m.file?.name})[type(m.file)]||''
+ const summary=m=>!m?'Начните переписку':m.deleted?'':m.text||({voice:'Голосовое · '+duration(Math.round(m.file?.duration||0)),image:'Фото',video:'Видео',audio:'Аудио',file:m.file?.name})[type(m.file)]||''
  function ava(u,size=45){
+   if(isProfilePicture(u.contact?.picture))return `<span class="ava tone3" style="--av:${size}px" aria-hidden="true"><img alt="" src="${esc(u.contact.picture)}"></span>`
    const pic=service.demo||service.testPhotos?u.photo:null
    const source=host.avatarURL?.(u.id)
    if(source){
@@ -45,26 +48,49 @@ function mountTeam(root,service,host={}){
  }
  function face(r,size=46){
    if(!group(r))return ava(peer(r),size).replace('class="ava ',peer(r).online?'class="ava online ':'class="ava ')
+   if(isProfilePicture(r.picture))return `<span class="ava ga tone3" style="--av:${size}px" aria-hidden="true"><img alt="" src="${esc(r.picture)}"></span>`
    const tone=Array.from(r.name).reduce((n,c)=>(n*31+c.codePointAt(0))%5,0)
-   return `<span class="ava ga tone${tone}" style="--av:${size}px">${icon(/ноч/i.test(r.name)?'MoonStar':/смен/i.test(r.name)?'Layers':/оператор/i.test(r.name)?'Headset':'UsersRound',size*.46)}</span>`
+   const parts=r.name.match(/[\p{L}\p{M}\p{N}]+/gu)
+   let initials=parts?.slice(0,2).map(s=>Array.from(s.toLocaleUpperCase())[0]).join('')
+   if(!initials)initials=globalThis.Intl?.Segmenter?new Intl.Segmenter('ru').segment(r.name.trim()).containing(0)?.segment||'•':'•'
+   return `<span class="ava ga tone${tone}" aria-hidden="true" style="--av:${size}px">${esc(initials)}</span>`
  }
  function announce(text){
    if(destroyed)return
    const el=$('.note');if(!el)return;el.textContent=text;el.hidden=false;clearTimeout(notimer);notimer=setTimeout(()=>el.hidden=true,3200)
  }
  function fail(e){announce(e.status===401?'Сеанс завершён. Откройте раздел заново.':e.name==='AbortError'||e instanceof TypeError?'Нет связи. Повторите попытку.':e.message||'Ошибка. Попробуйте ещё раз.')}
- let hub,profile,callProfile,inboxSearch,inboxTools,editRooms=false,leaving=null,archived=false,folders,hideIntent=null
+ let hub,profile,groupProfile,callProfile,inboxSearch,inboxTools,editRooms=false,leaving=null,archived=false,folders,hideIntent=null
+ // Only a hosting application knows the route that opened the messenger.
+ const exitButton=typeof host.leaveSection==='function'
+   ?btn('leaveSection','Вернуться в AMBAR',icon('ChevronLeft',23),'ic glass exitTeam','title="Вернуться в AMBAR"'):''
+ let returning=false
+ async function exitTeam(){
+   if(returning||destroyed||!exitButton)return
+   if(rec?.active()||fileDraft||editing)return announce('Сначала завершите запись или редактирование сообщения')
+   if(editRooms)setEditRooms(false)
+   returning=true
+   try{
+     haptic();presence.idle();stopTrack();profile.pause()
+     await host.leaveSection()
+   }finally{returning=false}
+ }
  function shell(){
   root.innerHTML=`<div class="layout" data-view="calls"><aside class="inbox">
-    <div class="ibhead">${ib("archiveBack","Все чаты","ChevronLeft","glass archiveBack")}${btn('editRooms','Править','Править','editRooms glass','aria-pressed="false"')}<h1><span class="inboxTitle">Чаты</span></h1>${ib('archiveMore','Действия с архивом','Ellipsis','glass archiveMore')}${ib('new','Новый чат','SquarePen','newChat',21)}</div>
+    <div class="ibhead">${ib("archiveBack","Все чаты","ChevronLeft","glass archiveBack")}<div class="inboxStart">${exitButton}${btn('editRooms','Править','<span>Править</span>','editRooms glass','aria-pressed="false"')}</div><h1><span class="inboxTitle">Чаты</span></h1>${ib('archiveMore','Действия с архивом','Ellipsis','glass archiveMore')}${ib('new','Новый чат','SquarePen','newChat',21)}</div>
     <div class="find" role="search">${icon('Search',18)}<input type="search" aria-label="Поиск чатов и сообщений" placeholder="Поиск" maxlength="160" autocomplete="off" enterkeyhint="search" spellcheck="false">${btn('clearFind','Очистить поиск',icon('X',16),'clearFind','hidden')}</div>
     <div class="chatKinds" role="group" aria-label="Папки чатов" hidden><div class="folderScroll"><i class="fdLens"></i></div><button class="folderNew cursor-interaction" aria-label="Настроить папки" type="button">${icon('FolderNew',20)}</button></div>
+    <div class="invShelf" hidden></div>
     <div class="scroll rows"></div>
-    <div class="roomTools" hidden>${btn('roomsRead','Прочитать все','Прочитать все','glass')}${btn('roomsArchive','В архив','В архив','glass')}${btn('roomsDelete','Удалить','Удалить','glass')}</div>
+    <div class="roomTools glass" role="group" aria-label="Действия с чатами" hidden>${btn('roomsRead','Прочитать все',icon('CheckCheck',23)+'<span>Прочитать</span>')}${btn('roomsArchive','В архив','В архив')}${btn('roomsDelete','Удалить','Удалить')}</div>
     <div class="roomUndo" role="status" hidden>${icon('BoxIn',20)}<span></span>${btn('roomsUndo','Отменить','Отменить')}</div></aside>
     <main class="room"></main>
     <section class="hubPane"></section>
-    <nav class="hubTabs glass" aria-label="Разделы"></nav>
+    <div class="hubDetail"></div>
+    <div class="hubDock">
+      <nav class="hubTabs glass" aria-label="Разделы"></nav>
+      <button type="button" class="accountDock cursor-interaction glass" data-action="myAccount" aria-label="Мой профиль" hidden></button>
+    </div>
     <div class="overlay" hidden></div><div class="note" role="status" hidden></div></div>`
   inboxSearch=wireInboxSearch({service,signal:events.signal,getData:()=>db,get,esc,icon,btn,face,title,day,now,empty})
   const find=$('.inbox .find input')
@@ -92,15 +118,18 @@ function mountTeam(root,service,host={}){
   })
   folders=wireChatFolders({root,bar:$('.chatKinds'),signal:events.signal,icon,esc,uid,title,face,ava,peer,match,
     openSent(rid){if(!rec?.active()&&!fileDraft&&!editing)showRoom(rid)},unreadCount,haptic,motion,reduced,allowExternal:externalSharing,
-    getData:()=>db,refreshList,refresh,service,rails,announce,disabled:()=>busy||sending||leaving||rec?.active()||!db||destroyed||modal||profile?.active()||themes.active()})
+    getData:()=>db,refreshList,refresh,service,rails,announce,
+    canPage:()=>!filter&&!archived&&hub.page()==='chats',
+    previewPage,
+    disabled:()=>busy||sending||leaving||rec?.active()||!db||destroyed||modal||themes.active()})
   const dial=(uid,kind)=>route('dial',uid,kind)
-  hub=wireHub({root,host,profile:uid=>openCallProfile(uid),dial,$,$$,btn,ib,ava,icon,esc,day,now,role,lastSeen,duration,match,empty,motion,getData:()=>db,signal:events.signal,showRoom,closeOverlay,haptic,announce})
+  hub=wireHub({root,host,exitButton,profile:uid=>openCallProfile(uid),dial,$,$$,btn,ib,ava,icon,esc,day,now,role,lastSeen,duration,match,empty,motion,getData:()=>db,signal:events.signal,showRoom,closeOverlay,haptic,announce})
   callProfile=wireCallProfile({root,host,signal:events.signal,getData:()=>db,ava,icon,esc,day,now,role,duration,motion,reduced,haptic,
-    canCall:hub.enabled,dial,onReturn(){hub.render();host.onChange?.({page:'calls',role:get(me).role})}
+    canCall:hub.enabled,dial,select:hub.selectContact,onReturn(){hub.render();host.onChange?.({page:'calls',role:get(me).role})}
   })
   profile=wirePerson({root,service,host,getData:()=>db,icon,esc,btn,ava,role,lastSeen,summary,type,day,now,bytes,duration,motion,signal:events.signal,
-    stopTrack,announce,haptic,fail,allowExternal:externalSharing,canCall:hub.enabled,
-    dial,
+    stopTrack,announce,haptic,fail,allowExternal:externalSharing,canCall:hub.enabled,select:hub.selectContact,
+    dial,saveContact:(user,patch)=>act('editContact',{user,...patch}),
     async openThread(user,rid,mid){
       if(!rid||db.rooms.find(r=>r.id===rid)?.hidden)await act('direct',{user},'go')
       else if(id!==rid)showRoom(rid)
@@ -133,22 +162,27 @@ function mountTeam(root,service,host={}){
     },
     onReturn(){if(!destroyed){readLast();host.onChange?.({page:id?'dialog':hub.page(),role:get(me).role})}}
   })
+  groupProfile=wireGroupProfile({root,signal:events.signal,room,getData:()=>db,get,esc,icon,btn,ava,face,
+    role,lastSeen,members,service,summary,day,now,motion,haptic,fail,closeEditor:closeOverlay,
+    onReturn(){if(!destroyed&&room()){readLast();host.onChange?.({page:'dialog',role:get(me).role})}}
+  })
   hub.showTab('calls',false)
  }
- function openCallProfile(uid){
-   if(busy||sending||destroyed||leaving||!db||profile.active()||callProfile.active()||hub.page()!=='calls')return
+ function openCallProfile(uid,origin){
+   if(busy||sending||destroyed||leaving||!db||profile.active()||hub.page()!=='calls')return
    if(!db.users.some(u=>u.id===uid&&u.id!==me))return
    if(modal)closeOverlay()
    if(host.openCallProfile)return host.openCallProfile(uid)
-   callProfile.open(uid)
+   callProfile.open(uid,origin)
  }
- function openPerson(uid,fromThread=false){
-   if(!fromThread&&hub.page()==='calls')return openCallProfile(uid)
-   if(busy||sending||destroyed||leaving||rec?.active()||!db||profile.active())return
+ function openPerson(uid,fromThread=false,origin){
+   if(!fromThread&&hub.page()==='calls')return openCallProfile(uid,origin)
+   if(busy||sending||destroyed||leaving||rec?.active()||!db)return
+   if(profile.active()&&(hub.page()!=='contacts'||!$('.hubDetail').clientWidth))return
    if(modal)closeOverlay()
    const current=room()
    const inSameChat=current&&!group(current)&&peer(current)?.id===uid&&hub.page()==='chats'
-   presence.idle();closeAttach();profile.open(uid,fromThread||!!inSameChat)
+   presence.idle();closeAttach();profile.open(uid,fromThread||!!inSameChat,origin)
  }
  function setFilter(value,render=true){
    rails.close()
@@ -159,32 +193,17 @@ function mountTeam(root,service,host={}){
    if(render){refreshList();$('.rows').scrollTop=0}
  }
  function setEditRooms(value){
-   if(value)setFilter('',false)
-   const changed=value!==editRooms&&!reduced()
-   const rows=$('.rows'),oldTop=changed&&rows.getBoundingClientRect().top
    rails.close()
+   openingHit=null
    editRooms=value
    const el=$('.editRooms')
    el.setAttribute('aria-pressed',String(value))
    el.setAttribute('aria-label',value?'Готово':'Править')
-   el.textContent=value?'Готово':'Править'
+   $('span',el).textContent=value?'Готово':'Править'
    $('.inbox').classList.toggle('editingRooms',value)
    $('.roomTools').hidden=!value
-   $('.layout').classList.toggle('selectRooms',value)
    $('.layout').classList.toggle('archiveOpen',archived)
    if(db)refreshList()
-   if(changed){
-     const x=value?-34:34
-     const dy=oldTop-rows.getBoundingClientRect().top
-     if(dy)motion(rows,[{transform:'translateY('+dy+'px)'},{transform:'none'}],260)
-     if(!value)for(const el of $$('.inbox>.find,.chatKinds'))motion(el,[{opacity:0},{opacity:1}],220)
-     const bottom=rows.scrollTop+rows.clientHeight
-     for(const row of $$('.swipeRow',rows)){
-       if(row.offsetTop>bottom)break
-       if(row.offsetTop+row.offsetHeight>=rows.scrollTop)motion($('.chatRow',row),[{transform:'translateX('+x+'px)'},{transform:'none'}],255)
-     }
-     if(value)motion($('.roomTools'),[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],255)
-   }
  }
  function folder(next){
    rails.close()
@@ -199,6 +218,37 @@ function mountTeam(root,service,host={}){
  }
  const unreadCount=r=>r.unread??r.messages.filter(x=>x.author!==me&&!x.deleted&&x.id>(r.read?.[me]||0)).length
  const badgeCount=r=>!r||r.archived||r.muted||r.hidden?0:Math.max(r.manualUnread?1:0,unreadCount(r))
+ // Keep each folder's rows and scroll offset independent. Detached pages are
+ // never interactive or searchable and are reconciled on the next visit.
+ const folderPages=new Map()
+ let activePage
+ function resetPages(){
+   folderPages.clear();activePage=null;lastScreen=null
+ }
+ function pageKey(view){return (view.onlyUnread?'unread:':'folder:')+view.id}
+ function previewPage(view){
+   const hidden=db.rooms.filter(r=>r.archived&&!r.hidden)
+   const hasArchive=view.id==='all'&&!view.onlyUnread&&!!hidden.length&&inboxTools.archiveVisible(!view.list.length)
+   const html=listContent(view,hasArchive?hidden:[],[],Infinity)||empty('В папке пока нет чатов','MessageCircle')
+   return {html,top:folderPages.get(pageKey(view))?.top||0,hasArchive}
+ }
+ function activatePage(view){
+   const key=filter?'search':archived?'archive':pageKey(view)
+   if(activePage?.key===key)return
+   const rows=$('.rows')
+   if(activePage?.cache){
+     const fragment=document.createDocumentFragment(),top=rows.scrollTop
+     while(rows.firstChild)fragment.append(rows.firstChild)
+     folderPages.set(activePage.key,{id:activePage.id,fragment,top,html:lastScreen})
+   }
+   const page=folderPages.get(key)
+   folderPages.delete(key)
+   if(page)rows.replaceChildren(page.fragment)
+   else rows.replaceChildren()
+   activePage={key,id:view.id,cache:!filter&&!archived}
+   lastScreen=page?.html??null
+   return page?.top||0
+ }
  function refreshList(){
   const unread=db.rooms.reduce((n,r)=>n+badgeCount(r),0)
   hub.update(unread)
@@ -210,24 +260,40 @@ function mountTeam(root,service,host={}){
   }
   const hidden=db.rooms.filter(r=>r.archived&&!r.hidden)
   const visibleRooms=db.rooms.filter(r=>!r.hidden&&!!r.archived===archived)
-  const currentFolder=folders.render(visibleRooms,archived,editRooms)
-  const target=$('.rows'), list=currentFolder.list.filter(r=>!filter||match(title(r),filter)||!group(r)&&staffMatch(peer(r),filter,match))
-      .sort((a,b)=>(b.pinnedAt||0)-(a.pinnedAt||0)||(b.messages.at(-1)?.ts||0)-(a.messages.at(-1)?.ts||0))
-  const invites=archived||editRooms||!currentFolder.invites?[]:db.invites.filter(r=>match(r.name,filter))
-  const hasArchive=!archived&&currentFolder.id==='all'&&!currentFolder.onlyUnread&&!!hidden.length&&!filter&&!editRooms
-  inboxTools.update(me,editRooms,archived,list,hasArchive)
-  let html=(hasArchive?inboxTools.archiveRow(hidden):'')+invitationRow({invites,btn,icon,esc,face,get})
-  for(const r of list){
-   const m=r.messages.at(-1)
+  const currentFolder=folders.render(visibleRooms,archived)
+  // This is a shared inbox control. Never move it with a folder or archive row.
+  const shelf=$('.inbox>.invShelf')
+  const invites=archived?[]:db.invites.filter(r=>match(r.name,filter))
+  const invitation=invitationRow({invites,btn,icon,esc,face,get})
+  if(shelf._source!==invitation){
+    shelf.innerHTML=invitation
+    shelf.hidden=!invitation
+    shelf._source=invitation
+  }
+  const restore=activatePage(currentFolder)
+  for(const [key,p] of folderPages){
+    if(p.id!=='all'&&db.folders&&!db.folders.some(f=>f.id===p.id))folderPages.delete(key)
+  }
+  applyList(currentFolder,listContent(currentFolder,hidden,visibleRooms),restore===undefined)
+  if(restore!==undefined)$('.rows').scrollTop=restore
+ }
+ function listContent(currentFolder,hidden,available,limit=0){
+  const list=currentFolder.list.filter(r=>!filter||match(title(r),filter)||!group(r)&&staffMatch(peer(r),filter,match))
+      .sort((a,b)=>(b.pinnedAt||0)-(a.pinnedAt||0)||(latest(b)?.ts||0)-(latest(a)?.ts||0))
+  const hasArchive=!archived&&currentFolder.id==='all'&&!currentFolder.onlyUnread&&!!hidden.length&&!filter
+  if(!limit)inboxTools.update(me,editRooms,archived,list,hasArchive,available)
+  let html=hasArchive?inboxTools.archiveRow(hidden):''
+  for(const r of limit?list.slice(0,limit):list){
+   const m=latest(r)
    const un=unreadCount(r),unseen=!!(un||r.manualUnread)
-   const prefix=m&&group(r)&&!m.deleted?'<span class="previewAuthor">'+esc(m.author===me?'Вы':get(m.author).name)+'</span>':''
+   const prefix=m&&group(r)?'<span class="previewAuthor">'+esc(m.author===me?'Вы':get(m.author).name)+'</span>':''
    const draft=storage.get(r.id)?.text,pinned=!!r.pinnedAt
-   const badgeIcon=!m?.deleted&&m?.file?icon(({voice:'Mic',image:'Image',video:'HubVideo',audio:'Music',file:'FileText'})[type(m.file)],16):''
+   const badgeIcon=m?.file?icon(({voice:'Mic',image:'Image',video:'HubVideo',audio:'Music',file:'FileText'})[type(m.file)],16):''
    const line=activity(r)||(draft&&r.id!==id?`<em>Черновик</em> ${esc(draft)}`:prefix+badgeIcon+esc(summary(m)))
    const name=title(r),when=m?day(m.ts)==='Сегодня'?now(m.ts):day(m.ts):''
    const checked=inboxTools.selected(r.id)
-   const check=editRooms?'<span class="roomCheck">'+(checked?icon('Check',17):'')+'</span>':''
-   const badge=editRooms?'':(un?`<b class="count rowUnread">${un>999?'999+':un}</b>`:r.manualUnread?'<b class="count rowUnread dot" aria-label="Не прочитано"></b>':'')
+   const check=editRooms?'<span class="roomCheck" aria-hidden="true">'+(checked?icon('Check',17):'')+'</span>':''
+   const badge=(un?`<b class="count rowUnread">${un>999?'999+':un}</b>`:r.manualUnread?'<b class="count rowUnread dot" aria-label="Не прочитано"></b>':'')
    const attrs=`data-rid="${esc(r.id)}" `+(editRooms?'aria-pressed="'+checked+'"':'')
    const label=editRooms?'Выбрать · '+name:name
    const muted=r.muted?'<span class="rowMuted" aria-label="Без звука">'+icon('SoundOff',15)+'</span>':''
@@ -235,13 +301,17 @@ function mountTeam(root,service,host={}){
    const first='<span class="row"><strong class="ell">'+esc(name)+'</strong>'+muted+currentFolder.tag(r)+'<time>'+tick(r,m)+esc(when)+'</time></span>'
    const preview='<span class="row"><span class="prv ell">'+line+'</span><span class="rowState">'+badge+pinMark+'</span></span>'
    const content=btn((editRooms?'pickRoom:':'room:')+r.id,label,check+face(r,56)+'<span class="col">'+first+preview+'</span>','chatRow '+(r.id===id?'active ':'')+(unseen?'hasUnread ':'')+(pinned?'pinned':''),attrs)
-   html+=rails.markup(r,content,unseen,editRooms)
+   html+=rails.markup(r,content,unseen,editRooms||!!limit)
   }
+  return html
+ }
+ function applyList(currentFolder,html,samePage){
+  const target=$('.rows')
   const hits=inboxSearch.update(filter,archived,!!html)
   if(hits&&html)html='<h2 class="gsTitle">Чаты</h2>'+html
   if(html===lastScreen&&!!hits===!!$('.gsResults',target))return
-  const prev=new Map($$('.swipeRow',target).map(el=>[el.dataset.key,el]))
-  const visible=target.clientHeight&&!reduced()
+  const prev=new Map($$('.swipeRow,.archiveSlot',target).map(el=>[el.dataset.key,el]))
+  const visible=samePage&&target.clientHeight&&!reduced()&&!folders.turning()
   const positions=new Map()
   if(visible)for(const [key,el] of prev)positions.set(key,el.offsetTop)
   const fragment=document.createElement('template')
@@ -266,7 +336,7 @@ function mountTeam(root,service,host={}){
   lastScreen=html;rails.reconcile()
  }
  function headerKey(r){
-  return JSON.stringify([title(r),r.members,r.pending,r.owner,!group(r)&&peer(r).photo])
+  return JSON.stringify([title(r),r.members,r.pending,r.owner,group(r)?r.picture:[peer(r).photo,peer(r).contact?.picture]])
  }
  function chatTop(r){
   const name=title(r),picture=group(r)?face(r,38):ava(peer(r),38)
@@ -276,6 +346,9 @@ function mountTeam(root,service,host={}){
     btn('chatAvatar',(group(r)?'Сведения о группе':'Профиль')+' · '+name,picture,'chatAvatar glass')
  }
  function release(){
+  stopEntry()
+  dissolve.stop()
+  groupProfile?.release()
   threadSearch.close()
   sceneGeneration++
   presence.idle();marked.clear();$('main')?.classList.remove('selecting');targets.clear();copyIds=[]
@@ -328,17 +401,51 @@ function mountTeam(root,service,host={}){
      if(openingHit===selection)openingHit=null
    }
  }
- function showRoom(next,go){
+ // The room element survives navigation. Animate the selection itself so
+ // switching threads in split view works without remounting the inbox.
+ let entrySlide
+ function stopEntry(){
+   if(!entrySlide)return
+   const {animation,layout,base}=entrySlide
+   entrySlide=null
+   animation.cancel()
+   layout.classList.remove('enteringRoom')
+   base?.remove()
+ }
+ function slideIn(main,placeholder){
+   const layout=main.parentElement
+   layout.classList.add('enteringRoom')
+   // Keep the original placeholder in place until the first thread covers it.
+   let base
+   if(placeholder){
+     base=document.createElement('div')
+     base.className='roomBase'
+     base.inert=true
+     base.setAttribute('aria-hidden','true')
+     base.append(placeholder)
+     main.before(base)
+   }
+   const animation=main.animate([
+     {transform:'translate3d(100%,0,0)'},{transform:'translate3d(0,0,0)'}
+   ],{duration:320,easing:'cubic-bezier(.22,.74,.24,1)',fill:'backwards'})
+   entrySlide={animation,layout,base}
+   const finish=()=>{if(entrySlide?.animation===animation)stopEntry()}
+   animation.finished.then(finish,finish)
+ }
+ function showRoom(next,go,animate=true){
    if(sending||destroyed)return
+   const entering=animate&&next&&next!==id&&!reduced()&&!document.hidden
    folders.close();themes.close()
+   if(profile.active()&&hub.page()==='chats')profile.release()
    if(leaving){leaving.cancel();leaving=null}
    $('.layout').classList.remove('revealing')
    if(next){if(editRooms)setEditRooms(false);hub.showTab('chats',false)}
    remember();release();closeOverlay();id=next;presence.enter(id)
    const r=room(),el=$('main')
+   const placeholder=entering&&el.querySelector(':scope>.teamPlaceholder')
    themes.refresh()
    $('.layout').classList.toggle('inside',!!r)
-   if(!r){id=null;el.innerHTML=empty('Выберите чат');refreshList();return}
+   if(!r){id=null;el.innerHTML=teamPlaceholder(icon,'chats');refreshList();return}
    el.innerHTML=`<div class="paper"></div><header>${chatTop(r)}</header><div class="pinBar" hidden></div>
    <div class="batchHead" hidden></div>
    <div class="scroll feed" role="log" aria-label="Переписка"></div>${ib('bottom','К последним сообщениям','ArrowDown','toBottom glass')}
@@ -375,6 +482,7 @@ function mountTeam(root,service,host={}){
      atEnd=gap()<44
      if(atEnd)readLast()
    }
+   if(entering&&el.animate)slideIn(el,placeholder)
    if(r.manualUnread&&!r.messages.length){
      const actor=me
      service.act({op:'markRoom',room:id,unread:false}).then(()=>{
@@ -393,7 +501,7 @@ function mountTeam(root,service,host={}){
    $('.entry')?.blur()
    // A quick return may interrupt entry. Continue from the visible position.
    const start=getComputedStyle(main).transform
-   main.getAnimations().filter(a=>a.animationName==='teamSlide').forEach(a=>a.finish())
+   stopEntry()
    $('.layout').classList.add('revealing')
    const animation=leaving=main.animate([
      {transform:start},{transform:'translate3d(100%,0,0)'}
@@ -415,6 +523,7 @@ function mountTeam(root,service,host={}){
  }
  function renderRef(){
   const row=$('.ref');if(!row)return
+  if(reply&&msg(reply)?.deleted){reply=null;remember()}
   const space=row.parentElement,mid=editing||reply,m=msg(mid)
   let html=''
   if(mid){
@@ -540,31 +649,34 @@ function mountTeam(root,service,host={}){
  function bubble(r,m,prev,next){
    const own=m.author===me,sender=get(m.author),first=prev?.author!==m.author||m.ts-prev.ts>180000,last=m.author!==next?.author||next?.ts-m.ts>180000
    const ref=m.reply?msg(m.reply):null
-   const mark=m.reply?btn('jump:'+m.reply,'К сообщению',`<strong>${esc(ref?get(ref.author).name:'Цитата')}</strong>${ell(ref?summary(ref):'Сообщение недоступно')}`,'quote'):''
+   const mark=m.reply&&!ref?.deleted?btn('jump:'+m.reply,'К сообщению',`<strong>${esc(ref?get(ref.author).name:'Цитата')}</strong>${ell(ref?summary(ref):'Сообщение недоступно')}`,'quote'):''
    const reacts=reactionRow(m)
-   const stamp=`<time>${m.edited&&!m.deleted?'изм. ':''}${now(m.ts)}${tick(r,m)}</time>`
+   const stamp=`<time>${m.edited?'изм. ':''}${now(m.ts)}${tick(r,m)}</time>`
    const metadata=reacts?`<div class="messageMeta"><div class="reactions">${reacts}</div>${stamp}</div>`:stamp
-   const author=first&&group(r)&&!own&&!m.deleted
-   const txt=m.deleted?'<em>Сообщение удалено</em>':m.folder?mark+folderCard(m):mark+fileHtml(m)+(m.text?`<span class="words">${esc(m.text)}</span>`:'')
+   const author=first&&group(r)&&!own
+   const txt=m.folder?mark+folderCard(m):mark+fileHtml(m)+(m.text?`<span class="words">${esc(m.text)}</span>`:'')
    return `<div class="line ${own?'self':''} ${last?'tail':''} ${first?'start':''} ${group(r)?'isGroup':''}" data-mid="${m.id}">
     ${group(r)&&!own&&last?btn('person:'+m.author,sender.name,ava(sender,29),'miniav'):''}
-    <div class="bub ${m.deleted?'removed':''} ${type(m.file)}">${author?`<b class="author">${esc(sender.name)}</b>`:''}${m.forwarded&&!m.deleted?'<span class="forwarded">'+icon('Forward',14)+'Переслано</span>':''}${txt}${metadata}${m.deleted?'':ib('options:'+m.id,'Действия с сообщением','Ellipsis','bubbleActions',16)}</div></div>`
+    <div class="bub ${type(m.file)}">${author?`<b class="author">${esc(sender.name)}</b>`:''}${m.forwarded?'<span class="forwarded">'+icon('Forward',14)+'Переслано</span>':''}${txt}${metadata}${ib('options:'+m.id,'Действия с сообщением','Ellipsis','bubbleActions',16)}</div></div>`
  }
  function paint(force=false,locating=false){
    const r=room(),feed=$('.feed');if(!feed||!r)return
    const down=gap()<95,top=feed.scrollTop
-   const list=messages(r)
-   let html=!service.demo&&!limit.has(id)&&list.length>=100?btn('older','Показать предыдущие','Предыдущие сообщения','older'):''
+   const loaded=messages(r),list=loaded.filter(m=>!m.deleted)
+   let html=!service.demo&&!limit.has(id)&&loaded.length>=100?btn('older','Показать предыдущие','Предыдущие сообщения','older'):''
    list.forEach((m,i)=>{
      if(!i||day(m.ts)!==day(list[i-1].ts))html+=`<div class="day">${day(m.ts)}</div>`
      html+=bubble(r,m,list[i-1],list[i+1])
    })
    html=html||empty('Сообщений пока нет','MessageCircle')
    if(force||html!==oldFeed){
-    const pinned=$$('[data-mid]',feed).find(e=>e.getBoundingClientRect().bottom>=feed.getBoundingClientRect().top)
+    const remaining=new Set(list.map(m=>String(m.id))),edge=feed.getBoundingClientRect().top
+    const pinned=$$('[data-mid]',feed).find(e=>remaining.has(e.dataset.mid)&&e.getBoundingClientRect().bottom>=edge)
     const offset=pinned?.getBoundingClientRect().top
     const oldIds=new Set($$('[data-mid]',feed).map(e=>e.dataset.mid))
     oldFeed=html;feed.innerHTML=html
+    // A snapshot can replace the source row while its menu is still open.
+    if(modal==='options')$('[data-mid="'+menuId+'"]',feed)?.classList.add('menuSource')
     waveObserver?.disconnect()
     if(waveObserver)for(const seek of $$('[data-seek]',feed))waveObserver.observe(seek)
     if(!force)for(const e of $$('[data-mid]',feed))if(!oldIds.has(e.dataset.mid))e.classList.add('newMessage')
@@ -582,7 +694,7 @@ function mountTeam(root,service,host={}){
  let marks=new Map()
  function readLast(){
    const r=room(),m=r?.messages.at(-1),rid=id,actor=me
-   if(!m||threadSearch.active()||themes.active()||profile?.active()||document.hidden||leaving||modal||$('.layout').inert||!$('.feed')||gap()>48||(!r.manualUnread&&+r.read[me]>=m.id)||marks.get(rid)>=m.id)return
+   if(!m||threadSearch.active()||themes.active()||groupProfile?.active()||profile?.active()||root.inert||document.hidden||leaving||modal||$('.layout').inert||!$('.feed')||gap()>48||(!r.manualUnread&&+r.read[me]>=m.id)||marks.get(rid)>=m.id)return
    marks.set(rid,m.id)
    service.act({op:'read',room:rid,id:m.id}).then(()=>{
      if(destroyed||actor!==me)return
@@ -661,7 +773,7 @@ function mountTeam(root,service,host={}){
     stopTrack()
     const gen=playGeneration
     const path=await getUrl(m.file)
-    if(gen!==playGeneration||document.hidden||destroyed||rec?.active())return
+    if(gen!==playGeneration||root.inert||document.hidden||destroyed||rec?.active())return
     const audio=new Audio(path);audio.playbackRate=rate;track={id:k,audio}
     for(const ev of ['timeupdate','pause','play','ended','loadedmetadata'])audio.addEventListener(ev,updatePlay)
    }
@@ -669,27 +781,43 @@ function mountTeam(root,service,host={}){
    if(jumpTo!=null){const seek=()=>{a.currentTime=jumpTo*(Number.isFinite(a.duration)&&a.duration>0?a.duration:m.file.duration)};if(a.readyState)seek();else a.addEventListener('loadedmetadata',seek,{once:true})}
    if(a.paused)await a.play();else if(jumpTo==null)a.pause()
  }
- function dialog(name,label,html,small=false){
+ function dialog(name,label,html,small=false,groupPage=false){
    gestures.reset()
+   if(groupPage&&groupProfile.active()){
+     modal=name
+     groupProfile.edit(label,html)
+     return
+   }
+   if(groupProfile.editing())closeOverlay()
+   if(groupProfile.active())$('.groupProfile').inert=true
    const layer=$('.overlay');modal=name;layer.hidden=false;layer.className='overlay '+(small?'small':'')
    layer.innerHTML=`<section class="panel" role="dialog" aria-modal="true" aria-label="${esc(label)}"><div class="panelTop"><h2>${esc(label)}</h2>${ib('close','Закрыть','X','quiet',18)}</div>${html}</section>`
-   $('.inbox').inert=true;$('main').inert=true;$('.hubPane').inert=true;$('.hubTabs').inert=true
+   $('.inbox').inert=true;$('main').inert=true;$('.hubPane').inert=true;$('.hubDock').inert=true
    $('.opt button,.panelTop button',layer)?.focus({preventScroll:true})
  }
  function closeOverlay(){
+   if(modal==='invites'){
+     inviteExit?.cancel();inviteExit=null
+     const stage=$('.invStage')
+     stage?.getAnimations().forEach(a=>a.cancel())
+     if(stage)stage.className='overlay'
+   }
    endPreview()
    if(!modal||destroyed)return
-   if(modal==='options'&&!reduced()){
+   if(modal==='options'){
+     $('.feed .menuSource')?.classList.remove('menuSource')
      const original=$('.feed [data-mid="'+menuId+'"] .bub'),lift=$('.lifted')
-     if(original&&lift){
+     if(original&&lift&&!reduced()){
        const start=lift.getBoundingClientRect(),end=original.getBoundingClientRect()
        const dx=lift.classList.contains('self')?start.right-end.right:start.left-end.left
        const dy=Math.max(-130,Math.min(130,start.top-end.top))
-       motion(original,[{opacity:.55,transform:'translate('+dx+'px,'+dy+'px) scale(1.015)'},{opacity:1,transform:'none'}],195)
+       motion(original,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],195)
      }
    }
    const layer=$('.overlay');layer.hidden=true;layer.replaceChildren()
-   $('.inbox').inert=false;$('main').inert=false;$('.hubPane').inert=false;$('.hubTabs').inert=false;modal='';menuId=null;query=''
+   groupProfile.restore()
+   if(groupProfile.active())$('.groupProfile').inert=false
+   $('.inbox').inert=false;$('main').inert=groupProfile.active();$('.hubPane').inert=false;$('.hubDock').inert=false;modal='';menuId=null;query=''
  }
  function person(u,action,right='',note=''){
    const label=note||role(u)
@@ -702,8 +830,8 @@ function mountTeam(root,service,host={}){
    `${kind==='group'?'<input class="gname field" maxlength="80" placeholder="Название группы" aria-label="Название группы">':''}
    <label class="find">${icon('Search',18)}<input type="search" aria-label="Найти сотрудника" placeholder="Имя, @юзернейм или ID" maxlength="70"></label>
    ${direct?btn('group','Создать группу',icon('UsersRound',22)+'Создать группу'+icon('ChevronRight',16),'groupBtn'):''}
-   <div class="people scroll"></div>${direct?'':'<div class="pickerFoot"><small></small>'+btn('commit','Подтвердить','','primary')+'</div>'}`)
-   $('.panel .find input').oninput=e=>{query=e.target.value;pickRows()}
+   <div class="people scroll"></div>${direct?'':'<div class="pickerFoot"><small></small>'+btn('commit','Подтвердить','','primary')+'</div>'}`,false,add)
+   $(add?'.gpEditor .find input':'.panel .find input').oninput=e=>{query=e.target.value;pickRows()}
    if($('.gname'))$('.gname').oninput=e=>{gname=e.target.value;pickFooter()}
    pickRows()
  }
@@ -723,34 +851,61 @@ function mountTeam(root,service,host={}){
    b.textContent=(modal==='add'?(invite===total&&total?'Пригласить':'Добавить'):'Создать группу')+(total?' · '+total:'')
    b.disabled=!total||(modal==='group'&&!gname.trim())
  }
- let inviteView=null
+ let inviteView=null,inviteExit=null
  function endPreview(animate=false){
    const data=inviteView
    if(!data)return
    inviteView=null;clearTimeout(data.timer)
-   const {el,deck,from}=data
+   const {el,deck,k}=data
    deck.inert=false
-   const done=()=>{el.remove();if(!inviteView&&from?.isConnected)from.focus({preventScroll:true})}
-   const anim=animate&&motion(el,[{transform:'none'},{transform:'translateX(100%)'}],235)
    el.inert=true
+   const done=()=>{
+     el.remove()
+     if(animate&&!inviteView&&deck.isConnected){
+       const cards=$$('.invCard',deck)
+       const target=cards.find(c=>c.dataset.invId===k)||cards[0]
+       target?.focus({preventScroll:true})
+     }
+   }
+   const anim=animate&&motion(el,[{transform:'none'},{transform:'translateX(100%)'}],265)
    if(anim)anim.finished.then(done,done);else done()
  }
- async function previewInvite(k){
+ function leaveInvites(){
+   if(inviteExit)return
+   if(inviteView&&!inviteView.direct){endPreview(true);return}
+   const stage=$('.invStage')
+   if(!stage)return
+   const done=()=>{
+     if(modal!=='invites')return
+     closeOverlay();readLast()
+     $('.invBundle')?.focus({preventScroll:true})
+   }
+   inviteExit=motion(stage,[{transform:'none'},{transform:'translateX(100%)'}],265)
+   if(inviteExit)inviteExit.finished.then(done,()=>{})
+   else done()
+ }
+ async function previewInvite(k,direct=false){
    const invite=db.invites.find(i=>i.id===k),deck=$('.invDeck')?.parentElement
-   if(!invite||!deck||modal!=='invites')return
+   if(!invite||!deck||modal!=='invites'||inviteExit)return
    endPreview()
    const el=document.createElement('section'),actor=me
-   const data=inviteView={el,deck,k,from:document.activeElement}
+   const data=inviteView={el,deck,k,direct}
    deck.inert=true
    el.className='invPreview'
-   el.setAttribute('role','dialog');el.setAttribute('aria-modal','true');el.setAttribute('aria-label','Просмотр группы «'+invite.name+'»')
-   const header=ib('invBack','К приглашениям','ChevronLeft','glass',24)+'<div class="col"><strong class="ell">'+esc(invite.name)+'</strong><small>Предпросмотр</small></div>'+face({type:'group',name:invite.name},43)
-   el.innerHTML='<div class="paper"></div><div class="previewHead">'+header+'</div><div class="scroll previewLog">'+empty('Загружаем сообщения…','MessagesSquare')+'</div><div class="invDecision" hidden></div>'
-   $('.overlay').append(el)
+   el.tabIndex=-1;el.dataset.wallpaper='default'
+   el.setAttribute('aria-label','Просмотр группы «'+invite.name+'»')
+   const header=ib('invBack',direct?'К чатам':'К приглашениям','ChevronLeft','glass invReturn',23)+
+     '<div class="invTitle glass"><strong class="ell">'+esc(invite.name)+'</strong><small>Предпросмотр</small></div>'+
+     '<div class="glass invPhoto">'+face({type:'group',name:invite.name},38)+'</div>'
+   el.innerHTML='<div class="paper"></div><header class="previewHead">'+header+'</header><div class="scroll previewLog">'+empty('Загружаем сообщения…','MessagesSquare')+'</div><div class="invDecision" hidden></div>'
+   $('.invStage').append(el)
    stopTrack()
-   $('.previewHead button',el).focus({preventScroll:true})
-   motion(el,[{opacity:.6,transform:'translateX(48%)'},{opacity:1,transform:'none'}],275)
+   el.focus({preventScroll:true})
+   if(!direct)motion(el,[{transform:'translateX(100%)'},{transform:'none'}],305)
    const log=$('.previewLog',el),bar=$('.invDecision',el)
+   data.follow=true
+   log.onscroll=()=>{data.follow=log.scrollHeight-log.scrollTop-log.clientHeight<48}
+   data.snap=()=>{if(data.follow)log.scrollTop=log.scrollHeight}
    let last=''
    async function load(){
      if(inviteView!==data||destroyed||me!==actor)return
@@ -763,21 +918,16 @@ function mountTeam(root,service,host={}){
          const follow=!last||log.scrollHeight-log.scrollTop-log.clientHeight<48
          const y=log.scrollTop
          $('.previewHead strong',el).textContent=ctx.name
-         $('.previewHead small',el).textContent=members(ctx.members)+' · Просмотр'
-         let date=''
-         const items=ctx.messages.map(m=>{
-            const user=get(m.author),d=day(m.ts)
-            const when=date!==d?'<div class="previewDate">'+esc(d)+'</div>':''
-            date=d
-            const f=m.file
-            const file=f?'<div class="invFile">'+icon(f.voice?'Mic':type(f)==='image'?'Image':type(f)==='video'?'HubVideo':'FileText',18)+esc(f.voice?'Голосовое · '+duration(Math.round(f.duration||0)):f.name||'Вложение')+'</div>':''
-            return when+'<div class="invMsg">'+ava(user,30)+'<div class="bub"><b>'+esc(user.name)+'</b>'+file+'<span class="words">'+esc(m.text)+'</span><time>'+now(m.ts)+'</time></div></div>'
-         }).join('')
-         log.innerHTML=items||empty('В группе пока нет сообщений','MessageCircle')
+         $('.previewHead small',el).textContent=members(ctx.members)
+         $('.invPhoto',el).innerHTML=face({type:'group',name:ctx.name},38)
+         log.innerHTML=invitationMessages({messages:ctx.messages,get,ava,icon,day,now,esc,type,duration,empty})
+         const inviter=get(ctx.from)
          if(!last){
-           bar.innerHTML='<small class="ell">Приглашает '+esc(get(ctx.from).name)+'</small><div>'+btn('decline:'+k,'Отклонить','Отклонить','quiet')+btn('accept:'+k,'Вступить','Вступить','primary')+'</div>'
+           bar.innerHTML='<div class="invTray"><div class="invBy"></div><div class="invChoices">'+
+             btn('decline:'+k,'Отклонить','Отклонить','quiet')+btn('accept:'+k,'Вступить','Вступить','primary')+'</div></div>'
            bar.hidden=false
          }
+         $('.invBy',bar).innerHTML=ava(inviter,23)+'<span class="ell">Приглашает <bdi>'+esc(inviter.name)+'</bdi></span>'
          log.scrollTop=follow?log.scrollHeight:y
          last=sig
        }
@@ -785,7 +935,8 @@ function mountTeam(root,service,host={}){
      }catch(e){
        if(inviteView!==data)return
        if([401,403,404].includes(e.status)){
-         endPreview();await refresh(true);announce('Приглашение больше недоступно');return
+         if(direct)closeOverlay();else endPreview()
+         await refresh(true);announce('Приглашение больше недоступно');return
        }
        bar.hidden=true;last=''
        log.innerHTML=empty('Не удалось показать сообщения','MessagesSquare')+btn('previewInvite:'+k,'Повторить','Повторить','glass previewRetry')
@@ -793,15 +944,35 @@ function mountTeam(root,service,host={}){
    }
    await load()
  }
+ function fitInvites(){
+   const split=$('.inbox').clientWidth<root.clientWidth
+   $('.inbox').inert=$('.hubDock').inert=!split
+   inviteView?.snap()
+ }
  function invites(){
    const html=invitationList({invites:db.invites,btn,icon,esc,face,get,empty})
    const deck=modal==='invites'&&$('.invDeck')
-   if(!deck)return dialog('invites','Приглашения',html,true)
-   if(inviteView&&!db.invites.some(x=>x.id===inviteView.k))endPreview()
+   if(!deck){
+     if(!db.invites.length||rec?.active()||editing||fileDraft)return
+     gestures.reset();rails.close();groupProfile.release();presence.idle()
+     const stage=$('.overlay'),single=db.invites.length===1
+     modal='invites';stage.hidden=false;stage.className='overlay invStage'
+     fitInvites()
+     stage.innerHTML='<section class="invQueue" tabindex="-1" aria-label="Приглашения"'+(single?' hidden':'')+'>'+
+       (single?'':'<div class="invQueueTop">'+ib('queueBack','К чатам','ChevronLeft','glass',23)+'<h2>Приглашения</h2></div>')+html+'</section>'
+     $('main').inert=true
+     motion(stage,[{transform:'translateX(100%)'},{transform:'none'}],305)
+     if(single)return previewInvite(db.invites[0].id,true)
+     $('.invQueue').focus({preventScroll:true})
+     return
+   }
+   if(inviteView&&!db.invites.some(x=>x.id===inviteView.k)){
+     if(inviteView.direct){closeOverlay();return}
+     endPreview()
+   }
    if(!db.invites.length){closeOverlay();return}
-   // Preserve the sheet, scroll position and keyboard focus while the queue changes.
-   const y=deck.scrollTop,previous=new Map(),panel=deck.parentElement
-   const panelTop=panel.getBoundingClientRect().top
+   // Preserve the page, scroll position and keyboard focus while the queue changes.
+   const y=deck.scrollTop,previous=new Map()
    const focused=document.activeElement,focusCard=focused?.closest('.invCard')
    const index=Array.from(deck.children).indexOf(focusCard)
    for(const card of deck.children)previous.set(card.dataset.invId,card.getBoundingClientRect().top)
@@ -809,39 +980,25 @@ function mountTeam(root,service,host={}){
    template.innerHTML=html
    deck.replaceChildren(...template.content.firstElementChild.children)
    deck.scrollTop=y
-   const shift=panelTop-panel.getBoundingClientRect().top
-   motion(panel,[{transform:'translateY('+shift+'px)'},{transform:'none'}],235)
    for(const card of deck.children){
       const old=previous.get(card.dataset.invId)
       if(old==null)continue
-      card.style.animation='none'
       const delta=old-card.getBoundingClientRect().top
       if(Math.abs(delta)>1)motion(card,[{transform:'translateY('+delta+'px)'},{transform:'none'}],245)
    }
    if(index>=0){
      const next=Array.from(deck.children).find(c=>c.dataset.invId===focusCard.dataset.invId)||deck.children[Math.min(index,deck.children.length-1)]
-     next.querySelector('button').focus({preventScroll:true})
+     next.focus({preventScroll:true})
    }
  }
- function info(){
-   const r=room();if(!r)return
-   if(!group(r)){openPerson(peer(r).id,true);return}
-   const own=r.owner===me
-   let html=`<div class="scroll"><div class="hero">${face(r,76)}<h3>${esc(title(r))}</h3><p class="bio">${group(r)?subtitle(r):esc([sub(r),lastSeen(peer(r))].filter(Boolean).join(" · "))}</p></div>`
-   if(group(r)){
-    if(own)html+=btn('add','Добавить участников',icon('UserRoundPlus')+'Добавить участников','groupBtn')+btn('rename','Изменить название',icon('Pencil',18)+'Изменить название','groupBtn')
-    html+=btn('threadSearch','Поиск в этом чате',icon('Search',19)+'Поиск','groupBtn')
-    html+=btn('groupTheme','Тема чата',icon('Images',19)+'Тема чата','groupBtn')
-    html+=r.members.map(u=>`<div class="member">${person(get(u),u===me?'self':'dm:'+u,'',role(get(u))+(u===me?' · Вы':lastSeen(get(u))?' · '+lastSeen(get(u)):'')+(r.owner===u?' · Создатель':''))}${own&&u!==me?ib('kick:'+u,'Исключить '+get(u).name,'UserRoundMinus','',18):''}</div>`).join('')
-    if(own&&r.pending.length)html+='<h4>Приглашены</h4>'+r.pending.map(u=>`<div class="member">${person(get(u),'dm:'+u,'','Ждём ответа')}${ib('revoke:'+u,'Отозвать приглашение','X','',17)}</div>`).join('')
-    html+=btn('leave','Выйти из группы',icon('LogOut',17)+'Выйти из группы','groupBtn danger')
-   }
-   const files=messages(r).filter(m=>m.file&&!m.deleted).reverse()
-   if(files.length)html+='<h4>Вложения</h4>'+files.map(m=>btn('jump:'+m.id,summary(m),icon(({image:'Image',video:'Video',voice:'Mic'})[type(m.file)]||'Paperclip',18)+ell(summary(m)),'groupBtn')).join('')
-   dialog('info',group(r)?'Группа':'Профиль',html+'</div>')
+ function info(origin){
+   const r=room();if(!r||rec?.active())return
+   if(!group(r)){openPerson(peer(r).id,true,origin);return}
+   presence.idle();closeAttach();stopTrack();gestures.reset()
+   groupProfile.open(origin)
  }
- function confirm(label,action,text='Подтвердить',note=''){
-   dialog('confirm',label,`${note?'<p>'+esc(note)+'</p>':''}<div class="choices">${btn('close','Отмена','Отмена','quiet')}${btn(action,text,text,'quiet danger')}</div>`,true)
+ function confirm(label,action,text='Подтвердить',note='',groupPage=false){
+   dialog('confirm',label,`${note?'<p>'+esc(note)+'</p>':''}<div class="choices">${btn('close','Отмена','Отмена','quiet')}${btn(action,text,text,'quiet danger')}</div>`,true,groupPage)
  }
 
  async function heart(mid){
@@ -881,9 +1038,9 @@ function mountTeam(root,service,host={}){
    if(u.online)return 'в сети'
    if(!u.lastSeen)return ''
    const mins=Math.max(0,Math.floor((Date.now()-u.lastSeen)/60000))
-   if(!mins)return 'в сети только что'
-   if(mins<60)return 'в сети '+mins+' мин назад'
-   return 'в сети '+day(u.lastSeen).toLowerCase()+' в '+now(u.lastSeen)
+   if(!mins)return 'был(а) только что'
+   if(mins<60)return 'был(а) '+mins+' мин назад'
+   return 'был(а) '+day(u.lastSeen).toLowerCase()+' в '+now(u.lastSeen)
  }
  function activity(r,compact=false){
    const list=Object.entries(r.activity||{}).filter(([u,v])=>u!==me&&r.members.includes(u)&&['recording','typing'].includes(v))
@@ -917,8 +1074,7 @@ function mountTeam(root,service,host={}){
      const html=subtitle(r)
      if(el.dataset.status!==html){el.dataset.status=html;el.innerHTML=html;motion(el,[{opacity:.28},{opacity:1}],160)}
    }
-   const bio=$('.hero .bio')
-   if(bio&&r)bio.innerHTML=group(r)?subtitle(r):esc([sub(r),lastSeen(peer(r))].filter(Boolean).join(' · '))
+   groupProfile?.update()
  }
  function syncUI(){
    syncLive();renderPins();renderPick()
@@ -987,7 +1143,6 @@ function mountTeam(root,service,host={}){
      let button=$('.pickMark',row)
      if(!active){button?.remove();$('.bub',row).inert=false;continue}
      $('.bub',row).inert=true
-     if($('.removed',row))continue
      if(!button){
        row.insertAdjacentHTML('beforeend',btn('pick:'+id,'Выбрать сообщение','<i>'+icon('Check',14)+'</i>','pickMark'))
        button=$('.pickMark',row)
@@ -1124,34 +1279,13 @@ function mountTeam(root,service,host={}){
      }
    }finally{if(modal==='forward')syncDest()}
  }
- function dust(ids){
-   if(reduced())return
-   const feed=$('.feed'),box=feed.getBoundingClientRect()
-   for(const mid of ids.slice(-20)){
-     const el=$('[data-mid="'+mid+'"] .removed')
-     if(!el)continue
-     const rect=el.getBoundingClientRect()
-     if(rect.bottom<box.top||rect.top>box.bottom)continue
-     motion(el,[{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'scale(1)'}],285)
-     const layer=document.createElement('span')
-     layer.className='flecks';layer.setAttribute('aria-hidden','true')
-     el.append(layer)
-     const count=ids.length>4?8:24
-     for(let i=0;i<count;i++){
-       const point=document.createElement('i')
-       layer.append(point)
-       point.style.left=100*(i+.5)/count+'%';point.style.top=12+(i*31%78)+'%'
-       motion(point,[{opacity:0,transform:'scale(.6)'},{opacity:.85,offset:.21},{opacity:0,transform:'translate('+(i%2?1:-1)*(8+i%6*5)+'px,-'+(10+i*7%38)+'px) scale(.25)'}],360+17*(i%9),{delay:4*i,easing:'ease-out'})
-     }
-     setTimeout(()=>layer.remove(),700)
-   }
- }
  async function erase(ids,bulk=false){
    const gen=sceneGeneration
    if(!ids.length||!ids.every(mid=>msg(mid)?.author===me))return
-   await act(bulk?'deleteMany':'delete',bulk?{ids}:{id:ids[0]})
-   if(destroyed||gen!==sceneGeneration)return
-   clearPick();dust(ids)
+   const snapshot=dissolve.capture($('.feed'),ids)
+   const result=await act(bulk?'deleteMany':'delete',bulk?{ids}:{id:ids[0]})
+   if(result?.ok===false||destroyed||gen!==sceneGeneration||ids.some(mid=>{const m=msg(mid);return m&&!m.deleted}))return
+   clearPick();dissolve.play(snapshot)
  }
  function palette(mid){
    const m=msg(mid),box=$('.emoji'),all=['❤️','🙈','🙊','🤝','🔥','😘','👍','😂','👏','🙏','🥰','👀','🎉','😮','😢','💯','✅','👌','🤔','😁','🤩','⚡','💪','🫡','🚀','🤣','💔','🤗','😎','✨','😴','💋']
@@ -1170,7 +1304,7 @@ function mountTeam(root,service,host={}){
    const h=s.height,w=s.width
    const side=h<475&&w>=550
    context.classList.toggle('side',side)
-   context.style.width=Math.min(w-24,side?610:352)+'px'
+   context.style.width=Math.min(w-24,side?610:Math.max(352,b.width))+'px'
    opt.hidden=paletteOpen
    palette(menuId)
    const e=$('.emoji')
@@ -1217,8 +1351,9 @@ function mountTeam(root,service,host={}){
    }
    twin.style.width=bub.offsetWidth+'px'
    $('.lifted').append(twin)
+   bub.closest('.line').classList.add('menuSource')
    anchorMenu(bub,true)
-   $('.inbox').inert=true;$('main').inert=true;$('.hubPane').inert=true;$('.hubTabs').inert=true
+   $('.inbox').inert=true;$('main').inert=true;$('.hubPane').inert=true;$('.hubDock').inert=true
    $('.opt button').focus({preventScroll:true})
  }
 
@@ -1282,16 +1417,19 @@ function mountTeam(root,service,host={}){
    themes.valid();themes.refresh()
    if(profile.active())profile.update()
    callProfile.update()
-   if(reset){const was=id;id=null;sending=false;closeOverlay();showRoom(db.rooms.some(r=>r.id===was)?was:null);return}
+   if(reset){const was=id;id=null;sending=false;closeOverlay();showRoom(db.rooms.some(r=>r.id===was)?was:null,null,false);return}
    for(const k of history.keys())if(!db.rooms.some(r=>r.id===k))history.delete(k)
    if(id&&!room()){sending=false;storage.delete(id);id=null;closeOverlay();showRoom(null);return}
-   if(!loaded||prev!==me){clearTimeout(notimer);$('.note').hidden=true;archived=false;$('.inbox').classList.remove('archived');$('.inboxTitle').textContent='Чаты';const reopen=loaded&&wasInside&&service.demo;loaded=true;lastScreen=null;setEditRooms(false);showRoom(reopen?(db.rooms.find(t=>!group(t)&&t.members.includes('u3')&&t.members.includes('u2'))?.id||db.rooms[0]?.id):null);return}
+   if(!loaded||prev!==me){setFilter('',false);clearTimeout(notimer);$('.note').hidden=true;archived=false;$('.inbox').classList.remove('archived');$('.inboxTitle').textContent='Чаты';const reopen=loaded&&wasInside&&service.demo;loaded=true;resetPages();setEditRooms(false);showRoom(reopen?(db.rooms.find(t=>!group(t)&&t.members.includes('u3')&&t.members.includes('u2'))?.id||db.rooms[0]?.id):null);return}
    const r=room()
    if(r){
     if(before!==headerKey(r)){
       $('header').innerHTML=chatTop(r)
-      if(modal==='info')info()
-      if(modal==='add'&&r.owner!==me)closeOverlay()
+      if(groupProfile.editing()&&r.owner!==me&&['add','rename'].includes(modal))closeOverlay()
+      if(modal==='add'){
+        selected=new Set([...selected].filter(u=>!r.members.includes(u)&&!r.pending.includes(u)))
+        pickRows()
+      }
     }
     const ids=new Set(messages(r).map(m=>m.file?.id).filter(Boolean))
     for(const [key,url] of blobUrls)if(!ids.has(key)){URL.revokeObjectURL(url);blobUrls.delete(key);waveCache.delete(key);if(modal==='media')closeOverlay()}
@@ -1354,7 +1492,6 @@ function mountTeam(root,service,host={}){
     await refresh(true,older?history.get(id).length:0)
     if(destroyed||actor!==me||gen!==sceneGeneration)return
     if(after==='go')showRoom(res.room)
-    if(after==='info'&&room())info()
     return res
    }finally{busy=false;syncPending()}
  }
@@ -1384,8 +1521,14 @@ function mountTeam(root,service,host={}){
  async function route(a,k,z,node){
    if(destroyed||busy||sending||leaving||!db)return
    const r=room(),m=msg(k)
+   if(groupProfile.editing()&&node&&!node.closest('.gpEditor,.gpEditing'))closeOverlay()
    if(modal==='options'&&a!=='palette')closeOverlay()
+   if(profile.active()&&(
+     (hub.page()==='contacts'&&['newDirect','dm'].includes(a))||
+     (node?.closest('.inbox')&&!['kind','clearFind','pickRoom','editRooms'].includes(a))
+   ))profile.release()
    switch(a){
+   case 'leaveSection':await exitTeam();break
    case 'palette':{
      paletteOpen=!paletteOpen
      const bub=$('[data-mid="'+menuId+'"] .bub')
@@ -1427,8 +1570,10 @@ function mountTeam(root,service,host={}){
      if(archived)folder(false)
      hub.change(a==='directory'?'contacts':k);break
    }
-   case 'myAccount':accountDialog({dialog,db,me,get,esc,btn,icon,ava,root,act,announce,allowExternal:externalSharing});break
-   case 'contact':openPerson(k);break
+   case 'myAccount':
+     callProfile.release();profile.release()
+     accountDialog({dialog,db,me,get,esc,btn,icon,ava,root,act,announce,allowExternal:externalSharing});break
+   case 'contact':openPerson(k,false,node);break
    case 'archiveMore':
      dialog('archiveActions','Архив',btn('archiveEdit','Выбрать чаты',icon('CircleCheck',20)+'Выбрать чаты','groupBtn')+
        btn('archiveRead','Прочитать все',icon('FolderRead',20)+'Прочитать все','groupBtn'))
@@ -1437,6 +1582,7 @@ function mountTeam(root,service,host={}){
      closeOverlay();setEditRooms(true)
      if(a==='archiveRead')await inboxTools.action('roomsRead')
      break
+   case 'archiveHide':inboxTools.dismiss();break
    case 'archiveList':case 'archiveBack':folder(a==='archiveList');break
    case 'swipeRead':case 'swipeMute':case 'swipeArchive':case 'swipeDelete':{
      const target=db.rooms.find(t=>t.id===k&&!t.hidden)
@@ -1507,11 +1653,44 @@ function mountTeam(root,service,host={}){
    case 'close':closeOverlay();readLast();break
    case 'clearFind':setFilter('');$('.inbox .find input').focus();break
    case 'moreHits':inboxSearch.more();break
-   case 'found':await openHit(node);break
+   case 'found':if(editRooms)setEditRooms(false);await openHit(node);break
    case 'room':showRoom(k);break
-   case 'info':case 'chatAvatar':info();break
-   case 'threadSearch':if(r&&group(r)){closeOverlay();threadSearch.open()}break
-   case 'groupTheme':if(group(r)){closeOverlay();themes.open({r,exists:key=>db.rooms.some(t=>t.id===key&&!t.hidden)})}break
+   case 'info':case 'chatAvatar':info(node);break
+   case 'groupBack':groupProfile.back();break
+   case 'groupTab':groupProfile.tab(+k);break
+   case 'groupRetry':groupProfile.retry();break
+   case 'groupMore':groupProfile.more();break
+   case 'groupMute':
+     if(group(r)&&groupProfile.active())await act('muteRoom',{active:!r.muted})
+     break
+   case 'threadSearch':
+     if(group(r)){
+       await groupProfile.release(true)
+       if(!destroyed&&id===r.id&&!modal&&!groupProfile.active())threadSearch.open()
+     }
+     break
+   case 'groupTheme':
+     if(group(r)&&r.owner===me&&groupProfile.active()){
+       groupProfile.dismissMenu()
+       await themes.open({r,leaveProfile:()=>groupProfile.release(true),exists:key=>db.rooms.some(t=>t.id===key&&!t.hidden)})
+     }
+     break
+   case 'reportGroup':{
+     if(!group(r)||!groupProfile.active())break
+     dialog('report','Пожаловаться на группу','<textarea class="field" rows="5" aria-label="Причина жалобы" maxlength="500" placeholder="Что произошло?"></textarea>'+
+       '<p>Жалобу видят только модераторы.</p>'+btn('sendReport','Отправить жалобу','Отправить жалобу','primary','disabled'),false,true)
+     const field=$('.gpEditor textarea')
+     field.oninput=()=>$('.gpEditor .primary').disabled=!field.value.trim()
+     break
+   }
+   case 'sendReport':{
+     if(modal!=='report'||!group(r)||!groupProfile.editing())break
+     const reason=$('.gpEditor textarea').value.trim()
+     if(!reason)break
+     const result=await act('reportGroup',{reason})
+     if(result?.ok)announce(service.demo?'Жалоба сохранена в демо':'Жалоба отправлена')
+     break
+   }
    case 'dial':{
      if(rec?.active())return announce('Сначала завершите запись голосового сообщения')
      const user=k,kind=z==='video'?'video':'audio'
@@ -1524,21 +1703,32 @@ function mountTeam(root,service,host={}){
    case 'select':
     if(selected.has(k))selected.delete(k);else selected.add(k)
     pickRows();haptic();break
-   case 'commit':await act(modal,{users:[...selected],name:gname.trim()},modal==='add'?'info':'go');break
-   case 'invites':invites();break
-   case 'previewInvite':await previewInvite(k);break
-   case 'invBack':endPreview(true);break
+   case 'commit':await act(modal,{users:[...selected],name:gname.trim()},modal==='add'?null:'go');break
+   case 'invites':await invites();break
+   case 'previewInvite':await previewInvite(k,!!inviteView?.direct);break
+   case 'queueBack':case 'invBack':leaveInvites();break
    case 'accept':case 'decline':{
-      if(!inviteView||inviteView.k!==k||$('.invDecision')?.hidden)return
+      if(!inviteView||inviteExit||inviteView.k!==k||$('.invDecision',inviteView.el)?.hidden)return
       await act(a,{room:k},a==='accept'?'go':null)
       break
    }
-   case 'rename':dialog('rename','Название группы',`<input class="field gname" aria-label="Новое название" maxlength="80" value="${esc(r.name)}">${btn('setname','Сохранить','Сохранить','primary')}`,true);break
-   case 'setname':{const name=$('.gname').value.trim();if(name)await act('rename',{name},'info');break}
-   case 'kick':confirm('Исключить из группы?','remove:'+k,'Исключить',get(k).name);break
-   case 'revoke':confirm('Отозвать приглашение?','remove:'+k,'Отозвать',get(k).name);break
-   case 'remove':await act('remove',{user:k},'info');break
-   case 'leave':confirm('Выйти из группы?','exit','Выйти',r.owner===me?'Права перейдут следующему участнику, активные приглашения будут отозваны.':'');break
+   case 'rename':
+     if(group(r)&&r.owner===me&&groupProfile.active()&&!modal){
+       groupProfile.editGroup()
+       if(groupProfile.editing())modal='rename'
+     }
+     break
+   case 'setname':{
+     if(modal==='rename'&&group(r)&&r.owner===me&&groupProfile.editing()){
+       const change=groupProfile.changes()
+       if(change)await act('rename',change)
+     }
+     break
+   }
+   case 'kick':confirm('Исключить из группы?','remove:'+k,'Исключить',get(k).name,true);break
+   case 'revoke':confirm('Отозвать приглашение?','remove:'+k,'Отозвать',get(k).name,true);break
+   case 'remove':await act('remove',{user:k});break
+   case 'leave':confirm('Выйти из группы?','exit','Выйти',r.owner===me?'Права перейдут следующему участнику, активные приглашения будут отозваны.':'',true);break
    case 'exit':await act('leave');break
    case 'send':await submit();break
    case 'transcript':{
@@ -1570,6 +1760,10 @@ function mountTeam(root,service,host={}){
    case 'jump':{
      closeOverlay()
      const gen=sceneGeneration
+     if(groupProfile.active()){
+       await groupProfile.release(true)
+       if(gen!==sceneGeneration||destroyed||groupProfile.active())return
+     }
      let first=messages(r)[0]?.id
      while(first&&+k<first&&!limit.has(id)&&!service.demo&&service.history){
        await nextPage()
@@ -1590,7 +1784,7 @@ function mountTeam(root,service,host={}){
    case 'removeMsg':await erase([+k]);break
    case 'older':await nextPage();break
    }
-   host.onChange?.({page:callProfile.active()?'callProfile':profile.active()?'profile':modal||(id?'dialog':hub.page()==='chats'?'inbox':hub.page()),role:get(me).role})
+   host.onChange?.({page:callProfile.active()?'callProfile':profile.active()?'profile':modal||(groupProfile.active()?'info':id?'dialog':hub.page()==='chats'?'inbox':hub.page()),role:get(me).role})
  }
  function callsChanged(){
     if(destroyed||!db)return
@@ -1628,9 +1822,9 @@ function mountTeam(root,service,host={}){
  const bind=(el,ev,fn)=>el.addEventListener(ev,fn,{signal:events.signal})
  function back(){
    if(folders.back()||themes.dismiss()||rails.close()||callProfile.back()||profile.back())return true
-   if(inviteView){endPreview(true);return true}
+   if(modal==='invites'){leaveInvites();return true}
    if(modal){closeOverlay();return true}
-   if(threadSearch.close())return true
+   if(groupProfile.back()||threadSearch.close())return true
    if(marked.size){clearPick();return true}
    if($('.attach')&&!$('.attach').hidden){closeAttach();return true}
    if(rec?.active()){rec.cancel();return true}
@@ -1647,20 +1841,28 @@ function mountTeam(root,service,host={}){
    if(destroyed)return
    endPreview()
    destroyed=true;leaving?.cancel();host.destroy?.();sequence++;unsub?.();service.dispose?.();clearInterval(reloadTimer);clearTimeout(notimer);release()
-   storage.clear();history.clear();events.abort();root.replaceChildren()
+   resetPages();storage.clear();history.clear();events.abort();root.replaceChildren()
  }
+ const dissolve=wireDissolve({root,signal:events.signal,reduced})
  const presence=wirePresence({service,signal:events.signal,uid})
  const themes=wireChatThemes({root,service,signal:events.signal,icon,esc,ava,role,lastSeen,actor:()=>me,room,act,haptic,reduced,motion,stopTrack,allowLocal:externalSharing,showRoom,onDone(){readLast();host.onChange?.({page:id?"dialog":hub.page(),role:get(me).role})}})
  const threadSearch=wireThreadSearch({root,signal:events.signal,service,icon,esc,btn,ava,get,now,day,summary,room,messages,
    me:()=>me,motion,reduced,fail,haptic,jump:mid=>route('jump',String(mid))})
  const rails=wireRowActions({root,signal:events.signal,btn,esc,icon,haptic,reduced})
- const gestures=wireChatGestures({root,signal:events.signal,icon,reduced,options,rails,
+ const gestures=wireChatGestures({root,signal:events.signal,icon,reduced,options,rails,pager:()=>folders?.pager,
    allowReply:mid=>!threadSearch.active()&&!marked.size&&!busy&&!modal&&!editing&&!sending&&!rec?.active()&&msg(mid)&&!msg(mid).deleted,
    allowBack:()=>!threadSearch.active()&&!leaving&&!marked.size&&!!id&&!busy&&!modal&&!editing&&!sending&&!rec?.active()&&!fileDraft,
-   showList:finishBack,closePanel:()=>route('close').catch(fail),
+   stopEntry,showList:finishBack,closePanel:()=>route('close').catch(fail),
    reply:respond,heart:mid=>heart(mid).catch(fail)
  })
  shell()
+ // In split view the invitation occupies only the detail pane. Release its
+ // read-only session before a sidebar action (also keyboard activation).
+ const returnToList=e=>{
+   if(modal!=='invites'||busy||!e.target.closest('.inbox,.hubDock'))return
+   if(e.target.closest('button,input,.find'))closeOverlay()
+ }
+ for(const type of ['pointerdown','focusin','click'])root.addEventListener(type,returnToList,{capture:true,signal:events.signal})
  // Reflow the existing thread on resize. Keep the end pinned only when reading there.
  let atEnd=true,lastW=0,lastH=0
  const observer=new ResizeObserver(([entry])=>{
@@ -1668,6 +1870,8 @@ function mountTeam(root,service,host={}){
    if(lastW===width&&lastH===height)return
    lastW=width;lastH=height
    gestures.reset()
+   hub?.resize();groupProfile?.dismissMenu()
+   if(modal==='invites')fitInvites()
    if(!id||destroyed)return
    const follow=atEnd
    fit()
@@ -1683,9 +1887,9 @@ function mountTeam(root,service,host={}){
  bind(root,'input',e=>{if(e.target.dataset.seek)play(+e.target.dataset.seek,+e.target.value/1000).catch(fail)})
  bind(root,'keydown',e=>{if(e.key==='Escape')back()})
  bind(document,'visibilitychange',()=>{if(!document.hidden){poll();readLast()}else {if(rec?.active())rec.cancel();profile.pause();stopTrack()}})
- bind(root,'paste',e=>{const f=e.clipboardData?.files?.[0];if(f&&room()&&!modal&&!threadSearch.active()&&!folders.active()&&!themes.active()&&!profile.active()&&!editing&&!sending){e.preventDefault();choose(f)}})
+ bind(root,'paste',e=>{const f=e.clipboardData?.files?.[0];if(f&&room()&&!modal&&!threadSearch.active()&&!folders.active()&&!themes.active()&&!profile.active()&&!groupProfile.active()&&!editing&&!sending){e.preventDefault();choose(f)}})
  bind(root,'dragover',e=>e.preventDefault())
- bind(root,'drop',e=>{e.preventDefault();const f=e.dataTransfer?.files?.[0];if(f&&room()&&!modal&&!threadSearch.active()&&!folders.active()&&!themes.active()&&!profile.active()&&!editing&&!sending)choose(f)})
+ bind(root,'drop',e=>{e.preventDefault();const f=e.dataTransfer?.files?.[0];if(f&&room()&&!modal&&!threadSearch.active()&&!folders.active()&&!themes.active()&&!profile.active()&&!groupProfile.active()&&!editing&&!sending)choose(f)})
  if(!service.demo&&!service.subscribe)reloadTimer=setInterval(poll,1800)
  const relativeTime=setInterval(()=>{if(!document.hidden&&!destroyed&&db){syncLive();hub.render();callProfile.update();profile.renderActions()}},30000)
  events.signal.addEventListener('abort',()=>clearInterval(relativeTime),{once:true})

@@ -15,12 +15,8 @@
 #amt .tsTop,#amt .tsBottom{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:relative;z-index:2;color:var(--ts-ink);padding-inline:var(--ts-pad)}
 #amt .tsTop{grid-area:1/1;display:grid;grid-template-columns:minmax(0,1fr) auto;padding-block:10px 7px}
 #amt .tsBottom{grid-area:3/1;justify-content:space-between;padding-block:7px 12px}
-#amt :is(.tsTop,.tsBottom) .glass{
- background:linear-gradient(150deg,#ffffff10,transparent 58%),var(--ts-surface);border-radius:30px;
- -webkit-backdrop-filter:blur(19px) saturate(155%);backdrop-filter:blur(19px) saturate(155%);
- box-shadow:inset 0 1px 0 #ffffff32,inset 0 0 0 1px #ffffff12,0 1px 5px #0002
-}
-#amt .tsActive[data-wallpaper$="-day"] :is(.tsTop,.tsBottom) .glass{box-shadow:0 1px 6px #152b4624,inset 0 0 0 1px #152b4617}
+#amt :is(.tsTop,.tsBottom) .glass{border-radius:30px}
+#amt .tsActive[data-wallpaper$="-day"] :is(.tsTop,.tsBottom) .glass{background:var(--glass-day);box-shadow:0 1px 6px #152b4624,inset 0 0 0 1px #152b4617}
 #amt .tsField{flex:1;display:flex;align-items:center;gap:8px;height:var(--ts-size);padding:0 6px 0 14px;color:var(--ts-soft)}
 #amt .tsField input{flex:1;width:100%;height:100%;color:var(--ts-ink);font-weight:450;font-size:clamp(16px,4.4cqw,17px);caret-color:var(--ts-accent);outline:none}
 #amt .tsField input::placeholder{color:var(--ts-soft)}

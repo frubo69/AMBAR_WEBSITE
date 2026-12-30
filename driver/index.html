@@ -6153,7 +6153,10 @@ function shPaint(){
   const scr = document.getElementById('shScr');
   if(!SH || PANIC){ scr.classList.remove('show'); return; }
   const on = SH.opened && !SH.closed;
-  callShift();
+  // Вид звонков узнаёт, открыта ли смена. callShift живёт в скрипте связи ниже
+  // по странице: первый расчёт смены может прийти раньше, чем тот разобран, —
+  // тогда вид узнает о смене сам, когда встанет (callsUi).
+  if(typeof callShift === 'function') callShift();
   const geo = SH.geo || {};
   // Запираем по «оператор не видит»: трансляция выключена — или два часа
   // без движения (watch_ok с сервера, по якорю стояния). Редкие точки из

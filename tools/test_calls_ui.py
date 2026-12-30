@@ -11,7 +11,8 @@
   Б. Страницы. Три страницы подключают одну сборку одной версии после движка, каждая — своей ролью и
      своими фразами; вход — прежние кнопки; прежних экранов звонков и их функций на страницах нет; слой
      телефона — где стоял прежний экран; окошко свёрнутого звонка — над нижней полосой страницы; жест
-     «тап по шапке — наверх» телефон пропускает.
+     «тап по шапке — наверх» телефон пропускает; у оператора на узком экране (планшет стоя) ряд кнопок шапки
+     листается, а «Связь» и меню стоят на месте.
   В. Связка — настоящие функции страниц в node, движок и вид подставные: одно действие вида — один прежний
      вызов движка с прежними словами; события движка уходят виду по одному, по порядку и тем же предметом.
      Оператор: не выбран — движка нет, вид об этом знает; смена оператора закрывает прежнюю связь и
@@ -196,6 +197,14 @@ def страницы(eq, тексты):
        ".ov.show,.sup-ov.show,.fd-ov.show,#ambarCalls[data-mode=page],#ambarCalls[data-mode=call]" in _тело(оп, "_busy"), True)
     eq("Б14 оператор: скрытый режим закрывает телефон", "if(CALLS) CALLS.close();" in _тело(оп, "paintPanic"), True)
     eq("Б15 оператор: связь поднимается при выборе оператора", "callInit()" in _тело(оп, "pickOp"), True)
+    i = оп.find('<div class="hdr-grp hdr-ctx">'); j = оп.find("      </div>\n", i)
+    k, m = оп.find('id="callBtn"'), оп.find('id="hdrMore" onclick="moreOpen()"')
+    eq("Б22 оператор: «Связь» стоит за листаемой группой кнопок, перед меню",
+       0 <= i < j < k < m and "<div" not in оп[j:k], True)
+    eq("Б23 оператор: ряд кнопок шапки листается, «Связь» и меню не сжимаются",
+       (len(re.findall(r"^@media \(min-width:641px\)\{\n  \.hdr > div:first-child,\.hdr-grp\.alerts,#callBtn\{flex:0 0 auto\}\n"
+                       r"  \.hdr-right\{min-width:0\}\n  \.hdr-ctx\{flex:0 1 auto;min-width:0;overflow-x:auto;", оп, re.M)),
+        оп.count("#hdrMore{display:flex;margin-left:auto;flex-shrink:0}")), (1, 1))
 
     заказ, замок, игра = _слой(вд, ".inc"), _слой(вд, ".pnc"), _слой(вд, ".gm")
     тел = re.search(r"^#ambarCalls\[data-mode=page\],#ambarCalls\[data-mode=call\]\{z-index:(\d+)\}$", вд, re.M)
@@ -204,7 +213,7 @@ def страницы(eq, тексты):
     eq("Б17 водитель: окошко свёрнутого звонка — над панелью вкладок",
        вд.count("#ambarCalls{--bar:calc(67px + var(--safe-bottom))}"), 1)
     eq("Б18 водитель: страница под телефоном закрепляется", вд.count(ЗАМОК_CSS), 1)
-    eq("Б19 водитель: смена сменилась — вид узнаёт", "  callShift();\n" in _тело(вд, "shPaint"), True)
+    eq("Б19 водитель: смена сменилась — вид узнаёт", "  if(typeof callShift === 'function') callShift();\n" in _тело(вд, "shPaint"), True)
     eq("Б20 водитель: отъезд закрывает связь", "if(CALL) CALL.close();" in _тело(вд, "goneSet"), True)
     eq("Б21 водитель: трубка в шапке — с точкой связи и числом",
        (вд.count('id="hdrCallDot"'), вд.count('id="hdrCallN"'), вд.count(".hdr-call.on .hdr-call-dot{display:block}")),
@@ -650,6 +659,10 @@ def порчи(тексты):
          ",#ambarCalls[data-mode=page],#ambarCalls[data-mode=call]')) return true;", "')) return true;"),
         ("оператор: скрытый режим телефон не закрывает", "оператор", "    try{ if(CALLS) CALLS.close(); }catch(e){}", "    try{ }catch(e){}"),
         ("оператор: кнопка «Связь» телефон не открывает", "оператор", КНОПКА["оператор"], 'id="callBtn" onclick="moreOpen()"'),
+        ("оператор: «Связь» снова в конце ряда, за краем стоящего планшета", "оператор", '<div class="hdr-grp hdr-ctx">', '<div class="hdr-grp">'),
+        ("оператор: ряд кнопок шапки не листается", "оператор", "  .hdr-ctx{flex:0 1 auto;min-width:0;overflow-x:auto;",
+         "  .hdr-ctx{flex:0 0 auto;min-width:0;overflow-x:auto;"),
+        ("оператор: шапка не сжимается под узкий экран", "оператор", "  .hdr-right{min-width:0}\n", ""),
         # водитель
         ("водитель: набор с видео", "водитель",
          "        dial:     key => {\n          callInit();\n          if(!CALL){ toast('Связь недоступна', 'err'); return; }\n"
@@ -674,8 +687,7 @@ def порчи(тексты):
          "CALLS.state({shift: !!SH.opened})"),
         ("водитель: вид не узнаёт о смене при подключении", "водитель", "    });\n    callShift();\n  }catch(e){ console.warn('[call] вид звонков:', e); }",
          "    });\n  }catch(e){ console.warn('[call] вид звонков:', e); }"),
-        ("водитель: смена сменилась — вид не узнаёт", "водитель", "  const on = SH.opened && !SH.closed;\n  callShift();\n",
-         "  const on = SH.opened && !SH.closed;\n"),
+        ("водитель: смена сменилась — вид не узнаёт", "водитель", "  if(typeof callShift === 'function') callShift();\n", ""),
         ("водитель: страница не возвращается на место", "водитель",
          "    if(document.scrollingElement) document.scrollingElement.scrollTop = CA_SCROLL;", "    void 0;"),
         ("водитель: страница под телефоном не закреплена", "водитель", "        cover:    слой => caLock(слой === 'page' || слой === 'call'),\n", ""),

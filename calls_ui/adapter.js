@@ -161,7 +161,7 @@ function syncRecent(list){
   const p=personFor(r.key,r.who),at=String(r.at||''),ms=stamp(at),talk=Math.max(0,Math.round(Number(r.talk)||0)),out=String(r.outcome||'')
   const result=talk>0?'answered':out==='no_answer'?'timeout':out==='rejected'?'declined':out==='cancelled'||out==='hangup'?'cancelled':out==='link'?'broken':'failed'
   const d=new Date(ms)
-  const row={id:at+'|'+p.id+'|'+r.dir,at,seq:ms,key:p.id,dir:r.dir==='out'?'out':'in',result,duration:talk,time:ms?two(d.getHours())+':'+two(d.getMinutes()):'',day:dayLabel(ms),kind:'audio'}
+  const row={id:at+'|'+p.id+'|'+r.dir,at,seq:ms,key:p.id,dir:r.dir==='out'?'out':'in',result,duration:talk,time:ms?two(d.getHours())+':'+two(d.getMinutes()):'',day:dayLabel(ms),kind:'audio',video:r.video===true,sid:String(r.sid||'')}
   if(rowById.has(row.id))continue
   rowById.set(row.id,row);rows.push(row)
  }
@@ -889,6 +889,29 @@ return {
  mode:()=>hostEl.dataset.mode,
  unread:()=>C.unread(rows,seen).length,
  dial(key,video){const p=personFor(key,'');start(p.id,!!video)},
+ // ── для раздела «Контакты · Звонки · Чаты» (vendor/ambar-team.js) ──
+ // Журнал, контакты и избранное рисует он; здесь — те же данные и та же память устройства.
+ can(key,video){const p=people[idOf.get(String(key))];return !!p&&p.allowed&&C.route(p)!=='forbidden'&&(!video||C.canVideo(role,p))},
+ resume(){if(call.id&&call.mini)toggleMini(false)},
+ log(){
+  const fresh=new Set(C.unread(rows,seen).map(r=>r.id))
+  return rows.map(r=>({key:people[r.key].key,name:people[r.key].name,sid:r.sid,ts:r.seq,dir:r.dir,result:r.result,talk:r.duration,video:r.video,fresh:fresh.has(r.id)}))
+ },
+ see(){for(const r of C.unread(rows,seen))seen.add(r.id)},
+ favs:()=>favorites.map(id=>people[id].key),
+ quick:()=>quick!=null?people[quick].key:'',
+ // Отметить избранным или быстрым вызовом. false — записать нельзя: списка людей с сервера ещё нет.
+ mark(kind,key,on){
+  const id=idOf.get(String(key))
+  if(role!=='star'||!E.ready||id==null||!people[id].allowed)return false
+  if(kind==='quick')quick=on?id:null
+  else favorites=on?[...favorites.filter(x=>x!==id),id]:favorites.filter(x=>x!==id)
+  saveMarks()
+  if(!entry)renderBase()
+  return true
+ },
+ perm(){permSync();return perm},
+ askMic(){if(perm==='denied'&&!micHave())openPanel('permissions');else warm()},
  // Что страница знает сама: оператор не выбран (pick), смена водителя закрыта (shift).
  state(s){
   s=s||{}

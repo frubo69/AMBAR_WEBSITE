@@ -31,8 +31,9 @@
 <script src="day.js?v=1" defer></script>
 <script src="extra.js?v=2" defer></script>
 <script src="book.js?v=1" defer></script>
-<script src="/vendor/ambar-call.js?v=76"></script>
-<script src="/vendor/ambar-calls-ui.js?v=2"></script>
+<script src="/vendor/ambar-call.js?v=77"></script>
+<script src="/vendor/ambar-calls-ui.js?v=3"></script>
+<script src="/vendor/ambar-team.js?v=1"></script>
 <script src="/vendor/ambar-kb.js?v=2"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <script src="/vendor/ambar-support.js?v=5"></script>
@@ -1188,6 +1189,12 @@ a.oc-row:active{background:var(--card2)}
 @media (max-width:640px){
   #ambarCalls{--bar:calc(58px + var(--safe-bottom))}
 }
+/* Раздел «Контакты · Звонки · Чаты» (vendor/ambar-team.js) стоит там же, где стоял
+   телефон. Пока он открыт, свёрнутый вызов и сообщения звонков — над ним, окошко —
+   над его панелью вкладок. */
+#ambarTeam{z-index:160}
+html.team-open #ambarCalls{--bar:calc(82px + max(10px,var(--safe-bottom)))}
+html.team-open #ambarCalls[data-mode=off],html.team-open #ambarCalls[data-mode=bar]{z-index:161}
 /* ── Диалог ─────────────────────────────────────────────────────────────────
    Одна сетка отступов на все окна: 20 по краям, 14 между заголовком и телом,
    18 перед кнопками, 8 между строками списка. Раньше каждое окно набирало
@@ -5082,7 +5089,7 @@ function _busy(){
   if(showOrders && qLane==='work' && !_attNew) return true;
   if(editingOid) return true;                         // правит заказ
   if(Object.keys(TICKET).length) return true;         // собирает чек
-  if(document.querySelector('.ov.show,.sup-ov.show,.fd-ov.show,#ambarCalls[data-mode=page],#ambarCalls[data-mode=call]')) return true;  // открыт лист, телефон или вызов
+  if(document.querySelector('.ov.show,.sup-ov.show,.fd-ov.show,#ambarCalls[data-mode=page],#ambarCalls[data-mode=call],#ambarTeam[data-open="1"]')) return true;  // открыт лист, «Связь» или вызов
   const el=document.activeElement;
   if(el && /^(INPUT|TEXTAREA)$/.test(el.tagName)) return true;                  // печатает
   return (Date.now()-_lastAct) < 25000;               // касался экрана только что
@@ -7015,11 +7022,11 @@ boot();
 <script>
 (function(){
   var ZONE = 76;            // высота полосы, считая от верха окна
-  // #ambarCalls — телефон и полоса свёрнутого звонка: касание по ним в верхней
+  // #ambarTeam и #ambarCalls — раздел «Связь» и полоса свёрнутого звонка: касание по ним в верхней
   // полосе не должно увозить наверх список, что лежит под ними, — после звонка
   // человек возвращается туда, где был.
   var IGNORE = 'button,a,input,select,textarea,label,summary,[onclick],[role="button"],'
-             + '.tog,.tab,.chip,.cmd-close,.off-card,.dt-row,.lrow,#ambarCalls';
+             + '.tog,.tab,.chip,.cmd-close,.off-card,.dt-row,.lrow,#ambarCalls,#ambarTeam';
 
   function scroller(x, y){
     var el = document.elementFromPoint(x, y);
@@ -7080,6 +7087,7 @@ boot();
 // не принимает и не кладёт. Движок — прежний vendor/ambar-call.js.
 let CALL = null;      // движок связи
 let CALLS = null;     // вид звонков
+let TEAM = null;      // раздел «Контакты · Звонки · Чаты»
 let _callAs = '';
 const CALL_SAYS = ['Перезвоню', 'Занят', 'Пишите в заказ'];
 
@@ -7090,14 +7098,18 @@ try{
           || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '';
   if(_p) _callWanted = true;
 }catch(e){}
+// Кнопка «Открыть» под сообщением бота о новом сообщении (?team=1) — сразу «Чаты».
+let _teamWanted = false;
+try{ _teamWanted = new URLSearchParams(location.search).get('team') === '1'; }catch(e){}
 function callInit(){
-  const вид = callsUi();
+  const вид = callsUi(), раздел = teamUi();
   if(вид) вид.state({pick: !curOp});       // оператор не выбран — вид так и скажет
+  if(раздел) раздел.state({pick: !curOp});
   if(!window.AmbarCall || !curOp) return;
   if(CALL && _callAs === curOp) return;
   // Встали за другого — прежняя связь закрывается, а с ней журнал и контакты
   // прежнего: до ответа сервера вид их не показывает.
-  if(CALL){ CALL.close(); CALL = null; if(вид) вид.reset(); }
+  if(CALL){ CALL.close(); CALL = null; if(вид) вид.reset(); if(раздел) раздел.reset(); }
   _callAs = curOp;
   CALL = new AmbarCall({
     api: opApi.AMBAR_API,
@@ -7106,6 +7118,7 @@ function callInit(){
     on: callEvent,
   });
   CALL.connect();
+  if(_teamWanted){ _teamWanted = false; callOpen({tab: 'chats'}); }
 }
 
 // Событие движка: «Связь» в шапке мигает, пока звонят, — как и раньше (с неё
@@ -7116,17 +7129,22 @@ function callEvent(t, d){
   else if(t === 'ended' || (t === 'failed' && !d.keep)) $('callBtn')?.classList.remove('ringing');
   const вид = callsUi();
   if(вид) вид.event(t, d);
+  const раздел = teamUi();
+  if(раздел) раздел.event(t, d);
   // Открыли панель кнопкой «Взять звонок» из бота — экран связи сразу.
   if(t === 'ready' && _callWanted){ _callWanted = false; callOpen(); }
 }
 
-// Пропущенные — числом в подписи кнопки и её цветом. Число считает вид: в нём
-// те же звонки, что стоят у него в «Пропущенных», и та же отметка «просмотрено».
-function callBadge(n){
-  n = Number(n) || 0;
+// Пропущенные звонки и непрочитанные сообщения — одним числом в подписи кнопки;
+// красная она, когда есть пропущенный. Звонки считает вид: в нём те же, что стоят
+// в «Пропущенных», и та же отметка «просмотрено»; сообщения — сервер.
+let CALL_MISS = 0, TEAM_NEW = 0;
+function callBadge(n){ CALL_MISS = Number(n) || 0; callMark(); }
+function callMark(){
+  const n = CALL_MISS + TEAM_NEW;
   const e = $('callLbl'); if(!e) return;
   e.textContent = n ? 'Связь · ' + n : 'Связь';
-  $('callBtn')?.classList.toggle('has-missed', !!n);
+  $('callBtn')?.classList.toggle('has-missed', !!CALL_MISS);
 }
 
 
@@ -7182,8 +7200,32 @@ function callsUi(){
   return CALLS;
 }
 
-function callOpen(){
+// Раздел «Контакты · Звонки · Чаты»: люди, журнал и переписка. Звонит через тот же
+// вид и движок; чаты — /api/team/*. Кто за планшетом — то же имя, под которым сидят
+// за панелью: сменился человек — раздел закрывает прежнего и собирается заново.
+function teamUi(){
+  if(PANIC) return null;
+  if(TEAM || !window.AmbarTeamUI) return TEAM;
+  try{
+    TEAM = AmbarTeamUI.mount({
+      pick: !curOp,
+      api: () => opApi.AMBAR_API,
+      headers: () => ({'Authorization': 'tma ' + ((tg && tg.initData) || ''), 'X-Team-As': encodeURIComponent(curOp || '')}),
+      engine: () => CALL,
+      calls: () => CALLS,
+      hooks: {
+        haptic: вид => _hap(CALL_HAP[вид] || 'light'),
+        badge:  n => { TEAM_NEW = n; callMark(); },
+      },
+    });
+  }catch(e){ console.warn('[team] раздел связи:', e); }
+  return TEAM;
+}
+
+function callOpen(где){
   callInit();
+  const раздел = teamUi();
+  if(раздел) return раздел.open(где);
   const вид = callsUi();
   if(вид) вид.open(); else toast('Связь недоступна', 'err');
 }
@@ -7398,6 +7440,8 @@ function paintPanic(){
   c.classList.toggle('show', PANIC);
   document.body.style.overflow = PANIC ? 'hidden' : '';
   if(PANIC){
+    // Раздел «Связь» с чатами — первым, до игры: сбой в ней не оставит переписку на экране.
+    try{ if(TEAM){ TEAM.destroy(); TEAM = null; } }catch(e){}
     gmInit();
     // Всё, что может выдать: опрос заказов, звук нового заказа, экран заказа.
     // Всё, что может выдать: открытые окна, звук нового заказа, опрос очереди.

@@ -3095,6 +3095,14 @@ def build_app() -> web.Application:
     except Exception as e:
         _setup_failed("call", e)
 
+    # Чаты сотрудников: STAR, операторы, водители. Живут на сокете звонков,
+    # поэтому ставятся сразу за ними.
+    try:
+        import team_routes
+        team_routes.setup(app, _sys.modules[__name__])
+    except Exception as e:
+        _setup_failed("team", e)
+
     # Комната на двоих: своя ссылка, свой сокет, ничего амбаровского.
     try:
         import room_routes

@@ -38,8 +38,9 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script>if(!window.Telegram||!window.Telegram.WebApp){document.write('<scr'+'ipt src="https://telegram.org/js/telegram-web-app.js"><\/scr'+'ipt>');}</script>
 <script src="api.js"></script>
 <script src="/vendor/ambar-torch.js?v=1"></script>
-<script src="/vendor/ambar-call.js?v=76"></script>
-<script src="/vendor/ambar-calls-ui.js?v=2"></script>
+<script src="/vendor/ambar-call.js?v=77"></script>
+<script src="/vendor/ambar-calls-ui.js?v=3"></script>
+<script src="/vendor/ambar-team.js?v=1"></script>
 <script src="/vendor/ambar-kb.js?v=3"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-rev.css?v=1">
@@ -15119,9 +15120,9 @@ button.pill:active{opacity:.6}
 <!-- ============ TAB BAR ============ -->
 
 <!-- ═══ СВЯЗЬ ═══
-     Телефон, контакты, профиль и экраны вызова рисует общий модуль
-     vendor/ambar-calls-ui.js; свой слой #ambarCalls он ставит на страницу
-     сам (callsUi). Здесь разметки звонков больше нет. -->
+     Раздел «Контакты · Звонки · Чаты» рисует vendor/ambar-team.js, экраны
+     вызова — vendor/ambar-calls-ui.js; слои #ambarTeam и #ambarCalls они
+     ставят на страницу сами (teamUi, callsUi). Здесь их разметки нет. -->
 
 <style>
 /* ── Звонки ──────────────────────────────────────────────────────────────────
@@ -15138,6 +15139,11 @@ body.ca-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 /* Окошко свёрнутого звонка встаёт над панелью вкладок, а не на неё: высота панели —
    та же, что у страниц «Финансы» и «Поддержка». */
 #ambarCalls{--bar:calc(68px + var(--safe-bottom))}
+/* Раздел «Контакты · Звонки · Чаты» стоит там же, где стоял телефон. Пока он открыт,
+   свёрнутый вызов и сообщения звонков — над ним, окошко — над его панелью вкладок. */
+#ambarTeam{z-index:200}
+html.team-open #ambarCalls{--bar:calc(82px + max(10px,var(--safe-bottom)))}
+html.team-open #ambarCalls[data-mode=off],html.team-open #ambarCalls[data-mode=bar]{z-index:201}
 #callBtn.ringing{color:var(--dn);animation:callBlink 1s steps(2) infinite}
 @keyframes callBlink{50%{opacity:.4}}
 /* Перемещения между районами: карточка района в работе, кнопка «Снять» тише
@@ -17615,6 +17621,8 @@ function paintHide(){
   // рисовать под шторой нечего.
   hidGate(20);
   if(!HIDE) return;
+  // Раздел «Связь» с чатами команды — первым, до игры: сбой в ней не оставит переписку на экране.
+  try{ if(TEAM){ TEAM.destroy(); TEAM = null; } }catch(e){}
   gmInit();
   // Всё, что может всплыть поверх игры: открытые окна, листы, разделы.
   try{ whereClose(); }catch(e){}
@@ -61453,11 +61461,11 @@ function renderHours(h){
 <script>
 (function(){
   var ZONE = 76;            // высота полосы, считая от верха окна
-  // #ambarCalls — телефон и полоса свёрнутого звонка: касание по ним в верхней
+  // #ambarTeam и #ambarCalls — раздел «Связь» и полоса свёрнутого звонка: касание по ним в верхней
   // полосе не должно увозить наверх страницу, что лежит под ними, — после
   // звонка человек возвращается туда, где был.
   var IGNORE = 'button,a,input,select,textarea,label,summary,[onclick],[role="button"],'
-             + '.tog,.tab,.chip,.cmd-close,.off-card,.dt-row,.lrow,#ambarCalls';
+             + '.tog,.tab,.chip,.cmd-close,.off-card,.dt-row,.lrow,#ambarCalls,#ambarTeam';
 
   function scroller(x, y){
     var el = document.elementFromPoint(x, y);
@@ -61518,6 +61526,7 @@ function renderHours(h){
 // vendor/ambar-call.js, как и адрес, вход и имя.
 let CALL = null;      // движок связи
 let CALLS = null;     // вид звонков
+let TEAM = null;      // раздел «Контакты · Звонки · Чаты»
 const CALL_SAYS = ['Перезвоню', 'Занят'];
 const _cq = id => document.getElementById(id);
 
@@ -61543,20 +61552,28 @@ function callEvent(t, d){
   else if(t === 'ended' || (t === 'failed' && !d.keep)) _cq('callBtn')?.classList.remove('ringing');
   const вид = callsUi();
   if(вид) вид.event(t, d);
+  const раздел = teamUi();
+  if(раздел) раздел.event(t, d);
 }
 
-// Пропущенные — цифрой на трубке в шапке. Число считает вид: в нём те же
-// звонки, что стоят у него в «Пропущенных».
-function callBadge(n){
+// Пропущенные звонки и непрочитанные сообщения — одной цифрой на трубке в шапке.
+// Звонки считает вид: в нём те же, что стоят в «Пропущенных»; сообщения — сервер.
+let CALL_MISS = 0, TEAM_NEW = 0;
+function callBadge(n){ CALL_MISS = Number(n) || 0; callMark(); }
+function callMark(){
   const e = _cq('callBtnBadge'); if(!e) return;
-  n = Number(n) || 0;
+  const n = CALL_MISS + TEAM_NEW;
   e.textContent = n > 9 ? '9+' : String(n);
   e.style.display = n ? 'flex' : 'none';
 }
 
-// Страница под звонилкой и под самим разговором стоять должна, а после
-// закрытия оказаться там же, где её оставили.
+// Страница под разделом «Связь» и под самим разговором стоять должна, а после
+// закрытия оказаться там же, где её оставили. Свёрнутый вызов её не держит.
 let CA_SCROLL = 0;
+function caSync(){
+  const слой = CALLS ? CALLS.mode() : 'off';
+  caLock(слой === 'page' || слой === 'call' || !!(TEAM && TEAM.isOpen()));
+}
 function caLock(надо){
   const b = document.body;
   if(надо === b.classList.contains('ca-lock')) return;
@@ -61612,19 +61629,47 @@ function callsUi(){
         retry:    () => { callInit(); if(CALL) CALL.connect(); },
         haptic:   вид => _hap(CALL_HAP[вид] || 'light'),
         badge:    callBadge,
-        // Страница под телефоном и под экраном вызова стоит; свёрнутый вызов её отпускает.
-        cover:    слой => caLock(слой === 'page' || слой === 'call'),
+        cover:    caSync,
       },
     });
   }catch(e){ console.warn('[call] вид звонков:', e); }
   return CALLS;
 }
 
-function callOpen(){
+// Раздел «Контакты · Звонки · Чаты»: люди, журнал и переписка. Звонит через тот же
+// вид и движок; чаты — /api/team/*. В скрытом режиме его нет вовсе.
+function teamUi(){
+  if(HIDE) return null;
+  if(TEAM || !window.AmbarTeamUI) return TEAM;
+  try{
+    TEAM = AmbarTeamUI.mount({
+      api: () => ownerApi.AMBAR_API,
+      headers: () => ({'Authorization': 'tma ' + ((window.Telegram && Telegram.WebApp && Telegram.WebApp.initData) || '')}),
+      engine: () => CALL,
+      calls: () => CALLS,
+      hooks: {
+        haptic: вид => _hap(CALL_HAP[вид] || 'light'),
+        badge:  n => { TEAM_NEW = n; callMark(); },
+        cover:  caSync,
+      },
+    });
+  }catch(e){ console.warn('[team] раздел связи:', e); }
+  return TEAM;
+}
+
+function callOpen(где){
   callInit();
+  const раздел = teamUi();
+  if(раздел) return раздел.open(где);
   const вид = callsUi();
   if(вид) вид.open(); else _toast('Связь недоступна');
 }
+
+// Кнопка «Открыть» под сообщением бота о новом сообщении (?team=1) — сразу «Чаты».
+try{
+  if(new URLSearchParams(location.search).get('team') === '1')
+    window.addEventListener('load', () => setTimeout(() => { if(!HIDE) callOpen({tab: 'chats'}); }, 700));
+}catch(e){}
 
 
 // Связь держим открытой всё время, пока открыто приложение: входящий должен

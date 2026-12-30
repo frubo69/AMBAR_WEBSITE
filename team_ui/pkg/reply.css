@@ -1,0 +1,65 @@
+/* Keep the entry baseline and the two outside controls fixed as the quote opens. */
+#amt .compose .write{flex-direction:column;justify-content:center;min-width:0;box-shadow:var(--halo);transition:background-color .2s}
+#amt .compose .write:focus-within{background-color:#6e64743b;box-shadow:var(--halo),inset 0 0 0 1px #ffdaa026}
+#amt .refSpace{overflow:hidden;flex:none;margin-inline:-5px -10px}
+#amt .write .ref:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:0;padding:0 0 7px;animation:none}
+#amt .refLine{display:flex;align-items:center;gap:1px}
+#amt .refSource{display:flex;align-items:stretch;justify-content:center;flex-direction:column;flex:1;gap:1px;text-align:left;position:relative;padding-left:12px;min-height:44px;font-size:13px;letter-spacing:-.13px;line-height:1.35;color:#f5f2f6}
+#amt .refSource:before{content:'';position:absolute;inset:4px auto 4px 2px;width:3px;border-radius:4px;background:var(--gold)}
+#amt .refSource strong{font-weight:690}
+#amt .refAttachment .refSource:before{background:#e2dce697}
+#amt .refAttachment .refSource strong{color:#d8d1de}
+#amt .compose .refClose{width:44px;height:44px;color:#d4ced9;position:relative}
+#amt .refClose:before{content:'';position:absolute;inset:10px;border-radius:50%;background:#ffffff12}
+#amt .refClose svg{stroke-width:2}
+#amt .ref button:focus-visible{outline:2px solid var(--gold);outline-offset:-2px;border-radius:12px}
+#amt .compose .plus{position:relative}
+#amt .compose .plus svg{position:absolute;transition:opacity .15s,transform .28s cubic-bezier(.16,.85,.25,1)}
+#amt .plus svg:last-child{opacity:0;transform:rotate(-60deg) scale(.5)}
+#amt .plus.turned svg:first-child{opacity:0;transform:rotate(45deg) scale(.6)}
+#amt .plus.turned svg:last-child{opacity:1;transform:none}
+
+/* Each command lives on its own surface. The conversation remains visible between them. */
+#amt .selecting>header,#amt .selecting>.pinBar,#amt .selecting>.toBottom{display:none}
+#amt .batchHead,#amt .selecting>.batch{
+ display:flex;align-items:center;justify-content:space-between;flex:none;gap:5px;align-self:center;
+ position:relative;z-index:2;width:100%;padding:10px clamp(10px,3cqw,24px);pointer-events:none;animation:none
+}
+#amt .batchHead>* ,#amt .selecting>.batch>*{
+ pointer-events:auto;background-color:#3a344271;box-shadow:var(--halo),0 4px 12px #0807101c;
+ animation:amtPickIn .28s cubic-bezier(.16,.85,.25,1) backwards
+}
+#amt .batchHead>*{min-height:44px;white-space:nowrap;display:flex;align-items:center;justify-content:center;
+ border-radius:99px;font-weight:595;letter-spacing:-.24px;font-size:14px;padding-inline:clamp(11px,3.8cqw,20px)}
+#amt .batchHead strong{font-variant-numeric:tabular-nums;font-weight:720;pointer-events:none;animation-delay:25ms}
+#amt .selecting>.batch{padding:9px clamp(15px,4cqw,31px) 13px}
+#amt .selecting>.batch .ic{width:49px;height:49px;--pickOffset:8px}
+#amt .selecting>.batch .ic:disabled{opacity:.42}
+#amt .selecting>.batch .ic:nth-child(2){animation-delay:22ms}
+#amt .selecting>.batch .ic:nth-child(3){animation-delay:44ms}
+#amt .selecting .line.isPicked:before{display:none}
+#amt .selecting .pickMark{height:min(44px,100%);top:0;bottom:0;margin-block:auto;left:-7px;touch-action:pan-y}
+#amt .selecting .pickMark i{height:23px;width:23px;box-shadow:inset 0 0 0 1.6px #ffffff9e}
+#amt .selecting .isPicked .pickMark i{background:#248cfc;box-shadow:inset 0 0 0 1.4px #fff}
+#amt .selecting .isPicked .pickMark i svg{color:#fff;stroke-width:3}
+@keyframes amtPickIn{from{transform:translateY(var(--pickOffset,-7px)) scale(.94);opacity:0}to{transform:none}}
+@container amteam (max-width:365px){
+ #amt .batchHead{padding-inline:7px;gap:4px}
+ #amt .batchHead>*{font-size:13px;padding-inline:9px}
+ #amt .compose{gap:6px}
+ #amt .compose .write{padding-inline:13px}
+ #amt .compose .refClose{width:40px}
+ #amt .refClose:before{inset:11px 9px}
+ #amt .refSource{font-size:12px;padding-left:10px}
+}
+@container amteam (max-width:310px){
+ #amt .batchHead>*{padding-inline:7px;font-size:12px}
+ #amt .compose .ic:not(.refClose){width:44px;height:44px}
+}
+@container amteam (max-height:490px){
+ #amt .batchHead,#amt .selecting>.batch{padding-block:5px}
+ #amt .compose .entry{max-height:min(66px,18cqh)}
+}
+@media(prefers-reduced-motion:reduce){
+ #amt .batchHead>*,#amt .selecting>.batch>*,#amt .compose .plus svg{animation:none;transition:none}
+}

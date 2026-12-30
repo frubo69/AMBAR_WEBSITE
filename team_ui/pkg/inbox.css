@@ -1,0 +1,52 @@
+/* Fixed first baseline for every conversation regardless of preview length. */
+#amt .layout[data-view=chats] .inbox{background:var(--header);--hub-pad:16px;--page:#000;--header:#1c1c1e;--avatar:59px;--row-gap:11px;--inbox-type:17px}
+#amt .inbox .ibhead{background:var(--header);padding-block:10px;min-height:64px}
+#amt .ibhead h1{font-size:18px;font-weight:650;letter-spacing:-.34px}
+#amt .ibhead .editRooms,#amt .ibhead .archiveBack{font-size:16px;font-weight:520;background-color:#ffffff12;box-shadow:inset 0 1px 1px #ffffff42,inset 0 0 0 .6px #ffffff16,0 1px 4px #0001}
+#amt .ibhead .newChat{background:#5088ef;box-shadow:inset 0 1px 1px #ffffff45}
+#amt .inbox>.find{height:42px;border-radius:22px;background:#323235;color:#919196;margin-bottom:10px}
+#amt .inbox>.find:focus-within{box-shadow:inset 0 0 0 1px #6aa9ff70}
+#amt .inbox>.find input{font-size:17px;font-weight:400;letter-spacing:-.3px}
+#amt .inbox>.find input::placeholder{color:#99999d}
+#amt .inbox>.rows{background:#000}
+#amt .rows .invRow.invBundle{background:var(--header);border-radius:0;box-shadow:none;padding:6px var(--hub-pad) 9px;margin:0;width:100%;min-height:52px;gap:12px}
+#amt .rows .invBundle .invFaces{justify-content:center;min-width:var(--avatar)}
+#amt .rows .invBundle .ava{box-shadow:0 0 0 2px var(--header)}
+#amt .rows .invBundle .ava+.ava{margin-left:-15px}
+#amt .rows .invBundle strong{font-size:15.5px;font-weight:610}
+#amt .rows .invBundle small{color:#99999e;font-size:14px;font-weight:400}
+#amt .rows .invBundle b{background:#474749;color:#f1f1f2}
+#amt .rows .swipeRow:has(>.pinned){background:var(--header);--page:var(--header)}
+#amt .inbox .swipeRow>.chatRow{--face:var(--avatar);height:80px;min-height:0;padding:9px var(--hub-pad);gap:var(--row-gap);color:#fff}
+#amt .swipeRow .chatRow .col{gap:1px;align-self:stretch;justify-content:flex-start;padding:0}
+#amt .swipeRow .chatRow .row{align-items:flex-start;gap:5px}
+#amt .swipeRow .chatRow .row:first-child{min-height:21px;align-items:center}
+#amt .swipeRow .chatRow strong{font-size:var(--inbox-type);font-weight:620;letter-spacing:-.32px;line-height:21px}
+#amt .swipeRow .chatRow :is(time,.prv){color:#96969c;font-weight:400}
+#amt .swipeRow .chatRow time{font-size:14.5px;line-height:20px;letter-spacing:-.18px;font-variant-numeric:normal;gap:3px}
+#amt .swipeRow .chatRow time svg{width:19px;height:19px;color:#5494ff;stroke-width:2.1}
+#amt .swipeRow .chatRow .prv{font-size:calc(var(--inbox-type) - .5px);line-height:20px;letter-spacing:-.24px;flex:1}
+#amt .swipeRow .chatRow .prv>svg{display:inline-block;vertical-align:-2px;margin-right:3px}
+#amt .chatRow .previewAuthor{color:#ededee;font-weight:430}
+#amt .chatRow .rowState{display:flex;align-items:center;justify-content:flex-end;height:37px;padding-top:13px;gap:4px;flex:none}
+#amt .chatRow .count{font-size:13px;font-weight:570;min-width:22px;background:#5088ef}
+#amt .pinnedChat{transform:rotate(0);color:#78787c}
+#amt .rowState .pinnedChat{display:inline-flex;align-items:center}
+#amt .inbox .swipeRow:not(:last-child)>.chatRow::after{left:calc(var(--avatar) + var(--row-gap) + var(--hub-pad));background:#fff4}
+#amt .inbox .swipeRow>.chatRow>.ava.online:after{width:11px;height:11px;background:#40bc86}
+@container amteam (min-width:700px) and (aspect-ratio >= 1/1){
+ #amt .layout[data-view=chats] .inbox{--avatar:50px;--hub-pad:13px;--row-gap:10px;--inbox-type:16px}
+ #amt .inbox .swipeRow>.chatRow:not(.active){border-radius:0}
+ #amt .inbox .swipeRow>.chatRow.active:not(:active){background-color:#40628a42}
+ #amt .inbox .swipeRow.sliding>.chatRow{border-radius:calc(26px * var(--swFill))}
+}
+@container amteam (max-width:359px){
+ #amt .layout[data-view=chats] .inbox{--avatar:49px;--hub-pad:12px;--row-gap:10px;--inbox-type:16px}
+ #amt .ibhead .editRooms{font-size:14px;padding-inline:11px}
+}
+@container amteam (max-height:510px){
+ #amt .layout .ibhead{min-height:48px;padding-block:4px}
+ #amt .inbox>.find{height:36px;margin-bottom:5px}
+ #amt .rows .invRow.invBundle{padding-block:4px;min-height:43px}
+}
+#amt .swipeRow .chatRow .prv:has(.previewAuthor){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

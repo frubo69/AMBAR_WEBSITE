@@ -1,0 +1,125 @@
+/* AMBAR Calls contact page, kept separate from chat profile styles. */
+#amt .callProfile{
+ --cpTop:var(--team-top,env(safe-area-inset-top,0px));
+ --cpBottom:var(--team-bottom,env(safe-area-inset-bottom,0px));
+ --cpEdge:clamp(16px,5.1cqw,26px);
+ --cpHead:calc(var(--cpTop) + clamp(58px,9cqh,72px));
+ --cpFloor:#0e0e13;
+ position:absolute;inset:0;z-index:12;isolation:isolate;
+ background:var(--cpFloor);color:#fcf9f7;
+ touch-action:pan-y pinch-zoom;overflow-x:hidden;scroll-padding-top:var(--cpHead)
+}
+#amt.dcMini .callProfile{top:var(--dcTop);--cpTop:0px}
+#amt .cpBody{
+ display:grid;grid-template-columns:minmax(0,1fr);align-content:start;
+ position:relative;max-width:620px;min-height:100%;margin:auto;
+ gap:clamp(17px,3cqh,30px);padding-bottom:max(25px,var(--cpBottom))
+}
+#amt .cpHero,#amt .cpTop{grid-area:1/1}
+#amt .cpTop{
+ display:flex;align-items:center;gap:8px;align-self:start;
+ position:sticky;top:0;z-index:2;height:var(--cpHead);
+ padding:var(--cpTop) var(--cpEdge) 0;pointer-events:none;
+ background:linear-gradient(to bottom,#09090f57,transparent)
+}
+#amt .cpTop button,#amt .cpBadge,#amt .cpButtons button{
+ width:44px;height:44px;pointer-events:auto;border-radius:50%;
+ background:#23232d72;color:white;
+ box-shadow:inset 0 1px 1px #ffffff42,inset 0 0 0 .65px #fff3,0 3px 6px #0001;
+ -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4)
+}
+#amt .cpTop [data-cp=back]{margin-right:auto}
+#amt .cpTop [aria-pressed=true]{color:#ffdc91}
+#amt .cpTop [aria-pressed=true] svg,#amt [data-cp=quick][aria-checked=true] svg{fill:currentColor}
+#amt .cpBadge{width:36px;height:36px;display:grid;place-items:center;pointer-events:none;background:#10101588;color:#ead6a9}
+#amt .cpScene{
+ position:relative;isolation:isolate;display:flex;align-items:flex-end;gap:12px;
+ min-height:clamp(265px,min(103cqw,54cqh),520px);overflow:hidden;
+ padding:calc(var(--cpHead) + 32px) var(--cpEdge) 10px
+}
+#amt .cpPortrait{position:absolute;inset:0;z-index:-1;overflow:hidden;container-type:size}
+#amt .cpPortrait .ava{
+ width:100%;height:100%;position:absolute;left:0;top:0;
+ border-radius:0;box-shadow:none;padding-bottom:10%;
+ font-size:clamp(72px,min(26cqw,29cqh),132px);font-weight:510;color:#fff2db
+}
+#amt .cpPortrait .ava[style*="background-image"]{
+ width:100cqmax;height:100cqmax;left:50%;translate:-50% 0;padding:0
+}
+#amt .cpPortrait:after{
+ content:'';position:absolute;inset:0;
+ background:linear-gradient(180deg,#0d0b1014,transparent 30%,#0a0a1012 51%,#0e0e13a8 77%,var(--cpFloor))
+}
+#amt .cpWords{flex:1}
+#amt .cpWords h2{
+ margin-bottom:4px;line-height:1.13;font-size:clamp(29px,9.3cqw,42px);
+ font-weight:680;letter-spacing:-.04em;overflow-wrap:anywhere;text-wrap:balance;color:#fff;
+ text-shadow:0 1px 5px #0004
+}
+#amt .cpWords p{
+ display:flex;align-items:center;flex-wrap:wrap;gap:2px 9px;
+ font-size:15px;line-height:1.4;color:#e3dee3;letter-spacing:-.25px;overflow-wrap:anywhere
+}
+#amt .cpPresence{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#amt .cpPresence:before{content:'';width:6px;height:6px;background:#a5a2ac;border-radius:50%}
+#amt .cpPresence.cpOnline:before{background:#75e3b2}
+#amt .cpButtons{display:flex;gap:10px;flex:none;margin-bottom:5px}
+#amt .cpButtons button{
+ width:clamp(48px,14cqw,62px);height:auto;aspect-ratio:1;
+ box-shadow:inset 0 1px 1px #ffffff60,inset 0 0 0 .65px #fff2,0 3px 12px #0001;
+ background:linear-gradient(153deg,#45df91,#16bc6c 74%,#26c478)
+}
+#amt .cpButtons [data-cp=video]{background:#ffffff2e}
+#amt .cpButtons svg{width:44%;height:44%;fill:currentColor;stroke-width:1}
+#amt [data-cp=quick]{
+ width:calc(100% - var(--cpEdge)*2);min-height:48px;justify-content:flex-start;gap:10px;
+ letter-spacing:-.31px;font-size:16px;text-align:left;padding:7px 0;margin:6px var(--cpEdge) 0;color:#e9e9eb
+}
+#amt [data-cp=quick]:active{transform:none}
+#amt [data-cp=quick] svg{color:#f3d396}
+#amt [data-cp=quick] i{margin-left:auto;display:block;flex:none;border-radius:100px;padding:3px;width:47px;background:#484851;transition:background .19s}
+#amt [data-cp=quick] i:before{
+ content:'';width:23px;height:23px;display:block;background:white;border-radius:50%;
+ box-shadow:0 1px 3px #0003;transition:transform .23s cubic-bezier(.27,.96,.29,1.12)
+}
+#amt [data-cp=quick][aria-checked=true] i{background:#2bbb7f}
+#amt [data-cp=quick][aria-checked=true] i:before{transform:translateX(18px)}
+#amt .cpTimeline{padding-inline:var(--cpEdge)}
+#amt .cpTimeline h3{margin-bottom:6px;color:#f6f5f7;letter-spacing:-.035em;font-weight:630;font-size:20px;text-transform:none}
+#amt .cpHistory ol{margin:0;padding:0;list-style:none}
+#amt .cpHistory li{min-height:68px;display:flex;align-items:center;gap:13px;position:relative;padding:11px 0}
+#amt .cpHistory li+li:before{content:'';position:absolute;inset:0 0 auto 36px;height:.6px;background:#ffffff1a}
+#amt .cpHistory li>svg{color:#c4c3cd;margin:0 2px}
+#amt .cpHistory li>span{display:grid;gap:3px;flex:1;overflow-wrap:anywhere}
+#amt .cpHistory b{font-size:16px;font-weight:630}
+#amt .cpHistory .cpLost b,#amt .cpHistory .cpLost svg{color:#ff786e}
+#amt .cpHistory small{font-size:14px;color:#acaab6;letter-spacing:-.2px}
+#amt .cpHistory time{color:#b4b1bf;letter-spacing:-.3px;font-size:15px}
+#amt .cpHistory p{font-size:15px;padding:14px 0;color:#b9b6c1}
+#amt .cpNotice{
+ position:sticky;bottom:max(15px,var(--cpBottom));width:fit-content;max-width:92%;margin:auto;
+ border-radius:21px;padding:11px 16px;text-align:center;background:#313137;box-shadow:0 2px 12px #0004
+}
+@container amteam (height < 615px){
+ #amt [data-cp=quick]{min-height:44px;margin-top:3px}
+ #amt .cpHistory li{min-height:59px}
+}
+@container amteam (width < 365px){
+ #amt .cpWords p,#amt .cpHistory small{font-size:13px}
+ #amt [data-cp=quick],#amt .cpHistory b{font-size:15px}
+ #amt .cpButtons{gap:7px}
+}
+@container amteam (width >= 630px){
+ #amt .cpBody{grid-template-columns:repeat(2,minmax(0,1fr));max-width:960px;align-items:start;gap:0}
+ #amt .cpTimeline{grid-area:1/2;padding-top:calc(var(--cpTop) + var(--cpEdge))}
+ #amt .cpScene{min-height:clamp(230px,min(100cqh - 62px,48cqw),460px)}
+ #amt .cpButtons button{width:49px}
+ #amt .cpWords h2{font-size:31px}
+ #amt .cpWords p{font-size:14px}
+}
+@media (prefers-reduced-motion:reduce){
+ #amt [data-cp=quick] i,#amt [data-cp=quick] i:before{transition:none}
+}
+@media (prefers-reduced-transparency:reduce){
+ #amt .cpTop button,#amt .cpBadge,#amt .cpButtons [data-cp=video]{background:#2b292e;backdrop-filter:none;-webkit-backdrop-filter:none}
+}

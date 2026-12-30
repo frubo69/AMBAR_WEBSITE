@@ -1,0 +1,224 @@
+"""Чаты сотрудников: вложения и голосовые — проверка, хранение, расшифровка.
+
+Имени и типу из запроса не верим: тип сверяется с первыми байтами, голосовое
+разбирает ffprobe. Файлы лежат в team_private/ — этого каталога сервер не
+раздаёт, вложение отдаёт только ручка с проверкой прав (team_routes).
+
+Голосовое приводится к MP4 (AAC): запись из браузера андроида — WebM, и айфон
+играет её не всегда. Длительность и рисунок громкости считаем по звуку, а не по
+словам страницы.
+
+Расшифровку читает тот же движок, что и у поддержки (support_stt): на нашем
+сервере, без сети. Он рассчитан на минуту, а здесь запись до двух — режем её на
+части по самому тихому месту.
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import mimetypes
+import re
+import shutil
+import subprocess
+import sys
+from array import array
+from pathlib import Path
+
+import support_stt
+from team_core import MAX_FILE, need, token
+
+DIR = Path(__file__).resolve().parent / "team_private"
+FREE_MIN = 3 * 1024 ** 3             # меньше на диске не оставляем: рядом живёт база
+MAX_VOICE = 121                      # секунд, с запасом на остановку записи
+BARS = 40
+TOO_BIG = "Нужен непустой файл до 10 МБ"
+NOT_IT = "Формат файла не поддерживается или не совпадает с содержимым"
+_BLOB = re.compile(r"[0-9a-f]{32}")
+_BAD_NAME = re.compile(r"[/\\\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]")
+_ALIAS = {"audio/x-wav": "audio/wav", "audio/x-m4a": "audio/mp4", "audio/mp3": "audio/mpeg",
+          "application/x-zip-compressed": "application/zip"}
+_OFFICE = {"application/vnd.openxmlformats-officedocument." + k for k in
+           ("wordprocessingml.document", "spreadsheetml.sheet", "presentationml.presentation")}
+
+
+def good_name(name: str) -> str:
+    need(not _BAD_NAME.search(name))
+    return name
+
+
+def path_of(blob: str) -> Path | None:
+    if not isinstance(blob, str) or not _BLOB.fullmatch(blob):
+        return None
+    p = DIR / blob
+    return p if p.is_file() and not p.is_symlink() else None
+
+
+def prepare():
+    DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+
+def room_left() -> bool:
+    return shutil.disk_usage(DIR).free > FREE_MIN
+
+
+def kind_of(mime, name: str, path: Path, voice: bool) -> str:
+    """Тип вложения, если он сходится с содержимым. Активного (html, svg) в
+    списке нет: такой файл открылся бы страницей."""
+    mime = str(mime or "").split(";")[0].strip().lower()
+    if mime in ("", "application/octet-stream"):             # телефон типа не назвал — смотрим по имени
+        mime = mimetypes.guess_type(name)[0] or ""
+    mime = _ALIAS.get(mime, mime)
+    with open(path, "rb") as f:
+        d = f.read(16)
+    ftyp, brand = d[4:8] == b"ftyp", d[8:12]
+    pk = d.startswith(b"PK\x03\x04")
+    ok = {
+        "image/jpeg": d.startswith(b"\xff\xd8\xff"),
+        "image/png": d.startswith(b"\x89PNG\r\n\x1a\n"),
+        "image/webp": d.startswith(b"RIFF") and brand == b"WEBP",
+        "image/gif": d.startswith((b"GIF87a", b"GIF89a")),
+        "image/heic": ftyp and brand in (b"heic", b"heix", b"mif1"),
+        "image/heif": ftyp and brand in (b"heic", b"heix", b"mif1"),
+        "image/avif": ftyp and brand in (b"avif", b"avis"),
+        "audio/ogg": d.startswith(b"OggS"),
+        "audio/webm": d.startswith(b"\x1aE\xdf\xa3"),
+        "video/webm": d.startswith(b"\x1aE\xdf\xa3"),
+        "audio/wav": d.startswith(b"RIFF") and brand == b"WAVE",
+        "audio/mpeg": d.startswith((b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2")),
+        "audio/mp4": ftyp, "video/mp4": ftyp, "video/quicktime": ftyp,
+        "application/pdf": d.startswith(b"%PDF-"),
+        "application/zip": pk or d.startswith(b"PK\x05\x06"),
+        "text/plain": True, **{k: pk for k in _OFFICE},
+    }.get(mime)
+    need(ok and (not voice or mime.startswith("audio/")), 415, NOT_IT)
+    if mime == "text/plain":
+        body = path.read_bytes()
+        need(b"\x00" not in body, 415, NOT_IT)
+        try:
+            body.decode("utf-8")
+        except UnicodeDecodeError:
+            need(False, 415, "Текстовый файл должен быть в UTF-8")
+    return mime
+
+
+# ── голосовое ────────────────────────────────────────────────────────────────
+_SAFE = ["-v", "error", "-protocol_whitelist", "file",
+         "-format_whitelist", "mov,ogg,matroska,webm", "-threads", "1"]
+
+
+def _run(command: list, timeout: float) -> bytes:
+    return subprocess.run(command, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, timeout=timeout, check=True).stdout
+
+
+def _bars(raw: bytes) -> list:
+    """Рисунок громкости: сорок столбиков от 2 до 16."""
+    s = array("h", raw[:len(raw) // 2 * 2])
+    if sys.byteorder == "big":
+        s.byteswap()
+    n, out = len(s), []
+    for i in range(BARS):
+        part = s[i * n // BARS:(i + 1) * n // BARS] or s[:1]
+        out.append(max(abs(min(part)), abs(max(part))))
+    top = max(1024, max(out))
+    return [max(2, round(16 * (v / top) ** 0.62)) for v in out]
+
+
+def _voice(path: Path) -> tuple[Path, float, list]:
+    """Разобрать запись → (файл MP4, секунды, столбики). Чужое — ValueError."""
+    try:
+        meta = json.loads(_run(["ffprobe", *_SAFE, "-show_entries",
+                                "format=format_name:stream=codec_type,codec_name,channels", "-of", "json",
+                                "-i", str(path)], 8))
+        stream, = meta["streams"]
+        box = meta["format"]["format_name"].split(",")[0]
+        if (stream["codec_type"] != "audio" or stream["channels"] not in (1, 2)
+                or (box, stream["codec_name"]) not in (("matroska", "opus"), ("ogg", "opus"), ("mov", "aac"),
+                                                       ("mov", "opus"))):
+            raise ValueError("stream")
+        raw = _run(["ffmpeg", *_SAFE, "-xerror", "-i", str(path), "-map", "0:a:0", "-af", "asetpts=N/SR/TB",
+                    "-ac", "1", "-ar", "8000", "-t", str(MAX_VOICE + 1), "-f", "s16le", "pipe:1"], 20)
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as e:
+        raise ValueError("format") from e
+    seconds = len(raw) / 16000
+    if not 0.3 <= seconds <= MAX_VOICE:
+        raise ValueError("duration")
+    if (box, stream["codec_name"]) != ("mov", "aac"):
+        out = path.with_name(path.name + ".m4a")
+        try:
+            _run(["ffmpeg", *_SAFE, "-y", "-i", str(path), "-map", "0:a:0", "-af", "asetpts=N/SR/TB",
+                  "-ac", "1", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-map_metadata", "-1",
+                  "-f", "mp4", str(out)], 60)
+            path.unlink()
+            path = out
+        except BaseException:
+            out.unlink(missing_ok=True)
+            raise
+    return path, round(seconds, 2), _bars(raw)
+
+
+def can_check() -> bool:
+    return bool(shutil.which("ffprobe") and shutil.which("ffmpeg"))
+
+
+async def accept_voice(path: Path) -> tuple[Path, float, list]:
+    need(can_check(), 503, "Голосовые сейчас недоступны")
+    try:
+        return await asyncio.to_thread(_voice, path)
+    except ValueError as e:
+        need(False, 400 if str(e) == "duration" else 415,
+             "Длительность записи должна быть до двух минут" if str(e) == "duration" else NOT_IT)
+    except (OSError, subprocess.SubprocessError):
+        need(False, 503, "Не удалось сохранить запись. Повторите ещё раз")
+
+
+def keep(tmp: Path) -> str:
+    """Принятое вложение — на постоянное место; имя на диске случайное."""
+    blob = token()
+    tmp.rename(DIR / blob)
+    return blob
+
+
+# ── расшифровка ──────────────────────────────────────────────────────────────
+_RATE = 16000 * 2                    # байт в секунде: 16 кГц, 16 бит, моно
+
+
+def _cut(pcm: bytes) -> list:
+    """Запись длиннее минуты — на части. Режем по самому тихому месту."""
+    out = []
+    while len(pcm) > 60 * _RATE:
+        best, where = None, 58 * _RATE
+        for at in range(46 * _RATE, 58 * _RATE, _RATE // 5):
+            s = array("h", pcm[at:at + _RATE // 5])
+            loud = sum(abs(v) for v in s)
+            if best is None or loud < best:
+                best, where = loud, at + _RATE // 10
+        where -= where % 2
+        out.append(pcm[:where])
+        pcm = pcm[where:]
+    return out + [pcm]
+
+
+async def _pcm(path: Path) -> bytes:
+    return await support_stt._exec(
+        ["ffmpeg", *_SAFE, "-xerror", "-i", str(path), "-map", "0:a:0", "-af", "asetpts=N/SR/TB",
+         "-ac", "1", "-ar", "16000", "-t", str(MAX_VOICE), "-f", "s16le", "pipe:1"], timeout=30)
+
+
+async def transcribe(path: Path) -> str:
+    """Текст записи; речи не слышно — пусто. support_stt.Busy — повторить позже."""
+    if not support_stt.available():
+        raise support_stt.Busy("off")
+    try:
+        pcm = await _pcm(path)
+    except asyncio.TimeoutError as e:
+        raise support_stt.Busy("slow") from e
+    except (subprocess.SubprocessError, OSError) as e:
+        raise ValueError("audio") from e
+    if len(pcm) < _RATE * 3 // 10:
+        return ""
+    return " ".join(t for t in [await support_stt.read(p) for p in _cut(pcm)] if t)
+
+
+__all__ = ["DIR", "MAX_FILE", "MAX_VOICE", "TOO_BIG", "accept_voice", "good_name", "keep", "kind_of", "path_of",
+           "prepare", "room_left", "transcribe"]

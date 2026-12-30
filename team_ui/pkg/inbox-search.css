@@ -1,0 +1,26 @@
+/* Search uses the inbox grid. Keep the two actions visually distinct. */
+#amt .inbox .gsTitle{padding:10px var(--hub-pad) 6px;display:flex;align-items:baseline;justify-content:space-between;font-size:15px;font-weight:630;letter-spacing:-.24px;color:#e3e3e8}
+#amt .gsTitle span{font-size:13px;font-weight:400;color:#9e9ea6}
+#amt .gsHit{width:100%;padding-inline:var(--hub-pad);gap:var(--row-gap);text-align:left}
+#amt .gsHit:active{background:#ffffff12;transform:none}
+#amt .gsHit .col{justify-content:center;min-height:77px;gap:3px;padding-block:10px}
+#amt .gsHit+.gsHit .col{box-shadow:inset 0 .5px 0 #ffffff36}
+#amt .gsHit .row{justify-content:start;gap:6px;color:#9999a2}
+#amt .gsHit strong{letter-spacing:-.28px;font-size:calc(var(--inbox-type) - .5px);line-height:20px;font-weight:610;color:#fafafa}
+#amt .gsHit time{font-weight:400;font-size:13px;color:#a6a6af;margin-left:auto}
+#amt .gsHit .gsText{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:20px;font-size:15px;color:#b1b1b9;letter-spacing:-.2px}
+#amt .gsHit .gsAuthor{color:#e4e4ea;max-width:30%;overflow:hidden;white-space:nowrap;display:inline-block;text-overflow:ellipsis;vertical-align:bottom;margin-right:6px}
+#amt .gsHit .gsAuthor:after{content:':'}
+#amt .gsText svg{display:inline-block;vertical-align:-2px;margin-right:3px}
+#amt .gsStatus,#amt .gsMore{width:100%;font-size:15px;line-height:24px;text-align:center;padding:14px;color:#aaaab1}
+#amt .gsMore{color:#71abff;font-weight:520}
+#amt .gsHit[aria-busy=true]{background:#548df220}
+#amt .gsHit[aria-busy=true] time{font-size:0}
+#amt .gsHit[aria-busy=true] time:before{content:'Открываю…';font-size:13px;color:#91baff}
+#amt .line.gsTarget .bub{box-shadow:0 0 0 1px #ffcf597a}
+#amt .line.gsTarget .tsMark{background:#ffdf72}
+#amt .gsResults .blank{min-height:124px}
+#amt .inbox>.find input[type=search]::-webkit-search-cancel-button{appearance:none;display:none}
+#amt .inbox>.find .clearFind{flex:none;color:#b3b3bb;display:grid;place-items:center;width:40px;height:40px;margin-inline:-9px -12px}
+#amt .inbox>.find .clearFind svg{background:#adadb4;border-radius:50%;color:#323235;stroke-width:3px;padding:3px;width:18px;height:18px}
+#amt .inbox>.find input:not(:placeholder-shown){max-width:calc(100% - 55px)}

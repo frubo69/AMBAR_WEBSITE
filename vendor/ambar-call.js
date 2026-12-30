@@ -439,6 +439,11 @@
         this._emit('recent', {recent: this.recent});
         break;
 
+      // Чаты: у человека что-то изменилось. Само содержимое страница спросит у сервера.
+      case 'team':
+        this._emit('team', m);
+        break;
+
       case 'denied':
         this._emit('denied');
         break;

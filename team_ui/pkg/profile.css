@@ -1,0 +1,65 @@
+#amt .profileScreen{
+ position:absolute;z-index:12;inset:0;background:#08080b;color:#fafaff;isolation:isolate;overflow:hidden;
+ --pTop:var(--team-top,env(safe-area-inset-top,0px));--pBottom:var(--team-bottom,env(safe-area-inset-bottom,0px));
+ --pBlue:#589bff;--pFill:#1e1e22;--pSide:clamp(12px,3.8cqw,20px);touch-action:pan-y;
+}
+#amt.dcMini .profileScreen{top:var(--dcTop);--pTop:0px}
+#amt .profileScroll{height:100%;padding-block:var(--pTop) var(--pBottom)}
+#amt .profileScroll,#amt .profileMenu{overscroll-behavior:contain;overflow:auto;scrollbar-width:none;overflow-anchor:none}
+#amt .profileScroll::-webkit-scrollbar{display:none}
+#amt .profileWrap{max-width:620px;margin-inline:auto}
+#amt .profileBack{width:44px;height:44px;border-radius:50%;position:absolute;top:calc(var(--pTop) + 12px);left:max(var(--pSide),50% - 291px);background-color:#24242a9e}
+#amt .profileScreen .hubProfile{padding:calc(16px + min(1.7cqh,16px)) var(--pSide) 0;gap:0;display:flex;flex-direction:column;align-items:center}
+#amt .profilePhoto .ava{--av:clamp(76px,24.5cqw,105px)!important;font-size:clamp(28px,9cqw,41px)}
+#amt .profilePhoto .tone1:not([style*="background-image"]){background-image:linear-gradient(155deg,#ff9858,#fd4768)}
+#amt .profileScreen .profileName{font-weight:725;font-size:clamp(23px,6.65cqw,29px);letter-spacing:-.88px;margin:12px 0 3px;padding:0 12px;line-height:1.2}
+#amt .profileSeen{font-size:clamp(13px,3.72cqw,16px);font-weight:520;color:#a6a6b0}
+#amt .profileScreen .profileActions{width:100%;gap:clamp(5px,1.8cqw,10px);margin:clamp(17px,3.6cqh,30px) 0 21px}
+#amt .profileScreen .profileAction{gap:5px;border-radius:clamp(14px,4.1cqw,21px);background:var(--pFill);min-height:clamp(55px,14.7cqw,68px);font-size:clamp(11px,3.15cqw,13px);line-height:1.22;color:var(--pBlue);font-weight:590}
+#amt .profileScreen .profileAction svg{color:inherit}
+#amt .profileAction[data-profile=video] svg,#amt .profileAction[data-profile=more] svg{fill:currentColor}
+#amt .profileAction[data-profile=more] svg{stroke-width:2.6}
+#amt .profileAction[data-profile=search] svg{stroke-width:2.4}
+#amt .profileAction[data-profile=message] span{font-size:clamp(10px,2.95cqw,12px);letter-spacing:-.3px}
+#amt .profileData{background:var(--pFill);margin:0 var(--pSide);border-radius:21px;padding-inline:16px}
+#amt .profileDataLine{flex-direction:column;align-items:flex-start;gap:2px;min-height:63px;width:100%;padding:10px 27px 10px 0;position:relative;font-size:13px;font-weight:540}
+#amt .profileDataLine+.profileDataLine{border-top:1px solid #ffffff15}
+#amt .profileDataLine b{font-size:16px;font-weight:550;letter-spacing:-.24px;color:var(--pBlue);overflow-wrap:anywhere;line-height:1.32}
+#amt .profileDataLine svg{position:absolute;right:1px;color:var(--pBlue);top:calc(50% - 9px)}
+#amt .profileLibraryNotice:not(:empty){text-align:center;font-size:14px;color:#a5a5b1;padding:20px 10px}
+#amt .profileShade{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:#06060b6b;padding:12px}
+#amt .profileShade.more{background:#05050b37}
+#amt .profileMenu{border-radius:25px;padding:17px;width:min(385px,100%);max-height:100%;background-color:#1e1f29da;box-shadow:var(--halo),0 12px 30px #0005;text-align:center}
+#amt .profileShade.more .profileMenu{position:absolute;width:min(225px,96%);padding:3px 15px;transform-origin:88% 0}
+#amt .profileShade.more button{width:100%;min-height:48px;justify-content:flex-start;gap:11px;font-size:15px}
+#amt .profileShade.more button+button{border-top:1px solid #ffffff16}
+#amt .profileDanger{color:#ff7378}
+#amt .profileMenu h3{font-size:18px;letter-spacing:-.4px}
+#amt .profileMenu p{color:#cccbd5;margin:10px 0 16px;font-size:14px;line-height:1.5}
+#amt .profilePair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#amt .profilePair button{min-height:44px;border-radius:23px;background:#fff1;font-weight:670}
+#amt .profileHint{position:absolute;z-index:12;inset:auto 10% calc(var(--pBottom) + 23px);text-align:center;padding:11px 15px;max-width:330px;margin:auto;border-radius:30px;font-size:13px;font-weight:640;background:#272731f5;pointer-events:none;box-shadow:var(--halo)}
+@container amteam (max-height:490px) and (min-width:620px){
+ #amt .profileWrap{display:grid;grid-template-columns:252px 1fr;gap:0 14px;align-items:start;max-width:760px;padding:8px 14px}
+ #amt .profileScreen .hubProfile{grid-column:1;grid-row:1;padding:5px 0 0}
+ #amt .profilePhoto .ava{--av:64px!important;font-size:24px}
+ #amt .profileScreen .profileName{font-size:21px;margin-top:8px}
+ #amt .profileScreen .profileActions{margin:12px 0;gap:4px}
+ #amt .profileScreen .profileAction{min-height:52px;font-size:10px;border-radius:14px;gap:4px}
+ #amt .profileScreen .profileAction svg{width:20px;height:20px}
+ #amt .profileAction[data-profile=message] span{font-size:9px}
+ #amt .profileSeen{font-size:12px}
+ #amt .profileData{grid-column:1;grid-row:2;margin:0}
+ #amt .profileDataLine{min-height:51px;font-size:11px;padding-block:6px}
+ #amt .profileDataLine b{font-size:14px}
+ #amt .personLibrary{grid-column:2;grid-row:1/4;padding-top:3px}
+ #amt .profileLibraryNotice{grid-column:1;grid-row:3}
+ #amt .profileBack{left:max(12px,50% - 371px);top:calc(var(--pTop) + 8px)}
+}
+@container amteam (max-height:640px) and (width < 620px){
+ #amt .profileScreen .hubProfile{padding-top:14px}
+ #amt .profileScreen .profileActions{margin:16px 0}
+ #amt .profileDataLine{min-height:53px;padding-block:6px}
+ #amt .profileScreen .profileName{margin-top:7px}
+}
+

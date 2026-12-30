@@ -1,0 +1,452 @@
+// Связка раздела «Контакты · Звонки · Чаты» (пакет AMBAR-Team-Messenger) с приложениями AMBAR.
+// Сборка tools/build_team_ui.py ставит часть «before» перед файлами пакета, часть «after» — за ними.
+// Всё, что рисует раздел, — файлы пакета; здесь — откуда берутся данные и куда уходят нажатия.
+//
+// Правила связки:
+//   • чаты, группы и файлы — сервер (team_routes.py); адрес и подпись даёт страница;
+//   • звонки, журнал и избранное — прежний телефон страницы (vendor/ambar-calls-ui.js) и его движок:
+//     раздел просит набрать, а вызов, разговор и итог рисует он же, поверх;
+//   • «у вас что-то изменилось» приходит по сокету звонков (событие team); опрос — страховка;
+//   • раздел стоит слоем поверх страницы. Закрыли — он жив: черновики и место в списке на месте,
+//     но микрофон и звук выключены, на сервер ничего не ходит.
+
+//==[before]
+// Фокус внутри теневого корня документ не называет — спрашиваем у корня.
+let SHADOW=null
+const focusedNode=()=>SHADOW?SHADOW.activeElement:document.activeElement
+
+// Двадцатая доля секунды тишины. Ею будят проигрыватель в самом нажатии, пока запись ещё едет
+// с сервера: позже телефон не даст начать звук без нажатия.
+const HUSH=(()=>{
+ const n=400,b=new Uint8Array(44+n),v=new DataView(b.buffer)
+ const put=(at,s)=>{for(let i=0;i<s.length;i++)b[at+i]=s.charCodeAt(i)}
+ put(0,'RIFF');v.setUint32(4,36+n,true);put(8,'WAVEfmt ');v.setUint32(16,16,true)
+ v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,8000,true)
+ v.setUint16(32,1,true);v.setUint16(34,8,true);put(36,'data');v.setUint32(40,n,true)
+ b.fill(128,44)
+ let s='';for(const x of b)s+=String.fromCharCode(x)
+ return 'data:audio/wav;base64,'+btoa(s)
+})()
+function wakePlayer(){
+ const a=new Audio()
+ a.src=HUSH
+ a.play().catch(()=>{})
+ return a
+}
+
+async function copyOut(text){
+ try{await navigator.clipboard.writeText(text);return}catch{}
+ const t=document.createElement('textarea')
+ t.value=text;t.readOnly=true;t.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0'
+ document.body.append(t);t.select()
+ let ok=false
+ try{t.setSelectionRange(0,text.length);ok=document.execCommand('copy')}catch{}
+ t.remove()
+ if(!ok)throw Error('Не удалось скопировать')
+}
+
+// Ссылка на скачивание в телеграме на телефоне молчит: файл отдаёт системный лист.
+async function saveOut(url,f){
+ const blob=await (await fetch(url)).blob()
+ const file=new File([blob],f.name,{type:f.mime||blob.type})
+ let can=false
+ try{can=!!navigator.canShare&&navigator.canShare({files:[file]})}catch{}
+ if(can){
+  const from=performance.now()
+  try{await navigator.share({files:[file],title:f.name});return}
+  catch(e){
+   if(e.name==='AbortError')return   // лист закрыли сами
+   // Лист открывается только сразу после нажатия. Файл ехал долго — теперь он уже здесь.
+   if(e.name==='NotAllowedError'){if(performance.now()-from<400)throw Error('Файл готов. Нажмите ещё раз');return}
+  }
+ }
+ const a=document.createElement('a')
+ a.href=url;a.download=f.name;a.rel='noopener'
+ document.body.append(a);a.click();a.remove()
+}
+
+function openOut(url){
+ try{if(window.Telegram?.WebApp?.openLink){window.Telegram.WebApp.openLink(url);return}}catch{}
+ window.open(url,'_blank','noopener')
+}
+
+// Избранное и быстрый вызов — у STAR: и у старших, и у владельца.
+const isBoss=role=>role==='star'||role==='owner'
+
+// Знаки тем чата — рисунком, а не эмодзи.
+const skyIcon=d=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>'
+const SKY={
+ glow:skyIcon('<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3z"/>'),
+ tree:skyIcon('<path d="M12 3 7 10h2.4L5 16.5h14L14.6 10H17zM12 16.5V21"/>'),
+ snow:skyIcon('<path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9.3 4.4 12 7l2.7-2.6M9.3 19.6 12 17l2.7 2.6"/>'),
+ gem:skyIcon('<path d="M6.5 4h11L21 9.5 12 20.5 3 9.5zM3 9.5h18M9.5 4 8 9.5l4 11 4-11L14.5 4"/>'),
+ waves:skyIcon('<path d="M2.5 7c1.6 0 1.6 1.4 3.2 1.4S7.300 7 8.900 7s1.6 1.4 3.100 1.400S13.500 7 15.100 7s1.600 1.400 3.200 1.400S19.900 7 21.500 7M2.500 12c1.600 0 1.600 1.400 3.200 1.400S7.300 12 8.900 12s1.600 1.400 3.100 1.400 1.500-1.400 3.100-1.400 1.600 1.400 3.200 1.400S19.900 12 21.500 12M2.500 17c1.600 0 1.600 1.400 3.200 1.400S7.300 17 8.900 17s1.600 1.400 3.100 1.400 1.500-1.400 3.100-1.400 1.600 1.400 3.200 1.400S19.900 17 21.500 17"/>'),
+ orbit:skyIcon('<circle cx="12" cy="12" r="5"/><path d="M7.500 9.700C4.400 11.600 2.400 13.600 2.900 14.700c.8 1.800 7.300.6 12.400-2.100S22 6.900 21.100 5.300c-.6-1-3-.8-5.900.1"/>')
+}
+
+//==[after]
+const paintIcon=(name,size=21)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[name]||'')+'</svg>'
+const plain=x=>String(x??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[k]))
+const CLOSE_KEY='<button class="cursor-interaction ic glass hubClose" type="button" aria-label="Закрыть" data-action="hubClose">'+paintIcon('ChevronLeft',25)+'</button>'
+const REOPEN='Закройте приложение и откройте заново'
+const grayRows=size=>('<div class="tmRow"><i style="--av:'+size+'px"></i><span><b></b><b></b></span></div>').repeat(9)
+
+// ── связь с сервером ─────────────────────────────────────────────────────────
+// Сообщения комнаты приходят, только когда в ней что-то изменилось: страница говорит, какой
+// вид каждой комнаты у неё уже есть (have), и достаёт прежние сообщения из своей памяти.
+function makeWire({api,headers,awake,dress}){
+ const rooms=new Map(),flying=new Set(),files=new Map()
+ let tag='',last=null,turn=0,dead=false,wakeUp=null,filesSize=0
+ async function call(path,{body,raw,head,blob,keepalive=false,wait=16000}={}){
+  if(dead)throw new DOMException('closed','AbortError')
+  const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),wait)
+  flying.add(stop)
+  try{
+   const res=await fetch(api()+path,{method:body||raw?'POST':'GET',cache:'no-store',keepalive,signal:stop.signal,
+    headers:{...headers(),...(body?{'Content-Type':'application/json'}:{}),...head},body:raw||(body?JSON.stringify(body):undefined)})
+   if(!res.ok){
+    let a=null
+    try{a=await res.json()}catch{}
+    const word=String(a?.error||''),code=String(a?.code||'')||(/^[a-z_]+$/.test(word)?word:'')
+    const say=/[а-яё]/i.test(word)?word:res.status===401?REOPEN:res.status===403?'Доступ закрыт':'Сервер не ответил. Повторите попытку'
+    throw Object.assign(Error(say),{status:res.status,code})
+   }
+   return blob?await res.blob():await res.json()
+  }finally{clearTimeout(timer);flying.delete(stop)}
+ }
+ const pause=ms=>new Promise(done=>setTimeout(done,ms))
+ // Первый снимок сорвался — повторяем сами: на экране всё это время серые строки.
+ async function ask(body){
+  for(const ms of last?[]:[1600,3200]){
+   try{return await call('/api/team/state',{body})}
+   catch(e){if(dead||e.status&&e.status<500)throw e}
+   await pause(ms)
+  }
+  return call('/api/team/state',{body})
+ }
+ async function state(force){
+  if(last&&!awake())return null
+  const my=++turn,have={}
+  for(const [id,c] of rooms)have[id]=c.v
+  let a=await ask({have,open:true,...(!force&&tag?{tag}:{})})
+  if(a.same)return null
+  if(a.rooms.some(r=>!r.messages&&!rooms.has(r.id)))a=await ask({have:{},open:true})
+  const list=a.rooms.map(r=>{
+   if(r.messages){rooms.set(r.id,{v:r.v,messages:r.messages,pins:r.pins||[]});return {...r,messages:r.messages.slice(),pins:(r.pins||[]).slice()}}
+   const c=rooms.get(r.id)
+   return {...r,messages:c.messages.slice(),pins:c.pins.slice()}
+  })
+  const now={...a,rooms:list,users:dress(a.users)}
+  delete now.tag
+  if(my===turn){
+   tag=a.tag||'';last=now
+   const live=new Set(list.map(r=>r.id))
+   for(const id of rooms.keys())if(!live.has(id))rooms.delete(id)
+  }
+  return now
+ }
+ // Прослушанное и просмотренное второй раз с сервера не тянем, пока раздел жив.
+ function fileOf(f){
+  if(!f?.id)return Promise.reject(Error('Файл недоступен'))
+  const old=files.get(f.id)
+  if(old){files.delete(f.id);files.set(f.id,old);return old}
+  const get=call('/api/team/file/'+encodeURIComponent(f.id),{blob:true,wait:90000})
+  files.set(f.id,get)
+  get.then(b=>{
+   get.size=b.size;filesSize+=b.size
+   for(const [id,p] of files){
+    if(filesSize<=48*1024*1024)break
+    if(p===get||p.size===undefined)continue
+    files.delete(id);filesSize-=p.size
+   }
+  },()=>{if(files.get(f.id)===get)files.delete(f.id)})
+  return get
+ }
+ function goodName(name){
+  const s=String(name||'Файл').replace(/[/\\\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,'_')
+  if(s.length<=120)return s
+  const dot=s.lastIndexOf('.'),tail=dot>0&&s.length-dot<12?s.slice(dot):''
+  return s.slice(0,120-tail.length)+tail
+ }
+ const service={
+  subscribe(fn){wakeUp=fn;return ()=>{wakeUp=null}},
+  dispose(){dead=true;wakeUp=null;for(const c of flying)c.abort();rooms.clear();files.clear();last=null},
+  state,
+  history:async(room,before)=>(await call('/api/team/history',{body:{room,before}})).messages,
+  searchMessages:(query,before=null,archivedOnly=false)=>call('/api/team/search',{body:{query,before,archivedOnly}}),
+  act({attachment,...body}){
+   const gone=body.op==='presence'&&!body.online
+   if(body.op==='presence'&&!gone&&!awake())return Promise.resolve({})
+   return call('/api/team/action',{body,keepalive:gone})
+  },
+  blob:fileOf,
+  upload:(room,file,voice,duration)=>call('/api/team/upload',{raw:file,wait:120000,
+   head:{'Content-Type':'application/octet-stream','X-Team-File':encodeURIComponent(JSON.stringify(
+    {room,name:goodName(file.name),mime:file.type||'',duration:Number(duration)||0,voice:!!voice}))}})
+ }
+ return {service,last:()=>last,poke:()=>wakeUp?.()}
+}
+
+// ── раздел на странице ───────────────────────────────────────────────────────
+let made=null
+function mount(opts){return made||(made=instance(opts||{}))}
+function instance(opts){
+ const hooks=opts.hooks||{}
+ const engine=()=>{try{return opts.engine?.()||null}catch{return null}}
+ const phone=()=>{try{return opts.calls?.()||null}catch{return null}}
+ const tell=(name,...a)=>{try{return hooks[name]?.(...a)}catch(e){console.warn('[team]',name,e)}}
+ const hostEl=document.createElement('div')
+ hostEl.id='ambarTeam';hostEl.dataset.open='0';hostEl.inert=true
+ const shadow=SHADOW=hostEl.attachShadow({mode:'open'})
+ shadow.innerHTML='<style>'+CSS+'</style><div class="tmBox"></div>'
+ const box=shadow.querySelector('.tmBox')
+ ;(opts.parent||document.body).append(hostEl)
+ const life=new AbortController(),on=(el,ev,fn,o)=>el?.addEventListener(ev,fn,{...o,signal:life.signal})
+ let shown=false,ui=null,wire=null,page='calls',unread=0,pick=!!opts.pick,want={},syncWait=0
+
+ // ── люди: карточка в чатах ↔ ключ звонка ──
+ // У планшета операторов и у тех, кто остался только в журнале, карточки нет: им — местный номер.
+ const locals=new Map()
+ const local=key=>{let n=locals.get(key);if(!n){n='x'+(locals.size+1);locals.set(key,n)}return n}
+ const idFor=r=>r.sid||local(String(r.key))
+ const board=key=>String(key).startsWith('dev:')
+ const roster=()=>engine()?.roster||[]
+ const keyFor=id=>{const r=roster().find(r=>idFor(r)===id);return r?String(r.key):''}
+ const idOf=key=>{const r=roster().find(r=>String(r.key)===key);return r?idFor(r):null}
+ const log=()=>phone()?.log?.()||[]
+ // device — планшет операторов: ему звонят, но не пишут. aside — человек вне списка контактов.
+ function dress(users){
+  const known=new Set(users.map(u=>u.id)),more=[]
+  const add=(id,u)=>{if(!known.has(id)){known.add(id);more.push({id,inviteOnly:false,username:'',staffCode:'',online:false,lastSeen:0,extra:true,...u})}}
+  for(const r of roster())if(board(r.key))add(idFor(r),{name:String(r.name||''),role:'op',label:'Общий планшет',device:true,online:r.online===true})
+  for(const r of log()){
+   const kind=r.key.split(':')[0]
+   add(idFor(r),{name:r.name,role:kind==='star'?'star':kind==='drv'?'driver':'op',aside:true,...(board(r.key)?{label:'Общий планшет',device:true}:{})})
+  }
+  return [...users,...more]
+ }
+ function redress(){
+  const users=wire?.last()?.users
+  if(users)users.splice(0,users.length,...dress(users.filter(u=>!u.extra)))
+ }
+
+ // ── что раздел спрашивает у приложения ──
+ const talking=()=>!!engine()?.call
+ const covered=()=>!shown||phone()?.mode?.()==='call'
+ const mark=(kind,id,yes)=>{
+  const key=keyFor(id)
+  if(!key||!phone()?.mark?.(kind,key,yes))throw Error('Нет связи')
+ }
+ const host={
+  startTab:'calls',
+  getCalls:()=>log().map(r=>({user:idFor(r),ts:r.ts,kind:r.video?'video':'audio',direction:r.dir,duration:r.talk,unread:r.fresh,
+   result:r.result==='timeout'&&r.dir==='in'?'missed':['answered','cancelled','declined'].includes(r.result)?r.result:'other'})),
+  getMissedCount:()=>phone()?.unread?.()||0,
+  getFavorites:()=>(phone()?.favs?.()||[]).map(idOf).filter(Boolean),
+  setFavorite:(id,yes)=>mark('fav',id,yes),
+  getQuickCall:()=>{const k=phone()?.quick?.();return k?idOf(k):null},
+  setQuickCall(id){const now=host.getQuickCall();if(id||now)mark('quick',id||now,!!id)},
+  callsReady:()=>{const c=engine();return !c||!!(c.me||c.roster?.length)},
+  micNotice:()=>phone()?.perm?.()||'',
+  isCallActive:talking,
+  resumeCall:()=>phone()?.resume?.(),
+  canCall:(id,kind)=>!talking()&&tell('mayCall')!==false&&!!phone()?.can?.(keyFor(id),kind==='video'),
+  canVideo:()=>true,
+  onCall(id,kind){const key=keyFor(id);if(key)phone()?.dial(key,kind==='video')},
+  haptic:()=>tell('haptic','selection'),
+  isCovered:covered,
+  onDenied:denied,
+  onChange(x){page=x.page;journal()}
+ }
+ // Журнал на экране — пропущенные прочитаны: цифра на трубке гаснет.
+ function journal(){
+  if(ui&&wire.last()&&!covered()&&!document.hidden&&page==='calls'&&phone()?.unread?.()){phone().see();ui.refreshCalls()}
+ }
+ const sync=()=>{if(shown&&ui&&!document.hidden)wire.poke()}
+ const syncSoon=()=>{clearTimeout(syncWait);syncWait=setTimeout(sync,450)}
+
+ // ── экраны, которых в пакете нет: загрузка, сбой, закрытый доступ ──
+ const topHtml=title=>'<div class="hubHead">'+CLOSE_KEY+'<h1>'+title+'</h1><span></span></div>'
+ const heading=()=>topHtml(host.startTab==='contacts'?'Контакты':'Звонки')
+ function skeleton(root){
+  if(host.startTab==='chats')root.querySelector('.rows').innerHTML=grayRows(56)
+  else root.querySelector('.hubPane').innerHTML=heading()+'<div class="find hubFind"></div><div class="scroll hubScroll">'+grayRows(46)+'</div>'
+ }
+ function trouble(root){
+  const pic=typeof window.loadFail==='function'?window.loadFail():'<div class="blank">Не удалось загрузить</div>'
+  const body='<div class="tmFail">'+pic+'<button class="cursor-interaction tmRetry" type="button" data-action="tmRetry">Попробовать ещё раз</button></div>'
+  if(host.startTab==='chats')root.querySelector('.rows').innerHTML=body
+  else root.querySelector('.hubPane').innerHTML=heading()+body
+ }
+ function cover(text,glyph){
+  box.innerHTML='<div id="amt" aria-label="Связь"><div class="layout"><section class="hubPane">'+topHtml('Связь')+
+   '<div class="blank tmCover">'+paintIcon(glyph,34)+'<span>'+plain(text)+'</span></div></section></div></div>'
+ }
+ function drop(){
+  const old=ui
+  ui=null
+  old?.destroy()
+  wire?.service.dispose()
+  wire=null
+ }
+ // Сервер не признал человека. Водителя, у которого отвязали телефон, уводит сама страница.
+ function denied(error){
+  ui=null
+  wire?.service.dispose();wire=null
+  if(tell('denied',error.code||'',error)===true){close();return}
+  if(error.code==='no_person')cover('Сначала выберите оператора','Headset')
+  else cover(error.status===401?REOPEN:error.message,'LockKeyhole')
+ }
+ function build(){
+  host.startTab=want.tab||(want.chat||want.user?'chats':'calls')
+  page=host.startTab==='chats'?'inbox':host.startTab
+  box.innerHTML='<div id="amt" aria-label="Связь"></div>'
+  const root=box.firstChild
+  const mine=wire=makeWire({api:()=>String(opts.api?.()||''),headers:()=>opts.headers?.()||{},awake:()=>shown,dress})
+  ui=mountTeam(root,wire.service,host)
+  skeleton(root)
+  ui.ready.then(()=>loaded(root,mine))
+ }
+ function loaded(root,mine){
+  if(wire!==mine)return
+  if(!wire.last()){trouble(root);return}
+  go();journal()
+ }
+ function retry(){
+  const root=box.firstChild,mine=wire
+  if(!ui||wire.last())return
+  skeleton(root)
+  ui.refresh().catch(()=>{}).then(()=>loaded(root,mine))
+ }
+ // Вкладку нажали раньше, чем приехали данные: раздел собирается сразу на ней.
+ function early(e){
+  const tab=e.target.closest?.('.hubTab')?.dataset.tab
+  if(!tab||!ui||wire.last()||tab===host.startTab)return
+  e.stopPropagation()
+  drop();want={tab};build()
+ }
+ box.addEventListener('click',early,{capture:true,signal:life.signal})
+ function go(){
+  const to=want
+  want={}
+  if(!ui||!wire.last())return
+  if(to.chat)ui.openChat(to.chat)
+  else if(to.user)ui.openUser(to.user).catch(()=>{})
+  else if(to.tab&&page!==(to.tab==='chats'?'inbox':to.tab))ui.openTab(to.tab).catch(()=>{})
+ }
+
+ // ── открыть, закрыть, назад ──
+ const backKey=()=>window.Telegram?.WebApp?.BackButton
+ function backShown(yes){
+  const b=backKey()
+  if(!b)return
+  try{if(yes){b.onClick(stepBack);b.show()}else{b.offClick(stepBack);b.hide()}}catch{}
+ }
+ // «Назад» телеграма: сначала экран вызова, потом шаг внутри раздела, в корне — закрыть.
+ function stepBack(){
+  if(phone()?.mode?.()==='call'){phone().back();return true}
+  if(!(ui&&ui.back()))close()
+  return true
+ }
+ function open(where={}){
+  want=where
+  if(!shown){
+   shown=true
+   hostEl.dataset.open='1';hostEl.inert=false
+   document.documentElement.classList.add('team-open')
+   tell('cover',true);backShown(true)
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    box.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.16,.85,.25,1)'})
+  }
+  keyboard()
+  if(pick)cover('Сначала выберите оператора','Headset')
+  else if(!ui)build()
+  else{redress();ui.refreshCalls();go();sync();ui.seen()}
+  journal()
+ }
+ function close(){
+  if(!shown)return
+  shown=false
+  ui?.pause()
+  shadow.activeElement?.blur()
+  hostEl.dataset.open='0';hostEl.inert=true
+  document.documentElement.classList.remove('team-open')
+  backShown(false);tell('cover',false)
+ }
+ // Другой оператор на планшете, скрытый режим: прежний человек уходит со всем, что было на экране.
+ function reset(){
+  drop();box.replaceChildren();locals.clear()
+  unread=0;tell('badge',0)
+  if(shown)open()
+ }
+ function destroy(){
+  close();drop();life.abort();clearTimeout(syncWait);clearInterval(beat)
+  hostEl.remove();SHADOW=null;made=null
+  tell('badge',0)
+ }
+
+ // ── события движка звонков: страница пересылает их все ──
+ function event(t,d){
+  if(t==='team'){
+   unread=Math.max(0,Number(d?.unread)||0)
+   tell('badge',unread)
+   if(shown)sync()
+   else if(d?.ring&&!document.hidden)tell('haptic','light')
+   return
+  }
+  if(!ui)return
+  if(t==='ready'||t==='roster'||t==='recent')redress()
+  ui.refreshCalls()
+  if(t==='ready'||t==='roster')syncSoon()
+  if(t==='ready'||t==='recent')journal()
+  if(t==='ended'||t==='failed')setTimeout(()=>{ui?.seen();journal()},600)
+ }
+
+ // ── клавиатура ──
+ // Слой всегда во всё окно: сжимается только экран внутри него и только пока человек печатает.
+ // Клавиатура открыта — нижнего отступа нет. Высоту сравниваем с самой большой при этой ширине:
+ // в телеграме короче становится само окно, а не только видимая часть (как в поддержке).
+ const typing=a=>!!a&&(a.tagName==='TEXTAREA'||a.isContentEditable===true||
+  a.tagName==='INPUT'&&!/^(?:button|checkbox|color|date|file|hidden|image|radio|range|reset|submit)$/i.test(a.type||''))
+ let wide=0,tall=0
+ function keyboard(e){
+  if(!shown)return
+  const v=window.visualViewport,app=window.Telegram?.WebApp
+  const busy=typing(e?.type==='focusout'?e.relatedTarget:shadow.activeElement)
+  box.classList.toggle('typing',busy)
+  box.classList.toggle('sheet',app?.isExpanded===false)
+  if(v&&Math.abs(v.scale-1)>.01)return
+  const seen=v?.height||window.innerHeight
+  box.style.setProperty('--vh',Math.round(Math.min(seen,app?.viewportHeight||seen))+'px')
+  box.style.setProperty('--vo',Math.round(v?.offsetTop||0)+'px')
+  const high=busy?seen:Math.max(window.innerHeight,seen)
+  if(wide!==window.innerWidth){wide=window.innerWidth;tall=0}
+  tall=Math.max(tall,window.innerHeight,high)
+  box.classList.toggle('kb',tall-high>120)
+ }
+ on(window.visualViewport,'resize',keyboard);on(window.visualViewport,'scroll',keyboard)
+ on(window,'resize',keyboard)
+ on(shadow,'focusin',keyboard);on(shadow,'focusout',keyboard)
+ try{window.Telegram?.WebApp?.onEvent?.('viewportChanged',()=>keyboard())}catch{}
+
+ // Эти кнопки работают и там, где пакета ещё нет или уже нет: загрузка, сбой, закрытый доступ.
+ on(shadow,'click',e=>{
+  const b=e.target.closest?.('[data-action=hubClose],[data-action=tmRetry],[data-action=micAccess]')
+  if(!b)return
+  e.stopPropagation()
+  tell('haptic','selection')
+  if(b.dataset.action==='hubClose')close()
+  else if(b.dataset.action==='tmRetry')retry()
+  else phone()?.askMic?.()
+ },{capture:true})
+ on(document,'visibilitychange',()=>{if(!document.hidden)journal()})
+ const beat=setInterval(sync,25000)
+
+ return {
+  el:hostEl,open,close,event,reset,destroy,
+  back:stepBack,isOpen:()=>shown,unread:()=>unread,
+  state(s){
+   if(s&&'pick' in s&&!!s.pick!==pick){pick=!!s.pick;reset()}
+  }
+ }
+}

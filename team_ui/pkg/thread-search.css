@@ -1,0 +1,65 @@
+/* Sharing a grid cell keeps the chat scroller intact behind the results. */
+#amt .room.tsActive{
+ --ts-pad:clamp(10px,3cqw,20px);--ts-size:44px;--ts-ink:#f7f7fa;--ts-soft:#abaeb8;
+ --ts-surface:#22222ad9;--ts-clear:#aaaab4;--ts-accent:#76b3ff;--ts-wall:#000;--ts-rule:#ffffff20;
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto
+}
+#amt .room.tsActive[data-wallpaper$="-day"]{
+ --ts-ink:#161921;--ts-soft:#5e6572;--ts-surface:#ffffffdf;--ts-clear:#8c929e;
+ --ts-accent:#1764c4;--ts-wall:#fff;--ts-rule:#25365824
+}
+#amt .room.tsActive>:is(header,footer,.pinBar,.toBottom){display:none}
+#amt .room.tsActive>.feed,#amt .tsResults{grid-area:2/1;min-height:0}
+#amt .room.tsList{background:var(--ts-wall)}
+#amt .room.tsList>:is(.feed,.paper){visibility:hidden}
+#amt .tsTop,#amt .tsBottom{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:relative;z-index:2;color:var(--ts-ink);padding-inline:var(--ts-pad)}
+#amt .tsTop{grid-area:1/1;display:grid;grid-template-columns:minmax(0,1fr) auto;padding-block:10px 7px}
+#amt .tsBottom{grid-area:3/1;justify-content:space-between;padding-block:7px 12px}
+#amt :is(.tsTop,.tsBottom) .glass{
+ background:linear-gradient(150deg,#ffffff10,transparent 58%),var(--ts-surface);border-radius:30px;
+ -webkit-backdrop-filter:blur(19px) saturate(155%);backdrop-filter:blur(19px) saturate(155%);
+ box-shadow:inset 0 1px 0 #ffffff32,inset 0 0 0 1px #ffffff12,0 1px 5px #0002
+}
+#amt .tsActive[data-wallpaper$="-day"] :is(.tsTop,.tsBottom) .glass{box-shadow:0 1px 6px #152b4624,inset 0 0 0 1px #152b4617}
+#amt .tsField{flex:1;display:flex;align-items:center;gap:8px;height:var(--ts-size);padding:0 6px 0 14px;color:var(--ts-soft)}
+#amt .tsField input{flex:1;width:100%;height:100%;color:var(--ts-ink);font-weight:450;font-size:clamp(16px,4.4cqw,17px);caret-color:var(--ts-accent);outline:none}
+#amt .tsField input::placeholder{color:var(--ts-soft)}
+#amt .tsClear{width:33px;height:100%;flex:none}
+#amt .tsClear svg{width:18px;height:18px;padding:3px;stroke-width:3.1;border-radius:50%;background:var(--ts-clear);color:var(--ts-wall)}
+#amt .tsDay{grid-column:1/-1;justify-self:start;min-height:32px;padding:0 10px 0 12px;font-size:13px;font-weight:600;gap:6px}
+#amt .tsDay svg:first-child{width:16px;height:16px}
+#amt .tsCircle{width:var(--ts-size);height:var(--ts-size);flex:none}
+#amt .tsStats{display:flex;align-items:center;flex:none;max-width:calc(100% - 104px);height:var(--ts-size)}
+#amt .tsCalendar{width:var(--ts-size);height:100%;display:grid;place-items:center;position:relative;flex:none;border-radius:50%;overflow:hidden}
+#amt .tsCalendar.tsFiltered{color:var(--ts-accent)}
+#amt .tsCalendar input{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+#amt .tsCalendar input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0}
+#amt .tsCalendar:has(:focus-visible){outline:2px solid var(--ts-accent);outline-offset:-2px}
+#amt .tsCount{font-size:clamp(12.5px,3.8cqw,15px);font-weight:590;font-variant-numeric:tabular-nums;line-height:1.15;padding-right:15px;overflow-wrap:anywhere}
+#amt .tsToggle{height:var(--ts-size);font-size:15px;font-weight:620;padding-inline:16px}
+#amt .tsNav{position:absolute;bottom:calc(100% + 3px);right:var(--ts-pad);display:grid;gap:8px}
+#amt .tsNav button:disabled{opacity:1;color:var(--ts-soft)}
+#amt .tsNav button:disabled svg{opacity:.55}
+#amt .tsRetry{width:100%;min-height:38px;font-size:13px}
+#amt :is(.tsActive,.gsTarget,.gsResults) .tsMark{background:#ffbf48;color:#251704;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+#amt .tsActive .tsCurrent .tsMark{background:#ffdb58;box-shadow:0 0 0 1px #ffb1367a}
+#amt :is(.tsActive,.gsTarget) .tsExtra{display:block;font-size:.95em;line-height:1.4;margin:5px 0 1px;white-space:pre-wrap;overflow-wrap:anywhere}
+#amt :is(.tsActive,.gsTarget) .file .tsMarked{white-space:normal;overflow-wrap:anywhere}
+#amt .tsActive>.feed:has(.tsCurrent){padding-bottom:calc(var(--ts-size) * 2 + 19px)}
+#amt .tsResults{background:var(--ts-wall);color:var(--ts-ink);padding:4px var(--ts-pad) 8px;touch-action:pan-y}
+#amt .tsResults .blank{min-height:85%;color:var(--ts-soft)}
+#amt .tsResults .blank svg{color:var(--ts-soft)}
+#amt .tsHit{display:flex;justify-content:flex-start;align-items:center;width:100%;max-width:720px;margin-inline:auto;gap:12px;text-align:left}
+#amt .tsPreview{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:74px;padding:10px 0;flex:1}
+#amt .tsHit+.tsHit .tsPreview{border-top:1px solid var(--ts-rule)}
+#amt .tsMeta{display:flex;align-items:baseline;gap:10px;justify-content:space-between;font-size:16px;line-height:1.25}
+#amt .tsMeta b{font-weight:730}
+#amt .tsMeta time{font-size:12px;color:var(--ts-soft);white-space:nowrap;flex:none}
+#amt .tsSnippet{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;font-size:14.5px;line-height:1.36;color:var(--ts-soft)}
+#amt .tsMore{width:100%;min-height:46px;color:var(--ts-accent)}
+@container amteam (max-height:490px){
+ #amt .room.tsActive{--ts-size:38px}
+ #amt .tsTop,#amt .tsBottom{padding-block:5px;row-gap:4px}
+ #amt .tsNav{gap:5px}
+ #amt .tsDay{min-height:27px}
+}

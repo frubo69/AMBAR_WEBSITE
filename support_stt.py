@@ -55,6 +55,11 @@ class Busy(RuntimeError):
     """Сейчас не получилось: движок упал или не уложился в срок. Можно повторить."""
 
 
+# Движок на машине один: голосовые клиентов и чаты сотрудников (team_routes.py)
+# читаются по очереди. Два сразу не поместились бы в память.
+_ONE = asyncio.Lock()
+
+
 def _cage() -> list | None:
     """Чем запереть движок: без сети и без прав сервера. None — запереть нечем.
 
@@ -147,4 +152,10 @@ async def transcribe(path: Path) -> str:
         raise ValueError("audio") from e
     if len(pcm) < 16000 * 2 * 3 // 10:              # короче трети секунды: слушать нечего
         return ""
-    return clean(await _engine(pcm))
+    return await read(pcm)
+
+
+async def read(pcm: bytes) -> str:
+    """Текст по голым отсчётам (моно, 16 кГц, 16 бит), не длиннее минуты."""
+    async with _ONE:
+        return clean(await _engine(pcm))

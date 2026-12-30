@@ -1,0 +1,28 @@
+#amt .accountRow{
+ display:flex;align-items:center;text-align:left;gap:12px;width:100%;margin:1px 0 0;padding:10px 0 12px;
+ box-shadow:inset 0 -1px 0 #ffffff17
+}
+#amt .accountRow>svg{margin:0 10px 0 auto;color:var(--blue)}
+#amt .accountRow strong,#amt .accountIdentity strong{font-size:16.5px;font-weight:720;letter-spacing:-.34px}
+#amt .accountRow small,#amt .accountIdentity small{font-size:13px;font-weight:530;line-height:1.45;letter-spacing:-.15px;color:#adaeba}
+#amt .accountRow:active{opacity:.68;transform:scale(.994)}
+#amt .panel:has(.accountForm){background:#1b1b20}
+#amt .accountForm{min-height:0;max-width:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:1px 2px 2px}
+#amt .accountIdentity{display:flex;align-items:center;text-align:left;gap:11px;width:100%;padding:0 5px 16px}
+#amt .accountIdentity svg{color:var(--blue);margin:0 6px}
+#amt .accountLabel{display:block;color:#ceced8;font-size:13px;font-weight:585}
+#amt .accountLabel>span:first-child{padding-left:6px}
+#amt .accountField{margin-top:7px;display:flex;align-items:center;gap:2px;min-height:48px;padding-inline:14px;background:#0d0e1270;box-shadow:inset 0 0 0 1px #ffffff13;border-radius:16px;transition:box-shadow .16s}
+#amt .accountField:focus-within{box-shadow:inset 0 0 0 1.5px #69a6ff}
+#amt .accountField:has([aria-invalid=true]){box-shadow:inset 0 0 0 1.5px var(--red)}
+#amt .accountField i{font-style:normal;color:var(--blue);font-size:16px;font-weight:670}
+#amt .accountField .accountInput{font-size:16px;flex:1;align-self:stretch;color:#f5f5f8;caret-color:var(--blue);outline:none;min-width:0}
+#amt .accountHelp,#amt .accountError{display:block;padding:7px 6px 0;min-height:40px;color:#afafbd;line-height:1.4;font-size:12px}
+#amt .accountError{color:var(--red)}
+#amt .accountSave{margin-top:12px;min-height:46px;width:100%;border-radius:26px;font-size:15px;font-weight:690;color:#fff;background:#317bea;box-shadow:inset 0 1px 0 #ffffff34}
+#amt .accountSave:disabled{background:#ffffff12;color:#b5b6c3;opacity:1;box-shadow:none}
+@container amteam (max-height:430px){
+ #amt .accountIdentity{padding-bottom:8px}
+ #amt .accountIdentity .ava{--av:38px!important}
+ #amt .accountSave{margin-top:5px}
+}

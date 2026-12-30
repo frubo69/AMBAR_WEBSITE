@@ -1,0 +1,55 @@
+/* Resting thumb below the live artwork, then a raised, clear optical edge.
+   The menu for chat folders keeps its independent matte finish. */
+#amt .layout .hubTabs{
+  position:absolute;left:50%;transform:translateX(-50%);bottom:var(--nav-bottom);
+  width:min(420px,100% - 30px);height:65px;z-index:3;padding:4px;
+  border-radius:40px;background:#35353799;box-shadow:inset 0 1px .8px #fff3,inset 0 -1px .6px #fff2,0 3px 12px #0003;
+  -webkit-backdrop-filter:saturate(155%) blur(17px);backdrop-filter:saturate(155%) blur(17px);
+  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none
+}
+#amt .tabItems{height:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:relative}
+#amt .tabLens{
+  --lift:0;--shine:50%;position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 8px)/3);
+  border-radius:40px;transform:translate3d(100%,0,0);pointer-events:none
+}
+#amt .tabLens::before,#amt .tabLens::after,#amt .tabLens canvas{
+  position:absolute;inset:0;display:block;width:100%;height:100%;border-radius:inherit
+}
+#amt .tabLens::before{content:'';background:#060608;opacity:calc(.58 - .51 * var(--lift))}
+#amt .tabLens canvas{opacity:var(--lift);box-shadow:0 3px 7px #0004,0 0 0 .65px #000b,inset 0 0 4px #0008}
+#amt .tabLens::after{
+  content:'';opacity:var(--lift);
+  background:radial-gradient(ellipse 29% 4px at var(--shine) 0%,#fffffff2,transparent),
+    radial-gradient(ellipse 25% 3px at calc(100% - var(--shine)) 100%,#e0eeffbf,transparent);
+  box-shadow:inset 0 0 0 .6px #ffffff42
+}
+#amt .hubTabs .hubTab{
+  position:relative;flex-direction:column;gap:3px;border-radius:36px;line-height:1.15;
+  font-size:12px;font-weight:550;letter-spacing:-.16px;color:#fafafa;transition:color .14s;touch-action:none
+}
+#amt .hubTabs .hubTab:active{opacity:1;transform:none}
+#amt .hubTabs:not(.isLifting) .hubTab[aria-current=page],#amt .hubTabs .hubTab.isTarget{color:#5896ff}
+#amt .tabIcon{position:relative;display:grid;place-items:center;width:27px;height:26px}
+#amt .tabIcon svg{overflow:visible}
+#amt .tabIcon svg :is(path,circle){transform-box:fill-box;transform-origin:center}
+#amt .hubTab[data-tab=calls] path[opacity]{transform-origin:bottom left}
+@media (prefers-reduced-motion:no-preference){
+ #amt .hubTabs:not(.isLifting) .hubTab:active .tabIcon svg{transform:scale(.91)}
+}
+#amt .tabIcon b{position:absolute;left:84%;top:-5px;color:#fff;background:#f45150;font-size:12px;line-height:18px;font-weight:630;border-radius:12px;min-width:18px;padding-inline:4px;text-align:center;box-shadow:0 0 0 .75px #0002;pointer-events:none}
+#amt .hubTabs.isLifting .hubTab{cursor:grabbing}
+#amt .hubTabs:is(.isLifting,.isTravelling) .tabLens{will-change:transform}
+@container amteam (min-width:700px) and (aspect-ratio >= 1/1){
+ #amt .layout[data-view=chats] .hubTabs{left:calc(clamp(300px,38%,393px)/2);width:calc(clamp(300px,38%,393px) - 24px)}
+}
+@container amteam (max-height:490px){
+ #amt .layout .hubTabs{height:56px;bottom:5px}
+ #amt .hubTabs .hubTab{gap:0}
+ #amt .tabIcon b{top:-3px}
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #amt .layout .hubTabs{background:#38383b;backdrop-filter:none;-webkit-backdrop-filter:none}
+ #amt .tabLens::before{background:#09090b;opacity:1}
+ #amt .tabLens::after,#amt .tabLens canvas{display:none}
+ #amt .tabItems{filter:none!important}
+}

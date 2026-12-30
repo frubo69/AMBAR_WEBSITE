@@ -286,6 +286,13 @@ class Call:
         self.cam_ok = _cam_default(caller.key, callee_key)
 
 
+# Чаты сотрудников (team_routes.py) живут на этом же сокете: им важно, что
+# человек открыл приложение и что закрыл. Ставит эти три имени их setup().
+JOINED: list = []        # async (peer): сокет назвался, списки ещё не отправлены
+LEFT: list = []          # (key): закрылся последний сокет человека
+SID = lambda key: ""     # id человека в чатах по ключу звонков          # noqa: E731
+
+
 _PEERS: dict = {}        # sid  → Peer
 _BY_KEY: dict = {}       # key  → {sid}
 _CALLS: dict = {}        # cid  → Call
@@ -344,6 +351,11 @@ def _unbind(p: Peer):
             if not s:
                 _BY_KEY.pop(k, None)
                 _LAST_SEEN[k] = time.time()   # ушёл последний сокет — значит ушёл сам
+                for fn in LEFT:
+                    try:
+                        fn(k)
+                    except Exception as e:
+                        log.warning(f"[call] чаты об уходе не узнали: {type(e).__name__}")
 
 
 async def _broadcast_roster():
@@ -394,7 +406,16 @@ def ice_servers() -> list:
 
 
 # ── журнал ──────────────────────────────────────────────────────────────────
-async def _recent(peer, limit: int = 12) -> list:
+def _sid_звонка(kind: str, ident: str) -> str:
+    """id собеседника в чатах. Звонивший из AMBAR STAR записан в журнале именем,
+    а ключ у него — номер: такого находим по имени."""
+    ident = KEY_ALIASES.get(str(ident), str(ident))
+    if kind == "star" and not ident.isdigit():
+        ident = next((str(u) for u in sorted(_star_ids()) if _star_name(u) == ident), ident)
+    return SID(f"{kind}:{ident}")
+
+
+async def _recent(peer, limit: int = 40) -> list:
     """Последние звонки этого человека — и свои, и чужие к нему.
 
     Список недавних есть в любом телефоне, и не ради красоты: пропущенный
@@ -426,6 +447,8 @@ async def _recent(peer, limit: int = 12) -> list:
                 # неотвеченный звонок пропущенным называть незачем.
                 "missed": (not mine) and c.get("outcome") in ("no_answer", "rejected"),
                 "outcome": c.get("outcome", ""),
+                "video": bool(c.get("video")),
+                "sid": _sid_звонка(other_kind, other),
             })
     except Exception as e:
         log.warning(f"[call] недавние не прочитаны: {e}")
@@ -810,6 +833,11 @@ async def handle_ws(request: web.Request):
         peer.ws = ws
         _device_bind(peer, hello.get("env") if isinstance(hello.get("env"), dict) else {})
         _bind(peer)
+        for fn in JOINED:
+            try:
+                await asyncio.wait_for(fn(peer), 3)
+            except Exception as e:
+                log.warning(f"[call] чаты о входе не узнали: {type(e).__name__}")
 
         await ws.send_json({
             "t": "ready", "me": peer.label, "kind": peer.kind,
@@ -1088,6 +1116,8 @@ def _roster(peer: Peer) -> list:
                "devs": sorted({p.device for p in live if p.device}), **extra}
         if not row["online"] and _LAST_SEEN.get(key):
             row["seen"] = int(_LAST_SEEN[key])
+        if SID(key):
+            row["sid"] = SID(key)
         rows.append(row)
         return row
 

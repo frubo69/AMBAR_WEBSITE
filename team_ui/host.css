@@ -1,0 +1,72 @@
+/* AMBAR · раздел «Контакты · Звонки · Чаты»: обвязка пакета под мини-приложение. Идёт последней,
+   после стилей пакета. Здесь только то, чего у стенда нет: место на странице, отступы телеграма,
+   клавиатура, кнопка «закрыть» и экраны загрузки и сбоя. */
+
+/* Корень живёт в теневом дереве: стили страницы сюда не заходят, наши — не выходят.
+   Высоту слоя среди прочих назначает страница: #ambarTeam{z-index:…}. */
+:host{all:initial;position:fixed;inset:0;display:block;overflow:hidden;z-index:200;background:#0b0b10;
+ --team-top:var(--safe-top,0px);--team-bottom:var(--safe-bottom,0px)}
+/* Закрыт — остаётся на месте невидимым: display:none терял бы место в списках. */
+:host([data-open="0"]){visibility:hidden;pointer-events:none}
+.tmBox{position:absolute;top:0;left:0;right:0;height:100%}
+.tmBox.typing,.tmBox.sheet{height:var(--vh,100%);transform:translateY(var(--vo,0px))}
+.tmBox.kb{--team-bottom:0px}
+#amt{-webkit-touch-callout:none}
+#amt :is(.words,.transcript,.shTranscript){-webkit-touch-callout:default}
+
+/* Окна и меню сообщения не заходят под кнопки телеграма и под полосу «домой». */
+#amt .overlay{padding-top:calc(14px + var(--team-top));padding-bottom:calc(14px + var(--team-bottom))}
+#amt .profileShade{padding-top:calc(12px + var(--team-top));padding-bottom:calc(12px + var(--team-bottom))}
+#amt .anchored .context{max-height:calc(100% - 24px - var(--team-top) - var(--team-bottom))}
+@media (max-height:490px){#amt .overlay{padding-top:calc(5px + var(--team-top));padding-bottom:calc(5px + var(--team-bottom))}}
+
+/* Длинное имя в «Звонках» обрезается многоточием, а не раздвигает страницу за край узкого экрана. */
+#amt .hubPane{min-width:0}
+
+/* «Закрыть» слева в шапке: стрелка, как на остальных страницах приложений. */
+#amt .ibLead{display:flex;align-items:center;gap:7px;justify-self:start}
+#amt .inbox.archived:not(.editingRooms) .ibLead{display:none}
+#amt .inbox.editingRooms .hubClose{display:none}
+/* Узкий экран: «Чаты» — по центру оставшегося места, а не под кнопкой «Править». */
+@container amteam (max-width:374px){#amt .ibhead:has(.ibLead){grid-template-columns:max-content 1fr max-content}}
+/* «Нет связи» — второй строкой под словом «Чаты», а не сбоку: слева теперь две кнопки. */
+#amt.offline .ibhead h1{display:block;line-height:1.05;text-align:center}
+#amt .hubClose{background-color:#ffffff12;box-shadow:inset 0 1px 1px #ffffff42,inset 0 0 0 .6px #ffffff1c}
+
+/* Микрофон ещё не разрешён — первой строкой в «Звонках». */
+#amt .micAsk{width:100%;min-height:48px;margin:2px 0 9px;padding:0 14px;gap:11px;border-radius:20px;justify-content:flex-start;font-weight:610;color:#f2effa}
+#amt .micAsk span{flex:1}
+#amt .micAsk>svg:first-child{color:var(--blue)}
+#amt .micAsk>svg:last-child{color:#c3bfcb}
+
+/* Пока едут данные — строки на месте, вместо слов серые полоски. */
+#amt .tmRow{display:flex;align-items:center;gap:12px;min-height:66px}
+#amt .rows>.tmRow{min-height:80px;padding-inline:var(--hub-pad)}
+#amt .tmRow i{width:var(--av);height:var(--av);border-radius:50%;flex:none}
+#amt .tmRow span{flex:1;display:flex;flex-direction:column;gap:9px}
+#amt .tmRow b{height:11px;border-radius:6px;width:min(190px,58%)}
+#amt .tmRow b+b{height:9px;width:min(120px,36%)}
+#amt .tmRow :is(i,b){background:#ffffff12;animation:tmPulse 1.25s ease-in-out infinite alternate}
+@keyframes tmPulse{to{background:#ffffff24}}
+@media (prefers-reduced-motion:reduce){#amt .tmRow :is(i,b){animation:none}}
+
+/* Сбой загрузки: картинка общая для всех приложений (vendor/ambar-fail.js), её стили — сюда. */
+#amt .tmFail{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 24px calc(82px + var(--nav-bottom))}
+/* Рядом с картинкой сбоя всплывающая строка о том же не нужна. */
+#amt:has(.tmFail) .note{display:none}
+#amt .tmFail .lf{display:flex;flex-direction:column;align-items:center;text-align:center}
+#amt .tmFail .lf-pic{width:214px;max-width:70%;height:auto}
+#amt .tmFail .lf-t{margin-top:14px;font-size:21px;font-weight:700;line-height:1.2;letter-spacing:-.3px;color:#f1f2f6}
+#amt .tmFail .lf-s{margin-top:8px;font-size:14px;line-height:1.5;color:#a19dac;max-width:270px}
+#amt .tmRetry{margin-top:18px;min-height:46px;padding:0 24px;border-radius:24px;background:#5088ef;color:#fff;font-weight:620}
+#amt .tmCover{flex:1;padding:0 34px calc(82px + var(--nav-bottom));font-size:16px;color:#d9d5e2}
+#amt .tmCover svg{color:var(--blue)}
+
+/* Документ в сообщении: у облачка и у кнопки файла внутри него в пакете одно имя класса, и поля
+   кнопки (5px 0, мелкий кегль) доставались облачку — текст прилипал к краю. Возвращаем поля облачка. */
+#amt .bub.file{padding:7px 10px;font-size:var(--message-size)}
+#amt .bub.file:has(.messageMeta){padding-bottom:4px}
+@container amteam (max-width:354px){#amt .bub.file{font-size:17px}}
+/* Подсказку о допустимых знаках в имени показывает сама ошибка. */
+#amt .accountHelp:empty{display:none}
+#amt .themeCard .symbol svg{margin-inline:auto}

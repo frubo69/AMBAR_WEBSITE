@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0b0b10">
+<title>AMBAR · Связь</title>
+<style>
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:#0b0b10;color:#fafafa;overscroll-behavior:none;-webkit-text-size-adjust:100%;
+ font:400 16px/1.25 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{background:radial-gradient(ellipse at 68% 12%,#1d2639,transparent 74%) #0b0b10}
+main{height:100%;overflow:auto;display:grid;place-items:center;padding:calc(20px + var(--safe-top)) 22px calc(20px + var(--safe-bottom))}
+main>div{width:min(340px,100%)}
+h1{margin:0 0 22px;text-align:center;font-size:27px;font-weight:600;letter-spacing:3px}
+button{font:inherit;color:inherit;border:0;cursor:pointer;width:100%;text-align:left;display:flex;align-items:center;gap:13px;
+ min-height:64px;padding:10px 16px 10px 11px;margin:0 0 9px;border-radius:24px;background:#26262e;
+ box-shadow:inset 0 1px 1px #ffffff26,inset 0 0 0 .6px #ffffff17;transition:transform .16s cubic-bezier(.2,.8,.3,1),background .16s}
+button:active{transform:scale(.978);background:#30303a}
+button:focus-visible{outline:2px solid #609cff;outline-offset:3px}
+button>i{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:600 18px/1 inherit;font-style:normal;background:var(--c,#4a5568)}
+button>i svg{width:23px;height:23px}
+button b{display:block;font-weight:600;font-size:17px;letter-spacing:-.25px}
+button small{display:block;margin-top:2px;font-size:13.5px;color:#a9a6b3}
+button>span{flex:1;min-width:0}
+button>em{flex:none;font-style:normal;font-size:13px;color:#5fd38d}
+button>svg{flex:none;width:18px;height:18px;color:#a5a5ae}
+.main{background:#2f6bff}.main small{color:#dbe6ff}.main>svg{color:#dbe6ff}.main>i{background:#ffffff2b}
+.main:active{background:#2a60e6}
+p{margin:0;text-align:center;color:#b9b6c2}
+</style>
+</head>
+<body>
+<main><div id="box"></div></main>
+<script src="/vendor/ambar-call.js?v={{v}}"></script>
+<script src="/vendor/ambar-calls-ui.js?v={{v}}"></script>
+<script src="/vendor/ambar-team.js?v={{v}}"></script>
+<script>
+'use strict';
+const box = document.getElementById('box');
+const svg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
+const NEXT = svg('<path d="m9 5.500 6.500 6.500L9 18.500"/>');
+const CHAT = svg('<path d="M20.500 11.500a8 8 0 0 1-8.500 7.900 9.300 9.300 0 0 1-3.300-.6L4 20l1.300-4.100A7.600 7.600 0 0 1 3.500 11.500 8 8 0 0 1 12 3.600a8 8 0 0 1 8.500 7.900Z"/>');
+const SWAP = svg('<path d="M4 8.500h14.500M15 5l3.500 3.500L15 12M20 15.500H5.500M9 12l-3.500 3.500L9 19"/>');
+const COLORS = {maxim: '#3d7bf0', denis: '#b0762c', olesya: '#a14fc4', zhanna: '#c14a75', artem: '#2f9464', bogdan: '#3a8ea3'};
+const SAYS = {star: ['Перезвоню', 'Занят'], op: ['Перезвоню', 'Занят', 'Пишите в заказ'], driver: ['Перезвоню', 'За рулём', 'Я на адресе']};
+const esc = s => String(s).replace(/[<>"'&]/g, c => ({'<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '&': '&amp;'}[c]));
+
+// Ключ приезжает в ссылке после «#»: до сервера и до его журналов такой хвост не доходит.
+// За ключом через точку может стоять человек: такая ссылка сразу входит им.
+const store = {get: k => { try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } },
+               set: (k, v) => { try{ v ? localStorage.setItem(k, v) : localStorage.removeItem(k); }catch(e){} }};
+const [HKEY, HWHO] = location.hash.slice(1).split('.');
+const KEY = HKEY || store.get('online_key');
+store.set('online_key', KEY);
+if(HWHO) store.set('online_who', HWHO);
+// В адресе остаётся общая ссылка: её можно переслать, и второй человек выберет себя сам.
+if(KEY) try{ history.replaceState(null, '', location.pathname + '#' + KEY); }catch(e){}
+
+let ME = null, INIT = '', CALL = null, CALLS = null, TEAM = null, MISS = 0, NEW = 0, lookT = 0;
+
+async function ask(who){
+  const r = await fetch('/enter', {method: 'POST', cache: 'no-store', headers: {'Content-Type': 'application/json'},
+                                   body: JSON.stringify({key: KEY, who: who || ''})});
+  if(r.status === 403) throw Error('key');
+  if(!r.ok) throw Error('net');
+  return r.json();
+}
+
+// ── кто за этим экраном ──────────────────────────────────────────────────
+function row(cls, icon, name, sub, tail, attrs){
+  return `<button type="button" class="${cls}" ${attrs}><i${icon.c ? ` style="--c:${icon.c}"` : ''}>${icon.h}</i><span><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${tail}</button>`;
+}
+async function people(){
+  clearTimeout(lookT);
+  let r;
+  try{ r = await ask(); }
+  catch(e){
+    box.innerHTML = '<h1>AMBAR</h1><p>' + (e.message === 'key' ? 'Откройте страницу по присланной ссылке' : 'Нет связи') + '</p>';
+    if(e.message !== 'key') lookT = setTimeout(people, 3000);
+    return;
+  }
+  if(ME) return;
+  box.innerHTML = '<h1>AMBAR</h1>' + r.people.map(p => row('', {c: COLORS[p.id], h: esc(p.name[0])}, p.name, p.role,
+    p.busy ? '<em>в сети</em>' : NEXT, `data-who="${p.id}"`)).join('');
+  lookT = setTimeout(people, 4000);
+}
+function home(){
+  box.innerHTML = '<h1>AMBAR</h1>' +
+    row('main', {h: CHAT}, 'Связь', ME.name + ' · ' + ME.role, NEXT, 'data-open') +
+    row('', {h: SWAP}, 'Войти другим', '', NEXT, 'data-out');
+}
+box.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if(!b) return;
+  if(b.dataset.who) enter(b.dataset.who);
+  else if('open' in b.dataset) openHub();
+  else leave();
+});
+
+async function enter(who){
+  let r;
+  try{ r = await ask(who); }catch(e){ r = null; }
+  if(!r || !r.init){ store.set('online_who', ''); people(); return; }
+  clearTimeout(lookT);
+  store.set('online_who', who);
+  ME = {id: who, ...r}; INIT = r.init;
+  home();
+  CALL = new AmbarCall({api: location.origin, initData: INIT, as: r.kind === 'op' ? r.name : '', on: onEvent});
+  mountCalls(); mountTeam();
+  CALL.connect();
+  openHub();
+}
+function leave(){ store.set('online_who', ''); location.reload(); }
+// Вход старше суток сервер не принимает: берём новый тем же человеком.
+let renewed = 0;
+async function renew(){
+  if(Date.now() - renewed < 15000) return false;
+  renewed = Date.now();
+  try{
+    const r = await ask(ME.id);
+    if(!r.init) throw Error('who');
+    INIT = CALL.initData = r.init;
+    CALL.connect();
+    return true;
+  }catch(e){ location.reload(); return false; }
+}
+
+// ── те же модули и то же подключение, что на страницах приложений ─────────
+function mountCalls(){
+  CALLS = AmbarCallsUI.mount({
+    role: ME.kind, engine: () => CALL, replies: SAYS[ME.kind],
+    hooks: {
+      dial:     (key, video) => CALL.dial(key || '', '', ME.kind === 'driver' ? false : !!video).catch(() => {}),
+      accept:   () => CALL.accept().catch(() => {}),
+      reject:   say => CALL.reject(say || ''),
+      hangup:   () => CALL.hangup(),
+      mute:     on => CALL.mute(on),
+      camera:   on => CALL.camera(on),
+      flip:     () => CALL.flip(),
+      torch:    on => CALL.torch ? CALL.torch(on) : null,
+      grantCam: on => CALL.allowCam(on, true),
+      warm:     () => CALL.warmMic(),
+      retry:    () => CALL.connect(),
+      badge:    n => { MISS = Number(n) || 0; mark(); },
+    },
+  });
+}
+function mountTeam(){
+  TEAM = AmbarTeamUI.mount({
+    api: () => location.origin,
+    headers: () => ({'Authorization': 'tma ' + INIT}),
+    engine: () => CALL,
+    calls: () => CALLS,
+    hooks: {
+      badge: n => { NEW = Number(n) || 0; mark(); },
+      denied: code => { if(code !== 'unauthorized') return false; renew().then(ok => { if(ok) TEAM.open(); }); return true; },
+    },
+  });
+}
+let ringing = '';
+function onEvent(t, d){
+  if(t === 'ring') ringing = 'Входящий звонок';
+  else if(t === 'talking' || t === 'ended' || t === 'failed') ringing = '';
+  if(t === 'denied') renew();
+  CALLS.event(t, d || {});
+  TEAM.event(t, d || {});
+  mark();
+}
+const mark = () => { const n = MISS + NEW; document.title = ringing || (n ? `(${n}) ` : '') + 'AMBAR · Связь'; };
+const openHub = () => TEAM.open();
+
+// Пока страница на виду, экран не гаснет: уснувший телефон браузер отключает, и звонок до него не дойдёт.
+let awake = null;
+async function stayAwake(){
+  if(document.hidden || awake || !ME || !navigator.wakeLock) return;
+  try{ awake = await navigator.wakeLock.request('screen'); awake.addEventListener('release', () => { awake = null; }); }catch(e){}
+}
+document.addEventListener('visibilitychange', stayAwake);
+document.addEventListener('click', stayAwake, true);
+
+const was = store.get('online_who');
+if(KEY && was) enter(was); else people();
+</script>
+</body>
+</html>

@@ -17,6 +17,8 @@ html.hid-boot{background:#0b0e18}
 html.hid-boot body{visibility:hidden}
 html.hid-boot #gameApp{display:flex!important;visibility:visible}
 html.hid-boot #gameApp *{visibility:visible}
+/* Слои «Связи» и звонка живут в своём дереве и visibility от страницы не берут. */
+html.hid-boot #ambarCalls,html.hid-boot #ambarTeam{display:none!important}
 
 /* ── Клавиатура (vendor/ambar-kb.js): пока в поле фокус, нижние полосы прячутся
    и снизу подкладывается воздух — поле докручивается в центр экрана. Панель
@@ -38,7 +40,7 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script>if(!window.Telegram||!window.Telegram.WebApp){document.write('<scr'+'ipt src="https://telegram.org/js/telegram-web-app.js"><\/scr'+'ipt>');}</script>
 <script src="api.js"></script>
 <script src="/vendor/ambar-torch.js?v=1"></script>
-<script src="/vendor/ambar-call.js?v=78"></script>
+<script src="/vendor/ambar-call.js?v=79"></script>
 <script src="/vendor/ambar-calls-ui.js?v=4"></script>
 <script src="/vendor/ambar-team.js?v=8"></script>
 <script src="/vendor/ambar-kb.js?v=5"></script>
@@ -17631,6 +17633,7 @@ function paintHide(){
   if(!HIDE) return;
   // Раздел «Связь» с чатами команды — первым, до игры: сбой в ней не оставит переписку на экране.
   try{ if(TEAM){ TEAM.destroy(); TEAM = null; } }catch(e){}
+  try{ callHush(); }catch(e){}
   gmInit();
   // Всё, что может всплыть поверх игры: открытые окна, листы, разделы.
   try{ whereClose(); }catch(e){}
@@ -61542,7 +61545,7 @@ const IOS_APP = window.AmbarNative && AmbarNative.v ? AmbarNative : null;
 const _cq = id => document.getElementById(id);
 
 function callInit(){
-  if(CALL || !window.AmbarCall) return;
+  if(HIDE || CALL || !window.AmbarCall) return;
   callsUi();
   CALL = new AmbarCall({
     api: ownerApi.AMBAR_API,
@@ -61553,6 +61556,17 @@ function callInit(){
     on: callEvent,
   });
   CALL.connect();
+}
+
+// Скрытый режим: ни соединения, ни звука, ни экрана вызова — и посреди разговора тоже.
+// Заново их поднимет страница, которая загрузится на выходе. В приложении на айфоне
+// соединение держит оно само, и закрыл его уже hideSet().
+function callHush(){
+  const связь = CALL, вид = CALLS;
+  CALL = CALLS = null;
+  try{ if(связь && !IOS_APP) связь.quit(); }catch(e){}
+  if(вид) вид.el.remove();
+  caSync();
 }
 
 // Событие движка: трубка в шапке мигает, пока звонят, — как и раньше; остальное
@@ -61606,6 +61620,7 @@ function caLock(надо){
 // на экран. Зовём только из обработчиков нажатия — на перерисовке телефон
 // вибрировать не должен.
 function _hap(вид){
+  if(HIDE) return;
   try{
     const h = tg.HapticFeedback;
     if(вид === 'sel') h.selectionChanged();
@@ -61620,7 +61635,7 @@ const CALL_HAP = {selection: 'sel', light: 'light', medium: 'medium', heavy: 'he
 // Вид звонков — один на страницу. Каждое действие — прежний вызов движка, по
 // одному на нажатие.
 function callsUi(){
-  if(CALLS || !window.AmbarCallsUI) return CALLS;
+  if(CALLS || HIDE || !window.AmbarCallsUI) return CALLS;
   try{
     CALLS = AmbarCallsUI.mount({
       role: 'star',

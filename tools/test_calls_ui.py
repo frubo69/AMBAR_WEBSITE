@@ -196,7 +196,7 @@ def страницы(eq, тексты):
        len(re.findall(r"^@media \(max-width:640px\)\{\n  #ambarCalls\{--bar:calc\(58px \+ var\(--safe-bottom\)\)\}\n\}$", оп, re.M)), 1)
     eq("Б13 оператор: открытый телефон — открытое окно для панели",
        ".ov.show,.sup-ov.show,.fd-ov.show,#ambarCalls[data-mode=page],#ambarCalls[data-mode=call]" in _тело(оп, "_busy"), True)
-    eq("Б14 оператор: скрытый режим закрывает телефон", "if(CALLS) CALLS.close();" in _тело(оп, "paintPanic"), True)
+    eq("Б14 оператор: скрытый режим закрывает телефон", "callHush();" in _тело(оп, "paintPanic"), True)
     eq("Б15 оператор: связь поднимается при выборе оператора", "callInit()" in _тело(оп, "pickOp"), True)
     i = оп.find('<div class="hdr-grp hdr-ctx">'); j = оп.find("      </div>\n", i)
     k, m = оп.find('id="callBtn"'), оп.find('id="hdrMore" onclick="moreOpen()"')
@@ -666,7 +666,7 @@ def порчи(тексты):
         ("оператор: вызов поверх скрытого режима", "оператор", "#ambarCalls[data-mode=call]{z-index:399}", "#ambarCalls[data-mode=call]{z-index:401}"),
         ("оператор: открытый телефон панель окном не считает", "оператор",
          ",#ambarCalls[data-mode=page],#ambarCalls[data-mode=call],#ambarTeam", ",#ambarTeam"),
-        ("оператор: скрытый режим телефон не закрывает", "оператор", "    try{ if(CALLS) CALLS.close(); }catch(e){}", "    try{ }catch(e){}"),
+        ("оператор: скрытый режим телефон не закрывает", "оператор", "    try{ callHush(); }catch(e){}", "    try{ }catch(e){}"),
         ("оператор: кнопка «Связь» телефон не открывает", "оператор", КНОПКА["оператор"], 'id="callBtn" onclick="moreOpen()"'),
         ("оператор: «Связь» снова в конце ряда, за краем стоящего планшета", "оператор", '<div class="hdr-grp hdr-ctx">', '<div class="hdr-grp">'),
         ("оператор: ряд кнопок шапки не листается", "оператор", "  .hdr-ctx{flex:0 1 auto;min-width:0;overflow-x:auto;",

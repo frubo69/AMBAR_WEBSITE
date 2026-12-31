@@ -5428,6 +5428,8 @@ def setup(app):
         ("/api/owner/move/history",                 handle_move_history, "GET"),
         ("/api/owner/move/create",                  handle_move_create,  "POST"),
         ("/api/owner/move/{mid}/cancel",            handle_move_cancel,  "POST"),
+        # Что вернётся, если снять: ничего не меняет (31 дек 2026).
+        ("/api/owner/move/{mid}/cancel/plan",       handle_move_cancel,  "GET"),
         # Старший берёт на себя то, что надо забрать с района, и сканирует
         # сам — по каждому району, куда везёт (18 сен 2026).
         ("/api/owner/move/take",                    handle_move_take,    "POST"),

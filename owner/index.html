@@ -1255,6 +1255,7 @@ body.anim-hold *,body.anim-hold *::before,body.anim-hold *::after{
 .mvh-ln:first-child{border-top:none}
 .mvh-ln b{font-family:'Space Grotesk',sans-serif;font-weight:700;
   font-variant-numeric:tabular-nums}
+.mvh-ln em{display:block;margin-top:1px;font-style:normal;font-size:11px;color:var(--muted)}
 .mvh-ln b u{margin-left:3px;font-size:9.5px;font-weight:600;text-decoration:none;
   color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
 .mvh-note{margin:0 14px 12px;padding:8px 10px;border-radius:10px;font-size:11.5px;
@@ -15180,6 +15181,20 @@ html.team-open .scan-info:not(.on){box-shadow:none}
 .mvo-diff{display:flex;flex-direction:column;gap:3px;margin:0 0 8px 6px;padding:8px 12px;border-radius:11px;
   font-size:12px;line-height:1.4;color:var(--sub);background:rgba(243,180,74,.08);border:1px solid rgba(243,180,74,.3)}
 .mvo-diff b{color:var(--warn)}
+/* Окно «Снять перемещение?»: сколько вернётся и на какой район — строками
+   «подпись — количество», ниже то, что не вернётся, с причиной. */
+.mvx-l{margin:10px 0 16px;text-align:left}
+.mvx-r{display:flex;align-items:baseline;justify-content:space-between;gap:14px;padding:9px 2px;
+  font-size:13px;color:var(--sub);border-top:1px solid var(--border2)}
+.mvx-r:first-child{border-top:0}
+.mvx-r span{flex:0 0 auto}
+.mvx-r b{min-width:0;text-align:right;font-family:'Space Grotesk',sans-serif;font-weight:700;
+  color:var(--text);font-variant-numeric:tabular-nums}
+.mvx-l .crw-ask-g{padding-top:12px;border-top:1px solid var(--border2)}
+.mvx-l .crw-ask-g:first-child{padding-top:0;border-top:0}
+.mvx-l .crw-ask-g + .mvx-r{border-top:0}
+.mvx .crw-ask-b.no{background:#1d2640;border-color:#1d2640;color:#a9bff5}
+.mvx .crw-ask-b:disabled{opacity:.55}
 /* Под строкой получателя — её действие: «Взять на себя · в B2» (свободная),
    «Сканировать · в B2» и «Вернуть» (взятая этим входом STAR). */
 .mvo-acts{display:flex;gap:7px;margin:2px 6px 10px}
@@ -19701,12 +19716,15 @@ function mvhPair(p, day){
   const кто = p.driver || p.senior || '—';
   const принял = p.accepted_at;
   const строк = (p.lines || []).length;
+  // Снятая, но вернувшаяся: число — про возврат, а не про привезённое.
+  const возврат = p.status === 'cancelled' && (p.back_run || _mvxHas(p));
   return `<div class="mvh-p">
     <button class="mvh-h" onclick="mvhFold('${escS(key)}')">
       <span class="mvh-way"><b>${escS(p.from_code)}</b><em>→</em><b>${escS(p.to_code)}</b></span>
       <span class="mvh-hb">
         <span class="mvh-t">${escS(p.from_name)} → ${escS(p.to_name)}</span>
-        <span class="mvh-s">${fmtQty(p.got)} ${pluralize(Math.round(p.got), 'единица', 'единицы', 'единиц')}
+        <span class="mvh-s">${возврат ? escS(MVO_SRC.cancelled(p))
+            : `${fmtQty(p.got)} ${pluralize(Math.round(p.got), 'единица', 'единицы', 'единиц')}`}
           · ${строк} ${pluralize(строк, 'позиция', 'позиции', 'позиций')}</span>
       </span>
       <span class="mvh-st ${кл}">${слово}</span>
@@ -19723,6 +19741,8 @@ function mvhPair(p, day){
                        : p.status === 'cancelled' ? 'Передачу сняли' : 'Ещё не приняли'}</span>
         <b>${принял ? _mvhSpan(p.recv_at, p.accepted_at, day)
                     : (p.cancelled_at ? _mvhAt(p.cancelled_at, day) : '—')}</b></div>
+      ${возврат ? _mvxLeft([p], p.to_code).map(([k, ls]) => `<div class="mvh-tr"><i class="dot chk"></i>
+        <span>${escS(k)}</span><b>${_mvoСостав(ls)}</b></div>`).join('') : ''}
       ${p.check ? `<div class="mvh-tr"><i class="dot chk"></i>
         <span>Проверил ${escS(p.check.by_name || 'старший')} · ${
           p.check.ok ? 'всё сошлось' : 'нашлось не всё'}</span>
@@ -19736,7 +19756,8 @@ function mvhPair(p, day){
       <button class="mvh-even" onclick="mvhEven('${escS(p.mid)}','${escS(p.to)}','${escS(p.from)}')"
         >Пришло всё — расхождения нет</button></div>` : ''}
     ${открыт ? `<div class="mvh-ls">${(p.lines || []).map(l => `
-      <div class="mvh-ln"><span>${escS(l.name)}</span>
+      <div class="mvh-ln"><span>${escS(l.name)}${возврат && (p.back_left || []).length
+        ? `<em>${escS(_mvxLine(p, l, p.to_code).join(' · '))}</em>` : ''}</span>
         <b>${fmtQty(l.got)}${l.got < l.qty ? ` из ${fmtQty(l.qty)}` : ''}<u>${
           l.unit > 1 ? 'кор' : 'бут'}</u></b></div>`).join('')}</div>` : ''}
   </div>`;
@@ -44952,7 +44973,8 @@ const MVO_SRC = {wait: () => 'ждёт отдающего', pause: () => 'нач
                  given: s => `${s.giver || 'водитель'} отдал всё · ${+s.recv
                    ? `получатель отсканировал ${fmtQty(s.recv)} из ${fmtQty(s.got)}` : 'ждёт скана получателя'}`,
                  done: s => `принял ${s.accepted_by || '—'}`, diff: s => `принял неровно · ${s.accepted_by || '—'}`,
-                 cancelled: () => 'снято'};
+                 cancelled: s => s.back_run && +s.got ? 'возвращается'
+                   : _mvxHas(s) ? `вернулось ${fmtQty(s.back)} из ${fmtQty(s.got)}` : 'снято'};
 
 // Сканер занял раздел. Пока он открыт, ни рисовать список, ни ходить за
 // свежими заявками нельзя: перерисовка сносит <video> вместе с камерой, и
@@ -45009,12 +45031,81 @@ async function mvoCreate(){
   await mvoLoad(); await mvoPlan();
 }
 
-async function mvoCancel(mid, district){
-  if(!await askDialog('Снять перемещение?', 'Задача района исчезнет у водителей',
-                      'Снять', 'Оставить', 'no')) return;
-  try{ await ownerApi.ownerFetch(`/api/owner/move/${mid}/cancel`, {method: 'POST', body: {district}}); }
-  catch(e){ _toast('Не удалось снять'); }
+// Снять можно и начатое: отсканированное возвращается району, который отдавал
+// (31 дек 2026: B1 → B5 сняли, а 16 бутылок остались за получателем, и новая
+// заявка их не принимала). Часть к этому времени могли принять, продать или
+// списать — такое не возвращается; сколько чего, считает сервер. Подписи одни
+// и те же в окне, на карточке снятой и в истории.
+const MVX_WHY = {recv: (l, to) => `Приняли на ${to}`, sold: () => 'Продали', written: () => 'Списали',
+                 moved: l => l.at ? `Увезли на ${l.at}` : 'Перевезли заново', gone: () => 'Убрали из реестра'};
+const _mvxWhy = (l, to) => (MVX_WHY[l.why] || (() => 'Не вернулось'))(l, to);
+// Есть ли что сказать о возврате: у снятых до 31 дек 2026 его не было.
+const _mvxHas = s => +s.back > 0 || (s.back_left || []).length > 0;
+// Причины — [[подпись, строки позиций], …]: у нескольких отдающих общая причина одной строкой.
+function _mvxLeft(sources, to){
+  const m = new Map();
+  sources.forEach(s => (s.back_left || []).forEach(l => {
+    const k = _mvxWhy(l, to); m.set(k, [...(m.get(k) || []), ...l.lines]); }));
+  return [...m];
+}
+function _mvxRows(d){
+  const row = (k, ls) => `<div class="mvx-r"><span>${escS(k)}</span><b>${_mvoСостав(ls)}</b></div>`;
+  const нет = _mvxLeft(d.sources, d.to_code);
+  return d.sources.filter(s => s.back > 0).map(s => row(`Вернётся на ${s.code}`, s.back_lines)).join('')
+    + (нет.length ? `<div class="crw-ask-g">Не вернётся</div>${нет.map(([k, ls]) => row(k, ls)).join('')}` : '');
+}
+async function mvoCancel(mid, district, btn){
+  const x = (MVO.tasks || []).find(t => t.move_id === mid && t.district === district);
+  if(!x || MVO.busy) return;
+  const путь = `/api/owner/move/${encodeURIComponent(mid)}/cancel`;
+  let d = null;
+  if(+x.got > 0){
+    MVO.busy = true; if(btn) btn.disabled = true;
+    try{ d = await ownerApi.ownerFetch(путь + '/plan', {params: {district}}); }catch(e){}
+    MVO.busy = false; if(btn) btn.disabled = false;
+    if(!d || !d.ok) return _mvxNo(d);
+  }
+  const строки = d ? _mvxRows(d) : '';
+  closePinPop();
+  const back = document.createElement('div'); back.className = 'pin-back ask';
+  const box = document.createElement('div'); box.className = 'pin-pop crw-ask mvx';
+  box.innerHTML = `<div class="crw-ask-t">Снять перемещение?</div>
+    ${строки ? `<div class="mvx-l">${строки}</div>`
+             : '<div class="crw-ask-s">Задача района исчезнет у водителей</div>'}
+    <button class="crw-ask-b go" id="mvxGo">Снять</button>
+    <button class="crw-ask-b no" id="mvxNo">Оставить</button>`;
+  document.body.append(back, box);
+  try{ Telegram.WebApp.HapticFeedback.notificationOccurred('warning'); }catch(e){}
+  const да = box.querySelector('#mvxGo'), нет = box.querySelector('#mvxNo');
+  // Пока сервер возвращает бутылки, окно не закрыть: нажатие уже ушло.
+  back.onclick = нет.onclick = () => { if(!да.disabled) closePinPop(); };
+  да.onclick = async () => {
+    if(да.disabled) return;
+    да.disabled = нет.disabled = true; да.textContent = 'Снимаю…';
+    let r = null;
+    try{ r = await ownerApi.ownerFetch(путь, {method: 'POST', body: {district, as: _rcvMe()}}); }catch(e){}
+    if(!r){ да.disabled = нет.disabled = false; да.textContent = 'Снять'; return _toast('Не удалось снять'); }
+    closePinPop();
+    if(!r.ok) return _mvxNo(r);
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+    _mvxDone(r);
+    mvoLoad();
+  };
+}
+// Снять не вышло, потому что снимать уже нечего.
+function _mvxNo(r){
+  _toast({done: 'Уже приняли', cancelled: 'Уже снято', gone: 'Заявки уже нет'}[(r || {}).error] || 'Не удалось снять');
   mvoLoad();
+}
+// Итог: сколько вернулось на самом деле. Отдавали несколько районов — общим
+// числом: по районам оно тут же стоит на карточке снятой.
+function _mvxDone(r){
+  const src = r.sources || [];                   // прежний сервер отвечает одним ok
+  const да = src.filter(s => s.back > 0), нет = _mvxLeft(src, r.to_code).flatMap(([, ls]) => ls);
+  const части = r.back_run ? ['бутылки возвращаются']
+    : [да.length ? `вернулось${да.length > 1 ? '' : ` на ${да[0].code}`}: ${_mvoСостав(да.flatMap(s => s.back_lines))}` : '',
+       нет.length ? `не вернулось: ${_mvoСостав(нет)}` : ''].filter(Boolean);
+  _toast(['Снято', ...части].join(' · ').replace(/(\d) /g, '$1\u00a0'), 1600 + 1000 * части.length);
 }
 
 // ── «Взять на себя»: старший — тот, кто работает в AMBAR STAR ──────────────
@@ -45379,15 +45470,28 @@ function _mvoСостав(ls){
   const бут = ls.filter(l => l.unit <= 1).reduce((a, l) => a + l.qty, 0);
   const кор = ls.filter(l => l.unit > 1).reduce((a, l) => a + l.qty, 0);
   return [бут ? `${fmtQty(бут)} ${pluralize(бут,'бутылка','бутылки','бутылок')}` : '',
-          кор ? `${fmtQty(кор)} ${pluralize(кор,'коробка','коробки','коробок')}` : '']
+          кор ? `${fmtQty(кор)} ${кор % 1 ? 'коробки' : pluralize(кор,'коробка','коробки','коробок')}` : '']
          .filter(Boolean).join(' и ');
 }
-function _mvoLines(key, lines){
+function _mvoLines(key, lines, снято){
   return MVO.fold.has(key) ? `<div class="mvo-lines">${lines.map(l => `
     <div class="pk-row mvo-line${l.done ? ' done' : ''}">
       <span class="pk-row-b"><span class="pk-name">${escS(l.name)}</span>
-        <span class="pk-slug">${l.unit > 1 ? 'коробки' : 'бутылки'}</span></span>
+        <span class="pk-slug">${l.unit > 1 ? 'коробки' : 'бутылки'}${снято ? снято(l) : ''}</span></span>
       <span class="pk-n">${fmtQty(l.got)}<u> / ${fmtQty(l.qty)}</u></span></div>`).join('')}</div>` : '';
+}
+// Снятая передача вернулась не вся: что осталось и почему — теми же словами, что в окне.
+const _mvxLow = k => k[0].toLowerCase() + k.slice(1);
+function _mvxBlock(s, to){
+  const нет = _mvxLeft([s], to);
+  return нет.length ? `<div class="mvo-diff">${нет.map(([k, ls]) =>
+    `<span>${escS(k)} <b>${_mvoСостав(ls)}</b></span>`).join('')}</div>` : '';
+}
+// То же по одной позиции: ['вернулось 5', 'продали 1'] — когда вернулось не всё.
+function _mvxLine(s, l, to){
+  const q = ls => ls.filter(v => v.id === l.id).reduce((a, v) => a + v.qty, 0);
+  return [['Вернулось', s.back_lines || []], ..._mvxLeft([s], to)]
+    .map(([k, ls]) => [k, q(ls)]).filter(([, n]) => n > 0).map(([k, n]) => `${_mvxLow(k)} ${fmtQty(n)}`);
 }
 function _mvoDiff(s){
   return s.status === 'diff'
@@ -45493,7 +45597,10 @@ function mvoTakeCards(){
 function _mvoTakeHtml(tasks, я){
   return (tasks || []).map(x => {
     const [st, cls] = x.diff && x.status === 'done' ? ['принято неровно', 'warn'] : (MVO_ST[x.status] || MVO_ST.free);
-    const pct = x.need ? Math.round(x.got / x.need * 100) : 0;
+    // Снятая: полоса и число — про возврат, а не про «приняли»: принимать уже нечего.
+    const возврат = x.status === 'cancelled' && (x.sources || []).some(s => s.status === 'cancelled' && (s.back_run && +s.got || _mvxHas(s)));
+    const [стало, из] = возврат ? [+x.back || 0, x.got] : [x.got, x.need];
+    const pct = из ? Math.round(стало / из * 100) : 0;
     const src = (x.sources || []).map(s => {
       // По нажатию — что именно отдаёт этот район (владелец, 18 сен 2026:
       // «чтобы я мог нажимать на каждый из районов и видел какие там позиции»).
@@ -45507,7 +45614,9 @@ function _mvoTakeHtml(tasks, я){
              _mvoСостав(s.lines)} · ${escS(how)}</span></span>
          <span class="pk-n">${fmtQty(s.got)}<u> / ${fmtQty(s.qty)}</u></span>
          <span class="mvo-chev">${ICO_CHEV}</span></button>`
-       + _mvoRecv(x, s) + _mvoDiff(s) + _mvoLines(key, s.lines);
+       + _mvoRecv(x, s) + _mvoDiff(s) + _mvxBlock(s, x.district_code)
+       + _mvoLines(key, s.lines, (s.back_left || []).length
+           ? l => _mvxLine(s, l, x.district_code).map(t => ' · ' + escS(t)).join('') : null);
     }).join('');
     // Справа сверху — что сейчас происходит: кто отдаёт прямо сейчас, или
     // отдали и получатель сканирует, или никто не начинал.
@@ -45519,12 +45628,12 @@ function _mvoTakeHtml(tasks, я){
       <div class="rcv-h"><span class="rcv-st ${cls}">${st}</span>
         <span class="rcv-when">${escS(x.status === 'done' || x.status === 'cancelled' ? (x.by || '') : кто)}</span></div>
       <div class="rcv-n"><span class="rcv-v">${escS(x.district_code)}</span>
-        <span class="rcv-of">${escS(x.district_name)} · приняли ${fmtQty(x.got)} из ${fmtQty(x.need)} ед</span>
+        <span class="rcv-of">${escS(x.district_name)} · ${возврат ? 'вернулось' : 'приняли'} ${fmtQty(стало)} из ${fmtQty(из)} ед</span>
         <span class="rcv-pct">${pct}%</span></div>
       <div class="rcv-bar"><i style="width:${pct}%"></i></div>
       ${src}
       ${x.status === 'done' || x.status === 'cancelled' ? '' :
-        `<button class="ord-reset mvo-x" onclick="mvoCancel('${escS(x.move_id)}','${escS(x.district)}')">Снять заявку района</button>`}
+        `<button class="ord-reset mvo-x" onclick="mvoCancel('${escS(x.move_id)}','${escS(x.district)}',this)">Снять заявку района</button>`}
     </div>`;
   }).join('');
 }
@@ -54242,7 +54351,7 @@ function _renderAccessBlock(){
 
 // Короткое подтверждение действия. Alert посреди работы сбивает, а тихое
 // копирование оставляет сомнение — скопировалось или нет.
-function _toast(msg){
+function _toast(msg, ms){
   let el = document.getElementById('_toast');
   if(!el){
     el = document.createElement('div');
@@ -54252,7 +54361,7 @@ function _toast(msg){
   el.textContent = msg;
   el.classList.add('on');
   clearTimeout(_toast._t);
-  _toast._t = setTimeout(()=> el.classList.remove('on'), 1600);
+  _toast._t = setTimeout(()=> el.classList.remove('on'), ms || 1600);
 }
 
 // Буфер обмена в вебвью Telegram: свежий API работает не везде, поэтому есть

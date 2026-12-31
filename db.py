@@ -6481,7 +6481,7 @@ async def writeoff_events(district: str, since) -> dict:
 async def writeoffs_of_codes(codes) -> dict:
     """{код: [{wid, at, decided, counted}]} — списания этих бутылок сканом, без
     недостач ревизии. counted — уже вычтено со склада (WRITEOFF_COUNTED),
-    decided — когда согласовали."""
+    decided — когда согласовали, pending — ещё ждёт решения."""
     db = _db_or_none()
     codes = [str(c) for c in codes or () if c]
     if db is None or not codes: return {}
@@ -6490,6 +6490,7 @@ async def writeoffs_of_codes(codes) -> dict:
                                      {"code": 1, "at": 1, "decided_at": 1, "state": 1}):
         out.setdefault(str(w.get("code")), []).append({
             "wid": str(w["_id"]), "at": _dt_utc(w.get("at")), "decided": _dt_utc(w.get("decided_at")),
+            "pending": w.get("state") == "pending",
             "counted": (w.get("state") or "") not in ("pending", "no")})
     return out
 
@@ -7129,7 +7130,22 @@ async def qr_get(code: str) -> dict | None:
     return d
 
 
-async def qr_move(code: str, frm: str, to: str, tid: str, by: int, at) -> bool:
+async def qr_get_all(codes) -> dict:
+    """{код: запись реестра} одним запросом: снятое перемещение — это десятки
+    бутылок, и читать их по одной незачем."""
+    db = _db_or_none()
+    codes = [str(c) for c in codes or () if c]
+    if db is None or not codes: return {}
+    rows = await db.qr_codes.find({"_id": {"$in": codes}}).to_list(length=len(codes))
+    return {r["_id"]: {**{k: v for k, v in r.items() if k != "_id"}, "code": r["_id"]} for r in rows}
+
+
+# Бутылка на складе: не списана, не продана и не убрана из реестра. У старых
+# записей статуса нет вовсе — это тоже «на складе».
+QR_LIVE = {"status": {"$nin": ["written", "sold", "deleted"]}}
+
+
+async def qr_move(code: str, frm: str, to: str, tid: str, by: int, at, back_of: str = "") -> bool:
     """Переставить бутылку на другой офис. False — её там уже нет.
 
     Реестр знает каждую бутылку поштучно, и «переехала» для него — это смена
@@ -7138,18 +7154,21 @@ async def qr_move(code: str, frm: str, to: str, tid: str, by: int, at) -> bool:
 
     Офис отправителя стоит в условии, а не только в записи: два человека могут
     сканировать одну полку одновременно, и вторая попытка перевезти ту же
-    бутылку должна не пройти, а не увезти её со следующего места."""
+    бутылку должна не пройти, а не увезти её со следующего места.
+
+    back_of — чьим снятием вернулась (снятая задача перемещения, back_by_code):
+    отметка ложится той же записью. Списанную в эту же секунду так не везём."""
     db = _db_or_none()
     if db is None: return False
     r = await db.qr_codes.update_one(
-        {"_id": code, "district": frm},
-        {"$set": {"district": to},
+        {"_id": code, "district": frm, **(QR_LIVE if back_of else {})},
+        {"$set": {"district": to, **({"back_of": back_of} if back_of else {})},
          "$push": {"moves": {"from": frm, "to": to, "at": at, "by": by,
                              "transfer": tid}}})
     return r.matched_count > 0
 
 
-async def qr_move_undo(code: str, tid: str = "") -> dict | None:
+async def qr_move_undo(code: str, tid: str = "", back_of: str = "") -> dict | None:
     """Вернуть бутылку туда, откуда её только что перевезли.
 
     Отменяем только последний переезд и только если бутылка всё ещё там, куда
@@ -7157,7 +7176,8 @@ async def qr_move_undo(code: str, tid: str = "") -> dict | None:
     когда отменяют не «последнее», а конкретную запись перемещения: если
     последний переезд бутылки уже другой, отменять нечего. Переезд, сделанный
     до того, как код убрали и внесли заново, — из прежней жизни бутылки: её с
-    тех пор поставили на район руками, и отмена увезла бы её оттуда."""
+    тех пор поставили на район руками, и отмена увезла бы её оттуда. back_of —
+    см. qr_move."""
     db = _db_or_none()
     if db is None: return None
     d = await db.qr_codes.find_one({"_id": code}, {"moves": 1, "district": 1, "re_at": 1})
@@ -7169,10 +7189,15 @@ async def qr_move_undo(code: str, tid: str = "") -> dict | None:
         if len(d["moves"]) <= int((snap or {}).get("moves") or 0): return None
     if (d.get("district") or "") != (last.get("to") or ""): return None
     if tid and str(last.get("transfer") or "") != str(tid): return None
-    await db.qr_codes.update_one(
-        {"_id": code}, {"$set": {"district": last.get("from") or ""},
-                        "$pop": {"moves": 1}})
-    return last
+    # Прочитанное — в условии записи: двое отменяют один переезд разом, и
+    # второй снял бы следующий за ним, чужой.
+    n = len(d["moves"])
+    r = await db.qr_codes.update_one(
+        {"_id": code, "district": d.get("district"), f"moves.{n - 1}.transfer": last.get("transfer"),
+         f"moves.{n}": {"$exists": False}, **(QR_LIVE if back_of else {})},
+        {"$set": {"district": last.get("from") or "", **({"back_of": back_of} if back_of else {})},
+         "$pop": {"moves": 1}})
+    return last if r.matched_count else None
 
 
 async def biz_greeted(telegram_id: int) -> bool:
@@ -7801,6 +7826,26 @@ async def get_stock_transfer(tid: str) -> dict | None:
         return await db.stock_transfers.find_one({"_id": ObjectId(tid)})
     except Exception:
         return None
+
+
+async def stock_transfers_by_ids(tids) -> dict:
+    """{номер: строка книги переездов} — по номерам, одним запросом."""
+    from bson import ObjectId
+    db = _db_or_none()
+    ids = []
+    for t in tids or ():
+        try: ids.append(ObjectId(str(t)))
+        except Exception: continue
+    if db is None or not ids: return {}
+    rows = await db.stock_transfers.find({"_id": {"$in": ids}}).to_list(length=len(ids))
+    return {str(r["_id"]): r for r in rows}
+
+
+async def stock_transfers_of_move(mid: str) -> list:
+    """Строки книги, записанные по заявке на перемещение mid."""
+    db = _db_or_none()
+    if db is None or not mid: return []
+    return await db.stock_transfers.find({"move_id": mid}).to_list(length=5000)
 
 
 def _half(v):
@@ -8840,17 +8885,25 @@ async def move_give_start(mid: str, district: str, src: str, driver: str, driver
                                    {"$set": {f"{k}.claimed_at": now}})
 
 
-async def move_give_code(mid: str, district: str, src: str, code: str, qty) -> None:
+async def move_give_code(mid: str, district: str, src: str, code: str, qty) -> bool:
     """Код, который отдающий передал по паре src → district: по этому списку
     получатель сверяет свои сканы (владелец, 19 сен 2026: «принимающая сторона
     отныне тоже сканирует товар»). codes_q — сколько отдано с записанным кодом:
     у передач, начатых до 19 сен, часть отдана без записи, и получатель сверяет
-    её по старому признаку, пока codes_q меньше отданного."""
+    её по старому признаку, пока codes_q меньше отданного.
+
+    False — задачу сняли, пока бутылка переезжала: по этому же списку снятие
+    возвращает бутылки отдающему (move_routes.cancel), и код, дописанный после
+    него, никто бы уже не вернул. Условие — в самом фильтре: либо код записан
+    раньше снятия и снятие его видит, либо не записан вовсе, и свой переезд
+    отменяет скан."""
     d = _db_or_none()
-    if d is None: return
+    if d is None: return False
     g = f"tasks.{district}.give.{src}"
-    await d.move_orders.update_one(
-        {"_id": mid}, {"$addToSet": {f"{g}.codes": code}, "$inc": {f"{g}.codes_q": float(qty)}})
+    r = await d.move_orders.update_one(
+        {"_id": mid, "status": "open", f"tasks.{district}.cancelled_at": None},
+        {"$addToSet": {f"{g}.codes": code}, "$inc": {f"{g}.codes_q": float(qty)}})
+    return r.matched_count > 0
 
 
 async def move_give_check(mid: str, district: str, src: str, doc: dict) -> None:
@@ -8979,33 +9032,72 @@ async def move_task_done(mid: str, district: str, now) -> bool:
 
 
 async def move_order_close_if_done(mid: str, now) -> bool:
-    """Заявка закрыта, когда закрыты или отменены все её задачи."""
+    """Заявка закрыта, когда закрыты или отменены все её задачи. Снятая, чьи
+    бутылки ещё возвращаются отдающему (back_run), держит заявку открытой: по
+    открытым заявкам возврат, оборванный посередине, и доделывают."""
     d = _db_or_none()
     if d is None: return False
     doc = await d.move_orders.find_one({"_id": mid}, {"tasks": 1, "status": 1})
     if not doc or doc.get("status") != "open":
         return False
     tasks = (doc.get("tasks") or {}).values()
-    if any(not (t.get("done_at") or t.get("cancelled_at")) for t in tasks):
+    if any(not (t.get("done_at") or t.get("cancelled_at")) or t.get("back_run") for t in tasks):
         return False
     r = await d.move_orders.update_one({"_id": mid, "status": "open"},
                                        {"$set": {"status": "done", "done_at": now}})
     return r.modified_count > 0
 
 
-async def move_order_cancel(mid: str, district: str, now) -> bool:
-    """Снять задачу района (или всю заявку, если район пуст)."""
+async def move_order_cancel(mid: str, district: str, now, sets: dict = None, fresh: bool = False,
+                            srcs=()) -> bool:
+    """Снять задачу района (или всю заявку, если район пуст). Один раз: снятую
+    второй раз не снимают — время снятия осталось бы от последнего нажатия.
+
+    sets — что ещё записать в задачу вместе со снятием. fresh — только
+    неначатую: скан, успевший раньше, снять уже не даёт. srcs — районы, откуда
+    везут: приняты передачи от всех — снимать нечего, задача сделана."""
     d = _db_or_none()
     if d is None: return False
     if district:
+        t = f"tasks.{district}"
+        q = {"_id": mid, "status": "open", f"{t}.lines": {"$exists": True},
+             f"{t}.done_at": None, f"{t}.cancelled_at": None}
+        if fresh:
+            q[f"{t}.lines"] = {"$exists": True, "$not": {"$elemMatch": {"got": {"$gt": 0}}}}
+        if srcs:
+            q["$or"] = [{f"{t}.give.{s}.accepted_at": None} for s in srcs]
         r = await d.move_orders.update_one(
-            {"_id": mid, f"tasks.{district}.done_at": None},
-            {"$set": {f"tasks.{district}.cancelled_at": now}})
+            q, {"$set": {f"{t}.cancelled_at": now, **{f"{t}.{k}": v for k, v in (sets or {}).items()}}})
         await move_order_close_if_done(mid, now)
         return r.modified_count > 0
     r = await d.move_orders.update_one({"_id": mid, "status": "open"},
                                        {"$set": {"status": "cancelled", "done_at": now}})
     return r.modified_count > 0
+
+
+async def move_back_take(mid: str, district: str, was, now) -> bool:
+    """Взяться доделать оборванный возврат — или сказать, что всё ещё им занят:
+    отметка back_run переходит с was на now, и достаётся это одному запросу."""
+    d = _db_or_none()
+    if d is None: return False
+    k = f"tasks.{district}.back_run"
+    r = await d.move_orders.update_one({"_id": mid, k: was}, {"$set": {k: now}})
+    return r.matched_count > 0
+
+
+async def move_back_done(mid: str, district: str, gives: dict, now, was) -> bool:
+    """Бутылки снятой задачи вернулись: gives — {откуда: что записать в его
+    передачу}. Вместе с этим снимается back_run — возвращать больше нечего.
+    Пишет тот, чья отметка was стоит: взялся другой — итог запишет он."""
+    d = _db_or_none()
+    if d is None: return False
+    t = f"tasks.{district}"
+    sets = {f"{t}.give.{src}.{k}": v for src, g in (gives or {}).items() for k, v in g.items()}
+    r = await d.move_orders.update_one(
+        {"_id": mid, f"{t}.back_run": was},
+        {"$unset": {f"{t}.back_run": ""}, **({"$set": sets} if sets else {})})
+    await move_order_close_if_done(mid, now)
+    return r.matched_count > 0
 
 # ── досрочное закрытие смены (18 сен 2026) ─────────────────────────────────
 # Запрос водителя живёт в его записи дня (driver_days): close_req — текущий,

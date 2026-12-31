@@ -8,7 +8,8 @@
 снятие задачи и заявки целиком, а ещё старший из STAR: берёт на себя одну
 передачу «откуда → куда» или всё с района (так зовёт приложение, открытое до
 обновления), возвращает водителям одну или все и сканирует сам — по каждой
-передаче, куда везёт.
+передаче, куда везёт; и снимает начатое, возвращая отсканированное отдающим
+(31 дек 2026).
 После КАЖДОГО шага проверяется всё, что должно быть правдой всегда:
 
   I1  код числится там, куда его увёз последний переезд, и переездов у кода
@@ -16,7 +17,8 @@
   I2  в сети ни одна бутылка не появилась и не пропала (по каждой позиции);
   I3  остаток района = пересчёт + приехало − уехало (по книге переездов);
   I4  счёт каждой строки = сумма удачных сканов по ней, и не больше заказа;
-      сумма всех строк = сумма переездов «по заявке» в книге;
+      сумма всех строк = сумма переездов «по заявке» в книге и вычеркнутых
+      из неё снятием;
   I5  статусы сходятся: «отдано» ⇔ отсканировано всё; «принято» — только
       отданное; задача закрыта ⇔ приняты все передачи; заявка закрыта ⇔
       закрыты или сняты все задачи;
@@ -110,6 +112,8 @@ class World:
         self.model_recv = {}       # (mid, куда, i) → сколько отсканировал получатель
         self.deliv = {}            # (mid, куда, откуда) → коды удачных сканов отдающего, с повторами
         self.moves_qty = 0.0       # сумма удачных сканов
+        self.path = {}             # код → чем ездил: (mid, куда, откуда) отдачи или «назад»
+        self.crossed = 0.0         # сколько из отданного вычеркнуло снятие из STAR
         self.log = []
 
     async def setup(self):
@@ -151,6 +155,11 @@ class World:
             await d.qr_codes.insert_one({"_id": cid, "status": st, "product_id": self.pids[0],
                 "product_name": "x", "district": oid, "origin": oid, "src": "cover", "qty": 1, "at": T0})
             self.codes[cid] = {"pid": self.pids[0], "qty": 1, "district": oid, "status": st}
+
+    def went(self, code, oid, how):
+        """Бутылка уехала на район oid: отдачей (mid, куда, откуда) или назад."""
+        self.codes[code]["district"] = oid
+        self.path.setdefault(code, []).append(how)
 
     # ── действия ────────────────────────────────────────────────────────────
     def rand_rows(self):
@@ -288,7 +297,7 @@ class World:
                 ok(not boss, f"водитель отсканировал передачу, взятую старшим {boss}")
                 ok(who_d in srcs, f"отсканировал не отдающий: {who_d}, отдают {srcs}")
                 ok(before.get(c, {}).get("district") == who_d, f"ушёл код не с района отдающего: {c}")
-                self.codes[c]["district"] = to
+                self.went(c, to, (mid, to, who_d))
                 self.moves_qty += float(x["qty"])
                 i = next(k for k, ll in enumerate(t["lines"]) if ll["from"] == who_d and ll["id"] == self.codes[c]["pid"])
                 self.model_got[(mid, to, i)] += float(x["qty"])
@@ -365,7 +374,7 @@ class World:
                 ok(sorted(back) == sorted(ждём),
                    f"вернулось не то: {sorted(back)} вместо {sorted(ждём)}")
                 for c in ждём:
-                    self.codes[c]["district"] = src
+                    self.went(c, src, "назад")
         elif g["recv_left"] > 1e-9 and res.get("error") not in ("gone",):
             ok(res.get("error") in ("scan_all", "diff_empty"), f"«Принял» без сканов не отбит словом: {res}")
 
@@ -511,7 +520,7 @@ class World:
         if x.get("ok"):
             ok(boss == me, f"старший {me} отсканировал передачу, взятую {boss or 'никем'}")
             ok(before == src, f"старший увёз бутылку не с того района: {before} вместо {src}")
-            self.codes[code]["district"] = to
+            self.went(code, to, (mid, to, src))
             self.moves_qty += float(x["qty"])
             i = next(k for k, ll in enumerate(t["lines"]) if ll["from"] == src and ll["id"] == self.codes[code]["pid"])
             self.model_got[(mid, to, i)] += float(x["qty"])
@@ -531,10 +540,12 @@ class World:
             return
         to = r.choice(list(doc["tasks"]))
         roll = r.random()
-        if roll < 0.4:
+        if roll < 0.1:                                 # как снимали до 31 дек 2026: бутылки у получателя
             await db.move_order_cancel(mid, to, datetime.now(timezone.utc))
-        elif roll < 0.5:
+        elif roll < 0.15:
             await db.move_order_cancel(mid, "", datetime.now(timezone.utc))
+        elif roll < 0.6:
+            await self.star_cancel(mid, to, doc)
         else:
             scope = set(r.sample(OFFICE_IDS, 2))
             res = await MV.cancel_by_operator(mid, to, scope)
@@ -543,6 +554,47 @@ class World:
                 ok(to in scope and str(doc.get("by", "")).endswith("· оператор")
                    and not any(float(l.get("got") or 0) > 0 for l in t["lines"]),
                    f"оператор снял недозволенное: {res}")
+
+    async def star_cancel(self, mid, to, doc):
+        """Старший снимает задачу из STAR. Каждому отдающему возвращаются его
+        бутылки — отданные, но не принятые и никуда с тех пор не уехавшие; окно
+        до нажатия обещает то же. Снятую, закрытую и принятую не трогает."""
+        t = doc["tasks"][to]
+        live = doc["status"] == "open" and not t.get("done_at") and not t.get("cancelled_at")
+        want, go = {}, []
+        for src in {l["from"] for l in t["lines"]} if live else ():
+            g = (t.get("give") or {}).get(src) or {}
+            mine = [] if g.get("accepted_at") else sorted(
+                set(self.deliv.get((mid, to, src), [])) - set(g.get("recv_codes") or []))
+            back = [c for c in mine if self.path[c][-1] == (mid, to, src)]
+            home = [c for c in mine if c not in back and self.codes[c]["district"] == src]
+            want[OFFICE_CODES[src]] = sum(self.codes[c]["qty"] for c in back + home)
+            go += [(c, src) for c in back]
+        before = {c: x["district"] for c, x in self.codes.items()}
+        dry = await MV.cancel(mid, to, "STAR", 1, dry=True)
+        docs = {q["_id"]: q["district"] async for q in self.d.qr_codes.find({})}
+        ok(all(docs[c] == o for c, o in before.items()), "окно «Снять перемещение?» сдвинуло бутылку")
+        res = await MV.cancel(mid, to, "STAR", 1)
+        if not live:
+            stat("снятие из STAR: нечего" if not res.get("ok") else "снятие из STAR: уже снято")
+            ok(not dry.get("ok"), f"окно по неживой задаче: {dry}")
+            ok(not res.get("ok") or t.get("cancelled_at"), f"сняли неживую: {res}")
+            return
+        ok(res.get("ok") and not res.get("back_run"), f"не сняли живую: {res}")
+        ok(dry["sources"] == res["sources"], f"окно обещало {dry['sources']}, вышло {res['sources']}")
+        ok({s["code"]: float(s["back"]) for s in res["sources"]} == want, f"вернулось {res['sources']}, ждём {want}")
+        for s in res["sources"]:
+            got = sum(float(l["got"]) for l in t["lines"] if l["from"] == s["from"])
+            # Приняли неровно — непринятое вернулось ещё тогда (_return_short).
+            ok(abs(s["back"] + sum(l["qty"] for l in s["back_left"]) - got) < 1e-9
+               or not ((t.get("give") or {}).get(s["from"]) or {}).get("accept_ok", True), f"вернулось и нет ≠ отданному {got}: {s}")
+            ok({l["why"] for l in s["back_left"]} <= {"recv", "moved"}, f"причина не из этого дня: {s}")
+        for c, src in go:
+            self.codes[c]["district"] = src
+            self.path[c].pop()
+            self.crossed += self.codes[c]["qty"]
+        stat("снятие из STAR: вернулись бутылки" if go else "снятие из STAR: возвращать нечего")
+        stat("снятие из STAR: бутылок вернулось", len(go))
 
     # ── инварианты ──────────────────────────────────────────────────────────
     async def check(self, full=False):
@@ -643,11 +695,13 @@ class World:
         # считаются отдельно: это движение обратно, а не отдача (24 сен 2026).
         moved = sum(float(tr["qty"]) for tr in trs if tr.get("by_kind") == "move"
                     and not tr.get("move_back") and not tr.get("move_back_undo"))
-        ok(abs(sum_got - moved) < 1e-9, f"строки {sum_got} ≠ переездов по заявке {moved}")
+        ok(abs(sum_got - self.crossed - moved) < 1e-9,
+           f"строки {sum_got} без снятого {self.crossed} ≠ переездов по заявке {moved}")
         back = sum(float(tr["qty"]) for tr in trs if tr.get("move_back"))
         undone = sum(float(tr["qty"]) for tr in trs if tr.get("move_back_undo"))
         ok(back >= undone - 1e-9, f"вернули меньше, чем отменили возвратов: {back} < {undone}")
-        ok(abs(self.moves_qty - moved) < 1e-9, f"удачных сканов {self.moves_qty} ≠ книга {moved}")
+        ok(abs(self.moves_qty - self.crossed - moved) < 1e-9,
+           f"удачных сканов {self.moves_qty} без снятого {self.crossed} ≠ книга {moved}")
         # I7: «в пути» — неотданный остаток, в обе стороны.
         pi, po = await MV.pending_qty()
         norm = lambda m: {k: round(v, 6) for k, v in m.items() if v > 1e-9}
@@ -703,7 +757,7 @@ class World:
                         stat("конец дня: отдано" if x.get("ok") else f"конец дня: отказ {x.get('verdict')}")
                         if not x.get("ok"):
                             break
-                        self.codes[c]["district"] = to
+                        self.went(c, to, (mid, to, src))
                         self.moves_qty += float(x["qty"])
                         i = next(k for k, ll in enumerate(t["lines"]) if ll["from"] == src and ll["id"] == l["id"])
                         self.model_got[(mid, to, i)] += float(x["qty"])

@@ -40,6 +40,7 @@ stock_routes.move_by_code, тот же, что у старшего.
 атомарно ДО переезда (db.move_line_reserve), а если бутылка не переехала —
 возвращается.
 """
+import asyncio
 import json
 import logging
 import math
@@ -91,11 +92,12 @@ def _pair_status(task: dict, g: dict, need: float, got: float) -> str:
     """Где передача пары «откуда → куда»:
       wait — никто не начал; pause — начали и бросили (отдано не всё, никто не
       отдаёт); live — отдают; given — отсканировано всё, ждёт «Принял»;
-      done — принято; diff — принято неровно; cancelled — задачу сняли."""
-    if task.get("cancelled_at"):
-        return "cancelled"
+      done — принято; diff — принято неровно; cancelled — задачу сняли.
+    Принятое до снятия принятым и остаётся: снятие его не возвращает."""
     if g.get("accepted_at"):
         return "done" if g.get("accept_ok", True) else "diff"
+    if task.get("cancelled_at"):
+        return "cancelled"
     if got >= need - 1e-9:
         return "given"
     if g.get("driver"):
@@ -130,6 +132,14 @@ def _accept_view(g: dict) -> dict:
             "check": _check_view(chk)}
 
 
+def _back_view(g: dict, task: dict) -> dict:
+    """Что вернулось отдающему, когда задачу сняли, и что нет: back — единиц,
+    back_lines — чего, back_left — по причинам (см. cancel), back_run — ещё
+    возвращаем."""
+    return {"back": sr._num(g.get("back_q") or 0), "back_lines": g.get("back_lines") or [],
+            "back_left": g.get("back_left") or [], "back_run": bool(task.get("back_run"))}
+
+
 def _sources(lines: list, task: dict) -> list:
     """Строки задачи по районам, откуда их отдают: передача каждой пары."""
     give = task.get("give") or {}
@@ -150,6 +160,7 @@ def _sources(lines: list, task: dict) -> list:
         s["given_at"] = _iso(g.get("done_at"))
         s["senior"] = _senior_of(g)
         s.update(_accept_view(g))
+        s.update(_back_view(g, task))
     return sorted(by_src.values(), key=lambda s: s["code"])
 
 
@@ -180,6 +191,9 @@ def task_view(mid: str, doc: dict, oid: str, task: dict, me: str = "") -> dict:
         "seniors": sorted({s["senior"] for s in sources if s["senior"]}),
         # Приняли неровно хотя бы у одного отдающего — старшему решать.
         "diff": any(s["status"] == "diff" for s in sources),
+        # Задачу сняли: сколько отсканированного вернулось отдающим, и не идёт
+        # ли возврат ещё.
+        "back": sr._num(sum(s["back"] for s in sources)), "back_run": bool(task.get("back_run")),
         "lines": lines,
         "status": ("cancelled" if task.get("cancelled_at") else
                    "done" if task.get("done_at") else
@@ -690,7 +704,7 @@ async def scan(mid: str, oid: str, code: str, name: str, tgid: int, district: st
         if not await db.move_line_reserve_exact(mid, oid, idx, got2, add):
             return _res("busy", code=code, name=pname)
 
-    r = await sr.move_by_code(code, oid, tgid, name, "move", expect_from=src)
+    r = await sr.move_by_code(code, oid, tgid, name, "move", expect_from=src, move_id=mid)
     if not r.get("ok"):
         await db.move_line_unreserve(mid, oid, idx, add)
         v = r.get("verdict") or "no"
@@ -699,7 +713,15 @@ async def scan(mid: str, oid: str, code: str, name: str, tgid: int, district: st
         return _res(v, **{k: x for k, x in r.items() if k not in ("ok", "verdict")})
 
     now = _now()
-    await db.move_give_code(mid, oid, src, code, add)     # по нему сверит получатель
+    if not await db.move_give_code(mid, oid, src, code, add):     # по нему сверит получатель
+        # Задачу сняли, пока бутылка переезжала: снятие её уже не увидело и не
+        # вернёт — возвращаем сами, ровно этот переезд.
+        if await db.qr_move_undo(code, r["transfer_id"]):
+            await db.delete_stock_transfer(r["transfer_id"])
+            sr.base_drop()
+        await db.move_line_unreserve(mid, oid, idx, add)
+        log.info(f"[move] {mid}/{oid}: сняли во время скана — {code} остаётся на {src}")
+        return _res("gone")
     await db.move_task_started(mid, oid, now)
     await db.move_give_mark(mid, oid, src, name, tgid, now)
     doc = await db.move_order_get(mid)
@@ -816,6 +838,10 @@ async def live(day: str = "") -> dict:
     docs = {d["_id"]: d for d in await db.move_orders_since(day)}
     for d0 in await db.move_orders_open():
         docs.setdefault(d0["_id"], d0)
+    for mid, d0 in docs.items():
+        for oid, t in (d0.get("tasks") or {}).items():
+            if await _back_resume(mid, oid, t):
+                docs[mid] = await db.move_order_get(mid) or d0
     for doc in sorted(docs.values(), key=lambda x: str(x.get("at") or "")):
         mid = doc["_id"]
         for oid, t in (doc.get("tasks") or {}).items():
@@ -906,6 +932,7 @@ async def history(day: str = "", back: int = 30) -> dict:
                                       + sum(float(x.get("qty") or 0) for x in (g.get("back_qty") or []))),
                     "check": _check_view(chk),
                     "cancelled_at": _iso(t.get("cancelled_at")),
+                    **_back_view(g, t),
                     "qty": sr._num(need), "got": sr._num(got), "recv": sr._num(recv),
                     "codes": len(g.get("codes") or []), "recv_codes": len(g.get("recv_codes") or []),
                     "lines": [l for l in ls if l["got"] > 1e-9 or l["qty"] > 1e-9],
@@ -924,7 +951,11 @@ async def history(day: str = "", back: int = 30) -> dict:
         r = по_району.setdefault(p["to"], {"id": p["to"], "code": p["to_code"],
                                            "name": p["to_name"], "pairs": [], "qty": 0.0})
         r["pairs"].append(p)
-        r["qty"] = sr._num(r["qty"] + p["got"])
+        # Снятая передача: привезли только то, что не вернулось отдающему; пока
+        # возвращают — ничего.
+        сняли = p["status"] == "cancelled"
+        r["qty"] = sr._num(r["qty"] + p["got"] - (
+            p["got"] if сняли and p["back_run"] else p["back"] if сняли else 0))
     for r in по_району.values():
         r["pairs"].sort(key=lambda p: (p["accepted_at"] or p["give_to"] or ""), reverse=True)
         r["from_n"] = len({p["from"] for p in r["pairs"]})
@@ -1149,10 +1180,196 @@ async def cancel_by_operator(mid: str, district: str, scope: set) -> dict:
     if any(float(l.get("got") or 0) > 0 for l in (t.get("lines") or [])):
         givers = sorted({(g or {}).get("driver") or "" for g in (t.get("give") or {}).values()} - {""})
         return {"ok": False, "error": "started", "driver": ", ".join(givers) or t.get("driver") or ""}
-    ok = await db.move_order_cancel(mid, district, _now())
+    # fresh — скан, успевший после проверки выше, снять уже не даст: иначе его
+    # бутылка осталась бы за получателем.
+    ok = await db.move_order_cancel(mid, district, _now(), fresh=True)
     if ok:
         log.info(f"[move] {mid}/{district}: оператор снял задачу")
     return {"ok": bool(ok)}
+
+
+# ── Снять из STAR ────────────────────────────────────────────────────────────
+# Снять можно и начатое: отсканированное возвращается району, который отдавал.
+# Бутылка уезжает с его остатка в минуту скана, и прежнее снятие, которое
+# только помечало задачу, оставляло её за получателем: на полке лежит у одних,
+# числится у других, а новая заявка её не принимает — «уже отдали» (31 дек
+# 2026, B1 → B5, 16 бутылок; до того 8 дек). Оба раза возвращали скриптом.
+#
+# Принятое получателем не возвращается: он сверил его сканом, оно у него. Что
+# ещё не вернётся и почему — stock_routes.back_plan.
+BACK_WAIT = 60          # секунд: столько возврат идёт сам, дальше его считают оборванным
+
+
+def _back_sum(items: list) -> dict:
+    """Бутылки — по позициям, с единицей: на экране их пишут словами склада."""
+    by: dict = {}
+    for v in items:
+        l = by.setdefault(v["pid"], {"id": v["pid"], "name": v["name"], "unit": v["unit"], "qty": 0.0})
+        l["qty"] += v["qty"]
+    for l in by.values():
+        l["qty"] = sr._num(l["qty"])
+    return {"qty": sr._num(sum(l["qty"] for l in by.values())),
+            "lines": sorted(by.values(), key=lambda l: l["name"])}
+
+
+def _taken(task: dict, src: str) -> list:
+    """Что из отданного районом src получатель принял — ответом того же вида,
+    что причины back_plan: [{why: recv, qty, lines}] или пусто. Приняли ровно —
+    всё отданное; неровно — отсканированное и то, что пришло без скана
+    (kept), остальное ушло назад ещё при приёме (_return_short)."""
+    g = (task.get("give") or {}).get(src) or {}
+    ровно = bool(g.get("accepted_at")) and g.get("accept_ok", True)
+    без = {l.get("id"): float(l.get("kept") or 0) for l in g.get("accept_lines") or []}
+    есть = []
+    for l in task.get("lines") or []:
+        if l.get("from") != src:
+            continue
+        q = float(l.get("got") or 0) if ровно else float(l.get("recv") or 0) + без.get(l.get("id"), 0.0)
+        if q > 1e-9:
+            есть.append({"pid": l.get("id"), "name": l.get("name", ""), "unit": int(l.get("unit") or 1), "qty": q})
+    return [{"why": "recv", **_back_sum(есть)}] if есть else []
+
+
+async def _back_state(mid: str, oid: str, task: dict) -> dict:
+    """Что станет с отсканированным, если задачу снять (или уже стало):
+    {откуда: {"plan": {код: …}, "back": …, "left": [{why, …}]}}.
+
+      back — будет у отдающего (вернётся сейчас или уже там); left — нет, по
+      причинам: recv — принял получатель, остальное из back_plan."""
+    give = task.get("give") or {}
+    пары, out = [], {}
+    for src in sorted({l.get("from") for l in task.get("lines") or []} - {None}):
+        g = give.get(src) or {}
+        out[src] = {"plan": {}, "left": _taken(task, src)}
+        if not g.get("accepted_at"):
+            принято = {str(c) for c in g.get("recv_codes") or []}
+            пары += [(src, str(c)) for c in g.get("codes") or [] if str(c) not in принято]
+    for (src, code), v in (await sr.back_plan(пары, oid, mid) if пары else {}).items():
+        out[src]["plan"][code] = v
+    for s in out.values():
+        почему: dict = {}
+        for v in s["plan"].values():
+            if v["why"] not in ("", "home"):
+                почему.setdefault((v["why"], v["at"] if v["why"] == "moved" else ""), []).append(v)
+        s["back"] = _back_sum([v for v in s["plan"].values() if v["why"] in ("", "home")])
+        s["left"] += [{"why": why, **({"at": OFFICE_CODES.get(at, "")} if at and at != oid else {}),
+                       **_back_sum(items)} for (why, at), items in sorted(почему.items())]
+    return out
+
+
+def _stamp():
+    """Сейчас — каким его вернёт база: в ней миллисекунды."""
+    t = _now()
+    return t.replace(microsecond=t.microsecond // 1000 * 1000)
+
+
+async def _give_back(mid: str, oid: str, взяли) -> None:
+    """Вернуть отсканированное по снятой задаче и записать, что вышло. Зовут и
+    повторно — после обрыва: вернувшееся back_plan видит у отдающего и второй
+    раз не везёт.
+
+    взяли — отметка back_run, с которой возврат наш. По ходу она обновляется:
+    база отвечает медленно — это не обрыв, и доделывать никто не возьмётся.
+    Всё-таки взялся другой — дальше его дело."""
+    сошлось = False
+    for попытка in range(4):
+        if not сошлось:
+            await sr.back_tidy(mid, oid)
+        сошлось = True
+        task = (await db.move_order_get(mid))["tasks"][oid]
+        кто = task.get("cancelled_by") or {}
+        s = await _back_state(mid, oid, task)
+        везти = [(src, code, v) for src, x in s.items() for code, v in x["plan"].items() if not v["why"]]
+        if not везти:
+            break
+        for i in range(0, len(везти), 10):
+            сейчас = _stamp()
+            if not await db.move_back_take(mid, oid, взяли, сейчас):
+                return
+            взяли = сейчас
+            сошлось &= all(await asyncio.gather(*(
+                sr.back_by_code(code, src, oid, v, кто.get("id") or 0, кто.get("name") or "", mid)
+                for src, code, v in везти[i:i + 10])))
+        sr.base_drop()
+    else:
+        # Не вернулись и с четвёртого раза — итог не пишем: back_run остаётся,
+        # и возврат доделает _back_resume.
+        log.warning(f"[move] {mid}/{oid}: сняли, но вернулось не всё — повторим")
+        return
+    now = _now()
+    if not await db.move_back_done(mid, oid, {src: {
+        "back_codes": [c for c, v in x["plan"].items() if v["why"] == "home"],
+        "back_q": x["back"]["qty"], "back_lines": x["back"]["lines"], "back_left": x["left"], "back_at": now,
+    } for src, x in s.items() if x["plan"]}, now, взяли):
+        return
+    log.info(f"[move] {mid}/{oid}: сняли — " + ("; ".join(
+        f"вернулось в {src} {x['back']['qty']}"
+        + "".join(f", {l['why']} {l['qty']}" for l in x["left"]) for src, x in s.items() if x["plan"])
+        or "возвращать нечего"))
+
+
+async def _back_resume(mid: str, oid: str, task: dict) -> bool:
+    """Возврат оборвался на середине (сервер перезапустили, база не ответила) —
+    доделать. Сам себя он закончить не может, а кнопки у снятой задачи нет."""
+    was = task.get("back_run")
+    if not was or (_now() - _at(was)).total_seconds() < BACK_WAIT:
+        return False
+    сейчас = _stamp()
+    if not await db.move_back_take(mid, oid, was, сейчас):
+        return False                                   # взялся другой запрос
+    log.warning(f"[move] {mid}/{oid}: возврат снятой задачи оборвался — доделываю")
+    await _give_back(mid, oid, сейчас)
+    return True
+
+
+async def cancel(mid: str, oid: str, by: str, tgid: int = 0, dry: bool = False) -> dict:
+    """Снять задачу района oid и вернуть отсканированное отдающим.
+
+    Порядок важен: сначала задача закрыта для сканов (db.move_order_cancel),
+    потом возврат. Скан, попавший в ту же секунду, либо успел записаться — и
+    возврат его видит, — либо отменяет свой переезд сам (scan).
+
+    dry — ничего не менять, только ответить, что вернётся и что нет: это число
+    стоит в окне «Снять перемещение?». Повтор уже снятой отвечает тем, чем
+    снятие кончилось."""
+    doc = await db.move_order_get(mid)
+    task = ((doc or {}).get("tasks") or {}).get(oid)
+    if not task or doc.get("status") == "cancelled":
+        return {"ok": False, "error": "gone"}
+    if not task.get("cancelled_at"):
+        if task.get("done_at"):
+            return {"ok": False, "error": "done"}
+        if dry:
+            return {"ok": True, "dry": True, **_cancel_view(oid, await _back_state(mid, oid, task))}
+        srcs = sorted({l.get("from") for l in task.get("lines") or []} - {None})
+        now = _stamp()
+        взяли = await db.move_order_cancel(
+            mid, oid, now, {"cancelled_by": {"name": by, "id": int(tgid or 0)}, "back_run": now}, srcs=srcs)
+        if взяли:
+            await _give_back(mid, oid, now)
+        task = (await db.move_order_get(mid))["tasks"][oid]
+        if not взяли and not task.get("cancelled_at"):
+            return {"ok": False, "error": "done"}      # последнюю пару приняли в эту же секунду
+    elif dry:
+        return {"ok": False, "error": "cancelled"}
+    # Записанное, а не посчитанное заново: вернувшуюся бутылку с тех пор могли
+    # продать или отдать по другой заявке.
+    s = {}
+    for src in sorted({l.get("from") for l in task.get("lines") or []} - {None}):
+        g = (task.get("give") or {}).get(src) or {}
+        снята = g.get("back_at") and not g.get("accepted_at")
+        s[src] = {"back": {"qty": g.get("back_q") or 0, "lines": g.get("back_lines") or []} if снята
+                  else _back_sum([]), "left": (g.get("back_left") or []) if снята else _taken(task, src)}
+    return {"ok": True, "back_run": bool(task.get("back_run")), **_cancel_view(oid, s)}
+
+
+def _cancel_view(oid: str, s: dict) -> dict:
+    """Ответ экрану: по каждому отдающему — сколько вернулось (или вернётся) и
+    что нет; поля те же, что у снятой передачи в списке и истории (_back_view)."""
+    return {"to": oid, "to_code": OFFICE_CODES.get(oid, ""),
+            "sources": [{"from": src, "code": OFFICE_CODES.get(src, ""), "back": x["back"]["qty"],
+                         "back_lines": x["back"]["lines"], "back_left": x["left"]}
+                        for src, x in sorted(s.items(), key=lambda e: OFFICE_CODES.get(e[0], ""))]}
 
 
 # ── Ручки ────────────────────────────────────────────────────────────────────
@@ -1483,7 +1700,18 @@ async def handle_own_history(request):
 
 
 async def handle_own_cancel(request):
-    b = await _body(request)
-    ok = await db.move_order_cancel(request.match_info.get("mid") or "",
-                                    str(b.get("district") or ""), _now())
-    return web.json_response({"ok": ok}, headers=CORS_HEADERS)
+    """POST {district, as} — снять задачу района district, вернув отсканированное.
+    GET ?district= (…/cancel/plan) — только ответить, что вернётся: своим
+    адресом, чтобы сервер, который его ещё не знает, не снял вместо ответа. Без
+    district — все живые задачи заявки."""
+    dry, mid = request.method == "GET", request.match_info.get("mid") or ""
+    b = request.query if dry else await _body(request)
+    район, by, tgid = str(b.get("district") or ""), _own_name(request, b), int(request.get("owner_id") or 0)
+    if район:
+        r = await cancel(mid, район, by, tgid, dry=dry)
+    else:
+        tasks = ((await db.move_order_get(mid)) or {}).get("tasks") or {}
+        все = [await cancel(mid, oid, by, tgid, dry=dry) for oid, t in tasks.items()
+               if not t.get("done_at") and not t.get("cancelled_at")]
+        r = {"ok": any(x["ok"] for x in все), "tasks": все}
+    return web.json_response(r, headers=CORS_HEADERS, dumps=lambda o: json.dumps(o, default=str))

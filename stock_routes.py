@@ -971,7 +971,8 @@ def _move_res(verdict: str, **extra) -> dict:
 
 
 async def move_by_code(code: str, dst: str, by, by_name: str = "",
-                       by_kind: str = "owner", day: str = "", expect_from: str = "") -> dict:
+                       by_kind: str = "owner", day: str = "", expect_from: str = "",
+                       move_id: str = "") -> dict:
     """Перевезти одну бутылку по коду с крышки — ядро, общее для старшего и
     водителя. Ответ — словарь с вердиктом, не HTTP: кто спрашивал, тот и
     завернёт. Отказ — не ошибка запроса, а ответ про бутылку: списанную и уже
@@ -983,7 +984,10 @@ async def move_by_code(code: str, dst: str, by, by_name: str = "",
 
     expect_from — откуда бутылка обязана уехать (передача по заявке: отдающий
     отдаёт только со своего района). Код успел числиться на другом — «moved»,
-    и бутылка никуда не едет: иначе она ушла бы из чужого района по чужой строке."""
+    и бутылка никуда не едет: иначе она ушла бы из чужого района по чужой строке.
+
+    move_id — заявка на перемещение, по которой едет: снимут её — вернётся
+    именно этот переезд, а не последний, какой попадётся (back_plan)."""
     doc = await db.qr_get(code)
     if not doc:
         return _move_res("unknown", code=code)
@@ -1017,7 +1021,8 @@ async def move_by_code(code: str, dst: str, by, by_name: str = "",
     tid = await db.add_stock_transfer(
         {"day": day, "from": src, "to": dst, "product_id": pid,
          "product_name": p.get("name", ""), "qty": qty, "src": "qr", "code": code,
-         "by": by, "by_name": str(by_name or "")[:60], "by_kind": by_kind, "at": at})
+         "by": by, "by_name": str(by_name or "")[:60], "by_kind": by_kind, "at": at,
+         **({"move_id": move_id} if move_id else {})})
     if not await db.qr_move(code, src, dst, tid, by, at):
         # Бутылку успели перевезти между чтением и записью — поправку к остатку
         # оставлять нельзя, иначе она уедет дважды.
@@ -1101,6 +1106,7 @@ def group_transfers(rows: list, days: int = 0) -> list:
         # Единица позиции — подписи: у пива qty в коробках (код — полкоробки),
         # у остального в бутылках; bottles — число кодов, не количество.
         r["unit"] = _unit(cat.get(r.get("product_id")) or {})
+        r.update(r.pop("pair", None) or {})    # сторона, которую строка не двигает (back_by_code)
         r["from_name"] = OFFICE_NAMES.get(r.get("from"), r.get("from"))
         r["to_name"] = OFFICE_NAMES.get(r.get("to"), r.get("to"))
         r["from_code"] = OFFICE_CODES.get(r.get("from"), "")
@@ -1428,6 +1434,16 @@ async def _left_before_count(m: dict, src: str, cnt: dict | None) -> bool:
 # ревизии, нет и в остатке — удалять оттуда нечего, иначе минус лёг бы на
 # другую, стоящую на полке. Числится ли бутылка — решает пересчёт района, от
 # которого считается склад (_life_book, _life_held).
+def _count_eye(c: dict | None) -> dict:
+    """Пересчёт района глазами _life_held: день, момент снимка S, когда ревизию
+    завершили F (у пересчёта листом нет) и когда начали."""
+    c = c or {}
+    return {"day": str(c.get("day") or ""), "S": _dt_of(c.get("counted_at") or ""),
+            "F": _dt_of(str(c.get("audit_finished_at") or "")),
+            "started": _dt_of(str(c.get("audit_started_at") or "")),
+            "wait": {str(w) for w in (c.get("wo_wait") or {})}, "spans": None}
+
+
 async def _life_book(lives: dict, counts: dict) -> dict:
     """Разложить жизни кодов (db.qr_lives) по складу от пересчётов counts
     ({район: пересчёт}). В каждую жизнь кладёт:
@@ -1439,13 +1455,7 @@ async def _life_book(lives: dict, counts: dict) -> dict:
     саму (unit)."""
     if not lives:
         return lives
-    eyes = {}
-    for o in OFFICE_IDS:
-        c = counts.get(o) or {}
-        eyes[o] = {"day": str(c.get("day") or ""), "S": _dt_of(c.get("counted_at") or ""),
-                   "F": _dt_of(str(c.get("audit_finished_at") or "")),
-                   "started": _dt_of(str(c.get("audit_started_at") or "")),
-                   "wait": {str(w) for w in (c.get("wo_wait") or {})}, "spans": None}
+    eyes = {o: _count_eye(counts.get(o)) for o in OFFICE_IDS}
     codes = list(lives)
     scans = await db.audit_scans_at([(o, e["day"], c) for o, e in eyes.items()
                                      if e["S"] and e["F"] for c in codes])
@@ -1561,20 +1571,241 @@ async def on_stock(district: str, pid: str):
         return None
 
 
-async def on_stock_many(district: str, pids) -> dict | None:
+async def on_stock_many(district: str, pids, skip=(), until: datetime | None = None) -> dict | None:
     """Остатки нескольких позиций района одним расчётом — те же числа, что у
     on_stock. Смена наименования (qr_routes.handle_relabel) показывает сразу
     две позиции, до и после: считать склад четыре раза незачем. None — район
-    не наш или остаток не посчитался."""
+    не наш или остаток не посчитался. skip — номера переездов, без которых
+    считать: сколько было бы, не будь их (_back_sold); until — на прошедший
+    момент."""
     if district not in OFFICE_IDS:
         return None
     try:
-        base = await _base_calc(_biz_day(), only=(district,), norms=False)
+        base = await _base_calc(_biz_day(), until, only=(district,), norms=False, skip=skip)
         have = base[district]["have_exact"] or {}
         return {pid: _num(have.get(pid) or 0) for pid in pids if pid}
     except Exception as e:                           # noqa: BLE001
         log.warning(f"[stock] остатки {district}/{list(pids)} не посчитаны: {e}")
         return None
+
+
+# ── снятое перемещение: бутылки — обратно отдающему ─────────────────────────
+# Бутылка уезжает с отдающего района в минуту его скана, поэтому снять начатое
+# перемещение — это ещё и вернуть отсканированное. 8 и 31 дек 2026 это делали
+# скриптом на сервере: задача снималась, а бутылки оставались за получателем, и
+# новая заявка их не принимала — «уже отдали».
+async def back_plan(pairs: list, dst: str, mid: str) -> dict:
+    """Что будет с бутылками, которые по заявке mid отдали району dst, если её
+    снять. pairs — [(откуда, код)], ответ — {(откуда, код): {…}}.
+
+    why — почему бутылка не вернётся ('' — вернётся):
+      home    — она уже у отдающего или этим же снятием вернулась к нему
+                раньше (back_of): куда её увезли потом, не важно;
+      gone    — кода в реестре больше нет;
+      written — списана, или списание ждёт решения;
+      moved   — увезли дальше (at — где она) или отдали заново, уже не этой
+                заявкой;
+      sold    — продана с полки получателя (_back_sold).
+    plus / minus — нужны ли приход отдающему и расход получателю (_back_sides)."""
+    docs = await db.qr_get_all(c for _, c in pairs)
+    last = {c: (d.get("moves") or [{}])[-1] or {} for c, d in docs.items()}
+    книга = await db.stock_transfers_by_ids({str(m["transfer"]) for d in docs.values()
+                                             for m in d.get("moves") or [] if m.get("transfer")})
+    ждут = ({c for c, ws in (await db.writeoffs_of_codes(docs)).items() if any(w["pending"] for w in ws)}
+            | {e["code"] for e in await db.guard_pending_codes()}) if docs else set()
+    cat, out = _catalog(), {}
+    for src, code in pairs:
+        d, m = docs.get(code) or {}, last.get(code) or {}
+        st, at = (d.get("status") or "active").strip(), (d.get("district") or "").strip()
+        row = книга.get(str(m.get("transfer") or "")) or {}
+        # Последний переезд бутылки — тот самый: отдача по этой заявке и этой
+        # парой. У сканов, сделанных до 31 дек 2026, номера заявки в книге нет.
+        наш = (m.get("from") == src and m.get("to") == dst and not row.get("move_back")
+               and (not row or (row.get("by_kind") == "move" and (row.get("move_id") or mid) == mid)))
+        why = ("gone" if not d else "home" if at == src or d.get("back_of") == f"{mid}/{dst}"
+               else "gone" if st == "deleted"
+               else "written" if st != "active" or code in ждут
+               else "moved" if at != dst or not наш else "")
+        p = cat.get(d.get("product_id")) or {}
+        out[(src, code)] = {"why": why, "at": at, "pid": d.get("product_id") or "",
+                            "name": p.get("name") or d.get("product_name") or "", "unit": _unit(p),
+                            "qty": float(d.get("qty") or 1), "tid": str(m.get("transfer") or ""),
+                            "row": row, "plus": False, "minus": False, "sync": [], "has": ""}
+    едут = {k: v for k, v in out.items() if not v["why"]}
+    if едут:
+        # Вернувшиеся по этой же заявке расходом сейчас: возврат идёт проходами,
+        # а оборванный доделывают. Из счёта проданного они не выпадают — они и
+        # были целы, — иначе вместо них «уцелела» бы проданная.
+        уже = []
+        for (_, code), v in out.items():
+            moves = (docs.get(code) or {}).get("moves") or []
+            for туда, m in zip(moves, moves[1:]):
+                r, t = книга.get(str(m.get("transfer") or "")) or {}, _aware(туда.get("at"))
+                if r.get("move_back") and r.get("move_id") == mid and r.get("from") == dst:
+                    уже.append({**v, "t": t, "tid": str(туда.get("transfer") or ""), "has": "count",
+                                "row": книга.get(str(туда.get("transfer") or "")) or {},
+                                "again": bool(t and (_aware(docs[code].get("re_at")) or t) > t)})
+        await _back_sold(list(едут.values()), dst, await _back_sides(едут, docs, dst), уже)
+    return out
+
+
+async def _back_sold(rows: list, dst: str, S: datetime | None, уже=()) -> None:
+    """Проданное с полки получателя не возвращается. Какую именно бутылку
+    продали, реестр не знает — известно только сколько: из отданных ранними
+    сканами столько и остаётся (why = sold).
+
+    Сколько цело, видно по складу: остаток с этими переездами минус остаток
+    без них. Просто остатка мало: завезли после продажи ещё — и он снова больше
+    отданного. S — пересчёт получателя; бутылка у него стоит (has):
+      row   — своим переездом;
+      count — в снимке: цело не больше, чем осталось от снимка;
+      miss  — пересчитали уже без неё. Продали её до пересчёта или она не
+              доехала — говорит склад в минуту перед ним.
+    уже — вернувшиеся раньше (back_plan): из снимка, проданы не они."""
+    стоят = [v for v in rows if v["has"] in ("row", "count")]
+    можно: dict = {}
+    if стоят:
+        pids, свои = {v["pid"] for v in стоят}, {v["tid"] for v in стоят if v["has"] == "row"}
+        есть = await on_stock_many(dst, pids)
+        без = await on_stock_many(dst, pids, skip=свои) if свои else есть
+        if есть is None or без is None:
+            return                                   # склад не посчитался — судить не по чему
+        for pid in pids:
+            можно[(pid, "row")], можно[(pid, "count")] = есть[pid] - без[pid], без[pid]
+    мимо = [v for v in rows if v["has"] == "miss"]
+    if мимо:
+        до = S - timedelta(microseconds=1)
+        S0 = _dt_of((await _count_at(dst, до) or {}).get("counted_at") or "")
+        те = [v for v in [*rows, *уже] if v["has"] in ("miss", "count") and not v["again"]
+              and S0 and v["t"] and S0 < v["t"] <= S and v["row"].get("to") == dst]
+        мимо = [v for v in те if v["has"] == "miss"]     # раньше прошлого пересчёта — уже не узнать
+        pids = {v["pid"] for v in мимо}
+        есть = await on_stock_many(dst, pids, until=до) if мимо else {}
+        без = await on_stock_many(dst, pids, skip={v["tid"] for v in те}, until=до) if мимо else {}
+        if есть is None or без is None:
+            return
+        for pid in pids:
+            можно[(pid, "miss")] = есть[pid] - без[pid] - sum(
+                v["qty"] for v in те if v["pid"] == pid and v["has"] == "count")
+    for v in reversed(стоят + мимо):
+        k = (v["pid"], v["has"])
+        if можно[k] + 1e-9 >= v["qty"]:
+            можно[k] -= v["qty"]
+        else:
+            v.update(why="sold", plus=False, minus=False, sync=[])
+
+
+async def _back_sides(rows: dict, docs: dict, dst: str) -> datetime | None:
+    """Как вернуть бутылку на склад — решается у каждого района отдельно.
+
+    Район после переезда не пересчитывали — его сторону просто вычёркиваем:
+    остаток станет таким, будто бутылка никуда не ездила. Пересчитали —
+    вычёркивать задним числом нечего, снимок записан уже после переезда, и
+    дело решает, есть ли бутылка в снимке (_life_held):
+      у отдающего есть — лежала отложенной, камера её видела: остаток верный;
+                   нет — нужен приход сейчас (plus);
+      у получателя есть — нужен расход сейчас (minus);
+                    нет — вычитать нечего, минус лёг бы на другую бутылку.
+    Ревизия ещё идёт — судит её камера: снимок запишут по ней. У отдающего не
+    видела — приход сейчас: вычеркнули бы, и вернувшаяся после счёта бутылка
+    вышла бы недостачей. Видела — с полки она не уходила, а скан «числится на
+    другом районе» снова становится своим (sync). У получателя видела — расход
+    сейчас, иначе бутылка осталась бы в его снимке.
+    Код с тех пор убрали и внесли заново — это уже другая жизнь бутылки, и
+    прежний переезд не её: едет обратно целиком.
+
+    has — чем бутылка стоит в остатке получателя: своим переездом (row),
+    пересчётом (count) или пересчитали без неё (miss); '' — его не считали ни
+    разу. Ответ — момент его последнего пересчёта."""
+    районы = {dst} | {src for src, _ in rows}
+    глаз = {o: _count_eye(await db.get_last_stock_count(o, before_day=None)) for o in районы}
+    идут: dict = {}
+    for a in await db.audits_open():
+        if a.get("district") in районы:
+            идут.setdefault(a["district"], []).append(str(a.get("day") or ""))
+    сканы = await db.audit_scans_at({(o, day, code) for src, code in rows for o in (src, dst)
+                                     for day in [глаз[o]["day"], *идут.get(o, ())] if day})
+    now = datetime.now(timezone.utc)
+    for (src, code), v in rows.items():
+        d = docs[code]
+        t, снова = _aware((d.get("moves") or [{}])[-1].get("at")), _aware(d.get("re_at"))
+        v.update(t=t, again=bool(снова and t and снова > t))
+        if v["again"]:
+            v.update(plus=True, minus=True, has="count")
+            continue
+        L = {**db._qr_life(code, d, None), "end": now, "in": 0.0}
+        # Пересчитывали ли район после переезда, стоит ли бутылка в снимке и в
+        # каких идущих ревизиях её видела камера.
+        снят, держит, видели = {}, {}, {}
+        for o in (src, dst):
+            S = глаз[o]["S"]
+            снят[o] = bool(t and S and t <= S)
+            держит[o] = снят[o] and await _life_held(L, o, глаз[o], сканы.get((o, глаз[o]["day"], code)), ())
+            видели[o] = [day for day in идут.get(o, ()) if (сканы.get((o, day, code)) or {}).get("pid")]
+        v["plus"] = (снят[src] and not держит[src]) or bool(идут.get(src) and not видели[src])
+        v["minus"] = держит[dst] or bool(видели[dst])
+        v["sync"] = [] if v["plus"] else видели[src]
+        # Без единого пересчёта продаж по складу не видно — судить не о чем.
+        v["has"] = ("count" if держит[dst] else "miss" if снят[dst] else
+                    "row" if глаз[dst]["S"] and v["row"].get("to") == dst else "")
+    return глаз[dst]["S"]
+
+
+async def back_by_code(code: str, src: str, dst: str, v: dict, by, by_name: str, mid: str) -> bool:
+    """Вернуть одну бутылку снятой заявки mid: с района dst отдающему src.
+    v — что про неё решил back_plan. False — бутылка с тех пор ушла (её
+    списали, увезли, вернул кто-то другой) или не удалилась строка книги:
+    книгу к реестру приведёт back_tidy."""
+    row, обе = v["row"], v["plus"] and v["minus"]
+    if not v["plus"] and not v["minus"]:
+        if not await db.qr_move_undo(code, v["tid"], back_of=f"{mid}/{dst}"):
+            return False
+        if row and not await db.delete_stock_transfer(v["tid"]):
+            return False
+    else:
+        # Сейчас двигается только одна сторона — другую вычёркиваем из прежнего
+        # переезда. В обеих строках она пустая, а откуда и куда — в pair.
+        гасим = "" if обе or not row else "to" if v["plus"] else "from"
+        if гасим:
+            await db.stock_transfer_mark(v["tid"], {гасим: "", "pair": {"from": src, "to": dst}, "move_id": mid})
+        at = datetime.now(timezone.utc).isoformat()
+        tid = await db.add_stock_transfer(
+            {"day": _biz_day(), "from": dst if v["minus"] else "", "to": src if v["plus"] else "",
+             "product_id": v["pid"], "product_name": v["name"], "qty": v["qty"], "src": "qr",
+             "code": code, "by": by, "by_name": str(by_name or "")[:60], "by_kind": "move",
+             "at": at, "move_id": mid, "move_back": True,
+             **({} if обе else {"pair": {"from": dst, "to": src}})})
+        if not await db.qr_move(code, dst, src, tid, by, at, back_of=f"{mid}/{dst}"):
+            return False
+    for day in v["sync"]:
+        await db.audit_scan_update(src, day, code, _scan_fields(await db.qr_get(code), src))
+    return True
+
+
+async def back_tidy(mid: str, dst: str) -> int:
+    """Привести книгу по снятой задаче района dst к реестру — прежде чем
+    возвращать (или довозвращать): запись могла оборваться между ними. Строка,
+    которой реестр не знает, остаток двигает, а бутылка по ней не ездила —
+    убираем. Сторону погасили (back_by_code), а обратно бутылка так и не
+    поехала — возвращаем сторону на место."""
+    # Туда — строка на район dst, обратно — с него. У других районов заявки
+    # сканируют и сейчас: их строку, которую реестр ещё не догнал, не трогаем.
+    свои = [r for r in await db.stock_transfers_of_move(mid) if r.get("code")
+            and {**r, **(r.get("pair") or {})}.get("from" if r.get("move_back") else "to") == dst]
+    docs, n = await db.qr_get_all({r["code"] for r in свои}), 0
+    for r in свои:
+        if r["code"] not in docs:
+            continue                                 # записи о бутылке больше нет — судить не по чему
+        ездила = {str(m.get("transfer") or "") for m in docs[r["code"]].get("moves") or []}
+        if str(r["_id"]) not in ездила:
+            n += bool(await db.delete_stock_transfer(str(r["_id"])))
+        elif r.get("pair") and not r.get("move_back") and not any(
+                b.get("move_back") and b["code"] == r["code"] and str(b["_id"]) in ездила for b in свои):
+            n += bool(await db.stock_transfer_mark(str(r["_id"]), {**r["pair"], "pair": None}))
+    if n:
+        base_drop()
+        log.warning(f"[stock] {mid}/{dst}: строк книги приведено к реестру: {n}")
+    return n
 
 
 async def _lives_now(since=None, codes=None) -> dict:
@@ -1688,12 +1919,13 @@ async def stock_at(day: str) -> dict:
     return out
 
 
-async def _base_calc(day: str, until: datetime | None = None, only=None, norms: bool = True) -> dict:
+async def _base_calc(day: str, until: datetime | None = None, only=None, norms: bool = True,
+                     skip=()) -> dict:
     """Основа склада по районам. until — на прошедший момент: пересчёт и все
     события берутся только те, что были к нему; норма тогда не нужна и не
     считается. Без until — сейчас, для заявки и живой цифры склада. only —
     только эти районы, norms=False — без нормы: остаток одной точки, когда
-    нужен он один (qr_routes.handle_drop)."""
+    нужен он один (qr_routes.handle_drop). skip — номера переездов не в счёт."""
     cat = _catalog()
     offices = [o for o in OFFICE_IDS if only is None or o in only]
     # Пересчёт — снимок на момент времени. Пока его не повторили, честный
@@ -1712,7 +1944,7 @@ async def _base_calc(day: str, until: datetime | None = None, only=None, norms: 
         log.warning(f"[stock] списания не учтены: {e}")
         broken = {}
     try:
-        moved = await _moved_after(counts, since, until)
+        moved = await _moved_after(counts, since, until, skip)
     except Exception as e:
         log.warning(f"[stock] переезды не учтены: {e}")
         moved = {}
@@ -6044,10 +6276,11 @@ async def _flow_events(day: str, pid: str, start: datetime, end: datetime, cat: 
             continue
         who = str(m.get("by_name") or "")
         f, t = m.get("from"), m.get("to")
+        путь = {**m, **(m.get("pair") or {})}            # откуда и куда — словами (back_by_code)
         if f in out:
-            put(f, kind="move_out", at=at, qty=-q, who=who, ref=OFFICE_CODES.get(t, t or ""))
+            put(f, kind="move_out", at=at, qty=-q, who=who, ref=OFFICE_CODES.get(путь["to"], путь["to"] or ""))
         if t in out:
-            put(t, kind="move_in", at=at, qty=q, who=who, ref=OFFICE_CODES.get(f, f or ""))
+            put(t, kind="move_in", at=at, qty=q, who=who, ref=OFFICE_CODES.get(путь["from"], путь["from"] or ""))
     # списания
     for w in await db.writeoffs_between(pid, start, end):
         oid = w.get("district") or ""

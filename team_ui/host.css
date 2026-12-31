@@ -19,6 +19,7 @@
 #amt .profileShade{padding-top:calc(12px + var(--team-top));padding-bottom:calc(12px + var(--team-bottom))}
 #amt .anchored .context{max-height:calc(100% - 24px - var(--team-top) - var(--team-bottom))}
 @media (max-height:490px){#amt .overlay{padding-top:calc(5px + var(--team-top));padding-bottom:calc(5px + var(--team-bottom))}}
+#amt .eraseSheet{bottom:max(10px,var(--team-bottom))}
 
 /* Длинное имя в «Звонках» обрезается многоточием, а не раздвигает страницу за край узкого экрана. */
 #amt .hubPane{min-width:0}
@@ -52,11 +53,5 @@
 #amt .tmCover{flex:1;padding:0 34px calc(82px + var(--nav-bottom));font-size:16px;color:#d9d5e2}
 #amt .tmCover svg{color:var(--blue)}
 
-/* Документ в сообщении: у облачка и у кнопки файла внутри него в пакете одно имя класса, и поля
-   кнопки (5px 0, мелкий кегль) доставались облачку — текст прилипал к краю. Возвращаем поля облачка. */
-#amt .bub.file{padding:7px 10px;font-size:var(--message-size)}
-#amt .bub.file:has(.messageMeta){padding-bottom:4px}
-@container amteam (max-width:354px){#amt .bub.file{font-size:17px}}
 /* Подсказку о допустимых знаках в имени показывает сама ошибка. */
 #amt .accountHelp:empty{display:none}
-#amt .themeCard .symbol svg{margin-inline:auto}

@@ -76,3 +76,6 @@
  #amt .personLibrary .shLetters svg{transition:none}
  #amt .personLibrary :is(.shViewer,.shTranscript,.shCaption),#amt .personLibrary :is(.shTile,.shStage) :is(img,video){animation:none}
 }
+
+#amt .personLibrary .shViewer.pvStage{padding:0;background:transparent;animation:none;overflow:hidden}
+#amt .personLibrary .shTile img.pvOrigin{visibility:hidden}

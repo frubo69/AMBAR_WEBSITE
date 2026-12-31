@@ -1,3 +1,51 @@
+/* Drag the entire message and the group avatar together. The indicator
+   briefly finishes its motion behind the returning content. */
+#amt .line>:is(.bub,.miniav,.pullCue){
+ --reply-ease:cubic-bezier(.16,.91,.26,1.08);
+ transition:transform .30s var(--reply-ease)
+}
+@supports (transition-timing-function:linear(0,1)){
+ #amt .line>:is(.bub,.miniav,.pullCue){
+  --reply-ease:linear(0,.067 5%,.21 10%,.52 20%,.76 30%,.908 40%,.979 50%,1.009 63%,1.008 74%,1)
+ }
+}
+#amt .line .pullCue{
+ top:50%;margin-top:-16.5px;width:33px;height:33px;
+ background:none;color:#fff;box-shadow:none;
+ transform:translate3d(0,0,0) scale(.2);opacity:0;
+ transition-property:transform,opacity
+}
+#amt .line.tugging>:is(.bub,.miniav,.pullCue){
+ transform:translate3d(var(--shift,0px),0,0);transition:none
+}
+#amt .line.tugging>.pullCue{opacity:1}
+#amt .replyDisc{
+ --ink:min(1,calc(var(--progress)*1.2));
+ position:relative;display:grid;place-items:center;width:100%;height:100%;
+ border-radius:50%;background:#272634e8;
+ opacity:var(--ink);transform:scale(calc(.65 + .35*var(--ink)))
+}
+#amt [data-wallpaper$="-day"] .replyDisc{color:#34445f;background:#fffffff5}
+#amt .replyDisc>svg:not(.replyArc){transform:scale(var(--ink))}
+#amt .replyArc{
+ position:absolute;inset:0;width:100%;height:100%;overflow:visible;
+ transform:rotate(-90deg);fill:none;stroke:currentColor;stroke-width:1.5;
+ stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--progress))
+}
+#amt .pullCue.pulsed .replyDisc{animation:amtReplyPulse .35s ease-in-out}
+#amt .pullCue.pulsed .replyArc{animation:amtReplyRing .3s ease-out forwards}
+@keyframes amtReplyPulse{
+ 0%,100%{scale:1}
+ 57%{scale:1.1}
+}
+@keyframes amtReplyRing{
+ from{transform:rotate(-90deg) scale(1);opacity:1}
+ to{transform:rotate(-90deg) scale(2.12);stroke-width:0;opacity:0}
+}
+@media(prefers-reduced-motion:reduce){
+ #amt .line .pullCue.pulsed .replyArc{animation:none}
+}
+
 /* Keep the entry baseline and the two outside controls fixed as the quote opens. */
 #amt .compose .write{flex-direction:column;justify-content:center;min-width:0;box-shadow:var(--halo);transition:background-color .2s}
 #amt .compose .write:focus-within{background-color:#6e64743b;box-shadow:var(--halo),inset 0 0 0 1px #ffdaa026}
@@ -37,11 +85,56 @@
 #amt .selecting>.batch .ic:disabled{opacity:.42}
 #amt .selecting>.batch .ic:nth-child(2){animation-delay:22ms}
 #amt .selecting>.batch .ic:nth-child(3){animation-delay:44ms}
-#amt .selecting .line.isPicked:before{display:none}
-#amt .selecting .pickMark{height:min(44px,100%);top:0;bottom:0;margin-block:auto;left:-7px;touch-action:pan-y}
-#amt .selecting .pickMark i{height:23px;width:23px;box-shadow:inset 0 0 0 1.6px #ffffff9e}
-#amt .selecting .isPicked .pickMark i{background:#248cfc;box-shadow:inset 0 0 0 1.4px #fff}
-#amt .selecting .isPicked .pickMark i svg{color:#fff;stroke-width:3}
+/* Keep the reading width fixed while choosing messages. Incoming groups
+   already reserve the avatar column. Sent messages keep their right edge. */
+#amt .selecting .feed .line:is(.self,:not(.isGroup)){padding-left:0}
+#amt .selecting .feed .line{cursor:pointer}
+#amt .selecting .feed .line:not(.self)>.bub{animation:none}
+#amt .feed .line:has(>.pickMark){isolation:isolate}
+#amt .feed .line:has(>.pickMark)::before{
+ content:"";position:absolute;inset:-1px -12px;pointer-events:none;z-index:-1;
+ background:#459cff26;border-radius:12px;opacity:0;transition:opacity .15s ease-in
+}
+#amt .selecting .feed .line.isPicked::before{
+ inset:-1px -12px;display:block;opacity:1;animation:none;border-radius:12px;
+ background:#459cff26;transition:opacity .2s ease-out
+}
+#amt .selecting .feed .line.isPicked:has(+.isPicked)::before{border-bottom-left-radius:0;border-bottom-right-radius:0}
+#amt .selecting .feed .line.isPicked+.isPicked::before{border-top-left-radius:0;border-top-right-radius:0}
+#amt .selecting .feed .line.isPicked+.isPicked.start::before{top:-6px}
+#amt .feed .line:not(.self,.isGroup)>.bub{left:0}
+#amt .feed .line:not(.self,.isGroup,.tugging)>.bub{
+ transition-property:transform,left;
+ transition-duration:.3s,.2s;
+ transition-timing-function:var(--reply-ease),ease-out
+}
+#amt .selecting .feed .line:not(.self,.isGroup)>.bub{left:clamp(29px,10%,42px)}
+#amt .selecting .feed .line:is(.self,:not(.isGroup))>.bub.voice{max-width:calc(100% - 29px)}
+#amt .feed .line .pickMark{
+ display:grid;place-items:center;top:0;bottom:0;margin-block:auto;left:-12px;
+ width:44px;height:min(44px,100%);padding:0;touch-action:none;
+ animation:amtMarkSlide .2s ease-out backwards;
+ transition:translate .2s ease-out,opacity .2s ease-out
+}
+#amt .feed .line .pickMark:active{transform:none;opacity:1}
+#amt .feed .line .pickMark[inert]{pointer-events:none;translate:-42px 0;opacity:0;animation:none}
+@keyframes amtMarkSlide{from{translate:-42px 0;opacity:0}to{translate:0 0;opacity:1}}
+#amt .feed .line .pickMark i{
+ width:27px;height:27px;box-shadow:inset 0 0 0 1.65px #fffc;
+ background:#13141b38;transition:background .15s ease-in,box-shadow .15s ease-in
+}
+#amt [data-wallpaper$="-day"] .feed .line .pickMark i{background:#374a581a;box-shadow:inset 0 0 0 1.65px #38486088}
+#amt .room .feed .line.isPicked .pickMark i{
+ background:#248cfc;box-shadow:inset 0 0 0 1.6px #fff;
+ transition:background .21s ease-out,box-shadow .21s ease-out
+}
+#amt .feed .line .pickMark i svg{opacity:1;transform:none;color:white;stroke-width:2.4;transition:none}
+#amt .feed .pickMark path{stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .15s ease-in}
+#amt .feed .isPicked .pickMark path{stroke-dashoffset:0;transition:stroke-dashoffset .16s ease-out .05s}
+@starting-style{
+ #amt .selecting .feed .line.isPicked::before{opacity:0}
+ #amt .feed .isPicked .pickMark path{stroke-dashoffset:1}
+}
 @keyframes amtPickIn{from{transform:translateY(var(--pickOffset,-7px)) scale(.94);opacity:0}to{transform:none}}
 @container amteam (max-width:365px){
  #amt .batchHead{padding-inline:7px;gap:4px}
@@ -63,3 +156,69 @@
 @media(prefers-reduced-motion:reduce){
  #amt .batchHead>*,#amt .selecting>.batch>*,#amt .compose .plus svg{animation:none;transition:none}
 }
+
+/* Speech opens underneath the existing player and timestamp. The grid
+   clips the reveal, but preserves the text's natural height for line masks. */
+#amt .bub .speech{
+ display:grid;clear:both;contain:inline-size;grid-template-rows:1fr;
+ transition:grid-template-rows .28s cubic-bezier(.2,.75,.19,1),opacity .2s,visibility 0s;
+ opacity:1;visibility:visible
+}
+#amt .bub .speech[aria-hidden="true"]{
+ grid-template-rows:0fr;visibility:hidden;opacity:0;transition-delay:0s,0s,.2s
+}
+#amt .speech>div{min-height:0;min-width:0;overflow:hidden}
+#amt .speech .transcript{
+ display:block;margin:7px 1px 0;padding:7px 1px 1px;line-height:var(--message-leading);
+ border:0;mask-origin:content-box;mask-repeat:no-repeat
+}
+#amt .voice .speech>div{position:relative}
+#amt .voice .speech>div::before{
+ content:"";position:absolute;inset:7px 1px auto;height:1px;background:currentColor;opacity:.14
+}
+#amt .bub .letters{display:grid;place-items:center;gap:0}
+#amt .letters>svg{grid-area:1/1;transition:opacity .15s,transform .26s cubic-bezier(.2,.75,.19,1)}
+#amt .letters:not(.on)>svg:last-child{opacity:0;transform:rotate(-90deg) scale(.6)}
+#amt .letters.on>svg:first-child{opacity:0;transform:rotate(90deg) scale(.6)}
+#amt .rail :is(.speechScan,.speechBridge,.speechRule){
+ position:absolute;pointer-events:none;opacity:0;color:white;z-index:1
+}
+#amt .rail :is(.speechScan,.speechBridge){height:16px;display:flex;align-items:flex-end;justify-content:space-around}
+#amt .rail :is(.speechScan,.speechBridge) i{width:2px;min-width:0;border-radius:3px;background:currentColor}
+#amt .rail .speechScan{
+ mask-image:linear-gradient(90deg,transparent 38%,black 48%,black 52%,transparent 62%);
+ mask-size:250% 100%;mask-repeat:no-repeat
+}
+#amt .rail .speechBridge i{box-shadow:0 0 5px #dce8ff60}
+#amt .rail .speechRule{height:1px;background:linear-gradient(90deg,transparent,currentColor 30% 70%,transparent)}
+#amt [data-wallpaper$="-day"] .line:not(.self) .rail :is(.speechScan,.speechBridge,.speechRule){color:var(--blue)}
+/* The control is outside the playable video and the ring keeps its own hit area. */
+#amt .roundFrame .roundLetters{
+ --inward:-16px;position:absolute;bottom:0;right:0;width:30px;height:30px;
+ transition:translate .24s cubic-bezier(.2,.75,.25,1),opacity .16s,visibility 0s;
+ border-radius:10px;background:#242934cc;box-shadow:inset 0 1px 1px #fff3,inset 0 0 0 .7px #fff2;
+ color:white;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)
+}
+#amt .roundFrame .roundLetters.on{background:#397eee;color:#fff}
+#amt .feed>.line:has(.roundFrame),#amt .feed>.line:has(.roundFrame)+.line{margin-top:8px}
+#amt .bub :is(.author,.forwarded,.quote)+.roundFrame{margin-top:6px}
+#amt .self .roundFrame{margin-left:auto}
+#amt .self .roundFrame .roundLetters{--inward:16px;left:0;right:auto}
+#amt .roundFrame .roundLetters::after{content:'';position:absolute;inset:-4px -6px}
+#amt .roundFrame .expanded~.roundLetters{
+ opacity:0;translate:var(--inward) -4px;visibility:hidden;pointer-events:none;transition-delay:0s,0s,.16s
+}
+#amt .roundFrame:has(.roundLetters) .roundDial{z-index:1}
+#amt .self .roundFrame .roundTime,#amt .bub.video:has(.roundNote)>time{
+ transition:translate .24s cubic-bezier(.2,.75,.25,1)
+}
+#amt .self .roundNote:not(.expanded) .roundTime{translate:37px 0}
+#amt .line:not(.self) .bub.video>.roundFrame:not(:has(.expanded))+time{translate:-37px 0}
+@media(prefers-reduced-motion:reduce){
+ #amt .roundFrame .roundLetters,#amt .self .roundFrame .roundTime,#amt .bub.video:has(.roundNote)>time{transition:none}
+}
+#amt .bub.video:has(.roundNote) :is(.speech .transcript,.tsExtra){
+ display:block;margin:6px 0 0;padding:8px 11px;border-radius:16px;
+ background:var(--tBubble,#282634);color:var(--tInk,#fff)
+}
+#amt .self .bub.video:has(.roundNote) :is(.speech .transcript,.tsExtra){background:var(--tMid,var(--tStart,#5568de));color:#fff}

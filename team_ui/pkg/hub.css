@@ -5,7 +5,7 @@
 /* Section headers share a baseline, a search field and a control row. */
 #amt .layout{
  --list-secondary:#96969c;--list-rule:#fff4;--list-name:17px;--list-weight:620;--list-time:14.5px;
- --list-control:42px;--list-space:10px
+ --list-control:44px;--list-space:8px
 }
 #amt .layout[data-view=chats] .inbox,#amt .hubPane:has(>.hubHead){
  --page:#000;background:var(--header);--hub-pad:16px
@@ -35,7 +35,7 @@
 #amt .roomBase::before,#amt .room[data-wallpaper=default]:has(>.teamPlaceholder:only-child)::before{
  content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;
  background:radial-gradient(ellipse closest-side,#939bbe08,#929fdf26 115%,#a5a4dd2b 175%);
- -webkit-mask:var(--motif) center/308px 308px repeat;mask:var(--motif) center/308px 308px repeat
+ -webkit-mask:var(--motif) center/540px auto repeat;mask:var(--motif) center/540px auto repeat
 }
 #amt :is(.room,.roomBase)>.teamPlaceholder{
  gap:9px;padding:11px 19px;font-weight:450;letter-spacing:-.15px;color:#f2f3f9;
@@ -100,8 +100,7 @@
 }
 #amt .railTail{color:#eee}
 #amt .railSkin>i{
- position:absolute;top:3px;bottom:3px;border-radius:inherit;background:#0b0c11a8;
- box-shadow:inset 0 .85px 1px #ffffff19,inset 0 -.65px 1px #ffffff11,0 1px 3px #0002
+ position:absolute;top:3px;bottom:3px;border-radius:inherit;background:#0b0c11a8
 }
 #amt .railSkin+:is(.callFilter,.contactFilter,.folderScroll){
  background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none
@@ -241,7 +240,7 @@
  #amt .layout[data-view=chats] .inbox,#amt .layout.withList .hubPane{--hub-pad:13px;--list-name:16px}
  #amt .layout.withList .hubPane{flex:0 0 var(--team-list);min-width:0;border-right:1px solid var(--line)}
  #amt .layout.withList .hubDetail{display:flex;flex:1}
- #amt .roomBase{display:flex;position:absolute;inset:0 0 0 var(--team-list);isolation:isolate;pointer-events:none}
+ #amt .room>.roomBase{display:flex;position:absolute;inset:0;z-index:-1;isolation:isolate;pointer-events:none}
  #amt .withList .hubLine:has(.hubPerson[aria-current=true]){
    margin-inline:calc(-1 * var(--hub-pad));padding-inline:var(--hub-pad);background:#40628a42;border-radius:18px
  }
@@ -282,16 +281,12 @@
 #amt .rows .chatRow{transition:background .22s,transform .28s cubic-bezier(.15,.83,.26,1)}
 #amt .room{background:radial-gradient(ellipse at 87% 1%,#221931,transparent 58%),radial-gradient(ellipse at 0% 85%,#101934,transparent 70%),#08080e}
 #amt .paper{filter:hue-rotate(210deg) saturate(1.6);opacity:.73}
-#amt .bub{background:linear-gradient(125deg,#2c293a,#282634);color:#fcfbff}
-#amt .line:not(.self) .bub.voice{background:linear-gradient(120deg,#302c41,#272535);box-shadow:inset 0 1px 0 #ffffff0f}
-#amt .self .bub{background:linear-gradient(138deg,#7853f0 0%,#4a66f4 90%);color:white;box-shadow:inset 0 1px #ffffff18,0 1px 4px #03071e20}
 #amt .bub time{color:#bbb7cb}
 #amt .self time{color:#e1e4ff}
 #amt .self time svg{color:#fff}
-#amt .line .quote,#amt .lifted .quote{font-size:13px;border-radius:8px;background:#a5baff17}
 #amt .quote:before{background:#96bfff}
 #amt .quote strong{color:#a7cbff}
-#amt .self .quote{background:#fff2}
+#amt .self .quote{background:#10274634}
 #amt .self .quote strong{color:#fff}
 #amt .self .quote:before{background:#fff}
 /* Keep glass in the composer on a single painted surface. A live backdrop

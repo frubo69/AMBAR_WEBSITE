@@ -1,19 +1,30 @@
 /* One persistent player. Only the visible pane reserves a slot for it.
    Keeping it outside the feed preserves the decoder on navigation. */
-#amt{--pb-inset:var(--team-top,env(safe-area-inset-top,0px));--pb-height:40px;--pb-slot:calc(var(--pb-height) + 10px)}
+#amt{--pb-inset:var(--team-top,env(safe-area-inset-top,0px));--pb-matte:#262930;--pb-day:#faf9fd;--pb-height:40px;--pb-slot:calc(var(--pb-height) + 10px);--pb-motion:280ms cubic-bezier(.30,.39,.20,1)}
 #amt .playBar{
  --pb-y:var(--pb-rest,var(--list-head));--pb-controls:#e1e1e6;--pb-secondary:#b8b8bf;
  position:absolute;z-index:4;left:16px;right:16px;top:calc(var(--pb-inset) + var(--pb-y));
  height:var(--pb-height);border-radius:24px;color:var(--text);isolation:isolate;
- animation:pbShow .25s cubic-bezier(.16,.76,.26,1);transition:top .22s cubic-bezier(.2,.8,.24,1)
+ transition:top .22s cubic-bezier(.2,.8,.24,1),opacity var(--pb-motion),transform var(--pb-motion)
+}
+#amt .playBar[hidden]{opacity:0;transform:translateY(-4px);pointer-events:none}
+@supports (transition-behavior:allow-discrete){
+ #amt .playBar{
+  transition:top .22s cubic-bezier(.2,.8,.24,1),opacity var(--pb-motion),transform var(--pb-motion),display var(--pb-motion) allow-discrete
+ }
+ @starting-style{#amt .playBar{opacity:0;transform:translateY(-4px)}}
 }
 #amt .playBar:where(:has(+.layout.inside[data-view=chats])){--pb-y:var(--room-head)}
+/* Reserve space at the same pace as the player, in both directions. */
+#amt .room>header{transition:margin-bottom var(--pb-motion)}
 #amt .playBar:not([hidden])+.layout.inside .room>header{margin-bottom:var(--pb-slot)}
+#amt .playBar:not([hidden])+.layout.inside .room:not(.selecting,.tsActive)>.feed{padding-bottom:5px}
 #amt .playBar:where(:has(+.layout.inside .room[data-wallpaper$="-day"])){
- color:#141624;--pb-controls:#343747;--pb-secondary:#5c6171;--pb-fill:var(--glass-day);
+ color:#141624;--pb-controls:#343747;--pb-secondary:#5c6171;--pb-fill:var(--pb-day);
  --pb-shadow:0 1px 5px #25488622,inset 0 0 0 1px #152b4617
 }
 @container amteam (width < 700px) or (aspect-ratio < 1/1){
+ #amt .layout :is(.ibhead,.hubHead){transition:margin-bottom var(--pb-motion)}
  #amt .playBar:not([hidden])+.layout :is(.ibhead,.hubHead){margin-bottom:var(--pb-slot)}
 }
 @container amteam (min-width:700px) and (aspect-ratio >= 1/1){
@@ -21,13 +32,36 @@
 }
 #amt .playBar:has(~:is(.profileScreen,.callProfile)),#amt .playBar:has(+.layout>.groupProfile){
  --pb-y:6px;--pb-controls:#e1e1e6;--pb-secondary:#b8b8bf;color:var(--text);
- --pb-fill:var(--glass-fill);--pb-shadow:var(--glass-depth)
+ --pb-fill:var(--pb-matte);--pb-shadow:var(--glass-depth)
 }
+#amt :is(.profileScreen,.callProfile,.groupProfile){transition:top var(--pb-motion)}
 #amt .playBar:not([hidden])~:is(.profileScreen,.callProfile),#amt .playBar:not([hidden])+.layout>.groupProfile{
  top:calc(var(--pb-inset) + var(--pb-slot));--team-top:0px
 }
+/* Fill the exposed strip above a profile with its own colour. Keep the
+   player above the strip and the list outside it in split view. */
+#amt .playBar:not([hidden])+.layout{--profile-player-gap:calc(var(--pb-inset) + var(--pb-slot))}
+#amt .layout:has(~.profileScreen,~.callProfile,>.groupProfile)::after{
+ content:"";position:absolute;z-index:3;inset:0 0 auto;pointer-events:none;
+ height:var(--profile-player-gap,0px);background:var(--bg);transition:height var(--pb-motion)
+}
+#amt .layout:has(~.callProfile)::after{background:#0e0e13}
+@container amteam (min-width:700px) and (aspect-ratio >= 1/1){
+ #amt .layout:has(~.profileScreen,~.callProfile,>.groupProfile)::after{left:var(--team-list)}
+}
+@media (prefers-reduced-motion:reduce){
+ #amt .layout:has(~.profileScreen,~.callProfile,>.groupProfile)::after{transition:none}
+}
 #amt .playBar:has(+.layout .room:is(.selecting,.tsActive)){visibility:hidden}
-#amt .pbRow{border-radius:inherit;background:var(--pb-fill,var(--glass-fill));box-shadow:var(--pb-shadow,var(--glass-depth));display:grid;grid-template-columns:74px minmax(0,1fr) 74px;align-items:center;height:100%}
+/* Isolate the header from the animated player, keeping its shadow below the title. */
+#amt .room>header{transform:translateZ(0)}
+#amt .pbRow.glass{border-radius:inherit;box-shadow:var(--pb-shadow,var(--glass-rim),0 4px 6px #00000020);display:grid;grid-template-columns:74px minmax(0,1fr) 74px;align-items:center;height:100%}
+/* The masked wallpaper must not be sampled twice while the player enters.
+   Same tinted surface as the header, with its normal inner glass rim. */
+#amt .room>header>.identity.glass,#amt .playBar>.pbRow.glass{
+ -webkit-backdrop-filter:none;backdrop-filter:none;background:var(--pb-fill,var(--pb-matte))
+}
+#amt .room[data-wallpaper$="-day"]>header>.identity.glass{background:var(--pb-day)}
 #amt .pbTransport,#amt .pbActions{display:flex;align-items:center;height:100%}
 #amt .pbActions{justify-self:end;padding-right:4px}
 #amt .pbRow button{height:100%;cursor:pointer;color:var(--pb-controls)}
@@ -43,6 +77,14 @@
 #amt .pbCaption :is(strong,span){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;letter-spacing:0}
 #amt .pbCaption strong{font-size:12px;line-height:15px}
 #amt .pbCaption span{color:var(--pb-secondary);font-size:10px;line-height:12px}
+/* A profile can cover the source chat without changing its id. */
+#amt .playBar.pbLocal:has(+.layout.inside[data-view=chats]>.room:not([inert])) .pbCaption{
+ display:block;padding:0
+}
+#amt .playBar.pbLocal:has(+.layout.inside[data-view=chats]>.room:not([inert])) .pbCaption strong{display:none}
+#amt .playBar.pbLocal:has(+.layout.inside[data-view=chats]>.room:not([inert])) .pbKind{
+ font-size:clamp(12px,3.7cqw,13px);font-weight:450;line-height:18px;letter-spacing:-.12px;color:inherit
+}
 #amt .pbThumb{flex:none;width:28px;height:28px;border-radius:50%;overflow:hidden;background:#131315}
 #amt .pbThumb video{width:100%;height:100%;object-fit:cover;pointer-events:none}
 #amt .pbRow .pbRate{width:33px;color:var(--pb-secondary);-webkit-touch-callout:none}
@@ -79,5 +121,69 @@
 @keyframes pbPop{from{opacity:0;transform:translateY(-5px) scale(.92)}}
 #amt .playBar.waiting .pbToggle{animation:pbWait .8s alternate infinite}
 @keyframes pbWait{to{opacity:.5}}
-@keyframes pbShow{from{opacity:0;transform:translateY(-10px) scale(.98)}}
+@supports not (transition-behavior:allow-discrete){
+ #amt .playBar{animation:pbShow var(--pb-motion)}
+ @keyframes pbShow{from{opacity:0;transform:translateY(-4px)}}
+}
 @media (prefers-reduced-motion:reduce){#amt .playBar,#amt .pbOptions,#amt .playBar.waiting .pbToggle{animation:none}#amt .playBar.playing .pbLine{transition:none!important}}
+
+
+/* A document or a music track uses one control. The date shares the second
+   line only when there is no caption or reaction row. */
+#amt .bub:is(.document,.audio){
+ width:max-content;min-width:min(232px,100% - 12px);max-width:min(330px,100% - 12px);
+ padding:8px 11px 8px 8px
+}
+#amt .bub:is(.document,.audio):has(.messageMeta){padding-bottom:5px}
+#amt .bub .file{
+ width:100%;padding:0;gap:8px;align-items:center;justify-content:flex-start;border-radius:12px;
+ font-size:16px;line-height:20px;font-weight:400;letter-spacing:-.15px;text-align:left
+}
+#amt .bub .file:active{opacity:1;transform:none}
+#amt .fileDisc{
+ display:grid;place-items:center;position:relative;flex:0 0 44px;height:44px;
+ border-radius:50%;background:#fff;color:var(--tBubble,#282233)
+}
+#amt [data-wallpaper$="-day"] .fileDisc{color:#fff;background:var(--tEnd)}
+#amt .line.self .fileDisc{color:var(--tStart,#7052ec);background:#fff}
+#amt .fileDisc svg{grid-area:1/1}
+#amt .musicFile .fileDisc svg{width:21px;height:21px;fill:currentColor;stroke-width:1}
+#amt .fileDisc svg+svg,#amt :is(.filePlaying,.fileReady) .fileDisc svg:first-child{opacity:0;transform:scale(.6)}
+#amt :is(.filePlaying,.fileReady) .fileDisc svg+svg{opacity:1;transform:none}
+/* A single shape can reverse from any intermediate point on a quick second tap.
+   Match the two halves of the play triangle to the two pause bars. */
+@supports (clip-path:path('M0 0L1 0L1 1Z')){
+ #amt .musicFile .fileDisc svg{display:none}
+ #amt .musicFile .fileDisc::before{
+  content:'';grid-area:1/1;width:24px;height:24px;background:currentColor;transform:scale(.9);
+  clip-path:path('M5 5 Q5 2 7.5 3.5 L11.3 5.7 Q11.3 5.7 11.3 5.7 L11.3 18.3 Q11.3 18.3 11.3 18.3 L7.5 20.5 Q5 22 5 19 Z M10.7 5.35 Q10.7 5.35 10.7 5.35 L20.4 10.95 Q22.2 12 20.4 13.05 L20.4 13.05 Q20.4 13.05 20.4 13.05 L10.7 18.65 Q10.7 18.65 10.7 18.65 Z')
+ }
+ #amt .musicFile.filePlaying .fileDisc::before{
+  clip-path:path('M4.5 4.7 Q4.5 3 6.2 3 L8.3 3 Q10 3 10 4.7 L10 19.3 Q10 21 8.3 21 L6.2 21 Q4.5 21 4.5 19.3 Z M14 4.7 Q14 3 15.7 3 L17.8 3 Q19.5 3 19.5 4.7 L19.5 19.3 Q19.5 21 17.8 21 L15.7 21 Q14 21 14 19.3 Z')
+ }
+}
+#amt .file[aria-busy=true] .fileDisc::after{
+ content:'';position:absolute;inset:3px;border:2px solid currentColor;border-left-color:transparent;
+ border-radius:50%;opacity:.72
+}
+#amt .fileInfo{flex:1;display:grid;grid-template-columns:minmax(0,1fr);row-gap:1px}
+#amt .fileInfo .fileLong:not(.tsMarked){display:flex}
+#amt .fileLong:not(.tsMarked)>span:first-child{overflow:hidden;text-overflow:ellipsis}
+#amt .fileLong:not(.tsMarked)>span+span{flex:none;max-width:62%;overflow:hidden}
+#amt .fileDetails{
+ display:flex;gap:0 7px;flex-wrap:wrap;align-items:baseline;color:var(--tMuted,#bdbacc);
+ line-height:17px;font-variant-numeric:tabular-nums;letter-spacing:0
+}
+#amt .self .fileDetails{color:#fffd}
+#amt .fileDetails small{font-size:13px;font-weight:400;white-space:nowrap}
+#amt .bub .fileDetails time{margin:0 0 0 auto;float:none;white-space:nowrap;flex:none}
+#amt .bub>.file:has(+.words){margin-bottom:5px}
+@media (prefers-reduced-motion:no-preference){
+ #amt .fileDisc{transition:transform .23s cubic-bezier(.16,.88,.25,1.22)}
+ #amt .file:active .fileDisc{transform:scale(.92);transition-duration:.09s}
+ #amt .fileDisc svg{transition:opacity .15s,transform .18s cubic-bezier(.22,.74,.24,1)}
+ #amt .musicFile .fileDisc::before{transition:clip-path .35s cubic-bezier(.22,.74,.24,1)}
+ #amt .file[aria-busy=true] .fileDisc::after{animation:amtFileWait .85s linear .14s infinite,amtFileAppear .12s .14s backwards}
+}
+@keyframes amtFileWait{to{transform:rotate(1turn)}}
+@keyframes amtFileAppear{from{opacity:0}}

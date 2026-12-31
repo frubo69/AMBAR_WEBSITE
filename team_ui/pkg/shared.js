@@ -38,7 +38,7 @@ function messageText(text,esc,allowExternal=true){
  }
  return html+esc(text.slice(cursor))
 }
-function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,haptic,playback,roomId,allowExternal=false}){
+function wireShared({el,motion,authorName,service,icon,esc,day,now,bytes,duration,type,jump,fail,haptic,playback,roomId,allowExternal=false}){
  const tabs={media:'Медиа',files:'Файлы',music:'Музыка',voice:'Голосовые',links:'Ссылки'}
  const empty={media:'Пока нет фото и видео',files:'Пока нет файлов',music:'Пока нет музыки',voice:'Пока нет голосовых',links:'Пока нет ссылок'}
  const keyOf={image:'media',video:'media',file:'files',audio:'music',voice:'voice'}
@@ -187,10 +187,25 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,h
    if(!dead&&rid)await playback.audio(rid,m,fraction)
  }
 
+ const photos=wirePhotoViewer({
+   root:el,signal:events.signal,icon,esc,motion,
+   reduced:()=>matchMedia('(prefers-reduced-motion: reduce)').matches,
+   load:async item=>{
+     const current=viewer
+     const url=await source(item.file,()=>viewer===current&&byId.get(item.id)?.file?.id===item.file.id)
+     if(!url||!current||viewer!==current){release(url);throw Error('Фото недоступно')}
+     current.urls.add(url)
+     return url
+   },
+   save:item=>save(item),
+   close:()=>closePreview()
+ })
  function closePreview(){
    if(!viewer)return false
-   const {node,trigger}=viewer
+   const {node,trigger,urls}=viewer
    viewer=null
+   photos.reset()
+   if(urls)for(const url of urls)release(url)
    const media=$('img,video',node)
    if(media){
      media.onplay=media.onerror=null
@@ -210,6 +225,17 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,h
    const current=viewer={node,id:m.id,file:m.file.id,trigger}
    node.className='shViewer';node.setAttribute('role','dialog');node.setAttribute('aria-modal','true')
    node.setAttribute('aria-label',video?'Просмотр видео':'Просмотр фото')
+   if(!video){
+     current.urls=new Set()
+     current.items=groups.media.filter(item=>type(item.file)==='image').reverse().map(item=>({
+       id:item.id,file:item.file,name:authorName(item.author),date:describe(item),caption:item.text||''
+     }))
+     rail.inert=body.inert=true
+     el.append(node)
+     photos.open({stage:node,items:current.items,index:current.items.findIndex(item=>item.id===m.id),from:trigger})
+     $('.pvBack',node).dataset.shared='close'
+     return
+   }
    node.innerHTML='<div class="shTools">'+action('close','Закрыть',icon('X',22),'shClose')+
      '<small>'+esc(describe(m))+'</small>'+action('save:'+m.id,'Скачать',icon('Download',21),'shSave')+'</div>'+
      '<div class="shStage"><span role="status">Загрузка…</span></div>'+
@@ -271,7 +297,7 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,h
      for(const url of messageLinks(m))groups.links.push({m,url})
    }
    for(const k of opened)if(!byId.has(k))opened.delete(k)
-   if(viewer&&byId.get(viewer.id)?.file?.id!==viewer.file)closePreview()
+   if(viewer&&(byId.get(viewer.id)?.file?.id!==viewer.file||viewer.items?.some(item=>byId.get(item.id)?.file?.id!==item.file.id)))closePreview()
    if(!manual&&!playingRow&&!viewer){
      const first=keys.find(k=>groups[k].length)||'media'
      if(first!==selected){selected=first;lens.select(keys.indexOf(first),false)}

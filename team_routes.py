@@ -307,7 +307,8 @@ async def upload(request, who):
         raise
     try:
         fid = await tc.add_file(who, rid, blob, name=name, mime=mime, size=size, voice=voice, duration=seconds,
-                                wave=wave, asr="queued" if voice and support_stt.available() else "off", video=video)
+                                wave=wave, video=video,
+                                asr="queued" if (voice or video) and support_stt.available() else "off")
     except BaseException:
         _unlink([blob])
         raise

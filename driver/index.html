@@ -4531,7 +4531,7 @@ body.ca-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 <script src="/vendor/ambar-torch.js?v=1"></script>
 <script src="/vendor/ambar-call.js?v=78"></script>
 <script src="/vendor/ambar-calls-ui.js?v=4"></script>
-<script src="/vendor/ambar-team.js?v=5"></script>
+<script src="/vendor/ambar-team.js?v=6"></script>
 <script src="/vendor/ambar-kb.js?v=2"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-rev.css?v=1">
@@ -15097,13 +15097,13 @@ function _hap(вид){
   try{
     const h = tg.HapticFeedback;
     if(вид === 'sel') h.selectionChanged();
-    else if(вид === 'ok' || вид === 'err') h.notificationOccurred(вид === 'ok' ? 'success' : 'error');
+    else if(вид === 'ok' || вид === 'warn' || вид === 'err') h.notificationOccurred({ok: 'success', warn: 'warning', err: 'error'}[вид]);
     else h.impactOccurred(вид || 'light');
   }catch(e){}
 }
 
-// Виды отдачи у вида звонков — словами, у страницы — своими: точка отдачи одна, _hap.
-const CALL_HAP = {selection: 'sel', light: 'light', medium: 'medium', success: 'ok', warning: 'err', error: 'err'};
+// Виды отдачи у звонков и раздела «Связь» — словами, у страницы — своими: точка отдачи одна, _hap.
+const CALL_HAP = {selection: 'sel', light: 'light', medium: 'medium', heavy: 'heavy', soft: 'soft', rigid: 'rigid', success: 'ok', warning: 'warn', error: 'err'};
 
 // Вид звонков — один на страницу. Каждое действие — прежний вызов движка, по
 // одному на нажатие.

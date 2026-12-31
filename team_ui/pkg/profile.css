@@ -26,9 +26,9 @@
 #amt .personForm :is(input,textarea){scroll-margin-block:68px 12px}
 #amt .personFields{background:var(--surface);padding-inline:16px;border-radius:21px}
 #amt .personFields+.personFields{margin-top:16px}
-#amt .personEditor .personFields :is(input,textarea,button){width:100%;display:flex;min-height:48px;outline-offset:2px}
-#amt .personEditor .personFields :is(input,textarea){outline:none;line-height:22px;padding-block:13px}
-#amt .personEditor .personFields textarea{resize:none;display:block}
+#amt .profileScreen .personFields :is(input,textarea,button){width:100%;display:flex;min-height:48px;outline-offset:2px}
+#amt .profileScreen .personFields :is(input,textarea){outline:none;line-height:22px;padding-block:13px}
+#amt .profileScreen .personFields textarea{resize:none;display:block}
 #amt .personFields input+input,#amt .personFields button+button{border-top:1px solid var(--line)}
 #amt .personPhotoTools{margin-top:10px}
 #amt .personPhotoTools button{color:var(--blue);justify-content:flex-start;font-size:16px;gap:12px}

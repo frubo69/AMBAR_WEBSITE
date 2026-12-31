@@ -1,3 +1,539 @@
+// A detail replaces the contents of the pane. Never sweep its opaque edge
+// over the conversation. Only a back gesture moves the whole surface.
+const teamPageEase='cubic-bezier(.28,.65,.23,1)'
+function teamPageMotion(motion,page,closing=false){
+ const drag=closing&&page.style.transform
+ if(drag)return motion(page,[{transform:drag},{transform:'translateX(100%)'}],235,{easing:teamPageEase})
+ const duration=closing?225:325
+ const timing={id:'team-page',easing:closing?'cubic-bezier(.32,.08,.28,1)':teamPageEase}
+ // Fade out the old text before bringing up the new labels. The frame
+ // stays opaque for the rest of the subtle content movement.
+ const entering=closing?new Set(page.getAnimations({subtree:true}).filter(a=>a.id===timing.id)):null
+ function blend(node,from,to,phase){
+   if(closing){
+     // If Back interrupts the entrance, pick up precisely where it stopped.
+     const style=getComputedStyle(node)
+     const visible=Object.fromEntries(Object.keys(to).map(k=>[k,style[k]]))
+     for(const a of node.getAnimations())if(entering.has(a))a.cancel()
+     if(phase==='surface')return motion(node,[visible,{...visible,offset:.29},from],duration,timing)
+     if(phase==='labels')return motion(node,[visible,{...from,offset:.76},from],duration,timing)
+     return motion(node,[visible,from],duration,timing)
+   }
+   if(phase==='surface')return motion(node,[from,{...to,offset:.72},to],duration,timing)
+   if(phase==='labels')return motion(node,[from,{...from,offset:.30},to],duration,timing)
+   return motion(node,[from,to],duration,timing)
+ }
+ const surface=blend(page,{opacity:0},{opacity:1},'surface')
+ if(!surface)return
+ for(const layer of page.children){
+   if(!layer.hidden)blend(layer,{opacity:0},{opacity:1},'labels')
+ }
+ for(const block of page.querySelectorAll('.profileWrap,.gpWrap,.cpWords,.cpButtons,.cpTimeline>*,.gpForm,.invDeck,.previewLog')){
+   blend(block,{transform:'translateX(16px)'},{transform:'none'})
+ }
+ const photo=page.querySelector('.personPhoto,.gpPhoto,.cpPortrait .ava')
+ // A full-bleed call photo should always cover its frame.
+ if(photo)blend(photo,{transform:photo.closest('.cpPortrait')?'scale(1.045)':'scale(.92)'},{transform:'none'})
+ return surface
+}
+
+// An open chat and its profile share a portrait and a title. Keep the
+// existing views, including the scroll position and live avatar, in place.
+const profileFlights=new WeakMap()
+function settleProfile(page){
+ const flight=profileFlights.get(page)
+ if(!flight)return
+ profileFlights.delete(page)
+ for(const a of flight.animations)a.cancel()
+}
+// Edit changes the current profile in place. Keep the portrait, navigation
+// glass and scrolling surface alive. Only the sections below it crossfade.
+const editFades=new WeakMap()
+function beginProfileEdit(motion,page,enter){
+ const details='.profileName,.profileSeen,.profileActions,.profileData,.profileLibraryNotice,.personLibrary,.gpDetails'
+ const fields='.personForm,.gpEditGroup,.personPhotoControls,.gpPhotoControls'
+ const find=selector=>Array.from(page.querySelectorAll(selector))
+ const balance=new Map()
+ const previous=editFades.get(page)
+ if(previous){
+   for(const node of previous.nodes)balance.set(node.className,getComputedStyle(node).opacity)
+   previous.finish()
+ }
+ const leaving=find(enter?details:fields)
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches||!page.offsetWidth){
+   if(!enter)leaving.forEach(node=>node.remove())
+   return ()=>{}
+ }
+ const frame=page.getBoundingClientRect(),scale=frame.width/page.offsetWidth||1
+ const buttons=find('.profileBack,.profileEdit,.gpBack,.gpEditAction button').map(node=>[node,node.getBoundingClientRect().width/scale])
+ const restore=[],moves=[],nodes=[]
+ const fade=(node,show)=>{
+   const from=Number(balance.get(node.className)??(show?0:1))
+   // Let small lettering disappear before new labels become legible.
+   // The camera is over the same portrait, so it can fade continuously.
+   const camera=node.matches('.personPhotoControls,.gpPhotoControls')
+   const keys=camera?[{opacity:from},{opacity:show?1:0}]
+     :show?[{opacity:from},{opacity:from,offset:.21,easing:teamPageEase},{opacity:1}]
+     :[{opacity:from,easing:'ease-out'},{opacity:0,offset:.43},{opacity:0}]
+   const a=motion(node,keys,300,{id:'profile-edit',easing:'linear',fill:'both'})
+   if(a){moves.push(a);nodes.push(node)}
+ }
+ // Pin the live outgoing blocks to their old bounds. No snapshot of the
+ // translucent actions, no second form, no duplicate accessible buttons.
+ const bounds=leaving.map(node=>[node,node.getBoundingClientRect(),getComputedStyle(node).display])
+ for(const [node,r,display] of bounds){
+   const style=node.getAttribute('style'),inert=node.inert
+   restore.push(()=>{
+     if(!enter){node.remove();return}
+     if(style===null)node.removeAttribute('style')
+     else node.setAttribute('style',style)
+     node.inert=inert
+   })
+   if(!r.height||r.bottom<=frame.top||r.top>=frame.bottom){if(!enter)node.remove();continue}
+   node.inert=true
+   if(!node.matches('.personPhotoControls,.gpPhotoControls')){
+     Object.assign(node.style,{position:'absolute',margin:'0',gridArea:'auto',pointerEvents:'none',
+       top:(r.top-frame.top)/scale+'px',left:(r.left-frame.left)/scale+'px',width:r.width/scale+'px'})
+     node.style.setProperty('display',display,'important')
+   }
+   fade(node,false)
+ }
+ return ()=>{
+   for(const node of find(enter?fields:details))if(node.offsetHeight)fade(node,true)
+   for(const [button,w] of buttons){
+     const width=button.offsetWidth
+     if(!width)continue
+     const a=motion(button,[{width:w+'px',color:'transparent',overflow:'hidden'},
+       {width:width+'px',color:getComputedStyle(button).color,overflow:'hidden'}],245,
+       {id:'profile-label',easing:teamPageEase})
+     if(a)moves.push(a)
+   }
+   const finish=()=>{
+     if(editFades.get(page)?.finish!==finish)return
+     editFades.delete(page)
+     for(const a of moves)a.cancel()
+     for(const reset of restore)reset()
+   }
+   editFades.set(page,{finish,nodes})
+   if(moves.length)moves[0].finished.then(finish,finish)
+   else finish()
+ }
+}
+function teamProfileMotion(motion,page,room,closing=false){
+ editFades.get(page)?.finish()
+ const active=profileFlights.get(page)
+ if(active){
+   if(closing&&room&&!page.style.transform&&active.surface.playState==='running'){
+     // Reverse the same clock, including the late appearance of the controls.
+     // reverse() at zero would jump to the last frame.
+     if(!active.surface.currentTime){settleProfile(page);return}
+     for(const a of active.animations)a.reverse()
+     return active.surface
+   }
+   settleProfile(page)
+ }
+ const fallback=()=>teamPageMotion(motion,page,closing)
+ if(!room?.matches('main.room:not(.tsActive,.themeEditing)')||page.style.transform)return fallback()
+ const find=s=>page.querySelector(s)
+ const source=room.querySelector(':scope > header .chatAvatar .ava')
+ const target=find('.personPhoto,.gpPhoto')
+ if(!source||!target||page.matches('.personEditor')||find('.gpEditor:not([hidden])'))return fallback()
+ const area=page.getBoundingClientRect(),photo=target.getBoundingClientRect(),origin=source.getBoundingClientRect()
+ const factor=area.width/page.offsetWidth
+ // Scrolled profiles, hidden peers, and a chat still entering from the right
+ // have no matching on-screen pair. Use the ordinary pane transition.
+ if(!factor||!origin.width||!photo.width||photo.top<area.top-1||photo.bottom>area.bottom+1||
+    origin.right>area.right+1||origin.left<area.left-1)return fallback()
+ const title=find('.profileName,.gpName'),fromTitle=room.querySelector(':scope > header .identity strong')
+ const shareTitle=title&&fromTitle&&title.textContent===fromTitle.textContent&&
+   fromTitle.scrollWidth<=fromTitle.clientWidth+1&&title.offsetHeight<parseFloat(getComputedStyle(title).fontSize)*1.6
+ const passage=(from,to,scale)=>{
+   const x=(from.left+from.width/2-to.left-to.width/2)/factor
+   const y=(from.top+from.height/2-to.top-to.height/2)/factor
+   return 'translate3d('+x+'px,'+y+'px,0) scale('+scale+')'
+ }
+ const animations=[]
+ const play=(node,frames,easing='cubic-bezier(.24,.78,.26,1)')=>{
+   const a=motion(node,frames,closing?310:425,{id:'team-page',easing,direction:closing?'reverse':'normal'})
+   if(a)animations.push(a)
+   return a
+ }
+ const surface=play(page,[{backgroundColor:'transparent'},{backgroundColor:getComputedStyle(page).backgroundColor,offset:.87}])
+ if(!surface)return
+ const groupBase=find('.gpBase')
+ if(groupBase)play(groupBase,[{backgroundColor:'transparent'},{backgroundColor:'transparent'}])
+ // Suppress duplicates only for the flight. No persistent style changes on
+ // the chat header when the profile is dismissed or its room is replaced.
+ const hidden=[{opacity:0},{opacity:0}]
+ play(source,hidden)
+ play(target,[{transform:passage(origin,photo,origin.width/photo.width)},
+   {transform:'translate3d(0,0,0) scale(1.015)',offset:.95},{transform:'none'}])
+ if(shareTitle){
+   play(fromTitle,hidden)
+   const scale=parseFloat(getComputedStyle(fromTitle).fontSize)/parseFloat(getComputedStyle(title).fontSize)
+   play(title,[{transform:passage(fromTitle.getBoundingClientRect(),title.getBoundingClientRect(),scale)},
+     {transform:'none'}],'cubic-bezier(.2,.87,.23,1)')
+ }
+ for(const node of page.querySelectorAll('.profileName,.gpName,.profileSeen,.gpStatusLine,.profileActions,.profileData,.profileLibraryNotice,.personLibrary,.gpActions,.gpTabs,.gpBody,.profileEdit,.gpEditAction,.profileBack,.gpBack')){
+   if(node.hidden||node===title&&shareTitle)continue
+   const fixed=node.matches('.profileEdit,.gpEditAction,.profileBack,.gpBack')
+   const start=fixed?{opacity:0}:{opacity:0,transform:'translateY(12px)'}
+   play(node,[start,{...start,offset:fixed ? .46 : .31},{opacity:1,transform:'none'}])
+ }
+ const flight={surface,animations}
+ profileFlights.set(page,flight)
+ const done=()=>{if(profileFlights.get(page)===flight)settleProfile(page)}
+ surface.finished.then(done,done)
+ return surface
+}
+
+
+// The host owns the photo URLs and history. Only the current slide and its
+// immediate neighbours stay mounted, even for long conversation histories.
+function wirePhotoViewer({root,signal,icon,esc,motion,reduced,load,save,close}){
+ let session=null
+ const reset=()=>{session?.abort();session=null}
+ signal.addEventListener('abort',reset,{once:true})
+ function open({stage,items,index,from}){
+   reset()
+   if(signal.aborted||!items[index])return
+   const lifetime=session=new AbortController()
+   lifetime.dismiss=dismiss
+   const on=(el,event,handler,opts={})=>el.addEventListener(event,handler,{...opts,signal:lifetime.signal})
+   const limit=(v,min,max)=>Math.max(min,Math.min(max,v))
+   const shift=(x,y)=>'translate3d('+x+'px,'+y+'px,0)'
+   const button=(id,label,glyph)=>'<button type="button" class="pvKey glass pv'+id+'" data-pv="'+id+'" aria-label="'+label+'">'+icon(glyph,22)+'</button>'
+   stage.classList.add('pvStage')
+   stage.innerHTML='<section class="pvViewer" role="dialog" aria-modal="true" aria-label="Просмотр фотографий" tabindex="-1">'+
+     '<div class="pvShade"></div><div class="pvDeck"></div><div class="pvChrome">'+
+     '<div class="pvTop">'+button('Back','Закрыть','ChevronLeft')+'<span class="pvCount glass" aria-live="polite"></span>'+button('Save','Сохранить фото','Download')+'</div>'+
+     button('Prev','Предыдущее фото','ChevronLeft')+button('Next','Следующее фото','ChevronRight')+
+     '<div class="pvBottom"><div class="pvCaption" hidden></div><div class="pvBy"><strong class="ell"></strong><small class="ell"></small></div>'+
+     '<div class="pvRail" role="group" aria-label="Фотографии"></div><span class="pvFeedback" role="status"></span></div></div></section>'
+   const $=s=>stage.querySelector(s)
+   const view=$('.pvViewer'),shade=$('.pvShade'),deck=$('.pvDeck'),chrome=$('.pvChrome'),rail=$('.pvRail')
+   const back=$('.pvBack'),download=$('.pvSave'),caption=$('.pvCaption'),feedback=$('.pvFeedback')
+   back.dataset.action='close'
+   const first=index,cards=new Map(),urls=new Map(),points=new Map()
+   let w=stage.clientWidth,h=stage.clientHeight,z=1,x=0,y=0,slide=0,drop=0
+   let drag=null,tap=null,closing=false,origin,feedbackTimer,wheelTime=0,hidden=false
+   const current=()=>cards.get(index)
+   const source=i=>root.querySelector('.feed img[data-img="'+items[i].id+'"]')||
+     root.querySelector('.shTile[data-thumb="'+items[i].id+'"] img')||
+     (i===first&&from?.isConnected?(from.matches('img')?from:from.querySelector('img')):null)
+   const stopTap=()=>{clearTimeout(tap?.timer);tap=null}
+   const run=(node,frames,ms,options)=>!reduced()&&motion(node,frames,ms,options)
+   function setOrigin(){
+     origin?.classList.remove('pvOrigin')
+     origin=source(index)
+     origin?.classList.add('pvOrigin')
+   }
+   function photoUrl(i){
+     if(!urls.has(i)){
+       const img=source(i)
+       const src=img&&(!img.complete||img.naturalWidth)&&(img.currentSrc||img.src)
+       urls.set(i,src?Promise.resolve(src):Promise.resolve().then(()=>load(items[i])))
+     }
+     return urls.get(i)
+   }
+   // The transition crops the full image to the source rect at one end.
+   // Independent x/y scaling would visibly stretch square and panoramic photos.
+   function zoomFrame(card){
+     if(!origin?.isConnected||!card.ready)return null
+     const dest=origin.getBoundingClientRect(),box=view.getBoundingClientRect()
+     const feed=origin.closest('.feed')?.getBoundingClientRect()||box
+     if(!dest.width||!dest.height||dest.top>=feed.bottom||dest.bottom<=feed.top)return null
+     const scale=Math.max(dest.width/card.w,dest.height/card.h)
+     const dx=dest.left+dest.width/2-box.left-w/2
+     const dy=dest.top+dest.height/2-box.top-h/2-drop
+     const cropX=Math.max(0,(card.w-dest.width/scale)/2),cropY=Math.max(0,(card.h-dest.height/scale)/2)
+     const radius=parseFloat(getComputedStyle(origin.closest('.media')||origin).borderTopLeftRadius)||14
+     return {transform:shift(dx,dy)+' scale('+scale+')',clipPath:'inset('+cropY+'px '+cropX+'px round '+radius/scale+'px)'}
+   }
+   const fullFrame={transform:shift(0,0)+' scale(1)',clipPath:'inset(0px 0px round 0px)'}
+   function size(card){
+     const img=card.img,fit=Math.min(w/img.naturalWidth,h/img.naturalHeight)
+     card.w=fit*img.naturalWidth;card.h=fit*img.naturalHeight
+     img.style.width=card.w+'px';img.style.height=card.h+'px'
+   }
+   function add(i,opening){
+     const page=document.createElement('div'),frame=document.createElement('div'),img=new Image()
+     const card={page,frame,img,ready:false}
+     page.className='pvSlide';frame.className='pvFrame'
+     img.draggable=false;img.alt=items[i].file.name||'Фото'
+     frame.append(img);page.append(frame);deck.append(page);cards.set(i,card)
+     const valid=()=>!lifetime.signal.aborted&&!closing&&cards.get(i)===card
+     const failed=()=>{
+       if(!valid())return
+       urls.delete(i)
+       page.classList.add('pvFailed')
+       frame.innerHTML='<button class="pvRetry glass" type="button" data-pv="Retry">Загрузить ещё раз</button>'
+     }
+     img.onerror=failed
+     img.onload=()=>{
+       if(!valid()||!img.naturalWidth)return
+       card.ready=true;size(card);page.classList.add('pvLoaded')
+       const start=opening&&i===index&&!drag&&z===1&&zoomFrame(card)
+       if(start)run(img,[start,fullFrame],360,{easing:'cubic-bezier(.15,.83,.22,1)'})
+       else run(img,[{opacity:0},{opacity:1}],145)
+     }
+     photoUrl(i).then(url=>{if(valid())img.src=url},failed)
+     return card
+   }
+   function position(animate=false){
+     for(const [i,{page}] of cards){
+       const end=shift((i-index)*(w+40)+slide,drop)
+       const before=animate&&page.style.transform?getComputedStyle(page).transform:null
+       page.getAnimations().forEach(a=>a.cancel())
+       page.style.transform=end
+       if(before)run(page,[{transform:before},{transform:end}],290)
+     }
+     const alpha=1-Math.min(1,Math.abs(drop)/80)
+     const chromeAlpha=hidden?0:1-Math.min(1,Math.abs(drop)/50)
+     for(const [el,next] of [[shade,alpha],[chrome,chromeAlpha]]){
+       const old=el.style.opacity||'1'
+       el.style.opacity=next
+       if(animate&&Number(old)!==next)run(el,[{opacity:old},{opacity:next}],185)
+     }
+   }
+   function zoom(scale,px,py,animate=false){
+     const card=current()
+     if(!card?.ready)return
+     z=limit(scale,1,Math.min(8,Math.max(3,w/card.w,h/card.h)))
+     const mx=Math.max(0,(card.w*z-w)/2),my=Math.max(0,(card.h*z-h)/2)
+     x=limit(px,-mx,mx);y=limit(py,-my,my)
+     const img=card.img,old=animate?getComputedStyle(img).transform:null
+     img.getAnimations().forEach(a=>a.cancel())
+     img.style.transform=shift(x,y)+' scale('+z+')'
+     if(animate)run(img,[{transform:old},{transform:img.style.transform}],295)
+     deck.classList.toggle('pvZoomed',z>1)
+   }
+   function zoomAt(scale,p,animate=true){
+     const ratio=scale/z
+     zoom(scale,p.x-(p.x-x)*ratio,p.y-(p.y-y)*ratio,animate)
+   }
+   function filmstrip(){
+     rail.hidden=items.length<2
+     if(rail.hidden)return
+     const keep=new Set()
+     for(let i=Math.max(0,index-7);i<=Math.min(items.length-1,index+7);i++){
+       let cell=rail.querySelector('[data-pv-index="'+i+'"]')
+       if(!cell){
+         cell=document.createElement('button');cell.type='button';cell.dataset.pvIndex=i
+         cell.setAttribute('aria-label','Фото '+(i+1))
+         const img=new Image()
+         img.alt='';img.draggable=false;cell.append(img);rail.append(cell)
+         img.onload=()=>cell.style.setProperty('--pv-width',limit(30*img.naturalWidth/img.naturalHeight,20,75)+'px')
+         photoUrl(i).then(url=>{if(cell.isConnected)img.src=url},()=>{})
+       }
+       cell.style.order=i
+       cell.setAttribute('aria-current',String(i===index))
+       keep.add(cell)
+     }
+     for(const cell of [...rail.children])if(!keep.has(cell))cell.remove()
+   }
+   function show(i,opening=false){
+     i=limit(i,0,items.length-1);stopTap()
+     const prev=index
+     if(prev!==i)zoom(1,0,0)
+     index=i;slide=drop=0
+     for(const [key,c] of cards)if(Math.abs(key-index)>1){
+       c.page.remove();cards.delete(key)
+     }
+     setOrigin()
+     for(const key of [index,index-1,index+1]){
+       if(!items[key])continue
+       const card=cards.get(key)||add(key,opening&&key===index)
+       card.frame.classList.toggle('preview',key===index)
+       card.page.inert=key!==index
+     }
+     position(!opening&&Math.abs(prev-index)<=1)
+     $('.pvCount').textContent=(index+1)+' из '+items.length
+     $('.pvPrev').hidden=!index;$('.pvNext').hidden=index===items.length-1
+     const item=items[index]
+     $('.pvBy strong').textContent=item.name
+     $('.pvBy small').textContent=item.date
+     caption.textContent=item.caption||'';caption.hidden=!item.caption;caption.scrollTop=0
+     download.dataset.action='save:'+item.id
+     clearTimeout(feedbackTimer)
+     feedback.textContent=''
+     download.innerHTML=icon('Download',22)
+     filmstrip()
+   }
+   function toggleUI(){
+     hidden=!hidden
+     chrome.inert=hidden
+     if(hidden)view.focus({preventScroll:true})
+     const old=chrome.style.opacity
+     chrome.style.opacity=hidden?'0':'1'
+     run(chrome,[{opacity:old},{opacity:chrome.style.opacity}],165)
+   }
+   function dismiss(){
+     if(closing)return
+     closing=true;stopTap()
+     const card=current()
+     setOrigin()
+     const target=zoomFrame(card)
+     const done=()=>{if(session===lifetime)close()}
+     if(reduced()){done();return}
+     const ms=target?265:185
+     run(chrome,[{opacity:getComputedStyle(chrome).opacity},{opacity:0}],105,{fill:'forwards'})
+     const bg=run(shade,[{opacity:getComputedStyle(shade).opacity},{opacity:0}],ms,{fill:'forwards'})
+     if(target){
+       const now=getComputedStyle(card.img)
+       run(card.img,[{transform:now.transform,clipPath:now.clipPath==='none'?fullFrame.clipPath:now.clipPath},target],ms,
+          {easing:'cubic-bezier(.17,.79,.24,1)',fill:'forwards'})
+     }else run(deck,[{opacity:1},{opacity:0,transform:shift(0,drop>0?h*.35:24)}],ms,{fill:'forwards'})
+     if(bg)bg.finished.then(done,()=>{})
+     else done()
+   }
+   function point(e){
+     const box=view.getBoundingClientRect()
+     return {x:e.clientX-box.left-w/2,y:e.clientY-box.top-h/2}
+   }
+   function pinch(){
+     const [a,b]=points.values()
+     return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+   }
+   function down(e){
+     if(closing||e.button!==0||points.size>1||e.target.closest('button'))return
+     const p=point(e)
+     points.set(e.pointerId,p);deck.setPointerCapture(e.pointerId)
+     if(points.size===2){
+       slide=drop=0;position();stopTap()
+       drag={mode:'pinch',...pinch(),z,px:x,py:y}
+     }else drag={...p,px:x,py:y,mode:'tap',time:e.timeStamp,last:p,vx:0,vy:0}
+   }
+   function move(e){
+     if(closing||!drag||!points.has(e.pointerId))return
+     const p=point(e)
+     points.set(e.pointerId,p)
+     if(drag.mode==='pinch'){
+       const now=pinch(),ratio=now.d/drag.d
+       zoom(drag.z*ratio,now.x-(drag.x-drag.px)*ratio,now.y-(drag.y-drag.py)*ratio)
+       return
+     }
+     const dx=p.x-drag.x,dy=p.y-drag.y
+     const dt=Math.max(1,e.timeStamp-drag.time)
+     drag.vx=(p.x-drag.last.x)/dt;drag.vy=(p.y-drag.last.y)/dt;drag.time=e.timeStamp;drag.last=p
+     if(drag.mode==='tap'){
+       if(Math.hypot(dx,dy)<6)return
+       stopTap()
+       drag.mode=z>1?'pan':Math.abs(dx)>Math.abs(dy)?'slide':'drop'
+     }
+     if(drag.mode==='pan')zoom(z,drag.px+dx,drag.py+dy)
+     else if(drag.mode==='slide'){
+       slide=items[index-Math.sign(dx)]?dx:dx/(1+Math.abs(dx)/78)
+       position()
+     }else{drop=Math.max(0,dy);position()}
+   }
+   function up(e){
+     if(closing||!drag||!points.delete(e.pointerId))return
+     const d=drag;drag=null
+     if(points.size){
+       const last=points.values().next().value
+       drag={mode:'pan',...last,px:x,py:y,time:e.timeStamp,last}
+       return
+     }
+     const fresh=e.timeStamp-d.time<100
+     if(e.type!=='pointerup'){slide=drop=0;position(true);return}
+     if(d.mode==='slide'){
+       const next=Math.abs(slide)>w*.22||(fresh&&Math.abs(d.vx)>.38&&Math.abs(slide)>14)
+       show(index-(next?Math.sign(slide):0))
+     }else if(d.mode==='drop'){
+       if(drop>h/4||fresh&&d.vy>1&&drop>16)dismiss()
+       else{drop=0;position(true)}
+     }else if(d.mode==='tap'){
+       const p=point(e)
+       if(tap&&Math.hypot(p.x-tap.x,p.y-tap.y)<36){
+         stopTap()
+         const c=current()
+         if(c?.ready)zoomAt(z>1?1:Math.min(8,Math.max(3,w/c.w,h/c.h)),p)
+       }else{
+         stopTap()
+         tap={...p,timer:setTimeout(()=>{tap=null;toggleUI()},275)}
+       }
+     }
+   }
+   on(deck,'pointerdown',down)
+   on(deck,'pointermove',move)
+   for(const event of ['pointerup','pointercancel','lostpointercapture'])on(deck,event,up)
+   on(deck,'wheel',e=>{
+     e.preventDefault()
+     if(closing||drag)return
+     if(e.ctrlKey||e.metaKey)zoomAt(limit(z*Math.exp(-e.deltaY*.012),1,8),point(e),false)
+     else if(z>1)zoom(z,x-e.deltaX,y-e.deltaY)
+     else if(Math.abs(e.deltaX)>Math.max(12,Math.abs(e.deltaY))&&e.timeStamp-wheelTime>400){
+       wheelTime=e.timeStamp;show(index+Math.sign(e.deltaX))
+     }
+   },{passive:false})
+   on(view,'click',async e=>{
+     e.stopPropagation()
+     if(closing||drag)return
+     const btn=e.target.closest('button')
+     if(!btn)return
+     if(btn.hasAttribute('data-pv-index'))return show(+btn.dataset.pvIndex)
+     switch(btn.dataset.pv){
+     case 'Back':return dismiss()
+     case 'Prev':return show(index-1)
+     case 'Next':return show(index+1)
+     case 'Retry':current().page.remove();cards.delete(index);return show(index,true)
+     case 'Save':{
+       if(download.disabled)return
+       const item=items[index];download.disabled=true
+       try{
+         await save(item)
+         if(session===lifetime&&item===items[index]){
+           download.innerHTML=icon('Check',22)
+           run(download.firstChild,[{opacity:0,transform:'scale(.6)'},{opacity:1,transform:'none'}],205)
+           clearTimeout(feedbackTimer)
+           feedbackTimer=setTimeout(()=>{download.innerHTML=icon('Download',22)},1350)
+         }
+       }catch{
+         if(session===lifetime&&item===items[index]){
+           feedback.textContent='Не удалось сохранить фото'
+           clearTimeout(feedbackTimer)
+           feedbackTimer=setTimeout(()=>{feedback.textContent=''},2600)
+         }
+       }finally{download.disabled=false}
+     }
+     }
+   })
+   on(document,'keydown',e=>{
+     if(e.altKey||e.ctrlKey||e.metaKey||!['Escape','ArrowLeft','ArrowRight','+','=','-','0','Tab'].includes(e.key))return
+     e.preventDefault();e.stopPropagation()
+     if(closing||drag)return
+     if(e.key==='Escape')dismiss()
+     else if(e.key==='ArrowLeft'||e.key==='ArrowRight')show(index+(e.key==='ArrowLeft'?-1:1))
+     else if(e.key==='Tab'){
+       if(hidden)toggleUI()
+       const keys=[...view.querySelectorAll('button:not(:disabled)')].filter(k=>k.offsetWidth&&!k.closest('[inert]'))
+       if(keys.length)keys[(keys.indexOf(document.activeElement)+(e.shiftKey?-1:1)+keys.length)%keys.length].focus({preventScroll:true})
+     }else zoom(e.key==='0'?1:e.key==='-'?z/1.5:z*1.5,0,0,true)
+   },{capture:true})
+   const observer=new ResizeObserver(()=>{
+     if(closing||w===stage.clientWidth&&h===stage.clientHeight)return
+     w=stage.clientWidth;h=stage.clientHeight
+     if(!w||!h)return
+     points.clear();drag=null;drop=slide=0
+     for(const card of cards.values())if(card.ready)size(card)
+     zoom(z,x,y);position()
+   })
+   observer.observe(stage)
+   lifetime.signal.addEventListener('abort',()=>{
+     stopTap();clearTimeout(feedbackTimer);observer.disconnect()
+     origin?.classList.remove('pvOrigin')
+     view.getAnimations({subtree:true}).forEach(a=>a.cancel())
+     view.remove();stage.classList.remove('pvStage')
+   },{once:true})
+   show(index,true)
+   run(shade,[{opacity:0},{opacity:1}],220)
+   run(chrome,[{opacity:0},{opacity:1}],165)
+   view.focus({preventScroll:true})
+ }
+ return {open,reset,active:()=>!!session,dismiss:()=>session?.dismiss()}
+}
+
 function mountTeam(root,service,host={}){
  const $=(s,el=root)=>el.querySelector(s), $$=(s,el=root)=>Array.from(el.querySelectorAll(s))
  const esc=x=>String(x??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[k]))
@@ -80,7 +616,7 @@ function mountTeam(root,service,host={}){
  }
  function shell(){
   root.innerHTML=`<div class="layout" data-view="calls"><aside class="inbox">
-    <div class="ibhead">${ib("archiveBack","Все чаты","ChevronLeft","glass archiveBack")}<div class="inboxStart">${exitButton}${btn('editRooms','Править','<span>Править</span>','editRooms glass','aria-pressed="false"')}</div><h1><span class="inboxTitle">Чаты</span></h1>${ib('archiveMore','Действия с архивом','Ellipsis','glass archiveMore')}${ib('new','Новый чат','SquarePen','newChat',21)}</div>
+    <div class="ibhead">${ib("archiveBack","Все чаты","ChevronLeft","glass archiveBack")}<div class="inboxStart">${exitButton}${btn('editRooms','Готово','<span>Готово</span>','editRooms glass','hidden')}</div><h1><span class="inboxTitle">Чаты</span></h1>${ib('archiveMore','Действия с архивом','Ellipsis','glass archiveMore')}${ib('new','Новый чат','SquarePen','newChat',21)}</div>
     <div class="find" role="search">${icon('Search',18)}<input type="search" aria-label="Поиск чатов и сообщений" placeholder="Поиск" maxlength="160" autocomplete="off" enterkeyhint="search" spellcheck="false">${btn('clearFind','Очистить поиск',icon('X',16),'clearFind','hidden')}</div>
     <div class="chatKinds" role="group" aria-label="Папки чатов" hidden><div class="folderScroll"><i class="fdLens"></i></div><button class="folderNew cursor-interaction" aria-label="Настроить папки" type="button">${icon('FolderNew',20)}</button></div>
     <div class="invShelf" hidden></div>
@@ -95,7 +631,7 @@ function mountTeam(root,service,host={}){
       <button type="button" class="accountDock cursor-interaction glass" data-action="myAccount" aria-label="Мой профиль" hidden></button>
     </div>
     <div class="overlay" hidden></div><div class="note" role="status" hidden></div></div>`
-  playback=wirePlayback({root,gap,bottom,signal:events.signal,service,get,duration,haptic,announce,
+  playback=wirePlayback({root,signal:events.signal,service,get,duration,haptic,announce,openRoom:()=>id,
     groupName(rid){
       const r=db.rooms.find(x=>x.id===rid)
       return group(r)?r.name:''
@@ -126,6 +662,7 @@ function mountTeam(root,service,host={}){
     }
   })
   playback.listen(item=>{
+    syncMusicFile(item)
     track=item?.file.voice?{room:item.room,id:item.id,audio:item.media}:null
     if(track){rate=track.audio.playbackRate;updatePlay()}
     if(playingRound?.isConnected)updateRound(playingRound)
@@ -235,9 +772,7 @@ function mountTeam(root,service,host={}){
    openingHit=null
    editRooms=value
    const el=$('.editRooms')
-   el.setAttribute('aria-pressed',String(value))
-   el.setAttribute('aria-label',value?'Готово':'Править')
-   $('span',el).textContent=value?'Готово':'Править'
+   el.hidden=!value
    $('.inbox').classList.toggle('editingRooms',value)
    $('.roomTools').hidden=!value
    $('.layout').classList.toggle('archiveOpen',archived)
@@ -315,33 +850,95 @@ function mountTeam(root,service,host={}){
   applyList(currentFolder,listContent(currentFolder,hidden,visibleRooms),restore===undefined)
   if(restore!==undefined)$('.rows').scrollTop=restore
  }
+ // Reuse a mounted row's thumbnail, and never fetch originals for an
+ // offscreen conversation. Each object URL lives just long enough to decode.
+ let listPhotoObserver
+ const canPreviewPhoto=f=>f?.mime?.startsWith('image/')&&f.size>0&&(service.demo||f.size<=256*1024)&&!navigator.connection?.saveData
+ function fillListPhotos(){
+   if(destroyed||navigator.connection?.saveData)return
+   if(window.IntersectionObserver&&!listPhotoObserver){
+     listPhotoObserver=new IntersectionObserver(entries=>{
+       for(const entry of entries)if(entry.isIntersecting){
+         listPhotoObserver.unobserve(entry.target)
+         loadListPhoto(entry.target)
+       }
+     })
+     events.signal.addEventListener('abort',()=>listPhotoObserver.disconnect(),{once:true})
+   }
+   listPhotoObserver?.disconnect()
+   for(const node of $$('.inbox>.rows .rowPhoto[data-photo]')){
+     if(node.loadingPhoto||node.querySelector('img'))continue
+     if(listPhotoObserver)listPhotoObserver.observe(node)
+     else loadListPhoto(node)
+   }
+ }
+ async function loadListPhoto(node){
+   if(destroyed||!root.contains(node)||node.loadingPhoto||node.querySelector('img'))return
+   const actor=me,roomId=node.closest('[data-rid]').dataset.rid
+   const r=db.rooms.find(r=>r.id===roomId&&!r.hidden)
+   const file=r&&messages(r).find(m=>m.id===+node.dataset.photo&&!m.deleted)?.file
+   if(!canPreviewPhoto(file))return
+   node.loadingPhoto=true
+   const current=()=>!destroyed&&me===actor&&root.contains(node)
+   let temporary
+   try{
+     const blob=await service.blob(file)
+     if(!current())return
+     const image=new Image()
+     image.alt=''
+     if(typeof blob==='string'){
+       if(!/^data:image\//i.test(blob))return
+       image.src=blob
+     }else image.src=temporary=URL.createObjectURL(blob)
+     await image.decode()
+     if(current())node.append(image)
+   }catch{/* The media glyph remains available offline. */}
+   finally{
+     node.loadingPhoto=false
+     if(temporary)URL.revokeObjectURL(temporary)
+   }
+ }
  function listContent(currentFolder,hidden,available,limit=0){
   const list=currentFolder.list.filter(r=>!filter||match(title(r),filter)||!group(r)&&staffMatch(peer(r),filter,match))
       .sort((a,b)=>(b.pinnedAt||0)-(a.pinnedAt||0)||(latest(b)?.ts||0)-(latest(a)?.ts||0)||
         (!latest(a)?title(a).localeCompare(title(b),'ru'):0))
   const hasArchive=!archived&&currentFolder.id==='all'&&!currentFolder.onlyUnread&&!!hidden.length&&!filter
   if(!limit)inboxTools.update(me,editRooms,archived,list,hasArchive,available)
+  let hasPhotos=false
   let html=hasArchive?inboxTools.archiveRow(hidden):''
   for(const r of limit?list.slice(0,limit):list){
    const m=latest(r)
    const un=unreadCount(r),unseen=!!(un||r.manualUnread)
    const prefix=m&&group(r)?'<span class="previewAuthor">'+esc(m.author===me?'Вы':get(m.author).name)+'</span>':''
    const draft=storage.get(r.id)?.text,pinned=!!r.pinnedAt
-   const badgeIcon=m?.file?icon(({voice:'Mic',image:'Image',video:'HubVideo',audio:'Music',file:'FileText'})[type(m.file)],16):''
-   const line=activity(r)||(draft&&r.id!==id?`<em>Черновик</em> ${esc(draft)}`:prefix+badgeIcon+esc(m||group(r)?summary(m):sub(r)))
+   const live=activity(r),hasDraft=draft&&r.id!==id
+   let line=live||(hasDraft?'<em>Черновик:</em> '+esc(draft):'')
+   if(!line){
+     const kind=type(m?.file)
+     let glyph='',caption=m||group(r)?summary(m):sub(r)
+     if(kind==='image'){
+       const photos=m.album?messages(r).filter(item=>!item.deleted&&item.album===m.album&&type(item.file)==='image'):[m]
+       caption=photos.find(item=>item.text)?.text||(photos.length>1?photos.length+' фото':'Фото')
+       const thumbnails=photos.filter(item=>canPreviewPhoto(item.file)).slice(0,3).map(item=>'<span class="rowPhoto" data-photo="'+item.id+'">'+icon('Image',14)+'</span>').join('')
+       glyph=thumbnails?'<span class="rowPhotos" aria-hidden="true">'+thumbnails+'</span>':icon('Image',16)
+       if(thumbnails&&!limit)hasPhotos=true
+     }else if(kind)glyph=icon(({voice:'Mic',video:'HubVideo',audio:'Music',file:'FileText'})[kind],16)
+     line=prefix+glyph+esc(caption)
+   }
    const name=title(r),when=m?day(m.ts)==='Сегодня'?now(m.ts):day(m.ts):''
    const checked=inboxTools.selected(r.id)
    const check=editRooms?'<span class="roomCheck" aria-hidden="true">'+(checked?icon('Check',17):'')+'</span>':''
    const badge=(un?`<b class="count rowUnread">${un>999?'999+':un}</b>`:r.manualUnread?'<b class="count rowUnread dot" aria-label="Не прочитано"></b>':'')
-   const attrs=`data-rid="${esc(r.id)}" `+(editRooms?'aria-pressed="'+checked+'"':'')
+   const attrs=`data-rid="${esc(r.id)}" `+(editRooms?'aria-pressed="'+checked+'"':'aria-description="Удерживайте для выбора чатов"')
    const label=editRooms?'Выбрать · '+name:name
    const muted=r.muted?'<span class="rowMuted" aria-label="Без звука">'+icon('SoundOff',15)+'</span>':''
    const pinMark=pinned?'<span class="pinnedChat rowPin" aria-label="Закреплён">'+icon('Pin',16)+'</span>':''
    const first='<span class="row"><strong class="ell">'+esc(name)+'</strong>'+muted+currentFolder.tag(r)+'<time>'+tick(r,m)+esc(when)+'</time></span>'
    const preview='<span class="row"><span class="prv ell">'+line+'</span><span class="rowState">'+badge+pinMark+'</span></span>'
-   const content=btn((editRooms?'pickRoom:':'room:')+r.id,label,check+face(r,56)+'<span class="col">'+first+preview+'</span>','chatRow '+(r.id===id?'active ':'')+(unseen?'hasUnread ':'')+(pinned?'pinned':''),attrs)
+   const content=btn((editRooms?'pickRoom:':'room:')+r.id,label,check+face(r,60)+'<span class="col">'+first+preview+'</span>','chatRow '+(r.id===id?'active ':'')+(unseen?'hasUnread ':'')+(pinned?'pinned':''),attrs)
    html+=rails.markup(r,content,unseen,editRooms||!!limit)
   }
+  if(!limit&&(hasPhotos||listPhotoObserver))queueMicrotask(fillListPhotos)
   return html
  }
  function applyList(currentFolder,html,samePage){
@@ -392,7 +989,10 @@ function mountTeam(root,service,host={}){
    playback.detach(video)
  }
  function release(keepMedia=false){
+  stopRoundFlight()
   stopEntry()
+  for(const node of $$('.reactionFlight,.reactionAway'))node.remove()
+  stopLanding();sendOrigin=null
   dissolve.stop()
   groupProfile?.release()
   threadSearch.close()
@@ -403,6 +1003,7 @@ function mountTeam(root,service,host={}){
     playGeneration++
     if(playingRound){keepVideo($('video',playingRound));playingRound=null}
   }else stopTrack()
+  forgetThumbnails()
   oldFeed='';fileDraft=null;reply=null;editing=null;nonce='';gestures.reset()
   for(const url of blobUrls.values())URL.revokeObjectURL(url)
   waveObserver?.disconnect();roundObserver?.disconnect();waveCache.clear();loadingBlobs.clear();blobUrls.clear()
@@ -437,13 +1038,13 @@ function mountTeam(root,service,host={}){
        before=page[0].id
      }
      if(!ready())return
-     if(!found||found.deleted||![found.text,found.file?.transcript,found.file?.name].some(t=>t&&t.search(pattern)>=0)){
+     if(!found||found.deleted||![found.text,messageTranscript(found.file),found.file?.name].some(t=>t&&t.search(pattern)>=0)){
        announce('Сообщение изменено или недоступно')
        await refresh(true)
        return
      }
      if(pages.length)history.set(target.id,pages.reverse().flat().concat(history.get(target.id)||[]))
-     if(found.file?.voice&&found.file.transcript?.search(pattern)>=0)openTexts.add(found.id)
+     if(messageTranscript(found.file).search(pattern)>=0)openTexts.add(found.id)
      showRoom(target.id,{mid:found.id,pattern})
    }catch(error){
      if(ready())fail(error)
@@ -452,34 +1053,59 @@ function mountTeam(root,service,host={}){
      if(openingHit===selection)openingHit=null
    }
  }
- // Only slide in from the empty state. A thread switch reuses the visible pane.
+ // The wallpaper has its own stationary layer. Only the controls and history travel.
  let entrySlide
  function stopEntry(){
    if(!entrySlide)return
-   const {animation,layout,base}=entrySlide
+   const {animations,layout,base}=entrySlide
    entrySlide=null
-   animation.cancel()
+   for(const a of animations)a.cancel()
    layout.classList.remove('enteringRoom')
    base?.remove()
  }
  function slideIn(main,placeholder){
    const layout=main.parentElement
    layout.classList.add('enteringRoom')
-   // Keep the original placeholder in place until the first thread covers it.
+   const animations=[]
+   const add=(node,frames,duration,easing='cubic-bezier(.22,.74,.24,1)')=>{
+     const a=node.animate(frames,{duration,easing,fill:'both'})
+     animations.push(a)
+     return a
+   }
+   const wide=main.clientWidth<layout.clientWidth-2
    let base
-   if(placeholder){
+   if(placeholder&&wide){
      base=document.createElement('div')
      base.className='roomBase'
+     base.dataset.wallpaper='default'
      base.inert=true
      base.setAttribute('aria-hidden','true')
      base.append(placeholder)
-     main.before(base)
+     main.querySelector(':scope>.paper').after(base)
+     add(placeholder,[{opacity:1,scale:'1'},{opacity:0,scale:'.96'}],138)
+     add(base,[{opacity:1},{opacity:0}],335,'cubic-bezier(.35,0,.2,1)')
+   }else if(!wide){
+     // The phone list stays underneath until the wallpaper is opaque.
+     const fade=add(main,[{opacity:0},{opacity:1}],220)
+     fade.finished.then(()=>{
+       if(entrySlide?.animations===animations)layout.classList.remove('enteringRoom')
+     },()=>{})
    }
-   const animation=main.animate([
-     {transform:'translate3d(100%,0,0)'},{transform:'translate3d(0,0,0)'}
-   ],{duration:320,easing:'cubic-bezier(.22,.74,.24,1)',fill:'backwards'})
-   entrySlide={animation,layout,base}
-   const finish=()=>{if(entrySlide?.animation===animation)stopEntry()}
+   const distance=wide?Math.min(218,main.clientWidth*.32):main.clientWidth*.72
+   const enter=(element,ratio,duration)=>{
+     if(!element||element.hidden)return
+     return add(element,[
+       {translate:Math.round(distance*ratio)+'px 0',opacity:0},
+       {opacity:1,offset:.66},
+       {translate:'0px 0',opacity:1}
+     ],duration,'cubic-bezier(.2,.82,.22,1)')
+   }
+   enter(main.querySelector('header'),.78,345)
+   enter(main.querySelector('footer'),.88,365)
+   enter(main.querySelector('.pinBar'),.82,355)
+   const animation=enter(main.querySelector('.feed'),1,385)
+   const current=entrySlide={animations,layout,base}
+   const finish=()=>{if(entrySlide===current)stopEntry()}
    animation.finished.then(finish,finish)
  }
  function showRoom(next,go,animate=true){
@@ -490,22 +1116,23 @@ function mountTeam(root,service,host={}){
    if(leaving){leaving.cancel();leaving=null}
    $('.layout').classList.remove('revealing')
    if(next){if(editRooms)setEditRooms(false);hub.showTab('chats',false)}
+   const reveal=animate&&next&&id&&next!==id?themes.snapshot($('main')):null
    remember();closeOverlay();release(true);id=next;presence.enter(id)
    const r=room(),el=$('main')
    const placeholder=entering&&el.querySelector(':scope>.teamPlaceholder')
    themes.refresh()
    $('.layout').classList.toggle('inside',!!r)
+   playback.refreshCaption()
    if(!r){id=null;el.innerHTML=teamPlaceholder(icon,'chats');refreshList();return}
    el.innerHTML=`<div class="paper"></div><header>${chatTop(r)}</header><div class="pinBar" hidden></div>
    <div class="batchHead" hidden></div>
    <div class="scroll feed" role="log" aria-label="Переписка"></div>${ib('bottom','К последним сообщениям','ArrowDown','toBottom glass')}
    <div class="batch" hidden></div><footer><div class="compose">
-   ${btn('plus','Прикрепить',icon('Paperclip',23)+icon('X',24),'ic glass plus')}
+   ${btn('plus','Прикрепить',icon('Paperclip',23)+icon('X',24),'ic glass plus','aria-haspopup="dialog" aria-expanded="false"')}
    <div class="write glass"><div class="refSpace"><div class="ref" hidden></div></div><textarea rows="1" class="entry" placeholder="Сообщение" aria-label="Сообщение" maxlength="4000"></textarea></div>
    <div class="recordArea" hidden></div>
    ${ib('mic','Записать голосовое','Mic','glass mic',22)}${ib('send','Отправить','ArrowUp','send',24)}</div>
-   <div class="attach" hidden></div>
-   <input type="file" class="upload" hidden><input type="file" class="camera" accept="image/*" capture="environment" hidden></footer>`
+   <input type="file" class="upload" multiple hidden><input type="file" class="camera" accept="image/*" capture="environment" hidden></footer>`
    refreshList()
    const input=$('.entry')
    const saved=storage.get(id);input.value=saved?.text||'';reply=saved?.reply||null
@@ -513,17 +1140,18 @@ function mountTeam(root,service,host={}){
    input.onblur=()=>presence.idle()
    input.onfocus=()=>closeAttach()
    input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();submit()}}
-   for(const node of $$('.upload,.camera'))node.onchange=()=>{const f=node.files?.[0];node.value='';if(f)choose(f)}
-   rec=wireRecorder({button:$('.mic'),host:$('.recordArea'),haptic,icon,onReady:(file,duration,round=false)=>{if(choose(file,!round,duration,round))submit()},onError:announce,onMode(mode,video){
+   for(const node of $$('.upload,.camera'))node.onchange=()=>{const files=Array.from(node.files||[]);node.value='';choosePhotos(files)}
+   rec=wireRecorder({button:$('.mic'),host:$('.recordArea'),haptic,icon,onReady:queueRecording,onError:announce,onMode(mode,video){
      presence.recording(mode==='recording'&&!video)
      const is=mode!=='idle'
-     if(is){closeAttach();stopTrack()}
-     $('.compose')?.classList.toggle('recording',is)
+     if(is){stopRoundFlight();closeAttach();stopTrack()}
+     $('.compose')?.classList.toggle('recording',is&&mode!=='discarding')
      if($('.recordArea'))$('.recordArea').hidden=!is
    }})
    const feed=$('.feed')
    atEnd=true
-   feed.onscroll=()=>{const d=gap();atEnd=d<44;$('.toBottom')?.classList.toggle('show',d>180);if(d<32)readLast()}
+   feed.addEventListener('pointerdown',stopLanding,{passive:true})
+   feed.onscroll=()=>{if(landing&&gap()>3)stopLanding();const d=gap();atEnd=d<44;$('.toBottom')?.classList.toggle('show',d>180);if(d<32)readLast()}
    feed.oncontextmenu=e=>{const row=e.target.closest('[data-mid]');if(row){e.preventDefault();gestures.reset();options(+row.dataset.mid)}}
    if(r.manualUnread)marks.delete(id)
    renderRef();fit();paint(true,!!go);syncUI()
@@ -533,6 +1161,7 @@ function mountTeam(root,service,host={}){
      if(atEnd)readLast()
    }
    if(entering&&el.animate)slideIn(el,placeholder)
+   else reveal?.()
    if(r.manualUnread&&!r.messages.length){
      const actor=me
      service.act({op:'markRoom',room:id,unread:false}).then(()=>{
@@ -550,26 +1179,128 @@ function mountTeam(root,service,host={}){
    if(reduced()||!main.animate){finishBack();return}
    $('.entry')?.blur()
    // A quick return may interrupt entry. Continue from the visible position.
+   if(main.clientWidth<main.parentElement.clientWidth-2){
+     const reverse=!entrySlide?.base
+     if(reverse){
+       stopEntry()
+       const template=document.createElement('template')
+       template.innerHTML=teamPlaceholder(icon,'chats')
+       slideIn(main,template.content.firstElementChild)
+     }
+     const slide=entrySlide
+     $('.layout').classList.add('revealing')
+     const animation=leaving=slide.animations.at(-1)
+     for(const a of slide.animations){
+       if(reverse)a.currentTime=a.effect.getComputedTiming().endTime
+       a.updatePlaybackRate(-1.22)
+       a.play()
+     }
+     try{await animation.finished}catch{}finally{
+       if(leaving===animation&&!destroyed){leaving=null;stopEntry();finishBack()}
+     }
+     return
+   }
    const start=getComputedStyle(main).transform
    stopEntry()
    $('.layout').classList.add('revealing')
    const animation=leaving=main.animate([
      {transform:start},{transform:'translate3d(100%,0,0)'}
-   ],{duration:300,easing:'cubic-bezier(.25,.65,.3,1)',fill:'both'})
+   ],{duration:325,easing:'cubic-bezier(.32,.32,.26,1)',fill:'both'})
    try{await animation.finished}catch{}finally{
      if(leaving===animation&&!destroyed){leaving=null;animation.cancel();finishBack()}
    }
  }
  function gap(){const f=$('.feed');return f?f.scrollHeight-f.clientHeight-f.scrollTop:0}
  function bottom(){const f=$('.feed');if(f)f.scrollTop=f.scrollHeight}
+ // Local messages and history share one vertical curve. A text message
+ // settles horizontally first. The list always owns the final layout.
+ const liftCurve='cubic-bezier(.17,.8,.24,1)'
+ const riseCurve=globalThis.CSS?.supports('animation-timing-function','linear(0,1)')
+   ?'linear(0,.075 5%,.239 10%,.426 15%,.6 20%,.742 25%,.85 30%,.925 35%,.973 40%,1 45%,1.021 55%,1.015 65%,1 100%)'
+   :liftCurve
+ const sendRise='cubic-bezier(.2,.82,.22,1)'
+ let sendOrigin=null,landing=null
+ function stopLanding(){
+   if(!landing)return
+   const {line,moves}=landing
+   landing=null
+   line.classList.remove('textArriving')
+   for(const a of moves)a.cancel()
+ }
+ function rememberSend(input,text){
+   if(reduced()||document.hidden||!text||gap()>48)return null
+   const feed=$('.feed'),source=input.getBoundingClientRect()
+   return {text,source,feed,scroll:feed.scrollTop}
+ }
+ // Animate the actual message once. Its inline links, line breaks, corner
+ // radii and tail are laid out by the feed before the very first frame.
+ function sendText(feed,line,bub,from){
+   const pane=feed.parentElement,frame=pane.getBoundingClientRect()
+   const to=bub.getBoundingClientRect()
+   if(!frame.width||!frame.height||!to.width||from.feed!==feed||!bub.querySelector('.words'))return false
+   const dx=Math.min(0,(from.source.left-to.left)*pane.offsetWidth/frame.width-11)
+   const dy=Math.max(14,Math.min(64,(from.source.top-to.top)*pane.offsetHeight/frame.height-6))
+   line.classList.add('textArriving')
+   const x=motion(bub,[{transform:'translateX('+dx+'px)'},{transform:'translateX(0px)'}],
+     250,{id:'send-x',easing:'cubic-bezier(.23,1,.32,1)'})
+   const y=motion(bub,[{translate:'0 '+dy+'px'},{translate:'0 0'}],
+     400,{id:'send-y',easing:sendRise})
+   const stamp=motion($('time',bub),[{opacity:0},{opacity:1}],150,{delay:150,fill:'backwards'})
+   const job=landing={line,moves:[x,y,stamp].filter(Boolean)}
+   const done=()=>{if(landing===job)stopLanding()}
+   y.finished.then(done,done)
+   return true
+ }
+ // A new CSS view timeline can be inactive until the next render step.
+ // Seed its unanimated colour at the final layout position so the browser
+ // never paints the default mid-tone for one frame after a feed update.
+ function primeTint(row,frame,rect){
+   const b=$('.bub',row)
+   if(!b||b.matches('.photoOnly,:has(.roundNote)'))return
+   const mine=row.classList.contains('self'),pivot=mine ? .48 : .54
+   const p=Math.max(0,Math.min(1,(frame.bottom-rect.top)/(frame.height+rect.height)))
+   const colors=mine?['--tEnd','--tMid','--tStart']:['--tBase','--tBubble','--tTop']
+   const k=p<pivot?0:1,weight=k?(p-pivot)/(1-pivot):p/pivot
+   b.style.backgroundColor='color-mix(in srgb,var('+colors[k]+'),var('+colors[k+1]+') '+weight*100+'%)'
+ }
+ function animateAppend(feed,oldIds,previousBottom,previousId,origin){
+   const rows=$$('.line',feed),previous=rows.find(row=>row.dataset.mid===previousId)
+   const offset=previous?(previousBottom-previous.getBoundingClientRect().bottom)*feed.offsetHeight/(feed.getBoundingClientRect().height||1):0
+   const boundary=feed.getBoundingClientRect()
+   const prime=CSS.supports('animation-timeline:view()')&&feed.parentElement.hasAttribute('data-wallpaper')
+   const local=origin&&rows.slice().reverse().find(row=>!oldIds.has(row.dataset.mid)&&row.classList.contains('self')&&
+      $('.words',row)?.textContent===origin.text)
+   for(const node of feed.children){
+     const rect=node.getBoundingClientRect()
+     if(rect.bottom+Math.max(0,offset)<boundary.top||rect.top>=boundary.bottom)continue
+     if(prime&&node.dataset.mid)primeTint(node,boundary,rect)
+     if(node.dataset.mid&&!oldIds.has(node.dataset.mid)&&(!previous||node.compareDocumentPosition(previous)&Node.DOCUMENT_POSITION_PRECEDING)){
+       const bub=$('.bub',node)
+       if(node===local&&sendText(feed,node,bub,origin))continue
+       const shift=Math.min(48,Math.max(12,rect.height*.62))
+       motion(node,[{translate:'0px '+shift+'px',opacity:0},{translate:'0px 0px',opacity:1}],365,{easing:riseCurve,id:'message-arrive'})
+     }else if(Math.abs(offset)>1&&Math.abs(offset)<boundary.height){
+       motion(node,[{translate:'0px '+offset+'px'},{translate:'0px 0px'}],local?400:365,{easing:local?sendRise:riseCurve,id:'history-rise'})
+     }
+   }
+ }
  function fit(){
   const t=$('.entry');if(!t)return
   const down=gap()<48
   t.style.height='auto';t.style.height=Math.min(116,t.scrollHeight)+'px'
   const have=!!(t.value.trim()||fileDraft||editing)
+  const previous=t._sendVisible
+  t._sendVisible=have
   $('.mic').disabled=!!host.isCallActive?.();$('.mic').hidden=have
   $('.send').hidden=!have;$('.send').disabled=sending||(!t.value.trim()&&!fileDraft)
   $('.plus').disabled=!!editing||sending
+  if(previous!==undefined&&previous!==have&&!rec?.active()){
+    const current=$(have?'.send':'.mic')
+    for(const node of [$('.send'),$('.mic')]){
+      for(const a of node.getAnimations())if(a.id==='compose-switch')a.cancel()
+    }
+    motion(current,[{scale:.68,opacity:.35},{scale:1.04,opacity:1,offset:.7},{scale:1,opacity:1}],220,{id:'compose-switch',easing:'ease-out'})
+  }
   if(down)bottom()
  }
  function renderRef(){
@@ -584,16 +1315,27 @@ function mountTeam(root,service,host={}){
       '<strong class="ell">'+esc(title)+'</strong>'+ell(text),'refSource')+
       ib('clear',editing?'Отменить изменение':'Отменить ответ','X','refClose',17)+'</div>'
   }
-  if(fileDraft){
+  if(fileDraft?.photos){
+    const photos=fileDraft.photos
+    html+='<div class="refLine refAttachment"><div class="refSource"><strong class="ell">Альбом · '+photos.length+' фото</strong><div class="refPhotos">'+
+      photos.map(({file},i)=>btn('dropPhoto:'+i,'Убрать фото '+(i+1)+' · '+file.name,'<img alt="">'+icon('X',16))).join('')+
+      '</div></div>'+ib(mid?'clearFile':'clear','Убрать альбом','X','refClose',17)+'</div>'
+  }else if(fileDraft){
     const f=fileDraft.file
     html+='<div class="refLine refAttachment"><div class="refSource"><strong class="ell">'+
       (fileDraft.voice?'Голосовое · '+duration(Math.round(fileDraft.duration)):'Вложение · '+bytes(f.size))+
       '</strong>'+ell(f.name)+'</div>'+ib(mid?'clearFile':'clear','Убрать вложение','X','refClose',17)+'</div>'
   }
-  if(row._content===html)return
+  if(row._content===html&&row._draft===fileDraft)return
+  row._draft=fileDraft
+  forgetThumbnails()
   const follow=gap()<48,start=space.offsetHeight
   space.getAnimations?.().forEach(a=>a.cancel())
   row._content=html;row.hidden=!html;row.innerHTML=html
+  $$('.refPhotos img',row).forEach((img,i)=>{
+    const url=URL.createObjectURL(fileDraft.photos[i].file)
+    thumbnailUrls.push(url);img.src=url
+  })
   const end=space.offsetHeight
   if(start!==end){
     const anim=motion(space,[{height:start+'px'},{height:end+'px'}],end>start?265:185)
@@ -607,22 +1349,117 @@ function mountTeam(root,service,host={}){
   }
   if(html)motion(row,[{opacity:.15,transform:'translateY(7px)'},{opacity:1,transform:'none'}],210)
  }
+ let thumbnailUrls=[]
+ function forgetThumbnails(){
+   for(const url of thumbnailUrls)URL.revokeObjectURL(url)
+   thumbnailUrls=[]
+ }
+ function choosePhotos(files){
+   if(!files.length)return
+   if(files.length===1)return choose(files[0])
+   closeAttach()
+   if(files.length>10)return announce('В альбом можно добавить до 10 фото')
+   if(files.some(f=>!f.type.startsWith('image/')))return announce('В альбом можно добавить только фотографии. Видео отправьте отдельно.')
+   if(files.some(f=>!f.size||f.size>20*1024*1024))return announce('Проверьте размер каждого фото. Максимум 20 МБ.')
+   fileDraft={photos:files.map(file=>({file})),file:files[0]}
+   nonce='';renderRef();fit()
+ }
+ function dropPhoto(index){
+   const list=fileDraft?.photos
+   if(!list||!list[index])return
+   list.splice(index,1)
+   if(list.length===1)fileDraft={...list[0],voice:false,duration:0,round:false}
+   else fileDraft.file=list[0].file
+   nonce='';renderRef();fit()
+ }
  function choose(f,voice=false,duration=0,round=false){
   closeAttach()
   if(!f.size||f.size>20*1024*1024){announce('Выберите непустой файл до 20 МБ');return false}
   fileDraft={file:f,voice,duration,round};nonce='';renderRef();fit();return true
  }
- function closeAttach(){const tray=$('.attach');if(tray){tray.hidden=true;$('.plus').classList.remove('turned')}}
+ // The sheet floats over the current thread. The OS grants access to the
+ // selected items only after the user chooses a source.
+ let attachment=null
+ function closeAttach(){if(modal==='attachment')closeOverlay()}
  function openAttach(){
-  const tray=$('.attach')
-  if(!tray.hidden)return closeAttach()
-  const down=gap()<48
-  $('.entry').blur();$('.plus').classList.add('turned')
-  tray.innerHTML=[['photos','Images','Фото и видео'],['camera','Camera','Камера'],['docs','File','Файл']].map(([a,i,t])=>btn(a,t,icon(i,24)+t)).join('')
-  tray.hidden=false;if(down)bottom()
+   if(modal||editing||rec?.active())return
+   const plus=$('.plus'),layer=$('.overlay'),room=$('main')
+   $('.entry').blur()
+   plus.classList.add('turned')
+   plus.setAttribute('aria-expanded','true')
+   const rows=[['photos','Images','Фото и видео'],['camera','Camera','Камера'],['docs','FileText','Файл'],['audioFile','Music','Аудио']]
+   const html='<div class="attachGrip" aria-hidden="true"></div>'+
+     rows.map(([action,glyph,label])=>btn(action,label,'<span class="sourceIcon">'+icon(glyph,22)+'</span>'+label,'sourceRow source-'+action)).join('')
+   dialog('attachment','Прикрепить',html)
+   const tray=$('.attach',layer)
+   const place=()=>{
+     const frame=layer.getBoundingClientRect(),at=plus.getBoundingClientRect(),area=room.getBoundingClientRect()
+     const narrow=area.width<=466
+     const width=narrow?area.width-24:344
+     const left=narrow?area.left+12:Math.max(area.left+12,Math.min(at.left,area.right-width-12))
+     const bottom=Math.min(Math.max(8,frame.bottom-at.top+9),Math.max(8,frame.height-255))
+     Object.assign(tray.style,{width:width+'px',left:left-frame.left+'px',bottom:bottom+'px',maxHeight:frame.height-bottom-8+'px'})
+   }
+   place()
+   const observer=new ResizeObserver(place)
+   observer.observe(room);observer.observe(plus.closest('footer'))
+   attachment={observer,plus,tray}
+   const pop=motion(tray,[{opacity:0,transform:'translateY(17px) scale(.8)'},{opacity:1,transform:'none'}],280)
+   motion(layer,[{opacity:0},{opacity:1}],160)
+   const buttons=$$('button',tray)
+   buttons[0].focus({preventScroll:true})
+   tray.onkeydown=e=>{
+     if(e.key==='Tab'||e.key==='ArrowDown'||e.key==='ArrowUp'){
+       e.preventDefault()
+       const dir=e.key==='ArrowUp'||e.shiftKey?-1:1
+       buttons[(buttons.indexOf(document.activeElement)+dir+buttons.length)%buttons.length].focus({preventScroll:true})
+     }
+   }
+   // The handle never competes with the system picker or with list gestures.
+   const grip=$('.attachGrip',tray)
+   let drag
+   grip.onpointerdown=e=>{
+     if(e.button||!e.isPrimary)return
+     pop?.cancel();grip.setPointerCapture(e.pointerId)
+     drag={id:e.pointerId,y:e.clientY,t:e.timeStamp}
+   }
+   grip.onpointermove=e=>{
+     if(e.pointerId!==drag?.id)return
+     const dy=e.clientY-drag.y
+     tray.style.transform='translateY('+(dy<0?dy*.12:dy*.77)+'px)'
+   }
+   grip.onpointerup=grip.onpointercancel=grip.onlostpointercapture=e=>{
+     if(e.pointerId!==drag?.id)return
+     const dy=e.clientY-drag.y,dt=e.timeStamp-drag.t
+     drag=null
+     if(e.type==='pointerup'&&(dy>52||dy>16&&dy>dt*.5))return closeAttach()
+     const from=tray.style.transform
+     tray.style.transform=''
+     if(from)motion(tray,[{transform:from},{transform:'none'}],250)
+   }
  }
-
-
+ function dismissAttachment(){
+   const {observer,plus,tray}=attachment
+   attachment=null;observer.disconnect()
+   plus.classList.remove('turned');plus.setAttribute('aria-expanded','false')
+   retireSheet(tray,'translateY(28px) scale(.88)')
+ }
+ // Release the modal synchronously, including for Safari's file picker.
+ function retireSheet(tray,to){
+   if(!reduced()&&tray?.isConnected){
+     const from=getComputedStyle(tray).transform
+     tray.inert=true
+     tray.getAnimations().forEach(a=>a.cancel())
+     const ghost=document.createElement('div')
+     ghost.className='sheetOut'
+     ghost.inert=true
+     for(const button of $$('button',tray))button.removeAttribute('data-action')
+     ghost.append(tray);$('.layout').append(ghost)
+     motion(tray,[{transform:from},{transform:to}],175,{easing:'cubic-bezier(.36,0,.7,.45)'})
+     const done=()=>ghost.remove()
+     motion(ghost,[{opacity:1},{opacity:0}],180,{easing:'ease-out'}).finished.then(done,done)
+   }
+ }
  const waveCache=new Map(), waveBars=40
  function waveform(file){
    const bars=file.waveform
@@ -634,14 +1471,190 @@ function mountTeam(root,service,host={}){
  const voiceIcon=playing=>playing?icon('Pause',23):
    '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.5 4.3Q5.5 2 7.5 3.2L20.9 11Q22.6 12 20.9 13L7.5 20.8Q5.5 22 5.5 19.7Z"/></svg>'
  const voiceTextIcon='<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11h7m-3.5-3.5L9 11l-3.5 3.5M12 15l3.35-8.5q.35-.9.7 0l3.35 8.5m-6.1-3h4.8"/></svg>'
+ // One opening gesture. The text node, player, range and playback progress stay intact.
+ const speechMotion=(()=>{
+  const running=new WeakMap()
+  const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)')
+  const close=el=>running.get(el)?.(true)
+  function open(el){
+    running.get(el)?.()
+    const text=el?.querySelector('.speech[aria-hidden="false"] .transcript')
+    if(!text?.animate||!text.isConnected||document.hidden||reduce?.matches)return
+    const effects=[],layers=[]
+    let timer,reveal
+    function stop(collapse){
+      if(running.get(el)!==stop)return
+      running.delete(el)
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange',stop)
+      reduce?.removeEventListener?.('change',stop)
+      // Keep the current soft edge through the 200 ms CSS fade. Canceling it on
+      // the same frame as a quick second tap would flash all the remaining text.
+      if(collapse===true&&reveal?.playState==='running'&&!document.hidden&&!reduce?.matches){
+        try{
+          reveal.pause()
+          const release=()=>{
+            if(running.get(el)!==release)return
+            running.delete(el)
+            clearTimeout(timer)
+            reveal.cancel()
+          }
+          running.set(el,release)
+          timer=setTimeout(release,225)
+        }catch{running.delete(el)}
+      }
+      for(const a of effects)if(a!==reveal||!running.has(el))a.cancel()
+      for(const node of layers)node.remove()
+    }
+    running.set(el,stop)
+    function play(node,frames,duration,delay=0){
+      const a=node.animate(frames,{duration,delay,fill:'backwards'})
+      if(node===text)reveal=a
+      effects.push(a)
+    }
+    try{
+      document.addEventListener('visibilitychange',stop)
+      reduce?.addEventListener?.('change',stop)
+      const style=getComputedStyle(text)
+      const height=text.clientHeight-parseFloat(style.paddingTop)-parseFloat(style.paddingBottom)
+      const rows=Math.max(1,Math.round(height/parseFloat(style.lineHeight))||1)
+      const rtl=style.direction==='rtl'
+      // Read all geometry before placing decorative layers. Only existing amplitudes are used.
+      const wave=el.querySelector('.audioRow .rail')
+      const source=wave?.querySelector('.peaks')
+      const bars=source?Array.from(source.children):[]
+      const masks=window.CSS?.supports?.('mask-position','50% 0')
+      if(masks&&bars.length){
+        const box=source.getBoundingClientRect(),row=text.getBoundingClientRect()
+        const stamp=el.querySelector('time')?.getBoundingClientRect()
+        const gap=getComputedStyle(source).columnGap
+        const mid=box.left+box.width*.65
+        const path=bars.map(node=>({node,rect:node.getBoundingClientRect()})).filter(({rect})=>
+           rect.left>=mid-6&&rect.right<=Math.min(mid+6,(stamp?.left??box.right)-6,box.right))
+        const dy=row.top-box.top,ox=source.offsetLeft,oy=source.offsetTop
+        const layer=(cls,items=[])=>{
+          const node=document.createElement('span')
+          node.className=cls
+          node.setAttribute('aria-hidden','true')
+          Object.assign(node.style,{columnGap:gap,left:ox+'px',top:oy+'px',width:box.width+'px'})
+          for(const i of items)node.append(i.cloneNode(false))
+          layers.push(node)
+          wave.append(node)
+          return node
+        }
+        play(layer('speechScan',bars),[
+          {opacity:0,maskPosition:'100% 0',transform:'none'},
+          {opacity:1,maskPosition:'76% 0',transform:'scaleY(1.17)',offset:.24},
+          {opacity:1,maskPosition:'24% 0',transform:'scaleY(1.17)',offset:.76},
+          {opacity:0,maskPosition:'0% 0',transform:'none'}
+        ],235)
+        // Let the highlighted bars descend through the gap beside the duration and merge into the rule.
+        if(path.length>=2){
+          const start=path[0].rect.left,end=path.at(-1).rect.right
+          const strip=layer('speechBridge',path.map(p=>p.node))
+          Object.assign(strip.style,{left:ox+start-box.left+'px',width:end-start+'px'})
+          const travel=dy-box.height/2
+          play(strip,[
+            {opacity:0,transform:'none'},
+            {opacity:1,transform:'translateY(7px) scaleY(.95)',offset:.2},
+            {opacity:.95,transform:'translateY('+travel*.85+'px) scaleY(.48)',offset:.74},
+            {opacity:0,transform:'translateY('+travel+'px) scale(2.2,.04)'}
+          ],154,106)
+        }
+        const rule=layer('speechRule')
+        Object.assign(rule.style,{left:ox+row.left-box.left+'px',width:row.width+'px',top:oy+dy+'px',
+           transformOrigin:(path.length>=2?mid-row.left:row.width/2)+'px center'})
+        play(rule,[
+          {opacity:0,transform:'scaleX(.02)'},
+          {opacity:.85,transform:'scaleX(.13)',offset:.12},
+          {opacity:.46,transform:'scaleX(.9)',offset:.46},
+          {opacity:0,transform:'none'}
+        ],360,211)
+      }
+      if(masks&&rows<=8){
+        // Each soft edge follows a line of the original, selectable text. No tokenization or text copies.
+        const lines=Array.from({length:rows},(_,i)=>i)
+        const stagger=Math.min(107,245/Math.max(1,rows-1))
+        const duration=268+stagger*(rows-1)
+        const maskImage=lines.map(()=>'linear-gradient('+(rtl?'270':'90')+'deg,#000 42%,transparent 56%)').join(',')
+        const maskSize='240% calc('+100/rows+'% + 1px)'
+        const frames=Array.from({length:17},(_,f)=>({
+          maskImage,maskSize,
+          maskPosition:lines.map(i=>{
+            const p=Math.min(1,Math.max(0,(f*duration/16-i*stagger)/268))
+            return ((rtl?p:1-p)*100).toFixed(2)+'% '+(100*i/Math.max(1,rows-1)).toFixed(2)+'%'
+          }).join(',')
+        }))
+        play(text,frames,duration,189)
+      }else{
+        // One bounded fade for very long messages and WebViews without masks.
+        play(text,[{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],250,92)
+      }
+      timer=setTimeout(stop,800)
+      Promise.all(effects.map(a=>a.finished)).then(stop,stop)
+    }catch{stop()}
+  }
+  return {open,close}
+ })()
+ function transcriptButton(m,extra=''){
+   return btn('transcript:'+m.id,'Расшифровать',voiceTextIcon+icon('ChevronUp',20),'letters'+extra,'aria-expanded="false"')
+ }
+ function transcriptRegion(m){
+   const text=messageTranscript(m.file)
+   if(!text){
+     const f=m.file
+     if(!f?.voice&&!f?.round)return ''
+     const status=f.asr==='queued'?'Распознаём речь…':f.asr==='failed'?'Не удалось разобрать речь.':
+       service.asrHint||'Распознавание речи отключено на сервере.'
+     return '<div class="speech" aria-hidden="true" inert><div><span class="transcript asrStatus" role="status">'+esc(status)+'</span></div></div>'
+   }
+   // The feed cache stays independent of expansion. Keep the same selectable
+   // text, media element, range and progress during rapid open/close gestures.
+   return '<div class="speech" aria-hidden="true" inert><div><span class="transcript" dir="auto">'+messageText(text,esc,externalSharing)+'</span></div></div>'
+ }
+ function setTranscript(key,open,animate=false){
+   const bubble=key.closest('.bub'),region=$('.speech',bubble),feed=bubble.closest('.feed')
+   if(!region||!feed)return
+   const follow=animate&&gap()<48
+   region.releaseFollow?.()
+   if(!open)speechMotion.close(bubble)
+   key.classList.toggle('on',open)
+   key.setAttribute('aria-expanded',String(open))
+   key.setAttribute('aria-label',open?'Свернуть текст':'Расшифровать')
+   region.inert=!open
+   region.setAttribute('aria-hidden',String(!open))
+   if(!animate)return
+   if(threadSearch.active())threadSearch.update()
+   if(!open)return
+   if(!$('.asrStatus',region))speechMotion.open(bubble)
+   // Follow the growing content only until the controls reach the top. A
+   // manual scroll or a second tap immediately gives control back to the user.
+   const controller=new AbortController()
+   let observer,timer
+   const done=region.releaseFollow=()=>{
+     controller.abort();observer?.disconnect();clearTimeout(timer);region.releaseFollow=null
+   }
+   const fitText=()=>{
+     if(controller.signal.aborted||!region.isConnected)return done()
+     const box=feed.getBoundingClientRect()
+     const roomAbove=bubble.getBoundingClientRect().top-box.top-5
+     const overflow=follow?feed.scrollHeight-feed.clientHeight-feed.scrollTop:region.getBoundingClientRect().bottom-box.bottom+10
+     if(overflow>0&&roomAbove>0)feed.scrollTop+=Math.min(roomAbove,overflow)
+   }
+   for(const event of ['pointerdown','wheel','touchstart','keydown'])feed.addEventListener(event,done,{passive:true,signal:controller.signal})
+   if(window.ResizeObserver&&!reduced()){
+     observer=new ResizeObserver(fitText)
+     observer.observe(region)
+     timer=setTimeout(done,390)
+   }else{fitText();done()}
+ }
  function voiceHtml(m){
-  const f=m.file,shown=openTexts.has(m.id), ready=!!f.transcript,live=track?.room===id&&track.id===m.id&&!track.audio.paused
-  const label=ready?(shown?'Свернуть текст':'Расшифровать'):({failed:'Не удалось распознать речь',off:'Расшифровка недоступна',queued:'Распознаём речь…'})[f.asr]||'Обработка…'
+  const f=m.file,live=track?.room===id&&track.id===m.id&&!track.audio.paused
   const wave=waveform(f)||Array(waveBars).fill(2)
   const controls=btn('play:'+m.id,live?'Пауза':'Воспроизвести',voiceIcon(live),'play')+
   `<div class="rail"><div class="peaks" aria-hidden="true">${wave.map(h=>`<i style="height:${h}px"></i>`).join('')}</div><input aria-label="Перемотка" type="range" min="0" max="1000" value="0" data-seek="${m.id}"><small>${duration(Math.round(f.duration||0))}</small></div>`+
-  (ready?btn('transcript:'+m.id,label,shown?icon('ChevronUp',20):voiceTextIcon,'letters '+(shown?'on':''),'aria-expanded="'+shown+'"'):'')
-  return `<div class="audioRow">${controls}${btn('rate:'+m.id,'Скорость воспроизведения',rate+'×','rate','hidden')}</div>${shown&&ready?`<div class="transcript">${messageText(f.transcript,esc,externalSharing)}</div>`:!ready?`<small class="asr">${label}</small>`:''}`
+  transcriptButton(m)
+  return `<div class="audioRow">${controls}${btn('rate:'+m.id,'Скорость воспроизведения',rate+'×','rate','aria-hidden="true" inert')}</div>`
  }
  // Decode once per visible voice note. Keep the waveform when playback stops or the feed repaints.
  async function decodeWave(file,blob,scene){
@@ -683,7 +1696,8 @@ function mountTeam(root,service,host={}){
       <span class="roundTime"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 6h2l4-3v10l-4-3H2Z" fill="currentColor" stroke="none"/><path d="m10.5 6 4 4m0-4-4 4"/></svg><small>${length}</small></span>`,
      'roundNote','data-note="'+m.id+'"')+
      '<input class="roundSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="Перемотка видеосообщения">'+
-     '<svg class="roundDial" aria-hidden="true" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48"/></svg></div>'
+     '<svg class="roundDial" aria-hidden="true" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48"/></svg>'+
+     transcriptButton(m,' roundLetters')+'</div>'
  }
  function roundDuration(key,v){
    return Number.isFinite(v.duration)&&v.duration>0?v.duration:msg(key.dataset.note)?.file?.duration||1
@@ -797,7 +1811,7 @@ function mountTeam(root,service,host={}){
      updateRound(key)
    }
  }
- function bindRounds(feed,previous){
+ function bindRounds(feed,previous,confirmed){
    roundObserver?.disconnect()
    for(let key of $$('.roundNote',feed)){
      const old=previous.get(key.dataset.note)
@@ -805,6 +1819,13 @@ function mountTeam(root,service,host={}){
        // Keep the same decoder and playback position across reactions and new messages.
        key.replaceWith(old);key=old
      }else{
+       // Reuse the local decoder, including when upload ends during the flight.
+       const pending=confirmed?.get(+key.dataset.note)
+       if(pending){
+         pending.onloadedmetadata=null
+         pending.loop=true
+         $('video',key).replaceWith(pending)
+       }
        const video=$('video',key),current=playback.current()
        if(current?.room===id&&current.id===+key.dataset.note&&current.file.round&&current.owned){
          playingRound=key
@@ -820,12 +1841,41 @@ function mountTeam(root,service,host={}){
    }
    if(playingRound&&!feed.contains(playingRound))stopTrack()
  }
- function fileHtml(m){
+ // One transport drives both the top player and the button in the current room.
+ let playingFile=null
+ function syncMusicFile(item){
+   const active=item?.music&&item.room===id&&!item.media.paused&&!item.media.ended
+     ?$('.feed [data-mid="'+item.id+'"] .musicFile'):null
+   if(playingFile===active)return
+   if(playingFile){
+     playingFile.classList.remove('filePlaying')
+     playingFile.setAttribute('aria-label','Воспроизвести '+playingFile.title)
+   }
+   playingFile=active
+   if(active){
+     active.classList.add('filePlaying')
+     active.setAttribute('aria-label','Пауза · '+active.title)
+   }
+ }
+ function fileTitle(name){
+   // Keep the extension readable in a narrow bubble. Both parts remain searchable.
+   const chars=Array.from(name)
+   if(chars.length<=18)return ell(name)
+   const suffix=chars.splice(-8).join('')
+   return '<span class="ell fileLong"><span>'+esc(chars.join(''))+'</span><span>'+esc(suffix)+'</span></span>'
+ }
+ function fileHtml(m,inlineStamp){
    const f=m.file,t=type(f);if(!f)return ''
    if(t==='voice')return voiceHtml(m)
    if(t==='video'&&f.round)return roundHtml(m)
    if(t==='image'||t==='video')return btn('view:'+m.id,'Открыть '+f.name,t==='video'?icon('CirclePlay',46):`<img loading="lazy" alt="${esc(f.name)}" data-img="${m.id}">`,'media')
-   return btn((t==='audio'?'view:':'save:')+m.id,f.name,icon(t==='audio'?'Music':'FileText',23)+`<span class="col">${ell(f.name)}<small>${bytes(f.size)}</small></span>`+icon(t==='audio'?'Play':'Download',17),'file')
+   const music=t==='audio',name=f.name||'Файл'
+   const glyphs=music?voiceIcon(false)+voiceIcon(true):icon('Download',22)+icon('FileText',23)
+   const meta=Number.isFinite(f.size)?(f.size<1024?f.size+' Б':bytes(f.size)):''
+   const control='<span class="fileDisc" aria-hidden="true">'+glyphs+'</span>'
+   const info='<span class="fileInfo">'+fileTitle(name)+'<span class="fileDetails"><small>'+meta+'</small>'+inlineStamp+'</span></span>'
+   return btn((music?'view:':'save:')+m.id,(music?'Воспроизвести ':'Сохранить ')+name,
+     control+info,'file '+(music?'musicFile':'documentFile'),'title="'+esc(name)+'"')
  }
  function folderCard(m){
    const f=db.folders?.find(f=>f.id===m.folder.id)
@@ -839,55 +1889,124 @@ function mountTeam(root,service,host={}){
    if(m.deleted)return ''
    return Object.entries(m.reactions||{}).filter(([,ids])=>ids.length).map(([emoji,ids])=>{
      const mine=ids.includes(me)
-     const faces=ids.length<=3?ids.map(uid=>ava(get(uid),24)).join(''):'<b>'+ids.length+'</b>'
+     const faces=ids.length<=3?ids.map(uid=>ava(get(uid),21)).join(''):'<b>'+ids.length+'</b>'
      const people=ids.length<=3?ids.map(uid=>uid===me?'Вы':get(uid).name).join(', '):String(ids.length)
      return btn('react:'+m.id+':'+emoji,emoji,'<span class="reactionIcon">'+esc(emoji)+'</span>'+faces,
        'react'+(mine?' mine':''),'aria-pressed="'+mine+'" aria-description="'+esc(people)+'"')
    }).join('')
  }
 
+ // Group by the server's batch key, never by date or identical send times.
+ // Keep the original file and message identifiers on every tile.
+ function albumRows(visible){
+   const rows=[]
+   for(const m of visible){
+     const key=m.album&&type(m.file)==='image'?m.album:null
+     const prev=rows.at(-1)
+     if(key&&prev?.album===key&&prev.author===m.author&&prev.photos?.length<10){
+       prev.photos.push(m)
+     }else rows.push(key?{...m,photos:[m]}:m)
+   }
+   return rows
+ }
+ function albumIds(mid){
+   const row=$('.feed [data-mid="'+mid+'"]')
+   const ids=row?$$('.mosaic [data-img]',row).map(n=>Number(n.dataset.img)):[]
+   return ids.length?ids:[mid]
+ }
+ function mosaic(photos){
+   const n=photos.length
+   // Keep the outer size stable as files decode. Portrait leads can span
+   // rows. A landscape lead uses the full width above two smaller photos.
+   const rows=[,,[2],[1,2],[2,2],[2,3],[3,3],[2,2,3],[2,3,3],[3,3,3],[2,3,2,3]][n]
+   let k=0
+   const tiles=rows.map(count=>photos.slice(k,k+=count).map(m=>
+     '<div class="tile" style="grid-column:span '+(6/count)+'">'+fileHtml(m,'')+'</div>').join('')).join('')
+   return '<div class="mosaic" role="group" aria-label="Альбом · '+n+' фото" data-count="'+n+'" style="--rows:'+rows.length+'">'+tiles+'</div>'
+ }
+ function placePhoto(img,url){
+   const box=img.closest('.mosaic')
+   if(box&&img===box.querySelector('img')&&['2','3','4'].includes(box.dataset.count)){
+     img.onload=()=>{
+       if(!box.isConnected||!img.naturalHeight)return
+       const ratio=img.naturalWidth/img.naturalHeight
+       box.classList.toggle('portraitLead',ratio<.84)
+       box.classList.toggle('wideLead',ratio>1.72)
+     }
+   }
+   img.src=url
+ }
  function bubble(r,m,prev,next){
-   const own=m.author===me,sender=get(m.author),first=prev?.author!==m.author||m.ts-prev.ts>180000,last=m.author!==next?.author||next?.ts-m.ts>180000
+   const own=m.author===me,sender=get(m.author),first=prev?.author!==m.author||m.ts-prev.ts>=600000,last=m.author!==next?.author||next?.ts-m.ts>=600000
    const ref=m.reply?msg(m.reply):null
    const mark=m.reply&&!ref?.deleted?btn('jump:'+m.reply,'К сообщению',`<strong>${esc(ref?get(ref.author).name:'Цитата')}</strong>${ell(ref?summary(ref):'Сообщение недоступно')}`,'quote'):''
-   const reacts=reactionRow(m)
+   const grouped=m.photos?.length>1
+   const reacts=grouped?m.photos.map(reactionRow).join(''):reactionRow(m)
    const stamp=`<time>${m.edited?'изм. ':''}${now(m.ts)}${tick(r,m)}</time>`
-   const metadata=reacts?`<div class="messageMeta"><div class="reactions">${reacts}</div>${stamp}</div>`:stamp
+   const kind=type(m.file)
+   const inlineStamp=(kind==='file'||kind==='audio')&&!m.text&&!reacts?stamp:''
+   const metadata=inlineStamp?'':reacts?`<div class="messageMeta"><div class="reactions">${reacts}</div>${stamp}</div>`:stamp
    const author=first&&group(r)&&!own
-   const txt=m.folder?mark+folderCard(m):mark+fileHtml(m)+(m.text?`<span class="words">${messageText(m.text,esc,externalSharing)}</span>`:'')
+   const photoOnly=type(m.file)==='image'&&!author&&!mark&&!m.text&&!reacts&&!m.forwarded
+   const txt=m.folder?mark+folderCard(m):mark+(grouped?mosaic(m.photos):fileHtml(m,inlineStamp))+(m.text?`<span class="words">${messageText(m.text,esc,externalSharing)}</span>`:'')
    return `<div class="line ${own?'self':''} ${last?'tail':''} ${first?'start':''} ${group(r)?'isGroup':''}" data-mid="${m.id}">
     ${group(r)&&!own&&last?btn('person:'+m.author,sender.name,ava(sender,29),'miniav'):''}
-    <div class="bub ${type(m.file)}">${author?`<b class="author">${esc(sender.name)}</b>`:''}${m.forwarded?'<span class="forwarded">'+icon('Forward',14)+'Переслано</span>':''}${txt}${metadata}${ib('options:'+m.id,'Действия с сообщением','Ellipsis','bubbleActions',16)}</div></div>`
+    <div class="bub ${kind==='file'?'document':kind}${photoOnly?' photoOnly':''}">${author?`<b class="author">${esc(sender.name)}</b>`:''}${m.forwarded?'<span class="forwarded">'+icon('Forward',14)+'Переслано</span>':''}${txt}${metadata}${transcriptRegion(m)}${ib('options:'+m.id,'Действия с сообщением','Ellipsis','bubbleActions',16)}</div></div>`
  }
- function paint(force=false,locating=false){
+ function paint(force=false,locating=false,confirmed){
    const r=room(),feed=$('.feed');if(!feed||!r)return
    const down=gap()<95,top=feed.scrollTop
-   const loaded=messages(r),list=loaded.filter(m=>!m.deleted)
+   const loaded=messages(r),list=albumRows(loaded.filter(m=>!m.deleted))
    let html=!service.demo&&!limit.has(id)&&loaded.length>=100?btn('older','Показать предыдущие','Предыдущие сообщения','older'):''
    list.forEach((m,i)=>{
-     if(!i||day(m.ts)!==day(list[i-1].ts))html+=`<div class="day">${day(m.ts)}</div>`
-     html+=bubble(r,m,list[i-1],list[i+1])
+     const label=day(m.ts),prev=list[i-1],next=list[i+1]
+     const newDay=!prev||label!==day(prev.ts)
+     if(newDay)html+=`<div class="day">${label}</div>`
+     html+=bubble(r,m,newDay?null:prev,next&&day(next.ts)===label?next:null)
    })
    html=html||empty('Сообщений пока нет','MessageCircle')
    if(force||html!==oldFeed){
     const remaining=new Set(list.map(m=>String(m.id))),edge=feed.getBoundingClientRect().top
     const pinned=$$('[data-mid]',feed).find(e=>remaining.has(e.dataset.mid)&&e.getBoundingClientRect().bottom>=edge)
     const offset=pinned?.getBoundingClientRect().top
-    const oldIds=new Set($$('[data-mid]',feed).map(e=>e.dataset.mid))
+    const oldRows=$$('[data-mid]',feed),oldIds=new Set(oldRows.map(e=>e.dataset.mid))
+    const previous=oldRows.at(-1),last=list.at(-1)
+    // Only append at the live end. History loads, edits, deletions and
+    // reactions must not replay arrival animations.
+    const arrival=!force&&!locating&&down&&!busy&&!modal&&!marked.size&&!leaving&&
+      !threadSearch.active()&&!themes.active()&&!document.hidden&&!reduced()&&last&&
+      !confirmed?.has(last.id)&&!oldIds.has(String(last.id))&&(!previous||remaining.has(previous.dataset.mid))
+    const origin=sendOrigin?.feed===feed&&Math.abs(sendOrigin.scroll-feed.scrollTop)<3?sendOrigin:null
+    const previousBottom=arrival&&previous?.getBoundingClientRect().bottom
+    stopLanding()
+    const awaiting=new Set($$('.speech[aria-hidden="false"] .asrStatus',feed).map(el=>el.closest('[data-mid]').dataset.mid))
     const previousRounds=new Map($$('.roundNote',feed).map(el=>[el.dataset.note,el]))
     oldFeed=html;feed.innerHTML=html
-    bindRounds(feed,previousRounds)
+    updateOutbox()
+    if(openTexts.size)for(const button of $$('.letters',feed)){
+      const row=button.closest('[data-mid]')
+      if(openTexts.has(+row.dataset.mid)){
+        setTranscript(button,true)
+        if(awaiting.has(row.dataset.mid)&&!$('.asrStatus',row))speechMotion.open(button.closest('.bub'))
+      }
+    }
+    bindRounds(feed,previousRounds,confirmed)
+    syncMusicFile(playback.current())
+    for(const doc of $$('.documentFile',feed)){
+      if(blobUrls.has(msg(+doc.closest('[data-mid]').dataset.mid)?.file?.id))doc.classList.add('fileReady')
+    }
     // A snapshot can replace the source row while its menu is still open.
     if(modal==='options')$('[data-mid="'+menuId+'"]',feed)?.classList.add('menuSource')
     waveObserver?.disconnect()
     if(waveObserver)for(const seek of $$('[data-seek]',feed))waveObserver.observe(seek)
-    if(!force)for(const e of $$('[data-mid]',feed))if(!oldIds.has(e.dataset.mid))e.classList.add('newMessage')
     for(const img of $$('img[data-img]',feed)){
-      const f=msg(img.dataset.img)?.file;if(f)getUrl(f).then(url=>{if(img.isConnected)img.src=url}).catch(()=>{})
+      const f=msg(img.dataset.img)?.file;if(f)getUrl(f).then(url=>{if(img.isConnected)placePhoto(img,url)}).catch(()=>{})
     }
     updatePlay()
     if(!locating&&(force||down))bottom()
     else if(pinned){const target=$('[data-mid="'+pinned.dataset.mid+'"]');feed.scrollTop=target?top+(target.getBoundingClientRect().top-offset):top}
+    if(roundFlight)alignRoundFlight()
+    else if(arrival)animateAppend(feed,oldIds,previousBottom,previous?.dataset.mid,origin)
     if(marked.size)renderPick()
     if(!locating&&(force||down))readLast()
    }
@@ -905,7 +2024,7 @@ function mountTeam(root,service,host={}){
    }).catch(()=>marks.delete(rid))
  }
  function jump(mid,pattern){
-   const n=$('.feed [data-mid="'+mid+'"]')
+   const n=$('.feed [data-mid="'+mid+'"]')||$('.feed [data-img="'+mid+'"]')?.closest('.line')
    if(!n)return announce('Сообщение недоступно')
    const feed=$('.feed'),box=feed.getBoundingClientRect()
    let focus=n
@@ -958,7 +2077,10 @@ function mountTeam(root,service,host={}){
    $('small',el).textContent=duration(Math.round(Math.max(0,sec-a.currentTime)))
    const speed=$('.rate',el.parentElement)
    if(speed){
-    speed.hidden=a.paused
+    if(speed.inert!==a.paused){
+      speed.inert=a.paused
+      speed.setAttribute('aria-hidden',String(a.paused))
+    }
     if(speed.textContent!==rate+'×')speed.textContent=rate+'×'
     speed.setAttribute('aria-label','Скорость воспроизведения '+rate+'×')
    }
@@ -981,6 +2103,7 @@ function mountTeam(root,service,host={}){
    if(!current)return
    const r=db.rooms.find(x=>x.id===current.room)
    if(!r||r.hidden||current.id<=Number(r.since?.[me]||0))return stopTrack()
+   playback.refreshCaption()
    const check=m=>{
      if(playback.current()===current&&(!m||m.deleted||m.file?.id!==current.file.id))stopTrack()
    }
@@ -1004,11 +2127,76 @@ function mountTeam(root,service,host={}){
    if(groupProfile.editing())closeOverlay()
    if(groupProfile.active())$('.groupProfile').inert=true
    const layer=$('.overlay');modal=name;layer.hidden=false;layer.className='overlay '+(small?'small':'')
-   layer.innerHTML=`<section class="panel" role="dialog" aria-modal="true" aria-label="${esc(label)}"><div class="panelTop"><h2>${esc(label)}</h2>${ib('close','Закрыть','X','quiet',18)}</div>${html}</section>`
+   if(name==='erase')layer.innerHTML=`<section class="eraseSheet" role="alertdialog" aria-modal="true" aria-label="${esc(label)}">${html}</section>`
+   else if(name==='attachment')layer.innerHTML=`<section class="attach glass" role="dialog" aria-modal="true" aria-label="${esc(label)}">${html}</section>`
+   else layer.innerHTML=`<section class="panel" role="dialog" aria-modal="true" aria-label="${esc(label)}"><div class="panelTop"><h2>${esc(label)}</h2>${ib('close','Закрыть','X','quiet',18)}</div>${html}</section>`
    $('.inbox').inert=true;$('main').inert=true;$('.hubPane').inert=true;$('.hubDock').inert=true
    $('.opt button,.panelTop button',layer)?.focus({preventScroll:true})
  }
- function closeOverlay(resumeRound=true){
+ // An exiting menu releases interaction immediately. Only the two controls
+ // travel back to the message, never another copy of the message or its media.
+ function dismissControls(lift,returnY,ms){
+   const menu=lift.parentElement,layer=menu.parentElement,frame=root.getBoundingClientRect()
+   const panels=[$('.emoji',menu),$('.opt',menu)].filter(n=>n&&!n.hidden).map(n=>({
+     n,rect:n.getBoundingClientRect(),opacity:getComputedStyle(n).opacity
+   }))
+   const ghost=document.createElement('div')
+   ghost.className='reactionAway'+(menu.classList.contains('right')?' right':'')+(menu.classList.contains('side')?' horizontal':'')
+   ghost.inert=true
+   ghost.setAttribute('aria-hidden','true')
+   const opacity=getComputedStyle(layer).opacity
+   root.append(ghost)
+   for(const {n:original,rect,opacity} of panels){
+     if(!rect.width||!rect.height)continue
+     const n=original.cloneNode(true),strip=n.classList.contains('emoji')
+     const scale=rect.width/original.offsetWidth,sy=rect.height/original.offsetHeight
+     const left=rect.left-frame.left,top=rect.top-frame.top
+     const width=original.offsetWidth,height=original.offsetHeight
+     for(const button of $$('[data-action]',n))button.removeAttribute('data-action')
+     Object.assign(n.style,{position:'absolute',left:left+'px',top:top+'px',width:width+'px',height:height+'px',
+       maxHeight:'none',transformOrigin:'0 0'})
+     ghost.append(n);n.scrollTop=original.scrollTop
+     const endScale=strip ? .67 : .2
+     const pivot=strip?(ghost.classList.contains('right') ? .88 : .12):.5
+     const x=rect.width*pivot*(1-endScale)
+     const y=returnY+(strip?rect.height*(1-endScale):0)
+     motion(n,[{opacity,transform:'scale('+scale+','+sy+')'},
+       {opacity:0,transform:'translate('+x+'px,'+y+'px) scale('+scale*endScale+','+sy*endScale+')'}],
+       ms,{easing:'cubic-bezier(.27,.05,.32,1)',fill:'forwards'})
+   }
+   const end=()=>ghost.remove()
+   motion(ghost,[{opacity},{opacity:0}],ms,{easing:'ease-out'}).finished.then(end,end)
+ }
+ function flyReaction(source,chip,emoji){
+   const icon=$('.reactionIcon',chip),end=icon.getBoundingClientRect()
+   const frame=root.getBoundingClientRect(),clip=chip.closest('.feed').getBoundingClientRect()
+   const cx=end.left+end.width/2,cy=end.top+end.height/2
+   if(!end.width||cy<clip.top||cy>clip.bottom||cx<clip.left||cx>clip.right)return false
+   const x=source.left+source.width/2,y=source.top+source.height/2
+   const token=document.createElement('span')
+   token.className='reactionFlight';token.textContent=emoji;token.inert=true
+   token.setAttribute('aria-hidden','true')
+   token.style.left=(x-frame.left)+'px';token.style.top=(y-frame.top)+'px'
+   root.append(token)
+   // Sampling by time also covers a perfectly vertical trajectory.
+   const rise=Math.min(30,Math.max(0,y-frame.top-15))
+   const path=Array.from({length:11},(_,i)=>{
+     const t=i/10,dx=(cx-x)*t,dy=(cy-y)*t-4*t*(1-t)*(rise+Math.max(0,cy-y)*.5)
+     const scale=1+.22*Math.sin(t*Math.PI)-.36*t*t
+     return {transform:'translate('+dx+'px,'+dy+'px) scale('+scale+')'}
+   })
+   const hidden=motion(icon,[{opacity:0},{opacity:0}],200,{fill:'both'})
+   const flight=motion(token,path,200,{easing:'linear'})
+   const clear=()=>{token.remove();hidden.cancel()}
+   flight.finished.then(()=>{
+     clear()
+     if(!icon.isConnected||!root.contains(icon)||modal||destroyed)return
+     motion(icon,[{opacity:.3,transform:'scale(.64)'},{opacity:1,transform:'none'}],120)
+     motion(chip,[{transform:'scale(.97)'},{transform:'scale(1.055)',offset:.42},{transform:'none'}],210)
+   },clear)
+   return true
+ }
+ function closeOverlay(resumeRound=true,dismissMs=200){
    if(modal==='invites'){
      inviteExit?.cancel();inviteExit=null
      const stage=$('.invStage')
@@ -1020,22 +2208,34 @@ function mountTeam(root,service,host={}){
    if(modal==='options'){
      $('.feed .menuSource')?.classList.remove('menuSource')
      const original=$('.feed [data-mid="'+menuId+'"] .bub'),lift=$('.lifted')
+     if(original&&lift&&!reduced()&&!destroyed){
+       const end=(roundLift?.key||original).getBoundingClientRect()
+       dismissControls(lift,end.top-lift.getBoundingClientRect().top,dismissMs)
+     }
      if(roundLift){
        const key=roundLift.key
-       if(key.isConnected&&lift&&!reduced())moveRoundLift(key,lift.getBoundingClientRect(),key.getBoundingClientRect(),195)
+       if(key.isConnected&&lift&&!reduced())moveRoundLift(key,lift.getBoundingClientRect(),key.getBoundingClientRect(),dismissMs)
        releaseRoundLift(resumeRound||$('video',key).muted)
      }else if(original&&lift&&!reduced()){
        const start=lift.getBoundingClientRect(),end=original.getBoundingClientRect()
        const dx=lift.classList.contains('self')?start.right-end.right:start.left-end.left
-       const dy=Math.max(-130,Math.min(130,start.top-end.top))
-       motion(original,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],195)
+       const dy=start.top-end.top
+       motion(original,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],dismissMs)
      }
    }
+   if(modal==='photos')gallery.reset()
    if(modal==='media')keepVideo($('.overlay .preview video'))
+   if(modal==='erase'){
+     eraseIntent=null
+     retireSheet($('.overlay .eraseSheet'),'translateY(65%)')
+   }
+   const restoreClip=attachment?.plus
+   if(attachment)dismissAttachment()
    const layer=$('.overlay');layer.hidden=true;layer.replaceChildren()
    groupProfile.restore()
    if(groupProfile.active())$('.groupProfile').inert=false
    $('.inbox').inert=false;$('main').inert=groupProfile.active();$('.hubPane').inert=false;$('.hubDock').inert=false;modal='';menuId=null;query=''
+   restoreClip?.focus({preventScroll:true})
  }
  function person(u,action,right='',note=''){
    const label=note||role(u)
@@ -1085,7 +2285,7 @@ function mountTeam(root,service,host={}){
        target?.focus({preventScroll:true})
      }
    }
-   const anim=animate&&motion(el,[{transform:'none'},{transform:'translateX(100%)'}],265)
+   const anim=animate&&teamPageMotion(motion,el,true)
    if(anim)anim.finished.then(done,done);else done()
  }
  function leaveInvites(){
@@ -1098,7 +2298,7 @@ function mountTeam(root,service,host={}){
      closeOverlay();readLast()
      $('.invBundle')?.focus({preventScroll:true})
    }
-   inviteExit=motion(stage,[{transform:'none'},{transform:'translateX(100%)'}],265)
+   inviteExit=teamPageMotion(motion,stage,true)
    if(inviteExit)inviteExit.finished.then(done,()=>{})
    else done()
  }
@@ -1119,7 +2319,7 @@ function mountTeam(root,service,host={}){
    $('.invStage').append(el)
    stopTrack()
    el.focus({preventScroll:true})
-   if(!direct)motion(el,[{transform:'translateX(100%)'},{transform:'none'}],305)
+   if(!direct)teamPageMotion(motion,el)
    const log=$('.previewLog',el),bar=$('.invDecision',el)
    data.follow=true
    log.onscroll=()=>{data.follow=log.scrollHeight-log.scrollTop-log.clientHeight<48}
@@ -1179,8 +2379,9 @@ function mountTeam(root,service,host={}){
      stage.innerHTML='<section class="invQueue" tabindex="-1" aria-label="Приглашения"'+(single?' hidden':'')+'>'+
        (single?'':'<div class="invQueueTop">'+ib('queueBack','К чатам','ChevronLeft','glass',23)+'<h2>Приглашения</h2></div>')+html+'</section>'
      $('main').inert=true
-     motion(stage,[{transform:'translateX(100%)'},{transform:'none'}],305)
-     if(single)return previewInvite(db.invites[0].id,true)
+     const preview=single&&previewInvite(db.invites[0].id,true)
+     teamPageMotion(motion,stage)
+     if(single)return preview
      $('.invQueue').focus({preventScroll:true})
      return
    }
@@ -1234,13 +2435,13 @@ function mountTeam(root,service,host={}){
    target.append(spark)
    spark.animate([{opacity:0,transform:'translateY(4px) scale(.5)'},{opacity:1,transform:'translateY(-13px) scale(1.13) rotate(-8deg)',offset:.35},{opacity:0,transform:'translateY(-32px) scale(.8)'}],{duration:510,easing:'ease-out'}).finished.then(()=>spark.remove(),()=>spark.remove())
  }
- function respond(mid){
+ function respond(mid,feedback=true){
    if(!msg(mid)||msg(mid).deleted||rec?.active()||sending||marked.size)return
    if(editing)cancelReference()
    const down=gap()<48
    reply=mid;nonce='';renderRef();remember();$('.entry').focus({preventScroll:true})
    if(down)bottom()
-   haptic()
+   if(feedback)haptic()
  }
  function cancelReference(part){
    if(sending)return
@@ -1290,7 +2491,12 @@ function mountTeam(root,service,host={}){
    const r=room(),el=$('header .who')
    if(r&&el){
      const html=subtitle(r)
-     if(el.dataset.status!==html){el.dataset.status=html;el.innerHTML=html;motion(el,[{opacity:.28},{opacity:1}],160)}
+     // The initial status is already present in chatTop. Animate only later changes.
+     if(el.dataset.status===undefined)el.dataset.status=html
+     else if(el.dataset.status!==html){
+       el.dataset.status=html;el.innerHTML=html
+       motion(el,[{opacity:.28},{opacity:1}],160)
+     }
    }
    groupProfile?.update()
  }
@@ -1307,8 +2513,9 @@ function mountTeam(root,service,host={}){
  function motion(el,frames,duration=265,extra={}){
    if(el&&!reduced())return el.animate(frames,{duration,easing:glide,...extra})
  }
- function pulseReaction(mid,emoji){
+ function pulseReaction(mid,emoji,source){
    const el=$$('[data-mid="'+mid+'"] .react.mine').find(n=>n.getAttribute('aria-label')===emoji)
+   if(source&&el&&!reduced()&&flyReaction(source,el,emoji))return
    motion(el,[{transform:'scale(.64)'},{transform:'scale(1.13)',offset:.52},{transform:'scale(1)'}],340)
  }
  function renderPins(){
@@ -1333,12 +2540,54 @@ function mountTeam(root,service,host={}){
  }
  function togglePick(mid){
    if(busy||sending||rec?.active()||!msg(mid)||msg(mid).deleted)return
-   if(marked.has(mid))marked.delete(mid)
-   else if(marked.size<20)marked.add(mid)
+   const ids=albumIds(mid)
+   if(marked.has(mid))ids.forEach(k=>marked.delete(k))
+   else if(marked.size+ids.length<=20)ids.forEach(k=>marked.add(k))
    else return announce('Можно выбрать до 20 сообщений')
    haptic();renderPick()
  }
- function renderPick(){
+ // A drag previews a range from one fixed anchor. Leaving a row on the
+ // return journey restores its original check state, including preselected rows.
+ function selectRange(anchor){
+   if(!marked.size||busy||sending||modal||rec?.active()||!room())return
+   const gen=sceneGeneration,base=new Set(marked),adding=!base.has(anchor)
+   const ids=$$('.feed .line').map(row=>+row.dataset.mid)
+   const start=ids.indexOf(anchor)
+   if(start<0)return
+   let preview=base,warned=false
+   const valid=()=>!destroyed&&gen===sceneGeneration&&marked.size===base.size&&[...base].every(k=>marked.has(k))
+   return {
+     move(mid){
+       if(!valid())return
+       const last=ids.indexOf(mid),step=last<start?-1:1
+       if(last<0)return
+       const next=new Set(base)
+       for(let i=start;i!==last+step;i+=step){
+         const group=albumIds(ids[i])
+         if(!adding)group.forEach(k=>next.delete(k))
+         else if(!next.has(ids[i])){
+           if(next.size+group.length>20){
+             if(!warned)announce('Можно выбрать до 20 сообщений')
+             warned=true;break
+           }
+           group.forEach(k=>next.add(k))
+         }
+       }
+       if(next.size===preview.size&&[...next].every(k=>preview.has(k)))return
+       preview=next
+       haptic();renderPick(preview)
+     },
+     end(cancel){
+       if(!valid())return
+       if(!cancel&&!busy&&!sending&&!modal&&!rec?.active()){
+         marked.clear()
+         for(const k of preview)marked.add(k)
+       }
+       renderPick()
+     }
+   }
+ }
+ function renderPick(selection=marked){
    const main=$('main'),tray=$('.batch'),head=$('.batchHead')
    if(!tray||!head)return
    for(const k of marked)if(!msg(k)||msg(k).deleted)marked.delete(k)
@@ -1355,27 +2604,59 @@ function mountTeam(root,service,host={}){
        btn('shareMany','Поделиться выбранными',share,'ic glass')+ib('forwardMany','Переслать выбранные','Forward','glass',24)
    }
    main.classList.toggle('selecting',active)
+   let entries
    for(const row of $$('.feed .line')){
-     const id=+row.dataset.mid,chosen=marked.has(id)
+     const id=+row.dataset.mid,chosen=selection.has(id)
      row.classList.toggle('isPicked',chosen)
      let button=$('.pickMark',row)
-     if(!active){button?.remove();$('.bub',row).inert=false;continue}
-     $('.bub',row).inert=true
-     if(!button){
-       row.insertAdjacentHTML('beforeend',btn('pick:'+id,'Выбрать сообщение','<i>'+icon('Check',14)+'</i>','pickMark'))
-       button=$('.pickMark',row)
+     if(!active){
+       if(button)button.inert=true
+       $('.bub',row).inert=false
+       continue
      }
+     if(!button){
+       $('.bub',row).inert=true
+       entries??=new Map(messages(room()).map(m=>[m.id,m]))
+       const m=entries.get(id)
+       if(!m)continue
+       const name='Выбрать сообщение · '+get(m.author).name+' · '+now(m.ts)+' · '+summary(m).slice(0,80)
+       const check='<i aria-hidden="true"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path pathLength="1" d="M2.8 8.3 6.2 11.6 13.2 4.7"/></svg></i>'
+       row.insertAdjacentHTML('beforeend',btn('pick:'+id,name,check,'pickMark'))
+       button=$('.pickMark',row)
+     }else if(button.inert){
+       button.inert=false
+       $('.bub',row).inert=true
+     }else if(button.getAttribute('aria-pressed')===String(chosen))continue
+     const wasChecked=button.getAttribute('aria-pressed')==='true'
      button.setAttribute('aria-pressed',String(chosen))
+     if(chosen||wasChecked){
+       const disc=$('i',button),duration=chosen?310:210
+       const frames=[{transform:'scale(1)',easing:'ease-out'},{transform:'scale(.9)',offset:80/duration,easing:'ease-out'}]
+       if(chosen)frames.push({transform:'scale(1.1)',offset:210/duration,easing:'ease-in'})
+       frames.push({transform:'scale(1)'})
+       motion(disc,frames,duration,{easing:'linear'})
+     }
    }
    head.hidden=tray.hidden=!active
-   if(!active){tray.replaceChildren();head.replaceChildren();fit();if(follow)bottom();return}
-   const mine=[...marked].every(k=>msg(k)?.author===me)
-   const hasFolder=[...marked].some(k=>msg(k)?.folder)
+   if(entering)$('[data-action=cancelPick]',head).focus({preventScroll:true})
+   if(!active){
+     tray.replaceChildren();head.replaceChildren();fit();if(follow)bottom()
+     const retiring=$$('.feed .pickMark[inert]')
+     const remove=()=>{for(const b of retiring)if(b.inert)b.remove()}
+     const fade=retiring[0]?.getAnimations().find(a=>a.transitionProperty==='opacity')
+     if(fade)fade.finished.then(remove,remove)
+     else remove()
+     motion($('main>header'),[{translate:'0 -6px',opacity:0},{translate:'0 0',opacity:1}],200)
+     motion($('main>footer'),[{translate:'0 6px',opacity:0},{translate:'0 0',opacity:1}],200)
+     return
+   }
+   const mine=!!selection.size&&[...selection].every(k=>msg(k)?.author===me)
+   const hasFolder=!selection.size||[...selection].some(k=>msg(k)?.folder)
    for(const b of $$('[data-action=forwardMany],[data-action=shareMany]',tray))b.disabled=hasFolder
    const erase=$('[data-action="eraseMany"]',tray)
    erase.disabled=!mine
    erase.setAttribute('aria-label',mine?'Удалить выбранные':'Можно удалить только свои сообщения')
-   const count=$('strong',head),label='Выбрано · '+marked.size
+   const count=$('strong',head),label='Выбрано · '+selection.size
    if(count.textContent!==label){
      count.textContent=label
      if(!entering)motion(count,[{transform:'scale(.96)'},{transform:'scale(1.02)'},{transform:'none'}],190)
@@ -1493,19 +2774,58 @@ function mountTeam(root,service,host={}){
      if(row){
        const feed=$('.feed'),box=feed.getBoundingClientRect(),item=row.getBoundingClientRect()
        if(item.top<box.top&&item.bottom<box.bottom)feed.scrollTop+=item.bottom-box.bottom+8
-       motion($('.bub',row),[{transform:'translateY(8px)'},{transform:'none'}],230)
+       motion($('.bub',row),[{transform:'translateY(4px)'},{transform:'none'}],230)
      }
    }finally{if(modal==='forward')syncDest()}
  }
+ // Freeze the exact scope shown in the confirmation. A refreshed selection
+ // must never silently change which messages the destructive action targets.
+ let eraseIntent=null
+ function askErase(mid){
+   const bulk=mid==null,ids=bulk?[...marked]:albumIds(mid)
+   if(!ids.length||!ids.every(key=>msg(key)?.author===me&&!msg(key).deleted))return
+   const count=ids.length
+   const noun=new Intl.PluralRules('ru').select(count)
+   const scope=!bulk&&count>1?'альбом':count===1?'сообщение':
+     count+' '+({one:'сообщение',few:'сообщения',many:'сообщений'})[noun]
+   const label='Удалить '+scope+' у всех'
+   const action=bulk?'eraseConfirm':'removeMsg:'+mid
+   eraseIntent={ids,action,bulk,room:id,actor:me}
+   dialog('erase',label,btn(action,label,label,'glass eraseDestructive')+btn('close','Отмена','Отмена','glass eraseCancel'))
+   const sheet=$('.overlay .eraseSheet'),cancel=$('.eraseCancel',sheet)
+   sheet.onkeydown=e=>{
+     if(e.key!=='Tab')return
+     e.preventDefault()
+     const target=document.activeElement===cancel?$('.eraseDestructive',sheet):cancel
+     target.focus({preventScroll:true})
+   }
+   cancel.focus({preventScroll:true})
+   motion($('.overlay'),[{opacity:0},{opacity:1}],160)
+   motion(sheet,[{transform:'translateY(calc(100% + 24px))'},{transform:'none'}],335)
+ }
+ async function confirmErase(node){
+   const plan=eraseIntent
+   if(modal!=='erase'||!plan||plan.action!==node?.dataset.action||!node.closest('.overlay'))return
+   if(id!==plan.room||me!==plan.actor||plan.ids.some(key=>msg(key)?.author!==me||msg(key).deleted||
+      (plan.bulk&&!marked.has(key)))){
+     closeOverlay()
+     return announce('Список сообщений изменился. Выберите сообщения ещё раз.')
+   }
+   await erase(plan.ids,plan.bulk||plan.ids.length>1)
+ }
+ const localRemovals=new Set()
  async function erase(ids,bulk=false){
    const gen=sceneGeneration
    if(!ids.length||!ids.every(mid=>msg(mid)?.author===me))return
    const snapshot=dissolve.capture($('.feed'),ids)
-   const result=await act(bulk?'deleteMany':'delete',bulk?{ids}:{id:ids[0]})
+   let result
+   ids.forEach(mid=>localRemovals.add(mid))
+   try{result=await act(bulk?'deleteMany':'delete',bulk?{ids}:{id:ids[0]})}
+   finally{ids.forEach(mid=>localRemovals.delete(mid))}
    if(result?.ok===false||destroyed||gen!==sceneGeneration||ids.some(mid=>{const m=msg(mid);return m&&!m.deleted}))return
    clearPick();dissolve.play(snapshot)
  }
- function palette(mid){
+ function palette(mid,initial){
    const m=msg(mid),box=$('.emoji'),all=['❤️','🙈','🙊','🤝','🔥','😘','👍','😂','👏','🙏','🥰','👀','🎉','😮','😢','💯','✅','👌','🤔','😁','🤩','⚡','💪','🫡','🚀','🤣','💔','🤗','😎','✨','😴','💋']
    const columns=Math.max(5,Math.min(8,Math.floor((box.clientWidth-8)/42)))
    const list=all.slice(0,paletteOpen?columns*Math.ceil(24/columns)-1:columns-1)
@@ -1514,7 +2834,16 @@ function mountTeam(root,service,host={}){
     ib('palette',paletteOpen?'Свернуть реакции':'Ещё реакции',paletteOpen?'ChevronUp':'ChevronDown','moreEmoji',16)
    box.classList.toggle('expanded',paletteOpen)
    if(paletteOpen)box.prepend(box.lastElementChild)
-   $$('.emoji button').forEach((el,i)=>motion(el,[{opacity:0,transform:'translateY(4px) scale(.56)'},{opacity:1,transform:'translateY(-2px) scale(1.13)',offset:.66},{opacity:1,transform:'none'}],235,{delay:Math.min(i*17,145),fill:'backwards'}))
+   if(reduced())return
+   const anchor=box.closest('.right') ? .88 : .12
+   for(const [index,el] of $$('.emoji button',box.parentElement).entries()){
+     const more=el.classList.contains('moreEmoji')
+     if(!initial&&(!paletteOpen||index<columns))continue
+     const x=(el.offsetLeft+el.offsetWidth/2)/box.clientWidth
+     const delay=initial?10+Math.abs(x-anchor)*300:Math.floor(index/columns)*24
+     motion(el,[{opacity:0,transform:'scale(.32)'},{opacity:1,transform:'scale(1.09)',offset:.64},
+       {opacity:1,transform:'scale(1)'}],more?385:285,{delay,fill:'backwards',easing:'cubic-bezier(.22,.57,.29,1)'})
+   }
  }
  // A cloned <video> starts without decoded frames. Freeze the original decoder
  // and draw its square cover crop once, keeping scroll position and seek state.
@@ -1559,11 +2888,13 @@ function mountTeam(root,service,host={}){
    const right=context.classList.contains('right'),opt=$('.opt'),lift=$('.lifted')
    const h=s.height,w=s.width
    const side=h<475&&w>=550&&!(roundLift&&paletteOpen)
+   const e=$('.emoji')
+   const previous=!initial&&{row:e.getBoundingClientRect(),bubble:lift.getBoundingClientRect()}
+   if(previous)for(const el of [e,lift,opt])for(const a of el.getAnimations())a.cancel()
    context.classList.toggle('side',side)
    context.style.width=Math.min(w-24,side?610:Math.max(352,b.width))+'px'
    opt.hidden=paletteOpen
-   palette(menuId)
-   const e=$('.emoji')
+   palette(menuId,initial)
    if(roundLift){
      // Preserve the entire circle. On short screens the action list can scroll.
      const stacked=!side&&!paletteOpen
@@ -1579,26 +2910,35 @@ function mountTeam(root,service,host={}){
    const y=b.top-s.top-lift.offsetTop
    context.style.left=Math.max(12,Math.min(w-context.offsetWidth-12,x))+'px'
    context.style.top=Math.max(10,Math.min(h-context.offsetHeight-10,y))+'px'
-   if(!initial){
-     motion(e,[{transform:'scaleY(.9)'},{transform:'scaleY(1)'}],220)
+   const end=lift.getBoundingClientRect()
+   const from=previous?previous.bubble:b
+   const dx=right?from.right-end.right:from.left-end.left
+   const dy=from.top-end.top
+   const spring={easing:'cubic-bezier(.19,.89,.24,1.035)'}
+   if(roundLift)moveRoundLift(lift,from,end,initial?420:285)
+   else motion(lift,[{transform:'translate3d('+dx+'px,'+dy+'px,0)'},{transform:'none'}],initial?420:285,spring)
+   if(previous){
+     const row=e.getBoundingClientRect()
+     const diff=previous.row.top-row.top
+     const cut=Math.max(0,row.height-previous.row.height)
+     motion(e,[{transform:'translateY('+diff+'px)',clipPath:'inset(0 0 '+cut+'px 0 round 26px)'},
+       {transform:'none',clipPath:'inset(0 round 26px)'}],285,spring)
+     if(!paletteOpen)motion(opt,[{opacity:0,transform:'translateY('+dy+'px) scale(.8)'},{opacity:1,transform:'none'}],285,spring)
      $('.moreEmoji').focus({preventScroll:true})
      return
    }
-   const end=lift.getBoundingClientRect()
-   const dx=right?b.right-end.right:b.left-end.left
-   const dy=b.top-end.top
-   if(roundLift)moveRoundLift(lift,b,end,305)
-   else motion(lift,[{transform:'translate3d('+dx+'px,'+dy+'px,0)'},{transform:'none'}],305)
-   motion(e,[{transform:'translateY(12px) scale(.74)',opacity:0},{transform:'translateY(-2px) scale(1.015)',opacity:1,offset:.7},{transform:'none',opacity:1}],330)
-   motion(opt,[{transform:'translateY(-12px) scale(.78)',opacity:0},{transform:'none',opacity:1}],290,{delay:35,fill:'backwards'})
-   $$('.opt button').forEach((el,i)=>motion(el,[{transform:'translateY(-4px)',opacity:0},{transform:'none',opacity:1}],180,{delay:62+17*i,fill:'backwards'}))
+   motion(e,[{transform:'translateY('+(dy+12)+'px) scale(.76)'},{transform:'none'}],420,spring)
+   motion(e,[{opacity:0},{opacity:1}],150)
+   motion(opt,[{transform:'translateY('+(dy-8)+'px) scale(.22)'},{transform:'none'}],420,spring)
+   motion(opt,[{opacity:0},{opacity:1}],80)
  }
  function options(mid){
    const m=msg(mid),bub=$('[data-mid="'+mid+'"] .bub')
    if(threadSearch.active()||modal||marked.size||busy||!bub||!m||m.deleted||rec?.active()||sending)return
+   $('.reactionAway')?.remove()
    gestures.reset();menuId=mid;paletteOpen=false;haptic()
    const choices=[['respond','Reply','Ответить']]
-   if(!m.folder&&(m.text||m.file?.transcript))choices.push(['copy','Copy','Скопировать'])
+   if(!m.folder&&(m.text||messageTranscript(m.file)))choices.push(['copy','Copy','Скопировать'])
    if(!m.folder&&m.author===me&&m.text)choices.push(['edit','Pencil','Изменить'])
    choices.push(isPinned(mid)?['unpin','PinOff','Открепить']:['pin','Pin','Закрепить'])
    if(!m.folder)choices.push(['forward','Forward','Переслать'])
@@ -1609,6 +2949,8 @@ function mountTeam(root,service,host={}){
    layer.innerHTML=`<section class="context ${m.author===me?'right':''}" role="dialog" aria-modal="true" aria-label="Действия с сообщением">
     <div class="emoji glass scroll"></div><div class="lifted tail ${m.author===me?'self':''}" inert></div>
     <div class="opt glass scroll">${choices.map(([act,ic,text])=>btn(act+':'+mid,text,icon(ic,20)+text,act==='delete'?'danger':act==='pick'?'pickAction':'')).join('')}</div></section>`
+   // The overlay is a sibling of the conversation, so it needs the same palette.
+   $('.context',layer).dataset.wallpaper=$('main').dataset.wallpaper||'default'
    const note=$('.roundNote',bub),lift=$('.lifted')
    if(note)liftRound(note,lift)
    else{
@@ -1617,6 +2959,10 @@ function mountTeam(root,service,host={}){
      for(const el of $$('[data-action],input,img',twin)){
        el.removeAttribute('data-action');el.removeAttribute('data-seek');el.removeAttribute('data-img')
      }
+     // Capture the original shade before leaving the scroll timeline.
+     const style=getComputedStyle(bub)
+     twin.style.backgroundColor=style.backgroundColor
+     twin.style.borderRadius=style.borderRadius
      twin.style.width=bub.offsetWidth+'px'
      lift.append(twin)
    }
@@ -1681,9 +3027,23 @@ function mountTeam(root,service,host={}){
         if(old.id===id)reset=true
       }
    }
-   db=state;me=db.me;validatePlayback()
+   const confirmed=reconcileOutbox(state)
+   db=state;me=db.me
+    // A row falling out of a paged response is not a deletion. Only explicit
+    // tombstones can animate an already visible message on another device.
+    let remote
+    const activeRoom=room()
+    if(activeRoom&&!reset&&recent?.id===id&&!modal&&!leaving&&!profile.active()&&!themes.active()&&
+       !document.hidden&&!reduced()&&hub.page()==='chats'){
+      const removed=new Set(messages(activeRoom).filter(m=>m.deleted&&!localRemovals.has(m.id)).map(m=>m.id))
+      if(removed.size){
+        const ids=$$('.feed .line[data-mid]').map(el=>Number(el.dataset.mid)).filter(mid=>removed.has(mid))
+        if(ids.length)remote=dissolve.capture($('.feed'),ids)
+      }
+    }
+   validatePlayback()
    host.onIdentity?.(get(me))
-   themes.valid();themes.refresh()
+   themes.valid();themes.refresh(loaded&&prev===me&&!reset)
    if(profile.active())profile.update()
    callProfile.update()
    if(reset){const was=id;id=null;sending=false;closeOverlay();showRoom(db.rooms.some(r=>r.id===was)?was:null,null,false);return}
@@ -1701,9 +3061,10 @@ function mountTeam(root,service,host={}){
       }
     }
     const ids=new Set(messages(r).map(m=>m.file?.id).filter(Boolean))
-    for(const [key,url] of blobUrls)if(!ids.has(key)){URL.revokeObjectURL(url);blobUrls.delete(key);waveCache.delete(key);if(modal==='media')closeOverlay()}
+    for(const [key,url] of blobUrls)if(!ids.has(key)){URL.revokeObjectURL(url);blobUrls.delete(key);waveCache.delete(key);if(modal==='media'||modal==='photos')closeOverlay()}
     if(menuId&&(!msg(menuId)||msg(menuId).deleted))closeOverlay()
-    paint();renderRef();syncUI()
+    paint(false,false,confirmed);renderRef();syncUI()
+    if(remote)dissolve.play(remote)
    }
    refreshList()
    if(modal==='invites'&&JSON.stringify(oldInv)!==JSON.stringify(db.invites))invites()
@@ -1727,6 +3088,209 @@ function mountTeam(root,service,host={}){
      root.classList.add('offline')
    }finally{polling=false;syncPending()}
  }
+ // A recorded message belongs to its original conversation while uploading.
+ // It never owns the text field, including during retries and chat switches.
+ // A single frozen camera frame travels above the scroll clip. Sending starts
+ // immediately. An early server acknowledgement may replace the target DOM.
+ let roundFlight
+ function stopRoundFlight(land=false){
+   const f=roundFlight
+   if(!f)return
+   roundFlight=null
+   f.events.abort()
+   for(const a of f.moves)a.cancel()
+   f.row?.classList.remove('roundArriving')
+   const {image,target}=f
+   image.remove()
+   if(!land||!target?.isConnected||reduced())return
+   // Keep the frame over the decoder until it has actual pixels to show.
+   const movie=$('video',target)
+   image.className='roundStill'
+   image.removeAttribute('style')
+   movie.after(image)
+   const reveal=()=>{
+     if(!image.isConnected)return
+     const blend=motion(image,[{opacity:1},{opacity:0}],134,{fill:'both'})
+     if(blend)blend.finished.then(()=>image.remove(),()=>image.remove())
+     else image.remove()
+   }
+   if(movie.readyState>=2)reveal()
+   else{
+     const ready=()=>{
+       clearTimeout(timer)
+       movie.removeEventListener('loadeddata',ready)
+       movie.removeEventListener('error',ready)
+       reveal()
+     }
+     const timer=setTimeout(ready,1200)
+     movie.addEventListener('loadeddata',ready)
+     movie.addEventListener('error',ready)
+   }
+   for(const el of $$('.roundTime,time,.queuedSpinner,.queuedLength',f.row))motion(el,[{opacity:0},{opacity:1}],150)
+ }
+ function alignRoundFlight(){
+   const f=roundFlight
+   if(!f)return
+   const {feed,item,image,frame,from}=f
+   const row=f.mid!=null?$('[data-mid="'+f.mid+'"]',feed):item.el
+   const target=row&&$('.queuedPreview,.roundNote',row)
+   if(!target||!feed.contains(row))return stopRoundFlight()
+   if(f.row===row)return
+   f.row=row
+   f.target=target
+   row.classList.add('roundArriving')
+   const to=target.getBoundingClientRect()
+   if(!to.width||!frame.width||!frame.height)return stopRoundFlight()
+   const sx=feed.parentElement.offsetWidth/frame.width,sy=feed.parentElement.offsetHeight/frame.height
+   const side=to.width*sx
+   Object.assign(image.style,{left:(to.left-frame.left)*sx+'px',top:(to.top-frame.top)*sy+'px',width:side+'px',height:side+'px'})
+   const dx=(from.left+from.width/2-to.left-to.width/2)*sx
+   const dy=(from.top+from.height/2-to.top-to.height/2)*sy
+   const duration=420,ease='cubic-bezier(.22,.88,.25,1)'
+   const time=f.travel?.currentTime||0
+   for(const a of f.moves)a.cancel()
+   f.moves=[]
+   const run=(node,frames,name,easing=ease)=>{
+     const a=node.animate(frames,{id:name,duration,easing,fill:'both'})
+     if(time)a.currentTime=time
+     f.moves.push(a)
+     return a
+   }
+   // The two axes settle independently. A single uniform scale keeps the mask circular.
+   run(image,[{translate:dx+'px 0'},{translate:'0px 0'}],'round-x','cubic-bezier(.2,.06,.28,.96)')
+   const at=(y,k)=>'translateY('+y+'px) scale('+k+')'
+   const travel=f.travel=run(image,[{transform:at(dy,from.width/to.width)},{transform:at(0,1)}],'round-y')
+   travel.finished.then(()=>{if(f.travel===travel&&roundFlight===f)stopRoundFlight(true)},()=>{})
+   // The last visible row anchors the history, even after a synchronous
+   // replacement of the queued row by the delivered message.
+   if(f.shift==null){
+     f.shift=f.anchor?.isConnected?(f.oldBottom-f.anchor.getBoundingClientRect().bottom)*sy:0
+   }
+   const clip=feed.getBoundingClientRect()
+   if(f.shift>1&&f.shift<=clip.height*sy+2)for(const child of feed.children){
+     if(child===row)break
+     const box=child.getBoundingClientRect()
+     if(box.bottom+f.shift/sy>=clip.top&&box.top<clip.bottom)
+       run(child,[{translate:'0 '+f.shift+'px'},{translate:'0 0'}],'round-history')
+   }
+ }
+ function launchRound(item,origin,feed,anchor,oldBottom){
+   const pane=feed.parentElement,events=new AbortController()
+   const {image,rect:from}=origin
+   image.className='roundFlight'
+   image.inert=true
+   pane.append(image)
+   roundFlight={feed,anchor,oldBottom,item,image,from,events,moves:[],frame:pane.getBoundingClientRect()}
+   const stop=()=>stopRoundFlight()
+   for(const name of ['pointerdown','wheel'])feed.addEventListener(name,stop,{signal:events.signal,passive:true})
+   window.addEventListener('resize',stop,{signal:events.signal})
+   document.addEventListener('visibilitychange',stop,{signal:events.signal})
+   alignRoundFlight()
+ }
+ const outbox=new Map()
+ let dispatching=false,recordSerial=0
+ function forgetRecording(item){
+   if(roundFlight?.item===item&&roundFlight.mid==null)stopRoundFlight()
+   outbox.delete(item.key)
+   item.el?.remove()
+   if(item.url)URL.revokeObjectURL(item.url)
+ }
+ function updateOutbox(){
+   const feed=$('.feed')
+   if(!feed)return
+   for(const item of outbox.values()){
+     if(item.rid!==id||item.actor!==me)continue
+     let row=item.el
+     if(!row){
+       row=item.el=document.createElement('div')
+       row.className='queuedRecord self '+(item.round?'queuedVideo':'queuedVoice')
+       const len=duration(Math.ceil(item.seconds))
+       const preview=item.round?'<video muted playsinline preload="auto" aria-hidden="true"></video>':
+         '<span class="queuedWave" aria-hidden="true">'+Array.from({length:28},(_,i)=>'<i style="height:'+(5+Math.round(11*Math.abs(Math.sin(i*.65)*Math.cos(i*.38))))+'px"></i>').join('')+'</span>'
+       row.innerHTML='<div class="queuedPreview">'+preview+'<span class="queuedLength">'+len+'</span><span class="queuedSpinner"></span></div><div class="queuedStatus" role="status"></div>'
+       if(item.round){
+         const movie=$('video',row)
+         movie.muted=true;movie.src=item.url
+         movie.onloadedmetadata=()=>{if(movie.isConnected&&movie.readyState)movie.currentTime=.01}
+       }
+     }
+     if(!feed.contains(row))feed.append(row)
+     if(row.dataset.state===item.state)continue
+     row.dataset.state=item.state
+     $('.queuedStatus',row).innerHTML=item.state==='error'?
+       '<span>Не отправлено</span>'+btn('retryRecord:'+item.key,'Повторить отправку','Повторить')+
+       ib('dropRecord:'+item.key,'Удалить неотправленную запись','Trash2','',17):
+       '<span class="queuedHint">'+(item.state==='sent'?'Отправлено':item.state==='waiting'?'В очереди':'Отправка')+'</span>'
+   }
+ }
+ function reconcileOutbox(state){
+   // Pending recordings already landed in the feed. Keep their place on acknowledgement.
+   const confirmed=new Map()
+   for(const item of outbox.values()){
+     const r=state.rooms.find(r=>r.id===item.rid)
+     if(item.actor!==state.me||!r||r.since?.[state.me]!==item.since){
+       forgetRecording(item)
+       continue
+     }
+     if(!item.remote)continue
+     const accepted=r.messages.find(m=>m.file?.id===item.remote.id&&m.author===item.actor)
+     if(accepted){
+       if(id===r.id&&item.el?.isConnected){
+         confirmed.set(accepted.id,item.round?$('video',item.el):null)
+         if(roundFlight?.item===item)roundFlight.mid=accepted.id
+       }
+       if(id===r.id&&item.url&&!blobUrls.has(item.remote.id)){
+         blobUrls.set(item.remote.id,item.url)
+         item.url=null
+       }
+       forgetRecording(item)
+     }
+   }
+   return confirmed
+ }
+ async function drainOutbox(){
+   if(dispatching)return
+   dispatching=true
+   try{
+     while(!destroyed){
+       const item=[...outbox.values()].find(x=>x.state==='waiting')
+       if(!item)break
+       const live=()=>!destroyed&&me===item.actor&&outbox.has(item.key)
+       item.state='sending';updateOutbox()
+       try{
+         if(!item.remote)item.remote=await service.upload(item.rid,item.file,!item.round,item.seconds,item.round)
+         if(!live())continue
+         await service.act({op:'send',room:item.rid,nonce:item.nonce,text:'',reply:item.reply,file:item.remote.id,attachment:item.remote})
+         if(!live())continue
+         item.state='sent'
+         pendingSync=true;syncPending()
+       }catch(error){
+         if(!live())continue
+         if(error.status===403||error.status===404){forgetRecording(item);pendingSync=true;syncPending();continue}
+         if(error.status===409){item.remote=null;item.nonce=uid()}
+         item.state='error'
+       }
+       updateOutbox()
+       if(roundFlight?.item===item&&item.state==='error'){bottom();roundFlight.row=null;alignRoundFlight()}
+     }
+   }finally{dispatching=false}
+ }
+ function queueRecording(file,seconds,round=false,origin){
+   if(!room()||destroyed)return
+   if(!file.size||file.size>20*1024*1024)return announce('Запись должна быть до 20 МБ')
+   const item={key:++recordSerial,actor:me,rid:id,since:room().since?.[me],nonce:uid(),reply,round,
+      file,seconds,state:'waiting',url:round?URL.createObjectURL(file):null}
+   stopRoundFlight()
+   const feed=$('.feed'),anchor=feed.lastElementChild
+   const oldBottom=anchor?.getBoundingClientRect().bottom
+   reply=null;remember();renderRef();fit()
+   outbox.set(item.key,item)
+   updateOutbox();bottom()
+   if(origin?.rect.width&&!document.hidden&&!reduced()&&feed.animate){
+     launchRound(item,origin,feed,anchor,oldBottom)
+   }else motion(item.el,[{translate:'0 24px',opacity:.25,scale:.94},{translate:'0 0',opacity:1,scale:1}],330,{easing:liftCurve})
+   drainOutbox()
+ }
  async function submit(){
   const input=$('.entry'),text=input?.value.trim()
   if(destroyed||!input||(!text&&!fileDraft)||sending||busy||!room())return
@@ -1734,16 +3298,25 @@ function mountTeam(root,service,host={}){
   nonce=nonce||uid()
   presence.idle();sending=true;input.readOnly=true;$('.compose').classList.add('sending');fit()
   try{
-    if(draft&&!draft.remote)draft.remote=await service.upload(id,draft.file,draft.voice,draft.duration,draft.round)
+    if(draft?.photos){
+      for(const entry of draft.photos){
+        if(destroyed||gen!==sceneGeneration||actor!==me||id!==rid)return
+        if(!entry.remote)entry.remote=await service.upload(rid,entry.file,false,0,false)
+      }
+    }else if(draft&&!draft.remote)draft.remote=await service.upload(id,draft.file,draft.voice,draft.duration,draft.round)
     if(destroyed||gen!==sceneGeneration||actor!==me||id!==rid)return
-    await service.act(editId?{op:'edit',room:rid,id:editId,text}:{op:'send',room:rid,text,nonce,reply,file:draft?.remote?.id,attachment:draft?.remote})
+    const media=draft?.photos?{files:draft.photos.map(entry=>entry.remote.id)}:{file:draft?.remote?.id,attachment:draft?.remote}
+    await service.act(editId?{op:'edit',room:rid,id:editId,text}:{op:'send',room:rid,text,nonce,reply,...media})
     if(rid!==id||destroyed||actor!==me||gen!==sceneGeneration)return
+    if(!draft&&!editId)sendOrigin=rememberSend(input,text)
     input.value=editId?storage.get(rid)?.text||'':''
     nonce='';reply=null;editing=null;fileDraft=null;storage.delete(rid);renderRef()
     if(editId)history.delete(rid)
+    fit()
+    if(sendOrigin)sendOrigin.scroll=sendOrigin.feed.scrollTop
     haptic();await refresh(true);if(!editId&&!destroyed&&gen===sceneGeneration)bottom()
-  }catch(e){if(e.status===409&&draft)draft.remote=null;fail(e)}
-  finally{if(!destroyed&&gen===sceneGeneration){sending=false;input.readOnly=false;$('.compose')?.classList.remove('sending');fit()}syncPending()}
+  }catch(e){if(e.status===409&&draft){draft.remote=null;draft.photos?.forEach(item=>item.remote=null);nonce=''}fail(e)}
+  finally{if(!destroyed&&gen===sceneGeneration){sendOrigin=null;sending=false;input.readOnly=false;$('.compose')?.classList.remove('sending');fit()}syncPending()}
  }
  async function act(op,extra={},after){
    if(busy||sending)return
@@ -1778,14 +3351,27 @@ function mountTeam(root,service,host={}){
  async function media(mid,save){
    const m=msg(mid);if(!m?.file||rec?.active())return
    if(!save&&type(m.file)==='audio')return play(mid)
+   if(!save&&type(m.file)==='image'){
+     const items=messages(room()).filter(n=>!n.deleted&&type(n.file)==='image').map(n=>({
+       id:n.id,file:n.file,name:get(n.author).name,date:day(n.ts)+' · '+now(n.ts),caption:n.text||''
+     }))
+     const index=items.findIndex(n=>n.id===mid)
+     if(index<0)return
+     gestures.reset()
+     const stage=$('.overlay')
+     stage.className='overlay';stage.hidden=false;modal='photos'
+     for(const el of $$('.inbox,main,.hubPane,.hubDock'))el.inert=true
+     gallery.open({stage,items,index,from:$('.feed [data-img="'+mid+'"]')})
+     return
+   }
    const gen=sceneGeneration,f=m.file,rid=id,url=await getUrl(f)
    if(gen!==sceneGeneration||destroyed||!msg(mid)?.file)return
    if(save){
      const a=document.createElement('a');a.href=url;a.download=f.name;a.rel='noopener';a.click();return
    }
-   const tag=type(f)==='image'?'img':type(f)
-   if(!['img','video','audio'].includes(tag))return
-   dialog('media',f.name,`<div class="preview"><${tag} controls playsinline src="${esc(url)}" ${tag==='img'?'alt="'+esc(f.name)+'"':''}>${tag==='img'?'':'</'+tag+'>'}</div>${btn('save:'+mid,'Сохранить',icon('Download',18)+'Сохранить','groupBtn')}`)
+   const tag=type(f)
+   if(!['video','audio'].includes(tag))return
+   dialog('media',f.name,`<div class="preview"><${tag} controls playsinline src="${esc(url)}" ></${tag}></div>${btn('save:'+mid,'Сохранить',icon('Download',18)+'Сохранить','groupBtn')}`)
    if(tag==='video'){
      const v=$('.overlay .preview video'),current=playback.current()
      if(current?.room===rid&&current.id===m.id&&current.owned){
@@ -1802,7 +3388,10 @@ function mountTeam(root,service,host={}){
    if(destroyed||busy||sending||leaving||!db)return
    const r=room(),m=msg(k)
    if(groupProfile.editing()&&node&&!node.closest('.gpEditor,.gpEditing'))closeOverlay()
-   if(modal==='options'&&a!=='palette'&&a!=='copy')closeOverlay(a==='close'||a==='react')
+   const fromPalette=a==='react'&&modal==='options'&&!reduced()&&node?.closest('.emoji')&&!node.classList.contains('picked')
+   const source=fromPalette?$('span',node)?.getBoundingClientRect():null
+   if(source)node.style.visibility='hidden'
+   if(modal==='options'&&a!=='palette'&&a!=='copy')closeOverlay(a==='close'||a==='react',source?250:200)
    if(profile.active()&&(
      (hub.page()==='contacts'&&['newDirect','dm'].includes(a))||
      (node?.closest('.inbox')&&!['kind','clearFind','pickRoom','editRooms'].includes(a))
@@ -1828,8 +3417,27 @@ function mountTeam(root,service,host={}){
    case 'clearHistoryConfirm':await clearHistory(+k);break
    case 'shareMany':await shareSelected();break
    case 'copySelected':await shareSelected(true);break
+   case 'retryRecord':case 'dropRecord':{
+     const item=outbox.get(+k)
+     if(!item||item.actor!==me||item.rid!==id||item.state!=='error')return
+     if(a==='dropRecord'){
+       if(roundFlight?.item===item)stopRoundFlight()
+       rec?.discardedUpload()
+       const row=item.el
+       if(row){
+         row.inert=true
+         item.state='discarding'
+         const fade=motion(row,[{opacity:1},{opacity:0}],250,{fill:'both'})
+         if(fade)await fade.finished.catch(()=>{})
+       }
+       if(outbox.has(item.key))forgetRecording(item)
+     }
+     else{item.state='waiting';drainOutbox()}
+     break
+   }
+   case 'dropPhoto':dropPhoto(Number(k));break
    case 'clearFile':cancelReference('file');break
-   case 'forward':showForward([+k]);break
+   case 'forward':showForward(albumIds(+k));break
    case 'forwardMany':showForward([...marked]);break
    case 'dest':
     if(targets.has(k))targets.delete(k)
@@ -1837,10 +3445,8 @@ function mountTeam(root,service,host={}){
     else return announce('Можно выбрать до 10 чатов')
     copyToken=uid();syncDest();haptic();break
    case 'forwardSend':await forward();break
-   case 'eraseMany':
-    if(marked.size&&[...marked].every(i=>msg(i)?.author===me))confirm('Удалить у всех?','eraseConfirm','Удалить','Выбрано сообщений · '+marked.size)
-    break
-   case 'eraseConfirm':await erase([...marked],true);break
+   case 'eraseMany':askErase();break
+   case 'eraseConfirm':case 'removeMsg':await confirmErase(node);break
 
    case 'tab':case 'directory':{
      openingHit=null;folders.close();themes.close();profile.release();callProfile.release()
@@ -1916,7 +3522,7 @@ function mountTeam(root,service,host={}){
      break
    }
    case 'kind':folders.tab(k);break
-   case 'editRooms':setEditRooms(!editRooms);haptic();break
+   case 'editRooms':setEditRooms(false);haptic();break
    case 'pickRoom':inboxTools.toggle(k);break
    case 'roomsDeleteConfirm':if(modal==='confirm')await inboxTools.action(a);break
    case 'roomsRead':case 'roomsDelete':case 'roomsArchive':case 'roomsUndo':
@@ -2012,29 +3618,40 @@ function mountTeam(root,service,host={}){
    case 'exit':await act('leave');break
    case 'send':await submit();break
    case 'transcript':{
-    const b=node.closest('.bub'),pos=b.getBoundingClientRect().top
-    if(openTexts.has(+k))openTexts.delete(+k);else openTexts.add(+k)
-    paint();const n=$('[data-mid="'+k+'"] .bub')
-    const t=$('.transcript',n)
-    if(t&& !reduced())t.animate([{opacity:.1,transform:'translateY(-5px)'},{opacity:1,transform:'none'}],{duration:270,easing:'ease-out'})
-    if(n.getBoundingClientRect().top<$('.feed').getBoundingClientRect().top)$('.feed').scrollTop+=n.getBoundingClientRect().top-pos
-    n.scrollIntoView({block:'nearest'});break
+    if(!(m?.file?.voice||m?.file?.round)||!node.closest('.feed'))break
+    const open=!openTexts.has(m.id)
+    if(open)openTexts.add(m.id);else openTexts.delete(m.id)
+    setTranscript(node,open,true)
+    break
    }
    case 'round':await toggleRound(node);break
    case 'play':await play(+k);break
    case 'rate':
-     if(track?.room===id&&track.id===+k){
+     if(track?.room===id&&track.id===+k&&!track.audio.paused){
       playback.cycle()
       motion(node,[{transform:'scale(.86)'},{transform:'scale(1.07)',offset:.55},{transform:'scale(1)'}],190)
      }
      break
    case 'plus':openAttach();break
-   case 'photos':case 'docs':case 'camera':{
-     if(a==='camera')$('.camera').click()
-     else {const input=$('.upload');input.accept=a==='photos'?'image/*,video/*':'.pdf,.docx,.xlsx,.pptx,.zip,.txt,audio/*';input.click()}
-     closeAttach();break
+   case 'photos':case 'docs':case 'camera':case 'audioFile':{
+     if(modal!=='attachment')break
+     closeAttach()
+     const input=$(a==='camera'?'.camera':'.upload')
+     input.multiple=a==='photos'
+     input.accept=({photos:'image/*,video/*',camera:'image/*',docs:'.pdf,.docx,.xlsx,.pptx,.zip,.txt,audio/*',audioFile:'audio/*'})[a]
+     input.click()
+     break
    }
-   case 'view':case 'save':await media(+k,a==='save');break
+   case 'view':case 'save':{
+     if(!node?.matches('button.file')){await media(+k,a==='save');break}
+     if(node.hasAttribute('aria-busy'))break
+     node.setAttribute('aria-busy','true')
+     try{
+       await media(+k,a==='save')
+       if(a==='save'&&blobUrls.has(m?.file?.id))node.classList.add('fileReady')
+     }finally{node.removeAttribute('aria-busy')}
+     break
+   }
    case 'clear':cancelReference();break
    case 'respond':respond(+k);break
    case 'jump':{
@@ -2054,19 +3671,23 @@ function mountTeam(root,service,host={}){
      }
      jump(+k);break
    }
-   case 'react':await act('react',{id:+k,emoji:z});pulseReaction(+k,z);break
+   case 'react':{
+     const generation=sceneGeneration
+     const result=await act('react',{id:+k,emoji:z})
+     if(!destroyed&&generation===sceneGeneration&&result?.ok!==false&&!modal)pulseReaction(+k,z,source)
+     break
+   }
    case 'options':options(+k);break
    case 'copy':
      if(modal!=='options'||menuId!==+k||!m||m.deleted)return
-     await copyText(node,m.text||m.file?.transcript,announce,()=>{
+     await copyText(node,m.text||messageTranscript(m.file),announce,()=>{
        if(modal==='options'&&menuId===+k&&!paletteOpen)route('close').catch(fail)
      })
      break
    case 'edit':
      if(fileDraft)return announce('Сначала завершите отправку вложения')
      remember();editing=+k;reply=null;$('.entry').value=m.text;fit();renderRef();$('.entry').focus();break
-   case 'delete':confirm('Удалить сообщение?','removeMsg:'+k,'Удалить','Сообщение исчезнет у всех участников.');break
-   case 'removeMsg':await erase([+k]);break
+   case 'delete':askErase(+k);break
    case 'older':await nextPage();break
    }
    host.onChange?.({page:callProfile.active()?'callProfile':profile.active()?'profile':modal||(groupProfile.active()?'info':id?'dialog':hub.page()==='chats'?'inbox':hub.page()),role:get(me).role})
@@ -2108,10 +3729,10 @@ function mountTeam(root,service,host={}){
  function back(){
    if(folders.back()||themes.dismiss()||rails.close()||callProfile.back()||profile.back())return true
    if(modal==='invites'){leaveInvites();return true}
+   if(gallery.active()){gallery.dismiss();return true}
    if(modal){closeOverlay();return true}
    if(groupProfile.back()||threadSearch.close())return true
    if(marked.size){clearPick();return true}
-   if($('.attach')&&!$('.attach').hidden){closeAttach();return true}
    if(rec?.active()){rec.cancel();return true}
    if(reply||editing||fileDraft){cancelReference();return true}
    if(leaving)return true
@@ -2125,17 +3746,31 @@ function mountTeam(root,service,host={}){
  function teardown(){
    if(destroyed)return
    endPreview()
+   for(const item of outbox.values())forgetRecording(item)
+   attachment?.observer.disconnect()
    destroyed=true;leaving?.cancel();host.destroy?.();sequence++;unsub?.();service.dispose?.();clearInterval(reloadTimer);clearTimeout(notimer);release()
    resetPages();storage.clear();history.clear();events.abort();root.replaceChildren()
  }
  const copyText=wireClipboard({root,signal:events.signal,allowExternal:externalSharing,announce})
+ const gallery=wirePhotoViewer({root,signal:events.signal,icon,esc,motion,reduced,
+   load:item=>getUrl(item.file),save:item=>media(item.id,true),
+   close(){closeOverlay();readLast()}
+ })
  const dissolve=wireDissolve({root,signal:events.signal,reduced})
  const presence=wirePresence({service,signal:events.signal,uid})
  const themes=wireChatThemes({root,service,signal:events.signal,icon,esc,ava,role,lastSeen,actor:()=>me,room,act,haptic,reduced,motion,stopTrack,allowLocal:externalSharing,showRoom,onDone(){readLast();host.onChange?.({page:id?"dialog":hub.page(),role:get(me).role})}})
  const threadSearch=wireThreadSearch({root,signal:events.signal,service,icon,esc,btn,ava,get,now,day,summary,room,messages,
    me:()=>me,motion,reduced,fail,haptic,jump:mid=>route('jump',String(mid))})
  const rails=wireRowActions({root,signal:events.signal,btn,esc,icon,haptic,reduced})
- const gestures=wireChatGestures({root,signal:events.signal,icon,reduced,options,rails,pager:()=>folders?.pager,
+ const gestures=wireChatGestures({root,signal:events.signal,icon,reduced,haptic,options,selectRange,rails,pager:()=>folders?.pager,
+   selectRoom(row){
+     if(editRooms||modal||busy||sending||leaving||hub.page()!=='chats')return
+     const {rid}=row.dataset
+     const focused=row===document.activeElement
+     setEditRooms(true)
+     inboxTools.toggle(rid)
+     if(focused)$$('.rows .chatRow').find(el=>el.dataset.rid===rid)?.focus({preventScroll:true})
+   },
    allowReply:mid=>!threadSearch.active()&&!marked.size&&!busy&&!modal&&!editing&&!sending&&!rec?.active()&&msg(mid)&&!msg(mid).deleted,
    allowBack:()=>!threadSearch.active()&&!leaving&&!marked.size&&!!id&&!busy&&!modal&&!editing&&!sending&&!rec?.active()&&!fileDraft,
    stopEntry,showList:finishBack,closePanel:()=>route('close').catch(fail),

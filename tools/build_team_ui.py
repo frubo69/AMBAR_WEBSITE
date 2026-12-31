@@ -47,13 +47,52 @@ HEAD = ("/* AMBAR · раздел «Контакты · Звонки · Чаты
 FOCUS = ("document.activeElement", "focusedNode()")
 
 # файл → [(имя замены, что стоит в пакете, что ставим, сколько раз)]
+#
+# Отклик (haptic): пакет зовёт haptic() без слова о том, что случилось. Замены с «feel» в имени называют вид
+# удара — selection, light, medium, soft, rigid, success, warning, error; чем и когда бить, решает одна точка
+# в связке (feel в team_ui/adapter.js), а страница переводит вид на язык телефона.
 SWAPS = {
+    # Один удар в тот миг, когда палец перешёл порог, и слабее — когда вернулся; само действие потом молчит.
+    "gestures": [
+        ("gestures.feel-reply", """     d.mark.classList.add('pulsed')
+     haptic?.()
+   }
+""", """     d.mark.classList.add('pulsed')
+   }
+   feelEdge(d,d.delta,d.threshold,haptic,'medium')
+""", 1),
+        ("gestures.feel-dismiss", "     d.delta=clamp(y,240)\n     translate(d.panel,0,d.delta*.82)\n",
+         "     d.delta=clamp(y,240)\n     translate(d.panel,0,d.delta*.82)\n     feelEdge(d,d.delta,72,haptic)\n", 1),
+        ("gestures.feel-back", "     d.delta=clamp(x,d.width)\n     translate(d.room,d.delta)\n",
+         "     d.delta=clamp(x,d.width)\n     translate(d.room,d.delta)\n"
+         "     feelEdge(d,d.delta,Math.min(106,d.width*.26),haptic)\n", 1),
+        # Раздел живёт в теневом дереве: документ под пальцем видит только его оболочку, а не сообщение.
+        ("gestures.under", "const row=document.elementFromPoint(", "const row=(SHADOW||document).elementFromPoint(", 1),
+    ],
+    "row-actions": [
+        ("rows.feel-edge", "     a.row.toggleAttribute('data-armed',armed)\n     d.follow=true\n     haptic()\n",
+         "     a.row.toggleAttribute('data-armed',armed)\n     d.follow=true\n"
+         "     armed?haptic('medium'):haptic('soft',.5)\n", 1),
+        ("rows.feel-done", "     if(primary.matches('.swRead,.swArchive'))primary.click()\n",
+         "     if(primary.matches('.swRead,.swArchive'))quietly(()=>primary.click())\n", 1),
+    ],
+    # Линза вкладок: подняли — light, перешла на соседнюю — selection; отпустили — уже сказано.
+    "tab-lens": [
+        ("lens.feel-lift", "   target(d.index)\n   haptic()\n   follow()\n",
+         "   target(d.index)\n   haptic('light')\n   follow()\n", 1),
+    ],
+    "folder-editor": [
+        ("editor.feel-fail", "   problem(e instanceof TypeError?'Нет связи. Повторите попытку.':e.message||'Не удалось сохранить папку.')\n",
+         "   haptic?.('error')\n"
+         "   problem(e instanceof TypeError?'Нет связи. Повторите попытку.':e.message||'Не удалось сохранить папку.')\n", 1),
+    ],
     # Буфер обмена в телеграме бывает закрыт — тогда копируем через поле (copyOut).
     "account": [
         ("account.copy", "     if(!allowExternal||!navigator.clipboard?.writeText)error='Копирование доступно в приложении'\n"
                          "     else await navigator.clipboard.writeText(value)\n", "     await copyOut(value)\n", 1),
         # Поясняющих строк в приложениях нет: что не так с именем, говорит ошибка.
         ("account.help", "От 3 до 32 символов. Русские и латинские буквы, цифры и знак _</small>", "</small>", 1),
+        ("account.feel-fail", "     problem(err.status===409?'Это имя уже занято'", "     FEEL('error')\n     problem(err.status===409?'Это имя уже занято'", 1),
     ],
     # Телефон даёт начать звук только в самом нажатии, а запись ещё едет с сервера: проигрыватель
     # будим сразу и ему же отдаём запись.
@@ -71,6 +110,12 @@ SWAPS = {
                            "   if(typeof data==='string'&&!/^data:audio\\//i.test(data))return announce('Файл недоступен')\n",
          "   if(key!==generation||!canPlay(room,m)){woken.pause();return}\n"
          "   if(typeof data==='string'&&!/^data:audio\\//i.test(data)){woken.pause();return announce('Файл недоступен')}\n", 1),
+        ("play.feel-hold", "hold=setTimeout(()=>{held=true;haptic();options(true)},420)",
+         "hold=setTimeout(()=>{held=true;haptic('medium');options(true)},420)", 1),
+        # Ползунок скорости: каждая насечка — свой щелчок.
+        ("play.feel-notch", " slider.oninput=()=>setSpeed(+slider.value/10)\n",
+         " slider.oninput=()=>{setSpeed(+slider.value/10);haptic()}\n", 1),
+        ("play.feel-pick", "{setSpeed(+e.target.value);options(false)}", "{setSpeed(+e.target.value);options(false);haptic()}", 1),
     ],
     "shared": [
         ("shared.save", "   const a=document.createElement('a')\n"
@@ -79,13 +124,11 @@ SWAPS = {
          "   try{await saveOut(src,m.file)}catch(e){release(src);throw e}\n", 1),
         ("shared.link", "if(ctrl.tagName==='A'&&allowExternal){pause();return}",
          "if(ctrl.tagName==='A'&&allowExternal){e.preventDefault();pause();openOut(ctrl.href);return}", 1),
+        ("shared.feel", "haptic:()=>haptic?.(),initial:0", "haptic:(...a)=>haptic?.(...a),initial:0", 1),
     ],
-    # Знаки тем — рисунком: эмодзи в интерфейсе нет.
     "theme-picker": [
-        ("themes.glyphs", "{default:['Сияние','✨'],love:['Любовь','❤️'],forest:['Лес','🌿'],midnight:['Снег','⛄'],"
-                          "dusk:['Кристалл','💎'],lagoon:['Лагуна','🐳'],graphite:['Графит','🪐']}",
-         "{default:['Сияние',SKY.glow],love:['Любовь',SKY.heart],forest:['Лес',SKY.tree],midnight:['Снег',SKY.snow],"
-         "dusk:['Кристалл',SKY.gem],lagoon:['Лагуна',SKY.waves],graphite:['Графит',SKY.orbit]}", 1),
+        ("themes.feel-fail", "     }catch{if(token===gen)note('Не удалось сохранить тему. Попробуйте ещё раз.')}\n",
+         "     }catch{if(token===gen){haptic('error');note('Не удалось сохранить тему. Попробуйте ещё раз.')}}\n", 1),
     ],
     "profile": [
         ("profile.focus", *FOCUS, 1),
@@ -94,15 +137,31 @@ SWAPS = {
          "fail:e=>hint(/[а-яё]/i.test(e?.message||'')?e.message:'Не удалось открыть вложение')", 1),
         # Поясняющих строк в приложениях нет.
         ("profile.private-note", "    <p>Имя, фото и заметка видны только вам.</p>\n", "", 1),
+        ("profile.feel-back", "el.style.transform='translateX('+drag.distance+'px)'}\n",
+         "el.style.transform='translateX('+drag.distance+'px)';feelEdge(drag,drag.distance,Math.min(el.clientWidth*.24,104),haptic)}\n", 1),
+        ("profile.feel-fail", ".catch(err=>{if(page)hint(", ".catch(err=>{haptic('error');if(page)hint(", 1),
     ],
     "group-profile": [
         ("group.focus", *FOCUS, 3),
         ("group.shared-note", "'<small aria-hidden=\"true\"></small></label>'+\n"
                               "     '<p>Название и фото видны всем участникам группы.</p></div>')",
          "'<small aria-hidden=\"true\"></small></label></div>')", 1),
+        ("group.feel-tab", "   s.index=index\n   s.lens.select(index,true)\n",
+         "   s.index=index\n   if(!lensUp($('.gpTabs')))haptic()\n   s.lens.select(index,true)\n", 1),
+        ("group.feel-back", "if(drag.node)drag.node.style.transform='translateX('+drag.distance+'px)'}\n",
+         "if(drag.node)drag.node.style.transform='translateX('+drag.distance+'px)'\n"
+         "       feelEdge(drag,drag.distance,Math.min(page.clientWidth*.24,104),haptic)}\n", 1),
     ],
     "inbox-tools": [
         ("tools.focus", *FOCUS, 1),
+        # Выделение, открытое долгим нажатием, бьёт как меню; дальше каждая галочка — щелчок.
+        ("tools.feel-toggle", " function toggle(key){\n", " function toggle(key,feel){\n", 1),
+        ("tools.feel-limit", "   else if(picked.size>=200)return announce('Можно выбрать до 200 чатов')\n",
+         "   else if(picked.size>=200){haptic('error');return announce('Можно выбрать до 200 чатов')}\n", 1),
+        ("tools.feel-pick", "   haptic();refreshList()\n", "   haptic(feel);refreshList()\n", 1),
+        ("tools.feel-archive", "rows.classList.add('hasArchive');haptic()\n", "rows.classList.add('hasArchive');haptic('light')\n", 1),
+        ("tools.feel-fold", "collapsedEmpty=!visible.length;hideArchive();haptic()\n",
+         "collapsedEmpty=!visible.length;hideArchive();haptic('light')\n", 1),
     ],
     "hub": [
         ("hub.focus", *FOCUS, 3),
@@ -127,6 +186,22 @@ SWAPS = {
         # Журнал ещё едет — серые строки, а не «Пока нет звонков».
         ("hub.waiting", "     if(!date)html+=empty(", "     if(!log.length&&host.callsReady?.()===false)html+=grayRows(46)\n"
                                                         "     else if(!date)html+=empty(", 1),
+        ("hub.feel-tab", "   haptic();showTab(tab)\n", "   if(!lensUp(nav))haptic()\n   showTab(tab)\n", 1),
+        ("hub.feel-people", """     onlineOnly=!!i
+     contactThumb.select(i,true)
+     render()
+     $('.hubScroll').scrollTop=0
+     haptic()
+""", """     onlineOnly=!!i
+     if(!lensUp(contactFilter))haptic()
+     contactThumb.select(i,true)
+     render()
+     $('.hubScroll').scrollTop=0
+""", 1),
+        ("hub.feel-calls", "   missed=next\n   filterThumb.select(Number(missed),true)\n",
+         "   missed=next\n   if(!lensUp(callFilter))haptic()\n   filterThumb.select(Number(missed),true)\n", 1),
+        # Приложение на телефоне решает, показывать ли уведомление: ему говорят, что сейчас на экране.
+        ("hub.view", "   if(glide)glideSection(from,prev<i?1:-1)\n", "   if(glide)glideSection(from,prev<i?1:-1)\n   host.onView?.()\n", 1),
     ],
     # Запись. Микрофон отдаёт звук как есть: браузер его не усиливает, не давит шум и не трогает громкость
     # микрофона в системе — усиление браузера включалось посреди записи, и первая фраза выходила на 20 дБ тише
@@ -204,6 +279,21 @@ SWAPS = {
         ("record.none", "Микрофон недоступен. Откройте в браузере по HTTPS или прикрепите аудиофайл.",
          "Микрофон недоступен. Прикрепите аудиофайл.", 1),
         ("record.none-camera", "Камера недоступна. Откройте приложение по HTTPS.", "Камера недоступна.", 1),
+        # Удар о начале записи — до того, как откроется микрофон: пока он пишет, телефон отклик глушит.
+        ("record.feel-kind", "    button.firstElementChild?.classList.add('recSwitch')\n    haptic()\n",
+         "    button.firstElementChild?.classList.add('recSwitch')\n    haptic('light')\n", 1),
+        ("record.feel-mode", "    onMode(value,t.video)\n    haptic()\n",
+         "    onMode(value,t.video)\n"
+         "    const feel={requesting:'medium',preview:'light',exporting:'light'}[value]\n"
+         "    if(feel)haptic(feel)\n", 1),
+        ("record.feel-cancel", "    release(t)\n    haptic()\n", "    release(t)\n    haptic('warning')\n", 1),
+        ("record.feel-camera", "      original.onended=null\n      haptic()\n", "      original.onended=null\n      haptic('light')\n", 1),
+        ("record.feel-send", "    reset()\n    haptic()\n    const duration=Number(seconds.toFixed(2))\n",
+         "    reset()\n    if(!t.busy)haptic('light')\n    const duration=Number(seconds.toFixed(2))\n", 1),
+        ("record.feel-pause", "    onMode(resume?'recording':'paused',t.video)\n    haptic()\n",
+         "    onMode(resume?'recording':'paused',t.video)\n    haptic('light')\n", 1),
+        ("record.feel-lock", "      $('.recTrash').setAttribute('aria-label','Отменить запись')\n      haptic()\n",
+         "      $('.recTrash').setAttribute('aria-label','Отменить запись')\n      if(pointer?.locked)haptic('rigid')\n", 1),
     ],
     "folders": [
         ("folders.focus", *FOCUS, 2),
@@ -213,17 +303,41 @@ SWAPS = {
          "make('send','Отправить в чат','Forward','fdPrimary fdSend'))", 1),
         ("folders.people", "if(user.id!==me&&!direct.has(user.id))targets.set(",
          "if(user.id!==me&&!user.extra&&!user.aside&&!direct.has(user.id))targets.set(", 1),
+        ("folders.feel-tab", "   selected=id;onlyUnread=filter\n   rails.close();refreshList();haptic()\n",
+         "   const lifted=lensUp(rail)\n   selected=id;onlyUnread=filter\n   rails.close();refreshList()\n"
+         "   if(!lifted)haptic()\n", 1),
+        ("folders.feel-menu", "   haptic()\n }\n function sheet(", "   haptic('medium')\n }\n function sheet(", 1),
+        ("folders.feel-lift", "     row.classList.add('held');haptic()\n", "     row.classList.add('held');haptic('medium')\n", 1),
+        ("folders.feel-swap", "     if(hit)move(b,hit)\n", "     if(hit){move(b,hit);haptic()}\n", 1),
+        ("folders.feel-fail", "     if(hint){hint.hidden=false;hint.textContent=errorText(e)}\n",
+         "     haptic('error')\n     if(hint){hint.hidden=false;hint.textContent=errorText(e)}\n", 1),
+        # Папку сохранили — success; удалили — удар был на кнопке.
+        ("folders.feel-saved", "   if(!saved)return\n   close();choose(select,select===selected&&onlyUnread)\n",
+         "   if(!saved)return\n   if(list.length>=base.length)haptic('success')\n"
+         "   close();choose(select,select===selected&&onlyUnread)\n", 1),
+        ("folders.feel-ask", "   if(key==='remove'){confirmRemoval();return}\n",
+         "   if(key==='remove'){haptic('warning');confirmRemoval();return}\n", 1),
+        ("folders.feel-remove", "   if(key==='delete')execute(", "   if(key==='delete')haptic('rigid')\n   if(key==='delete')execute(", 1),
+        ("folders.feel-all", "       announce(key==='read'?'Все чаты отмечены прочитанными':", "       haptic('light')\n"
+                             "       announce(key==='read'?'Все чаты отмечены прочитанными':", 1),
+        ("folders.feel-sent", "close();openSent(sent.room);announce('Папка отправлена')\n",
+         "haptic('success');close();openSent(sent.room);announce('Папка отправлена')\n", 1),
     ],
     "call-profile": [
         ("call.focus", *FOCUS, 1),
         ("call.fav", "favorite.hidden=!(self.role==='star'&&host.getFavorites", "favorite.hidden=!(isBoss(self.role)&&!user.aside&&host.getFavorites", 1),
         ("call.quick", "quick.hidden=!(self.role==='star'&&host.getQuickCall", "quick.hidden=!(isBoss(self.role)&&!user.aside&&host.getQuickCall", 1),
         ("call.who", "if(person(s.actor)?.role!=='star')return", "if(!isBoss(person(s.actor)?.role))return", 1),
+        ("call.feel-mark", "     update()\n     haptic()\n", "     update()\n     haptic('light')\n", 1),
+        ("call.feel-fail", "     const note=s.$('.cpNotice')\n", "     haptic('error')\n     const note=s.$('.cpNotice')\n", 1),
+        ("call.feel-back", "     if(!reduced())el.style.transform='translateX('+Math.max(0,dx)+'px)'\n",
+         "     feelEdge(drag,dx,el.clientWidth*.3,haptic)\n"
+         "     if(!reduced())el.style.transform='translateX('+Math.max(0,dx)+'px)'\n", 1),
     ],
     "chat": [
         # Цифра на «Связи» снаружи и на вкладке «Чаты» внутри — одна: приглашение тоже ждёт ответа.
         ("chat.badge-invites", "  hub.update(unread)\n", "  hub.update(unread+db.invites.length)\n", 1),
-        ("chat.focus", *FOCUS, 1),
+        ("chat.focus", *FOCUS, 5),
         ("chat.role", "const role=u=>names[u?.role]||'Сотрудник'", "const role=u=>u?.label||names[u?.role]||'Сотрудник'", 1),
         ("chat.start", "hub.showTab('calls',false)", "hub.showTab(host.startTab||'calls',false)", 1),
         # Подпись телеграма живёт сутки: повторный вход в раздел её не обновит, только приложение.
@@ -269,12 +383,93 @@ SWAPS = {
          "   resume(){if(!destroyed)for(const key of $$('.roundNote[data-visible]'))previewRound(key,true)},\n", 1),
         ("chat.round-covered", "if(roundLift?.key!==key&&!reduced()&&!document.hidden&&!rec?.active()&&!host.isCallActive?.())await v.play()",
          "if(roundLift?.key!==key&&!reduced()&&!document.hidden&&!host.isCovered?.()&&!rec?.active()&&!host.isCallActive?.())await v.play()", 1),
+        # То же меню у видеосообщения: кружок в нём — по месту между этими отступами.
+        ("chat.edges-round", "     const space=h-24-e.offsetHeight-(stacked?20:10)\n",
+         "     const space=h-above-below-24-e.offsetHeight-(stacked?20:10)\n", 1),
+        ("chat.size-photos", "f.size>20*1024*1024))return announce('Проверьте размер каждого фото. Максимум 20 МБ.')",
+         "f.size>10*1024*1024))return announce('Проверьте размер каждого фото. Максимум 10 МБ.')", 1),
+        ("chat.size-record", "   if(!file.size||file.size>20*1024*1024)return announce('Запись должна быть до 20 МБ')\n",
+         "   if(!file.size||file.size>10*1024*1024)return announce('Запись должна быть до 10 МБ')\n", 1),
+        # ── отклик ──
+        ("chat.feel", " const haptic=()=>{try{host.haptic?.()}catch{}}\n",
+         " const haptic=(kind,force)=>{try{host.haptic?.(kind,force)}catch{}}\n", 1),
+        ("chat.feel-reply", "   if(feedback)haptic()\n", "   if(feedback)haptic('light')\n", 1),
+        ("chat.feel-menu", "menuId=mid;paletteOpen=false;haptic()\n", "menuId=mid;paletteOpen=false;haptic('medium')\n", 1),
+        ("chat.feel-attach", "   attachment={observer,plus,tray}\n   const pop=", "   attachment={observer,plus,tray}\n   haptic('light')\n   const pop=", 1),
+        ("chat.feel-attach-drop", "     tray.style.transform='translateY('+(dy<0?dy*.12:dy*.77)+'px)'\n",
+         "     tray.style.transform='translateY('+(dy<0?dy*.12:dy*.77)+'px)'\n     feelEdge(drag,dy,52,haptic)\n", 1),
+        ("chat.feel-photo-drop", "     }else{drop=Math.max(0,dy);position()}\n",
+         "     }else{drop=Math.max(0,dy);position();feelEdge(drag,drop,h/4,FEEL)}\n", 1),
+        ("chat.feel-photo-pick", "     if(btn.hasAttribute('data-pv-index'))return show(+btn.dataset.pvIndex)\n",
+         "     if(btn.hasAttribute('data-pv-index')){FEEL();return show(+btn.dataset.pvIndex)}\n", 1),
+        ("chat.feel-photo-fail", "           feedback.textContent='Не удалось сохранить фото'\n",
+         "           FEEL('error')\n           feedback.textContent='Не удалось сохранить фото'\n", 1),
+        # Отправка — в самом нажатии, а не когда ответил сервер.
+        ("chat.feel-send", "  presence.idle();sending=true;input.readOnly=true;$('.compose').classList.add('sending');fit()\n",
+         "  haptic('light')\n  presence.idle();sending=true;input.readOnly=true;$('.compose').classList.add('sending');fit()\n", 1),
+        ("chat.feel-sent", "    haptic();await refresh(true);if(!editId&&!destroyed&&gen===sceneGeneration)bottom()\n",
+         "    await refresh(true);if(!editId&&!destroyed&&gen===sceneGeneration)bottom()\n", 1),
+        ("chat.feel-unsent", "  }catch(e){if(e.status===409&&draft){", "  }catch(e){haptic('error');if(e.status===409&&draft){", 1),
+        ("chat.feel-act", "   busy=true\n   const actor=me,gen=sceneGeneration\n   try{\n    const res=await service.act({op,room:id,...extra})\n",
+         "   busy=true;feelStart(op,extra,haptic)\n   const actor=me,gen=sceneGeneration\n   try{\n    const res=await service.act({op,room:id,...extra})\n", 1),
+        ("chat.feel-done", "    haptic()\n    const older=['delete','deleteMany','react'].includes(op)",
+         "    feelDone(op,haptic)\n    const older=['delete','deleteMany','react'].includes(op)", 1),
+        ("chat.feel-heart", "     await act('react',{id:mid,emoji:'❤️',active:true})\n   }\n",
+         "     await act('react',{id:mid,emoji:'❤️',active:true})\n   }else haptic('light')\n", 1),
+        ("chat.feel-fail", "    const perform=()=>route(a,k,z,node).catch(fail)\n",
+         "    const perform=()=>route(a,k,z,node).catch(e=>{haptic('error');fail(e)})\n", 1),
+        ("chat.feel-limit", "   else return announce('Можно выбрать до 20 сообщений')\n",
+         "   else{haptic('error');return announce('Можно выбрать до 20 сообщений')}\n", 1),
+        ("chat.feel-limit-drag", "             if(!warned)announce('Можно выбрать до 20 сообщений')\n",
+         "             if(!warned){haptic('error');announce('Можно выбрать до 20 сообщений')}\n", 1),
+        ("chat.feel-limit-chats", "    else return announce('Можно выбрать до 10 чатов')\n",
+         "    else{haptic('error');return announce('Можно выбрать до 10 чатов')}\n", 1),
+        ("chat.feel-ask-erase", "   cancel.focus({preventScroll:true})\n   motion($('.overlay'),[{opacity:0},{opacity:1}],160)\n",
+         "   haptic('warning')\n   cancel.focus({preventScroll:true})\n   motion($('.overlay'),[{opacity:0},{opacity:1}],160)\n", 1),
+        ("chat.feel-erase", "   await erase(plan.ids,plan.bulk||plan.ids.length>1)\n",
+         "   haptic('rigid')\n   await erase(plan.ids,plan.bulk||plan.ids.length>1)\n", 1),
+        ("chat.feel-dust", "   clearPick();dissolve.play(snapshot)\n", "   haptic('soft')\n   clearPick();dissolve.play(snapshot)\n", 1),
+        ("chat.feel-confirm", " function confirm(label,action,text='Подтвердить',note='',groupPage=false){\n",
+         " function confirm(label,action,text='Подтвердить',note='',groupPage=false){\n"
+         "   haptic(action==='copySelected'?'light':'warning')\n", 1),
+        ("chat.feel-text", "    setTranscript(node,open,true)\n    break\n", "    setTranscript(node,open,true);haptic()\n    break\n", 1),
+        ("chat.feel-hold", "     setEditRooms(true)\n     inboxTools.toggle(rid)\n",
+         "     setEditRooms(true)\n     inboxTools.toggle(rid,'medium')\n", 1),
+        ("chat.feel-record", "onReady:queueRecording,onError:announce,onMode(mode,video){",
+         "onReady:queueRecording,onError(text){haptic('error');announce(text)},onMode(mode,video){", 1),
+        # ── что на экране и чат по номеру (уведомление на телефоне) ──
+        ("chat.view", "   if(!r){id=null;el.innerHTML=teamPlaceholder(icon,'chats');refreshList();return}\n",
+         "   if(!r){id=null;el.innerHTML=teamPlaceholder(icon,'chats');refreshList();host.onView?.();return}\n", 1),
+        ("chat.view-room", "   refreshList()\n   const input=$('.entry')\n", "   refreshList();host.onView?.()\n   const input=$('.entry')\n", 1),
+        ("chat.open", "openChat:rid=>{callProfile.release();profile.release();showRoom(rid)},",
+         "openChat,view:()=>({page:hub.page(),room:id}),", 1),
+        ("chat.open-fn", " return {ready,destroy:teardown,back,refreshCalls:callsChanged,", """ // Чат по номеру: с любого места раздела. Чата уже нет — просто «Чаты».
+ async function openChat(rid){
+   for(let n=0;n<60&&sending&&!destroyed;n++)await new Promise(done=>setTimeout(done,50))
+   if(destroyed||!db)return
+   const find=()=>db.rooms.find(r=>r.id===rid&&!r.hidden)
+   if(!find())try{await refresh(true)}catch(e){if(!destroyed)fail(e)}
+   if(destroyed||!db)return
+   const target=find()
+   // Запись и выбранный файл пропали бы — их сначала закончить; правка сообщения снимается, черновик остаётся.
+   if((sending||rec?.active()||fileDraft)&&target?.id!==id)return announce('Сначала завершите запись или отправку сообщения')
+   if(editing&&target?.id!==id)cancelReference()
+   closeOverlay();folders.close();themes.close();callProfile.release();profile.release();groupProfile.release();threadSearch.close()
+   if(marked.size)clearPick()
+   if(target&&id===target.id&&hub.page()==='chats'){bottom();readLast();return}
+   if(editRooms)setEditRooms(false)
+   if(target)showRoom(target.id)
+   else{showRoom(null);if(archived)folder(false);hub.showTab('chats')}
+   host.onChange?.({page:target?'dialog':'inbox',role:get(me).role})
+ }
+ return {ready,destroy:teardown,back,refreshCalls:callsChanged,""", 1),
     ],
 }
 
 # Чего в продукте быть не должно: слова стенда и прямые обращения, которые связка заменила.
-LEFT_JS = ("локальном стенде", "document.activeElement", "navigator.clipboard.writeText(value)", "20 МБ",
-           "Откройте раздел заново", "по HTTPS", "AMBAR_DEMO", "wireDemo", "sample-voice", "people.webp", "peaks.json")
+LEFT_JS = ("локальном стенде", "document.activeElement", "document.elementFromPoint", "navigator.clipboard.writeText(value)",
+           "20 МБ", "Откройте раздел заново", "по HTTPS", "AMBAR_DEMO", "wireDemo", "sample-voice", "people.webp",
+           "peaks.json")
 LEFT_CSS = ("data:image/webp", "data:image/png", "position:fixed;inset:0;margin", "--people:url")
 
 
@@ -344,7 +539,7 @@ def build() -> str:
     icons = json.loads(_read(PKG / "icons.json"))
     stamp = hashlib.sha256((body + css).encode("utf-8")).hexdigest()[:12]
     return (HEAD + "(function(){\n\"use strict\";\n"
-            "const CSS=" + json.dumps(css, ensure_ascii=False) + ";\n"
+            "const STYLES=" + json.dumps(css, ensure_ascii=False) + ";\n"
             "const icons=" + json.dumps(icons, ensure_ascii=False, separators=(",", ":")) + ";\n"
             + body + "\n"
             "window.AmbarTeamUI={mount:mount,build:'" + stamp + "'};\n"

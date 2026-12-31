@@ -26,6 +26,7 @@ import logging
 import re
 import secrets
 import time
+from collections import Counter
 from datetime import datetime, timezone
 
 from pymongo import ReturnDocument
@@ -42,6 +43,7 @@ SEARCH_PAGE = 40
 ONLINE_MS = 35_000
 ACTIVITY_MS = 6_000
 DRAFT_MS = 30 * 60 * 1000            # столько живёт вложение, которое так и не отправили
+MAX_ALBUM = 10                       # фотографий в одном альбоме
 FOLDER_TTL = 7 * 24 * 60 * 60 * 1000
 MAX_FOLDERS = 30
 JPEG_URI = "data:image/jpeg;base64,"
@@ -372,6 +374,8 @@ def _shape(m: dict, files: dict) -> dict:
         out["reactions"].setdefault(r["e"], []).append(r["u"])
     if m.get("card") and not out["deleted"]:
         out["_card"] = m["card"]
+    if m.get("album") and not out["deleted"]:
+        out["album"] = m["album"]
     return out
 
 
@@ -614,7 +618,8 @@ async def search(who: Who, query, before=None, archived=False) -> dict:
         hit = {"room": m["room"], "id": m["_id"], "author": m["author"], "ts": m["ts"], "text": m["text"]}
         f = files.get(m.get("file"))
         if f:
-            hit["file"] = {"name": f["name"], "voice": bool(f.get("voice")), "transcript": f.get("transcript") or ""}
+            hit["file"] = {"name": f["name"], "mime": f["mime"], "voice": bool(f.get("voice")),
+                           "transcript": f.get("transcript") or "", "asr": f.get("asr") or "off"}
             if f.get("round"):
                 hit["file"]["round"] = True
         hits.append(hit)
@@ -796,16 +801,20 @@ async def _last_id(rid: str, low: int = 0) -> int:
 
 
 async def _post(fx: "Fx", room: dict, author: str, text: str, *, nonce: str, fp: str, reply=None,
-                file: dict | None = None, card: dict | None = None, forwarded: bool = False) -> int:
-    """Записать сообщение. Оно возвращает чат всем, кто убрал его из списка."""
+                file: dict | None = None, card: dict | None = None, forwarded: bool = False,
+                album: str = "", ts: int | None = None) -> int:
+    """Записать сообщение. Оно возвращает чат всем, кто убрал его из списка.
+    album — общий ключ фотографий одного альбома, ts — их общее время."""
     x, mid = _x(), await _next("message")
-    m = {"_id": mid, "room": room["_id"], "author": author, "ts": now(), "text": text, "reply": reply,
+    m = {"_id": mid, "room": room["_id"], "author": author, "ts": ts or now(), "text": text, "reply": reply,
          "nonce": nonce, "fp": fp, "edited": False, "deleted": False, "forwarded": forwarded, "re": [],
          "s": _words(text, file)}
     if file:
         m["file"] = file["_id"]
     if card:
         m["card"] = card
+    if album:
+        m["album"] = album
     await x.team_messages.insert_one(m)
     if file:
         await x.team_files.update_one({"_id": file["_id"]}, {"$set": {"msg": mid}})
@@ -818,7 +827,8 @@ async def _post(fx: "Fx", room: dict, author: str, text: str, *, nonce: str, fp:
     await x.team_rooms.update_one({"_id": room["_id"]}, {"$set": fields})
     _stale(room["_id"])
     fx.room(room)
-    fx.news.append((room["_id"], author))
+    if (room["_id"], author) not in fx.news:                 # альбом — одна новость, а не десять
+        fx.news.append((room["_id"], author))
     return mid
 
 
@@ -841,7 +851,7 @@ async def _redact(fx: "Fx", room: dict, m: dict):
     x, mid = _x(), m["_id"]
     await x.team_messages.update_one({"_id": mid}, {
         "$set": {"deleted": True, "text": "", "s": "", "edited": False, "reply": None,
-                 "forwarded": False, "re": []}, "$unset": {"file": "", "card": ""}})
+                 "forwarded": False, "re": []}, "$unset": {"file": "", "card": "", "album": ""}})
     if mid in (room.get("pins") or []):
         room["pins"] = [p for p in room["pins"] if p != mid]
         await _save(room, "pins")
@@ -862,11 +872,70 @@ def _reaches(r: dict):
          "Сотрудник сейчас не работает")
 
 
+def _key(*parts) -> str:
+    """Имя, которое не придумывают заново: из одних и тех же данных выходит то же самое."""
+    return hashlib.sha256(":".join(map(str, parts)).encode()).hexdigest()
+
+
+async def _draft(who: Who, r: dict, fid: str) -> dict:
+    """Своё загруженное и ещё не отправленное вложение этого чата."""
+    f = await _x().team_files.find_one({"_id": fid, "room": r["_id"], "author": who.id, "msg": None,
+                                        "ts": {"$gte": now() - DRAFT_MS}})
+    need(f and not await _x().team_messages.find_one({"file": fid}, {"_id": 1}), 409,
+         "Файл недоступен. Выберите его заново")
+    return f
+
+
+async def _send_album(fx: "Fx", who: Who, r: dict, me: dict, p: dict) -> int:
+    """От двух до десяти фотографий одной отправкой: у каждой своё сообщение, ключ
+    альбома общий, подпись и ответ — у первой. → номер первой."""
+    x, ids, reply = _x(), p["files"], p.get("reply")
+    need("file" not in p and "folderCode" not in p, 400, "Отправьте альбом отдельно")
+    need(isinstance(ids, list) and 2 <= len(ids) <= MAX_ALBUM, 400, f"Выберите от 2 до {MAX_ALBUM} фотографий")
+    ids = [checked(i) for i in ids]
+    need(len(set(ids)) == len(ids), 400, "Вложения не должны повторяться")
+    text = checked(p.get("text", ""), MAX_TEXT, optional=True)
+    reply = number(reply) if reply is not None else None
+    nonce = _nonce(p)
+    fp = hashlib.sha256(json.dumps([text, ids, reply]).encode()).hexdigest()
+    album = _key("album", r["_id"], who.id, nonce)[:24]
+    # Имена остальных снимков — из имени первого: повтор после обрыва допишет недостающие.
+    names = [nonce] + ["al_" + _key(r["_id"], who.id, nonce, i) for i in range(1, len(ids))]
+    there = {m["nonce"]: m async for m in x.team_messages.find(
+        {"room": r["_id"], "author": who.id, "nonce": {"$in": names}}, {"nonce": 1, "fp": 1, "ts": 1})}
+    first = there.get(nonce)
+    if first:
+        need(first["fp"] == fp, 409, "Этот идентификатор уже использован")
+        if len(there) == len(ids):
+            return first["_id"]
+    _reaches(r)
+    if reply is not None and not first:
+        need(not (await _message(r, me, reply)).get("deleted"), 404, "Исходное сообщение удалено")
+    # Сначала проверяем все снимки, потом пишем: отказ не оставит в чате половину альбома.
+    files = {}
+    for name, fid in zip(names, ids):
+        if name not in there:
+            files[name] = await _draft(who, r, fid)
+            need(files[name]["mime"].startswith("image/"), 415, "В альбом можно добавить только фотографии")
+    ts, mid = first["ts"] if first else now(), first["_id"] if first else 0
+    for i, name in enumerate(names):
+        if name in files:
+            n = await _post(fx, r, who.id, "" if i else text, nonce=name, fp=fp, reply=None if i else reply,
+                            file=files[name], album=album, ts=ts)
+            mid = mid or n
+    return mid
+
+
+def _nonce(p: dict) -> str:
+    nonce = checked(p.get("nonce"))
+    need(not nonce.startswith(("fw_", "al_")))               # так подписаны пересланные копии и снимки альбома
+    return nonce
+
+
 async def _send(fx: "Fx", who: Who, r: dict, me: dict, p: dict):
     x = _x()
     text = checked(p.get("text", ""), MAX_TEXT, optional=True)
-    nonce = checked(p.get("nonce"))
-    need(not nonce.startswith("fw_"))                        # так подписаны пересланные копии
+    nonce = _nonce(p)
     fid, reply = p.get("file") or None, p.get("reply")
     fid = checked(fid) if fid is not None else None
     reply = number(reply) if reply is not None else None
@@ -890,10 +959,7 @@ async def _send(fx: "Fx", who: Who, r: dict, me: dict, p: dict):
         need(own == who.id, 403, "Можно поделиться только своей папкой")
         text, card = f'Папка «{f["name"]}»', {"digest": digest, "source": f["id"], "name": f["name"]}
     if fid:
-        file = await x.team_files.find_one({"_id": fid, "room": r["_id"], "author": who.id, "msg": None,
-                                            "ts": {"$gte": now() - DRAFT_MS}})
-        need(file and not await x.team_messages.find_one({"file": fid}, {"_id": 1}), 409,
-             "Файл недоступен. Выберите его заново")
+        file = await _draft(who, r, fid)
     await _post(fx, r, who.id, text, nonce=nonce, fp=fp, reply=reply, file=file, card=card)
 
 
@@ -920,10 +986,12 @@ async def _forward(fx: "Fx", who: Who, r: dict, me: dict, p: dict):
     need(not any(m.get("card") for m in items), 403, "Карточки папок нельзя пересылать")
     if not old:
         await x.team_requests.insert_one({"_id": key, "fp": fp, "done": False, "at": datetime.now(timezone.utc)})
+    # Два снимка альбома и больше приходят альбомом, один — обычным фото.
+    albums = Counter(m["album"] for m in items if m.get("album"))
     for rid in sorted(targets):
         for m in items:
             # Имя копии — из запроса: повтор после обрыва допишет недостающее, а не всё заново.
-            once = "fw_" + hashlib.sha256(f"{key}:{rid}:{m['_id']}".encode()).hexdigest()
+            once = "fw_" + _key(key, rid, m["_id"])
             if await x.team_messages.find_one({"room": rid, "author": who.id, "nonce": once}, {"_id": 1}):
                 continue
             file = None
@@ -932,7 +1000,9 @@ async def _forward(fx: "Fx", who: Who, r: dict, me: dict, p: dict):
                 file = {**src, "_id": token(), "room": rid, "author": who.id, "ts": now(), "msg": None,
                         "tries": 0, "next": 0}
                 await x.team_files.insert_one(file)
-            await _post(fx, targets[rid], who.id, m["text"], nonce=once, fp=fp, file=file, forwarded=True)
+            album = _key(key, rid, m["album"])[:24] if albums[m.get("album")] > 1 else ""
+            await _post(fx, targets[rid], who.id, m["text"], nonce=once, fp=fp, file=file, forwarded=True,
+                        album=album)
     await x.team_requests.update_one({"_id": key}, {"$set": {"done": True}})
 
 
@@ -1291,6 +1361,10 @@ async def _act(fx: Fx, who: Who, op: str, p: dict) -> dict:
             need(op == "leave" or user != who.id)
             await _leave(fx, who, r, user)
         fx.room(r)
+    elif op == "send" and "files" in p:
+        mid = await _send_album(fx, who, r, me, p)
+        fx.touch.add(who.id)
+        return {"ok": True, "room": rid, "id": mid}
     elif op == "send":
         await _send(fx, who, r, me, p)
     elif op == "forward":

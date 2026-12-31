@@ -47,7 +47,7 @@ function wirePerson({root,copyText,service,host,getData,icon,esc,btn,ava,role,la
  function release(animate=false,forTheme=false){
    finishExit?.()
    if(!page)return
-   const old=page,focus=origin,lib=library
+   const old=page,focus=origin,lib=library,source=fromChat&&!forTheme?covered:null
    session++;token++;editor=null;clearTimeout(hintTimer)
    library=null;page=null;uid=null;origin=null;version=lastBatch=''
    records=[];archive=[];actionBusy=false;layer='';before=0
@@ -55,10 +55,10 @@ function wirePerson({root,copyText,service,host,getData,icon,esc,btn,ava,role,la
    if(old.classList.contains('directoryProfile'))select(null)
    if(covered){covered.inert=false;covered=null}
    if(forTheme)motion(old.querySelector('.profileShade'),[{opacity:1},{opacity:0}],110,{fill:'forwards'})
-   const anim=animate&&motion(old,[{transform:old.style.transform||'translateX(0)'},{transform:'translateX(102%)'}],270)
+   const anim=animate&&teamProfileMotion(motion,old,source,true)
    const done=finishExit=()=>{
      if(finishExit!==done)return
-     finishExit=null;lib?.destroy();old.remove()
+     finishExit=null;settleProfile(old);lib?.destroy();old.remove()
      if(animate&&!forTheme&&!page&&!root.querySelector('.tsActive')&&focus?.isConnected&&!focus.closest('[inert]'))focus.focus({preventScroll:true})
    }
    if(!signal.aborted&&!forTheme)onReturn()
@@ -111,21 +111,24 @@ function wirePerson({root,copyText,service,host,getData,icon,esc,btn,ava,role,la
  }
  function closeEditor(){
    if(!editor)return
-   const {form,top}=editor
-   editor=null;form.remove()
-   $('.personPhotoControls').remove()
+   const {top}=editor
+   const reveal=beginProfileEdit(motion,page,false)
+   editor=null
    editing(false)
    renderActions()
    $('.profileScroll').scrollTop=top
+   reveal()
    $('.profileEdit').focus({preventScroll:true})
  }
  function editContact(){
    if(editor||layer)return
+   settleProfile(page)
    const owner=page,user=person(),saved=user.contact||{},original=user.originalName||user.name
    const scroll=$('.profileScroll'),photoBox=$('.profilePhoto'),form=document.createElement('form')
    editor={form,top:scroll.scrollTop}
    library.pause()
    if(photoBox.getBoundingClientRect().bottom<=scroll.getBoundingClientRect().top)scroll.scrollTop=0
+   const reveal=beginProfileEdit(motion,page,true)
    editing(true)
    photoBox.insertAdjacentHTML('beforeend',`<div class="personPhotoControls">
       <button type="button" data-person="photo" class="gpCamera" aria-label="Выбрать фото контакта">${icon('Camera',32)}</button>
@@ -211,7 +214,7 @@ function wirePerson({root,copyText,service,host,getData,icon,esc,btn,ava,role,la
      }catch(error){if(live())hint(error.message||'Не удалось сохранить контакт.')}
      finally{if(page===owner){actionBusy=false;form.inert=false;render()}}
    }
-   render();field('back').focus({preventScroll:true})
+   render();reveal();field('back').focus({preventScroll:true})
  }
  function renderActions(){
    const user=person(),r=room()
@@ -355,7 +358,7 @@ function wirePerson({root,copyText,service,host,getData,icon,esc,btn,ava,role,la
      if(!drag||drag.id!==e.pointerId)return
      const dx=e.clientX-drag.x,dy=e.clientY-drag.y
      if(!drag.start&&Math.abs(dy)>7&&Math.abs(dy)>dx){drag=null;return}
-     if(!drag.start&&dx>7){drag.start=true;el.setPointerCapture(e.pointerId)}
+     if(!drag.start&&dx>7){settleProfile(el);drag.start=true;el.setPointerCapture(e.pointerId)}
      if(drag.start){drag.distance=Math.max(0,dx);el.style.transform='translateX('+drag.distance+'px)'}
    }
    el.onpointerup=el.onpointercancel=e=>{
@@ -372,6 +375,7 @@ function wirePerson({root,copyText,service,host,getData,icon,esc,btn,ava,role,la
  }
  function open(id,fromThread=false,source=document.activeElement){
    if(!data()?.users.some(u=>u.id===id)||data().me===id)return
+   finishExit?.()
    const base=root.querySelector('.layout'),directory=base.dataset.view==='contacts'
    const replacing=!!page
    if(replacing){
@@ -410,10 +414,10 @@ function wirePerson({root,copyText,service,host,getData,icon,esc,btn,ava,role,la
    }
    el.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();back()}}
    edge(el)
-   library=wireShared({el:$('.personLibrary'),service,icon,esc,btn,day,now,bytes,duration,type,jump:go,fail:()=>hint('Не удалось открыть вложение'),haptic,playback,roomId:()=>room()?.id,allowExternal})
+   library=wireShared({el:$('.personLibrary'),motion,authorName:author=>data()?.users.find(u=>u.id===author)?.name||'',service,icon,esc,btn,day,now,bytes,duration,type,jump:go,fail:()=>hint('Не удалось открыть вложение'),haptic,playback,roomId:()=>room()?.id,allowExternal})
    update()
    $('.profileBack').focus({preventScroll:true})
-   if(!replacing)motion(el,[{transform:'translateX(100%)'},{transform:'none'}],290)
+   if(!replacing)teamProfileMotion(motion,el,fromChat?covered:null)
  }
  signal.addEventListener('abort',()=>release(),{once:true})
  return {open,back,active,update,release,renderActions,pause:()=>library?.pause()}

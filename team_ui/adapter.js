@@ -15,6 +15,33 @@
 let SHADOW=null
 const focusedNode=()=>SHADOW?SHADOW.activeElement:document.activeElement
 
+// ── отклик (haptic) ──
+// Виды: selection light medium heavy soft rigid success warning error; сила — только у ударов.
+// Точка одна — FEEL, её ставит раздел (feel ниже). Бьёт только то, что сделал сам человек: перерисовка,
+// чужое сообщение и прокрутка молчат.
+let FEEL=()=>{},FELT=false
+// Линза вкладок уже подняла вкладку под пальцем и щёлкнула на соседней: выбор на отпускании молчит.
+const lensUp=el=>!!el?.classList.contains('isLifting')
+// Порог жеста: удар в тот миг, когда палец его перешёл, и мягче — когда вернулся.
+function feelEdge(d,value,edge,haptic,kind='light'){
+ const over=d.felt?value>edge-4:value>=edge
+ if(over===!!d.felt)return
+ d.felt=over
+ over?haptic?.(kind):haptic?.('soft',.5)
+}
+// Свайп строки во всю ширину ударил на пороге — нажатие, которым он исполняется, молчит.
+function quietly(run){FELT=true;try{run()}finally{FELT=false}}
+// Действие над чатом: лёгкое бьёт сразу, необратимое — жёстче, остальное — когда сервер подтвердил.
+const TAP_OPS=new Set(['react','pin','pinRoom','muteRoom','archiveRoom','markRoom','roomsAction','decline'])
+const CUT_OPS=new Set(['hideRoom','clearHistory','remove','leave'])
+const QUIET_OPS=new Set(['delete','deleteMany','direct'])   // удаление бьёт в своём окне, открытый чат — нет
+function feelStart(op,x,haptic){
+ if(FELT)return
+ if(CUT_OPS.has(op)||op==='roomsAction'&&x.action==='hide')haptic('rigid')
+ else if(TAP_OPS.has(op))haptic('light')
+}
+const feelDone=(op,haptic)=>{if(!TAP_OPS.has(op)&&!CUT_OPS.has(op)&&!QUIET_OPS.has(op))haptic('success')}
+
 // Двадцатая доля секунды тишины. Ею будят проигрыватель в самом нажатии, пока запись ещё едет
 // с сервера: позже телефон не даст начать звук без нажатия.
 const HUSH=(()=>{
@@ -35,13 +62,14 @@ function wakePlayer(){
 }
 
 async function copyOut(text){
- try{await navigator.clipboard.writeText(text);return}catch{}
+ try{await navigator.clipboard.writeText(text);FEEL('success');return}catch{}
  const t=document.createElement('textarea')
  t.value=text;t.readOnly=true;t.style.cssText='position:fixed;left:0;top:0;width:1px;height:1px;opacity:0'
  document.body.append(t);t.select()
  let ok=false
  try{t.setSelectionRange(0,text.length);ok=document.execCommand('copy')}catch{}
  t.remove()
+ FEEL(ok?'success':'error')
  if(!ok)throw Error('Не удалось скопировать')
 }
 
@@ -72,18 +100,6 @@ function openOut(url){
 
 // Избранное и быстрый вызов — у STAR: и у старших, и у владельца.
 const isBoss=role=>role==='star'||role==='owner'
-
-// Знаки тем чата — рисунком, а не эмодзи.
-const skyIcon=d=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>'
-const SKY={
- glow:skyIcon('<path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3z"/>'),
- tree:skyIcon('<path d="M12 3 7 10h2.4L5 16.5h14L14.6 10H17zM12 16.5V21"/>'),
- snow:skyIcon('<path d="M12 2.5v19M3.8 7.2l16.4 9.6M3.8 16.8l16.4-9.6M9.3 4.4 12 7l2.7-2.6M9.3 19.6 12 17l2.7 2.6"/>'),
- gem:skyIcon('<path d="M6.5 4h11L21 9.5 12 20.5 3 9.5zM3 9.5h18M9.5 4 8 9.5l4 11 4-11L14.5 4"/>'),
- waves:skyIcon('<path d="M2.5 7c1.6 0 1.6 1.4 3.2 1.4S7.300 7 8.900 7s1.6 1.4 3.100 1.400S13.500 7 15.100 7s1.600 1.400 3.200 1.400S19.900 7 21.500 7M2.500 12c1.600 0 1.600 1.400 3.200 1.400S7.300 12 8.900 12s1.600 1.400 3.100 1.400 1.500-1.400 3.100-1.400 1.600 1.400 3.200 1.400S19.900 12 21.500 12M2.500 17c1.600 0 1.600 1.400 3.200 1.400S7.300 17 8.900 17s1.600 1.400 3.100 1.400 1.500-1.400 3.100-1.400 1.600 1.400 3.200 1.400S19.900 17 21.500 17"/>'),
- heart:skyIcon('<path d="M12 20.300 4.600 13.100a4.700 4.700 0 0 1 0-6.700 4.800 4.800 0 0 1 6.800 0l.6.600.6-.600a4.800 4.800 0 0 1 6.800 0 4.700 4.700 0 0 1 0 6.700z"/>'),
- orbit:skyIcon('<circle cx="12" cy="12" r="5"/><path d="M7.500 9.700C4.400 11.600 2.400 13.600 2.900 14.700c.8 1.800 7.300.6 12.400-2.100S22 6.900 21.100 5.300c-.6-1-3-.8-5.900.1"/>')
-}
 
 //==[after]
 const paintIcon=(name,size=21)=>'<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[name]||'')+'</svg>'
@@ -182,6 +198,7 @@ function makeWire({api,headers,awake,dress}){
   return s.slice(0,120-tail.length)+tail
  }
  const service={
+  asrHint:'Расшифровки нет',
   subscribe(fn){wakeUp=fn;return ()=>{wakeUp=null}},
   dispose(){dead=true;wakeUp=null;for(const c of flying)c.abort();rooms.clear();files.clear();pics.clear();last=null},
   state,
@@ -212,11 +229,37 @@ function instance(opts){
  const hostEl=document.createElement('div')
  hostEl.id='ambarTeam';hostEl.dataset.open='0';hostEl.inert=true
  const shadow=SHADOW=hostEl.attachShadow({mode:'open'})
- shadow.innerHTML='<style>'+CSS+'</style><div class="tmBox"></div>'
+ shadow.innerHTML='<style>'+STYLES+'</style><div class="tmBox"></div>'
  const box=shadow.querySelector('.tmBox')
  ;(opts.parent||document.body).append(hostEl)
  const life=new AbortController(),on=(el,ev,fn,o)=>el?.addEventListener(ev,fn,{...o,signal:life.signal})
  let shown=false,ui=null,wire=null,page='calls',unread=0,pick=!!opts.pick,want={},syncWait=0
+
+ // ── отклик: одна точка на весь раздел ──
+ // Не чаще раза в 40 мс. Успех, предупреждение и отказ не теряются: придут сразу за окном.
+ // Страницы не видно — телефон молчит.
+ let felt=-1e9,feltKind='',feltWait=0
+ function feel(kind='selection',force){
+  if(document.hidden)return
+  const gap=performance.now()-felt
+  if(gap<40){
+   if(kind!==feltKind&&/^(?:success|warning|error)$/.test(kind)){clearTimeout(feltWait);feltWait=setTimeout(()=>feel(kind,force),41-gap)}
+   return
+  }
+  felt=performance.now();feltKind=kind
+  force===undefined?tell('haptic',kind):tell('haptic',kind,force)
+ }
+ FEEL=feel
+
+ // ── что сейчас на экране: раздел, вкладка, чат ──
+ // Говорим странице только о перемене: приложение на телефоне по этому решает, показывать ли уведомление.
+ let seen={open:false,page:null,room:null},looking=false
+ function look(none){
+  const v=!none&&shown&&ui?ui.view():null,now={open:!none&&shown,page:v?v.page:null,room:v&&v.room||null}
+  if(now.open===seen.open&&now.page===seen.page&&now.room===seen.room)return
+  seen=now;tell('view',{...now})
+ }
+ const lookSoon=()=>{if(!looking){looking=true;queueMicrotask(()=>{looking=false;look()})}}
 
  // ── люди: карточка в чатах ↔ ключ звонка ──
  // У планшета операторов и у тех, кто остался только в журнале, карточки нет: им — местный номер.
@@ -267,7 +310,8 @@ function instance(opts){
   canCall:(id,kind)=>!talking()&&tell('mayCall')!==false&&!!phone()?.can?.(keyFor(id),kind==='video'),
   canVideo:()=>true,
   onCall(id,kind){const key=keyFor(id);if(key)phone()?.dial(key,kind==='video')},
-  haptic:()=>tell('haptic','selection'),
+  haptic:feel,
+  onView:lookSoon,
   leaveSection:()=>close(),
   isCovered:covered,
   onDenied:denied,
@@ -308,9 +352,11 @@ function instance(opts){
  function denied(error){
   ui=null
   wire?.service.dispose();wire=null
-  if(tell('denied',error.code||'',error)===true){close();return}
+  const to=want
+  if(tell('denied',error.code||'',error)===true){close();want=to;return}   // страница войдёт заново и откроет то же
   if(error.code==='no_person')cover('Сначала выберите оператора','Headset')
   else cover(error.status===401?REOPEN:error.message,'LockKeyhole')
+  look()
  }
  function build(){
   host.startTab=want.tab||(want.chat||want.user?'chats':'calls')
@@ -341,11 +387,12 @@ function instance(opts){
   drop();want={tab};build()
  }
  box.addEventListener('click',early,{capture:true,signal:life.signal})
+ // Куда просили открыть, помним, пока не приехали данные.
  function go(){
+  if(!ui||!wire?.last())return
   const to=want
   want={}
-  if(!ui||!wire.last())return
-  if(to.chat)ui.openChat(to.chat)
+  if(to.chat)ui.openChat(to.chat).catch(()=>{})
   else if(to.user)ui.openUser(to.user).catch(()=>{})
   else if(to.tab&&page!==(to.tab==='chats'?'inbox':to.tab))ui.openTab(to.tab).catch(()=>{})
  }
@@ -363,8 +410,9 @@ function instance(opts){
   if(!(ui&&ui.back()))close()
   return true
  }
- function open(where={}){
-  want=where
+ // where — {chat}, {user} или {tab}; без него раздел открывается, где был.
+ function open(where){
+  if(where&&(where.chat||where.user||where.tab))want={...where}
   if(!shown){
    shown=true
    hostEl.dataset.open='1';hostEl.inert=false
@@ -377,26 +425,26 @@ function instance(opts){
   if(pick)cover('Сначала выберите оператора','Headset')
   else if(!ui)build()
   else{redress();ui.refreshCalls();go();sync();ui.seen();ui.resume()}
-  journal()
+  journal();look()
  }
  function close(){
   if(!shown)return
-  shown=false
+  shown=false;want={}
   ui?.pause()
   shadow.activeElement?.blur()
   hostEl.dataset.open='0';hostEl.inert=true
   document.documentElement.classList.remove('team-open')
-  backShown(false);tell('cover',false)
+  backShown(false);tell('cover',false);look()
  }
  // Другой оператор на планшете, скрытый режим: прежний человек уходит со всем, что было на экране.
  function reset(){
   drop();box.replaceChildren();locals.clear()
-  unread=0;tell('badge',0)
+  unread=0;tell('badge',0);look(true)
   if(shown)open()
  }
  function destroy(){
-  close();drop();life.abort();clearTimeout(syncWait);clearInterval(beat)
-  hostEl.remove();SHADOW=null;made=null   // число на кнопке остаётся: раздел закрыл скрытый режим, а не чтение
+  close();drop();life.abort();clearTimeout(syncWait);clearTimeout(feltWait);clearInterval(beat)
+  hostEl.remove();SHADOW=null;FEEL=()=>{};made=null   // число на кнопке остаётся: раздел закрыл скрытый режим, а не чтение
  }
 
  // ── события движка звонков: страница пересылает их все ──
@@ -405,7 +453,6 @@ function instance(opts){
    unread=Math.max(0,Number(d?.unread)||0)
    tell('badge',unread)
    if(shown)sync()
-   else if(d?.ring&&!document.hidden)tell('haptic','light')
    return
   }
   if(!ui)return
@@ -448,7 +495,7 @@ function instance(opts){
   const b=e.target.closest?.('[data-action=hubClose],[data-action=tmRetry],[data-action=micAccess]')
   if(!b)return
   e.stopPropagation()
-  tell('haptic','selection')
+  feel()
   if(b.dataset.action==='hubClose')close()
   else if(b.dataset.action==='tmRetry')retry()
   else phone()?.askMic?.()

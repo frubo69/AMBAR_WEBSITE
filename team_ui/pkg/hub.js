@@ -129,13 +129,13 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
    const after=readRail(view)
    const fade=(el,dx,ms,opacity=.18)=>play(el,[
      {opacity,transform:'translateX('+direction*dx+'px)'},{opacity:1,transform:'none'}
-   ],ms)
+   ],ms,{easing:teamPageEase})
    // Search, back, divider and dock stay stationary. Only changed content enters.
-   fade($('h1',dest),7,215)
+   fade($('h1',dest),6,265)
    fade($('.listAction svg,.newChat svg',dest),4,210)
    fade($('.editRooms',dest),3,225)
-   fade($('.invShelf',dest),10,250)
-   const rows=fade($('.rows,.callRows,.contactRows',dest),14,290,.38)
+   fade($('.invShelf',dest),9,290)
+   const rows=fade($('.rows,.callRows,.contactRows',dest),12,315,.24)
    const tidy=a=>{if(moving.includes(a))settleSection()}
    if(!before||!after||Math.abs(after.box.top-before.box.top)>5||Math.abs(after.box.left-before.box.left)>1){
      if(after)fade($('.tabItems',after.rail),7,240)
@@ -162,7 +162,7 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
    skin=document.createElement('div')
    skin.className='railSkin glass'
    place(skin,box)
-   const timing={easing:'cubic-bezier(.22,.76,.23,1)',fill:'both'}
+   const timing={easing:teamPageEase,fill:'both'}
    const width=rect=>({width:rect.width+'px'})
    const travel=play(skin,[width(before.box),width(box)],325,timing)
    if(before.pill||pill){

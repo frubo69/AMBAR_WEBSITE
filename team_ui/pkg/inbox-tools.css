@@ -4,8 +4,8 @@
 #amt .inbox:not(.archived) .archiveMore,
 #amt .inbox.editingRooms :is(.archiveBack,.archiveMore){display:none}
 #amt .inbox .editRooms{position:relative;display:grid;place-items:center;gap:0}
-#amt .inbox .editRooms:before,#amt .inbox .editRooms span{grid-area:1/1}
-#amt .inbox .editRooms:before{content:'Править';visibility:hidden}
+#amt .inbox .editRooms{color:var(--blue)}
+#amt .inbox .chatRow{-webkit-touch-callout:none}
 #amt .inbox .editRooms:active{transform:none}
 #amt .inbox.editingRooms .editRooms{display:grid;color:#f6f6f7}
 #amt .inbox .editRooms[data-count]:after{

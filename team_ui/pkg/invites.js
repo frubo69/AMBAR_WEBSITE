@@ -27,7 +27,7 @@ function invitationList({invites,btn,esc,face,get,empty,icon}){
 // No links, downloads, data-mid attributes, actions or normal feed handlers.
 // Consecutive messages share one name and the last message carries the avatar.
 function invitationMessages({messages,get,ava,icon,day,now,esc,type,duration,empty}){
-  const same=(a,b)=>a&&b&&a.author===b.author&&day(a.ts)===day(b.ts)&&Math.abs(b.ts-a.ts)<300000
+  const same=(a,b)=>a&&b&&a.author===b.author&&day(a.ts)===day(b.ts)&&Math.abs(b.ts-a.ts)<600000
   return messages.map((m,i)=>{
     const user=get(m.author),d=day(m.ts),prev=messages[i-1]
     const date=!prev||day(prev.ts)!==d?'<div class="previewDate">'+esc(d)+'</div>':''

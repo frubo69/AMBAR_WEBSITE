@@ -47,6 +47,7 @@ FREE_MIN = 3 * 1024 ** 3             # меньше на диске не ост�
 MAX_VOICE = 121                      # секунд, с запасом на остановку записи
 MAX_ROUND = 60                       # секунд длится видеосообщение
 ROUND_SIDE = 480                     # точек: сторона его квадратного кадра
+ROUND_TAKE = 1080                    # камера без малого кадра снимает крупнее — примем и уменьшим
 BARS = 40
 TOO_BIG = "Нужен непустой файл до 10 МБ"
 NOT_IT = "Формат файла не поддерживается или не совпадает с содержимым"
@@ -229,7 +230,8 @@ def _round(path: Path) -> tuple[Path, float, str, str]:
         if box not in ("matroska", "mov") or len(video) != 1 or len(audio) > 1:
             raise ValueError("stream")
         v = video[0]
-        if (v["codec_name"] not in _ROUND_VIDEO or not 0 < int(v["width"]) == int(v["height"]) <= ROUND_SIDE
+        side = int(v["width"])
+        if (v["codec_name"] not in _ROUND_VIDEO or not 0 < side == int(v["height"]) <= ROUND_TAKE
                 or any(a["codec_name"] not in _ROUND_AUDIO or a["channels"] not in (1, 2) for a in audio)):
             raise ValueError("stream")
         # Запись из браузера длительности в заголовке не несёт: считаем по кадрам.
@@ -242,9 +244,10 @@ def _round(path: Path) -> tuple[Path, float, str, str]:
     if not 0.3 <= seconds <= MAX_ROUND + 1:
         raise ValueError("duration")
     mime, name = ("video/webm", "round.webm") if box == "matroska" else ("video/mp4", "round.mp4")
-    ready = box == "mov" and v["codec_name"] == "h264"
+    ready = box == "mov" and v["codec_name"] == "h264" and side <= ROUND_SIDE
+    side = min(side, ROUND_SIDE) // 2 * 2
     picture = (["-c:v", "copy"] if ready else
-               ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1", "-fps_mode", "vfr", "-c:v", "libx264",
+               ["-vf", f"scale={side}:{side},setsar=1", "-fps_mode", "vfr", "-c:v", "libx264",
                 "-preset", "veryfast", "-crf", "27", "-pix_fmt", "yuv420p", "-threads", "2"])
     tail = ["-t", str(MAX_ROUND + 1), "-movflags", "+faststart", "-map_metadata", "-1", "-f", "mp4"]
     out = path.with_name(path.name + ".mp4")

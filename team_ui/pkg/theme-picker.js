@@ -1,6 +1,6 @@
 // Preview paints the current room in place, keeping the composer and scroll position intact. Only Apply writes to the service.
 function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,room,act,haptic,reduced,motion,stopTrack,allowLocal,showRoom,onDone}){
- const styles={default:['Сияние','✨'],love:['Любовь','❤️'],forest:['Лес','🌿'],midnight:['Снег','⛄'],dusk:['Кристалл','💎'],lagoon:['Лагуна','🐳'],graphite:['Графит','🪐']}
+ const styles={default:'Сияние',love:'Любовь',forest:'Лес',midnight:'Снег',dusk:'Кристалл',lagoon:'Лагуна',graphite:'Графит'}
  let pane,store,scene,token=0,edit,scope='',photoURL='',serial=0
  const cache=new Map()
  function persist(key,file){
@@ -23,7 +23,48 @@ function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,ro
    }))
  }
  const keyOf=(actor,id)=>JSON.stringify([actor,id])
- function refresh(){
+ // Freeze only the paint, never a copy of the message list, video or composer.
+ function snapshot(target,preview=false){
+   const paper=target?.querySelector(':scope>.paper')
+   if(!paper||reduced()||document.hidden||!target.animate)return
+   const old=target.dataset.wallpaper
+   const layer=document.createElement('div')
+   layer.className='wallFade'
+   layer.setAttribute('aria-hidden','true')
+   layer.inert=true
+   layer.style.background=getComputedStyle(target).background
+   if(preview||!old.startsWith('photo')){
+     const ink=document.createElement('div'),css=getComputedStyle(paper)
+     Object.assign(ink.style,{position:'absolute',inset:'0',background:css.background,opacity:css.opacity,
+       webkitMask:css.webkitMask,mask:css.mask})
+     layer.append(ink)
+   }
+   const colors=[]
+   if(preview){
+     const height=target.getBoundingClientRect().bottom
+     for(const bubble of target.querySelectorAll('.feed .bub:not(.photoOnly):not(:has(.roundNote))')){
+       const box=bubble.getBoundingClientRect()
+       if(box.top<height&&box.bottom>0)colors.push([bubble,getComputedStyle(bubble).backgroundColor])
+     }
+   }
+   return ()=>{
+     const current=target.querySelector(':scope>.paper')
+     if(!current||old===target.dataset.wallpaper&&!old.startsWith('photo'))return
+     target.querySelector(':scope>.wallFade')?.remove()
+     current.after(layer)
+     const fade=layer.animate([{opacity:1},{opacity:0}],{duration:280,easing:'cubic-bezier(.33,0,.24,1)',fill:'both'})
+     fade.finished.then(()=>layer.remove(),()=>layer.remove())
+     const sameMode=old.endsWith('-day')===target.dataset.wallpaper.endsWith('-day')
+     for(const [bubble,color] of colors){
+       if(!bubble.isConnected)continue
+       for(const effect of bubble.getAnimations())if(effect.id==='tintBlend')effect.cancel()
+       if(!sameMode&&!bubble.closest('.self'))continue
+       const next=getComputedStyle(bubble).backgroundColor
+       if(next!==color)bubble.animate([{backgroundColor:color},{backgroundColor:next}],{id:'tintBlend',duration:220,easing:'ease-out'})
+     }
+   }
+ }
+ function refresh(animate=false){
    const el=root.querySelector('main.room')
    const r=room(),id=actor(),choice=r?.wallpaper||'default'
    if(!el)return
@@ -31,7 +72,9 @@ function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,ro
       if(edit.me===id&&edit.source===r?.id)return
       close();return
    }
+   const reveal=animate&&el.dataset.wallpaper!==choice&&snapshot(el,true)
    el.dataset.wallpaper=choice
+   if(reveal)reveal()
    const key=keyOf(id,r?.id),use=choice.startsWith('photo')?key:''
    if(scope===use&&scene===el)return
    serial++;scene=el;scope=use
@@ -40,8 +83,15 @@ function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,ro
    const n=serial
    if(use)persist(key).then(file=>{
      if(!file||serial!==n||signal.aborted)return
-     photoURL=URL.createObjectURL(file)
-     el.style.setProperty('--privatePhoto','url('+photoURL+')')
+     const url=photoURL=URL.createObjectURL(file)
+     const image=new Image()
+     image.src=url
+     image.decode().then(()=>{
+       if(url!==photoURL||serial!==n||signal.aborted)return
+       el.style.setProperty('--privatePhoto','url('+url+')')
+       const paper=el.querySelector(':scope>.paper')
+       if(paper&&!edit)motion(paper,[{opacity:0},{opacity:getComputedStyle(paper).opacity}],270)
+     }).catch(()=>{})
    }).catch(()=>{})
  }
  function close(){
@@ -76,7 +126,12 @@ function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,ro
      else if(!d.empty)d.target.querySelector('.identity')?.focus({preventScroll:true})
      onDone()
    }
-   if(!saved)d.target.dataset.wallpaper=d.empty?'default':room()?.wallpaper||'default'
+   if(!saved){
+     const reveal=snapshot(d.target,true)
+     d.target.dataset.wallpaper=d.empty?'default':room()?.wallpaper||'default'
+     d.target.style.removeProperty('--previewPhoto')
+     reveal?.()
+   }
    if(!tray){finish();return true}
    d.observer?.disconnect()
    d.target.classList.remove('themeEditing')
@@ -113,8 +168,8 @@ function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,ro
      if(!node.inert){node.inert=true;d.locked.push(node)}
    }
    const button=(k,label,html,cl='')=>'<button type="button" class="cursor-interaction '+cl+'" aria-label="'+label+'" data-theme="'+k+'">'+html+'</button>'
-   const options=Object.entries(styles).map(([v,[label,glyph]])=>
-     '<button type="button" aria-label="'+label+'" class="cursor-interaction themeCard" data-profile="wallpaper" data-value="'+v+'" data-wallpaper="'+v+'"><span class="paper"></span><i></i><i></i><span class="symbol">'+glyph+'</span></button>').join('')
+   const options=Object.entries(styles).map(([v,label])=>
+     '<button type="button" aria-label="'+label+'" class="cursor-interaction themeCard" data-profile="wallpaper" data-value="'+v+'" data-wallpaper="'+v+'"><span class="paper"></span><i></i><i></i><span class="symbol">'+esc(label)+'</span></button>').join('')
    const photo=button('photo','Выбрать фото',icon('Images',25)+'<small>Фото</small>','themeCard photoChoice')
    el.innerHTML='<div class="themeTray"><div class="themeTopbar">'+button('cancel','Отмена',icon('X',24),'glass')+'<div><h2>Тема чата</h2><small class="themeScope" aria-live="polite"></small></div>'+button('day','Светлая тема',icon('MoonStar',24),'glass')+'</div>'+
      '<div class="themeRail">'+photo+options+'</div><input hidden type="file" class="themeFile" accept="image/png,image/webp,image/jpeg,image/avif"><div class="themeStatus" role="status" hidden></div>'+button('apply','Применить тему','Применить тему','themeApply')+'</div>'
@@ -123,8 +178,10 @@ function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,ro
    const note=t=>{q('.themeStatus').textContent=t;q('.themeStatus').hidden=!t}
    const value=()=>key+(light?'-day':'')
    function update(animate=true){
+     const reveal=animate&&snapshot(target,true)
+     const flipped=day.getAttribute('aria-pressed')!==String(light)
      target.dataset.wallpaper=el.dataset.wallpaper=value()
-     q('.themeScope').textContent=key==='photo'?'Фото · Только для вас':styles[key][0]+(r?.type==='group'?' · Для всей группы':' · Для обоих')
+     q('.themeScope').textContent=key==='photo'?'Фото · Только для вас':styles[key]+(r?.type==='group'?' · Для всей группы':' · Для обоих')
      day.setAttribute('aria-pressed',String(light));day.setAttribute('aria-label',light?'Тёмная тема':'Светлая тема')
      day.innerHTML=icon(light?'Sun':'MoonStar',23)
      for(const b of rail.children){
@@ -135,8 +192,9 @@ function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,ro
      const left=Math.max(0,chosen.offsetLeft+chosen.clientWidth/2-rail.clientWidth/2)
      rail.scrollTo({left,behavior:animate&&!reduced()?'smooth':'instant'})
      if(animate){
-       const paper=target.querySelector(':scope > .paper')
-       motion(paper,[{opacity:.04},{opacity:getComputedStyle(paper).opacity}],225)
+       reveal?.()
+       if(flipped)motion(day.querySelector('svg'),[{transform:'rotate(-45deg) scale(.6)',opacity:.2},{transform:'none',opacity:1}],245)
+       else motion(chosen,[{scale:'.96'},{scale:'1'}],250)
      }
      const changed=value()!==start||!!d.file&&key==='photo'
      apply.dataset.dirty=String(changed)
@@ -240,5 +298,5 @@ function wireChatThemes({root,service,signal,icon,esc,ava,role,lastSeen,actor,ro
    rail.onwheel=e=>{if(!e.deltaX&&e.deltaY&&!e.ctrlKey){rail.scrollLeft+=e.deltaY;e.preventDefault()}}
  }
  signal.addEventListener('abort',()=>{close();serial++;if(photoURL)URL.revokeObjectURL(photoURL);store?.then(db=>db.close()).catch(()=>{});cache.clear()},{once:true})
- return {open,close,dismiss,valid,refresh,active:()=>!!edit}
+ return {open,close,dismiss,valid,refresh,snapshot,active:()=>!!edit}
 }

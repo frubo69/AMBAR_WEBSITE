@@ -1,3 +1,8 @@
+// Only published speech is readable in search, copy and the conversation.
+function messageTranscript(file){
+ if(!file?.transcript)return ''
+ return file.voice||file.round&&file.asr==='ready'&&file.mime?.startsWith('video/')?file.transcript:''
+}
 // Both searches treat the query as plain text and highlight escaped message content.
 function searchPattern(term){return new RegExp(term.replace(/[.*+?^\$\{\}()|[\]\\]/g,'\\$&'),'giu')}
 function markSearchText(text,pattern,esc){
@@ -41,15 +46,16 @@ function markMessageText(node,pattern){
 }
 function highlightMatch(bubble,m,pattern,esc){
    let first
-   for(const [text,selector] of [[m.text,'.words'],[m.file?.transcript,'.transcript'],[m.file?.name,'button.file .ell']]){
+   for(const [text,selector] of [[m.text,'.words'],[messageTranscript(m.file),'.transcript'],[m.file?.name,'button.file .ell']]){
      if(!text||text.search(pattern)<0)continue
      let node=bubble.querySelector(selector)
-     if(!node){
-       // A collapsed voice transcript or a photo's filename may be the only match.
+     if(!node||node.closest('.speech[aria-hidden="true"]')){
+       // A collapsed transcript or a photo's filename may be the only match.
        node=document.createElement('span')
        node.className='tsExtra'
        node.innerHTML=selector==='.transcript'?messageText(text,esc,false):esc(text)
-       bubble.querySelector('time').before(node)
+       if(selector==='.transcript'&&bubble.querySelector('.speech'))bubble.querySelector('.speech').after(node)
+       else bubble.querySelector('time').before(node)
      }
      if(node.classList.contains('tsMarked'))clearMessageMarks(node)
      markMessageText(node,pattern)
@@ -81,7 +87,7 @@ function wireThreadSearch({root,signal,service,icon,esc,ava,get,now,day,summary,
    if(!s.pattern)return
    const byId=new Map(s.hits.map(({m})=>[String(m.id),m]))
    for(const line of s.feed.querySelectorAll('.line[data-mid]')){
-     const m=byId.get(line.dataset.mid)
+     const m=byId.get(line.dataset.mid)||Array.from(line.querySelectorAll('.mosaic [data-img]'),img=>byId.get(img.dataset.img)).find(Boolean)
      if(!m)continue
      highlightMatch(line.querySelector('.bub'),m,s.pattern,esc)
    }
@@ -120,7 +126,7 @@ function wireThreadSearch({root,signal,service,icon,esc,ava,get,now,day,summary,
    s.count.hidden=!s.count.textContent
    s.retry.hidden=!s.error
    s.feed.querySelector('.tsCurrent')?.classList.remove('tsCurrent')
-   if(s.mid!=null)s.feed.querySelector('[data-mid="'+s.mid+'"]')?.classList.add('tsCurrent')
+   if(s.mid!=null)(s.feed.querySelector('[data-mid="'+s.mid+'"]')||s.feed.querySelector('[data-img="'+s.mid+'"]')?.closest('.line'))?.classList.add('tsCurrent')
  }
  async function locate(s){
    if(s.jumping||s.mid==null||s.listing)return
@@ -172,7 +178,7 @@ function wireThreadSearch({root,signal,service,icon,esc,ava,get,now,day,summary,
    if(s.term||s.date){
      const add=m=>{
        if(m.deleted||s.date&&dateKey(m.ts)!==s.date)return
-       const parts=[m.text,m.file?.transcript,m.file?.name]
+       const parts=[m.text,messageTranscript(m.file),m.file?.name]
        const text=s.pattern?parts.find(t=>t&&t.search(s.pattern)>=0):summary(m)
        if(text||!s.pattern)s.hits.push({m,text:text||'Сообщение'})
      }

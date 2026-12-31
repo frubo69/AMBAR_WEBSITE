@@ -23,17 +23,12 @@
   position:absolute;inset:0;display:block;width:100%;height:100%;border-radius:inherit
 }
 #amt .tabLens::before{content:'';background:#060608;opacity:calc(.58 - .51 * var(--lift))}
-/* Keep a narrow reflection on the bevel at rest. The optical map only
-   runs in motion, so labels stay sharp when the thumb settles. */
+/* The resting selection is flat. Highlights belong to the raised lens. */
 #amt :is(.gpTabs,.shTabs,.folderScroll,.callFilter,.contactFilter){
  isolation:isolate
 }
 #amt :is(.gpTabs,.shTabs,.folderScroll,.callFilter,.contactFilter) .tabLens::before{
- background:#0b0c11;opacity:calc(.66 - .59 * var(--lift));
- box-shadow:inset 0 .85px 1px #ffffff26,inset 0 -.65px 1px #ffffff1a,0 1px 3px #0003
-}
-#amt :is(.gpTabs,.shTabs,.folderScroll,.callFilter,.contactFilter) .tabLens::after{
- opacity:calc(.12 + .88 * var(--lift))
+ background:#0b0c11;opacity:calc(.66 - .59 * var(--lift))
 }
 #amt :is(.gpTabs,.shTabs,.callFilter,.contactFilter){overflow:clip}
 #amt .folderScroll:not(.canScroll){overflow:clip}
@@ -49,10 +44,10 @@
 }
 #amt .hubTabs .hubTab{
   position:relative;flex-direction:column;gap:3px;border-radius:36px;line-height:1.15;
-  font-size:12px;font-weight:500;letter-spacing:-.12px;color:#fafafa;transition:color .14s;touch-action:none
+  font-size:11px;font-weight:500;letter-spacing:-.12px;color:#fafafa;transition:color .14s;touch-action:none
 }
 #amt .hubTabs .hubTab:active{opacity:1;transform:none}
-#amt .hubTabs:not(.isLifting) .hubTab[aria-current=page],#amt .hubTabs .hubTab.isTarget{color:#5896ff}
+#amt .hubTabs:not(.isLifting) .hubTab[aria-current=page],#amt .hubTabs .hubTab.isTarget{color:#5896ff;font-weight:600}
 #amt .tabIcon{position:relative;display:grid;place-items:center;width:27px;height:26px}
 #amt .tabIcon svg{overflow:visible}
 #amt .tabIcon svg :is(path,circle){transform-box:fill-box;transform-origin:center}
@@ -60,7 +55,7 @@
 @media (prefers-reduced-motion:no-preference){
  #amt .hubTabs:not(.isLifting) .hubTab:active .tabIcon svg{transform:scale(.91)}
 }
-#amt .tabIcon b{position:absolute;left:84%;top:-5px;color:#fff;background:#f45150;font-size:12px;line-height:18px;font-weight:630;border-radius:12px;min-width:18px;padding-inline:4px;text-align:center;box-shadow:0 0 0 .75px #0002;pointer-events:none}
+#amt .tabIcon b{position:absolute;left:calc(100% - 5px);top:-4px;color:#fff;background:#f45150;font-size:12px;line-height:18px;font-weight:630;border-radius:12px;min-width:18px;padding-inline:4px;text-align:center;box-shadow:0 0 0 .75px #0002;pointer-events:none}
 #amt .hubTabs.isLifting .hubTab{cursor:grabbing}
 #amt .hubTabs:is(.isLifting,.isTravelling) .tabLens{will-change:transform}
 @container amteam (min-width:700px) and (aspect-ratio >= 1/1){

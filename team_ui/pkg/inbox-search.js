@@ -6,7 +6,7 @@ function wireInboxSearch({service,signal,getData,get,esc,icon,btn,face,title,day
  panel.setAttribute('aria-label','Найденные сообщения')
  let session,timer
  const current=s=>session===s&&!signal.aborted&&getData().me===s.actor
- const part=(m,pattern)=>[m.text,m.file?.transcript,m.file?.name].find(t=>t&&t.search(pattern)>=0)
+ const part=(m,pattern)=>[m.text,messageTranscript(m.file),m.file?.name].find(t=>t&&t.search(pattern)>=0)
  function row(s,m){
    const r=s.rooms.get(m.room),text=part(m,s.pattern)
    if(!r||!text||m.deleted||m.id<=(r.since?.[s.actor]||0))return ''
@@ -88,7 +88,7 @@ function wireInboxSearch({service,signal,getData,get,esc,icon,btn,face,title,day
    const rooms=new Map(data.rooms.filter(r=>!r.hidden&&(!archived||r.archived)).map(r=>[r.id,r]))
    // Read receipts, typing and online status must not reset pagination or restart the search.
    const version=JSON.stringify([...rooms.values()].map(r=>[r.id,r.since?.[data.me],r.historyRev,
-     r.messages.map(m=>[m.id,m.deleted,m.text,m.file?.name,m.file?.transcript])]))
+     r.messages.map(m=>[m.id,m.deleted,m.text,m.file?.name,messageTranscript(m.file)])]))
    if(session&&session.term===term&&session.archived===archived&&session.version===version&&current(session)){
      Object.assign(session,{data,rooms,named})
      render(session)

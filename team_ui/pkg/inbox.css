@@ -1,43 +1,72 @@
-/* Fixed first baseline for every conversation regardless of preview length. */
-#amt .layout[data-view=chats] .inbox{--avatar:59px;--row-gap:11px;--inbox-type:var(--list-name)}
+/* Chat-list metrics at iOS's standard 17 pt setting. Keep the same reading
+   column in every folder. Sidebar width changes wrapping, not avatar size. */
+#amt .layout[data-view=chats] .inbox{--avatar:60px;--row-gap:10px;--row-inset:16px;--row-secondary:#8d8e93}
 #amt .ibhead .editRooms,#amt .ibhead .archiveBack{font-size:16px;font-weight:400;letter-spacing:-.22px;line-height:1.2;padding-inline:14px;font-synthesis:none}
 #amt .inbox>.rows{background:#000}
-#amt .rows .swipeRow:has(>.pinned){background:var(--header);--page:var(--header)}
-#amt .inbox .swipeRow>.chatRow{--face:var(--avatar);height:80px;min-height:0;padding:9px var(--hub-pad);gap:var(--row-gap);color:#fff}
-#amt .swipeRow .chatRow .col{gap:1px;align-self:stretch;justify-content:flex-start;padding:0}
-#amt .swipeRow .chatRow .row{align-items:flex-start;gap:5px}
-#amt .swipeRow .chatRow .row:first-child{min-height:21px;align-items:center}
-#amt .swipeRow .chatRow strong{font-size:var(--inbox-type);font-weight:var(--list-weight);letter-spacing:-.32px;line-height:21px}
-#amt .swipeRow .chatRow :is(time,.prv){color:var(--list-secondary);font-weight:400}
-#amt .swipeRow .chatRow time{font-size:var(--list-time);line-height:20px;letter-spacing:-.18px;font-variant-numeric:normal;gap:3px}
-#amt .swipeRow .chatRow time svg{width:19px;height:19px;color:#5494ff;stroke-width:2.1}
-#amt .swipeRow .chatRow .prv{font-size:calc(var(--inbox-type) - .5px);line-height:20px;letter-spacing:-.24px;flex:1}
-#amt .swipeRow .chatRow .prv>svg{display:inline-block;vertical-align:-2px;margin-right:3px}
-#amt .chatRow .previewAuthor{color:#ededee;font-weight:430}
-#amt .chatRow .rowState{display:flex;align-items:center;justify-content:flex-end;height:37px;padding-top:13px;gap:4px;flex:none}
-#amt .chatRow .count{font-size:13px;font-weight:570;min-width:22px;background:#5088ef}
-#amt .pinnedChat{transform:rotate(0);color:#78787c}
-#amt .rowState .pinnedChat{display:inline-flex;align-items:center}
-/* The same hairline closes the list, including a one-chat folder or archive. */
-#amt .inbox .swipeRow>.chatRow::after{
- display:block;left:calc(var(--avatar) + var(--row-gap) + var(--hub-pad));background:var(--list-rule);
- transform:scaleY(.5);transform-origin:bottom;transition:opacity .15s
+#amt .inbox .swipeRow:has(>.pinned){background:#1c1c1d;--page:#1c1c1d}
+#amt .inbox .swipeRow>.chatRow{
+ --face:var(--avatar);height:74px;min-height:0;padding:7px var(--row-inset);
+ gap:var(--row-gap);color:#fff;font-synthesis:none
 }
-#amt .inbox .swipeRow>.chatRow>.ava.online:after{width:11px;height:11px;background:#40bc86}
+#amt .inbox .swipeRow:not(.sliding)>.chatRow{border-radius:0}
+#amt .inbox .swipeRow:not(.sliding)>.chatRow:active{--page:#121212;background-color:var(--page);transition-duration:.065s}
+#amt .inbox .swipeRow:not(.sliding)>.chatRow.pinned:active{--page:#2b2b2c}
+#amt .swipeRow .chatRow .col{gap:0;align-self:stretch;justify-content:flex-start;padding:1px 0 0}
+#amt .swipeRow .chatRow .row{align-items:flex-start;gap:5px;min-height:0;justify-content:flex-start}
+#amt .swipeRow .chatRow .row:first-child{height:20px;align-items:center}
+#amt .swipeRow .chatRow strong{font-size:16px;font-weight:600;letter-spacing:-.31px;line-height:20px}
+#amt .swipeRow .chatRow :is(time,.prv){color:var(--row-secondary);font-weight:400}
+#amt .swipeRow .chatRow time{
+ flex:none;margin-left:auto;padding-left:4px;font-size:14px;line-height:18px;letter-spacing:-.15px;
+ font-variant-numeric:normal;gap:3px;align-self:flex-end
+}
+#amt .swipeRow .chatRow time svg{width:18px;height:18px;color:#5494ff;stroke-width:2.2}
+#amt .swipeRow .chatRow .prv{
+ font-size:15px;line-height:18.5px;letter-spacing:-.22px;flex:1;
+ display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;white-space:normal;overflow-wrap:anywhere;text-wrap:pretty
+}
+#amt .swipeRow .chatRow .prv>svg{display:inline-block;vertical-align:-2px;margin-right:3px}
+#amt .swipeRow .chatRow .prv:has(.previewAuthor){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#amt .swipeRow .chatRow .previewAuthor{display:block;color:#fff;font-weight:400}
+#amt .swipeRow .chatRow .prv em{color:#ff625b;font-style:normal}
+#amt .chatRow .rowState{display:flex;align-items:center;justify-content:flex-end;height:20px;margin-top:13px;gap:4px;flex:none}
+#amt .chatRow .rowState:empty{display:none}
+#amt .swipeRow .chatRow .rowUnread:not(.dot){
+ font:600 12px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-variant-numeric:tabular-nums;
+ letter-spacing:0;min-width:20px;height:20px;padding:0 6px
+}
+#amt .swipeRow .chatRow .count{background:#5088ef;color:#fff}
+#amt .swipeRow .chatRow:has(.rowMuted) .count{background:#666}
+#amt .chatRow .rowMuted{color:var(--row-secondary)}
+#amt .chatRow .rowState .pinnedChat{display:inline-flex;align-items:center;transform:none;color:#767677}
+#amt .chatRow .rowPhotos{
+ display:inline-flex;gap:2px;vertical-align:-4px;margin-right:4px;height:18px;line-height:1
+}
+#amt .chatRow .rowPhoto{
+ display:grid;place-items:center;position:relative;overflow:hidden;width:18px;height:18px;
+ border-radius:4px;background:#ffffff13;color:var(--row-secondary)
+}
+#amt .rowPhoto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* The hairline also closes a single-row folder or archive. */
+#amt .inbox .swipeRow>.chatRow::after{
+ display:block;left:calc(var(--avatar) + var(--row-gap) + var(--row-inset));background:rgb(84 84 88 / 55%);
+ right:0;transform:scaleY(.5);transform-origin:bottom;transition:opacity .15s
+}
+#amt .inbox .swipeRow>.chatRow>.ava.online:after{
+ width:12px;height:12px;right:2px;bottom:2px;background:#34c759;box-shadow:0 0 0 2px var(--page)
+}
+#amt .inbox .swipeRow>.chatRow>.ava{box-shadow:inset 0 0 0 .5px #ffffff18}
+#amt .inbox .swipeRow>.chatRow>.ava.ga{font-size:24px;font-weight:560;letter-spacing:-.65px}
 @container amteam (min-width:700px) and (aspect-ratio >= 1/1){
- #amt .layout[data-view=chats] .inbox{--avatar:50px;--row-gap:10px}
- /* Keep the selected band uninterrupted between rows, retaining the final rule. */
- #amt .inbox .swipeRow>.chatRow.active{--page:#162334;background-color:var(--page)}
- #amt .inbox .swipeRow>.chatRow.active :is(time,.prv){color:#b3bdcd}
+ #amt .inbox .swipeRow>.chatRow.active{--page:#191919;background-color:var(--page)}
+ #amt .inbox .swipeRow>.chatRow.active :is(time,.prv){color:#a5a5aa}
  #amt .inbox .swipeRow:not(:last-child)>.chatRow.active:after,
- #amt .inbox .swipeRow:has(+.swipeRow>.chatRow.active)>.chatRow:after{display:none}
+ #amt .inbox .swipeRow:has(+.swipeRow>.chatRow.active)>.chatRow:after{opacity:0}
  #amt .inbox .swipeRow.sliding>.chatRow{border-radius:calc(26px * var(--swFill))}
 }
 @container amteam (max-width:359px){
- #amt .layout[data-view=chats] .inbox{--avatar:49px;--row-gap:10px}
  #amt .ibhead .editRooms{font-size:15px;padding-inline:11px}
 }
-#amt .swipeRow .chatRow .prv:has(.previewAuthor){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* Only the archive has its own back action. */
 #amt .inboxStart{display:flex;min-width:max-content;align-items:center;gap:7px;justify-self:start}

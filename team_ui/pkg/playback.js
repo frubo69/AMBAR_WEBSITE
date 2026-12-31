@@ -1,5 +1,5 @@
 // The transport lives at the messenger level. Rows and library views only mirror it.
-function wirePlayback({root,signal,service,get,groupName,duration,canPlay,haptic,announce,jump,finished,queue,gap,bottom}){
+function wirePlayback({root,signal,service,get,groupName,openRoom,duration,canPlay,haptic,announce,jump,finished,queue}){
  const bar=document.createElement('div')
  bar.className='playBar'
  bar.hidden=true
@@ -30,6 +30,21 @@ function wirePlayback({root,signal,service,get,groupName,duration,canPlay,haptic
    clearTimeout(hold)
    menu.hidden=!open
    rate.setAttribute('aria-expanded',String(open))
+ }
+ // Navigation also changes the caption while the decoder is paused.
+ function refreshCaption(){
+   if(!item)return
+   const {file,music,room,author}=item
+   const group=groupName(room),local=room===openRoom(),sender=get(author).name
+   const name=music?file.name.replace(/\.[^.]+$/,''):sender
+   const type=mediaKind(file)
+   item.secondary=music?sender:(!local&&(file.voice||file.round)&&group)||type
+   bar.classList.toggle('pbLocal',local&&!group&&!music)
+   const title=$('.pbCaption strong'),kind=$('.pbKind')
+   if(title.textContent!==name)title.textContent=name
+   if(!scrubbing&&kind.textContent!==item.secondary)kind.textContent=item.secondary
+   const label=name+', '+item.secondary+'. Перейти к сообщению'
+   if(info.getAttribute('aria-label')!==label)info.setAttribute('aria-label',label)
  }
  function draw(){
    if(!item)return
@@ -119,16 +134,31 @@ function wirePlayback({root,signal,service,get,groupName,duration,canPlay,haptic
    if(current.media.readyState)apply()
    else current.media.addEventListener('loadedmetadata',apply,{once:true,signal:current.events.signal})
  }
+ function revealBar(){
+   const feed=root.querySelector('.layout.inside .room>.feed')
+   const follow=feed&&feed.scrollHeight-feed.clientHeight-feed.scrollTop<=1
+   bar.hidden=false
+   if(!follow)return
+   // Leave scrollTop alone while reading history. At the end let the bottom
+   // inset absorb the motion so the newest bubble stays above the composer.
+   const header=feed.parentElement.querySelector('header')
+   const slide=header?.getAnimations().find(a=>a.transitionProperty==='margin-bottom')
+   if(!slide){feed.scrollTop=feed.scrollHeight;return}
+   let last=feed.scrollTop
+   function followEnd(){
+     if(!feed.isConnected||bar.hidden||slide.playState==='idle'||feed.scrollTop<last-1)return
+     feed.scrollTop=feed.scrollHeight
+     last=feed.scrollTop
+     if(slide.playState==='running')requestAnimationFrame(followEnd)
+   }
+   requestAnimationFrame(followEnd)
+ }
  function startItem(room,m,media,owned){
    const file=m.file,music=!file.voice&&file.mime.startsWith('audio/')
-   const author=get(m.author).name,kind=mediaKind(file)
-   const name=music?file.name.replace(/\.[^.]+$/,''):author
-   const secondary=music?author:((file.voice||file.round)&&groupName(room))||kind
-   const active=item={room,id:m.id,file,media,owned,music,secondary,events:new AbortController()}
+   const active=item={room,id:m.id,author:m.author,file,media,owned,music,events:new AbortController()}
    // Round videos already have a scrubber on their circumference.
    seek.hidden=$('.pbTrack').hidden=!!file.round
-   $('.pbCaption strong').textContent=name
-   info.setAttribute('aria-label',name+', '+secondary+'. Перейти к сообщению')
+   refreshCaption()
    const playlist=music?queue(room,m.id):[]
    const i=playlist.findIndex(x=>x.id===m.id)
    $('.pbPrev').hidden=$('.pbNext').hidden=i<0||playlist.length<2
@@ -150,9 +180,7 @@ function wirePlayback({root,signal,service,get,groupName,duration,canPlay,haptic
      on('seeked',atEnd)
    }
    on('error',()=>error(active))
-   const follow=gap()<12
-   bar.hidden=false
-   if(follow)bottom()
+   revealBar()
    draw()
    return active
  }
@@ -235,6 +263,6 @@ function wirePlayback({root,signal,service,get,groupName,duration,canPlay,haptic
    if(!menu.hidden&&e.key==='Escape'){e.preventDefault();e.stopPropagation();options(false);rate.focus()}
  },{capture:true,signal})
  signal.addEventListener('abort',()=>{stop();listeners.clear();bar.remove()},{once:true})
- return {stop,cycle,audio,video,current:()=>item,listen(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
+ return {stop,cycle,audio,video,refreshCaption,current:()=>item,listen(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
    detach:media=>move(media,null),attach:move}
 }

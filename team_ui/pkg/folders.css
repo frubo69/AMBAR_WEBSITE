@@ -24,7 +24,7 @@
 #amt .fdTrack .tabItems{display:flex}
 #amt .fdTrack .fdLens{inset:3px auto 3px 3px;transform:none;width:0}
 #amt .folderScroll:is(.isLifting,.isTravelling) .fdLens{will-change:transform}
-#amt .folderNew{width:42px;flex:none;color:#eee}
+#amt .folderNew{width:var(--list-control);flex:none;color:#eee}
 #amt .folderNew>span{display:grid;place-items:center;position:relative;width:100%;height:100%}
 #amt .folderNew .tabLens{inset:0;width:100%;transform:scale(calc(.91 + .09 * var(--lift)));transition:transform .19s cubic-bezier(.15,.83,.26,1)}
 #amt .folderNew .tabLens::before{display:none}

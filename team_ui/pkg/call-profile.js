@@ -102,8 +102,6 @@ function wireCallProfile({root,signal,host,getData,ava,icon,esc,day,now,role,dur
    if(!s)return false
    if(s.closing)return true
    s.closing=true
-   const start=getComputedStyle(s.el).transform
-   s.slide?.cancel()
    s.el.inert=true
    const done=()=>{
      if(current!==s)return
@@ -111,7 +109,7 @@ function wireCallProfile({root,signal,host,getData,ava,icon,esc,day,now,role,dur
      if(s.origin?.isConnected&&!s.origin.closest('[inert]'))s.origin.focus({preventScroll:true})
      onReturn()
    }
-   s.slide=motion(s.el,[{transform:start},{transform:'translateX(101%)'}],265)
+   s.slide=teamPageMotion(motion,s.el,true)
    if(s.slide)s.slide.finished.then(done,done)
    else done()
    return true
@@ -203,7 +201,7 @@ function wireCallProfile({root,signal,host,getData,ava,icon,esc,day,now,role,dur
    select(id,origin,el)
    update()
    el.focus({preventScroll:true})
-   if(!replacing)s.slide=motion(el,[{transform:'translateX(100%)'},{transform:'none'}],310,{easing:'cubic-bezier(.22,.74,.19,1)'})
+   if(!replacing)s.slide=teamPageMotion(motion,el)
  }
  signal.addEventListener('abort',release,{once:true})
  return {open,active:()=>!!current,back,release,update}

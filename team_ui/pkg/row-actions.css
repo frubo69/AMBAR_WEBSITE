@@ -1,22 +1,46 @@
-/* Keep the dividers and hit targets in place while the conversation moves. */
-#amt .swipeRow{position:relative;overflow:hidden;isolation:isolate;touch-action:pan-y;--swSize:64px}
-#amt :is(.rows,.fdAdjacent) .swipeRow>.chatRow{--swFill:0;display:flex;position:relative;z-index:1;gap:12px;transition:transform .32s cubic-bezier(.16,.84,.21,1),box-shadow .24s,border-radius .24s,background-color .2s}
+/* The row moves independently of its two clipped action trays. */
+#amt .swipeRow{position:relative;overflow:hidden;overflow:clip;isolation:isolate;touch-action:pan-y}
+#amt :is(.rows,.fdAdjacent) .swipeRow>.chatRow{--swFill:0;display:flex;position:relative;z-index:1;gap:12px;transition:background-color .2s}
 #amt .swipeRow:not(:last-child)>.chatRow::after{display:block;bottom:0;left:calc(var(--face) + var(--hub-pad) + 12px);right:0;height:1px;transform:scaleY(.5);transform-origin:bottom;background:#e6e9ff52;transition:opacity .15s}
 #amt .swipeRow.sliding>.chatRow:after,#amt .swipeRow:has(+.sliding)>.chatRow:after{opacity:0}
-#amt .swipeRow.sliding>.chatRow{box-shadow:inset 0 0 0 1px rgb(225 232 255 / calc(.13 * var(--swFill))),inset 0 1px 0 rgb(255 255 255 / calc(.045 * var(--swFill)));border-radius:calc(26px * var(--swFill));background:rgb(111 115 131 / calc(.17 * var(--swFill)));opacity:1}
-#amt .rows .swActions{display:flex;position:absolute;align-items:center;justify-content:center;height:100%;top:0;pointer-events:none}
-#amt .rows .swActions.left{left:4px}
-#amt .rows .swActions.right{right:4px}
+#amt .inbox .rows .swipeRow.sliding>.chatRow{
+ border-radius:calc(26px * var(--swFill));opacity:1;background-color:rgb(120 120 128 / calc(.29 * var(--swFill)));
+ transition:none;will-change:transform
+}
+#amt .rows .swActions{
+ display:none;position:absolute;top:0;bottom:0;width:0;overflow:hidden;overflow:clip;pointer-events:none
+}
+#amt .rows .swActions.showing{display:block}
+#amt .rows .swActions.left{left:0}
+#amt .rows .swActions.right{right:0}
 #amt .rows .swActions:not([inert]){pointer-events:auto}
-#amt .rows .swAction{height:100%;width:var(--swSize);gap:4px;flex-direction:column;opacity:0;line-height:13px;font-size:clamp(10px,2.7cqw,11px);font-weight:550;letter-spacing:-.24px;color:#b9bac6;border-radius:20px;transform:scale(.15);transition:transform .32s cubic-bezier(.17,.8,.25,1.15),opacity .18s}
-#amt .rows .swCircle{width:clamp(44px,calc(var(--swSize) - 13px),50px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:linear-gradient(160deg,#ffffff1f,transparent 58%),var(--swColor,#606268);color:white;box-shadow:inset 0 1px 1px #fff3,inset 0 0 0 1px #fff1;transition:transform .16s,opacity .16s}
-#amt .swAction:active .swCircle{transform:scale(.9);opacity:.83}
-#amt .swipeRow.dragging>.chatRow,#amt .swipeRow.dragging .swAction{transition:none!important}
-#amt .swPin{--swColor:#36a650}
-#amt .swPin[aria-pressed=true]{--swColor:#4b81dd}
-#amt .swDelete{--swColor:#cf3634}
-#amt .swMute{--swColor:#c78128}
-#amt .swRead svg,#amt .swPin:not([aria-pressed=true]) svg{fill:currentColor}
+#amt .rows .swAction{
+ position:absolute;top:0;height:100%;width:60px;opacity:0;
+ line-height:13px;font-size:11px;font-weight:400;letter-spacing:-.24px;white-space:nowrap;
+ color:#f2f2f7;border-radius:20px;transition:none;font-synthesis:none
+}
+#amt .rows .swActions.left .swAction{left:5px}
+#amt .rows .swActions.right .swAction{right:5px}
+#amt .swipeRow.dragging>.chatRow{outline:none}
+/* Keep a constant hit target while the icon and title finish settling. */
+#amt .rows .swContent{
+ display:flex;flex-direction:column;gap:4px;align-items:center;width:100%;min-width:0;
+ transform:scale(var(--swScale,0));pointer-events:none
+}
+#amt .rows .swCircle{
+ height:50px;width:calc(100% - 10px);display:grid;place-items:center;flex:none;
+ border-radius:25px;background:var(--swColor,#606066);color:white;transition:filter .12s,transform .15s
+}
+#amt .rows .swCircle svg{transform:translateX(var(--swIconShift,0));stroke-width:1.9}
+#amt .rows .swTitle{opacity:var(--swLabel,1);transform:translateX(var(--swIconShift,0))}
+#amt .rows .swAction:active .swCircle{filter:brightness(.8);transform:scale(.94)}
+#amt .swPin{--swColor:#30b455}
+#amt .swDelete{--swColor:#ed4240}
+#amt .swMute{--swColor:#ee951f}
+#amt .swRead[aria-pressed=false]{--swColor:#4188ec}
+#amt .swRead[aria-pressed=true] svg,#amt .swPin:not([aria-pressed=true]) svg{fill:currentColor}
+#amt .swRead[aria-pressed=false] svg circle{stroke-width:.4}
+#amt .swArchive[aria-pressed=true] svg{stroke-width:2}
 #amt .rowMuted{color:#8f909d;flex:none;margin-left:-2px}
 #amt .swipeRow:has(.rowMuted) .count{background:#626570}
 #amt .chatRow .rowUnread.dot{min-width:11px;width:11px;height:11px;padding:0}
@@ -27,9 +51,3 @@
 #amt .ibhead .archiveBack{justify-self:start}
 #amt .inbox.archived .chatFaces,#amt .inbox.archived .newChat,#amt .inbox.archived .editRooms,#amt .inbox:not(.archived) .archiveBack{display:none}
 #amt .rows{overscroll-behavior-x:none}
-@container amteam (min-width:700px) and (aspect-ratio >= 1/1){
- #amt .swipeRow .swAction{font-size:10px}
-}
-@media (prefers-reduced-motion:reduce){
- #amt :is(.rows,.fdAdjacent) .swipeRow>.chatRow,#amt .rows .swAction,#amt .swCircle{transition:none!important}
-}

@@ -76,7 +76,6 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     current=null
     t.busy?.abort()
     clearTimeout(t.discard)
-    clearTimeout(t.binClick)
     if(t.rec){
       t.rec.ondataavailable=t.rec.onstop=t.rec.onerror=null
       if(t.rec.state!=='inactive')try{t.rec.stop()}catch{}
@@ -86,7 +85,7 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     host.hidden=true
     host.inert=false
     host.classList.remove('recClear','recHold','recSwipe','recLocked','recPress','recVideo','recPaused','recEditor')
-    for(const key of ['--lift','--pull'])host.style.removeProperty(key)
+    for(const key of ['--lift','--pull','--rec-clear-width'])host.style.removeProperty(key)
     button.style.removeProperty('--level')
     button.style.removeProperty('--rise')
     button.style.removeProperty('--pull-key')
@@ -106,93 +105,128 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     }else reset()
     if(message)onError(message)
   }
+  // As in the iOS input panel, the attachment slot owns the animation.
+  // The recorder itself can finish and accept another take while the lid settles.
+  let stopBin=()=>{}
+  const paperclip=host.parentElement.querySelector('.plus')
+  const allowMotion=()=>paperclip?.animate&&!document.hidden&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  function playBin(draft,source){
+    stopBin()
+    if(!allowMotion())return
+    const slot=paperclip.getBoundingClientRect()
+    if(!slot.width)return
+    const badge=document.createElement('span')
+    badge.className='recBin '+(draft?'fromDraft':'fromDot')
+    badge.inert=true
+    badge.setAttribute('aria-hidden','true')
+    badge.innerHTML='<svg viewBox="0 0 40 40" width="40" height="40" stroke="currentColor" fill="none" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round">'+
+      '<g class="binBody"><path d="M12.6 15.6l.86 12.22a2.52 2.52 0 0 0 2.53 2.34h8.02a2.52 2.52 0 0 0 2.53-2.34l.86-12.22M17 17.45l.4 9.05M20 17.45v9.05M23 17.45l-.4 9.05"/></g>'+
+      '<path class="binCap" d="M10.5 13h19M16.4 13v-1.6c0-1.2.87-1.85 1.99-1.85h3.22c1.12 0 1.99.65 1.99 1.85V13"/>'+
+      (draft?'':'<circle class="binDot" fill="currentColor" stroke="none" cx="20" cy="20" r="4.5"/>')+'</svg>'
+    paperclip.parentElement.append(badge)
+    const animations=[],total=draft?1450:1339
+    const run=(node,frames,duration,delay=0,easing='ease-in-out')=>{
+      const a=node.animate(frames,{duration,delay,easing,fill:'both'})
+      animations.push(a)
+      return a
+    }
+    const keys=(node,points)=>run(node,points.map(([ms,transform,opacity=1])=>({
+      offset:ms/total,transform,opacity,easing:'cubic-bezier(.36,0,.32,1)'
+    })),total,0,'linear')
+    const body=badge.querySelector('.binBody'),cap=badge.querySelector('.binCap')
+    if(!draft){
+      const dx=source?.width?(source.left+source.width/2-slot.left-slot.width/2)*paperclip.offsetWidth/slot.width:0
+      const dy=source?.height?(source.top+source.height/2-slot.top-slot.height/2)*paperclip.offsetHeight/slot.height:0
+      run(badge.firstElementChild,[{translate:dx+'px '+dy+'px'},{translate:'0px 0px'}],270,0,'cubic-bezier(.21,.76,.23,1)')
+      keys(badge.querySelector('.binDot'),[
+        [0,'translateY(0px)'],[183,'translateY(-8px)'],[340,'translateY(4px) scale(.93)'],
+        [385,'translateY(7px) scale(.15)',0],[total,'translateY(7px) scale(.01)',0]
+      ])
+    }
+    const n=draft?117:0
+    const pop=draft?[[0,'scale(1)'],[116,'scale(1.09,.86)'],[300,'scale(.94,1.08)']]:
+      [[0,'scale(.18,.05)',0],[325,'scale(.18,.05)',0],[350,'scale(.94,.65)'],[410,'scale(.98,1.08)']]
+    keys(body,[...pop,[470+n,'scale(1.05,.95)'],[570+n,'scale(1,1)'],[total,'scale(1,1)']])
+    const lift=draft?[[0,'none'],[116,'translateY(2px)'],[300,'translateY(-6px) rotate(12deg)']]:
+      [[0,'translateY(-5px) scale(.4)',0],[345,'translateY(-5px) scale(.4)',0],[395,'translateY(-4px) rotate(-8deg)']]
+    keys(cap,[...lift,[410+n,'translateY(1px) rotate(3deg)'],[567+n,'translateY(-2px) rotate(-7deg)'],
+      [671+n,'rotate(-5deg)'],[833+n,'rotate(0deg)'],[950+n,'rotate(10deg)'],
+      [1083+n,'rotate(-12deg)'],[1167+n,'rotate(0deg)'],[1250+n,'rotate(-3deg)'],[total,'rotate(0deg)']])
+    run(paperclip.firstElementChild,[{opacity:0,scale:.001},{opacity:1,scale:1}],200,total)
+    const end=run(badge,[{opacity:1,scale:1},{opacity:0,scale:.001}],200,total)
+    const clear=()=>{
+      if(stopBin!==clear)return
+      stopBin=()=>{}
+      animations.forEach(a=>a.cancel())
+      badge.remove()
+    }
+    stopBin=clear
+    end.finished.then(clear,clear)
+  }
+  paperclip?.addEventListener('pointerdown',()=>stopBin(),options)
   function discard(t){
     if(!t||current!==t||t.discard)return
     clearPointer()
     if(t.mode==='requesting'){reset();return}
+    const draft=t.mode==='preview',keyboard=$('.recTrash')?.matches(':focus-visible')
+    const dot=$('.recDot')?.getBoundingClientRect()
+    if(t.video&&allowMotion())freezeRound()
     if(t.rec)t.rec.onstop=t.rec.onerror=t.rec.ondataavailable=null
     if(t.rec&&t.rec.state!=='inactive')try{t.rec.stop()}catch{}
     release(t)
-    const target=$('.recTrash'),wave=$('.recWave')
-    if(!target?.animate||!wave?.childElementCount||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches){
-      reset();haptic();return
-    }
-    const keyboard=target.matches(':focus-visible')
-    // Keep the row in place until the lid closes, without keeping any live media.
+    haptic()
+    if(!allowMotion()){reset();return}
     t.discard=setTimeout(()=>{
       if(current!==t)return
       reset()
       if(keyboard&&button.isConnected&&!document.hidden)button.focus({preventScroll:true})
-    },528)
-    t.binClick=setTimeout(()=>{if(current===t&&!document.hidden)haptic()},428)
+    },draft?400:250)
     t.mode='discarding'
-    onMode(t.mode,t.video)
+    // Keep the flex row's exact width when the composer returns underneath it.
+    // The mic and its gap use different sizes on compact layouts.
+    host.style.setProperty('--rec-clear-width',getComputedStyle(host).width)
     host.inert=true
-    host.classList.remove('recPaused','recLocked','recHold','recPress')
     host.classList.add('recClear')
-    try{foldWave(target,wave)}catch{reset()}
-  }
-
-  // Same hinge, impact and curved waveform motion as the Support recorder.
-  function foldWave(target,wave){
-    const fly=(node,frames,duration,delay,easing,fill)=>node.animate(frames,{duration,delay,easing,fill})
-    const bin=target.querySelector('svg'),lid=target.querySelector('.recLid')
-    const strips=Array.from(wave.children)
-    const b=target.getBoundingClientRect(),w=wave.getBoundingClientRect()
-    const cx=b.left+b.width/2+3,cy=b.top+b.height/2
-    const widths=strips.map(el=>el.getBoundingClientRect())
-    // The hinge is on the left. The open mouth faces the arriving wave.
-    fly(lid,[
-      {transform:'rotate(0deg)'},{transform:'rotate(6deg)',offset:.09},
-      {transform:'rotate(-91deg)',offset:.29},{transform:'rotate(-79deg)',offset:.42},
-      {transform:'rotate(-84deg)',offset:.73},{transform:'rotate(0deg)',offset:.84},
-      {transform:'rotate(-13deg)',offset:.90},{transform:'rotate(0deg)'}
-    ],510,0,'linear','forwards')
-    fly(bin,[
-      {transform:'none'},{transform:'translate(0,2px) scale(1.03,.84)',offset:.10},
-      {transform:'translate(3px,-1px) scale(1.25) rotate(-5deg)',offset:.32},
-      {transform:'translate(3px,0) scale(1.17) rotate(2deg)',offset:.66},
-      {transform:'translate(3px,1px) scale(1.2,1.09)',offset:.78},
-      {transform:'translate(3px,3px) scale(1.23,.94)',offset:.835},
-      {transform:'translateY(-1px) scale(1.04,1.09)',offset:.92},
-      {transform:'translateY(1px) scale(.86)',opacity:1,offset:.96},
-      {transform:'scale(.5)',opacity:0}
-    ],528,0,'linear','forwards')
-    // Match the original heights. Animate at most 16 groups along a common curved path.
-    const stride=Math.ceil(strips.length/16)
-    const pool=document.createDocumentFragment()
-    const flights=[]
-    for(let i=0;i<strips.length;i+=stride){
-      const start=widths[i],last=widths[Math.min(strips.length,i+stride)-1]
-      const group=document.createElement('span')
-      const x=(start.left+last.right)/2
-      group.className='recFold'
-      group.style.left=(start.left-w.left)+'px'
-      group.style.width=(last.right-start.left)+'px'
-      for(let j=i;j<Math.min(strips.length,i+stride);j++){
-        const bar=strips[j]
-        bar.style.width=widths[j].width+'px'
-        bar.style.height=widths[j].height+'px'
-        group.append(bar)
+    onMode(t.mode,t.video)
+    playBin(draft,dot)
+    const fade=(selector,duration,scale=1)=>{
+      for(const node of host.querySelectorAll(selector)){
+        node.animate([{opacity:getComputedStyle(node).opacity,scale:1},{opacity:0,scale}],{duration,easing:'ease-out',fill:'forwards'})
       }
-      pool.append(group)
-      const dx=cx-x,dy=cy-(w.top+w.height/2),part=i/strips.length
-      const arc=19+Math.min(10,-dx*.048)
-      // Quadratic approach. All motion is on transform and opacity.
-      const keys=[{transform:'none',opacity:1,offset:0}]
-      for(let j=1;j<=12;j++){
-        const u=j/12,a=u*u*(2.7-1.7*u),q=1-u
-        const px=dx*a,py=dy*a-4*arc*q*u-1.5*u
-        const k=1-.89*a
-        keys.push({offset:u,opacity:u<.86?1:Math.max(0,(1-u)/.14),
-           transform:'translate3d('+px.toFixed(2)+'px,'+py.toFixed(2)+'px,0) rotate('+Math.round(40*Math.sin(u*Math.PI))+'deg) scale('+k.toFixed(3)+')'})
-      }
-      flights.push([group,keys,264+part*34,12+part*102])
     }
-    wave.replaceChildren(pool)
-    for(const f of flights)fly(...f,'linear','both')
+    fade('.recRound',250)
+    if(draft)fade('.recStrip,.recTrack',400)
+    else{
+      fade('time',235,.5)
+      fade('.recSwipeHint,.recTrash',250)
+      fade('.recPause,.recReview,.recLock',150,.7)
+    }
+    host.parentElement.querySelector('.write')?.animate([{opacity:0},{opacity:1}],{
+      delay:draft?155:85,duration:190,easing:'ease-out',fill:'backwards'
+    })
   }
 
+  // Keep the frame the sender can actually see. The camera must still stop
+  // immediately even if the encoder needs another task to flush the last chunk.
+  function freezeRound(){
+    const frame=$('.recRound'),video=$('.recRound video')
+    if(!frame||!video||video.readyState<2)return
+    const w=video.videoWidth,h=video.videoHeight,side=Math.min(w,h)
+    if(!side)return
+    const image=document.createElement('canvas')
+    image.width=image.height=Math.min(720,side)
+    try{
+      const ctx=image.getContext('2d',{alpha:false})
+      if(video.classList.contains('selfie')){
+        ctx.translate(image.width,0)
+        ctx.scale(-1,1)
+      }
+      ctx.drawImage(video,(w-side)/2,(h-side)/2,side,side,0,0,image.width,image.height)
+    }catch{return}
+    image.setAttribute('aria-hidden','true')
+    if(host.classList.contains('recEditor'))frame.classList.add('reviewStill')
+    frame.replaceChildren(image)
+  }
   function roundPreview(t,preview){
     // The camera is muted locally; only review playback may use the speakers.
     const frame=document.createElement('div')
@@ -381,12 +415,16 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     if(t!==current||t.discard||t.busy)return
     const parts=selection(t),seconds=lengthOf(parts)
     if(seconds<.349){onError('Запись слишком короткая.');return}
+    if(t.video&&t.mode==='preview')freezeRound()
+    const still=t.video?$('.recRound canvas'):null
     let file=parts[0].file
     if(parts.length>1||parts[0].start>1e-6||parts[0].end<parts[0].duration-1e-6){
+      const frame=still?.parentElement
       release(t)
       const controller=t.busy=new AbortController()
       host.classList.remove('recEditor','recLocked','recPaused')
       host.innerHTML='<div class="recWait" role="status">Подготовка<progress max="1" value="0" aria-label="Обработка записи"></progress></div>'
+      if(frame)host.append(frame)
       const bar=$('progress')
       const cancel=()=>{
         if(t!==current||!t.busy)return
@@ -407,10 +445,11 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
       }
       if(t!==current||controller.signal.aborted)return
     }
+    const origin=still?.isConnected?{image:still,rect:still.getBoundingClientRect()}:null
     reset()
     haptic()
     const duration=Number(seconds.toFixed(2))
-    if(t.video)onReady(file,duration,true)
+    if(t.video)onReady(file,duration,true,origin)
     else onReady(file,duration)
   }
   function preview(t){
@@ -686,6 +725,7 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     if(current!==t||t.mode!=='recording'||t.stopping||t.discard)return
     t.stopping=true
     t.sendOnStop=sendOnStop
+    if(sendOnStop&&t.video)freezeRound()
     host.classList.remove('recHold','recSwipe','recPress')
     t.seconds=Math.min(t.max,((t.pausedAt||performance.now())-t.start)/1000)
     try{
@@ -724,6 +764,7 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
   }
   async function begin(video,takes=[]){
     if(current||destroyed)return
+    stopBin()
     const prefix=lengthOf(takes)
     const t=current={takes,prefix,parts:[],peaks:[],video,max:(video?60:120)-prefix}
     if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){
@@ -882,6 +923,7 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
   },options)
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden)return
+    stopBin()
     clearPointer()
     if(!current)return
     if(current.mode==='recording')stop(current)
@@ -894,7 +936,9 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
   return {
     active:()=>!!current||!!pointer,
     cancel:reset,
+    discardedUpload:()=>playBin(true),
     destroy(){
+      stopBin()
       destroyed=true
       events.abort()
       reset()

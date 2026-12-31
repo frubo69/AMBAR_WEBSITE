@@ -24,21 +24,21 @@
 @keyframes teamSpeaking{0%,100%{transform:scaleY(.5)}26%{transform:scaleY(1)}54%{transform:scaleY(.36)}76%{transform:scaleY(.77)}}
 /* Lift a single message from the feed. Keep the visual copy inert. */
 #amt .feed .line.menuSource{visibility:hidden}
-#amt .context .emoji{max-width:352px}
+#amt :is(.context,.reactionAway) .emoji{max-width:352px}
 #amt .overlay.anchored{animation:teamDim .18s ease-out}
 @keyframes teamDim{from{opacity:0}}
 #amt .anchored .context{width:352px;max-height:calc(100% - 24px);gap:10px;overflow:visible;animation:none;align-items:flex-start}
 #amt .anchored .context.right{align-items:flex-end}
-#amt .context .emoji{padding:4px;display:grid;grid-template-columns:repeat(var(--cols,7),minmax(0,1fr));place-items:center;flex:none;border-radius:30px;position:relative;max-height:55%;transform-origin:20% 100%}
-#amt .context .emoji.expanded{border-radius:24px;flex:0 1 auto}
+#amt :is(.context,.reactionAway) .emoji{padding:4px;display:grid;grid-template-columns:repeat(var(--cols,7),minmax(0,1fr));place-items:center;flex:none;border-radius:30px;position:relative;max-height:55%;transform-origin:20% 100%}
+#amt :is(.context,.reactionAway) .emoji.expanded{border-radius:24px;flex:0 1 auto}
 #amt .emoji button{width:100%;height:44px;font-size:26px;line-height:1;text-align:center;border-radius:24px;position:relative}
 #amt .emoji button span{display:block;transition:transform .23s cubic-bezier(.15,.83,.31,1.35)}
 #amt .emoji .moreEmoji::before{content:'';position:absolute;inset:calc(50% - 15px);border-radius:50%;background:#ffffff21}
 #amt .emoji .moreEmoji svg{stroke-width:2.6;position:relative}
 #amt .emoji button.picked{background:#609cff20}
-#amt .context .emoji.expanded .moreEmoji{grid-column:var(--cols);grid-row:1}
-#amt .context .lifted{max-width:100%;min-height:34px;flex:0 1 auto;position:relative;overflow:hidden;border-radius:18px 18px 18px 6px}
-#amt .context .lifted.self{border-radius:18px 18px 6px 18px}
+#amt :is(.context,.reactionAway) .emoji.expanded .moreEmoji{grid-column:var(--cols);grid-row:1}
+#amt .context .lifted{max-width:100%;min-height:34px;flex:0 1 auto;position:relative;overflow:hidden;border-radius:16px 16px 16px 7px}
+#amt .context .lifted.self{border-radius:16px 16px 7px 16px}
 #amt .context .lifted.roundLift{
   flex:none;aspect-ratio:1;min-height:0;border-radius:50%;
   box-shadow:0 3px 14px #0003;background:var(--glass-fill)
@@ -46,8 +46,18 @@
 #amt .roundLift canvas{display:block;width:100%;height:100%;border-radius:50%}
 #amt .lifted.truncated{mask-image:linear-gradient(black calc(100% - 19px),transparent);-webkit-mask-image:linear-gradient(black calc(100% - 19px),transparent)}
 #amt .context .lifted .bub{max-width:100%;pointer-events:none;box-shadow:inset 0 1px #ffffff16}
-#amt .context .opt{width:min(222px,100%);padding:6px;flex:0 1 auto;min-height:48px;transform-origin:12% 0%;border-radius:var(--menu-radius);position:relative;overflow-x:hidden}
-#amt .context.right .opt,#amt .context.right .emoji{transform-origin:88% 0}
+#amt :is(.context,.reactionAway) .opt{width:min(222px,100%);padding:6px;flex:0 1 auto;min-height:48px;transform-origin:12% 0%;border-radius:var(--menu-radius);position:relative;overflow-x:hidden}
+#amt .context.right .opt{transform-origin:88% 0}
+#amt .context.right .emoji{transform-origin:88% 100%}
+#amt .reactionAway{
+ position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden;
+ background:var(--glass-veil)
+}
+#amt .reactionFlight{
+ position:absolute;z-index:7;display:grid;place-items:center;pointer-events:none;
+ width:32px;height:32px;margin:-16px;font-size:26px;line-height:1
+}
+#amt .reactionAway *{pointer-events:none}
 #amt .opt button{font-size:15.5px;letter-spacing:-.3px;gap:14px;min-height:44px;position:relative;border-radius:18px;font-weight:var(--label-weight);transition:background .12s,transform .15s}
 #amt .opt button svg{stroke-width:1.75}
 #amt .opt button.danger{color:#ff807b!important}
@@ -61,7 +71,7 @@
 #amt .side.right .lifted,#amt .side.right:has(.roundLift) .emoji{justify-self:end}
 #amt .side:has(.expanded){grid-template-columns:1fr;max-width:350px}
 @media (hover:hover){
- #amt .context .emoji button:hover span{transform:translateY(-3px) scale(1.24)}
+ #amt :is(.context,.reactionAway) .emoji button:hover span{transform:translateY(-3px) scale(1.24)}
  #amt .opt button:hover{background:#ffffff17}
  #amt .targets .person:hover,#amt .pinBar button:hover{background:#ffffff0b}
 }
@@ -102,6 +112,7 @@
 #amt .dissolveLayer .dustSource,#amt .dissolveLayer .messageDust{position:absolute;pointer-events:none}
 #amt .dissolveLayer .bub{width:100%;max-width:none;transition:none}
 #amt .dissolveLayer .messageDust{z-index:1}
+#amt .dustSource .roundNote{transition:none;transform:none;opacity:1}
 @keyframes teamChoose{from{transform:translateX(-22px)}}
 @container amteam (max-width:357px){
  #amt .batch{gap:1px;padding-inline:5px}
@@ -113,28 +124,28 @@
 @container amteam (max-height:470px){
  #amt .pinBar{margin-block:0;min-height:40px}
  #amt .sourceLine{display:none}
- #amt .context .opt button{height:42px;min-height:42px}
+ #amt :is(.context,.reactionAway) .opt button{height:42px;min-height:42px}
  #amt .panel .targets{min-height:40px}
 }
 #amt.pointerInput :is(.opt,.emoji,.panelTop) button:focus-visible{outline:none}
 #amt .note{pointer-events:none;overflow-wrap:anywhere;box-shadow:var(--halo),0 6px 18px #120e1c44;animation:teamInNote .27s cubic-bezier(.15,.83,.3,1)}
 @keyframes teamInNote{from{opacity:0;transform:translate(-50%,7px) scale(.93)}}
 #amt .context:not(.side) .lifted::before{content:none}
-#amt .context:not(.side) .emoji:not(.expanded){overflow:visible}
-#amt .context:not(.side) .emoji:not(.expanded)::before,#amt .context:not(.side) .emoji:not(.expanded)::after{content:'';position:absolute;bottom:-5px;left:36px;width:13px;height:7px;border-radius:0 0 8px 8px;background:var(--glass-fill);box-shadow:inset 0 -1px 0 #ffffff20;pointer-events:none}
-#amt .context:not(.side) .emoji:not(.expanded)::after{bottom:-10px;left:32px;width:5px;height:5px;border-radius:50%;background:var(--glass-fill)}
-#amt .context.right:not(.side) .emoji:not(.expanded)::before{left:auto;right:36px}
-#amt .context.right:not(.side) .emoji:not(.expanded)::after{left:auto;right:32px}
-#amt .pinBar .pinJump .col,#amt .context .opt button{font-variant-numeric:tabular-nums}
+#amt :is(.context:not(.side),.reactionAway:not(.horizontal)) .emoji:not(.expanded){overflow:visible}
+#amt :is(.context:not(.side),.reactionAway:not(.horizontal)) .emoji:not(.expanded)::before,#amt :is(.context:not(.side),.reactionAway:not(.horizontal)) .emoji:not(.expanded)::after{content:'';position:absolute;bottom:-5px;left:36px;width:13px;height:7px;border-radius:0 0 8px 8px;background:var(--glass-fill);box-shadow:inset 0 -1px 0 #ffffff20;pointer-events:none}
+#amt :is(.context:not(.side),.reactionAway:not(.horizontal)) .emoji:not(.expanded)::after{bottom:-10px;left:32px;width:5px;height:5px;border-radius:50%;background:var(--glass-fill)}
+#amt :is(.context.right:not(.side),.reactionAway.right:not(.horizontal)) .emoji:not(.expanded)::before{left:auto;right:36px}
+#amt :is(.context.right:not(.side),.reactionAway.right:not(.horizontal)) .emoji:not(.expanded)::after{left:auto;right:32px}
+#amt .pinBar .pinJump .col,#amt :is(.context,.reactionAway) .opt button{font-variant-numeric:tabular-nums}
 #amt .ref:not([hidden]),#amt .batch:not([hidden]){animation:teamIn .23s cubic-bezier(.15,.83,.3,1)}
 #amt .feed .react{font-variant-numeric:tabular-nums}
 #amt .selecting .line.isPicked:before{inset-inline:-10px;border-radius:18px}
 
 /* Round video messages use the wallpaper directly, with two compact time labels. */
-#amt .line.tail:has(.roundNote)::after{display:none}
-#amt .line .bub.video:has(.roundNote){
-  padding:0;background:none;box-shadow:none;border-radius:0;max-width:min(90%,320px)
+#amt :is(.line,.dustSource) .bub.video:has(.roundNote){
+  padding:0;background:none;box-shadow:none;border-radius:0
 }
+#amt .line .bub.video:has(.roundNote){max-width:min(90%,320px)}
 #amt .roundFrame{position:relative;width:fit-content;max-width:100%}
 /* Keyboard and screen readers retain a native slider. The pointer target is only the ring. */
 #amt .roundSeek{
@@ -154,7 +165,7 @@
 }
 #amt .roundNote.expanded{width:min(78cqw,300px,54cqh);scroll-margin-block:12px}
 #amt .roundNote>*{pointer-events:none}
-#amt .roundNote>video,#amt .roundNote>svg{
+#amt .roundNote>video,#amt .roundNote>canvas,#amt .roundNote>svg{
   position:absolute;inset:0;display:block;width:100%;height:100%;border-radius:50%;object-fit:cover
 }
 #amt .roundNote>svg{box-shadow:inset 0 0 0 1px #ffffff25}
@@ -191,3 +202,71 @@
 @media(prefers-reduced-motion:reduce){
   #amt .roundNote,#amt .roundNote>svg .roundProgress,#amt .roundNote .roundResume{transition:none}
 }
+
+
+/* Full-screen photo gallery. A separate black layer fades behind the photo
+   during dismissal without filtering or reflowing the originating chat. */
+#amt .overlay.pvStage{padding:0;background:transparent;overflow:hidden;isolation:isolate;z-index:24}
+#amt .overlay.pvStage:before{display:none}
+#amt .feed .pvOrigin{visibility:hidden}
+#amt .pvViewer,#amt .pvShade,#amt .pvDeck,#amt .pvChrome,#amt .pvSlide{position:absolute;inset:0}
+#amt .pvViewer{--pv-top:var(--team-top,env(safe-area-inset-top,0px));--pv-bottom:var(--team-bottom,env(safe-area-inset-bottom,0px));
+ color:white;overflow:hidden;user-select:none;-webkit-user-select:none;outline:none}
+#amt .pvShade{background:#000}
+#amt .pvDeck{touch-action:none;overscroll-behavior:contain;overflow:hidden;-webkit-touch-callout:none;cursor:zoom-in}
+#amt .pvDeck.pvZoomed{cursor:grab}
+#amt .pvDeck.pvZoomed:active{cursor:grabbing}
+#amt .pvSlide{display:grid;place-items:center;grid-template-columns:100%;grid-template-rows:100%}
+#amt .pvFrame{overflow:visible;display:grid;place-items:center}
+#amt .pvFrame img{display:block;max-height:none;max-width:none;object-fit:contain;pointer-events:none;border-radius:0;-webkit-user-drag:none}
+#amt .pvSlide:not(.pvLoaded) img{visibility:hidden}
+#amt .pvSlide:not(.pvLoaded,.pvFailed):before{
+ content:'';position:absolute;top:calc(50% - 13px);left:calc(50% - 13px);width:26px;height:26px;
+ border:2px solid #fff5;border-top-color:white;border-radius:50%
+}
+#amt .pvViewer .pvRetry{padding:11px 20px;border-radius:24px}
+#amt .pvChrome{pointer-events:none}
+#amt .pvChrome :is(button,.pvCaption,.pvRail){pointer-events:auto}
+#amt .pvChrome[inert] *{pointer-events:none}
+#amt .pvTop,#amt .pvBottom{
+ position:absolute;left:0;right:0;padding-inline:max(14px,env(safe-area-inset-left,0px)) max(14px,env(safe-area-inset-right,0px));
+ display:flex;align-items:center
+}
+#amt .pvTop{
+ top:0;justify-content:space-between;padding-top:calc(10px + var(--pv-top));padding-bottom:32px;
+ background:linear-gradient(to bottom,#0008,transparent)
+}
+#amt .pvViewer .glass{background:rgba(38,38,42,.68);box-shadow:var(--glass-rim),0 2px 6px #0001}
+#amt .pvKey{width:44px;height:44px;border-radius:50%}
+#amt .pvKey svg{stroke-width:2}
+#amt .pvCount{border-radius:24px;padding:8px 15px;line-height:20px;font-size:15px;letter-spacing:-.12px;font-weight:500;font-variant-numeric:tabular-nums}
+#amt .pvPrev,#amt .pvNext{position:absolute;top:calc(50% - 22px)}
+#amt .pvPrev{left:max(16px,env(safe-area-inset-left,0px))}
+#amt .pvNext{right:max(16px,env(safe-area-inset-right,0px))}
+@media (hover:none) and (pointer:coarse){#amt .pvPrev,#amt .pvNext{display:none}}
+#amt .pvBottom{bottom:0;flex-direction:column;gap:8px;padding-top:48px;padding-bottom:calc(12px + var(--pv-bottom));background:linear-gradient(to top,#000b,#0007 60%,transparent)}
+#amt .pvCaption,#amt .pvBy{
+ width:min(580px,100%);text-align:center;text-shadow:0 1px 5px #0009;letter-spacing:-.12px;
+ font-size:15px;line-height:20px
+}
+#amt .pvCaption{max-height:min(160px,24cqh);overflow:auto;overscroll-behavior:contain;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#amt .pvBy strong{font-weight:600}
+#amt .pvBy small{font-size:13px;line-height:18px;color:#ffffffce}
+#amt .pvRail{display:flex;align-items:center;min-height:40px;gap:2px;max-width:100%;overflow:auto;scrollbar-width:none;overscroll-behavior:contain}
+#amt .pvRail button{position:relative;flex:none;width:15px;height:30px;border-radius:4px;overflow:hidden;background:#ffffff1a;opacity:.8}
+#amt .pvRail button[aria-current=true]{width:var(--pv-width,36px);margin-inline:4px;opacity:1;border-radius:5px}
+#amt .pvRail img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;-webkit-user-drag:none}
+#amt .pvFeedback:empty{display:none}
+#amt .pvFeedback{font-size:13px;font-weight:500}
+@container amteam (max-height:440px){
+ #amt .pvTop{padding-top:calc(5px + var(--pv-top))}
+ #amt .pvBottom{gap:4px;padding-bottom:calc(6px + var(--pv-bottom))}
+ #amt .pvBy{display:flex;gap:8px;align-items:center;justify-content:center}
+ #amt .pvCaption{max-height:18cqh}
+}
+@media (prefers-reduced-motion:no-preference){
+ #amt .pvSlide:not(.pvLoaded,.pvFailed):before{animation:pvLoad .8s linear infinite,pvWait .2s .18s backwards}
+ #amt .pvRail button{transition:width .22s cubic-bezier(.15,.83,.3,1),margin .22s ease-out,opacity .18s}
+}
+@keyframes pvLoad{to{transform:rotate(1turn)}}
+@keyframes pvWait{from{opacity:0}}

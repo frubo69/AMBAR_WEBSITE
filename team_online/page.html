@@ -155,6 +155,8 @@ async function renew(){
 }
 
 // ── те же модули и то же подключение, что на страницах приложений ─────────
+// Отклик телефона — только в приложении AMBAR: у страницы в браузере моста нет, и она молчит.
+const feel = (k, i) => { if(APP) APP.send('haptic', i === undefined ? {k} : {k, i}); };
 function mountCalls(){
   CALLS = AmbarCallsUI.mount({
     role: ME.kind, engine: () => CALL, replies: SAYS[ME.kind],
@@ -171,6 +173,7 @@ function mountCalls(){
       warm:     () => CALL.warmMic(),
       retry:    () => CALL.connect(),
       badge:    n => { MISS = Number(n) || 0; mark(); },
+      haptic:   feel,
     },
   });
 }
@@ -182,6 +185,7 @@ function mountTeam(){
     calls: () => CALLS,
     hooks: {
       badge: n => { NEW = Number(n) || 0; mark(); },
+      haptic: feel,
       view:  v => { if(APP) APP.send('view', {team: !!(v && v.open), room: v && v.room || null}); },
       denied: code => { if(code !== 'unauthorized') return false; renew().then(ok => { if(ok) TEAM.open(); }); return true; },
     },

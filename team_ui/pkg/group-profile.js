@@ -23,6 +23,7 @@ function wireGroupProfile({root,signal,room,getData,get,esc,icon,btn,ava,face,ro
    page.inert=true
    if(!base.querySelector('.overlay:not([hidden])'))main.inert=false
    const done=()=>{
+     settleProfile(page)
      page.remove()
      if(exiting?.page!==page)return
      exiting=null
@@ -32,7 +33,7 @@ function wireGroupProfile({root,signal,room,getData,get,esc,icon,btn,ava,face,ro
      }
    }
    exiting={page,finish:done}
-   const animation=animate&&motion(page,[{transform:getComputedStyle(page).transform},{transform:'translateX(100%)'}],285,{easing:'cubic-bezier(.27,.64,.34,1)'})
+   const animation=animate&&teamProfileMotion(motion,page,main,true)
    if(animation)return animation.finished.then(done,done)
    done()
  }
@@ -66,6 +67,7 @@ function wireGroupProfile({root,signal,room,getData,get,esc,icon,btn,ava,face,ro
  function editing(){return !!current&&(!!current.draft||!$('.gpEditor').hidden)}
  function edit(label,html){
    dismissMenu()
+   settleProfile(current.page)
    const el=$('.gpEditor')
    el.getAnimations().forEach(a=>a.cancel())
    el.innerHTML='<div class="gpForm"><div class="gpBar">'+btn('close','Назад',icon('ChevronLeft',23),'ic gpGlass')+
@@ -73,7 +75,7 @@ function wireGroupProfile({root,signal,room,getData,get,esc,icon,btn,ava,face,ro
    el.inert=el.hidden=false
    $('.gpBase').inert=true
    focus(el.querySelector('input,textarea')||el.querySelector('button'))
-   motion(el,[{transform:'translateX(100%)'},{transform:'none'}],255)
+   teamPageMotion(motion,el)
  }
  function changes(){
    const s=current,d=s?.draft
@@ -102,9 +104,11 @@ function wireGroupProfile({root,signal,room,getData,get,esc,icon,btn,ava,face,ro
  function editGroup(){
    const s=current
    if(!s||!valid(s)||room().owner!==s.me||editing())return
+   settleProfile(s.page)
    const r=room()
    dismissMenu()
    const top=$('.gpScroll').scrollTop
+   const reveal=beginProfileEdit(motion,s.page,true)
    editMode(true)
    $('.gpPictureArea').insertAdjacentHTML('beforeend',
      '<div class="gpPhotoControls">'+
@@ -151,7 +155,7 @@ function wireGroupProfile({root,signal,room,getData,get,esc,icon,btn,ava,face,ro
      // The owner may have left or switched rooms while the photo was decoding.
      render(error)
    }
-   render()
+   render();reveal()
  }
  function restore(){
    if(!editing())return
@@ -159,11 +163,11 @@ function wireGroupProfile({root,signal,room,getData,get,esc,icon,btn,ava,face,ro
    if(s.draft){
      const {top}=s.draft
      s.draft=null
-     $('.gpPhotoControls').remove()
-     $('.gpEditGroup').remove()
+     const reveal=beginProfileEdit(motion,s.page,false)
      editMode(false)
      change($('.gpPhoto'),face(room(),108))
      $('.gpScroll').scrollTop=top
+     reveal()
      focus($('.gpEditAction button')||$('.gpBack'))
      return
    }
@@ -305,7 +309,7 @@ function wireGroupProfile({root,signal,room,getData,get,esc,icon,btn,ava,face,ro
      if(!drag||drag.id!==e.pointerId)return
      const dx=e.clientX-drag.x,dy=e.clientY-drag.y
      if(!drag.start&&Math.abs(dy)>7&&Math.abs(dy)>=dx){drag=null;return}
-     if(!drag.start&&dx>7){drag.start=true;page.setPointerCapture(e.pointerId)}
+     if(!drag.start&&dx>7){settleProfile(page);drag.start=true;page.setPointerCapture(e.pointerId)}
      if(drag.start){drag.distance=Math.max(0,dx);if(drag.node)drag.node.style.transform='translateX('+drag.distance+'px)'}
    }
    page.onpointerup=page.onpointercancel=e=>{
@@ -351,7 +355,7 @@ function wireGroupProfile({root,signal,room,getData,get,esc,icon,btn,ava,face,ro
    edge(page)
    update()
    focus($('.gpBack'))
-   motion(page,[{transform:'translateX(100%)'},{transform:'none'}],320)
+   teamProfileMotion(motion,page,main)
  }
  signal.addEventListener('abort',()=>release(),{once:true})
  return {active,open,update,edit,editGroup,changes,editing,restore,release,more,dismissMenu,back,tab,

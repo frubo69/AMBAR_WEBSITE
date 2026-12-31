@@ -5,7 +5,7 @@
  --blue:#609cff;--action:#5088ef;--red:#ff7378;--green:#50d49e;
  --title-size:18px;--title-weight:600;--label-weight:500;--panel-radius:29px;--menu-radius:25px;
  --halo:inset 0 1px 0 #ffffff46,inset .7px 0 1px #ffffff20,inset 0 -1px 0 #ffffff17,inset -.6px 0 1px #ffffff18,0 4px 14px #0001;
- --message-size:18px;--team-list:clamp(300px,38%,393px);--room-head:65px;
+ --message-size:17px;--message-leading:22px;--conversation-half:366px;--team-list:clamp(300px,38%,393px);--room-head:65px;
  font:400 15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.24px;color:var(--text);color-scheme:dark;isolation:isolate;
  background:var(--bg);height:100%;width:100%;min-width:0;display:block;position:relative;overflow:hidden;
  -webkit-font-smoothing:antialiased;container:amteam / size;-webkit-tap-highlight-color:transparent;text-size-adjust:100%;-webkit-text-size-adjust:100%
@@ -143,11 +143,11 @@
 #amt .back:has(.backCount:not([hidden])){padding-inline:6px 10px}
 #amt .back svg{stroke-width:2.3}
 #amt .backCount{background:white;color:#101013;min-width:21px;padding-inline:5px;border-radius:12px;font-size:13px;font-weight:550;line-height:18px;text-align:center;letter-spacing:-.25px;font-variant-numeric:tabular-nums}
-#amt .identity{grid-column:2;justify-self:center;--side:50px;--available:calc(100cqi - 2 * var(--side));width:max-content;min-width:min(178px,var(--available));max-width:min(330px,var(--available));padding-inline:10px;text-align:center}
+#amt .identity{grid-column:2;justify-self:center;--side:50px;--available:calc(100cqi - 2 * var(--side));width:max-content;min-width:min(128px,var(--available));max-width:min(330px,var(--available));padding-inline:19px;text-align:center}
 #amt .back:has(.backCount:not([hidden]))+.identity{--side:var(--back-side,85px)}
 #amt .identity .col{gap:0;flex:0 1 auto}
-#amt .identity strong{line-height:20px}
-#amt .identity small{font-size:12px;font-weight:400;line-height:15px;letter-spacing:-.1px;color:#b1b1b7}
+#amt .identity strong{font-size:16px;line-height:20px;letter-spacing:-.16px}
+#amt .identity small{font-size:12px;font-weight:400;line-height:15px;letter-spacing:.02px;color:#b1b1b7}
 #amt .chatAvatar{grid-column:3;justify-self:end;width:44px;overflow:hidden}
 #amt .chatAvatar .ava{font-size:17px;font-weight:600}
 @container chatHeader (max-width:348px){
@@ -167,20 +167,41 @@
 #amt .blank svg{color:var(--blue)}
 #amt .feed{flex:1;display:flex;flex-direction:column;padding:8px 14px 14px;-webkit-mask-image:linear-gradient(transparent,black 10px,black calc(100% - 5px),transparent);mask-image:linear-gradient(transparent,black 10px,black calc(100% - 5px),transparent);-webkit-touch-callout:none;touch-action:pan-y}
 #amt .feed>*{flex:none}
-#amt .older,#amt .day{align-self:center;color:#d4d1de;font-size:13px;font-weight:600;margin:6px 0 12px}
-#amt .day:first-child{margin-top:auto;padding-top:8px}
-#amt .line{display:flex;position:relative;flex-direction:column;align-items:flex-start;margin-top:3px;max-width:100%}
+#amt .older{align-self:center;color:#d4d1de;font-size:13px;font-weight:600;margin:6px 0 12px}
+#amt .day{
+ align-self:center;margin:12px 0 5px;padding:3px 11px;border-radius:20px;
+ font-size:12px;line-height:18px;letter-spacing:0;font-weight:500;
+ color:#c1c6d0;background:#ffffff0b
+}
+#amt .day:first-child{margin-top:auto}
+#amt .line{display:flex;position:relative;flex-direction:column;align-items:flex-start;margin-top:2px;max-width:100%}
 #amt .line.isGroup:not(.self){padding-left:34px}
 #amt .line.self{align-items:flex-end}
 #amt .line.start{margin-top:7px}
 #amt .miniav{position:absolute;left:0;bottom:1px}
-#amt .bub{position:relative;padding:7px 10px;display:flow-root;font-size:var(--message-size);font-weight:400;line-height:22px;letter-spacing:-.28px;max-width:min(85%,450px);min-width:62px;overflow-wrap:anywhere;white-space:normal;background:linear-gradient(115deg,#35323f,#302f39);box-shadow:inset 0 1px 0 #ffffff0c,0 2px 3px #0000000e;border-radius:18px;transition:transform .19s;user-select:none;-webkit-user-select:none}
-#amt .self .bub{background:linear-gradient(125deg,#74543a,#614331);color:#fff7ea}
-#amt .tail.self .bub{border-bottom-right-radius:7px}
-#amt .tail:not(.self) .bub{border-bottom-left-radius:7px}
-#amt .room .line.tail:after{content:'';position:absolute;bottom:0;left:-5px;width:13px;height:13px;pointer-events:none;background:var(--tBubble,#282634);clip-path:path('M5 0 C5 6 4 10 0 13 Q9 13 13 9 L13 0 Z')}
-#amt .room .line.tail.self:after{left:auto;right:-5px;scale:-1 1;background:var(--tEnd,#625de6)}
-#amt .room .line.tail.isGroup:not(.self):after,#amt .room.selecting .line.tail:not(.self):after{left:29px}
+#amt .bub{
+ position:relative;display:flow-root;padding:6.5px 11px;
+ font-size:var(--message-size);font-weight:400;line-height:var(--message-leading);letter-spacing:0;
+ max-width:min(90%,460px);min-width:40px;overflow-wrap:anywhere;white-space:normal;
+ background:var(--tBubble,#262930);color:var(--tInk,#f5f6f9);border-radius:16px;
+ box-shadow:inset 0 1px 0 #ffffff09,0 1px 2px #0001;
+ transition:transform .19s;user-select:none;-webkit-user-select:none
+}
+#amt .self .bub{background:var(--outgoing,#316abe);color:white}
+/* The inner corners group consecutive messages from the same sender. */
+#amt .line:not(.self):not(.start) .bub{border-top-left-radius:8px}
+#amt .line:not(.self):not(.tail) .bub{border-bottom-left-radius:8px}
+#amt .line.self:not(.start) .bub{border-top-right-radius:8px}
+#amt .line.self:not(.tail) .bub{border-bottom-right-radius:8px}
+/* One continuous contour at the end of each run, including in an invitation. */
+#amt :is(.line,.invMsg,.dustSource).tail>.bub:not(.photoOnly):not(:has(.roundNote))::before{
+ content:"";position:absolute;bottom:0;left:-6px;width:16px;height:17px;pointer-events:none;
+ background-color:inherit;clip-path:path("M16 5 L6 0 Q6.5 12 0 17 Q10 17 16 11Z")
+}
+#amt :is(.line,.dustSource).tail.self>.bub:not(.photoOnly):not(:has(.roundNote))::before{
+ left:auto;right:-6px;transform:scaleX(-1)
+}
+
 #amt .author{display:block;line-height:1.15;color:var(--blue);font-size:14px;font-weight:600;margin-bottom:3px}
 #amt .bub time{float:right;gap:2px;margin:7px 0 -1px 6px;font-size:12px;font-weight:400;letter-spacing:-.1px;color:#c3becb;line-height:15px}
 #amt .bub time svg{width:16px;height:15px;stroke-width:2.2}
@@ -192,22 +213,23 @@
 #amt .messageMeta{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;margin-top:6px}
 #amt .bub .messageMeta time{margin:0;flex:none}
 #amt .reactions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
-#amt .react{height:30px;flex:none;gap:4px;padding:3px 9px;border-radius:20px;color:inherit;background:#ffffff1a;position:relative}
+#amt .react{height:27px;flex:none;gap:3px;padding:2px 7px;border-radius:20px;color:inherit;background:#ffffff1a;position:relative}
 #amt .react.mine{background:#ffffff35}
-#amt .react .reactionIcon{display:grid;place-items:center;width:22px;font-size:18px;line-height:22px;letter-spacing:0}
+#amt .react .reactionIcon{display:grid;place-items:center;width:19px;font-size:16px;line-height:22px;letter-spacing:0}
 #amt .react .ava{font-size:12px;box-shadow:none}
-#amt .react .ava+.ava{margin-left:-11px;box-shadow:0 0 0 1.5px #292736}
+#amt .react .ava+.ava{margin-left:-9px;box-shadow:0 0 0 1.5px var(--tBubble,#262930)}
 #amt .self .react .ava+.ava{box-shadow:0 0 0 1.5px var(--tEnd,#615fec)}
 #amt .react b{font-size:14px;font-weight:550;padding-inline:1px}
-#amt .bub:has(.messageMeta){padding-bottom:4px}
+#amt .bub:has(.messageMeta){padding-bottom:6px}
 #amt .bub:has(.media) .messageMeta{margin:5px 4px 0}
 #amt .bub .forwarded{color:inherit;opacity:.8;font-weight:500;line-height:16px}
-#amt .bub.voice{width:276px;max-width:calc(100% - 12px);padding:11px 8px 8px 10px;border-radius:17px}
+#amt .bub.voice{width:273px;max-width:calc(100% - 12px);padding:8px 10px 8px 8px}
 #amt .bub.voice:has(.messageMeta){padding-bottom:4px}
 #amt .audioRow{display:flex;align-items:center;gap:9px;height:44px;padding-left:1px}
 #amt .audioRow .play{width:44px;height:44px;flex:none;position:relative;border-radius:50%;background:#fff;color:var(--tBubble,#2a2934)}
 #amt .self .play{color:var(--tStart,#6861ed)}
 #amt .play svg{fill:currentColor;stroke-width:1}
+#amt .audioRow .play svg{width:21px;height:21px}
 #amt .rail{flex:1;min-width:0;position:relative;align-self:stretch;padding:6px 6px 0 0}
 #amt .rail input{position:absolute;inset:0;width:100%;opacity:0;height:100%}
 #amt .rail:focus-within{outline:1px solid currentColor;border-radius:8px}
@@ -216,33 +238,53 @@
 #amt .peaks i{background:currentColor;opacity:.5;width:2px;min-width:0;border-radius:3px}
 #amt .peaks i.heard{opacity:1}
 #amt .audioRow .letters,#amt .audioRow .rate{flex:none;align-self:flex-start;position:relative;min-width:30px;height:30px;margin-top:-3px;border-radius:10px;font-size:13px;font-weight:550;letter-spacing:-.3px;color:inherit;background:#ffffff1f}
-#amt .audioRow .rate{width:35px;animation:teamDot .22s ease-out}
+/* Collapse the gap and the badge together. The waveform keeps its playhead. */
+#amt .audioRow .rate{
+ min-width:0;width:35px;white-space:nowrap;overflow:clip;opacity:1;scale:1;
+ transition:width .26s cubic-bezier(.22,.77,.24,1),margin-left .26s cubic-bezier(.22,.77,.24,1),
+  opacity .16s ease .065s,scale .23s ease .025s,visibility 0s
+}
+#amt .audioRow .rate[aria-hidden=true]{
+ width:0;margin-left:-9px;scale:.76;opacity:0;visibility:hidden;pointer-events:none;
+ transition-timing-function:cubic-bezier(.44,0,.22,1),cubic-bezier(.44,0,.22,1),ease-out,ease-out,linear;
+ transition-delay:0s,0s,0s,0s,.26s
+}
+@media(prefers-reduced-motion:reduce){#amt .audioRow .rate{transition:none}}
 #amt .audioRow :is(.letters,.rate):after{content:'';position:absolute;inset:-6px -4px}
 #amt .audioRow .letters.on{background:#ffffff30}
 #amt .transcript{margin:7px 2px 0 0;padding-top:7px;border-top:1px solid #ffffff30;color:inherit}
-#amt .asr{display:inline-block;margin-top:6px;font-size:12px;line-height:15px;color:inherit;opacity:.75}
+#amt .speech .asrStatus{font-size:14px;line-height:19px}
 #amt .bub.voice>time{margin:4px 0 0 6px}
 #amt .bub.voice>.audioRow+time{position:relative;margin:-15px 0 0;z-index:1}
 #amt .self .bub.voice .rail small,#amt .self .bub.voice time{color:#ffffffbf}
 #amt .self .bub.voice time svg{color:#fff}
 #amt .bub.voice .messageMeta time{margin-right:-3px;margin-bottom:-1px}
-#amt .quote{display:flex;flex-direction:column;align-items:stretch;position:relative;gap:2px;margin:1px 0 7px;font-size:12px;background:#140e1829;border-radius:9px;padding:6px 9px 6px 11px;max-width:100%;width:100%;text-align:left}
-#amt .quote:before{content:'';width:3px;background:var(--blue);border-radius:8px;position:absolute;inset:4px auto 4px 2px}
-#amt .quote strong{font-weight:700;color:var(--blue)}
-#amt .quote .ell{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#amt .bub .quote{display:flex;flex-direction:column;align-items:stretch;position:relative;gap:1px;margin:0 0 5px;font-size:13px;font-weight:400;letter-spacing:0;line-height:17px;background:#a5baff17;border-radius:7px;padding:5px 9px 5px 10px;max-width:100%;width:100%;text-align:left}
+#amt .quote:before{content:'';width:2.5px;background:var(--blue);border-radius:8px;position:absolute;inset:0 auto 0 0}
+#amt .quote strong{font-weight:600;color:var(--blue)}
+#amt .quote .ell{opacity:.94;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #amt .media{border-radius:12px;width:208px;max-width:100%;height:156px;overflow:hidden;background:#100e18aa;position:relative}
 #amt .media img{display:block;width:100%;height:100%;object-fit:cover}
 #amt .file{max-width:100%;text-align:left;gap:9px;padding:5px 0;font-size:13px}
 #amt .bub:has(.media){padding:6px}
 #amt .bub:has(.media) time{margin:3px 4px 0}
 #amt .bub:has(.media) .words{display:block;padding:5px}
+/* Only a standalone image can use its entire bubble for the photo. */
+#amt .bub.image.photoOnly{padding:0;background:transparent;box-shadow:none}
+#amt .bub.photoOnly>.media{width:256px;height:auto;aspect-ratio:4/3;border-radius:inherit}
+#amt .bub.photoOnly>time{
+ position:absolute;bottom:6px;right:6px;line-height:15px;height:19px;padding:2px 6px;
+ margin:0;background:#101115a6;color:#fff;border-radius:12px;pointer-events:none
+}
+#amt .line:has(>.photoOnly):has(+.line:not(.start)>.photoOnly)>.bub{border-bottom-left-radius:5px;border-bottom-right-radius:5px}
+#amt .line:has(>.photoOnly)+.line:not(.start)>.photoOnly{border-top-left-radius:5px;border-top-right-radius:5px}
 #amt .toBottom{display:none;position:absolute;bottom:88px;right:16px;background-color:#393440c9;z-index:1}
 #amt .toBottom.show{display:flex}
 #amt footer{padding:5px 12px 14px;position:relative;background:linear-gradient(transparent,#100d1966);flex:none}
 #amt .compose{display:flex;align-items:flex-end;gap:8px}
 #amt .write{flex:1;border-radius:24px;padding:12px 17px;display:flex;min-height:46px;background-color:#635b6b33}
 #amt .recording :is(.plus,.write,.send){display:none}
-#amt .entry{font-size:var(--message-size);font-weight:400;letter-spacing:-.28px;width:100%;display:block;resize:none;scrollbar-width:none;max-height:116px;align-self:center}
+#amt .entry{font-size:var(--message-size);font-weight:400;letter-spacing:-.12px;width:100%;display:block;resize:none;scrollbar-width:none;max-height:116px;align-self:center}
 #amt .compose .ic{width:46px;height:46px}
 #amt .send{background:linear-gradient(140deg,#ffe6be,#eec285);color:#322212}
 #amt .send svg{stroke-width:2.5}
@@ -252,9 +294,58 @@
 #amt .plus.turned svg{transform:rotate(45deg)}
 #amt .ref{display:flex;align-items:center;gap:11px;font-size:13px;margin:0 3px 10px;padding-left:9px}
 #amt .ref>svg,#amt .ref strong{color:var(--blue)}
-#amt .attach{display:flex;gap:6px;padding:12px 0 0;animation:teamIn .22s ease-out}
-#amt .attach button{flex-direction:column;flex:1;gap:7px;font-size:12px;font-weight:600;background:#ffffff0c;border-radius:19px;padding:15px 0 13px}
-#amt .attach svg{color:var(--blue)}
+/* Source chooser anchored to the clip, in the same pane as the composer. */
+#amt .overlay:has(.attach){background:#05050935}
+#amt .overlay:has(.attach)::before{display:none}
+#amt .attach{
+ position:absolute;display:flex;flex-direction:column;align-items:stretch;padding:0 6px 6px;
+ color:#fff;border-radius:28px;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;
+ transform-origin:25px calc(100% - 9px);background-color:rgba(38,38,42,.82)
+}
+#amt .sheetOut{position:absolute;inset:0;pointer-events:none;z-index:5;background:#05050935}
+#amt .sheetOut:has(.eraseSheet){background:var(--glass-veil);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#amt .eraseSheet{
+ --left-edge:0px;position:absolute;inset:auto 0 max(10px,env(safe-area-inset-bottom)) var(--left-edge);
+ margin:auto;display:grid;gap:8px;width:min(410px,100% - var(--left-edge) - 20px)
+}
+@container amteam (min-width:700px) and (aspect-ratio >= 1/1){
+ #amt .eraseSheet{--left-edge:var(--team-list)}
+}
+#amt .eraseSheet button{
+ min-height:56px;padding:12px 14px;border-radius:26px;
+ background-color:rgba(41,41,46,.86);font-size:18px;font-weight:450;
+ letter-spacing:-.3px;line-height:23px;text-align:center;transition:background-color .15s
+}
+#amt .eraseSheet .eraseDestructive{color:#ff6962}
+#amt .eraseSheet .eraseCancel{color:#66a9ff;font-weight:600;background-color:rgba(46,46,51,.93)}
+#amt .eraseSheet button:active{transform:none;opacity:1;background-color:#494950}
+#amt.pointerInput :is(.eraseSheet,.attach) button:focus-visible{outline:none}
+@media (hover:hover){#amt .eraseSheet button:hover{background-color:#414146}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #amt .eraseSheet :is(.eraseCancel,.eraseDestructive){background:#29292f}
+}
+#amt .attachGrip{height:20px;flex:none;display:grid;place-items:center;touch-action:none;cursor:grab}
+#amt .attachGrip:before{content:'';width:35px;height:4px;border-radius:4px;background:#ffffff42}
+#amt .attach .sourceRow{
+ position:relative;justify-content:flex-start;gap:14px;min-height:53px;padding:0 12px;border-radius:19px;
+ font-size:17px;font-weight:400;line-height:21px;letter-spacing:-.3px;transition:background-color .15s
+}
+#amt .sourceRow+.sourceRow::before{
+ content:'';position:absolute;inset:0 9px auto 60px;height:1px;transform:scaleY(.5);background:#ffffff35
+}
+#amt .sourceIcon{
+ display:grid;place-items:center;width:34px;height:34px;border-radius:50%;
+ background:#458cf1;box-shadow:inset 0 1px 1px #fff3;transition:scale .18s
+}
+#amt .sourceIcon svg{stroke-width:1.85;width:20px;height:20px}
+#amt .source-camera .sourceIcon{background:#62636b}
+#amt .source-docs .sourceIcon{background:#5277d5}
+#amt .source-audioFile .sourceIcon{background:#e75870}
+@media (hover:hover){#amt .attach .sourceRow:hover{background:#ffffff0f}}
+#amt .attach .sourceRow:active{background:#ffffff20;transform:none;opacity:1}
+#amt .sourceRow:active .sourceIcon{scale:.91}
+@media(prefers-reduced-motion:reduce){#amt .attach :is(.sourceIcon,.sourceRow){transition:none}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){#amt .attach{background:#29292f}}
 #amt .overlay{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:var(--glass-veil);padding:14px}
 /* Put the veil on its own layer. An ancestor filter would cut the panel
    off from the colours of the conversation behind it. */
@@ -304,7 +395,19 @@
 #amt .opt button{justify-content:flex-start;padding:0 14px;gap:13px;width:100%;height:44px;border-radius:18px}
 #amt .opt button:hover{background:#ffffff12}
 #amt .note{position:absolute;z-index:9;left:50%;bottom:18%;transform:translateX(-50%);width:max-content;max-width:86%;font-size:14px;text-align:center;border-radius:20px;padding:10px 16px;}
-#amt .newMessage{animation:teamIn .24s cubic-bezier(.2,.8,.3,1)}
+/* During a send, extend the paint area to the input. Matching space at
+   the end of the flex column keeps the scroll range and history intact. */
+#amt .room>.feed:has(>.textArriving){
+ --send-space:68px;margin-bottom:calc(-1 * var(--send-space));z-index:2;pointer-events:none
+}
+#amt .feed:has(>.textArriving)::after{content:"";flex:0 0 var(--send-space)}
+#amt .feed:has(>.textArriving)>:not(.textArriving){pointer-events:auto}
+#amt .textArriving>.bub{transition:none}
+#amt .feed:has(>.textArriving)~footer .entry::placeholder{animation:composeHint .21s ease both}
+@keyframes composeHint{0%,36%{opacity:0}100%{opacity:1}}
+ #amt .compose .send:active{scale:.82;transform:none;transition:scale .32s ease-out}
+ #amt .compose .send{transition:scale .25s cubic-bezier(.18,.85,.25,1.15)}
+
 #amt .blink .bub{animation:teamPulse .65s ease-in-out alternate 2}
 @keyframes teamPulse{to{box-shadow:inset 0 0 0 2px #efd2a9a8}}
 @keyframes teamIn{from{opacity:0;transform:translateY(7px) scale(.972)}to{opacity:1;transform:none}}
@@ -312,19 +415,28 @@
  #amt .inbox{flex:0 0 var(--team-list);border-right:1px solid var(--line)}
  #amt .back{display:none}
  #amt .active:after{display:none}
- #amt .feed{padding-inline:clamp(16px,3cqw,42px)}
+
 }
 @container amteam (width < 700px) or (aspect-ratio < 1/1){
  #amt .layout:not(.inside) .room,#amt .inside .inbox{display:none}
  #amt .inside:is(.revealing,.enteringRoom) .inbox{position:absolute;inset:0;display:flex;pointer-events:none}
  #amt .inside:is(.revealing,.enteringRoom) .room{box-shadow:-7px 0 25px #06050935}
  #amt .chatRow{min-height:78px}
- #amt .feed{padding-inline:10px}
+
  #amt .panel{max-height:100%;padding-bottom:14px}
 }
+/* Keep the edge gestures and vertical scrolling full width. Only the
+   reading column and the composer have a maximum line length. */
+#amt .room>.feed{padding-inline:max(14px,50% - var(--conversation-half))}
+#amt .room>footer{padding-inline:max(12px,50% - var(--conversation-half) - 8px)}
+@container amteam (min-width:700px){
+ #amt :is(.room,.invPreview,.context,.dissolveLayer){--message-size:16px;--message-leading:21px}
+ #amt .room>.feed{padding-inline:max(22px,50% - var(--conversation-half))}
+ #amt .bub{padding-block:7px}
+ #amt .room>footer{padding-inline:max(18px,50% - var(--conversation-half) - 8px)}
+}
 @container amteam (max-width:354px){
- #amt footer{padding-inline:8px}
- #amt :is(.bub,.entry){font-size:17px}
+ #amt .room>footer{padding-inline:8px}
  #amt .panel{padding:10px}
 }
 @media(prefers-reduced-motion:reduce){#amt *,#amt *::before,#amt *::after{transition:none!important;animation:none!important}}
@@ -338,8 +450,8 @@
 #amt .feed{padding-bottom:11px}
 #amt .glass{border:0}
 #amt .chatRow .prv{letter-spacing:-.14px}
-#amt .newMessage{transform-origin:10% 100%}
-#amt .newMessage.self{transform-origin:90% 100%}
+#amt .line{transform-origin:10% 100%}
+#amt .line.self{transform-origin:90% 100%}
 #amt button:focus-visible{outline-offset:-2px}
 #amt .person{border-radius:16px;padding-inline:7px}
 #amt .groupBtn{overflow-wrap:anywhere}
@@ -358,9 +470,9 @@
 #amt .scroll :is(input,textarea){-webkit-user-select:text;user-select:text}
 #amt .panelTop{touch-action:none}
 #amt .bub img{-webkit-user-drag:none}
-#amt .bub,#amt .line.tail:after{transition:transform .32s cubic-bezier(.16,.96,.25,1.15)}
-#amt .tugging .bub,#amt .line.tail.tugging:after{transition:none;transform:translate3d(var(--shift,0px),0,0)}
-#amt .line.self.tail.tugging:after{transform:translate3d(calc(-1 * var(--shift,0px)),0,0)}
+#amt .bub{transition:transform .32s cubic-bezier(.16,.96,.25,1.15)}
+#amt .tugging .bub{transition:none;transform:translate3d(var(--shift,0px),0,0)}
+
 #amt .pullCue{position:absolute;height:32px;width:32px;display:grid;place-items:center;pointer-events:none;border-radius:50%;background:#ffffff19;color:#fff4e0;box-shadow:var(--halo);transition:background .12s,color .12s}
 #amt .pullCue.ready{color:white;background:var(--action)}
 #amt .likePop::before{content:'❤️'}
@@ -372,3 +484,66 @@
 @media (hover:hover) {
  #amt .bub,#amt .panelTop h2{cursor:grab}
 }
+
+/* Photo sets share a single outside contour, caption and receipt. */
+#amt .bub.image:has(.mosaic){width:min(322px,90%);max-width:90%;padding:2px 2px 6px}
+#amt .bub.image:has(.mosaic) :is(.author,.forwarded){margin:5px 8px}
+#amt .bub.image:has(.mosaic) .quote{margin:4px 4px 6px}
+#amt .bub.image:has(.mosaic)>time{margin:1px 7px 0 6px}
+/* A short caption shares its last line with the receipt, as in a text message. */
+#amt .bub.image:has(>.mosaic+.words){padding-inline:10px}
+#amt .bub.image:has(>.mosaic+.words)>.mosaic{width:calc(100% + 16px);margin:0 -8px 6px}
+#amt .bub.image:has(>.mosaic+.words)>.words{display:inline;padding:0}
+#amt .bub.image:has(>.mosaic+.words)>time{margin:7px 0 -1px 6px}
+#amt .bub.image.photoOnly:has(.mosaic){padding:0}
+#amt .mosaic{
+ width:100%;isolation:isolate;border-radius:14px 14px 5px 5px;overflow:hidden;
+ display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;
+ aspect-ratio:3 / var(--rows);grid-template-rows:repeat(var(--rows),minmax(0,1fr))
+}
+#amt .photoOnly .mosaic{border-radius:inherit}
+#amt .mosaic[data-count="2"]{aspect-ratio:1.55}
+#amt .mosaic[data-count="2"].wideLead{grid-template-rows:repeat(2,minmax(0,1fr))}
+#amt .mosaic[data-count="2"].wideLead .tile{grid-column:span 6!important}
+#amt .mosaic[data-count="3"]{aspect-ratio:1.18;grid-template-rows:1.5fr 1fr}
+#amt .mosaic[data-count="4"]{aspect-ratio:1.18}
+#amt .mosaic[data-count="5"]{aspect-ratio:1.36;grid-template-rows:1.36fr 1fr}
+#amt .mosaic:is([data-count="3"],[data-count="4"]).portraitLead{grid-template-columns:3fr 2fr;grid-template-rows:repeat(var(--stack,2),minmax(0,1fr))}
+#amt .mosaic[data-count="4"].portraitLead{--stack:3}
+#amt .mosaic:is([data-count="3"],[data-count="4"]).portraitLead .tile{grid-column:span 1!important}
+#amt .mosaic.portraitLead .tile:first-child{grid-row:1 / -1}
+#amt .mosaic .tile{position:relative;min-width:0;min-height:0;overflow:hidden}
+#amt .mosaic .media{position:absolute;inset:0;width:100%;height:100%;border-radius:0}
+#amt .mosaic .media:active{transform:none;opacity:.75}
+#amt .refPhotos{display:flex;align-items:center;gap:5px;overflow-x:auto;scrollbar-width:none;padding:4px 0;overscroll-behavior-x:contain}
+#amt .refPhotos button{position:relative;flex:0 0 44px;height:44px;border-radius:10px;overflow:hidden}
+#amt .refPhotos img{width:100%;height:100%;object-fit:cover}
+#amt .refPhotos svg{position:absolute;top:2px;right:2px;color:white;background:#101018b3;border-radius:50%;padding:2px}
+#amt .refLine:has(.refPhotos) .refSource{min-width:0}
+#amt .refLine .refPhotos{width:100%}
+
+#amt .roundFlight{
+ position:absolute;z-index:5;pointer-events:none;border-radius:50%;display:block;
+ transform-origin:center;box-shadow:0 3px 14px #0004
+}
+#amt .feed>.roundArriving{visibility:hidden;pointer-events:none}
+#amt .queuedPreview>.roundStill{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#amt .queuedRecord{align-self:flex-end;margin-top:8px;max-width:90%;transform-origin:90% 100%}
+#amt .queuedPreview{position:relative;display:grid;place-items:center;overflow:hidden;isolation:isolate;color:#fff}
+#amt .queuedVideo .queuedPreview{width:min(62cqw,224px,48cqh);aspect-ratio:1;border-radius:50%;background:#15161e}
+#amt .queuedVideo video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.72}
+#amt .queuedLength{position:absolute;right:13px;bottom:6px;line-height:18px;font-size:12px}
+#amt .queuedVideo .queuedLength{bottom:11px;right:auto;border-radius:12px;padding:1px 5px;background:#0006}
+#amt .queuedSpinner{width:37px;height:37px;box-shadow:0 0 0 4px #17191d60;background:#13141b69;border:2px solid #fff4;border-top-color:white;border-right-color:white;border-radius:50%;z-index:1}
+@media(prefers-reduced-motion:no-preference){
+ #amt .queuedRecord[data-state=sending] .queuedSpinner{animation:amtQueueTurn .88s linear infinite}
+}
+@keyframes amtQueueTurn{to{transform:rotate(360deg)}}
+#amt .queuedVoice .queuedPreview{display:flex;flex-direction:row-reverse;gap:12px;padding:10px 12px;border-radius:17px;background:var(--outgoing)}
+#amt .queuedWave{display:flex;align-items:center;gap:2px;margin-bottom:12px}
+#amt .queuedWave i{width:3px;background:#fffc;border-radius:2px}
+#amt .queuedRecord:not([data-state=error]) .queuedStatus{height:0;width:0;overflow:hidden}
+#amt .queuedRecord[data-state=error] .queuedSpinner{display:none}
+#amt .queuedRecord[data-state=error] .queuedStatus{display:flex;align-items:center;justify-content:flex-end;border-radius:22px;background:#282831;color:#ff9698;gap:10px;padding-left:13px;font-size:13px;margin-top:5px}
+#amt .queuedStatus button{min-height:40px;color:#8ab9ff}
+#amt .queuedStatus button:last-child{width:35px;color:#ff9698}

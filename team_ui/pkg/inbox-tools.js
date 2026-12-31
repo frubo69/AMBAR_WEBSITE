@@ -198,13 +198,14 @@ function wireInboxTools({root,signal,btn,icon,esc,unreadCount,haptic,motion,redu
    inbox.after(clip)
    old.querySelector('.rows').scrollTop=before
    change()
-   const off='translateX(100%)',behind='translateX(-16%)'
-   const opts={easing:'cubic-bezier(.22,.74,.22,1)'}
-   clip.style.zIndex=next?'0':'2'
-   inbox.style.zIndex=next?'2':'0'
-   const leaving=motion(old,[{transform:'none'},{transform:next?behind:off,opacity:next ? .72 : 1}],295,opts)
-   motion(inbox,[{clipPath:next?'inset(0 0 0 100%)':'inset(0)',opacity:next?1:.72},{clipPath:'inset(0)',opacity:1}],295,opts)
-   for(const el of inbox.children)motion(el,[{transform:next?off:behind},{transform:'none'}],295,opts)
+   // Keep the frame of the column still. Dim the outgoing content before
+   // the new rows reach full contrast so two sets of labels never compete.
+   const opts={easing:teamPageEase}
+   clip.style.zIndex='0'
+   inbox.style.zIndex='2'
+   const leaving=motion(old,[{opacity:1},{opacity:0,transform:next?'translateX(-12px)':'translateX(12px)'}],305,opts)
+   motion(inbox,[{opacity:0},{opacity:1}],305,opts)
+   for(const el of inbox.children)motion(el,[{transform:next?'translateX(16px)':'translateX(-16px)'},{transform:'none'}],305,opts)
    const done=()=>{clip.remove();if(ghost===clip){ghost=null;inbox.style.zIndex=''}}
    if(leaving)leaving.finished.then(done,done)
    else done()

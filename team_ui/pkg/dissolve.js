@@ -5,6 +5,32 @@ function wireDissolve({root,signal,reduced}){
  function stop(){cancel?.()}
  signal.addEventListener('abort',stop,{once:true})
  const rnd=Math.random
+ // Capture before the service response can reset playback or revoke the URL.
+ // Reattaching a video would start a new decoder and lose the displayed frame.
+ function freezeRound(note){
+   const still=note.cloneNode(false)
+   still.removeAttribute('data-note')
+   still.removeAttribute('data-visible')
+   still.style.width=getComputedStyle(note).width
+   const media=note.querySelector('video,canvas')
+   const w=media?.videoWidth??media?.width,h=media?.videoHeight??media?.height
+   const edge=Math.min(w,h)
+   if(edge>0&&(media.tagName==='CANVAS'||media.readyState>=2)){
+     try{
+       const frame=document.createElement('canvas')
+       const side=Math.min(edge,Math.ceil(note.offsetWidth*Math.min(2,window.devicePixelRatio||1)))
+       frame.width=frame.height=side
+       const ctx=frame.getContext('2d')
+       if(ctx&&side){
+         ctx.beginPath();ctx.arc(side/2,side/2,side/2,0,Math.PI*2);ctx.clip()
+         ctx.drawImage(media,(w-edge)/2,(h-edge)/2,edge,edge,0,0,side,side)
+         still.append(frame)
+       }
+     }catch{} // A video without a decoded frame keeps the circular placeholder.
+   }
+   for(const node of note.children)if(!node.matches('video,canvas'))still.append(node.cloneNode(true))
+   return still
+ }
  function prepare(layer,lift,budget){
    const box=lift.getBoundingClientRect(),frame=layer.getBoundingClientRect()
    const w=lift.offsetWidth,h=lift.offsetHeight
@@ -20,10 +46,13 @@ function wireDissolve({root,signal,reduced}){
    ctx.scale(dpr,dpr)
    ctx.translate(pad,pad)
    const local=r=>({x:(r.left-box.left)*sx,y:(r.top-box.top)*sy,w:r.width*sx,h:r.height*sy})
-   const images=Array.from(lift.querySelectorAll('img')).filter(el=>el.complete&&el.naturalWidth&&el.offsetWidth&&el.offsetHeight).map(el=>{
+   const note=lift.querySelector('.roundNote'),disc=note&&local(note.getBoundingClientRect())
+   const images=Array.from(lift.querySelectorAll(note?'.roundNote>canvas':'img')).filter(el=>
+     el.offsetWidth&&el.offsetHeight&&(note||el.complete&&el.naturalWidth)
+   ).map(el=>{
      const area=local(el.getBoundingClientRect())
-     const ratio=Math.min(el.naturalWidth/area.w,el.naturalHeight/area.h)
-     return {...area,el,ratio}
+     const width=el.naturalWidth||el.width,height=el.naturalHeight||el.height
+     return {...area,el,width,height,ratio:Math.min(width/area.w,height/area.h)}
    })
    // Approximate the ink by its line boxes. Bright grains stay near actual type and wave bars.
    const ink=[]
@@ -35,18 +64,24 @@ function wireDissolve({root,signal,reduced}){
      }
    }
    const within=(x,y,r)=>x>=r.x&&y>=r.y&&x<r.x+r.w&&y<r.y+r.h
-   const style=getComputedStyle(lift)
-   const start=style.getPropertyValue('--tStart').trim()||'#7853f0'
-   const end=style.getPropertyValue('--tEnd').trim()||'#4a66f4'
-   const colors=[start,end,style.getPropertyValue('--tGlow').trim()||start,'#fff','#ffffffdf']
+   const style=getComputedStyle(note||lift.querySelector('.bub'))
+   const fill=style.backgroundColor==='rgba(0, 0, 0, 0)'?'#262933':style.backgroundColor
+   const colors=[fill,fill,fill,style.color,style.color]
    const bands=Math.max(16,Math.min(72,Math.round(h/3.3)))
    const ys=Array.from({length:bands+1},(_,i)=>i*h/bands)
    const jag=ys.map((y,i)=>Math.sin(i*1.7)*2.4+8*(rnd()-.5)+6*Math.sin(y*.075)+(y/h-.55)*17)
    const count=Math.floor(Math.min(budget,Math.max(590,Math.min(2450,w*h/7.2))))
    const points=[]
    for(let i=0;i<count;i++){
-     const x=rnd()*w,y=rnd()*h,r=x>w/2&&y>h/2?6:18
-     if(Math.hypot(Math.max(0,r-Math.min(x,w-x)),Math.max(0,r-Math.min(y,h-y)))>r)continue
+     const x=disc?disc.x+rnd()*disc.w:rnd()*w,y=disc?disc.y+rnd()*disc.h:rnd()*h
+     if(disc){
+       // The message can be wider than its video when a transcript is open.
+       // Never emit particles from the empty corners or the transcript backdrop.
+       if(((x-disc.x)/disc.w-.5)**2+((y-disc.y)/disc.h-.5)**2>.25)continue
+     }else{
+       const r=x>w/2&&y>h/2?6:18
+       if(Math.hypot(Math.max(0,r-Math.min(x,w-x)),Math.max(0,r-Math.min(y,h-y)))>r)continue
+     }
      const image=images.find(a=>within(x,y,a))
      const bright=rnd()<(ink.some(a=>within(x,y,a)) ? .38 : .055)
      const grain={
@@ -59,9 +94,9 @@ function wireDissolve({root,signal,reduced}){
      }
      if(image){
        grain.el=image.el
-       grain.ix=grain.el.naturalWidth/2+(x-image.x-image.w/2)*image.ratio
-       grain.iy=grain.el.naturalHeight/2+(y-image.y-image.h/2)*image.ratio
        grain.crop=Math.max(1,image.ratio*grain.sz)
+       grain.ix=image.width/2+(x-image.x-image.w/2)*image.ratio-grain.crop/2
+       grain.iy=image.height/2+(y-image.y-image.h/2)*image.ratio-grain.crop/2
      }
      points.push(grain)
    }
@@ -105,7 +140,7 @@ function wireDissolve({root,signal,reduced}){
  // request fails, nothing in the current layout has been touched.
  function capture(feed,ids){
    stop()
-   if(!feed||reduced()||document.hidden)return
+   if(!feed?.isConnected||signal.aborted||reduced()||document.hidden)return
    const frame=feed.getBoundingClientRect(),items=new Map(),tops=new Map(),selected=new Set(ids)
    for(const date of feed.querySelectorAll('.day'))tops.set(date.textContent,date.getBoundingClientRect().top)
    for(const line of feed.querySelectorAll('.line[data-mid]')){
@@ -113,12 +148,17 @@ function wireDissolve({root,signal,reduced}){
      if(rect.bottom<frame.top||rect.top>frame.bottom)continue
      if(!selected.has(mid)){tops.set(mid,rect.top);continue}
      const bub=line.querySelector('.bub')
-     if(bub)items.set(mid,{bub,rect:bub.getBoundingClientRect(),tail:line.classList.contains('tail')})
+     if(bub){
+       const style=getComputedStyle(bub),note=bub.querySelector('.roundNote')
+       items.set(mid,{bub,self:line.classList.contains('self'),rect:bub.getBoundingClientRect(),tail:line.classList.contains('tail'),
+         shade:style.backgroundColor,radius:style.borderRadius,still:note&&freezeRound(note)})
+     }
    }
    if(items.size)return {items,tops,feed,frame}
  }
  function play(snapshot){
    if(!snapshot||reduced()||document.hidden||signal.aborted)return
+   stop()
    const {items,tops,feed,frame}=snapshot,room=feed.parentElement
    if(!room||!feed.isConnected)return
    const layer=document.createElement('div'),box=room.getBoundingClientRect()
@@ -144,9 +184,14 @@ function wireDissolve({root,signal,reduced}){
      // originals and slide surviving messages and date labels into the gap.
      for(const saved of items.values()){
        if(saved.bub.isConnected)continue
-       const {rect,bub,tail}=saved
+       const {rect,bub,tail,shade,radius,still}=saved
+       if(still){
+         bub.querySelector('.roundNote')?.replaceWith(still)
+         bub.style.background='none'
+       }else bub.style.backgroundColor=shade
+       bub.style.borderRadius=radius
        const lift=document.createElement('div')
-       lift.className='dustSource self'+(tail?' tail':'')
+       lift.className='dustSource'+(saved.self?' self':'')+(tail?' tail':'')
        Object.assign(lift.style,{left:rect.left-frame.left+'px',top:rect.top-frame.top+'px',width:rect.width+'px',height:rect.height+'px'})
        bub.querySelector('.bubbleActions')?.remove()
        for(const el of bub.querySelectorAll('[data-action],[data-seek],[data-img]')){

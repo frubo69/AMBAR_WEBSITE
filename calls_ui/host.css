@@ -62,3 +62,8 @@
 #ap27.clear .device,#ap27.clear .device .stage,#ap27.clear .device .session,#ap27.clear .device .full.hasvideo,
 #ap27.clear .device .hasvideo .film,#ap27.clear .device .stream,#ap27.clear .device .floatpip{background:none}
 #ap27.clear .background{display:none}
+/* Кнопок телеграма над сценой там нет: фон вызова и кадры идут до самого верха, под часы. */
+#ap27.native .device.hosted.incall:not(:has(.hasmini)) .system{background:none}
+#ap27.native .device.hosted.incall:not(:has(.hasmini)) :is(.stage,.session){overflow:visible}
+#ap27.native .device.hosted.incall:not(:has(.hasmini)) .full{top:calc(-1*var(--strip));padding-top:var(--strip)}
+#ap27.native .device.hosted.incall:not(:has(.hasmini)) .scrim{top:calc(-1*var(--strip))}

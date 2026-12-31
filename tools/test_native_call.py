@@ -502,6 +502,10 @@ def правила(eq, т):
        "const route=!outputs.length||tablet&&!headset?''" in сборщик, True)
     eq("Б имя устройства в разметку — экранированным", "'<span>'+esc(t)+'</span>'" in сборщик, True)
     eq("Б своё видео страницы в приложении не показывается", "#ap27.native .stream video{display:none}" in стили, True)
+    весь = "#ap27.native .device.hosted.incall:not(:has(.hasmini)) "
+    eq("Б экран вызова в приложении — до самого верха, без полосы под часами; затемнение меню тоже",
+       [весь + x in стили for x in (".system{background:none}", ":is(.stage,.session){overflow:visible}",
+        ".full{top:calc(-1*var(--strip));padding-top:var(--strip)}", ".scrim{top:calc(-1*var(--strip))}")], [True] * 4)
     eq("Б события движка: устройство, микрофон с системного экрана, камера собеседника",
        (" case 'muted':E.muted=!!d.on;syncCall();return\n" in связка, " case 'route':syncRoute(d);return\n" in связка,
         "  if(NATIVE)E.rvideo=E.rcam\n" in связка), (True, True, True))
@@ -711,6 +715,10 @@ def порчи():
         ("экран: вспышка — каждое движение пальца", "связка", "  if(step!==torchStep&&CALL)CALL.torchLevel(step/100)\n", "  if(CALL)CALL.torchLevel(step/100)\n"),
         ("экран: у передней камеры вспышка молча не горит", "связка", "notify('На этой камере вспышки нет')", "void 0"),
         ("экран: чужое видео страницы закрывает кадры приложения", "стили", "#ap27.native .stream video{display:none}\n", ""),
+        ("экран: под часами полоса другого цвета", "стили", ".system{background:none}", ".system{background:#101017}"),
+        ("экран: фон вызова обрывается под часами", "стили", ".full{top:calc(-1*var(--strip));padding-top:var(--strip)}", ".full{top:0}"),
+        ("экран: верх обрезан", "стили", ":is(.stage,.session){overflow:visible}", ":is(.stage,.session){overflow:hidden}"),
+        ("экран: затемнение меню не до верха", "стили", ".scrim{top:calc(-1*var(--strip))}", ".scrim{top:0}"),
         ("экран: слово об устройстве не доходит", "связка", " case 'route':syncRoute(d);return\n", ""),
         ("экран: места не сверяются при смене экрана", "связка", " paneSync()\n}\n", "}\n"),
 

@@ -5,7 +5,7 @@
  --blue:#609cff;--action:#5088ef;--red:#ff7378;--green:#50d49e;
  --title-size:18px;--title-weight:600;--label-weight:500;--panel-radius:29px;--menu-radius:25px;
  --halo:inset 0 1px 0 #ffffff46,inset .7px 0 1px #ffffff20,inset 0 -1px 0 #ffffff17,inset -.6px 0 1px #ffffff18,0 4px 14px #0001;
- --message-size:18px;--team-list:clamp(300px,38%,393px);
+ --message-size:18px;--team-list:clamp(300px,38%,393px);--room-head:65px;
  font:400 15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.24px;color:var(--text);color-scheme:dark;isolation:isolate;
  background:var(--bg);height:100%;width:100%;min-width:0;display:block;position:relative;overflow:hidden;
  -webkit-font-smoothing:antialiased;container:amteam / size;-webkit-tap-highlight-color:transparent;text-size-adjust:100%;-webkit-text-size-adjust:100%
@@ -137,7 +137,7 @@
 #amt .room{isolation:isolate;background:radial-gradient(ellipse at 83% 15%,#4b3830 0%,#30232a77 32%,transparent 68%),radial-gradient(ellipse at 0% 85%,#2d273b 0%,transparent 69%),#141419}
 #amt .paper{position:absolute;inset:0;z-index:-1;background:var(--ribbons) center/cover no-repeat;opacity:.63;pointer-events:none}
 /* Keep the title centered in the conversation, independent of the back badge. */
-#amt header{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;padding:8px clamp(10px,3.8cqw,16px);min-height:65px;flex:none;container:chatHeader / inline-size}
+#amt header{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;padding:8px clamp(10px,3.8cqw,16px);min-height:var(--room-head);flex:none;container:chatHeader / inline-size}
 #amt header>.glass{height:44px;color:#fff;border-radius:24px}
 #amt .back{grid-column:1;justify-self:start;min-width:44px;gap:0}
 #amt .back:has(.backCount:not([hidden])){padding-inline:6px 10px}

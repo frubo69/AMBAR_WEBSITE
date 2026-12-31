@@ -1,59 +1,83 @@
-#amt{--pb-inset:var(--team-top,env(safe-area-inset-top,0px));--pb-height:calc(51px + var(--pb-inset))}
-#amt .playBar{position:relative;z-index:28;height:var(--pb-height);padding-top:var(--pb-inset);background:var(--header);box-shadow:inset 0 -2px #ffffff18;isolation:isolate;animation:pbShow .22s cubic-bezier(.2,.8,.24,1)}
-#amt .playBar:not([hidden])+.layout{height:calc(100% - var(--pb-height));--team-top:0px}
-#amt .playBar:not([hidden])~:is(.profileScreen,.callProfile,.fdLayer){top:var(--pb-height);--team-top:0px}
-#amt .pbRow{display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;align-items:center;padding:0 6px;height:100%;margin:auto;max-width:980px}
+/* One persistent player. Only the visible pane reserves a slot for it.
+   Keeping it outside the feed preserves the decoder on navigation. */
+#amt{--pb-inset:var(--team-top,env(safe-area-inset-top,0px));--pb-height:40px;--pb-slot:calc(var(--pb-height) + 10px)}
+#amt .playBar{
+ --pb-y:var(--pb-rest,var(--list-head));--pb-controls:#e1e1e6;--pb-secondary:#b8b8bf;
+ position:absolute;z-index:4;left:16px;right:16px;top:calc(var(--pb-inset) + var(--pb-y));
+ height:var(--pb-height);border-radius:24px;color:var(--text);isolation:isolate;
+ animation:pbShow .25s cubic-bezier(.16,.76,.26,1);transition:top .22s cubic-bezier(.2,.8,.24,1)
+}
+#amt .playBar:where(:has(+.layout.inside[data-view=chats])){--pb-y:var(--room-head)}
+#amt .playBar:not([hidden])+.layout.inside .room>header{margin-bottom:var(--pb-slot)}
+#amt .playBar:where(:has(+.layout.inside .room[data-wallpaper$="-day"])){
+ color:#141624;--pb-controls:#343747;--pb-secondary:#5c6171;--pb-fill:var(--glass-day);
+ --pb-shadow:0 1px 5px #25488622,inset 0 0 0 1px #152b4617
+}
+@container amteam (width < 700px) or (aspect-ratio < 1/1){
+ #amt .playBar:not([hidden])+.layout :is(.ibhead,.hubHead){margin-bottom:var(--pb-slot)}
+}
+@container amteam (min-width:700px) and (aspect-ratio >= 1/1){
+ #amt .playBar{left:calc(var(--team-list) + 16px);--pb-rest:6px}
+}
+#amt .playBar:has(~:is(.profileScreen,.callProfile)),#amt .playBar:has(+.layout>.groupProfile){
+ --pb-y:6px;--pb-controls:#e1e1e6;--pb-secondary:#b8b8bf;color:var(--text);
+ --pb-fill:var(--glass-fill);--pb-shadow:var(--glass-depth)
+}
+#amt .playBar:not([hidden])~:is(.profileScreen,.callProfile),#amt .playBar:not([hidden])+.layout>.groupProfile{
+ top:calc(var(--pb-inset) + var(--pb-slot));--team-top:0px
+}
+#amt .playBar:has(+.layout .room:is(.selecting,.tsActive)){visibility:hidden}
+#amt .pbRow{border-radius:inherit;background:var(--pb-fill,var(--glass-fill));box-shadow:var(--pb-shadow,var(--glass-depth));display:grid;grid-template-columns:74px minmax(0,1fr) 74px;align-items:center;height:100%}
 #amt .pbTransport,#amt .pbActions{display:flex;align-items:center;height:100%}
-#amt .pbActions{justify-self:end}
-#amt .pbRow button{height:100%;cursor:pointer;color:var(--blue)}
-#amt .pbRow :is(.pbToggle,.pbClose,.pbPrev,.pbNext){width:40px}
-#amt .pbRow .pbClose{color:var(--muted,#adadb7)}
-#amt .pbToggle{position:relative}
-#amt .pbToggle svg{position:absolute;transition:opacity .15s,transform .24s cubic-bezier(.14,.7,.25,1.3)}
+#amt .pbActions{justify-self:end;padding-right:4px}
+#amt .pbRow button{height:100%;cursor:pointer;color:var(--pb-controls)}
+#amt .pbRow .pbToggle{width:40px;position:relative}
+#amt .pbRow .pbClose{width:37px}
+#amt .pbToggle svg{width:19px;height:19px;position:absolute;transition:opacity .15s,transform .24s cubic-bezier(.14,.7,.25,1.3)}
 #amt .pbToggle.on svg:first-child,#amt .pbToggle:not(.on) svg:last-child{opacity:0;transform:scale(.62)}
 #amt .pbPrev svg{transform:rotate(180deg)}
-#amt .pbPrev svg,#amt .pbNext svg{width:20px}
-#amt .pbRow .pbInfo{min-width:0;max-width:min(440px,calc(100cqw - 190px));color:var(--text);padding:0 3px}
-#amt .pbCaption{min-width:0;display:grid;gap:1px;text-align:center;line-height:1.19}
-#amt .pbCaption :is(strong,span){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#amt .pbCaption .pbShort{display:none}
-#amt .pbCaption :is(.pbShort,.pbKind){font-style:normal}
-#amt .pbCaption time{display:inline;font:inherit}
-#amt .pbCaption strong{font-size:14px;font-weight:600;letter-spacing:-.24px}
-#amt .pbCaption span{color:var(--muted,#adadb7);font-size:12px;letter-spacing:-.14px;font-variant-numeric:tabular-nums}
-#amt .pbThumb{flex:none;width:34px;height:34px;border-radius:50%;overflow:hidden;background:#131315}
+#amt .pbRow :is(.pbPrev,.pbNext){width:24px}
+#amt .pbPrev svg,#amt .pbNext svg{width:15px}
+#amt .pbRow .pbInfo{min-width:0;color:inherit;gap:6px}
+#amt .pbCaption{min-width:0;display:grid;gap:1px;text-align:center;align-content:center;padding-bottom:2px}
+#amt .pbCaption :is(strong,span){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:400;letter-spacing:0}
+#amt .pbCaption strong{font-size:12px;line-height:15px}
+#amt .pbCaption span{color:var(--pb-secondary);font-size:10px;line-height:12px}
+#amt .pbThumb{flex:none;width:28px;height:28px;border-radius:50%;overflow:hidden;background:#131315}
 #amt .pbThumb video{width:100%;height:100%;object-fit:cover;pointer-events:none}
-#amt .pbRate{width:46px;-webkit-touch-callout:none}
-#amt .pbRate span{min-width:32px;padding:2px 6px 3px;font-size:13px;font-weight:600;line-height:1.16;background:#609cff22;border-radius:8px;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
-#amt .pbLine{width:100%;height:2px;background:var(--blue);position:absolute;left:0;bottom:0;transform-origin:left center;pointer-events:none;will-change:transform}
+#amt .pbRow .pbRate{width:33px;color:var(--pb-secondary);-webkit-touch-callout:none}
+#amt .pbRate span{display:grid;place-items:center;position:relative;min-width:20px;height:20px;font-size:11px;font-weight:600;line-height:1;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
+#amt .pbRate.fractional span{font-size:10px}
+#amt .pbRate span::before,#amt .pbRate span::after{
+ content:"";position:absolute;left:0;right:0;height:1.35px;border-radius:1px;
+ background:linear-gradient(to right,currentColor 12%,transparent 12% 21%,currentColor 21% 48%,transparent 48% 57%,currentColor 57%)
+}
+#amt .pbRate span::before{top:0}
+#amt .pbRate span::after{bottom:0}
+#amt .pbTrack{position:absolute;bottom:0;left:13px;right:13px;height:2px;pointer-events:none;border-radius:0 0 5px 5px;overflow:hidden}
+#amt .pbLine{width:100%;height:100%;background:var(--pb-controls);transform-origin:left center}
 #amt .playBar.playing:not(:has(.pbSeek:active)) .pbLine{transition:transform .23s linear}
-#amt .pbLine:after{content:'';position:absolute;right:0;height:100%;width:6px;border-radius:99px;background:inherit}
-#amt .playBar .pbSeek{position:absolute;bottom:0;left:0;width:100%;height:11px;opacity:0;cursor:pointer;touch-action:none}
-#amt .playBar:has(.pbSeek:is(:active,:focus-visible)) .pbLine{height:4px}
-#amt .playBar:has(.pbSeek:is(:active,:focus-visible)) .pbLine:after{height:10px;width:10px;top:-3px}
-#amt .pbOptions{position:absolute;right:max(12px,50% - 446px);top:calc(100% + 6px);width:min(270px,94%);border-radius:23px;padding:15px 16px 13px;color:var(--text);background:rgba(38,38,44,.89);box-shadow:var(--glass-depth);animation:pbShow .16s ease-out}
-#amt .pbOptions label{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:14px;font-weight:500;gap:6px}
-#amt .pbOptions output{color:var(--blue);font-variant-numeric:tabular-nums}
-#amt .pbOptions input{grid-column:span 2;width:100%;height:28px;accent-color:var(--blue)}
-#amt .pbOptions div{display:flex;gap:4px;margin-top:5px}
-#amt .pbOptions button{flex:1;background:#ffffff0b;height:33px;border-radius:15px;font-size:13px;font-weight:500}
-#amt .pbOptions button[aria-pressed=true]{color:white;background:var(--action)}
+#amt .playBar .pbSeek{position:absolute;bottom:-4px;left:6px;width:calc(100% - 12px);height:11px;opacity:0;cursor:pointer;touch-action:none}
+#amt .playBar:has(.pbSeek:is(:active,:focus-visible)) .pbTrack{height:3px;background:#8884}
+#amt .pbOptions{
+ position:absolute;right:0;top:calc(100% + 7px);width:min(224px,100%);color:var(--text);
+ display:grid;gap:7px;transform-origin:calc(100% - 54px) top;animation:pbPop .19s cubic-bezier(.15,.83,.26,1)
+}
+#amt .pbOptions .glass{border-radius:22px;overflow:hidden;background:color-mix(in srgb,var(--glass-fill) 55%,#24242a)}
+#amt .pbOptions label{position:relative;display:flex;align-items:center;justify-content:center;height:44px}
+#amt .pbOptions output{font-size:15px;font-weight:550;font-variant-numeric:tabular-nums;position:relative;pointer-events:none}
+#amt .pbOptions label:before{content:'';position:absolute;inset:0 auto 0 0;width:var(--played);background:#ffffff35;border-right:1px solid #ffffff52}
+#amt .pbOptions input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:none}
+#amt .pbOptions label:has(:focus-visible){outline:2px solid var(--blue);outline-offset:-2px}
+#amt .pbOptions div{padding:4px}
+#amt .pbOptions button{width:100%;height:42px;border-radius:18px;padding-inline:14px;font-size:15px;font-weight:400;justify-content:space-between}
+#amt .pbOptions button[aria-pressed=true]:after{content:'';width:6px;height:12px;border:solid currentColor;border-width:0 1.7px 1.7px 0;transform:translate(-5px,-1px) rotate(45deg)}
+#amt .pbOptions button:is(:hover,:active,:focus-visible){background:#ffffff15}
+@container amteam (max-height:405px){
+ #amt .pbOptions button{height:clamp(29px,calc((100cqh - 193px)/4),40px)}
+}
+@keyframes pbPop{from{opacity:0;transform:translateY(-5px) scale(.92)}}
 #amt .playBar.waiting .pbToggle{animation:pbWait .8s alternate infinite}
-@container amteam (max-width:470px){
- #amt .pbRow{padding:0 3px}
- #amt .pbInfo:has(.pbThumb:not([hidden])) .pbKind{display:none}
- #amt .pbInfo:has(.pbThumb:not([hidden])) .pbShort{display:inline}
- #amt .pbRow :is(.pbPrev,.pbNext){width:30px}
- #amt .pbRow:has(.pbPrev:not([hidden])) .pbInfo{max-width:calc(100cqw - 210px)}
-}
-@container amteam (max-width:366px){
- #amt .pbCaption span{font-size:11px}
- #amt .pbCaption .pbKind{display:none}
- #amt .pbCaption .pbShort{display:inline}
- #amt .pbRow :is(.pbToggle,.pbClose){width:35px}
- #amt .pbRow .pbInfo{max-width:calc(100cqw - 167px)}
- #amt .pbThumb{width:26px;height:26px}
-}
 @keyframes pbWait{to{opacity:.5}}
-@keyframes pbShow{from{opacity:0;transform:translateY(-8px)}}
+@keyframes pbShow{from{opacity:0;transform:translateY(-10px) scale(.98)}}
 @media (prefers-reduced-motion:reduce){#amt .playBar,#amt .pbOptions,#amt .playBar.waiting .pbToggle{animation:none}#amt .playBar.playing .pbLine{transition:none!important}}

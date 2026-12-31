@@ -1,5 +1,5 @@
 // The transport lives at the messenger level. Rows and library views only mirror it.
-function wirePlayback({root,signal,service,icon,get,day,now,duration,canPlay,haptic,announce,jump,finished,queue,gap,bottom}){
+function wirePlayback({root,signal,service,get,groupName,duration,canPlay,haptic,announce,jump,finished,queue,gap,bottom}){
  const bar=document.createElement('div')
  bar.className='playBar'
  bar.hidden=true
@@ -11,13 +11,13 @@ function wirePlayback({root,signal,service,icon,get,day,now,duration,canPlay,hap
  const skip=glyph('M4 5q0-2 2-1l10 6.8V5a1.65 1.65 0 0 1 3.3 0v14a1.65 1.65 0 0 1-3.3 0v-5.8L6 20q-2 1-2-1Z')
  const button=(name,label,body)=>'<button type="button" class="pb'+name+'" aria-label="'+label+'">'+body+'</button>'
  const presets=[.5,1,1.5,2]
- bar.innerHTML='<div class="pbRow"><div class="pbTransport">'+button('Prev','Предыдущий трек',skip)+
+ bar.innerHTML='<div class="pbRow glass"><div class="pbTransport">'+button('Prev','Предыдущий трек',skip)+
    button('Toggle','Воспроизвести',start+pause)+button('Next','Следующий трек',skip)+'</div>'+
-   button('Info','Перейти к сообщению','<span class="pbThumb" hidden></span><span class="pbCaption"><strong></strong><span><i class="pbKind"></i><i class="pbShort"></i><time></time></span></span>')+
-   '<div class="pbActions">'+button('Rate','Скорость воспроизведения','<span>1×</span>')+button('Close','Закрыть плеер',icon('X',21))+'</div></div>'+
-   '<div class="pbLine"></div><input class="pbSeek" aria-label="Перемотка" type="range" min="0" max="1000" value="0">'+
-   '<div class="pbOptions glass" role="group" aria-label="Скорость воспроизведения" hidden><label>Скорость<output></output><input type="range" min="2" max="25" value="10" aria-label="Скорость воспроизведения"></label><div>'+
-   presets.map(n=>'<button type="button" value="'+n+'">'+n+'×</button>').join('')+'</div></div>'
+   button('Info','Перейти к сообщению','<span class="pbThumb" hidden></span><span class="pbCaption"><strong></strong><span class="pbKind"></span></span>')+
+   '<div class="pbActions">'+button('Rate','Скорость воспроизведения','<span>1×</span>')+button('Close','Закрыть плеер','<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.33" aria-hidden="true"><path d="M1 1l10 10M11 1 1 11"/></svg>')+'</div></div>'+
+   '<div class="pbTrack"><div class="pbLine"></div></div><input class="pbSeek" aria-label="Перемотка" type="range" min="0" max="1000" value="0">'+
+   '<div class="pbOptions" role="group" aria-label="Скорость воспроизведения" hidden><label class="glass"><output></output><input type="range" min="2" max="25" value="10" aria-label="Скорость воспроизведения"></label><div class="glass">'+
+   presets.map(n=>'<button type="button" value="'+n+'">'+(n===1?'Обычная':n+'×')+'</button>').join('')+'</div></div>'
  root.prepend(bar)
  const $=s=>bar.querySelector(s)
  const toggle=$('.pbToggle'),seek=$('.pbSeek'),rate=$('.pbRate'),thumb=$('.pbThumb'),info=$('.pbInfo')
@@ -46,16 +46,18 @@ function wirePlayback({root,signal,service,icon,get,day,now,duration,canPlay,hap
    const stamp=duration(shown)+' из '+duration(Math.ceil(end))
    seek.setAttribute('aria-valuetext',stamp)
    progress.style.transform='scaleX('+seek.value/1000+')'
-   const line=$('.pbCaption time')
-   const text=scrubbing?stamp:item.when
+   const line=$('.pbKind')
+   const text=scrubbing?stamp:item.secondary
    if(line.textContent!==text)line.textContent=text
    const label=media.playbackRate+'×'
    if($('.pbRate span').textContent!==label||!rate.hasAttribute('title')){
      $('.pbRate span').textContent=label
+     rate.classList.toggle('fractional',!Number.isInteger(media.playbackRate))
      rate.title='Скорость '+label+' · Удерживайте для настройки'
      rate.setAttribute('aria-label',rate.title)
      $('output').textContent=label
      slider.value=media.playbackRate*10
+     menu.style.setProperty('--played',(slider.value-slider.min)*100/(slider.max-slider.min)+'%')
      slider.setAttribute('aria-valuetext',label)
      for(const b of menu.querySelectorAll('button'))b.setAttribute('aria-pressed',String(+b.value===media.playbackRate))
    }
@@ -121,11 +123,10 @@ function wirePlayback({root,signal,service,icon,get,day,now,duration,canPlay,hap
    const file=m.file,music=!file.voice&&file.mime.startsWith('audio/')
    const author=get(m.author).name,kind=mediaKind(file)
    const name=music?file.name.replace(/\.[^.]+$/,''):author
-   const when=day(m.ts)==='Сегодня'?now(m.ts):day(m.ts)+', '+now(m.ts)
-   const secondary=(music?author:kind)+' · '+when
-   $('.pbKind').textContent=(music?author:kind)+' · '
-   $('.pbShort').textContent=(file.round?'Кружок':file.voice?'Голосовое':music?author:kind)+' · '
-   const active=item={room,id:m.id,file,media,owned,music,when,events:new AbortController()}
+   const secondary=music?author:((file.voice||file.round)&&groupName(room))||kind
+   const active=item={room,id:m.id,file,media,owned,music,secondary,events:new AbortController()}
+   // Round videos already have a scrubber on their circumference.
+   seek.hidden=$('.pbTrack').hidden=!!file.round
    $('.pbCaption strong').textContent=name
    info.setAttribute('aria-label',name+', '+secondary+'. Перейти к сообщению')
    const playlist=music?queue(room,m.id):[]

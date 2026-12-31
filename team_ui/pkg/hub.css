@@ -1,5 +1,5 @@
 /* One navigation surface for the three sections. */
-#amt{--nav-bottom:max(10px,var(--team-bottom,env(safe-area-inset-bottom,0px)));--hub-pad:16px}
+#amt{--nav-bottom:max(10px,var(--team-bottom,env(safe-area-inset-bottom,0px)));--hub-pad:16px;--list-head:64px}
 #amt .layout{background:var(--page)}
 #amt .layout:not([data-view=chats])>:is(.inbox,.room){display:none}
 /* Section headers share a baseline, a search field and a control row. */
@@ -53,7 +53,7 @@
 #amt .hubPane>.callMount{position:absolute;inset:0;max-width:none;height:100%}
 #amt .layout .ibhead,#amt .hubHead{
  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;
- min-height:64px;padding:10px var(--hub-pad)
+ min-height:var(--list-head);padding:10px var(--hub-pad)
 }
 #amt :is(.ibhead,.hubHead) h1{
  display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;
@@ -268,7 +268,8 @@
 }
 @container amteam (max-height:510px){
  #amt .layout{--list-control:36px;--list-space:5px}
- #amt .layout .ibhead,#amt .hubHead{min-height:48px;padding-block:4px}
+ #amt :is(.layout,.playBar){--list-head:48px}
+ #amt .layout .ibhead,#amt .hubHead{padding-block:4px}
  #amt .hubScroll,#amt .layout .rows{padding-bottom:70px}
 }
 @container amteam (max-height:380px){

@@ -95,7 +95,11 @@ function mountTeam(root,service,host={}){
       <button type="button" class="accountDock cursor-interaction glass" data-action="myAccount" aria-label="Мой профиль" hidden></button>
     </div>
     <div class="overlay" hidden></div><div class="note" role="status" hidden></div></div>`
-  playback=wirePlayback({root,gap,bottom,signal:events.signal,service,icon,get,day,now,duration,haptic,announce,
+  playback=wirePlayback({root,gap,bottom,signal:events.signal,service,get,duration,haptic,announce,
+    groupName(rid){
+      const r=db.rooms.find(x=>x.id===rid)
+      return group(r)?r.name:''
+    },
     canPlay(rid,m){
       if(destroyed||root.inert||document.hidden||rec?.active()||host.isCallActive?.())return false
       if(!m)return true
@@ -728,8 +732,10 @@ function mountTeam(root,service,host={}){
        playback.video(id,msg(key.dataset.note),v)
        key.classList.add('expanded')
        const reveal=()=>{if(playingRound===key)key.scrollIntoView({block:'nearest',inline:'nearest'})}
-       if(reduced())reveal()
-       else key.addEventListener('transitionend',reveal,{once:true})
+       // A child's progress animation can finish while the circle is still growing.
+       const resize=key.getAnimations().find(a=>a.transitionProperty==='width')
+       if(resize)resize.finished.then(reveal,reveal)
+       else reveal()
      }catch(e){if(playingRound===key){resetRound();throw e}return}
    }
    if(roundLift?.key===key)return

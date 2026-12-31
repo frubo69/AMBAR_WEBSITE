@@ -59,6 +59,7 @@
   var STATS_EVERY = 3000;        // как часто смотрим на качество связи
   var ICE_RESTART_AFTER = 4000;  // столько ждём, прежде чем пересобирать связь
   var VIDEO_MAX_KBPS = 600;      // потолок картинки: голос важнее её всегда
+  var ICE_STALE = 480000;        // пропуск к ретранслятору живёт десять минут: на девятой берём новый
 
 
   // ── тоны ─────────────────────────────────────────────────────────────────
@@ -212,6 +213,8 @@
     this.roster = [];
     this.recent = [];        // последние звонки — приходят с сервера
     this.ice = [{urls: 'stun:stun.l.google.com:19302'}];
+    this._iceAt = Date.now();
+    this._iceTry = 0;
     this.me = '';
     this.kind = '';
     this.defaultTarget = '';
@@ -419,7 +422,7 @@
   AmbarCall.prototype._onMessage = function (m) {
     // Пропуск к ретранслятору живёт десять минут, а соединение с сервером — сутками. Поэтому он
     // приезжает не только при входе, но и с каждым звонком: берём последний.
-    if (m.ice && m.ice.length) this.ice = m.ice;
+    if (m.ice && m.ice.length) { this.ice = m.ice; this._iceAt = Date.now(); }
     switch (m.t) {
       case 'ready':
         this._retry = 0;
@@ -1298,6 +1301,20 @@
     }).catch(function () {});
   };
 
+  // Пропуск к ретранслятору живёт десять минут, разговор — дольше. По просроченному связь на сотовой не
+  // пересобрать, а просить новый, когда она уже пропала, поздно: обновляем заранее, пока разговор идёт.
+  AmbarCall.prototype._freshIce = function () {
+    var self = this, pc = this.pc, now = Date.now();
+    if (!pc || now - this._iceAt < ICE_STALE || now - this._iceTry < 20000) return;
+    this._iceTry = now;
+    fetch(this.api + '/api/call/ice').then(function (r) { return r.json(); }).then(function (d) {
+      if (!d || !d.ice || !d.ice.length) return;
+      self.ice = d.ice;
+      self._iceAt = Date.now();
+      if (self.pc === pc) pc.setConfiguration({iceServers: d.ice});
+    }).catch(function () {});
+  };
+
   // Пересборка связи без потери разговора: та же сессия, новые кандидаты.
   AmbarCall.prototype._restartIce = function () {
     var pc = this.pc, self = this;
@@ -1372,6 +1389,7 @@
     this._lastStats = null;
     this._statsT = setInterval(function () {
       if (!self.pc) return;
+      self._freshIce();
       self.pc.getStats().then(function (rep) {
         var inb = null;
         rep.forEach(function (r) { if (r.type === 'inbound-rtp' && r.kind === 'audio') inb = r; });

@@ -116,6 +116,19 @@ const СНИМОК = д => Object.assign({me: 'star:1', kind: 'star', peer: '', 
     так({t: 'cancel', call: 'x', ice: []});
     out['пропуск'] = б; }
 
+  // и новый — посреди долгого разговора, пока связь жива
+  { const м = мир(null), c = м.звать(), ходы = [], часы = []; let ответ = () => Promise.resolve({json: async () => ({ice: [{username: 'третий'}]})});
+    м.ctx.fetch = u => { ходы.push(u); return ответ(); }; м.ctx.setInterval = f => { часы.push(f); return 1; };
+    const pc = {конф: [], setConfiguration(x){ this.конф.push(x.iceServers[0].username); }, getStats: () => Promise.reject(Error('нет'))};
+    c._onMessage({t: 'roster', roster: [], ice: [{username: 'второй'}]}); c.pc = pc; c._watchQuality();
+    часы[0](); await сон(5); const рано = ходы.length;
+    c._iceAt -= 9 * 60000; ответ = () => Promise.reject(Error('нет связи')); часы[0](); await сон(5); const сбой = [ходы.length, c.ice[0].username, pc.конф.length];
+    часы[0](); await сон(5); const подряд = ходы.length;
+    c._iceTry -= 60000; ответ = () => Promise.resolve({json: async () => ({ice: []})}); часы[0](); await сон(5); const пусто = c.ice[0] ? c.ice[0].username : 'пусто';
+    c._iceTry -= 60000; ответ = () => Promise.resolve({json: async () => ({ice: [{username: 'третий'}]})}); часы[0](); await сон(5);
+    const взял = [ходы.slice(-1)[0], c.ice[0] ? c.ice[0].username : 'пусто', pc.конф]; c._iceTry -= 60000; часы[0](); await сон(5);
+    out['пропуск посреди разговора'] = {рано, сбой, подряд, пусто, взял, потом: ходы.length}; c.pc = null; }
+
   // родной: что уходит приложению
   { const м = мир(true), c = м.звать(); let ч;
     out['при создании'] = [м.УШЛО.length, c.native, c.api, c.initData, c.as, c.ws, c.isPhone()];
@@ -239,6 +252,9 @@ def движок(eq, o):
     eq(п + "набор смайлов сверки один", o["смайлы у обоих"][0] == o["смайлы у обоих"][1] > 0, True)
     eq(п + "браузерный: пропуск к ретранслятору — из последнего сообщения, где он есть", o["пропуск"],
        ["первый", "первый", "второй", "второй"])
+    eq(п + "браузерный: на девятой минуте разговора пропуск новый; сбой и пустой ответ прежнего не портят", o["пропуск посреди разговора"],
+       {"рано": 0, "сбой": [1, "второй", 0], "подряд": 1, "пусто": "второй",
+        "взял": ["https://сервер/api/call/ice", "третий", ["третий"]], "потом": 3})
     eq(п + "при создании ничего не уходит; адрес, подпись и имя — на месте", o["при создании"],
        [0, True, "https://сервер", "ПОДПИСЬ", "Старший", None, True])
     eq(п + "связь — с именем старшего", o["connect"], [{"as": "Старший", "op": "connect"}])
@@ -602,9 +618,13 @@ def порчи():
     return [
         ("движок: мост есть, а звонит страница", "движок", "window.AmbarCall = мост() ? NativeCall : AmbarCall;", "window.AmbarCall = AmbarCall;"),
         ("движок: родной и там, где приложение звонить не умеет", "движок", "return n && n.v && n.caps && n.caps.indexOf('calls') >= 0 ? n : null;", "return n || null;"),
-        ("движок: свежий пропуск к ретранслятору не берётся", "движок", "    if (m.ice && m.ice.length) this.ice = m.ice;\n    switch (m.t) {",
-         "    if (m.t === 'ready' && m.ice && m.ice.length) this.ice = m.ice;\n    switch (m.t) {"),
-        ("движок: пустой пропуск затирает прежний", "движок", "    if (m.ice && m.ice.length) this.ice = m.ice;\n    switch (m.t) {", "    if (m.ice) this.ice = m.ice;\n    switch (m.t) {"),
+        ("движок: свежий пропуск к ретранслятору не берётся", "движок", "    if (m.ice && m.ice.length) { this.ice = m.ice;",
+         "    if (m.t === 'ready' && m.ice && m.ice.length) { this.ice = m.ice;"),
+        ("движок: пустой пропуск затирает прежний", "движок", "    if (m.ice && m.ice.length) { this.ice = m.ice;", "    if (m.ice) { this.ice = m.ice;"),
+        ("движок: в долгом разговоре пропуск стареет", "движок", "      self._freshIce();\n", ""),
+        ("движок: новый пропуск не отдан соединению", "движок", "      if (self.pc === pc) pc.setConfiguration({iceServers: d.ice});\n", ""),
+        ("движок: без связи просит пропуск каждые три секунды", "движок", " || now - this._iceTry < 20000) return;", ") return;"),
+        ("движок: пустой ответ затирает пропуск", "движок", "      if (!d || !d.ice || !d.ice.length) return;\n", ""),
         ("движок: связь без имени", "движок", "this._do('connect', {as: this.as});", "this._do('connect');"),
         ("движок: видео теряется", "движок", "order: order || '', video: !!video});", "order: order || '', video: false});"),
         ("движок: набор без имени — никому", "движок", "{to: toKey || this.defaultTarget || '',", "{to: toKey || '',"),

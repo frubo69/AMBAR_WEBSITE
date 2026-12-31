@@ -9431,7 +9431,7 @@ function mountTeam(root,service,host={}){
      const style=getComputedStyle(bub)
      twin.style.backgroundColor=style.backgroundColor
      twin.style.borderRadius=style.borderRadius
-     twin.style.width=bub.offsetWidth+'px'
+     twin.style.width=style.width
      lift.append(twin)
    }
    bub.closest('.line').classList.add('menuSource')
@@ -10450,14 +10450,15 @@ function instance(opts){
  let shown=false,ui=null,wire=null,page='calls',unread=0,pick=!!opts.pick,want={},syncWait=0
 
  // ── отклик: одна точка на весь раздел ──
- // Не чаще раза в 40 мс. Успех, предупреждение и отказ не теряются: придут сразу за окном.
+ // Не чаще раза в 40 мс. Успех, предупреждение, отказ и начало рассыпания (soft без силы) не теряются:
+ // придут сразу за окном.
  // Страницы не видно — телефон молчит.
  let felt=-1e9,feltKind='',feltWait=0
  function feel(kind='selection',force){
   if(document.hidden)return
   const gap=performance.now()-felt
   if(gap<40){
-   if(kind!==feltKind&&/^(?:success|warning|error)$/.test(kind)){clearTimeout(feltWait);feltWait=setTimeout(()=>feel(kind,force),41-gap)}
+   if(kind!==feltKind&&(/^(?:success|warning|error)$/.test(kind)||kind==='soft'&&force===undefined)){clearTimeout(feltWait);feltWait=setTimeout(()=>feel(kind,force),41-gap)}
    return
   }
   felt=performance.now();feltKind=kind
@@ -10726,5 +10727,5 @@ function instance(opts){
  }
 }
 
-window.AmbarTeamUI={mount:mount,build:'3c30f086097b'};
+window.AmbarTeamUI={mount:mount,build:'057d0ac3f59c'};
 })();

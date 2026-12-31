@@ -386,6 +386,8 @@ SWAPS = {
         # То же меню у видеосообщения: кружок в нём — по месту между этими отступами.
         ("chat.edges-round", "     const space=h-24-e.offsetHeight-(stacked?20:10)\n",
          "     const space=h-above-below-24-e.offsetHeight-(stacked?20:10)\n", 1),
+        # Ширина пузыря дробная: округлённая вниз, она уводила время в меню на вторую строку.
+        ("chat.lift-width", "     twin.style.width=bub.offsetWidth+'px'\n", "     twin.style.width=style.width\n", 1),
         ("chat.size-photos", "f.size>20*1024*1024))return announce('Проверьте размер каждого фото. Максимум 20 МБ.')",
          "f.size>10*1024*1024))return announce('Проверьте размер каждого фото. Максимум 10 МБ.')", 1),
         ("chat.size-record", "   if(!file.size||file.size>20*1024*1024)return announce('Запись должна быть до 20 МБ')\n",

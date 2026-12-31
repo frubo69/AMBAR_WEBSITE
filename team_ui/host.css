@@ -21,6 +21,14 @@
 @media (max-height:490px){#amt .overlay{padding-top:calc(5px + var(--team-top));padding-bottom:calc(5px + var(--team-bottom))}}
 #amt .eraseSheet{bottom:max(10px,var(--team-bottom))}
 
+/* «К последним сообщениям» стоит над полем ввода, а не заходит на микрофон на полосу «домой». */
+#amt .toBottom{bottom:calc(88px + var(--team-bottom))}
+/* Удаляемый альбом рассыпается в своём размере: правило ширины альбома в ленте его ужимало. */
+#amt .dissolveLayer .dustSource .bub.image:has(.mosaic){width:100%;max-width:none}
+
+/* Не ушло — красный знак у чата в списке. */
+#amt .swipeRow .chatRow time .tmFailed{color:#ff6b6b}
+
 /* Длинное имя в «Звонках» обрезается многоточием, а не раздвигает страницу за край узкого экрана. */
 #amt .hubPane{min-width:0}
 

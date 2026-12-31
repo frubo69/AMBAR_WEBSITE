@@ -1438,7 +1438,7 @@ async def прогон(какие):
     ("удалённое остаётся на диске", Р, "    _unlink(fx.unlink)\n", "", "З"),
     ("брошенные загрузки копятся", Я, "find({\"msg\": None, \"ts\": {\"$lt\": now() - DRAFT_MS}})", "find({\"msg\": None, \"ts\": {\"$lt\": now() - DRAFT_MS * 9}})", "З"),
     # голосовые
-    ("длительность — со слов страницы", Р, "            tmp, seconds, wave = await tf.accept_voice(tmp)\n", "            tmp, _s, wave = await tf.accept_voice(tmp)\n", "И"),
+    ("длительность — со слов страницы", Р, "            tmp, seconds, wave = await tf.accept_voice(tmp, who.id)\n", "            tmp, _s, wave = await tf.accept_voice(tmp, who.id)\n", "И"),
     ("рисунок громкости ровный", Ф, "    return [max(2, round(16 * (v / top) ** 0.62)) for v in out]\n", "    return [9 for v in out]\n", "И"),
     ("голосовое не сводим", Ф, "        inputs, graph, gain = _sound(path, True, MAX_VOICE + 1)\n",
      "        inputs, graph, gain = [\"-i\", str(path)], \"[0:a:0]anull[snd]\", None\n", "И"),
@@ -1460,7 +1460,7 @@ async def прогон(какие):
     ("кружком считаем всё, что так назвали", Р, "p.get(\"round\") is True", "bool(p.get(\"round\"))", "П"),
     ("голосовое и кружок разом", Р, "    need(not (voice and video))\n", "", "П"),
     ("кружком идёт не видео", Р, "            need(mime in (\"video/webm\", \"video/mp4\", \"video/quicktime\"), 415, \"Для видеосообщения нужен видеофайл\")\n", "", "П"),
-    ("длительность кружка — со слов страницы", Р, "            tmp, seconds, mime, name = await tf.accept_round(tmp)\n", "            tmp, _s, mime, name = await tf.accept_round(tmp)\n", "П"),
+    ("длительность кружка — со слов страницы", Р, "            tmp, seconds, mime, name = await tf.accept_round(tmp, who.id)\n", "            tmp, _s, mime, name = await tf.accept_round(tmp, who.id)\n", "П"),
     ("длительность кружка странице не отдаём", Р, "**({\"duration\": seconds} if voice or video else {})", "**({\"duration\": seconds} if voice else {})", "П"),
     ("кружок не расшифровываем", Р, "asr=\"queued\" if (voice or video) and", "asr=\"queued\" if voice and", "П"),
     ("расшифровываем и обычное видео", Р, "asr=\"queued\" if (voice or video) and", "asr=\"queued\" if", "П"),

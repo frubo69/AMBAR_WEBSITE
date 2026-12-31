@@ -532,7 +532,7 @@ function мир(о){
 }
 (async () => {
   { const м = мир({прил: true}); м.в(D.пуск); out['STAR: пуск в приложении'] = [м.LOG.slice(), м.эл.setOutTile.style.display];
-    let ч = м.с(); м.уши[0]('open', {room: 'к1'}); м.уши[0]('open', {calls: 1}); м.уши[0]('open', null); м.уши[0]('here', {on: true}); out['STAR: уведомление'] = ч();
+    let ч = м.с(); м.уши[0]('open', {room: 'к1'}); м.уши[0]('open', {calls: 1}); м.уши[0]('open', {tab: 'contacts'}); м.уши[0]('open', null); м.уши[0]('here', {on: true}); out['STAR: уведомление'] = ч();
     м.ctx.HIDE = true; ч = м.с(); м.уши[0]('open', {room: 'к1'}); out['STAR: уведомление под шторой'] = ч();
     м.ctx.HIDE = false; ч = м.с(); м.ctx.CALL = {close(){ м.LOG.push(['связь закрыта']); }}; м.в('hideSet(true)'); out['STAR: штора'] = ч().filter(x => x[0] !== 'fetch');
     м.ctx.CALL = null; ч = м.с(); м.в('hideSet(true)'); out['STAR: штора до связи'] = ч().filter(x => x[0] !== 'fetch');
@@ -575,8 +575,8 @@ def страницы(eq, o, т):
     связь = ["прил", "call", {"op": "close"}]
     eq("В STAR: сначала подписка, потом связь и «готова»; «Выйти» видно", o["STAR: пуск в приложении"],
        [[["слушаю"], ["callInit"], ["прил", "ready", {}]], ""])
-    eq("В STAR: уведомление открывает свой чат, пропущенный — звонки", o["STAR: уведомление"],
-       [["callOpen", {"chat": "к1"}], ["callOpen", {"tab": "calls"}], ["callOpen", {"tab": "calls"}]])
+    eq("В STAR: уведомление открывает свой чат, пропущенный — звонки, после падения страницы — та же вкладка", o["STAR: уведомление"],
+       [["callOpen", {"chat": "к1"}], ["callOpen", {"tab": "calls"}], ["callOpen", {"tab": "contacts"}], ["callOpen", {"tab": "calls"}]])
     eq("В STAR: под шторой уведомление ничего не открывает", o["STAR: уведомление под шторой"], [])
     eq("В STAR: штора закрывает связь раньше, чем рисует игру", o["STAR: штора"], [["связь закрыта"], ["paintHide"]])
     eq("В STAR: штора до связи — приложению сказано", o["STAR: штора до связи"], [связь, ["paintHide"]])
@@ -601,8 +601,9 @@ def страницы(eq, o, т):
          ["прил", "share", {"name": "фото.jpg", "mime": "image/jpeg", "data": "QUJD"}]], лист, лист))
     st, пр = т["star"], т["проба"]
     eq("В отклик пробы: и у звонков, и у чатов", (пр.count("      haptic:   feel,\n"), пр.count("      haptic: feel,\n")), (1, 1))
-    eq("В чат на экране: приложению — какой", (st.count("IOS_APP.send('view', {team: !!(v && v.open), room: v && v.room || null})"),
-                                               пр.count("APP.send('view', {team: !!(v && v.open), room: v && v.room || null})")), (1, 1))
+    ВИД = "send('view', {team: !!(v && v.open), room: v && v.room || null, tab: v && v.page || null})"
+    eq("В чат и вкладка на экране: приложению — какие", (st.count("IOS_APP." + ВИД), пр.count(" APP." + ВИД)), (1, 1))
+    eq("В страница поднялась заново — та же вкладка и в пробе", пр.count("TEAM.open(d && d.room ? {chat: d.room} : {tab: d && d.tab || 'calls'})"), 1)
     eq("В «Выйти» в настройках STAR есть и спрятана", st.count('<button class="set-tile" id="setOutTile" style="display:none" onclick="appOut()">'), 1)
     eq("В проба: «Выйти» — только в приложении", пр.count("(APP ? row('', {h: EXIT}, 'Выйти', '', NEXT, 'data-exit') : '')"), 1)
 
@@ -726,13 +727,14 @@ def порчи():
         ("STAR: «готова» раньше связи", "star", "  if(HIDE) IOS_APP.send('call', {op: 'close'}); else callInit();\n  IOS_APP.send('ready', {});\n", "  IOS_APP.send('ready', {});\n  if(HIDE) IOS_APP.send('call', {op: 'close'}); else callInit();\n"),
         ("STAR: под шторой телефон звонит", "star", "  if(HIDE) IOS_APP.send('call', {op: 'close'}); else callInit();\n", "  callInit();\n"),
         ("STAR: под шторой уведомление открывает чат", "star", "    if(t !== 'open' || HIDE) return;\n", "    if(t !== 'open') return;\n"),
-        ("STAR: уведомление открывает список, а не чат", "star", "callOpen(d && d.room ? {chat: d.room} : {tab: 'calls'});", "callOpen({tab: 'chats'});"),
+        ("STAR: уведомление открывает список, а не чат", "star", "callOpen(d && d.room ? {chat: d.room} : {tab: d && d.tab || 'calls'});", "callOpen({tab: 'chats'});"),
+        ("STAR: страница поднялась заново — не та вкладка", "star", "{tab: d && d.tab || 'calls'}", "{tab: 'calls'}"),
         ("STAR: штора связь не закрывает", "star", "  if(on && IOS_APP){ if(CALL) CALL.close(); else IOS_APP.send('call', {op: 'close'}); }\n", ""),
         ("STAR: штора и в телеграме рвёт связь", "star", "  if(on && IOS_APP){ if(CALL) CALL.close();", "  if(on){ if(CALL) CALL.close();"),
         ("STAR: выход без вопроса", "star", "  if(!IOS_APP || !await askYes('Выйти из приложения на этом айфоне?')) return;\n", "  if(!IOS_APP) return;\n"),
         ("STAR: «Выйти» видна и в телеграме", "star", '<button class="set-tile" id="setOutTile" style="display:none" onclick="appOut()">', '<button class="set-tile" id="setOutTile" onclick="appOut()">'),
         ("STAR: «Выйти» не показана", "star", "  if(выход) выход.style.display = '';\n", ""),
-        ("STAR: приложение не знает, какой чат на экране", "star", "IOS_APP.send('view', {team: !!(v && v.open), room: v && v.room || null})", "void 0"),
+        ("STAR: приложение не знает, какой чат на экране", "star", "IOS_APP.send('view', {team: !!(v && v.open), room: v && v.room || null, tab: v && v.page || null})", "void 0"),
         ("проба: приложение не знает, кто вошёл", "проба", "  mountCalls(); mountTeam();\n  session();\n", "  mountCalls(); mountTeam();\n"),
         ("проба: новая подпись приложению не досталась", "проба", "    INIT = CALL.initData = r.init;\n    session();\n", "    INIT = CALL.initData = r.init;\n"),
         ("проба: ушли, а приложение держит прежнего человека", "проба", "ME = null; INIT = ''; session(); location.reload();", "location.reload();"),

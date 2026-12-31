@@ -61,6 +61,29 @@ function wakePlayer(){
  return a
 }
 
+// Сообщение ещё едет на сервер.
+const CLOCK='<svg class="tmClock" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Отправляется"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>'
+
+const FAILED='<svg class="tmFailed" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Не отправлено"><circle cx="12" cy="12" r="9.4"/><path d="M12 7.2v5.6M12 16.6v.1"/></svg>'
+
+// Рассыпание: снимок в размер экранного и сдвиг каждой строки ленты.
+function dustSample(el,area,dpr){
+ const c=document.createElement('canvas'),w=el.naturalWidth||el.width,h=el.naturalHeight||el.height
+ c.width=Math.max(1,Math.ceil(area.w*dpr));c.height=Math.max(1,Math.ceil(area.h*dpr))
+ const k=Math.min(w/area.w,h/area.h),sw=area.w*k,sh=area.h*k
+ c.getContext('2d').drawImage(el,(w-sw)/2,(h-sh)/2,sw,sh,0,0,c.width,c.height)
+ return c
+}
+function dustShift(rows,tops){
+ const list=[...rows].map(line=>{
+  const was=tops.get(line.dataset.mid?Number(line.dataset.mid):line.textContent)
+  return [line,was===undefined?null:was-line.getBoundingClientRect().top]
+ })
+ let near=list.find(x=>x[1]!==null)?.[1]??0
+ for(const x of list)x[1]===null?x[1]=near:near=x[1]
+ return list
+}
+
 async function copyOut(text){
  try{await navigator.clipboard.writeText(text);FEEL('success');return}catch{}
  const t=document.createElement('textarea')

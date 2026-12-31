@@ -78,7 +78,7 @@ let ME = null, INIT = '', CALL = null, CALLS = null, TEAM = null, MISS = 0, NEW 
 
 // Та же страница внутри приложения на айфоне: звонки и уведомления там родные (window.AmbarNative).
 const APP = window.AmbarNative && AmbarNative.v ? AmbarNative : null;
-if(APP) APP.on((t, d) => { if(t === 'open' && TEAM) TEAM.open(d && d.room ? {chat: d.room} : {tab: 'calls'}); });
+if(APP) APP.on((t, d) => { if(t === 'open' && TEAM) TEAM.open(d && d.room ? {chat: d.room} : {tab: d && d.tab || 'calls'}); });
 
 async function ask(who){
   const r = await fetch('/enter', {method: 'POST', cache: 'no-store', headers: {'Content-Type': 'application/json'},
@@ -186,7 +186,7 @@ function mountTeam(){
     hooks: {
       badge: n => { NEW = Number(n) || 0; mark(); },
       haptic: feel,
-      view:  v => { if(APP) APP.send('view', {team: !!(v && v.open), room: v && v.room || null}); },
+      view:  v => { if(APP) APP.send('view', {team: !!(v && v.open), room: v && v.room || null, tab: v && v.page || null}); },
       denied: code => { if(code !== 'unauthorized') return false; renew().then(ok => { if(ok) TEAM.open(); }); return true; },
     },
   });

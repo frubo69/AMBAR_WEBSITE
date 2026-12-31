@@ -913,8 +913,9 @@ async def часть_и():
 async def сценарии():
     owner_auth.install_validator(api_server.validate_owner_init_data)
     app = web.Application()
-    for m in (owner_routes, driver_routes, call_routes):
+    for m in (owner_routes, driver_routes):
         m.setup(app)
+    call_routes.setup(app, api_server)
     app.on_startup.clear()
     пойман = []
     Application.run_polling = lambda self, **k: пойман.append(self)
@@ -1001,7 +1002,7 @@ D, B, S, Q, R, O, W, C = ("drv_gone.py", "db.py", "config_staff.py", "driver_rou
     ("чат оператора чистим ботом водителя", D, "    known = sorted(set(await db.drv_msgs_take(tid) if _ours(tid) else ()) - keep)", "    known = sorted(set(await db.drv_msgs_take(tid)) - keep)"),
     ("телеграм просит подождать — бросаем", D, "        if not wait:\n            return res", "        return res"),
     ("соединение звонков не закрываем", D, "        await call_routes.kick_driver(tid)", "        pass"),
-    ("закрываем соединения всех водителей", C, "if p.kind == \"drv\" and p.account == int(account or 0)]:", "if p.kind == \"drv\"]:"),
+    ("закрываем соединения всех водителей", C, "if p.kind == \"drv\" and p.account == int(account or 0)))", "if p.kind == \"drv\"))"),
     ("уехавшего пускаем на связь", C, "            if me and (me.get(\"test\") or not staff.is_away(me[\"name\"])):", "            if me:"),
     ("чистка раз в пять минут бывшего не знает", W, "    if staff.has_left(chat_id):\n        return os.getenv(\"DRIVER_BOT_TOKEN\", \"\")\n", ""),
     ("/start бывшему — про ссылку", R, "    if staff.has_left(uid):\n        await _play(update)\n        return\n", ""),

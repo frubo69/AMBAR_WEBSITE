@@ -41,10 +41,13 @@ CSS = ["theme", "playback", "record", "actions", "reply", "hub", "row-actions", 
 
 HEAD = ("/* AMBAR · раздел «Контакты · Звонки · Чаты» для STAR, оператора и водителя.\n"
         "   Собрано tools/build_team_ui.py из team_ui/pkg (пакет AMBAR-Team-Messenger, как прислан)\n"
-        "   и team_ui/adapter.js (связка с сервером и телефоном). Руками не править.\n"
+        "   и team_ui/adapter.js, letters.js (связка с сервером и телефоном). Руками не править.\n"
         "   Значки: Lucide (ISC) — лицензия в team_ui/pkg/LUCIDE-LICENSE. */\n")
 
 FOCUS = ("document.activeElement", "focusedNode()")
+
+# Отправка без ожидания и лента по строкам — наш кусок внутри chat.js пакета.
+LETTERS = (SRC / "letters.js").read_text(encoding="utf-8")
 
 # файл → [(имя замены, что стоит в пакете, что ставим, сколько раз)]
 #
@@ -68,6 +71,17 @@ SWAPS = {
          "     feelEdge(d,d.delta,Math.min(106,d.width*.26),haptic)\n", 1),
         # Раздел живёт в теневом дереве: документ под пальцем видит только его оболочку, а не сообщение.
         ("gestures.under", "const row=document.elementFromPoint(", "const row=(SHADOW||document).elementFromPoint(", 1),
+    ],
+    "dissolve": [
+        # Крупинки берём из снимка размером с экранный: из полного фото телефон не успевал за кадром.
+        ("dust.small", "     const width=el.naturalWidth||el.width,height=el.naturalHeight||el.height\n"
+         "     return {...area,el,width,height,ratio:Math.min(width/area.w,height/area.h)}\n",
+         "     const small=dustSample(el,area,dpr),{width,height}=small\n"
+         "     return {...area,el:small,width,height,ratio:Math.min(width/area.w,height/area.h)}\n", 1),
+        # Строки, которых не было на экране, едут вместе с соседними — иначе встают поверх них.
+        ("dust.rows", "     for(const line of rows){\n       const prev=tops.get(line.dataset.mid?Number(line.dataset.mid):line.textContent)\n"
+         "       if(prev===undefined)continue\n       const delta=prev-line.getBoundingClientRect().top\n",
+         "     for(const [line,delta] of dustShift(rows,tops)){\n", 1),
     ],
     "row-actions": [
         ("rows.feel-edge", "     a.row.toggleAttribute('data-armed',armed)\n     d.follow=true\n     haptic()\n",
@@ -297,6 +311,18 @@ SWAPS = {
     ],
     "folders": [
         ("folders.focus", *FOCUS, 2),
+        # Назад — ровно на шаг: из «Новой папки» на лист, с которого пришли, а не сразу к чатам.
+        ("folders.step", "   if(editor){editor.back();return true}\n   return close()\n }\n",
+         "   if(editor){editor.back();return true}\n   return leave()\n }\n"
+         " let trail=[]\n function leave(){const again=trail.pop();if(!again)return close();again();return true}\n", 1),
+        ("folders.step-close", "   release();layout.inert=false\n   if(origin?.isConnected)", "   release();trail=[];layout.inert=false\n   if(origin?.isConnected)", 1),
+        ("folders.step-editor", "back:()=>{if(!busy)close()}", "back:()=>{if(!busy)leave()}", 1),
+        ("folders.step-from", "   if(key==='create'){edit(fresh(),'create');return}\n",
+         "   if(overlay.querySelector('.fdOrder')&&/^(create|import|change:)/.test(key))trail=[manage]\n"
+         "   if(key==='create'){edit(fresh(),'create');return}\n", 1),
+        ("folders.step-code", "       edit({...data.folder,id:data.folderId},'create')\n",
+         "       trail.push(()=>{importer();overlay.querySelector('.fdCode').value=code})\n"
+         "       edit({...data.folder,id:data.folderId},'create')\n", 1),
         ("folders.share-note", "<p>В копии будут правила папки и общие группы. Личные переписки останутся у вас.</p>", "", 1),
         ("folders.share-term", "make('send','Отправить в чат','Forward','fdPrimary fdSend')+\n"
                                "     '<p>Код действует 7 дней или до изменения папок.</p>')",
@@ -361,7 +387,9 @@ SWAPS = {
          "context.style.top=Math.max(10+above,Math.min(h-below-context.offsetHeight-10,y))+'px'", 1),
         ("chat.pick", "const list=db.users.filter(u=>u.id!==me&&(staffMatch(", "const list=db.users.filter(u=>u.id!==me&&!u.extra&&!u.aside&&(staffMatch(", 1),
         # Больше десяти мегабайт сервер не примет (nginx, client_max_body_size).
-        ("chat.size", "f.size>20*1024*1024){announce('Выберите непустой файл до 20 МБ')", "f.size>10*1024*1024){announce('Выберите непустой файл до 10 МБ')", 1),
+        # Фото уменьшаем сами перед отправкой — ему можно быть тяжелее.
+        ("chat.size", "f.size>20*1024*1024){announce('Выберите непустой файл до 20 МБ')",
+         "f.size>maxSize(f)*1024*1024){announce('Выберите непустой файл до '+maxSize(f)+' МБ')", 1),
         ("chat.stand", "   if(!externalSharing)return announce('Поделиться можно на локальном стенде')\n", "", 1),
         ("chat.copy-gate", "if(!text||!navigator.clipboard?.writeText)return", "if(!text)return", 1),
         ("chat.copy-many", "try{await navigator.clipboard.writeText(text)}catch", "try{await copyOut(text)}catch", 1),
@@ -389,7 +417,7 @@ SWAPS = {
         # Ширина пузыря дробная: округлённая вниз, она уводила время в меню на вторую строку.
         ("chat.lift-width", "     twin.style.width=bub.offsetWidth+'px'\n", "     twin.style.width=style.width\n", 1),
         ("chat.size-photos", "f.size>20*1024*1024))return announce('Проверьте размер каждого фото. Максимум 20 МБ.')",
-         "f.size>10*1024*1024))return announce('Проверьте размер каждого фото. Максимум 10 МБ.')", 1),
+         "f.size>maxSize(f)*1024*1024))return announce('Проверьте размер каждого фото. Максимум 60 МБ.')", 1),
         ("chat.size-record", "   if(!file.size||file.size>20*1024*1024)return announce('Запись должна быть до 20 МБ')\n",
          "   if(!file.size||file.size>10*1024*1024)return announce('Запись должна быть до 10 МБ')\n", 1),
         # ── отклик ──
@@ -439,6 +467,54 @@ SWAPS = {
          "     setEditRooms(true)\n     inboxTools.toggle(rid,'medium')\n", 1),
         ("chat.feel-record", "onReady:queueRecording,onError:announce,onMode(mode,video){",
          "onReady:queueRecording,onError(text){haptic('error');announce(text)},onMode(mode,video){", 1),
+        # ── отправка без ожидания и лента по строкам: сам код — team_ui/letters.js ──
+        ("chat.letters", " async function submit(){\n  const input=$('.entry'),text=input?.value.trim()\n",
+         LETTERS + " async function submit(){\n  const input=$('.entry'),text=input?.value.trim()\n"
+         "  if(!destroyed&&input&&room()&&!editing&&!sending&&(text||fileDraft)&&!fileDraft?.voice&&!fileDraft?.round)return post(input,text)\n", 1),
+        # Кнопка «Отправить» и крестик ответа не забирают фокус у поля: клавиатура остаётся на месте.
+        ("chat.keep-keys", "   input.onblur=()=>presence.idle()\n",
+         "   input.onblur=()=>presence.idle()\n"
+         "   $('main>footer').addEventListener('mousedown',e=>{if(e.target.closest('.send,.ref'))e.preventDefault()})\n", 1),
+        ("chat.letters-tick", " const tick=(r,m)=>!m||m.author!==me?'':icon(",
+         " const tick=(r,m)=>!m||m.author!==me?'':m.letter?(m.letter.state==='error'?'':CLOCK):icon(", 1),
+        ("chat.letters-menu", "${ib('options:'+m.id,'Действия с сообщением','Ellipsis','bubbleActions',16)}",
+         "${m.letter?'':ib('options:'+m.id,'Действия с сообщением','Ellipsis','bubbleActions',16)}", 1),
+        ("chat.letters-rows", "   const loaded=messages(r),list=albumRows(loaded.filter(m=>!m.deleted))\n   let html=!service.demo",
+         "   const loaded=messages(r),list=albumRows([...arrived(r,loaded),...waiting(r)])\n"
+         "   const rows=[],add=(key,part)=>{rows.push([key,part]);html+=part}\n   let html=''\n   const older=!service.demo", 1),
+        ("chat.letters-day", "     if(newDay)html+=`<div class=\"day\">${label}</div>`\n     html+=bubble(r,m,newDay?null:prev,next&&day(next.ts)===label?next:null)\n"
+         "   })\n   html=html||empty('Сообщений пока нет','MessageCircle')\n",
+         "     if(!i&&older)add('older',older)\n"
+         "     if(newDay)add('d'+label,`<div class=\"day\">${label}</div>`)\n     add('m'+m.id,bubble(r,m,newDay?null:prev,next&&day(next.ts)===label?next:null))\n"
+         "     if(m.letter?.state==='error')add('e'+m.letter.key,unsentRow(m.letter))\n"
+         "   })\n   if(!list.length)add('empty',older||empty('Сообщений пока нет','MessageCircle'))\n", 1),
+        ("chat.lay-landing", "    stopLanding()\n    const awaiting=", "    const awaiting=", 1),
+        ("chat.lay", "    oldFeed=html;feed.innerHTML=html\n", "    oldFeed=html;lay(feed,rows,force||locating||threadSearch.active(),arrival)\n", 1),
+        ("chat.lay-rounds", "     if(old){\n       // Keep the same decoder",
+         "     // Строка прежняя: всё уже привязано, а вынутое и вставленное назад видео встало бы.\n"
+         "     if(old===key){if(playingRound===key)updateRound(key);roundObserver?roundObserver.observe(key):previewRound(key,true);continue}\n"
+         "     if(old){\n       // Keep the same decoder", 1),
+        ("chat.lay-photos", "      const f=msg(img.dataset.img)?.file;if(f)getUrl(f)", "      const f=sight(img.dataset.img)?.file;if(f)getUrl(f)", 1),
+        ("chat.lay-same-photo", "   img.src=url\n }\n function bubble(", "   if(img.getAttribute('src')!==url)img.src=url\n }\n function bubble(", 1),
+        ("chat.letters-url", "   const which=id,scene=sceneGeneration\n", "   if(f.local)return f.local\n   const which=id,scene=sceneGeneration\n", 1),
+        # Последнее в списке чатов — и то, что ещё едет: с часами, не ушло — с красным знаком.
+        ("chat.letters-latest", " const latest=r=>r.messages.findLast(", " const latest=r=>waiting(r).findLast(m=>!m.next)||r.messages.findLast(", 1),
+        ("chat.letters-list", "<time>'+tick(r,m)+esc(when)", "<time>'+(m?.letter?.state==='error'?FAILED:tick(r,m))+esc(when)", 1),
+        ("chat.letters-land", "   const confirmed=reconcileOutbox(state)\n", "   const confirmed=reconcileOutbox(state)\n   settle(state,confirmed,seq)\n", 1),
+        ("chat.letters-gone", "   for(const item of outbox.values())forgetRecording(item)\n   attachment?",
+         "   for(const item of outbox.values())forgetRecording(item)\n   for(const item of unsent.values())forgetLetter(item)\n   attachment?", 1),
+        ("chat.letters-again", "   case 'dropPhoto':dropPhoto(Number(k));break\n", """   case 'retryText':case 'dropText':{
+     const item=unsent.get(+k)
+     if(!item||item.actor!==me||item.rid!==id||item.state!=='error')return
+     if(a==='retryText'){haptic('light');item.state='waiting';paint();mailAll();break}
+     haptic('rigid');forgetLetter(item);paint();refreshList()
+     // Набранное не пропадает: поле свободно — текст возвращается в него.
+     const input=$('.entry')
+     if(item.text&&input&&!input.value&&!editing){input.value=item.text;fit();remember()}
+     break
+   }
+   case 'dropPhoto':dropPhoto(Number(k));break
+""", 1),
         # ── что на экране и чат по номеру (уведомление на телефоне) ──
         ("chat.view", "   if(!r){id=null;el.innerHTML=teamPlaceholder(icon,'chats');refreshList();return}\n",
          "   if(!r){id=null;el.innerHTML=teamPlaceholder(icon,'chats');refreshList();host.onView?.();return}\n", 1),
@@ -450,7 +526,12 @@ SWAPS = {
    for(let n=0;n<60&&sending&&!destroyed;n++)await new Promise(done=>setTimeout(done,50))
    if(destroyed||!db)return
    const find=()=>db.rooms.find(r=>r.id===rid&&!r.hidden)
-   if(!find())try{await refresh(true)}catch(e){if(!destroyed)fail(e)}
+   // Наш вопрос серверу мог обогнать другой — тогда его ответ молча пропадает: спрашиваем ещё раз.
+   for(let n=0;n<5&&!find()&&!destroyed;n++){
+     const mine=sequence+1
+     try{await refresh(true)}catch(e){if(!destroyed)fail(e);break}
+     if(sequence<=mine)break
+   }
    if(destroyed||!db)return
    const target=find()
    // Запись и выбранный файл пропали бы — их сначала закончить; правка сообщения снимается, черновик остаётся.

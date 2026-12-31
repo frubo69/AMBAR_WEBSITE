@@ -30,7 +30,10 @@ ChatGPT «AMBAR Team Messenger», 30 дек 2026; «AMBAR Team Update», «AMBAR
      замок, пауза, проверка), уровень при записи, запись после обрезки, верхний плеер, открытие и
      закрытие раздела; отклик — что бьёт, чем и как часто; что слышит приложение о виде экрана;
      чат по номеру из уведомления — откуда угодно и когда его уже нет; альбом, меню скрепки,
-     удаление у всех с рассыпанием, запись без ожидания, просмотр фото, папки с середины строки.
+     удаление у всех с рассыпанием, запись без ожидания, просмотр фото, папки с середины строки;
+     отправка без ожидания — текст и вложения встают в ленту сразу, уходят своими очередями и доезжают
+     ровно один раз; большое фото уменьшается до отправки; лента меняется по строкам: что не
+     изменилось, то не пересобирается; назад из папок — ровно на шаг.
   Е. Порчи. Поймана — только провалом пункта, а не тем, что прогон упал: порча оставляет код
      разбираемым, сорванный сценарий — не поимка.
 
@@ -62,7 +65,8 @@ import test_calls_ui as Т                                            # noqa: E4
     "удалил другой — снимок сделан и показан один раз, когда лента уже новая": "    paint(false,false,confirmed);renderRef();syncUI()\n    if(remote)dissolve.play(remote)\n",
     "вопрос об удалении — лист снизу, а не окно": "if(name==='erase')layer.innerHTML=`<section class=\"eraseSheet\" role=\"alertdialog\"",
     "цифра на «Чатах» — та же, что на кнопке: с приглашениями": "hub.update(unread+db.invites.length)",
-    "файл — до десяти мегабайт, как пропускает сервер": "f.size>10*1024*1024){announce('Выберите непустой файл до 10 МБ')",
+    "файл — до десяти мегабайт, как пропускает сервер; фото уменьшаем сами, ему можно быть тяжелее":
+        "f.size>maxSize(f)*1024*1024){announce('Выберите непустой файл до '+maxSize(f)+' МБ')",
     "избранные и быстрый набор — только STAR": "favorite.hidden=!(isBoss(self.role)&&!user.aside&&",
     "планшету операторов не пишут: из контактов — сразу страница звонка":
         "if(!fromThread&&(hub.page()==='calls'||get(uid).device))return openCallProfile(uid,origin)",
@@ -89,7 +93,22 @@ import test_calls_ui as Т                                            # noqa: E4
     "«Разрешить микрофон» видно, пока доступа нет, и не в поиске": "     micRow.hidden=!!search||!host.micNotice?.()\n",
     "в строке контакта — роль и район": "esc([role(u),u.district].filter(Boolean).join(' · '))",
     "страница звонка планшета открывается и из контактов": "||profile.active()||hub.page()!=='calls'&&!get(uid).device)return",
-    "фото в альбоме — до десяти мегабайт каждое": "f.size>10*1024*1024))return announce('Проверьте размер каждого фото. Максимум 10 МБ.')",
+    "кнопка «Отправить» и крестик ответа не забирают фокус у поля: клавиатура на месте":
+        "   $('main>footer').addEventListener('mousedown',e=>{if(e.target.closest('.send,.ref'))e.preventDefault()})\n",
+    "неотправленное стоит в ленте вместе с остальным, едущий альбом — один раз": "list=albumRows([...arrived(r,loaded),...waiting(r)])\n",
+    "под неотправленным — «Повторить» и «Удалить»": "     if(m.letter?.state==='error')add('e'+m.letter.key,unsentRow(m.letter))\n",
+    "у неотправленного нет меню сообщения": "${m.letter?'':ib('options:'+m.id,'Действия с сообщением','Ellipsis','bubbleActions',16)}",
+    "ответ сервера сверяется с неотправленным раньше, чем рисуется лента": "   const confirmed=reconcileOutbox(state)\n   settle(state,confirmed,seq)\n",
+    "лента меняется по строкам, заново — только при открытии чата, поиске и переходе к сообщению":
+        "    oldFeed=html;lay(feed,rows,force||locating||threadSearch.active(),arrival)\n",
+    "фото, которое ещё едет, берётся с телефона": "   if(f.local)return f.local\n   const which=id,scene=sceneGeneration\n",
+    "то же фото второй раз не загружается": "   if(img.getAttribute('src')!==url)img.src=url\n",
+    "кружок в прежней строке не начинается сначала":
+        "     if(old===key){if(playingRound===key)updateRound(key);roundObserver?roundObserver.observe(key):previewRound(key,true);continue}\n",
+    "не ушло — красный знак у чата в списке": "<time>'+(m?.letter?.state==='error'?FAILED:tick(r,m))+esc(when)",
+    "раздел убран — снимки неотправленного не держим": "   for(const item of unsent.values())forgetLetter(item)\n   attachment?",
+    "рассыпается снимок размером с экранный": "     const small=dustSample(el,area,dpr),{width,height}=small\n",
+    "строки, которых не было на экране, едут вместе с соседними": "     for(const [line,delta] of dustShift(rows,tops)){\n",
     "запись — до десяти мегабайт": "   if(!file.size||file.size>10*1024*1024)return announce('Запись должна быть до 10 МБ')\n",
     "поднятый в меню пузырь — той же ширины, что в ленте, вместе с долями": "     twin.style.width=style.width\n",
     "меню сообщения не заходит под шапку и низ телеграма": "context.style.top=Math.max(10+above,Math.min(h-below-context.offsetHeight-10,y))+'px'",
@@ -123,7 +142,11 @@ import test_calls_ui as Т                                            # noqa: E4
     "папку подняли — medium": "     row.classList.add('held');haptic('medium')\n",
     "папка сменила место — selection": "     if(hit){move(b,hit);haptic()}\n",
     "скрепка — light": "   attachment={observer,plus,tray}\n   haptic('light')\n",
-    "отправка — light": "  haptic('light')\n  presence.idle();sending=true;",
+    "отправка — light": "   haptic('light');presence.idle()\n   if(!list)sendOrigin=rememberSend(input,text)\n",
+    "правка сообщения и запись из черновика — light": "  haptic('light')\n  presence.idle();sending=true;",
+    "«Повторить» — light": "     if(a==='retryText'){haptic('light');item.state='waiting';",
+    "неотправленное удалить — rigid": "     haptic('rigid');forgetLetter(item);paint();refreshList()\n",
+    "сообщение не ушло — error": "         item.state='error';item.lost=!e.status;haptic('error')\n",
     "сердечко двойным касанием — light": "     await act('react',{id:mid,emoji:'❤️',active:true})\n   }else haptic('light')\n",
     "расшифровка — selection": "    setTranscript(node,open,true);haptic()\n",
     "миниатюра в просмотре — selection": "     if(btn.hasAttribute('data-pv-index')){FEEL();return show(+btn.dataset.pvIndex)}\n",
@@ -1071,9 +1094,10 @@ function живой(нач = {}){
 // ── чат по номеру: настоящая openChat модуля, экран вокруг неё подставной ─
 часть('чат по номеру', async () => { const r = {};
   const проба = async (rid, нач = {}, ход) => { const m = мир(), L = [], c = m.ctx, зови = (имя, слово) => () => { L.push(слово || имя); };
-    Object.assign(c, {sending: !!нач.шлёт, destroyed: !!нач.убран, id: нач.чат || null, fileDraft: нач.файл || null, editing: нач.правка || null, editRooms: !!нач.отбор, archived: !!нач.архив, me: 'я',
+    let обгон = нач.обгон || 0;
+    Object.assign(c, {sequence: 0, sending: !!нач.шлёт, destroyed: !!нач.убран, id: нач.чат || null, fileDraft: нач.файл || null, editing: нач.правка || null, editRooms: !!нач.отбор, archived: !!нач.архив, me: 'я',
       db: {rooms: [{id: 'a'}, {id: 'b'}, {id: 'скрыт', hidden: true}]}, rec: {active: () => !!нач.запись}, marked: new Set(нач.выбраны || []),
-      refresh: async () => { L.push('обновить'); if(нач.сбой) throw Error('x'); if(нач.приедет) c.db.rooms.push({id: нач.приедет}); }, fail: зови('сбой'), announce: t => { L.push('«' + t + '»'); },
+      refresh: async () => { L.push('обновить'); const мой = ++c.sequence; if(обгон){ обгон--; c.sequence++; } await миг(); if(нач.сбой) throw Error('x'); if(мой !== c.sequence) return; if(нач.приедет) c.db.rooms.push({id: нач.приедет}); }, fail: зови('сбой'), announce: t => { L.push('«' + t + '»'); },
       cancelReference: зови('правка снята'), clearPick: зови('выбор снят'), setEditRooms: on => { L.push('отбор ' + on); }, closeOverlay: зови('лист'), bottom: зови('вниз'), readLast: зови('прочитано'),
       hub: {page: () => нач.вкладка || 'chats', showTab: t => { L.push('вкладка ' + t); }}, showRoom: x => { L.push('чат ' + x); c.id = x; }, folder: x => { L.push('архив ' + x); },
       host: {onChange: x => { L.push('страница ' + x.page); }}, get: () => ({role: 'owner'})});
@@ -1087,28 +1111,161 @@ function живой(нач = {}){
   r['правка сообщения'] = await проба('b', {чат: 'a', правка: {}}); r['правка, чат тот же'] = await проба('a', {чат: 'a', правка: {}}); r['выбраны сообщения'] = await проба('b', {чат: 'a', выбраны: [1]}); r['отбор чатов'] = await проба('b', {отбор: true});
   r['дождался отправки'] = await проба('b', {чат: 'a', шлёт: true}, async (m, c, L) => { await m.идти(120); L.push('ушло'); c.sending = false; });
   r['раздел убран'] = await проба('b', {убран: true});
+  r['ответ обогнали дважды'] = await проба('н', {приедет: 'н', обгон: 2}); r['обгоняют без конца'] = await проба('н', {приедет: 'н', обгон: 99});
   out['чат по номеру'] = r; });
 
 // ── альбом: выбор, отправка, лента ───────────────────────────────────────
 часть('альбом', async () => { const r = {}, фото = (n, type = 'image/png', size = 9) => Array.from({length: n}, (_, i) => ({name: 'ф' + (i + 1), type, size}));
-  const стол = (нач = {}) => { const m = мир(), c = m.ctx, L = [], поле = узел('.entry'), форма = узел('.compose'); let n = 0; поле.value = нач.текст || '';
-    Object.assign(c, {$: s => s === '.entry' ? поле : форма, $$: () => [], fileDraft: null, nonce: '', reply: нач.ответ || null, editing: null, sending: false, busy: false, destroyed: false, me: 'я', id: 'a', sceneGeneration: 1, sendOrigin: null,
-      storage: new Map(), history: new Map(), room: () => ({id: 'a'}), closeAttach(){}, announce: t => { L.push('«' + t + '»'); }, renderRef(){}, fit(){}, uid: () => 'имя' + ++n, haptic(){}, presence: {idle(){}},
+  const стол = (нач = {}) => { const m = мир(), c = m.ctx, L = [], поле = узел('.entry'), форма = узел('.compose'), чат = {id: 'a', messages: []}; let n = 0; поле.value = нач.текст || '';
+    c.URL = {createObjectURL: f => 'blob:' + f.name, revokeObjectURL(){}};
+    Object.assign(c, {m, sequence: 1, pendingSync: false, blobUrls: new Map(), paint(){}, refreshList(){}, remember(){}, msg: () => null, btn: () => '', ib: () => '',
+      $: s => s === '.entry' ? поле : форма, $$: () => [], fileDraft: null, nonce: '', reply: нач.ответ || null, editing: null, sending: false, busy: false, destroyed: false, me: 'я', id: 'a', sceneGeneration: 1, sendOrigin: null,
+      storage: new Map(), history: new Map(), room: () => чат, closeAttach(){}, announce: t => { L.push('«' + t + '»'); }, renderRef(){}, fit(){}, uid: () => 'имя' + ++n, haptic(){}, presence: {idle(){}},
       refresh: async () => {}, bottom(){}, syncPending(){}, fail: e => { L.push('сбой: ' + e.message); }, rememberSend: () => null, type: f => f && f.mime ? 'image' : 'file', fileHtml: m => '<' + m.id + '>',
       service: {upload: async (rid, f) => { L.push(f.name); if(нач.сбой === f.name){ нач.сбой = ''; throw Error('нет сети'); } return {id: 'id-' + f.name}; },
         act: async x => { L.push(JSON.parse(JSON.stringify(x))); if(нач.отказ){ const e = Object.assign(Error('занято'), {status: нач.отказ}); нач.отказ = 0; throw e; } }}});
-    return {c, L, поле, ...взять(m, D.альбом, ['choosePhotos', 'dropPhoto', 'submit', 'albumRows', 'mosaic'])}; };
-  { const t = стол({текст: 'подпись', ответ: 7}); t.choosePhotos(фото(3)); await t.submit(); r['отправка'] = [t.L, t.c.fileDraft, t.поле.value, t.c.reply]; }
-  { const t = стол({сбой: 'ф2'}); t.choosePhotos(фото(3)); await t.submit(); await t.submit(); r['сбой посреди загрузки'] = t.L; }
-  { const t = стол({отказ: 409}); t.choosePhotos(фото(2)); await t.submit(); await t.submit(); r['сервер отказал'] = t.L; }
+    return {c, L, поле, идти: m.идти, ...взять(m, D.альбом, ['choosePhotos', 'dropPhoto', 'submit', 'albumRows', 'mosaic', 'письмо', 'unsent'])}; };
+  { const t = стол({текст: 'подпись', ответ: 7}); t.choosePhotos(фото(3)); await t.submit(); const сразу = [t.c.fileDraft, t.поле.value, t.c.reply]; await t.идти(0); r['отправка'] = [t.L, ...сразу]; }
+  { const t = стол({сбой: 'ф2'}); t.choosePhotos(фото(3)); await t.submit(); await t.идти(0); const сразу = t.L.length; await t.идти(1500); r['сбой посреди загрузки'] = [сразу, t.L]; }
+  { const t = стол({отказ: 409}); t.choosePhotos(фото(2)); await t.submit(); await t.идти(0); await t.письмо('retryText', [...t.unsent.keys()][0]); await t.идти(0); r['сервер отказал'] = t.L; }
   const выбор = files => { const t = стол(); t.choosePhotos(files); const d = t.c.fileDraft; return [t.L, d && (d.photos ? d.photos.length : d.file.name)]; };
-  r['сколько и чего'] = [выбор(фото(10)), выбор(фото(11)), выбор([...фото(1), ...фото(1, 'video/mp4')]), выбор([...фото(1), ...фото(1, 'image/png', 11 * 1024 * 1024)]), выбор(фото(1))];
+  r['сколько и чего'] = [выбор(фото(10)), выбор(фото(11)), выбор([...фото(1), ...фото(1, 'video/mp4')]), выбор([...фото(1), ...фото(1, 'image/png', 60 * 1024 * 1024)]), выбор([...фото(1), ...фото(1, 'image/png', 60 * 1024 * 1024 + 1)]), выбор(фото(1))];
   { const t = стол(); t.choosePhotos(фото(3)); t.dropPhoto(0); const два = [t.c.fileDraft.photos.length, t.c.fileDraft.file.name]; t.dropPhoto(1); r['убрали лишнее'] = [два, 'photos' in t.c.fileDraft, t.c.fileDraft.file.name]; }
   { const t = стол(), f = {mime: 'image/png'}, ряд = xs => t.albumRows(xs).map(x => x.photos ? x.photos.map(p => p.id) : x.id);
     r['лента'] = [ряд([{id: 1, album: 'k', author: 'я', file: f}, {id: 2, album: 'k', author: 'я', file: f}, {id: 3, album: 'k', author: 'он', file: f}, {id: 4, author: 'он', file: f}, {id: 5, album: 'н', author: 'он', file: f}, {id: 6, album: 'н', author: 'он', file: f}]),
       ряд(Array.from({length: 12}, (_, i) => ({id: i, album: 'k', author: 'я', file: f}))).map(x => x.length)];
     r['плитка'] = [2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => { const h = t.mosaic(Array.from({length: n}, (_, i) => ({id: i}))); const span = [...h.matchAll(/span (\d)/g)].map(x => +x[1]); return [span.length === n, span.reduce((a, b) => a + b, 0) / 6 === +h.match(/--rows:(\d+)/)[1], +h.match(/data-count="(\d+)"/)[1] === n].every(Boolean); }); }
   out['альбом'] = r; });
+
+// ── отправка без ожидания: текст и вложения встают в ленту сразу ─────────
+часть('письма', async () => { const r = {};
+  const стол = (нач = {}) => { const m = мир(), c = m.ctx, L = [], S = [], слова = [], поле = узел('.entry'), форма = узел('.compose'), корень = узел('root'), ждут = [], забыты = []; let n = 0;
+    c.URL = {createObjectURL: f => 'blob:' + f.name, revokeObjectURL: u => { забыты.push(u); }};
+    Object.assign(c, {$: s => s === '.entry' ? поле : форма, $$: () => [], root: корень, fileDraft: null, nonce: '', reply: null, editing: null, sending: false, busy: false, destroyed: false, me: 'я', id: 'a', sceneGeneration: 1,
+      sendOrigin: null, sequence: 1, pendingSync: false, storage: new Map([['a', {text: 'черновик'}]]), history: new Map(), blobUrls: new Map(), landing: null, stopLanding(){},
+      db: {rooms: [{id: 'a', messages: [{id: 5, author: 'он', text: 'было', ts: 1}]}, {id: 'b', messages: []}]}, room: () => c.db.rooms.find(x => x.id === c.id), msg: k => c.room().messages.find(x => x.id === +k),
+      renderRef(){}, fit(){}, bottom(){}, paint(){ S.push('лента'); }, refreshList(){ S.push('список'); }, remember(){}, uid: () => 'имя' + ++n, haptic: k => { S.push(k); }, presence: {idle(){}}, rememberSend: () => null,
+      syncPending(){ S.push('спросить сервер'); }, fail: e => { слова.push(e.message); }, btn: (a, l, t) => '[' + a + ' ' + t + ']', ib: a => '[' + a + ']', icon: x => '[' + x + ']', esc, others: () => [], group: () => false, peer: () => 'он',
+      service: {upload: (rid, f) => { L.push('файл ' + f.name); return нач.файлы ? new Promise((да, нет) => { ждут.push({да: () => да({id: 'id-' + f.name}), нет}); }) : Promise.resolve({id: 'id-' + f.name}); },
+        act: x => { L.push([c.performance.now() - 1000, x.room, x.text, x.nonce, x.file || x.files || null]); return нач.сам ? нач.сам(x) : new Promise((да, нет) => { ждут.push({да, нет}); }); }}});
+    const т = {m, c, L, S, слова, поле, ждут, забыты, корень, идти: m.идти, ...взять(m, D.письма, ['submit', 'письмо', 'settle', 'waiting', 'arrived', 'latest', 'tick', 'unsent', 'landed', 'unsentRow', 'slim', 'maxSize'])};
+    т.написать = async text => { поле.value = text; т.submit(); await миг(); };
+    т.да = i => { if(т.ждут[i]) т.ждут[i].да({}); };
+    т.файл = async (имена, text = '') => { const f = имена.map(name => ({file: {name, type: 'image/png', size: 9}})); c.fileDraft = f.length > 1 ? {photos: f, file: f[0].file} : f[0]; await т.написать(text); await миг(); };
+    т.письма = () => [...т.unsent.values()].map(x => [x.key, x.state]);
+    т.сошлось = (messages, seq = 9, ещё = {}) => { const да = new Map(); т.settle({me: 'я', rooms: [{id: 'a', messages}], ...ещё}, да, seq); return [т.письма().map(x => x[0]), [...да.keys()], [...т.landed]]; };
+    return т; };
+  const обрыв = () => Promise.reject(Error('нет сети')), отказ = status => () => Promise.reject(Object.assign(Error('Доступ закрыт'), {status}));
+  const моё = (id, text, ещё = {}) => ({id, author: 'я', text, ts: 1, ...ещё});
+  { const t = стол(); await t.написать('Привет'); const w = t.waiting(t.c.room());
+    r['сразу'] = [t.поле.value, t.c.storage.has('a'), w.map(m => [m.id, m.author, m.text]), t.tick({members: ['я', 'он'], read: {}}, w[0]), t.c.sending, !!t.поле.readOnly, t.L.length, t.S.slice(0, 3)];
+    t.да(0); await t.идти(0); r['сервер принял'] = [t.письма(), t.c.pendingSync, t.S.at(-1)]; }
+  { const t = стол(); await t.написать('раз'); await t.написать('два'); const до = t.L.map(x => x[2]); t.да(0); await t.идти(0); r['по очереди'] = [до, t.L.map(x => x[2]), t.waiting(t.c.room()).map(m => m.text)]; }
+  { const t = стол({файлы: true}); await t.файл(['ф1']); await t.написать('текст'); r['текст не ждёт файла'] = t.L.map(x => Array.isArray(x) ? x[2] : x); }
+  { const t = стол({сам: обрыв}); await t.написать('в лифте'); await t.идти(20000); r['связь пропала'] = [t.L.map(x => [x[0], x[3]]), t.письма(), t.слова, t.S.filter(x => x === 'error').length, t.tick({members: ['я', 'он'], read: {}}, t.waiting(t.c.room())[0]), [...t.unsent.values()].map(x => t.unsentRow(x).replace(/<[^>]*>/g, '')).join()]; }
+  { const t = стол({сам: обрыв}); await t.написать('в лифте'); t.c.id = 'b'; await t.идти(20000); r['ушёл в другой чат'] = [t.слова, (t.L.at(-1) || [])[1], t.waiting(t.c.room()).length]; }
+  { const t = стол({сам: отказ(403)}); await t.написать('нельзя'); await t.идти(20000); r['сервер отказал'] = [t.L.length, t.письма(), t.слова]; }
+  { const t = стол({сам: отказ(502)}); await t.написать('сервер перезапускается'); await t.идти(20000); r['сервер лежит'] = t.L.length; }
+  { let жив = false; const t = стол({сам: () => жив ? Promise.resolve({}) : обрыв()}); await t.написать('ещё раз'); await t.идти(20000); const до = t.L.length; жив = true; await t.письмо('retryText', '1'); await t.идти(0); r['повторить'] = [t.L.length - до, (t.L.at(-1) || [])[3], t.письма()]; }
+  { const t = стол({сам: обрыв}); await t.написать('первое'); await t.написать('второе'); await t.идти(40000); await t.письмо('dropText', '1'); const вернулось = t.поле.value; await t.письмо('dropText', '2'); r['удалить'] = [вернулось, t.поле.value, t.письма()]; }
+  { const t = стол(); await t.написать('едет'); await t.письмо('dropText', '1'); r['едущее не удалить'] = t.письма(); }
+  { const t = стол({сам: обрыв}); await t.файл(['ф1']); await t.идти(20000); const k = [...t.unsent.keys()][0]; await t.письмо('dropText', String(k)); r['удалить фото'] = [t.письма(), t.поле.value, t.забыты]; }
+  { const t = стол({сам: обрыв}); await t.написать('само'); await t.идти(20000); const до = t.L.length; t.сошлось([]); await t.идти(0); const тихо = t.L.length - до; t.корень.classList.add('offline'); t.сошлось([]); await t.идти(0); r['связь вернулась'] = [тихо, t.L.length - до]; }
+  { const t = стол({сам: отказ(403)}); await t.написать('нельзя'); await t.идти(0); t.корень.classList.add('offline'); t.сошлось([]); await t.идти(0); r['отказ сам не повторяется'] = t.L.length; }
+  { const t = стол(); await t.написать('Привет'); r['доехало'] = t.сошлось([моё(5, 'Привет'), моё(6, 'Привет')]); }
+  { const t = стол(); await t.написать('Привет'); r['не оно'] = [моё(6, 'Другое'), {...моё(6, 'Привет'), author: 'он'}, моё(5, 'Привет'), моё(6, 'Привет', {reply: 3}), моё(6, 'Привет', {deleted: true}), моё(6, 'Привет', {file: {id: 'x'}})].map(x => t.сошлось([x], 1)[0].length); }
+  { const t = стол(); await t.написать('ок'); await t.написать('ок'); r['одинаковые подряд'] = [t.сошлось([моё(6, 'ок')]), t.сошлось([моё(6, 'ок')]), t.сошлось([моё(6, 'ок'), моё(7, 'ок')])].map(x => x[0]); }
+  { const t = стол(); await t.написать('  '); await t.написать('Привет'); t.да(0); await t.идти(0); r['сервер записал иначе'] = [t.сошлось([моё(6, 'привет')], 1)[0], t.сошлось([моё(6, 'привет')], 2)[0]]; }
+  { const t = стол(); await t.написать('Привет'); const a = t.сошлось([], 1, {rooms: [{id: 'a', since: {я: 7}, messages: []}]}); await t.написать('Привет'); const b = t.сошлось([], 1, {rooms: []}); await t.написать('Привет'); const c = t.сошлось([], 1, {me: 'другой'}); r['чат очищен, пропал, вошёл другой'] = [a, b, c].map(x => x[0]); }
+  { const t = стол(); await t.файл(['ф1', 'ф2', 'ф3'], 'подпись'); await t.идти(0); const снимок = (id, f) => моё(id, id === 6 ? 'подпись' : '', {file: {id: 'id-' + f}, album: 'k'}), два = [снимок(6, 'ф1'), снимок(7, 'ф2')];
+    const рано = t.сошлось(два), видно = t.arrived({id: 'a'}, [моё(5, 'x'), ...два]).map(m => m.id), w = t.waiting(t.c.room()).map(m => [m.text, m.file.local, !!m.album, m.next]);
+    const всё = t.сошлось([...два, снимок(8, 'ф3')]); r['альбом'] = [рано[0].length, видно, w, всё[0].length, всё[1], всё[2].length, [...t.c.blobUrls], t.забыты]; }
+  { const t = стол(); await t.файл(['ф1', 'ф2']); await t.идти(0); t.c.id = 'b'; const x = t.сошлось([моё(6, '', {file: {id: 'id-ф1'}}), моё(7, '', {file: {id: 'id-ф2'}})]); r['альбом в другом чате'] = [...x, t.забыты]; }
+  { const t = стол(); const чат = t.c.room(), до = t.latest(чат).text; await t.написать('последнее'); const после = t.latest(чат).text; await t.файл(['ф1', 'ф2'], 'альбом'); r['в списке чатов'] = [до, после, t.latest(чат).text]; }
+  { const t = стол(); t.c.editing = 5; t.c.reply = null; t.c.refresh = async () => {}; t.поле.value = 'правка'; t.submit(); await миг(); r['правка — прежним путём'] = [t.письма(), t.c.sending]; }
+  const камера = (t, нач = {}) => { const c = t.c, холсты = []; c.File = File; c.Blob = Blob;
+    c.Image = class { decode(){ if(нач.битый) return Promise.reject(Error('x')); this.naturalWidth = нач.w || 5712; this.naturalHeight = нач.h || 4284; return Promise.resolve(); } };
+    t.m.документ.createElement = tag => { const e = узел(tag); e.getContext = () => ({fillRect(){}, drawImage: (_, x, y, w, h) => { холсты.push([w, h]); }}); e.toBlob = f => f(new Blob(['x'.repeat(нач.вышло || 1000)])); return e; }; return холсты; };
+  { const t = стол(); камера(t); t.c.fileDraft = {file: {name: 'IMG_1.HEIC', type: 'image/jpeg', size: 5e6}}; await t.написать(''); await t.идти(0); await t.идти(0); r['большое фото'] = [t.L[0], t.письма().map(x => x[1])]; }
+  const снимок = (type, size, нач = {}) => { const t = стол(), холсты = камера(t, нач);
+    return t.slim({name: 'IMG_1.HEIC', type, size}).then(f => [f.name, f.type, f.size, холсты], e => [e.message, e.status]); };
+  r['снимки'] = {'мелкий — как есть': await снимок('image/jpeg', 700 * 1024 - 1), 'большой — уменьшен': await снимок('image/jpeg', 5e6), 'небольшой, но тяжёлый — только пережат': await снимок('image/png', 5e6, {w: 1000, h: 2000}), 'HEIC — всегда в JPEG': await снимок('image/heic', 9000),
+    'GIF — как есть': await снимок('image/gif', 5e6), 'вышло тяжелее — как был': await снимок('image/jpeg', 8e5, {вышло: 9e5}), 'не читается — как был': await снимок('image/jpeg', 5e6, {битый: true}), 'не читается и тяжёл': await снимок('image/jpeg', 2e7, {битый: true})};
+  { const t = стол(); r['потолок'] = ['image/jpeg', 'image/heic', 'image/gif', 'video/mp4', 'application/pdf'].map(type => t.maxSize({type})); }
+  out['письма'] = r; });
+
+// ── лента по строкам: узлы настоящие ровно настолько, насколько их касается lay ──
+class Узел {
+  constructor(tag){ this.tag = tag; this.род = null; this.дети = []; this.a = {}; this.движения = []; const a = this.a;
+    this.dataset = new Proxy({}, {get: (_, k) => a['data-' + k], set: (_, k, v) => { a['data-' + k] = String(v); return true; }}); }
+  get className(){ return this.a.class || ''; } set className(v){ this.a.class = v; }
+  get classList(){ const s = () => new Set(this.className.split(/\s+/).filter(Boolean)); return {contains: x => s().has(x), add: x => { this.className = [...s().add(x)].join(' '); }, remove: x => { const t = s(); t.delete(x); this.className = [...t].join(' '); }}; }
+  get children(){ return this.дети.slice(); } get childNodes(){ return this.дети.slice(); } get firstChild(){ return this.дети[0] || null; } get firstElementChild(){ return this.дети[0] || null; }
+  get nextSibling(){ const д = this.род && this.род.дети; return д ? д[д.indexOf(this) + 1] || null : null; }
+  remove(){ if(this.род){ this.род.дети.splice(this.род.дети.indexOf(this), 1); this.род = null; } }
+  insertBefore(n, at){ n.remove(); this.дети.splice(at ? this.дети.indexOf(at) : this.дети.length, 0, n); n.род = this; return n; }
+  before(n){ this.род.insertBefore(n, this); } replaceWith(n){ this.before(n); this.remove(); }
+  getAttribute(k){ return k in this.a ? this.a[k] : null; }
+  getAnimations(){ return this.движения.slice(); }
+  animate(кадры, как){ const x = движение(как.id, кадры, как); this.движения.push(x); return x; }
+  querySelectorAll(s){ const всё = [], идти = n => { for(const d of n.дети){ if(s === 'img[data-img]' ? d.tag === 'img' && 'data-img' in d.a : s[0] === '.' ? d.classList.contains(s.slice(1)) : d.tag === s) всё.push(d); идти(d); } }; идти(this); return всё; }
+  querySelector(s){ return this.querySelectorAll(s)[0] || null; }
+  set innerHTML(html){ for(const d of this.дети) d.род = null; this.дети = []; let где = this;
+    for(const [, конец, tag, attrs] of html.matchAll(/<(\/?)(\w+)([^>]*)>/g)){ if(конец){ где = где.род; continue; }
+      const d = new Узел(tag); for(const [, k, v] of attrs.matchAll(/([\w-]+)="([^"]*)"/g)) d.a[k] = v; где.insertBefore(d, null); if(tag !== 'img') где = d; } }
+}
+const движение = (id, кадры = [], как = {}) => ({id, снято: false, currentTime: 0, finished: new Promise(() => {}), cancel(){ this.снято = true; }, effect: {getKeyframes: () => кадры, getTiming: () => ({duration: как.duration || 400})}, кадры, как});
+часть('лента по строкам', async () => { const r = {};
+  const стол = () => { const m = мир(), c = m.ctx, S = [], feed = new Узел('div');
+    m.документ.createElement = tag => new Узел(tag); c.landing = null;
+    Object.assign(c, {$: (s, где) => где.querySelector(s), $$: (s, где) => где.querySelectorAll(s), stopLanding(){ S.push('полёт остановлен'); c.landing = null; }, me: 'я', id: 'a', destroyed: false});
+    const т = {c, S, feed, ...взять(m, D.письма, ['lay', 'landed'])}; т.ключи = () => feed.children.map(n => n._key || n.className); return т; };
+  const строка = (k, что = '', внутри = '') => ['m' + k, '<div class="line" data-mid="' + k + '" title="' + что + '"><div class="bub">' + внутри + '<time></time></div></div>'];
+  const фото = (...ids) => '<div class="mosaic">' + ids.map(i => '<img data-img="' + i + '">').join('') + '</div>';
+  { const t = стол(), ряды = [['dСегодня', '<div class="day"></div>'], строка(1), строка(2), строка(3)]; t.lay(t.feed, ряды, true); const были = t.feed.children;
+    t.lay(t.feed, [...ряды, строка(4)], false, false); const стали = t.feed.children; r['пришло новое'] = [t.ключи(), были.map((n, i) => n === стали[i])];
+    t.lay(t.feed, [ряды[0], ряды[1], строка(2, 'прочитано'), ряды[3], строка(4)], false, false); const потом = t.feed.children; r['одна сменилась'] = [t.ключи(), потом.map((n, i) => n === стали[i]), потом[2].a.title];
+    t.lay(t.feed, [ряды[0], ряды[1], ряды[3], строка(4)], false, false); r['одну удалили'] = [t.ключи(), t.feed.children.map(n => потом.includes(n))];
+    t.lay(t.feed, [ряды[0], ряды[3], ряды[1], строка(4)], false, false); r['порядок сменился'] = t.ключи();
+    t.lay(t.feed, [ряды[0], ряды[1]], true); r['чат открыт заново'] = [t.ключи(), t.feed.children.some(n => потом.includes(n))]; }
+  { const t = стол(), запись = new Узел('div'); запись.className = 'queuedRecord'; t.lay(t.feed, [строка(1)], true); t.feed.insertBefore(запись, null); t.lay(t.feed, [строка(1), строка(2)], false, false); const до = t.ключи(), та = t.feed.children[2] === запись;
+    t.lay(t.feed, [строка(1), строка(2)], true); r['запись в очереди — внизу, при открытии чата её ставит очередь'] = [до, та, t.ключи()]; }
+  { const t = стол(); t.lay(t.feed, [['dВчера', '<div class="day"></div>'], строка(1), ['dСегодня', '<div class="day"></div>'], строка(2)], true); t.lay(t.feed, [['dВчера', '<div class="day"></div>'], строка(1), ['dСегодня', '<div class="day"></div>'], строка(2), ['dВчера', '<div class="day"></div>'], строка(3)], false, false); r['день повторился'] = t.ключи(); }
+  { const t = стол(); t.lay(t.feed, [строка(1), строка('n5', '', фото('n5', 'n5_1')), строка('n8')], true); const [, было] = t.feed.children, снимки = было.querySelectorAll('img[data-img]'), x = движение('send-x'), y = движение('send-y'), h = движение('history-rise'), чужое = движение('другое');
+    снимки.forEach(i => { i.a.src = 'blob:' + i.a['data-img']; }); было.querySelector('.mosaic').className = 'mosaic portraitLead'; x.currentTime = y.currentTime = 120; h.currentTime = 60; было.движения.push(h, чужое); было.querySelector('.bub').движения.push(x, y);
+    const полёт = t.c.landing = {line: было, moves: [x, y]}; t.landed.set('m7', 'mn5'); t.lay(t.feed, [строка(1), строка(7, '', фото(7, 8)), строка('n8')], false, false);
+    const стало = t.feed.children[1], новые = стало.querySelectorAll('img[data-img]'), ход = стало.querySelector('.bub').движения;
+    r['доехало'] = [t.ключи(), стало !== было, новые.map((n, i) => [n === снимки[i], n.a['data-img'], n.a.src]), стало.querySelector('.mosaic').className, ход.map(a => [a.id, a.currentTime]), стало.движения.map(a => [a.id, a.currentTime]), полёт.moves[0] === ход[0] && полёт.moves[1] === ход[1], полёт.line === стало, стало.classList.contains('textArriving'), t.S]; }
+  { const t = стол(); t.lay(t.feed, [строка(7, '', фото(7, 8))], true); const было = t.feed.children[0].querySelectorAll('img[data-img]'); было[1].a.src = 'blob:8'; t.lay(t.feed, [строка(7, 'сердечко', фото(7, 8))], false, false); r['поставили сердечко'] = t.feed.children[0].querySelectorAll('img[data-img]').map((n, i) => [n === было[i], n.a.src || '']); }
+  { const t = стол(); t.lay(t.feed, [строка('n5', '', фото('n5', 'n5_1', 'n5_2'))], true); t.feed.children[0].querySelectorAll('img[data-img]').forEach(i => { i.a.src = 'x'; }); t.landed.set('m7', 'mn5'); t.lay(t.feed, [строка(7, '', фото(7, 8))], false, false); r['доехало не столько'] = t.feed.children[0].querySelectorAll('img[data-img]').map(n => n.a.src || ''); }
+  { const t = стол(); t.lay(t.feed, [строка(1), строка(2)], true); t.S.length = 0; const a = движение('history-rise'), b = движение('message-arrive'), c = движение('другое'); t.feed.children[0].движения.push(a, c); t.feed.children[1].движения.push(b);
+    t.lay(t.feed, [строка(1), строка(2, 'прочитано')], false, false); const тихо = [a.снято, t.S.length]; t.lay(t.feed, [строка(1), строка(2, 'прочитано'), строка(3)], false, true); r['новое появляется — прежнее движение кончено'] = [тихо, a.снято, t.feed.children[1].движения.map(x => x.снято), c.снято, t.S]; }
+  out['лента'] = r; });
+
+// ── рассыпание: снимок и сдвиг строк ──
+часть('рассыпание', async () => { const m = мир(), холсты = []; m.документ.createElement = tag => { const e = узел(tag); e.getContext = () => ({drawImage: (el, ...a) => { холсты.push([e.width, e.height, a.map(x => Math.round(x))]); }}); return e; };
+  const {dustSample, dustShift} = взять(m, D.рассыпание, ['dustSample', 'dustShift']);
+  dustSample({naturalWidth: 4000, naturalHeight: 3000}, {w: 100, h: 100}, 2); dustSample({width: 480, height: 480}, {w: 200, h: 200}, 2);
+  const ряд = (...xs) => xs.map(([mid, top, text]) => ({dataset: mid ? {mid: String(mid)} : {}, textContent: text || '', getBoundingClientRect: () => ({top})})), сдвиг = (rows, было) => dustShift(rows, new Map(было)).map(x => x[1]);
+  out['рассыпание'] = [холсты, сдвиг(ряд([1, 10], [2, 140], [3, 180], [4, 300], [5, 340]), [[2, 100], [4, 300]]), сдвиг(ряд(['', 140, 'Сегодня'], [7, 180]), [['Сегодня', 100], [7, 140]]), сдвиг(ряд([1, 10], [2, 50]), [])]; });
+
+// ── папки: назад ровно на шаг ──
+часть('папки: шаг назад', async () => { const r = {};
+  const стол = () => { const m = мир(), c = m.ctx, L = [], лист = (имя, есть) => { const e = узел(имя); e.querySelector = s => есть[s] || null; return e; }, встал = (имя, есть = {}) => { L.push(имя); c.editor = null; c.session = {signal: null, abort(){}}; return c.overlay = лист(имя, есть); };
+    Object.assign(c, {overlay: null, editor: null, session: null, busy: false, base: [], origin: null, owner: null, layout: {set inert(v){ L.push('закрыто'); }}, focusId: 'all', active: () => [], byId: () => ({id: 'п', types: [], include: [], exclude: []}),
+      fresh: () => ({types: [], include: [], exclude: []}), manage: () => встал('папки', {'.fdOrder': {}}), importer: () => встал('код', {'.fdCode': {value: ''}}), layer: () => { const e = встал('редактор'); L.pop(); return e; },
+      motion(){}, commit(){}, title(){}, face(){}, icon(){}, haptic(){}, esc, openFolderEditor: o => { L.push('редактор ' + o.mode); return {back: o.back}; }, execute: f => f(), errorText(){}, refresh: async () => {},
+      request: async () => ({folder: {types: [], include: [], exclude: []}, folderId: 'н'})});
+    return {c, L, встал, ...взять(m, D.папки, ['back', 'dispatch', 'close'])}; };
+  const ход = f => { const t = стол(); f(t); return t.L; };
+  r['новая'] = ход(t => { t.c.manage(); t.dispatch('create'); t.back(); t.back(); });
+  r['правка'] = ход(t => { t.c.manage(); t.dispatch('change:п'); t.back(); t.back(); });
+  r['по коду'] = ход(t => { t.c.manage(); t.dispatch('import'); t.back(); t.back(); });
+  { const t = стол(); t.c.manage(); t.dispatch('import'); t.c.overlay.querySelector('.fdCode').value = 'КОД'; t.c.byId = () => null; t.dispatch('preview'); await миг(); await миг(); t.back(); const поле = t.c.overlay && t.c.overlay.querySelector('.fdCode'); t.back(); t.back(); r['по коду, посмотрел папку'] = [t.L, поле && поле.value]; }
+  r['из меню вкладки'] = ход(t => { t.встал('меню'); t.dispatch('create'); t.back(); });
+  r['закрыли — путь забыт'] = ход(t => { t.c.manage(); t.dispatch('create'); t.close(); t.встал('меню'); t.dispatch('create'); t.back(); });
+  r['идёт сохранение'] = ход(t => { t.c.manage(); t.dispatch('create'); t.c.busy = true; t.back(); t.c.editor.back(); });
+  out['шаг назад'] = r; });
 
 // ── меню скрепки ──
 часть('скрепка', async () => { const r = {};
@@ -1222,6 +1379,12 @@ def кусок(src, начало, конец="\n}\n"):
     return src[ms[0]:src.index(конец, ms[0]) + len(конец)]
 
 
+def ПИСЬМА(код):
+    """Отправка без ожидания целиком (team_ui/letters.js внутри модуля) и её кнопки."""
+    return (код[код.index(" const unsent=new Map()"):код.index(" async function submit(){")] + "async function письмо(a,k){switch(a){\n"
+            + кусок(код, "   case 'retryText':case 'dropText':{", "\n   }\n") + "}}\n")
+
+
 def работа(eq, тексты):
     код, связь = тексты["код"], тексты["связка"]
     try:
@@ -1237,7 +1400,12 @@ def работа(eq, тексты):
             "отклик": связь[связь.index("let FEEL="):связь.index("// Двадцатая доля секунды тишины")],
             "чат": кусок(код, " async function openChat(rid){", "\n }\n"),
             "альбом": "".join(кусок(код, имя, "\n }\n") for имя in (" function choosePhotos(files){", " function dropPhoto(index){", " function choose(f,voice=false,", " function albumRows(visible){",
-                                                                " function mosaic(photos){", " async function submit(){")),
+                                                                " function mosaic(photos){", " async function submit(){")) + ПИСЬМА(код),
+            "письма": кусок(код, " async function submit(){", "\n }\n") + ПИСЬМА(код) + кусок(код, " const latest=r=>", "\n") + "const CLOCK='[часы]',FAILED='[не ушло]';\n"
+                      + кусок(код, " const tick=(r,m)=>", "\n"),
+            "рассыпание": кусок(связь, "function dustSample(", "\n}\n") + кусок(связь, "function dustShift(", "\n}\n"),
+            "папки": код[код.index(" function release(){\n   session?.abort();session=null;editor=null\n"):код.index(" function layer(type,html='',anchor){")]
+                     + кусок(код, " function dispatch(key,b){", "\n }\n") + кусок(код, " function edit(f,mode){", "\n }\n"),
             "скрепка": кусок(код, " function closeAttach(){", "\n") + кусок(код, " function openAttach(){", "\n }\n") + "function пункт(a){switch(a){\n"
                        + кусок(код, "   case 'photos':case 'docs':case 'camera':case 'audioFile':{", "\n   }\n") + "}}\n",
             "удаление": кусок(код, " function albumIds(mid){", "\n }\n") + кусок(код, " let eraseIntent=null", "\n const localRemovals=new Set()\n")
@@ -1421,6 +1589,8 @@ def работа(eq, тексты):
     eq("Д74 чата уже нет — просто «Чаты», без ошибки; из архива выходим", [ч["чата нет"], ч["чат скрыт"], ч["чата нет, открыт архив"]],
        [["обновить", *ЧАТЫ]] * 2 + [["обновить", "лист", "чат null", "архив false", *ЧАТЫ[2:]]])
     eq("Д75 чата нет и связи нет — «Чаты», о связи сказано", ч["чата нет и связи нет"], ["обновить", "сбой", *ЧАТЫ])
+    eq("Д75а наш вопрос обогнал другой — спрашиваем ещё, а не говорим, что чата нет; но не без конца", [ч["ответ обогнали дважды"], ч["обгоняют без конца"]],
+       [["обновить"] * 3 + ["лист", "чат н", "страница dialog", 6], ["обновить"] * 5 + ЧАТЫ])
     eq("Д76 запись и выбранный файл не бросаем: сказано словами; свой чат — открыт", [ч["идёт запись"], ч["выбран файл"], ч["идёт запись, чат тот же"]],
        [СПЕРВА, СПЕРВА, ["лист", "вниз", "прочитано", 6]])
     eq("Д77 правка и выбор сообщений в другой чат не переезжают", [ч["правка сообщения"], ч["правка, чат тот же"], ч["выбраны сообщения"], ч["отбор чатов"]],
@@ -1432,11 +1602,11 @@ def работа(eq, тексты):
     посылка = lambda n, имя="имя1", текст="", ответ=None: {"op": "send", "room": "a", "text": текст, "nonce": имя, "reply": ответ, "files": [f"id-ф{i + 1}" for i in range(n)]}
     eq("Д79 альбом: фото грузятся по порядку и уходят одной отправкой, с подписью и ответом; поле свободно", а["отправка"],
        [["ф1", "ф2", "ф3", посылка(3, текст="подпись", ответ=7)], None, "", None])
-    eq("Д80 связь пропала посреди загрузки — догружает недостающее и шлёт под тем же именем", а["сбой посреди загрузки"], ["ф1", "ф2", "сбой: нет сети", "ф2", "ф3", посылка(3)])
+    eq("Д80 связь пропала посреди загрузки — догружает недостающее и шлёт под тем же именем", а["сбой посреди загрузки"], [2, ["ф1", "ф2", "ф2", "ф3", посылка(3)]])
     eq("Д81 сервер просит заново — снимки загружены снова, имя новое", а["сервер отказал"], ["ф1", "ф2", посылка(2), "сбой: занято", "ф1", "ф2", посылка(2, "имя2")])
     eq("Д82 до десяти фото; больше, видео среди фото и тяжёлое фото — сказано словами; одно — обычное фото", а["сколько и чего"], [
         [[], 10], [["«В альбом можно добавить до 10 фото»"], None], [["«В альбом можно добавить только фотографии. Видео отправьте отдельно.»"], None],
-        [["«Проверьте размер каждого фото. Максимум 10 МБ.»"], None], [[], "ф1"]])
+        [[], 2], [["«Проверьте размер каждого фото. Максимум 60 МБ.»"], None], [[], "ф1"]])
     eq("Д83 лишнее фото убирается до отправки; осталось одно — обычное фото", а["убрали лишнее"], [[2, "ф2"], False, "ф2"])
     eq("Д84 в ленте альбом — одной плиткой: ключ и автор общие, не больше десяти; фото без ключа — отдельно", а["лента"], [[[1, 2], [3], 4, [5, 6]], [10, 2]])
     eq("Д85 плитка от двух до десяти фото: все на месте, ряды полные", а["плитка"], [True] * 9)
@@ -1488,6 +1658,70 @@ def работа(eq, тексты):
     eq("Д109 не сохранилось — сказано словами", ф["не сохранилось"], ["Не удалось сохранить фото", ["error"]])
     eq("Д110 папки листаются с середины строки, у краёв строка открывает свои действия; мимо строк — откуда угодно", o["папки"],
        [[False, False, True, True, True, False, False], [True] * 3, False])
+
+    # отправка без ожидания
+    п = Пусто(o["письма"] or {})
+    eq("Д111 отправил — в ленте и в списке сразу, с часами; поле и черновик свободны, раздел ничего не ждёт", п["сразу"],
+       ["", False, [["n1", "я", "Привет"]], "[часы]", False, False, 1, ["light", "лента", "список"]])
+    eq("Д112 сервер принял — спрашиваем его, что вышло; тексты уходят по одному и по порядку", [п["сервер принял"], п["по очереди"]],
+       [[[[1, "sent"]], True, "спросить сервер"], [["раз"], ["раз", "два"], ["раз", "два"]]])
+    eq("Д113 текст не ждёт, пока едет фото", п["текст не ждёт файла"], ["файл ф1", "текст"])
+    eq("Д114 связь пропала — четыре попытки под одним именем, потом «Не отправлено» без часов, один удар и без слов поверх", п["связь пропала"],
+       [[[0, "имя1"], [1500, "имя1"], [5500, "имя1"], [13500, "имя1"]], [[1, "error"]], [], 1, "", "Не отправлено[retryText:1 Повторить][dropText:1]"])
+    eq("Д115 не ушло из другого чата — сказано словами; уходит в свой чат, а не в тот, что на экране", п["ушёл в другой чат"], [["нет сети"], "a", 0])
+    eq("Д116 сервер отказал — не повторяем и говорим, что он сказал; сервер лежит — повторяем", [п["сервер отказал"], п["сервер лежит"]],
+       [[1, [[1, "error"]], ["Доступ закрыт"]], 4])
+    eq("Д117 «Повторить» — под прежним именем: второй раз сервер его не запишет", п["повторить"], [1, "имя1", [[1, "sent"]]])
+    eq("Д118 «Удалить» возвращает текст в пустое поле, занятое не трогает; снимок не держим; пока едет — не удалить",
+       [п["удалить"], п["удалить фото"], п["едущее не удалить"]], [["первое", "первое", []], [[], "", ["blob:ф1"]], [[1, "sending"]]])
+    eq("Д119 связь вернулась — уходит само; что сервер отклонил, само не повторяется", [п["связь вернулась"], п["отказ сам не повторяется"]], [[0, 1], 1])
+    eq("Д120 доехало — вместо нашего строка сервера, старое такое же сообщение не в счёт", п["доехало"], [[], [6], [["m6", "mn1"]]])
+    eq("Д121 чужое, старое, с другим ответом, удалённое и файл — не оно", п["не оно"], [1] * 6)
+    eq("Д122 два одинаковых подряд — два, а не одно", п["одинаковые подряд"], [[2], [2], []])
+    eq("Д123 сервер записал текст иначе — наш убирается после ответа, который новее отправки", п["сервер записал иначе"], [[1], []])
+    eq("Д124 чат очищен или пропал, вошёл другой человек — неотправленного не остаётся", п["чат очищен, пропал, вошёл другой"], [[], [], []])
+    eq("Д125 альбом: пока дошёл не весь, стоит наш, а пришедшие части не показаны; весь — фото остаются на экране",
+       п["альбом"], [1, [5], [["подпись", "blob:ф1", True, 0], ["", "blob:ф2", True, 1], ["", "blob:ф3", True, 2]], 0, [6, 7, 8], 1,
+                     [["id-ф1", "blob:ф1"], ["id-ф2", "blob:ф2"], ["id-ф3", "blob:ф3"]], []])
+    eq("Д126 доехало в чат, которого нет на экране, — снимок не держим", п["альбом в другом чате"], [[], [6, 7], [], ["blob:ф1", "blob:ф2"]])
+    eq("Д127 в списке чатов последнее — неотправленное, у альбома — с подписью", п["в списке чатов"], ["было", "последнее", "альбом"])
+    eq("Д128 правка сообщения идёт прежним путём: ждёт сервер", п["правка — прежним путём"], [[], True])
+    eq("Д129 фото тяжелее 700 КБ и снимок айфона — в JPEG до 2560 точек; остальное — как есть; неподъёмное — словами", п["снимки"], {
+        "мелкий — как есть": ["IMG_1.HEIC", "image/jpeg", 716799, []], "большой — уменьшен": ["IMG_1.jpg", "image/jpeg", 1000, [[2560, 1920]]],
+        "небольшой, но тяжёлый — только пережат": ["IMG_1.jpg", "image/jpeg", 1000, [[1000, 2000]]], "HEIC — всегда в JPEG": ["IMG_1.jpg", "image/jpeg", 1000, [[2560, 1920]]],
+        "GIF — как есть": ["IMG_1.HEIC", "image/gif", 5000000, []], "вышло тяжелее — как был": ["IMG_1.HEIC", "image/jpeg", 800000, [[2560, 1920]]],
+        "не читается — как был": ["IMG_1.HEIC", "image/jpeg", 5000000, []], "не читается и тяжёл": ["Фото слишком тяжёлое", 413]})
+    eq("Д129а уменьшенным и уходит", п["большое фото"], ["файл IMG_1.jpg", ["sending"]])
+    eq("Д130 фото — до 60 мегабайт, остальное — до 10, как пропускает сервер", п["потолок"], [60, 60, 10, 10, 10])
+
+    # лента по строкам
+    л = Пусто(o["лента"] or {})
+    eq("Д131 пришло новое — прежние строки те же самые", л["пришло новое"], [["dСегодня", "m1", "m2", "m3", "m4"], [True] * 4])
+    eq("Д132 сменилась одна — пересобрана одна, на своём месте", л["одна сменилась"], [["dСегодня", "m1", "m2", "m3", "m4"], [True, True, False, True, True], "прочитано"])
+    eq("Д133 удалили, порядок сменился, день повторился — каждая строка на месте и одна", [л["одну удалили"], л["порядок сменился"], л["день повторился"]],
+       [[["dСегодня", "m1", "m3", "m4"], [True] * 4], ["dСегодня", "m3", "m1", "m4"], ["dВчера", "m1", "dСегодня", "m2", "dВчера", "m3"]])
+    eq("Д134 чат открыт заново — лента новая", л["чат открыт заново"], [["dСегодня", "m1"], False])
+    eq("Д135 запись, что ещё едет, остаётся внизу", л["запись в очереди — внизу, при открытии чата её ставит очередь"], [["m1", "m2", "queuedRecord"], True, ["m1", "m2"]])
+    eq("Д136 доехало посреди полёта: фото те же, плитка та же, движение с того же места", л["доехало"],
+       [["m1", "m7", "mn8"], True, [[True, "7", "blob:n5"], [True, "8", "blob:n5_1"]], "mosaic portraitLead", [["send-x", 120], ["send-y", 120]],
+        [["history-rise", 60]], True, True, True, ["полёт остановлен"]])
+    eq("Д137 сменилась реакция — загруженные фото не мигают; доехало не столько фото — чужих не показываем", [л["поставили сердечко"], л["доехало не столько"]],
+       [[[False, ""], [True, "blob:8"]], ["", ""]])
+    eq("Д138 пришло новое — прежнее появление кончено, чужое движение не тронуто; просто перемена его не обрывает",
+       л["новое появляется — прежнее движение кончено"], [[False, 0], True, [True], False, ["полёт остановлен"]])
+
+    # рассыпание
+    eq("Д139 снимок для рассыпания — в размер экранного, по середине; строки без прежнего места едут с соседними", o["рассыпание"],
+       [[[200, 200, [500, 0, 3000, 3000, 0, 0, 200, 200]], [400, 400, [0, 0, 480, 480, 0, 0, 400, 400]]], [-40, -40, -40, 0, 0], [-40, -40], [0, 0]])
+
+    # папки: шаг назад
+    ш = Пусто(o["шаг назад"] or {})
+    eq("Д140 из новой папки, правки и кода — на лист, с которого пришли, оттуда — к чатам", [ш[k] for k in ("новая", "правка", "по коду")],
+       [["папки", "редактор create", "папки", "закрыто"], ["папки", "редактор edit", "папки", "закрыто"], ["папки", "код", "папки", "закрыто"]])
+    eq("Д141 папку по коду посмотрел — назад к коду, и он на месте", ш["по коду, посмотрел папку"], [["папки", "код", "редактор create", "код", "папки", "закрыто"], "КОД"])
+    eq("Д142 из меню вкладки — сразу к чатам; закрыл — прежний путь забыт", [ш["из меню вкладки"], ш["закрыли — путь забыт"]],
+       [["меню", "редактор create", "закрыто"], ["папки", "редактор create", "закрыто", "меню", "редактор create", "закрыто"]])
+    eq("Д143 папка сохраняется — назад не уводит", ш["идёт сохранение"], ["папки", "редактор create"])
     return True
 
 
@@ -1669,7 +1903,12 @@ def порчи(тексты):
         ("имя модуля закрывает собой CSS браузера", "модуль", "\nconst STYLES=", "\nconst CSS='',STYLES="),
         ("поясняющая строка пакета вернулась", "модуль", "\nconst icons=", "\nconst NOTE='Жалобу видят только модераторы.';\nconst icons="),
         ("обрезанное видео — «больше 20 МБ», как в пакете", "модуль", *без("record.size-export-say")),
-    ] + [(имя, "код", было, стало) for имя, было, стало in (
+    ] + [(имя, "связка", было, стало) for имя, было, стало in (
+        ("рассыпание: берётся полный снимок", " c.width=Math.max(1,Math.ceil(area.w*dpr));c.height=Math.max(1,Math.ceil(area.h*dpr))\n", " c.width=w;c.height=h\n"),
+        ("рассыпание: снимок не по середине", "drawImage(el,(w-sw)/2,(h-sh)/2,sw,sh,", "drawImage(el,0,0,sw,sh,"),
+        ("рассыпание: строка без прежнего места не едет", "x[1]===null?x[1]=near:near=x[1]", "x[1]===null?x[1]=0:near=x[1]"),
+        ("рассыпание: верхние строки не едут", " let near=list.find(x=>x[1]!==null)?.[1]??0\n", " let near=0\n"),
+    )] + [(имя, "код", было, стало) for имя, было, стало in (
         # ссылки
         ("ссылки: ссылкой становится середина слова", "   if(hit.index&&/[\\p{L}\\p{N}_]/u.test(text[hit.index-1]))continue\n", ""),
         ("ссылки: точка и запятая после адреса попадают в ссылку", "     else if(!/[.,!?:;…]/.test(c))break\n", "     else break\n"),
@@ -1761,12 +2000,13 @@ def порчи(тексты):
         ("плеер: кружок, вставший в конце, плеер не закрывает", "     on('pause',atEnd)\n", ""),
         ("плеер: доигравшее голосовое плеер не закрывает", "   on('ended',complete)\n", ""),
         # альбом
-        ("альбом: уходит одно фото", "const media=draft?.photos?{files:draft.photos.map(entry=>entry.remote.id)}:", "const media=draft?.photos?{file:draft.photos[0].remote.id}:"),
-        ("альбом: после сбоя всё грузится заново", "        if(!entry.remote)entry.remote=await", "        entry.remote=await"),
-        ("альбом: после отказа — те же снимки", "draft.photos?.forEach(item=>item.remote=null);", ""),
+        ("альбом: уходит одно фото", "item.files.length>1?{files:item.files.map(f=>f.remote.id)}:", "false?{}:"),
+        ("альбом: после сбоя всё грузится заново", "       for(const f of item.files||[])if(!f.remote&&live()){\n", "       for(const f of item.files||[])if(live()){\n"),
+        ("альбом: после отказа — те же снимки", "{for(const f of item.files)f.remote=null;item.nonce=uid()}", "{item.nonce=uid()}"),
+        ("альбом: после отказа — под прежним именем", "{for(const f of item.files)f.remote=null;item.nonce=uid()}", "{for(const f of item.files)f.remote=null}"),
         ("альбом: больше десяти", "   if(files.length>10)return announce('В альбом можно добавить до 10 фото')\n", ""),
         ("альбом: видео среди фото", "   if(files.some(f=>!f.type.startsWith('image/')))return announce('В альбом можно добавить только фотографии. Видео отправьте отдельно.')\n", ""),
-        ("альбом: тяжёлое фото", "   if(files.some(f=>!f.size||f.size>10*1024*1024))return announce('Проверьте размер каждого фото. Максимум 10 МБ.')\n", ""),
+        ("альбом: тяжёлое фото", "   if(files.some(f=>!f.size||f.size>maxSize(f)*1024*1024))return announce('Проверьте размер каждого фото. Максимум 60 МБ.')\n", ""),
         ("альбом: из одного фото", "   if(files.length===1)return choose(files[0])\n", ""),
         ("альбом: убрали лишнее, а одно фото — всё ещё альбом", "   if(list.length===1)fileDraft={...list[0],voice:false,duration:0,round:false}\n   else fileDraft.file", "   fileDraft.file"),
         ("альбом: в ленте фото по одному", "     if(key&&prev?.album===key&&prev.author===m.author&&prev.photos?.length<10){\n", "     if(false){\n"),
@@ -1810,8 +2050,8 @@ def порчи(тексты):
         ("очередь: сервер просит заново, а шлём то же", "         if(error.status===409){item.remote=null;item.nonce=uid()}\n", ""),
         ("очередь: «Повторить» ничего не делает", "     else{item.state='waiting';drainOutbox()}\n", "     else{item.state='waiting'}\n"),
         ("очередь: «Удалить» не удаляет", "       if(outbox.has(item.key))forgetRecording(item)\n", ""),
-        ("очередь: удаляет посреди отправки", "item.rid!==id||item.state!=='error')return\n", "item.rid!==id)return\n"),
-        ("очередь: удаляет из другого чата", "item.actor!==me||item.rid!==id||item.state", "item.actor!==me||item.state"),
+        ("очередь: удаляет посреди отправки", "     const item=outbox.get(+k)\n     if(!item||item.actor!==me||item.rid!==id||item.state!=='error')return\n", "     const item=outbox.get(+k)\n     if(!item||item.actor!==me||item.rid!==id)return\n"),
+        ("очередь: удаляет из другого чата", "     const item=outbox.get(+k)\n     if(!item||item.actor!==me||item.rid!==id||", "     const item=outbox.get(+k)\n     if(!item||item.actor!==me||"),
         ("очередь: чата нет, а черновик висит", "         if(error.status===403||error.status===404){forgetRecording(item);pendingSync=true;syncPending();continue}\n", ""),
         ("очередь: не отправлено, а сказано «отправлено»", "         item.state='error'\n", "         item.state='sent'\n"),
         ("очередь: сообщение пришло, а черновик остался", "     if(accepted){\n", "     if(false){\n"),
@@ -1838,9 +2078,11 @@ def порчи(тексты):
         # чат по номеру
         ("чат по номеру: чата нет — экран остаётся как был", "   else{showRoom(null);if(archived)folder(false);hub.showTab('chats')}\n", ""),
         ("чат по номеру: чата нет — остаёмся в архиве", "   else{showRoom(null);if(archived)folder(false);hub.showTab('chats')}\n", "   else{showRoom(null);hub.showTab('chats')}\n"),
-        ("чат по номеру: нового чата не ищем", "   if(!find())try{await refresh(true)}catch(e){if(!destroyed)fail(e)}\n", ""),
-        ("чат по номеру: о пропавшей связи молчим", "{await refresh(true)}catch(e){if(!destroyed)fail(e)}\n   if(destroyed||!db)return\n   const target", "{await refresh(true)}catch(e){}\n   if(destroyed||!db)return\n   const target"),
-        ("чат по номеру: скрытый чат открывается", "db.rooms.find(r=>r.id===rid&&!r.hidden)\n   if(!find())", "db.rooms.find(r=>r.id===rid)\n   if(!find())"),
+        ("чат по номеру: нового чата не ищем", "   for(let n=0;n<5&&!find()&&!destroyed;n++){\n", "   for(let n=0;false;n++){\n"),
+        ("чат по номеру: обогнали — чата будто нет", "     if(sequence<=mine)break\n", "     break\n"),
+        ("чат по номеру: чата нет — спрашиваем пять раз", "     if(sequence<=mine)break\n", ""),
+        ("чат по номеру: о пропавшей связи молчим", "     try{await refresh(true)}catch(e){if(!destroyed)fail(e);break}\n", "     try{await refresh(true)}catch(e){break}\n"),
+        ("чат по номеру: скрытый чат открывается", "db.rooms.find(r=>r.id===rid&&!r.hidden)\n", "db.rooms.find(r=>r.id===rid)\n"),
         ("чат по номеру: запись и файл брошены", "   if((sending||rec?.active()||fileDraft)&&target?.id!==id)return announce('Сначала завершите запись или отправку сообщения')\n", ""),
         ("чат по номеру: запись не пускает и в свой чат", "||fileDraft)&&target?.id!==id)return announce(", "||fileDraft))return announce("),
         ("чат по номеру: правка уезжает в другой чат", "   if(editing&&target?.id!==id)cancelReference()\n", ""),
@@ -1850,6 +2092,95 @@ def порчи(тексты):
         ("чат по номеру: выбор сообщений переезжает", "   if(marked.size)clearPick()\n   if(target&&", "   if(target&&"),
         ("чат по номеру: отправка обрывается", "   for(let n=0;n<60&&sending&&!destroyed;n++)await new Promise(done=>setTimeout(done,50))\n", ""),
         ("чат по номеру: лист остаётся поверх чата", "cancelReference()\n   closeOverlay();folders.close();", "cancelReference()\n   folders.close();"),
+        # отправка без ожидания
+        ("письма: раздел снова ждёт сервер", "&&!fileDraft?.voice&&!fileDraft?.round)return post(input,text)\n", "&&false)return post(input,text)\n"),
+        ("письма: правка уходит новым сообщением", "room()&&!editing&&!sending&&(text||fileDraft)&&", "room()&&!sending&&(text||fileDraft)&&"),
+        ("письма: текст остаётся в поле", "   input.value='';nonce='';reply=null;fileDraft=null;storage.delete(id);renderRef();fit()\n   if(sendOrigin)sendOrigin", "   nonce='';reply=null;fileDraft=null;storage.delete(id);renderRef();fit()\n   if(sendOrigin)sendOrigin"),
+        ("письма: черновик остаётся", "fileDraft=null;storage.delete(id);renderRef();fit()\n   if(sendOrigin)", "fileDraft=null;renderRef();fit()\n   if(sendOrigin)"),
+        ("письма: ответ теряется", "nonce:uid(),text,reply,ts:Math.max", "nonce:uid(),text,reply:null,ts:Math.max"),
+        ("письма: в ленте не видно, пока не доедет", "   paint();bottom();sendOrigin=null\n   refreshList();mailAll()\n", "   bottom();sendOrigin=null\n   refreshList();mailAll()\n"),
+        ("письма: в списке не видно, пока не доедет", "   paint();bottom();sendOrigin=null\n   refreshList();mailAll()\n", "   paint();bottom();sendOrigin=null\n   mailAll()\n"),
+        ("письма: стоит, но не уходит", "   refreshList();mailAll()\n }\n const mailAll", "   refreshList()\n }\n const mailAll"),
+        ("письма: чужие неотправленные в этом чате", "[...unsent.values()].filter(t=>t.rid===r.id&&t.actor===me).flatMap", "[...unsent.values()].filter(t=>t.actor===me).flatMap"),
+        ("письма: вместо часов — галочка", "m.letter?(m.letter.state==='error'?'':CLOCK):icon(", "false?'':icon("),
+        ("письма: не ушло, а часы идут", "m.letter?(m.letter.state==='error'?'':CLOCK):icon(", "m.letter?CLOCK:icon("),
+        ("письма: уходят наперегонки", "   if(mailing.has(heavy))return\n", ""),
+        ("письма: текст ждёт фото", "find(t=>t.state==='waiting'&&!!t.files===heavy)", "find(t=>t.state==='waiting')"),
+        ("письма: после отправки сервер не спрошен", "         item.state='sent';item.seen=sequence\n         pendingSync=true;syncPending()\n", "         item.state='sent';item.seen=sequence\n"),
+        ("письма: одна попытка", "   for(const wait of [1500,4000,8000,0]){\n", "   for(const wait of [0]){\n"),
+        ("письма: отказ сервера повторяется", "       if(e.status&&e.status<500||!wait||!live())throw e\n", "       if(!wait||!live())throw e\n"),
+        ("письма: сервер лежит — не повторяем", "       if(e.status&&e.status<500||!wait||!live())throw e\n", "       if(e.status||!wait||!live())throw e\n"),
+        ("письма: повтор под новым именем", "{op:'send',room:item.rid,text:item.text,nonce:item.nonce,", "{op:'send',room:item.rid,text:item.text,nonce:uid(),"),
+        ("письма: уходит в чат, что на экране", "{op:'send',room:item.rid,text:item.text,", "{op:'send',room:id,text:item.text,"),
+        ("письма: об отказе сервера молчим", "         if(e.status||item.rid!==id)fail(e)\n", "         if(item.rid!==id)fail(e)\n"),
+        ("письма: не ушло из другого чата — молчим", "         if(e.status||item.rid!==id)fail(e)\n", "         if(e.status)fail(e)\n"),
+        ("письма: пропала связь — окно поверх", "         if(e.status||item.rid!==id)fail(e)\n", "         fail(e)\n"),
+        ("письма: «Повторить» не отправляет", "item.state='waiting';paint();mailAll();break}\n", "item.state='waiting';paint();break}\n"),
+        ("письма: удаляется то, что едет", "     const item=unsent.get(+k)\n     if(!item||item.actor!==me||item.rid!==id||item.state!=='error')return\n", "     const item=unsent.get(+k)\n     if(!item||item.actor!==me||item.rid!==id)return\n"),
+        ("письма: удалённое не удаляется", "     haptic('rigid');forgetLetter(item);paint();refreshList()\n", "     haptic('rigid');paint();refreshList()\n"),
+        ("письма: удалил — текст пропал", "     if(item.text&&input&&!input.value&&!editing){input.value=item.text;fit();remember()}\n", ""),
+        ("письма: удалил — набранное затёрто", "     if(item.text&&input&&!input.value&&!editing){", "     if(item.text&&input&&!editing){"),
+        ("письма: снимок удалённого держим", "   for(const f of item.files||[])if(f.look.local)URL.revokeObjectURL(f.look.local)\n", ""),
+        ("письма: связь вернулась, а оно лежит", "if(item.lost&&item.state==='error'&&root.classList.contains('offline')){item.state='waiting';again=true}", "if(false){item.state='waiting';again=true}"),
+        ("письма: повторяется само без конца", "if(item.lost&&item.state==='error'&&root.classList.contains('offline')){", "if(item.lost&&item.state==='error'){"),
+        ("письма: отклонённое уходит снова само", "if(item.lost&&item.state==='error'&&root", "if(item.state==='error'&&root"),
+        ("письма: прежнее такое же сообщение — за новое", "r.messages.filter(m=>m.id>item.after&&m.author", "r.messages.filter(m=>m.author"),
+        ("письма: чужое такое же — за своё", "m.id>item.after&&m.author===item.actor&&!m.deleted", "m.id>item.after&&!m.deleted"),
+        ("письма: удалённое — за своё", "m.author===item.actor&&!m.deleted&&!claimed.has(m.id)", "m.author===item.actor&&!claimed.has(m.id)"),
+        ("письма: два одинаковых сходятся в одно", "&&!m.deleted&&!claimed.has(m.id)&&same(m)", "&&!m.deleted&&same(m)"),
+        ("письма: другой текст — за своё", "!m.file&&!m.folder&&m.text===item.text&&(m.reply", "!m.file&&!m.folder&&(m.reply"),
+        ("письма: другой ответ — за своё", "m.text===item.text&&(m.reply||null)===(item.reply||null)\n", "m.text===item.text\n"),
+        ("письма: файл с тем же текстом — за своё", ":!m.file&&!m.folder&&m.text===item.text", ":m.text===item.text"),
+        ("письма: сервер записал иначе — стоят оба", "&&!(item.state==='sent'&&seq>item.seen)){\n", "){\n"),
+        ("письма: убирается по ответу, что старше отправки", "item.state==='sent'&&seq>item.seen)){", "item.state==='sent')){"),
+        ("письма: чат очищен, а неотправленное стоит", "     if(item.actor!==state.me||!r||r.since?.[state.me]!==item.since){forgetLetter(item);continue}\n", "     if(item.actor!==state.me||!r){forgetLetter(item);continue}\n"),
+        ("письма: вошёл другой, а неотправленное стоит", "     if(item.actor!==state.me||!r||r.since?.[state.me]!==item.since){forgetLetter(item);continue}\n", "     if(!r||r.since?.[state.me]!==item.since){forgetLetter(item);continue}\n"),
+        ("письма: пришедшие части альбома — второй раз", "   return list.filter(m=>!m.deleted&&!(m.file&&ids.has(m.file.id)))\n", "   return list.filter(m=>!m.deleted)\n"),
+        ("письма: полальбома — уже доехал", "     if(real.length<(ids?.length||1)&&!(", "     if(!real.length&&!("),
+        ("письма: доехало — фото грузится заново", "blobUrls.set(f.remote.id,f.look.local);f.look.local=''}", "f.look.local=''}"),
+        ("письма: доехало — фото погасло", "blobUrls.set(f.remote.id,f.look.local);f.look.local=''}", "blobUrls.set(f.remote.id,f.look.local)}"),
+        ("письма: чужой чат — фото держим", "     if(real.length&&id===r.id){\n", "     if(real.length){\n"),
+        ("письма: доехало — строка появляется второй раз", "       landed.set('m'+real[0].id,'mn'+item.key)\n", ""),
+        ("письма: доехало — звучит как новое", "     for(const m of real){claimed.add(m.id);confirmed.set(m.id,null)}\n", "     for(const m of real)claimed.add(m.id)\n"),
+        ("письма: у альбома в списке нет подписи", "waiting(r).findLast(m=>!m.next)||", "waiting(r).at(-1)||"),
+        ("письма: в списке чатов — прежнее", " const latest=r=>waiting(r).findLast(m=>!m.next)||r.messages", " const latest=r=>r.messages"),
+        ("снимки: уходят как есть", "         f.file=await slim(f.file)\n", ""),
+        ("снимки: мелкие тоже пережаты", "   if(!slims(file)||file.size<700*1024&&!/hei[cf]$/.test(file.type))return file\n", "   if(!slims(file))return file\n"),
+        ("снимки: снимок айфона уходит как есть", "file.size<700*1024&&!/hei[cf]$/.test(file.type))return file\n", "file.size<700*1024)return file\n"),
+        ("снимки: большой не уменьшен", "k=Math.min(1,2560/Math.max(w,h))\n", "k=1\n"),
+        ("снимки: небольшой растянут", "k=Math.min(1,2560/Math.max(w,h))\n", "k=2560/Math.max(w,h)\n"),
+        ("снимки: пережатый тяжелее, а уходит он", "     if(out&&out.size<file.size)file=", "     if(out)file="),
+        ("снимки: неподъёмное уходит на сервер", "   if(file.size>10*1024*1024)throw Object.assign(Error('Фото слишком тяжёлое'),{status:413})\n", ""),
+        ("снимки: потолок фото — как у файла", " const maxSize=f=>slims(f)?60:10\n", " const maxSize=f=>10\n"),
+        # лента по строкам
+        ("лента: пересобирается вся", "     if(was?._html===html)return was\n", ""),
+        ("лента: перемена не видна", "     if(was?._html===html)return was\n", "     if(was)return was\n"),
+        ("лента: удалённая строка остаётся", "   for(const n of [...feed.childNodes])if(!stay.has(n)&&(fresh||n._key||!n.classList?.contains('queuedRecord')))n.remove()\n", ""),
+        ("лента: запись в очереди пропадает", "(fresh||n._key||!n.classList?.contains('queuedRecord'))", "true"),
+        ("лента: другой чат — старые строки", "   if(!fresh)for(const n of feed.children)if(n._key)before.set(n._key,n)\n", "   for(const n of feed.children)if(n._key)before.set(n._key,n)\n"),
+        ("лента: одна строка на два дня", "     before.delete(old)\n", ""),
+        ("лента: порядок прежний", "     else feed.insertBefore(n,at)\n", "     else if(!n.nextSibling)feed.insertBefore(n,at)\n"),
+        ("лента: доехало — фото мигнули", "     if(was){was.before(node);carry(was,node);was.remove()}\n", "     if(was){was.before(node);was.remove()}\n"),
+        ("лента: доехало — появляется заново", "     const old=before.has(key)?key:landed.get(key),was=before.get(old)\n", "     const old=key,was=before.get(old)\n"),
+        ("лента: сменилась реакция — фото перепутаны", "moved?old.length===now.length&&old[i]:old.find(o=>o.dataset.img===img.dataset.img)\n", "old[i]&&old.at(-1-i)\n"),
+        ("лента: доехало не столько — показаны чужие", "moved?old.length===now.length&&old[i]:", "moved?old[i]:"),
+        ("лента: незагруженное фото так и останется пустым", "     if(!seen||!seen.getAttribute('src'))return\n", "     if(!seen)return\n"),
+        ("лента: плитка перестроилась", "   if(wall&&next&&old.length===now.length)next.className=wall.className\n", ""),
+        ("лента: полёт начинается сначала", "       go.currentTime=move.currentTime\n", ""),
+        ("лента: полёт обрывается", "       landing.moves[at]=go\n", ""),
+        ("лента: чужое движение повторяется", "       if(at<0&&move.id!=='history-rise'&&move.id!=='message-arrive')continue\n", ""),
+        ("лента: полёт потерял строку", "   if(landing?.line===was){landing.line=node;node.classList.add('textArriving')}\n", ""),
+        ("лента: пришло новое — прежнее всё ещё едет", "if(a.id==='history-rise'||a.id==='message-arrive')a.cancel()", "{}"),
+        ("лента: пришло новое — обрывает всё подряд", "if(a.id==='history-rise'||a.id==='message-arrive')a.cancel()", "a.cancel()"),
+        ("лента: перемена обрывает полёт", "   if(fresh||arrival)stopLanding()\n", "   stopLanding()\n"),
+        # папки: шаг назад
+        ("папки: назад — сразу к чатам", "   if(overlay.querySelector('.fdOrder')&&/^(create|import|change:)/.test(key))trail=[manage]\n", ""),
+        ("папки: из правки — сразу к чатам", "/^(create|import|change:)/.test(key))trail", "/^(create|import)/.test(key))trail"),
+        ("папки: из меню вкладки — на лист, где не были", "   if(overlay.querySelector('.fdOrder')&&/^(create|import|change:)/", "   if(/^(create|import|change:)/"),
+        ("папки: закрыл, а путь помнится", "   release();trail=[];layout.inert=false\n", "   release();layout.inert=false\n"),
+        ("папки: код набирать заново", "       trail.push(()=>{importer();overlay.querySelector('.fdCode').value=code})\n", "       trail.push(()=>{importer()})\n"),
+        ("папки: из папки по коду — мимо кода", "       trail.push(()=>{importer();overlay.querySelector('.fdCode').value=code})\n", ""),
+        ("папки: крестик уводит посреди сохранения", "back:()=>{if(!busy)leave()}", "back:()=>{leave()}"),
         ("чат по номеру: профиль остаётся поверх чата", "callProfile.release();profile.release();groupProfile.release();threadSearch.close()\n   if(marked", "callProfile.release();groupProfile.release();threadSearch.close()\n   if(marked"),
     )]
 

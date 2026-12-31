@@ -158,6 +158,7 @@
   function riding(){
     let high = 0, move = null;                // высота клавиатуры — где стоит или куда едет; её движение
     let full = window.innerHeight, cut = 0;   // полный рост страницы; на сколько она сейчас короче
+    let ours = false;                         // короче она ради поля, за которым следим мы, а не модуль
     let holds = null, raised = 0;             // двигаем слоями; на какой высоте клавиатуры они уже стоят
     let field = null, plans = null;           // последнее поле; что для него примерили
     let at = 0, low = null;                   // где стояла лента, когда поле отпустили; кому и куда ехать вниз
@@ -222,15 +223,20 @@
         if(el.tagName !== 'svg') for(const c of el.children) add(c);
       };
       from.forEach(add);
-      return plans = tryShort(h, (sc, short, zero) => {
-        const up = new Map(), pads = [];
-        let clean = true, aside = 0;
+      const p = tryShort(h, (sc, short, zero) => {
+        const up = new Map(), pads = [], odd = [];                           // `odd` — чего слоями не повторить
+        const own = el => !el.children.length && (el.textContent.trim() || /^(img|input|textarea|canvas|video)$/i.test(el.tagName));
+        const here = sc.scrollTop, deep = (bottom, off) => reachOf(sc) + Math.max(0, bottom - zero + off - short);   // докуда докрутится лента с полем
+        // Докрутят ли её до самого низа. Нет — значит, в короткой странице она ужимается сама, как «Аванс».
+        const ends = (rise, reach) => ![...tall].some(([el, a]) => a.height > 1 && a.bottom - rise - reach + here > short + 1 && sc.contains(el) && own(el)
+          && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden');
+        let aside = 0;
         // `shift` — на сколько уже учтённое раздвинуло раскладки, `rise` — на сколько слой поднимут вместе с внешним,
         // `off` — на сколько примерка зря сдвинула внешний: он останется на месте.
         const look = (el, shift, rise, off) => {
           const a = tall.get(el); if(!a) return;
           const b = el.getBoundingClientRect(), css = getComputedStyle(el);
-          if(!b.width && !b.height){ if(a.top < short - 2) clean = false; return; }          // в короткой его нет, а в этой останется на виду
+          if(!b.width && !b.height){ if(a.top < short - 2) odd.push(el); return; }           // в короткой его нет, а в этой останется на виду
           if(css.position === 'fixed') shift = zero;
           const by = a.top - b.top + shift;
           if(Math.abs(by) > 1){
@@ -238,14 +244,17 @@
             if(b.top - zero + off >= 40){ up.set(el, by); rise += by; } else off += by;
             shift -= by;
           }
-          if(Math.abs(a.width - b.width) > 1) clean = false;
+          if(Math.abs(a.width - b.width) > 1) odd.push(el);
           const bottom = a.bottom - rise, under = bottom - short;                              // сколько его под клавиатурой
           if(el === sc) aside = off;
-          if(rolls(el, css)) return void (el !== sc && under > 1 && pads.push([el, under]));   // список докрутят
-          const own = !el.children.length && (el.textContent.trim() || /^(img|input|textarea|canvas|video)$/i.test(el.tagName));
-          if(under > 1){ if(own && css.visibility !== 'hidden') clean = false; }               // кнопку или надпись под клавиатурой не оставляем
+          if(rolls(el, css)){
+            if(el !== sc) return void (under > 1 && pads.push([el, under]));                   // список докрутят
+            if(ends(rise, deep(b.bottom, off))) return;
+            odd.push(el);
+          }
+          if(under > 1){ if(own(el) && css.visibility !== 'hidden') odd.push(el); }            // кнопку или надпись под клавиатурой не оставляем
           else if(Math.abs(a.bottom - b.bottom + shift) <= 1) return;
-          else if(own || parseFloat(css.borderBottomWidth) || parseFloat(css.borderBottomLeftRadius)) clean = false;   // на виду, а слоем не сожмёшь
+          else if(own(el) || parseFloat(css.borderBottomWidth) || parseFloat(css.borderBottomLeftRadius)) odd.push(el);    // на виду, а слоем не сожмёшь
           for(const c of el.children) look(c, shift, rise, off);
         };
         if(sc === page) tall.forEach((a, el) => { if(getComputedStyle(el).position === 'fixed') look(el, 0, 0, 0); });
@@ -253,10 +262,23 @@
         const f = field.getBoundingClientRect(), s = sc === page ? {top: 0, bottom: short} : sc.getBoundingClientRect();
         const y = sc !== page || getComputedStyle(from[0]).position === 'fixed' ? zero - aside : 0;
         const lo = Math.max(64, s.top - y), hi = Math.min(short, s.bottom - y), x = f.top - y, z = f.bottom - y;
-        const here = sc.scrollTop, reach = sc === page ? here + 1e4 : !rolls(sc, getComputedStyle(sc)) ? here : reachOf(sc) + Math.max(0, s.bottom - y - short);
+        const reach = sc === page ? here + 1e4 : rolls(sc, getComputedStyle(sc)) ? deep(s.bottom, aside) : here;
         const to = x < lo || z > hi - 20 ? Math.max(0, Math.min(here + (x + z - lo - hi) / 2, reach)) : here;
-        return {h, field, from, up, sc, to, pads, reach: sc === page ? to + short / 2 : reach, clean};
+        return {h, field, from, up, sc, to, pads, reach: sc === page ? to + short / 2 : reach, odd};
       });
+      // Страница под окном, в котором стоит поле, остаётся как была: решает и поднимается только то, что на виду.
+      const behind = el => {
+        const r = tall.get(el), y = (Math.max(r.top, 0) + Math.min(r.bottom, full)) / 2;
+        return [.1, .5, .9].every(k => {
+          let hit = document.elementFromPoint(r.left + r.width * k, y);
+          if(!hit || el.contains(hit) || hit.contains(el)) return false;
+          while(hit.parentElement && !hit.parentElement.contains(el)) hit = hit.parentElement;
+          return hit.contains(field);
+        });
+      };
+      p.up.forEach((by, el) => { if(behind(el)) p.up.delete(el); });
+      p.clean = p.odd.every(behind);
+      return plans = p;
     }
 
     // ── подпись слоя ──
@@ -417,7 +439,11 @@
       low = null;
       seen.last = high;
       clearTimeout(rest);
-      if(!cur) return;
+      if(!cur){                                                            // поле чужое: модуль сам встаёт над клавиатурой
+        clear(); field = null;
+        if(holds !== false) app.send('kb', {hold: holds = false});
+        return;
+      }
       seen[kind(cur)] = high;
       if(cut) return;
       const p = plans && plans.h === high && plans.field === cur ? plans : ready(cur, high);
@@ -489,6 +515,7 @@
       if(now > full || !high && !cut && !cur) full = now;
       cut = full - now > 80 ? full - now : 0;
       if(cut === before) return;
+      ours = !!(cut && (cur || before && ours));
       const sc = cut && field && field.isConnected ? scroller(field) : null, on = ways.find(w => w.sc === sc), y = on ? on.to : sc && sc.scrollTop;
       ways = [];
       apply();
@@ -501,6 +528,7 @@
       setTimeout(reveal, 60);
     }
     function tall(){
+      if(!high && !move) return clear();                                   // клавиатуры уже и след простыл: кадр опоздал
       unpad(); lay();
       const p = plan(high || seen.last);
       if(p) sign(p);
@@ -516,7 +544,7 @@
     }
     app.send('kb', {forms: true});
     return {
-      short: () => cut > 0,
+      short: () => ours,
       // Палец лёг на поле: клавиатура поедет через мгновение, подписи к тому времени должны стоять.
       touch(el){
         if(high || cut) return;

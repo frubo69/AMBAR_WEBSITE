@@ -1,11 +1,29 @@
+// Defaults reference only existing direct rooms. Explicit saved folders, even [], always win.
+function starterFolders(users,rooms,me){
+ const roles=new Map(users.map(u=>[u.id,u.role]))
+ const byRole={driver:[],op:[],star:[],owner:[]}
+ for(const r of rooms){
+   if(r.type!=='direct'||r.hidden||!r.members.includes(me))continue
+   const role=roles.get(r.members.find(id=>id!==me))
+   if(Object.hasOwn(byRole,role))byRole[role].push(r.id)
+ }
+ const folder=(id,name,include=[],types=[])=>({id,name,include,types,exclude:[],color:''})
+ return [
+   folder('f_driver','Водители',byRole.driver),
+   folder('f_op','Операторы',byRole.op),
+   folder('f_leads','Руководство',[...byRole.star,...byRole.owner]),
+   folder('direct','Личные',[],['direct']),
+   folder('group','Группы',[],['group'])
+ ].filter(f=>f.types.length||f.include.length)
+}
+
 // Folder membership is a private projection over existing, accessible rooms.
-function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,haptic,motion,reduced,allowExternal,
+function wireChatFolders({root,copyText,bar,signal,icon,esc,uid,title,face,unreadCount,haptic,motion,reduced,allowExternal,
  getData,refreshList,refresh,service,rails,announce,canPage,previewPage,disabled,ava,match,peer,openSent}){
  const all={id:'all',name:'Все',types:['direct','group'],include:[],exclude:[],color:''}
- const initial=['direct','group'].map((type,i)=>({...all,id:type,name:i?'Группы':'Личные',types:[type]}))
  const layout=root.querySelector('.layout'),rows=layout.querySelector('.rows')
  const doc=()=>getData(),version=()=>doc().folderVersion||0
- const folders=()=>doc().folders||initial
+ const folders=()=>doc().folders??starterFolders(doc().users,doc().rooms,doc().me)
  const active=()=>doc().rooms.filter(r=>!r.hidden&&!r.archived)
  const unread=r=>!!(r.manualUnread||unreadCount(r))
  const inFolder=(f,r)=>f.id==='all'||(!f.exclude.includes(r.id)&&(f.types.includes(r.type)||f.include.includes(r.id)))
@@ -39,11 +57,19 @@ function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,ha
  for(const event of ['pointerup','pointercancel','pointerleave','keyup','blur'])on(add,event,()=>highlight(false))
  let selected='all',onlyUnread=false,signature='',lastTab,lastFilter,session,overlay,press,suppress=0,busy=false,origin,editor,base,revision,owner
  const findTab=id=>Array.from(strip.children).find(b=>b.dataset.folder===id)
+ // Soften cut-off labels without fading the glass rim or either end tab.
+ function fadeEdges(){
+   const left=rail.scrollLeft,width=rail.clientWidth
+   track.style.setProperty('--fd-start',(left<=1?-16:left)+'px')
+   track.style.setProperty('--fd-end',(left+width>=track.offsetWidth-1?track.offsetWidth+16:left+width)+'px')
+ }
+ on(rail,'scroll',fadeEdges,{passive:true})
  function position(center=false,animate=false){
    const b=findTab(selected)
    if(!b||!bar.offsetWidth)return
    const overflow=track.offsetWidth>rail.clientWidth+1
    rail.classList.toggle('canScroll',overflow)
+   if(overflow)fadeEdges()
    thumb.select(Array.from(strip.children).indexOf(b),animate&&!turn?.drag)
    if(center&&overflow){
      const left=b.offsetLeft+strip.offsetLeft-(rail.clientWidth-b.offsetWidth)/2
@@ -526,8 +552,10 @@ function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,ha
      });return
    }
    if(key==='copy'){
-     const input=overlay.querySelector('.fdCode');input.focus();input.select()
-     if(allowExternal)staffCopy(input.value,true,t=>b.querySelector('span').textContent=t)
+     const input=overlay.querySelector('.fdCode'),hint=overlay.querySelector('.fdError')
+     hint.hidden=true
+     if(!allowExternal){input.focus();input.select();return}
+     copyText(b,input.value,t=>{hint.textContent=t;hint.hidden=false;input.select()})
      return
    }
    if(key==='send'){recipientPicker(overlay.querySelector('.fdCode').value);return}

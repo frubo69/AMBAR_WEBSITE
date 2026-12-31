@@ -9,6 +9,36 @@ function markSearchText(text,pattern,esc){
    }
    return html+esc(text.slice(start))
  }
+function clearMessageMarks(node){
+ for(const mark of node.querySelectorAll('mark.tsMark'))mark.replaceWith(mark.textContent)
+ node.normalize()
+ node.classList.remove('tsMarked')
+}
+// Match the complete message once, even when a phrase crosses a URL boundary.
+// Split text nodes only, keeping each link and its navigation policy intact.
+function markMessageText(node,pattern){
+ const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT),parts=[]
+ for(let part=walker.nextNode();part;part=walker.nextNode())parts.push(part)
+ const hits=node.textContent.matchAll(pattern)
+ let hit=hits.next().value,offset=0
+ for(const part of parts){
+   if(!hit)break
+   const end=offset+part.length,frag=document.createDocumentFragment()
+   let cursor=0
+   while(hit&&hit.index<end){
+     const from=Math.max(0,hit.index-offset),to=hit.index+hit[0].length
+     const mark=document.createElement('mark')
+     mark.className='tsMark'
+     mark.textContent=part.data.slice(from,to-offset)
+     frag.append(part.data.slice(cursor,from),mark)
+     cursor=to-offset
+     if(to>end)break
+     hit=hits.next().value
+   }
+   if(cursor){frag.append(part.data.slice(cursor));part.replaceWith(frag)}
+   offset=end
+ }
+}
 function highlightMatch(bubble,m,pattern,esc){
    let first
    for(const [text,selector] of [[m.text,'.words'],[m.file?.transcript,'.transcript'],[m.file?.name,'button.file .ell']]){
@@ -18,9 +48,11 @@ function highlightMatch(bubble,m,pattern,esc){
        // A collapsed voice transcript or a photo's filename may be the only match.
        node=document.createElement('span')
        node.className='tsExtra'
+       node.innerHTML=selector==='.transcript'?messageText(text,esc,false):esc(text)
        bubble.querySelector('time').before(node)
      }
-     node.innerHTML=markSearchText(text,pattern,esc)
+     if(node.classList.contains('tsMarked'))clearMessageMarks(node)
+     markMessageText(node,pattern)
      node.classList.add('tsMarked')
      first ||= node.querySelector('.tsMark')
    }
@@ -41,10 +73,7 @@ function wireThreadSearch({root,signal,service,icon,esc,ava,get,now,day,summary,
  const version=(r,actor)=>JSON.stringify([r.historyRev,r.since?.[actor],r.members,r.messages[0]?.id])
  function unmark(s){
    for(const extra of s.feed.querySelectorAll('.tsExtra'))extra.remove()
-   for(const node of s.feed.querySelectorAll('.tsMarked')){
-     node.textContent=node.textContent
-     node.classList.remove('tsMarked')
-   }
+   for(const node of s.feed.querySelectorAll('.tsMarked'))clearMessageMarks(node)
    s.feed.querySelector('.tsCurrent')?.classList.remove('tsCurrent')
  }
  function highlight(s){

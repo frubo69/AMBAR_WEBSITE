@@ -6,7 +6,12 @@
 
 Голосовое приводится к MP4 (AAC): запись из браузера андроида — WebM, и айфон
 играет её не всегда. Длительность и рисунок громкости считаем по звуку, а не по
-словам страницы.
+словам страницы. Запись, которую человек обрезал или дописал, страница шлёт
+в WAV — её приводим так же.
+
+Видеосообщение («кружок») — квадрат не больше 480 точек и не длиннее минуты:
+кадр и длительность читаем из самого файла. Его приводим к MP4 (H.264, AAC) по
+той же причине, что и голос; не вышло — остаётся как прислан.
 
 Расшифровку читает тот же движок, что и у поддержки (support_stt): на нашем
 сервере, без сети. Он рассчитан на минуту, а здесь запись до двух — режем её на
@@ -30,6 +35,8 @@ from team_core import MAX_FILE, need, token
 DIR = Path(__file__).resolve().parent / "team_private"
 FREE_MIN = 3 * 1024 ** 3             # меньше на диске не оставляем: рядом живёт база
 MAX_VOICE = 121                      # секунд, с запасом на остановку записи
+MAX_ROUND = 60                       # секунд длится видеосообщение
+ROUND_SIDE = 480                     # точек: сторона его квадратного кадра
 BARS = 40
 TOO_BIG = "Нужен непустой файл до 10 МБ"
 NOT_IT = "Формат файла не поддерживается или не совпадает с содержимым"
@@ -103,7 +110,8 @@ def kind_of(mime, name: str, path: Path, voice: bool) -> str:
 
 # ── голосовое ────────────────────────────────────────────────────────────────
 _SAFE = ["-v", "error", "-protocol_whitelist", "file",
-         "-format_whitelist", "mov,ogg,matroska,webm", "-threads", "1"]
+         "-format_whitelist", "mov,ogg,matroska,webm,wav", "-threads", "1"]
+_VOICE_KINDS = (("matroska", "opus"), ("ogg", "opus"), ("mov", "aac"), ("mov", "opus"), ("wav", "pcm_s16le"))
 
 
 def _run(command: list, timeout: float) -> bytes:
@@ -133,8 +141,7 @@ def _voice(path: Path) -> tuple[Path, float, list]:
         stream, = meta["streams"]
         box = meta["format"]["format_name"].split(",")[0]
         if (stream["codec_type"] != "audio" or stream["channels"] not in (1, 2)
-                or (box, stream["codec_name"]) not in (("matroska", "opus"), ("ogg", "opus"), ("mov", "aac"),
-                                                       ("mov", "opus"))):
+                or (box, stream["codec_name"]) not in _VOICE_KINDS):
             raise ValueError("stream")
         raw = _run(["ffmpeg", *_SAFE, "-xerror", "-i", str(path), "-map", "0:a:0", "-af", "asetpts=N/SR/TB",
                     "-ac", "1", "-ar", "8000", "-t", str(MAX_VOICE + 1), "-f", "s16le", "pipe:1"], 20)
@@ -168,6 +175,65 @@ async def accept_voice(path: Path) -> tuple[Path, float, list]:
     except ValueError as e:
         need(False, 400 if str(e) == "duration" else 415,
              "Длительность записи должна быть до двух минут" if str(e) == "duration" else NOT_IT)
+    except (OSError, subprocess.SubprocessError):
+        need(False, 503, "Не удалось сохранить запись. Повторите ещё раз")
+
+
+# ── видеосообщение ───────────────────────────────────────────────────────────
+_ROUND_VIDEO = ("vp8", "vp9", "h264", "hevc")
+_ROUND_AUDIO = ("opus", "aac", "vorbis")
+
+
+def _round(path: Path) -> tuple[Path, float, str, str]:
+    """Проверить кружок → (файл, секунды, тип, имя). Чужое — ValueError."""
+    try:
+        meta = json.loads(_run(["ffprobe", *_SAFE, "-show_entries",
+                                "format=format_name:stream=codec_type,codec_name,width,height,channels",
+                                "-of", "json", "-i", str(path)], 8))
+        box = meta["format"]["format_name"].split(",")[0]
+        video = [s for s in meta["streams"] if s["codec_type"] == "video"]
+        audio = [s for s in meta["streams"] if s["codec_type"] == "audio"]
+        if box not in ("matroska", "mov") or len(video) != 1 or len(audio) > 1:
+            raise ValueError("stream")
+        v = video[0]
+        if (v["codec_name"] not in _ROUND_VIDEO or not 0 < int(v["width"]) == int(v["height"]) <= ROUND_SIDE
+                or any(a["codec_name"] not in _ROUND_AUDIO or a["channels"] not in (1, 2) for a in audio)):
+            raise ValueError("stream")
+        # Запись из браузера длительности в заголовке не несёт: считаем по кадрам.
+        marks = _run(["ffprobe", *_SAFE, "-select_streams", "v:0", "-show_entries", "packet=pts_time",
+                      "-of", "csv=p=0", "-i", str(path)], 15).split()
+        times = [float(t.strip(b",")) for t in marks if t.strip(b",") not in (b"", b"N/A")]
+        seconds = max(times) - min(times) if len(times) > 1 else 0.0
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as e:
+        raise ValueError("format") from e
+    if not 0.3 <= seconds <= MAX_ROUND + 1:
+        raise ValueError("duration")
+    mime, name = ("video/webm", "round.webm") if box == "matroska" else ("video/mp4", "round.mp4")
+    ready = box == "mov" and v["codec_name"] == "h264" and all(a["codec_name"] == "aac" for a in audio)
+    how = (["-c", "copy"] if ready else
+           ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1", "-fps_mode", "vfr", "-c:v", "libx264",
+            "-preset", "veryfast", "-crf", "27", "-pix_fmt", "yuv420p", "-threads", "2",
+            "-c:a", "aac", "-b:a", "64k", "-ac", "1"])
+    out = path.with_name(path.name + ".mp4")
+    try:
+        _run(["ffmpeg", *_SAFE, "-y", "-i", str(path), "-map", "0:v:0", "-map", "0:a:0?", *how,
+              "-t", str(MAX_ROUND + 1), "-movflags", "+faststart", "-map_metadata", "-1", "-f", "mp4", str(out)], 90)
+        if out.stat().st_size and out.stat().st_size <= MAX_FILE:
+            path.unlink()
+            return out, round(seconds, 2), "video/mp4", "round.mp4"
+    except (OSError, subprocess.SubprocessError):
+        pass                                                 # не перевели — играем как прислан
+    out.unlink(missing_ok=True)
+    return path, round(seconds, 2), mime, name
+
+
+async def accept_round(path: Path) -> tuple[Path, float, str, str]:
+    need(can_check(), 503, "Видеосообщения сейчас недоступны")
+    try:
+        return await asyncio.to_thread(_round, path)
+    except ValueError as e:
+        need(False, 400 if str(e) == "duration" else 415,
+             "Длительность видеосообщения до 60 секунд" if str(e) == "duration" else NOT_IT)
     except (OSError, subprocess.SubprocessError):
         need(False, 503, "Не удалось сохранить запись. Повторите ещё раз")
 
@@ -220,5 +286,5 @@ async def transcribe(path: Path) -> str:
     return " ".join(t for t in [await support_stt.read(p) for p in _cut(pcm)] if t)
 
 
-__all__ = ["DIR", "MAX_FILE", "MAX_VOICE", "TOO_BIG", "accept_voice", "good_name", "keep", "kind_of", "path_of",
-           "prepare", "room_left", "transcribe"]
+__all__ = ["DIR", "MAX_FILE", "MAX_ROUND", "MAX_VOICE", "ROUND_SIDE", "TOO_BIG", "accept_round", "accept_voice",
+           "good_name", "keep", "kind_of", "path_of", "prepare", "room_left", "transcribe"]

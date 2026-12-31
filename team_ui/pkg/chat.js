@@ -1,7 +1,10 @@
 function mountTeam(root,service,host={}){
  const $=(s,el=root)=>el.querySelector(s), $$=(s,el=root)=>Array.from(el.querySelectorAll(s))
  const esc=x=>String(x??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[k]))
- const icon=(name,size=21)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||''}</svg>`
+ const svg=(name,size=21)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||''}</svg>`
+ const icon=(name,size=21)=>name==='Copy'
+   ?'<i class="copyGlyph" aria-hidden="true">'+svg(name,size)+svg('Check',size)+'</i>'
+   :svg(name,size)
  const btn=(act,label,content,cl='',attrs='')=>`<button class="cursor-interaction ${cl}" type="button" aria-label="${esc(label)}" data-action="${esc(act)}" ${attrs}>${content}</button>`
  const ib=(act,label,name,cl='',size=21)=>btn(act,label,icon(name,size),'ic '+cl)
  const empty=(text,ic='MessagesSquare')=>`<div class="blank">${icon(ic,30)}<span>${esc(text)}</span></div>`
@@ -31,7 +34,7 @@ function mountTeam(root,service,host={}){
  const members=n=>n+' '+(n%100>=11&&n%100<=14?'участников':n%10===1?'участник':n%10>=2&&n%10<=4?'участника':'участников')
  const tick=(r,m)=>!m||m.author!==me?'':icon(r.members.some(u=>u!==me&&Number(r.since?.[u]||0)<m.id&&Number(r.read?.[u])>=m.id)?'CheckCheck':'Check',16)
  const type=f=>!f?'':f.voice?'voice':f.mime?.startsWith('image/')?'image':f.mime?.startsWith('video/')?'video':f.mime?.startsWith('audio/')?'audio':'file'
- const summary=m=>!m?'Начните переписку':m.deleted?'':m.text||({voice:'Голосовое · '+duration(Math.round(m.file?.duration||0)),image:'Фото',video:'Видео',audio:'Аудио',file:m.file?.name})[type(m.file)]||''
+ const summary=m=>!m?'Начните переписку':m.deleted?'':m.text||({voice:'Голосовое · '+duration(Math.round(m.file?.duration||0)),image:'Фото',video:m.file?.round?'Видеосообщение · '+duration(Math.ceil(m.file.duration)):'Видео',audio:'Аудио',file:m.file?.name})[type(m.file)]||''
  function ava(u,size=45){
    if(isProfilePicture(u.contact?.picture))return `<span class="ava tone3" style="--av:${size}px" aria-hidden="true"><img alt="" src="${esc(u.contact.picture)}"></span>`
    const pic=service.demo||service.testPhotos?u.photo:null
@@ -60,7 +63,7 @@ function mountTeam(root,service,host={}){
    const el=$('.note');if(!el)return;el.textContent=text;el.hidden=false;clearTimeout(notimer);notimer=setTimeout(()=>el.hidden=true,3200)
  }
  function fail(e){announce(e.status===401?'Сеанс завершён. Откройте раздел заново.':e.name==='AbortError'||e instanceof TypeError?'Нет связи. Повторите попытку.':e.message||'Ошибка. Попробуйте ещё раз.')}
- let hub,profile,groupProfile,callProfile,inboxSearch,inboxTools,editRooms=false,leaving=null,archived=false,folders,hideIntent=null
+ let playback,hub,profile,groupProfile,callProfile,inboxSearch,inboxTools,editRooms=false,leaving=null,archived=false,folders,hideIntent=null
  // Only a hosting application knows the route that opened the messenger.
  const exitButton=typeof host.leaveSection==='function'
    ?btn('leaveSection','Вернуться в AMBAR',icon('ChevronLeft',23),'ic glass exitTeam','title="Вернуться в AMBAR"'):''
@@ -92,6 +95,37 @@ function mountTeam(root,service,host={}){
       <button type="button" class="accountDock cursor-interaction glass" data-action="myAccount" aria-label="Мой профиль" hidden></button>
     </div>
     <div class="overlay" hidden></div><div class="note" role="status" hidden></div></div>`
+  playback=wirePlayback({root,gap,bottom,signal:events.signal,service,icon,get,day,now,duration,haptic,announce,
+    canPlay(rid,m){
+      if(destroyed||root.inert||document.hidden||rec?.active()||host.isCallActive?.())return false
+      if(!m)return true
+      const r=db.rooms.find(x=>x.id===rid)
+      if(!r||r.hidden||m.id<=Number(r.since?.[me]||0))return false
+      const latest=messages(r).find(x=>x.id===m.id)
+      return latest?!latest.deleted&&latest.file?.id===m.file.id:m.id<r.messages[0]?.id
+    },
+    queue(rid){
+      const r=db.rooms.find(x=>x.id===rid)
+      return r?messages(r).filter(m=>!m.deleted&&type(m.file)==='audio'):[]
+    },
+    jump(rid,mid){
+      if(busy||sending||destroyed||leaving||rec?.active()||fileDraft||editing)return
+      if(!db.rooms.some(r=>r.id===rid&&!r.hidden))return stopTrack()
+      closeOverlay();folders.close();themes.close();callProfile.release();profile.release()
+      threadSearch.close()
+      if(id!==rid||hub.page()!=='chats')showRoom(rid)
+      if(id===rid)route('jump',String(mid)).catch(fail)
+    },
+    finished(prev){
+      if(playingRound&&$('video',playingRound)===prev.media)resetRound()
+      if(track?.audio===prev.media)updatePlay()
+    }
+  })
+  playback.listen(item=>{
+    track=item?.file.voice?{room:item.room,id:item.id,audio:item.media}:null
+    if(track){rate=track.audio.playbackRate;updatePlay()}
+    if(playingRound?.isConnected)updateRound(playingRound)
+  })
   inboxSearch=wireInboxSearch({service,signal:events.signal,getData:()=>db,get,esc,icon,btn,face,title,day,now,empty})
   const find=$('.inbox .find input')
   $('.inbox .find').onclick=e=>{if(!e.target.closest('button'))find.focus()}
@@ -116,7 +150,7 @@ function mountTeam(root,service,host={}){
       if(op==='hide')for(const i of items)storage.delete(i.room)
     }
   })
-  folders=wireChatFolders({root,bar:$('.chatKinds'),signal:events.signal,icon,esc,uid,title,face,ava,peer,match,
+  folders=wireChatFolders({root,copyText,bar:$('.chatKinds'),signal:events.signal,icon,esc,uid,title,face,ava,peer,match,
     openSent(rid){if(!rec?.active()&&!fileDraft&&!editing)showRoom(rid)},unreadCount,haptic,motion,reduced,allowExternal:externalSharing,
     getData:()=>db,refreshList,refresh,service,rails,announce,
     canPage:()=>!filter&&!archived&&hub.page()==='chats',
@@ -127,8 +161,8 @@ function mountTeam(root,service,host={}){
   callProfile=wireCallProfile({root,host,signal:events.signal,getData:()=>db,ava,icon,esc,day,now,role,duration,motion,reduced,haptic,
     canCall:hub.enabled,dial,select:hub.selectContact,onReturn(){hub.render();host.onChange?.({page:'calls',role:get(me).role})}
   })
-  profile=wirePerson({root,service,host,getData:()=>db,icon,esc,btn,ava,role,lastSeen,summary,type,day,now,bytes,duration,motion,signal:events.signal,
-    stopTrack,announce,haptic,fail,allowExternal:externalSharing,canCall:hub.enabled,select:hub.selectContact,
+  profile=wirePerson({root,copyText,service,host,getData:()=>db,icon,esc,btn,ava,role,lastSeen,summary,type,day,now,bytes,duration,motion,signal:events.signal,
+    playback,announce,haptic,fail,allowExternal:externalSharing,canCall:hub.enabled,select:hub.selectContact,
     dial,saveContact:(user,patch)=>act('editContact',{user,...patch}),
     async openThread(user,rid,mid){
       if(!rid||db.rooms.find(r=>r.id===rid)?.hidden)await act('direct',{user},'go')
@@ -279,7 +313,8 @@ function mountTeam(root,service,host={}){
  }
  function listContent(currentFolder,hidden,available,limit=0){
   const list=currentFolder.list.filter(r=>!filter||match(title(r),filter)||!group(r)&&staffMatch(peer(r),filter,match))
-      .sort((a,b)=>(b.pinnedAt||0)-(a.pinnedAt||0)||(latest(b)?.ts||0)-(latest(a)?.ts||0))
+      .sort((a,b)=>(b.pinnedAt||0)-(a.pinnedAt||0)||(latest(b)?.ts||0)-(latest(a)?.ts||0)||
+        (!latest(a)?title(a).localeCompare(title(b),'ru'):0))
   const hasArchive=!archived&&currentFolder.id==='all'&&!currentFolder.onlyUnread&&!!hidden.length&&!filter
   if(!limit)inboxTools.update(me,editRooms,archived,list,hasArchive,available)
   let html=hasArchive?inboxTools.archiveRow(hidden):''
@@ -289,7 +324,7 @@ function mountTeam(root,service,host={}){
    const prefix=m&&group(r)?'<span class="previewAuthor">'+esc(m.author===me?'Вы':get(m.author).name)+'</span>':''
    const draft=storage.get(r.id)?.text,pinned=!!r.pinnedAt
    const badgeIcon=m?.file?icon(({voice:'Mic',image:'Image',video:'HubVideo',audio:'Music',file:'FileText'})[type(m.file)],16):''
-   const line=activity(r)||(draft&&r.id!==id?`<em>Черновик</em> ${esc(draft)}`:prefix+badgeIcon+esc(summary(m)))
+   const line=activity(r)||(draft&&r.id!==id?`<em>Черновик</em> ${esc(draft)}`:prefix+badgeIcon+esc(m||group(r)?summary(m):sub(r)))
    const name=title(r),when=m?day(m.ts)==='Сегодня'?now(m.ts):day(m.ts):''
    const checked=inboxTools.selected(r.id)
    const check=editRooms?'<span class="roomCheck" aria-hidden="true">'+(checked?icon('Check',17):'')+'</span>':''
@@ -345,16 +380,28 @@ function mountTeam(root,service,host={}){
     btn('info',name,label,'identity glass')+
     btn('chatAvatar',(group(r)?'Сведения о группе':'Профиль')+' · '+name,picture,'chatAvatar glass')
  }
- function release(){
+ function keepVideo(video){
+   const active=playback.current()
+   if(!video||active?.media!==video)return
+   if(blobUrls.get(active.file.id)===video.src)blobUrls.delete(active.file.id)
+   video.onplay=null
+   playback.detach(video)
+ }
+ function release(keepMedia=false){
   stopEntry()
   dissolve.stop()
   groupProfile?.release()
   threadSearch.close()
   sceneGeneration++
   presence.idle();marked.clear();$('main')?.classList.remove('selecting');targets.clear();copyIds=[]
-  rec?.destroy();rec=null;stopTrack();oldFeed='';fileDraft=null;reply=null;editing=null;nonce='';gestures.reset()
+  rec?.destroy();rec=null;releaseRoundLift(false)
+  if(keepMedia){
+    playGeneration++
+    if(playingRound){keepVideo($('video',playingRound));playingRound=null}
+  }else stopTrack()
+  oldFeed='';fileDraft=null;reply=null;editing=null;nonce='';gestures.reset()
   for(const url of blobUrls.values())URL.revokeObjectURL(url)
-  waveObserver?.disconnect();waveCache.clear();loadingBlobs.clear();blobUrls.clear()
+  waveObserver?.disconnect();roundObserver?.disconnect();waveCache.clear();loadingBlobs.clear();blobUrls.clear()
  }
  function remember(){
    const input=$('.entry')
@@ -401,8 +448,7 @@ function mountTeam(root,service,host={}){
      if(openingHit===selection)openingHit=null
    }
  }
- // The room element survives navigation. Animate the selection itself so
- // switching threads in split view works without remounting the inbox.
+ // Only slide in from the empty state. A thread switch reuses the visible pane.
  let entrySlide
  function stopEntry(){
    if(!entrySlide)return
@@ -434,13 +480,13 @@ function mountTeam(root,service,host={}){
  }
  function showRoom(next,go,animate=true){
    if(sending||destroyed)return
-   const entering=animate&&next&&next!==id&&!reduced()&&!document.hidden
+   const entering=animate&&next&&!id&&!reduced()&&!document.hidden
    folders.close();themes.close()
    if(profile.active()&&hub.page()==='chats')profile.release()
    if(leaving){leaving.cancel();leaving=null}
    $('.layout').classList.remove('revealing')
    if(next){if(editRooms)setEditRooms(false);hub.showTab('chats',false)}
-   remember();release();closeOverlay();id=next;presence.enter(id)
+   remember();closeOverlay();release(true);id=next;presence.enter(id)
    const r=room(),el=$('main')
    const placeholder=entering&&el.querySelector(':scope>.teamPlaceholder')
    themes.refresh()
@@ -464,8 +510,8 @@ function mountTeam(root,service,host={}){
    input.onfocus=()=>closeAttach()
    input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();submit()}}
    for(const node of $$('.upload,.camera'))node.onchange=()=>{const f=node.files?.[0];node.value='';if(f)choose(f)}
-   rec=wireRecorder({button:$('.mic'),host:$('.recordArea'),haptic,icon,onReady:(file,duration)=>{if(choose(file,true,duration))submit()},onError:announce,onMode(mode){
-     presence.recording(mode==='recording')
+   rec=wireRecorder({button:$('.mic'),host:$('.recordArea'),haptic,icon,onReady:(file,duration,round=false)=>{if(choose(file,!round,duration,round))submit()},onError:announce,onMode(mode,video){
+     presence.recording(mode==='recording'&&!video)
      const is=mode!=='idle'
      if(is){closeAttach();stopTrack()}
      $('.compose')?.classList.toggle('recording',is)
@@ -517,7 +563,8 @@ function mountTeam(root,service,host={}){
   const down=gap()<48
   t.style.height='auto';t.style.height=Math.min(116,t.scrollHeight)+'px'
   const have=!!(t.value.trim()||fileDraft||editing)
-  $('.mic').disabled=!!host.isCallActive?.();$('.mic').hidden=have;$('.send').hidden=!have;$('.send').disabled=sending||(!t.value.trim()&&!fileDraft)
+  $('.mic').disabled=!!host.isCallActive?.();$('.mic').hidden=have
+  $('.send').hidden=!have;$('.send').disabled=sending||(!t.value.trim()&&!fileDraft)
   $('.plus').disabled=!!editing||sending
   if(down)bottom()
  }
@@ -556,10 +603,10 @@ function mountTeam(root,service,host={}){
   }
   if(html)motion(row,[{opacity:.15,transform:'translateY(7px)'},{opacity:1,transform:'none'}],210)
  }
- function choose(f,voice=false,duration=0){
+ function choose(f,voice=false,duration=0,round=false){
   closeAttach()
   if(!f.size||f.size>20*1024*1024){announce('Выберите непустой файл до 20 МБ');return false}
-  fileDraft={file:f,voice,duration};nonce='';renderRef();fit();return true
+  fileDraft={file:f,voice,duration,round};nonce='';renderRef();fit();return true
  }
  function closeAttach(){const tray=$('.attach');if(tray){tray.hidden=true;$('.plus').classList.remove('turned')}}
  function openAttach(){
@@ -584,13 +631,13 @@ function mountTeam(root,service,host={}){
    '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.5 4.3Q5.5 2 7.5 3.2L20.9 11Q22.6 12 20.9 13L7.5 20.8Q5.5 22 5.5 19.7Z"/></svg>'
  const voiceTextIcon='<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11h7m-3.5-3.5L9 11l-3.5 3.5M12 15l3.35-8.5q.35-.9.7 0l3.35 8.5m-6.1-3h4.8"/></svg>'
  function voiceHtml(m){
-  const f=m.file,shown=openTexts.has(m.id), ready=!!f.transcript,live=track?.id===m.id&&!track.audio.paused
+  const f=m.file,shown=openTexts.has(m.id), ready=!!f.transcript,live=track?.room===id&&track.id===m.id&&!track.audio.paused
   const label=ready?(shown?'Свернуть текст':'Расшифровать'):({failed:'Не удалось распознать речь',off:'Расшифровка недоступна',queued:'Распознаём речь…'})[f.asr]||'Обработка…'
   const wave=waveform(f)||Array(waveBars).fill(2)
   const controls=btn('play:'+m.id,live?'Пауза':'Воспроизвести',voiceIcon(live),'play')+
   `<div class="rail"><div class="peaks" aria-hidden="true">${wave.map(h=>`<i style="height:${h}px"></i>`).join('')}</div><input aria-label="Перемотка" type="range" min="0" max="1000" value="0" data-seek="${m.id}"><small>${duration(Math.round(f.duration||0))}</small></div>`+
   (ready?btn('transcript:'+m.id,label,shown?icon('ChevronUp',20):voiceTextIcon,'letters '+(shown?'on':''),'aria-expanded="'+shown+'"'):'')
-  return `<div class="audioRow">${controls}${btn('rate:'+m.id,'Скорость воспроизведения',rate+'×','rate','hidden')}</div>${shown&&ready?`<div class="transcript">${esc(f.transcript)}</div>`:!ready?`<small class="asr">${label}</small>`:''}`
+  return `<div class="audioRow">${controls}${btn('rate:'+m.id,'Скорость воспроизведения',rate+'×','rate','hidden')}</div>${shown&&ready?`<div class="transcript">${messageText(f.transcript,esc,externalSharing)}</div>`:!ready?`<small class="asr">${label}</small>`:''}`
  }
  // Decode once per visible voice note. Keep the waveform when playback stops or the feed repaints.
  async function decodeWave(file,blob,scene){
@@ -621,9 +668,156 @@ function mountTeam(root,service,host={}){
    }
  }):null
 
+ // The preview is silent. Only the tapped note can own audio, like a voice note.
+ let playingRound=null,roundLift=null
+ function roundHtml(m){
+   const length=duration(Math.ceil(m.file.duration))
+   return '<div class="roundFrame">'+btn('round:'+m.id,'Воспроизвести видеосообщение · '+length,
+     `<video muted playsinline loop preload="metadata" aria-hidden="true"></video>
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="roundProgress" cx="50" cy="50" r="49" pathLength="100" transform="rotate(-90 50 50)"/><circle class="roundDot" cx="50" cy="1" r="1.45"/></svg>
+      <span class="roundResume" aria-hidden="true"><svg width="20" height="22" viewBox="0 0 20 22"><path fill="white" d="M2 3.2Q2 .1 4.8 1.7L18 9.3Q20.8 11 18 12.7L4.8 20.3Q2 21.9 2 18.8Z"/></svg></span>
+      <span class="roundTime"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 6h2l4-3v10l-4-3H2Z" fill="currentColor" stroke="none"/><path d="m10.5 6 4 4m0-4-4 4"/></svg><small>${length}</small></span>`,
+     'roundNote','data-note="'+m.id+'"')+
+     '<input class="roundSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="Перемотка видеосообщения">'+
+     '<svg class="roundDial" aria-hidden="true" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48"/></svg></div>'
+ }
+ function roundDuration(key,v){
+   return Number.isFinite(v.duration)&&v.duration>0?v.duration:msg(key.dataset.note)?.file?.duration||1
+ }
+ function updateRound(key){
+   const v=$('video',key),preview=v.muted
+   const total=roundDuration(key,v)
+   const elapsed=preview?0:v.currentTime
+   const part=Math.min(1,elapsed/total)
+   $('.roundProgress',key).style.strokeDashoffset=100-100*part
+   $('.roundDot',key).setAttribute('transform','rotate('+(360*part)+' 50 50)')
+   const seek=key.nextElementSibling
+   if(!seek)return
+   seek.value=1000*part
+   seek.setAttribute('aria-valuetext',duration(elapsed)+' из '+duration(Math.ceil(total)))
+   $('small',key).textContent=duration(Math.ceil(Math.max(0,total-elapsed)))
+   const audible=!preview&&!v.paused
+   if(audible!==key.hasAttribute('data-sound')){
+     key.toggleAttribute('data-sound',audible)
+     key.setAttribute('aria-label',audible?'Пауза':'Воспроизвести видеосообщение')
+   }
+ }
+ function resetRound(){
+   if(!playingRound)return
+   const key=playingRound,v=$('video',key)
+   playingRound=null
+   key.classList.remove('expanded','scrubbing')
+   v.pause();v.muted=true;v.loop=true
+   if(v.readyState)v.currentTime=0
+   updateRound(key)
+   if(key.isConnected&&key.hasAttribute('data-visible')&&!destroyed)previewRound(key,true)
+ }
+ async function toggleRound(key){
+   const file=msg(key.dataset.note)?.file
+   if(!file?.round||rec?.active()||host.isCallActive?.())return
+   const v=$('video',key)
+   if(playingRound===key&&!v.paused){v.pause();return}
+   if(playingRound!==key){
+     stopTrack()
+     playingRound=key
+     const gen=playGeneration
+     try{
+       if(!v.src)v.src=await getUrl(file)
+       if(gen!==playGeneration||playingRound!==key||!key.isConnected||document.hidden)return
+       v.pause();v.loop=false;v.muted=false;v.currentTime=0
+       playback.video(id,msg(key.dataset.note),v)
+       key.classList.add('expanded')
+       const reveal=()=>{if(playingRound===key)key.scrollIntoView({block:'nearest',inline:'nearest'})}
+       if(reduced())reveal()
+       else key.addEventListener('transitionend',reveal,{once:true})
+     }catch(e){if(playingRound===key){resetRound();throw e}return}
+   }
+   if(roundLift?.key===key)return
+   try{await v.play()}catch(e){
+     if(playingRound===key&&e.name!=='AbortError'){stopTrack();announce('Не удалось воспроизвести видеосообщение')}
+   }
+ }
+ async function previewRound(key,visible){
+   const v=$('video',key)
+   key.toggleAttribute('data-visible',visible)
+   if(!visible){if(key!==playingRound)v.pause();return}
+   if(key===playingRound||navigator.connection?.saveData)return
+   const f=msg(key.dataset.note)?.file
+   if(!f?.round)return
+   try{
+     const url=await getUrl(f)
+     if(!key.isConnected||!key.hasAttribute('data-visible')||key===playingRound)return
+     if(!v.src)v.src=url
+     if(roundLift?.key!==key&&!reduced()&&!document.hidden&&!rec?.active()&&!host.isCallActive?.())await v.play()
+   }catch{} // Autoplay may be disabled. The button can still start playback.
+ }
+ const roundObserver=window.IntersectionObserver?new IntersectionObserver(items=>{
+   for(const {target,isIntersecting} of items)if(target.isConnected)previewRound(target,isIntersecting)
+ }):null
+ function bindRoundDial(key){
+   const seek=key.nextElementSibling,dial=seek.nextElementSibling
+   const video=$('video',key)
+   let pointer=null
+   function move(e){
+     if(pointer!==e.pointerId||key!==playingRound||!key.isConnected)return
+     const box=dial.getBoundingClientRect()
+     const x=e.clientX-box.left-box.width/2,y=e.clientY-box.top-box.height/2
+     if(Math.hypot(x,y)<box.width*.26)return
+     // The stroke starts at noon and advances clockwise.
+     const turn=Math.atan2(x,-y)/(2*Math.PI)
+     const part=turn<0?1+turn:turn
+     video.currentTime=roundDuration(key,video)*part
+     updateRound(key)
+   }
+   function release(e){
+     if(pointer!==e.pointerId)return
+     pointer=null
+     key.classList.remove('scrubbing')
+   }
+   dial.onpointerdown=e=>{
+     if(e.button!==0||!e.isPrimary||key!==playingRound||roundLift||marked.size)return
+     e.preventDefault()
+     pointer=e.pointerId
+     dial.setPointerCapture(pointer)
+     key.classList.add('scrubbing')
+     move(e)
+   }
+   dial.onpointermove=move
+   dial.onpointerup=dial.onpointercancel=dial.onlostpointercapture=release
+   dial.oncontextmenu=e=>e.preventDefault()
+   seek.oninput=()=>{
+     if(key!==playingRound)return
+     video.currentTime=roundDuration(key,video)*Number(seek.value)/1000
+     updateRound(key)
+   }
+ }
+ function bindRounds(feed,previous){
+   roundObserver?.disconnect()
+   for(let key of $$('.roundNote',feed)){
+     const old=previous.get(key.dataset.note)
+     if(old){
+       // Keep the same decoder and playback position across reactions and new messages.
+       key.replaceWith(old);key=old
+     }else{
+       const video=$('video',key),current=playback.current()
+       if(current?.room===id&&current.id===+key.dataset.note&&current.file.round&&current.owned){
+         playingRound=key
+         key.classList.add('expanded')
+         playback.attach(current.media,video)
+         blobUrls.set(current.file.id,current.media.src)
+       }else video.muted=true
+     }
+     if(playingRound===key)updateRound(key)
+     bindRoundDial(key)
+     if(roundObserver)roundObserver.observe(key)
+     else previewRound(key,true)
+   }
+   if(playingRound&&!feed.contains(playingRound))stopTrack()
+ }
  function fileHtml(m){
    const f=m.file,t=type(f);if(!f)return ''
    if(t==='voice')return voiceHtml(m)
+   if(t==='video'&&f.round)return roundHtml(m)
    if(t==='image'||t==='video')return btn('view:'+m.id,'Открыть '+f.name,t==='video'?icon('CirclePlay',46):`<img loading="lazy" alt="${esc(f.name)}" data-img="${m.id}">`,'media')
    return btn((t==='audio'?'view:':'save:')+m.id,f.name,icon(t==='audio'?'Music':'FileText',23)+`<span class="col">${ell(f.name)}<small>${bytes(f.size)}</small></span>`+icon(t==='audio'?'Play':'Download',17),'file')
  }
@@ -654,7 +848,7 @@ function mountTeam(root,service,host={}){
    const stamp=`<time>${m.edited?'изм. ':''}${now(m.ts)}${tick(r,m)}</time>`
    const metadata=reacts?`<div class="messageMeta"><div class="reactions">${reacts}</div>${stamp}</div>`:stamp
    const author=first&&group(r)&&!own
-   const txt=m.folder?mark+folderCard(m):mark+fileHtml(m)+(m.text?`<span class="words">${esc(m.text)}</span>`:'')
+   const txt=m.folder?mark+folderCard(m):mark+fileHtml(m)+(m.text?`<span class="words">${messageText(m.text,esc,externalSharing)}</span>`:'')
    return `<div class="line ${own?'self':''} ${last?'tail':''} ${first?'start':''} ${group(r)?'isGroup':''}" data-mid="${m.id}">
     ${group(r)&&!own&&last?btn('person:'+m.author,sender.name,ava(sender,29),'miniav'):''}
     <div class="bub ${type(m.file)}">${author?`<b class="author">${esc(sender.name)}</b>`:''}${m.forwarded?'<span class="forwarded">'+icon('Forward',14)+'Переслано</span>':''}${txt}${metadata}${ib('options:'+m.id,'Действия с сообщением','Ellipsis','bubbleActions',16)}</div></div>`
@@ -674,7 +868,9 @@ function mountTeam(root,service,host={}){
     const pinned=$$('[data-mid]',feed).find(e=>remaining.has(e.dataset.mid)&&e.getBoundingClientRect().bottom>=edge)
     const offset=pinned?.getBoundingClientRect().top
     const oldIds=new Set($$('[data-mid]',feed).map(e=>e.dataset.mid))
+    const previousRounds=new Map($$('.roundNote',feed).map(el=>[el.dataset.note,el]))
     oldFeed=html;feed.innerHTML=html
+    bindRounds(feed,previousRounds)
     // A snapshot can replace the source row while its menu is still open.
     if(modal==='options')$('[data-mid="'+menuId+'"]',feed)?.classList.add('menuSource')
     waveObserver?.disconnect()
@@ -683,7 +879,7 @@ function mountTeam(root,service,host={}){
     for(const img of $$('img[data-img]',feed)){
       const f=msg(img.dataset.img)?.file;if(f)getUrl(f).then(url=>{if(img.isConnected)img.src=url}).catch(()=>{})
     }
-    if(track){if(!msg(track.id)?.file)stopTrack();else updatePlay()}
+    updatePlay()
     if(!locating&&(force||down))bottom()
     else if(pinned){const target=$('[data-mid="'+pinned.dataset.mid+'"]');feed.scrollTop=target?top+(target.getBoundingClientRect().top-offset):top}
     if(marked.size)renderPick()
@@ -715,7 +911,7 @@ function mountTeam(root,service,host={}){
        n.classList.remove('gsTarget')
        if(!n.isConnected||threadSearch.active())return
        for(const el of $$('.tsExtra',n))el.remove()
-       for(const el of $$('.tsMarked',n)){el.textContent=el.textContent;el.classList.remove('tsMarked')}
+       for(const el of $$('.tsMarked',n))clearMessageMarks(el)
      },2700)
    }
    const item=focus.getBoundingClientRect()
@@ -743,7 +939,7 @@ function mountTeam(root,service,host={}){
    return blobUrls.get(f.id)
  }
  function updatePlay(){
-   if(!track)return
+   if(!track||track.room!==id)return
    const el=$('[data-mid="'+track.id+'"] .audioRow');if(!el)return
    const a=track.audio,sec=Number.isFinite(a.duration)&&a.duration>0?a.duration:msg(track.id)?.file?.duration||1
    const part=a.currentTime/sec
@@ -765,21 +961,32 @@ function mountTeam(root,service,host={}){
  }
  function stopTrack(){
    playGeneration++
-   const t=track;if(t){t.audio.pause();t.audio.currentTime=0;updatePlay();track=null;t.audio.removeAttribute('src');t.audio.load()}
+   playback?.stop()
+   resetRound()
  }
  async function play(k,jumpTo){
-   const m=msg(k);if(!m?.file||rec?.active())return
-   if(track?.id!==k){
-    stopTrack()
-    const gen=playGeneration
-    const path=await getUrl(m.file)
-    if(gen!==playGeneration||root.inert||document.hidden||destroyed||rec?.active())return
-    const audio=new Audio(path);audio.playbackRate=rate;track={id:k,audio}
-    for(const ev of ['timeupdate','pause','play','ended','loadedmetadata'])audio.addEventListener(ev,updatePlay)
+   const m=msg(k)
+   if(!m?.file||rec?.active())return
+   if(playingRound)stopTrack()
+   await playback.audio(id,m,jumpTo)
+ }
+ function validatePlayback(){
+   const current=playback.current()
+   if(!current)return
+   const r=db.rooms.find(x=>x.id===current.room)
+   if(!r||r.hidden||current.id<=Number(r.since?.[me]||0))return stopTrack()
+   const check=m=>{
+     if(playback.current()===current&&(!m||m.deleted||m.file?.id!==current.file.id))stopTrack()
    }
-   const a=track.audio
-   if(jumpTo!=null){const seek=()=>{a.currentTime=jumpTo*(Number.isFinite(a.duration)&&a.duration>0?a.duration:m.file.duration)};if(a.readyState)seek();else a.addEventListener('loadedmetadata',seek,{once:true})}
-   if(a.paused)await a.play();else if(jumpTo==null)a.pause()
+   const msg=messages(r).find(m=>m.id===current.id)
+   if(msg||!service.history||!r.messages.length||current.id>=r.messages[0].id)return check(msg)
+   // Shared media can precede the loaded page. Check its visibility on archive changes.
+   if(current.checkedRev===r.historyRev&&current.checked)return
+   current.checked=true;current.checkedRev=r.historyRev
+   service.history(r.id,current.id+1).then(page=>check(page.find(m=>m.id===current.id))).catch(err=>{
+     current.checked=false
+     if(err.status===403||err.status===404)check(null)
+   })
  }
  function dialog(name,label,html,small=false,groupPage=false){
    gestures.reset()
@@ -795,7 +1002,7 @@ function mountTeam(root,service,host={}){
    $('.inbox').inert=true;$('main').inert=true;$('.hubPane').inert=true;$('.hubDock').inert=true
    $('.opt button,.panelTop button',layer)?.focus({preventScroll:true})
  }
- function closeOverlay(){
+ function closeOverlay(resumeRound=true){
    if(modal==='invites'){
      inviteExit?.cancel();inviteExit=null
      const stage=$('.invStage')
@@ -807,13 +1014,18 @@ function mountTeam(root,service,host={}){
    if(modal==='options'){
      $('.feed .menuSource')?.classList.remove('menuSource')
      const original=$('.feed [data-mid="'+menuId+'"] .bub'),lift=$('.lifted')
-     if(original&&lift&&!reduced()){
+     if(roundLift){
+       const key=roundLift.key
+       if(key.isConnected&&lift&&!reduced())moveRoundLift(key,lift.getBoundingClientRect(),key.getBoundingClientRect(),195)
+       releaseRoundLift(resumeRound||$('video',key).muted)
+     }else if(original&&lift&&!reduced()){
        const start=lift.getBoundingClientRect(),end=original.getBoundingClientRect()
        const dx=lift.classList.contains('self')?start.right-end.right:start.left-end.left
        const dy=Math.max(-130,Math.min(130,start.top-end.top))
        motion(original,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],195)
      }
    }
+   if(modal==='media')keepVideo($('.overlay .preview video'))
    const layer=$('.overlay');layer.hidden=true;layer.replaceChildren()
    groupProfile.restore()
    if(groupProfile.active())$('.groupProfile').inert=false
@@ -994,7 +1206,7 @@ function mountTeam(root,service,host={}){
  function info(origin){
    const r=room();if(!r||rec?.active())return
    if(!group(r)){openPerson(peer(r).id,true,origin);return}
-   presence.idle();closeAttach();stopTrack();gestures.reset()
+   presence.idle();closeAttach();gestures.reset()
    groupProfile.open(origin)
  }
  function confirm(label,action,text='Подтвердить',note='',groupPage=false){
@@ -1298,19 +1510,65 @@ function mountTeam(root,service,host={}){
    if(paletteOpen)box.prepend(box.lastElementChild)
    $$('.emoji button').forEach((el,i)=>motion(el,[{opacity:0,transform:'translateY(4px) scale(.56)'},{opacity:1,transform:'translateY(-2px) scale(1.13)',offset:.66},{opacity:1,transform:'none'}],235,{delay:Math.min(i*17,145),fill:'backwards'}))
  }
+ // A cloned <video> starts without decoded frames. Freeze the original decoder
+ // and draw its square cover crop once, keeping scroll position and seek state.
+ function liftRound(key,lift){
+   const v=$('video',key),frame=document.createElement('canvas')
+   lift.classList.add('roundLift')
+   lift.append(frame)
+   const draw=()=>{
+     const size=Math.min(v.videoWidth,v.videoHeight)
+     if(!size||!frame.isConnected)return
+     frame.width=frame.height=Math.min(size,640)
+     frame.getContext('2d').drawImage(v,(v.videoWidth-size)/2,(v.videoHeight-size)/2,size,size,0,0,frame.width,frame.height)
+   }
+   roundLift={key,draw,resume:!v.paused,preload:v.preload}
+   v.pause()
+   if(v.readyState>=2)draw()
+   else{
+     // Metadata-only previews (including data saver) may still need a frame.
+     v.addEventListener('loadeddata',draw,{once:true})
+     v.preload='auto'
+     if(!v.src)getUrl(msg(key.dataset.note).file).then(url=>{
+       if(frame.isConnected&&!v.src)v.src=url
+     }).catch(()=>{if(frame.isConnected)announce('Не удалось загрузить видеосообщение')})
+   }
+ }
+ function releaseRoundLift(resume){
+   if(!roundLift)return
+   const {key,draw,resume:wasPlaying,preload}=roundLift,v=$('video',key)
+   roundLift=null
+   v.removeEventListener('loadeddata',draw)
+   if(v.preload!==preload)v.preload=preload
+   if(!resume||!wasPlaying||!key.isConnected||document.hidden||destroyed||rec?.active()||host.isCallActive?.())return
+   if(v.muted?key.hasAttribute('data-visible')&&!reduced():playingRound===key)v.play().catch(()=>{})
+ }
+ function moveRoundLift(node,from,to,ms){
+   if(!from.width||!to.width)return
+   const dx=(from.left+from.right-to.left-to.right)/2,dy=(from.top+from.bottom-to.top-to.bottom)/2
+   motion(node,[{transform:'translate('+dx+'px,'+dy+'px) scale('+from.width/to.width+')'},{transform:'none'}],ms)
+ }
  function anchorMenu(bub,initial=false){
-   const layer=$('.overlay'),context=$('.context'),b=bub.getBoundingClientRect(),s=layer.getBoundingClientRect()
+   const layer=$('.overlay'),context=$('.context'),b=(roundLift?.key||bub).getBoundingClientRect(),s=layer.getBoundingClientRect()
    const right=context.classList.contains('right'),opt=$('.opt'),lift=$('.lifted')
    const h=s.height,w=s.width
-   const side=h<475&&w>=550
+   const side=h<475&&w>=550&&!(roundLift&&paletteOpen)
    context.classList.toggle('side',side)
    context.style.width=Math.min(w-24,side?610:Math.max(352,b.width))+'px'
    opt.hidden=paletteOpen
    palette(menuId)
    const e=$('.emoji')
-   const roomForLift=h-42-e.offsetHeight-(side||paletteOpen?0:Math.min(opt.scrollHeight,h*.61))
-   lift.style.maxHeight=Math.min(188,Math.max(58,roomForLift))+'px'
-   lift.classList.toggle('truncated',lift.scrollHeight>lift.clientHeight+1)
+   if(roundLift){
+     // Preserve the entire circle. On short screens the action list can scroll.
+     const stacked=!side&&!paletteOpen
+     const space=h-24-e.offsetHeight-(stacked?20:10)
+     const menu=stacked?Math.min(opt.scrollHeight,Math.max(48,space-120)):0
+     lift.style.width=Math.max(0,Math.floor(Math.min(b.width,space-menu)))+'px'
+   }else{
+     const roomForLift=h-42-e.offsetHeight-(side||paletteOpen?0:Math.min(opt.scrollHeight,h*.61))
+     lift.style.maxHeight=Math.min(188,Math.max(58,roomForLift))+'px'
+     lift.classList.toggle('truncated',lift.scrollHeight>lift.clientHeight+1)
+   }
    const x=(right?b.right-context.offsetWidth:b.left)-s.left
    const y=b.top-s.top-lift.offsetTop
    context.style.left=Math.max(12,Math.min(w-context.offsetWidth-12,x))+'px'
@@ -1323,7 +1581,8 @@ function mountTeam(root,service,host={}){
    const end=lift.getBoundingClientRect()
    const dx=right?b.right-end.right:b.left-end.left
    const dy=b.top-end.top
-   motion(lift,[{transform:'translate3d('+dx+'px,'+dy+'px,0)'},{transform:'none'}],305)
+   if(roundLift)moveRoundLift(lift,b,end,305)
+   else motion(lift,[{transform:'translate3d('+dx+'px,'+dy+'px,0)'},{transform:'none'}],305)
    motion(e,[{transform:'translateY(12px) scale(.74)',opacity:0},{transform:'translateY(-2px) scale(1.015)',opacity:1,offset:.7},{transform:'none',opacity:1}],330)
    motion(opt,[{transform:'translateY(-12px) scale(.78)',opacity:0},{transform:'none',opacity:1}],290,{delay:35,fill:'backwards'})
    $$('.opt button').forEach((el,i)=>motion(el,[{transform:'translateY(-4px)',opacity:0},{transform:'none',opacity:1}],180,{delay:62+17*i,fill:'backwards'}))
@@ -1344,13 +1603,17 @@ function mountTeam(root,service,host={}){
    layer.innerHTML=`<section class="context ${m.author===me?'right':''}" role="dialog" aria-modal="true" aria-label="Действия с сообщением">
     <div class="emoji glass scroll"></div><div class="lifted tail ${m.author===me?'self':''}" inert></div>
     <div class="opt glass scroll">${choices.map(([act,ic,text])=>btn(act+':'+mid,text,icon(ic,20)+text,act==='delete'?'danger':act==='pick'?'pickAction':'')).join('')}</div></section>`
-   const twin=bub.cloneNode(true)
-   $('.bubbleActions',twin)?.remove()
-   for(const el of $$('[data-action],input,img',twin)){
-     el.removeAttribute('data-action');el.removeAttribute('data-seek');el.removeAttribute('data-img')
+   const note=$('.roundNote',bub),lift=$('.lifted')
+   if(note)liftRound(note,lift)
+   else{
+     const twin=bub.cloneNode(true)
+     $('.bubbleActions',twin)?.remove()
+     for(const el of $$('[data-action],input,img',twin)){
+       el.removeAttribute('data-action');el.removeAttribute('data-seek');el.removeAttribute('data-img')
+     }
+     twin.style.width=bub.offsetWidth+'px'
+     lift.append(twin)
    }
-   twin.style.width=bub.offsetWidth+'px'
-   $('.lifted').append(twin)
    bub.closest('.line').classList.add('menuSource')
    anchorMenu(bub,true)
    $('.inbox').inert=true;$('main').inert=true;$('.hubPane').inert=true;$('.hubDock').inert=true
@@ -1412,7 +1675,7 @@ function mountTeam(root,service,host={}){
         if(old.id===id)reset=true
       }
    }
-   db=state;me=db.me
+   db=state;me=db.me;validatePlayback()
    host.onIdentity?.(get(me))
    themes.valid();themes.refresh()
    if(profile.active())profile.update()
@@ -1465,7 +1728,7 @@ function mountTeam(root,service,host={}){
   nonce=nonce||uid()
   presence.idle();sending=true;input.readOnly=true;$('.compose').classList.add('sending');fit()
   try{
-    if(draft&&!draft.remote)draft.remote=await service.upload(id,draft.file,draft.voice,draft.duration)
+    if(draft&&!draft.remote)draft.remote=await service.upload(id,draft.file,draft.voice,draft.duration,draft.round)
     if(destroyed||gen!==sceneGeneration||actor!==me||id!==rid)return
     await service.act(editId?{op:'edit',room:rid,id:editId,text}:{op:'send',room:rid,text,nonce,reply,file:draft?.remote?.id,attachment:draft?.remote})
     if(rid!==id||destroyed||actor!==me||gen!==sceneGeneration)return
@@ -1508,21 +1771,32 @@ function mountTeam(root,service,host={}){
  }
  async function media(mid,save){
    const m=msg(mid);if(!m?.file||rec?.active())return
-   const gen=sceneGeneration,f=m.file,url=await getUrl(f)
+   if(!save&&type(m.file)==='audio')return play(mid)
+   const gen=sceneGeneration,f=m.file,rid=id,url=await getUrl(f)
    if(gen!==sceneGeneration||destroyed||!msg(mid)?.file)return
    if(save){
      const a=document.createElement('a');a.href=url;a.download=f.name;a.rel='noopener';a.click();return
    }
    const tag=type(f)==='image'?'img':type(f)
    if(!['img','video','audio'].includes(tag))return
-   stopTrack()
    dialog('media',f.name,`<div class="preview"><${tag} controls playsinline src="${esc(url)}" ${tag==='img'?'alt="'+esc(f.name)+'"':''}>${tag==='img'?'':'</'+tag+'>'}</div>${btn('save:'+mid,'Сохранить',icon('Download',18)+'Сохранить','groupBtn')}`)
+   if(tag==='video'){
+     const v=$('.overlay .preview video'),current=playback.current()
+     if(current?.room===rid&&current.id===m.id&&current.owned){
+       if(url!==current.media.src&&url.startsWith('blob:'))URL.revokeObjectURL(url)
+       playback.attach(current.media,v)
+       current.media.controls=true
+       blobUrls.set(f.id,current.media.src)
+     }
+     const video=$('.overlay .preview video')
+     video.onplay=()=>{if(video.isConnected&&rid===id)playback.video(rid,m,video)}
+   }
  }
  async function route(a,k,z,node){
    if(destroyed||busy||sending||leaving||!db)return
    const r=room(),m=msg(k)
    if(groupProfile.editing()&&node&&!node.closest('.gpEditor,.gpEditing'))closeOverlay()
-   if(modal==='options'&&a!=='palette')closeOverlay()
+   if(modal==='options'&&a!=='palette'&&a!=='copy')closeOverlay(a==='close'||a==='react')
    if(profile.active()&&(
      (hub.page()==='contacts'&&['newDirect','dm'].includes(a))||
      (node?.closest('.inbox')&&!['kind','clearFind','pickRoom','editRooms'].includes(a))
@@ -1572,7 +1846,7 @@ function mountTeam(root,service,host={}){
    }
    case 'myAccount':
      callProfile.release();profile.release()
-     accountDialog({dialog,db,me,get,esc,btn,icon,ava,root,act,announce,allowExternal:externalSharing});break
+     accountDialog({dialog,db,me,get,esc,btn,icon,ava,root,act,announce,copyText});break
    case 'contact':openPerson(k,false,node);break
    case 'archiveMore':
      dialog('archiveActions','Архив',btn('archiveEdit','Выбрать чаты',icon('CircleCheck',20)+'Выбрать чаты','groupBtn')+
@@ -1740,11 +2014,11 @@ function mountTeam(root,service,host={}){
     if(n.getBoundingClientRect().top<$('.feed').getBoundingClientRect().top)$('.feed').scrollTop+=n.getBoundingClientRect().top-pos
     n.scrollIntoView({block:'nearest'});break
    }
+   case 'round':await toggleRound(node);break
    case 'play':await play(+k);break
    case 'rate':
-     if(track?.id===+k){
-      rate=rate===1?1.5:rate===1.5?2:1
-      track.audio.playbackRate=rate;updatePlay();haptic()
+     if(track?.room===id&&track.id===+k){
+      playback.cycle()
       motion(node,[{transform:'scale(.86)'},{transform:'scale(1.07)',offset:.55},{transform:'scale(1)'}],190)
      }
      break
@@ -1776,7 +2050,12 @@ function mountTeam(root,service,host={}){
    }
    case 'react':await act('react',{id:+k,emoji:z});pulseReaction(+k,z);break
    case 'options':options(+k);break
-   case 'copy':await navigator.clipboard.writeText(m.text||m.file.transcript);announce('Скопировано');break
+   case 'copy':
+     if(modal!=='options'||menuId!==+k||!m||m.deleted)return
+     await copyText(node,m.text||m.file?.transcript,announce,()=>{
+       if(modal==='options'&&menuId===+k&&!paletteOpen)route('close').catch(fail)
+     })
+     break
    case 'edit':
      if(fileDraft)return announce('Сначала завершите отправку вложения')
      remember();editing=+k;reply=null;$('.entry').value=m.text;fit();renderRef();$('.entry').focus();break
@@ -1791,19 +2070,19 @@ function mountTeam(root,service,host={}){
     hub.render()
     callProfile.update()
     profile.renderActions()
-    if(host.isCallActive?.())profile.pause()
-    const r=room()
-    if(!r)return
-    const mic=$('.compose .mic'),active=!!host.isCallActive?.()
+    const active=!!host.isCallActive?.()
+    if(active){profile.pause();stopTrack()}
+    if(!room())return
     if(active&&rec?.active())rec.cancel()
-    if(mic)mic.disabled=active
+    const mic=$('.compose .mic');if(mic)mic.disabled=active
  }
  function clicked(e){
     if(e.target.closest('.callMount,.callProfile,.profileScreen,.themeStage'))return
 
     if(rails.intercept(e))return
     const line=e.target.closest('.feed .line')
-    if(marked.size&&line&&!busy&&!sending){togglePick(+line.dataset.mid);return}
+    if(marked.size&&line&&!busy&&!sending){e.preventDefault();togglePick(+line.dataset.mid);return}
+    if(e.target.closest('a.messageLink,.roundSeek,.roundDial'))return
     const node=e.target.closest('[data-action]')
     if(!node){
       if(e.target===$('.overlay')||e.target.matches('.context')){closeOverlay();readLast()}
@@ -1843,6 +2122,7 @@ function mountTeam(root,service,host={}){
    destroyed=true;leaving?.cancel();host.destroy?.();sequence++;unsub?.();service.dispose?.();clearInterval(reloadTimer);clearTimeout(notimer);release()
    resetPages();storage.clear();history.clear();events.abort();root.replaceChildren()
  }
+ const copyText=wireClipboard({root,signal:events.signal,allowExternal:externalSharing,announce})
  const dissolve=wireDissolve({root,signal:events.signal,reduced})
  const presence=wirePresence({service,signal:events.signal,uid})
  const themes=wireChatThemes({root,service,signal:events.signal,icon,esc,ava,role,lastSeen,actor:()=>me,room,act,haptic,reduced,motion,stopTrack,allowLocal:externalSharing,showRoom,onDone(){readLast();host.onChange?.({page:id?"dialog":hub.page(),role:get(me).role})}})

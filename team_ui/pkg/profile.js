@@ -29,8 +29,8 @@ async function profilePicture(file){
 
 // An employee has one profile, regardless of which section opened it.
 // Browsing it never marks a thread read or creates an empty conversation.
-function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,summary,type,day,now,bytes,duration,motion,signal,
-  stopTrack,announce,haptic,fail,allowExternal,canCall,select,dial,saveContact,openThread,themePicker,searchThread,clearThread,onReturn}){
+function wirePerson({root,copyText,service,host,getData,icon,esc,btn,ava,role,lastSeen,summary,type,day,now,bytes,duration,motion,signal,
+  playback,announce,haptic,fail,allowExternal,canCall,select,dial,saveContact,openThread,themePicker,searchThread,clearThread,onReturn}){
  let page,uid,actor,library,layer,session=0,lastBatch='',archive=[],records=[],version='',origin,actionBusy=false,token=0,before=0,hintTimer,fromChat=false
  const $=s=>page?.querySelector(s)
  const data=()=>getData()
@@ -49,7 +49,7 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
    if(!page)return
    const old=page,focus=origin,lib=library
    session++;token++;editor=null;clearTimeout(hintTimer)
-   lib?.pause();library=null;page=null;uid=null;origin=null;version=lastBatch=''
+   library=null;page=null;uid=null;origin=null;version=lastBatch=''
    records=[];archive=[];actionBusy=false;layer='';before=0
    old.inert=true
    if(old.classList.contains('directoryProfile'))select(null)
@@ -58,7 +58,7 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
    const anim=animate&&motion(old,[{transform:old.style.transform||'translateX(0)'},{transform:'translateX(102%)'}],270)
    const done=finishExit=()=>{
      if(finishExit!==done)return
-     finishExit=null;old.remove();lib?.destroy()
+     finishExit=null;lib?.destroy();old.remove()
      if(animate&&!forTheme&&!page&&!root.querySelector('.tsActive')&&focus?.isConnected&&!focus.closest('[inert]'))focus.focus({preventScroll:true})
    }
    if(!signal.aborted&&!forTheme)onReturn()
@@ -82,7 +82,8 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
    return true
  }
  function contactMarkup(user){
-   const line=(k,title,val)=>control(k,'Скопировать · '+title+' · '+val,'<span>'+title+'</span><b>'+esc(val)+'</b>'+icon('Copy',18),'profileDataLine')
+   const glyph=icon('Copy',18)
+   const line=(k,title,val)=>control(k,'Скопировать · '+title+' · '+val,'<span>'+title+'</span><b>'+esc(val)+'</b>'+glyph,'profileDataLine')
    const handle=String(user.username||'').trim().replace(/^@/,''),code=String(user.staffCode??'')
    return (handle?line('username','Имя пользователя','@'+handle):'')+(code?line('staffCode','Код сотрудника',code):'')+
      (user.contact?.note?'<div class="profileDataLine personNote"><span>Личная заметка</span><b>'+esc(user.contact.note)+'</b></div>':'')
@@ -308,7 +309,7 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
    release()
    openThread(id,rid,mid).catch(fail)
  }
- async function action(key){
+ async function action(key,button){
    if(!page||actionBusy)return
    const gen=session,user=person(),r=room()
    switch(key){
@@ -329,7 +330,8 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
       library.pause();await dial(uid,key);return
     case 'staffCode':case 'username':{
       const value=key==='staffCode'?String(user.staffCode??''):user.username?'@'+user.username.replace(/^@/,''):''
-      return staffCopy(value,allowExternal,t=>{if(session===gen)hint(t)})
+      $('.profileHint').hidden=true
+      return copyText(button,value,hint)
     }
     case 'confirmClear':{
       if(!r||layer!=='clear'||!before)return
@@ -371,13 +373,13 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
  function open(id,fromThread=false,source=document.activeElement){
    if(!data()?.users.some(u=>u.id===id)||data().me===id)return
    const base=root.querySelector('.layout'),directory=base.dataset.view==='contacts'
-   if(page){
+   const replacing=!!page
+   if(replacing){
      if(!directory||actionBusy||!base.querySelector('.hubDetail').clientWidth)return
      if(uid===id)return
      release()
    }
    actor=data().me;uid=id;fromChat=fromThread;session++;origin=source
-   stopTrack()
    // The sidebar and the dock remain usable while this detail is visible.
    if(!directory){
      covered=base.querySelector('.groupProfile:not([inert])')||base.querySelector('main')
@@ -404,14 +406,14 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
      if(e.target===$('.profileShade')&&!actionBusy)dismiss()
      if(!node)return
      e.stopPropagation()
-     action(node.dataset.profile).catch(err=>{if(page)hint(err?.message||'Действие недоступно')})
+     action(node.dataset.profile,node).catch(err=>{if(page)hint(err?.message||'Действие недоступно')})
    }
    el.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();back()}}
    edge(el)
-   library=wireShared({el:$('.personLibrary'),service,icon,esc,btn,day,now,bytes,duration,type,jump:go,fail:()=>hint('Не удалось открыть вложение'),announce:hint,haptic,stopTrack,allowExternal})
+   library=wireShared({el:$('.personLibrary'),service,icon,esc,btn,day,now,bytes,duration,type,jump:go,fail:()=>hint('Не удалось открыть вложение'),haptic,playback,roomId:()=>room()?.id,allowExternal})
    update()
    $('.profileBack').focus({preventScroll:true})
-   motion(el,[{transform:'translateX(100%)'},{transform:'none'}],290)
+   if(!replacing)motion(el,[{transform:'translateX(100%)'},{transform:'none'}],290)
  }
  signal.addEventListener('abort',()=>release(),{once:true})
  return {open,back,active,update,release,renderActions,pause:()=>library?.pause()}

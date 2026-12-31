@@ -61,7 +61,7 @@
 #amt .profileDataLine{flex-direction:column;align-items:flex-start;gap:2px;min-height:63px;width:100%;padding:10px 27px 10px 0;position:relative;font-size:13px;font-weight:400;color:var(--muted)}
 #amt .profileDataLine+.profileDataLine{border-top:1px solid #ffffff15}
 #amt .profileDataLine b{font-size:16px;font-weight:450;letter-spacing:-.24px;color:var(--pBlue);overflow-wrap:anywhere;line-height:1.32}
-#amt .profileDataLine svg{position:absolute;right:1px;color:var(--pBlue);top:calc(50% - 9px)}
+#amt .profileDataLine>.copyGlyph{position:absolute;right:1px;top:calc(50% - 9px);color:var(--pBlue)}
 #amt .profileLibraryNotice:not(:empty){text-align:center;font-size:14px;color:#a5a5b1;padding:20px 10px}
 #amt .profileShade{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:var(--glass-veil);padding:12px}
 #amt .profileShade.more{background:#05050b37}

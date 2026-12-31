@@ -4,7 +4,7 @@
    Значки: Lucide (ISC) — лицензия в team_ui/pkg/LUCIDE-LICENSE. */
 (function(){
 "use strict";
-const CSS="#amt{\n --ribbons:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22520%22%20height%3D%22800%22%20viewBox%3D%220%200%20520%20800%22%20fill%3D%22none%22%20stroke%3D%22%23f8c17e%22%20stroke-width%3D%220.62%22%20stroke-opacity%3D%220.14%22%3E%3Cpath%20d%3D%22M%20560%20120%20C%20210%20280%20370%20580%20-30%20560%22/%3E%3Cpath%20d%3D%22M%20563%20125%20C%20221%20285%20360%20577%20-32%20566%22/%3E%3Cpath%20d%3D%22M%20566%20130%20C%20232%20290%20350%20574%20-34%20572%22/%3E%3Cpath%20d%3D%22M%20569%20135%20C%20243%20295%20340%20571%20-36%20578%22/%3E%3Cpath%20d%3D%22M%20572%20140%20C%20254%20300%20330%20568%20-38%20584%22/%3E%3Cpath%20d%3D%22M%20575%20145%20C%20265%20305%20320%20565%20-40%20590%22/%3E%3Cpath%20d%3D%22M%20578%20150%20C%20276%20310%20310%20562%20-42%20596%22/%3E%3Cpath%20d%3D%22M%20581%20155%20C%20287%20315%20300%20559%20-44%20602%22/%3E%3Cpath%20d%3D%22M%20584%20160%20C%20298%20320%20290%20556%20-46%20608%22/%3E%3Cpath%20d%3D%22M%20587%20165%20C%20309%20325%20280%20553%20-48%20614%22/%3E%3Cpath%20d%3D%22M%20590%20170%20C%20320%20330%20270%20550%20-50%20620%22/%3E%3Cpath%20d%3D%22M%20593%20175%20C%20331%20335%20260%20547%20-52%20626%22/%3E%3Cpath%20d%3D%22M%20596%20180%20C%20342%20340%20250%20544%20-54%20632%22/%3E%3Cpath%20d%3D%22M%20599%20185%20C%20353%20345%20240%20541%20-56%20638%22/%3E%3Cpath%20d%3D%22M%20602%20190%20C%20364%20350%20230%20538%20-58%20644%22/%3E%3Cpath%20d%3D%22M%20605%20195%20C%20375%20355%20220%20535%20-60%20650%22/%3E%3Cpath%20d%3D%22M%20608%20200%20C%20386%20360%20210%20532%20-62%20656%22/%3E%3Cpath%20d%3D%22M%20611%20205%20C%20397%20365%20200%20529%20-64%20662%22/%3E%3Cpath%20d%3D%22M%20614%20210%20C%20408%20370%20190%20526%20-66%20668%22/%3E%3Cpath%20d%3D%22M%20617%20215%20C%20419%20375%20180%20523%20-68%20674%22/%3E%3Cpath%20d%3D%22M%20620%20220%20C%20430%20380%20170%20520%20-70%20680%22/%3E%3Cpath%20d%3D%22M%20623%20225%20C%20441%20385%20160%20517%20-72%20686%22/%3E%3Cpath%20d%3D%22M%20626%20230%20C%20452%20390%20150%20514%20-74%20692%22/%3E%3Cpath%20d%3D%22M%20629%20235%20C%20463%20395%20140%20511%20-76%20698%22/%3E%3Cpath%20d%3D%22M%20632%20240%20C%20474%20400%20130%20508%20-78%20704%22/%3E%3Cpath%20d%3D%22M%20635%20245%20C%20485%20405%20120%20505%20-80%20710%22/%3E%3Cpath%20d%3D%22M%20638%20250%20C%20496%20410%20110%20502%20-82%20716%22/%3E%3Cpath%20d%3D%22M%20641%20255%20C%20507%20415%20100%20499%20-84%20722%22/%3E%3Cpath%20d%3D%22M%20644%20260%20C%20518%20420%2090%20496%20-86%20728%22/%3E%3Cpath%20d%3D%22M%20647%20265%20C%20529%20425%2080%20493%20-88%20734%22/%3E%3Cpath%20d%3D%22M%20650%20270%20C%20540%20430%2070%20490%20-90%20740%22/%3E%3Cpath%20d%3D%22M%20653%20275%20C%20551%20435%2060%20487%20-92%20746%22/%3E%3C/svg%3E\");\n --detail-edge:clamp(12px,3.8cqw,16px);\n --bg:#0b0b0e;--page:#0b0b10;--header:#1c1c1e;--surface:#1c1c20;--text:#fafafa;--muted:#a5a5ae;--line:#ffffff17;\n --blue:#609cff;--action:#5088ef;--red:#ff7378;--green:#50d49e;\n --title-size:18px;--title-weight:600;--label-weight:500;--panel-radius:29px;--menu-radius:25px;\n --halo:inset 0 1px 0 #ffffff46,inset .7px 0 1px #ffffff20,inset 0 -1px 0 #ffffff17,inset -.6px 0 1px #ffffff18,0 4px 14px #0001;\n --message-size:18px;--team-list:clamp(300px,38%,393px);\n font:400 15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.24px;color:var(--text);color-scheme:dark;isolation:isolate;\n background:var(--bg);height:100%;width:100%;min-width:0;display:block;position:relative;overflow:hidden;\n -webkit-font-smoothing:antialiased;container:amteam / size;-webkit-tap-highlight-color:transparent;text-size-adjust:100%;-webkit-text-size-adjust:100%\n}\n#amt *,#amt *::before,#amt *::after{box-sizing:border-box}\n#amt [hidden]{display:none!important}\n#amt :is(h1,h2,h3,h4,p){margin:0;color:inherit;line-height:1.26}\n#amt :is(button,input,textarea){font:inherit;color:inherit;letter-spacing:inherit;margin:0;padding:0;background:none;border:0;min-width:0;box-shadow:none}\n#amt button{appearance:none;display:flex;align-items:center;justify-content:center;text-align:inherit;gap:8px;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:opacity .15s,background-color .2s,transform .23s cubic-bezier(.15,.8,.25,1)}\n#amt button:active{transform:scale(.966);opacity:.78}\n#amt button:disabled{opacity:.42}\n#amt :is(input,textarea){font-size:16px;caret-color:var(--blue);line-height:22px}\n#amt :is(input,textarea)::placeholder{color:#a7a3b0;opacity:1}\n#amt :focus-visible{outline:2px solid var(--blue);outline-offset:-1px}\n#amt :is(.find,.write):focus-within{box-shadow:inset 0 0 0 1px #609cff4a}\n#amt :is(.find,.write) :focus-visible{outline:none}\n#amt svg{display:block;flex:none;vertical-align:middle}\n#amt span,#amt div{min-width:0}\n#amt .scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;overflow-anchor:none}\n#amt .scroll::-webkit-scrollbar{display:none}\n#amt .ell{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}\n#amt .col{flex:1;display:flex;flex-direction:column;align-items:stretch;gap:2px}\n#amt .row{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:21px}\n#amt .ic{width:44px;height:44px;border-radius:50%;flex:none}\n/* One frosted material. Use a solid counterpart if filtering is unavailable.\n   Only the inner rim catches light. The centre has no painted highlights. */\n#amt{\n --glass-fill:#2b2b30;--glass-day:#f6f6f8;--glass-filter:none;\n --glass-rim:inset 0 1px 1px #ffffff38,inset 0 -.8px 1px #ffffff1c,inset 0 0 0 .6px #ffffff12;\n --glass-depth:var(--glass-rim),0 5px 19px #00000029,0 1px 4px #0001;\n --glass-veil:#07070b47\n}\n@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){\n #amt{\n   --glass-fill:rgba(56,56,62,.64);--glass-day:rgba(255,255,255,.72);\n   --glass-filter:blur(21px) saturate(135%) brightness(.86)\n }\n}\n@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt{--glass-fill:#303035;--glass-day:#fafafa;--glass-filter:none;--glass-veil:#06060b9c}\n}\n#amt :is(.glass,.gpGlass,.fdMenu,.fdSheet,.panel,.invTray,.themeTray,.roomUndo,.note,.profileHint,.teamPlaceholder,.shTabs,.callFilter,.folderScroll,.folderNew){\n background:var(--glass-fill);box-shadow:var(--glass-depth);\n -webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter)\n}\n\n/* Folder management and wallpaper preview share one material. An inset\n   tint on the frosted parent keeps nested glass from blurring text twice. */\n#amt :is(.fdSheet,.fePage,.themeTray){\n --inset-fill:rgba(255,255,255,.065);\n --inset-rim:inset 0 1px 1px #ffffff1f,inset 0 0 0 .65px #ffffff0f;\n --tool-fill:rgba(255,255,255,.105);\n --tool-rim:var(--glass-rim),inset 0 -2px 6px #ffffff08,0 2px 6px #0002;\n font-synthesis:none\n}\n#amt :is(.fdHead,.feBar,.themeTopbar) h2{\n font-size:17px;font-weight:var(--title-weight);line-height:1.24;letter-spacing:-.3px;text-align:center\n}\n#amt :is(.fdHead .fdTool,.feBar .feRound,.themeTopbar button){\n width:44px;height:44px;border-radius:50%;background:var(--tool-fill);box-shadow:var(--tool-rim);\n -webkit-backdrop-filter:none;backdrop-filter:none\n}\n#amt :is(.fdGroup,.feGroup,.fdContent .fdCode,.fdFind,.feFind .feField){\n background:var(--inset-fill);box-shadow:var(--inset-rim)\n}\n#amt :is(.fdHead .fdAccent,.feBar .feDone,.themeTray .themeApply,.fdContent .fdSend){\n color:white;background:var(--action);background:color-mix(in srgb,var(--action) 92%,transparent);\n box-shadow:var(--tool-rim)\n}\n#amt :is(.fdHead .fdTool,.feBar .feRound,.themeTopbar button,.themeTray .themeApply,.fdContent .fdSend):active{\n transform:scale(.955);opacity:1;box-shadow:var(--tool-rim),inset 0 0 0 50px #ffffff13\n}\n#amt.pointerInput :is(.fdLayer,.themeStage) button:focus-visible{outline:none}\n@media (prefers-reduced-motion:reduce){\n #amt :is(.fdHead .fdTool,.feBar .feRound,.themeTopbar button,.themeTray .themeApply,.fdContent .fdSend):active{transform:none}\n}\n#amt .gold{color:var(--blue)}\n#amt .danger{color:var(--red)!important}\n#amt .quiet{background:#ffffff0d}\n#amt .layout{display:flex;position:relative;width:100%;height:100%;overflow:hidden}\n#amt .inbox,#amt .room{position:relative;flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding-top:var(--team-top,env(safe-area-inset-top,0px));padding-bottom:var(--team-bottom,env(safe-area-inset-bottom,0px))}\n#amt .inbox{background:radial-gradient(ellipse at 29% -17%,#32282e 0%,transparent 42%),#111016}\n#amt .ibhead{display:flex;align-items:center;justify-content:space-between;padding:18px 17px 15px 20px}\n#amt h1{font-size:30px;font-weight:770;letter-spacing:-1.45px}\n#amt .find,#amt .field{display:flex;gap:8px;align-items:center;border-radius:23px;background:#ffffff0d;height:42px;flex:none;margin:0 16px 9px;padding:0 14px;color:var(--muted);box-shadow:inset 0 0 0 1px #ffffff07}\n#amt .find input{flex:1;color:var(--text);background:transparent}\n#amt .rows{padding:3px 8px 18px;flex:1}\n#amt .chatRow{width:100%;text-align:left;gap:13px;position:relative;min-height:75px;padding:11px 12px 11px 10px;border-radius:21px}\n#amt .chatRow::after{content:'';position:absolute;bottom:0;left:71px;right:13px;height:1px;background:var(--line)}\n#amt .chatRow:last-child::after{display:none}\n#amt .chatRow strong,#amt .identity strong{font-weight:600;font-size:17px;line-height:21px;letter-spacing:-.32px}\n#amt .chatRow .prv{font-size:13.6px;color:#aca7b6}\n#amt .chatRow.hasUnread .prv{color:#efebf3}\n#amt .prv em{color:var(--blue);font-style:normal}\n#amt .count{display:grid;place-items:center;color:white;background:var(--action);height:20px;min-width:20px;padding:0 5px;border-radius:20px;font-size:11.5px;font-weight:770}\n#amt time{font-weight:520;font-size:11.5px;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:4px;color:var(--muted);white-space:nowrap}\n#amt time svg,#amt .hasUnread time{color:var(--blue)}\n#amt .ava{width:var(--av);height:var(--av);display:grid;place-items:center;flex:none;border-radius:50%;font-weight:670;font-size:calc(var(--av)*.38);background-size:301% 301%;box-shadow:inset 0 0 0 1px #fff2}\n#amt .ava.ga{\n color:white;font-weight:550;letter-spacing:-.03em;line-height:1;\n background:linear-gradient(to bottom,var(--face-top),var(--face-end));\n box-shadow:inset 0 .7px 1.2px #ffffff38,inset 0 0 0 .5px #ffffff12\n}\n#amt .ava.ga.tone0{--face-top:#e69971;--face-end:#c9635c}\n#amt .ava.ga.tone1{--face-top:#7baffb;--face-end:#4f6adc}\n#amt .ava.ga.tone2{--face-top:#e48cba;--face-end:#b359a5}\n#amt .ava.ga.tone3{--face-top:#58c6b6;--face-end:#288885}\n#amt .ava.ga.tone4{--face-top:#ac98f7;--face-end:#7255c6}\n#amt .tone0{background:linear-gradient(148deg,#735a41,#3b2b26);color:#ffe0a6}\n#amt .tone1{background:linear-gradient(148deg,#476270,#222942);color:#cee1ff}\n#amt .tone2{background:linear-gradient(148deg,#765264,#3f263b);color:#ffcbe3}\n#amt .tone3{background:linear-gradient(148deg,#51796d,#1f3638);color:#bbf6dd}\n#amt .tone4{background:linear-gradient(148deg,#696091,#362a52);color:#e0d4ff}\n#amt .room{isolation:isolate;background:radial-gradient(ellipse at 83% 15%,#4b3830 0%,#30232a77 32%,transparent 68%),radial-gradient(ellipse at 0% 85%,#2d273b 0%,transparent 69%),#141419}\n#amt .paper{position:absolute;inset:0;z-index:-1;background:var(--ribbons) center/cover no-repeat;opacity:.63;pointer-events:none}\n/* Keep the title centered in the conversation, independent of the back badge. */\n#amt header{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;padding:8px clamp(10px,3.8cqw,16px);min-height:65px;flex:none;container:chatHeader / inline-size}\n#amt header>.glass{height:44px;color:#fff;border-radius:24px}\n#amt .back{grid-column:1;justify-self:start;min-width:44px;gap:0}\n#amt .back:has(.backCount:not([hidden])){padding-inline:6px 10px}\n#amt .back svg{stroke-width:2.3}\n#amt .backCount{background:white;color:#101013;min-width:21px;padding-inline:5px;border-radius:12px;font-size:13px;font-weight:550;line-height:18px;text-align:center;letter-spacing:-.25px;font-variant-numeric:tabular-nums}\n#amt .identity{grid-column:2;justify-self:center;--side:50px;--available:calc(100cqi - 2 * var(--side));width:max-content;min-width:min(178px,var(--available));max-width:min(330px,var(--available));padding-inline:10px;text-align:center}\n#amt .back:has(.backCount:not([hidden]))+.identity{--side:var(--back-side,85px)}\n#amt .identity .col{gap:0;flex:0 1 auto}\n#amt .identity strong{line-height:20px}\n#amt .identity small{font-size:12px;font-weight:400;line-height:15px;letter-spacing:-.1px;color:#b1b1b7}\n#amt .chatAvatar{grid-column:3;justify-self:end;width:44px;overflow:hidden}\n#amt .chatAvatar .ava{font-size:17px;font-weight:600}\n@container chatHeader (max-width:348px){\n #amt header .back:has(.backCount:not([hidden])){padding-inline:3px 7px}\n #amt header .back svg{width:22px}\n #amt header .backCount{font-size:12px;padding-inline:4px}\n #amt .identity{--back-side:72px;padding-inline:6px}\n}\n@container chatHeader (max-width:305px){\n #amt header .backCount{display:none}\n #amt header .back:has(.backCount:not([hidden])){width:44px;padding:0}\n #amt .identity{--back-side:50px;padding-inline:4px}\n}\n#amt small{font-size:12px;color:#b9b4be;line-height:1.35}\n\n#amt .blank{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:13px;min-height:120px;color:var(--muted);font-size:14px;min-width:0;padding:21px;margin:auto}\n#amt .blank svg{color:var(--blue)}\n#amt .feed{flex:1;display:flex;flex-direction:column;padding:8px 14px 14px;-webkit-mask-image:linear-gradient(transparent,black 10px,black calc(100% - 5px),transparent);mask-image:linear-gradient(transparent,black 10px,black calc(100% - 5px),transparent);-webkit-touch-callout:none;touch-action:pan-y}\n#amt .feed>*{flex:none}\n#amt .older,#amt .day{align-self:center;color:#d4d1de;font-size:13px;font-weight:600;margin:6px 0 12px}\n#amt .day:first-child{margin-top:auto;padding-top:8px}\n#amt .line{display:flex;position:relative;flex-direction:column;align-items:flex-start;margin-top:3px;max-width:100%}\n#amt .line.isGroup:not(.self){padding-left:34px}\n#amt .line.self{align-items:flex-end}\n#amt .line.start{margin-top:7px}\n#amt .miniav{position:absolute;left:0;bottom:1px}\n#amt .bub{position:relative;padding:7px 10px;display:flow-root;font-size:var(--message-size);font-weight:400;line-height:22px;letter-spacing:-.28px;max-width:min(85%,450px);min-width:62px;overflow-wrap:anywhere;white-space:normal;background:linear-gradient(115deg,#35323f,#302f39);box-shadow:inset 0 1px 0 #ffffff0c,0 2px 3px #0000000e;border-radius:18px;transition:transform .19s;user-select:none;-webkit-user-select:none}\n#amt .self .bub{background:linear-gradient(125deg,#74543a,#614331);color:#fff7ea}\n#amt .tail.self .bub{border-bottom-right-radius:7px}\n#amt .tail:not(.self) .bub{border-bottom-left-radius:7px}\n#amt .room .line.tail:after{content:'';position:absolute;bottom:0;left:-5px;width:13px;height:13px;pointer-events:none;background:var(--tBubble,#282634);clip-path:path('M5 0 C5 6 4 10 0 13 Q9 13 13 9 L13 0 Z')}\n#amt .room .line.tail.self:after{left:auto;right:-5px;scale:-1 1;background:var(--tEnd,#625de6)}\n#amt .room .line.tail.isGroup:not(.self):after,#amt .room.selecting .line.tail:not(.self):after{left:29px}\n#amt .author{display:block;line-height:1.15;color:var(--blue);font-size:14px;font-weight:600;margin-bottom:3px}\n#amt .bub time{float:right;gap:2px;margin:7px 0 -1px 6px;font-size:12px;font-weight:400;letter-spacing:-.1px;color:#c3becb;line-height:15px}\n#amt .bub time svg{width:16px;height:15px;stroke-width:2.2}\n#amt .self time{color:#efd3b2}\n#amt .bubbleActions{position:absolute;width:25px;height:24px;opacity:0;pointer-events:none;top:3px;left:calc(100% + 1px)}\n#amt .self .bubbleActions{left:auto;right:calc(100% + 1px)}\n#amt .bubbleActions:focus-visible,#amt .line:hover .bubbleActions{opacity:.7;pointer-events:auto}\n/* The avatar and the read receipt belong to different people. Keep them separate. */\n#amt .messageMeta{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;margin-top:6px}\n#amt .bub .messageMeta time{margin:0;flex:none}\n#amt .reactions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}\n#amt .react{height:30px;flex:none;gap:4px;padding:3px 9px;border-radius:20px;color:inherit;background:#ffffff1a;position:relative}\n#amt .react.mine{background:#ffffff35}\n#amt .react .reactionIcon{display:grid;place-items:center;width:22px;font-size:18px;line-height:22px;letter-spacing:0}\n#amt .react .ava{font-size:12px;box-shadow:none}\n#amt .react .ava+.ava{margin-left:-11px;box-shadow:0 0 0 1.5px #292736}\n#amt .self .react .ava+.ava{box-shadow:0 0 0 1.5px var(--tEnd,#615fec)}\n#amt .react b{font-size:14px;font-weight:550;padding-inline:1px}\n#amt .bub:has(.messageMeta){padding-bottom:4px}\n#amt .bub:has(.media) .messageMeta{margin:5px 4px 0}\n#amt .bub .forwarded{color:inherit;opacity:.8;font-weight:500;line-height:16px}\n#amt .bub.voice{width:276px;max-width:calc(100% - 12px);padding:11px 8px 8px 10px;border-radius:17px}\n#amt .bub.voice:has(.messageMeta){padding-bottom:4px}\n#amt .audioRow{display:flex;align-items:center;gap:9px;height:44px;padding-left:1px}\n#amt .audioRow .play{width:44px;height:44px;flex:none;position:relative;border-radius:50%;background:#fff;color:var(--tBubble,#2a2934)}\n#amt .self .play{color:var(--tStart,#6861ed)}\n#amt .play svg{fill:currentColor;stroke-width:1}\n#amt .rail{flex:1;min-width:0;position:relative;align-self:stretch;padding:6px 6px 0 0}\n#amt .rail input{position:absolute;inset:0;width:100%;opacity:0;height:100%}\n#amt .rail:focus-within{outline:1px solid currentColor;border-radius:8px}\n#amt .rail small{font-size:12px;line-height:15px;display:block;margin-top:3px;font-variant-numeric:tabular-nums;letter-spacing:0;color:var(--tMuted,#bdbacc)}\n#amt .peaks{height:16px;display:flex;align-items:flex-end;justify-content:space-around;gap:1px}\n#amt .peaks i{background:currentColor;opacity:.5;width:2px;min-width:0;border-radius:3px}\n#amt .peaks i.heard{opacity:1}\n#amt .audioRow .letters,#amt .audioRow .rate{flex:none;align-self:flex-start;position:relative;min-width:30px;height:30px;margin-top:-3px;border-radius:10px;font-size:13px;font-weight:550;letter-spacing:-.3px;color:inherit;background:#ffffff1f}\n#amt .audioRow .rate{width:35px;animation:teamDot .22s ease-out}\n#amt .audioRow :is(.letters,.rate):after{content:'';position:absolute;inset:-6px -4px}\n#amt .audioRow .letters.on{background:#ffffff30}\n#amt .transcript{margin:7px 2px 0 0;padding-top:7px;border-top:1px solid #ffffff30;color:inherit}\n#amt .asr{display:inline-block;margin-top:6px;font-size:12px;line-height:15px;color:inherit;opacity:.75}\n#amt .bub.voice>time{margin:4px 0 0 6px}\n#amt .bub.voice>.audioRow+time{position:relative;margin:-15px 0 0;z-index:1}\n#amt .self .bub.voice .rail small,#amt .self .bub.voice time{color:#ffffffbf}\n#amt .self .bub.voice time svg{color:#fff}\n#amt .bub.voice .messageMeta time{margin-right:-3px;margin-bottom:-1px}\n#amt .quote{display:flex;flex-direction:column;align-items:stretch;position:relative;gap:2px;margin:1px 0 7px;font-size:12px;background:#140e1829;border-radius:9px;padding:6px 9px 6px 11px;max-width:100%;width:100%;text-align:left}\n#amt .quote:before{content:'';width:3px;background:var(--blue);border-radius:8px;position:absolute;inset:4px auto 4px 2px}\n#amt .quote strong{font-weight:700;color:var(--blue)}\n#amt .quote .ell{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}\n#amt .media{border-radius:12px;width:208px;max-width:100%;height:156px;overflow:hidden;background:#100e18aa;position:relative}\n#amt .media img{display:block;width:100%;height:100%;object-fit:cover}\n#amt .file{max-width:100%;text-align:left;gap:9px;padding:5px 0;font-size:13px}\n#amt .bub:has(.media){padding:6px}\n#amt .bub:has(.media) time{margin:3px 4px 0}\n#amt .bub:has(.media) .words{display:block;padding:5px}\n#amt .toBottom{display:none;position:absolute;bottom:88px;right:16px;background-color:#393440c9;z-index:1}\n#amt .toBottom.show{display:flex}\n#amt footer{padding:5px 12px 14px;position:relative;background:linear-gradient(transparent,#100d1966);flex:none}\n#amt .compose{display:flex;align-items:flex-end;gap:8px}\n#amt .write{flex:1;border-radius:24px;padding:12px 17px;display:flex;min-height:46px;background-color:#635b6b33}\n#amt .recording :is(.plus,.write,.send){display:none}\n#amt .entry{font-size:var(--message-size);font-weight:400;letter-spacing:-.28px;width:100%;display:block;resize:none;scrollbar-width:none;max-height:116px;align-self:center}\n#amt .compose .ic{width:46px;height:46px}\n#amt .send{background:linear-gradient(140deg,#ffe6be,#eec285);color:#322212}\n#amt .send svg{stroke-width:2.5}\n#amt .sending .send{opacity:.6;animation:teamPulse 1s infinite alternate}\n#amt .mic{color:var(--blue)}\n#amt .plus svg{transition:transform .22s}\n#amt .plus.turned svg{transform:rotate(45deg)}\n#amt .ref{display:flex;align-items:center;gap:11px;font-size:13px;margin:0 3px 10px;padding-left:9px}\n#amt .ref>svg,#amt .ref strong{color:var(--blue)}\n#amt .attach{display:flex;gap:6px;padding:12px 0 0;animation:teamIn .22s ease-out}\n#amt .attach button{flex-direction:column;flex:1;gap:7px;font-size:12px;font-weight:600;background:#ffffff0c;border-radius:19px;padding:15px 0 13px}\n#amt .attach svg{color:var(--blue)}\n#amt .overlay{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:var(--glass-veil);padding:14px}\n/* Put the veil on its own layer. An ancestor filter would cut the panel\n   off from the colours of the conversation behind it. */\n#amt .overlay:not(.invStage)::before{\n content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;\n -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)\n}\n#amt .panel{display:flex;flex-direction:column;max-height:100%;width:min(100%,410px);border-radius:var(--panel-radius);padding:14px 15px 17px;animation:teamIn .23s ease-out;overflow:hidden}\n#amt .small .panel{width:min(100%,365px)}\n#amt .panelTop{display:flex;align-items:center;justify-content:space-between;padding:0 0 13px 6px;gap:10px}\n#amt .panel h2{flex:1;font-size:var(--title-size);font-weight:var(--title-weight);letter-spacing:-.34px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}\n#amt .panel .find,#amt .panel .field{margin:0 0 11px;height:44px}\n#amt .field{color:var(--text)}\n#amt .panel .field{padding-inline:16px;background:#10101468}\n#amt .person,#amt .groupBtn{width:100%;justify-content:flex-start;gap:12px;padding:8px 4px;text-align:left;min-height:46px}\n#amt .person strong{font-size:15.5px}\n#amt .person small{font-size:12px}\n#amt .groupBtn{font-weight:630;color:var(--blue);padding-left:11px;border-radius:13px;flex:none}\n#amt .groupBtn>svg:nth-child(2){margin-left:auto}\n#amt .panel :is(.person,.groupBtn):hover{background-color:#ffffff08}\n#amt .pickerFoot{padding-top:10px;display:grid;gap:6px}\n#amt .pickerFoot small{color:#dcd3c4;text-align:center;white-space:pre-wrap}\n#amt .pickerFoot small:empty{display:none}\n#amt .select{width:23px;height:23px;display:grid;place-items:center;border-radius:50%;box-shadow:inset 0 0 0 1.4px #ffffff37}\n#amt .chosen{color:white;background:var(--action)}\n#amt .primary,#amt .choices button{min-height:47px;font-size:16px;letter-spacing:-.24px;padding:0 11px;font-weight:var(--label-weight);border-radius:30px}\n#amt .primary{background:var(--action);color:white;box-shadow:inset 0 1px 1px #fff3}\n#amt .choices{display:flex;gap:8px;padding-top:14px}\n#amt .choices button{flex:1}\n#amt .member{display:flex;align-items:center}\n#amt .panel h4{font-size:13px;margin:16px 4px 5px;color:var(--muted)}\n#amt .panel p{font-size:14px;color:#bcb6c5;padding:0 5px}\n#amt .invite,#amt .hero{text-align:center;padding:4px 1px 14px}\n#amt .invite+.invite{padding-top:17px;border-top:1px solid var(--line)}\n#amt .panel h3{font-size:21px;letter-spacing:-.8px;margin:9px 0 4px;overflow-wrap:anywhere}\n#amt :is(.invite,.hero) .ava{margin:auto}\n#amt .preview{min-height:0;overflow:hidden}\n#amt .preview :is(img,video,audio){display:block;width:100%;max-height:60dvh;object-fit:contain;border-radius:17px}\n#amt .anchored{padding:0}\n#amt .context{position:absolute;width:min(274px,93%);max-height:calc(100% - 16px);overflow:auto;display:flex;align-items:flex-start;flex-direction:column;gap:6px;animation:teamIn .19s ease-out;transform-origin:top left}\n#amt .context.right{align-items:flex-end;transform-origin:top right}\n#amt .emoji,#amt .opt{border-radius:23px;padding:5px}\n#amt .emoji{display:flex;width:100%;flex:none}\n#amt .emoji button{font-size:23px;height:44px;flex:1;border-radius:50%}\n#amt .picked{background:#ffffff29}\n#amt .opt{width:196px;flex:none}\n#amt .opt button{justify-content:flex-start;padding:0 14px;gap:13px;width:100%;height:44px;border-radius:18px}\n#amt .opt button:hover{background:#ffffff12}\n#amt .note{position:absolute;z-index:9;left:50%;bottom:18%;transform:translateX(-50%);width:max-content;max-width:86%;font-size:14px;text-align:center;border-radius:20px;padding:10px 16px;}\n#amt .newMessage{animation:teamIn .24s cubic-bezier(.2,.8,.3,1)}\n#amt .blink .bub{animation:teamPulse .65s ease-in-out alternate 2}\n@keyframes teamPulse{to{box-shadow:inset 0 0 0 2px #efd2a9a8}}\n@keyframes teamIn{from{opacity:0;transform:translateY(7px) scale(.972)}to{opacity:1;transform:none}}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .inbox{flex:0 0 var(--team-list);border-right:1px solid var(--line)}\n #amt .back{display:none}\n #amt .chatRow.active{background:linear-gradient(125deg,#fbd69b1c,#ffffff09);box-shadow:inset 0 0 0 1px #ebb06320}\n #amt .active:after{display:none}\n #amt .feed{padding-inline:clamp(16px,3cqw,42px)}\n}\n@container amteam (width < 700px) or (aspect-ratio < 1/1){\n #amt .layout:not(.inside) .room,#amt .inside .inbox{display:none}\n #amt .inside:is(.revealing,.enteringRoom) .inbox{position:absolute;inset:0;display:flex;pointer-events:none}\n #amt .inside:is(.revealing,.enteringRoom) .room{box-shadow:-7px 0 25px #06050935}\n #amt .chatRow{min-height:78px}\n #amt .feed{padding-inline:10px}\n #amt .panel{max-height:100%;padding-bottom:14px}\n}\n@container amteam (max-width:354px){\n #amt footer{padding-inline:8px}\n #amt :is(.bub,.entry){font-size:17px}\n #amt .panel{padding:10px}\n}\n@media(prefers-reduced-motion:reduce){#amt *,#amt *::before,#amt *::after{transition:none!important;animation:none!important}}\n@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt .overlay:not(.invStage)::before{display:none}\n}\n\n\n#amt .ava[style*=\"background-image\"]{background-size:301% 301%;background-repeat:no-repeat}\n#amt .words,#amt .transcript{white-space:pre-wrap;overflow-wrap:anywhere}\n#amt .feed{padding-bottom:11px}\n#amt .glass{border:0}\n#amt .chatRow .prv{letter-spacing:-.14px}\n#amt .newMessage{transform-origin:10% 100%}\n#amt .newMessage.self{transform-origin:90% 100%}\n#amt button:focus-visible{outline-offset:-2px}\n#amt .person{border-radius:16px;padding-inline:7px}\n#amt .groupBtn{overflow-wrap:anywhere}\n#amt .bub.image,#amt .bub.video,#amt .bub.file{max-width:85%}\n#amt .people .person small{line-height:1.3}\n#amt .feed:has(.blank){justify-content:center}\n#amt .offline{color:inherit}\n#amt.offline .ibhead h1:after{content:'Нет связи';display:block;color:var(--red);font-size:11px;letter-spacing:0}\n@media (hover:none){#amt .bubbleActions:not(:focus-visible){display:none}}\n@media (hover:hover){#amt button{cursor:pointer}#amt button:disabled{cursor:default}}\n@media (max-height:490px){#amt .panel{padding-block:7px}#amt .panelTop{padding-bottom:4px}#amt .panel .find,#amt .panel .field{margin-bottom:4px;height:40px}#amt .panel .people{min-height:50px}#amt .panel .pickerFoot{padding-top:4px}#amt .overlay{padding:5px}#amt header{min-height:52px;padding-block:4px}#amt footer{padding-bottom:5px}#amt .ibhead{padding-block:6px}}\n\n/* Pointer, trackpad and touch motion inside the conversation. */\n#amt .feed{touch-action:pan-y pinch-zoom;overflow-x:hidden;overscroll-behavior-x:none}\n#amt .scroll,#amt .panelTop{-webkit-user-select:none;user-select:none}\n#amt .scroll :is(input,textarea){-webkit-user-select:text;user-select:text}\n#amt .panelTop{touch-action:none}\n#amt .bub img{-webkit-user-drag:none}\n#amt .bub,#amt .line.tail:after{transition:transform .32s cubic-bezier(.16,.96,.25,1.15)}\n#amt .tugging .bub,#amt .line.tail.tugging:after{transition:none;transform:translate3d(var(--shift,0px),0,0)}\n#amt .line.self.tail.tugging:after{transform:translate3d(calc(-1 * var(--shift,0px)),0,0)}\n#amt .pullCue{position:absolute;height:32px;width:32px;display:grid;place-items:center;pointer-events:none;border-radius:50%;background:#ffffff19;color:#fff4e0;box-shadow:var(--halo);transition:background .12s,color .12s}\n#amt .pullCue.ready{color:white;background:var(--action)}\n#amt .likePop::before{content:'❤️'}\n#amt .likePop{position:absolute;inset:auto 0 0;display:grid;place-content:center;font-size:23px;pointer-events:none;filter:drop-shadow(0 2px 6px #4c152f4a)}\n#amt .revealing{background-color:var(--bg)}\n#amt .revealing .room{pointer-events:none}\n#amt.grabbing,#amt.grabbing *{cursor:grabbing!important}\n#amt.grabbing .line .bubbleActions,#amt .line.tugging .bubbleActions{visibility:hidden}\n@media (hover:hover) {\n #amt .bub,#amt .panelTop h2{cursor:grab}\n}\n\n/* A short tap demonstrates a press and release entirely inside the microphone. */\n#amt .compose:has(.recKey){position:relative}\n#amt .recHint{\n  position:absolute;right:0;bottom:0;width:1px;height:1px;overflow:hidden;\n  clip-path:inset(50%);white-space:nowrap;pointer-events:none\n}\n#amt .recKey[hidden]+.recHint,#amt .recKey:disabled+.recHint{display:none}\n#amt .recKey .recCue{\n  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--blue,#609cff)\n}\n#amt .recCue circle{\n  fill:currentColor;fill-opacity:.14;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;\n  stroke-dasharray:100;stroke-dashoffset:24\n}\n#amt .recKey.isHinting>svg:not(.recCue){position:relative;z-index:1}\n@media(prefers-reduced-motion:no-preference){\n  #amt .recKey.recArming>svg{transform:translateY(.6px) scale(.91);transition:transform .12s ease-out}\n  #amt .recKey.isHinting>svg:not(.recCue){animation:recPressDemo 1.8s cubic-bezier(.27,.75,.32,1) both}\n  #amt .recCue circle{animation:recHoldArc 1.8s linear both}\n}\n@keyframes recPressDemo{\n  0%{transform:translateY(.6px) scale(.91)}\n  9%{transform:translateY(-.45px) scale(1.09)}\n  22%,51%{transform:translateY(.65px) scale(.9)}\n  62%{transform:translateY(-.5px) scale(1.08)}\n  75%,100%{transform:none}\n}\n@keyframes recHoldArc{\n  0%{stroke-dashoffset:96;opacity:0}\n  8%{stroke-dashoffset:82;opacity:1}\n  28%{stroke-dashoffset:31}\n  51%,62%{stroke-dashoffset:13;opacity:1}\n  86%,100%{stroke-dashoffset:10;opacity:0}\n}\n/* The recorder occupies the same row and button slots as the composer. */\n#amt .recHost{\n  --rec-panel:#2c2e3eed;--rec-control:#272735ed;--rec-ink:#fff;--rec-secondary:#c7c9d6;\n  --rec-action:#4288f3;--rec-edge:inset 0 0 0 .7px #ffffff26,inset 0 1px 1px #ffffff0f;\n  position:relative;display:flex;align-items:center;flex:1;min-width:0;height:46px;color:var(--rec-ink);\n  user-select:none;-webkit-user-select:none\n}\n#amt .recHost[hidden]{display:none}\n#amt .recStrip,#amt .recWait{\n  display:flex;align-items:center;gap:8px;flex:1;height:46px;min-width:0;padding:0 16px;\n  background:var(--rec-panel);box-shadow:var(--rec-edge);border-radius:24px\n}\n#amt .recWait{justify-content:center;color:var(--rec-secondary);font-size:14px}\n#amt .recHost button{width:46px;height:46px;flex:none;position:relative;border-radius:50%;color:inherit}\n#amt .recHost .recTrash{\n  margin-right:8px;background:var(--rec-control);box-shadow:var(--rec-edge);\n  transition:margin .21s ease,opacity .14s,transform .2s ease\n}\n#amt .recTrash:active{color:#ff6868}\n#amt .recDot{flex:none;width:8px;height:8px;background:#ff5959;border-radius:50%;animation:recPulse 1.15s ease-in-out infinite}\n#amt .recHost time{font-size:16px;line-height:20px;font-variant-numeric:tabular-nums;font-weight:450;letter-spacing:-.3px;color:inherit}\n#amt .recWave{display:flex;align-items:flex-end;justify-content:space-between;flex:1;min-width:0;gap:1px;height:20px;margin:0 0 0 4px;overflow:hidden;color:var(--rec-secondary)}\n#amt .recWave i{flex:0 1 2.4px;height:2px;min-width:0;border-radius:2px;background:currentColor;transition:height .095s linear}\n#amt .recHost .recPlay{width:44px;height:44px;margin-inline:-11px -3px;color:var(--rec-control)}\n#amt .recPlay::before{content:'';position:absolute;inset:5px;border-radius:50%;background:var(--rec-ink)}\n#amt .recPlay svg{position:relative;fill:currentColor;stroke-width:1}\n#amt .recPlay[aria-label=\"Прослушать запись\"] svg{margin-left:2px}\n#amt .recRail{flex:1}\n#amt .recRail .recWave{height:16px;margin:0;color:inherit}\n#amt .recRail .recWave i:not(.recPlayed){opacity:.5}\n#amt .recRail time{display:block;color:var(--rec-secondary);font-size:12px;line-height:14px;letter-spacing:0;margin-top:2px}\n#amt .recKey{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}\n#amt .room .compose .recKey:is([data-rec=\"recording\"],[data-rec=\"preview\"]){\n  color:white;background:#4288f3;box-shadow:inset 0 1px 0 #ffffff35;opacity:1\n}\n#amt .recKey[data-rec=\"preview\"] svg{stroke-width:2.4}\n#amt .recKey[data-rec=\"recording\"] svg{display:none}\n#amt .stopShape{width:16px;height:16px;background:currentColor;border-radius:4px}\n#amt .recHold+.recKey[data-rec=\"recording\"]{transform:translateY(calc(-19px * var(--rise,0))) scale(1.16);transition:transform .12s ease-out}\n#amt .recPress+.recKey[data-rec=\"recording\"] svg{display:block}\n#amt .recPress+.recKey .stopShape{display:none}\n#amt .recHold+.recKey::before{\n  content:'';position:absolute;inset:0;background:#478dff35;border-radius:50%;pointer-events:none;\n  transform:scale(calc(1.12 + .18 * var(--level,0)));transition:transform .14s ease-out\n}\n/* The finger stays on the microphone. Lift to close the shackle or pull left to discard. */\n#amt .recSwipeHint,#amt .recLock{display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0}\n#amt .recSwipeHint{\n  font-size:14px;white-space:nowrap;letter-spacing:-.2px;color:var(--rec-secondary);\n  width:0;flex:none;overflow:hidden;margin-left:-8px;transition:width .2s,opacity .18s,margin .2s,color .15s\n}\n#amt .recHold .recTrash{margin-right:-46px;opacity:0;pointer-events:none;visibility:hidden;transform:scale(.75)}\n#amt .recHold .recSwipeHint{margin-left:0;width:94px;opacity:1;transform:translateX(calc(-9px * var(--pull,0)))}\n#amt .recSwipe .recSwipeHint{color:#ff7777}\n#amt .recLock{\n  position:absolute;bottom:calc(100% + 15px);right:-51px;width:40px;height:62px;\n  background:var(--rec-control);box-shadow:var(--rec-edge),0 3px 8px #0001;border-radius:21px;\n  flex-direction:column;gap:6px;transform-origin:50% 100%;transform:translateY(7px) scale(.8);\n  transition:opacity .15s,transform .2s ease-out\n}\n#amt .recLock .shackle{transform:translateY(-1px) rotate(-23deg);transform-origin:6px 9px;transition:transform .16s}\n#amt .recHold .recLock{opacity:1;height:calc(62px - 19px * var(--lift,0));bottom:calc(100% + 15px + 19px * var(--lift,0));gap:calc(6px - 6px * var(--lift,0));transform:translateY(calc(-5px * var(--lift,0))) scale(calc(1 + .07 * var(--lift,0)))}\n#amt .recHold .recLock svg:last-child{height:calc(15px - 15px * var(--lift,0));opacity:calc(.85 - .7 * var(--lift,0))}\n#amt .recLocked .recLock{height:43px;bottom:calc(100% + 34px);animation:recLocked .32s ease-out both}\n#amt .recLocked .shackle{transform:none}\n#amt .recLocked .recLock svg:last-child{display:none}\n/* Keep the waveform in its original slot throughout the Support bin animation. */\n#amt .recTrash svg{overflow:visible;transform-origin:50% 80%}\n#amt .recLid{transform-box:view-box;transform-origin:4.5px 6.5px;transition:transform .22s ease-out}\n@media(hover:hover) and (prefers-reduced-motion:no-preference){\n  #amt .recHost:not(.recClear) .recTrash:hover .recLid{transform:rotate(-19deg)}\n}\n#amt .recClear{pointer-events:none}\n#amt .recClear .recStrip{background:transparent;box-shadow:none;transition:background .16s,box-shadow .16s}\n#amt .recHost.recClear .recTrash{\n  color:#ffb3ad;background:transparent;box-shadow:none;transform:none;\n  transition:none;opacity:1;visibility:visible;z-index:2\n}\n#amt .room[data-wallpaper$=\"-day\"] .recClear .recTrash{color:#c63236}\n#amt .recClear .recLid{transition:none}\n#amt .recClear .recTrash::before{\n  content:\"\";position:absolute;inset:0;border-radius:inherit;background:#ff938a1f;\n  animation:recBinHalo 505ms ease-out both\n}\n#amt .recClear .recWave{position:relative;overflow:visible;z-index:3;pointer-events:none}\n#amt .recWave .recFold{\n  position:absolute;top:0;display:flex;align-items:flex-end;justify-content:space-between;\n  height:100%;pointer-events:none;transform-origin:center\n}\n#amt .recFold i{flex:none;transition:none}\n#amt .recClear :is(.recDot,time,.recPlay,.recLock,.recSwipeHint),#amt .recClear+.recKey{\n  animation:recRecede 135ms cubic-bezier(.2,.8,.24,1) forwards\n}\n#amt .recHold.recClear .recDot{visibility:hidden}\n@keyframes recRecede{to{opacity:0;transform:translateY(2px) scale(.75)}}\n@keyframes recBinHalo{\n  0%{transform:scale(.95);opacity:.6}\n  36%{transform:scale(1.03);opacity:1}\n  74%{transform:scale(.94);opacity:.85}\n  100%{transform:scale(1.18);opacity:0}\n}\n@keyframes recLocked{0%,55%{opacity:1;background:var(--rec-action);color:white;transform:translateY(-5px) scale(1.04)}100%{opacity:0;transform:translateY(1px) scale(.82)}}\n@keyframes recPulse{50%{opacity:.48}}\n#amt .room[data-wallpaper$=\"-day\"] .recHost{--rec-panel:#fff;--rec-control:#fff;--rec-ink:#192136;--rec-secondary:#606b83;--rec-edge:inset 0 0 0 .7px #25488622,0 1px 4px #25488614}\n@media(prefers-reduced-motion:reduce){\n  #amt .recHost,#amt .recHost *,#amt .recKey[data-rec],#amt .recKey[data-rec]::before{animation:none!important;transition:none!important}\n  #amt .recHold+.recKey::before{display:none}\n}\n\n/* Presence and activity share a single, stable line. */\n#amt .ava.online{position:relative;overflow:visible}\n#amt .ava.online::after{content:'';position:absolute;bottom:2%;right:2%;width:21%;height:21%;background:#76e3b2;border-radius:50%;box-shadow:0 0 0 2.4px #262129;animation:teamDot .26s ease-out}\n#amt .onlineText{color:#8edfc3}\n#amt .who{min-height:15px}\n#amt .live{display:flex;align-items:center;gap:6px;min-width:0;color:#81b4ff;font-weight:400}\n#amt .who .live{justify-content:center;gap:5px;color:#91baff}\n#amt .who .live>.ell{display:flex;align-items:center;gap:3px}\n#amt .liveAuthor{flex:0 1 auto}\n#amt .live i{display:flex;align-items:center;justify-content:center;gap:2px;height:15px;flex:none}\n#amt .live u{width:3.3px;height:3.3px;border-radius:4px;background:currentColor;animation:teamTyping 1.15s ease-in-out infinite}\n#amt .live.recLive i{gap:1.5px}\n#amt .live.recLive u{height:6px;width:1.7px;animation:teamSpeaking .94s ease-in-out infinite}\n#amt .recLive u:nth-child(even){height:10px}\n#amt .recLive u:nth-child(3){height:12px}\n#amt .recLive u:nth-child(4){animation-delay:-.71s}\n#amt .recLive u:nth-child(5){animation-delay:-.17s}\n#amt .live u:nth-child(2){animation-delay:-.86s}\n#amt .live u:nth-child(3){animation-delay:-.65s}\n#amt .recLive u:nth-child(2){animation-delay:-.51s}\n#amt .recLive u:nth-child(3){animation-delay:-.24s}\n@keyframes teamDot{from{transform:scale(.3);opacity:.2}}\n@keyframes teamTyping{0%,55%,100%{opacity:.55;transform:none}25%{opacity:1;transform:translateY(-2px)}}\n@keyframes teamSpeaking{0%,100%{transform:scaleY(.5)}26%{transform:scaleY(1)}54%{transform:scaleY(.36)}76%{transform:scaleY(.77)}}\n/* Lift a single message from the feed. Keep the visual copy inert. */\n#amt .feed .line.menuSource{visibility:hidden}\n#amt .context .emoji{max-width:352px}\n#amt .overlay.anchored{animation:teamDim .18s ease-out}\n@keyframes teamDim{from{opacity:0}}\n#amt .anchored .context{width:352px;max-height:calc(100% - 24px);gap:10px;overflow:visible;animation:none;align-items:flex-start}\n#amt .anchored .context.right{align-items:flex-end}\n#amt .context .emoji{padding:4px;display:grid;grid-template-columns:repeat(var(--cols,7),minmax(0,1fr));place-items:center;flex:none;border-radius:30px;position:relative;max-height:55%;transform-origin:20% 100%}\n#amt .context .emoji.expanded{border-radius:24px;flex:0 1 auto}\n#amt .emoji button{width:100%;height:44px;font-size:26px;line-height:1;text-align:center;border-radius:24px;position:relative}\n#amt .emoji button span{display:block;transition:transform .23s cubic-bezier(.15,.83,.31,1.35)}\n#amt .emoji .moreEmoji::before{content:'';position:absolute;inset:calc(50% - 15px);border-radius:50%;background:#ffffff21}\n#amt .emoji .moreEmoji svg{stroke-width:2.6;position:relative}\n#amt .emoji button.picked{background:#609cff20}\n#amt .context .emoji.expanded .moreEmoji{grid-column:var(--cols);grid-row:1}\n#amt .context .lifted{max-width:100%;min-height:34px;flex:0 1 auto;position:relative;overflow:hidden;border-radius:18px 18px 18px 6px}\n#amt .context .lifted.self{border-radius:18px 18px 6px 18px}\n#amt .lifted.truncated{mask-image:linear-gradient(black calc(100% - 19px),transparent);-webkit-mask-image:linear-gradient(black calc(100% - 19px),transparent)}\n#amt .context .lifted .bub{max-width:100%;pointer-events:none;box-shadow:inset 0 1px #ffffff16}\n#amt .context .opt{width:min(222px,100%);padding:6px;flex:0 1 auto;min-height:48px;transform-origin:12% 0%;border-radius:var(--menu-radius);position:relative;overflow-x:hidden}\n#amt .context.right .opt,#amt .context.right .emoji{transform-origin:88% 0}\n#amt .opt button{font-size:15.5px;letter-spacing:-.3px;gap:14px;min-height:44px;position:relative;border-radius:18px;font-weight:var(--label-weight);transition:background .12s,transform .15s}\n#amt .opt button svg{stroke-width:1.75}\n#amt .opt button.danger{color:#ff807b!important}\n#amt .opt .pickAction{margin-top:7px}\n#amt .opt .pickAction::before{content:'';position:absolute;inset:-4px 14px auto;height:1px;background:#ffffff25}\n#amt .anchored .side{display:grid;grid-template-columns:minmax(0,1fr) 211px;grid-template-rows:auto minmax(0,1fr);align-content:start;place-items:start;gap:10px 16px}\n#amt .side .emoji{max-height:calc(100cqh - 118px);width:100%}\n#amt .side .lifted{grid-row:2;grid-column:1}\n#amt .side .opt{width:100%;grid-row:1/3;grid-column:2;max-height:calc(100cqh - 32px)}\n#amt .anchored .side.right{align-items:start}\n#amt .side.right .lifted{justify-self:end}\n#amt .side:has(.expanded){grid-template-columns:1fr;max-width:350px}\n@media (hover:hover){\n #amt .context .emoji button:hover span{transform:translateY(-3px) scale(1.24)}\n #amt .opt button:hover{background:#ffffff17}\n #amt .targets .person:hover,#amt .pinBar button:hover{background:#ffffff0b}\n}\n/* Pin strip, forwarding destinations and batch actions. */\n#amt .pinBar,#amt .pinnedItem{display:flex;gap:6px;align-items:center}\n#amt .pinBar{margin:0 12px 4px;flex:none;border-radius:15px;background:#92baff10;box-shadow:inset 0 0 0 1px #80afff10;min-height:48px}\n#amt .pinBar button,#amt .pinnedItem button{border-radius:14px;min-height:44px}\n#amt .pinJump{flex:1;padding:5px 10px 6px;text-align:left;justify-content:flex-start;gap:9px}\n#amt .pinJump i{width:2.5px;height:30px;border-radius:1.5px;background:var(--blue);flex:none}\n#amt .pinJump .col{gap:0;font-size:13px;color:#ded9df}\n#amt .pinJump b{font-size:12px;color:var(--blue);letter-spacing:-.1px}\n#amt .pinList{min-width:44px;padding-inline:12px;color:var(--blue);font-size:13px}\n#amt .pinnedItem{padding:5px 0}\n#amt .pinnedItem+.pinnedItem{border-top:1px solid var(--line)}\n#amt .pinnedItem .pinJump strong{font-size:14px;color:var(--blue)}\n#amt .forwarded,#amt .sourceLine{display:flex;gap:5px;align-items:center;color:var(--blue);font-size:12px;font-weight:670;line-height:18px;padding-bottom:3px}\n#amt .sourceLine{margin:0 5px 10px;gap:8px;font-size:13px;color:#d9d4df}\n#amt .sourceLine svg{color:var(--blue)}\n#amt .targets .select{flex:none}\n#amt .targets .select svg{opacity:0;transform:scale(.45);transition:transform .2s,opacity .2s}\n#amt .targets .chosen svg{opacity:1;transform:scale(1)}\n#amt .pickerFoot .primary:disabled{opacity:.48}\n#amt .batch{display:flex;align-items:center;gap:5px;padding:4px 12px 12px;flex:none;animation:teamIn .27s ease-out}\n#amt .batch strong{flex:1;font-size:13px;text-align:center;font-weight:630;white-space:nowrap;font-variant-numeric:tabular-nums}\n#amt .forwardMany{border-radius:26px;background:var(--action);color:white;font-weight:var(--label-weight);font-size:14px;padding:0 14px;height:44px}\n#amt .selecting footer{display:none}\n#amt .selecting .line{padding-left:34px;transition:background-color .19s;isolation:isolate}\n#amt .selecting .miniav,#amt .selecting .bubbleActions{display:none}\n#amt .selecting .line .bub,#amt .selecting .reactions{pointer-events:none;cursor:default}\n#amt .selecting .line:not(.self) .bub{animation:teamChoose .24s cubic-bezier(.14,.83,.3,1)}\n#amt .selecting .line.isPicked:before{content:'';position:absolute;inset:-2px -50px;background:#609cff16;z-index:-1;animation:teamDim .18s linear}\n#amt .pickMark{height:44px;width:40px;position:absolute;left:-6px;bottom:0;animation:teamDot .23s ease}\n#amt .pickMark i{height:22px;width:22px;display:grid;place-items:center;border-radius:50%;box-shadow:inset 0 0 0 1.4px #ffffff68;transition:box-shadow .16s,background .17s}\n#amt .pickMark i svg{opacity:0;transform:scale(.4);stroke-width:2.8;transition:transform .25s cubic-bezier(.25,.91,.27,1.4),opacity .14s}\n#amt .isPicked .pickMark i{background:var(--blue);box-shadow:none}\n#amt .isPicked .pickMark i svg{opacity:1;color:#3b2b15;transform:scale(1)}\n#amt .dissolveLayer{position:absolute;overflow:hidden;pointer-events:none;z-index:2;contain:strict}\n#amt .dissolveLayer .dustSource,#amt .dissolveLayer .messageDust{position:absolute;pointer-events:none}\n#amt .dissolveLayer .bub{width:100%;max-width:none;transition:none}\n#amt .dissolveLayer .messageDust{z-index:1}\n@keyframes teamChoose{from{transform:translateX(-22px)}}\n@container amteam (max-width:357px){\n #amt .batch{gap:1px;padding-inline:5px}\n #amt .batch strong{font-size:12px}\n #amt .batch .forwardMany{padding-inline:10px;font-size:13px;gap:5px}\n #amt .batch .ic{width:42px}\n #amt .emoji button{font-size:23px}\n}\n@container amteam (max-height:470px){\n #amt .pinBar{margin-block:0;min-height:40px}\n #amt .sourceLine{display:none}\n #amt .context .opt button{height:42px;min-height:42px}\n #amt .panel .targets{min-height:40px}\n}\n#amt.pointerInput :is(.opt,.emoji,.panelTop) button:focus-visible{outline:none}\n#amt .note{pointer-events:none;overflow-wrap:anywhere;box-shadow:var(--halo),0 6px 18px #120e1c44;animation:teamInNote .27s cubic-bezier(.15,.83,.3,1)}\n@keyframes teamInNote{from{opacity:0;transform:translate(-50%,7px) scale(.93)}}\n#amt .context:not(.side) .lifted::before{content:none}\n#amt .context:not(.side) .emoji:not(.expanded){overflow:visible}\n#amt .context:not(.side) .emoji:not(.expanded)::before,#amt .context:not(.side) .emoji:not(.expanded)::after{content:'';position:absolute;bottom:-5px;left:36px;width:13px;height:7px;border-radius:0 0 8px 8px;background:var(--glass-fill);box-shadow:inset 0 -1px 0 #ffffff20;pointer-events:none}\n#amt .context:not(.side) .emoji:not(.expanded)::after{bottom:-10px;left:32px;width:5px;height:5px;border-radius:50%;background:var(--glass-fill)}\n#amt .context.right:not(.side) .emoji:not(.expanded)::before{left:auto;right:36px}\n#amt .context.right:not(.side) .emoji:not(.expanded)::after{left:auto;right:32px}\n#amt .pinBar .pinJump .col,#amt .context .opt button{font-variant-numeric:tabular-nums}\n#amt .ref:not([hidden]),#amt .batch:not([hidden]){animation:teamIn .23s cubic-bezier(.15,.83,.3,1)}\n#amt .feed .react{font-variant-numeric:tabular-nums}\n#amt .selecting .line.isPicked:before{inset-inline:-10px;border-radius:18px}\n\n/* Keep the entry baseline and the two outside controls fixed as the quote opens. */\n#amt .compose .write{flex-direction:column;justify-content:center;min-width:0;box-shadow:var(--halo);transition:background-color .2s}\n#amt .compose .write:focus-within{background-color:#6e64743b;box-shadow:var(--halo),inset 0 0 0 1px #ffdaa026}\n#amt .refSpace{overflow:hidden;flex:none;margin-inline:-5px -10px}\n#amt .write .ref:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:0;padding:0 0 7px;animation:none}\n#amt .refLine{display:flex;align-items:center;gap:1px}\n#amt .refSource{display:flex;align-items:stretch;justify-content:center;flex-direction:column;flex:1;gap:1px;text-align:left;position:relative;padding-left:12px;min-height:44px;font-size:13px;letter-spacing:-.13px;line-height:1.35;color:#f5f2f6}\n#amt .refSource:before{content:'';position:absolute;inset:4px auto 4px 2px;width:3px;border-radius:4px;background:var(--blue)}\n#amt .refSource strong{font-weight:690}\n#amt .refAttachment .refSource:before{background:#e2dce697}\n#amt .refAttachment .refSource strong{color:#d8d1de}\n#amt .compose .refClose{width:44px;height:44px;color:#d4ced9;position:relative}\n#amt .refClose:before{content:'';position:absolute;inset:10px;border-radius:50%;background:#ffffff12}\n#amt .refClose svg{stroke-width:2}\n#amt .ref button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;border-radius:12px}\n#amt .compose .plus{position:relative}\n#amt .compose .plus svg{position:absolute;transition:opacity .15s,transform .28s cubic-bezier(.16,.85,.25,1)}\n#amt .plus svg:last-child{opacity:0;transform:rotate(-60deg) scale(.5)}\n#amt .plus.turned svg:first-child{opacity:0;transform:rotate(45deg) scale(.6)}\n#amt .plus.turned svg:last-child{opacity:1;transform:none}\n\n/* Each command lives on its own surface. The conversation remains visible between them. */\n#amt .selecting>header,#amt .selecting>.pinBar,#amt .selecting>.toBottom{display:none}\n#amt .batchHead,#amt .selecting>.batch{\n display:flex;align-items:center;justify-content:space-between;flex:none;gap:5px;align-self:center;\n position:relative;z-index:2;width:100%;padding:10px clamp(10px,3cqw,24px);pointer-events:none;animation:none\n}\n#amt .batchHead>* ,#amt .selecting>.batch>*{\n pointer-events:auto;background-color:#3a344271;box-shadow:var(--halo),0 4px 12px #0807101c;\n animation:amtPickIn .28s cubic-bezier(.16,.85,.25,1) backwards\n}\n#amt .batchHead>*{min-height:44px;white-space:nowrap;display:flex;align-items:center;justify-content:center;\n border-radius:99px;font-weight:595;letter-spacing:-.24px;font-size:14px;padding-inline:clamp(11px,3.8cqw,20px)}\n#amt .batchHead strong{font-variant-numeric:tabular-nums;font-weight:720;pointer-events:none;animation-delay:25ms}\n#amt .selecting>.batch{padding:9px clamp(15px,4cqw,31px) 13px}\n#amt .selecting>.batch .ic{width:49px;height:49px;--pickOffset:8px}\n#amt .selecting>.batch .ic:disabled{opacity:.42}\n#amt .selecting>.batch .ic:nth-child(2){animation-delay:22ms}\n#amt .selecting>.batch .ic:nth-child(3){animation-delay:44ms}\n#amt .selecting .line.isPicked:before{display:none}\n#amt .selecting .pickMark{height:min(44px,100%);top:0;bottom:0;margin-block:auto;left:-7px;touch-action:pan-y}\n#amt .selecting .pickMark i{height:23px;width:23px;box-shadow:inset 0 0 0 1.6px #ffffff9e}\n#amt .selecting .isPicked .pickMark i{background:#248cfc;box-shadow:inset 0 0 0 1.4px #fff}\n#amt .selecting .isPicked .pickMark i svg{color:#fff;stroke-width:3}\n@keyframes amtPickIn{from{transform:translateY(var(--pickOffset,-7px)) scale(.94);opacity:0}to{transform:none}}\n@container amteam (max-width:365px){\n #amt .batchHead{padding-inline:7px;gap:4px}\n #amt .batchHead>*{font-size:13px;padding-inline:9px}\n #amt .compose{gap:6px}\n #amt .compose .write{padding-inline:13px}\n #amt .compose .refClose{width:40px}\n #amt .refClose:before{inset:11px 9px}\n #amt .refSource{font-size:12px;padding-left:10px}\n}\n@container amteam (max-width:310px){\n #amt .batchHead>*{padding-inline:7px;font-size:12px}\n #amt .compose .ic:not(.refClose){width:44px;height:44px}\n}\n@container amteam (max-height:490px){\n #amt .batchHead,#amt .selecting>.batch{padding-block:5px}\n #amt .compose .entry{max-height:min(66px,18cqh)}\n}\n@media(prefers-reduced-motion:reduce){\n #amt .batchHead>*,#amt .selecting>.batch>*,#amt .compose .plus svg{animation:none;transition:none}\n}\n\n/* One navigation surface for the three sections. */\n#amt{--nav-bottom:max(10px,var(--team-bottom,env(safe-area-inset-bottom,0px)));--hub-pad:clamp(14px,4cqw,20px)}\n#amt .layout{background:var(--page)}\n#amt .layout:not([data-view=chats])>:is(.inbox,.room){display:none}\n#amt .layout[data-view=chats] .inbox,#amt .hubPane{background:radial-gradient(ellipse at 42% -20%,#2c283347,transparent 52%),var(--page)}\n#amt .hubPane{display:flex;flex-direction:column;position:relative;flex:1;align-items:stretch;padding-top:var(--team-top,env(safe-area-inset-top,0px));min-height:0}\n#amt .hubPane>*{width:100%;margin-inline:auto;max-width:680px}\n#amt .hubDetail,#amt .roomBase{display:none}\n/* The journal and directory keep their neutral detail pane. */\n#amt .layout.withList .hubDetail,#amt .layout:not(.inside) .room:not(.themeVacant){\n padding-block:0;\n background:radial-gradient(ellipse at 90% 0%,#7861ae10,transparent 70%),#0b0b10\n}\n#amt .teamPlaceholder{\n display:flex;align-items:center;justify-content:center;gap:8px;flex:none;\n margin:auto;width:fit-content;max-width:calc(100% - 32px);padding:10px 18px;border-radius:999px;\n font-size:15px;line-height:20px;font-weight:500;letter-spacing:-.24px;color:#ffffffda;\n pointer-events:none;user-select:none\n}\n#amt .teamPlaceholder svg{opacity:.62}\n/* Use the default chat artwork only while waiting for a conversation.\n   Nothing from the last conversation or a private photo is carried over. */\n#amt .roomBase,#amt .layout:not(.inside) .room[data-wallpaper=default]:has(>.teamPlaceholder:only-child){\n background:radial-gradient(ellipse at 12% 100%,#10152a,transparent 71%),\n            radial-gradient(ellipse at 95% 0%,#191426,transparent 70%),#08090e\n}\n#amt .roomBase::before,#amt .room[data-wallpaper=default]:has(>.teamPlaceholder:only-child)::before{\n content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;\n background:radial-gradient(ellipse closest-side,#939bbe08,#929fdf26 115%,#a5a4dd2b 175%);\n -webkit-mask:var(--motif) center/308px 308px repeat;mask:var(--motif) center/308px 308px repeat\n}\n#amt :is(.room,.roomBase)>.teamPlaceholder{\n gap:9px;padding:11px 19px;font-weight:450;letter-spacing:-.15px;color:#f2f3f9;\n --glass-depth:inset 0 1px 1px #ffffff2b,inset 0 0 0 .7px #ffffff15,0 3px 14px #0002\n}\n#amt :is(.room,.roomBase)>.teamPlaceholder svg{color:#c4d5fb;opacity:.81}\n@media (prefers-contrast:more){\n #amt .roomBase::before,#amt .room[data-wallpaper=default]:has(>.teamPlaceholder:only-child)::before{display:none}\n}\n@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt :is(.hubDetail,.room)>.teamPlaceholder{color:#fff;background:#2c2c2e;-webkit-backdrop-filter:none;backdrop-filter:none}\n #amt :is(.hubDetail,.room)>.teamPlaceholder svg{opacity:1}\n}\n\n#amt .hubPane>.callMount{position:absolute;inset:0;max-width:none;height:100%}\n#amt .layout .ibhead,#amt .hubHead{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:11px var(--hub-pad) 10px;gap:6px;min-height:65px}\n#amt .ibhead h1,#amt .hubHead h1{font-size:19px;letter-spacing:-.65px;font-weight:760;text-align:center;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}\n#amt .hubHead .ic:last-child,#amt .ibhead .ic:last-child{justify-self:end}\n#amt .hubHead .ic:first-child{justify-self:start}\n#amt .editRooms{border-radius:24px;padding:0 14px;min-height:43px;justify-self:start;font-size:14px;font-weight:620;letter-spacing:-.2px}\n#amt .editRooms[aria-pressed=true]{color:var(--blue)}\n#amt .newChat{color:white;background:linear-gradient(152deg,#70aeff,#407ef4 80%);box-shadow:var(--halo);height:43px;width:43px}\n#amt .inbox>.find,#amt .hubPane>.hubFind{background:#ffffff11;border-radius:26px;height:40px;margin-bottom:9px;justify-content:center;color:#aaa9b2;box-shadow:none}\n#amt .inbox>.find{margin-inline:var(--hub-pad)}\n#amt .hubPane>.hubFind{width:calc(100% - var(--hub-pad) * 2);max-width:calc(680px - var(--hub-pad) * 2)}\n#amt :is(.inbox,.hubPane)>.find input{width:100%;flex:none;max-width:calc(100% - 26px);transition:width .26s cubic-bezier(.15,.83,.31,1)}\n/* Empty search fields can reserve space for an invisible native clear button. */\n#amt :is(.inbox,.hubPane)>.find input:placeholder-shown::-webkit-search-cancel-button,\n#amt :is(.inbox,.hubPane)>.find input:placeholder-shown::-webkit-search-decoration{display:none}\n#amt :is(.inbox,.hubPane)>.find:not(:focus-within) input:placeholder-shown{width:3.125em}\n#amt .layout .rows,#amt .hubScroll{padding:0 0 calc(82px + var(--nav-bottom));flex:1;scroll-padding-bottom:calc(82px + var(--nav-bottom));overscroll-behavior:contain}\n#amt .hubScroll{padding-inline:var(--hub-pad)}\n#amt .layout .inbox{padding-bottom:0}\n#amt .chatRow{padding:9px var(--hub-pad);border-radius:0;min-height:79px;gap:12px;--face:56px;touch-action:pan-y;transition:background .22s}\n#amt .chatRow:active,#amt .hubLine .hubPerson:active{background:#ffffff0b;transform:none;opacity:1}\n#amt .chatRow:after{left:calc(var(--face) + var(--hub-pad) + 12px);right:0;background:#ffffff1a;transform:scaleY(.7)}\n#amt .chatRow>.ava{--av:var(--face)!important}\n#amt .chatRow .ava.online:after,#amt .hubPane .ava.online:after{box-shadow:0 0 0 2px var(--page);background:#50d49e}\n#amt .chatRow .col{gap:2px}\n#amt .chatRow strong,#amt .hubLine strong{font-size:16.5px;font-weight:730;letter-spacing:-.34px}\n#amt .chatRow time,#amt .hubLine time{font-size:12.5px;margin-left:auto;color:#9999a4;letter-spacing:0}\n#amt .chatRow.hasUnread time{color:#acaeb9}\n#amt .chatRow time svg{color:#76a9ff}\n#amt .chatRow .prv,#amt .chatRow.hasUnread .prv{color:#a5a4af;font-size:14.5px;line-height:19px;font-weight:510;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;letter-spacing:-.15px}\n#amt .prv .previewAuthor{display:block;color:#edeaf1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}\n#amt .chatRow .prv .live{color:var(--blue)}\n#amt .chatRow .count{color:#fff;font-size:12.5px;min-width:22px;height:22px;padding-inline:6.5px;background:#4f88f5;font-weight:710;line-height:1}\n#amt .pinnedChat{color:#92919e;transform:rotate(36deg);flex:none}\n#amt .pinnedChat svg{fill:currentColor}\n#amt .hubLine{display:flex;align-items:center;gap:2px;position:relative;min-height:65px}\n#amt .hubLine:after{content:'';position:absolute;bottom:0;left:58px;right:0;height:1px;background:#ffffff14;pointer-events:none}\n#amt .hubLine .hubPerson{display:flex;flex:1;align-items:center;gap:12px;min-height:64px;text-align:left}\n#amt .hubLine .hubPerson small{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:510;color:#a6a4b0}\n#amt .hubLine.lost :is(strong,small){color:#ff8187}\n#amt .hubLine time{margin-right:7px}\n#amt .hubQuick{color:#78acff}\n#amt .callRows .hubQuick{position:relative;isolation:isolate;color:#66a4ff}\n#amt .callRows .hubQuick::before{\n content:'';position:absolute;inset:5px;border-radius:50%;z-index:-1;background:#73a3f51a;\n box-shadow:inset 0 .75px .9px #bad7ff35,inset 0 -.5px .5px #91baff1c;\n transition:transform .32s cubic-bezier(.15,.83,.26,1.3),background-color .2s\n}\n#amt .callRows .hubQuick svg{transition:transform .32s cubic-bezier(.18,.83,.23,1.32)}\n#amt .callRows .hubQuick:active{opacity:1;transform:none}\n#amt .callRows .hubQuick:active::before{transform:scale(.92);background:#659cff38}\n#amt .callRows .hubQuick:active svg{transform:rotate(-10deg) scale(.93)}\n#amt .callRows .hubQuick[data-action$=\":video\"]:active svg{transform:scale(.9)}\n@media(hover:hover){#amt .callRows .hubQuick:hover::before{background:#75adff32}}\n#amt .hubLine>.hubQuick:last-of-type{margin-right:-6px}\n#amt .hubGroup{font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:#a4a2ae;padding:16px 0 2px;font-weight:730}\n#amt .hubGroup:first-child{padding-top:6px}\n#amt .favs{display:flex;align-items:flex-start;justify-content:space-evenly;overflow:auto;scrollbar-width:none;gap:12px;margin:6px -9px 16px;padding:2px 9px}\n#amt .favorite{width:62px;flex-direction:column;gap:6px;font-size:12.5px;flex:none}\n#amt .favorite .ell{max-width:100%}\n#amt .callRows .hubGroup:first-child{padding-top:16px}\n#amt :is(.callFilter,.contactFilter){\n position:relative;height:41px;margin:1px 0 4px;padding:3px;border-radius:25px;\n\n touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none\n}\n#amt :is(.callFilter,.contactFilter) .tabItems{grid-template-columns:repeat(2,minmax(0,1fr))}\n#amt :is(.callFilter,.contactFilter) .filterLens{\n top:3px;bottom:3px;left:3px;width:calc(50% - 3px);transform:translate3d(0,0,0)\n}\n#amt :is(.callFilter,.contactFilter) button{\n position:relative;font-size:clamp(12px,3.8cqw,14px);font-weight:500;letter-spacing:-.16px;\n border-radius:24px;gap:6px;color:#ceced3;touch-action:pan-y pinch-zoom;transition:color .14s\n}\n#amt :is(.callFilter,.contactFilter) button:active{transform:none;opacity:1}\n#amt :is(.callFilter,.contactFilter):not(.isLifting) [aria-pressed=true],#amt :is(.callFilter,.contactFilter) .isTarget{color:#fff}\n#amt :is(.callFilter,.contactFilter).isLifting button{cursor:grabbing}\n#amt .callFilter b{font-size:11px;line-height:16px;min-width:16px;text-align:center;padding-inline:5px;border-radius:15px;background:#a53138a6;color:#ffb1b1}\n@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt :is(.callFilter,.contactFilter){background:#38383b;backdrop-filter:none;-webkit-backdrop-filter:none}\n}\n#amt .directoryLink{min-height:44px;padding-inline:18px;border-radius:24px;margin:auto}\n#amt .hubProfile{display:grid;place-items:center;gap:6px;text-align:center;padding:12px 0 4px}\n#amt .hubProfile h2{font-size:25px;letter-spacing:-.8px;overflow-wrap:anywhere;max-width:100%;margin-top:5px}\n#amt .hubProfile small{font-size:13px}\n#amt .profileActions{display:flex}\n#amt .profileAction{flex-direction:column}\n#amt .logGlyph{width:44px;height:44px;display:grid;place-items:center;background:#ffffff0c;border-radius:50%}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n /* One stationary rail for all three built-in tabs. */\n #amt .inbox{--hub-pad:13px}\n #amt .layout.withList .hubPane{\n   --hub-pad:13px;--page:#000;flex:0 0 var(--team-list);min-width:0;\n   border-right:1px solid var(--line);background:#1c1c1e\n }\n #amt .layout.withList .hubDetail{display:flex;flex:1}\n #amt .roomBase{display:flex;position:absolute;inset:0 0 0 var(--team-list);isolation:isolate;pointer-events:none}\n #amt .withList .hubHead{min-height:64px;padding-block:10px}\n #amt .withList .hubHead h1{font-size:18px;font-weight:650;letter-spacing:-.34px}\n #amt .withList .hubFind{height:42px;background:#323235;color:#919196;margin-bottom:10px}\n #amt .withList .hubFind input{font-size:17px;font-weight:400;letter-spacing:-.3px}\n #amt .withList .hubScroll{background:var(--page);overflow-x:hidden}\n #amt .withList .hubPerson{gap:9px}\n #amt .withList .hubPerson strong{font-size:16px;font-weight:620}\n #amt .withList .hubPerson small{font-weight:420;letter-spacing:-.15px}\n #amt .withList .hubLine time{font-weight:420;margin-right:2px;font-variant-numeric:tabular-nums}\n #amt .withList .hubLine:has(.hubPerson[aria-current=true]){\n   margin-inline:calc(-1 * var(--hub-pad));padding-inline:var(--hub-pad);background:#40628a42\n }\n #amt .withList .hubLine:has(.hubPerson[aria-current=true]):after{display:none}\n #amt .withList .favorite[aria-current=true] .ava{outline:2px solid var(--blue);outline-offset:2px}\n #amt .withList .favs{gap:6px;margin-block:0 11px;padding-block:11px 1px}\n #amt .withList .favorite .ava{--av:clamp(48px,5.3cqw,56px)!important}\n #amt .withList .callFilter{margin-top:10px}\n #amt .withList .callFilter button{font-size:clamp(12.5px,1.52cqw,14px);gap:4px;white-space:nowrap}\n #amt .chatRow{--face:47px;gap:10px;padding-block:10px}\n #amt .chatRow .prv{font-size:13.6px}\n #amt .chatRow strong{font-size:15px}\n #amt .editRooms{font-size:13px;padding:0 10px}\n #amt .chatRow.active{border-radius:18px;background:#40628a42}\n}\n@container amteam (width < 700px) or (aspect-ratio < 1/1){\n #amt .layout.inside:not(.revealing,.enteringRoom) .hubDock{display:none}\n #amt .layout.inside:is(.revealing,.enteringRoom) .room{z-index:4}\n #amt .layout.inside:is(.revealing,.enteringRoom) .hubDock{pointer-events:none}\n}\n@container amteam (max-width:354px){\n #amt .editRooms{font-size:13px;padding-inline:10px}\n #amt .chatRow{--face:48px;min-height:72px;gap:10px}\n #amt .chatRow .prv{font-size:13.5px}\n #amt .chatRow strong{font-size:15.5px}\n #amt .favorite{width:55px}\n #amt .favorite .ava{--av:49px!important}\n #amt .hubLine .hubPerson small{font-size:12px}\n}\n@container amteam (max-height:490px){\n #amt .layout .ibhead,#amt .hubHead{min-height:48px;padding-block:4px}\n #amt .inbox>.find,#amt .hubPane>.hubFind{height:34px;margin-bottom:5px}\n #amt .hubScroll,#amt .layout .rows{padding-bottom:70px}\n}\n@media(prefers-reduced-motion:reduce){#amt .layout *,#amt .layout *:before,#amt .layout *:after{animation:none!important;transition:none!important}}\n\n#amt .rows{overflow-x:hidden}\n#amt .rows .chatRow{transition:background .22s,transform .28s cubic-bezier(.15,.83,.26,1)}\n#amt .room{background:radial-gradient(ellipse at 87% 1%,#221931,transparent 58%),radial-gradient(ellipse at 0% 85%,#101934,transparent 70%),#08080e}\n#amt .paper{filter:hue-rotate(210deg) saturate(1.6);opacity:.73}\n#amt .bub{background:linear-gradient(125deg,#2c293a,#282634);color:#fcfbff}\n#amt .line:not(.self) .bub.voice{background:linear-gradient(120deg,#302c41,#272535);box-shadow:inset 0 1px 0 #ffffff0f}\n#amt .self .bub{background:linear-gradient(138deg,#7853f0 0%,#4a66f4 90%);color:white;box-shadow:inset 0 1px #ffffff18,0 1px 4px #03071e20}\n#amt .bub time{color:#bbb7cb}\n#amt .self time{color:#e1e4ff}\n#amt .self time svg{color:#fff}\n#amt .line .quote,#amt .lifted .quote{font-size:13px;border-radius:8px;background:#a5baff17}\n#amt .quote:before{background:#96bfff}\n#amt .quote strong{color:#a7cbff}\n#amt .self .quote{background:#fff2}\n#amt .self .quote strong{color:#fff}\n#amt .self .quote:before{background:#fff}\n/* Keep glass in the composer on a single painted surface. A live backdrop\n   behind a moving SVG or caret can leave a rectangular seam on WebKit. */\n#amt .compose>.glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:#272735ed}\n#amt .compose .write{background:#2c2e3eed}\n#amt .compose .write:focus-within{background-color:#323548f2;box-shadow:var(--halo)}\n@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt .compose>.glass,#amt .compose .write:focus-within{background:#333544}\n}\n#amt .compose .refSource:before{background:#599aff}\n#amt .compose .refSource strong{color:#7db2ff}\n#amt .compose .refSource{font-size:13.6px}\n#amt .mic{color:white}\n#amt .entry{caret-color:var(--blue)}\n#amt .send{background:linear-gradient(155deg,#66aaff,#427bfc);color:#fff}\n#amt .blink .bub{animation:amtFound 1.65s both}\n#amt .blink{isolation:isolate}\n#amt .blink:after{content:'';position:absolute;z-index:-1;inset:-3px -14px;background:#639eff36;pointer-events:none;animation:amtPulseRow 1.65s both}\n@keyframes amtPulseRow{0%,100%{opacity:0}27%,58%{opacity:1}}\n@keyframes amtFound{25%,62%{box-shadow:0 0 0 1.6px #9dc5ffb3,0 0 20px #5e87ff40}}\n@media(prefers-reduced-motion:reduce){#amt .line.blink .bub{box-shadow:0 0 0 2px #98bfff}}\n\n#amt .ava:has(>img){position:relative}\n#amt .ava>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}\n#amt .layout .chatRow .ava:not(.ga),#amt .hubPerson .ava{color:#fff}\n#amt .layout .editRooms,#amt .layout .newChat{min-height:44px}\n#amt .ibhead h1{max-width:100%}\n#amt .layout .rows .chatRow{overflow:visible}\n#amt .layout .rows .chatRow .col{overflow:hidden}\n#amt .layout .rows .chatRow .row{min-width:0}\n#amt .layout .chatRow .count{flex:none}\n#amt .layout .chatRow .prv em{margin-right:3px}\n#amt .inbox>.find:focus-within,#amt .hubPane>.hubFind:focus-within{box-shadow:inset 0 0 0 1px #98bfff4f}\n#amt .inbox>.find input,#amt .hubPane>.hubFind input{caret-color:var(--blue)}\n#amt .hubLine .hubPerson .col small{white-space:nowrap;overflow:hidden}\n\n#amt .speedContact{position:relative;flex:none}\n#amt .speedDial{position:absolute;left:-6px;top:-5px;width:36px;height:36px}\n#amt .speedDial svg{background:#202127eb;color:var(--blue);border-radius:50%;box-shadow:inset 0 0 0 1px #ffffff38;padding:5px;width:23px;height:23px}\n\n\n\n/* Keep the dividers and hit targets in place while the conversation moves. */\n#amt .swipeRow{position:relative;overflow:hidden;isolation:isolate;touch-action:pan-y;--swSize:64px}\n#amt :is(.rows,.fdAdjacent) .swipeRow>.chatRow{--swFill:0;display:flex;position:relative;z-index:1;gap:12px;transition:transform .32s cubic-bezier(.16,.84,.21,1),box-shadow .24s,border-radius .24s,background-color .2s}\n#amt .swipeRow:not(:last-child)>.chatRow::after{display:block;bottom:0;left:calc(var(--face) + var(--hub-pad) + 12px);right:0;height:1px;transform:scaleY(.5);transform-origin:bottom;background:#e6e9ff52;transition:opacity .15s}\n#amt .swipeRow.sliding>.chatRow:after,#amt .swipeRow:has(+.sliding)>.chatRow:after{opacity:0}\n#amt .swipeRow.sliding>.chatRow{box-shadow:inset 0 0 0 1px rgb(225 232 255 / calc(.13 * var(--swFill))),inset 0 1px 0 rgb(255 255 255 / calc(.045 * var(--swFill)));border-radius:calc(26px * var(--swFill));background:rgb(111 115 131 / calc(.17 * var(--swFill)));opacity:1}\n#amt .rows .swActions{display:flex;position:absolute;align-items:center;justify-content:center;height:100%;top:0;pointer-events:none}\n#amt .rows .swActions.left{left:4px}\n#amt .rows .swActions.right{right:4px}\n#amt .rows .swActions:not([inert]){pointer-events:auto}\n#amt .rows .swAction{height:100%;width:var(--swSize);gap:4px;flex-direction:column;opacity:0;line-height:13px;font-size:clamp(10px,2.7cqw,11px);font-weight:550;letter-spacing:-.24px;color:#b9bac6;border-radius:20px;transform:scale(.15);transition:transform .32s cubic-bezier(.17,.8,.25,1.15),opacity .18s}\n#amt .rows .swCircle{width:clamp(44px,calc(var(--swSize) - 13px),50px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:linear-gradient(160deg,#ffffff1f,transparent 58%),var(--swColor,#606268);color:white;box-shadow:inset 0 1px 1px #fff3,inset 0 0 0 1px #fff1;transition:transform .16s,opacity .16s}\n#amt .swAction:active .swCircle{transform:scale(.9);opacity:.83}\n#amt .swipeRow.dragging>.chatRow,#amt .swipeRow.dragging .swAction{transition:none!important}\n#amt .swPin{--swColor:#36a650}\n#amt .swPin[aria-pressed=true]{--swColor:#4b81dd}\n#amt .swDelete{--swColor:#cf3634}\n#amt .swMute{--swColor:#c78128}\n#amt .swRead svg,#amt .swPin:not([aria-pressed=true]) svg{fill:currentColor}\n#amt .rowMuted{color:#8f909d;flex:none;margin-left:-2px}\n#amt .swipeRow:has(.rowMuted) .count{background:#626570}\n#amt .chatRow .rowUnread.dot{min-width:11px;width:11px;height:11px;padding:0}\n#amt .archiveLine{width:100%;justify-content:flex-start;gap:13px;min-height:57px;padding:6px var(--hub-pad);font-size:15px;letter-spacing:-.35px}\n#amt .archiveLine>i{background:linear-gradient(145deg,#454a5d,#252836);color:#e0e7fd;border-radius:50%;width:39px;height:39px;display:grid;place-items:center;margin-inline:6px}\n#amt .archiveLine>b{margin-left:auto;color:#acabb7;font-size:13px;font-weight:600}\n#amt .archiveLine>svg{color:#a1a1b0}\n#amt .ibhead .archiveBack{justify-self:start}\n#amt .inbox.archived .chatFaces,#amt .inbox.archived .newChat,#amt .inbox.archived .editRooms,#amt .inbox:not(.archived) .archiveBack{display:none}\n#amt .rows{overscroll-behavior-x:none}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .swipeRow .swAction{font-size:10px}\n}\n@media (prefers-reduced-motion:reduce){\n #amt :is(.rows,.fdAdjacent) .swipeRow>.chatRow,#amt .rows .swAction,#amt .swCircle{transition:none!important}\n}\n\n/* Each directory row opens one contact. */\n#amt .layout[data-view=contacts] .hubPane{\n container:directory / inline-size;--page:#000;--hub-pad:16px;--directory-face:52px;--directory-gap:12px;\n background:var(--header)\n}\n#amt .layout[data-view=contacts] .hubScroll{background:var(--page);overflow-x:hidden}\n#amt .contactTop{\n margin-inline:calc(-1 * var(--hub-pad));padding:0 var(--hub-pad) 11px;background:var(--header)\n}\n#amt .layout .contactRows .hubPerson strong{\n font-size:17px;font-weight:var(--title-weight);letter-spacing:-.32px;line-height:21px\n}\n#amt .layout .contactRows .hubPerson small{\n font-size:15px;font-weight:400;line-height:20px;letter-spacing:-.17px;color:var(--muted)\n}\n#amt .contactTools{display:flex;align-items:center;gap:8px}\n#amt .contactTools .contactFilter{flex:1;margin:0;height:42px}\n#amt .contactTools .contactFilter button{font-size:15px;font-weight:var(--label-weight)}\n#amt .contactFilter b{\n font-size:12px;line-height:18px;min-width:18px;text-align:center;padding:0 4px;\n border-radius:12px;font-weight:500;letter-spacing:0;color:#fff;background:#ffffff25;transition:background .18s\n}\n#amt .contactFilter :is([aria-pressed=true],.isTarget) b{background:var(--action)}\n#amt .orderLabel{\n display:grid;place-items:center;position:relative;width:42px;height:42px;border-radius:50%;\n color:#f1f1f4;transition:transform .23s\n}\n#amt .orderLabel:active{transform:scale(.95)}\n#amt .orderLabel.sorted{color:var(--blue)}\n#amt .contactOrder{position:absolute;inset:-1px;width:44px;height:44px;opacity:0;cursor:pointer;font-size:16px}\n#amt .orderLabel:has(:focus-visible){outline:2px solid var(--blue);outline-offset:2px}\n#amt .contactRows .hubLine{min-height:72px;gap:0}\n#amt .contactRows .hubLine:after{left:calc(var(--directory-face) + var(--directory-gap));right:calc(-1 * var(--hub-pad));background:#ffffff24;transform:scaleY(.7)}\n#amt .contactRows .hubLine:last-child:after{display:none}\n#amt .layout .contactRows .hubPerson{gap:var(--directory-gap);min-height:72px}\n#amt .contactRows .hubPerson .ava{--av:var(--directory-face)!important}\n#amt .contactRows .ava.online:after{width:22%;height:22%;background:#42ca93}\n@container directory (width < 356px){\n #amt .layout[data-view=contacts] .hubScroll{--directory-gap:10px;--directory-face:46px}\n #amt .layout .contactRows .hubPerson strong{font-size:16px}\n #amt .layout .contactRows .hubPerson small,#amt .contactTools .contactFilter button{font-size:14px}\n #amt .contactRows .hubLine,#amt .layout .contactRows .hubPerson{min-height:64px}\n}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .layout[data-view=contacts] .hubPane{--hub-pad:13px}\n}\n@container amteam (max-height:490px){\n #amt .layout[data-view=contacts] .hubHead{padding-block:3px;min-height:50px}\n #amt .layout[data-view=contacts] .hubFind{height:34px;margin-bottom:6px}\n}\n#amt .accountIdentity>svg{margin-left:auto;color:var(--blue)}\n#amt .accountIdentity strong{font-size:16.5px;font-weight:var(--title-weight);letter-spacing:-.34px}\n#amt .accountIdentity small{font-size:13px;font-weight:530;line-height:1.45;letter-spacing:-.15px;color:#adaeba}\n#amt .accountForm{min-height:0;max-width:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:1px 2px 2px}\n#amt .accountIdentity{display:flex;align-items:center;text-align:left;gap:11px;width:100%;padding:0 5px 16px}\n#amt .accountIdentity svg{color:var(--blue);margin:0 6px}\n#amt .accountLabel{display:block;color:#ceced8;font-size:13px;font-weight:585}\n#amt .accountLabel>span:first-child{padding-left:6px}\n#amt .accountField{margin-top:7px;display:flex;align-items:center;gap:2px;min-height:48px;padding-inline:14px;background:#0d0e1270;box-shadow:inset 0 0 0 1px #ffffff13;border-radius:16px;transition:box-shadow .16s}\n#amt .accountField:focus-within{box-shadow:inset 0 0 0 1.5px #69a6ff}\n#amt .accountField:has([aria-invalid=true]){box-shadow:inset 0 0 0 1.5px var(--red)}\n#amt .accountField i{font-style:normal;color:var(--blue);font-size:16px;font-weight:670}\n#amt .accountField .accountInput{font-size:16px;flex:1;align-self:stretch;color:#f5f5f8;caret-color:var(--blue);outline:none;min-width:0}\n#amt .accountHelp,#amt .accountError{display:block;padding:7px 6px 0;min-height:40px;color:#afafbd;line-height:1.4;font-size:12px}\n#amt .accountError{color:var(--red)}\n#amt .accountSave{margin-top:12px;min-height:46px;width:100%;border-radius:26px;font-size:15px;font-weight:var(--label-weight);color:#fff;background:var(--action);box-shadow:inset 0 1px 0 #ffffff34}\n#amt .accountSave:disabled{background:#ffffff12;color:#b5b6c3;opacity:1;box-shadow:none}\n@container amteam (max-height:430px){\n #amt .accountIdentity{padding-bottom:8px}\n #amt .accountIdentity .ava{--av:38px!important}\n #amt .accountSave{margin-top:5px}\n}\n\n/* Invitations are a single, inset item below the folder rail. */\n#amt .inbox>.invShelf{flex:none;touch-action:pan-y pinch-zoom;padding:0 var(--hub-pad) 10px;background:var(--header)}\n#amt .invShelf .invRow.invBundle{\n width:100%;margin:0;padding:8px 14px 8px 9px;\n text-align:left;gap:11px;min-height:58px;border-radius:22px;background:#ffffff0e;color:#fafafa;\n box-shadow:inset 0 1px 1px #ffffff1a,inset 0 0 0 .6px #ffffff0f\n}\n#amt .invRow .invFaces{position:relative;display:grid;place-items:center;flex:none;width:42px;height:42px;color:#84b7ff;border-radius:50%;background:#437fea29}\n#amt .invRow .invMail{\n position:absolute;bottom:-1px;right:-2px;display:grid;place-items:center;background:var(--action);\n width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 2px #28282a;color:white\n}\n#amt .invRow .invSummary{flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:1px}\n#amt .invRow .invSummary strong{font-size:16px;line-height:20px;font-weight:550;letter-spacing:-.24px}\n#amt .invRow .invSummary small{font-size:14px;line-height:18px;font-weight:400;color:#b4b4ba;letter-spacing:-.15px}\n#amt .invRow.invBundle b{border-radius:20px;padding:0 6px;min-width:21px;font-weight:550;line-height:21px;text-align:center;background:var(--action);color:white}\n#amt .invRow.invBundle>svg{color:#9999a2;stroke-width:2.35;transition:transform .23s}\n#amt .invShelf .invRow.invBundle:active{opacity:1;transform:none;background-color:#303034}\n#amt .invBundle:active>svg{transform:translateX(2px)}\n\n@container amteam (max-height:510px){\n #amt .inbox>.invShelf{padding-bottom:6px}\n #amt .invShelf .invRow.invBundle{min-height:44px;padding:4px 11px 4px 7px;gap:8px}\n #amt .invShelf .invFaces{zoom:.8}\n #amt .invShelf .invSummary{gap:0}\n #amt .invShelf .invSummary strong{font-size:15px;line-height:18px}\n #amt .invShelf .invSummary small{font-size:13px;line-height:17px}\n}\n@container amteam (max-height:350px){\n #amt .invShelf .invRow.invBundle{min-height:36px;padding-block:2px}\n #amt .invShelf .invFaces{zoom:.7}\n #amt .invShelf .invSummary small{display:none}\n}\n\n/* The sidebar stays usable in split view. No scrim covers the list. */\n#amt .overlay.invStage{\n container:invStage / size;overflow:hidden;padding:0;display:block;background:var(--bg);\n -webkit-backdrop-filter:none;backdrop-filter:none;\n --ivt:var(--team-top,env(safe-area-inset-top,0px));--ivb:var(--team-bottom,env(safe-area-inset-bottom,0px))\n}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .overlay.invStage{left:var(--team-list)}\n}\n#amt .invQueue,#amt .invPreview{\n position:absolute;inset:0;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;\n padding-block:var(--ivt) var(--ivb);outline:none\n}\n#amt .invQueueTop{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:11px 15px}\n#amt .invQueueTop h2{font-size:var(--title-size);font-weight:var(--title-weight);letter-spacing:-.36px;text-align:center}\n#amt .invDeck{margin:8px auto;width:min(560px,100% - 28px);background:var(--surface);border-radius:23px}\n#amt .invDeck .invite.invCard{position:relative;padding:0 15px;width:100%;text-align:left;background:none;border:0}\n#amt .invDeck .invCard+.invCard:before{content:'';position:absolute;inset:0 0 auto 72px;height:.6px;background:#ffffff20}\n#amt .invDeck .invCard:active{background:#ffffff0b;transform:none}\n#amt .invHeading{display:flex;align-items:center;gap:12px;padding-block:12px;width:100%}\n#amt .invHeading>div{flex:1}\n#amt .invHeading>svg{color:#90909a}\n#amt .invCard .ava{margin:0}\n#amt .invCard h3{margin:0;font-size:16px;line-height:20px;font-weight:570;overflow-wrap:anywhere}\n#amt .invCard p{padding:0;font-size:14px;line-height:18px;font-weight:400;margin:2px 0 0;overflow-wrap:anywhere;color:#ababaf}\n\n/* Match the chat's wallpaper and floating controls. Preview and chat use\n   different selectors so the preview cannot acquire normal chat actions. */\n#amt .invPreview{background:var(--tBackground);--tSky:#0c0a14;--tBubble:#26252ff5;--tMuted:#aeabbc}\n#amt .invPreview[data-wallpaper]>.paper{opacity:.15}\n#amt .invPreview .previewHead{padding-inline:clamp(11px,3.8cqw,20px)}\n#amt .previewHead .invTitle,#amt .previewHead .invPhoto{display:grid;place-items:center}\n#amt .previewHead .invTitle{grid-column:2;padding:4px 15px;grid-template-columns:minmax(0,1fr);width:clamp(176px,50cqw,232px);max-width:calc(100cqw - 106px)}\n#amt .invTitle strong{max-width:100%;font-size:17px;font-weight:580;letter-spacing:-.3px;line-height:20px}\n#amt .invTitle small{font-size:12px;line-height:15px;letter-spacing:-.08px;color:#b9b8c2}\n#amt .previewHead .invPhoto{grid-column:3;width:44px;justify-self:end}\n#amt .previewHead .invReturn{justify-self:start;width:44px}\n#amt .previewLog{\n width:100%;display:flex;flex-direction:column;flex:1;padding:12px max(12px,50% - 330px);\n mask-image:linear-gradient(transparent,black 10px,black calc(100% - 6px),transparent);\n -webkit-mask-image:linear-gradient(transparent,black 10px,black calc(100% - 6px),transparent)\n}\n#amt .previewLog>*{flex:none}\n#amt .previewLog>*:first-child{margin-top:auto}\n#amt .previewLog .blank{margin-block:auto}\n#amt .previewDate{align-self:center;background:#302d3894;color:#eceaf3;border-radius:20px;font-weight:500;line-height:16px;font-size:13px;padding:3px 11px;margin:12px 0 4px}\n#amt .invMsg{display:flex;gap:7px;align-items:flex-end;margin-top:2px}\n#amt .invMsg.start{margin-top:7px}\n#amt .invMsg:not(.tail):before{content:'';width:32px;flex:none}\n#amt .invMsg .bub{max-width:min(86%,490px);border-radius:6px 18px 18px 6px;padding:6px 11px;line-height:22px;cursor:default}\n#amt .invMsg.start .bub{border-top-left-radius:18px}\n#amt .invMsg.tail .bub{border-bottom-left-radius:5px}\n#amt .invMsg.tail .bub:before{\n content:'';position:absolute;bottom:0;left:-5px;width:9px;height:10px;\n background:var(--tBubble);clip-path:path('M5 0Q5 7 0 10Q5 10 9 9L9 0Z')\n}\n#amt .invMsg b{display:block;color:#86b8ff;font-size:14px;line-height:18px;font-weight:500;letter-spacing:-.17px}\n#amt .invMsg .bub time{margin:6px 0 -1px 8px}\n#amt .invFile{display:flex;gap:6px;align-items:center;font-size:14px;padding:5px 0}\n/* The last message rests above the controls. While scrolling, the log\n   runs under the glass so it samples the actual content. */\n#amt .invPreview:has(.invDecision:not([hidden])) .previewLog{padding-bottom:calc(var(--tray-height,111px) + 6px)}\n#amt .invDecision{position:absolute;inset:auto 0 var(--ivb);padding:4px 12px 13px}\n#amt .invTray{\n border-radius:29px;width:min(100%,416px);margin:auto;padding:10px 8px 8px;\n}\n#amt .invBy{display:flex;justify-content:center;align-items:center;gap:7px;font-size:14px;color:#c1c1c8;letter-spacing:-.15px;margin:0 7px 9px}\n#amt .invBy bdi{color:white;font-weight:540}\n#amt .invChoices{display:flex;gap:8px}\n#amt .invChoices button{flex:1;min-height:44px;border-radius:24px;line-height:20px;font-size:16px;font-weight:500;letter-spacing:-.24px;box-shadow:inset 0 .8px .8px #fff2}\n#amt .invChoices .quiet{color:#f4f4f8;background:#ffffff18}\n#amt .invChoices .primary{color:white;background:var(--action)}\n#amt .previewRetry{margin:auto;min-height:44px;padding-inline:24px;border-radius:22px}\n@container invStage (max-height:490px){\n #amt .invPreview{--tray-height:63px}\n #amt .invDecision{padding-block:3px 6px}\n #amt .invTray{display:flex;align-items:center;width:min(100%,600px);padding:5px}\n #amt .invBy{flex:1;margin:0 9px;font-size:13px}\n #amt .invChoices{flex:1.55;gap:5px}\n #amt .invChoices button{font-size:14px}\n #amt .previewHead{padding-block:5px;min-height:54px}\n}\n\n/* Keep the library unpositioned so the viewer uses its .profileScreen as a frame. */\n#amt .personLibrary{min-width:0;width:100%;padding-block:16px 18px;--shInk:#fcfcfe;--shHint:#a6a6af;--shBlue:var(--pBlue,#559dfb)}\n@container amteam (max-height:490px) and (min-width:620px){#amt .personLibrary{padding-top:3px}}\n#amt .personLibrary .shTabs{\n position:relative;width:min(94%,418px);margin:0 auto 15px;padding:3px;height:44px;\n border-radius:99px;isolation:isolate;overflow:clip;touch-action:pan-y;\n user-select:none;-webkit-user-select:none;-webkit-touch-callout:none\n}\n#amt .personLibrary .shTabs .tabItems{display:flex}\n#amt .personLibrary .shTabs .tabLens{inset:3px auto 3px 3px;transform:none;width:0}\n#amt .personLibrary .shTabs:is(.isLifting,.isTravelling) .tabLens{will-change:transform}\n#amt .personLibrary .shTab{\n flex:1 1 auto;padding:0 2px;color:#ebebef;white-space:nowrap;letter-spacing:-.24px;line-height:1.15;\n font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-weight:500;border-radius:99px;touch-action:pan-y\n}\n#amt .personLibrary .shTabs:not(.isLifting) [aria-selected=true],#amt .personLibrary .shTab.isTarget{color:#fff}\n#amt .personLibrary .shTab:active{transform:none;opacity:1}\n#amt .personLibrary .shTabs.isLifting .shTab{cursor:grabbing}\n#amt .personLibrary .shEmpty{font-size:14px;color:var(--shHint);display:grid;place-items:center;min-height:110px;text-align:center;padding:20px}\n#amt .personLibrary .shGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5px}\n#amt .personLibrary .shTile{\n aspect-ratio:1;width:100%;position:relative;overflow:hidden;color:var(--shHint);background:linear-gradient(130deg,#232326,#19191b);\n transition:opacity .15s,transform .15s\n}\n#amt .personLibrary .shTile:active{transform:scale(.975)}\n#amt .personLibrary .shTile :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;animation:teamSharedIn .19s ease-out}\n#amt .personLibrary .shTile:has(:is(img,video))>svg{visibility:hidden}\n#amt .personLibrary .shTile>span{display:flex;align-items:center;gap:3px;color:white;position:absolute;inset:auto 0 0;text-shadow:0 1px 2px #0007;padding:15px 7px 6px;background:linear-gradient(transparent,#0006)}\n#amt .personLibrary .shTile>span small{color:white;font-size:12px;line-height:1.2;font-weight:645;font-variant-numeric:tabular-nums}\n#amt .personLibrary .shTile>span svg{fill:currentColor}\n#amt .personLibrary .shRow{display:flex;align-items:center;gap:3px;min-height:68px;padding:8px 1px 8px 13px;color:var(--shInk)}\n#amt .personLibrary .shBody:not(.shGrid){margin-inline:clamp(7px,3cqw,17px)}\n#amt .personLibrary .shBody:not(.shGrid)>:is(.shClip,.shRow){background:#1e1e21}\n#amt .personLibrary .shBody:not(.shGrid)>:first-child{border-top-left-radius:22px;border-top-right-radius:22px}\n#amt .personLibrary .shBody:not(.shGrid)>:last-child{border-bottom-left-radius:22px;border-bottom-right-radius:22px}\n#amt .personLibrary .shBody:not(.shGrid)>*+*{border-top:1px solid #ffffff0d}\n#amt .personLibrary .shPrimary{display:flex;flex:1;align-items:center;min-width:0;text-align:left;gap:11px;text-decoration:none;color:inherit;padding-block:4px;touch-action:manipulation}\n#amt .personLibrary .shPrimary>svg{color:var(--shBlue)}\n#amt .personLibrary :is(.shLetter,.shListen){display:grid;place-items:center;background:#308bff22;color:var(--shBlue);width:43px;height:43px;flex:none;border-radius:13px;font-size:19px;font-weight:660}\n#amt .personLibrary :is(.shInfo,.shTrack){display:flex;flex-direction:column;justify-content:center;flex:1;gap:3px;min-width:0}\n#amt .personLibrary :is(.shInfo,.shTrack) :is(b,small){display:block;font-size:14px;letter-spacing:-.22px;font-weight:600;line-height:1.35;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}\n#amt .personLibrary :is(.shInfo,.shTrack) small{font-weight:500;font-size:12px;letter-spacing:-.1px;color:var(--shHint);font-variant-numeric:tabular-nums}\n#amt .personLibrary .shJump{width:37px;min-height:46px;align-self:stretch;color:#919197;flex:none}\n#amt .personLibrary .shListen{border-radius:50%;background:#3587f6;color:white;margin-right:8px}\n#amt .personLibrary .shListen svg{fill:currentColor}\n#amt .personLibrary .shListen[aria-pressed=false] svg{transform:translateX(1px)}\n#amt .personLibrary .shListen[data-busy]{opacity:.64}\n#amt .personLibrary .shTrack{gap:0}\n#amt .personLibrary .shTrack>div{display:flex;align-items:center;gap:8px}\n#amt .personLibrary .shTrack small{flex:none}\n#amt .personLibrary .shTrack input{\n --p:var(--played,0%);appearance:none;-webkit-appearance:none;min-width:0;width:100%;border-radius:10px;height:26px;\n background:linear-gradient(to right,var(--shBlue) var(--p),#ffffff36 var(--p)) center/100% 3px no-repeat;touch-action:pan-y\n}\n#amt .personLibrary .shTrack input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;background:var(--shBlue);width:11px;height:11px;border-radius:50%}\n#amt .personLibrary .shTrack input::-moz-range-thumb{background:var(--shBlue);width:11px;height:11px;border:0;border-radius:50%}\n#amt .personLibrary .shLetters{position:relative;border-radius:12px;min-height:44px;min-width:40px;font-size:15px;gap:0;font-weight:650;color:var(--shBlue)}\n#amt .personLibrary .shLetters:before{content:'';position:absolute;inset:6px 1px;border-radius:12px;background:#559dfb16}\n#amt .personLibrary .shLetters svg{transition:transform .2s}\n#amt .personLibrary .shLetters[aria-expanded=true] svg{transform:rotate(180deg)}\n#amt .personLibrary :is(.shCaption,.shTranscript){display:block;padding:0 18px 16px 16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;animation:teamSharedIn .19s ease-out}\n#amt .personLibrary .shTranscript{font-size:14px}\n#amt .personLibrary .shViewer{\n position:absolute;inset:0;z-index:6;background:#050508fa;color:white;display:flex;flex-direction:column;align-items:stretch;\n padding:calc(10px + var(--pTop,env(safe-area-inset-top,0px))) 0 calc(10px + var(--pBottom,env(safe-area-inset-bottom,0px)));\n animation:teamSharedIn .21s ease-out;overscroll-behavior:contain;touch-action:pinch-zoom\n}\n#amt .personLibrary .shTools{display:flex;align-items:center;justify-content:space-between;margin:0 12px 10px}\n#amt .personLibrary .shTools small{font-size:13px;color:#e2e2e9}\n#amt .personLibrary :is(.shClose,.shSave,.shOrigin){border-radius:99px;background:#ffffff16;color:white;min-width:44px;height:44px;flex:none}\n#amt .personLibrary .shOrigin{font-size:14px;margin:10px auto 0;padding-inline:18px 11px}\n#amt .personLibrary .shStage{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;min-height:0;flex:1;font-size:14px;color:var(--shHint)}\n#amt .personLibrary .shStage :is(img,video){width:100%;height:100%;object-fit:contain;animation:teamSharedIn .18s ease-out}\n@keyframes teamSharedIn{from{opacity:0}to{opacity:1}}\n@media(prefers-reduced-motion:reduce){\n #amt .personLibrary .shLetters svg{transition:none}\n #amt .personLibrary :is(.shViewer,.shTranscript,.shCaption),#amt .personLibrary :is(.shTile,.shStage) :is(img,video){animation:none}\n}\n\n#amt .profileScreen{\n position:absolute;z-index:12;inset:0;background:var(--bg);color:var(--text);isolation:isolate;overflow:hidden;container:personPage / size;\n --pTop:var(--team-top,env(safe-area-inset-top,0px));--pBottom:var(--team-bottom,env(safe-area-inset-bottom,0px));\n --pBlue:var(--blue);--pFill:var(--surface);--pSide:clamp(12px,3.8cqw,20px);touch-action:pan-y;\n}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .profileScreen{left:var(--team-list)}\n}\n#amt.dcMini .profileScreen{top:var(--dcTop);--pTop:0px}\n#amt .profileScroll{height:100%;padding-block:var(--pTop) var(--pBottom)}\n#amt .profileScroll,#amt .profileMenu{overscroll-behavior:contain;overflow:auto;scrollbar-width:none;overflow-anchor:none}\n#amt .profileScroll::-webkit-scrollbar{display:none}\n#amt .profileWrap{max-width:620px;margin-inline:auto}\n#amt .profileBack{width:44px;height:44px;border-radius:50%;position:absolute;top:calc(var(--pTop) + 12px);left:var(--detail-edge)}\n#amt .profileEdit{position:absolute;top:calc(var(--pTop) + 12px);right:var(--detail-edge)}\n#amt.pointerInput :is(.profileScreen,.groupProfile) button:focus-visible{outline:none}\n#amt .profileScreen .profileName{text-align:center;max-width:100%;overflow-wrap:anywhere}\n/* Editing reuses the portrait, scroll position and top controls of the profile. */\n#amt .profilePhoto{position:relative}\n#amt .personPhotoControls{position:absolute;inset:0}\n#amt .personEditor .profileBack{width:auto}\n#amt .personEditor .profileEdit{color:var(--pBlue)}\n#amt .personEditor :is(.profileName,.profileSeen,.profileActions,.profileData,.profileLibraryNotice,.personLibrary){display:none}\n#amt .personForm{padding:20px var(--pSide) 24px}\n#amt .personForm p{padding:9px 16px;color:var(--muted);font-size:13px}\n#amt .personForm :is(input,textarea){scroll-margin-block:68px 12px}\n#amt .personFields{background:var(--surface);padding-inline:16px;border-radius:21px}\n#amt .personFields+.personFields{margin-top:16px}\n#amt .personEditor .personFields :is(input,textarea,button){width:100%;display:flex;min-height:48px;outline-offset:2px}\n#amt .personEditor .personFields :is(input,textarea){outline:none;line-height:22px;padding-block:13px}\n#amt .personEditor .personFields textarea{resize:none;display:block}\n#amt .personFields input+input,#amt .personFields button+button{border-top:1px solid var(--line)}\n#amt .personPhotoTools{margin-top:10px}\n#amt .personPhotoTools button{color:var(--blue);justify-content:flex-start;font-size:16px;gap:12px}\n#amt .personNote{display:flex;align-items:flex-start}\n#amt .personNote b{white-space:pre-wrap;color:var(--text);max-width:100%}\n#amt .profileScreen .hubProfile{padding:calc(16px + min(1.7cqh,16px)) var(--pSide) 0;gap:0;display:flex;flex-direction:column;align-items:center}\n#amt .profilePhoto .ava{--av:clamp(76px,24.5cqw,105px)!important;font-size:clamp(28px,9cqw,41px)}\n#amt .profilePhoto .tone1:not([style*=\"background-image\"]){background-image:linear-gradient(155deg,#ff9858,#fd4768)}\n#amt .profileScreen .profileName{font-weight:var(--title-weight);font-size:clamp(23px,6.65cqw,29px);letter-spacing:-.88px;margin:12px 0 3px;padding:0 12px;line-height:1.2}\n#amt .profileSeen{font-size:clamp(13px,3.72cqw,15px);font-weight:400;color:var(--muted)}\n#amt .profileScreen .profileActions{\n width:100%;justify-content:center;gap:clamp(3px,1.3cqw,9px);margin:clamp(15px,3.1cqh,27px) 0 19px\n}\n#amt .profileScreen .profileAction{\n gap:7px;flex:0 1 77px;min-height:0;font-size:clamp(11px,3.2cqw,13px);line-height:16px;\n font-weight:450;letter-spacing:-.14px;color:var(--text)\n}\n#amt .profileIcon{\n width:clamp(44px,13cqw,52px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;\n transition:background-color .18s,transform .28s cubic-bezier(.16,.88,.25,1.38)\n}\n#amt .profileScreen .profileAction svg{color:inherit;transition:transform .32s cubic-bezier(.17,.8,.32,1.4)}\n#amt .profileScreen .profileAction:active{opacity:1;transform:none}\n#amt .profileAction:is(:active,[aria-expanded=true]) .profileIcon{background-color:#5075a74a;transform:scale(.92)}\n#amt .profileAction[data-profile=audio]:active svg{transform:rotate(-12deg)}\n#amt .profileAction[data-profile=message] span{font-size:clamp(10px,3.05cqw,13px);letter-spacing:-.22px}\n@media(hover:hover){#amt .profileAction:hover .profileIcon{background-color:#ffffff30}}\n@media(prefers-reduced-motion:reduce){#amt .profileScreen .profileAction :is(.profileIcon,svg){transition:none;transform:none}}\n#amt .profileData{background:var(--pFill);margin:0 var(--pSide);border-radius:21px;padding-inline:16px}\n#amt .profileDataLine{flex-direction:column;align-items:flex-start;gap:2px;min-height:63px;width:100%;padding:10px 27px 10px 0;position:relative;font-size:13px;font-weight:400;color:var(--muted)}\n#amt .profileDataLine+.profileDataLine{border-top:1px solid #ffffff15}\n#amt .profileDataLine b{font-size:16px;font-weight:450;letter-spacing:-.24px;color:var(--pBlue);overflow-wrap:anywhere;line-height:1.32}\n#amt .profileDataLine svg{position:absolute;right:1px;color:var(--pBlue);top:calc(50% - 9px)}\n#amt .profileLibraryNotice:not(:empty){text-align:center;font-size:14px;color:#a5a5b1;padding:20px 10px}\n#amt .profileShade{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:var(--glass-veil);padding:12px}\n#amt .profileShade.more{background:#05050b37}\n#amt .profileMenu{border-radius:var(--menu-radius);padding:17px;width:min(385px,100%);max-height:100%;text-align:center}\n#amt .profileShade.more .profileMenu{position:absolute;width:min(225px,96%);padding:3px 15px;transform-origin:88% 0}\n#amt .profileShade.more button{width:100%;min-height:48px;justify-content:flex-start;gap:11px;font-size:15px}\n#amt .profileShade.more button+button{border-top:1px solid #ffffff16}\n#amt .profileDanger{color:#ff7378}\n#amt .profileMenu h3{font-size:18px;letter-spacing:-.4px}\n#amt .profileMenu p{color:#cccbd5;margin:10px 0 16px;font-size:14px;line-height:1.5}\n#amt .profilePair{display:grid;grid-template-columns:1fr 1fr;gap:10px}\n#amt .profilePair button{min-height:44px;border-radius:23px;background:#fff1;font-weight:670}\n#amt .profileHint{position:absolute;z-index:12;inset:auto 10% calc(var(--pBottom) + 23px);text-align:center;padding:11px 15px;max-width:330px;margin:auto;border-radius:30px;font-size:13px;font-weight:640;pointer-events:none}\n@container personPage (max-height:490px) and (min-width:620px){\n #amt .profileWrap{display:grid;grid-template-columns:252px 1fr;gap:0 14px;align-items:start;max-width:760px;padding:8px 14px}\n #amt .profileScreen .hubProfile{grid-column:1;grid-row:1;padding:5px 0 0}\n #amt .personEditor :is(.profileName,.profileSeen){display:block}\n #amt .personForm{grid-column:2;grid-row:1;padding:57px 0 10px}\n #amt .profilePhoto .ava{--av:64px!important;font-size:24px}\n #amt .profileScreen .profileName{font-size:21px;margin-top:8px}\n #amt .profileScreen .profileActions{margin:12px 0;gap:4px}\n #amt .profileScreen .profileAction{min-height:52px;font-size:10px;border-radius:14px;gap:4px}\n #amt .profileScreen .profileIcon{width:44px}\n #amt .profileScreen .profileAction svg{width:20px;height:20px}\n #amt .profileAction[data-profile=message] span{font-size:9px}\n #amt .profileSeen{font-size:12px}\n #amt .profileData{grid-column:1;grid-row:2;margin:0}\n #amt .profileDataLine{min-height:51px;font-size:11px;padding-block:6px}\n #amt .profileDataLine b{font-size:14px}\n #amt .personLibrary{grid-column:2;grid-row:1/4;padding-top:3px}\n #amt .profileLibraryNotice{grid-column:1;grid-row:3}\n #amt :is(.profileBack,.profileEdit){top:calc(var(--pTop) + 8px)}\n}\n@container personPage (max-height:640px) and (width < 620px){\n #amt .profileScreen .hubProfile{padding-top:14px}\n #amt .profileScreen .profileActions{margin:16px 0}\n #amt .profileDataLine{min-height:53px;padding-block:6px}\n #amt .profileScreen .profileName{margin-top:7px}\n}\n@container personPage (max-width:315px){\n #amt .profileScreen .gpTextButton{padding-inline:10px;font-size:15px}\n #amt .personPhotoControls .gpClearPhoto{right:-10px}\n}\n\n/* Group details follow the bounds of the conversation, including in split view. */\n#amt .groupProfile{\n --gp-bg:var(--bg);--gp-card:var(--surface);--gp-line:var(--line);--gp-blue:var(--blue);\n --gp-top:var(--team-top,env(safe-area-inset-top,0px));--gp-bottom:var(--team-bottom,env(safe-area-inset-bottom,0px));\n position:absolute;inset:0;z-index:4;overflow:hidden;container:groupPage / size;\n color:#f7f8fa;background:var(--gp-bg);touch-action:pan-y pinch-zoom\n}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .groupProfile{left:var(--team-list)}\n}\n#amt .gpBase,#amt .gpEditor{position:absolute;inset:0;background:var(--gp-bg)}\n#amt .gpScroll,#amt .gpForm{height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;overflow-anchor:none}\n#amt .gpScroll::-webkit-scrollbar,#amt .gpForm::-webkit-scrollbar{display:none}\n#amt .gpWrap{\n width:min(676px,100% - clamp(24px,8cqw,76px));margin:auto;\n padding-block:calc(var(--gp-top) + clamp(18px,3.8cqh,40px)) calc(var(--gp-bottom) + 32px)\n}\n#amt .gpBack{position:absolute;top:calc(var(--gp-top) + 12px);left:var(--detail-edge);z-index:2}\n#amt .gpEditAction{position:absolute;top:calc(var(--gp-top) + 12px);right:var(--detail-edge);z-index:2}\n#amt :is(.groupProfile,.profileScreen) .gpTextButton{height:44px;padding-inline:15px;border-radius:24px;font-size:16px;font-weight:400;letter-spacing:-.18px}\n#amt .gpPhoto{display:grid;place-items:center}\n#amt .gpPhoto .ava{--av:clamp(84px,min(24cqw,15cqh),120px)!important}\n#amt .gpPhoto svg{width:46%;height:46%}\n#amt .gpName,#amt .gpStatusLine{text-align:center}\n#amt .gpWrap .gpName{margin:15px 0 4px;line-height:1.21;letter-spacing:-.54px;font-size:clamp(20px,4.4cqw,23px);font-weight:620;overflow-wrap:anywhere;text-wrap:balance}\n#amt .gpStatusLine{font-size:14px;letter-spacing:-.12px;color:#a7afbc}\n#amt .gpActions{display:flex;justify-content:center;gap:clamp(12px,4cqw,24px);margin:clamp(15px,3.1cqh,27px) auto 19px}\n#amt .gpActions button{flex-direction:column;gap:7px;min-width:70px;font-size:13px;font-weight:450;line-height:16px}\n#amt .gpActions span{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;transition:background .18s,transform .25s}\n#amt .gpActions button:active span{transform:scale(.92)}\n#amt .gpActions [aria-pressed=true] span{color:var(--gp-blue);background-color:#5075a74a}\n#amt .gpActions [data-action=groupMore] svg{stroke-width:3}\n#amt .gpActions [data-action=threadSearch] svg{stroke-width:2.4}\n#amt .gpTabs{\n position:sticky;top:calc(var(--gp-top) + 14px);z-index:1;isolation:isolate;\n width:min(100%,var(--count)*106px);padding:3px;height:40px;margin:auto auto 13px;border-radius:28px;touch-action:pan-y;\n user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:clip\n}\n#amt .gpTabs .tabItems{grid-template-columns:repeat(var(--count),minmax(0,1fr))}\n#amt .gpTabs .tabLens{inset:3px auto 3px 3px;width:calc((100% - 6px)/var(--count))}\n#amt .gpTabs button{color:#d8dce2;font-size:14px;font-weight:500;border-radius:22px;touch-action:pan-y}\n#amt .gpTabs button:active{transform:none;opacity:1}\n#amt .gpTabs:not(.isLifting) [aria-selected=true],#amt .gpTabs .isTarget{color:#fff}\n#amt .gpList{border-radius:21px;background:var(--gp-card);overflow:hidden}\n#amt .gpBody h3{margin:20px 14px 8px;font-size:14px;color:#b1bac8;font-weight:520}\n#amt .gpBody .member,#amt .gpResource{position:relative;padding-inline:16px;gap:7px}\n#amt .gpBody .member+.member:after,#amt .gpResource+.gpResource:after{content:'';position:absolute;inset:0 0 auto 68px;height:1px;background:var(--gp-line)}\n#amt .gpMember,#amt .gpResource button{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:12px;flex:1;min-height:59px}\n#amt .gpList .col{gap:1px;line-height:1.3}\n#amt .gpList b{font-size:15px;font-weight:525;letter-spacing:-.21px}\n#amt .gpList small{font-size:13px;font-weight:400;color:#a6afbe;letter-spacing:-.08px}\n#amt .gpOnline{color:var(--gp-blue)}\n#amt .gpOwner{padding:2px 8px;border-radius:14px;background:#a487f324;color:#c1acff;font-size:12px;letter-spacing:0}\n#amt .gpRemove{color:#99a3b2;margin-right:-10px}\n#amt .gpRemove:hover{color:#ff858a}\n#amt .gpResource{padding-block:12px}\n#amt .gpResource button{width:100%;min-height:40px}\n#amt .gpResource button>svg{color:#a7aebd}\n#amt .gpLetter{display:grid;place-items:center;background:#10141ca6;color:#b5c3d6;width:40px;height:40px;border-radius:10px;font-weight:580;font-size:18px}\n#amt .gpResource a{margin-left:52px;color:var(--gp-blue);font-size:14px;line-height:1.6;text-decoration:none}\n#amt .gpResource a:hover{text-decoration:underline}\n#amt .gpStatus{text-align:center;margin:26px auto;color:#a7afbc;font-size:14px}\n#amt .gpRetry{margin:auto;color:var(--gp-blue);min-height:44px}\n#amt .gpMenu{\n position:absolute;z-index:3;overflow:auto;overscroll-behavior:contain;max-height:calc(100% - 24px);border-radius:var(--menu-radius);\n width:min(244px,100% - 24px);padding:6px\n}\n#amt .gpMenu button{border-radius:15px;min-height:44px;justify-content:flex-start;text-align:left;width:100%;gap:11px;padding-inline:12px;font-size:15.5px;font-weight:var(--label-weight)}\n#amt .gpMenu .gpDanger{color:#ff747a;position:relative;margin-top:7px}\n#amt .gpDanger:before{content:'';position:absolute;inset:-4px 11px auto;height:1px;background:#ffffff21}\n#amt .gpEditor{z-index:4}\n#amt .gpForm{width:min(520px,100%);margin:auto;padding:calc(var(--gp-top) + 13px) 15px calc(var(--gp-bottom) + 18px);display:flex;flex-direction:column}\n#amt .gpBar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding-bottom:22px;text-align:center;gap:4px}\n#amt .gpBar h2{font-size:18px;letter-spacing:-.42px;font-weight:610}\n#amt .gpForm :is(.find,.field){width:100%;min-height:46px;margin:0 0 10px;background:var(--gp-card)}\n#amt .gpForm textarea.field{height:148px;flex-shrink:1;resize:none;padding:13px 15px;border-radius:18px}\n#amt .gpForm p{padding:3px 8px 8px;color:#b0b7c3;font-size:14px}\n#amt .gpForm .people{max-height:100%;background:var(--gp-card);border-radius:21px;padding-inline:6px}\n#amt .gpForm .pickerFoot{margin-top:auto}\n#amt .gpForm .chosen,#amt .gpForm .primary{background:#4b88f2;color:#fff}\n#amt .gpForm .primary{margin-top:8px;font-weight:580}\n#amt .gpForm .person strong{font-weight:530}\n#amt .gpPictureArea{position:relative;width:fit-content;margin-inline:auto}\n#amt .gpPhotoControls{position:absolute;inset:0}\n#amt .gpEditing .gpEditAction button{color:var(--gp-blue)}\n#amt .gpEditGroup{width:min(590px,100%);margin:18px auto 0}\n#amt .gpCamera{grid-area:1/1}\n#amt .gpPortrait .ava{color:transparent}\n#amt .gpCamera{\n position:relative;display:grid;place-items:center;width:100%;height:100%;\n background:#0006;color:white;border-radius:50%;box-shadow:inset 0 0 0 .65px #fff3\n}\n#amt .gpCamera svg{stroke-width:1.55;filter:drop-shadow(0 1px 3px #0005)}\n#amt .gpClearPhoto{position:absolute;right:-19px;bottom:-4px;color:var(--red)}\n#amt .gpPhotoStatus{text-align:center;color:var(--muted);font-size:14px;margin:-6px 6px 14px;overflow-wrap:anywhere}\n#amt .gpNameField{\n display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;\n padding:12px 16px;background:var(--surface);border-radius:21px;cursor:text\n}\n#amt .gpNameField>span{grid-column:1/-1;color:var(--muted);font-size:13px;font-weight:450}\n#amt .gpNameField:focus-within>span{color:var(--gp-blue)}\n#amt .gpNameField .gname{height:26px;font-size:16px;outline:none}\n#amt .gpNameField small{font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}\n#amt .gpEditGroup p{padding:9px 16px;color:var(--muted);font-size:13px}\n@container groupPage (max-width:560px){\n #amt .gpBase:has(.gpEditAction button) .gpTabs{position:relative;top:0}\n}\n@container groupPage (max-width:365px){\n #amt .groupProfile .gpTextButton{padding-inline:10px;font-size:15px}\n #amt .gpPhotoControls .gpClearPhoto{right:-10px}\n}\n@container groupPage (max-width:312px){\n #amt .gpBase:has(.gpEditAction button) .gpWrap{padding-top:calc(var(--gp-top) + 65px)}\n}\n\n@media (hover:hover){\n #amt .gpMenu button:hover,#amt .gpForm .person:hover,#amt .gpActions button:hover span{background-color:#ffffff18}\n #amt .gpBody .member:has(button:hover),#amt .gpResource:has(button:hover){background:#ffffff06}\n}\n@container groupPage (max-width:460px){\n #amt .gpTabs{position:relative;top:0}\n #amt .gpBody .member,#amt .gpResource{padding-inline:12px}\n #amt .gpBody .member+.member:after,#amt .gpResource+.gpResource:after{left:64px}\n #amt .gpList b{font-size:16px}\n}\n@container groupPage (max-width:365px){\n #amt .gpMember small:has(.gpSeen) .gpRole{display:none}\n}\n@container groupPage (max-height:495px){\n #amt .gpWrap{padding-top:calc(var(--gp-top) + 10px)}\n #amt .gpPhoto .ava{--av:64px!important}\n #amt .gpWrap .gpName{margin-top:6px;font-size:18px}\n #amt .gpActions{margin:10px auto}\n #amt .gpActions span{width:44px;height:44px}\n #amt .gpActions button{gap:3px}\n #amt .gpForm textarea.field{height:86px}\n}\n@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt .groupProfile .gpGlass{background:#323844;backdrop-filter:none;-webkit-backdrop-filter:none}\n}\n\n#amt [data-wallpaper^=default]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M11,29l26-19,0,25-12-4-3,7-2-8-9-1M20,30l17-20-12,21M79,35q-1-11,10-9,9,2,7,11-3,11-12,6-5-2-5-8M84,32l-1,1M91,34l0,1M83,37q3,5,7,2M130,29l3-14,17-1-3,16M132,20l17-1M130,29c-2,7-13,4-7-1q3-2,7,1M147,30c-2,7-13,5-8,0q4-2,8,0M191,20l4,4,6-2-3,5,3,5-6-1-3,5-1-6-5-2,5-2ZM244,34c-18-21,0-28,5-16,11-7,21,9-5,16ZM42,66l-1-5,5,4q2,1,5,3l6,0-4,3q1,14-11,9-12-7,0-14M42,71l0,0M49,74l-1,1M42,75l1,2,2-1M39,72l-4-2M49,77l5,2M101,102q-6,0-8-7-4-11,10-15,14-4,18,7,3,12-12,14l-8,8,0-7M101,93l0,1M107,91l0,1M113,89l0,1M157,55l-2,11,4-2,2,8,4-14-5,2,0-6ZM192,87l33-14-6,28-12-8-5,7-1-9-9-4M201,91l24-18-18,20M253,70l4-4,7,0,4,5-9,10ZM253,70l15,1M258,70l1,11,4-10M27,118l1,11,10,3-10,5,1,11-8-9-11,4,6-10-6-9,10,3ZM78,150c-19-3-13-15-5-11,2-9,16-6,5,11ZM133,116l-2-7,6,5q4,0,8,2l8-1-4,4q5,18-12,15-18-5-4-18M135,122l-1,1M144,124l0,1M136,127l2,3,2-2M131,125l-6-2M146,128l6,1M184,137q2-9,10-4,8,5,3,11-6,8-13,2-3-4,0-9M188,136l0,2M194,140l-1,1M186,140q1,5,5,4M242,159q-6,0-8-6-2-10,10-14,12-3,15,7,3,10-11,12l-6,7,0-6M241,151l1,1M247,149l0,1M252,148l0,0M47,181l-8,10,6,1-3,9,12-12-7-1,3-7ZM94,198l6-12,16,3-7,15M98,190l16,4M94,198c-4,7-14,1-7-2q4-1,7,2M109,204c-3,6-13,1-7-2q4-2,7,2M160,161l6,10,10-1-7,8,4,11-10-5-9,7,2-11-10-6,11-2ZM204,205l3-6,6-1,5,3-4,11ZM204,205l14-4M209,204l5,8,0-10M255,195q0-11,10-8,10,3,7,11-4,11-13,6-5-3-4-9M260,193l0,1M267,195l0,1M259,198q2,4,7,2M17,238l-1-6,6,5q4,0,7,2l8,0-5,5q4,18-14,13-16-7-1-19M18,245l0,0M27,248l-1,1M19,250l1,2,2-1M14,247l-6-3M28,252l7,2M60,245l29-17-2,27-12-6-4,7-2-8-9-3M69,248l20-20-14,21M131,252c-9-12,1-15,3-8,7-4,12,6-3,8ZM179,248q-5-3-3-10,3-10,15-6,13,4,10,14-3,11-16,5l-10,2,4-5M183,240l0,1M188,242l0,1M194,244l-1,1M235,255l-2-13,15-7,3,16M234,247l15-7M235,255c1,8-11,9-7,2q2-3,7-2M251,251c0,7-10,9-7,3q2-4,7-3M57,5q1,4,5,5-4,1-5,5-1-4-4-5,3-1,4-5ZM126,60q1,0,0-2,0-1-2,0-1,0,0,2,0,1,2,0ZM180,12l-6-4M179,7l-4,6M266,117l-2-3-2,2M14,90l0-1M15,86l1-2M71,89q5,3,8-1-2,5,2,9-5-3-8,1,2-5-2-9ZM174,101q1-1-1-1-1-1-1,1-1,1,1,1,1,1,1-1ZM47,154l-6,2M43,152l2,6M116,157l-4,0,1,4M219,131l-1-1M216,127l0,0M18,214q5-3,4-7,3,4,8,3-5,3-4,7-3-4-8-3ZM80,178q-1-2-2,0-2,1,0,2,1,2,2,0,2-1,0-2ZM137,201l-2,6M133,203l6,2M179,210l-2,3,3,2M232,181l-1,0M227,181l-1,0M267,237q0-4-3-6,3,0,5-4,0,4,3,6-3,0-5,4ZM102,265q-2,1-2,2,1,2,2,2,2-1,2-2-1-2-2-2ZM212,263l6,6M212,269l6-6%22/%3E%3C/svg%3E')}\n#amt [data-wallpaper^=midnight]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M27,26l-4-13,2,5-5-1,5,1,3-4M27,26l9-10-3,4-1-5,1,5,5,1M27,26l14,3-6-1,4-4-4,4,2,4M27,26l4,13-2-5,5,1-5-1-3,4M27,26l-9,10,3-4,1,5-1-5-5-1M27,26l-14-3,6,1-4,4,4-4-2-4M89,26q0,8,7,11-8,0-11,7,0-8-7-11,8,0,11-7ZM140,21l-3-5,4-6,2,7-3,4M142,24l4-5,7,0-5,5-6,0M142,27l5,1,4,6-7-1-2-6M138,29l3,5-4,6-2-7,3-4M136,26l-4,5-7,0,5-5,6,0M136,23l-5-1-3-7,6,2,2,6M194,27l-3-7,2,4,2-3-1,4M194,27l7-3-4,2,3,2-4-1M194,27l3,7-2-4-2,3,1-4M194,27l-7,3,4-2-3-2,4,1M251,11l0,9,10-2-8,6,7,4-8,0,2,9-6-7-5,7,0-9-10,2,8-6-7-4,8,0-2-9,6,7ZM50,63l1,5-4,1-1-4,4-2-8,15,2,4-2-4-3,2M51,82l-4-2,0-3,4,1,0,4-9-14-4-1,4,1,1-3M34,74l3-3,4,2-3,3-4-2,17-1,2-3-2,3,3,2M102,77l3,9-4,5,4-5,6,1M118,80l-7,7-6-1,6,1,2,6M122,95l-9-2-2-6,2,6-4,5M112,107l-3-9,4-5-4,5-6-1M96,104l7-7,6,1-6-1-2-6M91,88l10,3,2,6-2-6,4-5M109,91q-1-2-3-1-2,1-1,3,1,2,3,1,2-1,1-3ZM160,63l-3-7M160,63l4-6M160,63l7,1M160,63l3,7M160,63l-4,6M160,63l-7-1M210,88l-1-16,0,7-4-3,4,3,5-4M210,88l13-9-5,4,0-6,0,6,5,2M210,88l14,7-6-3,6-3-6,3,2,5M210,88l1,16,0-7,4,3-4-3-5,4M210,88l-13,9,5-4,0,6,0-6-5-2M210,88l-14-7,6,3-6,3,6-3-2-5M261,65l-1,4,5,3M268,70l-3,2,0,5M267,79l-2-2-5,2M259,83l1-4-5-3M252,78l3-2,0-5M253,69l2,2,5-2M260,69q1,4,4,5-3,1-4,5-1-4-4-5,3-1,4-5ZM23,132l4-14-3,9,8-4-6,7M23,132l14,4-9-3,4,8-7-6M23,132l-4,14,3-9-8,4,6-7M23,132l-14-4,9,3-4-8,7,6M71,134l4,5,4-6-1,7,6-1-4,3,5,4-7-1,1,7-4-5-4,6,1-7-6,1,4-3-5-4,7,1ZM142,110l3,6-5,2-3-4,5-4-5,21,3,5-3-5-4,3M150,133l-6,0-1-5,6,0,1,5-17-14-4,0,4,0,1-5M125,129l3-5,6,2-3,4-6-1,21-7,2-5-2,5,5,2M194,133q-2,7,3,11-7-2-11,3,2-7-3-11,7,2,11-3ZM243,137l2,8-3,4,3-4,6,1M256,140l-5,6-6-1,6,1,1,5M260,153l-8-2-1-5,1,5-3,4M251,163l-2-8,3-4-3,4-6-1M238,160l5-6,6,1-6-1-1-5M233,146l9,3,1,5-1-5,3-4M249,149q-1-1-3-1-1,1-1,3,1,1,3,1,1-1,1-3ZM46,191l0-8M46,191l7-4M46,191l7,4M46,191l0,8M46,191l-7,4M46,191l-7-4M105,194l-1-6,5-4,0,6-4,4M106,196l5-3,6,2-5,4-6-3M105,200l5,2,2,6-6-3-1-5M101,200l1,6-5,4,0-6,4-4M100,198l-5,3-6-2,5-4,6,3M101,194l-5-2-1-7,5,4,1,5M162,176l-2-15,1,10,6-7-3,9M162,176l15-2-10,1,7,6-9-3M162,176l2,15-1-10-6,7,3-9M162,176l-15,2,10-1-7-6,9,3M210,198l1,3,5,1M218,200l-2,2,1,5M220,208l-3-1-4,4M214,214l-1-3-5-1M206,212l2-2-1-5M204,203l3,2,4-4M211,202q1,3,5,3-3,1-3,5-1-3-5-3,3-1,3-5ZM265,187q0,8,7,11-8,0-11,7,0-8-7-11,8,0,11-7ZM27,234l2,5-5,3-2-5,5-3-8,20,3,5-3-5-4,2M31,257l-5-1-1-5,6,1,0,5-14-16-5-1,5,1,1-5M8,250l4-5,5,3-4,4-5-2,21-4,3-4-3,4,5,2M77,244l-3-15,1,7-5-3,5,3,4-4M77,244l11-10-4,4,0-5,0,5,5,1M77,244l14,5-6-2,5-3-5,3,2,5M77,244l3,15-1-7,5,3-5-3-4,4M77,244l-11,10,4-4,0,5,0-5-5-1M77,244l-14-5,6,2-5,3,5-3-2-5M136,240l0,5,5-1-4,3,3,3-4-1,1,5-3-4-4,4,0-5-5,1,4-3-3-3,4,1-1-5,3,4ZM192,229l-2,9-6,1,6-1,3,4M202,239l-9,3-3-4,3,4-1,5M198,253l-6-6,1-5-1,5-6,1M184,257l2-9,6-1-6,1-3-4M174,247l9-3,3,4-3-4,1-5M178,232l6,7-1,5,1-5,6-1M190,244q0-2-1-3-2,0-3,1,0,2,1,3,2,0,3-1ZM241,245l-3-4,2-6,3,5-2,5M244,247l2-6,7-2-3,7-6,1M245,250l6-1,4,4-6,2-4-5M243,253l3,4-2,6-3-5,2-5M240,251l-2,6-7,2,3-7,6-1M239,248l-6,1-4-5,6-1,4,5M57,5q1,4,5,5-4,1-5,5-1-4-4-5,3-1,4-5ZM126,60q1,0,0-2,0-1-2,0-1,0,0,2,0,1,2,0ZM180,12l-6-4M179,7l-4,6M266,117l-2-3-2,2M14,90l0-1M15,86l1-2M71,89q5,3,8-1-2,5,2,9-5-3-8,1,2-5-2-9ZM174,101q1-1-1-1-1-1-1,1-1,1,1,1,1,1,1-1ZM47,154l-6,2M43,152l2,6M116,157l-4,0,1,4M219,131l-1-1M216,127l0,0M18,214q5-3,4-7,3,4,8,3-5,3-4,7-3-4-8-3ZM80,178q-1-2-2,0-2,1,0,2,1,2,2,0,2-1,0-2ZM137,201l-2,6M133,203l6,2M179,210l-2,3,3,2M232,181l-1,0M227,181l-1,0M267,237q0-4-3-6,3,0,5-4,0,4,3,6-3,0-5,4ZM102,265q-2,1-2,2,1,2,2,2,2-1,2-2-1-2-2-2ZM212,263l6,6M212,269l6-6%22/%3E%3C/svg%3E')}\n#amt [data-wallpaper^=forest]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M15,30q5-28,24-8,1,4-6,5l3,8q-5,4-12,3l-1-8q-8,4-8,0ZM23,30l10-3M25,20l1,1M20,25l1,1M32,21l0,1M81,30q3-3,8-1,5-1,6,4,2,5-10,12-9-12-4-15ZM88,28l1-3M85,33l0,1M89,36l0,1M137,39l2-16M138,31q-12-5-9-10M139,23q-11-4-6-13l5,5,3-4,3,5,6-3q1,11-11,10M193,30q-6-1-8-6,7-2,10,6-1-10,5-10,0,6-5,10l1,5M237,21q9-5,14-10,1,7,6,16l-4-1,4,12-26-9,10-7ZM244,34l-2,4M46,70c1-12,12-5,4,1,10,1,4,12-2,5,1,12-10,7-5,0-9,7-11-5-2-3-11-6,2-13,5-3ZM46,74q1-2,0-2-2-1-2,0-1,2,0,2,2,1,2,0ZM106,90q-12-11-17-3,2,9,10,7-4,16,5,10,4-2,4-10,13,14,14,1l-6-6q7-9,1-13-8,1-11,14M105,87l4,10M158,70q-10-5,5-18,8,14-5,18l-2,5M158,70l4-12M159,65l-3-3M160,62l4-1M195,89q13-29,30-2-1,5-9,4l2,9q-7,4-14,1l1-9q-10,2-10-3ZM205,92l11-1M210,81l0,1M203,85l0,1M216,84l1,1M259,84q-2-10,3-19M259,82q-8-3-7-7,6,0,7,7M259,77q8,0,9-6-6,0-9,6M260,72q-7-3-5-7,4,2,5,7M18,136q-7-8-6-18,14,4,10,19,8-16,17-9-6,10-17,9l-5,9M68,146q3-7,3-12,4,4,11,6l-3,1,8,4-18,9,2-9ZM78,150l2,3M140,120c-2-16,13-10,5,0,13-2,8,14-2,7,5,16-10,12-5,2-11,12-16-4-4-4-16-5-2-17,6-5ZM141,124q0-1-2-2-1,0-2,2,0,1,2,2,1,0,2-2ZM187,134q3-2,7,1,4,1,3,6,1,5-12,6-3-12,2-13ZM193,135l2-3M189,138l0,0M191,142l0,0M246,148q-10-9-15-3,2,8,9,7-4,14,4,8,4-2,4-8,11,12,12,1l-5-5q6-8,1-12-7,1-10,12M246,146l2,8M40,197q-7-10,15-15,0,18-15,15l-3,4M40,197l10-11M44,193l-1-5M47,190l4,1M98,209l6-14M101,202q-10-7-7-11M104,195q-10-6-3-13l3,5,4-2,2,5,6-2q-1,11-12,7M158,182q-9-5-12-15,15-2,17,14,2-18,13-15-2,12-13,15l-1,10M214,215q-4-8-4-18M214,213q-8,1-9-4,5-1,9,4M212,209q7-2,6-8-5,2-6,8M211,204q-7,0-7-4,5,0,7,4M258,191q3-3,8-1,4,0,5,4,2,6-11,11-8-12-2-14ZM265,190l1-4M261,194l0,1M265,197l0,1M23,243c0-16,15-8,5,1,13-1,7,15-2,6,3,17-12,11-6,1-11,11-15-5-3-4-15-6,0-17,6-4ZM24,248q0-2-1-3-2,0-3,1,0,2,1,3,2,0,3-1ZM63,247q9-30,28-6,0,5-8,5l3,8q-6,5-13,3l-1-9q-9,3-9-1ZM72,248l11-2M76,238l0,1M70,242l0,1M83,240l0,1M127,245q6-2,9-5,0,4,3,9l-3-1,2,7-14-6,6-3ZM131,252l-1,3M189,241q-4-14-12-11-3,8,4,11-11,9-1,9,4,1,7-5,3,17,11,8l-2-8q10-2,8-9-7-3-15,5M189,238l-2,10M244,262l-2-15M243,255q-13-1-12-6M242,247q-12,0-10-10l6,3,2-4,4,3,4-5q5,10-6,13M55,9l2,2,2-2M125,58l0,1M124,62l0,2M183,14q-6-3-9,1,2-5-3-9,6,3,9-1-2,5,3,9ZM263,115q-1,1,1,1,1,1,1-1,1-1-1-1-1-1-1,1ZM11,90l6-2M15,92l-2-6M73,94l4,0-1-4M172,100l1,1M175,103l1,1M49,153q-4,2-3,7-2-4-7-3,4-2,3-7,2,4,7,3ZM112,159q1,2,2,0,2-1,0-2-1-2-2,0-2,1,0,2ZM218,133l0-6M221,130l-6,0M23,215l2-3-3-2M78,179l1,0M83,179l1,0M137,199q0,4,3,6-3,0-5,4,0-4-3-6,3,0,5-4ZM178,215q2-1,2-2-1-2-2-2-2,1-2,2,1,2,2,2ZM234,184l-6-6M234,178l-6,6M270,234l-2-3-3,2M101,268l1-1M104,264l0-1M210,261q5,4,9,1-3,4,1,9-5-4-9-1,3-4-1-9Z%22/%3E%3C/svg%3E')}\n#amt [data-wallpaper^=lagoon]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14,36c10-4,2-20,19-19q6,0,7,4c-7-2-9,9,1,6M15,38q7,2,10-5,7,4,11-4,5,3,8-1M77,31q6-4,10,2,5,5,11,2M76,36q6-4,10,2,5,5,11,2M124,27l29,4-7,7-17-3ZM136,29l3-19-13,13,11,2M142,16l9,11-10-2ZM187,29q-2-6,5-9,6-2,9,5,2,6-5,9-6,2-9-5ZM190,28q-1-3,3-5,3-1,5,3,1,3-3,5-3,1-5-3ZM249,16l-6,20M243,17l11,4M235,21q-3,11,8,15,12,3,15-7M235,21l3,5M258,29l-5,2M249,16c-5-1-2-8,3-6,4,1,3,8-3,6ZM37,69q16-12,16,8-7,0-16-8M40,71q-2,7-6,5M44,74q2,6-4,7M50,77q-3,2-1,6M111,106c-11-2-20-4-18-13q-3-6,4-8,5-9,13-4,7-3,9,4,8,7-8,21ZM110,103l-13-18M110,103l0-22M110,103l-6-21M162,71q-10-3-9-13,2,4,7,4-5-3,0-9-1,6,5,8,3,3-3,10M162,71l0-7M194,96c11-2,6-22,24-16q7,1,8,6c-7-4-12,7-1,7M194,98q7,4,12-3,7,6,13-1,5,4,9,1M251,72q2-7,10-4,5,1,6,5l4-4-1,11-3-4q-10,9-16-4ZM257,68q3,5-1,10M254,72l0,1M10,128q3-13,17-9,13,3,9,17-3,13-17,9-13-3-9-17ZM16,130q2-7,9-5,7,2,5,9-2,7-9,5-7-2-5-9ZM73,138l6,13M70,142l7-4M67,147q4,7,12,4,7-4,4-11M67,147l4,2M83,140l-1,4M73,138c-4,2-6-3-3-5,4-1,6,3,3,5ZM128,121q16-20,22,6-8,2-22-6M131,123q0,9-5,8M139,126q3,6-5,10M146,128q-3,4,1,8M183,133q6-1,8,5,2,6,8,5M181,137q6-1,8,5,1,6,7,5M251,162c-11-2-18-3-16-11q-3-5,4-7,4-8,11-3,6-3,8,3,6,7-7,18ZM250,160l-11-16M250,160l0-19M250,160l-6-19M44,200q-8-8-3-17,0,5,6,7-4-5,4-9-3,5,1,10,1,4-8,9M44,200l3-7M88,195l26,11-8,5-15-7ZM100,200l7-17-15,9,9,4M109,189l4,13-8-4ZM148,178q-2-14,12-16,14-2,16,12,2,14-12,16-14,2-16-12ZM154,177q0-8,7-9,8,0,9,7,0,8-7,9-8,0-9-7ZM203,208q0-7,8-8,5,0,7,2l2-3,2,9-3-2q-6,10-16,2ZM207,201q5,4,3,10M206,206l0,1M254,191q6-3,10,3,3,6,10,3M252,196q6-3,10,3,4,6,10,3M11,243q19-18,22,8-9,2-22-8M15,245q-2,9-7,7M21,249q3,7-5,9M28,251q-3,4,1,8M62,253c11-3,4-21,22-18q7,1,8,5c-8-3-11,9,0,7M63,256q7,3,11-5,8,5,13-2,5,3,8-1M135,243l-5,11M131,243l6,3M127,245q-3,6,3,9,7,2,9-4M127,245l1,3M139,250l-3,1M135,243c-3-1-1-5,1-4,3,1,2,5-1,4ZM184,256c-8-8-13-13-7-19q1-6,7-4,8-5,12,3,7,2,5,8,2,9-17,12ZM185,253l-1-20M185,253l11-17M185,253l6-19M229,255l28-5-5,9-16,3ZM241,253l-3-18-8,16,10-2M242,239l11,8-9,2ZM59,10q0-1-2-1-1,0-1,1,0,2,1,2,2,0,2-2ZM128,57l-6,4M123,56l4,6M180,9l-4,0,1,4M265,116l-1-1M262,113l-1-1M9,92q4-3,3-8,2,4,7,2-4,3-3,8-2-4-7-2ZM77,91q-1-1-3,1-1,1,1,3,1,1,3-1,1-1-1-3ZM173,98l0,6M170,101l6,0M45,152l-2,3,4,2M114,158l-1,0M109,158l-1,1M217,135q0-4-3-6,3,0,5-4,0,4,3,6-3,0-5,4ZM23,210q-1,1-1,3,1,1,3,1,1-1,1-3-1-1-3-1ZM76,177l6,4M77,182l4-6M134,202l2,3,3-2M179,212l-1,1M176,216l0,1M236,186q-5-4-9-1,3-4-1-9,5,4,9,1-3,4,1,9ZM267,232q-1,1,1,1,1,1,1-1,1-1-1-1-1-1-1,1ZM99,268l6-2M103,270l-2-6M212,267l4,0,0-4%22/%3E%3C/svg%3E')}\n#amt [data-wallpaper^=dusk]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M18,31q-5-7,2-13,9-6,16,2M20,33q9,8,16-1,3-4,1-11M17,28q-9,15,12,2,18-12,6-12M89,24q-1,10,7,13-8-1-11,9,1-10-7-13,8,1,11-9ZM95,28l-1,4M93,29l3,1M147,13c-21-3-27,22-8,25q8,0,13-6c-15,4-17-15-5-19ZM146,21l-1,6M142,24l6,0M188,29l2-7,6,0,5,5-2,6-7,1ZM188,29l6-1,2-6M194,28l5,5M194,28l-4-6M234,30l7-7q4-11,20-9,0,12-13,16l-7,3,0-10M240,34l-3,2M237,27l-4-3,10-4M250,28l-2,9-4-6M254,20q-4-3-5,1,1,3,5-1ZM38,70q3-8,10-4,8,3,4,10-3,8-10,4-8-3-4-10ZM40,73q2-7,9-4,4,5-3,8-5,0-3-4,1-3,3-1M103,78l7,9,10-3-6,9,6,9-11-3-7,9,0-11-10-5,10-3ZM159,71l2-17M161,71l4-15M155,69l2-14M155,69q4,6,6,2M199,91q-4-9,6-14,11-4,16,7M200,94q9,11,18,2,5-3,4-11M199,88q-14,14,12,4,23-8,10-10M251,70l5-5,9,1,5,6-11,11ZM251,70l19,2M256,65l1,6,2,12,5-11,1-6M257,71l4-5,3,6M11,129l11-9,9,6,3,13-9,8-12-7ZM11,129l11,4,9-7M22,133l3,14M22,133l0-13M72,153l-1-8q-3-7,6-14,7,6,1,14l-2,5-5-5M77,152l-1,3M71,150l-3,0,3-7M79,144l3,5-5,0M76,138q-3-1-2,2,3,1,2-2ZM129,122q2-11,12-8,11,2,8,12-2,11-12,8-11-2-8-12ZM132,125q1-9,10-7,7,4,0,11-7,2-6-5,1-3,4-2M195,132q-4,8,2,12-7-3-12,4,4-8-2-12,7,3,12-4ZM199,137l-2,3M197,137l2,2M243,138l7,7,8-2-5,8,5,8-9-3-7,8,0-10-8-4,8-3ZM41,198l11-16M44,200l10-14M38,195l9-14M38,195q1,8,6,5M113,188c-18-8-31,13-13,21q7,2,13-2c-14,0-12-18,0-19ZM110,195l-2,5M106,196l6,3M149,178l7-13,11,2,8,12-6,10-13-1ZM149,178l12-1,6-10M161,177l8,12M161,177l-5-12M203,206l3-6,8-2,6,3-6,13ZM203,206l17-5M206,200l2,4,6,10,0-11,0-5M208,204l2-5,4,4M266,185q-2,10,6,13-8-1-12,9,2-10-6-13,8,1,12-9ZM271,190l-1,3M269,191l4,1M12,243q4-9,14-6,9,4,6,14-4,9-14,6-9-4-6-14ZM15,247q2-9,11-6,6,6-2,11-7,1-5-5,1-4,5-1M67,248q-5-8,4-14,10-5,16,5M68,251q10,9,18,0,4-4,2-11M66,245q-11,15,13,3,21-11,8-11M126,250l4-4q2-6,11-4,0,7-7,8l-5,2,1-6M129,253l-2,1M127,248l-2-2,6-2M134,249l-1,5-2-3M137,245q-2-2-3,0,1,2,3,0ZM192,230l1,10,9,3-9,4,0,10-7-8-10,3,6-8-6-9,9,3ZM245,236c-19,3-18,28,1,25q7-2,10-10c-12,8-20-8-11-15ZM247,243l1,6M244,247l6-1M59,10q0-1-2-1-1,0-1,1,0,2,1,2,2,0,2-2ZM128,57l-6,4M123,56l4,6M180,9l-4,0,1,4M265,116l-1-1M262,113l-1-1M9,92q4-3,3-8,2,4,7,2-4,3-3,8-2-4-7-2ZM77,91q-1-1-3,1-1,1,1,3,1,1,3-1,1-1-1-3ZM173,98l0,6M170,101l6,0M45,152l-2,3,4,2M114,158l-1,0M109,158l-1,1M217,135q0-4-3-6,3,0,5-4,0,4,3,6-3,0-5,4ZM23,210q-1,1-1,3,1,1,3,1,1-1,1-3-1-1-3-1ZM76,177l6,4M77,182l4-6M134,202l2,3,3-2M179,212l-1,1M176,216l0,1M236,186q-5-4-9-1,3-4-1-9,5,4,9,1-3,4,1,9ZM267,232q-1,1,1,1,1,1,1-1,1-1-1-1-1-1-1,1ZM99,268l6-2M103,270l-2-6M212,267l4,0,0-4%22/%3E%3C/svg%3E')}\n#amt [data-wallpaper^=graphite]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14,23l6-2-2-6,10-3,2,6,5-2,5,13-6,2,2,6-10,3-2-6-5,2ZM24,25l5-2,2,5-6,2ZM89,25l8,7-2,10-10,3-8-7,2-10ZM79,28l8,7,10-3M87,35l-2,10M130,32l-5-9,8-8M145,35l8-8-5-9M144,14l-10,22M191,34l1-12,9,9-6-2ZM184,23l3-1M197,18l1,3M196,20l3-1M237,21q3-12,14-8,10,3,6,14-3,12-14,8-10-3-6-14ZM237,21l20,6M251,13q6,14-8,22-6-14,8-22ZM35,73l14-8,2,16ZM35,73l12,6-1-9-7,5M38,78l8,4M93,96l11-13,17,5-11,13ZM95,102l17,5,11-13M106,90l4,1-2,3-4-1ZM153,60l10-4,4,10-10,4ZM157,62l4-2,2,4-4,2ZM155,56l1,3,4-2-1-2M167,58l-3,1,2,4,2-1M165,70l-1-3-4,2,1,2M153,68l3-1-2-4-2,1M197,81l7,0-1-7,12-1,0,7,7-1,1,16-7,0,1,7-12,1,0-7-7,1ZM206,86l7,0,1,5-7,1ZM250,75l6,1,3-8,2,13,4-6,4,1M11,140l15-18,3,23-7-9ZM12,116l6,2M37,121l-2,6M33,123l6,1M68,146q-4-7,3-11,8-3,11,5,4,7-3,11-8,3-11-5ZM68,146l14-6M71,135q11,5,8,16-11-5-8-16ZM127,127l15-15,7,20ZM127,127l16,4-3-11-8,8M131,132l12,3M195,132l4,8-5,8-9,0-4-8,5-8ZM186,132l4,8,9,0M190,140l-5,8M235,154l10-12,14,4-10,12ZM236,159l15,4,10-11M246,148l4,1-2,3-4-1ZM40,185l12,0,0,12-12,0ZM43,188l6,0,0,6-6,0ZM44,182l0,3,4,0,0-3M55,189l-3,0,0,4,3,0M48,200l0-3-4,0,0,3M37,193l3,0,0-4-3,0M93,202l-2-10,9-6M106,208l9-6-2-10M110,188l-14,18M154,188l7-23,12,21-10-6ZM145,165l7-1M171,160l1,6M168,163l6-1M204,210l5-1,0-8,7,11,0-7,5-1M266,186l7,7-3,11-10,2-7-7,3-11ZM256,188l7,8,10-3M263,196l-3,10M9,248l17-12,5,20ZM9,248l16,6-2-11-8,7M13,254l12,4M64,239l6-1-1-7,11-2,1,7,6-2,3,15-6,1,1,7-11,2-1-7-6,2ZM73,242l7-1,1,6-7,1ZM127,245q3-7,9-4,5,2,3,8-3,7-9,4-5-2-3-8ZM127,245l12,4M136,241q3,8-6,12-3-8,6-12ZM175,239l15-4,11,12-15,4ZM174,245l10,12,15-5M189,241l2,3-4,1-2-3ZM236,259l-7-8,4-9M251,256l4-9-7-8M243,237l-2,24M56,9l1,1M59,12l1,1M130,56q-4,3-3,7-2-3-7-1,4-3,3-7,2,3,7,1ZM176,12q2,1,3-1,1-2-1-3-2-1-3,1-1,2,1,3ZM264,118l0-6M267,115l-6,0M14,92l1-3-4-2M75,93l1,0M80,92l1,0M174,96q0,4,3,5-3,1-5,5,0-4-3-5,3-1,5-5ZM45,157q1-1,1-3-1-1-3-1-1,1-1,3,1,1,3,1ZM116,160l-6-4M115,155l-4,6M220,132l-2-3-2,2M23,213l1-1M26,209l0-1M74,175q5,3,9,0-3,4,1,8-5-3-9,0,3-4-1-8ZM137,204q1-1-1-1-1-1-1,1-1,1,1,1,1,1,1-1ZM181,212l-6,2M177,210l2,6M234,180l-4,0,0,4M269,233l-1-1M266,229l0-1M96,268q5-2,5-6,2,4,7,4-5,2-5,6-2-4-7-4ZM216,265q-1-2-2,0-2,1,0,2,1,2,2,0,2-1,0-2Z%22/%3E%3C/svg%3E')}\n#amt [data-wallpaper^=love]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%3E%3Cpath%20transform%3D%22translate%2825%2027%29%20rotate%28-19%29%20scale%281.08%29%22%20stroke-width%3D%221.34%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%2865%2038%29%20rotate%28-8%29%20scale%280.72%29%22%20stroke-width%3D%222.01%22%20d%3D%22M0-8Q1-1%207%200Q1%201%200%208Q-1%201-7%200Q-1-1%200-8Z%22/%3E%3Cpath%20transform%3D%22translate%28106%2022%29%20rotate%2812%29%20scale%280.9%29%22%20stroke-width%3D%221.61%22%20d%3D%22M-14-10H14Q17-10%2017-7V8Q17%2011%2014%2011H-14Q-17%2011-17%208V-7Q-17-10-14-10ZM-16-9L-4-1M16-9L4-1M0%205C-9-1-3-7%200-3C3-7%209-1%200%205Z%22/%3E%3Cpath%20transform%3D%22translate%28165%2040%29%20rotate%2818%29%20scale%280.64%29%22%20stroke-width%3D%222.27%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%28223%2027%29%20rotate%2822%29%20scale%280.95%29%22%20stroke-width%3D%221.53%22%20d%3D%22M-1%201C-11-1-10-11-8-15L-3-10L0-17L4-10L10-14C11-6%207%201-1%201ZM0%201Q-1%2013%203%2019M0%2014Q-9%2013-11%205Q-3%206%200%2014ZM1%2017Q1%209%2010%205Q10%2014%201%2017Z%22/%3E%3Cpath%20transform%3D%22translate%28262%2053%29%20rotate%280%29%20scale%280.92%29%22%20stroke-width%3D%221.58%22%20d%3D%22M0-8Q1-1%207%200Q1%201%200%208Q-1%201-7%200Q-1-1%200-8Z%22/%3E%3Cpath%20transform%3D%22translate%2847%2085%29%20rotate%28-17%29%20scale%280.94%29%22%20stroke-width%3D%221.54%22%20d%3D%22M-3-3Q0-5%203-3V3Q0%205-3%203ZM-3-2C-18-16-18-8-16%203C-15%207-7%203-3%201M3-2C18-16%2018-8%2016%203C15%207%207%203%203%201M-1%204Q-4%2014-13%2014Q-10%2012-11%209M1%204Q4%2014%2013%2014Q10%2012%2011%209%22/%3E%3Cpath%20transform%3D%22translate%2898%2078%29%20rotate%2810%29%20scale%280.78%29%22%20stroke-width%3D%221.86%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%28145%2094%29%20rotate%28-6%29%20scale%280.82%29%22%20stroke-width%3D%221.77%22%20d%3D%22M-8%203Q-7-6%200-15Q3-2%2010%200M0-15Q12-17%2015-8Q4-8%200-15ZM-9%203C-18-1-20%2015-10%2016C-3%2017%202%204-9%203ZM10%200C0%200%201%2014%2011%2014C19%2014%2019%200%2010%200ZM-14%209L-13%207M7%206L8%204%22/%3E%3Cpath%20transform%3D%22translate%28202%2088%29%20rotate%28-15%29%20scale%281.22%29%22%20stroke-width%3D%221.19%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%28255%20112%29%20rotate%28-23%29%20scale%280.73%29%22%20stroke-width%3D%221.99%22%20d%3D%22M-14-10H14Q17-10%2017-7V8Q17%2011%2014%2011H-14Q-17%2011-17%208V-7Q-17-10-14-10ZM-16-9L-4-1M16-9L4-1M0%205C-9-1-3-7%200-3C3-7%209-1%200%205Z%22/%3E%3Cpath%20transform%3D%22translate%2817%20135%29%20rotate%280%29%20scale%280.83%29%22%20stroke-width%3D%221.75%22%20d%3D%22M0-8Q1-1%207%200Q1%201%200%208Q-1%201-7%200Q-1-1%200-8Z%22/%3E%3Cpath%20transform%3D%22translate%2881%20139%29%20rotate%2817%29%20scale%280.92%29%22%20stroke-width%3D%221.58%22%20d%3D%22M-9%2010Q-15%206-15-1A15%2013%200%201%201-3%2012L-11%2015ZM0%205C-15-6-4-11%200-5C4-11%2015-6%200%205Z%22/%3E%3Cpath%20transform%3D%22translate%28138%20146%29%20rotate%28-17%29%20scale%280.72%29%22%20stroke-width%3D%222.01%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%28181%20135%29%20rotate%28-14%29%20scale%280.87%29%22%20stroke-width%3D%221.67%22%20d%3D%22M0-8Q1-1%207%200Q1%201%200%208Q-1%201-7%200Q-1-1%200-8Z%22/%3E%3Cpath%20transform%3D%22translate%28226%20160%29%20rotate%2814%29%20scale%280.91%29%22%20stroke-width%3D%221.59%22%20d%3D%22M-3-3Q0-5%203-3V3Q0%205-3%203ZM-3-2C-18-16-18-8-16%203C-15%207-7%203-3%201M3-2C18-16%2018-8%2016%203C15%207%207%203%203%201M-1%204Q-4%2014-13%2014Q-10%2012-11%209M1%204Q4%2014%2013%2014Q10%2012%2011%209%22/%3E%3Cpath%20transform%3D%22translate%2836%20186%29%20rotate%28-16%29%20scale%281%29%22%20stroke-width%3D%221.45%22%20d%3D%22M-14-10H14Q17-10%2017-7V8Q17%2011%2014%2011H-14Q-17%2011-17%208V-7Q-17-10-14-10ZM-16-9L-4-1M16-9L4-1M0%205C-9-1-3-7%200-3C3-7%209-1%200%205Z%22/%3E%3Cpath%20transform%3D%22translate%2894%20187%29%20rotate%2812%29%20scale%280.8%29%22%20stroke-width%3D%221.81%22%20d%3D%22M0-8Q1-1%207%200Q1%201%200%208Q-1%201-7%200Q-1-1%200-8Z%22/%3E%3Cpath%20transform%3D%22translate%28131%20207%29%20rotate%28-25%29%20scale%280.84%29%22%20stroke-width%3D%221.73%22%20d%3D%22M-1%201C-11-1-10-11-8-15L-3-10L0-17L4-10L10-14C11-6%207%201-1%201ZM0%201Q-1%2013%203%2019M0%2014Q-9%2013-11%205Q-3%206%200%2014ZM1%2017Q1%209%2010%205Q10%2014%201%2017Z%22/%3E%3Cpath%20transform%3D%22translate%28180%20190%29%20rotate%2820%29%20scale%280.96%29%22%20stroke-width%3D%221.51%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%28257%20207%29%20rotate%28-14%29%20scale%280.65%29%22%20stroke-width%3D%222.23%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%2820%20246%29%20rotate%2814%29%20scale%280.91%29%22%20stroke-width%3D%221.59%22%20d%3D%22M-8%203Q-7-6%200-15Q3-2%2010%200M0-15Q12-17%2015-8Q4-8%200-15ZM-9%203C-18-1-20%2015-10%2016C-3%2017%202%204-9%203ZM10%200C0%200%201%2014%2011%2014C19%2014%2019%200%2010%200ZM-14%209L-13%207M7%206L8%204%22/%3E%3Cpath%20transform%3D%22translate%2877%20235%29%20rotate%28-14%29%20scale%281.24%29%22%20stroke-width%3D%221.17%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%28122%20260%29%20rotate%28-10%29%20scale%280.83%29%22%20stroke-width%3D%221.75%22%20d%3D%22M0-8Q1-1%207%200Q1%201%200%208Q-1%201-7%200Q-1-1%200-8Z%22/%3E%3Cpath%20transform%3D%22translate%28176%20246%29%20rotate%28-12%29%20scale%281%29%22%20stroke-width%3D%221.45%22%20d%3D%22M-9%2010Q-15%206-15-1A15%2013%200%201%201-3%2012L-11%2015ZM0%205C-15-6-4-11%200-5C4-11%2015-6%200%205Z%22/%3E%3Cpath%20transform%3D%22translate%28231%20256%29%20rotate%2822%29%20scale%280.75%29%22%20stroke-width%3D%221.93%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20d%3D%22M37%209l2-4m4%208%204-2M218%2080l4-2m-5-3%202-3M53%20236l-3-1m6-4-3-4M7%2071h8m-4-4v8m116-29h7m-3-3v6m68%20181h8m-4-4v8M57%20265h5m-2-3v6%22/%3E%3Ccircle%20cx%3D%2213%22%20cy%3D%22104%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%2269%22%20cy%3D%2210%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%22148%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%2270%22%20cy%3D%22210%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22107%22%20cy%3D%22113%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22167%22%20cy%3D%2273%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22211%22%20cy%3D%22130%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22272%22%20cy%3D%2214%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22246%22%20cy%3D%2272%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22255%22%20cy%3D%22176%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22148%22%20cy%3D%22241%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22216%22%20cy%3D%22204%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22109%22%20cy%3D%22167%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22189%22%20cy%3D%2214%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22266%22%20cy%3D%22246%22%20r%3D%221.35%22/%3E%3C/svg%3E')}\n\n/* Tokens are scoped to one conversation, including in the preview strip. */\n#amt [data-wallpaper]{\n --tStart:#6c60ed;--tEnd:#625de6;--tGlow:#a38bff;--tSky:#151027;--tLight:#e9e5ff;\n --tTint:#859fff;--tInk:#fbfaff;--tBubble:#292736;--tMuted:#bdbacc;\n --tBackground:linear-gradient(145deg,var(--tSky),#080810 80%);\n --outgoing:linear-gradient(165deg,var(--tStart),var(--tEnd) 90%);\n}\n#amt [data-wallpaper^=love]{\n --tStart:#cb486b;--tEnd:#ac356a;--tGlow:#f89fa5;--tTint:#e66ea5;--tSky:#29141e;--tLight:#ffdae2;--tBubble:#36232e;--tMuted:#d1b4c3;\n --tBackground:linear-gradient(145deg,var(--tSky),#130d17 85%)\n}\n#amt [data-wallpaper^=forest]{--tStart:#249856;--tEnd:#287464;--tGlow:#b5ed71;--tTint:#45d699;--tSky:#0e211c;--tLight:#dcf4e3;--tBubble:#1d3129}\n#amt [data-wallpaper^=midnight]{--tStart:#468cf4;--tEnd:#3858cc;--tGlow:#a28bff;--tTint:#6cddff;--tSky:#080c18;--tLight:#dcecfa;--tBubble:#232a38}\n#amt [data-wallpaper^=dusk]{--tStart:#aa41c7;--tEnd:#6846d0;--tGlow:#e579e6;--tTint:#b989ff;--tSky:#1a1025;--tLight:#f5e1f3;--tBubble:#33233b}\n#amt [data-wallpaper^=lagoon]{--tStart:#129692;--tEnd:#216eb3;--tGlow:#54e4ce;--tTint:#55c2e9;--tSky:#051c28;--tLight:#dbf5f4;--tBubble:#15323a}\n#amt [data-wallpaper^=graphite]{--tStart:#5b647f;--tEnd:#45475c;--tGlow:#d4d7e8;--tTint:#afb4d1;--tSky:#18191c;--tLight:#e3e7ed;--tBubble:#2c2d32}\n#amt [data-wallpaper$=\"-day\"]{--tInk:#161a29;--tBubble:#fffffff5;--tMuted:#4d5264;--tBackground:linear-gradient(143deg,#f9f8ff,var(--tLight));--tTint:var(--tEnd);--tGlow:var(--tStart)}\n#amt :is(.themeCard,.room)[data-wallpaper]{background:var(--tBackground);color:var(--tInk)}\n#amt [data-wallpaper]>.paper{\n display:block;opacity:.245;filter:none;background:linear-gradient(128deg,var(--tGlow),var(--tTint));\n -webkit-mask:var(--motif) center/280px 280px repeat;mask:var(--motif) center/280px 280px repeat\n}\n#amt [data-wallpaper$=\"-day\"]>.paper{opacity:.17}\n#amt [data-wallpaper^=photo]>.paper{background:var(--previewPhoto,var(--privatePhoto,linear-gradient(140deg,#0f1621,#243358))) center/cover no-repeat;opacity:.68;mask:none;-webkit-mask:none}\n#amt .room[data-wallpaper^=photo] footer{background:#090b15a8}\n#amt [data-wallpaper] .bub{background:var(--tBubble);color:var(--tInk)}\n#amt [data-wallpaper] .bub time{color:var(--tMuted)}\n#amt [data-wallpaper] .self .bub{background:var(--outgoing);color:#fff}\n#amt [data-wallpaper] .self .bub time{color:#fffd}\n#amt .room[data-wallpaper] .send{background:var(--outgoing)}\n#amt .room[data-wallpaper$=\"-day\"] footer{background:#ffffffb8}\n#amt .room[data-wallpaper$=\"-day\"] .backCount{background:var(--tInk);color:#fff}\n#amt .room[data-wallpaper$=\"-day\"] :is(header,footer,.pinBar) :is(.glass,.write){color:var(--tInk);background:var(--glass-day);box-shadow:0 1px 5px #25488620,inset 0 0 0 1px #8f97a139}\n#amt .room[data-wallpaper$=\"-day\"] :is(.identity,.blank,header small,.mic,.entry,.plus,.refSource,.refClose,.letters,.bubbleActions,.author,.pinJump,.pinList,.day,.older){color:#293652}\n#amt .room[data-wallpaper$=\"-day\"] .entry::placeholder{color:#656b7a}\n#amt .room[data-wallpaper$=\"-day\"] :is(.compose .write,.compose .write:focus-within,.pinBar){background:#fff;color:#161a29}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) :is(.quote strong,.quote,.transcript,.letters,.rail small){color:#325584}\n#amt .room[data-wallpaper$=\"-day\"] :is(.react,.date,.batch,.batchHead,.attach,.self .letters){color:white}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .react{color:#293652;background:#405c8f19}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .react.mine{background:#405c8f32}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .audioRow .play{color:#fff;background:var(--tEnd)}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .rate{background:#e2edff}\n#amt .themeStage{position:absolute;inset:0;isolation:isolate;z-index:16;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-top:var(--team-top,env(safe-area-inset-top,0px));padding-bottom:var(--team-bottom,env(safe-area-inset-bottom,0px));overflow:hidden}\n#amt .layout main.room.themeVacant{position:absolute;display:flex;inset:0;z-index:10}\n#amt .themeVacant>:not(.paper,.themeStage,.themeBlank){visibility:hidden}\n#amt .themeBlank{position:absolute;top:calc(10px + var(--team-top,env(safe-area-inset-top,0px)));left:16px;right:16px;display:flex;align-items:center;gap:10px}\n#amt .themeBlank small{color:var(--tMuted)}\n#amt .themeEditing>.feed{transform:translateY(calc(-1 * var(--themeLift,0px)));clip-path:inset(var(--themeLift,0px) 0 0)}\n#amt .themeEditing>:is(footer,.toBottom){opacity:0;pointer-events:none}\n@media (prefers-reduced-motion:no-preference){\n #amt .room:has(.themeStage)>.feed{transition:transform .32s cubic-bezier(.18,.84,.21,1),clip-path .32s cubic-bezier(.18,.84,.21,1)}\n #amt .room:has(.themeStage)>footer{transition:opacity .16s}\n #amt .room:has(.themeStage):not(.themeEditing)>.feed{transition-duration:.235s;transition-timing-function:cubic-bezier(.36,.08,.23,1)}\n}\n#amt .themeTray{flex:none;max-height:calc(100% - 14px);padding:14px 0 17px;border-radius:var(--panel-radius);width:min(540px,calc(100% - 14px));margin:0 auto 8px;display:grid;gap:13px;color:white;overflow:auto;overscroll-behavior:contain}\n#amt .themeTopbar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;padding:0 15px}\n#amt .themeScope{display:block;font-size:12px;line-height:16px;opacity:.76;letter-spacing:-.08px}\n#amt .themeRail{position:relative;display:flex;gap:9px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none;padding:4px 16px;scroll-padding-inline:16px;mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 14px),transparent)}\n#amt .themeRail::-webkit-scrollbar{display:none}\n#amt .themeCard{flex:none;display:flex;gap:5px;flex-direction:column;justify-content:flex-start;align-items:stretch;width:clamp(72px,19cqw,84px);height:clamp(85px,13cqh,109px);border-radius:18px;position:relative;overflow:hidden;isolation:isolate;padding:12px 8px 8px;box-shadow:var(--inset-rim)}\n#amt .themeCard .paper{opacity:.38;mask-size:160px;-webkit-mask-size:160px}\n#amt .themeCard i{height:20%;width:79%;border-radius:11px 11px 4px 11px;background:var(--outgoing);align-self:flex-end}\n#amt .themeCard i+i{height:20%;width:68%;border-radius:11px 11px 11px 4px;align-self:flex-start;background:var(--tBubble)}\n#amt .themeCard[aria-pressed=true]{box-shadow:var(--glass-rim),0 0 0 1px var(--glass-fill),0 0 0 3px var(--blue)}\n#amt .themeCard .symbol{font-size:18px;line-height:1.15;display:block;margin:auto auto 0;transition:transform .32s cubic-bezier(.15,.83,.3,1.35)}\n#amt .themeCard[aria-pressed=true] .symbol{transform:translateY(-3px) scale(1.2)}\n#amt .themeCard.photoChoice{align-items:center;justify-content:center;gap:7px;color:#8ab8ff;background:var(--inset-fill)}\n#amt .themeCard.photoChoice small{color:inherit;font-weight:500}\n#amt .themeApply{border-radius:25px;margin:0 16px;min-height:49px;font-weight:500;letter-spacing:-.16px;font-size:16px}\n#amt .themeApply[data-dirty=false]{background:var(--inset-fill);color:#89baff}\n#amt .themeStatus{font-size:12px;color:#ffbfc3;text-align:center;padding:0 12px}\n#amt .themeStage[data-wallpaper$=\"-day\"] .themeTray{color:#191b25;background:var(--glass-day);\n --tool-fill:rgba(255,255,255,.55);--tool-rim:var(--glass-rim),0 1px 5px #25488620;\n --inset-fill:rgba(35,63,105,.085);--inset-rim:inset 0 0 0 1px #25488616\n}\n#amt .themeStage[data-wallpaper$=\"-day\"] .photoChoice{color:#295ba8}\n#amt .themeStage[data-wallpaper$=\"-day\"] .themeApply[data-dirty=false]{background:var(--inset-fill);color:#245ab0}\n@container amteam (max-height:590px){\n #amt .themeTray{border-radius:26px;padding:8px 0 10px;gap:7px}\n #amt .themeCard{height:76px;width:62px;padding:8px}\n #amt .themeApply{min-height:43px;font-size:14px}\n #amt .themeTopbar h2{font-size:16px}\n}\n@media (prefers-reduced-motion:reduce){#amt .themeCard .symbol{transition:none!important}}\n\n@container amteam (max-height:420px){\n #amt .themeTray{padding:5px 0 7px;gap:4px;margin-bottom:5px}\n #amt .themeRail{gap:7px;padding-inline:12px}\n #amt .themeCard{height:60px;width:57px;gap:3px;padding:5px}\n #amt .themeCard[aria-pressed=true] .symbol{transform:translateY(-1px) scale(1.2)}\n #amt .themeTopbar{padding:0 10px}\n #amt .themeApply{min-height:40px;margin-inline:12px}\n}\n\n#amt .room[data-wallpaper] .line:not(.self) .bub.voice{background:var(--tBubble)}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .bub.voice{box-shadow:inset 0 0 0 1px #1625500d}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .letters{background:#e2edff}\n#amt .room[data-wallpaper$=\"-day\"] .identity .who,\n#amt .room[data-wallpaper$=\"-day\"] .identity .onlineText{color:#2c6658}\n#amt .room[data-wallpaper$=\"-day\"] .who .live{color:#165bb3}\n\n\n/* Fixed first baseline for every conversation regardless of preview length. */\n#amt .layout[data-view=chats] .inbox{background:var(--header);--hub-pad:16px;--page:#000;--avatar:59px;--row-gap:11px;--inbox-type:17px}\n#amt .inbox .ibhead,#amt .layout[data-view=contacts] .hubHead{background:var(--header);padding-block:10px;min-height:64px}\n#amt .ibhead h1,#amt .layout[data-view=contacts] .hubHead h1{font-size:var(--title-size);font-weight:var(--title-weight);letter-spacing:-.34px}\n#amt .ibhead .editRooms,#amt .ibhead .archiveBack{font-size:16px;font-weight:400;letter-spacing:-.22px;line-height:1.2;padding-inline:14px;font-synthesis:none}\n#amt .ibhead .newChat,#amt .layout[data-view=contacts] .hubHead .ic:last-child{color:white;background:var(--action);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:inset 0 1px 1px #ffffff45}\n#amt :is(.inbox,.layout[data-view=contacts] .hubPane)>.find{height:42px;border-radius:22px;background:#323235;color:#919196;margin-bottom:10px}\n#amt :is(.inbox,.layout[data-view=contacts] .hubPane)>.find:focus-within{box-shadow:inset 0 0 0 1px #6aa9ff70}\n#amt :is(.inbox,.layout[data-view=contacts] .hubPane)>.find input{font-size:17px;font-weight:400;letter-spacing:-.3px}\n#amt :is(.inbox,.layout[data-view=contacts] .hubPane)>.find input::placeholder{color:#99999d}\n#amt .inbox>.rows{background:#000}\n#amt .rows .swipeRow:has(>.pinned){background:var(--header);--page:var(--header)}\n#amt .inbox .swipeRow>.chatRow{--face:var(--avatar);height:80px;min-height:0;padding:9px var(--hub-pad);gap:var(--row-gap);color:#fff}\n#amt .swipeRow .chatRow .col{gap:1px;align-self:stretch;justify-content:flex-start;padding:0}\n#amt .swipeRow .chatRow .row{align-items:flex-start;gap:5px}\n#amt .swipeRow .chatRow .row:first-child{min-height:21px;align-items:center}\n#amt .swipeRow .chatRow strong{font-size:var(--inbox-type);font-weight:620;letter-spacing:-.32px;line-height:21px}\n#amt .swipeRow .chatRow :is(time,.prv){color:#96969c;font-weight:400}\n#amt .swipeRow .chatRow time{font-size:14.5px;line-height:20px;letter-spacing:-.18px;font-variant-numeric:normal;gap:3px}\n#amt .swipeRow .chatRow time svg{width:19px;height:19px;color:#5494ff;stroke-width:2.1}\n#amt .swipeRow .chatRow .prv{font-size:calc(var(--inbox-type) - .5px);line-height:20px;letter-spacing:-.24px;flex:1}\n#amt .swipeRow .chatRow .prv>svg{display:inline-block;vertical-align:-2px;margin-right:3px}\n#amt .chatRow .previewAuthor{color:#ededee;font-weight:430}\n#amt .chatRow .rowState{display:flex;align-items:center;justify-content:flex-end;height:37px;padding-top:13px;gap:4px;flex:none}\n#amt .chatRow .count{font-size:13px;font-weight:570;min-width:22px;background:#5088ef}\n#amt .pinnedChat{transform:rotate(0);color:#78787c}\n#amt .rowState .pinnedChat{display:inline-flex;align-items:center}\n#amt .inbox .swipeRow:not(:last-child)>.chatRow::after{left:calc(var(--avatar) + var(--row-gap) + var(--hub-pad));background:#fff4}\n#amt .inbox .swipeRow>.chatRow>.ava.online:after{width:11px;height:11px;background:#40bc86}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .layout[data-view=chats] .inbox{--avatar:50px;--hub-pad:13px;--row-gap:10px;--inbox-type:16px}\n #amt .inbox .swipeRow>.chatRow:not(.active){border-radius:0}\n #amt .inbox .swipeRow>.chatRow.active:not(:active){background-color:#40628a42}\n #amt .inbox .swipeRow.sliding>.chatRow{border-radius:calc(26px * var(--swFill))}\n}\n@container amteam (max-width:359px){\n #amt .layout[data-view=chats] .inbox{--avatar:49px;--hub-pad:12px;--row-gap:10px;--inbox-type:16px}\n #amt .ibhead .editRooms{font-size:15px;padding-inline:11px}\n}\n@container amteam (max-height:510px){\n #amt .layout .ibhead{min-height:48px;padding-block:4px}\n #amt :is(.inbox,.layout[data-view=contacts] .hubPane)>.find{height:36px;margin-bottom:5px}\n}\n#amt .swipeRow .chatRow .prv:has(.previewAuthor){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n\n/* Only the archive has its own back action. */\n#amt .inboxStart{display:flex;min-width:max-content;align-items:center;gap:7px;justify-self:start}\n#amt .inbox.archived:not(.editingRooms) .inboxStart,\n#amt .inbox.archived .exitTeam{display:none}\n#amt .exitTeam svg{margin-left:-2px;stroke-width:2.2}\n#amt .inboxStart:has(.exitTeam) .editRooms{padding-inline:11px}\n@container amteam (max-width:359px) or ((min-width:700px) and (max-width:943px) and (aspect-ratio >= 1/1)){\n #amt .inboxStart{gap:4px}\n #amt .inboxStart:has(.exitTeam) .editRooms{font-size:14px;padding-inline:7px}\n}\n\n/* Selecting chats keeps the header, folder rail and scroll viewport in place. */\n#amt .layout.archiveOpen .hubDock,\n#amt .layout:has(>.inbox>.roomTools.hasSelection) .hubDock,\n#amt .inbox:not(.archived) .archiveMore,\n#amt .inbox.editingRooms :is(.archiveBack,.archiveMore){display:none}\n#amt .inbox .editRooms{position:relative;display:grid;place-items:center;gap:0}\n#amt .inbox .editRooms:before,#amt .inbox .editRooms span{grid-area:1/1}\n#amt .inbox .editRooms:before{content:'Править';visibility:hidden}\n#amt .inbox .editRooms:active{transform:none}\n#amt .inbox.editingRooms .editRooms{display:grid;color:#f6f6f7}\n#amt .inbox .editRooms[data-count]:after{\n content:attr(data-count);position:absolute;right:-3px;top:-3px;\n min-width:19px;height:19px;padding-inline:5px;border-radius:12px;\n background:var(--action);color:white;font-size:12px;font-weight:500;line-height:19px;text-align:center\n}\n#amt .layout .inbox.archived,#amt .inbox.archived .ibhead{background:#000}\n#amt .inbox.archived:not(.editingRooms) .rows{padding-bottom:var(--nav-bottom)}\n#amt .ibhead .archiveMore{justify-self:end}\n\n/* Until the first pick, only the read-all shortcut is needed, beside Compose. */\n#amt .roomTools{position:absolute;z-index:3;display:flex;align-items:center;border-radius:40px}\n#amt .roomTools:not(.hasSelection){top:calc(10px + var(--team-top,env(safe-area-inset-top,0px)));right:calc(var(--hub-pad) + 51px)}\n#amt .archived .roomTools:not(.hasSelection){right:var(--hub-pad)}\n#amt .roomTools:not(.hasSelection) button{width:44px}\n#amt .roomTools:not(.hasSelection) :is(span,button:not([data-action=roomsRead])),\n#amt .roomTools.hasSelection svg{display:none}\n#amt .roomTools.hasSelection{\n bottom:var(--nav-bottom);left:0;right:0;margin-inline:auto;width:min(420px,100% - 30px);\n height:65px;padding:4px;display:grid;grid-template-columns:1.16fr 1fr 1fr\n}\n#amt .roomTools button{\n position:relative;height:100%;min-height:44px;border-radius:inherit;\n font-size:16px;line-height:1.25;font-weight:400;letter-spacing:-.15px;font-synthesis:none;\n color:var(--text);white-space:nowrap;transition:background-color .15s,color .15s\n}\n#amt .roomTools.hasSelection button+button:before{\n content:'';position:absolute;left:0;top:calc(50% - 10px);height:20px;width:1px;background:#ffffff24\n}\n#amt .roomTools button:active{transform:none;opacity:1;background-color:#ffffff12}\n#amt .roomTools [data-action=roomsDelete]{color:var(--red)}\n#amt .roomTools button:disabled{opacity:1;color:#a1a1a7}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .roomTools.hasSelection{width:calc(100% - 24px)}\n}\n@container amteam (max-width:359px) or ((min-width:700px) and (aspect-ratio >= 1/1)){\n #amt .roomTools button{font-size:15px;letter-spacing:normal}\n}\n@container amteam (max-height:510px){\n #amt .roomTools:not(.hasSelection){top:calc(4px + var(--team-top,env(safe-area-inset-top,0px)))}\n}\n@container amteam (max-height:490px){\n #amt .roomTools.hasSelection{bottom:5px;height:56px}\n}\n#amt .roomUndo{position:absolute;left:11px;right:11px;z-index:3;display:flex;align-items:center;justify-content:space-between}\n#amt .roomUndo{bottom:calc(76px + var(--nav-bottom));border-radius:21px;padding:3px 6px 3px 14px;gap:8px;font-size:14px}\n#amt .archived .roomUndo{bottom:calc(9px + var(--nav-bottom))}\n#amt .roomUndo span{flex:1;letter-spacing:-.3px}\n@container amteam (max-height:510px){\n /* Keep search and the first result reachable even while Undo is on screen. */\n #amt .inbox:not(.archived) .roomUndo{bottom:auto;top:calc(7px + var(--team-top,env(safe-area-inset-top,0px)));height:36px;width:94px;margin:auto;padding:0;justify-content:center;background:#28282b;font-size:13px}\n #amt .inbox:not(.archived) .roomUndo svg{display:none}\n #amt .inbox:not(.archived) .roomUndo span{position:absolute;clip-path:inset(50%);pointer-events:none}\n #amt .inbox:not(.archived):has(.roomUndo:not([hidden])) .inboxTitle{visibility:hidden}\n}\n#amt .roomUndo button{color:#74b8ff;padding:0 8px;min-height:42px}\n/* The check occupies the status dot's corner without consuming any row width. */\n#amt .chatRow>.roomCheck{\n position:absolute;z-index:2;pointer-events:none;display:grid;place-items:center;\n left:calc(var(--hub-pad) + var(--avatar) - 19px);top:calc(50% + var(--avatar) / 2 - 19px);\n width:21px;height:21px;border-radius:50%;border:1.5px solid #ffffff96;\n background:#161619b8;box-shadow:0 0 0 2px var(--page)\n}\n#amt .inbox.editingRooms .chatRow>.ava.online:after{visibility:hidden}\n#amt .roomCheck svg{stroke-width:2.6px}\n#amt .inbox.editingRooms .swipeRow>.chatRow[aria-pressed=true]{background-color:#5088ef24}\n#amt .chatRow[aria-pressed=true]>.roomCheck{background:var(--action);color:white;border-color:var(--action)}\n/* Archive sits underneath the top edge until pulled into the list. */\n#amt :is(.rows,.fdAdjacent){--pull:0}\n#amt :is(.rows,.fdAdjacent).hasArchive{--pull:1}\n#amt .archiveSlot{\n display:flex;align-items:stretch;overflow:hidden;height:calc(76px * var(--pull));padding-right:calc(var(--hub-pad) - 8px);\n background:#101012;touch-action:pinch-zoom;opacity:var(--pull);transition:height .25s cubic-bezier(.2,.8,.25,1),opacity .2s\n}\n#amt .rows.pulling .archiveSlot,#amt .fdAdjacent .archiveSlot{transition:none}\n#amt .archiveSlot .archiveLine{width:auto;min-width:0;min-height:0;flex:1;padding:0 0 0 var(--hub-pad);gap:var(--row-gap)}\n#amt .archiveSlot .archiveLine>i{margin:0;width:var(--avatar);height:var(--avatar);flex:none;color:#eee;background:#505055;transform:scale(calc(.72 + var(--pull) * .28))}\n#amt .archiveSlot .archiveLine>.col{flex:1;align-items:flex-start;gap:1px;color:#96969c;font-weight:430}\n#amt .archiveSlot .archiveHide{width:44px;min-height:0;flex:none;color:#a6a6af;touch-action:pinch-zoom}\n#amt .archiveHide svg{stroke-width:2.2}\n#amt :is(.rows,.fdAdjacent):not(.hasArchive,.pulling) .archiveHide{visibility:hidden}\n@media (prefers-reduced-motion:reduce){#amt .archiveSlot{transition:none}}\n#amt .archiveLine strong{font-size:var(--inbox-type);font-weight:620;color:#fff}\n#amt .archiveLine .ell{display:block;max-width:100%}\n#amt .archiveLine>b{background:#67676a;color:#fff;line-height:21px;min-width:21px;border-radius:15px;padding-inline:5px;text-align:center}\n#amt .archiveClip{position:absolute;inset:0 auto 0 0;overflow:hidden;pointer-events:none}\n#amt .layout .archiveClip>.archiveGhost{position:absolute;inset:0;width:100%;height:100%;border:0}\n#amt .folderCard{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:232px;max-width:100%;text-align:left;padding-block:4px;line-height:1.3}\n#amt .folderCard i{display:grid;place-items:center;border-radius:50%;width:40px;height:40px;background:#859fff21;flex:none}\n#amt .folderCard>.col{flex:1;gap:3px}\n#amt .folderCard strong{font-weight:610;font-size:16px;overflow-wrap:anywhere}\n#amt .folderCard .col>span{font-size:14px;letter-spacing:-.2px;font-weight:500}\n#amt .line:not(.self) .folderCard :is(i,.col>span,svg){color:var(--tTint,#83b8ff)}\n#amt .line.self .folderCard i{background:#ffffff27}\n#amt .folderCard>svg{flex:none;opacity:.8}\n\n\n/* Sharing a grid cell keeps the chat scroller intact behind the results. */\n#amt .room.tsActive{\n --ts-pad:clamp(10px,3cqw,20px);--ts-size:44px;--ts-ink:#f7f7fa;--ts-soft:#abaeb8;\n --ts-surface:#22222ad9;--ts-clear:#aaaab4;--ts-accent:#76b3ff;--ts-wall:#000;--ts-rule:#ffffff20;\n display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto\n}\n#amt .room.tsActive[data-wallpaper$=\"-day\"]{\n --ts-ink:#161921;--ts-soft:#5e6572;--ts-surface:#ffffffdf;--ts-clear:#8c929e;\n --ts-accent:#1764c4;--ts-wall:#fff;--ts-rule:#25365824\n}\n#amt .room.tsActive>:is(header,footer,.pinBar,.toBottom){display:none}\n#amt .room.tsActive>.feed,#amt .tsResults{grid-area:2/1;min-height:0}\n#amt .room.tsList{background:var(--ts-wall)}\n#amt .room.tsList>:is(.feed,.paper){visibility:hidden}\n#amt .tsTop,#amt .tsBottom{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:relative;z-index:2;color:var(--ts-ink);padding-inline:var(--ts-pad)}\n#amt .tsTop{grid-area:1/1;display:grid;grid-template-columns:minmax(0,1fr) auto;padding-block:10px 7px}\n#amt .tsBottom{grid-area:3/1;justify-content:space-between;padding-block:7px 12px}\n#amt :is(.tsTop,.tsBottom) .glass{border-radius:30px}\n#amt .tsActive[data-wallpaper$=\"-day\"] :is(.tsTop,.tsBottom) .glass{background:var(--glass-day);box-shadow:0 1px 6px #152b4624,inset 0 0 0 1px #152b4617}\n#amt .tsField{flex:1;display:flex;align-items:center;gap:8px;height:var(--ts-size);padding:0 6px 0 14px;color:var(--ts-soft)}\n#amt .tsField input{flex:1;width:100%;height:100%;color:var(--ts-ink);font-weight:450;font-size:clamp(16px,4.4cqw,17px);caret-color:var(--ts-accent);outline:none}\n#amt .tsField input::placeholder{color:var(--ts-soft)}\n#amt .tsClear{width:33px;height:100%;flex:none}\n#amt .tsClear svg{width:18px;height:18px;padding:3px;stroke-width:3.1;border-radius:50%;background:var(--ts-clear);color:var(--ts-wall)}\n#amt .tsDay{grid-column:1/-1;justify-self:start;min-height:32px;padding:0 10px 0 12px;font-size:13px;font-weight:600;gap:6px}\n#amt .tsDay svg:first-child{width:16px;height:16px}\n#amt .tsCircle{width:var(--ts-size);height:var(--ts-size);flex:none}\n#amt .tsStats{display:flex;align-items:center;flex:none;max-width:calc(100% - 104px);height:var(--ts-size)}\n#amt .tsCalendar{width:var(--ts-size);height:100%;display:grid;place-items:center;position:relative;flex:none;border-radius:50%;overflow:hidden}\n#amt .tsCalendar.tsFiltered{color:var(--ts-accent)}\n#amt .tsCalendar input{position:absolute;inset:0;width:100%;height:100%;opacity:0}\n#amt .tsCalendar input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0}\n#amt .tsCalendar:has(:focus-visible){outline:2px solid var(--ts-accent);outline-offset:-2px}\n#amt .tsCount{font-size:clamp(12.5px,3.8cqw,15px);font-weight:590;font-variant-numeric:tabular-nums;line-height:1.15;padding-right:15px;overflow-wrap:anywhere}\n#amt .tsToggle{height:var(--ts-size);font-size:15px;font-weight:620;padding-inline:16px}\n#amt .tsNav{position:absolute;bottom:calc(100% + 3px);right:var(--ts-pad);display:grid;gap:8px}\n#amt .tsNav button:disabled{opacity:1;color:var(--ts-soft)}\n#amt .tsNav button:disabled svg{opacity:.55}\n#amt .tsRetry{width:100%;min-height:38px;font-size:13px}\n#amt :is(.tsActive,.gsTarget,.gsResults) .tsMark{background:#ffbf48;color:#251704;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}\n#amt .tsActive .tsCurrent .tsMark{background:#ffdb58;box-shadow:0 0 0 1px #ffb1367a}\n#amt :is(.tsActive,.gsTarget) .tsExtra{display:block;font-size:.95em;line-height:1.4;margin:5px 0 1px;white-space:pre-wrap;overflow-wrap:anywhere}\n#amt :is(.tsActive,.gsTarget) .file .tsMarked{white-space:normal;overflow-wrap:anywhere}\n#amt .tsActive>.feed:has(.tsCurrent){padding-bottom:calc(var(--ts-size) * 2 + 19px)}\n#amt .tsResults{background:var(--ts-wall);color:var(--ts-ink);padding:4px var(--ts-pad) 8px;touch-action:pan-y}\n#amt .tsResults .blank{min-height:85%;color:var(--ts-soft)}\n#amt .tsResults .blank svg{color:var(--ts-soft)}\n#amt .tsHit{display:flex;justify-content:flex-start;align-items:center;width:100%;max-width:720px;margin-inline:auto;gap:12px;text-align:left}\n#amt .tsPreview{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:74px;padding:10px 0;flex:1}\n#amt .tsHit+.tsHit .tsPreview{border-top:1px solid var(--ts-rule)}\n#amt .tsMeta{display:flex;align-items:baseline;gap:10px;justify-content:space-between;font-size:16px;line-height:1.25}\n#amt .tsMeta b{font-weight:730}\n#amt .tsMeta time{font-size:12px;color:var(--ts-soft);white-space:nowrap;flex:none}\n#amt .tsSnippet{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;font-size:14.5px;line-height:1.36;color:var(--ts-soft)}\n#amt .tsMore{width:100%;min-height:46px;color:var(--ts-accent)}\n@container amteam (max-height:490px){\n #amt .room.tsActive{--ts-size:38px}\n #amt .tsTop,#amt .tsBottom{padding-block:5px;row-gap:4px}\n #amt .tsNav{gap:5px}\n #amt .tsDay{min-height:27px}\n}\n\n/* Search uses the inbox grid. Keep the two actions visually distinct. */\n#amt .inbox .gsTitle{padding:10px var(--hub-pad) 6px;display:flex;align-items:baseline;justify-content:space-between;font-size:15px;font-weight:630;letter-spacing:-.24px;color:#e3e3e8}\n#amt .gsTitle span{font-size:13px;font-weight:400;color:#9e9ea6}\n#amt .gsHit{width:100%;padding-inline:var(--hub-pad);gap:var(--row-gap);text-align:left}\n#amt .gsHit:active{background:#ffffff12;transform:none}\n#amt .gsHit .col{justify-content:center;min-height:77px;gap:3px;padding-block:10px}\n#amt .gsHit+.gsHit .col{box-shadow:inset 0 .5px 0 #ffffff36}\n#amt .gsHit .row{justify-content:start;gap:6px;color:#9999a2}\n#amt .gsHit strong{letter-spacing:-.28px;font-size:calc(var(--inbox-type) - .5px);line-height:20px;font-weight:610;color:#fafafa}\n#amt .gsHit time{font-weight:400;font-size:13px;color:#a6a6af;margin-left:auto}\n#amt .gsHit .gsText{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:20px;font-size:15px;color:#b1b1b9;letter-spacing:-.2px}\n#amt .gsHit .gsAuthor{color:#e4e4ea;max-width:30%;overflow:hidden;white-space:nowrap;display:inline-block;text-overflow:ellipsis;vertical-align:bottom;margin-right:6px}\n#amt .gsHit .gsAuthor:after{content:':'}\n#amt .gsText svg{display:inline-block;vertical-align:-2px;margin-right:3px}\n#amt .gsStatus,#amt .gsMore{width:100%;font-size:15px;line-height:24px;text-align:center;padding:14px;color:#aaaab1}\n#amt .gsMore{color:#71abff;font-weight:520}\n#amt .gsHit[aria-busy=true]{background:#548df220}\n#amt .gsHit[aria-busy=true] time{font-size:0}\n#amt .gsHit[aria-busy=true] time:before{content:'Открываю…';font-size:13px;color:#91baff}\n#amt .line.gsTarget .bub{box-shadow:0 0 0 1px #ffcf597a}\n#amt .line.gsTarget .tsMark{background:#ffdf72}\n#amt .gsResults .blank{min-height:124px}\n#amt .inbox>.find input[type=search]::-webkit-search-cancel-button{appearance:none;display:none}\n#amt .inbox>.find .clearFind{flex:none;color:#b3b3bb;display:grid;place-items:center;width:40px;height:40px;margin-inline:-9px -12px}\n#amt .inbox>.find .clearFind svg{background:#adadb4;border-radius:50%;color:#323235;stroke-width:3px;padding:3px;width:18px;height:18px}\n#amt .inbox>.find input:not(:placeholder-shown){max-width:calc(100% - 55px)}\n\n/* AMBAR Calls contact page, kept separate from chat profile styles. */\n#amt .callProfile{\n --cpTop:var(--team-top,env(safe-area-inset-top,0px));\n --cpBottom:var(--team-bottom,env(safe-area-inset-bottom,0px));\n --cpEdge:clamp(16px,5.1cqw,26px);\n --cpHead:calc(var(--cpTop) + clamp(58px,9cqh,72px));\n --cpFloor:#0e0e13;\n position:absolute;inset:0;z-index:12;isolation:isolate;\n background:var(--cpFloor);color:#fcf9f7;\n touch-action:pan-y pinch-zoom;overflow-x:hidden;scroll-padding-top:var(--cpHead)\n}\n#amt.dcMini .callProfile{top:var(--dcTop);--cpTop:0px}\n#amt .cpBody{\n display:grid;grid-template-columns:minmax(0,1fr);align-content:start;\n position:relative;max-width:620px;min-height:100%;margin:auto;\n gap:clamp(17px,3cqh,30px);padding-bottom:max(25px,var(--cpBottom))\n}\n#amt .cpHero,#amt .cpTop{grid-area:1/1}\n#amt .cpTop{\n display:flex;align-items:center;gap:8px;align-self:start;\n position:sticky;top:0;z-index:2;height:var(--cpHead);\n padding:var(--cpTop) var(--cpEdge) 0;pointer-events:none;\n background:linear-gradient(to bottom,#09090f57,transparent)\n}\n#amt .cpTop button,#amt .cpBadge,#amt .cpButtons button{\n width:44px;height:44px;pointer-events:auto;border-radius:50%;\n background:#23232d72;color:white;\n box-shadow:inset 0 1px 1px #ffffff42,inset 0 0 0 .65px #fff3,0 3px 6px #0001;\n -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4)\n}\n#amt .callProfile:focus{outline:none}\n#amt .cpTop [data-cp=back]{margin-right:auto}\n#amt [data-cp=back] span,#amt .cpButtons button span{display:none}\n#amt .cpTop [aria-pressed=true]{color:#ffdc91}\n#amt .cpTop [aria-pressed=true] svg,#amt [data-cp=quick][aria-checked=true] svg{fill:currentColor}\n#amt .cpBadge{width:36px;height:36px;display:grid;place-items:center;pointer-events:none;background:#10101588;color:#ead6a9}\n#amt .cpScene{\n position:relative;isolation:isolate;display:flex;align-items:flex-end;gap:12px;\n min-height:clamp(265px,min(103cqw,54cqh),520px);overflow:hidden;\n padding:calc(var(--cpHead) + 32px) var(--cpEdge) 10px\n}\n#amt .cpPortrait{position:absolute;inset:0;z-index:-1;overflow:hidden;container-type:size}\n#amt .cpPortrait .ava{\n width:100%;height:100%;position:absolute;left:0;top:0;\n border-radius:0;box-shadow:none;padding-bottom:10%;\n font-size:clamp(72px,min(26cqw,29cqh),132px);font-weight:510;color:#fff2db\n}\n#amt .cpPortrait .ava[style*=\"background-image\"]{\n width:100cqmax;height:100cqmax;left:50%;translate:-50% 0;padding:0\n}\n#amt .cpPortrait:after{\n content:'';position:absolute;inset:0;\n background:linear-gradient(180deg,#0d0b1014,transparent 30%,#0a0a1012 51%,#0e0e13a8 77%,var(--cpFloor))\n}\n#amt .cpWords{flex:1}\n#amt .cpWords h2{\n margin-bottom:4px;line-height:1.13;font-size:clamp(29px,9.3cqw,42px);\n font-weight:680;letter-spacing:-.04em;overflow-wrap:anywhere;text-wrap:balance;color:#fff;\n text-shadow:0 1px 5px #0004\n}\n#amt .cpWords p{\n display:flex;align-items:center;flex-wrap:wrap;gap:2px 9px;\n font-size:15px;line-height:1.4;color:#e3dee3;letter-spacing:-.25px;overflow-wrap:anywhere\n}\n#amt .cpPresence{display:flex;align-items:center;gap:6px;white-space:nowrap}\n#amt .cpPresence:before{content:'';width:6px;height:6px;background:#a5a2ac;border-radius:50%}\n#amt .cpPresence.cpOnline:before{background:#75e3b2}\n#amt .cpButtons{display:flex;gap:10px;flex:none;margin-bottom:5px}\n#amt .cpButtons button{\n width:clamp(48px,14cqw,62px);height:auto;aspect-ratio:1;\n box-shadow:inset 0 1px 1px #ffffff60,inset 0 0 0 .65px #fff2,0 3px 12px #0001;\n background:linear-gradient(153deg,#45df91,#16bc6c 74%,#26c478)\n}\n#amt .cpButtons [data-cp=video]{background:#ffffff2e}\n#amt .cpButtons svg{width:44%;height:44%;fill:currentColor;stroke-width:1}\n#amt [data-cp=quick]{\n width:calc(100% - var(--cpEdge)*2);min-height:48px;justify-content:flex-start;gap:10px;\n letter-spacing:-.31px;font-size:16px;text-align:left;padding:7px 0;margin:6px var(--cpEdge) 0;color:#e9e9eb\n}\n#amt [data-cp=quick]:active{transform:none}\n#amt [data-cp=quick] svg{color:#f3d396}\n#amt [data-cp=quick] i{margin-left:auto;display:block;flex:none;border-radius:100px;padding:3px;width:47px;background:#484851;transition:background .19s}\n#amt [data-cp=quick] i:before{\n content:'';width:23px;height:23px;display:block;background:white;border-radius:50%;\n box-shadow:0 1px 3px #0003;transition:transform .23s cubic-bezier(.27,.96,.29,1.12)\n}\n#amt [data-cp=quick][aria-checked=true] i{background:#2bbb7f}\n#amt [data-cp=quick][aria-checked=true] i:before{transform:translateX(18px)}\n#amt .cpTimeline{padding-inline:var(--cpEdge)}\n#amt .cpTimeline h3{margin-bottom:6px;color:#f6f5f7;letter-spacing:-.035em;font-weight:630;font-size:20px;text-transform:none}\n#amt .cpHistory ol{margin:0;padding:0;list-style:none}\n#amt .cpHistory li{min-height:68px;display:flex;align-items:center;gap:13px;position:relative;padding:11px 0}\n#amt .cpHistory li+li:before{content:'';position:absolute;inset:0 0 auto 36px;height:.6px;background:#ffffff1a}\n#amt .cpHistory li>svg{color:#c4c3cd;margin:0 2px}\n#amt .cpHistory li>span{display:grid;gap:3px;flex:1;overflow-wrap:anywhere}\n#amt .cpHistory b{font-size:16px;font-weight:630}\n#amt .cpHistory .cpLost b,#amt .cpHistory .cpLost svg{color:#ff786e}\n#amt .cpHistory small{font-size:14px;color:#acaab6;letter-spacing:-.2px}\n#amt .cpHistory time{color:#b4b1bf;letter-spacing:-.3px;font-size:15px}\n#amt .cpHistory p{font-size:15px;padding:14px 0;color:#b9b6c1}\n#amt .cpNotice{\n position:sticky;bottom:max(15px,var(--cpBottom));width:fit-content;max-width:92%;margin:auto;\n border-radius:21px;padding:11px 16px;text-align:center;background:#313137;box-shadow:0 2px 12px #0004\n}\n@container amteam (height < 615px){\n #amt [data-cp=quick]{min-height:44px;margin-top:3px}\n #amt .cpHistory li{min-height:59px}\n}\n@container amteam (width < 365px){\n #amt .cpWords p,#amt .cpHistory small{font-size:13px}\n #amt [data-cp=quick],#amt .cpHistory b{font-size:15px}\n #amt .cpButtons{gap:7px}\n}\n/* The header responds to the available detail width, independently of the list. */\n@container amteam (min-width:560px){\n #amt .callProfile{\n  --cpEdge:clamp(24px,4.6cqw,42px);\n  --cpSize:clamp(112px,15cqh,156px);\n  --cpHead:calc(var(--cpTop) + clamp(56px,9cqh,72px))\n }\n #amt .cpBody{max-width:744px;gap:0}\n #amt .cpHero,#amt .cpTop{grid-area:auto}\n #amt .cpTop{background:var(--cpFloor);pointer-events:auto}\n #amt .cpTop button{background:#ffffff0e;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}\n #amt .cpTop [data-cp=back]{\n  width:auto;gap:2px;margin-left:-7px;padding-right:10px;\n  background:none;color:var(--blue);font-size:17px;font-weight:510\n }\n #amt [data-cp=back] span,#amt .cpButtons button span{display:block}\n #amt .cpBadge{display:none}\n #amt .cpScene{\n  flex-direction:column;align-items:center;min-height:0;gap:13px;\n  padding:clamp(8px,2cqh,24px) var(--cpEdge) 0;text-align:center\n }\n #amt .cpPortrait{\n  position:relative;inset:auto;z-index:auto;width:var(--cpSize);height:var(--cpSize);\n  flex:none;border-radius:50%\n }\n #amt .cpPortrait .ava{font-size:40cqw;padding:0}\n #amt .cpPortrait:after{border-radius:50%;background:none;box-shadow:inset 0 0 0 1px #fff2}\n #amt .cpWords{flex:auto;max-width:100%}\n #amt .cpWords h2{font-size:clamp(27px,4cqw,34px);letter-spacing:-.9px;font-weight:660;text-shadow:none}\n #amt .cpWords p{font-size:16px;justify-content:center;color:#b5b5bf}\n #amt .cpButtons{width:100%;margin:10px 0 0;gap:12px}\n #amt .cpButtons:not(:has(button:not([hidden]))){display:none}\n #amt .cpButtons button{\n  flex:1;aspect-ratio:auto;min-height:48px;border-radius:25px;background:#158752;\n  box-shadow:inset 0 1px #ffffff18;font-size:16px;font-weight:590;letter-spacing:-.24px;\n  -webkit-backdrop-filter:none;backdrop-filter:none\n }\n #amt .cpButtons [data-cp=video]{background:#29292f}\n #amt .cpButtons svg{width:20px;height:20px}\n #amt [data-cp=quick]{\n  min-height:60px;margin-top:clamp(14px,3cqh,28px);font-size:17px;\n  border-bottom:1px solid #ffffff17\n }\n #amt [data-cp=quick] svg{color:#d0ced8}\n #amt .cpTimeline{margin-top:clamp(18px,3.8cqh,36px)}\n #amt .cpTimeline h3{margin-bottom:8px;font-size:21px;letter-spacing:-.55px}\n #amt .cpHistory li{min-height:clamp(60px,10cqh,76px)}\n #amt .cpHistory b{font-size:17px;font-weight:560}\n #amt .cpHistory small{font-size:15px}\n #amt .cpHistory time{font-weight:400;font-variant-numeric:tabular-nums}\n}\n@container amteam (min-width:560px) and (aspect-ratio >= 1/1){\n #amt .callProfile{--cpSize:clamp(76px,min(16cqw,18cqh),152px)}\n #amt .cpBody{max-width:920px}\n #amt .cpScene{flex-direction:row;gap:clamp(15px,2.7cqw,28px);text-align:left}\n #amt .cpWords{flex:1}\n #amt .cpWords p{justify-content:flex-start}\n #amt .cpButtons{width:auto;margin:0;gap:clamp(8px,1.3cqw,14px)}\n #amt .cpButtons button{flex:none;width:auto;padding-inline:clamp(14px,2.5cqw,26px)}\n #amt [data-cp=quick]{border-top:1px solid #ffffff17}\n}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .layout.withList~.callProfile{left:var(--team-list);container:callDetail / inline-size}\n}\n@container callDetail (min-width:0px){\n #amt .cpBody{\n   --cpEdge:clamp(20px,4.6cqw,42px);\n   --cpSize:clamp(76px,min(16cqw,18cqh),144px)\n }\n #amt .cpScene{gap:clamp(14px,2.7cqw,26px)}\n #amt .cpWords h2{font-size:clamp(27px,4.4cqw,34px)}\n #amt .cpWords p{font-size:15px;gap:3px 8px}\n #amt .cpButtons{gap:clamp(8px,1.4cqw,14px)}\n #amt .cpButtons button{padding-inline:clamp(14px,2.5cqw,26px)}\n}\n@container callDetail (width < 560px){\n #amt .cpBody{--cpSize:clamp(74px,min(21cqw,15cqh),104px)}\n #amt .cpScene{display:grid;grid-template-columns:auto minmax(0,1fr);gap:17px}\n #amt .cpButtons{grid-column:1/-1;width:100%;gap:10px}\n #amt .cpButtons button{flex:1;min-height:46px}\n #amt .cpTimeline{margin-top:clamp(14px,3cqh,24px)}\n #amt .cpHistory li{min-height:clamp(60px,9cqh,70px)}\n}\n@container amteam (min-width:560px) and (height < 490px){\n #amt .cpScene{padding-top:2px}\n #amt [data-cp=quick]{min-height:46px}\n #amt .cpButtons button{min-height:44px}\n}\n@media (prefers-reduced-motion:reduce){\n #amt [data-cp=quick] i,#amt [data-cp=quick] i:before{transition:none}\n}\n@media (prefers-reduced-transparency:reduce){\n #amt .cpTop button,#amt .cpBadge,#amt .cpButtons [data-cp=video]{background:#2b292e;backdrop-filter:none;-webkit-backdrop-filter:none}\n}\n\n/* Resting thumb below the live artwork, then a raised, clear optical edge.\n   The menu for chat folders keeps its independent matte finish. */\n#amt .layout .hubDock{\n  position:absolute;left:50%;transform:translateX(-50%);bottom:var(--nav-bottom);\n  width:min(420px,100% - 30px);--dock-size:65px;height:var(--dock-size);z-index:3;display:flex;gap:9px\n}\n#amt .hubDock .hubTabs{\n  position:relative;min-width:0;flex:1;padding:4px;overflow:clip;border-radius:40px;\n  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none\n}\n#amt .hubDock .accountDock{\n  flex:0 0 var(--dock-size);height:var(--dock-size);border-radius:50%;\n  -webkit-touch-callout:none\n}\n#amt .accountDock .ava{--av:var(--dock-photo,45px)!important;box-shadow:inset 0 0 0 1px #ffffff24}\n#amt .hubDock .accountDock:active{opacity:1;transform:scale(.955)}\n#amt .tabItems{height:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:relative}\n#amt .tabLens{\n  --lift:0;--shine:50%;position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 8px)/3);\n  border-radius:40px;transform:translate3d(100%,0,0);pointer-events:none\n}\n#amt .tabLens::before,#amt .tabLens::after,#amt .tabLens canvas{\n  position:absolute;inset:0;display:block;width:100%;height:100%;border-radius:inherit\n}\n#amt .tabLens::before{content:'';background:#060608;opacity:calc(.58 - .51 * var(--lift))}\n/* Keep a narrow reflection on the bevel at rest. The optical map only\n   runs in motion, so labels stay sharp when the thumb settles. */\n#amt :is(.gpTabs,.shTabs,.folderScroll,.callFilter,.contactFilter){\n isolation:isolate\n}\n#amt :is(.gpTabs,.shTabs,.folderScroll,.callFilter,.contactFilter) .tabLens::before{\n background:#0b0c11;opacity:calc(.66 - .59 * var(--lift));\n box-shadow:inset 0 .85px 1px #ffffff26,inset 0 -.65px 1px #ffffff1a,0 1px 3px #0003\n}\n#amt :is(.gpTabs,.shTabs,.folderScroll,.callFilter,.contactFilter) .tabLens::after{\n opacity:calc(.12 + .88 * var(--lift))\n}\n#amt :is(.gpTabs,.shTabs,.callFilter,.contactFilter){overflow:clip}\n#amt .folderScroll:not(.canScroll){overflow:clip}\n/* Allow the raised lens to settle completely before clipping again. */\n#amt :is(.hubTabs,.gpTabs,.shTabs,.folderScroll:not(.canScroll),.callFilter,.contactFilter).isRaised{overflow:visible}\n#amt :is(.gpTabs,.shTabs,.folderScroll,.callFilter,.contactFilter).isLifting button{cursor:grabbing}\n#amt .tabLens canvas{opacity:var(--lift);box-shadow:0 3px 7px #0004,0 0 0 .65px #000b,inset 0 0 4px #0008}\n#amt .tabLens::after{\n  content:'';opacity:var(--lift);\n  background:radial-gradient(ellipse 29% 4px at var(--shine) 0%,#fffffff2,transparent),\n    radial-gradient(ellipse 25% 3px at calc(100% - var(--shine)) 100%,#e0eeffbf,transparent);\n  box-shadow:inset 0 0 0 .6px #ffffff42\n}\n#amt .hubTabs .hubTab{\n  position:relative;flex-direction:column;gap:3px;border-radius:36px;line-height:1.15;\n  font-size:12px;font-weight:500;letter-spacing:-.12px;color:#fafafa;transition:color .14s;touch-action:none\n}\n#amt .hubTabs .hubTab:active{opacity:1;transform:none}\n#amt .hubTabs:not(.isLifting) .hubTab[aria-current=page],#amt .hubTabs .hubTab.isTarget{color:#5896ff}\n#amt .tabIcon{position:relative;display:grid;place-items:center;width:27px;height:26px}\n#amt .tabIcon svg{overflow:visible}\n#amt .tabIcon svg :is(path,circle){transform-box:fill-box;transform-origin:center}\n#amt .hubTab[data-tab=calls] path[opacity]{transform-origin:bottom left}\n@media (prefers-reduced-motion:no-preference){\n #amt .hubTabs:not(.isLifting) .hubTab:active .tabIcon svg{transform:scale(.91)}\n}\n#amt .tabIcon b{position:absolute;left:84%;top:-5px;color:#fff;background:#f45150;font-size:12px;line-height:18px;font-weight:630;border-radius:12px;min-width:18px;padding-inline:4px;text-align:center;box-shadow:0 0 0 .75px #0002;pointer-events:none}\n#amt .hubTabs.isLifting .hubTab{cursor:grabbing}\n#amt .hubTabs:is(.isLifting,.isTravelling) .tabLens{will-change:transform}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .layout:is([data-view=chats],.withList) .hubDock{left:calc(var(--team-list)/2);width:calc(var(--team-list) - 24px)}\n}\n@container amteam (max-height:490px){\n #amt .layout .hubDock{--dock-size:56px;--dock-photo:39px;bottom:5px}\n #amt .hubTabs .hubTab{gap:0}\n #amt .tabIcon b{top:-3px}\n}\n@container amteam (max-width:359px) or ((min-width:700px) and (max-width:931px) and (aspect-ratio >= 1/1)){\n #amt .layout .hubDock{gap:7px}\n #amt .hubTabs .hubTab{font-size:11px}\n #amt .hubTabs .tabIcon b{left:74%;font-size:11px}\n}\n@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt .tabLens::before{background:#09090b;opacity:1}\n #amt .tabLens::after,#amt .tabLens canvas{display:none}\n #amt .tabItems{filter:none!important}\n}\n\n/* Only the list moves. The folder controls and dock stay in place. */\n#amt .inbox>.rows{touch-action:pan-y pinch-zoom}\n#amt .inbox>.fdAdjacent{\n position:absolute;inset:auto 0 auto;overflow:hidden;overflow-anchor:none;background:var(--page);pointer-events:none;\n contain:layout paint;user-select:none;-webkit-user-select:none\n}\n#amt .fdAdjacent .swipeRow:has(>.pinned){background:var(--header);--page:var(--header)}\n#amt .fdAdjacent .chatRow .col{overflow:hidden}\n#amt .chatKinds{margin:0 var(--hub-pad) 10px;display:flex;height:42px;flex:none;gap:7px;isolation:isolate;container:folderbar / inline-size}\n#amt .folderScroll,#amt .folderNew{\n position:relative;border-radius:24px\n}\n#amt .folderScroll{\n flex:1;min-width:0;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-y pinch-zoom;\n -webkit-user-select:none;user-select:none;-webkit-touch-callout:none\n}\n#amt .folderScroll.canScroll{overflow-x:auto;overflow-y:hidden;touch-action:pan-x pinch-zoom}\n#amt .folderScroll::-webkit-scrollbar{display:none}\n#amt .fdTrack{position:relative;width:max-content;min-width:100%;height:100%;padding:3px}\n#amt .canScroll .fdTrack{overflow:clip}\n#amt .fdTrack .tabItems{display:flex}\n#amt .fdTrack .fdLens{inset:3px auto 3px 3px;transform:none;width:0}\n#amt .folderScroll:is(.isLifting,.isTravelling) .fdLens{will-change:transform}\n#amt .folderNew{width:42px;flex:none;color:#eee}\n#amt .folderNew>span{display:grid;place-items:center;position:relative;width:100%;height:100%}\n#amt .folderNew .tabLens{inset:0;width:100%;transform:scale(calc(.91 + .09 * var(--lift)));transition:transform .19s cubic-bezier(.15,.83,.26,1)}\n#amt .folderNew .tabLens::before{display:none}\n#amt .folderNew .tabLens canvas,#amt .folderNew .tabLens::after{transition:opacity .15s}\n#amt .folderNew:active,#amt .fdTab:active{transform:none;opacity:1}\n#amt .fdTab{font-size:15px;letter-spacing:-.25px;font-weight:500;white-space:nowrap;line-height:20px;gap:5px;padding:0 10px;border-radius:24px;flex:1 0 auto;min-width:50px;max-width:198px;color:#ceced3;transition:color .14s}\n#amt .fdTab:only-child{max-width:none}\n#amt .folderScroll:not(.isLifting) [aria-pressed=true],#amt .fdTab.isTarget{color:white}\n#amt .folderScroll.isLifting button{cursor:grabbing}\n\n#amt .fdTab b{color:#fff;background:#518bf0;border-radius:20px;min-width:18px;padding:0 5px;text-align:center;line-height:18px;font-size:12px;font-weight:560}\n#amt .fdTab b.silent{background:#68686c}\n#amt .fdTab.fdFiltered span{color:#86b9ff}\n#amt .fdTab.fdFiltered:after{content:'';width:5px;height:5px;border-radius:50%;background:#79b7ff}\n@container folderbar (max-width:319px){\n #amt .fdTab{font-size:14px;padding-inline:6px;gap:3px}\n #amt .fdTab b{min-width:16px;line-height:16px;font-size:11px;padding:0 4px}\n #amt .folderNew{width:38px;height:38px;align-self:center}\n}\n#amt [data-tint]{--tint:#6aaaff}\n#amt [data-tint=green]{--tint:#65d681}\n#amt [data-tint=orange]{--tint:#ffa443}\n#amt [data-tint=red]{--tint:#ff7676}\n#amt [data-tint=purple]{--tint:#ba94ff}\n#amt [data-tint=cyan]{--tint:#4ed2dc}\n#amt [data-tint=pink]{--tint:#fa75ad}\n#amt .chatRow .fdLabel{font-size:10px;font-weight:600;letter-spacing:.1px;line-height:16px;flex:0 1 auto;padding:0 5px;max-width:28%;border-radius:5px;background:color-mix(in srgb,var(--tint) 17%,transparent);color:var(--tint)}\n#amt .fdLayer{--fdTop:var(--team-top,env(safe-area-inset-top,0px));--fdBottom:var(--team-bottom,env(safe-area-inset-bottom,0px));position:absolute;inset:0;isolation:isolate;z-index:18;color:#fafafa;overflow:hidden}\n#amt .fd-context{top:var(--fdTop);bottom:var(--fdBottom)}\n#amt .fdMenu{position:absolute;border-radius:var(--menu-radius);padding:6px;width:min(254px,calc(100% - 18px));max-height:calc(100% - 18px);overflow:auto;overscroll-behavior:contain;}\n#amt .fdMenu button,#amt .fdGroup>button,#amt .fdPrimary{justify-content:flex-start;gap:14px;padding:0 14px;min-height:44px;width:100%;border-radius:18px;font-size:16px;font-weight:450;letter-spacing:-.24px}\n#amt .fdMenu hr{border:0;border-bottom:1px solid #fff3;margin:4px 11px}\n#amt .fdMenu button:active,#amt .fdGroup button:active{background:#ffffff1a}\n#amt .fdLayer .fdRed,#amt .fdContent .fdError{color:#ff6966}\n#amt .fd-sheet{display:flex;align-items:flex-end;justify-content:center;background:var(--glass-veil);padding:calc(8px + var(--fdTop)) 7px calc(7px + var(--fdBottom))}\n#amt .fdSheet{display:flex;flex-direction:column;max-height:100%;width:min(100%,459px);border-radius:var(--panel-radius);overflow:hidden}\n#amt .fdHead{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:13px 14px;gap:6px}\n#amt .fdTool{height:44px;width:44px;border-radius:50%}\n#amt .fdContent{padding:0 15px 20px}\n#amt .fdGroup{border-radius:20px;overflow:hidden}\n#amt .fdGroup>button{color:#78b1ff;min-height:51px;gap:11px;font-weight:400;letter-spacing:-.16px}\n#amt .fdGroup>button+button,#amt .fdOrderLine+.fdOrderLine{border-top:1px solid #fff1;border-top-left-radius:0;border-top-right-radius:0}\n#amt .fdOrder{position:relative;margin-top:16px}\n#amt .fdOrder:empty{display:none}\n#amt .fdOrderLine{display:flex;align-items:center;padding:3px 0 3px 14px;position:relative}\n#amt .fdOrderLine.held{background:#414147;border-radius:16px;box-shadow:0 6px 18px #0004;z-index:2}\n#amt .fdOrderLine i{width:9px;height:9px;border-radius:50%;background:var(--tint)}\n#amt .fdOrderLine i[data-tint=\"\"]{background:#77787e}\n#amt .fdOrderLine button:first-of-type{flex:1;justify-content:flex-start;padding:0 8px;min-height:44px;font-size:16px;font-weight:500}\n#amt .fdOrderLine button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#amt .fdOrderLine button.fdTool{background:none;box-shadow:none;color:#b9b9be;flex:none;width:39px}\n#amt .fdOrderLine button[disabled]{opacity:.24}\n#amt .fdOrderLine [data-fd=drag]{touch-action:none;cursor:grab}\n#amt .fdContent p{margin:9px 5px 16px;font-size:14px;font-weight:400;line-height:1.4;color:#aaaab1;overflow-wrap:anywhere}\n#amt .fdContent h3{margin:2px 6px;font-size:18px;overflow-wrap:anywhere}\n#amt .fdContent input.fdCode{width:100%;padding:14px 12px;border-radius:16px;font-weight:400;text-align:center}\n#amt .fdContent input.fdCode[readonly]{font-family:ui-monospace,monospace;font-size:clamp(12px,3.8cqw,15px);padding-inline:7px;letter-spacing:-.3px}\n#amt .fdContent .fdPrimary{justify-content:center;color:#75b5ff;background:#538df01f;margin-top:12px}\n#amt .fdContent .fdPrimary.fdRed{color:#ff6966;background:#ff696619}\n#amt .fdContent .fdSend{min-height:48px;border-radius:24px;font-weight:500;gap:8px}\n#amt .fdSend span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n#amt .fd-picker .fdSheet{height:min(100%,565px)}\n#amt .fd-picker .fdContent{display:flex;flex-direction:column;flex:1;padding-bottom:14px}\n#amt .fdFind{height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;flex:none;color:#a6a6af;border-radius:22px;margin-bottom:9px}\n#amt .fdFind input{flex:1;min-width:0;height:100%;color:white;caret-color:#66adff}\n#amt .fdFind input:focus-visible{outline:0}\n#amt .fdFind:focus-within{box-shadow:inset 0 0 0 1px #549eff}\n#amt .fdTargets{flex:1}\n#amt .fdTargets h3{margin:14px 9px 5px;color:#aaaab1;font-size:14px;font-weight:600}\n#amt .fdTargets p{text-align:center;margin:32px 0}\n#amt .fdTargets .fdTarget{width:100%;padding:8px 10px 8px 7px;gap:12px;text-align:left;border-radius:17px}\n#amt .fdTarget>span:nth-child(2){flex:1}\n#amt .fdTarget strong{font-size:16px;font-weight:600;letter-spacing:-.25px}\n#amt .fdTarget small{color:#aaaab1;font-size:13px;margin-top:2px}\n#amt .fdTarget i{display:grid;place-items:center;flex:none;width:23px;height:23px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #66666d;color:transparent}\n#amt .fdTarget[aria-pressed=true]{background:#4087ee26}\n#amt .fdTarget[aria-pressed=true] i{background:#267ff2;box-shadow:none;color:white}\n#amt .fdTarget i svg{stroke-width:2.7}\n#amt .fd-picker .fdError{margin-bottom:0;text-align:center}\n@media (hover:hover){#amt .fdTarget[aria-pressed=false]:hover{background:#ffffff0b}}\n@container amteam (max-height:380px){\n #amt .fd-picker .fdHead{padding-block:5px}\n #amt .fd-picker .fdContent{padding-bottom:7px}\n #amt .fd-picker .fdSend{margin-top:5px;min-height:44px}\n}\n#amt .fdLayer[aria-busy=true]{cursor:progress}\n@container amteam (min-width:700px){#amt .fd-sheet{align-items:center}}\n@container amteam (max-height:510px){\n #amt .chatKinds{margin-bottom:5px;height:36px}\n #amt .folderNew{width:36px;height:36px}\n}\n@media (hover:hover){#amt .fdMenu button:not(:disabled):hover,#amt .fdGroup button:not(:disabled):hover{background:#ffffff12}}\n\n\n#amt .fePage{\n --fe-blue:#55aaff;--fe-edge:clamp(14px,4cqw,22px);--fe-max:658px;\n position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;\n background:#1c1c1e;color:#f9f9fb;font-size:16px;line-height:1.26;\n padding:var(--team-top,env(safe-area-inset-top,0px)) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);\n}\n#amt .feBar,#amt .feFind,#amt .feInner,#amt .feError{max-width:var(--fe-max);width:100%;margin-inline:auto;padding-inline:var(--fe-edge)}\n#amt .feBar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px;min-height:64px;flex-shrink:0}\n#amt .feDone svg,#amt .feTick svg,#amt .feColor svg{stroke-width:2.6}\n#amt .feError{color:var(--red);font-size:13px;text-align:center;padding-block:4px 8px;overflow-wrap:anywhere}\n#amt .feBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;overflow-anchor:none}\n#amt .feBody::-webkit-scrollbar{display:none}\n#amt .feInner{padding-block:12px calc(24px + var(--team-bottom,env(safe-area-inset-bottom,0px)))}\n#amt .fePage section+section{margin-top:24px}\n#amt .fePage h3{margin:0 12px 8px;font-size:14px;font-weight:590;color:#aaaab1;letter-spacing:-.25px}\n#amt .feGroup{border-radius:21px;overflow:hidden}\n#amt .fePage .feField{display:flex;align-items:center;gap:9px;min-height:50px;padding:0 4px 0 16px}\n#amt .feField input{min-width:0;flex:1;height:44px;caret-color:var(--fe-blue);outline:0}\n#amt .feField .feName{font-size:17px}\n#amt .feCount{font-size:12px;color:#a6a6af;font-variant-numeric:tabular-nums}\n#amt .feName[aria-invalid=true]+.feCount{color:var(--red)}\n#amt .fePage .feSmile,#amt .fePage .feClear{color:#a6a6af;width:44px;height:44px;border-radius:50%}\n#amt .fePage .feSmile[aria-expanded=true]{color:var(--fe-blue)}\n#amt .fePage .feGlyphs,#amt .fePage .feColors{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:center;padding:5px clamp(4px,2cqw,14px)}\n#amt .feGlyphs{border-top:1px solid #ffffff0f}\n#amt .fePage .feGlyph{font-size:22px;height:42px}\n#amt .fePage .feRow{width:100%;position:relative;display:flex;justify-content:flex-start;align-items:center;gap:11px;min-height:53px;padding:6px 15px 6px 3px}\n#amt .feRow+.feRow:before,#amt .feRows>.feRow:first-child:before{content:'';position:absolute;inset:0 0 auto 56px;height:1px;background:#ffffff16;transform:scaleY(.75)}\n#amt .fePage .feAdd,#amt .fePage .feMore{color:var(--fe-blue);font-weight:400;padding-left:17px;gap:16px;min-height:50px}\n#amt .fePage .feMore{font-size:15px}\n#amt .fePage .feMinus{width:44px;height:44px;flex:none;margin-right:-4px}\n#amt .feMinus span{height:20px;width:20px;display:grid;place-items:center;background:#ff514d;border-radius:50%}\n#amt .feMinus span:before{content:'';width:11px;height:2px;background:#fff;border-radius:3px}\n#amt .feType{flex:none;display:grid;place-items:center;color:#fff;background:var(--action);box-shadow:var(--glass-rim);height:36px;width:36px;border-radius:50%}\n#amt .feLabel{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;letter-spacing:-.3px}\n#amt .fePage .feColor{height:44px;border-radius:50%;color:#fff}\n#amt .feColor span{\n width:clamp(23px,7.3cqw,30px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;\n background:var(--fe-tone);box-shadow:inset 0 0 0 1px #ffffff18;transition:box-shadow .16s,transform .18s\n}\n#amt .feColor svg,#amt .feTick svg{opacity:0;transform:scale(.4);transition:transform .23s cubic-bezier(.15,1.55,.5,1),opacity .15s}\n#amt .feColor:first-child span{color:#b4b4ba;box-shadow:inset 0 0 0 1.5px #78787e}\n#amt .feColor[aria-pressed=true] span{box-shadow:0 0 0 2px #2c2c2e,0 0 0 4px var(--fe-tone)}\n#amt .feColor:first-child[aria-pressed=true] span{color:#fff;background:#606068;box-shadow:0 0 0 2px #2c2c2e,0 0 0 4px #a0a0a7}\n#amt .feColor:first-child svg,#amt .feColor[aria-pressed=true] svg,#amt .feChoice[aria-pressed=true] .feTick svg{opacity:1;transform:none}\n#amt .feFind{padding-block:3px 4px}\n#amt .feFind .feField{min-height:42px;padding:0 0 0 13px;border-radius:16px;color:#a2a2a9}\n#amt .feFind .feSearch{color:#fff}\n#amt .fePage .feChoice{padding:8px 14px;min-height:56px}\n#amt .feChoice .feType{height:40px;width:40px}\n#amt .feChoice+.feChoice:before{left:65px}\n#amt .feTick{width:23px;height:23px;flex:none;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px #66666d;border-radius:50%;transition:background .16s,box-shadow .16s}\n#amt .feChoice[aria-pressed=true] .feTick{box-shadow:none;background:#1689fa}\n#amt .feEmpty{color:#aaaab0;font-size:15px;padding:28px 8px;text-align:center}\n@container amteam (max-height:460px){\n #amt .feBar{min-height:52px}\n #amt .feInner{padding-top:6px}\n #amt .fePage section+section{margin-top:16px}\n}\n@media (prefers-reduced-motion:reduce){\n #amt .fePage *,#amt .fePage *:before{transition:none!important}\n}\n\n/* AMBAR · раздел «Контакты · Звонки · Чаты»: обвязка пакета под мини-приложение. Идёт последней,\n   после стилей пакета. Здесь только то, чего у стенда нет: место на странице, отступы телеграма,\n   клавиатура и экраны загрузки и сбоя. Стрелку выхода из раздела рисует сам пакет. */\n\n/* Корень живёт в теневом дереве: стили страницы сюда не заходят, наши — не выходят.\n   Высоту слоя среди прочих назначает страница: #ambarTeam{z-index:…}. */\n:host{all:initial;position:fixed;inset:0;display:block;overflow:hidden;z-index:200;background:#0b0b10;\n --team-top:var(--safe-top,0px);--team-bottom:var(--safe-bottom,0px)}\n/* Закрыт — остаётся на месте невидимым: display:none терял бы место в списках. */\n:host([data-open=\"0\"]){visibility:hidden;pointer-events:none}\n.tmBox{position:absolute;top:0;left:0;right:0;height:100%}\n.tmBox.typing,.tmBox.sheet{height:var(--vh,100%);transform:translateY(var(--vo,0px))}\n.tmBox.kb{--team-bottom:0px}\n#amt{-webkit-touch-callout:none}\n#amt :is(.words,.transcript,.shTranscript){-webkit-touch-callout:default}\n\n/* Окна и меню сообщения не заходят под кнопки телеграма и под полосу «домой». */\n#amt .overlay{padding-top:calc(14px + var(--team-top));padding-bottom:calc(14px + var(--team-bottom))}\n#amt .profileShade{padding-top:calc(12px + var(--team-top));padding-bottom:calc(12px + var(--team-bottom))}\n#amt .anchored .context{max-height:calc(100% - 24px - var(--team-top) - var(--team-bottom))}\n@media (max-height:490px){#amt .overlay{padding-top:calc(5px + var(--team-top));padding-bottom:calc(5px + var(--team-bottom))}}\n\n/* Длинное имя в «Звонках» обрезается многоточием, а не раздвигает страницу за край узкого экрана. */\n#amt .hubPane{min-width:0}\n\n/* Микрофон ещё не разрешён — первой строкой в «Звонках». */\n#amt .micAsk{width:100%;min-height:48px;margin:2px 0 9px;padding:0 14px;gap:11px;border-radius:20px;justify-content:flex-start;font-weight:610;color:#f2effa}\n#amt .micAsk span{flex:1}\n#amt .micAsk>svg:first-child{color:var(--blue)}\n#amt .micAsk>svg:last-child{color:#c3bfcb}\n\n/* Пока едут данные — строки на месте, вместо слов серые полоски. */\n#amt .tmRow{display:flex;align-items:center;gap:12px;min-height:66px}\n#amt .rows>.tmRow{min-height:80px;padding-inline:var(--hub-pad)}\n#amt .tmRow i{width:var(--av);height:var(--av);border-radius:50%;flex:none}\n#amt .tmRow span{flex:1;display:flex;flex-direction:column;gap:9px}\n#amt .tmRow b{height:11px;border-radius:6px;width:min(190px,58%)}\n#amt .tmRow b+b{height:9px;width:min(120px,36%)}\n#amt .tmRow :is(i,b){background:#ffffff12;animation:tmPulse 1.25s ease-in-out infinite alternate}\n@keyframes tmPulse{to{background:#ffffff24}}\n@media (prefers-reduced-motion:reduce){#amt .tmRow :is(i,b){animation:none}}\n\n/* Сбой загрузки: картинка общая для всех приложений (vendor/ambar-fail.js), её стили — сюда. */\n#amt .tmFail{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 24px calc(82px + var(--nav-bottom))}\n/* Рядом с картинкой сбоя всплывающая строка о том же не нужна. */\n#amt:has(.tmFail) .note{display:none}\n#amt .tmFail .lf{display:flex;flex-direction:column;align-items:center;text-align:center}\n#amt .tmFail .lf-pic{width:214px;max-width:70%;height:auto}\n#amt .tmFail .lf-t{margin-top:14px;font-size:21px;font-weight:700;line-height:1.2;letter-spacing:-.3px;color:#f1f2f6}\n#amt .tmFail .lf-s{margin-top:8px;font-size:14px;line-height:1.5;color:#a19dac;max-width:270px}\n#amt .tmRetry{margin-top:18px;min-height:46px;padding:0 24px;border-radius:24px;background:#5088ef;color:#fff;font-weight:620}\n#amt .tmCover{flex:1;padding:0 34px calc(82px + var(--nav-bottom));font-size:16px;color:#d9d5e2}\n#amt .tmCover svg{color:var(--blue)}\n\n/* Документ в сообщении: у облачка и у кнопки файла внутри него в пакете одно имя класса, и поля\n   кнопки (5px 0, мелкий кегль) доставались облачку — текст прилипал к краю. Возвращаем поля облачка. */\n#amt .bub.file{padding:7px 10px;font-size:var(--message-size)}\n#amt .bub.file:has(.messageMeta){padding-bottom:4px}\n@container amteam (max-width:354px){#amt .bub.file{font-size:17px}}\n/* Подсказку о допустимых знаках в имени показывает сама ошибка. */\n#amt .accountHelp:empty{display:none}\n#amt .themeCard .symbol svg{margin-inline:auto}\n";
+const CSS="#amt{\n --ribbons:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%22520%22%20height%3D%22800%22%20viewBox%3D%220%200%20520%20800%22%20fill%3D%22none%22%20stroke%3D%22%23f8c17e%22%20stroke-width%3D%220.62%22%20stroke-opacity%3D%220.14%22%3E%3Cpath%20d%3D%22M%20560%20120%20C%20210%20280%20370%20580%20-30%20560%22/%3E%3Cpath%20d%3D%22M%20563%20125%20C%20221%20285%20360%20577%20-32%20566%22/%3E%3Cpath%20d%3D%22M%20566%20130%20C%20232%20290%20350%20574%20-34%20572%22/%3E%3Cpath%20d%3D%22M%20569%20135%20C%20243%20295%20340%20571%20-36%20578%22/%3E%3Cpath%20d%3D%22M%20572%20140%20C%20254%20300%20330%20568%20-38%20584%22/%3E%3Cpath%20d%3D%22M%20575%20145%20C%20265%20305%20320%20565%20-40%20590%22/%3E%3Cpath%20d%3D%22M%20578%20150%20C%20276%20310%20310%20562%20-42%20596%22/%3E%3Cpath%20d%3D%22M%20581%20155%20C%20287%20315%20300%20559%20-44%20602%22/%3E%3Cpath%20d%3D%22M%20584%20160%20C%20298%20320%20290%20556%20-46%20608%22/%3E%3Cpath%20d%3D%22M%20587%20165%20C%20309%20325%20280%20553%20-48%20614%22/%3E%3Cpath%20d%3D%22M%20590%20170%20C%20320%20330%20270%20550%20-50%20620%22/%3E%3Cpath%20d%3D%22M%20593%20175%20C%20331%20335%20260%20547%20-52%20626%22/%3E%3Cpath%20d%3D%22M%20596%20180%20C%20342%20340%20250%20544%20-54%20632%22/%3E%3Cpath%20d%3D%22M%20599%20185%20C%20353%20345%20240%20541%20-56%20638%22/%3E%3Cpath%20d%3D%22M%20602%20190%20C%20364%20350%20230%20538%20-58%20644%22/%3E%3Cpath%20d%3D%22M%20605%20195%20C%20375%20355%20220%20535%20-60%20650%22/%3E%3Cpath%20d%3D%22M%20608%20200%20C%20386%20360%20210%20532%20-62%20656%22/%3E%3Cpath%20d%3D%22M%20611%20205%20C%20397%20365%20200%20529%20-64%20662%22/%3E%3Cpath%20d%3D%22M%20614%20210%20C%20408%20370%20190%20526%20-66%20668%22/%3E%3Cpath%20d%3D%22M%20617%20215%20C%20419%20375%20180%20523%20-68%20674%22/%3E%3Cpath%20d%3D%22M%20620%20220%20C%20430%20380%20170%20520%20-70%20680%22/%3E%3Cpath%20d%3D%22M%20623%20225%20C%20441%20385%20160%20517%20-72%20686%22/%3E%3Cpath%20d%3D%22M%20626%20230%20C%20452%20390%20150%20514%20-74%20692%22/%3E%3Cpath%20d%3D%22M%20629%20235%20C%20463%20395%20140%20511%20-76%20698%22/%3E%3Cpath%20d%3D%22M%20632%20240%20C%20474%20400%20130%20508%20-78%20704%22/%3E%3Cpath%20d%3D%22M%20635%20245%20C%20485%20405%20120%20505%20-80%20710%22/%3E%3Cpath%20d%3D%22M%20638%20250%20C%20496%20410%20110%20502%20-82%20716%22/%3E%3Cpath%20d%3D%22M%20641%20255%20C%20507%20415%20100%20499%20-84%20722%22/%3E%3Cpath%20d%3D%22M%20644%20260%20C%20518%20420%2090%20496%20-86%20728%22/%3E%3Cpath%20d%3D%22M%20647%20265%20C%20529%20425%2080%20493%20-88%20734%22/%3E%3Cpath%20d%3D%22M%20650%20270%20C%20540%20430%2070%20490%20-90%20740%22/%3E%3Cpath%20d%3D%22M%20653%20275%20C%20551%20435%2060%20487%20-92%20746%22/%3E%3C/svg%3E\");\n --detail-edge:clamp(12px,3.8cqw,16px);\n --bg:#0b0b0e;--page:#0b0b10;--header:#1c1c1e;--surface:#1c1c20;--text:#fafafa;--muted:#a5a5ae;--line:#ffffff17;\n --blue:#609cff;--action:#5088ef;--red:#ff7378;--green:#50d49e;\n --title-size:18px;--title-weight:600;--label-weight:500;--panel-radius:29px;--menu-radius:25px;\n --halo:inset 0 1px 0 #ffffff46,inset .7px 0 1px #ffffff20,inset 0 -1px 0 #ffffff17,inset -.6px 0 1px #ffffff18,0 4px 14px #0001;\n --message-size:18px;--team-list:clamp(300px,38%,393px);\n font:400 15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;letter-spacing:-.24px;color:var(--text);color-scheme:dark;isolation:isolate;\n background:var(--bg);height:100%;width:100%;min-width:0;display:block;position:relative;overflow:hidden;\n -webkit-font-smoothing:antialiased;container:amteam / size;-webkit-tap-highlight-color:transparent;text-size-adjust:100%;-webkit-text-size-adjust:100%\n}\n#amt *,#amt *::before,#amt *::after{box-sizing:border-box}\n#amt [hidden]{display:none!important}\n#amt :is(h1,h2,h3,h4,p){margin:0;color:inherit;line-height:1.26}\n#amt :is(button,input,textarea){font:inherit;color:inherit;letter-spacing:inherit;margin:0;padding:0;background:none;border:0;min-width:0;box-shadow:none}\n#amt button{appearance:none;display:flex;align-items:center;justify-content:center;text-align:inherit;gap:8px;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:opacity .15s,background-color .2s,transform .23s cubic-bezier(.15,.8,.25,1)}\n#amt button:active{transform:scale(.966);opacity:.78}\n#amt button:disabled{opacity:.42}\n/* Keep the whole row tappable. Only the copy glyph responds to the press. */\n#amt button:has(>.copyGlyph):active{transform:none;opacity:1}\n#amt .copyGlyph{\n display:grid;flex:none;place-items:center;\n transition:transform .23s cubic-bezier(.2,.85,.32,1.3)\n}\n#amt .copyGlyph svg{grid-area:1/1;transition:opacity .14s,transform .2s cubic-bezier(.2,.8,.3,1)}\n#amt .copyGlyph svg:last-child{color:var(--blue);opacity:0;stroke-width:2.45;stroke-dasharray:24;stroke-dashoffset:24;transition:opacity .12s,stroke-dashoffset 0s .12s}\n#amt .copyGlyph.copied svg:first-child{opacity:0}\n#amt .copyGlyph.copied svg:last-child{opacity:1;stroke-dashoffset:0;transition:opacity .1s .06s,stroke-dashoffset .23s .06s ease-out}\n#amt .copyStatus{position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none;overflow:hidden;clip-path:inset(50%);white-space:nowrap}\n@media(prefers-reduced-motion:no-preference){\n #amt button:active>.copyGlyph{transform:scale(.8);transition-duration:.09s}\n #amt .copyGlyph.copied svg:first-child{transform:scale(.62)}\n}\n#amt :is(input,textarea){font-size:16px;caret-color:var(--blue);line-height:22px}\n#amt :is(input,textarea)::placeholder{color:#a7a3b0;opacity:1}\n#amt :focus-visible{outline:2px solid var(--blue);outline-offset:-1px}\n#amt :is(.find,.write):focus-within{box-shadow:inset 0 0 0 1px #609cff4a}\n#amt :is(.find,.write) :focus-visible{outline:none}\n#amt svg{display:block;flex:none;vertical-align:middle}\n#amt span,#amt div{min-width:0}\n#amt .scroll{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;overflow-anchor:none}\n#amt .scroll::-webkit-scrollbar{display:none}\n#amt .ell{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}\n#amt .col{flex:1;display:flex;flex-direction:column;align-items:stretch;gap:2px}\n#amt .row{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:21px}\n#amt .ic{width:44px;height:44px;border-radius:50%;flex:none}\n/* One frosted material. Use a solid counterpart if filtering is unavailable.\n   Only the inner rim catches light. The centre has no painted highlights. */\n#amt{\n --glass-fill:#2b2b30;--glass-day:#f6f6f8;--glass-filter:none;\n --glass-rim:inset 0 1px 1px #ffffff38,inset 0 -.8px 1px #ffffff1c,inset 0 0 0 .6px #ffffff12;\n --glass-depth:var(--glass-rim),0 5px 19px #00000029,0 1px 4px #0001;\n --glass-veil:#07070b47\n}\n@supports ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){\n #amt{\n   --glass-fill:rgba(56,56,62,.64);--glass-day:rgba(255,255,255,.72);\n   --glass-filter:blur(21px) saturate(135%) brightness(.86)\n }\n}\n@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt{--glass-fill:#303035;--glass-day:#fafafa;--glass-filter:none;--glass-veil:#06060b9c}\n}\n#amt :is(.glass,.gpGlass,.fdMenu,.fdSheet,.panel,.invTray,.themeTray,.roomUndo,.note,.profileHint,.teamPlaceholder,.shTabs,.callFilter,.folderScroll,.folderNew){\n background:var(--glass-fill);box-shadow:var(--glass-depth);\n -webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter)\n}\n\n/* Folder management and wallpaper preview share one material. An inset\n   tint on the frosted parent keeps nested glass from blurring text twice. */\n#amt :is(.fdSheet,.fePage,.themeTray){\n --inset-fill:rgba(255,255,255,.065);\n --inset-rim:inset 0 1px 1px #ffffff1f,inset 0 0 0 .65px #ffffff0f;\n --tool-fill:rgba(255,255,255,.105);\n --tool-rim:var(--glass-rim),inset 0 -2px 6px #ffffff08,0 2px 6px #0002;\n font-synthesis:none\n}\n#amt :is(.fdHead,.feBar,.themeTopbar) h2{\n font-size:17px;font-weight:var(--title-weight);line-height:1.24;letter-spacing:-.3px;text-align:center\n}\n#amt :is(.fdHead .fdTool,.feBar .feRound,.themeTopbar button){\n width:44px;height:44px;border-radius:50%;background:var(--tool-fill);box-shadow:var(--tool-rim);\n -webkit-backdrop-filter:none;backdrop-filter:none\n}\n#amt :is(.fdGroup,.feGroup,.fdContent .fdCode,.fdFind,.feFind .feField){\n background:var(--inset-fill);box-shadow:var(--inset-rim)\n}\n#amt :is(.fdHead .fdAccent,.feBar .feDone,.themeTray .themeApply,.fdContent .fdSend){\n color:white;background:var(--action);background:color-mix(in srgb,var(--action) 92%,transparent);\n box-shadow:var(--tool-rim)\n}\n#amt :is(.fdHead .fdTool,.feBar .feRound,.themeTopbar button,.themeTray .themeApply,.fdContent .fdSend):active{\n transform:scale(.955);opacity:1;box-shadow:var(--tool-rim),inset 0 0 0 50px #ffffff13\n}\n#amt.pointerInput :is(.fdLayer,.themeStage) button:focus-visible{outline:none}\n@media (prefers-reduced-motion:reduce){\n #amt :is(.fdHead .fdTool,.feBar .feRound,.themeTopbar button,.themeTray .themeApply,.fdContent .fdSend):active{transform:none}\n}\n#amt .gold{color:var(--blue)}\n#amt .danger{color:var(--red)!important}\n#amt .quiet{background:#ffffff0d}\n#amt .layout{display:flex;position:relative;width:100%;height:100%;overflow:hidden}\n#amt .inbox,#amt .room{position:relative;flex:1 1 0;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding-top:var(--team-top,env(safe-area-inset-top,0px));padding-bottom:var(--team-bottom,env(safe-area-inset-bottom,0px))}\n#amt .inbox{background:radial-gradient(ellipse at 29% -17%,#32282e 0%,transparent 42%),#111016}\n#amt .ibhead{display:flex;align-items:center;justify-content:space-between;padding:18px 17px 15px 20px}\n#amt h1{font-size:30px;font-weight:770;letter-spacing:-1.45px}\n#amt .find,#amt .field{display:flex;gap:8px;align-items:center;border-radius:23px;background:#ffffff0d;height:42px;flex:none;margin:0 16px 9px;padding:0 14px;color:var(--muted);box-shadow:inset 0 0 0 1px #ffffff07}\n#amt .find input{flex:1;color:var(--text);background:transparent}\n#amt .rows{padding:3px 8px 18px;flex:1}\n#amt .chatRow{width:100%;text-align:left;gap:13px;position:relative;min-height:75px;padding:11px 12px 11px 10px;border-radius:21px}\n#amt .chatRow::after{content:'';position:absolute;bottom:0;left:71px;right:13px;height:1px;background:var(--line)}\n#amt .chatRow:last-child::after{display:none}\n#amt .chatRow strong,#amt .identity strong{font-weight:600;font-size:17px;line-height:21px;letter-spacing:-.32px}\n#amt .chatRow .prv{font-size:13.6px;color:#aca7b6}\n#amt .chatRow.hasUnread .prv{color:#efebf3}\n#amt .prv em{color:var(--blue);font-style:normal}\n#amt .count{display:grid;place-items:center;color:white;background:var(--action);height:20px;min-width:20px;padding:0 5px;border-radius:20px;font-size:11.5px;font-weight:770}\n#amt time{font-weight:520;font-size:11.5px;font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;gap:4px;color:var(--muted);white-space:nowrap}\n#amt time svg,#amt .hasUnread time{color:var(--blue)}\n#amt .ava{width:var(--av);height:var(--av);display:grid;place-items:center;flex:none;border-radius:50%;font-weight:670;font-size:calc(var(--av)*.38);background-size:301% 301%;box-shadow:inset 0 0 0 1px #fff2}\n#amt .ava.ga{\n color:white;font-weight:550;letter-spacing:-.03em;line-height:1;\n background:linear-gradient(to bottom,var(--face-top),var(--face-end));\n box-shadow:inset 0 .7px 1.2px #ffffff38,inset 0 0 0 .5px #ffffff12\n}\n#amt .ava.ga.tone0{--face-top:#e69971;--face-end:#c9635c}\n#amt .ava.ga.tone1{--face-top:#7baffb;--face-end:#4f6adc}\n#amt .ava.ga.tone2{--face-top:#e48cba;--face-end:#b359a5}\n#amt .ava.ga.tone3{--face-top:#58c6b6;--face-end:#288885}\n#amt .ava.ga.tone4{--face-top:#ac98f7;--face-end:#7255c6}\n#amt .tone0{background:linear-gradient(148deg,#735a41,#3b2b26);color:#ffe0a6}\n#amt .tone1{background:linear-gradient(148deg,#476270,#222942);color:#cee1ff}\n#amt .tone2{background:linear-gradient(148deg,#765264,#3f263b);color:#ffcbe3}\n#amt .tone3{background:linear-gradient(148deg,#51796d,#1f3638);color:#bbf6dd}\n#amt .tone4{background:linear-gradient(148deg,#696091,#362a52);color:#e0d4ff}\n#amt .room{isolation:isolate;background:radial-gradient(ellipse at 83% 15%,#4b3830 0%,#30232a77 32%,transparent 68%),radial-gradient(ellipse at 0% 85%,#2d273b 0%,transparent 69%),#141419}\n#amt .paper{position:absolute;inset:0;z-index:-1;background:var(--ribbons) center/cover no-repeat;opacity:.63;pointer-events:none}\n/* Keep the title centered in the conversation, independent of the back badge. */\n#amt header{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px;padding:8px clamp(10px,3.8cqw,16px);min-height:65px;flex:none;container:chatHeader / inline-size}\n#amt header>.glass{height:44px;color:#fff;border-radius:24px}\n#amt .back{grid-column:1;justify-self:start;min-width:44px;gap:0}\n#amt .back:has(.backCount:not([hidden])){padding-inline:6px 10px}\n#amt .back svg{stroke-width:2.3}\n#amt .backCount{background:white;color:#101013;min-width:21px;padding-inline:5px;border-radius:12px;font-size:13px;font-weight:550;line-height:18px;text-align:center;letter-spacing:-.25px;font-variant-numeric:tabular-nums}\n#amt .identity{grid-column:2;justify-self:center;--side:50px;--available:calc(100cqi - 2 * var(--side));width:max-content;min-width:min(178px,var(--available));max-width:min(330px,var(--available));padding-inline:10px;text-align:center}\n#amt .back:has(.backCount:not([hidden]))+.identity{--side:var(--back-side,85px)}\n#amt .identity .col{gap:0;flex:0 1 auto}\n#amt .identity strong{line-height:20px}\n#amt .identity small{font-size:12px;font-weight:400;line-height:15px;letter-spacing:-.1px;color:#b1b1b7}\n#amt .chatAvatar{grid-column:3;justify-self:end;width:44px;overflow:hidden}\n#amt .chatAvatar .ava{font-size:17px;font-weight:600}\n@container chatHeader (max-width:348px){\n #amt header .back:has(.backCount:not([hidden])){padding-inline:3px 7px}\n #amt header .back svg{width:22px}\n #amt header .backCount{font-size:12px;padding-inline:4px}\n #amt .identity{--back-side:72px;padding-inline:6px}\n}\n@container chatHeader (max-width:305px){\n #amt header .backCount{display:none}\n #amt header .back:has(.backCount:not([hidden])){width:44px;padding:0}\n #amt .identity{--back-side:50px;padding-inline:4px}\n}\n#amt small{font-size:12px;color:#b9b4be;line-height:1.35}\n\n#amt .blank{display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;gap:13px;min-height:120px;color:var(--muted);font-size:14px;min-width:0;padding:21px;margin:auto}\n#amt .blank svg{color:var(--blue)}\n#amt .feed{flex:1;display:flex;flex-direction:column;padding:8px 14px 14px;-webkit-mask-image:linear-gradient(transparent,black 10px,black calc(100% - 5px),transparent);mask-image:linear-gradient(transparent,black 10px,black calc(100% - 5px),transparent);-webkit-touch-callout:none;touch-action:pan-y}\n#amt .feed>*{flex:none}\n#amt .older,#amt .day{align-self:center;color:#d4d1de;font-size:13px;font-weight:600;margin:6px 0 12px}\n#amt .day:first-child{margin-top:auto;padding-top:8px}\n#amt .line{display:flex;position:relative;flex-direction:column;align-items:flex-start;margin-top:3px;max-width:100%}\n#amt .line.isGroup:not(.self){padding-left:34px}\n#amt .line.self{align-items:flex-end}\n#amt .line.start{margin-top:7px}\n#amt .miniav{position:absolute;left:0;bottom:1px}\n#amt .bub{position:relative;padding:7px 10px;display:flow-root;font-size:var(--message-size);font-weight:400;line-height:22px;letter-spacing:-.28px;max-width:min(85%,450px);min-width:62px;overflow-wrap:anywhere;white-space:normal;background:linear-gradient(115deg,#35323f,#302f39);box-shadow:inset 0 1px 0 #ffffff0c,0 2px 3px #0000000e;border-radius:18px;transition:transform .19s;user-select:none;-webkit-user-select:none}\n#amt .self .bub{background:linear-gradient(125deg,#74543a,#614331);color:#fff7ea}\n#amt .tail.self .bub{border-bottom-right-radius:7px}\n#amt .tail:not(.self) .bub{border-bottom-left-radius:7px}\n#amt .room .line.tail:after{content:'';position:absolute;bottom:0;left:-5px;width:13px;height:13px;pointer-events:none;background:var(--tBubble,#282634);clip-path:path('M5 0 C5 6 4 10 0 13 Q9 13 13 9 L13 0 Z')}\n#amt .room .line.tail.self:after{left:auto;right:-5px;scale:-1 1;background:var(--tEnd,#625de6)}\n#amt .room .line.tail.isGroup:not(.self):after,#amt .room.selecting .line.tail:not(.self):after{left:29px}\n#amt .author{display:block;line-height:1.15;color:var(--blue);font-size:14px;font-weight:600;margin-bottom:3px}\n#amt .bub time{float:right;gap:2px;margin:7px 0 -1px 6px;font-size:12px;font-weight:400;letter-spacing:-.1px;color:#c3becb;line-height:15px}\n#amt .bub time svg{width:16px;height:15px;stroke-width:2.2}\n#amt .self time{color:#efd3b2}\n#amt .bubbleActions{position:absolute;width:25px;height:24px;opacity:0;pointer-events:none;top:3px;left:calc(100% + 1px)}\n#amt .self .bubbleActions{left:auto;right:calc(100% + 1px)}\n#amt .bubbleActions:focus-visible,#amt .line:hover .bubbleActions{opacity:.7;pointer-events:auto}\n/* The avatar and the read receipt belong to different people. Keep them separate. */\n#amt .messageMeta{display:flex;align-items:flex-end;justify-content:space-between;gap:6px;margin-top:6px}\n#amt .bub .messageMeta time{margin:0;flex:none}\n#amt .reactions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}\n#amt .react{height:30px;flex:none;gap:4px;padding:3px 9px;border-radius:20px;color:inherit;background:#ffffff1a;position:relative}\n#amt .react.mine{background:#ffffff35}\n#amt .react .reactionIcon{display:grid;place-items:center;width:22px;font-size:18px;line-height:22px;letter-spacing:0}\n#amt .react .ava{font-size:12px;box-shadow:none}\n#amt .react .ava+.ava{margin-left:-11px;box-shadow:0 0 0 1.5px #292736}\n#amt .self .react .ava+.ava{box-shadow:0 0 0 1.5px var(--tEnd,#615fec)}\n#amt .react b{font-size:14px;font-weight:550;padding-inline:1px}\n#amt .bub:has(.messageMeta){padding-bottom:4px}\n#amt .bub:has(.media) .messageMeta{margin:5px 4px 0}\n#amt .bub .forwarded{color:inherit;opacity:.8;font-weight:500;line-height:16px}\n#amt .bub.voice{width:276px;max-width:calc(100% - 12px);padding:11px 8px 8px 10px;border-radius:17px}\n#amt .bub.voice:has(.messageMeta){padding-bottom:4px}\n#amt .audioRow{display:flex;align-items:center;gap:9px;height:44px;padding-left:1px}\n#amt .audioRow .play{width:44px;height:44px;flex:none;position:relative;border-radius:50%;background:#fff;color:var(--tBubble,#2a2934)}\n#amt .self .play{color:var(--tStart,#6861ed)}\n#amt .play svg{fill:currentColor;stroke-width:1}\n#amt .rail{flex:1;min-width:0;position:relative;align-self:stretch;padding:6px 6px 0 0}\n#amt .rail input{position:absolute;inset:0;width:100%;opacity:0;height:100%}\n#amt .rail:focus-within{outline:1px solid currentColor;border-radius:8px}\n#amt .rail small{font-size:12px;line-height:15px;display:block;margin-top:3px;font-variant-numeric:tabular-nums;letter-spacing:0;color:var(--tMuted,#bdbacc)}\n#amt .peaks{height:16px;display:flex;align-items:flex-end;justify-content:space-around;gap:1px}\n#amt .peaks i{background:currentColor;opacity:.5;width:2px;min-width:0;border-radius:3px}\n#amt .peaks i.heard{opacity:1}\n#amt .audioRow .letters,#amt .audioRow .rate{flex:none;align-self:flex-start;position:relative;min-width:30px;height:30px;margin-top:-3px;border-radius:10px;font-size:13px;font-weight:550;letter-spacing:-.3px;color:inherit;background:#ffffff1f}\n#amt .audioRow .rate{width:35px;animation:teamDot .22s ease-out}\n#amt .audioRow :is(.letters,.rate):after{content:'';position:absolute;inset:-6px -4px}\n#amt .audioRow .letters.on{background:#ffffff30}\n#amt .transcript{margin:7px 2px 0 0;padding-top:7px;border-top:1px solid #ffffff30;color:inherit}\n#amt .asr{display:inline-block;margin-top:6px;font-size:12px;line-height:15px;color:inherit;opacity:.75}\n#amt .bub.voice>time{margin:4px 0 0 6px}\n#amt .bub.voice>.audioRow+time{position:relative;margin:-15px 0 0;z-index:1}\n#amt .self .bub.voice .rail small,#amt .self .bub.voice time{color:#ffffffbf}\n#amt .self .bub.voice time svg{color:#fff}\n#amt .bub.voice .messageMeta time{margin-right:-3px;margin-bottom:-1px}\n#amt .quote{display:flex;flex-direction:column;align-items:stretch;position:relative;gap:2px;margin:1px 0 7px;font-size:12px;background:#140e1829;border-radius:9px;padding:6px 9px 6px 11px;max-width:100%;width:100%;text-align:left}\n#amt .quote:before{content:'';width:3px;background:var(--blue);border-radius:8px;position:absolute;inset:4px auto 4px 2px}\n#amt .quote strong{font-weight:700;color:var(--blue)}\n#amt .quote .ell{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}\n#amt .media{border-radius:12px;width:208px;max-width:100%;height:156px;overflow:hidden;background:#100e18aa;position:relative}\n#amt .media img{display:block;width:100%;height:100%;object-fit:cover}\n#amt .file{max-width:100%;text-align:left;gap:9px;padding:5px 0;font-size:13px}\n#amt .bub:has(.media){padding:6px}\n#amt .bub:has(.media) time{margin:3px 4px 0}\n#amt .bub:has(.media) .words{display:block;padding:5px}\n#amt .toBottom{display:none;position:absolute;bottom:88px;right:16px;background-color:#393440c9;z-index:1}\n#amt .toBottom.show{display:flex}\n#amt footer{padding:5px 12px 14px;position:relative;background:linear-gradient(transparent,#100d1966);flex:none}\n#amt .compose{display:flex;align-items:flex-end;gap:8px}\n#amt .write{flex:1;border-radius:24px;padding:12px 17px;display:flex;min-height:46px;background-color:#635b6b33}\n#amt .recording :is(.plus,.write,.send){display:none}\n#amt .entry{font-size:var(--message-size);font-weight:400;letter-spacing:-.28px;width:100%;display:block;resize:none;scrollbar-width:none;max-height:116px;align-self:center}\n#amt .compose .ic{width:46px;height:46px}\n#amt .send{background:linear-gradient(140deg,#ffe6be,#eec285);color:#322212}\n#amt .send svg{stroke-width:2.5}\n#amt .sending .send{opacity:.6;animation:teamPulse 1s infinite alternate}\n#amt .mic{color:var(--blue)}\n#amt .plus svg{transition:transform .22s}\n#amt .plus.turned svg{transform:rotate(45deg)}\n#amt .ref{display:flex;align-items:center;gap:11px;font-size:13px;margin:0 3px 10px;padding-left:9px}\n#amt .ref>svg,#amt .ref strong{color:var(--blue)}\n#amt .attach{display:flex;gap:6px;padding:12px 0 0;animation:teamIn .22s ease-out}\n#amt .attach button{flex-direction:column;flex:1;gap:7px;font-size:12px;font-weight:600;background:#ffffff0c;border-radius:19px;padding:15px 0 13px}\n#amt .attach svg{color:var(--blue)}\n#amt .overlay{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;background:var(--glass-veil);padding:14px}\n/* Put the veil on its own layer. An ancestor filter would cut the panel\n   off from the colours of the conversation behind it. */\n#amt .overlay:not(.invStage)::before{\n content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;\n -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)\n}\n#amt .panel{display:flex;flex-direction:column;max-height:100%;width:min(100%,410px);border-radius:var(--panel-radius);padding:14px 15px 17px;animation:teamIn .23s ease-out;overflow:hidden}\n#amt .small .panel{width:min(100%,365px)}\n#amt .panelTop{display:flex;align-items:center;justify-content:space-between;padding:0 0 13px 6px;gap:10px}\n#amt .panel h2{flex:1;font-size:var(--title-size);font-weight:var(--title-weight);letter-spacing:-.34px;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}\n#amt .panel .find,#amt .panel .field{margin:0 0 11px;height:44px}\n#amt .field{color:var(--text)}\n#amt .panel .field{padding-inline:16px;background:#10101468}\n#amt .person,#amt .groupBtn{width:100%;justify-content:flex-start;gap:12px;padding:8px 4px;text-align:left;min-height:46px}\n#amt .person strong{font-size:15.5px}\n#amt .person small{font-size:12px}\n#amt .groupBtn{font-weight:630;color:var(--blue);padding-left:11px;border-radius:13px;flex:none}\n#amt .groupBtn>svg:nth-child(2){margin-left:auto}\n#amt .panel :is(.person,.groupBtn):hover{background-color:#ffffff08}\n#amt .pickerFoot{padding-top:10px;display:grid;gap:6px}\n#amt .pickerFoot small{color:#dcd3c4;text-align:center;white-space:pre-wrap}\n#amt .pickerFoot small:empty{display:none}\n#amt .select{width:23px;height:23px;display:grid;place-items:center;border-radius:50%;box-shadow:inset 0 0 0 1.4px #ffffff37}\n#amt .chosen{color:white;background:var(--action)}\n#amt .primary,#amt .choices button{min-height:47px;font-size:16px;letter-spacing:-.24px;padding:0 11px;font-weight:var(--label-weight);border-radius:30px}\n#amt .primary{background:var(--action);color:white;box-shadow:inset 0 1px 1px #fff3}\n#amt .choices{display:flex;gap:8px;padding-top:14px}\n#amt .choices button{flex:1}\n#amt .member{display:flex;align-items:center}\n#amt .panel h4{font-size:13px;margin:16px 4px 5px;color:var(--muted)}\n#amt .panel p{font-size:14px;color:#bcb6c5;padding:0 5px}\n#amt .invite,#amt .hero{text-align:center;padding:4px 1px 14px}\n#amt .invite+.invite{padding-top:17px;border-top:1px solid var(--line)}\n#amt .panel h3{font-size:21px;letter-spacing:-.8px;margin:9px 0 4px;overflow-wrap:anywhere}\n#amt :is(.invite,.hero) .ava{margin:auto}\n#amt .preview{min-height:0;overflow:hidden}\n#amt .preview :is(img,video,audio){display:block;width:100%;max-height:60dvh;object-fit:contain;border-radius:17px}\n#amt .anchored{padding:0}\n#amt .context{position:absolute;width:min(274px,93%);max-height:calc(100% - 16px);overflow:auto;display:flex;align-items:flex-start;flex-direction:column;gap:6px;animation:teamIn .19s ease-out;transform-origin:top left}\n#amt .context.right{align-items:flex-end;transform-origin:top right}\n#amt .emoji,#amt .opt{border-radius:23px;padding:5px}\n#amt .emoji{display:flex;width:100%;flex:none}\n#amt .emoji button{font-size:23px;height:44px;flex:1;border-radius:50%}\n#amt .picked{background:#ffffff29}\n#amt .opt{width:196px;flex:none}\n#amt .opt button{justify-content:flex-start;padding:0 14px;gap:13px;width:100%;height:44px;border-radius:18px}\n#amt .opt button:hover{background:#ffffff12}\n#amt .note{position:absolute;z-index:9;left:50%;bottom:18%;transform:translateX(-50%);width:max-content;max-width:86%;font-size:14px;text-align:center;border-radius:20px;padding:10px 16px;}\n#amt .newMessage{animation:teamIn .24s cubic-bezier(.2,.8,.3,1)}\n#amt .blink .bub{animation:teamPulse .65s ease-in-out alternate 2}\n@keyframes teamPulse{to{box-shadow:inset 0 0 0 2px #efd2a9a8}}\n@keyframes teamIn{from{opacity:0;transform:translateY(7px) scale(.972)}to{opacity:1;transform:none}}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .inbox{flex:0 0 var(--team-list);border-right:1px solid var(--line)}\n #amt .back{display:none}\n #amt .active:after{display:none}\n #amt .feed{padding-inline:clamp(16px,3cqw,42px)}\n}\n@container amteam (width < 700px) or (aspect-ratio < 1/1){\n #amt .layout:not(.inside) .room,#amt .inside .inbox{display:none}\n #amt .inside:is(.revealing,.enteringRoom) .inbox{position:absolute;inset:0;display:flex;pointer-events:none}\n #amt .inside:is(.revealing,.enteringRoom) .room{box-shadow:-7px 0 25px #06050935}\n #amt .chatRow{min-height:78px}\n #amt .feed{padding-inline:10px}\n #amt .panel{max-height:100%;padding-bottom:14px}\n}\n@container amteam (max-width:354px){\n #amt footer{padding-inline:8px}\n #amt :is(.bub,.entry){font-size:17px}\n #amt .panel{padding:10px}\n}\n@media(prefers-reduced-motion:reduce){#amt *,#amt *::before,#amt *::after{transition:none!important;animation:none!important}}\n@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt .overlay:not(.invStage)::before{display:none}\n}\n\n\n#amt .ava[style*=\"background-image\"]{background-size:301% 301%;background-repeat:no-repeat}\n#amt .words,#amt .transcript{white-space:pre-wrap;overflow-wrap:anywhere}\n#amt .feed{padding-bottom:11px}\n#amt .glass{border:0}\n#amt .chatRow .prv{letter-spacing:-.14px}\n#amt .newMessage{transform-origin:10% 100%}\n#amt .newMessage.self{transform-origin:90% 100%}\n#amt button:focus-visible{outline-offset:-2px}\n#amt .person{border-radius:16px;padding-inline:7px}\n#amt .groupBtn{overflow-wrap:anywhere}\n#amt .bub.image,#amt .bub.video,#amt .bub.file{max-width:85%}\n#amt .people .person small{line-height:1.3}\n#amt .feed:has(.blank){justify-content:center}\n#amt .offline{color:inherit}\n#amt.offline .ibhead h1:after{content:'Нет связи';display:block;color:var(--red);font-size:11px;letter-spacing:0}\n@media (hover:none){#amt .bubbleActions:not(:focus-visible){display:none}}\n@media (hover:hover){#amt button{cursor:pointer}#amt button:disabled{cursor:default}}\n@media (max-height:490px){#amt .panel{padding-block:7px}#amt .panelTop{padding-bottom:4px}#amt .panel .find,#amt .panel .field{margin-bottom:4px;height:40px}#amt .panel .people{min-height:50px}#amt .panel .pickerFoot{padding-top:4px}#amt .overlay{padding:5px}#amt header{min-height:52px;padding-block:4px}#amt footer{padding-bottom:5px}#amt .ibhead{padding-block:6px}}\n\n/* Pointer, trackpad and touch motion inside the conversation. */\n#amt .feed{touch-action:pan-y pinch-zoom;overflow-x:hidden;overscroll-behavior-x:none}\n#amt .scroll,#amt .panelTop{-webkit-user-select:none;user-select:none}\n#amt .scroll :is(input,textarea){-webkit-user-select:text;user-select:text}\n#amt .panelTop{touch-action:none}\n#amt .bub img{-webkit-user-drag:none}\n#amt .bub,#amt .line.tail:after{transition:transform .32s cubic-bezier(.16,.96,.25,1.15)}\n#amt .tugging .bub,#amt .line.tail.tugging:after{transition:none;transform:translate3d(var(--shift,0px),0,0)}\n#amt .line.self.tail.tugging:after{transform:translate3d(calc(-1 * var(--shift,0px)),0,0)}\n#amt .pullCue{position:absolute;height:32px;width:32px;display:grid;place-items:center;pointer-events:none;border-radius:50%;background:#ffffff19;color:#fff4e0;box-shadow:var(--halo);transition:background .12s,color .12s}\n#amt .pullCue.ready{color:white;background:var(--action)}\n#amt .likePop::before{content:'❤️'}\n#amt .likePop{position:absolute;inset:auto 0 0;display:grid;place-content:center;font-size:23px;pointer-events:none;filter:drop-shadow(0 2px 6px #4c152f4a)}\n#amt .revealing{background-color:var(--bg)}\n#amt .revealing .room{pointer-events:none}\n#amt.grabbing,#amt.grabbing *{cursor:grabbing!important}\n#amt.grabbing .line .bubbleActions,#amt .line.tugging .bubbleActions{visibility:hidden}\n@media (hover:hover) {\n #amt .bub,#amt .panelTop h2{cursor:grab}\n}\n\n#amt{--pb-inset:var(--team-top,env(safe-area-inset-top,0px));--pb-height:calc(51px + var(--pb-inset))}\n#amt .playBar{position:relative;z-index:28;height:var(--pb-height);padding-top:var(--pb-inset);background:var(--header);box-shadow:inset 0 -2px #ffffff18;isolation:isolate;animation:pbShow .22s cubic-bezier(.2,.8,.24,1)}\n#amt .playBar:not([hidden])+.layout{height:calc(100% - var(--pb-height));--team-top:0px}\n#amt .playBar:not([hidden])~:is(.profileScreen,.callProfile,.fdLayer){top:var(--pb-height);--team-top:0px}\n#amt .pbRow{display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;align-items:center;padding:0 6px;height:100%;margin:auto;max-width:980px}\n#amt .pbTransport,#amt .pbActions{display:flex;align-items:center;height:100%}\n#amt .pbActions{justify-self:end}\n#amt .pbRow button{height:100%;cursor:pointer;color:var(--blue)}\n#amt .pbRow :is(.pbToggle,.pbClose,.pbPrev,.pbNext){width:40px}\n#amt .pbRow .pbClose{color:var(--muted,#adadb7)}\n#amt .pbToggle{position:relative}\n#amt .pbToggle svg{position:absolute;transition:opacity .15s,transform .24s cubic-bezier(.14,.7,.25,1.3)}\n#amt .pbToggle.on svg:first-child,#amt .pbToggle:not(.on) svg:last-child{opacity:0;transform:scale(.62)}\n#amt .pbPrev svg{transform:rotate(180deg)}\n#amt .pbPrev svg,#amt .pbNext svg{width:20px}\n#amt .pbRow .pbInfo{min-width:0;max-width:min(440px,calc(100cqw - 190px));color:var(--text);padding:0 3px}\n#amt .pbCaption{min-width:0;display:grid;gap:1px;text-align:center;line-height:1.19}\n#amt .pbCaption :is(strong,span){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#amt .pbCaption .pbShort{display:none}\n#amt .pbCaption :is(.pbShort,.pbKind){font-style:normal}\n#amt .pbCaption time{display:inline;font:inherit}\n#amt .pbCaption strong{font-size:14px;font-weight:600;letter-spacing:-.24px}\n#amt .pbCaption span{color:var(--muted,#adadb7);font-size:12px;letter-spacing:-.14px;font-variant-numeric:tabular-nums}\n#amt .pbThumb{flex:none;width:34px;height:34px;border-radius:50%;overflow:hidden;background:#131315}\n#amt .pbThumb video{width:100%;height:100%;object-fit:cover;pointer-events:none}\n#amt .pbRate{width:46px;-webkit-touch-callout:none}\n#amt .pbRate span{min-width:32px;padding:2px 6px 3px;font-size:13px;font-weight:600;line-height:1.16;background:#609cff22;border-radius:8px;letter-spacing:-.3px;font-variant-numeric:tabular-nums}\n#amt .pbLine{width:100%;height:2px;background:var(--blue);position:absolute;left:0;bottom:0;transform-origin:left center;pointer-events:none;will-change:transform}\n#amt .playBar.playing:not(:has(.pbSeek:active)) .pbLine{transition:transform .23s linear}\n#amt .pbLine:after{content:'';position:absolute;right:0;height:100%;width:6px;border-radius:99px;background:inherit}\n#amt .playBar .pbSeek{position:absolute;bottom:0;left:0;width:100%;height:11px;opacity:0;cursor:pointer;touch-action:none}\n#amt .playBar:has(.pbSeek:is(:active,:focus-visible)) .pbLine{height:4px}\n#amt .playBar:has(.pbSeek:is(:active,:focus-visible)) .pbLine:after{height:10px;width:10px;top:-3px}\n#amt .pbOptions{position:absolute;right:max(12px,50% - 446px);top:calc(100% + 6px);width:min(270px,94%);border-radius:23px;padding:15px 16px 13px;color:var(--text);background:rgba(38,38,44,.89);box-shadow:var(--glass-depth);animation:pbShow .16s ease-out}\n#amt .pbOptions label{display:grid;grid-template-columns:1fr auto;align-items:center;font-size:14px;font-weight:500;gap:6px}\n#amt .pbOptions output{color:var(--blue);font-variant-numeric:tabular-nums}\n#amt .pbOptions input{grid-column:span 2;width:100%;height:28px;accent-color:var(--blue)}\n#amt .pbOptions div{display:flex;gap:4px;margin-top:5px}\n#amt .pbOptions button{flex:1;background:#ffffff0b;height:33px;border-radius:15px;font-size:13px;font-weight:500}\n#amt .pbOptions button[aria-pressed=true]{color:white;background:var(--action)}\n#amt .playBar.waiting .pbToggle{animation:pbWait .8s alternate infinite}\n@container amteam (max-width:470px){\n #amt .pbRow{padding:0 3px}\n #amt .pbInfo:has(.pbThumb:not([hidden])) .pbKind{display:none}\n #amt .pbInfo:has(.pbThumb:not([hidden])) .pbShort{display:inline}\n #amt .pbRow :is(.pbPrev,.pbNext){width:30px}\n #amt .pbRow:has(.pbPrev:not([hidden])) .pbInfo{max-width:calc(100cqw - 210px)}\n}\n@container amteam (max-width:366px){\n #amt .pbCaption span{font-size:11px}\n #amt .pbCaption .pbKind{display:none}\n #amt .pbCaption .pbShort{display:inline}\n #amt .pbRow :is(.pbToggle,.pbClose){width:35px}\n #amt .pbRow .pbInfo{max-width:calc(100cqw - 167px)}\n #amt .pbThumb{width:26px;height:26px}\n}\n@keyframes pbWait{to{opacity:.5}}\n@keyframes pbShow{from{opacity:0;transform:translateY(-8px)}}\n@media (prefers-reduced-motion:reduce){#amt .playBar,#amt .pbOptions,#amt .playBar.waiting .pbToggle{animation:none}#amt .playBar.playing .pbLine{transition:none!important}}\n\n/* Tap switches the recording type in place. A hold arms the selected type. */\n#amt .compose:has(.recKey){position:relative}\n@media(prefers-reduced-motion:no-preference){\n  #amt .recKey.recArming>svg{transform:translateY(.6px) scale(.91);transition:transform .12s ease-out}\n  #amt .recKey>.recSwitch{animation:recSwitch .24s cubic-bezier(.18,.79,.27,1)}\n}\n@keyframes recSwitch{\n  0%{opacity:.2;transform:scale(.66)}\n  68%{opacity:1;transform:scale(1.06)}\n  100%{transform:none}\n}\n/* The recorder occupies the same row and button slots as the composer. */\n#amt .recHost{\n  --rec-ink:#fff;--rec-secondary:#c7c9d6;\n  --rec-action:#4288f3;\n  position:relative;display:flex;align-items:center;flex:1;min-width:0;height:46px;color:var(--rec-ink);\n  user-select:none;-webkit-user-select:none\n}\n#amt .recHost[hidden]{display:none}\n#amt .recStrip,#amt .recWait{\n  display:flex;align-items:center;gap:8px;flex:1;height:46px;min-width:0;padding:0 16px;\n  background:var(--rec-panel);box-shadow:var(--rec-edge);border-radius:24px\n}\n#amt .recWait{justify-content:center;color:var(--rec-secondary);font-size:14px}\n#amt .recHost button{width:46px;height:46px;flex:none;position:relative;border-radius:50%;color:inherit}\n#amt .recHost .recTrash{\n  margin-right:8px;background:var(--rec-control);box-shadow:var(--rec-edge);\n  transition:margin .21s ease,opacity .14s,transform .2s ease\n}\n#amt .recTrash:active{color:#ff6868}\n#amt .recDot{flex:none;width:8px;height:8px;background:#ff5959;border-radius:50%;animation:recPulse 1.15s ease-in-out infinite}\n#amt .recHost time{font-size:16px;line-height:20px;font-variant-numeric:tabular-nums;font-weight:450;letter-spacing:-.3px;color:inherit}\n#amt .recWave{display:flex;align-items:flex-end;justify-content:space-between;flex:1;min-width:0;gap:1px;height:20px;margin:0 0 0 4px;overflow:hidden;color:var(--rec-secondary)}\n#amt .recWave i{flex:0 1 2.4px;height:2px;min-width:0;border-radius:2px;background:currentColor;transition:height .095s linear}\n/* Same play, clock and mic anchors as pause. Only the editing rail unfolds. */\n#amt .recEditor .recStrip{padding-inline:6px 2px;gap:0;position:relative}\n#amt .recEditor .recStrip button{\n  display:grid;place-items:center;width:42px;height:44px;background:transparent;\n  margin:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none\n}\n#amt .recEditor .recStrip .recPlay{color:inherit;width:32px;margin-right:6px}\n#amt .recPlay svg{fill:currentColor;stroke-width:1}\n#amt .recEditor .recStrip .recResume{color:var(--rec-blue)}\n#amt .recEditor .recStrip .recTrash{margin-left:auto;color:var(--rec-red)}\n#amt .recEditor .recStrip .recTrash svg{width:21px;height:21px}\n#amt .recEditor .recStrip time,#amt .recEditor .recTotal{\n  font-size:15px;font-variant-numeric:tabular-nums;letter-spacing:-.3px;white-space:pre\n}\n#amt .recEditor .recTotal{color:var(--rec-secondary)}\n#amt .recHost .recWait progress{accent-color:var(--rec-blue);width:45%}\n#amt .recEditor .recRound{\n  bottom:calc(50cqh + 14px);width:min(352px,calc(100% - 22px),max(64px,100cqh - 213px))\n}\n#amt .recTrack{\n  position:absolute;bottom:54px;left:0;right:-54px;height:54px;\n  padding:10px 24px;border-radius:20px;touch-action:none;cursor:pointer;\n  background:var(--rec-panel);box-shadow:var(--rec-edge);\n  -webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter)\n}\n#amt .recTimeline{position:relative;height:100%;isolation:isolate;--rim:#ffcf54}\n#amt .recTimeline .recWave{\n  height:100%;margin:0;padding:3px 1px 5px;color:var(--rec-secondary);gap:1px\n}\n#amt .recTimeline .recWave i{flex-basis:2.6px;transition:none}\n#amt .recTimeline .recWave i.recPlayed{background:var(--rec-blue)}\n#amt .recTimeline canvas{border-radius:4px;position:absolute;inset:0;width:100%;height:100%;opacity:0}\n#amt .recTimeline canvas.ready{opacity:1;transition:opacity .15s}\n#amt .recTimeline [role=slider]:focus-visible{outline:2px solid var(--rec-blue);outline-offset:1px;border-radius:7px}\n#amt .recEditor .recStrip .recResume:disabled{opacity:.42}\n#amt .recTimeline .recWave i.recExcluded{opacity:.33}\n#amt .recVideo .recTimeline:before,#amt .recVideo .recTimeline:after{\n  content:\"\";position:absolute;inset-block:0;z-index:1;background:#0009;pointer-events:none\n}\n#amt .recTimeline:before{left:0;width:var(--from)}\n#amt .recTimeline:after{right:0;width:calc(100% - var(--to))}\n#amt .recRange{\n  position:absolute;left:var(--from);right:calc(100% - var(--to));inset-block:-1px;\n  border-block:2px solid var(--rim);pointer-events:none;z-index:2\n}\n#amt .recTimeline [role=slider]{position:absolute;top:-5px;height:44px;touch-action:none;z-index:4;cursor:ew-resize}\n#amt .recTimeline .recIn{right:calc(100% - var(--from));width:27px}\n#amt .recTimeline .recOut{left:var(--to);width:27px}\n#amt .recIn:before,#amt .recOut:before{\n  content:\"\";position:absolute;top:4px;bottom:4px;width:13px;\n  background:var(--rim);box-shadow:0 1px 2px #0001\n}\n#amt .recIn:before{right:-.5px;border-radius:8px 0 0 8px}\n#amt .recOut:before{left:-.5px;border-radius:0 8px 8px 0}\n#amt .recIn:after,#amt .recOut:after{\n  content:\"\";position:absolute;top:18px;width:6px;height:6px;transform:rotate(45deg);\n  border:solid #372b16;border-width:0 0 2px 2px;border-radius:1.5px\n}\n#amt .recIn:after{right:2px}\n#amt .recOut:after{left:2px;transform:rotate(225deg)}\n#amt .recTimeline .recCursor{\n  width:8px;left:var(--pos);transform:translateX(-50%);z-index:5;cursor:grab\n}\n#amt .recCursor:before{\n  content:\"\";position:absolute;left:2.5px;width:3px;top:1px;bottom:1px;border-radius:4px;\n  background:white;box-shadow:0 0 0 .6px #0002,0 1px 4px #0006\n}\n#amt .scrubbing .recCursor:before{transform:scaleX(1.25)}\n#amt .recEditor.recClear :is(.recResume,.recTotal,.recTimeline>*:not(.recWave),.recTimeline:before,.recTimeline:after){visibility:hidden}\n#amt .recEditor.recClear .recTrack{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}\n@container(max-width:350px){\n  #amt .recEditor .recStrip button{width:37px}\n  #amt .recEditor .recStrip time,#amt .recEditor .recTotal{font-size:13px}\n}\n@media(prefers-reduced-motion:no-preference){\n  #amt .recTrack{animation:recTrackIn .22s cubic-bezier(.2,.8,.24,1)}\n}\n@keyframes recTrackIn{from{opacity:0;transform:translateY(7px) scale(.99)}}\n\n#amt .recKey{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}\n#amt .room .compose .recKey:is([data-rec=\"recording\"],[data-rec=\"preview\"]){\n  color:white;background:#4288f3;box-shadow:inset 0 1px 0 #ffffff35;opacity:1\n}\n#amt .recKey[data-rec=\"preview\"] svg{stroke-width:2.4}\n#amt .recKey[data-rec=\"recording\"] svg{display:none}\n#amt .stopShape{width:16px;height:16px;background:currentColor;border-radius:4px}\n\n#amt .recPress+.recKey[data-rec=\"recording\"] svg{display:block}\n#amt .recPress+.recKey .stopShape{display:none}\n#amt .recHold+.recKey::before{\n  content:'';position:absolute;inset:0;background:#478dff35;border-radius:50%;pointer-events:none;\n  transform:scale(calc(1.12 + .18 * var(--level,0)));transition:transform .14s ease-out\n}\n#amt .recRound{\n  position:absolute;z-index:1;bottom:calc(50cqh - 18px);left:calc(50% + 27px);\n  width:min(352px,calc(100% - 22px),max(84px,100cqh - 174px));aspect-ratio:1;\n  transform:translate(-50%,50%);border-radius:50%;overflow:hidden;isolation:isolate;\n  background:#16181e;box-shadow:0 3px 16px #0005,0 14px 52px #0007,inset 0 0 0 1px #ffffff35\n}\n#amt .room:has(.recVideo .recRound) .feed{\n  opacity:.42;pointer-events:none;filter:blur(3px)\n}\n#amt .room:has(.recVideo .recRound)>.paper{filter:blur(5px)}\n#amt .recVideo .recLock{z-index:2}\n@media(prefers-reduced-motion:no-preference){\n  #amt .recVideo.recHold .recRound{animation:recOpen .32s cubic-bezier(.17,.8,.2,1)}\n  #amt .room :is(.feed,.paper){transition:opacity .2s,filter .2s}\n}\n@keyframes recOpen{\n  from{transform:translate(-50%,60%) scale(.67);opacity:0}\n  to{transform:translate(-50%,50%) scale(1);opacity:1}\n}\n#amt .recRound video{\n  display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;pointer-events:none\n}\n#amt .recRound video.selfie{transform:scaleX(-1)}\n#amt .recVideo:has(.recPlay) .recRound video{pointer-events:auto;cursor:pointer}\n#amt .recRound>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}\n#amt .recRound>svg circle{\n  fill:none;stroke:#fff;stroke-width:1.25;stroke-dasharray:100;stroke-dashoffset:100;stroke-linecap:round;\n  filter:drop-shadow(0 0 1px #0006);transition:stroke-dashoffset .09s linear\n}\n#amt .recVideo.recClear .recRound{visibility:hidden}\n/* The recording row stays on the input baseline. The timer and hint have\n   independent anchors so the digits and a drag can't move the button. */\n#amt .recHost{\n  --rec-panel:var(--glass-fill);--rec-control:var(--glass-fill);--rec-edge:var(--glass-depth);\n  --rec-red:#ff646a;--rec-blue:#5ca6ff\n}\n#amt .room[data-wallpaper$=\"-day\"] .recHost{\n  --rec-panel:var(--glass-day);--rec-control:var(--glass-day);--rec-ink:#171922;--rec-secondary:#585c6a;\n  --rec-red:#e1303d;--rec-blue:#1676d6;--rec-edge:0 1px 6px #1727441a,inset 0 0 0 .7px #9099b030\n}\n#amt .recStrip,#amt .recWait,#amt .recLock,#amt .recHost .recTrash{\n  -webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter)\n}\n#amt .recSwipeHint,#amt .recLock,#amt .recTrash span,#amt .recHost :is(.recPause,.recReview){display:none}\n#amt .recHost:is(.recHold,.recLocked) .recStrip{\n  padding-inline:14px 4px;gap:6px;min-width:100%;isolation:isolate\n}\n#amt .recHost:is(.recHold,.recLocked) .recWave{\n  position:absolute;inset-inline:58px 28px;opacity:0;pointer-events:none\n}\n#amt .recHost:is(.recHold,.recLocked) time{\n  color:var(--rec-ink);font-size:16px;letter-spacing:-.25px;line-height:20px;font-weight:500;\n  font-variant-numeric:tabular-nums;white-space:nowrap;flex:none\n}\n#amt .recHost .recDot{background:var(--rec-red);width:9px;height:9px}\n#amt .recHold .recTrash{position:absolute;visibility:hidden;opacity:0;pointer-events:none}\n#amt .recHold .recSwipeHint{\n  display:flex;align-items:center;justify-content:center;gap:2px;pointer-events:none;\n  font-size:14px;letter-spacing:-.2px;font-weight:400;color:var(--rec-secondary);white-space:nowrap;\n  position:absolute;left:calc(50% + 25px);transform:translateX(calc(-50% - 27px * var(--pull,0)));\n  opacity:calc(1 - var(--pull,0) * .78);transition:color .15s\n}\n#amt .recSwipe time,#amt .recSwipe .recDot{opacity:calc(1.3 - var(--pull,0) * 1.5)}\n#amt .recSwipe .recSwipeHint{color:var(--rec-red)}\n#amt .recHold .recSwipeHint svg{flex:none;stroke-width:2.35}\n#amt .recHost.recLocked .recTrash{\n  position:absolute;left:calc(50% + 6px);translate:-50% 0;z-index:2;margin:0;width:auto;\n  height:44px;padding-inline:6px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;\n  font-size:16px;font-weight:500;letter-spacing:-.35px;color:var(--rec-red)\n}\n#amt .recLocked .recTrash>svg,#amt .recPaused :is(.recDot,.recFlip){display:none}\n#amt .recLocked .recTrash span{display:block}\n#amt .recLocked .recPause,#amt .recHost.recPaused .recReview{\n  width:42px;height:42px;margin-left:auto;color:var(--rec-red);display:grid;place-items:center\n}\n#amt .recLocked:not(.recPaused) .recPause svg{fill:currentColor;stroke-width:1}\n#amt .recHost.recPaused .recReview{width:32px;margin:0 -2px 0 -9px;color:var(--rec-ink)}\n#amt .recReview svg{fill:currentColor}\n#amt .recPaused .recPause{color:var(--rec-blue)}\n#amt .recLocked+.recKey[data-rec] svg{display:block;stroke-width:2.5}\n#amt .recLock{\n  position:absolute;bottom:calc(100% + 24px);right:-49px;width:40px;height:64px;\n  color:var(--rec-ink);background:var(--rec-control);box-shadow:var(--rec-edge);border-radius:22px;\n  flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none;\n  transform-origin:center bottom\n}\n#amt .recLock svg:first-child{overflow:visible;flex:none}\n#amt .recLock .shackle{transform:rotate(-25deg);transform-origin:8px 12px;transition:transform .16s}\n#amt .recHold .recLock{\n  display:flex;height:calc(66px - 26px * var(--lift,0));bottom:calc(100% + 24px + 26px * var(--lift,0));\n  gap:calc(5px - 5px * var(--lift,0));opacity:calc(1 - var(--pull,0))\n}\n#amt .recHold .recLock svg:last-child{height:calc(16px - 16px * var(--lift,0));opacity:calc(.75 - .75 * var(--lift,0))}\n#amt .recLocked .recLock{display:flex;height:40px;bottom:calc(100% + 50px);opacity:0}\n#amt .recLocked .recLock .shackle{transform:none}\n#amt .recLocked .recLock svg:last-child{display:none}\n#amt .recHold+.recKey[data-rec=\"recording\"]{\n  transform:translate(calc(-54px * var(--pull-key,0)),calc(-27px * var(--rise,0))) scale(1.31);\n  transition:transform .11s ease-out;box-shadow:inset 0 1px 1px #ffffff40,0 3px 12px #162a4a36\n}\n#amt .recHold+.recKey::before{background:#4288f341;transform:scale(calc(1.14 + .26 * var(--level,0)))}\n#amt .recHold+.recKey svg{position:relative}\n@media(prefers-reduced-motion:no-preference){\n  #amt .recHold .recLock{animation:recLiftIn .24s cubic-bezier(.15,.8,.2,1)}\n  #amt .recHold .recSwipeHint svg{animation:recNudge 1.8s ease-in-out infinite}\n  #amt .recHold .recSwipeHint span{animation:recHintIn .26s ease-out}\n  #amt .recLocked .recLock{animation:recLocked .32s ease-out both}\n  #amt .recLocked :is(.recPause,.recTrash span),#amt .recLocked+.recKey>svg{animation:recSwitch .22s ease-out}\n}\n@keyframes recNudge{0%,65%,100%{transform:none}82%{transform:translateX(-4px)}}\n@keyframes recLiftIn{from{opacity:0;transform:translateY(15px) scale(.76)}}\n@keyframes recHintIn{from{opacity:0;transform:translateX(16px)}}\n@container amteam (max-width:365px){\n  #amt .recHold .recSwipeHint{font-size:13px;left:calc(50% + 30px)}\n  #amt .recHost:is(.recHold,.recLocked) .recStrip{padding-inline:10px 3px;gap:4px}\n  #amt .recHost:is(.recHold,.recLocked) time{font-size:15px}\n  #amt .recHold .recLock{right:-47px}\n  #amt .recHost.recLocked .recTrash{left:calc(50% + 10px)}\n}\n@container amteam (max-width:365px) or (max-height:470px){\n  #amt .recHold+.recKey[data-rec=\"recording\"]{\n    transform:translate(calc(-48px * var(--pull-key,0)),calc(-22px * var(--rise,0))) scale(1.16)\n  }\n  #amt .recHold+.recKey::before{transform:scale(calc(1.08 + .17 * var(--level,0)))}\n}\n/* Keep the waveform in its original slot throughout the Support bin animation. */\n#amt .recTrash svg{overflow:visible;transform-origin:50% 80%}\n#amt .recLid{transform-box:view-box;transform-origin:4.5px 6.5px;transition:transform .22s ease-out}\n@media(hover:hover) and (prefers-reduced-motion:no-preference){\n  #amt .recHost:not(.recClear) .recTrash:hover .recLid{transform:rotate(-19deg)}\n}\n#amt .recClear{pointer-events:none}\n#amt .recClear .recStrip{background:transparent;box-shadow:none;transition:background .16s,box-shadow .16s}\n#amt .recHost.recClear .recTrash{\n  color:#ffb3ad;background:transparent;box-shadow:none;transform:none;\n  transition:none;opacity:1;visibility:visible;z-index:2\n}\n#amt .room[data-wallpaper$=\"-day\"] .recClear .recTrash{color:#c63236}\n#amt .recClear .recLid{transition:none}\n#amt .recClear .recTrash::before{\n  content:\"\";position:absolute;inset:0;border-radius:inherit;background:#ff938a1f;\n  animation:recBinHalo 505ms ease-out both\n}\n#amt .recClear .recWave{position:relative;overflow:visible;z-index:3;pointer-events:none}\n#amt .recWave .recFold{\n  position:absolute;top:0;display:flex;align-items:flex-end;justify-content:space-between;\n  height:100%;pointer-events:none;transform-origin:center\n}\n#amt .recFold i{flex:none;transition:none}\n#amt .recClear :is(.recDot,time,.recPlay,.recLock,.recSwipeHint),#amt .recClear+.recKey{\n  animation:recRecede 135ms cubic-bezier(.2,.8,.24,1) forwards\n}\n#amt .recHold.recClear .recDot{visibility:hidden}\n@keyframes recRecede{to{opacity:0;transform:translateY(2px) scale(.75)}}\n@keyframes recBinHalo{\n  0%{transform:scale(.95);opacity:.6}\n  36%{transform:scale(1.03);opacity:1}\n  74%{transform:scale(.94);opacity:.85}\n  100%{transform:scale(1.18);opacity:0}\n}\n@keyframes recLocked{0%,55%{opacity:1;background:var(--rec-action);color:white;transform:translateY(-5px) scale(1.04)}100%{opacity:0;transform:translateY(1px) scale(.82)}}\n@keyframes recPulse{50%{opacity:.48}}\n#amt .room[data-wallpaper$=\"-day\"] .recHost{--rec-panel:#fff;--rec-control:#fff;--rec-ink:#192136;--rec-secondary:#606b83;--rec-edge:inset 0 0 0 .7px #25488622,0 1px 4px #25488614}\n@media(prefers-reduced-motion:reduce){\n  #amt .recHost,#amt .recHost *,#amt .recKey[data-rec],#amt .recKey[data-rec]::before{animation:none!important;transition:none!important}\n  #amt .recHold+.recKey::before{display:none}\n}\n\n/* Recording lens control. The camera feed, timer and audio keep their slots. */\n#amt .recRound .recFlip{\n  position:absolute;left:50%;bottom:clamp(6px,5%,18px);margin-left:-22px;\n  width:44px;height:44px;display:grid;place-items:center;color:#fff;touch-action:manipulation;\n  background:#1b1b207a;box-shadow:inset 0 1px 1px #ffffff5c,inset 0 0 0 .7px #ffffff40,0 2px 9px #0002;\n  -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%)\n}\n#amt .recRound .recFlip svg{position:static;width:23px;height:23px}\n#amt .recRound .recFlip:disabled{opacity:.77}\n@media(prefers-reduced-motion:no-preference){\n  #amt .recRound .recFlip:disabled svg{animation:recFlipTurn .36s cubic-bezier(.22,.66,.34,1)}\n}\n@keyframes recFlipTurn{to{transform:rotate(180deg)}}\n\n#amt .recHost.recPaused .recRound .recFlip{display:none}\n\n/* Presence and activity share a single, stable line. */\n#amt .ava.online{position:relative;overflow:visible}\n#amt .ava.online::after{content:'';position:absolute;bottom:2%;right:2%;width:21%;height:21%;background:#76e3b2;border-radius:50%;box-shadow:0 0 0 2.4px #262129;animation:teamDot .26s ease-out}\n#amt .onlineText{color:#8edfc3}\n#amt .who{min-height:15px}\n#amt .live{display:flex;align-items:center;gap:6px;min-width:0;color:#81b4ff;font-weight:400}\n#amt .who .live{justify-content:center;gap:5px;color:#91baff}\n#amt .who .live>.ell{display:flex;align-items:center;gap:3px}\n#amt .liveAuthor{flex:0 1 auto}\n#amt .live i{display:flex;align-items:center;justify-content:center;gap:2px;height:15px;flex:none}\n#amt .live u{width:3.3px;height:3.3px;border-radius:4px;background:currentColor;animation:teamTyping 1.15s ease-in-out infinite}\n#amt .live.recLive i{gap:1.5px}\n#amt .live.recLive u{height:6px;width:1.7px;animation:teamSpeaking .94s ease-in-out infinite}\n#amt .recLive u:nth-child(even){height:10px}\n#amt .recLive u:nth-child(3){height:12px}\n#amt .recLive u:nth-child(4){animation-delay:-.71s}\n#amt .recLive u:nth-child(5){animation-delay:-.17s}\n#amt .live u:nth-child(2){animation-delay:-.86s}\n#amt .live u:nth-child(3){animation-delay:-.65s}\n#amt .recLive u:nth-child(2){animation-delay:-.51s}\n#amt .recLive u:nth-child(3){animation-delay:-.24s}\n@keyframes teamDot{from{transform:scale(.3);opacity:.2}}\n@keyframes teamTyping{0%,55%,100%{opacity:.55;transform:none}25%{opacity:1;transform:translateY(-2px)}}\n@keyframes teamSpeaking{0%,100%{transform:scaleY(.5)}26%{transform:scaleY(1)}54%{transform:scaleY(.36)}76%{transform:scaleY(.77)}}\n/* Lift a single message from the feed. Keep the visual copy inert. */\n#amt .feed .line.menuSource{visibility:hidden}\n#amt .context .emoji{max-width:352px}\n#amt .overlay.anchored{animation:teamDim .18s ease-out}\n@keyframes teamDim{from{opacity:0}}\n#amt .anchored .context{width:352px;max-height:calc(100% - 24px);gap:10px;overflow:visible;animation:none;align-items:flex-start}\n#amt .anchored .context.right{align-items:flex-end}\n#amt .context .emoji{padding:4px;display:grid;grid-template-columns:repeat(var(--cols,7),minmax(0,1fr));place-items:center;flex:none;border-radius:30px;position:relative;max-height:55%;transform-origin:20% 100%}\n#amt .context .emoji.expanded{border-radius:24px;flex:0 1 auto}\n#amt .emoji button{width:100%;height:44px;font-size:26px;line-height:1;text-align:center;border-radius:24px;position:relative}\n#amt .emoji button span{display:block;transition:transform .23s cubic-bezier(.15,.83,.31,1.35)}\n#amt .emoji .moreEmoji::before{content:'';position:absolute;inset:calc(50% - 15px);border-radius:50%;background:#ffffff21}\n#amt .emoji .moreEmoji svg{stroke-width:2.6;position:relative}\n#amt .emoji button.picked{background:#609cff20}\n#amt .context .emoji.expanded .moreEmoji{grid-column:var(--cols);grid-row:1}\n#amt .context .lifted{max-width:100%;min-height:34px;flex:0 1 auto;position:relative;overflow:hidden;border-radius:18px 18px 18px 6px}\n#amt .context .lifted.self{border-radius:18px 18px 6px 18px}\n#amt .context .lifted.roundLift{\n  flex:none;aspect-ratio:1;min-height:0;border-radius:50%;\n  box-shadow:0 3px 14px #0003;background:var(--glass-fill)\n}\n#amt .roundLift canvas{display:block;width:100%;height:100%;border-radius:50%}\n#amt .lifted.truncated{mask-image:linear-gradient(black calc(100% - 19px),transparent);-webkit-mask-image:linear-gradient(black calc(100% - 19px),transparent)}\n#amt .context .lifted .bub{max-width:100%;pointer-events:none;box-shadow:inset 0 1px #ffffff16}\n#amt .context .opt{width:min(222px,100%);padding:6px;flex:0 1 auto;min-height:48px;transform-origin:12% 0%;border-radius:var(--menu-radius);position:relative;overflow-x:hidden}\n#amt .context.right .opt,#amt .context.right .emoji{transform-origin:88% 0}\n#amt .opt button{font-size:15.5px;letter-spacing:-.3px;gap:14px;min-height:44px;position:relative;border-radius:18px;font-weight:var(--label-weight);transition:background .12s,transform .15s}\n#amt .opt button svg{stroke-width:1.75}\n#amt .opt button.danger{color:#ff807b!important}\n#amt .opt .pickAction{margin-top:7px}\n#amt .opt .pickAction::before{content:'';position:absolute;inset:-4px 14px auto;height:1px;background:#ffffff25}\n#amt .anchored .side{display:grid;grid-template-columns:minmax(0,1fr) 211px;grid-template-rows:auto minmax(0,1fr);align-content:start;place-items:start;gap:10px 16px}\n#amt .side .emoji{max-height:calc(100cqh - 118px);width:100%}\n#amt .side .lifted{grid-row:2;grid-column:1}\n#amt .side .opt{width:100%;grid-row:1/3;grid-column:2;max-height:calc(100cqh - 32px)}\n#amt .anchored .side.right{align-items:start}\n#amt .side.right .lifted,#amt .side.right:has(.roundLift) .emoji{justify-self:end}\n#amt .side:has(.expanded){grid-template-columns:1fr;max-width:350px}\n@media (hover:hover){\n #amt .context .emoji button:hover span{transform:translateY(-3px) scale(1.24)}\n #amt .opt button:hover{background:#ffffff17}\n #amt .targets .person:hover,#amt .pinBar button:hover{background:#ffffff0b}\n}\n/* Pin strip, forwarding destinations and batch actions. */\n#amt .pinBar,#amt .pinnedItem{display:flex;gap:6px;align-items:center}\n#amt .pinBar{margin:0 12px 4px;flex:none;border-radius:15px;background:#92baff10;box-shadow:inset 0 0 0 1px #80afff10;min-height:48px}\n#amt .pinBar button,#amt .pinnedItem button{border-radius:14px;min-height:44px}\n#amt .pinJump{flex:1;padding:5px 10px 6px;text-align:left;justify-content:flex-start;gap:9px}\n#amt .pinJump i{width:2.5px;height:30px;border-radius:1.5px;background:var(--blue);flex:none}\n#amt .pinJump .col{gap:0;font-size:13px;color:#ded9df}\n#amt .pinJump b{font-size:12px;color:var(--blue);letter-spacing:-.1px}\n#amt .pinList{min-width:44px;padding-inline:12px;color:var(--blue);font-size:13px}\n#amt .pinnedItem{padding:5px 0}\n#amt .pinnedItem+.pinnedItem{border-top:1px solid var(--line)}\n#amt .pinnedItem .pinJump strong{font-size:14px;color:var(--blue)}\n#amt .forwarded,#amt .sourceLine{display:flex;gap:5px;align-items:center;color:var(--blue);font-size:12px;font-weight:670;line-height:18px;padding-bottom:3px}\n#amt .sourceLine{margin:0 5px 10px;gap:8px;font-size:13px;color:#d9d4df}\n#amt .sourceLine svg{color:var(--blue)}\n#amt .targets .select{flex:none}\n#amt .targets .select svg{opacity:0;transform:scale(.45);transition:transform .2s,opacity .2s}\n#amt .targets .chosen svg{opacity:1;transform:scale(1)}\n#amt .pickerFoot .primary:disabled{opacity:.48}\n#amt .batch{display:flex;align-items:center;gap:5px;padding:4px 12px 12px;flex:none;animation:teamIn .27s ease-out}\n#amt .batch strong{flex:1;font-size:13px;text-align:center;font-weight:630;white-space:nowrap;font-variant-numeric:tabular-nums}\n#amt .forwardMany{border-radius:26px;background:var(--action);color:white;font-weight:var(--label-weight);font-size:14px;padding:0 14px;height:44px}\n#amt .selecting footer{display:none}\n#amt .selecting .line{padding-left:34px;transition:background-color .19s;isolation:isolate}\n#amt .selecting .miniav,#amt .selecting .bubbleActions{display:none}\n#amt .selecting .line .bub,#amt .selecting .reactions{pointer-events:none;cursor:default}\n#amt .selecting .line:not(.self) .bub{animation:teamChoose .24s cubic-bezier(.14,.83,.3,1)}\n#amt .selecting .line.isPicked:before{content:'';position:absolute;inset:-2px -50px;background:#609cff16;z-index:-1;animation:teamDim .18s linear}\n#amt .pickMark{height:44px;width:40px;position:absolute;left:-6px;bottom:0;animation:teamDot .23s ease}\n#amt .pickMark i{height:22px;width:22px;display:grid;place-items:center;border-radius:50%;box-shadow:inset 0 0 0 1.4px #ffffff68;transition:box-shadow .16s,background .17s}\n#amt .pickMark i svg{opacity:0;transform:scale(.4);stroke-width:2.8;transition:transform .25s cubic-bezier(.25,.91,.27,1.4),opacity .14s}\n#amt .isPicked .pickMark i{background:var(--blue);box-shadow:none}\n#amt .isPicked .pickMark i svg{opacity:1;color:#3b2b15;transform:scale(1)}\n#amt .dissolveLayer{position:absolute;overflow:hidden;pointer-events:none;z-index:2;contain:strict}\n#amt .dissolveLayer .dustSource,#amt .dissolveLayer .messageDust{position:absolute;pointer-events:none}\n#amt .dissolveLayer .bub{width:100%;max-width:none;transition:none}\n#amt .dissolveLayer .messageDust{z-index:1}\n@keyframes teamChoose{from{transform:translateX(-22px)}}\n@container amteam (max-width:357px){\n #amt .batch{gap:1px;padding-inline:5px}\n #amt .batch strong{font-size:12px}\n #amt .batch .forwardMany{padding-inline:10px;font-size:13px;gap:5px}\n #amt .batch .ic{width:42px}\n #amt .emoji button{font-size:23px}\n}\n@container amteam (max-height:470px){\n #amt .pinBar{margin-block:0;min-height:40px}\n #amt .sourceLine{display:none}\n #amt .context .opt button{height:42px;min-height:42px}\n #amt .panel .targets{min-height:40px}\n}\n#amt.pointerInput :is(.opt,.emoji,.panelTop) button:focus-visible{outline:none}\n#amt .note{pointer-events:none;overflow-wrap:anywhere;box-shadow:var(--halo),0 6px 18px #120e1c44;animation:teamInNote .27s cubic-bezier(.15,.83,.3,1)}\n@keyframes teamInNote{from{opacity:0;transform:translate(-50%,7px) scale(.93)}}\n#amt .context:not(.side) .lifted::before{content:none}\n#amt .context:not(.side) .emoji:not(.expanded){overflow:visible}\n#amt .context:not(.side) .emoji:not(.expanded)::before,#amt .context:not(.side) .emoji:not(.expanded)::after{content:'';position:absolute;bottom:-5px;left:36px;width:13px;height:7px;border-radius:0 0 8px 8px;background:var(--glass-fill);box-shadow:inset 0 -1px 0 #ffffff20;pointer-events:none}\n#amt .context:not(.side) .emoji:not(.expanded)::after{bottom:-10px;left:32px;width:5px;height:5px;border-radius:50%;background:var(--glass-fill)}\n#amt .context.right:not(.side) .emoji:not(.expanded)::before{left:auto;right:36px}\n#amt .context.right:not(.side) .emoji:not(.expanded)::after{left:auto;right:32px}\n#amt .pinBar .pinJump .col,#amt .context .opt button{font-variant-numeric:tabular-nums}\n#amt .ref:not([hidden]),#amt .batch:not([hidden]){animation:teamIn .23s cubic-bezier(.15,.83,.3,1)}\n#amt .feed .react{font-variant-numeric:tabular-nums}\n#amt .selecting .line.isPicked:before{inset-inline:-10px;border-radius:18px}\n\n/* Round video messages use the wallpaper directly, with two compact time labels. */\n#amt .line.tail:has(.roundNote)::after{display:none}\n#amt .line .bub.video:has(.roundNote){\n  padding:0;background:none;box-shadow:none;border-radius:0;max-width:min(90%,320px)\n}\n#amt .roundFrame{position:relative;width:fit-content;max-width:100%}\n/* Keyboard and screen readers retain a native slider. The pointer target is only the ring. */\n#amt .roundSeek{\n  display:none;position:absolute;inset:50% auto auto 50%;width:1px;height:1px;\n  opacity:0;pointer-events:none;clip-path:inset(50%)\n}\n#amt .roundNote.expanded+.roundSeek{display:block}\n#amt .roundDial{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;touch-action:none}\n#amt .roundDial circle{fill:none;stroke:transparent;stroke-width:34px;vector-effect:non-scaling-stroke;touch-action:none}\n#amt .roundNote.expanded~.roundDial circle{pointer-events:stroke;cursor:pointer}\n#amt .roundSeek:focus-visible+.roundDial{outline:2px solid var(--blue);outline-offset:3px;border-radius:50%}\n#amt .roundNote.expanded:active{transform:none;opacity:1}\n#amt .roundNote{\n  display:block;position:relative;isolation:isolate;width:min(62cqw,224px,48cqh);max-width:100%;\n  aspect-ratio:1;padding:0;border-radius:50%;background:#15171f;color:white;\n  box-shadow:0 2px 7px #0002;touch-action:pan-y;transition:width .26s cubic-bezier(.2,.75,.25,1)\n}\n#amt .roundNote.expanded{width:min(78cqw,300px,54cqh)}\n#amt .roundNote>*{pointer-events:none}\n#amt .roundNote>video,#amt .roundNote>svg{\n  position:absolute;inset:0;display:block;width:100%;height:100%;border-radius:50%;object-fit:cover\n}\n#amt .roundNote>svg{box-shadow:inset 0 0 0 1px #ffffff25}\n#amt .roundNote>svg .roundProgress{\n  stroke-width:1.1;stroke-dasharray:100;stroke-dashoffset:100;stroke-linecap:round;\n  stroke:white;fill:none;filter:drop-shadow(0 0 1px #0008);transition:stroke-dashoffset .2s linear\n}\n#amt .roundNote:not(.expanded)>svg .roundProgress{opacity:0}\n#amt .roundNote .roundDot{fill:white;opacity:0;filter:drop-shadow(0 0 1px #0006)}\n#amt .roundNote.expanded:is(:not([data-sound]),.scrubbing) .roundDot{opacity:1}\n#amt .roundNote.expanded:not([data-sound])>svg,#amt .roundNote.scrubbing>svg{overflow:visible}\n#amt .roundNote:is(.scrubbing,:not([data-sound])) .roundProgress{transition:none}\n\n#amt .roundNote .roundTime,#amt .bub.video:has(.roundNote) time{\n  display:inline-flex;align-items:center;margin:0;gap:3px;padding:3px 7px;border-radius:15px;\n  background:#12172298;color:white;line-height:15px;font-size:12px;font-variant-numeric:tabular-nums;\n  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)\n}\n#amt .roundTime{position:absolute;bottom:0;left:0}\n#amt .roundTime small{color:inherit;font:inherit}\n#amt .roundTime svg{opacity:.95}\n#amt .roundNote.expanded .roundTime svg{display:none}\n#amt .bub.video:has(.roundNote)>time{position:relative;margin-top:-21px;z-index:1;pointer-events:none}\n#amt .bub.video:has(.roundNote) .messageMeta{margin:4px 0 0}\n#amt .bub.video:has(.roundNote) :is(.author,.forwarded,.words,.quote){\n  width:fit-content;max-width:100%;padding:4px 10px;border-radius:14px;background:var(--tBubble,#282634);color:var(--tInk,#fff)\n}\n#amt .bub.video:has(.roundNote) .words{display:block;margin-top:6px;padding-right:80px}\n#amt .roundNote .roundResume{\n  position:absolute;inset:0 0 0 3px;margin:auto;width:20px;height:22px;opacity:0;\n  filter:drop-shadow(0 1px 3px #0009);transition:opacity .14s\n}\n#amt .roundNote.expanded:not([data-sound],.scrubbing) .roundResume{opacity:.94}\n@media(prefers-reduced-motion:reduce){\n  #amt .roundNote,#amt .roundNote>svg .roundProgress,#amt .roundNote .roundResume{transition:none}\n}\n\n/* Keep the entry baseline and the two outside controls fixed as the quote opens. */\n#amt .compose .write{flex-direction:column;justify-content:center;min-width:0;box-shadow:var(--halo);transition:background-color .2s}\n#amt .compose .write:focus-within{background-color:#6e64743b;box-shadow:var(--halo),inset 0 0 0 1px #ffdaa026}\n#amt .refSpace{overflow:hidden;flex:none;margin-inline:-5px -10px}\n#amt .write .ref:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:0;padding:0 0 7px;animation:none}\n#amt .refLine{display:flex;align-items:center;gap:1px}\n#amt .refSource{display:flex;align-items:stretch;justify-content:center;flex-direction:column;flex:1;gap:1px;text-align:left;position:relative;padding-left:12px;min-height:44px;font-size:13px;letter-spacing:-.13px;line-height:1.35;color:#f5f2f6}\n#amt .refSource:before{content:'';position:absolute;inset:4px auto 4px 2px;width:3px;border-radius:4px;background:var(--blue)}\n#amt .refSource strong{font-weight:690}\n#amt .refAttachment .refSource:before{background:#e2dce697}\n#amt .refAttachment .refSource strong{color:#d8d1de}\n#amt .compose .refClose{width:44px;height:44px;color:#d4ced9;position:relative}\n#amt .refClose:before{content:'';position:absolute;inset:10px;border-radius:50%;background:#ffffff12}\n#amt .refClose svg{stroke-width:2}\n#amt .ref button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px;border-radius:12px}\n#amt .compose .plus{position:relative}\n#amt .compose .plus svg{position:absolute;transition:opacity .15s,transform .28s cubic-bezier(.16,.85,.25,1)}\n#amt .plus svg:last-child{opacity:0;transform:rotate(-60deg) scale(.5)}\n#amt .plus.turned svg:first-child{opacity:0;transform:rotate(45deg) scale(.6)}\n#amt .plus.turned svg:last-child{opacity:1;transform:none}\n\n/* Each command lives on its own surface. The conversation remains visible between them. */\n#amt .selecting>header,#amt .selecting>.pinBar,#amt .selecting>.toBottom{display:none}\n#amt .batchHead,#amt .selecting>.batch{\n display:flex;align-items:center;justify-content:space-between;flex:none;gap:5px;align-self:center;\n position:relative;z-index:2;width:100%;padding:10px clamp(10px,3cqw,24px);pointer-events:none;animation:none\n}\n#amt .batchHead>* ,#amt .selecting>.batch>*{\n pointer-events:auto;background-color:#3a344271;box-shadow:var(--halo),0 4px 12px #0807101c;\n animation:amtPickIn .28s cubic-bezier(.16,.85,.25,1) backwards\n}\n#amt .batchHead>*{min-height:44px;white-space:nowrap;display:flex;align-items:center;justify-content:center;\n border-radius:99px;font-weight:595;letter-spacing:-.24px;font-size:14px;padding-inline:clamp(11px,3.8cqw,20px)}\n#amt .batchHead strong{font-variant-numeric:tabular-nums;font-weight:720;pointer-events:none;animation-delay:25ms}\n#amt .selecting>.batch{padding:9px clamp(15px,4cqw,31px) 13px}\n#amt .selecting>.batch .ic{width:49px;height:49px;--pickOffset:8px}\n#amt .selecting>.batch .ic:disabled{opacity:.42}\n#amt .selecting>.batch .ic:nth-child(2){animation-delay:22ms}\n#amt .selecting>.batch .ic:nth-child(3){animation-delay:44ms}\n#amt .selecting .line.isPicked:before{display:none}\n#amt .selecting .pickMark{height:min(44px,100%);top:0;bottom:0;margin-block:auto;left:-7px;touch-action:pan-y}\n#amt .selecting .pickMark i{height:23px;width:23px;box-shadow:inset 0 0 0 1.6px #ffffff9e}\n#amt .selecting .isPicked .pickMark i{background:#248cfc;box-shadow:inset 0 0 0 1.4px #fff}\n#amt .selecting .isPicked .pickMark i svg{color:#fff;stroke-width:3}\n@keyframes amtPickIn{from{transform:translateY(var(--pickOffset,-7px)) scale(.94);opacity:0}to{transform:none}}\n@container amteam (max-width:365px){\n #amt .batchHead{padding-inline:7px;gap:4px}\n #amt .batchHead>*{font-size:13px;padding-inline:9px}\n #amt .compose{gap:6px}\n #amt .compose .write{padding-inline:13px}\n #amt .compose .refClose{width:40px}\n #amt .refClose:before{inset:11px 9px}\n #amt .refSource{font-size:12px;padding-left:10px}\n}\n@container amteam (max-width:310px){\n #amt .batchHead>*{padding-inline:7px;font-size:12px}\n #amt .compose .ic:not(.refClose){width:44px;height:44px}\n}\n@container amteam (max-height:490px){\n #amt .batchHead,#amt .selecting>.batch{padding-block:5px}\n #amt .compose .entry{max-height:min(66px,18cqh)}\n}\n@media(prefers-reduced-motion:reduce){\n #amt .batchHead>*,#amt .selecting>.batch>*,#amt .compose .plus svg{animation:none;transition:none}\n}\n\n/* One navigation surface for the three sections. */\n#amt{--nav-bottom:max(10px,var(--team-bottom,env(safe-area-inset-bottom,0px)));--hub-pad:16px}\n#amt .layout{background:var(--page)}\n#amt .layout:not([data-view=chats])>:is(.inbox,.room){display:none}\n/* Section headers share a baseline, a search field and a control row. */\n#amt .layout{\n --list-secondary:#96969c;--list-rule:#fff4;--list-name:17px;--list-weight:620;--list-time:14.5px;\n --list-control:42px;--list-space:10px\n}\n#amt .layout[data-view=chats] .inbox,#amt .hubPane:has(>.hubHead){\n --page:#000;background:var(--header);--hub-pad:16px\n}\n#amt .hubPane:has(>.hubHead){container:directory / inline-size}\n#amt .hubPane{display:flex;flex-direction:column;position:relative;flex:1;align-items:stretch;padding-top:var(--team-top,env(safe-area-inset-top,0px));min-height:0}\n#amt .hubPane>*{width:100%;margin-inline:auto;max-width:680px}\n#amt .hubDetail,#amt .roomBase{display:none}\n/* The journal and directory keep their neutral detail pane. */\n#amt .layout.withList .hubDetail,#amt .layout:not(.inside) .room:not(.themeVacant){\n padding-block:0;\n background:radial-gradient(ellipse at 90% 0%,#7861ae10,transparent 70%),#0b0b10\n}\n#amt .teamPlaceholder{\n display:flex;align-items:center;justify-content:center;gap:8px;flex:none;\n margin:auto;width:fit-content;max-width:calc(100% - 32px);padding:10px 18px;border-radius:999px;\n font-size:15px;line-height:20px;font-weight:500;letter-spacing:-.24px;color:#ffffffda;\n pointer-events:none;user-select:none\n}\n#amt .teamPlaceholder svg{opacity:.62}\n/* Use the default chat artwork only while waiting for a conversation.\n   Nothing from the last conversation or a private photo is carried over. */\n#amt .roomBase,#amt .layout:not(.inside) .room[data-wallpaper=default]:has(>.teamPlaceholder:only-child){\n background:radial-gradient(ellipse at 12% 100%,#10152a,transparent 71%),\n            radial-gradient(ellipse at 95% 0%,#191426,transparent 70%),#08090e\n}\n#amt .roomBase::before,#amt .room[data-wallpaper=default]:has(>.teamPlaceholder:only-child)::before{\n content:'';position:absolute;inset:0;pointer-events:none;z-index:-1;\n background:radial-gradient(ellipse closest-side,#939bbe08,#929fdf26 115%,#a5a4dd2b 175%);\n -webkit-mask:var(--motif) center/308px 308px repeat;mask:var(--motif) center/308px 308px repeat\n}\n#amt :is(.room,.roomBase)>.teamPlaceholder{\n gap:9px;padding:11px 19px;font-weight:450;letter-spacing:-.15px;color:#f2f3f9;\n --glass-depth:inset 0 1px 1px #ffffff2b,inset 0 0 0 .7px #ffffff15,0 3px 14px #0002\n}\n#amt :is(.room,.roomBase)>.teamPlaceholder svg{color:#c4d5fb;opacity:.81}\n@media (prefers-contrast:more){\n #amt .roomBase::before,#amt .room[data-wallpaper=default]:has(>.teamPlaceholder:only-child)::before{display:none}\n}\n@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt :is(.hubDetail,.room)>.teamPlaceholder{color:#fff;background:#2c2c2e;-webkit-backdrop-filter:none;backdrop-filter:none}\n #amt :is(.hubDetail,.room)>.teamPlaceholder svg{opacity:1}\n}\n\n#amt .hubPane>.callMount{position:absolute;inset:0;max-width:none;height:100%}\n#amt .layout .ibhead,#amt .hubHead{\n display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;\n min-height:64px;padding:10px var(--hub-pad)\n}\n#amt :is(.ibhead,.hubHead) h1{\n display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;\n font-size:var(--title-size);font-weight:var(--title-weight);letter-spacing:-.34px;text-align:center\n}\n#amt .hubHead .ic:first-child{justify-self:start}\n#amt :is(.hubHead .listAction,.ibhead .newChat){\n justify-self:end;width:44px;height:44px;color:white;background:var(--action);box-shadow:inset 0 1px 1px #ffffff45\n}\n#amt.pointerInput :is(.hubTab,.accountDock,.hubHead .ic,.ibhead .ic,.hubPerson,.hubQuick):focus-visible{outline:none}\n#amt .editRooms{border-radius:24px;padding:0 14px;min-height:43px;justify-self:start;font-size:14px;font-weight:620;letter-spacing:-.2px}\n#amt .editRooms[aria-pressed=true]{color:var(--blue)}\n#amt :is(.inbox,.hubPane)>.find{\n background:#323235;border-radius:22px;height:var(--list-control);margin-bottom:var(--list-space);\n justify-content:center;color:#919196;box-shadow:none\n}\n#amt .inbox>.find{margin-inline:var(--hub-pad)}\n#amt .hubPane>.hubFind{width:calc(100% - var(--hub-pad) * 2);max-width:calc(680px - var(--hub-pad) * 2)}\n#amt :is(.inbox,.hubPane)>.find:focus-within{box-shadow:inset 0 0 0 1px #6aa9ff70}\n#amt :is(.inbox,.hubPane)>.find input{\n width:100%;flex:none;max-width:calc(100% - 26px);font-size:17px;font-weight:400;\n letter-spacing:-.3px;transition:width .26s cubic-bezier(.15,.83,.31,1)\n}\n#amt :is(.inbox,.hubPane)>.find input::placeholder{color:#99999d}\n/* Empty search fields can reserve space for an invisible native clear button. */\n#amt :is(.inbox,.hubPane)>.find input:placeholder-shown::-webkit-search-cancel-button,\n#amt :is(.inbox,.hubPane)>.find input:placeholder-shown::-webkit-search-decoration{display:none}\n#amt :is(.inbox,.hubPane)>.find:not(:focus-within) input:placeholder-shown{width:3.125em}\n#amt .layout .rows,#amt .hubScroll{padding:0 0 calc(82px + var(--nav-bottom));flex:1;scroll-padding-bottom:calc(82px + var(--nav-bottom));overscroll-behavior:contain}\n#amt .hubScroll{\n --person-face:52px;--person-gap:12px;--person-height:72px;--person-note:15px;\n padding-inline:var(--hub-pad);background:var(--page);overflow-x:hidden\n}\n/* Keep the upper rim visible during a long press at the start of the scroll area. */\n#amt .hubPane:has(.hubScroll>:is(.contactTop,.callTop):not([hidden]))>.hubFind{margin-bottom:calc(var(--list-space) - 4px)}\n#amt :is(.callTop,.contactTop){\n margin-inline:calc(-1 * var(--hub-pad));padding:4px var(--hub-pad) var(--list-space);background:var(--header)\n}\n/* Decorative surfaces follow the measured controls without resizing the\n   actual scroll track, shifting the dock or scaling labels. */\n#amt :is(.callTop,.contactTools,.chatKinds){position:relative}\n#amt :is(.railSkin,.railTail){\n position:absolute;pointer-events:none;border-radius:999px;display:grid;place-items:center;overflow:clip\n}\n#amt .railTail{color:#eee}\n#amt .railSkin>i{\n position:absolute;top:3px;bottom:3px;border-radius:inherit;background:#0b0c11a8;\n box-shadow:inset 0 .85px 1px #ffffff19,inset 0 -.65px 1px #ffffff11,0 1px 3px #0002\n}\n#amt .railSkin+:is(.callFilter,.contactFilter,.folderScroll){\n background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none\n}\n#amt .railSkin+:is(.callFilter,.contactFilter,.folderScroll) .tabLens{opacity:0}\n#amt .railSkin+:is(.callFilter,.contactFilter,.folderScroll) .tabItems>button:not(:first-child){\n animation:amtRailLabels .19s ease-out .065s backwards\n}\n@keyframes amtRailLabels{from{opacity:0}}\n#amt .layout .inbox{padding-bottom:0}\n#amt .chatRow{padding:9px var(--hub-pad);border-radius:0;min-height:79px;gap:12px;--face:56px;touch-action:pan-y;transition:background .22s}\n#amt .chatRow:active,#amt .hubLine .hubPerson:active{background:#ffffff0b;transform:none;opacity:1}\n#amt .chatRow:after{left:calc(var(--face) + var(--hub-pad) + 12px);right:0;background:#ffffff1a;transform:scaleY(.7)}\n#amt .chatRow>.ava{--av:var(--face)!important}\n#amt .chatRow .ava.online:after,#amt .hubPane .ava.online:after{box-shadow:0 0 0 2px var(--page);background:#50d49e}\n#amt .chatRow .col{gap:2px}\n#amt .chatRow strong{font-size:16.5px;font-weight:730;letter-spacing:-.34px}\n#amt .chatRow time{font-size:12.5px;margin-left:auto;color:#9999a4;letter-spacing:0}\n#amt .chatRow.hasUnread time{color:#acaeb9}\n#amt .chatRow time svg{color:#76a9ff}\n#amt .chatRow .prv,#amt .chatRow.hasUnread .prv{color:#a5a4af;font-size:14.5px;line-height:19px;font-weight:510;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;letter-spacing:-.15px}\n#amt .prv .previewAuthor{display:block;color:#edeaf1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}\n#amt .chatRow .prv .live{color:var(--blue)}\n#amt .chatRow .count{color:#fff;font-size:12.5px;min-width:22px;height:22px;padding-inline:6.5px;background:#4f88f5;font-weight:710;line-height:1}\n#amt .pinnedChat{color:#92919e;transform:rotate(36deg);flex:none}\n#amt .pinnedChat svg{fill:currentColor}\n/* Both people lists use the same avatar, type and divider metrics. */\n#amt .hubLine{display:flex;align-items:center;gap:6px;position:relative;min-height:var(--person-height)}\n#amt .hubLine:after{\n content:'';position:absolute;bottom:0;left:calc(var(--person-face) + var(--person-gap));right:calc(-1 * var(--hub-pad));\n height:1px;background:var(--list-rule);transform:scaleY(.7);pointer-events:none\n}\n#amt .hubLine:last-child:after,#amt .hubLine:has(+.hubGroup):after{display:none}\n#amt .hubLine .hubPerson{display:flex;flex:1;align-items:center;gap:var(--person-gap);min-height:var(--person-height);text-align:left}\n#amt .hubPerson>.ava{--av:var(--person-face)!important}\n#amt .hubLine strong{font-size:var(--list-name);font-weight:var(--list-weight);letter-spacing:-.32px;line-height:21px;color:#fff}\n#amt .hubLine .hubPerson small{display:flex;align-items:center;gap:4px;font-size:var(--person-note);font-weight:400;line-height:20px;letter-spacing:-.2px;color:var(--list-secondary)}\n#amt .hubLine time{color:var(--list-secondary);font-weight:400;font-size:var(--list-time);letter-spacing:-.18px;line-height:20px;font-variant-numeric:normal}\n#amt .callRows .lost :is(strong,small svg){color:var(--red)}\n#amt .callRows .hubQuick{margin-right:-5px;position:relative;isolation:isolate;color:var(--blue)}\n#amt .callRows .hubQuick::before{\n content:'';position:absolute;inset:5px;border-radius:50%;z-index:-1;background:#73a3f51a;\n box-shadow:inset 0 .75px .9px #bad7ff35,inset 0 -.5px .5px #91baff1c;\n transition:transform .32s cubic-bezier(.15,.83,.26,1.3),background-color .2s\n}\n#amt .callRows .hubQuick svg{transition:transform .32s cubic-bezier(.18,.83,.23,1.32)}\n#amt .callRows .hubQuick:active{opacity:1;transform:none}\n#amt .callRows .hubQuick:active::before{transform:scale(.92);background:#659cff38}\n#amt .callRows .hubQuick:active svg{transform:rotate(-10deg) scale(.93)}\n#amt .callRows .hubQuick[data-action$=\":video\"]:active svg{transform:scale(.9)}\n@media(hover:hover){#amt .callRows .hubQuick:hover::before{background:#75adff32}}\n#amt .hubGroup{font-size:15px;font-weight:var(--title-weight);letter-spacing:-.21px;color:var(--muted);padding:16px 0 3px}\n#amt .hubGroup:first-child{padding-top:13px}\n#amt .hubPane .ava.online:after{box-shadow:0 0 0 2px var(--page);background:#50d49e}\n#amt .chatRow .col{gap:2px}\n#amt .chatRow strong{font-size:16.5px;font-weight:730;letter-spacing:-.34px}\n#amt .chatRow time{font-size:12.5px;margin-left:auto;color:#9999a4;letter-spacing:0}\n#amt .chatRow.hasUnread time{color:#acaeb9}\n#amt .chatRow time svg{color:#76a9ff}\n#amt .chatRow .prv,#amt .chatRow.hasUnread .prv{color:#a5a4af;font-size:14.5px;line-height:19px;font-weight:510;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere;letter-spacing:-.15px}\n#amt .prv .previewAuthor{display:block;color:#edeaf1;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}\n#amt .chatRow .prv .live{color:var(--blue)}\n#amt .chatRow .count{color:#fff;font-size:12.5px;min-width:22px;height:22px;padding-inline:6.5px;background:#4f88f5;font-weight:710;line-height:1}\n#amt .pinnedChat{color:#92919e;transform:rotate(36deg);flex:none}\n#amt .pinnedChat svg{fill:currentColor}\n/* Both people lists use the same avatar, type and divider metrics. */\n#amt .hubLine{display:flex;align-items:center;gap:6px;position:relative;min-height:var(--person-height)}\n#amt .hubLine:after{\n content:'';position:absolute;bottom:0;left:calc(var(--person-face) + var(--person-gap));right:calc(-1 * var(--hub-pad));\n height:1px;background:var(--list-rule);transform:scaleY(.7);pointer-events:none\n}\n#amt .hubLine:last-child:after,#amt .hubLine:has(+.hubGroup):after{display:none}\n#amt .hubLine .hubPerson{display:flex;flex:1;align-items:center;gap:var(--person-gap);min-height:var(--person-height);text-align:left}\n#amt .hubPerson>.ava{--av:var(--person-face)!important}\n#amt .hubLine strong{font-size:var(--list-name);font-weight:var(--list-weight);letter-spacing:-.32px;line-height:21px;color:#fff}\n#amt .hubLine .hubPerson small{display:flex;align-items:center;gap:4px;font-size:var(--person-note);font-weight:400;line-height:20px;letter-spacing:-.2px;color:var(--list-secondary)}\n#amt .hubLine time{color:var(--list-secondary);font-weight:400;font-size:var(--list-time);letter-spacing:-.18px;line-height:20px;font-variant-numeric:normal}\n#amt .callRows .lost :is(strong,small svg){color:var(--red)}\n#amt .callRows .hubQuick{margin-right:-5px;position:relative;isolation:isolate;color:var(--blue)}\n#amt .callRows .hubQuick::before{\n content:'';position:absolute;inset:5px;border-radius:50%;z-index:-1;background:#73a3f51a;\n box-shadow:inset 0 .75px .9px #bad7ff35,inset 0 -.5px .5px #91baff1c;\n transition:transform .32s cubic-bezier(.15,.83,.26,1.3),background-color .2s\n}\n#amt .callRows .hubQuick svg{transition:transform .32s cubic-bezier(.18,.83,.23,1.32)}\n#amt .callRows .hubQuick:active{opacity:1;transform:none}\n#amt .callRows .hubQuick:active::before{transform:scale(.92);background:#659cff38}\n#amt .callRows .hubQuick:active svg{transform:rotate(-10deg) scale(.93)}\n#amt .callRows .hubQuick[data-action$=\":video\"]:active svg{transform:scale(.9)}\n@media(hover:hover){#amt .callRows .hubQuick:hover::before{background:#75adff32}}\n#amt .hubGroup{font-size:15px;font-weight:var(--title-weight);letter-spacing:-.21px;color:var(--muted);padding:16px 0 3px}\n#amt .hubGroup:first-child{padding-top:13px}\n --page:var(--header);display:flex;align-items:flex-start;justify-content:space-evenly;overflow-x:auto;\n scrollbar-width:none;gap:8px;margin:6px -8px -4px;padding:8px;overscroll-behavior-x:contain\n}\n#amt .hubPane .ava.online:after{width:21%;height:21%;background:#40bc86}\n#amt :is(.callFilter,.contactFilter){\n position:relative;height:var(--list-control);padding:3px;border-radius:25px;\n touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none\n}\n#amt :is(.callFilter,.contactFilter) .tabItems{grid-template-columns:repeat(2,minmax(0,1fr))}\n#amt :is(.callFilter,.contactFilter) .filterLens{\n top:3px;bottom:3px;left:3px;width:calc(50% - 3px);transform:translate3d(0,0,0)\n}\n#amt :is(.callFilter,.contactFilter) button{\n position:relative;font-size:15px;font-weight:var(--label-weight);letter-spacing:-.25px;white-space:nowrap;\n border-radius:24px;gap:6px;color:#ceced3;touch-action:pan-y pinch-zoom;transition:color .14s\n}\n#amt :is(.callFilter,.contactFilter) button:active{transform:none;opacity:1}\n#amt :is(.callFilter,.contactFilter):not(.isLifting) [aria-pressed=true],#amt :is(.callFilter,.contactFilter) .isTarget{color:#fff}\n#amt :is(.callFilter,.contactFilter).isLifting button{cursor:grabbing}\n#amt .callFilter b{\n font-size:12px;font-weight:560;line-height:18px;min-width:18px;text-align:center;padding-inline:5px;\n border-radius:12px;letter-spacing:0;background:#ff565737;color:#ff9698\n}\n#amt .callFilter :is([aria-pressed=true],.isTarget) b{background:#ff5657;color:white}\n@container directory (width < 356px){\n #amt .hubScroll{--person-face:46px;--person-gap:10px;--person-height:64px;--person-note:14px;--list-name:16px;--list-time:13px}\n #amt :is(.callFilter,.contactFilter) button{font-size:14px;gap:4px}\n}\n@container directory (width < 324px){\n #amt .callFilter button{font-size:13px;gap:3px}\n #amt .callFilter b{font-size:11px;line-height:16px;min-width:16px;padding-inline:4px}\n}\n@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt :is(.callFilter,.contactFilter){background:#38383b;backdrop-filter:none;-webkit-backdrop-filter:none}\n}\n#amt .directoryLink{min-height:44px;padding-inline:18px;border-radius:24px;margin:auto}\n#amt .hubProfile{display:grid;place-items:center;gap:6px;text-align:center;padding:12px 0 4px}\n#amt .hubProfile h2{font-size:25px;letter-spacing:-.8px;overflow-wrap:anywhere;max-width:100%;margin-top:5px}\n#amt .hubProfile small{font-size:13px}\n#amt .profileActions{display:flex}\n#amt .profileAction{flex-direction:column}\n#amt .logGlyph{width:44px;height:44px;display:grid;place-items:center;background:#ffffff0c;border-radius:50%}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n /* One stationary rail for all three built-in tabs. */\n #amt .layout[data-view=chats] .inbox,#amt .layout.withList .hubPane{--hub-pad:13px;--list-name:16px}\n #amt .layout.withList .hubPane{flex:0 0 var(--team-list);min-width:0;border-right:1px solid var(--line)}\n #amt .layout.withList .hubDetail{display:flex;flex:1}\n #amt .roomBase{display:flex;position:absolute;inset:0 0 0 var(--team-list);isolation:isolate;pointer-events:none}\n #amt .withList .hubLine:has(.hubPerson[aria-current=true]){\n   margin-inline:calc(-1 * var(--hub-pad));padding-inline:var(--hub-pad);background:#40628a42;border-radius:18px\n }\n #amt .withList .hubLine:has(.hubPerson[aria-current=true]):after{display:none}\n #amt .withList .hubLine:has(.hubPerson[aria-current=true]) .ava.online:after{box-shadow:0 0 0 2px #111922}\n #amt .chatRow{--face:47px;gap:10px;padding-block:10px}\n #amt .chatRow .prv{font-size:13.6px}\n #amt .chatRow strong{font-size:15px}\n #amt .editRooms{font-size:13px;padding:0 10px}\n}\n@container amteam (width < 700px) or (aspect-ratio < 1/1){\n #amt .layout.inside:not(.revealing,.enteringRoom) .hubDock{display:none}\n #amt .layout.inside:is(.revealing,.enteringRoom) .room{z-index:4}\n #amt .layout.inside:is(.revealing,.enteringRoom) .hubDock{pointer-events:none}\n}\n@container amteam (max-width:354px){\n #amt .editRooms{font-size:13px;padding-inline:10px}\n #amt .chatRow{--face:48px;min-height:72px;gap:10px}\n #amt .chatRow .prv{font-size:13.5px}\n #amt .chatRow strong{font-size:15.5px}\n}\n@container amteam (max-width:359px){\n #amt .layout[data-view=chats] .inbox,#amt .hubPane:has(>.hubHead){--hub-pad:12px;--list-name:16px}\n}\n@container amteam (max-height:510px){\n #amt .layout{--list-control:36px;--list-space:5px}\n #amt .layout .ibhead,#amt .hubHead{min-height:48px;padding-block:4px}\n #amt .hubScroll,#amt .layout .rows{padding-bottom:70px}\n}\n@container amteam (max-height:380px){\n #amt .callRows{--person-face:44px;--person-height:58px}\n #amt .callRows .hubGroup{font-size:14px;padding-block:6px 0}\n}\n@media(prefers-reduced-motion:reduce){#amt .layout *,#amt .layout *:before,#amt .layout *:after{animation:none!important;transition:none!important}}\n\n#amt .rows{overflow-x:hidden}\n#amt .rows .chatRow{transition:background .22s,transform .28s cubic-bezier(.15,.83,.26,1)}\n#amt .room{background:radial-gradient(ellipse at 87% 1%,#221931,transparent 58%),radial-gradient(ellipse at 0% 85%,#101934,transparent 70%),#08080e}\n#amt .paper{filter:hue-rotate(210deg) saturate(1.6);opacity:.73}\n#amt .bub{background:linear-gradient(125deg,#2c293a,#282634);color:#fcfbff}\n#amt .line:not(.self) .bub.voice{background:linear-gradient(120deg,#302c41,#272535);box-shadow:inset 0 1px 0 #ffffff0f}\n#amt .self .bub{background:linear-gradient(138deg,#7853f0 0%,#4a66f4 90%);color:white;box-shadow:inset 0 1px #ffffff18,0 1px 4px #03071e20}\n#amt .bub time{color:#bbb7cb}\n#amt .self time{color:#e1e4ff}\n#amt .self time svg{color:#fff}\n#amt .line .quote,#amt .lifted .quote{font-size:13px;border-radius:8px;background:#a5baff17}\n#amt .quote:before{background:#96bfff}\n#amt .quote strong{color:#a7cbff}\n#amt .self .quote{background:#fff2}\n#amt .self .quote strong{color:#fff}\n#amt .self .quote:before{background:#fff}\n/* Keep glass in the composer on a single painted surface. A live backdrop\n   behind a moving SVG or caret can leave a rectangular seam on WebKit. */\n#amt .compose>.glass{-webkit-backdrop-filter:none;backdrop-filter:none;background:#272735ed}\n#amt .compose .write{background:#2c2e3eed}\n#amt .compose .write:focus-within{background-color:#323548f2;box-shadow:var(--halo)}\n@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt .compose>.glass,#amt .compose .write:focus-within{background:#333544}\n}\n#amt .compose .refSource:before{background:#599aff}\n#amt .compose .refSource strong{color:#7db2ff}\n#amt .compose .refSource{font-size:13.6px}\n#amt .mic{color:white}\n#amt .entry{caret-color:var(--blue)}\n#amt .send{background:linear-gradient(155deg,#66aaff,#427bfc);color:#fff}\n#amt .blink .bub{animation:amtFound 1.65s both}\n#amt .blink{isolation:isolate}\n#amt .blink:after{content:'';position:absolute;z-index:-1;inset:-3px -14px;background:#639eff36;pointer-events:none;animation:amtPulseRow 1.65s both}\n@keyframes amtPulseRow{0%,100%{opacity:0}27%,58%{opacity:1}}\n@keyframes amtFound{25%,62%{box-shadow:0 0 0 1.6px #9dc5ffb3,0 0 20px #5e87ff40}}\n@media(prefers-reduced-motion:reduce){#amt .line.blink .bub{box-shadow:0 0 0 2px #98bfff}}\n\n#amt .ava:has(>img){position:relative}\n#amt .ava>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}\n#amt .layout .chatRow .ava:not(.ga),#amt .hubPerson .ava{color:#fff}\n#amt .layout .editRooms,#amt .layout .newChat{min-height:44px}\n#amt .ibhead h1{max-width:100%}\n#amt .layout .rows .chatRow{overflow:visible}\n#amt .layout .rows .chatRow .col{overflow:hidden}\n#amt .layout .rows .chatRow .row{min-width:0}\n#amt .layout .chatRow .count{flex:none}\n#amt .layout .chatRow .prv em{margin-right:3px}\n\n\n\n\n/* Keep the dividers and hit targets in place while the conversation moves. */\n#amt .swipeRow{position:relative;overflow:hidden;isolation:isolate;touch-action:pan-y;--swSize:64px}\n#amt :is(.rows,.fdAdjacent) .swipeRow>.chatRow{--swFill:0;display:flex;position:relative;z-index:1;gap:12px;transition:transform .32s cubic-bezier(.16,.84,.21,1),box-shadow .24s,border-radius .24s,background-color .2s}\n#amt .swipeRow:not(:last-child)>.chatRow::after{display:block;bottom:0;left:calc(var(--face) + var(--hub-pad) + 12px);right:0;height:1px;transform:scaleY(.5);transform-origin:bottom;background:#e6e9ff52;transition:opacity .15s}\n#amt .swipeRow.sliding>.chatRow:after,#amt .swipeRow:has(+.sliding)>.chatRow:after{opacity:0}\n#amt .swipeRow.sliding>.chatRow{box-shadow:inset 0 0 0 1px rgb(225 232 255 / calc(.13 * var(--swFill))),inset 0 1px 0 rgb(255 255 255 / calc(.045 * var(--swFill)));border-radius:calc(26px * var(--swFill));background:rgb(111 115 131 / calc(.17 * var(--swFill)));opacity:1}\n#amt .rows .swActions{display:flex;position:absolute;align-items:center;justify-content:center;height:100%;top:0;pointer-events:none}\n#amt .rows .swActions.left{left:4px}\n#amt .rows .swActions.right{right:4px}\n#amt .rows .swActions:not([inert]){pointer-events:auto}\n#amt .rows .swAction{height:100%;width:var(--swSize);gap:4px;flex-direction:column;opacity:0;line-height:13px;font-size:clamp(10px,2.7cqw,11px);font-weight:550;letter-spacing:-.24px;color:#b9bac6;border-radius:20px;transform:scale(.15);transition:transform .32s cubic-bezier(.17,.8,.25,1.15),opacity .18s}\n#amt .rows .swCircle{width:clamp(44px,calc(var(--swSize) - 13px),50px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;background:linear-gradient(160deg,#ffffff1f,transparent 58%),var(--swColor,#606268);color:white;box-shadow:inset 0 1px 1px #fff3,inset 0 0 0 1px #fff1;transition:transform .16s,opacity .16s}\n#amt .swAction:active .swCircle{transform:scale(.9);opacity:.83}\n#amt .swipeRow.dragging>.chatRow,#amt .swipeRow.dragging .swAction{transition:none!important}\n#amt .swPin{--swColor:#36a650}\n#amt .swPin[aria-pressed=true]{--swColor:#4b81dd}\n#amt .swDelete{--swColor:#cf3634}\n#amt .swMute{--swColor:#c78128}\n#amt .swRead svg,#amt .swPin:not([aria-pressed=true]) svg{fill:currentColor}\n#amt .rowMuted{color:#8f909d;flex:none;margin-left:-2px}\n#amt .swipeRow:has(.rowMuted) .count{background:#626570}\n#amt .chatRow .rowUnread.dot{min-width:11px;width:11px;height:11px;padding:0}\n#amt .archiveLine{width:100%;justify-content:flex-start;gap:13px;min-height:57px;padding:6px var(--hub-pad);font-size:15px;letter-spacing:-.35px}\n#amt .archiveLine>i{background:linear-gradient(145deg,#454a5d,#252836);color:#e0e7fd;border-radius:50%;width:39px;height:39px;display:grid;place-items:center;margin-inline:6px}\n#amt .archiveLine>b{margin-left:auto;color:#acabb7;font-size:13px;font-weight:600}\n#amt .archiveLine>svg{color:#a1a1b0}\n#amt .ibhead .archiveBack{justify-self:start}\n#amt .inbox.archived .chatFaces,#amt .inbox.archived .newChat,#amt .inbox.archived .editRooms,#amt .inbox:not(.archived) .archiveBack{display:none}\n#amt .rows{overscroll-behavior-x:none}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .swipeRow .swAction{font-size:10px}\n}\n@media (prefers-reduced-motion:reduce){\n #amt :is(.rows,.fdAdjacent) .swipeRow>.chatRow,#amt .rows .swAction,#amt .swCircle{transition:none!important}\n}\n\n/* Sorting is specific to contacts. Profile rows and filters use hub.css. */\n#amt .contactTools{display:flex;align-items:center;gap:7px}\n#amt .contactTools .contactFilter{flex:1}\n#amt .contactFilter b{\n font-size:12px;line-height:18px;min-width:18px;text-align:center;padding:0 4px;\n border-radius:12px;font-weight:500;letter-spacing:0;color:#fff;background:#ffffff25;transition:background .18s\n}\n#amt .contactFilter :is([aria-pressed=true],.isTarget) b{background:var(--action)}\n#amt .orderLabel{\n display:grid;place-items:center;position:relative;width:var(--list-control);height:var(--list-control);border-radius:50%;\n color:#f1f1f4;transition:transform .23s\n}\n#amt .orderLabel:active{transform:scale(.95)}\n#amt .orderLabel.sorted{color:var(--blue)}\n#amt .contactOrder{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:44px;height:44px;opacity:0;cursor:pointer;font-size:16px}\n#amt .orderLabel:has(:focus-visible){outline:2px solid var(--blue);outline-offset:2px}\n#amt .accountIdentity strong{font-size:16.5px;font-weight:var(--title-weight);letter-spacing:-.34px}\n#amt .accountIdentity small{font-size:13px;font-weight:530;line-height:1.45;letter-spacing:-.15px;color:#adaeba}\n#amt .accountForm{min-height:0;max-width:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:1px 2px 2px}\n#amt .accountIdentity{display:flex;align-items:center;text-align:left;gap:11px;width:100%;padding:0 5px 16px}\n#amt .accountIdentity>.copyGlyph{color:var(--blue);margin:0 6px 0 auto}\n#amt .accountLabel{display:block;color:#ceced8;font-size:13px;font-weight:585}\n#amt .accountLabel>span:first-child{padding-left:6px}\n#amt .accountField{margin-top:7px;display:flex;align-items:center;gap:2px;min-height:48px;padding-inline:14px;background:#0d0e1270;box-shadow:inset 0 0 0 1px #ffffff13;border-radius:16px;transition:box-shadow .16s}\n#amt .accountField:focus-within{box-shadow:inset 0 0 0 1.5px #69a6ff}\n#amt .accountField:has([aria-invalid=true]){box-shadow:inset 0 0 0 1.5px var(--red)}\n#amt .accountField i{font-style:normal;color:var(--blue);font-size:16px;font-weight:670}\n#amt .accountField .accountInput{font-size:16px;flex:1;align-self:stretch;color:#f5f5f8;caret-color:var(--blue);outline:none;min-width:0}\n#amt .accountHelp,#amt .accountError{display:block;padding:7px 6px 0;min-height:40px;color:#afafbd;line-height:1.4;font-size:12px}\n#amt .accountError{color:var(--red)}\n#amt .accountSave{margin-top:12px;min-height:46px;width:100%;border-radius:26px;font-size:15px;font-weight:var(--label-weight);color:#fff;background:var(--action);box-shadow:inset 0 1px 0 #ffffff34}\n#amt .accountSave:disabled{background:#ffffff12;color:#b5b6c3;opacity:1;box-shadow:none}\n@container amteam (max-height:430px){\n #amt .accountIdentity{padding-bottom:8px}\n #amt .accountIdentity .ava{--av:38px!important}\n #amt .accountSave{margin-top:5px}\n}\n\n/* Invitations are a single, inset item below the folder rail. */\n#amt .inbox>.invShelf{flex:none;touch-action:pan-y pinch-zoom;padding:0 var(--hub-pad) 10px;background:var(--header)}\n#amt .invShelf .invRow.invBundle{\n width:100%;margin:0;padding:8px 14px 8px 9px;\n text-align:left;gap:11px;min-height:58px;border-radius:22px;background:#ffffff0e;color:#fafafa;\n box-shadow:inset 0 1px 1px #ffffff1a,inset 0 0 0 .6px #ffffff0f\n}\n#amt .invRow .invFaces{position:relative;display:grid;place-items:center;flex:none;width:42px;height:42px;color:#84b7ff;border-radius:50%;background:#437fea29}\n#amt .invRow .invMail{\n position:absolute;bottom:-1px;right:-2px;display:grid;place-items:center;background:var(--action);\n width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 2px #28282a;color:white\n}\n#amt .invRow .invSummary{flex:1;display:grid;grid-template-columns:minmax(0,1fr);gap:1px}\n#amt .invRow .invSummary strong{font-size:16px;line-height:20px;font-weight:550;letter-spacing:-.24px}\n#amt .invRow .invSummary small{font-size:14px;line-height:18px;font-weight:400;color:#b4b4ba;letter-spacing:-.15px}\n#amt .invRow.invBundle b{border-radius:20px;padding:0 6px;min-width:21px;font-weight:550;line-height:21px;text-align:center;background:var(--action);color:white}\n#amt .invRow.invBundle>svg{color:#9999a2;stroke-width:2.35;transition:transform .23s}\n#amt .invShelf .invRow.invBundle:active{opacity:1;transform:none;background-color:#303034}\n#amt .invBundle:active>svg{transform:translateX(2px)}\n\n@container amteam (max-height:510px){\n #amt .inbox>.invShelf{padding-bottom:6px}\n #amt .invShelf .invRow.invBundle{min-height:44px;padding:4px 11px 4px 7px;gap:8px}\n #amt .invShelf .invFaces{zoom:.8}\n #amt .invShelf .invSummary{gap:0}\n #amt .invShelf .invSummary strong{font-size:15px;line-height:18px}\n #amt .invShelf .invSummary small{font-size:13px;line-height:17px}\n}\n@container amteam (max-height:350px){\n #amt .invShelf .invRow.invBundle{min-height:36px;padding-block:2px}\n #amt .invShelf .invFaces{zoom:.7}\n #amt .invShelf .invSummary small{display:none}\n}\n\n/* The sidebar stays usable in split view. No scrim covers the list. */\n#amt .overlay.invStage{\n container:invStage / size;overflow:hidden;padding:0;display:block;background:var(--bg);\n -webkit-backdrop-filter:none;backdrop-filter:none;\n --ivt:var(--team-top,env(safe-area-inset-top,0px));--ivb:var(--team-bottom,env(safe-area-inset-bottom,0px))\n}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .overlay.invStage{left:var(--team-list)}\n}\n#amt .invQueue,#amt .invPreview{\n position:absolute;inset:0;display:flex;flex-direction:column;isolation:isolate;overflow:hidden;\n padding-block:var(--ivt) var(--ivb);outline:none\n}\n#amt .invQueueTop{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:11px 15px}\n#amt .invQueueTop h2{font-size:var(--title-size);font-weight:var(--title-weight);letter-spacing:-.36px;text-align:center}\n#amt .invDeck{margin:8px auto;width:min(560px,100% - 28px);background:var(--surface);border-radius:23px}\n#amt .invDeck .invite.invCard{position:relative;padding:0 15px;width:100%;text-align:left;background:none;border:0}\n#amt .invDeck .invCard+.invCard:before{content:'';position:absolute;inset:0 0 auto 72px;height:.6px;background:#ffffff20}\n#amt .invDeck .invCard:active{background:#ffffff0b;transform:none}\n#amt .invHeading{display:flex;align-items:center;gap:12px;padding-block:12px;width:100%}\n#amt .invHeading>div{flex:1}\n#amt .invHeading>svg{color:#90909a}\n#amt .invCard .ava{margin:0}\n#amt .invCard h3{margin:0;font-size:16px;line-height:20px;font-weight:570;overflow-wrap:anywhere}\n#amt .invCard p{padding:0;font-size:14px;line-height:18px;font-weight:400;margin:2px 0 0;overflow-wrap:anywhere;color:#ababaf}\n\n/* Match the chat's wallpaper and floating controls. Preview and chat use\n   different selectors so the preview cannot acquire normal chat actions. */\n#amt .invPreview{background:var(--tBackground);--tSky:#0c0a14;--tBubble:#26252ff5;--tMuted:#aeabbc}\n#amt .invPreview[data-wallpaper]>.paper{opacity:.15}\n#amt .invPreview .previewHead{padding-inline:clamp(11px,3.8cqw,20px)}\n#amt .previewHead .invTitle,#amt .previewHead .invPhoto{display:grid;place-items:center}\n#amt .previewHead .invTitle{grid-column:2;padding:4px 15px;grid-template-columns:minmax(0,1fr);width:clamp(176px,50cqw,232px);max-width:calc(100cqw - 106px)}\n#amt .invTitle strong{max-width:100%;font-size:17px;font-weight:580;letter-spacing:-.3px;line-height:20px}\n#amt .invTitle small{font-size:12px;line-height:15px;letter-spacing:-.08px;color:#b9b8c2}\n#amt .previewHead .invPhoto{grid-column:3;width:44px;justify-self:end}\n#amt .previewHead .invReturn{justify-self:start;width:44px}\n#amt .previewLog{\n width:100%;display:flex;flex-direction:column;flex:1;padding:12px max(12px,50% - 330px);\n mask-image:linear-gradient(transparent,black 10px,black calc(100% - 6px),transparent);\n -webkit-mask-image:linear-gradient(transparent,black 10px,black calc(100% - 6px),transparent)\n}\n#amt .previewLog>*{flex:none}\n#amt .previewLog>*:first-child{margin-top:auto}\n#amt .previewLog .blank{margin-block:auto}\n#amt .previewDate{align-self:center;background:#302d3894;color:#eceaf3;border-radius:20px;font-weight:500;line-height:16px;font-size:13px;padding:3px 11px;margin:12px 0 4px}\n#amt .invMsg{display:flex;gap:7px;align-items:flex-end;margin-top:2px}\n#amt .invMsg.start{margin-top:7px}\n#amt .invMsg:not(.tail):before{content:'';width:32px;flex:none}\n#amt .invMsg .bub{max-width:min(86%,490px);border-radius:6px 18px 18px 6px;padding:6px 11px;line-height:22px;cursor:default}\n#amt .invMsg.start .bub{border-top-left-radius:18px}\n#amt .invMsg.tail .bub{border-bottom-left-radius:5px}\n#amt .invMsg.tail .bub:before{\n content:'';position:absolute;bottom:0;left:-5px;width:9px;height:10px;\n background:var(--tBubble);clip-path:path('M5 0Q5 7 0 10Q5 10 9 9L9 0Z')\n}\n#amt .invMsg b{display:block;color:#86b8ff;font-size:14px;line-height:18px;font-weight:500;letter-spacing:-.17px}\n#amt .invMsg .bub time{margin:6px 0 -1px 8px}\n#amt .invFile{display:flex;gap:6px;align-items:center;font-size:14px;padding:5px 0}\n/* The last message rests above the controls. While scrolling, the log\n   runs under the glass so it samples the actual content. */\n#amt .invPreview:has(.invDecision:not([hidden])) .previewLog{padding-bottom:calc(var(--tray-height,111px) + 6px)}\n#amt .invDecision{position:absolute;inset:auto 0 var(--ivb);padding:4px 12px 13px}\n#amt .invTray{\n border-radius:29px;width:min(100%,416px);margin:auto;padding:10px 8px 8px;\n}\n#amt .invBy{display:flex;justify-content:center;align-items:center;gap:7px;font-size:14px;color:#c1c1c8;letter-spacing:-.15px;margin:0 7px 9px}\n#amt .invBy bdi{color:white;font-weight:540}\n#amt .invChoices{display:flex;gap:8px}\n#amt .invChoices button{flex:1;min-height:44px;border-radius:24px;line-height:20px;font-size:16px;font-weight:500;letter-spacing:-.24px;box-shadow:inset 0 .8px .8px #fff2}\n#amt .invChoices .quiet{color:#f4f4f8;background:#ffffff18}\n#amt .invChoices .primary{color:white;background:var(--action)}\n#amt .previewRetry{margin:auto;min-height:44px;padding-inline:24px;border-radius:22px}\n@container invStage (max-height:490px){\n #amt .invPreview{--tray-height:63px}\n #amt .invDecision{padding-block:3px 6px}\n #amt .invTray{display:flex;align-items:center;width:min(100%,600px);padding:5px}\n #amt .invBy{flex:1;margin:0 9px;font-size:13px}\n #amt .invChoices{flex:1.55;gap:5px}\n #amt .invChoices button{font-size:14px}\n #amt .previewHead{padding-block:5px;min-height:54px}\n}\n\n/* Keep the library unpositioned so the viewer uses its .profileScreen as a frame. */\n#amt .personLibrary{min-width:0;width:100%;padding-block:16px 18px;--shInk:#fcfcfe;--shHint:#a6a6af;--shBlue:var(--pBlue,#559dfb)}\n@container amteam (max-height:490px) and (min-width:620px){#amt .personLibrary{padding-top:3px}}\n#amt .personLibrary .shTabs{\n position:relative;width:min(94%,418px);margin:0 auto 15px;padding:3px;height:44px;\n border-radius:99px;isolation:isolate;overflow:clip;touch-action:pan-y;\n user-select:none;-webkit-user-select:none;-webkit-touch-callout:none\n}\n#amt .personLibrary .shTabs .tabItems{display:flex}\n#amt .personLibrary .shTabs .tabLens{inset:3px auto 3px 3px;transform:none;width:0}\n#amt .personLibrary .shTabs:is(.isLifting,.isTravelling) .tabLens{will-change:transform}\n#amt .personLibrary .shTab{\n flex:1 1 auto;padding:0 2px;color:#ebebef;white-space:nowrap;letter-spacing:-.24px;line-height:1.15;\n font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;font-weight:500;border-radius:99px;touch-action:pan-y\n}\n#amt .personLibrary .shTabs:not(.isLifting) [aria-selected=true],#amt .personLibrary .shTab.isTarget{color:#fff}\n#amt .personLibrary .shTab:active{transform:none;opacity:1}\n#amt .personLibrary .shTabs.isLifting .shTab{cursor:grabbing}\n#amt .personLibrary .shEmpty{font-size:14px;color:var(--shHint);display:grid;place-items:center;min-height:110px;text-align:center;padding:20px}\n#amt .personLibrary .shGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.5px}\n#amt .personLibrary .shTile{\n aspect-ratio:1;width:100%;position:relative;overflow:hidden;color:var(--shHint);background:linear-gradient(130deg,#232326,#19191b);\n transition:opacity .15s,transform .15s\n}\n#amt .personLibrary .shTile:active{transform:scale(.975)}\n#amt .personLibrary .shTile :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;animation:teamSharedIn .19s ease-out}\n#amt .personLibrary .shTile:has(:is(img,video))>svg{visibility:hidden}\n#amt .personLibrary .shTile>span{display:flex;align-items:center;gap:3px;color:white;position:absolute;inset:auto 0 0;text-shadow:0 1px 2px #0007;padding:15px 7px 6px;background:linear-gradient(transparent,#0006)}\n#amt .personLibrary .shTile>span small{color:white;font-size:12px;line-height:1.2;font-weight:645;font-variant-numeric:tabular-nums}\n#amt .personLibrary .shTile>span svg{fill:currentColor}\n#amt .personLibrary .shRow{display:flex;align-items:center;gap:3px;min-height:68px;padding:8px 1px 8px 13px;color:var(--shInk)}\n#amt .personLibrary .shBody:not(.shGrid){margin-inline:clamp(7px,3cqw,17px)}\n#amt .personLibrary .shBody:not(.shGrid)>:is(.shClip,.shRow){background:#1e1e21}\n#amt .personLibrary .shBody:not(.shGrid)>:first-child{border-top-left-radius:22px;border-top-right-radius:22px}\n#amt .personLibrary .shBody:not(.shGrid)>:last-child{border-bottom-left-radius:22px;border-bottom-right-radius:22px}\n#amt .personLibrary .shBody:not(.shGrid)>*+*{border-top:1px solid #ffffff0d}\n#amt .personLibrary .shPrimary{display:flex;flex:1;align-items:center;min-width:0;text-align:left;gap:11px;text-decoration:none;color:inherit;padding-block:4px;touch-action:manipulation}\n#amt .personLibrary .shPrimary>svg{color:var(--shBlue)}\n#amt .personLibrary :is(.shLetter,.shListen){display:grid;place-items:center;background:#308bff22;color:var(--shBlue);width:43px;height:43px;flex:none;border-radius:13px;font-size:19px;font-weight:660}\n#amt .personLibrary :is(.shInfo,.shTrack){display:flex;flex-direction:column;justify-content:center;flex:1;gap:3px;min-width:0}\n#amt .personLibrary :is(.shInfo,.shTrack) :is(b,small){display:block;font-size:14px;letter-spacing:-.22px;font-weight:600;line-height:1.35;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}\n#amt .personLibrary :is(.shInfo,.shTrack) small{font-weight:500;font-size:12px;letter-spacing:-.1px;color:var(--shHint);font-variant-numeric:tabular-nums}\n#amt .personLibrary .shJump{width:37px;min-height:46px;align-self:stretch;color:#919197;flex:none}\n#amt .personLibrary .shListen{border-radius:50%;background:#3587f6;color:white;margin-right:8px}\n#amt .personLibrary .shListen svg{fill:currentColor}\n#amt .personLibrary .shListen[aria-pressed=false] svg{transform:translateX(1px)}\n#amt .personLibrary .shListen[data-busy]{opacity:.64}\n#amt .personLibrary .shTrack{gap:0}\n#amt .personLibrary .shTrack>div{display:flex;align-items:center;gap:8px}\n#amt .personLibrary .shTrack small{flex:none}\n#amt .personLibrary .shTrack input{\n --p:var(--played,0%);appearance:none;-webkit-appearance:none;min-width:0;width:100%;border-radius:10px;height:26px;\n background:linear-gradient(to right,var(--shBlue) var(--p),#ffffff36 var(--p)) center/100% 3px no-repeat;touch-action:pan-y\n}\n#amt .personLibrary .shTrack input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;background:var(--shBlue);width:11px;height:11px;border-radius:50%}\n#amt .personLibrary .shTrack input::-moz-range-thumb{background:var(--shBlue);width:11px;height:11px;border:0;border-radius:50%}\n#amt .personLibrary .shLetters{position:relative;border-radius:12px;min-height:44px;min-width:40px;font-size:15px;gap:0;font-weight:650;color:var(--shBlue)}\n#amt .personLibrary .shLetters:before{content:'';position:absolute;inset:6px 1px;border-radius:12px;background:#559dfb16}\n#amt .personLibrary .shLetters svg{transition:transform .2s}\n#amt .personLibrary .shLetters[aria-expanded=true] svg{transform:rotate(180deg)}\n#amt .personLibrary :is(.shCaption,.shTranscript){display:block;padding:0 18px 16px 16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;animation:teamSharedIn .19s ease-out}\n#amt .personLibrary .shTranscript{font-size:14px}\n#amt .personLibrary .shViewer{\n position:absolute;inset:0;z-index:6;background:#050508fa;color:white;display:flex;flex-direction:column;align-items:stretch;\n padding:calc(10px + var(--pTop,env(safe-area-inset-top,0px))) 0 calc(10px + var(--pBottom,env(safe-area-inset-bottom,0px)));\n animation:teamSharedIn .21s ease-out;overscroll-behavior:contain;touch-action:pinch-zoom\n}\n#amt .personLibrary .shTools{display:flex;align-items:center;justify-content:space-between;margin:0 12px 10px}\n#amt .personLibrary .shTools small{font-size:13px;color:#e2e2e9}\n#amt .personLibrary :is(.shClose,.shSave,.shOrigin){border-radius:99px;background:#ffffff16;color:white;min-width:44px;height:44px;flex:none}\n#amt .personLibrary .shOrigin{font-size:14px;margin:10px auto 0;padding-inline:18px 11px}\n#amt .personLibrary .shStage{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);place-items:center;min-height:0;flex:1;font-size:14px;color:var(--shHint)}\n#amt .personLibrary .shStage :is(img,video){width:100%;height:100%;object-fit:contain;animation:teamSharedIn .18s ease-out}\n@keyframes teamSharedIn{from{opacity:0}to{opacity:1}}\n@media(prefers-reduced-motion:reduce){\n #amt .personLibrary .shLetters svg{transition:none}\n #amt .personLibrary :is(.shViewer,.shTranscript,.shCaption),#amt .personLibrary :is(.shTile,.shStage) :is(img,video){animation:none}\n}\n\n#amt .profileScreen{\n position:absolute;z-index:12;inset:0;background:var(--bg);color:var(--text);isolation:isolate;overflow:hidden;container:personPage / size;\n --pTop:var(--team-top,env(safe-area-inset-top,0px));--pBottom:var(--team-bottom,env(safe-area-inset-bottom,0px));\n --pBlue:var(--blue);--pFill:var(--surface);--pSide:clamp(12px,3.8cqw,20px);touch-action:pan-y;\n}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .profileScreen{left:var(--team-list)}\n}\n#amt.dcMini .profileScreen{top:var(--dcTop);--pTop:0px}\n#amt .profileScroll{height:100%;padding-block:var(--pTop) var(--pBottom)}\n#amt .profileScroll,#amt .profileMenu{overscroll-behavior:contain;overflow:auto;scrollbar-width:none;overflow-anchor:none}\n#amt .profileScroll::-webkit-scrollbar{display:none}\n#amt .profileWrap{max-width:620px;margin-inline:auto}\n#amt .profileBack{width:44px;height:44px;border-radius:50%;position:absolute;top:calc(var(--pTop) + 12px);left:var(--detail-edge)}\n#amt .profileEdit{position:absolute;top:calc(var(--pTop) + 12px);right:var(--detail-edge)}\n#amt.pointerInput :is(.profileScreen,.groupProfile) button:focus-visible{outline:none}\n#amt .profileScreen .profileName{text-align:center;max-width:100%;overflow-wrap:anywhere}\n/* Editing reuses the portrait, scroll position and top controls of the profile. */\n#amt .profilePhoto{position:relative}\n#amt .personPhotoControls{position:absolute;inset:0}\n#amt .personEditor .profileBack{width:auto}\n#amt .personEditor .profileEdit{color:var(--pBlue)}\n#amt .personEditor :is(.profileName,.profileSeen,.profileActions,.profileData,.profileLibraryNotice,.personLibrary){display:none}\n#amt .personForm{padding:20px var(--pSide) 24px}\n#amt .personForm p{padding:9px 16px;color:var(--muted);font-size:13px}\n#amt .personForm :is(input,textarea){scroll-margin-block:68px 12px}\n#amt .personFields{background:var(--surface);padding-inline:16px;border-radius:21px}\n#amt .personFields+.personFields{margin-top:16px}\n#amt .personEditor .personFields :is(input,textarea,button){width:100%;display:flex;min-height:48px;outline-offset:2px}\n#amt .personEditor .personFields :is(input,textarea){outline:none;line-height:22px;padding-block:13px}\n#amt .personEditor .personFields textarea{resize:none;display:block}\n#amt .personFields input+input,#amt .personFields button+button{border-top:1px solid var(--line)}\n#amt .personPhotoTools{margin-top:10px}\n#amt .personPhotoTools button{color:var(--blue);justify-content:flex-start;font-size:16px;gap:12px}\n#amt .personNote{display:flex;align-items:flex-start}\n#amt .personNote b{white-space:pre-wrap;color:var(--text);max-width:100%}\n#amt .profileScreen .hubProfile{padding:calc(16px + min(1.7cqh,16px)) var(--pSide) 0;gap:0;display:flex;flex-direction:column;align-items:center}\n#amt .profilePhoto .ava{--av:clamp(76px,24.5cqw,105px)!important;font-size:clamp(28px,9cqw,41px)}\n#amt .profilePhoto .tone1:not([style*=\"background-image\"]){background-image:linear-gradient(155deg,#ff9858,#fd4768)}\n#amt .profileScreen .profileName{font-weight:var(--title-weight);font-size:clamp(23px,6.65cqw,29px);letter-spacing:-.88px;margin:12px 0 3px;padding:0 12px;line-height:1.2}\n#amt .profileSeen{font-size:clamp(13px,3.72cqw,15px);font-weight:400;color:var(--muted)}\n#amt .profileScreen .profileActions{\n width:100%;justify-content:center;gap:clamp(3px,1.3cqw,9px);margin:clamp(15px,3.1cqh,27px) 0 19px\n}\n#amt .profileScreen .profileAction{\n gap:7px;flex:0 1 77px;min-height:0;font-size:clamp(11px,3.2cqw,13px);line-height:16px;\n font-weight:450;letter-spacing:-.14px;color:var(--text)\n}\n#amt .profileIcon{\n width:clamp(44px,13cqw,52px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;\n transition:background-color .18s,transform .28s cubic-bezier(.16,.88,.25,1.38)\n}\n#amt .profileScreen .profileAction svg{color:inherit;transition:transform .32s cubic-bezier(.17,.8,.32,1.4)}\n#amt .profileScreen .profileAction:active{opacity:1;transform:none}\n#amt .profileAction:is(:active,[aria-expanded=true]) .profileIcon{background-color:#5075a74a;transform:scale(.92)}\n#amt .profileAction[data-profile=audio]:active svg{transform:rotate(-12deg)}\n#amt .profileAction[data-profile=message] span{font-size:clamp(10px,3.05cqw,13px);letter-spacing:-.22px}\n@media(hover:hover){#amt .profileAction:hover .profileIcon{background-color:#ffffff30}}\n@media(prefers-reduced-motion:reduce){#amt .profileScreen .profileAction :is(.profileIcon,svg){transition:none;transform:none}}\n#amt .profileData{background:var(--pFill);margin:0 var(--pSide);border-radius:21px;padding-inline:16px}\n#amt .profileDataLine{flex-direction:column;align-items:flex-start;gap:2px;min-height:63px;width:100%;padding:10px 27px 10px 0;position:relative;font-size:13px;font-weight:400;color:var(--muted)}\n#amt .profileDataLine+.profileDataLine{border-top:1px solid #ffffff15}\n#amt .profileDataLine b{font-size:16px;font-weight:450;letter-spacing:-.24px;color:var(--pBlue);overflow-wrap:anywhere;line-height:1.32}\n#amt .profileDataLine>.copyGlyph{position:absolute;right:1px;top:calc(50% - 9px);color:var(--pBlue)}\n#amt .profileLibraryNotice:not(:empty){text-align:center;font-size:14px;color:#a5a5b1;padding:20px 10px}\n#amt .profileShade{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:var(--glass-veil);padding:12px}\n#amt .profileShade.more{background:#05050b37}\n#amt .profileMenu{border-radius:var(--menu-radius);padding:17px;width:min(385px,100%);max-height:100%;text-align:center}\n#amt .profileShade.more .profileMenu{position:absolute;width:min(225px,96%);padding:3px 15px;transform-origin:88% 0}\n#amt .profileShade.more button{width:100%;min-height:48px;justify-content:flex-start;gap:11px;font-size:15px}\n#amt .profileShade.more button+button{border-top:1px solid #ffffff16}\n#amt .profileDanger{color:#ff7378}\n#amt .profileMenu h3{font-size:18px;letter-spacing:-.4px}\n#amt .profileMenu p{color:#cccbd5;margin:10px 0 16px;font-size:14px;line-height:1.5}\n#amt .profilePair{display:grid;grid-template-columns:1fr 1fr;gap:10px}\n#amt .profilePair button{min-height:44px;border-radius:23px;background:#fff1;font-weight:670}\n#amt .profileHint{position:absolute;z-index:12;inset:auto 10% calc(var(--pBottom) + 23px);text-align:center;padding:11px 15px;max-width:330px;margin:auto;border-radius:30px;font-size:13px;font-weight:640;pointer-events:none}\n@container personPage (max-height:490px) and (min-width:620px){\n #amt .profileWrap{display:grid;grid-template-columns:252px 1fr;gap:0 14px;align-items:start;max-width:760px;padding:8px 14px}\n #amt .profileScreen .hubProfile{grid-column:1;grid-row:1;padding:5px 0 0}\n #amt .personEditor :is(.profileName,.profileSeen){display:block}\n #amt .personForm{grid-column:2;grid-row:1;padding:57px 0 10px}\n #amt .profilePhoto .ava{--av:64px!important;font-size:24px}\n #amt .profileScreen .profileName{font-size:21px;margin-top:8px}\n #amt .profileScreen .profileActions{margin:12px 0;gap:4px}\n #amt .profileScreen .profileAction{min-height:52px;font-size:10px;border-radius:14px;gap:4px}\n #amt .profileScreen .profileIcon{width:44px}\n #amt .profileScreen .profileAction svg{width:20px;height:20px}\n #amt .profileAction[data-profile=message] span{font-size:9px}\n #amt .profileSeen{font-size:12px}\n #amt .profileData{grid-column:1;grid-row:2;margin:0}\n #amt .profileDataLine{min-height:51px;font-size:11px;padding-block:6px}\n #amt .profileDataLine b{font-size:14px}\n #amt .personLibrary{grid-column:2;grid-row:1/4;padding-top:3px}\n #amt .profileLibraryNotice{grid-column:1;grid-row:3}\n #amt :is(.profileBack,.profileEdit){top:calc(var(--pTop) + 8px)}\n}\n@container personPage (max-height:640px) and (width < 620px){\n #amt .profileScreen .hubProfile{padding-top:14px}\n #amt .profileScreen .profileActions{margin:16px 0}\n #amt .profileDataLine{min-height:53px;padding-block:6px}\n #amt .profileScreen .profileName{margin-top:7px}\n}\n@container personPage (max-width:315px){\n #amt .profileScreen .gpTextButton{padding-inline:10px;font-size:15px}\n #amt .personPhotoControls .gpClearPhoto{right:-10px}\n}\n\n/* Group details follow the bounds of the conversation, including in split view. */\n#amt .groupProfile{\n --gp-bg:var(--bg);--gp-card:var(--surface);--gp-line:var(--line);--gp-blue:var(--blue);\n --gp-top:var(--team-top,env(safe-area-inset-top,0px));--gp-bottom:var(--team-bottom,env(safe-area-inset-bottom,0px));\n position:absolute;inset:0;z-index:4;overflow:hidden;container:groupPage / size;\n color:#f7f8fa;background:var(--gp-bg);touch-action:pan-y pinch-zoom\n}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .groupProfile{left:var(--team-list)}\n}\n#amt .gpBase,#amt .gpEditor{position:absolute;inset:0;background:var(--gp-bg)}\n#amt .gpScroll,#amt .gpForm{height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;overflow-anchor:none}\n#amt .gpScroll::-webkit-scrollbar,#amt .gpForm::-webkit-scrollbar{display:none}\n#amt .gpWrap{\n width:min(676px,100% - clamp(24px,8cqw,76px));margin:auto;\n padding-block:calc(var(--gp-top) + clamp(18px,3.8cqh,40px)) calc(var(--gp-bottom) + 32px)\n}\n#amt .gpBack{position:absolute;top:calc(var(--gp-top) + 12px);left:var(--detail-edge);z-index:2}\n#amt .gpEditAction{position:absolute;top:calc(var(--gp-top) + 12px);right:var(--detail-edge);z-index:2}\n#amt :is(.groupProfile,.profileScreen) .gpTextButton{height:44px;padding-inline:15px;border-radius:24px;font-size:16px;font-weight:400;letter-spacing:-.18px}\n#amt .gpPhoto{display:grid;place-items:center}\n#amt .gpPhoto .ava{--av:clamp(84px,min(24cqw,15cqh),120px)!important}\n#amt .gpPhoto svg{width:46%;height:46%}\n#amt .gpName,#amt .gpStatusLine{text-align:center}\n#amt .gpWrap .gpName{margin:15px 0 4px;line-height:1.21;letter-spacing:-.54px;font-size:clamp(20px,4.4cqw,23px);font-weight:620;overflow-wrap:anywhere;text-wrap:balance}\n#amt .gpStatusLine{font-size:14px;letter-spacing:-.12px;color:#a7afbc}\n#amt .gpActions{display:flex;justify-content:center;gap:clamp(12px,4cqw,24px);margin:clamp(15px,3.1cqh,27px) auto 19px}\n#amt .gpActions button{flex-direction:column;gap:7px;min-width:70px;font-size:13px;font-weight:450;line-height:16px}\n#amt .gpActions span{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;transition:background .18s,transform .25s}\n#amt .gpActions button:active span{transform:scale(.92)}\n#amt .gpActions [aria-pressed=true] span{color:var(--gp-blue);background-color:#5075a74a}\n#amt .gpActions [data-action=groupMore] svg{stroke-width:3}\n#amt .gpActions [data-action=threadSearch] svg{stroke-width:2.4}\n#amt .gpTabs{\n position:sticky;top:calc(var(--gp-top) + 14px);z-index:1;isolation:isolate;\n width:min(100%,var(--count)*106px);padding:3px;height:40px;margin:auto auto 13px;border-radius:28px;touch-action:pan-y;\n user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overflow:clip\n}\n#amt .gpTabs .tabItems{grid-template-columns:repeat(var(--count),minmax(0,1fr))}\n#amt .gpTabs .tabLens{inset:3px auto 3px 3px;width:calc((100% - 6px)/var(--count))}\n#amt .gpTabs button{color:#d8dce2;font-size:14px;font-weight:500;border-radius:22px;touch-action:pan-y}\n#amt .gpTabs button:active{transform:none;opacity:1}\n#amt .gpTabs:not(.isLifting) [aria-selected=true],#amt .gpTabs .isTarget{color:#fff}\n#amt .gpList{border-radius:21px;background:var(--gp-card);overflow:hidden}\n#amt .gpBody h3{margin:20px 14px 8px;font-size:14px;color:#b1bac8;font-weight:520}\n#amt .gpBody .member,#amt .gpResource{position:relative;padding-inline:16px;gap:7px}\n#amt .gpBody .member+.member:after,#amt .gpResource+.gpResource:after{content:'';position:absolute;inset:0 0 auto 68px;height:1px;background:var(--gp-line)}\n#amt .gpMember,#amt .gpResource button{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:12px;flex:1;min-height:59px}\n#amt .gpList .col{gap:1px;line-height:1.3}\n#amt .gpList b{font-size:15px;font-weight:525;letter-spacing:-.21px}\n#amt .gpList small{font-size:13px;font-weight:400;color:#a6afbe;letter-spacing:-.08px}\n#amt .gpOnline{color:var(--gp-blue)}\n#amt .gpOwner{padding:2px 8px;border-radius:14px;background:#a487f324;color:#c1acff;font-size:12px;letter-spacing:0}\n#amt .gpRemove{color:#99a3b2;margin-right:-10px}\n#amt .gpRemove:hover{color:#ff858a}\n#amt .gpResource{padding-block:12px}\n#amt .gpResource button{width:100%;min-height:40px}\n#amt .gpResource button>svg{color:#a7aebd}\n#amt .gpLetter{display:grid;place-items:center;background:#10141ca6;color:#b5c3d6;width:40px;height:40px;border-radius:10px;font-weight:580;font-size:18px}\n#amt .gpResource a{margin-left:52px;color:var(--gp-blue);font-size:14px;line-height:1.6;text-decoration:none}\n#amt .gpResource a:hover{text-decoration:underline}\n#amt .gpStatus{text-align:center;margin:26px auto;color:#a7afbc;font-size:14px}\n#amt .gpRetry{margin:auto;color:var(--gp-blue);min-height:44px}\n#amt .gpMenu{\n position:absolute;z-index:3;overflow:auto;overscroll-behavior:contain;max-height:calc(100% - 24px);border-radius:var(--menu-radius);\n width:min(244px,100% - 24px);padding:6px\n}\n#amt .gpMenu button{border-radius:15px;min-height:44px;justify-content:flex-start;text-align:left;width:100%;gap:11px;padding-inline:12px;font-size:15.5px;font-weight:var(--label-weight)}\n#amt .gpMenu .gpDanger{color:#ff747a;position:relative;margin-top:7px}\n#amt .gpDanger:before{content:'';position:absolute;inset:-4px 11px auto;height:1px;background:#ffffff21}\n#amt .gpEditor{z-index:4}\n#amt .gpForm{width:min(520px,100%);margin:auto;padding:calc(var(--gp-top) + 13px) 15px calc(var(--gp-bottom) + 18px);display:flex;flex-direction:column}\n#amt .gpBar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding-bottom:22px;text-align:center;gap:4px}\n#amt .gpBar h2{font-size:18px;letter-spacing:-.42px;font-weight:610}\n#amt .gpForm :is(.find,.field){width:100%;min-height:46px;margin:0 0 10px;background:var(--gp-card)}\n#amt .gpForm textarea.field{height:148px;flex-shrink:1;resize:none;padding:13px 15px;border-radius:18px}\n#amt .gpForm p{padding:3px 8px 8px;color:#b0b7c3;font-size:14px}\n#amt .gpForm .people{max-height:100%;background:var(--gp-card);border-radius:21px;padding-inline:6px}\n#amt .gpForm .pickerFoot{margin-top:auto}\n#amt .gpForm .chosen,#amt .gpForm .primary{background:#4b88f2;color:#fff}\n#amt .gpForm .primary{margin-top:8px;font-weight:580}\n#amt .gpForm .person strong{font-weight:530}\n#amt .gpPictureArea{position:relative;width:fit-content;margin-inline:auto}\n#amt .gpPhotoControls{position:absolute;inset:0}\n#amt .gpEditing .gpEditAction button{color:var(--gp-blue)}\n#amt .gpEditGroup{width:min(590px,100%);margin:18px auto 0}\n#amt .gpCamera{grid-area:1/1}\n#amt .gpPortrait .ava{color:transparent}\n#amt .gpCamera{\n position:relative;display:grid;place-items:center;width:100%;height:100%;\n background:#0006;color:white;border-radius:50%;box-shadow:inset 0 0 0 .65px #fff3\n}\n#amt .gpCamera svg{stroke-width:1.55;filter:drop-shadow(0 1px 3px #0005)}\n#amt .gpClearPhoto{position:absolute;right:-19px;bottom:-4px;color:var(--red)}\n#amt .gpPhotoStatus{text-align:center;color:var(--muted);font-size:14px;margin:-6px 6px 14px;overflow-wrap:anywhere}\n#amt .gpNameField{\n display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;\n padding:12px 16px;background:var(--surface);border-radius:21px;cursor:text\n}\n#amt .gpNameField>span{grid-column:1/-1;color:var(--muted);font-size:13px;font-weight:450}\n#amt .gpNameField:focus-within>span{color:var(--gp-blue)}\n#amt .gpNameField .gname{height:26px;font-size:16px;outline:none}\n#amt .gpNameField small{font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted)}\n#amt .gpEditGroup p{padding:9px 16px;color:var(--muted);font-size:13px}\n@container groupPage (max-width:560px){\n #amt .gpBase:has(.gpEditAction button) .gpTabs{position:relative;top:0}\n}\n@container groupPage (max-width:365px){\n #amt .groupProfile .gpTextButton{padding-inline:10px;font-size:15px}\n #amt .gpPhotoControls .gpClearPhoto{right:-10px}\n}\n@container groupPage (max-width:312px){\n #amt .gpBase:has(.gpEditAction button) .gpWrap{padding-top:calc(var(--gp-top) + 65px)}\n}\n\n@media (hover:hover){\n #amt .gpMenu button:hover,#amt .gpForm .person:hover,#amt .gpActions button:hover span{background-color:#ffffff18}\n #amt .gpBody .member:has(button:hover),#amt .gpResource:has(button:hover){background:#ffffff06}\n}\n@container groupPage (max-width:460px){\n #amt .gpTabs{position:relative;top:0}\n #amt .gpBody .member,#amt .gpResource{padding-inline:12px}\n #amt .gpBody .member+.member:after,#amt .gpResource+.gpResource:after{left:64px}\n #amt .gpList b{font-size:16px}\n}\n@container groupPage (max-width:365px){\n #amt .gpMember small:has(.gpSeen) .gpRole{display:none}\n}\n@container groupPage (max-height:495px){\n #amt .gpWrap{padding-top:calc(var(--gp-top) + 10px)}\n #amt .gpPhoto .ava{--av:64px!important}\n #amt .gpWrap .gpName{margin-top:6px;font-size:18px}\n #amt .gpActions{margin:10px auto}\n #amt .gpActions span{width:44px;height:44px}\n #amt .gpActions button{gap:3px}\n #amt .gpForm textarea.field{height:86px}\n}\n@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt .groupProfile .gpGlass{background:#323844;backdrop-filter:none;-webkit-backdrop-filter:none}\n}\n\n#amt [data-wallpaper^=default]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M11,29l26-19,0,25-12-4-3,7-2-8-9-1M20,30l17-20-12,21M79,35q-1-11,10-9,9,2,7,11-3,11-12,6-5-2-5-8M84,32l-1,1M91,34l0,1M83,37q3,5,7,2M130,29l3-14,17-1-3,16M132,20l17-1M130,29c-2,7-13,4-7-1q3-2,7,1M147,30c-2,7-13,5-8,0q4-2,8,0M191,20l4,4,6-2-3,5,3,5-6-1-3,5-1-6-5-2,5-2ZM244,34c-18-21,0-28,5-16,11-7,21,9-5,16ZM42,66l-1-5,5,4q2,1,5,3l6,0-4,3q1,14-11,9-12-7,0-14M42,71l0,0M49,74l-1,1M42,75l1,2,2-1M39,72l-4-2M49,77l5,2M101,102q-6,0-8-7-4-11,10-15,14-4,18,7,3,12-12,14l-8,8,0-7M101,93l0,1M107,91l0,1M113,89l0,1M157,55l-2,11,4-2,2,8,4-14-5,2,0-6ZM192,87l33-14-6,28-12-8-5,7-1-9-9-4M201,91l24-18-18,20M253,70l4-4,7,0,4,5-9,10ZM253,70l15,1M258,70l1,11,4-10M27,118l1,11,10,3-10,5,1,11-8-9-11,4,6-10-6-9,10,3ZM78,150c-19-3-13-15-5-11,2-9,16-6,5,11ZM133,116l-2-7,6,5q4,0,8,2l8-1-4,4q5,18-12,15-18-5-4-18M135,122l-1,1M144,124l0,1M136,127l2,3,2-2M131,125l-6-2M146,128l6,1M184,137q2-9,10-4,8,5,3,11-6,8-13,2-3-4,0-9M188,136l0,2M194,140l-1,1M186,140q1,5,5,4M242,159q-6,0-8-6-2-10,10-14,12-3,15,7,3,10-11,12l-6,7,0-6M241,151l1,1M247,149l0,1M252,148l0,0M47,181l-8,10,6,1-3,9,12-12-7-1,3-7ZM94,198l6-12,16,3-7,15M98,190l16,4M94,198c-4,7-14,1-7-2q4-1,7,2M109,204c-3,6-13,1-7-2q4-2,7,2M160,161l6,10,10-1-7,8,4,11-10-5-9,7,2-11-10-6,11-2ZM204,205l3-6,6-1,5,3-4,11ZM204,205l14-4M209,204l5,8,0-10M255,195q0-11,10-8,10,3,7,11-4,11-13,6-5-3-4-9M260,193l0,1M267,195l0,1M259,198q2,4,7,2M17,238l-1-6,6,5q4,0,7,2l8,0-5,5q4,18-14,13-16-7-1-19M18,245l0,0M27,248l-1,1M19,250l1,2,2-1M14,247l-6-3M28,252l7,2M60,245l29-17-2,27-12-6-4,7-2-8-9-3M69,248l20-20-14,21M131,252c-9-12,1-15,3-8,7-4,12,6-3,8ZM179,248q-5-3-3-10,3-10,15-6,13,4,10,14-3,11-16,5l-10,2,4-5M183,240l0,1M188,242l0,1M194,244l-1,1M235,255l-2-13,15-7,3,16M234,247l15-7M235,255c1,8-11,9-7,2q2-3,7-2M251,251c0,7-10,9-7,3q2-4,7-3M57,5q1,4,5,5-4,1-5,5-1-4-4-5,3-1,4-5ZM126,60q1,0,0-2,0-1-2,0-1,0,0,2,0,1,2,0ZM180,12l-6-4M179,7l-4,6M266,117l-2-3-2,2M14,90l0-1M15,86l1-2M71,89q5,3,8-1-2,5,2,9-5-3-8,1,2-5-2-9ZM174,101q1-1-1-1-1-1-1,1-1,1,1,1,1,1,1-1ZM47,154l-6,2M43,152l2,6M116,157l-4,0,1,4M219,131l-1-1M216,127l0,0M18,214q5-3,4-7,3,4,8,3-5,3-4,7-3-4-8-3ZM80,178q-1-2-2,0-2,1,0,2,1,2,2,0,2-1,0-2ZM137,201l-2,6M133,203l6,2M179,210l-2,3,3,2M232,181l-1,0M227,181l-1,0M267,237q0-4-3-6,3,0,5-4,0,4,3,6-3,0-5,4ZM102,265q-2,1-2,2,1,2,2,2,2-1,2-2-1-2-2-2ZM212,263l6,6M212,269l6-6%22/%3E%3C/svg%3E')}\n#amt [data-wallpaper^=midnight]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M27,26l-4-13,2,5-5-1,5,1,3-4M27,26l9-10-3,4-1-5,1,5,5,1M27,26l14,3-6-1,4-4-4,4,2,4M27,26l4,13-2-5,5,1-5-1-3,4M27,26l-9,10,3-4,1,5-1-5-5-1M27,26l-14-3,6,1-4,4,4-4-2-4M89,26q0,8,7,11-8,0-11,7,0-8-7-11,8,0,11-7ZM140,21l-3-5,4-6,2,7-3,4M142,24l4-5,7,0-5,5-6,0M142,27l5,1,4,6-7-1-2-6M138,29l3,5-4,6-2-7,3-4M136,26l-4,5-7,0,5-5,6,0M136,23l-5-1-3-7,6,2,2,6M194,27l-3-7,2,4,2-3-1,4M194,27l7-3-4,2,3,2-4-1M194,27l3,7-2-4-2,3,1-4M194,27l-7,3,4-2-3-2,4,1M251,11l0,9,10-2-8,6,7,4-8,0,2,9-6-7-5,7,0-9-10,2,8-6-7-4,8,0-2-9,6,7ZM50,63l1,5-4,1-1-4,4-2-8,15,2,4-2-4-3,2M51,82l-4-2,0-3,4,1,0,4-9-14-4-1,4,1,1-3M34,74l3-3,4,2-3,3-4-2,17-1,2-3-2,3,3,2M102,77l3,9-4,5,4-5,6,1M118,80l-7,7-6-1,6,1,2,6M122,95l-9-2-2-6,2,6-4,5M112,107l-3-9,4-5-4,5-6-1M96,104l7-7,6,1-6-1-2-6M91,88l10,3,2,6-2-6,4-5M109,91q-1-2-3-1-2,1-1,3,1,2,3,1,2-1,1-3ZM160,63l-3-7M160,63l4-6M160,63l7,1M160,63l3,7M160,63l-4,6M160,63l-7-1M210,88l-1-16,0,7-4-3,4,3,5-4M210,88l13-9-5,4,0-6,0,6,5,2M210,88l14,7-6-3,6-3-6,3,2,5M210,88l1,16,0-7,4,3-4-3-5,4M210,88l-13,9,5-4,0,6,0-6-5-2M210,88l-14-7,6,3-6,3,6-3-2-5M261,65l-1,4,5,3M268,70l-3,2,0,5M267,79l-2-2-5,2M259,83l1-4-5-3M252,78l3-2,0-5M253,69l2,2,5-2M260,69q1,4,4,5-3,1-4,5-1-4-4-5,3-1,4-5ZM23,132l4-14-3,9,8-4-6,7M23,132l14,4-9-3,4,8-7-6M23,132l-4,14,3-9-8,4,6-7M23,132l-14-4,9,3-4-8,7,6M71,134l4,5,4-6-1,7,6-1-4,3,5,4-7-1,1,7-4-5-4,6,1-7-6,1,4-3-5-4,7,1ZM142,110l3,6-5,2-3-4,5-4-5,21,3,5-3-5-4,3M150,133l-6,0-1-5,6,0,1,5-17-14-4,0,4,0,1-5M125,129l3-5,6,2-3,4-6-1,21-7,2-5-2,5,5,2M194,133q-2,7,3,11-7-2-11,3,2-7-3-11,7,2,11-3ZM243,137l2,8-3,4,3-4,6,1M256,140l-5,6-6-1,6,1,1,5M260,153l-8-2-1-5,1,5-3,4M251,163l-2-8,3-4-3,4-6-1M238,160l5-6,6,1-6-1-1-5M233,146l9,3,1,5-1-5,3-4M249,149q-1-1-3-1-1,1-1,3,1,1,3,1,1-1,1-3ZM46,191l0-8M46,191l7-4M46,191l7,4M46,191l0,8M46,191l-7,4M46,191l-7-4M105,194l-1-6,5-4,0,6-4,4M106,196l5-3,6,2-5,4-6-3M105,200l5,2,2,6-6-3-1-5M101,200l1,6-5,4,0-6,4-4M100,198l-5,3-6-2,5-4,6,3M101,194l-5-2-1-7,5,4,1,5M162,176l-2-15,1,10,6-7-3,9M162,176l15-2-10,1,7,6-9-3M162,176l2,15-1-10-6,7,3-9M162,176l-15,2,10-1-7-6,9,3M210,198l1,3,5,1M218,200l-2,2,1,5M220,208l-3-1-4,4M214,214l-1-3-5-1M206,212l2-2-1-5M204,203l3,2,4-4M211,202q1,3,5,3-3,1-3,5-1-3-5-3,3-1,3-5ZM265,187q0,8,7,11-8,0-11,7,0-8-7-11,8,0,11-7ZM27,234l2,5-5,3-2-5,5-3-8,20,3,5-3-5-4,2M31,257l-5-1-1-5,6,1,0,5-14-16-5-1,5,1,1-5M8,250l4-5,5,3-4,4-5-2,21-4,3-4-3,4,5,2M77,244l-3-15,1,7-5-3,5,3,4-4M77,244l11-10-4,4,0-5,0,5,5,1M77,244l14,5-6-2,5-3-5,3,2,5M77,244l3,15-1-7,5,3-5-3-4,4M77,244l-11,10,4-4,0,5,0-5-5-1M77,244l-14-5,6,2-5,3,5-3-2-5M136,240l0,5,5-1-4,3,3,3-4-1,1,5-3-4-4,4,0-5-5,1,4-3-3-3,4,1-1-5,3,4ZM192,229l-2,9-6,1,6-1,3,4M202,239l-9,3-3-4,3,4-1,5M198,253l-6-6,1-5-1,5-6,1M184,257l2-9,6-1-6,1-3-4M174,247l9-3,3,4-3-4,1-5M178,232l6,7-1,5,1-5,6-1M190,244q0-2-1-3-2,0-3,1,0,2,1,3,2,0,3-1ZM241,245l-3-4,2-6,3,5-2,5M244,247l2-6,7-2-3,7-6,1M245,250l6-1,4,4-6,2-4-5M243,253l3,4-2,6-3-5,2-5M240,251l-2,6-7,2,3-7,6-1M239,248l-6,1-4-5,6-1,4,5M57,5q1,4,5,5-4,1-5,5-1-4-4-5,3-1,4-5ZM126,60q1,0,0-2,0-1-2,0-1,0,0,2,0,1,2,0ZM180,12l-6-4M179,7l-4,6M266,117l-2-3-2,2M14,90l0-1M15,86l1-2M71,89q5,3,8-1-2,5,2,9-5-3-8,1,2-5-2-9ZM174,101q1-1-1-1-1-1-1,1-1,1,1,1,1,1,1-1ZM47,154l-6,2M43,152l2,6M116,157l-4,0,1,4M219,131l-1-1M216,127l0,0M18,214q5-3,4-7,3,4,8,3-5,3-4,7-3-4-8-3ZM80,178q-1-2-2,0-2,1,0,2,1,2,2,0,2-1,0-2ZM137,201l-2,6M133,203l6,2M179,210l-2,3,3,2M232,181l-1,0M227,181l-1,0M267,237q0-4-3-6,3,0,5-4,0,4,3,6-3,0-5,4ZM102,265q-2,1-2,2,1,2,2,2,2-1,2-2-1-2-2-2ZM212,263l6,6M212,269l6-6%22/%3E%3C/svg%3E')}\n#amt [data-wallpaper^=forest]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M15,30q5-28,24-8,1,4-6,5l3,8q-5,4-12,3l-1-8q-8,4-8,0ZM23,30l10-3M25,20l1,1M20,25l1,1M32,21l0,1M81,30q3-3,8-1,5-1,6,4,2,5-10,12-9-12-4-15ZM88,28l1-3M85,33l0,1M89,36l0,1M137,39l2-16M138,31q-12-5-9-10M139,23q-11-4-6-13l5,5,3-4,3,5,6-3q1,11-11,10M193,30q-6-1-8-6,7-2,10,6-1-10,5-10,0,6-5,10l1,5M237,21q9-5,14-10,1,7,6,16l-4-1,4,12-26-9,10-7ZM244,34l-2,4M46,70c1-12,12-5,4,1,10,1,4,12-2,5,1,12-10,7-5,0-9,7-11-5-2-3-11-6,2-13,5-3ZM46,74q1-2,0-2-2-1-2,0-1,2,0,2,2,1,2,0ZM106,90q-12-11-17-3,2,9,10,7-4,16,5,10,4-2,4-10,13,14,14,1l-6-6q7-9,1-13-8,1-11,14M105,87l4,10M158,70q-10-5,5-18,8,14-5,18l-2,5M158,70l4-12M159,65l-3-3M160,62l4-1M195,89q13-29,30-2-1,5-9,4l2,9q-7,4-14,1l1-9q-10,2-10-3ZM205,92l11-1M210,81l0,1M203,85l0,1M216,84l1,1M259,84q-2-10,3-19M259,82q-8-3-7-7,6,0,7,7M259,77q8,0,9-6-6,0-9,6M260,72q-7-3-5-7,4,2,5,7M18,136q-7-8-6-18,14,4,10,19,8-16,17-9-6,10-17,9l-5,9M68,146q3-7,3-12,4,4,11,6l-3,1,8,4-18,9,2-9ZM78,150l2,3M140,120c-2-16,13-10,5,0,13-2,8,14-2,7,5,16-10,12-5,2-11,12-16-4-4-4-16-5-2-17,6-5ZM141,124q0-1-2-2-1,0-2,2,0,1,2,2,1,0,2-2ZM187,134q3-2,7,1,4,1,3,6,1,5-12,6-3-12,2-13ZM193,135l2-3M189,138l0,0M191,142l0,0M246,148q-10-9-15-3,2,8,9,7-4,14,4,8,4-2,4-8,11,12,12,1l-5-5q6-8,1-12-7,1-10,12M246,146l2,8M40,197q-7-10,15-15,0,18-15,15l-3,4M40,197l10-11M44,193l-1-5M47,190l4,1M98,209l6-14M101,202q-10-7-7-11M104,195q-10-6-3-13l3,5,4-2,2,5,6-2q-1,11-12,7M158,182q-9-5-12-15,15-2,17,14,2-18,13-15-2,12-13,15l-1,10M214,215q-4-8-4-18M214,213q-8,1-9-4,5-1,9,4M212,209q7-2,6-8-5,2-6,8M211,204q-7,0-7-4,5,0,7,4M258,191q3-3,8-1,4,0,5,4,2,6-11,11-8-12-2-14ZM265,190l1-4M261,194l0,1M265,197l0,1M23,243c0-16,15-8,5,1,13-1,7,15-2,6,3,17-12,11-6,1-11,11-15-5-3-4-15-6,0-17,6-4ZM24,248q0-2-1-3-2,0-3,1,0,2,1,3,2,0,3-1ZM63,247q9-30,28-6,0,5-8,5l3,8q-6,5-13,3l-1-9q-9,3-9-1ZM72,248l11-2M76,238l0,1M70,242l0,1M83,240l0,1M127,245q6-2,9-5,0,4,3,9l-3-1,2,7-14-6,6-3ZM131,252l-1,3M189,241q-4-14-12-11-3,8,4,11-11,9-1,9,4,1,7-5,3,17,11,8l-2-8q10-2,8-9-7-3-15,5M189,238l-2,10M244,262l-2-15M243,255q-13-1-12-6M242,247q-12,0-10-10l6,3,2-4,4,3,4-5q5,10-6,13M55,9l2,2,2-2M125,58l0,1M124,62l0,2M183,14q-6-3-9,1,2-5-3-9,6,3,9-1-2,5,3,9ZM263,115q-1,1,1,1,1,1,1-1,1-1-1-1-1-1-1,1ZM11,90l6-2M15,92l-2-6M73,94l4,0-1-4M172,100l1,1M175,103l1,1M49,153q-4,2-3,7-2-4-7-3,4-2,3-7,2,4,7,3ZM112,159q1,2,2,0,2-1,0-2-1-2-2,0-2,1,0,2ZM218,133l0-6M221,130l-6,0M23,215l2-3-3-2M78,179l1,0M83,179l1,0M137,199q0,4,3,6-3,0-5,4,0-4-3-6,3,0,5-4ZM178,215q2-1,2-2-1-2-2-2-2,1-2,2,1,2,2,2ZM234,184l-6-6M234,178l-6,6M270,234l-2-3-3,2M101,268l1-1M104,264l0-1M210,261q5,4,9,1-3,4,1,9-5-4-9-1,3-4-1-9Z%22/%3E%3C/svg%3E')}\n#amt [data-wallpaper^=lagoon]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14,36c10-4,2-20,19-19q6,0,7,4c-7-2-9,9,1,6M15,38q7,2,10-5,7,4,11-4,5,3,8-1M77,31q6-4,10,2,5,5,11,2M76,36q6-4,10,2,5,5,11,2M124,27l29,4-7,7-17-3ZM136,29l3-19-13,13,11,2M142,16l9,11-10-2ZM187,29q-2-6,5-9,6-2,9,5,2,6-5,9-6,2-9-5ZM190,28q-1-3,3-5,3-1,5,3,1,3-3,5-3,1-5-3ZM249,16l-6,20M243,17l11,4M235,21q-3,11,8,15,12,3,15-7M235,21l3,5M258,29l-5,2M249,16c-5-1-2-8,3-6,4,1,3,8-3,6ZM37,69q16-12,16,8-7,0-16-8M40,71q-2,7-6,5M44,74q2,6-4,7M50,77q-3,2-1,6M111,106c-11-2-20-4-18-13q-3-6,4-8,5-9,13-4,7-3,9,4,8,7-8,21ZM110,103l-13-18M110,103l0-22M110,103l-6-21M162,71q-10-3-9-13,2,4,7,4-5-3,0-9-1,6,5,8,3,3-3,10M162,71l0-7M194,96c11-2,6-22,24-16q7,1,8,6c-7-4-12,7-1,7M194,98q7,4,12-3,7,6,13-1,5,4,9,1M251,72q2-7,10-4,5,1,6,5l4-4-1,11-3-4q-10,9-16-4ZM257,68q3,5-1,10M254,72l0,1M10,128q3-13,17-9,13,3,9,17-3,13-17,9-13-3-9-17ZM16,130q2-7,9-5,7,2,5,9-2,7-9,5-7-2-5-9ZM73,138l6,13M70,142l7-4M67,147q4,7,12,4,7-4,4-11M67,147l4,2M83,140l-1,4M73,138c-4,2-6-3-3-5,4-1,6,3,3,5ZM128,121q16-20,22,6-8,2-22-6M131,123q0,9-5,8M139,126q3,6-5,10M146,128q-3,4,1,8M183,133q6-1,8,5,2,6,8,5M181,137q6-1,8,5,1,6,7,5M251,162c-11-2-18-3-16-11q-3-5,4-7,4-8,11-3,6-3,8,3,6,7-7,18ZM250,160l-11-16M250,160l0-19M250,160l-6-19M44,200q-8-8-3-17,0,5,6,7-4-5,4-9-3,5,1,10,1,4-8,9M44,200l3-7M88,195l26,11-8,5-15-7ZM100,200l7-17-15,9,9,4M109,189l4,13-8-4ZM148,178q-2-14,12-16,14-2,16,12,2,14-12,16-14,2-16-12ZM154,177q0-8,7-9,8,0,9,7,0,8-7,9-8,0-9-7ZM203,208q0-7,8-8,5,0,7,2l2-3,2,9-3-2q-6,10-16,2ZM207,201q5,4,3,10M206,206l0,1M254,191q6-3,10,3,3,6,10,3M252,196q6-3,10,3,4,6,10,3M11,243q19-18,22,8-9,2-22-8M15,245q-2,9-7,7M21,249q3,7-5,9M28,251q-3,4,1,8M62,253c11-3,4-21,22-18q7,1,8,5c-8-3-11,9,0,7M63,256q7,3,11-5,8,5,13-2,5,3,8-1M135,243l-5,11M131,243l6,3M127,245q-3,6,3,9,7,2,9-4M127,245l1,3M139,250l-3,1M135,243c-3-1-1-5,1-4,3,1,2,5-1,4ZM184,256c-8-8-13-13-7-19q1-6,7-4,8-5,12,3,7,2,5,8,2,9-17,12ZM185,253l-1-20M185,253l11-17M185,253l6-19M229,255l28-5-5,9-16,3ZM241,253l-3-18-8,16,10-2M242,239l11,8-9,2ZM59,10q0-1-2-1-1,0-1,1,0,2,1,2,2,0,2-2ZM128,57l-6,4M123,56l4,6M180,9l-4,0,1,4M265,116l-1-1M262,113l-1-1M9,92q4-3,3-8,2,4,7,2-4,3-3,8-2-4-7-2ZM77,91q-1-1-3,1-1,1,1,3,1,1,3-1,1-1-1-3ZM173,98l0,6M170,101l6,0M45,152l-2,3,4,2M114,158l-1,0M109,158l-1,1M217,135q0-4-3-6,3,0,5-4,0,4,3,6-3,0-5,4ZM23,210q-1,1-1,3,1,1,3,1,1-1,1-3-1-1-3-1ZM76,177l6,4M77,182l4-6M134,202l2,3,3-2M179,212l-1,1M176,216l0,1M236,186q-5-4-9-1,3-4-1-9,5,4,9,1-3,4,1,9ZM267,232q-1,1,1,1,1,1,1-1,1-1-1-1-1-1-1,1ZM99,268l6-2M103,270l-2-6M212,267l4,0,0-4%22/%3E%3C/svg%3E')}\n#amt [data-wallpaper^=dusk]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M18,31q-5-7,2-13,9-6,16,2M20,33q9,8,16-1,3-4,1-11M17,28q-9,15,12,2,18-12,6-12M89,24q-1,10,7,13-8-1-11,9,1-10-7-13,8,1,11-9ZM95,28l-1,4M93,29l3,1M147,13c-21-3-27,22-8,25q8,0,13-6c-15,4-17-15-5-19ZM146,21l-1,6M142,24l6,0M188,29l2-7,6,0,5,5-2,6-7,1ZM188,29l6-1,2-6M194,28l5,5M194,28l-4-6M234,30l7-7q4-11,20-9,0,12-13,16l-7,3,0-10M240,34l-3,2M237,27l-4-3,10-4M250,28l-2,9-4-6M254,20q-4-3-5,1,1,3,5-1ZM38,70q3-8,10-4,8,3,4,10-3,8-10,4-8-3-4-10ZM40,73q2-7,9-4,4,5-3,8-5,0-3-4,1-3,3-1M103,78l7,9,10-3-6,9,6,9-11-3-7,9,0-11-10-5,10-3ZM159,71l2-17M161,71l4-15M155,69l2-14M155,69q4,6,6,2M199,91q-4-9,6-14,11-4,16,7M200,94q9,11,18,2,5-3,4-11M199,88q-14,14,12,4,23-8,10-10M251,70l5-5,9,1,5,6-11,11ZM251,70l19,2M256,65l1,6,2,12,5-11,1-6M257,71l4-5,3,6M11,129l11-9,9,6,3,13-9,8-12-7ZM11,129l11,4,9-7M22,133l3,14M22,133l0-13M72,153l-1-8q-3-7,6-14,7,6,1,14l-2,5-5-5M77,152l-1,3M71,150l-3,0,3-7M79,144l3,5-5,0M76,138q-3-1-2,2,3,1,2-2ZM129,122q2-11,12-8,11,2,8,12-2,11-12,8-11-2-8-12ZM132,125q1-9,10-7,7,4,0,11-7,2-6-5,1-3,4-2M195,132q-4,8,2,12-7-3-12,4,4-8-2-12,7,3,12-4ZM199,137l-2,3M197,137l2,2M243,138l7,7,8-2-5,8,5,8-9-3-7,8,0-10-8-4,8-3ZM41,198l11-16M44,200l10-14M38,195l9-14M38,195q1,8,6,5M113,188c-18-8-31,13-13,21q7,2,13-2c-14,0-12-18,0-19ZM110,195l-2,5M106,196l6,3M149,178l7-13,11,2,8,12-6,10-13-1ZM149,178l12-1,6-10M161,177l8,12M161,177l-5-12M203,206l3-6,8-2,6,3-6,13ZM203,206l17-5M206,200l2,4,6,10,0-11,0-5M208,204l2-5,4,4M266,185q-2,10,6,13-8-1-12,9,2-10-6-13,8,1,12-9ZM271,190l-1,3M269,191l4,1M12,243q4-9,14-6,9,4,6,14-4,9-14,6-9-4-6-14ZM15,247q2-9,11-6,6,6-2,11-7,1-5-5,1-4,5-1M67,248q-5-8,4-14,10-5,16,5M68,251q10,9,18,0,4-4,2-11M66,245q-11,15,13,3,21-11,8-11M126,250l4-4q2-6,11-4,0,7-7,8l-5,2,1-6M129,253l-2,1M127,248l-2-2,6-2M134,249l-1,5-2-3M137,245q-2-2-3,0,1,2,3,0ZM192,230l1,10,9,3-9,4,0,10-7-8-10,3,6-8-6-9,9,3ZM245,236c-19,3-18,28,1,25q7-2,10-10c-12,8-20-8-11-15ZM247,243l1,6M244,247l6-1M59,10q0-1-2-1-1,0-1,1,0,2,1,2,2,0,2-2ZM128,57l-6,4M123,56l4,6M180,9l-4,0,1,4M265,116l-1-1M262,113l-1-1M9,92q4-3,3-8,2,4,7,2-4,3-3,8-2-4-7-2ZM77,91q-1-1-3,1-1,1,1,3,1,1,3-1,1-1-1-3ZM173,98l0,6M170,101l6,0M45,152l-2,3,4,2M114,158l-1,0M109,158l-1,1M217,135q0-4-3-6,3,0,5-4,0,4,3,6-3,0-5,4ZM23,210q-1,1-1,3,1,1,3,1,1-1,1-3-1-1-3-1ZM76,177l6,4M77,182l4-6M134,202l2,3,3-2M179,212l-1,1M176,216l0,1M236,186q-5-4-9-1,3-4-1-9,5,4,9,1-3,4,1,9ZM267,232q-1,1,1,1,1,1,1-1,1-1-1-1-1-1-1,1ZM99,268l6-2M103,270l-2-6M212,267l4,0,0-4%22/%3E%3C/svg%3E')}\n#amt [data-wallpaper^=graphite]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M14,23l6-2-2-6,10-3,2,6,5-2,5,13-6,2,2,6-10,3-2-6-5,2ZM24,25l5-2,2,5-6,2ZM89,25l8,7-2,10-10,3-8-7,2-10ZM79,28l8,7,10-3M87,35l-2,10M130,32l-5-9,8-8M145,35l8-8-5-9M144,14l-10,22M191,34l1-12,9,9-6-2ZM184,23l3-1M197,18l1,3M196,20l3-1M237,21q3-12,14-8,10,3,6,14-3,12-14,8-10-3-6-14ZM237,21l20,6M251,13q6,14-8,22-6-14,8-22ZM35,73l14-8,2,16ZM35,73l12,6-1-9-7,5M38,78l8,4M93,96l11-13,17,5-11,13ZM95,102l17,5,11-13M106,90l4,1-2,3-4-1ZM153,60l10-4,4,10-10,4ZM157,62l4-2,2,4-4,2ZM155,56l1,3,4-2-1-2M167,58l-3,1,2,4,2-1M165,70l-1-3-4,2,1,2M153,68l3-1-2-4-2,1M197,81l7,0-1-7,12-1,0,7,7-1,1,16-7,0,1,7-12,1,0-7-7,1ZM206,86l7,0,1,5-7,1ZM250,75l6,1,3-8,2,13,4-6,4,1M11,140l15-18,3,23-7-9ZM12,116l6,2M37,121l-2,6M33,123l6,1M68,146q-4-7,3-11,8-3,11,5,4,7-3,11-8,3-11-5ZM68,146l14-6M71,135q11,5,8,16-11-5-8-16ZM127,127l15-15,7,20ZM127,127l16,4-3-11-8,8M131,132l12,3M195,132l4,8-5,8-9,0-4-8,5-8ZM186,132l4,8,9,0M190,140l-5,8M235,154l10-12,14,4-10,12ZM236,159l15,4,10-11M246,148l4,1-2,3-4-1ZM40,185l12,0,0,12-12,0ZM43,188l6,0,0,6-6,0ZM44,182l0,3,4,0,0-3M55,189l-3,0,0,4,3,0M48,200l0-3-4,0,0,3M37,193l3,0,0-4-3,0M93,202l-2-10,9-6M106,208l9-6-2-10M110,188l-14,18M154,188l7-23,12,21-10-6ZM145,165l7-1M171,160l1,6M168,163l6-1M204,210l5-1,0-8,7,11,0-7,5-1M266,186l7,7-3,11-10,2-7-7,3-11ZM256,188l7,8,10-3M263,196l-3,10M9,248l17-12,5,20ZM9,248l16,6-2-11-8,7M13,254l12,4M64,239l6-1-1-7,11-2,1,7,6-2,3,15-6,1,1,7-11,2-1-7-6,2ZM73,242l7-1,1,6-7,1ZM127,245q3-7,9-4,5,2,3,8-3,7-9,4-5-2-3-8ZM127,245l12,4M136,241q3,8-6,12-3-8,6-12ZM175,239l15-4,11,12-15,4ZM174,245l10,12,15-5M189,241l2,3-4,1-2-3ZM236,259l-7-8,4-9M251,256l4-9-7-8M243,237l-2,24M56,9l1,1M59,12l1,1M130,56q-4,3-3,7-2-3-7-1,4-3,3-7,2,3,7,1ZM176,12q2,1,3-1,1-2-1-3-2-1-3,1-1,2,1,3ZM264,118l0-6M267,115l-6,0M14,92l1-3-4-2M75,93l1,0M80,92l1,0M174,96q0,4,3,5-3,1-5,5,0-4-3-5,3-1,5-5ZM45,157q1-1,1-3-1-1-3-1-1,1-1,3,1,1,3,1ZM116,160l-6-4M115,155l-4,6M220,132l-2-3-2,2M23,213l1-1M26,209l0-1M74,175q5,3,9,0-3,4,1,8-5-3-9,0,3-4-1-8ZM137,204q1-1-1-1-1-1-1,1-1,1,1,1,1,1,1-1ZM181,212l-6,2M177,210l2,6M234,180l-4,0,0,4M269,233l-1-1M266,229l0-1M96,268q5-2,5-6,2,4,7,4-5,2-5,6-2-4-7-4ZM216,265q-1-2-2,0-2,1,0,2,1,2,2,0,2-1,0-2Z%22/%3E%3C/svg%3E')}\n#amt [data-wallpaper^=love]{--motif:url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http://www.w3.org/2000/svg%22%20viewBox%3D%220%200%20280%20280%22%20stroke%3D%22black%22%20stroke-width%3D%221.45%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%20fill%3D%22none%22%3E%3Cpath%20transform%3D%22translate%2825%2027%29%20rotate%28-19%29%20scale%281.08%29%22%20stroke-width%3D%221.34%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%2865%2038%29%20rotate%28-8%29%20scale%280.72%29%22%20stroke-width%3D%222.01%22%20d%3D%22M0-8Q1-1%207%200Q1%201%200%208Q-1%201-7%200Q-1-1%200-8Z%22/%3E%3Cpath%20transform%3D%22translate%28106%2022%29%20rotate%2812%29%20scale%280.9%29%22%20stroke-width%3D%221.61%22%20d%3D%22M-14-10H14Q17-10%2017-7V8Q17%2011%2014%2011H-14Q-17%2011-17%208V-7Q-17-10-14-10ZM-16-9L-4-1M16-9L4-1M0%205C-9-1-3-7%200-3C3-7%209-1%200%205Z%22/%3E%3Cpath%20transform%3D%22translate%28165%2040%29%20rotate%2818%29%20scale%280.64%29%22%20stroke-width%3D%222.27%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%28223%2027%29%20rotate%2822%29%20scale%280.95%29%22%20stroke-width%3D%221.53%22%20d%3D%22M-1%201C-11-1-10-11-8-15L-3-10L0-17L4-10L10-14C11-6%207%201-1%201ZM0%201Q-1%2013%203%2019M0%2014Q-9%2013-11%205Q-3%206%200%2014ZM1%2017Q1%209%2010%205Q10%2014%201%2017Z%22/%3E%3Cpath%20transform%3D%22translate%28262%2053%29%20rotate%280%29%20scale%280.92%29%22%20stroke-width%3D%221.58%22%20d%3D%22M0-8Q1-1%207%200Q1%201%200%208Q-1%201-7%200Q-1-1%200-8Z%22/%3E%3Cpath%20transform%3D%22translate%2847%2085%29%20rotate%28-17%29%20scale%280.94%29%22%20stroke-width%3D%221.54%22%20d%3D%22M-3-3Q0-5%203-3V3Q0%205-3%203ZM-3-2C-18-16-18-8-16%203C-15%207-7%203-3%201M3-2C18-16%2018-8%2016%203C15%207%207%203%203%201M-1%204Q-4%2014-13%2014Q-10%2012-11%209M1%204Q4%2014%2013%2014Q10%2012%2011%209%22/%3E%3Cpath%20transform%3D%22translate%2898%2078%29%20rotate%2810%29%20scale%280.78%29%22%20stroke-width%3D%221.86%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%28145%2094%29%20rotate%28-6%29%20scale%280.82%29%22%20stroke-width%3D%221.77%22%20d%3D%22M-8%203Q-7-6%200-15Q3-2%2010%200M0-15Q12-17%2015-8Q4-8%200-15ZM-9%203C-18-1-20%2015-10%2016C-3%2017%202%204-9%203ZM10%200C0%200%201%2014%2011%2014C19%2014%2019%200%2010%200ZM-14%209L-13%207M7%206L8%204%22/%3E%3Cpath%20transform%3D%22translate%28202%2088%29%20rotate%28-15%29%20scale%281.22%29%22%20stroke-width%3D%221.19%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%28255%20112%29%20rotate%28-23%29%20scale%280.73%29%22%20stroke-width%3D%221.99%22%20d%3D%22M-14-10H14Q17-10%2017-7V8Q17%2011%2014%2011H-14Q-17%2011-17%208V-7Q-17-10-14-10ZM-16-9L-4-1M16-9L4-1M0%205C-9-1-3-7%200-3C3-7%209-1%200%205Z%22/%3E%3Cpath%20transform%3D%22translate%2817%20135%29%20rotate%280%29%20scale%280.83%29%22%20stroke-width%3D%221.75%22%20d%3D%22M0-8Q1-1%207%200Q1%201%200%208Q-1%201-7%200Q-1-1%200-8Z%22/%3E%3Cpath%20transform%3D%22translate%2881%20139%29%20rotate%2817%29%20scale%280.92%29%22%20stroke-width%3D%221.58%22%20d%3D%22M-9%2010Q-15%206-15-1A15%2013%200%201%201-3%2012L-11%2015ZM0%205C-15-6-4-11%200-5C4-11%2015-6%200%205Z%22/%3E%3Cpath%20transform%3D%22translate%28138%20146%29%20rotate%28-17%29%20scale%280.72%29%22%20stroke-width%3D%222.01%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%28181%20135%29%20rotate%28-14%29%20scale%280.87%29%22%20stroke-width%3D%221.67%22%20d%3D%22M0-8Q1-1%207%200Q1%201%200%208Q-1%201-7%200Q-1-1%200-8Z%22/%3E%3Cpath%20transform%3D%22translate%28226%20160%29%20rotate%2814%29%20scale%280.91%29%22%20stroke-width%3D%221.59%22%20d%3D%22M-3-3Q0-5%203-3V3Q0%205-3%203ZM-3-2C-18-16-18-8-16%203C-15%207-7%203-3%201M3-2C18-16%2018-8%2016%203C15%207%207%203%203%201M-1%204Q-4%2014-13%2014Q-10%2012-11%209M1%204Q4%2014%2013%2014Q10%2012%2011%209%22/%3E%3Cpath%20transform%3D%22translate%2836%20186%29%20rotate%28-16%29%20scale%281%29%22%20stroke-width%3D%221.45%22%20d%3D%22M-14-10H14Q17-10%2017-7V8Q17%2011%2014%2011H-14Q-17%2011-17%208V-7Q-17-10-14-10ZM-16-9L-4-1M16-9L4-1M0%205C-9-1-3-7%200-3C3-7%209-1%200%205Z%22/%3E%3Cpath%20transform%3D%22translate%2894%20187%29%20rotate%2812%29%20scale%280.8%29%22%20stroke-width%3D%221.81%22%20d%3D%22M0-8Q1-1%207%200Q1%201%200%208Q-1%201-7%200Q-1-1%200-8Z%22/%3E%3Cpath%20transform%3D%22translate%28131%20207%29%20rotate%28-25%29%20scale%280.84%29%22%20stroke-width%3D%221.73%22%20d%3D%22M-1%201C-11-1-10-11-8-15L-3-10L0-17L4-10L10-14C11-6%207%201-1%201ZM0%201Q-1%2013%203%2019M0%2014Q-9%2013-11%205Q-3%206%200%2014ZM1%2017Q1%209%2010%205Q10%2014%201%2017Z%22/%3E%3Cpath%20transform%3D%22translate%28180%20190%29%20rotate%2820%29%20scale%280.96%29%22%20stroke-width%3D%221.51%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%28257%20207%29%20rotate%28-14%29%20scale%280.65%29%22%20stroke-width%3D%222.23%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%2820%20246%29%20rotate%2814%29%20scale%280.91%29%22%20stroke-width%3D%221.59%22%20d%3D%22M-8%203Q-7-6%200-15Q3-2%2010%200M0-15Q12-17%2015-8Q4-8%200-15ZM-9%203C-18-1-20%2015-10%2016C-3%2017%202%204-9%203ZM10%200C0%200%201%2014%2011%2014C19%2014%2019%200%2010%200ZM-14%209L-13%207M7%206L8%204%22/%3E%3Cpath%20transform%3D%22translate%2877%20235%29%20rotate%28-14%29%20scale%281.24%29%22%20stroke-width%3D%221.17%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20transform%3D%22translate%28122%20260%29%20rotate%28-10%29%20scale%280.83%29%22%20stroke-width%3D%221.75%22%20d%3D%22M0-8Q1-1%207%200Q1%201%200%208Q-1%201-7%200Q-1-1%200-8Z%22/%3E%3Cpath%20transform%3D%22translate%28176%20246%29%20rotate%28-12%29%20scale%281%29%22%20stroke-width%3D%221.45%22%20d%3D%22M-9%2010Q-15%206-15-1A15%2013%200%201%201-3%2012L-11%2015ZM0%205C-15-6-4-11%200-5C4-11%2015-6%200%205Z%22/%3E%3Cpath%20transform%3D%22translate%28231%20256%29%20rotate%2822%29%20scale%280.75%29%22%20stroke-width%3D%221.93%22%20d%3D%22M0%2010C-3%207-13%201-12-5Q-11-14-4-11Q-2-10%200-7C4-15%2013-12%2012-5C12%201%204%207%200%2010Z%22/%3E%3Cpath%20d%3D%22M37%209l2-4m4%208%204-2M218%2080l4-2m-5-3%202-3M53%20236l-3-1m6-4-3-4M7%2071h8m-4-4v8m116-29h7m-3-3v6m68%20181h8m-4-4v8M57%20265h5m-2-3v6%22/%3E%3Ccircle%20cx%3D%2213%22%20cy%3D%22104%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%2269%22%20cy%3D%2210%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%22148%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%2270%22%20cy%3D%22210%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22107%22%20cy%3D%22113%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22167%22%20cy%3D%2273%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22211%22%20cy%3D%22130%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22272%22%20cy%3D%2214%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22246%22%20cy%3D%2272%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22255%22%20cy%3D%22176%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22148%22%20cy%3D%22241%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22216%22%20cy%3D%22204%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22109%22%20cy%3D%22167%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22189%22%20cy%3D%2214%22%20r%3D%221.35%22/%3E%3Ccircle%20cx%3D%22266%22%20cy%3D%22246%22%20r%3D%221.35%22/%3E%3C/svg%3E')}\n\n/* Tokens are scoped to one conversation, including in the preview strip. */\n#amt [data-wallpaper]{\n --tStart:#6c60ed;--tEnd:#625de6;--tGlow:#a38bff;--tSky:#151027;--tLight:#e9e5ff;\n --tTint:#859fff;--tInk:#fbfaff;--tBubble:#292736;--tMuted:#bdbacc;\n --tBackground:linear-gradient(145deg,var(--tSky),#080810 80%);\n --outgoing:linear-gradient(165deg,var(--tStart),var(--tEnd) 90%);\n}\n#amt [data-wallpaper^=love]{\n --tStart:#cb486b;--tEnd:#ac356a;--tGlow:#f89fa5;--tTint:#e66ea5;--tSky:#29141e;--tLight:#ffdae2;--tBubble:#36232e;--tMuted:#d1b4c3;\n --tBackground:linear-gradient(145deg,var(--tSky),#130d17 85%)\n}\n#amt [data-wallpaper^=forest]{--tStart:#249856;--tEnd:#287464;--tGlow:#b5ed71;--tTint:#45d699;--tSky:#0e211c;--tLight:#dcf4e3;--tBubble:#1d3129}\n#amt [data-wallpaper^=midnight]{--tStart:#468cf4;--tEnd:#3858cc;--tGlow:#a28bff;--tTint:#6cddff;--tSky:#080c18;--tLight:#dcecfa;--tBubble:#232a38}\n#amt [data-wallpaper^=dusk]{--tStart:#aa41c7;--tEnd:#6846d0;--tGlow:#e579e6;--tTint:#b989ff;--tSky:#1a1025;--tLight:#f5e1f3;--tBubble:#33233b}\n#amt [data-wallpaper^=lagoon]{--tStart:#129692;--tEnd:#216eb3;--tGlow:#54e4ce;--tTint:#55c2e9;--tSky:#051c28;--tLight:#dbf5f4;--tBubble:#15323a}\n#amt [data-wallpaper^=graphite]{--tStart:#5b647f;--tEnd:#45475c;--tGlow:#d4d7e8;--tTint:#afb4d1;--tSky:#18191c;--tLight:#e3e7ed;--tBubble:#2c2d32}\n#amt [data-wallpaper$=\"-day\"]{--tInk:#161a29;--tBubble:#fffffff5;--tMuted:#4d5264;--tBackground:linear-gradient(143deg,#f9f8ff,var(--tLight));--tTint:var(--tEnd);--tGlow:var(--tStart)}\n#amt :is(.themeCard,.room)[data-wallpaper]{background:var(--tBackground);color:var(--tInk)}\n#amt [data-wallpaper]>.paper{\n display:block;opacity:.245;filter:none;background:linear-gradient(128deg,var(--tGlow),var(--tTint));\n -webkit-mask:var(--motif) center/280px 280px repeat;mask:var(--motif) center/280px 280px repeat\n}\n#amt [data-wallpaper$=\"-day\"]>.paper{opacity:.17}\n#amt [data-wallpaper^=photo]>.paper{background:var(--previewPhoto,var(--privatePhoto,linear-gradient(140deg,#0f1621,#243358))) center/cover no-repeat;opacity:.68;mask:none;-webkit-mask:none}\n#amt .room[data-wallpaper^=photo] footer{background:#090b15a8}\n#amt [data-wallpaper] .bub{background:var(--tBubble);color:var(--tInk)}\n#amt [data-wallpaper] .bub time{color:var(--tMuted)}\n#amt [data-wallpaper] .self .bub{background:var(--outgoing);color:#fff}\n#amt [data-wallpaper] .self .bub time{color:#fffd}\n#amt .room[data-wallpaper] .send{background:var(--outgoing)}\n#amt .room[data-wallpaper$=\"-day\"] footer{background:#ffffffb8}\n#amt .room[data-wallpaper$=\"-day\"] .backCount{background:var(--tInk);color:#fff}\n#amt .room[data-wallpaper$=\"-day\"] :is(header,footer,.pinBar) :is(.glass,.write){color:var(--tInk);background:var(--glass-day);box-shadow:0 1px 5px #25488620,inset 0 0 0 1px #8f97a139}\n#amt .room[data-wallpaper$=\"-day\"] :is(.identity,.blank,header small,.mic,.entry,.plus,.refSource,.refClose,.letters,.bubbleActions,.author,.pinJump,.pinList,.day,.older){color:#293652}\n#amt .room[data-wallpaper$=\"-day\"] .entry::placeholder{color:#656b7a}\n#amt .room[data-wallpaper$=\"-day\"] :is(.compose .write,.compose .write:focus-within,.pinBar){background:#fff;color:#161a29}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) :is(.quote strong,.quote,.transcript,.letters,.rail small){color:#325584}\n#amt .room[data-wallpaper$=\"-day\"] :is(.react,.date,.batch,.batchHead,.attach,.self .letters){color:white}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .react{color:#293652;background:#405c8f19}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .react.mine{background:#405c8f32}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .audioRow .play{color:#fff;background:var(--tEnd)}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .rate{background:#e2edff}\n#amt .themeStage{position:absolute;inset:0;isolation:isolate;z-index:16;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding-top:var(--team-top,env(safe-area-inset-top,0px));padding-bottom:var(--team-bottom,env(safe-area-inset-bottom,0px));overflow:hidden}\n#amt .layout main.room.themeVacant{position:absolute;display:flex;inset:0;z-index:10}\n#amt .themeVacant>:not(.paper,.themeStage,.themeBlank){visibility:hidden}\n#amt .themeBlank{position:absolute;top:calc(10px + var(--team-top,env(safe-area-inset-top,0px)));left:16px;right:16px;display:flex;align-items:center;gap:10px}\n#amt .themeBlank small{color:var(--tMuted)}\n#amt .themeEditing>.feed{transform:translateY(calc(-1 * var(--themeLift,0px)));clip-path:inset(var(--themeLift,0px) 0 0)}\n#amt .themeEditing>:is(footer,.toBottom){opacity:0;pointer-events:none}\n@media (prefers-reduced-motion:no-preference){\n #amt .room:has(.themeStage)>.feed{transition:transform .32s cubic-bezier(.18,.84,.21,1),clip-path .32s cubic-bezier(.18,.84,.21,1)}\n #amt .room:has(.themeStage)>footer{transition:opacity .16s}\n #amt .room:has(.themeStage):not(.themeEditing)>.feed{transition-duration:.235s;transition-timing-function:cubic-bezier(.36,.08,.23,1)}\n}\n#amt .themeTray{flex:none;max-height:calc(100% - 14px);padding:14px 0 17px;border-radius:var(--panel-radius);width:min(540px,calc(100% - 14px));margin:0 auto 8px;display:grid;gap:13px;color:white;overflow:auto;overscroll-behavior:contain}\n#amt .themeTopbar{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;padding:0 15px}\n#amt .themeScope{display:block;font-size:12px;line-height:16px;opacity:.76;letter-spacing:-.08px}\n#amt .themeRail{position:relative;display:flex;gap:9px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none;padding:4px 16px;scroll-padding-inline:16px;mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 14px),transparent)}\n#amt .themeRail::-webkit-scrollbar{display:none}\n#amt .themeCard{flex:none;display:flex;gap:5px;flex-direction:column;justify-content:flex-start;align-items:stretch;width:clamp(72px,19cqw,84px);height:clamp(85px,13cqh,109px);border-radius:18px;position:relative;overflow:hidden;isolation:isolate;padding:12px 8px 8px;box-shadow:var(--inset-rim)}\n#amt .themeCard .paper{opacity:.38;mask-size:160px;-webkit-mask-size:160px}\n#amt .themeCard i{height:20%;width:79%;border-radius:11px 11px 4px 11px;background:var(--outgoing);align-self:flex-end}\n#amt .themeCard i+i{height:20%;width:68%;border-radius:11px 11px 11px 4px;align-self:flex-start;background:var(--tBubble)}\n#amt .themeCard[aria-pressed=true]{box-shadow:var(--glass-rim),0 0 0 1px var(--glass-fill),0 0 0 3px var(--blue)}\n#amt .themeCard .symbol{font-size:18px;line-height:1.15;display:block;margin:auto auto 0;transition:transform .32s cubic-bezier(.15,.83,.3,1.35)}\n#amt .themeCard[aria-pressed=true] .symbol{transform:translateY(-3px) scale(1.2)}\n#amt .themeCard.photoChoice{align-items:center;justify-content:center;gap:7px;color:#8ab8ff;background:var(--inset-fill)}\n#amt .themeCard.photoChoice small{color:inherit;font-weight:500}\n#amt .themeApply{border-radius:25px;margin:0 16px;min-height:49px;font-weight:500;letter-spacing:-.16px;font-size:16px}\n#amt .themeApply[data-dirty=false]{background:var(--inset-fill);color:#89baff}\n#amt .themeStatus{font-size:12px;color:#ffbfc3;text-align:center;padding:0 12px}\n#amt .themeStage[data-wallpaper$=\"-day\"] .themeTray{color:#191b25;background:var(--glass-day);\n --tool-fill:rgba(255,255,255,.55);--tool-rim:var(--glass-rim),0 1px 5px #25488620;\n --inset-fill:rgba(35,63,105,.085);--inset-rim:inset 0 0 0 1px #25488616\n}\n#amt .themeStage[data-wallpaper$=\"-day\"] .photoChoice{color:#295ba8}\n#amt .themeStage[data-wallpaper$=\"-day\"] .themeApply[data-dirty=false]{background:var(--inset-fill);color:#245ab0}\n@container amteam (max-height:590px){\n #amt .themeTray{border-radius:26px;padding:8px 0 10px;gap:7px}\n #amt .themeCard{height:76px;width:62px;padding:8px}\n #amt .themeApply{min-height:43px;font-size:14px}\n #amt .themeTopbar h2{font-size:16px}\n}\n@media (prefers-reduced-motion:reduce){#amt .themeCard .symbol{transition:none!important}}\n\n@container amteam (max-height:420px){\n #amt .themeTray{padding:5px 0 7px;gap:4px;margin-bottom:5px}\n #amt .themeRail{gap:7px;padding-inline:12px}\n #amt .themeCard{height:60px;width:57px;gap:3px;padding:5px}\n #amt .themeCard[aria-pressed=true] .symbol{transform:translateY(-1px) scale(1.2)}\n #amt .themeTopbar{padding:0 10px}\n #amt .themeApply{min-height:40px;margin-inline:12px}\n}\n\n#amt .room[data-wallpaper] .line:not(.self) .bub.voice{background:var(--tBubble)}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .bub.voice{box-shadow:inset 0 0 0 1px #1625500d}\n#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .letters{background:#e2edff}\n#amt .room[data-wallpaper$=\"-day\"] .identity .who,\n#amt .room[data-wallpaper$=\"-day\"] .identity .onlineText{color:#2c6658}\n#amt .room[data-wallpaper$=\"-day\"] .who .live{color:#165bb3}\n\n\n/* Fixed first baseline for every conversation regardless of preview length. */\n#amt .layout[data-view=chats] .inbox{--avatar:59px;--row-gap:11px;--inbox-type:var(--list-name)}\n#amt .ibhead .editRooms,#amt .ibhead .archiveBack{font-size:16px;font-weight:400;letter-spacing:-.22px;line-height:1.2;padding-inline:14px;font-synthesis:none}\n#amt .inbox>.rows{background:#000}\n#amt .rows .swipeRow:has(>.pinned){background:var(--header);--page:var(--header)}\n#amt .inbox .swipeRow>.chatRow{--face:var(--avatar);height:80px;min-height:0;padding:9px var(--hub-pad);gap:var(--row-gap);color:#fff}\n#amt .swipeRow .chatRow .col{gap:1px;align-self:stretch;justify-content:flex-start;padding:0}\n#amt .swipeRow .chatRow .row{align-items:flex-start;gap:5px}\n#amt .swipeRow .chatRow .row:first-child{min-height:21px;align-items:center}\n#amt .swipeRow .chatRow strong{font-size:var(--inbox-type);font-weight:var(--list-weight);letter-spacing:-.32px;line-height:21px}\n#amt .swipeRow .chatRow :is(time,.prv){color:var(--list-secondary);font-weight:400}\n#amt .swipeRow .chatRow time{font-size:var(--list-time);line-height:20px;letter-spacing:-.18px;font-variant-numeric:normal;gap:3px}\n#amt .swipeRow .chatRow time svg{width:19px;height:19px;color:#5494ff;stroke-width:2.1}\n#amt .swipeRow .chatRow .prv{font-size:calc(var(--inbox-type) - .5px);line-height:20px;letter-spacing:-.24px;flex:1}\n#amt .swipeRow .chatRow .prv>svg{display:inline-block;vertical-align:-2px;margin-right:3px}\n#amt .chatRow .previewAuthor{color:#ededee;font-weight:430}\n#amt .chatRow .rowState{display:flex;align-items:center;justify-content:flex-end;height:37px;padding-top:13px;gap:4px;flex:none}\n#amt .chatRow .count{font-size:13px;font-weight:570;min-width:22px;background:#5088ef}\n#amt .pinnedChat{transform:rotate(0);color:#78787c}\n#amt .rowState .pinnedChat{display:inline-flex;align-items:center}\n/* The same hairline closes the list, including a one-chat folder or archive. */\n#amt .inbox .swipeRow>.chatRow::after{\n display:block;left:calc(var(--avatar) + var(--row-gap) + var(--hub-pad));background:var(--list-rule);\n transform:scaleY(.5);transform-origin:bottom;transition:opacity .15s\n}\n#amt .inbox .swipeRow>.chatRow>.ava.online:after{width:11px;height:11px;background:#40bc86}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .layout[data-view=chats] .inbox{--avatar:50px;--row-gap:10px}\n /* Keep the selected band uninterrupted between rows, retaining the final rule. */\n #amt .inbox .swipeRow>.chatRow.active{--page:#162334;background-color:var(--page)}\n #amt .inbox .swipeRow>.chatRow.active :is(time,.prv){color:#b3bdcd}\n #amt .inbox .swipeRow:not(:last-child)>.chatRow.active:after,\n #amt .inbox .swipeRow:has(+.swipeRow>.chatRow.active)>.chatRow:after{display:none}\n #amt .inbox .swipeRow.sliding>.chatRow{border-radius:calc(26px * var(--swFill))}\n}\n@container amteam (max-width:359px){\n #amt .layout[data-view=chats] .inbox{--avatar:49px;--row-gap:10px}\n #amt .ibhead .editRooms{font-size:15px;padding-inline:11px}\n}\n#amt .swipeRow .chatRow .prv:has(.previewAuthor){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n\n/* Only the archive has its own back action. */\n#amt .inboxStart{display:flex;min-width:max-content;align-items:center;gap:7px;justify-self:start}\n#amt .inbox.archived:not(.editingRooms) .inboxStart,\n#amt .inbox.archived .exitTeam{display:none}\n#amt .exitTeam svg{margin-left:-2px;stroke-width:2.2}\n#amt .inboxStart:has(.exitTeam) .editRooms{padding-inline:11px}\n@container amteam (max-width:359px) or ((min-width:700px) and (max-width:943px) and (aspect-ratio >= 1/1)){\n #amt .inboxStart{gap:4px}\n #amt .inboxStart:has(.exitTeam) .editRooms{font-size:14px;padding-inline:7px}\n}\n\n/* Selecting chats keeps the header, folder rail and scroll viewport in place. */\n#amt .layout.archiveOpen .hubDock,\n#amt .layout:has(>.inbox>.roomTools.hasSelection) .hubDock,\n#amt .inbox:not(.archived) .archiveMore,\n#amt .inbox.editingRooms :is(.archiveBack,.archiveMore){display:none}\n#amt .inbox .editRooms{position:relative;display:grid;place-items:center;gap:0}\n#amt .inbox .editRooms:before,#amt .inbox .editRooms span{grid-area:1/1}\n#amt .inbox .editRooms:before{content:'Править';visibility:hidden}\n#amt .inbox .editRooms:active{transform:none}\n#amt .inbox.editingRooms .editRooms{display:grid;color:#f6f6f7}\n#amt .inbox .editRooms[data-count]:after{\n content:attr(data-count);position:absolute;right:-3px;top:-3px;\n min-width:19px;height:19px;padding-inline:5px;border-radius:12px;\n background:var(--action);color:white;font-size:12px;font-weight:500;line-height:19px;text-align:center\n}\n#amt .layout .inbox.archived,#amt .inbox.archived .ibhead{background:#000}\n#amt .inbox.archived:not(.editingRooms) .rows{padding-bottom:var(--nav-bottom)}\n#amt .ibhead .archiveMore{justify-self:end}\n\n/* Until the first pick, only the read-all shortcut is needed, beside Compose. */\n#amt .roomTools{position:absolute;z-index:3;display:flex;align-items:center;border-radius:40px}\n#amt .roomTools:not(.hasSelection){top:calc(10px + var(--team-top,env(safe-area-inset-top,0px)));right:calc(var(--hub-pad) + 51px)}\n#amt .archived .roomTools:not(.hasSelection){right:var(--hub-pad)}\n#amt .roomTools:not(.hasSelection) button{width:44px}\n#amt .roomTools:not(.hasSelection) :is(span,button:not([data-action=roomsRead])),\n#amt .roomTools.hasSelection svg{display:none}\n#amt .roomTools.hasSelection{\n bottom:var(--nav-bottom);left:0;right:0;margin-inline:auto;width:min(420px,100% - 30px);\n height:65px;padding:4px;display:grid;grid-template-columns:1.16fr 1fr 1fr\n}\n#amt .roomTools button{\n position:relative;height:100%;min-height:44px;border-radius:inherit;\n font-size:16px;line-height:1.25;font-weight:400;letter-spacing:-.15px;font-synthesis:none;\n color:var(--text);white-space:nowrap;transition:background-color .15s,color .15s\n}\n#amt .roomTools.hasSelection button+button:before{\n content:'';position:absolute;left:0;top:calc(50% - 10px);height:20px;width:1px;background:#ffffff24\n}\n#amt .roomTools button:active{transform:none;opacity:1;background-color:#ffffff12}\n#amt .roomTools [data-action=roomsDelete]{color:var(--red)}\n#amt .roomTools button:disabled{opacity:1;color:#a1a1a7}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .roomTools.hasSelection{width:calc(100% - 24px)}\n}\n@container amteam (max-width:359px) or ((min-width:700px) and (aspect-ratio >= 1/1)){\n #amt .roomTools button{font-size:15px;letter-spacing:normal}\n}\n@container amteam (max-height:510px){\n #amt .roomTools:not(.hasSelection){top:calc(4px + var(--team-top,env(safe-area-inset-top,0px)))}\n}\n@container amteam (max-height:490px){\n #amt .roomTools.hasSelection{bottom:5px;height:56px}\n}\n#amt .roomUndo{position:absolute;left:11px;right:11px;z-index:3;display:flex;align-items:center;justify-content:space-between}\n#amt .roomUndo{bottom:calc(76px + var(--nav-bottom));border-radius:21px;padding:3px 6px 3px 14px;gap:8px;font-size:14px}\n#amt .archived .roomUndo{bottom:calc(9px + var(--nav-bottom))}\n#amt .roomUndo span{flex:1;letter-spacing:-.3px}\n@container amteam (max-height:510px){\n /* Keep search and the first result reachable even while Undo is on screen. */\n #amt .inbox:not(.archived) .roomUndo{bottom:auto;top:calc(7px + var(--team-top,env(safe-area-inset-top,0px)));height:36px;width:94px;margin:auto;padding:0;justify-content:center;background:#28282b;font-size:13px}\n #amt .inbox:not(.archived) .roomUndo svg{display:none}\n #amt .inbox:not(.archived) .roomUndo span{position:absolute;clip-path:inset(50%);pointer-events:none}\n #amt .inbox:not(.archived):has(.roomUndo:not([hidden])) .inboxTitle{visibility:hidden}\n}\n#amt .roomUndo button{color:#74b8ff;padding:0 8px;min-height:42px}\n/* The check occupies the status dot's corner without consuming any row width. */\n#amt .chatRow>.roomCheck{\n position:absolute;z-index:2;pointer-events:none;display:grid;place-items:center;\n left:calc(var(--hub-pad) + var(--avatar) - 19px);top:calc(50% + var(--avatar) / 2 - 19px);\n width:21px;height:21px;border-radius:50%;border:1.5px solid #ffffff96;\n background:#161619b8;box-shadow:0 0 0 2px var(--page)\n}\n#amt .inbox.editingRooms .chatRow>.ava.online:after{visibility:hidden}\n#amt .roomCheck svg{stroke-width:2.6px}\n#amt .inbox.editingRooms .swipeRow>.chatRow[aria-pressed=true]{background-color:#5088ef24}\n#amt .chatRow[aria-pressed=true]>.roomCheck{background:var(--action);color:white;border-color:var(--action)}\n/* Archive sits underneath the top edge until pulled into the list. */\n#amt :is(.rows,.fdAdjacent){--pull:0}\n#amt :is(.rows,.fdAdjacent).hasArchive{--pull:1}\n#amt .archiveSlot{\n display:flex;align-items:stretch;overflow:hidden;height:calc(76px * var(--pull));padding-right:calc(var(--hub-pad) - 8px);\n background:#101012;touch-action:pinch-zoom;opacity:var(--pull);transition:height .25s cubic-bezier(.2,.8,.25,1),opacity .2s\n}\n#amt .rows.pulling .archiveSlot,#amt .fdAdjacent .archiveSlot{transition:none}\n#amt .archiveSlot .archiveLine{width:auto;min-width:0;min-height:0;flex:1;padding:0 0 0 var(--hub-pad);gap:var(--row-gap)}\n#amt .archiveSlot .archiveLine>i{margin:0;width:var(--avatar);height:var(--avatar);flex:none;color:#eee;background:#505055;transform:scale(calc(.72 + var(--pull) * .28))}\n#amt .archiveSlot .archiveLine>.col{flex:1;align-items:flex-start;gap:1px;color:#96969c;font-weight:430}\n#amt .archiveSlot .archiveHide{width:44px;min-height:0;flex:none;color:#a6a6af;touch-action:pinch-zoom}\n#amt .archiveHide svg{stroke-width:2.2}\n#amt :is(.rows,.fdAdjacent):not(.hasArchive,.pulling) .archiveHide{visibility:hidden}\n@media (prefers-reduced-motion:reduce){#amt .archiveSlot{transition:none}}\n#amt .archiveLine strong{font-size:var(--inbox-type);font-weight:620;color:#fff}\n#amt .archiveLine .ell{display:block;max-width:100%}\n#amt .archiveLine>b{background:#67676a;color:#fff;line-height:21px;min-width:21px;border-radius:15px;padding-inline:5px;text-align:center}\n#amt .archiveClip{position:absolute;inset:0 auto 0 0;overflow:hidden;pointer-events:none}\n#amt .layout .archiveClip>.archiveGhost{position:absolute;inset:0;width:100%;height:100%;border:0}\n#amt .folderCard{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:232px;max-width:100%;text-align:left;padding-block:4px;line-height:1.3}\n#amt .folderCard i{display:grid;place-items:center;border-radius:50%;width:40px;height:40px;background:#859fff21;flex:none}\n#amt .folderCard>.col{flex:1;gap:3px}\n#amt .folderCard strong{font-weight:610;font-size:16px;overflow-wrap:anywhere}\n#amt .folderCard .col>span{font-size:14px;letter-spacing:-.2px;font-weight:500}\n#amt .line:not(.self) .folderCard :is(i,.col>span,svg){color:var(--tTint,#83b8ff)}\n#amt .line.self .folderCard i{background:#ffffff27}\n#amt .folderCard>svg{flex:none;opacity:.8}\n\n\n#amt .messageLink{\n color:inherit;text-decoration-line:underline;text-decoration-thickness:1px;\n text-underline-offset:.14em;text-decoration-skip-ink:auto;overflow-wrap:anywhere;word-break:normal\n}\n/* Sharing a grid cell keeps the chat scroller intact behind the results. */\n#amt .room.tsActive{\n --ts-pad:clamp(10px,3cqw,20px);--ts-size:44px;--ts-ink:#f7f7fa;--ts-soft:#abaeb8;\n --ts-surface:#22222ad9;--ts-clear:#aaaab4;--ts-accent:#76b3ff;--ts-wall:#000;--ts-rule:#ffffff20;\n display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto\n}\n#amt .room.tsActive[data-wallpaper$=\"-day\"]{\n --ts-ink:#161921;--ts-soft:#5e6572;--ts-surface:#ffffffdf;--ts-clear:#8c929e;\n --ts-accent:#1764c4;--ts-wall:#fff;--ts-rule:#25365824\n}\n#amt .room.tsActive>:is(header,footer,.pinBar,.toBottom){display:none}\n#amt .room.tsActive>.feed,#amt .tsResults{grid-area:2/1;min-height:0}\n#amt .room.tsList{background:var(--ts-wall)}\n#amt .room.tsList>:is(.feed,.paper){visibility:hidden}\n#amt .tsTop,#amt .tsBottom{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:relative;z-index:2;color:var(--ts-ink);padding-inline:var(--ts-pad)}\n#amt .tsTop{grid-area:1/1;display:grid;grid-template-columns:minmax(0,1fr) auto;padding-block:10px 7px}\n#amt .tsBottom{grid-area:3/1;justify-content:space-between;padding-block:7px 12px}\n#amt :is(.tsTop,.tsBottom) .glass{border-radius:30px}\n#amt .tsActive[data-wallpaper$=\"-day\"] :is(.tsTop,.tsBottom) .glass{background:var(--glass-day);box-shadow:0 1px 6px #152b4624,inset 0 0 0 1px #152b4617}\n#amt .tsField{flex:1;display:flex;align-items:center;gap:8px;height:var(--ts-size);padding:0 6px 0 14px;color:var(--ts-soft)}\n#amt .tsField input{flex:1;width:100%;height:100%;color:var(--ts-ink);font-weight:450;font-size:clamp(16px,4.4cqw,17px);caret-color:var(--ts-accent);outline:none}\n#amt .tsField input::placeholder{color:var(--ts-soft)}\n#amt .tsClear{width:33px;height:100%;flex:none}\n#amt .tsClear svg{width:18px;height:18px;padding:3px;stroke-width:3.1;border-radius:50%;background:var(--ts-clear);color:var(--ts-wall)}\n#amt .tsDay{grid-column:1/-1;justify-self:start;min-height:32px;padding:0 10px 0 12px;font-size:13px;font-weight:600;gap:6px}\n#amt .tsDay svg:first-child{width:16px;height:16px}\n#amt .tsCircle{width:var(--ts-size);height:var(--ts-size);flex:none}\n#amt .tsStats{display:flex;align-items:center;flex:none;max-width:calc(100% - 104px);height:var(--ts-size)}\n#amt .tsCalendar{width:var(--ts-size);height:100%;display:grid;place-items:center;position:relative;flex:none;border-radius:50%;overflow:hidden}\n#amt .tsCalendar.tsFiltered{color:var(--ts-accent)}\n#amt .tsCalendar input{position:absolute;inset:0;width:100%;height:100%;opacity:0}\n#amt .tsCalendar input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0}\n#amt .tsCalendar:has(:focus-visible){outline:2px solid var(--ts-accent);outline-offset:-2px}\n#amt .tsCount{font-size:clamp(12.5px,3.8cqw,15px);font-weight:590;font-variant-numeric:tabular-nums;line-height:1.15;padding-right:15px;overflow-wrap:anywhere}\n#amt .tsToggle{height:var(--ts-size);font-size:15px;font-weight:620;padding-inline:16px}\n#amt .tsNav{position:absolute;bottom:calc(100% + 3px);right:var(--ts-pad);display:grid;gap:8px}\n#amt .tsNav button:disabled{opacity:1;color:var(--ts-soft)}\n#amt .tsNav button:disabled svg{opacity:.55}\n#amt .tsRetry{width:100%;min-height:38px;font-size:13px}\n#amt :is(.tsActive,.gsTarget,.gsResults) .tsMark{background:#ffbf48;color:#251704;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}\n#amt .tsActive .tsCurrent .tsMark{background:#ffdb58;box-shadow:0 0 0 1px #ffb1367a}\n#amt :is(.tsActive,.gsTarget) .tsExtra{display:block;font-size:.95em;line-height:1.4;margin:5px 0 1px;white-space:pre-wrap;overflow-wrap:anywhere}\n#amt :is(.tsActive,.gsTarget) .file .tsMarked{white-space:normal;overflow-wrap:anywhere}\n#amt .tsActive>.feed:has(.tsCurrent){padding-bottom:calc(var(--ts-size) * 2 + 19px)}\n#amt .tsResults{background:var(--ts-wall);color:var(--ts-ink);padding:4px var(--ts-pad) 8px;touch-action:pan-y}\n#amt .tsResults .blank{min-height:85%;color:var(--ts-soft)}\n#amt .tsResults .blank svg{color:var(--ts-soft)}\n#amt .tsHit{display:flex;justify-content:flex-start;align-items:center;width:100%;max-width:720px;margin-inline:auto;gap:12px;text-align:left}\n#amt .tsPreview{display:flex;flex-direction:column;justify-content:center;gap:3px;min-height:74px;padding:10px 0;flex:1}\n#amt .tsHit+.tsHit .tsPreview{border-top:1px solid var(--ts-rule)}\n#amt .tsMeta{display:flex;align-items:baseline;gap:10px;justify-content:space-between;font-size:16px;line-height:1.25}\n#amt .tsMeta b{font-weight:730}\n#amt .tsMeta time{font-size:12px;color:var(--ts-soft);white-space:nowrap;flex:none}\n#amt .tsSnippet{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;font-size:14.5px;line-height:1.36;color:var(--ts-soft)}\n#amt .tsMore{width:100%;min-height:46px;color:var(--ts-accent)}\n@container amteam (max-height:490px){\n #amt .room.tsActive{--ts-size:38px}\n #amt .tsTop,#amt .tsBottom{padding-block:5px;row-gap:4px}\n #amt .tsNav{gap:5px}\n #amt .tsDay{min-height:27px}\n}\n\n/* Search uses the inbox grid. Keep the two actions visually distinct. */\n#amt .inbox .gsTitle{padding:10px var(--hub-pad) 6px;display:flex;align-items:baseline;justify-content:space-between;font-size:15px;font-weight:630;letter-spacing:-.24px;color:#e3e3e8}\n#amt .gsTitle span{font-size:13px;font-weight:400;color:#9e9ea6}\n#amt .gsHit{width:100%;padding-inline:var(--hub-pad);gap:var(--row-gap);text-align:left}\n#amt .gsHit:active{background:#ffffff12;transform:none}\n#amt .gsHit .col{justify-content:center;min-height:77px;gap:3px;padding-block:10px}\n#amt .gsHit+.gsHit .col{box-shadow:inset 0 .5px 0 #ffffff36}\n#amt .gsHit .row{justify-content:start;gap:6px;color:#9999a2}\n#amt .gsHit strong{letter-spacing:-.28px;font-size:calc(var(--inbox-type) - .5px);line-height:20px;font-weight:610;color:#fafafa}\n#amt .gsHit time{font-weight:400;font-size:13px;color:#a6a6af;margin-left:auto}\n#amt .gsHit .gsText{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:20px;font-size:15px;color:#b1b1b9;letter-spacing:-.2px}\n#amt .gsHit .gsAuthor{color:#e4e4ea;max-width:30%;overflow:hidden;white-space:nowrap;display:inline-block;text-overflow:ellipsis;vertical-align:bottom;margin-right:6px}\n#amt .gsHit .gsAuthor:after{content:':'}\n#amt .gsText svg{display:inline-block;vertical-align:-2px;margin-right:3px}\n#amt .gsStatus,#amt .gsMore{width:100%;font-size:15px;line-height:24px;text-align:center;padding:14px;color:#aaaab1}\n#amt .gsMore{color:#71abff;font-weight:520}\n#amt .gsHit[aria-busy=true]{background:#548df220}\n#amt .gsHit[aria-busy=true] time{font-size:0}\n#amt .gsHit[aria-busy=true] time:before{content:'Открываю…';font-size:13px;color:#91baff}\n#amt .line.gsTarget .bub{box-shadow:0 0 0 1px #ffcf597a}\n#amt .line.gsTarget .tsMark{background:#ffdf72}\n#amt .gsResults .blank{min-height:124px}\n#amt .inbox>.find input[type=search]::-webkit-search-cancel-button{appearance:none;display:none}\n#amt .inbox>.find .clearFind{flex:none;color:#b3b3bb;display:grid;place-items:center;width:40px;height:40px;margin-inline:-9px -12px}\n#amt .inbox>.find .clearFind svg{background:#adadb4;border-radius:50%;color:#323235;stroke-width:3px;padding:3px;width:18px;height:18px}\n#amt .inbox>.find input:not(:placeholder-shown){max-width:calc(100% - 55px)}\n\n/* AMBAR Calls contact page, kept separate from chat profile styles. */\n#amt .callProfile{\n --cpTop:var(--team-top,env(safe-area-inset-top,0px));\n --cpBottom:var(--team-bottom,env(safe-area-inset-bottom,0px));\n --cpEdge:clamp(16px,5.1cqw,26px);\n --cpHead:calc(var(--cpTop) + clamp(58px,9cqh,72px));\n --cpFloor:#0e0e13;\n position:absolute;inset:0;z-index:12;isolation:isolate;\n background:var(--cpFloor);color:#fcf9f7;\n touch-action:pan-y pinch-zoom;overflow-x:hidden;scroll-padding-top:var(--cpHead)\n}\n#amt.dcMini .callProfile{top:var(--dcTop);--cpTop:0px}\n#amt .cpBody{\n display:grid;grid-template-columns:minmax(0,1fr);align-content:start;\n position:relative;max-width:620px;min-height:100%;margin:auto;\n gap:clamp(17px,3cqh,30px);padding-bottom:max(25px,var(--cpBottom))\n}\n#amt .cpHero,#amt .cpTop{grid-area:1/1}\n#amt .cpTop{\n display:flex;align-items:center;gap:8px;align-self:start;\n position:sticky;top:0;z-index:2;height:var(--cpHead);\n padding:var(--cpTop) var(--cpEdge) 0;pointer-events:none;\n background:linear-gradient(to bottom,#09090f57,transparent)\n}\n#amt .cpTop button,#amt .cpBadge,#amt .cpButtons button{\n width:44px;height:44px;pointer-events:auto;border-radius:50%;\n background:#23232d72;color:white;\n box-shadow:inset 0 1px 1px #ffffff42,inset 0 0 0 .65px #fff3,0 3px 6px #0001;\n -webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4)\n}\n#amt .callProfile:focus{outline:none}\n#amt .cpTop [data-cp=back]{margin-right:auto}\n#amt [data-cp=back] span,#amt .cpButtons button span{display:none}\n#amt .cpTop [aria-pressed=true]{color:#ffdc91}\n#amt .cpTop [aria-pressed=true] svg,#amt [data-cp=quick][aria-checked=true] svg{fill:currentColor}\n#amt .cpBadge{width:36px;height:36px;display:grid;place-items:center;pointer-events:none;background:#10101588;color:#ead6a9}\n#amt .cpScene{\n position:relative;isolation:isolate;display:flex;align-items:flex-end;gap:12px;\n min-height:clamp(265px,min(103cqw,54cqh),520px);overflow:hidden;\n padding:calc(var(--cpHead) + 32px) var(--cpEdge) 10px\n}\n#amt .cpPortrait{position:absolute;inset:0;z-index:-1;overflow:hidden;container-type:size}\n#amt .cpPortrait .ava{\n width:100%;height:100%;position:absolute;left:0;top:0;\n border-radius:0;box-shadow:none;padding-bottom:10%;\n font-size:clamp(72px,min(26cqw,29cqh),132px);font-weight:510;color:#fff2db\n}\n#amt .cpPortrait .ava[style*=\"background-image\"]{\n width:100cqmax;height:100cqmax;left:50%;translate:-50% 0;padding:0\n}\n#amt .cpPortrait:after{\n content:'';position:absolute;inset:0;\n background:linear-gradient(180deg,#0d0b1014,transparent 30%,#0a0a1012 51%,#0e0e13a8 77%,var(--cpFloor))\n}\n#amt .cpWords{flex:1}\n#amt .cpWords h2{\n margin-bottom:4px;line-height:1.13;font-size:clamp(29px,9.3cqw,42px);\n font-weight:680;letter-spacing:-.04em;overflow-wrap:anywhere;text-wrap:balance;color:#fff;\n text-shadow:0 1px 5px #0004\n}\n#amt .cpWords p{\n display:flex;align-items:center;flex-wrap:wrap;gap:2px 9px;\n font-size:15px;line-height:1.4;color:#e3dee3;letter-spacing:-.25px;overflow-wrap:anywhere\n}\n#amt .cpPresence{display:flex;align-items:center;gap:6px;white-space:nowrap}\n#amt .cpPresence:before{content:'';width:6px;height:6px;background:#a5a2ac;border-radius:50%}\n#amt .cpPresence.cpOnline:before{background:#75e3b2}\n#amt .cpButtons{display:flex;gap:10px;flex:none;margin-bottom:5px}\n#amt .cpButtons button{\n width:clamp(48px,14cqw,62px);height:auto;aspect-ratio:1;\n box-shadow:inset 0 1px 1px #ffffff60,inset 0 0 0 .65px #fff2,0 3px 12px #0001;\n background:linear-gradient(153deg,#45df91,#16bc6c 74%,#26c478)\n}\n#amt .cpButtons [data-cp=video]{background:#ffffff2e}\n#amt .cpButtons svg{width:44%;height:44%;fill:currentColor;stroke-width:1}\n#amt [data-cp=quick]{\n width:calc(100% - var(--cpEdge)*2);min-height:48px;justify-content:flex-start;gap:10px;\n letter-spacing:-.31px;font-size:16px;text-align:left;padding:7px 0;margin:6px var(--cpEdge) 0;color:#e9e9eb\n}\n#amt [data-cp=quick]:active{transform:none}\n#amt [data-cp=quick] svg{color:#f3d396}\n#amt [data-cp=quick] i{margin-left:auto;display:block;flex:none;border-radius:100px;padding:3px;width:47px;background:#484851;transition:background .19s}\n#amt [data-cp=quick] i:before{\n content:'';width:23px;height:23px;display:block;background:white;border-radius:50%;\n box-shadow:0 1px 3px #0003;transition:transform .23s cubic-bezier(.27,.96,.29,1.12)\n}\n#amt [data-cp=quick][aria-checked=true] i{background:#2bbb7f}\n#amt [data-cp=quick][aria-checked=true] i:before{transform:translateX(18px)}\n#amt .cpTimeline{padding-inline:var(--cpEdge)}\n#amt .cpTimeline h3{margin-bottom:6px;color:#f6f5f7;letter-spacing:-.035em;font-weight:630;font-size:20px;text-transform:none}\n#amt .cpHistory ol{margin:0;padding:0;list-style:none}\n#amt .cpHistory li{min-height:68px;display:flex;align-items:center;gap:13px;position:relative;padding:11px 0}\n#amt .cpHistory li+li:before{content:'';position:absolute;inset:0 0 auto 36px;height:.6px;background:#ffffff1a}\n#amt .cpHistory li>svg{color:#c4c3cd;margin:0 2px}\n#amt .cpHistory li>span{display:grid;gap:3px;flex:1;overflow-wrap:anywhere}\n#amt .cpHistory b{font-size:16px;font-weight:630}\n#amt .cpHistory .cpLost b,#amt .cpHistory .cpLost svg{color:#ff786e}\n#amt .cpHistory small{font-size:14px;color:#acaab6;letter-spacing:-.2px}\n#amt .cpHistory time{color:#b4b1bf;letter-spacing:-.3px;font-size:15px}\n#amt .cpHistory p{font-size:15px;padding:14px 0;color:#b9b6c1}\n#amt .cpNotice{\n position:sticky;bottom:max(15px,var(--cpBottom));width:fit-content;max-width:92%;margin:auto;\n border-radius:21px;padding:11px 16px;text-align:center;background:#313137;box-shadow:0 2px 12px #0004\n}\n@container amteam (height < 615px){\n #amt [data-cp=quick]{min-height:44px;margin-top:3px}\n #amt .cpHistory li{min-height:59px}\n}\n@container amteam (width < 365px){\n #amt .cpWords p,#amt .cpHistory small{font-size:13px}\n #amt [data-cp=quick],#amt .cpHistory b{font-size:15px}\n #amt .cpButtons{gap:7px}\n}\n/* The header responds to the available detail width, independently of the list. */\n@container amteam (min-width:560px){\n #amt .callProfile{\n  --cpEdge:clamp(24px,4.6cqw,42px);\n  --cpSize:clamp(112px,15cqh,156px);\n  --cpHead:calc(var(--cpTop) + clamp(56px,9cqh,72px))\n }\n #amt .cpBody{max-width:744px;gap:0}\n #amt .cpHero,#amt .cpTop{grid-area:auto}\n #amt .cpTop{background:var(--cpFloor);pointer-events:auto}\n #amt .cpTop button{background:#ffffff0e;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}\n #amt .cpTop [data-cp=back]{\n  width:auto;gap:2px;margin-left:-7px;padding-right:10px;\n  background:none;color:var(--blue);font-size:17px;font-weight:510\n }\n #amt [data-cp=back] span,#amt .cpButtons button span{display:block}\n #amt .cpBadge{display:none}\n #amt .cpScene{\n  flex-direction:column;align-items:center;min-height:0;gap:13px;\n  padding:clamp(8px,2cqh,24px) var(--cpEdge) 0;text-align:center\n }\n #amt .cpPortrait{\n  position:relative;inset:auto;z-index:auto;width:var(--cpSize);height:var(--cpSize);\n  flex:none;border-radius:50%\n }\n #amt .cpPortrait .ava{font-size:40cqw;padding:0}\n #amt .cpPortrait:after{border-radius:50%;background:none;box-shadow:inset 0 0 0 1px #fff2}\n #amt .cpWords{flex:auto;max-width:100%}\n #amt .cpWords h2{font-size:clamp(27px,4cqw,34px);letter-spacing:-.9px;font-weight:660;text-shadow:none}\n #amt .cpWords p{font-size:16px;justify-content:center;color:#b5b5bf}\n #amt .cpButtons{width:100%;margin:10px 0 0;gap:12px}\n #amt .cpButtons:not(:has(button:not([hidden]))){display:none}\n #amt .cpButtons button{\n  flex:1;aspect-ratio:auto;min-height:48px;border-radius:25px;background:#158752;\n  box-shadow:inset 0 1px #ffffff18;font-size:16px;font-weight:590;letter-spacing:-.24px;\n  -webkit-backdrop-filter:none;backdrop-filter:none\n }\n #amt .cpButtons [data-cp=video]{background:#29292f}\n #amt .cpButtons svg{width:20px;height:20px}\n #amt [data-cp=quick]{\n  min-height:60px;margin-top:clamp(14px,3cqh,28px);font-size:17px;\n  border-bottom:1px solid #ffffff17\n }\n #amt [data-cp=quick] svg{color:#d0ced8}\n #amt .cpTimeline{margin-top:clamp(18px,3.8cqh,36px)}\n #amt .cpTimeline h3{margin-bottom:8px;font-size:21px;letter-spacing:-.55px}\n #amt .cpHistory li{min-height:clamp(60px,10cqh,76px)}\n #amt .cpHistory b{font-size:17px;font-weight:560}\n #amt .cpHistory small{font-size:15px}\n #amt .cpHistory time{font-weight:400;font-variant-numeric:tabular-nums}\n}\n@container amteam (min-width:560px) and (aspect-ratio >= 1/1){\n #amt .callProfile{--cpSize:clamp(76px,min(16cqw,18cqh),152px)}\n #amt .cpBody{max-width:920px}\n #amt .cpScene{flex-direction:row;gap:clamp(15px,2.7cqw,28px);text-align:left}\n #amt .cpWords{flex:1}\n #amt .cpWords p{justify-content:flex-start}\n #amt .cpButtons{width:auto;margin:0;gap:clamp(8px,1.3cqw,14px)}\n #amt .cpButtons button{flex:none;width:auto;padding-inline:clamp(14px,2.5cqw,26px)}\n #amt [data-cp=quick]{border-top:1px solid #ffffff17}\n}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .layout.withList~.callProfile{left:var(--team-list);container:callDetail / inline-size}\n}\n@container callDetail (min-width:0px){\n #amt .cpBody{\n   --cpEdge:clamp(20px,4.6cqw,42px);\n   --cpSize:clamp(76px,min(16cqw,18cqh),144px)\n }\n #amt .cpScene{gap:clamp(14px,2.7cqw,26px)}\n #amt .cpWords h2{font-size:clamp(27px,4.4cqw,34px)}\n #amt .cpWords p{font-size:15px;gap:3px 8px}\n #amt .cpButtons{gap:clamp(8px,1.4cqw,14px)}\n #amt .cpButtons button{padding-inline:clamp(14px,2.5cqw,26px)}\n}\n@container callDetail (width < 560px){\n #amt .cpBody{--cpSize:clamp(74px,min(21cqw,15cqh),104px)}\n #amt .cpScene{display:grid;grid-template-columns:auto minmax(0,1fr);gap:17px}\n #amt .cpButtons{grid-column:1/-1;width:100%;gap:10px}\n #amt .cpButtons button{flex:1;min-height:46px}\n #amt .cpTimeline{margin-top:clamp(14px,3cqh,24px)}\n #amt .cpHistory li{min-height:clamp(60px,9cqh,70px)}\n}\n@container amteam (min-width:560px) and (height < 490px){\n #amt .cpScene{padding-top:2px}\n #amt [data-cp=quick]{min-height:46px}\n #amt .cpButtons button{min-height:44px}\n}\n@media (prefers-reduced-motion:reduce){\n #amt [data-cp=quick] i,#amt [data-cp=quick] i:before{transition:none}\n}\n@media (prefers-reduced-transparency:reduce){\n #amt .cpTop button,#amt .cpBadge,#amt .cpButtons [data-cp=video]{background:#2b292e;backdrop-filter:none;-webkit-backdrop-filter:none}\n}\n\n/* Resting thumb below the live artwork, then a raised, clear optical edge.\n   The menu for chat folders keeps its independent matte finish. */\n#amt .layout .hubDock{\n  position:absolute;left:50%;transform:translateX(-50%);bottom:var(--nav-bottom);\n  width:min(420px,100% - 30px);--dock-size:65px;height:var(--dock-size);z-index:3;display:flex;gap:9px\n}\n#amt .hubDock .hubTabs{\n  position:relative;min-width:0;flex:1;padding:4px;overflow:clip;border-radius:40px;\n  touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none\n}\n#amt .hubDock .accountDock{\n  flex:0 0 var(--dock-size);height:var(--dock-size);border-radius:50%;\n  -webkit-touch-callout:none\n}\n#amt .accountDock .ava{--av:var(--dock-photo,45px)!important;box-shadow:inset 0 0 0 1px #ffffff24}\n#amt .hubDock .accountDock:active{opacity:1;transform:scale(.955)}\n#amt .tabItems{height:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:relative}\n#amt .tabLens{\n  --lift:0;--shine:50%;position:absolute;left:4px;top:4px;bottom:4px;width:calc((100% - 8px)/3);\n  border-radius:40px;transform:translate3d(100%,0,0);pointer-events:none\n}\n#amt .tabLens::before,#amt .tabLens::after,#amt .tabLens canvas{\n  position:absolute;inset:0;display:block;width:100%;height:100%;border-radius:inherit\n}\n#amt .tabLens::before{content:'';background:#060608;opacity:calc(.58 - .51 * var(--lift))}\n/* Keep a narrow reflection on the bevel at rest. The optical map only\n   runs in motion, so labels stay sharp when the thumb settles. */\n#amt :is(.gpTabs,.shTabs,.folderScroll,.callFilter,.contactFilter){\n isolation:isolate\n}\n#amt :is(.gpTabs,.shTabs,.folderScroll,.callFilter,.contactFilter) .tabLens::before{\n background:#0b0c11;opacity:calc(.66 - .59 * var(--lift));\n box-shadow:inset 0 .85px 1px #ffffff26,inset 0 -.65px 1px #ffffff1a,0 1px 3px #0003\n}\n#amt :is(.gpTabs,.shTabs,.folderScroll,.callFilter,.contactFilter) .tabLens::after{\n opacity:calc(.12 + .88 * var(--lift))\n}\n#amt :is(.gpTabs,.shTabs,.callFilter,.contactFilter){overflow:clip}\n#amt .folderScroll:not(.canScroll){overflow:clip}\n/* Allow the raised lens to settle completely before clipping again. */\n#amt :is(.hubTabs,.gpTabs,.shTabs,.folderScroll:not(.canScroll),.callFilter,.contactFilter).isRaised{overflow:visible}\n#amt :is(.gpTabs,.shTabs,.folderScroll,.callFilter,.contactFilter).isLifting button{cursor:grabbing}\n#amt .tabLens canvas{opacity:var(--lift);box-shadow:0 3px 7px #0004,0 0 0 .65px #000b,inset 0 0 4px #0008}\n#amt .tabLens::after{\n  content:'';opacity:var(--lift);\n  background:radial-gradient(ellipse 29% 4px at var(--shine) 0%,#fffffff2,transparent),\n    radial-gradient(ellipse 25% 3px at calc(100% - var(--shine)) 100%,#e0eeffbf,transparent);\n  box-shadow:inset 0 0 0 .6px #ffffff42\n}\n#amt .hubTabs .hubTab{\n  position:relative;flex-direction:column;gap:3px;border-radius:36px;line-height:1.15;\n  font-size:12px;font-weight:500;letter-spacing:-.12px;color:#fafafa;transition:color .14s;touch-action:none\n}\n#amt .hubTabs .hubTab:active{opacity:1;transform:none}\n#amt .hubTabs:not(.isLifting) .hubTab[aria-current=page],#amt .hubTabs .hubTab.isTarget{color:#5896ff}\n#amt .tabIcon{position:relative;display:grid;place-items:center;width:27px;height:26px}\n#amt .tabIcon svg{overflow:visible}\n#amt .tabIcon svg :is(path,circle){transform-box:fill-box;transform-origin:center}\n#amt .hubTab[data-tab=calls] path[opacity]{transform-origin:bottom left}\n@media (prefers-reduced-motion:no-preference){\n #amt .hubTabs:not(.isLifting) .hubTab:active .tabIcon svg{transform:scale(.91)}\n}\n#amt .tabIcon b{position:absolute;left:84%;top:-5px;color:#fff;background:#f45150;font-size:12px;line-height:18px;font-weight:630;border-radius:12px;min-width:18px;padding-inline:4px;text-align:center;box-shadow:0 0 0 .75px #0002;pointer-events:none}\n#amt .hubTabs.isLifting .hubTab{cursor:grabbing}\n#amt .hubTabs:is(.isLifting,.isTravelling) .tabLens{will-change:transform}\n@container amteam (min-width:700px) and (aspect-ratio >= 1/1){\n #amt .layout:is([data-view=chats],.withList) .hubDock{left:calc(var(--team-list)/2);width:calc(var(--team-list) - 24px)}\n}\n@container amteam (max-height:490px){\n #amt .layout .hubDock{--dock-size:56px;--dock-photo:39px;bottom:5px}\n #amt .hubTabs .hubTab{gap:0}\n #amt .tabIcon b{top:-3px}\n}\n@container amteam (max-width:359px) or ((min-width:700px) and (max-width:931px) and (aspect-ratio >= 1/1)){\n #amt .layout .hubDock{gap:7px}\n #amt .hubTabs .hubTab{font-size:11px}\n #amt .hubTabs .tabIcon b{left:74%;font-size:11px}\n}\n@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){\n #amt .tabLens::before{background:#09090b;opacity:1}\n #amt .tabLens::after,#amt .tabLens canvas{display:none}\n #amt .tabItems{filter:none!important}\n}\n\n/* Only the list moves. The folder controls and dock stay in place. */\n#amt .inbox>.rows{touch-action:pan-y pinch-zoom}\n#amt .inbox>.fdAdjacent{\n position:absolute;inset:auto 0 auto;overflow:hidden;overflow-anchor:none;background:var(--page);pointer-events:none;\n contain:layout paint;user-select:none;-webkit-user-select:none\n}\n#amt .fdAdjacent .swipeRow:has(>.pinned){background:var(--header);--page:var(--header)}\n#amt .fdAdjacent .chatRow .col{overflow:hidden}\n#amt .chatKinds{margin:0 var(--hub-pad) var(--list-space);display:flex;height:var(--list-control);flex:none;gap:7px;isolation:isolate;container:folderbar / inline-size}\n#amt .folderScroll,#amt .folderNew{\n position:relative;border-radius:24px\n}\n#amt .folderScroll{\n flex:1;min-width:0;scrollbar-width:none;overscroll-behavior-x:contain;touch-action:pan-y pinch-zoom;\n -webkit-user-select:none;user-select:none;-webkit-touch-callout:none\n}\n#amt .folderScroll.canScroll{overflow-x:auto;overflow-y:hidden;touch-action:pan-x pinch-zoom}\n#amt .folderScroll::-webkit-scrollbar{display:none}\n#amt .fdTrack{position:relative;width:max-content;min-width:100%;height:100%;padding:3px}\n#amt .canScroll .fdTrack{\n overflow:clip;\n mask-image:linear-gradient(to right,transparent var(--fd-start),black calc(var(--fd-start) + 16px),black calc(var(--fd-end) - 16px),transparent var(--fd-end))\n}\n#amt .fdTrack .tabItems{display:flex}\n#amt .fdTrack .fdLens{inset:3px auto 3px 3px;transform:none;width:0}\n#amt .folderScroll:is(.isLifting,.isTravelling) .fdLens{will-change:transform}\n#amt .folderNew{width:42px;flex:none;color:#eee}\n#amt .folderNew>span{display:grid;place-items:center;position:relative;width:100%;height:100%}\n#amt .folderNew .tabLens{inset:0;width:100%;transform:scale(calc(.91 + .09 * var(--lift)));transition:transform .19s cubic-bezier(.15,.83,.26,1)}\n#amt .folderNew .tabLens::before{display:none}\n#amt .folderNew .tabLens canvas,#amt .folderNew .tabLens::after{transition:opacity .15s}\n#amt .folderNew:active,#amt .fdTab:active{transform:none;opacity:1}\n#amt .fdTab{font-size:15px;letter-spacing:-.25px;font-weight:500;white-space:nowrap;line-height:20px;gap:5px;padding:0 10px;border-radius:24px;flex:1 0 auto;min-width:50px;max-width:198px;color:#ceced3;transition:color .14s}\n#amt .fdTab:only-child{max-width:none}\n#amt .folderScroll:not(.isLifting) [aria-pressed=true],#amt .fdTab.isTarget{color:white}\n#amt .folderScroll.isLifting button{cursor:grabbing}\n\n#amt .fdTab b{color:#fff;background:#518bf0;border-radius:20px;min-width:18px;padding:0 5px;text-align:center;line-height:18px;font-size:12px;font-weight:560}\n#amt .fdTab b.silent{background:#68686c}\n#amt .fdTab.fdFiltered span{color:#86b9ff}\n#amt .fdTab.fdFiltered:after{content:'';width:5px;height:5px;border-radius:50%;background:#79b7ff}\n@container folderbar (max-width:319px){\n #amt .fdTab{font-size:14px;padding-inline:6px;gap:3px}\n #amt .fdTab b{min-width:16px;line-height:16px;font-size:11px;padding:0 4px}\n #amt .folderNew{width:38px;height:38px;align-self:center}\n}\n@container folderbar (min-width:284px) and (max-width:319px){\n #amt .canScroll .fdTab{padding-inline:4px;font-size:13.5px}\n}\n#amt [data-tint]{--tint:#6aaaff}\n#amt [data-tint=green]{--tint:#65d681}\n#amt [data-tint=orange]{--tint:#ffa443}\n#amt [data-tint=red]{--tint:#ff7676}\n#amt [data-tint=purple]{--tint:#ba94ff}\n#amt [data-tint=cyan]{--tint:#4ed2dc}\n#amt [data-tint=pink]{--tint:#fa75ad}\n#amt .chatRow .fdLabel{font-size:10px;font-weight:600;letter-spacing:.1px;line-height:16px;flex:0 1 auto;padding:0 5px;max-width:28%;border-radius:5px;background:color-mix(in srgb,var(--tint) 17%,transparent);color:var(--tint)}\n#amt .fdLayer{--fdTop:var(--team-top,env(safe-area-inset-top,0px));--fdBottom:var(--team-bottom,env(safe-area-inset-bottom,0px));position:absolute;inset:0;isolation:isolate;z-index:18;color:#fafafa;overflow:hidden}\n#amt .fd-context{top:var(--fdTop);bottom:var(--fdBottom)}\n#amt .fdMenu{position:absolute;border-radius:var(--menu-radius);padding:6px;width:min(254px,calc(100% - 18px));max-height:calc(100% - 18px);overflow:auto;overscroll-behavior:contain;}\n#amt .fdMenu button,#amt .fdGroup>button,#amt .fdPrimary{justify-content:flex-start;gap:14px;padding:0 14px;min-height:44px;width:100%;border-radius:18px;font-size:16px;font-weight:450;letter-spacing:-.24px}\n#amt .fdMenu hr{border:0;border-bottom:1px solid #fff3;margin:4px 11px}\n#amt .fdMenu button:active,#amt .fdGroup button:active{background:#ffffff1a}\n#amt .fdLayer .fdRed,#amt .fdContent .fdError{color:#ff6966}\n#amt .fd-sheet{display:flex;align-items:flex-end;justify-content:center;background:var(--glass-veil);padding:calc(8px + var(--fdTop)) 7px calc(7px + var(--fdBottom))}\n#amt .fdSheet{display:flex;flex-direction:column;max-height:100%;width:min(100%,459px);border-radius:var(--panel-radius);overflow:hidden}\n#amt .fdHead{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:13px 14px;gap:6px}\n#amt .fdTool{height:44px;width:44px;border-radius:50%}\n#amt .fdContent{padding:0 15px 20px}\n#amt .fdGroup{border-radius:20px;overflow:hidden}\n#amt .fdGroup>button{color:#78b1ff;min-height:51px;gap:11px;font-weight:400;letter-spacing:-.16px}\n#amt .fdGroup>button+button,#amt .fdOrderLine+.fdOrderLine{border-top:1px solid #fff1;border-top-left-radius:0;border-top-right-radius:0}\n#amt .fdOrder{position:relative;margin-top:16px}\n#amt .fdOrder:empty{display:none}\n#amt .fdOrderLine{display:flex;align-items:center;padding:3px 0 3px 14px;position:relative}\n#amt .fdOrderLine.held{background:#414147;border-radius:16px;box-shadow:0 6px 18px #0004;z-index:2}\n#amt .fdOrderLine i{width:9px;height:9px;border-radius:50%;background:var(--tint)}\n#amt .fdOrderLine i[data-tint=\"\"]{background:#77787e}\n#amt .fdOrderLine button:first-of-type{flex:1;justify-content:flex-start;padding:0 8px;min-height:44px;font-size:16px;font-weight:500}\n#amt .fdOrderLine button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#amt .fdOrderLine button.fdTool{background:none;box-shadow:none;color:#b9b9be;flex:none;width:39px}\n#amt .fdOrderLine button[disabled]{opacity:.24}\n#amt .fdOrderLine [data-fd=drag]{touch-action:none;cursor:grab}\n#amt .fdContent p{margin:9px 5px 16px;font-size:14px;font-weight:400;line-height:1.4;color:#aaaab1;overflow-wrap:anywhere}\n#amt .fdContent h3{margin:2px 6px;font-size:18px;overflow-wrap:anywhere}\n#amt .fdContent input.fdCode{width:100%;padding:14px 12px;border-radius:16px;font-weight:400;text-align:center}\n#amt .fdContent input.fdCode[readonly]{font-family:ui-monospace,monospace;font-size:clamp(12px,3.8cqw,15px);padding-inline:7px;letter-spacing:-.3px}\n#amt .fdContent .fdPrimary{justify-content:center;color:#75b5ff;background:#538df01f;margin-top:12px}\n#amt .fdContent .fdPrimary.fdRed{color:#ff6966;background:#ff696619}\n#amt .fdContent .fdSend{min-height:48px;border-radius:24px;font-weight:500;gap:8px}\n#amt .fdSend span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n#amt .fd-picker .fdSheet{height:min(100%,565px)}\n#amt .fd-picker .fdContent{display:flex;flex-direction:column;flex:1;padding-bottom:14px}\n#amt .fdFind{height:44px;display:flex;align-items:center;gap:8px;padding:0 12px;flex:none;color:#a6a6af;border-radius:22px;margin-bottom:9px}\n#amt .fdFind input{flex:1;min-width:0;height:100%;color:white;caret-color:#66adff}\n#amt .fdFind input:focus-visible{outline:0}\n#amt .fdFind:focus-within{box-shadow:inset 0 0 0 1px #549eff}\n#amt .fdTargets{flex:1}\n#amt .fdTargets h3{margin:14px 9px 5px;color:#aaaab1;font-size:14px;font-weight:600}\n#amt .fdTargets p{text-align:center;margin:32px 0}\n#amt .fdTargets .fdTarget{width:100%;padding:8px 10px 8px 7px;gap:12px;text-align:left;border-radius:17px}\n#amt .fdTarget>span:nth-child(2){flex:1}\n#amt .fdTarget strong{font-size:16px;font-weight:600;letter-spacing:-.25px}\n#amt .fdTarget small{color:#aaaab1;font-size:13px;margin-top:2px}\n#amt .fdTarget i{display:grid;place-items:center;flex:none;width:23px;height:23px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #66666d;color:transparent}\n#amt .fdTarget[aria-pressed=true]{background:#4087ee26}\n#amt .fdTarget[aria-pressed=true] i{background:#267ff2;box-shadow:none;color:white}\n#amt .fdTarget i svg{stroke-width:2.7}\n#amt .fd-picker .fdError{margin-bottom:0;text-align:center}\n@media (hover:hover){#amt .fdTarget[aria-pressed=false]:hover{background:#ffffff0b}}\n@container amteam (max-height:380px){\n #amt .fd-picker .fdHead{padding-block:5px}\n #amt .fd-picker .fdContent{padding-bottom:7px}\n #amt .fd-picker .fdSend{margin-top:5px;min-height:44px}\n}\n#amt .fdLayer[aria-busy=true]{cursor:progress}\n@container amteam (min-width:700px){#amt .fd-sheet{align-items:center}}\n@container amteam (max-height:510px){\n #amt .folderNew{width:36px;height:36px}\n}\n@media (hover:hover){#amt .fdMenu button:not(:disabled):hover,#amt .fdGroup button:not(:disabled):hover{background:#ffffff12}}\n\n\n#amt .fePage{\n --fe-blue:#55aaff;--fe-edge:clamp(14px,4cqw,22px);--fe-max:658px;\n position:absolute;inset:0;display:flex;flex-direction:column;min-height:0;\n background:#1c1c1e;color:#f9f9fb;font-size:16px;line-height:1.26;\n padding:var(--team-top,env(safe-area-inset-top,0px)) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px);\n}\n#amt .feBar,#amt .feFind,#amt .feInner,#amt .feError{max-width:var(--fe-max);width:100%;margin-inline:auto;padding-inline:var(--fe-edge)}\n#amt .feBar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:6px;min-height:64px;flex-shrink:0}\n#amt .feDone svg,#amt .feTick svg,#amt .feColor svg{stroke-width:2.6}\n#amt .feError{color:var(--red);font-size:13px;text-align:center;padding-block:4px 8px;overflow-wrap:anywhere}\n#amt .feBody{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;overflow-anchor:none}\n#amt .feBody::-webkit-scrollbar{display:none}\n#amt .feInner{padding-block:12px calc(24px + var(--team-bottom,env(safe-area-inset-bottom,0px)))}\n#amt .fePage section+section{margin-top:24px}\n#amt .fePage h3{margin:0 12px 8px;font-size:14px;font-weight:590;color:#aaaab1;letter-spacing:-.25px}\n#amt .feGroup{border-radius:21px;overflow:hidden}\n#amt .fePage .feField{display:flex;align-items:center;gap:9px;min-height:50px;padding:0 4px 0 16px}\n#amt .feField input{min-width:0;flex:1;height:44px;caret-color:var(--fe-blue);outline:0}\n#amt .feField .feName{font-size:17px}\n#amt .feCount{font-size:12px;color:#a6a6af;font-variant-numeric:tabular-nums}\n#amt .feName[aria-invalid=true]+.feCount{color:var(--red)}\n#amt .fePage .feSmile,#amt .fePage .feClear{color:#a6a6af;width:44px;height:44px;border-radius:50%}\n#amt .fePage .feSmile[aria-expanded=true]{color:var(--fe-blue)}\n#amt .fePage .feGlyphs,#amt .fePage .feColors{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:center;padding:5px clamp(4px,2cqw,14px)}\n#amt .feGlyphs{border-top:1px solid #ffffff0f}\n#amt .fePage .feGlyph{font-size:22px;height:42px}\n#amt .fePage .feRow{width:100%;position:relative;display:flex;justify-content:flex-start;align-items:center;gap:11px;min-height:53px;padding:6px 15px 6px 3px}\n#amt .feRow+.feRow:before,#amt .feRows>.feRow:first-child:before{content:'';position:absolute;inset:0 0 auto 56px;height:1px;background:#ffffff16;transform:scaleY(.75)}\n#amt .fePage .feAdd,#amt .fePage .feMore{color:var(--fe-blue);font-weight:400;padding-left:17px;gap:16px;min-height:50px}\n#amt .fePage .feMore{font-size:15px}\n#amt .fePage .feMinus{width:44px;height:44px;flex:none;margin-right:-4px}\n#amt .feMinus span{height:20px;width:20px;display:grid;place-items:center;background:#ff514d;border-radius:50%}\n#amt .feMinus span:before{content:'';width:11px;height:2px;background:#fff;border-radius:3px}\n#amt .feType{flex:none;display:grid;place-items:center;color:#fff;background:var(--action);box-shadow:var(--glass-rim);height:36px;width:36px;border-radius:50%}\n#amt .feLabel{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;letter-spacing:-.3px}\n#amt .fePage .feColor{height:44px;border-radius:50%;color:#fff}\n#amt .feColor span{\n width:clamp(23px,7.3cqw,30px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;\n background:var(--fe-tone);box-shadow:inset 0 0 0 1px #ffffff18;transition:box-shadow .16s,transform .18s\n}\n#amt .feColor svg,#amt .feTick svg{opacity:0;transform:scale(.4);transition:transform .23s cubic-bezier(.15,1.55,.5,1),opacity .15s}\n#amt .feColor:first-child span{color:#b4b4ba;box-shadow:inset 0 0 0 1.5px #78787e}\n#amt .feColor[aria-pressed=true] span{box-shadow:0 0 0 2px #2c2c2e,0 0 0 4px var(--fe-tone)}\n#amt .feColor:first-child[aria-pressed=true] span{color:#fff;background:#606068;box-shadow:0 0 0 2px #2c2c2e,0 0 0 4px #a0a0a7}\n#amt .feColor:first-child svg,#amt .feColor[aria-pressed=true] svg,#amt .feChoice[aria-pressed=true] .feTick svg{opacity:1;transform:none}\n#amt .feFind{padding-block:3px 4px}\n#amt .feFind .feField{min-height:42px;padding:0 0 0 13px;border-radius:16px;color:#a2a2a9}\n#amt .feFind .feSearch{color:#fff}\n#amt .fePage .feChoice{padding:8px 14px;min-height:56px}\n#amt .feChoice .feType{height:40px;width:40px}\n#amt .feChoice+.feChoice:before{left:65px}\n#amt .feTick{width:23px;height:23px;flex:none;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px #66666d;border-radius:50%;transition:background .16s,box-shadow .16s}\n#amt .feChoice[aria-pressed=true] .feTick{box-shadow:none;background:#1689fa}\n#amt .feEmpty{color:#aaaab0;font-size:15px;padding:28px 8px;text-align:center}\n@container amteam (max-height:460px){\n #amt .feBar{min-height:52px}\n #amt .feInner{padding-top:6px}\n #amt .fePage section+section{margin-top:16px}\n}\n@media (prefers-reduced-motion:reduce){\n #amt .fePage *,#amt .fePage *:before{transition:none!important}\n}\n\n/* AMBAR · раздел «Контакты · Звонки · Чаты»: обвязка пакета под мини-приложение. Идёт последней,\n   после стилей пакета. Здесь только то, чего у стенда нет: место на странице, отступы телеграма,\n   клавиатура и экраны загрузки и сбоя. Стрелку выхода из раздела рисует сам пакет. */\n\n/* Корень живёт в теневом дереве: стили страницы сюда не заходят, наши — не выходят.\n   Высоту слоя среди прочих назначает страница: #ambarTeam{z-index:…}. */\n:host{all:initial;position:fixed;inset:0;display:block;overflow:hidden;z-index:200;background:#0b0b10;\n --team-top:var(--safe-top,0px);--team-bottom:var(--safe-bottom,0px)}\n/* Закрыт — остаётся на месте невидимым: display:none терял бы место в списках. */\n:host([data-open=\"0\"]){visibility:hidden;pointer-events:none}\n.tmBox{position:absolute;top:0;left:0;right:0;height:100%}\n.tmBox.typing,.tmBox.sheet{height:var(--vh,100%);transform:translateY(var(--vo,0px))}\n.tmBox.kb{--team-bottom:0px}\n#amt{-webkit-touch-callout:none}\n#amt :is(.words,.transcript,.shTranscript){-webkit-touch-callout:default}\n\n/* Окна и меню сообщения не заходят под кнопки телеграма и под полосу «домой». */\n#amt .overlay{padding-top:calc(14px + var(--team-top));padding-bottom:calc(14px + var(--team-bottom))}\n#amt .profileShade{padding-top:calc(12px + var(--team-top));padding-bottom:calc(12px + var(--team-bottom))}\n#amt .anchored .context{max-height:calc(100% - 24px - var(--team-top) - var(--team-bottom))}\n@media (max-height:490px){#amt .overlay{padding-top:calc(5px + var(--team-top));padding-bottom:calc(5px + var(--team-bottom))}}\n\n/* Длинное имя в «Звонках» обрезается многоточием, а не раздвигает страницу за край узкого экрана. */\n#amt .hubPane{min-width:0}\n\n/* Микрофон ещё не разрешён — первой строкой в «Звонках». */\n#amt .micAsk{width:100%;min-height:48px;margin:2px 0 9px;padding:0 14px;gap:11px;border-radius:20px;justify-content:flex-start;font-weight:610;color:#f2effa}\n#amt .micAsk span{flex:1}\n#amt .micAsk>svg:first-child{color:var(--blue)}\n#amt .micAsk>svg:last-child{color:#c3bfcb}\n\n/* Пока едут данные — строки на месте, вместо слов серые полоски. */\n#amt .tmRow{display:flex;align-items:center;gap:12px;min-height:66px}\n#amt .rows>.tmRow{min-height:80px;padding-inline:var(--hub-pad)}\n#amt .tmRow i{width:var(--av);height:var(--av);border-radius:50%;flex:none}\n#amt .tmRow span{flex:1;display:flex;flex-direction:column;gap:9px}\n#amt .tmRow b{height:11px;border-radius:6px;width:min(190px,58%)}\n#amt .tmRow b+b{height:9px;width:min(120px,36%)}\n#amt .tmRow :is(i,b){background:#ffffff12;animation:tmPulse 1.25s ease-in-out infinite alternate}\n@keyframes tmPulse{to{background:#ffffff24}}\n@media (prefers-reduced-motion:reduce){#amt .tmRow :is(i,b){animation:none}}\n\n/* Сбой загрузки: картинка общая для всех приложений (vendor/ambar-fail.js), её стили — сюда. */\n#amt .tmFail{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 24px calc(82px + var(--nav-bottom))}\n/* Рядом с картинкой сбоя всплывающая строка о том же не нужна. */\n#amt:has(.tmFail) .note{display:none}\n#amt .tmFail .lf{display:flex;flex-direction:column;align-items:center;text-align:center}\n#amt .tmFail .lf-pic{width:214px;max-width:70%;height:auto}\n#amt .tmFail .lf-t{margin-top:14px;font-size:21px;font-weight:700;line-height:1.2;letter-spacing:-.3px;color:#f1f2f6}\n#amt .tmFail .lf-s{margin-top:8px;font-size:14px;line-height:1.5;color:#a19dac;max-width:270px}\n#amt .tmRetry{margin-top:18px;min-height:46px;padding:0 24px;border-radius:24px;background:#5088ef;color:#fff;font-weight:620}\n#amt .tmCover{flex:1;padding:0 34px calc(82px + var(--nav-bottom));font-size:16px;color:#d9d5e2}\n#amt .tmCover svg{color:var(--blue)}\n\n/* Документ в сообщении: у облачка и у кнопки файла внутри него в пакете одно имя класса, и поля\n   кнопки (5px 0, мелкий кегль) доставались облачку — текст прилипал к краю. Возвращаем поля облачка. */\n#amt .bub.file{padding:7px 10px;font-size:var(--message-size)}\n#amt .bub.file:has(.messageMeta){padding-bottom:4px}\n@container amteam (max-width:354px){#amt .bub.file{font-size:17px}}\n/* Подсказку о допустимых знаках в имени показывает сама ошибка. */\n#amt .accountHelp:empty{display:none}\n#amt .themeCard .symbol svg{margin-inline:auto}\n";
 const icons={"Mic":"<path d=\"M12 19v3\"/><path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"13\" rx=\"3\"/>","Square":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>","ArrowUp":"<path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/>","Play":"<path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\"/>","Pause":"<rect x=\"14\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\"/><rect x=\"5\" y=\"3\" width=\"5\" height=\"18\" rx=\"1\"/>","Trash2":"<path d=\"M10 11v6\"/><path d=\"M14 11v6\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M3 6h18\"/><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/>","LockKeyhole":"<circle cx=\"12\" cy=\"16\" r=\"1\"/><rect x=\"3\" y=\"10\" width=\"18\" height=\"12\" rx=\"2\"/><path d=\"M7 10V7a5 5 0 0 1 10 0v3\"/>","ChevronLeft":"<path d=\"m15 18-6-6 6-6\"/>","ChevronUp":"<path d=\"m18 15-6-6-6 6\"/>","X":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","MailOpen":"<path d=\"M21.2 8.4c.5.38.8.97.8 1.6v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 .8-1.6l8-6a2 2 0 0 1 2.4 0l8 6Z\"/><path d=\"m22 10-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 10\"/>","MailCheck":"<path d=\"M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8\"/><path d=\"m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7\"/><path d=\"m16 19 2 2 4-4\"/>","Phone":"<path d=\"M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384\"/>","Download":"<path d=\"M12 15V3\"/><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/><path d=\"m7 10 5 5 5-5\"/>","Plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","Camera":"<path d=\"M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>","Image":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>","Images":"<path d=\"m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16\"/><path d=\"M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2\"/><circle cx=\"13\" cy=\"7\" r=\"1\" fill=\"currentColor\"/><rect x=\"8\" y=\"2\" width=\"14\" height=\"14\" rx=\"2\"/>","Copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>","MessagesSquare":"<path d=\"M16 10a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 14.286V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z\"/><path d=\"M20 9a2 2 0 0 1 2 2v10.286a.71.71 0 0 1-1.212.502l-2.202-2.202A2 2 0 0 0 17.172 19H10a2 2 0 0 1-2-2v-1\"/>","MessageCircle":"<path d=\"M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719\"/>","Check":"<path d=\"M20 6 9 17l-5-5\"/>","CheckCheck":"<path d=\"M1.5 12.5 6 17 16.5 6.5\"/><path d=\"M12 17 22.5 6.5\"/>","CirclePlay":"<path d=\"M9 9.003a1 1 0 0 1 1.517-.859l4.997 2.997a1 1 0 0 1 0 1.718l-4.997 2.997A1 1 0 0 1 9 14.996z\"/><circle cx=\"12\" cy=\"12\" r=\"10\"/>","UsersRound":"<path d=\"M18 21a8 8 0 0 0-16 0\"/><circle cx=\"10\" cy=\"8\" r=\"5\"/><path d=\"M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3\"/>","ChevronRight":"<path d=\"m9 18 6-6-6-6\"/>","Search":"<path d=\"m21 21-4.34-4.34\"/><circle cx=\"11\" cy=\"11\" r=\"8\"/>","SquarePen":"<path d=\"M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\"/><path d=\"M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z\"/>","Layers":"<path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\"/><path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\"/><path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\"/>","MoonStar":"<path d=\"M18 5h4\"/><path d=\"M20 3v4\"/><path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\"/>","Headset":"<path d=\"M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z\"/><path d=\"M21 16v2a4 4 0 0 1-4 4h-5\"/>","Ellipsis":"<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/>","ArrowDown":"<path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/>","Pencil":"<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/><path d=\"m15 5 4 4\"/>","Paperclip":"<path d=\"m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551\"/>","Reply":"<path d=\"M20 18v-2a4 4 0 0 0-4-4H4\"/><path d=\"m9 17-5-5 5-5\"/>","Trash":"<path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M3 6h18\"/><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/>","FileText":"<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>","Music":"<path d=\"M9 18V5l12-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/>","File":"<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5\"/>","UserRoundMinus":"<path d=\"M2 21a8 8 0 0 1 13.292-6\"/><circle cx=\"10\" cy=\"8\" r=\"5\"/><path d=\"M22 19h-6\"/>","UserRoundPlus":"<path d=\"M2 21a8 8 0 0 1 13.292-6\"/><circle cx=\"10\" cy=\"8\" r=\"5\"/><path d=\"M19 16v6\"/><path d=\"M22 19h-6\"/>","LogOut":"<path d=\"m16 17 5-5-5-5\"/><path d=\"M21 12H9\"/><path d=\"M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4\"/>","UserRound":"<circle cx=\"12\" cy=\"8\" r=\"5\"/><path d=\"M20 21a8 8 0 0 0-16 0\"/>","ChevronDown":"<path d=\"m6 9 6 6 6-6\"/>","Crown":"<path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\"/><path d=\"M5 21h14\"/>","Star":"<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>","CarFront":"<path d=\"m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8\"/><path d=\"M7 14h.01\"/><path d=\"M17 14h.01\"/><rect width=\"18\" height=\"8\" x=\"3\" y=\"10\" rx=\"2\"/><path d=\"M5 18v2\"/><path d=\"M19 18v2\"/>","Pin":"<path d=\"m15 3 6 6-2 2-1.6-.4-4.1 4.1.1 3.3-1.5 1.5-7.4-7.4L6 10.6l3.3.1 4.1-4.1L13 5zM8 16l-5 5\"/>","PinOff":"<path d=\"M3 3l18 18M8 16l-5 5m9-14 1.5-1.5L13 5l2-2 6 6-2 2-1.6-.4L16 12M9 10.7l-3-.1-1.5 1.5 7.4 7.4 1.5-1.5-.1-3.3\"/>","Forward":"<path d=\"M21 11 13 4v4C6.5 8 3.5 12 3 19c3-4 5.5-5 10-5v4l8-7Z\"/>","CircleCheck":"<circle cx=\"12\" cy=\"12\" r=\"9.25\"/><path d=\"m8 12.2 2.7 2.8L16 9.5\"/>","BookTab":"<g fill=\"currentColor\" stroke=\"none\"><circle cx=\"10\" cy=\"7\" r=\"4.6\"/><path d=\"M1 19.8C1 15.7 5.2 13 10 13s9 2.7 9 6.8c0 1.3-.9 1.9-2.2 1.9H3.2C1.9 21.7 1 21.1 1 19.8Z\"/><path d=\"M15.2 3.2c5.9-.5 7.5 7 1.4 8.6l-1.6-.3a6.8 6.8 0 0 0 .2-8.3Zm2.1 10C21 13.5 24 16 24 19c0 1.5-1.2 2-3.1 2 .7-3.3-1.1-6-3.6-7.8Z\"/></g>","PhoneTab":"<path stroke=\"none\" fill=\"currentColor\" d=\"M4.6 1.8c1-.7 2.3-.5 3 .6l2.2 4.1c.6 1 .5 1.8-.2 2.5L8.1 10.6c-.3.4-.2.9.1 1.4a15 15 0 0 0 4 4c.5.3 1 .4 1.4.1l1.6-1.6c.7-.7 1.5-.8 2.5-.2l4.1 2.2c1.1.7 1.3 2 .6 3-1 1.6-2.3 3.1-4.9 3.1-3.1 0-7.2-2.4-10.7-5.8C3.4 13.3 1 9.2 1 6.1c0-2 2-3.5 3.6-4.3Z\"/>","ChatTab":"<g stroke=\"none\" fill=\"currentColor\"><path d=\"M9.6 2C4.8 2 1 5.3 1 9.6c0 2.3 1.2 4.4 3.4 5.9-.2 1.5-1 2.9-1.8 3.7 1.8 0 4-.8 5-2.3l2 .2c4.8 0 8.6-3.3 8.6-7.5S14.4 2 9.6 2Z\"/><path d=\"M19.5 7.8C25 11 24 17.6 20.7 19.1c.4 1.6.9 2.2 1.8 3.2-2.1-.1-3.7-.9-4.9-2-2.8.4-5.2-.1-7.1-1.5C16 18.4 21 14 19.5 7.8Z\"/></g>","ArrowIn":"<path d=\"M19 5 5 19M5 8v11h11\"/>","ArrowOut":"<path d=\"M5 19 19 5M8 5h11v11\"/>","HubVideo":"<rect x=\"2\" y=\"5\" width=\"13.5\" height=\"14\" rx=\"3.5\"/><path d=\"m15.5 10 5-3.5q1.5-1 1.5.6v9.8q0 1.6-1.5.6l-5-3.5Z\"/>","AddCall":"<path d=\"M3 3h4l2.4 5.2-2 2.1a16 16 0 0 0 6.3 6.3l2.1-2L21 17v4q-1 1-3 1C10.7 21.2 2.8 13.3 2 6q0-2 1-3ZM17.5 2v8M13.5 6h8\" />","SoundOn":"<path d=\"M3 9h4l5-4v14l-5-4H3z\" fill=\"currentColor\"/><path d=\"M16 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13\"/>","SoundOff":"<path d=\"M3 9h4l5-4v14l-5-4H3z\" fill=\"currentColor\"/><path d=\"m16 10 5 5m0-5-5 5\"/>","ReadChat":"<path d=\"M4 20.5 5 17a8 8 0 0 1-2-5.3C3 7 7 3.5 12 3.5s9 3.5 9 8.2-4 8.1-9 8.1a10 10 0 0 1-4-.7z\"/>","UnreadChat":"<path d=\"M12 3.8C7 3.8 3 7 3 11.6a8 8 0 0 0 2 5.3l-1 3.6 4-1.4a11 11 0 0 0 4 .7c5 0 9-3.4 9-8.1\"/><circle fill=\"currentColor\" cx=\"18\" cy=\"5.6\" r=\"3\"/>","BoxIn":"<rect x=\"2.5\" y=\"4\" width=\"19\" height=\"4\" rx=\"1\"/><path d=\"M4 8v10c0 1.3.8 2 2 2h12c1.2 0 2-.7 2-2V8M9 12h6\"/>","BoxOut":"<path d=\"M4 10v8c0 1.3.8 2 2 2h12c1.2 0 2-.7 2-2v-8M12 3v12m-5-7 5-5 5 5\"/>","Sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5\"/>","FolderNew":"<path d=\"M3 19V6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v3M3 19a1.5 1.5 0 0 0 1.5 1.5H12M3 9h18m-3 5v8m-4-4h8\"/>","FolderRead":"<path d=\"M21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h5l2 2h3M3 9h9m1 3 2 2 7-8\"/>","Bell":"<path d=\"M18 10a6 6 0 0 0-12 0c0 3-1 5-2 7h16c-1-2-2-4-2-7M10 20q2 3 4 0M12 2v2\"/>","BellOff":"<path d=\"M4 4l16 16M6.5 8C6 10 6 14 4 17h12m3-3c-1-2-1-3-1-4a6 6 0 0 0-8-5.7M10 20q2 3 4 0M12 2v2\"/>","Link":"<path d=\"M10 14a5 5 0 0 1 0-7l3-3a5 5 0 0 1 7 7l-2 2M14 10a5 5 0 0 1 0 7l-3 3a5 5 0 0 1-7-7l2-2\"/>","Order":"<path d=\"M3 6h13M3 12h9M3 18h6M19 11v9m-3-3 3 3 3-3\"/>","Grip":"<path d=\"M4 7h16M4 12h16M4 17h16\"/>","Zap":"<path fill=\"currentColor\" stroke-width=\"1.4\" d=\"M13.5 2 4 14h7l-1 8 10-13h-7z\"/>","CallHandset":"<path fill=\"currentColor\" stroke=\"none\" d=\"M2.08 6.35c0-1.85 1.08-3.34 2.97-4.34 1.22-.65 2.2-.34 2.92.86l2 3.47c.55.98.43 1.77-.35 2.56l-1.35 1.42c-.35.38-.37.77-.1 1.23a13.3 13.3 0 0 0 4.28 4.28c.46.27.85.25 1.23-.1l1.42-1.35c.79-.78 1.58-.9 2.56-.35l3.47 2c1.2.72 1.51 1.7.86 2.92-1 1.89-2.49 2.97-4.34 2.97-3.03 0-6.74-2.42-10.12-5.8C4.15 12.74 2.08 9.38 2.08 6.35Z\"/>","CallCamera":"<path fill=\"currentColor\" stroke=\"none\" d=\"M1.25 9.85c0-3.21 1.31-4.55 4.56-4.55h5.11c3.22 0 4.55 1.34 4.55 4.55v4.3c0 3.23-1.33 4.55-4.55 4.55H5.81c-3.25 0-4.56-1.32-4.56-4.55zM17.08 9.48l3.56-2.85c1.07-.86 2.14-.51 2.14.94v8.86c0 1.45-1.07 1.8-2.14.94l-3.56-2.85z\"/>","ComposeBubble":"<path fill=\"currentColor\" stroke=\"none\" d=\"M12 2.82C5.97 2.82 1.46 6.65 1.46 11.57c0 2.83 1.56 5.34 4 6.93-.21 1-.85 2.12-1.63 3.02-.39.46-.18.89.43.83 2.16-.21 4.15-1.21 5.49-2.2.72.12 1.48.18 2.25.18 6.03 0 10.54-3.84 10.54-8.76S18.03 2.82 12 2.82Z\"/>","ActionSearch":"<circle cx=\"10.6\" cy=\"10.55\" r=\"7.5\" stroke-width=\"2.16\"/><path d=\"m16.1 16.05 5.15 5.15\" stroke-width=\"2.55\"/>","ActionMore":"<circle cx=\"4.8\" cy=\"12\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"12\" cy=\"12\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/><circle cx=\"19.2\" cy=\"12\" r=\"2\" fill=\"currentColor\" stroke=\"none\"/>","InviteMail":"<rect x=\"1.5\" y=\"4.25\" width=\"21\" height=\"15.5\" rx=\"3.8\" stroke-width=\"2.2\"/><path d=\"m3 6 7.3 5.6q1.7 1.3 3.4 0L21 6\" stroke-width=\"2.2\"/>"};
 // Фокус внутри теневого корня документ не называет — спрашиваем у корня.
 let SHADOW=null
@@ -78,6 +78,250 @@ const SKY={
  waves:skyIcon('<path d="M2.5 7c1.6 0 1.6 1.4 3.2 1.4S7.300 7 8.900 7s1.6 1.4 3.100 1.400S13.500 7 15.100 7s1.600 1.400 3.200 1.400S19.900 7 21.500 7M2.500 12c1.600 0 1.600 1.400 3.200 1.400S7.300 12 8.900 12s1.600 1.400 3.100 1.400 1.500-1.400 3.100-1.400 1.600 1.400 3.200 1.400S19.900 12 21.500 12M2.500 17c1.600 0 1.600 1.400 3.200 1.400S7.300 17 8.900 17s1.600 1.400 3.100 1.400 1.500-1.400 3.100-1.400 1.600 1.400 3.200 1.400S19.900 17 21.500 17"/>'),
  heart:skyIcon('<path d="M12 20.300 4.600 13.100a4.700 4.700 0 0 1 0-6.700 4.800 4.800 0 0 1 6.800 0l.6.600.6-.600a4.800 4.800 0 0 1 6.800 0 4.700 4.700 0 0 1 0 6.700z"/>'),
  orbit:skyIcon('<circle cx="12" cy="12" r="5"/><path d="M7.500 9.700C4.400 11.600 2.400 13.600 2.900 14.700c.8 1.800 7.300.6 12.400-2.100S22 6.900 21.100 5.300c-.6-1-3-.8-5.900.1"/>')
+}
+
+// The transport lives at the messenger level. Rows and library views only mirror it.
+function wirePlayback({root,signal,service,icon,get,day,now,duration,canPlay,haptic,announce,jump,finished,queue,gap,bottom}){
+ const bar=document.createElement('div')
+ bar.className='playBar'
+ bar.hidden=true
+ bar.setAttribute('role','region')
+ bar.setAttribute('aria-label','Воспроизведение')
+ const glyph=d=>'<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="'+d+'"/></svg>'
+ const start=glyph('M5.5 4.8Q5.5 2 8 3.4L20 10.6Q22.2 12 20 13.4L8 20.6Q5.5 22 5.5 19.2Z')
+ const pause=glyph('M5 5a2 2 0 0 1 2-2h1.2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zm8.8 0a2 2 0 0 1 2-2H17a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-1.2a2 2 0 0 1-2-2z')
+ const skip=glyph('M4 5q0-2 2-1l10 6.8V5a1.65 1.65 0 0 1 3.3 0v14a1.65 1.65 0 0 1-3.3 0v-5.8L6 20q-2 1-2-1Z')
+ const button=(name,label,body)=>'<button type="button" class="pb'+name+'" aria-label="'+label+'">'+body+'</button>'
+ const presets=[.5,1,1.5,2]
+ bar.innerHTML='<div class="pbRow"><div class="pbTransport">'+button('Prev','Предыдущий трек',skip)+
+   button('Toggle','Воспроизвести',start+pause)+button('Next','Следующий трек',skip)+'</div>'+
+   button('Info','Перейти к сообщению','<span class="pbThumb" hidden></span><span class="pbCaption"><strong></strong><span><i class="pbKind"></i><i class="pbShort"></i><time></time></span></span>')+
+   '<div class="pbActions">'+button('Rate','Скорость воспроизведения','<span>1×</span>')+button('Close','Закрыть плеер',icon('X',21))+'</div></div>'+
+   '<div class="pbLine"></div><input class="pbSeek" aria-label="Перемотка" type="range" min="0" max="1000" value="0">'+
+   '<div class="pbOptions glass" role="group" aria-label="Скорость воспроизведения" hidden><label>Скорость<output></output><input type="range" min="2" max="25" value="10" aria-label="Скорость воспроизведения"></label><div>'+
+   presets.map(n=>'<button type="button" value="'+n+'">'+n+'×</button>').join('')+'</div></div>'
+ root.prepend(bar)
+ const $=s=>bar.querySelector(s)
+ const toggle=$('.pbToggle'),seek=$('.pbSeek'),rate=$('.pbRate'),thumb=$('.pbThumb'),info=$('.pbInfo')
+ const menu=$('.pbOptions'),slider=$('.pbOptions input'),progress=$('.pbLine'),listeners=new Set()
+ let item=null,speed=1,generation=0,hold,held=false,scrubbing=false
+ const emit=()=>{for(const fn of listeners)fn(item)}
+ const total=()=>Number.isFinite(item.media.duration)&&item.media.duration>0?item.media.duration:item.file.duration||0
+ const mediaKind=f=>f.voice?'Голосовое сообщение':f.round?'Видеосообщение':f.mime.startsWith('video/')?'Видео':'Музыка'
+ function options(open){
+   clearTimeout(hold)
+   menu.hidden=!open
+   rate.setAttribute('aria-expanded',String(open))
+ }
+ function draw(){
+   if(!item)return
+   const {media}=item,playing=!media.paused&&!media.ended
+   bar.classList.toggle('playing',playing)
+   toggle.classList.toggle('on',playing)
+   if(toggle.getAttribute('aria-pressed')!==String(playing)){
+     toggle.setAttribute('aria-pressed',String(playing))
+     toggle.setAttribute('aria-label',playing?'Пауза':'Воспроизвести')
+   }
+   const end=total(),time=media.currentTime||0
+   if(!scrubbing)seek.value=end?1000*time/end:0
+   const shown=scrubbing?end*seek.value/1000:time
+   const stamp=duration(shown)+' из '+duration(Math.ceil(end))
+   seek.setAttribute('aria-valuetext',stamp)
+   progress.style.transform='scaleX('+seek.value/1000+')'
+   const line=$('.pbCaption time')
+   const text=scrubbing?stamp:item.when
+   if(line.textContent!==text)line.textContent=text
+   const label=media.playbackRate+'×'
+   if($('.pbRate span').textContent!==label||!rate.hasAttribute('title')){
+     $('.pbRate span').textContent=label
+     rate.title='Скорость '+label+' · Удерживайте для настройки'
+     rate.setAttribute('aria-label',rate.title)
+     $('output').textContent=label
+     slider.value=media.playbackRate*10
+     slider.setAttribute('aria-valuetext',label)
+     for(const b of menu.querySelectorAll('button'))b.setAttribute('aria-pressed',String(+b.value===media.playbackRate))
+   }
+   bar.classList.toggle('waiting',!media.paused&&media.readyState<3)
+   emit()
+ }
+ function setSpeed(n){
+   if(!item)return
+   try{item.media.playbackRate=n}catch{return announce('Эта скорость недоступна')}
+   if(!item.music)speed=n
+   draw()
+ }
+ function cycle(){
+   if(!item)return
+   const n=item.media.playbackRate
+   setSpeed(n<1?1:n<1.5?1.5:n<2?2:1)
+   haptic()
+ }
+ function stop(){
+   generation++
+   const prev=item
+   if(!prev)return
+   item=null
+   prev.events.abort()
+   scrubbing=false
+   options(false)
+   bar.hidden=true
+   const {media}=prev
+   media.pause()
+   if(media.readyState)media.currentTime=0
+   media.playbackRate=1
+   finished(prev)
+   if(prev.owned){
+     const url=media.src
+     media.removeAttribute('src');media.load()
+     if(url.startsWith('blob:'))URL.revokeObjectURL(url)
+   }
+   thumb.hidden=true
+   thumb.replaceChildren()
+   emit()
+ }
+ function error(active){
+   if(active!==item)return
+   stop()
+   announce('Не удалось воспроизвести файл')
+ }
+ async function resume(active){
+   if(!active||active!==item||!canPlay())return
+   try{await active.media.play()}catch(e){if(e.name!=='AbortError')error(active)}
+ }
+ function setTime(fraction){
+   if(!item)return
+   const current=item
+   const apply=()=>{
+     if(item!==current)return
+     if(total())current.media.currentTime=total()*Math.max(0,Math.min(1,fraction))
+     draw()
+   }
+   if(current.media.readyState)apply()
+   else current.media.addEventListener('loadedmetadata',apply,{once:true,signal:current.events.signal})
+ }
+ function startItem(room,m,media,owned){
+   const file=m.file,music=!file.voice&&file.mime.startsWith('audio/')
+   const author=get(m.author).name,kind=mediaKind(file)
+   const name=music?file.name.replace(/\.[^.]+$/,''):author
+   const when=day(m.ts)==='Сегодня'?now(m.ts):day(m.ts)+', '+now(m.ts)
+   const secondary=(music?author:kind)+' · '+when
+   $('.pbKind').textContent=(music?author:kind)+' · '
+   $('.pbShort').textContent=(file.round?'Кружок':file.voice?'Голосовое':music?author:kind)+' · '
+   const active=item={room,id:m.id,file,media,owned,music,when,events:new AbortController()}
+   $('.pbCaption strong').textContent=name
+   info.setAttribute('aria-label',name+', '+secondary+'. Перейти к сообщению')
+   const playlist=music?queue(room,m.id):[]
+   const i=playlist.findIndex(x=>x.id===m.id)
+   $('.pbPrev').hidden=$('.pbNext').hidden=i<0||playlist.length<2
+   $('.pbPrev').disabled=i<=0
+   $('.pbNext').disabled=i<0||i===playlist.length-1
+   media.playbackRate=music?1:speed
+   const on=(key,fn)=>media.addEventListener(key,fn,{signal:active.events.signal})
+   for(const event of ['playing','play','pause','timeupdate','loadedmetadata','durationchange','ratechange','waiting','seeked'])on(event,draw)
+   const complete=()=>{if(item===active&&!skipBy(1))stop()}
+   on('ended',complete)
+   // Some inline players report the final position and pause before dispatching ended.
+   if(file.round){
+     media.loop=false
+     const atEnd=()=>{
+       if(!media.seeking&&(media.ended||media.paused&&media.duration>0&&media.currentTime>=media.duration))complete()
+     }
+     on('timeupdate',atEnd)
+     on('pause',atEnd)
+     on('seeked',atEnd)
+   }
+   on('error',()=>error(active))
+   const follow=gap()<12
+   bar.hidden=false
+   if(follow)bottom()
+   draw()
+   return active
+ }
+ function skipBy(step){
+   if(!item?.music)return false
+   const list=queue(item.room,item.id),i=list.findIndex(m=>m.id===item.id)
+   if(i<0||!list[i+step])return false
+   audio(item.room,list[i+step])
+   return true
+ }
+ async function audio(room,m,fraction){
+   if(!m?.file||m.deleted||!canPlay(room,m))return
+   if(item?.room===room&&item.id===m.id&&item.file.id===m.file.id){
+     if(fraction!=null)setTime(fraction)
+     if(item.media.paused)return resume(item)
+     if(fraction==null)item.media.pause()
+     return
+   }
+   stop()
+   const key=generation,woken=wakePlayer()
+   let data
+   try{data=await service.blob(m.file)}catch{
+     woken.pause()
+     if(key===generation)announce('Не удалось загрузить аудио')
+     return
+   }
+   if(key!==generation||!canPlay(room,m)){woken.pause();return}
+   if(typeof data==='string'&&!/^data:audio\//i.test(data)){woken.pause();return announce('Файл недоступен')}
+   woken.pause()
+   const media=woken
+   media.src=typeof data==='string'?data:URL.createObjectURL(data)
+   const active=startItem(room,m,media,true)
+   media.defaultPlaybackRate=media.playbackRate
+   if(fraction!=null)setTime(fraction)
+   await resume(active)
+ }
+ function video(room,m,media){
+   if(!m?.file||m.deleted||!canPlay(room,m)){media.pause();return}
+   if(item?.media===media)return
+   stop()
+   startItem(room,m,media,false)
+ }
+ // Move the existing decoder, including its cursor and object URL, between surfaces.
+ function move(media,target){
+   if(item?.media!==media)return
+   const running=!media.paused
+   if(target){
+     target.replaceWith(media)
+     thumb.hidden=true
+     item.owned=false
+   }else{
+     media.controls=false
+     thumb.hidden=false
+     thumb.replaceChildren(media)
+     item.owned=true
+   }
+   if(running)resume(item)
+ }
+ toggle.onclick=()=>{if(item?.media.paused)resume(item);else item?.media.pause()}
+ $('.pbClose').onclick=stop
+ $('.pbPrev').onclick=()=>skipBy(-1)
+ $('.pbNext').onclick=()=>skipBy(1)
+ info.onclick=()=>{if(item)jump(item.room,item.id)}
+ seek.oninput=()=>setTime(seek.value/1000)
+ seek.onpointerdown=e=>{scrubbing=true;seek.setPointerCapture(e.pointerId)}
+ seek.onlostpointercapture=()=>{scrubbing=false;draw()}
+ rate.onpointerdown=e=>{
+   if(e.button!==0)return
+   held=false
+   hold=setTimeout(()=>{held=true;haptic();options(true)},420)
+ }
+ rate.onpointerleave=rate.onpointercancel=rate.onpointerup=()=>clearTimeout(hold)
+ rate.oncontextmenu=e=>{e.preventDefault();held=true;options(true)}
+ rate.onclick=e=>{
+   if(held&&e.detail){held=false;return}
+   if(!menu.hidden)options(false)
+   else cycle()
+ }
+ rate.onkeydown=e=>{if(e.key==='ArrowDown'){e.preventDefault();options(true);slider.focus()}}
+ slider.oninput=()=>setSpeed(+slider.value/10)
+ menu.onclick=e=>{if(e.target.matches('button')){setSpeed(+e.target.value);options(false)}}
+ root.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!rate.contains(e.target))options(false)},{capture:true,signal})
+ root.addEventListener('keydown',e=>{
+   if(!menu.hidden&&e.key==='Escape'){e.preventDefault();e.stopPropagation();options(false);rate.focus()}
+ },{capture:true,signal})
+ signal.addEventListener('abort',()=>{stop();listeners.clear();bar.remove()},{once:true})
+ return {stop,cycle,audio,video,current:()=>item,listen(fn){listeners.add(fn);return ()=>listeners.delete(fn)},
+   detach:media=>move(media,null),attach:move}
 }
 
 // One ephemeral session per mount. Message drafts, filenames and audio never enter a pulse.
@@ -364,7 +608,7 @@ function wireChatGestures({root,signal,icon,reduced,rails,pager,allowReply,allow
  const translate=(node,x,y=0)=>{node.style.transform='translate3d('+x+'px,'+y+'px,0)'}
  const clamp=(n,max)=>Math.max(0,Math.min(n,max))
  function bubbleAt(node){
-   return node.closest('input,textarea,button:not(.media),a,audio,video,[contenteditable]')?null:node.closest('.bub')
+   return node.closest('input,textarea,button:not(.media,.roundNote),a,audio,video,[contenteditable]')?null:node.closest('.bub')
  }
  function sameTap(e,b){
    return tap&&b&&b.closest('[data-mid]').dataset.mid===tap.key&&
@@ -387,7 +631,7 @@ function wireChatGestures({root,signal,icon,reduced,rails,pager,allowReply,allow
  }
  function inspect(e){
    const el=e.target
-   if(el.closest('.fdLayer,.chatKinds,.themeStage,.profileScreen,.callMount,input,textarea,a,video,audio,[contenteditable],.mic,.recordArea'))return
+   if(el.closest('.fdLayer,.chatKinds,.themeStage,.profileScreen,.callMount,.roundDial,input,textarea,a,video,audio,[contenteditable],.mic,.recordArea'))return
    const shelf=el.closest('.inbox>.invShelf')
    const feed=el.closest('.feed'),scroll=shelf?shelf.parentElement.querySelector('.rows'):el.closest('.scroll'),panel=el.closest('.panelTop')&&!el.closest('button')&&el.closest('.panel')
    if(!scroll&&!panel)return
@@ -727,10 +971,42 @@ function staffMatch(u,q,match){
  return match(u.name,query)||match(handle,query)||match(u.staffCode,query)
 }
 
-async function staffCopy(value,allowExternal,notify){
- if(!value)return
- try{await copyOut(value);notify('Скопировано')}
- catch{notify('Не удалось скопировать')}
+// One in-flight confirmation per messenger. Ignore a late write after navigation or another tap.
+function wireClipboard({root,signal,allowExternal,announce}){
+ let clear
+ signal.addEventListener('abort',()=>clear?.(),{once:true})
+ return async function copyText(button,value,notify=announce,done){
+   if(!value||signal.aborted)return
+   clear?.()
+   const mark=button.querySelector('.copyGlyph')
+   const status=document.createElement('span')
+   status.className='copyStatus'
+   status.setAttribute('role','status')
+   ;(button.closest('[role=dialog],.profileScreen')||root).append(status)
+   let timer
+   function reset(){
+     clearTimeout(timer)
+     mark.classList.remove('copied')
+     status.remove()
+     if(clear===reset)clear=null
+   }
+   clear=reset
+   const current=()=>clear===reset&&root.contains(button)&&!button.closest('[inert],[hidden]')
+   let error
+   try{
+     await copyOut(value)
+   }catch{error='Не удалось скопировать'}
+   if(clear!==reset)return
+   if(!current())return reset()
+   if(error){reset();notify(error);return}
+   mark.classList.add('copied')
+   status.textContent='Скопировано'
+   timer=setTimeout(()=>{
+     const visible=current()
+     reset()
+     if(visible)done?.()
+   },1200)
+ }
 }
 
 // Keep the button mounted through tab changes, polling and username edits.
@@ -745,7 +1021,7 @@ function updateAccountButton(button,user,ava){
  if(button._avatar!==content){button.innerHTML=content;button._avatar=content}
 }
 
-function accountDialog({dialog,db,me,get,esc,icon,ava,root,act,announce,allowExternal=false}){
+function accountDialog({dialog,db,me,get,esc,icon,ava,root,act,announce,copyText}){
  const user=get(me)
  const handle=String(user.username||'').replace(/^@/,''),code=String(user.staffCode??'')
  const heading=ava(user,46)+'<span class="col"><strong class="ell">'+esc(user.name)+'</strong>'+
@@ -762,7 +1038,7 @@ function accountDialog({dialog,db,me,get,esc,icon,ava,root,act,announce,allowExt
  const form=root.querySelector('.accountForm'),input=form.querySelector('input'),save=form.querySelector('.accountSave')
  const error=form.querySelector('.accountError'),help=form.querySelector('.accountHelp'),copy=form.querySelector('[data-account="copy"]')
  let saving=false
- if(copy)copy.onclick=()=>staffCopy(code,allowExternal,t=>{if(form.isConnected)announce(t)})
+ if(copy)copy.onclick=()=>copyText(copy,code)
  const problem=text=>{
    error.textContent=text;error.hidden=!text;help.hidden=!!text
    input.setAttribute('aria-invalid',String(!!text))
@@ -840,29 +1116,53 @@ function invitationMessages({messages,get,ava,icon,day,now,esc,type,duration,emp
     const first=!same(prev,m),tail=!same(m,messages[i+1]),f=m.file
     const author=first?'<b><bdi>'+esc(user.name)+'</bdi></b>':''
     const file=f?'<div class="invFile">'+icon(f.voice?'Mic':type(f)==='image'?'Image':type(f)==='video'?'HubVideo':'FileText',18)+
-      esc(f.voice?'Голосовое · '+duration(Math.round(f.duration||0)):f.name||'Вложение')+'</div>':''
+      esc(f.round?'Видеосообщение · '+duration(Math.ceil(f.duration)):f.voice?'Голосовое · '+duration(Math.round(f.duration||0)):f.name||'Вложение')+'</div>':''
     return date+'<div class="invMsg'+(first?' start':'')+(tail?' tail':'')+'">'+
-      (tail?ava(user,32):'')+'<div class="bub">'+author+file+'<span class="words" dir="auto">'+esc(m.text)+'</span><time>'+now(m.ts)+'</time></div></div>'
+      (tail?ava(user,32):'')+'<div class="bub">'+author+file+'<span class="words" dir="auto">'+messageText(m.text,esc,false)+'</span><time>'+now(m.ts)+'</time></div></div>'
   }).join('')||empty('В группе пока нет сообщений','MessageCircle')
 }
 
-function messageLinks(m){
-   const urls=new Map()
-   for(const text of [m.text,m.caption,m.file?.caption]){
-     if(!text)continue
-     for(let raw of String(text).match(/https?:\/\/[^\s<>"'«»“”]+/gi)||[]){
-       raw=raw.replace(/[.,!?:;…]+$/,'')
-       const extra=raw.split(')').length-raw.split('(').length
-       if(extra>0)raw=raw.slice(0,raw.length-Math.min(extra,raw.match(/\)*$/)[0].length))
-       try{
-         const u=new URL(raw)
-         if(['http:','https:'].includes(u.protocol)&&!u.username&&!u.password)urls.set(u.href,u)
-       }catch{}
-     }
+// Keep the original spelling in the bubble and use only parsed HTTP(S) destinations.
+function* messageURLs(text){
+ for(const hit of text.matchAll(/https?:\/\/[^\s<>"'«»“”‘’]+/gi)){
+   if(hit.index&&/[\p{L}\p{N}_]/u.test(text[hit.index-1]))continue
+   const raw=hit[0],authority=raw.match(/^https?:\/\/([^/?#]+)/i)?.[1]
+   if(!authority||authority.includes('@')||/[\\\u0000-\u001f\u007f]/.test(raw))continue
+   // Drop surrounding punctuation, but keep balanced brackets in paths and IPv6 hosts.
+   const surplus={')':raw.split(')').length-raw.split('(').length,']':raw.split(']').length-raw.split('[').length,'}':raw.split('}').length-raw.split('{').length}
+   let end=raw.length
+   while(end){
+     const c=raw[end-1]
+     if(surplus[c]>0)surplus[c]--
+     else if(!/[.,!?:;…]/.test(c))break
+     end--
    }
-   return [...urls.values()]
+   const label=raw.slice(0,end)
+   let url
+   try{url=new URL(label)}catch{continue}
+   if(['http:','https:'].includes(url.protocol)&&!url.username&&!url.password)yield {start:hit.index,label,url}
  }
-function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,announce,haptic,stopTrack,allowExternal=false}){
+}
+function messageLinks(m){
+ const urls=new Map()
+ for(const text of [m.text,m.caption,m.file?.caption]){
+   if(text)for(const {url} of messageURLs(String(text)))urls.set(url.href,url)
+ }
+ return [...urls.values()]
+}
+function messageText(text,esc,allowExternal=true){
+ text=String(text??'')
+ let html='',cursor=0
+ for(const {start,label,url} of messageURLs(text)){
+   html+=esc(text.slice(cursor,start))
+   html+=allowExternal?
+     '<a class="messageLink cursor-interaction" href="'+esc(url.href)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">'+esc(label)+'</a>':
+     '<span class="messageLink">'+esc(label)+'</span>'
+   cursor=start+label.length
+ }
+ return html+esc(text.slice(cursor))
+}
+function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,haptic,playback,roomId,allowExternal=false}){
  const tabs={media:'Медиа',files:'Файлы',music:'Музыка',voice:'Голосовые',links:'Ссылки'}
  const empty={media:'Пока нет фото и видео',files:'Пока нет файлов',music:'Пока нет музыки',voice:'Пока нет голосовых',links:'Пока нет ссылок'}
  const keyOf={image:'media',video:'media',file:'files',audio:'music',voice:'voice'}
@@ -873,7 +1173,7 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
  const original=id=>action('jump:'+id,'К сообщению',icon('ChevronRight',18),'shJump')
  const events=new AbortController(),listen=(target,name,fn)=>target.addEventListener(name,fn,{signal:events.signal})
  const opened=new Set(),downloads=new Map()
- let selected='media',manual=false,groups={},byId=new Map(),painted='',player=null,viewer=null,dead=false
+ let selected='media',manual=false,groups={},byId=new Map(),painted='',playingRow=null,viewer=null,dead=false
  const keys=Object.keys(tabs)
  el.innerHTML='<div class="shTabs" role="tablist" aria-label="Общие материалы">'+
    '<i class="tabLens" aria-hidden="true"><canvas></canvas></i><div class="tabItems">'+
@@ -977,95 +1277,59 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
    body.querySelectorAll('img,video').forEach(detach)
  }
 
- function trackLength(p){
-   const length=p.a?.duration
-   return Number.isFinite(length)&&length>0?length:byId.get(p.id)?.file?.duration||0
- }
- function seekTo(p,fraction){
-   const total=trackLength(p)
-   if(p.a.readyState>0&&total>0){p.a.currentTime=fraction*total;p.seek=null}
-   else p.seek=fraction
- }
- function syncAudio(){
-   if(!player)return
-   const {id,a}=player,row=$('[data-aid="'+id+'"]')
-   if(!row)return
-   const ctrl=$('.shListen',row),seek=$('input',row),active=!!a&&!a.paused
-   const total=trackLength(player)
+ // The library mirrors the messenger player. Its rows can go away while a track plays.
+ function paintSound(row,track){
+   const ctrl=$('.shListen',row),seek=$('input',row),a=track?.media
+   const active=!!a&&!a.paused&&!a.ended
+   const total=Number.isFinite(a?.duration)&&a.duration>0?a.duration:byId.get(+row.dataset.aid)?.file?.duration||0
    const time=a?.currentTime||0,progress=total?Math.min(time/total,1):0
    if(ctrl.getAttribute('aria-pressed')!==String(active)){
      ctrl.setAttribute('aria-pressed',String(active));ctrl.setAttribute('aria-label',active?'Пауза':'Воспроизвести')
      ctrl.innerHTML=icon(active?'Pause':'Play',18)
    }
-   ctrl.toggleAttribute('data-busy',!a)
+   ctrl.toggleAttribute('data-busy',!!track&&!a)
    seek.value=Math.round(progress*1000)
    seek.style.setProperty('--played',progress*100+'%')
    seek.setAttribute('aria-valuetext',stamp(time)+' из '+stamp(total))
    $('small',row).textContent=time||active?stamp(time):stamp(Math.round(total))
  }
- function stopAudio(){
-   const p=player
-   if(!p)return
-   p.a?.pause();syncAudio();player=null
-   $('[data-aid="'+p.id+'"] .shListen')?.removeAttribute('data-busy')
-   detach(p.a)
+ function syncAudio(){
+   if(dead)return
+   const track=playback.current()
+   const row=track&&track.room===roomId()&&byId.get(track.id)?.file?.id===track.file.id?
+     $('[data-aid="'+track.id+'"]',body):null
+   if(playingRow&&playingRow!==row&&body.contains(playingRow))paintSound(playingRow,null)
+   playingRow=row
+   if(row)paintSound(row,track)
  }
+ const unsubscribe=playback.listen(syncAudio)
  function pause(){
-   if(player&&!player.a)stopAudio()
-   player?.a?.pause();viewer?.node.querySelector('video')?.pause()
-   syncAudio()
+   viewer?.node.querySelector('video')?.pause()
  }
- async function sound(m,fraction=null){
-   const id=m.id
-   if(player?.id===id&&!player.a){
-     if(fraction!==null)player.seek=fraction
-     else stopAudio()
-     return
-   }
-   if(player?.id!==id){
-     stopAudio();stopTrack?.()
-     const p=player={id,a:null,file:m.file.id,seek:fraction}
-     syncAudio()
-     const woken=wakePlayer()
-     let src
-     try{src=await source(m.file,()=>player===p)}
-     catch(e){if(player===p){stopAudio();throw e}return}
-     if(!src||player!==p)return release(src)
-     woken.pause()
-     const a=p.a=woken
-     a.preload='metadata'
-     a.ontimeupdate=a.onplay=a.onpause=a.onended=a.ondurationchange=()=>{if(player===p)syncAudio()}
-     a.onloadedmetadata=()=>{
-       if(player!==p)return
-       if(p.seek!==null)seekTo(p,p.seek)
-       syncAudio()
-     }
-     a.onerror=()=>{if(player===p){stopAudio();announce('Не удалось воспроизвести запись')}}
-     a.src=src;syncAudio()
-   }
-   const p=player,a=p.a
-   if(fraction!==null){
-     seekTo(p,fraction)
-     syncAudio();return
-   }
-   if(!a.paused){a.pause();syncAudio();return}
-   stopTrack?.()
-   try{await a.play()}catch(e){if(player===p&&e.name!=='AbortError')announce('Не удалось начать воспроизведение')}
-   syncAudio()
+ async function sound(m,fraction){
+   const rid=roomId()
+   if(!dead&&rid)await playback.audio(rid,m,fraction)
  }
 
  function closePreview(){
    if(!viewer)return false
    const {node,trigger}=viewer
    viewer=null
-   detach($('img,video',node));node.remove()
+   const media=$('img,video',node)
+   if(media){
+     media.onplay=media.onerror=null
+     // A playing video takes its URL with it. Other previews are owned here.
+     if(playback.current()?.media===media)playback.detach(media)
+     else detach(media)
+   }
+   node.remove()
    rail.inert=body.inert=false
    if(!dead&&trigger.isConnected)trigger.focus({preventScroll:true})
    return true
  }
  async function view(m,trigger){
-   closePreview();pause();stopTrack?.()
-   const video=type(m.file)==='video'
+   closePreview()
+   const rid=roomId(),video=type(m.file)==='video'
    const node=document.createElement('div')
    const current=viewer={node,id:m.id,file:m.file.id,trigger}
    node.className='shViewer';node.setAttribute('role','dialog');node.setAttribute('aria-modal','true')
@@ -1080,8 +1344,13 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
      const src=await source(m.file,()=>viewer===current)
      if(!src||viewer!==current)return release(src)
      const media=document.createElement(video?'video':'img')
-     if(video){media.controls=true;media.playsInline=true;media.preload='metadata'}
-     else media.alt=m.file.name
+     if(video){
+       media.controls=true;media.playsInline=true;media.preload='metadata'
+       media.onplay=()=>{
+         if(dead||viewer!==current||!rid||rid!==roomId()||byId.get(m.id)?.file?.id!==m.file.id)return media.pause()
+         playback.video(rid,m,media)
+       }
+     }else media.alt=m.file.name
      media.onerror=()=>{if(viewer===current){detach(media);$('.shStage',node).textContent='Не удалось открыть файл'}}
      media.src=src
      $('.shStage',node).replaceChildren(media)
@@ -1125,8 +1394,7 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
    }
    for(const k of opened)if(!byId.has(k))opened.delete(k)
    if(viewer&&byId.get(viewer.id)?.file?.id!==viewer.file)closePreview()
-   if(player&&byId.get(player.id)?.file?.id!==player.file)stopAudio()
-   if(!manual&&!player&&!viewer){
+   if(!manual&&!playingRow&&!viewer){
      const first=keys.find(k=>groups[k].length)||'media'
      if(first!==selected){selected=first;lens.select(keys.indexOf(first),false)}
    }
@@ -1136,7 +1404,7 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
    manual=true
    if(selected===k)return
    const lifted=rail.classList.contains('isLifting')
-   stopAudio();selected=k;lens.select(keys.indexOf(k),true);render()
+   selected=k;lens.select(keys.indexOf(k),true);render()
    if(!lifted)haptic?.()
  }
  async function activate(control){
@@ -1144,7 +1412,7 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
    if(act==='tab')return select(key)
    if(act==='close')return closePreview()
    if(!m)return
-   if(act==='jump'||act==='link'){closePreview();pause();return jump(m.id)}
+   if(act==='jump'||act==='link'){closePreview();return jump(m.id)}
    if(act==='save')return save(m)
    if(act==='view')return view(m,control)
    if(act==='play')return sound(m)
@@ -1184,7 +1452,7 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
    e.preventDefault();select(keys[to]);options[to].focus()
  })
  function destroy(){
-   dead=true;events.abort();resize.disconnect();clearTiles();stopAudio();closePreview()
+   dead=true;unsubscribe();events.abort();resize.disconnect();clearTiles();closePreview()
    downloads.forEach((timer,src)=>{clearTimeout(timer);release(src)})
    downloads.clear();byId.clear();opened.clear();groups={};painted=''
    el.replaceChildren()
@@ -1468,8 +1736,8 @@ async function profilePicture(file){
 
 // An employee has one profile, regardless of which section opened it.
 // Browsing it never marks a thread read or creates an empty conversation.
-function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,summary,type,day,now,bytes,duration,motion,signal,
-  stopTrack,announce,haptic,fail,allowExternal,canCall,select,dial,saveContact,openThread,themePicker,searchThread,clearThread,onReturn}){
+function wirePerson({root,copyText,service,host,getData,icon,esc,btn,ava,role,lastSeen,summary,type,day,now,bytes,duration,motion,signal,
+  playback,announce,haptic,fail,allowExternal,canCall,select,dial,saveContact,openThread,themePicker,searchThread,clearThread,onReturn}){
  let page,uid,actor,library,layer,session=0,lastBatch='',archive=[],records=[],version='',origin,actionBusy=false,token=0,before=0,hintTimer,fromChat=false
  const $=s=>page?.querySelector(s)
  const data=()=>getData()
@@ -1488,7 +1756,7 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
    if(!page)return
    const old=page,focus=origin,lib=library
    session++;token++;editor=null;clearTimeout(hintTimer)
-   lib?.pause();library=null;page=null;uid=null;origin=null;version=lastBatch=''
+   library=null;page=null;uid=null;origin=null;version=lastBatch=''
    records=[];archive=[];actionBusy=false;layer='';before=0
    old.inert=true
    if(old.classList.contains('directoryProfile'))select(null)
@@ -1497,7 +1765,7 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
    const anim=animate&&motion(old,[{transform:old.style.transform||'translateX(0)'},{transform:'translateX(102%)'}],270)
    const done=finishExit=()=>{
      if(finishExit!==done)return
-     finishExit=null;old.remove();lib?.destroy()
+     finishExit=null;lib?.destroy();old.remove()
      if(animate&&!forTheme&&!page&&!root.querySelector('.tsActive')&&focus?.isConnected&&!focus.closest('[inert]'))focus.focus({preventScroll:true})
    }
    if(!signal.aborted&&!forTheme)onReturn()
@@ -1521,7 +1789,8 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
    return true
  }
  function contactMarkup(user){
-   const line=(k,title,val)=>control(k,'Скопировать · '+title+' · '+val,'<span>'+title+'</span><b>'+esc(val)+'</b>'+icon('Copy',18),'profileDataLine')
+   const glyph=icon('Copy',18)
+   const line=(k,title,val)=>control(k,'Скопировать · '+title+' · '+val,'<span>'+title+'</span><b>'+esc(val)+'</b>'+glyph,'profileDataLine')
    const handle=String(user.username||'').trim().replace(/^@/,''),code=String(user.staffCode??'')
    return (handle?line('username','Имя пользователя','@'+handle):'')+(code?line('staffCode','Код сотрудника',code):'')+
      (user.contact?.note?'<div class="profileDataLine personNote"><span>Личная заметка</span><b>'+esc(user.contact.note)+'</b></div>':'')
@@ -1746,7 +2015,7 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
    release()
    openThread(id,rid,mid).catch(fail)
  }
- async function action(key){
+ async function action(key,button){
    if(!page||actionBusy)return
    const gen=session,user=person(),r=room()
    switch(key){
@@ -1767,7 +2036,8 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
       library.pause();await dial(uid,key);return
     case 'staffCode':case 'username':{
       const value=key==='staffCode'?String(user.staffCode??''):user.username?'@'+user.username.replace(/^@/,''):''
-      return staffCopy(value,allowExternal,t=>{if(session===gen)hint(t)})
+      $('.profileHint').hidden=true
+      return copyText(button,value,hint)
     }
     case 'confirmClear':{
       if(!r||layer!=='clear'||!before)return
@@ -1809,13 +2079,13 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
  function open(id,fromThread=false,source=focusedNode()){
    if(!data()?.users.some(u=>u.id===id)||data().me===id)return
    const base=root.querySelector('.layout'),directory=base.dataset.view==='contacts'
-   if(page){
+   const replacing=!!page
+   if(replacing){
      if(!directory||actionBusy||!base.querySelector('.hubDetail').clientWidth)return
      if(uid===id)return
      release()
    }
    actor=data().me;uid=id;fromChat=fromThread;session++;origin=source
-   stopTrack()
    // The sidebar and the dock remain usable while this detail is visible.
    if(!directory){
      covered=base.querySelector('.groupProfile:not([inert])')||base.querySelector('main')
@@ -1842,14 +2112,14 @@ function wirePerson({root,service,host,getData,icon,esc,btn,ava,role,lastSeen,su
      if(e.target===$('.profileShade')&&!actionBusy)dismiss()
      if(!node)return
      e.stopPropagation()
-     action(node.dataset.profile).catch(err=>{if(page)hint(err?.message||'Действие недоступно')})
+     action(node.dataset.profile,node).catch(err=>{if(page)hint(err?.message||'Действие недоступно')})
    }
    el.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();back()}}
    edge(el)
-   library=wireShared({el:$('.personLibrary'),service,icon,esc,btn,day,now,bytes,duration,type,jump:go,fail:e=>hint(/[а-яё]/i.test(e?.message||'')?e.message:'Не удалось открыть вложение'),announce:hint,haptic,stopTrack,allowExternal})
+   library=wireShared({el:$('.personLibrary'),service,icon,esc,btn,day,now,bytes,duration,type,jump:go,fail:e=>hint(/[а-яё]/i.test(e?.message||'')?e.message:'Не удалось открыть вложение'),haptic,playback,roomId:()=>room()?.id,allowExternal})
    update()
    $('.profileBack').focus({preventScroll:true})
-   motion(el,[{transform:'translateX(100%)'},{transform:'none'}],290)
+   if(!replacing)motion(el,[{transform:'translateX(100%)'},{transform:'none'}],290)
  }
  signal.addEventListener('abort',()=>release(),{once:true})
  return {open,back,active,update,release,renderActions,pause:()=>library?.pause()}
@@ -2563,10 +2833,10 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
  const layout=$('.layout'),pane=$('.hubPane'),nav=$('.hubTabs'),dock=$('.hubDock'),account=$('.accountDock'),detail=$('.hubDetail')
  let selected=null
  function markContact(){
-   const previous=pane.querySelector(':is(.hubPerson,.favorite)[aria-current=true]')
-   const candidates=selected?$$('.hubPerson,.favorite',pane).filter(el=>el.dataset.action==='contact:'+selected.id):[]
+   const previous=pane.querySelector('.hubPerson[aria-current=true]')
+   const candidates=selected?$$('.hubPerson',pane).filter(el=>el.dataset.action==='contact:'+selected.id):[]
    const active=candidates.find(el=>el.dataset.call===selected?.stamp)
-     ||candidates.find(el=>el.classList.contains('hubPerson'))||candidates[0]
+     ||candidates[0]
    if(active===previous)return
    previous?.removeAttribute('aria-current')
    active?.setAttribute('aria-current','true')
@@ -2574,6 +2844,7 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
  // Only lock the list when the detail actually covers it. The CSS
  // container query controls both layout and focus after a rotation.
  function resize(){
+   settleSection()
    if(!selected)return
    const compact=!detail.clientWidth
    if(compact&&(dock.contains(focusedNode())||pane.contains(focusedNode()))){
@@ -2626,16 +2897,17 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
  callFilter.setAttribute('role','group')
  callFilter.setAttribute('aria-label','Показать звонки')
  callFilter.innerHTML='<i class="tabLens filterLens" aria-hidden="true"><canvas></canvas></i><div class="tabItems">'+
-   btn('filterLog:all','Все звонки','Все')+btn('filterLog:missed','Пропущенные','Пропущенные<b hidden></b>')+'</div>'
+   btn('filterLog:all','Все звонки','<span>Все</span>')+btn('filterLog:missed','Пропущенные','Пропущенные<b hidden></b>')+'</div>'
  const filterThumb=wireTabLens({nav:callFilter,signal,haptic,initial:0,scrollable:true})
  const segments=$$('button',callFilter),badge=$('b',callFilter)
- const favorites=document.createElement('section'),callRows=document.createElement('div')
+ const callTop=document.createElement('div'),callRows=document.createElement('div')
  const micRow=document.createElement('div')
  micRow.className='micRow';micRow.hidden=true
  micRow.innerHTML=btn('micAccess','Разрешить микрофон',icon('Mic',20)+'<span>Разрешить микрофон</span>'+icon('ChevronRight',16),'micAsk glass')
- favorites.className='favs'
+ callTop.className='callTop'
+ callTop.append(callFilter)
  callRows.className='callRows'
- let lastFavorites='',order='name'
+ let order='name'
 
  const enabled=(uid,kind='audio')=>!!(host.onCall&&host.canCall?.(uid,kind)&& (kind!=='video'||host.canVideo?.(uid)))
  const mark=(tab,n)=>{
@@ -2645,10 +2917,108 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
    if(badge.textContent!==value){badge.textContent=value;if(n>0)motion(badge,[{transform:'scale(.64)'},{transform:'scale(1.09)',offset:.7},{transform:'none'}],275)}
    badge.hidden=!(n>0)
  }
+ // Share only the two moving surfaces between sections. Labels and controls
+ // stay in their native layout, including horizontally scrolled folders.
+ const reducedTabs=matchMedia('(prefers-reduced-motion: reduce)')
+ const inbox=$('.inbox')
+ let moving=[],skin,tail
+ function settleSection(){
+   for(const a of moving)a.cancel()
+   moving=[]
+   skin?.remove();tail?.remove()
+   skin=tail=null
+ }
+ function readRail(section){
+   const rail=$(section==='chats'?'.folderScroll':section==='calls'?'.callFilter':'.contactFilter',section==='chats'?inbox:pane)
+   if(!rail||rail.closest('.hubScroll')?.scrollTop>4)return
+   // On a quick reversal start at the currently painted edges.
+   const surface=skin||rail,box=surface.getBoundingClientRect()
+   if(!box.width)return
+   const selection=skin?skin.firstElementChild:$('[aria-pressed=true]',rail)
+   const pill=selection?.getBoundingClientRect()
+   const side=tail||$('.folderNew,.orderLabel',rail.parentElement)
+   const all=$('.tabItems button:first-child > span',rail)
+   const label=all?.getBoundingClientRect()
+   return {rail,box,side,button:side?.getBoundingClientRect(),alpha:side?+getComputedStyle(side).opacity:0,
+     all,label:label?.left>=box.left&&label.right<=box.right?label:null,
+     pill:pill?.width&&pill.left>=box.left-1&&pill.right<=box.right+1?pill:null}
+ }
+ function glideSection(before,direction){
+   const dest=view==='chats'?inbox:pane
+   if(!dest.clientWidth||displayed==='external')return
+   function play(el,frames,duration,extra){
+     const a=motion(el,frames,duration,extra)
+     if(a)moving.push(a)
+     return a
+   }
+   const after=readRail(view)
+   const fade=(el,dx,ms,opacity=.18)=>play(el,[
+     {opacity,transform:'translateX('+direction*dx+'px)'},{opacity:1,transform:'none'}
+   ],ms)
+   // Search, back, divider and dock stay stationary. Only changed content enters.
+   fade($('h1',dest),7,215)
+   fade($('.listAction svg,.newChat svg',dest),4,210)
+   fade($('.editRooms',dest),3,225)
+   fade($('.invShelf',dest),10,250)
+   const rows=fade($('.rows,.callRows,.contactRows',dest),14,290,.38)
+   const tidy=a=>{if(moving.includes(a))settleSection()}
+   if(!before||!after||Math.abs(after.box.top-before.box.top)>5||Math.abs(after.box.left-before.box.left)>1){
+     if(after)fade($('.tabItems',after.rail),7,240)
+     if(rows)rows.onfinish=()=>tidy(rows)
+     return
+   }
+   const {rail,box,pill,side,all,label}=after
+   const parent=rail.parentElement.getBoundingClientRect()
+   const place=(el,rect)=>{
+     el.style.cssText='left:'+(rect.left-parent.left)+'px;top:'+(rect.top-parent.top)+'px;width:'+rect.width+'px;height:'+rect.height+'px'
+     el.setAttribute('aria-hidden','true')
+     rail.before(el)
+   }
+   // The auxiliary circle folds into the widening edge, and separates on return.
+   if(before.button?.width&&before.alpha&&!side){
+     tail=document.createElement('span')
+     tail.className='railTail glass'
+     tail.innerHTML=$(':scope > svg,:scope > span > svg',before.side)?.outerHTML||''
+     place(tail,before.button)
+     play(tail,[{opacity:before.alpha,transform:'none'},{opacity:0,transform:'scale(.56)'}],115,{fill:'forwards'})
+   }else if(side&&before.alpha<1){
+     play(side,[{opacity:before.alpha,transform:'scale('+(before.alpha*.35+.65)+')'},{opacity:1,transform:'none'}],230,{delay:50,fill:'backwards'})
+   }else if(side)fade($(':scope > svg,:scope > span > svg',side),4,190)
+   skin=document.createElement('div')
+   skin.className='railSkin glass'
+   place(skin,box)
+   const timing={easing:'cubic-bezier(.22,.76,.23,1)',fill:'both'}
+   const width=rect=>({width:rect.width+'px'})
+   const travel=play(skin,[width(before.box),width(box)],325,timing)
+   if(before.pill||pill){
+     const thumb=document.createElement('i')
+     skin.append(thumb)
+     const edge=r=>({...width(r||pill||before.pill),left:((r||pill||before.pill).left-box.left)+'px',opacity:r?1:0})
+     play(thumb,[edge(before.pill),edge(pill)],325,timing)
+   }
+   // «Все» is shared by all three sections. Match the text itself, since
+   // the badges and the surrounding buttons have different intrinsic widths.
+   if(before.label&&label){
+     const dx=before.label.left-label.left
+     play(all,[{transform:'translateX('+dx+'px)'},{transform:'none'}],325,timing)
+     play($('b',all.parentElement),[{opacity:0,transform:'translateX('+dx+'px)'},{opacity:1,transform:'none'}],325,timing)
+   }else fade(all,6,245)
+   if(travel)travel.onfinish=()=>tidy(travel)
+   else settleSection()
+ }
+ // An immediate gesture always belongs to the real controls, never the motion layer.
+ const interrupt=e=>{
+   if(moving.length&&(inbox.contains(e.target)||pane.contains(e.target)))settleSection()
+ }
+ for(const type of ['pointerdown','keydown','scroll'])layout.addEventListener(type,interrupt,{capture:true,passive:true,signal})
+ reducedTabs.addEventListener('change',settleSection,{signal})
  function showTab(next,animate=true){
    const i=tabs.findIndex(([key])=>key===next)
    if(i<0)return
    const prev=tabs.findIndex(([key])=>key===view),before=view
+   const glide=animate&&before!==next&&!reducedTabs.matches
+   const from=glide&&readRail(before)
+   if(before!==next||!animate)settleSection()
    if(before!==next){
      if(before==='calls')filterThumb.reset()
      if(before==='contacts')contactThumb.reset()
@@ -2667,14 +3037,7 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
    thumb.select(i,animate,start)
    $$('.hubTab',nav).forEach(el=>el.setAttribute('aria-current',el.dataset.tab===view?'page':'false'))
    render()
-   if(animate&&before!==next){
-     const x=prev<i?19:-19
-     const dest=view==='chats'?$('.inbox'):pane
-     if(dest.clientWidth<layout.clientWidth-1){
-       // A tablet changes the contents of the rail, never the divider or dock.
-       motion(dest,[{opacity:.68},{opacity:1}],180)
-     }else motion(dest,[{opacity:.42,transform:'translateX('+x+'px)'},{opacity:1,transform:'none'}],235)
-   }
+   if(glide)glideSection(from,prev<i?1:-1)
  }
  function update(unread){
    mark('chats',unread)
@@ -2694,7 +3057,7 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
  contactFilter.setAttribute('role','group')
  contactFilter.setAttribute('aria-label','Показать контакты')
  contactFilter.innerHTML='<i class="tabLens filterLens" aria-hidden="true"><canvas></canvas></i><div class="tabItems">'+
-   ['Все','В сети'].map((text,i)=>'<button type="button" data-directory="'+i+'">'+text+'<b></b></button>').join('')+'</div>'
+   ['Все','В сети'].map((text,i)=>'<button type="button" data-directory="'+i+'"><span>'+text+'</span><b></b></button>').join('')+'</div>'
  const contactThumb=wireTabLens({nav:contactFilter,signal,haptic,initial:0,scrollable:true})
  const filters=$$('button',contactFilter)
  let onlineOnly=false
@@ -2763,37 +3126,27 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
      const caption=({missed:'Пропущенный',cancelled:'Отменён',declined:'Отклонён'})[c.result]||(out?'Исходящий':'Входящий')
      const meta=caption+(c.result==='answered'&&c.duration>0?' · '+duration(c.duration):'')
      const kind=video?'video':'audio',target=enabled(c.user,kind)?btn('dial:'+u.id+':'+kind, (video?'Видеозвонок':'Позвонить')+' · '+u.name,icon(video?'CallCamera':'CallHandset',20),'ic hubQuick'):''
-     const lead=ava(u,46)
-     const copy=`${lead}<span class="col"><strong class="ell">${esc(u.name)}</strong><small class="ell">${icon(video?'CallCamera':out?'ArrowOut':'ArrowIn',14)+meta}</small></span><time>${now(c.ts)}</time>`
+     const copy=`${ava(u,52)}<span class="col">
+       <span class="row"><strong class="ell">${esc(u.name)}</strong><time>${now(c.ts)}</time></span>
+       <small>${icon(video?'CallCamera':out?'ArrowOut':'ArrowIn',15)}<span class="ell">${esc(meta)}</span></small>
+     </span>`
      return `<div class="hubLine ${bad?'lost':''}">${btn('contact:'+u.id,u.name+' · '+meta,copy,'hubPerson','data-call="'+c.ts+'"')}${target}</div>`
    }
    if(displayed!==key){
      for(const el of Array.from(pane.children))if(el!==latest)el.remove()
      displayed=key;last=''
      const hdr=
-       (exitButton||'<span></span>')+'<h1>'+(isCalls?'Звонки':'Контакты')+'</h1>'+ib(isCalls?'directory':'newDirect',isCalls?'Выбрать контакт':'Новый чат',isCalls?'AddCall':'SquarePen','glass',21)
-     pane.insertAdjacentHTML('beforeend',`<div class="hubHead">${hdr}</div>${'<label class="find hubFind">'+icon('Search',18)+'<input type="search" aria-label="'+(isCalls?'Поиск звонков':'Поиск контактов')+'" placeholder="Поиск" maxlength="160" autocomplete="off"></label>'}<div class="scroll hubScroll"></div>`)
-     if(isCalls)$('.hubScroll').append(micRow,favorites,callFilter,callRows)
+       (exitButton||'<span></span>')+'<h1>'+(isCalls?'Звонки':'Контакты')+'</h1>'+ib(isCalls?'directory':'newDirect',isCalls?'Выбрать контакт':'Новый чат',isCalls?'AddCall':'SquarePen','listAction',21)
+     pane.insertAdjacentHTML('beforeend',`<div class="hubHead">${hdr}</div>${'<label class="find hubFind">'+icon('Search',18)+'<input type="search" aria-label="'+(isCalls?'Поиск звонков':'Поиск контактов')+'" placeholder="Поиск" maxlength="160" autocomplete="off" enterkeyhint="search" spellcheck="false"></label>'}<div class="scroll hubScroll"></div>`)
+     if(isCalls)$('.hubScroll').append(micRow,callTop,callRows)
      else mountDirectory($('.hubScroll'))
      const input=$('.hubFind input')
      if(input){input.value=search;input.oninput=()=>{search=input.value;render();$('.hubScroll').scrollTop=0}}
    }
    let html='',date=''
    if(isCalls){
-     const quick=isBoss(data.users.find(u=>u.id===data.me)?.role)?host.getQuickCall?.():null
-     const fav=[...new Set([quick,...(host.getFavorites?.()||[])])].map(id=>index.get(id)).filter(Boolean)
-     const favoriteRows=search?'':fav.map(u=>{
-       const item=btn('contact:'+u.id,u.name,ava(u,57).replace('ava ',u.online?'ava online ':'ava ')+'<span class="ell">'+esc(u.name)+'</span>','favorite')
-       return u.id===quick&&enabled(u.id)&&!host.isCallActive?.()?'<div class="speedContact">'+item+btn('dial:'+u.id+':audio','Быстрый вызов · '+u.name,icon('Zap',14),'speedDial')+'</div>':item
-     }).join('')
-     if(lastFavorites!==favoriteRows){
-       const focus=focusedNode(),action=favorites.contains(focus)&&focus.dataset.action
-       favorites.innerHTML=lastFavorites=favoriteRows
-       if(action)$$('[data-action]',favorites).find(el=>el.dataset.action===action)?.focus({preventScroll:true})
-     }
-     favorites.hidden=!favoriteRows
+     callTop.hidden=callFilter.hidden=!log.length
      micRow.hidden=!!search||!host.micNotice?.()
-     callFilter.hidden=!log.length
      segments[0].setAttribute('aria-pressed',String(!missed))
      segments[1].setAttribute('aria-pressed',String(missed))
      badge.hidden=!missedCount
@@ -2845,11 +3198,12 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
    if(selected)markContact()
  }
  function reset(){
+   settleSection()
    selected=null;order='name'
    thumb.reset()
    filterThumb.select(0,false)
    onlineOnly=false;contactThumb.select(0,false)
-   favorites.replaceChildren();callRows.replaceChildren();lastFavorites=''
+   callRows.replaceChildren()
    scroll={contacts:0,calls:0};search='';last='';missed=false;displayed=''
    if(latest){external?.destroy?.();latest.remove();latest=external=null}
  }
@@ -2873,60 +3227,83 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
 }
 
 
-// One instance per visible composer. No microphone or local audio survives destroy().
+// One capture session per composer. Voice and round video share gestures and cleanup.
 function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=>{}}){
-  const max=120, holdDelay=280, minAudio=360, base=button.innerHTML, label=button.getAttribute('aria-label')
+  const holdDelay=280, minClip=360, base=button.innerHTML, label=button.getAttribute('aria-label')
+  const circle='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4.8" stroke="none" fill="currentColor"/></svg>'
   const events=new AbortController(), options={signal:events.signal}
   const $=s=>host.querySelector(s)
   const time=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')
   const bin='<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="recLid" d="M3.3 6.4h17.4 M8.7 6.4V5A1.7 1.7 0 0 1 10.4 3.3h3.2A1.7 1.7 0 0 1 15.3 5v1.4"/><path d="M5.5 9 6.3 19q.2 2 2.4 2h6.6q2.2 0 2.4-2l.8-10M10 10.5l.2 6.5M14 10.5l-.2 6.5"/></svg>'
-  let current=null, pointer=null, ignoreClick=false, destroyed=false
+  let current=null, pointer=null, ignoreClick=false, destroyed=false, round=false
   host.classList.add('recHost')
   host.hidden=true
   button.classList.add('recKey')
+  buttonMode('idle')
   function buttonMode(mode){
-    const meta={requesting:['X','Отменить запрос'],recording:['Square','Остановить запись'],preview:['ArrowUp','Отправить голосовое']}
+    const meta={exporting:['X','Отменить обработку'],requesting:['X','Отменить запрос'],recording:['Square','Остановить запись'],preview:['ArrowUp',current?.video?'Отправить видеосообщение':'Отправить голосовое']}
     if(meta[mode]){
+      button.removeAttribute('aria-description')
       button.dataset.rec=mode
       button.setAttribute('aria-label',meta[mode][1])
-      button.innerHTML=mode==='recording'?'<span class="stopShape"></span>'+base:icon(meta[mode][0],24)
+      button.innerHTML=mode==='recording'?'<span class="stopShape"></span>'+(current.video?circle:base):icon(meta[mode][0],24)
     }else{
       delete button.dataset.rec
-      button.innerHTML=base
-      if(label===null)button.removeAttribute('aria-label')
-      else button.setAttribute('aria-label',label)
+      button.dataset.mode=round?'round':'voice'
+      button.innerHTML=round?circle:base
+      button.setAttribute('aria-label',round?'Записать видеосообщение':label||'Записать голосовое')
+      button.setAttribute('aria-description','Удерживайте для записи. Нажмите, чтобы перейти к '+(round?'голосовым сообщениям.':'видеосообщениям.'))
     }
+  }
+  function toggleMode(){
+    if(current||destroyed||button.disabled||button.hidden)return
+    round=!round
+    buttonMode('idle')
+    button.firstElementChild?.classList.add('recSwitch')
+    haptic()
   }
   function mode(t,value){
     t.mode=value
     buttonMode(value)
     host.hidden=false
-    onMode(value)
+    onMode(value,t.video)
     haptic()
   }
   function release(t){
+    t.closeEditor?.()
+    t.closeEditor=null
     clearInterval(t.tick)
     t.observer?.disconnect()
     clearTimeout(t.limit)
+    clearInterval(t.paintTimer)
+    if(t.live){
+      if(t.frameToken!=null)t.live.cancelVideoFrameCallback?.(t.frameToken)
+      t.live.onresize=null
+      t.live.pause()
+      t.live.srcObject=null
+      t.live=null
+    }
+    t.cropped?.getTracks().forEach(track=>track.stop())
+    t.cropped=null
     t.stream?.getTracks().forEach(track=>{track.onended=null;track.stop()})
     t.stream=null
     const ctx=t.ctx
     if(ctx&&ctx.state!=='closed')ctx.close().catch(()=>{})
     t.ctx=null
-    if(t.audio){
-      t.audio.onerror=t.audio.onended=t.audio.ontimeupdate=null
-      t.audio.pause()
-      t.audio.removeAttribute('src')
-      t.audio.load()
-      URL.revokeObjectURL(t.url)
-      t.audio=null
+    if(t.media){
+      t.media.onerror=t.media.onended=t.media.ontimeupdate=null
+      t.media.pause()
+      t.media.removeAttribute('src')
+      t.media.load()
+      t.media=null
     }
   }
   function reset(){
-    clearHint();clearPointer()
+    clearPointer()
     const t=current
     if(!t)return
     current=null
+    t.busy?.abort()
     clearTimeout(t.discard)
     clearTimeout(t.binClick)
     if(t.rec){
@@ -2937,24 +3314,33 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     host.replaceChildren()
     host.hidden=true
     host.inert=false
-    host.classList.remove('recClear','recHold','recSwipe','recLocked','recPress')
+    host.classList.remove('recClear','recHold','recSwipe','recLocked','recPress','recVideo','recPaused','recEditor')
     for(const key of ['--lift','--pull'])host.style.removeProperty(key)
     button.style.removeProperty('--level')
     button.style.removeProperty('--rise')
+    button.style.removeProperty('--pull-key')
     buttonMode('idle')
-    if(!destroyed)onMode('idle')
+    if(!destroyed)onMode('idle',t.video)
   }
   function fail(t,message){
     if(current!==t)return
-    reset()
-    onError(message)
+    if(t.takes.length){
+      if(t.rec)t.rec.onstop=t.rec.onerror=t.rec.ondataavailable=null
+      release(t)
+      t.parts=[]
+      t.rec=null
+      t.left=0
+      t.right=t.seconds=lengthOf(t.takes)
+      editor(t)
+    }else reset()
+    if(message)onError(message)
   }
   function discard(t){
     if(!t||current!==t||t.discard)return
     clearPointer()
     if(t.mode==='requesting'){reset();return}
     if(t.rec)t.rec.onstop=t.rec.onerror=t.rec.ondataavailable=null
-    if(t.rec?.state==='recording')try{t.rec.stop()}catch{}
+    if(t.rec&&t.rec.state!=='inactive')try{t.rec.stop()}catch{}
     release(t)
     const target=$('.recTrash'),wave=$('.recWave')
     if(!target?.animate||!wave?.childElementCount||document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -2969,8 +3355,9 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     },528)
     t.binClick=setTimeout(()=>{if(current===t&&!document.hidden)haptic()},428)
     t.mode='discarding'
-    onMode(t.mode)
+    onMode(t.mode,t.video)
     host.inert=true
+    host.classList.remove('recPaused','recLocked','recHold','recPress')
     host.classList.add('recClear')
     try{foldWave(target,wave)}catch{reset()}
   }
@@ -3035,16 +3422,162 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     for(const f of flights)fly(...f,'linear','both')
   }
 
-  function strip(t,preview=false){
-    const play='<button type="button" class="recPlay cursor-interaction" aria-label="Прослушать запись">'+icon('Play',17)+'</button>'
+  function roundPreview(t,preview){
+    // The camera is muted locally; only review playback may use the speakers.
+    const frame=document.createElement('div')
+    frame.className='recRound'
+    frame.innerHTML='<video playsinline disablepictureinpicture disableremoteplayback></video>'+
+      '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" pathLength="100" transform="rotate(-90 50 50)"/></svg>'
+    const video=frame.querySelector('video')
+    t.progress=frame.querySelector('circle')
+    host.append(frame)
+    if(preview){
+      video.setAttribute('aria-label','Просмотр видеосообщения')
+      video.onclick=()=>$('.recPlay')?.click()
+      return video
+    }
+    t.live=video
+    video.setAttribute('aria-label','Камера')
+    const camera=t.stream.getVideoTracks()[0]
+    const facing=camera.getSettings?.().facingMode||cameraFacing(camera.label)
+    if(facing!=='environment')video.classList.add('selfie')
+    video.muted=true
+    video.srcObject=t.stream
+    return video
+  }
+  function cameraFacing(label){
+    if(/environment|\b(back|rear|world)\b|задн|основн|тылов/i.test(label))return 'environment'
+    if(/\b(front|user|selfie)\b|передн|фронтальн/i.test(label))return 'user'
+  }
+  function cameraSwitch(t,live,cameras){
+    const frame=live.parentElement,first=t.stream.getVideoTracks()[0]
+    const settings=first.getSettings?.()||{}
+    let index=cameras.findIndex(d=>d.deviceId===settings.deviceId)
+    if(index<0)index=cameras.findIndex(d=>d.label&&d.label===first.label)
+    if(index<0)index=Math.max(0,cameras.findIndex(d=>cameraFacing(d.label)===settings.facingMode))
+    const flip=document.createElement('button')
+    flip.type='button'
+    flip.className='recFlip cursor-interaction'
+    flip.setAttribute('aria-label','Переключить камеру')
+    flip.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11a10 7 0 0 1 17.7-3.5L21.5 10m0-5v5h-5M22 13a10 7 0 0 1-17.7 3.5L2.5 14m0 5v-5h5"/></svg>'
+    frame.append(flip)
+    // Only change the preview's camera. MediaRecorder keeps its original canvas
+    // and microphone tracks through every swap, including on single-open phones.
+    const active=()=>t.live===live&&current===t&&t.mode==='recording'&&!t.stopping
+    const ended=first.onended
+    async function replace(i,selfie){
+      const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{
+        deviceId:{exact:cameras[i].deviceId},width:{ideal:480},height:{ideal:480},
+        aspectRatio:{ideal:1},frameRate:{ideal:24,max:30}
+      }})
+      const track=stream.getVideoTracks()[0]
+      for(const item of stream.getTracks())if(!active()||item!==track)item.stop()
+      if(!active())return
+      if(!track||track.readyState==='ended')throw Error('Camera unavailable')
+      const old=t.stream.getVideoTracks()[0]
+      old.onended=null
+      old.stop()
+      t.stream.removeTrack(old)
+      t.stream.addTrack(track)
+      track.onended=ended
+      track.enabled=!t.pausedAt
+      const facing=track.getSettings?.().facingMode||cameraFacing(cameras[i].label)
+      live.classList.toggle('selfie',facing?facing!=='environment':selfie)
+      live.srcObject=t.stream
+      if(!t.pausedAt)try{await live.play()}catch(error){if(active()&&!t.pausedAt)throw error}
+      index=i
+    }
+    async function change(){
+      if(!active()||t.pausedAt||flip.disabled)return
+      const original=t.stream.getVideoTracks()[0],selfie=live.classList.contains('selfie')
+      const opposite=cameras.findIndex((d,i)=>i!==index&&cameraFacing(d.label)===(selfie?'environment':'user'))
+      const next=opposite<0?(index+1)%cameras.length:opposite
+      flip.disabled=true
+      original.onended=null
+      haptic()
+      try{
+        try{await replace(next,!selfie)}
+        catch(error){
+          if(!active()||!['NotReadableError','AbortError'].includes(error.name))throw error
+          // Some devices refuse a second camera until the first lens is released.
+          original.stop()
+          await replace(next,!selfie)
+        }
+      }catch{
+        if(!active())return
+        if(original.readyState==='live'&&!original.muted)original.onended=ended
+        else try{await replace(index,selfie)}catch{if(active())stop(t)}
+        if(current===t&&!t.discard)onError('Не удалось переключить камеру.')
+      }finally{flip.disabled=false}
+    }
+    flip.onclick=change
+    frame.ondblclick=e=>{if(e.target===frame)change()}
+  }
+  async function squareStream(t){
+    const live=roundPreview(t,false)
+    await live.play()
+    if(current!==t)return
+    let cameras=[]
+    try{
+      const devices=await navigator.mediaDevices.enumerateDevices()
+      cameras=[...new Map(devices.filter(d=>d.kind==='videoinput'&&d.deviceId&&d.deviceId!=='default').map(d=>[d.deviceId,d])).values()]
+    }catch{} // Device names may be restricted even after a user grants access.
+    if(current!==t)return
+    const canvas=document.createElement('canvas')
+    const switchable=cameras.length>1&&!!canvas.captureStream
+    const square=()=>live.videoWidth>0&&live.videoWidth===live.videoHeight&&live.videoWidth<=480
+    const unsupported=()=>fail(t,'Не удалось получить квадратное видео с этой камеры.')
+    if(!switchable&&square()){
+      // Abort if a camera changes resolution outside the original crop.
+      live.onresize=()=>{if(!square())unsupported()}
+      return t.stream
+    }
+    const side=Math.min(480,live.videoWidth,live.videoHeight)
+    if(!side||!canvas.captureStream)return unsupported()
+    canvas.width=canvas.height=side-(side%2)
+    const ctx=canvas.getContext('2d',{alpha:false})
+    if(!ctx)return unsupported()
+    // Match object-fit:cover in the preview and never encode the hidden margins.
+    function draw(){
+      if(live.readyState<2)return
+      const w=live.videoWidth,h=live.videoHeight,s=Math.min(w,h)
+      if(s)ctx.drawImage(live,(w-s)/2,(h-s)/2,s,s,0,0,canvas.width,canvas.height)
+    }
+    draw()
+    const cropped=t.cropped=canvas.captureStream(24)
+    if(!cropped.getVideoTracks().length)return unsupported()
+    if(switchable)cameraSwitch(t,live,cameras)
+    if(!switchable&&live.requestVideoFrameCallback){
+      const render=()=>{
+        if(t.live!==live)return
+        draw()
+        t.frameToken=live.requestVideoFrameCallback(render)
+      }
+      t.frameToken=live.requestVideoFrameCallback(render)
+    }else t.paintTimer=setInterval(draw,1000/24)
+    return new MediaStream([...cropped.getVideoTracks(),...t.stream.getAudioTracks()])
+  }
+  function progress(t,fraction){
+    if(t.progress)t.progress.style.strokeDashoffset=String(100*(1-Math.min(1,Math.max(0,fraction))))
+  }
+  function strip(t){
     const wave='<div class="recWave" aria-hidden="true"></div>'
     const timer='<time>0:00</time>'
-    const hint='<span class="recSwipeHint" aria-hidden="true">'+icon('ChevronLeft',15)+'Отменить</span>'
-    const lock='<span class="recLock" aria-hidden="true"><svg width="20" height="21" viewBox="0 0 20 21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path class="shackle" d="M6 9V6a4 4 0 0 1 8 0v3"/><rect x="3.5" y="9" width="13" height="10" rx="3"/><path d="M10 13v2"/></svg>'+icon('ChevronUp',15)+'</span>'
-    host.innerHTML='<button type="button" class="recTrash cursor-interaction" aria-label="Удалить запись">'+bin+'</button>'+
-      '<div class="recStrip">'+(preview?play+'<div class="recRail">'+wave+timer+'</div>':'<i class="recDot"></i>'+timer+wave+hint)+'</div>'+(preview?'':lock)
+    const hint='<span class="recSwipeHint" aria-hidden="true">'+icon('ChevronLeft',16)+'<span>Влево для отмены</span></span>'
+    const pause='<button type="button" class="recPause cursor-interaction" aria-label="Приостановить запись">'+icon('Pause',20)+'</button>'
+    const review='<button type="button" class="recReview cursor-interaction" aria-label="Остановить и проверить запись">'+icon('Play',17)+'</button>'
+    const lock='<span class="recLock" aria-hidden="true"><svg width="24" height="26" viewBox="-2 -3 24 26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path class="shackle" d="M6 9V6a4 4 0 0 1 8 0v3"/><rect x="3.5" y="9" width="13" height="10" rx="3"/><path d="M10 13v2"/></svg>'+icon('ChevronUp',15)+'</span>'
+    const controls='<button type="button" class="recTrash cursor-interaction" aria-label="Удалить запись">'+bin+'<span>Отмена</span></button>'+
+      '<div class="recStrip"><i class="recDot"></i>'+review+timer+wave+hint+pause+'</div>'+lock
+    if(t.live){
+      $('.recWait').remove()
+      host.insertAdjacentHTML('beforeend',controls)
+    }else host.innerHTML=controls
     $('.recTrash').onclick=()=>discard(t)
     t.clock=$('time')
+    t.clock.textContent=time(t.prefix)+',00'
+    $('.recPause').onclick=()=>pauseCapture(t)
+    $('.recReview').onclick=()=>{t.listen=true;stop(t)}
     const rail=$('.recWave')
     function resize(){
       if(current!==t||t.discard)return
@@ -3052,13 +3585,6 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
       if(t.bars?.length===n&&rail.firstChild)return
       rail.innerHTML='<i></i>'.repeat(n)
       t.bars=Array.from(rail.children)
-      if(preview){
-        for(let i=0;i<n;i++){
-          const start=Math.floor(i*t.peaks.length/n)
-          const end=Math.max(start+1,Math.floor((i+1)*t.peaks.length/n))
-          t.bars[i].style.height=(Math.max(.125,...t.peaks.slice(start,end))*16)+'px'
-        }
-      }
     }
     resize()
     if(window.ResizeObserver){
@@ -3066,55 +3592,331 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
       t.observer.observe(rail)
     }
   }
-  function send(t){
-    if(t!==current||t.discard)return
-    const {file,seconds}=t
+  // A take keeps its original file. All editor coordinates are seconds on
+  // the joined timeline. Never append encoded WebM/MP4 bytes to one another.
+  const lengthOf=parts=>parts.reduce((sum,p)=>sum+p.end-p.start,0)
+  function selection(t){
+    const selected=[]
+    let offset=0
+    for(const part of t.takes){
+      const start=part.start+Math.max(0,t.left-offset)
+      const end=Math.min(part.end,part.start+t.right-offset)
+      if(end>start+1e-6)selected.push({...part,start,end})
+      offset+=part.end-part.start
+    }
+    return selected
+  }
+  async function send(t){
+    if(t!==current||t.discard||t.busy)return
+    const parts=selection(t),seconds=lengthOf(parts)
+    if(seconds<.349){onError('Запись слишком короткая.');return}
+    let file=parts[0].file
+    if(parts.length>1||parts[0].start>1e-6||parts[0].end<parts[0].duration-1e-6){
+      release(t)
+      const controller=t.busy=new AbortController()
+      host.classList.remove('recEditor','recLocked','recPaused')
+      host.innerHTML='<div class="recWait" role="status">Подготовка<progress max="1" value="0" aria-label="Обработка записи"></progress></div>'
+      const bar=$('progress')
+      const cancel=()=>{
+        if(t!==current||!t.busy)return
+        t.cancelExport=t.busy=null
+        controller.abort()
+        editor(t)
+      }
+      t.cancelExport=cancel
+      mode(t,'exporting')
+      try{
+        file=await exportRecording(parts,{video:t.video,signal:controller.signal,onProgress:f=>{bar.value=f}})
+        if(!file?.size||file.size>10*1024*1024)throw Error('size')
+      }catch(error){
+        if(t!==current||controller.signal.aborted)return
+        cancel()
+        onError('Не удалось подготовить запись. Оригинал сохранён в редакторе.')
+        return
+      }
+      if(t!==current||controller.signal.aborted)return
+    }
     reset()
     haptic()
-    onReady(file,Number(seconds.toFixed(2)))
+    const duration=Number(seconds.toFixed(2))
+    if(t.video)onReady(file,duration,true)
+    else onReady(file,duration)
   }
   function preview(t){
     if(t!==current||t.discard)return
     release(t)
-    t.seconds=t.seconds||Math.min(max,(performance.now()-t.start)/1000)
-    if(!t.parts.length||t.seconds<.35){fail(t,'Запись слишком короткая. Попробуйте ещё раз.');return}
+    const duration=t.seconds||Math.min(t.max,(performance.now()-t.start)/1000)
+    if(!t.parts.length||duration<.35){fail(t,'Запись слишком короткая. Попробуйте ещё раз.');return}
     const mime=(t.rec.mimeType||t.parts[0].type).split(';')[0]
-    const ext={'audio/webm':'webm','audio/mp4':'m4a','audio/ogg':'ogg'}[mime]
+    const formats=t.video?{'video/webm':'webm','video/mp4':'mp4'}:{'audio/webm':'webm','audio/mp4':'m4a','audio/ogg':'ogg'}
+    const ext=formats[mime]
     if(!ext){fail(t,'Этот формат записи не поддерживается.');return}
-    t.file=new File(t.parts,'voice.'+ext,{type:mime})
+    const file=new File(t.parts,(t.video?'round.':'voice.')+ext,{type:mime})
+    if(t.video&&file.size>10*1024*1024){fail(t,'Видео больше 10 МБ. Запишите более короткий ролик.');return}
+    t.parts=[]
+    t.rec=null
+    t.takes.push({file,duration,start:0,end:duration,peaks:t.peaks})
+    t.left=0
+    t.seconds=t.right=lengthOf(t.takes)
     if(t.sendOnStop){send(t);return}
-    t.url=URL.createObjectURL(t.file)
-    const audio=t.audio=new Audio(t.url)
-    strip(t,true)
+    editor(t,t.listen&&!document.hidden)
+  }
+  function editor(t,listen=false){
+    host.classList.remove('recPaused','recLocked','recHold','recPress','recSwipe')
+    host.classList.add('recEditor')
+    const slider=(id,title)=>'<span class="'+id+'" role="slider" aria-label="'+title+'" tabindex="0"></span>'
+    host.innerHTML='<div class="recStrip">'+
+      '<button type="button" class="recPlay cursor-interaction"></button>'+
+      '<time></time><span class="recTotal"></span>'+
+      '<button type="button" class="recTrash cursor-interaction" aria-label="Удалить запись">'+bin+'</button>'+
+      '<button type="button" class="recResume cursor-interaction" aria-label="Продолжить запись">'+(t.video?circle:base)+'</button></div>'+
+      '<div class="recTrack"><div class="recTimeline"><div class="recWave" aria-hidden="true"></div>'+
+      (t.video?'<canvas aria-hidden="true"></canvas>':'')+
+      '<span class="recRange"></span>'+slider('recIn','Начало записи')+slider('recOut','Конец записи')+slider('recCursor','Позиция воспроизведения')+'</div></div>'
     mode(t,'preview')
-    t.clock.textContent=time(Math.ceil(t.seconds))
-    const play=$('.recPlay')
-    function showPlaying(playing){
-      play.innerHTML=icon(playing?'Pause':'Play',17)
-      play.setAttribute('aria-label',playing?'Пауза':'Прослушать запись')
+    const rail=$('.recTimeline'),wave=$('.recWave'),play=$('.recPlay'),resume=$('.recResume')
+    const clock=$('time'),total=$('.recTotal'),handles=[$('.recIn'),$('.recOut'),$('.recCursor')]
+    const media=t.media=t.video?roundPreview(t,true):new Audio()
+    const clips=[]
+    let offset=0,playing=false,position=t.left,active=null,frame,drag=null,attempt=0
+    for(const p of t.takes){
+      clips.push({...p,offset,url:URL.createObjectURL(p.file)})
+      offset+=p.end-p.start
     }
+    const clipAt=s=>clips.find(p=>s<p.offset+(p.end-p.start)-1e-6)||clips[clips.length-1]
+    const local=(p,s)=>Math.min(p.end,Math.max(p.start,p.start+s-p.offset))
+    const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n))
+    const valid=()=>t===current&&t.media===media
+    const stamp=s=>time(Math.round(s*10)/10)+','+(Math.round(s*10)%10)
+    const minimum=Math.min(minClip/1000,t.seconds)
+    const percent=x=>(x/t.seconds*100).toFixed(4)+'%'
+    function draw(){
+      rail.style.setProperty('--from',percent(t.left))
+      rail.style.setProperty('--to',percent(t.right))
+      rail.style.setProperty('--pos',percent(position))
+      const render=(i,min,max,value)=>{
+        const el=handles[i]
+        el.setAttribute('aria-valuemin',min.toFixed(3))
+        el.setAttribute('aria-valuemax',max.toFixed(3))
+        el.setAttribute('aria-valuenow',value.toFixed(3))
+        el.setAttribute('aria-valuetext',stamp(value))
+      }
+      render(0,0,t.right-minimum,t.left)
+      render(1,t.left+minimum,t.seconds,t.right)
+      render(2,t.left,t.right,position)
+      const fraction=(position-t.left)/(t.right-t.left)
+      progress(t,fraction)
+      clock.textContent=stamp(position-t.left)
+      total.textContent=' / '+stamp(t.right-t.left)
+      resume.disabled=(t.video?60:120)-(t.right-t.left)<.36
+      if(!t.video)t.bars.forEach((bar,i)=>{
+        const s=(i+.5)*t.seconds/t.bars.length
+        bar.classList.toggle('recPlayed',s>=t.left&&s<position)
+        bar.classList.toggle('recExcluded',s<t.left||s>t.right)
+      })
+    }
+    const renderWave=()=>{
+      const count=clamp(Math.round(rail.clientWidth/4),12,200)
+      if(wave.childElementCount===count)return
+      wave.innerHTML='<i></i>'.repeat(count)
+      t.bars=Array.from(wave.children)
+      t.bars.forEach((bar,i)=>{
+        const s=(i+.5)*t.seconds/count,p=clipAt(s),n=p.peaks.length
+        const start=Math.floor(local(p,i*t.seconds/count)/p.duration*n)
+        const end=Math.max(start+1,Math.floor(local(p,(i+1)*t.seconds/count)/p.duration*n))
+        const peak=Math.max(0,...p.peaks.slice(start,end))
+        bar.style.height=Math.round(3+23*Math.sqrt(Math.max(0,peak-.1)))+'px'
+      })
+      draw()
+    }
+    renderWave()
+    if(window.ResizeObserver){
+      t.observer=new ResizeObserver(()=>{if(valid())renderWave()})
+      t.observer.observe(rail)
+    }
+    function state(on){
+      playing=on
+      play.innerHTML=icon(on?'Pause':'Play',19)
+      play.setAttribute('aria-label',on?'Пауза':t.video?'Посмотреть запись':'Прослушать запись')
+      cancelAnimationFrame(frame)
+      if(on)frame=requestAnimationFrame(tick)
+      else{attempt++;media.pause()}
+    }
+    function startPlayback(){
+      const id=++attempt
+      media.play().catch(()=>{
+        if(!valid()||id!==attempt)return
+        state(false)
+        onError('Нажмите на воспроизведение ещё раз.')
+      })
+    }
+    function seek(s){
+      position=clamp(s,t.left,t.right)
+      const part=clipAt(position)
+      if(part!==active){
+        active=part
+        attempt++
+        media.src=part.url
+      }
+      media.currentTime=local(part,position)
+      if(playing)startPlayback()
+      draw()
+    }
+    function next(){
+      const end=active.offset+active.end-active.start
+      if(end>=t.right-.001){
+        state(false)
+        seek(t.left)
+      }else seek(end)
+    }
+    function tick(){
+      if(!playing||!valid())return
+      if(!media.seeking&&media.readyState>=2){
+        const s=active.offset+media.currentTime-active.start
+        if(s>=t.right||media.currentTime>=active.end)next()
+        else if(Math.abs(s-position)>.012){position=clamp(s,t.left,t.right);draw()}
+      }
+      if(playing)frame=requestAnimationFrame(tick)
+    }
+    media.onended=()=>{if(valid()&&playing&&media.ended)next()}
     play.onclick=()=>{
-      if(t!==current||t.discard)return
-      if(!audio.paused){audio.pause();showPlaying(false);return}
-      audio.play().then(()=>{if(current===t&&!t.discard)showPlaying(true)}).catch(()=>{if(current===t&&!t.discard)onError('Не удалось воспроизвести запись.')})
+      if(!valid())return
+      if(playing){state(false);return}
+      if(position>=t.right-.025)seek(t.left)
+      state(true)
+      startPlayback()
     }
-    audio.ontimeupdate=()=>{
-      const fraction=audio.currentTime/(Number.isFinite(audio.duration)&&audio.duration>0?audio.duration:t.seconds)
-      t.bars.forEach((bar,i)=>bar.classList.toggle('recPlayed',i<t.bars.length*fraction))
-      t.clock.textContent=time(Math.ceil(Math.max(0,t.seconds-audio.currentTime)))
+    $('.recTrash').onclick=()=>discard(t)
+    resume.onclick=()=>{
+      if(!valid()||resume.disabled)return
+      const takes=selection(t)
+      release(t)
+      current=null
+      host.classList.remove('recEditor')
+      begin(t.video,takes)
     }
-    audio.onended=()=>{
-      showPlaying(false)
-      t.clock.textContent=time(Math.ceil(t.seconds))
-      t.bars.forEach(bar=>bar.classList.remove('recPlayed'))
+    function adjust(i,s){
+      if(i===0)t.left=clamp(s,0,t.right-minimum)
+      if(i===1)t.right=clamp(s,t.left+minimum,t.seconds)
+      seek(i===0?t.left:i===1?t.right:s)
     }
+    function finishDrag(){
+      if(!drag)return
+      if(drag.i===1)seek(t.left)
+      if(drag.restart&&position<t.right)play.click()
+      drag=null
+      rail.classList.remove('scrubbing')
+    }
+    const track=$('.recTrack')
+    const coordinate=x=>{
+      const box=rail.getBoundingClientRect()
+      return (x-box.left)/box.width*t.seconds
+    }
+    track.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0||drag||!valid())return
+      e.preventDefault()
+      const i=e.target===handles[0]?0:e.target===handles[1]?1:2
+      const value=coordinate(e.clientX)
+      const delta=e.target===handles[i]?value-[t.left,t.right,position][i]:0
+      drag={i,id:e.pointerId,restart:i===2&&playing,delta}
+      state(false)
+      rail.classList.add('scrubbing')
+      track.setPointerCapture(e.pointerId)
+      if(i===2)adjust(i,value-drag.delta)
+    }
+    track.onpointermove=e=>{
+      if(drag?.id===e.pointerId)adjust(drag.i,coordinate(e.clientX)-drag.delta)
+    }
+    track.onpointerup=track.onpointercancel=track.onlostpointercapture=e=>{
+      if(drag?.id===e.pointerId)finishDrag()
+    }
+    handles.forEach((el,i)=>el.onkeydown=e=>{
+      const step=e.shiftKey?1:.1
+      const s=[t.left,t.right,position][i]
+      const keys={ArrowLeft:s-step,ArrowRight:s+step,Home:0,End:t.seconds}
+      if(!Object.hasOwn(keys,e.key))return
+      e.preventDefault()
+      state(false)
+      adjust(i,keys[e.key])
+    })
+    // Read the filmstrip from a separate muted decoder; scrubbing always owns
+    // the visible video and the camera is already released.
+    const film=$('canvas')
+    let sampler
+    if(film){
+      sampler=document.createElement('video')
+      sampler.muted=true
+      sampler.playsInline=true
+      const count=clamp(Math.round(rail.clientWidth/34),5,24)
+      film.width=count*72
+      film.height=72
+      const ctx=film.getContext('2d')
+      let index=0,source
+      const sample=()=>{
+        if(!valid()||index>=count)return
+        const s=(index+.5)*t.seconds/count,p=clipAt(s)
+        if(source!==p){
+          source=p
+          sampler.src=p.url
+          sampler.onloadedmetadata=sample
+          return
+        }
+        sampler.currentTime=local(p,s)
+      }
+      sampler.onseeked=()=>{
+        if(!valid()||sampler.readyState<2)return
+        ctx.drawImage(sampler,index*72,0,72,72)
+        index++
+        if(index===count)film.classList.add('ready')
+        else sample()
+      }
+      sample()
+    }
+    t.closeEditor=()=>{
+      state(false)
+      if(sampler){
+        sampler.onseeked=sampler.onloadedmetadata=null
+        sampler.removeAttribute('src')
+        sampler.load()
+      }
+      clips.forEach(c=>URL.revokeObjectURL(c.url))
+    }
+    state(false)
+    seek(position)
+    if(listen)play.click()
+  }
+  // Leave the recorder intact on pause so resume produces one decodable clip.
+  function pauseCapture(t){
+    if(t!==current||t.stopping||t.discard||t.mode!=='recording')return
+    const key=$('.recPause'),resume=!!t.pausedAt
+    try{
+      if(resume){
+        t.start+=performance.now()-t.pausedAt
+        t.pausedAt=0
+        t.stream.getTracks().forEach(track=>track.enabled=true)
+        t.live?.play().catch(()=>{if(t===current&&!t.pausedAt)stop(t)})
+        t.rec.resume()
+        t.limit=setTimeout(()=>stop(t),Math.max(0,t.max*1000-(performance.now()-t.start)))
+      }else{
+        t.rec.pause()
+        t.pausedAt=performance.now()
+        clearTimeout(t.limit)
+        t.live?.pause()
+        t.stream.getTracks().forEach(track=>track.enabled=false)
+      }
+    }catch{stop(t);return}
+    host.classList.toggle('recPaused',!resume)
+    key.innerHTML=resume?icon('Pause',20):t.video?circle:base
+    key.setAttribute('aria-label',resume?'Приостановить запись':'Продолжить запись')
+    onMode(resume?'recording':'paused',t.video)
+    haptic()
   }
   function stop(t,sendOnStop=false){
     if(current!==t||t.mode!=='recording'||t.stopping||t.discard)return
     t.stopping=true
     t.sendOnStop=sendOnStop
     host.classList.remove('recHold','recSwipe','recPress')
-    t.seconds=Math.min(max,(performance.now()-t.start)/1000)
+    t.seconds=Math.min(t.max,((t.pausedAt||performance.now())-t.start)/1000)
     try{
       if(t.rec.state!=='inactive')t.rec.stop()
       release(t)
@@ -3131,74 +3933,69 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
       t.ctx.resume().catch(()=>{})
     }catch{analyser=null}
     t.tick=setInterval(()=>{
-      if(current!==t||t.stopping||t.discard)return
+      if(current!==t||t.stopping||t.discard||t.pausedAt)return
       const elapsed=(performance.now()-t.start)/1000
-      if(elapsed>=max){stop(t);return}
-      if(t.clock.textContent!==time(elapsed))t.clock.textContent=time(elapsed)
+      if(elapsed>=t.max){stop(t);return}
+      const shown=t.prefix+elapsed
+      progress(t,shown/(t.max+t.prefix))
+      t.clock.textContent=time(shown)+','+String(Math.floor(shown*100)%100).padStart(2,'0')
       if(!analyser)return
       analyser.getByteTimeDomainData(bytes)
       let sum=0
       for(const sample of bytes)sum+=(sample-128)**2
-      const peak=Math.min(1,.1+Math.sqrt(sum/bytes.length)/18)
+      const rms=Math.sqrt(sum/bytes.length)
+      const peak=Math.min(1,.1+rms/58)
       t.peaks.push(peak)
       const offset=t.peaks.length-t.bars.length
       t.bars.forEach((bar,i)=>bar.style.height=((t.peaks[i+offset]||.1)*20)+'px')
-      if(host.classList.contains('recHold'))button.style.setProperty('--level',peak.toFixed(2))
+      if(host.classList.contains('recHold'))button.style.setProperty('--level',Math.min(1,.1+rms/18).toFixed(2))
     },65)
   }
-  async function begin(){
+  async function begin(video,takes=[]){
     if(current||destroyed)return
+    const prefix=lengthOf(takes)
+    const t=current={takes,prefix,parts:[],peaks:[],video,max:(video?60:120)-prefix}
     if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){
       clearPointer()
-      onError('Микрофон недоступен. Прикрепите аудиофайл.')
+      fail(t,video?'Камера недоступна.':'Микрофон недоступен. Прикрепите аудиофайл.')
       return
     }
-    const t=current={parts:[],peaks:[]}
-    host.innerHTML='<span class="recWait" role="status">Доступ к микрофону…</span>'
+    host.classList.toggle('recVideo',video)
+    host.innerHTML='<span class="recWait" role="status">'+(video?'Камера и микрофон…':'Доступ к микрофону…')+'</span>'
     mode(t,'requesting')
     try{
-      const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:false,noiseSuppression:false,autoGainControl:true},video:false})
+      const camera={facingMode:{ideal:'user'},width:{ideal:480},height:{ideal:480},aspectRatio:{ideal:1},frameRate:{ideal:24,max:30}}
+      const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:false,noiseSuppression:false,autoGainControl:true},video:video?camera:false})
       if(current!==t){stream.getTracks().forEach(track=>track.stop());return}
       t.stream=stream
-      const mimeType=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm'].find(x=>MediaRecorder.isTypeSupported?.(x))
-      const rec=t.rec=new MediaRecorder(stream,mimeType?{mimeType,audioBitsPerSecond:128000}:{})
+      if(video&&(!stream.getVideoTracks().length||!stream.getAudioTracks().length))return fail(t,'Нужен доступ к камере и микрофону.')
+      stream.getTracks().forEach(track=>track.onended=()=>{
+        if(t.mode==='recording')stop(t)
+        else if(t.mode==='requesting')fail(t,'Доступ к устройству прерван.')
+      })
+      const input=video?await squareStream(t):stream
+      if(current!==t||!input)return
+      const formats=video?['video/webm;codecs=vp8,opus','video/mp4','video/webm']:['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus','audio/webm']
+      const mimeType=formats.find(x=>MediaRecorder.isTypeSupported?.(x))
+      const settings=mimeType?{mimeType,audioBitsPerSecond:video?64000:128000}:{}
+      if(video)settings.videoBitsPerSecond=900000
+      const rec=t.rec=new MediaRecorder(input,settings)
       rec.ondataavailable=e=>{if(e.data.size&&current===t)t.parts.push(e.data)}
       rec.onstop=()=>preview(t)
-      rec.onerror=()=>fail(t,'Микрофон недоступен. Попробуйте ещё раз.')
-      stream.getAudioTracks().forEach(track=>track.onended=()=>stop(t))
+      rec.onerror=()=>fail(t,video?'Не удалось записать видео. Попробуйте ещё раз.':'Микрофон недоступен. Попробуйте ещё раз.')
       rec.start()
       t.start=performance.now()
       strip(t)
       host.classList.add('recPress','recHold')
       mode(t,'recording')
-      if(pointer)move(pointer.dx,pointer.dy)
+      if(takes.length)lockRecording()
+      else if(pointer)move(pointer.dx,pointer.dy)
       meter(t)
-      t.limit=setTimeout(()=>stop(t),max*1000)
+      t.limit=setTimeout(()=>stop(t),t.max*1000)
     }catch(error){
-      fail(t,error.name==='NotAllowedError'?'Разрешите доступ к микрофону в настройках устройства.':'Не удалось начать запись. Проверьте микрофон.')
+      if(video)fail(t,error.name==='NotAllowedError'?'Разрешите доступ к камере и микрофону в настройках устройства.':'Не удалось начать запись. Проверьте камеру и микрофон.')
+      else fail(t,error.name==='NotAllowedError'?'Разрешите доступ к микрофону в настройках устройства.':'Не удалось начать запись. Проверьте микрофон.')
     }
-  }
-  let hint,timer
-  function clearHint(){
-    if(!hint)return
-    clearTimeout(timer)
-    button.classList.remove('isHinting')
-    button.querySelector('.recCue')?.remove()
-    hint.remove();hint=null
-  }
-  function showHint(){
-    if(destroyed||current||button.disabled||button.hidden)return
-    clearHint()
-    // The visual cue stays inside the key. Its accessible equivalent is outside the button.
-    hint=document.createElement('span')
-    hint.className='recHint'
-    hint.setAttribute('role','status')
-    hint.setAttribute('aria-atomic','true')
-    button.after(hint)
-    hint.textContent='Удерживайте для записи'
-    button.insertAdjacentHTML('beforeend','<svg class="recCue" aria-hidden="true" viewBox="0 0 46 46"><circle cx="23" cy="23" r="20" pathLength="100" transform="rotate(-90 23 23)"/></svg>')
-    button.classList.add('isHinting')
-    timer=setTimeout(clearHint,1800)
   }
   function clearPointer(){
     if(pointer&&pointer.id!=='key')ignoreClick=true
@@ -3209,15 +4006,22 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
   // Arm on press. Permission, presence, streams and timers only start on hold.
   function arm(id,x,y){
     if(pointer||current||destroyed||button.disabled||button.hidden)return
-    clearHint()
     const p=pointer={id,x,y,dx:0,dy:0,locked:false}
     button.classList.add('recArming')
     p.delay=setTimeout(()=>{
       if(pointer!==p)return
       button.classList.remove('recArming')
       if(document.hidden||button.disabled||button.hidden||!button.isConnected||button.closest('[inert]'))return clearPointer()
-      begin()
+      begin(round)
     },holdDelay)
+  }
+  function lockRecording(){
+      host.classList.remove('recHold','recSwipe','recPress')
+      host.classList.add('recLocked')
+      button.innerHTML=icon('ArrowUp',24)
+      button.setAttribute('aria-label',current.video?'Отправить видеосообщение':'Отправить голосовое')
+      $('.recTrash').setAttribute('aria-label','Отменить запись')
+      haptic()
   }
   function move(dx,dy){
     if(!pointer||pointer.locked)return
@@ -3230,14 +4034,13 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     if(!current||current.mode!=='recording'||current.stopping)return
     if(dy>=56&&dy>dx){
       pointer.locked=true
-      host.classList.remove('recHold','recSwipe','recPress')
-      host.classList.add('recLocked')
-      haptic()
+      lockRecording()
     }else{
       const lift=Math.min(1,dy/56)
       host.style.setProperty('--lift',lift)
       button.style.setProperty('--rise',lift)
       host.style.setProperty('--pull',dx/78)
+      button.style.setProperty('--pull-key',dx/78)
       host.classList.toggle('recSwipe',dx>27)
     }
   }
@@ -3245,13 +4048,13 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     const t=current,p=pointer
     if(!p)return
     clearPointer()
-    if(!t){showHint();return}
+    if(!t){toggleMode();return}
     host.classList.remove('recHold','recSwipe','recPress')
     if(p.locked||t.stopping)return
     // A release during permission capture must never leave the microphone on.
     if(t.mode==='requesting'){reset();return}
     if(t.mode==='recording'){
-      if(performance.now()-t.start<minAudio){reset();showHint();return}
+      if(performance.now()-t.start<minClip){reset();return}
       stop(t,true)
     }
   }
@@ -3300,19 +4103,21 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     if(e.detail&&ignoreClick){ignoreClick=false;return}
     const t=current
     if(pointer||t?.discard)return
-    if(!t){showHint();return}
-    if(t.mode==='requesting'){reset();return}
-    if(t.mode==='recording'){stop(t);return}
+    if(!t){toggleMode();return}
+    if(t.mode==='requesting'){fail(t);return}
+    if(t.mode==='exporting'){t.cancelExport?.();return}
+    if(t.mode==='recording'){stop(t,host.classList.contains('recLocked'));return}
     if(t.mode==='preview')send(t)
   },options)
-  document.addEventListener('pointerdown',clearHint,{capture:true,...options})
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden)return
-    clearHint();clearPointer()
+    clearPointer()
     if(!current)return
     if(current.mode==='recording')stop(current)
-    else if(current.mode==='requesting'||current.discard)reset()
-    else if(current.audio&&!current.audio.paused)$('.recPlay')?.click()
+    else if(current.mode==='requesting')fail(current)
+    else if(current.discard)reset()
+    else if(current.mode==='exporting')current.cancelExport?.()
+    else if(current.media&&!current.media.paused)$('.recPlay')?.click()
   },options)
   window.addEventListener('pagehide',reset,options)
   return {
@@ -3323,18 +4128,221 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
       events.abort()
       reset()
       button.classList.remove('recKey')
+      delete button.dataset.mode
+      button.removeAttribute('aria-description')
+      button.innerHTML=base
+      if(label===null)button.removeAttribute('aria-label')
+      else button.setAttribute('aria-label',label)
     }
   }
 }
 
+// Physical export for edited takes
+// Re-encode just the selected intervals. No source file or unselected audio
+// reaches the upload if a browser cannot decode, seek or finish an edit.
+async function exportRecording(parts,{video=false,signal,onProgress}={}){
+  const maxBytes=10*1024*1024
+  const unsupported=()=>Error('Не удалось обработать запись в этом браузере.')
+  const aborted=()=>new DOMException('Обработка отменена','AbortError')
+  const check=()=>{if(signal?.aborted)throw aborted()}
+  let progress=-1
+  const report=value=>{
+    check()
+    if(value>progress){progress=value;onProgress?.(value);check()}
+  }
+  async function bounded(job,ms=12000){
+    let timer,cancel
+    try{
+      return await Promise.race([job,new Promise((_,reject)=>{
+        cancel=()=>reject(aborted())
+        timer=setTimeout(()=>reject(unsupported()),ms)
+        if(signal?.aborted)cancel()
+        else signal?.addEventListener('abort',cancel,{once:true})
+      })])
+    }finally{
+      clearTimeout(timer)
+      signal?.removeEventListener('abort',cancel)
+    }
+  }
+  function wav(samples,rate){
+    const buffer=new ArrayBuffer(44+samples.length*2),view=new DataView(buffer)
+    const put=(offset,text)=>{for(let i=0;i<text.length;i++)view.setUint8(offset+i,text.charCodeAt(i))}
+    const u16=(offset,n)=>view.setUint16(offset,n,true)
+    const u32=(offset,n)=>view.setUint32(offset,n,true)
+    put(0,'RIFF');u32(4,buffer.byteLength-8);put(8,'WAVEfmt ');u32(16,16)
+    u16(20,1);u16(22,1);u32(24,rate);u32(28,rate*2);u16(32,2);u16(34,16)
+    put(36,'data');u32(40,buffer.byteLength-44)
+    for(let i=0;i<samples.length;i++){
+      view.setInt16(44+2*i,Math.round(Math.max(-32768,Math.min(32767,samples[i]*32768))),true)
+    }
+    return new File([buffer],'voice.wav',{type:'audio/wav'})
+  }
+  check()
+  if(!Array.isArray(parts)||!parts.length)throw unsupported()
+  let total=0
+  const cuts=parts.map(({file,start,end,duration})=>{
+    if(!file?.size||file.size>maxBytes||![start,end,duration].every(Number.isFinite)||
+       start<0||start>=end||end>duration+.001||duration>(video?60:121)+.001)throw unsupported()
+    const offset=total
+    total+=end-start
+    return {file,start,end,offset}
+  })
+  if(total>(video?60:120)+.001)throw Error('Запись слишком длинная.')
+  let ctx,stream,audio,recorder,poll
+  async function prepare(cut){
+    const v=cut.player=document.createElement('video')
+    v.muted=true;v.playsInline=true;v.preload='auto'
+    cut.url=URL.createObjectURL(cut.file)
+    await bounded(new Promise((resolve,reject)=>{
+      v.onerror=()=>reject(unsupported())
+      v.onloadeddata=()=>{
+        if(!cut.start){resolve();return}
+        v.onseeked=resolve
+        try{v.currentTime=cut.start}catch{reject(unsupported())}
+      }
+      v.src=cut.url
+    }))
+    v.onerror=v.onloadeddata=v.onseeked=null
+    if(!v.videoWidth||!v.videoHeight||v.seeking||Math.abs(v.currentTime-cut.start)>.04)throw unsupported()
+  }
+  try{
+    report(0)
+    // A one-channel offline decoder keeps even a two-minute WAV below 6 MiB.
+    const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext
+    const Realtime=window.AudioContext||window.webkitAudioContext
+    ctx=video?new Realtime():new Offline(1,1,24000)
+    if(video)await bounded(ctx.resume())
+    const rate=ctx.sampleRate,samples=new Float32Array(Math.round(total*rate))
+    for(const cut of cuts){
+      const bytes=await bounded(cut.file.arrayBuffer())
+      const audioData=await bounded(ctx.decodeAudioData(bytes))
+      const from=Math.ceil(cut.start*rate),to=Math.floor(cut.end*rate),offset=Math.round(cut.offset*rate)
+      const pcm=audioData.getChannelData(0)
+      if(from>=pcm.length||to<=from)throw unsupported()
+      // The final sample block can be shorter than the wall-clock take.
+      samples.set(pcm.subarray(from,Math.min(to,from+samples.length-offset)),offset)
+      if(video)await prepare(cut)
+      report((video ? .12 : .9)*((cut.offset+(cut.end-cut.start))/total))
+    }
+    if(!video){
+      const file=wav(samples,rate)
+      report(1)
+      return file
+    }
+    const canvas=document.createElement('canvas')
+    canvas.width=canvas.height=480
+    const paint=canvas.getContext('2d',{alpha:false})
+    if(!paint||!canvas.captureStream||typeof MediaRecorder==='undefined')throw unsupported()
+    const draw=({player:v,start,end})=>{
+      if(v.readyState<2||v.seeking||v.currentTime<start-.001||v.currentTime>=end)return
+      const w=v.videoWidth,h=v.videoHeight,side=Math.min(w,h)
+      paint.drawImage(v,(w-side)/2,(h-side)/2,side,side,0,0,480,480)
+    }
+    draw(cuts[0])
+    stream=canvas.captureStream(24)
+    const output=ctx.createMediaStreamDestination()
+    stream.addTrack(output.stream.getAudioTracks()[0])
+    audio=ctx.createBufferSource()
+    audio.buffer=ctx.createBuffer(1,samples.length,rate)
+    audio.buffer.copyToChannel(samples,0)
+    audio.connect(output)
+    const mimeType=['video/webm;codecs=vp8,opus','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported?.(t))
+    const settings={audioBitsPerSecond:64000,videoBitsPerSecond:900000}
+    if(mimeType)settings.mimeType=mimeType
+    recorder=new MediaRecorder(stream,settings)
+    const chunks=[]
+    // All players were sought before encoding. The single audio clock keeps
+    // consecutive takes aligned without introducing a gap to load the next one.
+    await bounded(new Promise((resolve,reject)=>{
+      let index=-1,finished=false
+      recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}
+      recorder.onerror=()=>reject(unsupported())
+      recorder.onstop=()=>finished?resolve():reject(unsupported())
+      audio.onended=()=>{
+        finished=true
+        clearInterval(poll)
+        if(recorder.state!=='inactive')recorder.stop()
+      }
+      recorder.start()
+      const origin=ctx.currentTime
+      audio.start(origin)
+      const tick=()=>{
+        try{
+          const now=ctx.currentTime-origin
+          if(now>=total)return
+          if(index+1<cuts.length&&now>=cuts[index+1].offset){
+            if(index>=0)cuts[index].player.pause()
+            const v=cuts[++index].player
+            v.onerror=()=>reject(unsupported())
+            v.play().catch(()=>reject(unsupported()))
+          }
+          draw(cuts[index])
+          report(.12+.87*now/total)
+        }catch(error){reject(error)}
+      }
+      tick()
+      poll=setInterval(tick,1000/30)
+    }),Math.ceil(total*1000)+10000)
+    const type=(recorder.mimeType||chunks[0]?.type||'').split(';')[0]
+    const ext=type==='video/webm'?'webm':type==='video/mp4'?'mp4':''
+    if(!chunks.length||!ext)throw unsupported()
+    const file=new File(chunks,'round.'+ext,{type})
+    if(file.size>maxBytes)throw Error('Видео больше 10 МБ. Сократите запись.')
+    report(1)
+    return file
+  }catch(error){
+    if(signal?.aborted)throw aborted()
+    if(error instanceof DOMException||error instanceof TypeError)throw unsupported()
+    throw error
+  }finally{
+    clearInterval(poll)
+    if(recorder){
+      recorder.onstop=recorder.onerror=recorder.ondataavailable=null
+      if(recorder.state!=='inactive')try{recorder.stop()}catch{}
+    }
+    if(audio){
+      audio.onended=null
+      try{audio.stop()}catch{}
+      audio.disconnect()
+    }
+    stream?.getTracks().forEach(track=>track.stop())
+    for(const {player:v,url} of cuts){
+      if(!v)continue
+      v.onerror=v.onloadeddata=v.onseeked=null
+      v.pause();v.removeAttribute('src');v.load()
+      if(url)URL.revokeObjectURL(url)
+    }
+    if(video&&ctx)await ctx.close().catch(()=>{})
+  }
+}
+
+
+// Defaults reference only existing direct rooms. Explicit saved folders, even [], always win.
+function starterFolders(users,rooms,me){
+ const roles=new Map(users.map(u=>[u.id,u.role]))
+ const byRole={driver:[],op:[],star:[],owner:[]}
+ for(const r of rooms){
+   if(r.type!=='direct'||r.hidden||!r.members.includes(me))continue
+   const role=roles.get(r.members.find(id=>id!==me))
+   if(Object.hasOwn(byRole,role))byRole[role].push(r.id)
+ }
+ const folder=(id,name,include=[],types=[])=>({id,name,include,types,exclude:[],color:''})
+ return [
+   folder('f_driver','Водители',byRole.driver),
+   folder('f_op','Операторы',byRole.op),
+   folder('f_leads','Руководство',[...byRole.star,...byRole.owner]),
+   folder('direct','Личные',[],['direct']),
+   folder('group','Группы',[],['group'])
+ ].filter(f=>f.types.length||f.include.length)
+}
+
 // Folder membership is a private projection over existing, accessible rooms.
-function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,haptic,motion,reduced,allowExternal,
+function wireChatFolders({root,copyText,bar,signal,icon,esc,uid,title,face,unreadCount,haptic,motion,reduced,allowExternal,
  getData,refreshList,refresh,service,rails,announce,canPage,previewPage,disabled,ava,match,peer,openSent}){
  const all={id:'all',name:'Все',types:['direct','group'],include:[],exclude:[],color:''}
- const initial=['direct','group'].map((type,i)=>({...all,id:type,name:i?'Группы':'Личные',types:[type]}))
  const layout=root.querySelector('.layout'),rows=layout.querySelector('.rows')
  const doc=()=>getData(),version=()=>doc().folderVersion||0
- const folders=()=>doc().folders||initial
+ const folders=()=>doc().folders??starterFolders(doc().users,doc().rooms,doc().me)
  const active=()=>doc().rooms.filter(r=>!r.hidden&&!r.archived)
  const unread=r=>!!(r.manualUnread||unreadCount(r))
  const inFolder=(f,r)=>f.id==='all'||(!f.exclude.includes(r.id)&&(f.types.includes(r.type)||f.include.includes(r.id)))
@@ -3368,11 +4376,19 @@ function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,ha
  for(const event of ['pointerup','pointercancel','pointerleave','keyup','blur'])on(add,event,()=>highlight(false))
  let selected='all',onlyUnread=false,signature='',lastTab,lastFilter,session,overlay,press,suppress=0,busy=false,origin,editor,base,revision,owner
  const findTab=id=>Array.from(strip.children).find(b=>b.dataset.folder===id)
+ // Soften cut-off labels without fading the glass rim or either end tab.
+ function fadeEdges(){
+   const left=rail.scrollLeft,width=rail.clientWidth
+   track.style.setProperty('--fd-start',(left<=1?-16:left)+'px')
+   track.style.setProperty('--fd-end',(left+width>=track.offsetWidth-1?track.offsetWidth+16:left+width)+'px')
+ }
+ on(rail,'scroll',fadeEdges,{passive:true})
  function position(center=false,animate=false){
    const b=findTab(selected)
    if(!b||!bar.offsetWidth)return
    const overflow=track.offsetWidth>rail.clientWidth+1
    rail.classList.toggle('canScroll',overflow)
+   if(overflow)fadeEdges()
    thumb.select(Array.from(strip.children).indexOf(b),animate&&!turn?.drag)
    if(center&&overflow){
      const left=b.offsetLeft+strip.offsetLeft-(rail.clientWidth-b.offsetWidth)/2
@@ -3854,8 +4870,10 @@ function wireChatFolders({root,bar,signal,icon,esc,uid,title,face,unreadCount,ha
      });return
    }
    if(key==='copy'){
-     const input=overlay.querySelector('.fdCode');input.focus();input.select()
-     if(allowExternal)staffCopy(input.value,true,t=>b.querySelector('span').textContent=t)
+     const input=overlay.querySelector('.fdCode'),hint=overlay.querySelector('.fdError')
+     hint.hidden=true
+     if(!allowExternal){input.focus();input.select();return}
+     copyText(b,input.value,t=>{hint.textContent=t;hint.hidden=false;input.select()})
      return
    }
    if(key==='send'){recipientPicker(overlay.querySelector('.fdCode').value);return}
@@ -4350,6 +5368,36 @@ function markSearchText(text,pattern,esc){
    }
    return html+esc(text.slice(start))
  }
+function clearMessageMarks(node){
+ for(const mark of node.querySelectorAll('mark.tsMark'))mark.replaceWith(mark.textContent)
+ node.normalize()
+ node.classList.remove('tsMarked')
+}
+// Match the complete message once, even when a phrase crosses a URL boundary.
+// Split text nodes only, keeping each link and its navigation policy intact.
+function markMessageText(node,pattern){
+ const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT),parts=[]
+ for(let part=walker.nextNode();part;part=walker.nextNode())parts.push(part)
+ const hits=node.textContent.matchAll(pattern)
+ let hit=hits.next().value,offset=0
+ for(const part of parts){
+   if(!hit)break
+   const end=offset+part.length,frag=document.createDocumentFragment()
+   let cursor=0
+   while(hit&&hit.index<end){
+     const from=Math.max(0,hit.index-offset),to=hit.index+hit[0].length
+     const mark=document.createElement('mark')
+     mark.className='tsMark'
+     mark.textContent=part.data.slice(from,to-offset)
+     frag.append(part.data.slice(cursor,from),mark)
+     cursor=to-offset
+     if(to>end)break
+     hit=hits.next().value
+   }
+   if(cursor){frag.append(part.data.slice(cursor));part.replaceWith(frag)}
+   offset=end
+ }
+}
 function highlightMatch(bubble,m,pattern,esc){
    let first
    for(const [text,selector] of [[m.text,'.words'],[m.file?.transcript,'.transcript'],[m.file?.name,'button.file .ell']]){
@@ -4359,9 +5407,11 @@ function highlightMatch(bubble,m,pattern,esc){
        // A collapsed voice transcript or a photo's filename may be the only match.
        node=document.createElement('span')
        node.className='tsExtra'
+       node.innerHTML=selector==='.transcript'?messageText(text,esc,false):esc(text)
        bubble.querySelector('time').before(node)
      }
-     node.innerHTML=markSearchText(text,pattern,esc)
+     if(node.classList.contains('tsMarked'))clearMessageMarks(node)
+     markMessageText(node,pattern)
      node.classList.add('tsMarked')
      first ||= node.querySelector('.tsMark')
    }
@@ -4382,10 +5432,7 @@ function wireThreadSearch({root,signal,service,icon,esc,ava,get,now,day,summary,
  const version=(r,actor)=>JSON.stringify([r.historyRev,r.since?.[actor],r.members,r.messages[0]?.id])
  function unmark(s){
    for(const extra of s.feed.querySelectorAll('.tsExtra'))extra.remove()
-   for(const node of s.feed.querySelectorAll('.tsMarked')){
-     node.textContent=node.textContent
-     node.classList.remove('tsMarked')
-   }
+   for(const node of s.feed.querySelectorAll('.tsMarked'))clearMessageMarks(node)
    s.feed.querySelector('.tsCurrent')?.classList.remove('tsCurrent')
  }
  function highlight(s){
@@ -4954,9 +6001,7 @@ function wireCallProfile({root,signal,host,getData,ava,icon,esc,day,now,role,dur
    select(id,origin,el)
    update()
    el.focus({preventScroll:true})
-   if(replacing){
-     for(const part of ['.cpHero','.cpTimeline'])motion($(part),[{transform:'translateX(12px)'},{transform:'none'}],180)
-   }else s.slide=motion(el,[{transform:'translateX(100%)'},{transform:'none'}],310,{easing:'cubic-bezier(.22,.74,.19,1)'})
+   if(!replacing)s.slide=motion(el,[{transform:'translateX(100%)'},{transform:'none'}],310,{easing:'cubic-bezier(.22,.74,.19,1)'})
  }
  signal.addEventListener('abort',release,{once:true})
  return {open,active:()=>!!current,back,release,update}
@@ -4965,7 +6010,10 @@ function wireCallProfile({root,signal,host,getData,ava,icon,esc,day,now,role,dur
 function mountTeam(root,service,host={}){
  const $=(s,el=root)=>el.querySelector(s), $$=(s,el=root)=>Array.from(el.querySelectorAll(s))
  const esc=x=>String(x??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[k]))
- const icon=(name,size=21)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||''}</svg>`
+ const svg=(name,size=21)=>`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||''}</svg>`
+ const icon=(name,size=21)=>name==='Copy'
+   ?'<i class="copyGlyph" aria-hidden="true">'+svg(name,size)+svg('Check',size)+'</i>'
+   :svg(name,size)
  const btn=(act,label,content,cl='',attrs='')=>`<button class="cursor-interaction ${cl}" type="button" aria-label="${esc(label)}" data-action="${esc(act)}" ${attrs}>${content}</button>`
  const ib=(act,label,name,cl='',size=21)=>btn(act,label,icon(name,size),'ic '+cl)
  const empty=(text,ic='MessagesSquare')=>`<div class="blank">${icon(ic,30)}<span>${esc(text)}</span></div>`
@@ -4995,7 +6043,7 @@ function mountTeam(root,service,host={}){
  const members=n=>n+' '+(n%100>=11&&n%100<=14?'участников':n%10===1?'участник':n%10>=2&&n%10<=4?'участника':'участников')
  const tick=(r,m)=>!m||m.author!==me?'':icon(r.members.some(u=>u!==me&&Number(r.since?.[u]||0)<m.id&&Number(r.read?.[u])>=m.id)?'CheckCheck':'Check',16)
  const type=f=>!f?'':f.voice?'voice':f.mime?.startsWith('image/')?'image':f.mime?.startsWith('video/')?'video':f.mime?.startsWith('audio/')?'audio':'file'
- const summary=m=>!m?'Начните переписку':m.deleted?'':m.text||({voice:'Голосовое · '+duration(Math.round(m.file?.duration||0)),image:'Фото',video:'Видео',audio:'Аудио',file:m.file?.name})[type(m.file)]||''
+ const summary=m=>!m?'Начните переписку':m.deleted?'':m.text||({voice:'Голосовое · '+duration(Math.round(m.file?.duration||0)),image:'Фото',video:m.file?.round?'Видеосообщение · '+duration(Math.ceil(m.file.duration)):'Видео',audio:'Аудио',file:m.file?.name})[type(m.file)]||''
  function ava(u,size=45){
    if(isProfilePicture(u.contact?.picture))return `<span class="ava tone3" style="--av:${size}px" aria-hidden="true"><img alt="" src="${esc(u.contact.picture)}"></span>`
    const pic=service.demo||service.testPhotos?u.photo:null
@@ -5024,7 +6072,7 @@ function mountTeam(root,service,host={}){
    const el=$('.note');if(!el)return;el.textContent=text;el.hidden=false;clearTimeout(notimer);notimer=setTimeout(()=>el.hidden=true,3200)
  }
  function fail(e){announce(e.status===401?'Закройте приложение и откройте заново':e.name==='AbortError'||e instanceof TypeError?'Нет связи. Повторите попытку.':e.message||'Ошибка. Попробуйте ещё раз.')}
- let hub,profile,groupProfile,callProfile,inboxSearch,inboxTools,editRooms=false,leaving=null,archived=false,folders,hideIntent=null
+ let playback,hub,profile,groupProfile,callProfile,inboxSearch,inboxTools,editRooms=false,leaving=null,archived=false,folders,hideIntent=null
  // Only a hosting application knows the route that opened the messenger.
  const exitButton=typeof host.leaveSection==='function'
    ?btn('leaveSection','Вернуться в AMBAR',icon('ChevronLeft',23),'ic glass exitTeam','title="Вернуться в AMBAR"'):''
@@ -5056,6 +6104,37 @@ function mountTeam(root,service,host={}){
       <button type="button" class="accountDock cursor-interaction glass" data-action="myAccount" aria-label="Мой профиль" hidden></button>
     </div>
     <div class="overlay" hidden></div><div class="note" role="status" hidden></div></div>`
+  playback=wirePlayback({root,gap,bottom,signal:events.signal,service,icon,get,day,now,duration,haptic,announce,
+    canPlay(rid,m){
+      if(destroyed||root.inert||document.hidden||rec?.active()||host.isCallActive?.())return false
+      if(!m)return true
+      const r=db.rooms.find(x=>x.id===rid)
+      if(!r||r.hidden||m.id<=Number(r.since?.[me]||0))return false
+      const latest=messages(r).find(x=>x.id===m.id)
+      return latest?!latest.deleted&&latest.file?.id===m.file.id:m.id<r.messages[0]?.id
+    },
+    queue(rid){
+      const r=db.rooms.find(x=>x.id===rid)
+      return r?messages(r).filter(m=>!m.deleted&&type(m.file)==='audio'):[]
+    },
+    jump(rid,mid){
+      if(busy||sending||destroyed||leaving||rec?.active()||fileDraft||editing)return
+      if(!db.rooms.some(r=>r.id===rid&&!r.hidden))return stopTrack()
+      closeOverlay();folders.close();themes.close();callProfile.release();profile.release()
+      threadSearch.close()
+      if(id!==rid||hub.page()!=='chats')showRoom(rid)
+      if(id===rid)route('jump',String(mid)).catch(fail)
+    },
+    finished(prev){
+      if(playingRound&&$('video',playingRound)===prev.media)resetRound()
+      if(track?.audio===prev.media)updatePlay()
+    }
+  })
+  playback.listen(item=>{
+    track=item?.file.voice?{room:item.room,id:item.id,audio:item.media}:null
+    if(track){rate=track.audio.playbackRate;updatePlay()}
+    if(playingRound?.isConnected)updateRound(playingRound)
+  })
   inboxSearch=wireInboxSearch({service,signal:events.signal,getData:()=>db,get,esc,icon,btn,face,title,day,now,empty})
   const find=$('.inbox .find input')
   $('.inbox .find').onclick=e=>{if(!e.target.closest('button'))find.focus()}
@@ -5080,7 +6159,7 @@ function mountTeam(root,service,host={}){
       if(op==='hide')for(const i of items)storage.delete(i.room)
     }
   })
-  folders=wireChatFolders({root,bar:$('.chatKinds'),signal:events.signal,icon,esc,uid,title,face,ava,peer,match,
+  folders=wireChatFolders({root,copyText,bar:$('.chatKinds'),signal:events.signal,icon,esc,uid,title,face,ava,peer,match,
     openSent(rid){if(!rec?.active()&&!fileDraft&&!editing)showRoom(rid)},unreadCount,haptic,motion,reduced,allowExternal:externalSharing,
     getData:()=>db,refreshList,refresh,service,rails,announce,
     canPage:()=>!filter&&!archived&&hub.page()==='chats',
@@ -5091,8 +6170,8 @@ function mountTeam(root,service,host={}){
   callProfile=wireCallProfile({root,host,signal:events.signal,getData:()=>db,ava,icon,esc,day,now,role,duration,motion,reduced,haptic,
     canCall:hub.enabled,dial,select:hub.selectContact,onReturn(){hub.render();host.onChange?.({page:hub.page(),role:get(me).role})}
   })
-  profile=wirePerson({root,service,host,getData:()=>db,icon,esc,btn,ava,role,lastSeen,summary,type,day,now,bytes,duration,motion,signal:events.signal,
-    stopTrack,announce,haptic,fail,allowExternal:externalSharing,canCall:hub.enabled,select:hub.selectContact,
+  profile=wirePerson({root,copyText,service,host,getData:()=>db,icon,esc,btn,ava,role,lastSeen,summary,type,day,now,bytes,duration,motion,signal:events.signal,
+    playback,announce,haptic,fail,allowExternal:externalSharing,canCall:hub.enabled,select:hub.selectContact,
     dial,saveContact:(user,patch)=>act('editContact',{user,...patch}),
     async openThread(user,rid,mid){
       if(!rid||db.rooms.find(r=>r.id===rid)?.hidden)await act('direct',{user},'go')
@@ -5243,7 +6322,8 @@ function mountTeam(root,service,host={}){
  }
  function listContent(currentFolder,hidden,available,limit=0){
   const list=currentFolder.list.filter(r=>!filter||match(title(r),filter)||!group(r)&&staffMatch(peer(r),filter,match))
-      .sort((a,b)=>(b.pinnedAt||0)-(a.pinnedAt||0)||(latest(b)?.ts||0)-(latest(a)?.ts||0))
+      .sort((a,b)=>(b.pinnedAt||0)-(a.pinnedAt||0)||(latest(b)?.ts||0)-(latest(a)?.ts||0)||
+        (!latest(a)?title(a).localeCompare(title(b),'ru'):0))
   const hasArchive=!archived&&currentFolder.id==='all'&&!currentFolder.onlyUnread&&!!hidden.length&&!filter
   if(!limit)inboxTools.update(me,editRooms,archived,list,hasArchive,available)
   let html=hasArchive?inboxTools.archiveRow(hidden):''
@@ -5253,7 +6333,7 @@ function mountTeam(root,service,host={}){
    const prefix=m&&group(r)?'<span class="previewAuthor">'+esc(m.author===me?'Вы':get(m.author).name)+'</span>':''
    const draft=storage.get(r.id)?.text,pinned=!!r.pinnedAt
    const badgeIcon=m?.file?icon(({voice:'Mic',image:'Image',video:'HubVideo',audio:'Music',file:'FileText'})[type(m.file)],16):''
-   const line=activity(r)||(draft&&r.id!==id?`<em>Черновик</em> ${esc(draft)}`:prefix+badgeIcon+esc(summary(m)))
+   const line=activity(r)||(draft&&r.id!==id?`<em>Черновик</em> ${esc(draft)}`:prefix+badgeIcon+esc(m||group(r)?summary(m):sub(r)))
    const name=title(r),when=m?day(m.ts)==='Сегодня'?now(m.ts):day(m.ts):''
    const checked=inboxTools.selected(r.id)
    const check=editRooms?'<span class="roomCheck" aria-hidden="true">'+(checked?icon('Check',17):'')+'</span>':''
@@ -5309,16 +6389,28 @@ function mountTeam(root,service,host={}){
     btn('info',name,label,'identity glass')+
     btn('chatAvatar',(group(r)?'Сведения о группе':'Профиль')+' · '+name,picture,'chatAvatar glass')
  }
- function release(){
+ function keepVideo(video){
+   const active=playback.current()
+   if(!video||active?.media!==video)return
+   if(blobUrls.get(active.file.id)===video.src)blobUrls.delete(active.file.id)
+   video.onplay=null
+   playback.detach(video)
+ }
+ function release(keepMedia=false){
   stopEntry()
   dissolve.stop()
   groupProfile?.release()
   threadSearch.close()
   sceneGeneration++
   presence.idle();marked.clear();$('main')?.classList.remove('selecting');targets.clear();copyIds=[]
-  rec?.destroy();rec=null;stopTrack();oldFeed='';fileDraft=null;reply=null;editing=null;nonce='';gestures.reset()
+  rec?.destroy();rec=null;releaseRoundLift(false)
+  if(keepMedia){
+    playGeneration++
+    if(playingRound){keepVideo($('video',playingRound));playingRound=null}
+  }else stopTrack()
+  oldFeed='';fileDraft=null;reply=null;editing=null;nonce='';gestures.reset()
   for(const url of blobUrls.values())URL.revokeObjectURL(url)
-  waveObserver?.disconnect();waveCache.clear();loadingBlobs.clear();blobUrls.clear()
+  waveObserver?.disconnect();roundObserver?.disconnect();waveCache.clear();loadingBlobs.clear();blobUrls.clear()
  }
  function remember(){
    const input=$('.entry')
@@ -5365,8 +6457,7 @@ function mountTeam(root,service,host={}){
      if(openingHit===selection)openingHit=null
    }
  }
- // The room element survives navigation. Animate the selection itself so
- // switching threads in split view works without remounting the inbox.
+ // Only slide in from the empty state. A thread switch reuses the visible pane.
  let entrySlide
  function stopEntry(){
    if(!entrySlide)return
@@ -5398,13 +6489,13 @@ function mountTeam(root,service,host={}){
  }
  function showRoom(next,go,animate=true){
    if(sending||destroyed)return
-   const entering=animate&&next&&next!==id&&!reduced()&&!document.hidden
+   const entering=animate&&next&&!id&&!reduced()&&!document.hidden
    folders.close();themes.close()
    if(profile.active()&&hub.page()==='chats')profile.release()
    if(leaving){leaving.cancel();leaving=null}
    $('.layout').classList.remove('revealing')
    if(next){if(editRooms)setEditRooms(false);hub.showTab('chats',false)}
-   remember();release();closeOverlay();id=next;presence.enter(id)
+   remember();closeOverlay();release(true);id=next;presence.enter(id)
    const r=room(),el=$('main')
    const placeholder=entering&&el.querySelector(':scope>.teamPlaceholder')
    themes.refresh()
@@ -5428,8 +6519,8 @@ function mountTeam(root,service,host={}){
    input.onfocus=()=>closeAttach()
    input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();submit()}}
    for(const node of $$('.upload,.camera'))node.onchange=()=>{const f=node.files?.[0];node.value='';if(f)choose(f)}
-   rec=wireRecorder({button:$('.mic'),host:$('.recordArea'),haptic,icon,onReady:(file,duration)=>{if(choose(file,true,duration))submit()},onError:announce,onMode(mode){
-     presence.recording(mode==='recording')
+   rec=wireRecorder({button:$('.mic'),host:$('.recordArea'),haptic,icon,onReady:(file,duration,round=false)=>{if(choose(file,!round,duration,round))submit()},onError:announce,onMode(mode,video){
+     presence.recording(mode==='recording'&&!video)
      const is=mode!=='idle'
      if(is){closeAttach();stopTrack()}
      $('.compose')?.classList.toggle('recording',is)
@@ -5481,7 +6572,8 @@ function mountTeam(root,service,host={}){
   const down=gap()<48
   t.style.height='auto';t.style.height=Math.min(116,t.scrollHeight)+'px'
   const have=!!(t.value.trim()||fileDraft||editing)
-  $('.mic').disabled=!!host.isCallActive?.();$('.mic').hidden=have;$('.send').hidden=!have;$('.send').disabled=sending||(!t.value.trim()&&!fileDraft)
+  $('.mic').disabled=!!host.isCallActive?.();$('.mic').hidden=have
+  $('.send').hidden=!have;$('.send').disabled=sending||(!t.value.trim()&&!fileDraft)
   $('.plus').disabled=!!editing||sending
   if(down)bottom()
  }
@@ -5520,10 +6612,10 @@ function mountTeam(root,service,host={}){
   }
   if(html)motion(row,[{opacity:.15,transform:'translateY(7px)'},{opacity:1,transform:'none'}],210)
  }
- function choose(f,voice=false,duration=0){
+ function choose(f,voice=false,duration=0,round=false){
   closeAttach()
   if(!f.size||f.size>10*1024*1024){announce('Выберите непустой файл до 10 МБ');return false}
-  fileDraft={file:f,voice,duration};nonce='';renderRef();fit();return true
+  fileDraft={file:f,voice,duration,round};nonce='';renderRef();fit();return true
  }
  function closeAttach(){const tray=$('.attach');if(tray){tray.hidden=true;$('.plus').classList.remove('turned')}}
  function openAttach(){
@@ -5548,13 +6640,13 @@ function mountTeam(root,service,host={}){
    '<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5.5 4.3Q5.5 2 7.5 3.2L20.9 11Q22.6 12 20.9 13L7.5 20.8Q5.5 22 5.5 19.7Z"/></svg>'
  const voiceTextIcon='<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 11h7m-3.5-3.5L9 11l-3.5 3.5M12 15l3.35-8.5q.35-.9.7 0l3.35 8.5m-6.1-3h4.8"/></svg>'
  function voiceHtml(m){
-  const f=m.file,shown=openTexts.has(m.id), ready=!!f.transcript,live=track?.id===m.id&&!track.audio.paused
+  const f=m.file,shown=openTexts.has(m.id), ready=!!f.transcript,live=track?.room===id&&track.id===m.id&&!track.audio.paused
   const label=ready?(shown?'Свернуть текст':'Расшифровать'):({failed:'Не удалось распознать речь',off:'Расшифровка недоступна',queued:'Распознаём речь…'})[f.asr]||'Обработка…'
   const wave=waveform(f)||Array(waveBars).fill(2)
   const controls=btn('play:'+m.id,live?'Пауза':'Воспроизвести',voiceIcon(live),'play')+
   `<div class="rail"><div class="peaks" aria-hidden="true">${wave.map(h=>`<i style="height:${h}px"></i>`).join('')}</div><input aria-label="Перемотка" type="range" min="0" max="1000" value="0" data-seek="${m.id}"><small>${duration(Math.round(f.duration||0))}</small></div>`+
   (ready?btn('transcript:'+m.id,label,shown?icon('ChevronUp',20):voiceTextIcon,'letters '+(shown?'on':''),'aria-expanded="'+shown+'"'):'')
-  return `<div class="audioRow">${controls}${btn('rate:'+m.id,'Скорость воспроизведения',rate+'×','rate','hidden')}</div>${shown&&ready?`<div class="transcript">${esc(f.transcript)}</div>`:!ready?`<small class="asr">${label}</small>`:''}`
+  return `<div class="audioRow">${controls}${btn('rate:'+m.id,'Скорость воспроизведения',rate+'×','rate','hidden')}</div>${shown&&ready?`<div class="transcript">${messageText(f.transcript,esc,externalSharing)}</div>`:!ready?`<small class="asr">${label}</small>`:''}`
  }
  // Decode once per visible voice note. Keep the waveform when playback stops or the feed repaints.
  async function decodeWave(file,blob,scene){
@@ -5585,9 +6677,156 @@ function mountTeam(root,service,host={}){
    }
  }):null
 
+ // The preview is silent. Only the tapped note can own audio, like a voice note.
+ let playingRound=null,roundLift=null
+ function roundHtml(m){
+   const length=duration(Math.ceil(m.file.duration))
+   return '<div class="roundFrame">'+btn('round:'+m.id,'Воспроизвести видеосообщение · '+length,
+     `<video muted playsinline loop preload="metadata" aria-hidden="true"></video>
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="roundProgress" cx="50" cy="50" r="49" pathLength="100" transform="rotate(-90 50 50)"/><circle class="roundDot" cx="50" cy="1" r="1.45"/></svg>
+      <span class="roundResume" aria-hidden="true"><svg width="20" height="22" viewBox="0 0 20 22"><path fill="white" d="M2 3.2Q2 .1 4.8 1.7L18 9.3Q20.8 11 18 12.7L4.8 20.3Q2 21.9 2 18.8Z"/></svg></span>
+      <span class="roundTime"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 6h2l4-3v10l-4-3H2Z" fill="currentColor" stroke="none"/><path d="m10.5 6 4 4m0-4-4 4"/></svg><small>${length}</small></span>`,
+     'roundNote','data-note="'+m.id+'"')+
+     '<input class="roundSeek" type="range" min="0" max="1000" value="0" step="1" aria-label="Перемотка видеосообщения">'+
+     '<svg class="roundDial" aria-hidden="true" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48"/></svg></div>'
+ }
+ function roundDuration(key,v){
+   return Number.isFinite(v.duration)&&v.duration>0?v.duration:msg(key.dataset.note)?.file?.duration||1
+ }
+ function updateRound(key){
+   const v=$('video',key),preview=v.muted
+   const total=roundDuration(key,v)
+   const elapsed=preview?0:v.currentTime
+   const part=Math.min(1,elapsed/total)
+   $('.roundProgress',key).style.strokeDashoffset=100-100*part
+   $('.roundDot',key).setAttribute('transform','rotate('+(360*part)+' 50 50)')
+   const seek=key.nextElementSibling
+   if(!seek)return
+   seek.value=1000*part
+   seek.setAttribute('aria-valuetext',duration(elapsed)+' из '+duration(Math.ceil(total)))
+   $('small',key).textContent=duration(Math.ceil(Math.max(0,total-elapsed)))
+   const audible=!preview&&!v.paused
+   if(audible!==key.hasAttribute('data-sound')){
+     key.toggleAttribute('data-sound',audible)
+     key.setAttribute('aria-label',audible?'Пауза':'Воспроизвести видеосообщение')
+   }
+ }
+ function resetRound(){
+   if(!playingRound)return
+   const key=playingRound,v=$('video',key)
+   playingRound=null
+   key.classList.remove('expanded','scrubbing')
+   v.pause();v.muted=true;v.loop=true
+   if(v.readyState)v.currentTime=0
+   updateRound(key)
+   if(key.isConnected&&key.hasAttribute('data-visible')&&!destroyed)previewRound(key,true)
+ }
+ async function toggleRound(key){
+   const file=msg(key.dataset.note)?.file
+   if(!file?.round||rec?.active()||host.isCallActive?.())return
+   const v=$('video',key)
+   if(playingRound===key&&!v.paused){v.pause();return}
+   if(playingRound!==key){
+     stopTrack()
+     playingRound=key
+     const gen=playGeneration
+     try{
+       if(!v.src)v.src=await getUrl(file)
+       if(gen!==playGeneration||playingRound!==key||!key.isConnected||document.hidden)return
+       v.pause();v.loop=false;v.muted=false;v.currentTime=0
+       playback.video(id,msg(key.dataset.note),v)
+       key.classList.add('expanded')
+       const reveal=()=>{if(playingRound===key)key.scrollIntoView({block:'nearest',inline:'nearest'})}
+       if(reduced())reveal()
+       else key.addEventListener('transitionend',reveal,{once:true})
+     }catch(e){if(playingRound===key){resetRound();throw e}return}
+   }
+   if(roundLift?.key===key)return
+   try{await v.play()}catch(e){
+     if(playingRound===key&&e.name!=='AbortError'){stopTrack();announce('Не удалось воспроизвести видеосообщение')}
+   }
+ }
+ async function previewRound(key,visible){
+   const v=$('video',key)
+   key.toggleAttribute('data-visible',visible)
+   if(!visible){if(key!==playingRound)v.pause();return}
+   if(key===playingRound||navigator.connection?.saveData)return
+   const f=msg(key.dataset.note)?.file
+   if(!f?.round)return
+   try{
+     const url=await getUrl(f)
+     if(!key.isConnected||!key.hasAttribute('data-visible')||key===playingRound)return
+     if(!v.src)v.src=url
+     if(roundLift?.key!==key&&!reduced()&&!document.hidden&&!host.isCovered?.()&&!rec?.active()&&!host.isCallActive?.())await v.play()
+   }catch{} // Autoplay may be disabled. The button can still start playback.
+ }
+ const roundObserver=window.IntersectionObserver?new IntersectionObserver(items=>{
+   for(const {target,isIntersecting} of items)if(target.isConnected)previewRound(target,isIntersecting)
+ }):null
+ function bindRoundDial(key){
+   const seek=key.nextElementSibling,dial=seek.nextElementSibling
+   const video=$('video',key)
+   let pointer=null
+   function move(e){
+     if(pointer!==e.pointerId||key!==playingRound||!key.isConnected)return
+     const box=dial.getBoundingClientRect()
+     const x=e.clientX-box.left-box.width/2,y=e.clientY-box.top-box.height/2
+     if(Math.hypot(x,y)<box.width*.26)return
+     // The stroke starts at noon and advances clockwise.
+     const turn=Math.atan2(x,-y)/(2*Math.PI)
+     const part=turn<0?1+turn:turn
+     video.currentTime=roundDuration(key,video)*part
+     updateRound(key)
+   }
+   function release(e){
+     if(pointer!==e.pointerId)return
+     pointer=null
+     key.classList.remove('scrubbing')
+   }
+   dial.onpointerdown=e=>{
+     if(e.button!==0||!e.isPrimary||key!==playingRound||roundLift||marked.size)return
+     e.preventDefault()
+     pointer=e.pointerId
+     dial.setPointerCapture(pointer)
+     key.classList.add('scrubbing')
+     move(e)
+   }
+   dial.onpointermove=move
+   dial.onpointerup=dial.onpointercancel=dial.onlostpointercapture=release
+   dial.oncontextmenu=e=>e.preventDefault()
+   seek.oninput=()=>{
+     if(key!==playingRound)return
+     video.currentTime=roundDuration(key,video)*Number(seek.value)/1000
+     updateRound(key)
+   }
+ }
+ function bindRounds(feed,previous){
+   roundObserver?.disconnect()
+   for(let key of $$('.roundNote',feed)){
+     const old=previous.get(key.dataset.note)
+     if(old){
+       // Keep the same decoder and playback position across reactions and new messages.
+       key.replaceWith(old);key=old
+     }else{
+       const video=$('video',key),current=playback.current()
+       if(current?.room===id&&current.id===+key.dataset.note&&current.file.round&&current.owned){
+         playingRound=key
+         key.classList.add('expanded')
+         playback.attach(current.media,video)
+         blobUrls.set(current.file.id,current.media.src)
+       }else video.muted=true
+     }
+     if(playingRound===key)updateRound(key)
+     bindRoundDial(key)
+     if(roundObserver)roundObserver.observe(key)
+     else previewRound(key,true)
+   }
+   if(playingRound&&!feed.contains(playingRound))stopTrack()
+ }
  function fileHtml(m){
    const f=m.file,t=type(f);if(!f)return ''
    if(t==='voice')return voiceHtml(m)
+   if(t==='video'&&f.round)return roundHtml(m)
    if(t==='image'||t==='video')return btn('view:'+m.id,'Открыть '+f.name,t==='video'?icon('CirclePlay',46):`<img loading="lazy" alt="${esc(f.name)}" data-img="${m.id}">`,'media')
    return btn((t==='audio'?'view:':'save:')+m.id,f.name,icon(t==='audio'?'Music':'FileText',23)+`<span class="col">${ell(f.name)}<small>${bytes(f.size)}</small></span>`+icon(t==='audio'?'Play':'Download',17),'file')
  }
@@ -5618,7 +6857,7 @@ function mountTeam(root,service,host={}){
    const stamp=`<time>${m.edited?'изм. ':''}${now(m.ts)}${tick(r,m)}</time>`
    const metadata=reacts?`<div class="messageMeta"><div class="reactions">${reacts}</div>${stamp}</div>`:stamp
    const author=first&&group(r)&&!own
-   const txt=m.folder?mark+folderCard(m):mark+fileHtml(m)+(m.text?`<span class="words">${esc(m.text)}</span>`:'')
+   const txt=m.folder?mark+folderCard(m):mark+fileHtml(m)+(m.text?`<span class="words">${messageText(m.text,esc,externalSharing)}</span>`:'')
    return `<div class="line ${own?'self':''} ${last?'tail':''} ${first?'start':''} ${group(r)?'isGroup':''}" data-mid="${m.id}">
     ${group(r)&&!own&&last?btn('person:'+m.author,sender.name,ava(sender,29),'miniav'):''}
     <div class="bub ${type(m.file)}">${author?`<b class="author">${esc(sender.name)}</b>`:''}${m.forwarded?'<span class="forwarded">'+icon('Forward',14)+'Переслано</span>':''}${txt}${metadata}${ib('options:'+m.id,'Действия с сообщением','Ellipsis','bubbleActions',16)}</div></div>`
@@ -5638,7 +6877,9 @@ function mountTeam(root,service,host={}){
     const pinned=$$('[data-mid]',feed).find(e=>remaining.has(e.dataset.mid)&&e.getBoundingClientRect().bottom>=edge)
     const offset=pinned?.getBoundingClientRect().top
     const oldIds=new Set($$('[data-mid]',feed).map(e=>e.dataset.mid))
+    const previousRounds=new Map($$('.roundNote',feed).map(el=>[el.dataset.note,el]))
     oldFeed=html;feed.innerHTML=html
+    bindRounds(feed,previousRounds)
     // A snapshot can replace the source row while its menu is still open.
     if(modal==='options')$('[data-mid="'+menuId+'"]',feed)?.classList.add('menuSource')
     waveObserver?.disconnect()
@@ -5647,7 +6888,7 @@ function mountTeam(root,service,host={}){
     for(const img of $$('img[data-img]',feed)){
       const f=msg(img.dataset.img)?.file;if(f)getUrl(f).then(url=>{if(img.isConnected)img.src=url}).catch(()=>{})
     }
-    if(track){if(!msg(track.id)?.file)stopTrack();else updatePlay()}
+    updatePlay()
     if(!locating&&(force||down))bottom()
     else if(pinned){const target=$('[data-mid="'+pinned.dataset.mid+'"]');feed.scrollTop=target?top+(target.getBoundingClientRect().top-offset):top}
     if(marked.size)renderPick()
@@ -5679,7 +6920,7 @@ function mountTeam(root,service,host={}){
        n.classList.remove('gsTarget')
        if(!n.isConnected||threadSearch.active())return
        for(const el of $$('.tsExtra',n))el.remove()
-       for(const el of $$('.tsMarked',n)){el.textContent=el.textContent;el.classList.remove('tsMarked')}
+       for(const el of $$('.tsMarked',n))clearMessageMarks(el)
      },2700)
    }
    const item=focus.getBoundingClientRect()
@@ -5707,7 +6948,7 @@ function mountTeam(root,service,host={}){
    return blobUrls.get(f.id)
  }
  function updatePlay(){
-   if(!track)return
+   if(!track||track.room!==id)return
    const el=$('[data-mid="'+track.id+'"] .audioRow');if(!el)return
    const a=track.audio,sec=Number.isFinite(a.duration)&&a.duration>0?a.duration:msg(track.id)?.file?.duration||1
    const part=a.currentTime/sec
@@ -5729,23 +6970,32 @@ function mountTeam(root,service,host={}){
  }
  function stopTrack(){
    playGeneration++
-   const t=track;if(t){t.audio.pause();t.audio.currentTime=0;updatePlay();track=null;t.audio.removeAttribute('src');t.audio.load()}
+   playback?.stop()
+   resetRound()
  }
  async function play(k,jumpTo){
-   const m=msg(k);if(!m?.file||rec?.active())return
-   if(track?.id!==k){
-    stopTrack()
-    const gen=playGeneration
-    const audio=wakePlayer()
-    let path
-    try{path=await getUrl(m.file)}finally{audio.pause()}
-    if(gen!==playGeneration||root.inert||document.hidden||destroyed||rec?.active())return
-    audio.src=path;audio.defaultPlaybackRate=audio.playbackRate=rate;track={id:k,audio}
-    for(const ev of ['timeupdate','pause','play','ended','loadedmetadata'])audio.addEventListener(ev,updatePlay)
+   const m=msg(k)
+   if(!m?.file||rec?.active())return
+   if(playingRound)stopTrack()
+   await playback.audio(id,m,jumpTo)
+ }
+ function validatePlayback(){
+   const current=playback.current()
+   if(!current)return
+   const r=db.rooms.find(x=>x.id===current.room)
+   if(!r||r.hidden||current.id<=Number(r.since?.[me]||0))return stopTrack()
+   const check=m=>{
+     if(playback.current()===current&&(!m||m.deleted||m.file?.id!==current.file.id))stopTrack()
    }
-   const a=track.audio
-   if(jumpTo!=null){const seek=()=>{a.currentTime=jumpTo*(Number.isFinite(a.duration)&&a.duration>0?a.duration:m.file.duration)};if(a.readyState)seek();else a.addEventListener('loadedmetadata',seek,{once:true})}
-   if(a.paused)await a.play();else if(jumpTo==null)a.pause()
+   const msg=messages(r).find(m=>m.id===current.id)
+   if(msg||!service.history||!r.messages.length||current.id>=r.messages[0].id)return check(msg)
+   // Shared media can precede the loaded page. Check its visibility on archive changes.
+   if(current.checkedRev===r.historyRev&&current.checked)return
+   current.checked=true;current.checkedRev=r.historyRev
+   service.history(r.id,current.id+1).then(page=>check(page.find(m=>m.id===current.id))).catch(err=>{
+     current.checked=false
+     if(err.status===403||err.status===404)check(null)
+   })
  }
  function dialog(name,label,html,small=false,groupPage=false){
    gestures.reset()
@@ -5761,7 +7011,7 @@ function mountTeam(root,service,host={}){
    $('.inbox').inert=true;$('main').inert=true;$('.hubPane').inert=true;$('.hubDock').inert=true
    $('.opt button,.panelTop button',layer)?.focus({preventScroll:true})
  }
- function closeOverlay(){
+ function closeOverlay(resumeRound=true){
    if(modal==='invites'){
      inviteExit?.cancel();inviteExit=null
      const stage=$('.invStage')
@@ -5773,13 +7023,18 @@ function mountTeam(root,service,host={}){
    if(modal==='options'){
      $('.feed .menuSource')?.classList.remove('menuSource')
      const original=$('.feed [data-mid="'+menuId+'"] .bub'),lift=$('.lifted')
-     if(original&&lift&&!reduced()){
+     if(roundLift){
+       const key=roundLift.key
+       if(key.isConnected&&lift&&!reduced())moveRoundLift(key,lift.getBoundingClientRect(),key.getBoundingClientRect(),195)
+       releaseRoundLift(resumeRound||$('video',key).muted)
+     }else if(original&&lift&&!reduced()){
        const start=lift.getBoundingClientRect(),end=original.getBoundingClientRect()
        const dx=lift.classList.contains('self')?start.right-end.right:start.left-end.left
        const dy=Math.max(-130,Math.min(130,start.top-end.top))
        motion(original,[{transform:'translate('+dx+'px,'+dy+'px)'},{transform:'none'}],195)
      }
    }
+   if(modal==='media')keepVideo($('.overlay .preview video'))
    const layer=$('.overlay');layer.hidden=true;layer.replaceChildren()
    groupProfile.restore()
    if(groupProfile.active())$('.groupProfile').inert=false
@@ -5960,7 +7215,7 @@ function mountTeam(root,service,host={}){
  function info(origin){
    const r=room();if(!r||rec?.active())return
    if(!group(r)){openPerson(peer(r).id,true,origin);return}
-   presence.idle();closeAttach();stopTrack();gestures.reset()
+   presence.idle();closeAttach();gestures.reset()
    groupProfile.open(origin)
  }
  function confirm(label,action,text='Подтвердить',note='',groupPage=false){
@@ -6263,21 +7518,67 @@ function mountTeam(root,service,host={}){
    if(paletteOpen)box.prepend(box.lastElementChild)
    $$('.emoji button').forEach((el,i)=>motion(el,[{opacity:0,transform:'translateY(4px) scale(.56)'},{opacity:1,transform:'translateY(-2px) scale(1.13)',offset:.66},{opacity:1,transform:'none'}],235,{delay:Math.min(i*17,145),fill:'backwards'}))
  }
+ // A cloned <video> starts without decoded frames. Freeze the original decoder
+ // and draw its square cover crop once, keeping scroll position and seek state.
+ function liftRound(key,lift){
+   const v=$('video',key),frame=document.createElement('canvas')
+   lift.classList.add('roundLift')
+   lift.append(frame)
+   const draw=()=>{
+     const size=Math.min(v.videoWidth,v.videoHeight)
+     if(!size||!frame.isConnected)return
+     frame.width=frame.height=Math.min(size,640)
+     frame.getContext('2d').drawImage(v,(v.videoWidth-size)/2,(v.videoHeight-size)/2,size,size,0,0,frame.width,frame.height)
+   }
+   roundLift={key,draw,resume:!v.paused,preload:v.preload}
+   v.pause()
+   if(v.readyState>=2)draw()
+   else{
+     // Metadata-only previews (including data saver) may still need a frame.
+     v.addEventListener('loadeddata',draw,{once:true})
+     v.preload='auto'
+     if(!v.src)getUrl(msg(key.dataset.note).file).then(url=>{
+       if(frame.isConnected&&!v.src)v.src=url
+     }).catch(()=>{if(frame.isConnected)announce('Не удалось загрузить видеосообщение')})
+   }
+ }
+ function releaseRoundLift(resume){
+   if(!roundLift)return
+   const {key,draw,resume:wasPlaying,preload}=roundLift,v=$('video',key)
+   roundLift=null
+   v.removeEventListener('loadeddata',draw)
+   if(v.preload!==preload)v.preload=preload
+   if(!resume||!wasPlaying||!key.isConnected||document.hidden||destroyed||rec?.active()||host.isCallActive?.())return
+   if(v.muted?key.hasAttribute('data-visible')&&!reduced():playingRound===key)v.play().catch(()=>{})
+ }
+ function moveRoundLift(node,from,to,ms){
+   if(!from.width||!to.width)return
+   const dx=(from.left+from.right-to.left-to.right)/2,dy=(from.top+from.bottom-to.top-to.bottom)/2
+   motion(node,[{transform:'translate('+dx+'px,'+dy+'px) scale('+from.width/to.width+')'},{transform:'none'}],ms)
+ }
  function anchorMenu(bub,initial=false){
-   const layer=$('.overlay'),context=$('.context'),b=bub.getBoundingClientRect(),s=layer.getBoundingClientRect()
+   const layer=$('.overlay'),context=$('.context'),b=(roundLift?.key||bub).getBoundingClientRect(),s=layer.getBoundingClientRect()
    const right=context.classList.contains('right'),opt=$('.opt'),lift=$('.lifted')
    const edge=getComputedStyle(layer),side0=parseFloat(edge.paddingLeft)||0
    const above=Math.max(0,parseFloat(edge.paddingTop)-side0),below=Math.max(0,parseFloat(edge.paddingBottom)-side0)
    const h=s.height,w=s.width
-   const side=h<475&&w>=550
+   const side=h<475&&w>=550&&!(roundLift&&paletteOpen)
    context.classList.toggle('side',side)
    context.style.width=Math.min(w-24,side?610:Math.max(352,b.width))+'px'
    opt.hidden=paletteOpen
    palette(menuId)
    const e=$('.emoji')
-   const roomForLift=h-above-below-42-e.offsetHeight-(side||paletteOpen?0:Math.min(opt.scrollHeight,(h-above-below)*.61))
-   lift.style.maxHeight=Math.min(188,Math.max(58,roomForLift))+'px'
-   lift.classList.toggle('truncated',lift.scrollHeight>lift.clientHeight+1)
+   if(roundLift){
+     // Preserve the entire circle. On short screens the action list can scroll.
+     const stacked=!side&&!paletteOpen
+     const space=h-24-e.offsetHeight-(stacked?20:10)
+     const menu=stacked?Math.min(opt.scrollHeight,Math.max(48,space-120)):0
+     lift.style.width=Math.max(0,Math.floor(Math.min(b.width,space-menu)))+'px'
+   }else{
+     const roomForLift=h-above-below-42-e.offsetHeight-(side||paletteOpen?0:Math.min(opt.scrollHeight,(h-above-below)*.61))
+     lift.style.maxHeight=Math.min(188,Math.max(58,roomForLift))+'px'
+     lift.classList.toggle('truncated',lift.scrollHeight>lift.clientHeight+1)
+   }
    const x=(right?b.right-context.offsetWidth:b.left)-s.left
    const y=b.top-s.top-lift.offsetTop
    context.style.left=Math.max(12,Math.min(w-context.offsetWidth-12,x))+'px'
@@ -6290,7 +7591,8 @@ function mountTeam(root,service,host={}){
    const end=lift.getBoundingClientRect()
    const dx=right?b.right-end.right:b.left-end.left
    const dy=b.top-end.top
-   motion(lift,[{transform:'translate3d('+dx+'px,'+dy+'px,0)'},{transform:'none'}],305)
+   if(roundLift)moveRoundLift(lift,b,end,305)
+   else motion(lift,[{transform:'translate3d('+dx+'px,'+dy+'px,0)'},{transform:'none'}],305)
    motion(e,[{transform:'translateY(12px) scale(.74)',opacity:0},{transform:'translateY(-2px) scale(1.015)',opacity:1,offset:.7},{transform:'none',opacity:1}],330)
    motion(opt,[{transform:'translateY(-12px) scale(.78)',opacity:0},{transform:'none',opacity:1}],290,{delay:35,fill:'backwards'})
    $$('.opt button').forEach((el,i)=>motion(el,[{transform:'translateY(-4px)',opacity:0},{transform:'none',opacity:1}],180,{delay:62+17*i,fill:'backwards'}))
@@ -6311,13 +7613,17 @@ function mountTeam(root,service,host={}){
    layer.innerHTML=`<section class="context ${m.author===me?'right':''}" role="dialog" aria-modal="true" aria-label="Действия с сообщением">
     <div class="emoji glass scroll"></div><div class="lifted tail ${m.author===me?'self':''}" inert></div>
     <div class="opt glass scroll">${choices.map(([act,ic,text])=>btn(act+':'+mid,text,icon(ic,20)+text,act==='delete'?'danger':act==='pick'?'pickAction':'')).join('')}</div></section>`
-   const twin=bub.cloneNode(true)
-   $('.bubbleActions',twin)?.remove()
-   for(const el of $$('[data-action],input,img',twin)){
-     el.removeAttribute('data-action');el.removeAttribute('data-seek');el.removeAttribute('data-img')
+   const note=$('.roundNote',bub),lift=$('.lifted')
+   if(note)liftRound(note,lift)
+   else{
+     const twin=bub.cloneNode(true)
+     $('.bubbleActions',twin)?.remove()
+     for(const el of $$('[data-action],input,img',twin)){
+       el.removeAttribute('data-action');el.removeAttribute('data-seek');el.removeAttribute('data-img')
+     }
+     twin.style.width=bub.offsetWidth+'px'
+     lift.append(twin)
    }
-   twin.style.width=bub.offsetWidth+'px'
-   $('.lifted').append(twin)
    bub.closest('.line').classList.add('menuSource')
    anchorMenu(bub,true)
    $('.inbox').inert=true;$('main').inert=true;$('.hubPane').inert=true;$('.hubDock').inert=true
@@ -6379,7 +7685,7 @@ function mountTeam(root,service,host={}){
         if(old.id===id)reset=true
       }
    }
-   db=state;me=db.me
+   db=state;me=db.me;validatePlayback()
    host.onIdentity?.(get(me))
    themes.valid();themes.refresh()
    if(profile.active())profile.update()
@@ -6432,7 +7738,7 @@ function mountTeam(root,service,host={}){
   nonce=nonce||uid()
   presence.idle();sending=true;input.readOnly=true;$('.compose').classList.add('sending');fit()
   try{
-    if(draft&&!draft.remote)draft.remote=await service.upload(id,draft.file,draft.voice,draft.duration)
+    if(draft&&!draft.remote)draft.remote=await service.upload(id,draft.file,draft.voice,draft.duration,draft.round)
     if(destroyed||gen!==sceneGeneration||actor!==me||id!==rid)return
     await service.act(editId?{op:'edit',room:rid,id:editId,text}:{op:'send',room:rid,text,nonce,reply,file:draft?.remote?.id,attachment:draft?.remote})
     if(rid!==id||destroyed||actor!==me||gen!==sceneGeneration)return
@@ -6475,21 +7781,32 @@ function mountTeam(root,service,host={}){
  }
  async function media(mid,save){
    const m=msg(mid);if(!m?.file||rec?.active())return
-   const gen=sceneGeneration,f=m.file,url=await getUrl(f)
+   if(!save&&type(m.file)==='audio')return play(mid)
+   const gen=sceneGeneration,f=m.file,rid=id,url=await getUrl(f)
    if(gen!==sceneGeneration||destroyed||!msg(mid)?.file)return
    if(save){
      await saveOut(url,f);return
    }
    const tag=type(f)==='image'?'img':type(f)
    if(!['img','video','audio'].includes(tag))return
-   stopTrack()
    dialog('media',f.name,`<div class="preview"><${tag} controls playsinline src="${esc(url)}" ${tag==='img'?'alt="'+esc(f.name)+'"':''}>${tag==='img'?'':'</'+tag+'>'}</div>${btn('save:'+mid,'Сохранить',icon('Download',18)+'Сохранить','groupBtn')}`)
+   if(tag==='video'){
+     const v=$('.overlay .preview video'),current=playback.current()
+     if(current?.room===rid&&current.id===m.id&&current.owned){
+       if(url!==current.media.src&&url.startsWith('blob:'))URL.revokeObjectURL(url)
+       playback.attach(current.media,v)
+       current.media.controls=true
+       blobUrls.set(f.id,current.media.src)
+     }
+     const video=$('.overlay .preview video')
+     video.onplay=()=>{if(video.isConnected&&rid===id)playback.video(rid,m,video)}
+   }
  }
  async function route(a,k,z,node){
    if(destroyed||busy||sending||leaving||!db)return
    const r=room(),m=msg(k)
    if(groupProfile.editing()&&node&&!node.closest('.gpEditor,.gpEditing'))closeOverlay()
-   if(modal==='options'&&a!=='palette')closeOverlay()
+   if(modal==='options'&&a!=='palette'&&a!=='copy')closeOverlay(a==='close'||a==='react')
    if(profile.active()&&(
      (hub.page()==='contacts'&&['newDirect','dm'].includes(a))||
      (node?.closest('.inbox')&&!['kind','clearFind','pickRoom','editRooms'].includes(a))
@@ -6539,7 +7856,7 @@ function mountTeam(root,service,host={}){
    }
    case 'myAccount':
      callProfile.release();profile.release()
-     accountDialog({dialog,db,me,get,esc,btn,icon,ava,root,act,announce,allowExternal:externalSharing});break
+     accountDialog({dialog,db,me,get,esc,btn,icon,ava,root,act,announce,copyText});break
    case 'contact':openPerson(k,false,node);break
    case 'archiveMore':
      dialog('archiveActions','Архив',btn('archiveEdit','Выбрать чаты',icon('CircleCheck',20)+'Выбрать чаты','groupBtn')+
@@ -6707,11 +8024,11 @@ function mountTeam(root,service,host={}){
     if(n.getBoundingClientRect().top<$('.feed').getBoundingClientRect().top)$('.feed').scrollTop+=n.getBoundingClientRect().top-pos
     n.scrollIntoView({block:'nearest'});break
    }
+   case 'round':await toggleRound(node);break
    case 'play':await play(+k);break
    case 'rate':
-     if(track?.id===+k){
-      rate=rate===1?1.5:rate===1.5?2:1
-      track.audio.playbackRate=rate;updatePlay();haptic()
+     if(track?.room===id&&track.id===+k){
+      playback.cycle()
       motion(node,[{transform:'scale(.86)'},{transform:'scale(1.07)',offset:.55},{transform:'scale(1)'}],190)
      }
      break
@@ -6743,7 +8060,12 @@ function mountTeam(root,service,host={}){
    }
    case 'react':await act('react',{id:+k,emoji:z});pulseReaction(+k,z);break
    case 'options':options(+k);break
-   case 'copy':await copyOut(m.text||m.file.transcript);announce('Скопировано');break
+   case 'copy':
+     if(modal!=='options'||menuId!==+k||!m||m.deleted)return
+     await copyText(node,m.text||m.file?.transcript,announce,()=>{
+       if(modal==='options'&&menuId===+k&&!paletteOpen)route('close').catch(fail)
+     })
+     break
    case 'edit':
      if(fileDraft)return announce('Сначала завершите отправку вложения')
      remember();editing=+k;reply=null;$('.entry').value=m.text;fit();renderRef();$('.entry').focus();break
@@ -6758,19 +8080,21 @@ function mountTeam(root,service,host={}){
     hub.render()
     callProfile.update()
     profile.renderActions()
-    if(host.isCallActive?.())profile.pause()
-    const r=room()
-    if(!r)return
-    const mic=$('.compose .mic'),active=!!host.isCallActive?.()
+    const active=!!host.isCallActive?.()
+    if(active){profile.pause();stopTrack()}
+    if(!room())return
     if(active&&rec?.active())rec.cancel()
-    if(mic)mic.disabled=active
+    const mic=$('.compose .mic');if(mic)mic.disabled=active
  }
  function clicked(e){
     if(e.target.closest('.callMount,.callProfile,.profileScreen,.themeStage'))return
 
     if(rails.intercept(e))return
     const line=e.target.closest('.feed .line')
-    if(marked.size&&line&&!busy&&!sending){togglePick(+line.dataset.mid);return}
+    if(marked.size&&line&&!busy&&!sending){e.preventDefault();togglePick(+line.dataset.mid);return}
+    const link=e.target.closest('a.messageLink')
+   if(link){e.preventDefault();openOut(link.href);return}
+   if(e.target.closest('.roundSeek,.roundDial'))return
     const node=e.target.closest('[data-action]')
     if(!node){
       if(e.target===$('.overlay')||e.target.matches('.context')){closeOverlay();readLast()}
@@ -6810,6 +8134,7 @@ function mountTeam(root,service,host={}){
    destroyed=true;leaving?.cancel();host.destroy?.();sequence++;unsub?.();service.dispose?.();clearInterval(reloadTimer);clearTimeout(notimer);release()
    resetPages();storage.clear();history.clear();events.abort();root.replaceChildren()
  }
+ const copyText=wireClipboard({root,signal:events.signal,allowExternal:externalSharing,announce})
  const dissolve=wireDissolve({root,signal:events.signal,reduced})
  const presence=wirePresence({service,signal:events.signal,uid})
  const themes=wireChatThemes({root,service,signal:events.signal,icon,esc,ava,role,lastSeen,actor:()=>me,room,act,haptic,reduced,motion,stopTrack,allowLocal:externalSharing,showRoom,onDone(){readLast();host.onChange?.({page:id?"dialog":hub.page(),role:get(me).role})}})
@@ -6866,7 +8191,9 @@ function mountTeam(root,service,host={}){
  const ready=refresh(true).then(()=>{if(!destroyed&&db)presence.start()}).catch(fail)
    .finally(()=>{starting=false;syncPending()})
  return {ready,destroy:teardown,back,refreshCalls:callsChanged,openTab:tab=>route('tab',tab),openUser:user=>{callProfile.release();profile.release();return act('direct',{user},'go')},openChat:rid=>{callProfile.release();profile.release();showRoom(rid)},openProfile:user=>openPerson(user),openCallProfile,refresh:()=>refresh(true),seen:readLast,
-   pause(){if(destroyed)return;if(rec?.active())rec.cancel();presence.idle();profile.pause();stopTrack()},
+   pause(){if(destroyed)return;if(rec?.active())rec.cancel();presence.idle();profile.pause();stopTrack()
+     for(const v of $$('.roundNote video'))v.pause()},
+   resume(){if(!destroyed)for(const key of $$('.roundNote[data-visible]'))previewRound(key,true)},
    async switchUser(u){if(destroyed||!service.demo||busy||sending)return;service.switchUser(u);await refresh(true);host.onChange?.({page:id?'dialog':hub.page()==='chats'?'inbox':hub.page(),role:get(me).role})}}
 }
 
@@ -6977,9 +8304,10 @@ function makeWire({api,headers,awake,dress}){
    return call('/api/team/action',{body,keepalive:gone})
   },
   blob:fileOf,
-  upload:(room,file,voice,duration)=>call('/api/team/upload',{raw:file,wait:120000,
+  // round — видеосообщение («кружок»): сервер сам читает из файла кадр и длительность.
+  upload:(room,file,voice,duration,round=false)=>call('/api/team/upload',{raw:file,wait:150000,
    head:{'Content-Type':'application/octet-stream','X-Team-File':encodeURIComponent(JSON.stringify(
-    {room,name:goodName(file.name),mime:file.type||'',duration:Number(duration)||0,voice:!!voice}))}})
+    {room,name:goodName(file.name),mime:file.type||'',duration:Number(duration)||0,voice:!!voice,...(round?{round:true}:{})}))}})
  }
  return {service,last:()=>last,poke:()=>wakeUp?.()}
 }
@@ -7159,7 +8487,7 @@ function instance(opts){
   keyboard()
   if(pick)cover('Сначала выберите оператора','Headset')
   else if(!ui)build()
-  else{redress();ui.refreshCalls();go();sync();ui.seen()}
+  else{redress();ui.refreshCalls();go();sync();ui.seen();ui.resume()}
   journal()
  }
  function close(){
@@ -7196,7 +8524,7 @@ function instance(opts){
   ui.refreshCalls()
   if(t==='ready'||t==='roster')syncSoon()
   if(t==='ready'||t==='recent')journal()
-  if(t==='ended'||t==='failed')setTimeout(()=>{ui?.seen();journal()},600)
+  if(t==='ended'||t==='failed')setTimeout(()=>{ui?.seen();ui?.resume();journal()},600)
  }
 
  // ── клавиатура ──
@@ -7248,5 +8576,5 @@ function instance(opts){
  }
 }
 
-window.AmbarTeamUI={mount:mount,build:'9813fecd97f5'};
+window.AmbarTeamUI={mount:mount,build:'001582e05aab'};
 })();

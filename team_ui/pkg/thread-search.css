@@ -1,3 +1,7 @@
+#amt .messageLink{
+ color:inherit;text-decoration-line:underline;text-decoration-thickness:1px;
+ text-underline-offset:.14em;text-decoration-skip-ink:auto;overflow-wrap:anywhere;word-break:normal
+}
 /* Sharing a grid cell keeps the chat scroller intact behind the results. */
 #amt .room.tsActive{
  --ts-pad:clamp(10px,3cqw,20px);--ts-size:44px;--ts-ink:#f7f7fa;--ts-soft:#abaeb8;

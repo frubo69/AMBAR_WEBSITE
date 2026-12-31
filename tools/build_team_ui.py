@@ -32,10 +32,10 @@ PKG = SRC / "pkg"
 OUT = ROOT / "vendor" / "ambar-team.js"
 
 # Порядок — как в build.cjs пакета.
-JS = ["presence", "dissolve", "gestures", "row-actions", "account", "invites", "shared", "theme-picker", "profile",
-      "group-profile", "tab-lens", "hub", "record", "folders", "folder-editor", "inbox-tools", "thread-search",
-      "inbox-search", "call-profile", "chat"]
-CSS = ["theme", "record", "actions", "reply", "hub", "row-actions", "account", "invites", "shared",
+JS = ["playback", "presence", "dissolve", "gestures", "row-actions", "account", "invites", "shared", "theme-picker",
+      "profile", "group-profile", "tab-lens", "hub", "record", "folders", "folder-editor", "inbox-tools",
+      "thread-search", "inbox-search", "call-profile", "chat"]
+CSS = ["theme", "playback", "record", "actions", "reply", "hub", "row-actions", "account", "invites", "shared",
        "profile", "group-profile", "patterns", "theme-picker", "inbox", "inbox-tools", "thread-search", "inbox-search",
        "call-profile", "tab-lens", "folders", "folder-editor"]
 
@@ -50,17 +50,29 @@ FOCUS = ("document.activeElement", "focusedNode()")
 SWAPS = {
     # Буфер обмена в телеграме бывает закрыт — тогда копируем через поле (copyOut).
     "account": [
-        ("account.copy-gate", " if(!allowExternal||!navigator.clipboard?.writeText)return "
-                              "notify('Копирование доступно в приложении')\n", "", 1),
-        ("account.copy", "await navigator.clipboard.writeText(value)", "await copyOut(value)", 1),
+        ("account.copy", "     if(!allowExternal||!navigator.clipboard?.writeText)error='Копирование доступно в приложении'\n"
+                         "     else await navigator.clipboard.writeText(value)\n", "     await copyOut(value)\n", 1),
         # Поясняющих строк в приложениях нет: что не так с именем, говорит ошибка.
         ("account.help", "От 3 до 32 символов. Русские и латинские буквы, цифры и знак _</small>", "</small>", 1),
     ],
+    # Телефон даёт начать звук только в самом нажатии, а запись ещё едет с сервера: проигрыватель
+    # будим сразу и ему же отдаём запись.
+    "playback": [
+        ("play.wake", "   const key=generation\n   let data\n   try{data=await service.blob(m.file)}catch{\n",
+         "   const key=generation,woken=wakePlayer()\n   let data\n"
+         "   try{data=await service.blob(m.file)}catch{\n     woken.pause()\n", 1),
+        ("play.wake-use", "   const media=new Audio(typeof data==='string'?data:URL.createObjectURL(data))\n"
+                          "   const active=startItem(room,m,media,true)\n",
+         "   woken.pause()\n   const media=woken\n"
+         "   media.src=typeof data==='string'?data:URL.createObjectURL(data)\n"
+         "   const active=startItem(room,m,media,true)\n"
+         "   media.defaultPlaybackRate=media.playbackRate\n", 1),
+        ("play.wake-drop", "   if(key!==generation||!canPlay(room,m))return\n"
+                           "   if(typeof data==='string'&&!/^data:audio\\//i.test(data))return announce('Файл недоступен')\n",
+         "   if(key!==generation||!canPlay(room,m)){woken.pause();return}\n"
+         "   if(typeof data==='string'&&!/^data:audio\\//i.test(data)){woken.pause();return announce('Файл недоступен')}\n", 1),
+    ],
     "shared": [
-        # Телефон даёт начать звук только в самом нажатии, а запись ещё едет с сервера.
-        ("shared.wake", "     syncAudio()\n     let src\n",
-         "     syncAudio()\n     const woken=wakePlayer()\n     let src\n", 1),
-        ("shared.wake-use", "     const a=p.a=new Audio()\n", "     woken.pause()\n     const a=p.a=woken\n", 1),
         ("shared.save", "   const a=document.createElement('a')\n"
                         "   a.href=src;a.download=m.file.name;a.rel='noopener'\n"
                         "   el.append(a);a.click();a.remove()\n",
@@ -93,9 +105,7 @@ SWAPS = {
         ("tools.focus", *FOCUS, 1),
     ],
     "hub": [
-        ("hub.focus", *FOCUS, 4),
-        ("hub.quick", "?.role==='star'?host.getQuickCall?.():null", "?.role)?host.getQuickCall?.():null", 1),
-        ("hub.quick-who", "const quick=data.users.find(u=>u.id===data.me)", "const quick=isBoss(data.users.find(u=>u.id===data.me)", 1),
+        ("hub.focus", *FOCUS, 3),
         # Кто знаком только по журналу или общему чату, в контактах не стоит и в счёт не идёт.
         ("hub.aside-count", "const count=i?users.filter(u=>u.online).length:users.length",
          "const count=users.filter(u=>!u.aside&&(!i||u.online)).length", 1),
@@ -103,17 +113,17 @@ SWAPS = {
         # Район — как на прежней странице контактов телефона.
         ("hub.district", "<small class=\"ell\">'+esc(role(u))+'</small></span>'",
          "<small class=\"ell\">'+esc([role(u),u.district].filter(Boolean).join(' · '))+'</small></span>'", 1),
-        # Микрофон ещё не разрешён — строкой над избранным.
-        ("hub.mic", " const favorites=document.createElement('section'),callRows=document.createElement('div')\n",
-         " const favorites=document.createElement('section'),callRows=document.createElement('div')\n"
+        # Микрофон ещё не разрешён — строкой над журналом.
+        ("hub.mic", " const callTop=document.createElement('div'),callRows=document.createElement('div')\n",
+         " const callTop=document.createElement('div'),callRows=document.createElement('div')\n"
          " const micRow=document.createElement('div')\n"
          " micRow.className='micRow';micRow.hidden=true\n"
          " micRow.innerHTML=btn('micAccess','Разрешить микрофон',icon('Mic',20)+'<span>Разрешить микрофон</span>'"
          "+icon('ChevronRight',16),'micAsk glass')\n", 1),
-        ("hub.mic-place", "if(isCalls)$('.hubScroll').append(favorites,callFilter,callRows)",
-         "if(isCalls)$('.hubScroll').append(micRow,favorites,callFilter,callRows)", 1),
-        ("hub.mic-show", "     favorites.hidden=!favoriteRows\n",
-         "     favorites.hidden=!favoriteRows\n     micRow.hidden=!!search||!host.micNotice?.()\n", 1),
+        ("hub.mic-place", "if(isCalls)$('.hubScroll').append(callTop,callRows)",
+         "if(isCalls)$('.hubScroll').append(micRow,callTop,callRows)", 1),
+        ("hub.mic-show", "     callTop.hidden=callFilter.hidden=!log.length\n",
+         "     callTop.hidden=callFilter.hidden=!log.length\n     micRow.hidden=!!search||!host.micNotice?.()\n", 1),
         # Журнал ещё едет — серые строки, а не «Пока нет звонков».
         ("hub.waiting", "     if(!date)html+=empty(", "     if(!log.length&&host.callsReady?.()===false)html+=grayRows(46)\n"
                                                         "     else if(!date)html+=empty(", 1),
@@ -123,12 +133,23 @@ SWAPS = {
         # Отключённая кнопка (идёт разговор) в новых вебвью всё равно получает касание — запись бы началась.
         ("record.disabled", "if(!e.isPrimary||e.button!==0||pointer)return\n    ignoreClick=false\n",
          "if(!e.isPrimary||e.button!==0||pointer||button.disabled)return\n    ignoreClick=false\n", 1),
-        ("record.mic", "getUserMedia({audio:{channelCount:1},video:false})",
+        ("record.mic", "getUserMedia({audio:{channelCount:1},video:video?camera:false})",
          "getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:false,noiseSuppression:false,"
-         "autoGainControl:true},video:false})", 1),
-        ("record.rate", "audioBitsPerSecond:56000", "audioBitsPerSecond:128000", 1),
+         "autoGainControl:true},video:video?camera:false})", 1),
+        # Голос — 128 кбит/с, как раньше. Кружок целиком обязан уложиться в десять мегабайт (предел
+        # nginx): минута при 0,9 Мбит/с картинки и 64 кбит/с звука — около семи.
+        ("record.rate", "{mimeType,audioBitsPerSecond:56000}", "{mimeType,audioBitsPerSecond:video?64000:128000}", 1),
+        ("record.rate-video", "settings.videoBitsPerSecond=1200000", "settings.videoBitsPerSecond=900000", 1),
+        ("record.rate-export", "{audioBitsPerSecond:56000,videoBitsPerSecond:1200000}",
+         "{audioBitsPerSecond:64000,videoBitsPerSecond:900000}", 1),
+        ("record.size-send", "file.size>20*1024*1024)throw Error('size')", "file.size>10*1024*1024)throw Error('size')", 1),
+        ("record.size-take", "file.size>20*1024*1024){fail(t,'Видео больше 20 МБ. Запишите более короткий ролик.')",
+         "file.size>10*1024*1024){fail(t,'Видео больше 10 МБ. Запишите более короткий ролик.')", 1),
+        ("record.size-export", "const maxBytes=20*1024*1024", "const maxBytes=10*1024*1024", 1),
+        ("record.size-export-say", "Видео больше 20 МБ. Сократите запись.", "Видео больше 10 МБ. Сократите запись.", 1),
         ("record.none", "Микрофон недоступен. Откройте в браузере по HTTPS или прикрепите аудиофайл.",
          "Микрофон недоступен. Прикрепите аудиофайл.", 1),
+        ("record.none-camera", "Камера недоступна. Откройте приложение по HTTPS.", "Камера недоступна.", 1),
     ],
     "folders": [
         ("folders.focus", *FOCUS, 2),
@@ -174,26 +195,31 @@ SWAPS = {
         # Больше десяти мегабайт сервер не примет (nginx, client_max_body_size).
         ("chat.size", "f.size>20*1024*1024){announce('Выберите непустой файл до 20 МБ')", "f.size>10*1024*1024){announce('Выберите непустой файл до 10 МБ')", 1),
         ("chat.stand", "   if(!externalSharing)return announce('Поделиться можно на локальном стенде')\n", "", 1),
-        ("chat.copy", "await navigator.clipboard.writeText(m.text||m.file.transcript)", "await copyOut(m.text||m.file.transcript)", 1),
         ("chat.copy-gate", "if(!text||!navigator.clipboard?.writeText)return", "if(!text)return", 1),
         ("chat.copy-many", "try{await navigator.clipboard.writeText(text)}catch", "try{await copyOut(text)}catch", 1),
-        ("chat.wake", "    const path=await getUrl(m.file)\n", "    const audio=wakePlayer()\n    let path\n"
-                      "    try{path=await getUrl(m.file)}finally{audio.pause()}\n", 1),
-        ("chat.wake-use", "const audio=new Audio(path);audio.playbackRate=rate;track=",
-         "audio.src=path;audio.defaultPlaybackRate=audio.playbackRate=rate;track=", 1),
+        # Ссылку из сообщения открывает телеграм, а не страница приложения поверх себя.
+        ("chat.link", "   if(e.target.closest('a.messageLink,.roundSeek,.roundDial'))return\n",
+         "   const link=e.target.closest('a.messageLink')\n"
+         "   if(link){e.preventDefault();openOut(link.href);return}\n"
+         "   if(e.target.closest('.roundSeek,.roundDial'))return\n", 1),
         ("chat.save", "const a=document.createElement('a');a.href=url;a.download=f.name;a.rel='noopener';a.click();return",
          "await saveOut(url,f);return", 1),
         # Поверх переписки экран вызова или раздел закрыт — человек её не читает.
         ("chat.read", "document.hidden||leaving||modal||$('.layout').inert||!$('.feed')||gap()>48",
          "document.hidden||host.isCovered?.()||leaving||modal||$('.layout').inert||!$('.feed')||gap()>48", 1),
+        # Раздел закрыт, но жив: звук и запись выключены, беззвучные кружки в ленте тоже стоят.
         ("chat.handle", "refresh:()=>refresh(true),\n",
          "refresh:()=>refresh(true),seen:readLast,\n"
-         "   pause(){if(destroyed)return;if(rec?.active())rec.cancel();presence.idle();profile.pause();stopTrack()},\n", 1),
+         "   pause(){if(destroyed)return;if(rec?.active())rec.cancel();presence.idle();profile.pause();stopTrack()\n"
+         "     for(const v of $$('.roundNote video'))v.pause()},\n"
+         "   resume(){if(!destroyed)for(const key of $$('.roundNote[data-visible]'))previewRound(key,true)},\n", 1),
+        ("chat.round-covered", "if(roundLift?.key!==key&&!reduced()&&!document.hidden&&!rec?.active()&&!host.isCallActive?.())await v.play()",
+         "if(roundLift?.key!==key&&!reduced()&&!document.hidden&&!host.isCovered?.()&&!rec?.active()&&!host.isCallActive?.())await v.play()", 1),
     ],
 }
 
 # Чего в продукте быть не должно: слова стенда и прямые обращения, которые связка заменила.
-LEFT_JS = ("локальном стенде", "document.activeElement", "navigator.clipboard.writeText(value)", "до 20 МБ",
+LEFT_JS = ("локальном стенде", "document.activeElement", "navigator.clipboard.writeText(value)", "20 МБ",
            "Откройте раздел заново", "по HTTPS", "AMBAR_DEMO", "wireDemo", "sample-voice", "people.webp", "peaks.json")
 LEFT_CSS = ("data:image/webp", "data:image/png", "position:fixed;inset:0;margin", "--people:url")
 

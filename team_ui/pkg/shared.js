@@ -1,20 +1,44 @@
-function messageLinks(m){
-   const urls=new Map()
-   for(const text of [m.text,m.caption,m.file?.caption]){
-     if(!text)continue
-     for(let raw of String(text).match(/https?:\/\/[^\s<>"'«»“”]+/gi)||[]){
-       raw=raw.replace(/[.,!?:;…]+$/,'')
-       const extra=raw.split(')').length-raw.split('(').length
-       if(extra>0)raw=raw.slice(0,raw.length-Math.min(extra,raw.match(/\)*$/)[0].length))
-       try{
-         const u=new URL(raw)
-         if(['http:','https:'].includes(u.protocol)&&!u.username&&!u.password)urls.set(u.href,u)
-       }catch{}
-     }
+// Keep the original spelling in the bubble and use only parsed HTTP(S) destinations.
+function* messageURLs(text){
+ for(const hit of text.matchAll(/https?:\/\/[^\s<>"'«»“”‘’]+/gi)){
+   if(hit.index&&/[\p{L}\p{N}_]/u.test(text[hit.index-1]))continue
+   const raw=hit[0],authority=raw.match(/^https?:\/\/([^/?#]+)/i)?.[1]
+   if(!authority||authority.includes('@')||/[\\\u0000-\u001f\u007f]/.test(raw))continue
+   // Drop surrounding punctuation, but keep balanced brackets in paths and IPv6 hosts.
+   const surplus={')':raw.split(')').length-raw.split('(').length,']':raw.split(']').length-raw.split('[').length,'}':raw.split('}').length-raw.split('{').length}
+   let end=raw.length
+   while(end){
+     const c=raw[end-1]
+     if(surplus[c]>0)surplus[c]--
+     else if(!/[.,!?:;…]/.test(c))break
+     end--
    }
-   return [...urls.values()]
+   const label=raw.slice(0,end)
+   let url
+   try{url=new URL(label)}catch{continue}
+   if(['http:','https:'].includes(url.protocol)&&!url.username&&!url.password)yield {start:hit.index,label,url}
  }
-function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,announce,haptic,stopTrack,allowExternal=false}){
+}
+function messageLinks(m){
+ const urls=new Map()
+ for(const text of [m.text,m.caption,m.file?.caption]){
+   if(text)for(const {url} of messageURLs(String(text)))urls.set(url.href,url)
+ }
+ return [...urls.values()]
+}
+function messageText(text,esc,allowExternal=true){
+ text=String(text??'')
+ let html='',cursor=0
+ for(const {start,label,url} of messageURLs(text)){
+   html+=esc(text.slice(cursor,start))
+   html+=allowExternal?
+     '<a class="messageLink cursor-interaction" href="'+esc(url.href)+'" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">'+esc(label)+'</a>':
+     '<span class="messageLink">'+esc(label)+'</span>'
+   cursor=start+label.length
+ }
+ return html+esc(text.slice(cursor))
+}
+function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,haptic,playback,roomId,allowExternal=false}){
  const tabs={media:'Медиа',files:'Файлы',music:'Музыка',voice:'Голосовые',links:'Ссылки'}
  const empty={media:'Пока нет фото и видео',files:'Пока нет файлов',music:'Пока нет музыки',voice:'Пока нет голосовых',links:'Пока нет ссылок'}
  const keyOf={image:'media',video:'media',file:'files',audio:'music',voice:'voice'}
@@ -25,7 +49,7 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
  const original=id=>action('jump:'+id,'К сообщению',icon('ChevronRight',18),'shJump')
  const events=new AbortController(),listen=(target,name,fn)=>target.addEventListener(name,fn,{signal:events.signal})
  const opened=new Set(),downloads=new Map()
- let selected='media',manual=false,groups={},byId=new Map(),painted='',player=null,viewer=null,dead=false
+ let selected='media',manual=false,groups={},byId=new Map(),painted='',playingRow=null,viewer=null,dead=false
  const keys=Object.keys(tabs)
  el.innerHTML='<div class="shTabs" role="tablist" aria-label="Общие материалы">'+
    '<i class="tabLens" aria-hidden="true"><canvas></canvas></i><div class="tabItems">'+
@@ -129,93 +153,59 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
    body.querySelectorAll('img,video').forEach(detach)
  }
 
- function trackLength(p){
-   const length=p.a?.duration
-   return Number.isFinite(length)&&length>0?length:byId.get(p.id)?.file?.duration||0
- }
- function seekTo(p,fraction){
-   const total=trackLength(p)
-   if(p.a.readyState>0&&total>0){p.a.currentTime=fraction*total;p.seek=null}
-   else p.seek=fraction
- }
- function syncAudio(){
-   if(!player)return
-   const {id,a}=player,row=$('[data-aid="'+id+'"]')
-   if(!row)return
-   const ctrl=$('.shListen',row),seek=$('input',row),active=!!a&&!a.paused
-   const total=trackLength(player)
+ // The library mirrors the messenger player. Its rows can go away while a track plays.
+ function paintSound(row,track){
+   const ctrl=$('.shListen',row),seek=$('input',row),a=track?.media
+   const active=!!a&&!a.paused&&!a.ended
+   const total=Number.isFinite(a?.duration)&&a.duration>0?a.duration:byId.get(+row.dataset.aid)?.file?.duration||0
    const time=a?.currentTime||0,progress=total?Math.min(time/total,1):0
    if(ctrl.getAttribute('aria-pressed')!==String(active)){
      ctrl.setAttribute('aria-pressed',String(active));ctrl.setAttribute('aria-label',active?'Пауза':'Воспроизвести')
      ctrl.innerHTML=icon(active?'Pause':'Play',18)
    }
-   ctrl.toggleAttribute('data-busy',!a)
+   ctrl.toggleAttribute('data-busy',!!track&&!a)
    seek.value=Math.round(progress*1000)
    seek.style.setProperty('--played',progress*100+'%')
    seek.setAttribute('aria-valuetext',stamp(time)+' из '+stamp(total))
    $('small',row).textContent=time||active?stamp(time):stamp(Math.round(total))
  }
- function stopAudio(){
-   const p=player
-   if(!p)return
-   p.a?.pause();syncAudio();player=null
-   $('[data-aid="'+p.id+'"] .shListen')?.removeAttribute('data-busy')
-   detach(p.a)
+ function syncAudio(){
+   if(dead)return
+   const track=playback.current()
+   const row=track&&track.room===roomId()&&byId.get(track.id)?.file?.id===track.file.id?
+     $('[data-aid="'+track.id+'"]',body):null
+   if(playingRow&&playingRow!==row&&body.contains(playingRow))paintSound(playingRow,null)
+   playingRow=row
+   if(row)paintSound(row,track)
  }
+ const unsubscribe=playback.listen(syncAudio)
  function pause(){
-   if(player&&!player.a)stopAudio()
-   player?.a?.pause();viewer?.node.querySelector('video')?.pause()
-   syncAudio()
+   viewer?.node.querySelector('video')?.pause()
  }
- async function sound(m,fraction=null){
-   const id=m.id
-   if(player?.id===id&&!player.a){
-     if(fraction!==null)player.seek=fraction
-     else stopAudio()
-     return
-   }
-   if(player?.id!==id){
-     stopAudio();stopTrack?.()
-     const p=player={id,a:null,file:m.file.id,seek:fraction}
-     syncAudio()
-     let src
-     try{src=await source(m.file,()=>player===p)}
-     catch(e){if(player===p){stopAudio();throw e}return}
-     if(!src||player!==p)return release(src)
-     const a=p.a=new Audio()
-     a.preload='metadata'
-     a.ontimeupdate=a.onplay=a.onpause=a.onended=a.ondurationchange=()=>{if(player===p)syncAudio()}
-     a.onloadedmetadata=()=>{
-       if(player!==p)return
-       if(p.seek!==null)seekTo(p,p.seek)
-       syncAudio()
-     }
-     a.onerror=()=>{if(player===p){stopAudio();announce('Не удалось воспроизвести запись')}}
-     a.src=src;syncAudio()
-   }
-   const p=player,a=p.a
-   if(fraction!==null){
-     seekTo(p,fraction)
-     syncAudio();return
-   }
-   if(!a.paused){a.pause();syncAudio();return}
-   stopTrack?.()
-   try{await a.play()}catch(e){if(player===p&&e.name!=='AbortError')announce('Не удалось начать воспроизведение')}
-   syncAudio()
+ async function sound(m,fraction){
+   const rid=roomId()
+   if(!dead&&rid)await playback.audio(rid,m,fraction)
  }
 
  function closePreview(){
    if(!viewer)return false
    const {node,trigger}=viewer
    viewer=null
-   detach($('img,video',node));node.remove()
+   const media=$('img,video',node)
+   if(media){
+     media.onplay=media.onerror=null
+     // A playing video takes its URL with it. Other previews are owned here.
+     if(playback.current()?.media===media)playback.detach(media)
+     else detach(media)
+   }
+   node.remove()
    rail.inert=body.inert=false
    if(!dead&&trigger.isConnected)trigger.focus({preventScroll:true})
    return true
  }
  async function view(m,trigger){
-   closePreview();pause();stopTrack?.()
-   const video=type(m.file)==='video'
+   closePreview()
+   const rid=roomId(),video=type(m.file)==='video'
    const node=document.createElement('div')
    const current=viewer={node,id:m.id,file:m.file.id,trigger}
    node.className='shViewer';node.setAttribute('role','dialog');node.setAttribute('aria-modal','true')
@@ -230,8 +220,13 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
      const src=await source(m.file,()=>viewer===current)
      if(!src||viewer!==current)return release(src)
      const media=document.createElement(video?'video':'img')
-     if(video){media.controls=true;media.playsInline=true;media.preload='metadata'}
-     else media.alt=m.file.name
+     if(video){
+       media.controls=true;media.playsInline=true;media.preload='metadata'
+       media.onplay=()=>{
+         if(dead||viewer!==current||!rid||rid!==roomId()||byId.get(m.id)?.file?.id!==m.file.id)return media.pause()
+         playback.video(rid,m,media)
+       }
+     }else media.alt=m.file.name
      media.onerror=()=>{if(viewer===current){detach(media);$('.shStage',node).textContent='Не удалось открыть файл'}}
      media.src=src
      $('.shStage',node).replaceChildren(media)
@@ -277,8 +272,7 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
    }
    for(const k of opened)if(!byId.has(k))opened.delete(k)
    if(viewer&&byId.get(viewer.id)?.file?.id!==viewer.file)closePreview()
-   if(player&&byId.get(player.id)?.file?.id!==player.file)stopAudio()
-   if(!manual&&!player&&!viewer){
+   if(!manual&&!playingRow&&!viewer){
      const first=keys.find(k=>groups[k].length)||'media'
      if(first!==selected){selected=first;lens.select(keys.indexOf(first),false)}
    }
@@ -288,7 +282,7 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
    manual=true
    if(selected===k)return
    const lifted=rail.classList.contains('isLifting')
-   stopAudio();selected=k;lens.select(keys.indexOf(k),true);render()
+   selected=k;lens.select(keys.indexOf(k),true);render()
    if(!lifted)haptic?.()
  }
  async function activate(control){
@@ -296,7 +290,7 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
    if(act==='tab')return select(key)
    if(act==='close')return closePreview()
    if(!m)return
-   if(act==='jump'||act==='link'){closePreview();pause();return jump(m.id)}
+   if(act==='jump'||act==='link'){closePreview();return jump(m.id)}
    if(act==='save')return save(m)
    if(act==='view')return view(m,control)
    if(act==='play')return sound(m)
@@ -336,7 +330,7 @@ function wireShared({el,service,icon,esc,day,now,bytes,duration,type,jump,fail,a
    e.preventDefault();select(keys[to]);options[to].focus()
  })
  function destroy(){
-   dead=true;events.abort();resize.disconnect();clearTiles();stopAudio();closePreview()
+   dead=true;unsubscribe();events.abort();resize.disconnect();clearTiles();closePreview()
    downloads.forEach((timer,src)=>{clearTimeout(timer);release(src)})
    downloads.clear();byId.clear();opened.clear();groups={};painted=''
    el.replaceChildren()

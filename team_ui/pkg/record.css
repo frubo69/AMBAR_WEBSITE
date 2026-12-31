@@ -1,41 +1,18 @@
-/* A short tap demonstrates a press and release entirely inside the microphone. */
+/* Tap switches the recording type in place. A hold arms the selected type. */
 #amt .compose:has(.recKey){position:relative}
-#amt .recHint{
-  position:absolute;right:0;bottom:0;width:1px;height:1px;overflow:hidden;
-  clip-path:inset(50%);white-space:nowrap;pointer-events:none
-}
-#amt .recKey[hidden]+.recHint,#amt .recKey:disabled+.recHint{display:none}
-#amt .recKey .recCue{
-  position:absolute;inset:0;width:100%;height:100%;pointer-events:none;color:var(--blue,#609cff)
-}
-#amt .recCue circle{
-  fill:currentColor;fill-opacity:.14;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;
-  stroke-dasharray:100;stroke-dashoffset:24
-}
-#amt .recKey.isHinting>svg:not(.recCue){position:relative;z-index:1}
 @media(prefers-reduced-motion:no-preference){
   #amt .recKey.recArming>svg{transform:translateY(.6px) scale(.91);transition:transform .12s ease-out}
-  #amt .recKey.isHinting>svg:not(.recCue){animation:recPressDemo 1.8s cubic-bezier(.27,.75,.32,1) both}
-  #amt .recCue circle{animation:recHoldArc 1.8s linear both}
+  #amt .recKey>.recSwitch{animation:recSwitch .24s cubic-bezier(.18,.79,.27,1)}
 }
-@keyframes recPressDemo{
-  0%{transform:translateY(.6px) scale(.91)}
-  9%{transform:translateY(-.45px) scale(1.09)}
-  22%,51%{transform:translateY(.65px) scale(.9)}
-  62%{transform:translateY(-.5px) scale(1.08)}
-  75%,100%{transform:none}
-}
-@keyframes recHoldArc{
-  0%{stroke-dashoffset:96;opacity:0}
-  8%{stroke-dashoffset:82;opacity:1}
-  28%{stroke-dashoffset:31}
-  51%,62%{stroke-dashoffset:13;opacity:1}
-  86%,100%{stroke-dashoffset:10;opacity:0}
+@keyframes recSwitch{
+  0%{opacity:.2;transform:scale(.66)}
+  68%{opacity:1;transform:scale(1.06)}
+  100%{transform:none}
 }
 /* The recorder occupies the same row and button slots as the composer. */
 #amt .recHost{
-  --rec-panel:#2c2e3eed;--rec-control:#272735ed;--rec-ink:#fff;--rec-secondary:#c7c9d6;
-  --rec-action:#4288f3;--rec-edge:inset 0 0 0 .7px #ffffff26,inset 0 1px 1px #ffffff0f;
+  --rec-ink:#fff;--rec-secondary:#c7c9d6;
+  --rec-action:#4288f3;
   position:relative;display:flex;align-items:center;flex:1;min-width:0;height:46px;color:var(--rec-ink);
   user-select:none;-webkit-user-select:none
 }
@@ -55,14 +32,85 @@
 #amt .recHost time{font-size:16px;line-height:20px;font-variant-numeric:tabular-nums;font-weight:450;letter-spacing:-.3px;color:inherit}
 #amt .recWave{display:flex;align-items:flex-end;justify-content:space-between;flex:1;min-width:0;gap:1px;height:20px;margin:0 0 0 4px;overflow:hidden;color:var(--rec-secondary)}
 #amt .recWave i{flex:0 1 2.4px;height:2px;min-width:0;border-radius:2px;background:currentColor;transition:height .095s linear}
-#amt .recHost .recPlay{width:44px;height:44px;margin-inline:-11px -3px;color:var(--rec-control)}
-#amt .recPlay::before{content:'';position:absolute;inset:5px;border-radius:50%;background:var(--rec-ink)}
-#amt .recPlay svg{position:relative;fill:currentColor;stroke-width:1}
-#amt .recPlay[aria-label="Прослушать запись"] svg{margin-left:2px}
-#amt .recRail{flex:1}
-#amt .recRail .recWave{height:16px;margin:0;color:inherit}
-#amt .recRail .recWave i:not(.recPlayed){opacity:.5}
-#amt .recRail time{display:block;color:var(--rec-secondary);font-size:12px;line-height:14px;letter-spacing:0;margin-top:2px}
+/* Same play, clock and mic anchors as pause. Only the editing rail unfolds. */
+#amt .recEditor .recStrip{padding-inline:6px 2px;gap:0;position:relative}
+#amt .recEditor .recStrip button{
+  display:grid;place-items:center;width:42px;height:44px;background:transparent;
+  margin:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none
+}
+#amt .recEditor .recStrip .recPlay{color:inherit;width:32px;margin-right:6px}
+#amt .recPlay svg{fill:currentColor;stroke-width:1}
+#amt .recEditor .recStrip .recResume{color:var(--rec-blue)}
+#amt .recEditor .recStrip .recTrash{margin-left:auto;color:var(--rec-red)}
+#amt .recEditor .recStrip .recTrash svg{width:21px;height:21px}
+#amt .recEditor .recStrip time,#amt .recEditor .recTotal{
+  font-size:15px;font-variant-numeric:tabular-nums;letter-spacing:-.3px;white-space:pre
+}
+#amt .recEditor .recTotal{color:var(--rec-secondary)}
+#amt .recHost .recWait progress{accent-color:var(--rec-blue);width:45%}
+#amt .recEditor .recRound{
+  bottom:calc(50cqh + 14px);width:min(352px,calc(100% - 22px),max(64px,100cqh - 213px))
+}
+#amt .recTrack{
+  position:absolute;bottom:54px;left:0;right:-54px;height:54px;
+  padding:10px 24px;border-radius:20px;touch-action:none;cursor:pointer;
+  background:var(--rec-panel);box-shadow:var(--rec-edge);
+  -webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter)
+}
+#amt .recTimeline{position:relative;height:100%;isolation:isolate;--rim:#ffcf54}
+#amt .recTimeline .recWave{
+  height:100%;margin:0;padding:3px 1px 5px;color:var(--rec-secondary);gap:1px
+}
+#amt .recTimeline .recWave i{flex-basis:2.6px;transition:none}
+#amt .recTimeline .recWave i.recPlayed{background:var(--rec-blue)}
+#amt .recTimeline canvas{border-radius:4px;position:absolute;inset:0;width:100%;height:100%;opacity:0}
+#amt .recTimeline canvas.ready{opacity:1;transition:opacity .15s}
+#amt .recTimeline [role=slider]:focus-visible{outline:2px solid var(--rec-blue);outline-offset:1px;border-radius:7px}
+#amt .recEditor .recStrip .recResume:disabled{opacity:.42}
+#amt .recTimeline .recWave i.recExcluded{opacity:.33}
+#amt .recVideo .recTimeline:before,#amt .recVideo .recTimeline:after{
+  content:"";position:absolute;inset-block:0;z-index:1;background:#0009;pointer-events:none
+}
+#amt .recTimeline:before{left:0;width:var(--from)}
+#amt .recTimeline:after{right:0;width:calc(100% - var(--to))}
+#amt .recRange{
+  position:absolute;left:var(--from);right:calc(100% - var(--to));inset-block:-1px;
+  border-block:2px solid var(--rim);pointer-events:none;z-index:2
+}
+#amt .recTimeline [role=slider]{position:absolute;top:-5px;height:44px;touch-action:none;z-index:4;cursor:ew-resize}
+#amt .recTimeline .recIn{right:calc(100% - var(--from));width:27px}
+#amt .recTimeline .recOut{left:var(--to);width:27px}
+#amt .recIn:before,#amt .recOut:before{
+  content:"";position:absolute;top:4px;bottom:4px;width:13px;
+  background:var(--rim);box-shadow:0 1px 2px #0001
+}
+#amt .recIn:before{right:-.5px;border-radius:8px 0 0 8px}
+#amt .recOut:before{left:-.5px;border-radius:0 8px 8px 0}
+#amt .recIn:after,#amt .recOut:after{
+  content:"";position:absolute;top:18px;width:6px;height:6px;transform:rotate(45deg);
+  border:solid #372b16;border-width:0 0 2px 2px;border-radius:1.5px
+}
+#amt .recIn:after{right:2px}
+#amt .recOut:after{left:2px;transform:rotate(225deg)}
+#amt .recTimeline .recCursor{
+  width:8px;left:var(--pos);transform:translateX(-50%);z-index:5;cursor:grab
+}
+#amt .recCursor:before{
+  content:"";position:absolute;left:2.5px;width:3px;top:1px;bottom:1px;border-radius:4px;
+  background:white;box-shadow:0 0 0 .6px #0002,0 1px 4px #0006
+}
+#amt .scrubbing .recCursor:before{transform:scaleX(1.25)}
+#amt .recEditor.recClear :is(.recResume,.recTotal,.recTimeline>*:not(.recWave),.recTimeline:before,.recTimeline:after){visibility:hidden}
+#amt .recEditor.recClear .recTrack{background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+@container(max-width:350px){
+  #amt .recEditor .recStrip button{width:37px}
+  #amt .recEditor .recStrip time,#amt .recEditor .recTotal{font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference){
+  #amt .recTrack{animation:recTrackIn .22s cubic-bezier(.2,.8,.24,1)}
+}
+@keyframes recTrackIn{from{opacity:0;transform:translateY(7px) scale(.99)}}
+
 #amt .recKey{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #amt .room .compose .recKey:is([data-rec="recording"],[data-rec="preview"]){
   color:white;background:#4288f3;box-shadow:inset 0 1px 0 #ffffff35;opacity:1
@@ -70,34 +118,138 @@
 #amt .recKey[data-rec="preview"] svg{stroke-width:2.4}
 #amt .recKey[data-rec="recording"] svg{display:none}
 #amt .stopShape{width:16px;height:16px;background:currentColor;border-radius:4px}
-#amt .recHold+.recKey[data-rec="recording"]{transform:translateY(calc(-19px * var(--rise,0))) scale(1.16);transition:transform .12s ease-out}
+
 #amt .recPress+.recKey[data-rec="recording"] svg{display:block}
 #amt .recPress+.recKey .stopShape{display:none}
 #amt .recHold+.recKey::before{
   content:'';position:absolute;inset:0;background:#478dff35;border-radius:50%;pointer-events:none;
   transform:scale(calc(1.12 + .18 * var(--level,0)));transition:transform .14s ease-out
 }
-/* The finger stays on the microphone. Lift to close the shackle or pull left to discard. */
-#amt .recSwipeHint,#amt .recLock{display:flex;align-items:center;justify-content:center;pointer-events:none;opacity:0}
-#amt .recSwipeHint{
-  font-size:14px;white-space:nowrap;letter-spacing:-.2px;color:var(--rec-secondary);
-  width:0;flex:none;overflow:hidden;margin-left:-8px;transition:width .2s,opacity .18s,margin .2s,color .15s
+#amt .recRound{
+  position:absolute;z-index:1;bottom:calc(50cqh - 18px);left:calc(50% + 27px);
+  width:min(352px,calc(100% - 22px),max(84px,100cqh - 174px));aspect-ratio:1;
+  transform:translate(-50%,50%);border-radius:50%;overflow:hidden;isolation:isolate;
+  background:#16181e;box-shadow:0 3px 16px #0005,0 14px 52px #0007,inset 0 0 0 1px #ffffff35
 }
-#amt .recHold .recTrash{margin-right:-46px;opacity:0;pointer-events:none;visibility:hidden;transform:scale(.75)}
-#amt .recHold .recSwipeHint{margin-left:0;width:94px;opacity:1;transform:translateX(calc(-9px * var(--pull,0)))}
-#amt .recSwipe .recSwipeHint{color:#ff7777}
+#amt .room:has(.recVideo .recRound) .feed{
+  opacity:.42;pointer-events:none;filter:blur(3px)
+}
+#amt .room:has(.recVideo .recRound)>.paper{filter:blur(5px)}
+#amt .recVideo .recLock{z-index:2}
+@media(prefers-reduced-motion:no-preference){
+  #amt .recVideo.recHold .recRound{animation:recOpen .32s cubic-bezier(.17,.8,.2,1)}
+  #amt .room :is(.feed,.paper){transition:opacity .2s,filter .2s}
+}
+@keyframes recOpen{
+  from{transform:translate(-50%,60%) scale(.67);opacity:0}
+  to{transform:translate(-50%,50%) scale(1);opacity:1}
+}
+#amt .recRound video{
+  display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;pointer-events:none
+}
+#amt .recRound video.selfie{transform:scaleX(-1)}
+#amt .recVideo:has(.recPlay) .recRound video{pointer-events:auto;cursor:pointer}
+#amt .recRound>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#amt .recRound>svg circle{
+  fill:none;stroke:#fff;stroke-width:1.25;stroke-dasharray:100;stroke-dashoffset:100;stroke-linecap:round;
+  filter:drop-shadow(0 0 1px #0006);transition:stroke-dashoffset .09s linear
+}
+#amt .recVideo.recClear .recRound{visibility:hidden}
+/* The recording row stays on the input baseline. The timer and hint have
+   independent anchors so the digits and a drag can't move the button. */
+#amt .recHost{
+  --rec-panel:var(--glass-fill);--rec-control:var(--glass-fill);--rec-edge:var(--glass-depth);
+  --rec-red:#ff646a;--rec-blue:#5ca6ff
+}
+#amt .room[data-wallpaper$="-day"] .recHost{
+  --rec-panel:var(--glass-day);--rec-control:var(--glass-day);--rec-ink:#171922;--rec-secondary:#585c6a;
+  --rec-red:#e1303d;--rec-blue:#1676d6;--rec-edge:0 1px 6px #1727441a,inset 0 0 0 .7px #9099b030
+}
+#amt .recStrip,#amt .recWait,#amt .recLock,#amt .recHost .recTrash{
+  -webkit-backdrop-filter:var(--glass-filter);backdrop-filter:var(--glass-filter)
+}
+#amt .recSwipeHint,#amt .recLock,#amt .recTrash span,#amt .recHost :is(.recPause,.recReview){display:none}
+#amt .recHost:is(.recHold,.recLocked) .recStrip{
+  padding-inline:14px 4px;gap:6px;min-width:100%;isolation:isolate
+}
+#amt .recHost:is(.recHold,.recLocked) .recWave{
+  position:absolute;inset-inline:58px 28px;opacity:0;pointer-events:none
+}
+#amt .recHost:is(.recHold,.recLocked) time{
+  color:var(--rec-ink);font-size:16px;letter-spacing:-.25px;line-height:20px;font-weight:500;
+  font-variant-numeric:tabular-nums;white-space:nowrap;flex:none
+}
+#amt .recHost .recDot{background:var(--rec-red);width:9px;height:9px}
+#amt .recHold .recTrash{position:absolute;visibility:hidden;opacity:0;pointer-events:none}
+#amt .recHold .recSwipeHint{
+  display:flex;align-items:center;justify-content:center;gap:2px;pointer-events:none;
+  font-size:14px;letter-spacing:-.2px;font-weight:400;color:var(--rec-secondary);white-space:nowrap;
+  position:absolute;left:calc(50% + 25px);transform:translateX(calc(-50% - 27px * var(--pull,0)));
+  opacity:calc(1 - var(--pull,0) * .78);transition:color .15s
+}
+#amt .recSwipe time,#amt .recSwipe .recDot{opacity:calc(1.3 - var(--pull,0) * 1.5)}
+#amt .recSwipe .recSwipeHint{color:var(--rec-red)}
+#amt .recHold .recSwipeHint svg{flex:none;stroke-width:2.35}
+#amt .recHost.recLocked .recTrash{
+  position:absolute;left:calc(50% + 6px);translate:-50% 0;z-index:2;margin:0;width:auto;
+  height:44px;padding-inline:6px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;
+  font-size:16px;font-weight:500;letter-spacing:-.35px;color:var(--rec-red)
+}
+#amt .recLocked .recTrash>svg,#amt .recPaused :is(.recDot,.recFlip){display:none}
+#amt .recLocked .recTrash span{display:block}
+#amt .recLocked .recPause,#amt .recHost.recPaused .recReview{
+  width:42px;height:42px;margin-left:auto;color:var(--rec-red);display:grid;place-items:center
+}
+#amt .recLocked:not(.recPaused) .recPause svg{fill:currentColor;stroke-width:1}
+#amt .recHost.recPaused .recReview{width:32px;margin:0 -2px 0 -9px;color:var(--rec-ink)}
+#amt .recReview svg{fill:currentColor}
+#amt .recPaused .recPause{color:var(--rec-blue)}
+#amt .recLocked+.recKey[data-rec] svg{display:block;stroke-width:2.5}
 #amt .recLock{
-  position:absolute;bottom:calc(100% + 15px);right:-51px;width:40px;height:62px;
-  background:var(--rec-control);box-shadow:var(--rec-edge),0 3px 8px #0001;border-radius:21px;
-  flex-direction:column;gap:6px;transform-origin:50% 100%;transform:translateY(7px) scale(.8);
-  transition:opacity .15s,transform .2s ease-out
+  position:absolute;bottom:calc(100% + 24px);right:-49px;width:40px;height:64px;
+  color:var(--rec-ink);background:var(--rec-control);box-shadow:var(--rec-edge);border-radius:22px;
+  flex-direction:column;align-items:center;justify-content:center;gap:6px;pointer-events:none;
+  transform-origin:center bottom
 }
-#amt .recLock .shackle{transform:translateY(-1px) rotate(-23deg);transform-origin:6px 9px;transition:transform .16s}
-#amt .recHold .recLock{opacity:1;height:calc(62px - 19px * var(--lift,0));bottom:calc(100% + 15px + 19px * var(--lift,0));gap:calc(6px - 6px * var(--lift,0));transform:translateY(calc(-5px * var(--lift,0))) scale(calc(1 + .07 * var(--lift,0)))}
-#amt .recHold .recLock svg:last-child{height:calc(15px - 15px * var(--lift,0));opacity:calc(.85 - .7 * var(--lift,0))}
-#amt .recLocked .recLock{height:43px;bottom:calc(100% + 34px);animation:recLocked .32s ease-out both}
-#amt .recLocked .shackle{transform:none}
+#amt .recLock svg:first-child{overflow:visible;flex:none}
+#amt .recLock .shackle{transform:rotate(-25deg);transform-origin:8px 12px;transition:transform .16s}
+#amt .recHold .recLock{
+  display:flex;height:calc(66px - 26px * var(--lift,0));bottom:calc(100% + 24px + 26px * var(--lift,0));
+  gap:calc(5px - 5px * var(--lift,0));opacity:calc(1 - var(--pull,0))
+}
+#amt .recHold .recLock svg:last-child{height:calc(16px - 16px * var(--lift,0));opacity:calc(.75 - .75 * var(--lift,0))}
+#amt .recLocked .recLock{display:flex;height:40px;bottom:calc(100% + 50px);opacity:0}
+#amt .recLocked .recLock .shackle{transform:none}
 #amt .recLocked .recLock svg:last-child{display:none}
+#amt .recHold+.recKey[data-rec="recording"]{
+  transform:translate(calc(-54px * var(--pull-key,0)),calc(-27px * var(--rise,0))) scale(1.31);
+  transition:transform .11s ease-out;box-shadow:inset 0 1px 1px #ffffff40,0 3px 12px #162a4a36
+}
+#amt .recHold+.recKey::before{background:#4288f341;transform:scale(calc(1.14 + .26 * var(--level,0)))}
+#amt .recHold+.recKey svg{position:relative}
+@media(prefers-reduced-motion:no-preference){
+  #amt .recHold .recLock{animation:recLiftIn .24s cubic-bezier(.15,.8,.2,1)}
+  #amt .recHold .recSwipeHint svg{animation:recNudge 1.8s ease-in-out infinite}
+  #amt .recHold .recSwipeHint span{animation:recHintIn .26s ease-out}
+  #amt .recLocked .recLock{animation:recLocked .32s ease-out both}
+  #amt .recLocked :is(.recPause,.recTrash span),#amt .recLocked+.recKey>svg{animation:recSwitch .22s ease-out}
+}
+@keyframes recNudge{0%,65%,100%{transform:none}82%{transform:translateX(-4px)}}
+@keyframes recLiftIn{from{opacity:0;transform:translateY(15px) scale(.76)}}
+@keyframes recHintIn{from{opacity:0;transform:translateX(16px)}}
+@container amteam (max-width:365px){
+  #amt .recHold .recSwipeHint{font-size:13px;left:calc(50% + 30px)}
+  #amt .recHost:is(.recHold,.recLocked) .recStrip{padding-inline:10px 3px;gap:4px}
+  #amt .recHost:is(.recHold,.recLocked) time{font-size:15px}
+  #amt .recHold .recLock{right:-47px}
+  #amt .recHost.recLocked .recTrash{left:calc(50% + 10px)}
+}
+@container amteam (max-width:365px) or (max-height:470px){
+  #amt .recHold+.recKey[data-rec="recording"]{
+    transform:translate(calc(-48px * var(--pull-key,0)),calc(-22px * var(--rise,0))) scale(1.16)
+  }
+  #amt .recHold+.recKey::before{transform:scale(calc(1.08 + .17 * var(--level,0)))}
+}
 /* Keep the waveform in its original slot throughout the Support bin animation. */
 #amt .recTrash svg{overflow:visible;transform-origin:50% 80%}
 #amt .recLid{transform-box:view-box;transform-origin:4.5px 6.5px;transition:transform .22s ease-out}
@@ -140,3 +292,19 @@
   #amt .recHost,#amt .recHost *,#amt .recKey[data-rec],#amt .recKey[data-rec]::before{animation:none!important;transition:none!important}
   #amt .recHold+.recKey::before{display:none}
 }
+
+/* Recording lens control. The camera feed, timer and audio keep their slots. */
+#amt .recRound .recFlip{
+  position:absolute;left:50%;bottom:clamp(6px,5%,18px);margin-left:-22px;
+  width:44px;height:44px;display:grid;place-items:center;color:#fff;touch-action:manipulation;
+  background:#1b1b207a;box-shadow:inset 0 1px 1px #ffffff5c,inset 0 0 0 .7px #ffffff40,0 2px 9px #0002;
+  -webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%)
+}
+#amt .recRound .recFlip svg{position:static;width:23px;height:23px}
+#amt .recRound .recFlip:disabled{opacity:.77}
+@media(prefers-reduced-motion:no-preference){
+  #amt .recRound .recFlip:disabled svg{animation:recFlipTurn .36s cubic-bezier(.22,.66,.34,1)}
+}
+@keyframes recFlipTurn{to{transform:rotate(180deg)}}
+
+#amt .recHost.recPaused .recRound .recFlip{display:none}

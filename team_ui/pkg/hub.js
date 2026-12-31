@@ -11,10 +11,10 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
  const layout=$('.layout'),pane=$('.hubPane'),nav=$('.hubTabs'),dock=$('.hubDock'),account=$('.accountDock'),detail=$('.hubDetail')
  let selected=null
  function markContact(){
-   const previous=pane.querySelector(':is(.hubPerson,.favorite)[aria-current=true]')
-   const candidates=selected?$$('.hubPerson,.favorite',pane).filter(el=>el.dataset.action==='contact:'+selected.id):[]
+   const previous=pane.querySelector('.hubPerson[aria-current=true]')
+   const candidates=selected?$$('.hubPerson',pane).filter(el=>el.dataset.action==='contact:'+selected.id):[]
    const active=candidates.find(el=>el.dataset.call===selected?.stamp)
-     ||candidates.find(el=>el.classList.contains('hubPerson'))||candidates[0]
+     ||candidates[0]
    if(active===previous)return
    previous?.removeAttribute('aria-current')
    active?.setAttribute('aria-current','true')
@@ -22,6 +22,7 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
  // Only lock the list when the detail actually covers it. The CSS
  // container query controls both layout and focus after a rotation.
  function resize(){
+   settleSection()
    if(!selected)return
    const compact=!detail.clientWidth
    if(compact&&(dock.contains(document.activeElement)||pane.contains(document.activeElement))){
@@ -74,13 +75,14 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
  callFilter.setAttribute('role','group')
  callFilter.setAttribute('aria-label','Показать звонки')
  callFilter.innerHTML='<i class="tabLens filterLens" aria-hidden="true"><canvas></canvas></i><div class="tabItems">'+
-   btn('filterLog:all','Все звонки','Все')+btn('filterLog:missed','Пропущенные','Пропущенные<b hidden></b>')+'</div>'
+   btn('filterLog:all','Все звонки','<span>Все</span>')+btn('filterLog:missed','Пропущенные','Пропущенные<b hidden></b>')+'</div>'
  const filterThumb=wireTabLens({nav:callFilter,signal,haptic,initial:0,scrollable:true})
  const segments=$$('button',callFilter),badge=$('b',callFilter)
- const favorites=document.createElement('section'),callRows=document.createElement('div')
- favorites.className='favs'
+ const callTop=document.createElement('div'),callRows=document.createElement('div')
+ callTop.className='callTop'
+ callTop.append(callFilter)
  callRows.className='callRows'
- let lastFavorites='',order='name'
+ let order='name'
 
  const enabled=(uid,kind='audio')=>!!(host.onCall&&host.canCall?.(uid,kind)&& (kind!=='video'||host.canVideo?.(uid)))
  const mark=(tab,n)=>{
@@ -90,10 +92,108 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
    if(badge.textContent!==value){badge.textContent=value;if(n>0)motion(badge,[{transform:'scale(.64)'},{transform:'scale(1.09)',offset:.7},{transform:'none'}],275)}
    badge.hidden=!(n>0)
  }
+ // Share only the two moving surfaces between sections. Labels and controls
+ // stay in their native layout, including horizontally scrolled folders.
+ const reducedTabs=matchMedia('(prefers-reduced-motion: reduce)')
+ const inbox=$('.inbox')
+ let moving=[],skin,tail
+ function settleSection(){
+   for(const a of moving)a.cancel()
+   moving=[]
+   skin?.remove();tail?.remove()
+   skin=tail=null
+ }
+ function readRail(section){
+   const rail=$(section==='chats'?'.folderScroll':section==='calls'?'.callFilter':'.contactFilter',section==='chats'?inbox:pane)
+   if(!rail||rail.closest('.hubScroll')?.scrollTop>4)return
+   // On a quick reversal start at the currently painted edges.
+   const surface=skin||rail,box=surface.getBoundingClientRect()
+   if(!box.width)return
+   const selection=skin?skin.firstElementChild:$('[aria-pressed=true]',rail)
+   const pill=selection?.getBoundingClientRect()
+   const side=tail||$('.folderNew,.orderLabel',rail.parentElement)
+   const all=$('.tabItems button:first-child > span',rail)
+   const label=all?.getBoundingClientRect()
+   return {rail,box,side,button:side?.getBoundingClientRect(),alpha:side?+getComputedStyle(side).opacity:0,
+     all,label:label?.left>=box.left&&label.right<=box.right?label:null,
+     pill:pill?.width&&pill.left>=box.left-1&&pill.right<=box.right+1?pill:null}
+ }
+ function glideSection(before,direction){
+   const dest=view==='chats'?inbox:pane
+   if(!dest.clientWidth||displayed==='external')return
+   function play(el,frames,duration,extra){
+     const a=motion(el,frames,duration,extra)
+     if(a)moving.push(a)
+     return a
+   }
+   const after=readRail(view)
+   const fade=(el,dx,ms,opacity=.18)=>play(el,[
+     {opacity,transform:'translateX('+direction*dx+'px)'},{opacity:1,transform:'none'}
+   ],ms)
+   // Search, back, divider and dock stay stationary. Only changed content enters.
+   fade($('h1',dest),7,215)
+   fade($('.listAction svg,.newChat svg',dest),4,210)
+   fade($('.editRooms',dest),3,225)
+   fade($('.invShelf',dest),10,250)
+   const rows=fade($('.rows,.callRows,.contactRows',dest),14,290,.38)
+   const tidy=a=>{if(moving.includes(a))settleSection()}
+   if(!before||!after||Math.abs(after.box.top-before.box.top)>5||Math.abs(after.box.left-before.box.left)>1){
+     if(after)fade($('.tabItems',after.rail),7,240)
+     if(rows)rows.onfinish=()=>tidy(rows)
+     return
+   }
+   const {rail,box,pill,side,all,label}=after
+   const parent=rail.parentElement.getBoundingClientRect()
+   const place=(el,rect)=>{
+     el.style.cssText='left:'+(rect.left-parent.left)+'px;top:'+(rect.top-parent.top)+'px;width:'+rect.width+'px;height:'+rect.height+'px'
+     el.setAttribute('aria-hidden','true')
+     rail.before(el)
+   }
+   // The auxiliary circle folds into the widening edge, and separates on return.
+   if(before.button?.width&&before.alpha&&!side){
+     tail=document.createElement('span')
+     tail.className='railTail glass'
+     tail.innerHTML=$(':scope > svg,:scope > span > svg',before.side)?.outerHTML||''
+     place(tail,before.button)
+     play(tail,[{opacity:before.alpha,transform:'none'},{opacity:0,transform:'scale(.56)'}],115,{fill:'forwards'})
+   }else if(side&&before.alpha<1){
+     play(side,[{opacity:before.alpha,transform:'scale('+(before.alpha*.35+.65)+')'},{opacity:1,transform:'none'}],230,{delay:50,fill:'backwards'})
+   }else if(side)fade($(':scope > svg,:scope > span > svg',side),4,190)
+   skin=document.createElement('div')
+   skin.className='railSkin glass'
+   place(skin,box)
+   const timing={easing:'cubic-bezier(.22,.76,.23,1)',fill:'both'}
+   const width=rect=>({width:rect.width+'px'})
+   const travel=play(skin,[width(before.box),width(box)],325,timing)
+   if(before.pill||pill){
+     const thumb=document.createElement('i')
+     skin.append(thumb)
+     const edge=r=>({...width(r||pill||before.pill),left:((r||pill||before.pill).left-box.left)+'px',opacity:r?1:0})
+     play(thumb,[edge(before.pill),edge(pill)],325,timing)
+   }
+   // «Все» is shared by all three sections. Match the text itself, since
+   // the badges and the surrounding buttons have different intrinsic widths.
+   if(before.label&&label){
+     const dx=before.label.left-label.left
+     play(all,[{transform:'translateX('+dx+'px)'},{transform:'none'}],325,timing)
+     play($('b',all.parentElement),[{opacity:0,transform:'translateX('+dx+'px)'},{opacity:1,transform:'none'}],325,timing)
+   }else fade(all,6,245)
+   if(travel)travel.onfinish=()=>tidy(travel)
+   else settleSection()
+ }
+ // An immediate gesture always belongs to the real controls, never the motion layer.
+ const interrupt=e=>{
+   if(moving.length&&(inbox.contains(e.target)||pane.contains(e.target)))settleSection()
+ }
+ for(const type of ['pointerdown','keydown','scroll'])layout.addEventListener(type,interrupt,{capture:true,passive:true,signal})
+ reducedTabs.addEventListener('change',settleSection,{signal})
  function showTab(next,animate=true){
    const i=tabs.findIndex(([key])=>key===next)
    if(i<0)return
    const prev=tabs.findIndex(([key])=>key===view),before=view
+   const glide=animate&&before!==next&&!reducedTabs.matches
+   const from=glide&&readRail(before)
+   if(before!==next||!animate)settleSection()
    if(before!==next){
      if(before==='calls')filterThumb.reset()
      if(before==='contacts')contactThumb.reset()
@@ -112,14 +212,7 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
    thumb.select(i,animate,start)
    $$('.hubTab',nav).forEach(el=>el.setAttribute('aria-current',el.dataset.tab===view?'page':'false'))
    render()
-   if(animate&&before!==next){
-     const x=prev<i?19:-19
-     const dest=view==='chats'?$('.inbox'):pane
-     if(dest.clientWidth<layout.clientWidth-1){
-       // A tablet changes the contents of the rail, never the divider or dock.
-       motion(dest,[{opacity:.68},{opacity:1}],180)
-     }else motion(dest,[{opacity:.42,transform:'translateX('+x+'px)'},{opacity:1,transform:'none'}],235)
-   }
+   if(glide)glideSection(from,prev<i?1:-1)
  }
  function update(unread){
    mark('chats',unread)
@@ -139,7 +232,7 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
  contactFilter.setAttribute('role','group')
  contactFilter.setAttribute('aria-label','Показать контакты')
  contactFilter.innerHTML='<i class="tabLens filterLens" aria-hidden="true"><canvas></canvas></i><div class="tabItems">'+
-   ['Все','В сети'].map((text,i)=>'<button type="button" data-directory="'+i+'">'+text+'<b></b></button>').join('')+'</div>'
+   ['Все','В сети'].map((text,i)=>'<button type="button" data-directory="'+i+'"><span>'+text+'</span><b></b></button>').join('')+'</div>'
  const contactThumb=wireTabLens({nav:contactFilter,signal,haptic,initial:0,scrollable:true})
  const filters=$$('button',contactFilter)
  let onlineOnly=false
@@ -208,36 +301,26 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
      const caption=({missed:'Пропущенный',cancelled:'Отменён',declined:'Отклонён'})[c.result]||(out?'Исходящий':'Входящий')
      const meta=caption+(c.result==='answered'&&c.duration>0?' · '+duration(c.duration):'')
      const kind=video?'video':'audio',target=enabled(c.user,kind)?btn('dial:'+u.id+':'+kind, (video?'Видеозвонок':'Позвонить')+' · '+u.name,icon(video?'CallCamera':'CallHandset',20),'ic hubQuick'):''
-     const lead=ava(u,46)
-     const copy=`${lead}<span class="col"><strong class="ell">${esc(u.name)}</strong><small class="ell">${icon(video?'CallCamera':out?'ArrowOut':'ArrowIn',14)+meta}</small></span><time>${now(c.ts)}</time>`
+     const copy=`${ava(u,52)}<span class="col">
+       <span class="row"><strong class="ell">${esc(u.name)}</strong><time>${now(c.ts)}</time></span>
+       <small>${icon(video?'CallCamera':out?'ArrowOut':'ArrowIn',15)}<span class="ell">${esc(meta)}</span></small>
+     </span>`
      return `<div class="hubLine ${bad?'lost':''}">${btn('contact:'+u.id,u.name+' · '+meta,copy,'hubPerson','data-call="'+c.ts+'"')}${target}</div>`
    }
    if(displayed!==key){
      for(const el of Array.from(pane.children))if(el!==latest)el.remove()
      displayed=key;last=''
      const hdr=
-       (exitButton||'<span></span>')+'<h1>'+(isCalls?'Звонки':'Контакты')+'</h1>'+ib(isCalls?'directory':'newDirect',isCalls?'Выбрать контакт':'Новый чат',isCalls?'AddCall':'SquarePen','glass',21)
-     pane.insertAdjacentHTML('beforeend',`<div class="hubHead">${hdr}</div>${'<label class="find hubFind">'+icon('Search',18)+'<input type="search" aria-label="'+(isCalls?'Поиск звонков':'Поиск контактов')+'" placeholder="Поиск" maxlength="160" autocomplete="off"></label>'}<div class="scroll hubScroll"></div>`)
-     if(isCalls)$('.hubScroll').append(favorites,callFilter,callRows)
+       (exitButton||'<span></span>')+'<h1>'+(isCalls?'Звонки':'Контакты')+'</h1>'+ib(isCalls?'directory':'newDirect',isCalls?'Выбрать контакт':'Новый чат',isCalls?'AddCall':'SquarePen','listAction',21)
+     pane.insertAdjacentHTML('beforeend',`<div class="hubHead">${hdr}</div>${'<label class="find hubFind">'+icon('Search',18)+'<input type="search" aria-label="'+(isCalls?'Поиск звонков':'Поиск контактов')+'" placeholder="Поиск" maxlength="160" autocomplete="off" enterkeyhint="search" spellcheck="false"></label>'}<div class="scroll hubScroll"></div>`)
+     if(isCalls)$('.hubScroll').append(callTop,callRows)
      else mountDirectory($('.hubScroll'))
      const input=$('.hubFind input')
      if(input){input.value=search;input.oninput=()=>{search=input.value;render();$('.hubScroll').scrollTop=0}}
    }
    let html='',date=''
    if(isCalls){
-     const quick=data.users.find(u=>u.id===data.me)?.role==='star'?host.getQuickCall?.():null
-     const fav=[...new Set([quick,...(host.getFavorites?.()||[])])].map(id=>index.get(id)).filter(Boolean)
-     const favoriteRows=search?'':fav.map(u=>{
-       const item=btn('contact:'+u.id,u.name,ava(u,57).replace('ava ',u.online?'ava online ':'ava ')+'<span class="ell">'+esc(u.name)+'</span>','favorite')
-       return u.id===quick&&enabled(u.id)&&!host.isCallActive?.()?'<div class="speedContact">'+item+btn('dial:'+u.id+':audio','Быстрый вызов · '+u.name,icon('Zap',14),'speedDial')+'</div>':item
-     }).join('')
-     if(lastFavorites!==favoriteRows){
-       const focus=document.activeElement,action=favorites.contains(focus)&&focus.dataset.action
-       favorites.innerHTML=lastFavorites=favoriteRows
-       if(action)$$('[data-action]',favorites).find(el=>el.dataset.action===action)?.focus({preventScroll:true})
-     }
-     favorites.hidden=!favoriteRows
-     callFilter.hidden=!log.length
+     callTop.hidden=callFilter.hidden=!log.length
      segments[0].setAttribute('aria-pressed',String(!missed))
      segments[1].setAttribute('aria-pressed',String(missed))
      badge.hidden=!missedCount
@@ -288,11 +371,12 @@ function wireHub({root,host,exitButton,profile,dial,$,$$,btn,ib,ava,icon,esc,day
    if(selected)markContact()
  }
  function reset(){
+   settleSection()
    selected=null;order='name'
    thumb.reset()
    filterThumb.select(0,false)
    onlineOnly=false;contactThumb.select(0,false)
-   favorites.replaceChildren();callRows.replaceChildren();lastFavorites=''
+   callRows.replaceChildren()
    scroll={contacts:0,calls:0};search='';last='';missed=false;displayed=''
    if(latest){external?.destroy?.();latest.remove();latest=external=null}
  }

@@ -203,9 +203,7 @@ function wireCallProfile({root,signal,host,getData,ava,icon,esc,day,now,role,dur
    select(id,origin,el)
    update()
    el.focus({preventScroll:true})
-   if(replacing){
-     for(const part of ['.cpHero','.cpTimeline'])motion($(part),[{transform:'translateX(12px)'},{transform:'none'}],180)
-   }else s.slide=motion(el,[{transform:'translateX(100%)'},{transform:'none'}],310,{easing:'cubic-bezier(.22,.74,.19,1)'})
+   if(!replacing)s.slide=motion(el,[{transform:'translateX(100%)'},{transform:'none'}],310,{easing:'cubic-bezier(.22,.74,.19,1)'})
  }
  signal.addEventListener('abort',release,{once:true})
  return {open,active:()=>!!current,back,release,update}

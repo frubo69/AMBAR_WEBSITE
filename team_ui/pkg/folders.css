@@ -6,7 +6,7 @@
 }
 #amt .fdAdjacent .swipeRow:has(>.pinned){background:var(--header);--page:var(--header)}
 #amt .fdAdjacent .chatRow .col{overflow:hidden}
-#amt .chatKinds{margin:0 var(--hub-pad) 10px;display:flex;height:42px;flex:none;gap:7px;isolation:isolate;container:folderbar / inline-size}
+#amt .chatKinds{margin:0 var(--hub-pad) var(--list-space);display:flex;height:var(--list-control);flex:none;gap:7px;isolation:isolate;container:folderbar / inline-size}
 #amt .folderScroll,#amt .folderNew{
  position:relative;border-radius:24px
 }
@@ -17,7 +17,10 @@
 #amt .folderScroll.canScroll{overflow-x:auto;overflow-y:hidden;touch-action:pan-x pinch-zoom}
 #amt .folderScroll::-webkit-scrollbar{display:none}
 #amt .fdTrack{position:relative;width:max-content;min-width:100%;height:100%;padding:3px}
-#amt .canScroll .fdTrack{overflow:clip}
+#amt .canScroll .fdTrack{
+ overflow:clip;
+ mask-image:linear-gradient(to right,transparent var(--fd-start),black calc(var(--fd-start) + 16px),black calc(var(--fd-end) - 16px),transparent var(--fd-end))
+}
 #amt .fdTrack .tabItems{display:flex}
 #amt .fdTrack .fdLens{inset:3px auto 3px 3px;transform:none;width:0}
 #amt .folderScroll:is(.isLifting,.isTravelling) .fdLens{will-change:transform}
@@ -40,6 +43,9 @@
  #amt .fdTab{font-size:14px;padding-inline:6px;gap:3px}
  #amt .fdTab b{min-width:16px;line-height:16px;font-size:11px;padding:0 4px}
  #amt .folderNew{width:38px;height:38px;align-self:center}
+}
+@container folderbar (min-width:284px) and (max-width:319px){
+ #amt .canScroll .fdTab{padding-inline:4px;font-size:13.5px}
 }
 #amt [data-tint]{--tint:#6aaaff}
 #amt [data-tint=green]{--tint:#65d681}
@@ -110,7 +116,6 @@
 #amt .fdLayer[aria-busy=true]{cursor:progress}
 @container amteam (min-width:700px){#amt .fd-sheet{align-items:center}}
 @container amteam (max-height:510px){
- #amt .chatKinds{margin-bottom:5px;height:36px}
  #amt .folderNew{width:36px;height:36px}
 }
 @media (hover:hover){#amt .fdMenu button:not(:disabled):hover,#amt .fdGroup button:not(:disabled):hover{background:#ffffff12}}

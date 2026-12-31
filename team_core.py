@@ -366,6 +366,8 @@ def _shape(m: dict, files: dict) -> dict:
                        "transcript": f.get("transcript") or "", "asr": f.get("asr") or "off"}
         if f.get("wave"):
             out["file"]["waveform"] = f["wave"]
+        if f.get("round"):
+            out["file"]["round"] = True
     for r in m.get("re") or []:
         out["reactions"].setdefault(r["e"], []).append(r["u"])
     if m.get("card") and not out["deleted"]:
@@ -613,6 +615,8 @@ async def search(who: Who, query, before=None, archived=False) -> dict:
         f = files.get(m.get("file"))
         if f:
             hit["file"] = {"name": f["name"], "voice": bool(f.get("voice")), "transcript": f.get("transcript") or ""}
+            if f.get("round"):
+                hit["file"]["round"] = True
         hits.append(hit)
     return {"hits": hits, "next": hits[-1]["id"] if more else None}
 
@@ -1109,7 +1113,7 @@ async def _preview_invite(who: Who, rid) -> dict:
     for m in await _shaped(rows[::-1]):
         f = m["file"]
         out.append({"id": m["id"], "author": m["author"], "ts": m["ts"], "text": m["text"],
-                    "file": {k: f[k] for k in ("name", "mime", "voice", "duration")} if f else None})
+                    "file": {k: f[k] for k in ("name", "mime", "voice", "duration", "round") if k in f} if f else None})
     return {"room": r["_id"], "name": r["name"], "from": mine["from"], "members": len(present(r)),
             "messages": out, "people": {u["id"]: u["name"] for u in
                                         (_user(who, i) for i in {m["author"] for m in out}) if u}}
@@ -1356,14 +1360,15 @@ async def may_upload(who: Who, rid) -> str:
 
 
 async def add_file(who: Who, rid: str, blob: str, *, name: str, mime: str, size: int, voice: bool,
-                   duration: float, wave: list, asr: str) -> str:
+                   duration: float, wave: list, asr: str, video: bool = False) -> str:
+    """video — видеосообщение («кружок»). Признак ставит приём файла; командой его не сменить."""
     fid = token()
     async with _W:
         await _access(who, rid)                              # пока грузили, могли исключить из группы
         await _x().team_files.insert_one({
             "_id": fid, "room": rid, "author": who.id, "ts": now(), "name": name, "mime": mime, "size": size,
             "voice": voice, "duration": duration, "wave": wave, "asr": asr, "transcript": "", "blob": blob,
-            "msg": None, "tries": 0, "next": 0})
+            "msg": None, "tries": 0, "next": 0, **({"round": True} if video else {})})
     return fid
 
 

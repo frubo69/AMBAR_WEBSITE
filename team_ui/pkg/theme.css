@@ -17,6 +17,21 @@
 #amt button{appearance:none;display:flex;align-items:center;justify-content:center;text-align:inherit;gap:8px;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:opacity .15s,background-color .2s,transform .23s cubic-bezier(.15,.8,.25,1)}
 #amt button:active{transform:scale(.966);opacity:.78}
 #amt button:disabled{opacity:.42}
+/* Keep the whole row tappable. Only the copy glyph responds to the press. */
+#amt button:has(>.copyGlyph):active{transform:none;opacity:1}
+#amt .copyGlyph{
+ display:grid;flex:none;place-items:center;
+ transition:transform .23s cubic-bezier(.2,.85,.32,1.3)
+}
+#amt .copyGlyph svg{grid-area:1/1;transition:opacity .14s,transform .2s cubic-bezier(.2,.8,.3,1)}
+#amt .copyGlyph svg:last-child{color:var(--blue);opacity:0;stroke-width:2.45;stroke-dasharray:24;stroke-dashoffset:24;transition:opacity .12s,stroke-dashoffset 0s .12s}
+#amt .copyGlyph.copied svg:first-child{opacity:0}
+#amt .copyGlyph.copied svg:last-child{opacity:1;stroke-dashoffset:0;transition:opacity .1s .06s,stroke-dashoffset .23s .06s ease-out}
+#amt .copyStatus{position:absolute;top:0;left:0;width:1px;height:1px;pointer-events:none;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+ #amt button:active>.copyGlyph{transform:scale(.8);transition-duration:.09s}
+ #amt .copyGlyph.copied svg:first-child{transform:scale(.62)}
+}
 #amt :is(input,textarea){font-size:16px;caret-color:var(--blue);line-height:22px}
 #amt :is(input,textarea)::placeholder{color:#a7a3b0;opacity:1}
 #amt :focus-visible{outline:2px solid var(--blue);outline-offset:-1px}
@@ -296,7 +311,6 @@
 @container amteam (min-width:700px) and (aspect-ratio >= 1/1){
  #amt .inbox{flex:0 0 var(--team-list);border-right:1px solid var(--line)}
  #amt .back{display:none}
- #amt .chatRow.active{background:linear-gradient(125deg,#fbd69b1c,#ffffff09);box-shadow:inset 0 0 0 1px #ebb06320}
  #amt .active:after{display:none}
  #amt .feed{padding-inline:clamp(16px,3cqw,42px)}
 }

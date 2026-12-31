@@ -39,6 +39,11 @@
 #amt .context .emoji.expanded .moreEmoji{grid-column:var(--cols);grid-row:1}
 #amt .context .lifted{max-width:100%;min-height:34px;flex:0 1 auto;position:relative;overflow:hidden;border-radius:18px 18px 18px 6px}
 #amt .context .lifted.self{border-radius:18px 18px 6px 18px}
+#amt .context .lifted.roundLift{
+  flex:none;aspect-ratio:1;min-height:0;border-radius:50%;
+  box-shadow:0 3px 14px #0003;background:var(--glass-fill)
+}
+#amt .roundLift canvas{display:block;width:100%;height:100%;border-radius:50%}
 #amt .lifted.truncated{mask-image:linear-gradient(black calc(100% - 19px),transparent);-webkit-mask-image:linear-gradient(black calc(100% - 19px),transparent)}
 #amt .context .lifted .bub{max-width:100%;pointer-events:none;box-shadow:inset 0 1px #ffffff16}
 #amt .context .opt{width:min(222px,100%);padding:6px;flex:0 1 auto;min-height:48px;transform-origin:12% 0%;border-radius:var(--menu-radius);position:relative;overflow-x:hidden}
@@ -53,7 +58,7 @@
 #amt .side .lifted{grid-row:2;grid-column:1}
 #amt .side .opt{width:100%;grid-row:1/3;grid-column:2;max-height:calc(100cqh - 32px)}
 #amt .anchored .side.right{align-items:start}
-#amt .side.right .lifted{justify-self:end}
+#amt .side.right .lifted,#amt .side.right:has(.roundLift) .emoji{justify-self:end}
 #amt .side:has(.expanded){grid-template-columns:1fr;max-width:350px}
 @media (hover:hover){
  #amt .context .emoji button:hover span{transform:translateY(-3px) scale(1.24)}
@@ -124,3 +129,65 @@
 #amt .ref:not([hidden]),#amt .batch:not([hidden]){animation:teamIn .23s cubic-bezier(.15,.83,.3,1)}
 #amt .feed .react{font-variant-numeric:tabular-nums}
 #amt .selecting .line.isPicked:before{inset-inline:-10px;border-radius:18px}
+
+/* Round video messages use the wallpaper directly, with two compact time labels. */
+#amt .line.tail:has(.roundNote)::after{display:none}
+#amt .line .bub.video:has(.roundNote){
+  padding:0;background:none;box-shadow:none;border-radius:0;max-width:min(90%,320px)
+}
+#amt .roundFrame{position:relative;width:fit-content;max-width:100%}
+/* Keyboard and screen readers retain a native slider. The pointer target is only the ring. */
+#amt .roundSeek{
+  display:none;position:absolute;inset:50% auto auto 50%;width:1px;height:1px;
+  opacity:0;pointer-events:none;clip-path:inset(50%)
+}
+#amt .roundNote.expanded+.roundSeek{display:block}
+#amt .roundDial{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;touch-action:none}
+#amt .roundDial circle{fill:none;stroke:transparent;stroke-width:34px;vector-effect:non-scaling-stroke;touch-action:none}
+#amt .roundNote.expanded~.roundDial circle{pointer-events:stroke;cursor:pointer}
+#amt .roundSeek:focus-visible+.roundDial{outline:2px solid var(--blue);outline-offset:3px;border-radius:50%}
+#amt .roundNote.expanded:active{transform:none;opacity:1}
+#amt .roundNote{
+  display:block;position:relative;isolation:isolate;width:min(62cqw,224px,48cqh);max-width:100%;
+  aspect-ratio:1;padding:0;border-radius:50%;background:#15171f;color:white;
+  box-shadow:0 2px 7px #0002;touch-action:pan-y;transition:width .26s cubic-bezier(.2,.75,.25,1)
+}
+#amt .roundNote.expanded{width:min(78cqw,300px,54cqh)}
+#amt .roundNote>*{pointer-events:none}
+#amt .roundNote>video,#amt .roundNote>svg{
+  position:absolute;inset:0;display:block;width:100%;height:100%;border-radius:50%;object-fit:cover
+}
+#amt .roundNote>svg{box-shadow:inset 0 0 0 1px #ffffff25}
+#amt .roundNote>svg .roundProgress{
+  stroke-width:1.1;stroke-dasharray:100;stroke-dashoffset:100;stroke-linecap:round;
+  stroke:white;fill:none;filter:drop-shadow(0 0 1px #0008);transition:stroke-dashoffset .2s linear
+}
+#amt .roundNote:not(.expanded)>svg .roundProgress{opacity:0}
+#amt .roundNote .roundDot{fill:white;opacity:0;filter:drop-shadow(0 0 1px #0006)}
+#amt .roundNote.expanded:is(:not([data-sound]),.scrubbing) .roundDot{opacity:1}
+#amt .roundNote.expanded:not([data-sound])>svg,#amt .roundNote.scrubbing>svg{overflow:visible}
+#amt .roundNote:is(.scrubbing,:not([data-sound])) .roundProgress{transition:none}
+
+#amt .roundNote .roundTime,#amt .bub.video:has(.roundNote) time{
+  display:inline-flex;align-items:center;margin:0;gap:3px;padding:3px 7px;border-radius:15px;
+  background:#12172298;color:white;line-height:15px;font-size:12px;font-variant-numeric:tabular-nums;
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)
+}
+#amt .roundTime{position:absolute;bottom:0;left:0}
+#amt .roundTime small{color:inherit;font:inherit}
+#amt .roundTime svg{opacity:.95}
+#amt .roundNote.expanded .roundTime svg{display:none}
+#amt .bub.video:has(.roundNote)>time{position:relative;margin-top:-21px;z-index:1;pointer-events:none}
+#amt .bub.video:has(.roundNote) .messageMeta{margin:4px 0 0}
+#amt .bub.video:has(.roundNote) :is(.author,.forwarded,.words,.quote){
+  width:fit-content;max-width:100%;padding:4px 10px;border-radius:14px;background:var(--tBubble,#282634);color:var(--tInk,#fff)
+}
+#amt .bub.video:has(.roundNote) .words{display:block;margin-top:6px;padding-right:80px}
+#amt .roundNote .roundResume{
+  position:absolute;inset:0 0 0 3px;margin:auto;width:20px;height:22px;opacity:0;
+  filter:drop-shadow(0 1px 3px #0009);transition:opacity .14s
+}
+#amt .roundNote.expanded:not([data-sound],.scrubbing) .roundResume{opacity:.94}
+@media(prefers-reduced-motion:reduce){
+  #amt .roundNote,#amt .roundNote>svg .roundProgress,#amt .roundNote .roundResume{transition:none}
+}

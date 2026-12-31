@@ -8,7 +8,7 @@
 //     раздел просит набрать, а вызов, разговор и итог рисует он же, поверх;
 //   • «у вас что-то изменилось» приходит по сокету звонков (событие team); опрос — страховка;
 //   • раздел стоит слоем поверх страницы. Закрыли — он жив: черновики и место в списке на месте,
-//     но микрофон и звук выключены, на сервер ничего не ходит.
+//     но микрофон, камера, звук и кружки в ленте выключены, на сервер ничего не ходит.
 
 //==[before]
 // Фокус внутри теневого корня документ не называет — спрашиваем у корня.
@@ -193,9 +193,10 @@ function makeWire({api,headers,awake,dress}){
    return call('/api/team/action',{body,keepalive:gone})
   },
   blob:fileOf,
-  upload:(room,file,voice,duration)=>call('/api/team/upload',{raw:file,wait:120000,
+  // round — видеосообщение («кружок»): сервер сам читает из файла кадр и длительность.
+  upload:(room,file,voice,duration,round=false)=>call('/api/team/upload',{raw:file,wait:150000,
    head:{'Content-Type':'application/octet-stream','X-Team-File':encodeURIComponent(JSON.stringify(
-    {room,name:goodName(file.name),mime:file.type||'',duration:Number(duration)||0,voice:!!voice}))}})
+    {room,name:goodName(file.name),mime:file.type||'',duration:Number(duration)||0,voice:!!voice,...(round?{round:true}:{})}))}})
  }
  return {service,last:()=>last,poke:()=>wakeUp?.()}
 }
@@ -375,7 +376,7 @@ function instance(opts){
   keyboard()
   if(pick)cover('Сначала выберите оператора','Headset')
   else if(!ui)build()
-  else{redress();ui.refreshCalls();go();sync();ui.seen()}
+  else{redress();ui.refreshCalls();go();sync();ui.seen();ui.resume()}
   journal()
  }
  function close(){
@@ -412,7 +413,7 @@ function instance(opts){
   ui.refreshCalls()
   if(t==='ready'||t==='roster')syncSoon()
   if(t==='ready'||t==='recent')journal()
-  if(t==='ended'||t==='failed')setTimeout(()=>{ui?.seen();journal()},600)
+  if(t==='ended'||t==='failed')setTimeout(()=>{ui?.seen();ui?.resume();journal()},600)
  }
 
  // ── клавиатура ──

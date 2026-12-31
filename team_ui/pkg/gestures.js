@@ -7,7 +7,7 @@ function wireChatGestures({root,signal,icon,reduced,rails,pager,allowReply,allow
  const translate=(node,x,y=0)=>{node.style.transform='translate3d('+x+'px,'+y+'px,0)'}
  const clamp=(n,max)=>Math.max(0,Math.min(n,max))
  function bubbleAt(node){
-   return node.closest('input,textarea,button:not(.media),a,audio,video,[contenteditable]')?null:node.closest('.bub')
+   return node.closest('input,textarea,button:not(.media,.roundNote),a,audio,video,[contenteditable]')?null:node.closest('.bub')
  }
  function sameTap(e,b){
    return tap&&b&&b.closest('[data-mid]').dataset.mid===tap.key&&
@@ -30,7 +30,7 @@ function wireChatGestures({root,signal,icon,reduced,rails,pager,allowReply,allow
  }
  function inspect(e){
    const el=e.target
-   if(el.closest('.fdLayer,.chatKinds,.themeStage,.profileScreen,.callMount,input,textarea,a,video,audio,[contenteditable],.mic,.recordArea'))return
+   if(el.closest('.fdLayer,.chatKinds,.themeStage,.profileScreen,.callMount,.roundDial,input,textarea,a,video,audio,[contenteditable],.mic,.recordArea'))return
    const shelf=el.closest('.inbox>.invShelf')
    const feed=el.closest('.feed'),scroll=shelf?shelf.parentElement.querySelector('.rows'):el.closest('.scroll'),panel=el.closest('.panelTop')&&!el.closest('button')&&el.closest('.panel')
    if(!scroll&&!panel)return

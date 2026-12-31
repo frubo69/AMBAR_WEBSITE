@@ -34,8 +34,8 @@ function invitationMessages({messages,get,ava,icon,day,now,esc,type,duration,emp
     const first=!same(prev,m),tail=!same(m,messages[i+1]),f=m.file
     const author=first?'<b><bdi>'+esc(user.name)+'</bdi></b>':''
     const file=f?'<div class="invFile">'+icon(f.voice?'Mic':type(f)==='image'?'Image':type(f)==='video'?'HubVideo':'FileText',18)+
-      esc(f.voice?'Голосовое · '+duration(Math.round(f.duration||0)):f.name||'Вложение')+'</div>':''
+      esc(f.round?'Видеосообщение · '+duration(Math.ceil(f.duration)):f.voice?'Голосовое · '+duration(Math.round(f.duration||0)):f.name||'Вложение')+'</div>':''
     return date+'<div class="invMsg'+(first?' start':'')+(tail?' tail':'')+'">'+
-      (tail?ava(user,32):'')+'<div class="bub">'+author+file+'<span class="words" dir="auto">'+esc(m.text)+'</span><time>'+now(m.ts)+'</time></div></div>'
+      (tail?ava(user,32):'')+'<div class="bub">'+author+file+'<span class="words" dir="auto">'+messageText(m.text,esc,false)+'</span><time>'+now(m.ts)+'</time></div></div>'
   }).join('')||empty('В группе пока нет сообщений','MessageCircle')
 }

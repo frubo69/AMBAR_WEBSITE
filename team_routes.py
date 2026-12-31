@@ -278,7 +278,8 @@ async def upload(request, who):
         p = None
     need(isinstance(p, dict), 400, "Некорректный запрос")
     name = tf.good_name(tc.checked(p.get("name"), 200))
-    voice, seconds = p.get("voice") is True, p.get("duration") or 0
+    voice, video, seconds = p.get("voice") is True, p.get("round") is True, p.get("duration") or 0
+    need(not (voice and video))
     need(type(seconds) in (int, float) and math.isfinite(seconds) and seconds >= 0)
     need((request.content_length or 1) <= tf.MAX_FILE, 413, tf.TOO_BIG)
     rid = await tc.may_upload(who, p.get("room"))
@@ -295,17 +296,21 @@ async def upload(request, who):
         if voice:
             tmp, seconds, wave = await tf.accept_voice(tmp)
             mime, size, name = "audio/mp4", tmp.stat().st_size, "voice.m4a"
+        elif video:                                          # кружок: кадр и длительность — из самого файла
+            need(mime in ("video/webm", "video/mp4", "video/quicktime"), 415, "Для видеосообщения нужен видеофайл")
+            tmp, seconds, mime, name = await tf.accept_round(tmp)
+            size = tmp.stat().st_size
         blob = tf.keep(tmp)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
     try:
         fid = await tc.add_file(who, rid, blob, name=name, mime=mime, size=size, voice=voice, duration=seconds,
-                                wave=wave, asr="queued" if voice and support_stt.available() else "off")
+                                wave=wave, asr="queued" if voice and support_stt.available() else "off", video=video)
     except BaseException:
         _unlink([blob])
         raise
-    return _j({"id": fid, **({"waveform": wave, "duration": seconds} if voice else {})})
+    return _j({"id": fid, **({"waveform": wave} if voice else {}), **({"duration": seconds} if voice or video else {})})
 
 
 @_guard(600)

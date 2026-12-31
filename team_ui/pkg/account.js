@@ -6,11 +6,43 @@ function staffMatch(u,q,match){
  return match(u.name,query)||match(handle,query)||match(u.staffCode,query)
 }
 
-async function staffCopy(value,allowExternal,notify){
- if(!value)return
- if(!allowExternal||!navigator.clipboard?.writeText)return notify('Копирование доступно в приложении')
- try{await navigator.clipboard.writeText(value);notify('Скопировано')}
- catch{notify('Не удалось скопировать')}
+// One in-flight confirmation per messenger. Ignore a late write after navigation or another tap.
+function wireClipboard({root,signal,allowExternal,announce}){
+ let clear
+ signal.addEventListener('abort',()=>clear?.(),{once:true})
+ return async function copyText(button,value,notify=announce,done){
+   if(!value||signal.aborted)return
+   clear?.()
+   const mark=button.querySelector('.copyGlyph')
+   const status=document.createElement('span')
+   status.className='copyStatus'
+   status.setAttribute('role','status')
+   ;(button.closest('[role=dialog],.profileScreen')||root).append(status)
+   let timer
+   function reset(){
+     clearTimeout(timer)
+     mark.classList.remove('copied')
+     status.remove()
+     if(clear===reset)clear=null
+   }
+   clear=reset
+   const current=()=>clear===reset&&root.contains(button)&&!button.closest('[inert],[hidden]')
+   let error
+   try{
+     if(!allowExternal||!navigator.clipboard?.writeText)error='Копирование доступно в приложении'
+     else await navigator.clipboard.writeText(value)
+   }catch{error='Не удалось скопировать'}
+   if(clear!==reset)return
+   if(!current())return reset()
+   if(error){reset();notify(error);return}
+   mark.classList.add('copied')
+   status.textContent='Скопировано'
+   timer=setTimeout(()=>{
+     const visible=current()
+     reset()
+     if(visible)done?.()
+   },1200)
+ }
 }
 
 // Keep the button mounted through tab changes, polling and username edits.
@@ -25,7 +57,7 @@ function updateAccountButton(button,user,ava){
  if(button._avatar!==content){button.innerHTML=content;button._avatar=content}
 }
 
-function accountDialog({dialog,db,me,get,esc,icon,ava,root,act,announce,allowExternal=false}){
+function accountDialog({dialog,db,me,get,esc,icon,ava,root,act,announce,copyText}){
  const user=get(me)
  const handle=String(user.username||'').replace(/^@/,''),code=String(user.staffCode??'')
  const heading=ava(user,46)+'<span class="col"><strong class="ell">'+esc(user.name)+'</strong>'+
@@ -42,7 +74,7 @@ function accountDialog({dialog,db,me,get,esc,icon,ava,root,act,announce,allowExt
  const form=root.querySelector('.accountForm'),input=form.querySelector('input'),save=form.querySelector('.accountSave')
  const error=form.querySelector('.accountError'),help=form.querySelector('.accountHelp'),copy=form.querySelector('[data-account="copy"]')
  let saving=false
- if(copy)copy.onclick=()=>staffCopy(code,allowExternal,t=>{if(form.isConnected)announce(t)})
+ if(copy)copy.onclick=()=>copyText(copy,code)
  const problem=text=>{
    error.textContent=text;error.hidden=!text;help.hidden=!!text
    input.setAttribute('aria-invalid',String(!!text))

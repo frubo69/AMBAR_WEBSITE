@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Раздел «Контакты · Звонки · Чаты»: сборка, страницы, связь с сервером и сам модуль в работе (пакеты
-ChatGPT «AMBAR Team Messenger», 30 дек 2026; «AMBAR Team Update» и «AMBAR · Мессенджер · Правки
-с 00:10», 31 дек 2026).
+ChatGPT «AMBAR Team Messenger», 30 дек 2026; «AMBAR Team Update», «AMBAR · Мессенджер · Правки
+с 00:10» и «Правки с 01:58», 31 дек 2026).
 
 Экраны рисует общий модуль vendor/ambar-team.js; страницы STAR, оператора и водителя дают ему
 подпись, прежний телефон и его движок; версия для браузера (team_online/page.html) ставит те же
@@ -11,7 +11,7 @@ ChatGPT «AMBAR Team Messenger», 30 дек 2026; «AMBAR Team Update» и «AMB
   А. Сборка. Файлы пакета — те самые (контрольные суммы); модуль совпадает со сборкой и разбирается;
      ходит только на свои ручки, в память телефона не пишет; эмодзи — только реакции и значок в
      имени папки; поясняющих строк пакета нет; правки, без которых раздел врёт или слушает лишнее,
-     на месте.
+     на месте; отклик стоит у каждого действия; имена модуля не закрывают собой браузерные.
   Б. Страницы по тексту. Одна версия модуля после телефона; слой — над листами и под вызовом, а
      свёрнутый звонок при открытом разделе — над ним; скрытый режим убирает раздел раньше игры; у
      отвязанного водителя стирается всё, что модуль и телефон кладут в память; приложение клиента
@@ -27,7 +27,10 @@ ChatGPT «AMBAR Team Messenger», 30 дек 2026; «AMBAR Team Update» и «AMB
      едет один раз, дальше — меткой; кружок уходит кружком.
   Д. Модуль в работе — настоящий код пакета и связки в node; страница, часы, микрофон, камера и звук
      подставные: ссылки в сообщениях, копирование, одна кнопка записи (касание, удержание, отмена,
-     замок), уровень при записи, запись после обрезки, верхний плеер, открытие и закрытие раздела.
+     замок, пауза, проверка), уровень при записи, запись после обрезки, верхний плеер, открытие и
+     закрытие раздела; отклик — что бьёт, чем и как часто; что слышит приложение о виде экрана;
+     чат по номеру из уведомления — откуда угодно и когда его уже нет; альбом, меню скрепки,
+     удаление у всех с рассыпанием, запись без ожидания, просмотр фото, папки с середины строки.
   Е. Порчи. Поймана — только провалом пункта, а не тем, что прогон упал: порча оставляет код
      разбираемым, сорванный сценарий — не поимка.
 
@@ -56,6 +59,8 @@ import test_calls_ui as Т                                            # noqa: E4
 # Правка пакета, которой нет, — и вот что тогда выходит. Здесь то, что в node не исполнить (живёт внутри
 # экрана чатов); остальные правки часть Д проверяет делом.
 НУЖНО = {
+    "удалил другой — снимок сделан и показан один раз, когда лента уже новая": "    paint(false,false,confirmed);renderRef();syncUI()\n    if(remote)dissolve.play(remote)\n",
+    "вопрос об удалении — лист снизу, а не окно": "if(name==='erase')layer.innerHTML=`<section class=\"eraseSheet\" role=\"alertdialog\"",
     "цифра на «Чатах» — та же, что на кнопке: с приглашениями": "hub.update(unread+db.invites.length)",
     "файл — до десяти мегабайт, как пропускает сервер": "f.size>10*1024*1024){announce('Выберите непустой файл до 10 МБ')",
     "избранные и быстрый набор — только STAR": "favorite.hidden=!(isBoss(self.role)&&!user.aside&&",
@@ -84,7 +89,78 @@ import test_calls_ui as Т                                            # noqa: E4
     "«Разрешить микрофон» видно, пока доступа нет, и не в поиске": "     micRow.hidden=!!search||!host.micNotice?.()\n",
     "в строке контакта — роль и район": "esc([role(u),u.district].filter(Boolean).join(' · '))",
     "страница звонка планшета открывается и из контактов": "||profile.active()||hub.page()!=='calls'&&!get(uid).device)return",
+    "фото в альбоме — до десяти мегабайт каждое": "f.size>10*1024*1024))return announce('Проверьте размер каждого фото. Максимум 10 МБ.')",
+    "запись — до десяти мегабайт": "   if(!file.size||file.size>10*1024*1024)return announce('Запись должна быть до 10 МБ')\n",
+    "поднятый в меню пузырь — той же ширины, что в ленте, вместе с долями": "     twin.style.width=style.width\n",
+    "меню сообщения не заходит под шапку и низ телеграма": "context.style.top=Math.max(10+above,Math.min(h-below-context.offsetHeight-10,y))+'px'",
+    "палец над чатом ищем внутри раздела: снаружи его не видно": "const row=(SHADOW||document).elementFromPoint(",
+    "приложение знает, какой чат открыт": "   refreshList();host.onView?.()\n   const input=$('.entry')\n",
+    "приложение знает, что чата на экране нет": "el.innerHTML=teamPlaceholder(icon,'chats');refreshList();host.onView?.();return}\n",
+    "приложение знает, какая вкладка": "   if(glide)glideSection(from,prev<i?1:-1)\n   host.onView?.()\n",
 }
+# Отклик: действие → строка модуля, где он стоит. Что из этого выходит на деле — часть Д; здесь то, что живёт внутри экранов.
+ОТКЛИК = {
+    "вкладка — selection": "   if(!lensUp(nav))haptic()\n   showTab(tab)\n",
+    "«Все / В сети» — selection": "     onlineOnly=!!i\n     if(!lensUp(contactFilter))haptic()\n",
+    "«Все / Пропущенные» — selection": "   missed=next\n   if(!lensUp(callFilter))haptic()\n",
+    "папка — selection": "   rails.close();refreshList()\n   if(!lifted)haptic()\n",
+    "вкладка группы — selection": "   if(!lensUp($('.gpTabs')))haptic()\n",
+    "линзу подняли — light": "   target(d.index)\n   haptic('light')\n   follow()\n",
+    "ответ жестом: порог — medium": "   feelEdge(d,d.delta,d.threshold,haptic,'medium')\n",
+    "лист вниз: порог — light": "     translate(d.panel,0,d.delta*.82)\n     feelEdge(d,d.delta,72,haptic)\n",
+    "«назад» с края чата: порог — light": "     feelEdge(d,d.delta,Math.min(106,d.width*.26),haptic)\n",
+    "«назад» с края профиля: порог — light": "feelEdge(drag,drag.distance,Math.min(el.clientWidth*.24,104),haptic)}\n",
+    "«назад» с края группы: порог — light": "       feelEdge(drag,drag.distance,Math.min(page.clientWidth*.24,104),haptic)}\n",
+    "«назад» с края страницы звонка: порог — light": "     feelEdge(drag,dx,el.clientWidth*.3,haptic)\n",
+    "меню скрепки тянут вниз: порог — light": "     feelEdge(drag,dy,52,haptic)\n",
+    "просмотр фото тянут вниз: порог — light": "drop=Math.max(0,dy);position();feelEdge(drag,drop,h/4,FEEL)}\n",
+    "строка чата во всю ширину: порог — medium, обратно — мягче": "     armed?haptic('medium'):haptic('soft',.5)\n",
+    "строку отпустили за порогом — второй раз не бьёт": "     if(primary.matches('.swRead,.swArchive'))quietly(()=>primary.click())\n",
+    "меню сообщения — medium": "menuId=mid;paletteOpen=false;haptic('medium')\n",
+    "меню папки — medium": "   haptic('medium')\n }\n function sheet(",
+    "удержали строку чата — medium": "     setEditRooms(true)\n     inboxTools.toggle(rid,'medium')\n",
+    "отметили чат — selection": "   haptic(feel);refreshList()\n",
+    "папку подняли — medium": "     row.classList.add('held');haptic('medium')\n",
+    "папка сменила место — selection": "     if(hit){move(b,hit);haptic()}\n",
+    "скрепка — light": "   attachment={observer,plus,tray}\n   haptic('light')\n",
+    "отправка — light": "  haptic('light')\n  presence.idle();sending=true;",
+    "сердечко двойным касанием — light": "     await act('react',{id:mid,emoji:'❤️',active:true})\n   }else haptic('light')\n",
+    "расшифровка — selection": "    setTranscript(node,open,true);haptic()\n",
+    "миниатюра в просмотре — selection": "     if(btn.hasAttribute('data-pv-index')){FEEL();return show(+btn.dataset.pvIndex)}\n",
+    "избранный и быстрый набор — light": "     update()\n     haptic('light')\n",
+    "архив раскрыли — light": "rows.classList.add('hasArchive');haptic('light')\n",
+    "архив свернули — light": "collapsedEmpty=!visible.length;hideArchive();haptic('light')\n",
+    "вопрос об удалении — warning": "   haptic('warning')\n   cancel.focus({preventScroll:true})\n",
+    "другие вопросы — warning": "   haptic(action==='copySelected'?'light':'warning')\n",
+    "вопрос об удалении папки — warning": "   if(key==='remove'){haptic('warning');confirmRemoval();return}\n",
+    "удалить у всех — rigid": "   haptic('rigid')\n   await erase(plan.ids,",
+    "папку удалить — rigid": "   if(key==='delete')haptic('rigid')\n",
+    "сообщение рассыпается — soft": "   haptic('soft')\n   clearPick();dissolve.play(snapshot)\n",
+    "действие с чатом: начало": "   busy=true;feelStart(op,extra,haptic)\n",
+    "действие с чатом: итог": "    feelDone(op,haptic)\n",
+    "папка сохранена — success": "   if(list.length>=base.length)haptic('success')\n",
+    "папка отправлена — success": "haptic('success');close();openSent(sent.room);",
+    "не отправлено — error": "  }catch(e){haptic('error');if(e.status===409&&draft){",
+    "не вышло — error": "    const perform=()=>route(a,k,z,node).catch(e=>{haptic('error');fail(e)})\n",
+    "сообщений больше двадцати — error": "   else{haptic('error');return announce('Можно выбрать до 20 сообщений')}\n",
+    "протяжкой больше двадцати — error": "             if(!warned){haptic('error');announce('Можно выбрать до 20 сообщений')}\n",
+    "чатов для пересылки больше десяти — error": "    else{haptic('error');return announce('Можно выбрать до 10 чатов')}\n",
+    "чатов больше двухсот — error": "   else if(picked.size>=200){haptic('error');return announce(",
+    "запись не вышла — error": "onReady:queueRecording,onError(text){haptic('error');announce(text)},",
+    "фото не сохранилось — error": "           FEEL('error')\n           feedback.textContent='Не удалось сохранить фото'\n",
+    "тема не сохранилась — error": "{haptic('error');note('Не удалось сохранить тему. Попробуйте ещё раз.')}",
+    "папка не сохранилась — error": "     haptic('error')\n     if(hint){hint.hidden=false;hint.textContent=errorText(e)}\n",
+    "окно папки: не сохранилось — error": "   haptic?.('error')\n   problem(e instanceof TypeError?",
+    "имя занято — error": "     FEEL('error')\n     problem(err.status===409?",
+    "профиль не сохранился — error": ".catch(err=>{haptic('error');if(page)hint(",
+    "избранный не поставился — error": "     haptic('error')\n     const note=s.$('.cpNotice')\n",
+}
+# Именами браузера пользуется и пакет: имя модуля, совпавшее с таким, закрывает его собой (было с CSS — рвалась каждая отправка).
+БРАУЗЕР = set("CSS URL File Blob Audio Image Option Event Node Element Text Range Selection Animation Notification Request Response Headers "
+              "MediaStream MediaRecorder AudioContext OfflineAudioContext ResizeObserver IntersectionObserver MutationObserver DOMMatrixReadOnly "
+              "AbortController DOMException Worker WebSocket Map Set Promise performance navigator document window location history screen fetch "
+              "crypto indexedDB caches matchMedia getComputedStyle requestAnimationFrame cancelAnimationFrame setTimeout clearTimeout setInterval "
+              "clearInterval queueMicrotask addEventListener removeEventListener structuredClone".split())
 # Строки пакета, которых в приложениях нет: пояснения под формами и слова стенда.
 ПОЯСНЕНИЯ = ("От 3 до 32 символов", "видны только вам", "видны всем участникам группы", "Личные переписки останутся у вас",
              "Код действует 7 дней", "Жалобу видят только модераторы", "локальном стенде", "по HTTPS", "20 МБ")
@@ -137,12 +213,21 @@ def правила(eq, модуль):
     for имя, строка in НУЖНО.items():
         eq(f"А8 {имя}", модуль.count(строка), 1)
     eq("А9 поясняющих строк пакета и слов стенда нет", [w for w in ПОЯСНЕНИЯ if w in модуль], [])
-    небо = re.search(r"^const SKY=\{\n(.*?)^\}\n", модуль, re.M | re.S)
-    eq("А10 значки тем чата — все нарисованы: на месте эмодзи пакета не пусто",
-       sorted(set(re.findall(r"\bSKY\.(\w+)", модуль)) - set(re.findall(r"^ (\w+):skyIcon\(", небо[1] if небо else "", re.M))), [])
+    имена = re.findall(r"^(?:const|let|var|class|(?:async )?function\*?) (\w+)", модуль, re.M)
+    eq("А10 имена модуля не закрывают собой браузерные", (len(имена) > 50, sorted(БРАУЗЕР & set(имена))), (True, []))
+    for имя, строка in ОТКЛИК.items():
+        eq(f"А11 отклик: {имя}", модуль.count(строка), 1)
 
 
 # ── Б. страницы ────────────────────────────────────────────────────────
+JS_МОСТ = r"""
+const D = JSON.parse(require('fs').readFileSync(0, 'utf8')), L = [];
+const страница = мост => new Function('window', 'AmbarNative', D['код'] + ';return feel')(мост ? {AmbarNative: мост} : {}, мост);
+const есть = страница({v: 1, send: (...a) => L.push(a)}); есть('rigid'); есть('soft', .5); let без = 'тихо'; try{ страница()('light'); }catch(e){ без = 'сбой'; }
+console.log(JSON.stringify({'мост': [L, без]}));
+"""
+
+
 def страницы(eq, тексты):
     версии = set()
     for кто in СТРАНИЦЫ:
@@ -195,6 +280,13 @@ def страницы(eq, тексты):
     eq("Б18 браузер: окошко свёрнутого звонка — над панелью вкладок раздела, как в приложениях", (бр.count(ОКОШКО), st.count(ОКОШКО)), (1, 1))
     eq("Б19 браузер: строка свёрнутого звонка не ложится на шапку раздела — телефон стоит на странице раньше раздела",
        (бр.count(СТРОКА), бр.count("  mountCalls(); mountTeam();\n")), (1, 1))
+    try:
+        o, ошибка = _node(JS_МОСТ, {"код": Т._строка(бр, "const APP = ") + "\n" + Т._строка(бр, "const feel = ")})
+    except ValueError as e:
+        o, ошибка = None, str(e)
+    eq("Б20 браузер: отклик уходит приложению видом и силой, без приложения — ничего и без ошибки", ошибка or o["мост"],
+       [[["haptic", {"k": "rigid"}], ["haptic", {"k": "soft", "i": 0.5}]], "тихо"])
+    eq("Б21 браузер: отклик один у звонков и раздела", len(re.findall(r"^ +haptic: +feel,$", бр, re.M)), 2)
 
 
 # ── В. страницы в работе ───────────────────────────────────────────────
@@ -293,7 +385,7 @@ m = мир(); m.ctx.callInit(); m.ctx.callEvent('team', {unread: 5}); { const д
   out['скрытый режим: раздела нет, а число не теряется'] = [до, под, после, m.что(['раздел.open']).length, m.что(['warn'])]; }
 
 { m = мир(); m.ctx.callOpen(); const h = m.опции().hooks, отд = k => { const n = m.LOG.length; h.haptic(k); return m.LOG.slice(n).map(x => x[1]).join('+'); };
-  out['отдача'] = ['selection', 'light', 'неизвестная'].map(отд); }
+  out['отдача'] = Object.fromEntries(['selection', 'light', 'medium', 'heavy', 'soft', 'rigid', 'success', 'warning', 'error', 'неизвестная'].map(k => [k, отд(k)])); }
 
 if(D.кто !== 'оператор'){
   m = мир(); m.ctx.callInit(); m.scroller.scrollTop = 240; const шаг = [], вид = () => [m.body.classList.contains('ca-lock'), m.scroller.scrollTop];
@@ -396,7 +488,8 @@ def связка(eq, кто, o):
        [СВЯЗЬ(3, True), СВЯЗЬ(7, True), СВЯЗЬ(4), СВЯЗЬ(12), СВЯЗЬ(0)])
     eq(п + "скрытый режим: раздела нет и сам не встаёт, а число дождалось", o["скрытый режим: раздела нет, а число не теряется"],
        [СВЯЗЬ(5), [True, 0], СВЯЗЬ(6), 1, []])
-    eq(п + "отдача — прежними словами", o["отдача"], ["sel", "light", "light"])
+    eq(п + "отклик: девять видов — своими словами телеграма, незнакомый — лёгким", o["отдача"],
+       {"selection": "sel", "неизвестная": "light", **{к: к for к in ("light", "medium", "heavy", "soft", "rigid", "success", "warning", "error")}})
     eq(п + ("страница под разделом стоит и возвращается на место" if кто != "оператор" else "страница не прокручивается, держать её незачем"),
        o["страница под разделом стоит и возвращается на место"],
        [[True, 0, "-240px"], [True, 0], [True, 0], [False, 240]] if кто != "оператор" else False)
@@ -595,8 +688,9 @@ function узел(имя){
       if(o && o.signal) o.signal.addEventListener('abort', () => { слуш[t] = (слуш[t] || []).filter(x => x !== f); }); },
     removeEventListener(t, f){ слуш[t] = (слуш[t] || []).filter(x => x !== f); },
     шлю(t, ev){ const x = {type: t, target: e, preventDefault(){}, stopPropagation(){}, ...ev}; for(const f of [...(слуш[t] || [])]) f(x); },
-    append(){}, prepend(){}, remove(){ e.убран = true; }, replaceChildren(){}, replaceWith(){}, insertAdjacentHTML(){}, contains: () => false,
-    closest: () => null, matches: () => false, focus(){}, blur(){}, select(){}, setSelectionRange(){},
+    append(){}, prepend(){}, remove(){ e.убран = true; }, replaceChildren(){}, replaceWith(){}, insertAdjacentHTML(){}, contains: () => false, getAnimations: () => [],
+    closest: () => null, matches: () => false, focus(){}, blur(){}, select(){}, setSelectionRange(){}, click(){ e.onclick && e.onclick({detail: 0}); },
+    getBoundingClientRect: () => ({left: 0, top: 0, right: 100, bottom: 40, width: 100, height: 40}),
     setPointerCapture(){ e.захватов++; }, play(){ e.paused = false; return Promise.resolve(); }, pause(){ e.paused = true; }, load(){},
     get innerHTML(){ return e.html; }, set innerHTML(v){ e.html = String(v); },
     get firstElementChild(){ return e.querySelector(':первый'); }, get firstChild(){ return e.querySelector(':первый'); }};
@@ -627,7 +721,8 @@ function мир(){
     activeElement: null, body: узел('body'), documentElement: узел('html')};
   const ctx = {document: документ, navigator: {}, console, URL, Blob, File, AbortController, DOMException, btoa,
     performance: {now: () => сейчас}, setTimeout: (f, ms) => завести(f, ms, false), clearTimeout: снять,
-    setInterval: (f, ms) => завести(f, ms, true), clearInterval: снять, matchMedia: () => ({matches: true}),
+    setInterval: (f, ms) => завести(f, ms, true), clearInterval: снять, matchMedia: () => ({matches: true}), queueMicrotask,
+    requestAnimationFrame: () => 0, cancelAnimationFrame(){}, getComputedStyle: () => ({}),
     addEventListener(){}, removeEventListener(){}, open(...a){ LOG.push(['окно', ...a]); }, innerHeight: 800, innerWidth: 400};
   ctx.window = ctx; ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -681,7 +776,7 @@ const esc = s => String(s).replace(/[<>"'&]/g, k => ({'<': '&lt;', '>': '&gt;', 
 // ── запись: одна кнопка ──────────────────────────────────────────────────
 function запись(нач = {}){
   const m = мир(), LOG = m.LOG, button = узел('кнопка'), host = узел('строка');
-  button.html = '<svg/>'; button.setAttribute('aria-label', 'Записать голосовое');
+  button.html = '<svg/>'; button.setAttribute('aria-label', 'Записать голосовое'); host.parentElement = узел('поле');
   const дорожка = вид => ({kind: вид, label: '', стоп: 0, stop(){ this.стоп++; }, getSettings: () => ({facingMode: 'user'})});
   const потоки = [], писари = [];
   let пустить = null;
@@ -704,11 +799,11 @@ function запись(нач = {}){
     createAnalyser(){ return {fftSize: 0, getFloatTimeDomainData(w){ w.fill(нач.сила.v); }, getByteTimeDomainData(b){ b.fill(128 + Math.round(нач.сила.v * 128)); }}; }
     createMediaStreamSource(){ return {connect(){}}; } resume(){ return Promise.resolve(); } close(){ this.state = 'closed'; return Promise.resolve(); } };
   const {wireRecorder} = взять(m, D.запись, ['wireRecorder']);
-  const ушло = [], ошибки = [];
+  const ушло = [], ошибки = [], отклик = [], режимы = [];
   const rec = wireRecorder({button, host, onReady: (file, сек, круг) => ушло.push([file.name, file.type, сек, круг === true]),
-    onError: t => ошибки.push(t), haptic(){}, icon: n => '<svg ' + n + '/>', onMode(){}});
+    onError: t => ошибки.push(t), haptic: (...a) => отклик.push(a.join(':')), icon: n => '<svg ' + n + '/>', onMode: м => режимы.push(м)});
   const палец = (t, влево = 0, вверх = 0) => button.шлю(t, {isPrimary: true, button: 0, pointerId: 7, clientX: 100 - влево, clientY: 100 - вверх, detail: 1});
-  return {m, button, host, rec, ушло, ошибки, писари, палец, пустить: () => пустить && пустить(),
+  return {m, button, host, rec, ушло, ошибки, отклик, режимы, писари, палец, пустить: () => пустить && пустить(),
     вид: () => [button.dataset.mode, button.dataset.rec || '', button.getAttribute('aria-label')],
     выключено: () => потоки.map(p => p.д.map(t => t.стоп > 0)),
     доступы: () => LOG.filter(x => x[0] === 'доступ').map(x => x[1]), пределы: () => LOG.filter(x => x[0] === 'таймер' && x[1] >= 30000).map(x => x[1]),
@@ -717,12 +812,13 @@ function запись(нач = {}){
     async удержать(ms = 300){ палец('pointerdown'); await m.идти(ms); },
     async отпустить(влево = 0, вверх = 0){ палец('pointerup', влево, вверх); button.шлю('click', {detail: 1}); await миг(); await миг(); }};
 }
+const бил = {};                                                            // что почувствовал палец: сценарий → удары
 часть('касание', async () => { const s = запись(), шаг = [s.вид()];
-  await s.касание(); шаг.push(s.вид()); await s.касание(); шаг.push(s.вид());
+  await s.касание(); шаг.push(s.вид()); await s.касание(); шаг.push(s.вид()); бил['касание'] = s.отклик;
   out['касание'] = [шаг, s.доступы().length, s.ушло.length]; });
 часть('голосовое', async () => { const s = запись(); await s.удержать(); await s.m.идти(2000);
   const идёт = [s.вид()[1], s.писари.map(p => p.state)];
-  await s.отпустить();
+  await s.отпустить(); бил['удержал и отпустил'] = s.отклик;
   out['голосовое'] = {доступ: s.доступы(), поток: s.писари.map(p => p.settings), идёт, ушло: s.ушло, ошибки: s.ошибки, выключено: s.выключено(),
     после: s.вид(), предел: s.пределы()}; });
 часть('кружок', async () => { const s = запись(); await s.касание(); await s.удержать(); await s.m.идти(2000); await s.отпустить();
@@ -738,17 +834,30 @@ function запись(нач = {}){
   out['коротко'] = [s.ушло, s.ошибки, s.вид()[1], s.выключено()]; });
 часть('влево', async () => { const s = запись(); await s.удержать(); await s.m.идти(1000); s.палец('pointermove', 80, 0); await миг();
   const сразу = [s.вид()[1], s.выключено()];
-  await s.отпустить(80, 0);
+  await s.отпустить(80, 0); бил['отмена влево'] = s.отклик;
   out['влево'] = [сразу, s.ушло, s.ошибки]; });
 часть('замок', async () => { const s = запись(); await s.удержать(); await s.m.идти(1000); s.палец('pointermove', 0, 60); await миг();
   const замок = [s.host.classList.contains('recLocked'), s.button.getAttribute('aria-label')];
   await s.отпустить(0, 60); await s.m.идти(3000);
   const держит = [s.писари.map(p => p.state), s.ушло.length];
-  s.палец('pointerdown'); await s.отпустить();
+  s.палец('pointerdown'); await s.отпустить(); бил['замок и отправка'] = s.отклик;
   out['замок'] = [замок, держит, s.ушло, s.выключено()]; });
 часть('до разрешения', async () => { const s = запись({долго: true}); await s.удержать(); const спросили = s.доступы().length;
-  await s.отпустить(); s.пустить(); await миг(); await миг();
+  await s.отпустить(); s.пустить(); await миг(); await миг(); бил['отпустил до разрешения'] = s.отклик;
   out['до разрешения'] = [спросили, s.выключено(), s.писари.length, s.ушло, s.ошибки, s.вид()[1]]; });
+// Замок → пауза → снова → проверка → отправка из правки; пауза времени не пишет.
+часть('пауза и правка', async () => { const s = запись(), $ = q => s.host.querySelector(q), всё = s.host.querySelector;
+  s.host.querySelector = q => q === 'canvas' ? null : всё(q);              // ленты кадров у голосового нет
+  s.m.ctx.Audio = class { constructor(){ this.paused = true; this.src = ''; this.readyState = 0; } play(){ this.paused = false; return Promise.resolve(); } pause(){ this.paused = true; } removeAttribute(){} load(){} };
+  s.m.ctx.URL = {createObjectURL: () => 'blob:x', revokeObjectURL(){}};
+  await s.удержать(); await s.m.идти(1000); s.палец('pointermove', 0, 60); await s.отпустить(0, 60);
+  const п = s.писари[0]; п.pause = () => { п.state = 'paused'; }; п.resume = () => { п.state = 'recording'; };
+  const шаг = []; $('.recPause').onclick(); шаг.push([п.state, s.режимы.at(-1)]); await s.m.идти(5000);
+  $('.recPause').onclick(); шаг.push([п.state, s.режимы.at(-1)]); await s.m.идти(500);
+  $('.recReview').onclick(); await миг(); await миг(); шаг.push([п.state, s.режимы.at(-1), s.ушло.length, s.выключено()]);
+  s.button.шлю('click', {detail: 0}); await миг(); await миг();
+  бил['замок, пауза, снова, проверка, отправка'] = s.отклик;
+  out['пауза и правка'] = [шаг, s.ушло, s.ошибки, s.режимы.at(-1)]; });
 часть('отказ', async () => { const s = запись({отказ: true}); await s.удержать(); await миг(); await миг();
   out['отказ'] = [s.ошибки, s.вид()[1]]; });
 часть('нет устройств', async () => { const s = запись({безУстройств: true}); await s.удержать(); await миг(); const голос = s.ошибки.slice();
@@ -793,12 +902,13 @@ function плеер(нач = {}){
   let адрес = 0, дай = null;
   m.ctx.URL = {createObjectURL: () => 'blob:запись' + (++адрес), revokeObjectURL(){}};
   m.документ.createElement = tag => { const e = узел(tag); бары.push(e); return e; };
+  const отклик = [], экран = {чат: null};
   const {wirePlayback} = взять(m, D.связка + '\n' + D.плеер, ['wirePlayback']);
   const p = wirePlayback({root: узел('root'), signal: new AbortController().signal,
     service: {blob: () => нач.долго ? new Promise(r => { дай = r; }) : нач.сбой ? Promise.reject(Error('x')) : Promise.resolve('данные' in нач ? нач.данные : new Blob(['x']))},
     get: id => ({name: {u1: 'Артём', u2: 'Олеся'}[id] || '?'}), groupName: room => room === 'g' ? 'Смена B3' : '',
     duration: s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'),
-    canPlay: () => true, haptic(){}, announce: t => сказано.push(t), jump: (room, id) => переходы.push([room, id]), finished: x => кончено.push(x.id),
+    openRoom: () => экран.чат, canPlay: () => true, haptic: (...a) => отклик.push(a.join(':')), announce: t => сказано.push(t), jump: (room, id) => переходы.push([room, id]), finished: x => кончено.push(x.id),
     queue: () => [], gap: () => 100, bottom(){}});
   const bar = бары[0], $ = s => bar.querySelector(s);
   // Меню скорости — из разметки плеера: закрыто, в нём ползунок и список.
@@ -809,7 +919,7 @@ function плеер(нач = {}){
   const ползунок = (bar.html.match(/<input type="range" min="(\d+)" max="(\d+)" value="(\d+)" aria-label="Скорость воспроизведения">/) || []).slice(1).map(Number);
   const сообщение = (id, author = 'u1', file = {}) => ({id, author, file: {id: 'f' + id, voice: true, mime: 'audio/mp4', duration: 7, name: 'voice.m4a', ...file}});
   const КРУЖОК = {voice: false, round: true, mime: 'video/mp4', name: 'round.mp4'}, ПЕСНЯ = {voice: false, mime: 'audio/mpeg', name: 'Песня.mp3'};
-  return {m, p, bar, $, звуки, сказано, переходы, кончено, список, ползунок, кнопки, сообщение, КРУЖОК, ПЕСНЯ, Audio, дай: v => дай(v),
+  return {m, p, bar, $, отклик, экран, звуки, сказано, переходы, кончено, список, ползунок, кнопки, сообщение, КРУЖОК, ПЕСНЯ, Audio, дай: v => дай(v),
     подпись: () => [$('.pbCaption strong').textContent, $('.pbKind').textContent], линии: () => [$('.pbSeek').hidden, $('.pbTrack').hidden],
     скорость: () => $('.pbRate span').textContent};
 }
@@ -831,9 +941,16 @@ function плеер(нач = {}){
   s.p.video('d', s.сообщение(4, 'u1', s.КРУЖОК), new s.Audio('blob:к')); вид['кружок'] = [s.подпись(), s.линии()];
   s.p.video('g', s.сообщение(6, 'u1', s.КРУЖОК), new s.Audio('blob:к')); вид['кружок в группе'] = [s.подпись(), s.линии()];
   s.p.video('d', s.сообщение(7, 'u1', {voice: false, mime: 'video/mp4', name: 'video.mp4'}), new s.Audio('blob:в')); вид['видео'] = [s.подпись(), s.линии()];
-  out['подписи'] = вид; });
+  out['подписи'] = вид;
+  // тот же чат на экране: в личном имя прячется, в группе и у музыки — остаётся; вышли из чата — имя вернулось
+  const свой = {}, где = () => [s.подпись(), s.bar.classList.contains('pbLocal')];
+  s.экран.чат = 'd'; await s.p.audio('d', s.сообщение(8)); свой['личный'] = где(); s.экран.чат = null; s.p.refreshCaption(); свой['вышли в список'] = где();
+  s.экран.чат = 'g'; s.p.refreshCaption(); свой['другой чат'] = где(); await s.p.audio('g', s.сообщение(9, 'u2')); свой['группа'] = где();
+  s.экран.чат = 'd'; await s.p.audio('d', s.сообщение(10, 'u2', s.ПЕСНЯ)); свой['музыка'] = где();
+  out['плеер и чат на экране'] = свой; });
 часть('скорость', async () => { const s = плеер(); await s.p.audio('d', s.сообщение(1)); const шаги = [s.скорость()];
   for(let i = 0; i < 4; i++){ s.$('.pbRate').onclick({detail: 1}); шаги.push(s.скорость()); }
+  бил['скорость касанием'] = s.отклик.slice();
   await s.p.audio('d', s.сообщение(2)); const второе = [s.звуки.at(-1).playbackRate, s.звуки.at(-1).defaultPlaybackRate, s.скорость()];
   await s.p.audio('d', s.сообщение(3, 'u2', s.ПЕСНЯ)); const музыка = s.звуки.at(-1).playbackRate;
   await s.p.audio('d', s.сообщение(4));
@@ -843,7 +960,7 @@ function плеер(нач = {}){
   rate.onpointerdown({button: 0}); await s.m.идти(300); шаг.push(меню.hidden); await s.m.идти(200); шаг.push(меню.hidden);
   rate.onclick({detail: 1}); шаг.push(меню.hidden);                        // палец убрали после удержания: меню остаётся
   ход.value = '25'; ход.oninput(); const верх = s.скорость(); ход.value = '2'; ход.oninput(); const низ = s.скорость();
-  меню.onclick({target: s.кнопки[2] || {matches: () => false}});
+  меню.onclick({target: s.кнопки[2] || {matches: () => false}}); бил['меню скорости: удержал, две насечки, выбрал'] = s.отклик;
   out['меню скорости'] = {шаг, края: [верх, низ], выбор: [s.скорость(), меню.hidden, s.кнопки.map(b => b.getAttribute('aria-pressed'))], список: s.список, ползунок: s.ползунок}; });
 часть('управление', async () => { const s = плеер(); await s.p.audio('d', s.сообщение(1)); const з = s.звуки.at(-1);
   s.$('.pbInfo').onclick(); s.$('.pbToggle').onclick(); const пауза = з.paused; s.$('.pbToggle').onclick(); const снова = з.paused;
@@ -860,10 +977,11 @@ function плеер(нач = {}){
   const m = мир(), LOG = m.LOG, хуки = [], узлы = [];
   let хост = null, слой = 'off';
   const ui = {ready: Promise.resolve(), pause(){ LOG.push(['ui', 'pause']); }, resume(){ LOG.push(['ui', 'resume']); }, seen(){ LOG.push(['ui', 'seen']); },
-    refreshCalls(){}, back: () => false, destroy(){ LOG.push(['ui', 'destroy']); }, openTab: async () => {}, openChat(){}, openUser: async () => {}, refresh: async () => {}};
+    refreshCalls(){}, back: () => false, destroy(){ LOG.push(['ui', 'destroy']); }, openTab: async () => {}, openChat: async () => {}, openUser: async () => {}, refresh: async () => {},
+    view: () => ({page: 'calls', room: null})};
   const было = () => { const r = LOG.filter(x => x[0] === 'ui').map(x => x[1]); LOG.length = 0; return r; };
   m.ctx.mountTeam = (root, service, host) => { хост = host; return {...ui, ready: service.state().then(() => {}, () => {})}; };
-  m.ctx.CSS = ''; m.ctx.icons = {};
+  m.ctx.STYLES = ''; m.ctx.icons = {};
   m.ctx.fetch = async () => ({ok: true, status: 200, json: async () => ({me: 'я', users: [], invites: [], rooms: [], tag: 'т'})});
   let тень = null;
   m.документ.createElement = tag => { const e = узел(tag); e.attachShadow = () => (тень = узел('тень')); узлы.push(e); return e; };
@@ -888,9 +1006,208 @@ function плеер(нач = {}){
   out['раздел убран'] = [вид(), el.убран, было()];
 });
 
+// ── что слышат приложение и палец ────────────────────────────────────────
+function живой(нач = {}){
+  const m = мир(), узлы = [], виды = [], удары = [], чаты = [], прочее = [], экран = {page: 'calls', room: null};
+  let хост = null, дай = null;
+  const ui = {pause(){}, resume(){}, seen(){}, refreshCalls(){}, back: () => false, destroy(){}, openTab: async t => { прочее.push('вкладка ' + t); },
+    openChat: async id => { чаты.push(id); экран.page = 'chats'; экран.room = id; хост.onView(); }, openUser: async () => {}, refresh: async () => {}, view: () => ({...экран})};
+  m.ctx.mountTeam = (root, service, host) => { хост = host; экран.page = host.startTab; экран.room = null; return {...ui, ready: service.state().then(() => {}, () => {})}; };
+  m.ctx.STYLES = ''; m.ctx.icons = {};
+  const ответ = () => ({ok: true, status: 200, json: async () => ({me: 'я', users: [], invites: [], rooms: [], tag: 'т'})});
+  m.ctx.fetch = () => нач.долго ? new Promise(r => { дай = () => r(ответ()); }) : Promise.resolve(ответ());
+  m.документ.createElement = tag => { const e = узел(tag); e.attachShadow = () => узел('тень'); узлы.push(e); return e; };
+  const {mount, copyOut} = взять(m, D.раздел, ['mount', 'copyOut']);
+  const р = mount({api: () => 'https://сервер', headers: () => ({}), engine: () => null, calls: () => ({mode: () => 'off', log: () => [], unread: () => 0}),
+    hooks: {cover(){}, badge(){}, view: v => виды.push([v.open, v.page, v.room]), denied: () => !!нач.войдёт, haptic: (...a) => удары.push([a.join(':'), m.ctx.performance.now()])}});
+  const ждать = async () => { for(let i = 0; i < 6; i++) await миг(); };
+  return {m, р, виды, удары, чаты, прочее, экран, copyOut, хост: () => хост, дай: () => дай && дай(), ждать, новое: () => виды.splice(0)};
+}
+часть('вид', async () => { const s = живой(), шаг = {'до открытия': s.новое()};
+  s.р.open(); await s.ждать(); шаг['открыли'] = s.новое();
+  s.хост().onView(); s.хост().onView(); await s.ждать(); шаг['ничего не сменилось'] = s.новое();
+  s.экран.page = 'chats'; s.хост().onView(); s.экран.room = 'r1'; s.хост().onView(); await s.ждать(); шаг['вкладка и чат разом'] = s.новое();
+  s.экран.room = null; s.хост().onView(); await s.ждать(); шаг['вышли из чата'] = s.новое();
+  s.р.event('team', {unread: 3}); await s.ждать(); шаг['пришло чужое сообщение'] = s.новое();
+  s.р.close(); шаг['закрыли'] = s.новое(); s.р.close(); шаг['закрыли ещё раз'] = s.новое();
+  s.р.open(); await s.ждать(); s.новое(); s.р.reset(); шаг['сменился человек'] = s.новое();
+  await s.ждать(); s.новое(); s.р.destroy(); шаг['раздел убран'] = s.новое();
+  out['вид'] = шаг; });
+часть('чат из уведомления', async () => { const r = {};
+  { const s = живой({долго: true}); s.р.open({chat: 'r1'}); await s.ждать(); const рано = s.чаты.slice(); s.дай(); await s.ждать(); r['данных ещё нет'] = [рано, s.чаты, s.виды.at(-1)]; }
+  { const s = живой({долго: true}); s.р.open({tab: 'chats'}); await s.ждать(); s.р.open({chat: 'r1'}); await s.ждать(); const рано = s.чаты.slice(); s.дай(); await s.ждать(); r['раздел открыт, данные едут'] = [рано, s.чаты, s.виды.at(-1)]; }
+  { const s = живой(); s.р.open(); await s.ждать(); s.р.open({chat: 'r1'}); await s.ждать(); s.р.open({chat: 'r2'}); await s.ждать(); s.р.open(); await s.ждать(); r['раздел открыт'] = [s.чаты, s.виды.at(-1)]; }
+  { const s = живой(); s.р.open({chat: 'r1'}); await s.ждать(); s.р.close(); s.р.open({chat: 'r2'}); await s.ждать(); r['раздел закрыт'] = [s.чаты, s.виды.at(-1)]; }
+  { const s = живой({долго: true}); s.р.open({chat: 'r1'}); await s.ждать(); s.р.close(); s.дай(); await s.ждать(); s.р.open(); await s.ждать(); r['закрыли, не дождавшись'] = s.чаты; }
+  { const s = живой({войдёт: true}); s.р.open({chat: 'r1'}); const х = s.хост(); х.onDenied(Object.assign(Error('x'), {status: 401, code: 'unauthorized'})); await s.ждать(); const до = s.чаты.slice();
+    s.р.open(); await s.ждать(); r['подпись устарела, вошли заново'] = [до, s.чаты]; }
+  out['чат из уведомления'] = r; });
+часть('отклик раздела', async () => { const r = {}, проба = async (шаги, до) => { const s = живой(); s.р.open(); await s.ждать(); s.удары.length = 0; const h = s.хост().haptic, t0 = s.m.ctx.performance.now();
+    if(до) await до(s); for(const [через, ...a] of шаги){ await s.m.идти(через); h(...a); } await s.m.идти(200); return s.удары.map(([k, t]) => k + ' @' + (t - t0)); };
+  r['вид и сила'] = await проба([[0, 'medium'], [50, 'soft', .5], [50]]);
+  r['чаще сорока миллисекунд'] = await проба([[0, 'light'], [10, 'selection'], [10, 'light'], [19, 'medium'], [1, 'rigid']]);
+  r['итог не теряется'] = await проба([[0, 'light'], [5, 'success'], [95, 'rigid'], [5, 'error'], [95, 'light'], [5, 'warning']]);
+  r['рассыпание не теряется, возврат через порог — да'] = await проба([[0, 'rigid'], [5, 'soft'], [95, 'medium'], [5, 'soft', .5]]);
+  r['тот же вид подряд'] = await проба([[0, 'error'], [5, 'error']]);
+  r['страницы не видно'] = await проба([[0, 'light'], [100, 'success']], s => { s.m.документ.hidden = true; });
+  { const s = живой(); s.р.open(); await s.ждать(); s.удары.length = 0; for(const x of [['team', {unread: 1, ring: true}], ['recent', {}], ['ring', {}], ['ended', {}]]) s.р.event(...x); await s.m.идти(800); r['чужие события'] = s.удары.length;
+    const копия = () => s.copyOut('т').catch(() => s.удары.push(['не скопировано']));
+    s.m.ctx.navigator.clipboard = {writeText: async () => {}}; await копия(); r['скопировано'] = s.удары.map(x => x[0]); s.удары.length = 0;
+    await s.m.идти(100); s.р.destroy(); await копия(); r['раздел убран'] = s.удары.length; }
+  out['отклик раздела'] = r; });
+часть('пороги', async () => {
+  const {feelEdge, feelStart, feelDone, quietly, lensUp} = взять(мир(), D.отклик, ['feelEdge', 'feelStart', 'feelDone', 'quietly', 'lensUp']);
+  const ход = (ряд, порог, вид) => { const d = {}, L = []; for(const v of ряд) feelEdge(d, v, порог, (...a) => L.push(v + ' ' + a.join(':')), вид); return L; };
+  out['порог'] = [ход([0, 30, 59, 60, 61, 80, 59, 57, 56, 40, 60, 90], 60, 'medium'), ход([71, 72, 100], 72)];
+  const итог = (op, x = {}) => { const L = []; feelStart(op, x, k => L.push('сразу ' + k)); feelDone(op, k => L.push('потом ' + k)); return L.join(', '); };
+  out['действия'] = Object.fromEntries([...['react', 'pin', 'pinRoom', 'muteRoom', 'archiveRoom', 'markRoom', 'decline', 'hideRoom', 'clearHistory', 'remove', 'leave', 'delete', 'deleteMany', 'direct', 'forward', 'join']
+    .map(op => [op, итог(op)]), ['roomsAction: в архив', итог('roomsAction', {action: 'archive'})], ['roomsAction: удалить', итог('roomsAction', {action: 'hide'})]]);
+  const L = []; quietly(() => feelStart('archiveRoom', {}, k => L.push(k))); const тихо = L.length; feelStart('archiveRoom', {}, k => L.push(k));
+  try{ quietly(() => { throw Error('x'); }); }catch{} feelStart('archiveRoom', {}, k => L.push(k));
+  out['свайп ударил на пороге — нажатие молчит'] = [тихо, L];
+  out['линза'] = [lensUp({classList: {contains: x => x === 'isLifting'}}), lensUp({classList: {contains: () => false}}), lensUp(null)];
+});
+
+// ── чат по номеру: настоящая openChat модуля, экран вокруг неё подставной ─
+часть('чат по номеру', async () => { const r = {};
+  const проба = async (rid, нач = {}, ход) => { const m = мир(), L = [], c = m.ctx, зови = (имя, слово) => () => { L.push(слово || имя); };
+    Object.assign(c, {sending: !!нач.шлёт, destroyed: !!нач.убран, id: нач.чат || null, fileDraft: нач.файл || null, editing: нач.правка || null, editRooms: !!нач.отбор, archived: !!нач.архив, me: 'я',
+      db: {rooms: [{id: 'a'}, {id: 'b'}, {id: 'скрыт', hidden: true}]}, rec: {active: () => !!нач.запись}, marked: new Set(нач.выбраны || []),
+      refresh: async () => { L.push('обновить'); if(нач.сбой) throw Error('x'); if(нач.приедет) c.db.rooms.push({id: нач.приедет}); }, fail: зови('сбой'), announce: t => { L.push('«' + t + '»'); },
+      cancelReference: зови('правка снята'), clearPick: зови('выбор снят'), setEditRooms: on => { L.push('отбор ' + on); }, closeOverlay: зови('лист'), bottom: зови('вниз'), readLast: зови('прочитано'),
+      hub: {page: () => нач.вкладка || 'chats', showTab: t => { L.push('вкладка ' + t); }}, showRoom: x => { L.push('чат ' + x); c.id = x; }, folder: x => { L.push('архив ' + x); },
+      host: {onChange: x => { L.push('страница ' + x.page); }}, get: () => ({role: 'owner'})});
+    for(const [имя, дело] of [['folders', 'close'], ['themes', 'close'], ['callProfile', 'release'], ['profile', 'release'], ['groupProfile', 'release'], ['threadSearch', 'close']]) c[имя] = {[дело]: зови('', 'слой')};
+    const {openChat} = взять(m, D.чат, ['openChat']), идёт = openChat(rid);
+    if(ход) await ход(m, c, L); else await m.идти(100); await m.идти(4000); await идёт; const n = L.filter(x => x === 'слой').length; return [...L.filter(x => x !== 'слой'), n]; };
+  r['из списка'] = await проба('b'); r['из другого чата'] = await проба('b', {чат: 'a'}); r['тот же чат'] = await проба('a', {чат: 'a'}); r['тот же, но открыты «Звонки»'] = await проба('a', {чат: 'a', вкладка: 'calls'});
+  r['чат новый, на странице его ещё нет'] = await проба('н', {приедет: 'н'}); r['чата нет'] = await проба('х', {чат: 'a'}); r['чат скрыт'] = await проба('скрыт');
+  r['чата нет, открыт архив'] = await проба('х', {архив: true}); r['чата нет и связи нет'] = await проба('х', {сбой: true});
+  r['идёт запись'] = await проба('b', {чат: 'a', запись: true}); r['выбран файл'] = await проба('b', {чат: 'a', файл: {}}); r['идёт запись, чат тот же'] = await проба('a', {чат: 'a', запись: true});
+  r['правка сообщения'] = await проба('b', {чат: 'a', правка: {}}); r['правка, чат тот же'] = await проба('a', {чат: 'a', правка: {}}); r['выбраны сообщения'] = await проба('b', {чат: 'a', выбраны: [1]}); r['отбор чатов'] = await проба('b', {отбор: true});
+  r['дождался отправки'] = await проба('b', {чат: 'a', шлёт: true}, async (m, c, L) => { await m.идти(120); L.push('ушло'); c.sending = false; });
+  r['раздел убран'] = await проба('b', {убран: true});
+  out['чат по номеру'] = r; });
+
+// ── альбом: выбор, отправка, лента ───────────────────────────────────────
+часть('альбом', async () => { const r = {}, фото = (n, type = 'image/png', size = 9) => Array.from({length: n}, (_, i) => ({name: 'ф' + (i + 1), type, size}));
+  const стол = (нач = {}) => { const m = мир(), c = m.ctx, L = [], поле = узел('.entry'), форма = узел('.compose'); let n = 0; поле.value = нач.текст || '';
+    Object.assign(c, {$: s => s === '.entry' ? поле : форма, $$: () => [], fileDraft: null, nonce: '', reply: нач.ответ || null, editing: null, sending: false, busy: false, destroyed: false, me: 'я', id: 'a', sceneGeneration: 1, sendOrigin: null,
+      storage: new Map(), history: new Map(), room: () => ({id: 'a'}), closeAttach(){}, announce: t => { L.push('«' + t + '»'); }, renderRef(){}, fit(){}, uid: () => 'имя' + ++n, haptic(){}, presence: {idle(){}},
+      refresh: async () => {}, bottom(){}, syncPending(){}, fail: e => { L.push('сбой: ' + e.message); }, rememberSend: () => null, type: f => f && f.mime ? 'image' : 'file', fileHtml: m => '<' + m.id + '>',
+      service: {upload: async (rid, f) => { L.push(f.name); if(нач.сбой === f.name){ нач.сбой = ''; throw Error('нет сети'); } return {id: 'id-' + f.name}; },
+        act: async x => { L.push(JSON.parse(JSON.stringify(x))); if(нач.отказ){ const e = Object.assign(Error('занято'), {status: нач.отказ}); нач.отказ = 0; throw e; } }}});
+    return {c, L, поле, ...взять(m, D.альбом, ['choosePhotos', 'dropPhoto', 'submit', 'albumRows', 'mosaic'])}; };
+  { const t = стол({текст: 'подпись', ответ: 7}); t.choosePhotos(фото(3)); await t.submit(); r['отправка'] = [t.L, t.c.fileDraft, t.поле.value, t.c.reply]; }
+  { const t = стол({сбой: 'ф2'}); t.choosePhotos(фото(3)); await t.submit(); await t.submit(); r['сбой посреди загрузки'] = t.L; }
+  { const t = стол({отказ: 409}); t.choosePhotos(фото(2)); await t.submit(); await t.submit(); r['сервер отказал'] = t.L; }
+  const выбор = files => { const t = стол(); t.choosePhotos(files); const d = t.c.fileDraft; return [t.L, d && (d.photos ? d.photos.length : d.file.name)]; };
+  r['сколько и чего'] = [выбор(фото(10)), выбор(фото(11)), выбор([...фото(1), ...фото(1, 'video/mp4')]), выбор([...фото(1), ...фото(1, 'image/png', 11 * 1024 * 1024)]), выбор(фото(1))];
+  { const t = стол(); t.choosePhotos(фото(3)); t.dropPhoto(0); const два = [t.c.fileDraft.photos.length, t.c.fileDraft.file.name]; t.dropPhoto(1); r['убрали лишнее'] = [два, 'photos' in t.c.fileDraft, t.c.fileDraft.file.name]; }
+  { const t = стол(), f = {mime: 'image/png'}, ряд = xs => t.albumRows(xs).map(x => x.photos ? x.photos.map(p => p.id) : x.id);
+    r['лента'] = [ряд([{id: 1, album: 'k', author: 'я', file: f}, {id: 2, album: 'k', author: 'я', file: f}, {id: 3, album: 'k', author: 'он', file: f}, {id: 4, author: 'он', file: f}, {id: 5, album: 'н', author: 'он', file: f}, {id: 6, album: 'н', author: 'он', file: f}]),
+      ряд(Array.from({length: 12}, (_, i) => ({id: i, album: 'k', author: 'я', file: f}))).map(x => x.length)];
+    r['плитка'] = [2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => { const h = t.mosaic(Array.from({length: n}, (_, i) => ({id: i}))); const span = [...h.matchAll(/span (\d)/g)].map(x => +x[1]); return [span.length === n, span.reduce((a, b) => a + b, 0) / 6 === +h.match(/--rows:(\d+)/)[1], +h.match(/data-count="(\d+)"/)[1] === n].every(Boolean); }); }
+  out['альбом'] = r; });
+
+// ── меню скрепки ──
+часть('скрепка', async () => { const r = {};
+  const стол = (нач = {}) => { const m = мир(), c = m.ctx, L = [], K = [], узлы = new Map(); const $ = s => { if(!узлы.has(s)) узлы.set(s, узел(s)); return узлы.get(s); };
+    for(const s of ['.upload', '.camera']) $(s).click = () => { L.push(s); };
+    Object.assign(c, {$, $$: () => [узел('b')], modal: нач.лист || '', editing: null, rec: {active: () => !!нач.запись}, attachment: null, ResizeObserver: class { observe(){} disconnect(){} }, icon: g => g, motion: () => null, focusedNode: () => null,
+      btn: (act, label) => { K.push([act, label]); return ''; }, dialog: (вид, имя) => { c.modal = вид; L.push(вид + ' «' + имя + '»'); }, closeOverlay(){ c.modal = ''; L.push('закрыто'); }, haptic: (k, i) => { L.push(i ? k + ':' + i : k); }});
+    $('.plus').closest = () => узел('footer');
+    return {c, L, K, $, ...взять(m, D.отклик + D.скрепка, ['openAttach', 'пункт'])}; };
+  { const t = стол(); t.openAttach(); r['меню'] = [t.L, t.K]; t.openAttach(); r['второй раз'] = t.L.length; }
+  { const t = стол({запись: true}); t.openAttach(); r['идёт запись'] = t.L; }
+  r['пункты'] = ['photos', 'camera', 'docs', 'audioFile'].map(a => { const t = стол({лист: 'attachment'}); t.пункт(a); const i = t.$(t.L.at(-1)); return [...t.L, i.multiple, i.accept]; });
+  { const t = стол({лист: 'другой'}); t.пункт('photos'); r['меню уже закрыто'] = t.L; }
+  const тянем = (...ys) => { const t = стол(); t.openAttach(); t.L.length = 0; const g = t.$('.attachGrip'), e = (y, i, type) => ({pointerId: 1, isPrimary: true, button: 0, clientY: y, timeStamp: i * 400, type});
+    g.onpointerdown(e(0, 0)); ys.forEach((y, i) => g.onpointermove(e(y, i + 1))); g.onpointerup(e(ys.at(-1), ys.length, 'pointerup')); return t.L; };
+  r['ручка'] = [тянем(20, 40), тянем(30, 60), тянем(60, 30)];
+  out['скрепка'] = r; });
+
+// ── удаление у всех и рассыпание ──
+часть('удаление', async () => { const r = {};
+  const стол = (нач = {}) => { const m = мир(), c = m.ctx, L = [], S = new Map(); let K = []; for(let i = 1; i <= 12; i++) S.set(i, {id: i, author: i === 9 ? 'он' : 'я', deleted: false});
+    const ряд = узел('ряд'), лист = узел('лист');
+    Object.assign(c, {id: 'a', me: 'я', modal: '', destroyed: false, sceneGeneration: 1, marked: new Set(нач.выбраны || []), msg: k => S.get(+k), closeOverlay(){ c.modal = ''; L.push('лист закрыт'); }, announce: t => { L.push('«' + t + '»'); },
+      btn: (act, label, text, cl) => { K.push([cl, act, label]); return ''; }, dialog: (вид, имя) => { c.modal = вид; L.push(имя); }, haptic: k => { L.push(k); }, focusedNode: () => null, motion(){}, clearPick(){},
+      $: s => s.startsWith('.feed [data-mid') ? (нач.альбом ? ряд : null) : лист, $$: () => (нач.альбом || []).map(k => ({dataset: {img: String(k)}})),
+      dissolve: {capture: (f, ids) => { L.push('снимок ' + ids); return ids.join(); }, play: x => { L.push('рассыпать ' + x); }},
+      act: async (op, x) => { const ids = [...(x.ids || [x.id])]; L.push(op + ' ' + ids + ', своих ' + t.localRemovals.size); if(нач.отказ) return {ok: false}; for(const k of ids) S.get(k).deleted = true; return {ok: true}; }});
+    const t = {c, L, S, кнопки: () => K, ...взять(m, D.удаление, ['askErase', 'confirmErase', 'localRemovals'])};
+    t.да = () => { const b = узел('b'); b.dataset.action = (K[0] || [])[1]; b.closest = () => лист; return t.confirmErase(b); };
+    return t; };
+  { const t = стол(); t.askErase(1); r['вопрос'] = [t.L.slice(), t.кнопки()]; await t.да(); r['одно'] = [t.L.slice(2), t.localRemovals.size]; }
+  r['сколько'] = [[1], [1, 2, 3], [1, 2, 3, 4, 5]].map(выбраны => { const t = стол({выбраны}); t.askErase(); return t.L[0]; });
+  { const t = стол({выбраны: [1, 2, 3]}); t.askErase(); await t.да(); r['несколько'] = t.L.slice(2); }
+  { const t = стол({альбом: [4, 5, 6, 7]}); t.askErase(5); await t.да(); r['альбом'] = t.L; }
+  { const t = стол({выбраны: [8, 9]}); t.askErase(); t.askErase(9); r['чужое'] = t.L; }
+  { const t = стол({отказ: true}); t.askErase(1); await t.да(); r['сервер отказал'] = [t.L.slice(2), t.localRemovals.size]; }
+  { const t = стол({выбраны: [1, 2]}); t.askErase(); t.S.get(2).deleted = true; await t.да(); const u = стол(); u.askErase(1); u.c.id = 'b'; await u.да(); r['список сменился'] = [t.L.slice(2), u.L.slice(2)]; }
+  const чужое = (нач = {}) => { const m = мир(), L = [], c = m.ctx; m.документ.hidden = !!нач.спрятана;
+    Object.assign(c, {room: () => ({}), reset: false, recent: {id: 'a'}, id: 'a', modal: нач.лист || '', leaving: false, profile: {active: () => !!нач.профиль}, themes: {active: () => false}, reduced: () => false, hub: {page: () => нач.вкладка || 'chats'},
+      messages: () => [{id: 1, deleted: true}, {id: 2, deleted: true}, {id: 3}, {id: 4, deleted: true}], localRemovals: new Set([2]), $: () => null, $$: () => [1, 2, 3].map(k => ({dataset: {mid: String(k)}})), dissolve: {capture: (f, ids) => { L.push([...ids]); return 'снимок'; }}});
+    return [взять(m, 'function чужое(){\n' + D.чужое + '\nreturn remote}', ['чужое']).чужое() || null, L]; };
+  r['удалил другой'] = чужое(); r['удалил другой, а чата не видно'] = [чужое({спрятана: true}), чужое({лист: 'media'}), чужое({профиль: true}), чужое({вкладка: 'calls'})].map(x => x[1].length);
+  out['удаление'] = r; });
+
+// ── запись без ожидания ──
+часть('запись без ожидания', async () => { const r = {};
+  const стол = (нач = {}) => { const m = мир(), c = m.ctx, L = [], лента = узел('.feed'), ряды = []; let n = 0, дай = []; лента.append = x => { ряды.push(x); }; лента.contains = x => ряды.includes(x);
+    Object.assign(c, {$: (s, el) => s === '.feed' ? лента : (el || лента).querySelector(s), destroyed: false, me: 'я', id: 'a', reply: нач.ответ || null, room: () => ({id: c.id, since: {я: 1}}), uid: () => 'имя' + ++n, announce: t => { L.push('«' + t + '»'); }, roundFlight: null,
+      stopRoundFlight(){}, launchRound(){}, alignRoundFlight(){}, remember(){}, renderRef(){}, fit(){}, bottom(){}, reduced: () => true, motion(){}, liftCurve: '', duration: x => '0:0' + x, btn: (a, l, t) => '[' + a + '|' + t + ']', ib: (a, l) => '[' + a + '|' + l + ']',
+      pendingSync: false, syncPending(){}, blobUrls: new Map(), rec: null,
+      service: {upload: (rid, f, voice, sec) => { L.push('грузим ' + f.name); return new Promise((да, нет) => дай.push(e => e ? нет(e) : да({id: 'id-' + f.name}))); },
+        act: async x => { L.push([x.room, x.file, x.nonce, x.reply]); const e = (нач.ответы || []).shift(); if(e) throw Object.assign(Error('x'), {status: e}); }}});
+    const ждать = async () => { for(let i = 0; i < 6; i++) await миг(); };
+    return {c, L, ряды, ждать, дай: async e => { const f = дай.shift(); if(f) f(e); await ждать(); }, вид: () => ряды.map(x => x.dataset.state), низ: i => ряды[i].querySelector('.queuedStatus').innerHTML,
+      нажал: async (a, k = 1) => { await t.кнопка(a, String(k)); await ждать(); }, ...взять(m, D.очередь, ['queueRecording', 'reconcileOutbox', 'outbox', 'кнопка'])}; };
+  let t; const звук = (имя, size = 5) => ({name: имя, size});
+  t = стол({ответ: 5}); t.queueRecording(звук('з1'), 2); const сразу = [t.вид(), t.c.reply]; t.queueRecording(звук('з2'), 3); await t.ждать(); const вторая = [t.вид(), t.L.slice()];
+  t.c.id = 'b'; await t.дай(); await t.дай(); r['две подряд, а сам ушёл в другой чат'] = [сразу, вторая, t.L.slice(1), [...t.outbox.values()].map(x => x.state)];
+  { const x = t.outbox.values().next().value; t.reconcileOutbox({me: 'я', rooms: [{id: 'a', since: {я: 1}, messages: [{id: 70, author: 'я', file: {id: 'id-з1'}}]}]}); r['сервер прислал её в ленте'] = [[...t.outbox.values()].map(y => y.file.name), x.el.убран];
+    t.reconcileOutbox({me: 'другой', rooms: [{id: 'a', since: {я: 1}, messages: []}]}); r['сменился человек'] = t.outbox.size; }
+  t = стол(); t.queueRecording(звук('з1'), 2); await t.дай(Error('нет сети')); const сбой = [t.вид(), t.низ(0)]; await t.нажал('retryRecord'); await t.нажал('retryRecord'); await t.дай(); r['связь пропала при загрузке'] = [сбой, t.L];
+  t = стол({ответы: [500]}); t.queueRecording(звук('з1'), 2); await t.дай(); await t.нажал('retryRecord'); r['связь пропала при отправке'] = [t.L, t.вид()];
+  t = стол({ответы: [409]}); t.queueRecording(звук('з1'), 2); await t.дай(); await t.нажал('retryRecord'); await t.дай(); r['сервер просит заново'] = t.L;
+  t = стол(); t.queueRecording(звук('з1'), 2); await t.нажал('dropRecord'); const рано = t.outbox.size; await t.дай(Error('нет сети')); t.c.id = 'b'; await t.нажал('dropRecord'); const чужой = t.outbox.size; t.c.id = 'a'; await t.нажал('dropRecord'); r['удалил неотправленное'] = [рано, чужой, t.outbox.size, t.ряды[0].убран, t.L];
+  t = стол({ответы: [403]}); t.queueRecording(звук('з1'), 2); await t.дай(); r['чат закрыт'] = [t.outbox.size, t.ряды[0].убран];
+  t = стол(); t.queueRecording(звук('з1', 0), 2); t.queueRecording(звук('з1', 11 * 1024 * 1024), 2); r['пустая и тяжёлая'] = [t.L, t.ряды.length];
+  out['запись без ожидания'] = r; });
+
+// ── просмотр фото ──
+часть('просмотр фото', async () => { const r = {};
+  const сцена = (index = 1, нач = {}) => { const m = мир(), c = m.ctx, L = [], грузим = [], сохранил = [], карты = [], stage = узел('stage'), root = узел('root'); let закрыто = 0; stage.clientWidth = 400; stage.clientHeight = 800;
+    const лента = stage.querySelector('.pvRail'), deck = stage.querySelector('.pvDeck'), view = stage.querySelector('.pvViewer'); лента.append = x => { лента.children.push(x); }; лента.querySelector = s => лента.children.find(x => String(x.dataset.pvIndex) === s.match(/"(\d+)"/)[1]) || null;
+    c.Image = function(){ const i = Object.assign(узел('img'), {naturalWidth: 100, naturalHeight: 100}); карты.push(i); return i; }; c.ResizeObserver = class { observe(){} disconnect(){} }; c.бей = k => { L.push(k || 'selection'); };
+    const v = взять(m, D.отклик + '\nFEEL=(...a)=>бей(...a);\n' + D.просмотр, ['wirePhotoViewer']).wirePhotoViewer({root, signal: new AbortController().signal, icon: g => g, esc, motion: () => null, reduced: () => true,
+      load: async x => { грузим.push(x.id); return 'blob:' + x.id; }, save: async x => { if(нач.сбой) throw Error('x'); сохранил.push(x.id); }, close: () => { закрыто++; }});
+    v.open({stage, index, items: [1, 2, 3, 4].map(id => ({id, file: {name: 'ф' + id}, name: 'Имя' + id, date: 'день ' + id, caption: id === 2 ? 'подпись' : ''}))});
+    let время = 0; const палец = async (точки, шаг = 200) => { const e = ([x, y]) => ({button: 0, pointerId: 1, clientX: x, clientY: y, timeStamp: время += шаг});
+      deck.шлю('pointerdown', e(точки[0])); for(const p of точки.slice(1)) deck.шлю('pointermove', e(p)); deck.шлю('pointerup', e(точки.at(-1))); await миг(); };
+    const $ = s => stage.querySelector(s), нажать = async (pv, i) => { view.шлю('click', {target: {closest: () => ({hasAttribute: k => i !== undefined && k === 'data-pv-index', dataset: i !== undefined ? {pvIndex: String(i)} : {pv}})}}); await миг(); await миг(); };
+    return {m, L, грузим, сохранил, deck, $, палец, нажать, карты, лента, закрыто: () => закрыто, счёт: () => $('.pvCount').textContent}; };
+  { const s = сцена(); await миг(); await миг(); r['открыли'] = [s.счёт(), s.$('.pvBy strong').textContent, s.$('.pvBy small').textContent, s.$('.pvCaption').textContent, s.$('.pvPrev').hidden, s.$('.pvNext').hidden, s.лента.children.map(x => x.getAttribute('aria-current')), s.грузим.slice().sort()];
+    await s.нажать('Save'); await s.нажать('', 3); r['лента и сохранение'] = [s.сохранил, s.счёт(), s.$('.pvNext').hidden, s.L, s.$('.pvCaption').hidden]; await s.нажать('Next'); await s.нажать('Prev'); r['кнопки'] = s.счёт(); }
+  { const s = сцена(), ход = []; for(const dx of [-60, -100, 100, 300, 300]){ await s.палец([[200, 400], [200 + dx / 2, 400], [200 + dx, 400]]); ход.push(s.счёт()[0]); } r['свайп вбок'] = [ход, s.закрыто()]; }
+  { const s = сцена(); await s.палец([[200, 100], [200, 200], [200, 280]]); const рано = s.закрыто(); await s.палец([[200, 100], [200, 250], [200, 320]]); r['свайп вниз'] = [рано, s.закрыто(), s.L]; }
+  { const s = сцена(); s.карты[0].onload(); await s.палец([[200, 400]], 10); await s.палец([[204, 402]], 10); const крупно = s.deck.classList.contains('pvZoomed'); await s.палец([[200, 400], [100, 400], [20, 400]]); const сдвиг = s.счёт(); await s.m.идти(300);
+    await s.палец([[200, 400]], 10); await s.палец([[204, 402]], 10); r['двойное касание'] = [крупно, сдвиг, s.deck.classList.contains('pvZoomed')]; }
+  { const s = сцена(); await s.палец([[200, 400]], 10); const сразу = !!s.$('.pvChrome').inert; await s.m.идти(300); r['одно касание прячет кнопки'] = [сразу, s.$('.pvChrome').inert]; }
+  { const s = сцена(1, {сбой: true}); await s.нажать('Save'); r['не сохранилось'] = [s.$('.pvFeedback').textContent, s.L]; }
+  out['просмотр фото'] = r; });
+
+// ── папки листаются с середины строки ──
+часть('папки', async () => { const m = мир(), rows = {getBoundingClientRect: () => ({left: 20, width: 400})}, с = (x, chat, папок = 1) => { Object.assign(m.ctx, {rows, ready: () => true, folders: () => Array(папок).fill({id: 'ф'}), clearTurn(){}, rails: {close(){}}, version: () => 1, selected: 'all', turn: null}); return pager.start({scroll: rows, startX: 20 + x, chat}); };
+  const {pager} = взять(m, D.листание, ['pager']);
+  out['папки'] = [[10, 100, 108, 200, 292, 300, 390].map(x => с(x, {})), [10, 200, 390].map(x => с(x, null)), с(200, {}, 0)]; });
+
 (async () => {
   for(const [имя, f] of ЧАСТИ){ try{ await f(); }catch(e){ БЕДЫ.push(имя + ': ' + String(e && e.stack || e).split('\n').slice(0, 2).join(' | ')); } }
   await миг();
+  out['бил'] = бил;
   out.__беды = БЕДЫ;
   console.log(JSON.stringify(out));
 })();
@@ -909,14 +1226,27 @@ def работа(eq, тексты):
     код, связь = тексты["код"], тексты["связка"]
     try:
         вход = {
-            "связка": "\n".join([кусок(связь, "const HUSH=(()=>{", "\n})()\n"), кусок(связь, "function wakePlayer("),
+            "связка": "\n".join(["let FEEL=()=>{}\n", кусок(связь, "const HUSH=(()=>{", "\n})()\n"), кусок(связь, "function wakePlayer("),
                                  кусок(связь, "async function copyOut("), кусок(связь, "function openOut(")]),
             "ссылки": "\n".join(кусок(код, имя) for имя in ("function* messageURLs(", "function messageLinks(", "function messageText(")),
             "буфер": кусок(код, "function wireClipboard("),
             "запись": кусок(код, "function wireRecorder("),
             "вывоз": кусок(код, "async function exportRecording("),
             "плеер": кусок(код, "function wirePlayback("),
-            "раздел": кусок(связь, "let SHADOW=null", "\n") + связь[связь.index("//==[after]"):],
+            "раздел": связь[связь.index("let SHADOW=null"):связь.index("// Ссылка на скачивание в телеграме")] + связь[связь.index("//==[after]"):],
+            "отклик": связь[связь.index("let FEEL="):связь.index("// Двадцатая доля секунды тишины")],
+            "чат": кусок(код, " async function openChat(rid){", "\n }\n"),
+            "альбом": "".join(кусок(код, имя, "\n }\n") for имя in (" function choosePhotos(files){", " function dropPhoto(index){", " function choose(f,voice=false,", " function albumRows(visible){",
+                                                                " function mosaic(photos){", " async function submit(){")),
+            "скрепка": кусок(код, " function closeAttach(){", "\n") + кусок(код, " function openAttach(){", "\n }\n") + "function пункт(a){switch(a){\n"
+                       + кусок(код, "   case 'photos':case 'docs':case 'camera':case 'audioFile':{", "\n   }\n") + "}}\n",
+            "удаление": кусок(код, " function albumIds(mid){", "\n }\n") + кусок(код, " let eraseIntent=null", "\n const localRemovals=new Set()\n")
+                        + кусок(код, " async function erase(ids,bulk=false){", "\n }\n"),
+            "чужое": кусок(код, "    let remote\n", "   validatePlayback()\n").replace("   validatePlayback()\n", ""),
+            "очередь": кусок(код, " const outbox=new Map()", "\n   drainOutbox()\n }\n") + "async function кнопка(a,k){switch(a){\n"
+                       + кусок(код, "   case 'retryRecord':case 'dropRecord':{", "\n   }\n") + "}}\n",
+            "просмотр": кусок(код, "function wirePhotoViewer("),
+            "листание": "const pager={\n" + кусок(код, "   start(d){\n     if(d.scroll!==rows", "\n   },\n") + "}\n",
         }
     except ValueError as e:
         eq("Д0 куски модуля и связки нашлись", str(e), "")
@@ -989,6 +1319,9 @@ def работа(eq, тексты):
     eq("Д28 кнопка выключена на время разговора: не пишет, режим не меняет, палец не держит", o["выключена"], ["voice", 0, 0, False])
     eq("Д29 раздел закрыли — запись брошена, микрофон выключен", o["брошена"], [True, False, [], [[True]], ""])
 
+    eq("Д51 пауза времени не пишет, «проверка» останавливает и выключает микрофон, отправка из неё уходит", o["пауза и правка"],
+       [[["paused", "paused"], ["recording", "recording"], ["inactive", "preview", 0, [[True]]]], [["voice.webm", "audio/webm", 1.52, False]], [], "idle"])
+
     # запись после обрезки
     об = Пусто(o["обрезка"] or {})
     eq("Д30 запись после обрезки — WAV: один канал, 32 кГц, 16 бит, ровно выбранные куски", [об["файл"], об["вид"], об["длина"], об["декодер"]],
@@ -1010,6 +1343,10 @@ def работа(eq, тексты):
     eq("Д38 линия перемотки — у голосовых, музыки и видео; у кружка её нет", {k: v[1] for k, v in под.items()},
        {"голосовое": [False, False], "голосовое в группе": [False, False], "музыка": [False, False], "кружок": [True, True],
         "кружок в группе": [True, True], "видео": [False, False]})
+    ГОЛОСОВОЕ, свой = ["Артём", "Голосовое сообщение"], o["плеер и чат на экране"] or {}
+    eq("Д52 в своём личном чате у плеера только вид записи; в списке, другом чате, группе и у музыки — с именем", свой,
+       {"личный": [ГОЛОСОВОЕ, True], "вышли в список": [ГОЛОСОВОЕ, False], "другой чат": [ГОЛОСОВОЕ, False],
+        "группа": [["Олеся", "Голосовое сообщение"], False], "музыка": [["Песня", "Олеся"], False]})
     eq("Д39 скорость касанием: 1× → 1.5× → 2× → 1×; следующее голосовое — с выбранной, музыка — с обычной", o["скорость"],
        [["1×", "1.5×", "2×", "1×", "1.5×"], [1.5, 1.5, "1.5×"], 1, 1.5])
     мс = Пусто(o["меню скорости"] or {})
@@ -1032,6 +1369,125 @@ def работа(eq, тексты):
     eq("Д48 открыли снова — прочитано, кружки идут дальше", o["раздел открыт снова"], [["1", False, True, True], ["seen", "resume"]])
     eq("Д49 разговор кончился — через полсекунды прочитано, кружки идут дальше", o["звонок кончился"], [[], ["seen", "resume"]])
     eq("Д50 раздел убран — пакет остановлен и снят со страницы", o["раздел убран"], [["0", True, False, False], True, ["pause", "destroy"]])
+
+    # отклик: что почувствовал палец
+    бил = Пусто(o["бил"] or {})
+    eq("Д53 запись: касание — light; удержал — medium, ушло — light; влево — warning; вверх — rigid", [бил[k] for k in (
+        "касание", "удержал и отпустил", "отмена влево", "замок и отправка", "отпустил до разрешения")],
+       [["light", "light"], ["medium", "light"], ["medium", "warning"], ["medium", "rigid", "light"], ["medium"]])
+    eq("Д54 запись: пауза, снова, проверка и отправка — по одному light", бил["замок, пауза, снова, проверка, отправка"], ["medium", "rigid"] + ["light"] * 4)
+    eq("Д55 скорость: касание, насечка ползунка и выбор — selection, меню по удержанию — medium",
+       [бил["скорость касанием"], бил["меню скорости: удержал, две насечки, выбрал"]], [[""] * 4, ["medium", "", "", ""]])
+    отк = Пусто(o["отклик раздела"] or {})
+    eq("Д56 отклик уходит странице видом и силой; без вида — selection", отк["вид и сила"], ["medium @0", "soft:0.5 @50", "selection @100"])
+    eq("Д57 не чаще раза в сорок миллисекунд", отк["чаще сорока миллисекунд"], ["light @0", "rigid @40"])
+    eq("Д58 успех, отказ и предупреждение не теряются: придут сразу за окном", отк["итог не теряется"],
+       ["light @0", "success @41", "rigid @100", "error @141", "light @200", "warning @241"])
+    eq("Д59 начало рассыпания тоже не теряется, а мягкий удар обратно через порог — может", отк["рассыпание не теряется, возврат через порог — да"],
+       ["rigid @0", "soft @41", "medium @100"])
+    eq("Д60 один и тот же вид подряд — один удар; страницы не видно — ни одного", [отк["тот же вид подряд"], отк["страницы не видно"]], [["error @0"], []])
+    eq("Д61 чужое сообщение, звонок и конец разговора раздел не бьют; раздел убран — тоже тихо; скопировал — success",
+       [отк["чужие события"], отк["раздел убран"], отк["скопировано"]], [0, 0, ["success"]])
+    eq("Д62 порог жеста: один удар в миг перехода, обратно — мягче, на самой границе не дребезжит", o["порог"],
+       [["60 medium", "56 soft:0.5", "60 medium"], ["72 light"]])
+    eq("Д63 действие с чатом: лёгкое бьёт сразу, необратимое — жёстче, остальное — когда сервер подтвердил; удаление бьёт в своём окне", o["действия"],
+       {**{к: "сразу light" for к in ("react", "pin", "pinRoom", "muteRoom", "archiveRoom", "markRoom", "decline", "roomsAction: в архив")},
+        **{к: "сразу rigid" for к in ("hideRoom", "clearHistory", "remove", "leave", "roomsAction: удалить")},
+        **{к: "" for к in ("delete", "deleteMany", "direct")}, "forward": "потом success", "join": "потом success"})
+    eq("Д64 свайп ударил на пороге — нажатие, которым он исполнен, молчит; следующее бьёт снова", o["свайп ударил на пороге — нажатие молчит"], [0, ["light", "light"]])
+    eq("Д65 вкладку подняла линза — выбор на отпускании молчит", o["линза"], [True, False, False])
+
+    # что знает приложение и куда ведёт уведомление
+    вид, НЕТ = Пусто(o["вид"] or {}), [False, None, None]
+    eq("Д66 приложение знает раздел, вкладку и чат — и слышит только о перемене", [вид[k] for k in (
+        "до открытия", "открыли", "ничего не сменилось", "вкладка и чат разом", "вышли из чата", "пришло чужое сообщение")],
+       [[], [[True, "calls", None]], [], [[True, "chats", "r1"]], [[True, "chats", None]], []])
+    eq("Д67 закрыли, сменили человека, убрали раздел — приложение знает, что на экране ничего нет", [вид[k] for k in (
+        "закрыли", "закрыли ещё раз", "сменился человек", "раздел убран")], [[НЕТ], [], [НЕТ, [True, "calls", None]], [НЕТ]])
+    ув = Пусто(o["чат из уведомления"] or {})
+    eq("Д68 чат из уведомления открывается, как только приехали данные, — один раз; и если раздел уже был открыт", [ув["данных ещё нет"], ув["раздел открыт, данные едут"]],
+       [[[], ["r1"], [True, "chats", "r1"]]] * 2)
+    eq("Д69 и при открытом разделе, и после закрытого; простое открытие в чат не возвращает", [ув["раздел открыт"], ув["раздел закрыт"]],
+       [[["r1", "r2"], [True, "chats", "r2"]]] * 2)
+    eq("Д70 закрыли, не дождавшись, — сам потом не откроется; подпись устарела — откроется после нового входа",
+       [ув["закрыли, не дождавшись"], ув["подпись устарела, вошли заново"]], [[], [[], ["r1"]]])
+    ч = Пусто(o["чат по номеру"] or {})
+    В_ЧАТ, ЧАТЫ = ["чат b", "страница dialog", 6], ["лист", "чат null", "вкладка chats", "страница inbox", 6]
+    СПЕРВА = ["«Сначала завершите запись или отправку сообщения»", 0]
+    eq("Д71 чат по номеру — из списка, другого чата и «Звонков»; листы, профили и поиск закрыты", [ч[k] for k in (
+        "из списка", "из другого чата", "тот же, но открыты «Звонки»")], [["лист", *В_ЧАТ]] * 2 + [["лист", "чат a", "страница dialog", 6]])
+    eq("Д72 тот же чат заново не собирается: вниз и прочитано", ч["тот же чат"], ["лист", "вниз", "прочитано", 6])
+    eq("Д73 чата на странице ещё нет — спросили сервер и открыли", ч["чат новый, на странице его ещё нет"], ["обновить", "лист", "чат н", "страница dialog", 6])
+    eq("Д74 чата уже нет — просто «Чаты», без ошибки; из архива выходим", [ч["чата нет"], ч["чат скрыт"], ч["чата нет, открыт архив"]],
+       [["обновить", *ЧАТЫ]] * 2 + [["обновить", "лист", "чат null", "архив false", *ЧАТЫ[2:]]])
+    eq("Д75 чата нет и связи нет — «Чаты», о связи сказано", ч["чата нет и связи нет"], ["обновить", "сбой", *ЧАТЫ])
+    eq("Д76 запись и выбранный файл не бросаем: сказано словами; свой чат — открыт", [ч["идёт запись"], ч["выбран файл"], ч["идёт запись, чат тот же"]],
+       [СПЕРВА, СПЕРВА, ["лист", "вниз", "прочитано", 6]])
+    eq("Д77 правка и выбор сообщений в другой чат не переезжают", [ч["правка сообщения"], ч["правка, чат тот же"], ч["выбраны сообщения"], ч["отбор чатов"]],
+       [["правка снята", "лист", *В_ЧАТ], ["лист", "вниз", "прочитано", 6], ["лист", "выбор снят", *В_ЧАТ], ["лист", "отбор false", *В_ЧАТ]])
+    eq("Д78 идёт отправка — дожидаемся её; раздел убран — ничего", [ч["дождался отправки"], ч["раздел убран"]], [["ушло", "лист", *В_ЧАТ], [0]])
+
+    # альбом
+    а = Пусто(o["альбом"] or {})
+    посылка = lambda n, имя="имя1", текст="", ответ=None: {"op": "send", "room": "a", "text": текст, "nonce": имя, "reply": ответ, "files": [f"id-ф{i + 1}" for i in range(n)]}
+    eq("Д79 альбом: фото грузятся по порядку и уходят одной отправкой, с подписью и ответом; поле свободно", а["отправка"],
+       [["ф1", "ф2", "ф3", посылка(3, текст="подпись", ответ=7)], None, "", None])
+    eq("Д80 связь пропала посреди загрузки — догружает недостающее и шлёт под тем же именем", а["сбой посреди загрузки"], ["ф1", "ф2", "сбой: нет сети", "ф2", "ф3", посылка(3)])
+    eq("Д81 сервер просит заново — снимки загружены снова, имя новое", а["сервер отказал"], ["ф1", "ф2", посылка(2), "сбой: занято", "ф1", "ф2", посылка(2, "имя2")])
+    eq("Д82 до десяти фото; больше, видео среди фото и тяжёлое фото — сказано словами; одно — обычное фото", а["сколько и чего"], [
+        [[], 10], [["«В альбом можно добавить до 10 фото»"], None], [["«В альбом можно добавить только фотографии. Видео отправьте отдельно.»"], None],
+        [["«Проверьте размер каждого фото. Максимум 10 МБ.»"], None], [[], "ф1"]])
+    eq("Д83 лишнее фото убирается до отправки; осталось одно — обычное фото", а["убрали лишнее"], [[2, "ф2"], False, "ф2"])
+    eq("Д84 в ленте альбом — одной плиткой: ключ и автор общие, не больше десяти; фото без ключа — отдельно", а["лента"], [[[1, 2], [3], 4, [5, 6]], [10, 2]])
+    eq("Д85 плитка от двух до десяти фото: все на месте, ряды полные", а["плитка"], [True] * 9)
+
+    # меню скрепки
+    к = Пусто(o["скрепка"] or {})
+    eq("Д86 меню скрепки: фото и видео, камера, файл, аудио", к["меню"], [["attachment «Прикрепить»", "light"],
+       [["photos", "Фото и видео"], ["camera", "Камера"], ["docs", "Файл"], ["audioFile", "Аудио"]]])
+    eq("Д87 второй раз, поверх записи и из закрытого меню не открывается", [к["второй раз"], к["идёт запись"], к["меню уже закрыто"]], [2, [], []])
+    eq("Д88 каждый пункт — своё: фото — сразу несколько, камера — камера, файл и аудио — свои виды", к["пункты"], [
+        ["закрыто", ".upload", True, "image/*,video/*"], ["закрыто", ".camera", False, "image/*"],
+        ["закрыто", ".upload", False, ".pdf,.docx,.xlsx,.pptx,.zip,.txt,audio/*"], ["закрыто", ".upload", False, "audio/*"]])
+    eq("Д89 меню за ручку: недотянул — на месте, перешёл порог — закрыто, вернул — нет", к["ручка"], [[], ["light", "закрыто"], ["light", "soft:0.5"]])
+
+    # удаление у всех и рассыпание
+    у = Пусто(o["удаление"] or {})
+    eq("Д90 удаление — вопрос с двумя кнопками, красная названа целиком", у["вопрос"], [["Удалить сообщение у всех", "warning"],
+       [["glass eraseDestructive", "removeMsg:1", "Удалить сообщение у всех"], ["glass eraseCancel", "close", "Отмена"]]])
+    eq("Д91 на кнопке — сколько и чего", [у["сколько"], (у["альбом"] or [""])[0]],
+       [["Удалить сообщение у всех", "Удалить 3 сообщения у всех", "Удалить 5 сообщений у всех"], "Удалить альбом у всех"])
+    eq("Д92 подтвердил — снимок, запрос, и рассыпается один раз", [у["одно"], у["несколько"]], [
+        [["rigid", "снимок 1", "delete 1, своих 1", "soft", "рассыпать 1"], 0], ["rigid", "снимок 1,2,3", "deleteMany 1,2,3, своих 3", "soft", "рассыпать 1,2,3"]])
+    eq("Д93 альбом удаляется весь, с какого фото ни начни", (у["альбом"] or [])[2:], ["rigid", "снимок 4,5,6,7", "deleteMany 4,5,6,7, своих 4", "soft", "рассыпать 4,5,6,7"])
+    eq("Д94 чужое не удалить; сервер отказал — ничего не рассыпается", [у["чужое"], у["сервер отказал"]], [[], [["rigid", "снимок 1", "delete 1, своих 1"], 0]])
+    eq("Д95 пока думал, список или чат сменился — ничего не удалено, сказано словами", у["список сменился"], [["лист закрыт", "«Список сообщений изменился. Выберите сообщения ещё раз.»"]] * 2)
+    eq("Д96 удалил другой — рассыпается то, что было на экране; своё второй раз — нет", у["удалил другой"], ["снимок", [[1]]])
+    eq("Д97 чата не видно — рассыпать нечего", у["удалил другой, а чата не видно"], [0] * 4)
+
+    # запись без ожидания
+    з = Пусто(o["запись без ожидания"] or {})
+    eq("Д98 запись в ленте сразу, поле свободно; вторая ждёт первую; обе — в тот чат, где записаны, ответ — у первой", з["две подряд, а сам ушёл в другой чат"],
+       [[["sending"], None], [["sending", "waiting"], ["грузим з1"]], [["a", "id-з1", "имя1", 5], "грузим з2", ["a", "id-з2", "имя2", None]], ["sent", "sent"]])
+    eq("Д99 сервер прислал её в ленте — черновик снят; сменился человек — чужих черновиков нет", [з["сервер прислал её в ленте"], з["сменился человек"]], [[["з2"], True], 0])
+    eq("Д100 связь пропала — «Не отправлено», повторить или удалить; повтор грузит и шлёт под тем же именем", з["связь пропала при загрузке"], [
+        [["error"], "<span>Не отправлено</span>[retryRecord:1|Повторить][dropRecord:1|Удалить неотправленную запись]"], ["грузим з1", "грузим з1", ["a", "id-з1", "имя1", None]]])
+    eq("Д101 загружена, а отправка сорвалась — второй раз не грузит; сервер просит заново — грузит и под новым именем", [з["связь пропала при отправке"], з["сервер просит заново"]], [
+        [["грузим з1", ["a", "id-з1", "имя1", None], ["a", "id-з1", "имя1", None]], ["sent"]], ["грузим з1", ["a", "id-з1", "имя1", None], "грузим з1", ["a", "id-з1", "имя2", None]]])
+    eq("Д102 неотправленное удаляется, но не посреди отправки и не из другого чата", з["удалил неотправленное"], [1, 1, 0, True, ["грузим з1"]])
+    eq("Д103 чата больше нет — черновик снят; пустая и тяжёлая запись — сказано словами", [з["чат закрыт"], з["пустая и тяжёлая"]], [[0, True], [["«Запись должна быть до 10 МБ»"] * 2, 0]])
+
+    # просмотр фото
+    ф = Пусто(o["просмотр фото"] or {})
+    eq("Д104 просмотр: какое из скольких, автор, день, подпись, лента миниатюр; каждое фото грузится раз", ф["открыли"],
+       ["2 из 4", "Имя2", "день 2", "подпись", False, False, ["false", "true", "false", "false"], [1, 2, 3, 4]])
+    eq("Д105 сохраняется то, что на экране; миниатюра и кнопки листают; у последнего «дальше» нет", [ф["лента и сохранение"], ф["кнопки"]], [[[2], "4 из 4", True, ["selection"], True], "3 из 4"])
+    eq("Д106 вбок листает дальше пятой доли экрана, на краю стоит", ф["свайп вбок"], [["2", "3", "2", "1", "1"], 0])
+    eq("Д107 вниз дальше четверти экрана — закрыто, с одним ударом; ближе — на месте", ф["свайп вниз"], [0, 1, ["light"]])
+    eq("Д108 двойное касание увеличивает и возвращает; увеличенное двигается, а не листается; одно касание прячет кнопки", [ф["двойное касание"], ф["одно касание прячет кнопки"]], [[True, "2 из 4", False], [False, True]])
+    eq("Д109 не сохранилось — сказано словами", ф["не сохранилось"], ["Не удалось сохранить фото", ["error"]])
+    eq("Д110 папки листаются с середины строки, у краёв строка открывает свои действия; мимо строк — откуда угодно", o["папки"],
+       [[False, False, True, True, True, False, False], [True] * 3, False])
     return True
 
 
@@ -1063,6 +1519,9 @@ def порчи(тексты):
             if было.startswith(ОТКРЫТ):
                 было = re.search(re.escape(ОТКРЫТ) + r"\{z-index:\d+\}", тексты[кто]).group(0)
             вышло.append((f"{кто}: {имя}", кто, было, стало))
+        вышло += [(f"{кто}: предупреждение не доходит до телеграма", кто, "warning: 'warn', ", ""),
+                  (f"{кто}: предупреждение звучит отказом", кто, "{ok: 'success', warn: 'warning', err: 'error'}[вид]", "вид === 'ok' ? 'success' : 'error'"),
+                  (f"{кто}: жёсткий удар — лёгким", кто, "rigid: 'rigid', success: 'ok'", "rigid: 'light', success: 'ok'")]
         с_подписью = re.search(r"TEAM = AmbarTeamUI\.mount\(\{\n(?:.*\n){1,3}? +headers: \(\) => \(\{'Authorization'", тексты[кто]).group(0)
         вышло.append((f"{кто}: раздел без подписи", кто, с_подписью, с_подписью.replace("'Authorization'", "'X-Auth'")))
     return вышло + [
@@ -1134,10 +1593,10 @@ def порчи(тексты):
         ("связка: ссылка открывается дважды", "связка", "{window.Telegram.WebApp.openLink(url);return}}catch{}\n", "{window.Telegram.WebApp.openLink(url)}}catch{}\n"),
         ("связка: буфер закрыт — копирование молча не выходит", "связка", "try{t.setSelectionRange(0,text.length);ok=document.execCommand('copy')}catch{}",
          "try{t.setSelectionRange(0,text.length);document.execCommand('copy')}catch{}"),
-        ("связка: поле для копирования остаётся на странице", "связка", " t.remove()\n if(!ok)throw Error('Не удалось скопировать')",
-         " if(!ok)throw Error('Не удалось скопировать')"),
-        ("связка: скопировали, а следом — «не удалось»", "связка", " try{await navigator.clipboard.writeText(text);return}catch{}\n",
-         " try{await navigator.clipboard.writeText(text)}catch{}\n"),
+        ("связка: поле для копирования остаётся на странице", "связка", " t.remove()\n FEEL(ok?'success':'error')\n",
+         " FEEL(ok?'success':'error')\n"),
+        ("связка: скопировали, а следом — «не удалось»", "связка", " try{await navigator.clipboard.writeText(text);FEEL('success');return}catch{}\n",
+         " try{await navigator.clipboard.writeText(text);FEEL('success')}catch{}\n"),
         ("связка: не скопировалось, а на экране галочка", "связка", " if(!ok)throw Error('Не удалось скопировать')\n", ""),
         ("связка: проигрыватель в нажатии не разбужен", "связка", " a.play().catch(()=>{})\n", ""),
         ("связка: будим проигрыватель без звука тишины", "связка", " a.src=HUSH\n", ""),
@@ -1154,6 +1613,40 @@ def порчи(тексты):
         ("связка: закрытый раздел берёт нажатия", "связка", "  shadow.activeElement?.blur()\n  hostEl.dataset.open='0';hostEl.inert=true\n",
          "  shadow.activeElement?.blur()\n  hostEl.dataset.open='0'\n"),
         ("связка: на экране загрузки стрелка выхода — не та, что рисует пакет", "связка", "ic glass exitTeam hubClose\" type=\"button\"", "ic glass hubClose\" type=\"button\""),
+        # связка в работе: отклик
+        ("отклик: без паузы между ударами", "связка", "  if(gap<40){\n", "  if(gap<0){\n"),
+        ("отклик: успех, отказ и предупреждение глотает пауза", "связка", "/^(?:success|warning|error)$/.test(kind)||", ""),
+        ("отклик: предупреждение глотает пауза", "связка", "(?:success|warning|error)", "(?:success|error)"),
+        ("отклик: начало рассыпания глотает пауза", "связка", "||kind==='soft'&&force===undefined)", ")"),
+        ("отклик: мягкий удар обратно через порог догоняет жест", "связка", "kind==='soft'&&force===undefined", "kind==='soft'"),
+        ("отклик: один отказ бьёт дважды", "связка", "   if(kind!==feltKind&&(", "   if(true&&("),
+        ("отклик: телефон бьёт, когда страницы не видно", "связка", "  if(document.hidden)return\n  const gap=", "  const gap="),
+        ("отклик: сила до телефона не доходит", "связка", "tell('haptic',kind,force)", "tell('haptic',kind)"),
+        ("отклик: убранный раздел бьёт дальше", "связка", "SHADOW=null;FEEL=()=>{};made=null", "SHADOW=null;made=null"),
+        ("отклик: чужое сообщение бьёт", "связка", "   tell('badge',unread)\n   if(shown)sync()\n", "   tell('badge',unread);feel('light')\n   if(shown)sync()\n"),
+        ("отклик: скопировал — молча", "связка", "await navigator.clipboard.writeText(text);FEEL('success');return", "await navigator.clipboard.writeText(text);return"),
+        ("отклик: порог бьёт на каждом движении", "связка", " if(over===!!d.felt)return\n", ""),
+        ("отклик: порог дребезжит на границе", "связка", "d.felt?value>edge-4:value>=edge", "value>=edge"),
+        ("отклик: обратно через порог — так же сильно", "связка", "haptic?.('soft',.5)", "haptic?.(kind)"),
+        ("отклик: удалить чат — лёгким", "связка", " if(CUT_OPS.has(op)||op==='roomsAction'&&x.action==='hide')haptic('rigid')\n else if(TAP_OPS.has(op))haptic('light')\n",
+         " if(CUT_OPS.has(op)||TAP_OPS.has(op))haptic('light')\n"),
+        ("отклик: удалить несколько чатов — лёгким", "связка", "CUT_OPS.has(op)||op==='roomsAction'&&x.action==='hide'", "CUT_OPS.has(op)"),
+        ("отклик: лёгкое действие бьёт и по ответу сервера", "связка", "if(!TAP_OPS.has(op)&&!CUT_OPS.has(op)", "if(!CUT_OPS.has(op)"),
+        ("отклик: удаление сообщения бьёт дважды", "связка", "new Set(['delete','deleteMany','direct'])", "new Set(['direct'])"),
+        ("отклик: свайп строки бьёт и на пороге, и на отпускании", "связка", " if(FELT)return\n", ""),
+        ("отклик: после сбоя в свайпе действия молчат", "связка", "{FELT=true;try{run()}finally{FELT=false}}", "{FELT=true;run();FELT=false}"),
+        ("отклик: линза и нажатие бьют вдвоём", "связка", "const lensUp=el=>!!el?.classList.contains('isLifting')", "const lensUp=el=>false"),
+        # связка в работе: что знает приложение
+        ("вид: приложение слышит об одном и том же", "связка", "  if(now.open===seen.open&&now.page===seen.page&&now.room===seen.room)return\n", ""),
+        ("вид: чат не назван", "связка", "room:v&&v.room||null}", "room:null}"),
+        ("вид: раздел закрыт, а приложение думает, что чат на экране", "связка", "backShown(false);tell('cover',false);look()", "backShown(false);tell('cover',false)"),
+        ("вид: человек сменился, а приложение помнит прежний чат", "связка", "tell('badge',0);look(true)", "tell('badge',0)"),
+        ("вид: раздел открыли, а приложение не знает", "связка", "  journal();look()\n", "  journal()\n"),
+        ("вид: вкладка и чат — двумя вестями", "связка", "{looking=true;queueMicrotask(()=>{looking=false;look()})}", "{look()}"),
+        ("уведомление: просьба забыта, пока ехали данные", "связка", "  if(!ui||!wire?.last())return\n  const to=want\n", "  if(!ui)return\n  const to=want\n"),
+        ("уведомление: чат открывается снова и снова", "связка", "  const to=want\n  want={}\n", "  const to=want\n"),
+        ("уведомление: закрыли, не дождавшись, а чат потом открылся", "связка", "  shown=false;want={}\n", "  shown=false\n"),
+        ("уведомление: после нового входа чат забыт", "связка", "{close();want=to;return}", "{close();return}"),
         # версия для браузера
         ("браузер: экран вызова под разделом", "браузер", "#ambarCalls[data-mode=call]{z-index:400}", "#ambarCalls[data-mode=call]{z-index:199}"),
         ("браузер: раздел поверх экрана вызова", "браузер", "#ambarTeam{z-index:200}", "#ambarTeam{z-index:401}"),
@@ -1165,12 +1658,16 @@ def порчи(тексты):
         ("браузер: модуль подключён раньше телефона", "браузер",
          "<script src=\"/vendor/ambar-calls-ui.js?v={{v}}\"></script>\n<script src=\"/vendor/ambar-team.js?v={{v}}\"></script>\n",
          "<script src=\"/vendor/ambar-team.js?v={{v}}\"></script>\n<script src=\"/vendor/ambar-calls-ui.js?v={{v}}\"></script>\n"),
+        ("браузер: отклик приложению не уходит", "браузер", "APP.send('haptic', ", "APP.send('tap', "),
+        ("браузер: сила отклика теряется", "браузер", "i === undefined ? {k} : {k, i}", "{k}"),
+        ("браузер: без приложения отклик рвёт нажатие", "браузер", "{ if(APP) APP.send('haptic'", "{ APP.send('haptic'"),
     ] + [(f"сборка без правки: {имя}", "модуль", строка, "/*-*/") for имя, строка in НУЖНО.items()] + [
+         (f"сборка без отклика: {имя}", "модуль", строка, "/*-*/") for имя, строка in ОТКЛИК.items()] + [
         ("модуль ходит на чужой адрес", "модуль", "/api/team/search'", "/api/driver/search'"),
         ("модуль пишет в память телефона", "модуль", "\nconst icons=", "\nlocalStorage.x=1;\nconst icons="),
-        ("эмодзи в интерфейсе", "модуль", "default:['Сияние',SKY.glow]", "default:['Сияние','✨']"),
+        ("эмодзи в интерфейсе", "модуль", "const styles={default:'Сияние',", "const styles={default:'✨ Сияние',"),
+        ("имя модуля закрывает собой CSS браузера", "модуль", "\nconst STYLES=", "\nconst CSS='',STYLES="),
         ("поясняющая строка пакета вернулась", "модуль", "\nconst icons=", "\nconst NOTE='Жалобу видят только модераторы.';\nconst icons="),
-        ("значок темы «Любовь» не нарисован", "модуль", " heart:skyIcon(", " heart2:skyIcon("),
         ("обрезанное видео — «больше 20 МБ», как в пакете", "модуль", *без("record.size-export-say")),
     ] + [(имя, "код", было, стало) for имя, было, стало in (
         # ссылки
@@ -1207,7 +1704,7 @@ def порчи(тексты):
         ("запись: касание режим не меняет", "    clearPointer()\n    if(!t){toggleMode();return}\n", "    clearPointer()\n    if(!t)return\n"),
         ("запись: касание меняет режим дважды", "    if(e.detail&&ignoreClick){ignoreClick=false;return}\n", ""),
         ("запись: кружок пишется голосовым", "      begin(round)\n", "      begin(false)\n"),
-        ("запись: кружок уходит голосовым", "    if(t.video)onReady(file,duration,true)\n", "    if(false)onReady(file,duration,true)\n"),
+        ("запись: кружок уходит голосовым", "    if(t.video)onReady(file,duration,true,origin)\n", "    if(false)onReady(file,duration,true,origin)\n"),
         ("запись: предел вдесятеро больше", "max:(video?60:120)-prefix}", "max:(video?600:1200)-prefix}"),
         ("запись: обрывок короче трети секунды — ошибкой на экран", "      if(performance.now()-t.start<minClip){reset();return}\n", ""),
         ("запись: влево не отменяет", "    if(dx>=78&&dx>=dy){\n", "    if(false){\n"),
@@ -1217,6 +1714,14 @@ def порчи(тексты):
         ("запись: разрешение пришло после отмены — микрофон остался включён", "      if(current!==t){stream.getTracks().forEach(track=>track.stop());return}\n",
          "      if(current!==t)return\n"),
         ("запись: после записи микрофон остаётся включён", "    t.stream?.getTracks().forEach(track=>{track.onended=null;track.stop()})\n", ""),
+        ("запись: отклик — одним видом на всё, как в пакете", *без("record.feel-kind", "record.feel-mode", "record.feel-cancel", "record.feel-send", "record.feel-pause", "record.feel-lock")),
+        ("запись: начало записи — молча", "{requesting:'medium',preview:'light'", "{preview:'light'"),
+        ("запись: отмена — лёгким", *без("record.feel-cancel")),
+        ("запись: замок — лёгким", "if(pointer?.locked)haptic('rigid')", "if(pointer?.locked)haptic('light')"),
+        ("запись: пауза — молча", "    onMode(resume?'recording':'paused',t.video)\n    haptic('light')\n", "    onMode(resume?'recording':'paused',t.video)\n"),
+        ("запись: пауза идёт в счёт", "        t.start+=performance.now()-t.pausedAt\n", ""),
+        ("запись: на паузе страница думает, что запись идёт", "    onMode(resume?'recording':'paused',t.video)\n", "    onMode('recording',t.video)\n"),
+        ("запись: проверка отправляет сразу", "$('.recReview').onclick=()=>{t.listen=true;stop(t)}", "$('.recReview').onclick=()=>{t.listen=true;stop(t,true)}"),
         # запись после обрезки
         ("обрезка: WAV на 24 кГц, как в пакете", *без("record.wav-rate")),
         ("обрезка: куски встык, со щелчком", *без("record.wav-edges")),
@@ -1230,24 +1735,122 @@ def порчи(тексты):
         ("плеер: о недоехавшей записи молчим", "     if(key===generation)announce('Не удалось загрузить аудио')\n", ""),
         ("плеер: выбранная скорость слетает с началом записи", "   media.defaultPlaybackRate=media.playbackRate\n", ""),
         ("плеер: у кружка линия перемотки", "   seek.hidden=$('.pbTrack').hidden=!!file.round\n", "   seek.hidden=$('.pbTrack').hidden=false\n"),
-        ("плеер: в группе нет её названия", "   const secondary=music?author:((file.voice||file.round)&&groupName(room))||kind\n", "   const secondary=music?author:kind\n"),
-        ("плеер: музыка — с расширением файла", "   const name=music?file.name.replace(/\\.[^.]+$/,''):author\n", "   const name=music?file.name:author\n"),
+        ("плеер: в группе нет её названия", "   item.secondary=music?sender:(!local&&(file.voice||file.round)&&group)||type\n", "   item.secondary=music?sender:type\n"),
+        ("плеер: в своём личном чате имя не прячется", "   bar.classList.toggle('pbLocal',local&&!group&&!music)\n", ""),
+        ("плеер: в группе имя прячется", "'pbLocal',local&&!group&&!music", "'pbLocal',local&&!music"),
+        ("плеер: у музыки прячется название", "'pbLocal',local&&!group&&!music", "'pbLocal',local&&!group"),
+        ("плеер: вышли из чата, а имени всё нет", "local=room===openRoom()", "local=true"),
+        ("плеер: музыка — с расширением файла", "   const name=music?file.name.replace(/\\.[^.]+$/,''):sender\n", "   const name=music?file.name:sender\n"),
         ("плеер: скорость касанием — только 1× и 2×", "   setSpeed(n<1?1:n<1.5?1.5:n<2?2:1)\n", "   setSpeed(n<2?2:1)\n"),
         ("плеер: скорость следующему голосовому не достаётся", "   if(!item.music)speed=n\n", ""),
         ("плеер: музыка играет со скоростью голосовых", "   media.playbackRate=music?1:speed\n", "   media.playbackRate=speed\n"),
-        ("плеер: удержание скорости меню не открывает", "   hold=setTimeout(()=>{held=true;haptic();options(true)},420)\n",
-         "   hold=setTimeout(()=>{held=true;haptic();options(true)},42000)\n"),
+        ("плеер: удержание скорости меню не открывает", "   hold=setTimeout(()=>{held=true;haptic('medium');options(true)},420)\n",
+         "   hold=setTimeout(()=>{held=true;haptic('medium');options(true)},42000)\n"),
+        ("плеер: меню скорости открывается без удара", "{held=true;haptic('medium');options(true)}", "{held=true;options(true)}"),
+        ("плеер: насечки ползунка молчат", *без("play.feel-notch")),
+        ("плеер: выбор скорости молчит", *без("play.feel-pick")),
         ("плеер: меню скорости закрывается, едва убран палец", "   if(held&&e.detail){held=false;return}\n", ""),
         ("плеер: в списке скоростей нет 0.5×", " const presets=[.5,1,1.5,2]\n", " const presets=[1,1.5,2]\n"),
         ("плеер: ползунок скорости — до 2×", "<input type=\"range\" min=\"2\" max=\"25\" value=\"10\"", "<input type=\"range\" min=\"2\" max=\"20\" value=\"10\""),
-        ("плеер: ползунок ставит скорость вдесятеро больше", " slider.oninput=()=>setSpeed(+slider.value/10)\n", " slider.oninput=()=>setSpeed(+slider.value)\n"),
-        ("плеер: выбрали скорость, а меню висит", " menu.onclick=e=>{if(e.target.matches('button')){setSpeed(+e.target.value);options(false)}}\n",
-         " menu.onclick=e=>{if(e.target.matches('button')){setSpeed(+e.target.value)}}\n"),
+        ("плеер: ползунок ставит скорость вдесятеро больше", " slider.oninput=()=>{setSpeed(+slider.value/10);haptic()}\n", " slider.oninput=()=>{setSpeed(+slider.value);haptic()}\n"),
+        ("плеер: выбрали скорость, а меню висит", " menu.onclick=e=>{if(e.target.matches('button')){setSpeed(+e.target.value);options(false);haptic()}}\n",
+         " menu.onclick=e=>{if(e.target.matches('button')){setSpeed(+e.target.value);haptic()}}\n"),
         ("плеер: закрыли, а чат не знает", "   finished(prev)\n", ""),
         ("плеер: закрыли, а звук идёт", "   media.pause()\n   if(media.readyState)media.currentTime=0\n", "   if(media.readyState)media.currentTime=0\n"),
         ("плеер: закрыли, а капсула осталась", "   options(false)\n   bar.hidden=true\n", "   options(false)\n"),
         ("плеер: кружок, вставший в конце, плеер не закрывает", "     on('pause',atEnd)\n", ""),
         ("плеер: доигравшее голосовое плеер не закрывает", "   on('ended',complete)\n", ""),
+        # альбом
+        ("альбом: уходит одно фото", "const media=draft?.photos?{files:draft.photos.map(entry=>entry.remote.id)}:", "const media=draft?.photos?{file:draft.photos[0].remote.id}:"),
+        ("альбом: после сбоя всё грузится заново", "        if(!entry.remote)entry.remote=await", "        entry.remote=await"),
+        ("альбом: после отказа — те же снимки", "draft.photos?.forEach(item=>item.remote=null);", ""),
+        ("альбом: больше десяти", "   if(files.length>10)return announce('В альбом можно добавить до 10 фото')\n", ""),
+        ("альбом: видео среди фото", "   if(files.some(f=>!f.type.startsWith('image/')))return announce('В альбом можно добавить только фотографии. Видео отправьте отдельно.')\n", ""),
+        ("альбом: тяжёлое фото", "   if(files.some(f=>!f.size||f.size>10*1024*1024))return announce('Проверьте размер каждого фото. Максимум 10 МБ.')\n", ""),
+        ("альбом: из одного фото", "   if(files.length===1)return choose(files[0])\n", ""),
+        ("альбом: убрали лишнее, а одно фото — всё ещё альбом", "   if(list.length===1)fileDraft={...list[0],voice:false,duration:0,round:false}\n   else fileDraft.file", "   fileDraft.file"),
+        ("альбом: в ленте фото по одному", "     if(key&&prev?.album===key&&prev.author===m.author&&prev.photos?.length<10){\n", "     if(false){\n"),
+        ("альбом: фото двоих — одной плиткой", "&&prev.author===m.author&&prev.photos", "&&prev.photos"),
+        ("альбом: плитка больше десяти", "prev.photos?.length<10){\n", "prev.photos){\n"),
+        ("альбом: плитка теряет фото", "[3,3],[2,2,3],[2,3,3]", "[3,3],[2,2,2],[2,3,3]"),
+        # меню скрепки
+        ("скрепка: нет пункта", ",['audioFile','Music','Аудио']]\n", "]\n"),
+        ("скрепка: «Аудио» и «Файл» переставлены", "['docs','FileText','Файл'],['audioFile','Music','Аудио']]", "['audioFile','Music','Аудио'],['docs','FileText','Файл']]"),
+        ("скрепка: фото — по одному", "     input.multiple=a==='photos'\n", "     input.multiple=false\n"),
+        ("скрепка: вместо камеры — выбор файла", "$(a==='camera'?'.camera':'.upload')", "$('.upload')"),
+        ("скрепка: «Аудио» предлагает всё подряд", "audioFile:'audio/*'})[a]", "audioFile:'*/*'})[a]"),
+        ("скрепка: открывается поверх записи", "   if(modal||editing||rec?.active())return\n   const plus", "   if(modal||editing)return\n   const plus"),
+        ("скрепка: открывается второй раз", "   if(modal||editing||rec?.active())return\n   const plus", "   if(editing||rec?.active())return\n   const plus"),
+        ("скрепка: ручку потянули, а меню на месте", "     if(e.type==='pointerup'&&(dy>52||dy>16&&dy>dt*.5))return closeAttach()\n", ""),
+        ("скрепка: меню закрывается от касания ручки", "(dy>52||dy>16&&dy>dt*.5))return closeAttach()", "dy>12)return closeAttach()"),
+        # удаление у всех и рассыпание
+        ("удаление: без «Отмены»", "+btn('close','Отмена','Отмена','glass eraseCancel'))\n", ")\n"),
+        ("удаление: на кнопке не сказано сколько", "     count+' '+({one:'сообщение',few:'сообщения',many:'сообщений'})[noun]\n", "     'сообщения'\n"),
+        ("удаление: альбом назван сообщениями", "   const scope=!bulk&&count>1?'альбом':", "   const scope="),
+        ("удаление: из альбома уходит одно фото", "ids=bulk?[...marked]:albumIds(mid)\n", "ids=bulk?[...marked]:[mid]\n"),
+        ("удаление: предлагает удалить чужое", "   if(!ids.length||!ids.every(key=>msg(key)?.author===me&&!msg(key).deleted))return\n   const count", "   if(!ids.length)return\n   const count"),
+        ("удаление: чат сменился, а удаляет", "   if(id!==plan.room||me!==plan.actor||plan.ids.some(", "   if(me!==plan.actor||plan.ids.some("),
+        ("удаление: сообщения уже нет, а удаляет", "plan.ids.some(key=>msg(key)?.author!==me||msg(key).deleted||\n", "plan.ids.some(key=>msg(key)?.author!==me||\n"),
+        ("рассыпание: и когда сервер отказал", "   if(result?.ok===false||destroyed||gen!==sceneGeneration||ids.some(mid=>{const m=msg(mid);return m&&!m.deleted}))return\n   haptic('soft')\n", "   haptic('soft')\n"),
+        ("рассыпание: удалил — и ничего", "   clearPick();dissolve.play(snapshot)\n", "   clearPick()\n"),
+        ("рассыпание: своё — и второй раз, как чужое", "   ids.forEach(mid=>localRemovals.add(mid))\n", ""),
+        ("рассыпание: своё так и считается своим", "   finally{ids.forEach(mid=>localRemovals.delete(mid))}\n", "   finally{}\n"),
+        ("рассыпание: своё не отличает от чужого", "m=>m.deleted&&!localRemovals.has(m.id)", "m=>m.deleted"),
+        ("рассыпание: удалил другой — молча пропало", "        if(ids.length)remote=dissolve.capture($('.feed'),ids)\n", ""),
+        ("рассыпание: под открытым листом", "recent?.id===id&&!modal&&!leaving&&!profile", "recent?.id===id&&!leaving&&!profile"),
+        ("рассыпание: на другой вкладке", "&&!reduced()&&hub.page()==='chats'){\n      const removed", "&&!reduced()){\n      const removed"),
+        # запись без ожидания
+        ("очередь: записи не видно, пока не дойдёт до неё", "   outbox.set(item.key,item)\n   updateOutbox();bottom()\n", "   outbox.set(item.key,item)\n   bottom()\n"),
+        ("очередь: две грузятся разом", "   if(dispatching)return\n   dispatching=true\n", "   dispatching=true\n"),
+        ("очередь: уходит в чат, что на экране", "await service.act({op:'send',room:item.rid,nonce:item.nonce", "await service.act({op:'send',room:id,nonce:item.nonce"),
+        ("очередь: ответ потерян", "since:room().since?.[me],nonce:uid(),reply,round,\n", "since:room().since?.[me],nonce:uid(),round,\n"),
+        ("очередь: ответ остаётся в поле", "   reply=null;remember();renderRef();fit()\n   outbox", "   remember();renderRef();fit()\n   outbox"),
+        ("очередь: загруженное грузится снова", "         if(!item.remote)item.remote=await service.upload(item.rid", "         item.remote=await service.upload(item.rid"),
+        ("очередь: повтор — под новым именем", "op:'send',room:item.rid,nonce:item.nonce,", "op:'send',room:item.rid,nonce:uid(),"),
+        ("очередь: сервер просит заново, а шлём то же", "         if(error.status===409){item.remote=null;item.nonce=uid()}\n", ""),
+        ("очередь: «Повторить» ничего не делает", "     else{item.state='waiting';drainOutbox()}\n", "     else{item.state='waiting'}\n"),
+        ("очередь: «Удалить» не удаляет", "       if(outbox.has(item.key))forgetRecording(item)\n", ""),
+        ("очередь: удаляет посреди отправки", "item.rid!==id||item.state!=='error')return\n", "item.rid!==id)return\n"),
+        ("очередь: удаляет из другого чата", "item.actor!==me||item.rid!==id||item.state", "item.actor!==me||item.state"),
+        ("очередь: чата нет, а черновик висит", "         if(error.status===403||error.status===404){forgetRecording(item);pendingSync=true;syncPending();continue}\n", ""),
+        ("очередь: не отправлено, а сказано «отправлено»", "         item.state='error'\n", "         item.state='sent'\n"),
+        ("очередь: сообщение пришло, а черновик остался", "     if(accepted){\n", "     if(false){\n"),
+        ("очередь: черновик прежнего человека", "     if(item.actor!==state.me||!r||r.since?.[state.me]!==item.since){\n", "     if(!r){\n"),
+        ("очередь: запись любого размера", "   if(!file.size||file.size>10*1024*1024)return announce('Запись должна быть до 10 МБ')\n", ""),
+        # просмотр фото
+        ("просмотр: счётчик врёт", "$('.pvCount').textContent=(index+1)+' из '", "$('.pvCount').textContent=index+' из '"),
+        ("просмотр: ленты миниатюр нет", "     filmstrip()\n   }\n   function toggleUI", "   }\n   function toggleUI"),
+        ("просмотр: сохраняет первое фото", "         await save(item)\n", "         await save(items[0])\n"),
+        ("просмотр: не сохранилось — молчит", "           feedback.textContent='Не удалось сохранить фото'\n", ""),
+        ("просмотр: одно фото грузится дважды", "     if(!urls.has(i)){\n       const img=source(i)", "     if(true){\n       const img=source(i)"),
+        ("просмотр: вбок не листает", "Math.abs(slide)>w*.22||(fresh", "Math.abs(slide)>w*22||(fresh"),
+        ("просмотр: листает от касания", "Math.abs(slide)>w*.22||(fresh", "Math.abs(slide)>w*.02||(fresh"),
+        ("просмотр: вниз не закрывает", "       if(drop>h/4||fresh&&d.vy>1&&drop>16)dismiss()\n       else{", "       if(false)dismiss()\n       else{"),
+        ("просмотр: закрывается раньше порога", "       if(drop>h/4||fresh", "       if(drop>h/8||fresh"),
+        ("просмотр: двойное касание не увеличивает", "         if(c?.ready)zoomAt(z>1?1:", "         if(false)zoomAt(z>1?1:"),
+        ("просмотр: увеличенное не возвращается", "zoomAt(z>1?1:Math.min(8", "zoomAt(Math.min(8"),
+        ("просмотр: увеличенное листается", "       drag.mode=z>1?'pan':Math.abs", "       drag.mode=Math.abs"),
+        ("просмотр: кнопки не прячутся", "         tap={...p,timer:setTimeout(()=>{tap=null;toggleUI()},275)}\n", "         tap={...p,timer:0}\n"),
+        # папки
+        ("папки: листаются и с краёв строки", "     if(d.chat&&(at<.26||at>.74))return false\n", ""),
+        ("папки: не листаются и мимо строк", "     if(d.chat&&(at<.26||at>.74))return false\n", "     if(at<.26||at>.74)return false\n"),
+        ("папки: с середины не листаются", "(at<.26||at>.74)", "(at>.26||at>.74)"),
+        # чат по номеру
+        ("чат по номеру: чата нет — экран остаётся как был", "   else{showRoom(null);if(archived)folder(false);hub.showTab('chats')}\n", ""),
+        ("чат по номеру: чата нет — остаёмся в архиве", "   else{showRoom(null);if(archived)folder(false);hub.showTab('chats')}\n", "   else{showRoom(null);hub.showTab('chats')}\n"),
+        ("чат по номеру: нового чата не ищем", "   if(!find())try{await refresh(true)}catch(e){if(!destroyed)fail(e)}\n", ""),
+        ("чат по номеру: о пропавшей связи молчим", "{await refresh(true)}catch(e){if(!destroyed)fail(e)}\n   if(destroyed||!db)return\n   const target", "{await refresh(true)}catch(e){}\n   if(destroyed||!db)return\n   const target"),
+        ("чат по номеру: скрытый чат открывается", "db.rooms.find(r=>r.id===rid&&!r.hidden)\n   if(!find())", "db.rooms.find(r=>r.id===rid)\n   if(!find())"),
+        ("чат по номеру: запись и файл брошены", "   if((sending||rec?.active()||fileDraft)&&target?.id!==id)return announce('Сначала завершите запись или отправку сообщения')\n", ""),
+        ("чат по номеру: запись не пускает и в свой чат", "||fileDraft)&&target?.id!==id)return announce(", "||fileDraft))return announce("),
+        ("чат по номеру: правка уезжает в другой чат", "   if(editing&&target?.id!==id)cancelReference()\n", ""),
+        ("чат по номеру: правка своего чата слетает", "   if(editing&&target?.id!==id)cancelReference()\n", "   if(editing)cancelReference()\n"),
+        ("чат по номеру: тот же чат собирается заново", "   if(target&&id===target.id&&hub.page()==='chats'){bottom();readLast();return}\n", ""),
+        ("чат по номеру: со «Звонков» в свой же чат не попасть", "id===target.id&&hub.page()==='chats'){bottom()", "id===target.id){bottom()"),
+        ("чат по номеру: выбор сообщений переезжает", "   if(marked.size)clearPick()\n   if(target&&", "   if(target&&"),
+        ("чат по номеру: отправка обрывается", "   for(let n=0;n<60&&sending&&!destroyed;n++)await new Promise(done=>setTimeout(done,50))\n", ""),
+        ("чат по номеру: лист остаётся поверх чата", "cancelReference()\n   closeOverlay();folders.close();", "cancelReference()\n   folders.close();"),
+        ("чат по номеру: профиль остаётся поверх чата", "callProfile.release();profile.release();groupProfile.release();threadSearch.close()\n   if(marked", "callProfile.release();groupProfile.release();threadSearch.close()\n   if(marked"),
     )]
 
 

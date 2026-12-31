@@ -13,7 +13,8 @@
      своя запись о человеке (имя, заметка, фото) видна только записавшему;
   Е. папки: свои, по ссылке, карточкой в чате;
   Ж. поиск; З. файлы; И. голосовые (каждое сведено к одной громкости) и расшифровка;
-  П. видеосообщения («кружки»);
+  П. видеосообщения («кружки»): приняты с любой камеры, кадр не больше 480 точек, расшифрованы;
+  Р. альбомы: от двух до десяти фото одной отправкой, повтор, обрыв, пересылка, удаление;
   К. живые обновления и «в сети»; Л. сообщение бота закрытому приложению;
   М. страница получает только то, что изменилось; Н. в журнале нет переписки;
   О. порчи: каждая ломает одно правило сервера. Испорченный файл лежит в своей папке
@@ -924,14 +925,18 @@ async def голос():
 async def кружки():
     раздел("П. Видеосообщения")
     d = await чат("олеся", "direct", user=ид("артём"))
-    ДВИЖОК.update(есть=True, ответы=[], слушал=0)              # расшифровка на машине есть — кружку она всё равно не положена
+    ДВИЖОК.update(есть=True, ответы=["Тут течёт крыша"], слушал=0)
     s, f = await файл("артём", d, "round.webm", "video/webm", кружок(2, вид="webm"), duration=99, round=True)
     eq("кружок принят: длительность — по кадрам, а не со слов страницы; рисунка громкости нет",
        (s, f["duration"] and round(f["duration"]), "waveform" in f), (200, 2, False))
     m = await пишу("артём", d, "смотри кружок", file=f["id"])
     eq("в истории он кружок, а не голосовое и не файл", (m["file"]["round"], m["file"]["voice"], m["file"]["mime"], m["file"]["name"]),
        (True, False, "video/mp4", "round.mp4"))
-    eq("расшифровки у кружка нет", (m["file"]["asr"], m["file"]["transcript"], await tr._voice_once(), ДВИЖОК["слушал"]), ("off", "", False, 0))
+    eq("кружок отправлен — ждёт расшифровки, как и голосовое", (m["file"]["asr"], m["file"]["transcript"], await tr._voice_once(), ДВИЖОК["слушал"]), ("queued", "", True, 1))
+    eq("текст кружка встал у обоих, и по словам из него кружок находят",
+       ([(await комната(к, d))["messages"][-1]["file"]["transcript"] for к in ("олеся", "артём")],
+        [(h["id"], h["file"]["transcript"], h["file"]["asr"]) for h in (await зови("олеся", "search", {"query": "течёт крыша"}))[1]["hits"] or []]),
+       (["Тут течёт крыша"] * 2, [(m["id"], "Тут течёт крыша", "ready")]))
     тело = (await скачай("олеся", f["id"]))[1]
     eq("запись с андроида (WebM) приведена к MP4 с H.264 и AAC — играет и на айфоне",
        (тело[4:8], потоки(тело)), (b"ftyp", {"video": ("h264", 240, 240), "audio": ("aac", None, None)}))
@@ -941,7 +946,8 @@ async def кружки():
     eq("запись с айфона (MP4) — тоже кружок, звук сведён", (s, m2["file"]["round"], ровно((await скачай("артём", f2["id"]))[1])), (200, True, True))
     s, f3 = await файл("артём", d, "video.mp4", "video/mp4", кружок(2))
     m3 = await пишу("артём", d, file=f3["id"], round=True)
-    eq("обычное видео командой кружком не сделать", (s, "round" in m3["file"], m3["file"]["name"]), (200, False, "video.mp4"))
+    eq("обычное видео командой кружком не сделать, и расшифровки у него нет", (s, "round" in m3["file"], m3["file"]["name"], m3["file"]["asr"]),
+       (200, False, "video.mp4", "off"))
     s, f4 = await файл("артём", d, "video.mp4", "video/mp4", кружок(2), round=1)
     m4 = await пишу("артём", d, file=f4["id"])
     eq("и при загрузке признак — только настоящее «да»", (s, "round" in m4["file"]), (200, False))
@@ -951,7 +957,8 @@ async def кружки():
     лев = await чат("олеся", "direct", user=ид("лев"))
     await дело("олеся", "forward", room=d, ids=[m["id"], m3["id"]], to=[лев], nonce="кр")
     к = (await комната("лев", лев))["messages"]
-    eq("пересланный кружок остаётся кружком, обычное видео — видео", [(x["forwarded"], "round" in x["file"]) for x in к], [(True, True), (True, False)])
+    eq("пересланный кружок остаётся кружком и со своим текстом, обычное видео — видео",
+       [(x["forwarded"], "round" in x["file"], x["file"]["transcript"]) for x in к], [(True, True, "Тут течёт крыша"), (True, False, "")])
     eq("получатель открывает свою копию", (await скачай("лев", к[0]["file"]["id"]))[1] == тело, True)
     g = await чат("олеся", "group", name="Кружки", users=[ид("артём"), ид("старший")])
     await пишу("артём", g, file=(await файл("артём", g, "round.mp4", "video/mp4", кружок(2), round=True))[1]["id"])
@@ -964,14 +971,135 @@ async def кружки():
     eq("длиннее минуты — нет; минута с запасом на остановку записи и кружок без звука — да",
        ((длинный[0], длинный[1]["error"]), (await файл("артём", d, "round.mp4", "video/mp4", кружок(60.4, (64, 64), со_звуком=False), round=True))[0]),
        ((400, "Длительность видеосообщения до 60 секунд"), 200))
-    eq("кадр — квадрат не больше 480 точек",
-       [(await файл("артём", d, "round.mp4", "video/mp4", кружок(1, кадр, со_звуком=False), round=True))[0] for кадр in ((320, 240), (482, 482), (480, 480))],
-       [415, 415, 200])
+    async def кадр(ш, в, вид="mp4"):
+        """Что вышло из записи с таким кадром: сторона сохранённого или отказ."""
+        ст, х = await файл("артём", d, "round." + вид, "video/" + вид, кружок(1, (ш, в), вид, False), round=True)
+        if ст != 200:
+            return ст
+        ф = await db._db.team_files.find_one({"_id": х["id"]})
+        return потоки(tf.path_of(ф["blob"]).read_bytes()).get("video")
+    eq("кадр — только квадрат; камера без малого кадра — тоже кружок: до 1080 точек, хранится 480",
+       [await кадр(*к) for к in ((320, 240), (1082, 1082), (240, 240), (480, 480), (482, 482), (1080, 1080), (720, 720, "webm"))],
+       [415, 415, ("h264", 240, 240)] + [("h264", 480, 480)] * 4)
     eq("голосовое и кружок разом — нет", (await файл("артём", d, "voice.webm", "audio/webm", звук(1), True, 1, round=True))[0], 400)
     не_видео = [await файл("артём", d, n, t, b, round=True) for n, t, b in
                 (("round.webm", "audio/webm", кружок(2, вид="webm")), ("round.png", "image/png", _png()))]
     eq("кружком называют только видео", [(st, x["error"]) for st, x in не_видео], [(415, "Для видеосообщения нужен видеофайл")] * 2)
     eq("звук без картинки под видом видео — нет", (await файл("артём", d, "round.mp4", "video/mp4", звук(1, "m4a"), round=True))[0], 415)
+
+
+async def снимки(кто, rid, n, с=1):
+    """Загрузить n разных фотографий по порядку. → их номера."""
+    return [(await файл(кто, rid, f"снимок {i}.png", "image/png", _png(1 + i, 2)))[1]["id"] for i in range(с, с + n)]
+
+
+async def альбомы():
+    раздел("Р. Альбомы")
+    g = await чат("олеся", "group", name="Фото", users=[ид("артём"), ид("старший")])
+    до = await пишу("олеся", g, "Как на складе?")
+    имена = lambda r: [(m["file"] or Пусто())["name"] for m in r or []]
+    async def лента(кто="олеся", rid=g, с=0):
+        return Ряд(((await комната(кто, rid))["messages"] or [])[с:])
+    разных = lambda поле, r: len({json.dumps(m[поле]) for m in r})
+    async def шлю(ф, nonce, кто="артём", rid=g, **p):
+        return await дело(кто, "send", room=rid, files=ф, nonce=nonce, **p)
+    новости, настоящая = [], tr._news
+
+    async def считаем(rid, author):
+        новости.append(rid)
+        await настоящая(rid, author)
+    tr._news = считаем
+    try:
+        о = await открыл("олеся", "Олеся")
+        ф = await снимки("артём", g, 4)
+        await о.слей()
+        новости.clear()
+        с, д = await шлю(ф, "ал1", text="Вот так", reply=до["id"])
+        м = await лента(с=1)
+        eq("четыре фото одной отправкой: у каждого своё сообщение, ключ альбома и время — общие",
+           (с, д["id"] == (м[0]["id"] or 0), [m["file"]["id"] for m in м] == ф, разных("album", м), bool(м[0]["album"]), разных("ts", м)),
+           (200, True, True, 1, True, 1))
+        eq("подпись и ответ — у первого", [(m["text"], m["reply"]) for m in м], [("Вот так", до["id"])] + [("", None)] * 3)
+        await тихо()
+        звон = await о.жди("team", где=lambda m: m["ring"])
+        eq("альбом — одна новость: приложение звякнет раз и знает, сколько не прочитано", (len(новости), звон["unread"], (await о.жди("team", 0.4)).get("t")), (1, 4, None))
+        await о.закрой()
+        с, ещё = await шлю(ф, "ал1", text="Вот так", reply=до["id"])
+        eq("ответ потерялся, пришёл повтор — тот же номер, копий и новостей нет", (с, ещё["id"] == д["id"], len(await лента()), len(новости)), (200, True, 5, 1))
+        eq("под тем же именем другой альбом — нет", (await шлю(ф, "ал1", text="Иначе"))[0], 409)
+
+        # сервер остановили посреди альбома: записаны два фото из четырёх
+        х = await снимки("артём", g, 4)
+        _, д2 = await шлю(х, "ал2", text="После сбоя")
+        б = await лента(с=5)
+        await db._db.team_messages.delete_many({"_id": {"$in": [m["id"] for m in б[2:]]}})
+        await db._db.team_files.update_many({"_id": {"$in": х[2:]}}, {"$set": {"msg": None}})
+        tc._TAIL.clear()
+        await asyncio.sleep(0.01)
+        оборван = len(await лента())
+        с, д3 = await шлю(х, "ал2", text="После сбоя")
+        н = await лента(с=5)
+        eq("альбом оборвался на половине — повтор дописывает недостающее в тот же альбом",
+           (оборван, с, д3["id"] == д2["id"], [m["file"]["id"] for m in н] == х, [m["album"] for m in н] == [б[0]["album"]] * 4, [m["ts"] for m in н] == [б[0]["ts"]] * 4, [m["text"] for m in н]),
+           (7, 200, True, True, True, True, ["После сбоя", "", "", ""]))
+
+        # отказы: в чате не остаётся ничего
+        было = len(await лента())
+        много = await снимки("артём", g, 11)
+        текст = (await файл("артём", g))[1]["id"]
+        отказ = lambda x: (x[0], x[1]["error"])
+        eq("одно фото и одиннадцать — не альбом", [отказ(await шлю(x, "от1")) for x in (много[:1], много, [], "ф")], [(400, "Выберите от 2 до 10 фотографий")] * 4)
+        eq("одно фото дважды, альбом вместе с файлом, альбом вместе с папкой — нет",
+           [(await шлю(много[:1] * 2, "от2"))[0], (await шлю(много[:2], "от3", file=много[2]))[0], (await шлю(много[:2], "от4", folderCode="x"))[0]], [400] * 3)
+        eq("не фото в альбом не кладут", отказ(await шлю([много[0], текст], "от5")), (415, "В альбом можно добавить только фотографии"))
+        свои = await снимки("олеся", g, 1)
+        л = await чат("олеся", "direct", user=ид("лев"))
+        т = await чат("артём", "direct", user=ид("олеся"))
+        eq("чужая загрузка и загрузка в другой чат — нет", [(await шлю([много[0], x], "от6"))[0] for x in (*свои, *await снимки("артём", т, 1), "нет-такой")], [409] * 3)
+        eq("в чужой чат — нет, и приглашённому — нет", [(await шлю(много[:2], "от7", кто))[0] for кто in ("денис", "старший")], [403, 403])
+        eq("имя запроса, каким сервер подписывает снимки и копии, — нет", [(await шлю(много[:2], x))[0] for x in ("al_1", "fw_1")] + [
+            (await пишу("артём", g, "т", nonce="al_2"))["отказ"]], [400] * 3)
+        await дело("олеся", "delete", room=g, id=до["id"])
+        eq("ответить альбомом на удалённое — нет", (await шлю(много[:2], "от8", reply=до["id"]))[0], 404)
+        eq("после отказов в чате ничего не прибавилось, а фото остались выбранными", (len(await лента()) - было, (await шлю(много[:10], "де"))[0], len(await лента()) - было), (0, 200, 10))
+        staff.AWAY["Лев"] = "2026-12-01"; staff._refilter(); tr._STAFF["at"] = 0.0
+        eq("тому, кто не работает, — нет", (await шлю(await снимки("олеся", л, 2), "ув", "олеся", л))[0], 409)
+        staff.AWAY.clear(); staff._refilter(); tr._STAFF["at"] = 0.0
+
+        # пересылка
+        await тихо(); новости.clear()
+        for _ in 1, 2:
+            await дело("олеся", "forward", room=g, ids=[m["id"] for m in м][::-1], to=[л], nonce="пер")
+        к = await лента("лев", л)
+        eq("пересланный альбом — альбом: порядок и подпись прежние, ключ свой, повтор копий не плодит",
+           (имена(к), разных("album", к), (к[0]["album"] or м[0]["album"]) != м[0]["album"], [m["text"] for m in к], [m["forwarded"] for m in к]),
+           ([f"снимок {i}.png" for i in (1, 2, 3, 4)], 1, True, ["Вот так", "", "", ""], [True] * 4))
+        eq("и о нём — одна новость", len(новости), 1)
+        await дело("олеся", "forward", room=g, ids=[м[1]["id"], н[0]["id"]], to=[л], nonce="два")
+        к2 = await лента("лев", л, 4)
+        eq("по одному фото из альбома — обычными фото", [("album" in m, m["file"]["name"]) for m in к2], [(False, "снимок 2.png"), (False, "снимок 1.png")])
+        eq("в поиске видно, что это фото", [h["file"] for h in (await зови("лев", "search", {"query": "снимок 3"}))[1]["hits"] or []],
+           [{"name": "снимок 3.png", "mime": "image/png", "voice": False, "transcript": "", "asr": "off"}])
+
+        # удаление
+        eq("чужой альбом не удалить", await код("олеся", "deleteMany", room=g, ids=[m["id"] for m in м]), 403)
+        await дело("артём", "delete", room=g, id=м[0]["id"])
+        п = {m["id"]: m for m in await лента()}
+        eq("удалили одно фото — оно уже не из альбома, остальные на месте", [("album" in (п.get(m["id"]) or {}), (п.get(m["id"]) or {}).get("deleted")) for m in м],
+           [(False, True)] + [(True, False)] * 3)
+        await дело("артём", "deleteMany", room=g, ids=[m["id"] for m in м[1:]])
+        eq("удалили весь — файлов нет, а пересланный альбом жив", ([(await скачай("олеся", x))[0] for x in ф], [(await скачай("лев", m["file"]["id"]))[0] for m in к]),
+           ([404] * 4, [200] * 4))
+        страница = (await зови("олеся", "history", {"room": g, "before": н[3]["id"]}))[1]["messages"]
+        eq("и в прежних сообщениях альбом — альбом", [m["album"] == н[0]["album"] for m in (страница or [])[-3:]], [True] * 3)
+        await тихо(0.1)
+        БОТ.clear()
+        await tc.set_notice(ид("олеся"), None)
+        await шлю(await снимки("артём", g, 3), "бот")
+        await тихо(0.1)
+        eq("приложение закрыто — сообщение бота на альбом одно", [b["text"] for b in БОТ if b["chat"] == 700501], ["Новое сообщение · Фото"])
+    finally:
+        tr._news = настоящая
 
 
 # ── сокет ────────────────────────────────────────────────────────────────────
@@ -1138,7 +1266,7 @@ async def журнал():
 
 
 СЦЕНАРИИ = {"А": вход, "Б": видимость, "В": вдвоём, "Г": группы, "Д": своё, "Е": папки, "Ж": поиск, "З": файлы, "И": голос,
-            "П": кружки, "К": живое, "Л": бот, "М": обмен}
+            "П": кружки, "Р": альбомы, "К": живое, "Л": бот, "М": обмен}
 
 
 async def прогон(какие):
@@ -1146,7 +1274,7 @@ async def прогон(какие):
         закрыть = await мир()
         try:
             await СЦЕНАРИИ[k]()
-            if k in "БВГДЕЗПКЛ":
+            if k in "БВГДЕЗПРКЛ":
                 await журнал()
         finally:
             await закрыть()
@@ -1195,9 +1323,9 @@ async def прогон(какие):
     ("уехавшему пишем в пустоту", Я, "        return\n    _reaches(r)\n", "        return\n", "В"),
     ("текст без предела", Я, "\nMAX_TEXT = 4000\n", "\nMAX_TEXT = 40000\n", "В"),
     ("удалённое числится непрочитанным", Я, " and m[\"author\"] != me[\"u\"] and not m[\"deleted\"])", " and m[\"author\"] != me[\"u\"])", "В"),
-    ("на удалённое можно ответить", Я, "        need(not (await _message(r, me, reply)).get(\"deleted\"), 404, \"Исходное сообщение удалено\")\n",
-     "        await _message(r, me, reply)\n", "В"),
-    ("страница не узнаёт о новом", Я, "    _stale(room[\"_id\"])\n    fx.room(room)\n    fx.news", "    fx.room(room)\n    fx.news", "В"),
+    ("на удалённое можно ответить", Я, "    if reply is not None:\n        need(not (await _message(r, me, reply)).get(\"deleted\"), 404, \"Исходное сообщение удалено\")\n",
+     "    if reply is not None:\n        await _message(r, me, reply)\n", "В"),
+    ("страница не узнаёт о новом", Я, "    _stale(room[\"_id\"])\n    fx.room(room)\n    if (room[\"_id\"], author)", "    fx.room(room)\n    if (room[\"_id\"], author)", "В"),
     # группы
     ("старшего ставим в группу молча", Я, "        if PROTECTED(d[\"key\"]):\n", "        if False:\n", "Г"),
     ("приглашённый видит историю до входа", Я, "_new_member(who.id, await _last_id(r[\"_id\"]))", "_new_member(who.id, 0)", "Г"),
@@ -1296,7 +1424,7 @@ async def прогон(какие):
     # файлы
     ("файл открывает посторонний", Я, ["{\"_id\": f[\"room\"], \"members.u\": uid})", "    need(m and m[\"_id\"] > floor(member(r, uid)), 404,"], ["{\"_id\": f[\"room\"]})", "    need(m, 404,"], "З"),
     ("чужую загрузку можно отправить", Я, "{\"_id\": fid, \"room\": r[\"_id\"], \"author\": who.id, \"msg\": None,", "{\"_id\": fid, \"room\": r[\"_id\"], \"msg\": None,", "З"),
-    ("файл прикрепляется к двум сообщениям", Я, ["\"author\": who.id, \"msg\": None,\n", "        need(file and not await x.team_messages.find_one({\"file\": fid}, {\"_id\": 1}), 409,"], ["\"author\": who.id,\n", "        need(file, 409,"], "З"),
+    ("файл прикрепляется к двум сообщениям", Я, ["\"author\": who.id, \"msg\": None,\n", "    need(f and not await _x().team_messages.find_one({\"file\": fid}, {\"_id\": 1}), 409,"], ["\"author\": who.id,\n", "    need(f, 409,"], "З"),
     ("верим типу со слов страницы", Ф, "    need(ok and (not voice", "    need(ok is not None and (not voice", "З"),
     ("принимаем страницы и рисунки с кодом", Ф, "        \"text/plain\": True, **", "        \"text/plain\": True, \"image/svg+xml\": True, \"text/html\": True, **", "З"),
     ("текст не проверяем", Ф, "        need(b\"\\x00\" not in body, 415, NOT_IT)\n        try:\n            body.decode(\"utf-8\")", "        try:\n            body.decode(\"latin-1\")", "З"),
@@ -1304,8 +1432,8 @@ async def прогон(какие):
     ("размер без предела", Р, ["    need((request.content_length or 1) <= tf.MAX_FILE, 413, tf.TOO_BIG)\n", "                need(size <= tf.MAX_FILE, 413, tf.TOO_BIG)\n"], ["", ""], "З"),
     ("пустой файл принимаем", Р, "        need(size, 413, tf.TOO_BIG)\n", "", "З"),
     ("файл открывается страницей", Р, "\"attachment; filename*", "\"inline; filename*", "З"),
-    ("пересланное — без пометки", Я, "file=file, forwarded=True)", "file=file, forwarded=False)", "З"),
-    ("повтор пересылки плодит копии", Я, ["        if old.get(\"done\"):\n            return\n", "f\"{key}:{rid}:{m['_id']}\".encode()"], ["", "f\"{key}:{rid}:{m['_id']}:{token()}\".encode()"], "З"),
+    ("пересланное — без пометки", Я, "file=file, forwarded=True,\n", "file=file, forwarded=False,\n", "З"),
+    ("повтор пересылки плодит копии", Я, ["        if old.get(\"done\"):\n            return\n", "once = \"fw_\" + _key(key, rid, m[\"_id\"])"], ["", "once = \"fw_\" + _key(key, rid, m[\"_id\"], token())"], "З"),
     ("удалили исходное — пропала и копия", Я, "    if not await x.team_files.find_one({\"blob\": f[\"blob\"]}, {\"_id\": 1}):\n", "    if True:\n", "З"),
     ("удалённое остаётся на диске", Р, "    _unlink(fx.unlink)\n", "", "З"),
     ("брошенные загрузки копятся", Я, "find({\"msg\": None, \"ts\": {\"$lt\": now() - DRAFT_MS}})", "find({\"msg\": None, \"ts\": {\"$lt\": now() - DRAFT_MS * 9}})", "З"),
@@ -1334,7 +1462,8 @@ async def прогон(какие):
     ("кружком идёт не видео", Р, "            need(mime in (\"video/webm\", \"video/mp4\", \"video/quicktime\"), 415, \"Для видеосообщения нужен видеофайл\")\n", "", "П"),
     ("длительность кружка — со слов страницы", Р, "            tmp, seconds, mime, name = await tf.accept_round(tmp)\n", "            tmp, _s, mime, name = await tf.accept_round(tmp)\n", "П"),
     ("длительность кружка странице не отдаём", Р, "**({\"duration\": seconds} if voice or video else {})", "**({\"duration\": seconds} if voice else {})", "П"),
-    ("кружок встаёт в очередь на расшифровку", Р, "asr=\"queued\" if voice and support_stt.available() else \"off\"", "asr=\"queued\" if support_stt.available() else \"off\"", "П"),
+    ("кружок не расшифровываем", Р, "asr=\"queued\" if (voice or video) and", "asr=\"queued\" if voice and", "П"),
+    ("расшифровываем и обычное видео", Р, "asr=\"queued\" if (voice or video) and", "asr=\"queued\" if", "П"),
     ("признак кружка не сохраняется", Я, "\"msg\": None, \"tries\": 0, \"next\": 0, **({\"round\": True} if video else {})})", "\"msg\": None, \"tries\": 0, \"next\": 0})", "П"),
     ("в истории кружок — файлом", Я, "        if f.get(\"round\"):\n            out[\"file\"][\"round\"] = True\n", "", "П"),
     ("в поиске кружок — файлом", Я, "            if f.get(\"round\"):\n                hit[\"file\"][\"round\"] = True\n", "", "П"),
@@ -1343,13 +1472,55 @@ async def прогон(какие):
     ("пересланный кружок — файлом", Я, "                file = {**src, \"_id\": token(),", "                file = {**{k: v for k, v in src.items() if k != \"round\"}, \"_id\": token(),", "П"),
     ("кружок длиннее минуты", Ф, "\nMAX_ROUND = 60 ", "\nMAX_ROUND = 600 ", "П"),
     ("кружок без запаса на остановку записи", Ф, "    if not 0.3 <= seconds <= MAX_ROUND + 1:\n", "    if not 0.3 <= seconds <= MAX_ROUND:\n", "П"),
-    ("кадр кружка любого размера", Ф, "\nROUND_SIDE = 480 ", "\nROUND_SIDE = 4800 ", "П"),
+    ("кадр кружка любого размера", Ф, "\nROUND_TAKE = 1080 ", "\nROUND_TAKE = 9999 ", "П"),
+    ("камеру без малого кадра не принимаем", Ф, "\nROUND_TAKE = 1080 ", "\nROUND_TAKE = 480 ", "П"),
+    ("крупный кадр кружка так и лежит крупным", Ф, "\nROUND_SIDE = 480 ", "\nROUND_SIDE = 4800 ", "П"),
+    ("крупный кадр с айфона берём как есть", Ф, "v[\"codec_name\"] == \"h264\" and side <= ROUND_SIDE\n", "v[\"codec_name\"] == \"h264\"\n", "П"),
     ("кадр кружка меньше 480", Ф, "\nROUND_SIDE = 480 ", "\nROUND_SIDE = 479 ", "П"),
-    ("кадр кружка не квадратный", Ф, "not 0 < int(v[\"width\"]) == int(v[\"height\"]) <= ROUND_SIDE", "not 0 < int(v[\"width\"]) <= ROUND_SIDE", "П"),
+    ("кадр кружка не квадратный", Ф, "not 0 < side == int(v[\"height\"]) <= ROUND_TAKE", "not 0 < side <= ROUND_TAKE", "П"),
     ("кружок с андроида остаётся WebM", Ф, "    for make in ((mastered, plain) if audio else (plain,)):\n", "    for make in ():\n", "П"),
     ("звук кружка не сводим", Ф, "    for make in ((mastered, plain) if audio else (plain,)):\n", "    for make in (plain,):\n", "П"),
     ("кружок без звука не принимаем", Ф, "    for make in ((mastered, plain) if audio else (plain,)):\n",
      "    if not audio:\n        raise ValueError(\"format\")\n    for make in ((mastered, plain) if audio else (plain,)):\n", "П"),
+    # альбомы
+    ("альбом из одиннадцати фото", Я, "\nMAX_ALBUM = 10 ", "\nMAX_ALBUM = 11 ", "Р"),
+    ("десять фото — уже много", Я, "\nMAX_ALBUM = 10 ", "\nMAX_ALBUM = 9 ", "Р"),
+    ("альбом из одного фото", Я, "2 <= len(ids) <= MAX_ALBUM", "1 <= len(ids) <= MAX_ALBUM", "Р"),
+    ("одно фото в альбоме дважды", Я, "    need(len(set(ids)) == len(ids), 400, \"Вложения не должны повторяться\")\n", "", "Р"),
+    ("альбом вместе с файлом и папкой", Я, "    need(\"file\" not in p and \"folderCode\" not in p, 400, \"Отправьте альбом отдельно\")\n", "", "Р"),
+    ("в альбоме — любой файл", Я, "            need(files[name][\"mime\"].startswith(\"image/\"), 415, \"В альбом можно добавить только фотографии\")\n", "", "Р"),
+    ("отказ оставляет в чате половину альбома", Я, ["            need(files[name][\"mime\"].startswith(\"image/\"), 415, \"В альбом можно добавить только фотографии\")\n",
+                                                    "            n = await _post(fx, r, who.id, \"\" if i else text,"],
+     ["", "            need(files[name][\"mime\"].startswith(\"image/\"), 415, \"В альбом можно добавить только фотографии\")\n            n = await _post(fx, r, who.id, \"\" if i else text,"], "Р"),
+    ("чужая загрузка — в своём альбоме", Я, "{\"_id\": fid, \"room\": r[\"_id\"], \"author\": who.id, \"msg\": None,", "{\"_id\": fid, \"room\": r[\"_id\"], \"msg\": None,", "Р"),
+    ("загрузка из другого чата — в альбоме", Я, "{\"_id\": fid, \"room\": r[\"_id\"], \"author\": who.id, \"msg\": None,", "{\"_id\": fid, \"author\": who.id, \"msg\": None,", "Р"),
+    ("у фото альбома нет общего ключа", Я, "file=files[name], album=album, ts=ts)", "file=files[name], ts=ts)", "Р"),
+    ("страница не знает, что фото из альбома", Я, "    if m.get(\"album\") and not out[\"deleted\"]:\n        out[\"album\"] = m[\"album\"]\n", "", "Р"),
+    ("у фото альбома разное время", Я, "file=files[name], album=album, ts=ts)", "file=files[name], album=album, ts=now() + i)", "Р"),
+    ("подпись — у каждого фото", Я, "fx, r, who.id, \"\" if i else text, nonce=name", "fx, r, who.id, text, nonce=name", "Р"),
+    ("ответ — у каждого фото", Я, "reply=None if i else reply,", "reply=reply,", "Р"),
+    ("ответ альбомом на удалённое", Я, "    if reply is not None and not first:\n        need(not (await _message(r, me, reply)).get(\"deleted\"), 404, \"Исходное сообщение удалено\")\n", "", "Р"),
+    ("альбом тому, кто не работает", Я, "    _reaches(r)\n    if reply is not None and not first:\n", "    if reply is not None and not first:\n", "Р"),
+    ("повтор альбома — отказ", Я, "        if name not in there:\n", "        if True:\n", "Р"),
+    ("повтор альбома плодит копии", Я, ["        if len(there) == len(ids):\n            return first[\"_id\"]\n", "    names = [nonce] + [\"al_\" + _key(r[\"_id\"], who.id, nonce, i) for",
+                                       "    need(f and not await _x().team_messages.find_one({\"file\": fid}, {\"_id\": 1}), 409,", "\"author\": who.id, \"msg\": None,\n"],
+     ["", "    names = [nonce] + [\"al_\" + _key(r[\"_id\"], who.id, nonce, i, token()) for", "    need(f, 409,", "\"author\": who.id,\n"], "Р"),
+    ("оборванный альбом так и остаётся оборванным", Я, "        if len(there) == len(ids):\n", "        if True:\n", "Р"),
+    ("дописанные фото — другим временем", Я, "first[\"ts\"] if first else now()", "now()", "Р"),
+    ("дописали альбом — страница получает чужой номер", Я, "first[\"_id\"] if first else 0\n", "0\n", "Р"),
+    ("под тем же именем — другой альбом", Я, "    if first:\n        need(first[\"fp\"] == fp, 409, \"Этот идентификатор уже использован\")\n", "    if first:\n", "Р"),
+    ("имя снимка альбома можно назвать самому", Я, "startswith((\"fw_\", \"al_\"))", "startswith((\"fw_\", \"fw_\"))", "Р"),
+    ("на альбом — по новости за каждое фото", Я, "    if (room[\"_id\"], author) not in fx.news: ", "    if True: ", "Р"),
+    ("пересланный альбом рассыпается", Я, "            album = _key(key, rid, m[\"album\"])[:24] if albums[m.get(\"album\")] > 1 else \"\"\n", "            album = \"\"\n", "Р"),
+    ("одно пересланное фото — альбомом", Я, "if albums[m.get(\"album\")] > 1 else", "if albums[m.get(\"album\")] > 0 else", "Р"),
+    ("у пересланного альбома ключ исходного", Я, "album = _key(key, rid, m[\"album\"])[:24] if", "album = m[\"album\"] if", "Р"),
+    ("пересланные фото — вразнобой", Я, "    mids = sorted(number(i) for i in ids)\n", "    mids = [number(i) for i in ids]\n", "Р"),
+    ("удалённое фото — всё ещё в альбоме", Я, ["\"$unset\": {\"file\": \"\", \"card\": \"\", \"album\": \"\"}})", "    if m.get(\"album\") and not out[\"deleted\"]:\n"],
+     ["\"$unset\": {\"file\": \"\", \"card\": \"\"}})", "    if m.get(\"album\"):\n"], "Р"),
+    ("удаляют и чужой альбом", Я, "        need(all(m[\"author\"] == who.id for m in items), 403, \"Можно удалить только свои сообщения\")\n", "", "Р"),
+    ("в поиске фото — просто файл", Я, "hit[\"file\"] = {\"name\": f[\"name\"], \"mime\": f[\"mime\"], ", "hit[\"file\"] = {\"name\": f[\"name\"], ", "Р"),
+    ("в поиске не сказано, есть ли расшифровка", Я, "\"transcript\": f.get(\"transcript\") or \"\", \"asr\": f.get(\"asr\") or \"off\"}\n            if f.get(\"round\"):\n                hit",
+     "\"transcript\": f.get(\"transcript\") or \"\"}\n            if f.get(\"round\"):\n                hit", "РП"),
     # живые обновления
     ("в событии — кто написал", Р, "await p.send(t=\"team\", unread=n,", "await p.send(t=\"team\", who=uid, unread=n,", "К"),
     ("новое сообщение не звякает", Р, "    _poke(uids, ring=True)\n", "    _poke(uids)\n", "К"),

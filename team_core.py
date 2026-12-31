@@ -370,6 +370,8 @@ def _shape(m: dict, files: dict) -> dict:
             out["file"]["waveform"] = f["wave"]
         if f.get("round"):
             out["file"]["round"] = True
+        if f.get("w"):
+            out["file"].update(w=f["w"], h=f["h"])
     for r in m.get("re") or []:
         out["reactions"].setdefault(r["e"], []).append(r["u"])
     if m.get("card") and not out["deleted"]:
@@ -1434,15 +1436,16 @@ async def may_upload(who: Who, rid) -> str:
 
 
 async def add_file(who: Who, rid: str, blob: str, *, name: str, mime: str, size: int, voice: bool,
-                   duration: float, wave: list, asr: str, video: bool = False) -> str:
-    """video — видеосообщение («кружок»). Признак ставит приём файла; командой его не сменить."""
+                   duration: float, wave: list, asr: str, video: bool = False, shot: tuple | None = None) -> str:
+    """video — видеосообщение («кружок»). Признак ставит приём файла; командой его не сменить. shot — ширина и высота снимка."""
     fid = token()
     async with _W:
         await _access(who, rid)                              # пока грузили, могли исключить из группы
         await _x().team_files.insert_one({
             "_id": fid, "room": rid, "author": who.id, "ts": now(), "name": name, "mime": mime, "size": size,
             "voice": voice, "duration": duration, "wave": wave, "asr": asr, "transcript": "", "blob": blob,
-            "msg": None, "tries": 0, "next": 0, **({"round": True} if video else {})})
+            "msg": None, "tries": 0, "next": 0, **({"round": True} if video else {}),
+            **({"w": shot[0], "h": shot[1]} if shot else {})})
     return fid
 
 

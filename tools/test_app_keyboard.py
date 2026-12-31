@@ -183,15 +183,15 @@ for(const [имя, мост] of [['без моста', null], ['мост без 
   const rise = ctx.__f({hostEl: {toggleAttribute: (k, on) => { on ? свойства.add(k) : свойства.delete(k); }}, shadow: {get activeElement(){ return активно; }}, box, on: (o, t, f) => { (слуш[t] = слуш[t] || []).push(f); }, typing: e => e === ввод || e === чужое, app: {send: (t, d) => LOG.push(d), on: f => { слышит = f; }}, shown: () => true});
   const вид = () => ({поднято: круг((css['--lifted'] || 0) * 1e6), доля: css['--share'], конец: лента.scrollHeight - ЛЕНТА() - лента.scrollTop, последняя: лента.lastElementChild ? лента.lastElementChild.getBoundingClientRect().top + 50 : null});
   const кривая = Array.from({length: 61}, (_, i) => i / 60), кл = h => слышит('kb', {h, ms: 250, curve: кривая}), в = e => { активно = e; (слуш.focusin || []).forEach(f => f({target: e})); }, из = к => { const e = активно; активно = к || null; (слуш.focusout || []).forEach(f => f({target: e, relatedTarget: к || null})); };
-  let тень = ''; rise.frame({querySelector: () => ({shadowRoot: null, attachShadow: () => ({set innerHTML(v){ тень = v; }})})});
   rise.own(true); const вход = [LOG.slice(), [...свойства]]; лента.scrollTop = 1e9; const было = вид();
   в(ввод); const готово = вид(); кл(300); const едет = вид(); слышит('kb', {still: true}); const стоит = вид(); из(null); const отпустил = вид(); кл(0); слышит('kb', {still: true}); const после = вид();
   строк.n = 4; лента.scrollTop = 0; в(ввод); const короткий = вид(); кл(300); слышит('kb', {still: true}); const короткийСтоит = вид(); из(null); кл(0); слышит('kb', {still: true});
   строк.n = 40; лента.scrollTop = 500; в(ввод); const y0 = 100 + 20 * 50 - лента.scrollTop; кл(300); слышит('kb', {still: true}); const y1 = 100 + 20 * 50 - лента.scrollTop; const середина = [y0, y1, вид().доля]; из(null); кл(0); слышит('kb', {still: true});
   в(чужое); const поверх = чат.classList.contains('kbStay'); кл(300); слышит('kb', {still: true}); const чатСтоит = вид().поднято; из(null); кл(0); слышит('kb', {still: true}); const отпущено = чат.classList.contains('kbStay');
   лента.scrollTop = 1e9; стать(); нажал(); const жмёт = вид().поднято; слуш.click.forEach(f => f({})); const дошло = вид().поднято; потом(); ушла(); стать(); нажал(); потом(); const мимо = вид().поднято; ушла(); стать(); нажал(); в(ввод); потом(); const вернул = вид().поднято; из(null); ушла();
-  стать(); нажал(); есть = false; let назад = 'цел'; try{ потом(); }catch(e){ назад = 'упал'; } есть = true; ушла();
-  rise.own(false); out['чат'] = {нажатие: [жмёт, дошло, вернул, мимо], назад, рамка: ['<slot name="feed">', '<slot></slot>'].map(x => тень.indexOf(x)), вход, было, готово, едет, стоит, отпустил, после, короткий, короткийСтоит, середина, окно: [поверх, чатСтоит, отпущено], выход: [LOG.at(-1), [...свойства]]};
+  стать(); нажал(); есть = false; let назад = 'цел'; try{ потом(); }catch(e){ назад = 'упал'; } есть = true; ушла(); const новый = () => { for(const k in css) delete css[k]; }; новый();
+  лента.scrollTop = 1e9; стать(); новый(); лента.scrollTop = 700; rise.anew(); из(null); const заново = [лента.scrollTop, вид().поднято]; ушла();
+  rise.own(false); out['чат'] = {нажатие: [жмёт, дошло, вернул, мимо], назад, заново, вход, было, готово, едет, стоит, отпустил, после, короткий, короткийСтоит, середина, окно: [поверх, чатСтоит, отпущено], выход: [LOG.at(-1), [...свойства]]};
 });
 
 (async () => { for(const [имя, f] of ЧАСТИ){ try{ await f(); }catch(e){ out[имя] = {сбой: String(e && e.stack || e).slice(0, 400)}; } } out.__беды = БЕДЫ; console.log(JSON.stringify(out)); })();
@@ -230,12 +230,14 @@ def договор(eq, т):
     if all(os.path.exists(os.path.join(КОРЕНЬ, п)) for п in ПРИЛОЖЕНИЕ.values()):
         слои, мост, экран = (читать(ПРИЛОЖЕНИЕ[k]) for k in ("слои", "мост", "экран"))
         eq("А3 приложение читает ровно их", [x in слои for x in ("matrix.m31 - 0.007", "share = matrix.m32", "rest = matrix.m34 * 1_000_000", "lifted = matrix.m43 * 1_000_000")], [True] * 4)
-        eq("А4 приложение называет метку kb, а страница её ищет", ("'kb']" in мост, "app.caps.includes('kb')" in т["клавиатура"], "caps?.includes?.('kb')" in т["связка"]), (True, True, True))
+        eq("А4 приложение называет метку kb, а страница её ищет", (bool(re.search(r"caps:\s*\[[^\]]*'kb'[^\]]*\]", мост)), "app.caps.includes('kb')" in т["клавиатура"], "caps?.includes?.('kb')" in т["связка"]), (True, True, True))
         eq("А5 слова страницы приложению знакомы", [f'data["{x}"]' in экран for x in ("forms", "under", "hold", "own")], [True] * 4)
         eq("А6 слова приложения страницам — те же три", ([f'"{x}"' in экран for x in ("h", "ms", "curve", "at", "still")], [f"d.{x}" in т["клавиатура"] for x in ("h", "ms", "curve", "at", "still")]), ([True] * 5, [True] * 5))
     версии = {k: re.findall(r"/vendor/ambar-kb\.js\?v=(\d+)", т[k]) for k in ("STAR", "оператор", "водитель")}
     eq("А7 три приложения берут новую клавиатуру, каждое один раз", {k: len(v) == 1 and int(v[0]) >= n for (k, v), n in zip(версии.items(), (5, 4, 4))}, {"STAR": True, "оператор": True, "водитель": True})
     eq("А8 в собранном разделе — тот же код", чат(т["связка"]).strip() in т["сборка"], True)
+    глухие = [п for правило in re.findall(r"([^{}]+)\{[^{}]*pointer-events:none[^{}]*\}", т["вид"]) for п in re.findall(r"#amt \.room::part\((\w+)\)", правило)]
+    eq("А9 края экрана и распорка палец не ловят: он попадает в поле и скрепку под ними", sorted(set(глухие)), ["down", "haze", "mid", "up"])
 
 
 def формы(eq, o):
@@ -310,8 +312,7 @@ def переписка(eq, o):
     с = ч.get("середина", [0, 0, 0])
     eq("В8 читал середину — та же строка поднялась вместе с полем", (с[0] - с[1], с[2]), (266, 1))
     eq("В9 печатают в окне поверх чата — чат стоит и потом отпущен", ч.get("окно"), [True, 0, False])
-    в_ленте, прочее = ч.get("рамка", [-1, -1])
-    eq("В11 рамка ленты в дереве раньше поля и шапки: палец попадает в них, а не в неё", 0 <= в_ленте < прочее, True)
+    eq("В11 чат собран заново — прежний подъём забыт, новая лента не прыгает", ч.get("заново"), [700, 0])
     eq("В12 нажал скрепку при клавиатуре: раскладка дождалась нажатия; вернулся в поле — осталась короткой; `click` не пришёл — сменилась сама", ч.get("нажатие"), [266, 0, 266, 0])
     eq("В13 нажал «назад» при клавиатуре: чата уже нет, и менять в нём нечего", ч.get("назад"), "цел")
     eq("В10 раздел закрыли — приложению сказано, подписи сняты", ч.get("выход"), [{"own": False}, []])
@@ -342,7 +343,9 @@ def порчи():
         ("чат: нажатие не дошло, а раскладка короткая", С, "late=setTimeout(leave)", "late=1"),
         ("чат: вернулся в поле, а раскладка высокая", С, "if(!typing(shadow.activeElement))toTall()", "toTall()"),
         ("чат закрыли, а раскладку меняем", С, "  if(!main())lift=0 ", "  "),
-        ("рамка ленты накрыла поле", С, '<div part="feed"><slot name="feed"></slot></div><slot></slot>', '<slot></slot><div part="feed"><slot name="feed"></slot></div>'),
+        ("чат: собран заново, а подъём прежний", С, "anew(){lift=0;share=1}", "anew(){share=1}"),
+        ("край снизу накрыл поле", "вид", "{display:none;position:absolute;left:0;right:0;pointer-events:none}", "{display:none;position:absolute;left:0;right:0}"),
+        ("распорка накрыла ленту", "вид", "min-height:0;visibility:hidden;pointer-events:none}", "min-height:0;visibility:hidden}"),
         ("подвал не поднят, когда клавиатура встала", К, "if(holds && cur) raise(high);\n      if(holds) home()", "if(holds) home()"),
         ("подвал прыгает раньше клавиатуры", К, "      pad(p);\n      scroll(p.sc, p.to, high - before, high);", "      raise(high); pad(p);\n      scroll(p.sc, p.to, high - before, high);"),
         ("отпустили — подвал ещё наверху", К, "      watch(null);\n      raise(0);\n      keep();", "      watch(null);\n      keep();"),
@@ -392,10 +395,8 @@ def прогон(тексты, порчен=""):
             print(("  ok   " if вышло == надо else "  FAIL ") + имя + ("" if вышло == надо else f"\n         вышло {вышло}\n         надо  {надо}"))
         if вышло != надо:
             провалы.append(имя)
-    if not порчен:
+    if порчен != "связка":                       # её порчу А8 поймал бы всегда: в сборке прежний код
         договор(eq, тексты)
-    elif порчен == "клавиатура":
-        договор(eq, {**тексты})
     o, ошибка = исполнить(тексты)
     if ошибка:
         return провалы, "прогон упал: " + ошибка

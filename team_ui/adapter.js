@@ -239,10 +239,10 @@ function makeWire({api,headers,awake,dress}){
    return call('/api/team/action',{body,keepalive:gone})
   },
   blob:fileOf,
-  // round — видеосообщение («кружок»): сервер сам читает из файла кадр и длительность.
+  // round — видеосообщение («кружок»): сервер сам читает из файла кадр и длительность. w и h — размер снимка.
   upload:(room,file,voice,duration,round=false)=>call('/api/team/upload',{raw:file,wait:150000,
    head:{'Content-Type':'application/octet-stream','X-Team-File':encodeURIComponent(JSON.stringify(
-    {room,name:goodName(file.name),mime:file.type||'',duration:Number(duration)||0,voice:!!voice,...(round?{round:true}:{})}))}})
+    {room,name:goodName(file.name),mime:file.type||'',duration:Number(duration)||0,voice:!!voice,...(round?{round:true}:{}),w:file.w,h:file.h}))}})
  }
  return {service,last:()=>last,poke:()=>wakeUp?.()}
 }
@@ -250,6 +250,38 @@ function makeWire({api,headers,awake,dress}){
 // ── раздел на странице ───────────────────────────────────────────────────────
 let made=null
 function mount(opts){return made||(made=instance(opts||{}))}
+// ── чат во весь экран ──
+// Переписка идёт под шапкой и под полем ввода до краёв экрана, края её гасят (host.css). Сколько занимают верх и низ, мерит
+// распорка между ними, на столько же лента отступает внутри себя. Распорка и края стоят в тени main: содержимое чата пакет
+// пересобирает, а они остаются.
+function stretch(room){
+ if(!room||room.shadowRoot)return
+ room.attachShadow({mode:'open'}).innerHTML='<style>::slotted(*){order:2}::slotted(:is(header,.pinBar,.batchHead,.tsTop)){order:0}</style>'+
+  ['mid','haze','up','down'].map(name=>'<div part="'+name+'"></div>').join('')+'<slot></slot>'
+ const mid=room.shadowRoot.querySelector('[part=mid]'),px=x=>Math.round(x*100)/100
+ let head,foot,rest=0
+ function fit(){
+  const feed=room.querySelector(':scope>.feed')
+  if(!feed)return
+  const all=room.getBoundingClientRect(),free=mid.getBoundingClientRect(),own=getComputedStyle(room)
+  const up=px(free.top-all.top-parseFloat(own.paddingTop)),low=px(all.bottom-free.bottom-parseFloat(own.paddingBottom))
+  if(up===head&&low===foot)return
+  // Переписка стоит на месте: у конца — у конца, а выше — там же, где была.
+  const end=feed.scrollHeight-feed.clientHeight-feed.scrollTop<2,by=head===undefined?0:up-head
+  room.style.setProperty('--head',up+'px');room.style.setProperty('--foot',low+'px')
+  head=up;foot=low
+  if(end)feed.scrollTop=feed.scrollHeight
+  else if(by){rest+=by;const step=Math.trunc(rest);feed.scrollTop+=step;rest-=step}  // прокрутка — целые точки: доли копим
+ }
+ new ResizeObserver(fit).observe(mid)
+ return fit
+}
+// Что видно из ленты между шапкой и полем: сама она стоит и под ними.
+function openPart(feed){
+ const box=feed.getBoundingClientRect(),own=getComputedStyle(feed)
+ const top=box.top+(parseFloat(own.scrollPaddingTop)||0),bottom=box.bottom-(parseFloat(own.scrollPaddingBottom)||0)
+ return {left:box.left,right:box.right,width:box.width,top,bottom,height:bottom-top}
+}
 // ── клавиатура в приложении на айфоне ──
 // Приложение страницу не сжимает: клавиатура ложится поверх, а низ раздела поднимается за ней.
 // Чат ведёт само приложение: оно двигает слои ленты и поля одним кадром с клавиатурой. Раскладок у чата две: высокая, без
@@ -265,15 +297,6 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
  const px=x=>Math.round(x*100)/100
 
  // ── чат ──
- // Лента прокручивается сама, поэтому обрезает её у шапки неподвижная рамка вокруг: в дереве пакета её нет, она в тени main.
- // Рамка — первой: место по высоте даёт order, а кто над кем, WebKit решает по дереву. Последней она накрывала поле, и палец
- // попадал в неё.
- function frame(root){
-  const room=root.querySelector('main')
-  if(!room||room.shadowRoot)return
-  room.attachShadow({mode:'open'}).innerHTML='<style>::slotted(*){order:2}::slotted(:is(header,.pinBar,.batchHead,.tsTop)){order:0}</style><div part="feed"><slot name="feed"></slot></div><slot></slot>'
-  lift=0;share=1
- }
  const lastTop=f=>f.lastElementChild?.getBoundingClientRect().top||0
  const inset=()=>parseFloat(getComputedStyle(main()).paddingBottom)||0
  function lay(by){
@@ -406,7 +429,8 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
   if(high&&!ride)toShort();else measure()
  })
  return {
-  frame,
+  // Чат собран заново — прежняя раскладка ушла вместе с ним.
+  anew(){lift=0;share=1},
   own(yes){
    app.send('kb',{own:yes})
    hostEl.toggleAttribute('data-rise',yes)
@@ -574,7 +598,8 @@ function instance(opts){
   const root=box.firstChild
   const mine=wire=makeWire({api:()=>String(opts.api?.()||''),headers:()=>opts.headers?.()||{},awake:()=>shown,dress})
   ui=mountTeam(root,wire.service,host)
-  rise?.frame(root)
+  rise?.anew()
+  host.fitRoom=stretch(root.querySelector('main'))
   skeleton(root)
   ui.ready.then(()=>loaded(root,mine))
  }

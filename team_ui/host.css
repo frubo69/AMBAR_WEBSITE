@@ -15,18 +15,132 @@
    вкладок остаются под ней (adapter.js, makeRise). */
 .tmBox.kbOver #amt :is(.overlay,.fdLayer,.profileShade,.profileScreen,.groupProfile,.fePage,.sheetOut){--team-bottom:var(--kb)}
 .tmBox.kbOver #amt :is(.rows,.hubScroll){padding-bottom:calc(var(--kb) + 12px)}
-#amt .room::part(feed){order:1;flex:0 0 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-#amt .room:has(>.feed)::part(feed){flex:1}
+/* Чат во весь экран: переписка идёт под шапкой и под полем ввода до самых краёв, а у краёв её гасит затемнение. Высоту
+   верха и низа — --head и --foot — мерит adapter.js (stretch); места и доли темноты сняты с телеграма на айфоне. */
+/* clip, а не hidden: край снизу выступает за чат, и показ кружка или правка сообщения прокрутили бы весь чат вместе с шапкой. */
+#amt .room{--up:calc(var(--team-top) + var(--head,65px));--low:calc(var(--team-bottom) + var(--foot,65px));--edge:0 0 0;overflow:clip}
+#amt .room[data-wallpaper$="-day"]{--edge:255 255 255}
+#amt .room::part(mid){order:1;grid-area:2/1;flex:0 0 0;min-height:0;visibility:hidden;pointer-events:none}
+#amt .room:has(>.feed)::part(mid){flex:1}
+/* #amt дважды — чтобы быть старше правил пакета о той же ленте: отступы у неё теперь одни на все случаи. */
+#amt#amt .room>.feed{
+ position:absolute;inset:0;grid-area:auto;--send-space:0px;--after:11px;scroll-padding:var(--up) 0 var(--low);
+ padding-top:calc(8px + var(--up));padding-bottom:calc(var(--after) + var(--low));
+ -webkit-mask-image:none;mask-image:none;clip-path:none
+}
+#amt#amt .tsActive>.feed:has(.tsCurrent){--after:calc(var(--ts-size) * 2 + 19px)}
+@media(prefers-reduced-motion:no-preference){#amt#amt .room:not(:has(>.themeStage))>.feed{transition:opacity .2s,filter .2s}}
+/* Кто над кем: лента, край снизу, поле; отправляемое сообщение взлетает из поля поверх него; край сверху и шапка — над всеми. */
+#amt .room>:is(footer,.batch,.tsBottom){position:relative;z-index:2}
+#amt .room>.feed:has(>.textArriving){z-index:3}
+/* Рассыпается то, что удалили, прямо над лентой: под затемнением и под полем, как и сама лента. */
+#amt .room>.dissolveLayer{z-index:0}
+#amt .room>:is(header,.pinBar,.batchHead,.tsTop){position:relative;z-index:4}
+#amt .room::part(up),#amt .room::part(haze),#amt .room::part(down){display:none;position:absolute;left:0;right:0;pointer-events:none}
+#amt .room:has(>.feed):not(.tsList)::part(up),#amt .room:has(>.feed):not(.tsList)::part(haze),#amt .room:has(>.feed):not(.tsList)::part(down){display:block}
+#amt .room::part(up){
+ z-index:4;top:0;height:calc(var(--up) + 35px);
+ background:linear-gradient(to top,rgb(var(--edge)/0),rgb(var(--edge)/.008) 6px,rgb(var(--edge)/.02) 13px,rgb(var(--edge)/.045) 20px,
+  rgb(var(--edge)/.09) 26px,rgb(var(--edge)/.17) 33px,rgb(var(--edge)/.3) 40px,rgb(var(--edge)/.42) 46px,rgb(var(--edge)/.55) 53px,
+  rgb(var(--edge)/.64) 60px,rgb(var(--edge)/.69) 66px,rgb(var(--edge)/.73) 73px,rgb(var(--edge)/.75) 81px)
+}
+/* Под полем край продолжен вниз: у клавиатуры углы круглые, и за ними не должно быть светлее. Сама она просвечивает, поэтому
+   под ней край сплошной: иначе в конце её движения фон клавиш менял бы цвет одним кадром. */
+#amt .room::part(down){
+ z-index:1;bottom:-60px;height:calc(var(--low) + 73px);
+ background:linear-gradient(rgb(var(--edge)/0),rgb(var(--edge)/.03) 8px,rgb(var(--edge)/.055) 14px,rgb(var(--edge)/.16) 20px,
+  rgb(var(--edge)/.3) 25px,rgb(var(--edge)/.43) 31px,rgb(var(--edge)/.57) 37px,rgb(var(--edge)/.68) 43px,rgb(var(--edge)/.73) 54px,
+  rgb(var(--edge)/.75) 60px,rgb(var(--edge)/.75) calc(100% - 30px - var(--lifted,0)*1000000px),rgb(var(--edge)) calc(100% - 20px - var(--lifted,0)*1000000px))
+}
+#amt .room:has(>.themeStage)::part(down){opacity:0}
+#amt .room>footer,#amt .room[data-wallpaper]>footer{background:none}
+/* Кнопки у краёв — стекло: сквозь них видно переписку. Само стекло — отдельная подложка: под курсором и живым значком
+   айфон оставлял бы от него прямоугольный шов. --pane-solid — то же стекло сплошным: им начинает шторку приложение. */
+#amt .room{
+ --pane:#252429f0;--pane-held:#3a3940;--pane-solid:#29282d;--pane-look:none;--haze:none;--murk:rgb(var(--edge)/.55);
+ --pane-rim:inset 0 .6px .4px #ffffff4a,inset 0 -.6px .4px #ffffff40,inset 0 0 3px #ffffff12
+}
+#amt .room[data-wallpaper$="-day"]{--pane:#fffffff0;--pane-held:#e4e6ec;--pane-solid:#fbfbfd;--pane-rim:0 1px 5px #25488620,inset 0 0 0 .6px #8f97a13d}
+#amt#amt .room :is(header>.glass,.toBottom,.pinBar,.batchHead>*,.batch>*,.tsTop .glass,.tsBottom .glass,.compose>.glass){background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;isolation:isolate}
+#amt#amt .room :is(header>.glass,.toBottom,.pinBar,.batchHead>*,.batch>*,.tsTop .glass,.tsBottom .glass,.compose>.glass):not(.toBottom){position:relative}
+#amt#amt .room :is(header>.glass,.toBottom,.pinBar,.batchHead>*,.batch>*,.tsTop .glass,.tsBottom .glass,.compose>.glass)::before{
+ content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;transition:background-color .2s;
+ background:var(--pane);box-shadow:var(--pane-rim);-webkit-backdrop-filter:var(--pane-look);backdrop-filter:var(--pane-look)
+}
+#amt#amt .room :is(header>.glass,.toBottom,.pinBar,.batchHead>*,.batch>*,.tsTop .glass,.tsBottom .glass,.compose>.glass):active{opacity:1;--pane:var(--pane-held)}
+/* Живое размытие — айфону и компьютеру: у недорогого андроида оно съедает плавность прокрутки. Там стекло плотное, а под шапкой
+   вместо размытия темнее (--murk), чтобы строки не спорили с именем. */
+@supports (-webkit-touch-callout:none){
+ #amt .room{--pane:#ffffff24;--pane-held:#ffffff42;--pane-look:blur(4px);--haze:blur(2px);--murk:none}
+ #amt .room[data-wallpaper$="-day"]{--pane:#ffffffb0;--pane-held:#ffffffe0}
+}
+@media (hover:hover) and (pointer:fine){
+ #amt .room{--pane:#ffffff24;--pane-held:#ffffff42;--pane-look:blur(4px);--haze:blur(2px);--murk:none}
+ #amt .room[data-wallpaper$="-day"]{--pane:#ffffffb0;--pane-held:#ffffffe0}
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #amt .room,#amt .room[data-wallpaper$="-day"]{--pane:var(--pane-solid);--pane-look:none;--haze:none;--murk:rgb(var(--edge)/.55)}
+}
+#amt .room::part(haze){
+ z-index:4;top:0;height:calc(var(--up) - 14px);background:var(--murk);-webkit-backdrop-filter:var(--haze);backdrop-filter:var(--haze);
+ -webkit-mask-image:linear-gradient(to top,transparent,#000 20px);mask-image:linear-gradient(to top,transparent,#000 20px)
+}
+/* Кнопка «вниз» висит над самой перепиской, где затемнения нет: стекло под ней темнее, стрелка видна и на светлом снимке. */
+#amt#amt .room>.toBottom{--pane:#1d1c21a8;--pane-held:#35343bc0}
+#amt#amt .room[data-wallpaper$="-day"]>.toBottom{--pane:#ffffffd0;--pane-held:#ffffff}
+/* Снимок — в край пузыря, как в телеграме: вместо рамки линия в точку. Подпись и время — под ним в одну строку, без подписи
+   время лежит на самом снимке. --a…--d — углы пузыря по часовой стрелке, у снимка они на точку меньше. */
+#amt .bub.snap{--a:16px;--b:16px;--c:16px;--d:16px}
+#amt .line:not(.self):not(.start)>.bub.snap{--a:8px}
+#amt .line:not(.self):not(.tail)>.bub.snap{--d:8px}
+#amt .line.self:not(.start)>.bub.snap{--b:8px}
+#amt .line.self:not(.tail)>.bub.snap{--c:8px}
+#amt#amt .bub.snap{width:auto;min-width:172px;max-width:min(90%,302px);padding:1px 10px 7px;border-radius:var(--a) var(--b) var(--c) var(--d)}
+#amt#amt .bub.snap.over{padding-bottom:1px}
+#amt#amt .bub.snap:has(>.mosaic){width:min(90%,302px)}
+#amt#amt .snap>:is(.media,.mosaic){
+ width:calc(100% + 18px);max-width:none;height:auto;margin:0 -9px 10px;overflow:hidden;
+ border-radius:calc(var(--a) - 1px) calc(var(--b) - 1px) 0 0
+}
+#amt#amt .snap.over>:is(.media,.mosaic){margin-bottom:0;border-radius:calc(var(--a) - 1px) calc(var(--b) - 1px) calc(var(--c) - 1px) calc(var(--d) - 1px)}
+#amt#amt .snap>:is(.author,.forwarded,.quote)~:is(.media,.mosaic){border-top-left-radius:0;border-top-right-radius:0}
+#amt#amt .snap>:is(.media,.mosaic):has(+.messageMeta){margin-bottom:6px}
+#amt .snap .mosaic{gap:1px}
+#amt .snap .media{color:#fff}
+/* Подложка видна, пока фото едет, и на точку меньше него: край снимка округляется до пикселя не всегда так же, как край плитки,
+   и вровень она выглядывала бы из-под готового фото тёмной чертой. */
+#amt .snap:not(.video) .media{background:linear-gradient(#100e18aa,#100e18aa) center/calc(100% - 2px) calc(100% - 2px) no-repeat}
+#amt .snap>.media:active{transform:none;opacity:.9}
+/* Размер снимка известен до загрузки: --w и --h ставит letters.js. Пузырь шире — по бокам он же, размытый. */
+#amt#amt .snap>.media>img,#amt .snap.video>.media::before{
+ position:relative;flex:0 1 auto;width:calc(var(--w) * 1px);max-width:100%;height:auto;aspect-ratio:var(--w)/var(--h);color:transparent
+}
+#amt .snap.video>.media::before{content:""}
+#amt .snap.video>.media>svg{position:absolute;inset:0;margin:auto}
+#amt .snap>.media>canvas{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);object-fit:cover}
+#amt#amt .snap>.author{margin:6px 0 5px}
+#amt#amt .snap>.forwarded{margin:7px 0 6px;padding:0}
+#amt#amt .snap>.quote{margin:9px 0}
+#amt#amt .snap>.author+:is(.quote,.forwarded){margin-top:0}
+#amt#amt .snap>.forwarded+.quote{margin-top:0}
+#amt#amt .snap>.words{display:inline;padding:0}
+#amt#amt .snap>time{margin:9px 0 -3px 6px}
+#amt#amt .snap>.messageMeta{margin:6px 0 0}
+#amt#amt .snap>.media+.messageMeta,#amt#amt .snap>.mosaic+.messageMeta{margin-top:0}
+#amt#amt .snap.over>time{
+ position:absolute;right:7px;bottom:7px;height:19px;margin:0;padding:2px 7px;border-radius:10px;
+ background:#0000004d;color:#fff;pointer-events:none
+}
+#amt#amt .snap.over>time svg{color:inherit}
 /* Слои чата, которые ведёт приложение. Картинку такая матрица не меняет, но приложение её читает: .007 — метка, рядом
    доля пути, ниже — насколько раскладка уже поднята, в миллионных. */
-:host([data-rise]) #amt .room>:is(.feed,footer,.toBottom,.batch,.tsBottom){transform:translateZ(0)}
-:host([data-rise]) #amt .room:not(.kbStay)>:is(footer,.toBottom,.batch,.tsBottom){transform:matrix3d(1,0,0,0,0,1,0,0,.007,1,1,0,0,0,var(--lifted,0),1)}
+:host([data-rise]) #amt .room>:is(.feed,footer,.toBottom,.batch,.tsBottom),:host([data-rise]) #amt .room::part(down){transform:translateZ(0)}
+:host([data-rise]) #amt .room:not(.kbStay)>:is(footer,.toBottom,.batch,.tsBottom),:host([data-rise]) #amt .room:not(.kbStay)::part(down){transform:matrix3d(1,0,0,0,0,1,0,0,.007,1,1,0,0,0,var(--lifted,0),1)}
 /* Кнопка меняла бы подпись плавно, а место — сразу. */
 :host([data-rise]) #amt .room>.toBottom{transition-property:opacity,background-color}
-:host([data-rise]) #amt .room:not(.kbStay)>.feed{transform:matrix3d(1,0,0,0,0,1,0,0,.007,var(--share,1),1,0,0,0,var(--lifted,0),1)}
-/* Верхний край ленты стоит у шапки, нижний едет с ней; рамка продолжена вниз, чтобы не срезать строки по дороге. */
-:host([data-rise]) #amt .room>.feed{-webkit-mask-image:linear-gradient(#000 calc(100% - 5px),transparent);mask-image:linear-gradient(#000 calc(100% - 5px),transparent)}
-:host([data-rise]) #amt .room::part(feed){-webkit-mask-image:linear-gradient(transparent,#000 10px);padding-bottom:60vh;margin-bottom:-60vh}
+:host([data-rise]) #amt#amt .room:not(.kbStay)>.feed{transform:matrix3d(1,0,0,0,0,1,0,0,.007,var(--share,1),1,0,0,0,var(--lifted,0),1)}
+/* Подбирают тему — лента поднимается над окном тем, как и вне приложения. */
+:host([data-rise]) #amt#amt .themeEditing>.feed{transform:translateY(calc(-1 * var(--themeLift,0px)))}
 #amt{-webkit-touch-callout:none}
 #amt :is(.words,.transcript,.shTranscript){-webkit-touch-callout:default}
 
@@ -37,10 +151,10 @@
 @media (max-height:490px){#amt .overlay{padding-top:calc(5px + var(--team-top));padding-bottom:calc(5px + var(--team-bottom))}}
 #amt .eraseSheet{bottom:max(10px,var(--team-bottom))}
 
-/* «К последним сообщениям» стоит над полем ввода, а не заходит на микрофон на полосу «домой». */
-#amt .toBottom{bottom:calc(88px + var(--team-bottom))}
-/* Удаляемый альбом рассыпается в своём размере: правило ширины альбома в ленте его ужимало. */
-#amt .dissolveLayer .dustSource .bub.image:has(.mosaic){width:100%;max-width:none}
+/* «К последним сообщениям» стоит над полем ввода, сколько бы строк в нём ни было. */
+#amt .toBottom{bottom:calc(var(--low) + 23px)}
+/* Удаляемое фото рассыпается в своём размере: доли ширины ленты его ужимали бы. */
+#amt#amt .dissolveLayer .dustSource>.bub.snap{width:100%;max-width:none;min-width:0}
 
 /* Не ушло — красный знак у чата в списке. */
 #amt .swipeRow .chatRow time .tmFailed{color:#ff6b6b}

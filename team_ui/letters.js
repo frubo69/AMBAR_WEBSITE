@@ -23,8 +23,11 @@
  function post(input,text){
    const r=room(),list=fileDraft&&(fileDraft.photos||[fileDraft])
    const item={key:++letterSerial,actor:me,rid:id,since:r.since?.[me],nonce:uid(),text,reply,ts:Math.max(Date.now(),r.messages.at(-1)?.ts||0),state:'waiting',
-     after:r.messages.at(-1)?.id||0,files:list&&list.map(({file})=>({file,remote:null,look:{id:'n'+(++letterSerial),
-       name:file.name,mime:file.type,size:file.size,local:file.type.startsWith('image/')?URL.createObjectURL(file):''}}))}
+     after:r.messages.at(-1)?.id||0,files:list&&list.map(({file})=>{
+       file.gone=true
+       return {file,remote:null,look:{id:'n'+(++letterSerial),name:file.name,mime:file.type,size:file.size,w:file.w,h:file.h,pic:file.pic,
+         local:file.pic?.src||(file.type.startsWith('image/')?URL.createObjectURL(file):'')}}
+     })}
    haptic('light');presence.idle()
    if(!list)sendOrigin=rememberSend(input,text)
    unsent.set(item.key,item)
@@ -63,6 +66,7 @@
      try{
        for(const f of item.files||[])if(!f.remote&&live()){
          f.file=await slim(f.file)
+         await gauge(f.file)
          f.remote=await service.upload(item.rid,f.file,false,0,false)
        }
        if(!live())return
@@ -93,7 +97,10 @@
      for(const m of real){claimed.add(m.id);confirmed.set(m.id,null)}
      if(real.length&&id===r.id){
        landed.set('m'+real[0].id,'mn'+item.key)
-       for(const f of item.files||[])if(f.look.local&&f.remote&&!blobUrls.has(f.remote.id)){blobUrls.set(f.remote.id,f.look.local);f.look.local=''}
+       for(const f of item.files||[]){
+         if(f.look.local&&f.remote&&!blobUrls.has(f.remote.id)){blobUrls.set(f.remote.id,f.look.local);f.look.local=''}
+         if(f.look.w&&f.remote)shotSizes.set(f.remote.id,[f.look.w,f.look.h])
+       }
      }
      forgetLetter(item)
    }
@@ -104,16 +111,19 @@
  // человек уже нажал «Отправить» там.
  let parcel=null
  const clipAt=()=>{const b=$('.plus')?.getBoundingClientRect();return b&&{x:b.left,y:b.top,w:b.width,h:b.height}}
+ // Стекло скрепки просвечивает, а шторка растёт из неё сплошной: приложению нужен цвет вида rgb().
+ const solid=hex=>'rgb('+hex.trim().slice(1).match(/../g).map(x=>parseInt(x,16)).join(', ')+')'
  function openTray(){
    const field=$('.upload'),input=$('.entry')
    if(!host.tray||!field)return false
    if(modal||editing||rec?.active())return true
    parcel={rid:id,was:input.value,text:input.value}
    host.tray.on=trayed
-   // Своей скрепки страница больше не показывает: из неё уже растёт шторка.
+   // Своей скрепки страница больше не показывает: из неё уже растёт шторка. Стояла клавиатура — низ чата сейчас
+   // поедет, и скрепка едет с ним, пока приложение не скажет, что шторка поднялась.
    const plus=$('.plus'),look=getComputedStyle(plus)
-   host.tray.open(clipAt(),input.value,look.backgroundColor,look.color)
-   plus.style.visibility='hidden'
+   host.tray.open(clipAt(),input.value,solid(look.getPropertyValue('--pane-solid')),look.color)
+   if(!input.matches(':focus'))plus.style.visibility='hidden'
    input.blur()
    field.multiple=true;field.accept='';field.click()
    return true
@@ -130,10 +140,13 @@
    if(id===rid&&input&&d.text!==was){input.value=d.text;fit();remember()}
  }
  function leaveTray(){if(parcel){parcel=null;host.tray.close()}}
- function sendPicked(files){
-   const {rid,text}=parcel,input=$('.entry')
+ async function sendPicked(files){
+   const {rid,text}=parcel,actor=me
    parcel=null
-   if(destroyed||!input||id!==rid)return
+   const left={dots:25e6}
+   await Promise.race([Promise.all(files.map(f=>ripen(f,left))),new Promise(done=>setTimeout(done,250))])
+   const input=$('.entry')
+   if(destroyed||!input||id!==rid||me!==actor)return
    const fits=f=>f.size&&f.size<=10*1024*1024,good=files.filter(fits),photos=good.filter(f=>f.type.startsWith('image/'))
    if(good.length<files.length)announce('Файл больше 10 МБ не отправлен')
    if(!good.length){input.value=text;fit();remember();return}
@@ -170,6 +183,75 @@
    finally{URL.revokeObjectURL(url)}
    if(file.size>10*1024*1024)throw Object.assign(Error('Фото слишком тяжёлое'),{status:413})
    return file
+ }
+ // ── снимок в пузыре ──
+ // Снимок виден целиком, не больше 300×380 точек, как в телеграме. Размер его присылает сервер: место готово до снимка, и лента
+ // не прыгает. У прежних фото размера нет — страница узнаёт его сама, когда загрузит, и помнит, пока раздел живёт.
+ const shotSizes=new Map()
+ function shotFrame(f){
+   const [w,h]=f.w&&f.h?[f.w,f.h]:shotSizes.get(f.id)||(type(f)==='video'?[1280,720]:[1200,1600])
+   const k=Math.min(300/w,380/h,Math.max(.5,170/w))
+   return 'style="--w:'+Math.max(1,Math.round(w*k))+';--h:'+Math.max(74,Math.round(h*k))+'"'
+ }
+ const pictureSize=url=>new Promise((done,fail)=>{
+   const pic=new Image()
+   pic.onload=()=>pic.naturalWidth?done([pic.naturalWidth,pic.naturalHeight]):fail();pic.onerror=fail;pic.src=url
+ })
+ const filmSize=url=>new Promise((done,fail)=>{
+   const film=document.createElement('video')
+   film.muted=film.playsInline=true;film.preload='metadata'
+   film.onloadedmetadata=()=>film.videoWidth?done([film.videoWidth,film.videoHeight]):fail();film.onerror=fail;film.src=url
+ })
+ // Размер выбранного файла: с ним он встаёт в ленту и уходит на сервер. Не вышло — уйдёт и без размера.
+ async function gauge(file){
+   const film=file.type.startsWith('video/')
+   if(file.w||!film&&!file.type.startsWith('image/'))return
+   const url=URL.createObjectURL(file)
+   try{[file.w,file.h]=await Promise.race([(film?filmSize:pictureSize)(url),new Promise((_,fail)=>setTimeout(fail,2000))])}catch{}
+   URL.revokeObjectURL(url)
+ }
+ // Снимок из шторки раскрываем до того, как он встанет в ленту: иначе первый кадр пузыря пустой. Раскрытый занимает в памяти
+ // по четыре байта на точку, поэтому на всю посылку — не больше ста мегабайт; остальные браузер раскроет сам, чуть позже.
+ async function ripen(file,left){
+   if(!file.type.startsWith('image/'))return gauge(file)
+   const pic=new Image(),url=URL.createObjectURL(file)
+   try{
+     await new Promise((done,fail)=>{pic.onload=done;pic.onerror=fail;pic.src=url})
+     file.w=pic.naturalWidth;file.h=pic.naturalHeight
+     const dots=file.w*file.h
+     if(dots<=left.dots){left.dots-=dots;await pic.decode()}
+     if(!file.gone)return file.pic=pic
+   }catch{}
+   URL.revokeObjectURL(url)
+ }
+ // Первое фото альбома стоймя или вширь — плитка другая. Размер известен — ставим её сразу, а не когда фото загрузится.
+ function leadShape(photos){
+   const f=photos[0].file,[w,h]=f.w&&f.h?[f.w,f.h]:shotSizes.get(f.id)||[1,1]
+   return photos.length>4?'':w/h<.84?' portraitLead':w/h>1.72?' wideLead':''
+ }
+ let reframing=0
+ async function learnShot(f,url){
+   if(!f||f.w||shotSizes.has(f.id))return
+   const before=shotFrame(f),size=await pictureSize(url).catch(()=>null)
+   if(!size||shotSizes.has(f.id))return
+   shotSizes.set(f.id,size)
+   for(const old of shotSizes.keys()){if(shotSizes.size<=500)break;shotSizes.delete(old)}
+   if(shotFrame(f)===before||reframing)return
+   reframing=setTimeout(()=>{reframing=0;if(!destroyed&&room())paint()},0)
+ }
+ // Пузырь бывает шире снимка — из-за подписи или ответа. По бокам тогда сам снимок, размытый: рисуем его крошечным и растягиваем.
+ function shotSides(img){
+   const media=img.parentElement,bub=media?.parentElement
+   if(!bub?.matches('.snap')||$('canvas',media))return
+   if(!$$(':scope>:is(.author,.forwarded,.quote,.words,.messageMeta)',bub).length&&+media.style.getPropertyValue('--w')>=170)return
+   const draw=()=>{
+     if(!img.naturalWidth||img.parentElement!==media||$('canvas',media))return
+     const blur=document.createElement('canvas'),ink=blur.getContext('2d')
+     blur.width=16;blur.height=Math.max(1,Math.min(48,Math.round(16*img.naturalHeight/img.naturalWidth)))
+     ink.imageSmoothingQuality='high';ink.drawImage(img,0,0,blur.width,blur.height)
+     media.prepend(blur)
+   }
+   if(img.complete&&img.naturalWidth)draw();else img.addEventListener('load',draw,{once:true})
  }
  // Лента по строкам. Пакет на каждую перемену собирал её заново: фото мигали, движение обрывалось.
  // Строка, которая не изменилась, остаётся тем же узлом; изменилась — новая продолжает с того же места.

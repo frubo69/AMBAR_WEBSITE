@@ -33,7 +33,9 @@ ChatGPT «AMBAR Team Messenger», 30 дек 2026; «AMBAR Team Update», «AMBAR
      удаление у всех с рассыпанием, запись без ожидания, просмотр фото, папки с середины строки;
      отправка без ожидания — текст и вложения встают в ленту сразу, уходят своими очередями и доезжают
      ровно один раз; большое фото уменьшается до отправки; лента меняется по строкам: что не
-     изменилось, то не пересобирается; назад из папок — ровно на шаг.
+     изменилось, то не пересобирается; назад из папок — ровно на шаг; чат во весь экран: сколько
+     занимают шапка и поле, что при этом с прокруткой; место под снимок готово до него самого; скрепка
+     в приложении на айфоне: что уходит шторке, что возвращается и чем становится выбранное.
   Е. Порчи. Поймана — только провалом пункта, а не тем, что прогон упал: порча оставляет код
      разбираемым, сорванный сценарий — не поимка.
 
@@ -106,7 +108,26 @@ import test_calls_ui as Т                                            # noqa: E4
     "кружок в прежней строке не начинается сначала":
         "     if(old===key){if(playingRound===key)updateRound(key);roundObserver?roundObserver.observe(key):previewRound(key,true);continue}\n",
     "не ушло — красный знак у чата в списке": "<time>'+(m?.letter?.state==='error'?FAILED:tick(r,m))+esc(when)",
-    "раздел убран — снимки неотправленного не держим": "   for(const item of unsent.values())forgetLetter(item)\n   attachment?",
+    "раздел убран — снимки неотправленного не держим": "   for(const item of unsent.values())forgetLetter(item)\n",
+    "раздел убран — шторка приложения закрыта": "forgetLetter(item)\n   leaveTray()\n",
+    "ушёл из чата — шторка приложения закрыта": "   if(sending||destroyed)return\n   leaveTray()\n",
+    "скрепка в приложении открывает его шторку, без него — нашу": "   case 'plus':openTray()||openAttach();break\n",
+    "выбранное в шторке приложения уходит сразу": "node.value='';parcel?sendPicked(files):choosePhotos(files)}",
+    "сколько занимают шапка и поле, меряем тем же кадром": "  host.fitRoom?.()\n  if(down)bottom()\n }\n function renderRef(){",
+    "к сообщению — туда, где его видно, а не под шапку": "const feed=$('.feed'),box=openPart(feed)\n   let focus=n",
+    "найденное видно, а не под шапкой": "     const box=openPart(s.feed)\n",
+    "лента сменилась — строка у самой шапки стоит на месте": "edge=openPart(feed).top\n",
+    "размер выбранного файла узнаём сразу": "gauge(f);fileDraft={file:f,voice,duration,round};",
+    "место под снимок готово до него": "'media',shotFrame(f))",
+    "снимок и ролик — в край пузыря, кружок — сам по себе": "   const shot=kind==='image'||kind==='video'&&!m.file.round\n",
+    "без подписи и реакций время лежит на снимке": "${shot?m.text||reacts?' snap':' snap over':''}",
+    "чат сам не прокручивается: край снизу за него выступает": "--edge:0 0 0;overflow:clip}",
+    "лента — от края до края экрана": "position:absolute;inset:0;grid-area:auto;--send-space:0px;",
+    "где размытия нет, под шапкой темнее": "--haze:none;--murk:rgb(var(--edge)/.55);\\n --pane-rim",
+    "снимок без рамки: линия в точку": "padding:1px 10px 7px;border-radius:var(--a)",
+    "подложка из-под готового снимка не выглядывает": "center/calc(100% - 2px) calc(100% - 2px) no-repeat}",
+    "удалённый снимок рассыпается в своём размере": "#amt#amt .dissolveLayer .dustSource>.bub.snap{width:100%;max-width:none;min-width:0}",
+    "и под полем ввода, а не поверх": "#amt .room>.dissolveLayer{z-index:0}",
     "рассыпается снимок размером с экранный": "     const small=dustSample(el,area,dpr),{width,height}=small\n",
     "строки, которых не было на экране, едут вместе с соседними": "     for(const [line,delta] of dustShift(rows,tops)){\n",
     "запись — до десяти мегабайт": "   if(!file.size||file.size>10*1024*1024)return announce('Запись должна быть до 10 МБ')\n",
@@ -276,6 +297,7 @@ def страницы(eq, тексты):
     eq("Б8 водитель: раздел над листами, под новым заказом, вызовом и скрытым режимом",
        0 < слой(вд, ".sheet") < 150 < слой(вд, "#ambarTeam") < слой(вд, ".inc")
        < слой(вд, "#ambarCalls[data-mode=page],#ambarCalls[data-mode=call]") < слой(вд, ".pnc"), True)
+    eq("Б8а STAR: тень спрятанной шторки «Бутылка» на открытый раздел не ложится", st.count("\nhtml.team-open .scan-info:not(.on){box-shadow:none}\n"), 1)
     eq("Б9 оператор: открытый раздел — открытое окно для панели", '#ambarTeam[data-open="1"]' in Т._тело(оп, "_busy"), True)
 
     бывший = Т._тело(вд, "goneSet")
@@ -601,12 +623,12 @@ const часть = f => ЧАСТИ.push(f);
     await s.blob({id: 'ф2'}); await s.blob({id: 'ф3'}); await new Promise(r => setImmediate(r)); await s.blob({id: 'ф3'}); const три = LOG.length; await s.blob({id: 'ф1'});
     out['файл — один раз, пока помещается в память'] = [сбой[2], раз, три, LOG.length, LOG[1].url, LOG[1].method, (await беда(s.blob(null)))[2]]; });
 
-  часть(async () => { const {s, LOG, ЖДУТ} = провод([ответ({id: 'f'}), ответ({id: 'f'}), ответ({id: 'f'})]), файл = {name: 'сх/ема\u202e.png', type: 'image/png'};
+  часть(async () => { const {s, LOG, ЖДУТ} = провод([ответ({id: 'f'}), ответ({id: 'f'}), ответ({id: 'f'})]), файл = {name: 'сх/ема\u202e.png', type: 'image/png', w: 1200, h: 800};
     await s.upload('a', файл, false); await s.upload('a', {name: 'я'.repeat(300) + '.webm', type: ''}, true, 3.5);
     await s.upload('a', {name: 'round.webm', type: 'video/webm'}, false, 7.4, true);
     const h = i => JSON.parse(decodeURIComponent(LOG[i].headers['X-Team-File']));
     out['загрузка'] = [LOG[0].url, LOG[0].method, LOG[0].body === файл, LOG[0].headers['Content-Type'], LOG[0].headers.Authorization, h(0), h(1).name.length, h(1).name.slice(-5), h(1).voice, h(1).duration];
-    out['кружок'] = [h(2), 'round' in h(1), ЖДУТ.slice()]; });
+    out['кружок'] = [h(2), ['round', 'w', 'h'].some(k => k in h(1)), ЖДУТ.slice()]; });
 
   // Фото контакта и группы: первый раз — картинкой, дальше сервер называет его меткой «#…».
   часть(async () => { const Ф = 'data:image/jpeg;base64,', люди = (...ещё) => [{id: 'я'}, {id: 'u', contact: {first: 'Тёма', picture: '#м2'}}, ...ещё];
@@ -668,9 +690,9 @@ def сеть(eq, src):
         {"query": "ёлка", "before": 9, "archivedOnly": True}])
     eq("Г13 файл едет один раз, пока помещается в память; сбой не запоминается", o["файл — один раз, пока помещается в память"],
        ["нет сети", 2, 4, 5, "https://сервер/api/team/file/%D1%841", "GET", "Файл недоступен"])
-    eq("Г14 загрузка: байты — телом, имя без путей и обмана, конец имени цел", o["загрузка"],
+    eq("Г14 загрузка: байты — телом, имя без путей и обмана, конец имени цел; размер снимка едет вместе с ним", o["загрузка"],
        ["https://сервер/api/team/upload", "POST", True, "application/octet-stream", "tma ПОДПИСЬ",
-        {"room": "a", "name": "сх_ема_.png", "mime": "image/png", "duration": 0, "voice": False}, 120, ".webm", True, 3.5])
+        {"room": "a", "name": "сх_ема_.png", "mime": "image/png", "duration": 0, "voice": False, "w": 1200, "h": 800}, 120, ".webm", True, 3.5])
     eq("Г15 раздел убран — запросы оборваны, новых нет", o["раздел убран — запросы оборваны, новых нет"], ["AbortError", True, None, "AbortError", 1])
     eq("Г16 кружок уходит кружком, голосовое — без этого признака; на большой файл ждём две с половиной минуты", o["кружок"],
        [{"room": "a", "name": "round.webm", "mime": "video/webm", "duration": 7.4, "voice": False, "round": True}, False, [150000] * 3])
@@ -715,7 +737,7 @@ function узел(имя){
     closest: () => null, matches: () => false, focus(){}, blur(){}, select(){}, setSelectionRange(){}, click(){ e.onclick && e.onclick({detail: 0}); },
     getBoundingClientRect: () => ({left: 0, top: 0, right: 100, bottom: 40, width: 100, height: 40}),
     setPointerCapture(){ e.захватов++; }, play(){ e.paused = false; return Promise.resolve(); }, pause(){ e.paused = true; }, load(){},
-    get innerHTML(){ return e.html; }, set innerHTML(v){ e.html = String(v); },
+    get innerHTML(){ return e.html; }, set innerHTML(v){ e.html = String(v); }, shadowRoot: null, attachShadow(){ return e.shadowRoot = узел('тень'); },
     get firstElementChild(){ return e.querySelector(':первый'); }, get firstChild(){ return e.querySelector(':первый'); }};
   return e;
 }
@@ -746,7 +768,8 @@ function мир(){
     performance: {now: () => сейчас}, setTimeout: (f, ms) => завести(f, ms, false), clearTimeout: снять,
     setInterval: (f, ms) => завести(f, ms, true), clearInterval: снять, matchMedia: () => ({matches: true}), queueMicrotask,
     requestAnimationFrame: () => 0, cancelAnimationFrame(){}, getComputedStyle: () => ({}),
-    addEventListener(){}, removeEventListener(){}, open(...a){ LOG.push(['окно', ...a]); }, innerHeight: 800, innerWidth: 400};
+    addEventListener(){}, removeEventListener(){}, open(...a){ LOG.push(['окно', ...a]); }, innerHeight: 800, innerWidth: 400,
+    ResizeObserver: class { observe(){} unobserve(){} disconnect(){} }};
   ctx.window = ctx; ctx.globalThis = ctx;
   vm.createContext(ctx);
   return {ctx, LOG, идти, документ};
@@ -1135,21 +1158,21 @@ function живой(нач = {}){
   { const t = стол(), f = {mime: 'image/png'}, ряд = xs => t.albumRows(xs).map(x => x.photos ? x.photos.map(p => p.id) : x.id);
     r['лента'] = [ряд([{id: 1, album: 'k', author: 'я', file: f}, {id: 2, album: 'k', author: 'я', file: f}, {id: 3, album: 'k', author: 'он', file: f}, {id: 4, author: 'он', file: f}, {id: 5, album: 'н', author: 'он', file: f}, {id: 6, album: 'н', author: 'он', file: f}]),
       ряд(Array.from({length: 12}, (_, i) => ({id: i, album: 'k', author: 'я', file: f}))).map(x => x.length)];
-    r['плитка'] = [2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => { const h = t.mosaic(Array.from({length: n}, (_, i) => ({id: i}))); const span = [...h.matchAll(/span (\d)/g)].map(x => +x[1]); return [span.length === n, span.reduce((a, b) => a + b, 0) / 6 === +h.match(/--rows:(\d+)/)[1], +h.match(/data-count="(\d+)"/)[1] === n].every(Boolean); }); }
+    r['плитка'] = [2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => { const h = t.mosaic(Array.from({length: n}, (_, i) => ({id: i, file: {id: 'ф' + i}}))); const span = [...h.matchAll(/span (\d)/g)].map(x => +x[1]); return [span.length === n, span.reduce((a, b) => a + b, 0) / 6 === +h.match(/--rows:(\d+)/)[1], +h.match(/data-count="(\d+)"/)[1] === n].every(Boolean); }); }
   out['альбом'] = r; });
 
 // ── отправка без ожидания: текст и вложения встают в ленту сразу ─────────
 часть('письма', async () => { const r = {};
-  const стол = (нач = {}) => { const m = мир(), c = m.ctx, L = [], S = [], слова = [], поле = узел('.entry'), форма = узел('.compose'), корень = узел('root'), ждут = [], забыты = []; let n = 0;
-    c.URL = {createObjectURL: f => 'blob:' + f.name, revokeObjectURL: u => { забыты.push(u); }};
+  const стол = (нач = {}) => { const m = мир(), c = m.ctx, L = [], S = [], слова = [], поле = узел('.entry'), форма = узел('.compose'), корень = узел('root'), ждут = [], держим = new Set(), размеры = []; let n = 0;
+    c.URL = {createObjectURL: f => { let u = 'blob:' + f.name; while(держим.has(u)) u += '+'; держим.add(u); return u; }, revokeObjectURL: u => { держим.delete(u); }};
     Object.assign(c, {$: s => s === '.entry' ? поле : форма, $$: () => [], root: корень, fileDraft: null, nonce: '', reply: null, editing: null, sending: false, busy: false, destroyed: false, me: 'я', id: 'a', sceneGeneration: 1,
       sendOrigin: null, sequence: 1, pendingSync: false, storage: new Map([['a', {text: 'черновик'}]]), history: new Map(), blobUrls: new Map(), landing: null, stopLanding(){},
       db: {rooms: [{id: 'a', messages: [{id: 5, author: 'он', text: 'было', ts: 1}]}, {id: 'b', messages: []}]}, room: () => c.db.rooms.find(x => x.id === c.id), msg: k => c.room().messages.find(x => x.id === +k),
       renderRef(){}, fit(){}, bottom(){}, paint(){ S.push('лента'); }, refreshList(){ S.push('список'); }, remember(){}, uid: () => 'имя' + ++n, haptic: k => { S.push(k); }, presence: {idle(){}}, rememberSend: () => null,
       syncPending(){ S.push('спросить сервер'); }, fail: e => { слова.push(e.message); }, btn: (a, l, t) => '[' + a + ' ' + t + ']', ib: a => '[' + a + ']', icon: x => '[' + x + ']', esc, others: () => [], group: () => false, peer: () => 'он',
-      service: {upload: (rid, f) => { L.push('файл ' + f.name); return нач.файлы ? new Promise((да, нет) => { ждут.push({да: () => да({id: 'id-' + f.name}), нет}); }) : Promise.resolve({id: 'id-' + f.name}); },
+      service: {upload: (rid, f) => { L.push('файл ' + f.name); размеры.push([f.w || 0, f.h || 0]); return нач.файлы ? new Promise((да, нет) => { ждут.push({да: () => да({id: 'id-' + f.name}), нет}); }) : Promise.resolve({id: 'id-' + f.name}); },
         act: x => { L.push([c.performance.now() - 1000, x.room, x.text, x.nonce, x.file || x.files || null]); return нач.сам ? нач.сам(x) : new Promise((да, нет) => { ждут.push({да, нет}); }); }}});
-    const т = {m, c, L, S, слова, поле, ждут, забыты, корень, идти: m.идти, ...взять(m, D.письма, ['submit', 'письмо', 'settle', 'waiting', 'arrived', 'latest', 'tick', 'unsent', 'landed', 'unsentRow', 'slim', 'maxSize'])};
+    const т = {m, c, L, S, слова, поле, ждут, размеры, держим: () => [...держим], корень, идти: m.идти, ...взять(m, D.письма, ['submit', 'письмо', 'settle', 'waiting', 'arrived', 'latest', 'tick', 'unsent', 'landed', 'unsentRow', 'slim', 'maxSize', 'shotSizes'])};
     т.написать = async text => { поле.value = text; т.submit(); await миг(); };
     т.да = i => { if(т.ждут[i]) т.ждут[i].да({}); };
     т.файл = async (имена, text = '') => { const f = имена.map(name => ({file: {name, type: 'image/png', size: 9}})); c.fileDraft = f.length > 1 ? {photos: f, file: f[0].file} : f[0]; await т.написать(text); await миг(); };
@@ -1170,7 +1193,7 @@ function живой(нач = {}){
   { let жив = false; const t = стол({сам: () => жив ? Promise.resolve({}) : обрыв()}); await t.написать('ещё раз'); await t.идти(20000); const до = t.L.length; жив = true; await t.письмо('retryText', '1'); await t.идти(0); r['повторить'] = [t.L.length - до, (t.L.at(-1) || [])[3], t.письма()]; }
   { const t = стол({сам: обрыв}); await t.написать('первое'); await t.написать('второе'); await t.идти(40000); await t.письмо('dropText', '1'); const вернулось = t.поле.value; await t.письмо('dropText', '2'); r['удалить'] = [вернулось, t.поле.value, t.письма()]; }
   { const t = стол(); await t.написать('едет'); await t.письмо('dropText', '1'); r['едущее не удалить'] = t.письма(); }
-  { const t = стол({сам: обрыв}); await t.файл(['ф1']); await t.идти(20000); const k = [...t.unsent.keys()][0]; await t.письмо('dropText', String(k)); r['удалить фото'] = [t.письма(), t.поле.value, t.забыты]; }
+  { const t = стол({сам: обрыв}); await t.файл(['ф1']); await t.идти(20000); const k = [...t.unsent.keys()][0]; await t.письмо('dropText', String(k)); r['удалить фото'] = [t.письма(), t.поле.value, t.держим()]; }
   { const t = стол({сам: обрыв}); await t.написать('само'); await t.идти(20000); const до = t.L.length; t.сошлось([]); await t.идти(0); const тихо = t.L.length - до; t.корень.classList.add('offline'); t.сошлось([]); await t.идти(0); r['связь вернулась'] = [тихо, t.L.length - до]; }
   { const t = стол({сам: отказ(403)}); await t.написать('нельзя'); await t.идти(0); t.корень.classList.add('offline'); t.сошлось([]); await t.идти(0); r['отказ сам не повторяется'] = t.L.length; }
   { const t = стол(); await t.написать('Привет'); r['доехало'] = t.сошлось([моё(5, 'Привет'), моё(6, 'Привет')]); }
@@ -1180,21 +1203,104 @@ function живой(нач = {}){
   { const t = стол(); await t.написать('Привет'); const a = t.сошлось([], 1, {rooms: [{id: 'a', since: {я: 7}, messages: []}]}); await t.написать('Привет'); const b = t.сошлось([], 1, {rooms: []}); await t.написать('Привет'); const c = t.сошлось([], 1, {me: 'другой'}); r['чат очищен, пропал, вошёл другой'] = [a, b, c].map(x => x[0]); }
   { const t = стол(); await t.файл(['ф1', 'ф2', 'ф3'], 'подпись'); await t.идти(0); const снимок = (id, f) => моё(id, id === 6 ? 'подпись' : '', {file: {id: 'id-' + f}, album: 'k'}), два = [снимок(6, 'ф1'), снимок(7, 'ф2')];
     const рано = t.сошлось(два), видно = t.arrived({id: 'a'}, [моё(5, 'x'), ...два]).map(m => m.id), w = t.waiting(t.c.room()).map(m => [m.text, m.file.local, !!m.album, m.next]);
-    const всё = t.сошлось([...два, снимок(8, 'ф3')]); r['альбом'] = [рано[0].length, видно, w, всё[0].length, всё[1], всё[2].length, [...t.c.blobUrls], t.забыты]; }
-  { const t = стол(); await t.файл(['ф1', 'ф2']); await t.идти(0); t.c.id = 'b'; const x = t.сошлось([моё(6, '', {file: {id: 'id-ф1'}}), моё(7, '', {file: {id: 'id-ф2'}})]); r['альбом в другом чате'] = [...x, t.забыты]; }
+    const всё = t.сошлось([...два, снимок(8, 'ф3')]); r['альбом'] = [рано[0].length, видно, w, всё[0].length, всё[1], всё[2].length, [...t.c.blobUrls], t.держим()]; }
+  { const t = стол(); await t.файл(['ф1', 'ф2']); await t.идти(0); t.c.id = 'b'; const x = t.сошлось([моё(6, '', {file: {id: 'id-ф1'}}), моё(7, '', {file: {id: 'id-ф2'}})]); r['альбом в другом чате'] = [...x, t.держим()]; }
   { const t = стол(); const чат = t.c.room(), до = t.latest(чат).text; await t.написать('последнее'); const после = t.latest(чат).text; await t.файл(['ф1', 'ф2'], 'альбом'); r['в списке чатов'] = [до, после, t.latest(чат).text]; }
   { const t = стол(); t.c.editing = 5; t.c.reply = null; t.c.refresh = async () => {}; t.поле.value = 'правка'; t.submit(); await миг(); r['правка — прежним путём'] = [t.письма(), t.c.sending]; }
   const камера = (t, нач = {}) => { const c = t.c, холсты = []; c.File = File; c.Blob = Blob;
-    c.Image = class { decode(){ if(нач.битый) return Promise.reject(Error('x')); this.naturalWidth = нач.w || 5712; this.naturalHeight = нач.h || 4284; return Promise.resolve(); } };
+    c.Image = class { decode(){ if(нач.битый) return Promise.reject(Error('x')); this.naturalWidth = нач.w || 5712; this.naturalHeight = нач.h || 4284; return Promise.resolve(); }
+      set src(_){ setImmediate(() => { if(this.onload) this.decode().then(() => this.onload(), () => this.onerror()); }); } };
     t.m.документ.createElement = tag => { const e = узел(tag); e.getContext = () => ({fillRect(){}, drawImage: (_, x, y, w, h) => { холсты.push([w, h]); }}); e.toBlob = f => f(new Blob(['x'.repeat(нач.вышло || 1000)])); return e; }; return холсты; };
-  { const t = стол(); камера(t); t.c.fileDraft = {file: {name: 'IMG_1.HEIC', type: 'image/jpeg', size: 5e6}}; await t.написать(''); await t.идти(0); await t.идти(0); r['большое фото'] = [t.L[0], t.письма().map(x => x[1])]; }
+  { const t = стол(); камера(t); t.c.fileDraft = {file: {name: 'IMG_1.HEIC', type: 'image/jpeg', size: 5e6}}; await t.написать(''); for(let i = 0; i < 6; i++) await t.идти(0); r['большое фото'] = [t.L[0], t.письма().map(x => x[1]), t.размеры]; }
+  { const t = стол(); t.c.fileDraft = {file: {name: 'ф1', type: 'image/png', size: 9, w: 30, h: 40, pic: {src: 'blob:готов'}}}; await t.написать(''); const w = {...(t.waiting(t.c.room())[0] || {}).file}; for(let i = 0; i < 6; i++) await t.идти(0); t.сошлось([моё(6, '', {file: {id: 'id-ф1'}})]);
+    r['размер и раскрытый снимок'] = [w.w, w.h, w.local, !!w.pic, t.shotSizes.get('id-ф1') || null, [...t.c.blobUrls]]; }
   const снимок = (type, size, нач = {}) => { const t = стол(), холсты = камера(t, нач);
-    return t.slim({name: 'IMG_1.HEIC', type, size}).then(f => [f.name, f.type, f.size, холсты], e => [e.message, e.status]); };
+    return t.slim({name: 'IMG_1.HEIC', type, size, ready: нач.готов}).then(f => [f.name, f.type, f.size, холсты], e => [e.message, e.status]); };
   r['снимки'] = {'мелкий — как есть': await снимок('image/jpeg', 700 * 1024 - 1), 'большой — уменьшен': await снимок('image/jpeg', 5e6), 'небольшой, но тяжёлый — только пережат': await снимок('image/png', 5e6, {w: 1000, h: 2000}), 'HEIC — всегда в JPEG': await снимок('image/heic', 9000),
-    'GIF — как есть': await снимок('image/gif', 5e6), 'вышло тяжелее — как был': await снимок('image/jpeg', 8e5, {вышло: 9e5}), 'не читается — как был': await снимок('image/jpeg', 5e6, {битый: true}), 'не читается и тяжёл': await снимок('image/jpeg', 2e7, {битый: true}),
+    'из шторки приложения — как есть': await снимок('image/jpeg', 9e6, {готов: true}), 'GIF — как есть': await снимок('image/gif', 5e6), 'вышло тяжелее — как был': await снимок('image/jpeg', 8e5, {вышло: 9e5}), 'не читается — как был': await снимок('image/jpeg', 5e6, {битый: true}), 'не читается и тяжёл': await снимок('image/jpeg', 2e7, {битый: true}),
     'JPEG уже в размер — как есть': await снимок('image/jpeg', 2e6, {w: 2560, h: 1920}), 'в размер, но тяжёлый — пережат': await снимок('image/jpeg', 5e6, {w: 2560, h: 1920}), 'PNG в размер — в JPEG': await снимок('image/png', 2e6, {w: 2560, h: 1920}), 'JPEG чуть больше размера — уменьшен': await снимок('image/jpeg', 2e6, {w: 2600, h: 1950})};
   { const t = стол(); r['потолок'] = ['image/jpeg', 'image/heic', 'image/gif', 'video/mp4', 'application/pdf'].map(type => t.maxSize({type})); }
   out['письма'] = r; });
+
+// ── чат во весь экран: лента стоит и под шапкой, и под полем ─────────────
+часть('во весь экран', async () => { const r = {}, ВЫСОТА = 900;
+  const стол = (нач = {}) => { const m = мир(), css = {}, L = []; let верх = 100, низ = 65, отступ = 34, мерит = null, видит = null, теней = 0, разметка = '', y = 0;
+    const число = k => parseFloat(css[k]) || 0, лента = {clientHeight: ВЫСОТА, get scrollHeight(){ return Math.max(ВЫСОТА, 2000 + число('--head') + число('--foot')); },
+      get scrollTop(){ return y; }, set scrollTop(v){ y = Math.trunc(Math.max(0, Math.min(v, this.scrollHeight - ВЫСОТА))); }};
+    const mid = {getBoundingClientRect: () => ({top: 10 + верх, bottom: ВЫСОТА - отступ - низ})}, тень = {set innerHTML(v){ разметка = v; }, querySelector: () => mid};
+    const чат = {shadowRoot: null, attachShadow(){ теней++; return this.shadowRoot = тень; }, querySelector: () => нач.пусто ? null : лента, getBoundingClientRect: () => ({top: 0, bottom: ВЫСОТА}), style: {setProperty(k, v){ css[k] = v; L.push(k); }}};
+    Object.assign(m.ctx, {ResizeObserver: class { constructor(f){ мерит = f; } observe(e){ видит = e; }}, getComputedStyle: () => ({paddingTop: '10px', paddingBottom: отступ + 'px'})});
+    const {stretch} = взять(m, D.экран, ['stretch']), fit = stretch(чат);
+    return {css, L, лента, чат, fit, stretch, мерит: () => мерит(), следит: () => видит === mid, теней: () => теней, разметка: () => [...разметка.matchAll(/part="(\w+)"|<(slot)>/g)].map(x => x[1] || x[2]),
+      конец: () => лента.scrollHeight - ВЫСОТА - лента.scrollTop, верх: v => { верх = v; }, низ: v => { низ = v; }, отступ: v => { отступ = v; }}; };
+  { const t = стол(); r['дерево'] = [t.разметка(), t.следит(), t.stretch(t.чат) === undefined, t.теней(), t.stretch(null) === undefined]; }
+  { const t = стол(); t.лента.scrollTop = 1e9; t.fit(); const сразу = [t.css['--head'], t.css['--foot'], t.конец()]; t.низ(109); t.мерит(); const строка = [t.css['--foot'], t.конец()]; t.верх(146); t.мерит(); const n = t.L.length; t.мерит(); t.отступ(300); t.мерит(); r['у конца'] = [сразу, строка, [t.css['--head'], t.конец()], t.L.length - n]; }
+  { const t = стол(); t.fit(); t.лента.scrollTop = 500; t.верх(146); t.мерит(); const закреп = t.лента.scrollTop; t.низ(109); t.мерит(); const поле = t.лента.scrollTop; for(let i = 1; i <= 10; i++){ t.верх(146 + i * .3); t.мерит(); } const доли = t.лента.scrollTop; for(let i = 9; i >= 0; i--){ t.верх(146 + i * .3); t.мерит(); } r['читают выше'] = [закреп, поле, доли, t.лента.scrollTop]; }
+  { const t = стол({пусто: true}); t.fit(); r['ленты нет'] = t.L.length; }
+  { const m = мир(); m.ctx.getComputedStyle = () => ({scrollPaddingTop: '165px', scrollPaddingBottom: '99px'}); r['что видно'] = взять(m, D.экран, ['openPart']).openPart({getBoundingClientRect: () => ({left: 5, right: 445, width: 440, top: 0, bottom: 956})}); }
+  { const m = мир(); m.ctx.getComputedStyle = () => ({scrollPaddingTop: 'auto', scrollPaddingBottom: 'auto'}); const x = взять(m, D.экран, ['openPart']).openPart({getBoundingClientRect: () => ({left: 0, right: 1, width: 1, top: 7, bottom: 9})}); r['отступов нет'] = [x.top, x.bottom, x.height]; }
+  out['во весь экран'] = r; });
+
+// ── снимок в пузыре: место под него готово раньше, чем он загрузился ─────
+часть('снимок в пузыре', async () => { const r = {};
+  const стол = (нач = {}) => { const m = мир(), c = m.ctx, открыты = [], забыты = [], S = []; let n = 0; const размер = нач.размер || [1200, 1600];
+    const вид = {}, грузит = (e, ролик, дело) => Object.defineProperty(e, 'src', {get(){ return e._src; }, set(v){ e._src = v; S.push('грузим ' + v); if(нач.молчит) return; setImmediate(() => нач.битый || (вид[v] === 'video/mp4') !== ролик ? e.onerror && e.onerror(Error('x')) : (дело(), e.onload && e.onload(), e.onloadedmetadata && e.onloadedmetadata())); }});
+    c.URL = {createObjectURL: f => { const u = 'blob:' + f.name + '#' + ++n; открыты.push(u); вид[u] = f.type; return u; }, revokeObjectURL: u => { забыты.push(u); }};
+    c.Image = function(){ const e = {decode: () => { S.push('раскрыт'); return нач.нераскрыть ? Promise.reject(Error('x')) : Promise.resolve(); }}; грузит(e, false, () => { [e.naturalWidth, e.naturalHeight] = размер; }); return e; };
+    m.документ.createElement = tag => { const e = узел(tag); if(tag === 'video') грузит(e, true, () => { [e.videoWidth, e.videoHeight] = размер; }); return e; };
+    Object.assign(c, {type: f => f.mime.split('/')[0], destroyed: false, room: () => нач.чата === false ? null : {}, paint(){ S.push('лента'); }, $: () => null, $$: () => []});
+    const т = {m, c, S, открыты, забыты, держим: () => открыты.filter(u => !забыты.includes(u)), ...взять(m, D.письма, ['shotFrame', 'shotSizes', 'gauge', 'ripen', 'leadShape', 'learnShot'])}; return т; };
+  const файл = (type, ещё = {}) => ({name: 'ф', type, size: 9, ...ещё}), подождать = async () => { for(let i = 0; i < 6; i++) await миг(); };
+  { const t = стол(), рама = (w, h, mime = 'image/jpeg') => { const [, a, b] = /^style="--w:(\d+);--h:(\d+)"$/.exec(t.shotFrame({id: 'x', mime, w, h})) || []; return [+a, +b]; };
+    r['рама'] = {'стоймя': рама(1200, 1600), 'вширь': рама(1600, 1200), 'мелкий': рама(100, 100), 'значок': рама(20, 20), 'полоса вширь': рама(4000, 400), 'полоса стоймя': рама(500, 3000), 'ролик': рама(1920, 1080, 'video/mp4'), 'размера нет': рама(), 'и у ролика': рама(undefined, undefined, 'video/mp4')};
+    t.shotSizes.set('x', [1600, 1200]); r['размер запомнен'] = [рама(), рама(100, 100)]; }
+  { const t = стол(), вид = (w, h, n = 3) => t.leadShape(Array.from({length: n}, (_, i) => ({file: {id: 'f' + i, w: i ? 1 : w, h: i ? 1 : h}}))); r['плитка'] = [вид(83, 100), вид(84, 100), вид(172, 100), вид(173, 100), вид(50, 100, 5), вид(undefined, undefined)]; }
+  { const итог = async (f, нач) => { const t = стол(нач); let готово = false; t.gauge(f).then(() => { готово = true; }); await подождать(); const сразу = готово; await t.m.идти(1999); const рано = готово; await t.m.идти(1); await подождать(); return [f.w || 0, f.h || 0, t.открыты.length, t.держим().length, сразу, рано, готово]; };
+    r['размер файла'] = {'фото': await итог(файл('image/jpeg')), 'ролик': await итог(файл('video/mp4'), {размер: [1920, 1080]}), 'документ': await итог(файл('application/pdf')), 'уже известен': await итог(файл('image/jpeg', {w: 5, h: 6})), 'не читается': await итог(файл('image/jpeg'), {битый: true}), 'пустой': await итог(файл('image/jpeg'), {размер: [0, 0]}), 'не дождались': await итог(файл('image/jpeg'), {молчит: true})}; }
+  { const t = стол({размер: [4000, 3000]}), left = {dots: 25e6}, list = [файл('image/jpeg'), файл('image/jpeg'), файл('image/jpeg')]; for(const f of list) await t.ripen(f, left); r['раскрыли заранее'] = [list.map(f => [f.w, f.h, f.pic && f.pic.src]), t.S.filter(x => x === 'раскрыт').length, t.держим().length]; }
+  { const f = файл('image/jpeg'), t = стол(), идёт = t.ripen(f, {dots: 25e6}); f.gone = true; await идёт; const g = файл('image/jpeg'), b = стол({битый: true}); await b.ripen(g, {dots: 25e6}); const h = файл('image/jpeg'), d = стол({нераскрыть: true}); await d.ripen(h, {dots: 25e6}); const v = файл('video/mp4'), q = стол({размер: [1920, 1080]}); await q.ripen(v, {dots: 25e6});
+    r['не вышло раскрыть'] = {'уже ушёл в ленту': ['pic' in f, t.держим().length], 'не читается': ['pic' in g, b.держим().length], 'не раскрылся': ['pic' in h, h.w, d.держим().length], 'ролик': ['pic' in v, v.w, v.h, q.держим().length]}; }
+  { const проба = async (f, нач, ход) => { const t = стол(нач); if(ход) ход(t); t.learnShot(f, 'blob:x'); await подождать(); await t.m.идти(0); return [t.shotSizes.get('x') || null, t.S]; }, x = {id: 'x', mime: 'image/jpeg'};
+    r['узнали размер'] = {'другой': await проба(x, {размер: [1600, 1200]}), 'такой и ждали': await проба(x, {размер: [1200, 1600]}), 'прислал сервер': await проба({...x, w: 5, h: 5}, {}), 'уже знаем': await проба(x, {}, t => t.shotSizes.set('x', [7, 7])), 'не читается': await проба(x, {битый: true}), 'чат закрыли': await проба(x, {размер: [1600, 1200], чата: false}), 'файла нет': await проба(undefined, {})};
+    const t = стол({размер: [1600, 1200]}); await Promise.all(['a', 'b', 'c'].map(id => t.learnShot({id, mime: 'image/jpeg'}, 'u'))); await t.m.идти(0); r['трое сразу — лента один раз'] = t.S.filter(x => x === 'лента').length;
+    for(let i = 0; i < 600; i++) t.shotSizes.set('z' + i, [1, 1]); await t.learnShot({id: 'новый', mime: 'image/jpeg'}, 'u'); r['помним не больше пятисот'] = [t.shotSizes.size, t.shotSizes.has('новый'), t.shotSizes.has('a')]; }
+  { const проба = (нач = {}) => { const m = мир(), холсты = [], L = []; m.документ.createElement = tag => { const e = узел(tag); e.getContext = () => ({drawImage: (_, x, y, w, h) => L.push([x, y, w, h])}); холсты.push(e); return e; };
+      const стоит = [], пузырь = {matches: () => нач.snap !== false}, media = {parentElement: пузырь, style: {getPropertyValue: () => String(нач.w || 214)}, prepend: e => { стоит.push(e); }};
+      Object.assign(m.ctx, {$: () => нач.естьУже || стоит.length ? {} : null, $$: () => нач.подпись ? [{}] : []});
+      const слуш = [], img = {parentElement: media, complete: !нач.едет, naturalWidth: нач.едет ? 0 : 900, naturalHeight: нач.h || 1600, addEventListener: (t, f, o) => { слуш.push([t, f, o]); }};
+      const {shotSides} = взять(m, D.письма, ['shotSides']); shotSides(img); const сразу = стоит.length; if(слуш.length){ img.naturalWidth = 900; if(нач.увели) img.parentElement = null; слуш.forEach(x => x[1]()); слуш.forEach(x => x[1]()); }
+      return [сразу, стоит.length, стоит[0] ? [стоит[0].width, стоит[0].height] : null, L.length, слуш.map(x => [x[0], x[2].once])]; };
+    r['бока'] = {'есть подпись': проба({подпись: true}), 'уже пузыря': проба({w: 120}), 'во весь пузырь': проба(), 'не снимок': проба({snap: false, подпись: true}), 'уже стоят': проба({подпись: true, естьУже: true}), 'фото ещё едет': проба({подпись: true, едет: true}), 'строку заменили, пока ехало': проба({подпись: true, едет: true, увели: true}), 'очень высокое': проба({подпись: true, h: 9000}), 'очень широкое': проба({подпись: true, h: 20})}; }
+  { const проба = (плитка, pic) => { const m = мир(), S = [], look = pic ? {pic: {src: 'blob:1', a: {}, setAttribute(k, v){ this.a[k] = v; }, getAttribute(k){ return k === 'src' ? this.src : this.a[k]; }}} : {}, img = {dataset: {img: 'n1'}, _src: '', get src(){ return this._src; }, set src(v){ this._src = v; S.push('src ' + v); }, getAttribute(k){ return k === 'src' ? this._src : null; }, attributes: [{name: 'data-img', value: 'n1'}, {name: 'alt', value: 'Фото'}],
+        closest: () => плитка ? {querySelector: () => null, dataset: {count: '3'}} : null, replaceWith: e => { S.push(['на место', e.a]); }};
+      Object.assign(m.ctx, {sight: () => ({file: look}), learnShot: (f, u) => { S.push('узнать ' + u); }, shotSides: e => { S.push(e === img ? 'бока' : 'бока готового'); }}); взять(m, D.место, ['placePhoto']).placePhoto(img, 'blob:1'); return [S, !!look.pic]; };
+    r['на место'] = [проба(false, true), проба(true, true), проба(false, false)]; }
+  out['снимок в пузыре'] = r; });
+
+// ── скрепка в приложении на айфоне: шторку показывает оно ────────────────
+часть('скрепка в приложении', async () => { const r = {};
+  { const m = мир(), {trayOf} = взять(m, D.лоток, ['trayOf']), слова = [], уши = [], app = caps => ({caps, send: (...a) => слова.push(a), on: f => { уши.push(f); }}); const без = [trayOf(undefined), trayOf({}), trayOf(app(['kb', 'pick']))], ушей = уши.length, tray = trayOf(app(['kb', 'attach'])), слышу = [];
+    уши[0]('attach', {on: true}); tray.on = d => { слышу.push(d); }; уши[0]('kb', {h: 300}); уши[0]('attach', {ask: true}); уши[0]('attach'); tray.open({x: 1}, 'подпись', 'rgb(1, 2, 3)', 'rgb(4, 5, 6)'); tray.place({x: 2}); tray.close(); r['слова'] = [без, ушей, слышу, слова]; }
+  const стол = (нач = {}) => { const m = мир(), c = m.ctx, S = [], плюс = узел('.plus'), поле = узел('.entry'), выбор = узел('.upload'), ушло = []; поле.value = нач.текст || ''; плюс.getBoundingClientRect = () => ({left: 12, top: 862, width: 46, height: 46}); поле.matches = () => !!нач.клавиатура; поле.blur = () => { S.push('клавиатура вниз'); }; выбор.click = () => { S.push('выбор'); };
+    c.URL = {createObjectURL: f => 'blob:' + f.name, revokeObjectURL(){}}; c.Image = function(){ const e = {decode: () => Promise.resolve()}; Object.defineProperty(e, 'src', {set(){ if(!нач.тянет) setImmediate(() => { e.naturalWidth = 3; e.naturalHeight = 4; e.onload(); }); }}); return e; };
+    const host = нач.приложение === false ? {} : {tray: {open: (...a) => { S.push(['open', ...JSON.parse(JSON.stringify(a))]); }, place: a => { S.push(['place', {...a}]); }, close: () => { S.push('close'); }}};
+    Object.assign(c, {$: s => ({'.plus': плюс, '.entry': поле, '.upload': выбор})[s] || null, $$: () => [], host, modal: нач.окно || '', editing: нач.правка || null, rec: {active: () => !!нач.запись}, id: 'a', me: 'я', destroyed: false, reply: null, nonce: '', fileDraft: null, sendOrigin: null, sending: false, storage: new Map(), blobUrls: new Map(),
+      getComputedStyle: () => ({getPropertyValue: k => k === '--pane-solid' ? ' #242328' : '', color: 'rgb(251, 250, 255)'}), fit: () => { S.push('поле'); }, remember: () => { S.push('черновик'); }, announce: t => { S.push('«' + t + '»'); }, haptic(){}, presence: {idle(){}}, renderRef(){}, paint(){}, bottom(){}, refreshList(){}, uid: () => 'имя', type: f => f.mime.split('/')[0],
+      room: () => ({id: c.id, messages: []}), service: {upload: () => new Promise(() => {}), act: () => new Promise(() => {})}});
+    const т = {m, c, S, плюс, поле, выбор, host, ...взять(m, D.письма + ';const взято=()=>parcel&&{...parcel};', ['openTray', 'trayed', 'leaveTray', 'sendPicked', 'unsent', 'взято'])};
+    т.было = () => S.splice(0); т.ушло = () => [...т.unsent.values()].map(x => [x.text, x.files.map(f => [f.file.name, !!f.file.ready, f.look.w || 0, !!f.look.pic])]); return т; };
+  const файл = (name, type = 'image/jpeg', size = 9) => ({name, type, size});
+  { const t = стол({приложение: false}); r['не в приложении'] = [t.openTray(), t.было(), t.взято()]; }
+  r['не время'] = [{окно: 'options'}, {правка: 5}, {запись: true}].map(x => { const t = стол(x); return [t.openTray(), t.было()]; });
+  { const t = стол({текст: 'начал'}); r['нажал'] = [t.openTray(), t.было(), [t.выбор.multiple, t.выбор.accept], t.плюс.style.visibility]; t.trayed({on: true}); const видна = t.плюс.style.visibility; t.trayed({ask: true}); const место = t.было(); t.trayed({on: false}); r['шторка говорит'] = [видна, место, t.плюс.style.visibility, !!t.взято()]; }
+  { const t = стол({клавиатура: true}); t.openTray(); const едет = t.плюс.style.visibility || ''; t.trayed({on: true}); r['при клавиатуре'] = [едет, t.плюс.style.visibility]; }
+  { const проба = (text, ход) => { const t = стол({текст: 'начал'}); t.openTray(); t.было(); if(ход) ход(t); t.trayed({text, sent: false}); return [t.поле.value, t.было(), t.взято()]; }; r['закрыл, не отправив'] = {'дописал': проба('начал и дописал'), 'не трогал': проба('начал'), 'чат уже другой': проба('дописал', t => { t.c.id = 'b'; })}; }
+  { const t = стол(); t.trayed({text: 'чужое', sent: true}); r['слово без нажатия'] = [t.поле.value, t.было(), t.взято()]; }
+  { const t = стол(); t.leaveTray(); const тихо = t.было(); t.openTray(); t.было(); t.leaveTray(); r['ушёл из чата'] = [тихо, t.было(), t.взято()]; }
+  const послать = async (files, текст = '', нач = {}, ход) => { const t = стол(нач); t.openTray(); t.trayed({text: текст, sent: true}); t.было(); t.поле.value = ''; t.sendPicked(files); if(ход) ход(t); const ещё = async () => { for(let i = 0; i < 8; i++) await миг(); }; await ещё(); const рано = t.unsent.size; await t.m.идти(249); const ждём = t.unsent.size; await t.m.идти(1); await ещё(); return {ушло: t.ушло(), сказано: t.было(), поле: t.поле.value, когда: [рано, ждём, t.unsent.size]}; };
+  r['отправил'] = {'три фото с подписью': await послать([файл('1'), файл('2'), файл('3')], ' море '), 'фото, ролик и файл': await послать([файл('ролик', 'video/mp4'), файл('1'), файл('дог', 'application/pdf'), файл('2')], 'всё'), 'одно фото': await послать([файл('1')]),
+    'один тяжёлый': await послать([файл('1'), файл('т', 'image/jpeg', 10 * 1024 * 1024 + 1), файл('пусто', 'image/jpeg', 0)], 'п'), 'все тяжёлые': await послать([файл('т', 'video/mp4', 11 * 1024 * 1024)], 'подпись цела'), 'чат сменился': await послать([файл('1')], 'п', {}, t => { t.c.id = 'b'; }), 'вошёл другой': await послать([файл('1')], 'п', {}, t => { t.c.me = 'другой'; }), 'снимок тянет': await послать([файл('1')], '', {тянет: true})};
+  out['скрепка в приложении'] = r; });
 
 // ── лента по строкам: узлы настоящие ровно настолько, насколько их касается lay ──
 class Узел {
@@ -1406,6 +1512,9 @@ def работа(eq, тексты):
             "письма": кусок(код, " async function submit(){", "\n }\n") + ПИСЬМА(код) + кусок(код, " const latest=r=>", "\n") + "const CLOCK='[часы]',FAILED='[не ушло]';\n"
                       + кусок(код, " const tick=(r,m)=>", "\n"),
             "рассыпание": кусок(связь, "function dustSample(", "\n}\n") + кусок(связь, "function dustShift(", "\n}\n"),
+            "экран": кусок(связь, "function stretch(") + кусок(связь, "function openPart("),
+            "лоток": кусок(связь, "function trayOf("),
+            "место": кусок(код, " function placePhoto(img,url){", "\n }\n"),
             "папки": код[код.index(" function release(){\n   session?.abort();session=null;editor=null\n"):код.index(" function layer(type,html='',anchor){")]
                      + кусок(код, " function dispatch(key,b){", "\n }\n") + кусок(код, " function edit(f,mode){", "\n }\n"),
             "скрепка": кусок(код, " function closeAttach(){", "\n") + кусок(код, " function openAttach(){", "\n }\n") + "function пункт(a){switch(a){\n"
@@ -1676,7 +1785,7 @@ def работа(eq, тексты):
        [[1, [[1, "error"]], ["Доступ закрыт"]], 4])
     eq("Д117 «Повторить» — под прежним именем: второй раз сервер его не запишет", п["повторить"], [1, "имя1", [[1, "sent"]]])
     eq("Д118 «Удалить» возвращает текст в пустое поле, занятое не трогает; снимок не держим; пока едет — не удалить",
-       [п["удалить"], п["удалить фото"], п["едущее не удалить"]], [["первое", "первое", []], [[], "", ["blob:ф1"]], [[1, "sending"]]])
+       [п["удалить"], п["удалить фото"], п["едущее не удалить"]], [["первое", "первое", []], [[], "", []], [[1, "sending"]]])
     eq("Д119 связь вернулась — уходит само; что сервер отклонил, само не повторяется", [п["связь вернулась"], п["отказ сам не повторяется"]], [[0, 1], 1])
     eq("Д120 доехало — вместо нашего строка сервера, старое такое же сообщение не в счёт", п["доехало"], [[], [6], [["m6", "mn1"]]])
     eq("Д121 чужое, старое, с другим ответом, удалённое и файл — не оно", п["не оно"], [1] * 6)
@@ -1685,18 +1794,20 @@ def работа(eq, тексты):
     eq("Д124 чат очищен или пропал, вошёл другой человек — неотправленного не остаётся", п["чат очищен, пропал, вошёл другой"], [[], [], []])
     eq("Д125 альбом: пока дошёл не весь, стоит наш, а пришедшие части не показаны; весь — фото остаются на экране",
        п["альбом"], [1, [5], [["подпись", "blob:ф1", True, 0], ["", "blob:ф2", True, 1], ["", "blob:ф3", True, 2]], 0, [6, 7, 8], 1,
-                     [["id-ф1", "blob:ф1"], ["id-ф2", "blob:ф2"], ["id-ф3", "blob:ф3"]], []])
-    eq("Д126 доехало в чат, которого нет на экране, — снимок не держим", п["альбом в другом чате"], [[], [6, 7], [], ["blob:ф1", "blob:ф2"]])
+                     [["id-ф1", "blob:ф1"], ["id-ф2", "blob:ф2"], ["id-ф3", "blob:ф3"]], ["blob:ф1", "blob:ф2", "blob:ф3"]])
+    eq("Д126 доехало в чат, которого нет на экране, — снимок не держим", п["альбом в другом чате"], [[], [6, 7], [], []])
     eq("Д127 в списке чатов последнее — неотправленное, у альбома — с подписью", п["в списке чатов"], ["было", "последнее", "альбом"])
     eq("Д128 правка сообщения идёт прежним путём: ждёт сервер", п["правка — прежним путём"], [[], True])
     eq("Д129 фото тяжелее 700 КБ и снимок айфона — в JPEG до 2560 точек; остальное — как есть; неподъёмное — словами", п["снимки"], {
         "мелкий — как есть": ["IMG_1.HEIC", "image/jpeg", 716799, []], "большой — уменьшен": ["IMG_1.jpg", "image/jpeg", 1000, [[2560, 1920]]],
         "небольшой, но тяжёлый — только пережат": ["IMG_1.jpg", "image/jpeg", 1000, [[1000, 2000]]], "HEIC — всегда в JPEG": ["IMG_1.jpg", "image/jpeg", 1000, [[2560, 1920]]],
-        "GIF — как есть": ["IMG_1.HEIC", "image/gif", 5000000, []], "вышло тяжелее — как был": ["IMG_1.HEIC", "image/jpeg", 800000, [[2560, 1920]]],
+        "из шторки приложения — как есть": ["IMG_1.HEIC", "image/jpeg", 9000000, []], "GIF — как есть": ["IMG_1.HEIC", "image/gif", 5000000, []], "вышло тяжелее — как был": ["IMG_1.HEIC", "image/jpeg", 800000, [[2560, 1920]]],
         "не читается — как был": ["IMG_1.HEIC", "image/jpeg", 5000000, []], "не читается и тяжёл": ["Фото слишком тяжёлое", 413],
         "JPEG уже в размер — как есть": ["IMG_1.HEIC", "image/jpeg", 2000000, []], "в размер, но тяжёлый — пережат": ["IMG_1.jpg", "image/jpeg", 1000, [[2560, 1920]]],
         "PNG в размер — в JPEG": ["IMG_1.jpg", "image/jpeg", 1000, [[2560, 1920]]], "JPEG чуть больше размера — уменьшен": ["IMG_1.jpg", "image/jpeg", 1000, [[2560, 1920]]]})
-    eq("Д129а уменьшенным и уходит", п["большое фото"], ["файл IMG_1.jpg", ["sending"]])
+    eq("Д129а уменьшенным и уходит, а с ним его размер", п["большое фото"], ["файл IMG_1.jpg", ["sending"], [[5712, 4284]]])
+    eq("Д129б размер известен с первого кадра и помнится, когда доехало; раскрытый заранее снимок — тот же", п["размер и раскрытый снимок"],
+       [30, 40, "blob:готов", True, [30, 40], [["id-ф1", "blob:готов"]]])
     eq("Д130 фото — до 60 мегабайт, остальное — до 10, как пропускает сервер", п["потолок"], [60, 60, 10, 10, 10])
 
     # лента по строкам
@@ -1727,6 +1838,61 @@ def работа(eq, тексты):
     eq("Д142 из меню вкладки — сразу к чатам; закрыл — прежний путь забыт", [ш["из меню вкладки"], ш["закрыли — путь забыт"]],
        [["меню", "редактор create", "закрыто"], ["папки", "редактор create", "закрыто", "меню", "редактор create", "закрыто"]])
     eq("Д143 папка сохраняется — назад не уводит", ш["идёт сохранение"], ["папки", "редактор create"])
+
+    # чат во весь экран
+    э = Пусто(o["во весь экран"] or {})
+    eq("Д144 распорка и края — в тени чата, раньше шапки и поля; второй раз не заводятся", э["дерево"], [["mid", "haze", "up", "down", "slot"], True, True, 1, True])
+    eq("Д145 место шапки и поля — без отступов телеграма и клавиатуры; у конца переписка у конца, что бы ни выросло", э["у конца"],
+       [["100px", "65px", 0], ["109px", 0], ["146px", 0], 0])
+    eq("Д146 читают выше: сверху прибавилось — строка на месте, снизу — лента не шелохнулась, доли точки не теряются", э["читают выше"], [546, 546, 549, 546])
+    eq("Д147 чата на экране нет — мерить нечего; видно то, что между шапкой и полем", [э["ленты нет"], э["что видно"], э["отступов нет"]],
+       [0, {"left": 5, "right": 445, "width": 440, "top": 165, "bottom": 857, "height": 692}, [7, 9, 2]])
+
+    # снимок в пузыре
+    н = Пусто(o["снимок в пузыре"] or {})
+    eq("Д148 место под снимок: целиком, не больше 300×380 точек; мелкий — с палец, полоса — не тоньше строки; размера нет — как у обычного", н["рама"], {
+        "стоймя": [285, 380], "вширь": [300, 225], "мелкий": [170, 170], "значок": [170, 170], "полоса вширь": [300, 74], "полоса стоймя": [63, 380],
+        "ролик": [300, 169], "размера нет": [285, 380], "и у ролика": [300, 169]})
+    eq("Д149 узнанный размер помним, присланный сервером — старше; плитка альбома сразу по первому фото", [н["размер запомнен"], н["плитка"]],
+       [[[300, 225], [170, 170]], [" portraitLead", "", "", " wideLead", "", ""]])
+    eq("Д150 размер файла: фото и ролик, без лишних ссылок в памяти; не вышло — через две секунды обходимся без него", н["размер файла"], {
+        "фото": [1200, 1600, 1, 0, True, True, True], "ролик": [1920, 1080, 1, 0, True, True, True], "документ": [0, 0, 0, 0, True, True, True],
+        "уже известен": [5, 6, 0, 0, True, True, True], "не читается": [0, 0, 1, 0, True, True, True], "пустой": [0, 0, 1, 0, True, True, True],
+        "не дождались": [0, 0, 1, 0, False, False, True]})
+    eq("Д151 снимок раскрыт до того, как встал в ленту, но не больше ста мегабайт на посылку; не вышло — не держим", [н["раскрыли заранее"], н["не вышло раскрыть"]],
+       [[[[4000, 3000, "blob:ф#1"], [4000, 3000, "blob:ф#2"], [4000, 3000, "blob:ф#3"]], 2, 3],
+        {"уже ушёл в ленту": [False, 0], "не читается": [False, 0], "не раскрылся": [False, 1200, 0], "ролик": [False, 1920, 1080, 0]}])
+    eq("Д152 размера не прислали — узнали сами; лента пересобрана, только если место другое, и один раз на всех", [н["узнали размер"], н["трое сразу — лента один раз"], н["помним не больше пятисот"]], [{
+        "другой": [[1600, 1200], ["грузим blob:x", "лента"]], "такой и ждали": [[1200, 1600], ["грузим blob:x"]], "прислал сервер": [None, []], "уже знаем": [[7, 7], []],
+        "не читается": [None, ["грузим blob:x"]], "чат закрыли": [[1600, 1200], ["грузим blob:x"]], "файла нет": [None, []]}, 1, [500, True, False]])
+    eq("Д153 пузырь шире снимка — по бокам он же, крошечный и растянутый; больше нигде и один раз", н["бока"], {
+        "есть подпись": [1, 1, [16, 28], 1, []], "уже пузыря": [1, 1, [16, 28], 1, []], "во весь пузырь": [0, 0, None, 0, []], "не снимок": [0, 0, None, 0, []],
+        "уже стоят": [0, 0, None, 0, []], "фото ещё едет": [0, 1, [16, 28], 1, [["load", True]]], "строку заменили, пока ехало": [0, 0, None, 0, [["load", True]]],
+        "очень высокое": [1, 1, [16, 48], 1, []], "очень широкое": [1, 1, [16, 1], 1, []]})
+    свой = {"data-img": "n1", "alt": "Фото"}
+    eq("Д154 раскрытый снимок встаёт на место пустого, со всеми его приметами; в альбоме боков нет", н["на место"],
+       [[[["на место", свой], "узнать blob:1", "бока готового"], False], [[["на место", свой]], False], [["src blob:1", "узнать blob:1", "бока"], False]])
+
+    # скрепка в приложении на айфоне
+    ш = Пусто(o["скрепка в приложении"] or {})
+    eq("Д155 шторка есть — только если приложение так и сказало; чужих слов не слушаем", ш["слова"],
+       [[None, None, None], 0, [{"ask": True}, {}], [["attach", {"op": "open", "rect": {"x": 1}, "text": "подпись", "fill": "rgb(1, 2, 3)", "ink": "rgb(4, 5, 6)"}],
+                                                      ["attach", {"op": "place", "rect": {"x": 2}}], ["attach", {"op": "close"}]]])
+    eq("Д156 не в приложении — прежнее меню; поверх окна, правки и записи не открывается", [ш["не в приложении"], ш["не время"]], [[False, [], None], [[True, []]] * 3])
+    место = {"x": 12, "y": 862, "w": 46, "h": 46}
+    eq("Д157 нажал: приложению — место, набранное и цвета скрепки; второй скрепки под шторкой нет, при клавиатуре она ждёт слова", [ш["нажал"], ш["шторка говорит"], ш["при клавиатуре"]],
+       [[True, [["open", место, "начал", "rgb(36, 35, 40)", "rgb(251, 250, 255)"], "клавиатура вниз", "выбор"], [True, ""], "hidden"], ["hidden", [["place", место]], "", True], ["", "hidden"]])
+    eq("Д158 закрыл, не отправив, — дописанное в поле того же чата; ушёл из чата — шторка закрыта", [ш["закрыл, не отправив"], ш["слово без нажатия"], ш["ушёл из чата"]],
+       [{"дописал": ["начал и дописал", ["поле", "черновик"], None], "не трогал": ["начал", [], None], "чат уже другой": ["начал", [], None]}, ["", [], None], [[], ["close"], None]])
+    фото, тяжёлый = lambda *имена: [[x, True, 3, True] for x in имена], "«Файл больше 10 МБ не отправлен»"
+    eq("Д159 отправил: фото — альбомом, ролик и файл — следом, подпись одна; снимков ждём не дольше четверти секунды; что не ушло — сказано, подпись цела", ш["отправил"], {
+        "три фото с подписью": {"ушло": [["море", фото("1", "2", "3")]], "сказано": ["поле"], "поле": "", "когда": [1, 1, 1]},
+        "фото, ролик и файл": {"ушло": [["всё", фото("1", "2")], ["", [["ролик", True, 0, False]]], ["", [["дог", True, 0, False]]]], "сказано": ["поле"] * 3, "поле": "", "когда": [0, 0, 3]},
+        "одно фото": {"ушло": [["", фото("1")]], "сказано": ["поле"], "поле": "", "когда": [1, 1, 1]},
+        "один тяжёлый": {"ушло": [["п", фото("1")]], "сказано": [тяжёлый, "поле"], "поле": "", "когда": [1, 1, 1]},
+        "все тяжёлые": {"ушло": [], "сказано": [тяжёлый, "поле", "черновик"], "поле": "подпись цела", "когда": [0, 0, 0]},
+        "чат сменился": {"ушло": [], "сказано": [], "поле": "", "когда": [0, 0, 0]}, "вошёл другой": {"ушло": [], "сказано": [], "поле": "", "когда": [0, 0, 0]},
+        "снимок тянет": {"ушло": [["", [["1", True, 0, False]]]], "сказано": ["поле"], "поле": "", "когда": [0, 0, 1]}})
     return True
 
 
@@ -1821,7 +1987,7 @@ def порчи(тексты):
         ("связь: метка уходит на экран вместо фото", "связка", "   if(typeof v!=='string'||v[0]!=='#')return v||''\n", "   if(true)return v||''\n"),
         ("связь: снятые фото копятся в памяти", "связка", "   for(const mark of pics.keys())if(!used.has(mark))pics.delete(mark)\n", ""),
         ("связь: все фото разом уходят странице при каждом ответе", "связка", "  delete now.tag;delete now.pictures\n", "  delete now.tag\n"),
-        ("связь: кружок уходит обычным видео", "связка", "...(round?{round:true}:{})", ""),
+        ("связь: кружок уходит обычным видео", "связка", "...(round?{round:true}:{}),", ""),
         ("связь: кружком уходит всё подряд", "связка", "...(round?{round:true}:{})", "round:true"),
         ("связь: большой файл обрывается через шестнадцать секунд", "связка", "{raw:file,wait:150000,", "{raw:file,wait:16000,"),
         # связка в работе: ссылки, копирование, проигрыватель, раздел
@@ -1898,6 +2064,7 @@ def порчи(тексты):
         ("браузер: модуль подключён раньше телефона", "браузер",
          "<script src=\"/vendor/ambar-calls-ui.js?v={{v}}\"></script>\n<script src=\"/vendor/ambar-team.js?v={{v}}\"></script>\n",
          "<script src=\"/vendor/ambar-team.js?v={{v}}\"></script>\n<script src=\"/vendor/ambar-calls-ui.js?v={{v}}\"></script>\n"),
+        ("STAR: тень спрятанной шторки ложится на чат", "star", "\nhtml.team-open .scan-info:not(.on){box-shadow:none}\n", "\n"),
         ("браузер: отклик приложению не уходит", "браузер", "APP.send('haptic', ", "APP.send('tap', "),
         ("браузер: сила отклика теряется", "браузер", "i === undefined ? {k} : {k, i}", "{k}"),
         ("браузер: без приложения отклик рвёт нажатие", "браузер", "{ if(APP) APP.send('haptic'", "{ APP.send('haptic'"),
@@ -1914,6 +2081,24 @@ def порчи(тексты):
         ("рассыпание: снимок не по середине", "drawImage(el,(w-sw)/2,(h-sh)/2,sw,sh,", "drawImage(el,0,0,sw,sh,"),
         ("рассыпание: строка без прежнего места не едет", "x[1]===null?x[1]=near:near=x[1]", "x[1]===null?x[1]=0:near=x[1]"),
         ("рассыпание: верхние строки не едут", " let near=list.find(x=>x[1]!==null)?.[1]??0\n", " let near=0\n"),
+        # чат во весь экран
+        ("экран: распорка заводится второй раз", " if(!room||room.shadowRoot)return\n", " if(!room)return\n"),
+        ("экран: края — поверх шапки и поля", ".join('')+'<slot></slot>'\n", ".join('').replace(/^/,'<slot></slot>')\n"),
+        ("экран: у конца переписка уходит под поле", "  if(end)feed.scrollTop=feed.scrollHeight\n  else if(by)", "  if(by)"),
+        ("экран: читают выше, а строка уехала под шапку", "  else if(by){rest+=by;", "  else if(false){rest+=by;"),
+        ("экран: выросло поле — строка уехала", "by=head===undefined?0:up-head\n", "by=head===undefined?0:up-head+low-foot\n"),
+        ("экран: доли точки теряются", "{rest+=by;const step=Math.trunc(rest);feed.scrollTop+=step;rest-=step}", "{feed.scrollTop+=by}"),
+        ("экран: клавиатура сочтена полем", "low=px(all.bottom-free.bottom-parseFloat(own.paddingBottom))", "low=px(all.bottom-free.bottom)"),
+        ("экран: отступ телеграма — дважды", "up=px(free.top-all.top-parseFloat(own.paddingTop))", "up=px(free.top-all.top)"),
+        ("экран: пишет стили без нужды", "  if(up===head&&low===foot)return\n", ""),
+        ("экран: за шапкой и полем не следит", "new ResizeObserver(fit).observe(mid)", "new ResizeObserver(fit)"),
+        ("экран: закрытое шапкой сочтено видимым", " const top=box.top+(parseFloat(own.scrollPaddingTop)||0),", " const top=box.top,"),
+        ("экран: закрытое полем сочтено видимым", "bottom=box.bottom-(parseFloat(own.scrollPaddingBottom)||0)\n", "bottom=box.bottom\n"),
+        # скрепка в приложении: слова
+        ("скрепка: старое приложение без шторки", " if(!app?.caps?.includes?.('attach'))return null\n", " if(!app?.on)return null\n"),
+        ("скрепка: чужие слова — за свои", "if(type==='attach')tray.on?.(data||{})", "tray.on?.(data||{})"),
+        ("скрепка: набранное шторке не сказано", "say('open',{rect,text,fill,ink})", "say('open',{rect,fill,ink})"),
+        ("связь: размер снимка до сервера не едет", "...(round?{round:true}:{}),w:file.w,h:file.h}", "...(round?{round:true}:{})}"),
     )] + [(имя, "код", было, стало) for имя, было, стало in (
         # ссылки
         ("ссылки: ссылкой становится середина слова", "   if(hit.index&&/[\\p{L}\\p{N}_]/u.test(text[hit.index-1]))continue\n", ""),
@@ -2147,13 +2332,83 @@ def порчи(тексты):
         ("письма: полальбома — уже доехал", "     if(real.length<(ids?.length||1)&&!(", "     if(!real.length&&!("),
         ("письма: доехало — фото грузится заново", "blobUrls.set(f.remote.id,f.look.local);f.look.local=''}", "f.look.local=''}"),
         ("письма: доехало — фото погасло", "blobUrls.set(f.remote.id,f.look.local);f.look.local=''}", "blobUrls.set(f.remote.id,f.look.local)}"),
+        ("письма: размер снимка потерян", "size:file.size,w:file.w,h:file.h,pic:file.pic,", "size:file.size,pic:file.pic,"),
+        ("письма: раскрытый снимок не при деле", "size:file.size,w:file.w,h:file.h,pic:file.pic,", "size:file.size,w:file.w,h:file.h,"),
+        ("письма: раскрытый снимок берётся с диска второй раз", "local:file.pic?.src||(file.type", "local:(file.type"),
+        ("письма: доехало — размер забыт", "         if(f.look.w&&f.remote)shotSizes.set(f.remote.id,[f.look.w,f.look.h])\n", ""),
+        ("письма: уходит без размера", "         await gauge(f.file)\n", ""),
+        ("письма: фото из шторки пережимается второй раз", "   if(file.ready||!slims(file)", "   if(!slims(file)"),
+        # снимок в пузыре
+        ("снимок: мелкий — точкой", "Math.min(300/w,380/h,Math.max(.5,170/w))", "Math.min(300/w,380/h,.5)"),
+        ("снимок: шире пузыря", "Math.min(300/w,380/h,Math.max(.5,170/w))", "Math.min(380/h,Math.max(.5,170/w))"),
+        ("снимок: выше экрана", "Math.min(300/w,380/h,Math.max(.5,170/w))", "Math.min(300/w,Math.max(.5,170/w))"),
+        ("снимок: полоса тоньше строки", "Math.max(74,Math.round(h*k))", "Math.round(h*k)"),
+        ("снимок: размер с сервера не в счёт", "   const [w,h]=f.w&&f.h?[f.w,f.h]:shotSizes.get(f.id)||(type(f)", "   const [w,h]=shotSizes.get(f.id)||(type(f)"),
+        ("снимок: узнанный размер забыт", ":shotSizes.get(f.id)||(type(f)==='video'", ":(type(f)==='video'"),
+        ("снимок: место под ролик — как под фото", "(type(f)==='video'?[1280,720]:[1200,1600])", "[1200,1600]"),
+        ("снимок: плитка меняется, когда фото приедет", "w/h<.84?' portraitLead':w/h>1.72?' wideLead':''", "''"),
+        ("снимок: пять фото — плиткой на троих", "   return photos.length>4?'':w/h<.84", "   return w/h<.84"),
+        ("размер: ролик меряем как фото", "(film?filmSize:pictureSize)(url)", "pictureSize(url)"),
+        ("размер: ссылка на файл не отпущена", "setTimeout(fail,2000))])}catch{}\n   URL.revokeObjectURL(url)\n", "setTimeout(fail,2000))])}catch{}\n"),
+        ("размер: ждём без конца", ",new Promise((_,fail)=>setTimeout(fail,2000))])}catch{}", "])}catch{}"),
+        ("размер: измеренное меряем снова", "   if(file.w||!film&&!file.type.startsWith('image/'))return\n", "   if(!film&&!file.type.startsWith('image/'))return\n"),
+        ("размер: документ меряем как фото", "   if(file.w||!film&&!file.type.startsWith('image/'))return\n", "   if(file.w)return\n"),
+        ("раскрытие: памяти без предела", "if(dots<=left.dots){left.dots-=dots;await pic.decode()}", "await pic.decode()"),
+        ("раскрытие: память не считаем", "{left.dots-=dots;await pic.decode()}", "{await pic.decode()}"),
+        ("раскрытие: снимок не раскрыт", "{left.dots-=dots;await pic.decode()}", "{left.dots-=dots}"),
+        ("раскрытие: опоздавший снимок держим", "     if(!file.gone)return file.pic=pic\n", "     return file.pic=pic\n"),
+        ("раскрытие: ролик — как фото", "   if(!file.type.startsWith('image/'))return gauge(file)\n", ""),
+        ("узнали размер: лента прежняя", "   reframing=setTimeout(()=>{reframing=0;if(!destroyed&&room())paint()},0)\n", ""),
+        ("узнали размер: лента пересобрана зря", "   if(shotFrame(f)===before||reframing)return\n", "   if(reframing)return\n"),
+        ("узнали размер: трое — трижды лента", "   if(shotFrame(f)===before||reframing)return\n", "   if(shotFrame(f)===before)return\n"),
+        ("узнали размер: помним всё подряд", "   for(const old of shotSizes.keys()){if(shotSizes.size<=500)break;shotSizes.delete(old)}\n", ""),
+        ("узнали размер: присланный сервером — снова", "   if(!f||f.w||shotSizes.has(f.id))return\n", "   if(!f||shotSizes.has(f.id))return\n"),
+        ("узнали размер: чат закрыли, а лента рисуется", "{reframing=0;if(!destroyed&&room())paint()}", "{reframing=0;paint()}"),
+        ("бока: их нет", "     media.prepend(blur)\n", ""),
+        ("бока: у каждого снимка", "',bub).length&&+media.style.getPropertyValue('--w')>=170)return\n", "',bub).length&&false)return\n"),
+        ("бока: узкому снимку без подписи не достались", "',bub).length&&+media.style.getPropertyValue('--w')>=170)return\n", "',bub).length)return\n"),
+        ("бока: второй раз", ["   if(!bub?.matches('.snap')||$('canvas',media))return\n", "img.parentElement!==media||$('canvas',media))return\n"], ["   if(!bub?.matches('.snap'))return\n", "img.parentElement!==media)return\n"]),
+        ("бока: у того, что не снимок", "   if(!bub?.matches('.snap')||$('canvas',media))return\n", "   if($('canvas',media))return\n"),
+        ("бока: фото не дождались", "   if(img.complete&&img.naturalWidth)draw();else img.addEventListener('load',draw,{once:true})\n", "   draw()\n"),
+        ("бока: строку заменили, а рисуем", "     if(!img.naturalWidth||img.parentElement!==media||", "     if(!img.naturalWidth||"),
+        ("бока: тяжелее самого снимка", "Math.max(1,Math.min(48,Math.round(16*img.naturalHeight/img.naturalWidth)))", "Math.round(16*img.naturalHeight/img.naturalWidth)"),
+        ("на место: раскрытый снимок не при деле", "   if(look?.pic){const pic=look.pic;", "   if(false){const pic=look.pic;"),
+        ("на место: раскрытый снимок без примет", "for(const a of img.attributes)pic.setAttribute(a.name,a.value);", ""),
+        ("на место: раскрытый снимок держим", "look.pic=null;for(const a of img.attributes)", "for(const a of img.attributes)"),
+        ("на место: у альбома — бока", "   if(!box){learnShot(look,url);shotSides(img)}\n", "   learnShot(look,url);shotSides(img)\n"),
+        # скрепка в приложении на айфоне
+        ("шторка: без приложения скрепка молчит", "   if(!host.tray||!field)return false\n", "   if(!host.tray||!field)return true\n"),
+        ("шторка: открывается поверх окна", "   if(modal||editing||rec?.active())return true\n   parcel=", "   parcel="),
+        ("шторка: цвет скрепки приложению непонятен", "solid(look.getPropertyValue('--pane-solid'))", "look.getPropertyValue('--pane-solid')"),
+        ("шторка: под ней вторая скрепка", "   if(!input.matches(':focus'))plus.style.visibility='hidden'\n", ""),
+        ("шторка: при клавиатуре скрепка гаснет раньше времени", "   if(!input.matches(':focus'))plus.style.visibility='hidden'\n", "   plus.style.visibility='hidden'\n"),
+        ("шторка: клавиатура остаётся", "   input.blur()\n   field.multiple=true", "   field.multiple=true"),
+        ("шторка: по одному фото", "   field.multiple=true;field.accept='';field.click()\n   return true\n", "   field.accept='';field.click()\n   return true\n"),
+        ("шторка: скрепка не возвращается", "plus.style.visibility=d.on?'hidden':''", "plus.style.visibility='hidden'"),
+        ("шторка: где скрепка, не сказано", "   if(d.ask&&plus)host.tray.place(clipAt())\n", ""),
+        ("шторка: дописанное пропало", "d.text!==was){input.value=d.text;fit();remember()}\n", "d.text!==was){}\n"),
+        ("шторка: дописанное — в чужой чат", "   if(id===rid&&input&&d.text!==was)", "   if(input&&d.text!==was)"),
+        ("шторка: чат закрыт, а она стоит", " function leaveTray(){if(parcel){parcel=null;host.tray.close()}}\n", " function leaveTray(){}\n"),
+        ("шторка: закрывают то, чего нет", " function leaveTray(){if(parcel){parcel=null;host.tray.close()}}\n", " function leaveTray(){parcel=null;host.tray.close()}\n"),
+        ("шторка: подпись потеряна", "   if(d.sent){parcel.text=d.text;return}\n", "   if(d.sent)return\n"),
+        ("шторка: подпись у каждого", "     post(input,words);words=''\n", "     post(input,words)\n"),
+        ("шторка: фото не альбомом", "   if(photos.length)parts.unshift(photos.slice(0,10))\n", "   parts.unshift(...photos.map(f=>[f]))\n"),
+        ("шторка: ролик — в альбом", "photos=good.filter(f=>f.type.startsWith('image/'))\n", "photos=good\n"),
+        ("шторка: тяжёлый уходит", "   const fits=f=>f.size&&f.size<=10*1024*1024,", "   const fits=f=>f.size,"),
+        ("шторка: о тяжёлом молчим", "   if(good.length<files.length)announce('Файл больше 10 МБ не отправлен')\n", ""),
+        ("шторка: ничего не ушло, и подпись пропала", "   if(!good.length){input.value=text;fit();remember();return}\n", "   if(!good.length)return\n"),
+        ("шторка: уходит в чужой чат", "   if(destroyed||!input||id!==rid||me!==actor)return\n", "   if(destroyed||!input||me!==actor)return\n"),
+        ("шторка: уходит от чужого имени", "   if(destroyed||!input||id!==rid||me!==actor)return\n", "   if(destroyed||!input||id!==rid)return\n"),
+        ("шторка: снимок ждём без конца", ",new Promise(done=>setTimeout(done,250))])\n", "])\n"),
+        ("шторка: первый кадр пузыря пустой", "   await Promise.race([Promise.all(files.map(f=>ripen(f,left))),new Promise(done=>setTimeout(done,250))])\n", ""),
+        ("шторка: готовое фото пережимается", "     for(const f of part)f.ready=true\n", ""),
         ("письма: чужой чат — фото держим", "     if(real.length&&id===r.id){\n", "     if(real.length){\n"),
         ("письма: доехало — строка появляется второй раз", "       landed.set('m'+real[0].id,'mn'+item.key)\n", ""),
         ("письма: доехало — звучит как новое", "     for(const m of real){claimed.add(m.id);confirmed.set(m.id,null)}\n", "     for(const m of real)claimed.add(m.id)\n"),
         ("письма: у альбома в списке нет подписи", "waiting(r).findLast(m=>!m.next)||", "waiting(r).at(-1)||"),
         ("письма: в списке чатов — прежнее", " const latest=r=>waiting(r).findLast(m=>!m.next)||r.messages", " const latest=r=>r.messages"),
         ("снимки: уходят как есть", "         f.file=await slim(f.file)\n", ""),
-        ("снимки: мелкие тоже пережаты", "   if(!slims(file)||file.size<700*1024&&!/hei[cf]$/.test(file.type))return file\n", "   if(!slims(file))return file\n"),
+        ("снимки: мелкие тоже пережаты", "   if(file.ready||!slims(file)||file.size<700*1024&&!/hei[cf]$/.test(file.type))return file\n", "   if(file.ready||!slims(file))return file\n"),
         ("снимки: снимок айфона уходит как есть", "file.size<700*1024&&!/hei[cf]$/.test(file.type))return file\n", "file.size<700*1024)return file\n"),
         ("снимки: большой не уменьшен", "k=Math.min(1,2560/Math.max(w,h))\n", "k=1\n"),
         ("снимки: небольшой растянут", "k=Math.min(1,2560/Math.max(w,h))\n", "k=2560/Math.max(w,h)\n"),

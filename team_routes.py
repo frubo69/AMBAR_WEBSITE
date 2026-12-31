@@ -282,6 +282,10 @@ async def upload(request, who):
     voice, video, seconds = p.get("voice") is True, p.get("round") is True, p.get("duration") or 0
     need(not (voice and video))
     need(type(seconds) in (int, float) and math.isfinite(seconds) and seconds >= 0)
+    # Размер снимка нужен ленте, чтобы оставить под него место заранее. Прислали негодный — обойдётся без него.
+    shot = tuple(p.get(k) for k in "wh")
+    if not all(type(n) is int and 0 < n <= 20000 for n in shot):
+        shot = None
     need((request.content_length or 1) <= tf.MAX_FILE, 413, tf.TOO_BIG)
     rid = await tc.may_upload(who, p.get("room"))
     need(tf.room_left(), 503, "На сервере кончилось место. Файл не сохранён")
@@ -307,7 +311,7 @@ async def upload(request, who):
         raise
     try:
         fid = await tc.add_file(who, rid, blob, name=name, mime=mime, size=size, voice=voice, duration=seconds,
-                                wave=wave, video=video,
+                                wave=wave, video=video, shot=shot,
                                 asr="queued" if (voice or video) and support_stt.available() else "off")
     except BaseException:
         _unlink([blob])

@@ -42,7 +42,7 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script src="/vendor/ambar-torch.js?v=1"></script>
 <script src="/vendor/ambar-call.js?v=79"></script>
 <script src="/vendor/ambar-calls-ui.js?v=4"></script>
-<script src="/vendor/ambar-team.js?v=9"></script>
+<script src="/vendor/ambar-team.js?v=10"></script>
 <script src="/vendor/ambar-kb.js?v=5"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-rev.css?v=1">
@@ -15152,6 +15152,8 @@ body.ca-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 #ambarTeam{z-index:200}
 html.team-open #ambarCalls{--bar:calc(82px + max(10px,var(--safe-bottom)))}
 html.team-open #ambarCalls[data-mode=off],html.team-open #ambarCalls[data-mode=bar]{z-index:201}
+/* Тень спрятанной шторки «Бутылка» лежит на нижних ~70 px любого экрана: в светлом чате это серая полоса. */
+html.team-open .scan-info:not(.on){box-shadow:none}
 #callBtn.ringing{color:var(--dn);animation:callBlink 1s steps(2) infinite}
 @keyframes callBlink{50%{opacity:.4}}
 /* Перемещения между районами: карточка района в работе, кнопка «Снять» тише

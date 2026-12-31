@@ -141,6 +141,8 @@ SWAPS = {
         ("shared.feel", "haptic:()=>haptic?.(),initial:0", "haptic:(...a)=>haptic?.(...a),initial:0", 1),
     ],
     "theme-picker": [
+        ("themes.open-part", "Math.max(0,feed.offsetTop+feed.clientHeight-tray.offsetTop)",
+         "Math.max(0,feed.offsetTop+feed.clientHeight-(parseFloat(getComputedStyle(feed).scrollPaddingBottom)||0)-tray.offsetTop)", 1),
         ("themes.feel-fail", "     }catch{if(token===gen)note('Не удалось сохранить тему. Попробуйте ещё раз.')}\n",
          "     }catch{if(token===gen){haptic('error');note('Не удалось сохранить тему. Попробуйте ещё раз.')}}\n", 1),
     ],
@@ -360,12 +362,21 @@ SWAPS = {
          "     feelEdge(drag,dx,el.clientWidth*.3,haptic)\n"
          "     if(!reduced())el.style.transform='translateX('+Math.max(0,dx)+'px)'\n", 1),
     ],
+    "thread-search": [
+        ("find.open-part", "     if(first&&item.offsetHeight>s.feed.clientHeight){\n       const box=s.feed.getBoundingClientRect(),at=",
+         "     const box=openPart(s.feed)\n     if(first&&item.offsetHeight>box.height){\n       const at=", 1),
+    ],
     "chat": [
         # Цифра на «Связи» снаружи и на вкладке «Чаты» внутри — одна: приглашение тоже ждёт ответа.
         ("chat.badge-invites", "  hub.update(unread)\n", "  hub.update(unread+db.invites.length)\n", 1),
         ("chat.focus", *FOCUS, 5),
-        # Рамка вокруг ленты для клавиатуры в приложении на айфоне (adapter.js, makeRise). Без неё слово ничего не меняет.
-        ("chat.feed-slot", '<div class="scroll feed" role="log"', '<div class="scroll feed" slot="feed" role="log"', 1),
+        # Лента стоит и под шапкой, и под полем (adapter.js, stretch): высоту низа мерим сразу, а «что видно» — без закрытого.
+        ("chat.fit-room", "  if(down)bottom()\n }\n function renderRef(){", "  host.fitRoom?.()\n  if(down)bottom()\n }\n function renderRef(){", 1),
+        ("chat.open-part-text", "     const box=feed.getBoundingClientRect()\n     const roomAbove=", "     const box=openPart(feed)\n     const roomAbove=", 1),
+        ("chat.open-part-jump", "const feed=$('.feed'),box=feed.getBoundingClientRect()\n   let focus=n", "const feed=$('.feed'),box=openPart(feed)\n   let focus=n", 1),
+        ("chat.open-part-forward", "const feed=$('.feed'),box=feed.getBoundingClientRect(),item=", "const feed=$('.feed'),box=openPart(feed),item=", 1),
+        ("chat.open-part-react", "clip=chip.closest('.feed').getBoundingClientRect()", "clip=openPart(chip.closest('.feed'))", 1),
+        ("chat.open-part-photo", "const feed=origin.closest('.feed')?.getBoundingClientRect()||box", "const list=origin.closest('.feed'),feed=list?openPart(list):box", 1),
         ("chat.role", "const role=u=>names[u?.role]||'Сотрудник'", "const role=u=>u?.label||names[u?.role]||'Сотрудник'", 1),
         ("chat.start", "hub.showTab('calls',false)", "hub.showTab(host.startTab||'calls',false)", 1),
         # Подпись телеграма живёт сутки: повторный вход в раздел её не обновит, только приложение.
@@ -496,8 +507,21 @@ SWAPS = {
          "     // Строка прежняя: всё уже привязано, а вынутое и вставленное назад видео встало бы.\n"
          "     if(old===key){if(playingRound===key)updateRound(key);roundObserver?roundObserver.observe(key):previewRound(key,true);continue}\n"
          "     if(old){\n       // Keep the same decoder", 1),
+        ("chat.shot-choose", "fileDraft={file:f,voice,duration,round};", "gauge(f);fileDraft={file:f,voice,duration,round};", 1),
         ("chat.lay-photos", "      const f=msg(img.dataset.img)?.file;if(f)getUrl(f)", "      const f=sight(img.dataset.img)?.file;if(f)getUrl(f)", 1),
-        ("chat.lay-same-photo", "   img.src=url\n }\n function bubble(", "   if(img.getAttribute('src')!==url)img.src=url\n }\n function bubble(", 1),
+        ("chat.lay-same-photo", "   img.src=url\n }\n function bubble(", "   if(img.getAttribute('src')!==url)img.src=url\n"
+         "   if(!box){learnShot(look,url);shotSides(img)}\n }\n function bubble(", 1),
+        ("chat.ripe-photo", "   const box=img.closest('.mosaic')\n   if(box&&img===",
+         "   const box=img.closest('.mosaic'),look=sight(img.dataset.img)?.file\n"
+         "   if(look?.pic){const pic=look.pic;look.pic=null;for(const a of img.attributes)pic.setAttribute(a.name,a.value);img.replaceWith(pic);img=pic}\n"
+         "   if(box&&img===", 1),
+        ("chat.lead-shape", "return '<div class=\"mosaic\" role=", "return '<div class=\"mosaic'+leadShape(photos)+'\" role=", 1),
+        # Снимок — в край пузыря, без рамки; без подписи время лежит на нём самом (host.css, letters.js).
+        ("chat.shot-frame", "data-img=\"${m.id}\">`,'media')", "data-img=\"${m.id}\">`,'media',shotFrame(f))", 1),
+        ("chat.shot-kind", "   const photoOnly=type(m.file)==='image'&&!author&&!mark&&!m.text&&!reacts&&!m.forwarded\n",
+         "   const shot=kind==='image'||kind==='video'&&!m.file.round\n", 1),
+        ("chat.shot-class", "${photoOnly?' photoOnly':''}", "${shot?m.text||reacts?' snap':' snap over':''}", 1),
+        ("chat.open-part-keep", "edge=feed.getBoundingClientRect().top\n", "edge=openPart(feed).top\n", 1),
         ("chat.letters-url", "   const which=id,scene=sceneGeneration\n", "   if(f.local)return f.local\n   const which=id,scene=sceneGeneration\n", 1),
         # Последнее в списке чатов — и то, что ещё едет: с часами, не ушло — с красным знаком.
         ("chat.letters-latest", " const latest=r=>r.messages.findLast(", " const latest=r=>waiting(r).findLast(m=>!m.next)||r.messages.findLast(", 1),

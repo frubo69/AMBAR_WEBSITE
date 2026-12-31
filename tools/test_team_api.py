@@ -12,7 +12,7 @@
   Д. своё у каждого: закрепить, без звука, архив, убрать, очистить; тема личного чата — общая;
      своя запись о человеке (имя, заметка, фото) видна только записавшему;
   Е. папки: свои, по ссылке, карточкой в чате;
-  Ж. поиск; З. файлы; И. голосовые (каждое сведено к одной громкости) и расшифровка;
+  Ж. поиск; З. файлы (размер снимка едет вместе с ним); И. голосовые (каждое сведено к одной громкости) и расшифровка;
   П. видеосообщения («кружки»): приняты с любой камеры, кадр не больше 480 точек, расшифрованы;
   Р. альбомы: от двух до десяти фото одной отправкой, повтор, обрыв, пересылка, удаление;
   К. живые обновления и «в сети»; Л. сообщение бота закрытому приложению;
@@ -180,8 +180,8 @@ async def пишу(кто, rid, text="", **p):
     return (await комната(кто, rid))["messages"][-1] if s == 200 else Пусто(отказ=s, error=d["error"])
 
 
-async def файл(кто, rid, name="заметка.txt", mime="text/plain", data=b"hello", voice=False, duration=0, round=None):
-    meta = {"room": rid, "name": name, "mime": mime, "voice": voice, "duration": duration}
+async def файл(кто, rid, name="заметка.txt", mime="text/plain", data=b"hello", voice=False, duration=0, round=None, **ещё):
+    meta = {"room": rid, "name": name, "mime": mime, "voice": voice, "duration": duration, **ещё}
     if round is not None:                                          # видеосообщение («кружок»)
         meta["round"] = round
     meta = urllib.parse.quote(json.dumps(meta))
@@ -865,6 +865,21 @@ async def файлы():
     await tr._sweep()
     tc.now = настоящее
     eq("неотправленное через полчаса убирается", (await db._db.team_files.count_documents({"msg": None}), len(лежит())), (0, 0))
+    размер = lambda f: (f.get("w"), f.get("h"))
+    m = await пишу("артём", g, file=(await файл("артём", g, "схема.png", "image/png", _png(), w=1200, h=800))[1]["id"])
+    await дело("олеся", "forward", room=g, ids=[m["id"]], to=[d], nonce="размер")
+    eq("размер снимка едет вместе с ним — и в пересланной копии, и в истории", (размер(m["file"]), размер((await комната("лев", d))["messages"][-1]["file"])),
+       ((1200, 800), (1200, 800)))
+    негодные = [{}, {"w": 1200}, {"h": 800}, {"w": 0, "h": 800}, {"w": -5, "h": 800}, {"w": 1200, "h": 20001}, {"w": 1200.5, "h": 800}, {"w": True, "h": True},
+                {"w": "1200", "h": "800"}, {"w": None, "h": None}, {"w": [1], "h": {}}]
+    вышло = []
+    for р in негодные:
+        s, f = await файл("артём", g, "схема.png", "image/png", _png(), **р)
+        m = await пишу("артём", g, file=f["id"])
+        вышло.append((s, "w" in m["file"] or "h" in m["file"]))
+    eq("размера не прислали или он негодный — снимок принят и без него", вышло, [(200, False)] * len(негодные))
+    s, f = await файл("артём", g, "схема.png", "image/png", _png(), w=20000, h=1)
+    eq("самый большой размер — двадцать тысяч точек", размер((await пишу("артём", g, file=f["id"]))["file"]), (20000, 1))
 
 
 async def голос():
@@ -1447,6 +1462,13 @@ async def прогон(какие):
     ("файл открывается страницей", Р, "\"attachment; filename*", "\"inline; filename*", "З"),
     ("пересланное — без пометки", Я, "file=file, forwarded=True,\n", "file=file, forwarded=False,\n", "З"),
     ("повтор пересылки плодит копии", Я, ["        if old.get(\"done\"):\n            return\n", "once = \"fw_\" + _key(key, rid, m[\"_id\"])"], ["", "once = \"fw_\" + _key(key, rid, m[\"_id\"], token())"], "З"),
+    ("размер снимка до ленты не доходит", Я, "        if f.get(\"w\"):\n            out[\"file\"].update(w=f[\"w\"], h=f[\"h\"])\n", "", "З"),
+    ("размер снимка не записан", Я, "            **({\"w\": shot[0], \"h\": shot[1]} if shot else {})})\n", "            })\n", "З"),
+    ("ширина и высота снимка перепутаны", Р, "p.get(k) for k in \"wh\")", "p.get(k) for k in \"hw\")", "З"),
+    ("размер снимка берётся любой", Р, "    if not all(type(n) is int and 0 < n <= 20000 for n in shot):\n        shot = None\n", "", "З"),
+    ("негодный размер — и снимок не принят", Р, "for n in shot):\n        shot = None\n", "for n in shot):\n        need(shot == (None, None))\n        shot = None\n", "З"),
+    ("размер снимка — не целый", Р, "all(type(n) is int and 0 < n", "all(isinstance(n, (int, float)) and 0 < n", "З"),
+    ("размер снимка без предела", Р, "0 < n <= 20000 for n in shot", "0 < n for n in shot", "З"),
     ("удалили исходное — пропала и копия", Я, "    if not await x.team_files.find_one({\"blob\": f[\"blob\"]}, {\"_id\": 1}):\n", "    if True:\n", "З"),
     ("удалённое остаётся на диске", Р, "    _unlink(fx.unlink)\n", "", "З"),
     ("брошенные загрузки копятся", Я, "find({\"msg\": None, \"ts\": {\"$lt\": now() - DRAFT_MS}})", "find({\"msg\": None, \"ts\": {\"$lt\": now() - DRAFT_MS * 9}})", "З"),
@@ -1477,7 +1499,7 @@ async def прогон(какие):
     ("длительность кружка странице не отдаём", Р, "**({\"duration\": seconds} if voice or video else {})", "**({\"duration\": seconds} if voice else {})", "П"),
     ("кружок не расшифровываем", Р, "asr=\"queued\" if (voice or video) and", "asr=\"queued\" if voice and", "П"),
     ("расшифровываем и обычное видео", Р, "asr=\"queued\" if (voice or video) and", "asr=\"queued\" if", "П"),
-    ("признак кружка не сохраняется", Я, "\"msg\": None, \"tries\": 0, \"next\": 0, **({\"round\": True} if video else {})})", "\"msg\": None, \"tries\": 0, \"next\": 0})", "П"),
+    ("признак кружка не сохраняется", Я, "\"next\": 0, **({\"round\": True} if video else {}),\n", "\"next\": 0,\n", "П"),
     ("в истории кружок — файлом", Я, "        if f.get(\"round\"):\n            out[\"file\"][\"round\"] = True\n", "", "П"),
     ("в поиске кружок — файлом", Я, "            if f.get(\"round\"):\n                hit[\"file\"][\"round\"] = True\n", "", "П"),
     ("в предпросмотре приглашения кружок — файлом", Я, "(\"name\", \"mime\", \"voice\", \"duration\", \"round\") if k in f}", "(\"name\", \"mime\", \"voice\", \"duration\") if k in f}", "П"),

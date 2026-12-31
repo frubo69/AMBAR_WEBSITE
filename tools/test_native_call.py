@@ -603,6 +603,8 @@ def страницы(eq, o, т):
     eq("В отклик пробы: и у звонков, и у чатов", (пр.count("      haptic:   feel,\n"), пр.count("      haptic: feel,\n")), (1, 1))
     ВИД = "send('view', {team: !!(v && v.open), room: v && v.room || null, tab: v && v.page || null})"
     eq("В чат и вкладка на экране: приложению — какие", (st.count("IOS_APP." + ВИД), пр.count(" APP." + ВИД)), (1, 1))
+    eq("В сейчас выберут фото — приложение узнаёт на обеих страницах",
+       (st.count("if(IOS_APP) IOS_APP.send('pick', {kind: вид});"), пр.count("if(APP) APP.send('pick', {kind});")), (1, 1))
     eq("В страница поднялась заново — та же вкладка и в пробе", пр.count("TEAM.open(d && d.room ? {chat: d.room} : {tab: d && d.tab || 'calls'})"), 1)
     eq("В «Выйти» в настройках STAR есть и спрятана", st.count('<button class="set-tile" id="setOutTile" style="display:none" onclick="appOut()">'), 1)
     eq("В проба: «Выйти» — только в приложении", пр.count("(APP ? row('', {h: EXIT}, 'Выйти', '', NEXT, 'data-exit') : '')"), 1)
@@ -735,6 +737,8 @@ def порчи():
         ("STAR: «Выйти» видна и в телеграме", "star", '<button class="set-tile" id="setOutTile" style="display:none" onclick="appOut()">', '<button class="set-tile" id="setOutTile" onclick="appOut()">'),
         ("STAR: «Выйти» не показана", "star", "  if(выход) выход.style.display = '';\n", ""),
         ("STAR: приложение не знает, какой чат на экране", "star", "IOS_APP.send('view', {team: !!(v && v.open), room: v && v.room || null, tab: v && v.page || null})", "void 0"),
+        ("STAR: приложение не знает, что сейчас выберут фото", "star", "IOS_APP.send('pick', {kind: вид})", "void 0"),
+        ("проба: приложение не знает, что сейчас выберут фото", "проба", "APP.send('pick', {kind})", "void 0"),
         ("проба: приложение не знает, кто вошёл", "проба", "  mountCalls(); mountTeam();\n  session();\n", "  mountCalls(); mountTeam();\n"),
         ("проба: новая подпись приложению не досталась", "проба", "    INIT = CALL.initData = r.init;\n    session();\n", "    INIT = CALL.initData = r.init;\n"),
         ("проба: ушли, а приложение держит прежнего человека", "проба", "ME = null; INIT = ''; session(); location.reload();", "location.reload();"),

@@ -515,6 +515,8 @@ SWAPS = {
    }
    case 'dropPhoto':dropPhoto(Number(k));break
 """, 1),
+        # Приложение на айфоне по этому слову открывает медиатеку сразу, без второго меню.
+        ("chat.source", "     input.click()\n     break\n", "     host.onPick?.(a)\n     input.click()\n     break\n", 1),
         # ── что на экране и чат по номеру (уведомление на телефоне) ──
         ("chat.view", "   if(!r){id=null;el.innerHTML=teamPlaceholder(icon,'chats');refreshList();return}\n",
          "   if(!r){id=null;el.innerHTML=teamPlaceholder(icon,'chats');refreshList();host.onView?.();return}\n", 1),

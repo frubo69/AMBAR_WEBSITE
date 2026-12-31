@@ -1042,7 +1042,7 @@ function живой(нач = {}){
   m.документ.createElement = tag => { const e = узел(tag); e.attachShadow = () => узел('тень'); узлы.push(e); return e; };
   const {mount, copyOut} = взять(m, D.раздел, ['mount', 'copyOut']);
   const р = mount({api: () => 'https://сервер', headers: () => ({}), engine: () => null, calls: () => ({mode: () => 'off', log: () => [], unread: () => 0}),
-    hooks: {cover(){}, badge(){}, view: v => виды.push([v.open, v.page, v.room]), denied: () => !!нач.войдёт, haptic: (...a) => удары.push([a.join(':'), m.ctx.performance.now()])}});
+    hooks: {cover(){}, badge(){}, view: v => виды.push([v.open, v.page, v.room]), pick: вид => прочее.push('выбор ' + вид), denied: () => !!нач.войдёт, haptic: (...a) => удары.push([a.join(':'), m.ctx.performance.now()])}});
   const ждать = async () => { for(let i = 0; i < 6; i++) await миг(); };
   return {m, р, виды, удары, чаты, прочее, экран, copyOut, хост: () => хост, дай: () => дай && дай(), ждать, новое: () => виды.splice(0)};
 }
@@ -1055,6 +1055,7 @@ function живой(нач = {}){
   s.р.close(); шаг['закрыли'] = s.новое(); s.р.close(); шаг['закрыли ещё раз'] = s.новое();
   s.р.open(); await s.ждать(); s.новое(); s.р.reset(); шаг['сменился человек'] = s.новое();
   await s.ждать(); s.новое(); s.р.destroy(); шаг['раздел убран'] = s.новое();
+  { const s = живой(); s.р.open(); await s.ждать(); s.хост().onPick?.('photos'); s.хост().onPick?.('docs'); шаг['что выбирают'] = s.прочее.filter(x => x.startsWith('выбор')); }
   out['вид'] = шаг; });
 часть('чат из уведомления', async () => { const r = {};
   { const s = живой({долго: true}); s.р.open({chat: 'r1'}); await s.ждать(); const рано = s.чаты.slice(); s.дай(); await s.ждать(); r['данных ещё нет'] = [рано, s.чаты, s.виды.at(-1)]; }
@@ -1272,7 +1273,7 @@ const движение = (id, кадры = [], как = {}) => ({id, снято:
   const стол = (нач = {}) => { const m = мир(), c = m.ctx, L = [], K = [], узлы = new Map(); const $ = s => { if(!узлы.has(s)) узлы.set(s, узел(s)); return узлы.get(s); };
     for(const s of ['.upload', '.camera']) $(s).click = () => { L.push(s); };
     Object.assign(c, {$, $$: () => [узел('b')], modal: нач.лист || '', editing: null, rec: {active: () => !!нач.запись}, attachment: null, ResizeObserver: class { observe(){} disconnect(){} }, icon: g => g, motion: () => null, focusedNode: () => null,
-      btn: (act, label) => { K.push([act, label]); return ''; }, dialog: (вид, имя) => { c.modal = вид; L.push(вид + ' «' + имя + '»'); }, closeOverlay(){ c.modal = ''; L.push('закрыто'); }, haptic: (k, i) => { L.push(i ? k + ':' + i : k); }});
+      btn: (act, label) => { K.push([act, label]); return ''; }, dialog: (вид, имя) => { c.modal = вид; L.push(вид + ' «' + имя + '»'); }, closeOverlay(){ c.modal = ''; L.push('закрыто'); }, haptic: (k, i) => { L.push(i ? k + ':' + i : k); }, host: {onPick: вид => { L.push('сейчас ' + вид); }}});
     $('.plus').closest = () => узел('footer');
     return {c, L, K, $, ...взять(m, D.отклик + D.скрепка, ['openAttach', 'пункт'])}; };
   { const t = стол(); t.openAttach(); r['меню'] = [t.L, t.K]; t.openAttach(); r['второй раз'] = t.L.length; }
@@ -1570,6 +1571,7 @@ def работа(eq, тексты):
     eq("Д66 приложение знает раздел, вкладку и чат — и слышит только о перемене", [вид[k] for k in (
         "до открытия", "открыли", "ничего не сменилось", "вкладка и чат разом", "вышли из чата", "пришло чужое сообщение")],
        [[], [[True, "calls", None]], [], [[True, "chats", "r1"]], [[True, "chats", None]], []])
+    eq("Д66а что сейчас выберут, приложение слышит от раздела", вид["что выбирают"], ["выбор photos", "выбор docs"])
     eq("Д67 закрыли, сменили человека, убрали раздел — приложение знает, что на экране ничего нет", [вид[k] for k in (
         "закрыли", "закрыли ещё раз", "сменился человек", "раздел убран")], [[НЕТ], [], [НЕТ, [True, "calls", None]], [НЕТ]])
     ув = Пусто(o["чат из уведомления"] or {})
@@ -1616,9 +1618,9 @@ def работа(eq, тексты):
     eq("Д86 меню скрепки: фото и видео, камера, файл, аудио", к["меню"], [["attachment «Прикрепить»", "light"],
        [["photos", "Фото и видео"], ["camera", "Камера"], ["docs", "Файл"], ["audioFile", "Аудио"]]])
     eq("Д87 второй раз, поверх записи и из закрытого меню не открывается", [к["второй раз"], к["идёт запись"], к["меню уже закрыто"]], [2, [], []])
-    eq("Д88 каждый пункт — своё: фото — сразу несколько, камера — камера, файл и аудио — свои виды", к["пункты"], [
-        ["закрыто", ".upload", True, "image/*,video/*"], ["закрыто", ".camera", False, "image/*"],
-        ["закрыто", ".upload", False, ".pdf,.docx,.xlsx,.pptx,.zip,.txt,audio/*"], ["закрыто", ".upload", False, "audio/*"]])
+    eq("Д88 каждый пункт — своё: фото — сразу несколько, камера — камера, файл и аудио — свои виды; что выбирают, сказано раньше", к["пункты"], [
+        ["закрыто", "сейчас photos", ".upload", True, "image/*,video/*"], ["закрыто", "сейчас camera", ".camera", False, "image/*"],
+        ["закрыто", "сейчас docs", ".upload", False, ".pdf,.docx,.xlsx,.pptx,.zip,.txt,audio/*"], ["закрыто", "сейчас audioFile", ".upload", False, "audio/*"]])
     eq("Д89 меню за ручку: недотянул — на месте, перешёл порог — закрыто, вернул — нет", к["ручка"], [[], ["light", "закрыто"], ["light", "soft:0.5"]])
 
     # удаление у всех и рассыпание
@@ -1837,6 +1839,7 @@ def порчи(тексты):
         ("связка: страница не знает, что раздел открыт", "связка", "   document.documentElement.classList.add('team-open')\n", ""),
         ("связка: раздел закрыт, а страница считает его открытым", "связка", "  document.documentElement.classList.remove('team-open')\n", ""),
         ("связка: закрытый раздел пишет и играет дальше", "связка", "  ui?.pause()\n", ""),
+        ("связка: приложение не слышит, что сейчас выберут", "связка", "  onPick:kind=>tell('pick',kind),\n", ""),
         ("связка: стрелка выхода пакета ничего не закрывает", "связка", "  leaveSection:()=>close(),\n", "  leaveSection:()=>{},\n"),
         ("связка: под экраном вызова раздел считается на виду", "связка", " const covered=()=>!shown||phone()?.mode?.()==='call'\n", " const covered=()=>!shown\n"),
         ("связка: закрытый раздел считается на виду", "связка", " const covered=()=>!shown||phone()?.mode?.()==='call'\n",
@@ -2018,6 +2021,8 @@ def порчи(тексты):
         ("скрепка: «Аудио» и «Файл» переставлены", "['docs','FileText','Файл'],['audioFile','Music','Аудио']]", "['audioFile','Music','Аудио'],['docs','FileText','Файл']]"),
         ("скрепка: фото — по одному", "     input.multiple=a==='photos'\n", "     input.multiple=false\n"),
         ("скрепка: вместо камеры — выбор файла", "$(a==='camera'?'.camera':'.upload')", "$('.upload')"),
+        ("скрепка: что выбирают, не сказано", "     host.onPick?.(a)\n     input.click()\n", "     input.click()\n"),
+        ("скрепка: что выбирают, сказано после", "     host.onPick?.(a)\n     input.click()\n", "     input.click()\n     host.onPick?.(a)\n"),
         ("скрепка: «Аудио» предлагает всё подряд", "audioFile:'audio/*'})[a]", "audioFile:'*/*'})[a]"),
         ("скрепка: открывается поверх записи", "   if(modal||editing||rec?.active())return\n   const plus", "   if(modal||editing)return\n   const plus"),
         ("скрепка: открывается второй раз", "   if(modal||editing||rec?.active())return\n   const plus", "   if(editing||rec?.active())return\n   const plus"),

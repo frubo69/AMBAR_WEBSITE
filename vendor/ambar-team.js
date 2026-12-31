@@ -10325,6 +10325,7 @@ function mountTeam(root,service,host={}){
      const input=$(a==='camera'?'.camera':'.upload')
      input.multiple=a==='photos'
      input.accept=({photos:'image/*,video/*',camera:'image/*',docs:'.pdf,.docx,.xlsx,.pptx,.zip,.txt,audio/*',audioFile:'audio/*'})[a]
+     host.onPick?.(a)
      input.click()
      break
    }
@@ -10750,6 +10751,7 @@ function instance(opts){
   onCall(id,kind){const key=keyFor(id);if(key)phone()?.dial(key,kind==='video')},
   haptic:feel,
   onView:lookSoon,
+  onPick:kind=>tell('pick',kind),
   leaveSection:()=>close(),
   isCovered:covered,
   onDenied:denied,
@@ -10950,5 +10952,5 @@ function instance(opts){
  }
 }
 
-window.AmbarTeamUI={mount:mount,build:'398fa7c4030e'};
+window.AmbarTeamUI={mount:mount,build:'8dbf5b577c5f'};
 })();

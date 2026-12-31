@@ -342,6 +342,7 @@ function instance(opts){
   onCall(id,kind){const key=keyFor(id);if(key)phone()?.dial(key,kind==='video')},
   haptic:feel,
   onView:lookSoon,
+  onPick:kind=>tell('pick',kind),
   leaveSection:()=>close(),
   isCovered:covered,
   onDenied:denied,

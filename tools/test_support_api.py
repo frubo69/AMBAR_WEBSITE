@@ -14,7 +14,9 @@
      сотрудник это видит и повторяет; «получили» один раз на вопрос; правка в
      телеграме не рождает обращения; ответ на копию по заказу возвращается в заказ;
   Д. фото и голосовые: тип по байтам, чужое вложение не открыть, закрытый каталог
-     наружу не раздаётся;
+     наружу не раздаётся; файл-ловушка (килобайты на вид, миллионы кадров внутри) не
+     занимает память сервера ни при приёме, ни перед расшифровкой, а обычные записи
+     под тем же пределом принимаются;
   Е. прежние ручки отвечают в прежнем виде — страницам, открытым до выкладки;
   Ж. STAR только читает; «проверен» и «заблокирован» — два признака клиента для значка
      на аватаре: одни и те же в списке STAR, в очереди оператора и в переписке у обоих,
@@ -31,7 +33,7 @@
 
     python3 tools/test_support_api.py [--без-порч]
 """
-import asyncio, inspect, io, json, os, re, struct, subprocess, sys, tempfile, zlib
+import asyncio, inspect, io, json, os, re, resource, shutil, struct, subprocess, sys, tempfile, zlib
 from types import SimpleNamespace
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -148,15 +150,52 @@ def _png(w=2, h=2):
             + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
 
 
-def _голос(сек=2):
+def _голос(сек=2, имя="v.ogg", ключи=("-c:a", "libopus", "-b:a", "24k")):
     """Настоящая запись: тон, собранный ffmpeg. Нет ffmpeg — None."""
     if not support_voice.available():
         return None
     with tempfile.TemporaryDirectory() as d:
-        p = os.path.join(d, "v.ogg")
+        p = os.path.join(d, имя)
         r = subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=frequency=440:duration={сек}",
-                            "-c:a", "libopus", "-b:a", "24k", p], capture_output=True)
+                            *ключи, p], capture_output=True)
         return open(p, "rb").read() if r.returncode == 0 and os.path.exists(p) else None
+
+
+AAC = ("-c:a", "aac", "-b:a", "128k")
+ЧАСТЯМИ = ("-movflags", "empty_moov+default_base_moof+frag_keyframe")     # так MP4 пишет браузер телефона
+
+
+def _раздуть(mp4, кадров, дорожек=1):
+    """Тот же MP4, но таблица дорожки обещает сколько угодно кадров — все из одного места файла, —
+    и таких дорожек сколько угодно. Весит это по-прежнему килобайты. Список правки (edts) убираем:
+    по нему ffmpeg оставил бы от таблицы настоящие две секунды."""
+    таблицы = {b"stts": (1, кадров, 1024), b"stsc": (1, 1, кадров // 500, 1), b"stsz": (1, кадров), b"stco": (500,) + (40,) * 500}
+
+    def ящики(d):
+        out = b""
+        while d:
+            n, вид = struct.unpack(">I4s", d[:8])
+            тело, d = d[8:n], d[n:]
+            if вид == b"edts":
+                continue
+            if вид in таблицы:
+                тело = struct.pack(f">{len(таблицы[вид]) + 1}I", 0, *таблицы[вид])
+            elif вид in (b"moov", b"trak", b"mdia", b"minf", b"stbl"):
+                тело = ящики(тело)
+            out += (struct.pack(">I4s", len(тело) + 8, вид) + тело) * (дорожек if вид == b"trak" else 1)
+        return out
+    return ящики(mp4)
+
+
+def _пик():
+    """Больше скольких мегабайт не занимал ни один из завершившихся дочерних процессов."""
+    return resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / (2 ** 20 if sys.platform == "darwin" else 1024)
+
+
+def _ушло(было):
+    """Насколько пик вырос: в пределах — словами, больше — числом, чтобы в провале было видно сколько."""
+    мб = _пик() - было
+    return "меньше 150 МБ" if мб < 150 else f"{мб:.0f} МБ"
 
 
 # ── мир ──────────────────────────────────────────────────────────────────────
@@ -186,6 +225,7 @@ async def мир():
     # что вокруг них (очередь, сроки, чистка текста), настоящее.
     ДВИЖОК.update(есть=False, ответы=[], звук=b"\0" * 32000, читал=0, слушал=0)
     ДВИЖОК.setdefault("запуск", support_stt._engine)       # настоящий запуск движка — для пунктов о запоре
+    ДВИЖОК.setdefault("звук записи", support_stt._pcm)     # настоящее чтение записи — для пунктов о памяти
     support_stt.available = lambda: ДВИЖОК["есть"]
     support_stt._pcm, support_stt._engine = _stt_pcm, _stt_engine
     await sc.ensure_indexes()
@@ -681,6 +721,7 @@ async def _сценарий():
         eq("короче 0,6 секунды — отказ", (s, b.get("reason")), (415, "duration"))
         eq("операторам в телеграм — строка о голосовом, слушать в панели",
            any("Голосовое сообщение" in t["text"] and "в панели" in t["text"] for t in кому(ПОДДЕРЖКА, 501)), True)
+        await _память()
 
     раздел("── Е. Прежние ручки — страницам, открытым до выкладки ───────────────────")
     s, b = await кгет("марк", "/api/support/messages", conv_key=ОБЩ)
@@ -1010,6 +1051,70 @@ def _разница(a, b):
     for i, (x, y) in enumerate(zip(ma, mb)):
         out += [f"messages.{i}.{k}" for k in sorted(set(x) | set(y)) if k not in в_сообщении and x.get(k) != y.get(k)]
     return out
+
+
+async def _память():
+    """Д, продолжение. Память на разбор голосового: файл от клиента не занимает её больше отмеренного."""
+    раздел("   память на разбор голосового")
+
+    def с_программами(есть, f):
+        """f() на машине, где из программ нашлись только эти."""
+        было, support_voice.shutil = support_voice.shutil, SimpleNamespace(which=lambda n: "/usr/bin/" + n if есть(n) else None)
+        try:
+            return f()
+        finally:
+            support_voice.shutil = было
+
+    eq("на сервере потолок на весь разбор держит ядро: 150 МБ, стек потока — мегабайт; нет prlimit (мак) — одни ключи ffmpeg",
+       (с_программами(lambda n: True, lambda: support_voice.bounded("ffmpeg"))[:4],
+        с_программами(lambda n: n != "prlimit", lambda: support_voice.bounded("ffmpeg"))[0]),
+       (["prlimit", "--data=150000000", "--stack=1000000", "ffmpeg"], "ffmpeg"))
+
+    async def звук(path):
+        try:
+            return len(await ДВИЖОК["звук записи"](path)) // 32          # миллисекунд
+        except Exception as e:                       # noqa: BLE001 — чужая запись не читается, это не сбой теста
+            return type(e).__name__
+
+    async def запись(сек, данные):
+        """Принять запись и прочитать её для расшифровки → (контейнер, длина верна, расшифровке достался весь звук)."""
+        try:
+            r = await support_voice.accept(данные)
+        except support_voice.BadVoice as e:
+            return f"отказ: {e}"
+        мс = await звук(support_voice.path_of(r["attachment_id"])[0])
+        support_voice.discard(r["attachment_id"])
+        return r["attachment_id"][-1], abs(r["duration_ms"] - сек * 1000) <= 80, isinstance(мс, int) and abs(мс - r["duration_ms"]) <= 10
+
+    # Дальше — одни ключи ffmpeg, без потолка ядра: на маке его и так нет, а на Linux он заслонил бы их собой.
+    настоящий, support_voice.shutil = support_voice.shutil, SimpleNamespace(which=lambda n: None if n == "prlimit" else shutil.which(n))
+    try:
+        mp4 = _голос(2, "v.mp4", AAC)
+        на_диске = sorted(support_voice.DIR.glob("*"))
+        for i, (что, файл) in enumerate((("двадцать миллионов кадров", _раздуть(mp4, 20_000_000)),
+                                         ("сто дорожек по триста тысяч кадров", _раздуть(mp4, 300_000, 100)))):
+            было = _пик()
+            s, b = await форма("марк", "/api/support/send-voice", {"client_msg_id": f"m{i}"}, файл, "audio")
+            eq(f"файл меньше 300 КБ, а в нём {что}, — отказ; память на него не ушла, на диске ничего не осталось",
+               (len(файл) < 300_000, s, b.get("error"), _ушло(было), sorted(support_voice.DIR.glob("*")) == на_диске),
+               (True, 415, "bad_voice", "меньше 150 МБ", True))
+        # Приём отбрасывает раздутую таблицу и видит в файле только настоящие две секунды — такой он пропускает.
+        with tempfile.TemporaryDirectory() as d:
+            p, было = Path(d, "v.mp4"), _пик()
+            p.write_bytes(_раздуть(_голос(2, "v.mp4", AAC + ЧАСТЯМИ), 20_000_000))
+            await звук(p)
+            eq("раздутая таблица рядом с настоящим звуком — и перед расшифровкой память на неё не уходит", _ушло(было), "меньше 150 МБ")
+
+        OPUS = ("-c:a", "libopus", "-b:a", "128k")
+        виды = [(сек, имя, ключи) for сек in (0.7, 59) for имя, ключи in
+                (("v.webm", OPUS), ("v.ogg", OPUS), ("v.mp4", AAC), ("v.mp4", AAC + ЧАСТЯМИ))]
+        with ThreadPoolExecutor(4) as ex:
+            записи = list(ex.map(lambda в: _голос(*в), виды))
+        eq("обычные записи под тем же пределом принимаются целиком, и расшифровке достаётся весь звук: "
+           "WebM, Ogg, MP4 и MP4 частями, 0,7 секунды и почти минута",
+           await asyncio.gather(*(запись(в[0], з) for в, з in zip(виды, записи))), [(c, True, True) for c in "wommwomm"])
+    finally:
+        support_voice.shutil = настоящий
 
 
 async def _расшифровка(кгет, ответы_клиенту):
@@ -1463,6 +1568,14 @@ def _подмена(mod, имя, a, b):
     ("«Продолжение следует» принимается за слова клиента", support_stt, "clean", "if re.sub(r\"[\\W_]+\", \" \", low).strip() in _GHOST_WHOLE:", "if False:"),
     ("обрывок записи уходит в движок", support_stt, "transcribe", "if len(pcm) < 16000 * 2 * 3 // 10:", "if False:"),
     ("движка нет, а запись читают", support_stt, "transcribe", "if not available():", "if False:"),
+    ("память на разбор голосового — без предела", support_voice, "bounded", "\"-max_alloc\", \"8000000\", ", ""),
+    ("дорожек в голосовом — сколько угодно", support_voice, "bounded", "\"-max_streams\", \"1\", ", ""),
+    ("формат голосового читается без предела", support_voice, "probe", "*bounded(\"ffprobe\")", "\"ffprobe\", \"-v\", \"error\""),
+    ("звук голосового при приёме читается без предела", support_voice, "probe", "*bounded(\"ffmpeg\")", "\"ffmpeg\", \"-v\", \"error\""),
+    ("перед расшифровкой запись читается без предела", support_stt, "_pcm", "*support_voice.bounded(\"ffmpeg\")", "\"ffmpeg\", \"-v\", \"error\""),
+    ("на сервере разбор идёт без потолка ядра", support_voice, "bounded", "if shutil.which(\"prlimit\") else []", "if False else []"),
+    ("потолок ядра занимают стеки потоков", support_voice, "bounded", ", \"--stack=1000000\"", ""),
+    ("предел теснее обычной записи", support_voice, "bounded", "\"8000000\"", "\"300000\""),
     ("движок на сервере запускается с сетью", support_stt, "_cage", "return [\"unshare\", \"--net\", \"--\", \"setpriv\",", "return [\"setpriv\","),
     ("движок на сервере запускается от root", support_stt, "_cage", "f\"--reuid={who.pw_uid}\", ", ""),
     ("не root на Linux считается запертым", support_stt, "_cage", "if os.geteuid() != 0 or not (", "if not ("),

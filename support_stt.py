@@ -8,8 +8,8 @@ Whisper (движок faster-whisper), которая лежит на этой �
 его библиотеки не смешивались с библиотеками сервера. На каждую запись
 запускается отдельный процесс (support_stt_run.py): веб-цикл не занят, память
 после записи свободна, зависший процесс снимается по сроку. Звук перед этим
-раскодирует ffmpeg с тем же белым списком форматов, что и при приёме записи, —
-движок получает уже голые отсчёты, а не файл из сети.
+раскодирует ffmpeg под теми же пределами, что и при приёме записи
+(support_voice.bounded), — движок получает уже голые отсчёты, а не файл из сети.
 
 Движок заперт (_cage): на сервере он запускается в своём сетевом пространстве,
 где сети нет вовсе, и от «nobody», без прав сервера. Это не предосторожность на
@@ -37,6 +37,8 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+import support_voice
 
 HOME = Path(os.environ.get("SUPPORT_STT_HOME") or "/opt/ambar-stt")
 RUNNER = Path(__file__).resolve().with_name("support_stt_run.py")
@@ -112,10 +114,10 @@ async def _exec(cmd: list, *, data: bytes | None = None, timeout: float, env: di
 
 
 async def _pcm(path: Path) -> bytes:
-    """Запись → моно, 16 кГц, 16 бит: то, что читает модель."""
+    """Запись → моно, 16 кГц, 16 бит: то, что читает модель. Пределы — те же, что при
+    приёме: бывает файл, который принят только потому, что лишнее в нём отброшено."""
     return await _exec(
-        ["ffmpeg", "-v", "error", "-protocol_whitelist", "file",
-         "-format_whitelist", "mov,ogg,matroska,webm", "-threads", "1", "-xerror",
+        [*support_voice.bounded("ffmpeg"), "-xerror",
          "-i", str(path), "-map", "0:a:0", "-af", "asetpts=N/SR/TB", "-ac", "1", "-ar", "16000",
          "-t", "61", "-f", "s16le", "pipe:1"], timeout=20)
 

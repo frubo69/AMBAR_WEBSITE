@@ -66,6 +66,7 @@ AUTH_GRACE = 5.0          # сколько ждём, пока сокет наз�
 RING_TTL = 90.0           # сколько звоним, прежде чем считать, что не взяли
 RING_STEP = 5.0           # как часто перезванивает бот водителю
 RANG_WAIT = 4.0           # сколько ждём, пока приложение на айфоне подтвердит звонок
+BACK_WAIT = 20.0          # сколько разговор ждёт айфон, который потерял соединение
 
 # TURN. Пока переменных нет, работаем на одном STUN: по замерам с телефона
 # внешний адрес виден, значит прямое соединение чаще всего складывается. TURN
@@ -276,7 +277,7 @@ class Peer:
 
 class Call:
     __slots__ = ("cid", "caller", "callee_key", "callee", "order", "started",
-                 "answered", "ring_task", "video", "cam_ok", "rang")
+                 "answered", "ring_task", "video", "cam_ok", "rang", "lost", "told")
 
     def __init__(self, cid, caller, callee_key, order, video=False):
         self.cid, self.caller, self.callee_key = cid, caller, callee_key
@@ -286,6 +287,8 @@ class Call:
         self.answered = 0.0
         self.ring_task = None
         self.rang = False          # приложение на айфоне подтвердило, что звонит
+        self.lost: dict = {}       # sid айфона, пропавшего посреди разговора → срок его ожидания
+        self.told: dict = {}       # что сторона сказала о своей камере и микрофоне: (звонивший?, о чём) → да/нет
         self.video = bool(video)   # видеозвонок решается в момент вызова
         # Кому в этом разговоре можно показывать картинку. Ключи, а не флаг:
         # разрешение выдаётся стороне, а не звонку, и снимается так же.
@@ -420,6 +423,8 @@ async def kick_driver(account: int) -> None:
 
 async def kick_app(dev: str) -> None:
     """Вход с айфона закрыли: приложение держит соединение и в фоне, само не уйдёт."""
+    for call in [c for c in _CALLS.values() if dev and dev in {p.app for p in (c.caller, c.callee) if p}]:
+        await _end(call, "link")                         # пропавший айфон тоже больше не ждём
     for p in [p for p in _PEERS.values() if dev and p.app == dev]:
         await p.send(t="denied")
         try:
@@ -539,6 +544,8 @@ async def _end(call: Call, outcome: str, quiet_sid: str = "", say: str = ""):
     _CALLS.pop(call.cid, None)
     if call.ring_task:
         call.ring_task.cancel()
+    for task in call.lost.values():
+        task.cancel()
     for p in (call.caller, call.callee):
         if p and p.call and p.call.cid == call.cid:
             p.call = None
@@ -747,7 +754,7 @@ async def _start_call(caller: Peer, to_key: str, order: str, video: bool = False
     # Занят не аппарат, а человек. Оператор может держать панель открытой на
     # планшете и на компьютере разом; если он говорит с одного, звонить во
     # второй нельзя — телефон зазвонит у того, кто уже с трубкой у уха.
-    busy = any(p.call for p in sess)
+    busy = any(p.call for p in sess) or _is_lost(to_key)
     targets = [p for p in sess if not p.call]
 
     # «Занят» — не то же, что «недоступен», и человеку разница важна:
@@ -858,10 +865,48 @@ async def _accept(p: Peer, cid: str):
     log.info(f"[call] {call.caller.label} → {call.callee_key} принят: {p.dlabel}")
 
 
-async def _cam_state(call: "Call"):
-    """Разослать обеим сторонам их же права на камеру."""
+def _is_lost(key: str) -> bool:
+    return any(p and p.sid in c.lost and key in p.keys for c in _CALLS.values() for p in (c.caller, c.callee))
+
+
+async def _lost(call: Call, p: Peer):
+    """Айфон пропал посреди разговора: вышли из дома, и вайфай сменился сотовой. Голос
+    идёт мимо сервера и мог не прерваться — трубку кладём, только если он не вернулся."""
+    await asyncio.sleep(BACK_WAIT)
+    call.lost.pop(p.sid, None)
+    await _end(call, "link", quiet_sid=p.sid)
+
+
+async def _back(p: Peer, cid: str):
+    """Айфон вернулся в разговор новым соединением. Прежнее могло и не закрыться: о том,
+    что телефон сменил сеть, сервер узнаёт последним."""
+    call = _CALLS.get(cid)
+    was = next((x for x in (call.caller, call.callee) if x and x.native and x.key == p.key and x.app == p.app),
+               None) if call and call.answered and p.native else None
+    if not was or p.call not in (None, call):
+        await p.send(t="end", call=cid, why="link", say="")
+        return
+    task = call.lost.pop(was.sid, None)
+    if task:
+        task.cancel()
+    was.call, p.call = None, call
+    if call.caller is was:
+        call.caller = p
+    else:
+        call.callee = p
+    await p.send(t="back", call=cid)
+    # Пока связи не было, собеседник мог выключить микрофон, а старший — запретить камеру.
+    await _cam_state(call, p)
+    for (caller, t), on in list(call.told.items()):
+        if caller != (p is call.caller):
+            await p.send(t=t, on=on)
+    log.info(f"[call] {p.dlabel} вернулся в разговор новым соединением")
+
+
+async def _cam_state(call: "Call", only: Peer = None):
+    """Разослать обеим сторонам (или одной) их же права на камеру."""
     for кто, другой in ((call.caller, call.callee), (call.callee, call.caller)):
-        if not кто:
+        if not кто or only not in (None, кто):
             continue
         await кто.send(t="camallow", on=(кто.key in call.cam_ok),
                        grant=bool(кто.kind in ("op", "star") and другой and другой.kind == "drv"))
@@ -959,8 +1004,11 @@ async def handle_ws(request: web.Request):
             # убитый уснувшим приложением, выглядел в журнале ровно как
             # законченный по-человечески — и отличить одно от другого было не
             # по чему.
-            if peer.call:
-                await _end(peer.call, "link", quiet_sid=peer.sid)
+            call = peer.call
+            if call and peer.native and call.answered:
+                call.lost[peer.sid] = asyncio.create_task(_lost(call, peer))
+            elif call:
+                await _end(call, "link", quiet_sid=peer.sid)
             _unbind(peer)
             log.info(f"[call] отключился: {peer.dlabel}, код {ws.close_code}")
             await _broadcast_roster()
@@ -989,6 +1037,9 @@ async def _on_message(peer: Peer, m: dict):
 
     if t == "accept":
         await _accept(peer, str(m.get("call") or ""))
+        return
+    if t == "back":
+        await _back(peer, str(m.get("call") or ""))
         return
 
     if t in ("reject", "bye"):
@@ -1042,6 +1093,7 @@ async def _on_message(peer: Peer, m: dict):
         call = peer.call
         if call:
             other = call.callee if call.caller.sid == peer.sid else call.caller
+            call.told[(call.caller.sid == peer.sid, t)] = bool(m.get("on"))
             if other:
                 await other.send(t=t, on=bool(m.get("on")))
         return

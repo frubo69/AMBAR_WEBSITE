@@ -82,6 +82,10 @@
 	<string>Микрофон нужен для звонков и голосовых сообщений.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Камера нужна для видеозвонков, фото и сканера.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Чтобы выбирать фото и видео для чатов прямо из приложения.</string>
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key>
+	<true/>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Чтобы сохранять в медиатеку фото и видео из чатов.</string>
 	<key>NSLocalNetworkUsageDescription</key>

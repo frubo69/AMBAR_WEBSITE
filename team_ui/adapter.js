@@ -418,6 +418,15 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
  }
 }
 
+// Приложение на айфоне показывает на скрепку свою шторку: живая камера, медиатека, просмотр и правка снимка.
+function trayOf(app){
+ if(!app?.caps?.includes?.('attach'))return null
+ const say=(op,data)=>app.send('attach',{op,...data})
+ const tray={open:(rect,text,fill,ink)=>say('open',{rect,text,fill,ink}),place:rect=>say('place',{rect}),close:()=>say('close'),on:null}
+ app.on((type,data)=>{if(type==='attach')tray.on?.(data||{})})
+ return tray
+}
+
 function instance(opts){
  const hooks=opts.hooks||{}
  const engine=()=>{try{return opts.engine?.()||null}catch{return null}}
@@ -511,6 +520,7 @@ function instance(opts){
   haptic:feel,
   onView:lookSoon,
   onPick:kind=>tell('pick',kind),
+  tray:trayOf(window.AmbarNative),
   leaveSection:()=>close(),
   isCovered:covered,
   onDenied:denied,

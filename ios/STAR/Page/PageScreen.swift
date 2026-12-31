@@ -30,7 +30,9 @@ final class PageScreen: UIViewController {
     /// Насколько страница сейчас короче экрана.
     private var cut: Double { -(bottom?.constant ?? 0) }
     /// Открыта «Связь»: она встаёт над клавиатурой сама, и веб-вью не сжимается.
-    private(set) var isPageLifting = false
+    private(set) var isPageLifting = false {
+        didSet { web?.scrollView.hideEdges(isPageLifting) }
+    }
     /// Страница знает слова `kb`: её можно сжимать, когда клавиатура уже стоит, а не по дороге.
     private var knowsKeyboard = false
     /// Форма держит свой подвал над клавиатурой слоями — и страница остаётся во весь рост.
@@ -48,6 +50,14 @@ final class PageScreen: UIViewController {
     private var asksPhotos = false {
         didSet { if asksPhotos != oldValue { web?.uiDelegate = self } }       // что мы умеем, веб-вью спрашивает только здесь
     }
+    /// Скрепка чата: где стоит и насколько поднят при этом низ чата, что было в поле, когда её нажали, цвета кнопки.
+    private var clip = (spot: CGRect.zero, level: 0.0, text: "", fill: UIColor?.none, ink: UIColor?.none)
+    /// Снимок скрепки: страница свою уже убрала, а шторка ещё не поднялась.
+    private var mark: UIView?
+    /// Её шторка открыта или вот-вот откроется.
+    private var isClipped = false
+    /// Идёт звонок — камеру шторке не даём.
+    var isInCall: () -> Bool = { false }
     nonisolated private static let panel = NSSelectorFromString("webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:")
 
     init(role: TelegramRole, haptics: any Haptics, store: WKWebsiteDataStore, calls: any Calls,
@@ -161,6 +171,8 @@ final class PageScreen: UIViewController {
         case "haptic": haptics.play(data)
         case "share": documents.share(data, from: self)
         case "pick": photosWanted(data["kind"].string == "photos")
+        case "attach": attach(data)
+        case "view": if data["room"].string != nil { gallery?.warm() }
         case "kb":
             if data["forms"].isTrue { return knowsKeyboard = true }
             if let under = data["under"].array { return paint(under.compactMap(\.double)) }
@@ -181,23 +193,123 @@ final class PageScreen: UIViewController {
     private func reveal() {
         guard curtain.isDown, let web else { return }
         let opened = opened
-        let lift = { [weak self] in
+        drawn(web) { [weak self] in
             guard let self, opened == self.opened else { return }
             curtain.lift()
         }
+    }
+
+    /// Страница нарисовала всё, о чём её просили. Занята дольше полсекунды — не ждём.
+    private func drawn(_ web: WKWebView, _ then: @escaping () -> Void) {
+        var isDone = false
+        let done = {
+            guard !isDone else { return }
+            isDone = true
+            then()
+        }
         web.callAsyncJavaScript("await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))",
-                                in: nil, in: .page) { _ in lift() }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { MainActor.assumeIsolated(lift) }
+                                in: nil, in: .page) { _ in done() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { MainActor.assumeIsolated(done) }
     }
 
     /// Просьба придёт следом. Не пришла — значит, страница передумала, и следующий выбор уже не о фото.
     private func photosWanted(_ yes: Bool) {
         guard gallery != nil else { return }
         asksPhotos = yes
+        isClipped = false
         wishes += 1
         let wish = wishes
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-            MainActor.assumeIsolated { if let self, wish == self.wishes { self.asksPhotos = false } }
+            MainActor.assumeIsolated { self?.forget(wish) }
+        }
+    }
+
+    /// Просьбы так и не было. Скрепку страница уже спрятала — вернуть.
+    private func forget(_ wish: Int) {
+        guard wish == wishes else { return }
+        asksPhotos = false
+        guard isClipped else { return }
+        isClipped = false
+        showClip(true) {}
+    }
+
+    // MARK: - скрепка
+
+    /// `open` — нажали, сейчас веб-вью попросит файлы; `place` — скрепка встала сюда; `close` — чат сменился.
+    private func attach(_ data: JSON) {
+        let rect = data["rect"]
+        let spot = CGRect(x: rect["x"].double ?? 0, y: rect["y"].double ?? 0, width: rect["w"].double ?? 0, height: rect["h"].double ?? 0)
+        switch data["op"].string {
+        case "open":
+            photosWanted(true)
+            clip = (spot, low?.level ?? 0, data["text"].string ?? "", data["fill"].string.flatMap(UIColor.init(css:)), data["ink"].string.flatMap(UIColor.init(css:)))
+            isClipped = true
+            stamp(spot)
+        case "place": (clip.spot, clip.level) = (spot, low?.level ?? 0)
+        case "close": gallery?.close()
+        default: break
+        }
+    }
+
+    /// Страница прячет скрепку сама, в том же нажатии: снимок держит её место, пока поднимается шторка. Из-под клавиатуры
+    /// скрепка уезжает вместе с полем — там её держит сама страница, пока ей не скажут, что шторка поднялась.
+    private func stamp(_ spot: CGRect) {
+        mark?.removeFromSuperview()
+        mark = nil
+        guard clip.level == 0, let web, let copy = web.resizableSnapshotView(from: spot, afterScreenUpdates: false, withCapInsets: .zero) else { return }
+        copy.frame = web.convert(spot, to: view)
+        copy.layer.cornerRadius = spot.width / 2
+        copy.clipsToBounds = true
+        copy.isUserInteractionEnabled = false
+        view.addSubview(copy)
+        mark = copy
+    }
+
+    private func showClip(_ isOn: Bool, _ then: @escaping () -> Void) {
+        mark?.removeFromSuperview()
+        mark = nil
+        // Странице говорим о шторке, а не о скрепке. Поднимается — после кадра, в котором она уже видна.
+        guard isOn else {
+            Task { bridge?.push("attach", ["on": true]) }
+            return then()
+        }
+        bridge?.push("attach", ["on": false])
+        web.map { drawn($0, then) } ?? then()
+    }
+
+    /// Начался звонок: шторка держит камеру.
+    func putAway() { if isClipped { gallery?.close() } }
+
+    private func openClip(_ gallery: any Gallery, _ done: @escaping ([URL]?) -> Void) {
+        var clip = Clip(text: self.clip.text, isCameraBusy: isInCall())
+        clip.spot = { [weak self] in
+            guard let self, let web = self.web, self.clip.spot.width > 8 else { return nil }
+            let spot = self.clip.spot.offsetBy(dx: 0, dy: self.clip.level - (self.low?.level ?? 0))
+            return web.bounds.intersects(spot) ? web.convert(spot, to: nil) : nil
+        }
+        // Клавиатура ещё в дороге — в дороге и скрепка.
+        clip.rides = { [weak self] in
+            guard let self, let low else { return [] }
+            pace.start.map(low.started)
+            return low.rides
+        }
+        clip.show = { [weak self] isOn, then in
+            guard let self else { return then() }
+            showClip(isOn, then)
+        }
+        clip.fill = self.clip.fill ?? clip.fill
+        clip.ink = self.clip.ink ?? clip.ink
+        clip.feel = { [haptics] in haptics.play($0, 1) }
+        gallery.attach(clip, over: top) { [weak self] files, text in
+            self?.isClipped = false
+            self?.bridge?.push("attach", ["text": .string(text), "sent": .bool(files != nil)])
+            done(files)
+        }
+        // Клавиатура уходит — низ чата опускается: где скрепка окажется, спросим, когда он встанет.
+        for wait in [0.35, 0.8] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+                if self?.isClipped == true { self?.bridge?.push("attach", ["ask": true]) }
+            }
         }
     }
 
@@ -210,6 +322,8 @@ final class PageScreen: UIViewController {
         // Полоска над домашней чертой — ещё не клавиатура.
         let cover = end.isEmpty ? 0 : max(0, view.bounds.maxY - top)
         let keyboard = cover > view.safeAreaInsets.bottom + 8 ? cover : 0
+        // Подпись пишут в шторке: чат под ней стоит на месте.
+        if isClipped, keyboard > 0 { return }
         if window.windowScene?.activationState == .background {
             if keyboard == 0 { isKeyboardDue = self.keyboard > 0 }
         } else if isKeyboardDue, keyboard > 0 {
@@ -440,13 +554,19 @@ extension PageScreen: WKUIDelegate {
     @available(iOS 18.4, *)
     func webView(_ web: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo,
                  completionHandler: @escaping @MainActor ([URL]?) -> Void) {
-        guard let gallery else { return completionHandler(nil) }
+        pick(many: parameters.allowsMultipleSelection, completionHandler)
+    }
+
+    func pick(many: Bool, _ then: @escaping ([URL]?) -> Void) {
+        guard let gallery else { return then(nil) }
         wishes += 1
-        gallery.open(many: parameters.allowsMultipleSelection, over: top) { [weak self] files in
-            completionHandler(files)
+        let done: ([URL]?) -> Void = { [weak self] files in
+            then(files)
             // Не сейчас: ответ мог прийти, пока веб-вью ещё внутри этого вызова.
             Task { self?.asksPhotos = false }
         }
+        if isClipped { return openClip(gallery, done) }
+        gallery.open(many: many, over: top, done)
     }
 
     func webView(_ web: WKWebView, runJavaScriptAlertPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo,

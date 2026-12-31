@@ -204,6 +204,7 @@ final class Shell {
         let page = PageScreen(role: TelegramRole(cloud: phone.memory), haptics: phone.haptics, store: phone.store(), calls: calls,
                               outside: phone.outside, paste: phone.paste, offer: phone.offer, gallery: phone.gallery)
         page.onSend = { [weak self] in self?.pageSaid($0, $1) }
+        page.isInCall = { [weak self] in self?.calls.isBusy ?? false }
         page.onRetry = { [weak self] in self?.open() }
         page.onCrash = { [weak self] in
             self?.crashed()
@@ -376,7 +377,10 @@ extension Shell: CallHost {
         phone.refresh.cancel()
     }
 
-    func callBegan() { phone.silence.yield() }
+    func callBegan() {
+        phone.silence.yield()
+        page?.putAway()                                     // шторка со скрепки держит камеру
+    }
     func callEnded() {
         phone.silence.resume()
         phone.haptics.allowWhileRecording()                 // звонок настраивал звук телефона под себя

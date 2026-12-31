@@ -46,11 +46,14 @@ final class KeyboardLift {
     private var steps: [Step] = []
     private var count = 0
     /// Насколько низ чата выше своего обычного места — там, куда он едет.
-    private var level = 0.0
+    private(set) var level = 0.0
     private var isLooking = false
     private var isWatching = false
 
     init(page: CALayer) { self.page = page }
+
+    /// Остаток дороги — для того, что растёт с места, которое ещё едет.
+    var rides: [CABasicAnimation] { steps.filter { !$0.isOver }.compactMap { ride($0, by: $0.to - $0.from) } }
 
     /// Поднять или опустить низ чата. Без `ride` — встаёт сразу.
     func move(to level: Double, with ride: CABasicAnimation?) {
@@ -107,15 +110,20 @@ final class KeyboardLift {
         hold(layer, at: sign.way(sign.lifted) - sign.way(level))
         let isNew = before?.share != sign.share || before?.rest != sign.rest
         for step in steps where isNew || layer.animation(forKey: step.key) == nil {
-            guard !step.isOver, let ride = step.ride.copy() as? CABasicAnimation else { continue }
-            ride.keyPath = "position.y"
-            ride.isAdditive = true
-            ride.fromValue = sign.way(step.to) - sign.way(step.from)
-            ride.toValue = 0
-            ride.beginTime = step.start ?? 0
-            ride.fillMode = .backwards
+            guard !step.isOver, let ride = ride(step, by: sign.way(step.to) - sign.way(step.from)) else { continue }
             layer.add(ride, forKey: step.key)
         }
+    }
+
+    private func ride(_ step: Step, by way: Double) -> CABasicAnimation? {
+        guard let ride = step.ride.copy() as? CABasicAnimation else { return nil }
+        ride.keyPath = "position.y"
+        ride.isAdditive = true
+        ride.fromValue = way
+        ride.toValue = 0
+        ride.beginTime = step.start ?? 0
+        ride.fillMode = .backwards
+        return ride
     }
 
     /// Страница переложилась: тем же кадром поправить место.

@@ -504,7 +504,7 @@ SWAPS = {
         ("chat.letters-list", "<time>'+tick(r,m)+esc(when)", "<time>'+(m?.letter?.state==='error'?FAILED:tick(r,m))+esc(when)", 1),
         ("chat.letters-land", "   const confirmed=reconcileOutbox(state)\n", "   const confirmed=reconcileOutbox(state)\n   settle(state,confirmed,seq)\n", 1),
         ("chat.letters-gone", "   for(const item of outbox.values())forgetRecording(item)\n   attachment?",
-         "   for(const item of outbox.values())forgetRecording(item)\n   for(const item of unsent.values())forgetLetter(item)\n   attachment?", 1),
+         "   for(const item of outbox.values())forgetRecording(item)\n   for(const item of unsent.values())forgetLetter(item)\n   leaveTray()\n   attachment?", 1),
         ("chat.letters-again", "   case 'dropPhoto':dropPhoto(Number(k));break\n", """   case 'retryText':case 'dropText':{
      const item=unsent.get(+k)
      if(!item||item.actor!==me||item.rid!==id||item.state!=='error')return
@@ -519,6 +519,11 @@ SWAPS = {
 """, 1),
         # Приложение на айфоне по этому слову открывает медиатеку сразу, без второго меню.
         ("chat.source", "     input.click()\n     break\n", "     host.onPick?.(a)\n     input.click()\n     break\n", 1),
+        # Своя шторка приложения на скрепку: выбранное в ней уходит сразу.
+        ("chat.tray", "   case 'plus':openAttach();break\n", "   case 'plus':openTray()||openAttach();break\n", 1),
+        ("chat.tray-files", "node.value='';choosePhotos(files)}", "node.value='';parcel?sendPicked(files):choosePhotos(files)}", 1),
+        ("chat.tray-room", " function showRoom(next,go,animate=true){\n   if(sending||destroyed)return\n",
+         " function showRoom(next,go,animate=true){\n   if(sending||destroyed)return\n   leaveTray()\n", 1),
         # ── что на экране и чат по номеру (уведомление на телефоне) ──
         ("chat.view", "   if(!r){id=null;el.innerHTML=teamPlaceholder(icon,'chats');refreshList();return}\n",
          "   if(!r){id=null;el.innerHTML=teamPlaceholder(icon,'chats');refreshList();host.onView?.();return}\n", 1),

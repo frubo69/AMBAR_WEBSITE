@@ -60,10 +60,14 @@ final class Documents: NSObject, WKDownloadDelegate {
     private static let shelf = FileManager.default.temporaryDirectory.appending(path: "файлы")
 
     /// Страница читает выбранное, когда отправляет, поэтому сразу файл не убрать. Вчерашнее уже не нужно никому.
+    /// WebKit на каждый отданный файл делает ещё и свою копию рядом и сам её не убирает.
     static func tidy(before day: Date = .now - 24 * 3600) {
-        let folders = try? FileManager.default.contentsOfDirectory(at: shelf, includingPropertiesForKeys: [.creationDateKey])
-        for folder in folders ?? [] where (try? folder.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? day < day {
-            try? FileManager.default.removeItem(at: folder)
+        let disk = FileManager.default
+        let own = (try? disk.contentsOfDirectory(at: shelf, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        let web = (try? disk.contentsOfDirectory(at: disk.temporaryDirectory, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        for folder in own + web.filter({ $0.lastPathComponent.hasPrefix("WKFileUploadPanel") })
+        where (try? folder.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? day < day {
+            try? disk.removeItem(at: folder)
         }
     }
 

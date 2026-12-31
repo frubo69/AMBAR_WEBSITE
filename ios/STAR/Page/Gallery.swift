@@ -7,8 +7,29 @@ import UniformTypeIdentifiers
 protocol Gallery: AnyObject {
     /// Ответ ровно один: файлы, годные для отправки, или nil — передумали.
     func open(many: Bool, over screen: UIViewController, _ done: @escaping ([URL]?) -> Void)
+    /// Скрепка чата: своя шторка с камерой и медиатекой. Вместе с ответом — подпись, как её оставил человек.
+    func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping ([URL]?, String) -> Void)
+    /// Открыт чат: скрепку могут нажать в любой миг.
+    func warm()
     /// Выбирать больше не для кого: страницы нет.
     func close()
+}
+
+/// Скрепка на странице: из неё шторка вырастает и в неё уходит.
+struct Clip {
+    /// Что уже набрано в поле — станет подписью.
+    var text = ""
+    /// Где скрепка стоит или встанет, когда уедет клавиатура, в точках окна. Нет — её на экране нет.
+    var spot: () -> CGRect? = { nil }
+    /// Она ещё едет туда: движения, которые надо добавить к своему.
+    var rides: () -> [CAAnimation] = { [] }
+    /// Пока шторка открыта, скрепки под ней не видно. Ответ — когда страница это нарисовала.
+    var show: (Bool, @escaping () -> Void) -> Void = { _, drawn in drawn() }
+    /// Цвета её кнопки и знака: тема чата бывает и светлой.
+    var fill = UIColor(rgb: 0x242328), ink = UIColor(rgb: 0xFBFAFF)
+    var feel: (Feel) -> Void = { _ in }
+    /// Идёт звонок — камера занята.
+    var isCameraBusy = false
 }
 
 /// Медиатека телефона. Её показывает система, доступа к фото она не просит: приложение видит только выбранное.
@@ -17,6 +38,24 @@ final class PhoneGallery: NSObject, Gallery {
     private var done: (([URL]?) -> Void)?
     private var work: Task<Void, Never>?
     private weak var picker: PHPickerViewController?
+    private weak var sheet: AttachScreen?
+    private let makeLens: () -> any Lens
+    private let shelf = Shelf()
+
+    init(lens: @escaping () -> any Lens = { PhoneLens() }) { makeLens = lens }
+
+    func warm() { if sheet == nil { shelf.warm() } }
+
+    func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping ([URL]?, String) -> Void) {
+        close()
+        let sheet = AttachScreen(clip, lens: clip.isCameraBusy ? nil : makeLens(), shelf: shelf)
+        sheet.loadViewIfNeeded()
+        sheet.onDone = done
+        self.sheet = sheet
+        screen.view.window?.endEditing(true)                // уезжает плавно: показ без анимации убрал бы клавиатуру рывком
+        screen.present(sheet, animated: false)              // поднимется сама, с первого же кадра
+        DispatchQueue.main.async { Documents.tidy() }
+    }
 
     func open(many: Bool, over screen: UIViewController, _ done: @escaping ([URL]?) -> Void) {
         close()
@@ -36,6 +75,7 @@ final class PhoneGallery: NSObject, Gallery {
 
     func close() {
         picker?.dismiss(animated: false)
+        sheet?.close()
         finish(nil)
     }
 
@@ -48,7 +88,7 @@ final class PhoneGallery: NSObject, Gallery {
     }
 
     /// Всё выбранное в том же порядке. Чего телефон не отдал — снимок лежит в облаке, а сети нет, — то пропускаем.
-    private static func take(_ chosen: [NSItemProvider]) async -> [URL] {
+    static func take(_ chosen: [NSItemProvider]) async -> [URL] {
         let loads = chosen.map { item in Task { await copy(item) } }
         var files: [URL] = []
         for load in loads {

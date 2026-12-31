@@ -41,12 +41,12 @@ final class Bridge: NSObject, WKScriptMessageHandler {
 
     /// Ставится до первой строки страницы, только в главный кадр. Данные идут текстом JSON: дойдут ровно такими, какими
     /// их увидел бы сервер.
-    static func script(telegram: Bool) -> String {
+    static func script(telegram: Bool, attach: Bool = hasAttach) -> String {
         """
         (() => {
           const app = window.webkit.messageHandlers.star, fns = [];
           const post = (from, type, data) => app.postMessage([from, String(type), JSON.stringify(data === undefined ? {} : data) || 'null']);
-          window.AmbarNative = {v: 1, app: '\(Bundle.main.version)', caps: ['calls', 'video', 'haptic', 'notes', 'share', 'route', 'pick', 'kb'],
+          window.AmbarNative = {v: 1, app: '\(Bundle.main.version)', caps: ['calls', 'video', 'haptic', 'notes', 'share', 'route', 'pick', 'kb'\(attach ? ", 'attach'" : "")],
             send: (type, data) => post('page', type, data), on: fn => { if (typeof fn === 'function') fns.push(fn); }};
           Object.defineProperty(window, '__star', {value: list => {
             for (const [type, data] of list) for (const fn of fns.slice()) { try { fn(type, data); } catch (e) { console.error(e); } }
@@ -61,6 +61,12 @@ final class Bridge: NSObject, WKScriptMessageHandler {
             window.addEventListener(name, e => post('page', 'typing', {on: isField(name === 'focusin' ? document.activeElement : e.relatedTarget)}), true);
         })();
         """
+    }
+
+    /// Своя шторка со скрепки: выбор файлов веб-вью отдаёт приложению только с iOS 18.4.
+    static var hasAttach: Bool {
+        if #available(iOS 18.4, *) { return true }
+        return false
     }
 
     /// Событие странице. До её `ready` копится, после — уходит сразу.

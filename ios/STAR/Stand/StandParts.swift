@@ -113,7 +113,32 @@ final class StandGallery: Gallery {
         }
     }
 
-    func close() {}
+    /// На симуляторе шторка настоящая: медиатека у него своя, а вместо камеры — рисованная картинка. На маке — те же файлы
+    /// по команде: в медиатеку мака не ходим.
+    func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping ([URL]?, String) -> Void) {
+        asked.append("скрепка")
+        #if targetEnvironment(simulator)
+        if #available(iOS 18.4, *), files.isEmpty {
+            return own.attach(clip, over: screen, done)
+        }
+        #endif
+        open(many: true, over: screen) { done($0, clip.text) }
+    }
+
+    private var sheet: (any Gallery)?
+    @available(iOS 18.4, *)
+    private var own: any Gallery {
+        if let sheet { return sheet }
+        let new = PhoneGallery { StandLens() }
+        sheet = new
+        return new
+    }
+    func warm() {
+        #if targetEnvironment(simulator)
+        if #available(iOS 18.4, *) { own.warm() }
+        #endif
+    }
+    func close() { sheet?.close() }
 }
 
 final class StandRefresh: Refresh {

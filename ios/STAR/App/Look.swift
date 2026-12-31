@@ -20,6 +20,14 @@ extension UIColor {
         self.init(red: CGFloat(rgb >> 16 & 0xFF) / 255, green: CGFloat(rgb >> 8 & 0xFF) / 255,
                   blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
+
+    /// Цвет, как его отдаёт страница: `rgb(36, 35, 40)` или `rgba(36, 35, 40, 0.93)`.
+    convenience init?(css: String) {
+        guard css.hasPrefix("rgb") else { return nil }
+        let parts = css.split { !"0123456789.".contains($0) }.compactMap { Double($0) }
+        guard parts.count >= 3, parts.prefix(3).allSatisfy({ $0 <= 255 }) else { return nil }
+        self.init(red: parts[0] / 255, green: parts[1] / 255, blue: parts[2] / 255, alpha: parts.count > 3 ? min(1, parts[3]) : 1)
+    }
 }
 
 extension Look {

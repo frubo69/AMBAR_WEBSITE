@@ -66,6 +66,18 @@ import UniformTypeIdentifiers
         #expect(!FileManager.default.fileExists(atPath: old.path(percentEncoded: false)))
     }
 
+    @Test func `копии, которые веб-вью делает из отданных файлов, убираются тоже, а чужое рядом — нет`() throws {
+        let disk = FileManager.default, mark = UUID().uuidString
+        let places = ["WKFileUploadPanel-\(mark)", "WKFileUploadPanel-свежая-\(mark)", "чужое-\(mark)"].map { disk.temporaryDirectory.appending(path: $0) }
+        for place in places { try disk.createDirectory(at: place, withIntermediateDirectories: true) }
+        defer { places.forEach { try? disk.removeItem(at: $0) } }
+        for place in [places[0], places[2]] {
+            try disk.setAttributes([.creationDate: Date.now - 25 * 3600], ofItemAtPath: place.path(percentEncoded: false))
+        }
+        Documents.tidy()
+        #expect(places.map { disk.fileExists(atPath: $0.path(percentEncoded: false)) } == [false, true, true])
+    }
+
     @available(iOS 18.4, *) @Test func `вес файла — с диска, а не прежний`() throws {
         let file = Documents.place("вес")
         for size in [10, 2000, 30] {

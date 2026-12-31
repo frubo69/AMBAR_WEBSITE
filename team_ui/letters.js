@@ -99,11 +99,60 @@
    }
    if(again)mailAll()
  }
+ // ── скрепка в приложении на айфоне ──
+ // Шторку показывает приложение, странице остаются скрепка, подпись и отправка. Выбранное встаёт в ленту сразу:
+ // человек уже нажал «Отправить» там.
+ let parcel=null
+ const clipAt=()=>{const b=$('.plus')?.getBoundingClientRect();return b&&{x:b.left,y:b.top,w:b.width,h:b.height}}
+ function openTray(){
+   const field=$('.upload'),input=$('.entry')
+   if(!host.tray||!field)return false
+   if(modal||editing||rec?.active())return true
+   parcel={rid:id,was:input.value,text:input.value}
+   host.tray.on=trayed
+   // Своей скрепки страница больше не показывает: из неё уже растёт шторка.
+   const plus=$('.plus'),look=getComputedStyle(plus)
+   host.tray.open(clipAt(),input.value,look.backgroundColor,look.color)
+   plus.style.visibility='hidden'
+   input.blur()
+   field.multiple=true;field.accept='';field.click()
+   return true
+ }
+ function trayed(d){
+   const plus=$('.plus')
+   // Шторка вырастает из скрепки: под ней второй быть не должно.
+   if(plus&&'on' in d)plus.style.visibility=d.on?'hidden':''
+   if(d.ask&&plus)host.tray.place(clipAt())
+   if(!parcel||!('text' in d))return
+   if(d.sent){parcel.text=d.text;return}
+   const {rid,was}=parcel,input=$('.entry')
+   parcel=null
+   if(id===rid&&input&&d.text!==was){input.value=d.text;fit();remember()}
+ }
+ function leaveTray(){if(parcel){parcel=null;host.tray.close()}}
+ function sendPicked(files){
+   const {rid,text}=parcel,input=$('.entry')
+   parcel=null
+   if(destroyed||!input||id!==rid)return
+   const fits=f=>f.size&&f.size<=10*1024*1024,good=files.filter(fits),photos=good.filter(f=>f.type.startsWith('image/'))
+   if(good.length<files.length)announce('Файл больше 10 МБ не отправлен')
+   if(!good.length){input.value=text;fit();remember();return}
+   // Фото — альбомом, ролик и файл — каждый своим сообщением: так их хранит сервер. Подпись — у первого.
+   const parts=good.filter(f=>!photos.includes(f)).map(f=>[f])
+   if(photos.length)parts.unshift(photos.slice(0,10))
+   let words=text.trim()
+   for(const part of parts){
+     for(const f of part)f.ready=true
+     fileDraft=part.length>1?{photos:part.map(file=>({file})),file:part[0]}:{file:part[0],voice:false,duration:0,round:false}
+     post(input,words);words=''
+   }
+ }
  // Фото с айфона — по пять мегабайт и больше: до 2560 точек, как в телеграме. Не вышло — уходит как есть.
  const slims=f=>/^image\/(jpeg|png|webp|heic|heif)$/.test(f.type)
  const maxSize=f=>slims(f)?60:10
  async function slim(file){
-   if(!slims(file)||file.size<700*1024&&!/hei[cf]$/.test(file.type))return file
+   // Из шторки приложения фото приходит уже готовым, а «HD» — и крупнее обычного.
+   if(file.ready||!slims(file)||file.size<700*1024&&!/hei[cf]$/.test(file.type))return file
    const pic=new Image(),url=URL.createObjectURL(file)
    try{
      pic.src=url;await pic.decode()

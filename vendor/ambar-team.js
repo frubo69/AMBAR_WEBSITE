@@ -7595,6 +7595,7 @@ function mountTeam(root,service,host={}){
  }
  function showRoom(next,go,animate=true){
    if(sending||destroyed)return
+   leaveTray()
    const entering=animate&&next&&!id&&!reduced()&&!document.hidden
    folders.close();themes.close()
    if(profile.active()&&hub.page()==='chats')profile.release()
@@ -7626,7 +7627,7 @@ function mountTeam(root,service,host={}){
    $('main>footer').addEventListener('mousedown',e=>{if(e.target.closest('.send,.ref'))e.preventDefault()})
    input.onfocus=()=>closeAttach()
    input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&!matchMedia('(pointer:coarse)').matches){e.preventDefault();submit()}}
-   for(const node of $$('.upload,.camera'))node.onchange=()=>{const files=Array.from(node.files||[]);node.value='';choosePhotos(files)}
+   for(const node of $$('.upload,.camera'))node.onchange=()=>{const files=Array.from(node.files||[]);node.value='';parcel?sendPicked(files):choosePhotos(files)}
    rec=wireRecorder({button:$('.mic'),host:$('.recordArea'),haptic,icon,onReady:queueRecording,onError(text){haptic('error');announce(text)},onMode(mode,video){
      presence.recording(mode==='recording'&&!video)
      const is=mode!=='idle'
@@ -9892,11 +9893,60 @@ function mountTeam(root,service,host={}){
    }
    if(again)mailAll()
  }
+ // ── скрепка в приложении на айфоне ──
+ // Шторку показывает приложение, странице остаются скрепка, подпись и отправка. Выбранное встаёт в ленту сразу:
+ // человек уже нажал «Отправить» там.
+ let parcel=null
+ const clipAt=()=>{const b=$('.plus')?.getBoundingClientRect();return b&&{x:b.left,y:b.top,w:b.width,h:b.height}}
+ function openTray(){
+   const field=$('.upload'),input=$('.entry')
+   if(!host.tray||!field)return false
+   if(modal||editing||rec?.active())return true
+   parcel={rid:id,was:input.value,text:input.value}
+   host.tray.on=trayed
+   // Своей скрепки страница больше не показывает: из неё уже растёт шторка.
+   const plus=$('.plus'),look=getComputedStyle(plus)
+   host.tray.open(clipAt(),input.value,look.backgroundColor,look.color)
+   plus.style.visibility='hidden'
+   input.blur()
+   field.multiple=true;field.accept='';field.click()
+   return true
+ }
+ function trayed(d){
+   const plus=$('.plus')
+   // Шторка вырастает из скрепки: под ней второй быть не должно.
+   if(plus&&'on' in d)plus.style.visibility=d.on?'hidden':''
+   if(d.ask&&plus)host.tray.place(clipAt())
+   if(!parcel||!('text' in d))return
+   if(d.sent){parcel.text=d.text;return}
+   const {rid,was}=parcel,input=$('.entry')
+   parcel=null
+   if(id===rid&&input&&d.text!==was){input.value=d.text;fit();remember()}
+ }
+ function leaveTray(){if(parcel){parcel=null;host.tray.close()}}
+ function sendPicked(files){
+   const {rid,text}=parcel,input=$('.entry')
+   parcel=null
+   if(destroyed||!input||id!==rid)return
+   const fits=f=>f.size&&f.size<=10*1024*1024,good=files.filter(fits),photos=good.filter(f=>f.type.startsWith('image/'))
+   if(good.length<files.length)announce('Файл больше 10 МБ не отправлен')
+   if(!good.length){input.value=text;fit();remember();return}
+   // Фото — альбомом, ролик и файл — каждый своим сообщением: так их хранит сервер. Подпись — у первого.
+   const parts=good.filter(f=>!photos.includes(f)).map(f=>[f])
+   if(photos.length)parts.unshift(photos.slice(0,10))
+   let words=text.trim()
+   for(const part of parts){
+     for(const f of part)f.ready=true
+     fileDraft=part.length>1?{photos:part.map(file=>({file})),file:part[0]}:{file:part[0],voice:false,duration:0,round:false}
+     post(input,words);words=''
+   }
+ }
  // Фото с айфона — по пять мегабайт и больше: до 2560 точек, как в телеграме. Не вышло — уходит как есть.
  const slims=f=>/^image\/(jpeg|png|webp|heic|heif)$/.test(f.type)
  const maxSize=f=>slims(f)?60:10
  async function slim(file){
-   if(!slims(file)||file.size<700*1024&&!/hei[cf]$/.test(file.type))return file
+   // Из шторки приложения фото приходит уже готовым, а «HD» — и крупнее обычного.
+   if(file.ready||!slims(file)||file.size<700*1024&&!/hei[cf]$/.test(file.type))return file
    const pic=new Image(),url=URL.createObjectURL(file)
    try{
      pic.src=url;await pic.decode()
@@ -10320,7 +10370,7 @@ function mountTeam(root,service,host={}){
       motion(node,[{transform:'scale(.86)'},{transform:'scale(1.07)',offset:.55},{transform:'scale(1)'}],190)
      }
      break
-   case 'plus':openAttach();break
+   case 'plus':openTray()||openAttach();break
    case 'photos':case 'docs':case 'camera':case 'audioFile':{
      if(modal!=='attachment')break
      closeAttach()
@@ -10439,6 +10489,7 @@ function mountTeam(root,service,host={}){
    endPreview()
    for(const item of outbox.values())forgetRecording(item)
    for(const item of unsent.values())forgetLetter(item)
+   leaveTray()
    attachment?.observer.disconnect()
    destroyed=true;leaving?.cancel();host.destroy?.();sequence++;unsub?.();service.dispose?.();clearInterval(reloadTimer);clearTimeout(notimer);release()
    resetPages();storage.clear();history.clear();events.abort();root.replaceChildren()
@@ -10829,6 +10880,15 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
  }
 }
 
+// Приложение на айфоне показывает на скрепку свою шторку: живая камера, медиатека, просмотр и правка снимка.
+function trayOf(app){
+ if(!app?.caps?.includes?.('attach'))return null
+ const say=(op,data)=>app.send('attach',{op,...data})
+ const tray={open:(rect,text,fill,ink)=>say('open',{rect,text,fill,ink}),place:rect=>say('place',{rect}),close:()=>say('close'),on:null}
+ app.on((type,data)=>{if(type==='attach')tray.on?.(data||{})})
+ return tray
+}
+
 function instance(opts){
  const hooks=opts.hooks||{}
  const engine=()=>{try{return opts.engine?.()||null}catch{return null}}
@@ -10922,6 +10982,7 @@ function instance(opts){
   haptic:feel,
   onView:lookSoon,
   onPick:kind=>tell('pick',kind),
+  tray:trayOf(window.AmbarNative),
   leaveSection:()=>close(),
   isCovered:covered,
   onDenied:denied,
@@ -11126,5 +11187,5 @@ function instance(opts){
  }
 }
 
-window.AmbarTeamUI={mount:mount,build:'cfb0ed89f2d1'};
+window.AmbarTeamUI={mount:mount,build:'2fdfaae43610'};
 })();

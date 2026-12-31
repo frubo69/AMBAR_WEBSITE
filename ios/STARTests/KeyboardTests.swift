@@ -104,6 +104,18 @@ struct LiftTests {
         #expect(foot.animationKeys() == ["своё"])
     }
 
+    @Test func `остаток дороги — тому, что растёт с места, которое ещё едет`() throws {
+        #expect(lift.rides.isEmpty && lift.level == 0)
+        lift.move(to: 300, with: nil)
+        #expect(lift.rides.isEmpty && lift.level == 300)
+        lift.move(to: 0, with: ride)                                        // клавиатура уезжает, а скрепка ещё наверху
+        let way = try #require(lift.rides.first)
+        #expect(lift.rides.count == 1 && lift.level == 0 && way.isAdditive && way.keyPath == "position.y" && way.fillMode == .backwards)
+        #expect(way.fromValue as? Double == -300 && way.toValue as? Double == 0)
+        lift.started(at: CACurrentMediaTime() - 61)
+        #expect(lift.rides.isEmpty)                                          // доехала
+    }
+
     @Test func `подписали уже по дороге — слой подхвачен с той же секунды`() async throws {
         let start = CACurrentMediaTime() - 1
         lift.move(to: 300, with: ride)
@@ -236,6 +248,16 @@ struct KeyboardScreenTests {
         #expect(cut == 0)
     }
 
+    @available(iOS 26, *) @Test func `у краёв страницы в «Связи» затемняет она сама, а не система`() throws {
+        let page = try #require(screen.web?.scrollView)
+        let edges = { [page.topEdgeEffect, page.leftEdgeEffect, page.bottomEdgeEffect, page.rightEdgeEffect].map(\.isHidden) }
+        let before = edges()
+        say(["own": true])
+        #expect(edges() == [true, true, true, true])
+        say(["own": false])
+        #expect(edges() == before && before.contains(false))
+    }
+
     @Test func `поле отпустили — страница растёт раньше, чем клавиатура тронется`() {
         say(["forms": true])
         keyboard(300)
@@ -263,6 +285,8 @@ struct KeyboardScreenTests {
 
     private final class NoGallery: Gallery {
         func open(many: Bool, over screen: UIViewController, _ done: @escaping ([URL]?) -> Void) { done(nil) }
+        func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping ([URL]?, String) -> Void) { done(nil, clip.text) }
+        func warm() {}
         func close() {}
     }
 

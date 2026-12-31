@@ -116,7 +116,7 @@ final class Stand {
             "окно": .string(page?.top as? UIAlertController != nil ? "вопрос" : page?.top is UIActivityViewController ? "лист" : ""),
             "уведомления": ["показаны": .array(centre.shown.map(StandCentre.words)), "значок": .number(Double(centre.count)),
                             "звучало": .number(Double(centre.sounds)), "включены": .bool(shell.notes.isOn), "спросили": .number(Double(asked))],
-            "медиатека": .array(gallery.asked.map(JSON.string)),
+            "медиатека": .array(gallery.asked.map(JSON.string)), "камера": .array(StandLens.log.map(JSON.string)),
             "тишина": .string(silence.state), "обновление": .string(refresh.state),
             "звонки": shell.calls.state,
             "система": StandCalls.shared.state,
@@ -143,6 +143,7 @@ final class Stand {
         case "crash": shell.page.map { page in page.web.map { page.webViewWebContentProcessDidTerminate($0) } }
         case "forget": haptics.played = []; opened = []; files = []; gallery.asked = []
         case "gallery": gallery.files = (data["files"].array ?? []).compactMap(\.string).map { URL(fileURLWithPath: $0) }
+        case "film": StandLens.film = data["file"].string.map { URL(fileURLWithPath: $0) }
         case "tap": return .bool(tap(data["text"].string ?? ""))
         case "answer": return .bool(answer(data["text"].string ?? ""))
         case "system":

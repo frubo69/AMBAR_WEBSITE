@@ -43,6 +43,8 @@ final class KeyboardPace {
     }
 
     private var animation: CAAnimation? { point.layer.animation(forKey: "position") }
+    /// Секунда, с которой клавиатура тронулась, если кадр уже ушёл на экран.
+    var start: Double? { animation.flatMap { $0.beginTime > 0 ? $0.beginTime : nil } }
 
     /// Начало движению назначает отправка кадра в конце витка цикла — общее на всех, кто поехал вместе. Сама отправка долгая,
     /// поэтому секунду берём прямо перед ней, а после сверяем с настоящей.

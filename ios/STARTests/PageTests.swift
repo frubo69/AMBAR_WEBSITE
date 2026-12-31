@@ -232,6 +232,8 @@ struct PickTests {
     private final class FakeGallery: Gallery {
         var log: [Bool] = [], closed = 0
         func open(many: Bool, over screen: UIViewController, _ done: @escaping ([URL]?) -> Void) { log.append(many); done(nil) }
+        func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping ([URL]?, String) -> Void) { done(nil, clip.text) }
+        func warm() {}
         func close() { closed += 1 }
     }
 

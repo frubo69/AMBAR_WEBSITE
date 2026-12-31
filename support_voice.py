@@ -7,6 +7,11 @@
 вовсе. Оба запускаются отдельным процессом с коротким сроком и только с
 локальным файлом — веб-цикл на это время не занят.
 
+Прислать файл может любой клиент, и маленький он только на вид: в двадцати
+килобайтах MP4 описываются двадцать миллионов кадров, а это сотни мегабайт
+памяти. Поэтому разбор идёт под пределами (bounded) — и здесь, и перед
+расшифровкой.
+
 Файлы лежат вне каталогов, которые сервер раздаёт: по ссылке запись не
 открывается, её отдаёт только ручка с проверкой прав.
 
@@ -28,6 +33,7 @@ from pathlib import Path
 
 MAX_BYTES = 2 * 1024 * 1024
 MIN_MS, MAX_MS = 600, 60_000
+MEMORY = 150_000_000                 # байт на весь процесс разбора; минуте записи хватает шестидесяти миллионов
 DIR = Path(__file__).resolve().parent / "support_private" / "voice"
 
 # Последняя буква имени вложения — контейнер: путь к файлу выводится из имени,
@@ -47,6 +53,20 @@ def available() -> bool:
     return bool(shutil.which("ffprobe") and shutil.which("ffmpeg"))
 
 
+def bounded(program: str) -> list:
+    """Начало команды разбора: ffprobe или ffmpeg под пределами памяти и форматов.
+
+    Ключи самого ffmpeg: кусок памяти — не больше восьми мегабайт, дорожка — одна.
+    Всю память вместе они не ограничивают: из кусков помельче наберётся сколько
+    угодно. Поэтому на сервере (Linux) потолок на процесс держит ядро — prlimit; на
+    маке разработчика его нет, там остаются ключи. Стек потока — мегабайт вместо
+    восьми: иначе потолок занимали бы пустые стеки, и тем больше, чем больше у
+    машины ядер."""
+    cap = ["prlimit", f"--data={MEMORY}", "--stack=1000000"] if shutil.which("prlimit") else []
+    return [*cap, program, "-max_alloc", "8000000", "-max_streams", "1", "-v", "error",
+            "-protocol_whitelist", "file", "-format_whitelist", "mov,ogg,matroska,webm", "-threads", "1"]
+
+
 def _run(command: list) -> bytes:
     return subprocess.run(command, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                           stdout=subprocess.PIPE, timeout=8, check=True).stdout
@@ -54,10 +74,8 @@ def _run(command: list) -> bytes:
 
 def probe(path: Path) -> tuple[str, int, list]:
     """Что это за запись на самом деле → (контейнер, миллисекунды, 48 столбиков 0…255)."""
-    common = ["-v", "error", "-protocol_whitelist", "file",
-              "-format_whitelist", "mov,ogg,matroska,webm", "-threads", "1"]
     try:
-        meta = json.loads(_run(["ffprobe", *common, "-show_entries",
+        meta = json.loads(_run([*bounded("ffprobe"), "-show_entries",
                                 "format=format_name:stream=codec_type,codec_name,channels,sample_rate",
                                 "-of", "json", "-i", str(path)]))
         stream, = meta["streams"]
@@ -68,7 +86,7 @@ def probe(path: Path) -> tuple[str, int, list]:
                 or not 8000 <= int(stream["sample_rate"]) <= 96000):
             raise ValueError("stream")
         # Моно, 8 кГц, 16 бит. Потолок чуть выше минуты — чтобы увидеть выход за него.
-        raw = _run(["ffmpeg", *common, "-xerror", "-i", str(path), "-map", "0:a:0",
+        raw = _run([*bounded("ffmpeg"), "-xerror", "-i", str(path), "-map", "0:a:0",
                     "-af", "asetpts=N/SR/TB", "-ac", "1", "-ar", "8000",
                     "-t", "60.1", "-f", "s16le", "pipe:1"])
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as exc:

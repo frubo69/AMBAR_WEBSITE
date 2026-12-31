@@ -163,6 +163,7 @@
     let field = null, plans = null;           // последнее поле; что для него примерили
     let at = 0, low = null;                   // где стояла лента, когда поле отпустили; кому и куда ехать вниз
     let ways = [], frame = 0;                 // что прокручиваем вместе с клавиатурой сами: {sc, from, to}
+    let idle = 0;                             // поля коснулись, а клавиатуры всё нет: снять подписи
     const riders = new Map(), kids = new Map();   // что поднимается само; что едет внутри ленты: слой → его прежний стиль
     const seen = {};                          // высоты клавиатур по виду поля
     const px = x => Math.round(x * 100) / 100;
@@ -174,7 +175,8 @@
 
     // ── две раскладки ──
     // Короткую примеряем, не меняя высоты страницы: пока у body есть матрица, закреплённые слои живут внутри него.
-    function tryShort(h, look){
+    // Ленты при этом меняют рост, и прокрутка у них сбивается: `spots` — где они стояли, туда и возвращаем.
+    function tryShort(h, spots, look){
       const body = document.body, was = body.style.cssText, bottom = root.style.getPropertyValue('--safe-bottom');
       const sc = scroller(field), mine = sc.style.paddingBottom, short = full - h;
       root.classList.add('kb');
@@ -184,12 +186,14 @@
         if(parseFloat(getComputedStyle(sc).paddingBottom) > short / 2) sc.style.paddingBottom = short / 2 + 'px';
       }
       body.style.cssText = was + ';transform:translateZ(0)!important;box-sizing:border-box!important;height:' + short + 'px!important;min-height:0!important;max-height:none!important';
+      spots.forEach(([el, y]) => put(el, y));
       try{ return look(sc, short, body.getBoundingClientRect().top); }
       finally{
         body.style.cssText = was;
         if(sc !== page) sc.style.paddingBottom = mine;
         if(bottom) root.style.setProperty('--safe-bottom', bottom); else root.style.removeProperty('--safe-bottom');
         root.classList.remove('kb');
+        spots.forEach(([el, y]) => put(el, y));
       }
     }
     // Лента, в которой стоит поле; нет своей — вся страница.
@@ -223,7 +227,8 @@
         if(el.tagName !== 'svg') for(const c of el.children) add(c);
       };
       from.forEach(add);
-      const p = tryShort(h, (sc, short, zero) => {
+      const spots = [page, ...tall.keys()].filter(el => el.scrollTop > 0).map(el => [el, el.scrollTop]);
+      const p = tryShort(h, spots, (sc, short, zero) => {
         const up = new Map(), pads = [], odd = [];                           // `odd` — чего слоями не повторить
         const own = el => !el.children.length && (el.textContent.trim() || /^(img|input|textarea|canvas|video)$/i.test(el.tagName));
         const here = sc.scrollTop, deep = (bottom, off) => reachOf(sc) + Math.max(0, bottom - zero + off - short);   // докуда докрутится лента с полем
@@ -397,6 +402,7 @@
         if(y > most + 1){ stretch(sc, y); low.push([sc, most]); }
         put(sc, y);
       });
+      if(!low.length) aim(page, 0);                                        // везти нечего (открылась другая страница): дорога отменяется
     }
     function sink(){
       (low || []).forEach(([sc, to]) => scroll(sc, to, seen.last, 0));
@@ -427,6 +433,7 @@
       return p;
     }
     function go(d){
+      clearTimeout(idle);
       const before = high;
       high = d.h || 0;
       move = d.ms && d.curve && d.curve.length > 8 && !document.hidden ? {ms: d.ms, curve: d.curve} : null;
@@ -468,13 +475,23 @@
       unpad();
     }
     document.addEventListener('touchmove', () => { ways = []; }, {passive: true, capture: true});
+    // Поле отпустили: клавиатура сейчас поедет, и слои повезёт приложение.
+    function leave(){
+      clearTimeout(late); late = 0;
+      if(!raised || isField(document.activeElement)) return;
+      watch(null);
+      raise(0);
+      keep();
+    }
+    // Если фокус снял палец, нажавший кнопку, ждём, пока нажатие до неё дойдёт: сдвинься она раньше, WebKit отдал бы его
+    // тому, кто окажется под пальцем. Опускаем слои в том же `click`, после всех: лишнего кадра между ними нет.
+    let press = false, late = 0;
+    document.addEventListener('mousedown', () => { press = true; setTimeout(() => { press = false; }, 0); }, true);
+    window.addEventListener('click', () => { if(late) leave(); });
     document.addEventListener('focusout', e => {
       if(!field || !field.isConnected || isField(e.relatedTarget)) return;
       at = scroller(field).scrollTop;
-      if(!raised) return;
-      watch(null);
-      raise(0);                                                            // клавиатура сейчас поедет: повезёт слои приложение
-      keep();
+      if(press) late = setTimeout(leave, 0); else leave();
     }, true);
 
     // Пока печатают, страница может перерисовать подвал или показать новый: ему тоже стоять над клавиатурой.
@@ -549,7 +566,8 @@
       touch(el){
         if(high || cut) return;
         ready(el);
-        setTimeout(() => { if(!high && !cur) clear(); }, 1500);           // повели пальцем мимо — поле не открылось
+        clearTimeout(idle);
+        idle = setTimeout(() => { if(!cur) clear(); }, 1500);              // повели пальцем мимо — клавиатуры не будет
       },
       focus(){
         if(cut){ field = cur; setTimeout(reveal, 60); return; }

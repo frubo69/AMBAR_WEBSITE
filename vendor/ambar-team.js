@@ -10677,10 +10677,12 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
 
  // ── чат ──
  // Лента прокручивается сама, поэтому обрезает её у шапки неподвижная рамка вокруг: в дереве пакета её нет, она в тени main.
+ // Рамка — первой: место по высоте даёт order, а кто над кем, WebKit решает по дереву. Последней она накрывала поле, и палец
+ // попадал в неё.
  function frame(root){
   const room=root.querySelector('main')
   if(!room||room.shadowRoot)return
-  room.attachShadow({mode:'open'}).innerHTML='<style>::slotted(*){order:2}::slotted(:is(header,.pinBar,.batchHead,.tsTop)){order:0}</style><slot></slot><div part="feed"><slot name="feed"></slot></div>'
+  room.attachShadow({mode:'open'}).innerHTML='<style>::slotted(*){order:2}::slotted(:is(header,.pinBar,.batchHead,.tsTop)){order:0}</style><div part="feed"><slot name="feed"></slot></div><slot></slot>'
   lift=0;share=1
  }
  const lastTop=f=>f.lastElementChild?.getBoundingClientRect().top||0
@@ -10704,6 +10706,7 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
  }
  // Высокая: лента опускается на столько же, если ей есть куда.
  function toTall(){
+  if(!main())lift=0                                         // нажали «назад» или другой раздел: чата уже нет
   if(!lift)return
   const f=feed(),by=lift,y=f&&lastTop(f),at=f&&f.scrollTop
   lay(0)
@@ -10800,7 +10803,13 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
   if(d.still){ride=null;settle()}else if(d.at)start(d.at);else go(d)
  })
  // Поле потеряло фокус — клавиатура вот-вот поедет вниз: высокую раскладку готовим сейчас, а не когда она уже едет.
- on(shadow,'focusout',e=>{if(!typing(e.relatedTarget))toTall()})
+ // Но если фокус снял палец, нажавший кнопку, ждём, пока нажатие до неё дойдёт: сдвинься она раньше, WebKit отдал бы его
+ // тому, кто окажется под пальцем. Меняем раскладку в том же `click`, после всех: лишнего кадра между ними нет.
+ let press=false,late=0
+ const leave=()=>{clearTimeout(late);late=0;if(!typing(shadow.activeElement))toTall()}
+ on(shadow,'mousedown',()=>{press=true;setTimeout(()=>{press=false})},{capture:true})
+ on(window,'click',()=>{if(late)leave()})
+ on(shadow,'focusout',e=>{if(typing(e.relatedTarget))return;if(press)late=setTimeout(leave);else leave()})
  on(shadow,'focusin',e=>{
   if(!typing(e.target)||!shown()||!main()||lift)return
   main().classList.toggle('kbStay',!inChat(e.target))       // печатают в окне поверх чата — чат стоит
@@ -11117,5 +11126,5 @@ function instance(opts){
  }
 }
 
-window.AmbarTeamUI={mount:mount,build:'3523ad993878'};
+window.AmbarTeamUI={mount:mount,build:'cfb0ed89f2d1'};
 })();

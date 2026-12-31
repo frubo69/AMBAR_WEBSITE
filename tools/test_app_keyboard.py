@@ -40,7 +40,7 @@ class DOMMatrix { constructor(t){ const n = (String(t || '').match(/-?[\d.]+(?:e
 // Ячейки, как их назовёт Swift: m31 — третья строка, первый столбец.
 const ячейки = t => { const n = (String(t || '').match(/-?[\d.]+(?:e-?\d+)?/g) || []).slice(1).map(Number); return n.length === 16 ? {метка: n[8], доля: n[9], было: круг(n[11] * 1e6), вниз: круг(n[13]), поднято: круг(n[14] * 1e6)} : null; };
 
-function мир({мост, поле = 8, дыра = false, рядов = 10, занят = false, своя = '', шторка = false, окноПоверх = false, ужимается = false, прячется = false} = {}){
+function мир({мост, поле = 8, дыра = false, рядов = 10, занят = false, своя = '', шторка = false, окноПоверх = false, ужимается = false, прячется = false, полоса = 0, хвост = 0} = {}){
   let окно = ЭКРАН, номер = 0; const LOG = [], слуш = {}, кадры = [], таймеры = new Map(), глаза = [];
   const стиль = () => { const p = {}; return new Proxy({}, {
     get(_, k){ return k === 'setProperty' ? (n, v) => { p[n] = String(v); } : k === 'removeProperty' ? n => { delete p[n]; } : k === 'getPropertyValue' ? n => p[n] || '' : k === '__всё' ? p : p[k] || ''; },
@@ -73,15 +73,16 @@ function мир({мост, поле = 8, дыра = false, рядов = 10, за
   // Короткую раскладку страница примеряет матрицей и высотой у body — тогда и считаем её короткой.
   const рост = () => { const m = /height:(\d+(?:\.\d+)?)px!important/.exec(телоСтиль.cssText); if(m) LOG.push(['примерка', +m[1]]); return m ? +m[1] : окно; };
   body.место = () => [0, рост()];
-  const ПОДВАЛ = 90, ШАПКА = 100, РЯД = 90;
+  const ПОДВАЛ = 90, ШАПКА = 100, РЯД = 90, вкладки = () => root.classList.contains('kb') ? 0 : полоса;   // печатают — полосы вкладок нет
   const лист = new Узел('div', {место: () => [0, рост()], css: {position: 'fixed'}}), шапка = new Узел('div', {место: () => [0, ШАПКА], текст: 'Перевод'});
-  const лента = new Узел('div', {место: () => [ШАПКА, рост() - ШАПКА - ПОДВАЛ], css: {overflowY: 'auto', paddingBottom: '0px'}}); лента.рост = () => рядов * РЯД;
+  const лента = new Узел('div', {место: () => [ШАПКА, рост() - ШАПКА - ПОДВАЛ - вкладки()], css: {overflowY: 'auto', paddingBottom: '0px'}}); лента.рост = () => рядов * РЯД + (рост() < окно ? 0 : хвост);   // `хвост` — низ, которого в короткой странице нет
+ 
   const поля = []; for(let i = 0; i < рядов; i++){ const y = () => ШАПКА + i * РЯД - лента.scrollTop; const ряд = new Узел('div', {место: () => [y(), РЯД]});
     if(i === 0 || i === поле || i === 1){ const п = new Узел('input', {место: () => [y() + 20, 50], поле: {inputmode: i === 1 ? 'text' : 'decimal'}}); ряд.append(п); поля.push(п); } лента.append(ряд); }
   // Кнопка, прижатая к низу ленты: лента короче — кнопка выше, а докручивать нечего. И подсказка, которой в короткой странице нет.
   let прижата = null; if(ужимается){ прижата = new Узел('div', {место: () => [рост() - ПОДВАЛ - 120, 110]}); прижата.append(new Узел('button', {место: () => [рост() - ПОДВАЛ - 70, 60], текст: 'Выдать'})); лента.append(прижата); }
   if(прячется) лента.append(new Узел('p', {место: () => рост() < окно ? [0, 0] : [780, 40], текст: 'Подсказка'}));
-  const подвал = new Узел('div', {место: () => [рост() - ПОДВАЛ, ПОДВАЛ]}), кнопка = new Узел('button', {место: () => [рост() - 75, 60], текст: 'Перевести'}); подвал.append(кнопка); подвал.style.transition = 'opacity .2s'; if(своя) подвал.style.transform = своя; подвал.движется = занят;
+  const подвал = new Узел('div', {место: () => [рост() - ПОДВАЛ - вкладки(), ПОДВАЛ]}), кнопка = new Узел('button', {место: () => [рост() - 75 - вкладки(), 60], текст: 'Перевести'}); подвал.append(кнопка); подвал.style.transition = 'opacity .2s'; if(своя) подвал.style.transform = своя; подвал.движется = занят;
   лист.append(шапка, лента, подвал);
   if(дыра) лист.append(new Узел('button', {место: () => [700, 40], текст: 'Кнопка посреди листа'}));   // слоем её не поднять: она держится за верх
   // Окно поверх страницы: подложка во весь лист и лист с полем у нижнего края; страница под ней — та же, с кнопкой посреди.
@@ -94,9 +95,10 @@ function мир({мост, поле = 8, дыра = false, рядов = 10, за
     elementFromPoint: (x, y) => { let верхний = body, z = 0; const вглубь = (e, слой) => { const r = e.getBoundingClientRect(); if(r.height && y >= r.top && y < r.bottom && x >= r.left && x < r.right && слой >= z){ верхний = e; z = слой; }
       e.children.forEach(c => вглубь(c, слой)); }; body.children.forEach(c => вглубь(c, +c.css.zIndex || 0)); return верхний; }};
   const все = (e = root, a = []) => { a.push(e); e.children.forEach(c => все(c, a)); return a; };
-  const шлю = (t, target, extra = {}) => { const e = {type: t, target, preventDefault(){}, ...extra}; [true, false].forEach(ф => (слуш[t] || []).filter(x => x[1] === ф).forEach(x => x[0](e))); };
+  const шлю = (t, target, extra = {}) => { const e = {type: t, target, preventDefault(){}, ...extra}; [true, false].forEach(ф => (слуш[t] || []).filter(x => x[1] === ф).forEach(x => x[0](e))); if(t === 'click') (слуш['окно:click'] || []).forEach(x => x[0](e)); };
   let слышит = null, сейчас = 5000;
-  const ctx = {document, console, DOMMatrix, innerWidth: 440, getComputedStyle: e => ({position: 'static', overflowY: 'visible', zIndex: 'auto', visibility: 'visible', pointerEvents: 'auto', borderBottomWidth: '0px', borderBottomLeftRadius: '0px',
+  // Спросили о стиле — браузер раскладывает страницу, и лента, которой стало некуда ехать, теряет прокрутку: отсюда `e.scrollTop`.
+  const ctx = {document, console, DOMMatrix, innerWidth: 440, getComputedStyle: e => (e.рост && e.scrollTop, {position: 'static', overflowY: 'visible', zIndex: 'auto', visibility: 'visible', pointerEvents: 'auto', borderBottomWidth: '0px', borderBottomLeftRadius: '0px',
       backgroundColor: 'rgb(10, 20, 30)', ...e.css, transform: e === body ? 'none' : e.style.transform || 'none', paddingBottom: (e === body ? body.style.paddingBottom : e.style.paddingBottom) || e.css.paddingBottom || '0px', display: 'block'}),
     addEventListener(t, f){ (слуш['окно:' + t] = слуш['окно:' + t] || []).push([f, false]); }, performance: {now: () => сейчас},
     setTimeout: (f, ms) => { таймеры.set(++номер, [f, ms || 0]); return номер; }, clearTimeout: id => { таймеры.delete(id); },
@@ -106,7 +108,7 @@ function мир({мост, поле = 8, дыра = false, рядов = 10, за
   vm.createContext(ctx); vm.runInContext(D.клавиатура, ctx); LOG.splice(0, LOG.length, ...LOG.filter(x => x[0] !== 'примерка'));
   const время = async (ms = 0) => { for(const [id, [f, сколько]] of [...таймеры]) if(сколько <= ms){ таймеры.delete(id); f(); } while(кадры.length) кадры.shift()(сейчас); };
   function уйти(){ const было = document.activeElement; if(было === body) return; document.activeElement = body; шлю('focusout', было, {relatedTarget: null}); }
-  const стать = async (п, касание = true) => { if(касание) шлю('pointerdown', п); const было = document.activeElement; if(было !== body && было !== п){ document.activeElement = п; шлю('focusout', было, {relatedTarget: п}); LOG.push(['сменил', место(подвал)]); } document.activeElement = п; шлю('focusin', п); };
+  const стать = async (п, касание = true) => { if(касание) шлю('pointerdown', п); const было = document.activeElement; if(было !== body && было !== п){ document.activeElement = body; шлю('focusout', было, {relatedTarget: п}); LOG.push(['сменил', место(подвал)]); } document.activeElement = п; шлю('focusin', п); };
   const кл = (h, ms = 250) => слышит('kb', {h, ms, curve: ms ? Array.from({length: 61}, (_, i) => i / 60) : []}), стоит = () => слышит('kb', {still: true});
   const место = e => { const r = e.getBoundingClientRect(); return [круг(r.top), круг(r.bottom)]; };
   const подписи = () => все().filter(e => e !== body && ячейки(e.style.transform)), своё = () => LOG.filter(x => x[0] === 'kb').map(x => x[1]);
@@ -150,31 +152,46 @@ for(const [имя, мост] of [['без моста', null], ['мост без 
 часть('чужое поле', async () => { const m = мир({мост: ['kb']}), п = m.поля.at(-1); await m.стать(п); m.кл(КЛ); m.стоит(); m.уйти(); m.кл(0); m.стоит(); await m.время(1000); const прежде = m.своё().at(-1);
   m.шлю('pointerdown', п); m.document.activeElement = п; const подписал = m.подписи().length > 0; m.кл(КЛ); const едет = [m.своё().at(-1), m.подписи().length]; m.стоит(); m.сжать(КЛ); await m.время(100); const коротко = [m.root.classList.contains('kb'), m.лента.style.paddingBottom];
   m.document.activeElement = m.body; m.кл(0); m.сжать(0); m.стоит(); await m.время(1000); await m.стать(m.поля[0]); m.кл(КЛ); m.стоит(); out['чужое поле'] = {прежде, подписал, едет, коротко, своё: [m.своё().at(-1), m.место(m.подвал)]}; });
+часть('лента прокручена', async () => { const m = мир({мост: ['kb'], рядов: 8, поле: 3, полоса: 68}), п = m.поля.at(-1), где = () => [m.лента.scrollTop, m.место(п)[0]]; m.лента.scrollTop = 22; const до = где(); await m.стать(п); const коснулся = где(), едет = m.подвалСейчас();
+  m.кл(КЛ); m.тронулась(); m.часы(400); await m.время(0); m.стоит(); await m.время(0); const стоит = [где(), m.место(m.подвал)]; m.уйти(); m.кл(0); m.тронулась(); m.часы(400); await m.время(100); m.стоит(); await m.время(1000); out['лента прокручена'] = {до, коснулся, едет, стоит, после: [где(), m.подписи().length]}; });
+часть('лента у самого низа', async () => { const m = мир({мост: ['kb'], хвост: 400}); m.лента.scrollTop = 534; m.шлю('pointerdown', m.поля.at(-1)); out['лента у самого низа'] = m.лента.scrollTop; });
+// Палец нажал кнопку: `mousedown` снимает фокус, а `click` WebKit отдаёт тому, кто под пальцем в этот миг.
+часть('нажал при клавиатуре', async () => { const m = мир({мост: ['kb']}), п = m.поля.at(-1), открыть = async () => { await m.стать(п); m.кл(КЛ); m.стоит(); await m.время(0); }, рядов = () => m.лента.children.filter(e => ячейки(e.style.transform)).length;
+  await открыть(); m.шлю('mousedown', m.кнопка); m.уйти(); const жмёт = m.место(m.кнопка); m.шлю('click', m.кнопка); const дошло = m.место(m.кнопка); await m.время(0); m.кл(0); m.стоит(); await m.время(1000);
+  await открыть(); m.шлю('mousedown', m.кнопка); m.уйти(); await m.стать(п, false); await m.время(0); const вернул = m.место(m.кнопка); m.уйти(); m.кл(0); m.стоит(); await m.время(1000);
+  await открыть(); m.шлю('mousedown', m.кнопка); m.уйти(); await m.время(0); const мимо = m.место(m.кнопка); m.кл(0); m.стоит(); await m.время(1000);
+  await открыть(); const обещано = рядов() > 0; m.шлю('mousedown', m.кнопка); m.уйти(); п.isConnected = false; m.лента.scrollTop = 0; await m.время(0); out['нажал при клавиатуре'] = {жмёт, дошло, вернул, мимо, страница: [обещано, рядов()]}; });
+часть('отпустил на второй секунде', async () => { const m = мир({мост: ['kb']}); await m.стать(m.поля.at(-1)); m.кл(КЛ); m.стоит(); m.уйти(); m.кл(0); m.тронулась(); await m.время(100); await m.время(2000); const едет = m.подвалСейчас(); m.стоит(); await m.время(0);
+  out['отпустил на второй секунде'] = [едет && едет.доля, m.подписи().length]; });
 часть('передумал', async () => { const m = мир({мост: ['kb']}); await m.стать(m.поля.at(-1)); m.кл(КЛ); m.уйти(); m.кл(0); m.стоит(); await m.время(100); out['передумал'] = [m.подписи().length, m.место(m.подвал), m.лента.style.paddingBottom, m.root.classList.contains('kb')]; });
 часть('подвал сменился', async () => { const m = мир({мост: ['kb']}); await m.стать(m.поля[0]); m.кл(КЛ); m.стоит(); const глаз = m.глаза.filter(x => x.жив).at(-1); глаз.f(); await m.время(0); const новый = new m.подвал.constructor('div', {место: () => [m.document.body.getBoundingClientRect().height - 40, 40], текст: 'Ещё строка'});
   m.лист.append(новый); глаз.f(); await m.время(0); out['подвал сменился'] = m.место(новый); });
 
 // ── чат: лента и поле ──
 часть('чат', async () => {
-  const LOG = [], слуш = {}; let слышит = null, активно = null; const H = 956, НИЗ = 34;
+  const LOG = [], слуш = {}; let слышит = null, активно = null, номер = 0; const H = 956, НИЗ = 34;
   const css = {}, st = o => ({setProperty(k, v){ o[k] = v; }, removeProperty(k){ delete o[k]; }});
   const классы = (o = new Set()) => ({toggle(x, on){ on ? o.add(x) : o.delete(x); }, remove: x => o.delete(x), contains: x => o.has(x)});
   const отступ = () => css['--team-bottom'] ? parseFloat(css['--team-bottom']) : НИЗ, ЛЕНТА = () => H - 100 - 60 - отступ();
   const строк = {n: 40}, лента = {_s: 0, get scrollHeight(){ return Math.max(строк.n * 50, ЛЕНТА()); }, get clientHeight(){ return ЛЕНТА(); }, get scrollTop(){ this._s = Math.max(0, Math.min(this._s, this.scrollHeight - ЛЕНТА())); return this._s; }, set scrollTop(v){ this._s = Math.max(0, Math.min(v, this.scrollHeight - ЛЕНТА())); },
     get childElementCount(){ return строк.n; }, get lastElementChild(){ return строк.n ? {getBoundingClientRect: () => ({top: 100 + (строк.n - 1) * 50 - лента.scrollTop})} : null; }};
   const ввод = {tagName: 'TEXTAREA', matches: () => true}, чужое = {tagName: 'INPUT', parentElement: null, getBoundingClientRect: () => ({top: 150, bottom: 200})}; const чат = {shadowRoot: {}, style: st(css), classList: классы(), contains: e => e === ввод, getBoundingClientRect: () => ({})};
-  const box = {style: st({}), classList: классы(), querySelector: s => s === 'main' ? чат : s === 'main>.feed' ? лента : null, querySelectorAll: () => []}, свойства = new Set();
-  const ctx = {window: {innerHeight: H}, document: {hidden: false}, performance: {now: () => 0}, console, getComputedStyle: () => ({paddingBottom: отступ() + 'px'}), Math, Date};
+  let есть = true; const box = {style: st({}), classList: классы(), querySelector: s => !есть ? null : s === 'main' ? чат : s === 'main>.feed' ? лента : null, querySelectorAll: () => []}, свойства = new Set();
+  const позже = new Map(), потом = () => { for(const [n, f] of [...позже]) if(позже.delete(n)) f(); }, стать = () => { в(ввод); кл(300); слышит('kb', {still: true}); }, нажал = () => { слуш.mousedown.forEach(f => f({})); из(null); }, ушла = () => { кл(0); слышит('kb', {still: true}); };
+  const ctx = {window: {innerHeight: H}, document: {hidden: false}, performance: {now: () => 0}, console, getComputedStyle: () => ({paddingBottom: отступ() + 'px'}), Math, Date, setTimeout: f => { позже.set(++номер, f); return номер; }, clearTimeout: n => { позже.delete(n); }};
   vm.createContext(ctx); vm.runInContext(D.чат + ';globalThis.__f = makeRise;', ctx);
   const rise = ctx.__f({hostEl: {toggleAttribute: (k, on) => { on ? свойства.add(k) : свойства.delete(k); }}, shadow: {get activeElement(){ return активно; }}, box, on: (o, t, f) => { (слуш[t] = слуш[t] || []).push(f); }, typing: e => e === ввод || e === чужое, app: {send: (t, d) => LOG.push(d), on: f => { слышит = f; }}, shown: () => true});
   const вид = () => ({поднято: круг((css['--lifted'] || 0) * 1e6), доля: css['--share'], конец: лента.scrollHeight - ЛЕНТА() - лента.scrollTop, последняя: лента.lastElementChild ? лента.lastElementChild.getBoundingClientRect().top + 50 : null});
   const кривая = Array.from({length: 61}, (_, i) => i / 60), кл = h => слышит('kb', {h, ms: 250, curve: кривая}), в = e => { активно = e; (слуш.focusin || []).forEach(f => f({target: e})); }, из = к => { const e = активно; активно = к || null; (слуш.focusout || []).forEach(f => f({target: e, relatedTarget: к || null})); };
+  let тень = ''; rise.frame({querySelector: () => ({shadowRoot: null, attachShadow: () => ({set innerHTML(v){ тень = v; }})})});
   rise.own(true); const вход = [LOG.slice(), [...свойства]]; лента.scrollTop = 1e9; const было = вид();
   в(ввод); const готово = вид(); кл(300); const едет = вид(); слышит('kb', {still: true}); const стоит = вид(); из(null); const отпустил = вид(); кл(0); слышит('kb', {still: true}); const после = вид();
   строк.n = 4; лента.scrollTop = 0; в(ввод); const короткий = вид(); кл(300); слышит('kb', {still: true}); const короткийСтоит = вид(); из(null); кл(0); слышит('kb', {still: true});
   строк.n = 40; лента.scrollTop = 500; в(ввод); const y0 = 100 + 20 * 50 - лента.scrollTop; кл(300); слышит('kb', {still: true}); const y1 = 100 + 20 * 50 - лента.scrollTop; const середина = [y0, y1, вид().доля]; из(null); кл(0); слышит('kb', {still: true});
   в(чужое); const поверх = чат.classList.contains('kbStay'); кл(300); слышит('kb', {still: true}); const чатСтоит = вид().поднято; из(null); кл(0); слышит('kb', {still: true}); const отпущено = чат.classList.contains('kbStay');
-  rise.own(false); out['чат'] = {вход, было, готово, едет, стоит, отпустил, после, короткий, короткийСтоит, середина, окно: [поверх, чатСтоит, отпущено], выход: [LOG.at(-1), [...свойства]]};
+  лента.scrollTop = 1e9; стать(); нажал(); const жмёт = вид().поднято; слуш.click.forEach(f => f({})); const дошло = вид().поднято; потом(); ушла(); стать(); нажал(); потом(); const мимо = вид().поднято; ушла(); стать(); нажал(); в(ввод); потом(); const вернул = вид().поднято; из(null); ушла();
+  стать(); нажал(); есть = false; let назад = 'цел'; try{ потом(); }catch(e){ назад = 'упал'; } есть = true; ушла();
+  rise.own(false); out['чат'] = {нажатие: [жмёт, дошло, вернул, мимо], назад, рамка: ['<slot name="feed">', '<slot></slot>'].map(x => тень.indexOf(x)), вход, было, готово, едет, стоит, отпустил, после, короткий, короткийСтоит, середина, окно: [поверх, чатСтоит, отпущено], выход: [LOG.at(-1), [...свойства]]};
 });
 
 (async () => { for(const [имя, f] of ЧАСТИ){ try{ await f(); }catch(e){ out[имя] = {сбой: String(e && e.stack || e).slice(0, 400)}; } } out.__беды = БЕДЫ; console.log(JSON.stringify(out)); })();
@@ -217,7 +234,7 @@ def договор(eq, т):
         eq("А5 слова страницы приложению знакомы", [f'data["{x}"]' in экран for x in ("forms", "under", "hold", "own")], [True] * 4)
         eq("А6 слова приложения страницам — те же три", ([f'"{x}"' in экран for x in ("h", "ms", "curve", "at", "still")], [f"d.{x}" in т["клавиатура"] for x in ("h", "ms", "curve", "at", "still")]), ([True] * 5, [True] * 5))
     версии = {k: re.findall(r"/vendor/ambar-kb\.js\?v=(\d+)", т[k]) for k in ("STAR", "оператор", "водитель")}
-    eq("А7 три приложения берут новую клавиатуру, каждое один раз", {k: len(v) == 1 and int(v[0]) >= n for (k, v), n in zip(версии.items(), (4, 3, 3))}, {"STAR": True, "оператор": True, "водитель": True})
+    eq("А7 три приложения берут новую клавиатуру, каждое один раз", {k: len(v) == 1 and int(v[0]) >= n for (k, v), n in zip(версии.items(), (5, 4, 4))}, {"STAR": True, "оператор": True, "водитель": True})
     eq("А8 в собранном разделе — тот же код", чат(т["связка"]).strip() in т["сборка"], True)
 
 
@@ -267,6 +284,17 @@ def формы(eq, o):
     eq("Б25 поле чужого модуля (о фокусе он молчит): приложению сказано укоротить страницу, хоть прошлую форму мы держали сами", (ч.get("прежде"), ч.get("подписал"), ч.get("едет")), ({"hold": True}, True, [{"hold": False}, 0]))
     eq("Б26 чужому модулю не мешаем: ни класса kb, ни подложек; своё поле потом — опять слоями", (ч.get("коротко"), ч.get("своё")), ([False, ""], [{"hold": True}, [566, 656]]))
     eq("Б22 быстро открыл и закрыл — всё на прежних местах", o["передумал"], [0, [866, 956], "", False])
+    л = o["лента прокручена"]
+    eq("Б33 без полосы вкладок лента помещается целиком и прокрутку теряет: после примерки она на прежнем месте", (л.get("до"), л.get("коснулся")), ([22, 368], [22, 368]))
+    eq("Б34 подвал стоял на полосе вкладок: тронется, когда клавиатура до него дойдёт", л.get("едет"), {"метка": .007, "доля": 1, "было": 68, "вниз": 0, "поднято": 0})
+    eq("Б35 поле и так видно — лента не шелохнулась ни при клавиатуре, ни после", (л.get("стоит"), л.get("после")), ([[22, 368], [566, 656]], [[22, 368], 0]))
+    eq("Б37 в короткой странице ленте ехать меньше — после примерки она на прежнем месте", o["лента у самого низа"], 534)
+    eq("Б36 отпустил на второй секунде: подписи держатся, пока клавиатура не ушла", o["отпустил на второй секунде"], [1, 0])
+    н = o["нажал при клавиатуре"]
+    eq("Б38 нажал кнопку подвала при клавиатуре: пока нажатие до неё не дошло, она под пальцем; дошло — тем же кадром внизу", (н.get("жмёт"), н.get("дошло")), ([581, 641], [881, 941]))
+    eq("Б41 нажал, а до `click` не дошло — раскладка всё равно сменилась", н.get("мимо"), [881, 941])
+    eq("Б39 нажатие вернуло фокус в поле — подвал остался на клавиатуре", н.get("вернул"), [581, 641])
+    eq("Б40 нажатие открыло другую страницу в той же ленте — дорога, обещанная прежней, отменена", н.get("страница"), [True, 0])
     eq("Б23 подвал перерисовался во время набора — новая строка тоже над клавиатурой", o["подвал сменился"], [616, 656])
 
 
@@ -282,6 +310,10 @@ def переписка(eq, o):
     с = ч.get("середина", [0, 0, 0])
     eq("В8 читал середину — та же строка поднялась вместе с полем", (с[0] - с[1], с[2]), (266, 1))
     eq("В9 печатают в окне поверх чата — чат стоит и потом отпущен", ч.get("окно"), [True, 0, False])
+    в_ленте, прочее = ч.get("рамка", [-1, -1])
+    eq("В11 рамка ленты в дереве раньше поля и шапки: палец попадает в них, а не в неё", 0 <= в_ленте < прочее, True)
+    eq("В12 нажал скрепку при клавиатуре: раскладка дождалась нажатия; вернулся в поле — осталась короткой; `click` не пришёл — сменилась сама", ч.get("нажатие"), [266, 0, 266, 0])
+    eq("В13 нажал «назад» при клавиатуре: чата уже нет, и менять в нём нечего", ч.get("назад"), "цел")
     eq("В10 раздел закрыли — приложению сказано, подписи сняты", ч.get("выход"), [{"own": False}, []])
 
 
@@ -296,10 +328,24 @@ def порчи():
         ("подпись только по фокусу", К, "if(ride && e.target.matches && e.target.matches(SEL)) ride.touch(e.target);", ""),
         ("примерка оставила страницу короткой", К, "        body.style.cssText = was;\n        if(sc", "        if(sc"),
         ("нижний отступ потерян", К, "if(bottom) root.style.setProperty('--safe-bottom', bottom); else", ""),
-        ("класс остался от примерки", К, "        root.classList.remove('kb');\n      }\n    }", "      }\n    }"),
+        ("класс остался от примерки", К, "        root.classList.remove('kb');\n        spots", "        spots"),
+        ("примерка сбила прокрутку", К, "root.classList.remove('kb');\n        spots.forEach(([el, y]) => put(el, y));\n", "root.classList.remove('kb');\n"),
+        ("примеряли по сбитой прокрутке", К, "      spots.forEach(([el, y]) => put(el, y));\n      try{", "      try{"),
+        ("подписи сняты посреди дороги вниз", К, "      clearTimeout(idle);\n      const before = high;", "      const before = high;"),
+        ("подвал ушёл из-под пальца", К, "if(press) late = setTimeout(leave, 0); else leave();", "leave();"),
+        ("подвал опустился кадром позже нажатия", К, "if(late) leave();", ""),
+        ("нажатие не дошло, а подвал наверху", К, "late = setTimeout(leave, 0);", "late = 1;"),
+        ("вернулся в поле, а подвал упал", К, "if(!raised || isField(document.activeElement)) return;", "if(!raised) return;"),
+        ("новая страница едет по чужому обещанию", К, "      if(!low.length) aim(page, 0);", "      "),
+        ("чат ушёл из-под пальца", С, "if(press)late=setTimeout(leave);else leave()", "leave()"),
+        ("чат: раскладка кадром позже нажатия", С, "if(late)leave()", ""),
+        ("чат: нажатие не дошло, а раскладка короткая", С, "late=setTimeout(leave)", "late=1"),
+        ("чат: вернулся в поле, а раскладка высокая", С, "if(!typing(shadow.activeElement))toTall()", "toTall()"),
+        ("чат закрыли, а раскладку меняем", С, "  if(!main())lift=0 ", "  "),
+        ("рамка ленты накрыла поле", С, '<div part="feed"><slot name="feed"></slot></div><slot></slot>', '<slot></slot><div part="feed"><slot name="feed"></slot></div>'),
         ("подвал не поднят, когда клавиатура встала", К, "if(holds && cur) raise(high);\n      if(holds) home()", "if(holds) home()"),
         ("подвал прыгает раньше клавиатуры", К, "      pad(p);\n      scroll(p.sc, p.to, high - before, high);", "      raise(high); pad(p);\n      scroll(p.sc, p.to, high - before, high);"),
-        ("отпустили — подвал ещё наверху", К, "      raise(0);                                                            // клавиатура сейчас поедет", "      // клавиатура сейчас поедет"),
+        ("отпустили — подвал ещё наверху", К, "      watch(null);\n      raise(0);\n      keep();", "      watch(null);\n      keep();"),
         ("подписи остались навсегда", К, "[riders, kids].forEach(all => [...all.keys()].forEach(el => unsign(all, el)));", ""),
         ("подложка осталась", К, "      [riders, kids].forEach(all => [...all.keys()].forEach(el => unsign(all, el)));\n      unpad();", "      [riders, kids].forEach(all => [...all.keys()].forEach(el => unsign(all, el)));"),
         ("поле под клавиатурой", К, "const to = x < lo || z > hi - 20 ?", "const to = x < lo ?"),
@@ -328,7 +374,7 @@ def порчи():
         ("чат не предупредил приложение", С, "   app.send('kb',{own:yes})\n", ""),
         ("чат: подъём не назван", С, "  room.style.setProperty('--lifted',by/1e6)\n", ""),
         ("чат: короткая сразу, не дождавшись", С, "  if(!ms)settle()\n", "  if(ms>=0)settle()\n"),
-        ("чат: высокая с опозданием", С, " on(shadow,'focusout',e=>{if(!typing(e.relatedTarget))toTall()})\n", ""),
+        ("чат: высокая с опозданием", С, "if(press)late=setTimeout(leave);else leave()", "if(press)late=setTimeout(leave)"),
         ("чат: лента не довезена", С, "  if(f?.childElementCount)f.scrollTop+=lastTop(f)-y\n", ""),
         ("чат: короткая переписка улетает", С, "  lay(0);part(way)\n", "  lay(0);part(1)\n"),
         ("чат едет под окном", С, "  main().classList.toggle('kbStay',!inChat(e.target))", "  main().classList.toggle('kbStay',false)"),

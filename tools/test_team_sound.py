@@ -876,6 +876,8 @@ def порчи(слово="") -> bool:
             СКЛАД[0] = Path(склад)
             for имя in ОБРАЗЦЫ:
                 образец(имя)
+        # Испорченный сборщик лежит в папка/<номер>/ и letters.js читает сразу, при загрузке, — из team_ui рядом с собой.
+        Path(папка, "team_ui").symlink_to(Path(ROOT, "team_ui"), target_is_directory=True)
         with ThreadPoolExecutor(РАЗОМ) as ex:
             вышло = list(ex.map(lambda kp: _испорченный(папка, *kp, склад), enumerate(взять)))
     мимо = []

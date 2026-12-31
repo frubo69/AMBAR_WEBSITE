@@ -129,6 +129,7 @@ async def main():
     operator_routes._validate_operator_init_data = lambda *a, **k: None
     КТО = {}
     api_server.validate_owner_init_data = lambda tma: dict(КТО)
+    cr.API = api_server                                        # на рабочем сервере его передаёт build_app
     async def вход(uid, first, as_=""):
         КТО.clear(); КТО.update({"id": uid, "first_name": first})
         return await cr._identify({"tma": "x", "as": as_})

@@ -3096,7 +3096,7 @@ def build_app() -> web.Application:
     # на своём пути, а «/{path:.+}» ниже забирает всё подряд.
     try:
         import call_routes
-        call_routes.setup(app)
+        call_routes.setup(app, _sys.modules[__name__])
     except Exception as e:
         _setup_failed("call", e)
 

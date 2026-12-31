@@ -54,6 +54,8 @@ from aiohttp import web, WSMsgType
 import db
 import config_staff as staff
 
+API = None               # модуль api_server — тот, что запущен (см. setup)
+
 log = logging.getLogger(__name__)
 
 CORS_HEADERS = {
@@ -67,6 +69,7 @@ RING_TTL = 90.0           # сколько звоним, прежде чем с�
 RING_STEP = 5.0           # как часто перезванивает бот водителю
 RANG_WAIT = 4.0           # сколько ждём, пока приложение на айфоне подтвердит звонок
 BACK_WAIT = 20.0          # сколько разговор ждёт айфон, который потерял соединение
+SEND_WAIT = 6.0           # сколько ждём того, кто перестал читать, прежде чем оборвать
 
 # TURN. Пока переменных нет, работаем на одном STUN: по замерам с телефона
 # внешний адрес виден, значит прямое соединение чаще всего складывается. TURN
@@ -244,7 +247,7 @@ def _drivers_of_operator(name: str) -> list:
 # рвётся вместе с сокетом, а сокеты переподключаются сами.
 class Peer:
     __slots__ = ("sid", "ws", "kind", "key", "label", "call", "own_op",
-                 "account", "device", "dlabel", "keys", "native", "here", "app")
+                 "account", "device", "dlabel", "keys", "native", "here", "app", "line")
 
     def __init__(self, sid, ws, kind, key, label, own_op="", account=0):
         self.sid, self.ws, self.kind = sid, ws, kind
@@ -267,12 +270,28 @@ class Peer:
         self.native = False
         self.here = True
         self.app = ""
+        self.line = None            # само соединение под сокетом — чтобы оборвать того, кто не отвечает
 
     async def send(self, **msg):
+        """Со сроком: у того, кто перестал читать, буфер полон, и ждали бы его все остальные."""
         try:
-            await self.ws.send_json(msg)
+            await asyncio.wait_for(self.ws.send_json(msg), SEND_WAIT)
+        except asyncio.TimeoutError:
+            self.cut()
         except Exception:
             pass
+
+    def cut(self):
+        if self.line is not None:
+            self.line.abort()
+
+    async def shut(self):
+        """Доступа больше нет: сказать и закрыть. Не прощается в ответ — обрываем."""
+        await self.send(t="denied")
+        try:
+            await asyncio.wait_for(self.ws.close(code=4403, message=b"forbidden"), SEND_WAIT)
+        except Exception:
+            self.cut()
 
 
 class Call:
@@ -414,24 +433,14 @@ def _present(key: str) -> list:
 async def kick_driver(account: int) -> None:
     """Телефон отвязали или человек уехал: закрыть его живое соединение, иначе
     открытое приложение ещё держало бы список людей и принимало звонки."""
-    for p in [p for p in _PEERS.values() if p.kind == "drv" and p.account == int(account or 0)]:
-        await p.send(t="denied")
-        try:
-            await p.ws.close(code=4403, message=b"forbidden")
-        except Exception:
-            pass
+    await asyncio.gather(*(p.shut() for p in list(_PEERS.values()) if p.kind == "drv" and p.account == int(account or 0)))
 
 
 async def kick_app(dev: str) -> None:
     """Вход с айфона закрыли: приложение держит соединение и в фоне, само не уйдёт."""
     for call in [c for c in _CALLS.values() if dev and dev in {p.app for p in (c.caller, c.callee) if p}]:
         await _end(call, "link")                         # пропавший айфон тоже больше не ждём
-    for p in [p for p in _PEERS.values() if dev and p.app == dev]:
-        await p.send(t="denied")
-        try:
-            await p.ws.close(code=4403, message=b"forbidden")
-        except Exception:
-            pass
+    await asyncio.gather(*(p.shut() for p in list(_PEERS.values()) if dev and p.app == dev))
 
 
 def _free_sessions(key: str) -> list:
@@ -968,7 +977,7 @@ async def handle_ws(request: web.Request):
             await ws.send_json({"t": "denied"})
             await ws.close(code=4403, message=b"forbidden")
             return ws
-        peer.ws = ws
+        peer.ws, peer.line = ws, request.transport
         env = hello.get("env") if isinstance(hello.get("env"), dict) else {}
         _device_bind(peer, env)
         peer.native = env.get("native") in (1, True)
@@ -1173,6 +1182,18 @@ async def _on_message(peer: Peer, m: dict):
 
 
 # ── кто это и кому ему можно ────────────────────────────────────────────────
+async def star_allowed(uid: int) -> bool:
+    """Правило ручек STAR (owner_auth.require_owner): закрыли доступ — нет и связи."""
+    from config import OWNER_IDS, MANAGER_IDS
+    if await db.is_manager_blocked(uid) or await db.is_access_blocked(uid):
+        return False
+    return uid in OWNER_IDS or uid in MANAGER_IDS or await db.is_manager(uid)
+
+
+def star_id(peer: Peer) -> int:
+    return int(peer.key[5:]) if peer.kind == "star" else 0
+
+
 def _app_of(tma) -> str:
     """С какого айфона вошли — метка в подписи, которую выдал сам сервер (app_routes)."""
     return dict(urllib.parse.parse_qsl(tma if isinstance(tma, str) else "")).get("app", "")
@@ -1217,11 +1238,11 @@ async def _identify(hello: dict):
     # их нельзя: звонок «старшему» обязан попасть старшему, а не владельцу.
     # Поэтому каждый входит под своим именем, а не под общим «панель владельца».
     try:
-        from api_server import validate_owner_init_data
-        from config import OWNER_IDS, MANAGER_IDS
-        u = validate_owner_init_data(tma)
+        # Модуль передан, а не импортирован: сервер запускают как __main__, и импорт по
+        # имени дал бы его вторую копию — в ней ни один вход с айфона не числится.
+        u = API.validate_owner_init_data(tma)
         uid = int((u or {}).get("id") or 0)
-        if uid and (uid in OWNER_IDS or uid in MANAGER_IDS or await db.is_manager(uid)):
+        if uid and await star_allowed(uid):
             # Как человека зовут в приложении: STAR присылает то же имя, каким
             # подписывает его правки (_meName на странице), — в учёте человек
             # мог просить называть себя не так, как в телеграме. Чужое имя из
@@ -1477,7 +1498,10 @@ async def on_shutdown(app):
         log.info(f"[call] при остановке закрыто сокетов: {len(peers)}")
 
 
-def setup(app):
+def setup(app, api):
+    """api — модуль api_server, тот, что запущен (см. support_routes.setup)."""
+    global API
+    API = api
     app.on_shutdown.append(on_shutdown)
     app.router.add_get("/api/call/ws", handle_ws)
     app.router.add_route("OPTIONS", "/api/call/ice", handle_ice)

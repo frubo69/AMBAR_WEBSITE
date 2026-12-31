@@ -12,12 +12,14 @@
      и шум, ничьей речи нет;
   Г. страница: запрос микрофона, сборка WAV из кусков записи и столбики уровня — настоящим кодом
      собранного модуля в node; сборка сходится с vendor/;
+  Е. пределы: крошечный файл с миллионами кадров не съедает память, кадров в кружке не больше, чем
+     бывает, записи разбираются в своих двух потоках и по одной на человека;
   Д. порчи: каждая ломает одно правило. Испорченный файл лежит в своей папке и подменяет настоящий
      в отдельном процессе; поймана — только если провален пункт, а не упал сам прогон.
 
     python3 tools/test_team_sound.py [--без-порч] [--часть=АБ] [--порча=слово из названия]
 """
-import json, math, os, re, shutil, struct, subprocess, sys, tempfile
+import asyncio, gc, json, math, os, re, resource, shutil, struct, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -621,7 +623,94 @@ def страница():
         eq("python3 tools/build_team_ui.py --check сходится", (r.returncode, r.stdout.strip()), (0, "vendor/ambar-team.js совпадает со сборкой"))
 
 
-ЧАСТИ = {"А": расчёт, "Б": граф, "В": приём, "Г": страница}
+# ── Е ────────────────────────────────────────────────────────────────────────
+def ящик(вид, *части, полный=None):
+    d = (b"" if полный is None else struct.pack(">I", полный)) + b"".join(части)
+    return struct.pack(">I", 8 + len(d)) + вид + d
+
+
+def внутри(d, путь):
+    """Содержимое вложенного ящика MP4."""
+    for имя in путь:
+        p = 0
+        while d[p + 4:p + 8] != имя:
+            p += struct.unpack(">I", d[p:p + 4])[0]
+        d = d[p + 8:p + struct.unpack(">I", d[p:p + 4])[0]]
+    return d
+
+
+def с_кадрами(кадров, кусков, секунд=50) -> bytes:
+    """MP4 (H.264, 240 точек), где один и тот же десяток килобайт описан как сколько угодно кадров."""
+    зерно = Path(tempfile.mkdtemp(dir=str(РАБОЧАЯ[0])), "зерно.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=240x240:r=10:d=0.1", "-frames:v", "1",
+                    "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", str(зерно)], check=True)
+    stsd = внутри(зерно.read_bytes(), [b"moov", b"trak", b"mdia", b"minf", b"stbl", b"stsd"])
+    ряд = кадров // кусков
+    всего, ход = ряд * кусков, max(1, ряд * кусков // секунд)
+    ftyp = ящик(b"ftyp", b"isom", struct.pack(">I", 512), b"isomiso2avc1mp41")
+    mdat, m9 = ящик(b"mdat", b"\0" * ряд), struct.pack(">9I", 0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000)
+    stbl = ящик(b"stbl", ящик(b"stsd", stsd), ящик(b"stts", struct.pack(">III", 1, всего, 1), полный=0),
+                ящик(b"stsc", struct.pack(">IIII", 1, 1, ряд, 1), полный=0), ящик(b"stsz", struct.pack(">II", 1, всего), полный=0),
+                ящик(b"stco", struct.pack(">I", кусков), struct.pack(">I", len(ftyp) + 8) * кусков, полный=0))
+    minf = ящик(b"minf", ящик(b"vmhd", b"\0" * 8, полный=1),
+                ящик(b"dinf", ящик(b"dref", struct.pack(">I", 1), ящик(b"url ", полный=1), полный=0)), stbl)
+    mdia = ящик(b"mdia", ящик(b"mdhd", struct.pack(">IIIIHH", 0, 0, ход, всего, 0x55C4, 0), полный=0),
+                ящик(b"hdlr", b"\0" * 4, b"vide", b"\0" * 12, b"v\0", полный=0), minf)
+    tkhd = ящик(b"tkhd", struct.pack(">IIIII", 0, 0, 1, 0, секунд * 1000), b"\0" * 16, m9, struct.pack(">II", 240 << 16, 240 << 16), полный=3)
+    mvhd = ящик(b"mvhd", struct.pack(">IIII", 0, 0, 1000, секунд * 1000), struct.pack(">IH", 0x10000, 0x100), b"\0" * 10, m9, b"\0" * 24,
+                struct.pack(">I", 2), полный=0)
+    return ftyp + mdat + ящик(b"moov", mvhd, ящик(b"trak", tkhd, mdia))
+
+
+def кружок_с(кадров, кусков, секунд=50) -> tuple:
+    """→ (что ответил приём, сколько весит файл, на сколько МБ вырос пик памяти у ffmpeg и ffprobe)."""
+    путь = Path(tempfile.mkdtemp(dir=str(РАБОЧАЯ[0])), "round")
+    путь.write_bytes(с_кадрами(кадров, кусков, секунд))
+    вес, пик = путь.stat().st_size, lambda: resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss / (2 ** 20 if sys.platform == "darwin" else 1024)
+    был = пик()
+    try:
+        ответ = tf._round(путь)[2]
+    except Exception as e:                                         # noqa: BLE001
+        ответ = f"{type(e).__name__}: {e}"[:80]
+    return ответ, вес, пик() - был
+
+
+def пределы():
+    раздел("Е. Пределы разбора")
+    ответ, вес, память = кружок_с(20_000_000, 2000)
+    чек("файл в двадцать килобайт, где записано двадцать миллионов кадров, — отказ, и память на него не уходит",
+        lambda: (вес < 30_000, ответ.startswith("ValueError"), память < 150), (True, True, True))
+    чек("кадров больше, чем бывает за минуту, — отказ", lambda: кружок_с(5000, 10)[0], "ValueError: format")
+    чек("минута при шестидесяти кадрах в секунду — принимаем", lambda: кружок_с(3540, 10, 59)[0], "video/mp4")
+
+    идут, больше, потоки_, замок = [], {"всего": 0, "у одного": 0}, set(), threading.Lock()
+
+    def долго(path):
+        with замок:
+            идут.append(path.name)
+            больше["всего"] = max(больше["всего"], len(идут))
+            больше["у одного"] = max(больше["у одного"], идут.count(path.name))
+            потоки_.add(threading.current_thread().name.rsplit("_", 1)[0])
+        time.sleep(0.03)
+        with замок:
+            идут.remove(path.name)
+        return path, 1.0, [], ""
+
+    async def толпа():
+        await asyncio.gather(*(f(Path(кто), кто) for кто in "абв" for f in (tf.accept_voice, tf.accept_round) for _ in range(3)))
+        await asyncio.gather(*(tf.accept_round(Path("г"), "г") for _ in range(3)))
+    настоящие, tf._voice, tf._round = (tf._voice, tf._round), долго, долго
+    try:
+        asyncio.run(толпа())
+    finally:
+        tf._voice, tf._round = настоящие
+    gc.collect()
+    чек("разом разбираются две записи, у одного человека — одна", lambda: (больше["всего"], больше["у одного"]), (2, 1))
+    чек("в своих потоках: через общие отдаются страницы", lambda: потоки_, {"team-media"})
+    чек("очередей после них не остаётся", lambda: len(tf._TURN), 0)
+
+
+ЧАСТИ = {"А": расчёт, "Б": граф, "В": приём, "Г": страница, "Е": пределы}
 
 
 def прогон(какие):
@@ -716,6 +805,12 @@ def прогон(какие):
     ("брошенный перевод кружка остаётся на диске", Ф, "        out.unlink(missing_ok=True)\n    return path, round(seconds, 2), mime, name\n",
      "    return path, round(seconds, 2), mime, name\n", "В"),
     ("рисунок голосового — от полной шкалы", Ф, "    top = max(1024, max(out))\n", "    top = 32768\n", "В"),
+    ("память на разбор — без предела", Ф, '_SAFE = ["-max_alloc", "8000000", ', "_SAFE = [", "Е"),
+    ("кадров в кружке — сколько угодно", Ф, "        if len(times) > ROUND_FRAMES:\n", "        if False:\n", "Е"),
+    ("быструю камеру не принимаем", Ф, "ROUND_FRAMES = 4000 ", "ROUND_FRAMES = 2000 ", "Е"),
+    ("записи разбираются в общих потоках", Ф, "run_in_executor(_POOL, work, path)", "run_in_executor(None, work, path)", "Е"),
+    ("у одного — сколько угодно разом", Ф, "    async with turn:\n        return", "    if turn:\n        return", "Е"),
+    ("очереди копятся", Ф, "_TURN: weakref.WeakValueDictionary = weakref.WeakValueDictionary()", "_TURN: dict = {}", "Е"),
     ("кружок кодируем старым звуком", Ф, "\"-map\", \"0:v:0\", \"-map\", \"[snd]\",\n                  *picture, *team_sound.AAC, *tail, str(out)], 90)",
      "\"-map\", \"0:v:0\", \"-map\", \"0:a:0\",\n                  *picture, *team_sound.AAC, *tail, str(out)], 90)", "В"),
     # страница

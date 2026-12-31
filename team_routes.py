@@ -295,11 +295,11 @@ async def upload(request, who):
         need(size, 413, tf.TOO_BIG)
         mime = await asyncio.to_thread(tf.kind_of, p.get("mime"), name, tmp, voice)
         if voice:
-            tmp, seconds, wave = await tf.accept_voice(tmp)
+            tmp, seconds, wave = await tf.accept_voice(tmp, who.id)
             mime, size, name = "audio/mp4", tmp.stat().st_size, "voice.m4a"
         elif video:                                          # кружок: кадр и длительность — из самого файла
             need(mime in ("video/webm", "video/mp4", "video/quicktime"), 415, "Для видеосообщения нужен видеофайл")
-            tmp, seconds, mime, name = await tf.accept_round(tmp)
+            tmp, seconds, mime, name = await tf.accept_round(tmp, who.id)
             size = tmp.stat().st_size
         blob = tf.keep(tmp)
     except BaseException:

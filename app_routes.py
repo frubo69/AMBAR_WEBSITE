@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
 import re
@@ -40,6 +41,10 @@ API = None                           # модуль api_server — ставит 
 ALIVE: set = set()                   # телефоны, вход с которых действует
 CHECK_EVERY = 10                     # секунд: закрыли кнопкой в боте — столько идёт до сервера
 PREVIEW = 240                        # знаков текста в уведомлении
+# Название телефона бот показывает владельцу, а присылает его кто угодно: берём только
+# похожее на модель — «iPhone 18 Pro Max», «iPhone SE (3rd generation)».
+_MODEL = re.compile(r"iPhone( ([0-9]{1,2}e?|SE|X[SR]?|Air|Air [0-9]|Fold|Duo|Ultra))?( (mini|Plus|Pro|Pro Max|Max))?"
+                    r"( \([0-9](st|nd|rd|th) generation\))?")
 _BOT = {"name": "", "at": 0.0}
 
 
@@ -70,6 +75,16 @@ def _often(bucket: str, key, limit: int, per: float):
     need(not API._rate_limited(bucket, key, limit, per), 429, "Слишком часто. Повторите через несколько минут")
 
 
+def _addr(request) -> str:
+    """Откуда пришли. X-Real-IP ставит наш nginx; X-Forwarded-For посторонний пишет себе
+    какой захочет. У IPv6 человеку выдают целую сеть /64 — её и считаем одним адресом."""
+    try:
+        ip = ipaddress.ip_address(request.headers.get("X-Real-IP") or request.remote or "")
+    except ValueError:
+        return "?"
+    return str(ipaddress.ip_network((ip, 64), strict=False) if ip.version == 6 else ip)
+
+
 def _hex(value, size: int) -> str:
     need(isinstance(value, str) and re.fullmatch(rf"[0-9a-f]{{{size}}}", value), 400, "Некорректный запрос")
     return value
@@ -77,10 +92,7 @@ def _hex(value, size: int) -> str:
 
 async def allowed(uid: int) -> bool:
     """То же правило, что у всех ручек STAR (owner_auth.require_owner)."""
-    from config import MANAGER_IDS, OWNER_IDS
-    if await db.is_manager_blocked(uid) or await db.is_access_blocked(uid):
-        return False
-    return uid in OWNER_IDS or uid in MANAGER_IDS or await db.is_manager(uid)
+    return await cr.star_allowed(uid)
 
 
 def mint(user: dict, dev: str) -> str:
@@ -109,22 +121,21 @@ async def _bot() -> str:
 # ── вход ─────────────────────────────────────────────────────────────────────
 @_plain
 async def login(request):
-    _often("app_login", API._client_ip(request), 10, 600)
-    _often("app_login_all", "all", 300, 600)
+    _often("app_login", _addr(request), 10, 600)
+    _often("app_login_all", "all", 1000, 600)               # чтобы не засыпали базу; людей столько не бывает
     p = await tr._body(request, 2048)
-    secret = _hex(p.get("secret"), 64)
-    label = re.sub(r"[^\w .,()+-]", "", p.get("device") if isinstance(p.get("device"), str) else "")[:40].strip()
+    secret, label = _hex(p.get("secret"), 64), p.get("device")
     bot = await _bot()
     need(bot, 503, "Телеграм не ответил. Повторите попытку")
-    d = await al.begin(secret, label or "iPhone")
+    d = await al.begin(secret, label if isinstance(label, str) and _MODEL.fullmatch(label) else "iPhone")
     return _j({"id": d["_id"], "code": d["code"], "link": f"https://t.me/{bot}?start=app_{d['_id']}", "ttl": al.TTL})
 
 
 @_plain
 async def login_check(request):
+    _often("app_check", _addr(request), 300, 60)             # приложение спрашивает раз в две секунды
     p = await tr._body(request, 1024)
     lid, secret = _hex(p.get("id"), 24), _hex(p.get("secret"), 64)
-    _often("app_check", lid, 120, 60)
     d = await al.take(lid, secret)
     if d["state"] == "ok":
         ALIVE.add(d["dev"])
@@ -174,22 +185,26 @@ async def shut(dev: str):
 async def _refresh():
     """Сверить живые входы с базой: закрыть могли кнопкой в боте (это другой
     процесс), а человека — убрать из STAR. Соединение приложения живёт днями, и
-    само оно об этом не узнало бы."""
+    само оно об этом не узнало бы; открытая в телеграме страница — тоже."""
     before, rows = set(ALIVE), await al.devices()
     keep, rights = set(), {}
-    for d in rows:
-        uid = int(d["uid"])
+
+    async def may(uid):
         if uid not in rights:
             rights[uid] = await allowed(uid)
-        if rights[uid]:
+        return rights[uid]
+    for d in rows:
+        if await may(int(d["uid"])):
             keep.add(d["_id"])
         else:
             await al.close(d["_id"])
     # Пока сверяли, могли войти с нового телефона и закрыть старый: трогаем только то, что видели.
     ALIVE.difference_update(before - keep)
     ALIVE.update(keep - before)
-    for dev in {p.app for p in cr._PEERS.values() if p.app} - ALIVE:
-        await cr.kick_app(dev)
+    pages = [p for p in list(cr._PEERS.values()) if p.kind == "star" and not p.app and not await may(cr.star_id(p))]
+    # Разом и со сроком: тот, кто перестал отвечать, остальных не держит.
+    await asyncio.gather(*(cr.kick_app(dev) for dev in {p.app for p in cr._PEERS.values() if p.app} - ALIVE),
+                         *(p.shut() for p in pages))
 
 
 async def _watch():

@@ -229,7 +229,7 @@ def build():
     app.router.add_get("/", page)
     app.router.add_post("/enter", enter)
     app.router.add_get("/vendor/{name}", vendor)
-    cr.setup(app)
+    cr.setup(app, api_server)
     tr.setup(app, api_server)
     app_routes.setup_feed(app)                             # уведомления приложения на айфоне; вход у пробы свой
     app.on_startup.append(ready)

@@ -23,6 +23,11 @@
 Расшифровку читает тот же движок, что и у поддержки (support_stt): на нашем
 сервере, без сети. Он рассчитан на минуту, а здесь запись до двух — режем её на
 части по самому тихому месту.
+
+Файл присылает кто угодно из команды, и маленький он только на вид: в таблице MP4
+на 48 КБ помещаются миллионы кадров. Поэтому ffmpeg не берёт больше восьми мегабайт
+одним куском, кадров в кружке — не больше, чем бывает, а разбор идёт в своих двух
+потоках и по одному на человека: через общие отдаются все страницы сайта.
 """
 from __future__ import annotations
 
@@ -34,7 +39,9 @@ import re
 import shutil
 import subprocess
 import sys
+import weakref
 from array import array
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import support_stt
@@ -48,6 +55,7 @@ MAX_VOICE = 121                      # секунд, с запасом на ос
 MAX_ROUND = 60                       # секунд длится видеосообщение
 ROUND_SIDE = 480                     # точек: сторона его квадратного кадра
 ROUND_TAKE = 1080                    # камера без малого кадра снимает крупнее — примем и уменьшим
+ROUND_FRAMES = 4000                  # кадров: минута при шестидесяти в секунду — 3600
 BARS = 40
 TOO_BIG = "Нужен непустой файл до 10 МБ"
 NOT_IT = "Формат файла не поддерживается или не совпадает с содержимым"
@@ -120,9 +128,21 @@ def kind_of(mime, name: str, path: Path, voice: bool) -> str:
 
 
 # ── голосовое ────────────────────────────────────────────────────────────────
-_SAFE = ["-v", "error", "-protocol_whitelist", "file",
+_SAFE = ["-max_alloc", "8000000", "-v", "error", "-protocol_whitelist", "file",
          "-format_whitelist", "mov,ogg,matroska,webm,wav", "-threads", "1"]
 _VOICE_KINDS = (("matroska", "opus"), ("ogg", "opus"), ("mov", "aac"), ("mov", "opus"), ("wav", "pcm_s16le"))
+
+
+_POOL = ThreadPoolExecutor(2, thread_name_prefix="team-media")
+_TURN: weakref.WeakValueDictionary = weakref.WeakValueDictionary()        # человек → его очередь
+
+
+async def _heavy(who: str, work, path: Path):
+    turn = _TURN.get(who)
+    if turn is None:
+        turn = _TURN[who] = asyncio.Lock()
+    async with turn:
+        return await asyncio.get_running_loop().run_in_executor(_POOL, work, path)
 
 
 def _run(command: list, timeout: float, errors: bool = False):
@@ -202,10 +222,10 @@ def can_check() -> bool:
     return bool(shutil.which("ffprobe") and shutil.which("ffmpeg"))
 
 
-async def accept_voice(path: Path) -> tuple[Path, float, list]:
+async def accept_voice(path: Path, who: str = "") -> tuple[Path, float, list]:
     need(can_check(), 503, "Голосовые сейчас недоступны")
     try:
-        return await asyncio.to_thread(_voice, path)
+        return await _heavy(who, _voice, path)
     except ValueError as e:
         need(False, 400 if str(e) == "duration" else 415,
              "Длительность записи должна быть до двух минут" if str(e) == "duration" else NOT_IT)
@@ -238,6 +258,8 @@ def _round(path: Path) -> tuple[Path, float, str, str]:
         marks = _run(["ffprobe", *_SAFE, "-select_streams", "v:0", "-show_entries", "packet=pts_time",
                       "-of", "csv=p=0", "-i", str(path)], 15).split()
         times = [float(t.strip(b",")) for t in marks if t.strip(b",") not in (b"", b"N/A")]
+        if len(times) > ROUND_FRAMES:
+            raise ValueError("frames")
         seconds = max(times) - min(times) if len(times) > 1 else 0.0
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as e:
         raise ValueError("format") from e
@@ -280,10 +302,10 @@ def _round(path: Path) -> tuple[Path, float, str, str]:
     return path, round(seconds, 2), mime, name
 
 
-async def accept_round(path: Path) -> tuple[Path, float, str, str]:
+async def accept_round(path: Path, who: str = "") -> tuple[Path, float, str, str]:
     need(can_check(), 503, "Видеосообщения сейчас недоступны")
     try:
-        return await asyncio.to_thread(_round, path)
+        return await _heavy(who, _round, path)
     except ValueError as e:
         need(False, 400 if str(e) == "duration" else 415,
              "Длительность видеосообщения до 60 секунд" if str(e) == "duration" else NOT_IT)

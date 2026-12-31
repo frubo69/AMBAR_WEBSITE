@@ -19,7 +19,8 @@ lives in the miniapp itself.
 
 И второе — вход в приложение STAR на айфоне. Телеграма внутри него нет, а
 признать человека может только телеграм: приложение показывает код, бот
-спрашивает хозяина аккаунта с тем же кодом (`app_login`).
+спрашивает хозяина аккаунта, какой код он видит (`app_login`). Все телефоны с
+открытым входом — по команде /app, там же вход закрывают.
 
 Access model
 ------------
@@ -137,8 +138,8 @@ async def _may_app(uid: int) -> bool:
 
 
 async def _ask_app(update: Update, uid: int, lid: str):
-    """Приложение прислало сюда за разрешением. Код тот же, что у него на экране:
-    чужой вход с чужим кодом видно сразу."""
+    """Приложение прислало сюда за разрешением. Верный код не называем: ссылку мог
+    прислать посторонний, а у того, кто сам не входит, кода перед глазами нет."""
     try:
         ok = await _may_app(uid)
         d = await app_login.asked(lid) if ok else None
@@ -152,18 +153,46 @@ async def _ask_app(update: Update, uid: int, lid: str):
     if not d:
         await _track(await update.message.reply_text(APP_LATE))
         return
+    codes = [InlineKeyboardButton(c, callback_data=f"app:go:{lid}:{c}") for c in d["codes"]]
     await _track(await update.message.reply_text(
-        f"Вход в приложение STAR\n{d['label']}\n\nКод на экране: {d['code']}",
-        reply_markup=InlineKeyboardMarkup([[
-            InlineKeyboardButton("Войти", callback_data=f"app:ok:{lid}"),
+        f"Вход в приложение STAR\n{d['label']}\n\nКакой код на экране телефона?\n"
+        "Не входите сейчас сами — нажмите «Это не я»",
+        reply_markup=InlineKeyboardMarkup([codes[i:i + 3] for i in range(0, len(codes), 3)] + [[
             InlineKeyboardButton("Это не я", callback_data=f"app:no:{lid}")]])))
 
 
+def _app_off(dev: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup([[InlineKeyboardButton("Закрыть доступ", callback_data=f"app:off:{dev}")]])
+
+
+async def cmd_app(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Телефоны с открытым приложением STAR: владельцу — все, остальным — свои.
+    Сообщение о входе через восемь часов стирается, а закрыть его надо и потом."""
+    from datetime import datetime, timedelta, timezone
+    uid = update.effective_user.id
+    try:
+        ok = await _may_app(uid)
+        rows = await app_login.devices(None if uid in OWNER_IDS else uid) if ok else []
+    except Exception as e:                                  # noqa: BLE001
+        log.error("телефоны с приложением: база недоступна: %s", type(e).__name__)
+        await _track(await update.message.reply_text("База недоступна — попробуйте позже"))
+        return
+    if not rows:
+        await _track(await update.message.reply_text("Приложение STAR нигде не открыто" if ok else "Нет доступа"))
+        return
+    for d in rows[:20]:
+        u = d.get("user") or {}
+        name = " ".join(str(u.get(k) or "") for k in ("first_name", "last_name")).strip()
+        was = datetime.fromtimestamp(float(d["seen"]), timezone(timedelta(hours=4)))
+        await _track(await update.message.reply_text(
+            f"{name}\n{d['label']} · был на связи {was:%d.%m} в {was:%H:%M}", reply_markup=_app_off(d["_id"])))
+
+
 async def on_app(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Ответ на вход и «Закрыть доступ» под ним. Доступ закрывает только тот, чей
-    это вход; приложение теряет его в ближайшие секунды."""
+    """Ответ на вход и «Закрыть доступ». Доступ закрывает тот, чей это вход, или
+    владелец; приложение теряет его в ближайшие секунды."""
     q = update.callback_query
-    _, what, ident = (q.data or "::").split(":", 2)
+    _, what, ident, code = ((q.data or "") + ":::").split(":")[:4]
     u = update.effective_user
     uid = u.id if u else 0
     try:
@@ -172,19 +201,21 @@ async def on_app(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         await q.answer()
         if what == "off":
-            await app_login.close(ident, uid)
+            if await app_login.close(ident, None if uid in OWNER_IDS else uid):
+                log.info("вход в приложение STAR закрыт кнопкой")
+            elif any(d["_id"] == ident for d in await app_login.devices()):
+                return                                      # чужой вход: кнопка остаётся тому, чей он
             text, kb = "Доступ приложения закрыт", None
         else:
             user = {"id": uid, "first_name": u.first_name or "", "last_name": u.last_name or "",
                     "username": u.username or ""}
-            d = await app_login.decide(ident, what == "ok", uid, {k: v for k, v in user.items() if v})
+            d = await app_login.decide(ident, code or None, uid, {k: v for k, v in user.items() if v})
             if not d:
                 text, kb = APP_LATE, None
-            elif what == "ok":
-                text = f"Вход в приложение STAR открыт\n{d['label']}"
-                kb = InlineKeyboardMarkup([[InlineKeyboardButton("Закрыть доступ", callback_data=f"app:off:{d['dev']}")]])
+            elif d["state"] == "ok":
+                text, kb = f"Вход в приложение STAR открыт\n{d['label']}\n\nВсе телефоны — /app", _app_off(d["dev"])
             else:
-                text, kb = "Вход отклонён", None
+                text, kb = "Вход отклонён" if not code or code == d["code"] else "Код не совпал. Вход отклонён", None
     except Exception as e:                                  # noqa: BLE001
         log.error("вход в приложение: база недоступна: %s", type(e).__name__)
         try:
@@ -532,9 +563,10 @@ def main():
     )
     app.add_handler(MessageHandler(filters.ALL, on_any_update), group=-1)
     app.add_handler(CommandHandler("start", cmd_start))
+    app.add_handler(CommandHandler("app", cmd_app))
     app.add_handler(CallbackQueryHandler(on_writeoff, pattern=r"^wo:(ok|no):"))
     app.add_handler(CallbackQueryHandler(on_geo_unlock, pattern=r"^geo:un:"))
-    app.add_handler(CallbackQueryHandler(on_app, pattern=r"^app:(ok|no|off):[0-9a-f]+$"))
+    app.add_handler(CallbackQueryHandler(on_app, pattern=r"^app:(go|no|off):[0-9a-f]+(:\d\d)?$"))
     # Геопозиция — раньше общего обработчика: иначе на каждую точку
     # трансляции прилетала бы кнопка панели.
     app.add_handler(MessageHandler(filters.LOCATION, on_location))

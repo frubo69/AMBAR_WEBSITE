@@ -711,7 +711,7 @@ def прогон(какие):
     ("звук кружка не сводим", Ф, "    for make in ((mastered, plain) if audio else (plain,)):\n", "    for make in (plain,):\n", "В"),
     ("сведение кружка не удалось — кружок не переводим", Ф, "    for make in ((mastered, plain) if audio else (plain,)):\n", "    for make in ((mastered,) if audio else (plain,)):\n", "В"),
     ("время звука кружка выправляем", Ф, "        inputs, graph, gain = _sound(path, False, MAX_ROUND + 1)\n", "        inputs, graph, gain = _sound(path, True, MAX_ROUND + 1)\n", "В"),
-    ("готовую картинку кружка перекодируем", Ф, "    ready = box == \"mov\" and v[\"codec_name\"] == \"h264\"\n", "    ready = False\n", "В"),
+    ("готовую картинку кружка перекодируем", Ф, "    ready = box == \"mov\" and v[\"codec_name\"] == \"h264\" and side <= ROUND_SIDE\n", "    ready = False\n", "В"),
     ("кружок WebM остаётся как прислан", Ф, "            if out.stat().st_size and out.stat().st_size <= MAX_FILE:\n", "            if False:\n", "В"),
     ("брошенный перевод кружка остаётся на диске", Ф, "        out.unlink(missing_ok=True)\n    return path, round(seconds, 2), mime, name\n",
      "    return path, round(seconds, 2), mime, name\n", "В"),

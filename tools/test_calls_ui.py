@@ -360,7 +360,7 @@ function действия(m){
   ч = m.с(); { const r = h.warm(); out['микрофон заранее'] = [ч(), r]; }
   ч = m.с(); h.retry();              out['повтор связи'] = ч();
   const отдача = k => { const n = m.LOG.length; h.haptic(k); return m.LOG.slice(n).filter(x => x[0] === 'отдача').map(x => x.slice(1).join(':')).join('+'); };
-  out['отдача'] = ['selection', 'light', 'medium', 'success', 'warning', 'error', 'неизвестная'].map(отдача);
+  out['отдача'] = ['selection', 'light', 'medium', 'heavy', 'soft', 'rigid', 'success', 'warning', 'error', 'неизвестная'].map(отдача);
   out['фразы'] = m.MOUNTS[0].replies;
   out['роль'] = m.MOUNTS[0].role;
   out['значок считает страница'] = h.badge === m.ctx.callBadge;
@@ -531,7 +531,8 @@ def исполнить(кто, src):
     return json.loads(r.stdout), ""
 
 
-ОТДАЧА = ["sel", "impact:light", "impact:medium", "note:success", "note:error", "note:error", "impact:light"]
+ОТДАЧА = ["sel", "impact:light", "impact:medium", "impact:heavy", "impact:soft", "impact:rigid", "note:success", "note:warning", "note:error",
+          "impact:light"]
 РЯД = ["ready", "ring", "talking", "ended", "ring", "failed", "failed", "offline"]
 
 
@@ -563,7 +564,7 @@ def связка(eq, кто, o):
        o["камера водителя"], [["allowCam", True, True], ["allowCam", False, True]] if видео else "нет такого действия")
     eq(п + "микрофон заранее — прежний вызов", o["микрофон заранее"], [[["warmMic"]], "движок: микрофон"])
     eq(п + "повтор связи — переподключение того же движка", o["повтор связи"], [["connect"]])
-    eq(п + "отдача — прежними видами", o["отдача"], ОТДАЧА)
+    eq(п + "отдача — девять видов, каждый своим", o["отдача"], ОТДАЧА)
     eq(п + "значок пропущенных считает вид, рисует страница", o["значок считает страница"], True)
     eq(п + "открыть телефон — связь не трогает", o["открыть телефон"], [["вид.open"]])
     eq(п + "события: виду — по одному, по порядку, тем же предметом",

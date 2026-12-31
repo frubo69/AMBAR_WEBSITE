@@ -76,6 +76,12 @@ async function copyOut(text){
 // Ссылка на скачивание в телеграме на телефоне молчит: файл отдаёт системный лист.
 async function saveOut(url,f){
  const blob=await (await fetch(url)).blob()
+ // Приложение на айфоне открывает лист само: нажатие, с которого всё началось, ему не нужно.
+ const app=window.AmbarNative
+ if(app&&app.caps&&app.caps.includes('share')){
+  const data=await new Promise((done,fail)=>{const r=new FileReader();r.onload=()=>done(r.result.slice(r.result.indexOf(',')+1));r.onerror=()=>fail(r.error);r.readAsDataURL(blob)})
+  app.send('share',{name:f.name,mime:f.mime||blob.type,data});return
+ }
  const file=new File([blob],f.name,{type:f.mime||blob.type})
  let can=false
  try{can=!!navigator.canShare&&navigator.canShare({files:[file]})}catch{}

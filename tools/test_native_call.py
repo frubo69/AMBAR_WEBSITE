@@ -28,7 +28,8 @@ from concurrent.futures import ThreadPoolExecutor
 КОРЕНЬ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ФАЙЛЫ = {"движок": os.path.join("vendor", "ambar-call.js"), "связка": os.path.join("calls_ui", "adapter.js"),
          "стили": os.path.join("calls_ui", "host.css"), "сборщик": os.path.join("tools", "build_calls_ui.py"),
-         "star": os.path.join("owner", "index.html"), "проба": os.path.join("team_online", "page.html")}
+         "star": os.path.join("owner", "index.html"), "проба": os.path.join("team_online", "page.html"),
+         "чаты": os.path.join("team_ui", "adapter.js")}
 ВСЕГО = [0]
 
 
@@ -550,6 +551,17 @@ function мир(о){
     м.ctx.ОТВЕТ = {init: 'П2', name: 'Ф', kind: 'star'}; let ч = м.с(); await м.в('renew()'); out['проба: новая подпись'] = ч().filter(x => ['прил', 'connect'].includes(x[0]));
     ч = м.с(); м.в('leave()'); out['проба: выход'] = ч(); }
   { const м = await проба(false); await м.в('enter("7")'); м.в('leave()'); out['проба: в браузере'] = м.LOG.filter(x => x[0] === 'прил'); }
+  { const в = await проба(true), б = await проба(false); let ч = в.с(); в.в("feel('light'); feel('soft', .4)"); out['проба: отклик'] = ч(); ч = б.с(); б.в("feel('light')"); out['проба: отклик в браузере'] = ч(); }
+
+  // файл из чата
+  const файл = async мост => { const LOG = [];
+    const ctx = {console, Promise, Error, performance: {now: () => 0}, URL, fetch: async u => ({blob: async () => ({type: 'image/jpeg', тело: u})}),
+      File: function(части, имя, о){ this.name = имя; this.type = о.type; }, navigator: {canShare: () => true, share: async x => { LOG.push(['лист страницы', x.files[0].name, x.files[0].type]); }},
+      FileReader: function(){ this.readAsDataURL = b => { this.result = 'data:' + b.type + ';base64,QUJD'; setTimeout(() => this.onload(), 0); }; },
+      document: {createElement: () => ({click(){ LOG.push(['ссылка']); }, remove(){}}), body: {append(){}}}, AmbarNative: мост ? {caps: мост, send(t, d){ LOG.push(['прил', t, d]); }} : undefined};
+    ctx.window = ctx; vm.createContext(ctx); vm.runInContext(D.файл, ctx);
+    await vm.runInContext("saveOut('blob:1', {name: 'накладная.pdf', mime: 'application/pdf'})", ctx); await vm.runInContext("saveOut('blob:2', {name: 'фото.jpg', mime: ''})", ctx); return LOG; };
+  out['файл: приложение'] = await файл(['calls', 'share']); out['файл: приложение не умеет'] = await файл(['calls']); out['файл: в браузере'] = await файл(null);
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.error(e && e.stack || e); process.exit(1); });
 """
@@ -577,7 +589,14 @@ def страницы(eq, o, т):
     eq("В проба: «Войти другим» — приложение никого не держит", o["проба: выход"],
        [["память", "online_who", ""], ["прил", "session", {"init": "", "who": "", "name": ""}], ["заново"]])
     eq("В проба: в браузере моста нет", o["проба: в браузере"], [])
+    eq("В проба: отклик — приложению, в браузере молчит", (o["проба: отклик"], o["проба: отклик в браузере"]),
+       ([["прил", "haptic", {"k": "light"}], ["прил", "haptic", {"k": "soft", "i": 0.4}]], []))
+    лист = [["лист страницы", "накладная.pdf", "application/pdf"], ["лист страницы", "фото.jpg", "image/jpeg"]]
+    eq("В файл из чата: лист открывает приложение, без него — страница", (o["файл: приложение"], o["файл: приложение не умеет"], o["файл: в браузере"]),
+       ([["прил", "share", {"name": "накладная.pdf", "mime": "application/pdf", "data": "QUJD"}],
+         ["прил", "share", {"name": "фото.jpg", "mime": "image/jpeg", "data": "QUJD"}]], лист, лист))
     st, пр = т["star"], т["проба"]
+    eq("В отклик пробы: и у звонков, и у чатов", (пр.count("      haptic:   feel,\n"), пр.count("      haptic: feel,\n")), (1, 1))
     eq("В чат на экране: приложению — какой", (st.count("IOS_APP.send('view', {team: !!(v && v.open), room: v && v.room || null})"),
                                                пр.count("APP.send('view', {team: !!(v && v.open), room: v && v.room || null})")), (1, 1))
     eq("В «Выйти» в настройках STAR есть и спрятана", st.count('<button class="set-tile" id="setOutTile" style="display:none" onclick="appOut()">'), 1)
@@ -599,7 +618,9 @@ def прогон(т, тихо=False):
             (lambda e, o: страницы(e, o, т), СТРАНИЦЫ_JS,
              {"star": "\n".join(_функция(т["star"], n) for n in ("appStart", "appOut", "hideSet")),
               "пуск": re.search(r"^try\{ .*setTimeout\(callInit, 1500\);.*$", т["star"], re.M).group(0),
-              "проба": "\n".join(_функция(проба, n) for n in ("enter", "session", "leave", "renew"))}))
+              "проба": "\n".join(_функция(проба, n) for n in ("enter", "session", "leave", "renew"))
+              + "\n" + _отрезок(проба, "const feel = ", "\n") + "\nthis.feel = feel;",
+              "файл": _функция(т["чаты"], "saveOut")}))
     except ValueError as e:
         eq("0 куски кода нашлись", str(e), "")
         return провалы, False
@@ -707,6 +728,13 @@ def порчи():
         ("проба: приложение не знает, кто вошёл", "проба", "  mountCalls(); mountTeam();\n  session();\n", "  mountCalls(); mountTeam();\n"),
         ("проба: новая подпись приложению не досталась", "проба", "    INIT = CALL.initData = r.init;\n    session();\n", "    INIT = CALL.initData = r.init;\n"),
         ("проба: ушли, а приложение держит прежнего человека", "проба", "ME = null; INIT = ''; session(); location.reload();", "location.reload();"),
+        ("проба: отклик теряет силу", "проба", "APP.send('haptic', i === undefined ? {k} : {k, i});", "APP.send('haptic', {k});"),
+        ("проба: чаты без отклика", "проба", "      haptic: feel,\n", ""),
+        ("файл: приложение его не получает", "чаты", " if(app&&app.caps&&app.caps.includes('share')){", " if(false){"),
+        ("файл: уходит приложению, которое не умеет", "чаты", " if(app&&app.caps&&app.caps.includes('share')){", " if(app){"),
+        ("файл: вместе с приставкой data:", "чаты", "r.result.slice(r.result.indexOf(',')+1)", "r.result"),
+        ("файл: без вида теряет вид", "чаты", "app.send('share',{name:f.name,mime:f.mime||blob.type,data})", "app.send('share',{name:f.name,mime:f.mime,data})"),
+        ("файл: и приложению, и листу страницы", "чаты", "mime:f.mime||blob.type,data});return\n", "mime:f.mime||blob.type,data})\n"),
         ("проба: «Выйти» и в браузере", "проба", "(APP ? row('', {h: EXIT}, 'Выйти', '', NEXT, 'data-exit') : '')", "row('', {h: EXIT}, 'Выйти', '', NEXT, 'data-exit')"),
     ]
 

@@ -11,6 +11,22 @@
 .tmBox{position:absolute;top:0;left:0;right:0;height:100%}
 .tmBox.typing,.tmBox.sheet{height:var(--vh,100%);transform:translateY(var(--vo,0px))}
 .tmBox.kb{--team-bottom:0px}
+/* В приложении на айфоне клавиатура ложится поверх страницы: нижний отступ окон — её высота, а список чатов и полоса
+   вкладок остаются под ней (adapter.js, makeRise). */
+.tmBox.kbOver #amt :is(.overlay,.fdLayer,.profileShade,.profileScreen,.groupProfile,.fePage,.sheetOut){--team-bottom:var(--kb)}
+.tmBox.kbOver #amt :is(.rows,.hubScroll){padding-bottom:calc(var(--kb) + 12px)}
+#amt .room::part(feed){order:1;flex:0 0 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#amt .room:has(>.feed)::part(feed){flex:1}
+/* Слои чата, которые ведёт приложение. Картинку такая матрица не меняет, но приложение её читает: .007 — метка, рядом
+   доля пути, ниже — насколько раскладка уже поднята, в миллионных. */
+:host([data-rise]) #amt .room>:is(.feed,footer,.toBottom,.batch,.tsBottom){transform:translateZ(0)}
+:host([data-rise]) #amt .room:not(.kbStay)>:is(footer,.toBottom,.batch,.tsBottom){transform:matrix3d(1,0,0,0,0,1,0,0,.007,1,1,0,0,0,var(--lifted,0),1)}
+/* Кнопка меняла бы подпись плавно, а место — сразу. */
+:host([data-rise]) #amt .room>.toBottom{transition-property:opacity,background-color}
+:host([data-rise]) #amt .room:not(.kbStay)>.feed{transform:matrix3d(1,0,0,0,0,1,0,0,.007,var(--share,1),1,0,0,0,var(--lifted,0),1)}
+/* Верхний край ленты стоит у шапки, нижний едет с ней; рамка продолжена вниз, чтобы не срезать строки по дороге. */
+:host([data-rise]) #amt .room>.feed{-webkit-mask-image:linear-gradient(#000 calc(100% - 5px),transparent);mask-image:linear-gradient(#000 calc(100% - 5px),transparent)}
+:host([data-rise]) #amt .room::part(feed){-webkit-mask-image:linear-gradient(transparent,#000 10px);padding-bottom:60vh;margin-bottom:-60vh}
 #amt{-webkit-touch-callout:none}
 #amt :is(.words,.transcript,.shTranscript){-webkit-touch-callout:default}
 

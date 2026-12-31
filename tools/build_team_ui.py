@@ -364,6 +364,8 @@ SWAPS = {
         # Цифра на «Связи» снаружи и на вкладке «Чаты» внутри — одна: приглашение тоже ждёт ответа.
         ("chat.badge-invites", "  hub.update(unread)\n", "  hub.update(unread+db.invites.length)\n", 1),
         ("chat.focus", *FOCUS, 5),
+        # Рамка вокруг ленты для клавиатуры в приложении на айфоне (adapter.js, makeRise). Без неё слово ничего не меняет.
+        ("chat.feed-slot", '<div class="scroll feed" role="log"', '<div class="scroll feed" slot="feed" role="log"', 1),
         ("chat.role", "const role=u=>names[u?.role]||'Сотрудник'", "const role=u=>u?.label||names[u?.role]||'Сотрудник'", 1),
         ("chat.start", "hub.showTab('calls',false)", "hub.showTab(host.startTab||'calls',false)", 1),
         # Подпись телеграма живёт сутки: повторный вход в раздел её не обновит, только приложение.

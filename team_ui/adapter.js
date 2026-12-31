@@ -250,6 +250,165 @@ function makeWire({api,headers,awake,dress}){
 // ── раздел на странице ───────────────────────────────────────────────────────
 let made=null
 function mount(opts){return made||(made=instance(opts||{}))}
+// ── клавиатура в приложении на айфоне ──
+// Приложение страницу не сжимает: клавиатура ложится поверх, а низ раздела поднимается за ней.
+// Чат ведёт само приложение: оно двигает слои ленты и поля одним кадром с клавиатурой. Раскладок у чата две: высокая, без
+// клавиатуры, и короткая, когда она стоит. Насколько раскладка уже поднята и какую часть пути проходит слой, приложение
+// читает из матрицы слоя (host.css), поэтому сменить одну на другую можно в любую минуту: подпись приходит тем же кадром.
+// Окна поверх чата встают в новую раскладку сразу и доезжают до неё от прежнего места той же кривой.
+function makeRise({hostEl,shadow,box,on,typing,app,shown}){
+ const PANELS='.overlay>.panel,.fdLayer .fdSheet'
+ let high=0,seen=300,ride=null   // высота клавиатуры; какой она была в прошлый раз; последнее её движение
+ let lift=0,share=1              // насколько поднята раскладка чата; какую часть пути проходит лента
+ const seats=new Map()           // окна: что доезжает и сколько осталось
+ const main=()=>box.querySelector('main'),feed=()=>box.querySelector('main>.feed')
+ const px=x=>Math.round(x*100)/100
+
+ // ── чат ──
+ // Лента прокручивается сама, поэтому обрезает её у шапки неподвижная рамка вокруг: в дереве пакета её нет, она в тени main.
+ function frame(root){
+  const room=root.querySelector('main')
+  if(!room||room.shadowRoot)return
+  room.attachShadow({mode:'open'}).innerHTML='<style>::slotted(*){order:2}::slotted(:is(header,.pinBar,.batchHead,.tsTop)){order:0}</style><slot></slot><div part="feed"><slot name="feed"></slot></div>'
+  lift=0;share=1
+ }
+ const lastTop=f=>f.lastElementChild?.getBoundingClientRect().top||0
+ const inset=()=>parseFloat(getComputedStyle(main()).paddingBottom)||0
+ function lay(by){
+  const room=main()
+  room.style.removeProperty('--team-bottom')
+  if(by)room.style.setProperty('--team-bottom',by+inset()+'px')
+  room.style.setProperty('--lifted',by/1e6)
+  lift=by
+ }
+ function part(x){share=x;main().style.setProperty('--share',px(x))}
+ // Короткая: последняя строка остаётся там, куда её привезли.
+ function toShort(){
+  if(inset()===high)return                                  // уже стоит на клавиатуре
+  toTall()
+  const f=feed(),by=Math.max(0,high-inset()),y=f&&lastTop(f)-by*share
+  if(!by)return
+  lay(by)
+  if(f?.childElementCount)f.scrollTop+=lastTop(f)-y
+ }
+ // Высокая: лента опускается на столько же, если ей есть куда.
+ function toTall(){
+  if(!lift)return
+  const f=feed(),by=lift,y=f&&lastTop(f),at=f&&f.scrollTop
+  lay(0)
+  if(f?.childElementCount){f.scrollTop=at-by;part((lastTop(f)-y)/by)}
+ }
+ // Короткой переписке подниматься, может быть, не на всю высоту: примеряем.
+ function measure(){
+  const f=feed(),by=seen-inset()
+  if(lift||!f?.childElementCount||by<=0)return
+  if(f.scrollHeight>f.clientHeight+1)return part(1)
+  const y=lastTop(f)
+  lay(by);f.scrollTop=f.scrollHeight
+  const way=(y-lastTop(f))/by
+  lay(0);part(way)
+ }
+ const inChat=el=>!!el&&!!main()?.contains(el)
+ const rides=()=>!!main()&&(lift>0||high>0&&inChat(shadow.activeElement))
+ function settle(){
+  if(rides())toShort()
+  cover(high)
+  if(!high)main()?.classList.remove('kbStay')
+ }
+
+ // ── окна поверх чата и страницы раздела ──
+ function cover(h){box.style.setProperty('--kb',h+'px');box.classList.toggle('kbOver',h>0)}
+ const look=()=>[...box.querySelectorAll(PANELS)].filter(el=>el.offsetParent).map(el=>[el,el.getBoundingClientRect(),el.parentElement,getComputedStyle(el.parentElement).paddingBottom])
+ // Доля пути к мгновению t; пока клавиатура не тронулась — ноль.
+ function passed({at,ms,curve},t){
+  if(at===undefined)return 0
+  const x=(t-at)/ms*(curve.length-1),i=Math.floor(x)
+  return x<=0?0:i>=curve.length-1?1:curve[i]+(curve[i+1]-curve[i])*(x-i)
+ }
+ // Быстро открыли и закрыли — движения складываются, как у системы: прежнее доигрывает, новое добавляется.
+ const left=(list,t)=>list.reduce((sum,s)=>sum+s.from*(1-passed(s,t)),0)
+ function run(el,list,frame){
+  const from=Math.max(...list.map(s=>s.at)),long=Math.max(...list.map(s=>s.at+s.ms))-from,n=30
+  const move=el.animate(Array.from({length:n+1},(_,i)=>({offset:i/n,...frame(left(list,from+long*i/n))})),{duration:long,fill:'both'})
+  move.startTime=from
+  return move
+ }
+ function turnOver(before,ms){
+  for(const [el,was,around,pad] of before){
+   const now=el.getBoundingClientRect(),same=Math.abs(was.height-now.height)<1,key=same?el:around
+   const base=same?0:parseFloat(getComputedStyle(around).paddingBottom),from=same?was.top-now.top:parseFloat(pad)-base
+   const seat=seats.get(key)||{list:[]}
+   if(!ms){seat.move?.cancel();seats.delete(key);continue}
+   if(Math.abs(from)<.5&&!seat.move)continue
+   seat.frame=same?y=>({transform:'translate3d(0,'+px(y)+'px,0)'}):y=>({paddingBottom:px(base+y)+'px'})
+   seat.list.push({...ride,ride,from});seats.set(key,seat)
+   if(!seat.move)Object.assign(key.style,seat.frame(left(seat.list,0)))
+  }
+ }
+ function moveOver(){
+  for(const [el,seat] of seats){
+   const old=seat.move,move=seat.move=run(el,seat.list,seat.frame)
+   for(const name in seat.frame(0))el.style[name]=''
+   old?.cancel()
+   move.finished.then(()=>{if(seat.move===move){seats.delete(el);move.cancel()}},()=>{})
+  }
+ }
+ // Поле внизу длинной страницы: подкрутить её, чтобы строку было видно над клавиатурой.
+ function reveal(h){
+  const a=shadow.activeElement
+  if(!h||!typing(a)||inChat(a))return
+  const over=a.getBoundingClientRect().bottom-(window.innerHeight-h-12)
+  if(over<=0)return
+  for(let p=a.parentElement;p;p=p.parentElement){
+   if(p.scrollHeight>p.clientHeight+1&&/auto|scroll/.test(getComputedStyle(p).overflowY)){p.scrollBy({top:over,behavior:'smooth'});return}
+  }
+ }
+
+ // ── слова приложения ──
+ const all=()=>[...seats.values()].flatMap(seat=>seat.list)
+ function go({h=0,ms=0,curve=[]}){
+  if(!shown()||document.hidden||curve.length<9)ms=0
+  for(const s of all())s.at??=-1e9                          // прежнее так и не началось: считаем его доехавшим
+  high=h;if(h)seen=h
+  ride=ms?{ms,curve}:null
+  const before=look()
+  if(!h)toTall()
+  if(!ms)settle()
+  // Пока едет один чат, окнам ничего не говорим: это пересчёт стилей всего раздела.
+  else if(before.length||!rides())cover(h)
+  turnOver(before,ms);reveal(h)
+ }
+ // Секунда начала приходит дважды, если первая была неточной.
+ function start(at){
+  if(!ride||!seats.size)return
+  for(const s of all())if(s.ride===ride)s.at=at-Date.now()+performance.now()
+  moveOver()
+ }
+ app.on((type,d)=>{
+  if(type!=='kb')return
+  if(d.still){ride=null;settle()}else if(d.at)start(d.at);else go(d)
+ })
+ // Поле потеряло фокус — клавиатура вот-вот поедет вниз: высокую раскладку готовим сейчас, а не когда она уже едет.
+ on(shadow,'focusout',e=>{if(!typing(e.relatedTarget))toTall()})
+ on(shadow,'focusin',e=>{
+  if(!typing(e.target)||!shown()||!main()||lift)return
+  main().classList.toggle('kbStay',!inChat(e.target))       // печатают в окне поверх чата — чат стоит
+  if(!inChat(e.target))return
+  if(high&&!ride)toShort();else measure()
+ })
+ return {
+  frame,
+  own(yes){
+   app.send('kb',{own:yes})
+   hostEl.toggleAttribute('data-rise',yes)
+   if(yes)return
+   toTall();high=0;ride=null
+   for(const [el,seat] of seats){seat.move?.cancel();for(const name in seat.frame(0))el.style[name]=''}
+   seats.clear();cover(0)
+  }
+ }
+}
+
 function instance(opts){
  const hooks=opts.hooks||{}
  const engine=()=>{try{return opts.engine?.()||null}catch{return null}}
@@ -396,6 +555,7 @@ function instance(opts){
   const root=box.firstChild
   const mine=wire=makeWire({api:()=>String(opts.api?.()||''),headers:()=>opts.headers?.()||{},awake:()=>shown,dress})
   ui=mountTeam(root,wire.service,host)
+  rise?.frame(root)
   skeleton(root)
   ui.ready.then(()=>loaded(root,mine))
  }
@@ -447,6 +607,7 @@ function instance(opts){
   if(!shown){
    shown=true
    hostEl.dataset.open='1';hostEl.inert=false
+   rise?.own(true)
    document.documentElement.classList.add('team-open')
    tell('cover',true);backShown(true)
    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -464,6 +625,7 @@ function instance(opts){
   ui?.pause()
   shadow.activeElement?.blur()
   hostEl.dataset.open='0';hostEl.inert=true
+  rise?.own(false)
   document.documentElement.classList.remove('team-open')
   backShown(false);tell('cover',false);look()
  }
@@ -502,7 +664,7 @@ function instance(opts){
   a.tagName==='INPUT'&&!/^(?:button|checkbox|color|date|file|hidden|image|radio|range|reset|submit)$/i.test(a.type||''))
  let wide=0,tall=0
  function keyboard(e){
-  if(!shown)return
+  if(!shown||rise)return
   const v=window.visualViewport,app=window.Telegram?.WebApp
   const busy=typing(e?.type==='focusout'?e.relatedTarget:shadow.activeElement)
   box.classList.toggle('typing',busy)
@@ -520,6 +682,7 @@ function instance(opts){
  on(window,'resize',keyboard)
  on(shadow,'focusin',keyboard);on(shadow,'focusout',keyboard)
  try{window.Telegram?.WebApp?.onEvent?.('viewportChanged',()=>keyboard())}catch{}
+ const rise=window.AmbarNative?.caps?.includes?.('kb')?makeRise({hostEl,shadow,box,on,typing,app:window.AmbarNative,shown:()=>shown}):null
 
  // Эти кнопки работают и там, где пакета ещё нет или уже нет: загрузка, сбой, закрытый доступ.
  on(shadow,'click',e=>{

@@ -71,8 +71,10 @@
     this.kind = '';
     this._until = 0;        // до какого времени звучит текущий гудок
     this._pending = false;  // ждём пробуждения контекста
+    this._dead = false;     // замолчали насовсем (kill)
   }
   Tones.prototype._ctx = function () {
+    if (this._dead) return null;
     try {
       if (!this.ac) this.ac = new (window.AudioContext || window.webkitAudioContext)();
       if (this.ac.state === 'suspended') this.ac.resume();
@@ -186,6 +188,9 @@
     this.ac = null;
     if (ac) { try { ac.close(); } catch (e) {} }
   };
+  // Замолчать насовсем. У трели вторая нота заведена отдельным таймером, stop() её не
+  // снимает: без этого она прозвучала бы через полсекунды после тишины.
+  Tones.prototype.kill = function () { this.release(); this._dead = true; };
 
   // ── клиент ───────────────────────────────────────────────────────────────
 
@@ -224,6 +229,7 @@
 
     this._retry = 0;
     this._closing = false;
+    this._gone = false;      // ушли насовсем (quit)
     this._pendingIce = [];
     this._statsT = null;
     this._lastStats = null;
@@ -374,7 +380,7 @@
 
   // ── сокет ────────────────────────────────────────────────────────────────
   AmbarCall.prototype.connect = function () {
-    if (this.ws && this.ws.readyState <= 1) return;
+    if (this._gone || (this.ws && this.ws.readyState <= 1)) return;
     this._closing = false;
     var url = this.api.replace(/^http/, 'ws') + '/api/call/ws';
     var self = this;
@@ -413,6 +419,17 @@
     this.hangup();
     this._freeMic();
     if (this.ws) { try { this.ws.close(); } catch (e) {} }
+  };
+
+  // Уйти насовсем и молча: поверх страницы встала игра скрытого режима. Одного close()
+  // мало: он прощается тоном и показывает итог с именем, а пауза перед новым соединением
+  // и микрофон, который система ещё не отдала, его переживают.
+  AmbarCall.prototype.quit = function () {
+    this._gone = true;
+    this.on = function () {};
+    this.tones.kill();
+    this.close();
+    this._camOff();        // набор включает камеру раньше, чем появляется звонок
   };
 
   AmbarCall.prototype._send = function (m) {
@@ -646,6 +663,18 @@
   };
 
   // ── микрофон ─────────────────────────────────────────────────────────────
+  // Микрофон и камеру просим только здесь. Система отдаёт их не сразу: успели за это
+  // время уйти насовсем — гасим тут же, иначе они горели бы под игрой.
+  AmbarCall.prototype._media = function (want) {
+    var self = this;
+    if (this._gone) return Promise.reject(new Error('gone'));
+    return navigator.mediaDevices.getUserMedia(want).then(function (s) {
+      if (!self._gone) return s;
+      s.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });
+      throw new Error('gone');
+    });
+  };
+
   // Отдельная кнопка «разрешить» на экране связи зовёт сюда же: разрешение
   // спрашивается в спокойный момент, а не когда телефон уже звонит.
   // Спрашиваем СРАЗУ и микрофон, и камеру — одним окном. Раньше микрофон
@@ -659,7 +688,7 @@
       this._emit('nomic', {why: 'unsupported'});
       return Promise.reject(new Error('no getUserMedia'));
     }
-    return navigator.mediaDevices.getUserMedia({
+    return this._media({
       audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true},
       video: {facingMode: 'user'}
     }).then(function (s) {
@@ -707,7 +736,7 @@
       return Promise.reject(new Error('no getUserMedia'));
     }
     this.facing = this.facing || 'user';
-    return navigator.mediaDevices.getUserMedia({
+    return this._media({
       audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true},
       video: {facingMode: this.facing, width: {ideal: 640}, height: {ideal: 480},
               frameRate: {ideal: 20, max: 24}}
@@ -757,7 +786,7 @@
       this._emit('nomic', {why: 'unsupported'});
       return Promise.reject(new Error('no getUserMedia'));
     }
-    return navigator.mediaDevices.getUserMedia({
+    return this._media({
       audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}
     }).then(function (s) {
       self.stream = s;
@@ -806,7 +835,7 @@
     if (this._remicAt && now - this._remicAt < 3000) return;   // не чаще раза в три секунды
     this._remicAt = now;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
-    navigator.mediaDevices.getUserMedia({
+    this._media({
       audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}
     }).then(function (s) {
       var nt = s.getAudioTracks()[0];
@@ -911,7 +940,7 @@
       return Promise.resolve(this.cam);
     }
     this.facing = facing || this.facing || 'user';
-    return navigator.mediaDevices.getUserMedia({
+    return this._media({
       video: {facingMode: this.facing, width: {ideal: 640}, height: {ideal: 480},
               frameRate: {ideal: 20, max: 24}}
     }).then(function (s) {

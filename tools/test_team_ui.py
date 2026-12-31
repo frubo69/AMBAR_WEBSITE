@@ -430,7 +430,7 @@ if(D.кто !== 'оператор'){
     else { m.войти(); (m.ОКНО.load || []).forEach(f => f()); }
     r[имя] = [рано, m.что(['раздел.open'])];
   }
-  if(D.кто === 'star'){ m = мир({search: '?team=1'}); m.войти(); m.ctx.HIDE = true; m.ОКНО.load.forEach(f => f()); r['под скрытым режимом'] = m.что(['раздел.open', 'телефон.open']).length; }
+  if(D.кто === 'star'){ m = мир({search: '?team=1'}); m.войти(); m.ctx.HIDE = true; m.ОКНО.load.forEach(f => f()); r['под скрытым режимом'] = m.что(['раздел.open', 'телефон.open', 'toast']).length; }
   out['вход с кнопки бота'] = r; }
 
 if(D.кто === 'оператор'){

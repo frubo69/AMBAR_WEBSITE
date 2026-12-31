@@ -1,0 +1,424 @@
+# -*- coding: utf-8 -*-
+"""Скрытый режим: пока на экране игра, звонков нет ни слышно, ни видно, а сама игра живая (31 дек 2026).
+
+Что было. STAR в телеграме под шторой поднимал связь: входящий звенел, и экран звонка с именем вставал поверх игры. У
+оператора игра с 31 августа падала на первой же строке счёта (_setText в странице не было): поле стояло, а до закрытия
+окон, звонков и сигнала нового заказа дело не доходило.
+
+Движок и код страниц здесь настоящие, целыми кусками; подставные — телеграм, сокет, звук, микрофон, часы и вид звонков.
+
+  А. Движок. quit() — уйти насовсем и молча: собеседнику трубку кладём, а у себя ни тона, ни второй ноты трели, ни
+     события странице, ни нового соединения после паузы, ни микрофона и камеры, которые система отдала позже. Обычное
+     close() — как было: на нём водитель и смена оператора за планшетом.
+  Б. STAR и оператор. Открыли под шторой; опустили на ходу, сразу после входа, во время входящего, посреди разговора с
+     камерой, пока звоним сами, пока связь переподключается: нет ни соединения, ни звука, ни отдачи, ни слоя звонка, ни
+     раздела «Связь», и что бы ни пришло потом, ничего не возвращается. Вышли — страница открывается заново.
+  В. Приложение STAR на айфоне: ему уходит то же, что и раньше, — одно «закрыть связь».
+  Г. Игра на трёх страницах: фигура падает, ряд сгорает, счёт меняется, конец, новая игра. У оператора до неё замолкает
+     сигнал заказа и закрываются окна, а ответ сервера, пришедший под шторой, ничего не будит.
+  Д. Чуткость: порчи всего перечисленного. Поймана — только провалом пункта, а не тем, что прогон упал.
+
+Чего здесь нет: настоящий браузер и телеграм (стенд), а ещё — что бот шлёт спрятанному человеку, решает сервер.
+
+    python3 tools/test_hidden_mode.py [--без-порч]
+"""
+import json, os, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+
+КОРЕНЬ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ФАЙЛЫ = {"движок": "vendor/ambar-call.js", "star": "owner/index.html", "оператор": "operator/index.html", "водитель": "driver/index.html"}
+ВСЕГО = [0]
+
+
+def читать(путь):
+    with open(os.path.join(КОРЕНЬ, путь), encoding="utf-8") as f:
+        return f.read()
+
+
+def сверка(тихо=False):
+    провалы = []
+
+    def eq(имя, дали, ждём):
+        ок = дали == ждём
+        ВСЕГО[0] += not тихо
+        if not тихо:
+            print(("  ok  " if ок else "  FAIL") + f" {имя}: {дали!r}"[:420] + ("" if ок else f" ≠ {ждём!r}"))
+        if not ок:
+            провалы.append(имя)
+    return провалы, eq
+
+
+def _отрезок(src, начало, конец):
+    i = src.index(начало)
+    return src[i:src.index(конец, i)]
+
+
+def _функция(src, имя):
+    m = re.search(r"^(?:async )?function " + re.escape(имя) + r"\(", src, re.M)
+    s = src[m.start():]
+    первая = s.split("\n", 1)[0]
+    return (первая if первая.rstrip().endswith("}") else s[:s.index("\n}\n") + 2]) + "\n"
+
+
+def _строка(src, образец):
+    """Строка страницы, если она там есть: пропажу должна заметить сама страница, а не этот тест."""
+    m = re.search(образец, src, re.M)
+    return (m.group(0) if m else "") + "\n"
+
+
+def куски(т):
+    """Код страниц в том порядке, в каком он в них стоит."""
+    s, о, в, игра = т["star"], т["оператор"], т["водитель"], "const GM_W = 10, GM_H = 20;"
+    return {"движок": т["движок"],
+            "star": [_отрезок(s, "var HIDE = ", "// Size brand logo") + "".join(_функция(s, n) for n in ("_gtap", "hideSet", "paintHide", "hidGate")),
+                     _отрезок(s, игра, "// Число в счётчике сканера"),
+                     _отрезок(s, "let CALL = null;", "// ── Геопозиция старшего из панели")],
+            "оператор": [_отрезок(о, "// Штора переживает перезапуск приложения", "try{\n  tg.ready();")
+                         + "".join(_функция(о, n) for n in ("loadQueue", "supClose", "haptic"))
+                         + _отрезок(о, "let _ac=null, _alarmT=null", "// ── заполнение смены задним числом"),
+                         _отрезок(о, "let CALL = null;", "</script>"),
+                         _отрезок(о, "function _tap(k){", "</script>")],
+            "водитель": [_строка(в, r"^(?:const|function) _setText\b.*$") + _функция(в, "_tap") + _отрезок(в, игра, "// ═════")]}
+
+
+СЦЕНЫ_JS = r"""
+const vm = require('vm');
+const D = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+const out = {}, СБОИ = [];
+process.on('unhandledRejection', e => СБОИ.push(String(e && e.message || e)));
+const тихо = () => new Promise(р => setImmediate(р));                       // все промисы доехали
+const сцена = async (имя, дело) => { try{ out[имя] = await дело(); }catch(e){ out[имя] = 'упало: ' + (e && e.message || e); } };
+for(const код of [D.движок, ...D.star, ...D.оператор, ...D.водитель]) new vm.Script(код);      // не разбирается — это не поимка
+
+function мир(о){
+  const LOG = [], лог = (...x) => { LOG.push(x); };
+  // как в браузере: упал один обработчик или скрипт — остальные работают
+  const ошибки = [], зов = (f, ...а) => { try{ return f(...а); }catch(e){ ошибки.push(String(e && e.message || e)); } };
+  // часы — свои: полминуты проходят сразу
+  let t = 1.8e12, счёт = 0; const дела = new Map();
+  const завести = (f, ms, круг) => { дела.set(++счёт, {at: t + Math.max(0, +ms || 0), f, круг}); return счёт; };
+  const идут = async ms => {
+    const конец = t + ms; await тихо();
+    for(;;){
+      const б = [...дела].filter(x => x[1].at <= конец).sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0];
+      if(!б) break;
+      const д = б[1]; t = Math.max(t, д.at); if(д.круг) д.at += д.круг; else дела.delete(б[0]);
+      зов(д.f); await тихо();
+    }
+    t = конец; await тихо();
+  };
+  class Дата extends Date{ constructor(...a){ if(a.length) super(...a); else super(t); } static now(){ return t; } }
+
+  // страница
+  const элы = {}, окна = [], ушиДок = {}, ушиОкна = {}; let кадры = [], кисть = new Proxy({}, {get: (x, к) => к in x ? x[к] : () => {}});
+  const новый = (id, ...классы) => { const к = new Set(классы), уши = {}; return {
+    id, уши, dataset: {}, style: {setProperty(){}}, textContent: '', innerHTML: '', offsetWidth: 100, к,
+    classList: {add: x => { к.add(x); }, remove: x => { к.delete(x); }, contains: x => к.has(x), toggle(x, да){ да = да === undefined ? !к.has(x) : !!да; да ? к.add(x) : к.delete(x); return да; }},
+    addEventListener(в, f){ (уши[в] = уши[в] || []).push(f); }, removeEventListener(){}, setAttribute(){}, appendChild(){}, querySelector: () => null, querySelectorAll: () => [],
+    getBoundingClientRect: () => ({left: 0, top: 0, width: 300, height: 600}), getContext: () => { if(о.безХолста) throw Error('холста нет'); return кисть; }, get parentElement(){ return эл('коробка'); },
+    play(){ лог('играет'); return Promise.resolve(); }, pause(){}, remove(){ лог('убран', id); }}; };
+  const эл = id => элы[id] || (элы[id] = новый(id));
+  const кнопки = ['left', 'rot', 'right', 'drop'].map(a => { const к = новый('кнопка', 'gm-b'); к.dataset.a = a; return к; });
+  const все = sel => sel.split(',').flatMap(x => /^(\.[\w-]+)+$/.test(x.trim()) ? [...кнопки, ...окна].filter(e => x.trim().slice(1).split('.').every(к => e.к.has(к))) : []);
+
+  // микрофон и камера
+  const ДОРОЖКИ = [], ждут = [];
+  const дорожка = kind => { const д = {kind, readyState: 'live', enabled: true, muted: false, stop(){ this.readyState = 'ended'; }, getSettings: () => ({}), getCapabilities: () => ({}), applyConstraints: async () => {}}; ДОРОЖКИ.push(д); return д; };
+  class MediaStream{ constructor(д){ this.д = [...(д || [])]; } getTracks(){ return [...this.д]; } getAudioTracks(){ return this.д.filter(x => x.kind === 'audio'); } getVideoTracks(){ return this.д.filter(x => x.kind === 'video'); } }
+  const дать = что => () => new MediaStream(['audio', 'video'].filter(к => что[к]).map(дорожка));
+  // связь и звук
+  const СОКЕТЫ = [], ПИРЫ = [], ЗВУКИ = [];
+  class WebSocket{ constructor(){ this.readyState = 0; this.ушло = []; СОКЕТЫ.push(this); лог('сокет'); } send(m){ this.ушло.push(JSON.parse(m)); }
+    close(){ if(this.readyState > 1) return; this.readyState = 2; завести(() => { this.readyState = 3; this.onclose(); }, 5); } }
+  const число = () => ({value: 0, setValueAtTime(){}, linearRampToValueAtTime(){}, exponentialRampToValueAtTime(){}});
+  class AudioContext{ constructor(){ ЗВУКИ.push(this); this.state = 'running'; this.currentTime = 0; this.destination = {}; } async resume(){} async close(){ this.state = 'closed'; }
+    createOscillator(){ return {frequency: число(), connect: x => x, stop(){}, start: () => { if(this.state !== 'closed') лог('звук'); }}; }
+    createGain(){ return {gain: число(), connect: x => x}; } createBiquadFilter(){ return {frequency: число(), connect: x => x}; } }
+  class RTCPeerConnection{ constructor(){ this.кто = []; this.signalingState = 'stable'; ПИРЫ.push(this); } close(){ this.закрыт = true; }
+    addTrack(track){ const s = {track, async replaceTrack(x){ this.track = x; }, getParameters: () => ({}), async setParameters(){}}; this.кто.push(s); return s; } addTransceiver(){}
+    getSenders(){ return this.кто; } getTransceivers(){ return []; } async getStats(){ return new Map(); } async createOffer(){ return {type: 'offer', sdp: ''}; } async createAnswer(){ return {type: 'answer', sdp: ''}; }
+    async setLocalDescription(d){ this.localDescription = d; } async setRemoteDescription(){} setConfiguration(){} restartIce(){} }
+
+  const память = Object.assign({}, о.память), УШЛО = [], ушиМоста = [];
+  const отдача = {impactOccurred: () => лог('отдача'), notificationOccurred: () => лог('отдача'), selectionChanged: () => лог('отдача')};
+  const ctx = {console, JSON, Math, Promise, Object, Array, String, Number, Error, Map, Set, URLSearchParams, Date: Дата, parseInt, parseFloat, performance: {now: () => t},
+    setTimeout: (f, ms) => завести(f, ms), setInterval: (f, ms) => завести(f, ms, Math.max(1, ms)), clearTimeout: x => { дела.delete(x); }, clearInterval: x => { дела.delete(x); },
+    requestAnimationFrame: f => { кадры.push(f); return кадры.length; }, cancelAnimationFrame(){ кадры = []; }, innerWidth: 400, innerHeight: 800, devicePixelRatio: 1, crypto: {}, screen: {width: 400, height: 800},
+    addEventListener(в, f){ (ушиОкна[в] = ушиОкна[в] || []).push(f); }, removeEventListener(){},
+    localStorage: {getItem: к => к in память ? память[к] : null, setItem(к, v){ память[к] = String(v); }, removeItem(к){ delete память[к]; }},
+    location: {origin: 'https://стенд', protocol: 'https:', host: 'стенд', search: '', reload(){ лог('страница заново'); }},
+    document: {documentElement: новый('html', ...(о.шторка ? ['hid-boot'] : [])), body: новый('body'), hidden: false, activeElement: null, scrollingElement: {scrollTop: 0}, getElementById: эл, querySelectorAll: все, querySelector: s => все(s)[0] || null,
+      createElement: () => новый('новый'), addEventListener(в, f){ (ушиДок[в] = ушиДок[в] || []).push(f); }, removeEventListener(){}},
+    navigator: {userAgent: 'x', vibrate(){ лог('вибрация'); return true; }, mediaDevices: {getUserMedia(что){ лог('просит'); return о.ждать ? new Promise(р => ждут.push(() => р(дать(что)()))) : Promise.resolve().then(дать(что)); }}},
+    fetch: async () => ({json: async () => ({})}), WebSocket, AudioContext, RTCPeerConnection, MediaStream, Telegram: {WebApp: {initData: 'ПОДПИСЬ', HapticFeedback: отдача, onEvent(){}}},
+    AmbarCallsUI: {mount(о){ лог('вид встал'); const в = {el: новый('ambarCalls'), м: 'off', mode: () => в.м, state(){}, open(){}, close(){}, event(т){ лог('виду', т); if(['ring', 'calling', 'talking'].includes(т)) в.м = 'call'; о.hooks.cover && о.hooks.cover(); }}; return в; }},
+    AmbarTeamUI: {mount(){ лог('раздел встал'); return {event(){}, state(){}, open(){ лог('раздел открыт'); }, isOpen: () => false, destroy(){ лог('раздел убран'); }}; }},
+    // что странице дают другие её части
+    ownerApi: {AMBAR_API: 'https://сервер', ownerFetch: async () => ({})}, _meName: () => 'Владелец', _toast(){ лог('строка'); }, askYes: async () => true, whereClose(){}, chatsClose(){},
+    curOp: 'Олеся', BACK_DAY: '', Q: null, ORDERS: [], CRQ: {}, _landed: true, showOrders: false, editingOid: null, TICKET: {}, qLane: 'new', supTimer: null, $: id => эл(id), _openReq: () => false, ответ: {new: []},
+    opApi: {AMBAR_API: 'https://сервер', opFetch: async u => { if(u !== '/api/operator/queue') return {}; const в = ctx.ответ; if(ctx.медленно) await new Promise(р => завести(р, 700)); return JSON.parse(JSON.stringify(в)); }}};
+  for(const имя of ['toast', 'renderQueue', 'reconPills', 'applyView', 'crqClose', 'supUiClose']) ctx[имя] = () => {};
+  ctx.tg = ctx.Telegram.WebApp;
+  if(о.мост) ctx.AmbarNative = {v: 1, caps: ['calls', 'video'], send(т, д){ УШЛО.push([т, JSON.parse(JSON.stringify(д))]); }, on(f){ ушиМоста.push(f); }};
+  ctx.window = ctx; vm.createContext(ctx);
+  const в = js => vm.runInContext(js, ctx);
+  в(D.движок);
+  const м = {ctx, LOG, УШЛО, в, идут, эл, окна, СОКЕТЫ, ПИРЫ, память, ошибки, зов,
+    гремит: () => ЗВУКИ.filter(x => x.state !== 'closed').length, рисуется: () => кадры.length > 0,
+    отдать: async () => { ждут.splice(0).forEach(f => f()); await тихо(); },
+    живы: () => ДОРОЖКИ.filter(x => x.readyState === 'live').map(x => x.kind),
+    кадр: ts => { const f = кадры; кадры = []; f.forEach(x => зов(x, ts)); },
+    нажали: (э, событие) => (э.уши[событие] || []).forEach(f => зов(f, {})),
+    жать: a => м.нажали(кнопки.find(к => к.dataset.a === a), 'click'),
+    документ: событие => (ушиДок[событие] || []).forEach(f => зов(f)),
+    мост: (т, д) => ушиМоста.forEach(f => зов(f, т, д)),
+    async связь(){ const s = СОКЕТЫ.at(-1); s.readyState = 1; s.onopen(); м.пришло({t: 'ready', me: 'я', kind: 'star', roster: [], recent: []}); await тихо(); },
+    пришло: m => { const s = СОКЕТЫ.at(-1); if(s && s.readyState === 1) зов(() => s.onmessage({data: JSON.stringify(m)})); },
+    слышно: с => LOG.slice(с).map(x => x[0]).filter(x => ['звук', 'вибрация', 'отдача', 'играет'].includes(x))};
+  return м;
+}
+const ЗВОНОК = {t: 'ring', call: 'зв1', frm: 'Жанна', kind: 'op', video: true};
+
+// ── А. движок ──
+const движок = о => { const м = мир(о || {}), с = []; м.события = с; м.ctx.слышу = (т, д) => { с.push([т, д && д.why || '']); }; м.в("var c = new AmbarCall({api: 'https://сервер', initData: 'П', on: (т, д) => слышу(т, д)}); c.connect()"); return м; };
+async function моторы(){
+  for(const чем of ['quit', 'close']) await сцена('движок: ' + чем, async () => {
+    const м = движок(); await м.связь(); м.пришло(ЗВОНОК); await м.идут(100);
+    const до = м.слышно(0), с = м.LOG.length, э = м.события.length; м.в(`c.${чем}()`); const сразу = м.гремит(); await м.идут(60000);
+    const после = {до, 'сразу гремит': сразу, слышно: м.слышно(с), гремит: м.гремит(), события: м.события.slice(э), ушло: м.СОКЕТЫ[0].ушло.slice(1).map(x => [x.t, x.call]), сокетов: м.СОКЕТЫ.length};
+    м.в('c.connect()'); await м.идут(60000); после.снова = м.СОКЕТЫ.length; return после; });
+  await сцена('движок: пауза перед новым соединением', async () => { const м = движок(); await м.связь(); const s = м.СОКЕТЫ[0]; s.readyState = 3; s.onclose(); м.в('c.quit()'); await м.идут(60000); return м.СОКЕТЫ.length; });
+  const двери = {заранее: 'c.warmMic()', 'оба сразу': 'c._micCam()', микрофон: 'c._mic()', 'микрофон заново': 'c._remic()', камера: 'c._camOn()'};
+  for(const [имя, js] of Object.entries(двери)) await сцена('дверь: ' + имя, async () => {
+    const м = движок({ждать: true}); await м.связь(); const зов = `(()=>{const п=${js};if(п)п.catch(()=>{})})()`;
+    м.в(зов); await тихо(); const просил = м.LOG.filter(x => x[0] === 'просит').length; м.в('c.quit()'); await м.отдать(); await м.отдать(); await м.идут(5000);
+    const живы = м.живы(), потом = м.LOG.length; м.в('c._remicAt = 0;' + зов); await м.отдать(); return {просил, живы, 'после ухода просит': м.LOG.slice(потом).filter(x => x[0] === 'просит').length}; });
+}
+
+// ── Б. страницы ──
+const ФЛАГ = {star: 'ambar_hide', оператор: 'ambar_op_panic'};
+const СПРЯТАТЬ = {star: 'hideSet(true)', оператор: 'panicSet(true)'};
+const зовИ = (м, код) => м.зов(() => м.в(код));
+function страница(кто, о){
+  о = о || {}; const м = мир(Object.assign(о, о.шторка ? {память: {[ФЛАГ[кто]]: '1'}} : {})); D[кто].forEach(код => зовИ(м, код)); м.кто = кто;
+  // оператор поднимает связь, когда сервер ответил панели (boot); STAR — сам, через полторы секунды
+  м.вошли = async () => { м.документ('DOMContentLoaded'); if(кто === 'оператор') м.зов(() => м.в('callInit()')); await м.идут(1600); };
+  м.спрятать = async () => { м.с = м.LOG.length; try{ const п = м.в(СПРЯТАТЬ[кто]); if(п) await п; }catch(e){ м.ошибки.push(String(e && e.message || e)); } await тихо(); };
+  // всё, что может прийти под шторой, — и что в итоге слышно, видно и включено
+  м.итог = async (мс = 60000) => {
+    await м.идут(мс); if(м.СОКЕТЫ.length) м.пришло(ЗВОНОК);
+    for(const js of ["callInit()", "callEvent('ring', {id: 'зв2', peer: 'Жанна'})", "callEvent('ended', {why: 'end'})", "callEvent('team', {unread: 2})", "callsUi()", "teamUi()", "_hap('light')"]) м.зов(() => м.в(js));
+    await м.идут(5000);
+    return {осталось: м.в("[CALL && 'движок', CALLS && 'вид', TEAM && 'раздел'].filter(Boolean)"), связь: м.СОКЕТЫ.filter(s => s.readyState < 2).length, включено: м.живы(), убран: !м.был || м.LOG.some(x => x[0] === 'убран' && x[1] === 'ambarCalls'),
+      стоит: м.ctx.document.body.к.has('ca-lock'), игра: м.эл('gameApp').к.has('show') && м.рисуется(), ошибки: м.ошибки, после: м.LOG.slice(м.с || 0).map(x => x.join(' ')).filter(x => !/^(убран|раздел убран)/.test(x))}; };
+  м.работает = async () => { await м.вошли(); await м.связь(); м.был = true; };
+  return м;
+}
+async function панели(){
+  for(const кто of ['star', 'оператор']){
+    const имя = x => кто + ': ' + x;
+    await сцена(имя('без шторы'), async () => { const м = страница(кто); await м.работает(); м.пришло(ЗВОНОК); await м.идут(1000); const с = м.LOG.length; м.в("_hap('light')");
+      return {слышно: м.слышно(0).slice(0, 2), виду: м.LOG.some(x => x.join(' ') === 'виду ring'), отдача: м.слышно(с), раздел: м.в('!!TEAM')}; });
+    await сцена(имя('открыли под шторой'), async () => { const м = страница(кто, {шторка: true}); await м.вошли(); return м.итог(); });
+    await сцена(имя('на ходу'), async () => { const м = страница(кто); await м.работает(); await м.спрятать(); return м.итог(); });
+    await сцена(имя('сразу после входа'), async () => { const м = страница(кто); м.документ('DOMContentLoaded'); await м.спрятать(); await м.идут(5000); return м.итог(); });
+    await сцена(имя('во время входящего'), async () => { const м = страница(кто); await м.работает(); м.пришло(ЗВОНОК); await м.идут(100); const звенело = м.слышно(0).length > 0; await м.спрятать(); const и = await м.итог();
+      return [звенело, м.СОКЕТЫ[0].ушло.slice(1).map(x => [x.t, x.call]), и]; });
+    await сцена(имя('разговор с камерой'), async () => { const м = страница(кто); await м.работает(); м.пришло(ЗВОНОК); м.в('CALL.accept()'); await тихо(); м.пришло({t: 'joined', call: 'зв1'}); await м.идут(3000);
+      const было = [м.живы(), м.ПИРЫ.length]; await м.спрятать(); const сразу = [м.живы(), м.ПИРЫ.map(x => !!x.закрыт)]; const и = await м.итог(); return [было, сразу, м.СОКЕТЫ[0].ушло.filter(x => x.t === 'bye').length, и]; });
+    await сцена(имя('система ещё отдаёт микрофон'), async () => { const м = страница(кто, {ждать: true}); await м.работает(); м.в("CALL.dial('кому', '', true).catch(() => {})"); await м.идут(300); await м.спрятать(); await м.отдать(); await м.отдать();
+      const и = await м.итог(); return [м.СОКЕТЫ[0].ушло.filter(x => x.t === 'call').length, и]; });
+    await сцена(имя('набрали, сервер ещё молчит'), async () => { const м = страница(кто); await м.работает(); м.в("CALL.dial('кому', '', true).catch(() => {})"); await м.идут(300); const было = м.живы(); await м.спрятать(); return [было, await м.итог()]; });
+    await сцена(имя('связь переподключается'), async () => { const м = страница(кто); await м.работает(); const s = м.СОКЕТЫ[0]; s.readyState = 3; s.onclose(); await м.идут(100); await м.спрятать(); return м.итог(); });
+    await сцена(имя('игра не нарисовалась'), async () => { const м = страница(кто); await м.работает(); м.пришло(ЗВОНОК); await м.идут(100); м.ctx.gmInit = () => { throw Error('игра упала'); };
+      if(кто === 'оператор') { м.в('Q = {new: [1]}; alarmHit()'); м.в('_lastAct = 0; _lastRing = 0'); } await м.спрятать(); const сигнал = кто === 'оператор' ? м.в('!!_alarmT') : false; await м.идут(3000); return [м.в('[CALL, CALLS, TEAM].filter(Boolean).length'), м.слышно(м.с), сигнал, м.ошибки]; });
+    for(const что of кто === 'star' ? ['callHush'] : ['callHush', 'alarmStop', 'supClose'])
+      await сцена(имя('споткнулось ' + что), async () => { const м = страница(кто); await м.работает(); м.ctx[что] = () => { throw Error('упало'); }; await м.спрятать(); return [м.рисуется(), м.эл('gmScore').textContent, м.ошибки]; });
+    await сцена(имя('выход'), async () => { const м = страница(кто, {шторка: true}); await м.вошли(); м.нажали(м.эл('gmLogo'), 'pointerdown'); await м.идут(1700); const рано = м.память[ФЛАГ[кто]]; await м.идут(400);
+      return [рано, м.память[ФЛАГ[кто]], м.ctx.document.documentElement.к.has('hid-boot'), м.LOG.filter(x => x[0] === 'страница заново').length]; });
+  }
+  // ── В. айфон ──
+  const айфон = async (о, дело) => { const м = страница('star', Object.assign({мост: true}, о)); await м.идут(1600); м.звонок = (т, д) => м.мост('call', {t: т, d: д || {}}); if(!о.шторка) м.звонок('ready', {me: 'я'}); return дело(м); };
+  await сцена('айфон: открыли под шторой', () => айфон({шторка: true}, async м => [м.УШЛО, м.в('[CALL, CALLS, TEAM].filter(Boolean).length')]));
+  for(const [имя, дело] of [['на ходу', () => {}], ['посреди разговора', м => { м.звонок('ring', {id: 'з', peer: 'Ж', dir: 'in'}); м.звонок('talking', {id: 'з'}); }]])
+    await сцена('айфон: ' + имя, () => айфон({}, async м => { дело(м); await м.идут(500); const у = м.УШЛО.length, с = м.LOG.length; await м.спрятать(); await м.идут(200); const видел = м.LOG.slice(с).map(x => x.join(' ')), с2 = м.LOG.length;
+      м.звонок('ended', {id: 'з'}); м.звонок('offline'); м.звонок('team', {unread: 1}); м.мост('open', {room: 'к'}); await м.идут(2000); return {ушло: м.УШЛО.slice(у), видел, потом: м.LOG.slice(с2), осталось: м.в('[CALL, CALLS, TEAM].filter(Boolean).length')}; }));
+}
+
+// ── Г. игра, сигнал заказа, окна ──
+async function игры(){
+  for(const кто of ['star', 'оператор', 'водитель']) await сцена('игра: ' + кто, async () => {
+    const м = кто === 'водитель' ? мир({}) : страница(кто); if(кто === 'водитель'){ D.водитель.forEach(м.в); м.зов(() => м.в('gmInit()')); } else await м.спрятать();
+    const счёт = () => ['gmScore', 'gmLines', 'gmLevel'].map(i => м.эл(i).textContent), и = {начало: счёт()};
+    const y = м.в('GM.p.y'); for(const ts of [1000, 1900, 2800]) м.кадр(ts); и.падает = м.в('GM.p.y') - y;
+    const x = м.в('GM.p.x'); м.жать('right'); и.вправо = м.в('GM.p.x') - x;
+    м.в('GM.grid[19] = [1,1,1,0,0,0,0,1,1,1]; GM.p = {sh: [[1,1,1,1]], c: 1, x: 3, y: 0}'); м.жать('drop'); и.ряд = счёт();
+    м.в('for(let r = 1; r < 20; r++) GM.grid[r] = [0,1,1,1,1,1,1,1,1,1]; GM.p = {sh: [[1,1],[1,1]], c: 1, x: 3, y: 0}'); м.жать('drop'); и.конец = [м.эл('gmOver').к.has('show'), м.эл('gmBest').textContent, м.память.bf_best];
+    м.зов(() => м.в('gmStart()')); и.снова = [м.эл('gmOver').к.has('show'), ...счёт()]; и.ошибки = м.ошибки; return и; });
+  const ЗАКАЗ = "ответ = {new: [{order_id: 'з1'}]}; _lastAct = 0; _lastRing = 0";
+  await сцена('заказ: сигнал', async () => { const м = страница('оператор'); м.документ('DOMContentLoaded'); await м.в('loadQueue()'); м.в(ЗАКАЗ); await м.в('loadQueue()'); const до = [...new Set(м.слышно(0))], с = м.LOG.length; м.в('_lastAct = 0'); await м.идут(40000);
+    const напомнил = м.слышно(с).includes('звук'); м.в('_lastAct = 0; _lastRing = 0'); await м.спрятать(); await м.идут(120000); return [до, напомнил, м.слышно(м.с), м.в('!!_alarmT')]; });
+  await сцена('заказ: ответ пришёл под шторой', async () => { const м = страница('оператор'); м.документ('DOMContentLoaded'); await м.в('loadQueue()'); м.в(ЗАКАЗ + '; медленно = true'); const п = м.в('loadQueue()'); await м.идут(100); await м.спрятать(); м.в('_lastAct = 0; _lastRing = 0'); await м.идут(120000); await п;
+    return [м.слышно(м.с), м.в('!!_alarmT')]; });
+  await сцена('окна', async () => { const м = страница('оператор'); м.документ('DOMContentLoaded'); ['ov', 'ov', 'sheet', 'fd-ov'].forEach((к, i) => { const о = м.эл('окно' + i); о.к.add(к); о.к.add('show'); м.окна.push(о); });
+    м.эл('supOv').к.add('show'); м.в('supTimer = setInterval(() => {}, 5000)'); await м.спрятать(); return [м.окна.filter(x => x.к.has('show')).length, м.эл('supOv').к.has('show'), м.в('supTimer')]; });
+  await сцена('оператор: штора раньше DOMContentLoaded', async () => { const м = страница('оператор', {шторка: true}); м.зов(() => м.в('callInit()')); await м.идут(3000); return [м.СОКЕТЫ.length, м.LOG.length]; });
+}
+(async () => { await моторы(); await панели(); await игры(); await тихо(); out.сбои = СБОИ; console.log(JSON.stringify(out)); process.exit(0); })();
+"""
+
+
+def правила(eq, o, т):
+    звук = {"до": ["звук"], "сразу гремит": 0, "слышно": [], "гремит": 0, "события": [], "ушло": [["bye", "зв1"]], "сокетов": 1, "снова": 1}
+    eq("А quit: трубку положили, а у себя тихо — ни ноты, ни события, ни связи", o["движок: quit"], звук)
+    eq("А close: как было — тон, итог странице, связь можно поднять снова", o["движок: close"],
+       {**звук, "сразу гремит": 1, "слышно": ["звук", "звук"], "события": [["ended", "hangup"], ["offline", ""]], "снова": 2})
+    eq("А пауза перед новым соединением ушедшего не возвращает", o["движок: пауза перед новым соединением"], 1)
+    for дверь in ("заранее", "оба сразу", "микрофон", "микрофон заново", "камера"):
+        eq(f"А {дверь}: отдали после ухода — погасили, а ушедший больше не просит", o["дверь: " + дверь], {"просил": 1, "живы": [], "после ухода просит": 0})
+    чисто = {"осталось": [], "связь": 0, "включено": [], "убран": True, "стоит": False, "игра": True, "ошибки": [], "после": []}
+    for кто in ("star", "оператор"):
+        eq(f"Б {кто}, без шторы: звенит, видно и отдаёт", o[кто + ": без шторы"], {"слышно": ["звук", "звук"], "виду": True, "отдача": ["отдача"], "раздел": True})
+        for что in ("открыли под шторой", "на ходу", "сразу после входа", "связь переподключается"):
+            eq(f"Б {кто}, {что}: чисто", o[f"{кто}: {что}"], чисто)
+        eq(f"Б {кто}, во время входящего: чисто, звонящему — отбой", o[кто + ": во время входящего"], [True, [["bye", "зв1"]], чисто])
+        eq(f"Б {кто}, разговор с камерой: всё погасло сразу, отбой один", o[кто + ": разговор с камерой"], [[["audio", "video"], 1], [[], [True]], 1, чисто])
+        eq(f"Б {кто}, система ещё отдаёт микрофон: никому не позвонили", o[кто + ": система ещё отдаёт микрофон"], [0, чисто])
+        eq(f"Б {кто}, набрали, сервер ещё молчит: камера погасла", o[кто + ": набрали, сервер ещё молчит"], [["audio", "video"], чисто])
+        eq(f"Б {кто}, игра не нарисовалась: звонков всё равно нет", o[кто + ": игра не нарисовалась"], [0, [], False, ["игра упала"]])
+        for что in ("callHush",) if кто == "star" else ("callHush", "alarmStop", "supClose"):
+            eq(f"Б {кто}, споткнулось {что}: игра всё равно встала", o[f"{кто}: споткнулось {что}"], [True, "0", []])
+        eq(f"Б {кто}, выход: держат название — страница заново", o[кто + ": выход"], ["1", "0", False, 1])
+        eq(f"Б {кто}: слои звонка и «Связи» под шторой не рисуются вовсе",
+           т[кто].count("html.hid-boot #ambarCalls,html.hid-boot #ambarTeam{display:none!important}"), 1)
+    закрыть = ["call", {"op": "close"}]
+    eq("В айфон, открыли под шторой: «закрыть» и «готова»", o["айфон: открыли под шторой"], [[закрыть, ["ready", {}]], 0])
+    eq("В айфон, на ходу: одно «закрыть»", o["айфон: на ходу"], {"ушло": [закрыть], "видел": ["раздел убран", "убран ambarCalls"], "потом": [], "осталось": 0})
+    eq("В айфон, посреди разговора: вид узнал о конце и ушёл", o["айфон: посреди разговора"],
+       {"ушло": [закрыть], "видел": ["виду ended", "раздел убран", "убран ambarCalls"], "потом": [], "осталось": 0})
+    for кто in ("star", "оператор", "водитель"):
+        eq(f"Г игра, {кто}: падает, считает, кончается и начинается снова", o["игра: " + кто],
+           {"начало": ["0", "0", "1"], "падает": 2, "вправо": 1, "ряд": ["100", "1", "1"], "конец": [True, "Счёт 100 · рекорд 100", "100"], "снова": [False, "0", "0", "1"], "ошибки": []})
+    eq("Г новый заказ: звенит и напоминает, под шторой молчит", o["заказ: сигнал"], [["отдача", "звук", "вибрация"], True, [], False])
+    eq("Г новый заказ: ответ сервера, пришедший под шторой, не будит", o["заказ: ответ пришёл под шторой"], [[], False])
+    eq("Г окна оператора закрыты, и поддержка тоже", o["окна"], [0, False, None])
+    eq("Г оператор: под шторой связи нет и до DOMContentLoaded", o["оператор: штора раньше DOMContentLoaded"], [0, 0])
+    eq("Г версия движка на трёх страницах одна", len({v for кто in ("star", "оператор", "водитель") for v in re.findall(r"/vendor/ambar-call\.js\?v=(\d+)", т[кто])}), 1)
+    eq("брошенных ошибок нет", o["сбои"], [])
+
+
+def прогон(т, тихо=False):
+    """Проваленные пункты и те из них, где сцена не доиграла: такое — не поимка."""
+    провалы, eq = сверка(тихо)
+    r = subprocess.run(["node", "-e", СЦЕНЫ_JS], input=json.dumps(куски(т)), capture_output=True, text=True, timeout=60)
+    if r.returncode or not r.stdout.strip():
+        return ["код не исполнился: " + (r.stderr or "")[-300:]], False
+    o = json.loads(r.stdout.strip().splitlines()[-1])
+    упали = [k for k, v in o.items() if isinstance(v, str) and v.startswith("упало")]
+    правила(eq, o, т)
+    return провалы, not упали
+
+
+ДВЕРИ = {  # просьбы микрофона и камеры: по строке, что идёт следом
+    "заранее": "{\n      audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true},\n      video: {facingMode: 'user'}\n",
+    "оба сразу": "{\n      audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true},\n      video: {facingMode: this.facing,",
+    "микрофон": "{\n      audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}\n    }).then(function (s) {\n      self.stream = s;",
+    "микрофон заново": "{\n      audio: {echoCancellation: true, noiseSuppression: true, autoGainControl: true}\n    }).then(function (s) {\n      var nt = ",
+    "камера": "{\n      video: {facingMode: this.facing,",
+}
+
+
+def порчи():
+    уйти = "    this._gone = true;\n    this.on = function () {};\n    this.tones.kill();\n    this.close();\n    this._camOff();"
+    п = [
+        ("движок: замолчал, а новый звук заводит", "движок", "    if (this._dead) return null;\n", ""),
+        ("движок: замолчал только до следующей ноты", "движок", "{ this.release(); this._dead = true; }", "{ this.release(); }"),
+        ("движок: тишина не наступает сразу", "движок", "{ this.release(); this._dead = true; }", "{ this._dead = true; }"),
+        ("движок: уходя, не говорит об этом себе", "движок", уйти, уйти.replace("    this._gone = true;\n", "")),
+        ("движок: уходя, рассказывает странице", "движок", уйти, уйти.replace("    this.on = function () {};\n", "")),
+        ("движок: сначала прощается, потом замолкает", "движок", уйти, уйти.replace("    this.tones.kill();\n    this.close();\n", "    this.close();\n    this.tones.kill();\n")),
+        ("движок: событие об уходе успевает к странице", "движок", уйти,
+         уйти.replace("    this.on = function () {};\n", "").replace("    this.close();\n", "    this.close();\n    this.on = function () {};\n")),
+        ("движок: уходя, звука не гасит", "движок", уйти, уйти.replace("    this.tones.kill();\n", "")),
+        ("движок: уходя, связи не закрывает", "движок", уйти, уйти.replace("    this.close();\n", "")),
+        ("движок: камера набора горит дальше", "движок", уйти, уйти.replace("    this._camOff();", "")),
+        ("движок: ушедшего поднимает пауза соединения", "движок", "if (this._gone || (this.ws && this.ws.readyState <= 1)) return;", "if (this.ws && this.ws.readyState <= 1) return;"),
+        ("движок: ушедший просит микрофон", "движок", "    if (this._gone) return Promise.reject(new Error('gone'));\n", ""),
+        ("движок: отдали после ухода — взял", "движок", "      if (!self._gone) return s;\n", "      return s;\n"),
+        ("движок: отдали после ухода — не гасит", "движок", "      if (!self._gone) return s;\n      s.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} });\n", "      if (!self._gone) return s;\n"),
+        ("движок: обычное close() стало тихим", "движок", "    this._closing = true;\n    this.hangup();\n", "    this._closing = true;\n    this.tones.kill();\n    this.hangup();\n"),
+        ("движок: обычное close() — навсегда", "движок", "    this._closing = true;\n    this.hangup();\n", "    this._closing = this._gone = true;\n    this.hangup();\n"),
+        ("водитель: движок прежней версии", "водитель", "/vendor/ambar-call.js?v=", "/vendor/ambar-call.js?v=1"),
+    ]
+    п += [(f"движок: {имя} — мимо общей двери", "движок", "this._media(" + что, "navigator.mediaDevices.getUserMedia(" + что) for имя, что in ДВЕРИ.items()]
+    стиль = "html.hid-boot #ambarCalls,html.hid-boot #ambarTeam{display:none!important}"
+    for кто, флаг, прил in (("star", "HIDE", " && !IOS_APP"), ("оператор", "PANIC", "")):
+        тих = f"    try{{ if(связь{прил}) связь.quit(); }}catch(e){{}}\n".replace("    try", "  try")
+        отступ = "    " if кто == "оператор" else "  "
+        звонки = отступ + "try{ callHush(); }catch(e){}\n"
+        п += [
+            (f"{кто}: под шторой поднимает связь", кто, "  if(HIDE || CALL || !window.AmbarCall) return;" if кто == "star" else "  if(PANIC) return;\n  const вид = callsUi(), раздел = teamUi();",
+             "  if(CALL || !window.AmbarCall) return;" if кто == "star" else "  const вид = callsUi(), раздел = teamUi();"),
+            (f"{кто}: под шторой ставит вид звонка", кто, f"if(CALLS || {флаг} || !window.AmbarCallsUI) return CALLS;", "if(CALLS || !window.AmbarCallsUI) return CALLS;"),
+            (f"{кто}: под шторой ставит «Связь»", кто, f"  if({флаг}) return null;\n  if(TEAM ||", "  if(TEAM ||"),
+            (f"{кто}: отдача под шторой", кто, f"function _hap(вид){{\n  if({флаг}) return;\n", "function _hap(вид){\n"),
+            (f"{кто}: штора звонков не гасит", кто, звонки, ""),
+            (f"{кто}: сбой звонков не даёт игре встать", кто, звонки, отступ + "callHush();\n"),
+            (f"{кто}: сначала игра, потом звонки", кто, звонки, отступ + "gmInit();\n" + звонки),
+            (f"{кто}: связь закрыта с прощанием", кто, тих, тих.replace("связь.quit()", "связь.close()")),
+            (f"{кто}: движок остался у страницы", кто, "  const связь = CALL, вид = CALLS;\n  CALL = CALLS = null;\n", "  const связь = CALL, вид = CALLS;\n"),
+            (f"{кто}: слой звонка остался в странице", кто, "  if(вид) вид.el.remove();\n", ""),
+            (f"{кто}: слои под шторой рисуются", кто, стиль, ""),
+            (f"{кто}: счёта у игры нет", кто, "function _setText(id, txt){ const el = document.getElementById(id); if(el) el.textContent = txt; }", ""),
+            (f"{кто}: вышли, а страница та же", кто, "  if(!on) setTimeout(() => location.reload(), 120);", ""),
+        ]
+    return п + [
+        ("star: страница осталась стоять", "star", "  if(вид) вид.el.remove();\n  caSync();\n", "  if(вид) вид.el.remove();\n"),
+        ("star: приложению на айфоне — второе «закрыть»", "star", "if(связь && !IOS_APP) связь.quit();", "if(связь) (связь.quit || связь.close).call(связь);"),
+        ("оператор: флаг шторы ждёт DOMContentLoaded", "оператор", "let PANIC = document.documentElement.classList.contains('hid-boot'), _pncTaps", "let PANIC = false, _pncTaps"),
+        ("оператор: сигнал заказа звенит дальше", "оператор", "    try{ alarmStop(); }catch(e){}\n", ""),
+        ("оператор: сбой сигнала не даёт игре встать", "оператор", "    try{ alarmStop(); }catch(e){}\n", "    alarmStop();\n"),
+        ("оператор: сбой поддержки не даёт игре встать", "оператор", "    try{ supClose(); }catch(e){}\n", "    supClose();\n"),
+        ("оператор: ответ сервера будит под шторой", "оператор", "  if(PANIC) return;              // спрятались, пока сервер отвечал\n", ""),
+        ("оператор: поддержка осталась открытой", "оператор", "    try{ supClose(); }catch(e){}\n", ""),
+        ("оператор: нижнее окно осталось открытым", "оператор", "'.ov.show,.sheet.show,.fd-ov.show'", "'.ov.show,.sheet.show'"),
+        ("водитель: счёта у игры нет", "водитель", "const _setText = (id, v) => { const e = document.getElementById(id); if(e) e.textContent = v; };", ""),
+    ]
+
+
+def main():
+    т = {имя: читать(путь) for имя, путь in ФАЙЛЫ.items()}
+    print("── Скрытый режим: движок, STAR, оператор, айфон, игра ────────────")
+    провалы, целая = прогон(т)
+    if провалы or not целая:
+        print(f"\nПРОВАЛЫ ({len(провалы)}): {провалы}")
+        return 1
+    if "--без-порч" in sys.argv:
+        print(f"\nВСЁ СОШЛОСЬ: {ВСЕГО[0]} пунктов (порчи не прогонялись)")
+        return 0
+    print("── Д. чуткость: нарочно испорченный код ──────────────────────────")
+    ПОРЧИ = порчи()
+    for имя, где, было, стало in ПОРЧИ:
+        assert т[где].count(было) == 1 and было != стало, (имя, т[где].count(было))
+
+    def порча(п):
+        имя, где, было, стало = п
+        return прогон({**т, где: т[где].replace(было, стало)}, True)
+
+    with ThreadPoolExecutor(6) as ex:
+        вышло = list(ex.map(порча, ПОРЧИ))
+    не_пойманы = []
+    for (имя, *_), (пр, целая) in zip(ПОРЧИ, вышло):
+        поймана = bool(пр) and целая
+        print(("  ok  " if поймана else "  FAIL") + f" {имя}: " + (f"пунктов {len(пр)} — «{пр[0]}»" if поймана else f"не поймана: {пр}"))
+        if not поймана:
+            не_пойманы.append(имя)
+    if не_пойманы:
+        print(f"\nНЕ ПОЙМАНЫ ({len(не_пойманы)}): {не_пойманы}")
+        return 1
+    print(f"\nВСЁ СОШЛОСЬ: {ВСЕГО[0]} пунктов, порч {len(ПОРЧИ)}, все пойманы")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

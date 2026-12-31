@@ -31,7 +31,7 @@
 <script src="day.js?v=1" defer></script>
 <script src="extra.js?v=2" defer></script>
 <script src="book.js?v=1" defer></script>
-<script src="/vendor/ambar-call.js?v=78"></script>
+<script src="/vendor/ambar-call.js?v=79"></script>
 <script src="/vendor/ambar-calls-ui.js?v=4"></script>
 <script src="/vendor/ambar-team.js?v=7"></script>
 <script src="/vendor/ambar-kb.js?v=3"></script>
@@ -2037,6 +2037,8 @@ html.hid-boot{background:#0b0e18}
 html.hid-boot body{visibility:hidden}
 html.hid-boot #gameApp{display:flex!important;visibility:visible}
 html.hid-boot #gameApp *{visibility:visible}
+/* Слои «Связи» и звонка живут в своём дереве и visibility от страницы не берут. */
+html.hid-boot #ambarCalls,html.hid-boot #ambarTeam{display:none!important}
 .pnc{position:fixed;inset:0;z-index:300;display:none;flex-direction:column;
   align-items:center;
   padding:calc(64px + var(--safe-top)) 22px calc(40px + var(--safe-bottom));
@@ -3688,6 +3690,7 @@ async function loadQueue(){
   try{ r = await opApi.opFetch('/api/operator/queue',
          {params:{as:curOp, ...(BACK_DAY ? {day:BACK_DAY} : {})}}); }
   catch(e){ return; }
+  if(PANIC) return;              // спрятались, пока сервер отвечал
   Q = r;
   reconPills(r.recon_alert || []);
   // Первая загрузка после выбора оператора решает, где мы стоим: пустая
@@ -7102,6 +7105,7 @@ try{
 let _teamWanted = false;
 try{ _teamWanted = new URLSearchParams(location.search).get('team') === '1'; }catch(e){}
 function callInit(){
+  if(PANIC) return;
   const вид = callsUi(), раздел = teamUi();
   if(вид) вид.state({pick: !curOp});       // оператор не выбран — вид так и скажет
   if(раздел) раздел.state({pick: !curOp});
@@ -7119,6 +7123,15 @@ function callInit(){
   });
   CALL.connect();
   if(_teamWanted){ _teamWanted = false; callOpen({tab: 'chats'}); }
+}
+
+// Скрытый режим: ни соединения, ни звука, ни экрана вызова — и посреди разговора тоже.
+// Заново их поднимет страница, которая загрузится на выходе.
+function callHush(){
+  const связь = CALL, вид = CALLS;
+  CALL = CALLS = null;
+  try{ if(связь) связь.quit(); }catch(e){}
+  if(вид) вид.el.remove();
 }
 
 // Событие движка: «Связь» в шапке мигает, пока звонят, — как и раньше (с неё
@@ -7154,6 +7167,7 @@ function callMark(){
 // на экран. Зовём только из обработчиков нажатия — на перерисовке телефон
 // вибрировать не должен.
 function _hap(вид){
+  if(PANIC) return;
   try{
     const h = tg.HapticFeedback;
     if(вид === 'sel') h.selectionChanged();
@@ -7168,7 +7182,7 @@ const CALL_HAP = {selection: 'sel', light: 'light', medium: 'medium', heavy: 'he
 // Вид звонков — один на страницу. Каждое действие — прежний вызов движка, по
 // одному на нажатие.
 function callsUi(){
-  if(CALLS || !window.AmbarCallsUI) return CALLS;
+  if(CALLS || PANIC || !window.AmbarCallsUI) return CALLS;
   try{
     CALLS = AmbarCallsUI.mount({
       role: 'op',
@@ -7327,7 +7341,9 @@ function _tap(k){
   catch(e){}
 }
 
-let PANIC = false, _pncTaps = [];
+// Под шторой — с первой строки, а не с DOMContentLoaded: тот ждёт все скрипты страницы, и
+// на плохой сети связь успевала подняться раньше.
+let PANIC = document.documentElement.classList.contains('hid-boot'), _pncTaps = [];
 
 // Тройное касание по имени. Считаем только быстрые серии: касания, разнесённые
 // на секунды, — это обычные промахи по шапке.
@@ -7443,13 +7459,14 @@ function paintPanic(){
   if(PANIC){
     // Раздел «Связь» с чатами — первым, до игры: сбой в ней не оставит переписку на экране.
     try{ if(TEAM){ TEAM.destroy(); TEAM = null; } }catch(e){}
-    gmInit();
-    // Всё, что может выдать: опрос заказов, звук нового заказа, экран заказа.
-    // Всё, что может выдать: открытые окна, звук нового заказа, опрос очереди.
+    // Всё, что может выдать: звонки, звук нового заказа, открытые окна. Тоже до игры:
+    // с 31 авг по 31 дек 2026 она падала на первой же строке счёта, и сюда не доходило.
+    try{ callHush(); }catch(e){}
+    try{ alarmStop(); }catch(e){}
+    try{ supClose(); }catch(e){}
     try{ document.querySelectorAll('.ov.show,.sheet.show,.fd-ov.show')
            .forEach(el => el.classList.remove('show')); }catch(e){}
-    try{ if(CALLS) CALLS.close(); }catch(e){}      // телефон — тоже открытое окно
-    try{ alarmStop(); }catch(e){}
+    gmInit();
   }
 }
 
@@ -7613,6 +7630,8 @@ function gmMerge(){
   }
   gmSpawn();
 }
+
+function _setText(id, txt){ const el = document.getElementById(id); if(el) el.textContent = txt; }
 
 function gmStats(){
   _setText('gmScore', String(GM.score));

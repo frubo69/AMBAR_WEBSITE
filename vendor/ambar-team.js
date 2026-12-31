@@ -9901,6 +9901,8 @@ function mountTeam(root,service,host={}){
    try{
      pic.src=url;await pic.decode()
      const w=pic.naturalWidth,h=pic.naturalHeight,k=Math.min(1,2560/Math.max(w,h))
+     // Уже в размер (приложение на айфоне уменьшает само) — второй раз не пережимаем: и ждать дольше, и вид хуже.
+     if(k===1&&file.type==='image/jpeg'&&file.size<4*1024*1024)return file
      const sheet=document.createElement('canvas'),ink=sheet.getContext('2d')
      sheet.width=Math.round(w*k);sheet.height=Math.round(h*k)
      ink.fillStyle='#fff';ink.fillRect(0,0,sheet.width,sheet.height)
@@ -10952,5 +10954,5 @@ function instance(opts){
  }
 }
 
-window.AmbarTeamUI={mount:mount,build:'8dbf5b577c5f'};
+window.AmbarTeamUI={mount:mount,build:'fe51ccd6070d'};
 })();

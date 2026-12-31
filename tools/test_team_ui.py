@@ -1191,7 +1191,8 @@ function живой(нач = {}){
   const снимок = (type, size, нач = {}) => { const t = стол(), холсты = камера(t, нач);
     return t.slim({name: 'IMG_1.HEIC', type, size}).then(f => [f.name, f.type, f.size, холсты], e => [e.message, e.status]); };
   r['снимки'] = {'мелкий — как есть': await снимок('image/jpeg', 700 * 1024 - 1), 'большой — уменьшен': await снимок('image/jpeg', 5e6), 'небольшой, но тяжёлый — только пережат': await снимок('image/png', 5e6, {w: 1000, h: 2000}), 'HEIC — всегда в JPEG': await снимок('image/heic', 9000),
-    'GIF — как есть': await снимок('image/gif', 5e6), 'вышло тяжелее — как был': await снимок('image/jpeg', 8e5, {вышло: 9e5}), 'не читается — как был': await снимок('image/jpeg', 5e6, {битый: true}), 'не читается и тяжёл': await снимок('image/jpeg', 2e7, {битый: true})};
+    'GIF — как есть': await снимок('image/gif', 5e6), 'вышло тяжелее — как был': await снимок('image/jpeg', 8e5, {вышло: 9e5}), 'не читается — как был': await снимок('image/jpeg', 5e6, {битый: true}), 'не читается и тяжёл': await снимок('image/jpeg', 2e7, {битый: true}),
+    'JPEG уже в размер — как есть': await снимок('image/jpeg', 2e6, {w: 2560, h: 1920}), 'в размер, но тяжёлый — пережат': await снимок('image/jpeg', 5e6, {w: 2560, h: 1920}), 'PNG в размер — в JPEG': await снимок('image/png', 2e6, {w: 2560, h: 1920}), 'JPEG чуть больше размера — уменьшен': await снимок('image/jpeg', 2e6, {w: 2600, h: 1950})};
   { const t = стол(); r['потолок'] = ['image/jpeg', 'image/heic', 'image/gif', 'video/mp4', 'application/pdf'].map(type => t.maxSize({type})); }
   out['письма'] = r; });
 
@@ -1692,7 +1693,9 @@ def работа(eq, тексты):
         "мелкий — как есть": ["IMG_1.HEIC", "image/jpeg", 716799, []], "большой — уменьшен": ["IMG_1.jpg", "image/jpeg", 1000, [[2560, 1920]]],
         "небольшой, но тяжёлый — только пережат": ["IMG_1.jpg", "image/jpeg", 1000, [[1000, 2000]]], "HEIC — всегда в JPEG": ["IMG_1.jpg", "image/jpeg", 1000, [[2560, 1920]]],
         "GIF — как есть": ["IMG_1.HEIC", "image/gif", 5000000, []], "вышло тяжелее — как был": ["IMG_1.HEIC", "image/jpeg", 800000, [[2560, 1920]]],
-        "не читается — как был": ["IMG_1.HEIC", "image/jpeg", 5000000, []], "не читается и тяжёл": ["Фото слишком тяжёлое", 413]})
+        "не читается — как был": ["IMG_1.HEIC", "image/jpeg", 5000000, []], "не читается и тяжёл": ["Фото слишком тяжёлое", 413],
+        "JPEG уже в размер — как есть": ["IMG_1.HEIC", "image/jpeg", 2000000, []], "в размер, но тяжёлый — пережат": ["IMG_1.jpg", "image/jpeg", 1000, [[2560, 1920]]],
+        "PNG в размер — в JPEG": ["IMG_1.jpg", "image/jpeg", 1000, [[2560, 1920]]], "JPEG чуть больше размера — уменьшен": ["IMG_1.jpg", "image/jpeg", 1000, [[2560, 1920]]]})
     eq("Д129а уменьшенным и уходит", п["большое фото"], ["файл IMG_1.jpg", ["sending"]])
     eq("Д130 фото — до 60 мегабайт, остальное — до 10, как пропускает сервер", п["потолок"], [60, 60, 10, 10, 10])
 
@@ -2156,6 +2159,10 @@ def порчи(тексты):
         ("снимки: небольшой растянут", "k=Math.min(1,2560/Math.max(w,h))\n", "k=2560/Math.max(w,h)\n"),
         ("снимки: пережатый тяжелее, а уходит он", "     if(out&&out.size<file.size)file=", "     if(out)file="),
         ("снимки: неподъёмное уходит на сервер", "   if(file.size>10*1024*1024)throw Object.assign(Error('Фото слишком тяжёлое'),{status:413})\n", ""),
+        ("снимки: уже уменьшенный пережат ещё раз", "     if(k===1&&file.type==='image/jpeg'&&file.size<4*1024*1024)return file\n", ""),
+        ("снимки: в размер, но тяжёлый — как есть", "     if(k===1&&file.type==='image/jpeg'&&file.size<4*1024*1024)return file\n", "     if(k===1&&file.type==='image/jpeg')return file\n"),
+        ("снимки: PNG в размер — как есть", "     if(k===1&&file.type==='image/jpeg'&&file.size<4*1024*1024)return file\n", "     if(k===1&&file.size<4*1024*1024)return file\n"),
+        ("снимки: чуть больше размера — как есть", "     if(k===1&&file.type==='image/jpeg'&&file.size<4*1024*1024)return file\n", "     if(k>.9&&file.type==='image/jpeg'&&file.size<4*1024*1024)return file\n"),
         ("снимки: потолок фото — как у файла", " const maxSize=f=>slims(f)?60:10\n", " const maxSize=f=>10\n"),
         # лента по строкам
         ("лента: пересобирается вся", "     if(was?._html===html)return was\n", ""),

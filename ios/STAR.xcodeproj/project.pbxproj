@@ -1,0 +1,360 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		57A200000000000000000101 /* LiveKitWebRTC.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 57A200000000000000000201 /* LiveKitWebRTC.xcframework */; };
+		57A200000000000000000102 /* LiveKitWebRTC.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 57A200000000000000000201 /* LiveKitWebRTC.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		57A200000000000000000501 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 57A200000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 57A200000000000000000401;
+			remoteInfo = STAR;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		57A200000000000000000603 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				57A200000000000000000102 /* LiveKitWebRTC.xcframework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		57A200000000000000000201 /* LiveKitWebRTC.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = LiveKitWebRTC.xcframework; path = Vendor/LiveKitWebRTC.xcframework; sourceTree = "<group>"; };
+		57A200000000000000000202 /* STAR.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = STAR.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		57A200000000000000000203 /* STARTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = STARTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		57A200000000000000000204 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		57A200000000000000000205 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		57A200000000000000000206 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		57A200000000000000000311 /* Exceptions for "STAR" folder in "STAR" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 57A200000000000000000401 /* STAR */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		57A200000000000000000301 /* STAR */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				57A200000000000000000311 /* Exceptions for "STAR" folder in "STAR" target */,
+			);
+			path = STAR;
+			sourceTree = "<group>";
+		};
+		57A200000000000000000302 /* STARTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = STARTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		57A200000000000000000602 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				57A200000000000000000101 /* LiveKitWebRTC.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		57A200000000000000000612 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		57A200000000000000000011 = {
+			isa = PBXGroup;
+			children = (
+				57A200000000000000000301 /* STAR */,
+				57A200000000000000000302 /* STARTests */,
+				57A200000000000000000012 /* Config */,
+				57A200000000000000000013 /* Frameworks */,
+				57A200000000000000000014 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		57A200000000000000000012 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				57A200000000000000000204 /* Base.xcconfig */,
+				57A200000000000000000205 /* Debug.xcconfig */,
+				57A200000000000000000206 /* Release.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		57A200000000000000000013 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				57A200000000000000000201 /* LiveKitWebRTC.xcframework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		57A200000000000000000014 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				57A200000000000000000202 /* STAR.app */,
+				57A200000000000000000203 /* STARTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		57A200000000000000000401 /* STAR */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 57A200000000000000000702 /* Build configuration list for PBXNativeTarget "STAR" */;
+			buildPhases = (
+				57A200000000000000000601 /* Sources */,
+				57A200000000000000000602 /* Frameworks */,
+				57A200000000000000000604 /* Resources */,
+				57A200000000000000000603 /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				57A200000000000000000301 /* STAR */,
+			);
+			name = STAR;
+			productName = STAR;
+			productReference = 57A200000000000000000202 /* STAR.app */;
+			productType = "com.apple.product-type.application";
+		};
+		57A200000000000000000402 /* STARTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 57A200000000000000000703 /* Build configuration list for PBXNativeTarget "STARTests" */;
+			buildPhases = (
+				57A200000000000000000611 /* Sources */,
+				57A200000000000000000612 /* Frameworks */,
+				57A200000000000000000614 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				57A200000000000000000502 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				57A200000000000000000302 /* STARTests */,
+			);
+			name = STARTests;
+			productName = STARTests;
+			productReference = 57A200000000000000000203 /* STARTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		57A200000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					57A200000000000000000401 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					57A200000000000000000402 = {
+						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 57A200000000000000000401;
+					};
+				};
+			};
+			buildConfigurationList = 57A200000000000000000701 /* Build configuration list for PBXProject "STAR" */;
+			developmentRegion = ru;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				ru,
+				Base,
+			);
+			mainGroup = 57A200000000000000000011;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 57A200000000000000000014 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				57A200000000000000000401 /* STAR */,
+				57A200000000000000000402 /* STARTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		57A200000000000000000604 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		57A200000000000000000614 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		57A200000000000000000601 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		57A200000000000000000611 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		57A200000000000000000502 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 57A200000000000000000401 /* STAR */;
+			targetProxy = 57A200000000000000000501 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		57A200000000000000000711 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 57A200000000000000000205 /* Debug.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		57A200000000000000000712 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 57A200000000000000000206 /* Release.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		57A200000000000000000721 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = STAR/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(STAR_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+			};
+			name = Debug;
+		};
+		57A200000000000000000722 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = STAR/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(STAR_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+			};
+			name = Release;
+		};
+		57A200000000000000000731 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(STAR_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/STAR.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/STAR";
+			};
+			name = Debug;
+		};
+		57A200000000000000000732 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(STAR_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/STAR.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/STAR";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		57A200000000000000000701 /* Build configuration list for PBXProject "STAR" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				57A200000000000000000711 /* Debug */,
+				57A200000000000000000712 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		57A200000000000000000702 /* Build configuration list for PBXNativeTarget "STAR" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				57A200000000000000000721 /* Debug */,
+				57A200000000000000000722 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		57A200000000000000000703 /* Build configuration list for PBXNativeTarget "STARTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				57A200000000000000000731 /* Debug */,
+				57A200000000000000000732 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 57A200000000000000000001 /* Project object */;
+}

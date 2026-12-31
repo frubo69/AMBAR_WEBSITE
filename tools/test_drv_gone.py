@@ -736,10 +736,10 @@ def страница_водителя(src):
     eq("З штора прячет всё, кроме игры", all(src.count(s) == 1 for s in (
         "html.hid-boot body{visibility:hidden}", "html.hid-boot #gameApp{display:flex!important;visibility:visible}")), True)
     код = "\n".join([строка(src, "let GONE = false;"), строка(src, "try{ GONE = "),
-                     строка(src, "const errCode"), строка(src, "const isEarly"), строка(src, "const isLockOut"), строка(src, "const isGone"), строка(src, "let _goneAsk"),
+                     строка(src, "const errCode"), строка(src, "const isEarly"), строка(src, "const isLockOut"), строка(src, "const isGone"), строка(src, "let _goneAsk"), строка(src, "let PNC_SAY"),
                      строка(src, "const APP_TITLE"), строка(src[src.index("function goneAgain("):], "document.addEventListener(")]
                     + [функция(src, f) for f in ("boot", "lockOut", "goneSet", "goneBack", "goneAgain", "load", "shLoad",
-                                                 "panicWatch", "panicSet", "panicRemote", "paintPanic", "callHush", "gmInit")])
+                                                 "panicWatch", "pncSay", "panicTell", "panicSet", "panicRemote", "paintPanic", "callHush", "gmInit")])
     js = СРЕДА + "const __head = " + json.dumps(первый) + ";\nfunction __page(env){ with(env){ return (function(){\n" + r'''
   let ME = null, ORDERS = null, EXP = null, HIST = null, LOCKED = false, PANIC = false, TAB = 'orders', SH = null, GM = null, _handAt = 0, _expSig = null;
   ''' + код + r'''
@@ -749,7 +749,7 @@ const виды = (env, p) => ({игра: env.__cls.has('hid-boot') && (env.__els
   отказ: (env.__els.deny || {cls: new Set()}).cls.has('show') ? env.__els.denyT.textContent : '', память: Object.keys(env.__store).sort(), заново: env.__reloads, ...p.st()});
 const запуск = async (o, server) => { const env = __env(o); env.__server = server; const p = __page(env); await p.boot(); await __tick(); return [env, p]; };
 (async () => {
-  const РАБОТА = {bf_best: '900', ambar_panic: '0', drv_test: '1', car_shot: '{}', xp_draft: '{}', ambar_map: 'x', чужое: 'z'};
+  const РАБОТА = {bf_best: '900', ambar_panic: '0', ambar_panic_press: 'н', drv_test: '1', car_shot: '{}', xp_draft: '{}', ambar_map: 'x', чужое: 'z'};
   // первый кадр: что решает скрипт в <head>
   __out.штора = [['?g=1', {}], ['?v=2&g=1', {}], ['', {ambar_gone: '1'}], ['', {ambar_panic: '1'}], ['', {}], ['?g=10', {}], ['?bg=1', {}], ['', {ambar_gone: '0'}]].map(([search, store]) => {
     const env = __env({search, store}); new Function('env', 'with(env){' + __head + '}')(env); return env.__cls.has('hid-boot'); });
@@ -819,7 +819,7 @@ const запуск = async (o, server) => { const env = __env(o); env.__server =
        o["отвязан"], [игра(память=sorted(["ambar_gone", "bf_best", "чужое"]), заново=1), 0, 1])
     eq("З уехал: то же самое", (o["уехал"]["игра"], o["уехал"]["отказ"], o["уехал"]["память"]), (True, "", sorted(["ambar_gone", "bf_best", "чужое"])))
     eq("З новый до первого дня: «Вы не на работе», а не игра; в памяти всё на месте", o["новый"],
-       [вид(отказ="Вы не на работе", память=sorted(["bf_best", "ambar_panic", "drv_test", "car_shot", "xp_draft", "ambar_map", "чужое"])),
+       [вид(отказ="Вы не на работе", память=sorted(["bf_best", "ambar_panic", "ambar_panic_press", "drv_test", "car_shot", "xp_draft", "ambar_map", "чужое"])),
         "Приложение откроется само, когда вы выйдете на работу."])
     eq("З о геопозиции телеграм молчит — бывшего всё равно узнали сразу", o["не_ждём"], True)
     eq("З отвязали с открытым приложением: игра по ближайшему опросу", (o["load"], o["shLoad"]), ([True, "1", True], [True, "1", True]))
@@ -1029,7 +1029,8 @@ D, B, S, Q, R, O, W, C = ("drv_gone.py", "db.py", "config_staff.py", "driver_rou
     ("скрытый режим: партия обрывается", V, "  if(kept && !PANIC) setTimeout", "  if(kept) setTimeout"),
     ("без памяти — перезагрузки по кругу", V, "  if(kept && !PANIC) setTimeout", "  if(!PANIC) setTimeout"),
     ("страницу заново не открываем", V, "  if(kept && !PANIC) setTimeout(() => location.reload(), 120);\n", ""),
-    ("черновики остаются в телефоне", V, "    ['ambar_panic', 'drv_test', CAR_SHOT_KEY, XP_DRAFT_KEY, 'ambar_map'].forEach", "    ['ambar_panic'].forEach"),
+    ("черновики остаются в телефоне", V, "    ['ambar_panic', 'ambar_panic_press', 'drv_test', CAR_SHOT_KEY, XP_DRAFT_KEY, 'ambar_map'].forEach", "    ['ambar_panic', 'ambar_panic_press'].forEach"),
+    ("номер нажатия остаётся в телефоне", V, "    ['ambar_panic', 'ambar_panic_press', 'drv_test',", "    ['ambar_panic', 'drv_test',"),
     ("память телефона стираем всю", V, "    localStorage.setItem('ambar_gone', '1');\n", "    Object.keys(__store).forEach(k => localStorage.removeItem(k)); localStorage.setItem('ambar_gone', '1');\n"),
     ("звонки не закрываем", V, "    try{ callHush(); }catch(e){}\n", ""),
     ("вернувшемуся — игра", V, "  try{ localStorage.removeItem('ambar_gone'); }catch(e){}\n", ""),

@@ -2008,10 +2008,15 @@ async def handle_panic(request):
         body = {}
     on = bool(body.get("on"))
     now = datetime.now(timezone.utc)
-    await db.panic_set(me["name"], on, now.isoformat(),
-                       {"district": me.get("district", ""),
-                        "district_code": me.get("district_code", ""),
-                        "operator": me.get("operator", "")})
+    новое = await db.panic_set(me["name"], on, now.isoformat(),
+                               {"district": me.get("district", ""),
+                                "district_code": me.get("district_code", ""),
+                                "operator": me.get("operator", "")},
+                               str(body.get("press") or "")[:40])
+    if on and not новое:
+        # Повтор: прошлого ответа страница не услышала (panicTell). Чат уже чистят,
+        # тревогу уже подняли — а того, кого с тех пор вернули, заново не прячем.
+        return web.json_response({"ok": True}, headers=CORS_HEADERS)
     log.warning(f"[driver] {me['name']}: скрытый режим {'ВКЛЮЧЁН' if on else 'снят'}")
     if on:
         try:

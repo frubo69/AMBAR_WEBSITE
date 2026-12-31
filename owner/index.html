@@ -17595,7 +17595,10 @@ function hideSet(on){
   HIDE = on;
   // Приложение на айфоне держит связь само: под шторой ни звонков, ни сообщений и на заблокированном экране.
   if(on && IOS_APP){ if(CALL) CALL.close(); else IOS_APP.send('call', {op: 'close'}); }
-  try{ localStorage.setItem('ambar_hide', on ? '1' : '0'); }catch(e){}
+  try{
+    localStorage.setItem('ambar_hide', on ? '1' : '0');
+    if(on) localStorage.setItem('ambar_hide_press', Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+  }catch(e){}
   // Тот же класс, что ставится до первой отрисовки: снимаем его сразу, иначе
   // между выходом из режима и перезагрузкой страница осталась бы пустой.
   document.documentElement.classList.toggle('hid-boot', !!on);
@@ -17612,18 +17615,26 @@ function hideSet(on){
 // появиться ни галочки, ни задержки. Запрос идёт мимо ownerApi: дверь к
 // данным закрывается тем же движением и проглотила бы его.
 //
-// О выходе сервер обязан узнать: пока человек для него спрятан, бот ему не
-// звонит и не пишет. А запрос может и не дойти — нет сети, вход старше суток.
-// Поэтому «0» лежит в памяти телефона, пока сервер не подтвердил, и при
-// открытии панели говорим о выходе ещё раз.
+// О шторе сервер обязан узнать. Не знает, что опустили, — бот звонит и пишет
+// поверх игры; не знает, что подняли, — молчит и дальше. А запрос может и не
+// дойти — нет сети, вход старше суток. Поэтому номер нажатия и «0» лежат в
+// памяти телефона, пока сервер не подтвердит, а говорим каждые десять секунд и
+// при открытии панели. Номер у повторов один: чат второй раз сервер не чистит.
+let _hidT = null;
 function hideTell(on){
+  clearTimeout(_hidT);
+  let press = ''; try{ press = localStorage.getItem('ambar_hide_press') || ''; }catch(e){}
+  _hidT = setTimeout(() => hideTell(on), 10000);       // сразу, а не по отказу: ответа может не быть вовсе
   try{
     fetch(ownerApi.AMBAR_API + '/api/owner/panic', {
       method:'POST', keepalive:true,
       headers:{'Authorization':'tma ' + (Telegram.WebApp.initData||''),
                'Content-Type':'application/json'},
-      body: JSON.stringify({on: !!on})}).then(r => {
-        if(r.ok && !on && localStorage.getItem('ambar_hide') === '0') localStorage.removeItem('ambar_hide');
+      body: JSON.stringify({on: !!on, press})}).then(r => {
+        if(!r.ok || on !== HIDE) return;               // пока ответ ехал, штору подняли или опустили снова
+        clearTimeout(_hidT);
+        localStorage.removeItem('ambar_hide_press');
+        if(!on) localStorage.removeItem('ambar_hide');
       }).catch(() => {});
   }catch(e){}
 }
@@ -17972,7 +17983,7 @@ function gmPaint(){
 // Штора опущена ещё до первой отрисовки: если так вышло, что панель открыли
 // заново, никто не должен успеть увидеть её содержимое.
 if(HIDE) paintHide();
-else try{ if(localStorage.getItem('ambar_hide') === '0') hideTell(false); }catch(e){}
+try{ if(HIDE ? localStorage.getItem('ambar_hide_press') : localStorage.getItem('ambar_hide') === '0') hideTell(HIDE); }catch(e){}
 
 function _setText(id, txt){ const el = document.getElementById(id); if(el) el.textContent = txt; }
 

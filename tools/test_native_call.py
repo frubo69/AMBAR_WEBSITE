@@ -521,7 +521,7 @@ const out = {};
 const сон = мс => new Promise(р => setTimeout(р, мс));
 function мир(о){
   const LOG = [], уши = [], эл = {setOutTile: {style: {display: 'none'}}};
-  const ctx = {console, JSON, Promise, String, Object, setTimeout: (f, ms) => { LOG.push(['позже', ms]); },
+  const ctx = {console, JSON, Promise, String, Object, setTimeout: (f, ms) => { LOG.push(['позже', ms]); }, clearTimeout(){},
     IOS_APP: о.прил ? {send(t, d){ LOG.push(['прил', t, d]); }, on(f){ LOG.push(['слушаю']); уши.push(f); }} : null,
     HIDE: !!о.штора, CALL: null, ДА: о.да, _cq: id => эл[id] || null,
     callInit(){ LOG.push(['callInit']); }, callOpen(x){ LOG.push(['callOpen', x]); },
@@ -530,16 +530,18 @@ function мир(о){
   ctx.window = ctx; vm.createContext(ctx); vm.runInContext(D.star, ctx);
   return {ctx, LOG, уши, эл, в: js => vm.runInContext(js, ctx), с(){ const n = LOG.length; return () => LOG.slice(n); }};
 }
+// слова серверу о шторе и их повтор через десять секунд — не о связи: их сверяет tools/test_hidden_mode.py
+const связь = x => x[0] !== 'fetch' && x[1] !== 10000;
 (async () => {
   { const м = мир({прил: true}); м.в(D.пуск); out['STAR: пуск в приложении'] = [м.LOG.slice(), м.эл.setOutTile.style.display];
     let ч = м.с(); м.уши[0]('open', {room: 'к1'}); м.уши[0]('open', {calls: 1}); м.уши[0]('open', {tab: 'contacts'}); м.уши[0]('open', null); м.уши[0]('here', {on: true}); out['STAR: уведомление'] = ч();
     м.ctx.HIDE = true; ч = м.с(); м.уши[0]('open', {room: 'к1'}); out['STAR: уведомление под шторой'] = ч();
-    м.ctx.HIDE = false; ч = м.с(); м.ctx.CALL = {close(){ м.LOG.push(['связь закрыта']); }}; м.в('hideSet(true)'); out['STAR: штора'] = ч().filter(x => x[0] !== 'fetch');
-    м.ctx.CALL = null; ч = м.с(); м.в('hideSet(true)'); out['STAR: штора до связи'] = ч().filter(x => x[0] !== 'fetch');
-    ч = м.с(); м.в('hideSet(false)'); out['STAR: штору сняли'] = ч().filter(x => x[0] !== 'fetch'); }
+    м.ctx.HIDE = false; ч = м.с(); м.ctx.CALL = {close(){ м.LOG.push(['связь закрыта']); }}; м.в('hideSet(true)'); out['STAR: штора'] = ч().filter(связь);
+    м.ctx.CALL = null; ч = м.с(); м.в('hideSet(true)'); out['STAR: штора до связи'] = ч().filter(связь);
+    ч = м.с(); м.в('hideSet(false)'); out['STAR: штору сняли'] = ч().filter(связь); }
   { const м = мир({прил: true, штора: true}); м.в(D.пуск); out['STAR: пуск под шторой'] = м.LOG; }
   { const м = мир({прил: false}); м.в(D.пуск); out['STAR: пуск в телеграме'] = [м.LOG.slice(), м.эл.setOutTile.style.display];
-    let ч = м.с(); await м.в('appOut()'); out['STAR: выход в телеграме'] = ч(); ч = м.с(); м.ctx.CALL = {close(){ м.LOG.push(['связь закрыта']); }}; м.в('hideSet(true)'); out['STAR: штора в телеграме'] = ч().filter(x => x[0] !== 'fetch'); }
+    let ч = м.с(); await м.в('appOut()'); out['STAR: выход в телеграме'] = ч(); ч = м.с(); м.ctx.CALL = {close(){ м.LOG.push(['связь закрыта']); }}; м.в('hideSet(true)'); out['STAR: штора в телеграме'] = ч().filter(связь); }
   { const м = мир({прил: true, да: false}); await м.в('appOut()'); const а = м.LOG.slice(); м.ctx.ДА = true; const ч = м.с(); await м.в('appOut()'); out['STAR: выход'] = [а, ч()]; }
 
   // страница пробы
@@ -623,7 +625,7 @@ def прогон(т, тихо=False):
                                "вспышка": _отрезок(связка, "let torchOn=false,torchStep=0", "\nfunction torchOff(") + "\n"
                                + _функция(связка, "torchOff") + "\n" + _функция(связка, "engineTorch")}),
             (lambda e, o: страницы(e, o, т), СТРАНИЦЫ_JS,
-             {"star": "\n".join(_функция(т["star"], n) for n in ("appStart", "appOut", "hideTell", "hideSet")),
+             {"star": _отрезок(т["star"], "let _hidT = ", "\n") + "\n" + "\n".join(_функция(т["star"], n) for n in ("appStart", "appOut", "hideTell", "hideSet")),
               "пуск": re.search(r"^try\{ .*setTimeout\(callInit, 1500\);.*$", т["star"], re.M).group(0),
               "проба": "\n".join(_функция(проба, n) for n in ("enter", "session", "leave", "renew"))
               + "\n" + _отрезок(проба, "const feel = ", "\n") + "\nthis.feel = feel;",

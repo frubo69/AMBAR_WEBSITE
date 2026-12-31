@@ -4237,10 +4237,11 @@ async def handle_owner_panic(request):
     on = body.get("on", True) is not False
     # Первым делом — запись, что человек спрятан: чат чистится не мгновенно, а бот
     # с этой минуты не должен ни звонить, ни писать о сообщениях (call_routes.hidden).
-    try:
-        await db.panic_set(f"star:{oid}", on, datetime.now(timezone.utc).isoformat(), {"kind": "star"})
-    except Exception as e:
-        log.error(f"[owner] штора не записана: {e}")
+    # Не записалось — ответ с ошибкой, и страница скажет ещё раз (hideTell).
+    новое = await db.panic_set(f"star:{oid}", on, datetime.now(timezone.utc).isoformat(), {"kind": "star"},
+                               str(body.get("press") or "")[:40])
+    if on and not новое:                     # повтор: чат уже чистят
+        return web.json_response({"ok": True}, headers=CORS_HEADERS)
     if not on:
         await _cover_drop(oid)
         log.info(f"[owner] штора снята у {oid}")
@@ -4254,6 +4255,8 @@ async def handle_owner_panic(request):
     # Второй заход — всё, что ниже прикрытия, диапазоном номеров. Это ловит
     # то, чего в реестре не было. Ответ не ждёт: панель уже спряталась.
     try:
+        if not await db.panic_get(f"star:{oid}"):
+            await _cover_drop(oid)           # вышел раньше, чем чат дочистился: прикрывать уже нечего
         cover = await db.get_cover_msg_id(int(oid))
         if cover:
             async def _below():

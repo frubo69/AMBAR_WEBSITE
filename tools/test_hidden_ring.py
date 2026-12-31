@@ -15,6 +15,9 @@
      база не ответила; телеграм не стирает; айфон не отозвался.
   Д. Сама штора: старший записан раньше, чем чистится чат; быстрый выход оператора не оставляет его спрятанным, а
      повторный — ничего не делает.
+     Страница говорит о шторе, пока ей не ответят, и одно нажатие приходит не раз — в том числе всё разом, когда
+     вернулась сеть. Сделано оно один раз: чат, прикрытие, тревога. Кого с тех пор вернули или кто вышел сам, того
+     запоздалый запрос не прячет, а новое нажатие — прячет.
   Е. Чуткость: порчи всего перечисленного. Поймана — только провалом пункта, а не тем, что прогон упал.
 
 Чаты сотрудников спрашивают о шторе той же проверкой — tools/test_team_api.py, часть Л.
@@ -182,13 +185,26 @@ class База:
         return self._б[k]
 
 
+class Штора:
+    """Запись о шторе — тоже не мгновенно: запросы, пришедшие разом, встречаются посреди дела."""
+    def __init__(self, полка):
+        self._полка = полка
+
+    def __getattr__(self, k):
+        async def позже(*a, **kw):
+            await asyncio.sleep(0.01)
+            return await getattr(self._полка, k)(*a, **kw)
+        return позже
+
+
 class Запрос(dict):
-    def __init__(self, on, **k):
+    def __init__(self, on, press=None, **k):
         super().__init__(**k)
-        self._on, self.headers, self.method, self.query = on, {}, "POST", {}
+        self._тело = {"on": on} if press is None else {"on": on, "press": press}       # без номера — страница прежней версии
+        self.headers, self.method, self.query = {}, "POST", {}
 
     async def json(self):
-        return {"on": self._on}
+        return self._тело
 
 
 def _без_входа(ручка):
@@ -201,14 +217,14 @@ def _без_входа(ручка):
         ручка = внутри
 
 
-async def штора(кто, on):
+async def штора(кто, on, press=None):
     """Настоящая ручка скрытого режима того приложения, в котором человек сидит."""
     я = КТО[кто][3]
     if кто == "водитель":
-        return await _без_входа(driver_routes.handle_panic)(Запрос(on, driver=я))
+        return await _без_входа(driver_routes.handle_panic)(Запрос(on, press, driver=я))
     if кто == "старший":
-        return await _без_входа(owner_routes.handle_owner_panic)(Запрос(on, owner_id=я))
-    return await _без_входа(operator_routes.handle_op_panic)(Запрос(on, op_user=я))
+        return await _без_входа(owner_routes.handle_owner_panic)(Запрос(on, press, owner_id=я))
+    return await _без_входа(operator_routes.handle_op_panic)(Запрос(on, press, op_user=я))
 
 
 def человек(key, имя, вид, native=False):
@@ -431,30 +447,127 @@ async def айфон(спрятан):
     return {"первая": r["карточки"][:1], "след": r["след"], "звонящему": видит(p)[-1]}
 
 
-async def старший_прячется(база_упала=False):
-    """В чате три записанных сообщения, телеграм стирает каждое по секунде."""
+async def _работа(кто, сколько=3):
+    """В чате записанные рабочие сообщения, и телеграм стирает каждое по секунде."""
+    _, чат, бот, _ = КТО[кто]
     СТОИТ.update(deleteMessage=1.0)
-    for i in range(3):
-        await api_server.tg_send(Т_STAR, 700002, f"Выручка {i}")
-    настоящая = db.panic_set
-    if база_упала:
-        async def сбой(*_a, **_k):
-            raise RuntimeError("база не ответила")
-        db.panic_set = сбой
-    try:
-        дело = asyncio.ensure_future(штора("старший", True))
-        await asyncio.sleep(0.4)
-        сразу = (await cr.hidden("star:700002"), sum("Выручка" in т for т in ЧАТЫ[(Т_STAR, 700002)].values()))
-        await дело
-        await asyncio.sleep(5)
-    finally:
-        db.panic_set = настоящая
-    чат = [т.split("\n")[0][:12] for т in ЧАТЫ[(Т_STAR, 700002)].values()]
-    спрятан = await cr.hidden("star:700002")
+    for i in range(сколько):
+        await api_server.tg_send(бот, чат, f"Работа {i}")
+
+
+def _чат(кто):
+    """Что в чате: рабочие сообщения — как есть, остальное там — прикрытие."""
+    _, чат, бот, _ = КТО[кто]
+    return [т if т.startswith("Работа") else "игра" for т in ЧАТЫ.get((бот, чат), {}).values()]
+
+
+async def старший_прячется():
+    await _работа("старший")
+    дело = asyncio.ensure_future(штора("старший", True))
+    await asyncio.sleep(0.4)
+    сразу = (await cr.hidden("star:700002"), len(_чат("старший")))
+    await дело
+    await asyncio.sleep(5)
+    чат, спрятан = _чат("старший"), await cr.hidden("star:700002")
     await штора("старший", False)
     await asyncio.sleep(5)
-    return {"сразу": сразу, "в чате игра": len(чат) == 1 and "Выручка" not in чат[0], "спрятан": спрятан,
-            "вышел": await cr.hidden("star:700002"), "после выхода": len(ЧАТЫ[(Т_STAR, 700002)])}
+    return {"сразу": сразу, "в чате": чат, "спрятан": спрятан,
+            "вышел": await cr.hidden("star:700002"), "после выхода": _чат("старший")}
+
+
+async def старший_передумал():
+    """Вышел, пока чат ещё чистится, и тут же пришло новое рабочее сообщение."""
+    await _работа("старший")
+    дело = asyncio.ensure_future(штора("старший", True))
+    await asyncio.sleep(0.5)
+    await штора("старший", False)
+    await api_server.tg_send(Т_STAR, 700002, "Работа после выхода")
+    await дело
+    await asyncio.sleep(20)
+    return {"спрятан": await cr.hidden("star:700002"), "в чате": _чат("старший"), "помним прикрытие": await db.get_cover_msg_id(700002)}
+
+
+async def _с_ответом(дело):
+    """Чем кончилась ручка: код ответа, а упала — 500, как скажет веб-сервер."""
+    try:
+        return (await дело).status
+    except Exception:                                               # noqa: BLE001
+        return 500
+
+
+async def старший_без_базы():
+    """Запись о шторе не вышла — страница не должна счесть, что сервер знает; повторила — всё сделано."""
+    await _работа("старший")
+    итог, настоящая = [], db.panic_set
+
+    async def сбой(*_a, **_k):
+        raise RuntimeError("база не ответила")
+    for on in (True, False):
+        db.panic_set = сбой
+        try:
+            ответ = await _с_ответом(штора("старший", on, "н1" if on else ""))
+        finally:
+            db.panic_set = настоящая
+        снова = await _с_ответом(штора("старший", on, "н1" if on else ""))
+        await asyncio.sleep(5)
+        итог.append([ответ, снова, await cr.hidden("star:700002"), _чат("старший")])
+    return итог
+
+
+ТРЕВОГА = {"водитель": ("ЭКСТРЕННАЯ СИТУАЦИЯ", "Скрытый режим снят"), "оператор": ("скрыл приложение", "снова на связи")}
+
+
+async def _дела(кто):
+    """Спрятан ли, что в чате, сколько прикрытий туда клали, сколько раз владельцу сказали «спрятался» и «вышел»."""
+    ключ, чат, бот, _ = КТО[кто]
+    клали = sum(x[1] == "послал" and x[2:4] == (бот, чат) and not x[4].startswith("Работа") for x in ЛЕНТА)
+    return [await cr.hidden(ключ), _чат(кто), клали] + [_заметки(с) for с in ТРЕВОГА.get(кто, ())]
+
+
+async def повторы(кто):
+    """Сеть вернулась, и три запроса об одном нажатии пришли разом; потом ещё два."""
+    await _работа(кто)
+    db._db.panic = Штора(db._db.panic)
+    ответы = await asyncio.gather(*(_с_ответом(штора(кто, True, "н1")) for _ in range(3)))
+    for пауза in (10, 60):
+        await asyncio.sleep(пауза)
+        ответы.append(await _с_ответом(штора(кто, True, "н1")))
+    await asyncio.sleep(20)
+    return [ответы, await _дела(кто)]
+
+
+async def вернули(кто):
+    """Человека вернули, а запрос о прежнем нажатии пришёл ещё раз; потом он спрятался снова."""
+    await _работа(кто)
+    await _с_ответом(штора(кто, True, "н1"))
+    await asyncio.sleep(20)
+    if кто == "водитель":
+        await operator_routes.drv_panic("Артём", False, "Олеся")
+    else:
+        await штора(кто, False)
+    await _с_ответом(штора(кто, True, "н1"))
+    await asyncio.sleep(20)
+    вернулся = await _дела(кто)
+    await _с_ответом(штора(кто, True, "н2"))
+    await asyncio.sleep(20)
+    return [вернулся, await _дела(кто)]
+
+
+async def опоздал(кто):
+    """«Спрятался» застрял в сети, и первым пришёл выход."""
+    await _работа(кто)
+    await _с_ответом(штора(кто, False, "н1"))
+    await _с_ответом(штора(кто, True, "н1"))
+    await asyncio.sleep(20)
+    return await _дела(кто)
+
+
+async def без_номера(кто):
+    """Страница прежней версии номера не шлёт: каждый её запрос — новый."""
+    for _ in range(2):
+        await штора(кто, True)
+        await asyncio.sleep(20)
+    return (await _дела(кто))[3]
 
 
 def _заметки(слова):
@@ -469,7 +582,8 @@ async def оператор_прячется(быстро, раз=1):
     дело = asyncio.ensure_future(штора("оператор", True))
     await asyncio.sleep(0.5 if быстро else 20)
     прятался, прикрыт = await cr.hidden("op:Олеся"), len(ЧАТЫ[(Т_ОПЕР, 700501)])
-    ответы = [(await штора("оператор", False)).status for _ in range(раз)]
+    db._db.panic = Штора(db._db.panic)
+    ответы = await asyncio.gather(*(_с_ответом(штора("оператор", False)) for _ in range(раз)))
     await дело
     await asyncio.sleep(20)
     return {"прятался": прятался, "прикрытие": прикрыт if not быстро else None, "спрятан": await cr.hidden("op:Олеся"),
@@ -546,16 +660,27 @@ def прогон():
        {"первая": [], "след": [], "звонящему": (94.0, {"t": "end", "why": "no_answer", "say": ""})})
 
     eq("Д старший: спрятан раньше, чем стёрто первое сообщение; вышел — не спрятан", играть(старший_прячется),
-       {"сразу": (True, 3), "в чате игра": True, "спрятан": True, "вышел": False, "после выхода": 0})
-    eq("Д старший: запись не вышла — чат всё равно вычищен и прикрыт", играть(lambda: старший_прячется(True)),
-       {"сразу": (False, 3), "в чате игра": True, "спрятан": False, "вышел": False, "после выхода": 0})
+       {"сразу": (True, 3), "в чате": ["игра"], "спрятан": True, "вышел": False, "после выхода": []})
+    eq("Д старший вышел, пока чат чистился: прикрытия нет, новое сообщение цело", играть(старший_передумал),
+       {"спрятан": False, "в чате": ["Работа после выхода"], "помним прикрытие": None})
+    eq("Д старший: запись не вышла — отвечаем ошибкой, а повтор делает всё", играть(старший_без_базы),
+       [[500, 200, True, ["игра"]], [500, 200, False, []]])
     eq("Д оператор: спрятался и вышел", играть(lambda: оператор_прячется(False)),
        {"прятался": True, "прикрытие": 1, "спрятан": False, "в чате": 0, "владельцу": [1, 1], "ответы": [200]})
     eq("Д оператор вышел, пока чат чистился: не спрятан, прикрытия нет", играть(lambda: оператор_прячется(True)),
        {"прятался": True, "прикрытие": None, "спрятан": False, "в чате": 0, "владельцу": [1, 1], "ответы": [200]})
-    eq("Д оператор сказал о выходе трижды: владельцу — один раз", играть(lambda: оператор_прячется(False, 3)),
+    eq("Д оператор сказал о выходе трижды разом: владельцу — один раз", играть(lambda: оператор_прячется(False, 3)),
        {"прятался": True, "прикрытие": 1, "спрятан": False, "в чате": 0, "владельцу": [1, 1], "ответы": [200] * 3})
     eq("Д планшет: чужая штора его не прячет, своя прячет, вышел — нет", играть(планшет), [False, True, False])
+    for к, раз, снова, рано in (("водитель", [1, 0], [2, 1], [0, 1]), ("оператор", [1, 0], [2, 1], [0, 0]), ("старший", [], [], [])):
+        eq(f"Д {к}, одно нажатие пять раз, из них три разом: чат, прикрытие и тревога — по одному разу", играть(lambda к=к: повторы(к)),
+           [[200] * 5, [True, ["игра"], 1] + раз])
+        eq(f"Д {к} вернулся: прежнее нажатие его не прячет, новое — прячет", играть(lambda к=к: вернули(к)),
+           [[False, [], 1] + [min(x, 1) for x in снова], [True, ["игра"], 2] + снова])
+        eq(f"Д {к} вышел раньше, чем дошло «спрятался»: не прячем, чат не трогаем", играть(lambda к=к: опоздал(к)),
+           [False, ["Работа 0", "Работа 1", "Работа 2"], 0] + рано)
+    for к in ТРЕВОГА:
+        eq(f"Д {к}, страница прежней версии, без номера: каждый запрос — новый", играть(lambda к=к: без_номера(к)), 2)
     signal.alarm(0)
 
 
@@ -567,7 +692,18 @@ def прогон():
                 await asyncio.sleep(RING_STEP if посланные else HUSH_STEP)
                 continue
 '''
-ЗАПИСЬ = '''        await db.panic_set(f"star:{oid}", on, datetime.now(timezone.utc).isoformat(), {"kind": "star"})
+ЗАПИСЬ = '''    новое = await db.panic_set(f"star:{oid}", on, datetime.now(timezone.utc).isoformat(), {"kind": "star"},
+                               str(body.get("press") or "")[:40])
+'''
+ВЫШЕЛ = '''        if not await db.panic_get(f"star:{oid}"):
+            await _cover_drop(oid)           # вышел раньше, чем чат дочистился: прикрывать уже нечего
+'''
+СВЕРКА = '''    try:
+        await db.panic.replace_one(
+            {"_id": driver, **({"press": {"$ne": press}} if press else {})},
+'''
+ОПЕР = '''    if not await db.panic_set(op_route.panic_key(name), on, now.isoformat(), мета,
+                              str(body.get("press") or "")[:40]):
 '''
 ПОРЧИ = [
     ("бот звонит спрятавшемуся", З, "    try:\n        if kind == \"op\":\n            import op_route\n", "    return False\n    try:\n        if kind == \"op\":\n            import op_route\n"),
@@ -598,18 +734,36 @@ def прогон():
     ("база: штора чата — и снятая тоже", Б, "find_one({\"on\": True, \"chat_id\": int(chat_id)})", "find_one({\"chat_id\": int(chat_id)})"),
     ("база: штора чата — чья угодно", Б, "find_one({\"on\": True, \"chat_id\": int(chat_id)})", "find_one({\"on\": True})"),
     ("база: прикрытие ложится и вышедшему", Б, "update_one({\"_id\": who, \"on\": True}, {\"$set\": {\"cover_msg\"", "update_one({\"_id\": who}, {\"$set\": {\"cover_msg\""),
-    ("старший не записан", С, ЗАПИСЬ, "        pass\n"),
-    ("старший записан, а выход — нет", С, ЗАПИСЬ, "        if on:\n    " + ЗАПИСЬ),
+    ("база: номер нажатия не сверяем", Б, "{\"press\": {\"$ne\": press}} if press else {}", "{}"),
+    ("база: сверяем номер отдельно от записи", Б, СВЕРКА, "    if press and ((await db.panic.find_one({\"_id\": driver})) or {}).get(\"press\") == press:\n        return False\n"
+     "    try:\n        await db.panic.replace_one(\n            {\"_id\": driver},\n"),
+    ("база: номер не записываем", Б, "**(meta or {}), **номер}", "**(meta or {})}"),
+    ("база: повтор — сбой, а не «уже знаю»", Б, "    except DuplicateKeyError:      # запись есть", "    except KeyError:      # запись есть"),
+    ("база: повтор — новость", Б, "и номер в ней этот же\n        return False", "и номер в ней этот же\n        return True"),
+    ("база: выход номера не помнит", Б, "\"off_at\": at, **номер}", "\"off_at\": at}"),
+    ("база: вышел раньше, чем спрятался, — не помним", Б, "upsert=bool(press))", "upsert=False)"),
+    ("база: любой выход — новость", Б, "    return bool((было or {}).get(\"on\"))".replace("    return", "        return", 1), "        return True"),
+    ("старший не записан", С, ЗАПИСЬ, "    новое = True\n"),
+    ("старший записан, а выход — нет", С, ЗАПИСЬ, "    новое = not on or " + ЗАПИСЬ.split(" = ", 1)[1]),
+    ("старший: номер не читаем", С, ЗАПИСЬ, ЗАПИСЬ.replace("str(body.get(\"press\") or \"\")[:40]", "\"\"")),
+    ("старший: повтор — всё заново", С, "    if on and not новое:                     # повтор", "    if False:                     # повтор"),
+    ("старший: запись не вышла, а ответили «готово»", С, ЗАПИСЬ, "    try:\n    " + ЗАПИСЬ.replace("\n  ", "\n      ") + "    except Exception:\n        новое = True\n"),
+    ("старший: прикрытие вышедшего остаётся", С, ВЫШЕЛ, ""),
+    ("старший: вышедшему стираем новое", С, ВЫШЕЛ + "        cover = await db.get_cover_msg_id(int(oid))\n", "        cover = await db.get_cover_msg_id(int(oid))\n" + ВЫШЕЛ),
     ("старший записан после чистки", С, "        n = await owner_sweep.wipe_chat(int(oid))\n        log.warning(f\"[owner] штора",
      "        await db.panic_set(f\"star:{oid}\", False, '')\n        n = await owner_sweep.wipe_chat(int(oid))\n        await db.panic_set(f\"star:{oid}\", True, '')\n        log.warning(f\"[owner] штора"),
-    ("запись не вышла — чат не чистим", С, "    except Exception as e:\n        log.error(f\"[owner] штора не записана: {e}\")", "    except Exception:\n        return web.json_response({\"ok\": True})"),
     ("оператор: прикрытие снова прячет вышедшего", О, "if mid and not await db.panic_cover(op_route.panic_key(name), mid):",
      "if mid and await db.panic_set(op_route.panic_key(name), True, now.isoformat(), {**мета, \"cover_msg\": mid}):"),
     ("оператор: прикрытие вышедшего остаётся", О, "                await tg_delete(OPERATOR_BOT_TOKEN, chat, mid)\n", "                pass\n"),
     ("оператор: номер прикрытия не запомнили", О, "not await db.panic_cover(op_route.panic_key(name), mid)", "not await db.panic_get(op_route.panic_key(name))"),
-    ("оператор: повторный выход — снова владельцу", О, "    if not on and not await db.panic_get(op_route.panic_key(name)):\n        return web.json_response({\"ok\": True}, headers=CORS_HEADERS)\n", ""),
-    ("оператор: спрятаться нельзя", О, "    if not on and not await db.panic_get(op_route.panic_key(name)):\n", "    if not await db.panic_get(op_route.panic_key(name)):\n"),
-    ("водитель: штора не записана", В, "    await db.panic_set(me[\"name\"], on, now.isoformat(),", "    await db.panic_set(\"_\" + me[\"name\"], on, now.isoformat(),"),
+    ("оператор: повторный выход — снова владельцу", О, ОПЕР, ОПЕР.replace("if not await", "if on > await")),
+    ("оператор: повтор «спрятался» — всё заново", О, ОПЕР, ОПЕР.replace("if not await", "if not on and not await").replace("):\n", "):\n")),
+    ("оператор: спрятаться нельзя", О, ОПЕР, ОПЕР.replace("if not await", "if on or not await")),
+    ("оператор: номер не читаем", О, ОПЕР, ОПЕР.replace("str(body.get(\"press\") or \"\")[:40]", "\"\"")),
+    ("водитель: штора не записана", В, "    новое = await db.panic_set(me[\"name\"], on, now.isoformat(),", "    новое = await db.panic_set(\"_\" + me[\"name\"], on, now.isoformat(),"),
+    ("водитель: номер не читаем", В, "str(body.get(\"press\") or \"\")[:40])", "\"\")"),
+    ("водитель: повтор — снова тревога", В, "    if on and not новое:\n", "    if False:\n"),
+    ("водитель: о выходе без записи владельцу ни слова", В, "    if on and not новое:\n", "    if not новое:\n"),
 ]
 
 

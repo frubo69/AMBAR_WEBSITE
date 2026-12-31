@@ -335,16 +335,27 @@ async def order_mark_arrived(oid: str, name: str, at: str) -> bool:
 # доставки. Состояние держим на сервере, а не только в телефоне: снаружи должно
 # быть видно, что человек в беде, а само приложение может быть закрыто,
 # переустановлено или разряжено.
-async def panic_set(driver: str, on: bool, at, meta: dict = None) -> None:
+async def panic_set(driver: str, on: bool, at, meta: dict = None, press: str = "") -> bool:
+    """False — сервер это уже знал: такое нажатие приходило или штора и так снята.
+
+    press — номер нажатия «спрятаться». Страница повторяет запрос, пока не
+    услышит ответ, и номер у повторов один. Он остаётся в записи и после выхода:
+    запрос, застрявший в сети, не спрячет того, кто уже вышел. Проверка и запись —
+    одно действие: сеть вернулась, и повторы приходят разом."""
     db = _db_or_none()
-    if db is None: return
-    if on:
+    if db is None: return True
+    номер = {"press": press} if press else {}
+    if not on:
+        было = await db.panic.find_one_and_update(
+            {"_id": driver}, {"$set": {"on": False, "off_at": at, **номер}}, upsert=bool(press))
+        return bool((было or {}).get("on"))
+    try:
         await db.panic.replace_one(
-            {"_id": driver}, {"_id": driver, "on": True, "at": at, **(meta or {})},
-            upsert=True)
-    else:
-        await db.panic.update_one({"_id": driver},
-                                  {"$set": {"on": False, "off_at": at}})
+            {"_id": driver, **({"press": {"$ne": press}} if press else {})},
+            {"_id": driver, "on": True, "at": at, **(meta or {}), **номер}, upsert=True)
+    except DuplicateKeyError:      # запись есть, и номер в ней этот же
+        return False
+    return True
 
 
 async def panic_get(driver: str) -> dict | None:

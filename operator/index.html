@@ -2668,11 +2668,12 @@ html.kb body{padding-bottom:40vh}
 const tg = window.Telegram && window.Telegram.WebApp;
 // Штора переживает перезапуск приложения: флаг лежит рядом, а состояние — на
 // сервере. Свернуть телеграм и открыть заново — не способ её снять.
-// «0» — вышли, а сервер этого ещё не подтвердил: говорим ещё раз (panicTell).
+// «0» — вышли, а сервер этого ещё не подтвердил; номер нажатия — не подтвердил,
+// что спрятались. И о том, и о другом говорим ещё раз (panicTell).
 try{
-  const штора = localStorage.getItem('ambar_op_panic');
+  const штора = localStorage.getItem('ambar_op_panic'), сказать = штора === '0' || штора === '1' && localStorage.getItem('ambar_op_panic_press');
   if(штора === '1') document.addEventListener('DOMContentLoaded', () => { try{ PANIC = true; paintPanic(); }catch(e){} });
-  else if(штора === '0') document.addEventListener('DOMContentLoaded', () => { panicTell(false); });
+  if(сказать) document.addEventListener('DOMContentLoaded', () => { panicTell(штора === '1'); });
 }catch(e){}
 try{
   tg.ready(); tg.expand();
@@ -7441,7 +7442,10 @@ function pncKnobReset(){
 // Включение и выключение — одна дорога, разница только в направлении.
 async function panicSet(on){
   PANIC = on;
-  try{ localStorage.setItem('ambar_op_panic', on ? '1' : '0'); }catch(e){}
+  try{
+    localStorage.setItem('ambar_op_panic', on ? '1' : '0');
+    if(on) localStorage.setItem('ambar_op_panic_press', Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+  }catch(e){}
   paintPanic();
   // Запрос уходит следом и молча: если сеть подведёт, маскировка всё равно уже
   // на экране — она важнее записи в базе.
@@ -7452,15 +7456,24 @@ async function panicSet(on){
   if(!on) setTimeout(() => location.reload(), 120);
 }
 
-// О выходе сервер обязан узнать: пока человек для него спрятан, бот ему не
-// звонит и не пишет, а заказы уходят соседу. Запрос может и не дойти — нет
-// сети, вход старше суток, — поэтому «0» лежит в памяти телефона, пока сервер
-// не подтвердил, и при открытии панели говорим о выходе ещё раз.
+// О шторе сервер обязан узнать. Не знает, что опустили, — бот звонит и пишет
+// поверх игры, а заказы идут сюда же; не знает, что подняли, — бот молчит, а
+// заказы уходят соседу. Запрос может и не дойти — нет сети, вход старше суток, —
+// поэтому номер нажатия и «0» лежат в памяти телефона, пока сервер не подтвердит,
+// а говорим каждые десять секунд и при открытии панели. Номер у повторов один:
+// чат сервер второй раз не чистит и владельцу второй раз не пишет.
+let _pncT = null;
 async function panicTell(on){
+  clearTimeout(_pncT);
+  let press = ''; try{ press = localStorage.getItem('ambar_op_panic_press') || ''; }catch(e){}
+  _pncT = setTimeout(() => panicTell(on), 10000);      // сразу, а не по отказу: ответа может не быть вовсе
   try{
-    await opApi.opFetch('/api/operator/panic', {method:'POST', body:{on}});
-    if(!on && localStorage.getItem('ambar_op_panic') === '0') localStorage.removeItem('ambar_op_panic');
-  }catch(e){}
+    await opApi.opFetch('/api/operator/panic', {method:'POST', body:{on, press}});
+    if(on !== PANIC) return;                           // пока ответ ехал, штору подняли или опустили снова
+    clearTimeout(_pncT);
+    localStorage.removeItem('ambar_op_panic_press');
+    if(!on) localStorage.removeItem('ambar_op_panic');
+  }catch(e){ if(e && e.status === 403) clearTimeout(_pncT); }      // тест-режим: сколько ни говори, ответ тот же
 }
 
 function paintPanic(){

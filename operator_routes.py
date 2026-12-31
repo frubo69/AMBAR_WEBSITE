@@ -4309,12 +4309,11 @@ async def handle_op_panic(request):
     районы = [s["district"] for s in _staff_mod.DISTRICT_STAFF if s["operator"] == name]
     мета = {"chat_id": chat, "districts": районы, "kind": "operator"}
 
-    # Страница говорит о выходе, пока ей не ответят (panicTell). Второй раз тот же
-    # выход ничего не значит: заказы уже вернули, владельцу уже сказали.
-    if not on and not await db.panic_get(op_route.panic_key(name)):
+    # Страница говорит о шторе, пока ей не ответят (panicTell). Второй раз то же
+    # самое ничего не значит: чат уже чистят, заказы вернули, владелец знает.
+    if not await db.panic_set(op_route.panic_key(name), on, now.isoformat(), мета,
+                              str(body.get("press") or "")[:40]):
         return web.json_response({"ok": True}, headers=CORS_HEADERS)
-
-    await db.panic_set(op_route.panic_key(name), on, now.isoformat(), мета)
     log.warning(f"[pos] {name}: скрытый режим {'ВКЛЮЧЁН' if on else 'снят'}")
 
     вернули = []

@@ -4723,9 +4723,10 @@ function toast(msg, kind){
 async function boot(){
   // Скрытый режим рисуем до того, как о чём-то спросим сервер: между запуском
   // и ответом — полсекунды, и все полсекунды на экране был бы список заказов.
-  try{ PANIC = localStorage.getItem('ambar_panic') === '1'; }catch(e){}
+  try{ PANIC = localStorage.getItem('ambar_panic') === '1'; PNC_SAY = PANIC && localStorage.getItem('ambar_panic_press') || ''; }catch(e){}
   if(PANIC || GONE) paintPanic();
   if(GONE && !await goneBack()) return;
+  if(PNC_SAY) panicTell(true);
   // Бывшего узнаём, не дожидаясь телеграма: о геопозиции он отвечает до пяти
   // секунд, и всё это время на экране стояла бы рамка приложения.
   drvApi.drvFetch('/api/driver/ping').catch(e => { if(isGone(e)) goneSet(); });
@@ -4734,6 +4735,7 @@ async function boot(){
   // Заодно говорим серверу, что у нас с геопозицией: версия телеграма живёт
   // на телефоне, и без этого причина «точка не уходит» остаётся догадкой.
   const geoCan = !!(await geoReady());
+  const знает = PANIC && !PNC_SAY;      // сервер о шторе знал, когда его спросили
   try{
     r = await drvApi.drvFetch('/api/driver/ping', {params:{
       v: tg.version || '?',
@@ -4751,8 +4753,9 @@ async function boot(){
     const t = document.querySelector('.tb[data-tab="supply"]'); if(t) t.hidden = true;
   }
   // Последнее слово за сервером: телефон могли перезагрузить, а память вкладки
-  // очистить — режим от этого не заканчивается.
-  if(!!r.panic !== PANIC){
+  // очистить — режим от этого не заканчивается. Но «не спрятан» от того, кто о
+  // шторе ещё не знал, — не слово: игра остаётся, а сказать ему — дело panicTell.
+  if(r.panic ? !PANIC : PANIC && знает){
     PANIC = !!r.panic;
     try{ localStorage.setItem('ambar_panic', PANIC ? '1' : '0'); }catch(e){}
     paintPanic();
@@ -4773,7 +4776,6 @@ async function boot(){
   // Пять секунд, а не сорок пять: заказ должен появляться на экране почти сразу,
   // как его назначили. Спящую вкладку не опрашиваем — телефон в кармане.
   setInterval(()=>{ if(!document.hidden && !PANIC && !LOCKED) load(); }, 5000);
-  setInterval(panicWatch, 10000);
   // Смена и трансляция — раз в полминуты: если трансляция погасла, экран
   // должен закрыться сам, а не ждать, пока водитель что-нибудь нажмёт.
   setInterval(()=>{ if(!document.hidden && !PANIC && !LOCKED && (TAB === 'shift' || document.getElementById('shScr').classList.contains('show'))) shLoad(); }, 5000);
@@ -4820,7 +4822,7 @@ function goneSet(){
   GONE = LOCKED = true;
   let kept = false;
   try{
-    ['ambar_panic', 'drv_test', CAR_SHOT_KEY, XP_DRAFT_KEY, 'ambar_map'].forEach(k => localStorage.removeItem(k));
+    ['ambar_panic', 'ambar_panic_press', 'drv_test', CAR_SHOT_KEY, XP_DRAFT_KEY, 'ambar_map'].forEach(k => localStorage.removeItem(k));
     ['ambar_call_fav', 'ambar_call_quick', 'ambar_call_seen'].forEach(k => localStorage.removeItem(k));   // с кем созванивался
     localStorage.setItem('ambar_gone', '1');
     kept = localStorage.getItem('ambar_gone') === '1';
@@ -4985,7 +4987,9 @@ async function load(){
     // Штору мог опустить старший с планшета. Узнаём об этом здесь, а не только
     // при запуске: между «включил» и «увидел» не должно быть перезапуска
     // приложения — в такую минуту его никто не делает.
-    if(!!o.panic !== PANIC){ panicRemote(!!o.panic); return; }
+    // Спрятался сам, пока ответ ехал, — он из времени до шторы: снимать её нечем.
+    if(PANIC) return;
+    if(o.panic){ panicRemote(true); return; }
     // Расходы изменились (сохранили, отклонили, оператор отметил питание) —
     // наличные пересчитываем сразу, не дожидаясь своего темпа.
     const подпись = JSON.stringify([(e.extras || []).map(x => [x.id, x.amount, EXP_ST(x)]), e.working]);
@@ -14097,6 +14101,14 @@ const CANCEL_REASONS = ['Клиент отказался', 'Клиент не о
 // человек рядом, а не программист.
 let PANIC = false, _pncTaps = [];
 
+// Номер нажатия «спрятаться», на которое сервер ещё не ответил. Лежит и в памяти
+// телефона: страницу могут закрыть раньше, чем появится сеть. Пусто — он знает.
+let PNC_SAY = '', _pncT = null;
+function pncSay(id){
+  PNC_SAY = id;
+  try{ if(id) localStorage.setItem('ambar_panic_press', id); else localStorage.removeItem('ambar_panic_press'); }catch(e){}
+}
+
 // Тройное касание по имени. Считаем только быстрые серии: касания, разнесённые
 // на секунды, — это обычные промахи по шапке.
 function pncTap(){
@@ -14139,24 +14151,42 @@ function panicRemote(on){
 
 // Пока штора опущена, приложение молчит — и не узнало бы, что её сняли. Один
 // тихий вопрос в десять секунд: он невидим на экране, а выйти из режима,
-// который включил другой человек, иначе нечем.
+// который включил другой человек, иначе нечем. Пока сервер о шторе не знает,
+// спрашивать его рано: он ответил бы «не спрятан» (panicTell).
 async function panicWatch(){
-  if(!PANIC || document.hidden) return;
+  if(!PANIC || PNC_SAY || document.hidden) return;
   try{
     const r = await drvApi.drvFetch('/api/driver/ping');
     if(!r.panic) panicRemote(false);
   }catch(e){ if(isGone(e)) goneSet(); }
+}
+setInterval(panicWatch, 10000);
+
+// Сказать серверу о шторе. «Спрятался» может и не дойти — нет сети, вход старше
+// суток, — и тогда о тревоге не знает никто, а бот пишет в чат. Поэтому говорим,
+// пока он не ответит: каждые десять секунд и при новом открытии. Номер у повторов
+// один: второй раз сервер тревогу не поднимет и того, кого вернули, не спрячет.
+async function panicTell(on){
+  const press = PNC_SAY;
+  clearTimeout(_pncT);
+  if(on) _pncT = setTimeout(() => panicTell(true), 10000);      // сразу, а не по отказу: ответа может не быть вовсе
+  else pncSay('');
+  try{
+    await drvApi.drvFetch('/api/driver/panic', {method:'POST', body:{on, press}});
+    if(PNC_SAY !== press) return;                    // пока ответ ехал, вышли или спрятались снова
+    clearTimeout(_pncT); pncSay('');
+  }catch(e){ if(isGone(e)){ clearTimeout(_pncT); goneSet(); } }
 }
 
 // Включение и выключение — одна дорога, разница только в направлении.
 async function panicSet(on){
   PANIC = on;
   try{ localStorage.setItem('ambar_panic', on ? '1' : '0'); }catch(e){}
+  if(on) pncSay(Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
   paintPanic();
   // Запрос уходит следом и молча: если сеть подведёт, маскировка всё равно уже
   // на экране — она важнее записи в базе.
-  try{ await drvApi.drvFetch('/api/driver/panic', {method:'POST', body:{on}}); }
-  catch(e){}
+  await panicTell(on);
   // Выйдя из режима, поднимаем приложение заново. В скрытом режиме оно ничего
   // не грузило и не опрашивало, и оживлять его по частям — верный способ
   // забыть одну из частей.

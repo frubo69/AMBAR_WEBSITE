@@ -417,6 +417,9 @@
   };
 
   AmbarCall.prototype._onMessage = function (m) {
+    // Пропуск к ретранслятору живёт десять минут, а соединение с сервером — сутками. Поэтому он
+    // приезжает не только при входе, но и с каждым звонком: берём последний.
+    if (m.ice && m.ice.length) this.ice = m.ice;
     switch (m.t) {
       case 'ready':
         this._retry = 0;
@@ -425,7 +428,6 @@
         this.roster = m.roster || [];
         this.recent = m.recent || [];
         this.defaultTarget = m.peer || '';
-        if (m.ice && m.ice.length) this.ice = m.ice;
         this._emit('ready', m);
         break;
 
@@ -1479,5 +1481,317 @@
   // только тех кандидатов, которые действительно могли выпасть.
   AmbarCall.EMOJI = СМАЙЛЫ;
 
-  window.AmbarCall = AmbarCall;
+
+  // ── приложение STAR на айфоне ────────────────────────────────────────────
+  //
+  // Внутри приложения звонит не страница, а само приложение: оно держит соединение с сервером,
+  // микрофон, камеру и системный экран звонка — и на заблокированном телефоне тоже, куда страницу
+  // система не пускает. Странице остаётся то же, что и раньше: рисовать и нажимать. Поэтому здесь —
+  // та же поверхность, что у AmbarCall: те же поля, действия и события, только за ними мост
+  // window.AmbarNative, а не сокет и WebRTC.
+  //
+  // Правда о звонке — у приложения. Страница спит, пока телефон в кармане, и просыпается посреди
+  // чужой истории: тогда приложение присылает полный снимок (sync), а мы досылаем экрану те события,
+  // которые он проспал.
+  function мост() {
+    var n = window.AmbarNative;
+    return n && n.v && n.caps && n.caps.indexOf('calls') >= 0 ? n : null;
+  }
+
+  function NativeCall(opts) {
+    this.api = (opts.api || location.origin).replace(/\/$/, '');
+    this.initData = opts.initData || '';
+    this.as = opts.as || '';
+    this.on = opts.on || function () {};
+
+    this.native = true;
+    this.ws = null;          // связь с сервером держит приложение; здесь — только жива ли она
+    this.stream = this.cam = this.remote = null;      // звук и кадры в страницу не попадают
+    this.facing = 'user';
+    this.video = false;
+    this.camOk = false;
+    this.camGrant = false;
+    this.call = null;        // {id, peer, dir, order, kind, note, video, since}
+    this.roster = [];
+    this.recent = [];
+    this.me = '';
+    this.kind = '';
+    this.defaultTarget = '';
+    this.quality = '';
+    this.safety = null;
+    this.route = null;       // {id, name, kind, speaker, list} — куда идёт голос
+    this.talking = false;
+
+    this._rejoin = false;
+    this._cam = false;       // горит ли своя камера
+    this._micOk = false;     // разрешён ли микрофон
+    this._camPerm = false;   // и камера
+    this._muted = false;
+    this._turning = false;   // камера поворачивается: это не «выключили»
+    this._lv = {me: 0, peer: 0, at: 0};
+    this._skip = '';         // звонок, конец которого экран уже показал сам: тот же конец от приложения не нужен
+    this._rcam = false;      // что известно о собеседнике: камера и микрофон
+    this._rmic = true;
+    this._waits = [];
+
+    var self = this;
+    this.link = мост();
+    this.link.on(function (type, d) {
+      if (type === 'call' && d && d.t) self._got(d.t, d.d || {});
+    });
+  }
+  NativeCall.EMOJI = СМАЙЛЫ;
+  NativeCall.native = true;
+
+  NativeCall.prototype._emit = AmbarCall.prototype._emit;
+  NativeCall.prototype._do = function (op, d) {
+    var m = d || {};
+    m.op = op;
+    this.link.send('call', m);
+  };
+  // Дождаться одного из событий. Приложение могло и промолчать — обещание всё равно кончается.
+  NativeCall.prototype._until = function (names, ms) {
+    var self = this;
+    return new Promise(function (done, fail) {
+      var w = {names: names, done: done, fail: fail};
+      w.t = setTimeout(function () {
+        self._waits = self._waits.filter(function (x) { return x !== w; });
+        done();
+      }, ms);
+      self._waits.push(w);
+    });
+  };
+  NativeCall.prototype._came = function (t, d) {
+    this._waits = this._waits.filter(function (w) {
+      if (w.names.indexOf(t) < 0) return true;
+      clearTimeout(w.t);
+      if (t === 'nomic') w.fail(new Error(d.why || 'nomic')); else w.done();
+      return false;
+    });
+  };
+
+  // Конец звонка: всё, что жило только в нём, — вон.
+  NativeCall.prototype._clear = function () {
+    this.call = null;
+    this.talking = false;
+    this.video = false;
+    this.safety = null;
+    this.quality = '';
+    this._rejoin = false;
+    this._cam = false;
+    this._muted = false;
+    this._turning = false;
+    this._rcam = false;
+    this._rmic = true;
+    this._lv.at = 0;
+  };
+  NativeCall.prototype._facing = function (f) {
+    if (f) this.facing = f === 'environment' ? 'environment' : 'user';
+  };
+
+  NativeCall.prototype._got = function (t, d) {
+    switch (t) {
+      case 'sync': this._sync(d); return;
+
+      case 'ready':
+        this.ws = {readyState: 1};
+        this.me = d.me || '';
+        this.kind = d.kind || '';
+        this.roster = d.roster || [];
+        this.recent = d.recent || [];
+        this.defaultTarget = d.peer || '';
+        break;
+      case 'offline':
+        this.ws = {readyState: 3};
+        break;
+      case 'denied':
+        this.ws = {readyState: 3};
+        break;
+      case 'roster': this.roster = d.roster || []; break;
+      case 'recent': this.recent = d.recent || []; break;
+
+      case 'ring':
+      case 'calling':
+        this._skip = '';
+        this.talking = false;
+        this.camOk = false; this.camGrant = false;
+        this.call = d;
+        if (t === 'calling') this.video = !!d.video;
+        break;
+      case 'talking':
+        this._skip = '';
+        // Ответ нажали на системном экране: странице о звонке могли и не сказать.
+        this.call = this.call && (!d.id || d.id === this.call.id) ? Object.assign(this.call, d) : d;
+        if (this.talking) return;                    // об этом экран уже знает
+        this.talking = true;
+        this._emit(t, this.call);
+        this._came(t, d);
+        return;
+      case 'ended':
+        if (this._skip && (!d.id || d.id === this._skip)) { this._skip = ''; this._came(t, d); return; }
+        this._clear();
+        break;
+      case 'failed':
+        if (!d.keep) this._clear();
+        break;
+
+      case 'mic':
+        if (d.ok !== false) this._micOk = true;
+        break;
+      case 'nomic':
+        if (d.why === 'NotAllowedError') this._micOk = false;
+        break;
+      case 'cam':
+        this._cam = !!d.on;
+        this._facing(d.facing);
+        if (d.on) { this._camPerm = true; this.video = true; }
+        this._turning = false;
+        break;
+      case 'camallow':
+        if (d.grant !== undefined) this.camGrant = !!d.grant;
+        if (!d.own && !d.need && !d.denied) this.camOk = !!d.on;
+        break;
+      case 'muted': this._muted = !!d.on; break;     // выключили на системном экране
+      case 'remotecam': this._rcam = !!d.on; break;
+      case 'remotemic': this._rmic = !!d.on; break;
+      case 'rejoining': this._rejoin = !!d.on; break;
+      case 'quality': this.quality = d.quality || ''; break;
+      case 'safety': this.safety = d.emoji || null; break;
+      case 'route': this.route = d; break;
+      case 'levels':
+        this._lv = {me: +d.me || 0, peer: +d.peer || 0, at: Date.now()};
+        return;                                      // восемь раз в секунду: экран спрашивает сам
+    }
+    this._emit(t, d);
+    this._came(t, d);
+  };
+
+  // Полный снимок. Экрану уходят те же события, что и всегда, — только то, чего он не знает.
+  NativeCall.prototype._sync = function (d) {
+    var было = this.call, говорили = this.talking, з = d.call || null;
+    this._micOk = !!d.micOk;
+    this._camPerm = !!d.camPerm;
+    if (d.route) this.route = d.route;
+    if (d.ready) this._got('ready', d);
+    else if (this.ws && this.ws.readyState === 1) this._got('offline', {});
+
+    if (было && (!з || з.id !== было.id)) {
+      this._clear();
+      this._emit('ended', {why: говорили ? 'end' : 'cancel', say: ''});
+      было = null;
+    }
+    if (!з) { this._skip = ''; return; }
+    // Свой отбой ещё идёт к приложению: снимок снят до него, и звонок в нём — тот, что мы уже закрыли.
+    if (з.id === this._skip) return;
+    if (!было) {
+      this.call = {id: з.id, peer: з.peer, dir: з.dir, order: з.order || '', kind: з.kind || '',
+                   note: з.note || '', video: !!з.video, since: з.since || 0};
+      this.camOk = false; this.camGrant = false;
+      this._emit(з.dir === 'in' ? 'ring' : 'calling', this.call);
+    }
+    if (з.state !== 'talking') return;
+    this.call.since = з.since || 0;
+    this.facing = d.facing === 'environment' ? 'environment' : 'user';
+    this._cam = !!d.cam;
+    this.video = !!(d.cam || d.remoteCam);
+    this._muted = !!d.muted;
+    this.camOk = !!d.camOk;
+    this.camGrant = !!d.camGrant;
+    this.quality = d.quality || '';
+    this.safety = d.safety || null;
+    if (!this.talking) { this.talking = true; this._emit('talking', this.call); }
+    this._emit('camallow', {on: !!d.camOk, grant: !!d.camGrant});
+    this._emit('muted', {on: !!d.muted});
+    this._emit('cam', {on: !!d.cam, facing: this.facing});
+    if (!!d.remoteCam !== this._rcam) this._got('remotecam', {on: !!d.remoteCam});
+    if (d.remoteMic !== undefined && !!d.remoteMic !== this._rmic) this._got('remotemic', {on: !!d.remoteMic});
+    this._emit('quality', {quality: this.quality});
+    this._rejoin = !!d.rejoin;
+    this._emit('rejoining', {on: this._rejoin});
+    this._emit('safety', {emoji: this.safety});
+    if (this.route) this._emit('route', this.route);
+  };
+
+  // ── действия ──
+  NativeCall.prototype.connect = function () { this._do('connect', {as: this.as}); };
+  NativeCall.prototype.close = function () {
+    this._do('close');
+    this.ws = null;
+    if (this.call) { this._clear(); this._emit('ended', {why: 'hangup', say: ''}); }
+  };
+  NativeCall.prototype.sync = function () { this._do('sync'); };
+  NativeCall.prototype.dial = function (toKey, order, video) {
+    this.video = !!video;
+    this._do('dial', {to: toKey || this.defaultTarget || '', order: order || '', video: !!video});
+    return this._until(['calling', 'failed', 'nomic'], 20000);
+  };
+  NativeCall.prototype.accept = function () {
+    if (!this.call) return Promise.resolve();
+    this._do('accept');
+    return this._until(['talking', 'ended', 'failed', 'nomic'], 20000);
+  };
+  // Свой отбой экран показывает сразу, не дожидаясь приложения: палец уже оторвался от кнопки.
+  NativeCall.prototype._drop = function (op, why, d) {
+    if (!this.call) return;
+    var id = this.call.id;
+    this._do(op, d);
+    this._clear();
+    this._skip = id;
+    this._emit('ended', {why: why, say: ''});
+  };
+  NativeCall.prototype.reject = function (say) { this._drop('reject', 'declined', {say: say || ''}); };
+  NativeCall.prototype.hangup = function () { this._drop('hangup', 'hangup'); };
+  NativeCall.prototype.mute = function (on) {
+    this._muted = !!on;
+    this._do('mute', {on: !!on});
+    return !!on;
+  };
+  NativeCall.prototype.muted = function () { return this._muted; };
+  NativeCall.prototype.warmMic = function () {
+    this._do('warm');
+    return this._until(['mic', 'nomic'], 120000);     // системное окно ждёт человека
+  };
+  NativeCall.prototype.micGranted = function () { return this._micOk; };
+  NativeCall.prototype.micLive = function () { return this._micOk; };
+  NativeCall.prototype.camGranted = function () { return this._camPerm; };
+  NativeCall.prototype.camLive = function () { return this._cam; };
+  NativeCall.prototype.allowCam = function (on, force) { this._do('allowCam', {on: !!on, force: !!force}); };
+  NativeCall.prototype.camAllowed = function () { return !!this.camOk; };
+  NativeCall.prototype.canGrantCam = function () { return !!this.camGrant; };
+  NativeCall.prototype.camera = function (on) {
+    if (on && !this.camOk) {
+      this._emit('camallow', {on: false, need: true});
+      return Promise.resolve();
+    }
+    this._do('camera', {on: !!on});
+    return this._until(['cam', 'novideo'], 60000);
+  };
+  NativeCall.prototype.flip = function () {
+    this._turning = true;
+    this._do('flip');
+    return this._until(['cam'], 4000);
+  };
+  // Вспышка — у основной камеры, и яркость у неё настоящая: сто ступеней, а не «горит / не горит».
+  NativeCall.prototype.torchOk = function () { return this._cam && this.facing === 'environment'; };
+  NativeCall.prototype.torchTrack = function () { return null; };
+  NativeCall.prototype.torchLevel = function (level) {
+    this._do('torch', {level: Math.max(0, Math.min(1, +level || 0))});
+  };
+  NativeCall.prototype.torch = function (on) {
+    if (on && !this.torchOk()) return Promise.reject(new Error('нет вспышки'));
+    this.torchLevel(on ? 1 : 0);
+    return Promise.resolve(!!on);
+  };
+  NativeCall.prototype.levels = function () {
+    var свежо = Date.now() - this._lv.at < 600;
+    return Promise.resolve({me: свежо ? this._lv.me : 0, peer: свежо ? this._lv.peer : 0});
+  };
+  // Куда идёт голос: у уха, громкая связь, наушники, машина. В приложении выбор настоящий.
+  NativeCall.prototype.canRoute = function () { return !!(this.route && (this.route.list || []).length > 1); };
+  NativeCall.prototype.setRoute = function (id) { this._do('route', id ? {id: id} : {}); };
+  NativeCall.prototype.isPhone = function () { return true; };
+  // Где на странице кадры: видео приложение показывает само, под прозрачной страницей.
+  NativeCall.prototype.layout = function (d) { this._do('layout', d); };
+
+  window.AmbarCall = мост() ? NativeCall : AmbarCall;
 })();

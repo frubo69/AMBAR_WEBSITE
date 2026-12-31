@@ -38,8 +38,8 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script>if(!window.Telegram||!window.Telegram.WebApp){document.write('<scr'+'ipt src="https://telegram.org/js/telegram-web-app.js"><\/scr'+'ipt>');}</script>
 <script src="api.js"></script>
 <script src="/vendor/ambar-torch.js?v=1"></script>
-<script src="/vendor/ambar-call.js?v=77"></script>
-<script src="/vendor/ambar-calls-ui.js?v=3"></script>
+<script src="/vendor/ambar-call.js?v=78"></script>
+<script src="/vendor/ambar-calls-ui.js?v=4"></script>
 <script src="/vendor/ambar-team.js?v=5"></script>
 <script src="/vendor/ambar-kb.js?v=3"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
@@ -13411,6 +13411,12 @@ html.kb-up #qrnCam .rs-phone[data-rn=choose] .rn-box{height:calc(100% - var(--kb
         <span class="set-v"><b id="setCurLbl">AED</b></span>
         <span class="set-go"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h13l-3-3M21 17H8l3 3"/></svg></span>
       </button>
+      <!-- Только в приложении на айфоне: вход туда — через бота, и закрывает его человек сам. -->
+      <button class="set-tile" id="setOutTile" style="display:none" onclick="appOut()">
+        <span class="set-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/><path d="M16 16l4-4-4-4"/><path d="M20 12H9"/></svg></span>
+        <span class="set-b"><b>Выйти</b><i>вход / этот айфон</i></span>
+        <span class="set-go"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
+      </button>
       <div class="set-ft">AMBAR Owner v0.1 · Русский · Asia/Dubai UTC+4<br>@ambar_manage_bot <u>подключён</u></div>
     </div>
   </div>
@@ -17585,6 +17591,8 @@ function hidKnobReset(){
 // Включение и выключение — одна дорога, разница только в направлении.
 function hideSet(on){
   HIDE = on;
+  // Приложение на айфоне держит связь само: под шторой ни звонков, ни сообщений и на заблокированном экране.
+  if(on && IOS_APP){ if(CALL) CALL.close(); else IOS_APP.send('call', {op: 'close'}); }
   try{ localStorage.setItem('ambar_hide', on ? '1' : '0'); }catch(e){}
   // Тот же класс, что ставится до первой отрисовки: снимаем его сразу, иначе
   // между выходом из режима и перезагрузкой страница осталась бы пустой.
@@ -61528,6 +61536,9 @@ let CALL = null;      // движок связи
 let CALLS = null;     // вид звонков
 let TEAM = null;      // раздел «Контакты · Звонки · Чаты»
 const CALL_SAYS = ['Перезвоню', 'Занят'];
+// Та же страница внутри приложения STAR на айфоне: звонки, уведомления и отклик там родные, а мост к ним —
+// window.AmbarNative. В телеграме его нет, и всё ниже по-прежнему.
+const IOS_APP = window.AmbarNative && AmbarNative.v ? AmbarNative : null;
 const _cq = id => document.getElementById(id);
 
 function callInit(){
@@ -61652,6 +61663,8 @@ function teamUi(){
         haptic: вид => _hap(CALL_HAP[вид] || 'light'),
         badge:  n => { TEAM_NEW = n; callMark(); },
         cover:  caSync,
+        // Какой чат на экране: уведомление о нём приложение не покажет.
+        view:   v => { if(IOS_APP) IOS_APP.send('view', {team: !!(v && v.open), room: v && v.room || null}); },
       },
     });
   }catch(e){ console.warn('[team] раздел связи:', e); }
@@ -61675,7 +61688,24 @@ try{
 
 // Связь держим открытой всё время, пока открыто приложение: входящий должен
 // доходить и когда окно связи закрыто.
-try{ setTimeout(callInit, 1500); }catch(e){}
+try{ if(IOS_APP) appStart(); else setTimeout(callInit, 1500); }catch(e){}
+
+// Приложение на айфоне. Связь там держит оно само и при закрытой странице, поэтому подписываемся сразу: могли
+// открыть уведомлением или посреди разговора. Под шторой — ни звонков, ни сообщений на заблокированном экране.
+function appStart(){
+  IOS_APP.on((t, d) => {
+    if(t !== 'open' || HIDE) return;
+    callOpen(d && d.room ? {chat: d.room} : {tab: 'calls'});
+  });
+  if(HIDE) IOS_APP.send('call', {op: 'close'}); else callInit();
+  IOS_APP.send('ready', {});
+  const выход = _cq('setOutTile');
+  if(выход) выход.style.display = '';
+}
+async function appOut(){
+  if(!IOS_APP || !await askYes('Выйти из приложения на этом айфоне?')) return;
+  IOS_APP.send('logout', {});
+}
 
 
 // ── Геопозиция старшего из панели ─────────────────────────────────────────

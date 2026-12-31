@@ -14,11 +14,12 @@ vendor/ambar-call.js (calls_ui/adapter.js). Вёрстка, значки, шри
 что-то похожее. То же с контрольными суммами файлов пакета.
 
 В сборку не идут: ui/actions.js, start.js (стенд), tones.js (рингтоны: трель у
-движка одна), routes.js (выбор аудиовыхода: движок его не умеет — canRoute()),
-people.webp и supply.webp (постановочные фото), sound/ (звуки стенда), shell.html,
+движка одна), people.webp и supply.webp (постановочные фото), sound/ (звуки стенда), shell.html,
 а из ui/inline.js — вопрос «Включить камеру?» (в приложении камеру водителя
 включает оператор или старший, вопроса и ответа на него в действующей связи нет).
 Из ui/data.js берутся только названные строки (значки, кнопки, подписи) — см. DATA.
+Выбор, куда идёт голос (ui/routes.js), работает только в приложении STAR на айфоне: в
+телеграме и в браузере список устройств пуст, и кнопки нет.
 
     python3 tools/build_calls_ui.py            собрать
     python3 tools/build_calls_ui.py --check    собрать в памяти и сверить с vendor/
@@ -41,7 +42,7 @@ OUT = ROOT / "vendor" / "ambar-calls-ui.js"
 
 # Порядок — как в ui/build.cjs пакета; на месте data.js, actions.js и start.js —
 # три части связки (голова, управление, хвост).
-VIEW_A = ["profile", "lists", "poster", "call", "inline", "result", "layers", "glass", "light"]
+VIEW_A = ["profile", "lists", "poster", "call", "routes", "inline", "result", "layers", "glass", "light"]
 VIEW_B = ["motion"]
 CSS = ["design", "extra", "profile", "conversation", "result", "tablet", "inline", "shared-glass"]
 
@@ -251,12 +252,14 @@ def patch_js(name: str, s: str) -> str:
         s = swap(s, "call.driver-control",
                  "const hasDriverControl=()=>call.peer?.role==='driver'&&role!=='driver'",
                  "const hasDriverControl=()=>E.canGrant")
-        # Выбора аудиовыхода в мини-приложении нет (движок: canRoute() — false).
+        # Куда идёт голос, выбирают только в приложении на айфоне: там список устройств даёт
+        # движок (связка: outputs). В телеграме и в браузере он пуст — и кнопки нет.
         s = swap(s, "call.route",
                  "const route=tablet?!headset?'':action('route',routeI(),routeButtonLabel(),'active',true):"
                  "platform==='tg'?'':action('route',routeI(),routeButtonLabel(),"
                  "routeName==='Телефон'?'':'active',routeName!=='Телефон')",
-                 "const route=''")
+                 "const route=!outputs.length||tablet&&!headset?'':action('route',routeI(),routeButtonLabel(),"
+                 "routeName==='Телефон'?'':'active',routeName!=='Телефон')")
         s = swap(s, "call.routeI",
                  "const routeI=()=>routeName==='AirPods Pro'?'Pods':routeName==='Динамик'?'Loudspeaker':'Volume2'\n",
                  "")
@@ -265,6 +268,14 @@ def patch_js(name: str, s: str) -> str:
                  " if(mini||!exists)markRead()\n mountStreams();coverSync()\n drawMeter()\n}")
         s = swap(s, "call.render-result", " if(endState){drawMeter();return}\n",
                  " if(endState){mountStreams();coverSync();drawMeter();return}\n")
+    elif name == "routes":
+        # Устройства называет приложение, а не макет: список, подписи и значки — в связке.
+        s = cut_span(s, "routes.choices", "const routeChoices=()=>[", "let outputGrab=null")
+        s = cut(s, "routes.label", "function routeButtonLabel(){")
+        # Имя наушников человек даёт сам — в разметку только экранированным.
+        s = swap(s, "routes.esc", "icon(k,24)+'<span>'+t+'</span>'", "icon(k,24)+'<span>'+esc(t)+'</span>'")
+        s = swap(s, "routes.pick", " routeName=name // Confirmed immediately in the offline simulator only.\n",
+                 " engineRoute(name)\n")
     elif name == "inline":
         s = cut(s, "inline.offerCamera", "function offerCamera(){")
         s = cut(s, "inline.cameraDecision", "function cameraDecision(el,accepting){")

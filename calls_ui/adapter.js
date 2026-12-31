@@ -20,6 +20,10 @@ const dev=$('.device'),stage=$('.stage'),bg=$('.background'),box=$('.session'),l
 const motionQuery=matchMedia('(prefers-reduced-motion: reduce)'),reduce={matches:motionQuery.matches},host=true
 const hooks=opts.hooks||{}
 const engine=()=>{try{return opts.engine?opts.engine():null}catch(e){return null}}
+// Приложение STAR на айфоне: звонит оно само (см. конец vendor/ambar-call.js). Входящий там показывает
+// система, кадры камеры — приложение под прозрачной страницей, а у голоса есть настоящий выбор, куда идти.
+const NATIVE=!!(window.AmbarCall&&window.AmbarCall.native)
+root.classList.toggle('native',NATIVE)
 /*PKG:data*/
 // Фразы быстрого ответа называет страница (её прежний список); ряд рассчитан на три.
 if(Array.isArray(opts.replies))quickReply[['star','op','driver'].includes(opts.role)?opts.role:'star']=opts.replies.map(x=>String(x||'').trim()).filter(Boolean).slice(0,3)
@@ -85,7 +89,6 @@ function ownOperator(){
 // entry — «телефон закрыт»: под видом страница приложения, поверх неё видны только
 // свёрнутый звонок и сам экран вызова.
 let platform='tg',tablet=0,role=['star','op','driver'].includes(opts.role)?opts.role:'star',call=C.blank(),scene='',panel='',profile=null,tab='recent',onlyMiss=false,query='',problem='load',perm='',entry=true,shift=true,seq=0,rows=[],favorites=[],quick=null,selection=-1,showAudio=false,endState=null,flashText='',camPending=false,errCam=false,lockscreen=false,requestShown=false,headset=false,routeName='Телефон',corner='tr',pipCorner='br',scale=1,nowCall=0,labUse=false,routeTimer,holdTimer,noticeTimer,linkTimer,ackTimer,autoTimer,cameraTimer,answerTimer,quietUntil=0,scroll={list:0,tab:0},noMotion=false
-let outputGrab=null
 const markScene=()=>{}
 // Сфера входящего дышит в такт настоящей трели движка: два сигнала по 0,34 с
 // (в 0 и в 0,54 с), раз в три секунды. Своего звука у вида нет.
@@ -246,6 +249,7 @@ function engineMute(on){
  return E.muted
 }
 let torchOn=false,torchStep=0,torchSaid=0
+const noTorch=()=>{if(performance.now()-torchSaid>1500){torchSaid=performance.now();notify('На этой камере вспышки нет')}torchOff();return 0}
 function torchOff(){
  if(!torchOn)return
  torchOn=false;torchStep=0
@@ -253,9 +257,13 @@ function torchOff(){
 }
 function engineTorch(level){
  const CALL=engine(),want=level>0
- if(want&&!(CALL&&CALL.torchOk&&CALL.torchOk())){
-  if(performance.now()-torchSaid>1500){torchSaid=performance.now();notify('На этой камере вспышки нет')}
-  torchOff();return 0
+ if(want&&!(CALL&&CALL.torchOk&&CALL.torchOk()))return noTorch()
+ if(NATIVE){
+  // Яркость вспышки в приложении плавная: шлём каждый новый процент, но не каждое движение пальца.
+  const step=Math.round(level)
+  if(step!==torchStep&&CALL)CALL.torchLevel(step/100)
+  torchOn=want;torchStep=step
+  return step
  }
  let track=null
  try{track=CALL&&CALL.torchTrack?CALL.torchTrack():null}catch(e){}
@@ -276,6 +284,92 @@ function engineTorch(level){
   if(step!==torchStep){torchStep=step;try{AmbarTorch.set(step,{track:()=>{const c=engine();return c&&c.torchTrack?c.torchTrack():null},hap:()=>{}})}catch(e){}}
  }
  return want?(dim?level:100):0
+}
+
+// ── куда идёт голос ─────────────────────────────────────────────────────────
+// Список есть только в приложении на айфоне. В телеграме и в браузере звук ведёт сама система: выбирать
+// не из чего, и кнопки нет. Ключи — как в пакете: «Телефон» (у уха), «Динамик»; наушники и машина — d0, d1…
+let outputs=[]
+const outNow=()=>outputs.find(o=>o.key===routeName)||outputs[0]
+const outIcon=o=>!o||o.kind==='receiver'?'Earpiece':o.kind==='speaker'?'Volume2':o.kind==='car'?'CarFront':/pods/i.test(o.name)?'Pods':'Headphones'
+const routeI=()=>{const o=outNow();return !o||o.kind==='receiver'?'Volume2':o.kind==='speaker'?'Loudspeaker':outIcon(o)}
+const routeChoices=()=>outputs.map(o=>[o.key,o.kind==='receiver'?'iPhone':o.kind==='speaker'?'Динамик':o.name,outIcon(o)])
+function routeButtonLabel(){
+ const o=outNow()
+ return headset?'Выбрать устройство · '+(!o||o.kind==='receiver'?'iPhone':o.kind==='speaker'?'Динамик':o.name):routeName==='Телефон'?'Включить громкую связь':'Выключить громкую связь'
+}
+function syncRoute(r){
+ let n=0
+ const was=outputs.map(o=>o.id).join('|'),old=routeName
+ outputs=(r&&Array.isArray(r.list)?r.list:[]).filter(x=>x&&x.id).slice(0,4).map(x=>{
+  const kind=String(x.kind||'')
+  return {id:String(x.id),kind,name:String(x.name||'Наушники'),key:kind==='receiver'?'Телефон':kind==='speaker'?'Динамик':'d'+n++}
+ })
+ if(outputs.length<2)outputs=[]
+ headset=outputs.some(o=>o.kind!=='receiver'&&o.kind!=='speaker')
+ const o=outputs.find(o=>o.id===String(r&&r.id||''))
+ routeName=o?o.key:'Телефон'
+ if(!call.id||call.mini||call.phase==='ring')return
+ if(was!==outputs.map(o=>o.id).join('|')||!$('.deck [data-a=route]'))renderCall()
+ else if(old!==routeName){updateOutputButton();if($('.deck.routing'))collapseOutputs();else glideControl('route')}
+}
+function engineRoute(key){
+ const c=engine(),o=outputs.find(o=>o.key===key)
+ if(!o||!c||!c.setRoute)return
+ routeName=key
+ c.setRoute(o.id)
+}
+
+// ── кадры в приложении ──────────────────────────────────────────────────────
+// Приложение кладёт их под страницу ровно туда, где в браузере стоит <video>. Пока видео на экране, места
+// сверяются каждый кадр: окошко возят пальцем, экран складывают, панель раскрывают — картинка идёт следом.
+let paneRaf=0,paneWas='',shadeWas=null
+const px=v=>Math.round(v*10)/10
+function paneOf(kind){
+ const el=root.querySelector('.stream[data-camera="'+kind+'"]')
+ if(!el||!(kind==='local'?call.cam:call.remote))return null
+ const r=el.getBoundingClientRect()
+ if(r.width<2||r.height<2)return null
+ const edge=el.closest('.floatpip,.tinyvideo'),css=getComputedStyle(edge||el).borderTopLeftRadius,k=el.offsetWidth?r.width/el.offsetWidth:1
+ const out={x:px(r.left),y:px(r.top),w:px(r.width),h:px(r.height),r:px(/%/.test(css)?Math.min(r.width,r.height)*parseFloat(css)/100:(parseFloat(css)||0)*k)}
+ // Свёрнутый звонок — окошко над страницей: под ней его не было бы видно.
+ if(edge&&edge.matches('.tinyvideo'))out.over=true
+ if(kind==='local')out.mirror=!call.back
+ return out
+}
+function paneSync(){
+ if(!NATIVE)return
+ cancelAnimationFrame(paneRaf)
+ const on=videoOn(),wide=on&&!call.mini
+ const peer=on?paneOf('peer'):null,local=on?paneOf('local'):null
+ const next={peer,local,top:peer&&local&&peer.w*peer.h<local.w*local.h?'peer':'local'},key=JSON.stringify(next)
+ const shade=box.querySelector('.shade'),moved=key!==paneWas
+ if(moved||shade!==shadeWas){
+  shadeWas=shade
+  // Тень у края кадра рисует страница, и на окошке второй камеры ей не место: вырезаем его из тени.
+  const small=wide&&peer&&local?next[next.top]:null
+  if(shade){
+   const at=shade.getBoundingClientRect(),r=small&&small.r,arc=small&&'a'+r+' '+r+' 0 0 1 '
+   shade.style.clipPath=!small?'':'path(evenodd,"M0 0H'+px(at.width)+'V'+px(at.height)+'H0ZM'+px(small.x-at.left+r)+' '+px(small.y-at.top)
+    +'h'+px(small.w-2*r)+arc+r+' '+r+'v'+px(small.h-2*r)+arc+-r+' '+r+'h'+px(2*r-small.w)+arc+-r+' '+-r+'v'+px(2*r-small.h)+arc+r+' '+-r+'Z")'
+  }
+ }
+ if(moved){
+  paneWas=key
+  const c=engine()
+  if(c&&c.layout)c.layout(next)
+ }
+ root.classList.toggle('clear',wide)
+ document.documentElement.classList.toggle('ambar-video',wide)
+ if(on)paneRaf=requestAnimationFrame(paneSync)
+}
+if(NATIVE&&!document.getElementById('ambarVideoCss')){
+ const st=document.createElement('style')
+ st.id='ambarVideoCss'
+ st.textContent='html.ambar-video,html.ambar-video body{background:none!important}'
+  +'html.ambar-video body>:not(#ambarCalls){visibility:hidden!important;opacity:0!important;transition:none!important}'
+  +'html.ambar-video::before,html.ambar-video::after,html.ambar-video body::before,html.ambar-video body::after{display:none!important}'
+ document.head.appendChild(st)
 }
 
 //==[control]
@@ -366,11 +460,15 @@ function personByName(name,kind){
  const hit=order.map(id=>people[id]).filter(p=>p.name===name)
  return hit.find(p=>!want||p.role===want)||hit[0]||personFor((kind||'name')+'~'+name,name)
 }
-function onRing(d){
- if(call.id)return
+function callerOf(d){
  const p=personByName(d.peer,d.kind)
  if(!p.allowed&&d.kind){p.role=d.kind==='star'?'star':d.kind==='drv'?'driver':'op';p.tablet=d.kind==='dev'}
- beginCall(p,'in',!!d.video,null)
+ return p
+}
+function onRing(d){
+ // В приложении входящий показывает система — и поверх замка, и поверх нас. Второй экран ни к чему.
+ if(call.id||NATIVE)return
+ beginCall(callerOf(d),'in',!!d.video,null)
  ringStart=performance.now()
  openPanel('');renderCall('new')
 }
@@ -399,15 +497,21 @@ function hangup(){
  if(call.id&&!engineCall())finish(was?'finished':'cancelled')
 }
 function onTalking(){
+ // Ответили на системном экране: у страницы звонок начинается сразу с разговора.
+ const taken=NATIVE&&!call.id?engineCall():null
+ if(taken){beginCall(callerOf(taken),taken.dir==='out'?'out':'in',!!taken.video,null);openPanel('');renderBase()}
  if(!call.id||live())return
- const before=call.dir==='out'?rememberDialControls():null
+ const before=!taken&&call.dir==='out'?rememberDialControls():null
  if(call.phase==='ring')openPanel('')
  factsFromEngine()
  // Кому можно включать камеру водителя, сервер скажет отдельным пакетом сразу следом.
  E.muted=false;E.canGrant=false;E.gave=false
- call={...call,phase:'live',connectedAt:Date.now(),muted:false}
+ // Страницу могли разбудить посреди разговора: время идёт от ответа, а не от пробуждения.
+ const ec=engineCall()
+ call={...call,phase:'live',connectedAt:ec&&ec.since||Date.now(),muted:false}
  syncCall(true)
  connectControls(before)
+ if(taken)animate($('.full'),[{opacity:0,transform:'translateY(12px) scale(.972)'},{opacity:1,transform:'none'}],340)
  tickOn()
 }
 // Конец звонка: итог из пакета на месте экрана вызова. Журнал пришлёт сервер, тон сыграл движок.
@@ -577,6 +681,7 @@ function coverSync(){
  const mode=full?'call':entry?(call.id?'bar':'off'):'page'
  hostEl.dataset.mode=mode
  if(mode!==coverWas){coverWas=mode;try{hooks.cover&&hooks.cover(mode)}catch(e){}}
+ paneSync()
 }
 function openPhone(){
  if(!entry)return
@@ -666,6 +771,11 @@ function click(a,el){
  case 'mute':switchMicrophone();return
  case 'cam':case 'retryCam':camAction();return
  case 'driver':driverCam();return
+ case 'route':
+  if(headset){if($('.deck.routing'))collapseOutputs();else expandOutputs(!!el?.matches(':focus-visible'))}
+  else{engineRoute(routeName==='Телефон'?'Динамик':'Телефон');updateOutputButton();glideControl('route')}
+  return
+ case 'choose':pickOutput(x);return
  case 'swap':act('swap');renderCall('swap');return
  case 'flip':flipVideoLens();return
  case 'light':toggleLight();return
@@ -775,8 +885,11 @@ function onEvent(t,d){
  case 'quality':E.quality=d.quality||'';syncCall();return
  case 'rejoining':E.rejoin=!!d.on;if(E.rejoin)E.safe=null;syncCall();return
  case 'remotemic':E.rmic=!!d.on;syncCall();if(live())haptic('light');return
+ case 'muted':E.muted=!!d.on;syncCall();return
+ case 'route':syncRoute(d);return
  case 'remotecam':
   E.rcam=!!d.on
+  if(NATIVE)E.rvideo=E.rcam
   if(E.rcam&&camPending){camPending=false;clearTimeout(cameraTimer)}
   syncCall();return
  case 'stream':

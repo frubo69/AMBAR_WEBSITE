@@ -1368,8 +1368,10 @@ async def прогон(какие):
     ("бот пишет на каждое сообщение", Р, "    return not d or bool(d.get(\"notice\")) or not", "    return not d or not", "Л"),
     ("сообщение бота остаётся", Р, "        _spawn(cr._tg_delete(_address(tc.key_of(uid))[0], n[\"chat\"], n[\"mid\"]))\n", "", "Л"),
     ("бот пишет в скрытом режиме", Р, " or await _hidden(key):", ":", "Л"),
-    ("бот пишет из чата без звука", Я, [" and not m.get(\"muted\") and not m.get(\"archived\")]", "        if me.get(\"archived\") or me.get(\"muted\") or me"],
-     [" and not m.get(\"archived\")]", "        if me.get(\"archived\") or me"], "Л"),
+    ("бот пишет из чата без звука", (Я, Р),
+     ([" and not m.get(\"muted\") and not m.get(\"archived\")]", "        if me.get(\"archived\") or me.get(\"muted\") or me"],
+      "        if not (me.get(\"muted\") or me.get(\"archived\")):\n            t = "),
+     ([" and not m.get(\"archived\")]", "        if me.get(\"archived\") or me"], "        if not me.get(\"archived\"):\n            t = "), "Л"),
     ("бот пишет о прочитанном", Р, "        if _busy(uid) or not await tc.badge(uid):\n", "        if _busy(uid):\n", "Л"),
     ("бот пишет уехавшему", Р, [" or not tc.ACTIVE(d[\"key\"]) or tc.online", "        chat = (staff.driver_chats(name) or [0])[0]\n"], [" or tc.online", "        chat = staff.DRIVER_TG.get(name) or 700810\n"], "Л"),
     ("о приглашении бот молчит", Р, "        _spawn(_notify(uid, rid, \"Приглашение в группу\"))\n", "", "Л"),
@@ -1384,8 +1386,18 @@ async def прогон(какие):
 
 
 def _заготовка(п) -> tuple:
-    """→ (испорченный текст, '') или ('', что не так с самой порчей)."""
+    """→ ({файл: испорченный текст}, '') или ({}, что не так с самой порчей). Порча двух файлов: имена, «было»
+    и «стало» — парами."""
     имя, файл, было, стало, _ = п
+    out = {}
+    for ф, б, с in ([(файл, было, стало)] if isinstance(файл, str) else zip(файл, было, стало)):
+        out[ф], беда = _испортить(ф, б, с)
+        if беда:
+            return {}, беда
+    return out, ""
+
+
+def _испортить(файл, было, стало) -> tuple:
     src = Path(ROOT, файл).read_text(encoding="utf-8")
     for a, b in zip([было] if isinstance(было, str) else было, [стало] if isinstance(стало, str) else стало):
         if src.count(a) != 1:
@@ -1399,12 +1411,13 @@ def _заготовка(п) -> tuple:
 
 
 def _испорченный(папка, k, п) -> tuple:
-    src, беда = _заготовка(п)
+    файлы, беда = _заготовка(п)
     if беда:
         return п[0], None, беда
     d = Path(папка, str(k))
     d.mkdir()
-    (d / п[1]).write_text(src, encoding="utf-8")
+    for файл, src in файлы.items():
+        (d / файл).write_text(src, encoding="utf-8")
     try:
         r = subprocess.run([sys.executable, os.path.abspath(__file__), "--итог", "--часть=" + п[4]], capture_output=True, text=True,
                            timeout=120, env={**os.environ, "TEAM_TEST_BROKEN": str(d)})

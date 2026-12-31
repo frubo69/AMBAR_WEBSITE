@@ -56,3 +56,9 @@
 
 /* Пока движок связь не измерил, полоски серые. */
 #ap27 .device[data-q=wait] .signal.ok{color:#67616b}
+
+/* Приложение на айфоне: кадры лежат под страницей, и на их месте она прозрачна. */
+#ap27.native .stream video{display:none}
+#ap27.clear .device,#ap27.clear .device .stage,#ap27.clear .device .session,#ap27.clear .device .full.hasvideo,
+#ap27.clear .device .hasvideo .film,#ap27.clear .device .stream,#ap27.clear .device .floatpip{background:none}
+#ap27.clear .background{display:none}

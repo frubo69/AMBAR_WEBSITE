@@ -98,7 +98,7 @@ def сверка(тихо=False):
 
 # ── А. сборка ──────────────────────────────────────────────────────────
 def сборка(eq, модуль):
-    eq("А1 файлы пакета — те самые, все 25", (B.manifest() == B._manifest_file(), len(B.manifest())), (True, 25))
+    eq("А1 файлы пакета — те самые, все 26", (B.manifest() == B._manifest_file(), len(B.manifest())), (True, 26))
     try:
         js = B.build()
         B.node_check(js)

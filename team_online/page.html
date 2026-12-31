@@ -58,6 +58,7 @@ const svg = d => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const NEXT = svg('<path d="m9 5.500 6.500 6.500L9 18.500"/>');
 const CHAT = svg('<path d="M20.500 11.500a8 8 0 0 1-8.500 7.900 9.300 9.300 0 0 1-3.300-.6L4 20l1.300-4.100A7.600 7.600 0 0 1 3.500 11.500 8 8 0 0 1 12 3.600a8 8 0 0 1 8.500 7.900Z"/>');
 const SWAP = svg('<path d="M4 8.500h14.500M15 5l3.500 3.500L15 12M20 15.500H5.500M9 12l-3.500 3.500L9 19"/>');
+const EXIT = svg('<path d="M10 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5M16 16l4-4-4-4M20 12H9"/>');
 const COLORS = {maxim: '#3d7bf0', denis: '#b0762c', olesya: '#a14fc4', zhanna: '#c14a75', artem: '#2f9464', bogdan: '#3a8ea3'};
 const SAYS = {star: ['Перезвоню', 'Занят'], op: ['Перезвоню', 'Занят', 'Пишите в заказ'], driver: ['Перезвоню', 'За рулём', 'Я на адресе']};
 const esc = s => String(s).replace(/[<>"'&]/g, c => ({'<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '&': '&amp;'}[c]));
@@ -74,6 +75,10 @@ if(HWHO) store.set('online_who', HWHO);
 if(KEY) try{ history.replaceState(null, '', location.pathname + '#' + KEY); }catch(e){}
 
 let ME = null, INIT = '', CALL = null, CALLS = null, TEAM = null, MISS = 0, NEW = 0, lookT = 0;
+
+// Та же страница внутри приложения на айфоне: звонки и уведомления там родные (window.AmbarNative).
+const APP = window.AmbarNative && AmbarNative.v ? AmbarNative : null;
+if(APP) APP.on((t, d) => { if(t === 'open' && TEAM) TEAM.open(d && d.room ? {chat: d.room} : {tab: 'calls'}); });
 
 async function ask(who){
   const r = await fetch('/enter', {method: 'POST', cache: 'no-store', headers: {'Content-Type': 'application/json'},
@@ -104,13 +109,15 @@ async function people(){
 function home(){
   box.innerHTML = '<h1>AMBAR</h1>' +
     row('main', {h: CHAT}, 'Связь', ME.name + ' · ' + ME.role, NEXT, 'data-open') +
-    row('', {h: SWAP}, 'Войти другим', '', NEXT, 'data-out');
+    row('', {h: SWAP}, 'Войти другим', '', NEXT, 'data-out') +
+    (APP ? row('', {h: EXIT}, 'Выйти', '', NEXT, 'data-exit') : '');
 }
 box.addEventListener('click', e => {
   const b = e.target.closest('button');
   if(!b) return;
   if(b.dataset.who) enter(b.dataset.who);
   else if('open' in b.dataset) openHub();
+  else if('exit' in b.dataset) APP.send('logout', {});
   else leave();
 });
 
@@ -124,10 +131,14 @@ async function enter(who){
   home();
   CALL = new AmbarCall({api: location.origin, initData: INIT, as: r.kind === 'op' ? r.name : '', on: onEvent});
   mountCalls(); mountTeam();
+  session();
   CALL.connect();
   openHub();
+  if(APP) APP.send('ready', {});
 }
-function leave(){ store.set('online_who', ''); location.reload(); }
+// Приложение держит связь этим же человеком и тогда, когда страница спит.
+function session(){ if(APP) APP.send('session', {init: INIT, who: ME ? ME.id : '', name: ME ? ME.name : ''}); }
+function leave(){ store.set('online_who', ''); ME = null; INIT = ''; session(); location.reload(); }
 // Вход старше суток сервер не принимает: берём новый тем же человеком.
 let renewed = 0;
 async function renew(){
@@ -137,6 +148,7 @@ async function renew(){
     const r = await ask(ME.id);
     if(!r.init) throw Error('who');
     INIT = CALL.initData = r.init;
+    session();
     CALL.connect();
     return true;
   }catch(e){ location.reload(); return false; }
@@ -170,6 +182,7 @@ function mountTeam(){
     calls: () => CALLS,
     hooks: {
       badge: n => { NEW = Number(n) || 0; mark(); },
+      view:  v => { if(APP) APP.send('view', {team: !!(v && v.open), room: v && v.room || null}); },
       denied: code => { if(code !== 'unauthorized') return false; renew().then(ok => { if(ok) TEAM.open(); }); return true; },
     },
   });
@@ -189,7 +202,7 @@ const openHub = () => TEAM.open();
 // Пока страница на виду, экран не гаснет: уснувший телефон браузер отключает, и звонок до него не дойдёт.
 let awake = null;
 async function stayAwake(){
-  if(document.hidden || awake || !ME || !navigator.wakeLock) return;
+  if(APP || document.hidden || awake || !ME || !navigator.wakeLock) return;      // приложению спящий экран не помеха
   try{ awake = await navigator.wakeLock.request('screen'); awake.addEventListener('release', () => { awake = null; }); }catch(e){}
 }
 document.addEventListener('visibilitychange', stayAwake);

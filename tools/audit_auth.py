@@ -29,6 +29,10 @@ import ast, asyncio, io, os, re, sys
 КОРЕНЬ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ОХРАНА = {"require_owner", "require_operator", "require_driver", "require_room",
           "require_client"}     # ручки клиента в поддержке (support_routes): подпись клиентского бота
+# Охрана, которая считается только в своём модуле: имя слишком общее, чтобы верить ему везде.
+# Чаты сотрудников — одни ручки на три приложения: `_guard` сам узнаёт человека по подписи бота
+# водителя, оператора или STAR (team_routes._who) и без неё до ручки не пускает.
+ОХРАНА_МОДУЛЯ = {"team_routes.py": {"_guard"}}
 
 # Ручки без декоратора, которые такими и должны быть. Каждая — с причиной.
 МОЖНО = {
@@ -45,6 +49,10 @@ import ast, asyncio, io, os, re, sys
             "_start_monitors", "on_shutdown",
             "_changes_seed_old",    # хук старта stock_routes: «было» в истории прайса, один раз
             "_support_bg_start", "_support_bg_stop"}   # фон поддержки: индексы, «клиент ждёт», рассылка
+# То же, но только в своём модуле. Станет такое имя маршрутом — его найдёт живой стук: он идёт
+# по собранному приложению, а не по этому списку.
+НЕ_РУЧКИ_МОДУЛЯ = {"team_routes.py": {"joined", "left",       # зовёт сокет звонков: приложение открыли, закрыли
+                                      "_start", "_stop"}}     # фон чатов: уборка и расшифровка голосовых
 # Модули, где права проверяет не декоратор, а ключ в адресе или сама ручка.
 # В статической проверке их пропускаем — их проверяет живой стук.
 СВОЯ_ОХРАНА = {"track_routes.py", "pixoo_routes.py", "demo_page.py", "rates.py", "stock_value.py",
@@ -70,6 +78,7 @@ def проверить(корень=КОРЕНЬ):
         if f in СВОЯ_ОХРАНА:
             continue
         смотрели.append(f)
+        охрана, не_ручки = ОХРАНА | ОХРАНА_МОДУЛЯ.get(f, set()), НЕ_РУЧКИ | НЕ_РУЧКИ_МОДУЛЯ.get(f, set())
         t = ast.parse(io.open(os.path.join(корень, f), encoding="utf-8").read())
         деко = {n.name: [_имя(d.func) if isinstance(d, ast.Call) else _имя(d)
                          for d in n.decorator_list]
@@ -82,10 +91,10 @@ def проверить(корень=КОРЕНЬ):
                 if not (isinstance(x, ast.Name) and x.id in деко):
                     continue
                 имя = x.id
-                if имя in НЕ_РУЧКИ:
+                if имя in не_ручки:
                     continue
                 всего += 1
-                if set(деко[имя]) & ОХРАНА or имя in МОЖНО:
+                if set(деко[имя]) & охрана or имя in МОЖНО:
                     continue
                 провалы.append((f, имя, tuple(d or '?' for d in деко[имя])))   # кортеж: список в set не кладётся
     return всего, sorted(set(провалы)), смотрели
@@ -100,6 +109,12 @@ OWNER, DRIVER, OPERATOR, CUSTOMER = "OWNER", "DRIVER", "OPERATOR", "CUSTOMER"
     ("/api/owner/",    OWNER),
     ("/api/driver/",   DRIVER),
     ("/api/operator/", OPERATOR),
+)
+# Общие ручки сотрудников: свои здесь сразу три роли, клиенту и прохожему — отказ. Чаты узнают
+# человека по подписи любого из трёх ботов (team_routes._peer). Своя подпись на чтении обязана
+# пройти у каждой из трёх: ручек чтения тут единицы, по доле, как у остальных, не судим.
+ОБЩЕЕ = (
+    ("/api/team/",     (OWNER, DRIVER, OPERATOR)),
 )
 # Ручки клиента (приложение покупателя): подпись клиентского бота.
 КЛИЕНТ = ("/api/me", "/api/review", "/api/review-skip", "/api/active-order", "/api/verify-request",
@@ -148,6 +163,15 @@ def _fakes():
     staff.sync = _nosync
     staff.driver_by_tg = lambda uid: ({"name": "Аудит-водитель", "district": "jvc", "district_code": "B1",
                                        "district_name": "JVC", "operator": "Аудит"} if uid == 777 else None)
+    # Чаты сотрудников (team_routes) узнают бота по самой подписи, раньше всякой проверки прав:
+    # водителя и оператора — одной функцией driver_routes._signed с токеном нужного бота, STAR —
+    # api_server.validate_owner_init_data. Слову роли отвечает только «её» токен; токены здесь
+    # выдуманные и разные, настоящие стуку не нужны.
+    driver_routes.DRIVER_BOT_TOKEN, operator_routes.OPERATOR_BOT_TOKEN = "аудит:водитель", "аудит:оператор"
+    чей = {driver_routes.DRIVER_BOT_TOKEN: DRIVER, operator_routes.OPERATOR_BOT_TOKEN: OPERATOR}
+    driver_routes._signed = lambda init, token: {"user": "{}"} if init and чей.get(token) == init else None
+    api_server.validate_owner_init_data = lambda s: {"id": 1, "first_name": "Аудит"} if s == OWNER else None
+    staff.OPERATOR_BY_ID[888] = "Аудит-оператор"            # оператор с именем: в чатах он — человек, а не планшет
 
 
 def _адрес(шаблон: str, pat) -> str:
@@ -171,13 +195,17 @@ def _адрес(шаблон: str, pat) -> str:
     return re.sub(r"\{(\w+)\}", значение, шаблон)
 
 
-def _чьё(path: str):
+def _чьё(path: str) -> tuple:
+    """Роли, для которых ручка своя; пусто — про неё ничего не сказано."""
     for pre, role in ЧЬЁ:
         if path.startswith(pre):
-            return role
+            return (role,)
+    for pre, roles in ОБЩЕЕ:
+        if path.startswith(pre):
+            return roles
     if any(path == k or (k.endswith("/") and path.startswith(k)) for k in КЛИЕНТ):
-        return CUSTOMER
-    return None
+        return (CUSTOMER,)
+    return ()
 
 
 async def стук(подсадить=None):
@@ -210,7 +238,7 @@ async def стук(подсадить=None):
         видел.add((r.method, шаблон))
         маршруты.append((r.method, шаблон, _адрес(шаблон, info.get("pattern"))))
 
-    провалы, неясно, своя, не_пустило = [], [], {r: [0, 0] for r in РОЛИ}, []
+    провалы, неясно, своя, не_пустило, глухо = [], [], {r: [0, 0] for r in РОЛИ}, [], []
     счёт = {"закрыто подписью": 0, "закрыто ключом": 0, "открыто по списку": 0}
     timeout = aiohttp.ClientTimeout(total=6)
     async with TestClient(TestServer(app)) as cl:
@@ -250,8 +278,8 @@ async def стук(подсадить=None):
                 if c not in (400, 401, 403, 404):
                     провалы.append((method, шаблон, "ключ из головы", c))
                 continue
-            роль = _чьё(шаблон)
-            if роль is None:
+            свои = _чьё(шаблон)
+            if not свои:
                 if шаблон in ОТКРЫТО or any(шаблон.startswith(k) for k in ("/driver/demo", "/demo")):
                     счёт["открыто по списку"] += 1
                     continue
@@ -259,7 +287,7 @@ async def стук(подсадить=None):
                 continue
             счёт["закрыто подписью"] += 1
             # 1–2. С пустыми руками и с мусором.
-            кл = роль == CUSTOMER
+            кл = свои == (CUSTOMER,)
             ок = ОТКАЗ + (("пусто",) if кл else ())
             for что, auth in (("без подписи", None), ("мусор", "tma мусор"), ("не tma", "Bearer OWNER")):
                 c = await код(method, url, auth, кл)
@@ -267,21 +295,24 @@ async def стук(подсадить=None):
                     провалы.append((method, шаблон, что, c))
             # 3. Настоящая подпись чужой роли.
             for чужая in РОЛИ:
-                if чужая == роль:
+                if чужая in свои:
                     continue
                 c = await код(method, url, "tma " + чужая, кл)
                 if c not in ок:
                     провалы.append((method, шаблон, f"подпись роли {чужая}", c))
             # 4. Своя роль — только чтение: стук должен доказывать, что слово работает.
-            if method == "GET":
+            for роль in свои if method == "GET" else ():
                 c = await код(method, url, "tma " + роль, кл, сырой=True)
                 своя[роль][1] += 1
                 if c not in ОТКАЗ:
                     своя[роль][0] += 1
                 else:
                     не_пустило.append((роль, шаблон, c))
+                # Общая ручка обязана пустить каждую свою роль и ответить по делу, а не сбоем.
+                if len(свои) > 1 and (c in ОТКАЗ or not isinstance(c, int) or c >= 500):
+                    глухо.append((роль, шаблон, c))
     return {"маршрутов": len(маршруты), "счёт": счёт, "провалы": провалы, "неясно": неясно, "своя": своя,
-            "не_пустило": не_пустило}
+            "не_пустило": не_пустило, "глухо": глухо}
 
 
 def main():
@@ -305,9 +336,14 @@ def main():
                     плохо = True
         for роль, p_, c in r["не_пустило"]:
             print(f"    своя подпись {роль} не прошла: {p_} → {c}")
+        if r["глухо"]:
+            плохо = True
+            print("\nОБЩАЯ РУЧКА НЕ ОТВЕЧАЕТ СВОЕЙ РОЛИ (стук по ней ничего не доказывает):")
+            for роль, p_, c in r["глухо"]:
+                print(f"  подпись {роль:9} {p_} → {c}")
         if r["неясно"]:
             плохо = True
-            print("\nМАРШРУТЫ ВНЕ СПИСКОВ (чьи они — не сказано; впишите в ЧЬЁ, КЛИЕНТ, ПО_КЛЮЧУ или ОТКРЫТО):")
+            print("\nМАРШРУТЫ ВНЕ СПИСКОВ (чьи они — не сказано; впишите в ЧЬЁ, ОБЩЕЕ, КЛИЕНТ, ПО_КЛЮЧУ или ОТКРЫТО):")
             for m, p in r["неясно"]:
                 print(f"  {m:6} {p}")
         if r["провалы"]:

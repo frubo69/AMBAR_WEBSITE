@@ -4309,6 +4309,11 @@ async def handle_op_panic(request):
     районы = [s["district"] for s in _staff_mod.DISTRICT_STAFF if s["operator"] == name]
     мета = {"chat_id": chat, "districts": районы, "kind": "operator"}
 
+    # Страница говорит о выходе, пока ей не ответят (panicTell). Второй раз тот же
+    # выход ничего не значит: заказы уже вернули, владельцу уже сказали.
+    if not on and not await db.panic_get(op_route.panic_key(name)):
+        return web.json_response({"ok": True}, headers=CORS_HEADERS)
+
     await db.panic_set(op_route.panic_key(name), on, now.isoformat(), мета)
     log.warning(f"[pos] {name}: скрытый режим {'ВКЛЮЧЁН' if on else 'снят'}")
 
@@ -4317,9 +4322,10 @@ async def handle_op_panic(request):
         try:
             n = await _op_wipe(chat)
             mid = await _op_cover(chat)
-            if mid:
-                await db.panic_set(op_route.panic_key(name), True, now.isoformat(),
-                                   {**мета, "cover_msg": mid})
+            if mid and not await db.panic_cover(op_route.panic_key(name), mid):
+                # Вышел раньше, чем чат дочистился: прикрывать уже нечего.
+                from api_server import tg_delete, OPERATOR_BOT_TOKEN
+                await tg_delete(OPERATOR_BOT_TOKEN, chat, mid)
             log.warning(f"[pos] {name}: убрано сообщений {n}, прикрытие {mid or '—'}")
         except Exception as e:                   # noqa: BLE001
             log.error(f"[pos] штора: {e}")

@@ -67,6 +67,8 @@ CORS_HEADERS = {
 AUTH_GRACE = 5.0          # сколько ждём, пока сокет назовётся
 RING_TTL = 90.0           # сколько звоним, прежде чем считать, что не взяли
 RING_STEP = 5.0           # как часто перезванивает бот водителю
+HUSH_STEP = 1.0           # как часто бот, пока звонит, сверяется со шторой (hidden)
+TRACE_WAIT = 3.0          # сколько «Пропущенный звонок» ждёт вести о шторе
 RANG_WAIT = 4.0           # сколько ждём, пока приложение на айфоне подтвердит звонок
 BACK_WAIT = 20.0          # сколько разговор ждёт айфон, который потерял соединение
 SEND_WAIT = 6.0           # сколько ждём того, кто перестал читать, прежде чем оборвать
@@ -552,7 +554,9 @@ async def _end(call: Call, outcome: str, quiet_sid: str = "", say: str = ""):
     say — короткий ответ вместо разговора («перезвоню», «занят»). За рулём
     набирать нечего, а звонящему важно услышать не «отклонён», а причину."""
     _CALLS.pop(call.cid, None)
-    if call.ring_task:
+    # Срок вышел — сюда пришла сама эта задача. Отменять себя ей нельзя: запись в
+    # журнал обрывалась бы на полпути, а у спрятавшегося это единственный след звонка.
+    if call.ring_task and call.ring_task is not asyncio.current_task():
         call.ring_task.cancel()
     for task in call.lost.values():
         task.cancel()
@@ -633,6 +637,29 @@ def _ring_to(kind: str, name: str):
     return ("", 0, "")
 
 
+async def hidden(key: str) -> bool:
+    """Человек в скрытом режиме: поверх приложения игра, в телефон смотрят чужие, и
+    сообщение бота всплыло бы у них на глазах. Проверка одна — и на звонки, и на
+    сообщения чатов (team_routes).
+
+    Прочитать не вышло — считаем спрятавшимся: промолчать дешевле, чем выдать."""
+    kind, _, name = key.partition(":")
+    try:
+        if kind == "op":
+            import op_route
+            return bool(await db.panic_get(op_route.panic_key(name)))
+        if kind == "dev":
+            # Планшет спрятан под именем своего аккаунта, а не устройства, — ищем по чату.
+            return bool(await db.panic_chat(_ring_to(kind, name)[1]))
+        # Водитель записан именем, старший — самим ключом. Прикрытие в чате старшего
+        # (get_cover_msg_id) признаком не служит: оно ложится последним, после чистки,
+        # телеграм может его не принять, а не дошёл выход — остаётся навсегда.
+        return bool(await db.panic_get(name if kind == "drv" else key))
+    except Exception as e:
+        log.warning(f"[call] скрытый режим {key} не прочитан: {e}")
+        return True
+
+
 async def _tg_ring(token: str, chat_id: int, text: str, kb: dict):
     """Тик рингтона отправляем напрямую, мимо общей tg_send.
 
@@ -665,44 +692,101 @@ async def _tg_delete(token: str, chat_id: int, mid: int):
         pass
 
 
+async def _ring_clear(token: str, chat_id: int, ids: list) -> None:
+    """Убрать стопку карточек одним запросом. Не вышло — номера остаются: их уберёт
+    следующий проход."""
+    if not ids:
+        return
+    from api_server import tg_delete_many
+    if await tg_delete_many(token, chat_id, ids) >= len(ids):
+        ids.clear()
+
+
+_TRACES: set = set()     # следы, ждущие своей минуты: без ссылки задачу уберёт сборщик мусора
+
+
+async def _trace(call: Call, token: str, tg_id: int) -> None:
+    """«Пропущенный звонок» в чате — и не сразу: трубку могла положить сама штора.
+    Страница прощается по открытому соединению, а о скрытом режиме говорит отдельным
+    запросом, и тот приходит позже. Спрятался — следа нет: звонок ждёт в журнале."""
+    key = call.callee_key
+    await asyncio.sleep(TRACE_WAIT)
+    if await hidden(key):
+        log.info(f"[call] {key}: скрытый режим, след пропущенного не пишем")
+        return
+    from api_server import tg_send
+    try:
+        res = await tg_send(token, tg_id, f"Пропущенный звонок · {call.caller.label}", parse_mode=None)
+        log.info(f"[call] {key}: оставлен след пропущенного от {call.caller.label}")
+    except Exception as e:
+        log.warning(f"[call] след пропущенного не ушёл {key}: {e}")
+        return
+    # Спрятался, пока сообщение было в пути: чистка чата его уже не застала.
+    if await hidden(key):
+        await _tg_delete(token, tg_id, ((res or {}).get("result") or {}).get("message_id") or 0)
+
+
 async def _ring_driver(call: Call, name: str):
     """Звоним сообщениями, пока не возьмёт или пока не выйдет время.
 
     Кому именно — решает вид собеседника: водителю его ботом, старшему своим.
-    Ссылка в кнопке ведёт в то приложение, которым человек и пользуется."""
-    kind = call.callee_key.partition(":")[0]
+    Ссылка в кнопке ведёт в то приложение, которым человек и пользуется.
+
+    Спрятавшемуся (hidden) не пишем ничего; спрятался посреди звонка — убираем и
+    посланное. Сам звонок идёт до своего срока, как у любого, кто не взял: звонящему
+    знать о шторе незачем, а вышел из режима раньше — ещё успеет ответить."""
+    key = call.callee_key
+    kind = key.partition(":")[0]
     token, tg_id, app_url = _ring_to(kind, name)
     if not tg_id or not token or not app_url:
-        log.warning(f"[call] некому звонить: {call.callee_key} — нет id, токена или адреса")
+        log.warning(f"[call] некому звонить: {key} — нет id, токена или адреса")
         return
-    from api_server import tg_send
-    log.info(f"[call] {call.caller.label} → {call.callee_key}: приложение закрыто, звоним в телеграм")
+    log.info(f"[call] {call.caller.label} → {key}: приложение закрыто, звоним в телеграм")
     первый = True
 
     kb = {"inline_keyboard": [[
         {"text": "Взять звонок",
          "web_app": {"url": app_url + "/?call=" + call.cid}}]]}
     посланные = []
+
+    async def карточка(left: int) -> dict:
+        r = await _tg_ring(token, tg_id,
+                           f"Входящий звонок · {call.caller.label}\n"
+                           f"Осталось {left} сек", kb) or {}
+        mid = (r.get("result") or {}).get("message_id") if r.get("ok") else 0
+        if mid:
+            посланные.append(mid)
+        return r
+
+    в_пути = None
     step = RING_STEP
     started = time.time()
+    следующая = 0.0
     try:
         while time.time() - started < RING_TTL:
             if _CALLS.get(call.cid) is not call or call.answered:
                 break
-            left = int(RING_TTL - (time.time() - started))
-            r = await _tg_ring(token, tg_id,
-                               f"Входящий звонок · {call.caller.label}\n"
-                               f"Осталось {left} сек", kb)
+            if await hidden(key):
+                await _ring_clear(token, tg_id, посланные)
+                # Стереть не вышло — не спорим с телеграмом, повторяем реже.
+                await asyncio.sleep(RING_STEP if посланные else HUSH_STEP)
+                continue
+            # До следующей карточки ждём по секунде: спрятался — посланное уйдёт сразу.
+            wait = следующая - time.time()
+            if wait > 0:
+                await asyncio.sleep(min(HUSH_STEP, wait))
+                continue
+            # Отмена звонка карточку на полпути не бросает: телеграм её уже принял, и без
+            # номера она осталась бы в чате навсегда.
+            в_пути = asyncio.ensure_future(карточка(int(RING_TTL - (time.time() - started))))
+            r = await asyncio.shield(в_пути)
             if первый:
                 # Первый тик — в журнал: по нему видно, дошёл ли рингтон вообще.
-                log.info(f"[call] рингтон {call.callee_key}: {'ушёл' if (r or {}).get('ok') else 'НЕ ушёл: ' + str(r)[:200]}")
+                log.info(f"[call] рингтон {key}: {'ушёл' if r.get('ok') else 'НЕ ушёл: ' + str(r)[:200]}")
                 первый = False
-            if (r or {}).get("ok"):
-                mid = ((r.get("result") or {}).get("message_id")) or 0
-                if mid:
-                    посланные.append(mid)
+            if r.get("ok"):
                 step = RING_STEP
-            elif (r or {}).get("error_code") == 403:
+            elif r.get("error_code") == 403:
                 # Бот заблокирован — звонить некуда, и девяносто попыток этого
                 # не изменят. Прекращаем сразу, чтобы звонящий узнал правду.
                 log.warning(f"[call] {name} заблокировал бота — рингтон отменён")
@@ -710,18 +794,19 @@ async def _ring_driver(call: Call, name: str):
             else:
                 # Телеграм придержал — не спорим с ним, а замедляемся: иначе
                 # он придержит всерьёз и звонок замолчит совсем.
-                wait = ((r or {}).get("parameters") or {}).get("retry_after")
-                step = float(wait) if wait else min(step * 2, 10.0)
+                просят = (r.get("parameters") or {}).get("retry_after")
+                step = float(просят) if просят else min(step * 2, 10.0)
                 log.warning(f"[call] рингтон {name} придержан, пауза {step}s: {r}")
-            await asyncio.sleep(step)
+            следующая = time.time() + step
     except asyncio.CancelledError:
         pass
     finally:
         # Звонок кончился — убираем всю стопку разом. Взял или не взял, карточки
         # с обратным отсчётом в переписке не нужны; не взял — вместо них
         # остаётся след, иначе пропущенный звонок исчезает бесследно.
-        for mid in посланные:
-            await _tg_delete(token, tg_id, mid)
+        if в_пути:
+            await asyncio.wait([в_пути])
+        await _ring_clear(token, tg_id, посланные)
         # Не взял — след остаётся ВСЕГДА, и когда звонящий сам положил трубку
         # раньше срока. До 30 сен 2026 след писался только по истечении
         # времени: старший набирал водителя, ждал секунд десять, отбивался —
@@ -729,13 +814,9 @@ async def _ring_driver(call: Call, name: str):
         # сообщений не приходило»).
         if call.answered:
             return
-        try:
-            await tg_send(token, tg_id,
-                          f"Пропущенный звонок · {call.caller.label}",
-                          parse_mode=None)
-            log.info(f"[call] {call.callee_key}: оставлен след пропущенного от {call.caller.label}")
-        except Exception as e:
-            log.warning(f"[call] след пропущенного не ушёл {call.callee_key}: {e}")
+        след = asyncio.ensure_future(_trace(call, token, tg_id))
+        _TRACES.add(след)
+        след.add_done_callback(_TRACES.discard)
 
 
 # ── сам звонок ──────────────────────────────────────────────────────────────

@@ -712,7 +712,7 @@ function __env(o){
     document: {hidden: false, title: 'AMBAR · Водитель', body: {style: {}, classList: {add(){}, remove(){}}},
       documentElement: {classList: {add(c){ cls.add(c); }, toggle(c, v){ v ? cls.add(c) : cls.delete(c); }, contains(c){ return cls.has(c); }}},
       getElementById: el, querySelector(){ return null; }, querySelectorAll(){ return []; }, addEventListener(t, f){ (on[t] = on[t] || []).push(f); }},
-    tg: {version: '9.0'}, CAR_SHOT_KEY: 'car_shot', XP_DRAFT_KEY: 'xp_draft', CALL: {close(){ base.__closed = (base.__closed || 0) + 1; }},
+    tg: {version: '9.0'}, CAR_SHOT_KEY: 'car_shot', XP_DRAFT_KEY: 'xp_draft', CALL: {quit(){ base.__closed = (base.__closed || 0) + 1; }}, CALLS: null,
     window: {addEventListener(){}}, toast(t){ base.__toasts.push(t); }, _toast(t){ base.__toasts.push(t); }, escS: s => String(s), _meName: () => 'Я',
     drvApi: {drvFetch(path){ calls.push(path); return base.__server(path); }},
     ...o.add,
@@ -739,7 +739,7 @@ def страница_водителя(src):
                      строка(src, "const errCode"), строка(src, "const isEarly"), строка(src, "const isLockOut"), строка(src, "const isGone"), строка(src, "let _goneAsk"),
                      строка(src, "const APP_TITLE"), строка(src[src.index("function goneAgain("):], "document.addEventListener(")]
                     + [функция(src, f) for f in ("boot", "lockOut", "goneSet", "goneBack", "goneAgain", "load", "shLoad",
-                                                 "panicWatch", "panicSet", "panicRemote", "paintPanic", "gmInit")])
+                                                 "panicWatch", "panicSet", "panicRemote", "paintPanic", "callHush", "gmInit")])
     js = СРЕДА + "const __head = " + json.dumps(первый) + ";\nfunction __page(env){ with(env){ return (function(){\n" + r'''
   let ME = null, ORDERS = null, EXP = null, HIST = null, LOCKED = false, PANIC = false, TAB = 'orders', SH = null, GM = null, _handAt = 0, _expSig = null;
   ''' + код + r'''
@@ -1031,7 +1031,7 @@ D, B, S, Q, R, O, W, C = ("drv_gone.py", "db.py", "config_staff.py", "driver_rou
     ("страницу заново не открываем", V, "  if(kept && !PANIC) setTimeout(() => location.reload(), 120);\n", ""),
     ("черновики остаются в телефоне", V, "    ['ambar_panic', 'drv_test', CAR_SHOT_KEY, XP_DRAFT_KEY, 'ambar_map'].forEach", "    ['ambar_panic'].forEach"),
     ("память телефона стираем всю", V, "    localStorage.setItem('ambar_gone', '1');\n", "    Object.keys(__store).forEach(k => localStorage.removeItem(k)); localStorage.setItem('ambar_gone', '1');\n"),
-    ("звонки не закрываем", V, "  try{ if(CALL) CALL.close(); }catch(e){}\n  try{ indexedDB", "  try{ indexedDB"),
+    ("звонки не закрываем", V, "    try{ callHush(); }catch(e){}\n", ""),
     ("вернувшемуся — игра", V, "  try{ localStorage.removeItem('ambar_gone'); }catch(e){}\n", ""),
     ("геозамок вернувшегося — игра", V, "    if(!isLockOut(e)){\n", "    if(true){\n"),
     ("нет сети — больше не спрашиваем", V, "setTimeout(goneAgain, 10000)", "void 0"),

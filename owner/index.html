@@ -17599,22 +17599,33 @@ function hideSet(on){
   // Тот же класс, что ставится до первой отрисовки: снимаем его сразу, иначе
   // между выходом из режима и перезагрузкой страница осталась бы пустой.
   document.documentElement.classList.toggle('hid-boot', !!on);
-  // Переписка с ботом уходит вместе со шторой: в ней выручка, списания и
-  // заявки. Просим сервер снести её и не ждём ответа — на экране не должно
-  // появиться ни галочки, ни задержки. Запрос идёт мимо ownerApi: дверь к
-  // данным закрывается тем же движением и проглотила бы его.
-  try{
-    fetch(ownerApi.AMBAR_API + '/api/owner/panic', {
-      method:'POST', keepalive:true,
-      headers:{'Authorization':'tma ' + (Telegram.WebApp.initData||''),
-               'Content-Type':'application/json'},
-      body: JSON.stringify({on: !!on})});
-  }catch(e){}
+  hideTell(on);
   paintHide();
   // Выйдя из режима, поднимаем панель заново. Пока штора была опущена, она
   // не сделала ни одного запроса, и оживлять её по частям — верный способ
   // забыть одну из частей.
   if(!on) setTimeout(() => location.reload(), 120);
+}
+
+// Переписка с ботом уходит вместе со шторой: в ней выручка, списания и
+// заявки. Просим сервер снести её и не ждём ответа — на экране не должно
+// появиться ни галочки, ни задержки. Запрос идёт мимо ownerApi: дверь к
+// данным закрывается тем же движением и проглотила бы его.
+//
+// О выходе сервер обязан узнать: пока человек для него спрятан, бот ему не
+// звонит и не пишет. А запрос может и не дойти — нет сети, вход старше суток.
+// Поэтому «0» лежит в памяти телефона, пока сервер не подтвердил, и при
+// открытии панели говорим о выходе ещё раз.
+function hideTell(on){
+  try{
+    fetch(ownerApi.AMBAR_API + '/api/owner/panic', {
+      method:'POST', keepalive:true,
+      headers:{'Authorization':'tma ' + (Telegram.WebApp.initData||''),
+               'Content-Type':'application/json'},
+      body: JSON.stringify({on: !!on})}).then(r => {
+        if(r.ok && !on && localStorage.getItem('ambar_hide') === '0') localStorage.removeItem('ambar_hide');
+      }).catch(() => {});
+  }catch(e){}
 }
 
 function paintHide(){
@@ -17961,6 +17972,7 @@ function gmPaint(){
 // Штора опущена ещё до первой отрисовки: если так вышло, что панель открыли
 // заново, никто не должен успеть увидеть её содержимое.
 if(HIDE) paintHide();
+else try{ if(localStorage.getItem('ambar_hide') === '0') hideTell(false); }catch(e){}
 
 function _setText(id, txt){ const el = document.getElementById(id); if(el) el.textContent = txt; }
 

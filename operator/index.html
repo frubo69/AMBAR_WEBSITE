@@ -2668,8 +2668,12 @@ html.kb body{padding-bottom:40vh}
 const tg = window.Telegram && window.Telegram.WebApp;
 // Штора переживает перезапуск приложения: флаг лежит рядом, а состояние — на
 // сервере. Свернуть телеграм и открыть заново — не способ её снять.
-try{ if(localStorage.getItem('ambar_op_panic') === '1')
-  document.addEventListener('DOMContentLoaded', () => { try{ PANIC = true; paintPanic(); }catch(e){} }); }catch(e){}
+// «0» — вышли, а сервер этого ещё не подтвердил: говорим ещё раз (panicTell).
+try{
+  const штора = localStorage.getItem('ambar_op_panic');
+  if(штора === '1') document.addEventListener('DOMContentLoaded', () => { try{ PANIC = true; paintPanic(); }catch(e){} });
+  else if(штора === '0') document.addEventListener('DOMContentLoaded', () => { panicTell(false); });
+}catch(e){}
 try{
   tg.ready(); tg.expand();
   // True fullscreen (no Telegram chrome/frame). No version guard — just try; on iPad
@@ -7441,12 +7445,22 @@ async function panicSet(on){
   paintPanic();
   // Запрос уходит следом и молча: если сеть подведёт, маскировка всё равно уже
   // на экране — она важнее записи в базе.
-  try{ await opApi.opFetch('/api/operator/panic', {method:'POST', body:{on}}); }
-  catch(e){}
+  await panicTell(on);
   // Выйдя из режима, поднимаем приложение заново. В скрытом режиме оно ничего
   // не грузило и не опрашивало, и оживлять его по частям — верный способ
   // забыть одну из частей.
   if(!on) setTimeout(() => location.reload(), 120);
+}
+
+// О выходе сервер обязан узнать: пока человек для него спрятан, бот ему не
+// звонит и не пишет, а заказы уходят соседу. Запрос может и не дойти — нет
+// сети, вход старше суток, — поэтому «0» лежит в памяти телефона, пока сервер
+// не подтвердил, и при открытии панели говорим о выходе ещё раз.
+async function panicTell(on){
+  try{
+    await opApi.opFetch('/api/operator/panic', {method:'POST', body:{on}});
+    if(!on && localStorage.getItem('ambar_op_panic') === '0') localStorage.removeItem('ambar_op_panic');
+  }catch(e){}
 }
 
 function paintPanic(){

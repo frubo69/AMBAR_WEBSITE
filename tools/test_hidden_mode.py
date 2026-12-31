@@ -2,23 +2,25 @@
 """Скрытый режим: пока на экране игра, звонков нет ни слышно, ни видно, а сама игра живая (31 дек 2026).
 
 Что было. STAR в телеграме под шторой поднимал связь: входящий звенел, и экран звонка с именем вставал поверх игры. У
-оператора игра с 31 августа падала на первой же строке счёта (_setText в странице не было): поле стояло, а до закрытия
-окон, звонков и сигнала нового заказа дело не доходило.
+водителя — тоже, и телефон ещё дрожал. У оператора игра с 31 августа падала на первой же строке счёта (_setText в
+странице не было): поле стояло, а до закрытия окон, звонков и сигнала нового заказа дело не доходило.
 
 Движок и код страниц здесь настоящие, целыми кусками; подставные — телеграм, сокет, звук, микрофон, часы и вид звонков.
 
   А. Движок. quit() — уйти насовсем и молча: собеседнику трубку кладём, а у себя ни тона, ни второй ноты трели, ни
      события странице, ни нового соединения после паузы, ни микрофона и камеры, которые система отдала позже. Обычное
-     close() — как было: на нём водитель и смена оператора за планшетом.
-  Б. STAR и оператор. Открыли под шторой; опустили на ходу, сразу после входа, во время входящего, посреди разговора с
-     камерой, пока звоним сами, пока связь переподключается: нет ни соединения, ни звука, ни отдачи, ни слоя звонка, ни
-     раздела «Связь», и что бы ни пришло потом, ничего не возвращается. Вышли — страница открывается заново.
+     close() — как было: на нём смена оператора за планшетом.
+  Б. STAR, оператор и водитель. Открыли под шторой; опустили на ходу, сразу после входа, во время входящего, посреди
+     разговора с камерой, пока звоним сами, пока связь переподключается: нет ни соединения, ни звука, ни отдачи, ни слоя
+     звонка, ни раздела «Связь», и что бы ни пришло потом, ничего не возвращается. Вышли — страница открывается заново, а
+     не дошёл выход до сервера — STAR и оператор скажут о нём при следующем открытии: иначе бот так и молчал бы о звонках.
+     Водителю штору опускают и снаружи: сервер, старший с планшета, отвязка телефона.
   В. Приложение STAR на айфоне: ему уходит то же, что и раньше, — одно «закрыть связь».
   Г. Игра на трёх страницах: фигура падает, ряд сгорает, счёт меняется, конец, новая игра. У оператора до неё замолкает
      сигнал заказа и закрываются окна, а ответ сервера, пришедший под шторой, ничего не будит.
   Д. Чуткость: порчи всего перечисленного. Поймана — только провалом пункта, а не тем, что прогон упал.
 
-Чего здесь нет: настоящий браузер и телеграм (стенд), а ещё — что бот шлёт спрятанному человеку, решает сервер.
+Чего здесь нет: настоящий браузер и телеграм (стенд). Что бот пишет спрятанному о звонке — tools/test_hidden_ring.py.
 
     python3 tools/test_hidden_mode.py [--без-порч]
 """
@@ -70,7 +72,7 @@ def куски(т):
     """Код страниц в том порядке, в каком он в них стоит."""
     s, о, в, игра = т["star"], т["оператор"], т["водитель"], "const GM_W = 10, GM_H = 20;"
     return {"движок": т["движок"],
-            "star": [_отрезок(s, "var HIDE = ", "// Size brand logo") + "".join(_функция(s, n) for n in ("_gtap", "hideSet", "paintHide", "hidGate")),
+            "star": [_отрезок(s, "var HIDE = ", "// Size brand logo") + "".join(_функция(s, n) for n in ("_gtap", "hideSet", "hideTell", "paintHide", "hidGate")),
                      _отрезок(s, игра, "// Число в счётчике сканера"),
                      _отрезок(s, "let CALL = null;", "// ── Геопозиция старшего из панели")],
             "оператор": [_отрезок(о, "// Штора переживает перезапуск приложения", "try{\n  tg.ready();")
@@ -78,7 +80,13 @@ def куски(т):
                          + _отрезок(о, "let _ac=null, _alarmT=null", "// ── заполнение смены задним числом"),
                          _отрезок(о, "let CALL = null;", "</script>"),
                          _отрезок(о, "function _tap(k){", "</script>")],
-            "водитель": [_строка(в, r"^(?:const|function) _setText\b.*$") + _функция(в, "_tap") + _отрезок(в, игра, "// ═════")]}
+            # как в странице: boot() идёт раньше, чем объявлены звонки
+            "водитель": ["".join(_строка(в, "^" + re.escape(x) + ".*$") for x in (
+                             "let LOCKED = ", "let GONE = ", "try{ GONE = ", "const errCode", "const isEarly", "const isLockOut", "const isGone",
+                             "let _goneAsk", "let INC = ")) + _строка(в, r"^(?:const|function) _setText\b.*$")
+                         + "".join(_функция(в, n) for n in ("boot", "lockOut", "goneSet", "goneBack", "goneAgain", "incHide", "_tap"))
+                         + _отрезок(в, "let PANIC = false, _pncTaps", "// ═════"),
+                         "boot();", _отрезок(в, "const cel = id =>", "</script>")]}
 
 
 СЦЕНЫ_JS = r"""
@@ -139,7 +147,10 @@ function мир(о){
     getSenders(){ return this.кто; } getTransceivers(){ return []; } async getStats(){ return new Map(); } async createOffer(){ return {type: 'offer', sdp: ''}; } async createAnswer(){ return {type: 'answer', sdp: ''}; }
     async setLocalDescription(d){ this.localDescription = d; } async setRemoteDescription(){} setConfiguration(){} restartIce(){} }
 
-  const память = Object.assign({}, о.память), УШЛО = [], ушиМоста = [];
+  // сервер: что сказали о шторе; нет — не отвечает, ждать — отвечает, когда отпустят
+  const память = Object.assign({}, о.память), УШЛО = [], ушиМоста = [], СКАЗАЛИ = [], держит = [], сервер = Object.assign({}, о.сервер);
+  const ответили = async on => { СКАЗАЛИ.push(on); if(сервер.ждать) await new Promise(р => держит.push(р)); if(сервер.нет) throw Error('сети нет'); сервер.спрятан = on; };
+  const водитель = async (u, оп) => { if(u === '/api/driver/panic') return ответили(оп.body.on); if(сервер.отвязан) throw Object.assign(Error('нет'), {status: 403, payload: {error: 'gone'}}); return {driver: {name: 'Артём'}, panic: !!сервер.спрятан}; };
   const отдача = {impactOccurred: () => лог('отдача'), notificationOccurred: () => лог('отдача'), selectionChanged: () => лог('отдача')};
   const ctx = {console, JSON, Math, Promise, Object, Array, String, Number, Error, Map, Set, URLSearchParams, Date: Дата, parseInt, parseFloat, performance: {now: () => t},
     setTimeout: (f, ms) => завести(f, ms), setInterval: (f, ms) => завести(f, ms, Math.max(1, ms)), clearTimeout: x => { дела.delete(x); }, clearInterval: x => { дела.delete(x); },
@@ -147,23 +158,25 @@ function мир(о){
     addEventListener(в, f){ (ушиОкна[в] = ушиОкна[в] || []).push(f); }, removeEventListener(){},
     localStorage: {getItem: к => к in память ? память[к] : null, setItem(к, v){ память[к] = String(v); }, removeItem(к){ delete память[к]; }},
     location: {origin: 'https://стенд', protocol: 'https:', host: 'стенд', search: '', reload(){ лог('страница заново'); }},
-    document: {documentElement: новый('html', ...(о.шторка ? ['hid-boot'] : [])), body: новый('body'), hidden: false, activeElement: null, scrollingElement: {scrollTop: 0}, getElementById: эл, querySelectorAll: все, querySelector: s => все(s)[0] || null,
+    indexedDB: {deleteDatabase(){}}, drvApi: {AMBAR_API: 'https://сервер', drvFetch: водитель}, geoReady: async () => false, shLoad: async () => {}, load: async () => {}, geoPush(){}, GEO_EVERY_MS: 60000, CAR_SHOT_KEY: 'снимок', XP_DRAFT_KEY: 'черновик', TAB: 'orders', SH: null, ME: null, _supAt: 0,
+    document: {title: 'Приложение', documentElement: новый('html', ...(о.шторка ? ['hid-boot'] : [])), body: новый('body'), hidden: false, activeElement: null, scrollingElement: {scrollTop: 0}, getElementById: эл, querySelectorAll: все, querySelector: s => все(s)[0] || null,
       createElement: () => новый('новый'), addEventListener(в, f){ (ушиДок[в] = ушиДок[в] || []).push(f); }, removeEventListener(){}},
     navigator: {userAgent: 'x', vibrate(){ лог('вибрация'); return true; }, mediaDevices: {getUserMedia(что){ лог('просит'); return о.ждать ? new Promise(р => ждут.push(() => р(дать(что)()))) : Promise.resolve().then(дать(что)); }}},
-    fetch: async () => ({json: async () => ({})}), WebSocket, AudioContext, RTCPeerConnection, MediaStream, Telegram: {WebApp: {initData: 'ПОДПИСЬ', HapticFeedback: отдача, onEvent(){}}},
+    fetch: async (u, оп) => { try{ await ответили(JSON.parse(оп.body).on); }catch(e){ if(!сервер.отказ) throw e; } return {ok: !сервер.нет, json: async () => ({})}; }, WebSocket, AudioContext, RTCPeerConnection, MediaStream, Telegram: {WebApp: {initData: 'ПОДПИСЬ', HapticFeedback: отдача, onEvent(){}}},
     AmbarCallsUI: {mount(о){ лог('вид встал'); const в = {el: новый('ambarCalls'), м: 'off', mode: () => в.м, state(){}, open(){}, close(){}, event(т){ лог('виду', т); if(['ring', 'calling', 'talking'].includes(т)) в.м = 'call'; о.hooks.cover && о.hooks.cover(); }}; return в; }},
     AmbarTeamUI: {mount(){ лог('раздел встал'); return {event(){}, state(){}, open(){ лог('раздел открыт'); }, isOpen: () => false, destroy(){ лог('раздел убран'); }}; }},
     // что странице дают другие её части
     ownerApi: {AMBAR_API: 'https://сервер', ownerFetch: async () => ({})}, _meName: () => 'Владелец', _toast(){ лог('строка'); }, askYes: async () => true, whereClose(){}, chatsClose(){},
     curOp: 'Олеся', BACK_DAY: '', Q: null, ORDERS: [], CRQ: {}, _landed: true, showOrders: false, editingOid: null, TICKET: {}, qLane: 'new', supTimer: null, $: id => эл(id), _openReq: () => false, ответ: {new: []},
-    opApi: {AMBAR_API: 'https://сервер', opFetch: async u => { if(u !== '/api/operator/queue') return {}; const в = ctx.ответ; if(ctx.медленно) await new Promise(р => завести(р, 700)); return JSON.parse(JSON.stringify(в)); }}};
+    opApi: {AMBAR_API: 'https://сервер', opFetch: async (u, оп) => { if(u === '/api/operator/panic') return ответили(оп.body.on); if(u !== '/api/operator/queue') return {}; const в = ctx.ответ; if(ctx.медленно) await new Promise(р => завести(р, 700)); return JSON.parse(JSON.stringify(в)); }}};
   for(const имя of ['toast', 'renderQueue', 'reconPills', 'applyView', 'crqClose', 'supUiClose']) ctx[имя] = () => {};
   ctx.tg = ctx.Telegram.WebApp;
   if(о.мост) ctx.AmbarNative = {v: 1, caps: ['calls', 'video'], send(т, д){ УШЛО.push([т, JSON.parse(JSON.stringify(д))]); }, on(f){ ушиМоста.push(f); }};
   ctx.window = ctx; vm.createContext(ctx);
   const в = js => vm.runInContext(js, ctx);
   в(D.движок);
-  const м = {ctx, LOG, УШЛО, в, идут, эл, окна, СОКЕТЫ, ПИРЫ, память, ошибки, зов,
+  const м = {ctx, LOG, УШЛО, СКАЗАЛИ, сервер, в, идут, эл, окна, СОКЕТЫ, ПИРЫ, память, ошибки, зов,
+    отпустить: async () => { держит.splice(0).forEach(f => f()); await тихо(); },
     гремит: () => ЗВУКИ.filter(x => x.state !== 'closed').length, рисуется: () => кадры.length > 0,
     отдать: async () => { ждут.splice(0).forEach(f => f()); await тихо(); },
     живы: () => ДОРОЖКИ.filter(x => x.readyState === 'live').map(x => x.kind),
@@ -196,18 +209,18 @@ async function моторы(){
 }
 
 // ── Б. страницы ──
-const ФЛАГ = {star: 'ambar_hide', оператор: 'ambar_op_panic'};
-const СПРЯТАТЬ = {star: 'hideSet(true)', оператор: 'panicSet(true)'};
+const ФЛАГ = {star: 'ambar_hide', оператор: 'ambar_op_panic', водитель: 'ambar_panic'};
+const СПРЯТАТЬ = {star: 'hideSet(true)', оператор: 'panicSet(true)', водитель: 'panicSet(true)'};
 const зовИ = (м, код) => м.зов(() => м.в(код));
 function страница(кто, о){
-  о = о || {}; const м = мир(Object.assign(о, о.шторка ? {память: {[ФЛАГ[кто]]: '1'}} : {})); D[кто].forEach(код => зовИ(м, код)); м.кто = кто;
+  о = о || {}; const м = мир(Object.assign(о, о.отвязан ? {шторка: true, память: {ambar_gone: '1'}, сервер: {отвязан: true}} : о.шторка ? {память: {[ФЛАГ[кто]]: '1'}, сервер: {спрятан: true}} : {})); D[кто].forEach(код => зовИ(м, код)); м.кто = кто;
   // оператор поднимает связь, когда сервер ответил панели (boot); STAR — сам, через полторы секунды
   м.вошли = async () => { м.документ('DOMContentLoaded'); if(кто === 'оператор') м.зов(() => м.в('callInit()')); await м.идут(1600); };
-  м.спрятать = async () => { м.с = м.LOG.length; try{ const п = м.в(СПРЯТАТЬ[кто]); if(п) await п; }catch(e){ м.ошибки.push(String(e && e.message || e)); } await тихо(); };
+  м.спрятать = async js => { м.с = м.LOG.length; try{ const п = м.в(js || СПРЯТАТЬ[кто]); if(п) await п; }catch(e){ м.ошибки.push(String(e && e.message || e)); } await тихо(); };
   // всё, что может прийти под шторой, — и что в итоге слышно, видно и включено
   м.итог = async (мс = 60000) => {
     await м.идут(мс); if(м.СОКЕТЫ.length) м.пришло(ЗВОНОК);
-    for(const js of ["callInit()", "callEvent('ring', {id: 'зв2', peer: 'Жанна'})", "callEvent('ended', {why: 'end'})", "callEvent('team', {unread: 2})", "callsUi()", "teamUi()", "_hap('light')"]) м.зов(() => м.в(js));
+    for(const js of ["callInit()", "callEvent('ring', {id: 'зв2', peer: 'Жанна'})", "typeof callBuzz === 'function' && callBuzz()", "callEvent('talking', {id: 'зв2'})", "callEvent('ended', {why: 'end'})", "callEvent('team', {unread: 2})", "callsUi()", "teamUi()", "_hap('light')"]) м.зов(() => м.в(js));
     await м.идут(5000);
     return {осталось: м.в("[CALL && 'движок', CALLS && 'вид', TEAM && 'раздел'].filter(Boolean)"), связь: м.СОКЕТЫ.filter(s => s.readyState < 2).length, включено: м.живы(), убран: !м.был || м.LOG.some(x => x[0] === 'убран' && x[1] === 'ambarCalls'),
       стоит: м.ctx.document.body.к.has('ca-lock'), игра: м.эл('gameApp').к.has('show') && м.рисуется(), ошибки: м.ошибки, после: м.LOG.slice(м.с || 0).map(x => x.join(' ')).filter(x => !/^(убран|раздел убран)/.test(x))}; };
@@ -215,10 +228,10 @@ function страница(кто, о){
   return м;
 }
 async function панели(){
-  for(const кто of ['star', 'оператор']){
+  for(const кто of ['star', 'оператор', 'водитель']){
     const имя = x => кто + ': ' + x;
-    await сцена(имя('без шторы'), async () => { const м = страница(кто); await м.работает(); м.пришло(ЗВОНОК); await м.идут(1000); const с = м.LOG.length; м.в("_hap('light')");
-      return {слышно: м.слышно(0).slice(0, 2), виду: м.LOG.some(x => x.join(' ') === 'виду ring'), отдача: м.слышно(с), раздел: м.в('!!TEAM')}; });
+    await сцена(имя('без шторы'), async () => { const м = страница(кто); await м.работает(); м.пришло(ЗВОНОК); await м.идут(1000); const слышно = [...new Set(м.слышно(0))], с = м.LOG.length; м.в("_hap('light')");
+      return {слышно, виду: м.LOG.some(x => x.join(' ') === 'виду ring'), отдача: м.слышно(с), раздел: м.в('!!TEAM')}; });
     await сцена(имя('открыли под шторой'), async () => { const м = страница(кто, {шторка: true}); await м.вошли(); return м.итог(); });
     await сцена(имя('на ходу'), async () => { const м = страница(кто); await м.работает(); await м.спрятать(); return м.итог(); });
     await сцена(имя('сразу после входа'), async () => { const м = страница(кто); м.документ('DOMContentLoaded'); await м.спрятать(); await м.идут(5000); return м.итог(); });
@@ -235,8 +248,24 @@ async function панели(){
     for(const что of кто === 'star' ? ['callHush'] : ['callHush', 'alarmStop', 'supClose'])
       await сцена(имя('споткнулось ' + что), async () => { const м = страница(кто); await м.работает(); м.ctx[что] = () => { throw Error('упало'); }; await м.спрятать(); return [м.рисуется(), м.эл('gmScore').textContent, м.ошибки]; });
     await сцена(имя('выход'), async () => { const м = страница(кто, {шторка: true}); await м.вошли(); м.нажали(м.эл('gmLogo'), 'pointerdown'); await м.идут(1700); const рано = м.память[ФЛАГ[кто]]; await м.идут(400);
-      return [рано, м.память[ФЛАГ[кто]], м.ctx.document.documentElement.к.has('hid-boot'), м.LOG.filter(x => x[0] === 'страница заново').length]; });
+      return [рано, м.память[ФЛАГ[кто]], м.ctx.document.documentElement.к.has('hid-boot'), м.LOG.filter(x => x[0] === 'страница заново').length, м.СКАЗАЛИ]; });
   }
+  // о выходе говорим, пока сервер не подтвердит: до тех пор бот человеку не звонит
+  for(const кто of ['star', 'оператор']){
+    const снова = async (о, дело) => { const м = страница(кто, Object.assign({память: {[ФЛАГ[кто]]: '0'}}, о)); await м.вошли(); if(дело) await дело(м); await м.идут(20000); return [м.СКАЗАЛИ, м.память[ФЛАГ[кто]], м.СОКЕТЫ.length, м.ошибки]; };
+    await сцена(кто + ': прошлый выход не дошёл', () => снова({}));
+    await сцена(кто + ': и снова не дошёл', () => снова({сервер: {нет: true}}));
+    if(кто === 'star') await сцена(кто + ': сервер не пустил', () => снова({сервер: {нет: true, отказ: true}}));
+    await сцена(кто + ': выход подтверждён', () => снова({память: {}}));
+    await сцена(кто + ': открыли, не выходя', () => снова({шторка: true}));
+    await сцена(кто + ': спрятался раньше ответа', () => снова({сервер: {ждать: true}}, async м => { м.сервер.ждать = false; await м.спрятать(); await м.отпустить(); }));
+  }
+  // ── водитель: у него штору опускают и снаружи, и навсегда ──
+  await сцена('водитель: сервер говорит, что спрятан', async () => { const м = страница('водитель', {сервер: {спрятан: true}}); await м.вошли(); return [м.СОКЕТЫ.length, м.LOG.length, await м.итог()]; });
+  await сцена('водитель: спрятал старший', async () => { const м = страница('водитель'); await м.работает(); м.пришло(ЗВОНОК); await м.идут(100); м.сервер.спрятан = true; await м.спрятать('panicRemote(true)'); return м.итог(); });
+  await сцена('водитель: открыли отвязанному', async () => { const м = страница('водитель', {отвязан: true}); await м.вошли(); return м.итог(); });
+  for(const [имя, дело] of [['на ходу', () => {}], ['во время входящего', м => { м.пришло(ЗВОНОК); }], ['посреди разговора', async м => { м.пришло(ЗВОНОК); м.в('CALL.accept()'); await тихо(); м.пришло({t: 'joined', call: 'зв1'}); }]])
+    await сцена('водитель: отвязали ' + имя, async () => { const м = страница('водитель'); await м.работает(); await дело(м); await м.идут(1000); м.сервер.отвязан = true; await м.спрятать('goneSet()'); return [м.живы(), м.слышно(м.с), await м.итог()]; });
   // ── В. айфон ──
   const айфон = async (о, дело) => { const м = страница('star', Object.assign({мост: true}, о)); await м.идут(1600); м.звонок = (т, д) => м.мост('call', {t: т, d: д || {}}); if(!о.шторка) м.звонок('ready', {me: 'я'}); return дело(м); };
   await сцена('айфон: открыли под шторой', () => айфон({шторка: true}, async м => [м.УШЛО, м.в('[CALL, CALLS, TEAM].filter(Boolean).length')]));
@@ -248,7 +277,7 @@ async function панели(){
 // ── Г. игра, сигнал заказа, окна ──
 async function игры(){
   for(const кто of ['star', 'оператор', 'водитель']) await сцена('игра: ' + кто, async () => {
-    const м = кто === 'водитель' ? мир({}) : страница(кто); if(кто === 'водитель'){ D.водитель.forEach(м.в); м.зов(() => м.в('gmInit()')); } else await м.спрятать();
+    const м = страница(кто); await м.спрятать();
     const счёт = () => ['gmScore', 'gmLines', 'gmLevel'].map(i => м.эл(i).textContent), и = {начало: счёт()};
     const y = м.в('GM.p.y'); for(const ts of [1000, 1900, 2800]) м.кадр(ts); и.падает = м.в('GM.p.y') - y;
     const x = м.в('GM.p.x'); м.жать('right'); и.вправо = м.в('GM.p.x') - x;
@@ -277,8 +306,9 @@ def правила(eq, o, т):
     for дверь in ("заранее", "оба сразу", "микрофон", "микрофон заново", "камера"):
         eq(f"А {дверь}: отдали после ухода — погасили, а ушедший больше не просит", o["дверь: " + дверь], {"просил": 1, "живы": [], "после ухода просит": 0})
     чисто = {"осталось": [], "связь": 0, "включено": [], "убран": True, "стоит": False, "игра": True, "ошибки": [], "после": []}
-    for кто in ("star", "оператор"):
-        eq(f"Б {кто}, без шторы: звенит, видно и отдаёт", o[кто + ": без шторы"], {"слышно": ["звук", "звук"], "виду": True, "отдача": ["отдача"], "раздел": True})
+    for кто in ("star", "оператор", "водитель"):
+        eq(f"Б {кто}, без шторы: звенит, видно и отдаёт", o[кто + ": без шторы"],
+           {"слышно": ["звук", "вибрация", "отдача"] if кто == "водитель" else ["звук"], "виду": True, "отдача": ["отдача"], "раздел": True})
         for что in ("открыли под шторой", "на ходу", "сразу после входа", "связь переподключается"):
             eq(f"Б {кто}, {что}: чисто", o[f"{кто}: {что}"], чисто)
         eq(f"Б {кто}, во время входящего: чисто, звонящему — отбой", o[кто + ": во время входящего"], [True, [["bye", "зв1"]], чисто])
@@ -286,11 +316,24 @@ def правила(eq, o, т):
         eq(f"Б {кто}, система ещё отдаёт микрофон: никому не позвонили", o[кто + ": система ещё отдаёт микрофон"], [0, чисто])
         eq(f"Б {кто}, набрали, сервер ещё молчит: камера погасла", o[кто + ": набрали, сервер ещё молчит"], [["audio", "video"], чисто])
         eq(f"Б {кто}, игра не нарисовалась: звонков всё равно нет", o[кто + ": игра не нарисовалась"], [0, [], False, ["игра упала"]])
-        for что in ("callHush",) if кто == "star" else ("callHush", "alarmStop", "supClose"):
+        for что in ("callHush", "alarmStop", "supClose") if кто == "оператор" else ("callHush",):
             eq(f"Б {кто}, споткнулось {что}: игра всё равно встала", o[f"{кто}: споткнулось {что}"], [True, "0", []])
-        eq(f"Б {кто}, выход: держат название — страница заново", o[кто + ": выход"], ["1", "0", False, 1])
+        eq(f"Б {кто}, выход: держат название — страница заново", o[кто + ": выход"], ["1", "0" if кто == "водитель" else None, False, 1, [False]])
         eq(f"Б {кто}: слои звонка и «Связи» под шторой не рисуются вовсе",
            т[кто].count("html.hid-boot #ambarCalls,html.hid-boot #ambarTeam{display:none!important}"), 1)
+    for кто in ("star", "оператор"):
+        eq(f"Б {кто}: прошлый выход до сервера не дошёл — сказали ещё раз, и больше не помним", o[кто + ": прошлый выход не дошёл"], [[False], None, 1, []])
+        eq(f"Б {кто}: и снова не дошёл — скажем при следующем открытии", o[кто + ": и снова не дошёл"], [[False], "0", 1, []])
+        eq(f"Б {кто}: выход подтверждён — говорить нечего", o[кто + ": выход подтверждён"], [[], None, 1, []])
+        eq(f"Б {кто}: открыли под шторой — о выходе серверу ни слова", o[кто + ": открыли, не выходя"], [[], "1", 0, []])
+        eq(f"Б {кто}: спрятался, не дождавшись ответа о выходе, — остался спрятан", o[кто + ": спрятался раньше ответа"], [[False, True], "1", 1, []])
+    eq("Б star: сервер не пустил — выход не подтверждён", o["star: сервер не пустил"], [[False], "0", 1, []])
+    заново = {**чисто, "после": ["страница заново"]}
+    eq("Б водитель, память телефона пуста, а сервер говорит «спрятан»: связь не поднималась и на миг", o["водитель: сервер говорит, что спрятан"], [0, 0, чисто])
+    eq("Б водитель, спрятал старший с планшета посреди входящего: чисто", o["водитель: спрятал старший"], чисто)
+    eq("Б водитель, открыли отвязанному: чисто", o["водитель: открыли отвязанному"], чисто)
+    for что in ("на ходу", "во время входящего", "посреди разговора"):
+        eq(f"Б водитель, отвязали {что}: чисто, страница заново", o["водитель: отвязали " + что], [[], [], заново])
     закрыть = ["call", {"op": "close"}]
     eq("В айфон, открыли под шторой: «закрыть» и «готова»", o["айфон: открыли под шторой"], [[закрыть, ["ready", {}]], 0])
     eq("В айфон, на ходу: одно «закрыть»", o["айфон: на ходу"], {"ушло": [закрыть], "видел": ["раздел убран", "убран ambarCalls"], "потом": [], "осталось": 0})
@@ -352,13 +395,13 @@ def порчи():
     ]
     п += [(f"движок: {имя} — мимо общей двери", "движок", "this._media(" + что, "navigator.mediaDevices.getUserMedia(" + что) for имя, что in ДВЕРИ.items()]
     стиль = "html.hid-boot #ambarCalls,html.hid-boot #ambarTeam{display:none!important}"
-    for кто, флаг, прил in (("star", "HIDE", " && !IOS_APP"), ("оператор", "PANIC", "")):
+    for кто, флаг, прил in (("star", "HIDE", " && !IOS_APP"), ("оператор", "PANIC", ""), ("водитель", "PANIC || GONE", "")):
         тих = f"    try{{ if(связь{прил}) связь.quit(); }}catch(e){{}}\n".replace("    try", "  try")
-        отступ = "    " if кто == "оператор" else "  "
+        отступ = "  " if кто == "star" else "    "
         звонки = отступ + "try{ callHush(); }catch(e){}\n"
         п += [
-            (f"{кто}: под шторой поднимает связь", кто, "  if(HIDE || CALL || !window.AmbarCall) return;" if кто == "star" else "  if(PANIC) return;\n  const вид = callsUi(), раздел = teamUi();",
-             "  if(CALL || !window.AmbarCall) return;" if кто == "star" else "  const вид = callsUi(), раздел = teamUi();"),
+            (f"{кто}: под шторой поднимает связь", кто, *(("  if(PANIC) return;\n  const вид = callsUi(), раздел = teamUi();", "  const вид = callsUi(), раздел = teamUi();")
+                                                        if кто == "оператор" else (f"  if({флаг} || CALL || !window.AmbarCall) return;", "  if(CALL || !window.AmbarCall) return;"))),
             (f"{кто}: под шторой ставит вид звонка", кто, f"if(CALLS || {флаг} || !window.AmbarCallsUI) return CALLS;", "if(CALLS || !window.AmbarCallsUI) return CALLS;"),
             (f"{кто}: под шторой ставит «Связь»", кто, f"  if({флаг}) return null;\n  if(TEAM ||", "  if(TEAM ||"),
             (f"{кто}: отдача под шторой", кто, f"function _hap(вид){{\n  if({флаг}) return;\n", "function _hap(вид){\n"),
@@ -369,11 +412,32 @@ def порчи():
             (f"{кто}: движок остался у страницы", кто, "  const связь = CALL, вид = CALLS;\n  CALL = CALLS = null;\n", "  const связь = CALL, вид = CALLS;\n"),
             (f"{кто}: слой звонка остался в странице", кто, "  if(вид) вид.el.remove();\n", ""),
             (f"{кто}: слои под шторой рисуются", кто, стиль, ""),
-            (f"{кто}: счёта у игры нет", кто, "function _setText(id, txt){ const el = document.getElementById(id); if(el) el.textContent = txt; }", ""),
-            (f"{кто}: вышли, а страница та же", кто, "  if(!on) setTimeout(() => location.reload(), 120);", ""),
+            (f"{кто}: счёта у игры нет", кто, "const _setText = (id, v) => { const e = document.getElementById(id); if(e) e.textContent = v; };" if кто == "водитель" else
+             "function _setText(id, txt){ const el = document.getElementById(id); if(el) el.textContent = txt; }", ""),
+            (f"{кто}: вышли, а страница та же", кто, *(("  if(!on) setTimeout(() => location.reload(), 120);", "") if кто != "водитель" else
+             ("  // забыть одну из частей.\n  if(!on) setTimeout(() => location.reload(), 120);\n}\n\n// Игра вместо приложения", "}\n\n// Игра вместо приложения"))),
+        ]
+        if кто != "оператор":                                       # его страница под звонком не замирает
+            п.append((f"{кто}: страница осталась стоять", кто, "  if(вид) вид.el.remove();\n  caSync();\n", "  if(вид) вид.el.remove();\n"))
+    for кто, флаг, дело in (("star", "ambar_hide", "hideTell"), ("оператор", "ambar_op_panic", "panicTell")):
+        повтор = ("else try{ if(localStorage.getItem('ambar_hide') === '0') hideTell(false); }catch(e){}\n" if кто == "star" else
+                  "  else if(штора === '0') document.addEventListener('DOMContentLoaded', () => { panicTell(false); });\n")
+        забыть = f"!on && localStorage.getItem('{флаг}') === '0') localStorage.removeItem('{флаг}');"
+        п += [
+            (f"{кто}: выход не дошёл — так и не сказали", кто, повтор, ""),
+            (f"{кто}: о выходе говорим и спрятанными", кто, повтор, повтор.replace("else ", "", 1).replace(" === '0'", "")),
+            (f"{кто}: о выходе говорим при каждом открытии", кто, забыть, "false);"),
+            (f"{кто}: спрятался, а ответ о выходе это стёр", кто, забыть, f"!on) localStorage.removeItem('{флаг}');"),
         ]
     return п + [
-        ("star: страница осталась стоять", "star", "  if(вид) вид.el.remove();\n  caSync();\n", "  if(вид) вид.el.remove();\n"),
+        ("star: отказ сервера принят за подтверждение", "star", "        if(r.ok && !on && ", "        if(!on && "),
+        ("водитель: отвязанному поднимает связь", "водитель", "  if(PANIC || GONE || CALL || !window.AmbarCall) return;", "  if(PANIC || CALL || !window.AmbarCall) return;"),
+        ("водитель: отвязанному ставит вид звонка", "водитель", "if(CALLS || PANIC || GONE || !window", "if(CALLS || PANIC || !window"),
+        ("водитель: связь — раньше, чем сервер сказал о шторе", "водитель", "  // Последнее слово за сервером: телефон могли", "  try{ callInit(); }catch(e){}\n  // Последнее слово за сервером: телефон могли"),
+        ("водитель: дрожь входящего не гаснет", "водитель", "  CALL = CALLS = null;\n  callBuzz(false);\n", "  CALL = CALLS = null;\n"),
+        ("водитель: дрожь под шторой заводится", "водитель", "  if(on === false || PANIC || GONE){ clearInterval", "  if(on === false){ clearInterval"),
+        ("водитель: ответили — отдача мимо общей точки", "водитель", "    callBuzz(false);\n    _hap('medium');\n", "    callBuzz(false);\n    try{ tg.HapticFeedback.impactOccurred('medium'); }catch(e){}\n"),
+        ("водитель: отвязали — звонки живут", "водитель", "  const on = PANIC || GONE;\n", "  const on = PANIC;\n"),
         ("star: приложению на айфоне — второе «закрыть»", "star", "if(связь && !IOS_APP) связь.quit();", "if(связь) (связь.quit || связь.close).call(связь);"),
         ("оператор: флаг шторы ждёт DOMContentLoaded", "оператор", "let PANIC = document.documentElement.classList.contains('hid-boot'), _pncTaps", "let PANIC = false, _pncTaps"),
         ("оператор: сигнал заказа звенит дальше", "оператор", "    try{ alarmStop(); }catch(e){}\n", ""),
@@ -382,7 +446,6 @@ def порчи():
         ("оператор: ответ сервера будит под шторой", "оператор", "  if(PANIC) return;              // спрятались, пока сервер отвечал\n", ""),
         ("оператор: поддержка осталась открытой", "оператор", "    try{ supClose(); }catch(e){}\n", ""),
         ("оператор: нижнее окно осталось открытым", "оператор", "'.ov.show,.sheet.show,.fd-ov.show'", "'.ov.show,.sheet.show'"),
-        ("водитель: счёта у игры нет", "водитель", "const _setText = (id, v) => { const e = document.getElementById(id); if(e) e.textContent = v; };", ""),
     ]
 
 

@@ -392,17 +392,6 @@ def _address(key: str) -> tuple:
     return token, int(chat or 0), url
 
 
-async def _hidden(key: str) -> bool:
-    """Включён скрытый режим: в телефон смотрят чужие, баннер бота его выдаст."""
-    kind, _, name = key.partition(":")
-    if kind == "drv":
-        return bool(await db.panic_get(name))
-    if kind == "op":
-        import op_route
-        return bool(await db.panic_get(op_route.panic_key(name)))
-    return False
-
-
 def _busy(uid: str) -> bool:
     d = tc.person(uid)
     return not d or bool(d.get("notice")) or not tc.ACTIVE(d["key"]) or tc.online(uid)
@@ -445,7 +434,7 @@ async def _notify(uid: str, rid: str, what: str, author: str = ""):
             return
         key = tc.key_of(uid)
         token, chat, url = _address(key)
-        if not (token and chat and url) or await _hidden(key):
+        if not (token and chat and url) or await cr.hidden(key):
             return
         text = what
         if not key.startswith("drv:"):

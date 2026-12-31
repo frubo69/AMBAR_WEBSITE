@@ -224,6 +224,11 @@ async def _tg_delete(token, chat, mid):
     СТЁРТО.append((token, chat, mid))
 
 
+async def _tg_delete_many(token, chat, ids):
+    СТЁРТО.extend((token, chat, mid) for mid in ids)
+    return len(ids)
+
+
 def _png(w=2, h=2):
     def chunk(t, d):
         return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
@@ -333,7 +338,7 @@ async def мир():
     app.on_startup.clear(); app.on_cleanup.clear(); app.on_shutdown.clear()
     api_server._rate_limited = lambda *a, **k: False
     api_server.tg_send = _tg_send
-    cr._tg_delete = _tg_delete
+    cr._tg_delete, api_server.tg_delete_many = _tg_delete, _tg_delete_many
     support_stt.available = lambda: ДВИЖОК["есть"]
     support_stt._engine = _движок
     ДВИЖОК.update(есть=False, ответы=[], слушал=0)
@@ -1219,9 +1224,17 @@ async def бот():
     await тихо(0.1); БОТ.clear()
     await дело("денис", "muteRoom", room=g, active=True)
     await db.panic_set("Лев", True, datetime.now(timezone.utc))
+    await дело("владелец", "accept", room=g)
+    await tc.set_notice(ид("владелец"), None)                      # прошлое сообщение бота он уже видел
+    await db.panic_set("star:700001", True, datetime.now(timezone.utc))
     await пишу("олеся", g, "Всем")
     await тихо(0.1)
-    eq("без звука — молчим; скрытый режим — молчим", БОТ, [])
+    eq("без звука — молчим; скрытый режим у водителя и в STAR — молчим", БОТ, [])
+    await db.panic_set("star:700001", False, datetime.now(timezone.utc))
+    await пишу("олеся", g, "И ещё раз")
+    await тихо(0.1)
+    eq("вышел из скрытого режима в STAR — бот пишет", [b["chat"] for b in БОТ], [700001])
+    БОТ.clear()
     await db.panic_set("Лев", False, datetime.now(timezone.utc))
     await дело("денис", "muteRoom", room=g, active=False)
     m = await пишу("олеся", g, "Проверка")
@@ -1538,7 +1551,8 @@ async def прогон(какие):
     ("водителю — с именем", Р, "        if not key.startswith(\"drv:\"):\n", "        if True:\n", "Л"),
     ("бот пишет на каждое сообщение", Р, "    return not d or bool(d.get(\"notice\")) or not", "    return not d or not", "Л"),
     ("сообщение бота остаётся", Р, "        _spawn(cr._tg_delete(_address(tc.key_of(uid))[0], n[\"chat\"], n[\"mid\"]))\n", "", "Л"),
-    ("бот пишет в скрытом режиме", Р, " or await _hidden(key):", ":", "Л"),
+    ("бот пишет в скрытом режиме", Р, " or await cr.hidden(key):", ":", "Л"),
+    ("бот пишет спрятанному в STAR", Р, " or await cr.hidden(key):", " or (key[:5] != \"star:\" and await cr.hidden(key)):", "Л"),
     ("бот пишет из чата без звука", (Я, Р),
      ([" and not m.get(\"muted\") and not m.get(\"archived\")]", "        if me.get(\"archived\") or me.get(\"muted\") or me"],
       "        if not (me.get(\"muted\") or me.get(\"archived\")):\n            t = "),

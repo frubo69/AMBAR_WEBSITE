@@ -4235,6 +4235,12 @@ async def handle_owner_panic(request):
     except Exception:
         body = {}
     on = body.get("on", True) is not False
+    # Первым делом — запись, что человек спрятан: чат чистится не мгновенно, а бот
+    # с этой минуты не должен ни звонить, ни писать о сообщениях (call_routes.hidden).
+    try:
+        await db.panic_set(f"star:{oid}", on, datetime.now(timezone.utc).isoformat(), {"kind": "star"})
+    except Exception as e:
+        log.error(f"[owner] штора не записана: {e}")
     if not on:
         await _cover_drop(oid)
         log.info(f"[owner] штора снята у {oid}")

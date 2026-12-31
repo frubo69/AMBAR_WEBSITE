@@ -623,7 +623,7 @@ def прогон(т, тихо=False):
                                "вспышка": _отрезок(связка, "let torchOn=false,torchStep=0", "\nfunction torchOff(") + "\n"
                                + _функция(связка, "torchOff") + "\n" + _функция(связка, "engineTorch")}),
             (lambda e, o: страницы(e, o, т), СТРАНИЦЫ_JS,
-             {"star": "\n".join(_функция(т["star"], n) for n in ("appStart", "appOut", "hideSet")),
+             {"star": "\n".join(_функция(т["star"], n) for n in ("appStart", "appOut", "hideTell", "hideSet")),
               "пуск": re.search(r"^try\{ .*setTimeout\(callInit, 1500\);.*$", т["star"], re.M).group(0),
               "проба": "\n".join(_функция(проба, n) for n in ("enter", "session", "leave", "renew"))
               + "\n" + _отрезок(проба, "const feel = ", "\n") + "\nthis.feel = feel;",

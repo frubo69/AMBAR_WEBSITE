@@ -215,7 +215,8 @@ def страницы(eq, тексты):
        вд.count("#ambarCalls{--bar:calc(67px + var(--safe-bottom))}"), 1)
     eq("Б18 водитель: страница под телефоном закрепляется", вд.count(ЗАМОК_CSS), 1)
     eq("Б19 водитель: смена сменилась — вид узнаёт", "  if(typeof callShift === 'function') callShift();\n" in _тело(вд, "shPaint"), True)
-    eq("Б20 водитель: отъезд закрывает связь", "if(CALL) CALL.close();" in _тело(вд, "goneSet"), True)
+    eq("Б20 водитель: отъезд опускает штору, а она закрывает связь",
+       ("  paintPanic();\n" in _тело(вд, "goneSet"), "    try{ callHush(); }catch(e){}\n    gmInit();\n" in _тело(вд, "paintPanic")), (True, True))
     eq("Б21 водитель: трубка в шапке — с точкой связи и числом",
        (вд.count('id="hdrCallDot"'), вд.count('id="hdrCallN"'), вд.count(".hdr-call.on .hdr-call-dot{display:block}")),
        (1, 1, 1))
@@ -687,8 +688,7 @@ def порчи(тексты):
         ("водитель: «занят» о своём наборе снимает дрожь входящего", "водитель",
          "  }else if(t === 'ended' || (t === 'failed' && !d.keep)){", "  }else if(t === 'ended' || t === 'failed'){"),
         ("водитель: дрожь на разговоре не снимается", "водитель",
-         "    callBuzz(false);\n    try{ tg.HapticFeedback.impactOccurred('medium'); }catch(e){}",
-         "    try{ tg.HapticFeedback.impactOccurred('medium'); }catch(e){}"),
+         "    callBuzz(false);\n    _hap('medium');", "    _hap('medium');"),
         ("водитель: дрожь заводится дважды", "водитель", "  if(_buzzT) return;\n", ""),
         ("водитель: точка связи не гаснет", "водитель", "  else if(t === 'offline') cel('hdrCall')?.classList.remove('on');",
          "  else if(t === 'offline') void 0;"),
@@ -713,7 +713,8 @@ def порчи(тексты):
          "#ambarCalls{--bar:0px}"),
         ("водитель: вызов под карточкой заказа", "водитель", "#ambarCalls[data-mode=page],#ambarCalls[data-mode=call]{z-index:210}",
          "#ambarCalls[data-mode=page],#ambarCalls[data-mode=call]{z-index:190}"),
-        ("водитель: отъезд связь не закрывает", "водитель", "  try{ if(CALL) CALL.close(); }catch(e){}", "  try{ }catch(e){}"),
+        ("водитель: отъезд связь не закрывает", "водитель", "    try{ callHush(); }catch(e){}\n", ""),
+        ("водитель: отъезд штору не опускает", "водитель", "  paintPanic();\n  try{ indexedDB", "  try{ indexedDB"),
         ("водитель: трубка телефон не открывает", "водитель", КНОПКА["водитель"], 'id="hdrCall" onclick="void 0"'),
         ("водитель: страница не закрепляется стилем", "водитель", ЗАМОК_CSS, "body.ca-lock{overflow:hidden}"),
         # STAR

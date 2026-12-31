@@ -19,6 +19,8 @@ html.hid-boot{background:#0b0e18}
 html.hid-boot body{visibility:hidden}
 html.hid-boot #gameApp{display:flex!important;visibility:visible}
 html.hid-boot #gameApp *{visibility:visible}
+/* Слои «Связи» и звонка живут в своём дереве и visibility от страницы не берут. */
+html.hid-boot #ambarCalls,html.hid-boot #ambarTeam{display:none!important}
 
 /* ── Клавиатура (vendor/ambar-kb.js): пока в поле фокус, нижние полосы прячутся
    и снизу подкладывается воздух — поле докручивается в центр экрана. Строка
@@ -4748,10 +4750,6 @@ async function boot(){
     document.body.classList.add('test-drv');
     const t = document.querySelector('.tb[data-tab="supply"]'); if(t) t.hidden = true;
   }
-  // Связь поднимаем сразу и держим всю смену: входящий должен доходить,
-  // пока приложение открыто, а не только когда открыто окно звонка.
-  try{ callInit(); }catch(e){}
-
   // Последнее слово за сервером: телефон могли перезагрузить, а память вкладки
   // очистить — режим от этого не заканчивается.
   if(!!r.panic !== PANIC){
@@ -4760,6 +4758,9 @@ async function boot(){
     paintPanic();
   }
   if(PANIC) return;          // в скрытом режиме ничего не грузим и не опрашиваем
+  // Связь поднимаем сразу и держим всю смену: входящий должен доходить,
+  // пока приложение открыто, а не только когда открыто окно звонка.
+  try{ callInit(); }catch(e){}
   try{ if(_teamWanted){ _teamWanted = false; callOpen({tab: 'chats'}); } }catch(e){}
 
   await shLoad();
@@ -4825,7 +4826,6 @@ function goneSet(){
     kept = localStorage.getItem('ambar_gone') === '1';
   }catch(e){}
   paintPanic();
-  try{ if(CALL) CALL.close(); }catch(e){}
   try{ indexedDB.deleteDatabase('ambar-chat-backgrounds'); }catch(e){}   // фото фона из чатов
   if(kept && !PANIC) setTimeout(() => location.reload(), 120);
 }
@@ -14175,8 +14175,9 @@ function paintPanic(){
   c.classList.toggle('show', on);
   document.body.style.overflow = on ? 'hidden' : '';
   if(on){
-    // Раздел «Связь» с чатами — первым, до игры: сбой в ней не оставит переписку на экране.
+    // Раздел «Связь» с чатами и звонки — первыми, до игры: сбой в ней не оставит их на экране.
     try{ if(TEAM){ TEAM.destroy(); TEAM = null; } }catch(e){}
+    try{ callHush(); }catch(e){}
     gmInit();
     // Всё, что может выдать: опрос заказов, звук нового заказа, экран заказа.
     try{ incHide(); }catch(e){}
@@ -14994,14 +14995,14 @@ const cel = id => document.getElementById(id);
 // vendor/ambar-calls-ui.js: журнал, контакты, профиль и экраны вызова. Страница
 // отдаёт ему события движка и свои действия; сам он ничего не шлёт и звонок не
 // начинает, не принимает и не кладёт. Движок — прежний vendor/ambar-call.js.
-let CALL = null;            // движок связи (его же закрывает goneSet)
+let CALL = null;            // движок связи
 let CALLS = null;           // вид звонков
 let TEAM = null;            // раздел «Контакты · Звонки · Чаты»
 let _callWanted = false;    // открыли приложение кнопкой «взять звонок» из бота
 const CALL_SAYS = ['Перезвоню', 'За рулём', 'Я на адресе'];
 
 function callInit(){
-  if(CALL || !window.AmbarCall) return;
+  if(PANIC || GONE || CALL || !window.AmbarCall) return;
   callsUi();
   CALL = new AmbarCall({
     api: drvApi.AMBAR_API,
@@ -15009,6 +15010,18 @@ function callInit(){
     on: callEvent,
   });
   CALL.connect();
+}
+
+// Скрытый режим и бывший водитель: ни соединения, ни звука, ни дрожи, ни экрана
+// вызова — и посреди разговора тоже. Заново их поднимет страница, которая
+// загрузится на выходе.
+function callHush(){
+  const связь = CALL, вид = CALLS;
+  CALL = CALLS = null;
+  callBuzz(false);
+  try{ if(связь) связь.quit(); }catch(e){}
+  if(вид) вид.el.remove();
+  caSync();
 }
 
 // Событие движка. Странице принадлежат точка связи на трубке в шапке, дрожь на
@@ -15024,7 +15037,7 @@ function callEvent(t, d){
     // На время звонка усыпляем; после отбоя он проснётся сам от касания.
     try{ if(_ac && _ac.state === 'running') _ac.suspend(); }catch(e){}
     callBuzz(false);
-    try{ tg.HapticFeedback.impactOccurred('medium'); }catch(e){}
+    _hap('medium');
   }else if(t === 'ended' || (t === 'failed' && !d.keep)){
     // «Занят» о собственном наборе во время разговора (keep) — не конец звонка:
     // сирену при нём не будим.
@@ -15045,7 +15058,7 @@ function callEvent(t, d){
 // знает, когда звонок начался и кончился.
 let _buzzT = null;
 function callBuzz(on){
-  if(on === false){ clearInterval(_buzzT); _buzzT = null; return; }
+  if(on === false || PANIC || GONE){ clearInterval(_buzzT); _buzzT = null; return; }
   if(_buzzT) return;
   const z = () => {
     try{ navigator.vibrate && navigator.vibrate([420, 220, 420]); }catch(e){}
@@ -15094,6 +15107,7 @@ function callMark(){
 // на экран. Зовём только из обработчиков нажатия — на перерисовке телефон
 // вибрировать не должен.
 function _hap(вид){
+  if(PANIC || GONE) return;
   try{
     const h = tg.HapticFeedback;
     if(вид === 'sel') h.selectionChanged();
@@ -15108,7 +15122,7 @@ const CALL_HAP = {selection: 'sel', light: 'light', medium: 'medium', heavy: 'he
 // Вид звонков — один на страницу. Каждое действие — прежний вызов движка, по
 // одному на нажатие.
 function callsUi(){
-  if(CALLS || !window.AmbarCallsUI) return CALLS;
+  if(CALLS || PANIC || GONE || !window.AmbarCallsUI) return CALLS;
   try{
     CALLS = AmbarCallsUI.mount({
       role: 'driver',

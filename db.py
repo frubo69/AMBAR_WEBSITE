@@ -362,6 +362,24 @@ async def panic_doc(who: str) -> dict | None:
     return await db.panic.find_one({"_id": who})
 
 
+async def panic_chat(chat_id: int) -> dict | None:
+    """Включённая штора этого чата. Общий планшет прячется под именем своего
+    аккаунта, а звонят ему как устройству — найти его можно только по чату."""
+    db = _db_or_none()
+    if db is None: return None
+    return await db.panic.find_one({"on": True, "chat_id": int(chat_id)})
+
+
+async def panic_cover(who: str, msg_id: int) -> bool:
+    """Запомнить прикрытие у включённой шторы. False — её уже сняли: чат чистится
+    не мгновенно, и человек мог выйти раньше. Включать её заново нельзя — сервер
+    считал бы вышедшего спрятанным, и бот ему больше не позвонил бы."""
+    db = _db_or_none()
+    if db is None: return True
+    r = await db.panic.update_one({"_id": who, "on": True}, {"$set": {"cover_msg": int(msg_id)}})
+    return bool(r.matched_count)
+
+
 async def panic_all() -> list:
     """Кто сейчас в скрытом режиме — для панели и для владельца."""
     db = _db_or_none()

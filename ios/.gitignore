@@ -1,0 +1,9 @@
+# Библиотека звонков: 600 МБ, её скачивает и сверяет ios/webrtc.sh
+/Vendor/
+# Личное: команда Apple, имя пакета
+/Config/Local.xcconfig
+/build/
+DerivedData/
+xcuserdata/
+*.xcuserstate
+.DS_Store

@@ -1,0 +1,16 @@
+#include "Base.xcconfig"
+// Сборка для стенда: управление снаружи, подставной звук, камера, уведомления и системный звонок (STAR/Stand).
+// На телефон такая не ставится. Запускается прямо на маке — как Mac Catalyst, с подписью «для этого мака».
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG STAND
+SWIFT_OPTIMIZATION_LEVEL = -Onone
+GCC_OPTIMIZATION_LEVEL = 0
+ONLY_ACTIVE_ARCH = YES
+ENABLE_TESTABILITY = YES
+DEBUG_INFORMATION_FORMAT = dwarf
+
+SUPPORTS_MACCATALYST = YES
+DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO
+CODE_SIGN_STYLE[sdk=macosx*] = Manual
+CODE_SIGN_IDENTITY[sdk=macosx*] = -
+DEVELOPMENT_TEAM[sdk=macosx*] =
+ENABLE_HARDENED_RUNTIME[sdk=macosx*] = NO

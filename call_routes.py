@@ -277,7 +277,7 @@ class Peer:
 
 class Call:
     __slots__ = ("cid", "caller", "callee_key", "callee", "order", "started",
-                 "answered", "ring_task", "video", "cam_ok", "rang", "lost", "told")
+                 "answered", "ring_task", "video", "cam_ok", "rang", "lost", "told", "mail")
 
     def __init__(self, cid, caller, callee_key, order, video=False):
         self.cid, self.caller, self.callee_key = cid, caller, callee_key
@@ -289,6 +289,7 @@ class Call:
         self.rang = False          # приложение на айфоне подтвердило, что звонит
         self.lost: dict = {}       # sid айфона, пропавшего посреди разговора → срок его ожидания
         self.told: dict = {}       # что сторона сказала о своей камере и микрофоне: (звонивший?, о чём) → да/нет
+        self.mail: dict = {True: [], False: []}   # звонивший? → что ему послали, а он мог не получить (_keep)
         self.video = bool(video)   # видеозвонок решается в момент вызова
         # Кому в этом разговоре можно показывать картинку. Ключи, а не флаг:
         # разрешение выдаётся стороне, а не звонку, и снимается так же.
@@ -877,6 +878,26 @@ async def _lost(call: Call, p: Peer):
     await _end(call, "link", quiet_sid=p.sid)
 
 
+def _keep(call: Call, sender: Peer, t: str, data):
+    """Запомнить для другой стороны последнее предложение, на которое она не ответила, и
+    кандидатов после него: айфон меняет сеть молча, и посланное уходит в мёртвое
+    соединение. Вернётся — отдадим (_back). Ответов не повторяем: своё повисшее
+    предложение айфон делает заново, и старый ответ к нему не подойдёт."""
+    mine = sender.sid == call.caller.sid
+    box = call.mail[not mine]
+    if t == "sdp":
+        kind = data.get("type") if isinstance(data, dict) else ""
+        if kind == "answer":
+            call.mail[mine] = []                             # ответил — значит, получил
+        box = call.mail[not mine] = []
+        if kind != "offer":
+            return
+    if len(str(data)) < 65536:
+        box.append((t, data))
+    if len(box) > 64:
+        del box[1]
+
+
 async def _back(p: Peer, cid: str):
     """Айфон вернулся в разговор новым соединением. Прежнее могло и не закрыться: о том,
     что телефон сменил сеть, сервер узнаёт последним."""
@@ -900,6 +921,8 @@ async def _back(p: Peer, cid: str):
     for (caller, t), on in list(call.told.items()):
         if caller != (p is call.caller):
             await p.send(t=t, on=on)
+    for t, data in list(call.mail[p is call.caller]):
+        await p.send(t=t, call=cid, data=data)
     log.info(f"[call] {p.dlabel} вернулся в разговор новым соединением")
 
 
@@ -1145,6 +1168,7 @@ async def _on_message(peer: Peer, m: dict):
             return
         other = call.callee if call.caller.sid == peer.sid else call.caller
         if other:
+            _keep(call, peer, t, data)
             await other.send(t=t, call=call.cid, data=data)
 
 

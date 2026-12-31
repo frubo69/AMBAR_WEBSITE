@@ -507,10 +507,36 @@ async def возвращение():
        ({"candidate": "от страницы"}, {"type": "offer", "sdp": "от айфона"}))
     eq("срок ожидания снят", (await положил(о, 0.8)).get("t"), None)
 
+    async def слова(s):
+        """Что из переговоров пришло: предложения и ответы — текстом, кандидаты — своим."""
+        await s.жди("", 0.15)
+        d, s.почта[:] = [m["data"] for m in s.почта if m["t"] in ("sdp", "ice")], []
+        return [x.get("sdp") or x.get("candidate") for x in d]
+    sdp = lambda s, вид, текст: s.ws.send_json({"t": "sdp", "data": {"type": вид, "sdp": текст}})
+    ice = lambda s, текст: s.ws.send_json({"t": "ice", "data": {"candidate": текст}})
+    await sdp(о, "answer", "ответ 0"); await sdp(о, "offer", "старое"); await ice(о, "к старому")
+    await sdp(о, "offer", "новое"); await ice(о, "к новому")   # соединение айфона мертво, но с виду ещё живо
+    await в.слей(0.1)
     старое, в = в, await вернулся(т, c)
     eq("сервер ещё не знает, что прежнее умерло, — всё равно пускает", (await в.жди("back"))["call"], c)
+    eq("и отдаёт предложение, на которое айфон не ответил, с его кандидатами", await слова(в), ["новое", "к новому"])
+    await sdp(в, "answer", "ответ"); await ice(о, "поздний"); await о.слей(0.1)
     await старое.закрой()
     eq("прежнее закрылось позже — разговору это не мешает", (await положил(о, 0.8)).get("t"), None)
+    await в.закрой()
+    в = await вернулся(т, c); await в.жди("back")
+    eq("отвеченного предложения второй раз нет", await слова(в), ["поздний"])
+    await sdp(о, "answer", "на что-то давнее"); await ice(о, "к ответу"); await в.слей(0.1)
+    await в.закрой()
+    в = await вернулся(т, c); await в.жди("back")
+    eq("и ответов собеседника — тоже", await слова(в), ["к ответу"])
+    for n in range(80):
+        await ice(о, str(n))
+    await о.ws.send_json({"t": "ice", "data": {"candidate": "ы" * 70000}})
+    await в.закрой()
+    в = await вернулся(т, c); await в.жди("back")
+    x = await слова(в)
+    eq("храним в меру", (len(x), x[-1:]), (64, ["79"]))
     await в.шли({"t": "bye", "call": c})
     eq("положил трубку с нового — собеседник узнал", (await положил(о, 1))["why"], "hangup")
 
@@ -635,6 +661,12 @@ async def прогон(какие):
     ("вход закрыли, а пропавшего ждём", З, '        await _end(call, "link")                         # пропавший', '        pass                         # пропавший', "Ж"),
     ("про микрофон собеседника не напомнили", З, "        if caller != (p is call.caller):\n", "        if False:\n", "Ж"),
     ("разговора нет, а сервер молчит", З, '        await p.send(t="end", call=cid, why="link", say="")\n        return\n', "        return\n", "Ж"),
+    ("предложение ушло в мёртвое соединение — и пропало", З, "            _keep(call, peer, t, data)\n", "", "Ж"),
+    ("отвеченное предложение приходит снова", З, "            call.mail[mine] = []                             # ответил", "            pass                             # ответил", "Ж"),
+    ("чужой ответ приходит снова", З, '        if kind != "offer":\n', '        if kind not in ("offer", "answer"):\n', "Ж"),
+    ("с новым предложением приходит и старое", З, "        box = call.mail[not mine] = []\n", "        box = call.mail[not mine]\n", "Ж"),
+    ("храним без меры", З, "    if len(box) > 64:\n        del box[1]\n", "", "Ж"),
+    ("храним любую простыню", З, "    if len(str(data)) < 65536:\n", "    if True:\n", "Ж"),
     ("звонивший и ответивший перепутаны", З, "    if call.caller is was:\n        call.caller = p\n    else:\n        call.callee = p\n", "    call.caller = p\n", "Ж"),
 ]
 

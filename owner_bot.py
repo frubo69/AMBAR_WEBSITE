@@ -17,6 +17,10 @@ lives in the miniapp itself.
 этот токен, то есть этот; поэтому здесь появились `db` и одна запись в неё.
 Тексты у бота и у приложения общие — `writeoff_msg`.
 
+И второе — вход в приложение STAR на айфоне. Телеграма внутри него нет, а
+признать человека может только телеграм: приложение показывает код, бот
+спрашивает хозяина аккаунта с тем же кодом (`app_login`).
+
 Access model
 ------------
 - OWNER_IDS: hardcoded in config.py, always allowed.
@@ -48,6 +52,7 @@ from telegram.ext import (
     filters,
 )
 
+import app_login
 import db
 import writeoff_msg as wm
 
@@ -106,6 +111,10 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/start uid=%s @%s allowed=%s",
         uid, update.effective_user.username, allowed,
     )
+    word = (context.args or [""])[0]
+    if word.startswith("app_"):
+        await _ask_app(update, uid, word[4:])
+        return
     if not allowed:
         await _track(await update.message.reply_text("Нет доступа"))
         return
@@ -113,6 +122,80 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "Панель владельца AMBAR",
         reply_markup=launcher_keyboard(),
     ))
+
+
+# ── вход в приложение на айфоне ──────────────────────────────────────────────
+APP_LATE = "Вход уже закрыт. Начните его в приложении ещё раз"
+
+
+async def _may_app(uid: int) -> bool:
+    """Кого пустит сама панель (owner_auth.require_owner): список из настроек и
+    менеджеры, которых завели в приложении; закрыли доступ — нет."""
+    if await db.is_manager_blocked(uid) or await db.is_access_blocked(uid):
+        return False
+    return is_allowed(uid) or await db.is_manager(uid)
+
+
+async def _ask_app(update: Update, uid: int, lid: str):
+    """Приложение прислало сюда за разрешением. Код тот же, что у него на экране:
+    чужой вход с чужим кодом видно сразу."""
+    try:
+        ok = await _may_app(uid)
+        d = await app_login.asked(lid) if ok else None
+    except Exception as e:                                  # noqa: BLE001
+        log.error("вход в приложение: база недоступна: %s", type(e).__name__)
+        await _track(await update.message.reply_text("База недоступна — попробуйте позже"))
+        return
+    if not ok:
+        await _track(await update.message.reply_text("Нет доступа"))
+        return
+    if not d:
+        await _track(await update.message.reply_text(APP_LATE))
+        return
+    await _track(await update.message.reply_text(
+        f"Вход в приложение STAR\n{d['label']}\n\nКод на экране: {d['code']}",
+        reply_markup=InlineKeyboardMarkup([[
+            InlineKeyboardButton("Войти", callback_data=f"app:ok:{lid}"),
+            InlineKeyboardButton("Это не я", callback_data=f"app:no:{lid}")]])))
+
+
+async def on_app(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Ответ на вход и «Закрыть доступ» под ним. Доступ закрывает только тот, чей
+    это вход; приложение теряет его в ближайшие секунды."""
+    q = update.callback_query
+    _, what, ident = (q.data or "::").split(":", 2)
+    u = update.effective_user
+    uid = u.id if u else 0
+    try:
+        if not await _may_app(uid):
+            await q.answer("Нет доступа", show_alert=True)
+            return
+        await q.answer()
+        if what == "off":
+            await app_login.close(ident, uid)
+            text, kb = "Доступ приложения закрыт", None
+        else:
+            user = {"id": uid, "first_name": u.first_name or "", "last_name": u.last_name or "",
+                    "username": u.username or ""}
+            d = await app_login.decide(ident, what == "ok", uid, {k: v for k, v in user.items() if v})
+            if not d:
+                text, kb = APP_LATE, None
+            elif what == "ok":
+                text = f"Вход в приложение STAR открыт\n{d['label']}"
+                kb = InlineKeyboardMarkup([[InlineKeyboardButton("Закрыть доступ", callback_data=f"app:off:{d['dev']}")]])
+            else:
+                text, kb = "Вход отклонён", None
+    except Exception as e:                                  # noqa: BLE001
+        log.error("вход в приложение: база недоступна: %s", type(e).__name__)
+        try:
+            await q.answer("База недоступна — попробуйте позже", show_alert=True)
+        except Exception:                                   # noqa: BLE001 — нажатию уже ответили
+            pass
+        return
+    try:
+        await q.edit_message_text(text, reply_markup=kb)
+    except Exception as e:                                  # noqa: BLE001
+        log.info("сообщение о входе не дописано: %s", str(e)[:80])
 
 
 async def _track(msg):
@@ -451,6 +534,7 @@ def main():
     app.add_handler(CommandHandler("start", cmd_start))
     app.add_handler(CallbackQueryHandler(on_writeoff, pattern=r"^wo:(ok|no):"))
     app.add_handler(CallbackQueryHandler(on_geo_unlock, pattern=r"^geo:un:"))
+    app.add_handler(CallbackQueryHandler(on_app, pattern=r"^app:(ok|no|off):[0-9a-f]+$"))
     # Геопозиция — раньше общего обработчика: иначе на каждую точку
     # трансляции прилетала бы кнопка панели.
     app.add_handler(MessageHandler(filters.LOCATION, on_location))

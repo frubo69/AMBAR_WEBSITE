@@ -1,0 +1,331 @@
+"""STAR на айфоне: ручки для приложения.
+
+Приложение — оболочка: экраны в нём те же страницы. От сервера ему нужно три
+вещи, которых у страницы в телеграме нет:
+
+  • войти без телеграма — /api/app/login, /login/check, /session, /logout
+    (как устроен вход, написано в app_login);
+  • узнать, о чём показать уведомление на заблокированном экране, — /api/app/feed;
+  • потерять доступ сразу: вышли в приложении, закрыли кнопкой в боте или убрали
+    человека из STAR — подпись перестаёт действовать и живое соединение рвётся.
+
+Подпись входа здесь выдаёт сам сервер тем же способом, что телеграм, и той же
+подписью бота STAR; отличается она одной меткой «app» — номером телефона, с
+которого вошли. Проверка подписи (api_server) такую метку без живого входа не
+пропускает.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import hmac
+import json
+import logging
+import re
+import time
+import urllib.parse
+
+from aiohttp import web
+
+import app_login as al
+import call_routes as cr
+import db
+import team_core as tc
+import team_routes as tr
+from team_core import Problem, need
+
+log = logging.getLogger("app")
+
+API = None                           # модуль api_server — ставит setup()
+ALIVE: set = set()                   # телефоны, вход с которых действует
+CHECK_EVERY = 10                     # секунд: закрыли кнопкой в боте — столько идёт до сервера
+PREVIEW = 240                        # знаков текста в уведомлении
+_BOT = {"name": "", "at": 0.0}
+
+
+def _j(data, status: int = 200):
+    return web.json_response(data, status=status, headers={"Cache-Control": "no-store"})
+
+
+def _plain(fn):
+    """Ручки входа: браузеру они не нужны (заголовков для чужих страниц нет),
+    отказ — понятным текстом, в журнал — ни секретов, ни жетонов."""
+    async def wrapped(request):
+        try:
+            return await fn(request)
+        except Problem as e:
+            return _j({"error": str(e), "code": e.code}, e.status)
+        except al.Unavailable:
+            return _j({"error": "Сервер не ответил. Повторите попытку", "code": ""}, 503)
+        except (web.HTTPException, asyncio.CancelledError, ConnectionResetError):
+            raise
+        except Exception as e:                               # noqa: BLE001
+            log.exception(f"[app] {fn.__name__}: {type(e).__name__}")
+            return _j({"error": "Сервер не ответил. Повторите попытку", "code": ""}, 503)
+    wrapped.__name__ = fn.__name__
+    return wrapped
+
+
+def _often(bucket: str, key, limit: int, per: float):
+    need(not API._rate_limited(bucket, key, limit, per), 429, "Слишком часто. Повторите через несколько минут")
+
+
+def _hex(value, size: int) -> str:
+    need(isinstance(value, str) and re.fullmatch(rf"[0-9a-f]{{{size}}}", value), 400, "Некорректный запрос")
+    return value
+
+
+async def allowed(uid: int) -> bool:
+    """То же правило, что у всех ручек STAR (owner_auth.require_owner)."""
+    from config import MANAGER_IDS, OWNER_IDS
+    if await db.is_manager_blocked(uid) or await db.is_access_blocked(uid):
+        return False
+    return uid in OWNER_IDS or uid in MANAGER_IDS or await db.is_manager(uid)
+
+
+def mint(user: dict, dev: str) -> str:
+    """Подпись входа: та же строка, что телеграм кладёт странице в initData."""
+    p = {"auth_date": str(int(time.time())), "app": dev,
+         "user": json.dumps(user, ensure_ascii=False, separators=(",", ":"))}
+    check = "\n".join(f"{k}={v}" for k, v in sorted(p.items()))
+    key = hmac.new(b"WebAppData", API.OWNER_BOT_TOKEN.encode(), hashlib.sha256).digest()
+    return urllib.parse.urlencode({**p, "hash": hmac.new(key, check.encode(), hashlib.sha256).hexdigest()})
+
+
+async def _bot() -> str:
+    """Имя бота STAR для ссылки t.me — спрашиваем у телеграма один раз."""
+    if not _BOT["name"] and API.OWNER_BOT_TOKEN and time.monotonic() - _BOT["at"] > 5:
+        _BOT["at"] = time.monotonic()
+        try:
+            import aiohttp
+            async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8)) as s:
+                async with s.get(f"https://api.telegram.org/bot{API.OWNER_BOT_TOKEN}/getMe") as r:
+                    _BOT["name"] = str(((await r.json()).get("result") or {}).get("username") or "")
+        except Exception as e:                               # noqa: BLE001 — адрес запроса с токеном в журнал не идёт
+            log.warning(f"[app] имя бота не узнали: {type(e).__name__}")
+    return _BOT["name"]
+
+
+# ── вход ─────────────────────────────────────────────────────────────────────
+@_plain
+async def login(request):
+    _often("app_login", API._client_ip(request), 10, 600)
+    _often("app_login_all", "all", 300, 600)
+    p = await tr._body(request, 2048)
+    secret = _hex(p.get("secret"), 64)
+    label = re.sub(r"[^\w .,()+-]", "", p.get("device") if isinstance(p.get("device"), str) else "")[:40].strip()
+    bot = await _bot()
+    need(bot, 503, "Телеграм не ответил. Повторите попытку")
+    d = await al.begin(secret, label or "iPhone")
+    return _j({"id": d["_id"], "code": d["code"], "link": f"https://t.me/{bot}?start=app_{d['_id']}", "ttl": al.TTL})
+
+
+@_plain
+async def login_check(request):
+    p = await tr._body(request, 1024)
+    lid, secret = _hex(p.get("id"), 24), _hex(p.get("secret"), 64)
+    _often("app_check", lid, 120, 60)
+    d = await al.take(lid, secret)
+    if d["state"] == "ok":
+        ALIVE.add(d["dev"])
+        log.info("[app] вход с айфона открыт")
+        return _j({"state": "ok", "token": d["token"], "name": _name(d["user"])})
+    return _j({"state": d["state"]})
+
+
+def _name(user: dict) -> str:
+    return " ".join(str(user.get(k) or "") for k in ("first_name", "last_name")).strip()
+
+
+async def _device(request) -> dict:
+    """Телефон по жетону. Нет такого — «gone»: приложение забывает вход и стирает своё."""
+    auth = request.headers.get("Authorization", "")
+    token = auth[7:] if auth.startswith("Bearer ") else ""
+    d = await al.device(token) if re.fullmatch(r"[0-9a-f]{64}", token) else None
+    need(d, 401, "Войдите заново", "gone")
+    return d
+
+
+@_plain
+async def session(request):
+    d = await _device(request)
+    _often("app_session", d["_id"], 40, 60)
+    if not await allowed(int(d["uid"])):
+        await shut(d["_id"])
+        raise Problem(401, "Войдите заново", "gone")
+    ALIVE.add(d["_id"])
+    await al.seen(d["_id"])
+    return _j({"init": mint(d["user"], d["_id"]), "ttl": API.INIT_DATA_MAX_AGE or 86400, "name": _name(d["user"])})
+
+
+@_plain
+async def logout(request):
+    await shut((await _device(request))["_id"])
+    return _j({"ok": True})
+
+
+async def shut(dev: str):
+    """Закрыть вход с телефона: подпись больше не действует, соединение рвётся."""
+    await al.close(dev)
+    ALIVE.discard(dev)
+    await cr.kick_app(dev)
+
+
+async def _refresh():
+    """Сверить живые входы с базой: закрыть могли кнопкой в боте (это другой
+    процесс), а человека — убрать из STAR. Соединение приложения живёт днями, и
+    само оно об этом не узнало бы."""
+    before, rows = set(ALIVE), await al.devices()
+    keep, rights = set(), {}
+    for d in rows:
+        uid = int(d["uid"])
+        if uid not in rights:
+            rights[uid] = await allowed(uid)
+        if rights[uid]:
+            keep.add(d["_id"])
+        else:
+            await al.close(d["_id"])
+    # Пока сверяли, могли войти с нового телефона и закрыть старый: трогаем только то, что видели.
+    ALIVE.difference_update(before - keep)
+    ALIVE.update(keep - before)
+    for dev in {p.app for p in cr._PEERS.values() if p.app} - ALIVE:
+        await cr.kick_app(dev)
+
+
+async def _watch():
+    first = True
+    while True:
+        try:
+            if first:
+                await al.ensure_indexes()
+                first = False
+            await _refresh()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:                               # noqa: BLE001 — остаётся прежний список
+            log.warning(f"[app] входы не сверены: {type(e).__name__}")
+        await asyncio.sleep(CHECK_EVERY)
+
+
+# ── о чём показать уведомление ───────────────────────────────────────────────
+def _clock(sec) -> str:
+    n = max(0, int(sec or 0))
+    return f"{n // 60}:{n % 60:02d}"
+
+
+def _says(m: dict) -> str:
+    """Сообщение одной строкой — теми же словами, что в списке чатов."""
+    f = m.get("file")
+    if m["text"]:
+        return m["text"]
+    if not f:
+        return ""
+    mime = f["mime"]
+    if f["voice"]:
+        return "Голосовое · " + _clock(round(f["duration"]))
+    if mime.startswith("image/"):
+        return "Фото"
+    if f.get("round"):
+        return "Видеосообщение · " + _clock(-(-f["duration"] // 1))
+    if mime.startswith("video/"):
+        return "Видео"
+    return "Аудио" if mime.startswith("audio/") else f["name"]
+
+
+async def _names(who: tc.Who) -> dict:
+    """Имена, которые человек сам дал другим."""
+    out = {}
+    async for c in tc._x().team_contacts.find({"viewer": who.id}, {"target": 1, "first": 1, "last": 1}):
+        name = " ".join((c.get("first") or "", c.get("last") or "")).strip()
+        if name:
+            out[c["target"]] = name
+    return out
+
+
+async def news(who: tc.Who, after: int | None) -> dict:
+    """Новое после места after: чаты без звука и архив молчат, как и бот. Место —
+    номер сообщения: записи идут по одной, номера растут вместе с ними."""
+    own = await _names(who)
+    named = lambda uid: own.get(uid) or (who.sees.get(uid) or {}).get("name") \
+        or (tc.person(uid) or {}).get("name") or ""                                 # noqa: E731
+    cursor, items, clear = int(after or 0), [], []
+    async for r in tc._x().team_rooms.find({"members.u": who.id}):
+        me, t = tc.member(r, who.id), await tc._tail(r["_id"])
+        if t.msgs:
+            cursor = max(cursor, t.msgs[-1]["id"])
+        if not await tc._unread(r, me, t):
+            clear.append(r["_id"])
+            continue
+        if after is None or me.get("muted") or me.get("archived") or me.get("hidden"):
+            continue
+        edge = max(after, int(me.get("seen") or 0), tc.floor(me))
+        fresh = [m for m in t.msgs if m["id"] > edge and m["author"] != who.id and not m["deleted"]]
+        other = next((m["u"] for m in r["members"] if m["u"] != who.id), "") if r.get("pair") else ""
+        for m in fresh:
+            items.append({"id": m["id"], "room": r["_id"], "title": named(other) if other else r.get("name") or "",
+                          "who": named(m["author"]), "text": _says(m)[:PREVIEW], "at": m["ts"], "group": not other,
+                          **({"album": m["album"]} if m.get("album") else {})})
+    items.sort(key=lambda i: i["id"])
+    return {"cursor": cursor, "unread": await tc.badge(who.id), "items": _albums(items)[-30:], "clear": clear}
+
+
+def _albums(items: list) -> list:
+    """Альбом — одно уведомление, а не десять: «5 фото» или подпись к нему."""
+    out, seen = [], {}
+    for i in items:
+        key = (i["room"], i.pop("album", None))
+        if not key[1]:
+            out.append(i)
+            continue
+        if key not in seen:
+            seen[key] = {**i, "n": 0, "say": ""}
+            out.append(seen[key])
+        a = seen[key]
+        a["n"] += 1
+        a["id"], a["at"] = i["id"], i["at"]
+        if i["text"] != "Фото":
+            a["say"] = a["say"] or i["text"]
+    for a in out:
+        n, say = a.pop("n", 0), a.pop("say", "")
+        if n:
+            a["text"] = say or (f"{n} фото" if n > 1 else "Фото")
+    return out
+
+
+@tr._guard(240)
+async def feed(request, who):
+    p = await tr._body(request, 1024)
+    after = p.get("after")
+    need(after is None or type(after) is int and 0 <= after < 2 ** 53)
+    return tr._j(await news(who, after))
+
+
+# ── подключение ──────────────────────────────────────────────────────────────
+def setup_feed(app):
+    """Лента уведомлений — отдельно: она нужна и версии «Связи» для браузера, где вход свой."""
+    app.router.add_route("OPTIONS", "/api/app/feed", feed)
+    app.router.add_post("/api/app/feed", feed)
+
+
+async def _start(app):
+    app["app_watch"] = asyncio.create_task(_watch())
+
+
+async def _stop(app):
+    if app.get("app_watch"):
+        app["app_watch"].cancel()
+
+
+def setup(app, api):
+    """api — модуль api_server, тот, что запущен (см. support_routes.setup)."""
+    global API
+    API = api
+    api._APP_ALIVE = lambda dev: dev in ALIVE
+    app.router.add_post("/api/app/login", login)
+    app.router.add_post("/api/app/login/check", login_check)
+    app.router.add_post("/api/app/session", session)
+    app.router.add_post("/api/app/logout", logout)
+    setup_feed(app)
+    app.on_startup.append(_start)
+    app.on_cleanup.append(_stop)
+    log.info("[app] app routes mounted")

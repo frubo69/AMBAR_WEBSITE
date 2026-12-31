@@ -32,7 +32,8 @@ import ast, asyncio, io, os, re, sys
 # Охрана, которая считается только в своём модуле: имя слишком общее, чтобы верить ему везде.
 # Чаты сотрудников — одни ручки на три приложения: `_guard` сам узнаёт человека по подписи бота
 # водителя, оператора или STAR (team_routes._who) и без неё до ручки не пускает.
-ОХРАНА_МОДУЛЯ = {"team_routes.py": {"_guard"}}
+ОХРАНА_МОДУЛЯ = {"team_routes.py": {"_guard"},
+                 "app_routes.py": {"_guard"}}      # та же, из team_routes: лента уведомлений айфона
 
 # Ручки без декоратора, которые такими и должны быть. Каждая — с причиной.
 МОЖНО = {
@@ -44,6 +45,10 @@ import ast, asyncio, io, os, re, sys
     "handle_ws":            "сокет: первое сообщение обязано быть представлением, "
                             "иначе рвём по таймауту AUTH_GRACE",
 }
+# То же, но только в своём модуле. Вход приложения на айфоне: телеграмной подписи у него ещё нет,
+# её оно и получает. Ключ — секрет, который придумало само приложение, и жетон телефона; что с
+# чужим и без него отказ, проверяет живой стук, а как именно — tools/test_app_api.py.
+МОЖНО_МОДУЛЯ = {"app_routes.py": {"login", "login_check", "session", "logout"}}
 # Не маршруты вовсе: фоновые задачи и хуки, просто упомянуты внутри setup().
 НЕ_РУЧКИ = {"_backfill_delivery_times", "_monitor_pending_orders", "_monitor_quiet_hours",
             "_start_monitors", "on_shutdown",
@@ -52,7 +57,9 @@ import ast, asyncio, io, os, re, sys
 # То же, но только в своём модуле. Станет такое имя маршрутом — его найдёт живой стук: он идёт
 # по собранному приложению, а не по этому списку.
 НЕ_РУЧКИ_МОДУЛЯ = {"team_routes.py": {"joined", "left",       # зовёт сокет звонков: приложение открыли, закрыли
-                                      "_start", "_stop"}}     # фон чатов: уборка и расшифровка голосовых
+                                      "_start", "_stop"},     # фон чатов: уборка и расшифровка голосовых
+                    "app_routes.py": {"_start", "_stop",      # сверка живых входов
+                                      "setup_feed"}}          # подключение ленты — разобрано отдельно, как setup
 # Модули, где права проверяет не декоратор, а ключ в адресе или сама ручка.
 # В статической проверке их пропускаем — их проверяет живой стук.
 СВОЯ_ОХРАНА = {"track_routes.py", "pixoo_routes.py", "demo_page.py", "rates.py", "stock_value.py",
@@ -85,7 +92,7 @@ def проверить(корень=КОРЕНЬ):
                 for n in ast.walk(t)
                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
         for n in ast.walk(t):
-            if not (isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == "setup"):
+            if not (isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and re.fullmatch(r"setup(_\w+)?", n.name)):
                 continue
             for x in ast.walk(n):
                 if not (isinstance(x, ast.Name) and x.id in деко):
@@ -94,7 +101,7 @@ def проверить(корень=КОРЕНЬ):
                 if имя in не_ручки:
                     continue
                 всего += 1
-                if set(деко[имя]) & охрана or имя in МОЖНО:
+                if set(деко[имя]) & охрана or имя in МОЖНО or имя in МОЖНО_МОДУЛЯ.get(f, ()):
                     continue
                 провалы.append((f, имя, tuple(d or '?' for d in деко[имя])))   # кортеж: список в set не кладётся
     return всего, sorted(set(провалы)), смотрели
@@ -115,6 +122,7 @@ OWNER, DRIVER, OPERATOR, CUSTOMER = "OWNER", "DRIVER", "OPERATOR", "CUSTOMER"
 # пройти у каждой из трёх: ручек чтения тут единицы, по доле, как у остальных, не судим.
 ОБЩЕЕ = (
     ("/api/team/",     (OWNER, DRIVER, OPERATOR)),
+    ("/api/app/feed",  (OWNER, DRIVER, OPERATOR)),        # уведомления приложения на айфоне — о тех же чатах
 )
 # Ручки клиента (приложение покупателя): подпись клиентского бота.
 КЛИЕНТ = ("/api/me", "/api/review", "/api/review-skip", "/api/active-order", "/api/verify-request",
@@ -132,11 +140,14 @@ OWNER, DRIVER, OPERATOR, CUSTOMER = "OWNER", "DRIVER", "OPERATOR", "CUSTOMER"
     "/api/call/ws":      (None, "сокет: первое сообщение — представление, иначе рвём"),
     "/api/room/ice":     (None, "тот же список STUN/TURN, что у /api/call/ice"),
     "/api/room/ws":      (None, "сокет комнаты: вход по коду комнаты первым сообщением"),
+    "/api/app/login":       (400, "вход приложения STAR: заводит вопрос с кодом, пускает только ответ хозяина в боте"),
+    "/api/app/login/check": (400, "ответил ли хозяин: нужен секрет, который придумало само приложение"),
 }
 # Закрыто ключом в адресе или теле (не телеграмной подписью): с выдуманным
 # ключом обязан быть отказ или «не найдено», но не данные.
 # /api/offer/<код>: персональное предложение, код из ссылки оффера и есть ключ (offers.py).
 ПО_КЛЮЧУ = ("/track", "/api/track", "/pixoo/", "/api/owner/archive/file", "/api/offer/",
+            "/api/app/session", "/api/app/logout",     # жетон телефона, с которого вошли (app_routes)
             "/api/fx/push")        # курс с мака: ключ FX_RELAY_TOKEN в заголовке (rates.handle_push)
 # Клиентское приложение на неверную подпись в трёх списках отвечает не отказом,
 # а пустым списком (так сделано давно: вне телеграма экран не должен падать).

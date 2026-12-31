@@ -103,6 +103,7 @@ staff.SENIOR_IDS = ()
 
 import db                                                          # noqa: E402
 import api_server                                                  # noqa: E402
+import app_routes                                                  # noqa: E402
 import call_routes as cr                                           # noqa: E402
 import support_stt                                                 # noqa: E402
 import team_files as tf                                            # noqa: E402
@@ -230,6 +231,7 @@ def build():
     app.router.add_get("/vendor/{name}", vendor)
     cr.setup(app)
     tr.setup(app, api_server)
+    app_routes.setup_feed(app)                             # уведомления приложения на айфоне; вход у пробы свой
     app.on_startup.append(ready)
     app.on_cleanup.append(bye)
     return app

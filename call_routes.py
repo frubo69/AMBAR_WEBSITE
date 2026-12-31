@@ -46,6 +46,7 @@ import logging
 import os
 import secrets
 import time
+import urllib.parse
 from datetime import datetime, timezone
 
 from aiohttp import web, WSMsgType
@@ -64,6 +65,7 @@ CORS_HEADERS = {
 AUTH_GRACE = 5.0          # сколько ждём, пока сокет назовётся
 RING_TTL = 90.0           # сколько звоним, прежде чем считать, что не взяли
 RING_STEP = 5.0           # как часто перезванивает бот водителю
+RANG_WAIT = 4.0           # сколько ждём, пока приложение на айфоне подтвердит звонок
 
 # TURN. Пока переменных нет, работаем на одном STUN: по замерам с телефона
 # внешний адрес виден, значит прямое соединение чаще всего складывается. TURN
@@ -241,7 +243,7 @@ def _drivers_of_operator(name: str) -> list:
 # рвётся вместе с сокетом, а сокеты переподключаются сами.
 class Peer:
     __slots__ = ("sid", "ws", "kind", "key", "label", "call", "own_op",
-                 "account", "device", "dlabel", "keys")
+                 "account", "device", "dlabel", "keys", "native", "here", "app")
 
     def __init__(self, sid, ws, kind, key, label, own_op="", account=0):
         self.sid, self.ws, self.kind = sid, ws, kind
@@ -257,6 +259,13 @@ class Peer:
         self.device = ""
         self.dlabel = label
         self.keys = [key]
+        # Приложение на айфоне держит соединение и с погашенным экраном: дозвониться
+        # можно, но «в сети» человека нет. here — приложение на экране; у страницы
+        # это всегда так: ушла с экрана — нет и соединения. app — с какого телефона
+        # вошли (app_routes): закрыли вход — соединение рвётся.
+        self.native = False
+        self.here = True
+        self.app = ""
 
     async def send(self, **msg):
         try:
@@ -267,7 +276,7 @@ class Peer:
 
 class Call:
     __slots__ = ("cid", "caller", "callee_key", "callee", "order", "started",
-                 "answered", "ring_task", "video", "cam_ok")
+                 "answered", "ring_task", "video", "cam_ok", "rang")
 
     def __init__(self, cid, caller, callee_key, order, video=False):
         self.cid, self.caller, self.callee_key = cid, caller, callee_key
@@ -276,6 +285,7 @@ class Call:
         self.started = time.time()
         self.answered = 0.0
         self.ring_task = None
+        self.rang = False          # приложение на айфоне подтвердило, что звонит
         self.video = bool(video)   # видеозвонок решается в момент вызова
         # Кому в этом разговоре можно показывать картинку. Ключи, а не флаг:
         # разрешение выдаётся стороне, а не звонку, и снимается так же.
@@ -291,6 +301,7 @@ class Call:
 JOINED: list = []        # async (peer): сокет назвался, списки ещё не отправлены
 LEFT: list = []          # (key): закрылся последний сокет человека
 SID = lambda key: ""     # id человека в чатах по ключу звонков          # noqa: E731
+NOTED: dict = {}         # key → до какого сообщения айфон сам показал уведомления
 
 
 _PEERS: dict = {}        # sid  → Peer
@@ -350,12 +361,31 @@ def _unbind(p: Peer):
             s.discard(p.sid)
             if not s:
                 _BY_KEY.pop(k, None)
-                _LAST_SEEN[k] = time.time()   # ушёл последний сокет — значит ушёл сам
-                for fn in LEFT:
-                    try:
-                        fn(k)
-                    except Exception as e:
-                        log.warning(f"[call] чаты об уходе не узнали: {type(e).__name__}")
+    if p.here:
+        _gone(p)
+
+
+def _gone(p: Peer):
+    """Приложение закрыли или убрали с экрана. Больше у человека ничего не
+    открыто — значит, ушёл он сам."""
+    for k in (p.keys or [p.key]):
+        if _present(k):
+            continue
+        _LAST_SEEN[k] = time.time()
+        for fn in LEFT:
+            try:
+                fn(k)
+            except Exception as e:
+                log.warning(f"[call] чаты об уходе не узнали: {type(e).__name__}")
+
+
+async def _came(p: Peer):
+    """Приложение открыли — чатам это важно раньше, чем придут списки."""
+    for fn in JOINED:
+        try:
+            await asyncio.wait_for(fn(p), 3)
+        except Exception as e:
+            log.warning(f"[call] чаты о входе не узнали: {type(e).__name__}")
 
 
 async def _broadcast_roster():
@@ -372,10 +402,25 @@ def _sessions(key: str) -> list:
     return [_PEERS[s] for s in _BY_KEY.get(key, set()) if s in _PEERS]
 
 
+def _present(key: str) -> list:
+    """Те, у кого приложение сейчас на экране. Кто дозвонится — _sessions."""
+    return [p for p in _sessions(key) if p.here]
+
+
 async def kick_driver(account: int) -> None:
     """Телефон отвязали или человек уехал: закрыть его живое соединение, иначе
     открытое приложение ещё держало бы список людей и принимало звонки."""
     for p in [p for p in _PEERS.values() if p.kind == "drv" and p.account == int(account or 0)]:
+        await p.send(t="denied")
+        try:
+            await p.ws.close(code=4403, message=b"forbidden")
+        except Exception:
+            pass
+
+
+async def kick_app(dev: str) -> None:
+    """Вход с айфона закрыли: приложение держит соединение и в фоне, само не уйдёт."""
+    for p in [p for p in _PEERS.values() if dev and p.app == dev]:
         await p.send(t="denied")
         try:
             await p.ws.close(code=4403, message=b"forbidden")
@@ -725,7 +770,7 @@ async def _start_call(caller: Peer, to_key: str, order: str, video: bool = False
             _PENDING[to_key] = (cid, time.time() + RING_TTL)
             call.ring_task = asyncio.create_task(_ring_both(call, name))
             await caller.send(t="calling", call=cid, to=_имя_ключа(to_key),
-                              note="приложение закрыто — звоним в телеграм")
+                              note="приложение закрыто — звоним в телеграм", ice=ice_servers())
             return
 
         caller.call = None
@@ -736,11 +781,33 @@ async def _start_call(caller: Peer, to_key: str, order: str, video: bool = False
 
     for p in targets:
         await p.send(t="ring", call=cid, frm=caller.label, kind=caller.kind,
-                     order=order, video=call.video)
+                     order=order, video=call.video, ice=ice_servers())
     # Не хвост ключа: у AMBAR STAR это номер телеграма, и он попадал прямо на
     # экран звонящего, а оттуда в журнал и в список недавних.
-    await caller.send(t="calling", call=cid, to=_имя_ключа(to_key))
-    call.ring_task = asyncio.create_task(_ring_timeout(call, RING_TTL))
+    await caller.send(t="calling", call=cid, to=_имя_ключа(to_key), ice=ice_servers())
+    if all(p.native for p in targets):
+        # Кроме айфона звонить некуда. Проснётся и переподключится — звонок его ждёт.
+        _PENDING[to_key] = (cid, time.time() + RING_TTL)
+        call.ring_task = asyncio.create_task(_ring_native(call, name))
+    else:
+        call.ring_task = asyncio.create_task(_ring_timeout(call, RING_TTL))
+
+
+async def _ring_native(call: Call, name: str):
+    """Звоним приложению на айфоне. С погашенным экраном телефон мог его усыпить,
+    а соединение с виду ещё живо: не подтвердило за четыре секунды, что звонит, —
+    зовём ботом, как того, у кого приложение закрыто."""
+    try:
+        await asyncio.sleep(RANG_WAIT)
+    except asyncio.CancelledError:
+        return
+    if _CALLS.get(call.cid) is not call or call.answered:
+        return
+    if call.rang or not _ringable(call.callee_key):
+        await _ring_timeout(call, RING_TTL - RANG_WAIT)
+        return
+    log.info(f"[call] {call.callee_key}: приложение на айфоне не отозвалось, звоним в телеграм")
+    await _ring_both(call, name)
 
 
 async def _ring_both(call: Call, name: str):
@@ -778,8 +845,11 @@ async def _accept(p: Peer, cid: str):
             await other.send(t="cancel", call=cid)
     # Звонящему — не только кто, но и с чего взяли: «Умар · планшет» и «Умар ·
     # телефон» для владельца разные вещи (13 окт 2026).
-    await call.caller.send(t="accepted", call=cid, by=p.dlabel)
-    await p.send(t="joined", call=cid, peer=call.caller.label)
+    # Пропуск к ретранслятору живёт десять минут, а соединение с сервером — сутками:
+    # свежий едет с каждым звонком. Без него пара «сотовая сеть — сотовая сеть»
+    # соединялась бы только первые десять минут после входа (31 дек 2026).
+    await call.caller.send(t="accepted", call=cid, by=p.dlabel, ice=ice_servers())
+    await p.send(t="joined", call=cid, peer=call.caller.label, ice=ice_servers())
     # Сразу говорим каждой стороне, что ей можно с камерой. Роль собеседника
     # клиент угадывать не должен: он живёт в трёх разных приложениях, а правило
     # одно, и знает его сервер. Заодно панель оператора узнаёт, что кнопка
@@ -831,13 +901,13 @@ async def handle_ws(request: web.Request):
             await ws.close(code=4403, message=b"forbidden")
             return ws
         peer.ws = ws
-        _device_bind(peer, hello.get("env") if isinstance(hello.get("env"), dict) else {})
+        env = hello.get("env") if isinstance(hello.get("env"), dict) else {}
+        _device_bind(peer, env)
+        peer.native = env.get("native") in (1, True)
+        peer.here = not peer.native or env.get("here") is True
+        peer.app = _app_of(hello.get("tma"))
         _bind(peer)
-        for fn in JOINED:
-            try:
-                await asyncio.wait_for(fn(peer), 3)
-            except Exception as e:
-                log.warning(f"[call] чаты о входе не узнали: {type(e).__name__}")
+        await _came(peer)
 
         await ws.send_json({
             "t": "ready", "me": peer.label, "kind": peer.kind,
@@ -869,7 +939,7 @@ async def handle_ws(request: web.Request):
                 if call and not call.answered:
                     await peer.send(t="ring", call=call.cid, frm=call.caller.label,
                                     kind=call.caller.kind, order=call.order,
-                                    video=call.video)
+                                    video=call.video, ice=ice_servers())
                     break
 
         async for msg in ws:
@@ -935,6 +1005,28 @@ async def _on_message(peer: Peer, m: dict):
         else:
             await _end(call, "hangup" if call.answered else "cancelled",
                        quiet_sid=peer.sid)
+        return
+
+    # Приложение на айфоне: ушло с экрана и вернулось, показало звонок, показало
+    # уведомления о сообщениях. Страница такого не шлёт — у неё это не меняет ничего.
+    if t == "here":
+        on = m.get("on") is True
+        if peer.native and on != peer.here:
+            peer.here = on
+            if on:
+                await _came(peer)
+            else:
+                _gone(peer)
+            await _broadcast_roster()
+        return
+    if t == "ringing":
+        call = _CALLS.get(str(m.get("call") or ""))
+        if call and peer.native and call.callee_key in peer.keys:
+            call.rang = True
+        return
+    if t == "noted":
+        if peer.native and type(m.get("at")) is int:
+            NOTED[peer.key] = max(NOTED.get(peer.key, 0), m["at"])
         return
 
     # Несколько строк с устройства. Звук ведёт себя по-разному на каждом
@@ -1005,6 +1097,11 @@ async def _on_message(peer: Peer, m: dict):
 
 
 # ── кто это и кому ему можно ────────────────────────────────────────────────
+def _app_of(tma) -> str:
+    """С какого айфона вошли — метка в подписи, которую выдал сам сервер (app_routes)."""
+    return dict(urllib.parse.parse_qsl(tma if isinstance(tma, str) else "")).get("app", "")
+
+
 async def _identify(hello: dict):
     tma = hello.get("tma") or ""
     sid = secrets.token_hex(8)
@@ -1108,9 +1205,9 @@ def _roster(peer: Peer) -> list:
                 for k, v in extra.items():
                     r.setdefault(k, v)
                 return r
-        live = _sessions(key)
+        live = _present(key)
         row = {"key": key, "name": name, "role": role,
-               "online": bool(live), "ring": _ringable(key),
+               "online": bool(live), "ring": bool(_sessions(key)) or _ringable(key),
                # с чего человек в сети: «планшет», «телефон» — владелец должен
                # видеть, куда попадёт звонок (13 окт 2026)
                "devs": sorted({p.device for p in live if p.device}), **extra}

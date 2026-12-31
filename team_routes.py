@@ -48,6 +48,7 @@ CORS = {"Access-Control-Allow-Origin": "*",
 CLOSED = "Доступ закрыт"
 REOPEN = "Закройте приложение и откройте заново"
 NOTICE_AFTER = 8                     # секунд: открыл приложение сам — бот не нужен
+SHOWN_AFTER = 3                      # ещё столько — айфону, который на связи, но уведомления не показал
 VOICE_PAUSES = (5_000, 30_000)
 _TASKS: set = set()
 
@@ -121,7 +122,7 @@ def _protected(key: str) -> bool:
 tc.ACTIVE = lambda key: key in _working()
 tc.PROTECTED = _protected
 tc.OWNER = lambda key: key.startswith("star:") and cr._is_owner(key[5:])
-tc.LIVE = lambda key: bool(cr._sessions(key))
+tc.LIVE = lambda key: bool(cr._present(key))
 tc.LAST = lambda key: int((cr._LAST_SEEN.get(key) or 0) * 1000)
 
 
@@ -406,6 +407,31 @@ def _busy(uid: str) -> bool:
     return not d or bool(d.get("notice")) or not tc.ACTIVE(d["key"]) or tc.online(uid)
 
 
+async def _newest(uid: str) -> int:
+    """Последнее сообщение, о котором человеку полагается сказать."""
+    out = 0
+    async for r in tc._x().team_rooms.find({"members.u": uid}):
+        me = tc.member(r, uid)
+        if not (me.get("muted") or me.get("archived")):
+            t = await tc._tail(r["_id"])
+            out = max([out, *(m["id"] for m in t.msgs if m["author"] != uid and not m["deleted"])])
+    return out
+
+
+async def _shown(uid: str) -> bool:
+    """Айфон сам показал уведомления обо всём, что пришло, — второго от бота не
+    надо. На связи, но промолчал — даём ему ещё немного."""
+    key = tc.key_of(uid)
+    for pause in (0, SHOWN_AFTER):
+        if pause:
+            if not any(p.native for p in cr._sessions(key)):
+                return False
+            await asyncio.sleep(pause)
+        if cr.NOTED.get(key, 0) >= await _newest(uid):
+            return True
+    return False
+
+
 async def _notify(uid: str, rid: str, what: str, author: str = ""):
     if uid in _WAITING or _busy(uid):
         return
@@ -413,6 +439,8 @@ async def _notify(uid: str, rid: str, what: str, author: str = ""):
     try:
         await asyncio.sleep(NOTICE_AFTER)
         if _busy(uid) or not await tc.badge(uid):
+            return
+        if author and (await _shown(uid) or _busy(uid)):
             return
         key = tc.key_of(uid)
         token, chat, url = _address(key)
@@ -446,6 +474,8 @@ async def joined(peer: cr.Peer):
     await _top()
     await _known(peer)
     uid = tc.sid(peer.key)
+    if not peer.here:                                        # айфон на связи, но в кармане: человек ничего не открыл
+        return
 
     async def rest():
         await _withdraw(uid)

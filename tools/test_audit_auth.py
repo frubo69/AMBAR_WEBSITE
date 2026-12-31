@@ -49,6 +49,20 @@ try:
     open(p, "w", encoding="utf-8").write(s.replace("@_guard(300)\nasync def action(", "async def action("))
     _, провалы, _ = A.проверить(tmp)
     eq("снятая охрана с ручки чатов поймана", [(f, h) for f, h, _ in провалы], [("team_routes.py", "action")])
+    open(p, "w", encoding="utf-8").write(s)
+    p = os.path.join(tmp, "app_routes.py")
+    s = open(p, encoding="utf-8").read()
+    assert s.count("@tr._guard(240)\nasync def feed(") == 1
+    open(p, "w", encoding="utf-8").write(s.replace("@tr._guard(240)\nasync def feed(", "async def feed("))
+    _, провалы, _ = A.проверить(tmp)
+    eq("снятая охрана с ленты айфона поймана", [(f, h) for f, h, _ in провалы], [("app_routes.py", "feed")])
+    # Без подписи входят только ручки входа приложения и только в его модуле.
+    open(p, "w", encoding="utf-8").write(s)
+    p = os.path.join(tmp, "team_routes.py")
+    s = open(p, encoding="utf-8").read()
+    open(p, "w", encoding="utf-8").write(s.replace("@_guard(300)\nasync def action(", "async def session(").replace('"/api/team/action", action)', '"/api/team/action", session)'))
+    _, провалы, _ = A.проверить(tmp)
+    eq("имя ручки входа в чужом модуле — ручка без охраны", [(f, h) for f, h, _ in провалы if h == "session"], [("team_routes.py", "session")])
     # Имя из списка «не ручки» разрешено только своему модулю.
     open(p, "w", encoding="utf-8").write(s)
     p = os.path.join(tmp, "finance_routes.py")

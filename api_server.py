@@ -367,6 +367,7 @@ def _client_ip(request) -> str:
 # treat initData older than this as expired. 24h is generous enough that a
 # miniapp left open all day keeps working; Telegram re-issues it on next launch.
 INIT_DATA_MAX_AGE = int(os.getenv("INIT_DATA_MAX_AGE", "86400"))
+_APP_ALIVE = lambda dev: False       # действует ли вход с этого айфона — ставит app_routes.setup()  # noqa: E731
 
 
 def _validate_init_data_with_token(init_data: str, token: str) -> dict | None:
@@ -379,6 +380,10 @@ def _validate_init_data_with_token(init_data: str, token: str) -> dict | None:
         secret_key = hmac.new(b"WebAppData", token.encode(), hashlib.sha256).digest()
         calc_hash  = hmac.new(secret_key, data_check.encode(), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(calc_hash, hash_val):
+            return None
+        # Подпись, которую сервер сам выдал приложению STAR (app_routes), живёт, пока
+        # с этого телефона не вышли: закрыли вход — отказ сразу, а не через сутки.
+        if "app" in params and not _APP_ALIVE(params["app"]):
             return None
         if INIT_DATA_MAX_AGE > 0:
             try:
@@ -3102,6 +3107,13 @@ def build_app() -> web.Application:
         team_routes.setup(app, _sys.modules[__name__])
     except Exception as e:
         _setup_failed("team", e)
+
+    # STAR на айфоне: вход без телеграма и лента уведомлений. Стоит на звонках и чатах.
+    try:
+        import app_routes
+        app_routes.setup(app, _sys.modules[__name__])
+    except Exception as e:
+        _setup_failed("app", e)
 
     # Комната на двоих: своя ссылка, свой сокет, ничего амбаровского.
     try:

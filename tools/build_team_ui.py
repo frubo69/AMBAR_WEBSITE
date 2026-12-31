@@ -128,20 +128,74 @@ SWAPS = {
         ("hub.waiting", "     if(!date)html+=empty(", "     if(!log.length&&host.callsReady?.()===false)html+=grayRows(46)\n"
                                                         "     else if(!date)html+=empty(", 1),
     ],
-    # Настройки записи — те, что владелец уже слушал в поддержке (29 дек 2026).
+    # Запись. Микрофон отдаёт звук как есть: браузер его не усиливает, не давит шум и не трогает громкость
+    # микрофона в системе — усиление браузера включалось посреди записи, и первая фраза выходила на 20 дБ тише
+    # остальных (владелец, 31 дек 2026: «ужаснейшее со звуком»). Громкость выравнивает сервер (team_sound).
     "record": [
         # Отключённая кнопка (идёт разговор) в новых вебвью всё равно получает касание — запись бы началась.
         ("record.disabled", "if(!e.isPrimary||e.button!==0||pointer)return\n    ignoreClick=false\n",
          "if(!e.isPrimary||e.button!==0||pointer||button.disabled)return\n    ignoreClick=false\n", 1),
         ("record.mic", "getUserMedia({audio:{channelCount:1},video:video?camera:false})",
          "getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:false,noiseSuppression:false,"
-         "autoGainControl:true},video:video?camera:false})", 1),
+         "autoGainControl:false},video:video?camera:false})", 1),
+        # Столбики уровня: без усиления браузера речь может идти на −50 дБ, а прежний замер (8 бит) ниже −42
+        # видел ноль — запись шла, а столбики стояли. Теперь рост меряется от самого громкого за запись.
+        ("record.meter", """      analyser.getByteTimeDomainData(bytes)
+      let sum=0
+      for(const sample of bytes)sum+=(sample-128)**2
+      const rms=Math.sqrt(sum/bytes.length)
+      const peak=Math.min(1,.1+rms/58)
+""", """      let sum=0,rms
+      if(analyser.getFloatTimeDomainData){
+        const wave=t.wave||(t.wave=new Float32Array(analyser.fftSize))
+        analyser.getFloatTimeDomainData(wave)
+        for(const sample of wave)sum+=sample*sample
+        rms=Math.sqrt(sum/wave.length)
+      }else{
+        analyser.getByteTimeDomainData(bytes)
+        for(const sample of bytes)sum+=(sample-128)**2
+        rms=Math.sqrt(sum/bytes.length)/128
+      }
+      t.top=Math.max(rms,(t.top||0)*.995,.01)
+      const loud=Math.max(0,1+Math.log10(Math.max(rms,1e-6)/t.top)*20/30)
+      const peak=.1+.75*loud
+""", 1),
+        ("record.meter-hold", "button.style.setProperty('--level',Math.min(1,.1+rms/18).toFixed(2))",
+         "button.style.setProperty('--level',Math.min(1,.1+.9*loud).toFixed(2))", 1),
         # Голос — 128 кбит/с, как раньше. Кружок целиком обязан уложиться в десять мегабайт (предел
         # nginx): минута при 0,9 Мбит/с картинки и 64 кбит/с звука — около семи.
         ("record.rate", "{mimeType,audioBitsPerSecond:56000}", "{mimeType,audioBitsPerSecond:video?64000:128000}", 1),
         ("record.rate-video", "settings.videoBitsPerSecond=1200000", "settings.videoBitsPerSecond=900000", 1),
         ("record.rate-export", "{audioBitsPerSecond:56000,videoBitsPerSecond:1200000}",
          "{audioBitsPerSecond:64000,videoBitsPerSecond:900000}", 1),
+        # Обрезанная или дописанная запись уходит в WAV. 32 кГц вместо 24: полоса речи целиком, две минуты —
+        # 7,7 МБ. Края кусков — 5 мс плавно, без щелчка на склейке. Перед 16 битами запись поднимается до
+        # полной шкалы: тихая иначе теряла бы точность, а всплеск выше шкалы срезался бы.
+        ("record.wav-rate", """    // A one-channel offline decoder keeps even a two-minute WAV below 6 MiB.
+    const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext
+    const Realtime=window.AudioContext||window.webkitAudioContext
+    ctx=video?new Realtime():new Offline(1,1,24000)
+""", """    const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext
+    const Realtime=window.AudioContext||window.webkitAudioContext
+    ctx=video?new Realtime():new Offline(1,1,32000)
+""", 1),
+        ("record.wav-edges", """      samples.set(pcm.subarray(from,Math.min(to,from+samples.length-offset)),offset)
+""", """      const piece=pcm.subarray(from,Math.min(to,from+samples.length-offset))
+      samples.set(piece,offset)
+      for(let i=0,edge=Math.min(Math.round(rate*.005),piece.length>>1);i<edge;i++){
+        samples[offset+i]*=i/edge
+        samples[offset+piece.length-1-i]*=i/edge
+      }
+""", 1),
+        ("record.wav-level", """    if(!video){
+      const file=wav(samples,rate)
+""", """    if(!video){
+      let top=0
+      for(let i=0;i<samples.length;i++){const a=Math.abs(samples[i]);if(a>top)top=a}
+      const gain=top>0?Math.min(1000,.9/top):1
+      if(gain!==1)for(let i=0;i<samples.length;i++)samples[i]*=gain
+      const file=wav(samples,rate)
+""", 1),
         ("record.size-send", "file.size>20*1024*1024)throw Error('size')", "file.size>10*1024*1024)throw Error('size')", 1),
         ("record.size-take", "file.size>20*1024*1024){fail(t,'Видео больше 20 МБ. Запишите более короткий ролик.')",
          "file.size>10*1024*1024){fail(t,'Видео больше 10 МБ. Запишите более короткий ролик.')", 1),

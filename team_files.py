@@ -9,9 +9,16 @@
 словам страницы. Запись, которую человек обрезал или дописал, страница шлёт
 в WAV — её приводим так же.
 
+Звук любой записи сводится (team_sound): микрофон в браузере отдаёт его как
+есть — тихо, с тихой первой фразой, с пиками выше шкалы. Сначала замер хода
+громкости, по нему план, потом одна команда ffmpeg: усиление до общей громкости,
+шумоподавление, поправка по фразам, ограничитель, AAC. Так идёт каждое
+голосовое, в том числе присланное уже в AAC, и звук каждого кружка.
+
 Видеосообщение («кружок») — квадрат не больше 480 точек и не длиннее минуты:
 кадр и длительность читаем из самого файла. Его приводим к MP4 (H.264, AAC) по
-той же причине, что и голос; не вышло — остаётся как прислан.
+той же причине, что и голос; не вышло со сведением — переводим как раньше, не
+вышло и так — остаётся как прислан.
 
 Расшифровку читает тот же движок, что и у поддержки (support_stt): на нашем
 сервере, без сети. Он рассчитан на минуту, а здесь запись до двух — режем её на
@@ -21,6 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import mimetypes
 import re
 import shutil
@@ -30,8 +38,10 @@ from array import array
 from pathlib import Path
 
 import support_stt
+import team_sound
 from team_core import MAX_FILE, need, token
 
+log = logging.getLogger("team")
 DIR = Path(__file__).resolve().parent / "team_private"
 FREE_MIN = 3 * 1024 ** 3             # меньше на диске не оставляем: рядом живёт база
 MAX_VOICE = 121                      # секунд, с запасом на остановку записи
@@ -114,9 +124,29 @@ _SAFE = ["-v", "error", "-protocol_whitelist", "file",
 _VOICE_KINDS = (("matroska", "opus"), ("ogg", "opus"), ("mov", "aac"), ("mov", "opus"), ("wav", "pcm_s16le"))
 
 
-def _run(command: list, timeout: float) -> bytes:
-    return subprocess.run(command, stdin=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                          stdout=subprocess.PIPE, timeout=timeout, check=True).stdout
+def _run(command: list, timeout: float, errors: bool = False):
+    """Вывод команды; с errors — пара (вывод, поток ошибок)."""
+    done = subprocess.run(command, stdin=subprocess.DEVNULL, stderr=subprocess.PIPE if errors else subprocess.DEVNULL,
+                          stdout=subprocess.PIPE, timeout=timeout, check=True)
+    return (done.stdout, done.stderr) if errors else done.stdout
+
+
+def _sound(path: Path, voice: bool, limit: int) -> tuple[list, str, Path | None]:
+    """Замер записи и план сведения → (входы ffmpeg, граф до метки [snd], файл кривой усиления или None)."""
+    cut = ["-t", str(limit), "-f", "null", "-"]
+    full, low = _run(["ffmpeg", *_SAFE, "-xerror", "-i", str(path), "-filter_complex", team_sound.meter(voice),
+                      "-map", "[full]", *cut, "-map", "[low]", *cut], 20, errors=True)
+    try:
+        plan = team_sound.plan(team_sound.levels(full), team_sound.levels(low))
+    except Exception:                                        # ошибка расчёта не должна стоить человеку записи
+        log.exception("[team] сведение звука: расчёт не удался, запись идёт без правки громкости")
+        plan = {"pre": 0.0, "dyn": None, "nr": None}
+    inputs, gain = ["-i", str(path)], None
+    if plan["dyn"] is not None:
+        gain = path.with_name(path.name + ".gain.wav")
+        gain.write_bytes(team_sound.curve(plan["dyn"]))
+        inputs += ["-protocol_whitelist", "file", "-format_whitelist", "wav", "-i", str(gain)]
+    return inputs, team_sound.chain(plan, voice), gain
 
 
 def _bars(raw: bytes) -> list:
@@ -133,7 +163,8 @@ def _bars(raw: bytes) -> list:
 
 
 def _voice(path: Path) -> tuple[Path, float, list]:
-    """Разобрать запись → (файл MP4, секунды, столбики). Чужое — ValueError."""
+    """Разобрать запись → (файл MP4 со сведённым звуком, секунды, столбики). Чужое — ValueError."""
+    gain = None
     try:
         meta = json.loads(_run(["ffprobe", *_SAFE, "-show_entries",
                                 "format=format_name:stream=codec_type,codec_name,channels", "-of", "json",
@@ -143,25 +174,27 @@ def _voice(path: Path) -> tuple[Path, float, list]:
         if (stream["codec_type"] != "audio" or stream["channels"] not in (1, 2)
                 or (box, stream["codec_name"]) not in _VOICE_KINDS):
             raise ValueError("stream")
-        raw = _run(["ffmpeg", *_SAFE, "-xerror", "-i", str(path), "-map", "0:a:0", "-af", "asetpts=N/SR/TB",
-                    "-ac", "1", "-ar", "8000", "-t", str(MAX_VOICE + 1), "-f", "s16le", "pipe:1"], 20)
+        inputs, graph, gain = _sound(path, True, MAX_VOICE + 1)
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as e:
         raise ValueError("format") from e
-    seconds = len(raw) / 16000
-    if not 0.3 <= seconds <= MAX_VOICE:
-        raise ValueError("duration")
-    if (box, stream["codec_name"]) != ("mov", "aac"):
-        out = path.with_name(path.name + ".m4a")
-        try:
-            _run(["ffmpeg", *_SAFE, "-y", "-i", str(path), "-map", "0:a:0", "-af", "asetpts=N/SR/TB",
-                  "-ac", "1", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-map_metadata", "-1",
-                  "-f", "mp4", str(out)], 60)
-            path.unlink()
-            path = out
-        except BaseException:
-            out.unlink(missing_ok=True)
-            raise
-    return path, round(seconds, 2), _bars(raw)
+    out, cut = path.with_name(path.name + ".m4a"), ["-t", str(MAX_VOICE + 1)]
+    try:
+        # Одна команда: файл и тот же звук в 8 кГц — длительность и рисунок берём с того, что услышат.
+        raw = _run(["ffmpeg", *_SAFE, "-y", *inputs, "-filter_complex", graph + ";[snd]asplit[sndfile][sndpcm]",
+                    "-map", "[sndfile]", *team_sound.AAC, *cut, "-movflags", "+faststart", "-map_metadata", "-1",
+                    "-f", "mp4", str(out),
+                    "-map", "[sndpcm]", "-ac", "1", "-ar", "8000", *cut, "-f", "s16le", "pipe:1"], 90)
+        seconds = len(raw) / 16000
+        if not 0.3 <= seconds <= MAX_VOICE:
+            raise ValueError("duration")
+        path.unlink()
+        return out, round(seconds, 2), _bars(raw)
+    except BaseException:
+        out.unlink(missing_ok=True)
+        raise
+    finally:
+        if gain:
+            gain.unlink(missing_ok=True)
 
 
 def can_check() -> bool:
@@ -209,21 +242,38 @@ def _round(path: Path) -> tuple[Path, float, str, str]:
     if not 0.3 <= seconds <= MAX_ROUND + 1:
         raise ValueError("duration")
     mime, name = ("video/webm", "round.webm") if box == "matroska" else ("video/mp4", "round.mp4")
-    ready = box == "mov" and v["codec_name"] == "h264" and all(a["codec_name"] == "aac" for a in audio)
-    how = (["-c", "copy"] if ready else
-           ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1", "-fps_mode", "vfr", "-c:v", "libx264",
-            "-preset", "veryfast", "-crf", "27", "-pix_fmt", "yuv420p", "-threads", "2",
-            "-c:a", "aac", "-b:a", "64k", "-ac", "1"])
+    ready = box == "mov" and v["codec_name"] == "h264"
+    picture = (["-c:v", "copy"] if ready else
+               ["-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2,setsar=1", "-fps_mode", "vfr", "-c:v", "libx264",
+                "-preset", "veryfast", "-crf", "27", "-pix_fmt", "yuv420p", "-threads", "2"])
+    tail = ["-t", str(MAX_ROUND + 1), "-movflags", "+faststart", "-map_metadata", "-1", "-f", "mp4"]
     out = path.with_name(path.name + ".mp4")
-    try:
-        _run(["ffmpeg", *_SAFE, "-y", "-i", str(path), "-map", "0:v:0", "-map", "0:a:0?", *how,
-              "-t", str(MAX_ROUND + 1), "-movflags", "+faststart", "-map_metadata", "-1", "-f", "mp4", str(out)], 90)
-        if out.stat().st_size and out.stat().st_size <= MAX_FILE:
-            path.unlink()
-            return out, round(seconds, 2), "video/mp4", "round.mp4"
-    except (OSError, subprocess.SubprocessError):
-        pass                                                 # не перевели — играем как прислан
-    out.unlink(missing_ok=True)
+
+    def mastered():
+        """Картинка как есть или в H.264, звук сведён; время звука не трогаем — он идёт в ногу с картинкой."""
+        inputs, graph, gain = _sound(path, False, MAX_ROUND + 1)
+        try:
+            _run(["ffmpeg", *_SAFE, "-y", *inputs, "-filter_complex", graph, "-map", "0:v:0", "-map", "[snd]",
+                  *picture, *team_sound.AAC, *tail, str(out)], 90)
+        finally:
+            if gain:
+                gain.unlink(missing_ok=True)
+
+    def plain():
+        sound = ["-c:a", "copy"] if ready and all(a["codec_name"] == "aac" for a in audio) else \
+                ["-c:a", "aac", "-b:a", "128k", "-ac", "1"]
+        _run(["ffmpeg", *_SAFE, "-y", "-i", str(path), "-map", "0:v:0", "-map", "0:a:0?", *picture, *sound,
+              *tail, str(out)], 90)
+
+    for make in ((mastered, plain) if audio else (plain,)):
+        try:
+            make()
+            if out.stat().st_size and out.stat().st_size <= MAX_FILE:
+                path.unlink()
+                return out, round(seconds, 2), "video/mp4", "round.mp4"
+        except (OSError, subprocess.SubprocessError):
+            pass                                             # не вышло — следующим способом или как прислан
+        out.unlink(missing_ok=True)
     return path, round(seconds, 2), mime, name
 
 

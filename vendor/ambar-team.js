@@ -3941,15 +3941,24 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
       progress(t,shown/(t.max+t.prefix))
       t.clock.textContent=time(shown)+','+String(Math.floor(shown*100)%100).padStart(2,'0')
       if(!analyser)return
-      analyser.getByteTimeDomainData(bytes)
-      let sum=0
-      for(const sample of bytes)sum+=(sample-128)**2
-      const rms=Math.sqrt(sum/bytes.length)
-      const peak=Math.min(1,.1+rms/58)
+      let sum=0,rms
+      if(analyser.getFloatTimeDomainData){
+        const wave=t.wave||(t.wave=new Float32Array(analyser.fftSize))
+        analyser.getFloatTimeDomainData(wave)
+        for(const sample of wave)sum+=sample*sample
+        rms=Math.sqrt(sum/wave.length)
+      }else{
+        analyser.getByteTimeDomainData(bytes)
+        for(const sample of bytes)sum+=(sample-128)**2
+        rms=Math.sqrt(sum/bytes.length)/128
+      }
+      t.top=Math.max(rms,(t.top||0)*.995,.01)
+      const loud=Math.max(0,1+Math.log10(Math.max(rms,1e-6)/t.top)*20/30)
+      const peak=.1+.75*loud
       t.peaks.push(peak)
       const offset=t.peaks.length-t.bars.length
       t.bars.forEach((bar,i)=>bar.style.height=((t.peaks[i+offset]||.1)*20)+'px')
-      if(host.classList.contains('recHold'))button.style.setProperty('--level',Math.min(1,.1+rms/18).toFixed(2))
+      if(host.classList.contains('recHold'))button.style.setProperty('--level',Math.min(1,.1+.9*loud).toFixed(2))
     },65)
   }
   async function begin(video,takes=[]){
@@ -3966,7 +3975,7 @@ function wireRecorder({button,host,onReady,onError,haptic=()=>{},icon,onMode=()=
     mode(t,'requesting')
     try{
       const camera={facingMode:{ideal:'user'},width:{ideal:480},height:{ideal:480},aspectRatio:{ideal:1},frameRate:{ideal:24,max:30}}
-      const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:false,noiseSuppression:false,autoGainControl:true},video:video?camera:false})
+      const stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:{ideal:1},echoCancellation:false,noiseSuppression:false,autoGainControl:false},video:video?camera:false})
       if(current!==t){stream.getTracks().forEach(track=>track.stop());return}
       t.stream=stream
       if(video&&(!stream.getVideoTracks().length||!stream.getAudioTracks().length))return fail(t,'Нужен доступ к камере и микрофону.')
@@ -4208,10 +4217,9 @@ async function exportRecording(parts,{video=false,signal,onProgress}={}){
   }
   try{
     report(0)
-    // A one-channel offline decoder keeps even a two-minute WAV below 6 MiB.
     const Offline=window.OfflineAudioContext||window.webkitOfflineAudioContext
     const Realtime=window.AudioContext||window.webkitAudioContext
-    ctx=video?new Realtime():new Offline(1,1,24000)
+    ctx=video?new Realtime():new Offline(1,1,32000)
     if(video)await bounded(ctx.resume())
     const rate=ctx.sampleRate,samples=new Float32Array(Math.round(total*rate))
     for(const cut of cuts){
@@ -4221,11 +4229,20 @@ async function exportRecording(parts,{video=false,signal,onProgress}={}){
       const pcm=audioData.getChannelData(0)
       if(from>=pcm.length||to<=from)throw unsupported()
       // The final sample block can be shorter than the wall-clock take.
-      samples.set(pcm.subarray(from,Math.min(to,from+samples.length-offset)),offset)
+      const piece=pcm.subarray(from,Math.min(to,from+samples.length-offset))
+      samples.set(piece,offset)
+      for(let i=0,edge=Math.min(Math.round(rate*.005),piece.length>>1);i<edge;i++){
+        samples[offset+i]*=i/edge
+        samples[offset+piece.length-1-i]*=i/edge
+      }
       if(video)await prepare(cut)
       report((video ? .12 : .9)*((cut.offset+(cut.end-cut.start))/total))
     }
     if(!video){
+      let top=0
+      for(let i=0;i<samples.length;i++){const a=Math.abs(samples[i]);if(a>top)top=a}
+      const gain=top>0?Math.min(1000,.9/top):1
+      if(gain!==1)for(let i=0;i<samples.length;i++)samples[i]*=gain
       const file=wav(samples,rate)
       report(1)
       return file
@@ -8583,5 +8600,5 @@ function instance(opts){
  }
 }
 
-window.AmbarTeamUI={mount:mount,build:'293aa9d2e9e7'};
+window.AmbarTeamUI={mount:mount,build:'bd665985dc4f'};
 })();

@@ -48,6 +48,7 @@ import photos
 import config_staff as staff
 import cash_math as _cash
 import close_req
+import tetris_req
 from owner_auth import CORS_HEADERS
 
 log = logging.getLogger("driver")
@@ -1351,6 +1352,7 @@ async def handle_ping(request):
     # Скрытый режим переживает закрытие приложения и смену телефона: он живёт
     # на сервере, а не во вкладке браузера. Иначе достаточно было бы выгрузить
     # приложение из памяти, чтобы маскировка слетела в самый неподходящий момент.
+    режим = await db.panic_get(me["name"])
     return web.json_response({
         "ok": True,
         "driver": {**{k: me[k] for k in ("id", "name", "district", "district_code",
@@ -1360,7 +1362,8 @@ async def handle_ping(request):
                    "test_allowed": (request.get("tg") or {}).get("id") in
                                    __import__("config").TEST_DRIVER_IDS},
         "day": _biz_day(),
-        "panic": bool(await db.panic_get(me["name"])),
+        # ask — его просьба снять режим ещё ждёт ответа: в углу игры горит точка.
+        "panic": bool(режим), "ask": tetris_req.waiting(режим),
     }, headers=CORS_HEADERS)
 
 
@@ -1999,32 +2002,34 @@ async def handle_geo_help(request):
 async def handle_panic(request):
     """Экстренная ситуация: приложение маскируется, наши узнают.
 
-    Ответ намеренно пустой и мгновенный: водитель нажимает это, когда рядом
-    кто-то есть, и никакого «отправлено» на экране появиться не должно."""
+    Войти в режим водитель может сам, выйти — нет (владелец, 31 дек 2026): on=false
+    — просьба, решают оператор и старший (tetris_req). Так же отвечаем и странице
+    прежней версии: она считает себя вышедшей, но ping вернёт ей игру."""
     me = request["driver"]
     try:
         body = await request.json()
     except Exception:
         body = {}
-    on = bool(body.get("on"))
+    press = str(body.get("press") or "")[:40]
+    if not body.get("on"):
+        return web.json_response({"ok": True, "ask": await tetris_req.ask(me["name"], press)},
+                                 headers=CORS_HEADERS)
     now = datetime.now(timezone.utc)
-    новое = await db.panic_set(me["name"], on, now.isoformat(),
+    новое = await db.panic_set(me["name"], True, now.isoformat(),
                                {"district": me.get("district", ""),
                                 "district_code": me.get("district_code", ""),
-                                "operator": me.get("operator", "")},
-                               str(body.get("press") or "")[:40])
-    if on and not новое:
+                                "operator": me.get("operator", "")}, press)
+    if not новое:
         # Повтор: прошлого ответа страница не услышала (panicTell). Чат уже чистят,
         # тревогу уже подняли — а того, кого с тех пор вернули, заново не прячем.
         return web.json_response({"ok": True}, headers=CORS_HEADERS)
-    log.warning(f"[driver] {me['name']}: скрытый режим {'ВКЛЮЧЁН' if on else 'снят'}")
-    if on:
-        try:
-            n = await _wipe_chat(me)
-            if n:
-                log.warning(f"[driver] {me['name']}: убрано сообщений в чате {n}")
-        except Exception as e:
-            log.error(f"[driver] чат не почищен: {e}")
+    log.warning(f"[driver] {me['name']}: скрытый режим ВКЛЮЧЁН")
+    try:
+        n = await _wipe_chat(me)
+        if n:
+            log.warning(f"[driver] {me['name']}: убрано сообщений в чате {n}")
+    except Exception as e:
+        log.error(f"[driver] чат не почищен: {e}")
     # Прикрытие. Пустой чат маскирует не хуже, чем полный палит: человек с
     # телефоном в руках объясняет, почему у него в переписке с ботом пусто.
     # Поэтому туда ложится приглашение в игру — то же самое, что кладёт
@@ -2033,11 +2038,11 @@ async def handle_panic(request):
     # прикрытие однажды перестало бы сниматься.
     try:
         from operator_routes import _drv_cover
-        await _drv_cover(me["name"], on)
+        await _drv_cover(me["name"], True)
     except Exception as e:                                   # noqa: BLE001
         log.error(f"[driver] прикрытие: {e}")
     try:
-        await _notify_panic(me, on, now)
+        await _notify_panic(me, now)
     except Exception as e:
         log.error(f"[driver] тревога не ушла: {e}")
     return web.json_response({"ok": True}, headers=CORS_HEADERS)
@@ -2081,7 +2086,7 @@ async def _wipe_chat(me: dict) -> int:
     return gone
 
 
-async def _notify_panic(me: dict, on: bool, now):
+async def _notify_panic(me: dict, now):
     """Старшему и на планшет района — сразу, владельцу — тоже.
 
     Отдельно предупреждаем, что писать водителю в бот нельзя: уведомление
@@ -2100,16 +2105,12 @@ async def _notify_panic(me: dict, on: bool, now):
         pass
 
     hhmm = now.astimezone(DUBAI_TZ).strftime("%H:%M")
-    if on:
-        text = ("🆘 *ЭКСТРЕННАЯ СИТУАЦИЯ*\n"
-                f"{me['name']} · {me.get('district_code','')} {me.get('district_name','')}\n"
-                f"Приложение переведено в скрытый режим в {hhmm}.\n"
-                f"Заказов в работе: {live}.\n\n"
-                "*Не пишите ему в приложение и в бот* — уведомление всплывёт у него "
-                "на экране. Позвоните.")
-    else:
-        text = (f"🟢 *Скрытый режим снят*\n{me['name']} · "
-                f"{me.get('district_code','')} {me.get('district_name','')} · {hhmm}")
+    text = ("🆘 *ЭКСТРЕННАЯ СИТУАЦИЯ*\n"
+            f"{me['name']} · {me.get('district_code','')} {me.get('district_name','')}\n"
+            f"Приложение в режиме тетриса с {hhmm}.\n"
+            f"Заказов в работе: {live}.\n\n"
+            "*Не пишите ему в приложение и в бот* — уведомление всплывёт у него "
+            "на экране. Позвоните.")
 
     ids = list(staff.SENIOR_IDS) + [d["telegram_id"] for d in staff.DEVICES]
     if OPERATOR_BOT_TOKEN:

@@ -398,6 +398,56 @@ async def panic_all() -> list:
     return await db.panic.find({"on": True}).to_list(length=50)
 
 
+# Водитель сам из режима не выходит (владелец, 31 дек 2026): он просит, а снимает
+# оператор или старший — tetris_req.py. Запрос лежит в записи режима, поле ask:
+# спрятался заново — прежнего запроса в ней нет.
+async def panic_ask(driver: str, ask: dict) -> bool:
+    """False — режима нет, запрос уже ждёт или это повтор того, на который ответили."""
+    db = _db_or_none()
+    if db is None: return False
+    r = await db.panic.update_one(
+        {"_id": driver, "on": True, "ask.status": {"$ne": "open"},
+         **({"ask.press": {"$ne": ask["press"]}} if ask.get("press") else {})},
+        {"$set": {"ask": ask}})
+    return bool(r.matched_count)
+
+
+async def panic_ask_get(rid: str) -> dict | None:
+    db = _db_or_none()
+    if db is None: return None
+    return await db.panic.find_one({"ask.id": rid})
+
+
+async def panic_asks() -> list:
+    """Запросы, которые ждут решения, — старые первыми."""
+    db = _db_or_none()
+    if db is None: return []
+    return await db.panic.find({"on": True, "ask.status": "open"}).sort("ask.at", 1).to_list(length=50)
+
+
+async def panic_ask_msgs(rid: str, msgs: list) -> dict | None:
+    """Где лежат сообщения с кнопками. Ответ — запись целиком: пока их рассылали,
+    запрос могли и решить."""
+    db = _db_or_none()
+    if db is None: return None
+    from pymongo import ReturnDocument
+    return await db.panic.find_one_and_update(
+        {"ask.id": rid}, {"$set": {"ask.msgs": msgs}}, return_document=ReturnDocument.AFTER)
+
+
+async def panic_decide(rid: str, ok: bool, by: str, at: str) -> dict | None:
+    """Ответ на запрос вместе с самим режимом — одно действие: кто нажал первым, тот
+    и решил, и решение не остаётся без выхода. None — запрос уже не ждёт."""
+    db = _db_or_none()
+    if db is None: return None
+    from pymongo import ReturnDocument
+    return await db.panic.find_one_and_update(
+        {"ask.id": rid, "ask.status": "open", "on": True},
+        {"$set": {"ask.status": "ok" if ok else "no", "ask.by": by, "ask.decided_at": at,
+                  **({"on": False, "off_at": at} if ok else {})}},
+        return_document=ReturnDocument.AFTER)
+
+
 # ── Переписка по заказу ─────────────────────────────────────────────────────
 # Водитель и оператор разговаривают о конкретном заказе — и разговор живёт на
 # самом заказе, а не отдельной перепиской. Причина простая: обсуждают всегда

@@ -5495,6 +5495,10 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
    что у плашек-действий. */
 .ck-r .ck-act.wide{flex:1 1 100%;justify-content:center;min-height:44px;padding:0 14px;border-radius:12px;
   border-color:rgba(201,169,110,.45);font-size:13.5px;letter-spacing:0}
+/* Решение из двух — пара одного размера, обе сплошные (31 дек 2026, режим тетриса). */
+.ck-r .ck-act.pair{flex:1 1 0;justify-content:center;min-height:44px;border-radius:12px;font-size:13.5px;letter-spacing:0;
+  color:var(--text);background:var(--card2);border-color:var(--border3)}
+.ck-r .ck-act.pair.go{color:#1a1408;background:linear-gradient(135deg,var(--gold),var(--gold2));border-color:transparent}
 .ck-r.done .ck-act{color:var(--sub);background:var(--card2);border-color:var(--border2)}
 .ck-r.done{opacity:.72}
 /* Два цвета в квадрате (владелец, 5 ноя 2026: «либо требует внимания, либо
@@ -9537,7 +9541,7 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
    в Find My, и сделано правильно: карта — главное, а список нужен то целиком,
    то одной строкой. Три положения вместо одного фиксированного размера
    избавляют от выбора «или карта, или список». */
-.wh-ov{padding:0}
+.wh-ov{padding:0;z-index:122}          /* открывается и из чек-листа — поверх него и его полосы вкладок */
 /* z-index обязателен, хотя карта и так лежит первой: Leaflet раскладывает свои
    слои числами до семисот, и без собственного контекста наложения они
    перекрывали и шторку, и кнопку «назад» — те просто не появлялись на экране. */
@@ -16775,14 +16779,17 @@ function whFilter(f, изЖеста){
   requestAnimationFrame(() => setTimeout(() => whPaint(true), 0));
 }
 
-async function whereOpen(){
+// name — сразу карточка этого водителя: «назад» с неё закрывает локатор, а не
+// ведёт в список, в котором человек не был.
+async function whereOpen(name){
   const ov = document.getElementById('whOv');
   ov.classList.add('show');
   whDragInit();
   whSegInit();
-  whSnap('half', false);
+  whSnap(name ? 'card' : 'half', false);
   requestAnimationFrame(() => whSegSync(false));
-  WH.view = 'list'; WH.sel = null; WH.track = false; WH.fit = true; WH.off = 0; WH.route = null;
+  WH.view = name ? 'card' : 'list'; WH.sel = name || null; WH.direct = WH.pan = !!name;
+  WH.track = false; WH.fit = true; WH.off = 0; WH.route = null;
   whStripPaint();
   document.getElementById('whList').innerHTML =
     '<div class="exp-empty">Загрузка…</div>';
@@ -16919,6 +16926,7 @@ function whBack(){
     whereLoad();
     return;
   }
+  if(WH.direct){ whereClose(); return; }
   WH.sel = null; WH.view = 'list'; WH.pop = false;
   WH.track = false; WH.route = null; WH.off = 0;
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
@@ -17112,7 +17120,7 @@ function whSmooth(pts){
 // ── карточка водителя ─────────────────────────────────────────────────────
 function whCard(){
   const d = WH.data, r = (d.drivers || []).find(x => x.driver === WH.sel);
-  if(!r){ whBack(); return; }
+  if(!r){ WH.direct = false; whBack(); return; }
   const st = whState(r);
   _setText('whTtl', r.driver);
   { const ttl = document.getElementById('whTtl'); if(ttl) ttl.classList.remove('wh-big');
@@ -17141,7 +17149,7 @@ function whCard(){
           <span class="wh-card-n">${head}</span>
           <span class="wh-card-s">${sub}</span>
         </span>
-        ${r.panic ? '<span class="wh-card-sos">скрытый режим</span>' : ''}
+        ${r.panic ? `<span class="wh-card-sos">${r.ask ? 'просит снять режим' : 'режим тетриса'}</span>` : ''}
       </div>
       ${r.has ? `<div class="wh-acts">
         <button class="wh-act" onclick="whRouteOpen()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><path d="M7.6 16.4c2.2-2.6 3.4-5 6.6-6.8 1.2-.7 2-1.3 2.5-2" stroke-dasharray="1.2 3.4"/></svg>Маршрут</button>
@@ -17154,22 +17162,22 @@ function whCard(){
       </div>
       ${r.senior ? '' : `<button class="wh-card-go${r.panic ? ' off' : ''}"
         onclick="whPanic('${escS(r.driver)}', ${r.panic ? 'false' : 'true'})"
-        >${r.panic ? 'Снять скрытый режим' : 'Ввести в режим тетриса'}</button>`}
+        >${r.panic ? 'Снять режим тетриса' : 'Ввести в режим тетриса'}</button>`}
     </div>`;
   _body.scrollTop = _scroll;
   whMapPaint();
 }
 
-// Скрытый режим за человека — прямо с его карточки в локаторе. Спрашиваем
+// Режим тетриса за человека — прямо с его карточки в локаторе. Спрашиваем
 // один раз и словами о последствиях: у водителя приложение станет игрой, а
 // переписка бота исчезнет, и написать ему после этого будет нельзя — только
 // позвонить. Кнопки нет только у строки STAR: приложение старшего прячется
 // своим жестом на устройстве и серверного флага не спрашивает.
 async function whPanic(name, on){
   const ok = await askYes(on
-    ? `Включить скрытый режим у ${name}?\n\nЕго приложение станет игрой, переписка бота исчезнет. `
+    ? `Включить режим тетриса у ${name}?\n\nЕго приложение станет игрой, переписка бота исчезнет. `
       + 'Писать ему в бот будет нельзя — только звонить.'
-    : `Снять скрытый режим у ${name}?`);
+    : `Снять режим тетриса у ${name}?`);
   if(!ok) return;
   const b = document.querySelector('.wh-card-go');
   if(b){ b.disabled = true; b.textContent = on ? 'Включаю…' : 'Снимаю…'; }
@@ -17178,11 +17186,11 @@ async function whPanic(name, on){
       {method:'POST', body:{driver: name, on: !!on}});
   }catch(e){
     _toast('Не удалось переключить');
-    if(b){ b.disabled = false; b.textContent = on ? 'Ввести в режим тетриса' : 'Снять скрытый режим'; }
+    if(b){ b.disabled = false; b.textContent = on ? 'Ввести в режим тетриса' : 'Снять режим тетриса'; }
     return;
   }
   try{ Telegram.WebApp.HapticFeedback.notificationOccurred(on ? 'warning' : 'success'); }catch(e){}
-  _toast(on ? 'Скрытый режим включён' : 'Скрытый режим снят');
+  _toast(on ? 'Режим тетриса включён' : 'Режим тетриса снят');
   await whereLoad();
 }
 
@@ -17505,6 +17513,7 @@ function whLayer(){
 // лежат в памяти, ждать их незачем; свежие приедут следом и заменят молча.
 function whPick(name){
   const same = WH.sel === name;
+  WH.direct = false;
   WH.sel = name; WH.view = 'card'; WH.pan = true; WH.pop = !same;
   WH.track = false; WH.route = null; WH.off = 0;      // заново — всегда карточка, не маршрут
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
@@ -23854,6 +23863,8 @@ function chkRowAct(r){
   // кнопку конкретно на этой карточке, отложить до завтра»): широкая кнопка
   // во всю полку.
   if(r.id === 'visas') return act('Отложить до завтра', 'chkVisasLater()', 'wide');
+  if(r.id === 'tetris') return act('Оставить', `chkTetris('${escS(r.sid)}', false)`, 'pair')
+                             + act('Снять режим', `chkTetris('${escS(r.sid)}', true)`, 'pair go');
   if(r.id !== 'order_sent') return '';
   if(CKL.order_skip) return act('Вернуть заявку', 'chkOrderSkip(false)');
   if(CKL.order_answered) return '';
@@ -23878,6 +23889,25 @@ async function chkOrderSkip(on){
   }catch(e){ _toast('Не удалось отметить'); return; }
   try{ Telegram.WebApp.HapticFeedback.notificationOccurred(on ? 'warning' : 'success'); }catch(e){}
   _toast(on ? 'Сегодня заявку в магазин не отправляем' : 'Заявка в магазин снова в плане');
+  accChecklist();
+}
+
+// Водитель просит снять режим тетриса (31 дек 2026): сам он из игры не выходит.
+// Ответить могли и операторы — кто нажал первым, тот и решил.
+let _ttrBusy = false;
+async function chkTetris(id, ok){
+  const r = ((CKL || {}).rows || []).find(x => x.id === 'tetris' && x.sid === id);
+  if(!r || _ttrBusy) return;
+  _ttrBusy = true;
+  try{
+    await ownerApi.ownerFetch('/api/owner/tetris', {method:'POST', body:{id, ok}});
+    _toast(ok ? `${r.driver}: режим снят` : `${r.driver}: оставлен в режиме`);
+    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+  }catch(e){
+    const d = (e && e.payload) || {};
+    if(d.error !== 'decided'){ _toast('Не получилось — повторите'); return; }
+    _toast(`Уже решено: ${d.lifted ? 'режим снят' : 'оставлен в режиме'}${d.by ? ' · ' + d.by : ''}`);
+  }finally{ _ttrBusy = false; }
   accChecklist();
 }
 
@@ -24139,6 +24169,9 @@ const CK_GO = {
   // Водитель без входа: замок сторожа геопозиции снимается здесь же, без
   // похода в «Команду», — строка и есть решение.
   geo_lock:  () => chkGeoUnlock(),
+  // Просит снять режим тетриса: где он сейчас — карточкой в локаторе. Локатор
+  // встаёт поверх чек-листа и закрывается в него же.
+  tetris:    r => { CKL_RETURN = false; whereOpen(r.driver); },
   // Принято без кодов: строка ведёт прямо в район той поставки, где это
   // случилось, — и там уже кнопка «Сканировать».
   noscan:    r => chkNoscan(r),

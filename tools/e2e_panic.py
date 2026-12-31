@@ -36,7 +36,8 @@ async def main():
     owner_routes.setup(app); pos.setup(app)
 
     print("маршруты:")
-    for m, p in (("POST", "/api/owner/where/panic"), ("POST", "/api/operator/driver-panic")):
+    for m, p in (("POST", "/api/owner/where/panic"), ("POST", "/api/operator/driver-panic"),
+                 ("POST", "/api/owner/tetris"), ("POST", "/api/operator/tetris")):
         r = await app.router.resolve(make_mocked_request(m, p))
         check(r.http_exception is None, f"{m} {p}")
 
@@ -51,6 +52,8 @@ async def main():
           "handle_drv_panic ЗАЩИЩЁН require_operator")
     check(getattr(pos.handle_op_panic, "__wrapped__", None) is not None,
           "handle_op_panic защищён")
+    check(all(getattr(m.handle_tetris, "__wrapped__", None) is not None for m in (pos, owner_routes)),
+          "ответ на просьбу снять режим защищён в панели и в STAR")
 
     print("\nни один обработчик оператора не остался без проверки прав:")
     голые = [r.handler.__name__ for r in app.router.routes()

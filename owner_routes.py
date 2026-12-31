@@ -1269,6 +1269,13 @@ async def handle_where_route(request):
     return web.json_response(out, headers=CORS_HEADERS)
 
 
+def _star_who(request) -> str:
+    """Кто решил про режим водителя: рабочее имя человека, открывшего панель."""
+    u = request.get("owner_user") or {}
+    return staff.display_name(request.get("owner_id"),
+                              f"{u.get('first_name') or ''} {u.get('last_name') or ''}".strip())
+
+
 @require_owner
 async def handle_where_panic(request):
     """Скрытый режим водителя из локатора владельца.
@@ -1292,10 +1299,22 @@ async def handle_where_panic(request):
         return web.json_response({"error": "unknown_driver"}, status=400,
                                  headers=CORS_HEADERS)
     on = bool(body.get("on"))
-    кто = staff.senior_star_by_tg(request.get("owner_id")) or "панель"
-    await pos.drv_panic(name, on, кто, "панели")
+    await pos.drv_panic(name, on, _star_who(request), "панели")
     return web.json_response({"ok": True, "driver": name, "panic": on},
                              headers=CORS_HEADERS)
+
+
+@require_owner
+async def handle_tetris(request):
+    """POST {id, ok} — ответ на запрос водителя снять режим тетриса."""
+    import tetris_req
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    принято, doc = await tetris_req.decide(str(body.get("id") or ""), bool(body.get("ok")), _star_who(request))
+    return web.json_response({"ok": True} if принято else tetris_req.decided(doc),
+                             status=200 if принято else 409, headers=CORS_HEADERS)
 
 
 @require_owner
@@ -6013,6 +6032,7 @@ async def _chk_noscan() -> list:
 CHK_PLAN = [
     # id,           час «пора»,  час «поздно», +1 сутки к сроку
     ("shift",       11.5, 12.5, False),   # срок открытия; закрытие — CHK_SHIFT_CLOSE
+    ("tetris",      12.0, 12.0, False),   # водитель просит снять режим тетриса — горит с минуты запроса
     ("geo_lock",     6.0,  6.0, True),    # замок ставится к концу смены; ждать нечего
     ("expenses",    12.0, 23.0, False),
     ("writeoffs",   12.0, 23.0, False),
@@ -6568,6 +6588,23 @@ async def handle_checklist(request):
                     "late_min": max(0, int((now - first.astimezone(DUBAI_TZ))
                                            .total_seconds() // 60)) if first else 0,
                     "names": [x["name"] for x in locks]})
+        rows.append(row)
+    # Водитель просит снять режим тетриса (владелец, 31 дек 2026): сам он выйти не
+    # может, и строка горит с минуты запроса. Ответ — на ней же, нажатие ведёт на
+    # карточку водителя в локаторе. По строке на запрос: у каждого своё решение.
+    try:
+        import tetris_req
+        просят = await tetris_req.open_list()
+    except Exception as e:                       # noqa: BLE001
+        log.warning(f"[chk] запросы снять режим тетриса не прочитаны: {e}")
+        просят = []
+    for x in просят:
+        at = _geo_dt(x["at"]).astimezone(DUBAI_TZ)
+        row = _chk_row("tetris", "Снять режим тетриса",
+                       " · ".join(s for s in (x["driver"], x["code"], f"просит с {at.strftime('%H:%M')}") if s),
+                       False, now, day, plan, go="tetris", n=1)
+        row.update({"due": at.strftime("%H:%M"), "due_at": at.isoformat(), "sid": x["id"], "driver": x["driver"],
+                    "late_min": max(0, int((now - at).total_seconds() // 60))})
         rows.append(row)
     # Приёмки без кодов в чек-листе больше нет (владелец, 10 сен 2026: «это
     # убери из чек листа»): о ней напоминает почасовое сообщение в STAR, а в
@@ -7420,6 +7457,8 @@ def setup(app):
     app.router.add_get(             "/api/owner/archive/file", handle_archive_file)
     app.router.add_route("OPTIONS", "/api/owner/where/panic", handle_where_panic)
     app.router.add_post(            "/api/owner/where/panic", handle_where_panic)
+    app.router.add_route("OPTIONS", "/api/owner/tetris", handle_tetris)
+    app.router.add_post(            "/api/owner/tetris", handle_tetris)
     app.router.add_route("OPTIONS", "/api/owner/panic", handle_owner_panic)
     app.router.add_post(            "/api/owner/panic", handle_owner_panic)
     app.router.add_route("OPTIONS", "/api/owner/notifications", handle_notifications)

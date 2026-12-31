@@ -2149,7 +2149,12 @@ body.xp-on{background:#070A12}
   padding:calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom));
   font-family:-apple-system,'SF Pro Display','Segoe UI',sans-serif;user-select:none}
 .gm.show{display:flex}
-.gm-top{flex:0 0 auto}
+.gm-top{position:relative;flex:0 0 auto}
+/* Просьба снять режим дошла и ждёт ответа. Клетка игры в углу, без слов: чужому —
+   часть картинки, водителю — знак (владелец, 31 дек 2026). */
+.gm-dot{position:absolute;top:16px;right:2px;width:5px;height:5px;border-radius:1px;
+  background:#7ef0c8;opacity:0;transition:opacity .2s var(--e1)}
+.gm-dot.on{opacity:.8}
 .gm-logo{font-size:21px;font-weight:800;letter-spacing:3px;color:#5ad1ff;
   text-align:center;text-shadow:0 0 18px rgba(90,209,255,.45);
   /* Иначе долгое нажатие по тексту телефон принимает за выделение: показывает
@@ -4263,10 +4268,11 @@ body.ca-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 <!-- Маскировка. Обычная игра-падалка: она есть на любом телефоне, её не
      разглядывают и в неё, чего доброго, начнут играть — поэтому она играется
      по-настоящему. Пустая картинка выдала бы себя первым же касанием.
-     Выход — долгое нажатие на название. -->
+     Долгое нажатие на название — просьба снять режим (panicAsk). -->
 <div class="gm" id="gameApp">
   <div class="gm-top">
     <div class="gm-logo" id="gmLogo">BLOCK<span>DRIVE</span></div>
+    <i class="gm-dot" id="gmDot"></i>
     <div class="gm-stats">
       <span><i>СЧЁТ</i><b id="gmScore">0</b></span>
       <span><i>ЛИНИИ</i><b id="gmLines">0</b></span>
@@ -4726,7 +4732,7 @@ async function boot(){
   try{ PANIC = localStorage.getItem('ambar_panic') === '1'; PNC_SAY = PANIC && localStorage.getItem('ambar_panic_press') || ''; }catch(e){}
   if(PANIC || GONE) paintPanic();
   if(GONE && !await goneBack()) return;
-  if(PNC_SAY) panicTell(true);
+  if(PNC_SAY) panicTell();
   // Бывшего узнаём, не дожидаясь телеграма: о геопозиции он отвечает до пяти
   // секунд, и всё это время на экране стояла бы рамка приложения.
   drvApi.drvFetch('/api/driver/ping').catch(e => { if(isGone(e)) goneSet(); });
@@ -4760,7 +4766,7 @@ async function boot(){
     try{ localStorage.setItem('ambar_panic', PANIC ? '1' : '0'); }catch(e){}
     paintPanic();
   }
-  if(PANIC) return;          // в скрытом режиме ничего не грузим и не опрашиваем
+  if(PANIC){ panicWatch(); return; }     // в скрытом режиме ничего не грузим: только ждём, когда снимут
   // Связь поднимаем сразу и держим всю смену: входящий должен доходить,
   // пока приложение открыто, а не только когда открыто окно звонка.
   try{ callInit(); }catch(e){}
@@ -10316,7 +10322,7 @@ function _tap(kind){
     const v = parseFloat((knob.style.transform.match(/-?\d+\.?\d*/) || [0])[0]);
     if(v >= max * 0.85){
       // Ни вспышки, ни звука, ни тоста: рядом кто-то есть.
-      panicSet(true);
+      panicSet();
     }else{
       paint(0);
       _tap('soft');
@@ -14096,14 +14102,15 @@ const CANCEL_REASONS = ['Клиент отказался', 'Клиент не о
 //     открыть заново — маскировка на месте. Иначе достаточно было бы свернуть
 //     телеграм, чтобы всё слетело.
 //
-// Выход — код на калькуляторе и «=». Код лежит в коде приложения, и это не
-// тайна от того, кто умеет читать исходники, — но угроза здесь другая: чужой
-// человек рядом, а не программист.
+// Сам водитель из режима не выходит (владелец, 31 дек 2026): снимают оператор и
+// старший, а он может попросить — долгим нажатием на название игры (panicAsk).
 let PANIC = false, _pncTaps = [];
+const pncId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 // Номер нажатия «спрятаться», на которое сервер ещё не ответил. Лежит и в памяти
 // телефона: страницу могут закрыть раньше, чем появится сеть. Пусто — он знает.
-let PNC_SAY = '', _pncT = null;
+// _pncN — какая это штора по счёту: ответ, спрошенный о прежней, новую не снимает.
+let PNC_SAY = '', _pncT = null, _pncN = 0;
 function pncSay(id){
   PNC_SAY = id;
   try{ if(id) localStorage.setItem('ambar_panic_press', id); else localStorage.removeItem('ambar_panic_press'); }catch(e){}
@@ -14150,14 +14157,17 @@ function panicRemote(on){
 }
 
 // Пока штора опущена, приложение молчит — и не узнало бы, что её сняли. Один
-// тихий вопрос в десять секунд: он невидим на экране, а выйти из режима,
-// который включил другой человек, иначе нечем. Пока сервер о шторе не знает,
-// спрашивать его рано: он ответил бы «не спрятан» (panicTell).
+// тихий вопрос в десять секунд: он невидим на экране, а другого выхода из режима
+// нет. Пока сервер о шторе не знает, спрашивать его рано: он ответил бы «не
+// спрятан» (panicTell).
 async function panicWatch(){
   if(!PANIC || PNC_SAY || document.hidden) return;
+  const n = _dotN, k = _pncN;
   try{
     const r = await drvApi.drvFetch('/api/driver/ping');
+    if(k !== _pncN) return;                          // спрошено о прежней шторе
     if(!r.panic) panicRemote(false);
+    else if(n === _dotN) pncDot(r.ask);              // спрошено до просьбы — о ней не знает
   }catch(e){ if(isGone(e)) goneSet(); }
 }
 setInterval(panicWatch, 10000);
@@ -14166,37 +14176,54 @@ setInterval(panicWatch, 10000);
 // суток, — и тогда о тревоге не знает никто, а бот пишет в чат. Поэтому говорим,
 // пока он не ответит: каждые десять секунд и при новом открытии. Номер у повторов
 // один: второй раз сервер тревогу не поднимет и того, кого вернули, не спрячет.
-async function panicTell(on){
-  const press = PNC_SAY;
+async function panicTell(){
   clearTimeout(_pncT);
-  if(on) _pncT = setTimeout(() => panicTell(true), 10000);      // сразу, а не по отказу: ответа может не быть вовсе
-  else pncSay('');
+  _pncT = setTimeout(panicTell, 10000);              // сразу, а не по отказу: ответа может не быть вовсе
   try{
-    await drvApi.drvFetch('/api/driver/panic', {method:'POST', body:{on, press}});
-    if(PNC_SAY !== press) return;                    // пока ответ ехал, вышли или спрятались снова
+    await drvApi.drvFetch('/api/driver/panic', {method:'POST', body:{on:true, press:PNC_SAY}});
     clearTimeout(_pncT); pncSay('');
+    panicAsk();                                      // просили, пока о шторе не знали
   }catch(e){ if(isGone(e)){ clearTimeout(_pncT); goneSet(); } }
 }
 
-// Включение и выключение — одна дорога, разница только в направлении.
-async function panicSet(on){
-  PANIC = on;
-  try{ localStorage.setItem('ambar_panic', on ? '1' : '0'); }catch(e){}
-  if(on) pncSay(Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+// Спрятаться. Запрос уходит следом и молча: если сеть подведёт, маскировка всё
+// равно уже на экране — она важнее записи в базе.
+async function panicSet(){
+  PANIC = true;
+  try{ localStorage.setItem('ambar_panic', '1'); }catch(e){}
+  pncSay(pncId());
   paintPanic();
-  // Запрос уходит следом и молча: если сеть подведёт, маскировка всё равно уже
-  // на экране — она важнее записи в базе.
-  await panicTell(on);
-  // Выйдя из режима, поднимаем приложение заново. В скрытом режиме оно ничего
-  // не грузило и не опрашивало, и оживлять его по частям — верный способ
-  // забыть одну из частей.
-  if(!on) setTimeout(() => location.reload(), 120);
+  await panicTell();
+}
+
+// Попросить снять режим. Точка загорается, когда запрос дошёл, и горит, пока ждёт
+// ответа: погасла, а игра на месте — режим оставили, и просить можно снова. Не
+// дошёл — повторяем, как и о шторе. В память телефона не кладём: просьба из
+// прошлого открытия привела бы приложение на экран, когда о ней уже забыли.
+let PNC_ASK = '', _askT = null, _dotN = 0;
+function pncDot(on){
+  _dotN++;
+  document.getElementById('gmDot').classList.toggle('on', !!on);
+}
+async function panicAsk(){
+  clearTimeout(_askT);
+  if(!PNC_ASK) return;
+  _askT = setTimeout(panicAsk, 10000);
+  if(PNC_SAY) return;                                // сперва — о самой шторе
+  const press = PNC_ASK;
+  try{
+    const r = await drvApi.drvFetch('/api/driver/panic', {method:'POST', body:{on:false, press}});
+    if(PNC_ASK !== press) return;                    // пока ответ ехал, попросили ещё раз
+    clearTimeout(_askT); PNC_ASK = '';
+    pncDot(r.ask);
+  }catch(e){ if(isGone(e)){ clearTimeout(_askT); goneSet(); } }
 }
 
 // Игра вместо приложения: скрытый режим или бывший водитель (GONE).
 const APP_TITLE = document.title;
 function paintPanic(){
   const on = PANIC || GONE;
+  _pncN++;
   // Класс, поднимающий штору до первой отрисовки, держим в согласии с флагом.
   document.documentElement.classList.toggle('hid-boot', on);
   document.title = on ? 'BLOCK DRIVE' : APP_TITLE;
@@ -14243,11 +14270,11 @@ function gmInit(){
       const act = () => gmAct(b.dataset.a);
       b.addEventListener('click', act);
     });
-    // Долгое нажатие на название — выход. Чужой человек название не держит, а
-    // водитель делает это одной рукой, не глядя. У бывшего выхода нет.
+    // Долгое нажатие на название — просьба снять режим. Чужой человек название не
+    // держит, а водитель делает это одной рукой, не глядя. Бывшему просить некого.
     // Долгое нажатие пальцем по тексту телефон понимает по-своему: показывает
     // лупу и меню «Скопировать», а нам присылает touchcancel — таймер сбрасывался,
-    // и выход не срабатывал ни разу. Поэтому у названия отключено выделение и
+    // и нажатие не срабатывало ни разу. Поэтому у названия отключено выделение и
     // системное меню, а само нажатие слушается через pointer-события: они
     // приходят одинаково и от пальца, и от мыши.
     const logo = document.getElementById('gmLogo');
@@ -14261,7 +14288,7 @@ function gmInit(){
       // На середине пути — короткий толчок: палец узнаёт, что удержание
       // засчитывается, и его не убирают раньше времени.
       arm = setTimeout(() => { _tap('light'); logo.classList.add('hold'); }, 900);
-      t = setTimeout(() => { stop(); _tap('ok'); panicSet(false); }, 1800);
+      t = setTimeout(() => { stop(); _tap('ok'); PNC_ASK = pncId(); panicAsk(); }, 1800);
       if(e && e.preventDefault && e.cancelable) e.preventDefault();
     };
     logo.addEventListener('pointerdown', down);

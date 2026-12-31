@@ -451,6 +451,13 @@ async def _writeoff_after(context, doc: dict, ok: bool, by_name: str, q=None):
             log.warning("водителю не ушло: %s", e)
 
 
+async def on_tetris(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Водитель просит снять режим тетриса: «Снять» или «Оставить» под сообщением."""
+    import tetris_req
+    q = update.callback_query
+    await tetris_req.pressed(q, await _may_app(q.from_user.id))
+
+
 async def on_geo_unlock(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Снять замок сторожа геопозиции — кнопкой под сообщением о нём.
 
@@ -566,6 +573,7 @@ def main():
     app.add_handler(CommandHandler("app", cmd_app))
     app.add_handler(CallbackQueryHandler(on_writeoff, pattern=r"^wo:(ok|no):"))
     app.add_handler(CallbackQueryHandler(on_geo_unlock, pattern=r"^geo:un:"))
+    app.add_handler(CallbackQueryHandler(on_tetris, pattern=r"^tet:"))
     app.add_handler(CallbackQueryHandler(on_app, pattern=r"^app:(go|no|off):[0-9a-f]+(:\d\d)?$"))
     # Геопозиция — раньше общего обработчика: иначе на каждую точку
     # трансляции прилетала бы кнопка панели.

@@ -2415,6 +2415,11 @@ html.kb body{padding-bottom:40vh}
   <div class="sheet" id="crqSheet"></div>
 </div>
 
+<!-- Водитель просит снять режим тетриса: снять или оставить (31 дек 2026). -->
+<div class="ov" id="ttrOv" onclick="if(event.target===this)ttrClose()">
+  <div class="sheet" id="ttrSheet"></div>
+</div>
+
 <!-- Бригада открытой смены: добавить вышедшего позже, отправить домой того,
      кто не приехал (shCrewOpen). -->
 <div class="ov" id="shCrewOv" onclick="if(event.target===this)shCrewHide()">
@@ -3717,12 +3722,14 @@ async function loadQueue(){
          .map(o=>'req:'+o.order_id+':'+(o.driver_req.at||'')),
     // Водитель просит закрыть смену раньше — тоже решение оператора (18 сен 2026).
     ...(r.close_reqs||[]).map(c=>'close:'+c.driver+':'+c.at),
+    ...(r.tetris||[]).map(t=>'tetris:'+t.id),
   ]);
   // Окно решения открыто, а запрос уже решили (другой оператор, старший) —
   // закрываем его, иначе нажатие ушло бы в пустоту.
   if(CRQ.driver && $('crqOv').classList.contains('show')){
     if(!(r.close_reqs||[]).some(c=>c.driver===CRQ.driver)){ crqClose(); toast('Запрос уже решён'); }
   }
+  if(TTR && !_ttrBusy && !_ttrOf(TTR)){ ttrClose(); toast('Запрос уже решён'); }
   _attention = ids.size;
   _attNew = (r.new||[]).length;
   _attReq = [].concat(r.new||[], r.work||[]).filter(o=>_openReq(o)).length;
@@ -3865,7 +3872,7 @@ function renderQueue(){
   if(qLane!=='new' && qFilter!=='all') list = list.filter(o=>(o.source||'app')===qFilter);
 
   const c=Q.counts||{app:0,manual:0};
-  wrap.innerHTML = `${crqBanner()}
+  wrap.innerHTML = `${ttrBanner()}${crqBanner()}
     <div class="q-tabs">${lanes.map(([k,t,n])=>
       `<button class="q-tab${qLane===k?' on':''}" onclick="qLaneSet('${k}')">${t}
          ${n?`<i${k==='new'&&n?' class="hot"':''}>${n}</i>`:''}</button>`).join('')}</div>
@@ -4688,6 +4695,47 @@ async function crqSend(ok){
   await loadQueue(); try{ loadFeed(); }catch(e){}
 }
 
+// ── водитель просит снять режим тетриса (31 дек 2026) ────────────────────────
+// Сам он из игры не выходит — просит удержанием названия. Видят все операторы, а не
+// только его района, и старший; кто нажал первым, тот и решил.
+const TTR_ICO='<svg viewBox="0 0 24 24"><path d="M3 6h18v6h-6v6H9v-6H3z"/><path d="M9 6v6h6V6"/></svg>';
+let TTR='', _ttrBusy=false;              // номер запроса, открытого в окне
+function _ttrOf(id){ return (Q.tetris||[]).find(t=>t.id===id); }
+function ttrBanner(){
+  const L=Q.tetris||[]; if(!L.length) return '';
+  return `<div class="crq-l">${L.map(t=>`<button class="crq" onclick="ttrOpen('${_esc(t.id)}')">
+      <span class="crq-i">${TTR_ICO}</span>
+      <span class="crq-b"><b>${_esc(t.driver)} просит снять режим тетриса</b>
+        <i>${_esc([t.code, 'запрос в '+_hmDubai(t.at)].filter(Boolean).join(' · '))}</i></span>
+      <em>Решить</em></button>`).join('')}</div>`;
+}
+function ttrOpen(id){
+  const t=_ttrOf(id); if(!t){ toast('Запрос уже решён'); return; }
+  TTR=id;
+  const kv=(k,v)=>`<div class="crq-kv"><span>${k}</span><b>${_esc(v)}</b></div>`;
+  $('ttrSheet').innerHTML=`<div class="t">${_esc(t.driver)} просит снять режим тетриса</div>
+    <div class="s">${_esc([t.code, t.district_name].filter(Boolean).join(' '))}</div>`
+    + kv('В режиме с', _hmDubai(t.since)) + kv('Кто включил', t.by||'водитель')
+    + `<div class="btns"><button class="sbtn" onclick="ttrSend(false)">Оставить</button>
+       <button class="sbtn go" onclick="ttrSend(true)">Снять режим</button></div>`;
+  showOv('ttrOv'); haptic('medium');
+}
+function ttrClose(){ hideOv('ttrOv'); TTR=''; }
+async function ttrSend(ok){
+  const t=_ttrOf(TTR); if(!t || _ttrBusy) return;
+  _ttrBusy=true;
+  try{
+    await opApi.opFetch('/api/operator/tetris', {method:'POST', body:{as:curOp, id:t.id, ok}});
+    toast(ok ? `${t.driver}: режим снят` : `${t.driver}: оставлен в режиме`, 'ok'); haptic('heavy');
+  }catch(e){
+    const d=(e && e.payload) || {};
+    if(d.error!=='decided'){ toast('Не получилось — повторите', 'err'); return; }       // окно остаётся: нажать ещё раз
+    toast(`Уже решено: ${d.lifted ? 'режим снят' : 'оставлен в режиме'}${d.by ? ' · '+d.by : ''}`, 'err');
+  }finally{ _ttrBusy=false; }
+  ttrClose();
+  await loadQueue(); try{ loadFeed(); }catch(e){}
+}
+
 // Вернуть отпущенного в смену: заказы ему снова назначаются, питание — как у
 // работающего. Спрашиваем один раз: это решение видит и водитель.
 async function undoRelease(name){
@@ -5334,7 +5382,7 @@ function whRow(r, trackOn){
       : (st === 'online' ? IC_LIVE : IC_OFF)}</span>
     <span class="wh-b">
       <span class="wh-n"><span class="wh-nm">${_esc(r.driver)}</span>${
-        r.panic ? '<u>скрытый режим</u>' : ''}</span>
+        r.panic ? `<u>${r.ask ? 'просит снять режим' : 'режим тетриса'}</u>` : ''}</span>
       <span class="wh-s">${state}${trackOn ? ' <i>· маршрут на карте</i>' : ''}</span>
     </span>
     <span class="wh-w">
@@ -5410,7 +5458,7 @@ function whCard(){
   const когда = !r.has ? '' : (r.age < 90 ? 'сейчас'
     : (r.age < 3600 ? Math.round(r.age / 60) + ' мин' : Math.floor(r.age / 3600) + ' ч'));
   let head, sub;
-  if(r.panic){ head = 'скрытый режим'; sub = 'приложение стало игрой · писать в бот нельзя'; }
+  if(r.panic){ head = 'режим тетриса'; sub = r.ask ? 'просит снять' : 'приложение стало игрой · писать в бот нельзя'; }
   else if(st === 'online'){ head = 'в сети'; sub = r.still >= 300
       ? `стоит на месте ${whDur(r.still)}${left ? ' · трансляция ' + left : ''}`
       : `в движении${left ? ' · трансляция ' + left : ''} · точка ${когда}`; }
@@ -5436,7 +5484,7 @@ function whCard(){
       </div>` : ''}
       <button class="wh-card-go${r.panic ? ' off' : ''}"
               onclick="whPanic('${_esc(r.driver)}', ${r.panic ? 'false' : 'true'})">
-        ${r.panic ? 'Снять скрытый режим' : 'Ввести в режим тетриса'}</button>
+        ${r.panic ? 'Снять режим тетриса' : 'Ввести в режим тетриса'}</button>
     </div>`);
   whSelBar();
   whMapPaint();
@@ -5705,7 +5753,7 @@ function whProfPaint(){
         <b>${_esc(r.driver)}</b>
         <i>${_esc(когда)}</i>
       </span>
-      ${r.panic ? '<span class="wh-card-sos">скрытый режим</span>' : ''}
+      ${r.panic ? '<span class="wh-card-sos">режим тетриса</span>' : ''}
     </div>
     <div class="wh-card-g">
       <span><b>${_esc(где) || '—'}</b><i>район</i></span>
@@ -5717,20 +5765,20 @@ function whProfPaint(){
         ? r.left + ' мин' : Math.floor(r.left / 60) + ' ч'}</div>` : ''}
     <button class="wh-card-go${r.panic ? ' off' : ''}"
             onclick="whPanic('${_esc(r.driver)}', ${r.panic ? 'false' : 'true'})">
-      ${r.panic ? 'Снять скрытый режим' : 'Ввести в режим тетриса'}</button>`;
+      ${r.panic ? 'Снять режим тетриса' : 'Ввести в режим тетриса'}</button>`;
 }
 
 async function whPanic(name, on){
   const ok = await askYesOp(on
-    ? `Включить скрытый режим у ${name}?\n\nЕго приложение станет игрой, переписка бота исчезнет. Писать ему в бот будет нельзя — только звонить.`
-    : `Снять скрытый режим у ${name}?`);
+    ? `Включить режим тетриса у ${name}?\n\nЕго приложение станет игрой, переписка бота исчезнет. Писать ему в бот будет нельзя — только звонить.`
+    : `Снять режим тетриса у ${name}?`);
   if(!ok) return;
   try{
     await opApi.opFetch('/api/operator/driver-panic',
-      {method:'POST', body:{driver: name, on}});
+      {method:'POST', body:{as: curOp, driver: name, on}});
   }catch(e){ toast('Не удалось', 'bad'); return; }
   haptic(on ? 'heavy' : 'medium');
-  toast(on ? `${name} — скрытый режим включён` : `${name} — режим снят`, 'ok');
+  toast(on ? `${name}: режим тетриса включён` : `${name}: режим снят`, 'ok');
   await whereLoad();
   if(WH_PROF === name) whProfPaint();
   if(WH.view === 'card') whPaint();
@@ -6636,6 +6684,7 @@ let FEED={need:[],recent:[],geo:[],count:0}, _fdT=null;
 const FD_ICO={
   driver_req:'<path d="M3 16V7h11v9M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   close_req:'<path d="M14 4h5v16h-5"/><path d="M10 12h9"/><path d="M6.5 8.5L3 12l3.5 3.5"/>',
+  tetris:'<path d="M3 6h18v6h-6v6H9v-6H3z"/><path d="M9 6v6h6V6"/>',
   pending:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   late:'<path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16.2v.1"/>',
   support:'<path d="M20 14a2 2 0 0 1-2 2H8l-4 3.5V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/>',
@@ -6703,6 +6752,7 @@ function fdClose(){ $('fdOv').classList.remove('show'); if(_fdT){ clearInterval(
 function _fdRow(x, hot){
   const mins = x.mins ? (x.mins<60 ? x.mins+' мин' : Math.floor(x.mins/60)+' ч') : '';
   const go = x.type==='close_req' ? `fdClose();crqOpen('${_esc(x.driver||'')}')`
+           : x.type==='tetris' ? `fdClose();ttrOpen('${_esc(x.key||'')}')`
            : x.type==='support' ? `fdClose();supOpen();supThread('${_esc(x.key||'')}')`
            : (x.order_id ? `fdClose();fdGo('${_esc(x.order_id)}')` : '');
   const sub = [x.sub, x.text, x.address].filter(Boolean).join(' · ');

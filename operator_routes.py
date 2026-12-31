@@ -51,6 +51,7 @@ from config_offices import OFFICE_NAMES, OFFICE_CODES   # офис ≡ райо�
 from config_staff import DISTRICT_STAFF
 import config_staff as _staff_mod
 import close_req
+import tetris_req
 import bizday as _bizday        # день заказа = смена, в которой его приняли
 
 
@@ -1391,6 +1392,13 @@ async def handle_queue(request):
                                              route_by_driver=route_by, waiting_by_district=wait_by)
         except Exception as e:
             log.warning(f"[pos] просьбы закрыть смену не прочитаны: {e}")
+    # Водители просят снять режим тетриса — всем операторам, а не только району:
+    # решает тот, кто увидел первым (владелец, 31 дек 2026).
+    try:
+        tetris = await tetris_req.open_list(only_test=_tflag(request))
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[pos] запросы снять режим тетриса не прочитаны: {e}")
+        tetris = []
     # Сверка смены: районы, где горит несовпадение, — панель мигает ими и
     # «Итогами», пока оператор не ответил (владелец, 9 окт 2026).
     recon_alert = []
@@ -1409,7 +1417,7 @@ async def handle_queue(request):
         # их для тест-заказа не принимает.
         "districts": [{**d, "released": sorted(n for n in (d.get("drivers") or []) if n in rel)}
                       for d in _districts_for(request, districts) if d["id"] in scope],
-        "close_reqs": creqs,
+        "close_reqs": creqs, "tetris": tetris,
         "new": lanes["new"], "work": lanes["work"], "done": lanes["done"],
         "counts": counts, "day": day.isoformat(), "today": today.isoformat(),
         "now": datetime.now(timezone.utc).isoformat(),
@@ -2465,6 +2473,17 @@ async def handle_feed(request):
                              "driver": c["driver"], "district": c["code"], "weight": 0})
         except Exception as e:
             log.error(f"[pos] лента: просьбы закрыть смену не собрались: {e}")
+
+    # Просит снять режим тетриса — решает любой оператор (31 дек 2026).
+    try:
+        for t in await tetris_req.open_list(only_test=_tflag(request)):
+            need.append({"type": "tetris", "kind": "tetris", "order_id": "",
+                         "title": f"{t['driver']} просит снять режим тетриса",
+                         "sub": f"{t['code']} {t['district_name']}".strip(), "text": "", "key": t["id"],
+                         "at": t["at"], "mins": _mins_since(t["at"]), "total": 0, "address": "",
+                         "driver": t["driver"], "district": t["code"], "weight": 0})
+    except Exception as e:                                   # noqa: BLE001
+        log.error(f"[pos] лента: запросы снять режим тетриса не собрались: {e}")
 
     # Геопозиция водителей своих районов — включил / выключил (владелец, 19 сен
     # 2026: «операторы тоже получали такие сообщения, но не в чат телеграма, а
@@ -3644,11 +3663,13 @@ async def drivers_live(names: list, day, want_track: str = "") -> dict:
                          tzinfo=DUBAI_TZ).astimezone(timezone.utc)
     # Кто сейчас в скрытом режиме. Локатор — единственное место, где это видно
     # старшему: у водителя приложение притворяется игрой, и написать ему нельзя.
-    скрыты = set()
+    скрыты, просят = set(), set()
     try:
         for d in await db.panic_all():
             if d.get("on"):
                 скрыты.add(str(d.get("_id") or d.get("driver") or ""))
+            if tetris_req.waiting(d):
+                просят.add(d["_id"])
     except Exception as e:                       # noqa: BLE001
         log.warning(f"[where] скрытый режим не прочитан: {e}")
     out = []
@@ -3656,7 +3677,8 @@ async def drivers_live(names: list, day, want_track: str = "") -> dict:
         w = work.get(name) or {}
         r = rows.get(name)
         if not r:
-            out.append({"driver": name, "has": False, "online": False, "panic": name in скрыты,
+            out.append({"driver": name, "has": False, "online": False,
+                        "panic": name in скрыты, "ask": name in просят,
                         "orders": w.get("live", 0), "done": w.get("done", 0)})
             continue
         at = _dt_utc(r.get("at"))
@@ -3708,7 +3730,7 @@ async def drivers_live(names: list, day, want_track: str = "") -> dict:
                     if (until and until > now) else 0,
             "day": r.get("day") or "",
             "orders": w.get("live", 0), "done": w.get("done", 0),
-            "panic": name in скрыты,
+            "panic": name in скрыты, "ask": name in просят,
         })
     res = {"drivers": out, "day": day}
     if want_track:
@@ -4185,6 +4207,12 @@ def _op_person(user: dict) -> str:
     return _staff_mod.operator_by_tg(user.get("id")) or _op_name(user)
 
 
+async def _op_who(request, body: dict) -> str:
+    """Кто решил про режим водителя: выбранный за планшетом человек, а не подпись аккаунта."""
+    who, districts = str(body.get("as") or "").strip(), await _fresh_districts()
+    return who if _scope(_people_for(request, districts), who, districts) else _op_person(request["op_user"])
+
+
 async def _op_wipe(chat_id: int) -> int:
     """Убрать переписку бота с этим чатом.
 
@@ -4355,9 +4383,8 @@ async def handle_op_panic(request):
 # следствием, что и у самого водителя: приложение притворяется игрой, переписка
 # бота исчезает, а в опустевшем чате остаётся приглашение в тетрис.
 #
-# Снимает её тоже старший. Сам водитель этого сделать не сможет — у него на
-# экране игра, и выход из неё есть, но раз режим включили снаружи, то и решение
-# «опасность прошла» принимает тот, кто видел причину.
+# Снимают её тоже только оператор и старший, кто бы её ни включил (владелец,
+# 31 дек 2026): сам водитель может лишь попросить — tetris_req.py.
 async def _drv_wipe(name: str) -> int:
     from api_server import tg_delete
     tid = _staff_mod.DRIVER_IDS.get((name or "").strip())
@@ -4414,6 +4441,8 @@ async def _drv_cover(name: str, on: bool) -> None:
                 pass
             await db.panic_set(ключ, True, datetime.now(timezone.utc).isoformat(),
                                {"cover_msg": int(mid), "driver": name})
+            if not await db.panic_get(name):
+                await _drv_cover(name, False)        # режим сняли, пока чистился чат
     except Exception as e:                       # noqa: BLE001
         log.error(f"[where] прикрытие водителю не отправлено: {e}")
 
@@ -4424,11 +4453,20 @@ async def drv_panic(name: str, on: bool, кто: str, откуда: str = "пл�
     Одна механика на всю систему: её зовут и планшет оператора, и локатор
     владельца. Вторая копия разошлась бы молча — а расходятся такие вещи в
     сторону «у водителя экран не спрятался, хотя нажали»."""
+    if on and await db.panic_get(name):
+        return                       # уже спрятан: второе прикрытие в чат не кладём, и запрос его ждёт дальше
+    if not on and await tetris_req.lift(name, кто):
+        return                       # просил снять — это и был ответ
     now = datetime.now(timezone.utc)
     d = _staff_mod.driver_by_tg(_staff_mod.DRIVER_IDS.get(name)) or {}
     await db.panic_set(name, on, now.isoformat(),
                        {"district": d.get("district", ""), "by": кто, "remote": True})
     log.warning(f"[where] {кто}: скрытый режим {'ВКЛЮЧЁН' if on else 'снят'} у {name}")
+    await _drv_after(name, on, кто, откуда, now)
+
+
+async def _drv_after(name: str, on: bool, кто: str, откуда: str, now) -> None:
+    """Что следует за режимом: чат водителя, прикрытие в нём и слово владельцу."""
     if on:
         try:
             n = await _drv_wipe(name)
@@ -4443,13 +4481,13 @@ async def drv_panic(name: str, on: bool, кто: str, откуда: str = "пл�
     # человек, увидев причину.
     try:
         from owner_routes import notify_owners_force, _md
-        ч = datetime.now(DUBAI_TZ).strftime("%H:%M")
-        строки = ([f"\U0001F198 *Скрытый режим включён с {_md(откуда)}*",
+        ч = now.astimezone(DUBAI_TZ).strftime("%H:%M")
+        строки = ([f"\U0001F198 *Режим тетриса включён с {_md(откуда)}*",
                    f"{_md(name)} · включил {_md(кто)} · {ч}", "",
                    "*Не пишите водителю в приложение и в бот* — уведомление "
                    "всплывёт у него на экране. Позвоните."]
                   if on else
-                  [f"\U0001F7E2 *Скрытый режим снят*",
+                  [f"\U0001F7E2 *Режим тетриса снят*",
                    f"{_md(name)} · снял {_md(кто)} · {ч}"])
         await notify_owners_force("driver.panic", "\n".join(строки))
     except Exception as e:                       # noqa: BLE001
@@ -4469,9 +4507,25 @@ async def handle_drv_panic(request):
         return web.json_response({"error": "unknown_driver"}, status=400,
                                  headers=CORS_HEADERS)
     on = bool(body.get("on"))
-    await drv_panic(name, on, _op_name(request["op_user"]))
+    await drv_panic(name, on, await _op_who(request, body))
     return web.json_response({"ok": True, "driver": name, "panic": on},
                              headers=CORS_HEADERS)
+
+
+@require_operator
+async def handle_tetris(request):
+    """POST {as, id, ok} — ответ на запрос водителя снять режим тетриса. Решает
+    любой оператор; из тест-режима — только по тест-водителю."""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    rid = str(body.get("id") or "")
+    if _tflag(request) and not _staff_mod.is_test_driver((await db.panic_ask_get(rid) or {}).get("_id")):
+        return web.json_response({"error": "test_mode"}, status=403, headers=CORS_HEADERS)
+    принято, doc = await tetris_req.decide(rid, bool(body.get("ok")), await _op_who(request, body))
+    return web.json_response({"ok": True} if принято else tetris_req.decided(doc),
+                             status=200 if принято else 409, headers=CORS_HEADERS)
 
 
 # ── чай оператора ────────────────────────────────────────────────────────────
@@ -4526,6 +4580,8 @@ def setup(app):
     r = app.router
     r.add_route("OPTIONS", "/api/operator/driver-panic", _opt)
     r.add_post("/api/operator/driver-panic", handle_drv_panic)
+    r.add_route("OPTIONS", "/api/operator/tetris", _opt)
+    r.add_post("/api/operator/tetris", handle_tetris)
     r.add_route("OPTIONS", "/api/operator/panic", _opt)
     r.add_post("/api/operator/panic", handle_op_panic)
     r.add_route("OPTIONS", "/api/operator/where", _opt)

@@ -168,6 +168,8 @@ window.demoReset = function(){
    он одинаков после перезагрузки страницы и не зависит от того, спал телефон
    или нет. */
 function tick(){
+  // Просьбу снять режим тетриса «оператор» решает через пять секунд.
+  if(S.ask && now() - S.ask > 5000){ S.panic = S.ask = 0; save(); }
   const sh = S.sh;
   if(!sh.opened || sh.closed) return;
   const sec = (now() - sh.opened_at) / 1000;
@@ -527,8 +529,14 @@ function route(path, opts){
   tick();
 
   if(p === '/api/driver/ping')
-    return {ok: true, driver: {...ME, test: false, test_allowed: false}, day: S.day, panic: false};
-  if(p === '/api/driver/pos' || p === '/api/driver/panic') return {ok: true};
+    return {ok: true, driver: {...ME, test: false, test_allowed: false}, day: S.day, panic: !!S.panic, ask: !!S.ask};
+  // Из режима тетриса водитель сам не выходит — просит (31 дек 2026); снимет «оператор», см. tick().
+  if(p === '/api/driver/panic'){
+    if(body.on) S.panic = 1; else if(S.panic) S.ask = S.ask || now();
+    save();
+    return {ok: true, ask: !!S.ask};
+  }
+  if(p === '/api/driver/pos') return {ok: true};
 
   /* ── смена ── */
   // Приём машины в демо не требуем: показываем приложение в работе, а не

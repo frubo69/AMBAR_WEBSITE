@@ -736,10 +736,10 @@ def страница_водителя(src):
     eq("З штора прячет всё, кроме игры", all(src.count(s) == 1 for s in (
         "html.hid-boot body{visibility:hidden}", "html.hid-boot #gameApp{display:flex!important;visibility:visible}")), True)
     код = "\n".join([строка(src, "let GONE = false;"), строка(src, "try{ GONE = "),
-                     строка(src, "const errCode"), строка(src, "const isEarly"), строка(src, "const isLockOut"), строка(src, "const isGone"), строка(src, "let _goneAsk"), строка(src, "let PNC_SAY"),
+                     строка(src, "const errCode"), строка(src, "const isEarly"), строка(src, "const isLockOut"), строка(src, "const isGone"), строка(src, "let _goneAsk"), строка(src, "let PNC_SAY"), строка(src, "let PNC_ASK"), строка(src, "const pncId"),
                      строка(src, "const APP_TITLE"), строка(src[src.index("function goneAgain("):], "document.addEventListener(")]
                     + [функция(src, f) for f in ("boot", "lockOut", "goneSet", "goneBack", "goneAgain", "load", "shLoad",
-                                                 "panicWatch", "pncSay", "panicTell", "panicSet", "panicRemote", "paintPanic", "callHush", "gmInit")])
+                                                 "panicWatch", "pncSay", "panicTell", "panicSet", "pncDot", "panicAsk", "panicRemote", "paintPanic", "callHush", "gmInit")])
     js = СРЕДА + "const __head = " + json.dumps(первый) + ";\nfunction __page(env){ with(env){ return (function(){\n" + r'''
   let ME = null, ORDERS = null, EXP = null, HIST = null, LOCKED = false, PANIC = false, TAB = 'orders', SH = null, GM = null, _handAt = 0, _expSig = null;
   ''' + код + r'''
@@ -798,7 +798,7 @@ const запуск = async (o, server) => { const env = __env(o); env.__server =
   // чужой и прочие отказы — как прежде
   [e, p] = await запуск({store: {}}, __no(403, 'forbidden')); __out.чужой = виды(e, p);
   [e, p] = await запуск({store: {}}, __no(403, 'geo_locked')); __out.закрыт = виды(e, p);
-  // долгое нажатие на название: из скрытого режима выводит, из игры бывшего — нет
+  // долгое нажатие на название: спрятанный водитель просит снять режим, игра остаётся; у бывшего — ничего
   __out.нажатие = [];
   for(const o of [{store: {ambar_panic: '1'}}, ждёт]){
     [e, p] = await запуск(o, o === ждёт ? __no(403, 'gone') : __yes(true)); const k = e.__timers.length;
@@ -839,7 +839,7 @@ const запуск = async (o, server) => { const env = __env(o); env.__server =
     eq("З развернули — спросить один раз; свёрнуто — не спрашивать", (o["развернули"], o["свёрнуто"]), (1, 0))
     eq("З чужому — «Нет доступа», как прежде", o["чужой"], вид(отказ="Нет доступа"))
     eq("З геозамок — «Вход закрыт», как прежде", o["закрыт"], вид(отказ="Вход закрыт", LOCKED=True))
-    eq("З долгое нажатие: скрытый режим снимает; у бывшего не делает ничего", o["нажатие"], [[False, True], [True, False]])
+    eq("З долгое нажатие: спрятанный просит снять режим, игра на месте; у бывшего не делает ничего", o["нажатие"], [[True, True], [True, False]])
     eq("З слов «отмечены уехавшим» на странице нет", "отмечены уехавшим" in src, False)
     return п
 

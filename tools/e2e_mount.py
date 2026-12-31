@@ -22,6 +22,7 @@ CHECK = [
     ("POST", "/api/owner/finance/book/month"), ("OPTIONS", "/api/owner/finance/book/month"),
     ("GET", "/api/owner/cash-round"), ("GET", "/api/owner/stock/prices"),
     ("GET", "/api/driver/shift"), ("POST", "/api/driver/panic"),
+    ("POST", "/api/operator/tetris"), ("OPTIONS", "/api/operator/tetris"), ("POST", "/api/owner/tetris"), ("OPTIONS", "/api/owner/tetris"),
     ("GET", "/api/owner/supply"),
     ("GET", "/api/call/ice"), ("GET", "/api/call/ws"), ("POST", "/api/team/state"), ("POST", "/api/team/action"),
     ("POST", "/api/app/login"), ("POST", "/api/app/login/check"), ("POST", "/api/app/session"), ("POST", "/api/app/feed"),

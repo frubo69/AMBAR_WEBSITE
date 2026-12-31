@@ -1118,6 +1118,13 @@ async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 
 # ── Inline callbacks ──────────────────────────────────────────────────────────
+async def on_tetris(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    """Водитель просит снять режим тетриса: «Снять» или «Оставить» под сообщением."""
+    import tetris_req
+    q = update.callback_query
+    await tetris_req.pressed(q, q.from_user.id in tetris_req.operator_chats())
+
+
 async def cb(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     q    = update.callback_query
     await q.answer()
@@ -2316,6 +2323,7 @@ def main():
     app.add_handler(CommandHandler("mic", cmd_mic))
     app.add_handler(CommandHandler("demo", cmd_demo))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_menu))
+    app.add_handler(CallbackQueryHandler(on_tetris, pattern=r"^tet:"))
     app.add_handler(CallbackQueryHandler(cb))
     app.add_error_handler(on_error)
     log.info("🛠 AMBAR Operator Bot started!")

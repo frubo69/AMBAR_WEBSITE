@@ -236,6 +236,25 @@ return {
     const s = await state(), everywhere = JSON.stringify(s) + JSON.stringify(mem) + root.outerHTML + JSON.stringify(net.calls);
     ok('закрыли — кода нет ни на странице, ни в памяти, ни в журнале, ни в адресах', everywhere.includes(code), false);
     ok('на карточке — до какого числа', words(view()).includes('Ссылка выдана до 24 марта'), true);
+    // вошедшему — такая же одноразовая ссылка, а не адрес бота (владелец, 1 янв 2027)
+    const fresh = async (from, press) => {
+      const n = posts('access.issue').length; await press(); const asked = words(layer());
+      const quiet = posts('access.issue').length === n; if(asked.includes('Выдать новую ссылку')) await tap('Выдать новую ссылку');
+      return [asked, quiet, plain(layer() && layer().querySelector('.hb-invite-url')), from];
+    };
+    await open('person', {id: 'Артём'});
+    let [asked, quiet, url] = await fresh('карточка', () => tap('Новая ссылка'));
+    ok('вошедшему водителю — сперва вопрос: старый телефон потеряет доступ', [quiet, asked.includes('Старый телефон'), asked.includes('сразу потеряет доступ')], [true, true, true]);
+    ok('и ссылка с кодом, как у нового', [/^https:\/\/t\.me\/\w+\?start=drv_\w{8}$/.test(url), person(await state(), 'Артём').link.state], [true, 'invited']);
+    if(!url) return;
+    await tap('Отправить в Telegram'); ok('уходит она же', star('share').at(-1)[1], url); await tap('Готово');
+    await open('access');
+    const rows = all(view(), '.hb-access-row').filter(r => (person(s, r.getAttribute('data-access')) || {link: {}}).link.state === 'open' && !['Артём', 'Захар'].includes(r.getAttribute('data-access')));
+    const said = [...new Set(rows.map(r => plain(r.querySelector('.hb-invite-act'))))];
+    ok('в списке у каждого вошедшего — «Новая ссылка», у старшего STAR своё место', [rows.length > 5, said.sort()], [true, ['', 'Новая ссылка']]);
+    [asked, quiet, url] = await fresh('список', () => tap(rows.find(r => r.getAttribute('data-access') === 'Олеся').querySelector('.hb-invite-act')));
+    ok('оператору — так же', [quiet, asked.includes('Прежний вход'), /^https:\/\/t\.me\/\w+\?start=op_\w{10}$/.test(url)], [true, true, true]); await tap('Готово');
+    await go('Богдан'); ok('в его окне — та же кнопка, второй такой рядом нет', [words(layer()).includes('Выдать новую ссылку'), words(layer()).includes('Вход на новом телефоне')], [true, false]); await close();
     await open('person', {id: 'Захар'}); await tap('Открыть доступ');
     ok('закрытый сторожем — открыли', [person(await state(), 'Захар').blocked || '', flash().includes('вход открыт')], ['', true]);
     await open('person', {id: 'Виктор'}); await go('Доступ в приложение', 'Закрыть доступ');
@@ -250,7 +269,7 @@ return {
 
   async старший(){
     net.who = 'старший'; ui.show(); await calm(); await open('person', {id: 'Савва'});
-    ok('старшего оператора впускает только владелец', [words(view()).includes('Только владелец'), has('Ссылка на вход'), has('Закрыть доступ')], [true, false, false]);
+    ok('старшего оператора впускает только владелец', [words(view()).includes('Только владелец'), has('Новая ссылка'), has('Закрыть доступ')], [true, false, false]);
     await open('person', {id: 'Игнат'}); await tap('Выдать ссылку');
     ok('водителю ссылку даёт любой старший', /start=drv_/.test(words(layer())), true);
   },

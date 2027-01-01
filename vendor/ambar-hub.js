@@ -398,7 +398,7 @@ async function write(op,args,o={}){
 const REFUSED={dup_number:'Такой номер уже есть',bad_phone:'Проверьте номер',bad_number:'Проверьте число',bad_date:'Проверьте дату',
  dup_plate:'Такой номер уже есть',dup_rent:'Такой рентакар уже есть',dup_contract:'Такой договор уже есть',name_taken:'Такое имя уже есть',
  car_busy:'Машина занята',in_repair:'Машина в ремонте',leased:'Машина уже в договоре',not_returned:'Машину ещё не вернули',
- owner_only:'Это может только владелец',person_used:'По человеку уже есть записи',blocked:'Вход закрыт',linked:'Уже подключён',
+ owner_only:'Это может только владелец',person_used:'По человеку уже есть записи',blocked:'Вход закрыт',
  too_long:'Слишком длинно',no_photo:'Снимок не сохранился, добавьте ещё раз',linked_name:'Название меняют в «Финансах»',
  future_start:'Начало не может быть позже сегодня',early_end:'Конец раньше начала',same_end:'Дата та же',bad_return:'Проверьте дату',
  bad_photo:'Снимок не читается',photo_big:'Снимок слишком большой',no_app:'У этой роли нет входа',future_day:'День ещё не наступил'};
@@ -1488,7 +1488,8 @@ pages.search=p=>{
       if(!sensitive(x))return run();
       return ask('Выдать доступ?',valuePairs([['Сотрудник',esc(x.name)],['Роль',esc(x.role)],['Доступ',esc(scope(x))]])+pair(secondary('Отмена',closeModal),btn('Выдать ссылку',run)));
     }
-    ask(bound?'Вход на новом телефоне':'Заменить ссылку?',valuePairs([[esc(x.role),esc(x.name)],[bound?'Старый телефон':'Прежняя ссылка',bound?'сразу потеряет доступ':'перестанет действовать']])+pair(secondary('Отмена',closeModal),btn('Выдать новую ссылку',run)));
+    const gone=!bound?['Прежняя ссылка','перестанет действовать']:driver(x)?['Старый телефон','сразу потеряет доступ']:['Прежний вход','закроется сразу'];
+    ask(bound?'Выдать новую ссылку?':'Заменить ссылку?',valuePairs([[esc(x.role),esc(x.name)],gone])+pair(secondary('Отмена',closeModal),btn('Выдать новую ссылку',run)));
   }
   // Вписанный в ведомость руками: первая ссылка ставит его на район, как нового водителя.
   function firstLink(x,zone=x.area){
@@ -1539,16 +1540,16 @@ pages.search=p=>{
     try{r=await H.req('GET','/api/owner/hub/ticket?id='+encodeURIComponent(x.id)+what)}catch(e){r={status:0}}
     asking=false;hold(false);
     if(r.status===200)return show(r.data);
-    if(r.data?.state){take(r.data.state);render();return flash('Доступ изменился')}
+    if(r.data?.state){take(r.data.state);render();const now=person(x.id);return flash(now&&isBound(now)?now.name+' · вход открыт':'Доступ изменился')}
     flash(REFUSED[r.data?.error]||'Не удалось загрузить')
   }
   function showTicket(t){
     const x=person(t.id);
     if(!x||!(t.link||t.code))return flash('Адрес бота не настроен');
-    const value=t.link||t.code,codeOnly=!t.link,known=!!t.open;
-    const credential=known?'<div class="hb-invite-data"><div class="hb-invite-caption">Ссылка на приложение</div><div class="hb-invite-url">'+esc(value)+'</div></div>':'<div class="hb-invite-data">'+(codeOnly?'':'<div class="hb-invite-caption">Код входа</div>')+'<div class="hb-invite-code '+(codeOnly?'hb-invite-url':'')+'">'+esc(t.code)+'</div>'+(codeOnly?'':'<div class="hb-invite-url">'+esc(value)+'</div>')+'</div>';
-    const limit=known?'<div class="hb-invite-valid hb-known">'+icon('shield',17)+'Вход открыт</div>':'<div class="hb-invite-valid">'+icon('clock',16)+'<div>до '+date(t.until)+' · Один вход</div><button class="hb-act" '+on(()=>disconnect(person(t.id)))+'>Отозвать</button></div>';
-    const panel=handOver(known?'Ссылка на вход':codeOnly?'Код для входа':'Ссылка для входа',inviteWho(x)+credential+limit,value,codeOnly?'Код':'Ссылка');
+    const value=t.link||t.code,codeOnly=!t.link;
+    const credential='<div class="hb-invite-data">'+(codeOnly?'':'<div class="hb-invite-caption">Код входа</div>')+'<div class="hb-invite-code '+(codeOnly?'hb-invite-url':'')+'">'+esc(t.code)+'</div>'+(codeOnly?'':'<div class="hb-invite-url">'+esc(value)+'</div>')+'</div>';
+    const limit='<div class="hb-invite-valid">'+icon('clock',16)+'<div>до '+date(t.until)+' · Один вход</div><button class="hb-act" '+on(()=>disconnect(person(t.id)))+'>Отозвать</button></div>';
+    const panel=handOver(codeOnly?'Код для входа':'Ссылка для входа',inviteWho(x)+credential+limit,value,codeOnly?'Код':'Ссылка');
     reveal(panel.querySelector('.hb-invite-code'),6,270,65);
   }
   // Трекер — не вход: старшему его выдаёт любой в STAR, водителю — как только он в реестре.
@@ -1559,11 +1560,10 @@ pages.search=p=>{
     const detail=row(esc(x.name),appRole(x),null,'',face(x.name));
     const action=!appReady(x)?'':manager(x)?btn(icon('shield',17)+'Управлять доступом',()=>H.open('managers')):
       x.blocked?btn('Открыть доступ',()=>unlockAccess(x)):
-      isBound(x)?btn(icon('link',17)+'Ссылка на вход',()=>showInvite(x)):
+      isBound(x)?btn(icon('link',17)+'Выдать новую ссылку',()=>issueAccess(x)):
       invited(x)?btn(icon('link',17)+'Показать ссылку',()=>showInvite(x)):
       btn(icon('link',17)+'Выдать ссылку',()=>issueAccess(x));
     const extra=(!x.blocked&&invited(x)?row('Выдать новую ссылку','',()=>issueAccess(x),'',icon('link',18)):'')+
-      (driver(x)&&isBound(x)&&!x.blocked?row('Вход на новом телефоне','',()=>issueAccess(x),'',icon('phone',18)):'')+
       (tracked(x)?row('Трекер',x.tracker?'выдан':'не выдан',()=>trackerAccess(x),'',icon('map',18)):'')+
       (!x.blocked&&!manager(x)&&(invited(x)||isBound(x))?row(invited(x)?'Отозвать ссылку':'Закрыть доступ','',()=>disconnect(x),'',icon('x',18),'hb-bad'):'');
     const fact=x.blocked?valuePairs([['Причина','Пропала геопозиция']]):'';
@@ -1573,8 +1573,8 @@ pages.search=p=>{
   const noApp=x=>!x.left&&!x.link.kind;
   function accessRow(x,profile=false){
     const allowed=appReady(x);
-    const label=!allowed||manager(x)?'':x.blocked?'Открыть доступ':isBound(x)?'Ссылка на вход':invited(x)?'Ссылка':'Выдать ссылку';
-    const run=()=>x.blocked?unlockAccess(x):isBound(x)||invited(x)?showInvite(x):issueAccess(x);
+    const label=!allowed||manager(x)?'':x.blocked?'Открыть доступ':isBound(x)?'Новая ссылка':invited(x)?'Ссылка':'Выдать ссылку';
+    const run=()=>x.blocked?unlockAccess(x):invited(x)?showInvite(x):issueAccess(x);
     const action=label?'<button class="hb-act hb-invite-act '+(x.link.state==='none'?'hb-invite-first':'')+'" '+on(run)+'>'+label+'</button>':'';
     const zone=x.area||op(x)&&districts(x);
     const chips=zone?zone.split(', ').filter(a=>area(a)).map(a=>'<span class="hb-team-code">'+esc(a)+'</span>').join(''):'';

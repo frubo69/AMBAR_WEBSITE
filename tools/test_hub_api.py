@@ -84,7 +84,7 @@ for _o in co.OFFICES:
 co.OFFICE_NAMES.update({o["id"]: o["name"] for o in co.OFFICES})
 import config_staff as staff                                       # noqa: E402
 import api_server, db, drv_gone, hub_core as core, hub_routes, hub_state as state      # noqa: E402
-import op_access, operator_bot, operator_routes, owner_routes, stock_alerts     # noqa: E402
+import driver_bot, op_access, operator_bot, operator_routes, owner_routes, stock_alerts     # noqa: E402
 
 СОСТАВ = [{"district": "jvc", "operator": "Олеся", "drivers": ["Артём", "Богдан"]},
           {"district": "bbay", "operator": "Олеся", "drivers": ["Виктор", "Глеб", "Остап"]},
@@ -908,6 +908,21 @@ async def старт(код, uid, имя="Инга"):
     return [t for _, t in бот.сказал]
 
 
+async def шофёр(ссылка, uid, имя="Игнат"):
+    """Водитель открыл ссылку и нажал Start: настоящий обработчик его бота — с тем, что стоит в самой ссылке."""
+    сказал = []
+
+    class Письмо:
+        chat_id, message_id, text = uid, 1, "/start"
+        async def reply_text(self, t, **k): сказал.append(t); return self
+
+    async def мимо(*a, **k): pass
+    driver_bot._tell_owners = driver_bot._menu_for = мимо                 # в телеграм тест не ходит
+    u = type("U", (), {"effective_user": type("P", (), {"id": uid, "first_name": имя, "username": ""})(), "message": Письмо(), "get_bot": lambda s: None})()
+    await driver_bot.cmd_start(u, type("C", (), {"args": [x for x in [ссылка.partition("?start=")[2]] if x], "bot": None})())
+    return сказал[0].split(" · ")[0].split(".")[0] if сказал else ""
+
+
 async def панель(uid):
     """Что ответит панель оператора этому аккаунту."""
     ЛЮДИ["проба"] = (uid, Т_ОПЕР)
@@ -934,11 +949,17 @@ async def доступ():
     eq("новая ссылка — прежняя не действует", (r2["event"]["text"], await db.link_driver(т["code"], 700850, {"first_name": "И"})),
        ("Вход в приложение · Игнат · ссылка выдана до 24 марта → новая ссылка до 24 марта", None))
     экран = await вид()
-    await db.link_driver(r2["ticket"]["code"], 700850, {"first_name": "И"})
+    eq("водитель открыл ссылку и нажал Start — вошёл; второму по ней же нельзя", [await шофёр(r2["ticket"]["link"], 700850), await шофёр(r2["ticket"]["link"], 700852)],
+       ["Готово: вы подключены как Игнат", "Ссылка недействительна или уже использована"])
     u = await дело("access.revoke", id="Игнат", видел=экран["ver"])
     eq("отозвать не успели — уже вошёл: «Уже поменяли», вход открыт", (отказ(u), где(u["state"]["people"], "Игнат")["link"]["state"]), ("409 changed", "open"))
     код, t = await зови("/ticket?id=" + urllib.parse.quote("Игнат"))
-    eq("вошедшему — обычный адрес приложения, без кода", (код, t["open"], t["code"], t["link"]), (200, True, "", "https://t.me/test_driver_bot"))
+    eq("по ссылке уже вошли — показывать нечего: адреса бота без кода нет, на экране новое состояние", (код, t["error"], "t.me/" in json.dumps(t), где(t["state"]["people"], "Игнат")["link"]["state"]),
+       (409, "changed", False, "open"))
+    r = await дело("access.issue", id="Игнат"); т = r["ticket"]; секреты += [т["code"]]
+    eq("вошедшему — новая ссылка с кодом: прежний телефон уже не внутри, новый входит по ней", (r["event"]["text"], т["link"] == f"https://t.me/test_driver_bot?start=drv_{т['code']}",
+        (await db._db.drivers.find_one({"name": "Игнат"})).get("telegram_id"), await шофёр(т["link"], 700853), (await db._db.drivers.find_one({"name": "Игнат"}))["telegram_id"]),
+       ("Вход в приложение · Игнат · вход открыт → ссылка выдана до 24 марта", True, None, "Готово: вы подключены как Игнат", 700853))
     r = await дело("access.revoke", id="Лев")
     eq("отозвали невыбранную", (r["event"]["text"], (await db._db.drivers.find_one({"name": "Лев"}))["code"], где(r["state"]["people"], "Лев")["link"]["state"]),
        ("Вход в приложение · Лев · ссылка выдана до 22 марта → доступ не выдан", None, "none"))
@@ -994,7 +1015,10 @@ async def доступ():
     eq("открыл ссылку — доступ есть: бот, панель, рассылки", (сказал[0], await панель(700901), 700901 in op_access.ids(), staff.operator_by_tg(700901)),
        ("✅ Инга, доступ открыт.", (200, "Инга"), True, "Инга"))
     eq("второй по той же ссылке не войдёт", (await старт(т["code"], 700902), (await панель(700902))[0]), (["⛔ " + operator_bot.BIND_NO["dead"]], 403))
-    await нельзя("вошедшему новая ссылка не нужна", "409 linked", "access.issue", id="Инга")
+    r = await дело("access.issue", id="Инга"); т = r["ticket"]; секреты += [т["code"]]
+    eq("вошедшему оператору — тоже новая ссылка: прежний вход закрыт сразу", (r["event"]["text"], т["link"] == f"https://t.me/test_op_bot?start=op_{т['code']}", где(r["state"]["people"], "Инга")["link"]["state"],
+        (await панель(700901))[0], 700901 in op_access.ids()), ("Вход в приложение · Инга · вход открыт → ссылка выдана до 24 марта", True, "invited", 403, False))
+    eq("по ней входят и с того же телефона", ((await старт(т["code"], 700901))[0], await панель(700901)), ("✅ Инга, доступ открыт.", (200, "Инга")))
     r = await дело("access.close", id="Инга")
     eq("закрыли — панель не пускает", (где(r["state"]["people"], "Инга")["link"]["state"], (await панель(700901))[0], 700901 in op_access.ids()), ("none", 403, False))
     r = await дело("access.issue", id="Инга"); секреты += [r["ticket"]["code"]]
@@ -1006,6 +1030,10 @@ async def доступ():
     eq("отозвали ссылку оператора", (u["event"]["text"], await старт(r["ticket"]["code"], 700901)), ("Вход в приложение · Инга · ссылка выдана до 24 марта → доступ не выдан", ["⛔ " + operator_bot.BIND_NO["dead"]]))
     # оператор из настроек сервера
     eq("оператор из настроек сервера — внутри", await панель(700501), (200, "Олеся"))
+    r = await дело("access.issue", id="Олеся"); секреты += [r["ticket"]["code"]]
+    eq("новая ссылка и ему: прежний вход закрыт, хотя он в настройках", ((await панель(700501))[0], 700501 in op_access.ids(), где(r["state"]["people"], "Олеся")["link"]["state"]), (403, False, "invited"))
+    await старт(r["ticket"]["code"], 700501, "Олеся")
+    eq("вошла по ней с того же телефона — снова внутри", (await панель(700501), 700501 in op_access.ids()), ((200, "Олеся"), True))
     await дело("access.close", id="Олеся")
     eq("закрыли и ему: панель, рассылки, поддержка", ((await панель(700501))[0], 700501 in op_access.ids(), 700501 in stock_alerts._operator_ids() if hasattr(stock_alerts, "_operator_ids") else False), (403, False, False))
     r = await дело("access.issue", id="Олеся"); секреты += [r["ticket"]["code"]]
@@ -1020,7 +1048,7 @@ async def доступ():
        ("Тимур · ученик → водитель · B5 · ссылка выдана до 24 марта", ("Водитель", "B5", True), "invited"))
     всё = json.dumps([await db._db[c].find({}).to_list(None) for c in ("hub_events", "hub_ops")], default=str, ensure_ascii=False)
     код, h = await зови("/history")
-    eq("секретов для проверки", len([s for s in секреты if s]), 11)
+    eq("секретов для проверки", len([s for s in секреты if s]), 14)
     eq("кода и ключа нет ни в журнале, ни в сохранённых ответах", [s for s in секреты if s in всё], [])
     eq("ни в ответе истории, ни в логе", [s for s in секреты if s in json.dumps(h, ensure_ascii=False) or any(s in l for l in ЖУРНАЛ.строки)], [])
 
@@ -1228,7 +1256,7 @@ async def тестовый():
     eq("отозвали", (r["код"], где(r["state"]["people"], "Проба")["link"]), (200, пусто))
     r = await дело("access.issue", id="Проба")
     await db.link_driver(r["ticket"]["code"] or "—", 700860, {"first_name": "П"})
-    eq("вошёл — обычный адрес приложения", ((await зови(кто))[1]["open"], (await зови(кто))[1]["link"]), (True, "https://t.me/test_driver_bot"))
+    eq("вошёл — прежней ссылки больше нет", ((await зови(кто))[0], (await зови(кто))[1]["error"]), (409, "changed"))
     # трекер
     r = await дело("access.tracker", id="Проба", on=True)
     т = r["tracker"]["text"]
@@ -1407,7 +1435,10 @@ async def прогон(какие):
     # вход в приложение
     ("двое выдают ссылку разом — второй не узнаёт", С, "p[\"link\"], b.issued.get(p[\"id\"]), bool", "p[\"link\"], bool", "И"),
     ("закрытому сторожем — новая ссылка", Д, "    if p[\"blocked\"]:\n        raise Refuse(\"blocked\")\n", "", "И"),
-    ("вошедшему оператору — новая ссылка", Д, "        if was == \"open\":\n            raise Refuse(\"linked\")", "        if False:\n            raise Refuse(\"linked\")", "И"),
+    ("новая ссылка оператору — прежний вход остался", "op_access.py", "    if anew:\n", "    if False:\n", "И"),
+    ("новая ссылка — вход из настроек сервера остался", "op_access.py", "        put[\"$addToSet\"] = {\"closed\": {\"$each\": _listed(name)}}\n", "", "И"),
+    ("вошедшему — адрес бота вместо ссылки", Д, "    if p[\"link\"][\"state\"] != \"invited\":\n        raise Stale(\"person:\" + p[\"id\"])\n    driver = ", "    if p[\"link\"][\"state\"] == \"none\":\n        raise Stale(\"person:\" + p[\"id\"])\n    driver = ", "И"),
+    ("код в ссылке — не тот, что ждёт бот", "owner_routes.py", "?start=drv_{code}", "?start={code}", "И"),
     ("отозвали и того, кто успел войти", Д, "{\"name\": p[\"id\"], \"telegram_id\": None, \"code\": code}", "{\"name\": p[\"id\"]}", "И"),
     ("закрыли вход — трекер остался", Д, "            await db.tracker_revoke(p[\"id\"])                 # ", "            # ", "И"),
     ("закрыли вход — прежний телефон ещё внутри", Д, "            await staff.sync(force=True)\n            drv_gone.wake()\n", "            await staff.sync(force=True)\n", "И"),
@@ -1416,8 +1447,7 @@ async def прогон(какие):
     ("ученику — ссылка", Д, "    if p[\"role\"] not in roles:\n        raise Refuse(\"no_app\", status=400)\n", "", "И"),
     ("код остаётся в сохранённом ответе", Д, "act=act, extra=extra)\n", "act=act, extra=extra, pairs=[[\"Код\", extra]])\n", "И"),
     ("код попадает в журнал", Д, "            got.update(code=code, link=own._invite_link(await own._driver_bot_username(), code))", "            got.update(code=code, link=own._invite_link(await own._driver_bot_username(), code)); log.info(f\"[hub] код {code}\")", "И"),
-    ("вошедшему показываем ссылку", Д, "    if st == \"open\":\n        return", "    if False:\n        return", "И"),
-    ("оператору из настроек вход не закрыть", П, "\"$addToSet\": {\"closed\": {\"$each\": env}}, ", "", "И"),
+    ("оператору из настроек вход не закрыть", П, "\"$addToSet\": {\"closed\": {\"$each\": _listed(name)}}, ", "", "И"),
     ("общий планшет входит по ссылке", П, "        return \"\", \"device\"", "        pass", "И"),
     ("водитель входит оператором", П, "        return \"\", \"driver\"", "        pass", "И"),
     ("ссылка оператора вечная", П, ["    doc = await b.find_one({\"code\": code, \"until\": {\"$gt\": now}})", "    return until if until > datetime.now(timezone.utc) else None"], ["    doc = await b.find_one({\"code\": code})", "    return until"], "И"),

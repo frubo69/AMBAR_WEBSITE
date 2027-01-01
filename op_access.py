@@ -163,15 +163,28 @@ async def get(pid: str) -> dict | None:
     return None if b is None else await b.find_one({"_id": pid})
 
 
-async def issue(pid: str, name: str, by: str) -> dict | None:
-    """Одноразовая ссылка: прежняя, если была, с этого момента не действует."""
+def _listed(name: str) -> list:
+    """Аккаунты человека, впущенные не ссылкой, а настройками сервера."""
+    import config_staff as staff
+    return [t for t in staff.operator_chats(name) if t not in ADDED] \
+        + [int(s["telegram_id"]) for s in staff.SENIOR_OPERATORS
+           if s["name"] == name and s.get("telegram_id") and int(s["telegram_id"]) not in ADDED]
+
+
+async def issue(pid: str, name: str, by: str, anew: bool = False) -> dict | None:
+    """Одноразовая ссылка: прежняя, если была, с этого момента не действует.
+    anew — вошедшему: прежний вход закрывает та же запись."""
     b = _box()
     if b is None:
         return None
     now = datetime.now(timezone.utc)
     code = "".join(secrets.choice(ABC) for _ in range(10))
     until = now + timedelta(days=TTL_DAYS)
-    await b.update_one({"_id": pid}, {"$set": {"name": name, "code": code, "until": until, "by": by, "at": now}}, upsert=True)
+    put: dict = {"$set": {"name": name, "code": code, "until": until, "by": by, "at": now}}
+    if anew:
+        put["$set"]["accounts"] = []
+        put["$addToSet"] = {"closed": {"$each": _listed(name)}}
+    await b.update_one({"_id": pid}, put, upsert=True)
     return {"code": code, "until": until}
 
 
@@ -187,15 +200,11 @@ async def revoke(pid: str, code: str) -> bool:
 async def close(pid: str, name: str, by: str) -> bool:
     """Закрыть вход на всех устройствах: и вошедшим по ссылке, и тем, кто в
     настройках сервера. Новая ссылка откроет его снова."""
-    import config_staff as staff
     b = _box()
     if b is None:
         return False
-    env = [t for t in staff.operator_chats(name) if t not in ADDED] \
-        + [int(s["telegram_id"]) for s in staff.SENIOR_OPERATORS
-           if s["name"] == name and s.get("telegram_id") and int(s["telegram_id"]) not in ADDED]
     await b.update_one({"_id": pid}, {"$set": {"name": name, "accounts": [], "closed_by": by, "closed_at": datetime.now(timezone.utc)},
-                                      "$addToSet": {"closed": {"$each": env}}, "$unset": {"code": "", "until": ""}}, upsert=True)
+                                      "$addToSet": {"closed": {"$each": _listed(name)}}, "$unset": {"code": "", "until": ""}}, upsert=True)
     return True
 
 

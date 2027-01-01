@@ -78,8 +78,8 @@ async def _op_bot() -> str:
 
 @op("access.issue")
 async def issue(x: Ask) -> Made:
-    """Одноразовая ссылка. Прежняя невыбранная перестаёт действовать; вошедшему
-    водителю — это «Вход на новом телефоне»: старый теряет доступ сразу.
+    """Одноразовая ссылка. Прежняя невыбранная перестаёт действовать; вошедшему —
+    это вход на новом телефоне: прежний закрывается сразу.
     Вписанного в ведомость руками ссылка заводит в дело: водителя — в реестр, на
     его район, оператора — в списки операторов. Оклад и дни работы те же."""
     import owner_routes as own
@@ -105,12 +105,10 @@ async def issue(x: Ask) -> Made:
                 drv_gone.wake()                              # прежний телефон — чистим сразу
             got.update(code=code, link=own._invite_link(await own._driver_bot_username(), code))
     else:
-        if was == "open":
-            raise Refuse("linked")                           # вошедшему — обычный адрес приложения
         until = core.now() + timedelta(days=op_access.TTL_DAYS)
 
         async def act():
-            r = await op_access.issue(p["id"], p["name"], x.who)
+            r = await op_access.issue(p["id"], p["name"], x.who, anew=was == "open")
             got.update(code=r["code"], link=op_access.link(await _op_bot(), r["code"]))
     day = until.astimezone(core.DUBAI).strftime("%Y-%m-%d")
     got.update(id=p["id"], role=p["role"], until=day)
@@ -227,8 +225,9 @@ async def promote(x: Ask) -> Made:
 
 
 async def ticket(b: state.Book, pid: str, can_manage: bool) -> dict:
-    """Чем войти сейчас: действующая ссылка с кодом, а кто уже вошёл — обычный
-    адрес приложения. Не выдано — Stale: на экране было другое."""
+    """Действующая ссылка ещё раз, с тем же кодом. Не выдана или по ней уже вошли —
+    Stale: на экране было другое. Адрес бота без кода вошедшему не отдаём: по нему
+    никто не войдёт, а выглядит он как ссылка (1 янв 2027)."""
     import owner_routes as own
     p = b.here(pid)
     if not p or p["blocked"] or p["link"]["kind"] not in ("driver", "operator"):
@@ -236,12 +235,10 @@ async def ticket(b: state.Book, pid: str, can_manage: bool) -> dict:
     if p["role"] == LEAD and not can_manage:
         raise Refuse("owner_only", status=403)
     out = {"id": p["id"], "role": p["role"], "until": p["link"]["until"], "code": "", "link": ""}
-    driver, st = p["link"]["kind"] == "driver", p["link"]["state"]
-    bot = await own._driver_bot_username() if driver else await _op_bot()
-    if st == "open":
-        return {**out, "open": True, "link": f"https://t.me/{bot}" if bot else ""}
-    if st != "invited":
+    if p["link"]["state"] != "invited":
         raise Stale("person:" + p["id"])
+    driver = p["link"]["kind"] == "driver"
+    bot = await own._driver_bot_username() if driver else await _op_bot()
     if driver:
         out["code"] = str(b.row(p["id"]).get("code") or "")
         out["link"] = own._invite_link(bot, out["code"])

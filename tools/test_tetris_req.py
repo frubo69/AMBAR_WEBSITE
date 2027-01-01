@@ -490,6 +490,23 @@ async def с_ключом(где):
         staff.driver_names = настоящие
 
 
+async def прежняя_запись(где):
+    """Спрятался до 1 янв 2027: в записи ни ключа, ни номера — за ключ идёт время, и всё действует как у новых."""
+    настоящие, staff.driver_names = staff.driver_names, lambda: ["Артём"]
+    try:
+        await спрятан()
+        await db._db.panic.update_one({"_id": "Артём"}, {"$unset": {"pid": "", "rev": ""}})
+        было = await запись()
+        я = {**Р.КТО["водитель"][3], "id": 700801, "district_code": "B7", "district_name": "Район"}
+        _, свой = await ручка(driver_routes.handle_ping, driver=я)
+        просит_ = await ручка(driver_routes.handle_panic, {"on": False, "press": "п1", "period": свой.get("period")}, driver=я)
+        чужой = await карточкой(где, False, "другое включение")
+        снял_ = await карточкой(где, False, было["period"])
+        return было["rev"], было["period"] == было["since"], просит_[1].get("ask"), чужой[:3], снял_, (await запись())["rev"]
+    finally:
+        staff.driver_names = настоящие
+
+
 async def вводят_двое():
     db._db.panic = Р.Штора(db._db.panic)
     вышло = sorted(await asyncio.gather(*(operator_routes.drv_panic("Артём", True, к) for к in ("Олеся", "Жанна"))))
@@ -616,6 +633,8 @@ def сервер():
         eq(f"Г ползунок в карточке, {где}: снимает то включение, которое видел; опоздал — каким режим стал; прежняя страница — как раньше", играть(lambda г=где: с_ключом(г)),
            ([(200, "", True, True), (409, "changed", True, True), (409, "changed", True, True)], True, (200, "", False, None), (409, "changed", False, None), [1, 2, 2],
             [(200, "", True), (200, "", True), (200, "", False), (200, "", False)]))
+        eq(f"Г спрятался до 1 янв, {где}: ключа и номера в записи нет — просит и снимается так же", играть(lambda г=где: прежняя_запись(г)),
+           (0, True, True, (409, "changed", True), (200, "", False, None), 2))
     eq("Г вводят двое разом — ввёл один, прикрытие одно", играть(вводят_двое), ([False, True], 1, 1))
     eq("Г просьба из прошлого включения на новое не ложится, свежая — ложится", играть(просит_из_прошлого), (False, True, True))
     eq("Г с решением страница получает режим и просьбы, какими они стали; две минуты спустя ответ не нужен", играть(ответ_решившим),
@@ -693,6 +712,8 @@ def сервер():
     ("ключ снятого режима отдаём", Т, "\"period\": _pid(d) if on else None", "\"period\": _pid(d)"),
     ("время снятого режима отдаём", Т, "\"since\": str(d.get(\"at\") or \"\") if on else \"\", \"asked\"", "\"since\": str(d.get(\"at\") or \"\"), \"asked\""),
     ("снимает чужое включение", Б, "{\"_id\": driver, **({\"on\": True, **_panic_pid(pid)} if pid else {})},\n            {\"$set\": {\"on\": False", "{\"_id\": driver},\n            {\"$set\": {\"on\": False"),
+    ("спрятавшийся до 1 янв ключом не узнан", Б, "{\"$or\": [{\"pid\": pid}, {\"pid\": {\"$exists\": False}, \"at\": pid}]}", "{\"pid\": pid}"),
+    ("у спрятавшегося до 1 янв ключа нет", Т, "str(doc.get(\"pid\") or doc.get(\"at\") or doc[\"_id\"])", "str(doc.get(\"pid\") or doc[\"_id\"])"),
     ("снятый снимается ещё раз", Б, "**({\"on\": True, **_panic_pid(pid)} if pid else {})", "**(_panic_pid(pid) if pid else {})"),
     ("опоздавшему ответ «готово»", О, "    if not вышло and not старая:\n", "    if False:\n"),
     ("прежней странице — отказ", О, "    if not вышло and not старая:\n", "    if not вышло:\n"),

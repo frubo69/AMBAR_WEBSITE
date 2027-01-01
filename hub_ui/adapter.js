@@ -90,9 +90,10 @@ async function write(op,args,o={}){
  hold(true);
  let r;
  try{r=await call('op',{op,args:await uploadAll(args),seen})}
- catch(e){hold(false);return flash('Не сохранилось')}
+ catch(e){hold(false);H.feel('error');return flash('Не сохранилось')}
  hold(false);
  const d=r.data||{};
+ H.feel(r.status===200?'success':'error');
  if(r.status===409&&d.error==='changed'){saveScroll();take(d.state);o.conflict?.();cleanRoutes();render('update');return flash('Уже поменяли')}
  if(r.status!==200)return refused(op,args,o,d,r.status);
  saveScroll();take(d.state);writes++;o.before?.(d);
@@ -120,6 +121,8 @@ const FIELD={model:['hb-modelField','hb-model','hb-r-v-model'],number:['hb-numbe
  name:['hb-nameField','hb-new-person-name','hb-r-co-name','hb-r-num'],note:['hb-assetNote','hb-note','hb-r-note','hb-cause','hb-fault','hb-r-co-note'],
  address:['hb-addressField','hb-r-co-address'],phone:['hb-r-co-phone'],contact:['hb-r-co-contact'],days:['hb-remind'],km:['hb-r-return-km','hb-service-km','hb-exam-km'],
  rent:['hb-r-rent'],car:['hb-r-car'],start:['hb-r-start'],end:['hb-r-end','hb-r-extend'],day:['hb-r-returned'],baseKm:['hb-r-baseKm'],limit:['hb-r-limit'],extra:['hb-r-extra']};
+// Номер не годится: занят или записан не так — теми же словами, что у сервера.
+const numberSays=v=>{if(v)flash(REFUSED[/^\+?[\d ()-]+$/.test(v)&&normalize(v).length>=5?'dup_number':'bad_phone'])};
 function refused(op,args,o,d,status){
  const own=o.refused?.(d);
  if(own)return;
@@ -138,8 +141,8 @@ async function undo(h){
  if(!navigator.onLine)return flash('OFFLINE');
  hold(true);
  let r;
- try{r=await call('undo',{id:h.id})}catch(e){hold(false);return flash('Не сохранилось')}
- hold(false);saveScroll();
+ try{r=await call('undo',{id:h.id})}catch(e){hold(false);H.feel('error');return flash('Не сохранилось')}
+ hold(false);saveScroll();H.feel(r.status===200?'success':'error');
  if(r.data?.state){take(r.data.state);writes++}
  if(r.status!==200){render('update');return flash(r.data?.error==='changed'?'Уже поменяли':REFUSED[r.data?.error]||'Не сохранилось')}
  if(cur().route==='done')stack.pop();
@@ -172,7 +175,7 @@ function shiftsPanel(){
   const status=title.startsWith('открыт')?a.open:title.startsWith('закрыт')?'закрыт':wait.length===1&&nameOf(wait[0]).length<8?nameOf(wait[0]):wait.length?'ждём '+wait.length:'не открыт';
   return {id:a.id,status,good,title,fn:()=>go('shifts',{area:a.id})}
  });
- const shut=S.areas.filter(a=>a.closed).length;
+ const shut=S.areas.filter(a=>areaStatus(a).startsWith('закрыт в')).length;      // тот же счёт, что на «Сменах»
  return '<section class="hb-turns hb-card"><button class="hb-thead" '+on(()=>go('shifts'))+'>'+icon('clock',20)+'<strong>Смены</strong><span class="hb-turn-total hb-skeleton">'+(shut?'Закрыто '+num(shut):'Открыто '+num(opened()))+' из '+num(S.areas.length)+'</span>'+chev()+'</button>'+districtsBar(rows)+'<button class="hb-arrange" '+on(()=>go('areas'))+'>'+icon('swap',17)+'Кто на каком районе'+chev()+'</button></section>'
 }
 //==[search]
@@ -807,7 +810,7 @@ function carInspection(plans,send,final=''){
     sheet(orig?'Рентакар':'Новый рентакар',form,btn(callback?'Выбрать':orig?'Сохранить':'Добавить',()=>{
       const values=Object.fromEntries(fields.map(([,k])=>[k,get('co-'+k).value.trim()]));
       if(!values.name||S.rents.some(r=>r!==orig&&r.name.toLowerCase()===values.name.toLowerCase())){if(values.name)flash('Такой рентакар уже есть');return mark(get('co-name'))}
-      if(values.phone&&!/^\+?[\d\s()–-]+$/.test(values.phone))return mark(get('co-phone'));
+      if(values.phone&&!/^\+?[\d\s()–-]+$/.test(values.phone)){flash(REFUSED.bad_phone);return mark(get('co-phone'))}
       if(orig)return fields.some(([,k])=>values[k]!==orig[k])?write('rent.edit',{id:orig.id,...values}):closeModal();
       if(callback){closeModal();callback({...values,id:'new'});return}
       write('rent.add',values,{push:true,pairs:true});
@@ -829,7 +832,7 @@ function carInspection(plans,send,final=''){
     const el=get(k),str=el.value.replace(/[\u00a0\s]/g,'').replace(',','.');
     if(str===''&&!mandatory)return null;
     const valid=(decimal?/^\d{1,7}(\.\d{1,2})?$/:/^\d{1,7}$/).test(str);
-    if(!valid){mark(el);return NaN}
+    if(!valid){if(str)flash(REFUSED.bad_number);mark(el);return NaN}
     el.removeAttribute('aria-invalid');return Number(str);
   }
   function dateField(title,id,data,k){
@@ -1115,6 +1118,12 @@ const hbRevenue=(()=>{
  const metric=(title,x,tone='',unit='')=>'<div><dt>'+title+'</dt><dd class="hb-num '+(x===0?'hb-fzero':x<0?'hb-bad':tone)+'">'+numbers(x)+(unit&&x!=null?' <span class="hb-unit">'+unit+'</span>':'')+'</dd></div>';
  const totals=d=>'<dl>'+metric('Чистыми',d.net,'hb-gold')+metric('Валовая',d.gross)+metric('Чаевые',d.tips)+metric('Расход',d.spend,'hb-bad')+metric('Заказы',d.orders)+metric('Ср. время',d.mins,'','мин')+'</dl>';
  const pinKey='ambar-hub.pin';
+ // Меню встало под ещё не отпущенным пальцем: его отпускание — не нажатие мимо меню.
+ const skipRelease=()=>{
+   const off=()=>{removeEventListener('click',stop,true);removeEventListener('pointerdown',off,true)};
+   const stop=e=>{off();e.preventDefault();e.stopPropagation()};
+   addEventListener('click',stop,true);addEventListener('pointerdown',off,true);
+ };
  const pinMenu=el=>{
    if(!el)return;
    menu(el,[fin.pinned?'Открепить':'Закрепить'],'',()=>{
@@ -1132,7 +1141,7 @@ const hbRevenue=(()=>{
      const el=$('.hb-fsum'); if(!el)return;
      let timer,px,py;
      const clear=()=>clearTimeout(timer);
-     const show=()=>{clear();held=true;pinMenu(el)};
+     const show=()=>{clear();held=true;pinMenu(el);skipRelease()};
      el.addEventListener('pointerdown',e=>{clear();held=false;px=e.clientX;py=e.clientY;timer=setTimeout(show,520)});
      el.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-px,e.clientY-py)>8)clear()});
      for(let evt of ['pointerup','pointerleave','pointercancel'])el.addEventListener(evt,clear);
@@ -1362,6 +1371,18 @@ function quiet(first){
 }
 const settled=()=>{if(later&&!modalStack.length&&!typing())quiet()};
 phone.addEventListener('focusout',()=>setTimeout(settled,60));
+// Выбор из ряда или списка — с откликом, как на «Финансах».
+phone.addEventListener('click',e=>{if(e.target.closest('.hb-seg button,.hb-fstates button,.hb-choices button,[aria-pressed],summary'))H.feel('pick')},true);
+// Над клавиатурой стоит своя кнопка формы: плавающую «Готово» у чисел не зовём (data-kb-own),
+// клавиатура уходит нажатием мимо поля.
+phone.addEventListener('focusin',e=>{if(e.target.matches('input'))e.target.setAttribute('data-kb-own','')});
+// Смотрим, где палец опустился: поле под ним, получив фокус, сдвигает страницу, и «click» приходит уже не в него.
+let aside=false;
+phone.addEventListener('pointerdown',e=>{aside=!e.target.closest('input,textarea,label,button')},true);
+phone.addEventListener('click',()=>{
+ const a=document.activeElement;
+ if(aside&&a?.matches('input,textarea')&&phone.contains(a))a.blur()
+});
 // Начал исправлять — поле больше не красное. Слушаем раньше самого поля: оно вправе пометить себя снова.
 phone.addEventListener('input',e=>e.target.removeAttribute('aria-invalid'),true);
 // Пока состояния нет, страницы района ждут каркасом; отчёт приходит сам по себе.

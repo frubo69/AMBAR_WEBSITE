@@ -165,6 +165,7 @@ def patch_core(t: Text, a: dict) -> None:
     t.fn("вкладки — у STAR", "function selectTab(name){", a["tabs"])
     t.fn("переход в другие разделы STAR", "function external(name,label,fn){", a["external"])
     t.swap("рисуем без панели макета", "q('#hb-info').replaceChildren();flashes.replaceChildren()", "flashes.replaceChildren()")
+    t.swap("окно открылось — отклик", "function modal(markup){", "function modal(markup){H.feel('open');")
     t.swap("рисуем без панели макета (2)", " $('nav').innerHTML=navigation();bind();", " bind();")
     t.swap("не загрузилось — спросить ещё раз", "()=>{cur().p.fail=false;S.offline=false;render()}", "()=>reload(true)")
     t.swap("сообщение — над кнопкой окна, а не на ней",
@@ -214,6 +215,7 @@ def patch_due(t: Text, a: dict) -> None:
 
 
 def patch_assets(t: Text, a: dict) -> None:
+    t.swap("у вещи на карточке — значок её группы", "icon(isItem?'key':'phone')", "isItem?itemGroupIcon(x.group):icon('phone')")
     t.line("пример первого дня", "const firstPhones=()=>")
     t.span("держателя меняет сервер", "function clearHolder(x,id){", "function validNumber(v,id)")
     t.line("вещь заводит сервер", " const y=x||{id:kind+ ++uid,")
@@ -221,6 +223,9 @@ def patch_assets(t: Text, a: dict) -> None:
            " write(kind+(fresh?'.add':'.edit'),fresh?attrs:{id:x.id,...attrs},fresh?{push:true,pairs:true}:{})")
     t.swap("у аппарата без номера записывается и одна модель", "if(!isItem&&(!validNumber(v,x?.id)))",
            "if(!isItem&&(v||fresh||x.number)&&!validNumber(v,x?.id))")
+    t.swap("номер аппарата не годится — чем", "b.focus();if(v)flash('Проверьте номер');return}", "b.focus();numberSays(v);return}")
+    t.swap("номер линии не годится — чем", "if(!validNumber(v,l.id)){input.setAttribute('aria-invalid','true');input.focus();return}",
+           "if(!validNumber(v,l.id)){input.setAttribute('aria-invalid','true');input.focus();numberSays(v);return}")
     t.span("убрать из списка — на сервер", " commit({title:'Запись убрана'", " },'danger')))",
            " write(isItemOf(x)+'.remove',{id:x.id},{pop:1})")
     t.line("забрать вещь — на сервер", " const perform=()=>commit({title:'Забрали'",

@@ -20,6 +20,9 @@ html.kb #ambar-hub{--nav:0px}
 /* Главная целиком на экране владельца; ниже — сжимается «Локатор», потом листается. */
 #ambar-hub [data-route=home] .hb-page{min-height:644px}
 #ambar-hub [data-route=home] .hb-board{grid-template-rows:minmax(108px,152px) 176px 150px 100px 50px}
+/* «Машины» — так же: на низком экране листаются, а не сжимаются. */
+#ambar-hub [data-route=cars] .hb-scroll{overflow:auto}
+#ambar-hub [data-route=cars] .hb-page{min-height:504px}
 /* Планшет и компьютер: содержимое — столбцом посередине, фон — во всю ширину. */
 #ambar-hub .hb-page{width:100%;max-width:640px;margin-inline:auto}
 #ambar-hub :is(.hb-top,.hb-foot){padding-inline:max(var(--pad),calc((100% - 640px)/2 + var(--pad)))}

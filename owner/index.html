@@ -5549,7 +5549,7 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
 .ck-pays button:active{background:#1d1929}
 .ck-pays button > svg:last-child{flex:none;width:16px;height:16px;color:var(--muted)}
 .ck-pays .ck-pays-h{min-height:53px;background:#191626}
-.ck-pays-h > .lucide{flex:none;width:19px;height:19px;color:#C9AF7D}
+.ck-pays-h > .lucide{flex:none;width:19px;height:19px;color:#b4a9c1}
 .ck-pays-h b{font-size:15px;line-height:20px;font-weight:650;letter-spacing:-.02em}
 .ck-pays-h span{margin-left:auto;font-size:12px;line-height:16px;color:#b4a9c1;white-space:nowrap}
 .ck-pay{border-top:1px solid #2d2839!important}
@@ -60693,6 +60693,11 @@ const HUB_H = {
     a.href = 'tel:' + String(number).replace(/[^\d+]/g, '');
     document.body.appendChild(a); a.click(); a.remove();
   },
+  // Отклик — тот же, что на «Финансах»: выбор, открытое окно, записано, отказ.
+  feel: k => { try{
+    const h = Telegram.WebApp.HapticFeedback;
+    if(k === 'pick') h.selectionChanged(); else if(k === 'open') h.impactOccurred('light'); else h.notificationOccurred(k);
+  }catch(e){} },
   clock: _hmDubai,
   // Сколько в сети — тем же счётом, что пилюля «В сети» самого локатора.
   live: async () => ((await ownerApi.ownerFetch('/api/owner/where')).drivers || []).filter(r => whState(r) === 'online').length,

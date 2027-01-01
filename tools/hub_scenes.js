@@ -1,0 +1,394 @@
+'use strict';
+/* Сцены для tools/test_hub_ui.py: что делает человек на «Районах» и что он после этого видит.
+ * Страница — настоящая (tools/hub_page.js), сервер под ней — настоящий, база — в памяти.
+ * Каждая сцена начинается на чистой базе: 17 марта 2027, 20:00 по Дубаю (мир() в test_hub_api.py).
+ */
+module.exports = я => {
+const {ui, tap, put, wait, calm, open, state, posts, other, flash, at, words, plain, view, layer, top, button, has, all, root, doc, win, nav, net, mem, LOG, bad,
+  http, send, scroll, feels, timers, seen, label, ok} = я;
+const go = async (...names) => { for(const n of names) await tap(n); };
+const person = (s, id) => s.people.find(x => x.id === id), car = (s, id) => s.cars.find(x => x.id === id);
+const star = k => LOG.filter(x => x[0] === k);
+const close = async () => { while(layer()) { ui.back(); await calm(); } };
+const field = sel => top().querySelector(sel), val = sel => (field(sel) || {}).value;
+// Суть состояния без журнала, версий и времени: «Вернуть» обязано дать ровно прежнее.
+const core = s => JSON.stringify({...s, ver: 0, now: 0, history: 0, today: 0, people: s.people.map(p => ({...p, ver: 0}))});
+const fresh = async () => { ui.refresh(); await calm(); };
+const ROUTES = s => [['home', {}], ['shifts', {}], ['shifts', {area: 'B1'}], ['shifts', {area: 'B4'}], ['areas', {}], ['people', {}], ['access', {}], ['cars', {}], ['garage', {}],
+  ['repairs', {}], ['rents', {}], ['contracts', {}], ['carPayments', {}], ['phones', {}], ['phones', {tab: 1}], ['items', {}], ['deadlines', {}], ['visas', {}], ['history', {}],
+  ['mileage', {}], ['search', {q: 'ар'}], ['finance', {period: 'today'}], ['orders', {area: 'B1'}], ['result', {id: 'Артём', period: 'month'}], ['result', {id: 'Олеся', period: 'month'}],
+  ['repairIn', {id: 'car_1'}], ['repairOut', {id: 'car_5'}]].concat(s.people.map(x => ['person', {id: x.id}]), s.cars.map(x => ['car', {id: x.id}]),
+  s.phones.map(x => ['phone', {id: x.id}]), s.rents.map(x => ['rent', {id: x.id}]));
+const JUNK = /undefined|NaN|\[object|null|Invalid|�/;
+
+// Каждую кнопку каждой страницы и каждого окна — один раз. Запись при этом не уходит.
+async function walk(part, parts){
+  ui.show(); await calm();
+  const s = await state(), real = я.H.req, junk = [], falls = []; let n = 0;
+  я.H.req = (m, p, b) => m === 'GET' ? real(m, p, b) : Promise.resolve({status: 503, data: {error: 'db'}});
+  const list = e => all(e, 'button,summary').filter(b => seen(b) && !b.disabled);
+  const start = async (r, p) => { await close(); await open(r, JSON.parse(JSON.stringify(p))); };
+  const look = how => { const t = words(top()) + ' ' + flash(); if(JUNK.test(t)) junk.push(how + ': ' + t.match(new RegExp('.{0,40}(' + JUNK.source + ').{0,40}'))[0]); };
+  const press = async (b, how) => { try{ await tap(b); n++; look(how); return true; }catch(e){ falls.push(how + ': ' + String(e.stack).split('\n').slice(0, 2).join(' | ')); return false; } };
+  const routes = ROUTES(s).filter((_, i) => i % parts === part);
+  for(const [r, p] of routes){
+    const name = r + (p.id || p.area || '');
+    try{ await start(r, p); look(name); }catch(e){ falls.push(name + ': ' + e.message); continue; }
+    for(let i = 0, k = list(view()).length; i < k; i++){
+      await start(r, p);
+      const b = list(view())[i]; if(!b) continue;
+      const how = name + ' › ' + (plain(b) || label(b));
+      if(!await press(b, how) || !layer()) continue;
+      for(let j = 0, m = Math.min(14, list(layer()).length); j < m; j++){
+        await start(r, p);
+        const again = list(view())[i]; if(!again) break;
+        await tap(again); if(!layer()) break;
+        const c = list(layer())[j]; if(c) await press(c, how + ' › ' + (plain(c) || label(c)));
+      }
+    }
+  }
+  я.H.req = real;
+  ok(`обход ${part + 1}: страницы и нажатия есть`, routes.length > 5 && n > 100, true);
+  ok(`обход ${part + 1}: ни одного сбоя`, falls.slice(0, 5), []);
+  ok(`обход ${part + 1}: ни «undefined», ни «NaN» на экране`, [...new Set(junk)].slice(0, 5), []);
+}
+
+return {
+  обход1: () => walk(0, 6), обход2: () => walk(1, 6), обход3: () => walk(2, 6), обход4: () => walk(3, 6), обход5: () => walk(4, 6), обход6: () => walk(5, 6),
+
+  async вход(){
+    net.mode = 'нет сети'; ui.show();
+    ok('пока ответа нет — каркас с пятью районами, без людей', [at(), ['B1', 'B2', 'B3', 'B4', 'B5'].every(c => words(view()).includes(c)), view().querySelector('.hb-page').inert, ui.back === undefined],
+      ['home', true, true, false]);
+    await calm();
+    ok('сети нет — так и сказано, есть чем повторить', [has('Попробовать ещё раз'), words(view()).includes('Не удалось загрузить')], [true, true]);
+    net.mode = ''; await tap('Попробовать ещё раз');
+    ok('сеть вернулась — страница на месте', [words(view()).includes('Команда / 14 / на работе'), words(view()).includes('Не удалось')], [true, false]);
+    await go('Машины', 'Все машины');
+    ok('зашли глубже', at(), 'garage');
+    ui.show(); await calm();
+    ok('нажали «Районы» ещё раз — в начало', at(), 'home');
+    await go('Машины'); ui.hide();
+    ok('ушли на другую вкладку — раздела не видно', root.classList.contains('hb-shown'), false);
+    const n = net.calls.length; timers.forEach(f => f()); await calm();
+    ok('и в сеть он не ходит', net.calls.length, n);
+    ui.show(); await calm();
+    ok('вернулись — стоит там, где был', [at(), root.classList.contains('hb-shown')], ['cars', true]);
+    const m = net.calls.length; timers.forEach(f => f()); await calm();
+    ok('открыт — перечитывает сам', net.calls.slice(m).some(c => c[1] === '/api/owner/hub'), true);
+    doc.hidden = true; const k = net.calls.length; timers.forEach(f => f()); await calm(); doc.hidden = false;
+    ok('телефон погас — не ходит', net.calls.length, k);
+    ok('состояние прочитано', await ui.state(), true);
+  },
+
+  async счёт(){
+    for(const [op, args] of [['phone.add', {model: 'Galaxy A15', number: '+971000000101'}], ['item.add', {group: 'Ключи', name: 'Ключ от склада', note: ''}],
+      ['item.add', {group: 'Базы', name: 'База один', address: 'Дом 1'}]]) ok('завели: ' + op, await other(op, args), 200);
+    const s = await state(), home = {}, N = {};
+    ui.show(); await calm();
+    ok('смены на главной', words(view().querySelector('.hb-thead')), 'Смены / Открыто / 1 / из / 5');
+    const num = t => { const e = all(view(), 'button,section').filter(b => plain(b).startsWith(t)).at(-1); return e ? +plain(e.querySelector('.hb-num') || e).replace(/\D/g, '') : null; };
+    for(const t of ['Команда', 'Машины', 'Сроки', 'Прочее', 'История']) home[t] = num(t);
+    const rows = sel => all(view(), sel).filter(seen).length;
+    await open('people'); N['Команда'] = rows('.hb-pp-personRow');
+    await open('garage'); N['Машины'] = s.cars.filter(c => words(view()).includes(c.plate.split(' ')[1])).length;
+    await open('deadlines'); N['Сроки'] = all(view(), '.hb-card').filter(c => /^(Срок вышел|Скоро)/.test(plain(c))).reduce((a, c) => a + all(c, '.hb-due').length, 0);
+    await open('items'); N['Прочее'] = s.items.filter(i => words(view()).includes(i.name)).length;
+    await open('history'); N['История'] = rows('.hb-entry');
+    ok('числа главной — ровно то, что на их страницах', home, N);
+    await open('shifts');
+    ok('на «Сменах» — тот же счёт', plain(view().querySelector('.hb-top p')), 'Открыто 1 из 5 · закрыто 0');
+    const wrong = [];
+    for(const [r, p] of ROUTES(s)){
+      await open(r, JSON.parse(JSON.stringify(p)));
+      for(const c of all(view(), '.hb-card')){
+        const h = c.querySelector('.hb-head'), n = h && plain(h.children.at(-1));
+        if(!h || h.parentElement !== c || !/^\d+$/.test(n)) continue;
+        const list = c.children.filter(x => x !== h && !x.classList.contains('hb-empty'));
+        const real = list.length === 1 && list[0].children.length && !/hb-(row|entry|pp-personRow|access-row)/.test(list[0].className) ? list[0].children.filter(x => !x.classList.contains('hb-empty')).length : list.length;
+        if(+n !== real) wrong.push(`${r}${p.id || p.area || ''} · ${plain(h)} · строк ${real}`);
+      }
+    }
+    ok('над каждым списком — столько, сколько строк под ним', wrong, []);
+  },
+
+  async запись(){
+    ui.show(); await calm();
+    const было = await state();
+    await go('Команда', 'Телефоны', 'Добавить аппарат');
+    await put('#hb-modelField', 'Galaxy A15'); await put('#hb-numberField', '+971 00 000 0101');
+    await tap(all(layer(), '.hb-sheetFoot .hb-btn').at(-1));
+    const p = posts('phone.add').at(-1)[2], стало = await state();
+    ok('ушло одно действие с тем, что видел, и своим номером', [posts().length, Object.keys(p).sort(), p.args.model, Object.keys(p.seen).length === Object.keys(было.ver).length, /^[0-9a-f]{24}$/.test(p.op_id)],
+      [1, ['args', 'op', 'op_id', 'seen'], 'Galaxy A15', true, true]);
+    ok('аппарат записан', стало.phones.length, было.phones.length + 1);
+    ok('сказано, что вышло, и есть «Вернуть»', [/Galaxy A15/.test(words(view()) + flash()), has('Вернуть')], [true, true]);
+    ok('отклик — «записано»', feels().at(-1), 'success');
+    await tap('Вернуть');
+    ok('«Вернуть» — всё как было', core(await state()) === core(было), true);
+    ok('и об этом сказано', flash().includes('Изменение отменено'), true);
+  },
+
+  async повтор(){
+    ui.show(); await calm();
+    const n = (await state()).items.length, save = () => tap(all(layer(), '.hb-sheetFoot .hb-btn').at(-1));
+    await open('items'); await go('Добавить', 'Ключи'); await put('#hb-nameField', 'Ключ от склада');
+    net.mode = 'ответ потерян'; await save();
+    ok('ответ потерялся — форма стоит, слова целы', [!!layer(), val('#hb-nameField'), flash().includes('Не сохранилось'), feels().at(-1)], [true, 'Ключ от склада', true, 'error']);
+    ok('а на сервере уже записано', (await state()).items.length, n + 1);
+    net.mode = ''; await save();
+    const ids = posts('item.add').map(c => c[2].op_id);
+    ok('повтор едет с тем же номером — второй вещи нет', [ids.length, ids[0] === ids[1], (await state()).items.length], [2, true, n + 1]);
+    await open('items'); await go('Добавить', 'Ключи'); await put('#hb-nameField', 'Ключ от офиса');
+    net.mode = 'сбой'; await save();
+    ok('сервер сбоит — форма стоит', [!!layer(), val('#hb-nameField'), flash().includes('Не сохранилось')], [true, 'Ключ от офиса', true]);
+    net.mode = ''; await close();
+    const k = net.calls.length; nav.onLine = false;
+    await open('items'); await go('Добавить', 'Ключи'); await put('#hb-nameField', 'Ключ от базы'); await save();
+    ok('телефон без сети — ничего не шлём и говорим об этом', [posts().length, flash().includes('OFFLINE'), !!layer()], [net.calls.slice(0, k).filter(c => c[0] === 'POST').length, true, true]);
+    nav.onLine = true;
+  },
+
+  async отказ(){
+    ui.show(); await calm(); await open('phones'); await tap('Добавить аппарат');
+    ok('другой уже завёл этот номер', await other('phone.add', {model: 'Honor X7', number: '+971000000555'}), 200);
+    const save = async v => { await put('#hb-numberField', v); await tap(all(layer(), '.hb-sheetFoot .hb-btn').at(-1)); return [flash(), field('#hb-numberField').getAttribute('aria-invalid')]; };
+    await put('#hb-modelField', 'Honor X9');
+    ok('страница о номере не знает — отказывает сервер, словом и у своего поля', await save('+971 00 000 0555'), ['Такой номер уже есть', 'true']);
+    ok('запрос ушёл, слова целы', [posts().length, val('#hb-modelField')], [1, 'Honor X9']);
+    await put('#hb-numberField', '+971 00 000 055');
+    ok('начал исправлять — поле больше не красное', field('#hb-numberField').getAttribute('aria-invalid') === 'true', false);
+    ok('номер с буквами — «Проверьте номер»', await save('номер'), ['Проверьте номер', 'true']);
+    await close(); await fresh(); await tap('Добавить аппарат'); await put('#hb-modelField', 'Honor X9');
+    ok('знает сама — те же слова, сервер не спрошен', [...await save('+971000000555'), posts().length], ['Такой номер уже есть', 'true', 1]);
+    await close(); await tap('Линии районов'); await tap(all(view(), 'button').find(b => /омер/.test(label(b))));
+    await put('#hb-lineNum', '+971000000555'); await tap(all(layer(), '.hb-sheetFoot .hb-btn').at(-1));
+    ok('и у линии района', [flash(), field('#hb-lineNum').getAttribute('aria-invalid')], ['Такой номер уже есть', 'true']);
+  },
+
+  async конфликт(){
+    ui.show(); await calm(); await open('person', {id: 'Артём'});
+    ok('другой старший успел раньше', await other('person.area', {id: 'Артём', area: 'B3'}), 200);
+    await go('Сменить район', 'B5');
+    ok('правка другого цела', person(await state(), 'Артём').area, 'B3');
+    ok('сказано «Уже поменяли», и на странице уже новое', [flash().includes('Уже поменяли'), plain(view().querySelector('.hb-top p')).includes('B3')], [true, true]);
+    await go('Сменить район', 'B5');
+    ok('вторая попытка — по свежему', person(await state(), 'Артём').area, 'B5');
+  },
+
+  async назад(){
+    ui.show(); await calm(); await go('Машины', 'Все машины');
+    scroll().scrollTop = 140; await tap(button('40218'));
+    ok('карточка машины', at(), 'car');
+    await tap('Назад');
+    ok('«назад» — на шаг и на то же место списка', [at(), scroll().scrollTop], ['garage', 140]);
+    await tap('Назад'); ok('ещё шаг', at(), 'cars'); await tap('Назад'); ok('ещё шаг', at(), 'home');
+    ui.back(); await calm(); ok('с главной «назад» никуда не ведёт', [at(), star('back').length], ['home', 0]);
+    await go('Команда', 'Добавить человека'); ui.back(); await calm();
+    ok('открыто окно — «назад» закрывает его, а не страницу', [!!layer(), at()], [false, 'people']);
+    const edge = async (x0, x1) => { send(view(), 'touchstart', {touches: [{clientX: x0, clientY: 400}]}); send(view(), 'touchend', {changedTouches: [{clientX: x1, clientY: 410}]}); await calm(); };
+    await edge(120, 300); ok('провели посередине — стоим', at(), 'people');
+    await edge(6, 300); ok('провели от левого края — на шаг', at(), 'home');
+    await open('deadlines', {}); await tap(button('Артём'));
+    ok('из чужого раздела зашли глубже', at(), 'person');
+    ui.back(); await calm(); ok('назад — на страницу, с которой открыли', [at(), star('back').length], ['deadlines', 0]);
+    ui.back(); await calm(); ok('и ещё раз — в тот раздел, откуда пришли', star('back').map(x => x[1]), ['guest']);
+    await open('finance', {period: 'today'}); ui.back(); await calm();
+    ok('«По районам» — назад на «Обзор»', star('back').map(x => x[1]), ['guest', 'finance']);
+  },
+
+  async удалили(){
+    ok('вещь есть', await other('item.add', {group: 'Ключи', name: 'Ключ от склада', note: ''}), 200);
+    ui.show(); await calm(); await fresh(); await go('Прочее', 'Ключ от склада');
+    ok('карточка вещи', at(), 'item');
+    await tap('Изменить'); await tap(button('Убрать из списка') || button('Удалить'));
+    if(layer()) await tap(all(layer(), 'button').at(-1));
+    const rows = () => all(view(), '.hb-row').filter(r => plain(r).includes('Ключ от склада')).length;
+    ok('убрали — назад в список, вещи там нет', [at(), rows()], ['items', 0]);
+    ok('и это можно вернуть', has('Вернуть'), true); await tap('Вернуть');
+    ok('вернули — снова в списке', [(await state()).items.filter(i => !i.removed).length, rows()], [1, 1]);
+  },
+
+  async доступ(){
+    ui.show(); await calm(); await open('person', {id: 'Игнат'});
+    await tap('Выдать ссылку');
+    const t = words(layer()), link = plain(layer().querySelector('.hb-invite-url')), code = (link.match(/start=drv_(\w+)/) || [])[1];
+    ok('ссылка на бота водителя, один вход, до числа', [!!code, t.includes('Один вход'), t.includes('до 24 марта')], [true, true, true]);
+    await tap('Скопировать'); await tap('Отправить в Telegram');
+    ok('копируется и уходит ровно она', [star('copy').map(x => x[1]), star('share').map(x => x[1])], [[link], [link]]);
+    ok('сказано, что скопировано', words(layer()).includes('Ссылка скопирована'), true);
+    await tap('Готово');
+    const s = await state(), everywhere = JSON.stringify(s) + JSON.stringify(mem) + root.outerHTML + JSON.stringify(net.calls);
+    ok('закрыли — кода нет ни на странице, ни в памяти, ни в журнале, ни в адресах', everywhere.includes(code), false);
+    ok('на карточке — до какого числа', words(view()).includes('Ссылка выдана до 24 марта'), true);
+    await open('person', {id: 'Захар'}); await tap('Открыть доступ');
+    ok('закрытый сторожем — открыли', [person(await state(), 'Захар').blocked || '', flash().includes('вход открыт')], ['', true]);
+    await open('person', {id: 'Виктор'}); await go('Доступ в приложение', 'Закрыть доступ');
+    ok('закрыть доступ — сперва вопрос', [posts('access.close').length, words(layer()).includes('будет закрыт сразу')], [0, true]);
+    await tap('Закрыть доступ');
+    ok('закрыли', person(await state(), 'Виктор').link.state, 'none');
+    await open('person', {id: 'Тимур'});
+    ok('ученику приложение не нужно — доступа на карточке нет', words(view()).includes('Доступ в приложение'), false);
+    await open('person', {id: 'Остап'});
+    ok('уехавшему не выдать', [words(view()).includes('Доступ закрыт · уехал'), has('Выдать ссылку')], [true, false]);
+  },
+
+  async старший(){
+    net.who = 'старший'; ui.show(); await calm(); await open('person', {id: 'Савва'});
+    ok('старшего оператора впускает только владелец', [words(view()).includes('Только владелец'), has('Ссылка на вход'), has('Закрыть доступ')], [true, false, false]);
+    await open('person', {id: 'Игнат'}); await tap('Выдать ссылку');
+    ok('водителю ссылку даёт любой старший', /start=drv_/.test(words(layer())), true);
+  },
+
+  async оплаты(){
+    const s = await state(), id = n => s.rents.find(r => r.name === n).id;
+    await open('carPayments', {filter: 0, bill: id('Рент 2')});
+    ok('из чек-листа — сразу окном своего платежа', [at(), words(layer()).includes('Рент 2'), /12 000/.test(words(layer()))], ['carPayments', true, true]);
+    ui.back(); await calm();
+    ok('закрыли окно — назад в чек-лист, на шаг', star('back').map(x => x[1]), ['guest']);
+    await open('carPayments', {filter: 0});
+    const rows = all(view(), '.hb-rbill').map(r => [plain(r.querySelector('.hb-name')), /просрочено/.test(plain(r)) || /сегодня/.test(plain(r)), /hb-bad/.test(r.innerHTML)]);
+    ok('по сроку: сперва просроченный; красное — просрочено и сегодня', rows, [['Рент 1', true, true], ['Рент 2', true, true], ['Рент 3', false, false], ['Рент 4', false, false]]);
+    await tap('Рент 2'); ui.back(); await calm();
+    ok('открыли окно сами — закрытие оставляет на странице', [at(), star('back').length], ['carPayments', 1]);
+    ui.open('carPayments', {filter: 0, bill: id('Рент 3')});
+    ok('другой платёж из чек-листа — окно стоит сразу, без ожидания', words(layer()).includes('Рент 3'), true); await close();
+    await open('car', {id: 'car_1'});
+    ok('у машины — рентакар и договор, а не свой платёж', [words(view()).includes('Аренда · Рент 1'), /9 000/.test(words(view()))], [true, false]);
+  },
+
+  async машины(){
+    const было = await state();
+    ui.show(); await calm(); await open('car', {id: 'car_2'});
+    await tap('Забрать');
+    const go1 = all(layer(), '.hb-sheetFoot button').at(-1);
+    ok('пробег и осмотр не обязательны — кнопка горит сразу', go1.disabled, false);
+    await tap(go1);
+    ok('забрали без пробега', [car(await state(), 'car_2').driver, posts('car.take').at(-1)[2].args.exams], ['', {}]);
+    await tap('Вернуть'); ok('вернули', core(await state()) === core(было), true);
+    await open('car', {id: 'car_2'}); await tap('Забрать'); await put('#hb-exam-km', '12');
+    await tap(all(layer(), '.hb-sheetFoot button').at(-1));
+    ok('странный пробег — переспросили', [words(layer()).includes('верно?'), car(await state(), 'car_2').driver], [true, 'Богдан']);
+    await tap('Исправить'); ok('«Исправить» — осмотр стоит, число на месте', val('#hb-exam-km'), '12'); await put('#hb-exam-km', '51 300'); await tap(all(layer(), '.hb-sheetFoot button').at(-1));
+    const c = car(await state(), 'car_2');
+    ok('исправили — записано', [c.driver, c.km], ['', 51300]);
+    await open('car', {id: 'car_3'}); await go('Сменить водителя'); await tap(button('Артём'));
+    ok('у человека уже есть машина — спрашиваем, что с ней', /Поменяться|без машины/.test(words(layer())), true);
+    await open('car', {id: 'car_6'});
+    ok('машину уехавшего не отдать, пока не вернули', [words(view()).includes('не вернули'), has('Сменить водителя') || has('Назначить водителя')], [true, false]);
+  },
+
+  async сроки(){
+    ui.show(); await calm(); await open('person', {id: 'Игнат'}); await tap('Документы');
+    await tap(button('Записать'));
+    ok('окно срока', !!layer(), true);
+    const было = await state();
+    await tap(all(layer(), '.hb-sheetFoot button').at(-1));
+    const r = posts('due.set').at(-1)[2].args, стало = await state();
+    ok('записан срок этого документа', [r.key.startsWith('person:Игнат:'), /^2027-\d\d-\d\d$/.test(r.date), core(стало) === core(было)], [true, true, false]);
+    await tap('Вернуть'); ok('вернули', core(await state()) === core(было), true);
+    await open('deadlines');
+    ok('в «Сроках» — вышедший первым и красным', [plain(all(view(), '.hb-due')[0]).startsWith('Артём · виза'), /hb-bad/.test(all(view(), '.hb-due')[0].innerHTML)], [true, true]);
+    ok('уехавшего в сроках нет', words(view()).includes('Остап'), false);
+  },
+
+  async уехавшие(){
+    ui.show(); await calm();
+    const where = [];
+    for(const [r, p] of [['home', {}], ['shifts', {}], ['areas', {}], ['people', {}], ['access', {}], ['garage', {}], ['phones', {}], ['items', {}], ['deadlines', {}], ['visas', {}], ['history', {}], ['mileage', {}]]){
+      await open(r, p); if(words(view()).includes('Остап')) where.push(r);
+    }
+    ok('уехавшего не видно ни в одном списке', where, []);
+    await open('car', {id: 'car_6'}); ok('на его машине — «не вернули», без имени', [words(view()).includes('не вернули'), words(view()).includes('Остап')], [true, false]);
+    await open('search', {q: ''}); await put('#hb-query', 'остап');
+    ok('и поиском не находится', words(view()).includes('ничего не нашлось'), true);
+    await put('#hb-query', 'артем'); ok('«е» вместо «ё» находит', words(view()).includes('Артём'), true);
+    await put('#hb-query', '40117'); ok('и номер машины', words(view()).includes('K 40117'), true);
+  },
+
+  async люди(){
+    ui.show(); await calm(); const было = await state();
+    await go('Команда', 'Добавить человека');
+    ok('пять ролей, как в пакете', ['Водитель', 'Оператор', 'Старший оператор', 'Старший', 'Ученик'].filter(r => !all(layer(), 'button').some(b => plain(b).includes(r))), []);
+    await tap('Водитель'); await put('#hb-new-person-name', 'Роман');
+    await go('Выбрать', 'B3'); await tap(all(layer(), '.hb-sheetFoot .hb-btn').at(-1));
+    const s = await state(), p = s.people.find(x => x.name === 'Роман');
+    ok('водитель добавлен в свой район и сразу без входа', [!!p, p && p.area, p && p.link.state, s.people.length], [true, 'B3', 'none', было.people.length + 1]);
+    ok('тут же можно выдать ссылку', has('Выдать ссылку'), true);
+    await open('people'); await go('Добавить человека', 'Водитель'); await put('#hb-new-person-name', 'Роман'); await go('Выбрать', 'B3'); await tap(all(layer(), '.hb-sheetFoot .hb-btn').at(-1));
+    ok('второй с тем же именем — спрашиваем, ничего не записав', [words(layer()).includes('Такое имя уже есть'), posts('person.add').length], [true, 1]);
+    await tap('Изменить имя');
+    ok('форма стоит, как была', [val('#hb-new-person-name'), words(layer()).includes('B3')], ['Роман', true]);
+  },
+
+  async палец(){
+    ui.show(); await calm(); await open('phones'); await tap('Добавить аппарат');
+    const f = field('#hb-modelField'); await tap(f);
+    ok('поле в фокусе, плавающая «Готово» у него снята', [doc.activeElement === f, f.hasAttribute('data-kb-own')], [true, true]);
+    send(f, 'pointerdown'); send(layer().querySelector('.hb-body'), 'click'); await calm();
+    ok('палец опустился на поле, а «click» пришёл мимо — клавиатура стоит', doc.activeElement === f, true);
+    const body = layer().querySelector('.hb-modalHead h2'); send(body, 'pointerdown'); send(body, 'click'); await calm();
+    ok('нажал мимо поля — клавиатура ушла', doc.activeElement === f, false);
+    await close(); LOG.length = 0;
+    await open('person', {id: 'Глеб'}); await tap('Работа');
+    ok('выбор — с откликом', feels(), ['pick']);
+    await tap('Сегодня'); await tap('Сменить район'); ok('окно открылось — с откликом', feels().at(-1), 'open');
+    await close(); await open('finance', {period: 'today'}); await wait(5); await calm();
+    const sum = view().querySelector('.hb-fsum');
+    send(sum, 'pointerdown'); await wait(560);
+    ok('удержали сводку — меню', words(layer()).includes('Закрепить'), true);
+    send(sum, 'pointerup'); send(layer().querySelector('.hb-shade'), 'click'); await calm();
+    ok('отпустили палец — меню стоит', !!layer(), true);
+    await tap('Закрепить'); ok('закрепили — запомнено', [mem['ambar-hub.pin'], Object.keys(mem)], ['1', ['ambar-hub.pin']]);
+  },
+
+  async отчёт(){
+    const d = (await http('GET', '/api/owner/hub/districts?from=2027-03-17&to=2027-03-17')).data;
+    await open('finance', {period: 'today'}); await wait(5); await calm();
+    const t = words(view()).replace(/\s/g, ' ');
+    const sp = n => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    ok('сводка — числа сервера', [t.includes('Чистыми / ' + sp(d.total.net)), t.includes('Валовая / ' + sp(d.total.gross))], [true, true]);
+    ok('пять районов и «без района»', [all(view(), '.hb-fdistrict').length, !!d.lost], [d.districts.length + 1, true]);
+    ok('строки районов складываются в итог', d.districts.reduce((a, x) => a + x.gross, 0) + d.lost.gross, d.total.gross);
+    await tap('Неделя'); await wait(5); await calm();
+    ok('период ушёл на «Обзор»', (star('period').at(-1) || []).slice(1), ['week', ['2027-03-11', '2027-03-17']]);
+    const n = net.calls.filter(c => c[1].includes('/districts?')).at(-1)[1];
+    ok('и спрошен у сервера им же', n, '/api/owner/hub/districts?from=2027-03-11&to=2027-03-17');
+    const heads = () => all(view(), '#hb-forderslist .hb-card').map(c => [words(c).split(' / ')[0], +words(c).split(' / ')[1], all(c, '.hb-forderrow').length]);
+    await open('finance', {period: 'custom', range: ['2027-03-16', '2027-03-16']}); await wait(5); await calm();
+    await tap('Все заказы', all(view(), '.hb-fdistrict')[0]);
+    await wait(5); await calm(); ok('заказы — за тот же прошлый день, счёт — сколько строк', [at(), words(view()).split(' / ')[1], heads()], ['orders', 'B1 · 16 марта 2027', [['Заказы', 1, 1]]]);
+    await open('orders', {area: 'B1', period: 'custom', range: ['2027-03-14', '2027-03-17']}); await wait(5); await calm();
+    ok('за несколько дней — по дням, новые сверху', heads(), [['17 марта', 3, 3], ['16 марта', 1, 1]]);
+    await tap('Доставлены'); ok('отбор — и счёт по нему', heads(), [['17 марта', 2, 2], ['16 марта', 1, 1]]);
+    await open('orders', {area: 'B1'}); await wait(5); await calm(); await tap(all(view(), '.hb-forderrow')[0]);
+    ok('заказ открывается карточкой STAR', star('open').map(x => x[1]), ['order']);
+  },
+
+  async двойное(){
+    ui.show(); await calm(); await open('items'); await go('Добавить', 'Ключи'); await put('#hb-nameField', 'Ключ от склада');
+    const save = all(layer(), '.hb-sheetFoot .hb-btn').at(-1), body = layer();
+    net.slow = 60; send(save, 'pointerdown'); send(save, 'click'); await wait(5);
+    ok('пока пишется, видно, что нажали', [save.getAttribute('aria-busy'), !!root.querySelector('.hb-saving')], ['true', true]);
+    const second = [await tap(save), await tap(save)];
+    send(save, 'click'); ui.back(); await calm(); net.slow = 0;
+    ok('нажали ещё дважды — ушло один раз', [second, posts('item.add').length, (await state()).items.length], [[false, false], 1, 1]);
+  },
+
+  async тихо(){
+    ui.show(); await calm(); await open('phones'); await tap('Добавить аппарат'); await put('#hb-modelField', 'Pixel 8');
+    ok('пока пишем, другой поменял', await other('person.area', {id: 'Артём', area: 'B3'}), 200);
+    await fresh();
+    ok('форма и слова на месте', [!!layer(), val('#hb-modelField')], [true, 'Pixel 8']);
+    await close(); await open('person', {id: 'Артём'}); const where = () => plain(view().querySelector('.hb-top p'));
+    ok('на странице — уже новое', where().includes('B3'), true);
+    await tap('Сменить район'); ok('выбираем, а другой опять поменял', await other('person.area', {id: 'Артём', area: 'B5'}), 200); await fresh();
+    ok('окно выбора стоит', [!!layer(), where().includes('B3')], [true, true]);
+    ui.back(); await wait(260); await calm();
+    ok('закрыли — страница сама показала новое', where().includes('B5'), true);
+    await open('garage'); scroll().scrollTop = 90;
+    ok('машину забрали с другого телефона', await other('car.take', {id: 'car_1', exams: {}}), 200); const was = words(view()); await fresh();
+    ok('перечитал сам — новое на экране, место то же', [at(), words(view()) !== was, scroll().scrollTop], ['garage', true, 90]);
+  },
+};
+};

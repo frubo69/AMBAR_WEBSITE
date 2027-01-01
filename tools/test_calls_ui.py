@@ -266,7 +266,7 @@ def _вход(src):
                  ("функция", "callBadge"), ("функция", "_hap"), ("строка", "const CALL_HAP = "),
                  ("функция", "callsUi"), ("функция", "callShift"), ("функция", "callOpen")),
     "star": (("строка", "let CALL = null;"), ("строка", "let CALLS = null;"), ("строка", "const CALL_SAYS = "),
-             ("строка", "const _cq = id =>"), *РАЗДЕЛ, ("функция", "callInit"), ("функция", "callEvent"),
+             ("строка", "const _cq = id =>"), ("строка", "var HUB = {"), *РАЗДЕЛ, ("функция", "callInit"), ("функция", "callEvent"),
              ("функция", "callBadge"), ("функция", "caSync"), ("строка", "let CA_SCROLL = 0;"), ("функция", "caLock"),
              ("функция", "_hap"), ("строка", "const CALL_HAP = "), ("функция", "callsUi"), ("функция", "callOpen")),
 }

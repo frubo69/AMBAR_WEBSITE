@@ -557,7 +557,7 @@ const out = {};
 })().catch(e => { console.log(JSON.stringify({error: String((e && e.stack) || e), out})); });
 """
 
-НУЖНЫ = {"fbRentPay": (_fn, "function fbRentPay(grp){"), "FB_PAY_T": (_line, "const FB_PAY_T = "), "FB_PAY_RCP": (_line, "const FB_PAY_RCP = "),
+НУЖНЫ = {"fbRentPay": (_fn, "function fbRentPay(grp){"), "fbRootBack": (_line, "function fbRootBack(key, f){"), "FB_PAY_T": (_line, "const FB_PAY_T = "), "FB_PAY_RCP": (_line, "const FB_PAY_RCP = "),
          "fbRentPayPaint": (_fn, "function fbRentPayPaint(force){"), "fbRentPayHtml": (_fn, "function fbRentPayHtml(b){"),
          "fbRpDue": (_fn, "function fbRpDue(l){"), "fbDueDays": (_fn, "function fbDueDays(ymd){"), "fbDueHtml": (_fn, "function fbDueHtml(ymd, to){"),
          "fbLineSub": (_fn, "function fbLineSub(l){"), "fbLeftT": (_fn, "function fbLeftT(n){"), "pluralize": (_fn, "function pluralize(n, one, few, many){"),

@@ -37,7 +37,7 @@ from config_offices import DEFAULT_OPERATORS
 log = logging.getLogger("operator_pos")
 
 OPERATOR_BOT_TOKEN = os.getenv("OPERATOR_BOT_TOKEN", "")
-OPERATOR_IDS = [int(x.strip()) for x in os.getenv("OPERATOR_IDS", "").split(",") if x.strip().isdigit()]
+from op_access import IDS as OPERATOR_IDS       # один список на процесс: вход выдают и ссылкой
 # Тест-режим (config.py): тест-оператор входит в панель, видит и трогает только
 # тест-заказы; тест-водитель — единственный, кому их можно назначить.
 from config import TEST_OPERATOR_IDS, TEST_PERSON
@@ -314,6 +314,13 @@ def require_operator(handler):
             return web.json_response({"error": "invalid initData"}, status=401, headers=CORS_HEADERS)
         uid = user.get("id")
         op_test = False
+        if uid not in OPERATOR_IDS and uid not in TEST_OPERATOR_IDS:
+            # Только что вошёл по ссылке через бота: здесь об этом узнают по кругу,
+            # раз в полминуты, а человек уже открыл панель.
+            try:
+                await _staff_mod.sync()
+            except Exception as e:                           # noqa: BLE001
+                log.warning(f"[pos] список операторов не перечитан: {e}")
         if uid in OPERATOR_IDS:
             # Настоящий оператор. Если он же в списке тестеров, тест-режим
             # включает переключатель панели (заголовок X-Ambar-Test), а не сам

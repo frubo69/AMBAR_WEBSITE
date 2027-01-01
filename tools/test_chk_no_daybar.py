@@ -46,6 +46,7 @@ const page = [
   need(/\nconst CK_ST = \{[\s\S]*?\n\};\n/, 'CK_ST'),
   opt(/\nfunction cklHeadHtml\(d\)\{[\s\S]*?\n\}\n/),
   opt(/\nfunction cklSeen\(d\)\{[\s\S]*?\n\}\n/),
+  opt(/\nfunction cklList\(d\)\{[^\n]*\n/),
   opt(/\nfunction cklKey\(r\)\{[^\n]*\n/),
   need(/\nfunction chkRender\(\)\{[\s\S]*?\n\}\n/, 'chkRender'),
   need(/\nconst CK_ALWAYS = new Set\([^\n]*\n/, 'CK_ALWAYS'),
@@ -59,12 +60,13 @@ const page = [
 const ANSWER = JSON.parse(process.argv[3]);
 const prelude = `
   // classList — вход в чек-лист снимает с раздела оболочку страницы «Кошелька» (15 дек 2026).
-  const els = {}; const document = {getElementById: id => els[id] || (els[id] = {innerHTML: '', id,
+  const els = {}; const document = {querySelector: () => null, getElementById: id => els[id] || (els[id] = {innerHTML: '', id,
     classList: {add(){}, remove(){}, toggle(){}, contains: () => false}})};
   const texts = {}; const _setText = (id, t) => { texts[id] = t; };
   let ACC_BACK = 1, CKL_RETURN = true, ACC_VIEW = '', CKL = null, CKL_CNT = null, CKL_SEQ = 0, _dayDir = 0;
-  let DAY_OFFSET = 5; const MVH = {off: 3}, WH = {off: 2};
+  let DAY_OFFSET = 5; const MVH = {off: 3};
   const cklSkin = () => {}, daySkel = () => {}, loadFail = () => 'не загрузилось', bindDayBars = () => {};
+  const TTR = null, cklTtrTake = () => {}, cklTtrPlace = () => {};   // карточки просьб — tools/test_tetris_ui.py
   const requestAnimationFrame = () => {}, ICO_CHEV = '', Telegram = undefined;
   const dayBarLabels = off => ({имя: off ? 'Вчера' : 'Сегодня', дата: ''});
   const _dayName = d => d, _dayIsoFor = off => 'день-' + off;
@@ -85,7 +87,7 @@ const run = new Function('ANSWER', prelude + page + `
       visas: mid.includes('Отложить до завтра'),
       ownDaySet: typeof ckDaySet !== 'undefined', ownDayBar: typeof ckDayBar !== 'undefined',
       mvh: dayBarHtml('mvhDay'), exp: dayBarHtml('expDay'),
-      off: [dayBarOff({dataset: {day: 'mvh'}}), dayBarOff({dataset: {day: 'wh'}}), dayBarOff({dataset: {day: 'общий'}})],
+      off: [dayBarOff({dataset: {day: 'mvh'}}), dayBarOff({dataset: {day: 'общий'}})],
     };
   })();`);
 run(ANSWER).then(r => console.log(JSON.stringify(r)), e => console.log(JSON.stringify({error: String(e && e.stack || e).slice(0, 400)})));
@@ -144,7 +146,7 @@ def main():
     eq("история перемещений — свой день", ('id="mvhDay"' in (r.get("mvh") or ""), 'data-day="mvh"' in (r.get("mvh") or "")),
        (True, True))
     eq("расходы — общий день", 'data-day="общий"' in (r.get("exp") or ""), True)
-    eq("чей день листает полоса: история, карта, общий", r.get("off"), [3, 2, 5])
+    eq("чей день листает полоса: история, общий", r.get("off"), [3, 5])
 
     print("ИТОГ:", "все прошли" if not FAIL else f"провалено {len(FAIL)}: {FAIL}")
     return 1 if FAIL else 0

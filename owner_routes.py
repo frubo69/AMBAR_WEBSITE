@@ -2459,6 +2459,13 @@ async def handle_staff_gear(request):
     # Реестр в памяти обновляем силой: у обычного sync() есть выдержка в пару
     # секунд, и ответ вернулся бы с прежней отметкой.
     await staff.sync(force=True)
+    if not on:
+        # Аппарат, который числился за ним в «Районах», тоже свободен.
+        try:
+            import hub_ops
+            await hub_ops.phone_flag_off(name, _owner_name(request), request.get("owner_id") or 0)
+        except Exception as e:                   # noqa: BLE001
+            log.warning(f"[staff] аппарат {name} в «Районах» не освобождён: {e}")
     log.info(f"[staff] {name}: наш телефон " + ("на руках" if on else "вернул"))
     return web.json_response(await _staff_payload(), headers=CORS_HEADERS)
 
@@ -6859,24 +6866,41 @@ async def handle_checklist(request):
                     if first else 0})
         rows.append(row)
 
-    # Визы (владелец, 6 окт 2026): строка есть, пока у кого-то срок в ближайшие
-    # две недели или уже вышел. Вышел или три дня — красным, иначе жёлтым.
+    # Сроки и оплаты аренды (владелец, 31 дек 2026: «хаб в котором можно будет
+    # вести учет всего, машин, людей, смен, телефонов виз и всего всего
+    # прочего»). «Сроки» — на месте строки «Визы» (6 окт 2026): визы, документы,
+    # страховка машин, договоры вещей, у каждого своё «напомнить за». Вышел или
+    # три дня — «опаздывает». Набор тот же, что на странице «Сроки» (hub_state).
     # «Отложить до завтра» (владелец, 28 ноя 2026): отметка visas_later на этих
     # рабочих сутках убирает строку до их конца; с новых суток она возвращается
-    # сама, если срок у кого-то всё ещё в зоне. Сами визы и их напоминания
-    # отметка не трогает.
-    if (marks.get("visas_later") or {}).get("done"):
-        визы = []
-    else:
-        try:
-            визы = await _visas_due(day)
-        except Exception as e:                       # noqa: BLE001
-            log.warning(f"[chk] визы не прочитаны: {e}")
-            визы = []
-    if визы:
-        hint = " · ".join(f"{v['name']} {v['until_t']}" for v in визы[:4]) + (f" · ещё {len(визы) - 4}" if len(визы) > 4 else "")
-        row = _chk_row("visas", "Визы", hint, False, now, day, plan, go="visas", n=len(визы))
-        row.update({"state": "late" if any(v["days"] <= 3 for v in визы) else "now", "due": "", "late_min": 0})
+    # сама. Сами сроки и напоминания отметка не трогает.
+    # «Оплаты аренды» — платёж у рентакара один, как в «Финансах»; отложить её
+    # нельзя, зелёная, пока до срока есть время.
+    try:
+        import hub_state
+        книга = await hub_state.load(light=True)
+        сроки = [] if (marks.get("visas_later") or {}).get("done") else hub_state.due(книга, day)
+        аренда = hub_state.bills_due(книга, day)
+    except Exception as e:                       # noqa: BLE001
+        log.warning(f"[chk] сроки и оплаты не прочитаны: {type(e).__name__}: {e}")
+        сроки, аренда = [], []
+    _дм = lambda iso: f"{iso[8:10]}.{iso[5:7]}"                                   # noqa: E731
+    if сроки:
+        слово = lambda r: r["key"] if r["key"] == "Emirates ID" else r["key"].lower()   # noqa: E731
+        hint = " · ".join(f"{r['name']} {слово(r)} {_дм(r['date'])}" for r in сроки[:3]) + (
+            f" · ещё {len(сроки) - 3}" if len(сроки) > 3 else "")
+        row = _chk_row("visas", f"Сроки · {len(сроки)}", hint, False, now, day, plan, go="visas", n=len(сроки))
+        row.update({"state": "late" if сроки[0]["n"] <= 3 else "now", "due": "", "late_min": 0})
+        rows.append(row)
+    if аренда:
+        когда = lambda x: "просрочено" if x["late"] else "сегодня" if x["due"] <= day else _дм(x["due"])   # noqa: E731
+        hint = " · ".join(f"{x['name']} {когда(x)}" for x in аренда[:3]) + (
+            f" · ещё {len(аренда) - 3}" if len(аренда) > 3 else "")
+        row = _chk_row("rents", f"Оплаты аренды · {len(аренда)}", hint, False, now, day, plan, go="rents", n=len(аренда))
+        row.update({"state": "late" if any(x["late"] for x in аренда)
+                    else "now" if any(x["due"] <= day for x in аренда) else "soon", "due": "", "late_min": 0,
+                    # Сами платежи: страница рисует их панелью, по строке на рентакара.
+                    "till": hub_state.plus(day, hub_state.SOON), "bills": аренда})
         rows.append(row)
 
     # Сверка смены (владелец, 9 окт 2026): несовпадения без ответа оператора и
@@ -6963,10 +6987,15 @@ async def handle_geo_unlock(request):
         return web.json_response({"error": "bad_args"}, status=400, headers=CORS_HEADERS)
     u = request.get("owner_user") or {}
     full = (u.get("full_name") or f'{u.get("first_name", "")} {u.get("last_name", "")}').strip()
-    who = staff.display_name(request.get("owner_id"), full)
-    now = datetime.now(timezone.utc)
-    if not await db.geo_lock_clear_name(name, who, now):
+    if not await geo_open(name, staff.display_name(request.get("owner_id"), full)):
         return web.json_response({"error": "not_locked"}, status=409, headers=CORS_HEADERS)
+    return web.json_response({"ok": True, "name": name}, headers=CORS_HEADERS)
+
+
+async def geo_open(name: str, who: str) -> bool:
+    """Снять замок и сказать об этом водителю. False — замка не было."""
+    if not await db.geo_lock_clear_name(name, who, datetime.now(timezone.utc)):
+        return False
     log.info(f"[team] замок снят из панели: {name} — {who}")
     try:
         import geo_watch
@@ -6976,7 +7005,7 @@ async def handle_geo_unlock(request):
                                      f"🔓 *{_md(name)}*: доступ открыт — {_md(who)}")
     except Exception as e:                       # noqa: BLE001
         log.warning(f"[team] после снятия замка: {e}")
-    return web.json_response({"ok": True, "name": name}, headers=CORS_HEADERS)
+    return True
 
 
 @require_owner

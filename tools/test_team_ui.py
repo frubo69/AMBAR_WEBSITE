@@ -342,7 +342,7 @@ def страницы(eq, тексты):
          ("строка", "const CALL_SAYS = "))
 ЗАМОК = (("функция", "caSync"), ("строка", "let CA_SCROLL = 0;"), ("функция", "caLock"))
 КУСКИ = {
-    "star": (*ОБЩЕЕ, *ЗАМОК, ("строка", "const _cq = id =>")),
+    "star": (*ОБЩЕЕ, *ЗАМОК, ("строка", "const _cq = id =>"), ("строка", "var HUB = {")),
     "оператор": (*ОБЩЕЕ, ("строка", "let _callAs = '';"), ("строка", "let _callWanted = false;"), ("строка", "let _teamWanted = false;"),
                  ("строка", "try{ _teamWanted = ")),
     "водитель": (*ОБЩЕЕ, *ЗАМОК, ("строка", "const cel = id =>"), ("строка", "let _callWanted = false;"), ("строка", "let _buzzT = null;"),

@@ -361,7 +361,7 @@ const код = [
   fn1('escS'), fn('pluralize'),
   надо(/\nconst ICO_CHEV *= *'[^\n]*';\n/, 'ICO_CHEV'),
   надо(/\nconst CK_ST = \{[\s\S]*?\n\};\n/, 'CK_ST'),
-  fn('cklHeadHtml'), fn('cklSeen'),
+  fn('cklHeadHtml'), fn('cklSeen'), fn1('cklList'),
   надо(/\nconst CK_ALWAYS = new Set\([^\n]*\);\n/, 'CK_ALWAYS'),
   fn('chkRow'), fn('chkRowAct'), fn1('cklKey'),
   надо(/\nconst CK_GO = \{[\s\S]*?\n\};\n/, 'CK_GO'),
@@ -401,6 +401,7 @@ const document = {getElementById: элемент, querySelector: () => null, que
 const location = {search: ''};
 const Telegram = {WebApp: {HapticFeedback: {impactOccurred(){}, selectionChanged(){}, notificationOccurred(){}}}};
 let ACC_VIEW = 'checklist', ACC_BACK = null, CKL_RETURN = false, CKL = null, CKL_CNT = null, CKL_SEQ = 0, CR_B = null;
+const TTR = null; function cklTtrTake(){} function cklTtrPlace(){}   // карточки просьб — tools/test_tetris_ui.py
 let CRB = {open: false}, CRV = {open: false}, FB_CR = null, FB_CR_AT = 0, CKL_BUSY = false;
 const RPO = {back: false}, SCAN = {stop(){}};
 const FB = {months: {}, at: {}};

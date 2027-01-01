@@ -39,7 +39,7 @@ SUPPORT_BOT_TOKEN  = os.getenv("SUPPORT_BOT_TOKEN", "")
 # signs requests to /api/owner/*. Kept in .env, never in code.
 OWNER_BOT_TOKEN    = os.getenv("AMBAR_OWNER_BOT_TOKEN", "")
 WEBAPP_URL         = os.getenv("WEBAPP_URL", "https://ambar-delivery.com/")
-OPERATOR_IDS       = [int(x.strip()) for x in os.getenv("OPERATOR_IDS", "").split(",") if x.strip().isdigit()]
+from op_access import IDS as OPERATOR_IDS                 # один список на процесс: вход выдают и ссылкой
 PORT               = int(os.getenv("WEBAPP_PORT", "8080"))
 HOST               = os.getenv("WEBAPP_HOST", "127.0.0.1")
 STATIC_DIR         = Path(__file__).parent
@@ -3114,6 +3114,13 @@ def build_app() -> web.Application:
         app_routes.setup(app, _sys.modules[__name__])
     except Exception as e:
         _setup_failed("app", e)
+
+    # «Районы» в STAR: люди, машины, телефоны, сроки, аренда, вход в приложения.
+    try:
+        import hub_routes
+        hub_routes.setup(app)
+    except Exception as e:
+        _setup_failed("hub", e)
 
     # Комната на двоих: своя ссылка, свой сокет, ничего амбаровского.
     try:

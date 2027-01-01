@@ -73,6 +73,8 @@ const page = [
   need(/\nconst CK_ALWAYS = new Set\([^\n]*\n/, 'CK_ALWAYS'),
   need(/\nfunction chkRow\(r, i\)\{[\s\S]*?\n\}\n/, 'chkRow'),
   need(/\nfunction chkRowAct\(r\)\{[\s\S]*?\n\}\n/, 'chkRowAct'),
+  need(/\nconst CKL_TTR = [\s\S]*?\n(?=\/\/ «Отложить до завтра» на карточке виз)/, 'карточки просьб'),   // сами карточки — tools/test_tetris_ui.py
+  need(/\nfunction cklList\(d\)\{[^\n]*\n/, 'cklList'),
   need(/\nasync function chkVisasLater\(\)\{[\s\S]*?\n\}\n/, 'chkVisasLater'),
   opt(/\nconst CKL_LIVE_MS = [\s\S]*?\n(?=\/\/ Каждая строка ведёт туда)/),
 ].join('\n');
@@ -100,6 +102,7 @@ class El {
   constructor(tag){ this.nodeType = 1; this.tag = tag.toLowerCase(); this.nodeName = this.tag.toUpperCase();
     this.parentNode = null; this.attrs = new Map(); this.childNodes = []; }
   get id(){ return this.attrs.get('id') || ''; }
+  set id(v){ this.attrs.set('id', String(v)); }
   get className(){ return this.attrs.get('class') || ''; }
   get attributes(){ return [...this.attrs].map(([name, value]) => ({name, value})); }
   getAttribute(n){ return this.attrs.has(n) ? this.attrs.get(n) : null; }
@@ -607,7 +610,7 @@ def main():
     eq("визы: карточка уходит сразу", g("visasLocal"), [False, "0/8"])
     eq("визы: ответ, начатый до отметки, карточку не возвращает", g("visasStale"), [1, False])
     eq("визы: пока отметка едет, фоновое чтение не начинается", g("visasBusy"), [0, False])
-    eq("визы: отметка дошла — чтение идёт снова", g("visasAfter"), [1, 1, False, "0/8", "Визы отложены до завтра"])
+    eq("визы: отметка дошла — чтение идёт снова", g("visasAfter"), [1, 1, False, "0/8", "Сроки отложены до завтра"])
     eq("визы: сервер не принял — карточка на месте", g("visasFail"), ["Не удалось отложить", True, 1])
     eq("визы: после отказа чтение не застряло", g("visasFailTick"), 1)
     eq("свёрнуто десять минут — ни запроса; вернулись — читаем сразу", g("wake"), [0, 1, "1/8"])
@@ -660,7 +663,7 @@ def main():
     eq("и после неё уходящих нет, классы сняты", g("calmDone"), [0, 0, 8])
     eq("браузер без анимаций: строки меняются сразу", g("noWaapi"), [0, 0, 0, ПОСЛЕ_Б])
     eq("на время движения строка обрезана по высоте и нажатий не принимает",
-       ".ck-r.ck-in,.ck-r.ck-out{overflow:hidden;pointer-events:none}" in src, True)
+       ".ck-r.ck-in,.ck-r.ck-out,.ck-pays.ck-in,.ck-pays.ck-out{overflow:hidden;pointer-events:none}" in src, True)
     правила = re.findall(r"^[^\n{}]*\.ck-dot[^\n{}]*\{[^}]*\}", src, re.M)
     eq("квадрат меняет цвет сразу: перехода между красным и зелёным нет",
        (len(правила) > 0, [п[:40] for п in правила if "transition" in п]), (True, []))

@@ -166,6 +166,7 @@ const navFlow = () => false, navGo = () => {}, accClose = () => зов.push('acc
 const _setText = (id, t) => { узел(id).textContent = t; };
 const cklSkin = on => { узел('accOv').classList.toggle('ckl-bar', !!on); };
 const daySkel = () => {}, loadFail = () => 'сбой';
+const TTR = null, cklTtrTake = () => {};   // карточки просьб — tools/test_tetris_ui.py
 const cklMark = c => зов.push('cklMark');
 const chkRender = () => { узел('accMid').innerHTML = cklSeen(CKL).map((r, i) => chkRow(r, i)).join(''); };
 `;

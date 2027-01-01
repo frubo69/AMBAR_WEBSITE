@@ -306,6 +306,9 @@ async function из_чеклиста(){
   п('З плитки — только карты гугла', [к2.картинки.length > 0, к2.картинки.every(x => /^https:\/\/mt[0-3]\.google\.com\//.test(x))]);
   const лёг = await лок('star', {агент: 'Mozilla/5.0 (Linux; Android 11)', гигабайт: 3}); п('З слабый андроид — облегчённое стекло', лёг.$('#ambar-locator').classList.contains('is-lite')); const айф = await лок('star'); п('З айфон — обычное', айф.$('#ambar-locator').classList.contains('is-lite'));
   const esc = await лок('star'); await esc.открой('Артём'); esc.клавиша('Escape', esc.хозяин); await esc.идут(900); п('З Escape — на шаг назад', esc.вид());
+  // под локатором своя страница («Районы») и свой Escape: её шага быть не должно, где бы ни стоял фокус
+  let чужих = 0; esc.doc.addEventListener('keydown', e => { if(e.key === 'Escape') чужих++; }); await esc.открой('Артём'); esc.клавиша('Escape', esc.хозяин); await esc.идут(900); const изнутри = [esc.вид(), чужих];
+  await esc.открой('Артём'); esc.хозяин.shadowRoot.activeElement?.blur(); esc.клавиша('Escape'); await esc.идут(900); п('З Escape — шаг один, страница под локатором его не слышит', [изнутри, [esc.вид(), чужих]]);
   const тихо = await лок('star', {медиа: ['reduce']}); await тихо.открой('Артём'); await тихо.назад(); п('З «уменьшение движения» — те же шаги', [тихо.вид(), тихо.ошибки]);
   п('З ошибок нет', [м.ошибки, н.ошибки, б.ошибки, к.ошибки, к2.ошибки, лёг.ошибки]);
 }
@@ -366,7 +369,7 @@ async function карта(){
 // ── страницы: настоящие whereOpen и whereClose ──
 async function страницы(){
   for(const роль of ['star', 'oper']){
-    const star = роль === 'star', ов = star ? '#whOv' : '#whereOv', м = страница({начало: НАЧАЛО, тело: `<button id="from"></button><button id="hdrMore"></button><div id="${ов.slice(1)}"></div>`, размеры: {'.lc-slide': [392, 52], '.lc-knob': [44, 44, 4, 4], '#from': [60, 40, 20, 700]}});
+    const star = роль === 'star', ов = star ? '#whOv' : '#whereOv', м = страница({начало: НАЧАЛО, тело: `<button id="from"></button><button id="hdrMore"></button><div id="ambar-hub"><button class="hb-locator"></button></div><div id="${ов.slice(1)}"></div>`, размеры: {'.lc-slide': [392, 52], '.lc-knob': [44, 44, 4, 4], '#from': [60, 40, 20, 700], '.hb-locator': [412, 120, 14, 90]}});
     const ушло = [], доска = []; место = 0; const люди = {drivers: [водитель('Артём', 'B1', 'Первый'), водитель('Борис', 'B1', 'Первый', {mode: ПРОСИТ()})], day: '2026-12-31'};
     const сеть = (путь, o = {}) => { ушло.push([o.method || 'GET', путь, o.params || o.body || {}]); return Promise.resolve(копия(/route/.test(путь) ? ДЕНЬ() : /where$/.test(путь) ? люди : {ok: true, mode: режим({rev: 9, period: 'п4'}), tetris: {open: [1], closed: [2]}})); };
     Object.assign(м.ctx, {HIDE: false, PANIC: false, curOp: 'Олеся', ownerApi: {ownerFetch: сеть}, opApi: {opFetch: сеть}, $: id => м.$('#' + id), showOv: id => м.$('#' + id).classList.add('show'), hideOv: id => м.$('#' + id).classList.remove('show'), TTR: {put: (...a) => доска.push(a), next: () => 77}});
@@ -380,7 +383,13 @@ async function страницы(){
     п(`К ${роль}: ввести — водитель, да, прежний ключ`, ушло.filter(x => x[0] === 'POST')); п(`К ${роль}: свежие просьбы — странице`, доска); ушло.length = 0;
     await нажать('#back'); м.тап(строка('Борис')); await м.идут(900); await нажать('[data-decision="lift"]'); п(`К ${роль}: ответ на просьбу`, ушло.filter(x => x[0] === 'POST'));
     м.исполнить('whereClose(); whereClose()'); п(`К ${роль}: закрыт страницей — не осталось ничего`, [вид(), м.дел()]);
-    if(star){ открыть('Борис'); await м.идут(1500); п('К star: из чек-листа — сразу его карточка', [т().querySelector('#phone').dataset.view, т().querySelector('.lc-focus').textContent]); м.исполнить('whereClose()'); }
+    if(star){ открыть('Борис'); await м.идут(1500); п('К star: из чек-листа — сразу его карточка', [т().querySelector('#phone').dataset.view, т().querySelector('.lc-focus').textContent]); м.исполнить('whereClose()');
+      // пока локатор открыт, «Районы» под ним рисуют себя заново: складывается он в их новую кнопку, туда же и фокус
+      const кнопка = () => м.$('#ambar-hub .hb-locator'), складка = () => м.движения.filter(д => д.el.id === 'stage').at(-1).кадры.map(к => к.clipPath || '').at(-1);
+      const закрыть = async () => { await нажать('#back'); await м.идут(600); return [м.$$('.ambar-loc').length, складка(), м.doc.activeElement === кнопка()]; };
+      м.исполнить(`whereOpen('', document.querySelector('#ambar-hub .hb-locator'))`); await м.идут(900); const та = await закрыть();
+      м.исполнить(`whereOpen('', document.querySelector('#ambar-hub .hb-locator'))`); await м.идут(900); м.$('#ambar-hub').innerHTML = '<button class="hb-locator"></button>'; п('К star: «Районы» под локатором перерисовались — складывается в новую кнопку', [та, await закрыть()]);
+      м.$('#ambar-hub').insertAdjacentHTML('beforebegin', '<button id="row"></button>'); м.исполнить(`whereOpen('Борис', document.querySelector('#row'))`); await м.идут(1500); м.$('#row').remove(); кнопка().blur(); п('К star: строки чек-листа уже нет — на «Районы» не уводит', await закрыть()); }
     else { м.doc.body.classList.add('light'); открыть(); await м.идут(900); const было = т().querySelector('#phone').dataset.theme; м.doc.body.classList.remove('light'); м.исполнить('LOC.theme()'); п('К oper: тема — со страницы', [было, т().querySelector('#phone').dataset.theme]); м.исполнить('whereClose()'); }
     п(`К ${роль}: ошибок нет`, м.ошибки);
   }

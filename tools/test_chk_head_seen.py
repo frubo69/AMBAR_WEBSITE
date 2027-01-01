@@ -62,6 +62,7 @@ const код = [
   надо(/\nconst CK_ST = \{[\s\S]*?\n\};\n/, 'CK_ST'),
   надо(/\nfunction cklHeadHtml\(d\)\{[\s\S]*?\n\}\n/, 'cklHeadHtml'),
   надо(/\nfunction cklSeen\(d\)\{[\s\S]*?\n\}\n/, 'cklSeen'),
+  надо(/\nfunction cklList\(d\)\{[^\n]*\n/, 'cklList'),
   надо(/\nfunction chkRender\(\)\{[\s\S]*?\n\}\n/, 'chkRender'),
   надо(/\nconst CK_ALWAYS = new Set\([^\n]*\n/, 'CK_ALWAYS'),
   надо(/\nfunction chkRow\(r, i\)\{[\s\S]*?\n\}\n/, 'chkRow'),
@@ -72,10 +73,10 @@ const код = [
 if(нет.length){ console.log(JSON.stringify({error: 'на странице нет: ' + нет.join(', ')})); process.exit(0); }
 
 const mid = {innerHTML: ''};
-const ENV = {document: {getElementById: id => id === 'accMid' ? mid : {innerHTML: '', textContent: ''}}, _setText: () => {}};
+const ENV = {document: {querySelector: () => null, getElementById: id => id === 'accMid' ? mid : {innerHTML: '', textContent: ''}}, _setText: () => {}};
 let page;
 try{
-  page = new Function('ENV', 'let CKL = null; const document = ENV.document, _setText = ENV._setText;\n' + код +
+  page = new Function('ENV', 'let CKL = null; const document = ENV.document, _setText = ENV._setText, TTR = null, cklTtrPlace = () => {};\n' + код +
     '\nreturn {draw: d => { CKL = d; chkRender(); }};')(ENV);
 }catch(e){ console.log(JSON.stringify({error: String(e && e.stack || e).slice(0, 400)})); process.exit(0); }
 

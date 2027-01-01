@@ -228,7 +228,7 @@ def _operator_names() -> set:
     s = _senior_name()
     if s:
         out.add(s)
-    return out
+    return out | {n for n in staff.NEW_OPERATORS if n in staff.OPERATOR_BY_ID.values() or n in {x["name"] for x in staff.SENIOR_BY_TG.values()}}
 
 
 def _all_drivers() -> list:

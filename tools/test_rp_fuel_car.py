@@ -144,6 +144,7 @@ def приложение():
     блок = re.search(r"function fbIsFuel\(l\)\{.*?\n(?=// Открытая страница расхода — статья или аренда)", src, re.S)
     части = {"машины": блок.group(0) if блок else None,
              "статья": _fn(src, "function fbLinePay(id, who, car, st){"),
+             "назад, когда открыли из «Районов»": "".join(re.findall(r"^function fbRootBack\(key, f\)\{.*\}\n", src, re.M)),
              "плитки": _fn(src, "function fbRpSections(b){"),
              "строка истории": _fn(src, "function fbHistRow(e){"),
              "чем платили": (_fn(src, "function fbPayWayT(e){") or "") + (_fn(src, "function fbPayBtn(e){") or "") or None,
@@ -248,7 +249,7 @@ const walAed = v => v, fmtUsdt = v => v;
   out.sentNoList = SENT.map(b => [b.line, 'car' in b]); SENT.length = 0;
   console.log(JSON.stringify(out));
 })();
-""" % "\n".join(части[k] for k in ("кому", "поля", "плитки", "статья", "машины", "строка истории", "чем платили", "история", "запись",
+""" % "\n".join(части[k] for k in ("кому", "поля", "плитки", "назад, когда открыли из «Районов»", "статья", "машины", "строка истории", "чем платили", "история", "запись",
                                    "запись с вопросами сервера"))
     with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
         f.write(js)

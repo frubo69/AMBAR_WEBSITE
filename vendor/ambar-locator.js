@@ -2816,19 +2816,20 @@ for(const el of [tools,$('back')]){
  for(const event of ['pointerup','pointercancel','blur'])on(window,event,()=>el.classList.remove('lc-press'));
 }
 let keys=false;
-on(window,'pointerdown',()=>{keys=false},true);
-on(window,'keydown',e=>{
- keys=true;
- if(e.target!==host&&e.target!==document.body)return;
+on(window,'pointerdown',()=>{keys=false},{capture:true});
+// «Назад» с клавиш — шаг только здесь: страница под локатором своего шага не делает
+function press(e){
  // Поверх может стоять чужой экран (звонок): его клавиши не наши
  const r=host.getBoundingClientRect(),over=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
  if(over&&over!==host)return;
- if(e.key==='Escape'){e.preventDefault();back()}
+ if(e.key==='Escape'){e.preventDefault();e.stopPropagation();back()}
  if(e.key!=='Tab')return;
  const list=stops(),at=shadow.activeElement,i=list.indexOf(at);
  if(!list.length||(i<0?at&&(at!==phone||!e.shiftKey):i!==(e.shiftKey?0:list.length-1)))return;
  e.preventDefault();focusOn(list.at(e.shiftKey?-1:0));
-});
+}
+on(host,'keydown',press);
+on(window,'keydown',e=>{keys=true;if(e.target===document.body)press(e)},{capture:true});
 
 /* ── сервер ── */
 const limit=promise=>new Promise((ok,no)=>{
@@ -2955,8 +2956,9 @@ function theme(){
  ui.light=!ui.light;style();put(pos);map.update('layer');
 }
 // Экран растёт из того, что нажали, и туда же складывается
+const caller=()=>typeof o.from==='function'?o.from():o.from;
 function cutout(){
- const r=o.from?.isConnected&&o.from.getBoundingClientRect(),base=host.getBoundingClientRect();
+ const from=caller(),r=from?.isConnected&&from.getBoundingClientRect(),base=host.getBoundingClientRect();
  if(!r||!r.width||r.bottom<base.top||r.top>base.bottom)return null;
  return 'inset('+[r.top-base.top,base.right-r.right,base.bottom-r.bottom,r.left-base.left].map(n=>px(Math.max(0,n))).join(' ')+' round 20px)';
 }
@@ -2982,7 +2984,7 @@ function close(){
  watcher.disconnect();life.abort();modeControl?.destroy();rt.destroy();map.destroy();modes.destroy();
  const inside=!!shadow.activeElement;
  people=[];book.clear();routes.clear();receipts.clear();host.remove();
- const from=o.from;
+ const from=caller();
  if(inside&&from?.isConnected){
   from.focus?.({preventScroll:true});
   // Закрыли пальцем: рамка фокуса на кнопке не нужна

@@ -3542,6 +3542,8 @@ async def handle_budget_set(request):
             n = await db.cars_rent_rename(was, name)
             if n:
                 log.info(f"[fin] рент «{was}» → «{name}»: машин {n}")
+            import hub_ops
+            await hub_ops.rent_renamed(was, name)     # контакты и договоры рентакара в «Районах»
         except Exception as e:                    # noqa: BLE001
             log.warning(f"[fin] машины рента не переименованы: {e}")
     onward = []

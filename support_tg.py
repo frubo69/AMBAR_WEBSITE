@@ -46,7 +46,8 @@ def support_token() -> str:
 
 
 def operator_ids() -> list:
-    return [int(x) for x in os.getenv("OPERATOR_IDS", "").split(",") if x.strip().isdigit()]
+    import op_access
+    return op_access.ids()
 
 
 async def call(token: str, method: str, payload: dict | None = None, photo: Path | None = None) -> dict:

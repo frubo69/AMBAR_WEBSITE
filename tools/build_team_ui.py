@@ -948,6 +948,32 @@ SWAPS = {
     ],
 }
 
+# Те, кто у нас работает, зовутся «Команда» — ни «сотрудник», ни «работник», ни «персонал» (владелец, 1 янв 2027).
+# Идут после замен выше: «chat.role» оставляет запасную подпись пакета, меняет её эта.
+WORDS = {
+    "account": [
+        ("account.team-code", "Код сотрудника · '+esc(code)+'</small>'", "Код в команде · '+esc(code)+'</small>'", 1),
+        ("account.team-copy", "Скопировать код сотрудника · ", "Скопировать код · ", 1),
+    ],
+    "profile": [
+        ("profile.team-code", "line('staffCode','Код сотрудника',code)", "line('staffCode','Код в команде',code)", 1),
+        ("profile.team-label", "'aria-label','Профиль сотрудника'", "'aria-label','Профиль'", 1),
+    ],
+    "folders": [
+        ("folders.team-find", 'placeholder="Чаты и сотрудники" aria-label="Поиск чатов и сотрудников"',
+         'placeholder="Чаты и команда" aria-label="Поиск по чатам и команде"', 1),
+        ("folders.team-head", "<h3>Сотрудники</h3>", "<h3>Команда</h3>", 1),
+    ],
+    "chat": [
+        ("chat.team-role", "names[u?.role]||'Сотрудник'", "names[u?.role]||'В команде'", 1),
+        ("chat.team-name", "{id:u,name:'Сотрудник'}", "{id:u,name:'Кто-то из команды'}", 1),
+        ("chat.team-find", 'aria-label="Найти сотрудника"', 'aria-label="Поиск по команде"', 1),
+        ("chat.team-all", "'Все сотрудники уже в группе'", "'Вся команда уже в группе'", 1),
+    ],
+}
+for _file, _rows in WORDS.items():
+    SWAPS[_file] = SWAPS.get(_file, []) + _rows
+
 # Чего в продукте быть не должно: слова стенда и прямые обращения, которые связка заменила.
 LEFT_JS = ("локальном стенде", "document.activeElement", "document.elementFromPoint", "navigator.clipboard.writeText(value)",
            "20 МБ", "Откройте раздел заново", "по HTTPS", "AMBAR_DEMO", "wireDemo", "sample-voice", "people.webp",

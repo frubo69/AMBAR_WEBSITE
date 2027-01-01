@@ -25,7 +25,7 @@
 <script src="/vendor/ambar-play.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-desk.css?v=1">
 <script src="/vendor/ambar-desk.js?v=1"></script>
-<script src="/vendor/ambar-locator.js?v=1"></script>
+<script src="/vendor/ambar-locator.js?v=2"></script>
 <script>window.AmbarPlay||document.write('<scr'+'ipt src="/vendor/ambar-play.js?v=1&r='+Date.now()+'"><\/scr'+'ipt>')</script>
 <script src="api.js"></script>
 <script src="order.js?v=10"></script>
@@ -36,8 +36,8 @@
 <script src="extra.js?v=2" defer></script>
 <script src="book.js?v=1" defer></script>
 <script src="/vendor/ambar-call.js?v=79"></script>
-<script src="/vendor/ambar-calls-ui.js?v=4"></script>
-<script src="/vendor/ambar-team.js?v=11"></script>
+<script src="/vendor/ambar-calls-ui.js?v=5"></script>
+<script src="/vendor/ambar-team.js?v=12"></script>
 <script src="/vendor/ambar-kb.js?v=4"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <script src="/vendor/ambar-support.js?v=5"></script>
@@ -4952,7 +4952,7 @@ function shiftPaint(){
     // 2026): человек вышел позже, кого-то отпустили — это обычный ход дня, а
     // не повод закрывать район и открывать заново.
     const crewBtn = x.closed ? '' : `<button class="sh-crew-b"
-        onclick="shCrewOpen('${x.district}')">Бригада</button>`;
+        onclick="shCrewOpen('${x.district}')">Команда</button>`;
     // Водители — отдельной строкой во всю ширину, под кнопками: рядом с ними
     // на имя и время не хватало места, и время обрезалось.
     const rc = reconLine(x.district);
@@ -5003,7 +5003,7 @@ function shiftOpenRow(x){
     ${!names.length ? ''
       : `<div class="sh-note">${anyOn
           ? (left ? `Без отметки: ${left} — они останутся дома` : 'Отмечены все')
-          : 'Отметьте хотя бы одного — без бригады смену не открыть'}</div>`}
+          : 'Отметьте хотя бы одного — без команды смену не открыть'}</div>`}
     <button class="sh-go wide" ${anyOn ? '' : 'disabled'}
       onclick="shiftDoOpen('${x.district}')">Открыть смену</button>
   </div>`;
@@ -5029,7 +5029,7 @@ function shCrewPaint(){
   const crew = x.crew || {}, cs = x.crew_shift || {};
   const names = x.drivers || [];
   const on = names.filter(n => crew[n] === true).length;
-  $('shCrewSheet').innerHTML = `<div class="t sh-t"><span>Бригада · ${_esc(x.code)} ${_esc(x.name)}</span>
+  $('shCrewSheet').innerHTML = `<div class="t sh-t"><span>Команда · ${_esc(x.code)} ${_esc(x.name)}</span>
       <button class="oc-x" onclick="shCrewHide()" aria-label="Закрыть"><svg viewBox="0 0 24 24" width="15" height="15"
         fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="s">на смене ${on} ${plural(on,'водитель','водителя','водителей')} · меняйте сколько нужно</div>

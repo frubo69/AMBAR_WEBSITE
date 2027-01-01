@@ -981,14 +981,14 @@ function resetPayView(){
  }
 }
 function payActions(){
- const search=B('paySearch','pr-magnify',I('search',19),'Найти сотрудника');
- const add=B('new:pay','pr-new',I('plus',17)+'Добавить','Добавить человека','aria-expanded="false"');
+ const search=B('paySearch','pr-magnify',I('search',19),'Поиск по команде');
+ const add=B('new:pay','pr-new',I('plus',17)+'Добавить','Добавить в команду','aria-expanded="false"');
  return '<div class="pr-actions">'+search+add+'</div>';
 }
 function paySearchHeader(){
  return `<div class="pr-search" role="search">${I('search',18)}
  <input type="text" enterkeyhint="search" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="100"
-  aria-label="Поиск сотрудников" placeholder="Имя, роль или район" value="${esc(pr.query)}">
+  aria-label="Поиск по команде" placeholder="Имя, роль или район" value="${esc(pr.query)}">
  ${B('clearSearch','pr-clear',I('x',16),'Очистить поиск',pr.query?'':'hidden')}</div>${B('closeSearch','pr-cancel','Отмена')}`;
 }
 function payMatches(rows,query){
@@ -1044,14 +1044,14 @@ const payTeamMark=`<svg class="pr-team" viewBox="0 0 38 28" fill="none" stroke="
 function payRoster(){
  const staff=staffList(),rows=payMatches(staff,pr.query);
  if(!rows.length){
-  const message=staff.length?'Никого не нашли':'Пока нет сотрудников';
+  const message=staff.length?'Никого не нашли':'В команде пока никого нет';
   const hint=staff.length?'Проверьте имя, роль или район':'Нажмите «Добавить», чтобы указать имя и оклад';
   return `<div class="pr-empty">${I(staff.length?'search-x':'users-round',30)}<h2>${message}</h2>${note(hint)}</div>`;
  }
  const fund=totals('pay').plan;
  const roleIds=roles.map((_,r)=>r).filter(r=>rows.some(x=>x.role===r));
  const allClosed=roleIds.every(r=>pr.closed.has(r));
- const label=pr.searching&&pr.query.trim()?'Найдено '+rows.length+' из '+staff.length:'Сотрудники';
+ const label=pr.searching&&pr.query.trim()?'Найдено '+rows.length+' из '+staff.length:'Команда';
  const count=pr.searching&&pr.query.trim()?'':'<span class="pr-total">'+staff.length+'</span>';
  const toggle=roleIds.length>1&&!pr.searching?B('payFold','pr-toggle',
   '<span>'+(allClosed?'Развернуть все':'Свернуть все')+'</span>'+I('chevrons-up',16),'','aria-expanded="'+!allClosed+'"'):'';
@@ -1312,7 +1312,7 @@ function closeSalary(saved){
  if(!row||removing){
   main.scrollTop=scroll;
   (q('.pr-search input',head)||q('.pr-toggle',main)||q('.pr-title',main)||q('.pr-new',head))?.focus({preventScroll:true});
-  if(saved&&removing)notify('Сотрудник убран из зарплат');
+  if(saved&&removing)notify('Убрано из зарплат');
   return;
  }
  const button=q('.ab-employee',row);
@@ -1344,13 +1344,13 @@ function closeSalary(saved){
 function personFields(){
  return `<div class="pn-card">
   <div class="pn-top">
-   <h2 id="ab-sheet-title">Новый сотрудник</h2>
+   <h2 id="ab-sheet-title">Новый в команде</h2>
    ${B('close','pn-close',I('plus',19),'Отменить добавление')}
   </div>
   <form class="pn-body" novalidate>
    <label class="pn-name">
     <span class="ab-avatar" aria-hidden="true">${I('user-round',17)}<span></span></span>
-    <input name="title" aria-label="Имя" placeholder="Имя сотрудника" maxlength="70" autocomplete="off" autocapitalize="words" enterkeyhint="next">
+    <input name="title" aria-label="Имя" placeholder="Введите имя" maxlength="70" autocomplete="off" autocapitalize="words" enterkeyhint="next">
    </label>
    <div class="pn-pickers">${personPickers()}</div>
    <div class="pn-pay">
@@ -2532,7 +2532,7 @@ function dueMeta(id,x){
 function dueDetail(){
  const g=breakdown().find(r=>r.id===page.slice(4));
  if(!g)return panel('','<div class="ab-empty">Остатка нет</div>');
- const title=({pay:'Сотрудники',office:'Платежи',reserve:'Билдинги'})[g.id]||'По статьям';
+ const title=({pay:'Команда',office:'Платежи',reserve:'Билдинги'})[g.id]||'По статьям';
  const summary=g.id==='reserve'?
   panel('',`<div class="ab-funds" style="--major:${sizeFor(g.value,6.7)}"><div class="ab-remainder"><span>Отложить до конца месяца</span>${N(g.value,'AED','ab-gold')}</div></div>${I('calendar-clock',32)}`,'','ab-hero rem-reserve'):
   categorySummary(g.id,dueValues(g));
@@ -2877,8 +2877,8 @@ function paintForm(){
   return present('Порядок в группе',`<div class="ab-prompt">${esc(x.title)}${note(roles[x.role])}</div><div class="ab-pair">${move(-1,'Выше') }${move(1,'Ниже')}</div>`+B('close','ab-primary','Готово'))
  }
  const isNew=kind==='new',staff=x.group==='pay', standalone=x.group==='single';
- const title=isNew?({office:'Добавить билдинг',ads:'Добавить рекламу',pay:'Добавить человека',rent:'Добавить ренткар',single:'Добавить раздел'})[key]:x.title;
- let fields=isNew?inputField(staff?'Имя':'Название','title',staff?'Имя сотрудника':'Введите название'):'';
+ const title=isNew?({office:'Добавить билдинг',ads:'Добавить рекламу',pay:'Добавить в команду',rent:'Добавить ренткар',single:'Добавить раздел'})[key]:x.title;
+ let fields=isNew?inputField(staff?'Имя':'Название','title',staff?'Введите имя':'Введите название'):'';
  if(isNew&&staff){
   fields+=choice('Роль',roles,'role');if(x.role===3)fields+=choice('Район',districts.map((d,i)=>active().districts[i].code+' · '+d),'district')
  }

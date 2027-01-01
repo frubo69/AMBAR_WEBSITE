@@ -871,7 +871,7 @@ async def _picked(room: dict, me: dict, ids) -> list:
 def _reaches(r: dict):
     """Уволенному или уехавшему не пишем: доступа у него нет, он не прочтёт."""
     need(not r.get("pair") or all(ACTIVE(key_of(m["u"])) for m in r["members"]), 409,
-         "Сотрудник сейчас не работает")
+         "Сейчас не в команде")
 
 
 def _key(*parts) -> str:
@@ -1119,7 +1119,7 @@ async def _add(fx: "Fx", who: Who, r: dict, users):
         if uid == who.id or member(r, uid):
             continue
         d = _PEOPLE.get(uid)
-        need(d and uid in who.sees and ACTIVE(d["key"]), 403, "Требуется активный профиль сотрудника")
+        need(d and uid in who.sees and ACTIVE(d["key"]), 403, "Требуется активный профиль в команде")
         rest = [i for i in r.get("invites") or [] if i["u"] != uid]
         if PROTECTED(d["key"]):
             if not any(i["u"] == uid and i["from"] == who.id for i in r.get("invites") or []):
@@ -1144,7 +1144,7 @@ async def _direct(who: Who, user) -> tuple[str, dict]:
             await _save(r, "members")
         return r["_id"], r
     d = _PEOPLE.get(user)
-    need(d and user in who.sees and ACTIVE(d["key"]), 403, "Требуется активный профиль сотрудника")
+    need(d and user in who.sees and ACTIVE(d["key"]), 403, "Требуется активный профиль в команде")
     r = {"_id": token(), "pair": pair, "at": now(), "arch": 0, "pins": [], "invites": [], "lastAt": 0,
          "members": [_new_member(who.id, 0), _new_member(user, 0)]}
     await x.team_rooms.insert_one(r)
@@ -1408,7 +1408,7 @@ async def _edit_contact(who: Who, p: dict):
     d = _PEOPLE.get(target)
     seen = d and (target in who.sees or await x.team_rooms.find_one(
         {"$and": [{"members.u": who.id}, {"members.u": target}]}, {"_id": 1}))
-    need(seen, 404, "Сотрудник не найден")
+    need(seen, 404, "Нет в команде")
     first = checked(p.get("first"), 64, optional=True)
     last = checked(p.get("last"), 64, optional=True)
     note = checked(p.get("note"), 500, optional=True)

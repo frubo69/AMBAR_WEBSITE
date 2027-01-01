@@ -1612,12 +1612,12 @@ function dialog(){
  case 'manage':{
    if(!staff())return ''
    const mine=t.agent===me
-   const more=op()?(mine?list([['transfer','swap','Передать коллеге'],['note','doc','Заметка для команды',t.note?'Есть заметка':'Клиент её не увидит']])+(t.phase==='done'?action('reopen','reset','Возобновить'):(t.canResolve===false||t.wait!=null||t.deliveryIssue||t.call?'<p>Чтобы закрыть вопрос, сначала ответьте клиенту и обработайте активные заявки.</p>':action('resolve','circle','Отметить решённым'))):action(t.agent?'take':'claim','headset',t.agent?'Принять у коллеги':'Взять обращение')):''
+   const more=op()?(mine?list([['transfer','swap','Передать оператору'],['note','doc','Заметка для команды',t.note?'Есть заметка':'Клиент её не увидит']])+(t.phase==='done'?action('reopen','reset','Возобновить'):(t.canResolve===false||t.wait!=null||t.deliveryIssue||t.call?'<p>Чтобы закрыть вопрос, сначала ответьте клиенту и обработайте активные заявки.</p>':action('resolve','circle','Отметить решённым'))):action(t.agent?'take':'claim','headset',t.agent?'Принять у оператора':'Взять обращение')):''
    return book.people.menu(t,hostActions(t)+more)
  }
  case 'take':return sheet('Принять обращение?',`<p>Сейчас отвечает ${esc(t.agent)}. После передачи вы станете ответственным.</p>`+btnMain('claim','Принять'))
- case 'transfer':return sheet('Передать коллеге',staffList(t))
- case 'note':return sheet('Заметка для команды','<p>Только для сотрудников</p><textarea class="as-memo" maxlength="1000" aria-label="Заметка для команды" placeholder="Добавить заметку">'+esc(t.note)+'</textarea>'+btnMain('saveNote','Сохранить'))
+ case 'transfer':return sheet('Передать оператору',staffList(t))
+ case 'note':return sheet('Заметка для команды','<p>Клиент её не увидит</p><textarea class="as-memo" maxlength="1000" aria-label="Заметка для команды" placeholder="Добавить заметку">'+esc(t.note)+'</textarea>'+btnMain('saveNote','Сохранить'))
  case 'gate':return sheet(l('Доступ ограничен','Access restricted'),'<p>'+l('Если нужна помощь с доступом, напишите в бот поддержки.','For help with access, contact the support bot.')+'</p>'+action('bot','bot',l('Написать в поддержку','Contact support')))
  case 'view':{
  const {images,i,caption}=viewer
@@ -1784,7 +1784,7 @@ function composer(t){
  if(star())return flex(icon('lock',15),'<span>Только просмотр</span>','as-footer as-readonly')
  if(d.edit)return editComposer(d.edit)
  if(role==='client'&&book.voice?.capture)return voiceComposer(t,d)
- if(op()&&t.agent&&t.agent!==me)return flex(`<small>Ведёт ${esc(t.agent)}</small>`,button('take','Принять у коллеги','as-soft'),'as-footer')
+ if(op()&&t.agent&&t.agent!==me)return flex(`<small>Ведёт ${esc(t.agent)}</small>`,button('take','Принять у оператора','as-soft'),'as-footer')
  if(op()&&t.phase==='done'&&t.agent===me)return flex('<small>Вопрос решён</small>',button('reopen','Возобновить','as-soft'),'as-footer')
  if(op()&&!t.agent&&!t.prospect)return flex('<small>Без оператора</small>',button('claim','Взять обращение','as-main'),'as-footer')
  const max=op()?3000:1000
@@ -5310,7 +5310,7 @@ async function threadAct(k,t,arg){
  }catch(e){
    const why=reason(e)
    if(e.network){offline=true;toast(l('Нет сети','Offline'));softPaint()}
-   else if(why==='taken'){toast('Уже ведёт '+(e.payload.by||'коллега'));close();void fresh(t)}
+   else if(why==='taken'){toast('Уже ведёт '+(e.payload.by||'другой оператор'));close();void fresh(t)}
    else if(why==='cannot_resolve'){toast('Сначала ответьте клиенту и обработайте заявки');close();void fresh(t)}
    else if(why==='stale'){
      toast(l('Обращение изменилось. Проверьте и повторите.','This conversation has changed. Please review and try again.'))

@@ -196,7 +196,7 @@ return {
     ok('«назад» — на шаг и на то же место списка', [at(), scroll().scrollTop], ['garage', 140]);
     await tap('Назад'); ok('ещё шаг', at(), 'cars'); await tap('Назад'); ok('ещё шаг', at(), 'home');
     ui.back(); await calm(); ok('с главной «назад» никуда не ведёт', [at(), star('back').length], ['home', 0]);
-    await go('Команда', 'Добавить человека'); ui.back(); await calm();
+    await go('Команда', 'Добавить в команду'); ui.back(); await calm();
     ok('открыто окно — «назад» закрывает его, а не страницу', [!!layer(), at()], [false, 'people']);
     const edge = async (x0, x1) => { send(view(), 'touchstart', {touches: [{clientX: x0, clientY: 400}]}); send(view(), 'touchend', {changedTouches: [{clientX: x1, clientY: 410}]}); await calm(); };
     await edge(120, 300); ok('провели посередине — стоим', at(), 'people');
@@ -353,14 +353,14 @@ return {
 
   async люди(){
     ui.show(); await calm(); const было = await state();
-    await go('Команда', 'Добавить человека');
+    await go('Команда', 'Добавить в команду');
     ok('пять ролей, как в пакете', ['Водитель', 'Оператор', 'Старший оператор', 'Старший', 'Ученик'].filter(r => !all(layer(), 'button').some(b => plain(b).includes(r))), []);
     await tap('Водитель'); await put('#hb-new-person-name', 'Роман');
     await go('Выбрать', 'B3'); await tap(all(layer(), '.hb-sheetFoot .hb-btn').at(-1));
     const s = await state(), p = s.people.find(x => x.name === 'Роман');
     ok('водитель добавлен в свой район и сразу без входа', [!!p, p && p.area, p && p.link.state, s.people.length], [true, 'B3', 'none', было.people.length + 1]);
     ok('тут же можно выдать ссылку', has('Выдать ссылку'), true);
-    await open('people'); await go('Добавить человека', 'Водитель'); await put('#hb-new-person-name', 'Роман'); await go('Выбрать', 'B3'); await tap(all(layer(), '.hb-sheetFoot .hb-btn').at(-1));
+    await open('people'); await go('Добавить в команду', 'Водитель'); await put('#hb-new-person-name', 'Роман'); await go('Выбрать', 'B3'); await tap(all(layer(), '.hb-sheetFoot .hb-btn').at(-1));
     ok('второй с тем же именем — спрашиваем, ничего не записав', [words(layer()).includes('Такое имя уже есть'), posts('person.add').length], [true, 1]);
     await tap('Изменить имя');
     ok('форма стоит, как была', [val('#hb-new-person-name'), words(layer()).includes('B3')], ['Роман', true]);

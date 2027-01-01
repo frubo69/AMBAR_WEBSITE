@@ -468,7 +468,7 @@ function histEntry(h){
  const subject=linked(kind,id);
  const open=(subject&&!subject.removed||['archive','area','line'].includes(kind))?()=>histOpen(h.keys[0]):null;
  const action=canUndo(h)?act('Вернуть',()=>undo(h)):'';
- return '<div class="hb-entry">'+row(historyText(h,cur().p.key),h.time+' · '+esc(person(h.by)?.left?'Сотрудник':h.by),open)+action+'</div>'
+ return '<div class="hb-entry">'+row(historyText(h,cur().p.key),h.time+' · '+esc(person(h.by)?.left?'Уехавший':h.by),open)+action+'</div>'
 }
 const nextMonth=(m,d)=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7)-1+d,1)).toISOString().slice(0,7);
 const monthName=m=>months[+m.slice(5,7)-1]+' '+m.slice(0,4);
@@ -1361,7 +1361,7 @@ pages.search=p=>{
     const gateway=(k,text,fn)=>'<button class="hb-pp-gateway" '+on(fn)+'>'+icon(k,18)+'<span>'+text+'</span>'+chev()+'</button>';
     const extras='<div class="hb-pair">'+gateway('shield','Документы',()=>go('deadlines',{filter:'Команда',scope:'team'}))+gateway('doc','ЗП ведомость',()=>H.open('payroll'))+'</div>';
     const body=portals+extras+teamToolbar(p)+listPanel(p,'team',teamRows(list),'hb-pp-directory');
-    return ppRoute('Команда',body,{sub:teamCount(p,list),act:archive,foot:btn(icon('plus')+'Добавить человека',()=>addPerson())});
+    return ppRoute('Команда',body,{sub:teamCount(p,list),act:archive,foot:btn(icon('plus')+'Добавить в команду',()=>addPerson())});
   };
 
   api.addPerson=addPerson;
@@ -1376,7 +1376,7 @@ pages.search=p=>{
     const content='<div class="hb-new-staff"><div class="hb-new-roles" role="group" aria-label="Роль">'+rolesGrid+'</div>'+
       (S.accessLimited?'<div class="hb-new-limit">Старших добавляет владелец</div>':'')+
       field('Имя','hb-new-person-name',draft.name)+'<div class="hb-new-fields"></div><div class="hb-new-err" role="alert" hidden></div></div>';
-    const form=sheet('Добавить человека',content,btn('Добавить',()=>save()));
+    const form=sheet('Добавить в команду',content,btn('Добавить',()=>save()));
     const input=form.querySelector('#hb-new-person-name'), slot=form.querySelector('.hb-new-fields'),submit=form.querySelector('.hb-sheetFoot button'),error=form.querySelector('.hb-new-err');
     const box=form.querySelector('.hb-sheet');
     const showError=msg=>{error.hidden=!msg;error.textContent=msg};
@@ -1497,7 +1497,7 @@ pages.search=p=>{
     if(x.role==='Водитель'&&!driver(x))return firstLink(x);
     if(!bound&&!invited(x)){
       if(!sensitive(x))return run();
-      return ask('Выдать доступ?',valuePairs([['Сотрудник',esc(x.name)],['Роль',esc(x.role)],['Доступ',esc(scope(x))]])+pair(secondary('Отмена',closeModal),btn('Выдать ссылку',run)));
+      return ask('Выдать доступ?',valuePairs([['Кому',esc(x.name)],['Роль',esc(x.role)],['Доступ',esc(scope(x))]])+pair(secondary('Отмена',closeModal),btn('Выдать ссылку',run)));
     }
     const gone=!bound?['Прежняя ссылка','перестанет действовать']:driver(x)?['Старый телефон','сразу потеряет доступ']:['Прежний вход','закроется сразу'];
     ask(bound?'Выдать новую ссылку?':'Заменить ссылку?',valuePairs([[esc(x.role),esc(x.name)],gone])+pair(secondary('Отмена',closeModal),btn('Выдать новую ссылку',run)));
@@ -1608,7 +1608,7 @@ pages.search=p=>{
     const body=group('Без доступа','link',all.filter(x=>!x.blocked&&!isBound(x)).sort((a,b)=>Number(invited(a))-Number(invited(b))))+
       group('Вход закрыт','alert',all.filter(x=>x.blocked))+
       group('Вход открыт','key',all.filter(x=>!x.blocked&&isBound(x)))+group('Без приложения','user',team.filter(noApp))+group(TESTS,'steer',testers());
-    return ppRoute('Доступ в приложение',listPanel(p,'access',body||empty('Нет сотрудников','key'),'hb-pp-directory hb-access-list'),{sub:'Команда · '+team.length});
+    return ppRoute('Доступ в приложение',listPanel(p,'access',body||empty('В команде никого нет','key'),'hb-pp-directory hb-access-list'),{sub:'Команда · '+team.length});
   };
   api.staffInvite=id=>{const x=person(id);if(!appReady(x)||manager(x)||x.link.state!=='none'||x.blocked)return '';
     return '<div class="hb-invite-main">'+btn(icon('link',17)+'Выдать ссылку',()=>issueAccess(x))+'</div>'};
@@ -1687,7 +1687,7 @@ pages.search=p=>{
   }
   pages.person=p=>{
     const x=person(p.id);
-    if(!x)return page('Человек',empty('ничего не нашлось','user'));
+    if(!x)return page('Команда',empty('ничего не нашлось','user'));
     return x.left?leftScreen(x,p):x.test?testScreen(x,p):profile(x,p);
   };
 
@@ -1791,10 +1791,10 @@ pages.search=p=>{
       const crew=((shut||opened)?.crew||[]).map(m=>{
         const x=person(m.name),from=clock(m.opened_at),to=clock(m.closed_at),known=x&&!x.left?x:null;
         const state=to?'смена закрыта в '+to:from?'смену не закрыл':m.working===false?'дома':m.working?'смену не открыл':'не отмечен';
-        return {x:known,name:known?known.name:'Сотрудник',student:false,state,home:m.working===false,from,to,level:/^смену не/.test(state)?'off':'usual'}
+        return {x:known,name:known?known.name:'Уехавший',student:false,state,home:m.working===false,from,to,level:/^смену не/.test(state)?'off':'usual'}
       });
       const title=closed?'закрыт в '+closed:open?'не закрыт':'не открыт';
-      return {id:a.id,name:a.name,open,closed,title,ok:!!closed,op:p&&!p.left?p.id:'',opName:!who?'не назначен':p?.left?'Сотрудник':p?.name||who,opState:closed?'смена закрыта':open?'смену не закрыл':'',crew}
+      return {id:a.id,name:a.name,open,closed,title,ok:!!closed,op:p&&!p.left?p.id:'',opName:!who?'не назначен':p?.left?'Уехавший':p?.name||who,opState:closed?'смена закрыта':open?'смену не закрыл':'',crew}
     })
   }
   const clock=at=>at?H.clock(at):'';
@@ -1931,7 +1931,7 @@ function serviceLift(c){return '<div class="hb-service-lift">'+autoDrawing(c,tru
 
 /* Изменение держателя и осмотры всех участвующих машин сохраняются одной операцией. */
 function examPerson(id){
- const x=person(id);return x?.left?'Сотрудник':x?.name||''
+ const x=person(id);return x?.left?'Уехавший':x?.name||''
 }
 function carExamLabel(r){
  if(!r)return 'Нет осмотра';
@@ -3401,7 +3401,7 @@ const isItemOf=x=>x.holders?'item':'phone';
 const topEdge=()=>{const e=$('.hb-view .hb-back')||$('.hb-view .hb-scroll');return Math.max(8,e.getBoundingClientRect().top-phone.getBoundingClientRect().top)};
 // Имя уехавшего в общем журнале меняется только целым словом: внутри другого слова буквы те же.
 function hideName(text,name){
- return text.replace(new RegExp('(^|[^\\p{L}\\p{N}])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}])','gu'),'$1Сотрудник')
+ return text.replace(new RegExp('(^|[^\\p{L}\\p{N}])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}])','gu'),'$1Уехавший')
 }
 function histMonth(p){
  const m=p.month||TODAY.slice(0,7),now=m===TODAY.slice(0,7),own=now?S.history.filter(h=>h.day.startsWith(m)):null;

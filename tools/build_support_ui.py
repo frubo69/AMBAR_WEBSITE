@@ -191,6 +191,11 @@ def patch_js(name: str, s: str) -> str:
                  " case 'transfer':return sheet('Передать коллеге',action('handover','user',"
                  "'Максим','Станет ответственным за этот диалог'))",
                  " case 'transfer':return sheet('Передать коллеге',staffList(t))")
+        # Единые названия (владелец, 1 янв 2027): передают обращение оператору, заметка — для команды.
+        s = swap(s, "передать оператору: строка", "['transfer','swap','Передать коллеге']", "['transfer','swap','Передать оператору']")
+        s = swap(s, "передать оператору: окно", "sheet('Передать коллеге',", "sheet('Передать оператору',")
+        s = swap(s, "принять у оператора: меню", "'Принять у коллеги'", "'Принять у оператора'")
+        s = swap(s, "заметка: кому видна", "'<p>Только для сотрудников</p>", "'<p>Клиент её не увидит</p>")
         s = swap(s, "бот поддержки открывается сам",
                  " case 'bot':return sheet(l('Бот поддержки','Support bot'),'<p>'+"
                  "l('В приложении здесь откроется отдельный чат с ботом поддержки в Telegram. "
@@ -246,6 +251,7 @@ def patch_js(name: str, s: str) -> str:
                  "fieldHint(t)}\" enterkeyhint=\"enter\">${esc(d.body)}</textarea>")
         s = swap(s, "имя коллеги — текстом",
                  "flex(`<small>Ведёт ${t.agent}</small>`,", "flex(`<small>Ведёт ${esc(t.agent)}</small>`,")
+        s = swap(s, "принять у оператора: под перепиской", "button('take','Принять у коллеги','as-soft')", "button('take','Принять у оператора','as-soft')")
         s = swap(s, "планшет: переписка не выбрана",
                  "function chat(){\n const t=current()\n",
                  "function chat(){\n const t=current()\n if(!t.id)return emptyPane()\n if(broken==='gone')return gonePane()\n")

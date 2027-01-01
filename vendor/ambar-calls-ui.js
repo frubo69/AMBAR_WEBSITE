@@ -150,7 +150,7 @@ function personFor(key,name){
  let id=idOf.get(key)
  if(id==null){
   id=people.length;idOf.set(key,id)
-  people.push({id,key,name:String(name||'Сотрудник'),role:roleOfKey(key),raw:'',group:'',district:'',pic:-1,device:'',devs:[],tg:false,online:false,pushAvailable:false,allowed:false,tablet:false,mine:false})
+  people.push({id,key,name:String(name||'Кто-то из команды'),role:roleOfKey(key),raw:'',group:'',district:'',pic:-1,device:'',devs:[],tg:false,online:false,pushAvailable:false,allowed:false,tablet:false,mine:false})
  }else if(name&&!people[id].allowed)people[id].name=String(name)
  return people[id]
 }
@@ -2523,5 +2523,5 @@ return {
 }
 
 }
-window.AmbarCallsUI={mount:mount,build:'2f18e8e1e95c'};
+window.AmbarCallsUI={mount:mount,build:'e6b9f0513f79'};
 })();

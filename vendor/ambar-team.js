@@ -1863,8 +1863,8 @@ function accountDialog({dialog,db,me,get,esc,icon,ava,root,act,announce,copyText
  const user=get(me)
  const handle=String(user.username||'').replace(/^@/,''),code=String(user.staffCode??'')
  const heading=ava(user,46)+'<span class="col"><strong class="ell">'+esc(user.name)+'</strong>'+
-   (code?'<small class="ell">Код сотрудника · '+esc(code)+'</small>':'')+'</span>'
- const identity=code?'<button type="button" class="accountIdentity cursor-interaction" data-account="copy" aria-label="Скопировать код сотрудника · '+esc(code)+'">'+heading+icon('Copy',18)+'</button>':
+   (code?'<small class="ell">Код в команде · '+esc(code)+'</small>':'')+'</span>'
+ const identity=code?'<button type="button" class="accountIdentity cursor-interaction" data-account="copy" aria-label="Скопировать код · '+esc(code)+'">'+heading+icon('Copy',18)+'</button>':
    '<div class="accountIdentity">'+heading+'</div>'
  const formHtml='<form class="accountForm" novalidate>'+identity+
   '<label class="accountLabel"><span>Имя пользователя</span><span class="accountField"><i aria-hidden="true">@</i>'+
@@ -2716,7 +2716,7 @@ function wirePerson({root,copyText,service,host,getData,icon,esc,btn,ava,role,la
    const glyph=icon('Copy',18)
    const line=(k,title,val)=>control(k,'Скопировать · '+title+' · '+val,'<span>'+title+'</span><b>'+esc(val)+'</b>'+glyph,'profileDataLine')
    const handle=String(user.username||'').trim().replace(/^@/,''),code=String(user.staffCode??'')
-   return (handle?line('username','Имя пользователя','@'+handle):'')+(code?line('staffCode','Код сотрудника',code):'')+
+   return (handle?line('username','Имя пользователя','@'+handle):'')+(code?line('staffCode','Код в команде',code):'')+
      (user.contact?.note?'<div class="profileDataLine personNote"><span>Личная заметка</span><b>'+esc(user.contact.note)+'</b></div>':'')
  }
  function portrait(user){
@@ -3024,7 +3024,7 @@ function wirePerson({root,copyText,service,host,getData,icon,esc,btn,ava,role,la
      covered.inert=true
    }
    const el=page=document.createElement('section')
-   el.className='profileScreen';el.setAttribute('aria-label','Профиль сотрудника')
+   el.className='profileScreen';el.setAttribute('aria-label','Профиль')
    el.innerHTML=`<div class="profileScroll"><div class="profileWrap">
       <div class="hubProfile"><div class="profilePhoto"><div class="personPhoto"></div></div><h2 class="profileName"></h2><div class="profileSeen"></div>
       <div class="profileActions"></div></div>
@@ -5816,7 +5816,7 @@ function wireChatFolders({root,copyText,bar,signal,icon,esc,uid,title,face,unrea
      if(user.id!==me&&!user.extra&&!user.aside&&!direct.has(user.id))targets.set('user:'+user.id,{user,name:user.name})
    }
    const el=sheet('Отправить в чат',
-     '<label class="fdFind">'+icon('Search',19)+'<input type="search" class="fdRecipientSearch" placeholder="Чаты и сотрудники" aria-label="Поиск чатов и сотрудников" autocomplete="off"></label>'+
+     '<label class="fdFind">'+icon('Search',19)+'<input type="search" class="fdRecipientSearch" placeholder="Чаты и команда" aria-label="Поиск по чатам и команде" autocomplete="off"></label>'+
      '<div class="fdTargets scroll" role="group" aria-label="Получатель"></div>'+
      make('confirmSend','Отправить','Forward','fdPrimary fdSend'))
    el.classList.add('fd-picker')
@@ -5838,7 +5838,7 @@ function wireChatFolders({root,copyText,bar,signal,icon,esc,uid,title,face,unrea
      for(const [key,target] of targets){
        const {chat,user,name}=target
        if(q&&!(user?staffMatch(user,q,match):match(name,q)))continue
-       if(!chat&&!staff){staff=true;html+='<h3>Сотрудники</h3>'}
+       if(!chat&&!staff){staff=true;html+='<h3>Команда</h3>'}
        if(target===picked)keep=true
        const label=user?(user.username?'@'+user.username.replace(/^@/,''):'Личный чат'):'Группа'
        html+='<button type="button" class="fdTarget cursor-interaction" data-target="'+esc(key)+'">'+
@@ -7611,7 +7611,7 @@ function mountTeam(root,service,host={}){
  const empty=(text,ic='MessagesSquare')=>`<div class="blank">${icon(ic,30)}<span>${esc(text)}</span></div>`
  const names={op:'Оператор',driver:'Водитель',owner:'Владелец',star:'Старший'}
  const haptic=(kind,force)=>{try{host.haptic?.(kind,force)}catch{}}
- const role=u=>u?.label||names[u?.role]||'Сотрудник'
+ const role=u=>u?.label||names[u?.role]||'В команде'
  const ell=t=>`<span class="ell">${esc(t)}</span>`
  const uid=()=>globalThis.crypto?.randomUUID?.()||String(Date.now())+'-'+Math.random().toString(36).slice(2)
  const now=d=>new Date(d).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})
@@ -7621,7 +7621,7 @@ function mountTeam(root,service,host={}){
  const match=(s,q)=>String(s||'').toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())
  const blobUrls=new Map(),storage=new Map(),history=new Map(),limit=new Set(),openTexts=new Set()
  let db,me,id=null,playGeneration=0,sceneGeneration=0,filter='',lastScreen=null,reply=null,editing=null,rec=null,modal='',selected=new Set(),gname='',query='',busy=false,sending=false,track=null,sequence=0,notimer,oldFeed='',destroyed=false,serial=0,reloadTimer,menuId=null, nonce='',fileDraft=null,loaded=false,rate=1
- const get=u=>db.users.find(t=>t.id===u)||{id:u,name:'Сотрудник'}
+ const get=u=>db.users.find(t=>t.id===u)||{id:u,name:'Кто-то из команды'}
  const room=()=>db?.rooms.find(r=>r.id===id)
  const inviteOnly=u=>u?.inviteOnly||u?.role==='owner'
  const peer=r=>get(r.members.find(u=>u!==me))
@@ -9526,7 +9526,7 @@ function mountTeam(root,service,host={}){
    selected.clear();query='';gname=''
    dialog(kind,add?'Добавить участников':direct?'Новый чат':'Новая группа',
    `${kind==='group'?'<input class="gname field" maxlength="80" placeholder="Название группы" aria-label="Название группы">':''}
-   <label class="find">${icon('Search',18)}<input type="search" aria-label="Найти сотрудника" placeholder="Имя, @юзернейм или ID" maxlength="70"></label>
+   <label class="find">${icon('Search',18)}<input type="search" aria-label="Поиск по команде" placeholder="Имя, @юзернейм или ID" maxlength="70"></label>
    ${direct?btn('group','Создать группу',icon('UsersRound',22)+'Создать группу'+icon('ChevronRight',16),'groupBtn'):''}
    <div class="people scroll"></div>${direct?'':'<div class="pickerFoot"><small></small>'+btn('commit','Подтвердить','','primary')+'</div>'}`,false,add)
    $(add?'.gpEditor .find input':'.panel .find input').oninput=e=>{query=e.target.value;pickRows()}
@@ -9538,7 +9538,7 @@ function mountTeam(root,service,host={}){
    const list=db.users.filter(u=>u.id!==me&&!u.extra&&!u.aside&&(staffMatch(u,query,match)||match(role(u),query))&&!(modal==='add'&&[...room().members,...room().pending].includes(u.id)))
    $('.people').innerHTML=list.map(u=>person(u,(direct?'dm:':'select:')+u.id,
     direct?icon('ChevronRight',17):`<i class="select ${selected.has(u.id)?'chosen':''}">${selected.has(u.id)?icon('Check',15):''}</i>`,
-    role(u)+(!direct&&inviteOnly(u)?' · По приглашению':''))).join('')||empty(query?'Никого не нашли':'Все сотрудники уже в группе','UsersRound')
+    role(u)+(!direct&&inviteOnly(u)?' · По приглашению':''))).join('')||empty(query?'Никого не нашли':'Вся команда уже в группе','UsersRound')
    pickFooter()
  }
  function pickFooter(){
@@ -12598,5 +12598,5 @@ function instance(opts){
  }
 }
 
-window.AmbarTeamUI={mount:mount,build:'b451ce55a277'};
+window.AmbarTeamUI={mount:mount,build:'7916c59a98c7'};
 })();

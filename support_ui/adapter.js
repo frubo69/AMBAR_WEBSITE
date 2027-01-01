@@ -1109,7 +1109,7 @@ async function threadAct(k,t,arg){
  }catch(e){
    const why=reason(e)
    if(e.network){offline=true;toast(l('Нет сети','Offline'));softPaint()}
-   else if(why==='taken'){toast('Уже ведёт '+(e.payload.by||'коллега'));close();void fresh(t)}
+   else if(why==='taken'){toast('Уже ведёт '+(e.payload.by||'другой оператор'));close();void fresh(t)}
    else if(why==='cannot_resolve'){toast('Сначала ответьте клиенту и обработайте заявки');close();void fresh(t)}
    else if(why==='stale'){
      toast(l('Обращение изменилось. Проверьте и повторите.','This conversation has changed. Please review and try again.'))

@@ -1071,7 +1071,7 @@ async def op_edit(request):
 
 
 _ACTION_TEXT = {
-    "take": "В работе: {by}", "handover": "Принято от коллеги: {by}",
+    "take": "В работе: {by}", "handover": "Принято от оператора: {by}",
     "resolve": "Решено: {by}", "reopen": "Снова в работе: {by}",
     "callback_done": "Перезвонили — {by}", "callback_missed": "Не дозвонились — {by}",
 }

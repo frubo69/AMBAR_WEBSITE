@@ -2137,7 +2137,7 @@ function renderList(quiet=false){
  put_($('summary'),numbers([[pending?'—':online,'в сети','lc-live'],[pending?'—':lists[0].length-online,'не в сети'],[pending?'—':busy,'в пути','lc-gold']],'lc-summary'));
  tabs.hidden=op||failed||filtering;
  all('button',tabs).forEach((el,i)=>{
-  put_(el,['Люди','В сети','Устройства'][i]+' <b>'+(pending?'—':lists[i].length)+'</b>');
+  put_(el,['Команда','В сети','Устройства'][i]+' <b>'+(pending?'—':lists[i].length)+'</b>');
   el.setAttribute('aria-selected',ui.tab===i);
   el.disabled=pending;
  });
@@ -2162,7 +2162,7 @@ function renderList(quiet=false){
  if(!failed)error?.remove();
  else if(!error)scroll.insertAdjacentHTML('beforeend','<div class="lc-error">'+icon('failure',58)+'<strong>Не удалось загрузить</strong><button class="lc-btn" id="retry">Повторить</button></div>');
  scroll.setAttribute('aria-busy',pending);
- scroll.setAttribute('aria-label',filtering?$('filterBar').textContent:pending?'Загрузка…':failed?'Не удалось загрузить':op?'Водители':['Люди','В сети','Устройства'][ui.tab]);
+ scroll.setAttribute('aria-label',filtering?$('filterBar').textContent:pending?'Загрузка…':failed?'Не удалось загрузить':op?'Водители':['Команда','В сети','Устройства'][ui.tab]);
 }
 function renderHeader(){
  const p=selected(), counts=$('modeCounts');

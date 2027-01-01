@@ -44,21 +44,21 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script src="/vendor/ambar-play.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-desk.css?v=1">
 <script src="/vendor/ambar-desk.js?v=1"></script>
-<script src="/vendor/ambar-locator.js?v=1"></script>
+<script src="/vendor/ambar-locator.js?v=2"></script>
 <script>window.AmbarPlay||document.write('<scr'+'ipt src="/vendor/ambar-play.js?v=1&r='+Date.now()+'"><\/scr'+'ipt>')</script>
 <script src="api.js"></script>
 <script src="/vendor/ambar-torch.js?v=1"></script>
 <script src="/vendor/ambar-call.js?v=79"></script>
-<script src="/vendor/ambar-calls-ui.js?v=4"></script>
-<script src="/vendor/ambar-team.js?v=11"></script>
+<script src="/vendor/ambar-calls-ui.js?v=5"></script>
+<script src="/vendor/ambar-team.js?v=12"></script>
 <script src="/vendor/ambar-kb.js?v=5"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-rev.css?v=1">
 <script src="/vendor/ambar-rev.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-support.css?v=5">
 <script src="/vendor/ambar-support.js?v=5" defer></script>
-<link rel="stylesheet" href="/vendor/ambar-hub.css?v=3">
-<script src="/vendor/ambar-hub.js?v=3" defer></script>
+<link rel="stylesheet" href="/vendor/ambar-hub.css?v=4">
+<script src="/vendor/ambar-hub.js?v=4" defer></script>
 <script src="book.js?v=1" defer></script>
 <link rel="stylesheet" href="ambar-dds.css">
 <link rel="stylesheet" href="ambar-budget.css">
@@ -7593,7 +7593,7 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .fb-pen-val{font-size:16px;font-weight:700;color:#F1F1F6;font-variant-numeric:tabular-nums}
 .fb-pen-val.sub{font-size:14px;font-weight:500;color:#C4C4CF}
 .fb-nw{white-space:nowrap}
-/* «Зарплаты»: сколько сотрудников — золотая таблетка справа в шапке */
+/* «Зарплаты»: «Команда · 19» — золотая таблетка справа в шапке */
 /* «История» справа в шапке: та же пилюля, что действие раздела, со значком
    истории. Была у «РП−» (владелец, 30 ноя 2026; с 1 дек там — кнопка внизу),
    с 17 дек 2026 — у «Бюджет» → «Аренда офисов» (fbRentHistBtn) */
@@ -12606,9 +12606,9 @@ html.kb-up #qrnCam .rs-phone[data-rn=choose] .rn-box{height:calc(100% - var(--kb
           <span class="cmd-lbl"><b>Перейти в Районы</b><span class="cmd-sub">Сравнение Central · North · South</span></span>
           <span class="cmd-kbd">⏎</span>
         </button>
-        <button class="cmd-item" data-act="nav:people" data-kw="люди курьеры клиенты people couriers customers">
+        <button class="cmd-item" data-act="nav:people" data-kw="команда люди курьеры клиенты people couriers customers">
           <span class="cmd-ico" style="background:rgba(91,141,239,.14);color:var(--info)">◕</span>
-          <span class="cmd-lbl"><b>Перейти в Люди</b><span class="cmd-sub">Рейтинг курьеров · VIP-клиенты</span></span>
+          <span class="cmd-lbl"><b>Перейти в Команду</b><span class="cmd-sub">Рейтинг курьеров · VIP-клиенты</span></span>
           <span class="cmd-kbd">⏎</span>
         </button>
         <button class="cmd-item" data-act="nav:more" data-kw="ещё more отчёты reports настройки settings">
@@ -28105,7 +28105,7 @@ async function budRun(c, m, v){
       if(name.length > 40) throw budNo('Название — не длиннее 40 знаков');
       if(c.group === 'pay'){
         const had = BUD.src.get(budPersonId(name));
-        if(had && !had.out) throw budNo('Такой сотрудник уже есть');
+        if(had && !had.out) throw budNo('Такое имя уже есть в команде');
         const role = BUD_ROLE_KEY[+v.role] || 'other', body = {name, role, month: m};
         if(role === 'driver'){
           const d = BUD.dists.find(z => z.code === v.districtCode);
@@ -29502,7 +29502,7 @@ function fbSalaryBody(b){
     }
     out += `<div class="fb-sgrp"><div class="sc-cap"><span>${t}</span></div>${body}</div>`;
   }
-  out += `<button class="sc-r fb-plus sub" onclick="fbAddToggle('person')"><span>Добавить человека</span><em>${_FB_PLUS}</em></button>
+  out += `<button class="sc-r fb-plus sub" onclick="fbAddToggle('person')"><span>Добавить в команду</span><em>${_FB_PLUS}</em></button>
     <div class="fb-add" id="fbAdd-person" hidden>
       <input class="fb-txt" placeholder="Имя" autocomplete="off" maxlength="40" id="fbAmt-person"
         onkeydown="if(event.key==='Enter'){fbPersonAdd()}">
@@ -31511,7 +31511,7 @@ function fbSalPayPaint(){
 // Справа в шапке «Зарплат» — сколько людей в списке этого экрана
 function fbActSet(html){ const a = document.getElementById('accAct'); if(a) a.innerHTML = html; }
 function fbStaffPill(n){
-  return `<span class="fb-staffn">${IC('users', 15)}<b>${n}</b><i>${pluralize(n, 'сотрудник', 'сотрудника', 'сотрудников')}</i></span>`;
+  return `<span class="fb-staffn">${IC('users', 15)}<i>Команда ·</i><b>${n}</b></span>`;
 }
 function fbSalPayCount(b){
   const pay = fbCur(b), roles = new Set((pay.roles || []).filter(r => r.id !== 'trainee').map(r => r.id));
@@ -32711,7 +32711,7 @@ function initPayrollAddPerson(root, app, {
     clearError();
     const name = nameInput.value.trim(), role = roleInput.value;
     if (!name || name.length > 60) {
-      error.textContent = !name ? 'Введите имя сотрудника' : 'Имя должно быть не длиннее 60 символов';
+      error.textContent = !name ? 'Введите имя' : 'Имя должно быть не длиннее 60 символов';
       error.hidden = false; nameInput.setAttribute('aria-invalid', 'true'); focus(nameInput); return;
     }
     if (!allowed.has(role)) {
@@ -32734,7 +32734,7 @@ function initPayrollAddPerson(root, app, {
         closeInternal({force: true, restoreFocus: false, reset: true}); return;
       }
       setBusy(false);
-      error.textContent = typeof reason?.message === 'string' && reason.message.trim() ? reason.message : 'Не удалось добавить сотрудника. Попробуйте ещё раз.';
+      error.textContent = typeof reason?.message === 'string' && reason.message.trim() ? reason.message : 'Не удалось добавить в команду. Попробуйте ещё раз.';
       error.hidden = false; focus(submit);
     }
   });
@@ -32791,21 +32791,21 @@ function pyrAddHtml(){
   <section class="pa-sheet" role="dialog" aria-modal="true" aria-labelledby="pyAddPersonTitle">
     <div class="pa-handle" aria-hidden="true"></div>
     <header class="pa-header">
-      <h2 id="pyAddPersonTitle">Новый сотрудник</h2>
+      <h2 id="pyAddPersonTitle">Новый в команде</h2>
       <button type="button" class="pa-close" data-add-close aria-label="Закрыть без добавления">${luc('x')}</button>
     </header>
     <form class="pa-form" novalidate>
       <div class="pa-field">
         <label for="pyNewName">Имя</label>
-        <input id="pyNewName" name="personName" type="text" autocomplete="off" enterkeyhint="done" maxlength="40" placeholder="Имя сотрудника" aria-describedby="pyAddPersonError">
+        <input id="pyNewName" name="personName" type="text" autocomplete="off" enterkeyhint="done" maxlength="40" placeholder="Введите имя" aria-describedby="pyAddPersonError">
       </div>
       <div class="pa-field pa-role-field">
         <span id="pyRoleLabel">Роль</span>
-        <select id="pyNewRole" name="personRole" aria-label="Роль сотрудника" hidden>${opt.map(r => `<option value="${r}">${FB_ROLE_T[r]}</option>`).join('')}</select>
+        <select id="pyNewRole" name="personRole" aria-label="Роль в команде" hidden>${opt.map(r => `<option value="${r}">${FB_ROLE_T[r]}</option>`).join('')}</select>
         <button type="button" class="pa-role-trigger" data-role-open aria-labelledby="pyRoleLabel pyRoleValue" aria-haspopup="menu" aria-expanded="false" aria-controls="pyRoleMenu">
           <span id="pyRoleValue" data-role-label>${FB_ROLE_T[opt[0]]}</span>${luc('chevron-down')}
         </button>
-        <div id="pyRoleMenu" class="pa-role-menu" role="menu" aria-label="Роль сотрудника" hidden>${opt.map((r, i) =>
+        <div id="pyRoleMenu" class="pa-role-menu" role="menu" aria-label="Роль в команде" hidden>${opt.map((r, i) =>
           `<button type="button" data-role-choice="${r}" role="menuitemradio" aria-checked="${i === 0}"><span>${FB_ROLE_T[r]}</span>${luc('check')}</button>`).join('')}</div>
       </div>
       <p id="pyAddPersonError" class="pa-error" data-add-error role="alert" hidden></p>
@@ -32843,7 +32843,7 @@ function pyrAddKbOut(e){
   setTimeout(() => { if(!document.documentElement.classList.contains('kb')) cklBar(); }, 160);
 }
 // Запись — прежняя ручка. Не записалось — отказ без текста: окно само пишет «Не удалось добавить
-// сотрудника. Попробуйте ещё раз.» и остаётся открытым с набранным.
+// в команду. Попробуйте ещё раз.» и остаётся открытым с набранным.
 async function pyrAddSubmit({name, role, monthKey}){
   let res;
   try{
@@ -32915,7 +32915,7 @@ function pyrPayHtml(b, m){
     </section>
     ${b ? `<div id="fbList-people">${fbPeopleHtml(b)}</div>
     <section class="py-add-zone" id="pyAddZone">
-      <button type="button" class="py-inline-link" data-action="toggle-add" aria-haspopup="dialog" aria-expanded="false" aria-controls="pyAddPerson">${luc('plus')}<span>Добавить человека</span>${luc('chevron-right')}</button>
+      <button type="button" class="py-inline-link" data-action="toggle-add" aria-haspopup="dialog" aria-expanded="false" aria-controls="pyAddPerson">${luc('plus')}<span>Добавить в команду</span>${luc('chevron-right')}</button>
     </section>
     <section class="py-add-zone" id="pytAddZone">
       <button type="button" class="py-inline-link" data-action="add-trainee" onclick="pytNewGo()">${luc('graduation-cap')}<span>Добавить ученика</span>${luc('chevron-right')}</button>
@@ -32927,7 +32927,7 @@ function pyrPayHtml(b, m){
 }
 // Люди по ролям — зонами пакета; гнездо #fbList-people перерисовывает fbPaint.
 // Строки группы — в своём гнезде [data-group-rows] (пакет 7 дек 2026); месяц
-// без людей — «В этом месяце сотрудников нет», форма добавления остаётся.
+// без людей — «В этом месяце в команде никого нет», форма добавления остаётся.
 function fbPeopleHtml(b){
   const pay = fbCur(b);
   let out = fbDupesHtml(pay.dupes);
@@ -32936,7 +32936,7 @@ function fbPeopleHtml(b){
     if(!rows.length) return '';
     return `<section class="py-list-zone" data-group="${escS(r.id)}"><div class="py-group-title"><h2>${escS(r.t)}</h2><span data-group-count>${rows.length}</span></div><div data-group-rows>${rows.map(p => p.role === 'trainee' ? pytRow(p) : fbPersonRow(p)).join('')}</div></section>`;
   }).join('');
-  return out || pyrState('В этом месяце сотрудников нет');
+  return out || pyrState('В этом месяце в команде никого нет');
 }
 // Одно имя на двоих. В ведомости человек — это его имя: под именем лежат и
 // оклад, и штрафы, и авансы. Поэтому второй человек с тем же именем в неё не
@@ -32953,7 +32953,7 @@ function fbDupesHtml(dupes){
         <p class="pyr-dupe-f">Переименуйте одного из них в «Водителях» — и оба встанут в ведомость.</p></div>`).join('')}</div></section>`;
 }
 const FB_ROLE_T = {other: 'Офис', senior: 'Старший оператор', operator: 'Операторы', driver: 'Водители'};
-// Чипы роли в форме «Добавить человека» бюджета; в ведомости роль выбирают в окне «Новый сотрудник» (pyrAddHtml).
+// Чипы роли в форме «Добавить в команду» бюджета; в ведомости роль выбирают в окне «Новый в команде» (pyrAddHtml).
 function fbRoleChips(){
   return Object.keys(FB_ROLE_T).map(r => `<button class="chip${FB.role === r ? ' on' : ''}" onclick="fbRolePick('${r}')">${FB_ROLE_T[r]}</button>`).join('');
 }
@@ -32975,7 +32975,7 @@ function fbPersonRow(p){
   const paid = p.left === 0 && p.paid;
   const cls = p.left < 0 ? ' class="py-negative"' : paid ? ' class="py-positive"' : '';
   const who = p.title || p.name;
-  return `<button type="button" class="py-person" data-action="open-person" data-employee-id="${escS(p.name)}" data-n="${escS(p.name)}" aria-label="${escS(who)} — открыть информацию о сотруднике" onclick="fbPersonOpen(this.dataset.n)">
+  return `<button type="button" class="py-person" data-action="open-person" data-employee-id="${escS(p.name)}" data-n="${escS(p.name)}" aria-label="${escS(who)} — открыть" onclick="fbPersonOpen(this.dataset.n)">
     <span class="py-person-link"><span class="py-avatar" aria-hidden="true">${escS([...String(who).trim()].slice(0, 2).join(''))}</span><span class="py-person-name"><strong><span data-person-name>${escS(who)}</span>${luc('chevron-right')}</strong><small data-person-description>${sub}</small></span></span>
     <span class="py-person-amount"><strong data-person-amount${cls}>${fbFmt(paid ? p.paid : p.left)}</strong><small data-person-status>${paid ? 'выплачено' : 'к выплате'}</small></span></button>`;
 }
@@ -33952,7 +33952,7 @@ function pyrHistRetry(){
 // одна за все месяцы. Уже стоит — не пересобираем (прокрутка под пальцем). Назад — на страницу
 // человека, на прежнее место.
 const PYS_HIST_HTML = `<div id="ambar-salary-mobile" data-page="history"><div class="salary-stage"><section class="salary-phone" aria-label="История"><main class="salary-main">
-  <section class="salary-history-page" id="pyPersonHist" aria-label="История сотрудника" aria-busy="true"></section></main></section></div></div>`;
+  <section class="salary-history-page" id="pyPersonHist" aria-label="История" aria-busy="true"></section></main></section></div></div>`;
 function pysHistOpen(who){
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
   FB.loanPage = false; FB.movePage = false; FB.depPage = false; FB.rpPage = false; FB.rpOut = false;
@@ -34192,7 +34192,7 @@ const PYS_HTML = `<div id="ambar-salary-mobile">
         <section class="salary-fields salary-stays" data-stays hidden aria-label="Приезды"></section>
         <p class="salary-note" data-salary-note hidden>Начисление уточняется</p>
         </main>
-<footer class="salary-action-dock" aria-label="Действия сотрудника">
+<footer class="salary-action-dock" aria-label="Действия">
   <button type="button" class="salary-history-link" data-salary-route="history" disabled>
     <i class="salary-history-icon" data-lucide="history" aria-hidden="true"></i>
     <span class="salary-history-copy"><span class="salary-history-label">История</span><span class="salary-history-caption">выплаты и изменения</span></span>
@@ -36585,7 +36585,7 @@ function fbDiscPaint(){
       <div class="dds-r ${t.meal ? '' : 'zero'}"><span>Питание урезано</span><b>${n(t.meal)}</b></div>
       <div class="dds-r ${t.forgiven ? '' : 'zero'}"><span>Прощено</span><b>${n(t.forgiven)}</b></div>
     </div>
-    ${(d.people || []).length ? `<div class="sc ses-card"><div class="sc-cap"><span>По людям</span><i>с ${escS(fbWorkDay(d.since))}</i></div>
+    ${(d.people || []).length ? `<div class="sc ses-card"><div class="sc-cap"><span>Команда</span><i>с ${escS(fbWorkDay(d.since))}</i></div>
       ${d.people.map(person).join('')}</div>` : '<div class="exp-empty">За этот период нарушений нет</div>'}`;
 }
 function fbDiscToggle(name){ DISC_OPEN = DISC_OPEN === name ? '' : name; try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){} fbDiscPaint(); }
@@ -36680,7 +36680,7 @@ function fbPenGo(step, anim){
   else if(step === 'tiers'){ title = vio.t; html = fbPenTiersHtml(vio); back = () => fbPenGo('vios', 'back'); }
   else if(step === 'who'){
     const hold = P.mode === 'hold';
-    title = hold ? 'Свободное удержание' : 'Выбрать сотрудника';
+    title = hold ? 'Свободное удержание' : 'Выбрать из команды';
     html = fbPenWhoHtml(hold);
     back = hold ? fbPenExit : () => fbPenGo(!vio ? 'cats' : vio.tiers ? 'tiers' : 'vios', 'back');
   }
@@ -36731,7 +36731,7 @@ function fbPenTier(i){ FB.pen.tier = i; fbPenGo('who'); }
 function fbPenWhoHtml(hold){
   if(!CREW){
     // одна попытка на заход: не вышло — так и сказать, а не долбить сервер по кругу
-    if(FB.pen.crewTried) return '<div class="exp-empty">Не удалось загрузить людей</div>';
+    if(FB.pen.crewTried) return '<div class="exp-empty">Не удалось загрузить команду</div>';
     FB.pen.crewTried = true;
     crewLoad().then(() => { if(fbPenOn() && FB.pen.step === 'who') fbPenGo('who', 'none'); });
     return '<div class="exp-empty">Загрузка…</div>';
@@ -36753,10 +36753,10 @@ function fbPenWhoHtml(hold){
       <div class="fb-pen-gh"><b>${escS(d.code)}</b><span>${escS(d.name)}</span><i>(${d.drivers.length} ${pluralize(d.drivers.length, 'водитель', 'водителя', 'водителей')})</i></div>
       ${d.drivers.map(n => row(n, `${d.code} · ${d.name}`)).join('')}</div>`).join('');
   const groups = starG + opG + drvG;
-  return `${hold ? '<div class="fb-pen-lbl">Выбрать сотрудника</div>' : ''}
-    <label class="fb-pen-q">${IC('search', 18)}<input id="fbPenQ" type="text" placeholder="Поиск сотрудника" autocomplete="off"
+  return `${hold ? '<div class="fb-pen-lbl">Выбрать из команды</div>' : ''}
+    <label class="fb-pen-q">${IC('search', 18)}<input id="fbPenQ" type="text" placeholder="Поиск по команде" autocomplete="off"
       oninput="fbPenFilter(this.value)"></label>
-    ${groups || '<div class="exp-empty">Сотрудников нет</div>'}
+    ${groups || '<div class="exp-empty">В команде никого нет</div>'}
     <div class="exp-empty fb-pen-none" hidden>Никого не нашли</div>`;
 }
 function fbPenFilter(q){
@@ -37921,7 +37921,7 @@ function navGo(dir, fn){
   // NAV.plain — страницу уже увёл жест (navDragEnd): сам шаг идёт без сдвига
   const plain = !ov || !mid || NAV.plain || !ov.classList.contains('show') || !navWhole(mid) || (navStill() && !from);
   const out = plain ? null : navSnap();
-  if(out){ out.ttl = _navText('accTitle'); out.sub = _navText('accSub'); out.act = (document.getElementById('accAct') || {}).innerHTML || ''; }   // шапка уходящей страницы (и то, что стояло в ней справа: «20 сотрудников» у списка «РП−») — её вернёт жест (navHead)
+  if(out){ out.ttl = _navText('accTitle'); out.sub = _navText('accSub'); out.act = (document.getElementById('accAct') || {}).innerHTML || ''; }   // шапка уходящей страницы (и то, что стояло в ней справа: «Команда · 20» у списка «РП−») — её вернёт жест (navHead)
   NAV.inGo = true;
   try{ fn(); }
   catch(e){ NAV.under.length = 0; throw e; }
@@ -41960,7 +41960,7 @@ function _lockOn(district, product_id){
   for(const l of (ACC_QR?.locks || [])){
     const [d, pid] = String(l.key || '').split(':');
     if(d === district && pid === product_id)
-      return {mine: String(l.by) === String(me), name: l.name || 'другой сотрудник'};
+      return {mine: String(l.by) === String(me), name: l.name || 'кто-то из команды'};
   }
   return null;
 }
@@ -49574,7 +49574,7 @@ function expHeld(d){
   if(!held.length) return '';
   return `<div class="exp-held">
     <div class="exp-held-h">
-      <span class="exp-held-t">Удержано с людей</span>
+      <span class="exp-held-t">Удержано с команды</span>
       <span class="exp-held-v">${fmt(d.held_total || 0)}<i>AED</i></span>
     </div>
     ${held.map(h => `<div class="exp-held-r" onclick="expHeldOpen('${escS(h.who)}')">
@@ -53857,7 +53857,7 @@ function vsPaint(){
     </div>`;
   };
   document.getElementById('accMid').innerHTML = `<div class="sc">${fbCapT('Визы', `${people.length}`)}<div class="fb-one">${
-    people.length ? people.map(row).join('') : '<div class="fb-none">Людей в штате нет</div>'}</div></div>`;
+    people.length ? people.map(row).join('') : '<div class="fb-none">В команде никого нет</div>'}</div></div>`;
 }
 function vsToggle(name){
   VS_OPEN = VS_OPEN === name ? null : name;
@@ -57208,7 +57208,7 @@ const DETAIL = {
   operator: id=>{
     const d = ((OPS.data||{}).operators || []).find(x => x.id === id);
     if(!d) return {title:'<div class="dt-tit-av plain">?</div><div><div class="dt-tit-name">Нет данных</div></div>',
-                   body:'<div style="text-align:center;padding:40px;color:var(--muted)">Откройте «Люди → Операторы»</div>', foot:''};
+                   body:'<div style="text-align:center;padding:40px;color:var(--muted)">Откройте «Районы → Команда»</div>', foot:''};
     const norm = (OPS.data||{}).norm_min || 25;
     const slow = (OPS.data||{}).slow_sec || 60;
     const per  = {today:'сегодня',yesterday:'за вчера',week:'за неделю',
@@ -57375,7 +57375,7 @@ const DETAIL = {
               <div class="dt-row-s">${d.operator ? 'оператор ' + escS(d.operator) : ''}</div></div>
               <div class="dt-row-r">›</div>
             </div>`).join('')
-          : '<div class="dt-row"><div class="dt-row-l"><div class="dt-row-t">Нет в списке людей</div><div class="dt-row-s">имя пришло из заказов, а в config_staff его нет</div></div></div>'}
+          : '<div class="dt-row"><div class="dt-row-l"><div class="dt-row-t">Нет в команде</div><div class="dt-row-s">имя пришло из заказов, а в config_staff его нет</div></div></div>'}
         </div>
       `,
       foot: d.geo_locked
@@ -58478,7 +58478,7 @@ function hubLoad(){
   if(window.AmbarHub) return Promise.resolve();
   return HUB.load = HUB.load || new Promise(done => {
     const el = document.createElement('script');
-    el.src = '/vendor/ambar-hub.js?v=3&r=' + Date.now();
+    el.src = '/vendor/ambar-hub.js?v=4&r=' + Date.now();
     el.onload = el.onerror = () => { HUB.load = null; done(); };
     document.head.appendChild(el);
   });

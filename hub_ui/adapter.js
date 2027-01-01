@@ -233,7 +233,7 @@ pages.search=p=>{
     if(x.role==='Водитель'&&!driver(x))return firstLink(x);
     if(!bound&&!invited(x)){
       if(!sensitive(x))return run();
-      return ask('Выдать доступ?',valuePairs([['Сотрудник',esc(x.name)],['Роль',esc(x.role)],['Доступ',esc(scope(x))]])+pair(secondary('Отмена',closeModal),btn('Выдать ссылку',run)));
+      return ask('Выдать доступ?',valuePairs([['Кому',esc(x.name)],['Роль',esc(x.role)],['Доступ',esc(scope(x))]])+pair(secondary('Отмена',closeModal),btn('Выдать ссылку',run)));
     }
     const gone=!bound?['Прежняя ссылка','перестанет действовать']:driver(x)?['Старый телефон','сразу потеряет доступ']:['Прежний вход','закроется сразу'];
     ask(bound?'Выдать новую ссылку?':'Заменить ссылку?',valuePairs([[esc(x.role),esc(x.name)],gone])+pair(secondary('Отмена',closeModal),btn('Выдать новую ссылку',run)));
@@ -393,10 +393,10 @@ pages.search=p=>{
       const crew=((shut||opened)?.crew||[]).map(m=>{
         const x=person(m.name),from=clock(m.opened_at),to=clock(m.closed_at),known=x&&!x.left?x:null;
         const state=to?'смена закрыта в '+to:from?'смену не закрыл':m.working===false?'дома':m.working?'смену не открыл':'не отмечен';
-        return {x:known,name:known?known.name:'Сотрудник',student:false,state,home:m.working===false,from,to,level:/^смену не/.test(state)?'off':'usual'}
+        return {x:known,name:known?known.name:'Уехавший',student:false,state,home:m.working===false,from,to,level:/^смену не/.test(state)?'off':'usual'}
       });
       const title=closed?'закрыт в '+closed:open?'не закрыт':'не открыт';
-      return {id:a.id,name:a.name,open,closed,title,ok:!!closed,op:p&&!p.left?p.id:'',opName:!who?'не назначен':p?.left?'Сотрудник':p?.name||who,opState:closed?'смена закрыта':open?'смену не закрыл':'',crew}
+      return {id:a.id,name:a.name,open,closed,title,ok:!!closed,op:p&&!p.left?p.id:'',opName:!who?'не назначен':p?.left?'Уехавший':p?.name||who,opState:closed?'смена закрыта':open?'смену не закрыл':'',crew}
     })
   }
   const clock=at=>at?H.clock(at):'';
@@ -1421,7 +1421,7 @@ const isItemOf=x=>x.holders?'item':'phone';
 const topEdge=()=>{const e=$('.hb-view .hb-back')||$('.hb-view .hb-scroll');return Math.max(8,e.getBoundingClientRect().top-phone.getBoundingClientRect().top)};
 // Имя уехавшего в общем журнале меняется только целым словом: внутри другого слова буквы те же.
 function hideName(text,name){
- return text.replace(new RegExp('(^|[^\\p{L}\\p{N}])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}])','gu'),'$1Сотрудник')
+ return text.replace(new RegExp('(^|[^\\p{L}\\p{N}])'+name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}])','gu'),'$1Уехавший')
 }
 function histMonth(p){
  const m=p.month||TODAY.slice(0,7),now=m===TODAY.slice(0,7),own=now?S.history.filter(h=>h.day.startsWith(m)):null;

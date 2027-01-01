@@ -185,7 +185,7 @@ async def main():
         return resp.status, json.loads(resp.text)
 
     st, b = await открыть({})
-    eq("без бригады смену не открыть", (st, b.get("error")), (400, "no_crew"))
+    eq("без команды смену не открыть", (st, b.get("error")), (400, "no_crew"))
     eq("и район остался закрытым", OPENS_OP, {})
     st, b = await открыть({"Али": False, "Завтра": False})
     eq("все «дома» — это тоже не бригада", (st, b.get("error")), (400, "no_crew"))

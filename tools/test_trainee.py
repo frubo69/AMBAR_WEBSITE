@@ -233,7 +233,7 @@ async def main():
     st, r = await post(tr.handle_add, {"name": У2, "district": D2})
     eq("без наставника — район руками", (st, r["trainee"]["mentor"], r["trainee"]["district"]), (200, "", D2))
     st, r = await post(fr.handle_pay_person, {"name": "Тест-руками", "role": "trainee", "month": M})
-    eq("«Новый сотрудник» с ролью ученика — нельзя", (st, r.get("error")), (400, "bad_role"))
+    eq("«Новый в команде» с ролью ученика — нельзя", (st, r.get("error")), (400, "bad_role"))
 
     print("── 40 в день: район, книга, сбор ──────────────────────────────")
     await db.save_driver_day(T, НАСТ, {"working": True})

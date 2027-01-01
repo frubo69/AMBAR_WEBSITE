@@ -329,7 +329,7 @@ async def _admin_edited(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await msg.reply_text("⚠️ Правка сохранена, но у клиента в Telegram осталась прежняя версия.")
             return
     except sc.SupportError as e:
-        why = {"not_assignee": "обращение ведёт другой сотрудник",
+        why = {"not_assignee": "обращение ведёт другой оператор",
                "not_author": "это не ваше сообщение"}.get(e.code, "переписка изменилась")
         try:
             await msg.reply_text(f"⚠️ Правка не принята: {why}.")

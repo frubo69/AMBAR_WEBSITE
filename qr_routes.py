@@ -385,7 +385,7 @@ async def handle_lock(request):
                                        now, now + timedelta(minutes=LOCK_MIN))
     if not ok:
         return web.json_response({"error": "busy",
-                                  "by": (holder or {}).get("name") or "другой сотрудник",
+                                  "by": (holder or {}).get("name") or "кто-то из команды",
                                   "since": str((holder or {}).get("at") or "")},
                                  status=409, headers=CORS_HEADERS)
     return web.json_response({"ok": True, "until_min": LOCK_MIN}, headers=CORS_HEADERS)
@@ -457,7 +457,7 @@ async def handle_scan(request):
                                        now, now + timedelta(minutes=LOCK_MIN))
     if not ok:
         return web.json_response({"error": "busy",
-                                  "by": (holder or {}).get("name") or "другой сотрудник"},
+                                  "by": (holder or {}).get("name") or "кто-то из команды"},
                                  status=409, headers=CORS_HEADERS)
     return web.json_response(await _place(code, product_id, p, district, me, body, now),
                              headers=CORS_HEADERS)

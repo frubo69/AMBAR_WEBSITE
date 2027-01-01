@@ -202,6 +202,13 @@ def patch_history(t: Text, a: dict) -> None:
     t.swap("вернуть можно не всё", "{foot:pair(btn('Вернуть',()=>undo(h),'second'),btn('Готово',back))}",
            "{foot:canUndo(h)?pair(btn('Вернуть',()=>undo(h),'second'),btn('Готово',back)):btn('Готово',back)}")
     t.swap("имя целым словом", "label=label.replaceAll(x.name,'Сотрудник')", "label=hideName(label,x.name)")
+    # Те, кто у нас работает, зовутся «Команда» — ни «сотрудник», ни «работник», ни «персонал» (владелец, 1 янв 2027).
+    t.swap("команда: добавить", "'Добавить человека',()=>addPerson())});", "'Добавить в команду',()=>addPerson())});")
+    t.swap("команда: добавить — окно", "sheet('Добавить человека',content,", "sheet('Добавить в команду',content,")
+    t.swap("команда: никого", "empty('Нет сотрудников','key')", "empty('В команде никого нет','key')")
+    t.swap("команда: страница без человека", "page('Человек',empty('ничего не нашлось','user'))", "page('Команда',empty('ничего не нашлось','user'))")
+    t.swap("уехавший в журнале: кто записал", "esc(person(h.by)?.left?'Сотрудник':h.by)", "esc(person(h.by)?.left?'Уехавший':h.by)")
+    t.swap("уехавший: имя не пишем", "return x?.left?'Сотрудник':x?.name||''", "return x?.left?'Уехавший':x?.name||''")
     t.swap("ключ записи", " const [route,id]=k.split(':');\n if(route==='area')", " const [route,id]=keyOf(k);\n if(route==='area')")
     t.swap("ключ записи (2)", " const [kind,id]=h.keys[0].split(':');", " const [kind,id]=keyOf(h.keys[0]||'');")
     t.fn("месяцы — настоящие", "function monthSwitch(p){", a["months"])

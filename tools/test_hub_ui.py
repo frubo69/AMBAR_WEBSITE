@@ -31,7 +31,7 @@ import build_hub_ui as B                                                        
 
 МОДУЛЬ, СТИЛИ, STAR, СВЯЗКА = "vendor/ambar-hub.js", "vendor/ambar-hub.css", "owner/index.html", "hub_ui/host.css"
 СЦЕНЫ = ("обход1", "обход2", "обход3", "обход4", "обход5", "обход6", "вход", "счёт", "запись", "повтор", "отказ", "конфликт", "назад", "удалили", "доступ",
-         "старший", "оплаты", "машины", "сроки", "уехавшие", "люди", "палец", "отчёт", "двойное", "тихо")
+         "старший", "оплаты", "машины", "чьи", "сроки", "уехавшие", "люди", "руками", "палец", "отчёт", "двойное", "тихо")
 НЕЛЬЗЯ = ("XMLHttpRequest", "WebSocket", "sendBeacon", "EventSource", "importScripts", "eval(", "new Function", "document.write", "document.cookie", "console.",
           "sessionStorage", "indexedDB", "fetch(", "tel:", "tg://", "https://", "http://", "window.open")
 ЭМОДЗИ = re.compile("[\U0001f000-\U0001faff☀-➿⭐]")
@@ -251,11 +251,14 @@ def сцена(имя, код=None):
     ("код — в памяти телефона", Ж, "    const value=t.link||t.code,codeOnly=!t.link,known=!!t.open;", "    const value=t.link||t.code,codeOnly=!t.link,known=!!t.open;localStorage.setItem('ambar-hub.pin',value);", "доступ"),
     ("закрываем доступ без вопроса", Ж, "invited(x)||isBound(x))?row(invited(x)?'Отозвать ссылку':'Закрыть доступ','',()=>disconnect(x)", "invited(x)||isBound(x))?row(invited(x)?'Отозвать ссылку':'Закрыть доступ','',()=>accessWrite('access.close',x,{})", "доступ"),
     ("старшему — доступ старшего оператора", Ж, "&&!(sensitive(x)&&S.accessLimited)", "", "старший"),
-    ("ученику — доступ", Ж, "const accessBar=x=>learner(x)?'':", "const accessBar=x=>", "доступ"),
+    ("ученику — доступ", Ж, "const accessBar=x=>learner(x)||noApp(x)?'':", "const accessBar=x=>noApp(x)&&!learner(x)?'':", "доступ"),
     # машины
     ("без пробега не забрать", Ж, "node('.hb-sheetFoot button:last-child').disabled=wrong||!assessed;", "node('.hb-sheetFoot button:last-child').disabled=wrong||!assessed||!v;", "машины"),
     ("о странном пробеге не переспросили", Ж, " if(d.error!=='km_ask')return false;", " return false;", "машины"),
     ("«Исправить» — осмотр закрыт", Ж, "btn('Исправить',()=>{closeModal();fix?.()},'second')", "btn('Исправить',()=>{closeModal();closeModal()},'second')", "машины"),
+    ("чьи — не указано: в счёт не попали", Ж, "+(f.blank?owner('Не указано',f.blank,3):'')", "", "чьи"),
+    ("«Не указано» открывает все машины", Ж, ":i===3?!c.own:true)", ":true)", "чьи"),
+    ("вкладка «Не указано» — навсегда", Ж, ".concat(owner===3||fleetList.some(c=>!c.own)?'Не указано':[])", ".concat('Не указано')", "чьи"),
     # палец
     ("плавающая «Готово» над кнопкой формы", Ж, "if(e.target.matches('input'))e.target.setAttribute('data-kb-own','')", "", "палец"),
     ("клавиатура мигает на андроиде", Ж, "if(aside&&a?.matches(", "if(a?.matches(", "палец"),
@@ -290,6 +293,20 @@ def сцена(имя, код=None):
     ("раздел сам ходит в сеть", Ж, "const scale=1;", "const scale=1;fetch('/x');", "сборка"),
     ("в памяти телефона — лишнее", Ж, "const scale=1;", "const scale=1;localStorage.setItem('ambar-hub.s','1');", "сборка"),
     ("стиль вылез наружу", К, "#ambar-hub nav{display:none}", "nav{display:none}", "сборка"),
+    # вписанные в ведомость руками
+    ("офиса в «Команде» нет, а в счёте он есть", Ж, ",['Офис','Офис']]", "]", "руками"),
+    ("на смену ставят и того, кого нет в реестре", Ж, "x.role==='Водитель'&&x.roster&&(!a||x.area===a)", "x.role==='Водитель'&&(!a||x.area===a)", "руками"),
+    ("машину — тому, кого нет в реестре", Ж, "const freeDrivers=()=>drivers();", "const freeDrivers=()=>active().filter(x=>x.role==='Водитель');", "руками"),
+    ("не в реестре — а на карточке смена и машина", Ж, "const driver = x=>x.role==='Водитель'&&(x.roster||!!x.left),", "const driver = x=>x.role==='Водитель',", "руками"),
+    ("у офиса — строка смены", Ж, "if(lead(x)||manager(x)||outside(x))return '';", "if(lead(x)||manager(x))return '';", "руками"),
+    ("у офиса — заказы", Ж, "lead(x)||outside(x)?'':got.load", "lead(x)?'':got.load", "руками"),
+    ("без приложения — в «Доступе» пропали", Ж, "+group('Без приложения','user',team.filter(noApp))", "", "руками"),
+    ("«Доступ» считает не всю команду", Ж, "{sub:'Команда · '+team.length}", "{sub:'Команда · '+all.length}", "руками"),
+    ("офису — «Только владелец»", Ж, "noApp(x)?esc(x.role):'Только владелец'", "'Только владелец'", "руками"),
+    ("строка офиса никуда не ведёт", Ж, "noApp(x)?personLink(x):null", "null", "руками"),
+    ("первая ссылка без района", Ж, "    if(x.role==='Водитель'&&!driver(x))return firstLink(x);\n", "", "руками"),
+    ("район не выбран, а кнопка горит", Ж, "    panel.querySelector('.hb-sheetFoot .hb-btn').disabled=!zone;\n", "", "руками"),
+    ("на главной водителей меньше, чем в «Команде»", Ж, "'Водители · '+active().filter(x=>x.role==='Водитель').length", "'Водители · '+drivers().length", "руками"),
 ]
 
 

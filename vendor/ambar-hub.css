@@ -2462,6 +2462,17 @@ html.kb #ambar-hub{--nav:0px}
 
 /* «Без района» — последняя строка «По районам», не раскрывается. */
 #ambar-hub .hb-flost-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:9px;min-height:86px;padding:13px 36px 13px 14px}
+/* Пока у каких-то машин не сказано, чьи они, — третья ячейка и четвёртая вкладка: вместе ровно весь парк. */
+#ambar-hub .hb-fb-property:has(>:nth-child(3)){grid-template-columns:.84fr 1.05fr 1.24fr}
+#ambar-hub .hb-fb-property:has(>:nth-child(3)) button{gap:6px;font-size:13px;letter-spacing:-.02em;padding-inline:12px 10px;white-space:nowrap}
+#ambar-hub .hb-fb-property:has(>:nth-child(3)) button:first-child{padding-left:var(--inset)}
+#ambar-hub .hb-gowners:has(>:nth-child(4)){grid-template-columns:1.28fr .8fr 1.06fr 1.24fr}
+#ambar-hub .hb-gowners:has(>:nth-child(4)) button{font-size:12.5px;gap:5px;white-space:nowrap}
+@media(max-width:380px){
+ #ambar-hub .hb-fb-property:has(>:nth-child(3)) .hb-chev{display:none}
+ #ambar-hub .hb-gowners:has(>:nth-child(4)) button{font-size:11px;gap:3px}
+ #ambar-hub .hb-gowners:has(>:nth-child(4)) .hb-num{font-size:12px}
+}
 /* «Чья машина» — две кнопки в подписи карточки. */
 #ambar-hub .hb-whose .hb-auto-caption{gap:8px}
 #ambar-hub .hb-whose .hb-auto-caption .hb-btn{width:132px}

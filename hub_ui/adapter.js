@@ -231,11 +231,18 @@ pages.search=p=>{
     if(!appReady(x)||x.blocked||manager(x))return flash('Вход недоступен');
     const run=()=>accessWrite('access.issue',x,{},d=>d.ticket?showTicket(d.ticket):showInvite(person(x.id)));
     const bound=isBound(x);
+    if(x.role==='Водитель'&&!driver(x))return firstLink(x);
     if(!bound&&!invited(x)){
       if(!sensitive(x))return run();
       return ask('Выдать доступ?',valuePairs([['Сотрудник',esc(x.name)],['Роль',esc(x.role)],['Доступ',esc(scope(x))]])+pair(secondary('Отмена',closeModal),btn('Выдать ссылку',run)));
     }
     ask(bound?'Вход на новом телефоне':'Заменить ссылку?',valuePairs([[esc(x.role),esc(x.name)],[bound?'Старый телефон':'Прежняя ссылка',bound?'сразу потеряет доступ':'перестанет действовать']])+pair(secondary('Отмена',closeModal),btn('Выдать новую ссылку',run)));
+  }
+  // Вписанный в ведомость руками: первая ссылка ставит его на район, как нового водителя.
+  function firstLink(x,zone=x.area){
+    const panel=sheet('Ссылка для входа',row(esc(x.name),'Водитель',null,'',face(x.name))+seg(zones(),zone,v=>{closeModal();firstLink(x,v)}),
+      btn('Выдать ссылку',()=>accessWrite('access.issue',x,{area:zone},d=>showTicket(d.ticket))));
+    panel.querySelector('.hb-sheetFoot .hb-btn').disabled=!zone;
   }
   function disconnect(x){
     const pending=invited(x);
@@ -301,6 +308,8 @@ pages.search=p=>{
     const fact=x.blocked?valuePairs([['Причина','Пропала геопозиция']]):'';
     sheet('Доступ в приложение',block(detail+fact+'<div class="hb-invite-main">'+action+'</div>')+(extra?block(extra):''));
   }
+  // Офису и ученику приложения нет: выдавать нечего, строка ведёт на карточку.
+  const noApp=x=>!x.left&&!x.link.kind;
   function accessRow(x,profile=false){
     const allowed=appReady(x);
     const label=!allowed||manager(x)?'':x.blocked?'Открыть доступ':isBound(x)?'Ссылка на вход':invited(x)?'Ссылка':'Выдать ссылку';
@@ -311,13 +320,13 @@ pages.search=p=>{
     const title=profile?'Доступ в приложение':esc(x.name)+chips;
     let info=esc(accessState(x))+(x.blocked&&profile?' · Пропала геопозиция':driver(x)&&x.tracker?' · трекер выдан':'');
     if(!profile&&!x.blocked)info=esc(x.role)+(invited(x)?' · '+esc(linkUntil(x)):'');
-    if(!allowed)info=x.left?'Доступ закрыт · уехал':'Только владелец';
-    const titleText='<div class="hb-name">'+title+(allowed?chev():'')+'</div>';
-    const button='<button class="hb-invite-person" '+on(allowed?()=>manageAccess(x):null)+'>'+(profile?'<span class="hb-invite-key">'+icon('key',18)+'</span>':face(x.name))+'<div class="hb-main">'+titleText+minor(info,x.blocked?'hb-bad':invited(x)?'hb-gold':'')+'</div></button>';
+    if(!allowed)info=x.left?'Доступ закрыт · уехал':noApp(x)?esc(x.role):'Только владелец';
+    const titleText='<div class="hb-name">'+title+(allowed||noApp(x)?chev():'')+'</div>';
+    const button='<button class="hb-invite-person" '+on(allowed?()=>manageAccess(x):noApp(x)?personLink(x):null)+'>'+(profile?'<span class="hb-invite-key">'+icon('key',18)+'</span>':face(x.name))+'<div class="hb-main">'+titleText+minor(info,x.blocked?'hb-bad':invited(x)?'hb-gold':'')+'</div></button>';
     return '<div class="hb-access-row" data-access="'+esc(x.id)+'">'+button+action+'</div>';
   }
   // Ученику приложение не нужно: ссылка появится, когда он станет водителем.
-  const accessBar=x=>learner(x)?'':'<section class="hb-card hb-access-bar">'+accessRow(x,true)+'</section>';
+  const accessBar=x=>learner(x)||noApp(x)?'':'<section class="hb-card hb-access-bar">'+accessRow(x,true)+'</section>';
 //==[staff-invite]
   api.staffInvite=id=>{const x=person(id);if(!appReady(x)||manager(x)||x.link.state!=='none'||x.blocked)return '';
     return '<div class="hb-invite-main">'+btn(icon('link',17)+'Выдать ссылку',()=>issueAccess(x))+'</div>'};
@@ -331,7 +340,7 @@ pages.search=p=>{
 //==[person-result]
     // Итог за те же 30 дней, что «Месяц» на «Обзоре» и на «По районам».
     const got=job30(x),r=got.row;
-    const result=learner(x)||manager(x)||lead(x)?'':got.load?'<div class="hb-loading" inert>'+card('',row('Результат · 30 дней','Доставлено · опозданий'))+'</div>':
+    const result=learner(x)||manager(x)||lead(x)||outside(x)?'':got.load?'<div class="hb-loading" inert>'+card('',row('Результат · 30 дней','Доставлено · опозданий'))+'</div>':
       card('',row('Результат · 30 дней',r?'Доставлено '+fmt(r.done)+(r.late==null?'':' · опозданий '+fmt(r.late))+' · оценка '+(r.rating?String(r.rating).replace('.',','):'—'):got.miss?'не удалось загрузить':'заказов нет',r?()=>go('result',{id:x.id,period:'month'}):got.miss?()=>reload(true):null,'',icon('arrow')));
 //==[roster-save]
   function saveRoster(p){
@@ -745,7 +754,7 @@ function carInspection(plans,send,final=''){
   api.companyName=companyOf;
   api.fleetSummary=()=>{
     const all=S.cars.filter(c=>!c.removed);
-    return {all:all.length,own:all.filter(c=>c.own==='own').length,leased:all.filter(c=>c.own==='rent').length,rents:S.rents.length,
+    return {all:all.length,own:all.filter(c=>c.own==='own').length,leased:all.filter(c=>c.own==='rent').length,blank:all.filter(c=>!c.own).length,rents:S.rents.length,
       contracts:activeContracts().length,repair:all.filter(c=>c.repair).length,
       waiting:all.filter(c=>c.waiting&&c.driver&&!c.repair&&!person(c.driver)?.left).length,returns:activeContracts().filter(a=>a.end<=ahead()).length};
   };

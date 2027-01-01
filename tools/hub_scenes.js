@@ -278,6 +278,19 @@ return {
     ok('машину уехавшего не отдать, пока не вернули', [words(view()).includes('не вернули'), has('Сменить водителя') || has('Назначить водителя')], [true, false]);
   },
 
+  async чьи(){
+    ui.show(); await calm(); await open('cars');
+    const s = (await state()).cars.filter(c => !c.removed), of = o => s.filter(c => c.own === o).length, none = s.filter(c => !c.own);
+    const cells = () => all(view(), '.hb-fb-property button').map(b => words(b).split(' / '));
+    ok('свои, в аренде и не указано — вместе весь парк', [cells(), of('own') + of('rent') + none.length, none.length > 0], [[['Свои', '' + of('own')], ['В аренде', '' + of('rent')], ['Не указано', '' + none.length]], s.length, true]);
+    await tap('Не указано');
+    ok('нажали — ровно они', [at(), all(view(), '.hb-gauto').length, all(view(), '.hb-gauto').every(x => words(x).includes('не указано'))], ['garage', none.length, true]);
+    for(const c of none){ await open('car', {id: c.id}); await tap('Своя'); }
+    ok('ответили про каждую — записано', (await state()).cars.filter(c => !c.removed && !c.own).length, 0);
+    await open('cars'); ok('ячейки больше нет', cells().map(x => x[0]), ['Свои', 'В аренде']);
+    await open('garage'); ok('и вкладки', all(view(), '.hb-gowners button').map(b => words(b).split(' / ')[0]), ['Все машины', 'Свои', 'В аренде']);
+  },
+
   async сроки(){
     ui.show(); await calm(); await open('person', {id: 'Игнат'}); await tap('Документы');
     await tap(button('Записать'));
@@ -319,6 +332,48 @@ return {
     ok('второй с тем же именем — спрашиваем, ничего не записав', [words(layer()).includes('Такое имя уже есть'), posts('person.add').length], [true, 1]);
     await tap('Изменить имя');
     ok('форма стоит, как была', [val('#hb-new-person-name'), words(layer()).includes('B3')], ['Роман', true]);
+  },
+
+  // Офис, водитель и оператор, которых вписали в «Зарплаты», а не завели здесь.
+  async руками(){
+    const add = async (name, role, district) => (await http('POST', '/api/owner/finance/book/pay/person', {name, role, district})).status;
+    const got = [await add('Павел', 'other', ''), await add('Роман', 'driver', 'bbay'), await add('Рустам', 'driver', ''), await add('Инга', 'operator', '')];
+    await other('access.unlock', {id: 'Захар'}); ui.show(); await calm(); await fresh();
+    const here = (await state()).people.filter(p => !p.left), count = here.length, t = () => words(view());
+    const groups = sel => all(view(), '.hb-pp-group').map(g => [plain(g.querySelector('h2')), +plain(g.querySelector('.hb-head .hb-num')), all(g, sel).length]);
+    const sum = g => [g.reduce((n, x) => n + x[1], 0), g.every(x => x[1] === x[2])];
+    ok('вписали — на главной они в счёте', [got, t().includes('Команда / ' + count + ' / на работе')], [[200, 200, 200, 200], true]);
+    ok('водителей на главной — столько же, сколько в «Команде»', t().includes('Водители · ' + here.filter(x => x.role === 'Водитель').length), true);
+    await open('people');
+    const team = groups('.hb-pp-personRow');
+    ok('в «Команде» — все, кто в счёте: по группам и по строкам', [t().includes('На работе · ' + count), ...sum(team)], [true, count, true]);
+    ok('офис — своей группой', team.at(-1), ['Офис', 1, 1]);
+    const line = n => words(all(view(), '.hb-pp-personRow').find(r => plain(r.querySelector('strong')) === n));
+    ok('у водителя не из реестра — район, и ни смены, ни «без машины»', line('Роман').split(' / ').slice(-2), ['Роман', 'B2']);
+    await open('access');
+    const acc = groups('.hb-access-row'), rowOf = n => all(view(), '.hb-access-row').find(r => r.getAttribute('data-access') === n);
+    ok('«Доступ»: та же команда и то же число', [t().includes('Команда · ' + count), ...sum(acc)], [true, count, true]);
+    ok('офису выдавать нечего', [words(rowOf('Павел')).includes('Офис'), /ссылк|Только владелец/i.test(words(rowOf('Павел')))], [true, false]);
+    await tap(rowOf('Павел').querySelector('button'));
+    ok('строка ведёт на его карточку, а на ней только то, что есть', [at(), ['Доступ в приложение', 'Смена', 'Сменить район', 'Машина'].filter(x => t().includes(x))], ['person', []]);
+    await tap('Работа'); ok('заказов у офиса нет', t().includes('Результат'), false);
+    await open('person', {id: 'Роман'});
+    ok('водитель, вписанный руками: ссылку выдать можно, района и машины ещё нет', [has('Выдать ссылку'), ['Смена', 'Сменить район', 'Машина'].filter(x => t().includes(x))], [true, []]);
+    await open('shifts'); const shifts = t(); await open('areas'); const places = t();
+    ok('в «Сменах» и «Кто на каком районе» его нет', [shifts.includes('Роман'), places.includes('Роман')], [false, false]);
+    await open('car', {id: 'car_7'}); await tap('Назначить водителя');
+    ok('и машину ему не предлагают', [words(layer()).includes('Артём'), words(layer()).includes('Роман')], [true, false]); await close();
+    await open('person', {id: 'Рустам'}); await tap('Выдать ссылку');
+    const act = () => all(layer(), '.hb-sheetFoot .hb-btn').at(-1);
+    ok('района у него нет — сперва выбрать', [!!layer() && act().disabled, posts('access.issue').length], [true, 0]);
+    if(!layer()) return;
+    await tap('B5'); await tap(act());
+    const p = person(await state(), 'Рустам');
+    ok('выдали ссылку — он в реестре и на районе', [/start=drv_/.test(words(layer())), p.roster, p.area, p.link.state], [true, true, 'B5', 'invited']);
+    await close();
+    ok('и на карточке всё, как у всех', ['Смена', 'Сменить район', 'Закрепить машину'].filter(x => !t().includes(x)), []);
+    await open('person', {id: 'Роман'}); await tap('Выдать ссылку'); await tap(act());
+    ok('район из ведомости уже выбран', person(await state(), 'Роман').area, 'B2'); await close();
   },
 
   async палец(){

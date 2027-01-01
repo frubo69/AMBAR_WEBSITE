@@ -38,7 +38,7 @@ async function pull(path,x){
 }
 let TODAY='';const api={},pages={},copy=x=>JSON.parse(JSON.stringify(x));
 let S;
-const person=id=>S.people.find(x=>x.id===id), area=id=>S.areas.find(x=>x.id===id), active=()=>S.people.filter(x=>!x.left),drivers=a=>active().filter(x=>x.role==='Водитель'&&(!a||x.area===a)),districts=x=>x.role==='Старший'?'STAR':x.role==='Старший оператор'?'все районы':x.role==='Оператор'?S.areas.filter(a=>a.op===x.id).map(a=>a.id).join(', ')||'без района':x.area,
+const person=id=>S.people.find(x=>x.id===id), area=id=>S.areas.find(x=>x.id===id), active=()=>S.people.filter(x=>!x.left),drivers=a=>active().filter(x=>x.role==='Водитель'&&x.roster&&(!a||x.area===a)),districts=x=>x.role==='Старший'?'STAR':x.role==='Старший оператор'?'все районы':x.role==='Оператор'?S.areas.filter(a=>a.op===x.id).map(a=>a.id).join(', ')||'без района':x.area,
 car=id=>S.cars.find(x=>x.id===id), carOf=id=>S.cars.find(x=>!x.removed&&x.driver===id),phoneOf=id=>S.phones.find(x=>!x.removed&&x.holder===id),itemsOf=id=>S.items.filter(x=>!x.removed&&x.holders.includes(id)),device=id=>S.phones.find(x=>x.id===id),thing=id=>S.items.find(x=>x.id===id);
 const daysBetween=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000);
 function shift(p){
@@ -1113,7 +1113,7 @@ function homePage(p){
  if(p.fail&&!p.cached)return page('',failed(),{header});
  if(p.fail&&p.cached&&!p.shown){p.shown=true;after(()=>sheet('Не удалось загрузить',failed().replace('<h2>Не удалось загрузить</h2>','')))}
  const all=active(),blocked=all.filter(x=>x.blocked&&!S.morning),cars=S.cars.filter(c=>!c.removed),repairs=cars.filter(c=>c.repair);
- const teamIssue=blocked.length?'Вход закрыт · '+blocked.length:'Водители · '+drivers().length;
+ const teamIssue=blocked.length?'Вход закрыт · '+blocked.length:'Водители · '+active().filter(x=>x.role==='Водитель').length;
  const carIssue=repairs.length===1&&repairs[0].plate.length<10?repairs[0].plate+' · в ремонте':repairs.length?'В ремонте · '+repairs.length:'Свободны · '+cars.filter(c=>!c.driver).length;
  const team=overviewLink('Команда','people','people',all.length,'на работе',teamIssue,blocked.length);
  const garage=overviewLink('Машины','car','cars',cars.length,'в парке',carIssue,repairs.length);
@@ -1146,7 +1146,7 @@ pages.search=p=>{
 
 
 {
-  const driver = x=>x.role==='Водитель', learner = x=>x.role==='Ученик', op = x=>x.role==='Оператор', lead = x=>x.role==='Старший оператор';
+  const driver = x=>x.role==='Водитель'&&(x.roster||!!x.left), learner = x=>x.role==='Ученик', op = x=>x.role==='Оператор', lead = x=>x.role==='Старший оператор';
   const zones = ()=>S.areas.map(a=>a.id);
   const pName = id=>!id||person(id)?.left?'не назначен':person(id)?.name||id;
   const unique = arr=>Array.from(new Set(arr));
@@ -1181,9 +1181,11 @@ pages.search=p=>{
     return '<div class="hb-pp-list '+extra+'" id="'+id+'">'+content+'</div>';
   }
   const ppRoute=(title,body,o)=>page(title,'<div class="hb-pp-frame">'+body+'</div>',o);
-  const rosterGroups=[['Старший','Старшие'],['Старший оператор','Старший оператор'],['Оператор','Операторы'],['Водитель','Водители'],['Ученик','Ученики']];
+  const rosterGroups=[['Старший','Старшие'],['Старший оператор','Старший оператор'],['Оператор','Операторы'],['Водитель','Водители'],['Ученик','Ученики'],['Офис','Офис']];
   paths.leadset='M3 15v-3a9 9 0 0 1 18 0v5q0 4-5 4h-3M3 12h4v7H5a2 2 0 0 1-2-2v-5m18 0h-4v7h2M9.5 10l1.8 1.8L15 8';
-  const roleIcons={'Старший':'shield','Старший оператор':'leadset','Оператор':'headset','Водитель':'steer','Ученик':'study'};
+  const roleIcons={'Старший':'shield','Старший оператор':'leadset','Оператор':'headset','Водитель':'steer','Ученик':'study','Офис':'user'};
+  // Смен и заказов нет: офис и водитель, вписанный в ведомость руками, — пока ему не выдали ссылку.
+  const outside=x=>x.role==='Офис'||x.role==='Водитель'&&!driver(x);
   function pRow(x){
     const car=driver(x)&&carOf(x.id),place=districts(x),today=shift(x);
     const places=place&&place.split(', ').map(z=>area(z)?'<span class="hb-team-code">'+esc(z)+'</span>':'<span>'+esc(z)+'</span>').join('');
@@ -1476,11 +1478,18 @@ pages.search=p=>{
     if(!appReady(x)||x.blocked||manager(x))return flash('Вход недоступен');
     const run=()=>accessWrite('access.issue',x,{},d=>d.ticket?showTicket(d.ticket):showInvite(person(x.id)));
     const bound=isBound(x);
+    if(x.role==='Водитель'&&!driver(x))return firstLink(x);
     if(!bound&&!invited(x)){
       if(!sensitive(x))return run();
       return ask('Выдать доступ?',valuePairs([['Сотрудник',esc(x.name)],['Роль',esc(x.role)],['Доступ',esc(scope(x))]])+pair(secondary('Отмена',closeModal),btn('Выдать ссылку',run)));
     }
     ask(bound?'Вход на новом телефоне':'Заменить ссылку?',valuePairs([[esc(x.role),esc(x.name)],[bound?'Старый телефон':'Прежняя ссылка',bound?'сразу потеряет доступ':'перестанет действовать']])+pair(secondary('Отмена',closeModal),btn('Выдать новую ссылку',run)));
+  }
+  // Вписанный в ведомость руками: первая ссылка ставит его на район, как нового водителя.
+  function firstLink(x,zone=x.area){
+    const panel=sheet('Ссылка для входа',row(esc(x.name),'Водитель',null,'',face(x.name))+seg(zones(),zone,v=>{closeModal();firstLink(x,v)}),
+      btn('Выдать ссылку',()=>accessWrite('access.issue',x,{area:zone},d=>showTicket(d.ticket))));
+    panel.querySelector('.hb-sheetFoot .hb-btn').disabled=!zone;
   }
   function disconnect(x){
     const pending=invited(x);
@@ -1546,6 +1555,8 @@ pages.search=p=>{
     const fact=x.blocked?valuePairs([['Причина','Пропала геопозиция']]):'';
     sheet('Доступ в приложение',block(detail+fact+'<div class="hb-invite-main">'+action+'</div>')+(extra?block(extra):''));
   }
+  // Офису и ученику приложения нет: выдавать нечего, строка ведёт на карточку.
+  const noApp=x=>!x.left&&!x.link.kind;
   function accessRow(x,profile=false){
     const allowed=appReady(x);
     const label=!allowed||manager(x)?'':x.blocked?'Открыть доступ':isBound(x)?'Ссылка на вход':invited(x)?'Ссылка':'Выдать ссылку';
@@ -1556,20 +1567,20 @@ pages.search=p=>{
     const title=profile?'Доступ в приложение':esc(x.name)+chips;
     let info=esc(accessState(x))+(x.blocked&&profile?' · Пропала геопозиция':driver(x)&&x.tracker?' · трекер выдан':'');
     if(!profile&&!x.blocked)info=esc(x.role)+(invited(x)?' · '+esc(linkUntil(x)):'');
-    if(!allowed)info=x.left?'Доступ закрыт · уехал':'Только владелец';
-    const titleText='<div class="hb-name">'+title+(allowed?chev():'')+'</div>';
-    const button='<button class="hb-invite-person" '+on(allowed?()=>manageAccess(x):null)+'>'+(profile?'<span class="hb-invite-key">'+icon('key',18)+'</span>':face(x.name))+'<div class="hb-main">'+titleText+minor(info,x.blocked?'hb-bad':invited(x)?'hb-gold':'')+'</div></button>';
+    if(!allowed)info=x.left?'Доступ закрыт · уехал':noApp(x)?esc(x.role):'Только владелец';
+    const titleText='<div class="hb-name">'+title+(allowed||noApp(x)?chev():'')+'</div>';
+    const button='<button class="hb-invite-person" '+on(allowed?()=>manageAccess(x):noApp(x)?personLink(x):null)+'>'+(profile?'<span class="hb-invite-key">'+icon('key',18)+'</span>':face(x.name))+'<div class="hb-main">'+titleText+minor(info,x.blocked?'hb-bad':invited(x)?'hb-gold':'')+'</div></button>';
     return '<div class="hb-access-row" data-access="'+esc(x.id)+'">'+button+action+'</div>';
   }
   // Ученику приложение не нужно: ссылка появится, когда он станет водителем.
-  const accessBar=x=>learner(x)?'':'<section class="hb-card hb-access-bar">'+accessRow(x,true)+'</section>';
+  const accessBar=x=>learner(x)||noApp(x)?'':'<section class="hb-card hb-access-bar">'+accessRow(x,true)+'</section>';
   pages.access=p=>{
-    const all=active().filter(x=>x.link.kind);
+    const team=active(),all=team.filter(x=>!noApp(x));
     const group=(title,k,rows)=>rows.length?'<section class="hb-pp-group"><div class="hb-head"><h2>'+icon(k,17)+title+'</h2>'+num(rows.length,'','gold')+'</div>'+rows.map(x=>accessRow(x)).join('')+'</section>':'';
     const body=group('Без доступа','link',all.filter(x=>!x.blocked&&!isBound(x)).sort((a,b)=>Number(invited(a))-Number(invited(b))))+
       group('Вход закрыт','alert',all.filter(x=>x.blocked))+
-      group('Вход открыт','key',all.filter(x=>!x.blocked&&isBound(x)));
-    return ppRoute('Доступ в приложение',listPanel(p,'access',body||empty('Нет сотрудников','key'),'hb-pp-directory hb-access-list'),{sub:'Команда · '+all.length});
+      group('Вход открыт','key',all.filter(x=>!x.blocked&&isBound(x)))+group('Без приложения','user',team.filter(noApp));
+    return ppRoute('Доступ в приложение',listPanel(p,'access',body||empty('Нет сотрудников','key'),'hb-pp-directory hb-access-list'),{sub:'Команда · '+team.length});
   };
   api.staffInvite=id=>{const x=person(id);if(!appReady(x)||manager(x)||x.link.state!=='none'||x.blocked)return '';
     return '<div class="hb-invite-main">'+btn(icon('link',17)+'Выдать ссылку',()=>issueAccess(x))+'</div>'};
@@ -1594,7 +1605,7 @@ pages.search=p=>{
   const quickAction=(title,fn,k='swap')=>'<button class="hb-pp-quick" '+on(fn)+'>'+icon(k,16)+'<span>'+title+'</span></button>';
   const personSection=(label,content,action='')=>block('<div class="hb-head"><h2>'+label+'</h2>'+action+'</div>'+content);
   function assignments(x){
-    if(lead(x)||manager(x))return '';
+    if(lead(x)||manager(x)||outside(x))return '';
     const district=op(x)?S.areas.find(a=>a.op===x.id)?.id:x.area;
     const current=row(learner(x)?'Обучение':'Смена',esc(shift(x)),()=>go('shifts',{area:district}),'',icon('clock'));
     const student=learner(x)?row('Наставник',esc(pName(x.mentor)),person(x.mentor)&&!person(x.mentor).left?personLink(person(x.mentor)):null,'',icon('user'))+valuePairs([['Первый день',yearDate(x.start)]])+buttons(secondary('Сделать водителем',()=>promote(x))):'';
@@ -1634,7 +1645,7 @@ pages.search=p=>{
     const job=personSection('Работа',valuePairs([['Вышел на работу',yearDate(x.start)],['Стаж',seniority(x.start)],['Уезжает',x.departOn?yearDate(x.departOn)+(typeof x.withPay==='boolean'?(x.withPay?' · с выплатой':' · без выплаты'):''):'ещё работает']])+row('Оклад','',()=>H.salary(x.id),'',icon('doc')),quickAction('Уезжает',()=>depart(x),'calendar'));
     // Итог за те же 30 дней, что «Месяц» на «Обзоре» и на «По районам».
     const got=job30(x),r=got.row;
-    const result=learner(x)||manager(x)||lead(x)?'':got.load?'<div class="hb-loading" inert>'+card('',row('Результат · 30 дней','Доставлено · опозданий'))+'</div>':
+    const result=learner(x)||manager(x)||lead(x)||outside(x)?'':got.load?'<div class="hb-loading" inert>'+card('',row('Результат · 30 дней','Доставлено · опозданий'))+'</div>':
       card('',row('Результат · 30 дней',r?'Доставлено '+fmt(r.done)+(r.late==null?'':' · опозданий '+fmt(r.late))+' · оценка '+(r.rating?String(r.rating).replace('.',','):'—'):got.miss?'не удалось загрузить':'заказов нет',r?()=>go('result',{id:x.id,period:'month'}):got.miss?()=>reload(true):null,'',icon('arrow')));
     return job+result+histCard('person',x.id);
   }
@@ -2202,7 +2213,7 @@ function carPhotoCompare(a,b){
   const carKey=c=>'car:'+c.id;
   const cGo=c=>()=>go('car',{id:c.id});
   const cPerson=id=>()=>go('person',{id});
-  const freeDrivers=()=>active().filter(x=>x.role==='Водитель');
+  const freeDrivers=()=>drivers();
   const arrow=()=>'<span class="hb-chev">'+icon('right',14)+'</span>';
   const plate=(c)=>'<span class="hb-cplate'+(c.plate.length>13?' hb-cplate-long':'')+'">'+esc(c.plate)+'</span>';
   const detailPairs=rows=>'<div class="hb-pairs hb-cpairs">'+rows.filter(Boolean).map(([k,v])=>'<div><span>'+esc(k)+'</span><b>'+esc(v)+'</b></div>').join('')+'</div>';
@@ -2219,7 +2230,7 @@ function carPhotoCompare(a,b){
       '<button class="hb-fb-total" '+on(()=>go('garage'))+'>'+
       '<span class="hb-ov-title">'+icon('car',22)+'<strong>Все машины</strong>'+arrow()+'</span>'+
       '<span class="hb-ov-number">'+num(f.all,'','gold')+'<span>в парке</span></span></button>'+
-      '<div class="hb-fb-property">'+owner('Свои',f.own,1)+owner('В аренде',f.leased,2)+'</div></section>';
+      '<div class="hb-fb-property">'+owner('Свои',f.own,1)+owner('В аренде',f.leased,2)+(f.blank?owner('Не указано',f.blank,3):'')+'</div></section>';
     const repair=cars.filter(c=>c.repair).sort((a,b)=>a.repair.start.localeCompare(b.repair.start))[0];
     const days=repair?carDays(repair.repair.start):0;
     const log=kmAll(),mileage=overviewLink('Пробег','gauge','mileage',log.miss?'—':withPhotos(cars),'из '+f.all,'Ждём пробег · '+f.waiting,false)
@@ -2240,7 +2251,7 @@ function carPhotoCompare(a,b){
     const f=p.filter||0,owner=p.rent?2:p.owner||0,q=searchKey(p.query),fleetList=fleet();
     const matches=c=>!q||[c.plate,c.model,driverName(c),api.rentName(c),c.color,person(c.driver)?.area].some(v=>searchKey(v).includes(q));
     const pool=fleetList.filter(matches);
-    const byOwner=i=>pool.filter(c=>p.rent?c.rent===p.rent:i===1?c.own==='own':i===2?c.own==='rent':true);
+    const byOwner=i=>pool.filter(c=>p.rent?c.rent===p.rent:i===1?c.own==='own':i===2?c.own==='rent':i===3?!c.own:true);
     const all=byOwner(owner),subset=i=>all.filter(c=>!i||i===4&&waiting(c)||state(c)===i),visible=subset(f);
     const redraw=(props,focus=false,pos=0)=>{
       Object.assign(p,props);
@@ -2251,7 +2262,7 @@ function carPhotoCompare(a,b){
       });
       render();
     };
-    const owners=['Все машины','Свои','В аренде'];
+    const owners=['Все машины','Свои','В аренде'].concat(owner===3||fleetList.some(c=>!c.own)?'Не указано':[]);
     const top=p.rent?'<button class="hb-gcompany" '+on(()=>go('rent',{id:p.rent}))+'>'+icon('key',18)+esc(api.companyName(p.rent))+arrow()+'</button>':
       '<div class="hb-gowners">'+owners.map((label,i)=>'<button aria-selected="'+(i===owner)+'" '+on(()=>redraw({owner:i,filter:0}))+'>'+esc(label)+num(byOwner(i).length)+'</button>').join('')+'</div>';
     const filters='<div class="hb-card hb-gmetrics">'+[1,2,3,4].map(i=>{
@@ -2707,7 +2718,7 @@ function carPhotoCompare(a,b){
   api.companyName=companyOf;
   api.fleetSummary=()=>{
     const all=S.cars.filter(c=>!c.removed);
-    return {all:all.length,own:all.filter(c=>c.own==='own').length,leased:all.filter(c=>c.own==='rent').length,rents:S.rents.length,
+    return {all:all.length,own:all.filter(c=>c.own==='own').length,leased:all.filter(c=>c.own==='rent').length,blank:all.filter(c=>!c.own).length,rents:S.rents.length,
       contracts:activeContracts().length,repair:all.filter(c=>c.repair).length,
       waiting:all.filter(c=>c.waiting&&c.driver&&!c.repair&&!person(c.driver)?.left).length,returns:activeContracts().filter(a=>a.end<=ahead()).length};
   };

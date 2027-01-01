@@ -573,6 +573,15 @@ def _move_operator(x: Ask, oid: str, name: str) -> dict | None:
     return core.put("staff_map", oid, x.b.moves.get(oid), now)
 
 
+def join_operator(x: Ask, p: dict) -> dict | None:
+    """Оператор, вписанный в ведомость руками, встаёт в списки операторов
+    (op_access) — первой же перестановкой или ссылкой."""
+    doc = x.b.docs.get(p["id"]) or {}
+    if p["role"] not in (OPERATOR, LEAD) or not doc.get("manual") or doc.get("hub") or p["id"] != p["name"]:
+        return None
+    return core.edit("fin_people", p["id"], doc, hub=True)
+
+
 @op("person.area")
 async def person_area(x: Ask) -> Made | None:
     p, code = x.person(x.a.get("id"), DRIVER), str(x.a.get("area") or "")
@@ -590,10 +599,11 @@ async def roster(x: Ask) -> Made | None:
     """Перестановки одним сохранением: водители по районам и операторы районов.
     Черновик приходит с тем, что было на экране: разошлось — не меняем ничего."""
     draft = x.a.get("draft") if isinstance(x.a.get("draft"), dict) else {}
-    do, back, keys, changes = [], [], [], []
+    do, back, keys, changes, joined = [], [], [], [], {}
     for key, d in draft.items():
         kind, _, rid = str(key).partition(":")
-        base, nxt = str((d or {}).get("base") or ""), str((d or {}).get("next") or "")
+        d = d if isinstance(d, dict) else {}
+        base, nxt = str(d.get("base") or ""), str(d.get("next") or "")
         if kind == "area":
             a = x.b.areas.get(rid)
             if not a or a["op"] != base:
@@ -605,6 +615,7 @@ async def roster(x: Ask) -> Made | None:
             back.append(f"{rid} · оператор · {new['name']} → {x.b.name(base) or 'без оператора'}")
             keys += [key, "person:" + base if x.b.person(base) else "", "person:" + nxt]
             changes.append(_move_operator(x, OID[rid], new["name"]))
+            joined[new["id"]] = join_operator(x, new)
         elif kind == "person":
             p = x.person(rid, DRIVER)
             if p["area"] != base:
@@ -621,10 +632,18 @@ async def roster(x: Ask) -> Made | None:
             raise Refuse("bad_key", status=400)
     if not do:
         return None
-    return Made("Перестановки сохранены", line(*do), "Команда", keys, changes, back=line(*back))
+    return Made("Перестановки сохранены", line(*do), "Команда", keys, changes + list(joined.values()), back=line(*back))
 
 
 ROLES_BY_OWNER = (LEAD, STAR)
+
+
+def new_driver(x: Ask, name: str, oid: str) -> dict:
+    """Водитель встаёт в реестр на район. Входа ещё нет: его даёт ссылка."""
+    if any(r.get("name") == name for r in staff.roster_rows()):
+        raise Refuse("name_taken", at="name")                # под этим именем в реестре уже есть запись
+    return core.put("drivers", name, None, {"telegram_id": None, "code": None, "district": oid, "test": False,
+                                            "created_at": core.now(), "created_by": x.uid})
 
 
 def _new_name(x: Ask, src: dict) -> str:
@@ -657,9 +676,7 @@ async def person_add(x: Ask) -> Made:
         code = str(x.a.get("area") or "")
         if code not in OID:
             raise Refuse("no_area", at="area", status=400)
-        changes = [core.put("drivers", name, None, {"telegram_id": None, "code": None, "district": OID[code], "test": False,
-                                                    "created_at": now, "created_by": x.uid}),
-                   core.put("fin_people", name, None, person)]
+        changes = [new_driver(x, name, OID[code]), core.put("fin_people", name, None, person)]
         place, more = code, ["Машина", "не закреплена"]
         if x.a.get("car"):
             c = x.car(x.a["car"])

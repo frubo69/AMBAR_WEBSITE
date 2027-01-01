@@ -1134,8 +1134,70 @@ async def книги():
     eq("и залог срока не закрывает", где((await вид())["rents"], next((r for r, n in имя.items() if n == "Рент 2"), ""))["bill"]["paid"], "")
 
 
+# ── О. вписанные в ведомость руками ─────────────────────────────────────────
+async def руками():
+    """Офис, водитель и оператор, которых вписали в «Зарплаты», а не завели в «Районах»."""
+    раздел("О. Кого вписали в ведомость руками")
+    ВЕД = "/api/owner/finance/book/pay/"
+    вписали = []
+    for имя, роль, район in (("Павел", "other", ""), ("Роман", "driver", "bbay"), ("Рустам", "driver", ""), ("Инга", "operator", ""), ("Яна", "senior", "")):
+        вписали.append((await зови(ВЕД + "person", {"name": имя, "role": роль, "district": район}, корень=""))[0])
+    вписали.append((await зови(ВЕД + "month", {"name": "Роман", "month": ДЕНЬ[:7], "field": "rate", "value": 3100}, корень=""))[0])
+    eq("вписали пятерых, одному — оклад", вписали, [200] * 6)
+    v = await вид()
+    кто = lambda s, имя: (*поля(где(s["people"], имя), "role", "area", "roster"), где(s["people"], имя)["link"]["kind"], где(s["people"], имя)["link"]["state"])
+    eq("в команде все: офису входа нет, остальным можно выдать", [кто(v, n) for n in ("Павел", "Роман", "Рустам", "Инга", "Яна")],
+       [("Офис", "", False, "", "none"), ("Водитель", "B2", False, "driver", "none"), ("Водитель", "", False, "driver", "none"), ("Оператор", "", False, "operator", "none"),
+        ("Старший оператор", "", False, "operator", "none")])
+    eq("смены и районы о них не знают", ([a["id"] for a in v["areas"] if any(n in json.dumps(a, ensure_ascii=False) for n in ("Роман", "Рустам", "Павел", "Инга"))],
+                                         [где(v["people"], n)["duty"] for n in ("Роман", "Рустам", "Павел")]), ([], ["", "", ""]))
+    # пока в реестре его нет
+    await нельзя("район не меняют", "400 bad_area @area", "person.area", id="Роман", area="B3")
+    await нельзя("и перестановкой тоже", "400 bad_area @person:Роман", "roster", draft={"person:Роман": {"base": "B2", "next": "B3"}})
+    await нельзя("машину не закрепляют", "409 changed", "car.driver", id="car_7", to="Роман")
+    await нельзя("учеников не дают", "400 no_mentor @mentor", "person.add", role="Ученик", name="Кто-то", mentor="Роман")
+    await нельзя("трекера нет", "400 no_app", "access.tracker", id="Роман", on=True)
+    await нельзя("закрывать нечего", "400 no_app", "access.close", id="Роман")
+    await нельзя("офису ссылку не выдать", "400 no_app", "access.issue", id="Павел")
+    await нельзя("черновик не того вида — отказ, а не сбой", "400 bad_key", "roster", draft={"Роман": "B2"})
+    await нельзя("и у человека", "409 changed", "roster", draft={"person:Артём": "B2"})
+    await нельзя("первой ссылке нужен район", "400 no_area @area", "access.issue", id="Роман")
+    await нельзя("и настоящий", "400 no_area @area", "access.issue", id="Роман", area="B9")
+    # ссылка не вышла — всё как было
+    связь, было = db.set_driver_code, await база()
+
+    async def нет_связи(*a, **k):
+        raise RuntimeError("нет связи")
+    db.set_driver_code = нет_связи
+    r = await дело("access.issue", id="Роман", area="B3")
+    db.set_driver_code = связь
+    eq("код не записался — ни в реестре, ни в ведомости ничего не осталось", (r["код"] >= 500, разница(было, await база())), (True, []))
+    # вышла
+    r = await дело("access.issue", id="Роман", area="B3")
+    eq("первая ссылка ставит водителя на район", (r["event"]["text"], кто(r["state"], "Роман"), "Роман" in staff.DISTRICT_DRIVERS["silicon"], len(r["ticket"]["code"])),
+       ("Вход в приложение · Роман · B3 · доступ не выдан → ссылка выдана до 24 марта", ("Водитель", "B3", True, "driver", "invited"), True, 8))
+    b = (await зови("/api/owner/finance/book?month=" + ДЕНЬ[:7], корень=""))[1]
+    eq("в ведомости он один, оклад прежний", [(p["role"], p["rate"], p["manual"]) for p in b["pay"]["people"] if p["name"] == "Роман"], [("driver", 3100, False)])
+    eq("дальше он как все: вошёл, переставили, дали машину", ((await db.link_driver(r["ticket"]["code"], 700860, {"first_name": "Р"}) or {}).get("name"),
+                                                             (await дело("person.area", id="Роман", area="B1"))["event"]["text"], (await дело("car.driver", id="car_7", to="Роман"))["event"]["text"]),
+       ("Роман", "Роман · B3 → B1", "Роман → T 84107"))
+    await db.driver_add("Рустам", "tecom", 700001, test=True)
+    await staff.sync(force=True)
+    await нельзя("под этим именем в реестре уже есть запись", "409 name_taken @name", "access.issue", id="Рустам", area="B1")
+    # операторы
+    eq("операторов, вписанных руками, в списках нет", [n for n in ("Инга", "Яна") if n in staff.operator_names()], [])
+    await круг("поставили на район — в списках", "roster", "B5 · оператор · Мирон → Инга", "B5 · оператор · Инга → Мирон", draft={"area:B5": {"base": "Мирон", "next": "Инга"}})
+    r = await дело("roster", draft={"area:B4": {"base": "Мирон", "next": "Инга"}, "area:B5": {"base": "Мирон", "next": "Инга"}})
+    eq("и сразу на два района", (r["код"], [a["op"] for a in r["state"]["areas"]][3:], "Инга" in staff.operator_names()), (200, ["Инга", "Инга"], True))
+    т = (await дело("access.issue", id="Инга"))["ticket"]
+    eq("вошла по ссылке", ((await старт(т["code"], 700904))[0], await панель(700904)), ("✅ Инга, доступ открыт.", (200, "Инга")))
+    eq("перестановку после этого не вернуть: из списков она бы пропала", ((await назад(r))["код"], "Инга" in staff.operator_names()), (409, True))
+    await дело("access.issue", id="Яна")
+    eq("ссылка без перестановки — тоже в списках", "Яна" in staff.operator_names(), True)
+
+
 СЦЕНАРИИ = {"А": вход, "Б": журнал, "В": сроки, "Г": телефоны, "Д": вещи, "Е": люди, "Ж": машины, "З": аренда, "И": доступ, "К": чек, "Л": районы,
-            "М": снимки, "Н": книги}
+            "М": снимки, "Н": книги, "О": руками}
 
 
 async def чисто():
@@ -1317,6 +1379,20 @@ async def прогон(какие):
     ("погашенное показание — в журнале", С, "            if not _live(r):\n                continue\n", "", "Н"),
     ("залог — среди оплат", С, ", \"deposit\": {\"$ne\": True}})", "})", "Н"),
     ("бензин — на все машины", С, "        if e.get(\"car\") and str(e.get(\"line\") or \"\") in lines:", "        if str(e.get(\"line\") or \"\") in lines:", "Н"),
+    # вписанные в ведомость руками
+    ("водителю, вписанному руками, ссылки не дать", С, "            return {**none, \"kind\": \"driver\"}", "            return none", "О"),
+    ("кого нет в реестре — «не отмечен»", С, "        if p[\"left\"] or (p[\"role\"] == DRIVER and not p[\"roster\"]):", "        if p[\"left\"]:", "О"),
+    ("черновик не того вида роняет сервер", О, "        d = d if isinstance(d, dict) else {}\n", "", "О"),
+    ("имя в реестре занято — «Уже поменяли» без конца", О, "    if any(r.get(\"name\") == name for r in staff.roster_rows()):", "    if False:", "О"),
+    ("один оператор на два района — отказ", О, "            joined[new[\"id\"]] = join_operator(x, new)", "            joined[key] = join_operator(x, new)", "О"),
+    ("на район поставили — в списках операторов нет", О, "keys, changes + list(joined.values()), back", "keys, changes, back", "О"),
+    ("выдали ссылку — в списках операторов нет", Д, "word(p, x.b.day), [join_operator(x, p)]", "word(p, x.b.day), []", "О"),
+    ("завели в реестр, а в ведомости он «вписан руками»", Д, "role=\"\", manual=False, district=\"\")", "role=\"\", district=\"\")", "О"),
+    ("первая ссылка без района", Д, "        if area not in OID:\n            raise Refuse(\"no_area\", at=\"area\", status=400)\n", "", "О"),
+    ("вход закрывают тому, кого нет в реестре", Д, "    if p[\"role\"] == DRIVER and not p[\"roster\"] and not by_hand:\n        raise Refuse(\"no_app\", status=400)\n", "", "О"),
+    ("перестановку вернули — оператор с доступом пропал из списков", Д, "for k in (\"access\", \"hub\")]", "for k in (\"access\",)]", "О"),
+    ("переставляют того, кого нет в реестре", О, "            if nxt not in OID or not p[\"roster\"]:", "            if nxt not in OID:", "О"),
+    ("машину — тому, кого нет в реестре", О, "    if not p[\"roster\"] or out == p[\"id\"]:", "    if out == p[\"id\"]:", "О"),
 ]
 
 

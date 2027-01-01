@@ -158,6 +158,8 @@ def patch_core(t: Text, a: dict) -> None:
     t.swap("сегодня — от сервера", "const TODAY='2026-12-31', api={},", "let TODAY='';const api={},")
     t.swap("примеры макета — не нужны", "pages={},examples=[],copy=", "pages={},copy=")
     t.span("выдуманные записи", "function seed(){", "const person=id=>")
+    t.swap("на район ставят тех, кто в реестре", "drivers=a=>active().filter(x=>x.role==='Водитель'&&(!a||x.area===a))",
+           "drivers=a=>active().filter(x=>x.role==='Водитель'&&x.roster&&(!a||x.area===a))")
     t.fn("смена человека — от сервера", "function shift(p){", a["shift"])
     t.fn("район открыт или нет — от сервера", "function areaStatus(a){", a["area-status"])
     t.swap("корень — тот, что дал STAR", "const root=document.querySelector('#ambar-hub'),q=", "const q=")
@@ -257,6 +259,7 @@ def patch_inspect(t: Text, a: dict) -> None:
 
 def patch_home(t: Text, a: dict) -> None:
     t.fn("шапка — у STAR", "function starHeader(){")
+    t.swap("водителей — столько же, сколько в «Команде»", "'Водители · '+drivers().length", "'Водители · '+active().filter(x=>x.role==='Водитель').length")
     t.swap("шапка — у STAR (2)", " const header=starHeader();", " const header='<div class=\"hb-under\"></div>';")
     t.swap("локатор: сколько в сети", "()=>external('Локатор'))+'>'+locatorArt()+'<span class=\"hb-loc-title hb-skeleton\">Локатор'+chev()+'</span><span class=\"hb-loc-stat hb-skeleton\">'+num(8)+'<span>в сети</span></span></button>'",
            "()=>H.open('where'))+'>'+locatorArt()+'<span class=\"hb-loc-title hb-skeleton\">Локатор'+chev()+'</span>'+(live==null?'':'<span class=\"hb-loc-stat hb-skeleton\">'+num(live)+'<span>в сети</span></span>')+'</button>'")
@@ -271,6 +274,12 @@ function normalize(s){return String(s||'').toLowerCase().replaceAll('ё','е').r
 
 
 def patch_people(t: Text, a: dict) -> None:
+    t.swap("водитель — тот, кто в реестре", "const driver = x=>x.role==='Водитель',", "const driver = x=>x.role==='Водитель'&&(x.roster||!!x.left),")
+    t.swap("офис — тоже команда", "['Ученик','Ученики']];", "['Ученик','Ученики'],['Офис','Офис']];")
+    t.swap("офис — тоже команда (2)", "'Водитель':'steer','Ученик':'study'};", "'Водитель':'steer','Ученик':'study','Офис':'user'};\n"
+           "  // Смен и заказов нет: офис и водитель, вписанный в ведомость руками, — пока ему не выдали ссылку.\n"
+           "  const outside=x=>x.role==='Офис'||x.role==='Водитель'&&!driver(x);")
+    t.swap("смена — у кого она есть", "if(lead(x)||manager(x))return '';", "if(lead(x)||manager(x)||outside(x))return '';")
     t.swap("не назначен — и без ключа", "const pName = id=>person(id)?.left?'не назначен':person(id)?.name||id;",
            "const pName = id=>!id||person(id)?.left?'не назначен':person(id)?.name||id;")
     t.swap("район — по названию", "'<div class=\"hb-main\"><span class=\"hb-name\">•••••••••</span>'+minor(members)",
@@ -280,7 +289,10 @@ def patch_people(t: Text, a: dict) -> None:
     t.swap("район — по названию (2)", "zones().map(z=>[z,z+' · •••••••••'])", "zones().map(z=>[z,z+' · '+area(z).name])")
     t.span("человека заводит сервер", "      const id='new-'+Date.now()", "      if(changes.some(({old})=>old&&", a["add-save"], was="3d45770301d1")
     t.span("доступ — на сервере", "  // Одна привязка для списка, профиля и результата назначения.", "  pages.access=p=>{", a["access"], was="03856d7dacfd")
-    t.swap("у кого есть вход", "const all=active().filter(x=>appPath(x));", "const all=active().filter(x=>x.link.kind);")
+    t.swap("у кого есть вход", "const all=active().filter(x=>appPath(x));", "const team=active(),all=team.filter(x=>!noApp(x));")
+    t.swap("без приложения — тоже в списке", "group('Вход открыт','key',all.filter(x=>!x.blocked&&isBound(x)));",
+           "group('Вход открыт','key',all.filter(x=>!x.blocked&&isBound(x)))+group('Без приложения','user',team.filter(noApp));")
+    t.swap("счёт — вся команда", "{sub:'Команда · '+all.length}", "{sub:'Команда · '+team.length}")
     t.span("ссылка после добавления", "  api.staffInvite=(id)=>{", "  function promote(x){", a["staff-invite"])
     t.fn("водителем делает сервер", "  function promote(x){", a["promote"])
     t.span("уехавший: что осталось", "    const assets=[...(c?", "    const detail=assets.map(",
@@ -328,6 +340,7 @@ def patch_exam(t: Text, a: dict) -> None:
 
 def patch_cars(t: Text, a: dict) -> None:
     t.line("номер машины даёт сервер", "  let nextCarId=12;")
+    t.swap("машину — тому, кто в реестре", "const freeDrivers=()=>active().filter(x=>x.role==='Водитель');", "const freeDrivers=()=>drivers();")
     t.line("машину пишет сервер", "  const carEvent=(data,fn)=>")
     t.line("машину заводит сервер", "  api.buildCar=obj=>")
     t.swap("сколько машин со снимком", "const withPhotos=(cars,month=12)=>cars.filter(c=>snapshots(c,month).some(r=>!r.exam||r.exam.dial)).length;",
@@ -338,7 +351,11 @@ def patch_cars(t: Text, a: dict) -> None:
     t.swap("счёт договоров", "'Договоры</span><span>'+num(f.leased)", "'Договоры</span><span>'+num(f.contracts)")
     t.line("поиск — общий", "  const searchKey=s=>normalize(s)", "  const searchKey=normalize;")
     t.swap("свои и в аренде", "p.rent?api.leaseFor(c.id)?.rent===p.rent:i===1?api.owned(c):i===2?!api.owned(c):true",
-           "p.rent?c.rent===p.rent:i===1?c.own==='own':i===2?c.own==='rent':true")
+           "p.rent?c.rent===p.rent:i===1?c.own==='own':i===2?c.own==='rent':i===3?!c.own:true")
+    t.swap("чьи — не указано: пока такие есть", "owner('В аренде',f.leased,2)+'</div></section>'",
+           "owner('В аренде',f.leased,2)+(f.blank?owner('Не указано',f.blank,3):'')+'</div></section>'")
+    t.swap("чьи — не указано: в списке", "const owners=['Все машины','Свои','В аренде'];",
+           "const owners=['Все машины','Свои','В аренде'].concat(owner===3||fleetList.some(c=>!c.own)?'Не указано':[]);")
     t.span("машина в списке: чья и до какого", "      const timing=a&&(a.next", "      return '<button class=\"hb-crow hb-card hb-gauto\"",
            "      const property='<span class=\"hb-gowner\">'+icon(c.own==='rent'?'doc':'car',15)+'<span>'+esc(c.own==='rent'?api.rentName(c):c.own==='own'?'Своя машина':'Чья — не указано')+'</span></span>';\n"
            "      const dateSide=a?'<span class=\"hb-gdate\">'+icon(a.end<TODAY?'alert':'calendar',15)+api.leaseDate(c)+'</span>':\n"

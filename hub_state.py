@@ -332,7 +332,7 @@ def _link(p: dict, role: str, row: dict | None, invites: dict, stars: set) -> di
     none = {"kind": "", "state": "none", "until": ""}
     if role == DRIVER:
         if not row:
-            return none                                      # вписан в ведомость руками, в реестре его нет
+            return {**none, "kind": "driver"}                # вписан в ведомость руками: заведёт первая ссылка
         until = own._code_until(row)
         return {"kind": "driver", "state": "open" if row.get("telegram_id") else "invited" if until else "none",
                 "until": until.astimezone(core.DUBAI).strftime("%Y-%m-%d") if until else ""}
@@ -413,8 +413,8 @@ def _duty(b: Book, days: dict, opens: dict, closed: dict) -> None:
     рабочим, но не открывший смену, — «не открыл»; район открыт, когда открыли
     все, и закрыт, когда закрыли все."""
     for p in b.people.values():
-        if p["left"]:
-            continue
+        if p["left"] or (p["role"] == DRIVER and not p["roster"]):
+            continue                                         # нет в реестре — нет и смен
         if p["role"] == DRIVER:
             d = days.get(p["id"]) or {}
             mark = ((opens.get(OID.get(p["area"], "")) or {}).get("drivers") or {}).get(p["id"])

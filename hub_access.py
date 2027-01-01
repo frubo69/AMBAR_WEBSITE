@@ -30,7 +30,7 @@ import hub_core as core
 import hub_state as state
 import op_access
 from hub_core import Made, Refuse, Stale
-from hub_ops import Ask, op, said
+from hub_ops import Ask, join_operator, new_driver, op, said
 from hub_state import DRIVER, LEAD, OID, OPERATOR, STAR, TRAINEE
 
 log = logging.getLogger("hub")
@@ -48,21 +48,23 @@ def word(p: dict, today: str) -> str:
     return "вход открыт" if l["state"] == "open" else "доступ не выдан"
 
 
-def _one(x: Ask, *roles) -> dict:
+def _one(x: Ask, *roles, by_hand: bool = False) -> dict:
+    """by_hand — годится и водитель, вписанный в ведомость руками: в реестре его ещё нет."""
     p = x.person(x.a.get("id"))
     if p["role"] not in roles:
         raise Refuse("no_app", status=400)
     if p["role"] in (LEAD, STAR) and not x.can_manage:
         raise Refuse("owner_only", status=403)
     x.check("person:" + p["id"])
-    if p["role"] == DRIVER and not p["roster"]:
-        raise Refuse("no_app", status=400)                   # вписан в ведомость руками, в составе его нет
+    if p["role"] == DRIVER and not p["roster"] and not by_hand:
+        raise Refuse("no_app", status=400)
     return p
 
 
-def _made(p: dict, title: str, was: str, now: str, act, **extra) -> Made:
-    return Made(title, f"{title} · {p['name']} · {was} → {now}", "Команда", ["person:" + p["id"]], [], locked=True,
-                touch=[("drivers/" if p["role"] == DRIVER else "fin_people/") + p["id"] + "/access"], act=act, extra=extra)
+def _made(p: dict, title: str, was: str, now: str, act, changes: list = (), **extra) -> Made:
+    touch = [f"drivers/{p['id']}/access"] if p["role"] == DRIVER else [f"fin_people/{p['id']}/{k}" for k in ("access", "hub")]
+    return Made(title, f"{title} · {p['name']} · {was} → {now}", "Команда", ["person:" + p["id"]], list(changes), locked=True,
+                touch=touch, act=act, extra=extra)
 
 
 async def _op_bot() -> str:
@@ -76,12 +78,21 @@ async def _op_bot() -> str:
 @op("access.issue")
 async def issue(x: Ask) -> Made:
     """Одноразовая ссылка. Прежняя невыбранная перестаёт действовать; вошедшему
-    водителю — это «Вход на новом телефоне»: старый теряет доступ сразу."""
+    водителю — это «Вход на новом телефоне»: старый теряет доступ сразу.
+    Вписанного в ведомость руками ссылка заводит в дело: водителя — в реестр, на
+    его район, оператора — в списки операторов. Оклад и дни работы те же."""
     import owner_routes as own
-    p = _one(x, DRIVER, OPERATOR, LEAD)
+    p = _one(x, DRIVER, OPERATOR, LEAD, by_hand=True)
     if p["blocked"]:
         raise Refuse("blocked")
-    was, before = p["link"]["state"], word(p, x.b.day)
+    was, before, join = p["link"]["state"], word(p, x.b.day), [join_operator(x, p)]
+    if p["role"] == DRIVER and not p["roster"]:
+        area = str(x.a.get("area") or "")
+        if area not in OID:
+            raise Refuse("no_area", at="area", status=400)
+        join = [new_driver(x, p["id"], OID[area]),
+                core.edit("fin_people", p["id"], x.b.docs.get(p["id"]), role="", manual=False, district="")]
+        before = f"{area} · {before}"
     got: dict = {}
     if p["role"] == DRIVER:
         code, until = "".join(secrets.choice(own._CODE_ABC) for _ in range(8)), core.now() + timedelta(days=own.CODE_TTL_DAYS)
@@ -103,7 +114,7 @@ async def issue(x: Ask) -> Made:
     day = until.astimezone(core.DUBAI).strftime("%Y-%m-%d")
     got.update(id=p["id"], role=p["role"], until=day)
     after = ("новая ссылка до " if was == "invited" else "ссылка выдана до ") + said(day, x.b.day)
-    return _made(p, TITLE, before, after, act, ticket=got)
+    return _made(p, TITLE, before, after, act, join, ticket=got)
 
 
 @op("access.revoke")

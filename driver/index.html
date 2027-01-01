@@ -2631,6 +2631,9 @@ body.ca-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 .car-bot .btn-del{color:var(--dn)}
 /* Вопрос «удалить снимок?» задаётся с экрана камеры — он выше обычных шторок. */
 #askSheet{z-index:120}
+/* Машину выбирают с экрана «Смена не открыта» (.shscr, 95): обычная шторка легла
+   бы под него, и нажатие «Принять машину» выглядело бы пустым. Ниже камеры. */
+#odoCars{z-index:96}
 .car-mask{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
 .car-scr.shot .car-mask{display:none}
 .car-scr .sup-top{position:absolute;left:0;right:0;top:0;z-index:2;border-bottom:0;
@@ -6017,6 +6020,9 @@ function tutClose(){ document.getElementById('tut').classList.remove('show'); }
 function shPaint(){
   const scr = document.getElementById('shScr');
   if(!SH || PANIC){ scr.classList.remove('show'); return; }
+  // Машину дали или приём уже прошёл — выбирать нечего: список свободных
+  // закрывается сам, иначе он остался бы поверх открытой смены.
+  if(!SH.car_need || SH.car_plate) document.getElementById('odoCars')?.classList.remove('show');
   const on = SH.opened && !SH.closed;
   // Вид звонков узнаёт, открыта ли смена. callShift живёт в скрипте связи ниже
   // по странице: первый расчёт смены может прийти раньше, чем тот разобран, —

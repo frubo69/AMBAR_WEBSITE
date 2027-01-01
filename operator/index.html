@@ -15,14 +15,18 @@
 <meta name="apple-mobile-web-app-title" content="AMBAR POS">
 <link rel="stylesheet" href="/vendor/fonts.css">
 <link rel="stylesheet" href="/vendor/ambar-support.css?v=5">
-<link rel="stylesheet" href="/vendor/leaflet.css">
-<script src="/vendor/leaflet.js"></script>
+<link rel="stylesheet" href="/vendor/ambar-play.css?v=1">
 <!-- Скрипт телеграма — со своего сервера. Раньше он грузился с telegram.org
      блокирующим тегом: пока чужой домен не ответит, страница не рисуется вовсе,
      а недоступен он ровно тогда, когда недоступно всё остальное. Копия лежит
      рядом, оригинал остаётся страховкой на случай, если Telegram обновит API. -->
 <script src="/vendor/telegram-web-app.js"></script>
 <script>if(!window.Telegram||!window.Telegram.WebApp){document.write('<scr'+'ipt src="https://telegram.org/js/telegram-web-app.js"><\/scr'+'ipt>');}</script>
+<script src="/vendor/ambar-play.js?v=1"></script>
+<link rel="stylesheet" href="/vendor/ambar-desk.css?v=1">
+<script src="/vendor/ambar-desk.js?v=1"></script>
+<script src="/vendor/ambar-locator.js?v=1"></script>
+<script>window.AmbarPlay||document.write('<scr'+'ipt src="/vendor/ambar-play.js?v=1&r='+Date.now()+'"><\/scr'+'ipt>')</script>
 <script src="api.js"></script>
 <script src="order.js?v=10"></script>
 <script src="short.js?v=1" defer></script>
@@ -799,23 +803,11 @@ a.oc-row:active{background:var(--card2)}
   display:none;align-items:center;justify-content:center;overflow-y:auto;
   -webkit-overflow-scrolling:touch;padding:16px;overscroll-behavior:contain}
 .ov.show{display:flex}
-/* ── Где водители ─────────────────────────────────────────────────────────
-   Карта занимает всё, что остаётся: на ней и работают. Список слева узкий —
-   он отвечает на вопрос «кто вообще на связи», а «где именно» отвечает карта. */
-.wh{display:flex;width:min(1280px,96vw);height:min(820px,92vh);border-radius:20px;
-  overflow:hidden;background:var(--bg3);border:1px solid var(--border3);
-  box-shadow:0 24px 80px rgba(0,0,0,.7)}
-.wh-side{width:360px;flex:0 0 auto;display:flex;flex-direction:column;
-  border-right:1px solid var(--border2)}
-.wh-hd{display:flex;align-items:flex-start;gap:10px;padding:18px 18px 12px}
-.wh-hd .t{font-family:'Space Grotesk',sans-serif;font-size:18px;font-weight:700}
-.wh-hd .s{font-size:12px;color:var(--sub);margin-top:3px}
 .wh-x{margin-left:auto;width:34px;height:34px;flex:0 0 auto;border-radius:10px;
   display:flex;align-items:center;justify-content:center;cursor:pointer;
   background:var(--card2);border:1px solid var(--border2);color:var(--sub);
   transition:transform .14s var(--e1),background-color .14s var(--e1),color .14s var(--e1)}
 .wh-x:active{transform:scale(.9);color:var(--text)}
-.wh-list{flex:1;overflow-y:auto;padding:0 12px 12px}
 /* Меню — шторка справа, во всю высоту. */
 #moreOv{justify-content:flex-end;align-items:stretch;padding:0;overflow:hidden}
 #moreOv .more-sheet{width:min(360px,88vw);max-width:none;height:100%;max-height:none;margin:0;
@@ -842,336 +834,9 @@ a.oc-row:active{background:var(--card2)}
 .more-b i{font-style:normal;font-size:11.5px;color:var(--muted);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
-/* Кнопка профиля в строке локатора и само окно профиля. */
-.wh-prof{flex:0 0 auto;width:34px;height:34px;margin-left:6px;border-radius:11px;
-  display:flex;align-items:center;justify-content:center;color:var(--gold2);
-  background:rgba(201,169,110,.08);border:1px solid rgba(201,169,110,.22)}
-.wh-prof:active{transform:scale(.92)}
-.wh-prof-sheet{position:relative;padding:16px;width:min(400px,92vw)}
-.wh-prof-x{display:flex;justify-content:flex-end;margin-bottom:2px}
-.wh-prof-h{display:flex;align-items:center;gap:12px;margin-bottom:16px}
-.wh-prof-av{width:46px;height:46px;flex:0 0 auto;border-radius:50%;display:flex;
-  align-items:center;justify-content:center;font-size:18px;font-weight:700;
-  color:#1a1408;background:linear-gradient(135deg,var(--gold),var(--gold2))}
-.wh-prof-n{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.wh-prof-n b{font-size:17px;font-weight:700}
-.wh-prof-n i{font-style:normal;font-size:12px;color:var(--muted)}
-.wh-prof-s{margin-top:12px;font-size:12px;color:var(--muted)}
-
-/* Карточка выбранного водителя и метка скрытого режима. Красное здесь одно
-   на весь экран и мигает: это единственное состояние, ради которого локатор
-   открывают срочно. */
-.wh-card{margin:8px 0 10px;padding:13px;border-radius:14px;background:var(--card);
-  border:1px solid var(--border2)}
-.wh-card.panic{border-color:rgba(224,85,85,.45);background:rgba(224,85,85,.06)}
-.wh-card-h{display:flex;align-items:center;gap:9px;margin-bottom:11px}
-.wh-card-n{font-size:15px;font-weight:700}
-.wh-card-sos{font-size:9.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;
-  color:var(--dn);background:rgba(224,85,85,.14);border:1px solid rgba(224,85,85,.35);
-  border-radius:999px;padding:2px 8px}
-.wh-card-g{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.wh-card-g span{display:flex;flex-direction:column;gap:2px;min-width:0}
-.wh-card-g b{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;
-  white-space:nowrap}
-.wh-card-g i{font-style:normal;font-size:9px;font-weight:600;letter-spacing:.6px;
-  text-transform:uppercase;color:var(--muted)}
-.wh-card-s{margin-top:10px;font-size:11.5px;color:var(--muted)}
-.wh-card-go{width:100%;margin-top:11px;padding:11px;border-radius:11px;cursor:pointer;
-  font-family:inherit;font-size:13px;font-weight:700;color:#fff;
-  background:linear-gradient(135deg,#c94b4b,#e05555);border:none}
-.wh-card-go:active{transform:scale(.98)}
-.wh-card-go.off{color:var(--text);background:var(--card2);border:1px solid var(--border3)}
-.wh-r.panic{border-color:rgba(224,85,85,.4);background:rgba(224,85,85,.07)}
-.wh-r.panic .wh-n u{color:var(--dn)}
-/* ── По районам и карточка — как в панели владельца ─────────────────────── */
-.wh-hd-back{width:30px;height:30px;flex:0 0 auto;margin-top:2px;border-radius:10px;
-  display:flex;align-items:center;justify-content:center;color:var(--text);
-  background:var(--card2);border:1px solid var(--border2);cursor:pointer}
-.wh-card-d{margin:0 2px 10px;border-radius:18px;overflow:hidden;
-  background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.06)}
-.wh-grp{display:flex;align-items:center;gap:9px;padding:10px 13px 9px;
-  border-bottom:1px solid rgba(255,255,255,.06)}
-.wh-grp-c{flex:0 0 auto;min-width:26px;height:20px;padding:0 6px;border-radius:7px;
-  display:flex;align-items:center;justify-content:center;
-  font-family:'DM Sans',sans-serif;font-size:10px;font-weight:800;color:#1a1408;
-  background:linear-gradient(135deg,var(--gold),var(--gold2))}
-.wh-grp-n{flex:0 0 auto;font-size:13px;font-weight:700;color:var(--gold2)}
-.wh-grp-s{flex:1;min-width:0;text-align:right;font-size:10.5px;color:var(--muted);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wh-grp-b .wh-r{border-radius:0;margin:0;background:transparent;border:0;padding:11px 13px}
-.wh-grp-b .wh-r + .wh-r{box-shadow:0 -1px 0 rgba(255,255,255,.06)}
-.wh-grp-b .wh-r:active{background:rgba(255,255,255,.05)}
-.wh-grp-b .wh-r.on{background:rgba(201,169,110,.1)}
-/* ── Карточка человека: стекло слоями, без описаний ─────────────────────
-   Наверху крупно состояние, ниже факты плитками, внизу два действия
-   плитками с иконками. Текста, объясняющего кнопки, нет: кнопка сама
-   говорит, что делает. Стекло — градиент с бликом по верхней кромке и мягкой
-   тенью, как у самой шторки. */
-.wh-card{margin:2px 2px 4px;padding:4px 2px 6px;background:none;border:0}
-.wh-card-top{display:flex;align-items:center;gap:14px;padding:4px 2px 16px;margin:0}
-.wh-card-i{width:54px;height:54px;flex:0 0 auto;border-radius:18px;display:flex;
-  align-items:center;justify-content:center;color:var(--muted);
-  background:linear-gradient(180deg,rgba(255,255,255,.10),rgba(255,255,255,.035));
-  border:1px solid rgba(255,255,255,.12);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 10px 26px rgba(0,0,0,.35)}
-.wh-card-i svg{width:22px;height:22px}
-.wh-card.live .wh-card-i{color:#3ddc84;border-color:rgba(61,220,132,.45);
-  background:linear-gradient(180deg,rgba(61,220,132,.24),rgba(61,220,132,.06));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 10px 26px rgba(61,220,132,.16)}
-.wh-card.snap .wh-card-i{color:var(--gold2);border-color:rgba(201,169,110,.45);
-  background:linear-gradient(180deg,rgba(201,169,110,.24),rgba(201,169,110,.06));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 10px 26px rgba(201,169,110,.16)}
-.wh-card.panic .wh-card-i{border-color:rgba(224,85,85,.5);
-  background:linear-gradient(180deg,rgba(224,85,85,.22),rgba(224,85,85,.06))}
-.wh-card-b{flex:1;min-width:0}
-.wh-card-n{display:block;font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:700;
-  letter-spacing:-.3px;line-height:1.15;color:var(--text)}
-.wh-card.live .wh-card-n{color:#3ddc84}
-.wh-card.snap .wh-card-n{color:var(--gold2)}
-.wh-card.panic .wh-card-n{color:var(--dn)}
-.wh-card-s{display:block;font-size:12px;color:var(--muted);margin-top:5px;line-height:1.35}
-.wh-facts{display:flex;gap:8px;margin-bottom:8px}
-.wh-facts span{flex:1 1 0;min-width:0;padding:14px 8px;border-radius:16px;text-align:center;
-  background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));
-  border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
-.wh-facts b{display:block;font-family:'Space Grotesk',sans-serif;font-size:20px;
-  font-weight:700;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
-.wh-facts b.zero{color:var(--dim)}
-.wh-facts i{display:block;font-style:normal;font-size:9px;letter-spacing:.7px;
-  text-transform:uppercase;color:var(--muted);margin-top:7px}
-.wh-acts{display:flex;gap:8px;margin-bottom:8px}
-.wh-act{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:9px;
-  padding:15px 10px 13px;margin:0;border-radius:16px;cursor:pointer;font-family:inherit;
-  font-size:12.5px;font-weight:600;color:var(--text);text-align:center;
-  background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.03));
-  border:1px solid rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
-  transition:transform .15s var(--e1),background-color .15s var(--e1)}
-.wh-act:active{transform:scale(.97)}
-.wh-act svg{width:22px;height:22px;opacity:1;color:var(--sub)}
-.wh-act.on{color:var(--gold2);border-color:rgba(201,169,110,.45);
-  background:linear-gradient(180deg,rgba(201,169,110,.22),rgba(201,169,110,.06))}
-.wh-act.on svg{color:var(--gold2)}
-.wh-act i{display:none}
-.wh-card-go{margin-top:4px}
-/* Мигает точка и расходится кольцо — то и другое двигает композитор.
-   Раньше кольцо рисовалось растущей тенью: каждый кадр перекрашивал полосу
-   списка целиком, и на телефоне это чувствовалось. */
-.wh-sos{position:relative;display:block;width:11px;height:11px;border-radius:50%;
-  background:var(--dn);animation:whSosD 1.1s var(--e1) infinite}
-.wh-sos::after{content:'';position:absolute;inset:0;border-radius:50%;
-  border:1.5px solid rgba(224,85,85,.6);animation:whSosR 1.6s var(--e1) infinite}
-@keyframes whSosD{0%,100%{opacity:1}50%{opacity:.42}}
-@keyframes whSosR{from{transform:scale(1);opacity:.6}to{transform:scale(2.6);opacity:0}}
-@media (prefers-reduced-motion: reduce){.wh-sos,.wh-sos::after{animation:none}}
-.wh-note{padding:12px 18px 16px;font-size:11px;line-height:1.45;color:var(--dim);
-  border-top:1px solid var(--border2)}
-/* Вернуться к общему виду. Появилась, когда карта перестала подгоняться сама
-   каждые десять секунд: без неё уехавший вид не вернуть, не закрыв окно. */
-.wh-home{position:absolute;z-index:900;right:14px;top:calc(14px + var(--safe-top,0px));
-  width:40px;height:40px;border-radius:50%;display:flex;align-items:center;
-  justify-content:center;cursor:pointer;color:#fff;
-  background:rgba(16,17,24,.62);border:1px solid rgba(255,255,255,.13);
-  -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
-  box-shadow:0 6px 18px rgba(0,0,0,.4);
-  transition:transform .14s var(--e1),background-color .14s var(--e1)}
-.wh-home:active{transform:scale(.9);background:rgba(16,17,24,.8)}
-.wh-map{flex:1;min-width:0;position:relative;background:#0b0e18}
-
-/* ── Карта на телефоне ───────────────────────────────────────────────────
-   Планшетная раскладка — список слева, карта справа — на телефоне даёт
-   девяностопиксельную полоску карты: смотреть не на что. На узком экране
-   работает то же, что в приложении владельца, и то же, что в «Локаторе»:
-   карта во весь экран, список — шторкой поверх неё.
-
-   Шторка живёт на трёх высотах. Развёрнутая — читаем список. Половина —
-   и список, и карта одновременно, это рабочее положение. Свёрнутая до
-   полоски — карта целиком, а шторка остаётся ручкой, за которую её
-   возвращают. Выбрал водителя — шторка сама уходит на половину: значит,
-   смотреть будут на карту.                                              */
-@media (max-width:760px){
-  #whereOv{align-items:stretch;justify-content:stretch;padding:0;
-    background:#000;backdrop-filter:none}
-  #whereOv .wh{display:block;position:relative;width:100vw;height:100dvh;
-    border-radius:0;border:none;box-shadow:none}
-  #whereOv .wh-map{position:absolute;inset:0;z-index:0}
-  /* Шторка — материал поверх карты, а не вторая половина экрана: карта сквозь
-     неё угадывается, и видно, что она никуда не делась. Перехода тут нет
-     намеренно — шторку двигает пружина покадрово, а переход с длительностью
-     нельзя поймать пальцем на лету. */
-  #whereOv .wh-side{position:absolute;left:0;right:0;bottom:0;top:auto;z-index:6;
-    width:auto;height:88dvh;border-right:none;
-    border-top:1px solid rgba(255,255,255,.11);
-    border-radius:22px 22px 0 0;background:rgba(12,13,20,.72);
-    -webkit-backdrop-filter:blur(32px) saturate(170%);
-    backdrop-filter:blur(32px) saturate(170%);
-    box-shadow:0 -20px 55px rgba(0,0,0,.55);
-    transform:translate3d(0,0,0);will-change:transform;
-    touch-action:none;overscroll-behavior:contain}
-  /* Шапка — она же ручка: за неё тянут, и она всегда на виду. */
-  #whereOv .wh-hd{padding:15px 14px 11px;cursor:grab;user-select:none;
-    -webkit-user-select:none;position:relative;align-items:center;gap:10px}
-  #whereOv .wh-hd::before{content:'';position:absolute;left:50%;top:6px;
-    width:36px;height:5px;margin-left:-18px;border-radius:3px;
-    background:rgba(255,255,255,.26)}
-  #whereOv .wh-hd > div:first-child{margin-top:2px;min-width:0}
-  /* Крупный текст тем теснее, чем он крупнее: одна и та же разрядка на 20 и
-     на 10 пикселях всегда неправа в одном из двух мест. */
-  #whereOv .wh-hd .t{font-size:20px;letter-spacing:-.02em;line-height:1.1}
-  #whereOv .wh-hd .s{font-size:12.5px;letter-spacing:.005em;margin-top:4px;
-    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #whereOv .wh-x{width:40px;height:40px;border-radius:50%;color:#fff;
-    background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.11)}
-  #whereOv .wh-x:active{background:rgba(255,255,255,.17)}
-  /* Список уходит под шапку размытием, а не упирается в линейку: край
-     показывает, что там есть продолжение, и не режет экран пополам. */
-  #whereOv .wh-list{padding:2px 12px calc(24px + var(--safe-bottom));
-    touch-action:pan-y;overscroll-behavior:contain;
-    -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 14px);
-    mask-image:linear-gradient(to bottom,transparent 0,#000 14px)}
-  /* Объяснение про трансляцию на телефоне уводим: место дороже, а правило
-     то же самое написано у водителя в его приложении. */
-  #whereOv .wh-side > .wh-note{display:none}
-  /* Свёрнута до ручки — список не мешает пальцу возить карту. */
-  #whereOv .wh-side.peek .wh-list{pointer-events:none}
-  /* Строки внутри стекла не делаем вторым стеклом: светлое на светлом
-     съедает текст. Заливка глухая, граница — волосок. */
-  #whereOv .wh-r{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.09)}
-  #whereOv .wh-r.off{background:rgba(255,255,255,.025)}
-  #whereOv .wh-sum span{background:rgba(255,255,255,.05);
-    border-color:rgba(255,255,255,.09)}
-  /* Строка на телефоне: имя, состояние, счёт и профиль — четыре колонки на
-     375 точек. Поэтому отступы уже, а обрезает многоточие, а не перенос. */
-  #whereOv .wh-r{gap:10px;padding:12px 11px}
-  #whereOv .wh-w{min-width:44px}
-  #whereOv .wh-prof{width:38px;height:38px;margin-left:2px}
-  /* Сквозь размытие серое по серому не читается: подписи тут контрастнее и
-     чуть тяжелее — это не украшение, а разборчивость. */
-  #whereOv .wh-s{color:rgba(255,255,255,.62)}
-  #whereOv .wh-n u,#whereOv .wh-w-l,#whereOv .wh-sum i{color:rgba(255,255,255,.55)}
-  /* Кто выбран — это видно и со свёрнутой шторкой: иначе на полной карте
-     маршрут есть, а чей он — нет. */
-  #whereOv .wh-selbar.on{display:flex}
-}
-/* Стекло держится на прозрачности; кому она мешает — тому глухой фон. */
-@media (max-width:760px) and (prefers-reduced-transparency: reduce){
-  #whereOv .wh-side{background:#0c0d14;
-    -webkit-backdrop-filter:none;backdrop-filter:none}
-}
-@media (max-width:760px) and (prefers-contrast: more){
-  #whereOv .wh-side{background:#08090e}
-  #whereOv .wh-r{border-color:rgba(255,255,255,.3)}
-}
-
-/* Полоса выбранного водителя. Живёт под шапкой и вместе с ней остаётся на
-   виду, когда шторку свернули: имя, состояние связи и крестик — снять выбор,
-   не разворачивая список. */
-.wh-selbar{display:none;align-items:center;gap:10px;margin:0 14px 11px;
-  padding:9px 9px 9px 12px;border-radius:15px;
-  background:rgba(201,169,110,.11);border:1px solid rgba(201,169,110,.26)}
-.wh-sel-d{width:9px;height:9px;flex:0 0 auto;border-radius:50%;background:var(--dim)}
-.wh-sel-d.stream{background:#3ddc84}
-.wh-sel-d.snap{background:var(--gold2)}
-.wh-sel-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.wh-sel-b b{font-size:13.5px;font-weight:600;letter-spacing:-.005em;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wh-sel-b i{font-style:normal;font-size:11px;color:rgba(255,255,255,.6);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wh-sel-x{width:34px;height:34px;flex:0 0 auto;border-radius:50%;cursor:pointer;
-  display:flex;align-items:center;justify-content:center;color:var(--gold2);
-  background:rgba(201,169,110,.14);border:1px solid rgba(201,169,110,.22);
-  transition:transform .14s var(--e1),background-color .14s var(--e1)}
-.wh-sel-x:active{transform:scale(.9);background:rgba(201,169,110,.24)}
-#whMap{position:absolute;inset:0}
-/* Тайлы гасим тем же фильтром, что и в клиентском приложении: светлая карта
-   посреди тёмной панели бьёт по глазам в ночную смену. */
-#whMap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) saturate(.18) brightness(.9)}
-.leaflet-control-attribution,.leaflet-control-zoom{display:none!important}
-/* Строка водителя: код района, имя, и когда его видели в последний раз. */
-/* Строка водителя.
-   Она отвечает не на «как его зовут» — это и так известно, — а на «кому отдать
-   следующий заказ». Поэтому слева состояние связи, справа сколько у человека
-   уже на руках, а под именем район и до какого часа хватит трансляции. Без
-   последнего трансляция гаснет молча посреди смены.
-   Тот, кто не на связи, не прячется и не кричит: он приглушён, но читается —
-   диспетчеру важно видеть и его тоже. */
-.wh-r{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;
-  margin-bottom:8px;border-radius:15px;text-align:left;cursor:pointer;
-  font-family:inherit;color:var(--text);background:var(--card);
-  border:1px solid var(--border2);
-  transition:transform .16s var(--e1),border-color .18s var(--e1),
-  background-color .18s var(--e1)}
-/* Отклик на касании, а не на отпускании: пока палец держит строку, она уже
-   поддалась. Всё, что ждёт click, читается как задержка. */
-.wh-r:active{transform:scale(.985)}
-.wh-r.on{border-color:rgba(201,169,110,.5);
-  background:linear-gradient(160deg,rgba(201,169,110,.09),transparent 60%),var(--card2)}
-.wh-r.off{background:var(--bg3)}
-.wh-r.off .wh-n{color:var(--sub)}
-/* Огонёк связи. Живой пульсирует — глаз ловит движение раньше, чем читает
-   подпись; погасший просто тускл. */
-.wh-i{position:relative;width:34px;height:34px;flex:0 0 auto;border-radius:12px;
-  display:flex;align-items:center;justify-content:center;background:var(--bg3);
-  border:1px solid var(--border2);color:var(--dim)}
-.wh-r.live .wh-i{background:rgba(61,220,132,.1);border-color:rgba(61,220,132,.32);
-  color:#3ddc84}
-.wh-r.live .wh-i::after{content:'';position:absolute;inset:-1px;border-radius:12px;
-  border:1px solid rgba(61,220,132,.55);animation:whPulse 2.2s ease-out infinite}
-/* Свежая точка без трансляции: не зелёный — он обещал бы связь, которой нет,
-   и не серый — водитель был здесь минуту назад. Золотой, без пульса. */
-.wh-r.snap .wh-i{background:var(--gold-soft);border-color:rgba(201,169,110,.35);
-  color:var(--gold2)}
-.wh-r.snap .wh-s u{text-decoration:none;color:var(--gold2);font-weight:600}
-@keyframes whPulse{0%{transform:scale(1);opacity:.75}70%{transform:scale(1.28);opacity:0}
-  100%{opacity:0}}
-@media (prefers-reduced-motion:reduce){.wh-r.live .wh-i::after{animation:none}}
-.wh-b{flex:1;min-width:0}
-.wh-n{display:flex;align-items:baseline;gap:7px;font-size:14.5px;font-weight:600;
-  line-height:1.2;letter-spacing:-.005em}
-/* Строка должна оставаться одной строкой, иначе список перестаёт читаться
-   столбцами. Когда места не хватает, первым сжимается район: «B1 Mar…» ещё
-   узнаётся, «Фа…» вместо имени — уже нет. */
-.wh-nm{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
-  white-space:nowrap}
-.wh-n u{flex:0 1 auto;min-width:0;flex-shrink:6;text-decoration:none;
-  font-family:'DM Sans',sans-serif;font-size:10px;font-weight:700;
-  letter-spacing:.6px;color:var(--muted);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wh-s{display:block;font-size:11.5px;color:var(--muted);margin-top:4px;
-  line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.wh-s b{color:#3ddc84;font-weight:600}
-.wh-s i{font-style:normal;color:var(--dim)}
-/* Сколько заказов на руках — то, ради чего в этот список и смотрят перед тем,
-   как отдать следующий. */
-.wh-w{flex:0 0 auto;text-align:right;min-width:52px}
-.wh-w-v{display:block;font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:700;
-  line-height:1;color:var(--gold2);font-variant-numeric:tabular-nums}
-.wh-w-v.zero{color:var(--dim)}
-.wh-w-l{display:block;font-size:9.5px;letter-spacing:.5px;text-transform:uppercase;
-  color:var(--muted);margin-top:4px}
-/* Метка на карте несёт код района — тот же, что в строке: глаз связывает их
-   без легенды. */
-.wh-pin{display:flex;align-items:center;justify-content:center;width:30px;height:30px;
-  border-radius:50% 50% 50% 4px;transform:rotate(-45deg);
-  font-family:'Space Grotesk',sans-serif;font-weight:800;font-size:10px;
-  background:#3ddc84;color:#06241a;border:2px solid rgba(0,0,0,.35);
-  box-shadow:0 3px 10px rgba(0,0,0,.5)}
-.wh-pin span{transform:rotate(45deg)}
-.wh-pin.snap{background:#C9A96E;color:#1a1408}
-.wh-pin.stale{background:#6b7280;color:#0b0e18}
-/* Начало и конец маршрута: без них линия не читается — непонятно, откуда куда. */
-.wh-dotp{width:12px;height:12px;border-radius:50%;background:var(--gold2);
-  border:2px solid #0b0e18;box-shadow:0 0 0 1px rgba(201,169,110,.6)}
-
-/* Шапка списка: одной строкой то, что иначе пришлось бы считать по строкам. */
-.wh-sum{display:flex;flex-wrap:wrap;gap:7px;padding:2px 2px 10px}
-.wh-sum span{flex:1 1 0;min-width:0;padding:9px 10px;border-radius:11px;background:var(--card);
-  border:1px solid var(--border2);text-align:center}
-.wh-sum b{display:block;font-family:'Space Grotesk',sans-serif;font-size:17px;
-  font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
-.wh-sum i{display:block;font-style:normal;font-size:9.5px;letter-spacing:.5px;
-  text-transform:uppercase;color:var(--muted);margin-top:5px}
-.wh-sum span.ok b{color:#3ddc84}
-.wh-sum span.dim b{color:var(--dim)}
+/* Локатор — весь экран: рисует его vendor/ambar-locator.js в своей тени. Пока экран складывается, касания идут уже
+   странице под ним. */
+#whereOv{padding:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;overflow:hidden;pointer-events:none}
 /* ── Связь ───────────────────────────────────────────────────────────────────
    Телефон и экраны вызова рисует общий модуль vendor/ambar-calls-ui.js, стили
    у него свои, внутри. Здесь — только сигнал на кнопке «Связь» и место слоя. */
@@ -2033,55 +1698,14 @@ html.team-open #ambarCalls[data-mode=off],html.team-open #ambarCalls[data-mode=b
 @media (prefers-reduced-motion:reduce){.tea-sk{animation:none}}
 
 /* ── скрытый режим и игра ─────────────────────────────────────────────── */
-html.hid-boot{background:#0b0e18}
+html.hid-boot{background:#110b36}
 html.hid-boot body{visibility:hidden}
-html.hid-boot #gameApp{display:flex!important;visibility:visible}
-html.hid-boot #gameApp *{visibility:visible}
+/* Вход в режим и игра (vendor/ambar-play.js) — своим слоем; отступы слоя говорят ей, где кнопки телеграма. */
+#ambarPlay{position:fixed;inset:0;z-index:300;pointer-events:none;
+  padding:var(--safe-top) env(safe-area-inset-right,0px) var(--safe-bottom) env(safe-area-inset-left,0px)}
+html.hid-boot #ambarPlay{z-index:400;visibility:visible}
 /* Слои «Связи» и звонка живут в своём дереве и visibility от страницы не берут. */
 html.hid-boot #ambarCalls,html.hid-boot #ambarTeam{display:none!important}
-.pnc{position:fixed;inset:0;z-index:300;display:none;flex-direction:column;
-  align-items:center;
-  padding:calc(64px + var(--safe-top)) 22px calc(40px + var(--safe-bottom));
-  background:#0a0a0c;-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px)}
-.pnc.show{display:flex}
-.pnc-top{text-align:center;max-width:300px}
-.pnc-ico{display:flex;width:58px;height:58px;margin:0 auto 20px;border-radius:50%;
-  align-items:center;justify-content:center;color:#E05555;
-  background:rgba(224,85,85,.14);border:1px solid rgba(224,85,85,.3)}
-.pnc-t{font-size:22px;font-weight:700;letter-spacing:-.4px;line-height:1.2}
-.pnc-s{margin-top:10px;font-size:14px;line-height:1.5;color:var(--sub)}
-/* Ползунок стоит в оптической середине оставшегося места, а не прибит к низу:
-   до него дотягиваются большим пальцем, не перехватывая телефон. */
-.pnc-slide{position:relative;width:100%;max-width:330px;height:68px;border-radius:999px;
-  overflow:hidden;background:rgba(255,255,255,.1);
-  border:1px solid rgba(255,255,255,.06);margin:auto 0;touch-action:pan-y}
-.pnc-fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:999px;
-  background:rgba(224,85,85,.28)}
-/* Подпись выровнена по свободной части дорожки, а не по всей: иначе она
-   упирается в ручку и читается как её продолжение. */
-.pnc-track{position:absolute;inset:0 18px 0 68px;display:flex;align-items:center;
-  justify-content:center;font-size:15.5px;font-weight:600;pointer-events:none}
-/* Блик бежит по надписи, как на системном «выключить»: он говорит, что это не
-   картинка, а то, что нужно тянуть. */
-.pnc-track span{background:linear-gradient(100deg,
-    rgba(255,255,255,.32) 30%, rgba(255,255,255,.92) 48%, rgba(255,255,255,.32) 66%);
-  background-size:280% 100%;-webkit-background-clip:text;background-clip:text;
-  color:transparent;animation:pncShine 2.6s linear infinite;white-space:nowrap}
-@keyframes pncShine{from{background-position:180% 0}to{background-position:-120% 0}}
-@media (prefers-reduced-motion:reduce){
-  .pnc-track span{animation:none;color:rgba(255,255,255,.7)}
-}
-.pnc-knob{position:absolute;top:5px;left:5px;width:58px;height:58px;border-radius:50%;
-  display:flex;align-items:center;justify-content:center;color:#E05555;background:#fff;
-  box-shadow:0 3px 14px rgba(0,0,0,.5);transition:transform .22s var(--e1)}
-.pnc-slide.drag .pnc-knob{transition:none}
-.pnc-x{margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:11px;border:none;
-  background:none;cursor:pointer;font-family:inherit;color:var(--text);padding:0}
-.pnc-x-c{width:66px;height:66px;border-radius:50%;display:flex;align-items:center;
-  justify-content:center;background:rgba(255,255,255,.14)}
-.pnc-x:active .pnc-x-c{background:rgba(255,255,255,.22)}
-.pnc-x-t{font-size:15px}
-
 /* ── Геопозиция ────────────────────────────────────────────────────────────
    Строка появляется, только когда доступа нет: тогда она и объяснение, и
    единственная дверь к разрешению. Когда всё в порядке — её нет вовсе, потому
@@ -2100,49 +1724,6 @@ html.hid-boot #ambarCalls,html.hid-boot #ambarTeam{display:none!important}
   margin-top:3px;line-height:1.35}
 .geo-go{flex:0 0 auto;color:var(--sub);font-size:17px}
 
-/* ── маскировка: игра ──────────────────────────────────────────────────────
-   Всё, что делает её похожей на настоящую: своё имя с логотипом, счёт-линии-
-   уровень в шапке, следующая фигура, кнопки под большой палец и конец игры с
-   рекордом. Каждая из этих мелочей по отдельности не важна, а вместе они и
-   отличают игру от «экрана, который кто-то нарисовал». */
-.gm{position:fixed;inset:0;z-index:400;display:none;flex-direction:column;
-  background:#0b0e18;color:#e8ecf5;
-  padding:calc(14px + var(--safe-top)) 14px calc(14px + var(--safe-bottom));
-  font-family:-apple-system,'SF Pro Display','Segoe UI',sans-serif;user-select:none}
-.gm.show{display:flex}
-.gm-top{flex:0 0 auto}
-.gm-logo{font-size:21px;font-weight:800;letter-spacing:3px;color:#5ad1ff;
-  text-align:center;text-shadow:0 0 18px rgba(90,209,255,.45);
-  /* Иначе долгое нажатие по тексту телефон принимает за выделение: показывает
-     лупу, а приложению присылает отмену касания. */
-  -webkit-touch-callout:none;-webkit-user-select:none;user-select:none;
-  touch-action:manipulation;padding:6px 0;transition:opacity .2s var(--e1)}
-.gm-logo.hold{opacity:.55}
-.gm-logo span{color:#ffd166}
-.gm-stats{display:flex;justify-content:space-between;gap:8px;margin:12px 0 10px;
-  padding:9px 14px;border-radius:12px;background:rgba(255,255,255,.05);
-  border:1px solid rgba(255,255,255,.07)}
-.gm-stats span{display:flex;flex-direction:column;align-items:center;gap:2px}
-.gm-stats i{font-style:normal;font-size:8.5px;letter-spacing:1.2px;color:#7d89a6}
-.gm-stats b{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
-.gm-field{position:relative;flex:1;min-height:0;display:flex;align-items:center;
-  justify-content:center}
-#gmC{border-radius:10px;background:#070a12;box-shadow:0 0 0 1px rgba(255,255,255,.07),
-  inset 0 0 40px rgba(0,0,0,.6)}
-.gm-over{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;
-  justify-content:center;gap:9px;border-radius:10px;background:rgba(7,10,18,.9)}
-.gm-over.show{display:flex}
-.gm-over-t{font-size:20px;font-weight:800;letter-spacing:.4px}
-.gm-over-s{font-size:12.5px;color:#7d89a6}
-.gm-again{margin-top:8px;padding:12px 24px;border-radius:11px;border:none;cursor:pointer;
-  font-family:inherit;font-size:14px;font-weight:700;color:#06121c;
-  background:linear-gradient(135deg,#5ad1ff,#7ef0c8)}
-.gm-pad{flex:0 0 auto;display:grid;grid-template-columns:repeat(4,1fr);gap:9px;
-  margin-top:12px}
-.gm-b{height:58px;border-radius:14px;border:1px solid rgba(255,255,255,.09);
-  cursor:pointer;font-family:inherit;font-size:19px;color:#cfd8ea;
-  background:rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center}
-.gm-b:active{background:rgba(90,209,255,.22);color:#fff}
 
 /* ── Клавиатура (vendor/ambar-kb.js): пока в поле фокус, полоса итога прячется
    и снизу подкладывается воздух — поле докручивается в центр экрана. Строки
@@ -2152,6 +1733,9 @@ html.kb body{padding-bottom:40vh}
 </style>
 </head>
 <body>
+<!-- Режим уже включён — игра встаёт прямо здесь, раньше остальной страницы: панели не видно ни кадра. -->
+<div id="ambarPlay"></div>
+<script>try{ AmbarPlay.mount('oper', document.documentElement.classList.contains('hid-boot')); }catch(e){}</script>
 <div id="safeProbe" aria-hidden="true"
   style="position:fixed;top:0;left:-9999px;width:1px;height:var(--safe-top);pointer-events:none"></div>
 
@@ -2183,7 +1767,7 @@ html.kb body{padding-bottom:40vh}
           id="dayLbl">Сегодня</span></button>
         <button class="pill" id="bookBtn" onclick="bookOpen()"><svg class="ic" viewBox="0 0 24 24"
           aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 0-3 3z"/><path d="M5 4v16a3 3 0 0 1 3-3h11"/></svg><span>Клиенты</span></button>
-        <button class="pill" id="whereBtn" onclick="whereOpen()"><svg class="ic" viewBox="0 0 24 24"
+        <button class="pill" id="whereBtn" onclick="whereOpen(this)"><svg class="ic" viewBox="0 0 24 24"
           aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0"/><circle
           cx="12" cy="10" r="2.6"/></svg><span id="whereLbl">Водители</span></button>
         <button class="pill" id="moveBtn" onclick="mvbOpen()"><svg class="ic" viewBox="0 0 24 24"
@@ -2253,7 +1837,7 @@ html.kb body{padding-bottom:40vh}
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
           К товарам</button>
       </div>
-      <div class="orders-wrap" id="ordersWrap" style="display:none"></div>
+      <div class="orders-wrap" id="ordersWrap" style="display:none"><div id="ttrDesk"></div><div id="qBody"></div></div>
     </div>
 
     <!-- ticket -->
@@ -2343,37 +1927,8 @@ html.kb body{padding-bottom:40vh}
 
 <!-- Конец смены. Оператор объявляет, что заказов больше не будет: после
      этого продажи дня считаются окончательными, и по ним собирается заявка. -->
-<!-- Где водители. Карта во весь экран, список сбоку: на планшете он всегда
-     помещается рядом, и оператору не приходится закрывать карту, чтобы
-     посмотреть, кто на связи. -->
-<div class="ov" id="whereOv">
-  <div class="wh">
-    <div class="wh-side">
-      <div class="wh-hd">
-        <button class="wh-hd-back" id="whCardBack" onclick="whBack()" aria-label="Назад"
-                style="display:none"><svg viewBox="0 0 24 24" width="15" height="15" fill="none"
-          stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
-          stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <div style="min-width:0">
-          <div class="t" id="whTtl">Где водители</div>
-          <div class="s" id="whSub">—</div>
-        </div>
-        <button class="wh-x" onclick="whereClose()" aria-label="Закрыть"><svg
-          viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
-          stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      </div>
-      <div class="wh-selbar" id="whSelBar"></div>
-      <div class="wh-list" id="whList"></div>
-    </div>
-    <div class="wh-map"><div id="whMap"></div>
-      <button class="wh-home" onclick="whHome()" aria-label="Показать всех"><svg
-        viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
-        stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="7.6"/>
-        <path d="M12 1.6v2.6M12 19.8v2.6M1.6 12h2.6M19.8 12h2.6"/></svg></button>
-    </div>
-  </div>
-</div>
+<!-- Локатор: место экрана; рисует его vendor/ambar-locator.js в своей тени. -->
+<div class="ov" id="whereOv"></div>
 
 <div class="ov" id="shiftOv">
   <div class="sheet">
@@ -2416,10 +1971,6 @@ html.kb body{padding-bottom:40vh}
 </div>
 
 <!-- Водитель просит снять режим тетриса: снять или оставить (31 дек 2026). -->
-<div class="ov" id="ttrOv" onclick="if(event.target===this)ttrClose()">
-  <div class="sheet" id="ttrSheet"></div>
-</div>
-
 <!-- Бригада открытой смены: добавить вышедшего позже, отправить домой того,
      кто не приехал (shCrewOpen). -->
 <div class="ov" id="shCrewOv" onclick="if(event.target===this)shCrewHide()">
@@ -2457,9 +2008,6 @@ html.kb body{padding-bottom:40vh}
      список отвечал только на «вчера-позавчера», а всё, что дальше, уходило в
      системное поле даты — другой шрифт, другие правила, чужое окно. Календарь
      здесь тот же, что в панели владельца: одинаковые вещи выглядят одинаково. -->
-<!-- Профиль водителя из локатора. Отдельным окном, а не карточкой в списке:
-     список отвечает «где все», а профиль — «что с этим человеком», и мешать
-     два ответа в одной колонке значит не дать ни одного. -->
 <!-- «Ещё» на телефоне: то, что не помещается в шапку, но нужно каждый день.
      Списком с именами, а не рядом безымянных кружков — у каждой строки видно,
      что она делает и в каком она сейчас состоянии. -->
@@ -2468,15 +2016,6 @@ html.kb body{padding-bottom:40vh}
     <div class="t">Ещё</div>
     <div class="more-list" id="moreList"></div>
     <div class="btns"><button class="sbtn" onclick="hideOv('moreOv')">Закрыть</button></div>
-  </div>
-</div>
-
-<div class="ov" id="whProfOv" onclick="if(event.target===this)whProfClose()">
-  <div class="sheet wh-prof-sheet">
-    <div class="wh-prof-x"><button class="oc-x" onclick="whProfClose()" aria-label="Закрыть"><svg
-      viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor"
-      stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-    <div id="whProfBody"></div>
   </div>
 </div>
 
@@ -2971,6 +2510,7 @@ function renderDrivers(){
   if(!curDriver && list.length===1){ curDriver=list[0]; renderDrivers(); }
 }
 function pickOp(op){
+  if(TTR && op!==curOp) TTR.close();             // «ваш ответ» и чужой — свои у каждого оператора
   curOp=op; try{ localStorage.setItem('pos_op',op); }catch(e){}
   curDist=''; curDriver='';
   renderDispatch(); hideOv('opOv'); haptic('sel');
@@ -3694,7 +3234,7 @@ async function loadQueue(){
   // прийти вместе со звуком и всплывшей карточкой поверх игры.
   if(PANIC) return;
   if(!curOp) { renderQueue(); return; }
-  let r;
+  let r; const ttr=TTR ? TTR.next() : 0;
   // Стоим на прошлой смене — и «за день» показывает её же: иначе оператор
   // заполняет 11 августа, а список под руками сегодняшний.
   try{ r = await opApi.opFetch('/api/operator/queue',
@@ -3702,6 +3242,7 @@ async function loadQueue(){
   catch(e){ return; }
   if(PANIC) return;              // спрятались, пока сервер отвечал
   Q = r;
+  if(TTR){ TTR.show('orders', $('ttrDesk')); TTR.put(r.tetris, r.tetris_closed, ttr); }
   reconPills(r.recon_alert || []);
   // Первая загрузка после выбора оператора решает, где мы стоим: пустая
   // очередь — не повод смотреть на надпись «Новых заказов нет».
@@ -3722,14 +3263,13 @@ async function loadQueue(){
          .map(o=>'req:'+o.order_id+':'+(o.driver_req.at||'')),
     // Водитель просит закрыть смену раньше — тоже решение оператора (18 сен 2026).
     ...(r.close_reqs||[]).map(c=>'close:'+c.driver+':'+c.at),
-    ...(r.tetris||[]).map(t=>'tetris:'+t.id),
+    ...ttrRows().map(t=>'tetris:'+t.id),
   ]);
   // Окно решения открыто, а запрос уже решили (другой оператор, старший) —
   // закрываем его, иначе нажатие ушло бы в пустоту.
   if(CRQ.driver && $('crqOv').classList.contains('show')){
     if(!(r.close_reqs||[]).some(c=>c.driver===CRQ.driver)){ crqClose(); toast('Запрос уже решён'); }
   }
-  if(TTR && !_ttrBusy && !_ttrOf(TTR)){ ttrClose(); toast('Запрос уже решён'); }
   _attention = ids.size;
   _attNew = (r.new||[]).length;
   _attReq = [].concat(r.new||[], r.work||[]).filter(o=>_openReq(o)).length;
@@ -3855,7 +3395,7 @@ function _distCode(id){
 }
 
 function renderQueue(){
-  const wrap=$('ordersWrap');
+  const wrap=$('qBody');
   if(!curOp){
     wrap.innerHTML = `<div class="q-empty">
       <div class="q-empty-t">Кто за планшетом?</div>
@@ -3872,7 +3412,7 @@ function renderQueue(){
   if(qLane!=='new' && qFilter!=='all') list = list.filter(o=>(o.source||'app')===qFilter);
 
   const c=Q.counts||{app:0,manual:0};
-  wrap.innerHTML = `${ttrBanner()}${crqBanner()}
+  wrap.innerHTML = `${crqBanner()}
     <div class="q-tabs">${lanes.map(([k,t,n])=>
       `<button class="q-tab${qLane===k?' on':''}" onclick="qLaneSet('${k}')">${t}
          ${n?`<i${k==='new'&&n?' class="hot"':''}>${n}</i>`:''}</button>`).join('')}</div>
@@ -4698,46 +4238,19 @@ async function crqSend(ok){
   await loadQueue(); try{ loadFeed(); }catch(e){}
 }
 
-// ── водитель просит снять режим тетриса (31 дек 2026) ────────────────────────
-// Сам он из игры не выходит — просит удержанием названия. Видят все операторы, а не
-// только его района, и старший; кто нажал первым, тот и решил.
-const TTR_ICO='<svg viewBox="0 0 24 24"><path d="M3 6h18v6h-6v6H9v-6H3z"/><path d="M9 6v6h6V6"/></svg>';
-let TTR='', _ttrBusy=false;              // номер запроса, открытого в окне
-function _ttrOf(id){ return (Q.tetris||[]).find(t=>t.id===id); }
-function ttrBanner(){
-  const L=Q.tetris||[]; if(!L.length) return '';
-  return `<div class="crq-l">${L.map(t=>`<button class="crq" onclick="ttrOpen('${_esc(t.id)}')">
-      <span class="crq-i">${TTR_ICO}</span>
-      <span class="crq-b"><b>${_esc(t.driver)} просит снять режим тетриса</b>
-        <i>${_esc([t.code, 'запрос в '+_hmDubai(t.at)].filter(Boolean).join(' · '))}</i></span>
-      <em>Решить</em></button>`).join('')}</div>`;
-}
-function ttrOpen(id){
-  const t=_ttrOf(id); if(!t){ toast('Запрос уже решён'); return; }
-  TTR=id;
-  const kv=(k,v)=>`<div class="crq-kv"><span>${k}</span><b>${_esc(v)}</b></div>`;
-  $('ttrSheet').innerHTML=`<div class="t">${_esc(t.driver)} просит снять режим тетриса</div>
-    <div class="s">${_esc([t.code, t.district_name].filter(Boolean).join(' '))}</div>`
-    + kv('В режиме с', _hmDubai(t.since)) + kv('Кто включил', t.by||'водитель')
-    + `<div class="btns"><button class="sbtn" onclick="ttrSend(false)">Оставить</button>
-       <button class="sbtn go" onclick="ttrSend(true)">Снять режим</button></div>`;
-  showOv('ttrOv'); haptic('medium');
-}
-function ttrClose(){ hideOv('ttrOv'); TTR=''; }
-async function ttrSend(ok){
-  const t=_ttrOf(TTR); if(!t || _ttrBusy) return;
-  _ttrBusy=true;
-  try{
-    await opApi.opFetch('/api/operator/tetris', {method:'POST', body:{as:curOp, id:t.id, ok}});
-    toast(ok ? `${t.driver}: режим снят` : `${t.driver}: оставлен в режиме`, 'ok'); haptic('heavy');
-  }catch(e){
-    const d=(e && e.payload) || {};
-    if(d.error!=='decided'){ toast('Не получилось — повторите', 'err'); return; }       // окно остаётся: нажать ещё раз
-    toast(`Уже решено: ${d.lifted ? 'режим снят' : 'оставлен в режиме'}${d.by ? ' · '+d.by : ''}`, 'err');
-  }finally{ _ttrBusy=false; }
-  ttrClose();
-  await loadQueue(); try{ loadFeed(); }catch(e){}
-}
+// ── водители просят снять режим тетриса (31 дек 2026) ────────────────────────
+// Карточки над вкладками и строки в «Событиях» рисует vendor/ambar-desk.js, ответ встаёт
+// на месте кнопок. Решают все операторы, а не только его района, и старший: кто первым.
+const FD_TTR=document.createElement('div');          // место строк в «Событиях»: лента перерисовывается вокруг него
+const TTR=window.AmbarDesk && AmbarDesk.board({
+  role:'oper', theme:()=>document.body.classList.contains('light') ? 'light' : 'dark',
+  send:(id,ok)=>opApi.opFetch('/api/operator/tetris', {method:'POST', body:{as:curOp, id, ok}}),
+  read:loadQueue,
+  done:()=>{ haptic('heavy'); loadFeed(); },
+  go:(p,r)=>{ fdClose(); if(!showOrders) toggleOrders(); TTR.focus('orders', r.id); },
+  changed:()=>{ fdBadge(); if($('fdOv').classList.contains('show')) fdRender(); },
+});
+const ttrRows=()=>TTR ? TTR.rows() : [];
 
 // Вернуть отпущенного в смену: заказы ему снова назначаются, питание — как у
 // работающего. Спрашиваем один раз: это решение видит и водитель.
@@ -5211,450 +4724,27 @@ function _isoDay(shift){
 // Из объявления следует всё дальнейшее — продажи дня окончательны, по ним
 // собирается заявка в магазин, и старший получает её к пробуждению. Поэтому
 // кнопка не прячется в настройках: это последнее действие смены.
-// ── Где водители ──────────────────────────────────────────────────────────
-// Точки приходят живой трансляцией телеграма: водитель включает её сам и всё
-// это время видит у себя в чате таймер и кнопку «остановить». Мы показываем
-// последнее известное положение и, если нажать на водителя, его маршрут за
-// текущую смену — он стирается, когда смену закрывают.
-//
-// Тонкость, ради которой всё и сделано так: точка, которой полчаса, — это не
-// «водитель здесь», а «телефон замолчал». Поэтому у каждого рядом время, а
-// зелёная метка только у тех, кто на связи прямо сейчас.
-let WH = {map:null, layer:null, line:null, sel:null, timer:null, data:null,
-          view:'list', track:false, pan:false};
-// Десять секунд, а не двадцать: водитель открыл приложение — оператор
-// должен увидеть его почти сразу, не перезагружая экран. Запрос лёгкий:
-// последние точки и заказы, всё из памяти.
-const WH_MS = 10000;
-
-async function whereOpen(){
-  showOv('whereOv'); haptic('light');
-  WH.sel = null; WH.view = 'list'; WH.track = false; WH.pan = false;
-  whDragInit();
-  WH._open = (WH._open || 0) + 1;
-  // Открываем на половине: сразу видно и кто на связи, и где они. Список
-  // целиком — на один жест вверх, карта целиком — на один вниз.
-  //
-  // Раньше окно просто включалось, и лист в восемьдесят восемь процентов
-  // экрана оказывался на месте в первом же кадре — плашка, вылезшая снизу.
-  // Теперь он выезжает: начальное положение ставим до первого кадра (в том
-  // же кадре, что и display), поэтому промежуточного состояния не видно.
-  whOpenRise();
-  whSet('<div class="wh-note" style="border:0">Загрузка…</div>');
-  await whereLoad();
-  clearInterval(WH.timer);
-  WH.timer = setInterval(() => { if(!document.hidden) whereLoad(); }, WH_MS);
-}
-
-// Появление листа. Стартовое смещение выставляем синхронно, до возврата в
-// браузер: если отложить его на кадр, этот кадр покажет лист на месте.
-function whOpenRise(){
-  const {sh} = _whEls();
-  const ov = document.getElementById('whereOv');
-  if(!sh || !ov) return;
-  ov.classList.remove('fall');
-  if(!_whPhone()){ sh.style.transform = ''; return; }
-  _whY = 'half';
-  sh.classList.remove('peek');
-  cancelAnimationFrame(WH_SH.raf); WH_SH.raf = 0; WH_SH.v = 0;
-  ov.classList.add('rise');
-  whApply(sh.offsetHeight + 24);            // за нижним краем экрана
-  requestAnimationFrame(() => {
-    ov.classList.remove('rise');            // карта проявляется, лист едет
-    whSpring(whStops().half, 0);
+// ── Локатор ───────────────────────────────────────────────────────
+// Экран рисует vendor/ambar-locator.js — один на операторов и на STAR; здесь только связь с сервером. Маршрут — за
+// идущую смену, без номеров заказов и адресов: так отдаёт сервер.
+let LOC = null;
+// from — что нажали: экран вырастает оттуда и складывается туда же.
+function whereOpen(from){
+  if(PANIC || LOC || !window.AmbarLocator) return;
+  const ov = $('whereOv'); showOv('whereOv');
+  LOC = AmbarLocator.open({
+    host: ov, role: 'oper', light: () => document.body.classList.contains('light'),
+    from: from && from.getClientRects().length ? from : $('hdrMore'),
+    load: () => opApi.opFetch('/api/operator/where', {params: {as: curOp}}),
+    route: who => opApi.opFetch('/api/operator/where/route', {params: {as: curOp, who}}),
+    command: (driver, on, period) =>
+      opApi.opFetch('/api/operator/driver-panic', {method: 'POST', body: {as: curOp, driver, on, period}}),
+    decide: (id, ok) => opApi.opFetch('/api/operator/tetris', {method: 'POST', body: {as: curOp, id, ok}}),
+    board: t => { if(TTR) TTR.put(t.open, t.closed, TTR.next()); },
+    closed: () => { LOC = null; hideOv('whereOv'); }
   });
 }
-
-function whereClose(){
-  clearInterval(WH.timer); WH.timer = null;
-  const {sh} = _whEls();
-  const ov = document.getElementById('whereOv');
-  // Убрано — значит уехало туда же, откуда приехало. Исчезновение на месте
-  // читается как сбой, а не как закрытие.
-  let убрано = false;
-  const убрать = () => {
-    if(убрано) return;
-    убрано = true; WH_SH.closing = false;
-    hideOv('whereOv');
-    cancelAnimationFrame(WH_SH.raf); WH_SH.raf = 0; WH_SH.v = 0; WH_SH.y = 0;
-    if(sh){ sh.style.transform = ''; sh.classList.remove('peek'); }
-    if(ov) ov.classList.remove('rise', 'fall');
-    _whY = 'full';
-  };
-  if(!sh || !ov || !_whPhone() || _whCalm()){ убрать(); return; }
-  WH_SH.closing = true;
-  ov.classList.add('fall');
-  whSpring(sh.offsetHeight + 24, WH_SH.v, убрать);
-  // Подстраховка. Кадры может не быть вовсе — приложение свернули посреди
-  // закрытия, — и тогда окно осталось бы висеть открытым. Закрытие обязано
-  // произойти, даже если анимации не случилось.
-  setTimeout(убрать, 600);
-}
-
-async function whereLoad(){
-  if(PANIC) return;              // спрятаны — в сеть не ходим
-  let d;
-  try{
-    d = await opApi.opFetch('/api/operator/where',
-      {params: {as: curOp, ...((WH.sel && WH.track) ? {track: WH.sel} : {})}});
-  }catch(e){
-    // Есть что показывать — показываем: сорвавшееся обновление не повод
-    // стирать карточку под пальцем. Пусто — тогда и говорим, что не вышло.
-    if(!WH.data) whSet(loadFail());
-    return;
-  }
-  WH.data = d;
-  whPaint();
-}
-
-// Список обновляется раз в десять секунд, и замена разметки под пальцем
-// сбрасывает прокрутку вместе с нажатием, которое человек как раз держит.
-// Поэтому трогаем её, только когда она действительно изменилась, — и пишем
-// только отсюда, чтобы «Загрузка…» не считалась предыдущим состоянием списка.
-function whSet(html){
-  const box = $('whList'); if(!box || box._h === html) return;
-  const y = box.scrollTop;
-  box.innerHTML = html; box.scrollTop = y; box._h = html;
-}
-
-function whAgo(sec){
-  if(sec == null) return 'никогда';
-  if(sec < 90) return 'только что';
-  if(sec < 3600) return Math.round(sec / 60) + ' мин назад';
-  const h = Math.floor(sec / 3600);
-  return h < 24 ? h + ' ч назад' : Math.floor(h / 24) + ' дн назад';
-}
-
-const IC_LIVE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" '
-  + 'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
-  + '<path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="4"/></svg>';
-const IC_SNAP = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" '
-  + 'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
-  + '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="2.6"/></svg>';
-const IC_OFF = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" '
-  + 'stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
-  + '<path d="M3 3l18 18"/><path d="M18.5 12.6A7.9 7.9 0 0 0 19 10a7 7 0 0 0-11.4-5.4"/>'
-  + '<path d="M5.4 6.6A7 7 0 0 0 5 10c0 5.2 7 11 7 11a29 29 0 0 0 3.3-3.4"/></svg>';
-
-// Строка водителя отвечает на «кому отдать следующий заказ», а не «как его
-// зовут»: имя и так известно. Поэтому в ней три вещи — связь, район вместе с
-// остатком трансляции и сколько заказов уже на руках.
-//
-// Состояний два, как в панели владельца (владелец, 19 сен 2026: «либо у него
-// геолокация выключена — сам выключил или не включал вовсе, — либо он в
-// сети»). Стоит на месте — всё равно «в сети», зелёным: геопозицию он не
-// выключал, айфон на месте просто не шлёт точек. «Молчит» больше нет. Что
-// считать «в сети», решает сервер (r.online): идёт трансляция.
-function whState(r){
-  const on = r.online !== undefined ? r.online : !!r.stream;
-  return on ? 'online' : 'off';
-}
-// Во сколько была последняя точка — по возрасту, часами телефона.
-function whAtTime(age){
-  try{ return new Date(Date.now() - (age || 0) * 1000).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'}); }
-  catch(e){ return ''; }
-}
-// Почему выключена: выключил во столько-то, была сегодня и кончилась, или
-// сегодня не включал вовсе.
-function whOffWhy(r){
-  if(r.off_at) return 'выключил в ' + _hmDubai(r.off_at);
-  if(r.has && r.day && r.day === ((WH.data || {}).day)) return 'последняя точка в ' + whAtTime(r.age);
-  return 'сегодня не включал';
-}
-function whDur(sec){
-  const m = Math.round((sec || 0) / 60);
-  if(m < 60) return m + ' мин';
-  const h = Math.floor(m / 60), mm = m % 60;
-  return mm ? `${h} ч ${mm} мин` : `${h} ч`;
-}
-
-function whRow(r, trackOn){
-  const st = whState(r);
-  const cls = st === 'online' ? 'live' : 'off';
-  const state = st === 'online'
-    ? `<b>в сети</b>${r.still >= 300
-        ? ` <i>· стоит на месте ${whDur(r.still)}</i>`
-        : (r.left && r.left <= 60 * 24 * 3
-            ? ` <i>· трансляция ещё ${r.left < 60 ? r.left + ' мин'
-                                                : Math.floor(r.left / 60) + ' ч'}</i>` : '')}`
-    : `геолокация выключена <i>· ${whOffWhy(r)}</i>`;
-  return `<button class="wh-r ${cls}${WH.sel === r.driver ? ' on' : ''}${
-            r.panic ? ' panic' : ''}"
-          onclick="whPick('${_esc(r.driver)}')">
-    <span class="wh-i">${r.panic ? '<i class="wh-sos"></i>'
-      : (st === 'online' ? IC_LIVE : IC_OFF)}</span>
-    <span class="wh-b">
-      <span class="wh-n"><span class="wh-nm">${_esc(r.driver)}</span>${
-        r.panic ? `<u>${r.ask ? 'просит снять режим' : 'режим тетриса'}</u>` : ''}</span>
-      <span class="wh-s">${state}${trackOn ? ' <i>· маршрут на карте</i>' : ''}</span>
-    </span>
-    <span class="wh-w">
-      <span class="wh-w-v${r.orders ? '' : ' zero'}">${r.orders || r.done || '—'}</span>
-      <span class="wh-w-l">${r.orders ? 'в пути' : (r.done ? 'сдал' : 'пусто')}</span>
-    </span>
-  </button>`;
-}
-
-// Список — по районам, как в панели владельца: заголовок района отвечает
-// «чей это ряд» один раз на группу, и код из строки уходит. Выбрали человека —
-// на том же месте его карточка.
-function whPaint(){
-  const d = WH.data; if(!d) return;
-  const back = $('whCardBack');
-  if(back) back.style.display = WH.view === 'card' ? 'flex' : 'none';
-  if(WH.view === 'card') return whCard();
-  $('whTtl').textContent = 'Где водители';
-  const rows = d.drivers || [];
-  const live = rows.filter(r => whState(r) === 'online').length;
-  const off = rows.length - live;
-  const work = rows.reduce((a, r) => a + (r.orders || 0), 0);
-  $('whSub').textContent = live ? `${live} из ${rows.length} в сети`
-                         : (rows.length ? 'никого нет в сети' : 'водителей нет');
-  const trackOn = (d.track || []).length > 1;
-  const группы = [];
-  rows.forEach(r => {
-    const ключ = r.district || r.code || '—';
-    let g = группы.find(x => x.id === ключ);
-    if(!g){ g = {id: ключ, code: r.code, name: r.name, rows: []}; группы.push(g); }
-    g.rows.push(r);
-  });
-  const разметка = (rows.length ? `
-    <div class="wh-sum">
-      <span class="ok"><b>${live}</b><i>в сети</i></span>
-      <span class="${off ? '' : 'dim'}"><b>${off}</b><i>выключена</i></span>
-      <span class="${work ? '' : 'dim'}"><b>${work}</b><i>${plural(work,'заказ','заказа','заказов')} в пути</i></span>
-    </div>` + группы.map(g => {
-      const живых = g.rows.filter(r => whState(r) === 'online').length;
-      const заказы = g.rows.reduce((a, r) => a + (r.orders || 0), 0);
-      return `<div class="wh-card-d">
-        <div class="wh-grp">
-          <span class="wh-grp-c">${_esc(g.code || '')}</span>
-          <span class="wh-grp-n">${_esc(g.name || '')}</span>
-          <span class="wh-grp-s">${живых ? `${живых} в сети`
-            : `${g.rows.length} ${plural(g.rows.length,'водитель','водителя','водителей')}`}${
-            заказы ? ` · ${заказы} в пути` : ''}</span>
-        </div>
-        <div class="wh-grp-b">${g.rows.map(r =>
-          whRow(r, WH.sel === r.driver && trackOn)).join('')}</div>
-      </div>`;
-    }).join('')
-    : '<div class="wh-note" style="border:0">Водителей нет</div>');
-  whSet(разметка);
-  whSelBar();
-  whMapPaint();
-}
-
-// Карточка водителя — на месте списка, как в панели владельца: крупно
-// состояние, факты, маршрут за смену, приблизить — и скрытый режим, который
-// включают за него. Водитель не всегда может нажать сам: телефон в чужих
-// руках или он не успел. Снимает тоже оператор.
-function whCard(){
-  const d = WH.data, r = (d.drivers || []).find(x => x.driver === WH.sel);
-  if(!r){ whBack(); return; }
-  const st = whState(r);
-  const track = (d.track || []).length > 1;
-  $('whTtl').textContent = r.driver;
-  $('whSub').textContent = [[r.code, r.name].filter(Boolean).join(' ') || 'водитель',
-                            r.operator ? 'оператор ' + r.operator : ''].filter(Boolean).join(' · ');
-  const left = !r.left ? '' : r.left > 60 * 24 * 3 ? 'бессрочно'
-    : r.left < 60 ? `ещё ${r.left} мин` : `ещё ${Math.floor(r.left / 60)} ч`;
-  const когда = !r.has ? '' : (r.age < 90 ? 'сейчас'
-    : (r.age < 3600 ? Math.round(r.age / 60) + ' мин' : Math.floor(r.age / 3600) + ' ч'));
-  let head, sub;
-  if(r.panic){ head = 'режим тетриса'; sub = r.ask ? 'просит снять' : 'приложение стало игрой · писать в бот нельзя'; }
-  else if(st === 'online'){ head = 'в сети'; sub = r.still >= 300
-      ? `стоит на месте ${whDur(r.still)}${left ? ' · трансляция ' + left : ''}`
-      : `в движении${left ? ' · трансляция ' + left : ''} · точка ${когда}`; }
-  else { head = 'геолокация выключена'; sub = whOffWhy(r); }
-  whSet(`
-    <div class="wh-card ${st === 'online' ? 'live' : ''}${r.panic ? ' panic' : ''}">
-      <div class="wh-card-top">
-        <span class="wh-card-i">${r.panic ? '<i class="wh-sos"></i>'
-          : (st === 'online' ? IC_LIVE : IC_OFF)}</span>
-        <span class="wh-card-b">
-          <span class="wh-card-n">${head}</span>
-          <span class="wh-card-s">${sub}</span>
-        </span>
-      </div>
-      <div class="wh-facts">
-        <span><b class="${r.orders ? '' : 'zero'}">${r.orders || '—'}</b><i>в пути</i></span>
-        <span><b class="${r.done ? '' : 'zero'}">${r.done || '—'}</b><i>сдал</i></span>
-        <span><b class="${r.has ? '' : 'zero'}">${когда || '—'}</b><i>точка</i></span>
-      </div>
-      ${r.has ? `<div class="wh-acts">
-        <button class="wh-act${track ? ' on' : ''}" onclick="whTrack()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="5.5" r="2.5"/><path d="M7.6 16.4c2.2-2.6 3.4-5 6.6-6.8 1.2-.7 2-1.3 2.5-2" stroke-dasharray="1.2 3.4"/></svg>Маршрут</button>
-        <button class="wh-act" onclick="whFocus()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg>Приблизить</button>
-      </div>` : ''}
-      <button class="wh-card-go${r.panic ? ' off' : ''}"
-              onclick="whPanic('${_esc(r.driver)}', ${r.panic ? 'false' : 'true'})">
-        ${r.panic ? 'Снять режим тетриса' : 'Ввести в режим тетриса'}</button>
-    </div>`);
-  whSelBar();
-  whMapPaint();
-}
-
-function whBack(){
-  WH.sel = null; WH.view = 'list'; WH.track = false; WH.pan = false;
-  haptic('sel');
-  if(WH.data){ whPaint(); if(_whPhone()) whSnap('half', true); }
-  whereLoad();
-}
-
-function whFocus(){
-  const r = ((WH.data || {}).drivers || []).find(x => x.driver === WH.sel);
-  if(!r || !r.has || !WH.map) return;
-  whCenter(r.lat, r.lon, 16);
-  haptic('light');
-}
-
-// Метка должна встать в середину ВИДИМОЙ карты, а не экрана: под шторкой её
-// никто не увидит. Смещение и масштаб — одним движением.
-function whCenter(lat, lon, zoom, fly){
-  if(!WH.map) return;
-  const {sh} = _whEls();
-  const hide = (sh && _whPhone()) ? Math.max(0, innerHeight - sh.getBoundingClientRect().top) : 0;
-  const z = zoom || WH.map.getZoom();
-  let ll = L.latLng(lat, lon);
-  if(hide > 40){
-    try{ ll = WH.map.unproject(WH.map.project(ll, z).add([0, hide / 2]), z); }
-    catch(e){}
-  }
-  if(fly && WH.map.flyTo) WH.map.flyTo(ll, z, {duration: .72, easeLinearity: .3});
-  else WH.map.setView(ll, z, {animate:true});
-}
-
-function whTrack(){
-  WH.track = !WH.track;
-  haptic('sel');
-  whereLoad();
-}
-
-// Полоса выбранного водителя под шапкой. Она существует ради свёрнутой
-// шторки: карта на весь экран, маршрут нарисован — а чей он, сказать нечем.
-function whSelBar(){
-  const el = $('whSelBar'); if(!el) return;
-  const r = ((WH.data || {}).drivers || []).find(x => x.driver === WH.sel);
-  const был = el.classList.contains('on');
-  // В карточке имя и так в шапке — полоса под ней повторяла бы его дважды.
-  if(!WH.sel || !r || WH.view === 'card'){ el.classList.remove('on'); el.innerHTML = ''; }
-  else{
-    const st = whState(r);
-    const что = ((WH.data || {}).track || []).length > 1 ? 'маршрут за смену на карте'
-      : (st === 'online' ? (r.still >= 300 ? 'в сети · стоит на месте' : 'в сети') : 'геолокация выключена');
-    el.innerHTML = `<span class="wh-sel-d ${st === 'online' ? 'stream' : ''}"></span>
-      <span class="wh-sel-b"><b>${_esc(r.driver)}</b><i>${что}</i></span>
-      <button class="wh-sel-x" onclick="whPick('${_esc(r.driver)}')"
-              aria-label="Снять выбор"><svg viewBox="0 0 24 24" width="14" height="14"
-        fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-        <path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
-    el.classList.add('on');
-  }
-  // Ручка стала выше или ниже — свёрнутая шторка должна встать заново, иначе
-  // полоса окажется за краем экрана.
-  if(был !== el.classList.contains('on') && _whY === 'peek') whSnap('peek', true);
-}
-
-function whMapPaint(){
-  const d = WH.data; if(!d || !window.L) return;
-  const box = document.getElementById('whMap');
-  // Пока окно только открылось, у карты нулевой размер, и подгонка масштаба по
-  // точкам даёт вид на весь глобус. Ждём, пока контейнер получит высоту.
-  if(!box || !box.clientHeight){ setTimeout(whMapPaint, 60); return; }
-  if(!WH.map){
-    // Центр — Дубай: если никто не транслирует, карта не должна открываться
-    // посреди океана.
-    WH.map = L.map('whMap', {zoomControl:false, attributionControl:false})
-              .setView([25.15, 55.25], 11);
-    L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
-                {maxZoom:20, subdomains:'0123'}).addTo(WH.map);
-    WH.layer = L.layerGroup().addTo(WH.map);
-  }
-  try{ WH.map.invalidateSize(); }catch(e){}
-  WH.layer.clearLayers();
-  if(WH.line){ WH.map.removeLayer(WH.line); WH.line = null; }
-
-  const pts = [];
-  (d.drivers || []).forEach(r => {
-    if(!r.has || r.lat == null) return;
-    pts.push([r.lat, r.lon]);
-    const st = whState(r);
-    L.marker([r.lat, r.lon], {icon: L.divIcon({
-        className:'', iconSize:[30,30], iconAnchor:[15,30],
-        html:`<div class="wh-pin${st === 'online' ? '' : ' stale'}"><span>${
-          _esc(r.code || '')}</span></div>`})})
-     .addTo(WH.layer)
-     .bindTooltip(`${_esc(r.driver)} · ${st === 'online' ? 'в сети' : 'геолокация выключена'}`, {direction:'top'});
-  });
-
-  // Маршрут выбранного водителя — линией поверх меток, когда его попросили.
-  const tr = (WH.sel && WH.track) ? (d.track || []) : [];
-  if(WH.sel && tr.length > 1){
-    const pth = whSmooth(tr.map(p => [p.lat, p.lon]));
-    // Линия в два слоя: широкая полупрозрачная снизу и узкая сверху. Так она
-    // читается и на светлых кварталах, и на тёмной воде, а не теряется.
-    WH.line = L.layerGroup([
-      L.polyline(pth, {color:'#C9A96E', weight:9, opacity:.16,
-                       lineJoin:'round', lineCap:'round'}),
-      L.polyline(pth, {color:'#E8D5AC', weight:3.5, opacity:.95,
-                       lineJoin:'round', lineCap:'round'}),
-      // Откуда и докуда: без этих двух точек линия не читается — непонятно,
-      // в какую сторону человек ехал.
-      L.marker(pth[0], {icon: L.divIcon({className:'', iconSize:[12,12],
-        iconAnchor:[6,6], html:'<div class="wh-dotp"></div>'})}),
-    ]).addTo(WH.map);
-    WH.line.getBounds = () => L.latLngBounds(pth);
-  }
-
-  // Вид подгоняем не на каждой перерисовке, а когда меняется то, ради чего его
-  // подгоняют: открыли окно или выбрали другого водителя. Иначе карта раз в
-  // десять секунд отматывается обратно из-под пальца, и рассмотреть соседний
-  // квартал невозможно. Потолок приближения — чтобы короткий маршрут не
-  // растягивался на весь экран двумя улицами крупным планом.
-  if(WH.sel && tr.length > 1){
-    if(WH._trk !== WH.sel){ WH._trk = WH.sel; whFit(L.latLngBounds(tr.map(t => [t.lat, t.lon])).pad(0.25), 15); }
-  }else if(WH.sel && WH.pan){
-    // Нажали на человека — карта летит к нему. Один раз на выбор, а не на
-    // каждое обновление: иначе она отматывается из-под пальца.
-    WH._trk = null;
-    const me = (d.drivers || []).find(r => r.driver === WH.sel && r.has);
-    if(me) whCenter(me.lat, me.lon, 15, true);
-    WH.pan = false;
-  }else if(!WH.sel){
-    const ключ = 'all|' + (WH._open || 0);
-    if(WH._fit !== ключ){ WH._fit = ключ; if(pts.length) whFit(L.latLngBounds(pts).pad(0.3), 15); }
-  }
-}
-
-// Сглаживание срезанием углов. Телефон присылает точку раз в десяток секунд,
-// и между ними водитель успевает проехать поворот — прямая через квартал
-// выглядит так, будто он летел насквозь. Скругление не выдумывает дорог,
-// которых не было: оно лишь убирает изломы, которых на пути тоже не было.
-function whSmooth(pts){
-  if(pts.length < 3) return pts;
-  let out = pts;
-  for(let k = 0; k < 2; k++){
-    const next = [out[0]];
-    for(let i = 0; i < out.length - 1; i++){
-      const a = out[i], b = out[i + 1];
-      next.push([a[0] + (b[0] - a[0]) * 0.25, a[1] + (b[1] - a[1]) * 0.25]);
-      next.push([a[0] + (b[0] - a[0]) * 0.75, a[1] + (b[1] - a[1]) * 0.75]);
-    }
-    next.push(out[out.length - 1]);
-    out = next;
-  }
-  return out;
-}
-
-// Карточка выбранного водителя. Локатор отвечает «где он», а тут — «что с
-// ним»: район и оператор, сколько везёт и сколько сдал, когда его видели в
-// последний раз. И одно действие, которого нет больше нигде: включить скрытый
-// режим за него.
-//
-// Водитель не всегда может нажать сам — телефон в чужих руках или он не
-// успел. Старший видит причину по карте и по звонку, и решение принимает он.
-// Снимает тоже он: у водителя на экране игра, и раз режим включили снаружи,
-// то и «опасность прошла» говорит тот, кто её видел.
-let WH_PROF = null;
+function whereClose(){ if(LOC) LOC.close(); }
 
 // «Ещё»: то, что ушло из шапки телефона. Состояние каждой строки берём с
 // самих кнопок — они и так его знают, и второй источник правды здесь был бы
@@ -5730,63 +4820,6 @@ function moreGo(id){
   setTimeout(() => btn.click(), 60);
 }
 
-function whProfile(name){
-  WH_PROF = name;
-  haptic('light');
-  whProfPaint();
-  $('whProfOv').classList.add('show');
-}
-
-function whProfClose(){
-  WH_PROF = null;
-  $('whProfOv').classList.remove('show');
-}
-
-function whProfPaint(){
-  const r = ((WH.data || {}).drivers || []).find(x => x.driver === WH_PROF);
-  const box = $('whProfBody'); if(!box) return;
-  if(!r){ box.innerHTML = '<div class="wh-note" style="border:0">Водитель не найден</div>'; return; }
-  const st = whState(r);
-  const когда = st === 'online' ? 'в сети' : 'геолокация выключена';
-  const где = [r.code, r.name].filter(Boolean).join(' ');
-  box.innerHTML = `
-    <div class="wh-prof-h">
-      <span class="wh-prof-av">${_esc((r.driver || '?').trim().slice(0,1).toUpperCase())}</span>
-      <span class="wh-prof-n">
-        <b>${_esc(r.driver)}</b>
-        <i>${_esc(когда)}</i>
-      </span>
-      ${r.panic ? '<span class="wh-card-sos">режим тетриса</span>' : ''}
-    </div>
-    <div class="wh-card-g">
-      <span><b>${_esc(где) || '—'}</b><i>район</i></span>
-      <span><b>${_esc(r.operator || '—')}</b><i>оператор</i></span>
-      <span><b>${r.orders || 0}</b><i>везёт</i></span>
-      <span><b>${r.done || 0}</b><i>сдал</i></span>
-    </div>
-    ${r.stream ? `<div class="wh-prof-s">Трансляция ещё ${r.left < 60
-        ? r.left + ' мин' : Math.floor(r.left / 60) + ' ч'}</div>` : ''}
-    <button class="wh-card-go${r.panic ? ' off' : ''}"
-            onclick="whPanic('${_esc(r.driver)}', ${r.panic ? 'false' : 'true'})">
-      ${r.panic ? 'Снять режим тетриса' : 'Ввести в режим тетриса'}</button>`;
-}
-
-async function whPanic(name, on){
-  const ok = await askYesOp(on
-    ? `Включить режим тетриса у ${name}?\n\nЕго приложение станет игрой, переписка бота исчезнет. Писать ему в бот будет нельзя — только звонить.`
-    : `Снять режим тетриса у ${name}?`);
-  if(!ok) return;
-  try{
-    await opApi.opFetch('/api/operator/driver-panic',
-      {method:'POST', body:{as: curOp, driver: name, on}});
-  }catch(e){ toast('Не удалось', 'bad'); return; }
-  haptic(on ? 'heavy' : 'medium');
-  toast(on ? `${name}: режим тетриса включён` : `${name}: режим снят`, 'ok');
-  await whereLoad();
-  if(WH_PROF === name) whProfPaint();
-  if(WH.view === 'card') whPaint();
-}
-
 // Тот же вопрос телеграмом, а не браузером: родной confirm внутри мини-аппа
 // показывается не везде.
 function askYesOp(текст){
@@ -5823,247 +4856,6 @@ function alertOp(заголовок, текст){
     }catch(e){}
     alert(заголовок + '\n\n' + текст); готово();
   });
-}
-
-function whPick(name){
-  const same = WH.sel === name;
-  WH.sel = name; WH.view = 'card'; WH.pan = true;
-  if(!same) WH.track = false;
-  haptic('sel');
-  // Данные для карточки уже в памяти — рисуем сразу, карта летит к метке, а
-  // шторка садится на половину, чтобы карту было видно. Свежие данные
-  // приедут следом и заменят молча.
-  if(WH.data){ whPaint(); if(_whPhone()) whSnap('half', true); }
-  whereLoad();
-}
-
-/* ── Шторка карты на телефоне ─────────────────────────────────────────────
-   Три высоты вместо двух состояний «открыто/закрыто»: список, список плюс
-   карта, и карта целиком — от шторки остаётся ручка. Промежуточное положение
-   рабочее, поэтому оно достижимо и пальцем, и само собой при выборе водителя.
-
-   Двигает шторку пружина, а не переход с длительностью, и разница здесь не
-   косметическая. Переход нельзя перехватить: палец, опущенный на летящую
-   шторку, ждёт, пока она долетит, — а ждать её никто не собирается. Пружина
-   считает от того места, где шторка сейчас, поэтому её ловят в любом кадре и
-   уводят обратно; скорость пальца при отпускании продолжается движением, и
-   шва между жестом и анимацией не остаётся.
-
-   Тянут не только за шапку: из списка шторка забирает жест, когда список уже
-   наверху и палец идёт вниз, — так же, как в картах. Иначе, чтобы свернуть
-   лист, приходится сначала целиться в полоску шириной в палец.            */
-let _whY = 'full';
-const WH_SH = {y: 0, v: 0, raf: 0, closing: false};
-
-function _whPhone(){ return window.matchMedia('(max-width:760px)').matches; }
-const _whCalm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-const _whEls = () => ({
-  sh: document.querySelector('#whereOv .wh-side'),
-  hd: document.querySelector('#whereOv .wh-hd'),
-  sb: document.getElementById('whSelBar'),
-});
-
-// Куда шторка встаёт. Считаем в пикселях от её собственной высоты, а «свёрнута»
-// — это когда снизу осталась ровно ручка с шапкой, а не заранее угаданная доля
-// экрана: шапка на разных телефонах разной высоты, и полоса выбранного
-// водителя её ещё и удлиняет.
-// Высота домашней полоски. Из стиля её не прочитать — там calc с env, —
-// поэтому измеряем пробником и запоминаем до следующего поворота экрана.
-let _whSafeV = null, _whSafeK = -1;
-function _whSafe(){
-  if(_whSafeK === window.innerHeight && _whSafeV != null) return _whSafeV;
-  const p = document.createElement('i');
-  p.style.cssText = 'position:absolute;left:-9999px;top:0;width:1px;height:var(--safe-bottom)';
-  document.body.appendChild(p);
-  _whSafeV = p.offsetHeight; _whSafeK = window.innerHeight;
-  p.remove();
-  return _whSafeV;
-}
-
-function whStops(){
-  const {sh, hd, sb} = _whEls();
-  if(!sh) return {full: 0, half: 0, peek: 0};
-  const h = sh.offsetHeight, vh = window.innerHeight;
-  const ручка = (hd ? hd.offsetHeight : 60) + _whSafe()
-              + (sb && sb.classList.contains('on') ? sb.offsetHeight + 11 : 0);
-  return {full: 0,
-          half: Math.max(0, Math.round(h - vh * 0.48)),
-          peek: Math.max(0, Math.round(h - ручка))};
-}
-
-function whApply(y){
-  const {sh} = _whEls(); if(!sh) return;
-  WH_SH.y = y;
-  sh.style.transform = `translate3d(0,${y}px,0)`;
-}
-
-// Отклик 0.32 с и лёгкий недобор затухания — то же, что у листов в iOS: бросок
-// должен чуть перелетать, иначе он читается как удар в стену. Считаем
-// подшагами, чтобы просевший кадр не разогнал пружину.
-function whSpring(to, v0, конец){
-  cancelAnimationFrame(WH_SH.raf); WH_SH.raf = 0;
-  const {sh} = _whEls(); if(!sh) return;
-  if(_whCalm()){ whApply(to); WH_SH.v = 0; (конец || whRest)(); return; }
-  const w = 2 * Math.PI / 0.32, z = 0.86;
-  WH_SH.v = v0 || 0;
-  let было = performance.now();
-  const шаг = сейчас => {
-    const dt = Math.min(0.032, (сейчас - было) / 1000); было = сейчас;
-    const n = Math.max(1, Math.ceil(dt / 0.006)), h = dt / n;
-    for(let i = 0; i < n; i++){
-      const a = -w * w * (WH_SH.y - to) - 2 * z * w * WH_SH.v;
-      WH_SH.v += a * h; WH_SH.y += WH_SH.v * h;
-    }
-    whApply(WH_SH.y);
-    if(Math.abs(WH_SH.y - to) < 0.4 && Math.abs(WH_SH.v) < 25){
-      WH_SH.v = 0; whApply(to); WH_SH.raf = 0; (конец || whRest)(); return;
-    }
-    WH_SH.raf = requestAnimationFrame(шаг);
-  };
-  WH_SH.raf = requestAnimationFrame(шаг);
-}
-
-function whSnap(pos, smooth){
-  const {sh} = _whEls();
-  if(!sh || !_whPhone()) return;
-  _whY = pos;
-  sh.classList.toggle('peek', pos === 'peek');
-  const to = whStops()[pos] || 0;
-  if(smooth) whSpring(to, WH_SH.v);
-  else{ cancelAnimationFrame(WH_SH.raf); WH_SH.raf = 0; WH_SH.v = 0; whApply(to); whRest(); }
-}
-
-// Шторка встала — карта смотрит в ту часть экрана, которая осталась свободной.
-// Водитель под шторкой — это то же «не видно», что и вовсе без карты.
-function whRest(){ if(WH.sel) whFocusSel(); }
-
-// Скорость берём по последним кадрам, а не по всему жесту: важно, чем жест
-// закончился, а не как он начинался.
-function _whVel(ист){
-  if(ист.length < 2) return 0;
-  const b = ист[ист.length - 1];
-  let a = ист[0];
-  for(let i = ист.length - 2; i >= 0; i--){ a = ист[i]; if(b.t - a.t > 55) break; }
-  const dt = (b.t - a.t) / 1000;
-  return dt > 0 ? (b.y - a.y) / dt : 0;
-}
-// Тормозной путь броска — тот же расчёт, по которому останавливается прокрутка.
-// Целимся туда, куда жест доехал бы сам: иначе короткий резкий бросок «не
-// долетает» и шторка возвращается, хотя её явно кинули.
-const _whProject = (v, d = 0.998) => (v / 1000) * d / (1 - d);
-// Резинка на краях: жёсткий упор читается как «залипло», сопротивление — как
-// «дальше ничего нет».
-const _whBand = (over, dim, k = 0.55) => (over * dim * k) / (dim + k * Math.abs(over));
-
-function whDragInit(){
-  const {sh} = _whEls();
-  if(!sh || sh._wh) return;
-  sh._wh = true;
-  let id = null, y0 = 0, база = 0, ход = 0, взял = false, ист = [];
-  const список = () => document.getElementById('whList');
-
-  sh.addEventListener('pointerdown', e => {
-    // Счётчик хода обнуляем на каждом касании: иначе следующий тап проглотит
-    // сторож, оставшийся от прошлого перетаскивания.
-    ход = 0;
-    if(!_whPhone() || WH_SH.closing) return;   // уезжающий лист не ловим
-    if(e.target.closest('.wh-x, .wh-prof, .wh-sel-x')) return;
-    // Внутри списка жест сначала принадлежит списку: шторку он забирает только
-    // с самого верха и только вниз.
-    const свой = !e.target.closest('.wh-list');
-    if(!свой && (список() ? список().scrollTop : 0) > 1) return;
-    id = e.pointerId; y0 = e.clientY; база = WH_SH.y; ход = 0; взял = свой;
-    ист = [{y: e.clientY, t: performance.now()}];
-    // Летящую шторку перехватываем с того места, где она сейчас: пружина
-    // остановлена, но скорость её остаётся жесту.
-    cancelAnimationFrame(WH_SH.raf); WH_SH.raf = 0; WH_SH.v = 0;
-    if(взял) sh.setPointerCapture(id);
-  });
-
-  sh.addEventListener('pointermove', e => {
-    if(id === null || e.pointerId !== id) return;
-    const d = e.clientY - y0;
-    ход = Math.max(ход, Math.abs(d));
-    ист.push({y: e.clientY, t: performance.now()});
-    if(ист.length > 6) ист.shift();
-    if(!взял){
-      if(d < 8) return;                 // вверх и мелочь — это прокрутка списка
-      взял = true; база = WH_SH.y; y0 = e.clientY;
-      try{ sh.setPointerCapture(id); }catch(err){}
-    }
-    const st = whStops();
-    let v = база + (e.clientY - y0);
-    if(v < st.full) v = st.full - _whBand(st.full - v, sh.offsetHeight);
-    if(v > st.peek) v = st.peek + _whBand(v - st.peek, sh.offsetHeight);
-    whApply(v);
-  });
-
-  const пусти = e => {
-    if(id === null || (e.pointerId != null && e.pointerId !== id)) return;
-    const был = взял; id = null;
-    if(!был) return;
-    взял = false;
-    const st = whStops(), прежняя = _whY, v = _whVel(ист);
-    const цель = WH_SH.y + _whProject(v);
-    // Утянули лист заметно ниже свёрнутого — значит убирают окно, а не ставят
-    // его на нижнюю ступень. Порог большой намеренно: закрыться случайно
-    // неприятнее, чем не закрыться с первого раза.
-    if(цель > st.peek + 150){ haptic('light'); whereClose(); return; }
-    const pos = ['full', 'half', 'peek'].reduce((a, x) =>
-      Math.abs(st[x] - цель) < Math.abs(st[a] - цель) ? x : a, 'full');
-    _whY = pos;
-    _whEls().sh.classList.toggle('peek', pos === 'peek');
-    whSpring(st[pos], v);
-    // Отдача — только когда высота действительно сменилась. Дрожь на каждое
-    // отпускание учит не замечать её вовсе.
-    if(pos !== прежняя) haptic('sel');
-  };
-  sh.addEventListener('pointerup', пусти);
-  sh.addEventListener('pointercancel', пусти);
-  // Жест не должен заканчиваться нажатием: палец уехал на полсантиметра —
-  // значит, тянули шторку, а не выбирали водителя.
-  sh.addEventListener('click', e => {
-    if(ход > 8){ e.stopPropagation(); e.preventDefault(); ход = 0; }
-  }, true);
-}
-
-// Сколько карты закрыто шторкой прямо сейчас, в пикселях снизу.
-function whCover(){
-  const {sh} = _whEls();
-  if(!sh || !_whPhone()) return 0;
-  return Math.max(0, sh.offsetHeight - WH_SH.y);
-}
-
-// Подгонка вида с оглядкой на шторку: свободная часть карты сверху, туда и
-// целимся. Без этого выбранный водитель на телефоне уезжает под список.
-function whFit(b, maxZoom){
-  if(!WH.map || !window.L) return;
-  const низ = Math.min(whCover() + 18, Math.round(window.innerHeight * 0.55));
-  try{
-    WH.map.fitBounds(b, {paddingTopLeft: [24, 24],
-                         paddingBottomRight: [24, низ + 24], maxZoom});
-  }catch(e){ try{ WH.map.fitBounds(b, {maxZoom}); }catch(err){} }
-}
-
-// Карта больше не отматывается сама, и это правильно — но значит, что из
-// уехавшего вида надо чем-то возвращаться. Одна кнопка: показать всех, а если
-// кто-то выбран — его.
-function whHome(){
-  if(!WH.map || !window.L) return;
-  haptic('light');
-  if(WH.sel){ whFocusSel(); return; }
-  const pts = ((WH.data || {}).drivers || [])
-    .filter(r => r.has && r.lat != null).map(r => [r.lat, r.lon]);
-  if(pts.length) whFit(L.latLngBounds(pts).pad(0.3), 15);
-}
-
-function whFocusSel(){
-  if(!WH.map || !window.L || !WH.sel) return;
-  const tr = (WH.data || {}).track || [];
-  if(tr.length > 1){ whFit(L.latLngBounds(tr.map(t => [t.lat, t.lon])).pad(0.25), 15); return; }
-  const r = ((WH.data || {}).drivers || []).find(x => x.driver === WH.sel && x.has);
-  if(r) whFit(L.latLngBounds([[r.lat, r.lon], [r.lat, r.lon]]), 15);
 }
 
 let SHIFT = null, SHIFT_BUSY = false;
@@ -6687,7 +5479,6 @@ let FEED={need:[],recent:[],geo:[],count:0}, _fdT=null;
 const FD_ICO={
   driver_req:'<path d="M3 16V7h11v9M14 10h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   close_req:'<path d="M14 4h5v16h-5"/><path d="M10 12h9"/><path d="M6.5 8.5L3 12l3.5 3.5"/>',
-  tetris:'<path d="M3 6h18v6h-6v6H9v-6H3z"/><path d="M9 6v6h6V6"/>',
   pending:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   late:'<path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16.2v.1"/>',
   support:'<path d="M20 14a2 2 0 0 1-2 2H8l-4 3.5V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/>',
@@ -6733,7 +5524,8 @@ function _fdGeoRow(x, isNew){
 }
 function fdBadge(){
   const el=$('fdCnt'), b=$('fdBtn'); if(!el) return;
-  const n=(FEED.count||0)+_geoNew();
+  // Просьбы снять режим — по карточкам на экране: их решают быстрее, чем обновляется лента.
+  const n=(FEED.need||[]).filter(x=>x.weight<=2 && x.type!=='tetris').length+ttrRows().length+_geoNew();
   el.textContent = n ? ('События · '+n) : 'События';
   // На телефоне подпись скрыта — число переезжает на сам значок.
   b.dataset.n = n || 0;
@@ -6750,12 +5542,12 @@ async function loadFeed(){
 function fdOpen(){ $('fdOv').classList.add('show'); haptic('light'); loadFeed(); fdRender();
   if(_fdT) clearInterval(_fdT);
   _fdT=setInterval(()=>{ if(!document.hidden) loadFeed(); }, 8000); }
-function fdClose(){ $('fdOv').classList.remove('show'); if(_fdT){ clearInterval(_fdT); _fdT=null; } }
+function fdClose(){ $('fdOv').classList.remove('show'); if(_fdT){ clearInterval(_fdT); _fdT=null; }
+  if(TTR) TTR.drop('events'); }
 
 function _fdRow(x, hot){
   const mins = x.mins ? (x.mins<60 ? x.mins+' мин' : Math.floor(x.mins/60)+' ч') : '';
   const go = x.type==='close_req' ? `fdClose();crqOpen('${_esc(x.driver||'')}')`
-           : x.type==='tetris' ? `fdClose();ttrOpen('${_esc(x.key||'')}')`
            : x.type==='support' ? `fdClose();supOpen();supThread('${_esc(x.key||'')}')`
            : (x.order_id ? `fdClose();fdGo('${_esc(x.order_id)}')` : '');
   const sub = [x.sub, x.text, x.address].filter(Boolean).join(' · ');
@@ -6770,9 +5562,9 @@ function _fdRow(x, hot){
 function fdRender(){
   const need=FEED.need||[], rec=FEED.recent||[], geo=FEED.geo||[], seen=_geoSeen();
   // Просьбы водителя и просрочка — сверху и подсвечены: это то, что стоит.
-  const hot=need.filter(x=>x.weight<=2), cold=need.filter(x=>x.weight>2);
+  const hot=need.filter(x=>x.weight<=2 && x.type!=='tetris'), cold=need.filter(x=>x.weight>2), ttr=ttrRows().length;
   $('fdBody').innerHTML =
-    (hot.length?`<div class="fd-sec">Требует внимания · ${hot.length}</div>${
+    (hot.length+ttr?`<div class="fd-sec">Требует внимания · ${hot.length+ttr}</div><div id="fdTtr"></div>${
       hot.map(x=>_fdRow(x,'hot')).join('')}`:
       `<div class="fd-empty">Всё разобрано.<br>Ни одного заказа без ответа.</div>`)
     + (cold.length?`<div class="fd-sec">На очереди · ${cold.length}</div>${
@@ -6781,6 +5573,7 @@ function fdRender(){
       geo.map(x=>_fdGeoRow(x, x.at>seen)).join('')}`:'')
     + (rec.length?`<div class="fd-sec">Сегодня уже сделано</div>${
       rec.map(x=>_fdRow(x,'')).join('')}`:'');
+  if(ttr){ $('fdTtr').replaceWith(FD_TTR); TTR.show('events', FD_TTR, {heading:false}); }
   // Лента открыта — новое прочитано: счётчик на кнопке гаснет.
   if(geo.length && geo[0].at>seen){ _geoSeenSet(geo[0].at); fdBadge(); }
 }
@@ -7033,6 +5826,8 @@ document.querySelectorAll('.ov').forEach(ov=>ov.addEventListener('click',e=>{ if
 // ── theme (dark  light) ──
 function applyTheme(t){
   document.body.classList.toggle('light', t==='light');
+  if(TTR) TTR.theme(t);
+  if(LOC) LOC.theme();
   // Значок показывает, куда переключит: на тёмной теме — солнце, на светлой — луну.
   const btn=$('themeBtn'); if(btn) btn.innerHTML = t==='light' ? '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 6.8 6.8 0 0 0 20 14.5z"/></svg>' : '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>';
   const c = t==='light' ? '#F5F3ED' : '#000006';
@@ -7086,8 +5881,10 @@ boot();
   // #ambarTeam и #ambarCalls — раздел «Связь» и полоса свёрнутого звонка: касание по ним в верхней
   // полосе не должно увозить наверх список, что лежит под ними, — после звонка
   // человек возвращается туда, где был.
+  // Так же режим тетриса и локатор: они поверх страницы, и страница под ними стоит на месте.
   var IGNORE = 'button,a,input,select,textarea,label,summary,[onclick],[role="button"],'
-             + '.tog,.tab,.chip,.cmd-close,.off-card,.dt-row,.lrow,#ambarCalls,#ambarTeam';
+             + '.tog,.tab,.chip,.cmd-close,.off-card,.dt-row,.lrow,#ambarCalls,#ambarTeam,'
+             + '#ambarPlay,.ambar-loc';
 
   function scroller(x, y){
     var el = document.elementFromPoint(x, y);
@@ -7306,69 +6103,6 @@ function callOpen(где){
 
 </script>
 
-<div class="pnc" id="pncOv">
-  <div class="pnc-top">
-    <span class="pnc-ico">
-      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"
-        stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 3 3 19.5h18z"/><path d="M12 10v4M12 17h.01"/></svg>
-    </span>
-    <h2 class="pnc-t">Скрыть приложение</h2>
-    <p class="pnc-s">Панель спрячется под игру. Заказы ваших районов пока уйдут ближайшему оператору, владелец увидит, что вы отошли.</p>
-  </div>
-
-  <div class="pnc-slide" id="pncSlide">
-    <div class="pnc-fill" id="pncFill"></div>
-    <div class="pnc-track" id="pncTrack"><span>сдвиньте, чтобы скрыть</span></div>
-    <div class="pnc-knob" id="pncKnob">
-      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"
-        stroke-width="2.2" stroke-linecap="round"><path d="M12 3v9"/>
-        <path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>
-    </div>
-  </div>
-
-  <button class="pnc-x" onclick="pncClose()">
-    <span class="pnc-x-c">
-      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor"
-        stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-    </span>
-    <span class="pnc-x-t">Отмена</span>
-  </button>
-</div>
-
-<!-- Маскировка. Обычная игра-падалка: она есть на любом телефоне, её не
-     разглядывают и в неё, чего доброго, начнут играть — поэтому она играется
-     по-настоящему. Пустая картинка выдала бы себя первым же касанием.
-     Выход — долгое нажатие на название. -->
-<div class="gm" id="gameApp">
-  <div class="gm-top">
-    <div class="gm-logo" id="gmLogo">BLOCK<span>OPER</span></div>
-    <div class="gm-stats">
-      <span><i>СЧЁТ</i><b id="gmScore">0</b></span>
-      <span><i>ЛИНИИ</i><b id="gmLines">0</b></span>
-      <span><i>УРОВЕНЬ</i><b id="gmLevel">1</b></span>
-    </div>
-  </div>
-  <div class="gm-field">
-    <canvas id="gmC"></canvas>
-    <div class="gm-over" id="gmOver">
-      <div class="gm-over-t">Игра окончена</div>
-      <div class="gm-over-s" id="gmBest"></div>
-      <button class="gm-again" onclick="gmStart()">Играть снова</button>
-    </div>
-  </div>
-  <div class="gm-pad">
-    <button class="gm-b" data-a="left">◀</button>
-    <button class="gm-b" data-a="rot">
-      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor"
-        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>
-    </button>
-    <button class="gm-b" data-a="right">▶</button>
-    <button class="gm-b wide" data-a="drop">▼</button>
-  </div>
-</div>
-
 <script>
 // ══════════════════════════════════════════════════════════════════════════
 //  СКРЫТЫЙ РЕЖИМ
@@ -7379,9 +6113,9 @@ function callOpen(где){
 //
 // Три решения, на которых всё держится:
 //
-//   • маскировка — калькулятор. Он есть у всех, его никто не разглядывает, и
-//     он должен по-настоящему считать: человек, взявший телефон, скорее всего
-//     нажмёт пару кнопок. Пустая картинка выдаёт себя первым же нажатием;
+//   • маскировка — игра-падалка, и она играется по-настоящему: человек, взявший
+//     телефон, скорее всего нажмёт пару кнопок. Пустая картинка выдаёт себя
+//     первым же нажатием. Игра и экран входа — vendor/ambar-play.js;
 //   • после сдвига не появляется ничего. Ни тоста, ни галочки, ни «отправлено»:
 //     рядом кто-то есть, и подтверждение увидит он же. Экран просто становится
 //     другим;
@@ -7389,16 +6123,8 @@ function callOpen(где){
 //     открыть заново — маскировка на месте. Иначе достаточно было бы свернуть
 //     телеграм, чтобы всё слетело.
 //
-// Выход — код на калькуляторе и «=». Код лежит в коде приложения, и это не
-// тайна от того, кто умеет читать исходники, — но угроза здесь другая: чужой
-// человек рядом, а не программист.
-// Отклик пальцу. В приложении водителя это _tap, здесь haptic — имя другое,
-// а нужен тот же короткий толчок, поэтому переходник, а не правка всего кода.
-function _tap(k){
-  try{ haptic(k === 'ok' ? 'medium' : (k === 'soft' ? 'light' : (k || 'light'))); }
-  catch(e){}
-}
-
+// Выход — долгим нажатием на название игры.
+//
 // Под шторой — с первой строки, а не с DOMContentLoaded: тот ждёт все скрипты страницы, и
 // на плохой сети связь успевала подняться раньше.
 let PANIC = document.documentElement.classList.contains('hid-boot'), _pncTaps = [];
@@ -7409,88 +6135,8 @@ function pncTap(){
   const now = Date.now();
   _pncTaps = _pncTaps.filter(t => now - t < 1200);
   _pncTaps.push(now);
-  if(_pncTaps.length >= 3){ _pncTaps = []; pncOpen(); }
+  if(_pncTaps.length >= 3){ _pncTaps = []; try{ AmbarPlay.open(); }catch(e){} }
 }
-
-function pncOpen(){
-  document.getElementById('pncOv').classList.add('show');
-  pncKnobReset();
-  _tap('light');
-}
-
-function pncClose(){
-  document.getElementById('pncOv').classList.remove('show');
-  pncKnobReset();
-}
-
-function pncKnobReset(){
-  const k = document.getElementById('pncKnob'), f = document.getElementById('pncFill');
-  const t = document.getElementById('pncTrack');
-  if(k) k.style.transform = 'translateX(0)';
-  if(f) f.style.width = '0px';
-  if(t){ t.style.opacity = '1'; t.style.filter = 'none'; }
-  document.getElementById('pncSlide').classList.remove('drag');
-}
-
-// Ползунок тревоги — тот же механизм, что у приёма заказа: насечки под пальцем
-// всю дорогу и толчок в точке, после которой можно отпускать.
-(function initPanicSlide(){
-  const bar = document.getElementById('pncSlide');
-  const knob = document.getElementById('pncKnob');
-  const fill = document.getElementById('pncFill');
-  const track = document.getElementById('pncTrack');
-  if(!bar || !knob) return;
-  let dragging = false, x0 = 0, max = 0, step = 0, lastTick = 0, armed = false;
-  const NOTCH = 12, ARM = 0.85;
-  const paint = v => {
-    knob.style.transform = `translateX(${v}px)`;
-    const k = max ? v / max : 0;
-    fill.style.width = (v + knob.offsetWidth) + 'px';
-    track.style.opacity = String(Math.max(0, 1 - k * 1.6));
-    track.style.filter = `blur(${(k * 3).toFixed(1)}px)`;
-  };
-  const start = e => {
-    dragging = true; bar.classList.add('drag');
-    step = 0; lastTick = 0; armed = false;
-    x0 = (e.touches ? e.touches[0].clientX : e.clientX);
-    max = bar.offsetWidth - knob.offsetWidth - 10;
-    _tap('sel');
-  };
-  const move = e => {
-    if(!dragging) return;
-    const x = (e.touches ? e.touches[0].clientX : e.clientX) - x0;
-    const v = Math.max(0, Math.min(max, x));
-    paint(v);
-    const k = max ? v / max : 0;
-    const st = Math.floor(k * NOTCH), now = Date.now();
-    if(st !== step && now - lastTick > 40){
-      step = st; lastTick = now;
-      if(st > 0 && st < NOTCH) _tap('sel');
-    }
-    if(!armed && k >= ARM){ armed = true; _tap('light'); }
-    else if(armed && k < ARM) armed = false;
-    if(e.cancelable) e.preventDefault();
-  };
-  const end = () => {
-    if(!dragging) return;
-    dragging = false; bar.classList.remove('drag');
-    const v = parseFloat((knob.style.transform.match(/-?\d+\.?\d*/) || [0])[0]);
-    if(v >= max * 0.85){
-      // Ни вспышки, ни звука, ни тоста: рядом кто-то есть.
-      panicSet(true);
-    }else{
-      paint(0);
-      _tap('soft');
-    }
-  };
-  knob.addEventListener('mousedown', start);
-  knob.addEventListener('touchstart', start, {passive:true});
-  document.addEventListener('mousemove', move);
-  document.addEventListener('touchmove', move, {passive:false});
-  document.addEventListener('mouseup', end);
-  document.addEventListener('touchend', end);
-})();
-
 
 // Включение и выключение — одна дорога, разница только в направлении.
 async function panicSet(on){
@@ -7532,9 +6178,6 @@ async function panicTell(on){
 function paintPanic(){
   // Класс, поднимающий штору до первой отрисовки, держим в согласии с флагом.
   document.documentElement.classList.toggle('hid-boot', !!PANIC);
-  const c = document.getElementById('gameApp');
-  document.getElementById('pncOv').classList.remove('show');
-  c.classList.toggle('show', PANIC);
   document.body.style.overflow = PANIC ? 'hidden' : '';
   if(PANIC){
     // Раздел «Связь» с чатами — первым, до игры: сбой в ней не оставит переписку на экране.
@@ -7543,257 +6186,19 @@ function paintPanic(){
     // с 31 авг по 31 дек 2026 она падала на первой же строке счёта, и сюда не доходило.
     try{ callHush(); }catch(e){}
     try{ alarmStop(); }catch(e){}
+    try{ TTR.close(); }catch(e){}
+    try{ whereClose(); }catch(e){}
     try{ supClose(); }catch(e){}
     try{ document.querySelectorAll('.ov.show,.sheet.show,.fd-ov.show')
            .forEach(el => el.classList.remove('show')); }catch(e){}
-    gmInit();
   }
+  try{ AmbarPlay.sync({active: PANIC, canEnter: true, canHold: PANIC}); }catch(e){}
 }
+try{
+  AmbarPlay.on({enter: () => panicSet(true), hold: () => panicSet(false)});
+  AmbarPlay.sync({active: PANIC, canEnter: true, canHold: PANIC});
+}catch(e){}
 
-// ── игра ───────────────────────────────────────────────────────────────────
-// Настоящая падалка на семь фигур: вращение, ускорение, сгорание линий, рост
-// скорости, рекорд. Всё это здесь не ради игры, а ради правдоподобия: человек,
-// у которого в руках чужой телефон, скорее всего нажмёт пару кнопок — и они
-// должны отзываться так, как он ожидает.
-const GM_W = 10, GM_H = 20;
-const GM_PIECES = [
-  [[1,1,1,1]],                       // I
-  [[1,1],[1,1]],                     // O
-  [[0,1,0],[1,1,1]],                 // T
-  [[0,1,1],[1,1,0]],                 // S
-  [[1,1,0],[0,1,1]],                 // Z
-  [[1,0,0],[1,1,1]],                 // J
-  [[0,0,1],[1,1,1]],                 // L
-];
-const GM_COLORS = ['#5ad1ff','#ffd166','#c792ea','#7ef0c8','#ff8fa3','#8ab4ff','#ffb26b'];
-let GM = null, _gmRaf = null, _gmCell = 0;
-
-function gmInit(){
-  const c = document.getElementById('gmC');
-  if(!c.dataset.ready){
-    c.dataset.ready = '1';
-    document.querySelectorAll('.gm-b').forEach(b => {
-      const act = () => gmAct(b.dataset.a);
-      b.addEventListener('click', act);
-    });
-    // Долгое нажатие на название — выход. Чужой человек название не держит, а
-    // водитель делает это одной рукой, не глядя.
-    // Долгое нажатие пальцем по тексту телефон понимает по-своему: показывает
-    // лупу и меню «Скопировать», а нам присылает touchcancel — таймер сбрасывался,
-    // и выход не срабатывал ни разу. Поэтому у названия отключено выделение и
-    // системное меню, а само нажатие слушается через pointer-события: они
-    // приходят одинаково и от пальца, и от мыши.
-    const logo = document.getElementById('gmLogo');
-    let t = null, arm = null;
-    const stop = () => {
-      clearTimeout(t); clearTimeout(arm); t = arm = null;
-      logo.classList.remove('hold');
-    };
-    const down = e => {
-      if(t) return;
-      // На середине пути — короткий толчок: палец узнаёт, что удержание
-      // засчитывается, и его не убирают раньше времени.
-      arm = setTimeout(() => { _tap('light'); logo.classList.add('hold'); }, 900);
-      t = setTimeout(() => { stop(); _tap('ok'); panicSet(false); }, 1800);
-      if(e && e.preventDefault && e.cancelable) e.preventDefault();
-    };
-    logo.addEventListener('pointerdown', down);
-    ['pointerup','pointercancel','pointerleave'].forEach(e =>
-      logo.addEventListener(e, stop));
-    // Запасной путь для старых вебвью без pointer-событий.
-    logo.addEventListener('touchstart', down, {passive:false});
-    ['touchend','touchcancel'].forEach(e => logo.addEventListener(e, stop));
-    logo.addEventListener('contextmenu', e => e.preventDefault());
-  }
-  gmFit();
-  gmWatch();
-  if(!GM) gmStart(); else gmPaint();
-  window.addEventListener('resize', gmFit);
-}
-
-function gmFit(){
-  const c = document.getElementById('gmC');
-  if(!c) return;
-  const box = c.parentElement.getBoundingClientRect();
-  // Размер поля считаем и по своему боксу, и по экрану. При запуске телеграм
-  // какое-то время отдаёт вебвью высоту больше настоящей, и клетка получалась
-  // огромной: на экране оставался кусок поля в несколько клеток. Экран здесь —
-  // верхняя граница, ниже которой поле обязано поместиться целиком.
-  const vw = Math.min(box.width || innerWidth, innerWidth);
-  const vh = Math.min(box.height || innerHeight, innerHeight);
-  if(!vh || !vw) return;
-  const cell = Math.floor(Math.min(vw / GM_W, vh / GM_H));
-  if(cell < 4 || cell === _gmCell) { if(cell === _gmCell && GM) gmPaint(); return; }
-  _gmCell = cell;
-  const dpr = Math.min(3, window.devicePixelRatio || 1);
-  c.style.width = (_gmCell * GM_W) + 'px';
-  c.style.height = (_gmCell * GM_H) + 'px';
-  c.width = _gmCell * GM_W * dpr;
-  c.height = _gmCell * GM_H * dpr;
-  c.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
-  if(GM) gmPaint();
-}
-
-// Поле пересобирается всякий раз, когда меняется его коробка: возврат в
-// приложение, поворот, появление клавиатуры, доезд анимации телеграма. Раньше
-// размер считался один раз при открытии — и оставался неверным до перезапуска.
-function gmWatch(){
-  const c = document.getElementById('gmC');
-  if(!c || gmWatch._on) return;
-  gmWatch._on = true;
-  try{
-    new ResizeObserver(() => gmFit()).observe(c.parentElement);
-  }catch(e){}
-  addEventListener('orientationchange', () => setTimeout(gmFit, 120));
-  document.addEventListener('visibilitychange', () => { if(!document.hidden) setTimeout(gmFit, 60); });
-  addEventListener('pageshow', () => setTimeout(gmFit, 60));
-  try{ Telegram.WebApp.onEvent('viewportChanged', () => setTimeout(gmFit, 60)); }catch(e){}
-}
-
-function gmStart(){
-  document.getElementById('gmOver').classList.remove('show');
-  GM = {grid: Array.from({length: GM_H}, () => Array(GM_W).fill(0)),
-        p: null, next: gmRand(), score: 0, lines: 0, level: 1,
-        drop: 0, speed: 800, over: false, last: 0};
-  gmSpawn();
-  gmStats();
-  if(_gmRaf) cancelAnimationFrame(_gmRaf);
-  GM.last = 0;
-  _gmRaf = requestAnimationFrame(gmLoop);
-}
-
-const gmRand = () => {
-  const i = Math.floor(Math.random() * GM_PIECES.length);
-  return {sh: GM_PIECES[i].map(r => r.slice()), c: i + 1};
-};
-
-function gmSpawn(){
-  const n = GM.next;
-  GM.next = gmRand();
-  GM.p = {sh: n.sh, c: n.c, x: Math.floor((GM_W - n.sh[0].length) / 2), y: 0};
-  if(gmHit(GM.p.sh, GM.p.x, GM.p.y)) gmEnd();
-}
-
-function gmHit(sh, x, y){
-  for(let r = 0; r < sh.length; r++)
-    for(let k = 0; k < sh[r].length; k++){
-      if(!sh[r][k]) continue;
-      const nx = x + k, ny = y + r;
-      if(nx < 0 || nx >= GM_W || ny >= GM_H) return true;
-      if(ny >= 0 && GM.grid[ny][nx]) return true;
-    }
-  return false;
-}
-
-function gmMerge(){
-  const p = GM.p;
-  p.sh.forEach((row, r) => row.forEach((v, k) => {
-    if(v && p.y + r >= 0) GM.grid[p.y + r][p.x + k] = p.c;
-  }));
-  // Сгоревшие линии: считаем разом, чтобы очки за четыре сразу были больше,
-  // чем за четыре по одной, — так в этой игре и принято.
-  let burned = 0;
-  for(let r = GM_H - 1; r >= 0; r--){
-    if(GM.grid[r].every(v => v)){
-      GM.grid.splice(r, 1);
-      GM.grid.unshift(Array(GM_W).fill(0));
-      burned++; r++;
-    }
-  }
-  if(burned){
-    GM.lines += burned;
-    GM.score += [0, 100, 300, 500, 800][burned] * GM.level;
-    GM.level = 1 + Math.floor(GM.lines / 10);
-    GM.speed = Math.max(90, 800 - (GM.level - 1) * 70);
-    _tap('light');
-    gmStats();
-  }
-  gmSpawn();
-}
-
-function _setText(id, txt){ const el = document.getElementById(id); if(el) el.textContent = txt; }
-
-function gmStats(){
-  _setText('gmScore', String(GM.score));
-  _setText('gmLines', String(GM.lines));
-  _setText('gmLevel', String(GM.level));
-}
-
-function gmEnd(){
-  GM.over = true;
-  let best = 0;
-  try{ best = parseInt(localStorage.getItem('bf_best') || '0', 10) || 0; }catch(e){}
-  if(GM.score > best){
-    best = GM.score;
-    try{ localStorage.setItem('bf_best', String(best)); }catch(e){}
-  }
-  _setText('gmBest', `Счёт ${GM.score} · рекорд ${best}`);
-  document.getElementById('gmOver').classList.add('show');
-}
-
-function gmAct(a){
-  if(!GM || GM.over) return;
-  const p = GM.p;
-  if(a === 'left'  && !gmHit(p.sh, p.x - 1, p.y)) p.x--;
-  if(a === 'right' && !gmHit(p.sh, p.x + 1, p.y)) p.x++;
-  if(a === 'rot'){
-    const r = p.sh[0].map((_, i) => p.sh.map(row => row[i]).reverse());
-    // Пристенное вращение: у стены фигура сдвигается, а не отказывается
-    // крутиться. Без этого игра ощущается сломанной.
-    for(const dx of [0, -1, 1, -2, 2]){
-      if(!gmHit(r, p.x + dx, p.y)){ p.sh = r; p.x += dx; break; }
-    }
-  }
-  if(a === 'drop'){
-    while(!gmHit(p.sh, p.x, p.y + 1)) p.y++;
-    gmMerge();
-  }
-  _tap('sel');
-  gmPaint();
-}
-
-function gmLoop(ts){
-  _gmRaf = requestAnimationFrame(gmLoop);
-  if(!GM || GM.over) return;
-  if(!GM.last) GM.last = ts;
-  if(ts - GM.last >= GM.speed){
-    GM.last = ts;
-    if(!gmHit(GM.p.sh, GM.p.x, GM.p.y + 1)) GM.p.y++;
-    else gmMerge();
-  }
-  gmPaint();
-}
-
-function gmPaint(){
-  const c = document.getElementById('gmC');
-  if(!c || !_gmCell || !GM) return;
-  const g = c.getContext('2d'), s = _gmCell;
-  g.clearRect(0, 0, GM_W * s, GM_H * s);
-  // Сетка поля — чуть заметная: без неё пустое поле выглядит как заливка.
-  g.strokeStyle = 'rgba(255,255,255,.04)'; g.lineWidth = 1;
-  for(let x = 1; x < GM_W; x++){ g.beginPath(); g.moveTo(x*s, 0); g.lineTo(x*s, GM_H*s); g.stroke(); }
-  for(let y = 1; y < GM_H; y++){ g.beginPath(); g.moveTo(0, y*s); g.lineTo(GM_W*s, y*s); g.stroke(); }
-  const cell = (x, y, ci) => {
-    g.fillStyle = GM_COLORS[ci - 1] || '#5ad1ff';
-    g.fillRect(x*s + 1, y*s + 1, s - 2, s - 2);
-    g.fillStyle = 'rgba(255,255,255,.22)';
-    g.fillRect(x*s + 1, y*s + 1, s - 2, Math.max(2, s * .18));
-  };
-  GM.grid.forEach((row, y) => row.forEach((v, x) => { if(v) cell(x, y, v); }));
-  if(GM.p && !GM.over){
-    // Тень падения: видно, куда встанет фигура. Есть в любой современной
-    // падалке, и её отсутствие бросается в глаза быстрее всего.
-    let gy = GM.p.y;
-    while(!gmHit(GM.p.sh, GM.p.x, gy + 1)) gy++;
-    g.fillStyle = 'rgba(255,255,255,.09)';
-    GM.p.sh.forEach((row, r) => row.forEach((v, k) => {
-      if(v) g.fillRect((GM.p.x+k)*s + 1, (gy+r)*s + 1, s - 2, s - 2);
-    }));
-    GM.p.sh.forEach((row, r) => row.forEach((v, k) => {
-      if(v && GM.p.y + r >= 0) cell(GM.p.x + k, GM.p.y + r, GM.p.c);
-    }));
-  }
-}
 </script>
 </body>
 </html>

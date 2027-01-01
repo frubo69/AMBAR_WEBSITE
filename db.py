@@ -4,7 +4,7 @@ All three processes (api_server, bot, operator_bot) import this module.
 Each process maintains its own Motor client pointing at the same Atlas cluster.
 """
 from __future__ import annotations
-import os, logging, re, json
+import os, logging, re, json, secrets
 from datetime import datetime, timezone, timedelta
 import motor.motor_asyncio
 import certifi
@@ -335,27 +335,47 @@ async def order_mark_arrived(oid: str, name: str, at: str) -> bool:
 # доставки. Состояние держим на сервере, а не только в телефоне: снаружи должно
 # быть видно, что человек в беде, а само приложение может быть закрыто,
 # переустановлено или разряжено.
-async def panic_set(driver: str, on: bool, at, meta: dict = None, press: str = "") -> bool:
+#
+# pid — ключ включения: новый каждый раз, как человек спрятался. rev — номер
+# версии записи, растёт с каждой переменой и сам не сбрасывается: по нему экран
+# отличает свежий ответ сервера от опоздавшего (tetris_req.mode).
+_PANIC_FIELDS = ("press", "off_at", "ask", "cover_msg", "district", "district_code", "operator",
+                 "by", "remote", "chat_id", "districts", "kind", "driver")
+
+
+async def panic_set(driver: str, on: bool, at, meta: dict = None, press: str = "", fresh: bool = False,
+                    pid: str = "") -> bool:
     """False — сервер это уже знал: такое нажатие приходило или штора и так снята.
 
     press — номер нажатия «спрятаться». Страница повторяет запрос, пока не
     услышит ответ, и номер у повторов один. Он остаётся в записи и после выхода:
     запрос, застрявший в сети, не спрячет того, кто уже вышел. Проверка и запись —
-    одно действие: сеть вернулась, и повторы приходят разом."""
+    одно действие: сеть вернулась, и повторы приходят разом.
+
+    fresh — прячем за другого человека: уже спрятанного не трогаем, двое нажали
+    разом — спрятал один. pid — снимаем именно это включение: пока смотрели на
+    карточку, режим могли снять и включить заново."""
     db = _db_or_none()
     if db is None: return True
     номер = {"press": press} if press else {}
     if not on:
         было = await db.panic.find_one_and_update(
-            {"_id": driver}, {"$set": {"on": False, "off_at": at, **номер}}, upsert=bool(press))
+            {"_id": driver, **({"on": True, **_panic_pid(pid)} if pid else {})},
+            {"$set": {"on": False, "off_at": at, **номер}, "$inc": {"rev": 1}}, upsert=bool(press) and not pid)
         return bool((было or {}).get("on"))
+    новое = {"on": True, "at": at, "pid": secrets.token_hex(6), **(meta or {}), **номер}
     try:
-        await db.panic.replace_one(
-            {"_id": driver, **({"press": {"$ne": press}} if press else {})},
-            {"_id": driver, "on": True, "at": at, **(meta or {}), **номер}, upsert=True)
-    except DuplicateKeyError:      # запись есть, и номер в ней этот же
+        await db.panic.update_one(
+            {"_id": driver, **({"press": {"$ne": press}} if press else {}), **({"on": {"$ne": True}} if fresh else {})},
+            {"$set": новое, "$unset": {k: "" for k in _PANIC_FIELDS if k not in новое}, "$inc": {"rev": 1}}, upsert=True)
+    except DuplicateKeyError:      # запись есть, и номер в ней этот же — или человек уже спрятан
         return False
     return True
+
+
+def _panic_pid(pid: str) -> dict:
+    """Запись этого включения. У спрятавшихся до 31 дек 2026 ключа нет — вместо него время."""
+    return {"$or": [{"pid": pid}, {"pid": {"$exists": False}, "at": pid}]}
 
 
 async def panic_get(driver: str) -> dict | None:
@@ -398,17 +418,25 @@ async def panic_all() -> list:
     return await db.panic.find({"on": True}).to_list(length=50)
 
 
+async def panic_docs(names: list) -> dict:
+    """Записи режима этих водителей, включён он или снят: {имя: запись}."""
+    db = _db_or_none()
+    if db is None: return {}
+    return {d["_id"]: d for d in await db.panic.find({"_id": {"$in": list(names)}}).to_list(length=200)}
+
+
 # Водитель сам из режима не выходит (владелец, 31 дек 2026): он просит, а снимает
 # оператор или старший — tetris_req.py. Запрос лежит в записи режима, поле ask:
 # спрятался заново — прежнего запроса в ней нет.
-async def panic_ask(driver: str, ask: dict) -> bool:
-    """False — режима нет, запрос уже ждёт или это повтор того, на который ответили."""
+async def panic_ask(driver: str, ask: dict, pid: str = "") -> bool:
+    """False — режима нет, запрос уже ждёт или это повтор того, на который ответили.
+    pid — в каком включении попросили: на следующее просьба не переносится."""
     db = _db_or_none()
     if db is None: return False
     r = await db.panic.update_one(
-        {"_id": driver, "on": True, "ask.status": {"$ne": "open"},
+        {"_id": driver, "on": True, "ask.status": {"$ne": "open"}, **(_panic_pid(pid) if pid else {}),
          **({"ask.press": {"$ne": ask["press"]}} if ask.get("press") else {})},
-        {"$set": {"ask": ask}})
+        {"$set": {"ask": ask}, "$inc": {"rev": 1}})
     return bool(r.matched_count)
 
 
@@ -423,6 +451,13 @@ async def panic_asks() -> list:
     db = _db_or_none()
     if db is None: return []
     return await db.panic.find({"on": True, "ask.status": "open"}).sort("ask.at", 1).to_list(length=50)
+
+
+async def panic_decided(since: str) -> list:
+    """Запросы, на которые ответили с этой минуты: чем кончилось — тем, у кого карточка ещё на экране."""
+    db = _db_or_none()
+    if db is None: return []
+    return await db.panic.find({"ask.status": {"$in": ["ok", "no"]}, "ask.decided_at": {"$gte": since}}).to_list(length=50)
 
 
 async def panic_ask_msgs(rid: str, msgs: list) -> dict | None:
@@ -444,7 +479,7 @@ async def panic_decide(rid: str, ok: bool, by: str, at: str) -> dict | None:
     return await db.panic.find_one_and_update(
         {"ask.id": rid, "ask.status": "open", "on": True},
         {"$set": {"ask.status": "ok" if ok else "no", "ask.by": by, "ask.decided_at": at,
-                  **({"on": False, "off_at": at} if ok else {})}},
+                  **({"on": False, "off_at": at} if ok else {})}, "$inc": {"rev": 1}},
         return_document=ReturnDocument.AFTER)
 
 

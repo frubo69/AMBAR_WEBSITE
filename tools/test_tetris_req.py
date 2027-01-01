@@ -4,19 +4,20 @@
 Владелец: «чтобы вывести из режима тетриса водителя мог только оператор или старший… а старшему+операторам в это время
 приходил запрос, и они уже решали, снимать или нет». Удержание названия игры — просьба, а не выход.
 
-Сервер и кнопки обоих ботов здесь настоящие, телеграм, база и часы — подставные, из test_hidden_ring.py. Код страниц —
-целыми функциями, без браузера. Люди и районы выдуманы, наружу не уходит ничего.
+Сервер и кнопки обоих ботов здесь настоящие, телеграм, база и часы — подставные, из test_hidden_ring.py. Люди и районы
+выдуманы, наружу не уходит ничего.
 
   А. Просьба: отвечаем сразу, телеграма не ждём; приходит каждому, кто решает, по одной, с двумя кнопками. Спрятавшимся
      бот не пишет. Повтор того же нажатия и новое, пока прошлая ждёт, — не новость; после ответа новое — новая просьба.
   Б. Решение: кто нажал первым, тот и решил, где бы ни нажал — в боте, в панели, в STAR, на карточке водителя. Ответ
      встаёт во все сообщения вместо кнопок, и в те, что ещё ехали. Старая кнопка новый режим не снимает.
   В. Кто решает и где это видно: кнопки ботов, тест-режим, очередь, лента, локатор, чек-лист, ответ водителю.
-  Г. Панель оператора: сигнал, полоса над очередью, окно «Оставить | Снять режим», опоздавшему — кто решил.
-  Д. STAR: две кнопки на карточке чек-листа, нажатие на неё — карточка водителя в локаторе, «назад» — в чек-лист.
-  Е. Чуткость: порчи всего перечисленного. Поймана — только провалом пункта, а не тем, что прогон упал.
+  Г. Режим — одна запись на все экраны: номер растёт с каждой переменой, у включения свой ключ. Команда с карточки
+     действует на то включение, которое человек видел; опоздавшему — каким режим стал. Не прочитали базу — «не знаю».
+  Д. Чуткость: порчи всего перечисленного. Поймана — только провалом пункта, а не тем, что прогон упал.
 
-Игра, удержание названия и точка у водителя — tools/test_hidden_mode.py.
+Просьбы на экранах, вход в режим и игра — tools/test_tetris_ui.py; локатор — tools/test_locator.py; удержание названия и
+ответ водителю — tools/test_hidden_mode.py.
 
     python3 tools/test_tetris_req.py [--без-порч]
 """
@@ -38,10 +39,9 @@ staff.SENIOR_IDS = (700503,)
 staff.DISPLAY_NAMES.clear(); staff.DISPLAY_NAMES.update({700001: "Владелец", 700002: "Старший"})     # noqa: E702
 ЛЮДИ = {"Олеся": (Т_ОПЕР, 700501), "Жанна": (Т_ОПЕР, 700502), "старшая смены": (Т_ОПЕР, 700503), "по доступу": (Т_ОПЕР, 700504), "планшет": (Т_ОПЕР, 700601),
         "владелец": (Т_STAR, 700001), "старший": (Т_STAR, 700002)}
-СТРАНИЦЫ = {"оператор": "operator/index.html", "star": "owner/index.html"}
 ВРЕМЯ = re.compile(r"(?:\d+ [а-я]+, )?\d\d:\d\d")
-ТЕКСТ = "🎮 <b>Просит снять режим тетриса</b>\nАртём · B7 Район\nВ режиме с ЧЧ:ММ"
-ЖДЁТ = [(ТЕКСТ, ["Снять режим", "Оставить"])]
+ТЕКСТ = "🎮 <b>Артём просит снять режим тетриса</b>\nB7 Район · в режиме с ЧЧ:ММ"
+ЖДЁТ = [(ТЕКСТ, ["Оставить", "Снять режим"])]
 ВСЕ_СЛОВА = []                                                      # всё, что боты написали за прогон
 
 
@@ -96,7 +96,7 @@ async def просьба(press="п1"):
 
 def видят():
     """Просьбы в чатах тех, кто решает: текст и подписи кнопок."""
-    return {кто: [(ВРЕМЯ.sub("ЧЧ:ММ", т), [k for k, _ in КНОПКИ[n]]) for n, т in ЧАТЫ.get(чат, {}).items() if "Просит снять" in т]
+    return {кто: [(ВРЕМЯ.sub("ЧЧ:ММ", т), [k for k, _ in КНОПКИ[n]]) for n, т in ЧАТЫ.get(чат, {}).items() if "просит снять" in т]
             for кто, чат in ЛЮДИ.items()}
 
 
@@ -147,12 +147,18 @@ async def кнопка(кто, data, uid=None):
     return сказали + правка
 
 
+def решение(пара):
+    """Ответ на решение без того, что страница перерисует следом: об этом — свой пункт в «Г»."""
+    код, d = пара
+    return код, {k: v for k, v in d.items() if k not in ("driver", "mode", "tetris")}
+
+
 async def панель(ok, rid, кто="Жанна", **k):
-    return await ручка(operator_routes.handle_tetris, {"as": кто, "id": rid, "ok": ok}, op_user={"id": 700502, "first_name": "Ж"}, **k)
+    return решение(await ручка(operator_routes.handle_tetris, {"as": кто, "id": rid, "ok": ok}, op_user={"id": 700502, "first_name": "Ж"}, **k))
 
 
 async def стар(ok, rid):
-    return await ручка(owner_routes.handle_tetris, {"id": rid, "ok": ok}, owner_id=700002, owner_user={"id": 700002, "first_name": "С"})
+    return решение(await ручка(owner_routes.handle_tetris, {"id": rid, "ok": ok}, owner_id=700002, owner_user={"id": 700002, "first_name": "С"}))
 
 
 async def номер():
@@ -176,7 +182,7 @@ def владельцу():
     return [ВРЕМЯ.sub("ЧЧ:ММ", x[4]).split("\n\n")[0] for x in ЛЕНТА if x[1] == "послал" and x[3] == 700001 and x[4].startswith("🟢")]
 
 
-СНЯТ = ["🟢 *Режим тетриса снят*\nАртём · снял {} · ЧЧ:ММ"]
+СНЯТ = ["🟢 <b>Артём: режим тетриса снят</b>\nB7 Район · {} · ЧЧ:ММ"]
 
 
 async def итог(пауза=30):
@@ -191,7 +197,7 @@ async def просит():
     Р.СТОИТ["sendMessage"] = 4.0
     с = секунда()
     ответ = await просьба()
-    сразу, ждут = секунда() - с, [{k: v for k, v in x.items() if k not in ("id", "at", "since")} for x in await tetris_req.open_list()]
+    сразу, ждут = секунда() - с, [{k: v for k, v in x.items() if k not in ("id", "at", "since", "period", "rev")} for x in await tetris_req.open_list()]
     return ответ, сразу, ждут, await итог()
 
 
@@ -258,7 +264,7 @@ async def вчера():
     await db.panic_set("Артём", True, "2026-12-29T17:23:00+00:00", {})
     await просьба()
     await asyncio.sleep(5)
-    return [т.split("\n")[2] for т in ЧАТЫ.get(ЛЮДИ["Олеся"], {}).values() if "Просит" in т]
+    return [т.split("\n")[1] for т in ЧАТЫ.get(ЛЮДИ["Олеся"], {}).values() if "просит" in т]
 
 
 # ── Б. решение ─────────────────────────────────────────────────────────
@@ -301,7 +307,7 @@ async def с_карточки():
     await asyncio.sleep(5)
     await operator_routes.drv_panic("Артём", True, "Жанна")          # уже спрятан: ничего не меняется
     ждёт = await итог(5), прикрытий()
-    await operator_routes.drv_panic("Артём", False, "Олеся", "панели")
+    await operator_routes.drv_panic("Артём", False, "Олеся")
     return ждёт, await итог(), прикрытий(), владельцу()
 
 
@@ -423,12 +429,136 @@ async def тест_режим(тестовый):
         staff.test_driver_names = настоящие
 
 
+# ── Г. режим — одна запись ─────────────────────────────────────────────
+async def запись():
+    return tetris_req.mode((await db.panic_docs(["Артём"])).get("Артём"))
+
+
+async def по_шагам():
+    """Номер версии и ключи — от перемены к перемене, как их видит любой экран."""
+    шаги, ключи = [], []
+
+    async def шаг(что):
+        m = await запись()
+        for k in (m["period"], m["req"]):
+            if k and k not in ключи:
+                ключи.append(k)
+        шаги.append((что, m["rev"], ключи.index(m["period"]) if m["period"] else None, ключи.index(m["req"]) if m["req"] else None, bool(m["since"]), bool(m["asked"])))
+    await шаг("не прятался")
+    await спрятан()
+    await шаг("спрятался")
+    await просьба()
+    await шаг("просит")
+    await просьба()
+    await шаг("повтор")
+    await панель(False, await номер())
+    await шаг("оставили")
+    await просьба("п2")
+    await шаг("просит снова")
+    await панель(True, await номер())
+    await шаг("сняли")
+    await спрятан("н2")
+    await шаг("спрятался снова")
+    return шаги
+
+
+async def карточкой(где, on, period=None):
+    тело = {"driver": "Артём", "on": on, "as": "Олеся", **({} if period is None else {"period": period})}
+    if где == "STAR":
+        код, d = await ручка(owner_routes.handle_where_panic, тело, owner_id=700002, owner_user={"id": 700002, "first_name": "С"})
+    else:
+        код, d = await ручка(operator_routes.handle_drv_panic, тело, op_user={"id": 700601, "username": "podpis"})
+    return код, d.get("error", ""), d.get("panic"), (d.get("mode") or {}).get("period")
+
+
+async def с_ключом(где):
+    """Ползунок в карточке: действует на то включение, которое человек видел; опоздавшему — каким режим стал."""
+    настоящие, staff.driver_names = staff.driver_names, lambda: ["Артём"]
+    try:
+        ввёл = await карточкой(где, True, "")
+        ключ = (await запись())["period"]
+        ещё = await карточкой(где, True, "")
+        чужой = await карточкой(где, False, "другое включение")
+        на_месте, версии = bool(await db.panic_get("Артём")), [(await запись())["rev"]]
+        снял_ = await карточкой(где, False, ключ)
+        версии.append((await запись())["rev"])
+        дважды = await карточкой(где, False, ключ)
+        версии.append((await запись())["rev"])
+        прежняя = [(await карточкой(где, on))[:3] for on in (True, True, False, False)]       # страница прежней версии ключа не шлёт
+        return [x[:3] + (x[3] == ключ if x[3] else None,) for x in (ввёл, ещё, чужой)], на_месте, снял_, дважды, версии, прежняя
+    finally:
+        staff.driver_names = настоящие
+
+
+async def вводят_двое():
+    db._db.panic = Р.Штора(db._db.panic)
+    вышло = sorted(await asyncio.gather(*(operator_routes.drv_panic("Артём", True, к) for к in ("Олеся", "Жанна"))))
+    await asyncio.sleep(30)
+    return вышло, прикрытий(), (await запись())["rev"]
+
+
+async def просит_из_прошлого():
+    """Просьба ехала, а режим сняли и включили заново: на новое включение она не ложится."""
+    await спрятан()
+    ключ = (await запись())["period"]
+    await operator_routes.drv_panic("Артём", False, "Олеся")
+    await спрятан("н2")
+    тело = {"on": False, "press": "п1", "period": ключ}
+    я = {**Р.КТО["водитель"][3], "id": 700801, "district_code": "B7", "district_name": "Район"}
+    мимо = await ручка(driver_routes.handle_panic, тело, driver=я)
+    код, свой = await ручка(driver_routes.handle_ping, driver=я)
+    в_цель = await ручка(driver_routes.handle_panic, {**тело, "press": "п2", "period": свой.get("period")}, driver=я)
+    return мимо[1].get("ask"), свой.get("period") == (await запись())["period"], в_цель[1].get("ask")
+
+
+async def ответ_решившим():
+    """Что получает страница вместе с решением: режим и просьбы, какими они стали."""
+    await спрятан()
+    await просьба()
+    await asyncio.sleep(5)
+    rid = await номер()
+    первый = await ручка(operator_routes.handle_tetris, {"as": "Жанна", "id": rid, "ok": True}, op_user={"id": 700502})
+    второй = await ручка(owner_routes.handle_tetris, {"id": rid, "ok": False}, owner_id=700002, owner_user={"id": 700002, "first_name": "С"})
+    кратко = lambda d: (d["driver"], d["mode"]["period"], d["mode"]["rev"], d["tetris"]["open"], [(x["id"] == rid, x["driver"], x["lifted"], x["by"], x["mine"]) for x in d["tetris"]["closed"]])        # noqa: E731
+    _, очередь = await ручка(operator_routes.handle_queue, None, {"as": "Жанна"}, op_user={"id": 700502}, op_test=False)
+    свежие = [(x["by"], x["mine"]) for x in очередь["tetris_closed"]]
+    давно = (operator_routes.datetime.now(operator_routes.DUBAI_TZ) - operator_routes.timedelta(minutes=3)).astimezone(operator_routes.timezone.utc)
+    await db._db.panic.update_one({"_id": "Артём"}, {"$set": {"ask.decided_at": давно.isoformat()}})
+    return кратко(первый[1]), кратко(второй[1]), свежие, await tetris_req.closed_list("Жанна")
+
+
+async def не_прочитали():
+    """База не ответила: экраны узнают «не знаю», а не «никого нет»."""
+    await спрятан()
+    await просьба()
+    await asyncio.sleep(1)
+    настоящие = db.panic_asks, db.panic_docs
+
+    async def сбой(*_a, **_k):
+        raise RuntimeError("база не ответила")
+    db.panic_asks = db.panic_docs = сбой
+    try:
+        _, очередь = await ручка(operator_routes.handle_queue, None, {"as": "Жанна"}, op_user={"id": 700502}, op_test=False)
+        _, чек = await ручка(owner_routes.handle_checklist, owner_id=700001, owner_user={"id": 700001})
+        живые = await operator_routes.drivers_live(["Артём"], operator_routes._biz_date(operator_routes.datetime.now(operator_routes.DUBAI_TZ)))
+    finally:
+        db.panic_asks, db.panic_docs = настоящие
+    return очередь["tetris"], чек["tetris"], [(x["mode"], x["panic"], x["ask"]) for x in живые["drivers"]]
+
+
+async def сообщения():
+    """Имя с разметкой не ломает сообщение, а «Алерты» читают те же слова без неё."""
+    т = tetris_req.text_in("Ан<др>ей & Ко", "B7 Район", "21:02", заказов=3)
+    return т, tetris_req._plain(т), tetris_req.text_in("Артём", "B7 Район", "21:02", "Олеся"), tetris_req.text_out("Артём", "", "21:40", "Олеся"), \
+        tetris_req.text_oper("Олеся", True, ["B7", "B8"], "21:02"), tetris_req.text_oper("Олеся", False, ["B7"], "21:40", 2)
+
+
 def сервер():
     aiohttp.ClientSession._request = Р._телеграм
     signal.alarm(100)
     # А
     eq("А просит: ответ сразу, хотя телеграм думает; пришло каждому по одной, с двумя кнопками", играть(просит),
-       ({"ok": True, "ask": True}, 0.0, [{"driver": "Артём", "code": "B7", "district_name": "Район", "by": ""}], (у_всех(ЖДЁТ), (True, True))))
+       ({"ok": True, "ask": True}, 0.0, [{"driver": "Артём", "code": "B7", "district_name": "Район", "by": "", "mins": 0}], (у_всех(ЖДЁТ), (True, True))))
     eq("А не спрятан — просить не о чем", играть(не_спрятан), ({"ok": True, "ask": False}, {"ok": True, "ask": False}, (у_всех([]), (False, False)), "нет"))
     eq("А три запроса об одном нажатии разом, потом ещё, потом новое нажатие — просьба одна", играть(повторы), ([True] * 5, (у_всех(ЖДЁТ), (True, True)), 1))
     ответ = оставил("Жанна")
@@ -438,7 +568,7 @@ def сервер():
     for падает in (False, True):
         eq("А одному не дошло (" + ("нет сети" if падает else "телеграм отказал") + ") — остальным дошло, и ответ встал у всех", играть(lambda п=падает: не_всем(п)),
            ((у_всех(ЖДЁТ, ("Жанна",)), (True, True)), (у_всех(снял("Старший"), ("Жанна",)), (False, False))))
-    eq("А спрятался не сегодня — с датой", играть(вчера), ["В режиме с 29 дек, 21:23"])
+    eq("А спрятался не сегодня — с датой", играть(вчера), ["B7 Район · в режиме с 29 дек, 21:23"])
     # Б
     eq("Б «Снять» в боте операторов: приложение вернулось, чат чист, у всех ответ, второй опоздал", играть(lambda: кнопкой("Жанна", "Снять режим", "старший")),
        ([("Режим снят", False)], (у_всех(снял("Жанна")), (False, False)), 0, [СНЯТ[0].format("Жанна")], [("Уже решено", False), снял("Жанна")[0][0].split("\n\n")[1]], True))
@@ -477,156 +607,41 @@ def сервер():
         "чек-лист": [("Снять режим тетриса", "Артём · B7 · просит с ЧЧ:ММ", "late", "tetris", "Артём", True, True)]})
     eq("В в тест-режиме настоящих просьб не видно", [играть(lambda: видно(тест=True))[k] for k in ("очередь", "лента")], [[], []])
     eq("В из тест-режима: за настоящего решить нельзя, за тест-водителя можно", [играть(lambda т=т: тест_режим(т)) for т in (False, True)], [([], 403, True), (["Артём"], 200, False)])
-    eq("В режим водителя везде зовётся одинаково", [т for т in ВСЕ_СЛОВА if "крыт" in т and "режим" in т], [])
+    eq("В режим водителя везде зовётся одинаково", [т for т in ВСЕ_СЛОВА if "Артём" in т and "крыт" in т], [])
+    # Г
+    eq("Г номер растёт с каждой переменой, у включения и у просьбы свой ключ, повтор — не перемена", играть(по_шагам),
+       [("не прятался", 0, None, None, False, False), ("спрятался", 1, 0, None, True, False), ("просит", 2, 0, 1, True, True), ("повтор", 2, 0, 1, True, True),
+        ("оставили", 3, 0, None, True, False), ("просит снова", 4, 0, 2, True, True), ("сняли", 5, None, None, False, False), ("спрятался снова", 6, 3, None, True, False)])
+    for где in ("планшет", "STAR"):
+        eq(f"Г ползунок в карточке, {где}: снимает то включение, которое видел; опоздал — каким режим стал; прежняя страница — как раньше", играть(lambda г=где: с_ключом(г)),
+           ([(200, "", True, True), (409, "changed", True, True), (409, "changed", True, True)], True, (200, "", False, None), (409, "changed", False, None), [1, 2, 2],
+            [(200, "", True), (200, "", True), (200, "", False), (200, "", False)]))
+    eq("Г вводят двое разом — ввёл один, прикрытие одно", играть(вводят_двое), ([False, True], 1, 1))
+    eq("Г просьба из прошлого включения на новое не ложится, свежая — ложится", играть(просит_из_прошлого), (False, True, True))
+    eq("Г с решением страница получает режим и просьбы, какими они стали; две минуты спустя ответ не нужен", играть(ответ_решившим),
+       (("Артём", None, 3, [], [(True, "Артём", True, "Жанна", True)]), ("Артём", None, 3, [], [(True, "Артём", True, "Жанна", False)]), [("Жанна", True)], []))
+    eq("Г база не прочиталась — «не знаю», а не «никого»", играть(не_прочитали), (None, None, [(None, False, False)]))
+    eq("Г сообщения: кто и что, где и кем, что делать; имя разметку не ломает, в «Алерты» — без неё", играть(сообщения),
+       ("🆘 <b>Ан&lt;др&gt;ей &amp; Ко: режим тетриса включён</b>\nB7 Район · водитель · 21:02\nЗаказов в работе: 3\n\n<b>Не пишите — позвоните.</b>",
+        "Ан<др>ей & Ко: режим тетриса включён\nB7 Район · водитель · 21:02\nЗаказов в работе: 3\n\nНе пишите — позвоните.",
+        "🆘 <b>Артём: режим тетриса включён</b>\nB7 Район · Олеся · 21:02\n\n<b>Не пишите — позвоните.</b>", "🟢 <b>Артём: режим тетриса снят</b>\nОлеся · 21:40",
+        "🫥 <b>Олеся: скрытый режим включён</b>\nB7, B8 · 21:02\nЗаказы пока у ближайшего оператора\n\n<b>Не пишите — позвоните.</b>",
+        "🟢 <b>Олеся: скрытый режим снят</b>\nB7 · 21:40\nВернули заказов: 2"))
     signal.alarm(0)
 
 
-# ── Г, Д. страницы ─────────────────────────────────────────────────────
-def _функция(src, имя):
-    m = re.search(r"^(?:async )?function " + re.escape(имя) + r"\(", src, re.M)
-    s = src[m.start():]
-    первая = s.split("\n", 1)[0]
-    return (первая if первая.rstrip().endswith("}") else s[:s.index("\n}\n") + 2]) + "\n"
-
-
-def _отрезок(src, начало, конец):
-    i = src.index(начало)
-    return src[i:src.index(конец, i)]
-
-
-def _строка(src, образец):
-    m = re.search(образец, src, re.M)
-    return (m.group(0) if m else "") + "\n"
-
-
-def куски(т):
-    о, s = т["оператор"], т["star"]
-    return {"оператор": _строка(о, r"^const _esc=.*$") + _отрезок(о, "const FD_ICO={", "async function loadFeed(") + _отрезок(о, "const TTR_ICO=", "// Вернуть отпущенного в смену")
-            + "".join(_функция(о, n) for n in ("loadQueue", "_fdRow", "_hmDubai", "showOv", "hideOv", "whRow", "whPanic", "renderQueue")),
-            "star": _функция(s, "escS") + _отрезок(s, "let _ttrBusy = false;", "// «Отложить до завтра» на карточке виз")
-            + "".join(_функция(s, n) for n in ("chkRow", "chkRowAct", "chkGo", "whereOpen", "whereClose", "whereLoad", "whBack", "whPaint", "whPick", "whCard", "whRow"))
-            + "const CK_GO = {\n" + _строка(s, r"^  tetris: .*$") + "};\n"}
-
-
-СЦЕНЫ_JS = r"""
-const vm = require('vm'), D = JSON.parse(require('fs').readFileSync(0, 'utf8')), out = {};
-const тихо = async () => { for(let i = 0; i < 5; i++) await new Promise(р => setImmediate(р)); };
-process.on('unhandledRejection', () => {});                         // страница упала молча — покажет пункт
-const сцена = async (имя, дело) => { try{ out[имя] = await дело(); }catch(e){ out[имя] = 'упало: ' + (e && e.message || e); } };
-for(const код of Object.values(D)) new vm.Script(код);              // не разбирается — это не поимка
-const текст = html => String(html).replace(/<svg[\s\S]*?<\/svg>/g, '').replace(/<[^>]+>/g, '|').split('|').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
-const зовёт = html => [...String(html).matchAll(/onclick="([^"]*)"[^>]*>(?:<[^>]+>)*([^<]*)/g)].map(x => [x[2].trim(), x[1].replace(/&#39;/g, "'")]);
-function мир(кто, ещё){
-  const LOG = [], элы = {}, лог = (...x) => { LOG.push(x); };
-  const эл = id => элы[id] || (элы[id] = (() => { const к = new Set(); return {id, к, innerHTML: '', textContent: '', style: {}, hidden: false, scrollTop: 0, offsetWidth: 1, classList: {add: x => к.add(x), remove: x => к.delete(x), contains: x => к.has(x), toggle(x, да){ да ? к.add(x) : к.delete(x); }}}; })());
-  // сервер: чем ответит на решение — ошибкой, «уже решено», не сразу
-  const с = {ошибка: null, ждать: null, очередь: {new: []}, где: {drivers: []}};
-  const сеть = async (u, оп) => { if(оп && оп.method === 'POST'){ лог('шлёт', u, оп.body); if(с.ждать) await с.ждать; if(с.ошибка) throw с.ошибка; return {ok: true}; } return JSON.parse(JSON.stringify(u.endsWith('/queue') ? с.очередь : u.endsWith('/where') ? с.где : {})); };
-  const ctx = Object.assign({console, JSON, Math, Promise, Object, Array, String, Number, Error, Set, Map, Date, isNaN, parseInt, setInterval: () => 1, clearInterval(){}, setTimeout: () => 1, requestAnimationFrame(){},
-    document: {hidden: false, getElementById: эл, querySelector: () => null, querySelectorAll: () => []}, Telegram: {WebApp: {HapticFeedback: {impactOccurred(){}, notificationOccurred(){}, selectionChanged(){}}}}, loadFail: () => 'СБОЙ',
-    // панель оператора
-    $: эл, PANIC: false, curOp: 'Олеся', BACK_DAY: '', Q: {}, ORDERS: [], CRQ: {}, _landed: true, showOrders: true, qLane: 'new', _seenNew: null, _attention: 0, _attNew: 0, _attReq: 0, opApi: {opFetch: сеть}, loadFeed: async () => { лог('лента'); },
-    alarmHit(){ лог('звон'); }, alarmKeep(){ лог('ждёт'); }, alarmStop(){ лог('тихо'); }, toast: т => лог('строка', т), haptic(){}, _openReq: () => false, reconPills(){}, applyView(){}, crqClose(){}, crqBanner: () => '[закрыть смену]', fdClose(){}, _alarmPaint(){}, qFilter: 'all',
-    whState: () => 'online', whDur: () => '', whOffWhy: () => '', IC_LIVE: '', IC_OFF: '', WH: {data: null, view: 'list'}, WH_PROF: '',
-    // STAR
-    _whFilter: 'people', _whLeft: () => '', _byDistCode: () => 0, pluralize: (n, a) => a, IC_DEVICES: '', HIDE: false, CKL: {rows: []}, CKL_RETURN: null, CK_ST: {soon: {c: ''}, late: {c: 'late'}}, ICO_CHEV: '', cklKey: r => r.id + ':' + r.sid, ownerApi: {ownerFetch: сеть}, _toast: т => лог('строка', т), accChecklist: () => лог('чек-лист заново'),
-    whDragInit(){}, whSegInit(){}, whSnap: п => лог('шторка', п), whSegSync(){}, whStripPaint(){}, _whSwap(){}, whMapPaint(){}, whRouteScreen(){}, _setText: (id, t) => { эл(id).textContent = t; }, WH_MS: 10000}, ещё || {});
-  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(D[кто], ctx);
-  const м = {ctx, с, эл, LOG, в: js => vm.runInContext(js, ctx), было: что => LOG.filter(x => x[0] === что).map(x => x.length > 2 ? x.slice(1) : x[1])};
-  return м;
-}
-const решено = (by, lifted) => Object.assign(Error('409'), {status: 409, payload: {error: 'decided', by, lifted}});
-const T = (id, driver = 'Артём') => ({id, driver, code: 'B7', district_name: 'Район', at: '2026-12-31T17:05:00+00:00', since: '2026-12-31T14:30:00+00:00', by: ''});
-(async () => {
-  // ── Г. панель ──
-  const панель = async (...просьбы) => { const м = мир('оператор'); м.с.очередь = {new: [], tetris: просьбы}; await м.в('loadQueue()'); return м; };
-  await сцена('полоса', async () => { const м = await панель(T('а1'), T('а2', "О'Нил <b>")); const h = м.в('ttrBanner()'); м.в('Q = {}'); return [текст(h), зовёт(h).map(x => x[1]), м.в('ttrBanner()')]; });
-  await сцена('очередь рисует полосу первой', async () => { const м = мир('оператор', {Q: {tetris: [T('а1')]}}); м.в('renderQueue()'); const h = м.эл('ordersWrap').innerHTML, где = ['просит снять режим тетриса', '[закрыть смену]', 'class="q-tabs"'].map(x => h.indexOf(x)); return где[0] >= 0 && где[0] < где[1] && где[1] < где[2]; });
-  await сцена('сигнал', async () => { const м = await панель(); м.с.очередь.tetris = [T('а1')]; await м.в('loadQueue()'); const звон = м.было('звон').length, ждёт = м.было('ждёт').length; await м.в('loadQueue()'); const раз = м.было('звон').length; м.с.очередь.tetris = [T('а2')]; await м.в('loadQueue()'); return [звон, ждёт, раз, м.было('звон').length]; });
-  await сцена('окно', async () => { const м = await панель(T('а1'), Object.assign(T('а2'), {by: 'Жанна'})); м.в("ttrOpen('а1')"); const h = м.эл('ttrSheet').innerHTML, видно = м.эл('ttrOv').к.has('show'); м.в("ttrOpen('а2')"); return [видно, текст(h), зовёт(h), текст(м.эл('ttrSheet').innerHTML).slice(-3, -2)]; });
-  await сцена('окно решённого', async () => { const м = await панель(T('а1')); м.в("ttrOpen('нет')"); return [м.эл('ttrOv').к.has('show'), м.было('строка')]; });
-  for(const ok of [true, false]) await сцена('решил ' + ok, async () => { const м = await панель(T('а1')); м.в("ttrOpen('а1')"); м.с.очередь.tetris = []; await м.в(`ttrSend(${ok})`); return [м.было('шлёт'), м.было('строка'), м.эл('ttrOv').к.has('show'), м.в('Q.tetris.length'), м.было('лента').length]; });
-  await сцена('нажал дважды', async () => { const м = await панель(T('а1')); м.в("ttrOpen('а1')"); let д; м.с.ждать = new Promise(р => { д = р; }); const п = [м.в('ttrSend(true)'), м.в('ttrSend(true)')]; д(); await Promise.all(п); return м.было('шлёт').length; });
-  await сцена('нет сети', async () => { const м = await панель(T('а1')); м.в("ttrOpen('а1')"); м.с.ошибка = Error('сети нет'); await м.в('ttrSend(true)'); const сбой = [м.было('строка'), м.эл('ttrOv').к.has('show')]; м.с.ошибка = null; await м.в('ttrSend(true)'); return [сбой, м.было('шлёт').length, м.эл('ttrOv').к.has('show')]; });
-  for(const [кто, снят] of [['Жанна', true], ['Старший', false], ['', true]]) await сцена('опоздал: ' + кто + снят, async () => { const м = await панель(T('а1')); м.в("ttrOpen('а1')"); м.с.ошибка = решено(кто, снят); м.с.очередь.tetris = []; await м.в('ttrSend(true)'); return [м.было('строка'), м.эл('ttrOv').к.has('show'), м.в('Q.tetris.length')]; });
-  await сцена('решили без него', async () => { const м = await панель(T('а1')); м.в("ttrOpen('а1')"); await м.в('loadQueue()'); const ждёт = м.эл('ttrOv').к.has('show'); м.с.очередь.tetris = []; await м.в('loadQueue()'); await м.в('loadQueue()'); return [ждёт, м.эл('ttrOv').к.has('show'), м.было('строка')]; });
-  await сцена('очередь пришла, пока решал', async () => { const м = await панель(T('а1')); м.в("ttrOpen('а1')"); let д; м.с.ждать = new Promise(р => { д = р; }); const п = м.в('ttrSend(true)'); м.с.очередь.tetris = []; await м.в('loadQueue()'); д(); await п; return м.было('строка'); });
-  await сцена('лента', async () => { const м = мир('оператор'); const h = м.в("_fdRow({type: 'tetris', kind: 'tetris', key: 'а1', title: 'Артём просит', sub: 'B7', order_id: ''}, 'hot')"); return [зовёт(h).map(x => x[1]), h.includes(м.в('FD_ICO.tetris') || '—')]; });
-  await сцена('локатор', async () => { const м = мир('оператор'); return [[true, true], [true, false], [false, false]].map(([panic, ask]) => (м.в('whRow')({driver: 'Артём', panic, ask, orders: 0, done: 0}).match(/<u>(.*?)<\/u>/) || [])[1] || ''); });
-  for(const да of [true, false]) await сцена('карточка: ' + да, async () => { const м = мир('оператор', {askYesOp: async () => да, whereLoad: async () => { лог_('локатор'); }}), лог_ = x => м.LOG.push([x, 1]); await м.в("whPanic('Артём', false)"); return [м.было('шлёт'), м.было('локатор').length]; });
-  // ── Д. STAR ──
-  const строка = {id: 'tetris', sid: 'а1', go: 'tetris', t: 'Снять режим тетриса', s: 'Артём · B7', state: 'late', driver: 'Артём'};
-  const стар = () => мир('star', {CKL: {rows: [{id: 'shift'}, строка]}});
-  await сцена('STAR: карточка', async () => { const м = стар(), h = м.в('chkRowAct')(строка); return [зовёт(h).map(x => [x[0], x[1].replace('event.stopPropagation(); ', '')]), (h.match(/class="ck-act pair/g) || []).length, h.includes('stopPropagation'), м.в('chkRow')(строка, 1).includes(h)]; });
-  for(const ok of [true, false]) await сцена('STAR: решил ' + ok, async () => { const м = стар(); await м.в(`chkTetris('а1', ${ok})`); return [м.было('шлёт'), м.было('строка'), м.было('чек-лист заново').length]; });
-  await сцена('STAR: нажал дважды', async () => { const м = стар(); let д; м.с.ждать = new Promise(р => { д = р; }); const п = [м.в("chkTetris('а1', true)"), м.в("chkTetris('а1', false)")]; д(); await Promise.all(п); return м.было('шлёт').length; });
-  await сцена('STAR: нет сети', async () => { const м = стар(); м.с.ошибка = Error('сети нет'); await м.в("chkTetris('а1', true)"); const сбой = [м.было('строка'), м.было('чек-лист заново').length]; м.с.ошибка = null; await м.в("chkTetris('а1', true)"); return [сбой, м.было('шлёт').length]; });
-  for(const [кто, снят] of [['Жанна', true], ['', false]]) await сцена('STAR: опоздал ' + снят, async () => { const м = стар(); м.с.ошибка = решено(кто, снят); await м.в("chkTetris('а1', false)"); return [м.было('строка'), м.было('чек-лист заново').length]; });
-  const где = [{driver: 'Артём', panic: true, ask: true, code: 'B7', name: 'Район', orders: 0, done: 0}, {driver: 'Денис', panic: true, ask: false, orders: 0, done: 0}, {driver: 'Лев', panic: false, ask: false, orders: 0, done: 0}];
-  const локатор = async js => { const м = стар(); м.с.где = {drivers: где}; м.ctx.whList = 0; м.в(js); await тихо(); return м; }, открыт = м => м.эл('whOv').к.has('show');
-  const карточка = м => { const h = м.эл('whList').innerHTML; return [м.в('WH.view'), м.эл('whTtl').textContent, (h.match(/wh-card-sos">(.*?)</) || [])[1] || '', (h.match(/wh-card-go[^>]*>(.*?)</) || [])[1] || '']; };
-  await сцена('STAR: с карточки в локатор и назад', async () => { const м = await локатор("chkGo('tetris', 1)"); const на = [открыт(м), м.в('CKL_RETURN'), карточка(м), м.было('шторка')]; м.в('whBack()'); return [на, открыт(м)]; });
-  await сцена('STAR: локатор из меню', async () => { const м = await локатор('whereOpen()'); const список = [м.в('WH.view'), м.было('шторка')]; м.в("whPick('Денис')"); await тихо(); const к = карточка(м); м.в('whBack()'); await тихо(); return [список, к, открыт(м), м.в('WH.view')]; });
-  await сцена('STAR: на карте выбрал другого', async () => { const м = await локатор("chkGo('tetris', 1)"); м.в("whPick('Лев')"); await тихо(); const к = карточка(м); м.в('whBack()'); await тихо(); return [к, открыт(м), м.в('WH.view')]; });
-  await сцена('STAR: водителя в локаторе нет', async () => { const м = await локатор("CKL.rows[1].driver = 'Кто-то'; chkGo('tetris', 1)"); return [открыт(м), м.в('WH.view')]; });
-  console.log(JSON.stringify(out)); process.exit(0);
-})();
-"""
-
-
-def страницы(т, eq=eq):
-    r = subprocess.run(["node", "-e", СЦЕНЫ_JS], input=json.dumps(куски(т)), capture_output=True, text=True, timeout=60)
-    if r.returncode or not r.stdout.strip():
-        raise RuntimeError("код не исполнился: " + r.stderr[-400:])
-    o = json.loads(r.stdout.strip().splitlines()[-1])
-    просит_ = "Артём просит снять режим тетриса"
-    eq("Г полоса: кто, откуда и когда, своя у каждой просьбы; просьб нет — нет и полосы", o["полоса"],
-       [[просит_, "B7 · запрос в 21:05", "Решить", "O&#39;Нил".replace("O", "О") + " &lt;b&gt; просит снять режим тетриса", "B7 · запрос в 21:05", "Решить"], ["ttrOpen('а1')", "ttrOpen('а2')"], ""])
-    eq("Г полоса стоит над очередью, выше просьбы закрыть смену", o["очередь рисует полосу первой"], True)
-    eq("Г новая просьба звенит один раз и ждёт, следующая — снова", o["сигнал"], [1, 1, 1, 2])
-    eq("Г окно: кто, где, с какого времени, кто включил, две кнопки", o["окно"],
-       [True, [просит_, "B7 Район", "В режиме с", "18:30", "Кто включил", "водитель", "Оставить", "Снять режим"], [["Оставить", "ttrSend(false)"], ["Снять режим", "ttrSend(true)"]], ["Жанна"]])
-    eq("Г просьбу уже решили — окна нет, сказали", o["окно решённого"], [False, ["Запрос уже решён"]])
-    for ok, слово in (("true", "режим снят"), ("false", "оставлен в режиме")):
-        eq(f"Г решил ({слово}): ушло один раз, окно закрыто, очередь и лента свежие", o["решил " + ok],
-           [[["/api/operator/tetris", {"as": "Олеся", "id": "а1", "ok": ok == "true"}]], ["Артём: " + слово], False, 0, 1])
-        eq(f"Д решил ({слово}): ушло, сказали, чек-лист свежий", o["STAR: решил " + ok], [[["/api/owner/tetris", {"id": "а1", "ok": ok == "true"}]], ["Артём: " + слово], 1])
-    eq("Г нажал дважды — ушло один раз", o["нажал дважды"], 1)
-    eq("Г нет сети: окно на месте, вторая попытка уходит", o["нет сети"], [[["Не получилось — повторите"], True], 2, False])
-    for чего, что in (("Жаннаtrue", "режим снят · Жанна"), ("Старшийfalse", "оставлен в режиме · Старший"), ("true", "режим снят")):
-        eq(f"Г опоздал: «{что}», окно закрыто, очередь свежая", o["опоздал: " + чего], [["Уже решено: " + что], False, 0])
-    eq("Г решил другой, пока окно открыто, — закрылось само, сказали один раз", o["решили без него"], [True, False, ["Запрос уже решён"]])
-    eq("Г очередь пришла, пока решал сам, — лишнего не говорим", o["очередь пришла, пока решал"], ["Артём: режим снят"])
-    eq("Г строка ленты открывает то же окно, со своим значком", o["лента"], [["fdClose();ttrOpen('а1')"], True])
-    eq("Г локатор: просит, в режиме, работает", o["локатор"], ["просит снять режим", "режим тетриса", ""])
-    eq("Г с карточки водителя: спросил и послал с именем того, кто за планшетом; передумал — ничего", [o["карточка: true"], o["карточка: false"]],
-       [[[["/api/operator/driver-panic", {"as": "Олеся", "driver": "Артём", "on": False}]], 1], [[], 0]])
-    eq("Д карточка чек-листа: две кнопки одного вида, нажатие на них карточку не открывает", o["STAR: карточка"],
-       [[["Оставить", "chkTetris('а1', false)"], ["Снять режим", "chkTetris('а1', true)"]], 2, True, True])
-    eq("Д нажал дважды — ушло один раз", o["STAR: нажал дважды"], 1)
-    eq("Д нет сети: сказали, можно ещё раз", o["STAR: нет сети"], [[["Не получилось — повторите"], 0], 2])
-    eq("Д опоздал: кто решил и что, чек-лист свежий", o["STAR: опоздал true"], [["Уже решено: режим снят · Жанна"], 1])
-    eq("Д опоздал, имени нет: что решено", o["STAR: опоздал false"], [["Уже решено: оставлен в режиме"], 1])
-    eq("Д карточка чек-листа ведёт к водителю в локатор, «назад» — сразу в чек-лист", o["STAR: с карточки в локатор и назад"],
-       [[True, False, ["card", "Артём", "просит снять режим", "Снять режим тетриса"], ["card"]], False])
-    eq("Д локатор из меню — как был: список, карточка, назад в список", o["STAR: локатор из меню"],
-       [["list", ["half"]], ["card", "Денис", "режим тетриса", "Снять режим тетриса"], True, "list"])
-    eq("Д выбрал на карте другого — «назад» ведёт в список", o["STAR: на карте выбрал другого"], [["card", "Лев", "", "Ввести в режим тетриса"], True, "list"])
-    eq("Д водителя в локаторе нет — список, а не пустота", o["STAR: водителя в локаторе нет"], [True, "list"])
-
-
-# ── Е. чуткость ────────────────────────────────────────────────────────
+# ── Д. чуткость ────────────────────────────────────────────────────────
 Т, Б, В, О, С, БО, БС = "tetris_req.py", "db.py", "driver_routes.py", "operator_routes.py", "owner_routes.py", "operator_bot.py", "owner_bot.py"
-НАШЛИ = '    принято, doc = await tetris_req.decide(rid, bool(body.get("ok")), await _op_who(request, body))\n'
-СТАР = '    принято, doc = await tetris_req.decide(str(body.get("id") or ""), bool(body.get("ok")), _star_who(request))\n'
+НАШЛИ = '    принято, ответ = await tetris_req.answer(rid, bool(body.get("ok")), await _op_who(request, body), _tflag(request))\n'
+СТАР = '    принято, ответ = await tetris_req.answer(str(body.get("id") or ""), bool(body.get("ok")), _star_who(request))\n'
 ПОРЧИ = [
     # просьба
-    ("водитель выходит сам", В, "await tetris_req.ask(me[\"name\"], press)}", "await db.panic_set(me[\"name\"], False, \"\", {}, press)}"),
+    ("водитель выходит сам", В, "await tetris_req.ask(me[\"name\"], press, str(body.get(\"period\") or \"\")[:40])", "await db.panic_set(me[\"name\"], False, \"\", {}, press)"),
     ("ответ ждёт телеграма", Т, "        op_route._bg(_tell(новый[\"id\"]))  ", "        await _tell(новый[\"id\"])  "),
     ("никому не разослали", Т, "        op_route._bg(_tell(новый[\"id\"]))  ", "        pass  "),
     ("просит и снятый", Б, "{\"_id\": driver, \"on\": True, \"ask.status\"", "{\"_id\": driver, \"ask.status\""),
     ("новое нажатие поверх ждущей просьбы", Б, "\"ask.status\": {\"$ne\": \"open\"},", ""),
-    ("повтор после ответа — снова просьба", Б, "if ask.get(\"press\") else {})},\n        {\"$set\": {\"ask\": ask}}", "if False else {})},\n        {\"$set\": {\"ask\": ask}}"),
+    ("повтор после ответа — снова просьба", Б, "if ask.get(\"press\") else {})},\n        {\"$set\": {\"ask\": ask}, \"$inc\"", "if False else {})},\n        {\"$set\": {\"ask\": ask}, \"$inc\""),
     ("номер нажатия не запомнили", Т, "**({\"press\": press} if press else {})", "**{}"),
     ("не всем: доступ к панели", Т, "[*OPERATOR_IDS, *staff", "[*staff"),
     ("не всем: операторы районов", Т, "*staff.OPERATOR_BY_ID, ", ""),
@@ -665,9 +680,37 @@ def страницы(т, eq=eq):
     ("опоздавшему — без имени", Т, "        return False, await db.panic_ask_get(rid)\n", "        return False, None\n"),
     ("опоздавшему — чужое имя", Т, "\"by\": \"\" if снят and a.get(\"status\") != \"ok\" else a", "\"by\": a"),
     ("опоздавшему — наоборот", Т, "\"lifted\": снят}", "\"lifted\": not снят}"),
-    ("сняли с карточки — просьба висит", О, "    if not on and await tetris_req.lift(name, кто):\n", "    if False:\n"),
-    ("ввели спрятанного ещё раз", О, "    if on and await db.panic_get(name):\n", "    if False:\n"),
+    ("сняли с карточки — просьба висит", О, "    if not on and await tetris_req.lift(name, кто, pid):\n", "    if False:\n"),
+    ("ввели спрятанного ещё раз", О, "\"by\": кто, \"remote\": True}, fresh=True, pid=pid):", "\"by\": кто, \"remote\": True}, pid=pid):"),
     ("снятому в чат ляжет прикрытие", О, "            if not await db.panic_get(name):\n", "            if False:\n"),
+    # одна запись режима на все экраны
+    ("номер версии не растёт: спрятался", Б, "{\"$set\": новое, \"$unset\": {k: \"\" for k in _PANIC_FIELDS if k not in новое}, \"$inc\": {\"rev\": 1}}", "{\"$set\": новое, \"$unset\": {k: \"\" for k in _PANIC_FIELDS if k not in новое}}"),
+    ("номер версии не растёт: просит", Б, "{\"$set\": {\"ask\": ask}, \"$inc\": {\"rev\": 1}})", "{\"$set\": {\"ask\": ask}})"),
+    ("номер версии не растёт: решили", Б, "**({\"on\": False, \"off_at\": at} if ok else {})}, \"$inc\": {\"rev\": 1}},", "**({\"on\": False, \"off_at\": at} if ok else {})}},"),
+    ("номер версии не растёт: сняли", Б, "{\"$set\": {\"on\": False, \"off_at\": at, **номер}, \"$inc\": {\"rev\": 1}}", "{\"$set\": {\"on\": False, \"off_at\": at, **номер}}"),
+    ("ключ включения прежний", Б, "новое = {\"on\": True, \"at\": at, \"pid\": secrets.token_hex(6),", "новое = {\"on\": True, \"at\": at, \"pid\": \"один\","),
+    ("прошлая просьба осталась в новом включении", Б, "_PANIC_FIELDS = (\"press\", \"off_at\", \"ask\",", "_PANIC_FIELDS = (\"press\", \"off_at\","),
+    ("ключ снятого режима отдаём", Т, "\"period\": _pid(d) if on else None", "\"period\": _pid(d)"),
+    ("время снятого режима отдаём", Т, "\"since\": str(d.get(\"at\") or \"\") if on else \"\", \"asked\"", "\"since\": str(d.get(\"at\") or \"\"), \"asked\""),
+    ("снимает чужое включение", Б, "{\"_id\": driver, **({\"on\": True, **_panic_pid(pid)} if pid else {})},\n            {\"$set\": {\"on\": False", "{\"_id\": driver},\n            {\"$set\": {\"on\": False"),
+    ("снятый снимается ещё раз", Б, "**({\"on\": True, **_panic_pid(pid)} if pid else {})", "**(_panic_pid(pid) if pid else {})"),
+    ("опоздавшему ответ «готово»", О, "    if not вышло and not старая:\n", "    if False:\n"),
+    ("прежней странице — отказ", О, "    if not вышло and not старая:\n", "    if not вышло:\n"),
+    ("карточка ключа не передаёт", О, "\"\" if on else str(body.get(\"period\") or \"\"))\n    m = tetris_req.mode", "\"\")\n    m = tetris_req.mode"),
+    ("просьба ложится на новое включение", Б, "\"ask.status\": {\"$ne\": \"open\"}, **(_panic_pid(pid) if pid else {}),", "\"ask.status\": {\"$ne\": \"open\"},"),
+    ("водитель своего ключа не знает", В, "\"period\": tetris_req.mode(режим)[\"period\"],", "\"period\": \"\","),
+    ("с решением режима не прислали", Т, "**({\"driver\": doc[\"_id\"], \"mode\": mode(doc)} if doc else {})", "**({\"driver\": doc[\"_id\"], \"mode\": mode(None)} if doc else {})"),
+    ("свой ответ не узнан", Т, "\"mine\": bool(кто) and a.get(\"by\") == кто}", "\"mine\": False}"),
+    ("чужой ответ назван своим", Т, "\"mine\": bool(кто) and a.get(\"by\") == кто}", "\"mine\": bool(кто)}"),
+    ("ответ висит вечно", Т, "await db.panic_decided((datetime.now(timezone.utc) - СВЕЖЕЕ).isoformat())", "await db.panic_decided(\"\")"),
+    ("снято названо оставленным", Т, "\"lifted\": a[\"status\"] == \"ok\",", "\"lifted\": False,"),
+    ("очередь не прочитали — «никого»", О, "        tetris = None\n", "        tetris = []\n"),
+    ("чек-лист не прочитали — «никого»", С, "        режим = None\n    for x in (режим", "        режим = {\"open\": [], \"closed\": []}\n    for x in (режим"),
+    ("локатор не прочитали — «снят»", О, "        m = режим.get(name)\n", "        m = режим.get(name) or tetris_req.mode(None)\n"),
+    ("имя с разметкой как есть", Т, "return html.escape(str(x or \"\"), quote=False)", "return str(x or \"\")"),
+    ("в «Алерты» — с разметкой", Т, "return html.unescape(re.sub(r\"</?b>\", \"\", т)).split(\" \", 1)[-1]", "return т"),
+    ("не сказано, что делать", Т, "f\"Заказов в работе: {заказов}\") + ЗВОНИТЕ", "f\"Заказов в работе: {заказов}\")"),
+    ("оператору — «режим тетриса»", Т, "{_e(name)}: скрытый режим {", "{_e(name)}: режим тетриса {"),
     # кто решает
     ("бот операторов слушает любого", БО, "tetris_req.pressed(q, q.from_user.id in tetris_req.operator_chats())", "tetris_req.pressed(q, True)"),
     ("бот операторов не слушает никого", БО, "tetris_req.pressed(q, q.from_user.id in tetris_req.operator_chats())", "tetris_req.pressed(q, False)"),
@@ -681,107 +724,38 @@ def страницы(т, eq=eq):
     ("опоздавшему в боте не поправили", Т, "    if принято:\n        return\n", "    return\n"),
     ("опоздавшему в боте — «снят»", Т, " if принято else \"Уже решено\")", ")"),
     ("панель: всегда снять", О, НАШЛИ, НАШЛИ.replace("bool(body.get(\"ok\"))", "True")),
-    ("панель: опоздал, а ответ «готово»", О, НАШЛИ + "    return web.json_response({\"ok\": True} if принято else", НАШЛИ + "    return web.json_response({\"ok\": True} if True else"),
+    ("панель: опоздал, а ответ «готово»", О, НАШЛИ + "    return web.json_response(ответ, status=200 if принято else 409", НАШЛИ + "    return web.json_response(ответ, status=200 if True else 409"),
     ("панель: чужое имя на веру", О, "return who if _scope(_people_for(request, districts), who, districts) else", "return who or"),
     ("панель: подпись аккаунта вместо имени", О, "who, districts) else _op_person(request[\"op_user\"])", "who, districts) else _op_name(request[\"op_user\"])"),
-    ("карточка у оператора: подпись аккаунта", О, "await drv_panic(name, on, await _op_who(request, body))", "await drv_panic(name, on, _op_name(request[\"op_user\"]))"),
-    ("карточка в STAR: без имени", С, "await pos.drv_panic(name, on, _star_who(request), \"панели\")", "await pos.drv_panic(name, on, \"панель\", \"панели\")"),
+    ("карточка у оператора: подпись аккаунта", О, "await drv_command(name, body, await _op_who(request, body))", "await drv_command(name, body, _op_name(request[\"op_user\"]))"),
+    ("карточка в STAR: без имени", С, "await pos.drv_command(name, body, _star_who(request))", "await pos.drv_command(name, body, \"панель\")"),
     ("тест-режим снимает настоящего", О, "    if _tflag(request) and not _staff_mod.is_test_driver(", "    if False and not _staff_mod.is_test_driver("),
     ("тест-режим не снимает никого", О, "    if _tflag(request) and not _staff_mod.is_test_driver(", "    if _tflag(request) or not _staff_mod.is_test_driver("),
     ("STAR: всегда снять", С, СТАР, СТАР.replace("bool(body.get(\"ok\"))", "True")),
     ("STAR: без имени", С, СТАР, СТАР.replace(", _star_who(request))", ", \"\")")),
-    ("STAR: опоздал, а ответ «готово»", С, СТАР + "    return web.json_response({\"ok\": True} if принято else", СТАР + "    return web.json_response({\"ok\": True} if True else"),
+    ("STAR: опоздал, а ответ «готово»", С, СТАР + "    return web.json_response(ответ, status=200 if принято else 409", СТАР + "    return web.json_response(ответ, status=200 if True else 409"),
     # где видно
-    ("очередь не показывает", О, "        \"close_reqs\": creqs, \"tetris\": tetris,\n", "        \"close_reqs\": creqs, \"tetris\": [],\n"),
+    ("очередь не показывает", О, "        \"close_reqs\": creqs, \"tetris\": tetris, \"tetris_closed\"", "        \"close_reqs\": creqs, \"tetris\": [], \"tetris_closed\""),
     ("тест-режиму видны настоящие: очередь", О, "        tetris = await tetris_req.open_list(only_test=_tflag(request))\n", "        tetris = await tetris_req.open_list()\n"),
     ("тест-режиму видны настоящие: лента", О, "        for t in await tetris_req.open_list(only_test=_tflag(request)):\n", "        for t in await tetris_req.open_list():\n"),
-    ("тест-водителя тест-режим не видит", Т, "if only_test and not staff", "if only_test or not staff"),
+    ("тест-водителя тест-режим не видит", Т, "    for d in await db.panic_asks():\n        if only_test and not staff", "    for d in await db.panic_asks():\n        if only_test or not staff"),
     ("лента не показывает", О, "        for t in await tetris_req.open_list(only_test=_tflag(request)):\n", "        for t in []:\n"),
-    ("лента: ниже прочего", О, "\"driver\": t[\"driver\"], \"district\": t[\"code\"], \"weight\": 0})", "\"driver\": t[\"driver\"], \"district\": t[\"code\"], \"weight\": 5})"),
+    ("лента: ниже прочего", О, "\"driver\": t[\"driver\"], \"district\": t[\"code\"], \"weight\": 0,", "\"driver\": t[\"driver\"], \"district\": t[\"code\"], \"weight\": 5,"),
     ("лента: не та просьба", О, "\"text\": \"\", \"key\": t[\"id\"],", "\"text\": \"\", \"key\": \"\","),
-    ("локатор: просьбы нет", О, "                просят.add(d[\"_id\"])\n", "                pass\n"),
-    ("локатор: просит каждый спрятанный", О, "            if tetris_req.waiting(d):\n", "            if True:\n"),
-    ("локатор: без точки не видно", О, "                        \"panic\": name in скрыты, \"ask\": name in просят,\n", "                        \"panic\": name in скрыты, \"ask\": False,\n"),
-    ("локатор: с точкой не видно", О, "            \"panic\": name in скрыты, \"ask\": name in просят,\n        })\n", "            \"panic\": name in скрыты, \"ask\": False,\n        })\n"),
+    ("локатор: просьбы нет", О, "\"ask\": bool(m and m[\"req\"])}", "\"ask\": False}"),
+    ("локатор: просит каждый спрятанный", О, "\"ask\": bool(m and m[\"req\"])}", "\"ask\": bool(m and m[\"period\"])}"),
+    ("локатор: без точки не видно", О, "\"has\": False, \"online\": False, **_mode(name),", "\"has\": False, \"online\": False, \"panic\": False, \"ask\": False,"),
+    ("локатор: с точкой не видно", О, "**числа, **_mode(name),\n        })", "**числа, \"panic\": False, \"ask\": False,\n        })"),
     ("водителю точка не положена", В, "\"ask\": tetris_req.waiting(режим),", "\"ask\": False,"),
     ("у водителя точка всегда", В, "\"ask\": tetris_req.waiting(режим),", "\"ask\": bool(режим),"),
-    ("чек-лист: строки нет", С, "        просят = await tetris_req.open_list()\n", "        просят = []\n"),
+    ("чек-лист: строки нет", С, "    for x in (режим or {}).get(\"open\") or []:\n", "    for x in []:\n"),
     ("чек-лист: не горит", С, "    (\"tetris\",      12.0, 12.0, False),", "    (\"tetris\",      40.0, 40.0, False),"),
     ("чек-лист: срок не с минуты запроса", С, "        row.update({\"due\": at.strftime(\"%H:%M\"), \"due_at\": at.isoformat(), \"sid\"", "        row.update({\"sid\""),
     ("чек-лист: не та просьба", С, "\"sid\": x[\"id\"], \"driver\": x[\"driver\"],\n", "\"sid\": \"\", \"driver\": x[\"driver\"],\n"),
     ("чек-лист: вести некуда", С, "False, now, day, plan, go=\"tetris\", n=1)", "False, now, day, plan, go=\"\", n=1)"),
     ("чек-лист: время не дубайское", С, "        at = _geo_dt(x[\"at\"]).astimezone(DUBAI_TZ)\n        row = _chk_row(\"tetris\"", "        at = _geo_dt(x[\"at\"])\n        row = _chk_row(\"tetris\""),
-    ("прежнее имя режима", О, "*Режим тетриса снят*", "*Скрытый режим снят*"),
+    ("прежнее имя режима", Т, ": режим тетриса снят\", _line(где, кто, когда))", ": скрытый режим снят\", _line(где, кто, когда))"),
 ]
-П, Г = "оператор", "star"
-ПОРЧИ_СТРАНИЦ = [
-    ("полосы нет", П, "${ttrBanner()}${crqBanner()}", "${crqBanner()}"),
-    ("полоса ниже закрытия смены", П, "${ttrBanner()}${crqBanner()}", "${crqBanner()}${ttrBanner()}"),
-    ("полоса: имя как есть", П, "<b>${_esc(t.driver)} просит снять режим тетриса</b>", "<b>${t.driver} просит снять режим тетриса</b>"),
-    ("полоса: время не запроса", П, "'запрос в '+_hmDubai(t.at)", "'запрос в '+_hmDubai(t.since)"),
-    ("полоса открывает не ту", П, "L.map(t=>`<button class=\"crq\" onclick=\"ttrOpen('${_esc(t.id)}')\">", "L.map(t=>`<button class=\"crq\" onclick=\"ttrOpen('${_esc(L[0].id)}')\">"),
-    ("не звенит", П, "    ...(r.tetris||[]).map(t=>'tetris:'+t.id),\n", ""),
-    ("вторая просьба не звенит", П, "map(t=>'tetris:'+t.id)", "map(t=>'tetris:'+t.driver)"),
-    ("решили без него — окно висит", П, "  if(TTR && !_ttrBusy && !_ttrOf(TTR)){ ttrClose(); toast('Запрос уже решён'); }\n", ""),
-    ("решили без него — молча", П, "!_ttrOf(TTR)){ ttrClose(); toast('Запрос уже решён'); }", "!_ttrOf(TTR)){ ttrClose(); }"),
-    ("говорит дважды", П, "  if(TTR && !_ttrBusy && !_ttrOf(TTR))", "  if(TTR && !_ttrOf(TTR))"),
-    ("закрытое окно помнит просьбу", П, "function ttrClose(){ hideOv('ttrOv'); TTR=''; }", "function ttrClose(){ hideOv('ttrOv'); }"),
-    ("окно решённого", П, "if(!t){ toast('Запрос уже решён'); return; }\n  TTR=id;", "if(!t){ return; }\n  TTR=id;"),
-    ("окно: с какого времени — не то", П, "kv('В режиме с', _hmDubai(t.since))", "kv('В режиме с', _hmDubai(t.at))"),
-    ("окно: кто включил", П, "t.by||'водитель'", "'водитель'"),
-    ("окно: кнопки перепутаны", П, "onclick=\"ttrSend(false)\">Оставить", "onclick=\"ttrSend(true)\">Оставить"),
-    ("панель: дважды", П, "if(!t || _ttrBusy) return;", "if(!t) return;"),
-    ("панель: после сбоя не нажать", П, "  }finally{ _ttrBusy=false; }\n  ttrClose();", "  }\n  ttrClose();"),
-    ("панель: сбой закрывает окно", П, "toast('Не получилось — повторите', 'err'); return; }       // окно", "toast('Не получилось — повторите', 'err'); }       // окно"),
-    ("карточка: без имени", П, "body:{as: curOp, driver: name, on}", "body:{driver: name, on}"),
-    ("карточка: снимает не спросив", П, "  if(!ok) return;\n  try{\n    await opApi.opFetch('/api/operator/driver-panic'", "  try{\n    await opApi.opFetch('/api/operator/driver-panic'"),
-    ("панель: не та просьба", П, "body:{as:curOp, id:t.id, ok}", "body:{as:curOp, id:'', ok}"),
-    ("панель: без имени", П, "body:{as:curOp, id:t.id, ok}", "body:{id:t.id, ok}"),
-    ("панель: слово наоборот", П, "toast(ok ? `${t.driver}: режим снят`", "toast(!ok ? `${t.driver}: режим снят`"),
-    ("панель: опоздал — кто, не сказали", П, "'оставлен в режиме'}${d.by ? ' · '+d.by : ''}`, 'err');\n  }finally{ _ttrBusy=false; }", "'оставлен в режиме'}`, 'err');\n  }finally{ _ttrBusy=false; }"),
-    ("панель: опоздал — наоборот", П, "toast(`Уже решено: ${d.lifted ?", "toast(`Уже решено: ${!d.lifted ?"),
-    ("панель: очередь старая", П, "  ttrClose();\n  await loadQueue(); try", "  ttrClose();\n  try"),
-    ("панель: лента старая", П, "  ttrClose();\n  await loadQueue(); try{ loadFeed(); }catch(e){}", "  ttrClose();\n  await loadQueue();"),
-    ("строка ленты не открывает", П, "           : x.type==='tetris' ? `fdClose();ttrOpen('${_esc(x.key||'')}')`\n", ""),
-    ("строка ленты без значка", П, "  tetris:'<path d=\"M3 6h18v6h-6v6H9v-6H3z\"/><path d=\"M9 6v6h6V6\"/>',\n", ""),
-    ("локатор панели не говорит", П, "${r.ask ? 'просит снять режим' : 'режим тетриса'}</u>", "${'режим тетриса'}</u>"),
-    ("STAR: кнопок нет", Г, "  if(r.id === 'tetris') return act('Оставить'", "  if(r.id === '—') return act('Оставить'"),
-    ("STAR: кнопки перепутаны", Г, "act('Оставить', `chkTetris('${escS(r.sid)}', false)`", "act('Оставить', `chkTetris('${escS(r.sid)}', true)`"),
-    ("STAR: кнопки разные", Г, "`chkTetris('${escS(r.sid)}', true)`, 'pair go')", "`chkTetris('${escS(r.sid)}', true)`, 'wide')"),
-    ("STAR: не та просьба", Г, "body:{id, ok}});\n    _toast(ok ? `${r.driver}: режим снят`", "body:{ok}});\n    _toast(ok ? `${r.driver}: режим снят`"),
-    ("STAR: дважды", Г, "  if(!r || _ttrBusy) return;", "  if(!r) return;"),
-    ("STAR: после сбоя не нажать", Г, "  }finally{ _ttrBusy = false; }\n  accChecklist();", "  }\n  accChecklist();"),
-    ("STAR: сбой молча", Г, "if(d.error !== 'decided'){ _toast('Не получилось — повторите'); return; }\n    _toast(`Уже решено: ${d.lifted ? 'режим", "if(d.error !== 'decided'){ return; }\n    _toast(`Уже решено: ${d.lifted ? 'режим"),
-    ("STAR: слово наоборот", Г, "_toast(ok ? `${r.driver}: режим снят`", "_toast(!ok ? `${r.driver}: режим снят`"),
-    ("STAR: опоздал — кто, не сказали", Г, "'оставлен в режиме'}${d.by ? ' · ' + d.by : ''}`", "'оставлен в режиме'}`"),
-    ("STAR: опоздал — наоборот", Г, "_toast(`Уже решено: ${d.lifted ? 'режим снят'", "_toast(`Уже решено: ${!d.lifted ? 'режим снят'"),
-    ("STAR: чек-лист старый", Г, "  }finally{ _ttrBusy = false; }\n  accChecklist();", "  }finally{ _ttrBusy = false; }"),
-    ("STAR: карточка ведёт в список", Г, "CKL_RETURN = false; whereOpen(r.driver); }", "CKL_RETURN = false; whereOpen(); }"),
-    ("STAR: чек-лист откроется второй раз", Г, "CKL_RETURN = false; whereOpen(r.driver); }", "whereOpen(r.driver); }"),
-    ("STAR: шторка не по карточке", Г, "whSnap(name ? 'card' : 'half', false);", "whSnap('half', false);"),
-    ("STAR: назад — в список", Г, "  if(WH.direct){ whereClose(); return; }\n", ""),
-    ("STAR: выбрал другого, а назад — вон", Г, "  const same = WH.sel === name;\n  WH.direct = false;\n", "  const same = WH.sel === name;\n"),
-    ("STAR: водителя нет — локатор закрылся", Г, "if(!r){ WH.direct = false; whBack(); return; }", "if(!r){ whBack(); return; }"),
-    ("STAR: карточка не говорит", Г, "${r.ask ? 'просит снять режим' : 'режим тетриса'}</span>", "${'режим тетриса'}</span>"),
-]
-
-
-def читать(путь):
-    with open(os.path.join(КОРЕНЬ, путь), encoding="utf-8") as f:
-        return f.read()
-
-
-def _испорченная(т, п):
-    """Порча страницы: тот же набор пунктов, но на испорченном тексте."""
-    имя, где, было, стало = п
-    if т[где].count(было) != 1 or было == стало:
-        return имя, None, f"строка в {СТРАНИЦЫ[где]} встречается {т[где].count(было)} раз"
-    мимо = []
-    try:
-        страницы({**т, где: т[где].replace(было, стало)}, lambda пункт, дали, ждём: None if дали == ждём else мимо.append(пункт))
-    except Exception as e:                                          # noqa: BLE001
-        return имя, None, f"прогон упал: {e}"
-    return имя, мимо, ""
 
 
 def main():
@@ -796,19 +770,16 @@ def main():
         print(json.dumps({"провалы": Р.FAIL, "упал": упал}, ensure_ascii=False))
         return 0
     print("── Водитель просит снять режим тетриса ───────────────────────────")
-    т = {k: читать(v) for k, v in СТРАНИЦЫ.items()}
     сервер()
-    страницы(т)
     if Р.FAIL:
         print(f"\nПРОВАЛЫ ({len(Р.FAIL)}): {Р.FAIL}")
         return 1
     if "--без-порч" in sys.argv:
         print(f"\nВСЁ СОШЛОСЬ: {Р.ВСЕГО[0]} пунктов (порчи не прогонялись)")
         return 0
-    print("── Е. чуткость: нарочно испорченный код ──────────────────────────")
+    print("── Д. чуткость: нарочно испорченный код ──────────────────────────")
     with tempfile.TemporaryDirectory() as папка, ThreadPoolExecutor(6) as ex:
-        вышло = list(ex.map(lambda п: _испорченная(т, п), ПОРЧИ_СТРАНИЦ)) \
-            + list(ex.map(lambda kp: Р._испорченный(папка, *kp, os.path.abspath(__file__)), enumerate(ПОРЧИ)))
+        вышло = list(ex.map(lambda kp: Р._испорченный(папка, *kp, os.path.abspath(__file__)), enumerate(ПОРЧИ)))
     мимо = []
     for имя, провалы, беда in вышло:
         поймана = bool(провалы) and not беда

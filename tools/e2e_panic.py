@@ -42,7 +42,7 @@ async def main():
         check(r.http_exception is None, f"{m} {p}")
 
     print("\nкто есть кто:")
-    check(сырая(pos.drv_panic) == ["name", "on", "кто", "откуда"],
+    check(сырая(pos.drv_panic) == ["name", "on", "кто", "pid"],
           f"drv_panic — общая функция, а не обработчик: {сырая(pos.drv_panic)}")
     check(getattr(pos.drv_panic, "__wrapped__", None) is None,
           "на drv_panic не висит декоратор запроса")
@@ -65,17 +65,19 @@ async def main():
 
     print("\nвызов проходит целиком (база и телеграм подменены):")
     следы = []
-    async def f_set(who, on, at, meta=None): следы.append(("panic_set", who, on, (meta or {}).get("by")))
+    async def f_set(who, on, at, meta=None, **_): следы.append(("panic_set", who, on, (meta or {}).get("by"))); return True
     async def f_wipe(name): следы.append(("wipe", name)); return 0
     async def f_cover(name, on): следы.append(("cover", name, on))
     db.panic_set, pos._drv_wipe, pos._drv_cover = f_set, f_wipe, f_cover
-    import owner_routes as OR
-    async def f_notify(k, t): следы.append(("владельцу", k))
-    OR.notify_owners_force = f_notify
-    await pos.drv_panic("Худоба", True, "тест", "панели")
+    import tetris_req
+    async def f_star(kind, *_): следы.append(("владельцу", kind))
+    tetris_req.tell_star = f_star
+    check(await pos.drv_panic("Худоба", True, "тест"), "команда принята")
+    await asyncio.sleep(0.05)                    # чат чистится и старшему пишется уже после ответа
     for c in следы: print("   ", c)
     check(any(c[0] == "panic_set" for c in следы), "паника поставлена")
     check(any(c[0] == "cover" for c in следы), "прикрытие положено")
+    check(("владельцу", "in") in следы, "старшему сказано")
 
     print("\nИТОГ:", "все сценарии прошли" if not FAILS else f"{len(FAILS)} провалов")
     sys.exit(1 if FAILS else 0)

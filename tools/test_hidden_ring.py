@@ -529,7 +529,7 @@ async def старший_без_базы():
     return итог
 
 
-ТРЕВОГА = {"водитель": ("ЭКСТРЕННАЯ СИТУАЦИЯ", "Режим тетриса снят"), "оператор": ("скрыл приложение", "снова на связи")}
+ТРЕВОГА = {"водитель": ("режим тетриса включён", "режим тетриса снят"), "оператор": ("скрытый режим включён", "скрытый режим снят")}
 
 
 async def _дела(кто):
@@ -602,7 +602,7 @@ async def оператор_прячется(быстро, раз=1):
     await дело
     await asyncio.sleep(20)
     return {"прятался": прятался, "прикрытие": прикрыт if not быстро else None, "спрятан": await cr.hidden("op:Олеся"),
-            "в чате": len(ЧАТЫ[(Т_ОПЕР, 700501)]), "владельцу": [_заметки("скрыл приложение"), _заметки("снова на связи")],
+            "в чате": len(ЧАТЫ[(Т_ОПЕР, 700501)]), "владельцу": [_заметки(с) for с in ТРЕВОГА["оператор"]],
             "ответы": ответы}
 
 
@@ -714,8 +714,8 @@ def прогон():
             await _cover_drop(oid)           # вышел раньше, чем чат дочистился: прикрывать уже нечего
 '''
 СВЕРКА = '''    try:
-        await db.panic.replace_one(
-            {"_id": driver, **({"press": {"$ne": press}} if press else {})},
+        await db.panic.update_one(
+            {"_id": driver, **({"press": {"$ne": press}} if press else {}), **({"on": {"$ne": True}} if fresh else {})},
 '''
 ОПЕР = '''    if not await db.panic_set(op_route.panic_key(name), on, now.isoformat(), мета,
                               str(body.get("press") or "")[:40]):
@@ -751,12 +751,12 @@ def прогон():
     ("база: прикрытие ложится и вышедшему", Б, "update_one({\"_id\": who, \"on\": True}, {\"$set\": {\"cover_msg\"", "update_one({\"_id\": who}, {\"$set\": {\"cover_msg\""),
     ("база: номер нажатия не сверяем", Б, "{\"press\": {\"$ne\": press}} if press else {}", "{}"),
     ("база: сверяем номер отдельно от записи", Б, СВЕРКА, "    if press and ((await db.panic.find_one({\"_id\": driver})) or {}).get(\"press\") == press:\n        return False\n"
-     "    try:\n        await db.panic.replace_one(\n            {\"_id\": driver},\n"),
+     "    try:\n        await db.panic.update_one(\n            {\"_id\": driver, **({\"on\": {\"$ne\": True}} if fresh else {})},\n"),
     ("база: номер не записываем", Б, "**(meta or {}), **номер}", "**(meta or {})}"),
     ("база: повтор — сбой, а не «уже знаю»", Б, "    except DuplicateKeyError:      # запись есть", "    except KeyError:      # запись есть"),
-    ("база: повтор — новость", Б, "и номер в ней этот же\n        return False", "и номер в ней этот же\n        return True"),
+    ("база: повтор — новость", Б, "или человек уже спрятан\n        return False", "или человек уже спрятан\n        return True"),
     ("база: выход номера не помнит", Б, "\"off_at\": at, **номер}", "\"off_at\": at}"),
-    ("база: вышел раньше, чем спрятался, — не помним", Б, "upsert=bool(press))", "upsert=False)"),
+    ("база: вышел раньше, чем спрятался, — не помним", Б, "upsert=bool(press) and not pid)", "upsert=False)"),
     ("база: любой выход — новость", Б, "    return bool((было or {}).get(\"on\"))".replace("    return", "        return", 1), "        return True"),
     ("старший не записан", С, ЗАПИСЬ, "    новое = True\n"),
     ("старший записан, а выход — нет", С, ЗАПИСЬ, "    новое = not on or " + ЗАПИСЬ.split(" = ", 1)[1]),

@@ -282,21 +282,22 @@ def страницы(eq, тексты):
            (len(в), 0 <= t.find('<script src="/vendor/ambar-calls-ui.js?v=') < t.find('<script src="/vendor/ambar-team.js?v=')), (1, True))
         eq(f"Б2 {кто}: раздел ставится в одном месте", t.count("AmbarTeamUI.mount("), 1)
         тело = Т._тело(t, "paintHide" if кто == "star" else "paintPanic")
-        закрыл, игра = тело.find("try{ if(TEAM){ TEAM.destroy(); TEAM = null; } }catch(e){}"), тело.find("gmInit();")
+        закрыл, игра = тело.find("try{ if(TEAM){ TEAM.destroy(); TEAM = null; } }catch(e){}"), max(тело.rfind(x) for x in ("hidPlay();", "pncSync();", "AmbarPlay.sync("))
         eq(f"Б3 {кто}: скрытый режим убирает раздел раньше, чем заводит игру", 0 <= закрыл < игра, True)
-        eq(f"Б4 {кто}: «тап по шапке — наверх» раздел пропускает", t.count(",#ambarCalls,#ambarTeam';"), 1)
+        eq(f"Б4 {кто}: «тап по шапке — наверх» раздел пропускает", t.count(",#ambarCalls,#ambarTeam,'"), 1)
     eq("Б5 версия модуля одна на трёх страницах", len(версии), 1)
 
     слой = lambda t, что: int((re.search(r"^" + re.escape(что) + r"\{[^}]*?z-index:(\d+)", t, re.M) or [0, "0"])[1])
     st, оп, вд = тексты["star"], тексты["оператор"], тексты["водитель"]
+    вход, игра = "#ambarPlay", "html.hid-boot #ambarPlay"            # один слой: экран входа, а включили режим — игра
     eq("Б6 STAR: раздел над панелью вкладок и свёрнутым звонком, под вызовом и игрой",
-       0 < слой(st, ".tabbar") < 150 < слой(st, "#ambarTeam") < слой(st, "#ambarCalls[data-mode=call]") <= слой(st, ".gm"), True)
+       0 < слой(st, ".tabbar") < 150 < слой(st, "#ambarTeam") < слой(st, "#ambarCalls[data-mode=call]") <= слой(st, игра), True)
     eq("Б7 оператор: раздел над листами и свёрнутым звонком, под вызовом и скрытым режимом",
-       0 < max(слой(оп, x) for x in (".ov", ".fd-ov", ".sup-ov")) < 150 < слой(оп, "#ambarTeam") < слой(оп, ".pnc")
-       < слой(оп, "#ambarCalls[data-mode=call]") < слой(оп, ".gm"), True)
+       0 < max(слой(оп, x) for x in (".ov", ".fd-ov", ".sup-ov")) < 150 < слой(оп, "#ambarTeam") < слой(оп, вход)
+       < слой(оп, "#ambarCalls[data-mode=call]") < слой(оп, игра), True)
     eq("Б8 водитель: раздел над листами, под новым заказом, вызовом и скрытым режимом",
        0 < слой(вд, ".sheet") < 150 < слой(вд, "#ambarTeam") < слой(вд, ".inc")
-       < слой(вд, "#ambarCalls[data-mode=page],#ambarCalls[data-mode=call]") < слой(вд, ".pnc"), True)
+       < слой(вд, "#ambarCalls[data-mode=page],#ambarCalls[data-mode=call]") < слой(вд, вход) < слой(вд, игра), True)
     eq("Б8а STAR: тень спрятанной шторки «Бутылка» на открытый раздел не ложится", st.count("\nhtml.team-open .scan-info:not(.on){box-shadow:none}\n"), 1)
     eq("Б9 оператор: открытый раздел — открытое окно для панели", '#ambarTeam[data-open="1"]' in Т._тело(оп, "_busy"), True)
 
@@ -1912,7 +1913,7 @@ def порчи(тексты):
         ("цифра — только пропущенные", "  const n = CALL_MISS + TEAM_NEW;\n", "  const n = CALL_MISS;\n"),
         ("цифра — только непрочитанное", "  const n = CALL_MISS + TEAM_NEW;\n", "  const n = TEAM_NEW;\n"),
         ("скрытый режим оставляет раздел на экране", "    try{ if(TEAM){ TEAM.destroy(); TEAM = null; } }catch(e){}\n", ""),
-        ("тап по шапке раздела увозит страницу под ним", ",#ambarCalls,#ambarTeam';", ",#ambarCalls';"),
+        ("тап по шапке раздела увозит страницу под ним", ",#ambarCalls,#ambarTeam,'", ",#ambarCalls,'"),
         ("версия модуля разошлась", re.search(r"ambar-team\.js\?v=\d+", тексты["star"]).group(0), "ambar-team.js?v=99"),
         ("при открытом разделе свёрнутый звонок — под ним", re.search(re.escape(ОТКРЫТ) + r"\{z-index:\d+\}", тексты["star"]).group(0), ОТКРЫТ + "{z-index:149}"),
     )

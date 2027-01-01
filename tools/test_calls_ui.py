@@ -71,7 +71,7 @@ API = {"star": "API STAR", "оператор": "API оператора", "вод
         "водитель": ("callRender(", "callAccept(", "callHangup(", "callDial(", "callMini(", "callTab(", "callBar(",
                      "callTick(", "pipMeasure(", "lampPaint(", "safeToggle(", "heroHtml(", 'id="callScr"',
                      'id="callBarWrap"', "callbar-on", "call-lock")}
-ТАП = "'.tog,.tab,.chip,.cmd-close,.off-card,.dt-row,.lrow,#ambarCalls,#ambarTeam';"
+ТАП = "'.tog,.tab,.chip,.cmd-close,.off-card,.dt-row,.lrow,#ambarCalls,#ambarTeam,'"
 ЗАМОК_CSS = "body.ca-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}"
 
 ВСЕГО = [0]
@@ -187,7 +187,7 @@ def страницы(eq, тексты):
        st.count("#ambarCalls{--bar:calc(68px + var(--safe-bottom))}"), 1)
     eq("Б10 STAR: страница под телефоном закрепляется", st.count(ЗАМОК_CSS), 1)
 
-    лист, игра = _слой(оп, ".ov"), _слой(оп, ".gm")
+    лист, игра = _слой(оп, ".ov"), _слой(оп, "html.hid-boot #ambarPlay")
     тел = re.search(r"^#ambarCalls\[data-mode=page\]\{z-index:(\d+)\}$", оп, re.M)
     выз = re.search(r"^#ambarCalls\[data-mode=call\]\{z-index:(\d+)\}$", оп, re.M)
     eq("Б11 оператор: телефон выше листов, вызов ниже скрытого режима",
@@ -207,16 +207,16 @@ def страницы(eq, тексты):
                        r"  \.hdr-right\{min-width:0\}\n  \.hdr-ctx\{flex:0 1 auto;min-width:0;overflow-x:auto;", оп, re.M)),
         оп.count("#hdrMore{display:flex;margin-left:auto;flex-shrink:0}")), (1, 1))
 
-    заказ, замок, игра = _слой(вд, ".inc"), _слой(вд, ".pnc"), _слой(вд, ".gm")
+    заказ, вход, игра = _слой(вд, ".inc"), _слой(вд, "#ambarPlay"), _слой(вд, "html.hid-boot #ambarPlay")
     тел = re.search(r"^#ambarCalls\[data-mode=page\],#ambarCalls\[data-mode=call\]\{z-index:(\d+)\}$", вд, re.M)
     eq("Б16 водитель: телефон и вызов выше карточки заказа, ниже скрытого режима",
-       bool(тел and заказ and замок and игра and заказ < int(тел.group(1)) < замок < игра), True)
+       bool(тел and заказ and вход and игра and заказ < int(тел.group(1)) < вход < игра), True)
     eq("Б17 водитель: окошко свёрнутого звонка — над панелью вкладок",
        вд.count("#ambarCalls{--bar:calc(67px + var(--safe-bottom))}"), 1)
     eq("Б18 водитель: страница под телефоном закрепляется", вд.count(ЗАМОК_CSS), 1)
     eq("Б19 водитель: смена сменилась — вид узнаёт", "  if(typeof callShift === 'function') callShift();\n" in _тело(вд, "shPaint"), True)
     eq("Б20 водитель: отъезд опускает штору, а она закрывает связь",
-       ("  paintPanic();\n" in _тело(вд, "goneSet"), "    try{ callHush(); }catch(e){}\n    gmInit();\n" in _тело(вд, "paintPanic")), (True, True))
+       ("  paintPanic();\n" in _тело(вд, "goneSet"), "    try{ callHush(); }catch(e){}\n" in _тело(вд, "paintPanic")), (True, True))
     eq("Б21 водитель: трубка в шапке — с точкой связи и числом",
        (вд.count('id="hdrCallDot"'), вд.count('id="hdrCallN"'), вд.count(".hdr-call.on .hdr-call-dot{display:block}")),
        (1, 1, 1))

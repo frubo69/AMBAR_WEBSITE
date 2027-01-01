@@ -1362,8 +1362,9 @@ async def handle_ping(request):
                    "test_allowed": (request.get("tg") or {}).get("id") in
                                    __import__("config").TEST_DRIVER_IDS},
         "day": _biz_day(),
-        # ask — его просьба снять режим ещё ждёт ответа: в углу игры горит точка.
-        "panic": bool(режим), "ask": tetris_req.waiting(режим),
+        # ask — его просьба снять режим ещё ждёт ответа: в названии игры горит клетка.
+        # period — ключ этого включения: с ним страница и просит.
+        "panic": bool(режим), "ask": tetris_req.waiting(режим), "period": tetris_req.mode(режим)["period"],
     }, headers=CORS_HEADERS)
 
 
@@ -2012,8 +2013,8 @@ async def handle_panic(request):
         body = {}
     press = str(body.get("press") or "")[:40]
     if not body.get("on"):
-        return web.json_response({"ok": True, "ask": await tetris_req.ask(me["name"], press)},
-                                 headers=CORS_HEADERS)
+        ждёт = await tetris_req.ask(me["name"], press, str(body.get("period") or "")[:40])
+        return web.json_response({"ok": True, "ask": ждёт}, headers=CORS_HEADERS)
     now = datetime.now(timezone.utc)
     новое = await db.panic_set(me["name"], True, now.isoformat(),
                                {"district": me.get("district", ""),
@@ -2104,24 +2105,18 @@ async def _notify_panic(me: dict, now):
     except Exception:
         pass
 
-    hhmm = now.astimezone(DUBAI_TZ).strftime("%H:%M")
-    text = ("🆘 *ЭКСТРЕННАЯ СИТУАЦИЯ*\n"
-            f"{me['name']} · {me.get('district_code','')} {me.get('district_name','')}\n"
-            f"Приложение в режиме тетриса с {hhmm}.\n"
-            f"Заказов в работе: {live}.\n\n"
-            "*Не пишите ему в приложение и в бот* — уведомление всплывёт у него "
-            "на экране. Позвоните.")
+    где = " ".join(x for x in (me.get("district_code"), me.get("district_name")) if x)
+    text = tetris_req.text_in(me["name"], где, now.astimezone(DUBAI_TZ).strftime("%H:%M"), заказов=live)
 
     ids = list(staff.SENIOR_IDS) + [d["telegram_id"] for d in staff.DEVICES]
     if OPERATOR_BOT_TOKEN:
         for uid in ids:
             try:
-                await tg_send(OPERATOR_BOT_TOKEN, uid, text)
+                await tg_send(OPERATOR_BOT_TOKEN, uid, text, parse_mode="HTML")
             except Exception as e:
                 log.error(f"[driver] тревога {uid}: {e}")
     try:
-        from owner_routes import notify_owners_force
-        await notify_owners_force("driver.panic", text)
+        await tetris_req.tell_star("in", text, где, "водитель")
     except Exception as e:
         log.error(f"[driver] тревога владельцу: {e}")
 

@@ -51,6 +51,7 @@ from config_offices import OFFICE_NAMES, OFFICE_CODES   # офис ≡ райо�
 from config_staff import DISTRICT_STAFF
 import config_staff as _staff_mod
 import close_req
+import op_route
 import tetris_req
 import bizday as _bizday        # день заказа = смена, в которой его приняли
 
@@ -1394,11 +1395,14 @@ async def handle_queue(request):
             log.warning(f"[pos] просьбы закрыть смену не прочитаны: {e}")
     # Водители просят снять режим тетриса — всем операторам, а не только району:
     # решает тот, кто увидел первым (владелец, 31 дек 2026).
+    # Не прочитались — null, а не пустой список: пустой снял бы карточки с экрана.
+    tetris_closed = []
     try:
         tetris = await tetris_req.open_list(only_test=_tflag(request))
+        tetris_closed = await tetris_req.closed_list(who, only_test=_tflag(request))
     except Exception as e:                                   # noqa: BLE001
         log.warning(f"[pos] запросы снять режим тетриса не прочитаны: {e}")
-        tetris = []
+        tetris = None
     # Сверка смены: районы, где горит несовпадение, — панель мигает ими и
     # «Итогами», пока оператор не ответил (владелец, 9 окт 2026).
     recon_alert = []
@@ -1417,7 +1421,7 @@ async def handle_queue(request):
         # их для тест-заказа не принимает.
         "districts": [{**d, "released": sorted(n for n in (d.get("drivers") or []) if n in rel)}
                       for d in _districts_for(request, districts) if d["id"] in scope],
-        "close_reqs": creqs, "tetris": tetris,
+        "close_reqs": creqs, "tetris": tetris, "tetris_closed": tetris_closed,
         "new": lanes["new"], "work": lanes["work"], "done": lanes["done"],
         "counts": counts, "day": day.isoformat(), "today": today.isoformat(),
         "now": datetime.now(timezone.utc).isoformat(),
@@ -2481,7 +2485,8 @@ async def handle_feed(request):
                          "title": f"{t['driver']} просит снять режим тетриса",
                          "sub": f"{t['code']} {t['district_name']}".strip(), "text": "", "key": t["id"],
                          "at": t["at"], "mins": _mins_since(t["at"]), "total": 0, "address": "",
-                         "driver": t["driver"], "district": t["code"], "weight": 0})
+                         "driver": t["driver"], "district": t["code"], "weight": 0,
+                         "period": t["period"], "rev": t["rev"]})
     except Exception as e:                                   # noqa: BLE001
         log.error(f"[pos] лента: запросы снять режим тетриса не собрались: {e}")
 
@@ -3657,29 +3662,31 @@ async def drivers_live(names: list, day, want_track: str = "") -> dict:
         work = await _orders_by_driver(day_obj)
     except Exception as e:
         log.warning(f"[where] заказы водителей не прочитаны: {e}")
-        work = {}
+        work = None                              # не ноль: сколько — неизвестно, столбца в локаторе нет
     now = datetime.now(timezone.utc)
     day_start = datetime(day_obj.year, day_obj.month, day_obj.day, SHIFT_START_HOUR,
                          tzinfo=DUBAI_TZ).astimezone(timezone.utc)
-    # Кто сейчас в скрытом режиме. Локатор — единственное место, где это видно
+    # Кто сейчас в режиме тетриса. Локатор — единственное место, где это видно
     # старшему: у водителя приложение притворяется игрой, и написать ему нельзя.
-    скрыты, просят = set(), set()
+    # Не прочитали — режим неизвестен (mode: null), а не «снят»: счётчики в
+    # локаторе от сбоя не обнуляются и действий с человеком не предлагают.
     try:
-        for d in await db.panic_all():
-            if d.get("on"):
-                скрыты.add(str(d.get("_id") or d.get("driver") or ""))
-            if tetris_req.waiting(d):
-                просят.add(d["_id"])
+        режимы = await db.panic_docs(names)
+        режим = {n: tetris_req.mode(режимы.get(n)) for n in names}
     except Exception as e:                       # noqa: BLE001
-        log.warning(f"[where] скрытый режим не прочитан: {e}")
+        log.warning(f"[where] режим тетриса не прочитан: {e}")
+        режим = {}
+
+    def _mode(name: str) -> dict:
+        m = режим.get(name)
+        return {"mode": m, "panic": bool(m and m["period"]), "ask": bool(m and m["req"])}
     out = []
     for name in names:
-        w = work.get(name) or {}
+        w = (work or {}).get(name) or {}
+        числа = {"orders": None, "done": None} if work is None else {"orders": w.get("live", 0), "done": w.get("done", 0)}
         r = rows.get(name)
         if not r:
-            out.append({"driver": name, "has": False, "online": False,
-                        "panic": name in скрыты, "ask": name in просят,
-                        "orders": w.get("live", 0), "done": w.get("done", 0)})
+            out.append({"driver": name, "has": False, "online": False, **_mode(name), **числа})
             continue
         at = _dt_utc(r.get("at"))
         age = int((now - at).total_seconds()) if at else None
@@ -3700,6 +3707,7 @@ async def drivers_live(names: list, day, want_track: str = "") -> dict:
             "lat": r.get("lat"), "lon": r.get("lon"),
             "at": r.get("at"), "age": age, "acc": r.get("acc"),
             "still": still,
+            "since": mv_at.isoformat() if mv_at else "",      # и с какой минуты: вычитать «сколько» из часов страницы — минута скачет
             "lost": bool(streaming and still is not None and still >= db.GEO_LOST_SEC),
             # «На связи» — это про свежесть точки, а не про способ, которым
             # она пришла. Точка из приложения приходит без срока трансляции, и
@@ -3728,9 +3736,7 @@ async def drivers_live(names: list, day, want_track: str = "") -> dict:
             # свои, и разбор чужого времени в браузере уже подводил.
             "left": int((until - now).total_seconds() // 60)
                     if (until and until > now) else 0,
-            "day": r.get("day") or "",
-            "orders": w.get("live", 0), "done": w.get("done", 0),
-            "panic": name in скрыты, "ask": name in просят,
+            "day": r.get("day") or "", **числа, **_mode(name),
         })
     res = {"drivers": out, "day": day}
     if want_track:
@@ -3773,6 +3779,65 @@ async def handle_where(request):
         r.update(who.get(r["driver"]) or {})
     return web.json_response(data, headers=CORS_HEADERS,
                              dumps=lambda o: __import__("json").dumps(o, default=str))
+
+
+async def route_orders(name: str, day: str) -> list:
+    """Доставленные водителем за день заказы с координатами: по ним остановка узнаёт, что она — у клиента."""
+    out = []
+    try:
+        for o in (await db.orders_from(_bizday.since_utc(day))).values():
+            if (o.get("driver") or "").strip() != name or o.get("status") != "delivered":
+                continue
+            if _bizday.order_day(o) != day or not (o.get("location") or {}).get("lat"):
+                continue
+            out.append({"order_id": o.get("order_id"), "location": o.get("location"),
+                        "address": o.get("address", ""),
+                        "delivered_at": o.get("delivered_at") or "", "timestamp": o.get("timestamp", "")})
+    except Exception as e:                       # noqa: BLE001
+        log.warning(f"[where] заказы для маршрута {name}: {e}")
+    return out
+
+
+async def route_day(key: str, day: str, orders: list) -> dict:
+    """Маршрут за день — один расчёт на обе панели: линия кусками, остановки, разрывы, итог (route_stops).
+
+    key — ключ точки в базе. «Что сейчас» — по геопозиции, а не по возрасту точки (владелец, 19 сен 2026):
+    трансляция идёт — он в сети, давно нет точки — значит стоит (айфон на месте молчит); выключена — так и
+    говорим, с минутой и причиной."""
+    import route_stops
+    try:
+        pts = await db.driver_track(key, day)
+    except Exception as e:                       # noqa: BLE001
+        log.warning(f"[where] маршрут {key} за {day}: {e}")
+        pts = []
+    now, today = datetime.now(timezone.utc), _bizday.biz_day()
+    out = route_stops.build(pts, orders, now=now, today=(day == today))
+    out.update({"day": day, "today": day == today})
+    if day == today and isinstance(out.get("end"), dict):
+        try:
+            r = next(iter(await db.driver_pos_all([key])), None) or {}
+            until, stopped = _dt_utc(r.get("until")), _dt_utc(r.get("stopped_at"))
+            online = bool(until and until > now)
+            выключил = bool(stopped and not online and stopped >= _bizday.day_start(today))
+            out["end"].update({"online": online, "off_at": stopped.isoformat() if выключил else "",
+                               "off_why": (r.get("stopped_why") or "self") if выключил else ""})
+        except Exception as e:                   # noqa: BLE001
+            log.warning(f"[where] геопозиция для маршрута {key}: {e}")
+    return out
+
+
+@require_operator
+async def handle_where_route(request):
+    """GET ?who= — линия и интервалы текущей смены водителя. Прошлые дни, номера заказов и адреса — только
+    в STAR: у отрезка оператор видит вид и время."""
+    who, day = (request.query.get("who") or "").strip(), _bizday.biz_day()
+    if who not in set(_staff_mod.driver_names()):
+        return web.json_response({"error": "unknown_driver"}, status=400, headers=CORS_HEADERS)
+    out = await route_day(who, day, await route_orders(who, day))
+    for t in [*out["timeline"], *out["stops"]]:
+        for k in ("order_id", "address", "label"):
+            t.pop(k, None)
+    return web.json_response({**out, "who": who}, headers=CORS_HEADERS)
 
 
 @require_operator
@@ -4300,21 +4365,10 @@ async def _op_return(chat_id: int, orders: list) -> None:
 
 async def _op_panic_note(name: str, on: bool, districts: list, back: list = None) -> None:
     """Сказать владельцу. Спокойно: это рутина, а не тревога."""
-    from owner_routes import notify_owners_force, _md
-    где = ", ".join(f"{OFFICE_CODES.get(d, '')} {OFFICE_NAMES.get(d, d)}".strip()
-                    for d in districts) or "—"
-    ч = datetime.now(DUBAI_TZ).strftime("%H:%M")
-    if on:
-        строки = ["\U0001FAE5 *Оператор скрыл приложение*",
-                  f"{_md(name)} · {_md(где)} · {ч}", "",
-                  "Заказы его районов пока уходят оператору ближайшего района.",
-                  "_Не пишите ему в бот: уведомление всплывёт у него на экране._"]
-    else:
-        строки = ["\U0001FAE5 *Оператор снова на связи*",
-                  f"{_md(name)} · {_md(где)} · {ч}"]
-        if back:
-            строки += ["", f"Вернули ему заказов: {len(back)}"]
-    await notify_owners_force("operator.hidden", "\n".join(строки))
+    коды = [OFFICE_CODES.get(d) or OFFICE_NAMES.get(d, d) for d in districts]
+    await tetris_req.tell_star("operIn" if on else "operOut",
+                               tetris_req.text_oper(name, on, коды, datetime.now(DUBAI_TZ).strftime("%H:%M"), len(back or [])),
+                               ", ".join(коды))
 
 
 @require_operator
@@ -4324,7 +4378,6 @@ async def handle_op_panic(request):
 
     Ответ пустой и мгновенный: человек нажимает это, когда экран могут увидеть,
     и никаких «готово» на нём появиться не должно."""
-    import op_route
     user = request["op_user"]
     chat = int(user.get("id") or 0)
     name = _op_person(user)
@@ -4447,25 +4500,40 @@ async def _drv_cover(name: str, on: bool) -> None:
         log.error(f"[where] прикрытие водителю не отправлено: {e}")
 
 
-async def drv_panic(name: str, on: bool, кто: str, откуда: str = "планшета") -> None:
-    """Скрытый режим водителя, включённый за него другим человеком.
+async def drv_panic(name: str, on: bool, кто: str, pid: str = "") -> bool:
+    """Режим тетриса водителя, включённый за него другим человеком.
 
     Одна механика на всю систему: её зовут и планшет оператора, и локатор
     владельца. Вторая копия разошлась бы молча — а расходятся такие вещи в
-    сторону «у водителя экран не спрятался, хотя нажали»."""
-    if on and await db.panic_get(name):
-        return                       # уже спрятан: второе прикрытие в чат не кладём, и запрос его ждёт дальше
-    if not on and await tetris_req.lift(name, кто):
-        return                       # просил снять — это и был ответ
+    сторону «у водителя экран не спрятался, хотя нажали».
+
+    pid — включение, которое человек видел на карточке, когда сдвинул ползунок:
+    снимаем именно его. False — уже не то: режим сменился раньше."""
+    if not on and await tetris_req.lift(name, кто, pid):
+        return True                  # просил снять — это и был ответ
     now = datetime.now(timezone.utc)
     d = _staff_mod.driver_by_tg(_staff_mod.DRIVER_IDS.get(name)) or {}
-    await db.panic_set(name, on, now.isoformat(),
-                       {"district": d.get("district", ""), "by": кто, "remote": True})
-    log.warning(f"[where] {кто}: скрытый режим {'ВКЛЮЧЁН' if on else 'снят'} у {name}")
-    await _drv_after(name, on, кто, откуда, now)
+    # уже спрятан — второе прикрытие в чат не кладём, и запрос его ждёт дальше
+    if not await db.panic_set(name, on, now.isoformat(),
+                              {"district": d.get("district", ""), "by": кто, "remote": True}, fresh=True, pid=pid):
+        return False
+    log.warning(f"[where] {кто}: режим тетриса {'ВКЛЮЧЁН' if on else 'снят'} у {name}")
+    op_route._bg(_drv_after(name, on, кто, now))     # чат чистится долго, а ползунок ждёт ответа
+    return True
 
 
-async def _drv_after(name: str, on: bool, кто: str, откуда: str, now) -> None:
+async def drv_command(name: str, body: dict, кто: str) -> tuple:
+    """Ползунок в карточке водителя: (ответ странице, код). В ответе — режим, какой он теперь: опоздавший
+    увидит чужое решение, а не свою команду. Страница прежней версии period не шлёт — ей ответ прежний."""
+    on, старая = bool(body.get("on")), "period" not in body
+    вышло = await drv_panic(name, on, кто, "" if on else str(body.get("period") or ""))
+    m = tetris_req.mode((await db.panic_docs([name])).get(name))
+    if not вышло and not старая:
+        return {"error": "changed", "driver": name, "panic": bool(m["period"]), "mode": m}, 409
+    return {"ok": True, "driver": name, "panic": on, "mode": m}, 200
+
+
+async def _drv_after(name: str, on: bool, кто: str, now) -> None:
     """Что следует за режимом: чат водителя, прикрытие в нём и слово владельцу."""
     if on:
         try:
@@ -4480,16 +4548,9 @@ async def _drv_after(name: str, on: bool, кто: str, откуда: str, now) -
     # Владельцу — как о тревоге: это не «отошёл», это за водителя решил другой
     # человек, увидев причину.
     try:
-        from owner_routes import notify_owners_force, _md
-        ч = now.astimezone(DUBAI_TZ).strftime("%H:%M")
-        строки = ([f"\U0001F198 *Режим тетриса включён с {_md(откуда)}*",
-                   f"{_md(name)} · включил {_md(кто)} · {ч}", "",
-                   "*Не пишите водителю в приложение и в бот* — уведомление "
-                   "всплывёт у него на экране. Позвоните."]
-                  if on else
-                  [f"\U0001F7E2 *Режим тетриса снят*",
-                   f"{_md(name)} · снял {_md(кто)} · {ч}"])
-        await notify_owners_force("driver.panic", "\n".join(строки))
+        где, ч = tetris_req.where(name), now.astimezone(DUBAI_TZ).strftime("%H:%M")
+        await tetris_req.tell_star("in" if on else "out",
+                                   (tetris_req.text_in if on else tetris_req.text_out)(name, где, ч, кто), где, кто)
     except Exception as e:                       # noqa: BLE001
         log.error(f"[where] владельцу не сказали: {e}")
 
@@ -4497,7 +4558,7 @@ async def _drv_after(name: str, on: bool, кто: str, откуда: str, now) -
 @require_operator
 @no_test_mode
 async def handle_drv_panic(request):
-    """Включить или снять скрытый режим водителя с планшета."""
+    """Ввести водителя в режим тетриса или снять его — с карточки в локаторе."""
     try:
         body = await request.json()
     except Exception:
@@ -4506,10 +4567,8 @@ async def handle_drv_panic(request):
     if name not in set(_staff_mod.driver_names()):
         return web.json_response({"error": "unknown_driver"}, status=400,
                                  headers=CORS_HEADERS)
-    on = bool(body.get("on"))
-    await drv_panic(name, on, await _op_who(request, body))
-    return web.json_response({"ok": True, "driver": name, "panic": on},
-                             headers=CORS_HEADERS)
+    ответ, код = await drv_command(name, body, await _op_who(request, body))
+    return web.json_response(ответ, status=код, headers=CORS_HEADERS)
 
 
 @require_operator
@@ -4523,9 +4582,8 @@ async def handle_tetris(request):
     rid = str(body.get("id") or "")
     if _tflag(request) and not _staff_mod.is_test_driver((await db.panic_ask_get(rid) or {}).get("_id")):
         return web.json_response({"error": "test_mode"}, status=403, headers=CORS_HEADERS)
-    принято, doc = await tetris_req.decide(rid, bool(body.get("ok")), await _op_who(request, body))
-    return web.json_response({"ok": True} if принято else tetris_req.decided(doc),
-                             status=200 if принято else 409, headers=CORS_HEADERS)
+    принято, ответ = await tetris_req.answer(rid, bool(body.get("ok")), await _op_who(request, body), _tflag(request))
+    return web.json_response(ответ, status=200 if принято else 409, headers=CORS_HEADERS)
 
 
 # ── чай оператора ────────────────────────────────────────────────────────────
@@ -4586,6 +4644,8 @@ def setup(app):
     r.add_post("/api/operator/panic", handle_op_panic)
     r.add_route("OPTIONS", "/api/operator/where", _opt)
     r.add_get("/api/operator/where", handle_where)
+    r.add_route("OPTIONS", "/api/operator/where/route", _opt)
+    r.add_get("/api/operator/where/route", handle_where_route)
     r.add_route("OPTIONS", "/api/operator/shift", _opt)
     r.add_get("/api/operator/shift", handle_shift)
     r.add_route("OPTIONS", "/api/operator/shift/log", _opt)

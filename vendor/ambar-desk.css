@@ -1,0 +1,91 @@
+/* Карточки просьб снять режим тетриса — vendor/ambar-desk.js (31 дек 2026) */
+.ambar-mode-desk {
+  container: ambarRequests / inline-size;
+  --bg:#000006;--card:#101020;--card2:#14142A;--line:rgba(255,255,255,.10);
+  --text:#EDE9E0;--sub:#9896AA;--gold:#C9A96E;--gold2:#E8C98A;--onGold:#1A1408;
+  --good:#4CAF7D;--bad:#E05555;--mode:#F0776C;--modeBg:#2A1318;
+  --d-round:15px;--d-stroke:color-mix(in srgb,var(--line),var(--text) 6%);
+  --d-paper:linear-gradient(145deg,color-mix(in srgb,var(--card),var(--text) 4%),var(--card) 60%);
+  --d-gold:linear-gradient(120deg,var(--gold),var(--gold2));--d-dur:140ms;
+  color:var(--text);font:500 14px/1.32 'DM Sans',Manrope,-apple-system,BlinkMacSystemFont,Arial,sans-serif;
+  letter-spacing:-.012em;text-align:left;min-width:0;
+}
+.ambar-mode-desk[data-theme=light] {
+  --bg:#E7E2D4;--card:#FFF;--card2:#F4F0E6;--line:rgba(20,18,10,.28);
+  --text:#211D13;--sub:#645F4F;--gold2:#B08D4F;--good:#1E7A4C;--bad:#B3372F;
+  --mode:#A8322A;--modeBg:#F6DFDA;
+}
+.ambar-mode-desk[data-reduce] {--d-dur:0ms}
+.ambar-mode-desk .tt-desk .tt-d-err[hidden] {display:none}
+.ambar-mode-desk .tt-desk :where(div,header,section,main,span,button,footer) {min-width:0;box-sizing:border-box}
+.ambar-mode-desk .tt-desk button {display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;color:inherit;font:inherit;letter-spacing:inherit;border:0;margin:0;padding:0;text-align:inherit;background:var(--card2);opacity:1;transition:transform var(--d-dur) ease-out}
+.ambar-mode-desk .tt-desk button:disabled {cursor:default;opacity:1}
+.ambar-mode-desk .tt-desk button:focus-visible {outline:2px solid var(--gold);outline-offset:-3px}
+.ambar-mode-desk .tt-desk button:not(:disabled):active {transform:scale(.97)}
+.ambar-mode-desk .tt-desk svg {display:block;width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ambar-mode-desk .tt-desk .tt-d-bad {color:var(--mode);background:var(--modeBg)}
+.ambar-mode-desk .tt-desk .tt-d-ok {color:var(--good)}
+.ambar-mode-desk .tt-desk .tt-d-neutral {color:var(--sub)}
+.ambar-mode-desk .tt-d-tile {width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--card2)}
+.ambar-mode-desk .tt-d-tile.tt-d-ok {background:color-mix(in srgb,var(--good) 13%,var(--card))}
+.ambar-mode-desk .tt-d-tile svg {width:23px;height:23px}
+.ambar-mode-desk .tt-d-copy {display:flex;flex:1;flex-direction:column;align-items:flex-start;gap:3px;overflow-wrap:anywhere}
+.ambar-mode-desk .tt-d-copy strong {font-size:15.5px;font-weight:700;line-height:1.24;letter-spacing:-.01em;text-wrap:balance}
+.ambar-mode-desk .tt-d-copy > span {font-size:12.5px;line-height:1.3;color:var(--sub);font-weight:400;letter-spacing:0}
+.ambar-mode-desk .tt-d-deck {display:grid;grid-template-columns:minmax(0,1fr);align-items:start;column-gap:14px}
+.ambar-mode-desk .tt-d-slot {padding:0;overflow:hidden;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
+.ambar-mode-desk .tt-d-request {background:var(--d-paper);border:1px solid var(--d-stroke);border-radius:var(--d-round);margin-bottom:10px}
+.ambar-mode-desk .tt-d-orders .tt-d-request {padding:14px 13px 13px;border-color:color-mix(in srgb,var(--mode) 20%,var(--line))}
+.ambar-mode-desk .tt-d-orders [data-done] .tt-d-request {border-color:var(--line)}
+.ambar-mode-desk .tt-d-head {display:flex;gap:12px;align-items:flex-start}
+.ambar-mode-desk .tt-d-choice {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.ambar-mode-desk .tt-d-choice button {height:46px;font-size:14px;font-weight:650;white-space:nowrap;border-radius:12px;border:1px solid var(--d-stroke);line-height:1.2}
+.ambar-mode-desk .tt-d-choice button:last-child {color:var(--onGold);border:0;background:var(--d-gold);box-shadow:inset 0 1px 0 #fff3}
+.ambar-mode-desk .tt-d-choice .tt-d-pressed {transform:scale(.97);filter:brightness(.88)}
+.ambar-mode-desk .tt-d-answer {display:flex;align-items:center;gap:9px;min-height:25px;font-size:15px;font-weight:650}
+.ambar-mode-desk .tt-d-answer svg {width:21px;height:21px}
+.ambar-mode-desk .tt-d-err {margin-top:10px;font-weight:600;color:var(--bad);font-size:13px}
+.ambar-mode-desk .tt-d-eventgroup h3 {font-size:13px;color:var(--sub);margin:0 2px 8px;font-weight:600;letter-spacing:.005em}
+.ambar-mode-desk .tt-desk .tt-d-event {position:relative;display:flex;width:100%;align-items:center;gap:11px;padding:12px;margin-bottom:7px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.ambar-mode-desk .tt-desk button.tt-d-event {background:var(--d-paper);border-color:color-mix(in srgb,var(--mode) 24%,var(--line))}
+.ambar-mode-desk .tt-d-event .tt-d-tile {width:35px;height:35px;border-radius:10px}
+.ambar-mode-desk .tt-d-event svg {width:19px;height:19px}
+.ambar-mode-desk .tt-d-event strong {font-size:14px;font-weight:650}
+.ambar-mode-desk .tt-d-event small {flex:none;font-size:12px;color:var(--sub)}
+.ambar-mode-desk .tt-desk .tt-d-chface {display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;background:transparent}
+.ambar-mode-desk .tt-d-chface strong {font-size:13px;letter-spacing:.055em;text-transform:uppercase}
+.ambar-mode-desk .tt-d-chface > svg {color:var(--sub);width:16px}
+.ambar-mode-desk .tt-d-chface .tt-d-tile {border:1px solid color-mix(in srgb,currentColor 28%,transparent)}
+.ambar-mode-desk .tt-d-chface .tt-d-tile svg {width:18px;height:18px;stroke-width:2}
+.ambar-mode-desk .tt-d-chface.tt-d-ticked strong {color:var(--sub)}
+.ambar-mode-desk .tt-d-check .tt-d-choice {border-top:1px solid var(--line);padding:10px 13px;margin:0}
+.ambar-mode-desk .tt-d-check .tt-d-err {padding:0 13px 8px;margin-top:0}
+.ambar-mode-desk .tt-d-panel .tt-d-event {background:color-mix(in srgb,var(--bg),var(--card) 54%)}
+.ambar-mode-desk .tt-d-panel .tt-d-event button {width:29px;height:36px;border:0;background:none}
+.ambar-mode-desk .tt-d-panel .tt-d-event button svg {width:16px;height:16px}
+@container ambarRequests (max-width:410px) {
+  .ambar-mode-desk .tt-d-event .tt-d-copy strong {font-size:13.5px}
+}
+@container ambarRequests (min-width:702px) {
+  .ambar-mode-desk .tt-d-orders .tt-d-request {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;min-height:88px;padding-block:8px}
+  .ambar-mode-desk .tt-d-orders .tt-d-copy {gap:2px}
+  .ambar-mode-desk .tt-d-orders .tt-d-copy strong {line-height:1.15}
+  .ambar-mode-desk .tt-d-orders .tt-d-copy > span {line-height:1.18}
+  .ambar-mode-desk .tt-d-orders [data-done] .tt-d-request {display:flex;min-height:0}
+  .ambar-mode-desk .tt-d-orders .tt-d-choice {width:330px;margin:0}
+  .ambar-mode-desk .tt-d-orders .tt-d-err {margin:0 0 7px}
+  .ambar-mode-desk .tt-d-orders .tt-d-slot {width:100%;max-width:720px;justify-self:center}
+}
+@container ambarRequests (min-width:1122px) {
+  .ambar-mode-desk .tt-d-orders .tt-d-deck:has(> :nth-child(2)) {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+@container ambarRequests (min-width:1122px) and (max-width:1280px) {
+  .ambar-mode-desk .tt-d-orders .tt-d-deck:has(> :nth-child(2)) .tt-d-choice {width:272px}
+}
+.ambar-mode-desk .tt-d-slot {scroll-margin-block:var(--desk-scroll-inset,12px)}
+.ambar-mode-desk .tt-d-check .tt-d-chface[disabled] {cursor:default}
+.ambar-mode-desk .tt-d-deck .tt-d-choice button {white-space:normal;height:auto;min-height:46px;padding:4px}
+.ambar-mode-desk .tt-d-answer {overflow-wrap:anywhere}
+.ambar-mode-desk .tt-d-slot[data-done] .tt-d-chface {pointer-events:none}
+.ambar-mode-desk[data-reduce] .tt-desk button:not(:disabled):active {transform:none}

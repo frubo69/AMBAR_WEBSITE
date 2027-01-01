@@ -713,6 +713,8 @@ function __env(o){
       documentElement: {classList: {add(c){ cls.add(c); }, toggle(c, v){ v ? cls.add(c) : cls.delete(c); }, contains(c){ return cls.has(c); }}},
       getElementById: el, querySelector(){ return null; }, querySelectorAll(){ return []; }, addEventListener(t, f){ (on[t] = on[t] || []).push(f); }},
     tg: {version: '9.0'}, CAR_SHOT_KEY: 'car_shot', XP_DRAFT_KEY: 'xp_draft', CALL: {quit(){ base.__closed = (base.__closed || 0) + 1; }}, CALLS: null,
+    // игра (vendor/ambar-play.js): что страница ей сказала и чего от неё ждёт
+    __play: {}, AmbarPlay: {on(h){ Object.assign(base.__play, h); }, sync(s){ Object.assign(base.__play, s); }, open(){}},
     window: {addEventListener(){}}, toast(t){ base.__toasts.push(t); }, _toast(t){ base.__toasts.push(t); }, escS: s => String(s), _meName: () => 'Я',
     drvApi: {drvFetch(path){ calls.push(path); return base.__server(path); }},
     ...o.add,
@@ -734,18 +736,21 @@ def страница_водителя(src):
     первый = src[src.index("<script>") + 8:src.index("</script>")]
     eq("З штора — первым скриптом страницы, до стилей", ("hid-boot" in первый, src.index("<script>") < src.index("<style>")), (True, True))
     eq("З штора прячет всё, кроме игры", all(src.count(s) == 1 for s in (
-        "html.hid-boot body{visibility:hidden}", "html.hid-boot #gameApp{display:flex!important;visibility:visible}")), True)
+        "html.hid-boot body{visibility:hidden}", "html.hid-boot #ambarPlay{z-index:400;visibility:visible}")), True)
+    eq("З игра встаёт первой в теле страницы, сразу под шторой", len(re.findall(
+        r"<body[^>]*>\s*(?:<!--.*?-->\s*)*<div id=\"ambarPlay\"></div>\n<script>try\{ AmbarPlay\.mount\('drive', document\.documentElement\.classList\.contains\('hid-boot'\)\); \}catch\(e\)\{\}</script>", src, re.S)), 1)
     код = "\n".join([строка(src, "let GONE = false;"), строка(src, "try{ GONE = "),
                      строка(src, "const errCode"), строка(src, "const isEarly"), строка(src, "const isLockOut"), строка(src, "const isGone"), строка(src, "let _goneAsk"), строка(src, "let PNC_SAY"), строка(src, "let PNC_ASK"), строка(src, "const pncId"),
                      строка(src, "const APP_TITLE"), строка(src[src.index("function goneAgain("):], "document.addEventListener(")]
                     + [функция(src, f) for f in ("boot", "lockOut", "goneSet", "goneBack", "goneAgain", "load", "shLoad",
-                                                 "panicWatch", "pncSay", "panicTell", "panicSet", "pncDot", "panicAsk", "panicRemote", "paintPanic", "callHush", "gmInit")])
+                                                 "panicWatch", "pncSay", "panicTell", "panicSet", "pncDot", "pncHold", "pncSync", "panicAsk", "panicRemote", "paintPanic", "callHush")]
+                    + [строка(src, "try{ AmbarPlay.on(")])
     js = СРЕДА + "const __head = " + json.dumps(первый) + ";\nfunction __page(env){ with(env){ return (function(){\n" + r'''
   let ME = null, ORDERS = null, EXP = null, HIST = null, LOCKED = false, PANIC = false, TAB = 'orders', SH = null, GM = null, _handAt = 0, _expSig = null;
   ''' + код + r'''
-  return {boot, load, shLoad, panicWatch, panicSet, gmInit, st: () => ({GONE, LOCKED, PANIC, me: !!ME})};
+  return {boot, load, shLoad, panicWatch, panicSet, st: () => ({GONE, LOCKED, PANIC, me: !!ME})};
   })(); } }
-const виды = (env, p) => ({игра: env.__cls.has('hid-boot') && (env.__els.gameApp || {cls: new Set()}).cls.has('show'), заголовок: env.document.title,
+const виды = (env, p) => ({игра: env.__cls.has('hid-boot') && !!env.__play.active, заголовок: env.document.title,
   отказ: (env.__els.deny || {cls: new Set()}).cls.has('show') ? env.__els.denyT.textContent : '', память: Object.keys(env.__store).sort(), заново: env.__reloads, ...p.st()});
 const запуск = async (o, server) => { const env = __env(o); env.__server = server; const p = __page(env); await p.boot(); await __tick(); return [env, p]; };
 (async () => {
@@ -801,8 +806,8 @@ const запуск = async (o, server) => { const env = __env(o); env.__server =
   // долгое нажатие на название: спрятанный водитель просит снять режим, игра остаётся; у бывшего — ничего
   __out.нажатие = [];
   for(const o of [{store: {ambar_panic: '1'}}, ждёт]){
-    [e, p] = await запуск(o, o === ждёт ? __no(403, 'gone') : __yes(true)); const k = e.__timers.length;
-    e.__els.gmLogo.h.pointerdown[0]({}); e.__timers.slice(k).filter(t => t.ms === 1800).forEach(t => t.f()); await __tick();
+    [e, p] = await запуск(o, o === ждёт ? __no(403, 'gone') : __yes(true));
+    if(e.__play.canHold) e.__play.hold(); await __tick();
     __out.нажатие.push([виды(e, p).игра, e.__calls.includes('/api/driver/panic')]);
   }
   process.stdout.write(JSON.stringify(__out));
@@ -1040,7 +1045,9 @@ D, B, S, Q, R, O, W, C = ("drv_gone.py", "db.py", "config_staff.py", "driver_rou
     ("развернули — не спрашиваем", V, "document.addEventListener('visibilitychange', goneAgain);", "document.addEventListener('visibilitychange', () => {});"),
     ("спрашиваем и свёрнутыми", V, "if(GONE && !_goneAsk && !document.hidden) boot();", "if(GONE && !_goneAsk) boot();"),
     ("вопросы наперегонки", V, "if(GONE && !_goneAsk && !document.hidden) boot();", "if(GONE && !document.hidden) boot();"),
-    ("долгое нажатие выпускает бывшего", V, "      if(t || GONE) return;", "      if(t) return;"),
+    ("бывший просит снять режим", V, "canHold: PANIC && !GONE && ", "canHold: (PANIC || GONE) && "),
+    ("бывшему игру не показали", V, "AmbarPlay.sync({active: PANIC || GONE,", "AmbarPlay.sync({active: PANIC,"),
+    ("игра встаёт не первой", V, "<div id=\"ambarPlay\"></div>\n<script>try{ AmbarPlay.mount(", "<div></div><div id=\"ambarPlay\"></div>\n<script>try{ AmbarPlay.mount("),
     ("заголовок страницы прежний", V, "  document.title = on ? 'BLOCK DRIVE' : APP_TITLE;\n", ""),
     ("«Отмена» всё равно отвязывает", T, "    'Отвязать', 'Отмена', 'go', 'no');\n  if(a !== 'ok') return;", "    'Отвязать', 'Отмена', 'go', 'no');\n  if(a === null) return;"),
     ("итог отвязки не виден", T, "    _toast('Телефон отвязан');\n", ""),

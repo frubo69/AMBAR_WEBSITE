@@ -12,6 +12,7 @@ import asyncio
 import html
 import logging
 import os
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -27,8 +28,8 @@ _MONTHS = ("янв", "фев", "мар", "апр", "мая", "июн", "июл",
 
 
 def keyboard(rid: str) -> dict:
-    return {"inline_keyboard": [[{"text": "Снять режим", "callback_data": f"{CB}:ok:{rid}"},
-                                 {"text": "Оставить", "callback_data": f"{CB}:no:{rid}"}]]}
+    return {"inline_keyboard": [[{"text": "Оставить", "callback_data": f"{CB}:no:{rid}"},
+                                 {"text": "Снять режим", "callback_data": f"{CB}:ok:{rid}"}]]}
 
 
 def parse_cb(data: str) -> tuple | None:
@@ -39,6 +40,11 @@ def parse_cb(data: str) -> tuple | None:
 def waiting(doc: dict | None) -> bool:
     """Ждёт ли решения запрос в этой записи режима."""
     return bool((doc or {}).get("on")) and ((doc or {}).get("ask") or {}).get("status") == "open"
+
+
+def where(name: str, district: str = "") -> str:
+    """«B2 Район» — для второй строки сообщений."""
+    return " ".join(_place({"_id": name, "district": district})).strip()
 
 
 def _place(doc: dict) -> tuple:
@@ -57,16 +63,87 @@ def _hm(iso) -> str:
     return день + t.strftime("%H:%M")
 
 
+# ── сообщения ───────────────────────────────────────────────────────────────
+# Всё, что боты пишут о режиме (пакет «Режим тетриса и Локатор», 31 дек 2026):
+# первая строка — кто и что, вторая — район, кто, когда. Разметка HTML.
+def _e(x) -> str:
+    return html.escape(str(x or ""), quote=False)
+
+
+def _line(*части) -> str:
+    return " · ".join(_e(x) for x in части if x)
+
+
+def _plain(т: str) -> str:
+    """Те же слова без разметки и знака впереди — в «Алерты» и в архив."""
+    return html.unescape(re.sub(r"</?b>", "", т)).split(" ", 1)[-1]
+
+
+def _msg(знак: str, что: str, *строки) -> str:
+    return "\n".join([f"{знак} <b>{что}</b>", *(x for x in строки if x)])
+
+
+ЗВОНИТЕ = "\n\n<b>Не пишите — позвоните.</b>"
+
+
 def text(doc: dict) -> str:
     """Сообщение запроса. После решения — то же, с ответом вместо кнопок."""
-    a, e = doc.get("ask") or {}, html.escape
-    строки = ["🎮 <b>Просит снять режим тетриса</b>",
-              " · ".join(x for x in (e(doc["_id"]), e(" ".join(_place(doc)).strip())) if x),
-              f"В режиме с {_hm(doc.get('at'))}"]
+    a = doc.get("ask") or {}
+    т = _msg("🎮", f"{_e(doc['_id'])} просит снять режим тетриса",
+             _line(" ".join(_place(doc)).strip(), f"в режиме с {_hm(doc.get('at'))}"))
     if a.get("status") in ("ok", "no"):
-        строки += ["", ("🟢 <b>Режим снят</b>" if a["status"] == "ok" else "🎮 <b>Оставлен в режиме</b>")
-                   + f" · {e(str(a.get('by') or ''))} · {_hm(a.get('decided_at'))}"]
-    return "\n".join(строки)
+        т += "\n\n" + ("🟢 <b>Режим снят</b>" if a["status"] == "ok" else "🎮 <b>Оставлен в режиме</b>") \
+            + " · " + _line(a.get("by"), _hm(a.get("decided_at")))
+    return т
+
+
+def text_in(name: str, где: str, когда: str, кто: str = "", заказов: int | None = None) -> str:
+    """Водитель в режиме: спрятался сам — с числом заказов в работе, ввели — с тем, кто ввёл."""
+    return _msg("🆘", f"{_e(name)}: режим тетриса включён", _line(где, кто or "водитель", когда),
+                "" if заказов is None else f"Заказов в работе: {заказов}") + ЗВОНИТЕ
+
+
+def text_out(name: str, где: str, когда: str, кто: str) -> str:
+    return _msg("🟢", f"{_e(name)}: режим тетриса снят", _line(где, кто, когда))
+
+
+def text_oper(name: str, on: bool, районы: list, когда: str, заказов: int = 0) -> str:
+    """Скрытый режим оператора: слово другое, чем у водителя, — и дело другое."""
+    return _msg("🫥" if on else "🟢", f"{_e(name)}: скрытый режим {'включён' if on else 'снят'}",
+                _line(", ".join(районы), когда),
+                "Заказы пока у ближайшего оператора" if on else f"Вернули заказов: {заказов}") + (ЗВОНИТЕ if on else "")
+
+
+async def tell_star(kind: str, т: str, где: str, кто: str = "") -> None:
+    """Сообщение в STAR: в бот — как написано, в «Алерты» и архив — без разметки."""
+    from owner_routes import notify_owners_force
+    await notify_owners_force("operator.hidden" if kind.startswith("oper") else "driver.panic", т, parse_mode="HTML",
+                              keep=_plain(т), meta={"mode": kind, "where": где, "by": кто})
+
+
+# ── что видят экраны ────────────────────────────────────────────────────────
+def mode(doc: dict | None) -> dict:
+    """Режим водителя одной записью — её получают и локатор, и просьбы, и ответ на решение.
+
+    rev растёт с каждой переменой: пришло меньшее число — ответ опоздал. period —
+    ключ включения, req — ключ просьбы, которая ждёт; None — этого точно нет."""
+    d, a = doc or {}, (doc or {}).get("ask") or {}
+    on, ждёт = bool(d.get("on")), waiting(d)
+    return {"rev": int(d.get("rev") or 0), "period": _pid(d) if on else None, "req": a["id"] if ждёт else None,
+            "since": str(d.get("at") or "") if on else "", "asked": str(a.get("at") or "") if ждёт else "",
+            "by": str(d.get("by") or "") if on else ""}
+
+
+def _pid(doc: dict) -> str:
+    return str(doc.get("pid") or doc.get("at") or doc["_id"])
+
+
+def _mins(iso) -> int:
+    """Сколько минут просьба ждёт — по часам сервера: телефонам в этом не верим."""
+    try:
+        return max(0, int((datetime.now(timezone.utc) - datetime.fromisoformat(str(iso))).total_seconds() // 60))
+    except (TypeError, ValueError):
+        return 0
 
 
 async def open_list(only_test: bool = False) -> list:
@@ -77,19 +154,41 @@ async def open_list(only_test: bool = False) -> list:
             continue
         code, name = _place(d)
         out.append({"id": d["ask"]["id"], "driver": d["_id"], "code": code, "district_name": name,
-                    "at": d["ask"]["at"], "since": d.get("at") or "", "by": d.get("by") or ""})
+                    "at": d["ask"]["at"], "since": d.get("at") or "", "by": d.get("by") or "",
+                    "period": _pid(d), "rev": int(d.get("rev") or 0), "mins": _mins(d["ask"]["at"])})
     return out
 
 
+СВЕЖЕЕ = timedelta(minutes=2)            # столько ответ ещё нужен экрану, у которого карточка просьбы открыта
+
+
+async def closed_list(кто: str = "", only_test: bool = False) -> list:
+    """Ответы последних минут: экран, с которого карточка сейчас уйдёт, покажет, чем кончилось и кто решил."""
+    out = []
+    for d in await db.panic_decided((datetime.now(timezone.utc) - СВЕЖЕЕ).isoformat()):
+        if only_test and not staff.is_test_driver(d["_id"]):
+            continue
+        a = d["ask"]
+        out.append({"id": a["id"], "driver": d["_id"], "period": _pid(d), "lifted": a["status"] == "ok",
+                    "by": a.get("by") or "", "at": a.get("decided_at") or "", "mine": bool(кто) and a.get("by") == кто})
+    return out
+
+
+async def board(кто: str = "", only_test: bool = False) -> dict:
+    """Просьбы целиком: кто ждёт и чем кончились последние — одним ответом."""
+    return {"open": await open_list(only_test), "closed": await closed_list(кто, only_test)}
+
+
 # ── запрос ──────────────────────────────────────────────────────────────────
-async def ask(name: str, press: str = "") -> bool:
+async def ask(name: str, press: str = "", pid: str = "") -> bool:
     """Водитель просит. Ответ — ждёт ли запрос решения: по нему у него горит точка.
 
     Второй раз не рассылаем ни повтор того же нажатия (страница не услышала
-    ответа), ни новое нажатие, пока прошлый запрос ждёт."""
+    ответа), ни новое нажатие, пока прошлый запрос ждёт. pid — в каком включении
+    он просит: режим сняли и включили заново — та просьба кончилась вместе с ним."""
     новый = {"id": secrets.token_hex(6), "at": datetime.now(timezone.utc).isoformat(),
              "status": "open", **({"press": press} if press else {})}
-    if await db.panic_ask(name, новый):
+    if await db.panic_ask(name, новый, pid):
         log.warning(f"[tetris] {name} просит снять режим")
         op_route._bg(_tell(новый["id"]))        # ответ водителю телеграма не ждёт: запрос уже в панелях
     return waiting(await db.panic_get(name))
@@ -128,7 +227,8 @@ async def _tell(rid: str) -> None:
 
     msgs = [m for m in await asyncio.gather(*(послать(*x) for x in кому if _token(x[0]))) if m]
     try:
-        await db.insert_notification("driver.panic", f"{doc['_id']} просит снять режим тетриса")
+        await db.insert_notification("driver.panic", f"{doc['_id']} просит снять режим тетриса",
+                                     meta={"mode": "ask", "where": " ".join(_place(doc)).strip()})
     except Exception as e:                       # noqa: BLE001
         log.error(f"[tetris] в ленту не записано: {e}")
     doc = await db.panic_ask_msgs(rid, msgs)
@@ -160,14 +260,14 @@ async def decide(rid: str, ok: bool, кто: str) -> tuple:
     op_route._bg(_close(doc))
     if ok:
         from operator_routes import _drv_after
-        op_route._bg(_drv_after(doc["_id"], False, кто, "", at))
+        op_route._bg(_drv_after(doc["_id"], False, кто, at))
     return True, doc
 
 
-async def lift(name: str, кто: str) -> bool:
+async def lift(name: str, кто: str, pid: str = "") -> bool:
     """Режим снимают с карточки водителя. Он просил — это и есть ответ на запрос."""
     doc = await db.panic_get(name)
-    return waiting(doc) and (await decide(doc["ask"]["id"], True, кто))[0]
+    return waiting(doc) and (not pid or pid == _pid(doc)) and (await decide(doc["ask"]["id"], True, кто))[0]
 
 
 def decided(doc: dict | None) -> dict:
@@ -175,6 +275,14 @@ def decided(doc: dict | None) -> dict:
     a, снят = (doc or {}).get("ask") or {}, not (doc or {}).get("on")
     # оставил один, а снял потом другой, с карточки водителя: имя первого тут соврало бы
     return {"error": "decided", "by": "" if снят and a.get("status") != "ok" else a.get("by") or "", "lifted": снят}
+
+
+async def answer(rid: str, ok: bool, кто: str, only_test: bool = False) -> tuple:
+    """Решение из приложения: (принято, ответ странице). В ответе — просьбы как они стали и запись режима:
+    страница перерисовывает их сразу, не дожидаясь своего опроса."""
+    принято, doc = await decide(rid, ok, кто)
+    return принято, {**({"ok": True} if принято else decided(doc)),
+                     **({"driver": doc["_id"], "mode": mode(doc)} if doc else {}), "tetris": await board(кто, only_test)}
 
 
 async def pressed(q, можно: bool) -> None:

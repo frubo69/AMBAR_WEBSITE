@@ -72,7 +72,7 @@ TITLES = {
     "orders.edited":         "Заказ изменён",
     "orders.backfilled":     "Заказ внесён задним числом",
     "orders.opFail":         "Сбой у оператора",
-    "driver.panic":          "Экстренная ситуация у водителя",
+    "driver.panic":          "Режим тетриса у водителя",
     "ops.officeEmpty":       "Точка без людей",
     "support.complaint":     "Жалоба клиента",
     "support.escalation":    "Эскалация в поддержке",

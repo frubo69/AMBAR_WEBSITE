@@ -1,0 +1,203 @@
+/* AMBAR · вход в режим и игра (ambar-play.js). Всё внутри .ambar-play. */
+.ambar-play{position:absolute;inset:0;pointer-events:auto;isolation:isolate;overflow:hidden;background:#08090b;--slow:1;color:#eeebf3;font:500 14px/1.36 Manrope,system-ui,sans-serif;letter-spacing:-.016em;user-select:none;-webkit-user-select:none}
+.ambar-play[hidden]{display:none!important}
+.ambar-play .tt-device{container-type:size;position:absolute;top:0;left:0;transform-origin:0 0}
+.ambar-play *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.ambar-play [hidden]{display:none!important}
+.ambar-play button,.ambar-play select{font:inherit;padding:0;border:none;cursor:pointer;color:inherit;letter-spacing:inherit}
+.ambar-play button{transition:filter .14s}
+.ambar-play button:disabled{cursor:default}
+.ambar-play button:active:not(:disabled){filter:brightness(.93)}
+.ambar-play button:focus-visible,.ambar-play [tabindex]:focus-visible,.ambar-play select:focus-visible{outline:2px solid #72ccff;outline-offset:2px}
+.ambar-play svg{height:23px;width:23px;display:block;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linejoin:round;stroke-linecap:round;flex:none}
+.ambar-play .tt-game{position:absolute;inset:0;background:#031326;color:white;font-family:ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none;font-variant-numeric:tabular-nums}
+.ambar-play .tt-game button{font-family:inherit;touch-action:none}
+.ambar-play .tt-sky,.ambar-play .tt-playfield,.ambar-play .tt-scenes{position:absolute;inset:0;width:100%;height:100%}
+.ambar-play .tt-sky{transition:filter calc(.6s * var(--slow)) ease}
+.ambar-play .tt-scenes{pointer-events:none}
+.ambar-play .tt-mark{position:absolute;padding:0;background:none;z-index:3;border:none;transform-origin:center;transition:scale .1s ease;outline-offset:5px}
+.ambar-play .tt-mark.tt-held{scale:.97}
+.ambar-play .tt-logo,.ambar-play .tt-jewel{position:absolute;pointer-events:none;top:0;left:0;transform-origin:top left}
+.ambar-play .tt-jewel{width:7px;height:7px;border-radius:2px;background:var(--dim);transition:background calc(200ms * var(--slow)),box-shadow calc(200ms * var(--slow))}
+.ambar-play .tt-jewel.tt-on{background:#dffbff;box-shadow:0 0 7px 2px #80efffbe}
+.ambar-play .tt-field{position:absolute;background:linear-gradient(#050824,#0a1232 72%,#0b1230);overflow:hidden;border-radius:11px;box-shadow:0 0 0 2px #181849,0 0 0 4px var(--rim),0 0 0 6px #090c258a,0 0 28px -5px var(--shine),inset 0 6px 21px #010315}
+.ambar-play .tt-grid{width:100%;height:100%;display:block;touch-action:none}
+.ambar-play .tt-stat{position:absolute;display:flex;align-items:center;justify-content:center;gap:3px;flex-direction:column;line-height:1.07}
+.ambar-play .tt-stat small{font-size:12px;letter-spacing:.02em;font-weight:600;color:#c2deef}
+.ambar-play .tt-stat b{font-size:19px;font-weight:760;letter-spacing:-.03em;white-space:nowrap}
+.ambar-play .tt-stat:first-child b{font-size:25px}
+.ambar-play .tt-next{position:absolute;border-radius:15px;box-shadow:0 1px 0 #cdeaff3b,inset 0 3px 5px #0004;background:#090a2b9c}
+.ambar-play .tt-key,.ambar-play .tt-pause{display:grid;place-items:center;position:absolute;color:#fff;border:none;background:linear-gradient(#ffffff1f,#ffffff03),var(--key);border-radius:20px;box-shadow:inset 0 1px 1px #fff8,inset 0 -5px 1px #08062359,0 4px 9px #0003;transition:transform 90ms}
+.ambar-play .tt-key svg{width:35px;height:35px;stroke-width:2.6;filter:drop-shadow(0 2px 2px #00134466)}
+.ambar-play .tt-key[data-key="turn"]{background:linear-gradient(145deg,#ffffff29,#fff0),var(--secondary)}
+.ambar-play .tt-key[data-key="down"]{background:linear-gradient(145deg,#ffffff20,#fff0),var(--third)}
+.ambar-play .tt-pause{border-radius:50%}
+.ambar-play .tt-key:active,.ambar-play .tt-pause:active,.ambar-play .tt-key.tt-pressed{transform:translateY(2px);transition:none;box-shadow:inset 0 2px 8px #03132d9c;filter:brightness(1.15)}
+.ambar-play .tt-stop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:11px;background:linear-gradient(#080d29b8,#080d29f5 50%,#080d29bb)}
+.ambar-play .tt-stop h2{font:800 clamp(21px,6.1cqw,34px)/1.2 ui-rounded,system-ui,sans-serif;margin:0 0 9px;letter-spacing:-.04em}
+.ambar-play .tt-stop b{font-size:40px;line-height:1}
+.ambar-play .tt-stop div{font-size:16px;margin-bottom:13px;font-weight:650}
+.ambar-play .tt-stop button{width:min(84%,244px);height:50px;border-radius:17px;font-size:17px;font-weight:700;background:var(--rim);color:#08132d;box-shadow:inset 0 2px 1px #fff8,inset 0 -4px #110b3025}
+.ambar-play .tt-game[data-world=oper] .tt-stop button{background:#7bd8ff}
+.ambar-play .tt-stop button+button{color:white!important;background:var(--key)!important}
+.ambar-play .tt-slide{position:absolute;box-shadow:0 2px 0 #fff3,inset 0 2px 6px #0008,0 0 0 1px #83caff45;touch-action:none;overflow:hidden;border-radius:88px;color:#fff;background:#07132c;display:flex;align-items:center;justify-content:center;cursor:grab;font-size:18px;font-weight:750;isolation:isolate}
+.ambar-play .tt-slide:active{cursor:grabbing}
+.ambar-play .tt-progress{position:absolute;inset:0;background:var(--key);transform-origin:left;border-radius:inherit;z-index:-1}
+.ambar-play .tt-knob{position:absolute;top:5px;bottom:5px;left:5px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:linear-gradient(#fff,#d5f7ff);color:#08142a;box-shadow:0 2px 6px #0004,inset 0 -3px 2px #087abc32}
+.ambar-play .tt-knob svg{width:29px;height:29px}
+
+.ambar-play .tt-reduce *{transition-duration:0ms!important;animation-duration:0ms!important}
+.ambar-play .tt-reduce .tt-jewel{transition-duration:200ms!important}
+
+/* Включение режима. Фон целиком закрывает рабочий экран. */
+.ambar-play .tt-entry{
+ position:absolute;inset:0;z-index:5;isolation:isolate;overflow:hidden;
+ touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+ --signal:#ff665f;--tint:255 76 68;--ink:#ff453a;--base:#08090b;
+ --panel-light:224 232 255;--well:39 40 45;
+ --relax:cubic-bezier(.22,.85,.23,1);
+ font-family:-apple-system,BlinkMacSystemFont,system-ui,"Helvetica Neue",Manrope,sans-serif;
+ font-weight:400;-webkit-font-smoothing:antialiased;font-optical-sizing:auto;
+ letter-spacing:normal;color:#f7f7f9;text-align:center;
+ background:
+  radial-gradient(ellipse 290px 240px at 50% var(--head-y),rgb(var(--tint)/.044),transparent 80%),
+  radial-gradient(ellipse 500px 430px at 16% var(--rail-y),rgb(var(--panel-light)/.052),transparent 78%),
+  linear-gradient(166deg,#ffffff06,transparent 58%),var(--base);
+}
+.ambar-play .tt-entry[data-role=star]{--signal:#f2d198;--tint:241 187 101;--base:#07070b;--ink:#332512;--well:39 39 44}
+.ambar-play .tt-notice{position:absolute;left:0;width:100%;pointer-events:none}
+.ambar-play .tt-notice h2{
+ margin:18px 0 0;font:inherit;font-size:24px;line-height:30px;font-weight:600;letter-spacing:-.022em;
+}
+.ambar-play .tt-notice p{
+ margin:8px auto 0;width:310px;max-width:89%;font-size:15px;line-height:21px;
+ letter-spacing:-.012em;color:#b1b1ba;text-wrap:balance;
+}
+.ambar-play .tt-notice strong{color:#ebebef;font-weight:550}
+
+/* Направленный свет на кромке и отражение в нижней части стекла. */
+.ambar-play .tt-entry :is(.tt-notice i,.tt-launch,.tt-quit i){
+ --film:var(--well);--light:var(--panel-light);
+ isolation:isolate;border-radius:99px;
+ background:
+  radial-gradient(90% 87% at 20% 0%,rgb(var(--light)/.106),transparent 63%),
+  radial-gradient(75% 69% at 87% 108%,rgb(var(--light)/.085),transparent 70%),
+  linear-gradient(180deg,#ffffff0c,transparent 48%,#ffffff07),rgb(var(--film)/.64);
+ box-shadow:inset 0 1px 2px #ffffff20,inset 0 -3px 6px -4px rgb(var(--light)/.34),
+  inset 0 0 9px #ffffff09,0 3px 7px #0003,0 12px 28px -8px #0008;
+ -webkit-backdrop-filter:blur(20px) saturate(155%);backdrop-filter:blur(20px) saturate(155%);
+}
+.ambar-play .tt-entry :is(.tt-notice i,.tt-launch,.tt-quit i)::before{
+ content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+ padding:1px;border-radius:inherit;
+ background:conic-gradient(from 316deg,#ffffffae, rgb(var(--light)/.28) 14%,#ffffff13 31%,rgb(var(--light)/.55) 49%,#ffffff2b 61%,#ffffff17 79%,#ffffffae);
+ -webkit-mask:linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
+ -webkit-mask-composite:xor;mask-composite:exclude;
+}
+.ambar-play .tt-entry :is(.tt-notice i,.tt-quit i){
+ position:relative;display:grid;place-items:center;width:62px;height:62px;margin:auto;
+}
+.ambar-play .tt-entry .tt-notice i{
+ --film:var(--tint);--light:var(--tint);
+ color:var(--signal);
+ background:
+  radial-gradient(80% 75% at 25% -4%,#ffffff1c,transparent 68%),
+  radial-gradient(78% 79% at 67% 106%,rgb(var(--tint)/.18),transparent 65%),
+  linear-gradient(155deg,rgb(var(--tint)/.18),rgb(var(--tint)/.09));
+ box-shadow:inset 0 0 9px rgb(var(--tint)/.19),inset 0 1px 2px #ffffff23,
+  0 6px 18px -3px #0005,0 1px 36px rgb(var(--tint)/.072);
+}
+.ambar-play .tt-entry .tt-notice i::before{
+ background:conic-gradient(from 325deg,#fffc,rgb(var(--tint)/.52) 13%,rgb(var(--tint)/.24) 31%,rgb(var(--tint)/.75) 47%,#ffffff54 55%,rgb(var(--tint)/.2) 76%,#fffc)
+}
+.ambar-play .tt-notice i svg{width:29px;height:29px;stroke-width:1.75;filter:drop-shadow(0 1px 2px #10030438)}
+.ambar-play .tt-entry .tt-launch{
+ font-size:17px;font-weight:500;line-height:23px;letter-spacing:-.016em;padding-left:52px;color:#eeeef2;
+}
+.ambar-play .tt-entry .tt-launch::before{
+ background:radial-gradient(76px 24px at 10% 0%,#ffffffbd,transparent),
+ radial-gradient(96px 24px at 92% 102%,#ffffff70,transparent),
+ linear-gradient(164deg,#ffffff53,#ffffff1a 52%,#ffffff40);
+}
+.ambar-play .tt-entry .tt-launch::after{
+ content:"";position:absolute;inset:0;z-index:1;pointer-events:none;border-radius:inherit;
+
+ background:radial-gradient(76px 13px at var(--rim-x,34px) 0%,#ffffff52,transparent),
+ radial-gradient(59px 8px at var(--rim-x,34px) 100%,#ffffff3d,transparent);
+ box-shadow:inset 0 0 0 1px #ffffff1f,inset 0 2px 6px -3px #ffffff40;opacity:0;
+ transition:opacity calc(.18s * var(--slow)) ease;
+}
+.ambar-play .tt-entry .tt-launch.tt-tracking::after{opacity:1}
+.ambar-play .tt-entry .tt-progress{
+ background:radial-gradient(90px 70px at calc(100% - 34px) 57%,rgb(var(--tint)/.40),transparent),
+ linear-gradient(90deg,rgb(var(--tint)/.12),rgb(var(--tint)/.28));
+ -webkit-mask-image:linear-gradient(90deg,black calc(100% - 63px),transparent calc(100% - 14px));
+ mask-image:linear-gradient(90deg,black calc(100% - 63px),transparent calc(100% - 14px));
+ box-shadow:inset 0 -1px 5px -2px rgb(var(--tint)/.22);
+}
+.ambar-play .tt-entry .tt-launch span{
+ background:linear-gradient(105deg,#babac1 38%,#ffffff 50%,#babac1 62%) 100% 0 / 300% 100% no-repeat;
+ color:transparent;-webkit-background-clip:text;background-clip:text;pointer-events:none;
+}
+.ambar-play .tt-device:not(.tt-reduce) .tt-launch[data-moved="0"]:not(.tt-tracking) span{
+ animation:ambar-play-glint calc(2.6s * var(--slow)) ease-in-out 2;
+}
+@keyframes ambar-play-glint{0%,12%{background-position:100% 0}76%,100%{background-position:0 0}}
+
+
+/* Перемещается сама ручка, под пальцем меняется только её поверхность. */
+.ambar-play .tt-entry .tt-knob{
+ background:none;color:var(--ink);box-shadow:none;
+ --rise:calc(180ms * var(--slow)) var(--relax);
+}
+.ambar-play .tt-launch .tt-knob::before,.ambar-play .tt-launch .tt-knob::after{
+ content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+ transition:transform var(--rise),opacity var(--rise);
+}
+.ambar-play .tt-launch .tt-knob::before{
+ background:radial-gradient(80% 75% at 29% 15%,#fff 7%,#fafafc 53%,#eaebef 96%);
+ box-shadow:inset 0 1px 1px #fff,inset 0 -2px 3px #fff,0 1px 3px #0005,0 4px 11px #0005;
+}
+.ambar-play .tt-launch .tt-knob::after{
+ background:radial-gradient(ellipse 52% 32% at var(--specular,30%) 8%,#fff9,transparent),
+ radial-gradient(63% 34% at 64% 98%,#fff9,transparent 90%);
+ box-shadow:inset 0 0 0 1px #fff9,inset 0 0 5px 1px #fffa;opacity:.5;
+}
+.ambar-play .tt-launch .tt-knob svg{
+ position:relative;z-index:1;width:27px;height:27px;stroke-width:2;
+ transition:transform var(--rise);pointer-events:none;
+}
+.ambar-play .tt-launch.tt-tracking .tt-knob::before{opacity:.80}
+.ambar-play .tt-launch.tt-tracking .tt-knob::after{opacity:1}
+.ambar-play .tt-device:not(.tt-reduce) .tt-launch.tt-tracking .tt-knob::before,
+.ambar-play .tt-device:not(.tt-reduce) .tt-launch.tt-tracking .tt-knob::after{
+ transform:scale(1.055);transition-duration:calc(130ms * var(--slow));
+}
+.ambar-play .tt-device:not(.tt-reduce) .tt-launch.tt-tracking .tt-knob svg{transform:scale(.955)}
+.ambar-play .tt-device:not(.tt-reduce) .tt-launch.tt-tracking[data-done="1"] .tt-knob svg{transform:scale(1.04)}
+.ambar-play .tt-entry .tt-quit{
+ position:absolute;bottom:40px;left:calc(50% - 48px);display:grid;justify-items:center;gap:11px;width:96px;
+ font-size:15px;font-weight:450;line-height:21px;background:none;border:0;
+ letter-spacing:-.012em;color:#eeeeF2;touch-action:manipulation;
+}
+.ambar-play .tt-entry .tt-quit i{transition:transform calc(220ms * var(--slow)) var(--relax)}
+.ambar-play .tt-entry .tt-quit i::after{
+ content:"";position:absolute;inset:0;background:#ffffff1a;border-radius:inherit;
+ opacity:0;transition:opacity calc(180ms * var(--slow)) ease;
+}
+.ambar-play .tt-entry .tt-quit svg{width:26px;height:26px;stroke-width:2.1}
+.ambar-play .tt-entry .tt-quit:active{filter:none}
+.ambar-play .tt-entry .tt-quit:active i::after{opacity:1;transition-duration:80ms}
+.ambar-play .tt-device:not(.tt-reduce) .tt-quit:active i{transform:scale(.95);transition-duration:90ms}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ .ambar-play .tt-entry :is(.tt-notice i,.tt-launch,.tt-quit i){
+  -webkit-backdrop-filter:none;backdrop-filter:none;background:#2c2c30;
+ }
+ .ambar-play .tt-entry .tt-launch span{background:none;color:#f5f5fa}
+ .ambar-play .tt-entry .tt-knob::before{opacity:1}
+ .ambar-play .tt-notice p{color:#d8d8dc}
+}
+
+.ambar-play .tt-device .tt-game,.ambar-play .tt-device .tt-entry{overflow:visible}
+.ambar-play .tt-device .tt-sky{top:var(--art-top);left:var(--art-left);width:var(--art-width);height:var(--art-height)}
+.ambar-play .tt-device .tt-entry::before{content:'';position:absolute;top:var(--art-top);left:var(--art-left);width:var(--art-width);height:var(--art-height);z-index:-2;background:inherit;background-position:50% 50%}

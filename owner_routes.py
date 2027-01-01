@@ -1168,9 +1168,9 @@ async def handle_where(request):
             if is_dev:
                 # Планшет и должен лежать на месте: правило «два часа без
                 # движения» — про людей.
-                r.update({"device": True, "district": "devices", "code": code, "name": "",
+                r.update({"device": True, "district": "devices", "code": code, "name": "", "mode": None,
                           "gcode": "", "gname": "Устройства", "orders": 0, "done": 0,
-                          "lost": False, "still": None,
+                          "lost": False, "still": None, "since": "",
                           # У планшета бывает и точка из панели без трансляции.
                           "online": bool(r.get("stream") or r.get("live"))})
                 devs.append(r)
@@ -1179,7 +1179,7 @@ async def handle_where(request):
                 # Пропал он, только если телефон два часа не присылает точку.
                 # В сети — трансляция или свежая точка из панели: старший
                 # работает с открытой панелью и без трансляции.
-                r.update({"senior": True, "district": "senior", "code": code,
+                r.update({"senior": True, "district": "senior", "code": code, "mode": None,
                           "name": "", "orders": 0, "done": 0, "lost": False,
                           "online": bool(r.get("stream") or r.get("live"))})
                 rows.append(r)
@@ -1213,7 +1213,8 @@ async def handle_where_route(request):
     who — как в списке: имя водителя, STAR или метка устройства. Заказы для
     подписей — только у водителя: доставленные им в этот день с координатами."""
     import config_staff as staff
-    import geo_watch, route_stops
+    import geo_watch
+    import operator_routes as pos
     who = (request.query.get("who") or "").strip()
     day = (request.query.get("day") or "").strip()
     if not who:
@@ -1226,47 +1227,8 @@ async def handle_where_route(request):
     elif who in staff.DEVICE_IDS:
         key, orders = geo_watch.DEVICE_PREFIX + who, []
     else:
-        key = who
-        orders = []
-        try:
-            for o in (await db.orders_from(_bizday.since_utc(day))).values():
-                if (o.get("driver") or "").strip() != who or o.get("status") != "delivered":
-                    continue
-                if _order_day(o) != day:
-                    continue
-                if not (o.get("location") or {}).get("lat"):
-                    continue
-                orders.append({"order_id": o.get("order_id"), "location": o.get("location"),
-                               "address": o.get("address", ""),
-                               "delivered_at": o.get("delivered_at") or "", "timestamp": o.get("timestamp", "")})
-        except Exception as e:                   # noqa: BLE001
-            log.warning(f"[where] заказы для маршрута {who}: {e}")
-    try:
-        pts = await db.driver_track(key, day)
-    except Exception as e:                       # noqa: BLE001
-        log.warning(f"[where] маршрут {who} за {day}: {e}")
-        pts = []
-    today = _biz_day_start(datetime.now(DUBAI_TZ)).date().isoformat()
-    now = datetime.now(timezone.utc)
-    out = route_stops.build(pts, orders, now=now, today=(day == today))
-    out.update({"who": who, "day": day, "today": day == today})
-    # «Что сейчас» — по геопозиции, а не по возрасту точки (владелец, 19 сен
-    # 2026): трансляция идёт — он в сети, давно нет точки — значит стоит (айфон
-    # на месте молчит); выключена — так и говорим, с минутой выключения.
-    if day == today and isinstance(out.get("end"), dict):
-        try:
-            import operator_routes as _pos
-            r = next(iter(await db.driver_pos_all([key])), None) or {}
-            until = _pos._dt_utc(r.get("until"))
-            stopped = _pos._dt_utc(r.get("stopped_at"))
-            online = bool(until and until > now)
-            out["end"]["online"] = online
-            out["end"]["off_at"] = (stopped.isoformat() if stopped and not online
-                                    and stopped >= _biz_day_start(datetime.now(DUBAI_TZ)).astimezone(timezone.utc)
-                                    else "")
-        except Exception as e:                   # noqa: BLE001
-            log.warning(f"[where] геопозиция для маршрута {who}: {e}")
-    return web.json_response(out, headers=CORS_HEADERS)
+        key, orders = who, await pos.route_orders(who, day)
+    return web.json_response({**await pos.route_day(key, day, orders), "who": who}, headers=CORS_HEADERS)
 
 
 def _star_who(request) -> str:
@@ -1298,10 +1260,8 @@ async def handle_where_panic(request):
     if name not in set(staff_mod.driver_names()):
         return web.json_response({"error": "unknown_driver"}, status=400,
                                  headers=CORS_HEADERS)
-    on = bool(body.get("on"))
-    await pos.drv_panic(name, on, _star_who(request), "панели")
-    return web.json_response({"ok": True, "driver": name, "panic": on},
-                             headers=CORS_HEADERS)
+    ответ, код = await pos.drv_command(name, body, _star_who(request))
+    return web.json_response(ответ, status=код, headers=CORS_HEADERS)
 
 
 @require_owner
@@ -1312,9 +1272,8 @@ async def handle_tetris(request):
         body = await request.json()
     except Exception:
         body = {}
-    принято, doc = await tetris_req.decide(str(body.get("id") or ""), bool(body.get("ok")), _star_who(request))
-    return web.json_response({"ok": True} if принято else tetris_req.decided(doc),
-                             status=200 if принято else 409, headers=CORS_HEADERS)
+    принято, ответ = await tetris_req.answer(str(body.get("id") or ""), bool(body.get("ok")), _star_who(request))
+    return web.json_response(ответ, status=200 if принято else 409, headers=CORS_HEADERS)
 
 
 @require_owner
@@ -3044,16 +3003,19 @@ async def car_intake_tell(me: dict, car: dict, km: int, iid: str, why: str = "",
 
 
 async def notify_owners_force(event_key: str, text: str, parse_mode: str = "Markdown",
-                              test: bool = False, reply_markup=None) -> None:
+                              test: bool = False, reply_markup=None, keep: str = "",
+                              meta: dict | None = None) -> None:
     """Send to EVERY owner/manager, bypassing prefs + quiet hours — for critical
     alerts (crypto-paid orders, order edits) that must always be seen.
     test=True — событие по тест-заказу: только тестерам, мимо архива.
-    reply_markup — кнопка под сообщением (мини-апп на нужном экране)."""
+    reply_markup — кнопка под сообщением (мини-апп на нужном экране).
+    keep — что оставить в «Алертах» и архиве, когда сообщение размечено не так,
+    как они читают; meta — подсказка панели, как у notify_owners."""
     if test:
         await _notify_testers(event_key, text, parse_mode)
         return
     try:
-        await db.insert_notification(event_key, text)
+        await db.insert_notification(event_key, keep or text, meta=meta)
     except Exception as e:
         log.error(f"[owner-notif] persist {event_key} failed: {e}")
     if not OWNER_BOT_TOKEN:
@@ -6592,13 +6554,14 @@ async def handle_checklist(request):
     # Водитель просит снять режим тетриса (владелец, 31 дек 2026): сам он выйти не
     # может, и строка горит с минуты запроса. Ответ — на ней же, нажатие ведёт на
     # карточку водителя в локаторе. По строке на запрос: у каждого своё решение.
+    # Не прочитались — страница оставит те, что уже показала (режим: null).
     try:
         import tetris_req
-        просят = await tetris_req.open_list()
+        режим = await tetris_req.board(_star_who(request))
     except Exception as e:                       # noqa: BLE001
         log.warning(f"[chk] запросы снять режим тетриса не прочитаны: {e}")
-        просят = []
-    for x in просят:
+        режим = None
+    for x in (режим or {}).get("open") or []:
         at = _geo_dt(x["at"]).astimezone(DUBAI_TZ)
         row = _chk_row("tetris", "Снять режим тетриса",
                        " · ".join(s for s in (x["driver"], x["code"], f"просит с {at.strftime('%H:%M')}") if s),
@@ -6971,7 +6934,7 @@ async def handle_checklist(request):
               for k in ("late", "now", "soon", "done")}
     return web.json_response({
         "now": now.isoformat(), "time": now.strftime("%H:%M"), "day": day,
-        "rows": rows, "counts": counts,
+        "rows": rows, "counts": counts, "tetris": режим,
         # Состояние заявки для плашек-действий на строке (11 окт 2026) — той
         # заявки, о которой строка. order_mark_day — под каким днём лежат её
         # отметки (день её закупки): туда страница и шлёт «Отправил в магазин»,

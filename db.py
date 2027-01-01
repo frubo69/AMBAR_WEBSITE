@@ -4641,7 +4641,7 @@ def writeoff_comp_parts(doc: dict | None) -> list:
             for x in (comp.get("split") or [{"who": comp.get("who"), "amount": comp.get("amount")}])]
 
 
-async def writeoff_comp_drop(wid: str, who: str) -> tuple:
+async def writeoff_comp_drop(wid: str, who: str, seen: int | None = None) -> tuple:
     """Снять удержание по списанию с одного человека — остальным их доли
     остаются (владелец, 21 дек 2026: «в любом из этих мест можно было снимать
     штраф или удержание с человека»).
@@ -4654,7 +4654,9 @@ async def writeoff_comp_drop(wid: str, who: str) -> tuple:
 
     Возвращает (списание после, снятая доля). Доли этого человека нет (сняли
     секундой раньше, нажали второй раз) — списание как есть и None: повтор
-    ничего не меняет. Списания нет или оно не согласовано — (None, None)."""
+    ничего не меняет. Списания нет или оно не согласовано — (None, None).
+    seen — доля, которую видел нажавший: теперь она другая (раскладку успели
+    переписать) — списание как есть и False, снимать не ту сумму не берёмся."""
     db = _db_or_none()
     who = str(who or "").strip()
     if db is None or not wid or not who: return None, None
@@ -4668,6 +4670,8 @@ async def writeoff_comp_drop(wid: str, who: str) -> tuple:
         mine = [x for x in parts if x["who"] == who]
         if not mine:
             return doc, None
+        if seen is not None and sum(x["amount"] for x in mine) != seen:
+            return doc, False
         rest = [x for x in parts if x["who"] != who]
         if rest:
             new = {k: v for k, v in comp.items() if k != "split"}
@@ -8249,9 +8253,11 @@ async def fin_day_set(day: str, fields: dict, unset: list | None = None) -> None
 
 
 async def fin_entries_get(day_from: str, day_to: str) -> list:
+    """Записи книги за дни. Без снимков расчёта (sheet — pay_sheet): они лежат в выплатах зарплат и нужны
+    только ведомости месяца, а та читает свои выплаты сама (fin_entries_where)."""
     d = _db_or_none()
     if d is None: return []
-    cur = d.fin_entries.find({"day": {"$gte": day_from, "$lte": day_to}}).sort("at", 1)
+    cur = d.fin_entries.find({"day": {"$gte": day_from, "$lte": day_to}}, {"sheet": 0}).sort("at", 1)
     return await cur.to_list(length=2000)
 
 
@@ -8650,6 +8656,15 @@ async def fin_pay_item_set(iid: str, fields: dict) -> bool:
     d = _db_or_none()
     if d is None: return False
     r = await d.fin_pay_items.update_one({"_id": iid}, {"$set": fields})
+    return bool(r.matched_count)
+
+
+async def fin_pay_item_swap(old: dict, fields: dict, keys: tuple) -> bool:
+    """Тот же пересмотр, но только поверх записи, какой её прочитали (old): хоть одно из полей keys с тех
+    пор другое — не меняет ничего и отвечает False. None в условии — это и «поля нет»."""
+    d = _db_or_none()
+    if d is None: return False
+    r = await d.fin_pay_items.update_one({"_id": old["_id"], **{k: old.get(k) for k in keys}}, {"$set": fields})
     return bool(r.matched_count)
 
 

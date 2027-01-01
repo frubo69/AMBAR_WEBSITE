@@ -151,7 +151,7 @@ async def база():
     await db.setting_set(cb.KEY, {"start_ts": int(datetime(2026, 10, 1, tzinfo=timezone.utc).timestamp() * 1000),
                                   "open_aed": 0, "rate": 3.5})
     await fin_start.set_day(СТАРТ, "тест")
-    await db.fin_month_set("2026-11", {"rp_open": 200000, "budget_carried": True})
+    await db.fin_month_set("2026-11", {"rp_open": 200000, "safe_b_open": 1000, "budget_carried": True})
     for s in СТАТЬИ:
         await db.fin_budget_set(dict(s))
     for n in (ВОД1, ВОД2, ВОД3):
@@ -190,11 +190,11 @@ async def набор(S):
     """Что лежит в базе до нажатий: списания (записью в базу тем же видом, каким их пишет db.writeoff_add),
     удержания по ним, штрафы, расходы и переводы — настоящими ручками."""
     ID = {}
-    t0 = datetime(2026, 12, 21, 6, 0, tzinfo=timezone.utc)
+    t0 = datetime.now(timezone.utc)                              # «Списания» — окно в 30 дней от настоящего «сейчас»
     for i, (k, day, kind, name, qty, by, own, state, comp) in enumerate(СПИСАНИЯ):
         ID[k] = await db.writeoff_add({"day": day, "kind": kind, "name": name, "item": "", "qty": qty, "by": by, "own": own,
                                        "district": РАЙОН, "district_code": "B3", "note": "", "state": state,
-                                       "at": t0 - timedelta(days=30 - i)})
+                                       "at": t0 - timedelta(days=20 - i)})
         if isinstance(comp, tuple):
             st, _ = await S.удержать(ID[k], {"who": comp[0], "amount": comp[1], "note": comp[2]})
             assert st == 200, (k, st)
@@ -378,8 +378,7 @@ def _до_точки(src, начало):
            "fbEntryInfo", "fbEntryAsk", "fbEntryDel",
            # страница записи
            "fbPenOn", "fbPenExit", "fbPenUi", "fbPenCur", "fbPenGo", "fbPenWhoCard", "fbPenAmtSec", "fbPenCmtSec", "fbPenCatOf",
-           "fbPenStale", "fbPenEdit", "fbPenReview", "fbPenEditHtml", "fbPenFoot", "fbPenRestore", "fbPenWoOff", "fbPenCancel",
-           "fbPenNb", "fbPenHistDay",
+           "fbPenStale", "fbPenEdit", "fbPenReview", "fbPenFoot", "fbPenNb", "fbPenHistDay", "fbMonthAdd", "fbReread", "navFlow", "pysTick", "pyrBody",
            # «Дисциплина»
            "fbDiscOpen", "fbDiscPaint", "fbDiscToggle", "fbDiscItem", "fbWorkDm", "fbWorkDay", "pluralize",
            # лента человека
@@ -391,7 +390,7 @@ def _до_точки(src, начало):
 СТРОКИ = ("const MONTHS_RU = ", "const MONTHS_GEN = ", "const FB_MV_TO = ", "const FB_MV_T = ", "const FB_PH_ST = ",
           "const PYR_HIST = ", "let DISC = null")
 # чего на прежней странице нет — пустышкой: пункты проваливаются, прогон не падает
-ПУСТЫШКИ = {"fbPenStale": "function fbPenStale(){}", "fbPenReview": "function fbPenReview(){}", "fbPenWoOff": "async function fbPenWoOff(){}",
+ПУСТЫШКИ = {"fbPenStale": "function fbPenStale(){}", "fbPenReview": "function fbPenReview(){}",
             "fbDiscItem": "function fbDiscItem(){}", "pysHistItem": "function pysHistItem(){}", "phvWoOff": "async function phvWoOff(){}",
             "fbHistMvRow": "function fbHistMvRow(){ return ''; }", "fbItemWoDel": "async function fbItemWoDel(){}"}
 
@@ -405,26 +404,15 @@ const strip = h => N(String(h == null ? '' : h).replace(/<[^>]*>/g, ' ')).replac
 const flush = async n => { for(let i = 0; i < (n || 6); i++) await new Promise(r => setImmediate(r)); };
 const settle = async () => { for(let i = 0; i < 40; i++){ await new Promise(r => setTimeout(r, 5)); if(!PENDING) break; } await flush(); };
 const TOAST = [], TEXT = {}, NAVS = [], SENT = [], ASKS = [];
-let ASKANS = [], PENDING = 0, HOLD = null, LEFT = {pyr: 0, pys: 0};
+let ASKANS = [], PENDING = 0, HOLD = null;
 let ACC_VIEW = 'finitems', ACC_BACK = null, CREW = {}, ACC_WO = null, SH_TAB = '';
-// ── маленький DOM: узлы по id, innerHTML строкой, классы набором ──
-function mkNode(id){
-  const cls = new Set();
-  const e = {id, _h: '', scrollTop: 0, hidden: false, className: '', textContent: '', dataset: {},
-    classList: {add: (...a) => a.forEach(x => cls.add(x)), remove: (...a) => a.forEach(x => cls.delete(x)), contains: x => cls.has(x),
-                toggle: (x, on) => { (on === undefined ? !cls.has(x) : on) ? cls.add(x) : cls.delete(x); }}};
-  Object.defineProperty(e, 'innerHTML', {get(){ return e._h; }, set(v){ e._h = String(v); }});
-  return e;
-}
-const EL = {}; ['accOv', 'accMid', 'accFoot', 'phv', 'phvCap', 'phvRej', 'phvActs', 'phvSt'].forEach(id => { EL[id] = mkNode(id); });
-const SALMAIN = {scrollTop: 0};
-const document = {
-  getElementById(id){ if(EL[id]) return EL[id]; return Object.values(EL).some(e => e._h.includes('id="' + id + '"')) ? mkNode(id) : null; },
-  querySelector(sel){
-    if(sel === '#accMid .dsc-mo') return EL.accMid._h.includes('dsc-mo') ? {} : null;
-    if(sel === '#ambar-salary-mobile .salary-main') return SALMAIN;
-    return null; },
-  contains: () => false, body: {}};
+// ── страница: живой DOM (live_dom.js) ──
+const {страница} = require(F.dom);
+const м = страница({тело: `<div id="accOv" class="show"><div id="accMid"></div><div id="accFoot"></div></div><div id="ambar-salary-mobile"><div class="salary-main"></div></div>
+  <div id="phv"><div id="phvCap"></div><div id="phvRej"></div><div id="phvActs"></div><div id="phvSt"></div></div>`});
+const document = м.doc, matchMedia = () => ({matches: true});
+const EL = {}; ['accOv', 'accMid', 'accFoot', 'phv', 'phvActs', 'phvSt'].forEach(id => { EL[id] = document.getElementById(id); });
+const SALMAIN = document.querySelector('.salary-main');
 // кнопки разметки и нажатие: onclick исполняется с dataset кнопки, запертая не нажимается
 function attrsOf(s){ const a = {}; String(s).replace(/([\w-]+)(?:="([^"]*)")?/g, (_, k, v) => { a[k] = v === undefined ? '' : v.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); return ''; }); return a; }
 // элементы разметки по имени тега и классу — с вложенными: конец ищем по глубине своего тега
@@ -470,8 +458,9 @@ const FB = {month: F.month, months: {}, at: {}, flight: {}, seq: 0, applied: 0, 
 const fbBook = m => FB.months[m] || null;
 const fbPaint = () => {}, fbPagePaint = () => {}, fbBudRepaint = () => {}, fbCrErr = () => '';
 const accOpen = id => { NAVS.push(id); if(id !== 'finperson') EL.accMid.innerHTML = '<view data-v="' + id + '"></view>'; ACC_BACK = null; };
-const pyrLeave = () => { LEFT.pyr++; }, pysLeave = () => { LEFT.pys++; };
-const NAV = {under: []}, PYS = {histTop: 0};
+const NAV = {inGo: false, under: []}, GO = [], PYS = {histTop: 0, off: []};
+const navGo = (dir, fn) => { GO.push(dir); NAV.inGo = true; try{ fn(); }finally{ NAV.inGo = false; } };
+const pysUnmount = () => {}, rpoKbOut = () => {}, fbRepaint = () => {}, fbSalCalcBack = () => {};
 const fbPenList = () => [], fbPenSubOf = () => '', crewLoad = async () => {}, fbAmt = () => 0, fbTxt = () => '';
 const fbPenHowCard = () => '<div class="fb-pen-card fb-pen-how">Способ удержания</div>';
 const rpoMonth = m => '<month>' + m + '</month>', fbSelRow = () => '<filter></filter>', fbDepBtnRp = () => '', fbPayBtn = () => '';
@@ -494,15 +483,20 @@ function histView(){
           emoji: /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(h)};
 }
 const brief = v => ({sum: v.sum, n: v.n, days: v.days, lines: v.lines.map(c => [c[0], c[1], c[2].map(r => r[0] + ' ' + r[2])])});
-// страница записи: заголовок, текст, кнопка подвала, есть ли поля
-const foot = () => buttons(EL.accFoot._h);
-const page = () => ({on: fbPenOn(), title: TEXT.accTitle || '', text: strip(EL.accMid._h), foot: foot().map(b => [b.text, b.attrs.onclick, /\bdn\b/.test(b.attrs.class || '')]),
-                     fields: /<input|<textarea/.test(EL.accMid._h), how: /Способ удержания/.test(EL.accMid._h), ui: EL.accOv.classList.contains('pen-ui'), top: EL.accMid.scrollTop});
+// страница записи: заголовок, текст, кнопки подвала, есть ли карандаш и поля
+const words = el => { const o = [], go = n => { if(n.nodeType === 3) o.push(n.textContent); else if(n.tagName !== 'SVG' && !n.hidden){ o.push(' '); n.childNodes.forEach(go); o.push(' '); } }; if(el) go(el); return N(o.join('')).replace(/\s+/g, ' ').trim(); };
+const foot = () => [...document.querySelectorAll('#accMid .zpd-record-foot button')];
+const cmd = k => document.querySelector('#accMid [data-cmd="' + k + '"]');
+const tap = async el => { if(!el || el.disabled) return 'не нажимается'; м.тап(el); await settle(); };
+const page = () => ({on: fbPenOn(), title: TEXT.accTitle || '', who: TEXT.accSub || '', text: words(document.querySelector('#accMid .zpd-source')), pay: words(document.querySelector('#accMid .zpd-effect')),
+                     foot: foot().map(b => [words(b), b.dataset.cmd]), pencil: !!cmd('edit'), fields: !!document.querySelector('#accMid input'),
+                     ui: EL.accOv.classList.contains('zpd'), top: EL.accMid.scrollTop});
+const question = () => words(document.querySelector('#accMid .zpd-decision'));
 const histItems = () => (fbCur(fbBook(F.month)).history || []);
 const minus = n => ((fbCur(fbBook(F.month)).people || []).find(p => p.name === n) || {}).minus;
-const discRows = () => tags(EL.accMid._h, 'button|div', 'dsc-evr').map(r => ({tag: r.tag, text: r.text, go: r.attrs.onclick || '', chev: /data-i="chev"/.test(r.html), r}));
+const discRows = () => tags(EL.accMid.innerHTML, 'button|div', 'dsc-evr').map(r => ({tag: r.tag, text: r.text, go: r.attrs.onclick || '', chev: /data-i="chev"/.test(r.html), r}));
 const cards = html => tags(html, 'button|article', 'salary-history-record').map(r => ({tag: r.tag, text: r.text, id: r.attrs['data-id'] || '', go: r.attrs.onclick || '', chev: /salary-history-go/.test(r.html), off: /\bis-off\b/.test(r.attrs.class), r}));
-const viewer = () => ({acts: buttons(EL.phvActs._h).map(b => [b.text, b.attrs.onclick, b.attrs.class, 'disabled' in b.attrs]), st: N(EL.phvSt.textContent), show: EL.phv.classList.contains('show')});
+const viewer = () => ({acts: buttons(EL.phvActs.innerHTML).map(b => [b.text, b.attrs.onclick, b.attrs.class, 'disabled' in b.attrs]), st: N(EL.phvSt.textContent), show: EL.phv.classList.contains('show')});
 const sent = from => SENT.slice(from).filter(s => s[0] !== 'GET');
 
 (async () => {
@@ -546,18 +540,18 @@ const sent = from => SENT.slice(from).filter(s => s[0] !== 'GET');
   out.before = {minus1: minus(F.v1), w1: !!woOf('W1', F.v1), w2: histItems().filter(h => h.id.startsWith(W('W2'))).map(h => [h.name, h.amount]).sort()};
   fbPenEdit(woOf('W1', F.v1).id, 'finhist');
   out.wo_page = {...page(), toast: TOAST.slice(), from: FB.penFrom};
-  s0 = SENT.length; ASKANS = [false];
-  await press(foot()[0]); await settle();
-  out.wo_no = {ask: ASKS.slice(-1)[0], sent: sent(s0), on: fbPenOn()};
+  s0 = SENT.length;
+  await tap(cmd('forgive')); const ask = question(); await tap(cmd('decline'));
+  out.wo_no = {ask, sent: sent(s0), on: fbPenOn(), foot: page().foot};
   s0 = SENT.length; FB.months['2026-11'] = {month: '2026-11', stale: true}; ACC_WO = {rows: [], pending: [], old: true};
-  await press(foot()[0]); await settle();
-  out.wo_yes = {sent: sent(s0), toast: TOAST.slice(), navs: NAVS.slice(), on: fbPenOn(), pen: FB.pen, ui: EL.accOv.classList.contains('pen-ui'), foot: EL.accFoot._h, wo: ACC_WO,
+  await tap(cmd('forgive')); await tap(cmd('approve'));
+  out.wo_yes = {sent: sent(s0), toast: TOAST.slice(), navs: NAVS.slice(), go: GO.slice(), on: fbPenOn(), pen: FB.pen, foot: EL.accFoot.innerHTML, wo: ACC_WO,
                 gone: !woOf('W1', F.v1), minus1: minus(F.v1), nov: !!FB.months['2026-11'], reads: SENT.slice(s0).filter(s => s[0] === 'GET').map(s => s[1])};
   // доля одного из двоих
   TOAST.length = 0; NAVS.length = 0; s0 = SENT.length;
   fbPenEdit(woOf('W2', F.v1).id, 'finhist');
-  out.wo2_page = {title: TEXT.accTitle, text: strip(EL.accMid._h)};
-  await press(foot()[0]); await settle();
+  out.wo2_page = {title: TEXT.accTitle, text: page().text};
+  await tap(cmd('forgive')); await tap(cmd('approve'));
   out.wo2_yes = {sent: sent(s0), toast: TOAST.slice(), navs: NAVS.slice(), left: histItems().filter(h => h.id.startsWith(W('W2'))).map(h => [h.name, h.amount]).sort()};
   // обычный штраф из истории — как было
   TOAST.length = 0;
@@ -584,9 +578,9 @@ const sent = from => SENT.slice(from).filter(s => s[0] !== 'GET');
   // амнистия со страницы записи
   EL.accMid.scrollTop = 333;
   press(discRows().find(r => /Смена не закрыта/.test(r.text)).r);
-  s0 = SENT.length; ASKS.length = 0;
-  await press(foot()[0]); await settle();
-  out.disc_amn = {ask: ASKS[0], sent: sent(s0), toast: TOAST.slice(), title: TEXT.accTitle, top: EL.accMid.scrollTop, navs: NAVS.slice(),
+  s0 = SENT.length;
+  await tap(cmd('forgive')); const askD = question(); await tap(cmd('approve'));
+  out.disc_amn = {ask: askD, sent: sent(s0), toast: TOAST.slice(), title: TEXT.accTitle, top: EL.accMid.scrollTop, navs: NAVS.slice(),
                   row: (discRows().find(r => /Смена не закрыта/.test(r.text)) || {}).text, hist: (histItems().find(h => h.id === F.ids.F1) || {}).cancelled};
   // амнистия открывается — и возвращается
   TOAST.length = 0;
@@ -599,9 +593,9 @@ const sent = from => SENT.slice(from).filter(s => s[0] !== 'GET');
   const p = fbDiscOpen(30);
   HOLD = null;
   ACC_BACK();
-  const afterBack = EL.accMid._h;
+  const afterBack = EL.accMid.innerHTML;
   release(); await p; await settle();
-  out.disc_late = {same: EL.accMid._h === afterBack, view: afterBack, disc: DISC};
+  out.disc_late = {same: EL.accMid.innerHTML === afterBack, view: afterBack, disc: DISC};
 
   // ── 4. Лента человека ──
   ACC_VIEW = 'finperson'; FB.person = F.v1; FB.personSub = 'hist'; NAVS.length = 0; TOAST.length = 0;
@@ -609,12 +603,12 @@ const sent = from => SENT.slice(from).filter(s => s[0] !== 'GET');
   let L = await feed();
   out.feed = L.map(c => [c.tag, c.text, c.go, c.chev, c.off]);
   SALMAIN.scrollTop = 420;
-  const under0 = NAV.under.length, left0 = LEFT.pys;
+  GO.length = 0;
   press(L.find(c => /Удержание/.test(c.text) && /за форму/.test(c.text)).r);
-  out.feed_page = {...page(), from: FB.penFrom, penTop: FB.penTop, under: NAV.under.length - under0, left: LEFT.pys - left0, name: FB.pen && FB.pen.item.name};
-  s0 = SENT.length; ASKS.length = 0;
-  await press(foot()[0]); await settle();
-  out.feed_off = {ask: ASKS[0], sent: sent(s0), toast: TOAST.slice(), navs: NAVS.slice(), sub: FB.personSub, histTop: PYS.histTop, on: fbPenOn()};
+  out.feed_page = {...page(), from: FB.penFrom, penTop: FB.penTop, go: GO.slice(), name: FB.pen && FB.pen.item.name};
+  s0 = SENT.length;
+  await tap(cmd('forgive')); const askF = question(); await tap(cmd('approve'));
+  out.feed_off = {ask: askF, sent: sent(s0), toast: TOAST.slice(), navs: NAVS.slice(), go: GO.slice(), sub: FB.personSub, histTop: PYS.histTop, on: fbPenOn()};
   // удержание по ноябрьскому списанию — из той же ленты
   PYS.histTop = 0; NAVS.length = 0; TOAST.length = 0;
   L = await feed();
@@ -623,10 +617,10 @@ const sent = from => SENT.slice(from).filter(s => s[0] !== 'GET');
   SALMAIN.scrollTop = 77;
   press(L.find(c => /Тест-водка/.test(c.text)).r);
   out.feed_wo_page = {...page(), from: FB.penFrom};
-  s0 = SENT.length; ASKS.length = 0;
-  await press(foot()[0]); await settle();
+  s0 = SENT.length;
+  await tap(cmd('forgive')); const askW = question(); await tap(cmd('approve'));
   L = await feed();
-  out.feed_wo_off = {ask: ASKS[0], sent: sent(s0), toast: TOAST.slice(), navs: NAVS.slice(), histTop: PYS.histTop, nov: !!FB.months['2026-11'],
+  out.feed_wo_off = {ask: askW, sent: sent(s0), toast: TOAST.slice(), navs: NAVS.slice(), histTop: PYS.histTop, nov: !!FB.months['2026-11'],
                      gone: !L.some(c => /Тест-водка/.test(c.text))};
 
   // ── 5. Просмотр списания ──
@@ -644,13 +638,14 @@ const sent = from => SENT.slice(from).filter(s => s[0] !== 'GET');
   PHV.ctx = {kind: 'wo', id: F.ids.W7};
   _phvPaintWo();
   s0 = SENT.length; ASKANS = [false]; ASKS.length = 0;
-  await press(buttons(EL.phvActs._h)[0]); await settle();
+  await press(buttons(EL.phvActs.innerHTML)[0]); await settle();
   out.phv_no = {ask: ASKS[0], sent: sent(s0), ...viewer()};
   s0 = SENT.length; FB.at['2026-12'] = 123; FB.at['2026-11'] = 123;
-  await press(buttons(EL.phvActs._h)[0]); await settle();
+  await press(buttons(EL.phvActs.innerHTML)[0]); await settle();
   out.phv_yes = {sent: sent(s0), toast: TOAST.slice(), ...viewer(), stale: [FB.at['2026-11'], FB.at['2026-12']], book: !!fbBook(F.month)};
-  console.log(JSON.stringify(out));
-})().catch(e => { console.log(JSON.stringify({crash: String(e && e.stack || e), дошли: Object.keys(out), экран: EL.accMid._h.slice(0, 1200)})); });
+  out.errors = м.ошибки;
+  process.stdout.write(JSON.stringify(out) + '\n', () => process.exit(0));
+})().catch(e => { process.stdout.write(JSON.stringify({crash: String(e && e.stack || e), дошли: Object.keys(out), экран: EL.accMid.innerHTML.slice(0, 1200)}) + '\n', () => process.exit(0)); });
 """
 
 
@@ -662,7 +657,9 @@ def сборка(src):
         except ValueError:
             нет.append(s)
             части.append(s.replace("let DISC = null", "let DISC = null, DISC_DAYS = 90, DISC_OPEN = '', DISC_SEQ = 0") + ("" if "DISC" in s else "{}") + ";")
-    for f in ФУНКЦИИ:
+    for f in re.findall(r"^(?:const|let) (ZPD\w*) = ", src, re.M):                    # вид и слова страницы записи
+        части.append(_до_точки(src, next(k + f + " = " for k in ("const ", "let ") if "\n" + k + f + " = " in src)))
+    for f in (*ФУНКЦИИ, *re.findall(r"^(?:async )?function (zpd\w+)\(", src, re.M)):
         try:
             части.append(_функция(src, f))
         except ValueError:
@@ -706,13 +703,16 @@ async def страница(S, api, src=None):
     раздел("── Б. Страница ────────────────────────────────────────────────")
     src = src if src is not None else open(СТРАНИЦА, encoding="utf-8").read()
     ID = await набор(S)
-    П, нет = await узел(src, {"api": api, "apijs": os.path.join(ROOT, "owner", "api.js"), "today": СЕГОДНЯ, "month": М,
+    П, нет = await узел(src, {"api": api, "apijs": os.path.join(ROOT, "owner", "api.js"), "dom": os.path.join(ROOT, "tools", "live_dom.js"), "today": СЕГОДНЯ, "month": М,
                               "ids": ID, "v1": ВОД1, "v2": ВОД2, "v3": ВОД3})
     eq("нашли в owner/index.html все куски", нет, [])
     if "crash" in П:
         eq("страница отработала без падения", (П["crash"][:600], П.get("дошли"), П.get("экран")), ("", None, None))
         return
     g = lambda k, d=None: П.get(k) if П.get(k) is not None else (d if d is not None else {})     # noqa: E731
+    без = lambda где: [[x[0], x[1], {k: v for k, v in x[2].items() if k != "rev"}] for x in где or []]     # noqa: E731
+    версии = lambda где: [bool(re.fullmatch(r"[0-9a-f]{12}", str(x[2].get("rev")))) for x in где or []]     # noqa: E731
+    eq("обработчики страницы не падали", П.get("errors"), [])
 
     раздел("  · «История РП−»: перевод из РП — строкой и в счёте")
     всё = g("h_all")
@@ -772,35 +772,37 @@ async def страница(S, api, src=None):
     стр = g("wo_page")
     eq("строка удержания по списанию открывает страницу записи (раньше — «меняется в „Списаниях“» и всё)",
        (стр.get("on"), стр.get("toast"), стр.get("title"), стр.get("from"), стр.get("ui")), (True, [], "Удержание по списанию", "finhist", True))
-    eq("на странице — за что, с кого, сумма и заметка; полей и «Способа удержания» нет",
-       (стр.get("text"), стр.get("fields"), стр.get("how")),
-       (f"Бой · Тест-пиво 0.33 can × 0 назначен 6 декабря · записал {СТАРШИЙ} {ВОД1} Удержание Сумма 58 AED Комментарий уронил", False, False))
-    eq("кнопка одна, красная: «Снять удержание»", стр.get("foot"), [["Снять удержание", "fbPenWoOff()", True]])
+    eq("на странице — за что, с кого, сумма, заметка и кто записал; карандаша и полей нет",
+       (стр.get("who"), стр.get("text"), стр.get("pencil"), стр.get("fields")),
+       (ВОД1, f"Бой Тест-пиво 0.33 can × 0 Списание 6 декабря 58 AED уронил записал {СТАРШИЙ}", False, False))
+    eq("ниже — зарплата этого месяца с этой строкой: остальных удержаний у него на 730", стр.get("pay"),
+       "Зарплата Декабрь 2026 Начислено — Списание −58 Другие удержания −730 К выплате −788 AED После отмены −730 AED")
+    eq("кнопка одна: «Снять удержание»", стр.get("foot"), [["Снять удержание", "forgive"]])
     нет_ = g("wo_no")
-    eq("вопрос называет человека и сумму; «Вернуться назад» — ничего не отправлено, страница на месте",
-       ((нет_.get("ask") or [None] * 3)[:3], нет_.get("sent"), нет_.get("on")),
-       (["Снять удержание?", f"{ВОД1} · 58 AED. С зарплаты сниматься не будет, запись из истории уйдёт.", "Снять удержание"], [], True))
+    eq("вопрос — на месте кнопки, называет человека и сумму; «Назад» — ничего не отправлено, снова кнопка",
+       (нет_.get("ask"), нет_.get("sent"), нет_.get("on"), нет_.get("foot")),
+       (f"Снять удержание? {ВОД1} · 58 AED Назад Снять", [], True, [["Снять удержание", "forgive"]]))
     да = g("wo_yes")
     eq("подтвердили: один запрос — снять с этого человека; книга перечитана",
        (да.get("sent"), да.get("reads")),
-       ([["POST", f"stock/writeoff/{ID['W1']}/compensate", {"drop": ВОД1, "as": "Тест-владелец"}]], ["finance/book"]))
-    eq("итог виден: «Удержание снято · имя · сумма», назад — в «Историю штрафов», страница записи закрыта",
-       (да.get("toast"), да.get("navs"), да.get("on"), да.get("pen"), да.get("ui"), да.get("foot")),
-       ([f"Удержание снято · {ВОД1} · 58 AED"], ["finhist"], False, None, False, ""))
+       ([["POST", f"stock/writeoff/{ID['W1']}/compensate", {"drop": ВОД1, "seen": 58, "as": "Тест-владелец"}]], ["finance/book"]))
+    eq("итог виден: «Удержание снято · имя · сумма», назад — в «Историю штрафов» тем же сдвигом, страница записи закрыта",
+       (да.get("toast"), да.get("navs"), да.get("go"), да.get("on"), да.get("pen"), да.get("foot")),
+       ([f"Удержание снято · {ВОД1} · 58 AED"], ["finhist"], [1, -1], False, None, ""))
     eq("запись из истории ушла, с зарплаты снимается на 58 меньше; книги других месяцев из памяти выброшены",
        (g("before").get("w1"), да.get("gone"), g("before").get("minus1"), да.get("minus1"), да.get("nov")), (True, True, 788, 730, False))
     eq("и прочитанный раньше список списаний из памяти страницы убран — в «Браке / бое / утере» не останется прежнее «Удержано»", да.get("wo", "остался"), None)
     д2 = g("wo2_yes")
     eq("двое виноватых: сняли с первого — запрос только о нём, второму его 100 остаются",
        (д2.get("sent"), д2.get("toast"), д2.get("navs"), g("before").get("w2"), д2.get("left")),
-       ([["POST", f"stock/writeoff/{ID['W2']}/compensate", {"drop": ВОД1, "as": "Тест-владелец"}]], [f"Удержание снято · {ВОД1} · 200 AED"],
+       ([["POST", f"stock/writeoff/{ID['W2']}/compensate", {"drop": ВОД1, "seen": 200, "as": "Тест-владелец"}]], [f"Удержание снято · {ВОД1} · 200 AED"],
         ["finhist"], [[ВОД1, 200], [ВОД2, 100]], [[ВОД2, 100]]))
     eq("в базе: первое списание без удержания, во втором — только второй водитель",
        (await comp(ID["W1"]), часть(await comp(ID["W2"]), 0, 3)), (None, (ВОД2, 100, [])))
     ш = g("fine_page")
-    eq("обычный штраф из истории — как было: «Пересмотреть штраф», поля, «Амнистия на штраф»; назад — в историю",
-       (ш.get("title"), ш.get("fields"), ш.get("how"), ш.get("foot"), ш.get("from"), g("fine_back").get("navs"), g("fine_back").get("on")),
-       ("Пересмотреть штраф", True, True, [["Амнистия на штраф", "fbPenCancel()", True]], "finhist", ["finhist"], False))
+    eq("обычный штраф из истории: «Пересмотреть штраф», карандаш, «Амнистия на штраф»; назад — в историю",
+       (ш.get("title"), ш.get("text"), ш.get("pencil"), ш.get("fields"), ш.get("foot"), ш.get("from"), g("fine_back").get("navs"), g("fine_back").get("on")),
+       ("Пересмотреть штраф", f"Опоздание 20 минут Штраф 28 ноября 150 AED записал {СТАРШИЙ}", True, False, [["Амнистия на штраф", "forgive"]], "finhist", ["finhist"], False))
 
     раздел("  · «Дисциплина»: событие открывает запись")
     eq("события человека: со штрафом, удержанием и амнистией — кнопки со стрелкой; «ждёт» и «прощён» — нет",
@@ -811,21 +813,20 @@ async def страница(S, api, src=None):
     д = g("disc_page")
     eq("нажали штраф — страница «Пересмотреть штраф» с «Амнистией на штраф»",
        (д.get("on"), д.get("title"), д.get("foot"), д.get("from"), д.get("penTop")),
-       (True, "Пересмотреть штраф", [["Амнистия на штраф", "fbPenCancel()", True]], "disc", 333))
+       (True, "Пересмотреть штраф", [["Амнистия на штраф", "forgive"]], "disc", 333))
     н = g("disc_back")
     eq("назад — на «Дисциплину», сразу на то же место и с тем же раскрытым человеком; раздел не менялся",
        (н.get("title"), н.get("on"), н.get("top"), н.get("open"), н.get("navs"), g("disc_back2").get("top"), g("disc_back2").get("open"), g("disc_back2").get("reads")),
        ("Дисциплина", False, 333, 5, [], 333, 5, ["finance/discipline"]))
     а = g("disc_amn")
-    eq("«Амнистия на штраф»: вопрос называет человека и сумму, один запрос",
-       ((а.get("ask") or [None] * 3)[:3], а.get("sent")),
-       (["Амнистия на штраф?", f"{ВОД1} · 200 AED. С зарплаты сниматься не будет, в истории останется как амнистия.", "Амнистия"],
-        [["DELETE", "finance/book/pay/item", {"id": ID["F1"], "month": М, "as": "Тест-владелец"}]]))
+    eq("«Амнистия на штраф»: вопрос называет человека и сумму, один запрос — с версией записи",
+       (а.get("ask"), без(а.get("sent")), версии(а.get("sent"))),
+       (f"Амнистия на штраф? {ВОД1} · 200 AED Назад Амнистия", [["DELETE", "finance/book/pay/item", {"id": ID["F1"], "month": М, "as": "Тест-владелец"}]], [True]))
     eq("итог виден: «Амнистия · имя», снова «Дисциплина» на том же месте, событие стало амнистией — и в «Истории штрафов» тоже",
        (а.get("toast"), а.get("title"), а.get("top"), а.get("navs"), а.get("row"), а.get("hist")),
        ([f"Амнистия · {ВОД1}"], "Дисциплина", 333, [], "19.12 Смена не закрыта амнистия 200", True))
     eq("амнистия открывается: «Амнистия на штраф» с «Вернуть штраф» — путь назад",
-       (g("disc_off_page").get("title"), g("disc_off_page").get("foot")), ("Амнистия на штраф", [["Вернуть штраф", "fbPenRestore()", False]]))
+       (g("disc_off_page").get("title"), g("disc_off_page").get("foot"), g("disc_off_page").get("pencil")), ("Амнистия на штраф", [["Вернуть штраф", "restore"]], False))
     eq("со страницы ушли, а ответ «Дисциплины» ещё ехал — приехав, чужой экран не тронул",
        (g("disc_late").get("same"), g("disc_late").get("view"), g("disc_late").get("disc")), (True, '<view data-v="finitems"></view>', None))
 
@@ -839,23 +840,23 @@ async def страница(S, api, src=None):
                ("Штраф · Неправильная парковка 10 декабря", "pysHistItem(this.dataset.id)", True, True),
                ("Удержание · Бой Тест-водка × 1 · по списанию 20 ноября", "pysHistItem(this.dataset.id)", True, False)]))
     п = g("feed_page")
-    eq("нажали свободное удержание — страница «Пересмотреть удержание» этого человека; оболочка ленты снята, шаг назад учтён",
-       (п.get("on"), п.get("title"), п.get("foot"), п.get("from"), п.get("penTop"), п.get("under"), п.get("left"), п.get("name")),
-       (True, "Пересмотреть удержание", [["Отменить удержание", "fbPenCancel()", True]], "personhist", 420, 1, 1, ВОД1))
+    eq("нажали свободное удержание — страница «Пересмотреть удержание» этого человека, одним сдвигом вперёд",
+       (п.get("on"), п.get("title"), п.get("foot"), п.get("from"), п.get("penTop"), п.get("go"), п.get("name")),
+       (True, "Пересмотреть удержание", [["Отменить удержание", "forgive"]], "personhist", 420, [1], ВОД1))
     о = g("feed_off")
     eq("отменили: запрос один, «Удержание отменено · имя», назад — в ленту этого человека, на то же место",
-       ((о.get("ask") or [None])[0], о.get("sent"), о.get("toast"), о.get("navs"), о.get("sub"), о.get("histTop"), о.get("on")),
-       ("Отменить удержание?", [["DELETE", "finance/book/pay/item", {"id": ID["F2"], "month": М, "as": "Тест-владелец"}]],
-        [f"Удержание отменено · {ВОД1}"], ["finperson"], "hist", 420, False))
+       (о.get("ask"), без(о.get("sent")), версии(о.get("sent")), о.get("toast"), о.get("navs"), о.get("go"), о.get("sub"), о.get("histTop"), о.get("on")),
+       (f"Отменить удержание? {ВОД1} · 300 AED Назад Отменить", [["DELETE", "finance/book/pay/item", {"id": ID["F2"], "month": М, "as": "Тест-владелец"}]], [True],
+        [f"Удержание отменено · {ВОД1}"], ["finperson"], [1, -1], "hist", 420, False))
     eq("в ленте оно осталось — отменённым, и открывается (вернуть)", g("feed2", []), [["button", True]])
     в = g("feed_wo_page")
     eq("удержание по ноябрьскому списанию из той же ленты — «Удержание по списанию», «Снять удержание»",
-       (в.get("title"), в.get("foot"), в.get("from")), ("Удержание по списанию", [["Снять удержание", "fbPenWoOff()", True]], "personhist"))
+       (в.get("title"), в.get("foot"), в.get("from")), ("Удержание по списанию", [["Снять удержание", "forgive"]], "personhist"))
     с = g("feed_wo_off")
     eq("сняли: запрос — с этого человека, итог виден, назад — в ленту на то же место, записи в ней нет; ноябрьская книга из памяти выброшена",
-       ((с.get("ask") or [None, None])[:2], с.get("sent"), с.get("toast"), с.get("navs"), с.get("histTop"), с.get("gone"), с.get("nov")),
-       (["Снять удержание?", f"{ВОД1} · 120 AED. С зарплаты сниматься не будет, запись из истории уйдёт."],
-        [["POST", f"stock/writeoff/{ID['W6']}/compensate", {"drop": ВОД1, "as": "Тест-владелец"}]],
+       (с.get("ask"), с.get("sent"), с.get("toast"), с.get("navs"), с.get("histTop"), с.get("gone"), с.get("nov")),
+       (f"Снять удержание? {ВОД1} · 120 AED Назад Снять",
+        [["POST", f"stock/writeoff/{ID['W6']}/compensate", {"drop": ВОД1, "seen": 120, "as": "Тест-владелец"}]],
         [f"Удержание снято · {ВОД1} · 120 AED"], ["finperson"], 77, True, False))
     eq("в базе: свободное удержание отменено, ноябрьское списание без удержания",
        (bool((await db.fin_pay_item_get(ID["F2"]) or {}).get("cancelled_at")), bool((await db.fin_pay_item_get(ID["F1"]) or {}).get("cancelled_at")),
@@ -918,14 +919,15 @@ def _подмена(mod, имя, a, b):
      "\n    <div class=\"rp-history-actions\"><button type=\"button\" data-id=\"${escS(e.id)}\" onclick=\"fbEntryDel(this.dataset.id, this)\" aria-label=\"Отменить перевод\"${FB.delBusy === e.id ? ' disabled' : ''}>",
      "\n    <div class=\"rp-history-actions\"><button type=\"button\" data-id=\"${escS(e.id)}\" onclick=\"fbEntryDel(this.dataset.id, this)\" aria-label=\"Отменить перевод\" disabled>"),
     ("перевод криптой подписан «наличными»", "const sub = [e.pay === 'crypto' ? 'криптой' : 'наличными', e.comment ? escS(e.comment) : '',", "const sub = ['наличными', e.comment ? escS(e.comment) : '',"),
-    ("удержание по списанию из истории не открывается", "  const h = (fbCur(b).history || []).find(x => x.id === id); if(!h) return;\n  fbPenReview(h, from);",
-     "  const h = (fbCur(b).history || []).find(x => x.id === id); if(!h) return;\n  if(h.src === 'writeoff'){ _toast('Удержание по списанию — меняется в «Списаниях»'); return; }\n  fbPenReview(h, from);"),
-    ("у удержания по списанию — поля и «Отменить удержание»", "foot.innerHTML = `<div class=\"fb-pen-foot\">${h.src === 'writeoff'", "foot.innerHTML = `<div class=\"fb-pen-foot\">${false"),
-    ("снимает удержание целиком, а не с человека", "{method: 'POST', body: {drop: h.name, as: _meName()}});", "{method: 'POST', body: {who: '', amount: 0, as: _meName()}});"),
-    ("после снятия книга не перечитана", "    try{ await fbLoad(FB.month, true); }catch(e){}\n  };", "  };"),
-    ("после снятия нет итога", "    _toast(`Удержание снято\\u00a0· ${h.name}\\u00a0· ${fbFmt(h.amount)}\\u00a0AED`);", "    ;"),
-    ("вопрос о снятии не называет человека", "`${h.name} · ${fbFmt(h.amount)} AED. С зарплаты сниматься не будет, запись из истории уйдёт.`", "`С зарплаты сниматься не будет.`"),
-    ("с «Дисциплины» назад — в «Штрафы / авансы / долги»", "  if(to === 'disc'){ fbDiscOpen(0, top); return; }\n", ""),
+    ("удержание по списанию из истории не открывается", "  const h = (fbCur(b).history || []).find(x => x.id === id); if(!h) return;\n  const main = pyrBody();",
+     "  const h = (fbCur(b).history || []).find(x => x.id === id); if(!h) return;\n  if(h.src === 'writeoff'){ _toast('Удержание по списанию — меняется в «Списаниях»'); return; }\n  const main = pyrBody();"),
+    ("у удержания по списанию — карандаш", "    wo || h.cancelled ? '' : `<button type=\"button\" class=\"zpd-pencil\"", "    h.cancelled ? '' : `<button type=\"button\" class=\"zpd-pencil\""),
+    ("у удержания по списанию — «Отменить удержание»", "function zpdAct(h){ return h.src === 'writeoff' ?", "function zpdAct(h){ return false ?"),
+    ("снимает удержание целиком, а не с человека", "{drop: h.name, seen: h.amount, as: _meName(),", "{who: '', amount: 0, as: _meName(),"),
+    ("после снятия книга не перечитана", "fbApply(res.book); done(true); } else done(await reread());", "fbApply(res.book); done(true); } else done(true);"),
+    ("после снятия нет итога", "    _toast(zpdDone(kind, P));\n", "    ;\n"),
+    ("вопрос о снятии не называет человека", "<span>${escS(P.title)} · ${zpdFix(fbFmt(h.amount) + ' AED')}</span>", "<span></span>"),
+    ("с «Дисциплины» назад — в «Штрафы / авансы / долги»", "  if(to === 'disc'){ document.getElementById('accOv').classList.remove('zpd'); fbDiscOpen(0, top); return; }\n", ""),
     ("на «Дисциплину» — в начало списка", "  else if(top !== undefined){ fbDiscPaint(); mid.scrollTop = top; }", "  else if(top !== undefined){ fbDiscPaint(); }"),
     ("из записи назад — на страницу человека, а не в ленту", "  if(to === 'personhist'){ FB.personSub = 'hist'; PYS.histTop = top; accOpen('finperson'); return; }\n", ""),
     ("в ленту — в её начало", "  if(to === 'personhist'){ FB.personSub = 'hist'; PYS.histTop = top; accOpen('finperson'); return; }", "  if(to === 'personhist'){ FB.personSub = 'hist'; accOpen('finperson'); return; }"),
@@ -934,15 +936,15 @@ def _подмена(mod, имя, a, b):
     ("запоздалый ответ «Дисциплины» рисует поверх", "  if(seq !== DISC_SEQ) return;\n  DISC = d;", "  DISC = d;"),
     ("карточки ленты не нажимаются", "  return r.type === 'item' && (r.kind === 'fine' || r.kind === 'hold')\n    ? `<button", "  return false\n    ? `<button"),
     ("нажимаются только штрафы", "  return r.type === 'item' && (r.kind === 'fine' || r.kind === 'hold')\n    ? `<button", "  return r.type === 'item' && (r.kind === 'fine')\n    ? `<button"),
-    ("из ленты запись открывается без имени человека", "fbPenReview({...r, name: r.name || FB.person}, 'personhist', top);", "fbPenReview({...r, name: ''}, 'personhist', top);"),
-    ("шаг вперёд из ленты не учтён", "  NAV.under.push(null);        // шаг вперёд мимо navGo", "  // шаг вперёд мимо navGo"),
+    ("из ленты запись открывается без имени человека", "fbPenReview({...r, name: r.name || FB.person}, 'personhist', top));", "fbPenReview({...r, name: ''}, 'personhist', top));"),
+    ("из ленты запись открывается без сдвига", "  navGo(1, () => fbPenReview({...r, name: r.name || FB.person}, 'personhist', top));", "  fbPenReview({...r, name: r.name || FB.person}, 'personhist', top);"),
     ("после действия книги других месяцев остаются в памяти", "function fbPenStale(){ fbDropFrom('', FB.month); }", "function fbPenStale(){}"),
     ("в списке удержаний у удержания по списанию нет крестика", "      ${!del ? '' : wo ? `<button class=\"fb-e-x\" onclick=\"fbItemWoDel(", "      ${!del || wo ? '' : false ? `<button class=\"fb-e-x\" onclick=\"fbItemWoDel("),
     ("крестик снимает удержание целиком, а не с человека", "{method: 'POST', body: {drop: who, as: _meName()}});", "{method: 'POST', body: {who: '', amount: 0, as: _meName()}});"),
     ("после крестика книга не перечитана", "  try{ await fbLoad(FB.month, true); }catch(e){}\n  FB.woDel = '';", "  FB.woDel = '';"),
     ("после крестика нет итога", "  _toast(ok ? `Удержание снято\\u00a0· ${who}\\u00a0· ${fbFmt(it.amount)}\\u00a0AED` : gone ? 'Списания уже нет' : 'Не удалось снять');", "  if(!ok) _toast(gone ? 'Списания уже нет' : 'Не удалось снять');"),
     ("вопрос из просмотра — под просмотром, как раньше", ".phv.show ~ .pin-back.ask{z-index:211}\n.phv.show ~ .pin-pop.crw-ask{z-index:212}\n", ""),
-    ("после снятия со страницы записи список списаний в памяти прежний", "\n    ACC_WO = null;                                                     // и список списаний", "\n    // и список списаний"),
+    ("после снятия со страницы записи список списаний в памяти прежний", "    fbPenStale(); if(kind === 'drop') ACC_WO = null;            // список", "    fbPenStale();            // список"),
     ("после крестика список списаний в памяти прежний", "\n  ACC_WO = null;                                                     // и список списаний", "\n  // и список списаний"),
     ("в просмотре списания нет «Снять удержание»", "    : (!no && r.comp)\n      ? `<button class=\"phv-no\" onclick=\"phvWoOff()\"", "    : false\n      ? `<button class=\"phv-no\" onclick=\"phvWoOff()\""),
     ("«Снять удержание» у списания без удержания", "    : (!no && !r.comp)\n      ? `<button class=\"phv-ok\" onclick=\"phvWoHold()\">Удержать с виновного</button>`\n",

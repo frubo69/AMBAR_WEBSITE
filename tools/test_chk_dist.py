@@ -433,7 +433,7 @@ async function askYes(){ return true; }
 function cklSkin(){} function daySkel(){} function chkRender(){ зов.push('chkRender'); } function cklMark(){}
 function cklRefresh(){ зов.push('cklRefresh'); }
 function qrnBack(){ return false; } function ddsBack(){ return false; } function budBack(){ return false; } function rtsBack(){ return false; } function anlBack(){ return false; } function fbSelClose(){ return false; } function pyqBack(){ return false; } function pysBack(){ return false; }
-function pyrAddBack(){ return false; } function pyaBack(){ return false; } function navFlow(){ return false; }
+function pyrAddBack(){ return false; } function pyaBack(){ return false; } function zpdBack(){ return false; } function navFlow(){ return false; }
 function navGo(d, f){ f(); }
 function accClose(){ зов.push('accClose'); ACC_VIEW = 'closed'; }
 function fbGoDay(day){ зов.push('fbGoDay:' + day); ACC_VIEW = 'finday'; }

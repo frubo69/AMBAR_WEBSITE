@@ -7330,6 +7330,9 @@ async def handle_writeoff_compensate(request):
     стоит строкой на каждого виноватого, и снимают его там с того, чья строка;
     доли остальных остаются (db.writeoff_comp_drop). В ответе dropped — снятая
     доля; её уже не было (нажали второй раз) — null, и это не ошибка.
+    seen — доля на экране нажавшего: стала другой — 409 stale. calc — месяц
+    (YYYY-MM) расчёта, из которого сняли («Зарплата» в «РП−»): его успели
+    закрыть выплатой — 409 closed.
 
     Отдельным действием, а не частью согласования: решение «списываем» и
     решение «кто платит» принимают в разное время и иногда разные люди.
@@ -7349,9 +7352,19 @@ async def handle_writeoff_compensate(request):
     by_name = str(body.get("as") or "").strip()[:60]
     drop = str(body.get("drop") or "").strip()[:60]
     if drop:
-        doc, part = await db.writeoff_comp_drop(wid, drop)
+        try:
+            seen = int(body["seen"]) if body.get("seen") is not None else None
+        except (TypeError, ValueError):
+            return web.json_response({"error": "bad_request"}, status=400, headers=CORS_HEADERS)
+        if body.get("calc"):
+            import finance_routes as fin
+            if not await fin.pay_open(str(body["calc"])[:7], drop, f"wo:{wid}:"):
+                return web.json_response({"error": "closed"}, status=409, headers=CORS_HEADERS)
+        doc, part = await db.writeoff_comp_drop(wid, drop, seen)
         if not doc:
             return await _comp_refused(wid, "busy")
+        if part is False:
+            return web.json_response({"error": "stale"}, status=409, headers=CORS_HEADERS)
         if part:
             log.info(f"[writeoff] {wid}: удержание {part['amount']} снято с {drop} "
                      f"({by_name or request.get('owner_id')})")

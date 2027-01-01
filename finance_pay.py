@@ -58,6 +58,7 @@
 from __future__ import annotations
 
 import calendar
+import hashlib
 from datetime import date, timedelta
 
 from finance_calc import _n, _i
@@ -283,6 +284,16 @@ def schedule(item: dict, month: str) -> dict:
                 active=left > 0, done=left <= 0)
 
 
+# Поля, по которым видно, что штраф или удержание с тех пор меняли
+REV = ('name', 'kind', 'amount', 'per_month', 'from', 'day', 'note', 'cancelled_at', 'revised_at', 'restored_at')
+
+
+def rev(item: dict) -> str:
+    """Версия записи: страница пересмотра возвращает её с правкой или снятием, и сервер видит, что меняют ту
+    же запись, которая была на экране, — второй старший мог успеть раньше (finance_routes._pen_guard)."""
+    return hashlib.sha1('|'.join(str(item.get(k) or '') for k in REV).encode()).hexdigest()[:12]
+
+
 def penalty_view(item: dict, month: str) -> dict:
     """Штраф или удержание так, как их читает страница «Пересмотреть» в STAR:
     кто, за что, сколько, кем записан, снят ли (амнистия / отмена) и кем.
@@ -304,7 +315,7 @@ def penalty_view(item: dict, month: str) -> dict:
                 src=item.get('src') or '', wid=item.get('wid') or '',
                 was=None if item.get('was') is None else _i(_n(item.get('was'))),
                 left=0 if gone else s['after'], done=False if gone else s['done'],
-                auto=item.get('auto') or '', declined=False, meal=False)
+                auto=item.get('auto') or '', declined=False, meal=False, rev=rev(item))
 
 
 def effective(person: dict, month_docs: list) -> dict:
@@ -368,8 +379,12 @@ def person_month(p: dict, month: str, eff: dict, days_auto, items: list,
     np_days = work_nopay(p.get('work'), month)
     np_all = bool(np_days) and np_days >= w['days']
     off = 0.0
+    keep = (0.0 if np_all else (accrued + bonus_due) * (1.0 - np_days / w['days'])) if np_days else None
+    # Слагаемые как есть, до «без выплаты»: из них расклад по строкам (pay_sheet), а страница пересмотра
+    # считает, сколько станет после амнистии или правки
+    calc = dict(accrued=_i(accrued), bonus=_i(bonus_due), plus=_i(accrued + plus), minus=_i(minus),
+                keep=None if keep is None else _i(keep))
     if np_days and to_pay > paid:
-        keep = 0.0 if np_all else (accrued + bonus_due) * (1.0 - np_days / w['days'])
         off = max(0.0, (to_pay - paid) - keep)
     if off > 0:
         cut = min(accrued, off)
@@ -403,21 +418,23 @@ def person_month(p: dict, month: str, eff: dict, days_auto, items: list,
         to_pay=_i(to_pay), paid=_i(paid), left=_i(to_pay - paid), debt=_i(debt),
         # «без выплаты»: дней месяца в таких приездах, весь ли месяц на работе — они, и сколько не причитается
         nopay_days=np_days, nopay_all=np_all, nopay_off=_i(off),
-        items=rows, payouts=payouts)
+        usd=usd, calc=calc, items=rows, payouts=payouts)
 
 
 def payroll(people: list, month: str, month_docs: dict, days_auto: dict,
-            items: list, payouts: dict, usd: float) -> dict:
+            items: list, payouts: dict, usd: float, fx: dict | None = None) -> dict:
     """people — [{name, role, manual}], month_docs — имя → записи месяцев (по
     порядку), days_auto — имя → дней по приложению, items — все удержания,
-    payouts — имя → выплаты этого месяца."""
+    payouts — имя → выплаты этого месяца, fx — имя → курс доллара, по которому
+    с человеком рассчитались (снимок выплаты, pay_sheet): обменник сменит курс,
+    а закрытая зарплата в долларах не станет «к выплате 15»."""
     rows, t = [], dict(accrued=0.0, plus=0.0, minus=0.0, to_pay=0.0, paid=0.0, left=0.0, debt=0.0)
     for p in people:
         docs = month_docs.get(p['name']) or []
         eff = effective({**p, '_month': month}, docs)
         its = [it for it in items if it.get('name') == p['name']]
         r = person_month(p, month, eff, days_auto.get(p['name'], 0), its,
-                         payouts.get(p['name']) or [], usd)
+                         payouts.get(p['name']) or [], (fx or {}).get(p['name']) or usd)
         rows.append(r)
         for k in t:
             t[k] += _n(r[k])

@@ -4623,6 +4623,225 @@ html.kb-up #accOv.pya #accMid{padding-bottom:var(--kb,0px)}
 @media (prefers-reduced-motion:reduce){#ambar-advance-host .pya-month.day-move,#ambar-advance-host .pya-month.day-back{transition-duration:.01s}}
 @media (max-width:350px){#accOv.pya #ambar-advance-host,#accOv .nav-ghost #ambar-advance-host{padding-inline:12px}}
 @media (max-height:640px){#accOv.pya #ambar-advance-host,#accOv .nav-ghost #ambar-advance-host{padding-block:8px;gap:8px}#ambar-advance-host .pya-month{min-height:44px}#ambar-advance-host .pya-month button{height:42px}}
+/* ── Страницы «Зарплата» и «Пересмотреть штраф / удержание» (владелец, 1 янв 2027: «когда он заходит в рп
+   минус там не видно из чего собственно сложилась та сумма … раскрывая окно новое нажимая на конкретного
+   человека»; пакет ChatGPT AMBAR-SALARY-DETAILS) ── обе страницы — в #ambar-salary-details внутри середины
+   раздела (#accOv.zpd): .zpd-page[data-page=detail|record] — лента .zpd-scroll, а у пересмотра ещё и кнопка
+   .zpd-record-foot под ней, прямо над таббаром. Шапка раздела («Зарплата» / имя) и таббар — прежние.
+   Клавиатура — как у «Аванса»: таббар прячется (html.kb), середина кончается над ней (kb-up). */
+#accOv.zpd #accRail,#accOv.zpd .stk-foot{display:none}
+#accOv.zpd.show #accMid{display:flex;flex-direction:column;min-height:0;padding:0;overflow:hidden}
+#accOv.zpd.bar-on #accMid{padding-bottom:var(--tbh,80px)}
+#accOv.zpd .stk-ttl-s:empty{display:none}
+html.kb #accOv.zpd #accMid{padding-bottom:0}
+html.kb-up #accOv.zpd #accMid{padding-bottom:var(--kb,0px)}
+#accOv.zpd #ambar-salary-details,#accOv .nav-ghost #ambar-salary-details{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column}
+#ambar-salary-details{--bg:#0D0A12;--card:#191420;--raised:#231C2D;--line:#332B3E;--text:#F2EFF3;--muted:#B1A6BD;--gold:#DDBD7C;--paid:#A4C6B1;--minus:#E5A0A5;--ui:Manrope,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--digits:"Space Grotesk",Manrope,sans-serif;container:zpd / inline-size;font:400 14px/1.45 var(--ui);color:var(--text);color-scheme:dark;background:var(--bg);-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%;isolation:isolate}
+#ambar-salary-details .zpd-page{flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column}
+/* Пересмотр с «Дисциплины» открывается без сдвига экрана (она сама — не оболочка пакета): въезжает, как прежде */
+#ambar-salary-details .zpd-page.in{animation:fbPageIn .26s var(--e1)}
+#accOv.zpd:not(.bar-on) #ambar-salary-details .zpd-record-foot{padding-bottom:calc(14px + var(--safe-bottom,0px))}
+html.kb #accOv.zpd #ambar-salary-details .zpd-record-foot{padding-bottom:14px}
+body:has(#accOv.zpd.show) .scan-info:not(.on){box-shadow:none}   /* при клавиатуре таббара нет, и тень спрятанной шторки «Бутылка» ложится на кнопку */
+body:has(#accOv.zpd.show>#accMid .zpd-record-foot) .toast{bottom:calc(170px + var(--safe-bottom))}   /* над кнопкой пересмотра, а не на ней */
+/* Ниже — правила пакета как есть: без просмотрщика, шапки, вкладок и списка (список — в #ambar-rp-design) */
+#ambar-salary-details *{box-sizing:border-box}
+#ambar-salary-details :where(button){appearance:none;font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;text-align:left;-webkit-tap-highlight-color:transparent}
+#ambar-salary-details :where(h2,p){margin:0;font:inherit}
+#ambar-salary-details svg{display:block;flex:none}
+#ambar-salary-details :focus-visible{outline:2px solid var(--gold);outline-offset:-3px}
+#ambar-salary-details .zpd-scroll{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;padding:14px 12px 20px;scrollbar-width:none;touch-action:pan-y}
+#ambar-salary-details .zpd-scroll::-webkit-scrollbar{display:none}
+#ambar-salary-details .zpd-scroll>*+*{margin-top:16px}
+#ambar-salary-details .zpd-card{overflow:hidden;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+#ambar-salary-details .zpd-num{display:inline-block;font:500 22px/1.25 var(--digits);font-variant-numeric:tabular-nums;letter-spacing:-.6px;white-space:nowrap;flex:none}
+#ambar-salary-details .zpd-unit{font:400 10px/1.4 var(--ui);color:var(--muted);letter-spacing:0}
+#ambar-salary-details .zpd-cap{display:flex;align-items:center;justify-content:space-between;background:var(--raised);border-bottom:1px solid var(--line);padding:14px 16px;font-size:13px;font-weight:600;line-height:19px}
+#ambar-salary-details .zpd-cap>span{color:var(--muted);font-size:12px;font-weight:400}
+#ambar-salary-details .zpd-record-foot button:active{filter:brightness(.88)}
+#ambar-salary-details .zpd-hero{padding:18px 16px 17px}
+#ambar-salary-details .zpd-kicker{display:flex;justify-content:space-between;align-items:baseline;gap:6px;line-height:20px;font-size:13px;font-weight:600}
+#ambar-salary-details .zpd-kicker>span+span{font-size:12px;font-weight:400;color:var(--muted);white-space:nowrap}
+#ambar-salary-details .zpd-main{display:flex;align-items:baseline;gap:9px;margin-top:11px}
+#ambar-salary-details .zpd-main .zpd-num{font-size:44px;letter-spacing:-1.6px;line-height:1.28}
+#ambar-salary-details .zpd-main .zpd-unit{font-size:12px}
+#ambar-salary-details [data-tone=paid] .zpd-num{color:var(--paid)}
+#ambar-salary-details [data-tone=gold] .zpd-num{color:var(--gold)}
+#ambar-salary-details [data-tone=quiet] .zpd-num{color:var(--muted)}
+#ambar-salary-details [data-tone=minus] .zpd-num,#ambar-salary-details [data-sign=minus] .zpd-num{color:var(--minus)}
+#ambar-salary-details .zpd-ledger .zpd-cap{padding-block:12px}
+#ambar-salary-details .zpd-ledger .zpd-cap .zpd-num{font-size:12px;font-weight:500;line-height:19px;letter-spacing:-.25px;color:var(--text)}
+#ambar-salary-details .zpd-block[data-block]:not([data-block=earned]) .zpd-cap .zpd-num{color:var(--minus)}
+#ambar-salary-details .zpd-block+.zpd-block{border-top:1px solid var(--line)}
+#ambar-salary-details .zpd-line{position:relative;display:grid;width:100%;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:15px 16px;min-height:60px;text-align:left}
+#ambar-salary-details .zpd-line+.zpd-line::before{content:"";position:absolute;top:0;left:16px;right:16px;height:1px;background:var(--line)}
+#ambar-salary-details .zpd-line .zpd-desc{grid-column:1/-1;font:400 11px/1.55 var(--ui);color:var(--muted);overflow-wrap:normal;word-break:normal;text-wrap:pretty}
+#ambar-salary-details .zpd-item-name{font-size:14px;font-weight:600;line-height:20px;display:flex;align-items:center;gap:5px;letter-spacing:-.16px}
+#ambar-salary-details .zpd-item-name svg{color:var(--gold)}
+#ambar-salary-details button.zpd-line:active{background:#241d2c}
+#ambar-salary-details .zpd-undefined{font-size:14px;color:var(--muted)}
+#ambar-salary-details .zpd-result{padding-block:18px;border-top:1px solid #44384e;background:#211b29}
+#ambar-salary-details .zpd-result .zpd-num{font-size:24px;line-height:30px;letter-spacing:-.7px}
+#ambar-salary-details .zpd-result .zpd-desc{text-align:right}
+#ambar-salary-details .zpd-loading :is(.zpd-kicker span,.zpd-num,.zpd-item-name,.zpd-desc,.zpd-unit,h2){background:#362d40;border-radius:6px;color:transparent!important;animation:zpd-wait 1.5s ease-in-out infinite alternate}
+#ambar-salary-details .zpd-loading .zpd-item-name,#ambar-salary-details .zpd-loading .zpd-desc{width:fit-content;max-width:100%}
+#ambar-salary-details .zpd-loading svg{visibility:hidden}
+@keyframes zpd-wait{from{opacity:.55}to{opacity:.95}}
+#ambar-salary-details .zpd-failed{padding-top:48px;display:flex;align-items:center;flex-direction:column;text-align:center}
+#ambar-salary-details .zpd-failed h2{font-size:20px;font-weight:700}
+#ambar-salary-details .zpd-failed p{max-width:270px;color:var(--muted)}
+#ambar-salary-details .zpd-failed button{border:1px solid var(--line);background:var(--raised);border-radius:12px;font-size:13px;min-height:46px;padding:0 20px;font-weight:600}
+#ambar-salary-details .zpd-paper,#ambar-salary-details .zpd-source{border-color:#403547}
+#ambar-salary-details .zpd-hero,#ambar-salary-details .zpd-source{background:radial-gradient(ellipse at 0% 0%,#372c36 0%,transparent 72%),linear-gradient(112deg,#221b29,#1a1521 95%)}
+#ambar-salary-details .zpd-hero{padding:21px 16px 22px}
+#ambar-salary-details .zpd-kicker>span,#ambar-salary-details .zpd-cap h2,#ambar-salary-details .zpd-terms>span{display:flex;align-items:center;gap:8px}
+#ambar-salary-details .zpd-kicker{align-items:center}
+#ambar-salary-details .zpd-kicker svg,#ambar-salary-details .zpd-cap svg,#ambar-salary-details .zpd-terms svg{color:var(--gold)}
+#ambar-salary-details .zpd-hero[data-tone=paid] .zpd-kicker svg{color:var(--paid)}
+#ambar-salary-details .zpd-hero .zpd-main{margin-top:16px}
+#ambar-salary-details .zpd-hero .zpd-num{font-size:clamp(40px,11.5cqw,45px);line-height:1.26}
+#ambar-salary-details .zpd-share{display:flex;gap:4px;height:4px;margin-top:20px}
+#ambar-salary-details .zpd-share i{background:var(--gold);border-radius:8px}
+#ambar-salary-details [data-tone=paid] .zpd-share i{background:var(--paid)}
+#ambar-salary-details .zpd-hero .zpd-share i:last-child{background:var(--minus)}
+#ambar-salary-details .zpd-loading .zpd-share i{background:#362d40}
+#ambar-salary-details .zpd-ledger .zpd-cap{border-top:1px solid var(--line);background:#241e2d}
+#ambar-salary-details .zpd-block+.zpd-block{border:0}
+#ambar-salary-details .zpd-ledger>.zpd-block:first-child .zpd-cap{border-top:0}
+#ambar-salary-details [data-block=withheld] .zpd-cap svg,#ambar-salary-details [data-block=after] .zpd-cap svg{color:var(--minus)}
+#ambar-salary-details .zpd-ledger .zpd-line[data-cmd=record]{transition:background .16s}
+#ambar-salary-details .zpd-ledger button.zpd-line:is(:hover,:active){background:#2b2233}
+#ambar-salary-details .zpd-ledger button.zpd-line svg{width:18px;height:18px;padding:2px;border-radius:6px;background:#d9b67716}
+#ambar-salary-details .zpd-ledger .zpd-result{background:linear-gradient(105deg,#231d2b,#2c2330);border-top:0}
+#ambar-salary-details .zpd-ledger .zpd-result:before,#ambar-salary-details .zpd-compare:before,#ambar-salary-details .zpd-locked:before{content:"";position:absolute;inset:0 16px auto;height:1px;background:repeating-linear-gradient(90deg,#544655 0 5px,transparent 5px 9px)}
+#ambar-salary-details [data-single=true] .zpd-hero{padding-block:26px 28px}
+#ambar-salary-details [data-single=true] .zpd-hero .zpd-main{margin-top:23px}
+#ambar-salary-details [data-single=true] .zpd-line{padding-block:19px;min-height:74px}
+#ambar-salary-details .zpd-convert{grid-column:1/-1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:13px 15px;border-radius:13px;background:#231d2b;margin-top:11px;border:1px solid #392f41}
+#ambar-salary-details .zpd-convert>div{display:grid;gap:5px;font:400 11px/1.5 var(--ui);color:var(--muted)}
+#ambar-salary-details .zpd-convert>div:last-child{text-align:right}
+#ambar-salary-details .zpd-convert i{color:var(--gold);font:500 19px var(--digits)}
+#ambar-salary-details .zpd-convert strong{color:var(--text);font-weight:500;line-height:23px}
+#ambar-salary-details .zpd-convert .zpd-num{font-size:19px;letter-spacing:-.4px}
+#ambar-salary-details .zpd-convert small{font-size:13px;color:var(--muted)}
+#ambar-salary-details .zpd-reason{display:flex;align-items:center;gap:13px;padding:19px 16px}
+#ambar-salary-details .zpd-reason i{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:14px;color:var(--gold);background:#e8c78b0c;border:1px solid #dec18b33}
+#ambar-salary-details .zpd-reason h2{font:700 16px/1.4 var(--ui);letter-spacing:-.25px;text-wrap:pretty}
+#ambar-salary-details .zpd-reason>div>div{margin-top:5px;color:var(--muted);font:400 12px/1.5 var(--ui)}
+#ambar-salary-details .zpd-face{margin:0 16px;border-top:1px solid #443849;padding:17px 0 20px}
+#ambar-salary-details .zpd-face .zpd-kicker>span{font-size:12px;color:var(--muted);font-weight:500}
+#ambar-salary-details .zpd-face .zpd-kicker svg{color:var(--muted)}
+#ambar-salary-details .zpd-face .zpd-main{margin-top:8px}
+#ambar-salary-details .zpd-face .zpd-num{font-size:38px;line-height:1.2;letter-spacing:-1.2px}
+#ambar-salary-details .zpd-terms{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line);background:#231d2b;padding:13px 16px;color:var(--muted);font-size:12px}
+#ambar-salary-details .zpd-terms .zpd-num{font-size:16px;color:var(--text)}
+#ambar-salary-details .zpd-terms span:nth-child(2){align-items:baseline;gap:4px}
+#ambar-salary-details .zpd-facts{padding:5px 16px}
+#ambar-salary-details .zpd-factor{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:52px;color:var(--muted);font-size:13px;font-weight:500}
+#ambar-salary-details .zpd-factor+.zpd-factor{border-top:1px solid var(--line)}
+#ambar-salary-details .zpd-factor .zpd-num{font-size:20px}
+#ambar-salary-details .zpd-factor[data-sign=plain] .zpd-num{color:var(--text)}
+#ambar-salary-details .zpd-factor[data-current=true]{font-weight:600;color:var(--text)}
+#ambar-salary-details .zpd-factor[data-current=true]>span:first-child{display:flex;align-items:center;gap:8px}
+#ambar-salary-details .zpd-factor[data-current=true]>span:first-child:before{content:"";background:var(--minus);width:6px;height:6px;border-radius:50%}
+#ambar-salary-details .zpd-compare,#ambar-salary-details .zpd-locked{position:relative;display:grid;align-items:center;gap:8px;padding:19px 16px 21px;background:linear-gradient(115deg,#231d2b,#2c2330)}
+#ambar-salary-details .zpd-compare{grid-template-columns:1fr 22px 1fr}
+#ambar-salary-details .zpd-compare>div,#ambar-salary-details .zpd-locked>div{display:grid;gap:8px}
+#ambar-salary-details .zpd-compare>div>span,#ambar-salary-details .zpd-locked>div>span{color:var(--muted);font-size:12px}
+#ambar-salary-details .zpd-compare>div>div,#ambar-salary-details .zpd-locked>div>div{display:flex;align-items:baseline;gap:5px}
+#ambar-salary-details .zpd-compare>div:last-child{justify-items:end}
+#ambar-salary-details .zpd-compare>svg{align-self:end;margin-bottom:8px;color:var(--muted)}
+#ambar-salary-details .zpd-compare .zpd-num,#ambar-salary-details .zpd-locked .zpd-num{font-size:clamp(23px,7cqw,30px);letter-spacing:-.95px}
+#ambar-salary-details .zpd-locked{display:flex;gap:10px;color:var(--paid)}
+#ambar-salary-details .zpd-locked>div{display:flex;align-items:center;justify-content:space-between;flex:1}
+#ambar-salary-details .zpd-record-foot{padding:10px 12px 14px;flex:none}
+#ambar-salary-details .zpd-record-foot button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:0 17px;min-height:54px;font-weight:650;font-size:15px;letter-spacing:-.2px;border-radius:14px;color:#271c0c;background:linear-gradient(120deg,#e7c98e,var(--gold));box-shadow:inset 0 1px 0 #ffedc87a;transition:filter .15s,transform .15s}
+#ambar-salary-details .zpd-record-foot button:active{transform:scale(.986)}
+@container zpd (max-width:355px){
+ #ambar-salary-details .zpd-reason h2{font-size:15px}
+ #ambar-salary-details .zpd-reason{gap:10px}
+ #ambar-salary-details .zpd-terms{font-size:11px}
+ #ambar-salary-details .zpd-terms svg{display:none}
+ #ambar-salary-details .zpd-compare>div>span{font-size:11px}
+ #ambar-salary-details .zpd-compare{gap:4px}
+ #ambar-salary-details .zpd-compare>svg{margin-bottom:4px}
+}
+#ambar-salary-details .zpd-reason>div{flex:1}
+#ambar-salary-details .zpd-pencil{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--gold);border-radius:13px;border:1px solid #493a52;background:#2c2435}
+#ambar-salary-details .zpd-pencil:is(:hover,:active){background:#3a2f43}
+#ambar-salary-details .zpd-memo{display:flex;align-items:flex-start;gap:8px;padding:13px 16px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#ambar-salary-details .zpd-editor{border-top:1px solid var(--line);padding:16px}
+#ambar-salary-details .zpd-editor label{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted)}
+#ambar-salary-details .zpd-editor input{appearance:none;min-width:0;width:100%;padding:1px 2px;border:0;background:none;color:var(--text);font:500 16px/1.4 var(--ui)}
+#ambar-salary-details .zpd-editor input:focus{outline:none}
+#ambar-salary-details .zpd-amount{justify-content:space-between}
+#ambar-salary-details .zpd-amount strong,#ambar-salary-details .zpd-comment{border-radius:12px;min-height:48px;display:flex;align-items:center;background:var(--bg);border:1px solid var(--line);padding:0 12px;gap:7px}
+#ambar-salary-details .zpd-amount strong{max-width:70%;width:185px}
+#ambar-salary-details .zpd-amount input{text-align:right;font:500 23px/1.3 var(--digits);letter-spacing:-.6px}
+#ambar-salary-details .zpd-amount input[aria-invalid=true]{color:var(--minus)}
+#ambar-salary-details .zpd-amount strong:focus-within,#ambar-salary-details .zpd-comment:focus-within{border-color:var(--gold)}
+#ambar-salary-details .zpd-comment{margin-top:14px}
+#ambar-salary-details .zpd-editor input::placeholder{font-size:13px;color:var(--muted)}
+#ambar-salary-details .zpd-mode,#ambar-salary-details .zpd-choices{display:flex;position:relative;margin-top:14px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:13px}
+#ambar-salary-details .zpd-mode::before{content:"";position:absolute;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);background:#322936;border-radius:10px;transition:transform .26s cubic-bezier(.22,.82,.22,1)}
+#ambar-salary-details .zpd-mode[data-active="1"]::before{transform:translateX(100%)}
+#ambar-salary-details .zpd-editor button{flex:1;position:relative;height:44px;border-radius:10px;text-align:center;font-size:13px;color:var(--muted);font-weight:600;transition:background .2s,color .2s}
+#ambar-salary-details .zpd-editor button[aria-pressed=true]{color:var(--gold)}
+#ambar-salary-details .zpd-choices button[aria-pressed=true]{background:#322936}
+#ambar-salary-details .zpd-choices{margin-top:8px}
+#ambar-salary-details .zpd-choices button{font-size:12px}
+#ambar-salary-details .zpd-period{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .26s cubic-bezier(.22,.82,.22,1),opacity .24s}
+#ambar-salary-details .zpd-period>div{overflow:hidden}
+#ambar-salary-details .zpd-period[data-show=true]{grid-template-rows:1fr;opacity:1}
+#ambar-salary-details .zpd-per{color:var(--gold);margin-top:8px;text-align:center;font-size:13px}
+#ambar-salary-details .zpd-record-foot button:disabled{background:var(--raised);border:1px solid var(--line);color:var(--muted);cursor:default;box-shadow:none}
+#ambar-salary-details .zpd-decision{padding:14px;border:1px solid #493b4e;background:var(--card);border-radius:20px;animation:zpd-confirm .2s ease-out}
+#ambar-salary-details .zpd-decision>div{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#ambar-salary-details .zpd-decision>div+div{margin-top:13px}
+#ambar-salary-details .zpd-decision b{font-size:14px}
+#ambar-salary-details .zpd-decision span{font-size:12px;color:var(--muted)}
+#ambar-salary-details .zpd-decision button{flex:1;font-size:14px;min-height:46px;padding:0 8px;justify-content:center}
+#ambar-salary-details .zpd-decision [data-cmd=decline]{color:var(--text);background:var(--raised);box-shadow:inset 0 0 0 1px #463951}
+@keyframes zpd-confirm{from{transform:translateY(8px);opacity:.2}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){
+ #ambar-salary-details .zpd-decision{animation:none}
+ #ambar-salary-details .zpd-mode::before,#ambar-salary-details .zpd-period,#ambar-salary-details .zpd-editor button{transition:none}
+}
+#ambar-salary-details [data-page=record] .zpd-scroll{padding-bottom:10px}
+#ambar-salary-details .zpd-amount strong:has([aria-invalid=true]){border-color:var(--minus)}
+#ambar-salary-details .zpd-editor .zpd-amount input::selection{background:#615044}
+@container zpd (max-width:355px){
+ #ambar-salary-details .zpd-factor{min-height:48px}
+ #ambar-salary-details .zpd-reason{padding-block:15px}
+ #ambar-salary-details .zpd-terms{padding-block:11px}
+ #ambar-salary-details .zpd-face{padding-block:15px 16px}
+}
+#ambar-salary-details .zpd-ledger .zpd-convert>div:nth-child(3){text-align:right}
+#ambar-salary-details .zpd-ledger .zpd-convert .zpd-month-days{grid-column:1/-1;display:flex;align-items:center;gap:8px;font-size:12px;border-top:1px solid var(--line);margin-top:11px;padding-top:11px}
+#ambar-salary-details .zpd-same{min-height:96px}
+#ambar-salary-details .zpd-same .zpd-num{color:var(--text)}
+#ambar-salary-details [data-page=record] .zpd-scroll[inert] .zpd-reason{padding-block:12px}
+#ambar-salary-details [data-page=record] .zpd-scroll[inert] .zpd-factor{min-height:44px}
+#ambar-salary-details [data-page=record] .zpd-scroll[inert] .zpd-face{padding-block:10px}
+#ambar-salary-details [data-page=record] .zpd-scroll[inert] .zpd-terms{padding-block:9px}
+#ambar-salary-details [data-page=record] .zpd-scroll[inert] .zpd-cap{padding-block:10px}
+#ambar-salary-details [data-page=record] .zpd-scroll[inert] .zpd-compare{padding-block:15px}
+#ambar-salary-details .zpd-compare:has(.zpd-num[data-large]) .zpd-num{font-size:clamp(18px,5.5cqw,24px)}
+@container zpd (max-width:355px){
+ #ambar-salary-details .zpd-kicker{font-size:12px}
+ #ambar-salary-details .zpd-kicker>span+span{font-size:11px}
+ #ambar-salary-details .zpd-main .zpd-num{font-size:40px}
+}
+@media (prefers-reduced-motion:reduce){
+ #ambar-salary-details .zpd-loading *{animation:none!important}
+}
+/* Чего в пакете нет: доначислили после выплаты — сумма блока не красная; снятая запись, открытая из истории, —
+   сумма приглушена; старая выплата без состава; человека в месяце нет */
+#ambar-salary-details .zpd-ledger .zpd-block[data-block=after] .zpd-cap[data-sign=plain] .zpd-num{color:var(--text)}
+#ambar-salary-details .zpd-source[data-off=true] .zpd-face .zpd-num{color:var(--muted)}
+#ambar-salary-details .zpd-none{padding:17px 16px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+#ambar-salary-details .zpd-empty{padding:48px 16px;text-align:center;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){#ambar-salary-details .zpd-page.in{animation:none}}
 /* ── Сдвиг экрана и свайп назад с края (владелец, 7 дек 2026: «когда нажимаешь на историю тебя должно
    переносить на страницу как бы сдвигая экран и сделай чтобы свайпом вправо с края экрана можно было
    вернуться назад не только стрелкой в левом верхнем углу») ── слои перехода живут в #accOv рядом с
@@ -5044,6 +5263,26 @@ html.kb #accOv.apg .ap-scroll{padding-bottom:50vh}
    по самой широкой подписи; кнопка одна (платить нечего) — стоит на месте «Оплатил» */
 #ambar-rp-design .rp-pay-pair{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin-top:9px}
 #ambar-rp-design .rp-pay-pair>.rp-action{margin-top:0}
+/* Строка зарплаты целиком открывает «Зарплату» человека (#ambar-salary-details): кнопка с именем растянута на
+   всю строку (::before), сумма лежит под ней, «Аванс» и «Оплатил» / «Отменить» — поверх и сами по себе */
+#ambar-rp-design .rp-payment[data-n]{position:relative;isolation:isolate}
+#ambar-rp-design .rp-pay-open{display:flex;align-items:flex-start;align-self:stretch;min-width:0;min-height:44px}
+#ambar-rp-design .rp-pay-open::before{content:"";position:absolute;inset:0;z-index:1}
+#ambar-rp-design .rp-pay-open:active::before{background:#ffffff07}
+#ambar-rp-design .rp-pay-open:focus-visible{outline:0}
+#ambar-rp-design .rp-pay-open:focus-visible::before{outline:2px solid var(--rp-gold);outline-offset:-3px}
+#ambar-rp-design .rp-pay-open>span{min-width:0}
+#ambar-rp-design .rp-pay-open .rp-payment-name{gap:5px}
+#ambar-rp-design .rp-pay-open .rp-payment-name svg{width:13px;height:13px;color:var(--rp-gold)}
+#ambar-rp-design .rp-pay-open .rp-payment-meta,#ambar-rp-design .rp-pay-open .rp-payment-meta>span{display:block}
+#ambar-rp-design .rp-pay-open :is(.rp-payment-name,.rp-payment-meta){font-variant-numeric:normal}
+#ambar-rp-design .rp-payment[data-paid=true] .rp-payment-meta{color:var(--rp-green)}
+#ambar-rp-design .rp-payment[data-n] .rp-money{display:flex;align-items:baseline;justify-content:flex-end;gap:4px}
+#ambar-rp-design .rp-payment[data-n] .rp-unit{margin-left:0;line-height:1.4}
+#ambar-rp-design .rp-payment[data-n] .rp-pay-side{display:grid;align-self:stretch;align-items:start}
+#ambar-rp-design .rp-payment[data-n] .rp-pay-pair{position:relative;z-index:2;pointer-events:none}
+#ambar-rp-design .rp-payment[data-n] .rp-pay-pair>.rp-action{pointer-events:auto}
+#ambar-rp-design .rp-payment[data-n] .rp-pay-pair>.rp-danger{background:#67313d}
 #ambar-rp-design .rp-action.rp-secondary{background:var(--rp-raised);color:var(--rp-text)}
 #ambar-rp-design .rp-action.rp-danger{background:var(--rp-danger);color:#ffe8eb}
 #ambar-rp-design .rp-full{width:100%;min-height:50px}
@@ -7584,14 +7823,8 @@ textarea.fb-pen-inp.fb-pen-ta{height:90px;padding:12px 14px;line-height:1.4;resi
 .fb-pen-go{display:block;width:100%;height:53px;margin:14px 0 18px;border:0;border-radius:13px;cursor:pointer;
   font-family:inherit;font-size:16px;font-weight:700;color:#1c1508;background:linear-gradient(90deg,#cca76a 0%,#eacc91 100%)}
 .fb-pen-go:active{transform:scale(.98)}
-.fb-pen-go.dn{background:linear-gradient(90deg,#e05a5a 0%,#cf4646 100%);color:#fff}
-.fb-pen-foot{padding:12px 16px calc(12px + var(--safe-bottom))}
-.fb-pen-foot .fb-pen-go{margin:0}
-.fb-pen-last{margin-bottom:4px}
 .fb-pen-ghi b{display:flex;align-items:center;color:var(--gold2)}
 .fb-pen-rs{margin-left:auto;font-style:normal;font-size:13px;font-weight:500;color:#858592}
-.fb-pen-val{font-size:16px;font-weight:700;color:#F1F1F6;font-variant-numeric:tabular-nums}
-.fb-pen-val.sub{font-size:14px;font-weight:500;color:#C4C4CF}
 .fb-nw{white-space:nowrap}
 /* «Зарплаты»: «Команда · 19» — золотая таблетка справа в шапке */
 /* «История» справа в шапке: та же пилюля, что действие раздела, со значком
@@ -14769,7 +15002,9 @@ function _navSave(){
   try{
     const pg = ((document.querySelector('.page.active') || {}).id || 'pg-overview').slice(3);
     const stock = document.getElementById('stkOv')?.classList.contains('show') ? 1 : 0;
-    sessionStorage.setItem('ambar_nav', JSON.stringify({pg, acc: ACC_VIEW || '', stock}));
+    // «Зарплата» человека после перезагрузки не восстановима: кто и за какой месяц, помнит только страница — открываем её раздел
+    const acc = ACC_VIEW === 'finperson' && FB.calcFrom ? FB.calcFrom.view : ACC_VIEW;
+    sessionStorage.setItem('ambar_nav', JSON.stringify({pg, acc: acc || '', stock}));
   }catch(e){}
 }
 // Кнопка «Открыть отчёт» под сообщением бота о ревизии водителя открывает
@@ -25495,8 +25730,8 @@ function fbRepaint(){
   if(FB.hist || FB.lpage || FB.rentGrp || FB.salPage || FB.loanPage || FB.movePage || FB.mvHist || FB.depPage || FB.rpPage || FB.rpOut || FB.sec || FB.who){ fbPagePaint(); return; }
   // страница удержаний человека: только список, форму с набранным не трогаем
   if(fbItemOn()){ fbItemPersonPaint(); return; }
-  // шаги штрафного листа и удержания от месяца не зависят — не трогаем вовсе
-  if(fbPenOn()) return;
+  // шаги штрафного листа и удержания от месяца не зависят — не трогаем вовсе; открытая запись обновляет себя сама
+  if(fbPenOn()){ zpdSync(); return; }
   // экран «перевести / выдать из ЧП» держит набранную сумму
   if(FB.npAct && ACC_VIEW === 'finnp') return;
   // экран правил штрафов держит черновик — книга под ним обновится сама
@@ -29674,7 +29909,7 @@ async function fbBudFill(from){
 function apMount(html, foot, o){
   o = o || {};
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
-  ov.classList.remove('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'pyr', 'rpo');
+  ov.classList.remove('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'pyr', 'rpo', 'zpd');
   ov.classList.add('apg');
   mid.classList.remove('xs-fix', 'ap-host');
   document.getElementById('accFoot').innerHTML = '';
@@ -30322,7 +30557,7 @@ function rpoMount(page, key, content, dock, dockCls){
   fbSelClose(true);                                  // открытая панель фильтра не переживает смену страницы
   fbPaySumDrop();                                    // и поле суммы в строке оплаты — тоже
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
-  ov.classList.remove('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'pyr', 'apg');
+  ov.classList.remove('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'pyr', 'apg', 'zpd');
   ov.classList.add('rpo');
   mid.classList.remove('xs-fix', 'ap-host');
   // оболочку ищем в самой середине: страница-призрак сдвига экрана (.nav-ghost, уход на «Аванс») держит свою такую же
@@ -31543,32 +31778,54 @@ function fbSalLast(p){
 // (одна, на месте «Оплатил»): на странице человека аванс тоже доступен всегда.
 // Пара — одного размера (.rp-pay-pair); на самой узкой ступени экрана (rp-w355) она встаёт строкой
 // под именем (.rp-pay-side).
+// Имя с подписями — кнопка на всю строку: открывает «Зарплату» человека, из чего сложилась его сумма
+// (fbSalOpen; владелец, 1 янв 2027). Сумма лежит под ней, «Аванс» и «Оплатил» / «Отменить» — поверх и сами
+// по себе. Рассчитались ли и сколько удержано — из расклада книги (p.sheet): строка и страница говорят
+// одними числами. Отменить выплату можно и когда после неё что-то записали, пока платить больше нечего.
 function fbSalRow(p){
-  const last = fbSalLast(p);
-  const done = p.left <= 0 && p.paid > 0;
-  const sym = p.cur === 'USD' ? '$' : 'AED';
-  const meta = done ? [] : p.rate === null ? ['оклад не задан']
-    : [`${fbFmt(p.rate)} ${sym} ${p.unit === 'day' ? 'в день' : 'в месяц'} · ${p.days}&nbsp;дн`,   // «N дн» не рвётся: рядом с парой кнопок строке теснее
-       [p.minus ? `удержано ${fbFmt(p.minus)}` : '', p.plus ? `премия ${fbFmt(p.plus)}` : '', p.paid ? `выплачено ${fbFmt(p.paid)}` : ''].filter(Boolean).join(' · ')].filter(Boolean);
-  const status = done ? `<span class="rp-due">Выплачено ${escS(fbDayT(last ? last.day : ''))}</span>` : '';
-  const sum = done ? p.paid : (p.left > 0 ? p.left : 0);
+  const last = fbSalLast(p), s = p.sheet || {};
+  const done = s.state ? s.state === 'paid' : p.left <= 0 && p.paid > 0, undo = done || (p.left <= 0 && p.paid > 0);
+  // «удержано» и «премия» — те же, что на странице человека; записали что-то после выплаты — за месяц, как в
+  // «ЗП ведомости»: штраф, снятый уже после неё, — не премия и больше не удержан
+  const none = p.rate === null || p.rate === undefined, lines = s.state && s.full !== false && !(s.after || []).length;
+  const minus = lines ? -zpdSum(s.withheld) : p.minus + (p.nopay_off || 0), plus = lines ? zpdSum(s.earned.filter(r => r.k !== 'salary')) : p.plus;
+  const meta = done ? [`Выплачено ${fbDayT(s.day || (last ? last.day : ''))}`]
+    : [none ? 'оклад не задан' : `${zpdDec(p.rate)} ${p.cur === 'USD' ? '$' : 'AED'} ` + (p.unit === 'day' ? `в день · ${zpdDec(p.days)} дн` : 'в месяц' + (s.share ? ` · ${s.share}` : '')),
+       [minus ? `удержано\u00a0${fbFmt(minus)}` : '', plus ? `премия\u00a0${fbFmt(plus)}` : '', p.paid ? `выплачено\u00a0${fbFmt(p.paid)}` : ''].filter(Boolean).join(' · ')].filter(Boolean);
+  const sum = done ? p.paid : p.left > 0 ? p.left : 0, name = escS(p.name), title = escS(p.title || p.name);
   // платить нечего (оклад не задан) — и кнопки нет, чтобы не жать впустую
-  const btn = done ? `<button type="button" class="rp-action rp-danger" data-n="${escS(p.name)}" onclick="fbSalUndo(this.dataset.n)">Отменить</button>`
-            : sum ? `<button type="button" class="rp-action" data-n="${escS(p.name)}" onclick="fbPayOut(this.dataset.n)">Оплатил</button>` : '';
-  const adv = `<button type="button" class="rp-action rp-secondary" data-n="${escS(p.name)}" onclick="fbSalAdv(this.dataset.n)">Аванс</button>`;
-  return `<div class="rp-payment" data-n="${escS(p.name)}"><div class="rp-payment-top"><div><div class="rp-payment-name">${escS(p.title || p.name)}</div>
-      <div class="rp-payment-meta">${meta.join('<br>')}${meta.length && status ? '<br>' : ''}${status}</div></div>
+  const btn = undo ? `<button type="button" class="rp-action rp-danger" data-n="${name}" onclick="fbSalUndo(this.dataset.n)">Отменить</button>`
+            : sum ? `<button type="button" class="rp-action" data-n="${name}" onclick="fbPayOut(this.dataset.n)">Оплатил</button>` : '';
+  const adv = `<button type="button" class="rp-action rp-secondary" data-n="${name}" onclick="fbSalAdv(this.dataset.n)">Аванс</button>`;
+  return `<div class="rp-payment" data-n="${name}" data-paid="${done}"><div class="rp-payment-top">
+      <button type="button" class="rp-pay-open" data-n="${name}" onclick="fbSalOpen(this.dataset.n)" aria-label="Зарплата · ${title}"><span><span class="rp-payment-name">${title}${zpdIc('right', 13)}</span>
+      <span class="rp-payment-meta">${meta.map(t => `<span>${zpdWords(t)}</span>`).join('')}</span></span></button>
       <div class="rp-payment-right rp-pay-side">${rpoMoney(sum, done ? 'ok' : '')}<div class="rp-pay-pair">${adv}${btn}</div></div></div></div>`;
+}
+// Откуда ушли со списка — на «Аванс» (fbSalAdv) или в расчёт человека (fbSalOpen): раздел (finrpout с
+// вкладки или finrp из «Сейфа»), месяц и где на экране стояла строка. Вернёт на неё fbSalBack.
+function fbSalFrom(name){
+  const sc = document.getElementById('rpScroll');
+  const row = sc && [...sc.querySelectorAll('.rp-payment[data-n]')].find(x => x.dataset.n === name);
+  return {view: ACC_VIEW === 'finrp' ? 'finrp' : 'finrpout', name, month: FB.month, top: sc ? sc.scrollTop : 0,
+          off: row ? row.getBoundingClientRect().top - sc.getBoundingClientRect().top : null};
+}
+// Нажал на человека — его «Зарплата» за месяц списка въезжает справа. Назад — на ту же строку (FB.calcFrom;
+// у «Аванса» своя память, FB.advFrom).
+function fbSalOpen(name){
+  if(!zpdPerson(name)) return;
+  const from = fbSalFrom(name);
+  FB.salPage = false;
+  FB.person = name; FB.personFrom = 'finpay'; FB.personSub = 'calc'; PYS.extra = false;
+  FB.calcFrom = from; ZPD.top = 0;
+  navGo(1, () => accOpen('finperson'));
 }
 // «Аванс» со строки: страница «Аванс» этого человека въезжает справа, как со страницы «Оклад». Откуда
 // пришли — помним (FB.advFrom: раздел — finrpout с вкладки или finrp из «Сейфа», — месяц и где на
 // экране стояла строка): стрелка и свайп с края вернут ровно сюда (fbSalAdvBack). Страница «РП−»
 // уходит — её флаг снимаем: обновления книги дальше идут «Авансу» (fbRepaint).
 function fbSalAdv(name){
-  const sc = document.getElementById('rpScroll');
-  const row = sc && [...sc.querySelectorAll('.rp-payment[data-n]')].find(x => x.dataset.n === name);
-  const from = {view: ACC_VIEW === 'finrp' ? 'finrp' : 'finrpout', name, month: FB.month, top: sc ? sc.scrollTop : 0,
-                off: row ? row.getBoundingClientRect().top - sc.getBoundingClientRect().top : null};
+  const from = fbSalFrom(name);
   FB.salPage = false;
   FB.person = name; FB.personFrom = 'finpay'; FB.personSub = 'advance'; PYS.extra = false;
   FB.advFrom = from;
@@ -31578,10 +31835,12 @@ function fbSalAdv(name){
 // «Авансе» — список за него), строка человека — на прежнем месте экрана: над ней после записи могло
 // стать на строчку больше или меньше, поэтому меряем от неё, а не от начала ленты. Страница встаёт под
 // уезжающим «Авансом» уже готовой — своего въезда у неё нет. Книги месяца ещё нет (месяц только что
-// перелистнули) — «Загрузка…», пришла — список; не пришла — картинка с повтором.
-function fbSalAdvBack(){
-  const from = FB.advFrom || {};
-  FB.advFrom = null; FB.personSub = null;
+// перелистнули) — «Загрузка…», пришла — список; не пришла — картинка с повтором. Со страницы «Зарплата» —
+// так же, на ту же строку.
+function fbSalAdvBack(){ const from = FB.advFrom || {}; FB.advFrom = null; fbSalBack(from); }
+function fbSalCalcBack(){ const from = FB.calcFrom || {}; FB.calcFrom = null; fbSalBack(from); }
+function fbSalBack(from){
+  FB.personSub = null;
   accOpen(from.view === 'finrp' ? 'finrp' : 'finrpout', () => {
     const m = FB.month = FB.month || fbMonthNow(), view = ACC_VIEW;
     const show = () => {
@@ -31607,12 +31866,180 @@ async function fbSalUndo(name){
   if(!last){ _toast('Выплат не нашлось'); return; }
   if(!await askDialog('Отменить выплату?', `${name} · ${fbFmt(last.amount)} AED от ${fbDayT(last.day)} уйдёт из книги.`,
                       'Отменить выплату', 'Вернуться назад', 'bad')) return;
-  try{
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/entry', {method: 'DELETE', body: {id: last.id, as: _meName()}});
-    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-    if(res.book){ fbApply(res.book); fbPaint(); }
-    fbPagePaint();
-  }catch(e){ _toast('Не удалось отменить'); }
+  const m = FB.month;
+  let res;
+  try{ res = await ownerApi.ownerFetch('/api/owner/finance/book/entry', {method: 'DELETE', body: {id: last.id, as: _meName()}}); }
+  catch(e){ _toast('Не удалось отменить'); return; }
+  try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
+  if(res.book){ fbApply(res.book); fbPaint(); }
+  // Деньги отдали днём другого месяца (зарплата за декабрь — 2 января): в ответе книга того дня, а остаток,
+  // строки расчёта и прежние выплаты считает наш месяц — читаем его заново
+  if(!res.book || res.book.month !== m) try{ await fbReread(m); }catch(e){ FB.at[m] = 0; _toast('Не удалось обновить'); }
+  fbPagePaint();
+}
+// Книга месяца заново, и именно та, что после записи: чтение, начатое до неё, вернуло бы прежнее.
+async function fbReread(month){
+  try{ await FB.flight[month]; }catch(e){}
+  return fbLoad(month, true);
+}
+// ── Страница «Зарплата»: из чего сложилась сумма человека ─────────────────
+// Владелец, 1 янв 2027: «когда он заходит в рп минус там не видно из чего собственно сложилась та сумма
+// которую он выплачивает человеку … может раскрывая окно новое нажимая на конкретного человека». Вид —
+// пакет ChatGPT AMBAR-SALARY-DETAILS: сверху сколько и что с ней («К выплате», «Осталось», «Выплачено
+// 29 декабря»), ниже «Начислено», «Удержано», «Выплачено» и итог. Строки считает сервер (p.sheet,
+// pay_sheet.py), здесь только вид: сумма строк — ровно число наверху. Закрытая выплата показана расчётом,
+// который лёг вместе с ней, и от нового оклада или курса не меняется; что записали после неё — отдельной
+// карточкой «После выплаты», а если из-за этого снова есть что платить, — строками того же счёта.
+// Нажимается только то, что ещё можно пересмотреть (r.rec): открывается страница записи (zpdPenShow).
+// Обе страницы стоят в одной оболочке #ambar-salary-details (#accOv.zpd), «Зарплата» — подстраница
+// человека (finperson, FB.personSub = 'calc'); пришли со строки списка — на неё и вернёмся (FB.calcFrom).
+const ZPD = {top: 0, html: ''};
+const ZPD_P = {
+  pencil: 'M4 20l5.2-1.3L20 7.9a2 2 0 0 0 0-2.8L18.9 4a2 2 0 0 0-2.8 0L5.3 14.8ZM14 6l4 4',
+  close: 'M5 5l14 14m0-14L5 19',
+  comment: 'M3 20V5q0-2 2-2h14q2 0 2 2v10q0 2-2 2H7Z',
+  wallet: 'M19 8V5a1 1 0 0 0-1.2-1L5 6a2.5 2.5 0 0 0 .5 5H20a1 1 0 0 0 1-1 2 2 0 0 0-2-2H5.5M3 8.5V18a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-8M17 15.5h.2',
+  calendar: 'M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM7 3v4m10-4v4M3 10h18m-14 4h.3m4.6 0h.3m4.6 0h.3M7 17.5h.3m4.6 0h.3',
+  enter: 'M19 5 5 19M5 7v12h12',
+  exit: 'M5 19 19 5m-12 0h12v12',
+  arrow: 'M3 12h18m-7-7 7 7-7 7',
+  receipt: 'M5 3l2 1.5L9.5 3 12 4.5 14.5 3 17 4.5 19 3v18l-2-1.5-2.5 1.5-2.5-1.5L9.5 21 7 19.5 5 21ZM9 9h6m-6 4h4',
+  box: 'M12 2 3 7v10l9 5 9-5V7ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5',
+  clock: 'M12 3a9 9 0 1 1-9 9 9 9 0 0 1 9-9Zm0 4v5l3 2',
+  check: 'M5 12l5 5 9-10',
+  lock: 'M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2Zm1 0V7a5 5 0 0 1 10 0v3m-5 5v2',
+  right: 'M9 6l6 6-6 6',
+  car: 'M3 17h18v-6l-3-6H6l-3 6Zm0-6h18M6 14h2m8 0h2M4 17v3h2v-3m12 0v3h2v-3'
+};
+function zpdIc(k, size){
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ZPD_P[k]}"/></svg>`;
+}
+const ZPD_AED = '<span class="zpd-unit">AED</span>';
+function zpdNum(n, plus){
+  return `<span class="zpd-num"${Math.abs(n) >= 100000 ? ' data-large' : ''}>${n === null || n === undefined ? '—' : (plus && n > 0 ? '+' : '') + fbFmt(n)}</span>`;
+}
+// Ставка, курс, дни — как есть, до сотых: «3,67», «62,5»
+function zpdDec(v){ return (+v || 0).toLocaleString('ru-RU', {maximumFractionDigits: 2}); }
+function zpdSum(rows){ return rows.reduce((n, r) => n + (r.v || 0), 0); }
+// Подпись, которую нельзя рвать переносом в середине: «17 из 31 дн», «с 15 декабря», «2 500 $ × 3,67»,
+// «24 дн × 200», «1 ltr × 1», «4 500 AED»; точка — при слове перед ней. Диапазоны через тире — одним
+// куском: после тире браузер переносит и перед неразрывным пробелом.
+const ZPD_GLUE = [/\d[\d ]* из \d[\d ]*(?: дн)?/g, new RegExp(`(?:(?:с|до) )?\\d{1,2} (?:${MONTHS_GEN.join('|')})(?: \\d{4})?`, 'g'),
+  /\d[\d ]*(?:,\d+)? \$ × \d+(?:,\d+)?|\d+(?:,\d+)? дн × \d[\d ]*(?:,\d+)?(?: \$ × \d+(?:,\d+)?)?|(?:\d+(?:[.,]\d+)? )?[^\s·]+ × \d+|\d{1,3}(?: \d{3})+(?: AED| \$)?|\d+ (?:AED|\$|дн)(?![\wа-яё])/g];
+function zpdFix(s){ return escS(s).replace(/ /g, '\u00a0'); }
+function zpdWords(s){
+  let t = escS(s);
+  ZPD_GLUE.forEach(re => { t = t.replace(re, x => { const y = x.trimEnd(); return y.replace(/ /g, '\u00a0') + x.slice(y.length); }); });
+  return t.replace(/\d+ – \d+[ \u00a0](?:км\/ч|[а-я]+)|Более \d+ км\/ч/g, x => `<span class="fb-nw">${x}</span>`).replace(/ · /g, '\u00a0· ');
+}
+function zpdPerson(name){
+  const b = fbBook(FB.month);
+  return b ? (fbCur(b).people || []).find(x => x.name === (name === undefined ? FB.person : name)) || null : null;
+}
+// Оболочка: «detail» — «Зарплата», «record» — пересмотр записи. Та же страница уже стоит — остаётся.
+function zpdMount(page){
+  const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
+  if(PYS.off.length) pysUnmount();
+  ov.classList.remove('pen-ui', 'pyr', 'rpo', 'pys', 'pya'); ov.classList.add('zpd');
+  mid.classList.remove('xs-fix', 'ap-host');
+  let el = mid.querySelector('#ambar-salary-details > .zpd-page');
+  if(!el || el.dataset.page !== page){
+    mid.innerHTML = `<div id="ambar-salary-details" lang="ru"><section class="zpd-page" data-page="${page}"${page === 'record' ? ' id="fbPenBody"' : ''}></section></div>`;
+    mid.scrollTop = 0;
+    const root = mid.firstElementChild;
+    root.addEventListener('click', zpdClick);
+    root.addEventListener('input', zpdDraft);
+    root.addEventListener('focusout', rpoKbOut);
+    el = root.firstElementChild;
+    ZPD.html = '';
+  }
+  return el;
+}
+function zpdScroll(){ return document.querySelector('#accMid #ambar-salary-details .zpd-scroll'); }
+function zpdClick(e){
+  const el = e.target.closest('[data-cmd]'); if(!el || el.disabled) return;
+  const k = el.dataset.cmd;
+  if(k === 'record') zpdRecord(el.dataset.id);
+  else if(k === 'retry'){ pysTick('light'); zpdOpen(FB.person); }
+  else zpdPenCmd(k, el);
+}
+// Зовут при входе и на каждом обновлении книги (fbRepaint → accFinPerson): числа ложатся на место, лента
+// под пальцем не едет.
+function zpdOpen(who){
+  const m = FB.month = FB.month || fbMonthNow(), gone = () => FB.month !== m || ACC_VIEW !== 'finperson' || FB.personSub !== 'calc' || fbPenOn();
+  FB.salPage = false; FB.loanPage = false; FB.movePage = false; FB.depPage = false; FB.rpPage = false; FB.rpOut = false;
+  _setText('accTitle', 'Зарплата'); _setText('accSub', who);
+  ACC_BACK = fbSalCalcBack;
+  const el = zpdMount('detail');
+  if(fbBook(m)){
+    zpdPut(el);
+    if(fbStale(m)) fbLoad(m).then(() => { if(!gone()) fbRepaint(); }).catch(() => {});
+    return;
+  }
+  el.innerHTML = ZPD.html = `<div class="zpd-scroll zpd-loading" aria-busy="true" inert>${zpdBreak(ZPD_WAIT, m)}</div>`;
+  fbLoad(m).then(() => { if(!gone()) fbRepaint(); })
+    .catch(() => { if(!gone()) el.innerHTML = ZPD.html = `<div class="zpd-scroll zpd-failed">${zpdFailPic()}<h2>Не удалось загрузить</h2><p>Проверьте подключение к интернету и попробуйте ещё раз.</p><button type="button" data-cmd="retry">Попробовать ещё раз</button></div>`; });
+}
+function zpdPut(el){
+  const p = zpdPerson(), html = `<div class="zpd-scroll">${p ? zpdBreak(p.sheet || zpdBare(p), FB.month) : '<p class="zpd-empty">В этом месяце его нет в списке</p>'}</div>`;
+  if(p) _setText('accSub', p.title || p.name);
+  if(ZPD.html === html) return;
+  const sc = el.querySelector('.zpd-scroll'), top = ZPD.html ? sc ? sc.scrollTop : 0 : ZPD.top;
+  el.innerHTML = ZPD.html = html;
+  el.firstElementChild.scrollTop = top;
+}
+// Картинка сбоя — наша, как на всех экранах (vendor/ambar-fail.js)
+function zpdFailPic(){ return (String(loadFail()).match(/<svg class="lf-pic"[\s\S]*?<\/svg>/) || [''])[0]; }
+// Пока книга едет — та же страница серыми полосками (слова под ними не видны)
+const ZPD_WAIT = {state: 'due', head: 4500, full: true, earned: [{t: 'Оклад', v: 5500}], paid: [], after: [],
+  withheld: [{t: 'Удержание', v: -500, sub: 'Списание · 12 декабря'}, {t: 'Аванс', v: -500, sub: '12 декабря'}]};
+// Книга без расклада (сервер ещё прежний): число и выплаты
+function zpdBare(p){
+  const paid = (p.payouts || []).map(e => ({id: String(e.id), day: e.day || '', v: Math.round(+e.amount || 0)})), closed = p.left <= 0 && p.paid > 0;
+  return {state: !paid.length ? 'due' : closed ? 'paid' : 'part', head: closed ? p.paid : p.rate === null ? null : p.left, full: false,
+          day: (fbSalLast(p) || {}).day || '', earned: [], withheld: [], after: [], paid};
+}
+const ZPD_B = {earned: ['Начислено', 'enter'], withheld: ['Удержано', 'exit'], paid: ['Выплачено', 'check'], after: ['После выплаты', 'clock']};
+// Оклад, который и есть вся зарплата, расшифрован крупно: ставка × курс, дни × ставка, ставка × доля месяца
+function zpdConv(c){
+  const num = (t, v, u) => `<div><span>${t}</span><strong><span class="zpd-num">${zpdDec(v)}</span>${u ? ` <small>${u}</small>` : ''}</strong></div>`, x = '<i>×</i>';
+  const pair = c.usd ? num('Ставка в месяц', c.usd, '$') + x + num('Курс', c.fx) : c.daily ? num('Дни работы', c.count) + x + num('Ставка в день', c.daily, 'AED')
+    : num('Ставка в месяц', c.monthly, 'AED') + x + `<div><span>${zpdFix(c.when || 'Дни работы')}</span><strong>${zpdFix(c.days)}</strong></div>`;
+  return `<div class="zpd-convert">${pair}${c.usd && c.days ? `<div class="zpd-month-days">${zpdIc('calendar', 16)}${zpdWords([c.days, c.when].filter(Boolean).join(' · '))}</div>` : ''}</div>`;
+}
+function zpdSection(key, rows, simple){
+  if(!rows.length) return '';
+  const all = zpdSum(rows), minus = v => v < 0 ? 'minus' : 'plain';
+  return `<section class="zpd-block" data-block="${key}"><div class="zpd-cap" data-sign="${minus(all)}"><h2>${zpdIc(ZPD_B[key][1], 16)}${ZPD_B[key][0]}</h2>${rows.length > 1 ? zpdNum(all, key === 'after') : ''}</div>${rows.map((r, i) => {
+    const tag = r.rec ? 'button' : 'div';
+    return `<${tag} class="zpd-line" data-sign="${minus(r.v)}"${r.rec ? ` type="button" data-cmd="record" data-id="${escS(r.id)}"` : ''}><span class="zpd-item-name">${key === 'paid' ? zpdFix(r.t) : escS(r.t)}${r.rec ? zpdIc('right', 14) : ''}</span>${
+      r.v === null || r.v === undefined ? '<span class="zpd-undefined">не задан</span>' : zpdNum(r.v, key === 'after' || key === 'earned' && i > 0)}${
+      simple && r.conv ? zpdConv(r.conv) : r.sub ? `<span class="zpd-desc">${zpdWords(r.sub)}</span>` : ''}</${tag}>`;
+  }).join('')}</section>`;
+}
+function zpdTone(s){ return s.state === 'paid' ? 'paid' : s.head < 0 ? 'minus' : s.head > 0 ? 'gold' : 'quiet'; }
+function zpdHeadT(s){ return s.state === 'paid' ? 'Выплачено' : s.state === 'part' ? 'Осталось' : 'К выплате'; }
+function zpdBreak(s, month){
+  const closed = s.state === 'paid', part = s.state === 'part', split = closed && s.paid.length > 1, tone = zpdTone(s);
+  const single = !s.withheld.length && !part && !split && !s.after.length && s.earned.length === 1;
+  // доначислили после выплаты — новые строки идут в тот же счёт, до «Осталось»
+  const late = part ? s.after : [], held = -zpdSum([...s.withheld, ...late].filter(r => r.v < 0));
+  const gross = zpdSum(s.earned) + zpdSum(late.filter(r => r.v > 0)), ratio = gross > 0 && held > 0 && held <= gross ? held / gross : 0;
+  const share = ratio ? `<div class="zpd-share" aria-hidden="true">${ratio < 1 ? `<i style="flex:${1 - ratio}"></i>` : ''}<i style="flex:${ratio}"></i></div>` : '';
+  const days = split ? `<span class="zpd-desc">${s.paid.map(x => zpdFix(`${fbDayT(x.day)} ${fbFmt(x.v)}`)).join(' · ')}</span>` : '';
+  return `<div class="zpd-card zpd-ledger zpd-paper" data-single="${single}">
+    <section class="zpd-hero" data-tone="${tone}"><div class="zpd-kicker"><span>${zpdIc(closed ? 'check' : 'wallet', 19)}${zpdHeadT(s)}${closed && s.day ? ' ' + escS(fbDayT(s.day)) : ''}</span><span>${escS(fbMonthT(month))}</span></div>
+      <div class="zpd-main" aria-live="polite">${zpdNum(s.head)}${ZPD_AED}</div>${share}</section>${s.full === false && s.state !== 'due' ? '<p class="zpd-none">Состав не сохранён</p>' : ''}${zpdSection('earned', s.earned, single)}${zpdSection('withheld', s.withheld)}${
+      part ? zpdSection('paid', s.paid.map(x => ({t: fbDayT(x.day), v: -x.v}))) : ''}${zpdSection('after', late)}${
+      s.withheld.length || part || split || s.after.length ? `<div class="zpd-line zpd-result" data-tone="${tone}"><span class="zpd-item-name">${zpdHeadT(s)}</span>${zpdNum(s.head)}${days}</div>` : ''}</div>${
+    !part && s.after.length ? `<div class="zpd-card zpd-ledger">${zpdSection('after', s.after)}</div>` : ''}`;
+}
+// Нажал на штраф или удержание — его страница; назад — сюда же, на то же место ленты.
+function zpdRecord(id){
+  const p = zpdPerson(), s = p && p.sheet, r = s && [...s.withheld, ...s.after].find(x => x.rec && x.id === id), sc = zpdScroll();
+  if(!r) return;
+  ZPD.top = sc ? sc.scrollTop : 0;
+  navGo(1, () => fbPenReview({...r.rec, name: p.name}, 'calc', ZPD.top));
 }
 const FB_PAY_T = {rent: 'Аренда офисов', car: 'Аренда машин', ads: 'Реклама'};
 function fbRentPay(grp){
@@ -33861,7 +34288,7 @@ async function expTrMeal(name, on){
 // края) с неё — на страницу человека, на прежнее место (PYS.top; PYS.extra —
 // был ли раскрыт блок «Премия и аванс»); со страницы — туда, откуда пришли.
 // Переходы внутри — сдвигом экрана (navGo).
-const PYR_SUB_T = {advance: 'Аванс', items: 'Удержания и премии', pays: 'Выплаты', total: 'Итог', hist: 'История'};
+const PYR_SUB_T = {calc: 'Зарплата', advance: 'Аванс', items: 'Удержания и премии', pays: 'Выплаты', total: 'Итог', hist: 'История'};
 async function accFinPerson(){
   // Заголовок — по имени человека, а не по ключу ведомости: у оператора с
   // тёзкой-водителем ключ уточнён, а зовут его по-прежнему.
@@ -33872,6 +34299,7 @@ async function accFinPerson(){
   if(!sub) return pysOpen(who);
   if(sub === 'hist') return pysHistOpen(who);
   if(sub === 'advance') return pyaOpen(who);
+  if(sub === 'calc') return zpdOpen(who);
   if(PYS.off.length) pysLeave();
   pyrOpen('employee-sub', PYR_SUB_T[sub], who);
   ACC_BACK = () => { FB.personSub = null; PYS.back = true; accOpen('finperson'); };
@@ -34033,9 +34461,7 @@ function pysHistItem(id){
   const r = h && h.rows ? h.rows.find(x => x.type === 'item' && x.id === id) : null;
   if(!r || (r.kind !== 'fine' && r.kind !== 'hold') || !fbBook(m)) return;
   const main = document.querySelector('#ambar-salary-mobile .salary-main'), top = main ? main.scrollTop : 0;
-  pysLeave();
-  NAV.under.push(null);        // шаг вперёд мимо navGo: шаг назад (navGo −1) снимет со счёта его, а не страницу человека под лентой
-  fbPenReview({...r, name: r.name || FB.person}, 'personhist', top);
+  navGo(1, () => fbPenReview({...r, name: r.name || FB.person}, 'personhist', top));
 }
 // Подстраница: прежний блок карточки целиком в зоне пакета.
 function pyrPersonSubHtml(p, b, sub){
@@ -36264,6 +36690,13 @@ function pyrHistRender(b){
   const page = main.querySelector('.py-page[data-month]'), ph = document.getElementById('pyHistory');
   if(page && page.dataset.month === b.month && !page.dataset.loading && ph){ ph.outerHTML = fbPenHistHtml(b); return; }
   pyrPut(pyrHistHtml(b));
+  // вернулись со страницы записи (fbPenEdit) — на то же место, и раскрыто столько же строк
+  const at = FB.phBack; FB.phBack = null;
+  if(!at) return;
+  const rows = [...main.querySelectorAll('.py-history-row')];
+  rows.slice(0, at.n).forEach(r => { r.hidden = false; });
+  const more = main.querySelector('.pyr-more'); if(more && at.n >= rows.length) more.remove();
+  main.scrollTop = at.top;
 }
 // Удержания месяца по видам — из разбивки каждого человека на сервере
 // (finance_pay.person_month: fines, holds, advance, loan — уже за этот месяц,
@@ -36653,15 +37086,18 @@ function fbPenOpen(){ FB.pen = {mode: 'fine', cat: null, vio: null, tier: null, 
 function fbHoldOpen(){ FB.pen = {mode: 'hold', who: null, day: fbPenDay0()}; fbPenGo('who'); }
 // Выход со страницы — туда, откуда пришли, ровно на шаг и на то же место списка (FB.penTop): с
 // пересмотра — в «Историю штрафов» (finhist), на «Дисциплину» (disc: не раздел, а экран внутри
-// «Штрафов / авансов / долгов») или в историю человека в «Зарплатах» (personhist).
+// «Штрафов / авансов / долгов»), в историю человека в «Зарплатах» (personhist) или в расчёт его зарплаты
+// (calc: страница «Зарплата» из «РП−»).
 function fbPenExit(){
   FB.pen = null; ACC_BACK = null; fbPenUi(false); fbPenFoot();
   const to = FB.penFrom || 'finitems', top = FB.penTop || 0;
   FB.penFrom = null; FB.penTop = 0;
-  if(to === 'disc'){ fbDiscOpen(0, top); return; }
+  if(to === 'disc'){ document.getElementById('accOv').classList.remove('zpd'); fbDiscOpen(0, top); return; }
+  if(to === 'calc'){ FB.personSub = 'calc'; ZPD.top = top; accOpen('finperson'); return; }
   if(to === 'personhist'){ FB.personSub = 'hist'; PYS.histTop = top; accOpen('finperson'); return; }
   accOpen(to);
 }
+function fbPenFoot(){ const foot = document.getElementById('accFoot'); if(foot) foot.innerHTML = ''; }   // у шагов и у пересмотра кнопка своя, на странице
 // Шапка шагов — как в макете владельца: крупный заголовок без месяца
 function fbPenUi(on){ const ov = document.getElementById('accOv'); if(ov) ov.classList.toggle('pen-ui', !!on); }
 function fbPenCur(){
@@ -36686,19 +37122,11 @@ function fbPenGo(step, anim){
   }
   else if(step === 'fine'){ title = 'Назначить штраф'; html = fbPenFineHtml(cat, vio, tier); back = () => fbPenGo('who', 'back'); }
   else if(step === 'hold'){ title = 'Удержание'; html = fbPenHoldHtml(); back = () => fbPenGo('who', 'back'); }
-  else if(step === 'edit'){
-    const it = P.item, чего = it.kind === 'hold' ? 'удержание' : 'штраф';
-    title = it.src === 'writeoff' ? 'Удержание по списанию'
-          : it.cancelled ? (it.kind === 'hold' ? 'Отменённое удержание' : 'Амнистия на штраф')
-                         : 'Пересмотреть ' + чего;
-    html = fbPenEditHtml(it); back = fbPenExit;
-  }
   fbPenUi(true);
   _setText('accTitle', title); _setText('accSub', fbMonthT(b.month));
   const mid = document.getElementById('accMid');
   mid.innerHTML = `<div class="fb-page ${anim || 'in'}" id="fbPenBody">${html}</div>`;
   mid.scrollTop = 0;
-  if(step === 'edit') P.dirty = false;
   fbPenFoot();
   ACC_BACK = back;
   try{ Telegram.WebApp.HapticFeedback.impactOccurred('light'); }catch(e){}
@@ -36833,12 +37261,11 @@ function fbPenDayPicked(ymd){
 function fbPenAmtSec(v){
   return `<div class="fb-pen-sec"><div class="fb-pen-cap">Сумма (AED)</div>
       <input class="fb-pen-inp" id="fbPenAmt" inputmode="decimal" placeholder="Введите сумму" autocomplete="off"${v ? ` value="${v}"` : ''}
-        oninput="fbPenPartsPaint(); fbPenDirty()"></div>`;
+        oninput="fbPenPartsPaint()"></div>`;
 }
 function fbPenCmtSec(v){
   return `<div class="fb-pen-sec"><div class="fb-pen-cap">Комментарий</div>
-      <textarea class="fb-pen-inp fb-pen-ta" id="fbPenCmt" maxlength="80" placeholder="Добавить комментарий…"
-        oninput="fbPenDirty()">${escS(v || '')}</textarea></div>`;
+      <textarea class="fb-pen-inp fb-pen-ta" id="fbPenCmt" maxlength="80" placeholder="Добавить комментарий…">${escS(v || '')}</textarea></div>`;
 }
 function fbPenFineHtml(cat, vio, tier){
   const P = FB.pen;
@@ -36862,10 +37289,14 @@ function fbPenHowCard(){
       <div class="fb-pen-parts" id="fbPenParts"${P.how === 'parts' ? '' : ' hidden'}>${fbPenPartsHtml()}</div>
     </div>`;
 }
-// ── Пересмотреть штраф: из истории ────────────────────────────────────────
-// Та же страница, что «Назначить штраф»: итог с датой и кто записал, человек,
-// способ, сумма и комментарий уже заполнены. «Сохранить» и «Амнистия на штраф»
-// возвращают к главной; отмена спрашивает — штраф уйдёт из расчёта зарплаты.
+// ── Пересмотреть штраф, удержание, удержание по списанию ──────────────────
+// Страница одна, откуда бы запись ни открыли: из расчёта человека в «РП−» (zpdRecord), из «Истории штрафов»
+// (fbPenEdit), с «Дисциплины» (fbDiscItem), из истории человека в «Зарплатах» (pysHistItem). Владелец,
+// 21 дек 2026: «сделай так чтобы в любом из этих мест можно было снимать штраф или удержание с человека».
+// С 1 янв 2027 — в виде пакета AMBAR-SALARY-DETAILS: карточка записи (за что, сумма, день, по частям ли,
+// комментарий), под ней — что станет с зарплатой месяца, и одна кнопка: амнистия, отмена удержания,
+// «Снять удержание» у списания, «Вернуть» у снятого. Карандаш раскрывает карточку на месте: сумма,
+// «Разово» / «По частям», комментарий. Подтверждение встаёт на место кнопки — второго окна нет.
 function fbPenCatOf(h){
   const first = String(h.reason || '').split(' · ')[0];
   const L = fbPenList();
@@ -36875,177 +37306,282 @@ function fbPenCatOf(h){
 // только месяца на экране. В ответ на действие приходит книга месяца на экране; книги остальных месяцев
 // в памяти держат запись прежней — выбрасываем, при следующем взгляде загрузятся заново.
 function fbPenStale(){ fbDropFrom('', FB.month); }
+// Из «Истории штрафов»: страница въезжает справа, назад — на то же место списка (и столько же строк, сколько
+// было раскрыто, — pyrHistRender).
 function fbPenEdit(id, from){
   const b = fbBook(FB.month); if(!b) return;
   const h = (fbCur(b).history || []).find(x => x.id === id); if(!h) return;
-  fbPenReview(h, from);
+  const main = pyrBody();
+  FB.phBack = {top: main ? main.scrollTop : 0, n: main ? main.querySelectorAll('.py-history-row:not([hidden])').length : 0};
+  navGo(1, () => fbPenReview(h, from));
 }
-// Страница записи h — штрафа или удержания — откуда бы её ни открыли: из «Истории штрафов»
-// (fbPenEdit), с «Дисциплины» (fbDiscItem), из истории человека в «Зарплатах» (pysHistItem).
-// Владелец, 21 дек 2026: «сделай так чтобы в любом из этих мест можно было снимать штраф или удержание
-// с человека / сейчас нет такого инструмента». Инструмент один — эта страница: амнистия на штраф,
-// отмена свободного удержания, «Снять удержание» у удержания по списанию (раньше строка такого
-// удержания отвечала «меняется в „Списаниях“», а там кнопки не было). top — место списка, с которого
-// ушли: fbPenExit вернёт на него.
+// Страница записи h. from и top — откуда открыли и место списка: fbPenExit вернёт на него. slid — страница
+// въехала сдвигом: назад она уходит так же, и её можно увести пальцем с края (navFlow).
 function fbPenReview(h, from, top){
   if(!h || !fbBook(FB.month)) return;
-  pyrLeave();                   // оболочка пакета снимается, только когда пересмотр точно открывается
-  FB.penFrom = from || null;    // откуда пришли — туда и вернёмся: стрелка ровно на шаг
-  FB.penTop = top || 0;
-  const parts = h.per_month > 0 && h.per_month < h.amount;
-  FB.pen = {mode: 'edit', item: h, how: parts ? 'parts' : 'once', months: parts ? Math.max(2, Math.ceil(h.amount / h.per_month)) : 2,
-            who: {name: h.name, sub: fbPenSubOf(h.name) || (h.kind === 'hold' ? 'Удержание' : 'Штраф')}};
-  fbPenGo('edit');
-  // люди ещё не подтянулись — подпись человека (район, оператор) допишется, когда придут
-  if(!CREW) crewLoad().then(() => {
-    const sub = fbPenSubOf(h.name), el = document.querySelector('#fbPenBody .fb-pen-who .fb-pen-cb i');
-    if(sub && el && fbPenOn() && FB.pen.mode === 'edit'){ FB.pen.who.sub = sub; el.textContent = sub; }
+  FB.penFrom = from || null; FB.penTop = top || 0;
+  const months = zpdMonths(h);
+  FB.pen = {mode: 'edit', step: 'edit', item: h, slid: NAV.inGo, edit: false, ask: false, busy: false, doubt: false,
+            split: months > 1, months: months > 1 ? months : 2, draft: null, known: !!zpdFresh(h)};
+  zpdPenShow();
+  if(!FB.pen.slid) document.getElementById('fbPenBody').classList.add('in');
+  pysTick('light');
+}
+function zpdPenShow(){
+  const P = FB.pen, h = P.item, hold = h.kind === 'hold', p = zpdPerson(h.name), page = zpdMount('record');
+  P.title = (p && p.title) || h.name;
+  _setText('accTitle', h.src === 'writeoff' ? 'Удержание по списанию' : h.cancelled ? (hold ? 'Отменённое удержание' : 'Амнистия на штраф')
+    : 'Пересмотреть ' + (hold ? 'удержание' : 'штраф'));
+  _setText('accSub', P.title);
+  const pic = zpdImpact(P);
+  page.innerHTML = `<div class="zpd-scroll"><section class="zpd-card zpd-source" data-off="${!!h.cancelled}">${zpdSource(P)}</section><section class="zpd-card zpd-effect"${pic ? '' : ' hidden'}>${pic}</section></div><div class="zpd-record-foot">${zpdFoot(P)}</div>`;
+  fbPenFoot();
+  ACC_BACK = fbPenExit;
+}
+// ── Что станет с зарплатой ──
+// Сколько месяцев снимают запись; 1 — вся сразу
+function zpdMonths(h){ return h.per_month > 0 && h.per_month < h.amount ? Math.ceil(h.amount / h.per_month) : 1; }
+// Доля месяца по графику — та же арифметика, что на сервере (finance_pay.schedule): прошлые месяцы снимают
+// своё по новому графику, этому достаётся из того, что осталось.
+function zpdDue(amount, per, start, month){
+  if(!start || month < start) return 0;
+  let left = +amount || 0;
+  const step = +per || 0, part = () => step > 0 ? Math.min(step, left) : left;
+  for(let m = start; m < month && left > 0; m = fbMonthAdd(m, 1)) left -= part();
+  return left > 0 ? part() : 0;
+}
+// Остаток человека, если удержано minus: слагаемые сервера (p.calc), включая «без выплаты» — сколько бы ни
+// простили, сверх положенного за такие дни не начислится (finance_pay.person_month).
+function zpdLeft(p, minus){
+  const c = p.calc, pay = c.plus - minus;
+  return (c.keep !== null && pay > p.paid ? Math.min(pay, p.paid + c.keep) : pay) - p.paid;
+}
+function zpdWhole(v){ return Math.floor(Math.round((+v || 0) * 100) / 100 + .5); }
+// Остаток после амнистии (upd нет) или правки ({amount, per}); до ответа сервера — им же и посчитанный
+function zpdNext(p, h, upd){
+  const was = zpdDue(h.amount, h.per_month, h.start, FB.month), now = upd ? zpdDue(upd.amount, upd.per, h.start, FB.month) : 0;
+  return zpdWhole(p.left + zpdLeft(p, p.calc.minus - was + now) - zpdLeft(p, p.calc.minus));
+}
+function zpdKey(id){ id = String(id || ''); return id.startsWith('wo:') ? id.replace(/:[^:]*$/, '') : id; }
+// Строка записи в расчёте месяца на экране, пока её ещё можно пересмотреть. Нет её — запись чужого месяца,
+// снята или вошла в закрытую выплату — карточки «Зарплата» под записью нет.
+function zpdCtx(h){
+  const p = h.cancelled ? null : zpdPerson(h.name), s = p && p.calc && p.sheet, k = zpdKey(h.id), at = rows => rows.find(r => r.rec && r.id === k);
+  const r = s && (at(s.withheld) || at(s.after));
+  return r ? {p, s, r, shut: s.state === 'paid'} : null;
+}
+function zpdImpact(P, upd){
+  const h = P.item, x = zpdCtx(h); if(!x) return '';
+  const {p, s, r, shut} = x, fine = h.kind !== 'hold', part = s.state === 'part';
+  const line = (t, v, on) => `<div class="zpd-factor" data-current="${!!on}" data-sign="${v < 0 ? 'minus' : 'plain'}"><span>${escS(t)}</span>${zpdNum(v)}</div>`;
+  const sum = (t, v, tone) => `<div data-tone="${tone}"><span>${escS(t)}</span><div>${zpdNum(v)}${ZPD_AED}</div></div>`;
+  const what = zpdMonths(h) > 1 ? (fine ? 'Часть штрафа' : 'Часть удержания') : zpdKind(h);
+  const rest = [...s.withheld, ...(part ? s.after : [])].filter(q => q !== r && q.v < 0), plus = part ? s.after.filter(q => q.v > 0) : [];
+  const gross = s.earned.some(q => q.v !== null && q.v !== undefined) ? zpdSum(s.earned) + zpdSum(plus) : null;
+  const facts = shut ? line(what, r.v, true)
+    : line('Начислено', gross) + line(what, r.v, true) + (rest.length ? line(rest.length > 1 ? 'Другие удержания' : rest[0].t, zpdSum(rest)) : '') + (p.paid ? line('Выплачено', -p.paid) : '');
+  const next = shut ? 0 : zpdNext(p, h, upd), tone = v => v < 0 ? 'minus' : v > 0 ? 'gold' : 'quiet';
+  const res = shut ? `<div class="zpd-locked">${zpdIc('lock', 18)}${sum(`Выплачено ${fbDayT(s.day)}`, s.head, 'paid')}</div>`
+    : upd && next === s.head ? `<div class="zpd-locked zpd-same">${sum(zpdHeadT(s), s.head, tone(s.head))}</div>`
+    : `<div class="zpd-compare">${sum(zpdHeadT(s), s.head, s.head < 0 ? 'minus' : 'plain')}${zpdIc('arrow', 21)}${sum(upd ? 'После правки' : fine ? 'После амнистии' : 'После отмены', next, tone(next))}</div>`;
+  return `<div class="zpd-cap"><h2>${zpdIc(shut ? 'clock' : 'wallet', 18)}${shut ? 'После выплаты' : 'Зарплата'}</h2><span>${escS(fbMonthT(FB.month))}</span></div>${upd ? '' : `<div class="zpd-facts">${facts}</div>`}${res}`;
+}
+// ── Карточка записи ──
+function zpdKind(h){ return h.src === 'writeoff' ? 'Списание' : h.kind === 'hold' ? 'Удержание' : 'Штраф'; }
+// Год у дня — как в расчёте (pay_sheet.day_t): только когда запись старше месяца на экране на год и больше
+function zpdDayT(day){
+  day = String(day || '');
+  return fbDayT(day) + ((+FB.month.slice(0, 4) - +day.slice(0, 4)) * 12 + +FB.month.slice(5, 7) - +day.slice(5, 7) >= 12 ? ' ' + day.slice(0, 4) : '');
+}
+function zpdSource(P){
+  const h = P.item, fine = h.kind !== 'hold', wo = h.src === 'writeoff', cat = fine && !wo ? fbPenCatOf(h) : null;
+  const why = String(h.reason || (fine ? 'Штраф' : h.note || 'Свободное удержание')).split(' · '), months = zpdMonths(h);
+  const icon = wo ? 'box' : cat && cat.id === 'auto' || fine && /парковк|скорост/i.test(h.reason || '') ? 'car' : 'receipt';
+  const memo = (ic, t) => `<div class="zpd-memo">${zpdIc(ic, 16)}<span>${zpdWords(t)}</span></div>`;
+  const head = `<div class="zpd-reason"><i>${zpdIc(icon, 24)}</i><div><h2>${escS(why[0])}</h2>${why.length > 1 ? `<div>${zpdWords(why.slice(1).join(' · '))}</div>` : ''}</div>${
+    wo || h.cancelled ? '' : `<button type="button" class="zpd-pencil" data-cmd="${P.edit ? 'discard' : 'edit'}" aria-label="${P.edit ? 'Отменить изменения' : 'Изменить'}">${zpdIc(P.edit ? 'close' : 'pencil', 18)}</button>`}</div>`;
+  if(P.edit) return head + zpdEditor(P);
+  // откуда запись и что с ней было — там, где её смотрят как историю; в расчёте человека это лишнее
+  const past = FB.penFrom === 'calc' ? '' : [h.by ? `записал ${h.by}` : '', h.was !== null && h.was !== undefined && h.was !== h.amount ? `было ${fbFmt(h.was)} AED` : ''].filter(Boolean).join(' · ');
+  return `${head}<div class="zpd-face"><div class="zpd-kicker"><span>${months > 1 ? (fine ? 'Весь штраф' : 'Вся сумма') : zpdKind(h)}</span><span>${zpdIc('calendar', 15)}${zpdFix(zpdDayT(h.day))}</span></div>
+      <div class="zpd-main">${zpdNum(h.amount)}${ZPD_AED}</div></div>${
+    months > 1 ? `<div class="zpd-terms"><span>${zpdIc('clock', 16)}По частям · ${months} мес.</span><span>${zpdNum(h.per_month)}${ZPD_AED} в месяц</span></div>` : ''}${
+    h.note && (fine || h.reason) ? memo('comment', h.note) : ''}${past ? memo('clock', past) : ''}${
+    h.cancelled ? memo('check', [fine ? 'Амнистия' : 'Отменено', fbPenHistDay(h.cancelled_day), h.cancelled_by].filter(Boolean).join(' · ')) : ''}`;
+}
+function zpdEditor(P){
+  const h = P.item, own = zpdMonths(h), pick = (k, t, d) => `<button type="button" data-cmd="${k}"${d ? ` data-months="${d}"` : ''}>${t}</button>`;
+  return `<div class="zpd-editor"><label class="zpd-amount"><span>Сумма</span><strong><input name="total" inputmode="numeric" autocomplete="off" maxlength="9" value="${zpdDec(h.amount)}" data-kb-own required>${ZPD_AED}</strong></label>
+    <div class="zpd-mode" role="group" aria-label="Способ удержания">${pick('once', 'Разово')}${pick('split', 'По частям')}</div>
+    <div class="zpd-period"><div><div class="zpd-choices" role="group" aria-label="Срок удержания">${
+      [...new Set([2, 3, 4, 6, ...(own > 1 ? [own] : [])])].sort((x, y) => x - y).map(n => pick('period', `${n} мес`, n)).join('')}</div><div class="zpd-per"></div></div></div>
+    <label class="zpd-comment">${zpdIc('comment', 18)}<input type="text" name="comment" autocomplete="off" maxlength="80" aria-label="Комментарий" placeholder="Комментарий" value="${escS(h.note || '')}"></label></div>`;
+}
+// Кнопка под карточками. Снять — спросит здесь же; сохранить можно, только когда что-то поменяли и это верно.
+function zpdAct(h){ return h.src === 'writeoff' ? ['Снять удержание', 'Снять', 'drop'] : h.kind === 'hold' ? ['Отменить удержание', 'Отменить', 'cancel'] : ['Амнистия на штраф', 'Амнистия', 'cancel']; }
+function zpdFoot(P){
+  const h = P.item, [act, yes] = zpdAct(h), off = P.busy ? ' disabled' : '', big = (k, t, ic, dis) => `<button type="button" data-cmd="${k}"${dis || off}>${t}${zpdIc(ic, 20)}</button>`;
+  if(h.cancelled) return big('restore', `Вернуть ${h.kind === 'hold' ? 'удержание' : 'штраф'}`, 'arrow');
+  if(P.edit) return big('save', 'Сохранить изменения', 'check', P.draft ? '' : ' disabled');
+  if(!P.ask) return big('forgive', act, 'arrow');
+  return `<div class="zpd-decision" role="group" aria-label="Подтверждение"><div><b>${act}?</b><span>${escS(P.title)} · ${zpdFix(fbFmt(h.amount) + ' AED')}</span></div><div><button type="button" data-cmd="decline"${off}>Назад</button><button type="button" data-cmd="approve"${off}>${yes}</button></div></div>`;
+}
+function zpdAt(sel){ return document.querySelector('#accMid #fbPenBody ' + sel); }
+function zpdPenCmd(k, el){
+  const P = FB.pen; if(!fbPenOn() || !P.item || P.busy) return;
+  if(k === 'forgive') zpdAsk(true);
+  else if(k === 'decline') zpdAsk(false);
+  else if(k === 'approve' && P.ask) zpdSend(zpdAct(P.item)[2]);
+  else if(k === 'restore') zpdSend('restore');
+  else if(k === 'edit') zpdEdit(true);
+  else if(k === 'discard') zpdEdit(false);
+  else if(k === 'save'){ zpdDraft(); if(P.draft) zpdSend('save'); }
+  else if(P.edit && (k === 'once' || k === 'split' || k === 'period')){
+    P.split = k !== 'once';
+    if(k === 'period') P.months = +el.dataset.months;
+    pysTick('sel'); zpdDraft();
+  }
+}
+// Вопрос — на месте кнопки; карточки под ним на это время не нажимаются. «Назад» — лента там же, где была.
+function zpdAsk(on){
+  const P = FB.pen, sc = zpdAt('.zpd-scroll'), foot = zpdAt('.zpd-record-foot');
+  if(on) P.askTop = sc.scrollTop;
+  P.ask = on; sc.inert = on;
+  foot.innerHTML = zpdFoot(P);
+  sc.scrollTop = on ? sc.scrollHeight : P.askTop || 0;
+  foot.querySelector('button').focus({preventScroll: true});
+  pysTick('light');
+}
+// Правка на месте: карточка записи раскрывается полями, карточка «Зарплата» съезжает под неё. Крестик
+// (и стрелка «назад») бросает набранное.
+function zpdEdit(on){
+  const P = FB.pen, h = P.item, src = zpdAt('.zpd-source'), eff = zpdAt('.zpd-effect'), y = eff.getBoundingClientRect().top;
+  const a = document.activeElement; if(!on && a && src.contains(a)) a.blur();
+  P.edit = on; P.draft = null; P.split = zpdMonths(h) > 1; P.months = P.split ? zpdMonths(h) : 2;
+  src.innerHTML = zpdSource(P);
+  zpdAt('.zpd-record-foot').innerHTML = zpdFoot(P);
+  if(on) zpdDraft(); else eff.innerHTML = zpdImpact(P);
+  const d = y - eff.getBoundingClientRect().top;
+  if(!navStill()) try{
+    eff.animate([{transform: `translateY(${d}px)`}, {transform: 'none'}], {duration: 280, easing: 'cubic-bezier(.22,.82,.22,1)'});
+    (zpdAt('.zpd-editor') || zpdAt('.zpd-face')).animate([{opacity: 0}, {opacity: 1}], {duration: 220});
+  }catch(e){}
+  if(on){ const i = zpdAt('[name=total]'); i.focus(); i.select(); } else zpdAt('.zpd-pencil').focus({preventScroll: true});
+  pysTick('light');
+}
+// Набранное → черновик, подписи и «что станет». Сумму и срок не трогали — уходят прежними до копейки: правка
+// одного комментария не пересчитывает платёж. Поменяли — платёж вверх до целого, как при назначении.
+function zpdDraft(){
+  const P = FB.pen; if(!fbPenOn() || !P.item || !P.edit || P.busy) return;
+  const h = P.item, box = zpdAt('.zpd-editor'), sum = box.querySelector('[name=total]'), note = box.querySelector('[name=comment]').value.trim();
+  const txt = sum.value.replace(/\s/g, ''), same = txt === zpdDec(h.amount).replace(/\s/g, ''), n = P.split ? P.months : 1, kept = same && n === zpdMonths(h);
+  const total = same ? h.amount : /^\d+$/.test(txt) ? +txt : 0, per = n > 1 ? kept ? h.per_month : Math.ceil(total / n) : 0;
+  const ok = kept || (total > 0 && total <= 999999 && (n === 1 || per * (n - 1) < total));
+  P.draft = ok && (!kept || note !== (h.note || '')) ? {amount: total, per: kept ? h.per_month || 0 : per, note} : null;
+  sum.setAttribute('aria-invalid', String(!ok));
+  box.querySelector('.zpd-mode').dataset.active = n > 1 ? 1 : 0;
+  box.querySelectorAll('.zpd-mode button,.zpd-choices button').forEach(b => {
+    const k = b.dataset.cmd;
+    b.setAttribute('aria-pressed', String(k === 'once' ? n === 1 : k === 'split' ? n > 1 : n > 1 && +b.dataset.months === n));
   });
+  const period = box.querySelector('.zpd-period');
+  period.inert = n === 1; period.dataset.show = n > 1;
+  if(n > 1) box.querySelector('.zpd-per').textContent = ok ? `по ${fbFmt(per)} AED в месяц` : '—';
+  zpdAt('[data-cmd=save]').disabled = !P.draft;
+  zpdAt('.zpd-effect').innerHTML = zpdImpact(P, ok ? {amount: total, per} : {amount: h.amount, per: h.per_month});
 }
-function fbPenEditHtml(h){
-  const cat = h.kind === 'hold' ? null : fbPenCatOf(h);
-  const icon = cat ? (cat.svg || IC(cat.ic, 30)) : IC(h.kind === 'hold' ? 'minus' : 'note', 26);
-  const what = h.kind === 'hold' ? 'удержание' : 'штраф';
-  const meta = ['назначен ' + fbDayT(h.day), h.by ? 'записал ' + h.by : ''].filter(Boolean).join(' · ');
-  const was = h.was !== null && h.was !== undefined && h.was !== h.amount ? `<i class="fb-pen-cs">было ${fbFmt(h.was)} AED</i>` : '';
-  return `<div class="fb-pen-card fb-pen-sum"><em class="fb-pen-ic">${icon}</em>
-      <span class="fb-pen-cb"><b>${fbPenNb(escS(h.reason || (h.kind === 'hold' ? 'Свободное удержание' : 'Штраф')))}</b>
-        <i class="fb-pen-cs">${escS(meta)}</i>${was}</span></div>
-    ${fbPenWhoCard(false)}
-    ${h.src === 'writeoff' ? `<div class="fb-pen-card fb-pen-form fb-pen-last">
-        <div class="fb-pen-sec"><div class="fb-pen-cap">Сумма</div><div class="fb-pen-val">${fbFmt(h.amount)} AED</div></div>
-        ${h.note ? `<div class="fb-pen-sec"><div class="fb-pen-cap">Комментарий</div><div class="fb-pen-val sub">${escS(h.note)}</div></div>` : ''}
-      </div>`
-    : h.cancelled ? `<div class="fb-pen-card fb-pen-form fb-pen-last">
-        <div class="fb-pen-sec"><div class="fb-pen-cap">Сумма</div><div class="fb-pen-val">${fbFmt(h.amount)} AED</div></div>
-        ${h.note ? `<div class="fb-pen-sec"><div class="fb-pen-cap">Комментарий</div><div class="fb-pen-val sub">${escS(h.note)}</div></div>` : ''}
-        <div class="fb-pen-sec"><div class="fb-pen-cap">${h.kind === 'hold' ? 'Отменено' : 'Амнистия'}</div><div class="fb-pen-val sub">${
-          escS([fbPenHistDay(h.cancelled_day), h.cancelled_by].filter(Boolean).join(' · ') || (h.kind === 'hold' ? 'отменено' : 'амнистия'))}</div></div>
-      </div>`
-    : `${fbPenHowCard()}
-      <div class="fb-pen-card fb-pen-form fb-pen-last">${fbPenAmtSec(h.amount)}${fbPenCmtSec(h.note)}</div>`}`;
+// Стрелка «назад» (и свайп): сначала закрывается вопрос или правка, ровно на шаг; идёт запись — ждём ответа.
+function zpdBack(){
+  const P = FB.pen; if(!fbPenOn() || !P.item || !(P.busy || P.ask || P.edit)) return false;
+  if(!P.busy) P.ask ? zpdAsk(false) : zpdEdit(false);
+  return true;
 }
-async function fbPenSave(){
-  if(!fbPenOn() || FB.pen.busy || FB.pen.mode !== 'edit' || FB.pen.item.src === 'writeoff') return;
-  const P = FB.pen, h = P.item, amount = fbAmt('fbPenAmt');
-  if(!(amount > 0)){ _toast('Нужна сумма'); const a = document.getElementById('fbPenAmt'); if(a) a.focus(); return; }
-  const per = P.how === 'parts' ? Math.ceil(amount / P.months) : 0, note = fbTxt('fbPenCmt');
-  if(amount === h.amount && per === (h.per_month || 0) && note === (h.note || '')){ fbPenExit(); _toast('Без изменений'); return; }
-  P.busy = true;
-  try{
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/item/edit',
-      {method: 'POST', body: {id: h.id, amount, per_month: per, note, month: FB.month, as: _meName()}});
-    if(res.book){ fbApply(res.book); fbPenStale(); }
-    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-    fbPenExit();
-    _toast(`${h.kind === 'hold' ? 'Удержание пересмотрено' : 'Штраф пересмотрен'} · ${h.name}`);
-  }catch(e){
-    P.busy = false;
-    _toast('Не удалось сохранить');
-  }
+// Книга обновилась под открытой записью. Ничего не начато — показываем запись свежей; открыт вопрос или
+// правка — меняется только «что станет», набранное и нажатое не трогаем: чужую правку поймает сервер (rev).
+function zpdSync(){
+  const P = FB.pen; if(!P || !P.item || P.busy || ACC_BACK !== fbPenExit) return;
+  if(P.edit){ zpdDraft(); return; }
+  const now = P.ask ? null : zpdFresh(P.item);
+  if(now && now.rev !== P.item.rev){ P.item = now; const sc = zpdAt('.zpd-scroll'), top = sc.scrollTop; zpdPenShow(); zpdAt('.zpd-scroll').scrollTop = top; return; }
+  const eff = zpdAt('.zpd-effect'), html = zpdImpact(P);
+  eff.hidden = !html; eff.innerHTML = html;
 }
-// Подвал страницы: одна кнопка и всегда на виду. Ничего не менял — «Отменить
-// штраф» (красная); поменял сумму, способ или комментарий — «Сохранить
-// изменения»; у отменённого — «Вернуть штраф».
-function fbPenDirtyNow(){
-  const P = FB.pen, h = P && P.item; if(!h) return false;
-  const amount = fbAmt('fbPenAmt'), per = P.how === 'parts' ? Math.ceil((amount || 0) / P.months) : 0;
-  return amount !== h.amount || per !== (h.per_month || 0) || fbTxt('fbPenCmt') !== (h.note || '');
+// Запись как она сейчас в книге месяца: в «Истории штрафов» или строкой расчёта человека; нет её там — null
+function zpdFresh(h){
+  const k = zpdKey(h.id), cur = fbCur(fbBook(FB.month)), x = zpdCtx({...h, cancelled: false});
+  const r = (x && x.r.rec) || (cur.history || []).find(q => zpdKey(q.id) === k && q.name === h.name && !q.declined && !q.meal);
+  return r ? {...r, name: h.name} : null;
 }
-function fbPenFoot(){
-  const foot = document.getElementById('accFoot'); if(!foot) return;
-  const P = FB.pen;
-  if(!P || P.step !== 'edit' || !P.item){ foot.innerHTML = ''; return; }
-  const h = P.item, what = h.kind === 'hold' ? 'удержание' : 'штраф';
-  // удержание по списанию здесь не правят (сумма и люди — на самом списании): одна кнопка — снять
-  foot.innerHTML = `<div class="fb-pen-foot">${h.src === 'writeoff'
-    ? `<button class="fb-pen-go dn" onclick="fbPenWoOff()">Снять удержание</button>`
-    : h.cancelled
-    ? `<button class="fb-pen-go" onclick="fbPenRestore()">Вернуть ${what}</button>`
-    : P.dirty ? `<button class="fb-pen-go" onclick="fbPenSave()">Сохранить изменения</button>`
-              : `<button class="fb-pen-go dn" onclick="fbPenCancel()">${what === 'штраф' ? 'Амнистия на штраф' : 'Отменить удержание'}</button>`}</div>`;
+// ── Запись на сервер ──
+// Что послать и какими словами сказать, что вышло. У списания — своя ручка: сумма и виноватые живут на самом
+// списании, убираем только долю этого человека, остальным их доли остаются.
+const ZPD_OP = {save: ['POST', '/api/owner/finance/book/pay/item/edit', 'Не удалось сохранить'], cancel: ['DELETE', '/api/owner/finance/book/pay/item', 'Не удалось отменить'],
+  restore: ['POST', '/api/owner/finance/book/pay/item/restore', 'Не удалось вернуть'], drop: ['POST', '/api/owner/stock/writeoff/', 'Не удалось снять']};
+const ZPD_NO = {stale: 'Запись уже изменили', closed: 'Расчёт уже закрыт', cancelled: 'Уже отменено', not_found: 'Записи уже нет'};
+function zpdDone(kind, P){
+  const h = P.item, hold = h.kind === 'hold', who = P.title;
+  return kind === 'drop' ? `Удержание снято\u00a0· ${who}\u00a0· ${fbFmt(h.amount)}\u00a0AED`     // точка — при слове перед ней: строка итога с точки не начинается
+    : (kind === 'save' ? (hold ? 'Удержание пересмотрено' : 'Штраф пересмотрен') : kind === 'restore' ? (hold ? 'Удержание возвращено' : 'Штраф возвращён')
+      : hold ? 'Удержание отменено' : 'Амнистия') + ` · ${who}`;
 }
-function fbPenDirty(){
-  const P = FB.pen; if(!P || P.step !== 'edit' || !P.item || P.item.cancelled || P.item.src === 'writeoff') return;
-  const d = fbPenDirtyNow();
-  if(d !== P.dirty){ P.dirty = d; fbPenFoot(); }
+// Ответа нет (сеть, долгое ожидание): записалось ли — видно по самой записи в свежей книге
+function zpdWas(kind, P, D){
+  const now = zpdFresh(P.item);
+  if(kind === 'drop') return P.known && !now;
+  if(!now) return false;
+  return kind === 'save' ? now.amount === D.amount && (now.per_month || 0) === (D.per < D.amount ? D.per : 0) && (now.note || '') === D.note
+    : kind === 'restore' ? !now.cancelled : !!now.cancelled;
 }
-async function fbPenRestore(){
-  if(!fbPenOn() || FB.pen.busy || FB.pen.mode !== 'edit') return;
-  const P = FB.pen, h = P.item, what = h.kind === 'hold' ? 'Удержание' : 'Штраф';
-  P.busy = true;
-  try{
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/item/restore',
-      {method: 'POST', body: {id: h.id, month: FB.month, as: _meName()}});
-    if(res.book){ fbApply(res.book); fbPenStale(); }
-    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-    fbPenExit();
-    _toast(`${what === 'Штраф' ? 'Штраф возвращён' : 'Удержание возвращено'} · ${h.name}`);
-  }catch(e){
-    P.busy = false;
-    _toast('Не удалось вернуть');
-  }
-}
-// Удержание по списанию живёт на самом списании (одно событие — одно место): снять его с человека —
-// убрать оттуда его долю (POST stock/writeoff/<id>/compensate {drop: имя}); остальным виноватым их доли
-// остаются. Запись при этом из истории уходит, а не остаётся зачёркнутой, как отменённое свободное
-// удержание: её больше нет и в списании. Вернуть — «Удержать с виновного» у самого списания. Книга
-// месяца в ответе не приходит — читаем её заново: история и ведомость уже без этой записи.
-async function fbPenWoOff(){
-  if(!fbPenOn() || FB.pen.busy || FB.pen.mode !== 'edit') return;
-  const P = FB.pen, h = P.item; if(h.src !== 'writeoff') return;
-  const wid = h.wid || String(h.id || '').replace(/^wo:/, '').replace(/:\d+$/, '');
-  if(!await askDialog('Снять удержание?', `${h.name} · ${fbFmt(h.amount)} AED. С зарплаты сниматься не будет, запись из истории уйдёт.`,
-                      'Снять удержание', 'Вернуться назад', 'bad')) return;
-  if(!fbPenOn() || FB.pen !== P || P.busy) return;
-  P.busy = true;
-  const reload = async () => {
-    fbPenStale();                                                      // книги других месяцев в памяти устарели
-    ACC_WO = null;                                                     // и список списаний: в «Браке / бое / утере» стояло бы прежнее «Удержано»
-    try{ await FB.flight[FB.month]; }catch(e){}                        // чтение, начатое до снятия, вернуло бы прежнее
-    try{ await fbLoad(FB.month, true); }catch(e){}
+async function zpdSend(kind){
+  const P = FB.pen, h = P.item, m = FB.month, D = P.draft, calc = FB.penFrom === 'calc', [method, url, bad] = ZPD_OP[kind];
+  const body = kind === 'drop' ? {drop: h.name, seen: h.amount, as: _meName(), ...(calc ? {calc: m} : {})}
+    : {id: h.id, month: m, as: _meName(), rev: h.rev, ...(calc ? {calc: 1} : {}), ...(kind === 'save' ? {amount: D.amount, per_month: D.per, note: D.note} : {})};
+  const here = () => fbPenOn() && FB.pen === P;
+  const lock = on => { P.busy = on; if(here()){ zpdAt('.zpd-record-foot').innerHTML = zpdFoot(P); zpdAt('.zpd-scroll').inert = on || P.ask; } };
+  // книга заново; не пришла — прежнюю выбрасываем: страница, на которую вернёмся, скажет, что числа не пришли
+  const reread = async () => { try{ await Promise.race([fbReread(m), new Promise((_, no) => setTimeout(no, 15000))]); return true; }catch(e){ return false; } };
+  const done = (fresh) => {
+    fbPenStale(); if(kind === 'drop') ACC_WO = null;            // список списаний тоже прежний: в «Браке / бое / утере» стояло бы «Удержано»
+    if(!fresh){ delete FB.months[m]; delete FB.at[m]; }
+    pysTick('light');
+    if(here()) zpdLeave(); else fbRepaint();
+    _toast(zpdDone(kind, P));
   };
-  try{
-    await ownerApi.ownerFetch('/api/owner/stock/writeoff/' + encodeURIComponent(wid) + '/compensate',
-      {method: 'POST', body: {drop: h.name, as: _meName()}});
+  const a = document.activeElement; if(a && a.blur && here() && zpdAt('.zpd-scroll').contains(a)) a.blur();
+  lock(true);
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 20000);
+  let res = null, err = null;
+  try{ res = await ownerApi.ownerFetch(kind === 'drop' ? `${url}${encodeURIComponent(h.wid || zpdKey(h.id).slice(3))}/compensate` : url, {method, body, signal: stop.signal}); }catch(e){ err = e; }
+  clearTimeout(timer);
+  if(!err){
     try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-    await reload();
-    if(!fbPenOn() || FB.pen !== P) return;
-    fbPenExit();
-    _toast(`Удержание снято\u00a0· ${h.name}\u00a0· ${fbFmt(h.amount)}\u00a0AED`);     // точка — при слове перед ней: строка итога с точки не начинается
-  }catch(e){
-    // списание убрали, пока страница была открыта, — удержания нет вместе с ним: оставаться на его странице незачем
-    const gone = ((e && e.payload) || {}).error === 'not_found';
-    _toast(gone ? 'Списания уже нет' : 'Не удалось снять');
-    if(gone) await reload();
-    if(!fbPenOn() || FB.pen !== P) return;
-    P.busy = false;
-    if(gone) fbPenExit();
+    if(res && res.book){ fbApply(res.book); done(true); } else done(await reread());
+    return;
   }
-}
-async function fbPenCancel(){
-  if(!fbPenOn() || FB.pen.busy || FB.pen.mode !== 'edit') return;
-  if(FB.pen.item.src === 'writeoff') return fbPenWoOff();
-  const P = FB.pen, h = P.item, what = h.kind === 'hold' ? 'удержание' : 'штраф';
-  // Для штрафа это амнистия (владелец, 15 сен 2026), для удержания — отмена.
-  const amn = what === 'штраф';
-  if(!await askDialog(amn ? 'Амнистия на штраф?' : 'Отменить удержание?',
-                      `${h.name} · ${fbFmt(h.amount)} AED. С зарплаты сниматься не будет, в истории останется ${amn ? 'как амнистия' : 'отменённым'}.`,
-                      amn ? 'Амнистия' : 'Отменить удержание', 'Вернуться назад', 'bad')) return;
-  if(!fbPenOn()) return;
-  P.busy = true;
-  try{
-    const res = await ownerApi.ownerFetch('/api/owner/finance/book/pay/item', {method: 'DELETE', body: {id: h.id, month: FB.month, as: _meName()}});
-    if(res.book){ fbApply(res.book); fbPenStale(); }
-    try{ Telegram.WebApp.HapticFeedback.notificationOccurred('success'); }catch(e){}
-    fbPenExit();
-    _toast(`${h.kind === 'hold' ? 'Удержание отменено' : 'Амнистия'} · ${h.name}`);
-  }catch(e){
-    P.busy = false;
-    _toast('Не удалось отменить');
-    try{ await fbLoad(FB.month, true); }catch(_){}
+  const why = (err.payload || {}).error, no = ZPD_NO[why], silent = !err.status;
+  // Отказ по делу: запись поправили, сняли или закрыли выплатой, пока страница была открыта. Нет ответа —
+  // запрос мог и дойти. В обоих случаях смотрим, что в книге на самом деле.
+  if(no || silent){
+    let fresh = false;
+    if(err.payload && err.payload.book && err.payload.book.month === m){ fbApply(err.payload.book); fresh = true; } else fresh = await reread();
+    if(fresh && (silent || P.doubt) && zpdWas(kind, P, D)){ done(true); return; }        // первая попытка всё-таки прошла
+    if(no){
+      fbPenStale(); if(kind === 'drop') ACC_WO = null;
+      const now = why === 'stale' && zpdFresh(h);
+      pysTick('err'); _toast(now && now.cancelled && !h.cancelled ? ZPD_NO.cancelled : no);
+      if(!here()){ fbRepaint(); return; }
+      P.busy = false; P.ask = false; P.edit = false; P.draft = null;
+      if(now && !!now.cancelled === !!h.cancelled){ P.item = now; zpdAt('.zpd-scroll').inert = false; zpdPenShow(); } else zpdLeave();   // осталась — показываем, какой стала; нет — назад
+      return;
+    }
+    P.doubt = true;
   }
+  pysTick('err'); _toast(bad);
+  lock(false);
+  if(here() && P.edit) zpdDraft();
 }
+// Со страницы — туда, откуда пришли: сдвигом, если так и пришли
+function zpdLeave(){ ACC_BACK = null; if(navFlow()) navGo(-1, fbPenExit); else fbPenExit(); }
 function fbPenHoldHtml(){
   return `${fbPenWhoCard(false)}
     ${fbPenDayCard()}
@@ -37077,10 +37613,9 @@ function fbPenHow(v){
   document.querySelectorAll('#fbPenBody .fb-pen-opt').forEach(x => x.classList.toggle('on', x.dataset.v === v));
   const box = document.getElementById('fbPenParts');
   if(box){ box.hidden = v !== 'parts'; fbPenPartsPaint(); }
-  fbPenDirty();
   try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){}
 }
-function fbPenMonths(m){ if(!FB.pen) return; FB.pen.months = m; fbPenPartsPaint(); fbPenDirty(); try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){} }
+function fbPenMonths(m){ if(!FB.pen) return; FB.pen.months = m; fbPenPartsPaint(); try{ Telegram.WebApp.HapticFeedback.selectionChanged(); }catch(e){} }
 async function fbPenApply(){
   if(!fbPenOn() || FB.pen.busy) return;
   const {P, vio, tier} = fbPenCur(), hold = P.mode === 'hold';
@@ -37231,7 +37766,7 @@ async function fbItemDel(id){
 // Крестик у удержания по списанию в списке удержаний человека (страница «Открыть удержания» из
 // «Дисциплины», подстраница человека в «Зарплатах»). Раньше крестика у такой строки не было: «снять —
 // в „Списаниях“», а там кнопки не было тоже (владелец, 21 дек 2026: «сейчас нет такого инструмента»).
-// Тот же вопрос и тот же запрос, что на странице записи (fbPenWoOff): снимается доля этого человека,
+// Тот же вопрос и тот же запрос, что на странице записи (zpdSend): снимается доля этого человека,
 // остальным виноватым их доли остаются. Книга месяца в ответе не приходит — читаем её заново.
 async function fbItemWoDel(id){
   const b = fbBook(FB.month); if(!b || FB.woDel) return;
@@ -37809,6 +38344,18 @@ async function accLoadSummaries(){
 // своей работой, движение спотыкалось. Скрипт остался только там, где слой ведёт палец.
 const NAV = {run: null, under: [], touch: null, drag: null, inGo: false, from: null, plain: false, bound: false};
 const NAV_EDGE = 28, NAV_PAR = .3, NAV_DIM = .42, NAV_W = 2 * Math.PI / .36;
+// «Зарплата» и страница записи едут по своему пакету (AMBAR-SALARY-DETAILS): полсекунды по кривой на весь
+// путь, на остаток пути — столько же остатка времени; прежняя отходит на треть и притухает на 38 %. Палец —
+// от 24 px края, направление видно с 6 px; уходит с 32 % ширины или смахом быстрее 550 px/с после 48 px.
+const NAV_ZPD = {edge: 24, slop: 6, par: 1 / 3, dim: .38, ms: 500, curve: [.22, .82, .22, 1]}, NAV_STD = {edge: NAV_EDGE, slop: 10, par: NAV_PAR, dim: NAV_DIM};
+function navLook(box){ const k = box && box.firstElementChild; return k && k.id === 'ambar-salary-details' ? NAV_ZPD : NAV_STD; }
+// Кривая cubic-bezier: доля пути в доле времени f
+function navCurve(c, f){
+  const at = (a, b, t) => ((1 - 3 * b + 3 * a) * t + 3 * b - 6 * a) * t * t + 3 * a * t;
+  let lo = 0, hi = 1, t = f;
+  for(let i = 0; i < 24; i++){ if(at(c[0], c[2], t) < f) lo = t; else hi = t; t = (lo + hi) / 2; }
+  return at(c[1], c[3], t);
+}
 // Пружина от x0 к 1 с начальной скоростью v0 (доли ширины в секунду): место и скорость в момент t.
 function navAt(x0, v0, t){
   const y0 = x0 - 1, c = v0 + NAV_W * y0, e = Math.exp(-NAV_W * t);
@@ -37827,12 +38374,12 @@ function navDur(x0, v0, W){
 // Пустить слои по пружине от x0 к 1. parts — [[слой, x → стиль кадра], …]; кадры — каждые 1/120 с,
 // между ними отрисовщик ведёт слой сам. done — когда доехали (или кадров нет — по таймеру).
 // Возвращает {at() — место и скорость сейчас, stop() — снять анимации}.
-function navPlay(parts, x0, v0, W, done){
-  const T = navDur(x0, v0, W), n = Math.max(2, Math.round(T * 120)), xs = [], anims = [];
-  for(let i = 0; i <= n; i++) xs.push(i === n ? 1 : Math.min(1, Math.max(0, navAt(x0, v0, T * i / n)[0])));
+function navPlay(parts, x0, v0, W, done, look){
+  const c = look && look.curve, T = c ? (navStill() ? 0 : look.ms / 1000 * (1 - x0)) : navDur(x0, v0, W), n = c ? 1 : Math.max(2, Math.round(T * 120)), xs = c ? [x0, 1] : [], anims = [];
+  if(!c) for(let i = 0; i <= n; i++) xs.push(i === n ? 1 : Math.min(1, Math.max(0, navAt(x0, v0, T * i / n)[0])));
   parts.forEach(p => {
     if(!p[0] || !p[0].animate) return;
-    try{ anims.push(p[0].animate(xs.map((x, i) => Object.assign({offset: i / n}, p[1](x))), {duration: T * 1000, easing: 'linear', fill: 'both'})); }catch(e){}
+    try{ anims.push(p[0].animate(xs.map((x, i) => Object.assign({offset: i / n}, p[1](x))), {duration: T * 1000, easing: c ? `cubic-bezier(${c.join()})` : 'linear', fill: 'both'})); }catch(e){}
   });
   const a = anims[0];
   let ms = T * 1000;                                   // сколько анимация идёт на деле
@@ -37841,6 +38388,7 @@ function navPlay(parts, x0, v0, W, done){
     at(){
       let f = 1;
       try{ if(a && !pl.over){ const t = a.currentTime; f = t == null ? 0 : Math.max(0, Math.min(1, t / ms)); } }catch(e){}
+      if(c){ const go = q => x0 + (1 - x0) * navCurve(c, q); return [go(f), f < 1 && T ? (go(Math.min(1, f + .01)) - go(f)) / (.01 * T) : 0]; }
       return navAt(x0, v0, T * f);
     },
     stop(){
@@ -37852,13 +38400,13 @@ function navPlay(parts, x0, v0, W, done){
   pl.timer = setTimeout(fin, a ? ms + 300 : 0);
   return pl;
 }
-function navFlow(){ return ACC_VIEW === 'finperson'; }
-function navSig(){ return ACC_VIEW + '|' + (FB.personSub || '') + '|' + (FB.person || ''); }
+function navFlow(){ return ACC_VIEW === 'finperson' || !!(fbPenOn() && FB.pen.slid); }      // страница записи — и из «Истории штрафов»
+function navSig(){ const P = fbPenOn() && FB.pen.item; return ACC_VIEW + '|' + (FB.personSub || '') + '|' + (FB.person || '') + (P ? '|' + P.id : ''); }
 function navStill(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } }
 // Оболочка «РП−» (#ambar-rp-design) — тоже целая страница: с её списка зарплат уходят на «Аванс» (fbSalAdv).
 function navWhole(mid){
   const k = mid && mid.firstElementChild;
-  return !!k && mid.childElementCount === 1 && (k.id === 'ambar-payroll' || k.id === 'ambar-salary-mobile' || k.id === 'ambar-advance-host' || k.id === 'ambar-rp-design');
+  return !!k && mid.childElementCount === 1 && (k.id === 'ambar-payroll' || k.id === 'ambar-salary-mobile' || k.id === 'ambar-advance-host' || k.id === 'ambar-rp-design' || k.id === 'ambar-salary-details');
 }
 function navBind(){
   const ov = document.getElementById('accOv');
@@ -37939,9 +38487,9 @@ function navRun(dir, out, from){
   ov.classList.add('nav-on');
   const top = dir > 0 ? mid : out.el, low = dir > 0 ? out.el : mid;
   top.classList.add('nav-top');
-  const x0 = from ? from.x0 : 0, v0 = from ? from.v0 : 0;
-  const parts = [[top, x => _navX((dir > 0 ? 1 - x : x) * W)], [low, x => _navX(-NAV_PAR * W * (dir > 0 ? x : 1 - x))],
-                 [shade, x => ({opacity: (NAV_DIM * (dir > 0 ? x : 1 - x)).toFixed(4)})]];
+  const x0 = from ? from.x0 : 0, v0 = from ? from.v0 : 0, look = navLook(top);
+  const parts = [[top, x => _navX((dir > 0 ? 1 - x : x) * W)], [low, x => _navX(-look.par * W * (dir > 0 ? x : 1 - x))],
+                 [shade, x => ({opacity: (look.dim * (dir > 0 ? x : 1 - x)).toFixed(4)})]];
   parts.forEach(p => Object.assign(p[0].style, p[1](x0)));   // исходное место — пока рисуется первый кадр
   const run = NAV.run = {dir, pl: null, raf: 0, timer: 0,
     at(){ return run.pl ? run.pl.at() : [x0, v0]; },   // где страница сейчас и с какой скоростью идёт
@@ -37962,7 +38510,7 @@ function navRun(dir, out, from){
     if(NAV.run !== run || run.pl) return;
     if(++n < 2){ run.raf = requestAnimationFrame(wait); return; }
     clearTimeout(run.timer);
-    run.pl = navPlay(parts, x0, v0, W, () => run.end());
+    run.pl = navPlay(parts, x0, v0, W, () => run.end(), look);
   };
   run.raf = requestAnimationFrame(wait);
   run.timer = setTimeout(() => run.end(), 700);        // кадров нет (вкладка в фоне) — переход кончается без движения
@@ -37989,7 +38537,7 @@ function navTitle(dir){
 function navCan(){
   const ov = document.getElementById('accOv'), mid = document.getElementById('accMid');
   return !!(ov && mid && ov.classList.contains('show') && navFlow() && ACC_BACK && !NAV.drag && navWhole(mid)
-    && !document.documentElement.classList.contains('kb')
+    && !document.documentElement.classList.contains('kb') && !(fbPenOn() && (FB.pen.edit || FB.pen.ask || FB.pen.busy))
     && !mid.querySelector('.sd-layer:not([hidden]),.sb-layer:not([hidden]),.salary-option-menu:not([hidden]),.av-layer:not([hidden]),.pq-layer'));
 }
 function navTouchStart(e){
@@ -37999,15 +38547,16 @@ function navTouchStart(e){
     const d = NAV.drag;
     if(!d.back || !d.pl) return;                       // уходит за край — уже не ловим
     const y = Math.max(0, Math.min(1, 1 - d.pl.at()[0]));   // где она сейчас
-    if(t.clientX > NAV_EDGE + y * d.W) return;
+    if(t.clientX > d.look.edge + y * d.W) return;
     d.pl.stop(); d.pl = null; d.back = false;
     navDragPut(y);                                     // слои — туда, где их застал палец: дальше ведёт он
     NAV.touch = {id: t.identifier, x: t.clientX, y: t.clientY, on: true, base: -y * d.W, pts: []};
     e.stopPropagation();
     return;
   }
-  if(t.clientX > NAV_EDGE || !navCan()) return;
-  NAV.touch = {id: t.identifier, x: t.clientX, y: t.clientY, on: false, base: 0, pts: []};
+  const look = navLook(document.getElementById('accMid'));
+  if(t.clientX > look.edge || !navCan()) return;
+  NAV.touch = {id: t.identifier, x: t.clientX, y: t.clientY, on: false, base: 0, pts: [], slop: look.slop};
   e.stopPropagation();                                 // касание у края — наше: чужой жест (полоса месяца) его не видит
 }
 function navTouchMove(e){
@@ -38017,9 +38566,9 @@ function navTouchMove(e){
   e.stopPropagation();
   const dx = t.clientX - s.x, dy = t.clientY - s.y;
   if(!s.on){
-    if(Math.abs(dx) < 10 && Math.abs(dy) < 10) return;                     // ещё не ясно, куда палец
+    if(Math.abs(dx) < s.slop && Math.abs(dy) < s.slop) return;                     // ещё не ясно, куда палец
     if(dx <= 0 || Math.abs(dy) > Math.abs(dx) || e.cancelable === false || !navDragStart()){ NAV.touch = null; return; }   // вверх-вниз или влево — не наш жест
-    s.on = true; s.base = dx;                           // страница трогается с места без скачка на эти 10 px
+    s.on = true; s.base = dx;                           // страница трогается с места без скачка на эти первые точки
   }
   e.preventDefault();                                  // жест наш → лента под пальцем не едет
   const now = performance.now();
@@ -38054,7 +38603,7 @@ function navDragStart(){
   if(u) navAttach(u);
   ov.appendChild(shade);
   ov.classList.add('nav-on'); mid.classList.add('nav-top');
-  NAV.drag = {W: r.width || 1, u, shade, x: 0, pl: null, back: false, out: false};
+  NAV.drag = {W: r.width || 1, u, shade, x: 0, pl: null, back: false, out: false, look: navLook(mid)};
   navDragPut(0);
   return true;
 }
@@ -38062,8 +38611,8 @@ function navDragPut(x){
   const d = NAV.drag, mid = document.getElementById('accMid'); if(!d || !mid) return;
   d.x = x = Math.max(0, Math.min(1, x));
   mid.style.transform = _navX(x * d.W).transform;
-  if(d.u) d.u.el.style.transform = _navX(-NAV_PAR * d.W * (1 - x)).transform;
-  d.shade.style.opacity = (NAV_DIM * (1 - x)).toFixed(4);
+  if(d.u) d.u.el.style.transform = _navX(-d.look.par * d.W * (1 - x)).transform;
+  d.shade.style.opacity = (d.look.dim * (1 - x)).toFixed(4);
 }
 // Слои жеста долой. keep — страница остаётся там, где её отпустил палец (её заберёт navGo).
 function navDragDrop(keep){
@@ -38086,8 +38635,8 @@ function navDragDrop(keep){
 // телефоне дольше). Толчок отдачи и шапка — сразу при отпускании.
 function navDragEnd(vx, cancel){
   const d = NAV.drag; if(!d || d.pl) return;
-  const x = d.x, v = vx / d.W, W = d.W, mid = document.getElementById('accMid');
-  const go = !cancel && x * W + vx * .499 > W / 2;
+  const x = d.x, v = vx / d.W, W = d.W, mid = document.getElementById('accMid'), {par, dim} = d.look;
+  const go = !cancel && (d.look.curve ? vx > -550 && (x >= .32 || (x * W >= 48 && vx > 550)) : x * W + vx * .499 > W / 2);
   if(go && !d.u){
     // Страницы под текущей нет (пришли сюда не сдвигом) — показать под уходящей нечего: шаг назад
     // сразу, уезжает призрак (navGo) с этого места и с этой скоростью.
@@ -38099,8 +38648,8 @@ function navDragEnd(vx, cancel){
   }
   // p идёт к 1: при уходе это путь страницы вправо, при возврате — обратный ему
   const parts = go
-    ? [[mid, p => _navX(p * W)], [d.u.el, p => _navX(-NAV_PAR * W * (1 - p))], [d.shade, p => ({opacity: (NAV_DIM * (1 - p)).toFixed(4)})]]
-    : [[mid, p => _navX((1 - p) * W)], [d.u && d.u.el, p => _navX(-NAV_PAR * W * p)], [d.shade, p => ({opacity: (NAV_DIM * p).toFixed(4)})]];
+    ? [[mid, p => _navX(p * W)], [d.u.el, p => _navX(-par * W * (1 - p))], [d.shade, p => ({opacity: (dim * (1 - p)).toFixed(4)})]]
+    : [[mid, p => _navX((1 - p) * W)], [d.u && d.u.el, p => _navX(-par * W * p)], [d.shade, p => ({opacity: (dim * p).toFixed(4)})]];
   d.out = go; d.back = !go;
   if(go){ pysTick('light'); navHead(d.u); }
   d.pl = navPlay(parts, go ? x : 1 - x, go ? Math.max(0, v) : -v, W, () => {
@@ -38109,7 +38658,7 @@ function navDragEnd(vx, cancel){
     NAV.plain = true;                                  // страницу уже увёл жест: шаг — без сдвига и без второго толчка
     try{ accBack(); }finally{ NAV.plain = false; }
     navDragDrop();
-  });
+  }, d.look);
 }
 
 // own — раздел тот же, а встать надо сразу на его внутреннюю страницу, минуя корень (возврат с «Аванса»
@@ -38117,10 +38666,10 @@ function navDragEnd(vx, cancel){
 function accOpen(id, own){
   if(id === 'stock'){ openStock(); return; }          // у склада уже свой экран
   navBind();
-  if(id !== 'finperson') FB.advFrom = null;            // «Аванс» со страницы «РП−» помнит, куда возвращаться, только пока открыт сам
+  if(id !== 'finperson'){ FB.advFrom = null; FB.calcFrom = null; }   // «Аванс» и «Зарплата» со страницы «РП−» помнят, куда возвращаться, только пока открыты сами
   if(id !== 'finrp') FB.payPreset = '';                // «криптой» от «Кошелёк → Расход» — только для расхода на «РП−», не для чужой записи
   if(!NAV.inGo){ navEnd(); NAV.under.length = 0; }     // переход мимо navGo — слоёв сдвига и «страниц под текущей» больше нет
-  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'rts', 'anl', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
+  { const ov = document.getElementById('accOv'); if(ov) ov.classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'rts', 'anl', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya', 'zpd'); }   // шапка штрафного листа, оболочки сбора выручки, отчёта ДДС, «Кассы дня», «Сейфа», зарплат и «Оклада»
   ddsUnmount();                                        // отчёт ДДС и карточка «Сейфа» снимаются до замены середины
   budUnmount();                                        // «Бюджет» (модуль пакета) — тоже
   rtsUnmount();                                        // «Курсы валют» (модуль пакета) — тоже
@@ -38210,6 +38759,8 @@ function accBack(){
   if(pysBack()) return;
   // Ведомость: открыто окно «Новый сотрудник»; «Аванс»: открыто окно способа, вопроса или «Чем платили?» — то же
   if(pyrAddBack() || pyaBack()) return;
+  // Пересмотр штрафа или удержания: открыт вопрос или правка — стрелка сначала закрывает их
+  if(zpdBack()) return;
   // Черновик правок заявки: сперва спросить, потом уходить.
   if(typeof xsDirty === 'function' && xsDirty()){ xsAsk(accBack); return; }
   // Сначала шаг назад внутри раздела. В чек-лист возвращаемся только с его
@@ -38236,10 +38787,10 @@ function accClose(){
 // чек-лист (CKL_RETURN) остаётся за отчётом ревизии, который там лежит.
 function _accClose(keepCkl){
   ACC_BACK = null; NM_BACK = null; NM_WANT = null;
-  FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = ''; FB.arcFrom = ''; FB.rpRoot = ''; FB.advFrom = null;   // стрелки «назад» в список зарплат, в «Сейф», на вкладку из РП− и с «Аванса» на «РП−» → «Зарплаты» — только пока раздел открыт
+  FB.payFrom = ''; FB.stackFrom = ''; FB.rpOutFrom = ''; FB.subFrom = ''; FB.arcFrom = ''; FB.rpRoot = ''; FB.advFrom = null; FB.calcFrom = null;   // стрелки «назад» в список зарплат, в «Сейф», на вкладку из РП− и с «Аванса» на «РП−» → «Зарплаты» — только пока раздел открыт
   FB.payPreset = '';                                   // «криптой» от «Кошелёк → Расход» — только пока раздел открыт
   SFY.view = 'home'; SFY.pos = {home: 0, tools: 0}; if(_sfyRO){ _sfyRO.disconnect(); _sfyRO = null; }   // «Сейф» при следующем входе — с главной и с начала
-  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'rts', 'anl', 'cdy', 'sfe', 'rpo', 'pys', 'pya');
+  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'dds', 'bud', 'rts', 'anl', 'cdy', 'sfe', 'rpo', 'pys', 'pya', 'zpd');
   ddsUnmount(); DDS.scope = 1;                         // отчёт ДДС и карточка «Сейфа» — тоже; следующий вход — с наличных
   budUnmount();                                        // «Бюджет» снят; следующий вход — с главной
   rtsUnmount();                                        // «Курсы валют» сняты; следующий вход — с главной
@@ -55580,7 +56131,7 @@ async function crewLoad(){
 async function crewOpen(){
   // Оболочки других разделов снимаем, как это делает accOpen: сюда входят мимо него, и после «Зарплат»,
   // закрытых полосой вкладок, класс pyr оставался на разделе — карточки районов сжимались в полоски.
-  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya');
+  document.getElementById('accOv').classList.remove('pen-ui', 'sdc', 'dds', 'cdy', 'sfe', 'pyr', 'rpo', 'apg', 'pys', 'pya', 'zpd');
   document.getElementById('accOv').classList.add('show');
   ACC_VIEW = 'crew';
   _setText('accTitle', 'Кто на каком районе');

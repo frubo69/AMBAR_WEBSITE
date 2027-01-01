@@ -36,6 +36,7 @@ import budget_norm as bn          # норма РП+ от остатка мес�
 import finance_calc as calc
 import finance_pay as pay
 import pay_notify as _pn          # сообщения водителю о его деньгах (штрафы, удержания, зарплата)
+import pay_sheet                  # из чего сложилась зарплата: строки расклада и снимок при выплате
 from owner_auth import require_owner, CORS_HEADERS
 
 log = logging.getLogger(__name__)
@@ -1240,8 +1241,9 @@ def _trainee_rows(res: dict, docs: list, stats: dict, today: str) -> None:
     res["people"].sort(key=lambda r: order.get(r["role"], 9))
 
 
-async def _payroll(month: str, days: list[str], today: str, entries: list,
-                   work: dict, usd: float, tr: dict | None = None) -> dict:
+async def _pay_rows(month: str, days: list[str], today: str, entries: list, work: dict, usd: float) -> dict:
+    """Зарплаты месяца посчитанными — и то, из чего они сложились: res — ведомость (люди и итоги), docs —
+    записи людей, items — удержания и премии, snaps — снимки выплат, dupes — тёзки, people — кого считали."""
     try:
         docs = await db.fin_people_get()
         mdocs = await db.fin_pay_months_upto(month)
@@ -1271,6 +1273,14 @@ async def _payroll(month: str, days: list[str], today: str, entries: list,
     for e in paid_rows:
         if e.get("who"):
             payouts.setdefault(e["who"], []).append(_entry_view(e, {}))
+    # Снимок расчёта лежит в самой записи выплаты (pay_sheet). Рассчитались — доллар у человека остаётся по
+    # тому курсу, по которому ему выплатили: сегодняшний курс закрытую зарплату не двигает.
+    snaps = {str(e.get("_id")): e["sheet"] for e in paid_rows if isinstance(e.get("sheet"), dict)}
+    fx = {}
+    for name, es in payouts.items():
+        shut = pay_sheet.closing(es, snaps, month) if snaps else None
+        if shut and pay._n(shut.get("usd")) > 0:
+            fx[name] = pay._n(shut["usd"])
     # люди, которых нет в расписании, но у кого есть выплаты или удержания —
     # тоже в списке, чтобы деньги не пропали из виду
     known = {p["name"] for p in people}
@@ -1279,7 +1289,24 @@ async def _payroll(month: str, days: list[str], today: str, entries: list,
         if name and name not in known and name not in hidden:
             known.add(name)
             people.append(dict(name=name, role="other", manual=True, pnote="", districts=[]))
-    res = pay.payroll(people, month, by_name, _days_auto(people, work, shifts), items, payouts, usd)
+    res = pay.payroll(people, month, by_name, _days_auto(people, work, shifts), items, payouts, usd, fx)
+    return dict(res=res, docs=docs, items=items, snaps=snaps, dupes=dupes, people=people)
+
+
+def _pay_sheet_of(r: dict, got: dict, month: str) -> dict:
+    """Расклад человека строками для «РП−» → «Зарплаты». Не сошёлся — страница покажет сумму без строк, а
+    книга от этого не падает."""
+    try:
+        return pay_sheet.build(r, pay_sheet.index(got["items"], r["name"]), got["snaps"], month)
+    except Exception as e:                        # noqa: BLE001
+        log.warning(f"[fin] расклад зарплаты {r.get('name')} за {month} не собран: {e}")
+        return pay_sheet.bare(r)
+
+
+async def _payroll(month: str, days: list[str], today: str, entries: list,
+                   work: dict, usd: float, tr: dict | None = None) -> dict:
+    got = await _pay_rows(month, days, today, entries, work, usd)
+    res, docs, items, dupes, people = got["res"], got["docs"], got["items"], got["dupes"], got["people"]
     # Уехавший (или ещё не вышедший) — в архиве, а не в ведомости: в месяце без
     # единого дня на работе и без движения денег его строки нет; месяцы, где он
     # работал или получал, остаются как были (владелец, 30 ноя 2026: «суть была
@@ -1288,6 +1315,7 @@ async def _payroll(month: str, days: list[str], today: str, entries: list,
     for r in res["people"]:
         p = next((x for x in people if x["name"] == r["name"]), {})
         r["pnote"] = p.get("pnote", "")
+        r["sheet"] = _pay_sheet_of(r, got, month)
     try:
         _trainee_rows(res, docs, tr or {}, today)
     except Exception as e:                        # noqa: BLE001
@@ -1343,10 +1371,9 @@ async def writeoff_holds(name: str = "") -> list:
     return out
 
 
-async def pay_month(month: str) -> dict:
-    """Ведомость одного месяца без всей книги (выручки, поставок, сейфа): для
-    «следующего месяца» в профиле водителя — сколько он получит, если часть
-    или всю зарплату уже выдали наперёд."""
+async def _month_read(month: str) -> tuple:
+    """Что нужно ведомости месяца без всей книги (выручки, поставок, сейфа): дни, записи, смены, питание
+    учеников, курс доллара."""
     days = _month_days(month)
     try:
         entries = await db.fin_entries_get(days[0], days[-1])
@@ -1359,8 +1386,41 @@ async def pay_month(month: str) -> dict:
     except Exception as e:                        # noqa: BLE001
         log.warning(f"[fin] дни работы {month} не прочитаны: {e}")
         work, tr = {}, {}
-    fx = await _usd()
-    return await _payroll(month, days, _biz_day(), entries, work, fx["usd"], tr)
+    return days, entries, work, tr, (await _usd())["usd"]
+
+
+async def pay_month(month: str) -> dict:
+    """Ведомость одного месяца без всей книги: для «следующего месяца» в профиле водителя — сколько он
+    получит, если часть или всю зарплату уже выдали наперёд."""
+    days, entries, work, tr, usd = await _month_read(month)
+    return await _payroll(month, days, _biz_day(), entries, work, usd, tr)
+
+
+async def _pay_one(month: str, name: str) -> tuple:
+    """Один человек месяца на этот миг: (строка ведомости или None, всё посчитанное — _pay_rows)."""
+    days, entries, work, _, usd = await _month_read(month)
+    got = await _pay_rows(month, days, _biz_day(), entries, work, usd)
+    return next((r for r in got["res"]["people"] if r["name"] == name), None), got
+
+
+async def _pay_snap(month: str, doc: dict) -> dict:
+    """Снимок расчёта для выплаты doc — ложится в неё же, одной записью: {"sheet": …} или пусто. Не собрался —
+    деньги всё равно записываются: выплата без снимка читается как сделанные до него."""
+    try:
+        r, got = await _pay_one(month, doc["who"])
+        if r:
+            return {"sheet": pay_sheet.snap(r, pay_sheet.index(got["items"], r["name"]), month, doc)}
+        log.warning(f"[fin] снимок выплаты {doc['who']} за {month}: человека нет в ведомости")
+    except Exception as e:                        # noqa: BLE001
+        log.warning(f"[fin] снимок выплаты {doc.get('who')} за {month} не собран: {e}")
+    return {}
+
+
+async def pay_open(month: str, name: str, iid: str) -> bool:
+    """Ещё можно пересмотреть запись со страницы «Зарплата»? Со времени, как её открыли, человеку могли
+    выплатить — в закрытом расчёте записи уже не меняют."""
+    r, got = await _pay_one(month, name)
+    return bool(r) and pay_sheet.open_rec(_pay_sheet_of(r, got, month), iid)
 
 
 async def person_card(name: str, month: str) -> dict:
@@ -4428,10 +4488,30 @@ async def handle_fine_decide(request):
     return _json({"ok": True, "id": iid, "book": await build(month)})
 
 
+async def _pen_guard(old: dict, body: dict, month: str):
+    """Ту ли запись меняют. Страница пересмотра присылает её версию (rev): второй старший успел раньше или
+    нажали дважды — 409 stale. Открыта из расчёта (calc) — а его тем временем закрыли выплатой, — 409
+    closed. В ответе свежая книга: страница показывает, как есть. Без rev — как прежде, без проверки."""
+    if body.get("rev") and str(body["rev"]) != pay.rev(old):
+        return _json({"error": "stale", "book": await build(month)}, 409)
+    if body.get("calc") and not await pay_open(month, str(old.get("name") or ""), str(old.get("_id"))):
+        return _json({"error": "closed", "book": await build(month)}, 409)
+    return None
+
+
+async def _pen_set(old: dict, fields: dict, body: dict) -> bool:
+    """Записать пересмотр. С версией — только поверх той записи, которую прочитали: двое нажали разом —
+    вторая запись не проходит, а не затирает первую."""
+    if body.get("rev"):
+        return await db.fin_pay_item_swap(old, fields, pay.REV)
+    await db.fin_pay_item_set(str(old["_id"]), fields)
+    return True
+
+
 @require_owner
 async def handle_pay_item_del(request):
-    """DELETE {id, month, as} — убрать удержание; выданные деньги уходят из
-    расходов вместе с ним."""
+    """DELETE {id, month, as, rev?, calc?} — убрать удержание; выданные деньги уходят из
+    расходов вместе с ним. rev и calc — _pen_guard."""
     try:
         body = await request.json()
         iid = str(body.get("id") or "")
@@ -4443,8 +4523,11 @@ async def handle_pay_item_del(request):
         return _json({"error": "not_found"}, 404)
     if old.get("kind") in pay.PENALTY_KINDS:
         # штраф и удержание не стираются: отменённый остаётся в истории
+        if отказ := await _pen_guard(old, body, month):
+            return отказ
         if not old.get("cancelled_at"):
-            await db.fin_pay_item_set(iid, {"cancelled_at": datetime.now(timezone.utc), "cancelled_by": _who(body)})
+            if not await _pen_set(old, {"cancelled_at": datetime.now(timezone.utc), "cancelled_by": _who(body)}, body):
+                return _json({"error": "stale", "book": await build(month)}, 409)
             await _pn.tell_safe(old.get("name"), _pn.cancelled(old, _who(body)))
     else:
         await db.fin_pay_item_del(iid)
@@ -4462,9 +4545,10 @@ async def handle_pay_item_del(request):
 
 @require_owner
 async def handle_pay_item_edit(request):
-    """POST {id, amount, per_month, note, month, as} — пересмотреть штраф или
+    """POST {id, amount, per_month, note, month, as, rev?, calc?} — пересмотреть штраф или
     удержание: сумма, график, комментарий. Аванс и долг так не правятся — за ними
-    запись расхода фонда. Первая сумма запоминается в was — в истории «было»."""
+    запись расхода фонда. Первая сумма запоминается в was — в истории «было».
+    rev и calc — _pen_guard."""
     try:
         body = await request.json()
         iid = str(body.get("id") or "")
@@ -4482,6 +4566,8 @@ async def handle_pay_item_edit(request):
         return _json({"error": "not_found"}, 404)
     if old.get("kind") not in pay.PENALTY_KINDS:
         return _json({"error": "not_penalty"}, 400)
+    if отказ := await _pen_guard(old, body, month):
+        return отказ
     if old.get("cancelled_at"):
         return _json({"error": "cancelled"}, 409)
     note = body.get("note")
@@ -4490,7 +4576,8 @@ async def handle_pay_item_edit(request):
               "revised_at": datetime.now(timezone.utc), "revised_by": _who(body)}
     if _num(old.get("amount")) != amount and old.get("was") is None:
         fields["was"] = old.get("amount")
-    await db.fin_pay_item_set(iid, fields)
+    if not await _pen_set(old, fields, body):
+        return _json({"error": "stale", "book": await build(month)}, 409)
     await _touch(min(month, str(old.get("from") or old.get("day") or month)[:7]))
     await _pn.tell_safe(old.get("name"), _pn.edited(old, {**old, **fields}, _who(body)))
     parts = f" по {fields['per_month']}/мес" if fields["per_month"] else ""
@@ -4501,8 +4588,8 @@ async def handle_pay_item_edit(request):
 
 @require_owner
 async def handle_pay_item_restore(request):
-    """POST {id, month, as} — вернуть отменённый штраф или удержание: снова
-    снимается с зарплаты, пометка об отмене уходит."""
+    """POST {id, month, as, rev?} — вернуть отменённый штраф или удержание: снова
+    снимается с зарплаты, пометка об отмене уходит. rev — _pen_guard."""
     try:
         body = await request.json()
         iid = str(body.get("id") or "")
@@ -4514,9 +4601,12 @@ async def handle_pay_item_restore(request):
         return _json({"error": "not_found"}, 404)
     if old.get("kind") not in pay.PENALTY_KINDS:
         return _json({"error": "not_penalty"}, 400)
+    if отказ := await _pen_guard(old, body, month):
+        return отказ
     if old.get("cancelled_at"):
-        await db.fin_pay_item_set(iid, {"cancelled_at": None, "cancelled_by": "",
-                                        "restored_at": datetime.now(timezone.utc), "restored_by": _who(body)})
+        if not await _pen_set(old, {"cancelled_at": None, "cancelled_by": "",
+                                    "restored_at": datetime.now(timezone.utc), "restored_by": _who(body)}, body):
+            return _json({"error": "stale", "book": await build(month)}, 409)
         await _touch(min(month, str(old.get("from") or old.get("day") or month)[:7]))
         await _pn.tell_safe(old.get("name"), _pn.restored(old, _who(body)))
         log.info(f"[fin] зарплаты: {old.get('name')} {pay.KINDS.get(old.get('kind'), '')} {old.get('amount')} возвращён · {_who(body) or '—'}")
@@ -4576,6 +4666,8 @@ async def handle_pay_out(request):
             doc["chk"] = другой
         if hands:
             doc["hands_extra"] = await _hands_extra_put(hands, doc, who)
+        # Из чего сложилась эта выплата — в неё же, одной записью (pay_sheet)
+        doc.update(await _pay_snap(month, doc))
         await db.fin_entry_add(doc)
         if pay_way == "crypto":
             await _cr_done(doc, двойник)
@@ -4767,7 +4859,8 @@ async def pay_history(name: str, month: str) -> dict:
             # 2026: снимать их «в любом из этих мест») — ей нужно то же, что в «Истории штрафов»:
             # чья запись, кто записал, кто снял, какой была сумма, с какого списания удержание.
             v = pay.penalty_view(it, month)
-            row.update(name=v["name"], by=v["by"], cancelled_by=v["cancelled_by"], was=v["was"], wid=v["wid"])
+            row.update(name=v["name"], by=v["by"], cancelled_by=v["cancelled_by"], was=v["was"], wid=v["wid"],
+                       rev=v["rev"])
         rows.append(row)
     for e in paid:
         v = _entry_view(e, {})

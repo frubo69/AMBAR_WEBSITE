@@ -17,9 +17,13 @@ html.kb #ambar-hub{--nav:0px}
 #ambar-hub .hb-view[data-route=home]>:not(.hb-under){pointer-events:auto}
 #ambar-hub [data-route=home] .hb-scroll{background:var(--bg);overflow:auto}
 #ambar-hub .hb-under{flex:none;height:calc(66px + var(--safe-top,0px))}
-/* Главная целиком на экране владельца; ниже — сжимается «Локатор», потом листается. */
-#ambar-hub [data-route=home] .hb-page{min-height:644px}
-#ambar-hub [data-route=home] .hb-board{grid-template-rows:minmax(108px,152px) 176px 150px 100px 50px}
+/* Главная неподвижна: четыре ряда делят высоту между шапкой и вкладками (сетка — из пакета).
+   Ниже 372 точек ряды уже не сжать — только тогда она листается. */
+#ambar-hub [data-route=home] .hb-page{min-height:372px}
+/* Экран выше эталона: карта «Локатора» растёт и теряет плавный левый край. */
+@container hb-home (min-height:720px){#ambar-hub .hb-board .hb-map-art{-webkit-mask-image:linear-gradient(90deg,transparent,#000 36%);mask-image:linear-gradient(90deg,transparent,#000 36%)}}
+/* Сколько в сети, ещё не пришло: место под число держим, иначе «Локатор» подпрыгнет. */
+#ambar-hub .hb-page:not(.hb-loading) .hb-loc-wait{visibility:hidden}
 /* «Машины» — так же: на низком экране листаются, а не сжимаются. */
 #ambar-hub [data-route=cars] .hb-scroll{overflow:auto}
 #ambar-hub [data-route=cars] .hb-page{min-height:504px}

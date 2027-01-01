@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Сборка «Районов»: vendor/ambar-hub.js и vendor/ambar-hub.css.
 
-Вид и движение — из пакета «AMBAR-HUB» (31 дек 2026): файл лежит в hub_ui/pkg/
-без единой правки руками. Здесь из него убирается только демо — выдуманные
+Вид и движение — из пакета «AMBAR-HUB» (31 дек 2026, главная — 1 янв 2027): файл
+лежит в hub_ui/pkg/ как прислан, точками закрыты только вписанные в него названия
+районов. Здесь из него убирается только демо — выдуманные
 люди, деньги, часы и переключатель примеров, — а на эти места встаёт связка с
 сервером (hub_ui/adapter.js: части «//==[имя]»). Оформление рамки телефона
 заменяет hub_ui/host.css.
@@ -162,7 +163,8 @@ def patch_core(t: Text, a: dict) -> None:
     t.swap("на район ставят тех, кто в реестре", "drivers=a=>active().filter(x=>x.role==='Водитель'&&(!a||x.area===a))",
            "drivers=a=>active().filter(x=>x.role==='Водитель'&&x.roster&&(!a||x.area===a))")
     t.fn("смена человека — от сервера", "function shift(p){", a["shift"])
-    t.fn("район открыт или нет — от сервера", "function areaStatus(a){", a["area-status"])
+    t.fn("район открыт или нет — от сервера", "function areaShift(a){", a["area-shift"])
+    t.swap("открытых — без закрытых", "const opened=()=>S.areas.filter(a=>areaShift(a).good).length;", "const opened=()=>S.areas.filter(a=>areaShift(a).good&&!a.closed).length;")
     t.swap("корень — тот, что дал STAR", "const root=document.querySelector('#ambar-hub'),q=", "const q=")
     t.fn("нижняя панель — у STAR", "function navigation(){")
     t.fn("вкладки — у STAR", "function selectTab(name){", a["tabs"])
@@ -260,13 +262,15 @@ def patch_inspect(t: Text, a: dict) -> None:
 
 def patch_home(t: Text, a: dict) -> None:
     t.fn("шапка — у STAR", "function starHeader(){")
-    t.swap("водителей — столько же, сколько в «Команде»", "'Водители · '+drivers().length", "'Водители · '+active().filter(x=>x.role==='Водитель').length")
+    t.swap("водителей — столько же, сколько в «Команде»", "caption:'Водители',value:drivers().length", "caption:'Водители',value:active().filter(x=>x.role==='Водитель').length")
     t.swap("шапка — у STAR (2)", " const header=starHeader();", " const header='<div class=\"hb-under\"></div>';")
     t.swap("локатор: сколько в сети", "()=>external('Локатор'))+'>'+locatorArt()+'<span class=\"hb-loc-title hb-skeleton\">Локатор'+chev()+'</span><span class=\"hb-loc-stat hb-skeleton\">'+num(8)+'<span>в сети</span></span></button>'",
-           "()=>H.open('where'))+'>'+locatorArt()+'<span class=\"hb-loc-title hb-skeleton\">Локатор'+chev()+'</span>'+(live==null?'':'<span class=\"hb-loc-stat hb-skeleton\">'+num(live)+'<span>в сети</span></span>')+'</button>'")
-    t.fn("смены: закрытые и не закрывшие", "function shiftsPanel(){", a["shifts-panel"])
-    t.swap("кого ждём — и на закрытие", "(title?.startsWith('не открыл ')&&String(status).length<=7?'<small>не открыл</small>':'')+esc(String(status).length>9&&title?.startsWith('не открыл ')?'ждём 1':status)",
-           "(waitsOne(title)&&String(status).length<=7?'<small>'+title.slice(0,9)+'</small>':'')+esc(String(status).length>9&&waitsOne(title)?'ждём 1':status)")
+           "()=>H.open('where'))+'>'+locatorArt()+'<span class=\"hb-loc-title hb-skeleton\">Локатор'+chev()+'</span>'+'<span class=\"hb-loc-stat hb-skeleton'+(live==null?' hb-loc-wait':'')+'\">'+num(live??0)+'<span>в сети</span></span></button>'")
+    t.swap("смены: сколько закрыто", "hb-skeleton\">Открыто '+num(opened())+' из '", "hb-skeleton\">'+(shut()?'Закрыто '+num(shut()):'Открыто '+num(opened()))+' из '")
+    t.swap("время — цифрами, слово — словом", "good?'hb-good hb-when':'hb-bad'", "good?'hb-good'+(String(status).includes(':')?' hb-when':''):'hb-bad'")
+    t.swap("номер длиннее восьми знаков на узком экране не встаёт — тогда число", "repairs[0].plate?.length<10?", "repairs[0].plate?.length<9?")
+    t.swap("подпись «Машин» — строкой, как была", "+icon(symbol,17)+'<span>'+esc(caption)+'</span><b>'+esc(value)+'</b></span>';",
+           "+(caption?icon(symbol,17)+'<span>'+esc(caption)+'</span><b>'+esc(value)+'</b>':esc(issue))+'</span>';")
     t.line("похожие буквы — одна буква", "function normalize(s){return", """// Похожие буквы русского и латинского письма ищутся одинаково: «А 123» и «A 123».
 function normalize(s){return String(s||'').toLowerCase().replaceAll('ё','е').replace(/[^\\p{L}\\d]/gu,'').replace(/[авекмнорстух]/g,ch=>'abekmhopctyx'['авекмнорстух'.indexOf(ch)])}""")
     t.fn("поиск не перерисовывает поле", "pages.search=p=>{", a["search"])
@@ -290,7 +294,7 @@ def patch_people(t: Text, a: dict) -> None:
     t.swap("ведомость — в «Зарплатах»", "()=>go('payroll')", "()=>H.open('payroll')")
     t.swap("район — по названию (2)", "zones().map(z=>[z,z+' · •••••••••'])", "zones().map(z=>[z,z+' · '+area(z).name])")
     t.span("человека заводит сервер", "      const id='new-'+Date.now()", "      if(changes.some(({old})=>old&&", a["add-save"], was="3d45770301d1")
-    t.span("доступ — на сервере", "  // Одна привязка для списка, профиля и результата назначения.", "  pages.access=p=>{", a["access"], was="03856d7dacfd")
+    t.span("доступ — на сервере", "  // Одна привязка для списка, профиля и результата назначения.", "  pages.access=p=>{", a["access"], was="a89ca34e0287")
     t.swap("у кого есть вход", "const all=active().filter(x=>appPath(x));", "const team=active(),all=team.filter(x=>!noApp(x));")
     t.swap("без приложения — тоже в списке", "group('Вход открыт','key',all.filter(x=>!x.blocked&&isBound(x)));",
            "group('Вход открыт','key',all.filter(x=>!x.blocked&&isBound(x)))+group('Без приложения','user',team.filter(noApp))+group(TESTS,'steer',testers());")
@@ -320,7 +324,7 @@ def patch_people(t: Text, a: dict) -> None:
     t.span("окна примеров", "    if(p.dialog){", "    return page('Кто на каком районе'")
     t.swap("сегодня — от сервера (2)", "'Черновик · '+dirty:'31 декабря'", "'Черновик · '+dirty:date(TODAY)")
     t.span("смены: день", "  const yday='2026-12-30';", "  function stepDay(p,offset){", a["shift-day"], was="63f304136a26")
-    t.span("смены: выбор", "  function dayBar(p){", "  // Деления относятся к циферблату", a["shift-pages"], was="7cc141ad3e8a")
+    t.span("смены: выбор", "  function dayBar(p){", "  // Деления относятся к циферблату", a["shift-pages"], was="0946fe65cb45")
     t.span("смены: районы и водители", "  function shiftDriver(x,a,past){", "  example('Кто на каком районе','Сегодня'", a["shift-driver"], was="7814c7fa25b4")
     t.line("примеры карточек", "  for(const [name,label] of [['Глеб','на смене']")
     t.line("пример старшего", "  const managerExample=()=>")
@@ -397,7 +401,7 @@ def patch_cars(t: Text, a: dict) -> None:
 
 def patch_rent(t: Text, a: dict) -> None:
     t.span("аренда — платёж у рентакара", "  // Источник «В аренде» — открытый договор.", "/* Зарплаты. В автономном файле", a["rent"].split("\n", 1)[1], was="9c369a9ab916")
-    t.span("зарплаты — свои страницы STAR", "/* Зарплаты. В автономном файле", "/* Обзор и «По районам».", was="7f2d44a5d157")
+    t.span("зарплаты — свои страницы STAR", "/* Зарплаты. В автономном файле", "/* Обзор и «По районам».", was="20b23c14c4a5")
 
 
 def patch_finance(t: Text, a: dict) -> None:
@@ -414,7 +418,7 @@ SHELL = ('<div class="hb-phone"><div class="hb-views"></div><div class="hb-dialo
          '<div class="hb-flashes" aria-live="polite"></div><nav hidden></nav></div>')
 
 HEAD = "/* «Районы» AMBAR STAR. Собран tools/build_hub_ui.py из hub_ui/ — руками не править. */\n"
-DEMO = ("2026-12-31", "example(", "commit(", "Декабрь 2026", "nextCarId", "'Владелец'", "ambar.invalid", "•••", "seed(", "Глеб", "Савва", "Кирилл", "Матвей", "Олеся", "Жанна",
+DEMO = ("areaNames", "2026-12-31", "example(", "commit(", "Декабрь 2026", "nextCarId", "'Владелец'", "ambar.invalid", "•••", "seed(", "Глеб", "Савва", "Кирилл", "Матвей", "Олеся", "Жанна",
         "Мирон", "Виктор", "'19:00'", "settle(", "Демо", "макет")
 
 
@@ -452,7 +456,7 @@ def patch_css(s: str) -> str:
     t.swap("верх страниц", ".hb-views{position:absolute;inset:110px 0 calc(", ".hb-views{position:absolute;inset:0 0 calc(")
     t.span("нижняя панель макета", "#ambar-hub nav{position:absolute;", "#ambar-hub .hb-loading *{")
     t.span("сцена макета на узком окне", "@media(max-width:780px){", "@media(prefers-reduced-motion:reduce){#ambar-hub *,")
-    t.span("шапка макета", "#ambar-hub .hb-star{display:flex;", "#ambar-hub .hb-search{display:flex;")
+    t.span("шапка макета и фон под ней", "/* One surface, including the reserved top and bottom insets. */", "/* The four rows share the space between the masthead and tab bar. */")
     room = "100% - var(--nav) - var(--kb) - var(--top)"
     t.swap("высота окна", "max-height:calc(744px - var(--kb))", f"max-height:calc({room})")
     t.swap("высота окна (2)", "max-height:calc(737px - var(--kb))", f"max-height:calc({room} - 7px)")

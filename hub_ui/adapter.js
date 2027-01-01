@@ -36,13 +36,16 @@ function shift(p){
  if(p.role==='Ученик')return p.dayN+'-й день';
  return ({home:'дома',on:'на смене с '+p.time,late:'смену не открыл',closed:'смена закрыта в '+p.closed,none:'не отмечен'})[p.duty]||''
 }
-//==[area-status]
+//==[area-shift]
 // Одно правило с чек-листом: район открыт, когда открыли все, и закрыт, когда закрыли все.
-function areaStatus(a){
- if(!a.open)return 'не открыт';
- const w=a.closed?a.stay:a.late,did=a.closed?'закрыл':'открыл';
- return !w.length?(a.closed?'закрыт в '+a.closed:'открыт в '+a.open):w.length===1?'не '+did+' '+nameOf(w[0]):'не '+did+'и '+w.length
+// pending — скольких ждём: сначала на открытие, а закрыл оператор район — на закрытие.
+function areaShift(a){
+ if(!a.open)return {title:'не открыт',status:'не открыт',good:false};
+ const wait=a.closed?a.stay:a.late,did=a.closed?'закрыл':'открыл',n=wait.length;
+ if(n)return {title:'не '+did+(n===1?' '+nameOf(wait[0]):'и '+n),status:'Ждём '+n,good:false,pending:n};
+ return a.closed?{title:'закрыт в '+a.closed,status:'закрыт',good:true}:{title:'открыт в '+a.open,status:a.open,good:true}
 }
+const shut=()=>S.areas.filter(a=>a.closed&&areaShift(a).good).length;      // тот же счёт, что на «Сменах»
 //==[tabs]
 // Истории экранов независимы: вкладка «Районы», «По районам» с «Обзора» и страница,
 // открытая из CHECK или «Финансов», — из неё «назад» возвращает туда же.
@@ -172,23 +175,14 @@ function assignPhone(t,id){
  if(!t||t.removed||t.status!=='свободен'||t.holder||!id||(u&&(u.left||phoneOf(id)))||(!u&&!area(id)&&id!=='Офис')){render();return flash('Уже поменяли'+nowWith('phone.give',{id:t?.id,to:id}))}
  inspectPhone(t,id)
 }
-//==[shifts-panel]
-const waitsOne=title=>/^не (открыл|закрыл) /.test(title||'');
-function shiftsPanel(){
- const rows=S.areas.map(a=>{
-  const title=areaStatus(a),good=/^(открыт|закрыт) в /.test(title),wait=a.closed?a.stay:a.open?a.late:[];
-  const status=title.startsWith('открыт')?a.open:title.startsWith('закрыт')?'закрыт':wait.length===1&&nameOf(wait[0]).length<8?nameOf(wait[0]):wait.length?'ждём '+wait.length:'не открыт';
-  return {id:a.id,status,good,title,fn:()=>go('shifts',{area:a.id})}
- });
- const shut=S.areas.filter(a=>areaStatus(a).startsWith('закрыт в')).length;      // тот же счёт, что на «Сменах»
- return '<section class="hb-turns hb-card"><button class="hb-thead" '+on(()=>go('shifts'))+'>'+icon('clock',20)+'<strong>Смены</strong><span class="hb-turn-total hb-skeleton">'+(shut?'Закрыто '+num(shut):'Открыто '+num(opened()))+' из '+num(S.areas.length)+'</span>'+chev()+'</button>'+districtsBar(rows)+'<button class="hb-arrange" '+on(()=>go('areas'))+'>'+icon('swap',17)+'Кто на каком районе'+chev()+'</button></section>'
-}
 //==[search]
 function found(p){
  const v=normalize(p.q),groups=[];
  const matches=(...parts)=>parts.some(t=>normalize(t).includes(v));
  const hit=(group,list,renderItem)=>{if(list.length)groups.push(card(group,list.map(renderItem).join(''),list.length))};
  if(!v)return '';
+ if(v.length>1)hit('Разделы',[['Сроки','calendar','deadlines'],['Прочее','box','items'],['История','history','history']].filter(([name])=>normalize(name).startsWith(v)),
+  ([name,k,route])=>row(name,'',()=>go(route),'',icon(k)));
  hit('Команда',active().filter(x=>matches(x.name)),x=>row(esc(x.name),esc([x.role,districts(x)].filter(Boolean).join(' · ')),()=>go('person',{id:x.id}),'',face(x.name)));
  hit('Машины',S.cars.filter(c=>!c.removed&&matches(c.plate,c.model)),c=>row(esc(c.plate),esc([c.model,c.color].filter(Boolean).join(' · ')),()=>go('car',{id:c.id}),'',icon('car')));
  hit('Рентакары',S.rents.filter(x=>!x.removed&&matches(x.name,x.phone,x.address,x.contact)),x=>row(esc(x.name),esc([x.contact,x.phone].filter(Boolean).join(' · ')),()=>go('rent',{id:x.id}),'',icon('key')));
@@ -382,9 +376,10 @@ pages.search=p=>{
   }
   function board(day){
     if(day===TODAY)return S.areas.map(a=>{
-      const title=areaStatus(a),crew=[...drivers(a.id),...active().filter(x=>learner(x)&&x.area===a.id&&x.start<=TODAY)].map(memberNow);
-      crew.sort((m,n)=>Number(n.level==='off')-Number(m.level==='off')||Number(m.student)-Number(n.student)||Number(m.x.base!==a.id)-Number(n.x.base!==a.id));
-      return {id:a.id,name:a.name,open:a.open,closed:a.closed,title,ok:/^(открыт|закрыт) в /.test(title),op:a.op,opName:opName(a),
+      const {title,good,pending}=areaShift(a),crew=[...drivers(a.id),...active().filter(x=>learner(x)&&x.area===a.id&&x.start<=TODAY)].map(memberNow);
+      const first=m=>a.closed&&a.stay.includes(m.x.id)?2:m.level==='off'?1:0;              // кого ждём — первыми
+      crew.sort((m,n)=>first(n)-first(m)||Number(m.student)-Number(n.student)||Number(m.x.base!==a.id)-Number(n.x.base!==a.id));
+      return {id:a.id,name:a.name,open:a.open,closed:a.closed,title,ok:good,pending,op:a.op,opName:opName(a),
         opState:!a.op||person(a.op)?.left?'':lead(person(a.op))?'все районы':shift(person(a.op)),crew}
     });
     const got=data(pastPath(day));
@@ -420,11 +415,8 @@ pages.search=p=>{
     return '<div class="hb-card hb-pp-day"><button aria-label="Предыдущий день" '+on(()=>stepDay(p,-1))+'>'+icon('left',17)+'</button><button '+on(()=>choose(TODAY))+'><span class="hb-name">'+label+'</span>'+minor((today||label==='Вчера'?date(day)+' · ':'')+weekday(day))+'</button><button aria-label="Следующий день" '+attr(!today,()=>stepDay(p,1))+'>'+icon('right',17)+'</button><button aria-label="Календарь" '+on(calendar)+'>'+icon('calendar',19)+'</button></div>';
   }
   function shiftsPicker(p,list,selected){
-    return districtsBar(list.map(a=>{
-      const one=a.title.match(/^не (?:открыл|закрыл) (.+)$/),many=a.title.match(/^не (?:открыли|закрыли) (\d+)$/);
-      const status=a.ok?a.title.slice(-5):one?one[1]:many?many[1]+' ждём':a.title;
-      return {id:a.id,status,good:a.ok,selected:a.id===selected,fn:()=>{p.area=a.id;render()},title:a.title};
-    }));
+    return districtsBar(list.map(a=>({id:a.id,title:a.title,status:a.ok?a.title.slice(-5):a.title,good:a.ok,pending:a.pending,
+      selected:a.id===selected,fn:()=>{p.area=a.id;render()}})));
   }
 //==[shift-driver]
   function shiftDriver(m,a,day){

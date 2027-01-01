@@ -47,12 +47,16 @@ function shift(p){
  return ({home:'дома',on:'на смене с '+p.time,late:'смену не открыл',closed:'смена закрыта в '+p.closed,none:'не отмечен'})[p.duty]||''
 }
 // Одно правило с чек-листом: район открыт, когда открыли все, и закрыт, когда закрыли все.
-function areaStatus(a){
- if(!a.open)return 'не открыт';
- const w=a.closed?a.stay:a.late,did=a.closed?'закрыл':'открыл';
- return !w.length?(a.closed?'закрыт в '+a.closed:'открыт в '+a.open):w.length===1?'не '+did+' '+nameOf(w[0]):'не '+did+'и '+w.length
+// pending — скольких ждём: сначала на открытие, а закрыл оператор район — на закрытие.
+function areaShift(a){
+ if(!a.open)return {title:'не открыт',status:'не открыт',good:false};
+ const wait=a.closed?a.stay:a.late,did=a.closed?'закрыл':'открыл',n=wait.length;
+ if(n)return {title:'не '+did+(n===1?' '+nameOf(wait[0]):'и '+n),status:'Ждём '+n,good:false,pending:n};
+ return a.closed?{title:'закрыт в '+a.closed,status:'закрыт',good:true}:{title:'открыт в '+a.open,status:a.open,good:true}
 }
-const opened=()=>S.areas.filter(a=>areaStatus(a).startsWith('открыт в')).length;
+const shut=()=>S.areas.filter(a=>a.closed&&areaShift(a).good).length;      // тот же счёт, что на «Сменах»
+const areaStatus=a=>areaShift(a).title;
+const opened=()=>S.areas.filter(a=>areaShift(a).good&&!a.closed).length;
 function carLabel(x){if(!x.repair)return x.driver?'с водителем':'свободна';const d=daysBetween(x.repair.start,TODAY);return 'в ремонте · '+(d?d+' '+plural(d,'день','дня','дней'):'сегодня')}
 
 const q=s=>root.querySelector(s),phone=q('.hb-phone'),views=q('.hb-views'),dialogs=q('.hb-dialogs'),flashes=q('.hb-flashes'),$=s=>phone.querySelector(s);
@@ -60,6 +64,7 @@ const esc=s=>String(s??'').replace(/[<>"'&]/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const months=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],genitive=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 function date(d){if(!d)return '—';const [y,m,a]=d.split('-').map(Number);return a+' '+genitive[m-1]+(Math.abs(daysBetween(TODAY,d))>365?' '+y:'')}
 const paths={
+accessLock:'M7 10V7a5 5 0 0 1 10 0v3M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM12 14v3',
 tablet:'M5 2h14q2 0 2 2v16q0 2-2 2H5q-2 0-2-2V4q0-2 2-2ZM10 18.5h4',
 house:'M3 11l9-8 9 8v10h-6v-7H9v7H3z',
 headset:'M3 15v-3a9 9 0 0 1 18 0v5q0 4-5 4h-3M3 12h4v7H5a2 2 0 0 1-2-2v-5m18 0h-4v7h2M11 21h2',
@@ -166,7 +171,14 @@ function portal({k,label,n,sub='',value='',need,fn}){
  return '<button class="hb-portal" '+(need?'data-need ':'')+on(fn)+'><span class="hb-port-head">'+icon(k,20)+'<strong>'+esc(label)+'</strong>'+(sub&&n!=null?count(n):'')+'</span><span class="hb-port-main">'+(sub?'<span class="hb-port-sub">'+esc(sub)+'</span>'+(value!==''?count(value):''):n!=null?count(n):'')+chev()+'</span></button>'
 }
 function districtsBar(rows){
- return '<div class="hb-area-bar">'+rows.map(({id,status,good,selected,fn,title})=>'<button class="hb-area-key" '+on(fn)+' aria-label="'+esc(id+' · '+(title||status))+'" '+(selected==null?'':'aria-pressed="'+selected+'"')+'><span class="hb-code">'+esc(id)+'</span><span class="hb-area-status hb-'+(good?'good':'bad')+(String(status).includes(':')?' hb-when':'')+'">'+(waitsOne(title)&&String(status).length<=7?'<small>'+title.slice(0,9)+'</small>':'')+esc(String(status).length>9&&waitsOne(title)?'ждём 1':status)+'</span></button>').join('')+'</div>'
+ return '<div class="hb-area-bar">'+rows.map(({id,name,status,good,selected,fn,title,pending})=>{
+  const label=[id,name,title||status].filter(Boolean).join(' · ');
+  const code='<span class="hb-code">'+esc(id)+'</span>';
+  const caption=name?'<span class="hb-area-name">'+esc(name)+'</span>':'';
+  const value=pending?'Ждём <b>'+esc(pending)+'</b>':esc(status);
+  const tone=pending?'hb-bad hb-wait-count':good?'hb-good'+(String(status).includes(':')?' hb-when':''):'hb-bad';
+  return '<button class="hb-area-key" '+on(fn)+' aria-label="'+esc(label)+'" '+(selected==null?'':'aria-pressed="'+selected+'"')+'>'+code+caption+'<span class="hb-area-status '+tone+'">'+value+'</span></button>'
+ }).join('')+'</div>'
 }
 // The page stays in place. Only the records inside the pane may move.
 function innerList(el){
@@ -1069,7 +1081,7 @@ function phoneProfile(t,p){
 
 function locatorArt(){
  // Decorative street grid only. The existing locator owns all telemetry.
- return `<svg class="hb-map-art" preserveAspectRatio="xMinYMid slice" aria-hidden="true" viewBox="0 0 320 156" fill="none" xmlns="http://www.w3.org/2000/svg">
+ return `<svg class="hb-map-art" preserveAspectRatio="xMidYMid slice" aria-hidden="true" viewBox="0 0 320 156" fill="none" xmlns="http://www.w3.org/2000/svg">
  <defs>
  <pattern id="hb-roads" patternUnits="userSpaceOnUse" width="72" height="51" patternTransform="rotate(-27)">
  <rect width="72" height="51" fill="#211c29"/><path d="M0 0H72V51H0zM0 32H72M49 32V0M15 32V51M30 32V51M45 32V51M60 32V51M0 15H49M25 15V0M35 32V15M13 15V32M61 0V32" stroke="#413646" stroke-width="1.15"/>
@@ -1095,36 +1107,33 @@ function locatorArt(){
  </g></svg>`
 }
 function locationPanel(){
- return '<button class="hb-locator" '+on(()=>H.open('where'))+'>'+locatorArt()+'<span class="hb-loc-title hb-skeleton">Локатор'+chev()+'</span>'+(live==null?'':'<span class="hb-loc-stat hb-skeleton">'+num(live)+'<span>в сети</span></span>')+'</button>'
+ return '<button class="hb-locator" '+on(()=>H.open('where'))+'>'+locatorArt()+'<span class="hb-loc-title hb-skeleton">Локатор'+chev()+'</span>'+'<span class="hb-loc-stat hb-skeleton'+(live==null?' hb-loc-wait':'')+'">'+num(live??0)+'<span>в сети</span></span></button>'
 }
-const waitsOne=title=>/^не (открыл|закрыл) /.test(title||'');
 function shiftsPanel(){
- const rows=S.areas.map(a=>{
-  const title=areaStatus(a),good=/^(открыт|закрыт) в /.test(title),wait=a.closed?a.stay:a.open?a.late:[];
-  const status=title.startsWith('открыт')?a.open:title.startsWith('закрыт')?'закрыт':wait.length===1&&nameOf(wait[0]).length<8?nameOf(wait[0]):wait.length?'ждём '+wait.length:'не открыт';
-  return {id:a.id,status,good,title,fn:()=>go('shifts',{area:a.id})}
- });
- const shut=S.areas.filter(a=>areaStatus(a).startsWith('закрыт в')).length;      // тот же счёт, что на «Сменах»
- return '<section class="hb-turns hb-card"><button class="hb-thead" '+on(()=>go('shifts'))+'>'+icon('clock',20)+'<strong>Смены</strong><span class="hb-turn-total hb-skeleton">'+(shut?'Закрыто '+num(shut):'Открыто '+num(opened()))+' из '+num(S.areas.length)+'</span>'+chev()+'</button>'+districtsBar(rows)+'<button class="hb-arrange" '+on(()=>go('areas'))+'>'+icon('swap',17)+'Кто на каком районе'+chev()+'</button></section>'
+ const rows=S.areas.map(a=>({id:a.id,name:a.name?.trim(),...areaShift(a),fn:()=>go('shifts',{area:a.id})}));
+ return '<section class="hb-turns hb-card"><button class="hb-thead" '+on(()=>go('shifts'))+'>'+icon('clock',20)+'<strong>Смены</strong><span class="hb-turn-total hb-skeleton">'+(shut()?'Закрыто '+num(shut()):'Открыто '+num(opened()))+' из '+num(S.areas.length)+'</span>'+chev()+'</button>'+districtsBar(rows)+'<button class="hb-arrange" '+on(()=>go('areas'))+'>'+icon('swap',17)+'Кто на каком районе'+chev()+'</button></section>'
 }
-function overviewLink(label,k,route,n,unit,issue,need){
- return '<button class="hb-overview-link" '+(need?'data-need ':'')+on(()=>go(route))+'><span class="hb-ov-title">'+icon(k,22)+'<strong>'+esc(label)+'</strong>'+chev()+'</span><span class="hb-ov-number hb-skeleton">'+num(n)+'<span>'+esc(unit)+'</span></span><span class="hb-ov-note hb-skeleton'+(need?' hb-bad':'')+'">'+esc(issue)+'</span></button>'
+function overviewLink(label,k,route,n,unit,issue){
+ const {alert,symbol,caption,value}=issue;
+ const note='<span class="hb-ov-note hb-skeleton">'+(caption?icon(symbol,17)+'<span>'+esc(caption)+'</span><b>'+esc(value)+'</b>':esc(issue))+'</span>';
+ return '<button class="hb-overview-link" '+(alert?'data-need ':'')+on(()=>go(route))+'><span class="hb-ov-title">'+icon(k,22)+'<strong>'+esc(label)+'</strong>'+chev()+'</span><span class="hb-ov-number hb-skeleton">'+num(n)+'<span>'+esc(unit)+'</span></span>'+note+'</button>'
 }
 function compactLink(label,k,route,n){
- return '<button class="hb-compact-link" '+on(()=>go(route))+'><span>'+icon(k,18)+esc(label)+'</span><span class="hb-skeleton">'+num(n)+(route==='history'?'<small>сегодня</small>':'')+chev()+'</span></button>'
+ return '<button class="hb-compact-link" '+on(()=>go(route))+'><span>'+icon(k,18)+esc(label)+'</span><span class="hb-skeleton">'+num(n)+chev()+'</span></button>'
 }
 function homePage(p){
  const header='<div class="hb-under"></div>';
  if(p.fail&&!p.cached)return page('',failed(),{header});
  if(p.fail&&p.cached&&!p.shown){p.shown=true;after(()=>sheet('Не удалось загрузить',failed().replace('<h2>Не удалось загрузить</h2>','')))}
  const all=active(),blocked=all.filter(x=>x.blocked&&!S.morning),cars=S.cars.filter(c=>!c.removed),repairs=cars.filter(c=>c.repair);
- const teamIssue=blocked.length?'Вход закрыт · '+blocked.length:'Водители · '+active().filter(x=>x.role==='Водитель').length;
- const carIssue=repairs.length===1&&repairs[0].plate.length<10?repairs[0].plate+' · в ремонте':repairs.length?'В ремонте · '+repairs.length:'Свободны · '+cars.filter(c=>!c.driver).length;
- const team=overviewLink('Команда','people','people',all.length,'на работе',teamIssue,blocked.length);
- const garage=overviewLink('Машины','car','cars',cars.length,'в парке',carIssue,repairs.length);
- const aux=[['Сроки','calendar','deadlines',urgent().length],['Прочее','box','items',visibleItems().length],['История','history','history',S.history.filter(h=>h.day===TODAY).length]];
+ const teamIssue=blocked.length?{alert:true,symbol:'accessLock',caption:'Вход закрыт',value:blocked.length}
+  :{symbol:'steer',caption:'Водители',value:active().filter(x=>x.role==='Водитель').length};
+ const carIssue=repairs.length?{alert:true,symbol:'repair',caption:'В ремонте',value:repairs.length===1&&repairs[0].plate?.length<9?repairs[0].plate:repairs.length}
+  :{symbol:'key',caption:'Свободны',value:cars.filter(c=>!c.driver).length};
+ const team=overviewLink('Команда','people','people',all.length,'на работе',teamIssue);
+ const garage=overviewLink('Машины','car','cars',cars.length,'в парке',carIssue);
  const search='<button class="hb-search" '+on(()=>go('search',{focus:true}))+'>'+icon('search',20)+'Поиск</button>';
- return page('','<div class="hb-board">'+locationPanel()+shiftsPanel()+pair(team,garage)+'<div class="hb-shortcuts">'+aux.map(o=>compactLink(...o)).join('')+'</div>'+search+'</div>',{header})
+ return page('','<div class="hb-board">'+locationPanel()+shiftsPanel()+pair(team,garage)+search+'</div>',{header})
 }
 pages.home=homePage;
 // Похожие буквы русского и латинского письма ищутся одинаково: «А 123» и «A 123».
@@ -1134,6 +1143,8 @@ function found(p){
  const matches=(...parts)=>parts.some(t=>normalize(t).includes(v));
  const hit=(group,list,renderItem)=>{if(list.length)groups.push(card(group,list.map(renderItem).join(''),list.length))};
  if(!v)return '';
+ if(v.length>1)hit('Разделы',[['Сроки','calendar','deadlines'],['Прочее','box','items'],['История','history','history']].filter(([name])=>normalize(name).startsWith(v)),
+  ([name,k,route])=>row(name,'',()=>go(route),'',icon(k)));
  hit('Команда',active().filter(x=>matches(x.name)),x=>row(esc(x.name),esc([x.role,districts(x)].filter(Boolean).join(' · ')),()=>go('person',{id:x.id}),'',face(x.name)));
  hit('Машины',S.cars.filter(c=>!c.removed&&matches(c.plate,c.model)),c=>row(esc(c.plate),esc([c.model,c.color].filter(Boolean).join(' · ')),()=>go('car',{id:c.id}),'',icon('car')));
  hit('Рентакары',S.rents.filter(x=>!x.removed&&matches(x.name,x.phone,x.address,x.contact)),x=>row(esc(x.name),esc([x.contact,x.phone].filter(Boolean).join(' · ')),()=>go('rent',{id:x.id}),'',icon('key')));
@@ -1763,9 +1774,10 @@ pages.search=p=>{
   }
   function board(day){
     if(day===TODAY)return S.areas.map(a=>{
-      const title=areaStatus(a),crew=[...drivers(a.id),...active().filter(x=>learner(x)&&x.area===a.id&&x.start<=TODAY)].map(memberNow);
-      crew.sort((m,n)=>Number(n.level==='off')-Number(m.level==='off')||Number(m.student)-Number(n.student)||Number(m.x.base!==a.id)-Number(n.x.base!==a.id));
-      return {id:a.id,name:a.name,open:a.open,closed:a.closed,title,ok:/^(открыт|закрыт) в /.test(title),op:a.op,opName:opName(a),
+      const {title,good,pending}=areaShift(a),crew=[...drivers(a.id),...active().filter(x=>learner(x)&&x.area===a.id&&x.start<=TODAY)].map(memberNow);
+      const first=m=>a.closed&&a.stay.includes(m.x.id)?2:m.level==='off'?1:0;              // кого ждём — первыми
+      crew.sort((m,n)=>first(n)-first(m)||Number(m.student)-Number(n.student)||Number(m.x.base!==a.id)-Number(n.x.base!==a.id));
+      return {id:a.id,name:a.name,open:a.open,closed:a.closed,title,ok:good,pending,op:a.op,opName:opName(a),
         opState:!a.op||person(a.op)?.left?'':lead(person(a.op))?'все районы':shift(person(a.op)),crew}
     });
     const got=data(pastPath(day));
@@ -1823,11 +1835,8 @@ pages.search=p=>{
     return '<div class="hb-card hb-pp-day"><button aria-label="Предыдущий день" '+on(()=>stepDay(p,-1))+'>'+icon('left',17)+'</button><button '+on(()=>choose(TODAY))+'><span class="hb-name">'+label+'</span>'+minor((today||label==='Вчера'?date(day)+' · ':'')+weekday(day))+'</button><button aria-label="Следующий день" '+attr(!today,()=>stepDay(p,1))+'>'+icon('right',17)+'</button><button aria-label="Календарь" '+on(calendar)+'>'+icon('calendar',19)+'</button></div>';
   }
   function shiftsPicker(p,list,selected){
-    return districtsBar(list.map(a=>{
-      const one=a.title.match(/^не (?:открыл|закрыл) (.+)$/),many=a.title.match(/^не (?:открыли|закрыли) (\d+)$/);
-      const status=a.ok?a.title.slice(-5):one?one[1]:many?many[1]+' ждём':a.title;
-      return {id:a.id,status,good:a.ok,selected:a.id===selected,fn:()=>{p.area=a.id;render()},title:a.title};
-    }));
+    return districtsBar(list.map(a=>({id:a.id,title:a.title,status:a.ok?a.title.slice(-5):a.title,good:a.ok,pending:a.pending,
+      selected:a.id===selected,fn:()=>{p.area=a.id;render()}})));
   }
   // Деления относятся к циферблату времени открытия. У неоткрытых смен нет стрелки или выдуманного прогресса.
   const tickArc='<svg class="hb-dial" aria-hidden="true" viewBox="0 0 160 94" fill="none">'+

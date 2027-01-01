@@ -30,7 +30,7 @@ sys.path[:0] = [str(КОРЕНЬ), str(КОРЕНЬ / "tools")]
 import build_hub_ui as B                                                                    # noqa: E402
 
 МОДУЛЬ, СТИЛИ, STAR, СВЯЗКА = "vendor/ambar-hub.js", "vendor/ambar-hub.css", "owner/index.html", "hub_ui/host.css"
-СЦЕНЫ = ("обход1", "обход2", "обход3", "обход4", "обход5", "обход6", "вход", "счёт", "запись", "повтор", "отказ", "конфликт", "назад", "удалили", "доступ",
+СЦЕНЫ = ("обход1", "обход2", "обход3", "обход4", "обход5", "обход6", "вход", "счёт", "главная", "разделы", "запись", "повтор", "отказ", "конфликт", "назад", "удалили", "доступ",
          "старший", "оплаты", "машины", "чьи", "сроки", "уехавшие", "люди", "руками", "тест", "трекер", "палец", "отчёт", "двойное", "тихо")
 НЕЛЬЗЯ = ("XMLHttpRequest", "WebSocket", "sendBeacon", "EventSource", "importScripts", "eval(", "new Function", "document.write", "document.cookie", "console.",
           "sessionStorage", "indexedDB", "fetch(", "tel:", "tg://", "https://", "http://", "window.open")
@@ -88,6 +88,8 @@ def страница(eq, т):
     eq("Б6 «Обзор» — одна кнопка на «По районам»", h.count('<button class="ov-areas" id="ovAreas" onclick="hubReport()">'), 1)
     правила = "".join(re.findall(r"\.ck-pay[^{}]*\{[^}]*\}", h))
     eq("Б7 оплаты в CHECK — красный и зелёный, золота нет", (("var(--dn)" in правила, "var(--up)" in правила), re.findall(r"var\(--gold\w*\)|#E2C386|#C9AF7D", правила, re.I)), ((True, True), []))
+    eq("Б9 главная стоит: листается только там, где четыре ряда уже не сжать", re.findall(r"#ambar-hub \[data-route=home\] \.hb-page\{([^}]*)\}", css)[-1:], ["min-height:372px"])
+    eq("Б10 «в сети» ещё не пришло — место есть, нуля не видно", css.count("#ambar-hub .hb-page:not(.hb-loading) .hb-loc-wait{visibility:hidden}"), 1)
     eq("Б8 под шторой скрытого режима раздел уходит", "  try{ if(HUB.ui) HUB.ui.hide(); }catch(e){}\n" in h, True)
 
 
@@ -243,7 +245,26 @@ def сцена(имя, код=None):
     ("платёж из CHECK закрыли — остались на странице", Ж, "if(e&&e===alone){alone=null;back()}", "", "оплаты"),
     ("платёж из CHECK — без окна", Ж, "  enter(route,p);appear();render('init');showAsked()", "  enter(route,p);appear();render('init')", "оплаты"),
     # счёт
-    ("район без последнего водителя — «закрыт»", Ж, "const shut=S.areas.filter(a=>areaStatus(a).startsWith('закрыт в')).length;", "const shut=S.areas.filter(a=>a.closed).length;", "счёт"),
+    ("район без последнего водителя — «закрыт»", Ж, "const shut=()=>S.areas.filter(a=>a.closed&&areaShift(a).good).length;", "const shut=()=>S.areas.filter(a=>a.closed).length;", "счёт"),
+    # главная
+    ("ждём — с именем, а не числом", Ж, "const value=pending?'Ждём <b>'+esc(pending)+'</b>':esc(status);", "const value=pending?esc(title):esc(status);", "главная"),
+    ("диктору — без полного состояния", Ж, "const label=[id,name,title||status]", "const label=[id,name,status]", "главная"),
+    ("район без названия", Ж, "({id:a.id,name:a.name?.trim(),...areaShift(a)", "({id:a.id,...areaShift(a)", "главная"),
+    ("кто не закрыл смену — того не ждём", Ж, "const wait=a.closed?a.stay:a.late,did", "const wait=a.closed?[]:a.late,did", "главная"),
+    ("кого ждём — не первым", Ж, "a.closed&&a.stay.includes(m.x.id)?2:m.level==='off'?1:0", "0", "главная"),
+    ("закрытый район — временем", Ж, "{title:'закрыт в '+a.closed,status:'закрыт',good:true}", "{title:'закрыт в '+a.closed,status:a.closed,good:true}", "главная"),
+    ("в «Сменах» ждём по-старому", Ж, "good:a.ok,pending:a.pending,", "good:a.ok,", "главная"),
+    ("пустой ряд остался", Ж, "pair(team,garage)+search+'</div>',{header}", "pair(team,garage)+'<div class=\"hb-shortcuts\"></div>'+search+'</div>',{header}", "главная"),
+    ("длинный номер режется", Ж, "repairs[0].plate?.length<9?", "repairs[0].plate?.length<10?", "главная"),
+    ("закрыт вход — сколько, не видно", Ж, "caption:'Вход закрыт',value:blocked.length", "caption:'Вход закрыт',value:all.length", "главная"),
+    ("спокойный день — красным", Ж, "'<button class=\"hb-overview-link\" '+(alert?'data-need ':'')", "'<button class=\"hb-overview-link\" data-need '+(alert?'':'')", "главная"),
+    ("на «Машинах» пропали подписи", Ж, "+esc(value)+'</b>':esc(issue))", "+esc(value)+'</b>':'')", "главная"),
+    ("«в сети» ещё не пришло — показываем ноль", Ж, "(live==null?' hb-loc-wait':'')", "''", "главная"),
+    ("«в сети» ещё не пришло — ноль виден", К, "#ambar-hub .hb-page:not(.hb-loading) .hb-loc-wait{visibility:hidden}", "", Ш),
+    ("главная листается", К, "#ambar-hub [data-route=home] .hb-page{min-height:372px}", "#ambar-hub [data-route=home] .hb-page{min-height:900px}", Ш),
+    ("разделов в поиске нет", Ж, "if(v.length>1)hit('Разделы'", "if(0)hit('Разделы'", "разделы"),
+    ("раздел — по одной букве", Ж, "if(v.length>1)hit('Разделы'", "if(v.length)hit('Разделы'", "разделы"),
+    ("раздел — серединой слова", Ж, "normalize(name).startsWith(v)),\n  ([name,k,route])", "normalize(name).includes(v)),\n  ([name,k,route])", "разделы"),
     ("уехавших считаем", Ж, "active=()=>S.people.filter(x=>!x.left&&!x.test)", "active=()=>S.people.filter(x=>!x.test)", "уехавшие"),
     ("«ё» и «е» — разные буквы", Ж, ".replaceAll('ё','е')", "", "уехавшие"),
     # доступ
@@ -322,7 +343,7 @@ def сцена(имя, код=None):
     ("выданный трекер — сразу «Забрать?»", Ж, "    if(x.tracker&&!take)return fetchFor(x,'&what=tracker',t=>showTracker(person(t.id),t));\n", "", "трекер"),
     ("трекера у старшего нет", Ж, "const tracked=x=>!x.left&&(driver(x)||manager(x));", "const tracked=x=>!x.left&&driver(x);", "трекер"),
     ("трекер старшего — только владельцу", Ж, "const managed=x=>appReady(x)||manager(x)&&!x.left;", "const managed=x=>appReady(x);", "трекер"),
-    ("на главной водителей меньше, чем в «Команде»", Ж, "'Водители · '+active().filter(x=>x.role==='Водитель').length", "'Водители · '+drivers().length", "руками"),
+    ("на главной водителей меньше, чем в «Команде»", Ж, "caption:'Водители',value:active().filter(x=>x.role==='Водитель').length", "caption:'Водители',value:drivers().length", "руками"),
 ]
 
 

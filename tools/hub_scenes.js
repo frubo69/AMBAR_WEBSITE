@@ -88,13 +88,10 @@ return {
     ui.show(); await calm();
     ok('смены на главной', words(view().querySelector('.hb-thead')), 'Смены / Открыто / 1 / из / 5');
     const num = t => { const e = all(view(), 'button,section').filter(b => plain(b).startsWith(t)).at(-1); return e ? +plain(e.querySelector('.hb-num') || e).replace(/\D/g, '') : null; };
-    for(const t of ['Команда', 'Машины', 'Сроки', 'Прочее', 'История']) home[t] = num(t);
+    for(const t of ['Команда', 'Машины']) home[t] = num(t);
     const rows = sel => all(view(), sel).filter(seen).length;
     await open('people'); N['Команда'] = rows('.hb-pp-personRow');
     await open('garage'); N['Машины'] = s.cars.filter(c => words(view()).includes(c.plate.split(' ')[1])).length;
-    await open('deadlines'); N['Сроки'] = all(view(), '.hb-card').filter(c => /^(Срок вышел|Скоро)/.test(plain(c))).reduce((a, c) => a + all(c, '.hb-due').length, 0);
-    await open('items'); N['Прочее'] = s.items.filter(i => words(view()).includes(i.name)).length;
-    await open('history'); N['История'] = rows('.hb-entry');
     ok('числа главной — ровно то, что на их страницах', home, N);
     await open('shifts');
     ok('на «Сменах» — тот же счёт', plain(view().querySelector('.hb-top p')), 'Открыто 1 из 5 · закрыто 0');
@@ -214,7 +211,8 @@ return {
 
   async удалили(){
     ok('вещь есть', await other('item.add', {group: 'Ключи', name: 'Ключ от склада', note: ''}), 200);
-    ui.show(); await calm(); await fresh(); await go('Прочее', 'Ключ от склада');
+    ui.show(); await calm(); await fresh();
+    await tap(view().querySelector('.hb-search')); await put('#hb-query', 'прочее'); await go('Прочее', 'Ключ от склада');
     ok('карточка вещи', at(), 'item');
     await tap('Изменить'); await tap(button('Убрать из списка') || button('Удалить'));
     if(layer()) await tap(all(layer(), 'button').at(-1));
@@ -368,6 +366,82 @@ return {
     ok('форма стоит, как была', [val('#hb-new-person-name'), words(layer()).includes('B3')], ['Роман', true]);
   },
 
+  // Главная (владелец, 1 янв 2027, пакет «Только главная Хаба»): четыре ряда без «Сроков», «Прочего» и «Истории».
+  async главная(){
+    const real = я.H.req, board = '.hb-board'; let mod = null, count;
+    я.H.req = async (m, p, b) => { const r = await real(m, p, b); if(mod && m === 'GET' && p === '/api/owner/hub' && r.data.areas) mod(r.data); return r; };
+    я.H.live = () => new Promise(r => { count = r; });
+    const s = await state(), area = (d, id) => d.areas.find(a => a.id === id), name = id => area(s, id).name;
+    const world = async f => { mod = f; await fresh(); };
+    const keys = () => all(view(), '.hb-area-key'), cards = () => keys().map(words), said = () => keys().map(label), bars = () => all(view(), board + ' .hb-ov-note').map(words);
+    const stat = () => view().querySelector('.hb-loc-stat'), head = () => words(view().querySelector('.hb-thead'));
+    ui.show(); await calm();
+    ok('«в сети» ещё не пришло — места не теряем, число не выдумываем', stat().classList.contains('hb-loc-wait'), true);
+    count(3); await calm();
+    ok('пришло — стоит на том же месте', [stat().classList.contains('hb-loc-wait'), words(stat())], [false, '3 / в сети']);
+    ok('четыре ряда и ничего больше', view().querySelector(board).children.map(e => e.className.split(' ')[0]), ['hb-locator', 'hb-turns', 'hb-pair', 'hb-search']);
+    ok('район: код, название с сервера и время; кого ждём — только числом', cards(),
+      ['B1 / ' + name('B1') + ' / ' + area(s, 'B1').open, 'B2 / ' + name('B2') + ' / Ждём / 1', 'B3 / ' + name('B3') + ' / не открыт', 'B4 / ' + name('B4') + ' / Ждём / 1', 'B5 / ' + name('B5') + ' / не открыт']);
+    ok('ни одного имени на главной', s.people.filter(p => words(view().querySelector(board)).includes(p.name)).map(p => p.name), []);
+    ok('диктору — код, название и состояние целиком', said().slice(0, 4),
+      ['B1 · ' + name('B1') + ' · открыт в ' + area(s, 'B1').open, 'B2 · ' + name('B2') + ' · не открыл Глеб', 'B3 · ' + name('B3') + ' · не открыт', 'B4 · ' + name('B4') + ' · не закрыл Игнат']);
+    for(const [i, id, who] of [[1, 'B2', 'Глеб'], [3, 'B4', 'Игнат']]){
+      await tap(keys()[i]);
+      ok(id + ' — его смена, тот, кого ждём, первым', [at(), plain(keys().find(k => k.getAttribute('aria-pressed') === 'true')).slice(0, 2), plain(view().querySelector('.hb-pp-duty .hb-name'))], ['shifts', id, who]);
+      ok('переключатель — так же, числом и без имени', words(keys()[i]), id + ' / Ждём / 1');
+      ui.back(); await calm(); ok('назад — на главную', at(), 'home');
+    }
+    // три, один, никого: ждём считает сервер, страница его только показывает
+    const trio = s.people.filter(p => p.role === 'Водитель' && !p.left).slice(0, 3).map(p => p.id);
+    await world(d => { area(d, 'B2').late = trio; });
+    ok('ждём троих', [cards()[1].split(' / ').slice(2), said()[1], head()], [['Ждём', '3'], 'B2 · ' + name('B2') + ' · не открыли 3', 'Смены / Открыто / 1 / из / 5']);
+    await world(d => { for(const a of d.areas){ a.open = a.open || '12:00'; a.closed = ''; a.late = []; a.stay = []; } });
+    ok('открыли все — время у каждого и общий счёт', [cards().every(c => /\d\d:\d\d$/.test(c)), head()], [true, 'Смены / Открыто / 5 / из / 5']);
+    await world(d => { for(const a of d.areas){ a.open = a.open || '12:00'; a.closed = '02:10'; a.late = []; a.stay = []; } });
+    ok('закрыли все — слово, а не время', [cards().map(c => c.split(' / ').at(-1)), head()], [Array(5).fill('закрыт'), 'Смены / Закрыто / 5 / из / 5']);
+    await world(d => { for(const a of d.areas){ a.open = ''; a.closed = ''; a.late = []; a.stay = []; } });
+    ok('утро — никто не открыл', [cards().map(c => c.split(' / ').at(-1)), head()], [Array(5).fill('не открыт'), 'Смены / Открыто / 0 / из / 5']);
+    await world(d => { for(const a of d.areas) a.name = ''; });
+    ok('названия нет — остаются код и состояние', [cards()[1], said()[1]], ['B2 / Ждём / 1', 'B2 · не открыл Глеб']);
+    // нижние полосы «Команды» и «Машин»
+    const shop = (d, n, plate) => { d.cars.forEach((c, i) => { c.repair = i < n ? {start: d.today, note: ''} : null; }); if(plate) d.cars[0].plate = plate; };
+    const shut = (d, n) => d.people.forEach((p, i) => { p.blocked = d.people.filter(x => !x.left && !x.test).slice(0, n).includes(p) ? 'Сторож' : ''; });
+    await world(d => { shut(d, 2); shop(d, 1, 'K 12345'); });
+    ok('вход закрыт — сколько; в ремонте одна — её номер', [bars(), all(view(), board + ' [data-need]').length], [['Вход закрыт / 2', 'В ремонте / K 12345'], 2]);
+    await world(d => { shut(d, 1); shop(d, 1, 'DXB 12345'); });
+    ok('номер длинный — не режем, пишем число', bars(), ['Вход закрыт / 1', 'В ремонте / 1']);
+    await world(d => { shut(d, 1); shop(d, 3); });
+    ok('в ремонте несколько — число', bars()[1], 'В ремонте / 3');
+    await world(d => { shut(d, 0); shop(d, 0); });
+    const d = (await я.H.req('GET', '/api/owner/hub')).data;
+    ok('спокойно — водители и свободные машины', [bars(), all(view(), board + ' [data-need]').length],
+      [['Водители / ' + d.people.filter(p => p.role === 'Водитель' && !p.left && !p.test).length, 'Свободны / ' + d.cars.filter(c => !c.removed && !c.driver).length], 0]);
+    await world(null);
+    for(const [i, to] of [[0, 'people'], [1, 'cars']]){
+      await tap(all(view(), board + ' .hb-ov-note')[i]); const where = at(), notes = all(view(), '.hb-ov-note').map(plain), links = all(view(), '.hb-compact-link').map(e => plain(e).replace(/\d+$/, ''));
+      ok('полоса — часть своей карточки: ' + to, where, to);
+      if(to === 'cars') ok('на «Машинах» подписи на месте, «Рентакары» и «Договоры» тоже', [notes.length, notes.every(Boolean), links], [2, true, ['Рентакары', 'Договоры']]);
+      ui.back(); await calm();
+    }
+  },
+
+  // «Сроки», «Прочее» и «История» ушли с главной — их открывает поиск.
+  async разделы(){
+    ui.show(); await calm(); await tap(view().querySelector('.hb-search'));
+    const found = () => view().querySelector('#hb-found'), first = () => { const c = found().querySelector('.hb-card'); return c ? words(c) : ''; };
+    ok('пусто — одно поле', [at(), words(found())], ['search', '']);
+    for(const q of ['с', 'п', 'и']){ await put('#hb-query', q); ok('одной буквы мало: ' + q, words(found()).includes('Разделы'), false); }
+    for(const [q, title, to] of [['ср', 'Сроки', 'deadlines'], ['ПРОЧ', 'Прочее', 'items'], ['история', 'История', 'history']]){
+      await put('#hb-query', q); const before = words(found());
+      ok('«' + q + '» — раздел первым', first(), 'Разделы / 1 / ' + title);
+      await tap(all(found(), '.hb-row').find(r => plain(r) === title)); const where = at();
+      ui.back(); await calm();
+      ok('открылся, назад — к тому же запросу и ответу: ' + title, [where, at(), val('#hb-query'), words(found())], [to, 'search', q, before]);
+    }
+    await put('#hb-query', 'роки'); ok('серединой слова раздел не находится', words(found()).includes('Разделы'), false);
+    await put('#hb-query', ''); ok('стёрли — снова одно поле', words(found()), '');
+  },
+
   // Офис, водитель и оператор, которых вписали в «Зарплаты», а не завели здесь.
   async руками(){
     const add = async (name, role, district) => (await http('POST', '/api/owner/finance/book/pay/person', {name, role, district})).status;
@@ -377,7 +451,7 @@ return {
     const groups = sel => all(view(), '.hb-pp-group').map(g => [plain(g.querySelector('h2')), +plain(g.querySelector('.hb-head .hb-num')), all(g, sel).length]);
     const sum = g => [g.reduce((n, x) => n + x[1], 0), g.every(x => x[1] === x[2])];
     ok('вписали — на главной они в счёте', [got, t().includes('Команда / ' + count + ' / на работе')], [[200, 200, 200, 200], true]);
-    ok('водителей на главной — столько же, сколько в «Команде»', t().includes('Водители · ' + here.filter(x => x.role === 'Водитель').length), true);
+    ok('водителей на главной — столько же, сколько в «Команде»', t().includes('Водители / ' + here.filter(x => x.role === 'Водитель').length), true);
     await open('people');
     const team = groups('.hb-pp-personRow');
     ok('в «Команде» — все, кто в счёте: по группам и по строкам', [t().includes('На работе · ' + count), ...sum(team)], [true, count, true]);

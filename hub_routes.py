@@ -4,7 +4,7 @@
   POST /api/owner/hub/op                   {op, args, seen, op_id} — одно действие (hub_ops)
   POST /api/owner/hub/undo                 {id, op_id} — вернуть правку
   GET  /api/owner/hub/history?month=&key=  журнал месяца; key — одна запись
-  GET  /api/owner/hub/ticket?id=           чем войти сейчас: ссылка или адрес приложения
+  GET  /api/owner/hub/ticket?id=&what=     чем войти сейчас: ссылка или адрес приложения; tracker — настройка трекера
   GET  /api/owner/hub/mileage?month=       журнал пробега
   GET  /api/owner/hub/payments             что платили рентакарам и залоги
   GET  /api/owner/hub/districts?from=&to=  «По районам» (hub_report)
@@ -143,7 +143,10 @@ async def handle_history(request):
 
 @safe
 async def handle_ticket(request):
-    return _j(await hub_access.ticket(await state.load(), str(request.query.get("id") or ""), _can(request)))
+    b, pid = await state.load(), str(request.query.get("id") or "")
+    if request.query.get("what") == "tracker":
+        return _j(await hub_access.tracker_text(b, pid))
+    return _j(await hub_access.ticket(b, pid, _can(request)))
 
 
 @safe

@@ -58,4 +58,9 @@ html.kb #ambar-hub{--nav:0px}
 /* «Чья машина» — две кнопки в подписи карточки. */
 #ambar-hub .hb-whose .hb-auto-caption{gap:8px}
 #ambar-hub .hb-whose .hb-auto-caption .hb-btn{width:132px}
-#ambar-hub .hb-invite-text{white-space:pre-wrap;user-select:text;-webkit-user-select:text}
+#ambar-hub .hb-invite-text{white-space:pre-wrap;user-select:text;-webkit-user-select:text;text-align:left}
+#ambar-hub .hb-invite-url.hb-invite-text:not(.hb-invite-code){font-size:13px;line-height:19px;margin-top:0}
+#ambar-hub .hb-invite-who+.hb-invite-valid{border-top:0;border-bottom:1px solid var(--rowline)}
+/* Блоков на карточке два — во весь экран их не растягиваем. */
+#ambar-hub .hb-pp-frame>.hb-pp-list.hb-few{display:block}
+#ambar-hub .hb-pp-list.hb-few>*+*{margin-top:12px}

@@ -158,6 +158,7 @@ def patch_core(t: Text, a: dict) -> None:
     t.swap("сегодня — от сервера", "const TODAY='2026-12-31', api={},", "let TODAY='';const api={},")
     t.swap("примеры макета — не нужны", "pages={},examples=[],copy=", "pages={},copy=")
     t.span("выдуманные записи", "function seed(){", "const person=id=>")
+    t.swap("тест-водитель — не команда", "active=()=>S.people.filter(x=>!x.left)", "active=()=>S.people.filter(x=>!x.left&&!x.test)")
     t.swap("на район ставят тех, кто в реестре", "drivers=a=>active().filter(x=>x.role==='Водитель'&&(!a||x.area===a))",
            "drivers=a=>active().filter(x=>x.role==='Водитель'&&x.roster&&(!a||x.area===a))")
     t.fn("смена человека — от сервера", "function shift(p){", a["shift"])
@@ -274,7 +275,8 @@ function normalize(s){return String(s||'').toLowerCase().replaceAll('ё','е').r
 
 
 def patch_people(t: Text, a: dict) -> None:
-    t.swap("водитель — тот, кто в реестре", "const driver = x=>x.role==='Водитель',", "const driver = x=>x.role==='Водитель'&&(x.roster||!!x.left),")
+    t.swap("водитель — тот, кто в реестре", "const driver = x=>x.role==='Водитель',", "const driver = x=>x.role==='Водитель'&&(x.roster||!!x.left||x.test),")
+    t.swap("тест-водитель — своя карточка", "return x.left?leftScreen(x,p):profile(x,p);", "return x.left?leftScreen(x,p):x.test?testScreen(x,p):profile(x,p);")
     t.swap("офис — тоже команда", "['Ученик','Ученики']];", "['Ученик','Ученики'],['Офис','Офис']];")
     t.swap("офис — тоже команда (2)", "'Водитель':'steer','Ученик':'study'};", "'Водитель':'steer','Ученик':'study','Офис':'user'};\n"
            "  // Смен и заказов нет: офис и водитель, вписанный в ведомость руками, — пока ему не выдали ссылку.\n"
@@ -291,7 +293,7 @@ def patch_people(t: Text, a: dict) -> None:
     t.span("доступ — на сервере", "  // Одна привязка для списка, профиля и результата назначения.", "  pages.access=p=>{", a["access"], was="03856d7dacfd")
     t.swap("у кого есть вход", "const all=active().filter(x=>appPath(x));", "const team=active(),all=team.filter(x=>!noApp(x));")
     t.swap("без приложения — тоже в списке", "group('Вход открыт','key',all.filter(x=>!x.blocked&&isBound(x)));",
-           "group('Вход открыт','key',all.filter(x=>!x.blocked&&isBound(x)))+group('Без приложения','user',team.filter(noApp));")
+           "group('Вход открыт','key',all.filter(x=>!x.blocked&&isBound(x)))+group('Без приложения','user',team.filter(noApp))+group(TESTS,'steer',testers());")
     t.swap("счёт — вся команда", "{sub:'Команда · '+all.length}", "{sub:'Команда · '+team.length}")
     t.span("ссылка после добавления", "  api.staffInvite=(id)=>{", "  function promote(x){", a["staff-invite"])
     t.fn("водителем делает сервер", "  function promote(x){", a["promote"])

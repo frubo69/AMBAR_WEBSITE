@@ -174,6 +174,21 @@ return {
     ok('сказано «Уже поменяли», и на странице уже новое', [flash().includes('Уже поменяли'), plain(view().querySelector('.hb-top p')).includes('B3')], [true, true]);
     await go('Сменить район', 'B5');
     ok('вторая попытка — по свежему', person(await state(), 'Артём').area, 'B5');
+    // телефон и машину отдали раньше нас — сказано, кому
+    await other('phone.add', {model: 'Honor X7', number: '+971000000555'}); await fresh();
+    const review = {state: 'ok', areas: [], broken: false, note: '', pics: []}, give = () => all(layer(), '.hb-sheetFoot button').at(-1);
+    const phone = async () => (await state()).phones.find(x => x.model === 'Honor X7'), id = (await phone()).id;
+    for(const [to, who] of [['Денис', 'Денис'], ['B2', 'район B2']]){
+      await open('phone', {id}); await tap('Выдать'); await tap('Виктор'); await tap('Без дефектов');
+      ok('телефон другой старший отдал раньше: ' + who, await other('phone.give', {id, to, review}), 200);
+      await tap(give());
+      ok('сказано, у кого он теперь, и отдан он один раз', [flash(), (await phone()).holder], ['Уже поменяли: теперь ' + who, to]);
+      await close(); await other('phone.take', {id, review}); await fresh();
+    }
+    await open('car', {id: 'car_7'}); await tap('Назначить водителя'); await tap('Лев');
+    ok('и машину отдал', await other('car.driver', {id: 'car_7', to: 'Игнат', swap: false, exams: {}}), 200);
+    await tap(give());
+    ok('и у кого теперь машина', [flash(), car(await state(), 'car_7').driver], ['Уже поменяли: теперь Игнат', 'Игнат']);
   },
 
   async назад(){
@@ -374,6 +389,57 @@ return {
     ok('и на карточке всё, как у всех', ['Смена', 'Сменить район', 'Закрепить машину'].filter(x => !t().includes(x)), []);
     await open('person', {id: 'Роман'}); await tap('Выдать ссылку'); await tap(act());
     ok('район из ведомости уже выбран', person(await state(), 'Роман').area, 'B2'); await close();
+  },
+
+  async тест(){
+    const t = () => words(view()), line = n => all(view(), '.hb-row').find(r => plain(r.querySelector('.hb-name')) === n);
+    const block = n => { const h = all(view(), '.hb-head h2').find(x => plain(x) === n); return h ? h.parentElement.parentElement : null; };
+    ui.show(); await calm(); await open('areas');
+    ok('тест-водителей нет — так и сказано', words(block('Тест-район')), 'Тест-район / никого нет');
+    await http('POST', '/api/owner/drivers/add', {name: 'Проба', district: 'jvc', test: true});
+    await open('home'); await fresh();
+    ok('тест-водителя в счёте нет ни на главной, ни в «Команде»', [t().includes('Команда / 14 / на работе'), (await open('people'), t().includes('Проба'))], [true, false]);
+    await open('shifts'); ok('и в «Сменах»', t().includes('Проба'), false);
+    await open('areas');
+    ok('он — в «Тест-районе» на «Кто на каком районе», с кнопкой на карточку', [words(block('Тест-район')), line('Проба').tagName], ['Тест-район / 1 / Пр / Проба / без машины', 'BUTTON']);
+    await tap(line('Проба'));
+    ok('на карточке — вход и машина, больше ничего', [at(), t().includes('Водитель · Тест-район'), ['Доступ в приложение', 'Машина'].filter(x => t().includes(x)),
+      ['Смена', 'Сменить район', 'Рабочий телефон', 'Виза', 'Оклад', 'Сегодня', 'Документы'].filter(x => t().includes(x))], ['person', true, ['Доступ в приложение', 'Машина'], []]);
+    await tap('Выдать ссылку');
+    ok('ссылка — сразу, без вопроса о районе', [/start=drv_/.test(words(layer())), posts('access.issue').map(x => x[2].args)], [true, [{id: 'Проба'}]]);
+    await tap('Готово'); await tap('Закрепить машину'); await tap('Renault Duster'); await tap('Выдать');
+    ok('машину ему дают', car(await state(), 'car_7').driver, 'Проба');
+    await open('car', {id: 'car_7'}); await tap('Проба');
+    ok('с машины — на его карточку', [at(), t().includes('Тест-район')], ['person', true]);
+    await open('access');
+    const g = all(view(), '.hb-pp-group').at(-1);
+    ok('в «Доступе» он отдельной группой, а команда — по-прежнему без него', [plain(g.querySelector('h2')), all(g, '.hb-access-row').map(r => r.getAttribute('data-access')), t().includes('Команда · 14')],
+      ['Тест-район', ['Проба'], true]);
+  },
+
+  async трекер(){
+    ui.show(); await calm(); await open('person', {id: 'Артём'}); await go('Доступ в приложение', 'Трекер');
+    ok('трекер — сперва вопрос', [posts('access.tracker').length, words(layer()).includes('Выдать трекер?')], [0, true]);
+    await tap('Выдать');
+    const text = plain(layer().querySelector('.hb-invite-url'));
+    ok('выдали — настройка на экране', [/track\.test/.test(text), person(await state(), 'Артём').tracker], [true, true]);
+    await tap('Готово'); await go('Доступ в приложение', 'Трекер');
+    ok('выданный открывается той же настройкой, нового не заводит', [plain(layer().querySelector('.hb-invite-url')) === text, posts('access.tracker').length], [true, 1]);
+    ok('точек от него ещё не было', words(layer()).includes('Точек ещё не было'), true);
+    await tap('Готово'); await http('GET', '/api/track?lat=25.1&lon=55.2&id=' + text.match(/устройства\): (\S+)/)[1]); await go('Трекер');
+    ok('телефон прислал точку — видно когда', /Последняя точка (\d+ [а-я]+|сегодня) · \d\d:\d\d/.test(words(layer())), true);
+    await tap('Отправить в Telegram');
+    ok('отправить её можно ещё раз', star('share').map(x => plain({textContent: x[1]})), [text]);
+    await tap('Забрать');
+    ok('забрать — с вопросом', [words(layer()).includes('Забрать трекер?'), posts('access.tracker').length], [true, 1]);
+    await tap('Забрать');
+    ok('забрали', [person(await state(), 'Артём').tracker, flash().includes('трекер забрали')], [false, true]);
+    net.who = 'старший'; ui.hide(); ui.show(); await calm(); await fresh(); await open('person', {id: 'Старший'});
+    ok('старшему: вход — только владелец', [words(view()).includes('Только владелец'), has('Управлять доступом')], [true, false]);
+    await go('Доступ в приложение');
+    ok('а трекер выдаёт любой в STAR', [words(layer()).includes('Трекер'), words(layer()).includes('Управлять доступом')], [true, false]);
+    await go('Трекер', 'Выдать');
+    ok('выдали', [/track\.test/.test(words(layer())), person(await state(), 'Старший').tracker], [true, true]);
   },
 
   async палец(){

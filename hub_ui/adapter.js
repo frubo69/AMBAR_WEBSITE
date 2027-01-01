@@ -83,6 +83,11 @@ async function uploadAll(v){
  }
  return sent.get(v)
 }
+// Телефон или машину отдали раньше нас — сказать, кому.
+function nowWith(op,a){
+ const x=op==='phone.give'?linked('phone',a.id):op==='car.driver'?car(a.id):null,id=x?.holder||x?.driver;
+ return !id||id===a.to||person(id)?.left?'':': теперь '+(area(id)?'район ':'')+holderName(id)
+}
 async function write(op,args,o={}){
  if(saving)return;
  if(!navigator.onLine)return flash('OFFLINE');
@@ -94,7 +99,7 @@ async function write(op,args,o={}){
  hold(false);
  const d=r.data||{};
  H.feel(r.status===200?'success':'error');
- if(r.status===409&&d.error==='changed'){saveScroll();take(d.state);o.conflict?.();cleanRoutes();render('update');return flash('Уже поменяли')}
+ if(r.status===409&&d.error==='changed'){saveScroll();take(d.state);o.conflict?.();cleanRoutes();render('update');return flash('Уже поменяли'+nowWith(op,args))}
  if(r.status!==200)return refused(op,args,o,d,r.status);
  saveScroll();take(d.state);writes++;o.before?.(d);
  const h=d.event;
@@ -164,7 +169,7 @@ function monthSwitch(p,first){
 //==[assign-phone]
 function assignPhone(t,id){
  const u=person(id);
- if(!t||t.removed||t.status!=='свободен'||t.holder||!id||(u&&(u.left||phoneOf(id)))||(!u&&!area(id)&&id!=='Офис')){render();return flash('Уже поменяли')}
+ if(!t||t.removed||t.status!=='свободен'||t.holder||!id||(u&&(u.left||phoneOf(id)))||(!u&&!area(id)&&id!=='Офис')){render();return flash('Уже поменяли'+nowWith('phone.give',{id:t?.id,to:id}))}
  inspectPhone(t,id)
 }
 //==[shifts-panel]
@@ -220,7 +225,7 @@ pages.search=p=>{
      Код и ссылка живут только в открытом окне: их каждый раз даёт сервер. */
   const invited=x=>x.link.state==='invited',isBound=x=>x.link.state==='open';
   const manager=x=>x.role==='Старший',sensitive=x=>manager(x)||lead(x);
-  const scope=x=>manager(x)?'STAR':lead(x)?'Все районы':districts(x);
+  const scope=x=>manager(x)?'STAR':lead(x)?'Все районы':x.test?TESTS:districts(x);
   const appRole=x=>esc(x.role)+' · '+esc(scope(x));
   const appReady=x=>!!x&&!x.left&&!!x.link.kind&&!(sensitive(x)&&S.accessLimited);
   const linkUntil=x=>'до '+date(x.link.until);
@@ -251,9 +256,11 @@ pages.search=p=>{
   function unlockAccess(x){
     if(x.blocked&&driver(x))accessWrite('access.unlock',x,{});
   }
-  function trackerAccess(x){
-    const title=x.tracker?'Забрать трекер':'Выдать трекер',on=!x.tracker;
-    ask(title+'?',valuePairs([['Водитель',esc(x.name)],['Трекер',x.tracker?'выдан':'не выдан']])+pair(secondary('Отмена',closeModal),btn(x.tracker?'Забрать':'Выдать',()=>accessWrite('access.tracker',x,{on},d=>d.tracker?showTracker(x,d.tracker.text):flash(x.name+' · '+accessSaid['access.tracker'])))));
+  // Выданный трекер открывается настройкой — её можно отправить ещё раз; забрать — оттуда же.
+  function trackerAccess(x,take=false){
+    if(x.tracker&&!take)return fetchFor(x,'&what=tracker',t=>showTracker(person(t.id),t));
+    ask((take?'Забрать':'Выдать')+' трекер?',valuePairs([[esc(x.role),esc(x.name)],['Трекер',take?'выдан':'не выдан']])+pair(secondary('Отмена',closeModal),
+      btn(take?'Забрать':'Выдать',()=>accessWrite('access.tracker',x,{on:!take},d=>d.tracker?showTracker(person(x.id),d.tracker):flash(x.name+' · '+accessSaid['access.tracker'])))));
   }
   // Отправить и скопировать: одно окно на ссылку, код и настройку трекера.
   function handOver(title,body,value,said){
@@ -270,17 +277,21 @@ pages.search=p=>{
     return panel
   }
   const inviteWho=x=>'<div class="hb-invite-who">'+face(x.name)+'<div class="hb-main"><div class="hb-name">'+esc(x.name)+'</div>'+minor(appRole(x))+'</div></div>';
-  function showTracker(x,text){
-    handOver('Трекер',inviteWho(x)+'<div class="hb-invite-data"><div class="hb-invite-url hb-invite-text">'+esc(text)+'</div></div>',text,'Настройка')
+  // Точка уже была — трекер настроен; ни одной — ещё нет. Только что выданный об этом молчит.
+  function showTracker(x,t){
+    const text=t.text,seen=t.time?'Последняя точка '+(t.day===TODAY?'сегодня':date(t.day))+' · '+t.time:t.time===''?'Точек ещё не было':'';
+    const taken='<div class="hb-invite-valid">'+icon('map',16)+'<div>Трекер выдан'+minor(seen)+'</div><button class="hb-act" '+on(()=>trackerAccess(person(x.id),true))+'>Забрать</button></div>';
+    handOver('Трекер',inviteWho(x)+taken+'<div class="hb-invite-data"><div class="hb-invite-url hb-invite-text">'+esc(text)+'</div></div>',text,'Настройка')
   }
   let asking=false;
-  async function showInvite(x){
-    if(asking||!appReady(x)||x.blocked)return;
+  const showInvite=x=>{if(appReady(x)&&!x.blocked)fetchFor(x,'',showTicket)};
+  async function fetchFor(x,what,show){
+    if(asking)return;
     asking=true;hold(true);
     let r;
-    try{r=await H.req('GET','/api/owner/hub/ticket?id='+encodeURIComponent(x.id))}catch(e){r={status:0}}
+    try{r=await H.req('GET','/api/owner/hub/ticket?id='+encodeURIComponent(x.id)+what)}catch(e){r={status:0}}
     asking=false;hold(false);
-    if(r.status===200)return showTicket(r.data);
+    if(r.status===200)return show(r.data);
     if(r.data?.state){take(r.data.state);render();return flash('Доступ изменился')}
     flash(REFUSED[r.data?.error]||'Не удалось загрузить')
   }
@@ -293,20 +304,23 @@ pages.search=p=>{
     const panel=handOver(known?'Ссылка на вход':codeOnly?'Код для входа':'Ссылка для входа',inviteWho(x)+credential+limit,value,codeOnly?'Код':'Ссылка');
     reveal(panel.querySelector('.hb-invite-code'),6,270,65);
   }
+  // Трекер — не вход: старшему его выдаёт любой в STAR, водителю — как только он в реестре.
+  const tracked=x=>!x.left&&(driver(x)||manager(x));
+  const managed=x=>appReady(x)||manager(x)&&!x.left;
   function manageAccess(x){
-    if(!appReady(x))return;
+    if(!managed(x))return;
     const detail=row(esc(x.name),appRole(x),null,'',face(x.name));
-    const action=manager(x)?btn(icon('shield',17)+'Управлять доступом',()=>H.open('managers')):
+    const action=!appReady(x)?'':manager(x)?btn(icon('shield',17)+'Управлять доступом',()=>H.open('managers')):
       x.blocked?btn('Открыть доступ',()=>unlockAccess(x)):
       isBound(x)?btn(icon('link',17)+'Ссылка на вход',()=>showInvite(x)):
       invited(x)?btn(icon('link',17)+'Показать ссылку',()=>showInvite(x)):
       btn(icon('link',17)+'Выдать ссылку',()=>issueAccess(x));
-    const extra=manager(x)?'':(!x.blocked&&invited(x)?row('Выдать новую ссылку','',()=>issueAccess(x),'',icon('link',18)):'')+
+    const extra=(!x.blocked&&invited(x)?row('Выдать новую ссылку','',()=>issueAccess(x),'',icon('link',18)):'')+
       (driver(x)&&isBound(x)&&!x.blocked?row('Вход на новом телефоне','',()=>issueAccess(x),'',icon('phone',18)):'')+
-      (driver(x)?row('Трекер',x.tracker?'выдан':'не выдан',()=>trackerAccess(x),'',icon('map',18)):'')+
-      (!x.blocked&&(invited(x)||isBound(x))?row(invited(x)?'Отозвать ссылку':'Закрыть доступ','',()=>disconnect(x),'',icon('x',18),'hb-bad'):'');
+      (tracked(x)?row('Трекер',x.tracker?'выдан':'не выдан',()=>trackerAccess(x),'',icon('map',18)):'')+
+      (!x.blocked&&!manager(x)&&(invited(x)||isBound(x))?row(invited(x)?'Отозвать ссылку':'Закрыть доступ','',()=>disconnect(x),'',icon('x',18),'hb-bad'):'');
     const fact=x.blocked?valuePairs([['Причина','Пропала геопозиция']]):'';
-    sheet('Доступ в приложение',block(detail+fact+'<div class="hb-invite-main">'+action+'</div>')+(extra?block(extra):''));
+    sheet('Доступ в приложение',block(detail+fact+(action?'<div class="hb-invite-main">'+action+'</div>':''))+(extra?block(extra):''));
   }
   // Офису и ученику приложения нет: выдавать нечего, строка ведёт на карточку.
   const noApp=x=>!x.left&&!x.link.kind;
@@ -318,15 +332,18 @@ pages.search=p=>{
     const zone=x.area||op(x)&&districts(x);
     const chips=zone?zone.split(', ').filter(a=>area(a)).map(a=>'<span class="hb-team-code">'+esc(a)+'</span>').join(''):'';
     const title=profile?'Доступ в приложение':esc(x.name)+chips;
-    let info=esc(accessState(x))+(x.blocked&&profile?' · Пропала геопозиция':driver(x)&&x.tracker?' · трекер выдан':'');
+    let info=esc(accessState(x))+(x.blocked&&profile?' · Пропала геопозиция':tracked(x)&&x.tracker?' · трекер выдан':'');
     if(!profile&&!x.blocked)info=esc(x.role)+(invited(x)?' · '+esc(linkUntil(x)):'');
     if(!allowed)info=x.left?'Доступ закрыт · уехал':noApp(x)?esc(x.role):'Только владелец';
-    const titleText='<div class="hb-name">'+title+(allowed||noApp(x)?chev():'')+'</div>';
-    const button='<button class="hb-invite-person" '+on(allowed?()=>manageAccess(x):noApp(x)?personLink(x):null)+'>'+(profile?'<span class="hb-invite-key">'+icon('key',18)+'</span>':face(x.name))+'<div class="hb-main">'+titleText+minor(info,x.blocked?'hb-bad':invited(x)?'hb-gold':'')+'</div></button>';
+    const titleText='<div class="hb-name">'+title+(managed(x)||noApp(x)?chev():'')+'</div>';
+    const button='<button class="hb-invite-person" '+on(managed(x)?()=>manageAccess(x):noApp(x)?personLink(x):null)+'>'+(profile?'<span class="hb-invite-key">'+icon('key',18)+'</span>':face(x.name))+'<div class="hb-main">'+titleText+minor(info,x.blocked?'hb-bad':invited(x)?'hb-gold':'')+'</div></button>';
     return '<div class="hb-access-row" data-access="'+esc(x.id)+'">'+button+action+'</div>';
   }
   // Ученику приложение не нужно: ссылка появится, когда он станет водителем.
   const accessBar=x=>learner(x)||noApp(x)?'':'<section class="hb-card hb-access-bar">'+accessRow(x,true)+'</section>';
+  // Тест-водитель — не команда: вход, трекер и машина, больше у него ничего нет.
+  const TESTS='Тест-район',testers=()=>S.people.filter(x=>x.test);
+  const testScreen=(x,p)=>ppRoute(esc(x.name),accessBar(x)+listPanel(p,'test',driverMachine(x)+histCard('person',x.id),'hb-pp-profile hb-few'),{sub:esc(x.role)+' · '+TESTS});
 //==[staff-invite]
   api.staffInvite=id=>{const x=person(id);if(!appReady(x)||manager(x)||x.link.state!=='none'||x.blocked)return '';
     return '<div class="hb-invite-main">'+btn(icon('link',17)+'Выдать ссылку',()=>issueAccess(x))+'</div>'};
@@ -350,7 +367,9 @@ pages.search=p=>{
   }
 //==[roster-extra]
     const lost=roster.filter(x=>!area(draftArea(p,x)));
-    const test=lost.length?card('Без района',lost.map(x=>row(esc(x.name),carOf(x.id)?carTitle(carOf(x.id))+dash+plate(carOf(x.id)):'без машины',()=>selectArea(x,p),'',face(x.name))).join(''),lost.length):'';
+    const withCar=(x,open)=>row(esc(x.name),carOf(x.id)?carTitle(carOf(x.id))+dash+plate(carOf(x.id)):'без машины',open,'',face(x.name));
+    const test=(lost.length?card('Без района',lost.map(x=>withCar(x,()=>selectArea(x,p))).join(''),lost.length):'')+
+      card(TESTS,testers().map(x=>withCar(x,personLink(x))).join('')||'<div class="hb-pp-empty">никого нет</div>',testers().length||'');
 //==[shift-day]
   /* День смен одним видом: сегодня — из общего состояния, прошлые дни — из
      журнала смен. Уехавших в прошлых днях по имени не называем. */

@@ -111,6 +111,7 @@ class Book:
     people: dict = field(default_factory=dict)        # id → человек для страницы
     areas: dict = field(default_factory=dict)         # код → район для страницы
     roster: dict = field(default_factory=dict)        # реестр водителей по имени
+    tests: dict = field(default_factory=dict)         # тест-водители из того же реестра
     moves: dict = field(default_factory=dict)         # район → оператор-перестановка (запись целиком)
     dmoves: dict = field(default_factory=dict)        # водитель → район-перестановка (запись целиком)
     cars: dict = field(default_factory=dict)          # машины как в базе
@@ -142,6 +143,10 @@ class Book:
     def name(self, pid: str) -> str:
         p = self.person(pid)
         return p["name"] if p else str(pid or "")
+
+    def row(self, pid: str) -> dict:
+        """Запись водителя в реестре — настоящего или тестового."""
+        return self.roster.get(pid) or self.tests.get(pid) or {}
 
     # ── держатели: в базе с видом, на странице — просто строка ──────────────
     def held_by(self, holder: str) -> str:
@@ -270,7 +275,8 @@ async def load(events: int = 300, light: bool = False) -> Book:
     b.phones = {str(p["_id"]): p for p in phones}
     b.items = {str(i["_id"]): i for i in items}
     b.contracts = {str(a["_id"]): a for a in contracts}
-    b.roster = {str(r.get("name") or ""): r for r in staff.roster_rows() if not r.get("test")}
+    for r in staff.roster_rows():
+        (b.tests if r.get("test") else b.roster)[str(r.get("name") or "")] = r
     b.events = evs
     b.bills = await _or(_bills(b.day), {}, "статьи аренды")
     _rents(b, rents)
@@ -364,7 +370,7 @@ def _people(b: Book, docs: list, invites: list, trackers: set, locks: dict, seni
         row = b.roster.get(name) if role == DRIVER else None
         lock = locks.get(name) if row else None
         v = {"id": name, "name": p["title"], "role": role, "area": "", "base": "", "mentor": "",
-             "roster": bool(row), "start": w["since"] or gone.get("since", ""), "dayN": w["day_n"],
+             "roster": bool(row), "test": False, "start": w["since"] or gone.get("since", ""), "dayN": w["day_n"],
              "duty": "", "time": "", "closed": "",
              "link": _link(p, role, row, inv, stars),
              "blocked": core.hm(lock.get("locked_at")) if lock else "",
@@ -388,6 +394,20 @@ def _people(b: Book, docs: list, invites: list, trackers: set, locks: dict, seni
         b.people[name] = v
         if v["link"]["state"] == "invited":
             b.issued[name] = row.get("code_at") if row else inv[p["name"]].get("until")
+    for name, row in b.tests.items():
+        if name not in b.people:
+            b.people[name] = _tester(name, row, name in trackers)
+            if b.people[name]["link"]["state"] == "invited":
+                b.issued[name] = row.get("code_at")
+
+
+def _tester(name: str, row: dict, tracker: bool) -> dict:
+    """Тест-водитель (владелец, 17 сен 2026: «должен видеть только в AMBAR STAR»).
+    У него есть вход, трекер и машина. Ни района, ни смен, ни сроков нет, и в
+    «Команду» он не входит: страница показывает его только в «Тест-районе»."""
+    return {"id": name, "name": name, "role": DRIVER, "area": "", "base": "", "mentor": "", "roster": False, "test": True,
+            "start": "", "dayN": 0, "duty": "", "time": "", "closed": "", "link": _link({}, DRIVER, row, {}, set()), "blocked": "",
+            "tracker": tracker, "left": "", "back": "", "departOn": "", "withPay": None, "terms": {"Виза": visa_term(None)}}
 
 
 def operator_id(b: Book, name: str) -> str:

@@ -48,15 +48,16 @@ def word(p: dict, today: str) -> str:
     return "вход открыт" if l["state"] == "open" else "доступ не выдан"
 
 
-def _one(x: Ask, *roles, by_hand: bool = False) -> dict:
-    """by_hand — годится и водитель, вписанный в ведомость руками: в реестре его ещё нет."""
+def _one(x: Ask, *roles, by_hand: bool = False, anyone: bool = False) -> dict:
+    """by_hand — годится и водитель, вписанный в ведомость руками: в реестре его ещё
+    нет. anyone — право владельца не нужно и для старших: это не вход."""
     p = x.person(x.a.get("id"))
     if p["role"] not in roles:
         raise Refuse("no_app", status=400)
-    if p["role"] in (LEAD, STAR) and not x.can_manage:
+    if p["role"] in (LEAD, STAR) and not x.can_manage and not anyone:
         raise Refuse("owner_only", status=403)
     x.check("person:" + p["id"])
-    if p["role"] == DRIVER and not p["roster"] and not by_hand:
+    if p["role"] == DRIVER and not (p["roster"] or p["test"] or by_hand):
         raise Refuse("no_app", status=400)
     return p
 
@@ -86,7 +87,7 @@ async def issue(x: Ask) -> Made:
     if p["blocked"]:
         raise Refuse("blocked")
     was, before, join = p["link"]["state"], word(p, x.b.day), [join_operator(x, p)]
-    if p["role"] == DRIVER and not p["roster"]:
+    if p["role"] == DRIVER and not (p["roster"] or p["test"]):
         area = str(x.a.get("area") or "")
         if area not in OID:
             raise Refuse("no_area", at="area", status=400)
@@ -125,7 +126,7 @@ async def revoke(x: Ask) -> Made:
     if p["link"]["state"] != "invited":
         raise Stale("person:" + p["id"])
     if p["role"] == DRIVER:
-        code = str(x.b.roster[p["id"]].get("code") or "")
+        code = str(x.b.row(p["id"]).get("code") or "")
 
         async def act():
             r = await core.box("drivers").update_one({"name": p["id"], "telegram_id": None, "code": code}, {"$set": {"code": None}})
@@ -175,15 +176,19 @@ async def unlock(x: Ask) -> Made:
     return _made(p, "Доступ", "вход закрыт", "вход открыт", act)
 
 
+def track_key(p: dict) -> str:
+    return (geo_watch.SENIOR_PREFIX if p["role"] == STAR else "") + p["name"]
+
+
 @op("access.tracker")
 async def tracker(x: Ask) -> Made:
-    """Ключ трекера: выдать (с текстом настройки) или забрать."""
+    """Ключ трекера: выдать (с текстом настройки) или забрать. Старшему — любой в
+    STAR, как и раньше кнопкой «Трекер STAR»: входа в приложение ключ не даёт."""
     import owner_routes as own
-    p, on = _one(x, DRIVER, STAR), bool(x.a.get("on"))
+    p, on = _one(x, DRIVER, STAR, anyone=True), bool(x.a.get("on"))
     if p["tracker"] == on:
         raise Stale("person:" + p["id"])
-    star = p["role"] == STAR
-    key, got = (geo_watch.SENIOR_PREFIX if star else "") + p["name"], {}
+    star, key, got = p["role"] == STAR, track_key(p), {}
 
     async def act():
         if not on:
@@ -238,9 +243,22 @@ async def ticket(b: state.Book, pid: str, can_manage: bool) -> dict:
     if st != "invited":
         raise Stale("person:" + p["id"])
     if driver:
-        out["code"] = str(b.roster[p["id"]].get("code") or "")
+        out["code"] = str(b.row(p["id"]).get("code") or "")
         out["link"] = own._invite_link(bot, out["code"])
     else:
         out["code"] = str((await op_access.get(p["id"]) or {}).get("code") or "")
         out["link"] = op_access.link(bot, out["code"])
     return out
+
+
+async def tracker_text(b: state.Book, pid: str) -> dict:
+    """Настройка выданного трекера ещё раз: ключ тот же, новый не заводим. И когда
+    он в последний раз прислал точку: не было ни одной — человек его не настроил."""
+    import owner_routes as own
+    p = b.here(pid)
+    got = (await db.trackers_all()).get(track_key(p)) if p and p["role"] in (DRIVER, STAR) else None
+    if not got:
+        raise Stale(f"person:{pid}")
+    at = core.when(got.get("last_at"))
+    return {"id": p["id"], "text": own._track_text(p["name"], got["token"], own._track_url()),
+            "day": core.day_of(at), "time": core.clock(at) if at else ""}

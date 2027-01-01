@@ -590,6 +590,7 @@ def страница(данные):
         "fbDepReturn": _fn(src, "async function fbDepReturn(id, day){"),
         "fbEntryAdd": _fn(src, "async function fbEntryAdd(book, day){"),
         "rpoBusy": _fn(src, "function rpoBusy(on){"),
+        "fbRootBack": _line(src, "function fbRootBack(key, f){"),
         "fbLinePay": _fn(src, "function fbLinePay(id, who, car, st){"),
         "fbPagePaint": _fn(src, "function fbPagePaint(){"),
         "fbLinePayPaint": _fn(src, "function fbLinePayPaint(force){"),

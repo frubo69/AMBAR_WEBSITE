@@ -31,7 +31,7 @@ import build_hub_ui as B                                                        
 
 МОДУЛЬ, СТИЛИ, STAR, СВЯЗКА = "vendor/ambar-hub.js", "vendor/ambar-hub.css", "owner/index.html", "hub_ui/host.css"
 СЦЕНЫ = ("обход1", "обход2", "обход3", "обход4", "обход5", "обход6", "вход", "счёт", "запись", "повтор", "отказ", "конфликт", "назад", "удалили", "доступ",
-         "старший", "оплаты", "машины", "чьи", "сроки", "уехавшие", "люди", "руками", "палец", "отчёт", "двойное", "тихо")
+         "старший", "оплаты", "машины", "чьи", "сроки", "уехавшие", "люди", "руками", "тест", "трекер", "палец", "отчёт", "двойное", "тихо")
 НЕЛЬЗЯ = ("XMLHttpRequest", "WebSocket", "sendBeacon", "EventSource", "importScripts", "eval(", "new Function", "document.write", "document.cookie", "console.",
           "sessionStorage", "indexedDB", "fetch(", "tel:", "tg://", "https://", "http://", "window.open")
 ЭМОДЗИ = re.compile("[\U0001f000-\U0001faff☀-➿⭐]")
@@ -214,7 +214,7 @@ def сцена(имя, код=None):
     ("«Вернуть» не предлагаем", Ж, "pairs?.length)flash(o.say||h.text,canUndo(h)?()=>undo(h):null)", "pairs?.length)flash(o.say||h.text)", "удалили"),
     ("записали — отклика нет", Ж, " H.feel(r.status===200?'success':'error');\n if(r.status===409", " if(r.status===409", "запись"),
     ("чужую правку не показали", Ж, "if(r.status===409&&d.error==='changed'){saveScroll();take(d.state);", "if(r.status===409&&d.error==='changed'){saveScroll();", "конфликт"),
-    ("о чужой правке молчим", Ж, "render('update');return flash('Уже поменяли')}\n if(r.status!==200)return refused", "render('update');return}\n if(r.status!==200)return refused", "конфликт"),
+    ("о чужой правке молчим", Ж, "render('update');return flash('Уже поменяли'+nowWith(op,args))}\n if(r.status!==200)return refused", "render('update');return}\n if(r.status!==200)return refused", "конфликт"),
     ("отказ — без слов", Ж, " flash(REFUSED[d.error]||(d.error==='base_km'", " if(0)flash(REFUSED[d.error]||(d.error==='base_km'", "отказ"),
     ("отказ — поле не отмечено", Ж, " if(el){el.setAttribute('aria-invalid','true');el.focus({preventScroll:true})}", "", "отказ"),
     ("поле так и остаётся красным", Ж, "phone.addEventListener('input',e=>e.target.removeAttribute('aria-invalid'),true);", "", "отказ"),
@@ -244,9 +244,11 @@ def сцена(имя, код=None):
     ("платёж из CHECK — без окна", Ж, "  enter(route,p);appear();render('init');showAsked()", "  enter(route,p);appear();render('init')", "оплаты"),
     # счёт
     ("район без последнего водителя — «закрыт»", Ж, "const shut=S.areas.filter(a=>areaStatus(a).startsWith('закрыт в')).length;", "const shut=S.areas.filter(a=>a.closed).length;", "счёт"),
-    ("уехавших считаем", Ж, "active=()=>S.people.filter(x=>!x.left)", "active=()=>S.people", "уехавшие"),
+    ("уехавших считаем", Ж, "active=()=>S.people.filter(x=>!x.left&&!x.test)", "active=()=>S.people.filter(x=>!x.test)", "уехавшие"),
     ("«ё» и «е» — разные буквы", Ж, ".replaceAll('ё','е')", "", "уехавшие"),
     # доступ
+    ("когда трекер прислал точку — не видно", Ж, "const text=t.text,seen=t.time?", "const text=t.text,seen=0?", "трекер"),
+    ("трекер молчит, а об этом ни слова", Ж, ":t.time===''?'Точек ещё не было':'';", ":'';", "трекер"),
     ("код остаётся на странице", Ж, "function closeModal(){flashes.replaceChildren();const e=modalStack.pop();e?.disposeInspection?.();retire(e);", "function closeModal(){flashes.replaceChildren();const e=modalStack.pop();e?.disposeInspection?.();root.dataset.was=(root.dataset.was||'')+(e?.textContent||'');retire(e);", "доступ"),
     ("код — в памяти телефона", Ж, "    const value=t.link||t.code,codeOnly=!t.link,known=!!t.open;", "    const value=t.link||t.code,codeOnly=!t.link,known=!!t.open;localStorage.setItem('ambar-hub.pin',value);", "доступ"),
     ("закрываем доступ без вопроса", Ж, "invited(x)||isBound(x))?row(invited(x)?'Отозвать ссылку':'Закрыть доступ','',()=>disconnect(x)", "invited(x)||isBound(x))?row(invited(x)?'Отозвать ссылку':'Закрыть доступ','',()=>accessWrite('access.close',x,{})", "доступ"),
@@ -297,7 +299,7 @@ def сцена(имя, код=None):
     ("офиса в «Команде» нет, а в счёте он есть", Ж, ",['Офис','Офис']]", "]", "руками"),
     ("на смену ставят и того, кого нет в реестре", Ж, "x.role==='Водитель'&&x.roster&&(!a||x.area===a)", "x.role==='Водитель'&&(!a||x.area===a)", "руками"),
     ("машину — тому, кого нет в реестре", Ж, "const freeDrivers=()=>drivers();", "const freeDrivers=()=>active().filter(x=>x.role==='Водитель');", "руками"),
-    ("не в реестре — а на карточке смена и машина", Ж, "const driver = x=>x.role==='Водитель'&&(x.roster||!!x.left),", "const driver = x=>x.role==='Водитель',", "руками"),
+    ("не в реестре — а на карточке смена и машина", Ж, "const driver = x=>x.role==='Водитель'&&(x.roster||!!x.left||x.test),", "const driver = x=>x.role==='Водитель',", "руками"),
     ("у офиса — строка смены", Ж, "if(lead(x)||manager(x)||outside(x))return '';", "if(lead(x)||manager(x))return '';", "руками"),
     ("у офиса — заказы", Ж, "lead(x)||outside(x)?'':got.load", "lead(x)?'':got.load", "руками"),
     ("без приложения — в «Доступе» пропали", Ж, "+group('Без приложения','user',team.filter(noApp))", "", "руками"),
@@ -306,6 +308,16 @@ def сцена(имя, код=None):
     ("строка офиса никуда не ведёт", Ж, "noApp(x)?personLink(x):null", "null", "руками"),
     ("первая ссылка без района", Ж, "    if(x.role==='Водитель'&&!driver(x))return firstLink(x);\n", "", "руками"),
     ("район не выбран, а кнопка горит", Ж, "    panel.querySelector('.hb-sheetFoot .hb-btn').disabled=!zone;\n", "", "руками"),
+    ("отдали раньше, а кому — не сказано", Ж, "return flash('Уже поменяли'+nowWith(op,args))", "return flash('Уже поменяли')", "конфликт"),
+    ("район назван одним кодом", Ж, "(area(id)?'район ':'')+holderName(id)", "holderName(id)", "конфликт"),
+    ("тест-водитель — в команде", Ж, "active=()=>S.people.filter(x=>!x.left&&!x.test)", "active=()=>S.people.filter(x=>!x.left)", "тест"),
+    ("карточки «Тест-район» нет", Ж, "card(TESTS,testers().map(x=>withCar(x,personLink(x))).join('')||'<div class=\"hb-pp-empty\">никого нет</div>',testers().length||'')", "''", "тест"),
+    ("у тест-водителя — карточка команды", Ж, "x.test?testScreen(x,p):", "", "тест"),
+    ("тест-водителя спрашивают о районе", Ж, "(x.roster||!!x.left||x.test)", "(x.roster||!!x.left)", "тест"),
+    ("в «Доступе» тест-водителя нет", Ж, "+group(TESTS,'steer',testers())", "", "тест"),
+    ("выданный трекер — сразу «Забрать?»", Ж, "    if(x.tracker&&!take)return fetchFor(x,'&what=tracker',t=>showTracker(person(t.id),t));\n", "", "трекер"),
+    ("трекера у старшего нет", Ж, "const tracked=x=>!x.left&&(driver(x)||manager(x));", "const tracked=x=>!x.left&&driver(x);", "трекер"),
+    ("трекер старшего — только владельцу", Ж, "const managed=x=>appReady(x)||manager(x)&&!x.left;", "const managed=x=>appReady(x);", "трекер"),
     ("на главной водителей меньше, чем в «Команде»", Ж, "'Водители · '+active().filter(x=>x.role==='Водитель').length", "'Водители · '+drivers().length", "руками"),
 ]
 

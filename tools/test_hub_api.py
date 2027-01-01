@@ -14,7 +14,8 @@
   И. вход в приложение: ссылка, отзыв, закрыть, новый телефон, трекер, ученик → водитель;
      кода и ссылки нет ни в журнале, ни в сохранённых ответах, ни в логе;
   К. CHECK: «Сроки» и «Оплаты аренды»; Л. «По районам»: те же деньги, что в «Финансах»;
-  М. снимки осмотров; Н. журнал пробега и оплаты рентакарам;
+  М. снимки осмотров; Н. журнал пробега и оплаты рентакарам; О. вписанные в «Зарплаты»
+     руками; Р. тест-район и трекер старшего;
   П. порчи: каждая ломает одно правило сервера. Испорченный файл лежит в своей папке и
      подменяет настоящий в отдельном процессе; поймана — только если провален пункт,
      а не упал сам прогон.
@@ -1196,8 +1197,76 @@ async def руками():
     eq("ссылка без перестановки — тоже в списках", "Яна" in staff.operator_names(), True)
 
 
+# ── Р. тест-район и трекер старшего ─────────────────────────────────────────
+async def тестовый():
+    """Тест-водителя видно только в «Тест-районе»: в команде, сменах и сроках его нет."""
+    раздел("Р. Тест-район и трекер старшего")
+    D, пусто = db._db, {"kind": "driver", "state": "none", "until": ""}
+    без = lambda s: json.dumps({**s, "people": [x for x in s["people"] if not x["test"]], "ver": 0, "now": 0}, ensure_ascii=False, sort_keys=True)
+    было = без(await вид())
+    await db.driver_add("Проба", "jvc", 700001, True)
+    await db.visa_set("Проба", {"until": д(-1), "abroad": False, "note": "", "by": "Старший"})
+    v = await вид()
+    п = где(v["people"], "Проба")
+    eq("тест-водитель виден, и помечен только он", ([x["id"] for x in v["people"] if x["test"]], поля(п, "role", "area", "roster", "duty"), п["link"]),
+       (["Проба"], ("Водитель", "", False, ""), пусто))
+    eq("всё остальное — как без него", без(v) == было, True)
+    eq("и в «Сроках» CHECK его нет", "Проба" in {x["name"] for x in state.due(await state.load(light=True))}, False)
+    # вход
+    r = await дело("access.issue", id="Проба")
+    т, запись = r["ticket"], await D.drivers.find_one({"name": "Проба"}) or Пусто()
+    eq("ссылка — та же, что у водителей, а он остаётся тестовым", (r["event"]["text"], т["link"] == f"https://t.me/test_driver_bot?start=drv_{т['code']}", запись["code"] == т["code"],
+                                                                 запись["test"], запись["district"], await D.fin_people.find_one({"_id": "Проба"})),
+       ("Вход в приложение · Проба · доступ не выдан → ссылка выдана до 24 марта", True, True, True, "jvc", None))
+    v = await вид()
+    два = await asyncio.gather(*[дело("access.issue", id="Проба", видел=v["ver"]) for _ in "12"])
+    eq("двое разом выдают новую — действует одна, второму «Уже поменяли»", sorted(x["код"] for x in два), [200, 409])
+    т = next((x["ticket"] for x in два if x["код"] == 200), Пусто())
+    кто = "/ticket?id=" + urllib.parse.quote("Проба")
+    eq("показать её ещё раз", [(await зови(кто))[0], (await зови(кто))[1]["code"] == т["code"]], [200, True])
+    r = await дело("access.revoke", id="Проба")
+    eq("отозвали", (r["код"], где(r["state"]["people"], "Проба")["link"]), (200, пусто))
+    r = await дело("access.issue", id="Проба")
+    await db.link_driver(r["ticket"]["code"] or "—", 700860, {"first_name": "П"})
+    eq("вошёл — обычный адрес приложения", ((await зови(кто))[1]["open"], (await зови(кто))[1]["link"]), (True, "https://t.me/test_driver_bot"))
+    # трекер
+    r = await дело("access.tracker", id="Проба", on=True)
+    т = r["tracker"]["text"]
+    eq("трекер ему выдан", (r["event"]["text"], "https://track.test" in str(т)), ("Трекер · Проба · не выдан → выдан", True))
+    eq("настройку показать ещё раз — ключ тот же, нового нет", ((await зови(кто + "&what=tracker"))[1]["text"] == т, await D.trackers.count_documents({})), (True, 1))
+    eq("точек от него ещё не было", поля((await зови(кто + "&what=tracker"))[1], "day", "time"), ("", ""))
+    ключ = (await D.trackers.find_one({}))["_id"]
+    for точка, ждём in ((_dt(2027, 3, 17, 8, 20, tzinfo=timezone.utc), ("2027-03-17", "12:20")),
+                        (_dt(2027, 3, 16, 22, 10, tzinfo=timezone.utc), ("2027-03-16", "02:10"))):
+        await db.tracker_seen(ключ, точка)
+        eq(f"последняя точка — часами Дубая, ночь — ещё вчера: {ждём[1]}", поля((await зови(кто + "&what=tracker"))[1], "day", "time"), ждём)
+    r = await дело("access.close", id="Проба")
+    eq("закрыли вход — и трекер забран", (где(r["state"]["people"], "Проба")["link"]["state"], где(r["state"]["people"], "Проба")["tracker"]), ("none", False))
+    eq("трекера нет — и показывать нечего", ((await зови(кто + "&what=tracker"))[0], await D.trackers.count_documents({})), (409, 0))
+    # машина
+    r = await дело("car.driver", id="car_7", to="Проба", swap=False, exams={})
+    eq("машину ему дают, снимка одометра не ждут", (r["event"]["text"], *поля(где(r["state"]["cars"], "car_7"), "driver", "waiting")), ("Проба → T 84107", "Проба", False))
+    r = await дело("car.take", id="car_7", exams={})
+    eq("и забирают", где(r["state"]["cars"], "car_7")["driver"], "")
+    # в команду не входит
+    await нельзя("на район его не ставят", "400 bad_area @area", "person.area", id="Проба", area="B2")
+    await нельзя("и перестановкой тоже", "400 bad_area @person:Проба", "roster", draft={"person:Проба": {"base": "", "next": "B2"}})
+    await нельзя("второго с этим именем не завести", "409 name_taken @name", "person.add", role="Водитель", name="Проба", area="B1")
+    # трекер старшего: раньше — кнопка «Трекер STAR», выдавал любой в STAR
+    r = await дело("access.tracker", id="Старший", on=True, кто="старший")
+    т, ключи = r["tracker"]["text"], await D.trackers.find({}).to_list(None)
+    eq("трекер старшему выдаёт любой в STAR", (r["event"]["text"], где(r["state"]["people"], "Старший")["tracker"], [(k["key"], k["label"]) for k in ключи]),
+       ("Трекер · Старший · не выдан → выдан", True, [("op:Старший", "Старший (STAR)")]))
+    eq("и настройку показывает", (await зови("/ticket?id=" + urllib.parse.quote("Старший") + "&what=tracker", кто="старший"))[1]["text"], т or "—")
+    след = json.dumps([await D.hub_events.find({}).to_list(None), await D.hub_ops.find({}).to_list(None), ЖУРНАЛ.строки], default=str, ensure_ascii=False)
+    eq("ключа нет ни в журнале, ни в сохранённых ответах, ни в логе", [k["_id"] in след for k in ключи], [False])
+    r = await дело("access.tracker", id="Старший", on=False, кто="старший")
+    eq("забрали", (r["event"]["text"], где(r["state"]["people"], "Старший")["tracker"]), ("Трекер · Старший · выдан → не выдан", False))
+    await нельзя("офису и ученику трекера нет", "400 no_app", "access.tracker", id="Тимур", on=True)
+
+
 СЦЕНАРИИ = {"А": вход, "Б": журнал, "В": сроки, "Г": телефоны, "Д": вещи, "Е": люди, "Ж": машины, "З": аренда, "И": доступ, "К": чек, "Л": районы,
-            "М": снимки, "Н": книги, "О": руками}
+            "М": снимки, "Н": книги, "О": руками, "Р": тестовый}
 
 
 async def чисто():
@@ -1343,7 +1412,7 @@ async def прогон(какие):
     ("закрыли вход — трекер остался", Д, "            await db.tracker_revoke(p[\"id\"])                 # ", "            # ", "И"),
     ("закрыли вход — прежний телефон ещё внутри", Д, "            await staff.sync(force=True)\n            drv_gone.wake()\n", "            await staff.sync(force=True)\n", "И"),
     ("новый телефон — старый ещё внутри", Д, "            if was == \"open\":\n                drv_gone.wake()", "            if False:\n                drv_gone.wake()", "И"),
-    ("старшему оператору ссылку даёт любой", Д, ["    if p[\"role\"] in (LEAD, STAR) and not x.can_manage:\n        raise Refuse(\"owner_only\", status=403)\n", "    if p[\"role\"] == LEAD and not can_manage:\n        raise Refuse(\"owner_only\", status=403)\n"], ["", ""], "И"),
+    ("старшему оператору ссылку даёт любой", Д, ["    if p[\"role\"] in (LEAD, STAR) and not x.can_manage and not anyone:\n        raise Refuse(\"owner_only\", status=403)\n", "    if p[\"role\"] == LEAD and not can_manage:\n        raise Refuse(\"owner_only\", status=403)\n"], ["", ""], "И"),
     ("ученику — ссылка", Д, "    if p[\"role\"] not in roles:\n        raise Refuse(\"no_app\", status=400)\n", "", "И"),
     ("код остаётся в сохранённом ответе", Д, "act=act, extra=extra)\n", "act=act, extra=extra, pairs=[[\"Код\", extra]])\n", "И"),
     ("код попадает в журнал", Д, "            got.update(code=code, link=own._invite_link(await own._driver_bot_username(), code))", "            got.update(code=code, link=own._invite_link(await own._driver_bot_username(), code)); log.info(f\"[hub] код {code}\")", "И"),
@@ -1389,10 +1458,22 @@ async def прогон(какие):
     ("выдали ссылку — в списках операторов нет", Д, "word(p, x.b.day), [join_operator(x, p)]", "word(p, x.b.day), []", "О"),
     ("завели в реестр, а в ведомости он «вписан руками»", Д, "role=\"\", manual=False, district=\"\")", "role=\"\", district=\"\")", "О"),
     ("первая ссылка без района", Д, "        if area not in OID:\n            raise Refuse(\"no_area\", at=\"area\", status=400)\n", "", "О"),
-    ("вход закрывают тому, кого нет в реестре", Д, "    if p[\"role\"] == DRIVER and not p[\"roster\"] and not by_hand:\n        raise Refuse(\"no_app\", status=400)\n", "", "О"),
+    ("вход закрывают тому, кого нет в реестре", Д, "    if p[\"role\"] == DRIVER and not (p[\"roster\"] or p[\"test\"] or by_hand):\n        raise Refuse(\"no_app\", status=400)\n", "", "О"),
     ("перестановку вернули — оператор с доступом пропал из списков", Д, "for k in (\"access\", \"hub\")]", "for k in (\"access\",)]", "О"),
     ("переставляют того, кого нет в реестре", О, "            if nxt not in OID or not p[\"roster\"]:", "            if nxt not in OID:", "О"),
-    ("машину — тому, кого нет в реестре", О, "    if not p[\"roster\"] or out == p[\"id\"]:", "    if out == p[\"id\"]:", "О"),
+    ("машину — тому, кого нет в реестре", О, "    if not (p[\"roster\"] or p[\"test\"]) or out == p[\"id\"]:", "    if out == p[\"id\"]:", "О"),
+    # тест-район и трекер старшего
+    ("тест-водитель — в команде", С, "\"roster\": False, \"test\": True,", "\"roster\": False, \"test\": False,", "Р"),
+    ("тест-водителя не видно нигде", С, "        if name not in b.people:\n", "        if False:\n", "Р"),
+    ("тест-водителю ссылку — двое разом", С, "                b.issued[name] = row.get(\"code_at\")\n", "                pass\n", "Р"),
+    ("код тест-водителя не найти", С, "return self.roster.get(pid) or self.tests.get(pid) or {}", "return self.roster.get(pid) or {}", "Р"),
+    ("тест-водителя первая ссылка спрашивает о районе", Д, "    if p[\"role\"] == DRIVER and not (p[\"roster\"] or p[\"test\"]):", "    if p[\"role\"] == DRIVER and not p[\"roster\"]:", "Р"),
+    ("тест-водителю вход не закрыть", Д, "not (p[\"roster\"] or p[\"test\"] or by_hand)", "not (p[\"roster\"] or by_hand)", "Р"),
+    ("тест-водителю машину не дать", О, "    if not (p[\"roster\"] or p[\"test\"]) or out", "    if not p[\"roster\"] or out", "Р"),
+    ("трекер старшему — только владелец", Д, "_one(x, DRIVER, STAR, anyone=True)", "_one(x, DRIVER, STAR)", "Р"),
+    ("трекер старшего — под ключом водителя", Д, "    return (geo_watch.SENIOR_PREFIX if p[\"role\"] == STAR else \"\") + p[\"name\"]", "    return p[\"name\"]", "Р"),
+    ("когда была точка — не говорим", Д, "    at = core.when(got.get(\"last_at\"))\n", "    at = None\n", "Р"),
+    ("трекера нет, а настройку показываем", Д, "    if not got:\n        raise Stale(f\"person:{pid}\")\n", "    got = got or {\"token\": \"—\"}\n", "Р"),
 ]
 
 

@@ -919,7 +919,7 @@ async def car_driver(x: Ask) -> Made:
     c, p, swap = x.car(x.a.get("id")), x.person(x.a.get("to"), DRIVER), bool(x.a.get("swap"))
     cid, out, mine = str(c["_id"]), str(c.get("driver") or ""), x.b.cars_of(p["id"])
     x.check("car:" + cid, *["car:" + str(y["_id"]) for y in mine])
-    if not p["roster"] or out == p["id"]:
+    if not (p["roster"] or p["test"]) or out == p["id"]:
         raise Stale("car:" + cid)
     if c.get("repair"):
         raise Refuse("in_repair")

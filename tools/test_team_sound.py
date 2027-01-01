@@ -216,13 +216,21 @@ def расчёт():
         lambda: (в(к.pre + max(к.dyn), 49.5, 50.0001), в(к2.pre, 49.5, 50.0001), к2.dyn), (True, True, None))
 
     eq("шум после усиления слышен — давим на NR_MAX, порог не ближе 22 дБ к речи",
-       Случай(ШУМ, (60, -52.0, 0.6, 2.0), ШУМ).nr1(), (8.0, -38.0))
+       (Случай(ШУМ, (60, -52.0, 0.6, 2.0), ШУМ).nr1(), Случай((8, -60.0, 6.2), (60, -40.0, 0.6, 2.0), (8, -60.0, 6.2)).nr1()),
+       ((8.0, -40.1), (8.0, -38.0)))
     eq("шум едва слышен — давим на столько, на сколько он выше порога слышимости",
-       Случай((8, -75.0, 6.2), (60, -30.0, 0.6, 2.0), (8, -75.0, 6.2)).nr1(), (4.9, -55.1))
+       Случай((8, -69.0, 6.2), (60, -30.0, 0.6, 2.0), (8, -69.0, 6.2)).nr1(), (4.9, -53.1))
     eq("шум после усиления не слышен — не трогаем", Случай((8, -90.0, 6.2), (60, -30.0, 0.6, 2.0), (8, -90.0, 6.2)).nr, None)
     eq("запись короче секунды шумоподавителю не отдаём",
        (Случай((3, -60.0, 6.2), (6, -40.0, 0.6, 1.0)).nr, Случай((3, -60.0, 6.2), (7, -40.0, 0.6, 1.0)).nr1()), (None, (8.0, -38.0)))
-    eq("в паузах цифровая тишина — давить нечего", Случай((8, -97.0, 6.2), (60, -52.0, 0.6, 2.0), (8, -97.0, 6.2)).nr, None)
+    # Слитная речь: пауз длиннее слова нет, и самое тихое место хода — не шум, а тихая речь.
+    с = Случай((60, -24.0, 0.6, 5.0))
+    чек("слитная речь: шум берём из коротких окон, а не из самого тихого места речи",
+        lambda: (с.nr1(), в(S.plan(с.m, с.low, -60.0)["nr"][1], -55, -50), в(S.plan(с.m, с.low, -60.0)["nr"][0], 4, 7),
+                 S.plan(с.m, с.low, -75.0)["nr"]), ((8.0, -38.0), True, True, None))
+    чек("короткие окна громче самого тихого места — верим месту",
+        lambda: S.plan(*ряд(ШУМ, (60, -52.0, 0.6, 2.0), ШУМ)[:2], -50.0)["nr"] == S.plan(*ряд(ШУМ, (60, -52.0, 0.6, 2.0), ШУМ)[:2])["nr"])
+    eq("в паузах цифровая тишина — давить нечего", Случай((8, -97.0, 6.2), (60, -62.0, 0.6, 2.0), (8, -97.0, 6.2)).nr, None)
 
     к = Случай(ШУМ, (50, -37.0, 0.6, 0.2), ШУМ, (50, -37.6, 0.6, 0.2), ШУМ)
     к2 = Случай(ШУМ, (50, -37.0, 0.6, 0.2), ШУМ, (50, -41.0, 0.6, 0.2), ШУМ)
@@ -239,6 +247,10 @@ def граф():
     чек("ход громкости читается из вывода ffmpeg",
         lambda: S.levels(b"frame:0    pts:0\nlavfi.r128.M=-23.5\nframe:1    pts:4800\nlavfi.r128.M=-120.691\nlavfi.r128.I=-70.0\n"),
         [-23.5, -120.691])
+    окна = b"".join(b"frame:%d pts:0\nlavfi.r128.M=-20.0\nlavfi.astats.Overall.RMS_level=%s\n" % (i, x)
+                    for i, x in enumerate([b"-inf"] * 5 + [b"-180.5"] * 5 + [b"-64.0"] * 6 + [b"-25.0"] * 54))
+    чек("шум — по самым тихим коротким окнам, цифровая тишина не в счёт; окон мало — не знаем",
+        lambda: (S.hush(окна), S.hush(b"lavfi.astats.Overall.RMS_level=-64.0\n" * 9), S.levels(окна) == [-20.0] * 70), (-64.0, None, True))
 
     dyn = [0.0, 6.0206, 6.0206, 0.0, -6.0206]
     raw = S.curve(dyn)
@@ -256,6 +268,8 @@ def граф():
         lambda: (m.startswith("[0:a:0]asetpts=N/SR/TB,aformat="), m.count("asetpts"), m.count("highpass=f=80:poles=2"),
                  m.count("lowpass=f=1100"), m.count("ebur128=metadata=1"), m.count("file=-[full]"), m.count("file=/dev/stderr[low]")),
         (True, 1, 1, 2, 2, 1, 1))
+    чек("и короткие окна по 50 мс — той же полосы, туда же, где её ход",
+        lambda: (m.count("[sndc]asetnsamples=n=2400:p=0,astats=metadata=1:reset=1:"), m.count("RMS_level:direct=1:file=-[hush]")), (1, 1))
     чек("замер кружка: время звука не трогаем — он идёт в ногу с картинкой",
         lambda: (S.meter(False).count("asetpts"), S.meter(False, "[0:a:1]").startswith("[0:a:1]aformat=")), (0, True))
 
@@ -303,7 +317,10 @@ VP8 = ["-c:v", "libvpx", "-b:v", "200k", "-deadline", "realtime", "-cpu-used", "
     "кружок-первая.mp4": (9, ПЕРВАЯ_ТИШЕ, 0.0006, AAC + ["-f", "mp4"], 240, H264, 48000),
     "немой.mp4": (3, "", 0, [], 240, H264, 48000),
     "сдвиг.mp4": (4, "0.02", 0, AAC + ["-f", "mp4"], 240, H264, 48000),
+    "слитная.m4a": (6, "0.4*gt(mod(t,1),0.1)", 0.001, AAC + ["-f", "mp4"], 0, [], 48000),     # паузы по 0,1 с: окну в 0,4 с не втиснуться
 }
+# Тихое шипение между слогами, на 35 дБ ниже голоса.
+СОГЛАСНЫЕ = "0.012*(random(1)-0.5)*pow(0.55-0.45*sin(2*PI*3.3*t),2)*gt(mod(t,1),0.1)"
 СКЛАД = [None]
 
 
@@ -325,7 +342,8 @@ def образец(имя) -> Path:
     elif not уровень:
         _ffmpeg("-f", "lavfi", "-i", f"testsrc2=s={кадр}x{кадр}:r=15:d={сек}", *картинка, *вид, str(tmp))
     else:
-        входы = ["-f", "lavfi", "-i", f"aevalsrc='({ГОЛОС})*({уровень})':d={сек}:s={частота}",
+        верх = "+" + СОГЛАСНЫЕ if имя == "слитная.m4a" else ""
+        входы = ["-f", "lavfi", "-i", f"aevalsrc='({ГОЛОС})*({уровень}){верх}':d={сек}:s={частота}",
                  "-f", "lavfi", "-i", f"anoisesrc=color=pink:amplitude={шум}:d={сек}:r={частота}:seed=7"]
         микс = ["-filter_complex", "[0:a][1:a]amix=inputs=2:normalize=0[a]"]
         if кадр:
@@ -337,9 +355,9 @@ def образец(имя) -> Path:
     return p
 
 
-def замер(путь, от=None, до=None):
+def замер(путь, от=None, до=None, перед=""):
     """(громкость LUFS, пик dBFS) первой звуковой дорожки, целиком или участка."""
-    af = (f"atrim=start={от}:end={до}," if от is not None else "") + "ebur128=peak=true:framelog=quiet"
+    af = (f"atrim=start={от}:end={до}," if от is not None else "") + перед + "ebur128=peak=true:framelog=quiet"
     r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(путь), "-map", "0:a:0", "-af", af, "-f", "null", "-"],
                        capture_output=True, text=True, stdin=subprocess.DEVNULL)
     t = r.stderr[r.stderr.rfind("Summary:"):]
@@ -429,6 +447,10 @@ def приём():
     чек("и на рисунке она не ровная линия", lambda: в(min(п.bars[4:14]), 9, 16))
     чек("файл кривой после приёма не остаётся, исходник убран",
         lambda: ([x["был"] for x in п.планы], п.кривые(), п.лежит()), ([True], [False], п.готов()))
+    с = Приём("слитная.m4a")
+    верх = lambda путь: замер(путь, перед="highpass=f=3000:poles=2,highpass=f=3000:poles=2,")[0] - замер(путь)[0]
+    чек("слитная речь: тихие согласные остаются на своём месте, шумоподавитель их не срезает",
+        lambda: (с.ошибка, в(верх(с.out) - верх(с.src), -1.5, 2.5), *с.сведён()), ("", True, True, True))
     г = Приём("перегруз.webm")
     чек("перегруженная запись (пики выше шкалы) — та же громкость и тот же потолок пиков",
         lambda: (г.ошибка, в(замер(г.src)[1], 0.5, 9), *г.сведён()), ("", True, True, True))
@@ -755,10 +777,17 @@ def прогон(какие):
     ("усиление без предела", С, "    pre = min(pre, GMAX - max(dyn))\n", "", "А"),
     ("к цели запись целиком не подгоняем", С, "    for _ in range(2): ", "    for _ in range(0): ", "А"),
     ("шумоподавление всегда", С, "        if depth >= 3:\n", "        if depth >= -99:\n", "А"),
-    ("шум давим без меры", С, "        depth = min(NR_MAX, floor + pre - NR_FROM)\n", "        depth = floor + pre - NR_FROM\n", "А"),
-    ("шумоподавление на записи короче секунды", С, "    if floor > -95 and n >= 10: ", "    if floor > -95 and n >= 1: ", "А"),
-    ("шумоподавление на цифровой тишине", С, "    if floor > -95 and n >= 10: ", "    if n >= 10: ", "А"),
-    ("порог шумоподавителя вплотную к речи", С, "min(floor + pre + 6, TARGET - 22)", "floor + pre + 6", "А"),
+    ("шум давим без меры", С, "        depth = min(NR_MAX, noise + pre - NR_FROM)\n", "        depth = noise + pre - NR_FROM\n", "А"),
+    ("шумоподавление на записи короче секунды", С, "    if noise > -95 and n >= 10: ", "    if noise > -95 and n >= 1: ", "А"),
+    ("шумоподавление на цифровой тишине", С, "    if noise > -95 and n >= 10: ", "    if n >= 10: ", "А"),
+    ("порог шумоподавителя вплотную к речи", С, "min(noise + pre + NR_OVER, TARGET - 22)", "noise + pre + NR_OVER", "А"),
+    ("порог шумоподавителя высоко над шумом", С, "NR_OVER = 2.0 ", "NR_OVER = 9.0 ", "А"),
+    ("давим и неслышный шум", С, "NR_FROM = -60.0 ", "NR_FROM = -80.0 ", "А"),
+    ("шум берём из самого тихого места речи", С, "    noise = floor if noise is None else min(floor, noise)\n", "    noise = floor\n", "АВ"),
+    ("коротким окнам верим всегда", С, "    noise = floor if noise is None else min(floor, noise)\n", "    noise = floor if noise is None else noise\n", "А"),
+    ("шум — по средним окнам, а не по тихим", С, "    return _pct(marks, .05) if len(marks) >= 10 else None\n", "    return _pct(marks, .5) if len(marks) >= 10 else None\n", "Б"),
+    ("цифровая тишина — тоже шум", С, "if line.startswith(key)) if v > -100)", "if line.startswith(key)))", "Б"),
+    ("окна замера шума — длинные", С, "_HUSH = (\"asetnsamples=n=2400:p=0,", "_HUSH = (\"asetnsamples=n=19200:p=0,", "БВ"),
     ("поправка всегда кривой", С, "    if max(dyn) - min(dyn) < 0.5: ", "    if False: ", "А"),
     # кривая, граф, кодировщик
     ("порог −10 от среднего в громкости не действует", С, "    e = [v for v in e if v > rel]\n", "", "Б"),
@@ -783,10 +812,11 @@ def прогон(какие):
     # настоящий приём
     ("голосовое не сводим", Ф, "        inputs, graph, gain = _sound(path, True, MAX_VOICE + 1)\n",
      "        inputs, graph, gain = [\"-i\", str(path)], \"[0:a:0]anull[snd]\", None\n", "В"),
-    ("план сведения — пустой", Ф, "        plan = team_sound.plan(team_sound.levels(full), team_sound.levels(low))\n",
+    ("план сведения — пустой", Ф, "        plan = team_sound.plan(team_sound.levels(full), team_sound.levels(low), team_sound.hush(full))\n",
      "        plan = {\"pre\": 0.0, \"dyn\": None, \"nr\": None}\n", "В"),
-    ("расчёт без замера низа", Ф, "        plan = team_sound.plan(team_sound.levels(full), team_sound.levels(low))\n",
+    ("расчёт без замера низа", Ф, "        plan = team_sound.plan(team_sound.levels(full), team_sound.levels(low), team_sound.hush(full))\n",
      "        plan = team_sound.plan(team_sound.levels(full))\n", "В"),
+    ("короткие окна до расчёта не доходят", Ф, "team_sound.levels(low), team_sound.hush(full))\n", "team_sound.levels(low))\n", "В"),
     ("поправку по фразам выбрасываем", Ф, "    inputs, gain = [\"-i\", str(path)], None\n", "    inputs, gain = [\"-i\", str(path)], None\n    plan[\"dyn\"] = None\n", "В"),
     ("ошибка расчёта срывает приём", Ф, "    except Exception:                                        # ошибка расчёта", "    except KeyError:                                         # ошибка расчёта", "В"),
     ("кривая голосового остаётся на диске", Ф, "\n    finally:\n        if gain:\n            gain.unlink(missing_ok=True)\n", "\n    finally:\n        pass\n", "В"),

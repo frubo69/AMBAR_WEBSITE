@@ -156,9 +156,9 @@ def _sound(path: Path, voice: bool, limit: int) -> tuple[list, str, Path | None]
     """Замер записи и план сведения → (входы ffmpeg, граф до метки [snd], файл кривой усиления или None)."""
     cut = ["-t", str(limit), "-f", "null", "-"]
     full, low = _run(["ffmpeg", *_SAFE, "-xerror", "-i", str(path), "-filter_complex", team_sound.meter(voice),
-                      "-map", "[full]", *cut, "-map", "[low]", *cut], 20, errors=True)
+                      "-map", "[full]", *cut, "-map", "[hush]", *cut, "-map", "[low]", *cut], 20, errors=True)
     try:
-        plan = team_sound.plan(team_sound.levels(full), team_sound.levels(low))
+        plan = team_sound.plan(team_sound.levels(full), team_sound.levels(low), team_sound.hush(full))
     except Exception:                                        # ошибка расчёта не должна стоить человеку записи
         log.exception("[team] сведение звука: расчёт не удался, запись идёт без правки громкости")
         plan = {"pre": 0.0, "dyn": None, "nr": None}

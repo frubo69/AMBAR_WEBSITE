@@ -46,7 +46,7 @@ final class Bridge: NSObject, WKScriptMessageHandler {
         (() => {
           const app = window.webkit.messageHandlers.star, fns = [];
           const post = (from, type, data) => app.postMessage([from, String(type), JSON.stringify(data === undefined ? {} : data) || 'null']);
-          window.AmbarNative = {v: 1, app: '\(Bundle.main.version)', caps: ['calls', 'video', 'haptic', 'notes', 'share', 'route', 'pick', 'kb'\(attach ? ", 'attach'" : "")],
+          window.AmbarNative = {v: 1, app: '\(Bundle.main.version)', caps: ['calls', 'video', 'haptic', 'notes', 'share', 'route', 'pick', 'kb', 'slide', 'rise', 'keys'\(attach ? ", 'attach', 'record'" : "")], corner: \(corner),
             send: (type, data) => post('page', type, data), on: fn => { if (typeof fn === 'function') fns.push(fn); }};
           Object.defineProperty(window, '__star', {value: list => {
             for (const [type, data] of list) for (const fn of fns.slice()) { try { fn(type, data); } catch (e) { console.error(e); } }
@@ -63,7 +63,14 @@ final class Bridge: NSObject, WKScriptMessageHandler {
         """
     }
 
-    /// Своя шторка со скрепки: выбор файлов веб-вью отдаёт приложению только с iOS 18.4.
+    /// Скругление экрана: с такими углами едет чат, когда его смахивают. Имя у системы закрытое — нет его, и углы прямые.
+    static var corner: Int {
+        let name = "_displayCornerRadius"
+        guard UIScreen.main.responds(to: Selector(name)), let radius = UIScreen.main.value(forKey: name) as? CGFloat else { return 0 }
+        return Int(radius)
+    }
+
+    /// Своя шторка со скрепки и своя запись: выбор файлов веб-вью отдаёт приложению только с iOS 18.4.
     static var hasAttach: Bool {
         if #available(iOS 18.4, *) { return true }
         return false

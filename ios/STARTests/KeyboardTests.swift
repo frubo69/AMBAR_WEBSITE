@@ -116,19 +116,55 @@ struct LiftTests {
         #expect(lift.rides.isEmpty)                                          // доехала
     }
 
-    @Test func `подписали уже по дороге — слой подхвачен с той же секунды`() async throws {
+    @Test func `подписали уже по дороге — слой подхвачен с той же секунды`() {
         let start = CACurrentMediaTime() - 1
         lift.move(to: 300, with: ride)
         lift.started(at: start)
         sign(foot)
-        for _ in 0..<200 where rides(foot).isEmpty { try await Task.sleep(for: .milliseconds(5)); wake() }
-        #expect(held(foot) == -300 && rides(foot) == [300])
-        #expect(foot.animation(forKey: "kb-1")?.beginTime == start)
+        // Смотрим перед самой отправкой кадра: у слоя, которого нет на экране, она движение сразу снимает.
+        var seen = (held: 0.0, rides: [Double](), start: 0.0)
+        FrameEnd.listen(at: FrameEnd.commit - 1) {
+            seen = (held(foot), rides(foot), foot.animation(forKey: "kb-1")?.beginTime ?? 0)
+            return true
+        }
+        finishTurn()
+        #expect(seen.held == -300 && seen.rides == [300] && seen.start == start)
     }
 
-    /// Витку цикла нужен повод: в пустом приложении он может не случиться долго.
-    private func wake() { CFRunLoopWakeUp(CFRunLoopGetMain()) }
+    /// Так чат и запрыгал (владелец, 1 янв 2027, «почему чат прыгает»): после запуска клавиатура встаёт почти секунду, поездка
+    /// кончилась раньше, чем её начало назвали, и приложение клало её на ленту и поле снова и снова.
+    @Test func `доехала и снята системой — заново на слой не ложится`() {
+        sign(foot)
+        lift.move(to: 300, with: ride)
+        #expect(rides(foot) == [300])
+        foot.removeAnimation(forKey: "kb-1")
+        finishTurn()
+        finishTurn()
+        #expect(rides(foot).isEmpty && held(foot) == -300)
+        lift.move(to: 0, with: ride)                                         // а следующая — ложится
+        #expect(rides(foot) == [-300] && held(foot) == 0)
+    }
+
+    @Test func `начало названо один раз, а поездок за кадр было две — кончаются обе`() {
+        lift.move(to: 300, with: ride)
+        lift.move(to: 340, with: ride)
+        lift.started(at: CACurrentMediaTime() - 61)
+        #expect(lift.rides.isEmpty)
+    }
+
+    @Test func `начало так и не назвали — поездка всё равно кончается`() async throws {
+        let short = ride
+        short.duration = 0.05
+        lift.move(to: 300, with: short)
+        #expect(lift.rides.count == 1)
+        try await Task.sleep(for: .milliseconds(620))
+        #expect(lift.rides.isEmpty)
+    }
 }
+
+/// Довести виток главного цикла до конца — до места, где уходит кадр. Дожидаться его нельзя: пока рядом идут другие тесты,
+/// цикл занят и до конца может не дойти десять секунд.
+private func finishTurn() { CFRunLoopRunInMode(.defaultMode, 0.01, false) }
 
 /// Кривая клавиатуры: страница двигает по ней своё, поэтому точки должны совпасть с настоящим движением.
 struct PaceTests {
@@ -170,6 +206,16 @@ struct PaceTests {
         #expect(pace.ride([UIResponder.keyboardAnimationDurationUserInfoKey: 0.0], onStart: { _ in }, onStill: {}) == nil)
     }
 
+    @Test func `движение снято раньше, чем кончился виток, — секунда всё равно названа, и она прошла`() throws {
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100)), pace = KeyboardPace(in: window)
+        var start: Double?
+        let ride = try #require(pace.ride([UIResponder.keyboardAnimationDurationUserInfoKey: 0.25, UIResponder.keyboardAnimationCurveUserInfoKey: UInt(7)],
+                                          onStart: { start = $0 }, onStill: {}))
+        window.subviews.forEach { $0.layer.removeAllAnimations() }
+        finishTurn()
+        #expect(try #require(start) + ride.move.duration <= CACurrentMediaTime())
+    }
+
     @Test func `кривая системы: от нуля до единицы, без возвратов`() throws {
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 100, height: 100)), pace = KeyboardPace(in: window)
         let ride = try #require(pace.ride([UIResponder.keyboardAnimationDurationUserInfoKey: 0.25, UIResponder.keyboardAnimationCurveUserInfoKey: UInt(7)],
@@ -188,7 +234,7 @@ struct KeyboardScreenTests {
         window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
         window.frame = CGRect(x: 0, y: 0, width: 440, height: 956)
         screen = PageScreen(role: TelegramRole(cloud: freshMemory()), haptics: Quiet(), store: .nonPersistent(), calls: NoCalls(),
-                            outside: { _ in }, paste: { nil }, offer: { _, _ in }, gallery: NoGallery())
+                            outside: { _ in }, paste: { nil }, offer: { _, _ in }, gallery: NoGallery(), studio: nil)
         window.rootViewController = screen
         window.isHidden = false
         screen.warm(origin: URL(string: "http://127.0.0.1:8903/")!, telegram: false)

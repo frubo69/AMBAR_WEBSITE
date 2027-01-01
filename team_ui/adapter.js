@@ -42,6 +42,44 @@ function feelStart(op,x,haptic){
 }
 const feelDone=(op,haptic)=>{if(!TAP_OPS.has(op)&&!CUT_OPS.has(op)&&!QUIET_OPS.has(op))haptic('success')}
 
+// ── движение видно с первого кадра ──
+// Часы анимации идут, пока страница ещё рисует её первый кадр: пропадало до десятой доли секунды, то есть всё начало. Поэтому
+// она стоит в первом кадре, пока он не окажется на экране, и только потом трогается. Начатое вместе вместе и едет.
+let setOff=null
+function whenSeen(a){
+ if(!a||document.hidden)return a
+ a.pause()
+ if(setOff){setOff.push(a);return a}
+ const all=setOff=[a],go=()=>{for(const x of all)if(x.playState==='paused')x.play()}
+ requestAnimationFrame(first=>{
+  setOff=null
+  // Первый кадр рисовался долго — второй браузер мог начать, ещё не показав его. Третий приходит уже после.
+  requestAnimationFrame(now=>now-first>40?requestAnimationFrame(go):go())
+ })
+ return a
+}
+// То же без движения: сделать, когда нарисованное сейчас уже на экране.
+const afterSeen=fn=>requestAnimationFrame(first=>requestAnimationFrame(now=>now-first>40?requestAnimationFrame(fn):fn()))
+// ── сообщение под пальцем ──
+// Держат — оно чуть сжимается и раскрывается в меню, отпустили раньше — расправляется. Сроки и глубина — телеграма: ждать
+// 0,12 с, сжиматься 0,2 с, края сходятся на 15 точек.
+const PRESS={wait:120,ms:200,inset:15}
+function squeeze(el){
+ const least=Math.max(.7,1-PRESS.inset/el.offsetWidth)
+ let move=null
+ const timer=setTimeout(()=>{move=el.animate([{scale:1},{scale:least}],{delay:30,duration:PRESS.ms,fill:'both'})},PRESS.wait-30)
+ const take=()=>{
+  clearTimeout(timer)
+  const now=move?+getComputedStyle(el).scale||1:1
+  move?.cancel();move=null
+  return now
+ }
+ return {take,drop(){
+  const now=take()
+  if(now<1)el.animate([{scale:now},{scale:1}],{duration:PRESS.ms,easing:'ease-out'})
+ }}
+}
+
 // Двадцатая доля секунды тишины. Ею будят проигрыватель в самом нажатии, пока запись ещё едет
 // с сервера: позже телефон не даст начать звук без нажатия.
 const HUSH=(()=>{
@@ -144,13 +182,26 @@ const grayRows=size=>('<div class="tmRow"><i style="--av:'+size+'px"></i><span><
 function makeWire({api,headers,awake,dress}){
  const rooms=new Map(),flying=new Set(),files=new Map(),pics=new Map()
  let tag='',last=null,turn=0,dead=false,wakeUp=null,filesSize=0
- async function call(path,{body,raw,head,blob,keepalive=false,wait=16000}={}){
+ // Сколько ушло, fetch не говорит: долгую отправку ведёт XMLHttpRequest.
+ const push=(url,{method,headers,body,signal},seen)=>new Promise((done,fail)=>{
+  const x=new XMLHttpRequest()
+  x.open(method,url)
+  for(const [name,value] of Object.entries(headers))x.setRequestHeader(name,value)
+  x.upload.onprogress=e=>{if(e.lengthComputable)seen(e.loaded/e.total)}
+  x.onload=()=>done(new Response(x.responseText,{status:x.status}))
+  x.onerror=()=>fail(new TypeError('Load failed'))
+  x.onabort=()=>fail(new DOMException('aborted','AbortError'))
+  signal.addEventListener('abort',()=>x.abort())
+  x.send(body)
+ })
+ async function call(path,{body,raw,head,blob,keepalive=false,wait=16000,seen}={}){
   if(dead)throw new DOMException('closed','AbortError')
   const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),wait)
   flying.add(stop)
+  if(seen)seen.stop=()=>stop.abort()      // отправку отменили
   try{
-   const res=await fetch(api()+path,{method:body||raw?'POST':'GET',cache:'no-store',keepalive,signal:stop.signal,
-    headers:{...headers(),...(body?{'Content-Type':'application/json'}:{}),...head},body:raw||(body?JSON.stringify(body):undefined)})
+   const res=await (seen&&globalThis.XMLHttpRequest?push:fetch)(api()+path,{method:body||raw?'POST':'GET',cache:'no-store',keepalive,signal:stop.signal,
+    headers:{...headers(),...(body?{'Content-Type':'application/json'}:{}),...head},body:raw||(body?JSON.stringify(body):undefined)},seen)
    if(!res.ok){
     let a=null
     try{a=await res.json()}catch{}
@@ -240,7 +291,7 @@ function makeWire({api,headers,awake,dress}){
   },
   blob:fileOf,
   // round — видеосообщение («кружок»): сервер сам читает из файла кадр и длительность. w и h — размер снимка.
-  upload:(room,file,voice,duration,round=false)=>call('/api/team/upload',{raw:file,wait:150000,
+  upload:(room,file,voice,duration,round=false,seen)=>call('/api/team/upload',{raw:file,wait:150000,seen,
    head:{'Content-Type':'application/octet-stream','X-Team-File':encodeURIComponent(JSON.stringify(
     {room,name:goodName(file.name),mime:file.type||'',duration:Number(duration)||0,voice:!!voice,...(round?{round:true}:{}),w:file.w,h:file.h}))}})
  }
@@ -282,6 +333,28 @@ function openPart(feed){
  const top=box.top+(parseFloat(own.scrollPaddingTop)||0),bottom=box.bottom-(parseFloat(own.scrollPaddingBottom)||0)
  return {left:box.left,right:box.right,width:box.width,top,bottom,height:bottom-top}
 }
+// Цвет пузыря — от его места на экране. Когда ленту везёт приложение, раскладка меняется одним махом, и цвет перескочил бы
+// раньше, чем пузырь доехал: пусть течёт вместе с ним. `from` и `to` — насколько выше своего места лента видна в начале и в конце.
+let tones=[]
+function stopTones(){for(const a of tones.splice(0))a.cancel()}
+function flowTones(feed,from,to,ms){
+ const own=feed?.closest('[data-wallpaper]')
+ if(!own||Math.abs(to-from)<60||!CSS.supports('animation-timeline:view()')||matchMedia('(prefers-reduced-motion:reduce)').matches)return
+ stopTones()
+ const box=feed.getBoundingClientRect(),low=Math.min(from,to),high=Math.max(from,to)
+ for(let row=feed.lastElementChild;row;row=row.previousElementSibling){
+  const bub=row.querySelector(':scope>.bub'),r=bub?.getBoundingClientRect()
+  if(!r)continue
+  if(r.bottom-low<box.top)break
+  if(r.top-high>box.bottom||row.classList.contains('blink')||bub.matches('.photoOnly,:has(.roundNote)'))continue
+  const mine=row.classList.contains('self'),names=mine?['--tEnd','--tMid','--tStart']:['--tBase','--tBubble','--tTop'],turn=mine?.48:.54
+  const tone=up=>{
+   const p=Math.max(0,Math.min(1,(box.bottom+up-r.top)/(box.height+r.height))),k=p<turn?0:1,part=k?(p-turn)/(1-turn):p/turn
+   return 'color-mix(in srgb,var('+names[k]+'),var('+names[k+1]+') '+part*100+'%)'
+  }
+  tones.push(bub.animate([{backgroundColor:tone(from)},{backgroundColor:tone(to)}],{duration:ms,easing:'cubic-bezier(.2,.8,.3,1)',fill:to?'both':'backwards'}))
+ }
+}
 // ── клавиатура в приложении на айфоне ──
 // Приложение страницу не сжимает: клавиатура ложится поверх, а низ раздела поднимается за ней.
 // Чат ведёт само приложение: оно двигает слои ленты и поля одним кадром с клавиатурой. Раскладок у чата две: высокая, без
@@ -289,7 +362,7 @@ function openPart(feed){
 // читает из матрицы слоя (host.css), поэтому сменить одну на другую можно в любую минуту: подпись приходит тем же кадром.
 // Окна поверх чата встают в новую раскладку сразу и доезжают до неё от прежнего места той же кривой.
 function makeRise({hostEl,shadow,box,on,typing,app,shown}){
- const PANELS='.overlay>.panel,.fdLayer .fdSheet'
+ const PANELS='.overlay>.panel,.fdLayer:not(.seenOff) .fdSheet'
  let high=0,seen=300,ride=null   // высота клавиатуры; какой она была в прошлый раз; последнее её движение
  let lift=0,share=1              // насколько поднята раскладка чата; какую часть пути проходит лента
  const seats=new Map()           // окна: что доезжает и сколько осталось
@@ -324,6 +397,12 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
   lay(0)
   if(f?.childElementCount){f.scrollTop=at-by;part((lastTop(f)-y)/by)}
  }
+ // Клавиатура уходит: лента стоит уже внизу, а видна ещё наверху.
+ function drop(){
+  const by=lift
+  toTall()
+  if(by)flowTones(feed(),by*share,0,400)
+ }
  // Короткой переписке подниматься, может быть, не на всю высоту: примеряем.
  function measure(){
   const f=feed(),by=seen-inset()
@@ -338,6 +417,7 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
  const rides=()=>!!main()&&(lift>0||high>0&&inChat(shadow.activeElement))
  function settle(){
   if(rides())toShort()
+  stopTones()
   cover(high)
   if(!high)main()?.classList.remove('kbStay')
  }
@@ -398,7 +478,8 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
   high=h;if(h)seen=h
   ride=ms?{ms,curve}:null
   const before=look()
-  if(!h)toTall()
+  if(!h)drop()
+  if(h&&ms&&rides())flowTones(feed(),0,(h-inset())*share,ms)
   if(!ms)settle()
   // Пока едет один чат, окнам ничего не говорим: это пересчёт стилей всего раздела.
   else if(before.length||!rides())cover(h)
@@ -418,7 +499,7 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
  // Но если фокус снял палец, нажавший кнопку, ждём, пока нажатие до неё дойдёт: сдвинься она раньше, WebKit отдал бы его
  // тому, кто окажется под пальцем. Меняем раскладку в том же `click`, после всех: лишнего кадра между ними нет.
  let press=false,late=0
- const leave=()=>{clearTimeout(late);late=0;if(!typing(shadow.activeElement))toTall()}
+ const leave=()=>{clearTimeout(late);late=0;if(!typing(shadow.activeElement))drop()}
  on(shadow,'mousedown',()=>{press=true;setTimeout(()=>{press=false})},{capture:true})
  on(window,'click',()=>{if(late)leave()})
  on(shadow,'focusout',e=>{if(typing(e.relatedTarget))return;if(press)late=setTimeout(leave);else leave()})
@@ -451,6 +532,160 @@ function trayOf(app){
  return tray
 }
 
+// Чат открывают, закрывают и смахивают: приложение ведёт слои своей пружиной, а с ними и клавиатуру. Не нашло их на странице —
+// дальше страница ездит сама.
+function slideOf(app){
+ if(!app?.caps?.includes?.('slide'))return null
+ const slide={isOn:true,go:(turn,keys)=>app.send('slide',{turn,keys}),end:gone=>app.send('slide',{end:true,gone})}
+ app.on((type,data)=>{if(type==='slide'&&data?.no)slide.isOn=false})
+ return SLIDE=slide
+}
+
+// Новое сообщение поднимает ленту. Приложение везёт её целиком, одним слоем и с того же кадра, в котором она изменилась:
+// страница двигала бы каждую строку отдельно и трогалась бы на несколько кадров позже. На сколько поднять, какой кривой и
+// который это подъём, написано в матрице слоя ленты (KeyboardLift.swift).
+// Так же и с полем ввода: открылся ответ, прибавилась строка — раскладка сразу окончательная, а стекло, цитату и текст
+// приложение везёт от прежних мест. Чем каждый из них приходится полю, написано у него в матрице.
+function riseOf(app){
+ if(!app?.caps?.includes?.('rise'))return null
+ let asked=null,met=null,turn=0,rest=0,fresh=null      // fresh — подъём, которого экран ещё не видел
+ const dressed=new Set(),seat=(el,sign)=>{
+  if(el.matches('.write'))return el.style.setProperty('--fold',sign)
+  // Плавный переход подменил бы подпись промежуточными числами.
+  el.style.transition=sign&&'none';el.style.transform=sign
+ }
+ app.on((type,data)=>{if(type==='rise'&&data?.on)met=asked})
+ return{
+  // Чат показали: пусть приложение найдёт слой его ленты. Прежний чат уходит со следующим кадром.
+  meet(feed){
+   if(feed===asked)return
+   asked=feed;met=null
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(asked===feed)app.send('rise',{})}))
+  },
+  forget(){asked=met=null},
+  // Лента поднялась на way, верх поля — на by; parts — кто ещё едет: узел, что это и, если путь у него свой, сколько. Обратно —
+  // номер подъёма и весь его путь. Или ничего, если везти странице.
+  go(feed,way,curve,by=0,parts=[]){
+   if(feed!==met||!feed.isConnected||!feed.closest('.room:not(.kbStay,.themeEditing)'))return
+   // Поле сложилось, и тут же отправили: экран увидит только второй подъём, поэтому едет он за оба.
+   if(fresh?.feed!==feed){
+    const mine=fresh={feed,way:0,by:0,parts:new Map()}
+    requestAnimationFrame(()=>setTimeout(()=>{if(fresh===mine)fresh=null}))
+   }
+   way=fresh.way+=way;by=fresh.by+=by
+   for(const [el,...what] of parts)fresh.parts.set(el,what)
+   turn=turn%9+1      // ноль — у подписей, которые просто ждут своего часа
+   const code=((Math.round(Math.abs(way)*16)+1)*40+curve*10+turn)/2**23
+   feed.style.transform='matrix3d(1,0,0,0,0,1,0,0,.007,var(--share,1),'+(way<0?1-code:1+code)+',0,0,0,var(--lifted,0),1)'
+   for(const el of dressed)if(!fresh.parts.has(el)){dressed.delete(el);seat(el,'')}
+   for(const [el,[what,own=by]] of fresh.parts){
+    dressed.add(el)
+    seat(el,'matrix3d(1,0,0,0,0,1,0,0,.005,'+what+','+(1+turn/1e3)+',0,0,0,'+own/1e5+',1)')
+   }
+   clearTimeout(rest);rest=setTimeout(()=>{feed.style.transform='';for(const el of dressed)seat(el,'');dressed.clear()},900)
+   flowTones(feed,-way,0,curve?400:300)
+   return {turn,way}
+  }
+ }
+}
+
+// Приложение на айфоне записывает само: микрофон у него чище, а круг, замок и полоса идут кадр в кадр с пальцем. Страница
+// говорит, где стоят кнопка, поле и скрепка, прячет их на время записи и получает готовый файл.
+let PEN=null                    // с приложением говорит одна запись, сколько бы раз раздел ни собирали
+function recorderOf(app){
+ if(PEN||!app?.caps?.includes?.('record'))return PEN
+ let scene=null
+ const say=(op,data)=>app.send('record',{op,...data})
+ // Отправленное ждёт своего файла: номер записи — сообщение в ленте. Из чата к тому времени могли и выйти, поэтому файл берём
+ // здесь, а чей он, говорит его имя.
+ const owed=new Map(),pick=Object.assign(document.createElement('input'),{type:'file'})
+ const give=(id,file)=>{
+  const item=owed.get(id)
+  owed.delete(id)
+  item?.ready(file&&new File([file],item.round?'round.mp4':'voice.m4a',{type:item.round?'video/mp4':'audio/mp4'}))
+ }
+ const took=id=>say('took',{id})
+ pick.onchange=()=>{
+  const file=pick.files[0],id=parseInt(file?.name)
+  pick.value=''
+  if(file){give(id,file);took(id)}
+ }
+ app.on((type,data)=>{
+  if(type!=='record')return
+  const {t,id}=data||{}
+  if(t==='lost')give(id)
+  else if(t!=='file')scene?.(data||{})
+  else if(owed.has(id)){say('pick',{id});pick.click()}
+  else took(id)                 // файл уже здесь, а приложение ещё не знает
+ })
+ return PEN=({button,host,video,toggle,bin,onReady,onMode})=>{
+  const compose=host.parentElement,part=name=>compose.querySelector('.'+name),own=['plus','write','mic']
+  let on=false
+  // Место — по раскладке, а не по виду: нажатая кнопка набухает, и на экране она в этот миг больше себя.
+  const box=el=>{const r=compose.getBoundingClientRect();return{x:r.left+el.offsetLeft,y:r.top+el.offsetTop,w:el.offsetWidth,h:el.offsetHeight}}
+  const seat=()=>{
+   const ref=compose.querySelector('.refSpace>.ref:not([hidden]) .refSource'),who=ref?.querySelector('strong'),name=who?.textContent
+   return{video:video(),key:box(button),field:box(part('write')),clip:box(part('plus')),
+    quote:who?{name,text:ref.textContent.slice(name.length),tint:getComputedStyle(who).color,ink:getComputedStyle(ref).color}:null,
+    accent:getComputedStyle(part('send')).backgroundColor,line:getComputedStyle(compose).getPropertyValue('--blue').trim(),
+    day:/-day$/.test(compose.closest('.room')?.dataset.wallpaper||'')}
+  }
+  const play=(frames,ms,easing='cubic-bezier(.2,.8,.3,1)')=>{
+   if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return
+   for(const name of own)part(name)?.animate(frames(name),{duration:ms,easing})
+  }
+  // Полоса записи — в приложении: наш раздел «запись» пуст и места не занимает.
+  const mode=(value,round)=>{onMode(value,round);compose.classList.remove('recording');host.hidden=true}
+  const hide=()=>{
+   button.classList.remove('recArming')
+   if(on)return
+   on=true;compose.classList.add('taken')
+   play(name=>[{opacity:1,scale:1},{opacity:0,scale:name==='write'?1:.3}],160,'ease-out')
+  }
+  const show=()=>{
+   if(!on)return
+   on=false;compose.classList.remove('taken')
+   play(name=>[{opacity:0,scale:name==='write'?1:.3},{opacity:1,scale:1}],220)
+  }
+  const watch=new ResizeObserver(()=>{if(on)say('place',seat())})
+  watch.observe(compose)
+  // Палец отпустили: сообщение встаёт в ленту сразу, файл приложение дописывает и отдаёт следом.
+  const sent=d=>{
+   show();mode('idle',d.video)
+   const from={rect:d.from&&new DOMRect(d.from.x,d.from.y,d.from.w,d.from.h)}
+   const item=onReady(null,Number(d.seconds.toFixed(2)),!!d.video,from,d.video?d.shot:d.bars)
+   if(item)owed.set(d.id,item)
+   const {to,paint,ink,rides,move}=from,tell=()=>say('seen',{rides:!!rides,...(to?{to:{x:to.left,y:to.top,w:to.width,h:to.height},paint,ink}:{})})
+   // Круг трогается вместе с лентой. Везёт её приложение — само и тронет; везёт страница — ждём её первого кадра.
+   if(move)move.ready.then(tell,tell);else tell()
+  }
+  const hear=d=>{
+   if(d.t==='tap'){button.classList.remove('recArming');toggle()}
+   else if(d.t==='on'){hide();mode('recording',d.video)}
+   else if(d.t==='still')mode('paused',video())
+   else if(d.t==='quote')compose.querySelector('.refClose')?.click()
+   else if(d.t==='sent')sent(d)
+   else if(d.t==='off'){
+    show();mode('idle',video())
+    const from=d.from&&new DOMRect(d.from.x,d.from.y,d.from.w,d.from.h)
+    if(d.how==='cancel')bin(false,from)
+    else if(d.how==='delete')bin(true)
+   }
+  }
+  scene=hear
+  const free=()=>button.classList.remove('recArming')
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,free)
+  return{
+   active:()=>on,
+   press(){button.classList.add('recArming');say('press',seat())},
+   // Нажали без пальца: с клавиатуры, из VoiceOver. Щелчок после касания приложение отличит само.
+   click:()=>say('start',seat()),
+   cancel:()=>say('cancel'),
+   destroy(){if(scene===hear)scene=null;watch.disconnect();if(on)say('drop')}
+  }
+ }
+}
+
 function instance(opts){
  const hooks=opts.hooks||{}
  const engine=()=>{try{return opts.engine?.()||null}catch{return null}}
@@ -458,6 +693,7 @@ function instance(opts){
  const tell=(name,...a)=>{try{return hooks[name]?.(...a)}catch(e){console.warn('[team]',name,e)}}
  const hostEl=document.createElement('div')
  hostEl.id='ambarTeam';hostEl.dataset.open='0';hostEl.inert=true
+ hostEl.style.setProperty('--corner',(Number(window.AmbarNative?.corner)||0)+'px')   // скругление экрана телефона
  const shadow=SHADOW=hostEl.attachShadow({mode:'open'})
  shadow.innerHTML='<style>'+STYLES+'</style><div class="tmBox"></div>'
  const box=shadow.querySelector('.tmBox')
@@ -544,7 +780,10 @@ function instance(opts){
   haptic:feel,
   onView:lookSoon,
   onPick:kind=>tell('pick',kind),
-  tray:trayOf(window.AmbarNative),
+  tray:trayOf(window.AmbarNative),recorder:recorderOf(window.AmbarNative),slide:slideOf(window.AmbarNative),
+  rise:riseOf(window.AmbarNative),
+  // Поле, выбранное из кода, клавиатуру не поднимает: ответ свайпом просит её у приложения отдельно.
+  askKeys:()=>{if(window.AmbarNative?.caps?.includes?.('keys'))window.AmbarNative.send('keys')},
   leaveSection:()=>close(),
   isCovered:covered,
   onDenied:denied,
@@ -669,7 +908,7 @@ function instance(opts){
   ui?.pause()
   shadow.activeElement?.blur()
   hostEl.dataset.open='0';hostEl.inert=true
-  rise?.own(false)
+  rise?.own(false);host.rise?.forget()
   document.documentElement.classList.remove('team-open')
   backShown(false);tell('cover',false);look()
  }

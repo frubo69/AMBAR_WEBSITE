@@ -38,9 +38,12 @@ final class PageScreen: UIViewController {
     /// Форма держит свой подвал над клавиатурой слоями — и страница остаётся во весь рост.
     private var isFormHolding = false
     private var isKeyboardStill = true
+    /// Клавиатуру собирают впрок: на экран она не выйдет.
+    private var isWarming = false
     private var isWhole: Bool { isPageLifting || isFormHolding }
     private lazy var pace = KeyboardPace(in: view)
     private var low: KeyboardLift?
+    private var passage: Passage?
     private var told: TelegramRole.Measure?
     private var opened = 0, wishes = 0
     private weak var scanner: ScannerScreen?
@@ -58,10 +61,18 @@ final class PageScreen: UIViewController {
     private var isClipped = false
     /// Идёт звонок — камеру шторке не даём.
     var isInCall: () -> Bool = { false }
+    private let studio: Studio?
+    /// Голосовые и кружки записывает приложение: кнопка у страницы, остальное — здесь.
+    private(set) var recorder: Recorder?
+    /// Их бывает и две: прежняя запись ещё летит в ленту, а следующая уже идёт.
+    private var recordings: [RecordWindow] = []
+    let focus = FocusRule()
+    /// Страница вот-вот попросит записанное под этим номером.
+    private var handing: Int?
     nonisolated private static let panel = NSSelectorFromString("webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:")
 
     init(role: TelegramRole, haptics: any Haptics, store: WKWebsiteDataStore, calls: any Calls,
-         outside: @escaping (URL) -> Void, paste: @escaping () -> String?, offer: @escaping Documents.Offer, gallery: (any Gallery)?) {
+         outside: @escaping (URL) -> Void, paste: @escaping () -> String?, offer: @escaping Documents.Offer, gallery: (any Gallery)?, studio: Studio?) {
         self.role = role
         self.haptics = haptics
         self.store = store
@@ -69,6 +80,7 @@ final class PageScreen: UIViewController {
         self.paste = paste
         documents = Documents(offer: offer)
         self.gallery = gallery
+        self.studio = studio
         under = calls.under
         over = calls.over
         super.init(nibName: nil, bundle: nil)
@@ -134,6 +146,15 @@ final class PageScreen: UIViewController {
         self.web = web
         self.bridge = bridge
         low = KeyboardLift(page: web.layer)
+        low?.pushed = { [weak self] push in if push.curve == .sent { self?.recorder?.pushed() } }
+        passage = Passage(page: web.layer, corner: Double(Bridge.corner)) { [weak self] in self?.bridge?.push("slide", ["no": true]) }
+        if let studio {
+            let recorder = Recorder(host: self, studio: studio)
+            web.addGestureRecognizer(recorder.grip)
+            self.recorder = recorder
+        }
+        focus.isBarred = { [weak self] in self?.recorder.map { $0.step != .idle } ?? false }
+        focus.rule(web)
         web.loadHTMLString("", baseURL: nil)
     }
 
@@ -148,6 +169,10 @@ final class PageScreen: UIViewController {
         told = nil
         scanner?.dismiss(animated: false)
         gallery?.close()
+        recorder?.clear()
+        recorder = nil
+        passage?.drop()
+        passage = nil
         web?.stopLoading()
         web?.removeFromSuperview()
         web = nil
@@ -160,7 +185,7 @@ final class PageScreen: UIViewController {
     /// Человек сейчас наговаривает голосовое или снимает кружок: перезагрузка всё бы стёрла.
     var isRecording: Bool {
         guard let web else { return false }
-        return web.microphoneCaptureState == .active || web.cameraCaptureState == .active
+        return recorder?.isBusy == true || web.microphoneCaptureState == .active || web.cameraCaptureState == .active
     }
 
     // MARK: - события
@@ -172,6 +197,7 @@ final class PageScreen: UIViewController {
         case "share": documents.share(data, from: self)
         case "pick": photosWanted(data["kind"].string == "photos")
         case "attach": attach(data)
+        case "record": record(data)
         case "view": if data["room"].string != nil { gallery?.warm() }
         case "kb":
             if data["forms"].isTrue { return knowsKeyboard = true }
@@ -179,7 +205,12 @@ final class PageScreen: UIViewController {
             if data["hold"] != .null { return hold(data["hold"].isTrue) }
             lift(data["own"].isTrue)
         case "typing": return typing(data["on"].isTrue)
+        case "slide": return slide(data)
+        case "keys": return focus.ask(for: web)
+        case "rise": return low?.meet { [weak self] in self?.bridge?.push("rise", ["on": true]) } ?? ()
         case "boot":
+            recorder?.clear()
+            passage?.drop()
             lift(false)
             knowsKeyboard = false
             isFormHolding = false
@@ -196,8 +227,26 @@ final class PageScreen: UIViewController {
         drawn(web) { [weak self] in
             guard let self, opened == self.opened else { return }
             curtain.lift()
+            DispatchQueue.main.async { [weak self] in self?.warmKeys() }
         }
     }
+
+    /// Первую клавиатуру после запуска iOS собирает до секунды, и приложение на это время замирает. Пусть соберёт её сейчас,
+    /// пока занавес ещё поднимается: нажимать не на что, а первый ответ в чате не ждёт.
+    private func warmKeys() {
+        guard !Self.hasKeys, view.window?.windowScene?.activationState == .foregroundActive else { return }
+        Self.hasKeys = true
+        let field = UITextField()
+        view.insertSubview(field, at: 0)
+        isWarming = true
+        UIView.performWithoutAnimation {
+            field.becomeFirstResponder()
+            field.resignFirstResponder()
+        }
+        isWarming = false
+        field.removeFromSuperview()
+    }
+    private static var hasKeys = false
 
     /// Страница нарисовала всё, о чём её просили. Занята дольше полсекунды — не ждём.
     private func drawn(_ web: WKWebView, _ then: @escaping () -> Void) {
@@ -216,10 +265,16 @@ final class PageScreen: UIViewController {
     private func photosWanted(_ yes: Bool) {
         guard gallery != nil else { return }
         asksPhotos = yes
+        handing = nil
         isClipped = false
+        expect(1)
+    }
+
+    /// Страница вот-вот попросит файл. Не попросила — забываем.
+    private func expect(_ time: Double) {
         wishes += 1
         let wish = wishes
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + time) { [weak self] in
             MainActor.assumeIsolated { self?.forget(wish) }
         }
     }
@@ -228,6 +283,7 @@ final class PageScreen: UIViewController {
     private func forget(_ wish: Int) {
         guard wish == wishes else { return }
         asksPhotos = false
+        handing = nil
         guard isClipped else { return }
         isClipped = false
         showClip(true) {}
@@ -277,8 +333,16 @@ final class PageScreen: UIViewController {
         web.map { drawn($0, then) } ?? then()
     }
 
-    /// Начался звонок: шторка держит камеру.
-    func putAway() { if isClipped { gallery?.close() } }
+    /// Начался звонок: шторка держит камеру, запись — микрофон.
+    func putAway() {
+        if isClipped { gallery?.close() }
+        recorder?.interrupt()
+    }
+
+    /// Ушли из приложения: запись встаёт на паузу.
+    func rest() { recorder?.away() }
+    /// Вернулись или договорили.
+    func back() { recorder?.back() }
 
     private func openClip(_ gallery: any Gallery, _ done: @escaping ([URL]?) -> Void) {
         var clip = Clip(text: self.clip.text, isCameraBusy: isInCall())
@@ -316,7 +380,7 @@ final class PageScreen: UIViewController {
     // MARK: - размеры
 
     @objc private func keyboardMoves(_ note: Notification) {
-        guard let info = note.userInfo, let end = (info[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue,
+        guard !isWarming, let info = note.userInfo, let end = (info[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue,
               let window = view.window else { return }
         let top = view.convert(window.convert(end, from: window.screen.coordinateSpace), from: window).minY
         // Полоска над домашней чертой — ещё не клавиатура.
@@ -384,7 +448,9 @@ final class PageScreen: UIViewController {
         }
         isKeyboardStill = false
         // Без клавиатуры низ чата стоит над домашней чертой — от этого места и поднимаем. Форма поднимается от края экрана.
+        let level = low?.level ?? 0
         low?.move(to: isPageLifting ? max(0, keyboard - view.safeAreaInsets.bottom) : keyboard, with: ride?.move)
+        if let low, low.level != level { recorder?.ride(by: low.level - level, ride == nil ? [] : Array(low.rides.suffix(1))) }
         // Уходит — из-под неё должно показаться готовое. Приходит — страница станет короче, когда та её накроет.
         if !isWhole { shorten(by: min(cut, keyboard)) }
         bridge.push("kb", ["h": .number(keyboard), "ms": .number((ride?.move.duration ?? 0) * 1000),
@@ -403,6 +469,15 @@ final class PageScreen: UIViewController {
         if !isTyping { stopWaiting() }
         guard knowsKeyboard, !isWhole, isKeyboardStill else { return }
         shorten(by: isTyping ? keyboard : 0)
+    }
+
+    /// Чат открывают, закрывают или смахивают — иногда вместе с клавиатурой.
+    private func slide(_ data: JSON) {
+        if data["end"].isTrue { return passage?.end(hiding: data["gone"].isTrue ? view : nil) ?? () }
+        let hasKeys = data["keys"].isTrue && keyboard > 0
+        let keys = hasKeys ? Passage.keyboard(in: view.window?.windowScene)?.layer : nil
+        passage?.begin(turn: data["turn"].int ?? 0, carrying: keys)
+        if hasKeys, keys == nil { view.endEditing(true) }
     }
 
     private func hold(_ isHolding: Bool) {
@@ -441,6 +516,88 @@ final class PageScreen: UIViewController {
         told = now
         if before?.safeArea != now.safeArea { reply("safe_area_changed", now.safeArea) }
         if before?.viewport != now.viewport { reply("viewport_changed", now.viewport) }
+    }
+}
+
+// MARK: - запись
+
+extension PageScreen: RecorderHost {
+    /// `press` — на кнопку лёг палец, `start` — нажали без него, `place` — кнопка переехала, `seen` — сообщение стоит в ленте, `drop` — чат закрыт;
+    /// `pick` — страница сейчас попросит файл с этим номером, `took` — забрала.
+    private func record(_ data: JSON) {
+        guard let recorder else { return }
+        switch data["op"].string {
+        case "press":
+            haptics.warm()
+            recorder.press(seat(data), isRound: data["video"].isTrue)
+        case "start": recorder.start(seat(data), isRound: data["video"].isTrue)
+        case "place": recorder.place(seat(data))
+        case "seen": recorder.seen(nest(data), isRiding: data["rides"].isTrue)
+        // Файл уходит той же дорогой, что фото из медиатеки: страница нажимает свой выбор файла, веб-вью спрашивает нас.
+        case "pick":
+            recorder.mail.heard()
+            // Открыта шторка скрепки: пока она держит выбор файла, второй веб-вью не начнёт. Предложим ещё раз.
+            guard !isClipped else { return }
+            handing = data["id"].int
+            asksPhotos = true
+            expect(2)
+        case "took": recorder.mail.took(data["id"].int ?? 0)
+        case "drop": recorder.drop()
+        case "cancel": recorder.cancel()
+        default: break
+        }
+    }
+
+    /// Место на странице — местом на экране.
+    private func place(_ rect: JSON) -> CGRect {
+        let own = CGRect(x: rect["x"].double ?? 0, y: rect["y"].double ?? 0, width: rect["w"].double ?? 0, height: rect["h"].double ?? 0)
+        return web?.convert(own, to: nil) ?? own
+    }
+
+    private func nest(_ data: JSON) -> RecordStage.Nest? {
+        guard data["to"].fields != nil else { return nil }
+        let paint = data["paint"].string.flatMap(UIColor.init(css:)), ink = data["ink"].string.flatMap(UIColor.init(css:))
+        return .init(place: place(data["to"]), paint: paint ?? .white, ink: ink ?? .black)
+    }
+
+    private func seat(_ data: JSON) -> Seat {
+        var seat = Seat(key: place(data["key"]), field: place(data["field"]), clip: place(data["clip"]))
+        if let name = data["quote"]["name"].string {
+            var quote = Quote(name: name, text: data["quote"]["text"].string ?? "")
+            quote.tint = data["quote"]["tint"].string.flatMap(UIColor.init(css:)) ?? quote.tint
+            quote.ink = data["quote"]["ink"].string.flatMap(UIColor.init(css:)) ?? quote.ink
+            seat.quote = quote
+        }
+        seat.accent = data["accent"].string.flatMap(UIColor.init(css:)) ?? seat.accent
+        seat.line = data["line"].string.flatMap(UIColor.init(css:)) ?? seat.line
+        seat.isDay = data["day"].isTrue
+        // Отступ — у страницы: окно записи своего в первый миг ещё не знает.
+        (seat.top, seat.keyboard) = (view.safeAreaInsets.top, keyboard)
+        return seat
+    }
+
+    func tell(_ what: JSON) { bridge?.push("record", what) }
+    func feel(_ feel: Feel) { haptics.play(feel, 1) }
+    var isCalling: Bool { isInCall() }
+
+    func raise(_ stage: RecordStage) {
+        guard let scene = view.window?.windowScene else { return }
+        recordings.append(RecordWindow(stage, scene: scene))
+    }
+
+    func lower(_ stage: RecordStage) {
+        recordings.removeAll { window in
+            guard stage.window === window else { return false }
+            window.isHidden = true
+            return true
+        }
+    }
+
+    func forbidden(isRound: Bool) {
+        let box = UIAlertController(title: isRound ? "Нет доступа к камере и микрофону" : "Нет доступа к микрофону", message: nil, preferredStyle: .alert)
+        box.addAction(UIAlertAction(title: "Отмена", style: .cancel))
+        box.addAction(UIAlertAction(title: "Настройки", style: .default) { _ in UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) })
+        top.present(box, animated: true)
     }
 }
 
@@ -558,6 +715,12 @@ extension PageScreen: WKUIDelegate {
     }
 
     func pick(many: Bool, _ then: @escaping ([URL]?) -> Void) {
+        if let id = handing {
+            handing = nil
+            then(recorder?.mail.file(id).map { [$0] })
+            Task { asksPhotos = false }
+            return
+        }
         guard let gallery else { return then(nil) }
         wishes += 1
         let done: ([URL]?) -> Void = { [weak self] files in

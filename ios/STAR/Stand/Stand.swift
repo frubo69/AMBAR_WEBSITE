@@ -50,7 +50,7 @@ final class Stand {
         silence = StandSilence(Self.text("silence") == nil ? nil : SilentTrack(later: later))
         var phone = Phone(vault: vault, carry: Server.network, line: WebLine.init, reach: reach, later: later, haptics: haptics,
                           centre: centre, silence: silence, refresh: refresh, ask: {}, memory: memory, store: { .nonPersistent() },
-                          outside: { _ in }, paste: { nil }, offer: { _, _ in }, gallery: gallery, calls: Assembly.calls)
+                          outside: { _ in }, paste: { nil }, offer: { _, _ in }, gallery: gallery, studio: .stand, calls: Assembly.calls)
         var asked: () -> Void = {}
         phone.ask = { asked() }
         let store = keep.map { WKWebsiteDataStore(forIdentifier: Self.id($0)) } ?? .nonPersistent()
@@ -117,6 +117,7 @@ final class Stand {
             "уведомления": ["показаны": .array(centre.shown.map(StandCentre.words)), "значок": .number(Double(centre.count)),
                             "звучало": .number(Double(centre.sounds)), "включены": .bool(shell.notes.isOn), "спросили": .number(Double(asked))],
             "медиатека": .array(gallery.asked.map(JSON.string)), "камера": .array(StandLens.log.map(JSON.string)),
+            "запись": .string(page?.recorder.map { "\($0.step)" } ?? ""), "микрофон": .array(StandEar.log.map(JSON.string)),
             "тишина": .string(silence.state), "обновление": .string(refresh.state),
             "звонки": shell.calls.state,
             "система": StandCalls.shared.state,
@@ -150,6 +151,7 @@ final class Stand {
             guard let press = StandSystem.Press(rawValue: data["press"].string ?? "") else { return false }
             StandCalls.shared.system.press(press)
         case "refuse": StandCalls.shared.system.refuses = data["on"].isTrue
+        case "beat": StandEar.isTicking = data["on"].isTrue
         case "size":
             frame?.set(CGSize(width: data["w"].double ?? 440, height: data["h"].double ?? 956), top: data["top"].double ?? 62, bottom: data["bottom"].double ?? 34)
         default: return ["нет такой команды": .string(op)]

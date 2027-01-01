@@ -37,7 +37,7 @@ final class KeyboardPace {
         }
         guard let animation, animation.duration > 0, let move = animation.copy() as? CABasicAnimation else { return nil }
         move.delegate = nil
-        waitForStart(onStart)
+        waitForStart(move.duration, onStart)
         let steps = 60
         return Ride(move: move, curve: (0...steps).map { animation.progress(Double($0) / Double(steps)) })
     }
@@ -47,8 +47,9 @@ final class KeyboardPace {
     var start: Double? { animation.flatMap { $0.beginTime > 0 ? $0.beginTime : nil } }
 
     /// Начало движению назначает отправка кадра в конце витка цикла — общее на всех, кто поехал вместе. Сама отправка долгая,
-    /// поэтому секунду берём прямо перед ней, а после сверяем с настоящей.
-    private func waitForStart(_ onStart: @escaping (Double) -> Void) {
+    /// поэтому секунду берём прямо перед ней, а после сверяем с настоящей. Первый раз после запуска система поднимает клавиатуру
+    /// без передышки почти секунду: кадр уходит мимо нас, и к концу витка движение уже снято — значит, кончилось.
+    private func waitForStart(_ time: Double, _ onStart: @escaping (Double) -> Void) {
         var told = 0.0
         func tell(_ start: Double) {
             guard abs(start - told) > 0.004 else { return }
@@ -56,8 +57,8 @@ final class KeyboardPace {
             onStart(start)
         }
         waiting = [FrameEnd.listen(at: FrameEnd.commit - 1) { [weak self] in
-            guard let self, let animation else { return true }
-            tell(animation.beginTime > 0 ? animation.beginTime : CACurrentMediaTime())
+            guard let self else { return true }
+            tell(animation.map { $0.beginTime > 0 ? $0.beginTime : CACurrentMediaTime() } ?? CACurrentMediaTime() - time)
             return true
         }, FrameEnd.listen(at: FrameEnd.commit + 1) { [weak self] in
             guard let self, let animation else { return true }
@@ -85,6 +86,15 @@ enum FrameEnd {
         }!
         CFRunLoopAddObserver(CFRunLoopGetMain(), observer, .commonModes)
         return observer
+    }
+}
+
+/// Зовёт перед самой отправкой кадра, когда страница уже поставила все свои слои — и новые тоже.
+final class Probe: UIView {
+    var told: () -> Void = {}
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        told()
     }
 }
 

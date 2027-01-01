@@ -13,7 +13,7 @@ nonisolated struct Spring {
     }
 
     /// То же движение для слоя: его играет система, главный поток ему не нужен.
-    @MainActor func move(_ key: String, _ from: Double, _ to: Double) -> CAAnimation {
+    @MainActor func move(_ key: String, _ from: Double, _ to: Double) -> CASpringAnimation {
         let move = CASpringAnimation(keyPath: key)
         move.mass = 1
         move.stiffness = speed * speed

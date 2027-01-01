@@ -12,16 +12,26 @@ protocol Silence: AnyObject {
     func resume()
 }
 
+/// Чем играет дорожка.
+protocol Horn: AnyObject {
+    var isPlaying: Bool { get }
+    /// Включить звук телефона и заиграть. Уже играет — не помеха.
+    func play() -> Bool
+    func stop()
+    /// Телефон перезапустил свой звук: прежнее больше не заиграет.
+    func renew()
+}
+
 final class SilentTrack: Silence {
-    private let later: any Later
-    private var player: AVAudioPlayer?
+    private let later: any Later, horn: any Horn
     private var isKept = false, isYielded = false
     private var check: Delayed?
     /// Без звука система усыпит приложение через секунды. Отсрочка — чтобы успеть заиграть снова.
-    private var grace = UIBackgroundTaskIdentifier.invalid
+    private let grace = Grace()
 
-    init(later: any Later) {
+    init(later: any Later, horn: any Horn = PhoneHorn()) {
         self.later = later
+        self.horn = horn
         let bell = NotificationCenter.default
         // Телефонный разговор, будильник, Siri: дорожка умолкает, после них — снова наша. Совет системы
         // «продолжать не стоит» не слушаем: он для музыки.
@@ -31,17 +41,22 @@ final class SilentTrack: Silence {
         }
         bell.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.player = nil
+                self?.horn.renew()
                 self?.play()
             }
         }
     }
 
-    var isPlaying: Bool { player?.isPlaying ?? false }
+    var isPlaying: Bool { horn.isPlaying }
 
+    /// Запись, которую только что отправили, звук отдаёт не сразу и может выключить его уже после нас. Поэтому через две
+    /// секунды заводим дорожку ещё раз, что бы она о себе ни думала, а до тех пор держимся на отсрочке.
     func keep() {
         isKept = true
         play()
+        guard !isYielded, horn.isPlaying else { return }
+        grace.hold()
+        again(in: 2, isSure: false)
     }
 
     func rest() {
@@ -62,29 +77,37 @@ final class SilentTrack: Silence {
     /// Умолкает только дорожка. Звук телефона не выключаем: им уже может распоряжаться звонок или страница.
     private func hush() {
         check?.cancel()
-        player?.stop()
-        letGo()
+        horn.stop()
+        grace.letGo()
     }
 
-    private func play() {
+    /// `isSure` — верим, что играет, раз дорожка так говорит.
+    private func play(isSure: Bool = true) {
         guard isKept, !isYielded else { return }
-        guard isPlaying || start() else { return wait() }
-        letGo()
+        guard isSure && horn.isPlaying || horn.play() else { return wait() }
+        grace.letGo()
         again(in: 15)
     }
 
     private func wait() {
         guard isKept, !isYielded else { return }
-        hold()
+        grace.hold()
         again(in: 2)
     }
 
-    private func again(in seconds: Double) {
+    private func again(in seconds: Double, isSure: Bool = true) {
         check?.cancel()
-        check = later.after(seconds) { [weak self] in self?.play() }
+        check = later.after(seconds) { [weak self] in self?.play(isSure: isSure) }
     }
+}
 
-    private func start() -> Bool {
+final class PhoneHorn: Horn {
+    private var player: AVAudioPlayer?
+    var isPlaying: Bool { player?.isPlaying ?? false }
+    func stop() { player?.stop() }
+    func renew() { player = nil }
+
+    func play() -> Bool {
         do {
             // Поверх чужого звука: музыку человека не прерываем.
             let session = AVAudioSession.sharedInstance()
@@ -99,17 +122,6 @@ final class SilentTrack: Silence {
             Log.life.error("тишина не заиграла: \((error as NSError).code)")
         }
         return false
-    }
-
-    private func hold() {
-        guard grace == .invalid else { return }
-        grace = UIApplication.shared.beginBackgroundTask { [weak self] in self?.letGo() }
-    }
-
-    private func letGo() {
-        guard grace != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(grace)
-        grace = .invalid
     }
 
     /// Двадцать секунд нулей: WAV, 8 кГц, 16 бит, моно.

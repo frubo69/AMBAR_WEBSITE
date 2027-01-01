@@ -15,10 +15,12 @@
    вкладок остаются под ней (adapter.js, makeRise). */
 .tmBox.kbOver #amt :is(.overlay,.fdLayer,.profileShade,.profileScreen,.groupProfile,.fePage,.sheetOut){--team-bottom:var(--kb)}
 .tmBox.kbOver #amt :is(.rows,.hubScroll){padding-bottom:calc(var(--kb) + 12px)}
+/* Меню сообщения клавиатуру не обходит: она из-под него уезжает. */
+.tmBox.kbOver #amt .overlay.anchored{--team-bottom:var(--safe-bottom,0px)}
 /* Чат во весь экран: переписка идёт под шапкой и под полем ввода до самых краёв, а у краёв её гасит затемнение. Высоту
    верха и низа — --head и --foot — мерит adapter.js (stretch); места и доли темноты сняты с телеграма на айфоне. */
 /* clip, а не hidden: край снизу выступает за чат, и показ кружка или правка сообщения прокрутили бы весь чат вместе с шапкой. */
-#amt .room{--up:calc(var(--team-top) + var(--head,65px));--low:calc(var(--team-bottom) + var(--foot,65px));--edge:0 0 0;overflow:clip}
+#amt .room{--up:calc(var(--team-top) + var(--head,64px));--low:calc(var(--team-bottom) + var(--foot,65px));--edge:0 0 0;overflow:clip}
 #amt .room[data-wallpaper$="-day"]{--edge:255 255 255}
 #amt .room::part(mid){order:1;grid-area:2/1;flex:0 0 0;min-height:0;visibility:hidden;pointer-events:none}
 #amt .room:has(>.feed)::part(mid){flex:1}
@@ -38,8 +40,9 @@
 #amt .room>:is(header,.pinBar,.batchHead,.tsTop){position:relative;z-index:4}
 #amt .room::part(up),#amt .room::part(haze),#amt .room::part(down){display:none;position:absolute;left:0;right:0;pointer-events:none}
 #amt .room:has(>.feed):not(.tsList)::part(up),#amt .room:has(>.feed):not(.tsList)::part(haze),#amt .room:has(>.feed):not(.tsList)::part(down){display:block}
+/* Край сверху продолжен за экран: он едет вниз, когда под шапкой появляется плеер, и над ним не должно быть светлее. */
 #amt .room::part(up){
- z-index:4;top:0;height:calc(var(--up) + 35px);
+ z-index:4;top:-60px;height:calc(var(--up) + 95px);
  background:linear-gradient(to top,rgb(var(--edge)/0),rgb(var(--edge)/.008) 6px,rgb(var(--edge)/.02) 13px,rgb(var(--edge)/.045) 20px,
   rgb(var(--edge)/.09) 26px,rgb(var(--edge)/.17) 33px,rgb(var(--edge)/.3) 40px,rgb(var(--edge)/.42) 46px,rgb(var(--edge)/.55) 53px,
   rgb(var(--edge)/.64) 60px,rgb(var(--edge)/.69) 66px,rgb(var(--edge)/.73) 73px,rgb(var(--edge)/.75) 81px)
@@ -68,6 +71,9 @@
  background:var(--pane);box-shadow:var(--pane-rim);-webkit-backdrop-filter:var(--pane-look);backdrop-filter:var(--pane-look)
 }
 #amt#amt .room :is(header>.glass,.toBottom,.pinBar,.batchHead>*,.batch>*,.tsTop .glass,.tsBottom .glass,.compose>.glass):active{opacity:1;--pane:var(--pane-held)}
+/* В светлом чате стекло светлое, а пакет писал на нём белым. */
+#amt#amt .room[data-wallpaper$="-day"] :is(.batchHead,.batch,.pinJump .col){color:var(--tInk)}
+#amt#amt .themeStage[data-wallpaper$="-day"] .themeScope{color:#4d5568}
 /* Живое размытие — айфону и компьютеру: у недорогого андроида оно съедает плавность прокрутки. Там стекло плотное, а под шапкой
    вместо размытия темнее (--murk), чтобы строки не спорили с именем. */
 @supports (-webkit-touch-callout:none){
@@ -78,11 +84,16 @@
  #amt .room{--pane:#ffffff24;--pane-held:#ffffff42;--pane-look:blur(4px);--haze:blur(2px);--murk:none}
  #amt .room[data-wallpaper$="-day"]{--pane:#ffffffb0;--pane-held:#ffffffe0}
 }
+/* Телефон считает «под курсором» то, чего коснулись последним: палец давно убран, а строка меню ещё светится. */
+@media (hover:none){
+ #amt#amt :is(.opt button,.pbOptions button,.panel .person,.panel .groupBtn):hover:not(:active,:focus-visible){background-color:transparent}
+ #amt#amt .gpRemove:hover:not(:active){color:#99a3b2}
+}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
  #amt .room,#amt .room[data-wallpaper$="-day"]{--pane:var(--pane-solid);--pane-look:none;--haze:none;--murk:rgb(var(--edge)/.55)}
 }
 #amt .room::part(haze){
- z-index:4;top:0;height:calc(var(--up) - 14px);background:var(--murk);-webkit-backdrop-filter:var(--haze);backdrop-filter:var(--haze);
+ z-index:4;top:-60px;height:calc(var(--up) + 46px);background:var(--murk);-webkit-backdrop-filter:var(--haze);backdrop-filter:var(--haze);
  -webkit-mask-image:linear-gradient(to top,transparent,#000 20px);mask-image:linear-gradient(to top,transparent,#000 20px)
 }
 /* Кнопка «вниз» висит над самой перепиской, где затемнения нет: стекло под ней темнее, стрелка видна и на светлом снимке. */
@@ -118,6 +129,10 @@
 #amt .snap.video>.media::before{content:""}
 #amt .snap.video>.media>svg{position:absolute;inset:0;margin:auto}
 #amt .snap>.media>canvas{position:absolute;inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px);object-fit:cover}
+/* Готовый кадр ждёт под фото, пока браузер раскрывает файл (letters.js). */
+#amt#amt .media>.still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#amt#amt .snap>.media>.still{width:calc(var(--w) * 1px);max-width:100%;margin:auto}
+#amt .media>.still+img{position:relative}
 #amt#amt .snap>.author{margin:6px 0 5px}
 #amt#amt .snap>.forwarded{margin:7px 0 6px;padding:0}
 #amt#amt .snap>.quote{margin:9px 0}
@@ -139,15 +154,133 @@
 /* Кнопка меняла бы подпись плавно, а место — сразу. */
 :host([data-rise]) #amt .room>.toBottom{transition-property:opacity,background-color}
 :host([data-rise]) #amt#amt .room:not(.kbStay)>.feed{transform:matrix3d(1,0,0,0,0,1,0,0,.007,var(--share,1),1,0,0,0,var(--lifted,0),1)}
+/* Поле ввода: стекло, цитата и текст (adapter.js, riseOf). Подписаны всегда — первая подпись слоя стоит кадра. */
+:host([data-rise]) #amt#amt .room .compose>.write::before{transform:var(--fold,matrix3d(1,0,0,0,0,1,0,0,.005,0,1,0,0,0,0,1))}
+:host([data-rise]) #amt .compose :is(.refSpace,.ref:not([hidden]),.entry){transform:matrix3d(1,0,0,0,0,1,0,0,.005,3,1,0,0,0,0,1)}
+#amt .refGone{position:absolute;overflow:hidden;pointer-events:none}
+#amt .refGone>.ref{opacity:.001}
 /* Подбирают тему — лента поднимается над окном тем, как и вне приложения. */
 :host([data-rise]) #amt#amt .themeEditing>.feed{transform:translateY(calc(-1 * var(--themeLift,0px)))}
 #amt{-webkit-touch-callout:none}
 #amt :is(.words,.transcript,.shTranscript){-webkit-touch-callout:default}
+/* Долгое нажатие мимо кнопки не вызывает лупу и выделение: выделять здесь нечего, кроме полей. */
+#amt :is(.room,.inbox,.hubPane,.hubDock){-webkit-user-select:none;user-select:none}
+#amt :is(.room,.inbox,.hubPane) :is(input,textarea,[contenteditable]){-webkit-user-select:text;user-select:text}
+/* Ползунок — не текст: долгое нажатие вызывало на нём лупу. А дорожку голосового палец ведёт через жесты ленты. */
+#amt#amt input[type=range]{-webkit-user-select:none;user-select:none}
+@media(pointer:coarse){#amt .feed .rail>input{pointer-events:none}}
+/* Кнопки поля ввода ловят палец с запасом: он ложится рядом, а не точно в круг. */
+#amt .compose>:is(.plus,.mic,.send)::after{content:"";position:absolute;inset:-11px -4px -14px}
+#amt .compose>.plus::after{left:-12px}
+#amt .compose>:is(.mic,.send)::after{right:-12px}
+
+/* Шапка чата той же высоты, что у списка: при переходе кнопки одной ложатся ровно на кнопки другой. */
+#amt{--room-head:64px}
+/* Переход между списком и чатом (passage.js). Пока чат открыт, список лежит прямо под ним: показывать его под пальцем — значит
+   собирать заново. Шапка стоит двойником поверх обоих; его кнопки работают, как настоящие: «назад» можно нажать, не
+   дожидаясь, пока чат доедет. */
+#amt .passShade{position:absolute;inset:0;z-index:3;background:#000;opacity:0;pointer-events:none}
+/* Карточка, по которой едет чат, отъезжает влево: сбоку от неё видно фон, а не страницы под ней. */
+#amt .passFloor{display:none;position:absolute;inset:0;background:var(--page)}
+#amt .passHead{position:absolute;inset:0;z-index:4;pointer-events:none;will-change:transform}
+#amt#amt .passHead>*{position:absolute;inset:0;display:block;background:none;box-shadow:none;pointer-events:none}
+#amt .passHead>.room header>*{pointer-events:auto}
+#amt .passHead :is(.ibhead>*,header>*>:first-child,.newChat>svg,.archiveMore>svg){will-change:opacity,filter}
+#amt#amt .passHead .room header>.glass::before{opacity:var(--veil,1);will-change:opacity}
+#amt#amt .passHead .identity{position:relative;overflow:hidden}
+#amt .passHead .ibhead>h1{visibility:hidden}
+@container amteam (width < 700px) or (aspect-ratio < 1/1){
+ #amt .layout>:is(.room,.inbox,.hubDock,.hubPane,.groupProfile),#amt>:is(.profileScreen,.callProfile){will-change:transform}
+ #amt .passFloor{display:block}
+ /* Карточку смахивают с любого места: вбок страница за пальцем не едет. */
+ #amt :is(.profileScroll,.gpScroll,.callProfile){touch-action:pan-y}
+ /* Свой слой: иначе, пока полоса вкладок едет, тёмная подложка рисуется поверх надписи. */
+ #amt .tabItems{will-change:transform}
+ #amt .layout.inside>.room{z-index:4}
+ /* Чат теперь лежит выше списка, а плеер — ещё выше. Своего хода у плеера нет: его везут вместе с экранами. */
+ #amt .playBar{z-index:5;will-change:transform;transform:none;transition:opacity var(--pb-motion)}
+ #amt .playBar:has(+.layout>.groupProfile){z-index:7}
+ #amt .playBar:has(~:is(.profileScreen,.callProfile)){z-index:13}
+ #amt .layout>.groupProfile{z-index:6}
+ /* Карточка и под плеером лежит во весь экран — ниже начинается только её содержимое: фото летит в неё из шапки чата
+    несрезанным, а полоса вокруг плеера проступает, едет и уходит вместе с ней. */
+ #amt .layout:has(~.profileScreen,~.callProfile,>.groupProfile)::after{content:none}
+ #amt :is(.profileScreen,.callProfile,.groupProfile){--team-top:var(--pb-inset);transition:none}
+ #amt .playBar:not([hidden])~:is(.profileScreen,.callProfile),#amt .playBar:not([hidden])+.layout>.groupProfile{
+  top:0;--team-top:calc(var(--pb-inset) + var(--pb-slot))
+ }
+ #amt#amt .playBar[data-wait]~:is(.profileScreen,.callProfile),#amt#amt .playBar[data-wait]+.layout>.groupProfile{--team-top:var(--pb-inset)}
+ #amt .layout :is(.ibhead,.hubHead){transition:none}
+ #amt#amt .playBar[data-wait]+.layout :is(.ibhead,.hubHead){margin-bottom:0}
+ #amt#amt .layout.inside>.inbox{position:absolute;inset:0;display:flex}
+ #amt#amt .layout.inside[data-view=chats]>.hubDock{display:flex}
+}
+@supports (transition-behavior:allow-discrete){
+ @container amteam (width < 700px) or (aspect-ratio < 1/1){
+  #amt .playBar{transition:opacity var(--pb-motion),display var(--pb-motion) allow-discrete}
+ }
+}
+/* Прежняя вкладка тает поверх новой, но под полосой вкладок (team_ui/glide.js, partTabs). */
+#amt#amt .layout>.parting{position:absolute;inset:0;z-index:2;pointer-events:none}
+/* Место под плеер экран отдаёт одним махом, а едет к нему сдвигом: data-wait — ещё едет (team_ui/glide.js, slotOf). */
+#amt .room>header{transition:none}
+#amt#amt .playBar[data-wait]+.layout .room>header{margin-bottom:0}
+/* Запись уже в памяти: знак ожидания успевал только мигнуть. */
+#amt .playBar.waiting .pbToggle{animation-delay:.3s}
+/* Чей плеер, пока экраны едут: списка, чата (day — светлого) или карточки (team_ui/glide.js, playerOf). */
+#amt#amt .playBar[data-seat]{
+ --pb-y:var(--pb-rest,var(--list-head));--pb-controls:#e1e1e6;--pb-secondary:#b8b8bf;--pb-fill:var(--pb-matte);
+ --pb-shadow:var(--glass-rim),0 4px 6px #00000020;color:var(--text);transition:none
+}
+#amt#amt .playBar[data-seat=card]{--pb-y:6px;--pb-shadow:var(--glass-depth)}
+#amt#amt .playBar:is([data-seat=chat],[data-seat=day]){--pb-y:var(--room-head)}
+#amt#amt .playBar[data-seat=day]{
+ color:#141624;--pb-controls:#343747;--pb-secondary:#5c6171;--pb-fill:var(--pb-day);
+ --pb-shadow:0 1px 5px #25488622,inset 0 0 0 1px #152b4617
+}
+#amt#amt .playBar[data-seat] .pbCaption{display:grid;padding-bottom:2px}
+#amt#amt .playBar[data-seat] .pbCaption strong{display:block}
+#amt#amt .playBar[data-seat] .pbKind{font-size:10px;font-weight:400;line-height:12px;letter-spacing:0;color:var(--pb-secondary)}
+#amt#amt .playBar.pbLocal:is([data-seat=chat],[data-seat=day]) .pbCaption{display:block;padding:0}
+#amt#amt .playBar.pbLocal:is([data-seat=chat],[data-seat=day]) .pbCaption strong{display:none}
+#amt#amt .playBar.pbLocal:is([data-seat=chat],[data-seat=day]) .pbKind{
+ font-size:clamp(12px,3.7cqw,13px);font-weight:450;line-height:18px;letter-spacing:-.12px;color:inherit
+}
+@supports (-webkit-touch-callout:none){
+ /* По шапке и полю ввода чат тоже смахивают: сама страница за пальцем не едет. */
+ #amt .room>:is(header,.pinBar,footer),#amt .room>:is(header,.pinBar,footer) button:not(.recKey){touch-action:pan-y}
+ /* Список короче экрана пружинит так же, как длинный: ему всегда есть куда прокрутиться на одну точку. */
+ #amt :is(.rows,.hubScroll){position:relative}
+ #amt :is(.rows,.hubScroll,.room>.feed)::before{content:"";position:absolute;top:0;left:0;width:1px;height:calc(100% + 1px);pointer-events:none}
+}
+/* Архив уже виден, а список тянут дальше: он оттягивается всё туже и отпружинивает. */
+#amt .rows .archiveSlot{margin-top:var(--over,0px)}
+#amt#amt .rows.pulling .chatRow{background-color:transparent}
+@media (prefers-reduced-motion:no-preference){
+ #amt .rows:not(.pulling) .archiveSlot{transition:height .25s cubic-bezier(.2,.8,.25,1),opacity .2s,margin-top .45s cubic-bezier(.2,.9,.25,1)}
+}
 
 /* Окна и меню сообщения не заходят под кнопки телеграма и под полосу «домой». */
 #amt .overlay{padding-top:calc(14px + var(--team-top));padding-bottom:calc(14px + var(--team-bottom))}
 #amt .profileShade{padding-top:calc(12px + var(--team-top));padding-bottom:calc(12px + var(--team-bottom))}
 #amt .anchored .context{max-height:calc(100% - 24px - var(--team-top) - var(--team-bottom))}
+/* Затемнение под окном и меню — отдельный слой: он проявляется и гаснет сам, а стекло окна всё это время размывает то, что под ним. */
+#amt :is(.overlay.anchored,.overlay:has(>:is(.panel,.eraseSheet)),.reactionAway,.sheetOut:has(>.panel),.profileShade,.fd-sheet){background:none;animation:none}
+#amt :is(.reactionAway,.sheetOut:has(>.panel),.profileShade,.fd-sheet)::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
+#amt :is(.overlay.anchored,.overlay:has(>:is(.panel,.eraseSheet)),.reactionAway,.sheetOut:has(>.panel),.profileShade,.fd-sheet)::before{background:var(--glass-veil)}
+#amt :is(.overlay.anchored,.reactionAway,.sheetOut:has(>.panel))::before{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#amt .profileShade.more::before{background:#05050b37}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #amt#amt :is(.overlay.anchored,.overlay:has(>:is(.panel,.eraseSheet)),.reactionAway,.sheetOut:has(>.panel))::before{display:block;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+/* Входит окно движением из сборки, уходит — из team_ui/glide.js (clearOut, twinOut). */
+#amt .overlay>.panel{animation:none}
+#amt .seenOff{pointer-events:none}
+/* У меню скорости два стекла, и под общей прозрачностью они не размывают: выезжают вместе, проступают порознь. */
+#amt .pbOptions{animation-name:pbGrow}
+#amt .pbOptions>.glass{animation:pbClear .19s ease-out}
+@keyframes pbGrow{from{transform:translateY(-5px) scale(.92)}}
+@keyframes pbClear{from{opacity:0}}
 @media (max-height:490px){#amt .overlay{padding-top:calc(5px + var(--team-top));padding-bottom:calc(5px + var(--team-bottom))}}
 #amt .eraseSheet{bottom:max(10px,var(--team-bottom))}
 
@@ -193,3 +326,37 @@
 
 /* Подсказку о допустимых знаках в имени показывает сама ошибка. */
 #amt .accountHelp:empty{display:none}
+/* Записывает приложение: его полоса, круг и корзина стоят на месте наших кнопок. */
+/* Трижды #amt — старше правила о нажатой кнопке: палец всё ещё лежит на микрофоне, а его место под кругом пусто. */
+#amt#amt#amt .compose.taken>:is(.plus,.write,.mic){opacity:0;pointer-events:none}
+/* Корзина удалённой записи — цвета скрепки: белая на светлом чате не видна. */
+#amt .room[data-wallpaper$="-day"] .recBin{--ink:var(--tInk)}
+/* Цитата над своим кружком лежит на белом, а не на цветном пузыре: имя и черта — как у чужих сообщений. */
+#amt .room[data-wallpaper$="-day"] .self .bub.video:has(.roundNote) .quote strong{color:#325584}
+#amt .room[data-wallpaper$="-day"] .self .bub.video:has(.roundNote) .quote:before{background:#96bfff}
+/* Кнопка записи под пальцем набухает, как стекло у телеграма; значок сменяется другим на том же месте. */
+#amt .recKey{transition:scale .3s cubic-bezier(.3,1.5,.5,1)}
+#amt#amt#amt .recKey.recArming{scale:1.4;transition:scale .17s cubic-bezier(.3,.2,.3,1)}
+#amt#amt#amt .room:not([data-wallpaper$="-day"]) .recKey.recArming{--pane:#ffffff66}
+#amt#amt .recKey.recArming>svg{transform:none}
+#amt .recKey>.recWas{position:absolute;inset:0;margin:auto}
+@media(prefers-reduced-motion:no-preference){#amt#amt .recKey>.recSwitch{animation:tmKind .34s cubic-bezier(.25,.6,.35,1)}}
+@keyframes tmKind{0%{opacity:0;transform:scale(.3)}45%{opacity:1;transform:scale(1.12)}74%{transform:scale(.97)}100%{transform:none}}
+/* Голосовое в пути: крестик и кольцо загрузки прямо на кнопке. */
+#amt .audioRow span.play{display:grid;place-items:center}      /* не ушло: слушать нечего, а знак стоит на своём месте */
+#amt .audioRow .play .tmRing{width:44px;height:44px;position:absolute;inset:0;fill:none;stroke:currentColor;stroke-width:1.76;stroke-linecap:round}
+#amt .tmRing circle{
+ stroke-width:1.98;stroke-dasharray:calc(max(.027,var(--p,0))*1px) 2px;transition:stroke-dasharray .2s linear;
+ transform-origin:22px 22px;animation:tmRing 1.571s linear infinite
+}
+@keyframes tmRing{from{transform:rotate(-90deg)}to{transform:rotate(270deg)}}
+/* Кнопка летит из круга записи поверх всего, своя в пузыре ждёт её. */
+#amt .keyFlight{position:absolute;z-index:5;display:grid;place-items:center;border-radius:50%;pointer-events:none}
+#amt .keyFlight svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.76;stroke-linecap:round}
+#amt .keyArriving .play{visibility:hidden}
+/* Кружок — как в телеграме, 240 точек. В пути на нём последний кадр камеры и крестик в кольце. */
+#amt .roundNote{width:min(62cqw,240px,48cqh)}
+#amt .roundNote>.roundStill{position:absolute;inset:0;display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+#amt .tmStop{position:absolute;inset:0;margin:auto;width:48px;height:48px;border-radius:50%;background:#00000080;color:#fff;z-index:2}
+#amt .tmStop .tmRing{display:block;width:48px;height:48px;fill:none;stroke:currentColor;stroke-width:1.84;stroke-linecap:round}
+#amt .roundLanding :is(.roundNote,.tmStop){visibility:hidden}

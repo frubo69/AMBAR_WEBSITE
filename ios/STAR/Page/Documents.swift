@@ -52,16 +52,16 @@ final class Documents: NSObject, WKDownloadDelegate {
     /// Лист телефона: сохранить, отправить, открыть в другом приложении.
     static func sheet(_ file: URL, _ screen: UIViewController) {
         let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
-        sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        sheet.completionWithItemsHandler = { _, _, _, _ in forget(file) }
         sheet.popoverPresentationController?.sourceView = screen.view
         screen.top.present(sheet, animated: true)
     }
 
-    private static let shelf = FileManager.default.temporaryDirectory.appending(path: "файлы")
+    private nonisolated static let shelf = FileManager.default.temporaryDirectory.appending(path: "файлы")
 
     /// Страница читает выбранное, когда отправляет, поэтому сразу файл не убрать. Вчерашнее уже не нужно никому.
     /// WebKit на каждый отданный файл делает ещё и свою копию рядом и сам её не убирает.
-    static func tidy(before day: Date = .now - 24 * 3600) {
+    nonisolated static func tidy(before day: Date = .now - 24 * 3600) {
         let disk = FileManager.default
         let own = (try? disk.contentsOfDirectory(at: shelf, includingPropertiesForKeys: [.creationDateKey])) ?? []
         let web = (try? disk.contentsOfDirectory(at: disk.temporaryDirectory, includingPropertiesForKeys: [.creationDateKey])) ?? []
@@ -71,8 +71,11 @@ final class Documents: NSObject, WKDownloadDelegate {
         }
     }
 
+    /// Файл со своей папкой.
+    nonisolated static func forget(_ file: URL) { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+
     /// Своя папка на каждый файл: имя остаётся таким, каким его увидит человек.
-    static func place(_ name: String) -> URL {
+    nonisolated static func place(_ name: String) -> URL {
         let folder = shelf.appending(path: UUID().uuidString)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let clean = name.components(separatedBy: CharacterSet(charactersIn: "/\\:\0").union(.newlines)).joined(separator: " ")

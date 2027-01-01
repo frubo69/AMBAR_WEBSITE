@@ -154,7 +154,8 @@ struct ColorTests {
         }
         #expect(parts("rgba(36, 35, 40, 0.933)") == [36, 35, 40, 238] && parts("rgb(251, 250, 255)") == [251, 250, 255, 255])
         #expect(parts("rgba(0, 0, 0, 0)") == [0, 0, 0, 0])
-        for wrong in ["", "transparent", "#242328", "rgb(1, 2)", "rgb(300, 0, 0)", "color(srgb 1 0 0)"] { #expect(parts(wrong) == nil, "\(wrong)") }
+        #expect(parts("#242328") == [36, 35, 40, 255])
+        for wrong in ["", "transparent", "#24232", "#24232g", "rgb(1, 2)", "rgb(300, 0, 0)", "color(srgb 1 0 0)"] { #expect(parts(wrong) == nil, "\(wrong)") }
     }
 }
 
@@ -351,6 +352,45 @@ struct DevelopTests {
 
 // MARK: - выбор
 
+struct CropViewTests {
+    private let view: CropView, pan = TestPan(), touch = TestTouch()
+
+    init() {
+        let form = UIGraphicsImageRendererFormat()
+        form.scale = 1
+        let page = UIGraphicsImageRenderer(size: CGSize(width: 400, height: 300), format: form).image { _ in }
+        view = CropView(page.cgImage!, Edit(), .zero)
+        view.frame = CGRect(x: 0, y: 0, width: 440, height: 956)
+        view.layoutIfNeeded()
+    }
+
+    /// Палец лёг на `down`, узнали его на `seen`, увёл он на `shift`.
+    private func drag(_ down: CGPoint, seen: CGPoint, _ shift: CGPoint) {
+        touch.place = down
+        #expect(view.gestureRecognizer(pan, shouldReceive: touch))
+        (pan.now, pan.place, pan.shift) = (.began, seen, .zero)
+        view.panned(pan)
+        (pan.now, pan.shift) = (.changed, shift)
+        view.panned(pan)
+        pan.now = .ended
+        view.panned(pan)
+    }
+
+    @Test func `рванули за угол рамки — идёт угол, снимок стоит`() throws {
+        let spot = view.goal, whole = Crop().box(CGSize(width: 1, height: 0.75))
+        drag(CGPoint(x: spot.maxX - 4, y: spot.maxY - 4), seen: CGPoint(x: spot.maxX - 70, y: spot.maxY - 70), CGPoint(x: -spot.width / 4, y: -spot.height / 4))
+        let box = try #require(view.result().crop.frame)
+        #expect(abs(box.width - whole.width * 0.75) < 0.001 && abs(box.height - whole.height * 0.75) < 0.001)
+        #expect(abs(box.minX - whole.minX) < 0.001 && abs(box.minY - whole.minY) < 0.001)
+    }
+
+    @Test func `взялись за середину — рамка прежняя`() {
+        let spot = view.goal
+        drag(CGPoint(x: spot.midX, y: spot.midY), seen: CGPoint(x: spot.maxX - 4, y: spot.maxY - 4), CGPoint(x: -60, y: -40))
+        #expect(view.result().crop.frame == nil)
+    }
+}
+
 struct BasketTests {
     private func shot(_ name: String) throws -> Item {
         let place = Documents.place(name + ".jpg"), form = UIGraphicsImageRendererFormat()
@@ -410,7 +450,7 @@ struct ClipTests {
         window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
         window.frame = CGRect(x: 0, y: 0, width: 440, height: 956)
         screen = PageScreen(role: TelegramRole(cloud: freshMemory()), haptics: Quiet(), store: .nonPersistent(), calls: NoCalls(),
-                            outside: { _ in }, paste: { nil }, offer: { _, _ in }, gallery: gallery)
+                            outside: { _ in }, paste: { nil }, offer: { _, _ in }, gallery: gallery, studio: .stand)
         window.rootViewController = screen
         window.isHidden = false
         screen.warm(origin: URL(string: "http://127.0.0.1:8903/")!, telegram: false)
@@ -548,6 +588,62 @@ struct ClipTests {
         #expect(gallery.closed == 1)
         screen.putAway()
         #expect(gallery.closed == 2)
+    }
+
+    // MARK: записанное — той же дорогой
+
+    /// Отправленная запись уже готова и ждёт страницу.
+    private func letter() async throws -> (id: Int, mail: Mail) {
+        let mail = try #require(screen.recorder?.mail), id = mail.next(), place = Documents.place("Голосовое.m4a")
+        try Data([1]).write(to: place)
+        mail.send(id) { place }
+        try await until { mail.file(id) != nil }
+        return (id, mail)
+    }
+
+    @Test func `страница назвала номер — ей файл с этим номером, и медиатека ни при чём`() async throws {
+        let (id, mail) = try await letter()
+        var given: [URL]?
+        say("record", ["op": "pick", "id": .number(Double(id))])
+        screen.pick(many: false) { given = $0 }
+        #expect(given == [try #require(mail.file(id))] && gallery.opened == 0 && gallery.clip == nil)
+        say("record", ["op": "took", "id": .number(Double(id))])
+        #expect(mail.isEmpty)
+        given = []
+        say("record", ["op": "pick", "id": .number(Double(id))])
+        screen.pick(many: false) { given = $0 }
+        #expect(given == nil && gallery.opened == 0)                         // уже забрала — второго нет, но и чужого не предлагаем
+        _ = try await letter()
+        screen.bridge?.receive(from: "page", "boot", [:])
+        #expect(mail.isEmpty)                                                // началась заново — о прежних сообщениях не знает
+    }
+
+    @Test func `запись знает, сколько сверху занято вырезом`() {
+        screen.additionalSafeAreaInsets.top = 40
+        window.layoutIfNeeded()
+        let spot: JSON = ["x": 12, "y": 862, "w": 46, "h": 46], top = screen.view.safeAreaInsets.top
+        say("record", ["op": "start", "video": true, "key": spot, "field": spot, "clip": spot])
+        #expect(top >= 40 && screen.recorder?.stage?.seat.top == top)
+        say("record", ["op": "drop"])
+    }
+
+    @Test func `просьба о записи осталась без ответа, а человек нажал скрепку — ему шторка, а не запись`() async throws {
+        let (id, mail) = try await letter()
+        say("record", ["op": "pick", "id": .number(Double(id))])
+        press()
+        screen.pick(many: true) { _ in }
+        #expect(gallery.clip != nil && mail.file(id) != nil)
+        say("record", ["op": "pick", "id": .number(Double(id))])
+        gallery.done?(nil, "")
+        press()
+        gallery.clip = nil
+        screen.pick(many: true) { _ in }
+        #expect(gallery.clip != nil)
+        gallery.done?(nil, "")
+        var given: [URL]?
+        say("record", ["op": "pick", "id": .number(Double(id))])
+        screen.pick(many: false) { given = $0 }
+        #expect(given?.first?.lastPathComponent == "\(id).m4a")              // закрыли шторку — дошла и запись
     }
 
     @Test func `странице говорим, что шторка есть`() { #expect(Bridge.script(telegram: false).contains("'attach'")) }

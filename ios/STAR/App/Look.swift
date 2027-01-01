@@ -21,8 +21,12 @@ extension UIColor {
                   blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
 
-    /// Цвет, как его отдаёт страница: `rgb(36, 35, 40)` или `rgba(36, 35, 40, 0.93)`.
+    /// Цвет, как его отдаёт страница: `rgb(36, 35, 40)`, `rgba(36, 35, 40, 0.93)` или `#609cff`.
     convenience init?(css: String) {
+        if css.count == 7, css.first == "#", let rgb = UInt32(css.dropFirst(), radix: 16) {
+            self.init(rgb: rgb)
+            return
+        }
         guard css.hasPrefix("rgb") else { return nil }
         let parts = css.split { !"0123456789.".contains($0) }.compactMap { Double($0) }
         guard parts.count >= 3, parts.prefix(3).allSatisfy({ $0 <= 255 }) else { return nil }

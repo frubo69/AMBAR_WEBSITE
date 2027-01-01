@@ -105,6 +105,7 @@ final class CropView: Editor, UIGestureRecognizerDelegate {
     private var eye: (scale: Double, middle: CGPoint)?
     private var grip: (edges: UIRectEdge, box: CGRect)?
     private var pinch: CGRect?
+    private var down = CGPoint.zero
     private static let canvas = 1000.0
 
     /// Стороны снимка в долях длинной.
@@ -307,17 +308,22 @@ final class CropView: Editor, UIGestureRecognizerDelegate {
 
     func gestureRecognizer(_ one: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
+    /// Куда лёг палец. Движение узнаётся позже, и быстрый палец к тому времени уже далеко от угла, за который взялись.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gesture.numberOfTouches == 0 { down = touch.location(in: self) }
+        return true
+    }
+
     override func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         let point = gesture.location(in: self)
         return point.y < dial.frame.minY && !dial.isMoving
     }
 
-    @objc private func panned(_ pan: UIPanGestureRecognizer) {
+    @objc func panned(_ pan: UIPanGestureRecognizer) {
         let shift = pan.translation(in: self)
         switch pan.state {
         case .began:
-            let start = CGPoint(x: pan.location(in: self).x - shift.x, y: pan.location(in: self).y - shift.y)
-            let edges = edges(at: start)
+            let edges = edges(at: down)
             grip = (edges, box)
             if !edges.isEmpty { eye = sight }
             frameView.show(grid: true)

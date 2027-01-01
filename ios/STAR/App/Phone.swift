@@ -22,12 +22,14 @@ struct Phone {
     var offer: Documents.Offer
     /// До iOS 18.4 выбор файлов приложению не отдают: там он системный, с меню.
     var gallery: (any Gallery)?
+    /// Чем записывать голосовые и кружки. Файл страница забирает той же дорогой, что и фото, — тоже с iOS 18.4.
+    var studio: Studio?
     var calls: (any Wire, any CallHost) -> any Calls
 
     static func real() -> Phone {
         let later = MainLater(), centre = SystemCentre()
-        var gallery: (any Gallery)?
-        if #available(iOS 18.4, *) { gallery = PhoneGallery() }
+        var gallery: (any Gallery)?, studio: Studio?
+        if #available(iOS 18.4, *) { (gallery, studio) = (PhoneGallery(), .phone) }
         return Phone(vault: Keychain(), carry: Server.network, line: WebLine.init, reach: PathReach(), later: later,
                      haptics: TapticEngine(), centre: centre, silence: SilentTrack(later: later), refresh: SystemRefresh(),
                      ask: {
@@ -36,7 +38,7 @@ struct Phone {
                          _ = await AVCaptureDevice.requestAccess(for: .video)
                      },
                      memory: .standard, store: { .default() }, outside: Outside.open,
-                     paste: { UIPasteboard.general.string }, offer: Documents.sheet, gallery: gallery, calls: Assembly.calls)
+                     paste: { UIPasteboard.general.string }, offer: Documents.sheet, gallery: gallery, studio: studio, calls: Assembly.calls)
     }
 }
 

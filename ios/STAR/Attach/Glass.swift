@@ -6,17 +6,18 @@ enum Glass {
     static let blue = UIColor(rgb: 0x1A89FA)
     static let yellow = UIColor(rgb: 0xF9C600)
 
-    /// Пластина: содержимое кладут в `contentView`.
-    static func pane(_ tint: UIColor? = nil, clear: Bool = false, touch: Bool = false) -> UIVisualEffectView {
+    /// Пластина: содержимое кладут в `contentView`. Края круглые, но не круглее `most`: высокая пластина остаётся полем, а не яйцом.
+    static func pane(_ tint: UIColor? = nil, clear: Bool = false, touch: Bool = false, most: Double? = nil) -> UIVisualEffectView {
         if #available(iOS 26, *) {
             let glass = UIGlassEffect(style: clear ? .clear : .regular)
             glass.tintColor = tint
             glass.isInteractive = touch
             let pane = UIVisualEffectView(effect: glass)
-            pane.cornerConfiguration = .capsule()
+            pane.cornerConfiguration = .capsule(maximumRadius: most)
             return pane
         }
         let pane = RoundPane(effect: UIBlurEffect(style: .systemThinMaterialDark))
+        pane.most = most ?? .infinity
         pane.contentView.backgroundColor = tint
         return pane
     }
@@ -39,10 +40,12 @@ enum Glass {
 
     /// Капсула для систем постарше: радиус — половина высоты.
     private final class RoundPane: UIVisualEffectView {
+        var most = Double.infinity
+
         override func layoutSubviews() {
             super.layoutSubviews()
             clipsToBounds = true
-            layer.cornerRadius = min(bounds.width, bounds.height) / 2
+            layer.cornerRadius = min(most, min(bounds.width, bounds.height) / 2)
             layer.cornerCurve = .continuous
         }
     }
@@ -59,4 +62,14 @@ extension UIScrollView {
 extension UIView {
     /// Место в точках родителя, без автоматики: так быстрее и видно, откуда число.
     func put(_ x: Double, _ y: Double, _ width: Double, _ height: Double) { frame = CGRect(x: x, y: y, width: width, height: height) }
+}
+
+extension UIVisualEffectView {
+    /// Стекло растворяется вместе с тем, что на нём.
+    func melt(_ time: Double) {
+        UIView.animate(withDuration: time) {
+            self.effect = nil
+            self.contentView.alpha = 0
+        }
+    }
 }

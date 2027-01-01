@@ -6,6 +6,8 @@
 
   замер    один проход ffmpeg: ход громкости записи (M по EBU R128, окно 0,4 с, шаг 0,1 с) — всей полосы
            и отдельно низа до 1,1 кГц: у голоса почти вся громкость внизу, у щелчка и шороха — нет;
+           шум — отдельно, окнами по 50 мс: между словами слитной речи окну в 0,4 с не втиснуться,
+           оно приняло бы за шум тихие согласные и хвосты слов, и подавитель срезал бы их;
   план     чистый расчёт: обычный уровень речи, ровное усиление до цели, поправка по фразам (тихую фразу
            голосом поднимаем, пока шум позволяет; щелчки и шорох не поднимаем; громкое опускаем),
            потолок на миг, нужно ли давить шум;
@@ -39,26 +41,37 @@ LIMIT = -3.0          # дБ: потолок пиков перед кодиро�
 STEP = 0.1            # с: шаг хода громкости
 RATE = 1000           # отсчётов в секунду в кривой усиления
 NR_MAX = 8.0          # дБ: сильнее шум не давим — начнёт страдать речь
-NR_FROM = -66.0       # LUFS: шум тише этого после усиления не слышен, не трогаем
+NR_FROM = -60.0       # LUFS: шум тише этого после усиления не слышен, не трогаем
+NR_OVER = 2.0         # дБ: порог подавителя над шумом: ниже остаток «звенит», выше страдают тихие согласные
 NR_LAG = 1200         # отсчётов: на столько шумоподавитель ffmpeg задерживает звук (48 кГц)
 
 HEAD = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=mono,highpass=f=80:poles=2"
 _PRINT = "ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.M:direct=1:file="
+_RMS = "lavfi.astats.Overall.RMS_level"
+_HUSH = ("asetnsamples=n=2400:p=0,astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=RMS_level,"
+         "ametadata=mode=print:key=" + _RMS + ":direct=1:file=")
 # Родной кодировщик AAC в обычном режиме на речи ошибается на 10–20 дБ в худших кадрах; в режиме fast
 # при 192 кбит/с — не хуже 25–30 дБ (замер на ffmpeg сервера). Запись в две минуты — 2,9 МБ.
 AAC = ["-c:a", "aac", "-aac_coder", "fast", "-b:a", "192k", "-ar", "48000", "-ac", "1"]
 
 
 def meter(voice: bool, src: str = "[0:a:0]") -> str:
-    """Граф замера: ход громкости всей полосы печатается в стандартный вывод ([full]), низа — в поток ошибок ([low])."""
-    return (src + ("asetpts=N/SR/TB," if voice else "") + HEAD + ",asplit[snda][sndb];"
-            "[snda]" + _PRINT + "-[full];"
+    """Граф замера: ход громкости всей полосы и короткие окна — в стандартный вывод ([full], [hush]), низ — в поток ошибок ([low])."""
+    return (src + ("asetpts=N/SR/TB," if voice else "") + HEAD + ",asplit=3[snda][sndb][sndc];"
+            "[snda]" + _PRINT + "-[full];[sndc]" + _HUSH + "-[hush];"
             "[sndb]lowpass=f=1100:poles=2,lowpass=f=1100:poles=2," + _PRINT + "/dev/stderr[low]")
 
 
 def levels(text: bytes) -> list:
     """Вывод замера ffmpeg → ход громкости."""
     return [float(line.split(b"=", 1)[1]) for line in text.splitlines() if line.startswith(b"lavfi.r128.M=")]
+
+
+def hush(text: bytes) -> float | None:
+    """Вывод замера ffmpeg → уровень шума: самые тихие окна по 50 мс, без цифровой тишины."""
+    key = _RMS.encode() + b"="
+    marks = sorted(v for v in (float(line.split(b"=", 1)[1]) for line in text.splitlines() if line.startswith(key)) if v > -100)
+    return _pct(marks, .05) if len(marks) >= 10 else None
 
 
 def gated(marks) -> float | None:
@@ -111,10 +124,11 @@ def _keep(need: float) -> float:
     return math.copysign(max(0.0, a - KEEP) + min(a, KEEP) / 2, need)
 
 
-def plan(m: list, low: list | None = None) -> dict:
+def plan(m: list, low: list | None = None, noise: float | None = None) -> dict:
     """Ход громкости → что делать с записью.
 
-    m — ход громкости всей полосы, low — низа (без него тихие фразы поднимаются по-старому, не больше UP).
+    m — ход громкости всей полосы, low — низа (без него тихие фразы поднимаются по-старому, не больше UP),
+    noise — шум по коротким окнам (без него — самое тихое место хода).
     pre — ровное усиление, дБ; dyn — поправка к нему на каждой отметке, дБ (None — не нужна);
     nr — (на сколько давить шум, уровень шума после усиления) или None; why — чем запись сочтена.
     """
@@ -204,11 +218,12 @@ def plan(m: list, low: list | None = None) -> dict:
         dyn = cap(pre)
     pre = min(pre, GMAX - max(dyn))
     out = {"pre": pre, "dyn": dyn, "nr": None, "why": "речь", "floor": floor, "ref": ref, "up": base}
-    if floor > -95 and n >= 10:                              # шум настоящий, не цифровая тишина; запись от секунды
-        depth = min(NR_MAX, floor + pre - NR_FROM)
+    noise = floor if noise is None else min(floor, noise)
+    if noise > -95 and n >= 10:                              # шум настоящий, не цифровая тишина; запись от секунды
+        depth = min(NR_MAX, noise + pre - NR_FROM)
         if depth >= 3:
             # Порог чуть выше шума — остаток ровный, без «звона»; но не ближе 22 дБ к речи — её не трогаем.
-            out["nr"] = (depth, max(-80.0, min(floor + pre + 6, TARGET - 22)))
+            out["nr"] = (depth, max(-80.0, min(noise + pre + NR_OVER, TARGET - 22)))
     if max(dyn) - min(dyn) < 0.5:                            # поправка ничего не меняет
         out["pre"], out["dyn"] = pre + sum(dyn) / n, None
     return out

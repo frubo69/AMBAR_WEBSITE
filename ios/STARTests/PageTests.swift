@@ -189,7 +189,7 @@ struct PickTests {
 
     init() {
         screen = PageScreen(role: TelegramRole(cloud: freshMemory()), haptics: Still(), store: .nonPersistent(), calls: NoCalls(),
-                            outside: { _ in }, paste: { nil }, offer: { _, _ in }, gallery: gallery)
+                            outside: { _ in }, paste: { nil }, offer: { _, _ in }, gallery: gallery, studio: nil)
         screen.warm(origin: URL(string: "http://127.0.0.1:8903/")!, telegram: false)
     }
 

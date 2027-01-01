@@ -107,6 +107,7 @@ final class Shell {
         guard access.account != nil else { return showLogin(nil) }
         guard let page, page.web != nil else { return open() }
         page.bridge?.push("here", ["on": true])
+        page.back()
         calls.sync()
         if page.curtain.hasFailed || access.isStale && !calls.isBusy && !page.isRecording { return open() }
         openWanted()
@@ -116,6 +117,7 @@ final class Shell {
     func disappear() {
         guard isOnScreen else { return }
         page?.bridge?.push("here", ["on": false])
+        page?.rest()
         isOnScreen = false
         // Договорить с сервером успеем, даже если держать связь не просили.
         let task = UIApplication.shared.beginBackgroundTask()
@@ -202,7 +204,7 @@ final class Shell {
 
     private func makePage() -> PageScreen {
         let page = PageScreen(role: TelegramRole(cloud: phone.memory), haptics: phone.haptics, store: phone.store(), calls: calls,
-                              outside: phone.outside, paste: phone.paste, offer: phone.offer, gallery: phone.gallery)
+                              outside: phone.outside, paste: phone.paste, offer: phone.offer, gallery: phone.gallery, studio: phone.studio)
         page.onSend = { [weak self] in self?.pageSaid($0, $1) }
         page.isInCall = { [weak self] in self?.calls.isBusy ?? false }
         page.onRetry = { [weak self] in self?.open() }
@@ -384,6 +386,7 @@ extension Shell: CallHost {
     func callEnded() {
         phone.silence.resume()
         phone.haptics.allowWhileRecording()                 // звонок настраивал звук телефона под себя
+        if isOnScreen { page?.back() }
     }
     func missed(call id: String, name: String, at: Date) { notes.missed(id, from: name) }
 }

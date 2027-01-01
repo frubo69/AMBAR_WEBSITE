@@ -40,8 +40,11 @@ enum WebFactory {
     }
 
     /// 120 кадров для страницы: WebKit на айфоне держит её около 60, пока не выключить эту настройку. Она закрытая —
-    /// если в новой системе её не станет, просто останется как было.
+    /// если в новой системе её не станет, просто останется как было. Экрану на 60 герц она вредит: WebKit считает его
+    /// вдвое быстрее, пропускает каждый второй кадр, и выходит 30. Так же и в симуляторе.
     private static func fullRate(_ preferences: WKPreferences) {
+        #if !targetEnvironment(simulator)
+        guard UIScreen.main.maximumFramesPerSecond > 60 else { return }
         let list = NSSelectorFromString("_features"), set = NSSelectorFromString("_setEnabled:forFeature:")
         guard WKPreferences.responds(to: list), preferences.responds(to: set),
               let features = (WKPreferences.self as AnyObject).perform(list)?.takeUnretainedValue() as? [NSObject],
@@ -49,6 +52,7 @@ enum WebFactory {
               let method = preferences.method(for: set) else { return }
         typealias Setter = @convention(c) (AnyObject, Selector, ObjCBool, AnyObject) -> Void
         unsafeBitCast(method, to: Setter.self)(preferences, set, false, feature)
+        #endif
     }
 
     /// Полоска «‹ › Готово» над клавиатурой: у родного поля ввода её нет. Проезд к полю: WebKit везёт к нему всю страницу,

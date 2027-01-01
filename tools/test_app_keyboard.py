@@ -178,20 +178,20 @@ for(const [имя, мост] of [['без моста', null], ['мост без 
   const ввод = {tagName: 'TEXTAREA', matches: () => true}, чужое = {tagName: 'INPUT', parentElement: null, getBoundingClientRect: () => ({top: 150, bottom: 200})}; const чат = {shadowRoot: {}, style: st(css), classList: классы(), contains: e => e === ввод, getBoundingClientRect: () => ({})};
   let есть = true; const box = {style: st({}), classList: классы(), querySelector: s => !есть ? null : s === 'main' ? чат : s === 'main>.feed' ? лента : null, querySelectorAll: () => []}, свойства = new Set();
   const позже = new Map(), потом = () => { for(const [n, f] of [...позже]) if(позже.delete(n)) f(); }, стать = () => { в(ввод); кл(300); слышит('kb', {still: true}); }, нажал = () => { слуш.mousedown.forEach(f => f({})); из(null); }, ушла = () => { кл(0); слышит('kb', {still: true}); };
-  const ctx = {window: {innerHeight: H}, document: {hidden: false}, performance: {now: () => 0}, console, getComputedStyle: () => ({paddingBottom: отступ() + 'px'}), Math, Date, setTimeout: f => { позже.set(++номер, f); return номер; }, clearTimeout: n => { позже.delete(n); }};
+  const цвет = []; const ctx = {flowTones: (f, a, b, ms) => { цвет.push([f === лента, круг(a), круг(b), ms]); }, stopTones: () => { цвет.push('стоп'); }, window: {innerHeight: H}, document: {hidden: false}, performance: {now: () => 0}, console, getComputedStyle: () => ({paddingBottom: отступ() + 'px'}), Math, Date, setTimeout: f => { позже.set(++номер, f); return номер; }, clearTimeout: n => { позже.delete(n); }};
   vm.createContext(ctx); vm.runInContext(D.чат + ';globalThis.__f = makeRise;', ctx);
   const rise = ctx.__f({hostEl: {toggleAttribute: (k, on) => { on ? свойства.add(k) : свойства.delete(k); }}, shadow: {get activeElement(){ return активно; }}, box, on: (o, t, f) => { (слуш[t] = слуш[t] || []).push(f); }, typing: e => e === ввод || e === чужое, app: {send: (t, d) => LOG.push(d), on: f => { слышит = f; }}, shown: () => true});
   const вид = () => ({поднято: круг((css['--lifted'] || 0) * 1e6), доля: css['--share'], конец: лента.scrollHeight - ЛЕНТА() - лента.scrollTop, последняя: лента.lastElementChild ? лента.lastElementChild.getBoundingClientRect().top + 50 : null});
   const кривая = Array.from({length: 61}, (_, i) => i / 60), кл = h => слышит('kb', {h, ms: 250, curve: кривая}), в = e => { активно = e; (слуш.focusin || []).forEach(f => f({target: e})); }, из = к => { const e = активно; активно = к || null; (слуш.focusout || []).forEach(f => f({target: e, relatedTarget: к || null})); };
   rise.own(true); const вход = [LOG.slice(), [...свойства]]; лента.scrollTop = 1e9; const было = вид();
-  в(ввод); const готово = вид(); кл(300); const едет = вид(); слышит('kb', {still: true}); const стоит = вид(); из(null); const отпустил = вид(); кл(0); слышит('kb', {still: true}); const после = вид();
+  в(ввод); const готово = вид(); кл(300); const едет = вид(), краски = [цвет.splice(0)]; слышит('kb', {still: true}); краски.push(цвет.splice(0)); const стоит = вид(); из(null); краски.push(цвет.splice(0)); const отпустил = вид(); кл(0); краски.push(цвет.splice(0)); слышит('kb', {still: true}); const после = вид();
   строк.n = 4; лента.scrollTop = 0; в(ввод); const короткий = вид(); кл(300); слышит('kb', {still: true}); const короткийСтоит = вид(); из(null); кл(0); слышит('kb', {still: true});
   строк.n = 40; лента.scrollTop = 500; в(ввод); const y0 = 100 + 20 * 50 - лента.scrollTop; кл(300); слышит('kb', {still: true}); const y1 = 100 + 20 * 50 - лента.scrollTop; const середина = [y0, y1, вид().доля]; из(null); кл(0); слышит('kb', {still: true});
   в(чужое); const поверх = чат.classList.contains('kbStay'); кл(300); слышит('kb', {still: true}); const чатСтоит = вид().поднято; из(null); кл(0); слышит('kb', {still: true}); const отпущено = чат.classList.contains('kbStay');
   лента.scrollTop = 1e9; стать(); нажал(); const жмёт = вид().поднято; слуш.click.forEach(f => f({})); const дошло = вид().поднято; потом(); ушла(); стать(); нажал(); потом(); const мимо = вид().поднято; ушла(); стать(); нажал(); в(ввод); потом(); const вернул = вид().поднято; из(null); ушла();
   стать(); нажал(); есть = false; let назад = 'цел'; try{ потом(); }catch(e){ назад = 'упал'; } есть = true; ушла(); const новый = () => { for(const k in css) delete css[k]; }; новый();
   лента.scrollTop = 1e9; стать(); новый(); лента.scrollTop = 700; rise.anew(); из(null); const заново = [лента.scrollTop, вид().поднято]; ушла();
-  rise.own(false); out['чат'] = {нажатие: [жмёт, дошло, вернул, мимо], назад, заново, вход, было, готово, едет, стоит, отпустил, после, короткий, короткийСтоит, середина, окно: [поверх, чатСтоит, отпущено], выход: [LOG.at(-1), [...свойства]]};
+  rise.own(false); out['чат'] = {краски, нажатие: [жмёт, дошло, вернул, мимо], назад, заново, вход, было, готово, едет, стоит, отпустил, после, короткий, короткийСтоит, середина, окно: [поверх, чатСтоит, отпущено], выход: [LOG.at(-1), [...свойства]]};
 });
 
 (async () => { for(const [имя, f] of ЧАСТИ){ try{ await f(); }catch(e){ out[имя] = {сбой: String(e && e.stack || e).slice(0, 400)}; } } out.__беды = БЕДЫ; console.log(JSON.stringify(out)); })();
@@ -226,7 +226,7 @@ def договор(eq, т):
     знаки = re.findall(r"matrix3d\(((?:[^()]|\([^()]*\))*)\)", т["вид"])
     части = [[x.strip() for x in re.split(r",(?![^()]*\))", s)] for s in знаки]
     eq("А2 чат пишет в те же ячейки: поле — весь путь, лента — свою долю",
-       [(len(ч), ч[8], ч[9], ч[11], ч[14]) for ч in части], [(16, ".007", "1", "0", "var(--lifted,0)"), (16, ".007", "var(--share,1)", "0", "var(--lifted,0)")])
+       [(len(ч), ч[8], ч[9], ч[11], ч[14]) for ч in части if ч[8] == ".007"], [(16, ".007", "1", "0", "var(--lifted,0)"), (16, ".007", "var(--share,1)", "0", "var(--lifted,0)")])
     if all(os.path.exists(os.path.join(КОРЕНЬ, п)) for п in ПРИЛОЖЕНИЕ.values()):
         слои, мост, экран = (читать(ПРИЛОЖЕНИЕ[k]) for k in ("слои", "мост", "экран"))
         eq("А3 приложение читает ровно их", [x in слои for x in ("matrix.m31 - 0.007", "share = matrix.m32", "rest = matrix.m34 * 1_000_000", "lifted = matrix.m43 * 1_000_000")], [True] * 4)
@@ -315,6 +315,8 @@ def переписка(eq, o):
     eq("В11 чат собран заново — прежний подъём забыт, новая лента не прыгает", ч.get("заново"), [700, 0])
     eq("В12 нажал скрепку при клавиатуре: раскладка дождалась нажатия; вернулся в поле — осталась короткой; `click` не пришёл — сменилась сама", ч.get("нажатие"), [266, 0, 266, 0])
     eq("В13 нажал «назад» при клавиатуре: чата уже нет, и менять в нём нечего", ч.get("назад"), "цел")
+    eq("В14 цвет пузырей течёт вместе с лентой: вверх — пока едет клавиатура, вниз — с той минуты, как поле отпустили; встала — дальше он свой",
+       ч.get("краски"), [[[True, 0, 266, 250]], ["стоп"], [[True, 266, 0, 400]], []])
     eq("В10 раздел закрыли — приложению сказано, подписи сняты", ч.get("выход"), [{"own": False}, []])
 
 
@@ -341,7 +343,7 @@ def порчи():
         ("чат ушёл из-под пальца", С, "if(press)late=setTimeout(leave);else leave()", "leave()"),
         ("чат: раскладка кадром позже нажатия", С, "if(late)leave()", ""),
         ("чат: нажатие не дошло, а раскладка короткая", С, "late=setTimeout(leave)", "late=1"),
-        ("чат: вернулся в поле, а раскладка высокая", С, "if(!typing(shadow.activeElement))toTall()", "toTall()"),
+        ("чат: вернулся в поле, а раскладка высокая", С, "if(!typing(shadow.activeElement))drop()", "drop()"),
         ("чат закрыли, а раскладку меняем", С, "  if(!main())lift=0 ", "  "),
         ("чат: собран заново, а подъём прежний", С, "anew(){lift=0;share=1}", "anew(){share=1}"),
         ("край снизу накрыл поле", "вид", "{display:none;position:absolute;left:0;right:0;pointer-events:none}", "{display:none;position:absolute;left:0;right:0}"),
@@ -382,6 +384,9 @@ def порчи():
         ("чат: короткая переписка улетает", С, "  lay(0);part(way)\n", "  lay(0);part(1)\n"),
         ("чат едет под окном", С, "  main().classList.toggle('kbStay',!inChat(e.target))", "  main().classList.toggle('kbStay',false)"),
         ("чат: окно закрыли, а чат заперт", С, "  if(!high)main()?.classList.remove('kbStay')\n", ""),
+        ("чат: вверх цвет пузырей перескочил", С, "  if(h&&ms&&rides())flowTones(feed(),0,(h-inset())*share,ms)\n", ""),
+        ("чат: вниз цвет пузырей перескочил", С, "  if(by)flowTones(feed(),by*share,0,400)\n", ""),
+        ("чат: клавиатура встала, а цвет ещё чужой", С, "  stopTones()\n  cover(high)\n", "  cover(high)\n"),
         ("чат: раздел закрыт, подписи остались", С, "   hostEl.toggleAttribute('data-rise',yes)\n", "   if(yes)hostEl.toggleAttribute('data-rise',true)\n"),
     ]
 

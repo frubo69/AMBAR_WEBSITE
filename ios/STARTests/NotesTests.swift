@@ -213,7 +213,7 @@ struct NotesTests {
     }
 
     @Test func `тишина — настоящий звуковой файл`() throws {
-        let player = try AVAudioPlayer(data: SilentTrack.track)
+        let player = try AVAudioPlayer(data: PhoneHorn.track)
         #expect(player.duration == 20 && player.numberOfChannels == 1)
     }
 }

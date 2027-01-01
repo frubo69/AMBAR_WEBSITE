@@ -229,7 +229,11 @@ def приложение():
     eq("нашли в owner/index.html все куски", нет, [])
     if нет:
         return
-    eq("оболочка «РП−» слушает уход фокуса один раз — при создании корня", src.count("addEventListener('focusout', rpoKbOut)"), 1)
+    # со 2 янв 2027 тот же обработчик у страницы «Зарплата»: у неё свой корень, и подписан он тоже один раз
+    подписка = "addEventListener('focusout', rpoKbOut)"
+    eq("уход фокуса слушают один раз, при создании корня: оболочка «РП−» и страница «Зарплата», больше никто",
+       [(_fn(src, f) or "").count(подписка) for f in ("function rpoMount(page, key, content, dock, dockCls){", "function zpdMount(page){")]
+       + [src.count(подписка)], [1, 1, 2])
     eq("страницы статьи и оплат вешают жест ленты после каждой отрисовки",
        [("fbRpDayBind();" in (_fn(src, h) or "")) for h in ("function fbLinePay(id, who, car, st){", "function fbLinePayPaint(force){", "function fbRentPay(grp){")]
        + ["fbRpDayBind();" in (_fn(src, "function fbRentPayPaint(force){") or "")], [True, True, True, True])

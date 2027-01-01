@@ -247,6 +247,7 @@ def правила():
         "И любого можно открыть": ["card", "Егор|просит снять режим"],
         "И мимо — веер складывается": ["list", 1],
         "И ошибок нет в группе": [],
+        "И линия к точке едет без следа, в списке её нет": [1, 1, 0],
         "И просит снять — кружок на метке": [True, True],
         # страницы
         "К star: под шторой локатор не открывается": [False, 0, False],
@@ -645,6 +646,7 @@ def порчи():
         ("кольца у новой точки нет", к, "И", "points.push({id:p.id,x:p.x,y:p.y,from});echo(p.id,marked);", "points.push({id:p.id,x:p.x,y:p.y,from});"),
         ("кольцо у каждой точки", к, "И", "if(dist(goal,p)<.5){if(goal!==was)points.push({id:p.id,x:p.x,y:p.y,from});continue}", ""),
         ("веер не складывается", к, "И", "else fan={...fan,fold:true,start:now(),duration:250};", ""),
+        ("линия к точке оставляет след", к, "И", "c.stroke();c.restore();inked=true;", "c.stroke();c.restore();"),
         ("группа не раскрывается", к, "И", "const near=mark.group.every(p=>dist(p,mark.at)<47);", "const near=false;"),
         ("на группу — щелчок выбора", к, "И", "api.haptic('light');", "api.haptic();"),
         ("пустая карта — не шаг назад", к, "И", "blank:()=>{if(ui.view!=='list')back()}", "blank:()=>{}"),

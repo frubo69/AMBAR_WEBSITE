@@ -107,12 +107,14 @@ Object.assign(P, {
 
 // Холст: принимает всё; написанное словами — в «надписи».
 function холст(el){
-  const c = {canvas: el, надписи: []}, краска = {addColorStop(){}};
+  const c = {canvas: el, надписи: [], линий: 0}, краска = {addColorStop(){}};      // линий — сколько проведено с последней чистки
   return new Proxy(c, {
     get(o, k){
       if(k in o) return o[k];
       if(k === 'measureText') return s => ({width: String(s).length * 7, actualBoundingBoxAscent: 9, actualBoundingBoxDescent: 3});
       if(k === 'fillText') return s => { o.надписи.push(String(s)); };
+      if(k === 'stroke') return () => { o.линий++; };
+      if(k === 'clearRect') return () => { o.линий = 0; };
       if(/^create/.test(String(k))) return () => краска;
       if(k === 'getImageData') return (x, y, w, h) => ({data: new Uint8ClampedArray(w * h * 4), width: w, height: h});
       if(k === 'getTransform') return () => ({a: 1, b: 0, c: 0, d: 1, e: 0, f: 0});

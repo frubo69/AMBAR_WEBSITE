@@ -29,8 +29,8 @@ def _main_token() -> str:
 
 
 def _operator_ids() -> list:
-    return [int(x) for x in os.getenv("OPERATOR_IDS", "").split(",")
-            if x.strip().isdigit()]
+    import op_access
+    return op_access.ids()
 
 _CHANNEL_LABEL = {
     CHANNEL_SUPPORT: "🤖 Бот поддержки",

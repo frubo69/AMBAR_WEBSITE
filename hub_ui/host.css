@@ -1,0 +1,47 @@
+
+/* ── Рамка: страница стоит в STAR, а не в макете телефона ─────────────────────
+   Слой закрывает экран от верхнего края до полосы вкладок. На главной верх
+   прозрачен: видна и нажимается настоящая шапка STAR. Остальные страницы идут
+   поверх неё, как разделы «Финансов». */
+#ambar-hub{position:fixed;inset:0;z-index:45;display:none;background:none;pointer-events:none}
+#ambar-hub.hb-shown{display:block}
+/* С клавиатурой STAR прячет полосу вкладок (html.kb) — её место отдаём странице. */
+html.kb #ambar-hub{--nav:0px}
+#ambar-hub nav{display:none}
+#ambar-hub .hb-view,#ambar-hub .hb-ghost{padding-top:max(10px,var(--top))}
+#ambar-hub .hb-view{pointer-events:auto}
+#ambar-hub .hb-views::before{content:'';position:absolute;inset:0;background:var(--bg)}
+#ambar-hub .hb-views:has(>[data-route=home])::before{top:calc(66px + var(--safe-top,0px))}
+#ambar-hub [data-route=home]{padding-top:0;background:none}
+#ambar-hub .hb-view[data-route=home]{pointer-events:none}
+#ambar-hub .hb-view[data-route=home]>:not(.hb-under){pointer-events:auto}
+#ambar-hub [data-route=home] .hb-scroll{background:var(--bg);overflow:auto}
+#ambar-hub .hb-under{flex:none;height:calc(66px + var(--safe-top,0px))}
+/* Главная целиком на экране владельца; ниже — сжимается «Локатор», потом листается. */
+#ambar-hub [data-route=home] .hb-page{min-height:644px}
+#ambar-hub [data-route=home] .hb-board{grid-template-rows:minmax(108px,152px) 176px 150px 100px 50px}
+/* Планшет и компьютер: содержимое — столбцом посередине, фон — во всю ширину. */
+#ambar-hub .hb-page{width:100%;max-width:640px;margin-inline:auto}
+#ambar-hub :is(.hb-top,.hb-foot){padding-inline:max(var(--pad),calc((100% - 640px)/2 + var(--pad)))}
+#ambar-hub :is(.hb-layer,.hb-retired) .hb-sheet{max-width:640px;margin-inline:auto}
+#ambar-hub .hb-ask{max-width:420px;margin-inline:auto}
+#ambar-hub .hb-sheet>.hb-flashes{position:static;flex:none}
+#ambar-hub .hb-sheet>.hb-flashes:empty{display:none}
+#ambar-hub .hb-view>.hb-flashes{width:calc(100% - 2*var(--pad));max-width:calc(640px - 2*var(--pad));align-self:center}
+
+/* Запись идёт: второй раз не нажать, видно, что нажали. */
+#ambar-hub .hb-saving *{pointer-events:none!important}
+#ambar-hub .hb-btn[aria-busy=true]{background:#5b4b38;color:#1b1610;box-shadow:none!important}
+#ambar-hub .hb-btn:is(.hb-second,.hb-danger)[aria-busy=true]{background:#17131d;color:var(--muted)}
+
+/* Снимок ещё едет с сервера или не нашёлся. */
+#ambar-hub img.hb-wait{background:linear-gradient(110deg,#241d2c 30%,#352c40 50%,#241d2c 70%) 0 0/300% 100%;animation:hb-photo 1.2s linear infinite}
+#ambar-hub img.hb-noshot{background:#241d2c;color:transparent}
+@keyframes hb-photo{from{background-position:120% 0}to{background-position:-20% 0}}
+
+/* «Без района» — последняя строка «По районам», не раскрывается. */
+#ambar-hub .hb-flost-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:9px;min-height:86px;padding:13px 36px 13px 14px}
+/* «Чья машина» — две кнопки в подписи карточки. */
+#ambar-hub .hb-whose .hb-auto-caption{gap:8px}
+#ambar-hub .hb-whose .hb-auto-caption .hb-btn{width:132px}
+#ambar-hub .hb-invite-text{white-space:pre-wrap;user-select:text;-webkit-user-select:text}

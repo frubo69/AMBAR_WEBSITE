@@ -158,6 +158,9 @@ def _parse_operator_ids(raw: str) -> dict:
 
 
 OPERATOR_BY_ID = _parse_operator_ids(_os.getenv("AMBAR_OPERATOR_IDS", ""))
+# Операторы, которых завели в «Районах», а не в коде: {имя: "operator" | "senior"}.
+# Заполняет op_access.apply — вместе с их входом.
+NEW_OPERATORS: dict = {}
 
 
 def operator_chats(name: str) -> list:
@@ -180,6 +183,8 @@ def operator_by_tg(telegram_id) -> str:
         return ""
     if tid in OPERATOR_BY_ID:
         return OPERATOR_BY_ID[tid]
+    if not tid:
+        return ""                            # у нового старшего без входа аккаунта ещё нет
     for s in SENIOR_OPERATORS:
         if int(s.get("telegram_id") or 0) == tid:
             return s["name"]
@@ -390,7 +395,8 @@ async def sync_away(day: str = ""):
         import bizday as _bd
         day = _bd.biz_day()
     out, since = {}, {}
-    for p in await db.fin_people_get():
+    люди = await db.fin_people_get()
+    for p in люди:
         имя = str(p.get("_id") or "")
         if not имя:
             continue
@@ -409,6 +415,8 @@ async def sync_away(day: str = ""):
     if set(AWAY) != было:
         _refilter()
     _mute_away()
+    import op_access
+    await op_access.refresh(люди)            # операторы, заведённые в «Районах», и их вход
 
 
 # Уехавшему бот не пишет ничего — ни о зарплате, ни о штрафах (владелец, 27 дек
@@ -719,7 +727,7 @@ def driver_names(all: bool = False) -> list:
 def operator_names() -> list:
     """Все, кого можно поставить на район: районные и старшие."""
     seen, out = set(), []
-    for n in list(_BASE_OPERATOR.values()) + [s["name"] for s in SENIOR_OPERATORS]:
+    for n in list(_BASE_OPERATOR.values()) + [s["name"] for s in SENIOR_OPERATORS] + list(NEW_OPERATORS):
         if n not in seen:
             seen.add(n); out.append(n)
     return out

@@ -103,9 +103,9 @@ def _token_for(chat_id: int) -> str:
     import config_staff as staff
     if int(chat_id) in {int(v) for v in staff.DRIVER_IDS.values() if v}:
         return os.getenv("DRIVER_BOT_TOKEN", "")
-    оп = {int(x) for x in os.getenv("OPERATOR_IDS", "").replace(" ", "").split(",")
-          if x.isdigit()}
-    if int(chat_id) in оп:
+    import op_access
+    # и тех, кому вход закрыли: чат с ботом операторов у них остался
+    if int(chat_id) in {*op_access.ids(), *op_access.CLOSED}:
         return os.getenv("OPERATOR_BOT_TOKEN", "")
     # Уехал или телефон отвязали — чат с ботом водителя у него остался, и
     # дочистить в нём надо именно теперь (drv_gone.py).

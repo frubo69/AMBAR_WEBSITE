@@ -15,8 +15,10 @@
      снято, снова общий срок (владелец, 30 ноя 2026); та же дата, дата
      раньше (поправка), «за пределами ОАЭ» и заметка напоминание не трогают,
      напоминание не трогает их.
-  E. Настоящий чек-лист (owner_routes.handle_checklist): строка «Визы», её
-     подпись, счёт и цвет — до и после.
+  E. Настоящий чек-лист (owner_routes.handle_checklist): строка сроков, её
+     подпись, счёт и цвет — до и после. С 1 янв 2027 строка зовётся «Сроки» и
+     ведёт в «Районы»: в ней и визы, и документы, и страховки
+     (tools/test_hub_api.py); счёт виз в ней тот же, что у _visas_due.
   F. «Отложить до завтра» на карточке (владелец, 28 ноя 2026): отметка
      visas_later общей ручкой чек-листа убирает строку за эти рабочие сутки,
      остальное и сами визы не трогает, за другие сутки не действует.
@@ -166,14 +168,15 @@ async def main():
     await call(orr.handle_visas_set, "POST", {"name": A, "until": plus(today, 10), "as": "Т"})
     await call(orr.handle_visas_set, "POST", {"name": B, "until": plus(today, 6), "as": "Т"})
     r = await chk()
-    eq("строка «Визы»: двое, не красная, ведёт на страницу виз",
-       (r and r["t"], r and r["n"], r and r["state"], r and r["go"]), ("Визы", 2, "now", "visas"))
+    eq("строка «Сроки»: двое, не красная, ведёт на страницу сроков",
+       (r and r["t"], r and r["n"], r and r["state"], r and r["go"]), ("Сроки · 2", 2, "now", "visas"))
+    eq("те же люди, что у страницы виз", len(await orr._visas_due(today)), 2)
     eq("подпись — оба человека", (A in r["s"], B in r["s"]), (True, True))
     await call(orr.handle_visas_remind, "POST", {"name": A, "days": 7, "as": "Т"})
     r = await chk()
     eq("A отложили до 7 дней (у него 10): в строке один B", (r["n"], A in r["s"], B in r["s"]), (1, False, True))
     await call(orr.handle_visas_remind, "POST", {"name": B, "days": 5, "as": "Т"})
-    eq("B отложили до 5 дней (у него 6): строки «Визы» нет", await chk(), None)
+    eq("B отложили до 5 дней (у него 6): строки «Сроки» нет", await chk(), None)
     await call(orr.handle_visas_set, "POST", {"name": B, "until": plus(today, 3), "as": "Т"})
     r = await chk()
     eq("у B осталось 3 дня — строка вернулась красной", (r["n"], r["state"], B in r["s"]), (1, "late", True))
@@ -184,10 +187,10 @@ async def main():
     print("\nF. «Отложить до завтра» на карточке виз (владелец, 28 ноя 2026)")
     st, full = await call(orr.handle_checklist, "GET", path="/api/owner/checklist")
     было = (len(full["rows"]), full["counts"]["late"])
-    eq("перед этим строка «Визы» есть: двое, красная", (r["n"], r["state"]), (2, "late"))
+    eq("перед этим строка «Сроки» есть: двое, красная", (r["n"], r["state"]), (2, "late"))
     st, r2 = await call(orr.handle_checklist_mark, "POST", {"day": today, "item": "visas_later", "done": True})
     eq("отметка visas_later принята общей ручкой чек-листа", (st, r2.get("ok")), (200, True))
-    eq("строки «Визы» за сегодня нет", await chk(), None)
+    eq("строки «Сроки» за сегодня нет", await chk(), None)
     st, full = await call(orr.handle_checklist, "GET", path="/api/owner/checklist")
     eq("остальные строки на месте, счёт без виз: строк на одну меньше, красных на одну меньше",
        (len(full["rows"]), full["counts"]["late"]), (было[0] - 1, было[1] - 1))

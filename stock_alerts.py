@@ -160,7 +160,8 @@ async def _tell_operators(crit: dict) -> int:
     import config_staff as staff
     from api_server import tg_send
     token = os.getenv("OPERATOR_BOT_TOKEN", "")
-    ids = [int(x) for x in os.getenv("OPERATOR_IDS", "").split(",") if x.strip().isdigit()]
+    import op_access
+    ids = op_access.ids()
     if not token or not ids:
         return 0
     try:

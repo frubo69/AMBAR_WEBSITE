@@ -19,7 +19,7 @@ from customer_card import render_customer_card
 load_dotenv()
 OPERATOR_BOT_TOKEN   = os.getenv("OPERATOR_BOT_TOKEN", "")
 BOT_TOKEN            = os.getenv("BOT_TOKEN", "")
-OPERATOR_IDS         = [int(x.strip()) for x in os.getenv("OPERATOR_IDS","").split(",") if x.strip().isdigit()]
+from op_access import IDS as OPERATOR_IDS                  # один список на процесс: вход выдают и ссылкой
 WEBAPP_URL           = os.getenv("WEBAPP_URL", "")
 # iPad POS for manual phone-in orders (operator/index.html, served by ambar-api)
 OPERATOR_WEBAPP_URL  = os.getenv("OPERATOR_WEBAPP_URL", "https://ambar-delivery.com/operator/")
@@ -1075,7 +1075,25 @@ async def handle_menu(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
 
 
 # ── Start ─────────────────────────────────────────────────────────────────────
+BIND_NO = {"dead": "Ссылка не действует. Попросите новую.",
+           "device": "Это общий планшет. Откройте ссылку на своём телефоне.",
+           "driver": "Этот аккаунт подключён как водитель. Попросите сначала отвязать его."}
+
+
 async def cmd_start(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
+    # Ссылка для входа: /start op_<код>. Раньше отказа — вход она и открывает.
+    args = ctx.args or []
+    if args and str(args[0]).lower().startswith("op_"):
+        import op_access
+        u = update.effective_user
+        name, why = await op_access.bind(str(args[0])[3:], u.id, {"first_name": u.first_name or "", "username": u.username or ""})
+        try: await update.message.delete()
+        except Exception: pass
+        if why:
+            await ctx.bot.send_message(u.id, "⛔ " + BIND_NO[why])
+            return
+        ctx.args = []
+        await ctx.bot.send_message(u.id, f"✅ {name}, доступ открыт.")
     if not is_operator(update.effective_user.id):
         await update.effective_message.reply_text("⛔ Нет доступа."); return
     # Deep link: /start order_<oid> — jump straight to an order card
@@ -2263,6 +2281,8 @@ async def _do_ban(op: int, cid: int, oid: str, reason: str):
 # ── Init ──────────────────────────────────────────────────────────────────────
 async def post_init(app: Application):
     await db.connect()
+    import op_access
+    asyncio.get_running_loop().create_task(op_access.loop())    # кому открыт вход — раз в полминуты
     # Default menu button for the operator bot = the iPad POS. Non-operators who
     # somehow open it hit the app's own auth gate (initData + OPERATOR_IDS).
     try:

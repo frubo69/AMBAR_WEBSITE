@@ -18,7 +18,7 @@ from config_offices import OFFICE_NAMES, OFFICE_CODES
 load_dotenv()
 BOT_TOKEN            = os.getenv("BOT_TOKEN", "")
 OPERATOR_BOT_TOKEN   = os.getenv("OPERATOR_BOT_TOKEN", "")
-OPERATOR_IDS         = [int(x.strip()) for x in os.getenv("OPERATOR_IDS","").split(",") if x.strip().isdigit()]
+from op_access import IDS as OPERATOR_IDS                  # один список на процесс: вход выдают и ссылкой
 WEBAPP_URL           = os.getenv("WEBAPP_URL", "")
 # Имя бота — для ссылок на главное мини-приложение (t.me/<бот>?startapp):
 # узнаётся при старте у самого телеграма, чтобы не расходиться с BotFather.
@@ -565,6 +565,11 @@ async def on_inline(update: Update, ctx: ContextTypes.DEFAULT_TYPE):
     if iq is None:
         return
     uid = iq.from_user.id
+    try:
+        import config_staff
+        await config_staff.sync()                            # кому вход открыт сейчас: выдают и закрывают в «Районах»
+    except Exception as e:                                   # noqa: BLE001
+        log.warning(f"[inline] список операторов не перечитан: {e}")
     if uid not in set(OPERATOR_IDS) | set(MANAGER_IDS) | set(OWNER_IDS):
         # Посторонним карточку не отдаём, но и в тупик не отправляем: кнопка
         # уводит в самого бота по общей ссылке.

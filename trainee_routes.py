@@ -210,45 +210,24 @@ async def handle_meal(request):
     return _json({"ok": True, "trainee": await trainee.card(name)})
 
 
-@require_owner
-async def handle_promote(request):
-    """POST {name, district, car?, month?, as} — ученик стал водителем, с
-    сегодняшнего дня и одним действием:
-
-      • период ученика закрыт сегодняшним днём, обычный открыт с него же
-        (учеником не пробыл и дня — остаётся один обычный период);
-      • роль ученика снята, человек заведён в реестр водителей в district —
-        с этого момента он в районе, в бригаде у оператора и в «Водителях»;
-      • сегодняшняя запись дня перестаёт быть записью ученика: «дома», 40,
-        пока не отметят на смене (выключенный день остаётся без отметки);
-      • car — свободная машина из списка, если выбрали;
-      • ссылка для входа в приложение водителя — как у всех (owner_routes).
-
-    Машина не закрепилась или ссылка не выдалась — повышение уже состоялось:
-    car_error / link пустой, остальное доделывают в «Кто на каком районе»."""
-    try:
-        body = await request.json()
-    except Exception:                                        # noqa: BLE001
-        return _json({"error": "invalid_json"}, 400)
+async def promote(name: str, district: str, car: str, who: str, by: int = 0) -> dict:
+    """Само повышение (handle_promote) — одним путём для «Зарплат» и «Районов».
+    Отказ — {error, status}."""
     import owner_routes as own
-    name = str(body.get("name") or "").strip()[:40]
-    district = str(body.get("district") or "").strip()
-    car = str(body.get("car") or "").strip()
     if district not in OFFICE_IDS:
-        return _json({"error": "unknown_district"}, 400)
+        return {"error": "unknown_district", "status": 400}
     today = trainee.today()
     doc = await _doc(name)
     if not doc or doc.get("role") != trainee.ROLE or not trainee.is_now(doc, today):
-        return _json({"error": "not_trainee"}, 409)
+        return {"error": "not_trainee", "status": 409}
     try:
         await staff.sync(force=True)
     except Exception as e:                                   # noqa: BLE001
         log.warning(f"[trainee] реестр не перечитан: {e}")
     if name in own._roster_names():
-        return _json({"error": "name_taken", "whose": "driver"}, 409)
+        return {"error": "name_taken", "whose": "driver", "status": 409}
     if car and not any(c["_id"] == car for c in await own._fleet()):
-        return _json({"error": "unknown_car"}, 404)
-    who, by = _who(body), request.get("owner_id") or 0
+        return {"error": "unknown_car", "status": 404}
     now = datetime.now(timezone.utc)
     # Периоды: учеником по сегодня, водителем с сегодня.
     work = pay.work_clean(doc.get("work"))
@@ -260,7 +239,7 @@ async def handle_promote(request):
     work = pay.work_clean(work)
     err = pay.work_error(work)
     if err:
-        return _json({"error": err}, 400)
+        return {"error": err, "status": 400}
     # 1. Сегодняшняя запись дня — сначала она: круг записей (trainee.sync)
     #    увидит уже не запись ученика и ничего с ней не сделает.
     row = await db.get_driver_day(today, name) or {}
@@ -301,6 +280,34 @@ async def handle_promote(request):
     await trainee.sync_safe(name)
     log.info(f"[trainee] {name} стал водителем · {OFFICE_CODES.get(district)}"
              + (f" · машина {car}" if out["car"] else "") + f" · {who or '—'}")
+    return out
+
+
+@require_owner
+async def handle_promote(request):
+    """POST {name, district, car?, month?, as} — ученик стал водителем, с
+    сегодняшнего дня и одним действием:
+
+      • период ученика закрыт сегодняшним днём, обычный открыт с него же
+        (учеником не пробыл и дня — остаётся один обычный период);
+      • роль ученика снята, человек заведён в реестр водителей в district —
+        с этого момента он в районе, в бригаде у оператора и в «Водителях»;
+      • сегодняшняя запись дня перестаёт быть записью ученика: «дома», 40,
+        пока не отметят на смене (выключенный день остаётся без отметки);
+      • car — свободная машина из списка, если выбрали;
+      • ссылка для входа в приложение водителя — как у всех (owner_routes).
+
+    Машина не закрепилась или ссылка не выдалась — повышение уже состоялось:
+    car_error / link пустой, остальное доделывают в «Кто на каком районе»."""
+    try:
+        body = await request.json()
+    except Exception:                                        # noqa: BLE001
+        return _json({"error": "invalid_json"}, 400)
+    out = await promote(str(body.get("name") or "").strip()[:40], str(body.get("district") or "").strip(),
+                        str(body.get("car") or "").strip(), _who(body), request.get("owner_id") or 0)
+    if out.get("error"):
+        return _json(out, out.pop("status"))
+    import owner_routes as own
     out["book"] = await _book(_month(body))
     try:
         out["staff"] = await own._staff_payload()

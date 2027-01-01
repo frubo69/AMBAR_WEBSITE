@@ -52,7 +52,29 @@ OFFICE_PHONES = {
 }
 
 
-def _load_phones() -> dict:
+# Номер линии, поменянный в «Районах» (hub_lines, 31 дек 2026): «район:метка» →
+# номер. Лежит поверх .env и стирается вместе с правкой — тогда снова номер из .env.
+LINE_OVER: dict = {}
+
+
+def _load_phones(raw: bool = False) -> dict:
+    """{район: [(метка, номер)]}. raw — как в .env, без правок из «Районов»."""
+    out = _env_phones()
+    if raw or not LINE_OVER:
+        return out
+    for key, num in LINE_OVER.items():
+        oid, _, label = key.partition(":")
+        rows = out.setdefault(oid, [])
+        at = next((i for i, (lbl, _n) in enumerate(rows) if lbl == label), None)
+        if at is None:
+            rows.append((label, num))
+            rows.sort(key=lambda x: x[0])
+        else:
+            rows[at] = (label, num)
+    return out
+
+
+def _env_phones() -> dict:
     raw = os.getenv("AMBAR_OFFICE_PHONES", "").strip()
     if not raw:
         return {k: [(lbl, num) for lbl, num in v if num] for k, v in OFFICE_PHONES.items()}
@@ -109,7 +131,7 @@ def office_name(office_id: str) -> str:
     return OFFICE_NAMES.get(office_id) or LEGACY_OFFICE_NAMES.get(office_id) or (office_id or "—")
 
 
-DEFAULT_OPERATORS = [int(x.strip()) for x in os.getenv("OPERATOR_IDS", "").split(",") if x.strip().isdigit()]
+from op_access import IDS as DEFAULT_OPERATORS      # один список на процесс: вход выдают и ссылкой
 
 # Привязки «офис → оператор» пока НЕТ: каждый оператор видит все офисы, ровно
 # как до появления районов. Когда решим разделять — раскидать здесь.

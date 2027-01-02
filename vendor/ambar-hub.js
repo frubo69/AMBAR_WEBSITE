@@ -348,9 +348,12 @@ function available(r){return !['car','person','phone','item','rent','contract','
 function cleanRoutes(){for(const st of new Set([stack,...Object.values(tabStacks)]))for(let i=st.length-1;i>=1;i--)if(!available(st[i]))st.splice(i,1)}
 /* Запись — на сервере: он проверяет, пишет в журнал и отвечает свежим
    состоянием. Страница меняется только вместе с ним. Не дошло — форма стоит
-   открытой, как была, а повтор едет с тем же op_id и второй раз не пишет. */
+   открытой, как была, а повтор едет с тем же op_id и второй раз не пишет.
+   С записью едут версии того, что нарисовано (drawn), а не свежего состояния:
+   под открытой формой оно уже новое, а человек видит прежнее. Взять свежие —
+   значит молча затереть правку другого. */
 const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');
-let saving=false,attempt=null;
+let saving=false,attempt=null,drawn={};
 function hold(on){
  saving=on;phone.classList.toggle('hb-saving',on);
  if(on&&currentEvent?.isConnected&&currentEvent.matches('button'))currentEvent.setAttribute('aria-busy','true');
@@ -383,7 +386,7 @@ function nowWith(op,a){
 async function write(op,args,o={}){
  if(saving)return;
  if(!navigator.onLine)return flash('OFFLINE');
- const seen=S.ver;
+ const seen=drawn;
  hold(true);
  let r;
  try{r=await call('op',{op,args:await uploadAll(args),seen})}
@@ -2359,7 +2362,7 @@ function carPhotoCompare(a,b){
       const el=$('#hb-'+key);
       value[key]=el.value.trim().replace(/\s+/g,' ');
       if(key==='plate')value[key]=value[key].toUpperCase();
-      const invalid=!value[key]&&!(key==='color'&&c&&!c.color)||key==='plate'&&fleet().some(x=>x!==c&&x.plate.toUpperCase().replace(/\s/g,'')===value[key].replace(/\s/g,''));
+      const invalid=!value[key]&&!(key==='color'&&c&&!c.color)||key==='plate'&&fleet().some(x=>x.id!==c?.id&&x.plate.toUpperCase().replace(/\s/g,'')===value[key].replace(/\s/g,''));
       el.setAttribute('aria-invalid',String(invalid));
       if(invalid)wrong.push(el);
     }
@@ -2835,7 +2838,7 @@ function carPhotoCompare(a,b){
     const form=fields.map(([label,k,n])=>field(label,'hb-r-co-'+k,orig?.[k]||'',k==='phone'?'tel':'text',n)).join('');
     sheet(orig?'Рентакар':'Новый рентакар',form,btn(callback?'Выбрать':orig?'Сохранить':'Добавить',()=>{
       const values=Object.fromEntries(fields.map(([,k])=>[k,get('co-'+k).value.trim()]));
-      if(!values.name||S.rents.some(r=>r!==orig&&r.name.toLowerCase()===values.name.toLowerCase())){if(values.name)flash('Такой рентакар уже есть');return mark(get('co-name'))}
+      if(!values.name||S.rents.some(r=>r.id!==orig?.id&&r.name.toLowerCase()===values.name.toLowerCase())){if(values.name)flash('Такой рентакар уже есть');return mark(get('co-name'))}
       if(values.phone&&!/^\+?[\d\s()–-]+$/.test(values.phone)){flash(REFUSED.bad_phone);return mark(get('co-phone'))}
       if(orig)return fields.some(([,k])=>values[k]!==orig[k])?write('rent.edit',{id:orig.id,...values}):closeModal();
       if(callback){closeModal();callback({...values,id:'new'});return}
@@ -3385,10 +3388,10 @@ const reload=retry=>{
 };
 const typing=()=>phone.contains(document.activeElement)&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
 // Перерисовать на месте: без движения, с той же прокруткой и сообщением внизу.
-// Открыто окно или набирают — подождём, пока закончат.
+// Открыто окно, набирают или правят прямо на странице — подождём, пока закончат.
 function quiet(first){
  if(!shown||!stack.length)return;
- if(modalStack.length||saving||typing()){later=true;return}
+ if(modalStack.length||saving||typing()||cur().p.edit){later=true;return}
  later=false;saveScroll();
  const said=[...flashes.childNodes];
  render(first?'init':'quiet');
@@ -3412,7 +3415,7 @@ phone.addEventListener('click',()=>{
 phone.addEventListener('input',e=>e.target.removeAttribute('aria-invalid'),true);
 // Пока состояния нет, страницы района ждут каркасом; отчёт приходит сам по себе.
 function draw(r){
- used=new Set();delete r.p.loading;
+ used=new Set();drawn=S.ver;delete r.p.loading;
  if(S!==BLANK||r.route==='finance')return pages[r.route](r.p);
  if(r.route==='home'){r.p.loading=!missed;return missed?page('',failed(),{header:'<div class="hb-under"></div>'}):pages.home(r.p)}
  return page('Районы',missed?failed():bones(7))

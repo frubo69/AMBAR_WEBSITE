@@ -188,6 +188,58 @@ return {
     ok('и у кого теперь машина', [flash(), car(await state(), 'car_7').driver], ['Уже поменяли: теперь Игнат', 'Игнат']);
   },
 
+  // Форма открыта, а страница под ней обновилась: чужое не затирать, набранное не терять.
+  async открыто(){
+    const corolla = {id: 'car_4', model: 'Toyota Corolla', color: 'белый', plate: 'M 51410'}, four = async () => { const c = car(await state(), 'car_4'); return [c.plate, c.color]; };
+    ui.show(); await calm(); await open('car', {id: 'car_4'}); await tap('Изменить'); await put('#hb-color', 'синий');
+    ok('пока правим цвет, номер сменил другой', await other('car.edit', {...corolla, plate: 'M 51499'}), 200); await fresh();
+    ok('форма и слова на месте', [val('#hb-plate'), val('#hb-color')], ['M 51410', 'синий']);
+    await tap('Сохранить');
+    ok('чужой номер цел', await four(), ['M 51499', 'белый']);
+    ok('сказано «Уже поменяли», в форме — свежее', [flash(), val('#hb-plate')], ['Уже поменяли', 'M 51499']);
+    await put('#hb-color', 'синий'); await tap('Сохранить');
+    ok('вторая попытка — по свежему', await four(), ['M 51499', 'синий']);
+    await tap('Изменить'); await put('#hb-color', 'чёрный');
+    ok('поменяли не эту машину', await other('car.edit', {id: 'car_7', model: 'Renault Duster', color: 'бежевый', plate: 'T 84108'}), 200); await fresh();
+    field('#hb-color').blur(); await wait(90); await calm();
+    ok('клавиатуру убрали — набранное на месте', val('#hb-color'), 'чёрный');
+    await tap('Сохранить');
+    ok('и записано', await four(), ['M 51499', 'чёрный']);
+    ok('правка закрыта', val('#hb-color'), undefined); await open('garage');
+    ok('и чужая правка на экране', words(view()).includes('T / 84108'), true);
+    // то же в окне
+    ok('завели аппарат', await other('phone.add', {model: 'Honor X7', number: '+971000000555'}), 200); await fresh();
+    const x = async () => (await state()).phones.find(x => x.model === 'Honor X7'), id = (await x()).id, save = () => tap(all(layer(), '.hb-sheetFoot .hb-btn').at(-1));
+    await open('phone', {id}); await tap('Изменить'); await put('#hb-assetNote', 'проба');
+    ok('пока окно открыто, номер сменил другой', await other('phone.edit', {id, model: 'Honor X7', number: '+971000000556', note: ''}), 200); await fresh();
+    ok('окно и слова на месте', [!!layer(), val('#hb-assetNote')], [true, 'проба']);
+    await save();
+    ok('чужой номер цел, и об этом сказано', [(await x()).number.replace(/\D/g, ''), flash()], ['971000000556', 'Уже поменяли']);
+    // запись после обновления — та же, а не «вторая с таким же именем»
+    const r = (await state()).rents[0]; await close(); await open('rent', {id: r.id}); await tap('Изменить'); await put('#hb-r-co-note', 'залог 1 000');
+    ok('другой правит другое', await other('person.area', {id: 'Артём', area: 'B5'}), 200); await fresh(); await save();
+    ok('рентакар сам себе не двойник', [(await state()).rents.find(x => x.id === r.id).note, flash().includes('уже есть')], ['залог 1 000', false]);
+    // запись дошла, ответ нет; пока жмут ещё раз, страница обновилась — это всё та же запись
+    const n = (await state()).items.length; await close(); await open('items'); await go('Добавить', 'Ключи'); await put('#hb-nameField', 'Ключ от склада');
+    net.mode = 'ответ потерян'; await save(); net.mode = '';
+    ok('другой поменял своё', await other('person.area', {id: 'Артём', area: 'B3'}), 200); await fresh(); await save();
+    const ids = posts('item.add').map(c => c[2].op_id);
+    ok('повтор после обновления — с тем же номером, второй вещи нет', [ids.length, ids[0] === ids[1], (await state()).items.length], [2, true, n + 1]);
+  },
+
+  // Мир сцены: у «M 51410» цвет не записан.
+  async без_цвета(){
+    const four = async () => { const c = car(await state(), 'car_4'); return [c.plate, c.color]; };
+    ui.show(); await calm(); await open('car', {id: 'car_4'}); await tap('Изменить');
+    ok('цвета нет — поле пустое', [val('#hb-plate'), val('#hb-color')], ['M 51410', '']);
+    await put('#hb-plate', 'M 51411'); await tap('Сохранить');
+    ok('номер сменили, о цвете не спросили', [await four(), flash().includes('Проверьте поле')], [['M 51411', ''], false]);
+    await tap('Изменить'); await put('#hb-color', 'белый'); await tap('Сохранить');
+    ok('вписали', await four(), ['M 51411', 'белый']);
+    const k = posts('car.edit').length; await tap('Изменить'); await put('#hb-color', ''); await tap('Сохранить');
+    ok('записанный — пустым не отправить', [posts('car.edit').length, field('#hb-color').getAttribute('aria-invalid')], [k, 'true']);
+  },
+
   async назад(){
     ui.show(); await calm(); await go('Машины', 'Все машины');
     scroll().scrollTop = 140; await tap(button('40218'));

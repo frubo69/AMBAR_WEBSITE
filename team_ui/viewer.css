@@ -1,0 +1,130 @@
+
+/* ── фото во весь экран (viewer.js) ──
+   Места, размеры и доли темноты — телеграма на айфоне. Кнопка гаснет сама, своей прозрачностью: у стекла внутри гаснущего
+   блока пропадает размытие. --pv-on — насколько видны кнопки, пока снимок тянут; ездит всё это из viewer.js. */
+#amt .pvStage{--low:calc(max(0px,var(--team-bottom) - 14px) + 54px);position:absolute;inset:0;z-index:24;overflow:hidden;isolation:isolate}
+#amt .pvViewer,#amt .pvShade{position:absolute;inset:0}
+#amt .pvViewer{
+ --pv-top:calc(var(--team-top) + var(--top-gap));--pv-low:max(0px,calc(var(--team-bottom) - 14px));--pv-rail:0px;
+ overflow:hidden;color:#fff;outline:none;cursor:default;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none
+}
+#amt .pvViewer.hasRail{--pv-rail:52px}
+#amt .pvShade{background:#000}
+#amt#amt#amt .isEarly>:not(.pvShade,.pvDeck){display:none}
+
+/* Снимки листает сама прокрутка: между ними сорок точек, один снимок тоже отпружинивает. */
+#amt .pvDeck{
+ position:absolute;inset:0 -20px;display:flex;overflow-x:scroll;overflow-y:hidden;overscroll-behavior:contain;
+ scroll-snap-type:x mandatory;scrollbar-width:none;touch-action:pan-x
+}
+#amt .pvDeck::-webkit-scrollbar,#amt .pvBox::-webkit-scrollbar,#amt .pvWords::-webkit-scrollbar{display:none}
+#amt .pvDeck>div{position:relative;flex:0 0 100%;scroll-snap-align:start;scroll-snap-stop:always}
+#amt .pvDeck.isLone::after{content:"";flex:0 0 1px}
+#amt .pvDeck.isHeld{overflow-x:hidden}
+#amt .pvDeck.isHeld{scroll-snap-type:none}
+#amt .pvSlide{position:absolute;inset:0 20px}
+#amt .pvBox{position:absolute;inset:0;overflow:hidden;scrollbar-width:none}
+#amt .pvBox.isRolled{overflow:auto;touch-action:pan-x pan-y}
+#amt .pvFrame{position:absolute}
+#amt .pvFrame>*{position:absolute;left:0;top:0;display:block;max-width:none;max-height:none;border-radius:0;pointer-events:none;-webkit-user-drag:none}
+#amt .pvStill{object-fit:cover;transform-origin:0 0}
+#amt .pvFull{width:100%;height:100%}
+#amt .pvSlide:not(.isReady) .pvFull{visibility:hidden}
+#amt .pvSlide:not(.isReady,.isFailed)::after{
+ content:"";position:absolute;left:calc(50% - 15px);top:calc(50% - 15px);width:30px;height:30px;border-radius:50%;
+ border:2px solid #ffffff4d;border-top-color:#fff;animation:pvWait .2s .4s backwards,pvLoad .8s linear infinite
+}
+#amt#amt .pvRetry{position:absolute;left:50%;top:50%;translate:-50% -50%;height:44px;min-height:0;padding:0 20px;border-radius:22px;color:#fff;font-size:16px}
+/* Копия снимка летит в самом чате, а на его месте в пузыре пока пусто. */
+#amt .pvTwin{position:absolute;z-index:0;overflow:hidden;pointer-events:none}
+#amt .pvTwin:not(.isOut){visibility:hidden}
+#amt .personLibrary .shBody{position:relative}
+/* В карточке человека просмотр стоит над её шапкой: «Назад» и «Править» остаются под ним. */
+#amt .shOver{display:contents}
+#amt .pvTwin>*{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
+#amt#amt .pvAway>:is(img,canvas),#amt#amt .pvGone>time{visibility:hidden}
+
+/* Темнота у краёв. */
+#amt .pvEdge{
+ --tone:rgb(0 0 0/0),rgb(0 0 0/.007) 9px,rgb(0 0 0/.017) 19px,rgb(0 0 0/.039) 30px,rgb(0 0 0/.078) 39px,rgb(0 0 0/.147) 49px,rgb(0 0 0/.26) 59px,
+  rgb(0 0 0/.364) 68px,rgb(0 0 0/.477) 79px,rgb(0 0 0/.555) 89px,rgb(0 0 0/.598) 98px,rgb(0 0 0/.633) 108px,rgb(0 0 0/.65) 120px;
+ position:absolute;left:0;right:0;top:0;height:calc(var(--pv-top) + 122px);opacity:calc(var(--pv-on,1)*.5);background:linear-gradient(to top,var(--tone));pointer-events:none
+}
+#amt .pvLow{top:auto;bottom:0;height:calc(var(--pv-low) + 124px + var(--pv-rail) + var(--pv-text,0px) + var(--pv-roll,0px));background:linear-gradient(to bottom,var(--tone))}
+#amt .pvLow.isDeep{opacity:var(--pv-on,1)}
+
+#amt .pvGlass{background:var(--pane-night);box-shadow:var(--rim-night);-webkit-backdrop-filter:var(--pane-look);backdrop-filter:var(--pane-look)}
+#amt#amt .pvViewer :is(.pvTop>*,.pvFoot>*,.pvPrev,.pvNext,.pvWords,.pvRail){opacity:var(--pv-on,1)}
+#amt#amt .pvKey{place-items:center;flex:none;width:44px;height:44px;min-width:0;min-height:0;padding:0;border-radius:50%;color:#fff;pointer-events:auto}
+#amt#amt .pvKey:not([hidden]){display:grid}
+#amt#amt .pvViewer :is(.pvKey,.pvPill):active{transform:none;background:var(--pane-night-held)}
+#amt .pvKey>svg{display:block}
+#amt .pvSign-back{translate:-1px 0;stroke-width:2.1}
+#amt .pvSign-more{stroke-width:3.6}
+
+#amt .pvTop{
+ position:absolute;left:0;right:0;top:var(--pv-top);display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;justify-items:center;
+ padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));pointer-events:none
+}
+#amt#amt .pvPill{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:178px;max-width:100%;height:44px;min-height:0;padding:0 14px;
+ border-radius:22px;color:#fff;text-align:center;letter-spacing:normal;pointer-events:auto
+}
+#amt .pvPill>*{display:block;max-width:100%}
+#amt .pvPill>b{font-size:17px;font-weight:600;line-height:19px;letter-spacing:-.43px}
+#amt .pvPill>small{font-size:12px;font-weight:400;line-height:14px;color:#ffffff80}
+#amt .pvTag{
+ position:absolute;left:50%;top:calc(var(--pv-top) + 55px);height:24px;padding:0 12px;border-radius:12px;font-size:12px;font-weight:600;line-height:24px;
+ white-space:nowrap;transform:translateX(-50%);opacity:0;transition:opacity .2s linear;pointer-events:none
+}
+#amt .pvTag.isOn{opacity:var(--pv-on,1)}
+
+#amt .pvFoot{position:absolute;left:0;right:0;bottom:calc(var(--pv-low) + 8px);display:flex;justify-content:space-between;padding:0 26px;pointer-events:none}
+#amt .pvErase{margin-left:auto}
+#amt#amt .pvViewer :is(.pvPrev,.pvNext){position:absolute;top:calc(50% - 22px);display:none}
+#amt .pvPrev{left:16px}
+#amt .pvNext{right:16px}
+@media(hover:hover) and (pointer:fine){#amt#amt .pvViewer :is(.pvPrev,.pvNext):not([hidden]){display:grid}}
+
+/* Лента альбома: каждый снимок ставит viewer.js, он же ведёт её вслед за листанием. */
+#amt .pvRail{position:absolute;left:0;right:0;bottom:calc(var(--pv-low) + 68px);height:30px;touch-action:none}
+#amt .pvRail::after{content:"";position:absolute;inset:-9px 0}
+#amt#amt .pvRail>button{position:absolute;left:0;top:0;width:15px;height:30px;min-width:0;min-height:0;padding:0;border-radius:2px;overflow:hidden;background:#ffffff1a}
+#amt .pvRail.isRolling>button{transition:translate .4s cubic-bezier(.25,.45,.1,1.05),width .4s cubic-bezier(.25,.45,.1,1.05)}
+#amt .pvRail :is(img,canvas){position:absolute;left:50%;top:0;width:auto;min-width:100%;max-width:none;height:30px;object-fit:cover;transform:translateX(-50%);pointer-events:none;-webkit-user-drag:none}
+
+/* Подпись. Длинная видна началом, поднимается пальцем почти до шапки и тает под кнопками. */
+#amt .pvWords{position:absolute;left:0;right:0;bottom:calc(var(--pv-low) + 54px + var(--pv-rail));font-size:17px;line-height:22px;letter-spacing:-.43px;pointer-events:none}
+#amt .pvWords>p{margin:0;padding:8px 16px 22px;white-space:pre-wrap;overflow-wrap:anywhere}
+#amt .pvWords>p:empty{display:none}
+#amt .pvWords>.isOld{position:absolute;left:0;right:0;bottom:0}
+#amt .pvWords.isLong{
+ --fade:calc(90px + var(--pv-rail));
+ top:74px;bottom:14px;display:flex;flex-direction:column;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:none;
+ -webkit-mask-image:linear-gradient(to top,transparent,rgb(0 0 0/.05) calc(var(--fade)*.2),rgb(0 0 0/.16) calc(var(--fade)*.35),rgb(0 0 0/.38) calc(var(--fade)*.5),rgb(0 0 0/.64) calc(var(--fade)*.65),rgb(0 0 0/.85) calc(var(--fade)*.8),#000 var(--fade));
+ mask-image:linear-gradient(to top,transparent,rgb(0 0 0/.05) calc(var(--fade)*.2),rgb(0 0 0/.16) calc(var(--fade)*.35),rgb(0 0 0/.38) calc(var(--fade)*.5),rgb(0 0 0/.64) calc(var(--fade)*.65),rgb(0 0 0/.85) calc(var(--fade)*.8),#000 var(--fade))
+}
+#amt .pvWords.isLong::before{content:"";flex:0 0 calc(100% - 150px - var(--pv-low) - var(--pv-rail))}
+#amt .pvWords.isLong>p:not(.isOld){flex:none;padding-bottom:calc(62px + var(--pv-low) + var(--pv-rail));pointer-events:auto}
+#amt .pvWords.isLong>.isOld{bottom:calc(40px + var(--pv-low) + var(--pv-rail))}
+
+#amt .pvNote{
+ position:absolute;left:50%;bottom:calc(var(--pv-low) + 66px + var(--pv-rail) + var(--pv-text,0px));width:max-content;max-width:min(420px,100% - 40px);padding:11px 18px;
+ border-radius:22px;font-size:15px;line-height:20px;text-align:center;transform:translateX(-50%);opacity:0;transition:opacity .2s linear;pointer-events:none
+}
+#amt .pvNote.isOn{opacity:1}
+
+/* Нажали на снимок — остаётся он один: верх уходит за верхний край, низ — за нижний. */
+#amt#amt .pvViewer.isBare :is(.pvTop>*,.pvFoot>*,.pvPrev,.pvNext,.pvWords,.pvRail,.pvTag,.pvEdge){opacity:0}
+#amt .isBare :is(.pvTop>*,.pvTag){translate:0 calc(-54px - var(--pv-top))}
+#amt .isBare :is(.pvFoot>*,.pvWords,.pvRail){translate:0 54px}
+#amt .isBare.hasRail :is(.pvFoot>*,.pvWords,.pvRail){translate:0 106px}
+/* На лежащем телефоне место — снимку: ни ленты, ни подписи. */
+@media(max-height:490px){
+ #amt .pvViewer.hasRail{--pv-rail:0px}
+ #amt .pvViewer{--pv-text:0px!important}
+ #amt .pvRail,#amt .pvWords{display:none}
+}
+@keyframes pvLoad{to{transform:rotate(1turn)}}
+@keyframes pvWait{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){#amt .pvRail.isRolling>button,#amt .pvTag,#amt .pvNote{transition:none}#amt .pvSlide::after{animation:none!important}}

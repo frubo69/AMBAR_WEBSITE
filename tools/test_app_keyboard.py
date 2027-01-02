@@ -243,7 +243,7 @@ def договор(eq, т):
        [(len(ч), ч[8], ч[9], ч[11], ч[14]) for ч in части if ч[8] == ".007"], [(16, ".007", "1", "0", "var(--lifted,0)"), (16, ".007", "var(--share,1)", "0", "var(--lifted,0)")])
     if all(os.path.exists(os.path.join(КОРЕНЬ, п)) for п in ПРИЛОЖЕНИЕ.values()):
         слои, мост, экран = (читать(ПРИЛОЖЕНИЕ[k]) for k in ("слои", "мост", "экран"))
-        eq("А3 приложение читает ровно их", [x in слои for x in ("matrix.m31 - 0.007", "share = matrix.m32", "rest = matrix.m34 * 1_000_000", "lifted = matrix.m43 * 1_000_000")], [True] * 4)
+        eq("А3 приложение читает ровно их — и тогда, когда чат под открытым фото уменьшен", [x in слои for x in ("matrix.m31 / matrix.m11 - 0.007", "share = matrix.m32 / matrix.m11", "rest = matrix.m34 * 1_000_000", "lifted = matrix.m43 * 1_000_000")], [True] * 4)
         eq("А4 приложение называет метку kb, а страница её ищет", (bool(re.search(r"caps:\s*\[[^\]]*'kb'[^\]]*\]", мост)), "app.caps.includes('kb')" in т["клавиатура"], "caps?.includes?.('kb')" in т["связка"]), (True, True, True))
         eq("А5 слова страницы приложению знакомы", [f'data["{x}"]' in экран for x in ("forms", "under", "hold", "own")], [True] * 4)
         eq("А6 слова приложения страницам — те же три", ([f'"{x}"' in экран for x in ("h", "ms", "curve", "at", "still")], [f"d.{x}" in т["клавиатура"] for x in ("h", "ms", "curve", "at", "still")]), ([True] * 5, [True] * 5))

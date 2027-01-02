@@ -183,11 +183,16 @@
      if(!isNext)announce('Не удалось воспроизвести видеосообщение')
    }
  }
- // Плеер сообщает о каждой перемене: пауза — с чего бы она ни началась — видна и на самом кружке.
+ // Плеер сообщает о каждой перемене: пауза — с чего бы она ни началась — видна и на самом кружке. Доиграв, айфон останавливает ролик
+ // чуть раньше, чем говорит о конце, и знак мелькнул бы. Конца так и нет — значит, остановили нажатием, на последнем миге.
  function syncRound(){
    const it=live
    if(!it?.isOn)return
-   const isOff=film.paused&&!film.ended&&film.currentTime<filmLong()-.1,note=noteOf(it)
+   const isStill=film.paused&&!film.ended,isLast=film.currentTime>=filmLong()-.1
+   clearTimeout(it.doubt)
+   if(!isStill)it.isHalted=false
+   else if(isLast&&!it.isHalted)it.doubt=setTimeout(()=>{if(live===it){it.isHalted=true;syncRound()}},200)
+   const isOff=isStill&&(!isLast||it.isHalted),note=noteOf(it)
    it.dim.to=isOff?1:0;it.go.to=isOff&&!it.held?1:0
    if(note){
      note.closest('.bub').classList.toggle('isPaused',isOff)

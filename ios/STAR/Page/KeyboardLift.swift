@@ -36,9 +36,8 @@ final class KeyboardLift {
         func go(_ key: String, _ from: Double) -> CAAnimation {
             switch curve {
             case .sent: return Self.go(key, from, 0.3, Self.rise)
-            case .came: return Self.go(key, from, 0.4, Self.glide)
             case .line: return Self.go(key, from, 0.1, CAMediaTimingFunction(name: .easeInEaseOut))
-            case .fold:
+            case .came, .fold:
                 let move = Self.spring.move(key, from, 0)
                 move.isAdditive = true
                 return move
@@ -74,9 +73,9 @@ final class KeyboardLift {
             turn = Int(((matrix.m33 - 1) * 1000).rounded())
         }
 
-        /// Своё летит из поля: вбок быстрее, чем вверх. Чужое проступает на месте, а везёт его лента.
+        /// Своё летит из поля: вбок быстрее, чем вверх. Чужое поднимает лента, а проступает оно той же пружиной, что едет.
         func ride(_ layer: CALayer, _ curve: Push.Curve) {
-            guard curve == .sent else { return layer.fade(1, 0.2, from: 0) }
+            guard curve == .sent else { return layer.go("opacity", 1, Push.spring, from: 0) }
             layer.add(Push.go("position.x", x, 0.3, Push.glide), forKey: "letter-x")
             layer.add(Push.go("position.y", y, 0.3, Push.rise), forKey: "letter-y")
         }
@@ -152,11 +151,12 @@ final class KeyboardLift {
         let rest: Double
         let push: Push?
 
-        /// `matrix3d(1,0,0,0, 0,1,0,0, .007,доля,подъём ленты,было ÷ миллион, 0,0,подъём ÷ миллион,1)`
+        /// `matrix3d(1,0,0,0, 0,1,0,0, .007,доля,подъём ленты,было ÷ миллион, 0,0,подъём ÷ миллион,1)`. Под открытым фото чат
+        /// стоит глубже: матрица умножена на его размер, и первые две ячейки — тоже.
         init?(_ matrix: CATransform3D) {
-            guard abs(matrix.m31 - 0.007) < 0.000_01 else { return nil }
+            guard matrix.m11 > 0, abs(matrix.m31 / matrix.m11 - 0.007) < 0.000_01 else { return nil }
             lifted = matrix.m43 * 1_000_000
-            share = matrix.m32
+            share = matrix.m32 / matrix.m11
             rest = matrix.m34 * 1_000_000
             push = Push(matrix.m33)
         }

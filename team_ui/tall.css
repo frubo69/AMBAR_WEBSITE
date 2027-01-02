@@ -1,5 +1,6 @@
 /* ── высокая карточка (team_ui/tall.js) ── */
 #amt .tallSheet{position:absolute;inset:0;z-index:11;overflow:clip}
+#amt .tallSheet.isOver{z-index:25}
 #amt .tallShade{position:absolute;inset:0;background:#00000040}
 #amt .tallBehind{transform-origin:50% 0;border-radius:38px;overflow:clip}
 #amt#amt .tallCard{position:absolute;inset:calc(var(--team-top) + 2px) 0 0;display:block;padding:0;border-radius:38px 38px 0 0;overflow:clip}

@@ -6,23 +6,13 @@
  let menuExit=''                // чем меню закрывают: от этого зависит, как сообщение вернётся
  const canHoist='popover' in HTMLElement.prototype
 
- // Пружины телеграма отрезками с обычными кривыми: такую ведёт сам айфон, 120 раз в секунду, даже когда страница занята.
- // Отрезок: в какой доле срока кончается, докуда к этому мигу дошло, кривая.
+ // Чем меню раскрывается: отрезки — как в stages (adapter.js).
  const SPRINGS={
    lift:[[.5002,1.0212,[.234,.073,.308,1.063]],[1,1,[.24,.076,.303,1.074]]],
    pop:[[.3624,1.0652,[.25,.042,.4,1.039]],[.7248,.9957,[.25,.042,.4,1.039]],[1,1,[.247,0,.501,.84]]],
    hop:[[.2148,1.2079,[.275,.012,.507,1.02]],[.4295,.9568,[.275,.012,.507,1.02]],[.6443,1.009,[.275,.012,.507,1.02]],[1,1,[.363,.39,.206,1.662]]]
  }
- function spring(kind,pose){
-   let offset=0,way=0
-   const frames=SPRINGS[kind].map(([to,next,curve])=>{
-     const frame={...pose(way),offset,easing:'cubic-bezier('+curve+')'}
-     offset=to;way=next
-     return frame
-   })
-   return [...frames,{...pose(1),offset:1}]
- }
- const bounce=(el,kind,ms,pose,extra)=>motion(el,spring(kind,pose),ms,{easing:'linear',...extra})
+ const bounce=(el,kind,ms,pose,extra)=>motion(el,stages(SPRINGS[kind],pose),ms,{easing:'linear',...extra})
  const soft=(el,frames,ms=200,extra)=>motion(el,frames,ms,{easing:'ease-in-out',...extra})
  const CLEAR=[{opacity:0},{opacity:1}]
 
@@ -342,13 +332,14 @@
    Object.assign(twin.style,{left:box.left-base.left+'px',top:y+'px',width:box.width+'px',height:tall+'px'})
    Object.assign(opt.style,{left:box.right-base.left-7-opt.offsetWidth+'px',top:y+tall+8+'px'})
    scene.append(twin);row.style.visibility='hidden'
+   scene.finish=()=>{scene.remove();row.style.visibility=''}
    const it={scene,opt,strip:document.createElement('i'),isOpen:true,shut}
    // Меню вырастает из нижнего края ряда и туда же уходит.
    const edge=()=>-8-opt.offsetHeight/2
    function shut(act){
      if(!it.isOpen)return
      it.isOpen=false
-     const end=()=>{scene.remove();row.style.visibility='';if(act!=='find')row.focus({preventScroll:true})}
+     const end=()=>{scene.finish();if(act!=='find')row.focus({preventScroll:true})}
      if(act==='find'){end();return pick(act)}
      if(act)pick(act)
      if(reduced()||!row.isConnected)return end()

@@ -250,6 +250,7 @@
    let rid
    try{rid=await roomWith(key)}finally{busy=false}
    if(relay!==it||!db.rooms.some(r=>r.id===rid))return
+   gallery.dismiss({isAway:true})
    const isMoved=it.load===haul                                     // меняли получателя: в прежнем чате плашки больше нет
    if(rid===id){haul=it.load;nonce='';closeOverlay();dropPick();renderRef();fit();remember();return}
    if(isMoved)haul=null

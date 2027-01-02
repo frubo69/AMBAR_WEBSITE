@@ -35,7 +35,11 @@
 #amt .room>:is(footer,.batch,.tsBottom){position:relative;z-index:2}
 #amt .room>.feed:has(>.textArriving){z-index:3}
 /* Рассыпается то, что удалили, прямо над лентой: под затемнением и под полем, как и сама лента. */
-#amt .room>.dissolveLayer{z-index:0}
+#amt .roomAir>.dissolveLayer{z-index:0}
+/* Всё, что ненадолго встаёт над перепиской, — пыль, летящее фото, «Отмена», — встаёт сюда. Вставить что-нибудь прямо в окно чата
+   браузеру стоит пересчёта всего чата: шестьдесят миллисекунд, четыре кадра как раз в начале движения. */
+#amt .roomAir{position:absolute;inset:0;pointer-events:none}
+#amt .roomAir>:is(.undoNote,.eraseMenu){pointer-events:auto}
 #amt .room>:is(header,.pinBar,.batchHead,.tsTop){position:relative;z-index:4}
 #amt .room::part(up),#amt .room::part(haze),#amt .room::part(down){display:none;position:absolute;left:0;right:0;pointer-events:none}
 #amt .room:has(>.feed):not(.tsList)::part(up),#amt .room:has(>.feed):not(.tsList)::part(haze),#amt .room:has(>.feed):not(.tsList)::part(down){display:block}
@@ -100,9 +104,6 @@
  z-index:4;top:-60px;height:calc(var(--up) + 11px + var(--veil));background:var(--murk);-webkit-backdrop-filter:var(--haze);backdrop-filter:var(--haze);
  -webkit-mask-image:linear-gradient(to top,transparent,#000 20px);mask-image:linear-gradient(to top,transparent,#000 20px)
 }
-/* Кнопка «вниз» висит над самой перепиской, где затемнения нет: стекло под ней темнее, стрелка видна и на светлом снимке. */
-#amt#amt .room>.toBottom{--pane:#1d1c21a8;--pane-held:#35343bc0}
-#amt#amt .room[data-wallpaper$="-day"]>.toBottom{--pane:#ffffffd0;--pane-held:#ffffff}
 /* Снимок — в край пузыря, как в телеграме: вместо рамки линия в точку. Подпись и время — под ним в одну строку, без подписи
    время лежит на самом снимке. --a…--d — углы пузыря по часовой стрелке, у снимка они на точку меньше. */
 #amt .bub.snap{--a:16px;--b:16px;--c:16px;--d:16px}

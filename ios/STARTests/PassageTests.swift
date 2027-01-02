@@ -349,6 +349,9 @@ struct PushTests {
         layer.transform = flat(0.005, Double(role.rawValue), 1 + Double(turn) / 1000, by / 1e5)
     }
 
+    /// Пружина списков телеграма: без перелёта, видимая часть — четыре десятых секунды.
+    private func isSoft(_ move: CASpringAnimation) -> Bool { move.mass == 1 && abs(move.stiffness - 555) < 1 && abs(move.damping - 47.12) < 0.01 }
+
     /// Все движения слоя: что едет, откуда и куда.
     private func moves(_ layer: CALayer) -> [String: [Double]] {
         Dictionary((layer.animationKeys() ?? []).compactMap { key in
@@ -382,7 +385,8 @@ struct PushTests {
         raise(51, .sent, 1)                                                  // та же подпись — тот же подъём
         #expect(told.count == 1)
         raise(-20, .came, 2)                                                 // прежний ещё едет: складываются
-        #expect(list.layer.animationKeys() == ["push-1", "push-2"] && list.layer.animation(forKey: "push-2")?.duration == 0.4 && told.count == 2)
+        let came = try #require(list.layer.animation(forKey: "push-2") as? CASpringAnimation)
+        #expect(list.layer.animationKeys() == ["push-1", "push-2"] && isSoft(came) && came.isAdditive && told.count == 2)
     }
 
     @Test func `первое в пустом чате летит одно: ленте ехать некуда, а запись знает, что пора`() {
@@ -393,7 +397,7 @@ struct PushTests {
         #expect(list.layer.animationKeys() == nil && told == 1)
     }
 
-    @Test func `своё летит из поля, чужое проступает на месте`() {
+    @Test func `своё летит из поля, чужое проступает на месте`() throws {
         let own = CALayer(), other = CALayer(), late = CALayer()
         [own, other, late].forEach(list.layer.addSublayer)
         ready()
@@ -403,6 +407,23 @@ struct PushTests {
         #expect(moves(own) == ["position.x": [-153, 0], "position.y": [198, 0]] && other.animationKeys() == nil)
         raise(40, .came, 2)
         #expect(moves(other) == ["opacity": [0, 1]] && own.animationKeys()?.count == 2)
+        let shows = try #require(other.animation(forKey: "opacity") as? CASpringAnimation)
+        #expect(isSoft(shows))                                               // той же пружиной, что едет
+    }
+
+    /// Пока открыто фото, лента стоит чуть глубже: её матрица умножена на размер.
+    @Test func `чат под открытым фото поднимается и едет так же`() throws {
+        let deep = CATransform3DMakeScale(0.94, 0.94, 1)
+        feed.transform = CATransform3DConcat(flat(0.007, 0.5, 1), deep)
+        lift.find()
+        feed.transform = CATransform3DConcat(flat(0.007, 0.5, code(51, .came, 1)), deep)
+        page.layoutIfNeeded()
+        #expect(moves(list.layer) == ["bounds.origin.y": [-51, 0]])
+        let ride = CABasicAnimation(keyPath: "position.y")
+        ride.duration = 0.25
+        lift.move(to: 300, with: ride)
+        let moved = try #require(feed.animation(forKey: "kb-1") as? CABasicAnimation), from = try #require(moved.fromValue as? Double)
+        #expect(abs(from - 150) < 0.01)                                      // своя доля пути — половина
     }
 
     @Test func `слой сообщения пришёл позже подписи ленты, но тем же кадром — едет вместе с ней`() {

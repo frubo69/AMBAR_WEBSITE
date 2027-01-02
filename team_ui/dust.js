@@ -5,7 +5,7 @@
 const DUST={
  cell:1,most:160000,                       // пылинка — одна точка; на очень большом сообщении крупнее, чтобы их было не больше
  life:2.85,                                // секунд до последней искры
- slide:400,ease:'cubic-bezier(.38,.7,.125,1)',   // как смыкаются соседи
+ slide:400,   // за сколько смыкаются соседи: той же пружиной, что встаёт пришедшее
  lead:.23,                                 // пока сообщение из меню летело домой, пыль под ним уже шла
  air:{n:64,side:240,top:60},               // поле ветра: сколько клеток, сколько точек в стороне, самый быстрый
  far:1800                                  // выше этого сообщение не рассыпается, а гаснет
@@ -115,7 +115,7 @@ function dustShift(rows,tops){
 
 // Сцена — всё, что касается видеокарты. Живёт в отдельном потоке: страница может задуматься, а пыль не замрёт. Ей говорят: size —
 // какой холст, put — поставить снимок, go — рассыпать, stop — бросить всё. Она отвечает: shown — снимок уже на экране, gone —
-// последняя искра погасла, none — рисовать нечем.
+// последняя искра погасла, none — рисовать нечем, lost — видеокарту у неё забрали.
 function dustStage(canvas,tell){
  const gl=canvas.getContext('webgl2',{antialias:false,depth:false,stencil:false}),program=gl?.createProgram()
  for(const [kind,text] of gl?[[gl.VERTEX_SHADER,DUST_MOVE],[gl.FRAGMENT_SHADER,DUST_INK]]:[]){
@@ -124,7 +124,7 @@ function dustStage(canvas,tell){
  }
  gl?.linkProgram(program)
  if(!gl?.getProgramParameter(program,gl.LINK_STATUS))return void tell({none:true})
- canvas.addEventListener('webglcontextlost',()=>tell({none:true}),{once:true})
+ canvas.addEventListener('webglcontextlost',()=>tell({lost:true}),{once:true})
  const at=Object.fromEntries(['View','At','Size','Grid','Luck','Cell','Scale','Time','Shot','Air'].map(name=>[name,gl.getUniformLocation(program,'u'+name)]))
  const texture=wrap=>{
   const t=gl.createTexture()
@@ -180,12 +180,13 @@ function dustStage(canvas,tell){
 }
 
 function wireDissolve({signal,reduced}){
- let stage=null,layer=null,count=0
+ let stage=null,layer=null,count=0,wait=0
  const runs=new Map()                                              // что сейчас рассыпается, по номерам
- signal.addEventListener('abort',()=>{stop();stage?.end();stage=null},{once:true})
- document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()},{signal})
- // Готовим заранее — когда спрашивают, удалять ли.
+ signal.addEventListener('abort',()=>{clearTimeout(wait);stop();stage?.end();stage=null},{once:true})
+ document.addEventListener('visibilitychange',()=>document.hidden?stop():soon(),{signal})
  function warm(){if(!stage&&!signal.aborted&&!reduced())stage=build(true)}
+ // Готовим заранее, когда чат уже стоит: собеседник удаляет без предупреждения, а сцена собирается не мгновенно.
+ function soon(){clearTimeout(wait);if(!stage)wait=setTimeout(()=>{if(!document.hidden)warm()},1200)}
  function build(isFar){
   const canvas=document.createElement('canvas'),it={canvas,isFar}
   const hear=m=>{
@@ -193,6 +194,7 @@ function wireDissolve({signal,reduced}){
    const run=runs.get(m.shown||m.gone)
    if(m.shown)run&&uncover(run)
    else if(m.gone)run&&forget(run)
+   else if(m.lost){stop();it.end();stage=null;soon()}                // приложение долго пролежало свёрнутым: соберём сцену заново
    else refuse()
   }
   // Не вышло в отдельном потоке — пробуем в самой странице; не вышло и тут — снимки просто гаснут.
@@ -255,7 +257,7 @@ function wireDissolve({signal,reduced}){
   for(const [row,by] of dustShift(feed.querySelectorAll('.line[data-mid],.day'),tops)){
    const {top,height}=row.getBoundingClientRect()
    if(Math.abs(by)>.5&&Math.min(top,top+by)<frame.bottom&&Math.max(top,top+by)+height>frame.top)
-    whenSeen(row.animate([{transform:'translateY('+by+'px)'},{transform:'none'}],{duration:DUST.slide,easing:DUST.ease}))
+    whenSeen(row.animate(settle(k=>({transform:'translateY('+by*(1-k)+'px)'})),{duration:DUST.slide}))
   }
   const blank=feed.querySelector('.blank')
   if(blank)whenSeen(blank.animate([{opacity:0},{opacity:1}],{duration:200,delay:250,fill:'backwards',easing:'ease-out'}))
@@ -273,7 +275,8 @@ function wireDissolve({signal,reduced}){
  }
  // Слой — ровно над лентой. Ленту листают, а пыль висит, где висела: в телеграме так же.
  function seat(feed,frame){
-  const room=feed.parentElement,box=room.getBoundingClientRect()
+  const room=feed.parentElement.querySelector(':scope>.roomAir'),box=room.getBoundingClientRect()
+  for(const a of layer?.getAnimations()||[])a.cancel()
   if(!layer){
    layer=document.createElement('div')
    layer.className='dissolveLayer';layer.inert=true;layer.setAttribute('aria-hidden','true')
@@ -323,5 +326,10 @@ function wireDissolve({signal,reduced}){
   for(const run of runs.values())uncover(run)
   runs.clear();stage?.say({stop:true});layer?.remove();layer=null
  }
- return {capture,play,stop,warm}
+ // Удаление отменили: сообщение снова стоит, и пыль от него гаснет, не долетев.
+ function melt(){
+  const it=layer
+  it?.animate([{opacity:1},{opacity:0}],{duration:200,easing:'ease-out',fill:'both'}).finished.then(()=>{if(layer===it)stop()},()=>{})
+ }
+ return {capture,play,stop,warm,soon,melt}
 }

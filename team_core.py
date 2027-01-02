@@ -43,6 +43,7 @@ SEARCH_PAGE = 40
 ONLINE_MS = 35_000
 ACTIVITY_MS = 6_000
 DRAFT_MS = 30 * 60 * 1000            # столько живёт вложение, которое так и не отправили
+BACK_MS = 12_000                     # столько удалённое у всех ещё можно вернуть: «Отмена» висит пять секунд, остальное — на связь
 MAX_ALBUM = 10                       # фотографий в одном альбоме
 FOLDER_TTL = 7 * 24 * 60 * 60 * 1000
 MAX_FOLDERS = 30
@@ -117,6 +118,7 @@ def _x():
 
 
 _W = asyncio.Lock()                  # запись — по одной
+_BACK: dict = {}                     # только что удалённое у всех: номер → кто удалил, докуда ждём, каким оно было
 
 # Что о человеке знает team_routes. Ставит setup(): core звонков не импортирует.
 ACTIVE = lambda key: False           # работает ли сейчас                      # noqa: E731
@@ -888,22 +890,60 @@ async def _drop_file(fx: "Fx", fid):
     if not f:
         return
     await x.team_files.delete_one({"_id": fid})
-    if not await x.team_files.find_one({"blob": f["blob"]}, {"_id": 1}):
+    if f["blob"] not in _kept() and not await x.team_files.find_one({"blob": f["blob"]}, {"_id": 1}):
         fx.unlink.append(f["blob"])
 
 
-async def _redact(fx: "Fx", room: dict, m: dict):
+async def _redact(fx: "Fx", who: Who, room: dict, m: dict):
+    """Стереть у всех. Подлинник ещё BACK_MS лежит в памяти, а байты вложения — на диске: человек может передумать."""
     if m.get("deleted"):
         return
-    x, mid = _x(), m["_id"]
+    x, mid, pins = _x(), m["_id"], room.get("pins") or []
+    file = await x.team_files.find_one({"_id": m["file"]}) if m.get("file") else None
+    _BACK[mid] = {"by": who.id, "till": now() + BACK_MS, "m": m, "file": file, "pin": pins.index(mid) if mid in pins else None}
+    fx.back = True
     await x.team_messages.update_one({"_id": mid}, {
         "$set": {"deleted": True, "text": "", "s": "", "edited": False, "reply": None,
                  "forwarded": False, "re": []}, "$unset": {"file": "", "card": "", "album": "", "heard": ""}})
-    if mid in (room.get("pins") or []):
-        room["pins"] = [p for p in room["pins"] if p != mid]
+    if mid in pins:
+        room["pins"] = [p for p in pins if p != mid]
         await _save(room, "pins")
-    await _drop_file(fx, m.get("file"))
+    if file:
+        await x.team_files.delete_one({"_id": file["_id"]})
     await _changed(room, mid)
+
+
+async def _bring_back(fx: "Fx", who: Who, r: dict, me: dict, ids):
+    """Вернуть то, что сам только что удалил у всех, — каким оно было: с вложением, реакциями и закрепом."""
+    # Повтор после обрыва: уже вернулось — не ошибка.
+    items = [m for m in await _picked(r, me, ids) if m.get("deleted")]
+    kept = [_BACK.get(m["_id"]) for m in items]
+    need(all(k and k["by"] == who.id and k["till"] > now() for k in kept), 409, "Вернуть уже нельзя")
+    x = _x()
+    for k in reversed(kept):                                 # закрепы встают по своим местам с конца
+        m, file, pins = k["m"], k["file"], list(r.get("pins") or [])
+        if file:
+            await x.team_files.insert_one(file)
+            fx.voice |= file.get("asr") == "queued"
+        await x.team_messages.update_one({"_id": m["_id"]}, {"$set": {n: v for n, v in m.items() if n != "_id"}})
+        del _BACK[m["_id"]]
+        if k["pin"] is not None and len(pins) < 10:
+            r["pins"] = pins[:k["pin"]] + [m["_id"]] + pins[k["pin"]:]
+            await _save(r, "pins")
+        await _changed(r, m["_id"])
+
+
+def _kept() -> set:
+    """Байты, которые ждут, не передумает ли человек."""
+    return {k["file"]["blob"] for k in _BACK.values() if k["file"]}
+
+
+async def let_go() -> list:
+    """Срок вернуть вышел — забыть. → байты, которые больше никому не нужны."""
+    async with _W:
+        late = [mid for mid, k in _BACK.items() if k["till"] <= now()]
+        blobs = {k["file"]["blob"] for k in map(_BACK.pop, late) if k["file"]} - _kept()
+        return [b for b in blobs if not await _x().team_files.find_one({"blob": b}, {"_id": 1})]
 
 
 async def _picked(room: dict, me: dict, ids) -> list:
@@ -1269,7 +1309,7 @@ async def _preview_invite(who: Who, rid) -> dict:
 # ── команда со страницы ──────────────────────────────────────────────────────
 class Fx:
     """Что сделать после записи: кого разбудить, что стереть с диска."""
-    __slots__ = ("touch", "news", "invited", "unlink", "voice")
+    __slots__ = ("touch", "news", "invited", "unlink", "voice", "back")
 
     def __init__(self):
         self.touch: set = set()      # у кого изменилась картина
@@ -1277,6 +1317,7 @@ class Fx:
         self.invited: list = []      # (чат, кого позвали)
         self.unlink: list = []       # байты, которые больше никому не нужны
         self.voice = False           # появилось голосовое для расшифровки
+        self.back = False            # удалили у всех: через BACK_MS зайти за тем, что уже не вернут (let_go)
 
     def room(self, r: dict):
         self.touch.update(m["u"] for m in r["members"])
@@ -1463,7 +1504,10 @@ async def _act(fx: Fx, who: Who, op: str, p: dict) -> dict:
         items = await _picked(r, me, p.get("ids") if op == "deleteMany" else [p.get("id")])
         need(all(m["author"] == who.id for m in items), 403, "Можно удалить только свои сообщения")
         for m in items:
-            await _redact(fx, r, m)
+            await _redact(fx, who, r, m)
+        fx.room(r)
+    elif op == "undelete":
+        await _bring_back(fx, who, r, me, p.get("ids"))
         fx.room(r)
     elif op == "deleteMine":
         await _forget(r, me, p.get("ids"))
@@ -1578,7 +1622,7 @@ async def sweep() -> list:
 
 
 async def known_blobs(blobs: list) -> set:
-    return {f["blob"] async for f in _x().team_files.find({"blob": {"$in": blobs}}, {"blob": 1})}
+    return _kept() | {f["blob"] async for f in _x().team_files.find({"blob": {"$in": blobs}}, {"blob": 1})}
 
 
 # ── расшифровка голосовых ────────────────────────────────────────────────────

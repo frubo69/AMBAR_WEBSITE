@@ -59,6 +59,10 @@
    row.toggleAttribute('data-busy',true)
    try{await run()}finally{row.removeAttribute('data-busy')}
  }
+ // Фото во весь экран (viewer.js): листаются по порядку, как в переписке.
+ const pictures=()=>groups.media.filter(m=>type(m.file)==='image').reverse().map(m=>({
+   id:m.id,file:m.file,name:authorName(m.author),ts:m.ts,caption:m.text||'',album:m.album&&m.author+' '+m.album
+ }))
  let held=null                  // открытое меню ряда
  if(rowMenu)holdRows(body,'.paperRow',(row,scale,pid)=>{
    const [act,key]=row.dataset.shared.split(':'),m=byId.get(+key)

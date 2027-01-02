@@ -339,8 +339,16 @@ def _unlink(blobs):
             p.unlink(missing_ok=True)
 
 
+async def _let_go():
+    """Удалённое у всех ждёт «Отмены». Не дождалось — стираем и с диска."""
+    await asyncio.sleep(tc.BACK_MS / 1000 + 0.05)
+    _unlink(await tc.let_go())
+
+
 def _after(fx: tc.Fx):
     _unlink(fx.unlink)
+    if fx.back:
+        _spawn(_let_go())
     if fx.voice and _VOICE["wake"]:
         _VOICE["wake"].set()
     _poke(fx.touch)
@@ -535,6 +543,7 @@ async def _voice_loop():
 # ── уборка ───────────────────────────────────────────────────────────────────
 async def _sweep():
     _unlink(await tc.sweep())
+    _unlink(await tc.let_go())
     edge = time.time() - 2 * 3600
     old = [p for p in tf.DIR.iterdir() if p.is_file() and p.stat().st_mtime < edge]
     for p in old:

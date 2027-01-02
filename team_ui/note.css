@@ -24,7 +24,7 @@
  color:#fff;background:var(--note-fill);box-shadow:var(--rim-night),0 4px 16px #0000002e;
  -webkit-backdrop-filter:var(--note-look);backdrop-filter:var(--note-look)
 }
-#amt#amt :is(.room[data-wallpaper$="-day"]>.undoNote,.layout.inside:not(:has(>.groupProfile),:has(~:is(.profileScreen,.callProfile)))>main[data-wallpaper$="-day"]~.note){
+#amt#amt :is(.room[data-wallpaper$="-day"] .undoNote,.layout.inside:not(:has(>.groupProfile),:has(~:is(.profileScreen,.callProfile)))>main[data-wallpaper$="-day"]~.note){
  color:#1c2536;background:var(--note-fill-day);box-shadow:var(--rim-day),0 4px 16px #25488624;
  -webkit-backdrop-filter:var(--note-look-day);backdrop-filter:var(--note-look-day)
 }
@@ -35,7 +35,7 @@
 #amt :is(.undoNote,.roomUndo)>svg{flex:none;width:24px;height:24px;margin-right:12px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #amt :is(.undoNote,.roomUndo)>span{flex:1;letter-spacing:normal}
 #amt :is(.undoNote,.roomUndo) button{min-height:44px;padding:0 10px;color:#74b8ff;font-size:17px}
-#amt .room[data-wallpaper$="-day"]>.undoNote button{color:#0079e6}
+#amt .room[data-wallpaper$="-day"] .undoNote button{color:#0079e6}
 @container amteam (max-height:510px){
  #amt#amt .inbox:not(.archived) .roomUndo{min-height:36px;padding:0;background:#28282b}
  #amt#amt .inbox:not(.archived) .roomUndo button{min-height:36px;font-size:13px}

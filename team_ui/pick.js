@@ -211,43 +211,71 @@
  }
  // Сообщение рассыпается сразу, не дожидаясь сервера. Не удалось — вернётся.
  const localRemovals=new Set()
+ // Рассыпается то, что уходит целиком. Из альбома удалили один снимок — остальные просто складываются заново.
+ const dustOf=(ids,held)=>dissolve.capture($('.feed'),ids.filter(mid=>albumIds(mid).every(key=>ids.includes(key))),held)
  async function erase(ids,held){
-   const dust=dissolve.capture($('.feed'),ids,held)
+   const rid=id,dust=dustOf(ids,held),letFiles=holdFiles(ids)
    for(const mid of ids)localRemovals.add(mid)
    clearPick();paint();dissolve.play(dust)
-   try{await act(ids.length>1?'deleteMany':'delete',ids.length>1?{ids}:{id:ids[0]})}
+   const gone=whenFree().then(()=>act(ids.length>1?'deleteMany':'delete',ids.length>1?{ids}:{id:ids[0]}))
+   // Передумать можно и тут, хотя стёрто уже у всех: подлинники сервер держит ещё несколько секунд (team_core, BACK_MS).
+   const offer=offerBack(ERASED,erasedText(ids.length),()=>gone.then(()=>bringBack(rid,ids),()=>{}).finally(letFiles),letFiles)
+   let isGone=false
+   try{isGone=!!await gone}
    finally{
      for(const mid of ids)localRemovals.delete(mid)
      if(!destroyed)letBack()
+     if(!isGone&&undo===offer)dropUndo()
    }
  }
- // Сообщения вернулись: соседи расступаются, а они проступают на своих местах.
- function letBack(){
+ async function bringBack(rid,ids){
+   const keys=ids.map(mid=>rid+' '+mid)
+   for(const key of keys)withheld.add(key)      // пока сервер отвечает, лента стоит: вернутся все разом
+   try{await whenFree();await act('undelete',{room:rid,ids})}
+   catch(e){if(!destroyed)fail(e)}
+   finally{for(const key of keys)withheld.delete(key);if(!destroyed){if(id===rid)letBack();refreshList()}}
+ }
+ // Пока висит «Отмена», картинки удалённого остаются у нас: вернётся оно сразу с ними, а не с пустым местом. → отпустить.
+ const heldFiles=new Set()
+ function holdFiles(ids){
+   const files=ids.map(mid=>msg(mid)?.file?.id).filter(Boolean)
+   for(const key of files)heldFiles.add(key)
+   return ()=>{for(const key of files)heldFiles.delete(key)}
+ }
+ // Чат занят другим действием — наше подождёт, а не пропадёт.
+ const whenFree=async()=>{for(let i=0;i<60&&(busy||sending)&&!destroyed;i++)await new Promise(go=>setTimeout(go,50))}
+ // Сообщения вернулись: соседи расступаются, а они проступают на своих местах. draw — чем перерисовать ленту.
+ let isBack=false
+ function letBack(draw=paint){
    const feed=$('.feed'),rows=()=>$$('.line[data-mid],.day',feed),key=row=>row.dataset.mid||row.textContent
    if(!feed)return
    const was=new Map(rows().map(row=>[key(row),row.getBoundingClientRect().top])),tall=root.clientHeight
-   paint()
+   isBack=true
+   try{draw()}finally{isBack=false}
+   if(rows().some(row=>row.dataset.mid&&!was.has(key(row))))dissolve.melt()
    for(const row of rows()){
      const {top,bottom}=row.getBoundingClientRect(),from=was.get(key(row))
      if(from===undefined){if(bottom>0&&top<tall)motion(row,CLEAR,200,{easing:'linear'})}
-     else if(Math.abs(from-top)>.5&&Math.min(from,top)<tall&&Math.max(from,top)+bottom-top>0)motion(row,[{transform:'translateY('+(from-top)+'px)'},{transform:'none'}],400,{easing:CALM})
+     else if(Math.abs(from-top)>.5&&Math.min(from,top)<tall&&Math.max(from,top)+bottom-top>0)motion(row,stages(SETTLE,k=>({transform:'translateY('+(from-top)*(1-k)+'px)'})),400,{easing:'linear'})
    }
  }
+ const ERASED='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 6.6h14.8M9.3 6.4V5.1c0-.8.6-1.4 1.4-1.4h2.6c.8 0 1.4.6 1.4 1.4v1.3M6.1 6.8l.9 11.9c.1.9.8 1.6 1.7 1.6h6.6c.9 0 1.6-.7 1.7-1.6l.9-11.9M10 10.3l.3 6.3M14 10.3l-.3 6.3"/></svg>'
+ const erasedText=n=>n+' '+({one:'сообщение удалено',few:'сообщения удалены'}[new Intl.PluralRules('ru').select(n)]||'сообщений удалено')
  // У себя — тоже сразу, а сервер узнаёт через пять секунд: пока висит «Отмена», всё ещё можно вернуть.
  const withheld=new Set()                      // «чат сообщение»
  function eraseMine(ids,held){
-   const rid=id,keys=ids.map(mid=>rid+' '+mid),dust=dissolve.capture($('.feed'),ids,held),n=ids.length
+   const rid=id,keys=ids.map(mid=>rid+' '+mid),dust=dustOf(ids,held),letFiles=holdFiles(ids)
    for(const key of keys)withheld.add(key)
-   const back=()=>{for(const key of keys)withheld.delete(key);if(!destroyed){letBack();refreshList()}}
+   const back=()=>{letFiles();for(const key of keys)withheld.delete(key);if(!destroyed){letBack();refreshList()}}
    clearPick();paint();refreshList();dissolve.play(dust)
-   offerBack('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.6 6.6h14.8M9.3 6.4V5.1c0-.8.6-1.4 1.4-1.4h2.6c.8 0 1.4.6 1.4 1.4v1.3M6.1 6.8l.9 11.9c.1.9.8 1.6 1.7 1.6h6.6c.9 0 1.6-.7 1.7-1.6l.9-11.9M10 10.3l.3 6.3M14 10.3l-.3 6.3"/></svg>',
-     n+' '+({one:'сообщение удалено',few:'сообщения удалены'}[new Intl.PluralRules('ru').select(n)]||'сообщений удалено'),back,
-     async()=>{try{await service.act({op:'deleteMine',room:rid,ids})}catch(e){back();if(!destroyed)fail(e)}})
+   offerBack(ERASED,erasedText(ids.length),back,
+     async()=>{letFiles();try{await service.act({op:'deleteMine',room:rid,ids})}catch(e){back();if(!destroyed)fail(e)}})
  }
 
- // ── корзина ──
- // Кнопка сжимается в точку, и из точки вырастает меню; левый нижний угол у них общий. Раскрытие — четыре пружины, у ширины,
- // высоты и середины свои; обратно — доли пути по кадрам: к концу середина отстаёт от размеров, и плашка уходит каплей.
+ // ── меню из кнопки ──
+ // Кнопка сжимается в точку, и из точки вырастает меню; угол у них общий — тот, у которого стоит кнопка. Раскрытие — четыре
+ // пружины, у ширины, высоты и середины свои; обратно — доли пути по кадрам: к концу середина отстаёт от размеров, и плашка
+ // уходит каплей.
  const ERASE={
    ms:500,dot:33,w:[.0182,.79,-.0071],h:[.0304,.91,-.0108],x:[.0176,.8,-.0097],y:[.0197,.62,-.0208],
    back:{at:[0,17,37,67,92,117,133,150,167,183,200,217,233,250,267,283,317],
@@ -258,24 +286,25 @@
  }
  // Сколько пути осталось пружине: w — частота, z — затухание, v — скорость в начале.
  const sway=(t,[w,z,v])=>{if(t<=0)return 1;const d=w*Math.sqrt(1-z*z);return Math.exp(-z*w*t)*(Math.cos(d*t)+(v+z*w)/d*Math.sin(d*t))}
- let erasing=null
  // Кадр плашки: середина, размеры и насколько она уже не капля (0 — овал, 1 — скруглённые углы), offset — в какой доле срока.
  const plateAt=({x,y,w,h},k,offset)=>({offset,left:x-w/2+'px',top:y-h/2+'px',width:w+'px',height:h+'px',
    borderRadius:blend(w/2,Math.min(30,w/2),k)+'px / '+blend(h/2,Math.min(30,h/2),k)+'px'})
- function openErase(rows){
-   const main=$('main'),key=$('.batch [data-action=eraseMany]'),scene=document.createElement('section'),base=main.getBoundingClientRect(),box=key.getBoundingClientRect()
-   if(modal||!box.width)return
-   haptic('light');gestures.reset()
-   scene.className='msgMenu eraseMenu'+((main.dataset.wallpaper||'').endsWith('-day')?' mmDay':'')
-   for(const [name,value] of [['role','dialog'],['aria-modal','true'],['aria-label','Удалить']])scene.setAttribute(name,value)
-   scene.innerHTML='<div class="pkPlate mmGlass"><div class="mmRows"><i class="mmMark"></i>'+rows+'</div></div>'+pickIcon('trash')
-   main.append(scene)
+ // stage — над чем раскрывается, sign — значок кнопки, isOn — меню ещё открыто.
+ function growMenu({key,stage,label,sign,rows,isDay=false,isOn}){
+   const scene=document.createElement('section'),base=stage.getBoundingClientRect(),box=key.getBoundingClientRect()
+   haptic('light')
+   scene.className='msgMenu eraseMenu'+(isDay?' mmDay':'')
+   for(const [name,value] of [['role','dialog'],['aria-modal','true'],['aria-label',label]])scene.setAttribute(name,value)
+   scene.innerHTML='<div class="pkPlate mmGlass"><div class="mmRows"><i class="mmMark"></i>'+rows+'</div></div>'+sign
+   stage.append(scene)
    const plate=$('.pkPlate',scene),opt=$('.mmRows',scene),mark=scene.lastElementChild
    const from={x:box.left-base.left+box.width/2,y:box.top-base.top+box.height/2,w:box.width,h:box.height},W=opt.offsetWidth,H=opt.offsetHeight
-   const to={x:from.x-from.w/2+W/2,y:from.y+from.h/2-H/2,w:W,h:H},dot={x:from.x+3.8,y:from.y-2.5,w:14,h:14}
+   const right=from.x<base.width/2?1:-1,down=from.y<base.height/2?1:-1               // куда растёт
+   const to={x:from.x+right*(W-from.w)/2,y:from.y+down*(H-from.h)/2,w:W,h:H},dot={x:from.x+right*3.8,y:from.y+down*2.5,w:14,h:14}
    Object.assign(plate.style,plateAt(to,1));Object.assign(mark.style,{left:from.x-20+'px',top:from.y-20+'px'})
-   const it=erasing={scene,opt,strip:document.createElement('i'),plate,mark,key,from,to}
-   modal='erase';key.style.visibility='hidden'
+   const it={scene,opt,strip:document.createElement('i'),plate,mark,key,stage,from,to}
+   scene.finish=()=>{scene.remove();key.style.visibility=''}
+   key.style.visibility='hidden'
    const frames=[],step=1000/60
    for(let t=0;t<=ERASE.ms;t+=step){
      const k=Math.min(1,t/ERASE.dot),part=(name,a,b)=>t<ERASE.dot?blend(from[name],dot[name],k):b-(b-a)*sway(t-ERASE.dot,ERASE[name])
@@ -285,19 +314,17 @@
    motion(plate,[...frames,plateAt(to,1,1)],ERASE.ms,{easing:'linear'})
    motion(opt,[{opacity:0,filter:'blur(10px)',scale:1.1},{opacity:0,filter:'blur(10px)',scale:1.1,offset:.12},{opacity:.6,filter:'blur(6px)',scale:1.08,offset:.25},{opacity:1,filter:'blur(0px)',scale:1.02,offset:.45},{opacity:1,filter:'blur(0px)',scale:1}],ERASE.ms,{easing:'linear'})
    motion(mark,[{opacity:1,filter:'blur(0px)',scale:1},{opacity:0,filter:'blur(4px)',scale:.4}],50,{easing:'linear',fill:'forwards'})
-   wireMenu(it,()=>erasing===it)
-   scene.addEventListener('click',e=>{if(!e.target.closest('.pkPlate')){e.stopPropagation();closeOverlay()}})
+   wireMenu(it,()=>isOn(it))
    $('.mmRow',opt).focus({preventScroll:true})
+   return it
  }
- // Зовёт closeOverlay. Передумали — меню стекает обратно в корзину; выбрали — просто гаснет: кнопки уже уходят.
- function shutErase(){
-   const it=erasing
-   if(!it)return
-   erasing=null;it.scene.inert=true
-   const {scene,plate,opt,mark,key,from}=it,done=()=>{scene.remove();key.style.visibility=''}
+ // Передумали — меню стекает обратно в кнопку; выбрали (isDone) — просто гаснет.
+ function foldMenu(it){
+   it.scene.inert=true
+   const {scene,plate,opt,mark,key,stage,from}=it,done=scene.finish
    if(reduced()||!key.isConnected)return done()
    if(it.isDone)return void soft(scene,[{opacity:1},{opacity:0}],200,{fill:'forwards'}).finished.then(done,done)
-   const base=$('main').getBoundingClientRect(),now=plate.getBoundingClientRect(),is={x:now.left-base.left+now.width/2,y:now.top-base.top+now.height/2,w:now.width,h:now.height},{at,...ways}=ERASE.back,ms=at.at(-1)
+   const base=stage.getBoundingClientRect(),now=plate.getBoundingClientRect(),is={x:now.left-base.left+now.width/2,y:now.top-base.top+now.height/2,w:now.width,h:now.height},{at,...ways}=ERASE.back,ms=at.at(-1)
    const words=pickLook(opt,['opacity','filter','scale'])
    for(const el of [plate,opt,mark])for(const a of el.getAnimations())a.cancel()
    const frames=at.map((t,i)=>{
@@ -307,6 +334,37 @@
    motion(opt,[words,{opacity:.5,filter:'blur(4px)',scale:1.04,offset:.13},{opacity:0,filter:'blur(9px)',scale:1.08,offset:.33},{opacity:0,filter:'blur(9px)',scale:1.08}],ms,{easing:'linear',fill:'forwards'})
    motion(mark,[{opacity:0,filter:'blur(6px)'},{opacity:0,filter:'blur(6px)',offset:.26},{opacity:.5,filter:'blur(3px)',offset:.48},{opacity:1,filter:'blur(0px)',offset:.76},{opacity:1,filter:'blur(0px)'}],ms,{easing:'linear',fill:'forwards'})
    motion(plate,frames,ms,{easing:'linear',fill:'forwards'}).finished.then(done,done)
+ }
+ // Корзина выбранного. Закрывает её closeOverlay.
+ let erasing=null
+ function openErase(rows){
+   const main=$('main'),key=$('.batch [data-action=eraseMany]')
+   if(modal||!key.offsetWidth)return
+   gestures.reset();modal='erase'
+   erasing=growMenu({key,stage:$('.roomAir'),label:'Удалить',sign:pickIcon('trash'),rows,isDay:(main.dataset.wallpaper||'').endsWith('-day'),isOn:it=>erasing===it})
+   erasing.scene.addEventListener('click',e=>{if(!e.target.closest('.pkPlate')){e.stopPropagation();closeOverlay()}})
+ }
+ function shutErase(){
+   const it=erasing
+   erasing=null
+   if(it)foldMenu(it)
+ }
+ // Меню кнопки в просмотре фото: он один на чат и на карточку человека, поэтому своё меню закрывает сам. pick — что выбрали.
+ function keyMenu({pick,...plan}){
+   const it=growMenu({...plan,isOn:me=>me.isOpen})
+   it.isOpen=true
+   it.shut=act=>{
+     if(!it.isOpen)return
+     it.isOpen=false;it.isDone=!!act
+     foldMenu(it)
+     if(act)pick(act)
+   }
+   it.scene.addEventListener('click',e=>{
+     e.stopPropagation()
+     const row=e.target.closest('[data-row]')
+     if(row||!e.target.closest('.pkPlate'))it.shut(row?.dataset.row)
+   })
+   return it
  }
 
  // ── поделиться ──
@@ -333,16 +391,17 @@
  }
 
  // ── плашка с «Отмена» ──
- // Сделано уже сейчас, а сервер узнаёт через пять секунд: back — вернуть как было, done — сказать ему. Без back — просто сообщить.
+ // Сделано уже сейчас, и пять секунд это можно отменить: back — вернуть как было, done — сказать серверу, когда срок вышел.
+ // Без back — просто сообщить.
  let undo=null
  function offerBack(glyph,text,back,done){
    flushUndo()
    const note=document.createElement('div')
    note.className='undoNote';note.setAttribute('role','status')
    note.innerHTML=glyph+'<span>'+text+'</span>'+(back?btn('undoBack','Отмена','Отмена'):'')
-   $('main').append(note)
+   $(gallery.active()?'.pvStage':'.roomAir').append(note)
    for(const [frames,ms] of [[CLEAR,300],[[{scale:.96},{scale:1}],500]])motion(note,frames,ms,{easing:CALM})
-   undo={note,back,done,timer:setTimeout(flushUndo,5000)}
+   return undo={note,back,done,timer:setTimeout(flushUndo,5000)}
  }
  function dropUndo(){
    const job=undo

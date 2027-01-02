@@ -6,9 +6,10 @@
  // kind — под каким именем её закрывает closeOverlay; come, easing — как поднимается; deep — насколько сужается раздел под ней;
  // fill — наполнить до подъёма; shut — карточка закрывается, вернёт, что убрать, когда она уедет.
  function openTall({kind,label,look,html,come=500,easing=CALM,deep=32,fill,shut}){
-   closeOverlay();gestures.reset()
-   const el=document.createElement('div')
-   el.className='tallSheet'
+   const photo=gallery.active()&&$('.pvStage'),el=document.createElement('div')     // над открытым фото: оно остаётся под листом
+   photo?photo.inert=true:closeOverlay()
+   gestures.reset()
+   el.className='tallSheet'+(photo?' isOver':'')
    el.innerHTML='<i class="tallShade"></i><section class="tallCard '+look+'" role="dialog" aria-modal="true" aria-label="'+label+'">'+html+'</section>'
    const card=$('.tallCard',el)
    $('.layout').after(el)

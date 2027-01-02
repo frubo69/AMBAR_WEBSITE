@@ -15,6 +15,7 @@
   Ж. поиск; З. файлы (размер снимка едет вместе с ним); И. голосовые (каждое сведено к одной громкости) и расшифровка;
   П. видеосообщения («кружки»): приняты с любой камеры, кадр не больше 480 точек, расшифрованы;
   Р. альбомы: от двух до десяти фото одной отправкой, повтор, обрыв, пересылка, удаление;
+  Т. «Отмена» после «Удалить у всех»: возвращается всё, каким было, пока не вышел срок;
   К. живые обновления и «в сети»; Л. сообщение бота закрытому приложению;
   М. страница получает только то, что изменилось; Н. в журнале нет переписки;
   О. порчи: каждая ломает одно правило сервера. Испорченный файл лежит в своей папке
@@ -323,7 +324,7 @@ def чел(d, кто):
 async def мир():
     """Чистая база и настоящее приложение. → закрывалка."""
     db._db = AsyncMongoMockClient()["ambar_team"]
-    for x in (tc._PEOPLE, tc._IDS, tc._PRES, tc._TAIL, tc._VER, tr._DIRTY, tr._WAITING, cr._PEERS, cr._BY_KEY, cr._LAST_SEEN,
+    for x in (tc._PEOPLE, tc._IDS, tc._PRES, tc._TAIL, tc._VER, tc._BACK, tr._DIRTY, tr._WAITING, cr._PEERS, cr._BY_KEY, cr._LAST_SEEN,
               cr._STAR_SEEN, БОТ, СТЁРТО, ОТВЕТЫ):
         x.clear()
     ЖУРНАЛ.строки.clear()
@@ -334,6 +335,7 @@ async def мир():
     tmp = tempfile.TemporaryDirectory()
     tf.DIR = Path(tmp.name) / "team_private"
     tr.NOTICE_AFTER = 0.05
+    tc.BACK_MS = 60                             # сколько ждём «Отмены»: настоящий срок — в части Т
     app = api_server.build_app()
     app.on_startup.clear(); app.on_cleanup.clear(); app.on_shutdown.clear()
     api_server._rate_limited = lambda *a, **k: False
@@ -916,11 +918,18 @@ async def файлы():
     eq("переслано один раз, с пометкой, без следа источника", (len(к), к[0]["forwarded"], к[0]["file"]["id"] != f["id"], g in json.dumps(к)), (1, True, True, False))
     eq("получатель открывает свою копию, но не исходный файл", ((await скачай("лев", к[0]["file"]["id"]))[1] == _png(), (await скачай("лев", f["id"]))[0]), (True, 404))
     await дело("артём", "delete", room=g, id=m["id"])
+    await тихо()                                 # срок вернуть вышел, за байтами зашли
     eq("удалили исходное — копия жива", ((await скачай("олеся", f["id"]))[0], (await скачай("лев", к[0]["file"]["id"]))[0]), (404, 200))
     лежит = lambda: sorted(p.name for p in tf.DIR.iterdir())
     было = len(лежит())
     await дело("олеся", "delete", room=d, id=к[0]["id"])
+    await тихо()
     eq("удалили последнюю — байтов на диске нет", было - len(лежит()), 1)
+    своя = await чат("артём", "group", name="На час", users=[ид("олеся")])
+    await файл("артём", своя, "черновик.txt")
+    было = len(лежит())
+    await дело("артём", "leave", room=своя)
+    eq("вышел из группы — неотправленное стёрто", было - len(лежит()), 1)
     eq("каталог наружу не раздаётся",
        [(await КЛ[0].get(п)).status for п in ("/team_private/", "/team_private/" + (лежит() or ["x"])[0])], [404, 404])
     настоящее, tc.now = tc.now, lambda: int(time.time() * 1000) + 40 * 60_000
@@ -1445,8 +1454,134 @@ async def журнал():
        [w for w in ("Привет", "Секретный", "ёлка", "заметка", "Смена", "спам", "после шести", "Тёма", "смотри кружок") if w in строки], [])
 
 
+async def отмена():
+    """Удалил у всех и передумал: несколько секунд подлинник ещё цел."""
+    раздел("Т. «Отмена» после «Удалить у всех»")
+    лежит = lambda: len(list(tf.DIR.iterdir()))
+    звали, сдвиг, часы, настоящая, срок = [], [0], tc.now, tr._let_go, tc.BACK_MS
+
+    async def позже():
+        звали.append(1)
+
+    async def стоит(кто, r):
+        к = await комната(кто, r)
+        return [{**m} for m in к["messages"] or []], [p["id"] for p in к["pins"] or []]
+
+    def пора():                                  # срок вышел, и за байтами зашли
+        сдвиг[0] += tc.BACK_MS + 1
+    tr._let_go, tc.now, tc.BACK_MS = позже, lambda: часы() + сдвиг[0], 12_000
+    try:
+        d = await чат("артём", "direct", user=ид("олеся"))
+        a = await пишу("олеся", d, "Первое")
+        b = await пишу("артём", d, "Второе", reply=a["id"])
+        c = await пишу("артём", d, "Третье")
+        await дело("артём", "edit", room=d, id=b["id"], text="Второе, поправил")
+        await дело("олеся", "react", room=d, id=b["id"], emoji="❤️", active=True)
+        for m in (a, b, c):
+            await дело("олеся", "pin", room=d, id=m["id"], active=True)
+        у_неё, у_него = await стоит("олеся", d), await стоит("артём", d)
+        await дело("артём", "delete", room=d, id=b["id"])
+        eq("удалил — за удалённым зайдут, когда выйдет срок", len(звали), 1)
+        eq("вернуть может только тот, кто удалил", (await код("олеся", "undelete", room=d, ids=[b["id"]]), (await стоит("олеся", d))[1]), (409, [i for i in у_неё[1] if i != b["id"]]))
+        eq("вернул", await код("артём", "undelete", room=d, ids=[b["id"]]), 200)
+        eq("у собеседника всё, как было: слова, «изменено», ответ, реакция, закреп на своём месте", await стоит("олеся", d), у_неё)
+        eq("и у него самого", await стоит("артём", d), у_него)
+        eq("повтор — не ошибка, и ничего не меняет", (await код("артём", "undelete", room=d, ids=[b["id"]]), await стоит("олеся", d) == у_неё), (200, True))
+        n = (await комната("олеся", d))["unread"]
+        await дело("артём", "deleteMany", room=d, ids=[b["id"], c["id"]])
+        пусто = (await комната("олеся", d))["unread"]
+        await дело("артём", "undelete", room=d, ids=[b["id"], c["id"]])
+        eq("несколько сразу: вернулись все, закрепы по порядку, непрочитанное снова числится",
+           (await стоит("олеся", d) == у_неё, n - пусто, (await комната("олеся", d))["unread"] == n), (True, 2, True))
+        await дело("артём", "delete", room=d, id=c["id"])
+        пора()
+        eq("срок вышел — вернуть нельзя", (await код("артём", "undelete", room=d, ids=[c["id"]]), (await комната("олеся", d))["messages"][-1]["deleted"]), (409, True))
+        e = await пишу("артём", d, "Четвёртое")
+        await дело("артём", "delete", room=d, id=e["id"])
+        eq("одно вернуть можно, а другое уже нет — не возвращаем ни одного",
+           (await код("артём", "undelete", room=d, ids=[c["id"], e["id"]]), [m["deleted"] for m in (await комната("артём", d))["messages"][-2:]]), (409, [True, True]))
+        чужой = await чат("денис", "direct", user=ид("лев"))
+        eq("из другого чата и не участнику — нет", (await код("лев", "undelete", room=чужой, ids=[e["id"]]), await код("денис", "undelete", room=d, ids=[e["id"]])), (404, 403))
+
+        # закрепов — не больше десяти: пока ждали, освободившееся место заняли
+        г = await чат("артём", "group", name="Закрепы", users=[ид("олеся")])
+        м = [await пишу("артём", г, f"з{i}") for i in range(11)]
+        for m in м[:10]:
+            await дело("артём", "pin", room=г, id=m["id"], active=True)
+        await дело("артём", "delete", room=г, id=м[3]["id"])
+        await дело("артём", "pin", room=г, id=м[10]["id"], active=True)
+        await дело("артём", "undelete", room=г, ids=[м[3]["id"]])
+        r = await комната("артём", г)
+        eq("место закрепа заняли — вернулось без него", (len(r["pins"]), r["messages"][3]["text"], r["messages"][3]["deleted"]), (10, "з3", False))
+
+        # старше последней сотни
+        for i in range(101):
+            await дело("артём", "send", room=г, text=f"№{i}", nonce=f"т{i}")
+        await дело("артём", "delete", room=г, id=м[0]["id"])
+        было = (await комната("олеся", г))["historyRev"]
+        await дело("артём", "undelete", room=г, ids=[м[0]["id"]])
+        r = await комната("олеся", г)
+        h = (await зови("олеся", "history", {"room": г, "before": r["messages"][0]["id"]}))[1]["messages"] or []
+        eq("старше сотни — страница узнаёт, что перечитать", (было != r["historyRev"], [m["text"] for m in h if m["id"] == м[0]["id"]]), (True, ["з0"]))
+
+        # вложения
+        ф = (await файл("артём", d, "схема.png", "image/png", _png()))[1]["id"]
+        m = await пишу("артём", d, "смотри", file=ф)
+        было = лежит()
+        await дело("артём", "delete", room=d, id=m["id"])
+        for p in tf.DIR.iterdir():
+            os.utime(p, (time.time() - 3 * 3600,) * 2)       # лежит давно: уборка приняла бы за забытое
+        await tr._sweep()
+        eq("удалённое вложение не открыть, но на диске оно ещё ждёт, и уборка его не трогает", ((await скачай("олеся", ф))[0], лежит() - было), (404, 0))
+        await дело("артём", "undelete", room=d, ids=[m["id"]])
+        eq("вернул — открывается то же самое", (await скачай("олеся", ф))[:2], (200, _png()))
+        await дело("олеся", "forward", room=d, ids=[m["id"]], to=[г], nonce="тк")
+        к = (await комната("артём", г))["messages"][-1]
+        await дело("артём", "delete", room=d, id=m["id"])
+        сдвиг[0] += tc.BACK_MS // 2
+        await дело("олеся", "delete", room=г, id=к["id"])
+        сдвиг[0] += tc.BACK_MS // 2 + 1                      # первому срок вышел, второму ещё нет
+        tr._unlink(await tc.let_go())
+        eq("копию ещё могут вернуть — байты целы", (лежит() - было, await код("олеся", "undelete", room=г, ids=[к["id"]]), (await скачай("артём", (к["file"] or {}).get("id")))[1] == _png()), (0, 200, True))
+        await дело("олеся", "delete", room=г, id=к["id"])
+        пора()
+        tr._unlink(await tc.let_go())
+        eq("не вернули никто — стёрто и с диска, и из памяти", (было - лежит(), len(tc._BACK)), (1, 0))
+
+        # альбом
+        фф = [(await файл("артём", г, f"{i}.png", "image/png", _png()))[1]["id"] for i in range(3)]
+        await дело("артём", "send", room=г, text="три", files=фф, nonce="тальбом")
+        был = (await комната("олеся", г))["messages"][-3:]
+        await дело("артём", "deleteMany", room=г, ids=[m["id"] for m in был])
+        await дело("артём", "undelete", room=г, ids=[m["id"] for m in был])
+        стал = (await комната("олеся", г))["messages"][-3:]
+        eq("альбом вернулся альбомом, снимки открываются", (стал == был, len({json.dumps(m["album"]) for m in стал}) == 1 and bool(стал and стал[0]["album"]), [(await скачай("олеся", x))[0] for x in фф]), (True, True, [200] * 3))
+
+        # голосовое, которое не успели расшифровать
+        ДВИЖОК.update(есть=True, ответы=["вернулся и прочли"])
+        v = await пишу("артём", d, file=(await файл("артём", d, "v.webm", "audio/webm", звук(1), True, 1))[1]["id"])
+        tr._VOICE["wake"] = asyncio.Event()
+        await дело("артём", "delete", room=d, id=v["id"])
+        читали = await tr._voice_once()
+        tr._VOICE["wake"].clear()
+        await дело("артём", "undelete", room=d, ids=[v["id"]])
+        будят = tr._VOICE["wake"].is_set()
+        await tr._voice_once()
+        eq("вернул голосовое — его дочитают, и точка «не прослушано» на месте",
+           (читали, будят, ((await комната("олеся", d))["messages"][-1]["file"] or {}).get("transcript"), (await комната("олеся", d))["messages"][-1]["heard"]), (False, True, "вернулся и прочли", v["heard"]))
+    finally:
+        tr._VOICE["wake"] = None
+        tr._let_go, tc.now, tc.BACK_MS = настоящая, часы, срок
+    tc._BACK.clear()
+    ф = (await файл("артём", d, "заметка.txt"))[1]["id"]
+    m, было = await пишу("артём", d, file=ф), лежит()
+    await дело("артём", "delete", room=d, id=m["id"])
+    await тихо()
+    eq("срок выходит сам: байты стёрты без уборки", (было - лежит(), len(tc._BACK)), (1, 0))
+
+
 СЦЕНАРИИ = {"А": вход, "Б": видимость, "В": вдвоём, "Г": группы, "Д": своё, "Е": папки, "Ж": поиск, "З": файлы, "И": голос,
-            "П": кружки, "Р": альбомы, "К": живое, "Л": бот, "М": обмен}
+            "П": кружки, "Р": альбомы, "Т": отмена, "К": живое, "Л": бот, "М": обмен}
 
 
 async def прогон(какие):
@@ -1454,7 +1589,7 @@ async def прогон(какие):
         закрыть = await мир()
         try:
             await СЦЕНАРИИ[k]()
-            if k in "БВГДЕЗПРКЛ":
+            if k in "БВГДЕЗПРТКЛ":
                 await журнал()
         finally:
             await закрыть()
@@ -1654,8 +1789,9 @@ async def прогон(какие):
     ("негодный размер — и снимок не принят", Р, "for n in shot):\n        shot = None\n", "for n in shot):\n        need(shot == (None, None))\n        shot = None\n", "З"),
     ("размер снимка — не целый", Р, "all(type(n) is int and 0 < n", "all(isinstance(n, (int, float)) and 0 < n", "З"),
     ("размер снимка без предела", Р, "0 < n <= 20000 for n in shot", "0 < n for n in shot", "З"),
-    ("удалили исходное — пропала и копия", Я, "    if not await x.team_files.find_one({\"blob\": f[\"blob\"]}, {\"_id\": 1}):\n", "    if True:\n", "З"),
-    ("удалённое остаётся на диске", Р, "    _unlink(fx.unlink)\n", "", "З"),
+    ("удалили исходное — пропала и копия", Я, "        return [b for b in blobs if not await _x().team_files.find_one({\"blob\": b}, {\"_id\": 1})]\n", "        return list(blobs)\n", "З"),
+    ("удалённое остаётся на диске", Р, "    _unlink(await tc.let_go())\n\n\ndef _after", "    await tc.let_go()\n\n\ndef _after", "З"),
+    ("неотправленное ушедшего остаётся на диске", Р, "    _unlink(fx.unlink)\n", "", "З"),
     ("брошенные загрузки копятся", Я, "find({\"msg\": None, \"ts\": {\"$lt\": now() - DRAFT_MS}})", "find({\"msg\": None, \"ts\": {\"$lt\": now() - DRAFT_MS * 9}})", "З"),
     # голосовые
     ("длительность — со слов страницы", Р, "            tmp, seconds, wave = await tf.accept_voice(tmp, who.id)\n", "            tmp, _s, wave = await tf.accept_voice(tmp, who.id)\n", "И"),
@@ -1674,7 +1810,22 @@ async def прогон(какие):
     ("движок занят — бросаем запись", Р, "            if tries <= len(VOICE_PAUSES):\n", "            if False:\n", "И"),
     ("по словам записи не найти", Я, "{\"$set\": {\"s\": _words(m[\"text\"], f)}}", "{\"$set\": {\"s\": _words(m[\"text\"])}}", "И"),
     ("длинная запись — одним куском", Ф, "    while len(pcm) > 60 * _RATE:\n", "    while False:\n", "И"),
-    ("удалили запись, а мы её слушаем", Я, "    await _drop_file(fx, m.get(\"file\"))\n    await _changed", "    await _changed", "И"),
+    ("удалили запись, а мы её слушаем", Я, "    if file:\n        await x.team_files.delete_one({\"_id\": file[\"_id\"]})\n    await _changed", "    await _changed", "И"),
+    # «Отмена» после «Удалить у всех»
+    ("вернуть может любой", Я, "k and k[\"by\"] == who.id and k[\"till\"] > now()", "k and k[\"till\"] > now()", "Т"),
+    ("вернуть можно и через час", Я, "k and k[\"by\"] == who.id and k[\"till\"] > now()", "k and k[\"by\"] == who.id", "Т"),
+    ("повтор возврата — ошибка", Я, "    items = [m for m in await _picked(r, me, ids) if m.get(\"deleted\")]\n", "    items = await _picked(r, me, ids)\n", "Т"),
+    ("вернулись одни слова", Я, "{\"$set\": {n: v for n, v in m.items() if n != \"_id\"}})\n        del _BACK", "{\"$set\": {\"text\": m[\"text\"], \"deleted\": False}})\n        del _BACK", "Т"),
+    ("вернулось без вложения", Я, "            await x.team_files.insert_one(file)\n            fx.voice |=", "            fx.voice |=", "Т"),
+    ("закреп не вернулся", Я, "        if k[\"pin\"] is not None and len(pins) < 10:\n", "        if False:\n", "Т"),
+    ("закреп вернулся последним", Я, "            r[\"pins\"] = pins[:k[\"pin\"]] + [m[\"_id\"]] + pins[k[\"pin\"]:]\n", "            r[\"pins\"] = pins + [m[\"_id\"]]\n", "Т"),
+    ("закрепов стало одиннадцать", Я, "        if k[\"pin\"] is not None and len(pins) < 10:\n", "        if k[\"pin\"] is not None:\n", "Т"),
+    ("вернул старое, а страница не знает", Я, "            await _save(r, \"pins\")\n        await _changed(r, m[\"_id\"])\n", "            await _save(r, \"pins\")\n        _stale(r[\"_id\"])\n", "Т"),
+    ("уборка стирает то, что ещё могут вернуть", Я, "    return _kept() | {f[\"blob\"]", "    return {f[\"blob\"]", "Т"),
+    ("байты стёрли, а копию ещё могли вернуть", Я, " if k[\"file\"]} - _kept()\n", " if k[\"file\"]}\n", "Т"),
+    ("за удалённым никто не зашёл", Я, "    fx.back = True\n", "", "Т"),
+    ("возвращённое голосовое не дочитали", Я, "            fx.voice |= file.get(\"asr\") == \"queued\"\n        await x.team_messages", "        await x.team_messages", "Т"),
+    ("срок вышел, а память не пустеет", Я, "for k in map(_BACK.pop, late) if", "for k in map(_BACK.get, late) if", "Т"),
     ("точка гаснет, стоит сообщение прочитать", Я, "        await _mark(r, me, False, m[\"_id\"])\n", "        await _mark(r, me, False, m[\"_id\"])\n"
      "        await x.team_messages.update_one({\"_id\": m[\"_id\"]}, {\"$push\": {\"heard\": who.id}})\n        _stale(rid)\n", "И"),
     ("автор гасит точку сам", Я, "        if m[\"author\"] != who.id and who.id not in m.get(\"heard\"", "        if who.id not in m.get(\"heard\"", "И"),

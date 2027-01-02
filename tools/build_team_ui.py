@@ -42,7 +42,7 @@ CSS = ["theme", "playback", "actions", "reply", "hub", "row-actions", "account",
 FROM = {"record": "// Physical export for edited takes\n"}
 
 # Наши стили — после пакетных, обвязка последней.
-OURS = ["menu", "react", "pins", "ask", "paper", "deck", "pen", "host", "voice", "round", "foot", "ref", "list", "pick", "tall", "fold", "reel", "relay", "note"]
+OURS = ["menu", "react", "pins", "ask", "paper", "deck", "pen", "host", "voice", "round", "foot", "ref", "list", "pick", "tall", "fold", "reel", "relay", "viewer", "note"]
 
 HEAD = ("/* AMBAR · раздел «Контакты · Звонки · Чаты» для STAR, оператора и водителя.\n"
         "   Собрано tools/build_team_ui.py из team_ui/pkg (пакет AMBAR-Team-Messenger, как прислан)\n"
@@ -98,6 +98,10 @@ FOLD = (SRC / "fold.js").read_text(encoding="utf-8")
 KIND = (SRC / "kind.js").read_text(encoding="utf-8")
 # Список под прозрачной шапкой: чаты, контакты и звонки — поиск и вкладки едут вместе со строками (reel.css).
 REEL = (SRC / "reel.js").read_text(encoding="utf-8")
+# Фото во весь экран: сам просмотр, один на чат и на карточку человека (viewer.css), и что с ним делает чат.
+VIEWER = (SRC / "viewer.js").read_text(encoding="utf-8")
+SHOTS = (SRC / "shots.js").read_text(encoding="utf-8")
+ROWS = (SRC / "rows.js").read_text(encoding="utf-8")
 # Как сменяются вкладки «Контакты · Звонки · Чаты» — внутри hub.js.
 TABS = (SRC / "tabs.js").read_text(encoding="utf-8")
 
@@ -118,8 +122,8 @@ CUT = {
     "actions.css": [
         ("actions.cut-pick", "#amt .batch{display:flex;align-items:center;gap:5px;", "#amt .dissolveLayer{position:absolute;overflow:hidden;", ""),
         ("actions.cut-dust", "#amt .dissolveLayer .dustSource,#amt .dissolveLayer .messageDust{position:absolute;", "@keyframes teamChoose{from{transform:translateX(-22px)}}\n", ""),
-        ("actions.cut-round", "/* Round video messages use the wallpaper directly, with two compact time labels. */\n",
-         "/* Full-screen photo gallery. A separate black layer fades behind the photo", ""),
+        # Вид кружка и просмотра фото — наш (round.css, viewer.css).
+        ("actions.cut-round", "/* Round video messages use the wallpaper directly, with two compact time labels. */\n", None, ""),
     ],
     "playback.css": [
         ("play.cut-look", "/* One persistent player. Only the visible pane reserves a slot for it.\n",
@@ -181,7 +185,7 @@ CUT = {
         ("chat.cut-settle", "// An open chat and its profile share a portrait and a title. Keep the\n",
          "// Edit changes the current profile in place. Keep the portrait, navigation\n", ""),
         ("chat.cut-flight", "function teamProfileMotion(motion,page,room,closing=false){\n",
-         "\n// The host owns the photo URLs and history. Only the current slide and its\n", ""),
+         "function mountTeam(root,service,host={}){\n", ""),
         ("chat.cut-react-row", " function reactionRow(m){\n", " // Group by the server's batch key, never by date or identical send times.\n", REACT),
         ("chat.cut-play", " function updatePlay(){\n", " function validatePlayback(){\n",
          " function stopTrack(){playback?.stop()}\n"
@@ -230,7 +234,9 @@ CUT = {
         ("chat.cut-react-case", "   case 'react':{\n", "   case 'options':options(+k);break\n",
          "   case 'react':mood(+k,z,node?.closest('.mmSet,.mmKeys')&&node);break\n"),
         ("chat.cut-menu-home", "   if(modal==='options'){\n     $('.feed .menuSource')",
-         "   if(modal==='photos')gallery.reset()\n", "   if(modal==='options')shutMenu()\n   if(tall)shutTall()\n   if(modal==='erase')shutErase()\n   dropAsk()\n"),
+         "   if(modal==='photos')gallery.reset()\n",
+         "   if(modal==='options')shutMenu()\n   const isOver=tall&&gallery.active()\n   if(tall)shutTall()\n   if(modal==='erase')shutErase()\n   dropAsk()\n"
+         "   if(isOver)return backToShot()\n"),
         ("chat.cut-menu", " function palette(mid,initial){\n", "\n async function refresh(force=false,restoreCount=0){\n", MENU + MOODS),
     ],
 }
@@ -341,7 +347,7 @@ SWAPS = {
    if(el.closest('.fdLayer,.chatKinds,.themeStage,.profileScreen,.callMount,.roundDial,input,textarea,a,video,audio,[contenteditable],.mic,.recordArea'))return
 """, """   const el=e.target
    const pass=!!el.closest('main.room')&&passage.fits()&&!el.closest('.themeStage,.roundDial,input,textarea,[contenteditable],.mic,.recordArea,.refPhotos')
-   if(el.closest('.fdLayer,.chatKinds,.themeStage,.profileScreen,.callMount,.roundDial,input,textarea,a,video,audio,[contenteditable],.mic,.recordArea'))return pass&&{pass}
+   if(el.closest('.fdLayer,.chatKinds,.themeStage,.profileScreen,.callMount,.roundDial,input,textarea,:is(a,video,audio):not(.feed *),[contenteditable],.mic,.recordArea'))return pass&&{pass}
 """, 1),
         ("gestures.pass-hit", "   if(!scroll&&!panel)return\n", "   if(!scroll&&!panel)return pass&&{pass}\n", 1),
         ("gestures.pass-hit-feed", "   return {scroll,panel,pick,b,edge,plain,chat,inbox,",
@@ -387,7 +393,23 @@ SWAPS = {
         # палец перематывает (letters.js, scrub).
         ("gestures.inside", "   const b=feed&&bubbleAt(el)\n",
          "   const b=feed&&(bubbleAt(el)||el.closest('.bub :is(.play,.letters,.quote,.file,.folderCard)')?.closest('.bub'))\n   const rail=b&&el.closest('.rail')\n", 1),
-        ("gestures.inside-hit", "   return {pass,scroll,panel,pick,b,edge,", "   return {pass,rail,scroll,panel,pick,b,edge,", 1),
+        ("gestures.inside-hit", "   return {pass,scroll,panel,pick,b,edge,", "   return {pass,rail,isRow,scroll,panel,pick,b,edge,", 1),
+        # Влево, чтобы ответить, тянут за всю строку, как в телеграме: от края до края экрана, а не за одно сообщение. Промежуток
+        # и место рядом с датой — от той строки, что ниже. Удержание и два нажатия остаются у самого сообщения.
+        ("gestures.row", " function inspect(e){\n", """ function takeRow(d,x){
+   if(!d.b&&x<0&&d.isRow){
+     const box=el=>el.getBoundingClientRect(),row=[...d.scroll.querySelectorAll('.line[data-mid]')].find(row=>box(row).bottom>d.startY)
+     const day=row?.previousElementSibling
+     if(row&&box(day?.matches('.day')?day:row).top-12<=d.startY){d.b=row.querySelector('.bub');d.mid=+row.dataset.mid}
+   }
+   return d.b?.isConnected
+ }
+ function inspect(e){
+""", 1),
+        ("gestures.row-hit", "   const edge=feed&&e.clientX-feed.getBoundingClientRect().left<=25\n",
+         "   const isRow=feed&&!el.closest('.day,.older')\n   const edge=feed&&e.clientX-feed.getBoundingClientRect().left<=25\n", 1),
+        ("gestures.row-start", "     }else if(d.b&&d.b.isConnected&&allowReply(d.mid)){\n", "     }else if(takeRow(d,x)&&allowReply(d.mid)){\n", 1),
+        ("gestures.row-wheel", "!hit.b&&!(horizontal<0&&(hit.edge||hit.plain))", "!hit.b&&!(horizontal<0?hit.edge||hit.plain:hit.isRow)", 1),
         ("gestures.scrub", "     if(d.inbox&&pager()?.start(d)){\n",
          "     if(d.rail&&scrub.start(d.mid)){\n       d.mode='scrub'\n     }else if(d.inbox&&pager()?.start(d)){\n", 1),
         ("gestures.scrub-move", "   }else if(d.mode==='pass'){\n     passage.drag(x)\n",
@@ -537,7 +559,7 @@ SWAPS = {
          "if(ctrl.tagName==='A'&&allowExternal){e.preventDefault();pause();openOut(ctrl.href);return}", 1),
         ("shared.feel", "haptic:()=>haptic?.(),initial:0", "haptic:(...a)=>haptic?.(...a),initial:0", 1),
         # Ряды наши (team_ui/shelf.js): файлы, музыка, голосовые и ссылки — одного вида, по месяцам, с меню по долгому нажатию.
-        ("shared.rows-with", "playback,roomId,allowExternal=false}){", "playback,roomId,allowExternal=false,isMe,rowMenu,say}){", 1),
+        ("shared.rows-with", "playback,roomId,allowExternal=false}){", "playback,roomId,allowExternal=false,isMe,rowMenu,keyMenu,say}){", 1),
         ("shared.rows-arrow", " const original=id=>action('jump:'+id,'К сообщению',icon('ChevronRight',18),'shJump')\n", "", 1),
         ("shared.rows-months", "const html=list.length?list.map(draw).join(''):",
          "const html=list.length?selected==='media'?list.map(draw).join(''):paperMonths(list,draw,x=>(x.m||x).ts):", 1),
@@ -550,7 +572,34 @@ SWAPS = {
         ("shared.frame-time", "node.onloadedmetadata=()=>{if(valid()&&Number.isFinite(node.duration))$('small',cell).textContent=stamp(node.duration)}",
          "node.onloadedmetadata=()=>{\n           if(!valid())return\n           const time=$('small',cell)\n           if(time&&Number.isFinite(node.duration))time.textContent=stamp(node.duration)\n           node.currentTime=.01\n         }", 1),
         ("shared.rows-back", " return {update,destroy,pause,closePreview}\n",
-         " return {update,destroy,pause,closePreview(){if(!held?.isOpen)return closePreview();held.shut();return true}}\n", 1),
+         " return {update,destroy,pause,closePreview(){if(held?.isOpen)held.shut();else if(photos.active())photos.back();else return closePreview();return true}}\n", 1),
+        # Фото во весь экран — то же, что в чате (team_ui/viewer.js).
+        ("shared.shot-wire", "   root:el,signal:events.signal,icon,esc,motion,\n   reduced:",
+         "   signal:events.signal,icon,motion,grow:keyMenu,can:()=>({find:true}),act(name,[mid]){closePreview();jump(mid)},\n"
+         "   seat:item=>$('.shTile[data-thumb=\"'+item.id+'\"] img',body),home:()=>body,area:()=>el.closest('.profileScroll'),\n   reduced:", 1),
+        ("shared.shot-open", "     current.items=groups.media.filter(item=>type(item.file)==='image').reverse().map(item=>({\n"
+         "       id:item.id,file:item.file,name:authorName(item.author),date:describe(item),caption:item.text||''\n"
+         "     }))\n"
+         "     rail.inert=body.inert=true\n"
+         "     el.append(node)\n"
+         "     photos.open({stage:node,items:current.items,index:current.items.findIndex(item=>item.id===m.id),from:trigger})\n"
+         "     $('.pvBack',node).dataset.shared='close'\n",
+         "     const items=pictures()\n"
+         "     over.append(node);photos.open({stage:node,items,index:items.findIndex(item=>item.id===m.id)})\n", 1),
+        # Просмотр — над шапкой карточки, а не под ней: «Назад» и «Править» закрывали «Закрыть» и «Скачать» у видео.
+        ("shared.over", " let held=null                  // открытое меню ряда\n",
+         " const over=document.createElement('div')\n over.className='personLibrary shOver';el.closest('.profileScreen').append(over)\n"
+         " let held=null                  // открытое меню ряда\n", 1),
+        ("shared.over-video", "   el.append(node);$('.shClose',node).focus", "   over.append(node);$('.shClose',node).focus", 1),
+        ("shared.over-press", " listen(el,'click',e=>{\n   const ctrl=e.target.closest('[data-shared]')\n",
+         " for(const at of [el,over])listen(at,'click',e=>{\n   const ctrl=e.target.closest('[data-shared]')\n", 1),
+        ("shared.over-wheel", " listen(el,'wheel',e=>{if(viewer", " listen(over,'wheel',e=>{if(viewer", 1),
+        ("shared.over-key", " listen(el,'keydown',e=>{\n   if(viewer&&e.key==='Escape')", " for(const at of [el,over])listen(at,'keydown',e=>{\n   if(viewer&&e.key==='Escape')", 1),
+        ("shared.over-gone", "   el.replaceChildren()\n", "   el.replaceChildren();over.remove()\n", 1),
+        ("shared.shot-gone", "   if(viewer&&(byId.get(viewer.id)?.file?.id!==viewer.file||viewer.items?.some(item=>byId.get(item.id)?.file?.id!==item.file.id)))closePreview()\n",
+         "   if(viewer&&!viewer.urls&&byId.get(viewer.id)?.file?.id!==viewer.file)closePreview()\n", 1),
+        ("shared.shot-sync", "   render()\n }\n function select(k){\n", "   render()\n   if(photos.active())photos.sync(pictures())\n }\n function select(k){\n", 1),
+        ("shared.shot-wheel", "if(viewer&&!e.ctrlKey)e.preventDefault()", "if(viewer&&!viewer.urls&&!e.ctrlKey)e.preventDefault()", 1),
     ],
     "theme-picker": [
         ("picker.js-orb", ":not(.photoOnly):not(:has(.roundNote))", ":not(.photoOnly):not(.orb)", 1),
@@ -568,8 +617,8 @@ SWAPS = {
         # (team_ui/unfold.js).
         ("profile.mute", "     covered.inert=true\n", "     covered.inert=!fromThread\n", 1),
         ("profile.unmute", "   if(covered){covered.inert=false;covered=null}\n", "   if(covered){if(!animate||!source)covered.inert=false;covered=null}\n", 1),
-        ("profile.fill", "   library=wireShared({el:$('.personLibrary'),", "   const fill=()=>{\n    if(page!==el)return\n    library=wireShared({isMe:id=>id===actor,rowMenu,say:hint,el:$('.personLibrary'),", 1),
-        ("profile.rows", "onReturn}){\n let page,uid,actor", "onReturn,rowMenu}){\n let page,uid,actor", 1),
+        ("profile.fill", "   library=wireShared({el:$('.personLibrary'),", "   const fill=()=>{\n    if(page!==el)return\n    library=wireShared({isMe:id=>id===actor,rowMenu,keyMenu,say:hint,el:$('.personLibrary'),", 1),
+        ("profile.rows", "onReturn}){\n let page,uid,actor", "onReturn,rowMenu,keyMenu}){\n let page,uid,actor", 1),
         ("profile.fill-later", "   update()\n   $('.profileBack').focus({preventScroll:true})\n   if(!replacing)teamProfileMotion(motion,el,fromChat?covered:null)\n",
          "    update()\n   }\n   const isFlying=fromChat&&!replacing\n   if(isFlying)renderActions();else fill()\n"
          "   $('.profileBack').focus({preventScroll:true})\n   if(!replacing)teamProfileMotion(motion,el,fromChat?covered:null)\n"
@@ -911,15 +960,13 @@ SWAPS = {
          "  for(const el of Array.from(target.children))if(!next.includes(el))el.remove()\n"
          "  next.forEach((node,i)=>{const here=target.children[i];if(here!==node)target.insertBefore(node,here||null)})\n"
          "  if(samePage&&roll.scrollTop!==at)roll.scrollTop=at\n", 1),
-        ("chat.reel-shift", "      const shift=Math.max(-target.clientHeight,Math.min(target.clientHeight,y-row.offsetTop))\n",
-         "      const far=inboxReel.roll.clientHeight,shift=Math.max(-far,Math.min(far,y-row.offsetTop))\n", 1),
         ("chat.reel-back", "   if(filter&&hub.page()==='chats'){setFilter('');return true}\n",
          "   if(hub.rest())return true\n   if(inboxReel.isSeeking&&hub.page()==='chats'){inboxReel.close();return true}\n", 1),
         # Долгое нажатие на найденный чат: выбирают среди всех, и поиск на этом закончен.
         ("chat.reel-select", "     setEditRooms(true)\n     inboxTools.toggle(rid", "     const wasSeeking=inboxReel.isSeeking\n     if(wasSeeking)inboxReel.close()\n     setEditRooms(true)\n     inboxTools.toggle(rid", 1),
         ("chat.reel-selected", "     if(focused)$$('.rows .chatRow').find(el=>el.dataset.rid===rid)?.focus({preventScroll:true})\n",
          "     const chosen=$$('.rows .chatRow').find(el=>el.dataset.rid===rid)\n     if(wasSeeking)chosen?.scrollIntoView({block:'nearest'})\n     if(focused)chosen?.focus({preventScroll:true})\n", 1),
-        ("chat.row-menu", "  profile=wirePerson({root,copyText,", "  profile=wirePerson({rowMenu,root,copyText,", 1),
+        ("chat.row-menu", "  profile=wirePerson({root,copyText,", "  profile=wirePerson({rowMenu,keyMenu,root,copyText,", 1),
         # Цифра на «Связи» снаружи и на вкладке «Чаты» внутри — одна: приглашение тоже ждёт ответа.
         ("chat.badge-invites", "  hub.update(unread)\n", "  hub.update(unread+db.invites.length)\n", 1),
         # Ответ сразу поднимает клавиатуру, как в телеграме.
@@ -937,7 +984,7 @@ SWAPS = {
         ("chat.play-hidden", "     if(destroyed||root.inert||document.hidden||rec?.active()||host.isCallActive?.())return false\n",
          "     if(destroyed||root.inert||rec?.active()||host.isCallActive?.())return false\n"
          "     if(document.hidden&&type(m?.file||playback.current()?.file)==='video')return false\n", 1),
-        ("chat.focus", *FOCUS, 4),
+        ("chat.focus", *FOCUS, 3),
         # Лента стоит и под шапкой, и под полем (adapter.js, stretch): высоту низа мерим сразу, а «что видно» — без закрытого.
         # Стрелка вниз и цитата не перескакивают, а едут: сам код — team_ui/letters.js, travel.
         ("chat.ride-down", "   case 'bottom':bottom();break\n", "   case 'bottom':goDown();break\n", 1),
@@ -960,7 +1007,6 @@ SWAPS = {
         ("chat.ride-cut", "   const r=room(),feed=$('.feed');if(!feed||!r)return\n   const down=gap()<95,",
          "   const r=room(),feed=$('.feed');if(!feed||!r)return\n   if(isBusy(feed,confirmed))return\n   const down=gap()<95,", 1),
         ("chat.fit-room", "  if(down)bottom()\n }\n function renderRef(){", "  host.fitRoom?.()\n  if(down)bottom()\n }\n function renderRef(){", 1),
-        ("chat.open-part-photo", "const feed=origin.closest('.feed')?.getBoundingClientRect()||box", "const list=origin.closest('.feed'),feed=list?openPart(list):box", 1),
         ("chat.role", "const role=u=>names[u?.role]||'Сотрудник'", "const role=u=>u?.label||names[u?.role]||'Сотрудник'", 1),
         ("chat.start", "hub.showTab('calls',false)", "hub.showTab(host.startTab||'calls',false)", 1),
         # Подпись телеграма живёт сутки: повторный вход в раздел её не обновит, только приложение.
@@ -1040,12 +1086,36 @@ SWAPS = {
         ("chat.feel-attach", "   attachment={observer,plus,tray}\n   const pop=", "   attachment={observer,plus,tray}\n   haptic('light')\n   const pop=", 1),
         ("chat.feel-attach-drop", "     tray.style.transform='translateY('+(dy<0?dy*.12:dy*.77)+'px)'\n",
          "     tray.style.transform='translateY('+(dy<0?dy*.12:dy*.77)+'px)'\n     feelEdge(drag,dy,52,haptic)\n", 1),
-        ("chat.feel-photo-drop", "     }else{drop=Math.max(0,dy);position()}\n",
-         "     }else{drop=Math.max(0,dy);position();feelEdge(drag,drop,h/4,FEEL)}\n", 1),
-        ("chat.feel-photo-pick", "     if(btn.hasAttribute('data-pv-index'))return show(+btn.dataset.pvIndex)\n",
-         "     if(btn.hasAttribute('data-pv-index')){FEEL();return show(+btn.dataset.pvIndex)}\n", 1),
-        ("chat.feel-photo-fail", "           feedback.textContent='Не удалось сохранить фото'\n",
-         "           FEEL('error')\n           feedback.textContent='Не удалось сохранить фото'\n", 1),
+        ("chat.room-air", "aria-label=\"Переписка\"></div>${ib('bottom',", "aria-label=\"Переписка\"></div><div class=\"roomAir\"></div>${ib('bottom',", 1),
+        # Фото открывается в то же касание, второго нажатия не ждёт; просмотр — наш (team_ui/viewer.js, shots.js).
+        ("chat.shot-now", "    if(a==='view')gestures.clicked(e,perform);else perform()\n", "    perform()\n", 1),
+        ("chat.shot-open", "     const items=messages(room()).filter(n=>!n.deleted&&type(n.file)==='image').map(n=>({\n"
+         "       id:n.id,file:n.file,name:get(n.author).name,date:day(n.ts)+' · '+now(n.ts),caption:n.text||''\n"
+         "     }))\n"
+         "     const index=items.findIndex(n=>n.id===mid)\n"
+         "     if(index<0)return\n"
+         "     gestures.reset()\n"
+         "     const stage=$('.overlay')\n"
+         "     stage.className='overlay';stage.hidden=false;modal='photos'\n"
+         "     for(const el of $$('.inbox,main,.hubPane,.hubDock'))el.inert=true\n"
+         "     gallery.open({stage,items,index,from:$('.feed [data-img=\"'+mid+'\"]')})\n"
+         "     return\n", "     return openShot(mid)\n", 1),
+        ("chat.shot-wire", "wirePhotoViewer({root,signal:events.signal,icon,esc,motion,reduced,\n"
+         "   load:item=>getUrl(item.file),save:item=>media(item.id,true),\n"
+         "   close(){closeOverlay();readLast()}\n })\n", "wireShots()\n", 1),
+        ("chat.rows-place", " function applyList(currentFolder,html,samePage){\n", ROWS + " function applyList(currentFolder,html,samePage){\n", 1),
+        ("chat.rows-seen", "  if(visible)for(const [key,el] of prev)positions.set(key,el.offsetTop)\n", "  if(visible)for(const [key,el] of prev)positions.set(key,rideAt(el))\n", 1),
+        ("chat.rows-ride", "  if(visible&&!filter)for(const row of $$('.swipeRow',target)){\n    const y=positions.get(row.dataset.key)\n"
+         "    if(y!=null&&row.offsetTop!==y){\n      const shift=Math.max(-target.clientHeight,Math.min(target.clientHeight,y-row.offsetTop))\n"
+         "      motion(row,[{transform:'translateY('+shift+'px)'},{transform:'none'}],325)\n    }\n  }\n",
+         "  if(visible&&!filter)rideRows($$('.swipeRow',target),prev,positions)\n", 1),
+        ("chat.shot-place", " async function media(mid,save){\n", SHOTS + " async function media(mid,save){\n", 1),
+        ("chat.shot-back", "   if(gallery.active()){gallery.dismiss();return true}\n", "   if(gallery.active()&&!tall){gallery.back();return true}\n", 1),
+        ("chat.shot-drop", "  dissolve.stop()\n", "  dissolve.stop();gallery.reset()\n", 1),
+        # Прислали новый снимок или удалили — открытый просмотр это видит, а тот, на который смотрят, не сходит с места.
+        ("chat.shot-gone", "if(modal==='media'||modal==='photos')closeOverlay()}", "if(modal==='media')closeOverlay()}", 1),
+        ("chat.shot-sync", "   if(threadSearch.active())threadSearch.update()\n }\n let marks=new Map()\n",
+         "   if(threadSearch.active())threadSearch.update()\n   if(gallery.active())gallery.sync(shots())\n }\n let marks=new Map()\n", 1),
         # Отправка — в самом нажатии, а не когда ответил сервер.
         ("chat.feel-send", "  presence.idle();sending=true;input.readOnly=true;$('.compose').classList.add('sending');fit()\n",
          "  haptic('light')\n  presence.idle();sending=true;input.readOnly=true;$('.compose').classList.add('sending');fit()\n", 1),
@@ -1073,7 +1143,7 @@ SWAPS = {
         ("chat.passage", " let entrySlide\n function stopEntry(){\n   if(!entrySlide)return\n",
          PASSAGE + " let entrySlide\n function stopEntry(){\n   passage.clear()\n   if(!entrySlide)return\n", 1),
         ("chat.passage-enter", "   if(entering&&el.animate)slideIn(el,placeholder)\n   else reveal?.()\n",
-         "   passage.soon()\n   if(entering&&passage.fits())passage.enter()\n   else if(entering&&el.animate)slideIn(el,placeholder)\n   else reveal?.()\n"
+         "   passage.soon();dissolve.soon()\n   if(entering&&passage.fits())passage.enter()\n   else if(entering&&el.animate)slideIn(el,placeholder)\n   else reveal?.()\n"
          "   uncover()\n", 1),
         # С карточки — и из чата в чат: новый приезжает на неё.
         ("chat.cover", "   const entering=animate&&next&&!id&&!reduced()&&!document.hidden\n",
@@ -1089,7 +1159,7 @@ SWAPS = {
         ("chat.passage-wire", "   stopEntry,showList:finishBack,", "   passage,letGo,mayHold,scrub,stopEntry,showList:finishBack,", 1),
         # Строку списка можно нажать, пока чат ещё уезжает, а пока приезжает — нельзя.
         ("chat.passage-land", "   if(destroyed||busy||sending||leaving||!db)return\n   const r=room(),m=msg(k)\n",
-         "   if(destroyed||busy||sending||!db||passage.bars(node)||leaving&&!(node?.closest('.inbox,.hubDock')&&passage.land()))return\n   const r=room(),m=msg(k)\n", 1),
+         "   if(destroyed||(busy||sending)&&a!=='undoBack'||!db||passage.bars(node)||leaving&&!(node?.closest('.inbox,.hubDock')&&passage.land()))return\n   const r=room(),m=msg(k)\n", 1),
         ("chat.passage-press", " bind(root,'pointerdown',()=>root.classList.add('pointerInput'))\n",
          " bind(root,'pointerdown',()=>root.classList.add('pointerInput'))\n"
          " bind(root,'pointerdown',passage.press);bind(root,'pointerup',passage.lift)\n", 1),
@@ -1100,7 +1170,7 @@ SWAPS = {
         # а с чатом уезжает вбок.
         ("chat.keep-keys", "   input.onblur=()=>presence.idle()\n",
          "   input.onblur=()=>presence.idle()\n"
-         "   for(const part of $$('main>:is(header,footer,.feed)'))part.addEventListener('mousedown',e=>{if(!e.target.matches('input')&&e.target.closest('.send,.ref,.back,.mic,.play,.rail,.letters,.roundNote'))e.preventDefault()})\n", 1),
+         "   for(const part of $$('main>:is(header,footer,.feed)'))part.addEventListener('mousedown',e=>{if(!e.target.matches('input')&&e.target.closest('.send,.ref,.back,.mic,.play,.media,.rail,.letters,.roundNote'))e.preventDefault()})\n", 1),
         ("chat.letters-tick", " const tick=(r,m)=>!m||m.author!==me?'':icon(",
          " const tick=(r,m)=>!m||m.author!==me?'':m.letter?(m.letter.state==='error'?'':CLOCK):icon(", 1),
         ("chat.letters-menu", "${ib('options:'+m.id,'Действия с сообщением','Ellipsis','bubbleActions',16)}",
@@ -1184,7 +1254,14 @@ SWAPS = {
         ("chat.ref-pics", "  row._content=html;row.hidden=!html;row.innerHTML=html\n", "  row._content=html;row.hidden=!html;row.innerHTML=html;drawRefs(row)\n", 1),
         ("chat.relay-line", "  if(fileDraft?.photos){\n    const photos=fileDraft.photos\n    html+=", "  if(haul&&!editing)html+=haulLine()\n  if(fileDraft?.photos){\n    const photos=fileDraft.photos\n    html+=", 1),
         ("chat.relay-back", "   if(modal){closeOverlay();return true}\n", "   if(relay?.isSeeking){seekRelay(false);return true}\n   if(modal){closeOverlay();return true}\n", 1),
-        ("chat.pick-arrival", "&&!modal&&!marked.size&&!leaving&&", "&&!modal&&!picking&&!leaving&&", 1),
+        ("chat.pick-arrival", "&&!modal&&!marked.size&&!leaving&&", "&&!modal&&!picking&&!leaving&&!isBack&&", 1),
+        # Удаление отменили (pick.js, bringBack): у собеседника сообщение возвращается так же — соседи расступаются.
+        ("chat.back-files", "    const ids=new Set(messages(r).map(m=>m.file?.id).filter(Boolean))\n",
+         "    const ids=new Set([...heldFiles,...messages(r).map(m=>m.file?.id).filter(Boolean)])\n", 1),
+        ("chat.back-older", "    const older=['delete','deleteMany','react'].includes(op)", "    const older=['delete','deleteMany','undelete','react'].includes(op)", 1),
+        ("chat.back-lost", "   db=state;me=db.me\n", "   const lost=new Set(room()?messages(room()).filter(m=>m.deleted).map(m=>m.id):[])\n   db=state;me=db.me\n", 1),
+        ("chat.back-draw", "    paint(false,false,confirmed);renderRef();syncUI()\n",
+         "    const draw=()=>paint(false,false,confirmed)\n    messages(r).some(m=>!m.deleted&&lost.has(m.id))?letBack(draw):draw()\n    renderRef();syncUI()\n", 1),
         ("chat.pick-paint", "    if(marked.size)renderPick()\n", "    if(picking)renderPick()\n", 1),
         ("chat.pick-respond", "||rec?.active()||sending||marked.size)return\n", "||rec?.active()||sending||picking)return\n", 1),
         ("chat.pick-tap", "    if(marked.size&&line&&", "    if(picking&&line&&", 1),
@@ -1244,8 +1321,15 @@ SWAPS = {
          "&&row.classList.contains('self')&&\n      (origin.voice||$('.words',row)?.textContent===origin.text))", 1),
         ("chat.voice-fly", "       if(node===local&&sendText(feed,node,bub,origin))continue\n",
          "       if(node===local&&(origin.voice?sendVoice(feed,node,origin,offset):sendText(feed,node,bub,origin)))continue\n", 1),
-        ("chat.voice-rise", "],local?400:365,{easing:local?sendRise:riseCurve,id:'history-rise'})",
-         "],origin?.voice?flyTime:local?400:365,{easing:origin?.voice?flyY:local?sendRise:riseCurve,id:'history-rise'})", 1),
+        ("chat.voice-rise", "       motion(node,[{translate:'0px '+offset+'px'},{translate:'0px 0px'}],local?400:365,{easing:local?sendRise:riseCurve,id:'history-rise'})\n",
+         "       local?motion(node,[{translate:'0px '+offset+'px'},{translate:'0px 0px'}],origin.voice?flyTime:400,{easing:origin.voice?flyY:sendRise,id:'history-rise'})\n"
+         "         :motion(node,stages(SETTLE,k=>({translate:'0px '+offset*(1-k)+'px'})),400,{easing:'linear',id:'history-rise'})\n", 1),
+        ("chat.rise-curve", " const liftCurve='cubic-bezier(.17,.8,.24,1)'\n const riseCurve=globalThis.CSS?.supports('animation-timing-function','linear(0,1)')\n"
+         "   ?'linear(0,.075 5%,.239 10%,.426 15%,.6 20%,.742 25%,.85 30%,.925 35%,.973 40%,1 45%,1.021 55%,1.015 65%,1 100%)'\n   :liftCurve\n", "", 1),
+        # Пришедшее поднимается снизу на всю свою высоту, вместе со всей перепиской, той же пружиной и проступает.
+        ("chat.came-rise", "       const shift=Math.min(48,Math.max(12,rect.height*.62))\n       motion(node,[{translate:'0px '+shift+'px',opacity:0},{translate:'0px 0px',opacity:1}],365,{easing:riseCurve,id:'message-arrive'})\n",
+         "       const way=offset>1&&offset<boundary.height?offset:Math.min(rect.height,boundary.height/2)\n"
+         "       motion(node,stages(SETTLE,k=>({translate:'0px '+way*(1-k)+'px',opacity:k})),400,{easing:'linear',id:'message-arrive'})\n", 1),
         ("chat.rise-app", "   for(const node of feed.children){\n     const rect=node.getBoundingClientRect()\n     if(rect.bottom+Math.max(0,offset)<boundary.top",
          "   const led=liftFeed(feed,rows,oldIds,local,offset,origin)\n   if(led&&!prime)return\n"
          "   for(const node of feed.children){\n     const rect=node.getBoundingClientRect()\n     if(rect.bottom+Math.max(0,offset)<boundary.top", 1),
@@ -1477,7 +1561,7 @@ def sections() -> dict:
 def build() -> str:
     check_manifest()
     part = sections()
-    body = "\n".join([part["before"], GLIDE, UNFOLD, EMOJI, OWN, BURST, PAPER, DECK, DUST, FOLD, REEL, KIND, PEN] + [patch(n, _read(PKG / f"{n}.js")) for n in JS] + [part["after"]])
+    body = "\n".join([part["before"], GLIDE, UNFOLD, EMOJI, OWN, BURST, PAPER, DECK, DUST, FOLD, REEL, KIND, PEN, VIEWER] + [patch(n, _read(PKG / f"{n}.js")) for n in JS] + [part["after"]])
     for left in LEFT_JS:
         if left in body.replace("SHADOW?SHADOW.activeElement:document.activeElement", ""):
             raise BuildError(f"в сборке осталось: {left}")

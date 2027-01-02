@@ -43,7 +43,7 @@ function quietly(run){FELT=true;try{run()}finally{FELT=false}}
 // Действие над чатом: лёгкое бьёт сразу, необратимое — жёстче, остальное — когда сервер подтвердил.
 const TAP_OPS=new Set(['react','pin','pinRoom','muteRoom','archiveRoom','markRoom','roomsAction','decline'])
 const CUT_OPS=new Set(['hideRoom','clearHistory','remove','leave'])
-const QUIET_OPS=new Set(['delete','deleteMany','direct'])   // удаление бьёт в своём окне, открытый чат — нет
+const QUIET_OPS=new Set(['delete','deleteMany','undelete','direct'])   // удаление бьёт в своём окне, «Отмена» и открытый чат — нет
 function feelStart(op,x,haptic){
  if(FELT)return
  if(CUT_OPS.has(op)||op==='roomsAction'&&x.action==='hide')haptic('rigid')
@@ -54,21 +54,39 @@ const feelDone=(op,haptic)=>{if(!TAP_OPS.has(op)&&!CUT_OPS.has(op)&&!QUIET_OPS.h
 // ── движение видно с первого кадра ──
 // Часы анимации идут, пока страница ещё рисует её первый кадр: пропадало до десятой доли секунды, то есть всё начало. Поэтому
 // она стоит в первом кадре, пока он не окажется на экране, и только потом трогается. Начатое вместе вместе и едет.
+// Трогается она не в самом кадре, а сразу за ним: пущенная из кадра, она теряла на айфоне ещё два.
 let setOff=null
+// Сделать, когда нарисованное сейчас уже на экране.
+const afterSeen=fn=>requestAnimationFrame(first=>{
+ const run=()=>setTimeout(fn)
+ // Первый кадр рисовался долго — второй браузер мог начать, ещё не показав его. Третий приходит уже после.
+ requestAnimationFrame(now=>now-first>40?requestAnimationFrame(run):run())
+})
 function whenSeen(a){
  if(!a||document.hidden)return a
  a.pause()
  if(setOff){setOff.push(a);return a}
- const all=setOff=[a],go=()=>{for(const x of all)if(x.playState==='paused')x.play()}
- requestAnimationFrame(first=>{
-  setOff=null
-  // Первый кадр рисовался долго — второй браузер мог начать, ещё не показав его. Третий приходит уже после.
-  requestAnimationFrame(now=>now-first>40?requestAnimationFrame(go):go())
- })
+ const all=setOff=[a]
+ requestAnimationFrame(()=>{setOff=null})
+ afterSeen(()=>{for(const x of all)if(x.playState==='paused')x.play()})
  return a
 }
-// То же без движения: сделать, когда нарисованное сейчас уже на экране.
-const afterSeen=fn=>requestAnimationFrame(first=>requestAnimationFrame(now=>now-first>40?requestAnimationFrame(fn):fn()))
+
+// ── пружины ──
+// Пружины телеграма отрезками с обычными кривыми: такую ведёт сам айфон, 120 раз в секунду, даже когда страница занята.
+// Отрезок: в какой доле срока кончается, докуда к этому мигу дошло, кривая. pose(p) — вид на доле пути p.
+function stages(list,pose){
+ let offset=0,way=0
+ const frames=list.map(([to,next,curve])=>{
+  const frame={...pose(way),offset,easing:'cubic-bezier('+curve+')'}
+  offset=to;way=next
+  return frame
+ })
+ return [...frames,{...pose(1),offset:1}]
+}
+// Пружина ленты, без отскока: ею встают пришедшие сообщения и сходятся соседи удалённых, ею же чат выходит из глубины за фото.
+const SETTLE=[[.12,.3125,[.275,0,.6,.471]],[.4,.8908,[.225,.375,.5,.801]],[1,1,[.2,.901,.45,.978]]]
+const settle=pose=>stages(SETTLE,pose)
 // ── сообщение под пальцем ──
 // Держат — оно чуть сжимается и раскрывается в меню, отпустили раньше — расправляется. Сроки и глубина — телеграма: ждать
 // 0,12 с, сжиматься 0,2 с, края сходятся на 15 точек.

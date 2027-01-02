@@ -2718,6 +2718,8 @@ def порчи(тексты):
         ("модуль пишет в память телефона", "модуль", "\nconst icons=", "\nlocalStorage.x=1;\nconst icons="),
         ("эмодзи в интерфейсе", "модуль", "const styles={default:'Сияние',", "const styles={default:'✨ Сияние',"),
         ("имя модуля закрывает собой CSS браузера", "модуль", "\nconst STYLES=", "\nconst CSS='',STYLES="),
+        ("кружок: открыли фото — маленького не видно", "модуль", "position:absolute;z-index:26;display:block;width:150px", "position:absolute;z-index:15;display:block;width:150px"),
+        ("стрелка вниз: темнее остальных островков", "модуль", "#amt#amt .room>.toBottom{--pop:", "#amt#amt .room>.toBottom{--pane:#000;--pop:"),
         ("поясняющая строка пакета вернулась", "модуль", "\nconst icons=", "\nconst NOTE='Жалобу видят только модераторы.';\nconst icons="),
         ("обрезанное видео — «больше 20 МБ», как в пакете", "модуль", *без("record.size-export-say")),
     ] + [(имя, "связка", было, стало) for имя, было, стало in (
@@ -2886,8 +2888,6 @@ def порчи(тексты):
         ("карточка: прислали фото, а листаются прежние", "   if(photos.active())photos.sync(pictures())\n", ""),
         ("карточка: «назад» с фото — сразу из просмотра без полёта", "else if(photos.active())photos.back();else return closePreview()", "else return closePreview()"),
         ("карточка: снимки задом наперёд", "groups.media.filter(m=>type(m.file)==='image').reverse().map(m=>({", "groups.media.filter(m=>type(m.file)==='image').map(m=>({"),
-        ("кружок: открыли фото — маленького не видно", "position:absolute;z-index:26;display:block;width:150px", "position:absolute;z-index:15;display:block;width:150px"),
-        ("стрелка вниз: темнее остальных островков", "#amt#amt .room>.toBottom{--pop:", "#amt#amt .room>.toBottom{--pane:#000;--pop:"),
         ("альбом: в ленте фото по одному", "     if(key&&prev?.album===key&&prev.author===m.author&&prev.photos?.length<10){\n", "     if(false){\n"),
         ("альбом: фото двоих — одной плиткой", "&&prev.author===m.author&&prev.photos", "&&prev.photos"),
         ("альбом: плитка больше десяти", "prev.photos?.length<10){\n", "prev.photos){\n"),

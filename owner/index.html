@@ -57,8 +57,8 @@ html.kb .stk-mid{padding-bottom:50vh}
 <script src="/vendor/ambar-rev.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-support.css?v=5">
 <script src="/vendor/ambar-support.js?v=5" defer></script>
-<link rel="stylesheet" href="/vendor/ambar-hub.css?v=5">
-<script src="/vendor/ambar-hub.js?v=5" defer></script>
+<link rel="stylesheet" href="/vendor/ambar-hub.css?v=6">
+<script src="/vendor/ambar-hub.js?v=6" defer></script>
 <script src="book.js?v=1" defer></script>
 <link rel="stylesheet" href="ambar-dds.css">
 <link rel="stylesheet" href="ambar-budget.css">
@@ -59029,7 +59029,7 @@ function hubLoad(){
   if(window.AmbarHub) return Promise.resolve();
   return HUB.load = HUB.load || new Promise(done => {
     const el = document.createElement('script');
-    el.src = '/vendor/ambar-hub.js?v=5&r=' + Date.now();
+    el.src = '/vendor/ambar-hub.js?v=6&r=' + Date.now();
     el.onload = el.onerror = () => { HUB.load = null; done(); };
     document.head.appendChild(el);
   });

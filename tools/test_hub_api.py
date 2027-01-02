@@ -744,6 +744,14 @@ async def машины():
     await круг("правка", "car.edit", "M 51410 · Toyota Corolla → Toyota Camry · белый → синий", "M 51410 · Toyota Camry → Toyota Corolla · синий → белый",
                id="car_4", model="Toyota Camry", color="синий", plate="M 51410")
     await круг("сменили номер", "car.edit", "M 51410 → M 51411", "M 51411 → M 51410", id="car_4", model="Toyota Corolla", color="белый", plate="M 51411")
+    await нельзя("записанный цвет пустым не стереть", "400 empty @color", "car.edit", id="car_4", model="Toyota Corolla", color="", plate="M 51411")
+    for как, убрать in (("пустой", {"$set": {"color": ""}}), ("поля нет вовсе", {"$unset": {"color": ""}})):
+        await db._db.cars.update_one({"_id": "car_4"}, убрать)        # у прежних машин цвет записан не везде
+        await круг(f"цвет не записан ({как}) — номер меняется и без него", "car.edit", "M 51410 → M 51411", "M 51411 → M 51410",
+                   id="car_4", model="Toyota Corolla", color="", plate="M 51411")
+        await круг(f"цвет не записан ({как}) — вписали", "car.edit", "M 51410 · — → белый", "M 51410 · белый → —",
+                   id="car_4", model="Toyota Corolla", color="белый", plate="M 51410")
+    await прямо("cars", "car_4", color="белый")
     await круг("своя", "car.own", "M 51410 · не указано → своя", "M 51410 · своя → не указано", id="car_4")
     await нельзя("машина рентакара своей не бывает", "409 leased", "car.own", id="car_1")
     # водитель
@@ -1400,6 +1408,9 @@ async def прогон(какие):
     ("новый старший STAR — «офис»", С, "(doc.get(\"post\") == \"star\" or p[\"title\"] in staff.SENIOR_STAR_IDS)", "p[\"title\"] in staff.SENIOR_STAR_IDS", "Е"),
     # машины
     ("«K-40117» и «K 40117» — разные номера", О, "    if any(db.car_plate_key(c.get(\"plate\")) == key for cid", "    if any(c.get(\"plate\") == f[\"plate\"] for cid", "Ж"),
+    ("цвет требуют и у прежней машины", О, "need=not old or bool(old.get(\"color\"))", "need=True", "Ж"),
+    ("записанный цвет можно стереть", О, "need=not old or bool(old.get(\"color\"))", "need=not old", "Ж"),
+    ("новая машина — без цвета", О, "need=not old or bool(old.get(\"color\"))", "need=bool(old and old.get(\"color\"))", "Ж"),
     ("арендованную записать своей", О, "    if x.b.lease(cid) or c.get(\"rent\"):\n        raise Refuse(\"leased\")\n", "", "Ж"),
     ("при обмене прежний остаётся без машины", О, "        to = out if swap and y is old else \"\"", "        to = \"\"", "Ж"),
     ("осмотр пишем и пустой", О, "    if km is not None or st or pics or dial:", "    if True:", "Ж"),

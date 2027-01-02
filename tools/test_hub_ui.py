@@ -31,7 +31,7 @@ import build_hub_ui as B                                                        
 
 МОДУЛЬ, СТИЛИ, STAR, СВЯЗКА = "vendor/ambar-hub.js", "vendor/ambar-hub.css", "owner/index.html", "hub_ui/host.css"
 СЦЕНЫ = ("обход1", "обход2", "обход3", "обход4", "обход5", "обход6", "вход", "счёт", "главная", "разделы", "запись", "повтор", "отказ", "конфликт", "назад", "удалили", "доступ",
-         "старший", "оплаты", "машины", "чьи", "сроки", "уехавшие", "люди", "руками", "тест", "трекер", "палец", "отчёт", "двойное", "тихо")
+         "старший", "оплаты", "машины", "чьи", "сроки", "уехавшие", "люди", "руками", "тест", "трекер", "палец", "отчёт", "двойное", "тихо", "открыто", "без_цвета")
 НЕЛЬЗЯ = ("XMLHttpRequest", "WebSocket", "sendBeacon", "EventSource", "importScripts", "eval(", "new Function", "document.write", "document.cookie", "console.",
           "sessionStorage", "indexedDB", "fetch(", "tel:", "tg://", "https://", "http://", "window.open")
 ЭМОДЗИ = re.compile("[\U0001f000-\U0001faff☀-➿⭐]")
@@ -197,6 +197,8 @@ def сцена(имя, код=None):
     async def _():
         закрыть = await М.мир()
         try:
+            if имя == "без_цвета":                                  # у прежних машин цвет записан не везде
+                await М.прямо("cars", "car_4", color="")
             вход = json.dumps({"адрес": str(М.КЛ[0].make_url("")).rstrip("/"), "шапки": {k: М.шапка(k) for k in ("владелец", "старший")},
                                "код": код or читать(МОДУЛЬ), "сцена": имя})
             p = await asyncio.create_subprocess_exec("node", str(КОРЕНЬ / "tools" / "hub_page.js"), stdin=-1, stdout=-1, stderr=-1)
@@ -218,7 +220,13 @@ def сцена(имя, код=None):
     # запись
     ("повтор — с новым номером", Ж, "if(attempt?.key!==key)attempt={key,id:newId()};", "attempt={key,id:newId()};", "повтор"),
     ("обрыв сети форму закрывает", Ж, "catch(e){hold(false);H.feel('error');return flash('Не сохранилось')}\n hold(false);\n const d=", "catch(e){hold(false);H.feel('error');closeModal();return flash('Не сохранилось')}\n hold(false);\n const d=", "повтор"),
-    ("без сети всё равно шлём", Ж, " if(!navigator.onLine)return flash('OFFLINE');\n const seen=S.ver;", " const seen=S.ver;", "повтор"),
+    ("без сети всё равно шлём", Ж, " if(!navigator.onLine)return flash('OFFLINE');\n const seen=drawn;", " const seen=drawn;", "повтор"),
+    ("под открытой формой чужое затирается", Ж, " const seen=drawn;", " const seen=S.ver;", "открыто"),
+    ("набранное в правке машины пропадает", Ж, "||saving||typing()||cur().p.edit)", "||saving||typing())", "открыто"),
+    ("после обновления машина — двойник самой себе", Ж, "fleet().some(x=>x.id!==c?.id&&x.plate", "fleet().some(x=>x!==c&&x.plate", "открыто"),
+    ("после обновления рентакар — двойник самому себе", Ж, "S.rents.some(r=>r.id!==orig?.id&&r.name", "S.rents.some(r=>r!==orig&&r.name", "открыто"),
+    ("без цвета не отправить и прежнюю машину", Ж, "!value[key]&&!(key==='color'&&c&&!c.color)", "!value[key]", "без_цвета"),
+    ("записанный цвет уходит пустым", Ж, "!value[key]&&!(key==='color'&&c&&!c.color)", "!value[key]&&key!=='color'", "без_цвета"),
     ("что видел — не говорим", Ж, "args:await uploadAll(args),seen})", "args:await uploadAll(args),seen:{}})", "запись"),
     ("«Вернуть» не предлагаем", Ж, "pairs?.length)flash(o.say||h.text,canUndo(h)?()=>undo(h):null)", "pairs?.length)flash(o.say||h.text)", "удалили"),
     ("записали — отклика нет", Ж, " H.feel(r.status===200?'success':'error');\n if(r.status===409", " if(r.status===409", "запись"),
@@ -239,7 +247,7 @@ def сцена(имя, код=None):
     ("погасший телефон ходит в сеть", Ж, " if(!shown||document.hidden||saving)return;\n reload();", " if(!shown||saving)return;\n reload();", "вход"),
     ("сам не перечитывает", Ж, "setInterval(awake,45000);", "", "вход"),
     ("«Районы» ещё раз — стоим где стояли", Ж, "return appear()}stack.splice(1)}", "return appear()}}", "вход"),
-    ("перечитал — форма пропала", Ж, " if(modalStack.length||saving||typing()){later=true;return}", "", "тихо"),
+    ("перечитал — форма пропала", Ж, " if(modalStack.length||saving||typing()||cur().p.edit){later=true;return}", "", "тихо"),
     ("окно закрыли — новое не показали", Ж, "const settled=()=>{if(later&&!modalStack.length&&!typing())quiet()};", "const settled=()=>{};", "тихо"),
     ("перечитал — список прыгнул", Ж, " later=false;saveScroll();\n const said", " later=false;cur().scroll=0;\n const said", "тихо"),
     # назад

@@ -381,6 +381,9 @@ def patch_cars(t: Text, a: dict) -> None:
       $('.hb-view '+count).replaceWith(fresh.querySelector(count))
     };""")
     t.swap("без цвета", "const invalid=!value[key]||key==='plate'&&", "const invalid=!value[key]&&!(key==='color'&&c&&!c.color)||key==='plate'&&")
+    # пока форма открыта, состояние обновляется: записи в нём — уже другие объекты, а id прежний
+    t.swap("та же машина — по id", "fleet().some(x=>x!==c&&x.plate", "fleet().some(x=>x.id!==c?.id&&x.plate")
+    t.swap("тот же рентакар — по id", "S.rents.some(r=>r!==orig&&r.name", "S.rents.some(r=>r.id!==orig?.id&&r.name")
     t.span("машины пишет сервер", "  function newCar(leased=false,rent=''){", "  api.takeCar=takeCar;", a["car-new"], was="858db74a5cbe")
     t.fn("обмен машин", "  function busy(c,id){", a["car-busy"])
     t.swap("бензин — из «Финансов»", "const repairs=repairInfo([c]),fuel=[230,null,150,null,null,140,95,90,null,130][Number(c.id.slice(1))];",

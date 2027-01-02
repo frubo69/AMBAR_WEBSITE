@@ -827,7 +827,10 @@ def _drives(x: Ask, c: dict) -> str:
 
 
 def _car_fields(x: Ask, src: dict, skip: str = "") -> dict:
-    f = {"model": text(src, "model", 40, need=True), "color": text(src, "color", 24, need=True),
+    """Поля машины. У прежних машин цвет записан не везде: такую правят и без
+    него — так же считает страница. Записанный пустым не стереть."""
+    old = x.b.cars.get(skip)
+    f = {"model": text(src, "model", 40, need=True), "color": text(src, "color", 24, need=not old or bool(old.get("color"))),
          "plate": text(src, "plate", 16, need=True).upper()}
     key = db.car_plate_key(f["plate"])
     if not key:

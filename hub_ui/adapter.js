@@ -59,9 +59,12 @@ function external(name,label,fn){H.open(name)}
 //==[commit]
 /* Запись — на сервере: он проверяет, пишет в журнал и отвечает свежим
    состоянием. Страница меняется только вместе с ним. Не дошло — форма стоит
-   открытой, как была, а повтор едет с тем же op_id и второй раз не пишет. */
+   открытой, как была, а повтор едет с тем же op_id и второй раз не пишет.
+   С записью едут версии того, что нарисовано (drawn), а не свежего состояния:
+   под открытой формой оно уже новое, а человек видит прежнее. Взять свежие —
+   значит молча затереть правку другого. */
 const newId=()=>Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,'0')).join('');
-let saving=false,attempt=null;
+let saving=false,attempt=null,drawn={};
 function hold(on){
  saving=on;phone.classList.toggle('hb-saving',on);
  if(on&&currentEvent?.isConnected&&currentEvent.matches('button'))currentEvent.setAttribute('aria-busy','true');
@@ -94,7 +97,7 @@ function nowWith(op,a){
 async function write(op,args,o={}){
  if(saving)return;
  if(!navigator.onLine)return flash('OFFLINE');
- const seen=S.ver;
+ const seen=drawn;
  hold(true);
  let r;
  try{r=await call('op',{op,args:await uploadAll(args),seen})}
@@ -1380,10 +1383,10 @@ const reload=retry=>{
 };
 const typing=()=>phone.contains(document.activeElement)&&/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName);
 // Перерисовать на месте: без движения, с той же прокруткой и сообщением внизу.
-// Открыто окно или набирают — подождём, пока закончат.
+// Открыто окно, набирают или правят прямо на странице — подождём, пока закончат.
 function quiet(first){
  if(!shown||!stack.length)return;
- if(modalStack.length||saving||typing()){later=true;return}
+ if(modalStack.length||saving||typing()||cur().p.edit){later=true;return}
  later=false;saveScroll();
  const said=[...flashes.childNodes];
  render(first?'init':'quiet');
@@ -1407,7 +1410,7 @@ phone.addEventListener('click',()=>{
 phone.addEventListener('input',e=>e.target.removeAttribute('aria-invalid'),true);
 // Пока состояния нет, страницы района ждут каркасом; отчёт приходит сам по себе.
 function draw(r){
- used=new Set();delete r.p.loading;
+ used=new Set();drawn=S.ver;delete r.p.loading;
  if(S!==BLANK||r.route==='finance')return pages[r.route](r.p);
  if(r.route==='home'){r.p.loading=!missed;return missed?page('',failed(),{header:'<div class="hb-under"></div>'}):pages.home(r.p)}
  return page('Районы',missed?failed():bones(7))

@@ -1113,10 +1113,35 @@ function shiftsPanel(){
  const rows=S.areas.map(a=>({id:a.id,name:a.name?.trim(),...areaShift(a),fn:()=>go('shifts',{area:a.id})}));
  return '<section class="hb-turns hb-card"><button class="hb-thead" '+on(()=>go('shifts'))+'>'+icon('clock',20)+'<strong>Смены</strong><span class="hb-turn-total hb-skeleton">'+(shut()?'Закрыто '+num(shut()):'Открыто '+num(opened()))+' из '+num(S.areas.length)+'</span>'+chev()+'</button>'+districtsBar(rows)+'<button class="hb-arrange" '+on(()=>go('areas'))+'>'+icon('swap',17)+'Кто на каком районе'+chev()+'</button></section>'
 }
+function homeEmblem(team){
+ const id='hb-pair-'+(++uid)+'-';
+ const paint=key=>'url(#'+id+key+')';
+ const tint=(key,shades)=>'<linearGradient id="'+id+key+'" x1="0%" y1="0%" x2="25%" y2="100%">'+shades.map((c,i)=>'<stop offset="'+i/(shades.length-1)+'" stop-color="'+c+'"/>').join('')+'</linearGradient>';
+ const rim=paint('rim'),body=paint('body'),shade=paint('shade');
+ const emblem=team?
+ '<g stroke-width="1.7" stroke-linejoin="round"><g fill="'+shade+'" stroke="#957858">'+
+ '<circle cx="27" cy="37" r="11.5"/><circle cx="91" cy="37" r="11.5"/>'+
+ '<path d="M37 76H17a8 8 0 0 1-8-8c0-9 7-14 17-14 11 0 17 5 17 14q0 8-6 8Zm45 0h19a8 8 0 0 0 8-8c0-9-7-14-17-14-11 0-17 5-17 14q0 8 7 8Z"/>'+
+ '</g><g stroke="#281f2a" stroke-width="8"><circle cx="59" cy="32" r="16"/><path d="M32 75c0-12 11-20 27-20s27 8 27 20q0 9-9 9H41q-9 0-9-9Z"/></g>'+
+ '<g fill="'+body+'" stroke="'+rim+'" stroke-width="2.1"><circle cx="59" cy="32" r="16"/><path d="M32 75c0-12 11-20 27-20s27 8 27 20q0 9-9 9H41q-9 0-9-9Z"/></g></g>':
+ '<g stroke-linejoin="round" stroke-linecap="round">'+
+ '<path d="M16 62v14q0 5 5 5h8q5 0 5-5v-6m50-1v7q0 5 5 5h8q5 0 5-5V62" fill="#1c1622" stroke="#967854" stroke-width="1.7"/>'+
+ '<path d="M21 45 12 44q-3 0-4-4t4-4h5q4 0 6 6m74 3 9-1q3 0 4-4t-4-4h-5q-4 0-6 6" fill="'+shade+'" stroke="#b8996a" stroke-width="1.5"/>'+
+ '<path d="M15 66 14 55q0-5 7-11l7-19q2-6 8-7 23-3 46 0 6 1 8 7l7 19q7 6 7 11l-1 11q-1 6-7 6H22q-6 0-7-6Z" fill="'+body+'" stroke="'+rim+'" stroke-width="2"/>'+
+ '<path d="M26 42 32 26Q33 22 38 22Q59 19 80 22Q85 22 86 26L92 42Q59 39 26 42Z" fill="'+shade+'" stroke="#a68a62" stroke-width="1.25"/>'+
+ '<path d="M26 42 32 26Q33 22 38 22L57 21 38 41ZM43 41 61 21H66L48 41Z" fill="#c5a57b" opacity=".11"/>'+
+ '<path d="M22 46Q59 42 96 46M25 67h68" fill="none" stroke="#c9a774" opacity=".46" stroke-width="1.25"/>'+
+ '<path d="M20 52q12 0 19 5l-13 1q-6 0-6-6Zm78 0Q86 52 79 57l13 1q6 0 6-6Z" fill="#e1c38a" stroke="#f0d7a5" stroke-width="1"/>'+
+ '<path d="M43 54h32l-3 7H46Z" fill="#251e27" stroke="#a1855e" stroke-width="1.25"/><path d="M47 57.5h24" stroke="#ad8e5e" stroke-width="1"/><path d="M22 63h9m56 0h9" stroke="#d8b57c" stroke-width="1.7"/></g>';
+ return '<svg class="hb-ov-art" aria-hidden="true" focusable="false" viewBox="0 -9 118 118" fill="none"><defs>'+tint('rim',['#efd59c','#c7a46e','#917451'])+tint('body',['#927459','#544039','#332934'])+tint('shade',['#231d29','#534035'])+'</defs>'+
+ '<g stroke="#c6a575" stroke-width="1"><circle cx="59" cy="50" r="57" opacity=".10"/><circle cx="59" cy="50" r="48" opacity=".17"/></g>'+
+ '<g transform="translate(59 50) scale(.91) translate(-59 -50)">'+emblem+'</g></svg>'
+}
 function overviewLink(label,k,route,n,unit,issue){
+ const pairArt=route==='people'||route==='cars';
  const {alert,symbol,caption,value}=issue;
  const note='<span class="hb-ov-note hb-skeleton">'+(caption?icon(symbol,17)+'<span>'+esc(caption)+'</span><b>'+esc(value)+'</b>':esc(issue))+'</span>';
- return '<button class="hb-overview-link" '+(alert?'data-need ':'')+on(()=>go(route))+'><span class="hb-ov-title">'+icon(k,22)+'<strong>'+esc(label)+'</strong>'+chev()+'</span><span class="hb-ov-number hb-skeleton">'+num(n)+'<span>'+esc(unit)+'</span></span>'+note+'</button>'
+ return '<button class="hb-overview-link" '+(pairArt?'data-emblem="'+k+'" ':'')+(alert?'data-need ':'')+on(()=>go(route))+'><span class="hb-ov-title">'+icon(k,22)+'<strong>'+esc(label)+'</strong>'+chev()+'</span><span class="hb-ov-number hb-skeleton"'+(pairArt&&n>=100?' data-digits="'+(n<1000?'3':'4')+'"':'')+'>'+(pairArt?homeEmblem(k==='people'):'')+num(n)+'<span>'+esc(unit)+'</span></span>'+note+'</button>'
 }
 function compactLink(label,k,route,n){
  return '<button class="hb-compact-link" '+on(()=>go(route))+'><span>'+icon(k,18)+esc(label)+'</span><span class="hb-skeleton">'+num(n)+chev()+'</span></button>'

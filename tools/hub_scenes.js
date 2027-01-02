@@ -417,10 +417,24 @@ return {
     ok('спокойно — водители и свободные машины', [bars(), all(view(), board + ' [data-need]').length],
       [['Водители / ' + d.people.filter(p => p.role === 'Водитель' && !p.left && !p.test).length, 'Свободны / ' + d.cars.filter(c => !c.removed && !c.driver).length], 0]);
     await world(null);
+    // верх карточек (владелец, 2 янв 2027, пакет «Только карточки „Команда“ и „Машины“»): слева число, справа рисунок
+    const arts = () => all(view(), board + ' .hb-overview-link').map(c => c.querySelector('.hb-ov-art')), boxes = () => all(view(), board + ' .hb-ov-number');
+    const paint = a => a ? [all(a, 'linearGradient').map(g => g.id), [...new Set(all(a, 'g,path').flatMap(e => [e.getAttribute('fill'), e.getAttribute('stroke')]).filter(v => /^url/.test(v || '')))].map(v => v.slice(5, -1))] : [[], []];
+    ok('рисунок у каждой свой, силуэты и машина; диктор его не читает', arts().map(a => a && [all(a, 'circle').length, a.getAttribute('aria-hidden')]), [[6, 'true'], [2, 'true']]);
+    ok('рисунок, число, подпись — в таком порядке', boxes().map(b => b.children.map(e => (e.getAttribute('class') || plain(e)).trim())), [['hb-ov-art', 'hb-num', 'на работе'], ['hb-ov-art', 'hb-num', 'в парке']]);
+    const hues = arts().map(paint), ids = hues.flatMap(h => h[0]);
+    ok('красится только своими цветами', hues.map(([own, used]) => [own.length, used.every(u => own.includes(u))]), [[3, true], [3, true]]);
+    await tap(all(view(), board + ' .hb-overview-link')[0]); ui.back(); await calm(); ids.push(...arts().flatMap(a => paint(a)[0]));
+    ok('ушли и вернулись — цвета новые: при переходе на экране два листа сразу', [at(), ids.length, new Set(ids).size], ['home', 12, 12]);
+    const crowd = (d, n) => { const p = d.people.find(x => x.role === 'Водитель' && !x.left && !x.test), c = d.cars.find(x => !x.removed); for(const [l, one, live] of [[d.people, p, x => !x.left && !x.test], [d.cars, c, x => !x.removed]]) for(let i = l.filter(live).length; i < n; i++) l.push({...one, id: 'ещё' + i, name: 'Ещё' + i}); };
+    const size = () => boxes().map(b => [plain(b.querySelector('.hb-num')).replace(/\s/g, ''), b.getAttribute('data-digits')]);
+    for(const [n, mark] of [[99, null], [100, '3'], [999, '3'], [1000, '4']]){ await world(d => crowd(d, n)); ok('число ' + n + ' — своим кеглем', size(), Array(2).fill([String(n), mark])); }
+    await world(null);
     for(const [i, to] of [[0, 'people'], [1, 'cars']]){
       await tap(all(view(), board + ' .hb-ov-note')[i]); const where = at(), notes = all(view(), '.hb-ov-note').map(plain), links = all(view(), '.hb-compact-link').map(e => plain(e).replace(/\d+$/, ''));
       ok('полоса — часть своей карточки: ' + to, where, to);
       if(to === 'cars') ok('на «Машинах» подписи на месте, «Рентакары» и «Договоры» тоже', [notes.length, notes.every(Boolean), links], [2, true, ['Рентакары', 'Договоры']]);
+      if(to === 'cars') ok('«Пробег» и «Ремонт» — прежние, без рисунка', [all(view(), '.hb-overview-link').length, all(view(), '.hb-ov-art,[data-emblem]').length], [2, 0]);
       ui.back(); await calm();
     }
   },

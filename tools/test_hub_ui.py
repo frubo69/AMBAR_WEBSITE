@@ -90,6 +90,13 @@ def страница(eq, т):
     eq("Б7 оплаты в CHECK — красный и зелёный, золота нет", (("var(--dn)" in правила, "var(--up)" in правила), re.findall(r"var\(--gold\w*\)|#E2C386|#C9AF7D", правила, re.I)), ((True, True), []))
     eq("Б9 главная стоит: листается только там, где четыре ряда уже не сжать", re.findall(r"#ambar-hub \[data-route=home\] \.hb-page\{([^}]*)\}", css)[-1:], ["min-height:372px"])
     eq("Б10 «в сети» ещё не пришло — место есть, нуля не видно", css.count("#ambar-hub .hb-page:not(.hb-loading) .hb-loc-wait{visibility:hidden}"), 1)
+    верх = lambda sel, src=css: [x for x in re.findall(re.escape("#ambar-hub " + sel) + r"\{([^}]*)\}", src)]
+    низко = css[css.find("@container hb-home (height < 486px){\n #ambar-hub .hb-board [data-emblem]"):].split("\n}", 1)[0]
+    тише = css[css.find("@media (prefers-reduced-motion:reduce){\n #ambar-hub .hb-board [data-emblem]"):].split("\n}", 1)[0]
+    eq("Б11 рисунок на карточке: палец идёт сквозь него, на низком экране его нет, при загрузке — тоже, «меньше движения» — стоит",
+       ("pointer-events:none" in верх(".hb-board .hb-ov-art")[0], верх(".hb-board .hb-ov-art", низко), верх(".hb-board [data-emblem] .hb-ov-title>.hb-icon", низко),
+        верх(".hb-loading .hb-board .hb-overview-link>span>*"), верх(".hb-board [data-emblem]:active .hb-ov-art", тише), верх(".hb-board .hb-ov-art", тише)),
+       (True, ["display:none"], ["display:block"], ["display:none"], ["transform:none"], ["transition:none"]))
     eq("Б8 под шторой скрытого режима раздел уходит", "  try{ if(HUB.ui) HUB.ui.hide(); }catch(e){}\n" in h, True)
 
 
@@ -257,8 +264,21 @@ def сцена(имя, код=None):
     ("пустой ряд остался", Ж, "pair(team,garage)+search+'</div>',{header}", "pair(team,garage)+'<div class=\"hb-shortcuts\"></div>'+search+'</div>',{header}", "главная"),
     ("длинный номер режется", Ж, "repairs[0].plate?.length<9?", "repairs[0].plate?.length<10?", "главная"),
     ("закрыт вход — сколько, не видно", Ж, "caption:'Вход закрыт',value:blocked.length", "caption:'Вход закрыт',value:all.length", "главная"),
-    ("спокойный день — красным", Ж, "'<button class=\"hb-overview-link\" '+(alert?'data-need ':'')", "'<button class=\"hb-overview-link\" data-need '+(alert?'':'')", "главная"),
+    ("спокойный день — красным", Ж, "'\" ':'')+(alert?'data-need ':'')+on(()=>go(route))", "'\" ':'')+'data-need '+on(()=>go(route))", "главная"),
     ("на «Машинах» пропали подписи", Ж, "+esc(value)+'</b>':esc(issue))", "+esc(value)+'</b>':'')", "главная"),
+    ("на карточке нет рисунка", Ж, "(pairArt?homeEmblem(k==='people'):'')", "''", "главная"),
+    ("у «Машин» — силуэты", Ж, "homeEmblem(k==='people')", "homeEmblem(true)", "главная"),
+    ("рисунок — и у «Пробега»", Ж, "const pairArt=route==='people'||route==='cars';", "const pairArt=true;", "главная"),
+    ("рисунок — после числа", Ж, "'+(pairArt?homeEmblem(k==='people'):'')+num(n)+'<span>'", "'+num(n)+(pairArt?homeEmblem(k==='people'):'')+'<span>'", "главная"),
+    ("рисунки красятся друг у друга", Ж, "const id='hb-pair-'+(++uid)+'-';", "const id='hb-pair-';", "главная"),
+    ("рисунок читает диктор", Ж, "'<svg class=\"hb-ov-art\" aria-hidden=\"true\" ", "'<svg class=\"hb-ov-art\" ", "главная"),
+    ("три цифры — крупно, под рисунок", Ж, "(pairArt&&n>=100?", "(pairArt&&n>=1000?", "главная"),
+    ("четыре цифры — как три", Ж, "(n<1000?'3':'4')", "'3'", "главная"),
+    ("рисунок ловит палец", К, "height:96%;top:2%;pointer-events:none;", "height:96%;top:2%;", Ш),
+    ("на низком экране рисунок налез на число", К, " #ambar-hub .hb-board .hb-ov-art{display:none}\n", "", Ш),
+    ("на низком экране заголовок без значка", К, " #ambar-hub .hb-board [data-emblem] .hb-ov-title>.hb-icon{display:block}\n", "", Ш),
+    ("грузится — а рисунок уже виден", К, "#ambar-hub .hb-loading .hb-board .hb-overview-link>span>*{display:none}", "", Ш),
+    ("«меньше движения» — рисунок всё равно едет", К, " #ambar-hub .hb-board [data-emblem]:active .hb-ov-art{transform:none}\n", "", Ш),
     ("«в сети» ещё не пришло — показываем ноль", Ж, "(live==null?' hb-loc-wait':'')", "''", "главная"),
     ("«в сети» ещё не пришло — ноль виден", К, "#ambar-hub .hb-page:not(.hb-loading) .hb-loc-wait{visibility:hidden}", "", Ш),
     ("главная листается", К, "#ambar-hub [data-route=home] .hb-page{min-height:372px}", "#ambar-hub [data-route=home] .hb-page{min-height:900px}", Ш),

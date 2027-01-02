@@ -2591,6 +2591,59 @@
 #ambar-hub .hb-loading .hb-board .hb-loc-stat{height:26px;width:21%;max-height:none}
 #ambar-hub .hb-loading .hb-board .hb-locator span>*{display:none}
 
+/* The two home destinations. Artwork is decorative and has no separate hit area. */
+#ambar-hub .hb-board .hb-overview-link[data-emblem]{
+ background:radial-gradient(ellipse 57% 51% at 75% 47%,#6a4b3544,transparent 85%),linear-gradient(130deg,#241e2c,#191520 76%);
+ box-shadow:inset 0 1px #fff3e009;
+}
+#ambar-hub .hb-board [data-emblem] .hb-ov-title>.hb-icon{display:none}
+#ambar-hub .hb-board [data-emblem] .hb-ov-title .hb-chev{color:#c7b9cc}
+#ambar-hub .hb-board [data-emblem] .hb-ov-number{
+ position:relative;display:flex;flex-flow:column nowrap;justify-content:center;align-items:flex-start;
+ margin-block:1px 5px;margin-right:-7px;gap:2px
+}
+#ambar-hub .hb-board [data-emblem] .hb-ov-number>.hb-num{font-size:calc(var(--home-count) + 4px);line-height:1.12;letter-spacing:-.05em}
+#ambar-hub .hb-board [data-emblem] .hb-ov-number>span:last-child{white-space:nowrap;letter-spacing:-.015em;font-weight:500;line-height:1.25;color:#c2b6cb}
+#ambar-hub .hb-board .hb-ov-art{
+ position:absolute;right:0;width:56%;height:96%;top:2%;pointer-events:none;
+ transition:transform .28s cubic-bezier(.22,.82,.22,1)
+}
+#ambar-hub .hb-board [data-emblem]:active .hb-ov-art{transform:translateY(-2px) scale(1.035)}
+#ambar-hub .hb-board [data-emblem]:active{border-color:#836b4a}
+@container hb-home (max-width:409px){
+ #ambar-hub .hb-board .hb-ov-art{width:54%}
+}
+@container hb-home (max-width:374px){
+ #ambar-hub .hb-board .hb-ov-art{width:50.5%}
+}
+@container hb-home (height < 595px){
+ #ambar-hub .hb-board [data-emblem] .hb-ov-number{margin-block:0;gap:0}
+ #ambar-hub .hb-board [data-emblem] .hb-ov-number>.hb-num{font-size:var(--home-count)}
+}
+@container hb-home (height < 486px){
+ #ambar-hub .hb-board [data-emblem] .hb-ov-number{margin-right:0;flex-flow:row nowrap;align-items:baseline;align-content:center;justify-content:flex-start;flex-wrap:wrap;column-gap:5px}
+ #ambar-hub .hb-board [data-emblem] .hb-ov-title>.hb-icon{display:block}
+ #ambar-hub .hb-board .hb-ov-art{display:none}
+ #ambar-hub .hb-board [data-emblem] .hb-ov-number>.hb-num{font-size:min(25px,var(--home-count));line-height:1.12}
+ #ambar-hub .hb-board [data-emblem] .hb-ov-number>span:last-child{font-size:12px;line-height:1.2}
+}
+#ambar-hub .hb-loading .hb-board [data-emblem] .hb-ov-number{margin:0}
+#ambar-hub .hb-loading .hb-board [data-emblem] .hb-ov-title>.hb-icon{display:none}
+@media (prefers-reduced-motion:reduce){
+ #ambar-hub .hb-board [data-emblem]:active .hb-ov-art{transform:none}
+ #ambar-hub .hb-board .hb-ov-art{transition:none}
+}
+
+#ambar-hub .hb-board .hb-ov-number[data-digits="3"]>.hb-num{font-size:min(9.4cqw,38px)}
+#ambar-hub .hb-board .hb-ov-number[data-digits="4"]>.hb-num{font-size:min(7.2cqw,31px)}
+@container hb-home (height < 610px){
+ #ambar-hub .hb-board .hb-ov-number[data-digits]>.hb-num{font-size:min(var(--home-count),8.6cqw)}
+ #ambar-hub .hb-board .hb-ov-number[data-digits="4"]>.hb-num{font-size:min(6.6cqw,27px)}
+}
+@container hb-home (height < 486px){
+ #ambar-hub .hb-board .hb-ov-number[data-digits]>.hb-num{font-size:20px}
+}
+
 
 /* ── Рамка: страница стоит в STAR, а не в макете телефона ─────────────────────
    Слой закрывает экран от верхнего края до полосы вкладок. На главной верх

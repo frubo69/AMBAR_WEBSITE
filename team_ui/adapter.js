@@ -15,6 +15,15 @@
 let SHADOW=null
 const focusedNode=()=>SHADOW?SHADOW.activeElement:document.activeElement
 
+// ── слой поверх экрана ──
+// Первый показ чего-либо поверх экрана (popover) стоит айфону перерисовки всей страницы, и первое меню сообщения опаздывало бы
+// на четверть секунды. Платим заранее: раздел уже нарисован, а его никто не трогает. Раньше, пока он рисуется, не засчитывается.
+function warmTop(){
+ const el=document.createElement('i')
+ if(!el.showPopover)return
+ el.popover='manual';document.body.append(el);el.showPopover();el.hidePopover();el.remove()
+}
+
 // ── отклик (haptic) ──
 // Виды: selection light medium heavy soft rigid success warning error; сила — только у ударов.
 // Точка одна — FEEL, её ставит раздел (feel ниже). Бьёт только то, что сделал сам человек: перерисовка,
@@ -104,24 +113,6 @@ const CLOCK='<svg class="tmClock" width="14" height="14" viewBox="0 0 24 24" fil
 
 const FAILED='<svg class="tmFailed" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Не отправлено"><circle cx="12" cy="12" r="9.4"/><path d="M12 7.2v5.6M12 16.6v.1"/></svg>'
 
-// Рассыпание: снимок в размер экранного и сдвиг каждой строки ленты.
-function dustSample(el,area,dpr){
- const c=document.createElement('canvas'),w=el.naturalWidth||el.width,h=el.naturalHeight||el.height
- c.width=Math.max(1,Math.ceil(area.w*dpr));c.height=Math.max(1,Math.ceil(area.h*dpr))
- const k=Math.min(w/area.w,h/area.h),sw=area.w*k,sh=area.h*k
- c.getContext('2d').drawImage(el,(w-sw)/2,(h-sh)/2,sw,sh,0,0,c.width,c.height)
- return c
-}
-function dustShift(rows,tops){
- const list=[...rows].map(line=>{
-  const was=tops.get(line.dataset.mid?Number(line.dataset.mid):line.textContent)
-  return [line,was===undefined?null:was-line.getBoundingClientRect().top]
- })
- let near=list.find(x=>x[1]!==null)?.[1]??0
- for(const x of list)x[1]===null?x[1]=near:near=x[1]
- return list
-}
-
 async function copyOut(text){
  try{await navigator.clipboard.writeText(text);FEEL('success');return}catch{}
  const t=document.createElement('textarea')
@@ -134,13 +125,18 @@ async function copyOut(text){
  if(!ok)throw Error('Не удалось скопировать')
 }
 
+// Приложению файл уходит текстом: мост другого не носит.
+function plainOf(blob){
+ return new Promise((done,fail)=>{const r=new FileReader();r.onload=()=>done(r.result.slice(r.result.indexOf(',')+1));r.onerror=()=>fail(r.error);r.readAsDataURL(blob)})
+}
+
 // Ссылка на скачивание в телеграме на телефоне молчит: файл отдаёт системный лист.
 async function saveOut(url,f){
  const blob=await (await fetch(url)).blob()
  // Приложение на айфоне открывает лист само: нажатие, с которого всё началось, ему не нужно.
  const app=window.AmbarNative
  if(app&&app.caps&&app.caps.includes('share')){
-  const data=await new Promise((done,fail)=>{const r=new FileReader();r.onload=()=>done(r.result.slice(r.result.indexOf(',')+1));r.onerror=()=>fail(r.error);r.readAsDataURL(blob)})
+  const data=await plainOf(blob)
   app.send('share',{name:f.name,mime:f.mime||blob.type,data});return
  }
  const file=new File([blob],f.name,{type:f.mime||blob.type})
@@ -158,6 +154,33 @@ async function saveOut(url,f){
  const a=document.createElement('a')
  a.href=url;a.download=f.name;a.rel='noopener'
  document.body.append(a);a.click();a.remove()
+}
+
+// Несколько файлов и слова — одним листом. В приложении на айфоне его открывает оно само; файлы отдаём по одному, чтобы не
+// держать в памяти все сразу. 'again' — браузеру нужно ещё одно нажатие.
+async function shareOut(files,text){
+ const app=window.AmbarNative
+ if(app&&app.caps&&app.caps.includes('bundle')){
+  for(const f of files){
+   const data=await plainOf(f)
+   app.send('bundle',{name:f.name,mime:f.type,data})
+  }
+  app.send('bundle',{go:true,n:files.length,text});return
+ }
+ const data={...(files.length?{files}:{}),...(text?{text}:{})}
+ let can=false
+ try{can=!!navigator.share&&(!files.length||!!navigator.canShare&&navigator.canShare(data))}catch{}
+ if(can)try{await navigator.share(data);return}
+ catch(e){
+  if(e.name==='AbortError')return
+  if(e.name==='NotAllowedError')return 'again'
+ }
+ // Листа нет — на компьютере: файлы скачиваются, слова копируются.
+ for(const f of files){
+  const url=URL.createObjectURL(f)
+  await saveOut(url,f);setTimeout(()=>URL.revokeObjectURL(url),6e4)
+ }
+ if(text)await copyOut(text)
 }
 
 function openOut(url){
@@ -293,7 +316,7 @@ function makeWire({api,headers,awake,dress}){
   // round — видеосообщение («кружок»): сервер сам читает из файла кадр и длительность. w и h — размер снимка.
   upload:(room,file,voice,duration,round=false,seen)=>call('/api/team/upload',{raw:file,wait:150000,seen,
    head:{'Content-Type':'application/octet-stream','X-Team-File':encodeURIComponent(JSON.stringify(
-    {room,name:goodName(file.name),mime:file.type||'',duration:Number(duration)||0,voice:!!voice,...(round?{round:true}:{}),w:file.w,h:file.h}))}})
+    {room,name:goodName(file.name),mime:file.type||'',duration:Number(duration)||0,voice:!!voice,...(round?{round:true}:{}),...(file.doc?{doc:true}:{}),w:file.w,h:file.h}))}})
  }
  return {service,last:()=>last,poke:()=>wakeUp?.()}
 }
@@ -319,13 +342,20 @@ function stretch(room){
   if(up===head&&low===foot)return
   // Переписка стоит на месте: у конца — у конца, а выше — там же, где была.
   const end=feed.scrollHeight-feed.clientHeight-feed.scrollTop<2,by=head===undefined?0:up-head
+  const mark=by&&low===foot&&[...feed.children].find(el=>el.offsetHeight),was=mark&&mark.getBoundingClientRect().top
   room.style.setProperty('--head',up+'px');room.style.setProperty('--foot',low+'px')
   head=up;foot=low
   if(end)feed.scrollTop=feed.scrollHeight
   else if(by){rest+=by;const step=Math.trunc(rest);feed.scrollTop+=step;rest-=step}  // прокрутка — целые точки: доли копим
+  // У самого начала чата прокручивать нечем, и строки съезжают — пусть едут вместе с шапкой.
+  const slip=mark?was-mark.getBoundingClientRect().top:0
+  if(Math.abs(slip)>1&&!isCalm()&&!document.hidden)for(const el of feed.children)if(el.offsetHeight&&el.getBoundingClientRect().top<all.bottom+60)
+   el.animate([{translate:'0px '+slip+'px'},{translate:'0px 0px'}],{duration:DECK.ms,easing:DECK.ease,composite:'add'})
  }
- new ResizeObserver(fit).observe(mid)
- return fit
+ const eye=new ResizeObserver(fit)
+ eye.observe(mid)
+ // Померили на полпути, а распорка к кадру вернулась к прежней высоте — наблюдатель промолчал бы: пусть посмотрит ещё раз.
+ return ()=>{fit();eye.unobserve(mid);eye.observe(mid)}
 }
 // Что видно из ленты между шапкой и полем: сама она стоит и под ними.
 function openPart(feed){
@@ -346,7 +376,7 @@ function flowTones(feed,from,to,ms){
   const bub=row.querySelector(':scope>.bub'),r=bub?.getBoundingClientRect()
   if(!r)continue
   if(r.bottom-low<box.top)break
-  if(r.top-high>box.bottom||row.classList.contains('blink')||bub.matches('.photoOnly,:has(.roundNote)'))continue
+  if(r.top-high>box.bottom||row.classList.contains('blink')||bub.matches('.photoOnly,.orb'))continue
   const mine=row.classList.contains('self'),names=mine?['--tEnd','--tMid','--tStart']:['--tBase','--tBubble','--tTop'],turn=mine?.48:.54
   const tone=up=>{
    const p=Math.max(0,Math.min(1,(box.bottom+up-r.top)/(box.height+r.height))),k=p<turn?0:1,part=k?(p-turn)/(1-turn):p/turn
@@ -362,9 +392,14 @@ function flowTones(feed,from,to,ms){
 // читает из матрицы слоя (host.css), поэтому сменить одну на другую можно в любую минуту: подпись приходит тем же кадром.
 // Окна поверх чата встают в новую раскладку сразу и доезжают до неё от прежнего места той же кривой.
 function makeRise({hostEl,shadow,box,on,typing,app,shown}){
- const PANELS='.overlay>.panel,.fdLayer:not(.seenOff) .fdSheet'
+ const PANELS='.overlay>.panel,.fdLayer:not(.seenOff) .fdSheet,.mmStrip.grown,.rlField,.isMany>.rlLow,.roundMini[data-y=bottom]'
  let high=0,seen=300,ride=null   // высота клавиатуры; какой она была в прошлый раз; последнее её движение
  let lift=0,share=1              // насколько поднята раскладка чата; какую часть пути проходит лента
+ // Нижний ряд чата стоит на 14 точек ниже домашней черты с её отступом: настолько дальше ему ехать, и клавиатура остаётся в
+ // восьми точках под ним. Приложение постарше этого не знает — под ним ряд стоит по-прежнему (foot.css).
+ const DIP=app.caps.includes('foot')?14:0
+ let flank=0                     // насколько ряд над клавиатурой шире с каждого бока
+ hostEl.toggleAttribute('data-high',!DIP)
  const seats=new Map()           // окна: что доезжает и сколько осталось
  const main=()=>box.querySelector('main'),feed=()=>box.querySelector('main>.feed')
  const px=x=>Math.round(x*100)/100
@@ -372,6 +407,7 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
  // ── чат ──
  const lastTop=f=>f.lastElementChild?.getBoundingClientRect().top||0
  const inset=()=>parseFloat(getComputedStyle(main()).paddingBottom)||0
+ const base=()=>Math.max(0,inset()-lift-DIP)
  function lay(by){
   const room=main()
   room.style.removeProperty('--team-bottom')
@@ -382,9 +418,10 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
  function part(x){share=x;main().style.setProperty('--share',px(x))}
  // Короткая: последняя строка остаётся там, куда её привезли.
  function toShort(){
-  if(inset()===high)return                                  // уже стоит на клавиатуре
+  const by=Math.max(0,high-base())
+  if(by===lift)return                                       // уже стоит на клавиатуре
   toTall()
-  const f=feed(),by=Math.max(0,high-inset()),y=f&&lastTop(f)-by*share
+  const f=feed(),y=f&&lastTop(f)-by*share
   if(!by)return
   lay(by)
   if(f?.childElementCount)f.scrollTop+=lastTop(f)-y
@@ -405,7 +442,7 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
  }
  // Короткой переписке подниматься, может быть, не на всю высоту: примеряем.
  function measure(){
-  const f=feed(),by=seen-inset()
+  const f=feed(),by=seen-base()
   if(lift||!f?.childElementCount||by<=0)return
   if(f.scrollHeight>f.clientHeight+1)return part(1)
   const y=lastTop(f)
@@ -417,14 +454,32 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
  const rides=()=>!!main()&&(lift>0||high>0&&inChat(shadow.activeElement))
  function settle(){
   if(rides())toShort()
+  widen(rides())
   stopTones()
   cover(high)
   if(!high)main()?.classList.remove('kbStay')
  }
 
+ // Над клавиатурой нижний ряд шире: едет с ней и раздвигается к бокам, а с ним и кнопка «вниз».
+ function widen(isUp){
+  const room=main(),bar=room?.querySelector(':scope>.tsBottom')||room?.querySelector(':scope>footer')
+  if(!DIP||!bar||room.classList.contains('kbUp')===isUp)return
+  const side=()=>parseFloat(getComputedStyle(bar).marginLeft)||0,was=side()
+  room.classList.toggle('kbUp',isUp)
+  if(!seats.has(bar))flank=Math.abs(was-side())
+  const own=y=>'max(calc(var(--foot-side) + '+px(y)+'px),50% - var(--conversation-half) - 8px)'
+  for(const [el,frame] of [[bar,y=>({marginLeft:own(y),marginRight:own(y)})],[room.querySelector('.toBottom.show'),y=>({right:own(y)})]]){
+   if(!el)continue
+   const seat=seats.get(el)||{list:[]}
+   if(!ride||!flank){seat.move?.cancel();seats.delete(el);for(const name in frame(0))el.style[name]='';continue}
+   seat.frame=frame;seat.list.push({...ride,ride,from:isUp?flank:-flank});seats.set(el,seat)
+   if(!seat.move)Object.assign(el.style,frame(left(seat.list,0)))
+  }
+ }
+
  // ── окна поверх чата и страницы раздела ──
  function cover(h){box.style.setProperty('--kb',h+'px');box.classList.toggle('kbOver',h>0)}
- const look=()=>[...box.querySelectorAll(PANELS)].filter(el=>el.offsetParent).map(el=>[el,el.getBoundingClientRect(),el.parentElement,getComputedStyle(el.parentElement).paddingBottom])
+ const look=()=>[...box.querySelectorAll(PANELS)].filter(el=>el.offsetParent||el.matches('.mmStrip')).map(el=>[el,el.getBoundingClientRect(),el.parentElement,getComputedStyle(el.parentElement).paddingBottom])
  // Доля пути к мгновению t; пока клавиатура не тронулась — ноль.
  function passed({at,ms,curve},t){
   if(at===undefined)return 0
@@ -479,7 +534,8 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
   ride=ms?{ms,curve}:null
   const before=look()
   if(!h)drop()
-  if(h&&ms&&rides())flowTones(feed(),0,(h-inset())*share,ms)
+  if(h&&ms&&rides())flowTones(feed(),0,(h-base())*share,ms)
+  if(ms)widen(rides())
   if(!ms)settle()
   // Пока едет один чат, окнам ничего не говорим: это пересчёт стилей всего раздела.
   else if(before.length||!rides())cover(h)
@@ -512,8 +568,10 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
  return {
   // Чат собран заново — прежняя раскладка ушла вместе с ним.
   anew(){lift=0;share=1},
+  // Насколько выше своей раскладки лента встанет, когда клавиатура доедет.
+  ahead:()=>rides()&&!lift?Math.max(0,high-base())*share:0,
   own(yes){
-   app.send('kb',{own:yes})
+   app.send('kb',{own:yes,dip:DIP})
    hostEl.toggleAttribute('data-rise',yes)
    if(yes)return
    toTall();high=0;ride=null
@@ -527,7 +585,8 @@ function makeRise({hostEl,shadow,box,on,typing,app,shown}){
 function trayOf(app){
  if(!app?.caps?.includes?.('attach'))return null
  const say=(op,data)=>app.send('attach',{op,...data})
- const tray={open:(rect,text,fill,ink)=>say('open',{rect,text,fill,ink}),place:rect=>say('place',{rect}),close:()=>say('close'),on:null}
+ const tray={open:(rect,text,fill,ink)=>say('open',{rect,text,fill,ink,names:true}),place:rect=>say('place',{rect}),close:()=>say('close'),on:null,
+  files:app.caps.includes('files')&&(({files,audio})=>say('files',{files,audio}))}
  app.on((type,data)=>{if(type==='attach')tray.on?.(data||{})})
  return tray
 }
@@ -548,7 +607,7 @@ function slideOf(app){
 // приложение везёт от прежних мест. Чем каждый из них приходится полю, написано у него в матрице.
 function riseOf(app){
  if(!app?.caps?.includes?.('rise'))return null
- let asked=null,met=null,turn=0,rest=0,fresh=null      // fresh — подъём, которого экран ещё не видел
+ let asked=null,met=null,turn=0,rest=0,rides=0,fresh=null      // fresh — подъём, которого экран ещё не видел
  const dressed=new Set(),seat=(el,sign)=>{
   if(el.matches('.write'))return el.style.setProperty('--fold',sign)
   // Плавный переход подменил бы подпись промежуточными числами.
@@ -563,6 +622,15 @@ function riseOf(app){
    requestAnimationFrame(()=>requestAnimationFrame(()=>{if(asked===feed)app.send('rise',{})}))
   },
   forget(){asked=met=null},
+  // Проехать по переписке до этого места; без места — встать. Раскладка к этому времени должна быть на экране.
+  ride(feed,top){
+   if(feed!==met||!app.caps.includes('trip'))return false
+   const mine=++rides,go=()=>{if(mine===rides)app.send('trip',{y:top})}
+   if(top===undefined)go();else requestAnimationFrame(()=>requestAnimationFrame(go))
+   return true
+  },
+  // Палец, под которым открылось меню, ленту больше не листает.
+  grab(){if(app.caps.includes('grab'))app.send('grab')},
   // Лента поднялась на way, верх поля — на by; parts — кто ещё едет: узел, что это и, если путь у него свой, сколько. Обратно —
   // номер подъёма и весь его путь. Или ничего, если везти странице.
   go(feed,way,curve,by=0,parts=[]){
@@ -624,9 +692,13 @@ function recorderOf(app){
   // Место — по раскладке, а не по виду: нажатая кнопка набухает, и на экране она в этот миг больше себя.
   const box=el=>{const r=compose.getBoundingClientRect();return{x:r.left+el.offsetLeft,y:r.top+el.offsetTop,w:el.offsetWidth,h:el.offsetHeight}}
   const seat=()=>{
-   const ref=compose.querySelector('.refSpace>.ref:not([hidden]) .refSource'),who=ref?.querySelector('strong'),name=who?.textContent
-   return{video:video(),key:box(button),field:box(part('write')),clip:box(part('plus')),
-    quote:who?{name,text:ref.textContent.slice(name.length),tint:getComputedStyle(who).color,ink:getComputedStyle(ref).color}:null,
+   const ref=compose.querySelector('.refSpace>.ref:not([hidden]) .refSource'),who=ref?.querySelector('strong'),name=who?.textContent,shot=ref?.querySelector('.refPic>canvas')
+   // Стекло поля кончается у кнопки, а само поле продолжается под ней (foot.css). Нижняя строка — поле без плашки.
+   const field=box(part('write')),high=field.h-(compose.querySelector('.refSpace')?.offsetHeight||0)
+   if(!compose.classList.contains('isFull'))field.w=button.offsetLeft-6-part('write').offsetLeft
+   return{video:video(),key:box(button),field,high,clip:box(part('plus')),
+    quote:who?{name,text:ref.textContent.slice(name.length),tint:getComputedStyle(who).color,ink:getComputedStyle(ref).color,
+      ...(shot?{shot:shot.toDataURL('image/jpeg',.85),round:shot.parentElement.matches('.isRound')}:{})}:null,
     accent:getComputedStyle(part('send')).backgroundColor,line:getComputedStyle(compose).getPropertyValue('--blue').trim(),
     day:/-day$/.test(compose.closest('.room')?.dataset.wallpaper||'')}
   }
@@ -637,7 +709,7 @@ function recorderOf(app){
   // Полоса записи — в приложении: наш раздел «запись» пуст и места не занимает.
   const mode=(value,round)=>{onMode(value,round);compose.classList.remove('recording');host.hidden=true}
   const hide=()=>{
-   button.classList.remove('recArming')
+   armKey(button,false)
    if(on)return
    on=true;compose.classList.add('taken')
    play(name=>[{opacity:1,scale:1},{opacity:0,scale:name==='write'?1:.3}],160,'ease-out')
@@ -660,7 +732,7 @@ function recorderOf(app){
    if(move)move.ready.then(tell,tell);else tell()
   }
   const hear=d=>{
-   if(d.t==='tap'){button.classList.remove('recArming');toggle()}
+   if(d.t==='tap'){armKey(button,false);toggle()}
    else if(d.t==='on'){hide();mode('recording',d.video)}
    else if(d.t==='still')mode('paused',video())
    else if(d.t==='quote')compose.querySelector('.refClose')?.click()
@@ -673,11 +745,11 @@ function recorderOf(app){
    }
   }
   scene=hear
-  const free=()=>button.classList.remove('recArming')
+  const free=()=>armKey(button,false)
   for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,free)
   return{
    active:()=>on,
-   press(){button.classList.add('recArming');say('press',seat())},
+   press(){armKey(button,true);say('press',seat())},
    // Нажали без пальца: с клавиатуры, из VoiceOver. Щелчок после касания приложение отличит само.
    click:()=>say('start',seat()),
    cancel:()=>say('cancel'),
@@ -702,15 +774,14 @@ function instance(opts){
  let shown=false,ui=null,wire=null,page='calls',unread=0,pick=!!opts.pick,want={},syncWait=0
 
  // ── отклик: одна точка на весь раздел ──
- // Не чаще раза в 40 мс. Успех, предупреждение, отказ и начало рассыпания (soft без силы) не теряются:
- // придут сразу за окном.
+ // Не чаще раза в 40 мс. Успех, предупреждение и отказ не теряются: придут сразу за окном.
  // Страницы не видно — телефон молчит.
  let felt=-1e9,feltKind='',feltWait=0
  function feel(kind='selection',force){
   if(document.hidden)return
   const gap=performance.now()-felt
   if(gap<40){
-   if(kind!==feltKind&&(/^(?:success|warning|error)$/.test(kind)||kind==='soft'&&force===undefined)){clearTimeout(feltWait);feltWait=setTimeout(()=>feel(kind,force),41-gap)}
+   if(kind!==feltKind&&/^(?:success|warning|error)$/.test(kind)){clearTimeout(feltWait);feltWait=setTimeout(()=>feel(kind,force),41-gap)}
    return
   }
   felt=performance.now();feltKind=kind
@@ -800,8 +871,8 @@ function instance(opts){
  const topHtml=title=>'<div class="hubHead">'+CLOSE_KEY+'<h1>'+title+'</h1><span></span></div>'
  const heading=()=>topHtml(host.startTab==='contacts'?'Контакты':'Звонки')
  function skeleton(root){
-  if(host.startTab==='chats')root.querySelector('.rows').innerHTML=grayRows(56)
-  else root.querySelector('.hubPane').innerHTML=heading()+'<div class="find hubFind"></div><div class="scroll hubScroll">'+grayRows(46)+'</div>'
+  if(host.startTab==='chats')root.querySelector('.rows').innerHTML=grayRows(60)
+  else root.querySelector('.hubPane').innerHTML=heading()+'<div class="scroll hubScroll reel">'+reelTop('<div class="find hubFind"></div>')+'<div class="hubRows">'+grayRows(52)+'</div></div>'
  }
  function trouble(root){
   const pic=typeof window.loadFail==='function'?window.loadFail():'<div class="blank">Не удалось загрузить</div>'
@@ -884,12 +955,22 @@ function instance(opts){
   if(!(ui&&ui.back()))close()
   return true
  }
+ let isWarm=false,touched=0
+ hostEl.addEventListener('pointerdown',()=>{touched=performance.now()},{capture:true,passive:true,signal:life.signal})
+ function warm(ms){
+  if(!isWarm)setTimeout(()=>{
+   if(isWarm||!shown||life.signal.aborted)return
+   if(performance.now()-touched<500)return warm(400)
+   isWarm=true;warmTop()
+  },ms)
+ }
  // where — {chat}, {user} или {tab}; без него раздел открывается, где был.
  function open(where){
   if(where&&(where.chat||where.user||where.tab))want={...where}
   if(!shown){
    shown=true
    hostEl.dataset.open='1';hostEl.inert=false
+   warm(600)
    rise?.own(true)
    document.documentElement.classList.add('team-open')
    tell('cover',true);backShown(true)
@@ -966,6 +1047,7 @@ function instance(opts){
  on(shadow,'focusin',keyboard);on(shadow,'focusout',keyboard)
  try{window.Telegram?.WebApp?.onEvent?.('viewportChanged',()=>keyboard())}catch{}
  const rise=window.AmbarNative?.caps?.includes?.('kb')?makeRise({hostEl,shadow,box,on,typing,app:window.AmbarNative,shown:()=>shown}):null
+ if(rise&&host.rise)host.rise.ahead=rise.ahead
 
  // Эти кнопки работают и там, где пакета ещё нет или уже нет: загрузка, сбой, закрытый доступ.
  on(shadow,'click',e=>{

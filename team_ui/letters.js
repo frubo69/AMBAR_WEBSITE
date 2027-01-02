@@ -12,13 +12,17 @@
  }
  let letterSerial=0
  // Неотправленное глазами ленты — обычные сообщения с номером «n1»: ни меню, ни ответа у них нет.
- const waiting=r=>[...unsent.values()].filter(t=>t.rid===r.id&&t.actor===me).flatMap(t=>(t.files||[null]).map((f,i)=>({
+ const waiting=r=>[...unsent.values()].filter(t=>t.rid===r.id&&t.actor===me).flatMap(t=>t.haul?carried(t):(t.files||[null]).map((f,i)=>({
    id:'n'+t.key+(i?'_'+i:''),next:i,letter:t,author:me,ts:t.ts,text:i?'':t.text,reply:i?null:t.reply,
    ...(f?{file:f.look}:{}),...(t.files?.length>1?{album:'n'+t.key}:{})}))).concat(spoken(r)).sort((a,b)=>a.ts-b.ts)
- // Альбом на сервере пишется по снимку: пока дошёл не весь, в ленте стоит наш.
+ // Пересланное: сколько выбрали, столько и сообщений. more — дальше идут другие из того же письма.
+ const carried=t=>t.looks.map((look,i)=>({...look,id:'n'+t.key+(i?'_'+i:''),letter:t,author:me,ts:t.ts,reply:null,forwarded:true,
+   more:i<t.looks.length-1,...(look.album?{album:'n'+t.key+look.album}:{})}))
+ // Альбом и пересланное на сервере пишутся по одному: пока дошло не всё, в ленте стоит наше.
  const arrived=(r,list)=>{
-   const ids=new Set([...unsent.values()].filter(t=>t.rid===r.id).flatMap(t=>(t.files||[]).map(f=>f.remote?.id)))
-   return list.filter(m=>!m.deleted&&!(m.file&&ids.has(m.file.id)))
+   const mine=[...unsent.values()].filter(t=>t.rid===r.id),ids=new Set(mine.flatMap(t=>(t.files||[]).map(f=>f.remote?.id)))
+   const since=Math.min(...mine.filter(t=>t.haul).map(t=>t.after))
+   return list.filter(m=>!m.deleted&&!localRemovals.has(m.id)&&!(m.file&&ids.has(m.file.id))&&!(m.forwarded&&m.author===me&&m.id>since&&!claimed.has(m.id)))
  }
  const sight=k=>msg(k)||waiting(room()).find(m=>m.id===k)
  const unsentRow=(t,kind=t.look?'Record':'Text')=>'<div class="queuedRecord self" data-state="error"><div class="queuedStatus" role="status"><span>Не отправлено</span>'+
@@ -26,29 +30,191 @@
  function forgetLetter(item){
    unsent.delete(item.key)
    for(const f of item.files||[])if(f.look.local)URL.revokeObjectURL(f.look.local)
+   for(const {file} of item.looks||[])if(file?.local)URL.revokeObjectURL(file.local)
  }
- function post(input,text){
-   const r=room(),list=fileDraft&&(fileDraft.photos||[fileDraft])
-   const item={key:++letterSerial,actor:me,rid:id,since:r.since?.[me],nonce:uid(),text,reply,ts:Math.max(Date.now(),r.messages.at(-1)?.ts||0),state:'waiting',
-     after:r.messages.at(-1)?.id||0,files:list&&list.map(({file})=>{
-       file.gone=true
-       return {file,remote:null,look:{id:'n'+(++letterSerial),name:file.name,mime:file.type,size:file.size,w:file.w,h:file.h,pic:file.pic,
-         local:file.pic?.src||(file.type.startsWith('image/')?URL.createObjectURL(file):'')}}
-     })}
-   haptic('light');presence.idle()
-   if(!list)sendOrigin=rememberSend(input,text)
+ // Новое письмо в чат r: имя его знает и сервер, поэтому второй раз он то же самое не запишет.
+ const letterTo=(r,extra)=>{
+   const item={key:++letterSerial,actor:me,rid:r.id,since:r.since?.[me],nonce:uid(),text:'',reply:null,ts:Math.max(Date.now(),r.messages.at(-1)?.ts||0),state:'waiting',
+     after:r.messages.at(-1)?.id||0,...extra}
    unsent.set(item.key,item)
-   input.value='';nonce='';reply=null;fileDraft=null;storage.delete(id);renderRef();fit()
+   return item
+ }
+ const jot=(r,text)=>letterTo(r,{text})
+ // Пересланное встаёт в ленту копиями того, что выбрали, и уходит одним запросом.
+ const ship=(r,load)=>letterTo(r,{haul:load,looks:load.looks.map(look=>({...look,file:look.file&&{...look.file,local:look.blob?URL.createObjectURL(look.blob):''}}))})
+ // again — файл, который уже есть в переписке: загружать нечего. rest — что остаётся в поле. load — что пересылаем следом.
+ function post(input,text,{again,rest='',load}={}){
+   const r=room(),list=again?[{again}]:fileDraft&&(fileDraft.photos||[fileDraft])
+   const files=list&&list.map(({file,again})=>{
+       const look={id:'n'+(++letterSerial)}
+       if(again)return {file:null,remote:null,look:{...again,...look}}
+       file.gone=true
+       return {file,remote:null,look:{...look,name:file.name,mime:file.type,size:file.size,w:file.w,h:file.h,pic:file.pic,doc:file.doc,
+         local:file.pic?.src||(file.type.startsWith('image/')&&!file.doc?URL.createObjectURL(file):'')}}
+     })
+   haptic('light');presence.idle()
+   endTrip(true)
+   const far=gap()>=95                       // ближе лента доедет сама (chat.ride-cut)
+   if(!list&&text)sendOrigin=rememberSend(input,text)
+   if(list||text)letterTo(r,{text,reply,again:again?.id,files})
+   if(load){ship(r,load);haul=null}
+   input.value=rest;nonce='';reply=null;fileDraft=null;rest||haul?remember():storage.delete(id);renderRef();fit();holdRow()
    if(sendOrigin)sendOrigin.scroll=sendOrigin.feed.scrollTop
-   paint();bottom();sendOrigin=null
+   paint();far?travel(Infinity):bottom();sendOrigin=null
    refreshList();mailAll()
+ }
+ // ── проезд по переписке ──
+ // Стрелка вниз, цитата, закреплённое, отправка из середины: лента проезжает путь, а не перескакивает. Дальний — как в
+ // телеграме: строки между тем, что видно, и местом назначения на время дороги сложены, и едет один экран, а не вся переписка.
+ // Пока она едет, её не перерисовывают.
+ // Ход один на все проезды, тоже телеграмовский: трогается мягко, половина пути — за 0,12 с, почти весь — за 0,35. Новая цель
+ // посреди дороги ленту не дёргает: всё, что на экране, остаётся на своих местах — сложенное над ним возмещает отступ --road, —
+ // и она едет дальше, со своей скорости.
+ const LONG=180,PACE=.01457
+ let trip=null
+ // Сколько осталось и с какой скоростью едем, точек в миллисекунду: пружина без отскока, тронутая с ходу (ios/STAR/Page/Trip.swift).
+ function spotOf({left,speed,at,past=Math.max(0,performance.now()-at)}){
+   const melt=Math.exp(-PACE*past),push=PACE*left-speed,rest=(left+push*past)*melt
+   return {left:rest,speed:PACE*rest-push*melt}
+ }
+ function fold(feed,rows,road){
+   for(const row of feed.children)row.classList.toggle('folded',rows.has(row))
+   road?feed.style.setProperty('--road',road+'px'):feed.style.removeProperty('--road')
+ }
+ const NONE=new Set()
+ function endTrip(isCut){
+   if(!trip)return
+   const {feed,rows,road,end,isJump,timer,look,again,spot}=trip
+   trip=null;clearTimeout(timer);feed.removeEventListener('scroll',look)
+   if(!feed.isConnected)return
+   wakeRounds(isJump?900:250)
+   if(isCut){host.rise?.ride(feed);feed.scrollTop=end}
+   // Строки возвращаются, а то, что видно, стоит; взяли пальцем — стоит то, что под ним.
+   if(rows.size||road){
+     const line=spot??feed.getBoundingClientRect().top,mark=[...feed.children].find(row=>row.getBoundingClientRect().bottom>line),y=mark?.getBoundingClientRect().top
+     fold(feed,NONE,0)
+     if(mark)feed.scrollTop+=mark.getBoundingClientRect().top-y
+   }
+   if(again)paint()
+ }
+ // Взялись за ленту посреди дороги — она остаётся там, где взяли. Где это, страница узнаёт через кадр.
+ function haltTrip(e){
+   const job=trip
+   if(!job||job.isHeld)return
+   job.isHeld=true;job.spot=e.clientY;host.rise?.ride(job.feed)
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(trip===job)endTrip()}))
+ }
+ // Ленту ведёт палец, она катится или пружинит от края. Где она сейчас, страница узнаёт с опозданием, и запись в прокрутку —
+ // рывок. Поэтому то, что пришло с сервера (fresh), ждёт, пока она встанет, но не дольше секунды.
+ let held=false,rolled=0,waits=0,wait=0
+ function watchRoll(feed){
+   const roll=()=>{rolled=performance.now()}
+   // Отпустить могут и за лентой: строка, которой коснулись, к тому времени уже другая.
+   const free=()=>{held=false;roll();for(const name of ['pointerup','pointercancel'])window.removeEventListener(name,free,true)}
+   held=false
+   feed.addEventListener('wheel',haltTrip,{passive:true})
+   feed.addEventListener('pointerdown',e=>{
+     haltTrip(e)
+     if(e.pointerType==='mouse')return
+     held=true
+     for(const name of ['pointerup','pointercancel'])window.addEventListener(name,free,true)
+   },{passive:true})
+   feed.addEventListener('scroll',roll,{passive:true})
+ }
+ function isBusy(feed,fresh){
+   if(trip?.feed===feed){trip.again=true;return true}
+   if(!fresh||waits>11||!held&&performance.now()-rolled>90){waits=0;return false}
+   waits++;clearTimeout(wait);wait=setTimeout(()=>paint(false,false,fresh),90)
+   return true
+ }
+ // Пока лента едет сама, кружки в ней стоят, а те, что въехали, ждут: запуск ролика — это десятая доля секунды без кадров.
+ // Просыпаются чуть погодя: по закрепам ходят нажатие за нажатием, и следующий проезд начался бы как раз под запуск.
+ let lulled=new Map(),waking=0
+ function lullRounds(feed){
+   clearTimeout(waking)
+   for(const film of $$('.roundNote video',feed)){
+     const key=film.closest('.roundNote')
+     if(film.paused)continue
+     film.pause();lulled.set(key,true)
+   }
+ }
+ function wakeRounds(ms){
+   clearTimeout(waking)
+   waking=setTimeout(()=>{
+     const all=lulled
+     lulled=new Map()
+     if(!destroyed)for(const [key,isSeen] of all)if(key.isConnected)previewRound(key,isSeen)
+   },ms)
+ }
+ // goal — куда: Infinity — в самый низ; иначе функция, которая на разложенной ленте скажет нужную прокрутку.
+ function travel(goal,isJump=false){
+   const feed=$('.feed');if(!feed)return
+   if(goal===Infinity)aimPins(goal)
+   if(trip&&(trip.feed!==feed||trip.isHeld))endTrip()
+   const high=feed.clientHeight,most=()=>feed.scrollHeight-high,seat=()=>goal===Infinity?most():Math.max(0,Math.min(most(),goal()))
+   const was=trip,y=feed.scrollTop,list=[...feed.children]
+   if(reduced()||document.hidden||!was&&Math.abs(seat()-y)<2){endTrip(true);feed.scrollTop=seat();return}
+   // Что видно. Пока новая цель дойдёт до приложения, лента едет к прежней — то, что успеет показаться, тоже не трогаем.
+   const {speed}=was?spotOf(was):{speed:0},up=y+Math.min(0,speed*90),down=y+high+Math.max(0,speed*90)
+   const isOn=row=>!was?.rows.has(row)&&row.offsetTop+row.offsetHeight>up&&row.offsetTop<down
+   const first=list.findIndex(isOn),last=list.findLastIndex(isOn),mark=list[first],place=mark?.offsetTop
+   if(was)fold(feed,NONE,0)
+   // Куда едем — по разложенной ленте; между тем и этим складываем, а уже сложенное без нужды не раскладываем.
+   const to=seat(),tops=list.map(row=>row.offsetTop),isThere=(row,i)=>tops[i]<to+high&&tops[i]+row.offsetHeight>to
+   const a=list.findIndex(isThere),b=list.findLastIndex(isThere),isBetween=i=>b<first?i>b&&i<first:i>last&&i<a
+   const rows=new Set(list.filter((row,i)=>isBetween(i)||was?.rows.has(row)&&(i<a||i>b)))
+   const above=list.reduce((sum,row,i)=>i<first&&rows.has(row)?sum+tops[i+1]-tops[i]:sum,0)
+   if(!mark||a<0){endTrip(true);feed.scrollTop=seat();return}
+   let road=place-tops[first]+above
+   if(Math.abs(road)<1)road=0
+   else{
+     // Отступы строк разные, точный размер виден только на раскладке. Запас — чтобы лента на миг не стала короче прокрутки.
+     fold(feed,rows,Math.max(0,road)+64);road=Math.max(0,road)+64-(mark.offsetTop-place)
+   }
+   // Место назначения спрятано прямо в том, что сейчас на экране, или над ним не хватает переписки: сначала доезжаем, потом едем.
+   if(was&&(road<0||list.some((row,i)=>was.rows.has(row)&&i>=Math.max(a,first)&&i<=Math.min(b,last)))){
+     fold(feed,was.rows,was.road);endTrip(true)
+     return travel(goal,isJump)
+   }
+   fold(feed,rows,road)
+   if(was){clearTimeout(was.timer);feed.removeEventListener('scroll',was.look)}
+   const end=goal===Infinity?most():list[a].offsetTop-tops[a]+to,left=end-y,limit=PACE*left
+   const job=trip={feed,rows,road,end,isJump,left,at:performance.now(),last:was?.last,again:!!was?.again,
+     speed:speed*left<0?speed:left<0?Math.max(speed,limit):Math.min(speed,limit),
+     look:()=>{if(Math.abs(feed.scrollTop-end)<.6&&performance.now()-job.at>60)requestAnimationFrame(()=>{if(trip===job)endTrip()})}}
+   lullRounds(feed)
+   feed.addEventListener('scroll',job.look,{passive:true})
+   // Телефон занят — лента доедет позже. Пока она движется, ждём: вернуть строки посреди дороги значило бы увезти её не туда.
+   // Встала не там или не тронулась вовсе — ставим на место сами.
+   let seen=y
+   const late=()=>{
+     if(trip!==job)return
+     const now=feed.scrollTop
+     if(now===seen)return endTrip(true)
+     seen=now;job.timer=setTimeout(late,250)
+   }
+   job.timer=setTimeout(late,1200)
+   if(!host.rise?.ride(feed,end))drive(job)
+ }
+ // Приложения нет — ведёт страница, тем же ходом.
+ function drive(job){
+   const {feed,end}=job
+   job.past=0
+   const step=now=>{
+     if(trip!==job||job.isHeld)return
+     job.past+=Math.min(25,now-(job.last??now));job.last=now         // кадр задержался — не навёрстываем его рывком
+     const {left}=spotOf(job)
+     feed.scrollTop=Math.abs(left)<1?end:end-left
+     if(Math.abs(left)>=1)requestAnimationFrame(step)
+   }
+   requestAnimationFrame(step)
  }
  const mailAll=()=>{mail(false);mail(true)}
  async function mail(heavy){
    if(mailing.has(heavy))return
    mailing.add(heavy)
    try{
-     for(let item;!destroyed&&(item=[...unsent.values()].find(t=>t.state==='waiting'&&!!t.files===heavy));){
+     for(let item;!destroyed&&(item=[...unsent.values()].find(t=>t.state==='waiting'&&(!!t.files&&!t.again)===heavy));){
        const live=()=>!destroyed&&me===item.actor&&unsent.get(item.key)===item
        item.state='sending'
        try{
@@ -71,13 +237,14 @@
  async function deliver(item,live){
    for(const wait of [1500,4000,8000,0]){
      try{
-       for(const f of item.files||[])if(!f.remote&&live()){
+       for(const f of item.again?[]:item.files||[])if(!f.remote&&live()){
          f.file=await slim(f.file)
          await gauge(f.file)
          f.remote=await service.upload(item.rid,f.file,false,0,false)
        }
        if(!live())return
-       const media=!item.files?{}:item.files.length>1?{files:item.files.map(f=>f.remote.id)}:
+       if(item.haul)return await service.act({op:'forward',room:item.haul.from,ids:item.haul.ids,to:[item.rid],nonce:item.nonce})
+       const media=item.again?{again:item.again}:!item.files?{}:item.files.length>1?{files:item.files.map(f=>f.remote.id)}:
          {file:item.files[0].remote.id,attachment:item.files[0].remote}
        return await service.act({op:'send',room:item.rid,text:item.text,nonce:item.nonce,reply:item.reply,...media})
      }catch(e){
@@ -89,19 +256,27 @@
  // Письмо доехало: его место занимает настоящее сообщение — без второго появления и без мигания фото.
  function settle(state,confirmed,seq){
    let again=false
+   settleMoods(state,seq)
    for(const item of [...unsent.values()]){
      const r=state.rooms.find(r=>r.id===item.rid)
      if(item.actor!==state.me||!r||r.since?.[state.me]!==item.since){forgetLetter(item);continue}
-     const ids=item.files?.map(f=>f.remote?.id)
-     const same=m=>ids?ids.includes(m.file?.id):!m.file&&!m.folder&&m.text===item.text&&(m.reply||null)===(item.reply||null)
-     const real=r.messages.filter(m=>m.id>item.after&&m.author===item.actor&&!m.deleted&&!claimed.has(m.id)&&same(m)).slice(0,ids?10:1)
-     if(real.length<(ids?.length||1)&&!(item.state==='sent'&&seq>item.seen)){
+     const ids=item.files?.map(f=>f.remote?.id),copy=item.again&&item.files[0].look,looks=item.looks,most=looks?.length||ids?.length||1
+     // У посланного ещё раз имя на сервере новое: узнаём по названию, весу и подписи.
+     const same=m=>looks?m.forwarded:copy?m.file?.name===copy.name&&m.file.size===copy.size&&m.text===item.text:ids?ids.includes(m.file?.id):!m.file&&!m.folder&&m.text===item.text&&(m.reply||null)===(item.reply||null)
+     const real=r.messages.filter(m=>m.id>item.after&&m.author===item.actor&&!m.deleted&&!claimed.has(m.id)&&same(m)).slice(0,looks?most:ids?10:1)
+     if(real.length<most&&!(item.state==='sent'&&seq>item.seen)){
        // Связь пропадала и вернулась — неотправленное уходит само.
        if(item.lost&&item.state==='error'&&root.classList.contains('offline')){item.state='waiting';again=true}
        continue
      }
      for(const m of real){claimed.add(m.id);confirmed.set(m.id,null)}
-     if(real.length&&id===r.id){
+     if(looks&&id===r.id)real.forEach((m,i)=>{
+       const f=looks[i].file,still=stills.get(f?.id)
+       landed.set('m'+m.id,'mn'+item.key+(i?'_'+i:''))
+       if(still&&m.file)keepStill(m.file.id,still,still.width,still.height)   // у копии свой номер файла, а кадр тот же
+       if(f?.local&&m.file&&!blobUrls.has(m.file.id)){blobUrls.set(m.file.id,f.local);f.local=''}
+     })
+     else if(real.length&&id===r.id){
        landed.set('m'+real[0].id,'mn'+item.key)
        for(const f of item.files||[]){
          if(f.look.local&&f.remote&&!blobUrls.has(f.remote.id)){blobUrls.set(f.remote.id,f.look.local);f.look.local=''}
@@ -119,8 +294,8 @@
  const spoken=r=>[...outbox.values()].filter(t=>t.look&&t.rid===r.id&&t.actor===me).map(t=>({
    id:'v'+t.key,letter:t,author:me,ts:t.ts,text:'',reply:t.reply,file:t.look}))
  const halt=(t,cls)=>btn('stopRecord:'+t.key,'Отменить отправку','<svg class="tmRing" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="18.5" pathLength="1"/><path d="M15.8 15.8 28.2 28.2M28.2 15.8 15.8 28.2"/></svg>',cls)
- const ring=t=>t.state==='error'?'<span class="play" aria-hidden="true">'+voiceIcon(false)+'</span>':halt(t,'play')
- const roundRing=t=>'<span class="letters roundLetters" aria-hidden="true">'+voiceTextIcon+icon('ChevronUp',20)+'</span>'+(t.state==='error'?'':halt(t,'tmStop'))
+ const ring=t=>t.state==='error'?'<span class="play" aria-hidden="true">'+voiceIcon+'</span>':halt(t,'play isWay')
+ const roundRing=t=>'<span class="letters roundLetters" aria-hidden="true">'+voiceTextIcon+'</span>'+(t.state==='error'?'':halt(t,'tmStop'))
  const voiceLook=(key,file,seconds,bars)=>({id:'v'+key,voice:true,name:'voice',mime:'audio/mp4',size:file?.size||0,duration:seconds,
    ...(bars?{waveform:bars.map(v=>Math.max(2,Math.round(16*v**.62)))}:{})})
  const roundLook=(key,file,seconds,shot)=>({id:'v'+key,round:true,name:'round',mime:'video/mp4',size:file?.size||0,duration:seconds,shot})
@@ -162,7 +337,8 @@
    for(const el of [...box.children])if(el!==note)el.remove()
    box.append(...[...fresh.children].filter(el=>el!==next))
    for(const el of [...bub.children])if(el!==box)el.remove()
-   const parts=[...fresh.parentElement.children],at=parts.indexOf(fresh)
+   const from=fresh.parentElement,parts=[...from.children],at=parts.indexOf(fresh)
+   bub.className=from.className;bub.style.cssText=from.style.cssText
    box.before(...parts.slice(0,at));bub.append(...parts.slice(at+1))
    was.className=node.className;was.dataset.mid=node.dataset.mid
    was.classList.toggle('roundLanding',flying)
@@ -225,26 +401,9 @@
      if(gone)parts.push([gone.firstChild,2])
      if(!row&&text.value)parts.push([text,6,by])
      if(!host.rise.go(feed,at-mark.getBoundingClientRect().bottom,curve,by,parts))return false
-     if(gone){write.append(gone);setTimeout(()=>gone.remove(),400)}
+     if(gone){write.append(gone);trimGone();setTimeout(()=>gone.remove(),400)}
      return true
    }
- }
- // Меню закрылось: сообщение ложится на своё место поверх ещё размытого фона, а в ленте до тех пор спрятано — иначе оно на миг
- // размывалось бы вместе со всеми. Длинное в меню обрезано: его остаток проступает из ленты.
- function layDown(ghost,menu,lift,key,ms){
-   const from=lift.getBoundingClientRect(),to=key.getBoundingClientRect(),area=ghost.getBoundingClientRect()
-   const isRound=lift.classList.contains('roundLift'),row=key.closest('.line'),seat=document.createElement('div')
-   seat.className='context';seat.dataset.wallpaper=menu.dataset.wallpaper
-   Object.assign(seat.style,{left:from.left-area.left+'px',top:from.top-area.top+'px',width:from.width+'px',height:from.height+'px',
-     maxHeight:'none',overflow:'visible',animation:'none',transformOrigin:'0 0'})
-   ghost.append(seat);seat.append(lift)
-   const dx=lift.classList.contains('self')&&!isRound?to.right-from.right:to.left-from.left,dy=to.top-from.top
-   motion(seat,[{transform:'none'},{transform:'translate('+dx+'px,'+dy+'px) scale('+(isRound?to.width/from.width:1)+')'}],ms,{easing:'ease-in-out',fill:'forwards'})
-   if(lift.classList.contains('truncated')){
-     row.classList.remove('menuSource')
-     motion(key,[{transform:'translate('+-dx+'px,'+-dy+'px)'},{transform:'none'}],ms,{easing:'ease-in-out'})
-   }
-   return row
  }
  // Включённое голосовое перематывают, как в телеграме: дорожка идёт от своего места за пальцем, звук перескакивает, когда
  // палец отпустили. Остановленное так и стоит.
@@ -265,7 +424,7 @@
  // Сжимается только то сообщение, у которого откроется меню: условие то же, что в options пакета.
  const mayHold=mid=>{
    const m=msg(mid)
-   return !!m&&!m.deleted&&!threadSearch.active()&&!modal&&!marked.size&&!busy&&!rec?.active()&&!sending&&!reduced()
+   return !!m&&!m.deleted&&!threadSearch.active()&&!modal&&!picking&&!busy&&!rec?.active()&&!sending&&!reduced()
  }
  // Смахнутое влево сообщение отпустили. Страница как раз раскрывает ответ и зовёт клавиатуру, и своё движение она начала бы,
  // когда ему пора кончаться.
@@ -281,6 +440,11 @@
  // кнопку и кружок, пока те не прилетят. У текста и у чужого сообщения приложение ведёт их собственный слой: откуда — в матрице.
  const aloft=new Set()          // строки в полёте: пока летят, узел остаётся тем же
  let stale=false                // за это время строка успела измениться
+ // Сели: что изменилось в пути, показываем теперь.
+ function ground(rows){
+   for(const row of rows)aloft.delete(row)
+   if(stale&&!aloft.size&&!destroyed){stale=false;oldFeed=null;paint()}
+ }
  function liftFeed(feed,rows,oldIds,local,way,origin){
    // Первому сообщению поднимать нечего: летит или проступает оно одно.
    const led=(way>1||!way&&!oldIds.size)&&way<feed.offsetHeight&&host.rise?.go(feed,way,local?0:1)
@@ -308,10 +472,9 @@
    for(const row of flown)aloft.add(row)
    const land=()=>{
      for(const el of signed)el.style.transform=el.style.transition=''
-     for(const row of flown)aloft.delete(row)
      if(name)local.classList.remove(name)
-     if(name==='roundLanding')motion($('.roundTime',local),[{opacity:0},{opacity:1}],150)
-     if(stale&&!aloft.size&&!destroyed){stale=false;oldFeed=null;paint()}
+     if(name==='roundLanding')motion($('.roundFrame>small',local),[{opacity:0},{opacity:1}],150)
+     ground(flown)
    }
    requestAnimationFrame(()=>setTimeout(land,flyTime))
    return true
@@ -334,7 +497,7 @@
    }
    for(const el of $$('time,.quote,.roundLetters',line))moves.push(motion(el,[{opacity:0},{opacity:1}],150,{delay:150,fill:'backwards'}))
    const job=landing={line,copy:image,name:'roundLanding',moves:moves.filter(Boolean)}
-   const done=()=>{if(landing!==job)return;stopLanding();motion($('.roundTime',job.line),[{opacity:0},{opacity:1}],150)}
+   const done=()=>{if(landing!==job)return;stopLanding();motion($('.roundFrame>small',job.line),[{opacity:0},{opacity:1}],150)}
    from.move=moves[0]
    moves[0].finished.then(done,()=>{})
    return true
@@ -350,7 +513,7 @@
    const field=$('.upload'),input=$('.entry')
    if(!host.tray||!field)return false
    if(modal||editing||rec?.active())return true
-   parcel={rid:id,was:input.value,text:input.value}
+   const mine=parcel={rid:id,was:input.value,text:input.value}
    host.tray.on=trayed
    // Своей скрепки страница больше не показывает: из неё уже растёт шторка. Стояла клавиатура — низ чата сейчас
    // поедет, и скрепка едет с ним, пока приложение не скажет, что шторка поднялась.
@@ -359,7 +522,19 @@
    if(!input.matches(':focus'))plus.style.visibility='hidden'
    input.blur()
    field.multiple=true;field.accept='';field.click()
+   showPapers(mine)
    return true
+ }
+ // «Недавно отправленные» и музыка чатов. Прежний список отдаём сразу, новый — когда придёт. Не пришёл — раздела нет.
+ let papers=null
+ function showPapers(mine){
+   if(!host.tray.files)return
+   const actor=me
+   if(papers?.actor===actor)host.tray.files(papers)
+   service.act({op:'myFiles'}).then(({files=[],audio=[]})=>{
+     papers={actor,files,audio}
+     if(parcel===mine&&me===actor)host.tray.files(papers)
+   },()=>{})
  }
  function trayed(d){
    const plus=$('.plus')
@@ -367,22 +542,34 @@
    if(plus&&'on' in d)plus.style.visibility=d.on?'hidden':''
    if(d.ask&&plus)host.tray.place(clipAt())
    if(!parcel||!('text' in d))return
-   if(d.sent){parcel.text=d.text;return}
    const {rid,was}=parcel,input=$('.entry')
+   if(d.sent&&!d.again){
+     Object.assign(parcel,{text:d.bare?'':d.text,rest:d.bare?d.text:'',docs:d.docs,names:d.names})
+     return
+   }
    parcel=null
-   if(id===rid&&input&&d.text!==was){input.value=d.text;fit();remember()}
+   if(id!==rid||!input)return
+   if(d.again){
+     let words=d.bare?'':d.text.trim()
+     const known=[...papers?.files||[],...papers?.audio||[]]
+     for(const again of d.again.map(x=>known.find(f=>f.id===x)).filter(Boolean)){post(input,words,{again,rest:d.bare?d.text:''});words=''}
+   }else if(d.text!==was){input.value=d.text;fit();remember()}
  }
  function leaveTray(){if(parcel){parcel=null;host.tray.close()}}
  async function sendPicked(files){
-   const {rid,text}=parcel,actor=me
+   const {rid,text,rest,docs,names}=parcel,actor=me
    parcel=null
+   // Приложение отдаёт файлы без имён, а имена и виды — словами: так страница не останавливается (Documents.swift).
+   if(names)files=files.map((f,i)=>names[i]?new File([f],names[i].name,{type:names[i].type}):f)
    const left={dots:25e6}
-   await Promise.race([Promise.all(files.map(f=>ripen(f,left))),new Promise(done=>setTimeout(done,250))])
+   // Посланное файлом встаёт документом: снимка в ленте нет, раскрывать нечего.
+   if(docs)for(const f of files)f.doc=f.ready=true
+   else await Promise.race([Promise.all(files.map(f=>ripen(f,left))),new Promise(done=>setTimeout(done,250))])
    const input=$('.entry')
    if(destroyed||!input||id!==rid||me!==actor)return
-   const fits=f=>f.size&&f.size<=10*1024*1024,good=files.filter(fits),photos=good.filter(f=>f.type.startsWith('image/'))
+   const fits=f=>f.size&&f.size<=10*1024*1024,good=files.filter(fits),photos=good.filter(f=>f.type.startsWith('image/')&&!f.doc)
    if(good.length<files.length)announce('Файл больше 10 МБ не отправлен')
-   if(!good.length){input.value=text;fit();remember();return}
+   if(!good.length){input.value=text||rest;fit();remember();return}
    // Фото — альбомом, ролик и файл — каждый своим сообщением: так их хранит сервер. Подпись — у первого.
    const parts=good.filter(f=>!photos.includes(f)).map(f=>[f])
    if(photos.length)parts.unshift(photos.slice(0,10))
@@ -390,7 +577,7 @@
    for(const part of parts){
      for(const f of part)f.ready=true
      fileDraft=part.length>1?{photos:part.map(file=>({file})),file:part[0]}:{file:part[0],voice:false,duration:0,round:false}
-     post(input,words);words=''
+     post(input,words,{rest});words=''
    }
  }
  // Фото с айфона — по пять мегабайт и больше: до 2560 точек, как в телеграме. Не вышло — уходит как есть.
@@ -438,7 +625,7 @@
  // Размер выбранного файла: с ним он встаёт в ленту и уходит на сервер. Не вышло — уйдёт и без размера.
  async function gauge(file){
    const film=file.type.startsWith('video/')
-   if(file.w||!film&&!file.type.startsWith('image/'))return
+   if(file.doc||file.w||!film&&!file.type.startsWith('image/'))return
    const url=URL.createObjectURL(file)
    try{[file.w,file.h]=await Promise.race([(film?filmSize:pictureSize)(url),new Promise((_,fail)=>setTimeout(fail,2000))])}catch{}
    URL.revokeObjectURL(url)
@@ -525,10 +712,11 @@
    img.before(still);shotSides(img,still)
  }
  function lendRound(note,film){
-   const still=!film.src&&lend(msg(note.dataset.note)?.file)
+   const key=note.dataset.note,still=!film.src&&lend((msg(key)||waiting(room()).find(m=>m.id===key))?.file)
    if(!still)return
    film.after(still)
-   const off=()=>{if(still.parentElement===note)still.remove()}
+   // Ролик пошёл — кадр ложится под него: остановят или накроют листом, своей картинки у ролика нет, а круг не пустой.
+   const off=()=>{if(still.parentElement===note)film.before(still)}
    film.addEventListener('playing',()=>film.requestVideoFrameCallback?film.requestVideoFrameCallback(off):off(),{once:true})
  }
  // Ролик начинается сначала — и готовый кадр у него первый.
@@ -536,23 +724,25 @@
    if(stills.has(f.id)||!film.requestVideoFrameCallback)return
    const look=(_,{mediaTime})=>{
      if(!film.isConnected||stills.has(f.id))return
-     if(mediaTime<.15)keepStill(f.id,film,film.videoWidth,film.videoHeight)
+     if(mediaTime<.15){keepStill(f.id,film,film.videoWidth,film.videoHeight);film.before(stills.get(f.id))}
      else film.requestVideoFrameCallback(look)
    }
    film.requestVideoFrameCallback(look)
  }
  // Лента по строкам. Пакет на каждую перемену собирал её заново: фото мигали, движение обрывалось.
- // Строка, которая не изменилась, остаётся тем же узлом; изменилась — новая продолжает с того же места.
+ // Строка, которая не изменилась, остаётся тем же узлом, и та, где сменились реакции, время или галочка, — тоже; изменилось
+ // другое — новая продолжает с того же места.
  function lay(feed,rows,fresh,arrival){
    const before=new Map()
    host.rise?.meet(feed)
    if(fresh||arrival)stopLanding()
-   if(!fresh)for(const n of feed.children)if(n._key)before.set(n._key,n)
+   for(const n of feed.children)if(n._key&&(!fresh||aloft.has(n)))before.set(n._key,n)
    const draft=document.createElement('div')
    const nodes=rows.map(([key,html])=>{
      const old=before.has(key)?key:landed.get(key),was=before.get(old)
      before.delete(old)
      if(was?._html===html)return was
+     if(was&&old===key&&bareRow(was._html)===bareRow(html)){retouch(was,html);return was}
      if(aloft.has(was)){stale=true;return was}
      draft.innerHTML=html
      const node=draft.firstElementChild
@@ -566,7 +756,7 @@
    let at=feed.firstChild
    for(const n of nodes){
      if(n===at)at=at.nextSibling
-     else feed.insertBefore(n,at)
+     else{feed.insertBefore(n,at);const low=$('.moodOut',n);if(low)hang(low)}
      if(arrival)for(const a of n.getAnimations?.()||[])if(a.id==='history-rise'||a.id==='message-arrive')a.cancel()
    }
  }
@@ -595,12 +785,12 @@
      }
    }
    if(landing?.line===was){landing.line=node;node.classList.add(landing.name||'textArriving')}
-   // Доехало: крестик в кольце сменяется треугольником.
-   const mark=$('.tmRing',was),play=$('.play>svg',node)
+   // Доехало: крестик в кольце сходится в точку, на его месте открывается треугольник.
+   const mark=$('.tmRing',was),play=$('.play>.glyph',node)
    if(mark&&play&&!$('.tmRing',node)){
      const old=mark.cloneNode(true)
      play.after(old)
-     motion(play,[{scale:.3,opacity:0},{scale:1,opacity:1}],200)
+     motion(play,[{clipPath:KEY.shape(0,true,.01)},{clipPath:KEY.shape(0,true)}],200)
      const gone=motion(old,[{scale:1,opacity:1},{scale:.3,opacity:0}],200,{fill:'both'})
      gone?gone.finished.then(()=>old.remove(),()=>old.remove()):old.remove()
    }

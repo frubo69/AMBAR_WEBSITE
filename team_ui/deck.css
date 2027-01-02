@@ -1,0 +1,151 @@
+/* ── плеер сверху (team_ui/deck.js) ──
+   Места, размеры и краски — телеграма на айфоне, сняты с записи экрана: стекло 40 высотой в 10 под кнопками шапки, название 12 и
+   подпись 10 по центру, линия в две точки по самому нижнему краю, срезанная его закруглением. */
+#amt{--pb-inset:var(--team-top,env(safe-area-inset-top,0px));--pb-height:40px;--pb-slot:calc(var(--pb-height) + 10px);--pb-side:clamp(10px,3.8cqw,16px);--pb-motion:.28s cubic-bezier(.3,.39,.2,1)}
+#amt .playBar{
+ --pb-y:var(--pb-rest,var(--list-head));--pane:var(--pane-night);--pane-rim:var(--rim-night);--soft:#ffffff80;
+ position:absolute;z-index:4;left:var(--pb-side);right:var(--pb-side);top:calc(var(--pb-inset) + var(--pb-y));
+ height:var(--pb-height);border-radius:20px;color:#fff;isolation:isolate
+}
+/* Уходит она видимой, её ведёт slotOf: стиль держит полоску в странице, пока ход не кончится. */
+#amt .playBar[hidden]{opacity:0;pointer-events:none}
+@supports(transition-behavior:allow-discrete){#amt .playBar{transition:display .4s allow-discrete}}
+#amt .playBar::before{
+ content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;transition:transform .2s;
+ background:var(--pane);box-shadow:var(--pane-rim);-webkit-backdrop-filter:var(--pane-look);backdrop-filter:var(--pane-look)
+}
+#amt .playBar:active::before{transform:scale(1.013,1.05)}
+/* Закругление строки говорит сама полоска: у строки айфон не замечал, что рядом появилось закреплённое. */
+#amt .pbRow{position:absolute;inset:0;border-radius:var(--pb-round,20px);overflow:hidden}
+#amt#amt .pbRow>button{position:absolute;top:0;height:40px;min-width:0;min-height:0;padding:0;background:none;color:inherit;border-radius:0;transform:none;transition:opacity .2s}
+#amt#amt .pbRow>button:active{opacity:.4;transition:none}
+#amt#amt .pbRow>.pbInfo:active{opacity:1}
+#amt#amt .pbToggle{left:0;width:42px}
+#amt#amt .pbClose{right:0;width:44px}
+#amt .pbClose svg{transform:translateX(-1px)}
+#amt#amt .pbRow>:is(.pbPrev,.pbNext){display:none;width:24px}
+#amt .pbPrev svg{transform:scaleX(-1)}
+#amt .pbCaption{position:absolute;inset:0;text-align:center;font-weight:400;letter-spacing:0;padding:5px 32px 0}
+#amt .pbRow:has(.pbRate[hidden]) .pbCaption{padding-inline:6px}
+#amt .pbBefore{left:-100%;right:100%}
+#amt .pbAfter{left:100%;right:-100%}
+#amt#amt .pbInfo{left:45px;right:45px;overflow:hidden;touch-action:none}
+#amt .pbReel{position:absolute;inset:0}
+/* Листают — у краёв названия тают, а не обрубаются. */
+#amt .turning .pbInfo{-webkit-mask-image:linear-gradient(90deg,#0000,#000 12px calc(100% - 12px),#0000);mask-image:linear-gradient(90deg,#0000,#000 12px calc(100% - 12px),#0000)}
+#amt#amt .turning .pbRate{opacity:0}
+#amt .pbCaption>strong{display:flex;justify-content:center;height:16px;font-size:12px;line-height:14.3px;font-weight:400;white-space:pre}
+#amt .pbCaption>strong>span{flex:none}
+#amt .pbCaption>strong>span:first-child{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
+#amt .pbCaption>span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--soft);font-size:10px;line-height:12px}
+#amt .pbThumb{position:absolute;left:2px;top:6px;z-index:1;width:28px;height:28px;border-radius:50%;overflow:hidden;background:#131315}
+#amt .pbThumb video{width:100%;height:100%;object-fit:cover;pointer-events:none}
+/* Пауза поворачивается и складывается в стрелку: один рисунок из двух половин, в каждой по четыре угла. */
+#amt .pbGlyph{
+ width:28px;height:28px;margin:.5px 0 0 -2px;background:currentColor;rotate:-90deg;
+ clip-path:path('M7.78 9.15 Q7 7.75 8.6 7.75 L14.3 7.75 Q14.3 7.75 14.3 7.75 L14.3 19.5 Q14.2 20.25 14 20.25 L14 20.25 Q13.45 20.25 13.1 19.6 Z M13.7 7.75 Q13.7 7.75 13.7 7.75 L19.4 7.75 Q21 7.75 20.22 9.15 L14.9 19.6 Q14.55 20.25 14 20.25 L14 20.25 Q13.8 20.25 13.7 19.5 Z')
+}
+#amt .pbToggle.on .pbGlyph{
+ rotate:0deg;
+ clip-path:path('M8.88 8.22 Q8.88 7.17 9.93 7.17 L12.03 7.17 Q13.08 7.17 13.08 8.22 L13.08 19.78 Q13.08 20.83 12.03 20.83 L9.93 20.83 Q8.88 20.83 8.88 19.78 Z M14.92 8.22 Q14.92 7.17 15.97 7.17 L18.07 7.17 Q19.12 7.17 19.12 8.22 L19.12 19.78 Q19.12 20.83 18.07 20.83 L15.97 20.83 Q14.92 20.83 14.92 19.78 Z')
+}
+@media(prefers-reduced-motion:no-preference){#amt .pbGlyph{transition:clip-path .35s cubic-bezier(.45,0,.3,1),rotate .35s cubic-bezier(.4,0,.22,1.32)}}
+/* Скорость — 11 полужирным округлым между двумя пунктирами. */
+#amt#amt .pbRow>.pbRate{right:43px;width:30px;color:var(--soft);-webkit-touch-callout:none}
+#amt .pbRate span{position:relative;display:flex;justify-content:center;width:19.4px;height:19.3px;font:600 11px/19.3px ui-rounded,"SF Pro Rounded",system-ui,sans-serif;letter-spacing:0;white-space:nowrap}
+#amt .pbRate.fractional span{letter-spacing:-.5px}
+#amt .pbRate[data-rate="0.5×"] span{letter-spacing:-.8px}
+#amt .pbRate svg{position:absolute;left:5.3px;top:10.4px}
+#amt .pbTrack{position:absolute;left:0;right:0;bottom:0;height:2px;pointer-events:none}
+#amt .pbLine{width:100%;height:100%;background:currentColor;transform-origin:left center}
+#amt .playBar.playing:not(:has(.pbSeek:active)) .pbLine{transition:transform .23s linear}
+#amt .playBar .pbSeek{position:absolute;bottom:-4px;left:6px;width:calc(100% - 12px);height:11px;margin:0;opacity:0;cursor:pointer;touch-action:none}
+#amt .playBar:has(.pbSeek:is(:active,:focus-visible)) .pbTrack{height:3px;background:#8884}
+#amt .playBar.waiting .pbGlyph{animation:pbWait .8s .3s alternate infinite}
+@keyframes pbWait{to{opacity:.5}}
+/* Мышью не листают: у неё кнопки «раньше» и «дальше». */
+@media(hover:hover) and (pointer:fine){
+ #amt#amt .pbRow:not(:has(.pbNext[hidden]))>:is(.pbPrev,.pbNext){display:flex}
+ #amt#amt .pbRow:not(:has(.pbNext[hidden]))>.pbPrev{left:10px}
+ #amt#amt .pbRow:not(:has(.pbNext[hidden]))>.pbToggle{left:34px;width:40px}
+ #amt#amt .pbRow:not(:has(.pbNext[hidden]))>.pbNext{left:74px}
+ #amt#amt .pbRow:not(:has(.pbNext[hidden]))>.pbInfo{left:100px;right:100px}
+ #amt#amt .pbRow:not(:has(.pbNext[hidden])) .pbCaption{padding-inline:6px}
+}
+@media(prefers-reduced-motion:reduce){#amt .playBar.waiting .pbGlyph{animation:none}#amt .playBar.playing .pbLine{transition:none!important}}
+
+/* Меню скорости: ползунок и список на том же стекле, что меню сообщения. */
+#amt .pbOptions{--fill:#48484c80;--look:blur(24px) saturate(1.5);--on:#ffffff1a;position:absolute;right:0;top:calc(100% + 8px);width:220px;display:grid;gap:8px;transform-origin:calc(100% - 58px) -20px}
+#amt .pbOptions>*{overflow:hidden;background:var(--fill);-webkit-backdrop-filter:var(--look);backdrop-filter:var(--look);box-shadow:inset 0 .6px .6px #ffffff38,inset 0 -.6px .6px #ffffff1f,inset 0 0 0 .5px #ffffff12}
+#amt .pbOptions label{position:relative;display:flex;align-items:center;justify-content:center;height:44px;border-radius:22px}
+#amt .pbOptions output{position:relative;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none}
+#amt .pbOptions label::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--played);background:#ffffff38}
+#amt .pbOptions input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:none}
+#amt .pbOptions label:has(:focus-visible){outline:2px solid var(--blue);outline-offset:-2px}
+#amt .pbOptions>div{padding:10px 0;border-radius:30px}
+#amt#amt .pbOptions button{position:relative;justify-content:flex-start;width:100%;height:44px;min-height:0;padding:0 18px 0 60px;border-radius:0;background:none;color:inherit;font-size:18px;font-weight:400;letter-spacing:-.43px;transform:none;opacity:1}
+#amt .pbOptions button::after{content:"";position:absolute;inset:0 10px;border-radius:20px;background:var(--on);opacity:0;transition:opacity .2s}
+#amt .pbOptions button:is(:active,:focus-visible)::after{opacity:1;transition:none}
+@media(hover:hover) and (pointer:fine){#amt .pbOptions button:hover::after{opacity:1}}
+#amt .pbOptions button[aria-pressed=true]::before{content:"";position:absolute;left:32px;top:12px;width:7px;height:14px;border:solid currentColor;border-width:0 1.9px 1.9px 0;border-radius:1px;transform:rotate(42deg)}
+@container amteam (max-height:405px){#amt#amt .pbOptions button{height:clamp(29px,calc((100cqh - 193px)/4),40px)}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){#amt .pbOptions{--fill:#2a2a2d;--look:none}}
+
+/* ── где он стоит ──
+   Место под него экран отдаёт одним махом, а едет к нему сдвигом: data-wait — ещё едет (glide.js, slotOf). */
+#amt .playBar:where(:has(+.layout.inside[data-view=chats])){--pb-y:var(--room-head)}
+#amt .room>header{transform:translateZ(0)}
+#amt .playBar:not([hidden])+.layout.inside .room>header{margin-bottom:var(--pb-slot)}
+#amt .playBar:has(+.layout .room.tsActive){visibility:hidden}
+/* На низком экране шапка ниже. */
+@container amteam (max-height:510px){#amt .playBar{--list-head:52px}}
+/* В две колонки он стоит над правой. */
+@container amteam (min-width:700px) and (aspect-ratio >= 1/1){
+ #amt .playBar{left:calc(var(--team-list) + 16px);right:16px;--pb-rest:6px}
+ #amt .playBar:not([hidden])~:is(.profileScreen,.callProfile),#amt .playBar:not([hidden])+.layout>.groupProfile{top:calc(var(--pb-inset) + var(--pb-slot));--team-top:0px}
+ /* Полоса над карточкой — цвета карточки. */
+ #amt .playBar:not([hidden])+.layout{--profile-player-gap:calc(var(--pb-inset) + var(--pb-slot))}
+ #amt .layout:has(~.profileScreen,~.callProfile,>.groupProfile)::after{content:"";position:absolute;z-index:3;inset:0 0 auto;left:var(--team-list);pointer-events:none;height:var(--profile-player-gap,0px);background:var(--bg)}
+ #amt .layout:has(~.callProfile)::after{background:#0e0e13}
+}
+@container amteam (width < 700px) or (aspect-ratio < 1/1){
+ /* Чат лежит выше списка, а плеер — ещё выше. Своего хода у него нет: его везут вместе с экранами. */
+ #amt .playBar{z-index:5;will-change:transform}
+ #amt .playBar:has(+.layout>.groupProfile){z-index:7}
+ #amt .playBar:has(~:is(.profileScreen,.callProfile)){z-index:13}
+ /* В списке он стоит под вкладками и лежит с ними на одном стекле, как в телеграме: стекло рисуют вкладки, с запасом вниз.
+    Вкладок нет — в архиве и пока ищут — стекло у него своё. Где он сейчас, говорит список: --seat (reel.js). */
+ #amt .playBar:not([data-seat],:has(+.layout.inside[data-view=chats])),#amt#amt .playBar[data-seat=list]{--pb-y:calc(var(--seat,0px) - var(--pb-inset))}
+ #amt .playBar:is([data-seat=list],:not([data-seat],:has(~:is(.profileScreen,.callProfile)),:has(+.layout>.groupProfile),:has(+.layout.inside[data-view=chats]))):not([data-alone])::before{content:none}
+ #amt .playBar:is([data-seat=list],:not([data-seat],:has(~:is(.profileScreen,.callProfile)),:has(+.layout>.groupProfile),:has(+.layout.inside[data-view=chats]))):not([data-alone]){--pb-round:0 0 20px 20px}
+ #amt .reel{--pb-slot:50px}
+ #amt .reel:has(.reelKinds:not([hidden])){--pb-slot:var(--pb-height)}
+ #amt#amt .isSeeking>.reel{--pb-slot:50px}
+ #amt .playBar:not([hidden],[data-wait])+.layout .deckSeat{height:var(--pb-slot)}
+ #amt .playBar:not([hidden],[data-wait])+.layout .reelKinds{--join:var(--pb-height)}
+ #amt .playBar:not([hidden],[data-wait])+.layout .reelKinds::after{opacity:.16}
+ /* Карточка и под плеером лежит во весь экран — ниже начинается только её содержимое: фото летит в неё из шапки чата
+    несрезанным, а полоса вокруг плеера проступает, едет и уходит вместе с ней. */
+ #amt :is(.profileScreen,.callProfile,.groupProfile){--team-top:var(--pb-inset)}
+ #amt .playBar:not([hidden])~:is(.profileScreen,.callProfile),#amt .playBar:not([hidden])+.layout>.groupProfile{--team-top:calc(var(--pb-inset) + var(--pb-slot))}
+ #amt#amt .playBar[data-wait]~:is(.profileScreen,.callProfile),#amt#amt .playBar[data-wait]+.layout>.groupProfile{--team-top:var(--pb-inset)}
+}
+#amt#amt .playBar[data-wait]+.layout .room>header{margin-bottom:0}
+#amt .playBar:is([data-seat=card],:not([data-seat]):is(:has(~:is(.profileScreen,.callProfile)),:has(+.layout>.groupProfile))){--pb-y:6px}
+/* Светлый чат — светлое стекло и тёмные буквы. */
+#amt .playBar:is([data-seat=day],:not([data-seat],:has(~:is(.profileScreen,.callProfile)),:has(+.layout>.groupProfile)):has(+.layout.inside>main[data-wallpaper$="-day"])){
+ --pane:var(--pane-day);--pane-rim:var(--rim-day);--soft:#14162499;color:#141624
+}
+#amt .playBar:is([data-seat=day],:not([data-seat],:has(~:is(.profileScreen,.callProfile)),:has(+.layout>.groupProfile)):has(+.layout.inside>main[data-wallpaper$="-day"])) .pbOptions{--fill:#ffffffb3;--on:#0000001a}
+/* Чей плеер, пока экраны едут: списка, чата (day — светлого) или карточки (glide.js, playerOf). */
+#amt#amt .playBar[data-seat]{transition:none}
+#amt .playBar:is([data-seat=chat],[data-seat=day]){--pb-y:var(--room-head)}
+/* В чате есть закреплённое — оно и плеер лежат на одном стекле, как в телеграме: стекло рисует закреплённое, с запасом вверх. */
+#amt .playBar:is([data-join],:not([data-seat],:has(~:is(.profileScreen,.callProfile)),:has(+.layout>.groupProfile)):has(+.layout.inside[data-view=chats]>.room:not(.tsActive)>.pinBar:not([hidden])))::before{content:none}
+#amt .playBar:is([data-join],:not([data-seat],:has(~:is(.profileScreen,.callProfile)),:has(+.layout>.groupProfile)):has(+.layout.inside[data-view=chats]>.room:not(.tsActive)>.pinBar:not([hidden]))){--pb-round:0px}
+#amt .layout.inside[data-view=chats]>.room:not(.tsActive):has(>.pinBar:not([hidden],.pinOut)){--pb-slot:var(--pb-height)}
+#amt#amt .pinBar::after{content:"";position:absolute;left:0;right:0;top:0;height:.5px;background:currentColor;opacity:0;pointer-events:none}
+#amt#amt#amt .playBar:not([hidden],[data-wait])+.layout.inside[data-view=chats]>.room>.pinBar{border-radius:20px}
+#amt#amt#amt .playBar:not([hidden],[data-wait])+.layout.inside[data-view=chats]>.room>.pinBar::before{top:calc(-1*var(--pb-height))}
+#amt#amt#amt .playBar:not([hidden],[data-wait])+.layout.inside[data-view=chats]>.room>.pinBar::after{opacity:.16}
+#amt#amt#amt .playBar:not([hidden])+.layout.inside[data-view=chats]>.room>.pinBar:active::before{transform:scale(1.013,1.03)}

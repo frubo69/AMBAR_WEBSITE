@@ -14,24 +14,31 @@
   Е. team_ui/passage.js — чат над списком: шапка стоит, а её кнопки перетекают в кнопки списка.
   Ж. Вкладки: прежняя тает поверх новой, и темноты между ними нет.
   З. Окна и меню: уходят, а не пропадают; раздел при этом свободен сразу.
-  И. Чуткость: порчи. Поймана — только провалом пункта, а не тем, что прогон упал.
+  И. Проезд по переписке (letters.js и Trip.swift): стрелка вниз, закрепы, отправка издалека — дорога, а не прыжок.
+  К. Список под прозрачной шапкой (reel.js, fold.js): поиск складывается, плеер едет в списке, шапка — цвета закреплённых.
+  Л. Карточка человека раскрывается из плашки в шапке чата, складывается обратно и слушается пальца (unfold.js).
+  М. Кнопка записи (kind.js): микрофон перетекает в камеру, под пальцем кнопка набухает.
+  Н. Сообщение меняет размер: расшифровка, кружок и его малый двойник (react.js, voice.js, round.js).
+  О. Вопрос посреди экрана и меню сообщения: пришли, слушаются пальца, ушли (ask.js, menu.js).
+  П. Чуткость: порчи. Поймана — только провалом пункта, а не тем, что прогон упал.
 
 Как это выглядит, смотрели по кадрам съёмки в симуляторе айфона; здесь — чтобы не разошлось потом.
 
     python3 tools/test_team_motion.py [--без-порч] [--порча=<слово>]
 """
-import json, os, re, subprocess, sys
+import json, math, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 КОРЕНЬ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ФАЙЛЫ = {"ход": "team_ui/glide.js", "переход": "team_ui/passage.js", "связка": "team_ui/adapter.js", "буквы": "team_ui/letters.js",
-         "вид": "team_ui/host.css", "сборщик": "tools/build_team_ui.py"}
+ФАЙЛЫ = {"ход": "team_ui/glide.js", "переход": "team_ui/passage.js", "связка": "team_ui/adapter.js", "буквы": "team_ui/letters.js", "низ": "team_ui/foot.js", "знак": "team_ui/kind.js",
+         "плеер": "team_ui/deck.js", "складка": "team_ui/fold.js", "список": "team_ui/reel.js", "карточка": "team_ui/unfold.js", "меню": "team_ui/menu.js", "вопрос": "team_ui/ask.js",
+         "кружок": "team_ui/round.js", "речь": "team_ui/voice.js", "реакции": "team_ui/react.js", "вид": "team_ui/host.css", "сборщик": "tools/build_team_ui.py"}
 ПРИЛОЖЕНИЕ = {"лист": "ios/STAR/Page/Passage.swift", "подъём": "ios/STAR/Page/KeyboardLift.swift", "экран": "ios/STAR/Page/PageScreen.swift",
-              "мост": "ios/STAR/Page/Bridge.swift", "запись": "ios/STAR/Record/Recorder.swift", "почта": "ios/STAR/Record/Mail.swift"}
+              "мост": "ios/STAR/Page/Bridge.swift", "проезд": "ios/STAR/Page/Trip.swift", "запись": "ios/STAR/Record/Recorder.swift", "почта": "ios/STAR/Record/Mail.swift"}
 ВСЕГО = [0]
 
 JS = r"""
-const vm = require('vm'), {коды: D, числа: Ч, нажатие: НАЖАТИЕ} = JSON.parse(require('fs').readFileSync(0, 'utf8')), out = {}, БЕДЫ = [];
+const vm = require('vm'), {коды: D, числа: Ч, нажатие: НАЖАТИЕ} = ВХОД, out = {}, БЕДЫ = [];
 process.on('unhandledRejection', e => { БЕДЫ.push('обещание: ' + (e && e.message || e)); });
 for(const [имя, код] of Object.entries(D)){
   try{ new vm.Script(код); }catch(e){ console.log(JSON.stringify({__разбор: имя + ': ' + e.message})); process.exit(0); }
@@ -58,8 +65,8 @@ function подходит(el, s, корень){ return делить(s, ',').some
   return иду(el, ш.length - 1); }); }
 
 // ── страница, часы и анимации ──
-function мир({спокойно = false, есть = true, скрыта = false} = {}){
-  let сейчас = 1000, номер = 0; const кадры = [], таймеры = new Map(), ходы = [], глаза = [], размеры = [];
+function мир({спокойно = false, есть = true, скрыта = false, полёт = false} = {}){
+  let сейчас = 1000, номер = 0; const кадры = new Map(), таймеры = new Map(), ходы = [], глаза = [], размеры = [], катнулись = new Set();
   const весть = (el, имя) => { for(const г of глаза) if(г.пары.some(([e, o]) => e === el && (!o.attributeFilter || o.attributeFilter.includes(имя)))) г.позвать(); };
   class MutationObserver { constructor(f){ this.f = f; this.пары = []; глаза.push(this); } observe(el, o){ this.пары.push([el, o]); } disconnect(){ this.пары = []; this.ждёт = false; }
     позвать(){ if(this.ждёт) return; this.ждёт = true; queueMicrotask(() => { if(this.ждёт){ this.ждёт = false; this.f(); } }); } }
@@ -80,49 +87,59 @@ function мир({спокойно = false, есть = true, скрыта = false
     reverse(){ this.было = this.currentTime; this.playbackRate *= -1; this.с = сейчас; this.playState = 'running'; }
     cancel(){ if(this.playState === 'idle') return; const шёл = this.playState !== 'finished'; this.playState = 'idle'; if(шёл) this.нет(Error('снята')); }
     тик(){ if(this.playState !== 'running') return; const t = this.currentTime; if(this.playbackRate > 0 ? t < this.конец : t > 0) return; this.было = t; this.playState = 'finished'; this.да(this); this.onfinish?.({target: this}); }
-    get effect(){ return {getComputedTiming: () => { const d = this.o.delay || 0, x = Math.max(0, Math.min(1, (this.currentTime - d) / (this.o.duration || 1))); return {progress: кривая(this.o.easing)(this.o.direction === 'reverse' ? 1 - x : x)}; }}; }
+    get effect(){ return {getComputedTiming: () => { const d = this.o.delay || 0, t = this.currentTime, x = Math.max(0, Math.min(1, (t - d) / (this.o.duration || 1))), держит = сторона => ['both', сторона].includes(this.o.fill);
+      return {progress: this.playState === 'idle' || t < d && !держит('backwards') || t >= this.конец && !держит('forwards') ? null : кривая(this.o.easing)(this.o.direction === 'reverse' ? 1 - x : x)}; },
+      setKeyframes: f => { this.frames = f; }}; }
   }
   class Узел {
-    constructor(tag, cls = '', {w, h, x = 0, y = 0, css = {}, текст = ''} = {}){ Object.assign(this, {tag, w, h, x, y, css, children: [], parentElement: null, слуш: {}, _текст: текст, attrs: new Map(), value: ''}); this.style = стиль(this); if(cls) this.attrs.set('class', cls);
-      const я = this; this.dataset = new Proxy({}, {get: (_, k) => я.attrs.get('data-' + k), set: (_, k, v) => { я.setAttribute('data-' + k, v); return true; }, deleteProperty: (_, k) => { я.removeAttribute('data-' + k); return true; }});
+    constructor(tag, cls = '', {w, h, x = 0, y = 0, css = {}, текст = ''} = {}){ this.children = []; this.parentElement = null; Object.assign(this, {tag, w, h, x, y, css, слуш: {}, _текст: текст, attrs: new Map(), value: ''}); this.style = стиль(this); if(cls) this.attrs.set('class', cls);
+      const я = this; this.dataset = new Proxy({}, {get: (_, k) => я.attrs.get('data-' + k), set: (_, k, v) => { я.setAttribute('data-' + k, v); return true; }, has: (_, k) => я.attrs.has('data-' + k), deleteProperty: (_, k) => { я.removeAttribute('data-' + k); return true; }});
       this.classList = {contains: c => я.className.split(/\s+/).includes(c), add: (...c) => { я.className = [...new Set([...я.className.split(/\s+/), ...c])].filter(Boolean).join(' '); }, remove: (...c) => { я.className = я.className.split(/\s+/).filter(x => x && !c.includes(x)).join(' '); },
         toggle: (c, on = !я.classList.contains(c)) => { я.classList[on ? 'add' : 'remove'](c); return on; }, replace: (a, b) => { const был = я.classList.contains(a); if(был) я.className = я.className.split(/\s+/).map(x => x === a ? b : x).join(' '); return был; }}; }
     get tagName(){ return this.tag.toUpperCase(); } get id(){ return this.attrs.get('id') || ''; } set id(v){ this.setAttribute('id', v); }
     get className(){ return this.attrs.get('class') || ''; } set className(v){ this.setAttribute('class', v); }
     get hidden(){ return this.attrs.has('hidden'); } set hidden(v){ if(v) this.setAttribute('hidden', ''); else this.removeAttribute('hidden'); } get inert(){ return this.attrs.has('inert'); } set inert(v){ if(v) this.setAttribute('inert', ''); else this.removeAttribute('inert'); }
-    getAttribute(k){ return this.attrs.has(k) ? this.attrs.get(k) : null; } hasAttribute(k){ return this.attrs.has(k); } setAttribute(k, v){ if(this.attrs.get(k) === String(v)) return; this.attrs.set(k, String(v)); весть(this, k); } removeAttribute(k){ if(this.attrs.delete(k)) весть(this, k); }
-    get childNodes(){ return this.children; } get firstElementChild(){ return this.children[0] || null; } get firstChild(){ return this.children[0] || null; } get lastElementChild(){ return this.children.at(-1) || null; }
+    getAttribute(k){ return this.attrs.has(k) ? this.attrs.get(k) : null; } hasAttribute(k){ return this.attrs.has(k); } setAttribute(k, v){ if(this.attrs.get(k) === String(v)) return; this.attrs.set(k, String(v)); весть(this, k); } removeAttribute(k){ if(this.attrs.delete(k)) весть(this, k); } toggleAttribute(k, да = !this.attrs.has(k)){ да ? this.setAttribute(k, '') : this.removeAttribute(k); return да; }
+    get childNodes(){ return this.children; } get firstElementChild(){ return this.children[0] || null; } get firstChild(){ return this.children[0] || null; } get lastElementChild(){ return this.children.at(-1) || null; } get lastChild(){ return this.children.at(-1) || null; }
     get nextElementSibling(){ const a = this.parentElement?.children || []; return a[a.indexOf(this) + 1] || null; } get previousElementSibling(){ const a = this.parentElement?.children || []; return a[a.indexOf(this) - 1] || null; }
-    get isConnected(){ let e = this; while(e.parentElement) e = e.parentElement; return e === body; } get textContent(){ return this._текст + this.children.map(x => x.textContent).join(''); } get innerHTML(){ return this.children.map(x => x.tag + '.' + x.className + '<' + x._текст + x.innerHTML + '>').join(''); }
+    get isConnected(){ let e = this; while(e.parentElement) e = e.parentElement; return e === body; } get textContent(){ return this._текст + this.children.map(x => x.textContent).join(''); } set textContent(v){ this.replaceChildren(); this._текст = String(v); }
+    get innerHTML(){ return this.children.map(x => x.tag + '.' + x.className + '<' + x._текст + x.innerHTML + '>').join(''); } set innerHTML(v){ const из = разметка(String(v)); this.replaceChildren(...из.children); this._текст = из._текст; }
+    // Место: своё или по потоку — под теми строками, что выше и видны. Лента сама не длиннее своего содержимого, и о прокрутке говорит со следующим кадром.
+    get y(){ const p = this.parentElement; return p?.поток ? p.поток(this) : this._y; } set y(v){ this._y = v; } get scrollHeight(){ return this.длина?.() ?? this.offsetHeight; } get clientHeight(){ return this.offsetHeight; } get offsetParent(){ return this.виден ? this.parentElement : null; }
+    get scrollTop(){ return this._верх || 0; } set scrollTop(v){ if(this.катится){ v = Math.max(0, Math.min(this.scrollHeight - this.clientHeight, v)); if(v === this.scrollTop) return; катнулись.add(this); } this._верх = v; } scrollTo(o){ LOG.push(['прокрутить', o.top, o.behavior]); this.scrollTop = o.top; }
     вынуть(){ const p = this.parentElement; if(p){ p.children.splice(p.children.indexOf(this), 1); for(const e of [this, ...this.потомки()]) if(e.scrollTop) e.scrollTop = 0; } this.parentElement = null; } remove(){ this.вынуть(); }
     вставить(i, ...дети){ for(const e of дети.flat()){ e.вынуть(); e.parentElement = this; this.children.splice(i++, 0, e); } } append(...a){ for(const e of a.flat()) this.вставить(this.children.length, e); } prepend(...a){ this.вставить(0, ...a); }
     before(...a){ for(const e of a){ e.вынуть(); this.parentElement.вставить(this.parentElement.children.indexOf(this), e); } } after(...a){ for(const e of a.reverse()){ e.вынуть(); this.parentElement.вставить(this.parentElement.children.indexOf(this) + 1, e); } }
-    replaceChildren(...a){ for(const e of [...this.children]) e.вынуть(); this.append(...a); }
+    replaceChildren(...a){ for(const e of [...this.children]) e.вынуть(); this.append(...a); } replaceWith(...a){ this.before(...a); this.вынуть(); } insertBefore(e, где){ if(где) где.before(e); else this.append(e); return e; }
     cloneNode(глубоко){ const e = new Узел(this.tag, '', {w: this.w, h: this.h, x: this.x, y: this.y, css: this.css, текст: this._текст}); for(const [k, v] of this.attrs) e.attrs.set(k, v); e.style.cssText = this.style.cssText; if(глубоко) e.append(...this.children.map(x => x.cloneNode(true))); return e; }
     потомки(){ return this.children.flatMap(x => [x, ...x.потомки()]); } contains(e){ for(; e; e = e.parentElement) if(e === this) return true; return false; }
     matches(s){ return подходит(this, s, this); } closest(s){ for(let e = this; e; e = e.parentElement) if(подходит(e, s, this)) return e; return null; } querySelectorAll(s){ return this.потомки().filter(x => подходит(x, s, this)); } querySelector(s){ return this.querySelectorAll(s)[0] || null; }
-    get виден(){ for(let e = this; e; e = e.parentElement) if(e.hidden || (e.style.display || e.css.display) === 'none') return false; return true; }
+    get виден(){ for(let e = this; e; e = e.parentElement) if(e.hidden || e.classList.contains('folded') || (e.style.display || e.css.display) === 'none') return false; return true; }
     get ширина(){ return this.w ?? this.parentElement?.ширина ?? 0; } get offsetWidth(){ return this.виден ? this.ширина : 0; } get clientWidth(){ return this.offsetWidth; } get offsetHeight(){ return this.виден ? this.h ?? this.parentElement?.offsetHeight ?? 0 : 0; } get offsetLeft(){ return this.x; } get offsetTop(){ return this.y; }
-    getBoundingClientRect(){ if(!this.виден) return {left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0}; let left = 0, top = 0; for(let e = this; e; e = e.parentElement){ left += e.x + (parseFloat(e.style.translate) || 0); top += e.y; } const width = this.offsetWidth, height = this.offsetHeight; return {left, top, width, height, right: left + width, bottom: top + height}; }
-    addEventListener(t, f, o = {}){ (this.слуш[t] = this.слуш[t] || []).push([f, o]); } getRootNode(){ return корень; } getAnimations(){ return ходы.filter(a => a.el === this && !['idle', 'finished'].includes(a.playState)); } animate(frames, o){ return new Ход(this, frames, o); }
+    getBoundingClientRect(){ if(!this.виден) return {left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0}; let left = 0, top = 0; for(let e = this; e; e = e.parentElement){ const [dx, dy] = String(e.style.translate || '').split(' ').map(x => parseFloat(x) || 0); left += e.x + dx; const y = e.y + (dy || 0) - (e.parentElement?.катится ? e.parentElement.scrollTop : 0); top += e.липнет === undefined ? y : Math.max(y, e.липнет); } const width = this.offsetWidth, height = this.offsetHeight; return {left, top, width, height, right: left + width, bottom: top + height}; }
+    addEventListener(t, f, o = {}){ if(o.signal?.aborted) return; (this.слуш[t] = this.слуш[t] || []).push([f, o]); o.signal?.addEventListener('abort', () => this.removeEventListener(t, f)); } removeEventListener(t, f){ this.слуш[t] = (this.слуш[t] || []).filter(x => x[0] !== f); } getRootNode(){ return корень; } getAnimations(){ return ходы.filter(a => a.el === this && !['idle', 'finished'].includes(a.playState)); } animate(frames, o){ return new Ход(this, frames, o); }
     послать(t, o = {}){ const e = {type: t, target: this, isPrimary: true, button: 0, pointerId: 1, clientX: 0, clientY: 0, preventDefault(){ this.отменено = true; }, stopPropagation(){ this.стоп = true; }, ...o};
       for(let x = this; x && !e.стоп; x = x.parentElement) for(const з of [...x.слуш[t] || []]){ if(з[1].once) x.слуш[t].splice(x.слуш[t].indexOf(з), 1); з[0](e); } return e; }
     // Палец лёг на кнопку — она его и держит; карточка забирает его себе, и об этом сообщает кнопка.
     setPointerCapture(id){ const был = this.потомки().find(x => x.держит === id); this.держит = id; if(был){ был.держит = null; queueMicrotask(() => был.послать('lostpointercapture', {pointerId: id})); } }
-    pause(){ LOG.push(['стоит', this.tag]); } click(){ LOG.push(['нажато', this.className]); this.послать('click'); } focus(){ корень.activeElement = this; } blur(){ if(корень.activeElement === this) корень.activeElement = null; LOG.push(['поле отпущено']); }
+    pause(){ LOG.push(['стоит', this.tag]); } click(){ LOG.push(['нажато', this.className]); this.послать('click'); } focus(){ корень.activeElement = this; } blur(){ if(корень.activeElement !== this) return; корень.activeElement = null; LOG.push(['поле отпущено']); }
   }
-  const LOG = [], body = new Узел('body', '', {w: 400, h: 900}), корень = {activeElement: null, elementsFromPoint: () => корень.подПальцем || []};
-  const document = {body, get hidden(){ return скрыта; }, createElement: t => new Узел(t)};
-  const ctx = {document, console, MutationObserver, ResizeObserver, queueMicrotask, performance: {now: () => сейчас}, matchMedia: () => ({matches: спокойно}), CSS: {supports: () => есть},
+  const разметка = html => { const верх = new Узел('div'), стопка = [верх]; for(const м of html.matchAll(/<\/([\w-]+)>|<([\w-]+)((?:\s+[^\s=>\/]+(?:="[^"]*")?)*)\s*(\/?)>|([^<]+)/g)){ const где = стопка.at(-1);
+      if(м[1]){ while(стопка.length > 1 && стопка.pop().tag !== м[1]); } else if(м[5]) где._текст += м[5];
+      else{ const e = new Узел(м[2]); for(const [, имя, что = ''] of м[3].matchAll(/([^\s=]+)(?:="([^"]*)")?/g)) if(имя === 'style') e.style.cssText = что; else e.setAttribute(имя, что); где.append(e); if(!м[4] && !/^(?:input|img|br|hr)$/.test(м[2])) стопка.push(e); } } return верх; };
+  const LOG = [], окно = new Узел('window'), body = new Узел('body', '', {w: 400, h: 900}), корень = {activeElement: null, elementsFromPoint: () => корень.подПальцем || []};
+  const document = {body, get hidden(){ return скрыта; }, createElement: t => new Узел(t), createRange: () => ({selectNodeContents(el){ this.на = el; }, getBoundingClientRect(){ return this.на.getBoundingClientRect(); }})};
+  const ctx = {document, window: окно, console, MutationObserver, ResizeObserver, AbortController, queueMicrotask, performance: {now: () => сейчас}, matchMedia: () => ({matches: спокойно}), CSS: {supports: () => есть},
     DOMMatrixReadOnly: class { constructor(s){ this.m42 = +(/translateY\((-?[\d.]+)px\)/.exec(s) || [0, 0])[1]; } },
     getComputedStyle: (el, часть) => часть ? {opacity: el.css.затемнение ?? '1'} : new Proxy({}, {get: (_, k) => k === 'getPropertyValue' ? n => el.style.getPropertyValue(n) || el.css[n] || '' : el.style[k] || (el.css[k] ?? (k === 'zIndex' ? 'auto' : k === 'opacity' ? '1' : ''))}),
-    requestAnimationFrame: f => { кадры.push(f); return кадры.length; }, setTimeout: (f, ms = 0) => { таймеры.set(++номер, [f, сейчас + ms]); return номер; }, clearTimeout: id => { таймеры.delete(id); },
-    settleProfile: el => LOG.push(['полёт доведён', el.className]), DOMRect: class { constructor(x, y, width, height){ Object.assign(this, {x, y, left: x, top: y, width, height, right: x + width, bottom: y + height}); } }, File: class { constructor(из, name, {type}){ Object.assign(this, {из, name, type}); } }};
+    requestAnimationFrame: f => { кадры.set(++номер, f); return номер; }, cancelAnimationFrame: id => { кадры.delete(id); }, setTimeout: (f, ms = 0) => { таймеры.set(++номер, [f, сейчас + ms]); return номер; }, clearTimeout: id => { таймеры.delete(id); },
+    settleProfile: el => LOG.push(['полёт доведён', el.className]), holdProfile: () => null, editFades: new WeakMap(), teamPageMotion: () => null, DOMRect: class { constructor(x, y, width, height){ Object.assign(this, {x, y, left: x, top: y, width, height, right: x + width, bottom: y + height}); } }, File: class { constructor(из, name, {type}){ Object.assign(this, {из, name, type}); } }};
   ctx.SHADOW = корень; ctx.globalThis = ctx; vm.createContext(ctx);
-  vm.runInContext(D.связка + '\n' + D.ход + `\n;globalThis.Г={GLIDE,glideRoad,glideSpot,makeGlide,playerOf,slotOf,sheetOf,makeSheet,coverWith,uncover,putAway,sheetMotion,partTabs,clearOut,twinOut,whenSeen,squeeze,flowTones,stopTones,slideOf,riseOf,recorderOf,
+  vm.runInContext([D.связка, D.ход, полёт ? D.карточка + '\n;Object.assign(globalThis,{UNFOLD,ticks,teamProfileMotion,profileFlights})' : '', D.плеер, D.складка, D.список, D.знак].join('\n') + `\n;globalThis.Г={GLIDE,glideRoad,glideSpot,makeGlide,playerOf,slotOf,sheetOf,makeSheet,coverWith,uncover,putAway,sheetMotion,partTabs,clearOut,twinOut,whenSeen,squeeze,flowTones,stopTones,slideOf,riseOf,recorderOf,
+    DECK,deckPages,FOLD,makeFold,REEL,REELS,makeReel,reelUp,reelRest,REC_SIGN,recLines,turnSign,armKey,makeRise,openPart,
     get COVER(){return COVER},get SLIDE(){return SLIDE},set SLIDE(v){SLIDE=v},get номер(){return glides}}`, ctx);
-  const кадр = async (ms = 1000 / 60) => { сейчас += ms; for(const [id, [f, когда]] of [...таймеры]) if(когда <= сейчас + .001){ таймеры.delete(id); f(); } for(const a of [...ходы]) a.тик(); await миг(); for(const f of кадры.splice(0)) f(сейчас); await миг(); };
-  return {ctx, Г: ctx.Г, Узел, body, document, корень, LOG, ходы, кадр, ждать: async ms => { for(let до = сейчас + ms; сейчас < до - .001;) await кадр(Math.min(1000 / 60, до - сейчас)); }, время: () => сейчас, глаза,
+  const кадр = async (ms = 1000 / 60) => { сейчас += ms; for(const [id, [f, когда]] of [...таймеры]) if(таймеры.has(id) && когда <= сейчас + .001){ таймеры.delete(id); f(); } for(const a of [...ходы]) a.тик(); await миг(); for(const el of [...катнулись]){ катнулись.delete(el); el.послать('scroll'); } for(const id of [...кадры.keys()]){ const f = кадры.get(id); кадры.delete(id); f?.(сейчас); } await миг(); };
+  return {ctx, Г: ctx.Г, Узел, body, окно, document, корень, LOG, ходы, кадр, ждать: async ms => { for(let до = сейчас + ms; сейчас < до - .001;) await кадр(Math.min(1000 / 60, до - сейчас)); }, время: () => сейчас, глаза,
     переверстать: async () => { for(const r of размеры) if(r.на.length) r.f(); await миг(); }, сейчасИдут: el => ходы.filter(a => a.el === el && a.playState === 'running')};
 }
 // Подпись слоя, как её читает приложение: делители — из Passage.swift, числа — с одинарной точностью, как хранит их браузер.
@@ -132,6 +149,8 @@ const подпись = el => { const n = клетки(el.style.transform); if(!n
 const ХОД = {hand: 'рука', press: 'нажали', loose: 'отпустил', rest: 'стоит'}, ездит = (...как) => как.map(x => x && [x.лист ? 'лист' : 'под ним', ХОД[Ч.ход[x.как]], x.откуда, x.куда]);
 const место = (...слои) => слои.map(x => x.style.translate ? круг(parseFloat(x.style.translate)) : x.style.translate);
 const ЧАСТИ = [], часть = (имя, f) => ЧАСТИ.push([имя, f]);
+// Что в мире движется сейчас; что началось с прошлого раза, как спросили; кто это.
+const живые = м => м.ходы.filter(a => !['idle', 'finished'].includes(a.playState)), новые = м => { const от = м.видел || 0; м.видел = м.ходы.length; return м.ходы.slice(от); }, чей = a => (a.el.className.split(' ')[0] || a.el.tag) + (a.o.pseudoElement || '');
 
 // ── Б. ход листа ──
 function лист(м, {приложение = false, спутник = null, ...o} = {}){
@@ -176,21 +195,29 @@ const вести = async (м, g, путь) => { for(const [x, ms] of путь){ 
 часть('по списку сквозь чат', async () => { const м = мир(), с = лист(м, {приложение: true}), {g} = с; g.take(); g.leave(0, м.Г.GLIDE.press).catch(() => {}); await м.ждать(120); const край = 400 * м.Г.glideSpot(м.Г.glideRoad(0, 1, 0, м.Г.GLIDE.press), 120); out['по списку сквозь чат'] = [g.isPast(край / 2), g.isPast(край + 60)]; g.clear(); g.enter(); await м.ждать(120); out['по списку сквозь чат'].push(g.isPast(10)); });
 
 // ── В. карточки и плеер ──
-function раздел(м, {чат = false, тема = '', плеер = false, w = 400, список = w, приложение = true, вкладка = 'contacts'} = {}){
+// Список под прозрачной шапкой (reel.js): место под ряд кнопок, поиск, вкладки, строки. Вкладки доезжают до ряда кнопок и там стоят.
+function рулон(у, w, строки, {вкладки = ['все']} = {}){
+  const бар = у('div', 'reelBar', {h: вкладки.length ? 50 : 0, w}, ...(вкладки.length ? [у('div', 'reelKinds', {h: 40, w: w - 32, x: 16}, у('div', 'tabItems', {}, ...вкладки.map(имя => у('button', '', {w: 90}, у('span', '', {w: 30, текст: имя})))))] : []), у('i', 'deckSeat', {h: 0}));
+  const r = у('div', 'scroll reel', {h: 900, w}, у('i', 'reelTop', {h: 64}), у('div', 'foldSeat', {h: 54}, у('div', '', {}, у('label', 'find', {h: 44, w: w - 32, x: 16}, у('svg', '', {w: 18, x: 12}), у('input', '', {w: 200, x: 40})))), бар, строки);
+  бар.липнет = 64; return поток(r); }
+// Дети стоят друг под другом, и всё вместе катится.
+const поток = (лента, сверху = () => 0, снизу = () => 0) => Object.assign(лента, {катится: true, поток: el => { let y = сверху(); for(const x of лента.children){ if(x === el) break; y += x.offsetHeight; } return y; }, длина: () => Math.max(лента.offsetHeight, лента.поток(null) + снизу())});
+function раздел(м, {чат = false, тема = '', плеер = false, w = 400, список = w, приложение = true, вкладка = 'contacts', закреп = true, рулить = {}} = {}){
   const {Узел, body, Г} = м, у = (tag, cls, o, ...дети) => { const e = new Узел(tag, cls, o); e.append(...дети); return e; }, amt = у('div', '', {w, h: 900}); amt.id = 'amt';
-  const бар = у('div', 'playBar', {w: w - 32, h: 40, css: {zIndex: '5'}}, у('button', 'pbToggle'), у('i', 'pbLine')); бар.hidden = !плеер;
+  const бар = у('div', 'playBar', {w: w - 32, h: 40, css: {zIndex: '5'}}, у('div', 'pbRow', {}, у('button', 'pbToggle'), у('div', 'pbTrack', {}, у('div', 'pbLine')))); бар.hidden = !плеер;
   const layout = у('div', 'layout' + (чат ? ' inside' : ''), {w}); layout.dataset.view = чат ? 'chats' : вкладка;
   const шапкаСписка = у('div', 'ibhead', {h: 64}, у('h1'), у('button', 'ic exitTeam', {w: 44}, у('svg')), у('button', 'newChat', {w: 44, x: 340}, у('svg'))), строка = у('button', 'chatRow', {h: 74}); строка.dataset.action = 'room';
-  const inbox = у('section', 'inbox', {w: список}, шапкаСписка, у('div', 'find', {h: 44}), у('div', 'rows', {h: 700}, строка)), док = у('nav', 'hubDock', {w: 380}), контакты = у('section', 'hubPane', {w: список}, у('div', 'hubHead', {h: 64}), у('div', 'hubFind'), у('div', 'hubScroll'));
+  const inbox = у('section', 'inbox', {w: список}, шапкаСписка, рулон(у, список, у('div', 'rows', {h: 1400}, строка))), док = у('nav', 'hubDock', {w: 380}), контакты = у('section', 'hubPane', {w: список}, у('div', 'hubHead', {h: 64}), у('div', 'hubFind'), у('div', 'hubScroll'));
   const назад = у('button', 'ic glass back', {w: 44}, у('svg')), имя = у('button', 'identity glass', {w: 120, x: 140}, у('span')), фото = у('button', 'chatAvatar glass', {w: 44, x: 340}, у('span')), поле = у('textarea', 'entry');
   const main = у('main', 'room', {w: список < w ? w - список : w, css: {zIndex: '4'}}, у('header', '', {h: 64}, назад, имя, фото), у('div', 'feed', {h: 700}), у('div', 'pinBar', {h: 40}), у('footer', '', {h: 65}, поле)); main.dataset.wallpaper = 'default' + тема;
   const край = (...имена) => имена.map(n => { const e = у('div'); e.setAttribute('part', n); return e; }); main.shadowRoot = у('div', '', {}, ...край('mid', 'haze', 'up', 'down')); Object.assign(main.shadowRoot, {w, h: 900});
-  layout.append(вкладка === 'chats' || чат ? inbox : контакты, док); if(чат) layout.append(main); amt.append(бар, layout); body.append(amt);
+  layout.append(вкладка === 'chats' || чат ? inbox : контакты, док); if(чат) layout.append(main); amt.append(бар, layout); body.append(amt); if(!закреп) main.querySelector('.pinBar').hidden = true;
+  const конец = new AbortController(), рул = inbox.isConnected ? Г.makeReel({pane: inbox, icon: () => '', signal: конец.signal, ...рулить}) : null;
   const LOG = м.LOG, slide = приложение ? {isOn: true, go: (n, k) => LOG.push(['поехали', k]), end: k => LOG.push(['кончили', k])} : null; Г.SLIDE = slide;
   const карточка = (cls = 'profileScreen', {кто = amt, ширина} = {}) => { const e = у('section', cls, {w: ширина, css: {zIndex: cls === 'groupProfile' ? '6' : '12'}}, у('button', 'profileBack', {w: 44}), у('div', 'profileScroll', {}, у('div', 'profileWrap', {}, у('div', 'строка'), у('input', 'имя'))), (() => { const t = у('div', 'вкладки'); t.setAttribute('role', 'tablist'); return t; })());
     (cls === 'groupProfile' ? layout : кто).append(e); let можно = true; const ход = Г.makeSheet(e, {may: () => можно, away(){ LOG.push(['убрал пакет']); e.убрал?.(); }}); return {e, ход, нельзя(){ можно = false; }, строка: e.querySelector('.строка'), тень: e.previousElementSibling}; };
   const палец = async (на, путь, конец = 'pointerup') => { на.держит = 1; const [x0, y0] = путь[0]; на.послать('pointerdown', {clientX: x0, clientY: y0}); for(const [x, y, ms = 20] of путь.slice(1)){ await м.ждать(ms); на.послать('pointermove', {clientX: x, clientY: y}); await миг(); } if(конец) на.послать(конец, {clientX: путь.at(-1)[0], clientY: путь.at(-1)[1]}); await миг(); };
-  return {amt, бар, layout, inbox, док, контакты, main, поле, назад, имя, фото, строка, шапкаСписка, LOG, slide, карточка, палец, плееры: () => amt.querySelectorAll('.playBar'), у};
+  return {amt, бар, layout, inbox, рул, конец, док, контакты, main, поле, назад, имя, фото, строка, шапкаСписка, LOG, slide, карточка, палец, плееры: () => amt.querySelectorAll('.playBar'), у};
 }
 const чейПлеер = р => р.плееры().map(b => [b.inert ? 'двойник' : 'сам', b.dataset.seat || '', b.style.zIndex]), словом = LOG => LOG.map(x => x[0]);
 часть('карточка со списка', async () => { const м = мир(), р = раздел(м), к = р.карточка(), ход = м.Г.sheetMotion(к.e, false), o = {своя: !!ход, высота: к.тень.style.zIndex, пол: р.amt.querySelectorAll('.passFloor').length, едет: ездит(подпись(к.e), подпись(р.контакты), подпись(р.док)), плеер: р.плееры().length};
@@ -210,13 +237,16 @@ const чейПлеер = р => р.плееры().map(b => [b.inert ? 'двойн
   const o = {прежний, чей: чейПлеер(р), последний: р.amt.lastElementChild === двойник, тает: р.плееры().map(b => b.querySelectorAll('.seenOff').length), вслух: двойник?.getAttribute('aria-hidden') ?? null, вместе: [!!двойник && место(к.e)[0] === место(двойник)[0], место(р.main)[0] === место(сам)[0]], подписи: ездит(двойник && подпись(двойник), подпись(сам)).map(x => x?.[0])};
   const видно = () => [двойник?.querySelector('.pbToggle').className, двойник?.querySelector('.pbLine').style.transform]; сам.querySelector('.pbToggle').className = 'pbToggle идёт'; await миг(); o.зеркало = видно(); сам.querySelector('.pbLine').style.transform = 'scaleX(.4)'; await миг(); o.зеркало.push(...видно()); сам.hidden = true; await миг(); o.погас = двойник?.hidden ?? null; к.строка.послать('pointerup', {clientX: 150}); await м.ждать(800); out['плеер у карточки'] = {...o, после: чейПлеер(р), место: место(сам)}; });
 часть('плеер приезжает с карточкой', async () => { const м = мир(), р = раздел(м, {плеер: true}), к = р.карточка(); м.Г.sheetMotion(к.e, false); const д = р.плееры()[1]; out['плеер приезжает с карточкой'] = {чей: чейПлеер(р), виден: [к.e.style.opacity, д.style.opacity, р.бар.style.opacity], едет: ездит(подпись(к.e), подпись(д), подпись(р.контакты), подпись(р.бар))}; await м.ждать(700); out['плеер приезжает с карточкой'].после = чейПлеер(р); });
-часть('плеер и полёт фото', async () => { const м = мир(), р = раздел(м, {чат: true, плеер: true}), к = р.карточка(); м.Г.sheetMotion(к.e, false); const a = м.ходы.at(-1), o = {чей: чейПлеер(р), проступает: [a.el === р.бар, a.o.duration, a.o.direction, a.frames.map(x => [x.opacity, x.offset ?? null])]}; await м.ждать(600); o.стоит = чейПлеер(р); м.Г.sheetMotion(к.e, true); const b = м.ходы.at(-1); o.гаснет = [b.o.duration, b.o.direction, b.o.easing === м.Г.GLIDE.home]; await м.ждать(50);
-  const м2 = мир(), р2 = раздел(м2, {чат: true, плеер: true}), к2 = р2.карточка(); м2.Г.sheetMotion(к2.e, false); await м2.ждать(250); const c = м2.ходы.at(-1), было = c.currentTime; м2.Г.sheetMotion(к2.e, true); o.сПолпути = [м2.ходы.at(-1) === c, c.playbackRate, Math.abs(c.currentTime - было) < 1]; await м2.ждать(500); к2.ход.drop(); o.убрано = чейПлеер(р2); out['плеер и полёт фото'] = o; });
-часть('место под плеер', async () => { const куда = a => [a.frames[0], a.frames.at(-1)].map(k => k.transform), o = {}; for(const [имя, опции, карта] of [['чат', {чат: true}], ['список', {вкладка: 'chats'}], ['карточка', {чат: true}, true], ['чат на карточке', {чат: true}, true], ['две колонки', {w: 1000, список: 340, чат: true}], ['две колонки, список', {w: 1000, список: 340, вкладка: 'chats'}]]){
-    const м = мир(), р = раздел(м, опции), сигнал = {addEventListener: (_, f) => { сигнал.f = f; }}; if(карта){ const к = р.карточка(); if(имя === 'чат на карточке') м.Г.coverWith(к.e); } м.Г.slotOf(р.amt, р.бар, сигнал); р.бар.hidden = false; await миг(); const едут = м.ходы.filter(a => a.el !== р.бар); o[имя] = {кто: едут.map(a => a.el.getAttribute('part') || a.el.className), путь: едут[0] && куда(едут[0]), ждёт: р.бар.dataset.wait === ''};
-    await м.ждать(400); o[имя].приехал = [р.бар.dataset.wait ?? null, м.ходы.filter(a => a.el !== р.бар && a.playState !== 'idle').length]; р.бар.hidden = true; await миг(); const назад = м.ходы.filter(a => a.el !== р.бар).at(-1); o[имя].уходит = назад && назад.playState !== 'idle' ? [куда(назад), р.бар.dataset.wait ?? null] : null; }
-  const м = мир(), р = раздел(м, {чат: true}), сигнал = {addEventListener: (_, f) => { сигнал.f = f; }}; м.Г.slotOf(р.amt, р.бар, сигнал); const свой = р.бар.animate([{}, {}], 150), показ = р.бар.animate([{}, {}], 150), вход = р.бар.animate([{}, {}], 150), везут = р.бар.animate([{}, {}], 150); свой.transitionProperty = 'opacity'; показ.transitionProperty = 'display'; вход.animationName = 'pbIn'; р.бар.hidden = false; await миг(); o.проступает = [свой, вход, показ, везут].map(a => a.playState).concat(м.сейчасИдут(р.бар).length + м.ходы.filter(a => a.el === р.бар && a.playState === 'paused').length); await м.ждать(150); р.бар.hidden = true; await миг(); const пол = м.ходы.at(-1).frames[0].transform; o.сПолпути = /\*0\.\d+/.test(пол);
-  await м.ждать(400); const было = м.ходы.length; р.бар.hidden = false; р.бар.hidden = true; await миг(); o.моргнул = м.ходы.length - было; сигнал.f(); р.бар.hidden = false; await миг(); o.раздел_закрыт = м.ходы.length - было; const м2 = мир({спокойно: true}), р2 = раздел(м2, {чат: true}); м2.Г.slotOf(р2.amt, р2.бар, {addEventListener(){}}); р2.бар.hidden = false; await миг(); o.спокойно = [м2.ходы.length, р2.бар.dataset.wait ?? null]; out['место под плеер'] = o; });
+часть('плеер проступает', async () => { const м = мир(), р = раздел(м, {чат: true, плеер: true}), к = р.карточка(), вид = a => [a.el === р.бар, a.o.duration, a.frames.map(x => x.opacity)], своё = м.Г.sheetMotion(к.e, false); к.ход.fade(false); const o = {своё, чей: чейПлеер(р), проступает: вид(м.ходы.at(-1))}; await м.ждать(600); o.стоит = чейПлеер(р); к.ход.fade(true); o.гаснет = [вид(м.ходы.at(-1)), чейПлеер(р)[0][1]];
+  const м2 = мир(), р2 = раздел(м2, {чат: true, плеер: true}), к2 = р2.карточка(); к2.ход.fade(false); await м2.ждать(200); const c = м2.ходы.at(-1), было = c.currentTime; к2.ход.fade(true); o.сПолпути = [м2.ходы.at(-1) === c, c.playbackRate, Math.abs(c.currentTime - было) < 1]; await м2.ждать(500); o.ждёт = чейПлеер(р2).length; к2.ход.drop(); o.убрано = чейПлеер(р2);
+  const м3 = мир({спокойно: true}), р3 = раздел(м3, {чат: true, плеер: true}), к3 = р3.карточка(); к3.ход.fade(false); o.спокойно = [м3.ходы.length, р3.плееры().length]; out['плеер проступает'] = o; });
+const МЕСТО = /--pb-slot/, сдвиг = a => a.frames.map(k => +/\*(-?[\d.]+)\)/.exec(k.transform)[1]), кто = a => (a.el.getAttribute('part') || a.el.className.split(' ')[0]) + (a.o.pseudoElement || '');
+часть('место под плеер', async () => { const o = {}; for(const [имя, опции, карта] of [['чат', {чат: true, закреп: false}], ['закреп', {чат: true}], ['список', {вкладка: 'chats'}], ['карточка', {чат: true}, true], ['чат на карточке', {чат: true, закреп: false}, true], ['две колонки', {w: 1000, список: 340, чат: true, закреп: false}], ['две колонки, список', {w: 1000, список: 340, вкладка: 'chats'}]]){
+    const м = мир(), р = раздел(м, опции), сигнал = {addEventListener: (_, f) => { сигнал.f = f; }}; if(карта){ const к = р.карточка(); if(имя === 'чат на карточке') м.Г.coverWith(к.e); } м.Г.slotOf(р.amt, р.бар, сигнал); р.бар.hidden = false; await миг(); const едут = м.ходы.filter(a => МЕСТО.test(a.frames[0].transform)), сам = м.ходы.filter(a => !едут.includes(a));
+    o[имя] = {кто: едут.map(кто), путь: едут[0] && сдвиг(едут[0]), сам: сам.map(a => [кто(a), ...a.frames]), срок: [...new Set(м.ходы.map(a => a.o.duration + a.o.easing + a.o.fill))], ждёт: р.бар.dataset.wait === ''};
+    await м.ждать(460); o[имя].приехал = [р.бар.dataset.wait ?? null, м.ходы.filter(a => a.playState !== 'idle').length]; р.бар.hidden = true; await миг(); const назад = м.ходы.filter(a => a.playState !== 'idle'), сдвиги = назад.filter(a => МЕСТО.test(a.frames[0].transform)); o[имя].уходит = [назад.length, сдвиги.length && сдвиг(сдвиги.at(-1)), р.бар.dataset.wait ?? null]; }
+  const м = мир(), р = раздел(м, {чат: true}), сигнал = {addEventListener: (_, f) => { сигнал.f = f; }}; м.Г.slotOf(р.amt, р.бар, сигнал); р.бар.hidden = false; await миг(); await м.ждать(190); р.бар.hidden = true; await миг(); const пол = сдвиг(м.ходы.at(-1)), снято = м.ходы.filter(a => a.playState !== 'idle').length; o.сПолпути = [пол[0] > .5 && пол[0] < 1, пол[1], снято === м.ходы.length / 2];
+  await м.ждать(500); const было = м.ходы.length; р.бар.hidden = false; р.бар.hidden = true; await миг(); o.моргнул = м.ходы.length - было; сигнал.f(); р.бар.hidden = false; await миг(); o.раздел_закрыт = м.ходы.length - было; const м2 = мир({спокойно: true}), р2 = раздел(м2, {чат: true}); м2.Г.slotOf(р2.amt, р2.бар, {addEventListener(){}}); р2.бар.hidden = false; await миг(); o.спокойно = [м2.ходы.length, р2.бар.dataset.wait ?? null]; out['место под плеер'] = o; });
 часть('картинка под чатом', async () => { const м = мир(), р = раздел(м, {вкладка: 'contacts'}), к = р.карточка(), да = м.Г.coverWith(к.e), [пол, , тень] = [к.e.previousElementSibling, к.e, к.e.nextElementSibling], o = {да, вокруг: [пол.className, тень.className], высота: [пол, к.e, тень].map(x => x.style.zIndex), нажатия: тень.style.pointerEvents, хода: !!м.Г.sheetOf(к.e), ещё: [м.Г.coverWith(к.e), р.amt.querySelectorAll('.passFloor').length]};
   м.Г.putAway(к.e, () => р.LOG.push(['последнее'])); const движение = м.Г.sheetMotion(к.e, true); let конец = false; движение?.finished.then(() => { конец = true; }); await м.ждать(300); o.лежит = [к.e.isConnected, р.LOG.length, конец]; м.Г.uncover(); await миг(); o.убрана = [к.e.isConnected, словом(р.LOG), конец, р.amt.querySelectorAll('.passFloor,.passShade').length, м.Г.COVER]; for(const [имя, миру, опции] of [['спокойно', {спокойно: true}, {}], ['скрыта', {скрыта: true}, {}], ['колонки', {}, {w: 1000, список: 340}]]){ const м2 = мир(миру), р2 = раздел(м2, опции), к2 = р2.карточка('profileScreen', опции.w ? {ширина: 660} : {}); o[имя] = м2.Г.coverWith(к2.e); м2.Г.putAway(к2.e); o[имя] = [o[имя], к2.e.isConnected]; } out['картинка под чатом'] = o; });
 
@@ -225,15 +255,15 @@ const число = s => String(s || '').replace(/var\(--[\w-]+,(-?[\d.]+)\)/g, '
 const подъём = el => { const n = клетки(число(el.style.transform)); if(!n) return null; const код = Math.round((n[10] - 1) * Ч.ноль), размер = Math.abs(код); return [Math.round(n[8] * 1000), (Math.floor(размер / Ч.шаг) - 1) / Ч.доли * (код < 0 ? -1 : 1), Ч.кривые[Math.floor(размер / 10) % Ч.кривые.length], размер % 10]; };
 const доля = el => { const n = клетки(el.matches('.write') ? el.style.getPropertyValue('--fold') : el.style.transform); return n && [Math.round(n[8] * 1000), Ч.роли[Math.round(n[9])], круг(n[14] * Ч.путь), Math.round((n[10] - 1) * 1000)]; };
 function чат(м, {тема = '', слово = 'rise'} = {}){ const {Узел, body, LOG} = м, у = (tag, cls, o, ...дети) => { const e = new Узел(tag, cls, o); e.append(...дети); return e; }; let слышит = () => {};
-  const лента = у('div', 'feed', {h: 700}), источник = у('button', 'refSource', {css: {color: 'rgb(4, 5, 6)'}}, у('strong', '', {текст: 'Олеся', css: {color: 'rgb(1, 2, 3)'}}), у('span', '', {текст: 'Привет'})), цитата = у('div', 'ref', {}, источник, у('button', 'refClose')), над = у('div', 'refSpace', {w: 280, h: 51, x: 14, y: 0}, цитата), текст = у('textarea', 'entry', {h: 22}), стекло = у('div', 'write', {w: 308, h: 46, x: 54, y: 4}, над, текст); цитата.hidden = true;
+  const лента = у('div', 'feed', {h: 700}), источник = у('button', 'refSource', {css: {color: 'rgb(4, 5, 6)'}}, у('strong', '', {текст: 'Имя', css: {color: 'rgb(1, 2, 3)'}}), у('span', '', {текст: 'Привет'})), цитата = у('div', 'ref', {}, источник, у('button', 'refClose')), над = у('div', 'refSpace', {w: 280, h: 51, x: 14, y: 0}, цитата), текст = у('textarea', 'entry', {h: 22}), стекло = у('div', 'write', {w: 308, h: 46, x: 54, y: 4}, над, текст); цитата.hidden = true;
   const кнопка = у('button', 'mic', {w: 46, h: 46, x: 370, y: 4}), место = у('div', 'recordArea'), набор = у('div', 'compose', {w: 416, h: 46, x: 12, y: 862, css: {'--blue': ' #609cff'}}, у('button', 'plus', {w: 46, h: 46, x: 0, y: 4}), стекло, кнопка, у('button', 'send', {css: {backgroundColor: 'rgb(119, 74, 234)'}}), место), room = у('main', 'room', {w: 440, h: 956}, лента, набор); room.dataset.wallpaper = 'default' + тема; body.append(room);
-  const app = {caps: [слово], send: (t, d) => LOG.push([t, d]), on: f => { слышит = f; }}; const строка = (y, {своя = false, h = 50, внутри = [], cls = ''} = {}) => { const e = у('div', 'line' + (своя ? ' self' : '') + cls, {h, y}, у('div', 'miniav', {w: 30}), у('div', 'bub', {w: 200, h, x: своя ? 220 : 20}, у('time'), ...внутри)); лента.append(e); return e; };
+  const app = {caps: [слово], send: (t, d) => LOG.push([t, d]), on: f => { слышит = f; }}; const строка = (y, {своя = false, h = 50, внутри = [], cls = '', пузырь = ''} = {}) => { const e = у('div', 'line' + (своя ? ' self' : '') + cls, {h, y}, у('div', 'miniav', {w: 30}), у('div', 'bub' + пузырь, {w: 200, h, x: своя ? 220 : 20}, у('time'), ...внутри)); лента.append(e); return e; };
   return {лента, цитата, над, текст, стекло, кнопка, место, набор, room, app, строка, у, скажи: (t, d) => слышит(t, d)}; }
 часть('подъём ленты', async () => { const м = мир(), ч = чат(м), r = м.Г.riseOf(ч.app), {лента} = ч, o = {безСлова: м.Г.riseOf({caps: ['kb']}), рано: r.go(лента, 40, 0) ?? null}; r.meet(лента); await м.кадр(); o.просит = [м.LOG.length]; await м.кадр(); o.просит.push(...м.LOG); o.неНашли = r.go(лента, 40, 0) ?? null; ч.скажи('rise', {on: true});
   o.своё = [r.go(лента, 51, 0), подъём(лента)]; o.пути = []; for(const [путь, кривая] of [[0, 1], [-73.3, 2], [810.5, 3]]){ await м.ждать(50); r.go(лента, путь, кривая); o.пути.push(подъём(лента)); } o.номера = []; for(let i = 0; i < 7; i++){ await м.ждать(50); r.go(лента, 10, 0); o.номера.push(подъём(лента)[3]); }
   await м.ждать(50); r.go(лента, 30, 2, 51, [[ч.стекло, 0], [ч.цитата, 1]]); o.поле = [доля(ч.стекло), доля(ч.цитата), ч.цитата.style.transition]; r.go(лента, 20.5, 0, -51, [[ч.текст, 6, 9]]); o.разом = [подъём(лента), доля(ч.стекло), доля(ч.цитата), доля(ч.текст)]; await м.ждать(50); r.go(лента, 5, 3, 22, [[ч.стекло, 0]]); o.прежние = [доля(ч.стекло)?.slice(1, 3), доля(ч.цитата), ч.цитата.style.transition]; await м.ждать(950); o.снято = [лента.style.transform, ч.стекло.style.getPropertyValue('--fold')];
   ч.room.classList.add('kbStay'); o.окно = r.go(лента, 40, 0) ?? null; ч.room.classList.remove('kbStay'); ч.room.classList.add('themeEditing'); o.тема = r.go(лента, 40, 0) ?? null; ч.room.classList.remove('themeEditing'); r.forget(); o.забыли = r.go(лента, 40, 0) ?? null; const было = м.LOG.length; r.meet(лента); r.forget(); await м.ждать(60); o.ушли = м.LOG.length - было; out['подъём ленты'] = o; });
-const буквы = (м, ч, {rise = true, спокойно = false} = {}) => { const LOG = м.LOG; return vm.runInContext("(function(root,host,reduced,bottom,motion,paint){const $=(s,el=root)=>el.querySelector(s),$$=(s,el=root)=>Array.from(el.querySelectorAll(s));let destroyed=false,oldFeed=1;" + D.буквы + "\n;return {foldField,letGo,liftFeed,aloft,get oldFeed(){return oldFeed},set stale(v){stale=v}}})", м.ctx)(
+const буквы = (м, ч, {rise = true, спокойно = false} = {}) => { const LOG = м.LOG; return vm.runInContext("(function(root,host,reduced,bottom,motion,paint){const $=(s,el=root)=>el.querySelector(s),$$=(s,el=root)=>Array.from(el.querySelectorAll(s));let destroyed=false,oldFeed=1;" + D.буквы + "\n;return {foldField,trimGone,holdRow,letGo,liftFeed,aloft,get oldFeed(){return oldFeed},set stale(v){stale=v}}})", м.ctx)(
   ч.room, {rise: rise && {go: (...a) => { LOG.push(['везёт', ...a]); return ч.отказ ? undefined : {turn: 4, way: a[1]}; }}, fitRoom: () => LOG.push(['мерка'])}, () => спокойно, () => LOG.push(['вниз']), (el, frames, ms, extra) => { LOG.push(['движение', el?.tag, ms, extra?.delay ?? 0]); return null; }, () => LOG.push(['перерисовать'])); };
 const везёт = (м, ч) => { const a = м.LOG.find(x => x[0] === 'везёт'); return a && {лента: a[1] === ч.лента, путь: a[2], кривая: Ч.кривые[a[3]], поле: a[4], кто: (a[5] || []).map(([el, что, свой]) => [el.className.split(' ')[0] || el.tag, Ч.роли[что], ...(свой === undefined ? [] : [свой])])}; };
 часть('поле складывается', async () => { const o = {}; for(const [имя, было, стало, поле, сдвиг, текст] of [['ответ открыли', true, false, 97, -51, 'да'], ['ответ закрыли', false, true, 46, 51, ''], ['строка при ответе', null, false, 119, -22, 'раз'], ['строка', null, true, 68, -22, 'раз'], ['стёрли всё', null, true, 40, 6, ''], ['ничего', null, true, 46, 0, 'раз']]){
@@ -247,12 +277,16 @@ const везёт = (м, ч) => { const a = м.LOG.find(x => x[0] === 'везёт
   { const м = мир(), ч = чат(м), б = буквы(м, ч), а = ч.строка(500), новая = ч.строка(600); а.dataset.mid = 'm1'; новая.dataset.mid = 'm2'; б.liftFeed(ч.лента, [а, новая], new Set(['m1']), null, 58, {}); o.чужое = [везёт(м, ч).кривая, ключ(а), ключ(новая)]; }
   for(const [имя, внутри] of [['голосовое', 'play'], ['кружок', 'roundNote']]){ const м = мир(), ч = чат(м), б = буквы(м, ч), ключ2 = ч.у('button', внутри, {w: 44, h: 44, x: 10, y: 5, css: {backgroundColor: 'белый', color: 'синий'}}), своя = ч.строка(600, {своя: true, внутри: [ключ2]}), откуда = {voice: true, rect: {left: 300, top: 800, width: 99}}; б.liftFeed(ч.лента, [своя], new Set(['m1']), своя, 58, откуда); const o1 = {едет: откуда.rides, куда: [откуда.to.left, откуда.to.top, откуда.to.width], цвета: [откуда.paint, откуда.ink], класс: своя.className, пузырь: ключ(своя.querySelector('.bub'))}; await м.ждать(400); o[имя] = {...o1, сел: своя.className}; }
   const пробы = []; for(const [старых, путь] of [[1, 1], [1, 0], [0, 0], [1, 700], [1, 699]]){ const м = мир(), ч = чат(м), с = ч.строка(600, {своя: true}); пробы.push(буквы(м, ч).liftFeed(ч.лента, [с], new Set(старых ? ['m1'] : []), с, путь, {source: {left: 78, bottom: 900}})); } o.когда = пробы; out['сообщение летит'] = o; });
-часть('цвет пузырей', async () => { const краски = a => a.frames.map(k => k.backgroundColor.replace(/([\d.]+)%/, (_, x) => Math.round(x) + '%').replace('color-mix(in srgb,', '').replace(/var\(--t|\)/g, '')), o = {}; const набор = м => { const ч = чат(м); ч.строка(-400); ч.строка(100); ч.строка(200, {cls: ' blink'}); ч.строка(300, {внутри: [ч.у('div', 'roundNote')]}); ч.строка(600, {своя: true}); return ч; };
+часть('цвет пузырей', async () => { const краски = a => a.frames.map(k => k.backgroundColor.replace(/([\d.]+)%/, (_, x) => Math.round(x) + '%').replace('color-mix(in srgb,', '').replace(/var\(--t|\)/g, '')), o = {}; const набор = м => { const ч = чат(м); ч.строка(-400); ч.строка(100); ч.строка(200, {cls: ' blink'}); ч.строка(300, {пузырь: ' orb', внутри: [ч.у('div', 'roundNote')]}); ч.строка(600, {своя: true}); return ч; };
   const м = мир(), ч = набор(м); м.Г.flowTones(ч.лента, 0, 300, 250); o.вверх = м.ходы.map(a => [a.el.parentElement.y, a.o.duration, a.o.fill, ...краски(a)]); м.Г.flowTones(ч.лента, -300, 0, 400); o.прежние = м.ходы.slice(0, 2).map(a => a.playState); o.вниз = м.ходы.slice(2).map(a => [a.el.parentElement.y, a.o.fill]); м.Г.stopTones(); o.стоп = м.ходы.every(a => a.playState === 'idle'); const было = м.ходы.length; м.Г.flowTones(ч.лента, -59, 0, 400); o.чуть = м.ходы.length - было; const м2 = мир({спокойно: true}), ч2 = набор(м2); м2.Г.flowTones(ч2.лента, 0, 300, 250); o.спокойно = м2.ходы.length; const м3 = мир({есть: false}), ч3 = набор(м3); м3.Г.flowTones(ч3.лента, 0, 300, 250); o.браузер_не_умеет = м3.ходы.length; out['цвет пузырей'] = o; });
 часть('с первого кадра', async () => { const o = {}; for(const [имя, долгий] of [['быстро', 16], ['долго', 90]]){ const м = мир(), e = new м.Узел('div'), a = м.Г.whenSeen(e.animate([], 200)), b = м.Г.whenSeen(e.animate([], 200)), ряд = [a.playState]; await м.кадр(16); const c = м.Г.whenSeen(e.animate([], 200)); ряд.push(a.playState); await м.кадр(долгий); ряд.push(a.playState); await м.кадр(16); ряд.push(a.playState); o[имя] = {ряд, вместе: a.с === b.с, отдельно: c.с > a.с, время: a.currentTime <= 16.1}; }
   const м = мир(), e = new м.Узел('div'), a = м.Г.whenSeen(e.animate([], 200)); a.cancel(); await м.кадр(); await м.кадр(); o.снятая = a.playState; const м2 = мир({скрыта: true}), b = м2.Г.whenSeen(new м2.Узел('div').animate([], 200)); o.скрыта = b.playState; o.ничего = м.Г.whenSeen(null); out['с первого кадра'] = o; });
 часть('под пальцем', async () => { const o = {}; for(const w of [300, 40]){ const м = мир(), e = new м.Узел('div', '', {w}); м.body.append(e); м.Г.squeeze(e); await м.ждать(80); const рано = м.ходы.length; await м.ждать(20); o[w] = [рано, м.ходы.length, м.ходы[0].frames[1].scale, м.ходы[0].o.delay + 90, м.ходы[0].o.duration]; }
   const м = мир(), e = new м.Узел('div', '', {w: 300}); м.body.append(e); const рано = м.Г.squeeze(e); await м.ждать(40); рано.drop(); await м.ждать(200); o.тронул = м.ходы.length; const ж = м.Г.squeeze(e); await м.ждать(200); e.css.scale = '.97'; ж.drop(); const a = м.ходы.at(-1); o.отпустил = [м.ходы[0].playState, a.frames.map(k => k.scale), a.o.duration, a.o.easing]; const ж2 = м.Г.squeeze(e); await м.ждать(200); o.меню = [ж2.take(), м.ходы.at(-1).playState]; out['под пальцем'] = o; });
+часть('чей подъём клавиатуры', async () => { const o = {}; for(const [имя, слова] of [['нынешнее', ['kb', 'foot']], ['постарше', ['kb']]]){ const м = мир(), хозяин = new м.Узел('div'), r = м.Г.makeRise({hostEl: хозяин, shadow: new м.Узел('div'), box: new м.Узел('div'), on(){}, typing: () => false, app: {caps: слова, send: (...a) => м.LOG.push(a), on(){}}, shown: () => true}), высокий = хозяин.hasAttribute('data-high'); r.own(true); const ведёт = хозяин.hasAttribute('data-rise'); r.own(false); o[имя] = [высокий, м.LOG, ведёт, хозяин.hasAttribute('data-rise')]; } out['чей подъём клавиатуры'] = o; });
+часть('приложение везёт ленту', async () => { const м = мир(), ч = чат(м), {app, лента} = ч, r = м.Г.riseOf(app), было = () => м.LOG.splice(0), o = {}; app.caps.push('trip'); o.не_нашли = r.ride(лента, 100); r.meet(лента); await м.ждать(40); ч.скажи('rise', {on: true}); было(); const взялось = [r.ride(лента, 100), r.ride(лента, 250)], сразу = было().length; await м.ждать(40); o.едет = [взялось, сразу, было()]; r.ride(лента, 300); r.ride(лента); o.встать = было(); await м.ждать(40); o.встать.push(было().length); r.grab(); o.палец = [было().length]; app.caps.push('grab'); r.grab(); o.палец.push(было()); app.caps.splice(app.caps.indexOf('trip'), 1); o.не_умеет = [r.ride(лента, 100), было().length]; out['приложение везёт ленту'] = o; });
+часть('конец поля ждёт кадра', async () => { const м = мир(), ч = чат(м), ход = () => ({playState: 'running', pause(){ this.playState = 'paused'; }, play(){ this.playState = 'running'; }}), свой = ход(), чужой = ход(); м.ctx.CSSTransition = class { static [Symbol.hasInstance](a){ return a === свой; } }; const б = буквы(м, ч), спросили = []; ч.набор.getAnimations = o => { спросили.push(o?.subtree); return [свой, чужой]; }; б.holdRow(); const сразу = [свой.playState, чужой.playState]; await м.кадр(); await м.кадр(); await м.кадр(); out['конец поля ждёт кадра'] = [спросили, сразу, свой.playState]; });
+часть('тень цитаты', async () => { const o = {}; for(const [имя, классы, ширина] of [['пусто', [], 240], ['набран текст', ['isFull'], 240], ['та же', ['isFull'], 294]]){ const м = мир(), ч = чат(м), б = буквы(м, ч), тень = ч.у('div', 'refGone', {w: ширина, x: 14}); ч.набор.classList.add(...классы); ч.стекло.append(тень); б.trimGone(); const a = м.ходы.at(-1); o[имя] = a ? [a.frames.map(k => k.width), a.o.duration] : null; if(имя === 'пусто'){ ч.набор.classList.add('isFull'); б.trimGone(); o.снова = [a.playState, живые(м).length, м.ходы.at(-1).frames.at(-1).width]; } } out['тень цитаты'] = o; });
 
 // ── Д. запись в приложении ──
 function запись(м, опции = {}){ const ч = чат(м, {тема: '-day', слово: 'record', ...опции}), LOG = м.LOG, создать = м.document.createElement; let выбор = null; м.document.createElement = t => { const e = создать(t); if(t === 'input'){ выбор = e; e.files = []; } return e; };
@@ -260,17 +294,19 @@ function запись(м, опции = {}){ const ч = чат(м, {тема: '-d
   const r = сделать({button: ч.кнопка, host: ч.место, video: () => режим, toggle: () => LOG.push(['переключить']), bin: (...a) => LOG.push(['корзина', a[0], a[1] ? a[1].left : null]), onMode: (...a) => LOG.push(['режим', ...a]),
     onReady(файл, с, видео, откуда, что){ LOG.push(['в ленту', файл, с, видео, откуда.rect ? откуда.rect.left : null, что]); Object.assign(откуда, ч.ответ || {}); const чьё = ++номер; return {round: видео, ready: f => LOG.push(['файл', чьё, f && [f.name, f.type]])}; }});
   return {ч, r, LOG, сделать, видео: on => { режим = on; }, слово: d => ч.скажи('record', d), выбор, отдать: имя => { выбор.files = имя ? [{name: имя}] : []; выбор.value = имя || ''; выбор.onchange(); }, было: () => LOG.splice(0)}; }
-часть('запись', async () => { const м = мир(), з = запись(м), {ч, r} = з, o = {без: !!мир().Г.recorderOf({caps: ['rise']}), один: м.Г.recorderOf(ч.app) === з.сделать}; ч.цитата.hidden = false; r.press(); o.нажал = [з.было()[0], ч.кнопка.classList.contains('recArming')]; ч.кнопка.послать('pointerup'); o.отпустил = ч.кнопка.classList.contains('recArming'); ч.цитата.hidden = true; r.click(); const щелчок = з.было()[0][1]; o.щелчок = [щелчок.op, щелчок.quote];
+часть('запись', async () => { const м = мир(), з = запись(м), {ч, r} = з, o = {без: !!мир().Г.recorderOf({caps: ['rise']}), один: м.Г.recorderOf(ч.app) === з.сделать}; ч.цитата.hidden = false; Object.assign(ч.стекло, {h: 97, y: -47}); r.press(); o.нажал = [з.было()[0], ч.кнопка.classList.contains('recArming')]; Object.assign(ч.стекло, {h: 46, y: 4}); Object.assign(ч.над, {h: 0}); ч.кнопка.послать('pointerup'); o.отпустил = ч.кнопка.classList.contains('recArming'); ч.цитата.hidden = true; r.click(); const щелчок = з.было()[0][1]; o.щелчок = [щелчок.op, щелчок.quote];
   ч.кнопка.classList.add('recArming'); з.слово({t: 'tap'}); o.касание = [з.было(), ч.кнопка.classList.contains('recArming')]; await м.переверстать(); o.молчит = з.было().length; ч.набор.classList.add('recording'); з.слово({t: 'on', video: false}); o.пишет = [з.было(), ч.набор.className, ч.место.hidden, r.active()]; await м.переверстать(); o.сдвинулось = з.было().map(x => x[1].op); з.слово({t: 'still'}); o.пауза = з.было(); з.слово({t: 'quote'}); o.крестик = з.было();
   з.слово({t: 'sent', id: 1, video: false, seconds: 3.4567, bars: [1, 2], from: {x: 300, y: 800, w: 99, h: 99}}); o.отправил = [з.было(), ч.набор.className, r.active()]; з.слово({t: 'file', id: 1}); o.просит = з.было(); з.отдать(''); o.пусто = з.было(); з.отдать('1.m4a'); o.файл = [з.было(), з.выбор.value]; з.слово({t: 'file', id: 1}); з.слово({t: 'lost', id: 1}); o.лишнее = з.было();
   ч.ответ = {to: {left: 250, top: 600, width: 44, height: 44}, paint: 'белый', ink: 'синий', rides: true}; з.слово({t: 'sent', id: 2, video: true, seconds: 5, shot: 'кадр', from: null}); o.кружок = з.было(); з.слово({t: 'lost', id: 2}); o.пропал = з.было(); з.слово({t: 'sent', id: 3, video: true, seconds: 5, shot: 'кадр', from: null}); з.слово({t: 'file', id: 3}); з.было(); з.отдать('3.mp4'); o.кино = з.было()[0]; ч.ответ = {move: {ready: new Promise(да => { o.пустить = да; })}}; з.слово({t: 'sent', id: 4, video: false, seconds: 1, bars: [], from: null}); await миг(); const ждёт = словом(з.было()); o.пустить(); await миг(); o.страница = [ждёт, з.было()]; delete o.пустить; ч.ответ = null; з.слово({t: 'sent', id: 5, video: true, seconds: 5, shot: 'кадр', from: null}); з.было();
   o.конец = []; for(const how of ['cancel', 'delete', 'drop']){ з.слово({t: 'on'}); з.было(); з.слово({t: 'off', how, from: {x: 7, y: 1, w: 2, h: 2}}); o.конец.push(з.было()); } з.слово({t: 'on'}); з.было(); r.cancel(); r.destroy(); з.слово({t: 'sent', seconds: 1}); await м.переверстать(); o.закрыли = з.было();
   з.слово({t: 'file', id: 4}); з.отдать('4.m4a'); з.слово({t: 'file', id: 5}); з.отдать('5.mp4'); o.вышли = з.было().filter(x => x[0] !== 'нажато'); з.слово({t: 'file', id: 9}); o.чужой = з.было(); out['запись'] = o; });
+часть('место для записи', async () => { const o = {}; for(const [имя, сперва] of [['снимок', ''], ['кружок', ' isRound'], ['набран текст', null]]){ const м = мир(), {ч, r, было} = запись(м); ч.цитата.hidden = false; Object.assign(ч.стекло, {h: 97, y: -47}); if(сперва === null) ч.набор.classList.add('isFull'); else ч.цитата.querySelector('.refSource').append(ч.у('span', 'refPic' + сперва, {}, Object.assign(ч.у('canvas'), {toDataURL: (...a) => a.join()}))); r.press(); const d = было()[0][1]; o[имя] = [d.quote.shot ?? null, d.quote.round ?? null, d.field.w, d.high]; if(имя === 'снимок') o.слова = [Object.keys(d).sort(), Object.keys(d.quote).sort()]; } out['место для записи'] = o; });
 
 // ── Е. чат над списком ──
-function переход(м, р, {спокойно = false} = {}){ const т = vm.runInContext("(function(root,host,reduced,finishBack){const $=(s,el=root)=>el.querySelector(s),$$=(s,el=root)=>Array.from(el.querySelectorAll(s));let destroyed=false,leaving=null;" + D.переход + "\n;return {passage,get leaving(){return leaving}}})", м.ctx)(р.amt, {slide: р.slide}, () => спокойно, () => { р.LOG.push(['чат убран']); т.passage.bare(); });
+function переход(м, р, {спокойно = false} = {}){ const т = vm.runInContext("(function(root,host,reduced,finishBack,inboxReel){const $=(s,el=root)=>el.querySelector(s),$$=(s,el=root)=>Array.from(el.querySelectorAll(s));let destroyed=false,leaving=null;" + D.переход + "\n;return {passage,get leaving(){return leaving}}})", м.ctx)(р.amt, {slide: р.slide}, () => спокойно, () => { р.LOG.push(['чат убран']); т.passage.bare(); }, р.рул);
   const верх = () => р.amt.querySelector('.passHead'), виден = s => { const e = верх()?.querySelector(s); return e ? круг(+e.style.opacity) : null; };
-  return {passage: т.passage, уходит: () => !!т.leaving, верх, вид: () => ({назад: виден('.back svg'), выход: виден('.exitTeam'), имя: виден('.identity span'), фото: виден('.chatAvatar span'), новый: виден('.newChat'), знак: виден('.newChat svg')}), шапки: () => [верх()?.style.translate, р.main.children[0].style.translate], кнопки: () => [р.шапкаСписка.querySelector('.exitTeam').style.visibility, р.inbox.getAttribute('aria-hidden'), р.док.getAttribute('aria-hidden')]}; }
+  return {passage: т.passage, уходит: () => !!т.leaving, верх, вид: () => ({назад: виден('.back svg'), выход: виден('.exitTeam svg'), имя: виден('.identity span'), фото: виден('.chatAvatar span'), новый: виден('.newChat'), знак: виден('.newChat svg')}), шапки: () => [верх()?.style.translate, р.main.children[0].style.translate], кнопки: () => [р.шапкаСписка.querySelector('.exitTeam').style.visibility, р.inbox.getAttribute('aria-hidden'), р.док.getAttribute('aria-hidden')]}; }
+часть('открыли чат из поиска', async () => { const м = мир(), р = раздел(м, {чат: true}), п = переход(м, р), вид = () => { const a = п.верх().children[0]; return [a.classList.contains('isSeeking'), a.querySelectorAll('.reelRest').length, a.querySelectorAll('.exitTeam').length]; }; р.рул.roll.querySelector('input').послать('focus'); п.passage.soon(); await м.ждать(400); const крестик = р.inbox.querySelector('.reelRest'), o = {ищут: вид(), свой: [крестик.style.visibility]}; р.рул.close(); п.passage.soon(); await м.ждать(400); o.закончили = вид(); п.passage.bare(); o.свой.push(крестик.style.visibility); out['открыли чат из поиска'] = o; });
 часть('чат приезжает', async () => { const м = мир(), р = раздел(м, {чат: true, плеер: true}), п = переход(м, р), {passage} = п; passage.soon(); passage.enter(); const o = {едет: ездит(подпись(р.main), подпись(р.inbox), подпись(р.док), подпись(р.плееры()[1]), подпись(р.бар)), шапки: п.шапки(), кнопки: п.кнопки(), вид: п.вид(), чей: чейПлеер(р), список: [passage.bars(р.строка), passage.bars(р.назад)], LOG: [...р.LOG]}; await м.ждать(75); o.рано = п.вид(); await м.ждать(75); o.посреди = п.вид(); await м.ждать(700);
   out['чат приезжает'] = {...o, после: {шапки: п.шапки(), кнопки: п.кнопки(), вид: п.вид(), чей: чейПлеер(р), список: passage.bars(р.строка), LOG: словом(р.LOG), тень: р.amt.querySelectorAll('.passShade').length}}; });
 часть('чат уходит', async () => { const м = мир(), р = раздел(м, {чат: true}), п = переход(м, р), {passage} = п; passage.soon(); await м.ждать(400); const o = {готов: [...п.шапки(), ...п.кнопки()], вид: п.вид()}; passage.leave(); o.едет = ездит(подпись(р.main), подпись(р.inbox)); o.уходит = п.уходит(); o.список = passage.bars(р.строка); await м.ждать(85); o.посреди = п.вид(); await м.ждать(100); o.рано = словом(р.LOG).includes('чат убран'); await м.ждать(600); out['чат уходит'] = {...o, LOG: словом(р.LOG), после: [...п.кнопки(), р.main.style.translate, п.верх().querySelectorAll('.newChat').length, п.уходит()]}; });
@@ -295,12 +331,12 @@ function переход(м, р, {спокойно = false} = {}){ const т = vm.
   passage.leave(); await м.ждать(180); м.корень.подПальцем = [р.main, значок, кнопка, р.строка]; passage.press({clientX: 50, clientY: 850, target: р.main}); passage.lift({clientX: 52, clientY: 851}); o.нажато = р.LOG.filter(x => x[0] === 'нажато').map(x => x[1]); out['нажали по вкладке под чатом'] = o; });
 
 // ── Ж. вкладки ──
-function вкладки(м, {вид = 'chats', w = 400, список = w, спокойно = false, полоса = false, чужие = false} = {}){
+function вкладки(м, {вид = 'chats', w = 400, список = w, спокойно = false, чужие = false} = {}){
   const р = раздел(м, {вкладка: 'chats', w, список}), {layout, inbox, док, контакты: pane, у, LOG} = р; inbox.after(pane);
-  const рельс = cls => { const b = у('button', '', {w: 90}, у('span', '', {w: 30}), у('b')); b.setAttribute('aria-pressed', 'true'); return у('div', cls, {h: 44, y: 180}, у('div', 'tabItems', {}, b)); }, имя = v => ({chats: 'чаты', contacts: 'контакты', calls: 'звонки'})[v];
-  const собрать = v => pane.replaceChildren(у('div', 'hubHead', {h: 64}, у('h1')), у('div', 'hubFind', {}, у('input')), ...(полоса ? [рельс(v === 'calls' ? 'callFilter' : 'contactFilter')] : []), у('div', 'hubScroll', {h: 600}, у('div', v === 'calls' ? 'callRows' : 'contactRows', {текст: v})));
-  if(полоса) inbox.children[0].after(рельс('folderScroll')); layout.dataset.view = вид; pane.hidden = вид === 'chats'; if(вид !== 'chats') собрать(вид);
-  const т = vm.runInContext("(function(amt,layout,inbox,pane,dock,nav,detail,motion,fill,LOG,reducedTabs,чужие){const $=(s,el=amt)=>el.querySelector(s),$$=(s,el=amt)=>Array.from(el.querySelectorAll(s)),tabs=[['contacts'],['calls'],['chats']],scroll={},host={onView:()=>LOG.push(['на экране',view])},teamPageEase='ease-out',teamPlaceholder=()=>'',icon=()=>'',thumb={select(){}},filterThumb={reset(){}},contactThumb={reset(){}},signal=null,external=null;let view='" + вид + "',displayed=view==='chats'?'':view,search='',last='';function render(){if(view==='chats'||displayed===view)return;displayed=чужие?'external':view;fill(view)}\n" + D.вкладки + "\n;return {showTab,scroll,get sheet(){return part.sheet},get moving(){return moving.length}}})", м.ctx)(
+  const имя = v => ({chats: 'чаты', contacts: 'контакты', calls: 'звонки'})[v];
+  const собрать = v => { const r = рулон(у, список, у('div', 'hubRows', {h: 1400}, у('div', v === 'calls' ? 'callRows' : 'contactRows', {текст: v}))); r.className = 'scroll hubScroll reel'; pane.replaceChildren(у('div', 'hubHead', {h: 64}, у('span'), у('h1'), у('button', 'listAction', {w: 44}, у('svg'))), r); };
+  layout.dataset.view = вид; pane.hidden = вид === 'chats'; if(вид !== 'chats') собрать(вид);
+  const т = vm.runInContext("(function(amt,layout,inbox,pane,dock,nav,detail,motion,fill,LOG,reducedTabs,чужие){const $=(s,el=amt)=>el.querySelector(s),$$=(s,el=amt)=>Array.from(el.querySelectorAll(s)),tabs=[['contacts'],['calls'],['chats']],scroll={},host={onView:()=>LOG.push(['на экране',view])},teamPageEase='ease-out',teamPlaceholder=()=>'',icon=()=>'',thumb={select(){}},filterThumb={reset(){}},contactThumb={reset(){}},конец=new AbortController(),signal=конец.signal,external=null;let view='" + вид + "',displayed=view==='chats'?'':view,search='',last='';function render(){if(view==='chats'||displayed===view)return;displayed=чужие?'external':view;fill(view);mountReel()}\n" + D.вкладки + "\n;if(displayed)mountReel();return {showTab,scroll,конец,get sheet(){return part.sheet},get moving(){return moving.length}}})", м.ctx)(
     р.amt, layout, inbox, pane, док, док, у('div'), (el, frames, ms = 265, extra = {}) => спокойно || !el ? null : м.Г.whenSeen(el.animate(frames, {duration: ms, ...extra})), собрать, LOG, {matches: спокойно, addEventListener(){}}, чужие);
   const кто = el => el === inbox ? 'чаты' : el.querySelector('.callRows,.contactRows') ? имя(el.querySelector('.callRows,.contactRows')._текст) : el.className || el.tag;
   const видно = () => ({тает: layout.children.filter(x => x.classList.contains('parting')).map(кто), раздел: layout.dataset.view, спрятан: pane.hidden, внутри: pane.children.length ? кто(pane) : '', слоёв: layout.children.length});
@@ -308,14 +344,14 @@ function вкладки(м, {вид = 'chats', w = 400, список = w, спо
 }
 часть('вкладки сменяются', async () => { const o = {}; for(const [откуда, куда] of [['chats', 'contacts'], ['contacts', 'chats'], ['contacts', 'calls']]){ const м = мир(), в = вкладки(м, {вид: откуда}), слоёв = в.видно().слоёв; в.т.showTab(куда); const p = {сразу: в.видно(), ходы: в.ходы(), ждёт: м.ходы[0].playState}; p.лишних = p.сразу.слоёв - слоёв;
     await м.кадр(); await м.кадр(); p.пошла = м.ходы[0].playState; await м.ждать(120); p.растаяла = в.видно().тает; await м.ждать(320); p.после = в.видно(); p.движений = в.т.moving; o[откуда + ' → ' + куда] = p; } out['вкладки сменяются'] = o; });
-часть('прежняя вкладка на своём месте', async () => { const м = мир(), в = вкладки(м, {вид: 'contacts'}), лист = в.pane.querySelector('.hubScroll'), поле = в.pane.querySelector('input'); лист.scrollTop = 240; м.корень.activeElement = поле; в.т.showTab('calls'); const тает = в.т.sheet, o = {рядом: в.pane.nextElementSibling === тает, класс: тает?.className ?? null, свой: !!тает?.contains(лист), место: лист.scrollTop, помнит: в.т.scroll.contacts, отпущено: !м.корень.activeElement};
+часть('прежняя вкладка на своём месте', async () => { const м = мир(), в = вкладки(м, {вид: 'contacts'}), лист = в.pane.querySelector('.hubScroll'), поле = в.pane.querySelector('input'); await м.кадр(); лист.scrollTop = 240; await м.кадр(); м.корень.activeElement = поле; в.т.showTab('calls'); const тает = в.т.sheet, o = {рядом: в.pane.nextElementSibling === тает, класс: тает?.className ?? null, свой: !!тает?.contains(лист), место: лист.scrollTop, помнит: в.т.scroll.contacts, отпущено: !м.корень.activeElement};
   const м2 = мир(), в2 = вкладки(м2, {вид: 'contacts'}), чужое = в2.поле; м2.корень.activeElement = чужое; в2.т.showTab('calls'); o.чужое = м2.корень.activeElement === чужое; out['прежняя вкладка на своём месте'] = o; });
 часть('вкладки подряд', async () => { const o = {}; for(const путь of [['chats', 'contacts', 'calls'], ['contacts', 'calls', 'contacts'], ['chats', 'contacts', 'chats']]){ const м = мир(), в = вкладки(м, {вид: путь[0]}), ряд = []; for(const v of путь.slice(1)){ в.т.showTab(v); ряд.push(в.видно()); await м.ждать(60); } await м.ждать(500); o[путь.join(' ')] = [ряд.map(x => x.тает), ряд.at(-1).раздел, в.видно()]; } out['вкладки подряд'] = o; });
 часть('вкладки и палец', async () => { const o = {}; for(const [имя, где, t, scrollTop] of [['чаты докручиваются', 'чаты', 'scroll', 300], ['прежняя докручивается', 'прежняя', 'scroll', 300], ['новая встала на место', 'новая', 'scroll', 0], ['новую листают', 'новая', 'scroll', 30], ['новую нажали', 'новая', 'pointerdown'], ['нажали на полосу', 'док', 'pointerdown']]){
     const м = мир(), в = вкладки(м, {вид: где === 'чаты' ? 'chats' : 'contacts'}), прежний = (где === 'чаты' ? в.inbox : в.pane).querySelector('.rows,.hubScroll'); в.т.showTab('calls'); await м.ждать(60); const el = где === 'прежняя' || где === 'чаты' ? прежний : где === 'новая' ? в.pane.querySelector('.hubScroll') : в.док; if(scrollTop !== undefined) el.scrollTop = scrollTop; el.послать(t); o[имя] = в.видно().тает.length; } out['вкладки и палец'] = o; });
 часть('вкладки без таяния', async () => { const o = {}; const ш = мир(), шв = вкладки(ш, {вид: 'contacts', w: 1000, список: 340}); шв.т.showTab('calls'); o.широко = [шв.видно().тает, шв.видно().раздел, ш.ходы.map(a => a.frames[0].opacity)]; const с = мир({спокойно: true}), св = вкладки(с, {вид: 'contacts', спокойно: true}); св.т.showTab('chats'); o.спокойно = [св.видно(), с.ходы.length];
   const ч = мир(), чв = вкладки(ч, {чужие: true}); чв.т.showTab('calls'); o.чужой_журнал = [чв.видно().тает, чв.видно().раздел, ч.ходы.length]; out['вкладки без таяния'] = o; });
-часть('вкладки с полосой', async () => { const м = мир(), в = вкладки(м, {полоса: true}); в.т.showTab('contacts'); const o = {полоса: в.pane.querySelectorAll('.railSkin').length, тает: в.видно().тает, проступает: м.ходы.filter(a => a.frames[0].opacity === .18 || a.frames[0].opacity === .24).length}; await м.ждать(300); o.едет = в.pane.querySelectorAll('.railSkin').length; await м.ждать(150); out['вкладки с полосой'] = {...o, после: [в.pane.querySelectorAll('.railSkin').length, в.видно()]}; });
+часть('прокрутка у каждой вкладки своя', async () => { const м = мир(), в = вкладки(м), o = {было: м.Г.REELS.size}; for(const v of ['contacts', 'calls', 'contacts']) в.т.showTab(v); o.стало = м.Г.REELS.size; в.т.конец.abort(); o.закрыли = м.Г.REELS.size; out['прокрутка у каждой вкладки своя'] = o; });
 
 // ── З. окна и меню ──
 function стол(м, {слой = 'overlay small', окно = 'panel', спрятан = false, css = {}, вид = {}} = {}){
@@ -344,9 +380,9 @@ function стол(м, {слой = 'overlay small', окно = 'panel', спря�
 часть('окна чата', async () => { const м = мир(), с = стол(м, {спрятан: true}), L = []; с.подложка.replaceChildren(); let html = ''; Object.defineProperty(с.подложка, 'innerHTML', {set(v){ html = v; const л = с.у('section', /class="(\w+)/.exec(v)[1]); this.replaceChildren(л); }});
   for(const cls of ['inbox', 'room', 'hubPane', 'hubDock']) с.layout.append(с.у(cls === 'room' ? 'main' : 'div', cls));
   const т = vm.runInContext(`(function(layout,motion,clearOut,POPPED,L){const $=(s,el=layout)=>el.querySelector(s),gestures={reset(){}},groupProfile={active:()=>false,editing:()=>false,restore(){}},esc=x=>x,ib=()=>'',endPreview=()=>{},gallery={reset(){}},keepVideo=()=>{},reduced=()=>false;
-    let modal='',destroyed=false,menuId=null,attachment=null,eraseIntent=null,query='',roundLift=null,inviteExit=null;const retireSheet=()=>L.push('лист удаления');${D.окно}\n${D.закрыть}\nreturn {dialog,closeOverlay}})`, м.ctx)(с.layout, (el, кадры, ms, o = {}) => { L.push([el.className.trim() + (o.pseudoElement || ''), ms, кадры.map(x => x.opacity)]); }, (el, to, o = {}) => { L.push(['уходит', el.children.length, !!o.bare]); }, 'П', L);
+    let modal='',destroyed=false,menuId=null,attachment=null,eraseIntent=null,query='',roundLift=null,inviteExit=null;let tall=null;const свой=имя=>()=>L.push(имя),shutMenu=свой('меню'),shutTall=свой('крупно'),shutErase=свой('удаление'),dropAsk=()=>{if($('.ask'))L.push('вопрос')};${D.окно}\n${D.закрыть}\nreturn {dialog,closeOverlay}})`, м.ctx)(с.layout, (el, кадры, ms, o = {}) => { L.push([el.className.trim() + (o.pseudoElement || ''), ms, кадры.map(x => x.opacity)]); }, (el, to, o = {}) => { L.push(['уходит', el.children.length, !!o.bare]); }, 'П', L);
   const шаг = f => { L.length = 0; f(); return [...L]; }; out['окна чата'] = {первое: шаг(() => т.dialog('new', 'Новый чат', '')), следующее: шаг(() => т.dialog('group', 'Новая группа', '')), закрыли: шаг(() => т.closeOverlay()), закрыто: с.подложка.hidden, снова: шаг(() => т.closeOverlay()),
-    удаление: шаг(() => { т.dialog('erase', 'Удалить', ''); т.closeOverlay(); })}; });
+    свои: [['options', 'Меню'], ['erase', 'Удалить'], ['ask', 'Вопрос'], ['confirm', 'Вопрос']].map(([имя, что]) => шаг(() => { т.dialog(имя, что, ''); const пришло = L.splice(0); т.closeOverlay(); L.unshift(пришло.length); }))}; });
 часть('окно под пальцем', async () => { const o = {}; for(const [имя, сдвиг, отказ] of [['смахнули', 100, 0], ['чуть', 50, 0], ['занято', 100, 1]]){ const м = мир(), с = стол(м), L = [];
   const т = vm.runInContext(`(function(closePanel,L,setTimeout){let finishing=null,settle,wheelBlock=0;const release=()=>{},reduced=()=>false,translate=(el,x,y)=>L.push(['едет',y]),stopTransition=()=>{finishing=null},showList=()=>{},allowBack=()=>true;${D.палец}\nreturn finish})`, м.ctx)(() => { L.push('закрыть'); if(!отказ) м.Г.clearOut(с.подложка); }, L, м.ctx.setTimeout);
   т({mode: 'dismiss', delta: сдвиг, panel: с.лист}); const сразу = [...L]; await м.ждать(300); o[имя] = [сразу, L.slice(сразу.length)]; } out['окно под пальцем'] = o; });
@@ -355,12 +391,150 @@ function стол(м, {слой = 'overlay small', окно = 'panel', спря�
   const т = vm.runInContext(`(function($,clearOut,page){let layer='more';${D.ещё}\nreturn dismiss})`, м.ctx)(s => м.body.querySelector(s), (el, to) => уходит('окно', el, to), {}); т(); const г = стол(м, {слой: 'gpMenu', окно: 'x'}), знак = у('button'); знак.setAttribute('data-action', 'groupMore'); м.body.append(знак);
   const группа = vm.runInContext(`(function($,twinOut){${D.ещё_группы}\nreturn dismissMenu})`, м.ctx)(s => м.body.querySelector(s), (el, to) => уходит('меню', el, to)); группа(); группа(); out['меню карточек'] = [L, с.подложка.hidden, с.подложка.children.length, г.подложка.hidden]; });
 // Сообщение нажали, пока печатали: сначала раскрывается меню, потом из-под него уезжает клавиатура.
-часть('меню над клавиатурой', async () => { const o = {}; for(const [имя, где, закрыть] of [['печатали', 'textarea', false], ['не печатали', 'button', false], ['закрыли раньше', 'textarea', true]]){ const м = мир(), у = {}, L = []; let закрой;
-  vm.runInContext(`(function($,focusedNode,дай){let modal='options',menuId=7,destroyed=false;const mid=7;дай(()=>{modal='';menuId=null});${D.фокус_меню}})`, м.ctx)(s => у[s] ??= {focus(){ L.push('фокус'); }}, () => ({matches: s => s.split(',').includes(где)}), f => { закрой = f; });
-  const вид = () => [['.inbox', 'main', '.hubPane', '.hubDock'].every(s => у[s]?.inert), L.length], сразу = вид(); await м.кадр(); await м.кадр(); await м.ждать(60); const раскрывается = вид(); if(закрыть) закрой(); await м.ждать(120); o[имя] = [сразу, раскрывается, вид()]; }
+часть('меню над клавиатурой', async () => { const o = {}; for(const [имя, typing, закрыть] of [['печатали', true, false], ['не печатали', false, false], ['закрыли раньше', true, true]]){ const м = мир(), L = []; let закрой;
+  vm.runInContext(`(function($,typing,дай){let destroyed=false;const mine={},scene={};let menu=mine;дай(()=>{menu=null});${D.фокус_меню}})`, м.ctx)(() => ({focus(){ L.push('фокус'); }}), typing, f => { закрой = f; });
+  const сразу = L.length; await м.кадр(); await м.кадр(); await м.ждать(50); const раскрывается = L.length; if(закрыть) закрой(); await м.ждать(120); o[имя] = [сразу, раскрывается, L.length]; }
   out['меню над клавиатурой'] = o; });
 
-(async () => { for(const [имя, f] of ЧАСТИ){ try{ await f(); await миг(); }catch(e){ out[имя] = {сбой: String(e && e.stack || e)}; } } out.__беды = БЕДЫ; console.log(JSON.stringify(out)); })();
+// ── И. проезд по переписке ──
+// Лента, как на странице: строки друг под другом, сложенные места не занимают, над первой — отступ --road.
+function переписка(м, {строк = 40, высота = 60, приложение = null, спокойно = false} = {}){
+  const {Узел, body, LOG} = м, у = (tag, cls, o, ...дети) => { const e = new Узел(tag, cls, o); e.append(...дети); return e; }, лента = у('div', 'feed', {w: 400, h: 700}), room = у('main', 'room', {w: 400, h: 900}, лента); body.append(room);
+  поток(лента, () => 8 + (parseFloat(лента.style.getPropertyValue('--road')) || 0), () => 60); const добавить = (h = высота, ...внутри) => { const e = у('div', 'line', {h, w: 400}, у('div', 'bub', {h}, ...внутри)); лента.append(e); return e; }; for(let i = 0; i < строк; i++) добавить();
+  const т = vm.runInContext("(function(root,host,reduced,LOG,добавить){const $=(s,el=root)=>el.querySelector(s),$$=(s,el=root)=>Array.from(el.querySelectorAll(s));let destroyed=false,sendOrigin=null,fileDraft=null,reply=null,haul=null,nonce='',letterSerial=0;const id='a',presence={idle(){}},storage={delete(){}},room=()=>({}),remember=()=>{},renderRef=()=>{},fit=()=>{},haptic=()=>{},holdRow=()=>LOG.push(['поле ждёт']),rememberSend=()=>null,ship=()=>{},letterTo=()=>LOG.push(['письмо']),refreshList=()=>{},mailAll=()=>{},aimPins=()=>LOG.push(['закреп']),previewRound=(key,isSeen)=>LOG.push(['кружок',isSeen]);function paint(...a){if(isBusy($('.feed'),a[2]))return;LOG.push(['нарисовать']);добавить()}\n" + D.край + "\n" + D.отправить + "\n" + D.проезд + "\n;return {travel,endTrip,watchRoll,spotOf,paint,post,gap,get trip(){return trip}}})", м.ctx)(room, {rise: приложение && {ride: (...a) => { LOG.push(['приложению', a[0] === лента, ...a.slice(1)]); return приложение.берёт; }}}, () => спокойно, LOG, добавить);
+  т.watchRoll(лента); const строки = лента.children, верх = e => круг(e.getBoundingClientRect().top), подТочкой = y => строки.find(e => { const b = e.getBoundingClientRect(); return b.height && b.top <= y && b.bottom > y; });
+  // Едем по кадрам: где лента после каждого и когда встала.
+  const ехать = async (ms, раз = 1000 / 60) => { const путь = []; for(const до = м.время() + ms; м.время() < до - .001;){ await м.кадр(раз); путь.push(лента.scrollTop); } return путь; };
+  return {...т, т, лента, room, строки, верх, подТочкой, добавить, ехать, едет: () => т.trip && 'едет', низ: () => лента.scrollHeight - 700, сложено: () => строки.filter(e => e.classList.contains('folded')).length, дорога: () => лента.style.getPropertyValue('--road'), видно: () => строки.filter(e => { const b = e.getBoundingClientRect(); return b.height && b.bottom > 0 && b.top < 700; }).map(e => [строки.indexOf(e), верх(e)])}; }
+const ровно = путь => путь.every((y, i) => !i || y >= путь[i - 1] - .01);
+часть('ход проезда', async () => { const м = мир(), {т} = переписка(м), дорога = [0, 50, 115, 200, 350, 500].map(past => круг(т.spotOf({left: 1000, speed: 0, past}).left)), c = т.spotOf({left: 1000, speed: 3, past: 40}); out['ход проезда'] = {дорога, сХоду: [круг(c.left), круг(c.speed)], мимо: Array.from({length: 200}, (_, i) => т.spotOf({left: 1000, speed: 1000 * .01457, past: i * 5}).left).some(x => x < 0)}; });
+часть('дальний проезд', async () => { const м = мир(), п = переписка(м), {т, лента} = п, было = п.видно(), полный = п.низ(); т.travel(Infinity); const o = {было, стало: п.видно(), сложено: п.сложено(), дорога: п.дорога(), короче: [т.trip.left < полный, т.trip.left > 600], закреп: словом(м.LOG).includes('закреп')}; const путь = await п.ехать(250); o.едет = [ровно(путь), !!т.trip, п.сложено() > 0]; путь.push(...await п.ехать(500)); o.ровно = ровно(путь); o.после = [п.едет(), п.сложено(), п.дорога(), круг(п.низ() - лента.scrollTop), полный === п.низ()];
+  const м2 = мир(), п2 = переписка(м2); п2.лента.scrollTop = п2.низ(); await м2.кадр(); const до = п2.видно(); п2.т.travel(() => 300); o.вверх = [JSON.stringify(до) === JSON.stringify(п2.видно()), п2.сложено() > 0]; await п2.ехать(900); o.вверх.push(п2.лента.scrollTop, п2.сложено()); const м3 = мир(), п3 = переписка(м3, {строк: 20}); п3.т.travel(() => 200); o.рядом = [п3.сложено(), !!п3.т.trip]; await п3.ехать(800); o.рядом.push(п3.лента.scrollTop); out['дальний проезд'] = o; });
+часть('взялись посреди дороги', async () => { const м = мир(), п = переписка(м), {т, лента} = п; т.travel(Infinity); let граница = 1e9; for(let i = 0; i < 60 && граница >= 300; i++){ await м.кадр(); граница = п.верх(п.строки.at(-11)); } const e = п.подТочкой(450), где = п.верх(e); лента.послать('pointerdown', {clientY: 450, pointerType: 'touch'}); const o = {дальняя: п.строки.indexOf(e) > 20, граница: граница > 0 && граница < 300}; await м.кадр(); await м.кадр(); await м.кадр(); o.стоит = [п.едет(), п.сложено(), п.дорога(), п.верх(e) - где]; const y = лента.scrollTop; await п.ехать(300); o.дальше = лента.scrollTop - y; out['взялись посреди дороги'] = o; });
+часть('новая цель посреди дороги', async () => { const o = {}; for(const [имя, откуда, сперва, потом] of [['обратно', 2400, Infinity, () => 100], ['дальше', 0, () => 1500, Infinity]]){ const м = мир(), п = переписка(м, {строк: 80}), {т, лента} = п; лента.scrollTop = откуда; await м.кадр(); т.travel(сперва); await п.ехать(100); const e = п.строки[п.видно()[2][0]], путь = [п.верх(e)]; await м.кадр(); путь.push(п.верх(e)); const до = JSON.stringify(п.видно()); т.travel(потом); const стоит = до === JSON.stringify(п.видно()); await м.кадр(); путь.push(п.верх(e)); await п.ехать(900); o[имя] = [стоит, круг(путь[0] - путь[1]), круг(путь[1] - путь[2]), лента.scrollTop, п.сложено(), п.дорога(), п.едет()]; }
+  const м = мир(), п = переписка(м, {строк: 20}), {т, лента} = п; т.travel(() => 400); await п.ехать(100); const y = лента.scrollTop; т.travel(() => y + 40); o.близко = круг(Math.max(...await п.ехать(600)) - y); out['новая цель посреди дороги'] = o; });
+часть('в дороге не перерисовывают', async () => { const м = мир(), п = переписка(м), {т} = п; т.travel(Infinity); м.LOG.length = 0; await п.ехать(100); т.paint(); т.paint(false, false, new Map()); const вДороге = словом(м.LOG); await п.ехать(900); out['в дороге не перерисовывают'] = [вДороге, словом(м.LOG).filter(x => x === 'нарисовать').length]; });
+часть('везёт приложение', async () => { const o = {}; for(const [имя, берёт, доехало] of [['взялось', true, true], ['молчит', true, false], ['отказалось', false, false]]){ const м = мир(), п = переписка(м, {приложение: {берёт}}), {т, лента} = п; т.travel(Infinity); const цель = т.trip.end, путь = await п.ехать(200), вызов = м.LOG.find(x => x[0] === 'приложению'); if(доехало){ лента.scrollTop = цель; await п.ехать(50); } const рано = !!т.trip; await п.ехать(1100); o[имя] = [вызов[1] && вызов[2] === цель, путь.at(-1) > 0, рано, п.едет(), п.сложено(), круг(п.низ() - лента.scrollTop)]; }
+  // Телефон занят: лента трогается только через секунду. Доезжает — или застревает на полпути.
+  for(const [имя, доля] of [['опоздало', 1], ['застряло', .5]]){ const м = мир(), п = переписка(м, {приложение: {берёт: true}}), {т, лента} = п; т.travel(Infinity); const {left} = т.trip, от = лента.scrollTop; await п.ехать(1000); let едет = null; for(let i = 1; i <= 40 * доля; i++){ лента.scrollTop = от + left * i / 40; await м.кадр(); if(м.время() > 1240 && !едет) едет = [!!т.trip, п.сложено() > 0]; } await п.ехать(700); o[имя] = [...едет, п.едет(), п.сложено(), круг(п.низ() - лента.scrollTop)]; }
+  const м = мир(), п = переписка(м, {приложение: {берёт: true}}); п.т.travel(Infinity); await п.ехать(100); м.LOG.length = 0; п.лента.послать('pointerdown', {clientY: 300, pointerType: 'touch'}); o.взялись = м.LOG.filter(x => x[0] === 'приложению').map(x => x.slice(1)); out['везёт приложение'] = o; });
+часть('кадр задержался', async () => { const м = мир(), п = переписка(м), {т, лента} = п; т.travel(Infinity); const всего = т.trip.left; await м.кадр(); await м.кадр(); await м.кадр(300); out['кадр задержался'] = [всего, круг(т.trip.end - лента.scrollTop)]; });
+часть('ехать незачем', async () => { const o = {}; for(const [имя, миру, опции, y] of [['спокойно', {}, {спокойно: true}, 0], ['скрыта', {скрыта: true}, {}, 0], ['уже внизу', {}, {}, 1.5]]){ const м = мир(миру), п = переписка(м, опции); if(y){ п.лента.scrollTop = п.низ() - y; await м.кадр(); } п.т.travel(Infinity); o[имя] = [п.едет(), п.низ() - п.лента.scrollTop, п.сложено()]; } out['ехать незачем'] = o; });
+часть('отправили', async () => { const o = {}; for(const [имя, выше] of [['рядом', 94], ['издалека', 95], ['из дороги', 900]]){ const м = мир(), п = переписка(м), {т, лента} = п; лента.scrollTop = п.низ() - выше; await м.кадр(); if(имя === 'из дороги'){ т.travel(() => 100); await п.ехать(60); } м.LOG.length = 0; const поле = {value: 'текст'}; т.post(поле, 'текст'); o[имя] = [!!т.trip, т.trip ? null : п.низ() - лента.scrollTop, поле.value, словом(м.LOG).filter(x => x !== 'закреп')]; await п.ехать(900); o[имя].push(п.низ() - лента.scrollTop); } out['отправили'] = o; });
+часть('кружки в дороге', async () => { const o = {}; for(const [имя, isJump] of [['вниз', false], ['к закреплённому', true]]){ const м = мир(), п = переписка(м), {т} = п, ролик = new м.Узел('video'), стоит = new м.Узел('video'); стоит.paused = true; ролик.paused = false; for(const v of [ролик, стоит]){ const note = new м.Узел('div', 'roundNote', {h: 60}); note.append(v); п.добавить(60, note); } м.LOG.length = 0; т.travel(isJump ? () => 1500 : Infinity, isJump); const встал = словом(м.LOG).filter(x => x === 'стоит').length; let приехал = 0, проснулся = 0; for(const до = м.время() + 2400; м.время() < до;){ await м.кадр(); if(!приехал && !т.trip) приехал = м.время(); if(!проснулся && словом(м.LOG).includes('кружок')) проснулся = м.время(); } o[имя] = [встал, Math.round((проснулся - приехал) / 50) * 50, м.LOG.filter(x => x[0] === 'кружок').length]; } out['кружки в дороге'] = o; });
+часть('пришло с сервера', async () => { const o = {}, свежее = new Map(), рисовал = м => словом(м.LOG).filter(x => x === 'нарисовать').length; for(const [имя, палец, до] of [['стоит', null, 0], ['катится', null, 200], ['держат', 'touch', 1e9], ['мышью', 'mouse', 0]]){ const м = мир(), п = переписка(м), {т, лента} = п; await м.ждать(200); if(палец) лента.послать('pointerdown', {clientY: 300, pointerType: палец}); let катили = 0; if(до === 200){ лента.scrollTop = 40; await м.кадр(); катили = 1; } т.paint(false, false, свежее); const сразу = рисовал(м); let когда = 0; for(const с = м.время(); м.время() < с + 1500;){ if(катили && м.время() < с + 200) лента.scrollTop += 2; await м.кадр(); if(!когда && рисовал(м)) когда = Math.round(м.время() - с); } o[имя] = [сразу, когда]; }
+  const м = мир(), п = переписка(м); await м.ждать(200); п.лента.послать('pointerdown', {clientY: 300, pointerType: 'touch'}); п.т.paint(false, false, свежее); await м.ждать(150); const ждёт = рисовал(м); м.окно.послать('pointerup'); await м.ждать(260); o.отпустили = [ждёт, рисовал(м)]; out['пришло с сервера'] = o; });
+
+// ── К. список под прозрачной шапкой ──
+const катнуть = async (м, roll, y) => { roll.scrollTop = y; await м.кадр(); }, двойников = р => р.плееры().length - 1;
+часть('список катят', async () => { const м = мир(), р = раздел(м, {вкладка: 'chats', плеер: true}), {roll, bar} = р.рул, вид = () => [р.плееры().map(b => [b.parentElement === bar ? 'в списке' : 'над ним', b.dataset.seat || '']), р.бар.classList.contains('isLent')], где = () => р.бар.style.getPropertyValue('--seat'); р.рул.mark();
+  const o = {место: [где()]}; await катнуть(м, roll, 20); o.место.push(где()); await катнуть(м, roll, 300); o.место.push(где()); o.едет = вид(); await м.ждать(140); o.рано = двойников(р); await м.ждать(40); o.встал = вид();
+  roll.послать('touchstart', {touches: [1]}); await катнуть(м, roll, 200); await м.ждать(500); o.палец = [двойников(р)]; roll.послать('touchend', {touches: []}); await м.ждать(140); o.палец.push(двойников(р)); await м.ждать(40); o.палец.push(двойников(р)); out['список катят'] = o; });
+часть('двойнику не место', async () => { const o = {}; for(const [имя, опции, сперва] of [['список', {}], ['плеера нет', {плеер: false}], ['плеер занят карточкой', {}, р => { р.бар.dataset.seat = 'card'; }], ['место ещё едет', {}, р => { р.бар.dataset.wait = ''; }], ['список — колонкой', {w: 1000, список: 340}], ['раздел уходит', {}, р => р.inbox.classList.add('parting')]]){
+  const м = мир(), р = раздел(м, {вкладка: 'chats', плеер: true, ...опции}); сперва?.(р); await катнуть(м, р.рул.roll, 100); o[имя] = [двойников(р), р.бар.classList.contains('isLent')]; } out['двойнику не место'] = o; });
+часть('поиск складывается', async () => { const o = {}, прокрутки = м => м.LOG.splice(0).filter(x => x[0] === 'прокрутить').map(x => x.slice(1)); for(const [имя, y, опции] of [['чуть', 26], ['половина', 27], ['спокойно', 26, {спокойно: true}], ['сложен', 54], ['развёрнут', 0]]){ const м = мир(опции), р = раздел(м, {вкладка: 'chats'}), {roll} = р.рул, find = roll.querySelector('.find'); await катнуть(м, roll, 80); await катнуть(м, roll, y); const вид = [find.style.getPropertyValue('--fold'), find.classList.contains('isFolded')]; await м.ждать(100); const рано = прокрутки(м).length; await м.ждать(40); o[имя] = [...вид, рано, прокрутки(м)]; }
+  const палец = async (путь, вести = true) => { const м = мир(), р = раздел(м, {вкладка: 'chats'}), {roll} = р.рул; if(вести) roll.послать('touchstart', {touches: [1]}); for(const [y, ms] of путь){ await катнуть(м, roll, y); if(ms) await м.ждать(ms); } return {м, р, roll, было: () => прокрутки(м).map(x => x[0])}; };
+  { const {м, roll, было} = await палец([[20, 400]]), держат = было(); roll.послать('touchend', {touches: []}); o.держали = [держат, было()]; } { const {м, roll, было} = await палец([[30, 0], [33, 0]]); roll.послать('touchend', {touches: []}); o.вели = было(); } { const {м, roll, было} = await палец([[10, 0], [35, 0]]); roll.послать('touchend', {touches: []}); const сразу = было(); await м.ждать(140); o.бросили = [сразу, было()]; }
+  { const {м, р, roll, было} = await палец([], false); roll.querySelector('input').послать('focus'); await катнуть(м, roll, 20); await м.ждать(300); o.ищут = [было(), roll.querySelector('.find').style.getPropertyValue('--fold')]; } out['поиск складывается'] = o; });
+часть('ищут', async () => { const чисто = [], м = мир(), р = раздел(м, {вкладка: 'chats', плеер: true, рулить: {clean: () => чисто.push('чисто')}}), {roll} = р.рул, поле = roll.querySelector('input'), find = roll.querySelector('.find'), вид = () => [р.inbox.classList.contains('isSeeking'), find.classList.contains('isOpen'), р.рул.isSeeking, roll.scrollTop], ходы = () => Object.fromEntries(новые(м).map(a => [чей(a), [a.o.duration, ...a.frames.map(k => [k.translate?.split(' ')[1], k.opacity].filter(x => x !== undefined).join(' '))]]));
+  Object.defineProperty(р.бар, '_y', {get: () => parseFloat(р.бар.style.getPropertyValue('--seat')) || 0, set(){}}); await катнуть(м, roll, 30); await м.ждать(200); новые(м); м.корень.activeElement = поле; поле.послать('focus'); const o = {открыли: [вид(), ходы()]}; поле.послать('focus'); o.ещё = новые(м).length; await м.ждать(500); поле.value = 'имя'; const крестик = р.inbox.querySelector('.reelRest'), ждёт = [...чисто]; крестик.послать('click'); o.закрыли = [ждёт, чисто.splice(0), вид(), поле.value, м.корень.activeElement === null, ходы()]; await м.ждать(500);
+  поле.послать('focus'); const e = поле.послать('keydown', {key: 'Escape'}); o.escape = [!!e.отменено, чисто.splice(0), р.рул.isSeeking]; await м.ждать(500); поле.послать('focus'); await м.ждать(500); новые(м); р.рул.drop(); o.сбросили = [вид().slice(0, 3), новые(м).length, чисто.length]; const м2 = мир({спокойно: true}), р2 = раздел(м2, {вкладка: 'chats'}); р2.рул.roll.querySelector('input').послать('focus'); o.спокойно = [р2.рул.isSeeking, м2.ходы.length]; out['ищут'] = o; });
+часть('тон шапки', async () => { const м = мир(); let три = []; const р = раздел(м, {вкладка: 'chats', рулить: {last: () => три.at(-1)}}), {roll} = р.рул, тон = () => roll.style.getPropertyValue('--tone'), rows = roll.querySelector('.rows'); rows.append(...три = [0, 80, 160].map(y => р.у('div', 'swipeRow', {h: 80, y}, р.у('button', 'chatRow pinned')))); р.рул.mark(); const o = {катят: [тон()]};
+  for(const y of [240, 324, 408]){ await катнуть(м, roll, y); o.катят.push(тон()); } await катнуть(м, roll, 0); roll.querySelector('input').послать('focus'); o.ищут = [тон()]; await м.ждать(200); o.ищут.push(тон().split(' ').map(Number)[0]); await м.ждать(250); o.ищут.push(тон()); р.рул.drop();
+  const рядом = р.у('div', 'rows fdAdjacent', {h: 900, y: 0}, р.у('div', 'swipeRow', {h: 80, y: 0}, р.у('button', 'chatRow'))); roll.append(рядом); р.рул.lean(рядом, 0); o.папка = [тон()]; р.рул.lean(рядом, .5); o.папка.push(тон()); р.рул.lean(рядом, 1); o.папка.push(тон()); р.рул.lean(null); o.папка.push(тон()); out['тон шапки'] = o; });
+часть('другая папка', async () => { const м = мир(), р = раздел(м, {вкладка: 'chats'}), {Г} = м, верх = () => м.LOG.splice(0).filter(x => x[0] === 'прокрутить').map(x => x.slice(1)); const o = {чья: [[0, 300], [60, 300], [60, 10], [0, 10]].map(([a, b]) => Г.reelRest(a, b))}; await катнуть(м, р.рул.roll, 500); await м.ждать(200); м.LOG.length = 0; Г.reelUp(р.inbox); o.вверх = верх(); р.рул.roll.querySelector('input').послать('focus'); м.LOG.length = 0; Г.reelUp(р.inbox); o.ищут = [верх(), р.рул.isSeeking]; р.конец.abort(); o.ушли = [Г.REELS.size, р.inbox.querySelectorAll('.reelRest').length]; out['другая папка'] = o; });
+
+// ── Л. карточка из шапки чата ──
+// Карточка во весь экран над чатом: фото, имя, строка под ним, кнопки. Плашка в шапке — 120 на 64 у левого края 140.
+function карта(м, опции = {}){ const р = раздел(м, {чат: true, ...опции}), к = р.карточка(), {у, LOG} = р, {e} = к, шапка = р.main.querySelector('header');
+  р.имя.append(у('strong', '', {w: 60, h: 20, x: 30, y: 12, текст: 'имя'}), у('small', '', {w: 80, h: 14, x: 20, y: 34, текст: 'строка'})); р.фото.append(у('span', 'ava', {w: 40, h: 40, x: 2, y: 12})); e.append(у('button', 'profileEdit', {w: 60, h: 44, x: 330}));
+  e.querySelector('.profileWrap').append(у('div', '', {w: 120, h: 120, x: 140, y: 80}, у('div', 'personPhoto', {w: 120, h: 120})), у('h2', 'profileName', {w: 160, h: 30, x: 120, y: 210}), у('p', 'profileSeen', {w: 120, h: 16, x: 140, y: 244}), у('div', 'profileActions', {w: 360, h: 60, x: 20, y: 280}, у('button', '', {w: 80, h: 60}), у('button', '', {w: 80, h: 60, x: 90})), у('div', 'profileData', {h: 200, y: 360}));
+  const ход = назад => м.ctx.teamProfileMotion((el, frames, ms, o) => el && м.ctx.whenSeen(el.animate(frames, {duration: ms, ...o})), e, р.main, назад), слои = () => [...e.querySelectorAll('.unPane'), e.querySelector('.unSeat')], последний = el => м.ходы.findLast(a => a.el === el && a.id === 'team-page');
+  // Что видно от карточки в кадре i: слева, сверху, ширина, высота. И стоит ли при этом содержимое: сдвиги слоёв в сумме — ноль.
+  const окно = i => { const с = слои().map(el => последний(el).frames.at(i).translate.split(' ').map(parseFloat)), l = с[0][0], t = с[0][1], r = -с[1][0] - l, b = -с[2][1] - t; return {видно: [l, t, 400 - l - r, 900 - t - b].map(Math.round), стоит: [0, 1].every(k => Math.abs(с.reduce((a, x) => a + x[k], 0)) < 1e-6)}; };
+  const кадров = () => последний(слои()[0]).frames.length, миг2 = () => Math.min(кадров() - 1, Math.round(последний(слои()[0]).currentTime / (1000 / 60)));
+  // Закрывает пакет: карточку убирает, когда её движение кончилось.
+  const закрыть = () => { e.inert = true; const a = ход(true), убрать = () => { м.ctx.settleProfile(e); м.Г.putAway(e, () => LOG.push(['карточки нет'])); }; a ? a.finished.then(убрать, убрать) : убрать(); return a; }; e.убрал = закрыть;
+  return {...р, ...к, шапка, ход, закрыть, окно, кадров, сейчас: миг2, последний, слои, в_руке: o => м.ctx.holdProfile(e, р.main, o), классы: () => [e.classList.contains('unfolding'), шапка.classList.contains('lent')], двойники: () => e.querySelectorAll('.unText').length + e.querySelectorAll('.unPhoto').length}; }
+часть('карточка раскрылась', async () => { const м = мир({полёт: true}), к = карта(м), ход = к.ход(false), ряд = Array.from({length: к.кадров()}, (_, i) => к.окно(i)), {way} = м.ctx.profileFlights.get(к.e);
+  const o = {есть: !!ход, начало: ряд[0].видно, конец: ряд.at(-1).видно, стоит: ряд.every(x => x.стоит), дошла: way.findIndex(t => t >= 1), дальше: круг(Math.max(...way)), в_дороге: [к.классы(), к.двойники(), к.main.inert]}; await м.ждать(2000); o.после = [к.классы(), к.двойники(), к.main.inert, живые(м).length]; const м2 = мир({полёт: true}), к2 = карта(м2); к2.main.classList.add('tsActive'); o.не_из_чего = [к2.ход(false), к2.классы()]; out['карточка раскрылась'] = o; });
+часть('назад с полпути', async () => { const м = мир({полёт: true}), к = карта(м); к.ход(false); await м.ждать(150); const {way, surface} = м.ctx.profileFlights.get(к.e), at = (surface.currentTime + 30) / (1000 / 60), i = Math.floor(at), t = way[i] + (way[i + 1] - way[i]) * (at - i), ведут = живые(м).length; к.закрыть(); const новая = м.ctx.profileFlights.get(к.e).way; await м.кадр();
+  const o = {оттуда: Math.abs(новая[0] - t) < 1e-9, с_ходу: новая[1] > новая[0], прежнее: [surface.playState, живые(м).length === ведут], куда: к.окно(-1).видно, дольше: новая.length * 1000 / 60 > 400}; await м.ждать(1500); o.после = [к.шапка.classList.contains('lent'), к.e.isConnected, к.main.inert, живые(м).length, словом(к.LOG).at(-1)]; out['назад с полпути'] = o; });
+часть('карточка в руке', async () => { const м = мир({полёт: true}), к = карта(м), h = к.в_руке({x: 60, y: 500}), вид = () => { const a = к.e.querySelector('.unCard').style.transform.match(/-?[\d.e-]+/g).map(Number); return {s: a[0], точка: [круг(a[0] * 60 + a[4]), круг(a[0] * 500 + a[5])]}; }; const o = {классы: к.классы(), спрятано: живые(м).length}; h.drag(8, 0); await м.ждать(600); h.drag(108, 20); const a = вид(); o.ведут = [круг(a.s), a.точка, круг(h.fade), круг(+к.e.querySelector('.profileBack').style.opacity)]; h.drag(390, 0); o.меньше_нельзя = круг(вид().s); h.drag(-40, 0); o.влево = [круг(вид().s), вид().точка[0]]; out['карточка в руке'] = o; });
+часть('карточку отпустили', async () => { const o = {}; for(const [имя, путь, как] of [['медленно за порог', [[60, 60], [121, 60], [121, 100]]], ['медленно, не дошла', [[60, 60], [119, 60], [119, 100]]], ['бросок', [[20, 30], [60, 80]]], ['слабый бросок', [[86, 30], [110, 83]]], ['короткий бросок', [[6, 30], [20, 40]]], ['отняли палец', [[60, 60], [300, 60], [300, 100]], false]]){ const м = мир({полёт: true}), к = карта(м), h = к.в_руке({x: 60, y: 500}); h.drag(0, 0); for(const [x, ms] of путь){ await м.ждать(ms); h.drag(x, 0); } const да = h.free(как ?? true); o[имя] = да; if(!да){ const a = м.ходы.findLast(a => a.el.className === 'unCard'); o.срок ??= [a.o.duration > 400, a.frames.at(-1).transform]; await м.ждать(1500); (o.вернулись ??= []).push([...к.классы(), к.e.querySelector('.unCard').style.transform, живые(м).length]); } } out['карточку отпустили'] = o; });
+часть('карточку смахнули из руки', async () => { const o = {}; for(const [имя, x] of [['ушла', 190], ['осталась', 110]]){ const м = мир({полёт: true}), к = карта(м); await к.палец(к.строка, [[60, 500], [70, 500], [120, 500], [x, 500], [x, 500, 200]], null); const card = к.e.querySelector('.unCard'), было = card.style.transform, лист = место(к.e)[0]; к.строка.послать('pointerup', {clientX: x, clientY: 500}); const a = м.ходы.findLast(a => a.el === card); o[имя] = [было === a.frames[0].transform, a.frames.at(-1).transform, лист]; await м.ждать(1500); o[имя].push(к.e.isConnected, словом(к.LOG), к.шапка.classList.contains('lent')); } out['карточку смахнули из руки'] = o; });
+
+// ── М. кнопка записи ──
+часть('знак записи', async () => { const м = мир(), {Г} = м, b = new м.Узел('button'); м.body.append(b); const p = () => b.querySelector('.recSign')._p, рисунок = () => b.querySelector('path').getAttribute('d'); Г.turnSign(b, true); const o = {сразу: [p(), м.ходы.length, рисунок() === Г.recLines(1)]};
+  Г.turnSign(b, false); const путь = [p()]; for(let i = 0; i < 6; i++){ await м.кадр(); путь.push(p()); } Г.turnSign(b, true); const назад = [p()]; for(let i = 0; i < 14; i++){ await м.кадр(); назад.push(p()); } const r = [];
+  o.туда = [путь[0], путь.every((x, i) => !i || x <= путь[i - 1]), путь.at(-1) > .1 && путь.at(-1) < .9]; o.обратно = [назад[0] === путь.at(-1), назад.every((x, i) => !i || x >= назад[i - 1]), назад.at(-1), рисунок() === Г.recLines(1)]; o.срок = м.ходы.map(a => [a.o.duration, a.playState]); await м.кадр(); await м.кадр(); o.стоит = [p(), живые(м).length];
+  const м2 = мир({спокойно: true}), b2 = new м2.Узел('button'); м2.body.append(b2); м2.Г.turnSign(b2, false); м2.Г.turnSign(b2, true); o.спокойно = [b2.querySelector('.recSign')._p, м2.ходы.length]; out['знак записи'] = o; });
+часть('кнопка под пальцем', async () => { const м = мир(), {Г} = м, b = new м.Узел('button'), вид = () => { const a = м.ходы.at(-1); return [a.o.duration, ...a.frames.map(k => круг(k.scale))]; }; м.body.append(b); Г.armKey(b, true); const o = {нажали: [вид(), м.ходы[0].o.fill, b.classList.contains('recArming')]}; Г.armKey(b, true); o.ещё = м.ходы.length; await м.ждать(200); b.css.scale = '1.37'; Г.armKey(b, false); o.отпустили = [вид(), м.ходы[0].playState, b.classList.contains('recArming'), м.ходы[1].frames.map(k => k.offset ?? null)]; b.css.scale = '1.1'; Г.armKey(b, true); o.снова = [вид(), м.ходы[1].playState];
+  const м2 = мир({спокойно: true}), b2 = new м2.Узел('button'); м2.body.append(b2); м2.Г.armKey(b2, true); o.спокойно = [b2.classList.contains('recArming'), м2.ходы.length]; out['кнопка под пальцем'] = o; });
+
+// ── Н. сообщение меняет размер ──
+// Лента: простые строки по 60, голосовые — 60, с раскрытым текстом 100, кружки — 216, а играющий — 316.
+function письма(м, {спокойно = false} = {}){
+  const {Узел, body, LOG} = м, у = (tag, cls, o, ...дети) => { const e = new Узел(tag, cls, o); e.append(...дети); return e; }, сам = (e, поле, f) => Object.defineProperty(e, поле, {get: f, set(){}}), лента = у('div', 'feed', {w: 400, h: 700}), room = у('main', 'room', {w: 400, h: 900}, лента); body.append(room); поток(лента, () => 8, () => 60);
+  const простые = n => { for(let i = 0; i < n; i++) лента.append(у('div', 'line', {h: 60, w: 400}, у('div', 'bub', {h: 60, w: 200, x: 12}))); };
+  const голосовое = (время = true) => { const речь = у('div', 'speech', {x: 10, y: 40, w: 200}, у('div', '', {h: 40})), ключ = у('button', 'letters', {w: 30, h: 30, x: 200, y: 8}), bub = у('div', 'bub', {w: 260, x: 12}, ключ, речь), time = у('time', '', {w: 29.2, h: 14, x: 215}), e = у('div', 'line', {w: 400}, bub, ...(время ? [] : [time])); if(время) bub.append(time); речь.setAttribute('aria-hidden', 'true');
+    сам(речь, 'h', () => речь.getAttribute('aria-hidden') === 'false' ? 40 : 0); сам(bub, 'h', () => bub.matches('.isTold') ? 100 : 60); сам(e, 'h', () => bub.h); сам(time, '_y', () => bub.h - 18); лента.append(e); return {e, bub, речь, ключ}; };
+  const кружок = (свой = false) => { const note = у('button', 'roundNote'), bub = у('div', 'bub orb', {}, у('div', 'roundFrame', {}, note, у('small', '', {w: 30, h: 14, x: 8}), у('button', 'letters', {w: 30, h: 30})), у('time', '', {w: 30, h: 14})), e = у('div', 'line' + (свой ? ' self' : ''), {w: 400}, bub), размер = () => bub.matches('.isLive') ? 300 : 200; for(const k of ['w', 'h']) сам(note, k, размер); сам(bub, 'w', размер); сам(bub, 'x', () => свой ? 388 - размер() : 12); сам(bub, 'h', () => размер() + 16); сам(e, 'h', () => размер() + 16);
+    сам(e.querySelector('small'), '_y', () => размер() - 20); сам(e.querySelector('.letters'), 'x', () => размер() - 30); сам(e.querySelector('time'), 'x', () => размер() - 34); сам(e.querySelector('time'), '_y', () => размер()); лента.append(e); return {e, bub, note}; };
+  const мини = (x = 'right', y = 'top') => { const e = у('div', 'roundMini', {w: 100, h: 100}); сам(e, 'x', () => e.dataset.x === 'left' ? 10 : 290); сам(e, '_y', () => e.dataset.y === 'top' ? 80 : 700); Object.assign(e.dataset, {x, y}); room.append(e); т.wireMini(e); return e; };
+  const т = vm.runInContext("(function(root,reduced,stopTrack,turnRound){const $=(s,el=root)=>el.querySelector(s),$$=(s,el=root)=>Array.from(el.querySelectorAll(s)),threadSearch={active:()=>false},rowOf=()=>null,motion=(el,frames,duration=265,extra={})=>{if(el&&!reduced())return whenSeen(el.animate(frames,{duration,...extra}))};let moodCue=null,moodStage=[];" + D.сообщение + "\n;return {setTranscript,swell,wireMini,leaveMini,corner}})", м.ctx)(room, () => спокойно, () => LOG.push(['выключили']), () => LOG.push(['нажали на него']));
+  // Сделать — и проверить, что в первый кадр всё видно там же, где было: новое место строки и начало её движения в сумме дают прежнее.
+  const края = () => лента.children.map(e => [e, e.getBoundingClientRect()]), последний = el => м.ходы.findLast(a => a.el === el && a.playState !== 'idle' && !a.o.pseudoElement), откуда = el => (м.ходы.findLast(a => a.el === el && a.playState !== 'idle' && !a.o.pseudoElement && a.frames[0].translate)?.frames[0].translate || '0px 0px').split(' ').map(parseFloat);
+  const ровно = сделать => { const было = края(); сделать(); return было.every(([e, b]) => Math.abs(e.getBoundingClientRect().bottom + откуда(e)[1] - b.bottom) < .01); };
+  return {...т, лента, room, простые, голосовое, кружок, мини, последний, откуда, ровно, у}; }
+часть('раскрыли расшифровку', async () => { const o = {}, вид = (п, г) => { const b = г.e.getBoundingClientRect(); return [круг(b.top), круг(b.bottom)]; }; for(const [имя, сверху, снизу, y] of [['посреди', 4, 9, 20], ['в самом низу', 12, 0, 1e6]]){ const м = мир(), п = письма(м); п.простые(сверху); const г = п.голосовое(); п.простые(снизу); п.лента.scrollTop = y; await м.кадр();
+    const до = вид(п, г), ровно = п.ровно(() => п.setTranscript(г.ключ, true, true)), после = вид(п, г), внутри = г.речь.firstElementChild, один = м.ходы.filter(a => a.el === внутри && a.frames[0].opacity !== undefined).map(a => [a.o.duration, a.frames[0].opacity])[0]; o[имя] = {ровно, стоит: [до[0] === после[0], до[1] === после[1]], высота: после[1] - после[0], сроки: [...new Set(живые(м).filter(a => a.frames[0].translate).map(a => a.o.duration + a.o.easing))]};
+    if(имя === 'посреди'){ o.текст = [п.откуда(г.речь), п.откуда(внутри).concat(один), г.речь.className]; o.время = [г.речь.style.getPropertyValue('--stamp'), г.речь.style.getPropertyValue('--sink')]; } await м.ждать(500); o[имя].после = [г.речь.className, живые(м).length];
+    o[имя].назад = [п.ровно(() => п.setTranscript(г.ключ, false, true)), ...вид(п, г).map((x, i) => x === до[i])]; if(имя === 'посреди'){ const копия = г.bub.querySelector('.isLeaving'); o.уходит = [копия.className, копия.inert, п.последний(копия).frames.at(-1).translate, м.ходы.findLast(a => a.el === копия.firstElementChild).o.duration]; } await м.ждать(500); o[имя].назад.push(г.bub.querySelectorAll('.speech').length, живые(м).length); }
+  const м = мир(), п = письма(м); п.простые(3); const г = п.голосовое(false); п.простые(3); for(const да of [true, false, true]){ п.setTranscript(г.ключ, да, true); await м.ждать(120); } o.передумали = [г.bub.querySelectorAll('.speech').length, г.bub.querySelectorAll('.isLeaving').length]; await м.ждать(500); o.передумали.push(г.речь.className, г.bub.matches('.isTold'), живые(м).length); o.без_времени = [г.речь.style.getPropertyValue('--stamp'), г.речь.style.getPropertyValue('--sink')];
+  const м2 = мир(), п2 = письма(м2, {спокойно: true}), г2 = п2.голосовое(); п2.setTranscript(г2.ключ, true, true); o.спокойно = [г2.bub.matches('.isTold'), м2.ходы.length]; out['раскрыли расшифровку'] = o; });
+часть('кружок растёт', async () => { const o = {}; for(const свой of [false, true]){ const м = мир(), п = письма(м); п.простые(8); const к = п.кружок(свой); п.простые(8); п.лента.scrollTop = 300; await м.кадр(); const a = к.note.getBoundingClientRect(), ровно = п.ровно(() => п.swell(к.note, true, true)), b = к.note.getBoundingClientRect(), ход = п.последний(к.note), сдвиг = п.откуда(к.note), строка = п.откуда(к.e)[1];
+    o[свой ? 'свой' : 'чужой'] = {ровно, вырос: [a.width, b.width], посреди: круг((b.top + b.bottom) / 2), масштаб: ход.frames.map(k => круг(k.scale)), угол: к.note.style.transformOrigin, край: [круг((свой ? b.right - a.right : b.left - a.left) + сдвиг[0]), круг(b.bottom + сдвиг[1] + строка - a.bottom)], ход: [ход.o.duration, ход.o.easing], классы: [к.bub.className, к.e.className]}; await м.ждать(500); o[свой ? 'свой' : 'чужой'].после = [к.note.style.transformOrigin, живые(м).length];
+    const низ = к.e.getBoundingClientRect().bottom, сел = п.ровно(() => п.swell(к.note, false)), c = к.note.getBoundingClientRect(), назад = п.последний(к.note); o[свой ? 'свой' : 'чужой'].сел = [сел, к.e.getBoundingClientRect().bottom - низ, назад.frames.map(k => круг(k.scale)), круг(свой ? c.right - b.right : c.left - b.left) + п.откуда(к.note)[0], к.bub.className]; await м.ждать(500); }
+  const м = мир(), п = письма(м); п.простые(4); const а = п.кружок(), б = п.кружок(); п.простые(6); п.swell(а.note, true, true); await м.ждать(500); п.swell(а.note, false); await м.ждать(100); const садится = п.последний(а.note); п.swell(б.note, true, true); o.другой = [садится.playState, п.последний(б.note).playState !== 'idle']; п.swell(б.note, false); o.передумали = живые(м).filter(a => a.el === б.note).length; await м.ждать(500); o.сели = [а.bub.className, б.bub.className, живые(м).length]; out['кружок растёт'] = o; });
+часть('малый кружок', async () => { const o = {}; for(const [имя, путь, конец = 'up'] of [['рядом', [[-100, 50, 40], [-100, 50, 200]]], ['в ближний угол', [[-200, 400, 40], [-200, 400, 200]]], ['бросили влево', [[-60, 0, 50]]], ['бросили вниз', [[0, 60, 50]]], ['бросили наискосок', [[-60, 40, 50]]], ['бросили слабо', [[-20, 0, 50]]], ['за край', [[60, 0, 50]]], ['нажали', [[2, 1, 50]]], ['отняли', [[-200, 400, 20]], 'cancel']]){
+    const м = мир(), п = письма(м), e = п.мини(); let t = 1000; const слово = (что, x, y) => e['onpointer' + что]({isPrimary: true, button: 0, pointerId: 1, clientX: 340 + x, clientY: 130 + y, timeStamp: t, preventDefault(){}}); слово('down', 0, 0); for(const [x, y, ms] of путь){ t += ms; слово('move', x, y); } const [x, y] = путь.at(-1), вёл = e.style.translate; слово(конец, x, y); const a = м.ходы.at(-1);
+    o[имя] = [e.dataset.x + ' ' + e.dataset.y, п.corner.x + ' ' + п.corner.y, a ? a.frames[0].translate : e.style.translate, словом(м.LOG)]; if(имя === 'рядом') o.ведёт = вёл; if(имя === 'в ближний угол') o.ход = [a.frames[1].translate, a.o.duration, a.o.easing]; }
+  const м = мир(), п = письма(м), e = п.мини('left', 'bottom'), it = {small: {el: e}}; п.leaveMini(it); const a = м.ходы.at(-1); o.уходит = [it.small, a.frames.map(k => k.translate), e.inert]; await м.ждать(350); o.уходит.push(e.isConnected); out['малый кружок'] = o; });
+
+// ── О. вопрос и меню ──
+function вопрос(м, {спокойно = false} = {}){ const {Узел, body, LOG} = м, у = (tag, cls, o, ...дети) => { const e = new Узел(tag, cls, o); e.append(...дети); return e; }, слой = у('div', 'overlay', {w: 400, h: 900}), amt = у('div', '', {w: 400, h: 900}, у('main', 'room', {w: 400}), слой); слой.hidden = true; body.append(amt);
+  const т = vm.runInContext("(function(root,reduced,LOG){const $=(s,el=root)=>el.querySelector(s),$$=(s,el=root)=>Array.from(el.querySelectorAll(s)),id='a',esc=x=>x,haptic=(x='чуть')=>LOG.push(['толчок',x]),motion=(el,frames,duration=265,extra={})=>{if(el&&!reduced())return whenSeen(el.animate(frames,{duration,...extra}))},btn=(act,label,text,cls)=>'<button class=\"'+cls+'\" data-action=\"'+act+'\"><span>'+text+'</span></button>',dialog=(name,label,html)=>{const layer=$('.overlay');layer.hidden=false;layer.innerHTML='<section class=\"ask\">'+html+'</section>'};" + D.вопрос + "\n;return {ask,confirm,dropAsk}})", м.ctx)(amt, () => спокойно, LOG);
+  // Кнопки — одна под другой: первая с 100 до 150, вторая с 150 до 200.
+  const кнопки = () => { const a = слой.querySelectorAll('button'); a.forEach((e, i) => Object.assign(e, {w: 300, h: 50, x: 50, y: 100 + 50 * i})); return a; }, светится = () => слой.querySelectorAll('.on').map(e => e.dataset.action);
+  return {...т, слой, amt, кнопки, светится, карточка: () => amt.querySelector('.ask')}; }
+часть('вопрос', async () => { const м = мир(), в = вопрос(м), ходы = () => новые(м).map(a => [чей(a), a.o.duration, ...a.frames.map(k => k.opacity ?? k.scale)]); в.ask({title: 'Убрать?', text: 'Совсем', keys: [['del', 'Убрать', 'bad'], ['close', 'Отмена']]}); const o = {пришёл: ходы(), фокус: [м.корень.activeElement.dataset.action]}; в.ask({title: 'Сохранить?', keys: [['save', 'Сохранить', 'main'], ['close', 'Отмена']]}); o.фокус.push(м.корень.activeElement.dataset.action);
+  const ключ = (key, shiftKey = false) => { const e = {key, shiftKey, preventDefault(){ this.отменено = true; }}; в.карточка().onkeydown(e); return м.корень.activeElement.dataset.action + (e.отменено ? '' : '?'); }; o.клавиши = [ключ('Tab'), ключ('ArrowDown'), ключ('ArrowUp'), ключ('Tab', true), ключ('a')]; await м.ждать(500); новые(м);
+  в.слой.css.затемнение = '.8'; в.карточка().css.затемнение = '.6'; const к = в.карточка(); в.dropAsk(); const тень = в.amt.querySelector('.askOut'); o.ушёл = [к.parentElement === тень, в.слой.children.length, тень.inert, тень.querySelectorAll('[data-action]').length, ходы()]; await м.ждать(150); const рано = тень.isConnected; await м.ждать(120); o.ушёл.push([рано, тень.isConnected]); в.confirm('Удалить?', 'erase'); o.толчки = м.LOG.filter(x => x[0] === 'толчок').map(x => x[1]);
+  const м2 = мир(), в2 = вопрос(м2, {спокойно: true}); в2.ask({text: 'Да?', keys: [['yes', 'Да', 'main']]}); в2.dropAsk(); o.спокойно = [м2.ходы.length, !!в2.amt.querySelector('.askOut')]; out['вопрос'] = o; });
+часть('вид вопроса', async () => { const o = {}; for(const [имя, обои, карта, ширина] of [['ночной чат', 'default'], ['дневной чат', 'default-day'], ['карточка над дневным', 'default-day', 'groupProfile', 400], ['профиль над дневным', 'default-day', 'profileScreen', 400], ['звонок над дневным', 'default-day', 'callProfile', 400], ['карточка закрыта', 'default-day', 'groupProfile', 0]]){ const м = мир(), в = вопрос(м), main = в.amt.querySelector('main'); main.dataset.wallpaper = обои; if(карта) в.amt.append(new м.Узел('div', карта, {w: ширина, h: 900})); в.ask({text: 'Да?', keys: [['yes', 'Да', 'main']]}); o[имя] = в.карточка().classList.contains('askDay'); } out['вид вопроса'] = o; });
+часть('палец по вопросу', async () => { const o = {}; for(const [имя, путь, конец = 'pointerup'] of [['повёл на вторую', [[200, 175]]], ['увёл мимо', [[200, 175], [200, 400]]], ['чуть сдвинул', [[205, 128]]], ['отняли', [[200, 175]], 'pointercancel']]){ const м = мир(), в = вопрос(м); в.ask({title: 'Убрать?', keys: [['del', 'Убрать', 'bad'], ['close', 'Отмена']]}); const [первая, вторая] = в.кнопки(), карточка = в.карточка(); м.LOG.length = 0; карточка.onpointerdown({pointerId: 1, button: 0, clientX: 200, clientY: 125}); const горит = [в.светится()];
+    for(const [x, y] of путь){ м.окно.послать('pointermove', {clientX: x, clientY: y}); горит.push(в.светится()); } м.окно.послать('pointermove', {pointerId: 2, clientX: 200, clientY: 125}); const чужой = в.светится().join() === горит.at(-1).join(); м.окно.послать(конец, {clientX: путь.at(-1)[0], clientY: путь.at(-1)[1]}); const своё = м.окно.послать('click', {detail: 1}); await м.ждать(420); const потом = м.окно.послать('click', {detail: 1});
+    o[имя] = [горит, чужой, м.LOG.map(x => x[0] === 'нажато' ? 'нажата ' + (x[1] === 'bad' ? 'первая' : 'вторая') : x[0]), в.светится(), !!своё.стоп, !!потом.стоп]; } out['палец по вопросу'] = o; });
+// Меню над сообщением: само сообщение сейчас на 300, а его место в чате — на 400.
+function менюНад(м, {спокойно = false, печатали = false} = {}){ const {Узел, body, LOG} = м, у = (tag, cls, o, ...дети) => { const e = new Узел(tag, cls, o); e.append(...дети); return e; }, сообщение = у('div', 'bub', {w: 200, h: 60, x: 100, y: 300}), полоса = у('div', 'mmStrip', {w: 300, h: 46, x: 50, y: 240}, у('i', 'mmBar'), у('div', 'mmSet', {}, у('button', ''))), список = у('div', 'mmRows', {w: 250, h: 200, x: 100, y: 370}), сцена = у('section', 'msgMenu', {w: 400, h: 900}, у('div', 'mmVeil', {css: {opacity: '.9'}}), сообщение, полоса, список), строка = у('div', 'line', {h: 60}), поле = у('textarea', 'entry'), amt = у('div', '', {w: 400, h: 900}, у('div', 'feed', {h: 700}, строка), поле, сцена); body.append(amt);
+  const место = {left: 100, top: 400}, t0 = м.время(), когда = () => Math.round(м.время() - t0), it = {scene: сцена, opt: список, strip: полоса, body: сообщение, row: строка, height: 60, typing: печатали, lift: {slot: () => ({...место}), home: () => LOG.push(['дома', когда()])}}; сцена.finish = () => LOG.push(['кончено', когда()]);
+  const т = vm.runInContext("(function(root,reduced,it){const $=(s,el=root)=>el.querySelector(s),$$=(s,el=root)=>Array.from(el.querySelectorAll(s)),motion=(el,frames,duration=265,extra={})=>{if(el&&!reduced())return whenSeen(el.animate(frames,{duration,...extra}))};let menu=it,menuExit='',destroyed=false;" + D.уход_меню + "\n;return {seatMenu,farewell,закрыть(как){menuExit=как;shutMenu();return [menu,menuExit]}}})", м.ctx)(amt, () => спокойно, it);
+  return {...т, it, место, поле, сообщение, список, сцена, полёт: () => м.ходы.find(a => a.el === сообщение)}; }
+// Строки меню: первая с 380 до 424, вторая до 468. Нажатие, которое браузер шлёт вдогонку, приходит, когда меню уже нет.
+часть('палец по меню', async () => { const o = {}; for(const [имя, путь, конец = 'pointerup'] of [['нажал', []], ['повёл на вторую', [[200, 440]]], ['увёл мимо', [[200, 440], [200, 800]]], ['отняли', [[200, 440]], 'pointercancel']]){ const м = мир(), {Узел, LOG} = м, плашка = new Узел('i', 'mmMark'), строки = ['раз', 'два'].map((c, i) => new Узел('button', 'mmRow ' + c, {w: 250, h: 44, x: 100, y: 380 + 44 * i})), список = new Узел('div', 'mmRows', {w: 250, h: 88}), полоса = new Узел('div', 'mmStrip'), сцена = new Узел('section', 'msgMenu', {w: 400, h: 900}); список.append(...строки); сцена.append(плашка, список, полоса); м.body.append(сцена);
+    const т = vm.runInContext("(function(root,it,LOG){const $=(s,el=root)=>el.querySelector(s),$$=(s,el=root)=>Array.from(el.querySelectorAll(s)),haptic=()=>LOG.push(['толчок']);let menu=it;" + D.палец_меню + "\n;return {followFinger}})", м.ctx)(м.body, {scene: сцена, opt: список, strip: полоса}, LOG), где = {clientX: 200, clientY: 400};
+    т.followFinger(1, где); const видно = [плашка.style.opacity]; for(const [x, y] of путь){ м.окно.послать('pointermove', {clientX: x, clientY: y}); видно.push(плашка.style.opacity); } const [x, y] = путь.at(-1) || [200, 400]; м.окно.послать(конец, {clientX: x, clientY: y}); сцена.remove();
+    const вдогонку = м.окно.послать('click', {detail: 1}), ключом = м.окно.послать('click', {detail: 0}); if(имя === 'нажал') м.окно.послать('pointerdown'); else await м.ждать(420); const потом = м.окно.послать('click', {detail: 1});
+    o[имя] = [видно.map(Number), LOG.map(x => x[0] === 'нажато' ? x[1].split(' ')[1] : x[0]), !!вдогонку.стоп && !!вдогонку.отменено, !!ключом.стоп, !!потом.стоп]; } out['палец по меню'] = o; });
+часть('меню закрыли', async () => { const o = {}; for(const как of ['', 'respond', 'edit', 'pick', 'react', 'forward', 'erase']){ const м = мир(), с = менюНад(м, {печатали: true}), забыто = с.закрыть(как), фон = м.ходы.find(x => x.el.className === 'mmVeil'); await м.ждать(900); const a = с.полёт(); o[как || 'мимо'] = [a && a.frames.at(-1).transform ? [a.o.duration, a.o.delay, a.o.easing, a.frames.at(-1).transform] : a ? [a.o.duration, 'проступает'] : null, м.корень.activeElement === с.поле, м.LOG.filter(x => x[0] !== 'толчок').map(x => x[0]), фон.o.duration]; if(!как) o.забыто = [...забыто, фон.frames.map(k => k.opacity)]; if(как === 'forward') o.сцена = с.сцена.isConnected; if(!как) o.осталось = с.сцена.children.filter(e => e.style.display !== 'none').map(e => e.className); }
+  const м = мир(), с = менюНад(м); с.закрыть(''); o.не_печатали = м.корень.activeElement === с.поле; const м2 = мир(), с2 = менюНад(м2, {спокойно: true}); с2.закрыть('respond'); o.спокойно = [м2.ходы.length, словом(м2.LOG)]; out['меню закрыли'] = o; });
+часть('место сдвинулось, пока летит', async () => { const o = {}; { const м = мир(), с = менюНад(м); с.закрыть('respond'); await м.ждать(40); с.место.top = 350; await м.ждать(40); o.до_взлёта = [м.ходы.filter(a => a.el === с.сообщение).length, с.полёт().frames.at(-1).transform]; } { const м = мир(), с = менюНад(м); с.закрыть('respond'); await м.ждать(250); с.место.top = 350; await м.ждать(34); const a = м.ходы.findLast(a => a.el === с.сообщение); o.в_пути = [м.ходы.filter(a => a.el === с.сообщение).length, с.полёт().frames.at(-1).transform, a.frames.at(-1).translate, a.o.duration > 150 && a.o.duration < 300]; }
+  { const м = мир(), с = менюНад(м); с.закрыть('respond'); await м.ждать(60); с.it.row.remove(); await м.ждать(40); o.строки_нет = словом(м.LOG); } out['место сдвинулось, пока летит'] = o; });
+часть('удалённое улетает', async () => { const м = мир(), с = менюНад(м), {сообщение} = с, п = с.farewell(с.it), лист = new м.Узел('canvas'); const полёт = п.fly({sheet: лист, box: {left: 95, top: 290, width: 210, height: 80}}), a = м.ходы.at(-1); out['удалённое улетает'] = {путь: [п.x, п.y], снимок: [лист.className, лист.parentElement === с.сцена, лист.style.left, лист.style.top, лист.style.width], дома: словом(м.LOG), ход: [a.el === лист, a.o.duration, a.frames.at(-1).transform], обещание: typeof полёт.then}; });
+часть('где встать меню', async () => { const м = мир(), {seatMenu} = менюНад(м), место = (y, height = 60, own = false) => { const s = seatMenu({w: 400, h: 900, top: 50, bottom: 34, b: {left: own ? 188 : 12, right: own ? 388 : 212, top: y, height}, own, menu: {w: 250, h: 300}, bar: 340}); return [s.y, s.rest, s.menu.x, s.menu.y, s.strip.x, s.strip.y]; }; out['где встать меню'] = {хватает: место(200), своё: место(200, 60, true), внизу: место(800), вверху: место(20), высокое: место(200, 900)}; });
+
+(async () => { for(const [имя, f] of ЧАСТИ){ try{ await f(); await миг(); }catch(e){ out[имя] = {сбой: String(e && e.stack || e)}; } } for(const имя in out) try{ JSON.stringify(out[имя]); }catch(e){ out[имя] = {сбой: String(e)}; } out.__беды = БЕДЫ; console.log(JSON.stringify(out)); })();
 """
 
 
@@ -374,11 +548,16 @@ def из_пакета():
     sys.path.insert(0, os.path.join(КОРЕНЬ, "tools"))
     import build_team_ui as B
     вкладки, чат, жесты, человек, группа = (B.patch(n, B._read(B.PKG / f"{n}.js")) for n in ("hub", "chat", "gestures", "profile", "group-profile"))
-    return {"вкладки": вкладки[вкладки.index(" let moving=[]"):вкладки.index(" function update(unread){")], "нажатие": строка(чат, "  if(destroyed||busy||sending||!db||passage.bars(node)"),
+    return {"вкладки": кусок(вкладки, " let moving=[]", " function update(unread){"), "нажатие": строка(чат, "  if(destroyed||busy||sending||!db||passage.bars(node)"),
             "окно": функция(чат, "dialog"), "закрыть": функция(чат, "closeOverlay"), "палец": функция(жесты, "finish"), "ещё": функция(человек, "dismiss"), "ещё_группы": функция(группа, "dismissMenu"),
-            "вход_окна": строка(чат, "  motion($('.overlay'),[{opacity:0}"), "нет_чата": строка(чат, "  if(!r){id=null"), "съехал": функция(жесты, "setMode"),
-            "размер": чат[чат.index(" let atEnd=true,lastW=0,lastH=0\n"):чат.index(" observer.observe(root)\n")],
-            "фокус_меню": чат[чат.index("   const seize=()=>{"):чат.index("else seize()\n") + len("else seize()\n")]}
+            "нет_чата": строка(чат, "  if(!r){id=null"), "съехал": функция(жесты, "setMode"), "край": строка(чат, "function gap()") + "\n" + строка(чат, "function bottom()"),
+            "размер": кусок(чат, " let atEnd=true,lastW=0,lastH=0\n", " observer.observe(root)\n")}
+
+
+def кусок(код, начало, конец=""):
+    """От одних слов до других; без конца — до конца файла."""
+    i = код.index(начало)
+    return код[i:код.index(конец, i) if конец else None]
 
 
 def функция(код, имя):
@@ -415,12 +594,19 @@ def числа(п):
 
 def исполнить(т):
     связка = "\n".join([строка(т["связка"], "const focusedNode="), строка(т["связка"], "let setOff=null"), функция(т["связка"], "whenSeen"), строка(т["связка"], "const afterSeen="), строка(т["связка"], "const PRESS="), функция(т["связка"], "squeeze"),
-                        строка(т["связка"], "let tones=[]"), строка(т["связка"], "function stopTones()"), функция(т["связка"], "flowTones"), функция(т["связка"], "slideOf"),
-                        функция(т["связка"], "riseOf"), строка(т["связка"], "let PEN=null"), функция(т["связка"], "recorderOf")])
-    буквы = "\n".join([строка(т["буквы"], "const flyTime="), функция(т["буквы"], "foldField"), функция(т["буквы"], "letGo"), строка(т["буквы"], "const aloft="),
-                       строка(т["буквы"], "let stale="), функция(т["буквы"], "liftFeed")])
-    вход = {"коды": {"связка": связка, "ход": т["ход"], "буквы": буквы, "переход": т["переход"], "вкладки": т["вкладки"], **{k: т[k] for k in ("окно", "закрыть", "палец", "ещё", "ещё_группы", "фокус_меню", "съехал", "размер")}}, "нажатие": т["нажатие"], "числа": числа(т)}
-    r = subprocess.run(["node", "-e", JS], input=json.dumps(вход), capture_output=True, text=True, timeout=180)
+                        функция(т["связка"], "openPart"), строка(т["связка"], "let tones=[]"), строка(т["связка"], "function stopTones()"), функция(т["связка"], "flowTones"), функция(т["связка"], "makeRise"),
+                        функция(т["связка"], "slideOf"), функция(т["связка"], "riseOf"), строка(т["связка"], "let PEN=null"), функция(т["связка"], "recorderOf")])
+    кривая, проезд, отправить = строка(т["реакции"], "const CALM="), кусок(т["буквы"], " const LONG=", " const mailAll="), функция(т["буквы"], "post")
+    буквы = "\n".join([кривая, строка(т["буквы"], "const flyTime="), функция(т["буквы"], "foldField"), функция(т["низ"], "trimGone"), строка(т["низ"], "const holdRow="), функция(т["буквы"], "letGo"), строка(т["буквы"], "const aloft="),
+                       строка(т["буквы"], "let stale="), функция(т["буквы"], "ground"), функция(т["буквы"], "liftFeed")])
+    все = lambda где, *кто: "\n".join(функция(т[где], имя) for имя in кто)
+    размер = "\n".join([кривая, строка(т["меню"], "const CLEAR="), кусок(т["реакции"], " const still=(x,y)", " function partsOf(row){"), кусок(т["реакции"], " const stopper=(a,then)=>{", " // Сообщение из прежнего вида"), все("реакции", "partsOf", "restage", "grow", "widen"),
+                        все("речь", "setTranscript", "stampRoom", "resettle", "reshape"), строка(т["речь"], "const glideTo="), строка(т["кружок"], "const wordsOf="), строка(т["кружок"], "const calmRound="), все("кружок", "swell"),
+                        строка(т["кружок"], "const corner="), кусок(т["кружок"], " const awayFrom=el=>{", " // ── перемотка ──")])
+    уход = "\n".join([кривая, строка(т["меню"], "const CLEAR="), строка(т["меню"], "const soft="), функция(т["меню"], "seatMenu"), кусок(т["меню"], " const clearing=fn=>")])
+    вход = {"коды": {"связка": связка, "сообщение": размер, "уход_меню": уход, "вопрос": кривая + "\n" + функция(т["меню"], "dropClick") + "\n" + т["вопрос"], "палец_меню": все("меню", "followFinger", "dropClick"), "буквы": буквы, "проезд": проезд, "отправить": отправить, "край": т["край"], "фокус_меню": строка(т["меню"], "  afterSeen(()=>setTimeout(()=>{if(!destroyed"),
+                     **{k: т[k] for k in ("ход", "переход", "вкладки", "плеер", "складка", "список", "знак", "карточка", "окно", "закрыть", "палец", "ещё", "ещё_группы", "съехал", "размер")}}, "нажатие": т["нажатие"], "числа": числа(т)}
+    r = subprocess.run(["node", "-"], input=f"const ВХОД = {json.dumps(вход)};\n{JS}", capture_output=True, text=True, timeout=180)
     if r.returncode or not r.stdout.strip():
         return {}, (r.stderr or "пусто")[-1500:]
     o = json.loads(r.stdout)
@@ -456,12 +642,19 @@ def договор(eq, т, o):
     eq("А5 у каждого экрана свой слой, пол и тень стоят на своих местах", [bool(re.search(x, в)) for x in (r"\.layout>:is\(\.room,\.inbox,\.hubDock,\.hubPane,\.groupProfile\),#amt>:is\(\.profileScreen,\.callProfile\)\{will-change:transform\}",
         r"\.passShade\{position:absolute;inset:0;z-index:3;background:#000;opacity:0;pointer-events:none\}", r"\.passFloor\{display:none;position:absolute;inset:0;background:var\(--page\)\}", r"\n #amt \.passFloor\{display:block\}")], [True] * 4)
     мост, экран = т["мост"], т["экран"]
-    eq("А6 приложение обещает слова `slide`, `rise`, `keys` и `record` и разбирает их", ([f"'{x}'" in мост for x in ("slide", "rise", "keys", "record")], [f'case "{x}"' in экран for x in ("slide", "rise", "keys", "record")]), ([True] * 4, [True] * 4))
+    слова = ("slide", "rise", "keys", "record", "trip", "grab", "kb")
+    eq("А6 приложение обещает слова, по которым страница отдаёт ему движение, и разбирает каждое", ([x for x in (*слова, "foot") if f"'{x}'" not in мост], [x for x in слова if f'case "{x}"' not in экран]), ([], []))
     ход = re.search(r"private func slide\(.*?\n    \}", экран, re.S)[0]
     eq("А7 ход: о чём говорит страница, то приложение и читает", (sorted(set(re.findall(r'data\["(\w+)"\]', ход))), 'push("slide", ["no": true])' in экран), (["end", "gone", "keys", "turn"], True))
     запись = re.search(r"func record\(_ data: JSON\).*?\n    \}", экран, re.S)[0]
     eq("А8 запись: слова страницы приложение знает все", sorted(re.findall(r'case "(\w+)"', запись)), sorted(set(re.findall(r"say\('(\w+)'", функция(т["связка"], "recorderOf")))))
     eq("А9 запись: слова приложения страница слышит все", sorted(set(re.findall(r'tell\(\["t": "(\w+)"', т["запись"] + т["почта"] + экран))), sorted(set(re.findall(r"\bt[!=]=='(\w+)'", функция(т["связка"], "recorderOf")))))
+
+    клавиатура = re.search(r'case "kb":.*?\n        case "typing"', экран, re.S)[0]
+    eq("А10 поле над клавиатурой ведёт приложение: страница говорит, её ли это дело и насколько поле ближе к низу; прежнему приложению — по-старому", ([x for x in ("own", "dip") if f'data["{x}"]' not in клавиатура], "safeAreaInsets.bottom - dip" in экран, o["чей подъём клавиатуры"]),
+       ([], True, {имя: [высокий, [["kb", {"own": да, "dip": ближе}] for да in (True, False)], True, False] for имя, высокий, ближе in (("нынешнее", False, 14), ("постарше", True, 0))}))
+    место = re.search(r"private func seat\(.*?\n    \}", экран, re.S)[0]
+    eq("А11 место записи: что говорит страница, то приложение и читает", [sorted({*re.findall(r'data\["(\w+)"\]', место), "op", "video"}), sorted(set(re.findall(r'data\["quote"\]\["(\w+)"\]', место)))], o["место для записи"]["слова"])
 
 
 def ход(eq, o):
@@ -512,13 +705,13 @@ def карточки(eq, o):
     eq("В3 пакет ждёт конца хода и снимает её, не раньше", (к["закрытие"], к["конец"], к["после"], к["низ"]), (True, [False, True], [0, False, False, "последнее"], ["", "стоит"]))
     eq("В4 браузер: углы листа круглые только в дороге, пакет убирает карточку после неё", o["карточка в браузере"], {"углы": ["", "var(--corner,0px)"], "рано": 0, "LOG": ["убрал пакет"], "подпись": ""})
     ч = o["карточка над чатом"]
-    eq("В5 над чатом: открывает и закрывает полёт фото, под чатом — пол, чтобы сбоку не светил список", (ч["своя"], ч["назад"], ч["пол"], ч["после"]), (None, False, ["3", True], [0, ""]))
+    eq("В5 над чатом карточка раскрывается из его шапки, сама не едет; под чатом — пол, чтобы сбоку не светил список", (ч["своя"], ч["назад"], ч["пол"], ч["после"]), (None, False, ["3", True], [0, ""]))
     eq("В6 над чатом «Поиск» — вбок, и пакет убирает её в том же нажатии: полю поиска нужен фокус", (ч["поиск"], ч["уходит"]), ([True, True], [["лист", "нажали", 0, 400], ["под ним", "нажали", -120, 0]]))
     eq("В7 карточка человека над карточкой группы: едут они, а чат под ними стоит", o["карточка над группой"], {"высота": ["6", "12"], "едет": [["лист", "нажали", 400, 0], ["под ним", "нажали", 0, -120]], "чат": 3, "полы": ["3", "5"]})
     с = o["карточку смахнули"]
     eq("В8 смахнули — ушла, не дотянули или отняли палец — вернулась", [с[x] for x in ("ушла", "вернулась", "отняли")], [[227.89, True], [39.92, False], [243.59, False]])
     eq("В9 вниз, влево, по полю и по вкладкам карточка не едет; занятую не смахнуть", [с[x] for x in ("вниз", "влево", "по полю", "по вкладкам", "занята")], [["", False]] * 4 + [["", 0]])
-    eq("В10 рядом со списком карточка не ездит, второй палец её не ведёт, прежний полёт доведён", (с["в две колонки"], с["второй палец"], с["полёт доведён"]), ([False, "", False, None], [93.59, 0], "полёт доведён"))
+    eq("В10 рядом со списком карточка не ездит, второй палец её не ведёт, прежнее раскрытие доведено", (с["в две колонки"], с["второй палец"], с["полёт доведён"]), ([False, "", False, None], [93.59, 0], "полёт доведён"))
     п = o["плеер у карточки"]
     eq("В28 мышь: ведёт, пока кнопка нажата; отпустили за окном — карточка стоит", (с["мышь ведёт"], с["мышь отпустили за окном"]), (True, False))
     eq("В29 меню скорости ещё тает, а плеера уже два — второго меню нет", п["тает"], [1, 0])
@@ -529,17 +722,23 @@ def карточки(eq, o):
     п = o["плеер приезжает с карточкой"]
     eq("В15 приезжает карточка — плеер едет с ней и не виден раньше неё", (п["чей"], п["виден"], п["едет"], п["после"]), ([["сам", "list", "11"], ["двойник", "card", "13"]], ["0.001", "0.001", ""],
        [["лист", "нажали", 400, 0], ["под ним", "нажали", 400, 0], ["под ним", "нажали", 0, -120], ["под ним", "нажали", 0, -120]], [["сам", "", ""]]))
-    п = o["плеер и полёт фото"]
-    eq("В16 фото летит — плеер карточки проступает ко второй половине пути, чатовый остаётся под ней", (п["чей"], п["проступает"], п["стоит"]), ([["сам", "card", "13"], ["двойник", "chat", "11"]], [True, 425, "normal", [[0, None], [0, 0.46], [1, None]]], [["сам", "", ""]]))
-    eq("В17 обратно — гаснет кривой пружины; с полпути — оттуда, где виден", (п["гаснет"], п["сПолпути"], п["убрано"]), ([310, "reverse", True], [True, -1, True], [["сам", "", ""]]))
+    п = o["плеер проступает"]
+    eq("В16 карточка из шапки чата, а полёта нет — плеер над ней проступает вместе с ней, чатовый остаётся под ней", (п["своё"], п["чей"], п["проступает"], п["стоит"]), (None, [["сам", "card", "13"], ["двойник", "chat", "11"]], [True, 325, [0, 1]], [["сам", "", ""]]))
+    eq("В17 обратно — гаснет; с полпути — оттуда, где виден, и пока карточка не ушла, их двое; движение убрано — не двоится", (п["гаснет"], п["сПолпути"], п["ждёт"], п["убрано"], п["спокойно"]), ([[True, 225, [1, 0]], "card"], [True, -1, True], 2, [["сам", "", ""]], [0, 1]))
     м = o["место под плеер"]
-    едет, обратно = ["translateY(calc(var(--pb-slot)*0))", "translateY(calc(var(--pb-slot)*1))"], ["translateY(calc(var(--pb-slot)*1))", "translateY(calc(var(--pb-slot)*0))"]
-    for где, кто in (("чат", ["haze", "up", "pinBar"]), ("список", ["find", "rows"]), ("карточка", ["profileBack", "profileWrap"]), ("чат на карточке", ["haze", "up", "pinBar"]), ("две колонки", ["haze", "up", "pinBar"])):
-        eq(f"В18 {где}: плеер появился — экран едет вниз сдвигом, место под него — когда доехал", (м[где]["кто"], м[где]["путь"], м[где]["ждёт"], м[где]["приехал"]), (кто, едет, True, [None, 0]))
-        eq(f"В19 {где}: плеер ушёл — место забрали сразу, экран едет вверх", м[где]["уходит"], [обратно, None])
-    eq("В20 в две колонки список места плееру не отдаёт", м["две колонки, список"], {"кто": [], "ждёт": False, "приехал": [None, 0], "уходит": None})
-    eq("В21 проявляет плеер одно движение: плавность пакета снята, показ и ход страницы остались", м["проступает"], ["idle", "idle", "running", "running", 3])
-    eq("В22 передумали на полпути — экран едет оттуда, где он; моргнул за один миг — не едет вовсе", (м["сПолпути"], м["моргнул"]), (True, 0))
+    растёт = [["playBar", {"opacity": 1, "scale": "0.001"}, {"opacity": 1, "scale": "1"}], ["playBar::before", {"opacity": 0}, {"opacity": 1}], ["pbRow", {"opacity": 0}, {"opacity": 1}]]
+    for где, кто, всего in (("чат", ["haze", "up"], 5), ("список", ["reelBar::before", "rows"], 6), ("карточка", ["profileBack", "profileWrap"], 5), ("чат на карточке", ["haze", "up"], 5), ("две колонки", ["haze", "up"], 5)):
+        eq(f"В18 {где}: плеер появился — экран едет вниз сдвигом, место под него — когда доехал", (м[где]["кто"], м[где]["путь"], м[где]["ждёт"], м[где]["приехал"]), (кто, [0, 1], True, [None, 0]))
+        eq(f"В19 {где}: плеер ушёл — место забрали сразу, экран едет вверх", м[где]["уходит"], [всего, [1, 0], None])
+    eq("В20 в две колонки список места плееру не отдаёт: растёт он один", (м["две колонки, список"]["кто"], м["две колонки, список"]["сам"], м["две колонки, список"]["приехал"]), ([], растёт, [None, 0]))
+    eq("В21 плеер вырастает из своей середины, и всё это одним ходом", (м["чат"]["сам"], [м[x]["срок"] for x in ("чат", "закреп", "список", "карточка")]), (растёт, [["400cubic-bezier(.38,.7,.125,1)both"]] * 4))
+    eq("В22 передумали на полпути — экран едет оттуда, где он, а прежний ход снят; моргнул за один миг — не едет вовсе", (м["сПолпути"], м["моргнул"]), ([True, 0, True], 0))
+    eq("В30 закреплённое в чате: плеер встаёт строкой над ним, и стекло у них одно — растёт с обоих концов вровень", (м["закреп"]["кто"], м["закреп"]["сам"]), (["haze", "up"],
+       [["pinBar", {"top": "0px", "borderRadius": "25px"}, {"top": "40px", "borderRadius": "20px"}], ["pinBar::before", {"top": "0px"}, {"top": "-40px"}], ["pinBar::after", {"opacity": 0}, {"opacity": 0.16}],
+        ["playBar", {"opacity": 1, "clipPath": "inset(0 0 40px 0)"}, {"opacity": 1, "clipPath": "inset(0 0 0px 0)"}], ["pbRow", {"opacity": 0}, {"opacity": 1}]]))
+    eq("В31 в списке он встаёт под вкладками, на их же стекле: край стекла и край плеера опускаются вместе", м["список"]["сам"],
+       [["reelKinds::before", {"bottom": "0px"}, {"bottom": "-40px"}], ["reelKinds::after", {"opacity": 0}, {"opacity": 0.16}],
+        ["playBar", {"opacity": 1, "clipPath": "inset(0 0 40px 0 round 0 0 20px 20px)"}, {"opacity": 1, "clipPath": "inset(0 0 0px 0 round 0 0 20px 20px)"}], ["pbRow", {"opacity": 0}, {"opacity": 1}]])
     eq("В23 раздел закрыт или движение убрано — ничего не едет", (м["раздел_закрыт"], м["спокойно"]), (0, [0, None]))
     к = o["картинка под чатом"]
     eq("В24 открывают чат — карточка остаётся картинкой: под ней пол, над ней тень, нажать сквозь неё нельзя", (к["да"], к["вокруг"], к["высота"], к["нажатия"], к["хода"], к["ещё"]), (True, ["passFloor", "passShade"], ["12", "12", "12"], "auto", False, [True, 1]))
@@ -592,13 +791,17 @@ def лента(eq, o):
     п = o["под пальцем"]
     eq("Г31 держат сообщение: с 0,12 с сжимается 0,2 с на 15 точек, но не больше трети", (п["300"], п["40"]), ([0, 1, 0.95, 120, 200], [0, 1, 0.7, 120, 200]))
     eq("Г32 отпустили раньше — не дрогнуло, позже — расправляется оттуда, где сжалось; меню берёт его таким же", (п["тронул"], п["отпустил"], п["меню"]), (0, ["idle", [0.97, 1], 200, "ease-out"], [0.97, "idle"]))
+    eq("Г33 ленту по переписке везёт приложение: куда — скажут через два кадра и только последнее, встать — сразу; взялись пальцем — отдельным словом", o["приложение везёт ленту"],
+       {"не_нашли": False, "едет": [[True, True], 0, [["trip", {"y": 250}]]], "встать": [["trip", {}], 0], "палец": [0, [["grab", None]]], "не_умеет": [False, 0]})
+    eq("Г34 тень цитаты складывается вместе с полем — до кнопки записи или до «Отправить», и с каждой переменой заново", o["тень цитаты"], {"пусто": [["240px", "248px"], 400], "снова": ["idle", 1, "294px"], "набран текст": [["240px", "294px"], 400], "та же": None})
+    eq("Г35 отправили — конец поля стоит, пока новое сообщение не нарисовано, и только потом трогается; остальное не ждёт", o["конец поля ждёт кадра"], [[True], ["paused", "running"], "running"])
 
 
 def запись(eq, o):
     з = o["запись"]
     куб = lambda x, y, w, h: {"x": x, "y": y, "w": w, "h": h}
-    eq("Д1 нет слова — пишет страница; нажали — приложению места кнопки, поля и скрепки, цитата и цвета", (з["без"], з["нажал"]), (False, [["record", {"op": "press", "video": False, "key": куб(382, 866, 46, 46), "field": куб(66, 866, 308, 46), "clip": куб(12, 866, 46, 46),
-       "quote": {"name": "Олеся", "text": "Привет", "tint": "rgb(1, 2, 3)", "ink": "rgb(4, 5, 6)"}, "accent": "rgb(119, 74, 234)", "line": "#609cff", "day": True}], True]))
+    eq("Д1 нет слова — пишет страница; нажали — приложению места кнопки, поля и скрепки, цитата и цвета", (з["без"], з["нажал"]), (False, [["record", {"op": "press", "video": False, "key": куб(382, 866, 46, 46), "field": куб(66, 815, 310, 97), "high": 46, "clip": куб(12, 866, 46, 46),
+       "quote": {"name": "Имя", "text": "Привет", "tint": "rgb(1, 2, 3)", "ink": "rgb(4, 5, 6)"}, "accent": "rgb(119, 74, 234)", "line": "#609cff", "day": True}], True]))
     eq("Д2 кнопка набухает, пока палец на ней; без пальца — `start`, без ответа цитаты нет", (з["отпустил"], з["щелчок"]), (False, ["start", None]))
     eq("Д3 коснулся — сменил микрофон на камеру; полосы нет — о местах молчит", (з["касание"], з["молчит"]), ([[["переключить"]], False], 0))
     eq("Д4 пишет: своё спрятано, раздел записи пуст, о новых местах сказано", (з["пишет"], з["сдвинулось"]), ([[["режим", "recording", False]], "compose taken", True, True], ["place"]))
@@ -614,6 +817,8 @@ def запись(eq, o):
     eq("Д11 чат закрыли посреди записи — приложению сказано, и дальше его не слушаем", з["закрыли"], [["record", {"op": "cancel"}], ["record", {"op": "drop"}]])
     eq("Д13 из чата уже вышли, а ждут двое — каждый файл находит своё сообщение", з["вышли"], [пик(4), ["файл", 4, ["voice.m4a", "audio/mp4"]], взял(4), пик(5), ["файл", 5, ["round.mp4", "video/mp4"]], взял(5)])
     eq("Д14 номера никто не ждёт — приложение не держит файл и очередь за ним; раздел собрали заново — с приложением говорит один", (з["чужой"], з["один"]), ([взял(9)], True))
+    м = o["место для записи"]
+    eq("Д15 в цитате снимок — приложению он уходит картинкой, у кружка — круглой; поле для записи — до её кнопки", [м[k] for k in ("снимок", "кружок", "набран текст")], [["image/jpeg,0.85", False, 310, 46], ["image/jpeg,0.85", True, 310, 46], [None, None, 308, 46]])
 
 
 def переходы(eq, т, o):
@@ -645,6 +850,7 @@ def переходы(eq, т, o):
     eq("Е20 палец чуть съехал: шапку подменяем, только если он на ленте, — иначе пропало бы нажатие на её кнопку", o["палец чуть съехал"], {"лента": True, "шапка": False, "вниз": False, "нельзя": False})
     eq("Е21 меню сообщения открыто: клавиатура ушла — оно стоит, повернули телефон — закрылось", o["меню и клавиатура"], {"клавиатура ушла": ["мерка", "вниз"], "повернули": ["мерка", "вниз", "меню закрыто"]})
     eq("Е22 о том, что чата нет, пакет говорит переходу сам", "passage.bare();" in т["нет_чата"], True)
+    eq("Е23 чат открыли из поиска — в двойнике шапки списка крестик, а не кнопки; закончили искать — снова кнопки", o["открыли чат из поиска"], {"ищут": [True, 1, 0], "свой": ["hidden", ""], "закончили": [False, 0, 1]})
 
 
 def вкладки(eq, т, o):
@@ -669,10 +875,8 @@ def вкладки(eq, т, o):
        {"чаты докручиваются": 1, "прежняя докручивается": 1, "новая встала на место": 1, "новую листают": 0, "новую нажали": 0, "нажали на полосу": 1})
     б = o["вкладки без таяния"]
     eq("Ж10 в две колонки — движения пакета; «меньше движения» и чужой журнал звонков — сразу", (б["широко"], б["спокойно"], б["чужой_журнал"]),
-       ([[], "calls", [0.18, 0.24]], [{"тает": [], "раздел": "chats", "спрятан": True, "внутри": "контакты", "слоёв": 3}, 0], [[], "calls", 0]))
-    п = o["вкладки с полосой"]
-    eq("Ж11 полоса «Все» едет между вкладками, пока прежняя тает, и убирается вместе с ней", (п["полоса"], п["тает"], п["едет"], п["проступает"], п["после"]),
-       (1, ["чаты"], 1, 0, [0, {"тает": [], "раздел": "contacts", "спрятан": False, "внутри": "контакты", "слоёв": 3}]))
+       ([[], "calls", [0.18, 0.18, 0.18, 0.24]], [{"тает": [], "раздел": "chats", "спрятан": True, "внутри": "контакты", "слоёв": 3}, 0], [[], "calls", 0]))
+    eq("Ж11 у каждой вкладки своя прокрутка, и прежняя отпущена: плеер держит одна; раздел закрыли — ни одной", o["прокрутка у каждой вкладки своя"], {"было": 1, "стало": 2, "закрыли": 1})
     н = o["нажали по вкладке под чатом"]
     eq("Ж12 чат уезжает, а вкладку под ним нажали — нажата вкладка, а не строка под полосой", н["нажато"], ["hubTab"])
     eq("Ж13 пока уезжает, работают вкладки и список; сам чат — нет", (н["уходит"], н["доходит"]), ({"вкладка": True, "строка": True, "чат": False, "нигде": False, "не_дошёл": False}, 3))
@@ -709,7 +913,7 @@ def окна(eq, т, o):
     ч = o["окна чата"]
     eq("З10 окно проявляется вместе с затемнением, следующее встаёт на том же; закрыли — уходит, и один раз", (ч["первое"], ч["следующее"], ч["закрыли"], ч["закрыто"], ч["снова"]),
        ([["panel", 230, [0, 1]], ["overlay::before", 200, [0, 1]]], [["уходит", 1, True], ["panel", 230, [0, 1]]], [["уходит", 1, False]], True, []))
-    eq("З11 вопрос об удалении уходит по-своему, снизу", ч["удаление"], ["лист удаления"])
+    eq("З11 меню сообщения, удаление и вопрос приходят и уходят каждый по-своему", ч["свои"], [[2, "меню", ["уходит", 1, False]], [2, "удаление", ["уходит", 1, False]], [0, "вопрос"], [0, "вопрос"]])
     п = o["окно под пальцем"]
     eq("З12 смахнули — закрыто сразу, один раз; чуть потянули — встало на место; раздел занят — попробует ещё раз", п,
        {"смахнули": [["закрыть"], []], "чуть": [[["едет", 0]], []], "занято": [["закрыть", ["едет", 150]], ["закрыть"]]})
@@ -717,13 +921,131 @@ def окна(eq, т, o):
        [[["окно", "profileShade more", False, "scale(.88)"], ["меню", "gpMenu", False, "scale(.88)"]], True, 0, True])
     вид = т["вид"]
     eq("З14 затемнение — слоем ::before у всех окон, у самого слоя его нет; входа из пакета у окна нет, уходящее нажатий не ловит",
-       (len(re.findall(r"#amt :is\(\.overlay\.anchored,\.overlay:has\(>:is\(\.panel,\.eraseSheet\)\),\.reactionAway,\.sheetOut:has\(>\.panel\),\.profileShade,\.fd-sheet\)(?:\{background:none;animation:none\}|::before\{background:var\(--glass-veil\)\})", вид)),
+       (len(re.findall(r"#amt :is\(\.overlay:has\(>\.panel\),\.sheetOut:has\(>\.panel\),\.profileShade,\.fd-sheet\)(?:\{background:none;animation:none\}|::before\{background:var\(--glass-veil\)\})", вид)),
         "#amt .overlay>.panel{animation:none}" in вид, "#amt .seenOff{pointer-events:none}" in вид), (2, True, True))
-    eq("З15 под вопросом об удалении проявляется только затемнение: под общей прозрачностью стекло не размывает", "pseudoElement:'::before'" in т["вход_окна"], True)
+    eq("З15 меню нажали, пока печатали: фокус заберёт, когда раскрывается; закрыли раньше — не тронет; без клавиатуры не ждёт; места клавиатуре меню не отдаёт",
+       (o["меню над клавиатурой"], [".msgMenu" in x for x in re.findall(r"\.kbOver #amt ([^{}]*)\{--team-bottom:var\(--kb\)\}", вид)]), ({"печатали": [0, 0, 1], "не печатали": [0, 1, 1], "закрыли раньше": [0, 0, 0]}, [False]))
 
-    eq("З16 меню нажали, пока печатали: фокус заберёт, когда раскрывается; закрыли раньше — не тронет; без клавиатуры не ждёт; место — на весь экран",
-       (o["меню над клавиатурой"], ".tmBox.kbOver #amt .overlay.anchored{--team-bottom:var(--safe-bottom,0px)}" in вид),
-       ({"печатали": [[False, 0], [False, 0], [True, 1]], "не печатали": [[True, 1]] * 3, "закрыли раньше": [[False, 0]] * 3}, True))
+
+def ход_проезда(п):
+    """Проезд, как его считает приложение (Trip.swift): сколько точек останется и с какой скоростью, в секундах."""
+    тело = re.search(r"static func next\(.*?\{\n(.*?)\n    \}", п, re.S)[1]
+    счёт = compile("\n".join(x.strip().replace("let ", "").replace(", push =", "; push =").replace(", rest =", "; rest =").replace("return ", "вышло = ") for x in тело.split("\n")), "Trip.swift", "exec")
+    def дальше(left, speed, time):
+        d = {"exp": math.exp, "pace": число(п, r"static let pace = ([\d.]+)"), "left": left, "speed": speed, "time": time}
+        exec(счёт, d)
+        return d["вышло"]
+    return дальше
+
+
+def проезд(eq, т, o):
+    п, х = т["проезд"], o["ход проезда"]
+    дальше, шаг = ход_проезда(п), число(п, r"static let step = ([\d.]+)")
+    осталось, скорость = дальше(1000, 3000, .04)
+    всего, видно = o["кадр задержался"]
+    eq("И1 страница и приложение ведут ленту одним ходом: пружина без отскока, половина дороги — за 0,12 с, а задержавшийся кадр не навёрстывают рывком",
+       ([round(дальше(1000, 0, ms / 1000)[0], 2) for ms in (0, 50, 115, 200, 350, 500)], [round(осталось, 2), round(скорость / 1000, 2)], abs(х["дорога"][2] - 500) < 5, х["мимо"], abs(дальше(всего, 0, 1 / 60 + шаг)[0] - видно) < .01), (х["дорога"], х["сХоду"], True, False, True))
+    наш, его = (re.search(x, код)[1].replace(" ", "") for x, код in ((r"speed:(speed\*left<0\?[^\n]*),\n", т["буквы"]), (r"static func safe\(.*?\{\n\s*(.*?)\n", п)))
+    н = o["новая цель посреди дороги"]
+    eq("И2 цель сменилась на ходу: видимое стоит, лента едет дальше с той же скорости, а слишком близкую цель не проскакивает", (наш.replace("Math.", ""), [[н[k][0], н[k][2] > 20, н[k][3:]] for k in ("обратно", "дальше")], н["близко"]),
+       (его.replace("pace*left", "limit"), [[True, True, [100, 0, "", None]], [True, True, [4168, 0, "", None]]], 40))
+    д = o["дальний проезд"]
+    eq("И3 издалека: середина переписки сложена, видимое не шелохнулось, едет без рывков назад; приехал куда просили — переписка снова вся", (д["было"] == д["стало"], len(д["было"]), д["сложено"], д["короче"], д["закреп"], д["едет"], д["ровно"], д["после"], д["вверх"], д["рядом"]),
+       (True, 12, 17, [True, True], True, [True] * 3, True, [None, 0, "", 0, True], [True, True, 300, 0], [0, True, 200]))
+    eq("И4 взялись посреди дороги: лента осталась под пальцем, сложенное вернулось, и дальше она не едет", o["взялись посреди дороги"], {"дальняя": True, "граница": True, "стоит": [None, 0, "", 0], "дальше": 0})
+    в = o["везёт приложение"]
+    eq("И5 везёт приложение: страница ленту не трогает и ждёт, пока та встанет; молчит 1,2 с — ставит её на место сама; отказалось — сама и ведёт; взялись — сказано встать", {k: в[k] for k in в if k not in ("опоздало", "застряло")},
+       {"взялось": [True, False, False, None, 0, 0], "молчит": [True, False, True, None, 0, 0], "отказалось": [True, True, True, None, 0, 0], "взялись": [[True]]})
+    eq("И9 телефон занят: пока лента движется, переписка сложена — и через 1,2 с тоже; доехала или застряла на полпути — она там, куда просили", (в["опоздало"], в["застряло"]), ([True, True, None, 0, 0],) * 2)
+    с = o["пришло с сервера"]
+    eq("И6 в дороге и под пальцем страница не перерисовывает: в дороге — до приезда, под пальцем и на ходу — пока лента не встанет, но не дольше 1,2 с", (o["в дороге не перерисовывают"], с["стоит"][0], [с["катится"][0], 280 < с["катится"][1] < 400], [с["держат"][0], 1000 < с["держат"][1] < 1300], с["мышью"][0], с["отпустили"]),
+       ([[], 1], 1, [0, True], [0, True], 1, [0, 1]))
+    о = o["отправили"]
+    eq("И7 отправил издалека — чат едет вниз; до низа меньше 95 точек — ленту поднимет само сообщение", ({k: о[k][0] for k in о}, [о[k][2:] for k in о]), ({"рядом": False, "издалека": True, "из дороги": True}, [["", ["письмо", "поле ждёт", "нарисовать"], 0]] * 3))
+    eq("И8 в дороге кружки стоят, а проснутся через четверть секунды, на закрепах — через 0,9; ехать некуда или незачем — встаёт сразу", (o["кружки в дороге"], o["ехать незачем"]), ({"вниз": [1, 250, 1], "к закреплённому": [1, 900, 1]}, {k: [None, 0, 0] for k in ("спокойно", "скрыта", "уже внизу")}))
+
+
+def список(eq, o):
+    к = o["список катят"]
+    eq("К1 место плеера говорит список: под вкладками, и складывается поиск — поднимается вместе с ними", к["место"], ["158px", "138px", "104px"])
+    eq("К2 список катится — плеер едет в нём самом, двойником, если и правда стоит в нём; встал или отпустили — через 0,16 с снова настоящий", (к["едет"], к["рано"], к["встал"], к["палец"], o["двойнику не место"]),
+       ([[["над ним", ""], ["в списке", "list"]], True], 1, [[["над ним", ""]], False], [1, 1, 0], {"список": [1, True], **{k: [0, False] for k in ("плеера нет", "плеер занят карточкой", "место ещё едет", "список — колонкой", "раздел уходит")}}))
+    п = o["поиск складывается"]
+    eq("К3 поиск сложили меньше чем наполовину — возвращается, иначе складывается до конца: отпустили — сразу, бросили — через 0,12 с, как встанет; держат или ищут — ждёт", п,
+       {"чуть": ["0.481", True, 0, [[0, "smooth"]]], "половина": ["0.5", True, 0, [[54, "smooth"]]], "спокойно": ["0.481", True, 0, [[0, "instant"]]], "сложен": ["1", True, 0, []], "развёрнут": ["0", False, 0, []],
+        "держали": [[], [0]], "вели": [54], "бросили": [[], [54]], "ищут": [[], "0"]})
+    и = o["ищут"]
+    вместе = lambda y: {k: [400, y, "0px"] for k in ("find", "rows", "reelBar::before", "reelBar::after")}
+    eq("К4 поиск открыли: поле встаёт на место кнопок, строки и плеер поднимаются с ним одним ходом, вкладки гаснут, крестик проступает", (и["открыли"], и["ещё"], и["спокойно"]),
+       ([[True, True, True, 0], {**вместе("-54px"), "svg": [400, "0px", "0px"], "input": [400, "0px", "0px"], "playBar": [400, "-14px", "0px"], "reelKinds": [200, "-54px 1", "0px 0"], "ibhead": [400, "0px 1", "-58px 0"], "reelRest": [400, "0", "1"]}], 0, [True, 0]))
+    eq("К5 закончили крестиком или клавишей — слова нет, клавиатура убрана, страница показывает прежнее; раздел закрыли — без движения", ([и["закрыли"][i] for i in (0, 1, 2, 3, 4)], {k: и["закрыли"][5][k] for k in ("reelKinds", "ibhead", "reelRest")}, и["escape"], и["сбросили"]),
+       ([[], ["чисто"], [False, False, False, 0], "", True], {"reelKinds": [400, "0px 0", "0px 1"], "ibhead": [400, "-58px 0", "0px 1"], "reelRest": [200, "1", "0"]}, [True, ["чисто"], False], [[False] * 3, 0, 0]))
+    тон, было, нет = o["тон шапки"], "26 25 28", "0 0 0"
+    eq("К6 шапка — цвета закреплённых, пока они под ней; ищут — тает, листают папку — между двумя", (тон["катят"], [тон["ищут"][0], 0 < тон["ищут"][1] < 26, тон["ищут"][2]], тон["папка"]), ([было, было, "13 13 14", нет], [было, True, нет], [было, "13 13 14", нет, было]))
+    eq("К7 другая папка: сложенный поиск остаётся сложенным, раскрытый — раскрытым; вкладку нажали ещё раз — список едет к началу, а поиск заканчивается", o["другая папка"], {"чья": [0, 300, 54, 10], "вверх": [[0, "smooth"]], "ищут": [[], False], "ушли": [0, 0]})
+
+
+def из_шапки(eq, o):
+    р, плашка = o["карточка раскрылась"], [141, 1, 118, 62]
+    eq("Л1 карточка человека раскрывается из плашки в шапке чата за четверть секунды и чуть проскакивает, а то, что в ней, стоит; раскрылась — двойников нет, чат под ней молчит",
+       (р["есть"], р["начало"], р["конец"], р["стоит"], 14 <= р["дошла"] <= 16, 1.02 < р["дальше"] < 1.06, р["в_дороге"], р["после"], р["не_из_чего"]), (True, плашка, [0, 0, 400, 900], True, True, True, [[True, True], 4, False], [[False, False], 0, True, 0], [None, [False, False]]))
+    н = o["назад с полпути"]
+    eq("Л2 закрыли, пока раскрывалась, — складывается в плашку оттуда, где видна, и с той же скорости", н, {"оттуда": True, "с_ходу": True, "прежнее": ["idle", True], "куда": плашка, "дольше": True, "после": [False, False, False, 0, "карточки нет"]})
+    eq("Л3 в руке карточка сжимается, а точка под пальцем остаётся под пальцем; меньше 0,45 не бывает, влево подаётся вчетверо туже", o["карточка в руке"], {"классы": [True, True], "спрятано": 4, "ведут": [.81, [168, 520], .77, .23], "меньше_нельзя": .45, "влево": [1, 50]})
+    о = o["карточку отпустили"]
+    eq("Л4 увёл дальше трёх десятых экрана или бросил — складывается, нет — возвращается пружиной, и то и другое оттуда, где отпустили; следа не остаётся", ({k: о[k] for k in о if k not in ("срок", "вернулись")}, о["срок"], о["вернулись"], o["карточку смахнули из руки"]),
+       ({"медленно за порог": True, "медленно, не дошла": False, "бросок": True, "слабый бросок": False, "короткий бросок": False, "отняли палец": False}, [True, "matrix(1,0,0,1,0,0)"], [[False, False, "", 0]] * 4,
+        {"ушла": [True, "matrix(1,0,0,1,0,0)", "", False, ["убрал пакет", "карточки нет"], False], "осталась": [True, "matrix(1,0,0,1,0,0)", "", True, [], False]}))
+
+
+def знак(eq, o):
+    eq("М1 микрофон перетекает в камеру за 0,17 с, а нажали посреди — обратно с того, что видно; сразу — только в первый раз", o["знак записи"],
+       {"сразу": [1, 0, True], "туда": [1, True, True], "обратно": [True, True, 1, True], "срок": [[170, "idle"], [170, "finished"]], "стоит": [1, 0], "спокойно": [1, 0]})
+    eq("М2 кнопка под пальцем набухает, отпустили — садится пружиной, и каждый раз с того, что видно", o["кнопка под пальцем"],
+       {"нажали": [[115, 1, 1.37], "forwards", True], "ещё": 1, "отпустили": [[570, 1.37, .9, 1.03, 1], "idle", False, [None, .42, .78, None]], "снова": [[115, 1.1, 1.37], "idle"], "спокойно": [True, 0]})
+
+
+def размер(eq, o):
+    р, срок = o["раскрыли расшифровку"], ["400cubic-bezier(.38,.7,.125,1)"]
+    общее = {"ровно": True, "высота": 100, "сроки": срок, "после": ["speech", 0], "назад": [True, True, True, 1, 0]}
+    eq("Н1 расшифровку раскрыли: посреди чата стоит верх сообщения, в самом низу — его низ, а соседи едут с прежних мест и обратно", (р["посреди"], р["в самом низу"]), ({**общее, "стоит": [True, False]}, {**общее, "стоит": [False, True]}))
+    eq("Н2 слова открываются, не сдвигаясь, проступают за 0,2 с, и время отходит к их последней строке; свернули — так же гаснут, передумали на ходу — второй расшифровки нет", (р["текст"], р["время"], р["без_времени"], р["уходит"], р["передумали"], р["спокойно"]),
+       ([[0, -40], [0, 40, 200, 0], "speech rolling"], ["33px", "-11.5px"], ["0px", "0px"], ["speech rolling isLeaving", True, "0px -40px", 200], [1, 0, "speech", True, 0], [True, 0]))
+    к = o["кружок растёт"]
+    свой = lambda угол, строка: {"ровно": True, "вырос": [200, 300], "посреди": 350, "масштаб": [.67, 1], "угол": угол, "край": [0, 0], "ход": [400, "cubic-bezier(.38,.7,.125,1)"], "классы": ["bub orb isLive", строка], "после": ["", 0], "сел": [True, 0, [1.5, 1], 0, "bub orb"]}
+    eq("Н3 кружок включили — растёт от своего края и встаёт посреди экрана, соседи расступаются с прежних мест; доиграл — садится, и низ его стоит; включили другой — этот садится сам по себе", (к["чужой"], к["свой"], к["другой"], к["передумали"], к["сели"]),
+       (свой("0 100%", "line roundLive"), свой("100% 100%", "line self roundLive"), ["running", True], 1, ["bub orb", "bub orb", 0]))
+    м = o["малый кружок"]
+    eq("Н4 малый кружок идёт за пальцем и встаёт в ближний угол, а бросили — в тот, куда бросили, и угол запомнен; за край — выключен; большой снова на экране — малый уезжает",
+       ({k: м[k][:2] for k in ("рядом", "в ближний угол", "бросили влево", "бросили вниз", "бросили наискосок", "бросили слабо", "отняли")}, м["ведёт"], м["ход"], [м[k] for k in ("за край", "нажали")], м["уходит"]),
+       ({k: [угол] * 2 for k, угол in (("рядом", "right top"), ("в ближний угол", "left bottom"), ("бросили влево", "left top"), ("бросили вниз", "right bottom"), ("бросили наискосок", "left bottom"), ("бросили слабо", "right top"), ("отняли", "left bottom"))}, "-100px 50px", ["0px 0px", 300, "cubic-bezier(.38,.7,.125,1)"],
+        [["right top", "right top", "60px 0px", ["выключили"]], ["right top", "right top", "", ["нажали на него"]]], [None, ["0px 0px", "-114px 0px"], True, False]))
+
+
+def вопросы(eq, o):
+    в, части = o["вопрос"], lambda *кто: [[к, 200, 0, 1] for к in кто]
+    eq("О1 вопрос проступает за 0,2 с и садится с 1,15 до своего размера за 0,4, затемнение — само по себе; об удалении телефон предупреждает", (в["пришёл"], в["толчки"]),
+       ([*части("overlay::before", "ask::before", "askTitle", "p", "bad", "button"), ["ask", 400, 1.15, 1]], ["warning"]))
+    eq("О2 фокус — на главной кнопке, а без неё — на последней; дальше он ходит по кругу", (в["фокус"], в["клавиши"]), (["close", "save"], ["close", "save", "close", "save", "save?"]))
+    eq("О3 ушёл — раздел свободен сразу, а вопрос гаснет с того, что видно, и нажать его нельзя", (в["ушёл"], в["спокойно"]),
+       ([True, 0, True, 0, [["ask::before", 200, .6, 0], ["askTitle", 200, .6, 0], ["main", 200, .6, 0], ["button", 200, .6, 0], ["overlay::before", 200, .8, 0]], [True, False]], [0, False]))
+    eq("О4 палец по кнопкам ведут: горит та, что под ним, на ней и отпускают; увёл мимо — ничего, а второго нажатия вдогонку нет", o["палец по вопросу"],
+       {"повёл на вторую": [[["del"], ["close"]], True, ["толчок", "нажата вторая"], [], True, False], "увёл мимо": [[["del"], ["close"], []], True, ["толчок"], [], True, False],
+        "чуть сдвинул": [[["del"], ["del"]], True, [], [], False, False], "отняли": [[["del"], ["close"]], True, ["толчок"], [], True, False]})
+    eq("О4а палец по строкам меню: телефон щёлкает на каждой новой строке, а сработала та, на которой отпустили, и один раз; нажатие вдогонку не достаётся тому, что под меню, а новое касание и клавиша — слышны", o["палец по меню"],
+       {"нажал": [[1], ["раз"], True, False, False], "повёл на вторую": [[1, 1], ["толчок", "два"], True, False, False], "увёл мимо": [[1, 1, 0], ["толчок"] * 2, True, False, False], "отняли": [[1, 1], ["толчок"], True, False, False]})
+    м, едет = o["меню закрыли"], lambda ms, ждёт, как: [ms, ждёт, как, "translate(0px,100px)"]
+    поле = едет(400, 100, "cubic-bezier(.38,.7,.125,1)")
+    eq("О5 меню сообщения закрыли: оно едет на своё место в чате, а с ответом, правкой и выбором — вместе с полем", ([м[k][0] for k in ("мимо", "react", "respond", "edit", "pick")], [м[k][3] for k in ("мимо", "react", "respond")], м["забыто"], м["осталось"]),
+       ([едет(200, 0, "ease-in-out"), едет(250, 0, "ease-in-out"), поле, поле, поле], [200] * 3, [None, "", [".9", 0]], ["bub"]))
+    eq("О6 пересылают — сообщение в чате сразу, стирают — его уносит пыль; печатали — клавиатура вернётся, только если просто закрыли", ([м[k][0] and м[k][0][1] for k in ("forward", "erase")], м["сцена"], {k: м[k][1:3] for k in ("мимо", "react", "respond", "forward", "erase")}, м["не_печатали"], м["спокойно"]),
+       (["проступает", None], False, {"мимо": [True, ["кончено"]], "react": [True, ["кончено"]], "respond": [False, ["кончено"]], "forward": [False, ["дома"]], "erase": [False, []]}, False, [0, ["кончено"]]))
+    eq("О7 место в чате сдвинулось, пока сообщение летит, — садится на новое; удалённое возвращается снимком и рассыпается уже там", (o["место сдвинулось, пока летит"], o["удалённое улетает"]),
+       ({"до_взлёта": [1, "translate(0px,50px)"], "в_пути": [2, "translate(0px,100px)", "0px -50px", True], "строки_нет": ["кончено"]}, {"путь": [0, 100], "снимок": ["mmPrint", True, "95px", "290px", "210px"], "дома": ["дома"], "ход": [True, 200, "translate(0px,100px)"], "обещание": "function"}))
+    eq("О10 вопрос светлый только над дневным чатом; над карточкой, а она всегда тёмная, — тёмный", o["вид вопроса"],
+       {"ночной чат": False, "дневной чат": True, "карточка над дневным": False, "профиль над дневным": False, "звонок над дневным": False, "карточка закрыта": True})
+    eq("О8 меню и полоса реакций встают у сообщения, не выходя за шапку и низ; высокое сообщение показано низом", o["где встать меню"],
+       {"хватает": [200, 0, 12, 268, 17, 146], "своё": [200, 0, 137, 268, 43, 146], "внизу": [502, 0, 12, 570, 17, 448], "вверху": [114, 0, 12, 182, 17, 67], "высокое": [-338, 452, 12, 570, 17, 67]})
 
 
 def порчи():
@@ -767,20 +1089,29 @@ def порчи():
         ("брошенный ползёт", Х, "gone(v>1.5?v*4.25:v,", "gone(v,"),
         ("нельзя, а ушёл", Х, "if(may&&trip.p+v*.35", "if(trip.p+v*.35"),
         ("нажатие по чату ушло в список", Х, "&&x<trip.wide*glideSpot(trip.way,performance.now()-trip.since)", ""),
-        ("двойник под карточкой", Х, "upper.style.zIndex=level+1", "upper.style.zIndex=level-1"),
-        ("двойника читают вслух", Х, "twin.inert=true;twin.setAttribute('aria-hidden','true')", "twin.inert=true"),
-        ("полоска двойника стоит", Х, "   same.observe(real.querySelector('.pbLine'),{attributes:true,attributeFilter:['style']})\n", ""),
-        ("двойник остался", Х, "   twin?.remove();twin=null\n", "   twin=null\n"),
-        ("плеер чата в одежде карточки", Х, "lower.dataset.seat=look(below)", "lower.dataset.seat=look(sheet)"),
+        ("двойник под карточкой", Х, "[upper,sheet,level+1]", "[upper,sheet,level-2]"),
+        ("двойника читают вслух", Х, " el.inert=true;el.setAttribute('aria-hidden','true')\n", " el.inert=true\n"),
+        ("полоска двойника стоит", Х, " same.observe(part(real,'.pbLine'),{attributes:true,attributeFilter:['style']})\n", ""),
+        ("двойник остался", Х, "   twin?.drop();twin=null\n", "   twin=null\n"),
+        ("плеер чата в одежде карточки", Х, "[lower,below,level-1]", "[lower,sheet,level-1]"),
         ("в светлом чате плеер тёмный", Х, "/-day$/.test(el.dataset.wallpaper)?'day':'chat'", "'chat'"),
         ("обратно — с самого начала", Х, "     if(isBack&&fading?.playState==='running')return fading.reverse()\n", ""),
-        ("плеер врезался", Х, "easing:isBack?GLIDE.home:", "easing:isBack?'linear':"),
+        ("плеер гаснет так же долго, как проступал", Х, "duration:isBack?225:325", "duration:325"),
+        ("плеер проступил, а двойник остался", Х, "if(fading===mine&&mine.playbackRate>0&&!isBack)join()", "if(0)join()"),
+        ("карточка уходит, а плеер уже один", Х, "if(fading===mine&&mine.playbackRate>0&&!isBack)join()", "if(fading===mine)join()"),
+        ("проступает плеер чата", Х, "     split(sheet,below,level,true)\n     if(!twin)return\n", "     split(sheet,below,level)\n     if(!twin)return\n"),
         ("после полёта плееров два", Х, "mine.playbackRate>0&&!isBack)join()", "mine.playbackRate>0&&!isBack)0"),
         ("место отдано до езды", Х, "   if(isOn)bar.dataset.wait=''\n", ""),
         ("места так и не дали", Х, "   delete bar.dataset.wait\n", ""),
         ("передумали — экран прыгнул", Х, "const from=ride?ride.from+(ride.to-ride.from)*done:isOn?0:1", "const from=isOn?0:1"),
-        ("плеер мигает дважды", Х, "a.transitionProperty!=='display')a.cancel()", "a.transitionProperty!=='display')0"),
-        ("в две колонки список прыгает", Х, ".find(x=>x.offsetWidth>=wide)", ".find(x=>x.offsetWidth)"),
+        ("плеер растёт, а содержимое уже стоит", Х, "     run(bar,fade,'::before'),\n     run(row,fade)\n", "     run(bar,fade,'::before')\n"),
+        ("плеер выскочил", Х, "scale:String(Math.max(.001,p))", "scale:'1'"),
+        ("стекло закреплённого стоит, а плеер едет", Х, "     run(pin,p=>({top:-high*p+'px'}),'::before'),\n", ""),
+        ("у плеера над закреплённым свой край", Х, "run(bar,p=>({opacity:1,clipPath:'inset(0 0 '+high*(1-p)+'px 0)'}))", "run(bar,p=>({opacity:1,clipPath:'inset(0 0 '+high*p+'px 0)'}))"),
+        ("вкладки не растут вместе с плеером", Х, "     run(tabs,p=>({bottom:-high*p+'px'}),'::before'),\n", ""),
+        ("над закреплённым плеер встаёт сам по себе", Х, "pin=cardOf()?null:all.find(x=>x.matches('.pinBar'))", "pin=null"),
+        ("закреплённое едет ещё и сдвигом", Х, "...all.filter(x=>x!==pin).map(el=>run(el,at))", "...all.map(el=>run(el,at))"),
+        ("в две колонки список прыгает", Х, "x.roll.offsetWidth>=amt.clientWidth-2&&", ""),
         ("плеер двигает картинку, а не чат", Х, ".filter(x=>x.offsetWidth&&!COVERS.has(x)).at(-1)", ".filter(x=>x.offsetWidth).at(-1)"),
         ("раздел закрыт, а плеер под присмотром", Х, "()=>{eye.disconnect();land()}", "()=>{land()}"),
         ("под карточкой человека едет чат, а не группа", Х, "return card.length?card:chat.length?chat:", "return chat.length?chat:card.length?card:"),
@@ -796,7 +1127,7 @@ def порчи():
         ("занятую карточку смахнули", Х, "&&fits()&&may()&&", "&&fits()&&"),
         ("листают вниз, а карточка едет", Х, "if(x<=1.24*Math.abs(y)){d=null;return}", "if(x<=0){d=null;return}"),
         ("палец забрали у кнопки — карточка бросила его", Х, "||e.type==='lostpointercapture'&&e.target!==el)return", ")return"),
-        ("палец отняли, а карточка ушла", Х, "e.type==='pointerup'?glide.free():glide.back()", "glide.free()"),
+        ("палец отняли, а карточка ушла", Х, "isUp?glide.free():glide.back()", "glide.free()"),
         ("прежний полёт не доведён", Х, "   settleProfile(el)\n   glide.grab(x)\n", "   glide.grab(x)\n"),
         ("второй палец перехватил карточку", Х, "if(!d&&!exit&&e.isPrimary", "if(!exit&&e.isPrimary"),
         ("нажали сквозь картинку", Х, "shade.style.pointerEvents='auto'", "shade.style.pointerEvents=''"),
@@ -836,8 +1167,7 @@ def порчи():
         ("меню закрылось вместе с клавиатурой", "размер", "modal==='options'&&isTurned", "modal==='options'"),
         ("повернули, а меню висит", "размер", "const isTurned=lastW!==width", "const isTurned=false"),
         ("движение сняли — лист застрял", Х, "||a.playState==='idle'", ""),
-        ("плеер появился — ход страницы снят", Х, "if(a.animationName||a.transitionProperty&&a.transitionProperty!=='display')", "if(a.transitionProperty!=='display')"),
-        ("у двойника плеера своё меню", Х, "   for(const el of twin.querySelectorAll('.seenOff'))el.remove()", "   "),
+        ("у двойника плеера своё меню", Х, " for(const x of el.querySelectorAll('.seenOff'))x.remove()", " "),
         ("мышь отпустили за окном, а карточка едет", Х, "   if(!d.isOn&&e.pointerType==='mouse'&&!e.buttons){d=null;return}", "   "),
         ("первый кадр долгий — начало пропало", С, "requestAnimationFrame(now=>now-first>40?requestAnimationFrame(go):go())", "requestAnimationFrame(go)"),
         ("движение не ждёт первого кадра", С, " a.pause()\n if(setOff)", " if(setOff)"),
@@ -849,7 +1179,7 @@ def порчи():
         ("два течения цвета сразу", С, " stopTones()\n const box=feed", " const box=feed"),
         ("свои и чужие цвета перепутаны", С, "turn=mine?.48:.54", "turn=mine?.54:.48"),
         ("цвет так и остался чужим", С, "fill:to?'both':'backwards'", "fill:'both'"),
-        ("кружок перекрашен", С, "||bub.matches('.photoOnly,:has(.roundNote)'))continue", ")continue"),
+        ("кружок перекрашен", С, "||bub.matches('.photoOnly,.orb'))continue", ")continue"),
         ("ход не узнал отказа", С, "if(type==='slide'&&data?.no)slide.isOn=false", "if(type==='slide'&&data?.no)0"),
         ("чужое слово остановило ход", С, "if(type==='slide'&&data?.no)slide.isOn=false", "if(data?.no)slide.isOn=false"),
         ("номер подъёма — ноль", С, "turn=turn%9+1", "turn=(turn+1)%10"),
@@ -883,7 +1213,10 @@ def порчи():
         ("строка при ответе — цитата проступает заново", Б, "if(ref)parts.push(row?[ref,1]:[space,3])", "if(ref)parts.push([ref,1])"),
         ("пустой текст поехал", Б, "if(!row&&text.value)parts.push", "if(!row)parts.push"),
         ("складываем то, что не менялось", Б, "     if(!by)return false\n", ""),
-        ("тень цитаты осталась", Б, "{write.append(gone);setTimeout(()=>gone.remove(),400)}", "{write.append(gone)}"),
+        ("отправили: начало пути кнопки пропало", Б, "renderRef();fit();holdRow()\n", "renderRef();fit()\n"),
+        ("конец поля кадра не ждёт", "низ", "if(a instanceof CSSTransition)whenSeen(a)", "if(a instanceof CSSTransition)a.play()"),
+        ("конец поля: ждёт и чужое", "низ", "if(a instanceof CSSTransition)whenSeen(a)", "whenSeen(a)"),
+        ("тень цитаты осталась", Б, "{write.append(gone);trimGone();setTimeout(()=>gone.remove(),400)}", "{write.append(gone);trimGone()}"),
         ("тень цитаты не на месте", Б, "bottom:high-top-height+'px'", "bottom:top+'px'"),
         ("лента не у конца", Б, "     if(follow)bottom()\n     const parts", "     const parts"),
         ("смахнутое осталось в стороне", Б, "   row.style.removeProperty('--shift');row.classList.remove('tugging')\n   mark.style", "   mark.style"),
@@ -894,7 +1227,7 @@ def порчи():
         ("текст летит не из поля", Б, "source.bottom-to.bottom+6-led.way", "source.bottom-to.bottom+6"),
         ("плавность пакета съела полёт", Б, "signed.push(el);el.style.transition='none';el.style.transform=", "signed.push(el);el.style.transform="),
         ("прежние сообщения проступают заново", Б, "rows.filter(row=>!oldIds.has(row.dataset.mid))", "rows"),
-        ("что изменилось в полёте — потеряно", Б, "     if(stale&&!aloft.size&&!destroyed){stale=false;oldFeed=null;paint()}\n", ""),
+        ("что изменилось в полёте — потеряно", Б, "   if(stale&&!aloft.size&&!destroyed){stale=false;oldFeed=null;paint()}\n", ""),
         ("круг виден дважды", Б, "   if(name)local.classList.add(name)\n", ""),
         ("подпись полёта осталась", Б, "     for(const el of signed)el.style.transform=el.style.transition=''\n", ""),
         ("приложение: другая точность места", Л, "from = matrix.m43 * 1_000_000", "from = matrix.m43 * 100_000"),
@@ -912,14 +1245,16 @@ def порчи():
         ("приложение: незнакомое слово записи", "запись", 'tell(["t": "still"])', 'tell(["t": "pause"])'),
         ("поле подписано не стеклом", В, ".005,3,1,0,0,0,0,1)}", ".005,0,1,0,0,0,0,1)}"),
         ("пола на телефоне нет", В, " #amt .passFloor{display:block}\n", ""),
-        ("вкладка: тает вся страница пакета", Т, "part.sheet&&play(part.sheet,", "play(pane,"),
+        ("вкладка: тает вся страница пакета", Т, "return end(play(part.sheet,", "return end(play(pane,"),
         ("вкладка: тает вдвое дольше", Т, "[{opacity:1},{opacity:0}],100,", "[{opacity:1},{opacity:0}],200,"),
-        ("вкладка: новая проступает из темноты", Т, "opacity=.18)=>!part.sheet&&play(el,", "opacity=.18)=>play(el,"),
+        ("вкладка: новая проступает из темноты", Т, "   if(part.sheet)return end(", "   if(part.sheet)end("),
         ("вкладка: прежняя не тает", Т, "     if(glide)part.take(before,next)\n", ""),
         ("вкладка: раздел назван раньше времени", Т, "if(part.sheet!==inbox)layout.dataset.view=view", "layout.dataset.view=view"),
         ("вкладка: прежняя спрятана сразу", Т, "view==='chats'&&part.sheet!==pane", "view==='chats'"),
-        ("вкладка: слой прежней остался", Т, "   if(melt)melt.onfinish=()=>setTimeout(()=>tidy(melt),300)\n", ""),
-        ("вкладка: убрана на полдороге", Т, "tidy(melt),300)", "tidy(melt),0)"),
+        ("вкладка: слой прежней остался", Т, "if(moving.includes(a))settleSection()", "if(moving.includes(a))0"),
+        ("вкладка: убрана на полдороге", Т, "fill:'both'}),300)", "fill:'both'}),0)"),
+        ("вкладка: прежняя прокрутка держит плеер", Т, "pageEnd?.abort();pageEnd=new AbortController()", "pageEnd=new AbortController()"),
+        ("вкладка: раздел закрыли, а прокрутка жива", Т, " signal.addEventListener('abort',()=>pageEnd?.abort(),{once:true})\n", ""),
         ("вкладка: нажали другую, а тают обе", Т, "   part.end()\n   for(const a of moving)", "   for(const a of moving)"),
         ("вкладка: чужой журнал — застряла", Т, "return part.end()", "return"),
         ("вкладка: докрутка прежнего мешает", Т, "part.sheet?.contains(e.target)||", ""),
@@ -976,13 +1311,147 @@ def порчи():
         ("окно: затемнение под общей прозрачностью", В, ".profileShade,.fd-sheet)::before{background:var(--glass-veil)}", ".profileShade,.fd-sheet){background:var(--glass-veil)}"),
         ("окно: вход из пакета поверх нашего", В, "#amt .overlay>.panel{animation:none}\n", ""),
         ("окно: уходящее берёт нажатия", В, "#amt .seenOff{pointer-events:none}\n", ""),
-        ("окно: вопрос об удалении — под общей прозрачностью", "вход_окна", "{pseudoElement:'::before',easing:'ease-in-out'}", "{}"),
-        ("окно: клавиатура уезжает раньше меню", "фокус_меню", "afterSeen(()=>setTimeout(seize,80))", "seize()"),
-        ("окно: клавиатура и меню трогаются разом", "фокус_меню", "setTimeout(seize,80)", "seize()"),
+        ("окно: клавиатура и меню трогаются разом", "меню", "typing?80:0))", "0))"),
         ("окно: меню ещё не показали, а время идёт", С, "const afterSeen=fn=>requestAnimationFrame(first=>requestAnimationFrame(now=>now-first>40?requestAnimationFrame(fn):fn()))", "const afterSeen=fn=>fn()"),
-        ("окно: меню закрыли, а чат заперт", "фокус_меню", "if(destroyed||modal!=='options'||menuId!==mid)return", ""),
-        ("окно: меню ждёт и без клавиатуры", "фокус_меню", "if(focusedNode()?.matches?.('input,textarea'))", "if(true)"),
-        ("окно: меню жмётся над клавиатурой", В, ".tmBox.kbOver #amt .overlay.anchored{--team-bottom:var(--safe-bottom,0px)}\n", ""),
+        ("окно: меню закрыли, а фокус забрало", "меню", "if(!destroyed&&menu===mine)$('.mmRow',scene)", "if(!destroyed)$('.mmRow',scene)"),
+        ("окно: меню ждёт и без клавиатуры", "меню", "typing?80:0))", "80))"),
+        ("окно: меню жмётся над клавиатурой", В, ".tmBox.kbOver #amt :is(.overlay,.fdLayer,", ".tmBox.kbOver #amt :is(.overlay,.msgMenu,.fdLayer,"),
+        ("окно: меню сообщения уходит вместе с окнами", "закрыть", "   if(modal==='options')shutMenu()\n", ""),
+        ("окно: удаление пропадает разом", "закрыть", "   if(modal==='erase')shutErase()\n", ""),
+        ("окно: вопрос пропадает разом", "закрыть", "   dropAsk()\n", ""),
+        # Договор, поле и запись: слова, которых раньше не было.
+        ("приложение: о проезде не обещано", "мост", "'trip', ", ""),
+        ("приложение: «взялись пальцем» не разбирает", "экран", 'case "grab": touch.seize()', 'case "hold": touch.seize()'),
+        ("приложение: край поля не сдвинут", "экран", "view.safeAreaInsets.bottom - dip)", "view.safeAreaInsets.bottom)"),
+        ("приложение: круглую цитату не узнаёт", "экран", 'quote.isRound = data["quote"]["round"].isTrue', "quote.isRound = false"),
+        ("поле: прежнему приложению — новый край", С, "app.caps.includes('foot')?14:0", "14"),
+        ("поле: чей подъём — сказано, а на сколько — нет", С, "app.send('kb',{own:yes,dip:DIP})", "app.send('kb',{own:yes})"),
+        ("поле: тень цитаты доезжает до края, а не до кнопки", "низ", "classList.contains('isFull')?0:46)", "classList.contains('isFull')?0:0)"),
+        ("поле: тень цитаты складывают двое", "низ", "   gone._trim?.cancel()\n", ""),
+        ("запись: снимка в цитате нет", С, "...(shot?{shot:", "...(false?{shot:"),
+        ("запись: кружок в цитате квадратный", С, "shot.parentElement.matches('.isRound')", "false"),
+        ("запись: поле заходит под кнопку", С, "   if(!compose.classList.contains('isFull'))field.w=button.offsetLeft-6-part('write').offsetLeft\n", ""),
+        ("чат из поиска: в двойнике шапки не поиск", П, "     kit.list.classList.toggle('isSeeking',isSeeking)\n", ""),
+        ("чат из поиска: вместо крестика кнопки списка", П, "(isSeeking?$('.reelRest',$('.inbox')):bar)", "(bar)"),
+        # Проезд.
+        ("проезд: слово уходит раньше раскладки", С, "if(top===undefined)go();else requestAnimationFrame(()=>requestAnimationFrame(go))", "go()"),
+        ("проезд: едут к обоим местам по очереди", С, "go=()=>{if(mine===rides)app.send('trip',{y:top})}", "go=()=>app.send('trip',{y:top})"),
+        ("проезд: чужую ленту тоже везёт приложение", С, "if(feed!==met||!app.caps.includes('trip'))return false", "if(!app.caps.includes('trip'))return false"),
+        ("проезд: пружина страницы своя", Б, "PACE=.01457", "PACE=.01"),
+        ("проезд: пружина приложения своя", "проезд", "static let pace = 14.57", "static let pace = 10"),
+        ("проезд: страница навёрстывает кадр рывком", Б, "job.past+=Math.min(25,now-(job.last??now))", "job.past+=now-(job.last??now)"),
+        ("проезд: приложение навёрстывает кадр рывком", "проезд", "static let step = 0.025", "static let step = 0.25"),
+        ("проезд: новая цель — снова с места", Б, "const {speed}=was?spotOf(was):{speed:0}", "const {speed}={speed:0}"),
+        ("проезд: близкую цель страница проскакивает", Б, "Math.min(speed,limit)", "speed"),
+        ("проезд: близкую цель приложение проскакивает", "проезд", "min(speed, pace * left)", "speed"),
+        ("проезд: середина не сложена", Б, "   fold(feed,rows,road)\n", ""),
+        ("проезд: приехал — переписка прыгнула", Б, "     if(mark)feed.scrollTop+=mark.getBoundingClientRect().top-y\n", ""),
+        ("проезд: взялись — под пальцем другое", Б, "const line=spot??feed.getBoundingClientRect().top", "const line=feed.getBoundingClientRect().top"),
+        ("проезд: палец его не останавливает", Б, "     haltTrip(e)\n", ""),
+        ("проезд: посреди дороги перерисовали", Б, "if(trip?.feed===feed){trip.again=true;return true}", ""),
+        ("проезд: пришедшее в дороге не показано", Б, "   if(again)paint()\n", ""),
+        ("проезд: приложение молчит — страница ждёт вечно", Б, "   job.timer=setTimeout(late,1200)\n", ""),
+        ("проезд: приложение молчит — лента осталась где была", Б, "if(now===seen)return endTrip(true)", "if(now===seen)return endTrip()"),
+        ("проезд: телефон занят — строки вернулись посреди дороги", Б, "if(now===seen)return endTrip(true)", "return endTrip()"),
+        ("проезд: телефон занят — чат прыгнул, не доехав", Б, "if(now===seen)return endTrip(true)", "return endTrip(true)"),
+        ("проезд: лента застряла — страница ждёт вечно", Б, "seen=now;job.timer=setTimeout(late,250)", "seen=now"),
+        ("проезд: везут оба", Б, "if(!host.rise?.ride(feed,end))drive(job)", "host.rise?.ride(feed,end);drive(job)"),
+        ("проезд: отправил издалека — чат прыгнул", Б, "far?travel(Infinity):bottom()", "bottom()"),
+        ("проезд: отправил у самого низа — чат поехал", Б, "gap()>=95", "gap()>=5"),
+        ("проезд: кружки в дороге играют", Б, "     film.pause();lulled.set(key,true)\n", ""),
+        ("проезд: кружки просыпаются между закрепами", Б, "wakeRounds(isJump?900:250)", "wakeRounds(250)"),
+        ("проезд: лента под пальцем, а её перерисовали", Б, "!held&&performance.now()-rolled>90", "performance.now()-rolled>90"),
+        ("проезд: лента катится, а её перерисовали", Б, "!held&&performance.now()-rolled>90", "!held"),
+        ("проезд: держат — новое так и не показано", Б, "waits>11||", ""),
+        ("проезд: «меньше движения» — едет", Б, "if(reduced()||document.hidden||", "if(document.hidden||"),
+        ("проезд: едет и на скрытой странице", Б, "if(reduced()||document.hidden||", "if(reduced()||"),
+        # Список под шапкой.
+        ("список: плеер отстаёт от него", "список", "()=>{lend();draw()}", "()=>{draw()}"),
+        ("список: двойник плеера остался", "список", "if(!isHeld)idle=setTimeout(home,160)", ""),
+        ("список: под пальцем плеер отстаёт", "список", "if(!isHeld)idle=", "idle="),
+        ("список: двойник у плеера из карточки", "список", "deck.dataset.seat||'wait' in deck.dataset||", "'wait' in deck.dataset||"),
+        ("список: плеер лёг на вкладки", "список", ".top+kinds+'px'", ".top+'px'"),
+        ("список: шапка цвета закреплённых всегда", "список", "share((low-roll.scrollTop)/high)*full", "full"),
+        ("список: цвет пропадает рывком", "список", "   if(!calm)fade()\n", ""),
+        ("список: закончили искать, а показано найденное", "список", "const close=()=>seek(false,clean)", "const close=()=>seek(false)"),
+        ("список: найденное показано с середины", "список", "   roll.scrollTop=0;mark()\n", "   mark()\n"),
+        ("список: клавиатура осталась", "список", "input.value='';input.blur()", "input.value=''"),
+        ("список: строки под поиском прыгают", "список", "from(was[i].top,now[i].top)", "from(0,0)"),
+        ("список: в соседней папке поиск раскрылся", "список", "return isShut(now)===isShut(saved)?saved:isShut(now)?FOLD.high:0", "return saved"),
+        ("список: поиск остался на полпути", "складка", "timer=setTimeout(rest,120)", "timer=0"),
+        ("список: поиск не вернуть", "складка", "top:y<FOLD.high/2?0:FOLD.high", "top:FOLD.high"),
+        ("список: поиск вырывается из-под пальца", "складка", "if(isHeld||isOff()||", "if(isOff()||"),
+        ("список: отпустили, а поиск ждёт", "складка", "performance.now()-last.at>90||Math.abs(speed)<=FOLD.slow?rest():0", "0"),
+        ("список: бросили, а поиск его тормозит", "складка", "performance.now()-last.at>90||Math.abs(speed)<=FOLD.slow?rest():0", "rest()"),
+        ("список: ищут, а поле складывается", "складка", "const k=isOff()?0:", "const k="),
+        # Карточка из шапки чата.
+        ("карточка из шапки: оголяет чат", "карточка", "open:{ms:440,bounce:.28}", "open:{ms:440,bounce:.6}"),
+        ("карточка из шапки: содержимое едет с её краем", "карточка", "(l,t,r,b)=>[r,b]]", "(l,t,r,b)=>[0,0]]"),
+        ("карточка из шапки: «назад» — рывком от края", "карточка", "const way=ticks(t,0,UNFOLD.shut,speed)", "const way=ticks(1,0,UNFOLD.shut)"),
+        ("карточка из шапки: «назад» — с места", "карточка", "const way=ticks(t,0,UNFOLD.shut,speed)", "const way=ticks(t,0,UNFOLD.shut)"),
+        ("карточка из шапки: плашка не вернулась", "карточка", " head.classList.remove('lent')\n", ""),
+        ("карточка из шапки: двойники остались", "карточка", " for(const el of flight.twins)el.remove()\n", ""),
+        ("карточка в руке: уходит из-под пальца", "карточка", "x:anchor.x*(1-s)+", "x:"),
+        ("карточка в руке: сжимается в точку", "карточка", "Math.max(UNFOLD.least,1-UNFOLD.shrink*far/W)", "(1-UNFOLD.shrink*far/W)"),
+        ("карточка в руке: не отпустить до половины", "карточка", "enough:.3,", "enough:.5,"),
+        ("карточка в руке: не бросить", "карточка", "fling:300}", "fling:3000}"),
+        ("карточка в руке: палец отняли, а она ушла", "карточка", "if(isUp&&(x>", "if((x>"),
+        ("карточка в руке: вернулась рывком", "карточка", "films=way.map(w=>looks(partOf(at,w),fade*w))", "films=way.map(w=>looks(still,0))"),
+        # Кнопка записи.
+        ("знак записи: нажали посреди — рывок", "знак", "from=svg._p", "from=1-to"),
+        ("знак записи: прежний ход не снят", "знак", "cancelAnimationFrame(svg._turn);svg._clock?.cancel()", ""),
+        ("кнопка записи: набухает рывком", "знак", "const now=parseFloat(getComputedStyle(button).scale)||1", "const now=1"),
+        ("кнопка записи: два движения разом", "знак", " button._swell?.cancel()\n", ""),
+        ("кнопка записи: садится без пружины", "знак", "{scale:1+.07*by,offset:.78", "{scale:1,offset:.78"),
+        # Сообщение меняет размер.
+        ("расшифровка: в конце чата ушла вниз", "речь", "if(isEnd)feed.scrollTop=feed.scrollHeight", "if(isEnd);"),
+        ("расшифровка: соседи прыгают", "речь", "if(Math.abs(by)>.5)moodStage.push(stopper(motion(el,[{translate:still(0,by)}", "if(false)moodStage.push(stopper(motion(el,[{translate:still(0,by)}"),
+        ("расшифровка: слова съезжают", "речь", "     glideTo(text.firstElementChild,0,down)\n", ""),
+        ("расшифровка: слова под временем", "речь", "Math.ceil(time.offsetWidth)+3+'px'", "'0px'"),
+        ("расшифровка: время не отошло вниз", "речь", "time?'-11.5px':'0px'", "'0px'"),
+        ("расшифровка: свернули, а она осталась", "речь", "()=>copy.remove()))", "()=>{}))"),
+        ("кружок: сел, а чат прыгнул", "речь", "   else if(Math.abs(hold)>.3)feed.scrollTop+=hold\n", ""),
+        ("кружок: растёт из середины", "кружок", "note.style.transformOrigin=own?'100% 100%':'0 100%'", "note.style.transformOrigin='50% 50%'"),
+        ("кружок: прыгает к своему размеру", "кружок", "scale:a.width/b.width", "scale:1"),
+        ("кружок: играет у края экрана", "кружок", "centre:isCentred&&note,", ""),
+        ("кружок: другой обрывает этот", "кружок", "   note._moves.push(stopper(motion(note,", "   moodStage.push(stopper(motion(note,"),
+        ("кружок: два движения разом", "кружок", "{for(const stop of (note._moves||=[]).splice(0))stop()}", "{(note._moves||=[]).splice(0)}"),
+        ("малый кружок: не бросить", "кружок", "Math.hypot(vx,vy)>=500", "false"),
+        ("малый кружок: летит от лёгкого толчка", "кружок", "Math.hypot(vx,vy)>=500", "Math.hypot(vx,vy)>=100"),
+        ("малый кружок: углы перепутаны", "кружок", "Math.atan2(-vy,vx)", "Math.atan2(vy,vx)"),
+        ("малый кружок: за край не выбросить", "кружок", "stopTrack();return}", "return}"),
+        ("малый кружок: угол забыт", "кружок", "   Object.assign(corner,{x:(to||side)", "   Object.assign({...corner},{x:(to||side)"),
+        ("малый кружок: нажатие его двигает", "кружок", "e.clientY-hand.from[1])>6", "e.clientY-hand.from[1])>0"),
+        ("малый кружок: пропадает", "кружок", "{translate:awayFrom(el)}],300,{easing:CALM,fill:'both'}", "{translate:still(x,y)}],300,{easing:CALM,fill:'both'}"),
+        # Вопрос и меню сообщения.
+        ("вопрос: фокус мимо главной кнопки", "вопрос", "($('.main',card)||all.at(-1))", "all.at(-1)"),
+        ("вопрос: фокус не ходит по кругу", "вопрос", "all[(all.indexOf(focusedNode())+way+all.length)%all.length]", "all[Math.max(0,Math.min(all.length-1,all.indexOf(focusedNode())+way))]"),
+        ("вопрос: увёл палец, а нажалось", "вопрос", "const key=e.type==='pointerup'?under(e):null", "const key=e.type==='pointerup'?under(e)||all[0]:null"),
+        ("вопрос: палец отняли, а нажалось", "вопрос", "const key=e.type==='pointerup'?under(e):null", "const key=under(e)"),
+        ("вопрос: нажалось дважды", "вопрос", "     dropClick()\n", ""),
+        ("меню: нажатие вдогонку досталось сообщению под ним", "меню", "     dropClick()\n", ""),
+        ("меню: новое касание сразу после — не слышно", "меню", "window.addEventListener('pointerdown',done,true);", ""),
+        ("меню: после него не нажать клавишей", "меню", "if(e.detail){e.preventDefault();e.stopPropagation()}", "{e.preventDefault();e.stopPropagation()}"),
+        ("меню: лишнее нажатие глотается и через минуту", "меню", ";setTimeout(done,400)\n", "\n"),
+        ("меню: отпустили строку — телефон щёлкнул ещё раз", "меню", "light(null,true)", "light(null)"),
+        ("меню: палец отняли, а строка сработала", "меню", "const el=e.type==='pointerup'&&isOn()?on:null", "const el=isOn()?on:null"),
+        ("вопрос: уходящий можно нажать", "вопрос", "   for(const key of $$('button',card))key.removeAttribute('data-action')\n", ""),
+        ("вопрос: гаснет с полной яркости", "вопрос", "askGlow(card,shown,0,", "askGlow(card,1,0,"),
+        ("вопрос: светлый поверх тёмной карточки", "вопрос", "!$$('.groupProfile,.profileScreen,.callProfile').some(x=>x.offsetWidth)&&", ""),
+        ("вопрос: закрытая карточка держит его тёмным", "вопрос", ".some(x=>x.offsetWidth)", ".length"),
+        ("вопрос: тёмный над дневным чатом", "вопрос", ".endsWith('-day'))", ".endsWith('-noch'))"),
+        ("вопрос: остался висеть", "вопрос", "const done=()=>ghost.remove()", "const done=()=>{}"),
+        ("вопрос: садится без движения", "вопрос", "[{scale:ASK.from},{scale:1}]", "[{scale:1},{scale:1}]"),
+        ("меню: ответили — сообщение обгоняет поле", "меню", "EXITS={respond:'ride',", "EXITS={"),
+        ("меню: пересылают, а сообщение ещё летит", "меню", "forward:'drop'}", "forward:'ride'}"),
+        ("меню: клавиатура не вернулась", "меню", "   if(it.typing&&(!how||how==='react'))$('.entry')?.focus({preventScroll:true})\n", ""),
+        ("меню: клавиатура выскочила сама", "меню", "if(it.typing&&(!how||how==='react'))", "if(!how||how==='react')"),
+        ("меню: сообщение село на прежнее место", "меню", "aim={x:aim.x+x,y:aim.y+y}", "aim={...aim}"),
+        ("меню: сдвиг в пути не заметило", "меню", "if(Math.abs(x-off.x)+Math.abs(y-off.y)>.5){", "if(!flight.currentTime&&Math.abs(x-off.x)+Math.abs(y-off.y)>.5){"),
+        ("меню: сообщения нет, а оно летит", "меню", "     if(!row.isConnected)return end()\n", ""),
+        ("меню: уходит за низ экрана", "меню", "   y-=Math.max(0,y+b.height+8+menu.h-low)\n", ""),
+        ("меню: полоса реакций заехала под шапку", "меню", "let y=Math.max(b.top,high)", "let y=b.top"),
+        ("удалённое рассыпается не на своём месте", "меню", "{transform:'translate('+x+'px,'+y+'px)'}]:[{},{}]", "{transform:'none'}]:[{},{}]"),
     ]
 
 
@@ -1000,14 +1469,15 @@ def прогон(тексты, порчен=""):
         return провалы, "прогон упал: " + ошибка
     сбои = {k: v["сбой"][:200] for k, v in o.items() if isinstance(v, dict) and "сбой" in v}
     for глава, f in (("А. договор с приложением", lambda eq, o: договор(eq, тексты, o)), ("Б. ход листа", ход), ("В. карточки и плеер", карточки), ("Г. лента, поле, пузыри", лента), ("Д. запись", запись), ("Е. чат над списком", lambda eq, o: переходы(eq, тексты, o)), ("Ж. вкладки", lambda eq, o: вкладки(eq, тексты, o)),
-                      ("З. окна и меню", lambda eq, o: окна(eq, тексты, o))):
+                      ("З. окна и меню", lambda eq, o: окна(eq, тексты, o)), ("И. проезд по переписке", lambda eq, o: проезд(eq, тексты, o)), ("К. список под прозрачной шапкой", список), ("Л. карточка из шапки чата", из_шапки), ("М. кнопка записи", знак),
+                      ("Н. сообщение меняет размер", размер), ("О. вопрос и меню сообщения", вопросы)):
         if not порчен:
             print(f"── {глава} " + "─" * (60 - len(глава)))
         try:
             f(eq, o)
         except (KeyError, TypeError, IndexError, AttributeError) as e:
             return провалы, f"прогон упал: {type(e).__name__} {e} {сбои}"
-    eq("З17 ничего не сломалось по дороге", (o["__беды"], сбои), ([], {}))
+    eq("О9 ничего не сломалось по дороге", (o["__беды"], сбои), ([], {}))
     return провалы, ""
 
 
@@ -1024,8 +1494,8 @@ def main():
     ПОРЧИ = [п for п in порчи() if слово in п[0]]
     for имя, где, было, _ in ПОРЧИ:
         assert тексты[где].count(было) == 1, (имя, тексты[где].count(было))
-    print("── И. порчи ─────────────────────────────────────────────────────")
-    with ThreadPoolExecutor(6) as ex:
+    print("── П. порчи ─────────────────────────────────────────────────────")
+    with ThreadPoolExecutor(4) as ex:
         вышло = list(ex.map(lambda п: прогон({**тексты, п[1]: тексты[п[1]].replace(п[2], п[3])}, п[1]), ПОРЧИ))
     мимо = []
     for (имя, *_), (пр, упал) in zip(ПОРЧИ, вышло):

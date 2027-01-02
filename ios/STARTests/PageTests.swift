@@ -189,7 +189,7 @@ struct PickTests {
 
     init() {
         screen = PageScreen(role: TelegramRole(cloud: freshMemory()), haptics: Still(), store: .nonPersistent(), calls: NoCalls(),
-                            outside: { _ in }, paste: { nil }, offer: { _, _ in }, gallery: gallery, studio: nil)
+                            outside: { _ in }, paste: { nil }, offer: { _, _, _ in }, gallery: gallery, studio: nil)
         screen.warm(origin: URL(string: "http://127.0.0.1:8903/")!, telegram: false)
     }
 
@@ -232,7 +232,7 @@ struct PickTests {
     private final class FakeGallery: Gallery {
         var log: [Bool] = [], closed = 0
         func open(many: Bool, over screen: UIViewController, _ done: @escaping ([URL]?) -> Void) { log.append(many); done(nil) }
-        func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping ([URL]?, String) -> Void) { done(nil, clip.text) }
+        func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping (Parcel) -> Void) { done(Parcel(text: clip.text)) }
         func warm() {}
         func close() { closed += 1 }
     }

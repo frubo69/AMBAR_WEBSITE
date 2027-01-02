@@ -1,22 +1,40 @@
 import UIKit
+import UniformTypeIdentifiers
 import WebKit
 
 /// Файлы со страницы: «Поделиться», «Сохранить», скачанное — всё через системный лист телефона.
 final class Documents: NSObject, WKDownloadDelegate {
-    /// Отдать готовый файл человеку. Папка файла после этого не нужна.
-    typealias Offer = (_ file: URL, _ screen: UIViewController) -> Void
+    /// Отдать человеку готовые файлы и слова к ним. Папки файлов после этого не нужны.
+    typealias Offer = (_ files: [URL], _ words: String, _ screen: UIViewController) -> Void
 
     private let offer: Offer
+    private var pile: [URL] = []
     private var taken: [WKDownload: (file: URL, screen: UIViewController)] = [:]
 
     init(offer: @escaping Offer) { self.offer = offer }
 
     /// Страница отдала сам файл: `{name, mime, data}`, данные в base64.
     func share(_ data: JSON, from screen: UIViewController) {
-        guard let bytes = data["data"].string.flatMap({ Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }), !bytes.isEmpty else { return }
-        let file = Self.place(data["name"].string ?? "")
-        guard (try? bytes.write(to: file)) != nil else { return }
-        offer(file, screen)
+        if let file = Self.write(data) { offer([file], "", screen) }
+    }
+
+    /// Несколько файлов одним листом. Страница отдаёт их по одному — держать в памяти все сразу незачем, — а за ними `{go, n, text}`:
+    /// сколько было файлов и что за слова. Прошлую раздачу она могла не закончить: лишнее из неё выбрасываем.
+    func collect(_ data: JSON, from screen: UIViewController) {
+        guard data["go"].isTrue else {
+            if let file = Self.write(data) { pile.append(file) }
+            return
+        }
+        let files = Array(pile.suffix(max(0, data["n"].int ?? 0))), words = data["text"].string ?? ""
+        pile.dropLast(files.count).forEach(Self.forget)
+        pile = []
+        if !files.isEmpty || !words.isEmpty { offer(files, words, screen) }
+    }
+
+    private static func write(_ data: JSON) -> URL? {
+        guard let bytes = data["data"].string.flatMap({ Data(base64Encoded: $0, options: .ignoreUnknownCharacters) }), !bytes.isEmpty else { return nil }
+        let file = place(data["name"].string ?? "")
+        return (try? bytes.write(to: file)) == nil ? nil : file
     }
 
     /// Страница назвала адрес: скачать и отдать.
@@ -25,7 +43,7 @@ final class Documents: NSObject, WKDownloadDelegate {
             guard let (found, _) = try? await URLSession.star.download(from: url) else { return }
             let file = Self.place(name)
             guard (try? FileManager.default.moveItem(at: found, to: file)) != nil else { return }
-            offer(file, screen)
+            offer([file], "", screen)
         }
     }
 
@@ -44,15 +62,16 @@ final class Documents: NSObject, WKDownloadDelegate {
 
     func downloadDidFinish(_ download: WKDownload) {
         guard let (file, screen) = taken.removeValue(forKey: download) else { return }
-        offer(file, screen)
+        offer([file], "", screen)
     }
 
     func download(_ download: WKDownload, didFailWithError error: any Error, resumeData: Data?) { taken[download] = nil }
 
     /// Лист телефона: сохранить, отправить, открыть в другом приложении.
-    static func sheet(_ file: URL, _ screen: UIViewController) {
-        let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
-        sheet.completionWithItemsHandler = { _, _, _, _ in forget(file) }
+    static func sheet(_ files: [URL], _ words: String, _ screen: UIViewController) {
+        let items: [Any] = files + (words.isEmpty ? [] : [words])
+        let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
+        sheet.completionWithItemsHandler = { _, _, _, _ in files.forEach(forget) }
         sheet.popoverPresentationController?.sourceView = screen.view
         screen.top.present(sheet, animated: true)
     }
@@ -69,6 +88,19 @@ final class Documents: NSObject, WKDownloadDelegate {
         where (try? folder.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? day < day {
             try? disk.removeItem(at: folder)
         }
+    }
+
+    /// Странице — без расширения: файлу с расширением веб-вью тут же рисует значок — кружку ищет кадр, а на первый голос или
+    /// документ грузит целую библиотеку, — и страница стоит как раз тогда, когда сообщение летит в ленту. Что внутри, она знает сама.
+    nonisolated static func bare(_ file: URL, _ name: String) -> URL {
+        let own = file.deletingLastPathComponent().appending(path: name)
+        return (try? FileManager.default.moveItem(at: file, to: own)) == nil ? file : own
+    }
+
+    /// Имя и вид файла — словами. Звук wav система зовёт по-своему — такого имени сервер не знает.
+    nonisolated static func about(_ file: URL) -> JSON {
+        let kind = file.pathExtension.lowercased(), type = kind == "wav" ? "audio/wav" : UTType(filenameExtension: kind)?.preferredMIMEType
+        return ["name": .string(file.lastPathComponent), "type": .string(type ?? "")]
     }
 
     /// Файл со своей папкой.

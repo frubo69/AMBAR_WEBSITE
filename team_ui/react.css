@@ -1,0 +1,59 @@
+/* AMBAR · реакции на сообщении (react.js): плашка, её место в пузыре или под снимком, полёт и всплеск. Размеры и краски —
+   телеграма на айфоне, сняты с записи экрана. */
+#amt#amt .messageMeta{position:relative;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:flex-start;gap:6px;margin:3px 0 0 -1px}
+#amt#amt .reactions{display:contents}
+/* Время делит с реакциями последний ряд, а не влезло — идёт своим, ближе к ним. */
+#amt#amt .messageMeta time{float:none;flex:none;margin:-3px 0 0 auto;padding-left:5px}
+#amt#amt .bub:has(>.messageMeta:not(.out)){padding-bottom:6.5px}
+#amt#amt .bub:is(.voice,.document,.audio)>.messageMeta{margin-top:6px}
+#amt#amt .snap>.messageMeta{margin-top:4px}
+#amt#amt .bub:is(.snap,.voice,.document,.audio):has(>.messageMeta:not(.out)){padding-bottom:7px}
+
+#amt#amt .react{
+ --re:#ffffff12;--re-ink:#fff;--re-on:var(--tMid,#6155d5);--re-on-ink:#fff;
+ position:relative;isolation:isolate;display:flex;align-items:center;justify-content:flex-start;gap:0;
+ flex:none;height:30px;min-height:0;min-width:0;padding:0 9px 0 11px;border-radius:15px;background:none;color:var(--re-ink)
+}
+#amt#amt .react.mine{color:var(--re-on-ink)}
+#amt#amt .react:active{transform:scale(.96);opacity:1}
+#amt#amt .self .react{--re:#ffffff1f;--re-on:#fff;--re-on-ink:var(--tMid,#6155d5)}
+#amt#amt [data-wallpaper$="-day"] .line:not(.self) .react{--re:color-mix(in srgb,var(--tMid) 10%,transparent);--re-ink:var(--tMid)}
+#amt#amt .room :is(.out .react,.react.wasOut){--re:var(--tBubble,#262930);--re-ink:var(--tInk,#fff);--re-on:var(--tMid,#6155d5);--re-on-ink:#fff}
+#amt#amt [data-wallpaper$="-day"] :is(.out .react,.react.wasOut){--re-ink:var(--tMid)}
+/* Выбранная заливается кругом от значка. */
+#amt .rePlate{position:absolute;inset:0;z-index:-1;border-radius:15px;overflow:hidden;background:var(--re)}
+#amt .rePlate::after{content:"";position:absolute;inset:0;background:var(--re-on);clip-path:circle(0 at 21px 50%);transition:clip-path .15s linear}
+#amt .mine>.rePlate::after{clip-path:circle(150% at 21px 50%)}
+#amt#amt .react>.reactionIcon{display:grid;place-items:center;flex:none;width:20px;height:20px;font-size:17px;line-height:1;letter-spacing:0;white-space:nowrap}
+#amt#amt .react b{position:relative;display:block;margin:0 -1px 0 5px;padding:0;font-size:11px;font-weight:500;line-height:14px;font-variant-numeric:tabular-nums}
+#amt .react b>i{display:block;font-style:normal;left:0;top:0}
+#amt#amt .react .ava{position:relative;z-index:3;margin-left:4px;font-size:10px;box-shadow:none}
+/* Каждое следующее лицо — под прежним, и вокруг того вырезан зазор. */
+#amt#amt .react .ava~.ava{
+ z-index:2;margin-left:-10px;box-shadow:none;
+ -webkit-mask-image:radial-gradient(circle at -2px 50%,transparent 13.4px,#000 14px);mask-image:radial-gradient(circle at -2px 50%,transparent 13.4px,#000 14px)
+}
+#amt#amt .react .ava~.ava~.ava{z-index:1;margin-right:-2px}
+#amt#amt .react.gone{position:absolute;margin:0;pointer-events:none}
+
+/* Снимок без подписи и кружок: реакции под ними, у своих — от правого края. */
+#amt#amt .line>.bub.moodOut{margin-bottom:var(--hang,34px)}
+#amt#amt .line>.bub.moodOut::before{content:none}
+#amt#amt .line.tail:not(.self)>.bub.snap.moodOut{--d:8px}
+#amt#amt .line.tail.self>.bub.snap.moodOut{--c:8px}
+#amt#amt .bub>.messageMeta.out{position:absolute;left:0;right:0;top:calc(100% + 4px);margin:0}
+#amt#amt .self .messageMeta.out{flex-direction:row-reverse}
+
+/* Пузырь подрастает: вместо своего фона у него окна с углами. */
+#amt#amt#amt .bub.growing{isolation:isolate;background:transparent!important}
+#amt#amt#amt .bub.growing::before{background-color:var(--skin)}
+#amt .reSkin{position:absolute;bottom:0;z-index:-1;overflow:hidden;pointer-events:none}
+#amt .reSkin i{position:absolute;inset:0;overflow:hidden}
+
+#amt .reToken{position:absolute;z-index:80;inset:auto;width:0;height:0;margin:0;padding:0;border:0;overflow:visible;background:none;pointer-events:none}
+#amt .reToken[popover]{position:fixed}
+#amt .reToken>i{position:absolute;left:0;top:0;translate:-50% -50%;font-style:normal;line-height:1;letter-spacing:0;white-space:nowrap}
+#amt .reToken>i:first-child{font-size:30px}
+#amt .reToken>i:last-child{font-size:17px}
+#amt .line.lit{z-index:2}
+#amt .reBurst{position:absolute;z-index:4;width:0;height:0;pointer-events:none}

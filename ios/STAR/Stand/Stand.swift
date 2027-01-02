@@ -50,7 +50,7 @@ final class Stand {
         silence = StandSilence(Self.text("silence") == nil ? nil : SilentTrack(later: later))
         var phone = Phone(vault: vault, carry: Server.network, line: WebLine.init, reach: reach, later: later, haptics: haptics,
                           centre: centre, silence: silence, refresh: refresh, ask: {}, memory: memory, store: { .nonPersistent() },
-                          outside: { _ in }, paste: { nil }, offer: { _, _ in }, gallery: gallery, studio: .stand, calls: Assembly.calls)
+                          outside: { _ in }, paste: { nil }, offer: { _, _, _ in }, gallery: gallery, studio: .stand, calls: Assembly.calls)
         var asked: () -> Void = {}
         phone.ask = { asked() }
         let store = keep.map { WKWebsiteDataStore(forIdentifier: Self.id($0)) } ?? .nonPersistent()
@@ -60,7 +60,10 @@ final class Stand {
         phone.outside = { open($0) }
         phone.paste = { paste() }
         var take: (URL) -> Void = { _ in }
-        phone.offer = { file, _ in take(file) }
+        phone.offer = { files, words, screen in
+            files.forEach(take)
+            Documents.sheet(files, words, screen)
+        }
         shell = Shell(phone)
         open = { [weak self] in self?.opened.append($0.absoluteString) }
         paste = { [weak self] in self?.clipboard }
@@ -174,13 +177,20 @@ final class Stand {
 
     /// Нажать родную кнопку по её словам.
     private func tap(_ text: String) -> Bool {
-        func find(_ view: UIView) -> UIButton? {
+        func find(_ view: UIView) -> UIView? {
             if view.isHidden || view.alpha < 0.05 { return nil }
-            if let button = view as? UIButton, button.configuration?.title == text, button.isUserInteractionEnabled { return button }
+            if let key = view as? UIControl, key.isUserInteractionEnabled, [(key as? UIButton)?.configuration?.title, key.accessibilityLabel].contains(text) { return key }
+            if view is UITableViewCell, view.accessibilityLabel == text { return view }
             return view.subviews.lazy.compactMap(find).first
         }
-        guard let button = find(shell.root.view) else { return false }
-        button.sendActions(for: .touchUpInside)
+        switch find(shell.root.top.view) ?? find(shell.root.view) {
+        case let key as UIControl: key.sendActions(for: .touchUpInside)
+        case let row as UITableViewCell:
+            guard let list = sequence(first: row as UIView, next: \.superview).lazy.compactMap({ $0 as? UITableView }).first,
+                  let path = list.indexPath(for: row) else { return false }
+            list.delegate?.tableView?(list, didSelectRowAt: path)
+        default: return false
+        }
         return true
     }
 

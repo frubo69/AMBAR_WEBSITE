@@ -144,6 +144,13 @@ struct SeatTests {
         #expect(seat.row == CGRect(x: 66, y: 862, width: 308, height: 46))    // над ней — ответ на сообщение
     }
 
+    @Test func `строка у поля своя: выше кнопки, и низ у них разный`() {
+        var seat = Seat(key: CGRect(x: 354, y: 844, width: 40, height: 40), field: CGRect(x: 72, y: 790, width: 276, height: 94))
+        #expect(seat.row == CGRect(x: 72, y: 844, width: 276, height: 40))   // прежняя страница высоту не называет
+        seat.high = 42
+        #expect(seat.row == CGRect(x: 72, y: 842, width: 276, height: 42))
+    }
+
     @Test func `круг — чуть выше середины того, что видно, и не меньше, чем в телеграме`() {
         let size = CGSize(width: 440, height: 956)
         let whole = RoundView.circle(in: size, top: 62, keyboard: 0, floor: 862)
@@ -287,7 +294,10 @@ struct CutTests {
 
 final class TestTouch: UITouch {
     var place = CGPoint(x: 405, y: 885), time = 0.0
+    /// Чьи жесты слушают это касание.
+    var around: [UIGestureRecognizer] = []
     override var timestamp: TimeInterval { time }
+    override var gestureRecognizers: [UIGestureRecognizer]? { around }
     override func location(in view: UIView?) -> CGPoint { place }
 }
 
@@ -361,11 +371,12 @@ struct RecorderTests {
         await begin()
         let id = try send(), sent = try #require(host.told.last)
         #expect(host.words == ["on", "sent"] && host.felt.last == .selection && recorder.step == .idle && recorder.isBusy)
-        #expect(abs(try #require(sent["seconds"].double) - 1) < 0.06 && sent["bars"].array?.count == 40 && sent["shot"].isNull && sent["from"]["w"].double != nil)
+        #expect(abs(try #require(sent["seconds"].double) - 1) < 0.06 && sent["bars"].array?.count == 100 && sent["shot"].isNull && sent["from"]["w"].double != nil)
         #expect(sent["bars"].array?.first?.double == 1)
         try await offered(id)
         #expect(ear.log == ["микрофон", "тишина"] && box.log == ["вернул"])
-        #expect(recorder.mail.file(id)?.lastPathComponent == "\(id).m4a")      // по имени страница и узнаёт, чей он
+        // По имени страница и узнаёт, чей он. Расширения нет: рисовать такому значок веб-вью не станет.
+        #expect(recorder.mail.file(id)?.lastPathComponent == "\(id)")
         recorder.mail.took(id)
         #expect(!recorder.isBusy && recorder.mail.file(id) == nil)
     }
@@ -751,8 +762,8 @@ struct RecordWordsTests {
 
     @Test func `углы экрана и слова, которые приложение знает`() {
         let new = Bridge.script(telegram: false, attach: true), old = Bridge.script(telegram: false, attach: false)
-        #expect(new.contains("'kb', 'slide', 'rise', 'keys', 'attach', 'record']") && new.contains("corner: \(Bridge.corner)"))
-        #expect(old.contains("'keys']") && !old.contains("'record'"))
+        #expect(new.contains("'rise', 'keys', 'trip', 'grab', 'bundle', 'foot', 'attach', 'files', 'record']") && new.contains("corner: \(Bridge.corner)"))
+        #expect(old.contains("'bundle', 'foot']") && !old.contains("'record'"))
     }
 
     @Test func `кадр камеры — середина квадратом, а мутный по нему уже не разглядеть`() throws {

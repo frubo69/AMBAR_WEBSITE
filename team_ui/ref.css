@@ -1,0 +1,23 @@
+/* ── плашка над полем: ответ, правка, пересылка, вложение ──
+   Места и размеры — телеграма на айфоне: высота 52, черта от 8 до 46, слова с 22 кеглем 14; снимок — 35 между чертой и словами. */
+#amt .refLine{--ref:#609cff}
+#amt [data-wallpaper$="-day"] .refLine{--ref:#0088ff}
+#amt#amt .compose .refSpace{margin:-10px -2px 10px -13px;transition:margin-right .4s var(--calm)}
+#amt#amt .compose.isFull .refSpace{margin-right:-48px}   /* до конца стекла, а оно с текстом длиннее */
+#amt#amt .write .ref:not([hidden]){gap:0;padding:0}
+#amt#amt .refLine{height:52px;gap:0}
+#amt#amt .refSource{justify-content:flex-start;gap:1px;height:52px;min-height:0;min-width:0;padding:10px 0 0 22px;font-size:14px;line-height:17px;letter-spacing:normal}
+#amt#amt .refSource::before{inset:8px auto 6px 12px;width:2px;border-radius:1px;background:var(--ref)}
+#amt#amt .refSource strong{font-weight:500;color:var(--ref)}
+#amt#amt .refSource.isQuiet{color:#ffffff7a}
+#amt#amt [data-wallpaper$="-day"] .refSource.isQuiet{color:#00000066}
+#amt#amt .refSource:has(>.refPic){padding-left:66px}
+#amt .refPic{position:absolute;left:21px;top:9px;width:35px;height:35px;border-radius:2px;overflow:hidden;background:#8e8e931f}
+#amt .refPic.isRound{border-radius:50%}
+#amt .refPic canvas{display:block;width:100%;height:100%}
+#amt#amt .compose .refClose{flex:none;width:44px;height:44px;color:#ffffff80}
+#amt#amt [data-wallpaper$="-day"] .refClose{color:#00000080}
+#amt#amt .refClose::before{content:none}
+#amt .refClose svg{width:20px;height:20px;stroke-width:2.4}
+#amt#amt .refLine:has(.refPhotos){height:auto}
+#amt#amt .refLine:has(.refPhotos) .refSource{height:auto;padding-bottom:8px}

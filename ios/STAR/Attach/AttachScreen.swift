@@ -3,29 +3,48 @@ import Photos
 import PhotosUI
 import UIKit
 import UniformTypeIdentifiers
+import VisionKit
 
 /// Шторка со скрепки: камера, медиатека, файлы. Вырастает из скрепки и в неё же уходит.
 @available(iOS 18.4, *)
 final class AttachScreen: UIViewController {
-    /// Ответ ровно один: файлы — отправить, nil — закрыли. Подпись отдаём и тогда: набранное не пропадает.
-    var onDone: ([URL]?, String) -> Void = { _, _ in }
+    /// Ответ ровно один: что послать. Закрыли — пусто, но набранное отдаём и тогда.
+    var onDone: (Parcel) -> Void = { _ in }
 
     private let clip: Clip
     /// Нет — камера занята звонком.
     private let lens: (any Lens)?
     private let shelf: Shelf
-    private let basket = Basket()
+    private var basket = Basket()
     private var album = Shelf.Album.empty
     private var access: Shelf.Access
     /// Следим за медиатекой, только когда нас в неё пустили: сама просьба следить уже задаёт человеку вопрос.
     private var isWatching = false
 
+    private enum Tab: Int { case gallery, files, audio }
+    private var shown = Tab.gallery
+    /// Снимки открыты с вкладки «Файл»: уходят файлами, как есть.
+    private var isPaper = false
+    private var pages: [Tab: PaperPage] = [:]
+    /// Открытая страница файлов; нет — на экране снимки.
+    private var page: PaperPage? { isPaper ? nil : pages[shown] }
+    /// Всё, что бывает под шапкой.
+    private var sides: [UIView] { [hall] + Array(pages.values) }
+    /// Что сейчас листают.
+    private var sheet: UIScrollView { page?.list ?? grid }
+
     private let dim = UIView(), card = UIView(), inner = UIView(), pane = UIView()
+    /// Снимки или то, что вместо них, пока доступа нет.
+    private let hall = UIView()
     private let layout = AttachLayout()
     private(set) lazy var grid = UICollectionView(frame: .zero, collectionViewLayout: layout)
-    private lazy var head = AttachTop(onClose: { [weak self] in self?.close() }, onMore: { [weak self] in self?.widen() })
+    private lazy var head = AttachTop(onClose: { [weak self] in self?.back() }, onMore: { [weak self] in self?.widen() }, onFind: { [weak self] in self?.seek(true) })
     private let tabs = AttachTabs([("Галерея", "photo.fill.on.rectangle.fill"), ("Файл", "doc.fill"), ("Аудио", "play.circle.fill")])
-    private let note = NoteField(), send = SendKey()
+    private let note = NoteField(.card), send = SendKey()
+    /// Стекло внизу одно: вкладки уходят — оно сжимается в строку подписи.
+    private let bar = Glass.pane()
+    private var isChosen = false
+    private lazy var finder = SeekField { [weak self] in self?.seek(false) }
     private let blank = BlankShelf()
 
     private var berth = Berth(size: CGSize(width: 1, height: 1), safe: .zero)
@@ -44,7 +63,7 @@ final class AttachScreen: UIViewController {
 
     private struct Grip {
         var last = 0.0
-        var isInGrid: Bool
+        var isInList: Bool
         var hasMoved = false
     }
 
@@ -83,6 +102,8 @@ final class AttachScreen: UIViewController {
         inner.backgroundColor = Glass.sheet
         pane.layer.anchorPoint = .zero
 
+        // Непрозрачный: под ним стоит страница, которая его сменит.
+        hall.backgroundColor = Glass.sheet
         grid.backgroundColor = .clear
         grid.dataSource = self
         grid.delegate = self
@@ -99,17 +120,20 @@ final class AttachScreen: UIViewController {
         note.onGrow = { [weak self] in self?.regrow() }
         note.onFocus = { [weak self] in if $0 { self?.settle(at: self?.berth.full ?? 0, speed: 0) } }
         send.addAction(UIAction { [weak self] _ in self?.sendChosen() }, for: .touchUpInside)
+        head.tally.addAction(UIAction { [weak self] _ in self?.showChosen() }, for: .touchUpInside)
         blank.onOpen = { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
         blank.onPick = { [weak self] in self?.pickOutside() }
         blank.isHidden = true
-        note.alpha = 0
-        send.alpha = 0
+        finder.onChange = { [weak self] in self?.page?.query = $0 }
+        for part in [note, send, finder] { part.alpha = 0 }
+        lean()
 
         view.addSubview(dim)
         view.addSubview(card)
         card.addSubview(inner)
         inner.addSubview(pane)
-        for part in [grid, blank, head, tabs, note, send] { pane.addSubview(part) }
+        for part in [grid, blank] { hall.addSubview(part) }
+        for part in [hall, head, bar, tabs, note, send, finder] { pane.addSubview(part) }
 
         let pull = UIPanGestureRecognizer(target: self, action: #selector(pulled))
         pull.delegate = self
@@ -123,6 +147,7 @@ final class AttachScreen: UIViewController {
             self?.camera?.show(sight)
             self?.showLive(sight != nil)
         }
+        clip.papers.onChange = { [weak self] in self?.showPapers() }
     }
 
     isolated deinit { if isWatching { shelf.source.watch(self, false) } }
@@ -147,11 +172,17 @@ final class AttachScreen: UIViewController {
         photo?.frame = view.bounds
         camera?.frame = view.bounds
         pane.bounds = CGRect(x: 0, y: 0, width: new.size.width, height: new.size.height - new.full)
-        grid.frame = pane.bounds
-        blank.frame = pane.bounds
+        for part in sides + [grid, blank] { part.frame = pane.bounds }
         head.put(0, 0, new.size.width, AttachTop.height)
-        grid.contentInset.bottom = AttachTabs.height + 26 + max(0, view.safeAreaInsets.bottom - 14)
+        foot()
         if !isLeaving { place(isFull ? new.full : new.half) }
+    }
+
+    /// Сколько снизу занято: последнее должно вставать над вкладками, а при поиске — над клавиатурой.
+    private func foot() {
+        let low = AttachTabs.height + 26 + max(0, view.safeAreaInsets.bottom - 14)
+        grid.contentInset.bottom = low
+        for page in pages.values { page.list.contentInset.bottom = max(low, keyboard > 0 ? keyboard + SeekField.height + 24 : 0) }
     }
 
     /// Поставить шторку верхним краем на эту высоту.
@@ -170,12 +201,26 @@ final class AttachScreen: UIViewController {
 
     /// Низ шторки: панель вкладок или подпись с кнопкой. Стоит у нижнего края того, что видно.
     private func dock(_ height: Double) {
-        let width = berth.size.width
-        let low = keyboard > 0 ? height - keyboard - 8 : height - 18 - (edge <= berth.full + 1 ? max(0, view.safeAreaInsets.bottom - 18) * 0.35 : 0)
-        tabs.put(17, low - AttachTabs.height, width - 34, AttachTabs.height)
-        let key = 44.0
-        note.put(16, low - max(note.height, NoteField.low) - 9, width - 32 - key - 8, max(note.height, NoteField.low))
-        send.put(width - 16 - key, low - key - 6.5, key, key)
+        let width = berth.size.width, isTyping = keyboard > 0
+        let low = isTyping ? height - keyboard - 8 : height - 18 - (edge <= berth.full + 1 ? max(0, view.safeAreaInsets.bottom - 18) * 0.35 : 0)
+        let side = isTyping ? 16.0 : 28
+        let wide = CGRect(x: 17, y: low - AttachTabs.height, width: width - 34, height: AttachTabs.height)
+        let line = CGRect(x: side, y: low - (isTyping ? 0 : 6) - note.height, width: width - side * 2, height: note.height)
+        tabs.seat(wide)
+        bar.frame = isChosen ? line : wide
+        note.seat(line)
+        send.seat(CGRect(x: line.maxX - 43, y: line.maxY - 37, width: 40, height: 34))
+        finder.put(16, low - SeekField.height - 9, width - 32, SeekField.height)
+    }
+
+    /// Вид низа: вкладки — или подпись с кнопкой, которые выезжают из-под них.
+    private func lean() {
+        let drop = AttachTabs.height - 41
+        tabs.transform = isChosen ? CGAffineTransform(scaleX: 0.85, y: 0.85) : .identity
+        note.transform = isChosen ? .identity : CGAffineTransform(translationX: 6, y: drop)
+        send.transform = isChosen ? .identity : CGAffineTransform(translationX: 0, y: drop).scaledBy(x: 0.01, y: 0.01)
+        send.fly(isChosen)
+        Glass.round(bar, most: isChosen ? 20 : nil)
     }
 
     /// Скрепка — в точках этого экрана.
@@ -261,7 +306,7 @@ final class AttachScreen: UIViewController {
         let words = note.words
         basket.items.forEach { $0.forget() }
         // Странице говорим сразу: поле и скрепка нужны ей к концу движения, а не после него.
-        onDone(nil, words)
+        onDone(Parcel(text: words))
         leave {}
     }
 
@@ -330,15 +375,15 @@ final class AttachScreen: UIViewController {
                 for layer in [card.layer, inner.layer, pane.layer] { layer.removeAllAnimations() }
                 place(now.frame.minY)
             }
-            grip = Grip(last: shift, isInGrid: grid.frame.contains(pan.location(in: pane)) && pan.location(in: pane).y > AttachTop.height)
+            grip = Grip(last: shift, isInList: pane.bounds.contains(pan.location(in: pane)) && pan.location(in: pane).y > AttachTop.height)
         case .changed:
             guard var grip else { return }
             let step = shift - grip.last
             grip.last = shift
-            let isAtTop = grid.contentOffset.y <= -grid.contentInset.top + 0.5
-            if !grip.isInGrid || (step < 0 ? edge > berth.full : isAtTop) {
+            let isAtTop = sheet.contentOffset.y <= -sheet.contentInset.top + 0.5
+            if !grip.isInList || (step < 0 ? edge > berth.full : isAtTop) {
                 grip.hasMoved = true
-                pin = grid.contentOffset.y
+                pin = sheet.contentOffset.y
                 place(max(berth.full, edge + step))
                 if keyboard > 0, step > 2 { view.endEditing(true) }
             } else if step != 0 { pin = nil }
@@ -376,6 +421,7 @@ final class AttachScreen: UIViewController {
         let curve = info[UIResponder.keyboardAnimationCurveUserInfoKey] as? UInt ?? 7
         UIView.animate(withDuration: time, delay: 0, options: [.init(rawValue: curve << 16), .beginFromCurrentState, .allowUserInteraction]) {
             self.photo?.keyboard = new
+            self.foot()
             if !self.isLeaving { self.dock(self.card.bounds.height / max(0.01, self.pane.transform.a)) }
         }
     }
@@ -477,28 +523,177 @@ final class AttachScreen: UIViewController {
             if let look = basket.known(asset)?.look { cell.picture.image = look }
         }
         photo?.refresh()
-        send.count(basket.items.count)
-        let has = !basket.items.isEmpty
-        guard has != (note.alpha > 0.5) else { return }
+        picked(basket.items.count)
+    }
+
+    /// Выбрано столько-то: вместо вкладок — подпись и «Отправить».
+    private func picked(_ count: Int) {
+        head.tally.count(count)
+        let has = count > 0
+        guard has != isChosen else { return }
+        isChosen = has
         if !has { view.endEditing(true) }
         tabs.isUserInteractionEnabled = !has
-        UIView.animate(springDuration: 0.32, bounce: 0.12, options: [.beginFromCurrentState, .allowUserInteraction]) {
-            self.tabs.alpha = has ? 0 : 1
-            self.tabs.transform = has ? CGAffineTransform(scaleX: 0.94, y: 0.94) : .identity
-            for part in [self.note, self.send] as [UIView] {
-                part.alpha = has ? 1 : 0
-                part.transform = has ? .identity : CGAffineTransform(scaleX: 0.9, y: 0.9)
-            }
+        // Встречные превращения система перемножает, и сжатое до точки на миг раздулось бы в разы: прежнее обрываем.
+        for part in [tabs, note, send] as [UIView] { part.layer.freeze() }
+        // Ход и времена — телеграма: стекло переливается 0,4 с, вкладки гаснут сразу, подпись проступает дольше.
+        let move = UIViewPropertyAnimator(duration: 0.4, controlPoint1: CGPoint(x: 0.38, y: 0.7), controlPoint2: CGPoint(x: 0.125, y: 1)) {
+            self.dock(self.card.bounds.height / max(0.01, self.pane.transform.a))
+            self.lean()
+            self.crown()
+        }
+        move.startAnimation()
+        for (part, time, alpha) in [(tabs, has ? 0.1 : 0.25, has ? 0.0 : 1), (note, 0.25, has ? 1 : 0), (send, 0.2, has ? 1 : 0)] as [(UIView, Double, Double)] {
+            UIView.animate(withDuration: time, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState, .allowUserInteraction]) { part.alpha = alpha }
         }
     }
 
-    private func chose(_ tab: Int) {
-        guard tab > 0 else { return }
+    /// Нажали на число выбранных — смотрят только их.
+    private func showChosen() {
+        guard page == nil, let first = basket.items.first else { return }
+        clip.feel(.light)
+        view.endEditing(true)
+        let cell = spotted(first).flatMap { grid.cellForItem(at: IndexPath(item: $0 + 1, section: 0)) as? PhotoCell }
+        open(.chosen(basket.items), at: 0, from: cell.map { ($0.convert($0.bounds, to: view), $0.picture.image) })
+        cell?.picture.isHidden = true
+    }
+
+    private func spotted(_ item: Item) -> Int? { item.asset.flatMap { album.index(of: $0) } }
+
+    // MARK: - вкладки
+
+    /// Второй раз на ту же вкладку — наверх и во весь рост, как в телеграме.
+    private func chose(_ index: Int) {
+        guard let new = Tab(rawValue: index), isOpen, !isLeaving else { return }
         clip.feel(.selection)
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: tab == 1 ? [.item] : [.audio], asCopy: true)
-        picker.allowsMultipleSelection = true
-        picker.delegate = self
-        present(picker, animated: true)
+        guard new != shown || isPaper else {
+            sheet.setContentOffset(CGPoint(x: 0, y: -sheet.contentInset.top), animated: true)
+            return settle(at: berth.full, speed: 0)
+        }
+        turn(new)
+    }
+
+    /// Прежнее содержимое тает над новым, а карточка чуть приседает. Времена — телеграма.
+    private func turn(_ new: Tab, isPaper: Bool = false) {
+        if isPaper != self.isPaper {
+            basket.items.forEach { $0.forget() }
+            basket = Basket(isPaper: isPaper)
+            chosenChanged()
+        }
+        (shown, self.isPaper) = (new, isPaper)
+        let next: UIView = new == .gallery || isPaper ? hall : paper(new)
+        let others = sides.filter { $0 !== next }
+        // Ещё тает с прошлого раза — проступает обратно, где была.
+        let isBack = !next.isHidden
+        if !isBack {
+            next.alpha = 1
+            next.isHidden = false
+            pane.insertSubview(next, at: 0)
+        }
+        if next === hall { lens?.start() }
+        tabs.choose(new.rawValue, animated: true)
+        UIView.animate(withDuration: 0.23, delay: 0, options: [.curveEaseInOut, .allowUserInteraction, .beginFromCurrentState]) {
+            next.alpha = 1
+            if !isBack { others.forEach { $0.alpha = 0 } }
+            self.crown()
+        } completion: { [weak self] _ in
+            guard let self, (page ?? hall) === next else { return }
+            others.forEach { $0.isHidden = true }
+            if next !== hall, photo == nil, camera == nil { lens?.stop() }
+        }
+        nod()
+    }
+
+    /// Шапка — по тому, что открыто.
+    private func crown() {
+        head.turn(page?.title, isBack: isPaper, canFind: page.map { $0.canSeek && $0.query == nil && $0.marked.isEmpty } ?? false)
+        head.tally.isUserInteractionEnabled = page == nil
+        head.isOver = sheet.contentOffset.y > -sheet.contentInset.top + 1
+    }
+
+    /// Карточка уходит на десять точек вниз и возвращается пружиной. Вкладки стоят.
+    private func nod() {
+        let back = Spring(speed: 44, calm: 0.52), scale = max(0.01, pane.transform.a)
+        for (layer, depth) in [(card.layer, 10.0), (tabs.layer, -10 / scale), (bar.layer, -10 / scale)] {
+            let now = layer.animation(forKey: "nod") == nil ? 0 : (layer.presentation()?.position.y ?? layer.position.y) - layer.position.y
+            let down = CABasicAnimation(keyPath: "position.y"), up = back.move("position.y", depth, 0), both = CAAnimationGroup()
+            (down.fromValue, down.toValue, down.duration, down.timingFunction) = (now, depth, 0.2, CAMediaTimingFunction(name: .default))
+            for part in [down, up] { part.isAdditive = true }
+            up.beginTime = 0.2
+            both.animations = [down, up]
+            both.duration = 0.2 + up.duration
+            both.preferredFrameRateRange = .fast
+            layer.add(both, forKey: "nod")
+        }
+    }
+
+    private func paper(_ tab: Tab) -> PaperPage {
+        if let page = pages[tab] { return page }
+        let page = tab == .audio ? PaperPage("Аудио", [.files], header: "Ваши чаты", isMusic: true)
+            : PaperPage("Файл", PaperPage.Way.allCases.filter { $0 != .scan || Scan.isPossible }, header: "Недавно отправленные")
+        page.frame = pane.bounds
+        page.scroller = self
+        page.onWay = { [weak self] in self?.go($0) }
+        page.onSend = { [weak self] in self?.deliver(Parcel(again: [$0.id], isBare: true)) }
+        page.onMark = { [weak self] in self?.marked($0) }
+        page.isHidden = true
+        pages[tab] = page
+        showPapers()
+        foot()
+        return page
+    }
+
+    private func showPapers() {
+        pages[.files]?.show(clip.papers.sent)
+        pages[.audio]?.show(clip.papers.music)
+        if let page, page.canSeek, head.find.alpha == 0, page.query == nil { UIView.animate(withDuration: 0.2) { self.crown() } }
+    }
+
+    private func marked(_ count: Int?) {
+        guard let count else {
+            clip.feel(.error)
+            return send.shake()
+        }
+        clip.feel(.selection)
+        picked(count)
+    }
+
+    private func go(_ way: PaperPage.Way) {
+        clip.feel(.light)
+        switch way {
+        case .photos: turn(shown, isPaper: true)
+        case .files:
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: shown == .audio ? [.audio] : [.item], asCopy: true)
+            picker.allowsMultipleSelection = true
+            picker.delegate = self
+            present(picker, animated: true)
+        case .scan:
+            guard lens != nil else { return AVAccess.busy(over: self) }
+            let scan = Scan { [weak self] file in
+                file.map { self?.deliver(Parcel(files: [$0], isPaper: true, isBare: true)) }
+            }
+            scan.open(over: self)
+        }
+    }
+
+    /// Крестик: из снимков, открытых с вкладки «Файл», — на шаг назад, к ней.
+    private func back() { isPaper ? turn(shown) : close() }
+
+    private func seek(_ isOn: Bool) {
+        guard let page, (page.query != nil) != isOn else { return }
+        clip.feel(.light)
+        finder.text.text = ""
+        finder.hint(shown == .audio ? "Поиск" : "Поиск по отправленным файлам")
+        page.query = isOn ? "" : nil
+        page.list.contentOffset.y = -page.list.contentInset.top
+        if isOn { finder.text.becomeFirstResponder() } else { view.endEditing(true) }
+        tabs.isUserInteractionEnabled = !isOn
+        if isOn { settle(at: berth.full, speed: 0) }
+        UIView.animate(springDuration: 0.4, bounce: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
+            self.finder.alpha = isOn ? 1 : 0
+            for part in [self.tabs, self.bar] { part.alpha = isOn ? 0 : 1 }
+            self.crown()
+        }
     }
 
     /// Доступа к фото нет — остаётся системная медиатека: ей разрешение не нужно.
@@ -515,7 +710,9 @@ final class AttachScreen: UIViewController {
 
     // MARK: - отправка
 
-    private func sendChosen() { send(basket.items) }
+    private func sendChosen() {
+        if let page { deliver(Parcel(again: page.marked)) } else { send(basket.items) }
+    }
 
     /// Файлы готовились, пока человек выбирал. Не успели — кнопка крутится, а крестик отменяет.
     func send(_ items: [Item]) {
@@ -533,7 +730,7 @@ final class AttachScreen: UIViewController {
             sending = nil
             spin(false)
             guard files.count == items.count else { return missing() }
-            deliver(files)
+            deliver(Parcel(files: files, isPaper: isPaper))
         }
     }
 
@@ -556,8 +753,11 @@ final class AttachScreen: UIViewController {
         present(box, animated: true)
     }
 
-    private func deliver(_ files: [URL]) {
-        onDone(files, note.words)
+    private func deliver(_ parcel: Parcel) {
+        guard !isLeaving else { return }
+        var parcel = parcel
+        parcel.text = note.words
+        onDone(parcel)
         let cover: UIView? = photo ?? camera
         photo?.isUserInteractionEnabled = false
         UIView.animate(withDuration: 0.18, delay: 0, options: .curveEaseOut) { cover?.alpha = 0 }
@@ -602,44 +802,56 @@ final class AttachScreen: UIViewController {
     }
 
     private func show(shot: URL, isFilm: Bool) {
-        let item = Item(shot: shot, isFilm: isFilm)
+        let item = Item(shot: shot, isFilm: isFilm, isPaper: isPaper)
         Task {
             let look = isFilm ? await Develop.frame(shot) : await Develop.open(shot, side: Develop.screen)
             guard let camera, !isLeaving, let look else { return }
             item.poster = UIImage(cgImage: look)
-            open([item], at: 0, from: (camera.stage.frame, item.poster))
+            open(.shot(item), at: 0, from: (camera.stage.frame, item.poster))
         }
     }
 
     private func openPhoto(_ index: Int, _ cell: PhotoCell) {
         clip.feel(.light)
         view.endEditing(true)
-        open(nil, at: index, from: (cell.convert(cell.bounds, to: view), cell.picture.image))
+        open(.album, at: index, from: (cell.convert(cell.bounds, to: view), cell.picture.image))
         cell.picture.isHidden = true
     }
 
-    /// Просмотр: альбом с нужного места или только что снятое.
-    private func open(_ shots: [Item]?, at index: Int, from: (CGRect, UIImage?)) {
+    /// Что листают в просмотре: альбом с нужного места, выбранное из него или только что снятое.
+    private enum Show { case album, chosen([Item]), shot(Item) }
+
+    private func open(_ what: Show, at index: Int, from: (CGRect, UIImage?)?) {
         guard photo == nil else { return }
         let album = album
+        let shots: [Item]?, shot: Item?
+        switch what {
+        case .album: (shots, shot) = (nil, nil)
+        case .chosen(let items): (shots, shot) = (items, nil)
+        case .shot(let item): (shots, shot) = ([item], item)
+        }
         let feed = PhotoView.Feed(
             count: shots?.count ?? album.count,
             item: { [basket] in shots?[$0] ?? basket.item(album[$0]) },
             order: { [basket] in basket.order($0.id) },
             toggle: { [weak self] in self?.toggle($0) },
-            chosen: { [basket] in basket.items.isEmpty ? 0 : basket.items.count + (shots?.count ?? 0) },
-            isLone: shots != nil)
+            chosen: { [basket] in basket.items.isEmpty ? 0 : basket.items.count + (shot == nil ? 0 : 1) },
+            isLone: shot != nil)
         let photo = PhotoView(feed, shelf: shelf, words: note.words, feel: clip.feel)
         photo.frame = view.bounds
         photo.safe = view.safeAreaInsets
-        photo.place = { [weak self] index in shots == nil ? self?.spot(of: index) : self?.camera?.stage.frame }
+        photo.place = { [weak self] index in
+            guard let self else { return nil }
+            if shot != nil { return camera?.stage.frame }
+            return (shots.map { spotted($0[index]) } ?? index).flatMap { self.spot(of: $0) }
+        }
         photo.onTouch = { [weak self] in self?.hold() }
         photo.onEdit = { [weak self] in self?.chosenChanged() }
         photo.onSend = { [weak self] item, words in
             guard let self else { return }
             note.words = words
             // Снятое уходит вместе с тем, что уже выбрано.
-            send(basket.items + (shots ?? (basket.items.isEmpty ? [item] : [])))
+            send(basket.items + (shot != nil || basket.items.isEmpty ? [item] : []))
         }
         photo.onGone = { [weak self] words in
             self?.note.words = words
@@ -704,18 +916,19 @@ extension AttachScreen: UICollectionViewDataSource, UICollectionViewDelegate, UI
     }
 
     func scrollViewDidScroll(_ scroll: UIScrollView) {
-        let rest = -grid.contentInset.top
-        if let pin, grid.contentOffset.y != pin { grid.contentOffset.y = pin }
-        else if grid.contentOffset.y < rest { grid.contentOffset.y = rest }     // тянут вниз — едет шторка, а не сетка
-        head.isOver = grid.contentOffset.y > rest + 1
-        preheat()
+        guard scroll === sheet else { return }
+        let rest = -scroll.contentInset.top
+        if let pin, scroll.contentOffset.y != pin { scroll.contentOffset.y = pin }
+        else if scroll.contentOffset.y < rest { scroll.contentOffset.y = rest }     // тянут вниз — едет шторка, а не список
+        head.isOver = scroll.contentOffset.y > rest + 1
+        if scroll === grid { preheat() }
     }
 
     func scrollViewWillEndDragging(_ scroll: UIScrollView, withVelocity velocity: CGPoint, targetContentOffset: UnsafeMutablePointer<CGPoint>) {
         if let pin { targetContentOffset.pointee.y = pin }
     }
 
-    func gestureRecognizer(_ one: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { other === grid.panGestureRecognizer }
+    func gestureRecognizer(_ one: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { other === sheet.panGestureRecognizer }
 
     func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
         guard let pan = gesture as? UIPanGestureRecognizer else { return true }
@@ -739,20 +952,21 @@ extension AttachScreen: UIDocumentPickerDelegate, PHPickerViewControllerDelegate
     func documentPicker(_ picker: UIDocumentPickerViewController, didPickDocumentsAt files: [URL]) {
         guard !files.isEmpty, !isLeaving else { return }
         // Копии система кладёт в свою папку и не убирает: переносим к остальным.
-        deliver(files.map { file in
+        let own = files.map { file in
             let place = Documents.place(file.lastPathComponent)
             return (try? FileManager.default.moveItem(at: file, to: place)) == nil ? file : place
-        })
+        }
+        deliver(Parcel(files: own, isPaper: true, isBare: true))
     }
 
     func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
         picker.dismiss(animated: true)
         guard !results.isEmpty, sending == nil else { return }
         sending = Task {
-            let files = await PhoneGallery.take(results.map(\.itemProvider))
+            let files = await PhoneGallery.take(results.map(\.itemProvider), asIs: isPaper)
             sending = nil
             guard !Task.isCancelled else { return }
-            files.count == results.count ? deliver(files) : missing()
+            files.count == results.count ? deliver(Parcel(files: files, isPaper: isPaper)) : missing()
         }
     }
 }

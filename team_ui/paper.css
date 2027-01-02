@@ -1,0 +1,99 @@
+/* AMBAR · файлы рядами (paper.js): карточка человека и карточка группы. Размеры ряда и значка — как на странице «Файл» у скрепки
+   (ios/STAR/Attach/PaperPage.swift, Papers.swift): ряд 64,5, значок 40 с загнутым углом, текст с 65-й точки. */
+#amt .paperList{position:relative;border-radius:22px;background:var(--surface);overflow:hidden}
+#amt .personLibrary .shBody:not(.shGrid){margin-inline:var(--pSide)}
+#amt .personLibrary .shBody:not(.shGrid)>:is(.paperList,.paperMonth){border-top:0}
+#amt .paperMonth{margin:22px 16px 8px;color:#98989e;font-size:14px;font-weight:400;line-height:18px;letter-spacing:0;text-transform:uppercase}
+#amt .paperRow{
+ position:relative;display:block;width:100%;min-height:64.5px;padding:11.5px 16px 12.5px 65px;border-radius:0;background:none;color:#fff;
+ text-align:left;text-decoration:none;touch-action:manipulation;transition:background-color .4s;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none
+}
+/* Подсвечивается не сразу: прокрутка тоже начинается с касания. */
+#amt .paperRow:active{transform:none;opacity:1;background-color:#ffffff14;transition:background-color 0s .07s}
+@media(hover:hover) and (pointer:fine){#amt .paperRow:hover{background-color:#ffffff0a}}
+#amt .paperList>*+*::before{content:"";position:absolute;z-index:1;left:65px;right:16px;top:0;height:.5px;background:#ffffff14;pointer-events:none}
+#amt .paperInfo{display:block;min-width:0}
+#amt .paperInfo>b{display:block;overflow:hidden;font-size:17px;font-weight:600;line-height:20.5px;letter-spacing:0;white-space:nowrap;text-overflow:ellipsis}
+#amt .paperInfo>b:has(>span){display:flex;white-space:pre}
+#amt .paperName>span:first-child{overflow:hidden;text-overflow:ellipsis}
+#amt .paperName>span+span{flex:none}
+#amt .paperInfo>small{
+ display:block;margin-top:2px;overflow:hidden;color:#98989e;font-size:15px;font-weight:400;line-height:18px;letter-spacing:0;white-space:nowrap;text-overflow:ellipsis;
+ font-variant-numeric:tabular-nums
+}
+
+/* Лист с загнутым углом; вид файла — на нём. */
+#amt .docIcon{
+ position:absolute;left:12px;top:10px;width:40px;height:40px;border-radius:11px;background:linear-gradient(#68c8f8,#2491ec);color:#fff;font-style:normal;
+ clip-path:polygon(0 0,28px 0,40px 12px,40px 40px,0 40px)
+}
+#amt .docIcon.red{background:linear-gradient(#f2787f,#e2434b)}
+#amt .docIcon.green{background:linear-gradient(#8fd76b,#53ae4a)}
+#amt .docIcon.amber{background:linear-gradient(#fbb055,#ee7a45)}
+#amt .docIcon::before{content:"";position:absolute;left:28px;top:-12px;width:24px;height:24px;border-radius:2.2px;background:#ffffff7a}
+#amt .docIcon>b{
+ position:absolute;left:0;right:0;bottom:calc(10.5px - .144em);font-family:ui-rounded,"SF Pro Rounded",-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+ font-weight:700;line-height:1;letter-spacing:0;text-align:center;white-space:nowrap
+}
+/* Не лист: запись, буква сайта, снимок. */
+#amt .docIcon:is(.play,.letter,.tile){clip-path:none}
+#amt .docIcon:is(.letter,.tile)::before{content:none}
+#amt .docIcon.letter{border-radius:12px;background:#ff9500}
+#amt .docIcon.letter>b{inset:0;font-size:26px;line-height:40px}
+#amt .docIcon.tile{display:grid;place-items:center}
+#amt .docIcon.play{border-radius:50%;background:#3587f6}
+#amt .docIcon.play::before{left:8px;top:8px;border-radius:0;background:#fff;transform:scale(.84);clip-path:polygon(22% 10%,92% 50%,22% 90%)}
+#amt [aria-pressed=true] .docIcon.play::before{clip-path:polygon(18% 12%,42% 12%,42% 88%,58% 88%,58% 12%,82% 12%,82% 88%,18% 88%)}
+/* Одна фигура: треугольник расходится в две черты и сходится обратно с любого места. */
+@supports(clip-path:path('M0 0L1 0L1 1Z')){
+ #amt .docIcon.play::before{clip-path:path('M5 5 Q5 2 7.5 3.5 L11.3 5.7 Q11.3 5.7 11.3 5.7 L11.3 18.3 Q11.3 18.3 11.3 18.3 L7.5 20.5 Q5 22 5 19 Z M10.7 5.35 Q10.7 5.35 10.7 5.35 L20.4 10.95 Q22.2 12 20.4 13.05 L20.4 13.05 Q20.4 13.05 20.4 13.05 L10.7 18.65 Q10.7 18.65 10.7 18.65 Z')}
+ #amt [aria-pressed=true] .docIcon.play::before{clip-path:path('M4.5 4.7 Q4.5 3 6.2 3 L8.3 3 Q10 3 10 4.7 L10 19.3 Q10 21 8.3 21 L6.2 21 Q4.5 21 4.5 19.3 Z M14 4.7 Q14 3 15.7 3 L17.8 3 Q19.5 3 19.5 4.7 L19.5 19.3 Q19.5 21 17.8 21 L15.7 21 Q14 21 14 19.3 Z')}
+}
+
+/* Ссылка видна целиком, сколько поместится в четыре строки. */
+#amt .paperRow.isLink small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;color:var(--blue);white-space:normal;word-break:break-all}
+#amt .paperLinks{position:relative}
+#amt .paperLinks>a{display:block;margin:0 16px 0 65px;padding:3px 0;color:var(--blue);font-size:15px;line-height:20px;letter-spacing:0;text-decoration:none;word-break:break-all}
+#amt .paperLinks>.paperRow{min-height:0;padding-bottom:4px}
+#amt .paperLinks>a:last-child{padding-bottom:11px}
+
+/* Запись: пока играет, вместо веса и даты — место в ней. */
+#amt .paperSound{position:relative}
+#amt .paperSound.hasWords .paperRow{padding-right:66px}
+#amt .paperSound>input{
+ --p:var(--played,0%);position:absolute;left:65px;right:62px;top:30px;height:26px;margin:0;-webkit-appearance:none;appearance:none;visibility:hidden;border-radius:10px;
+ background:linear-gradient(to right,var(--blue) var(--p),#ffffff36 var(--p)) center/100% 3px no-repeat;touch-action:pan-y
+}
+#amt .paperSound>input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:11px;height:11px;border-radius:50%;background:var(--blue)}
+#amt .paperSound>input::-moz-range-thumb{width:11px;height:11px;border:0;border-radius:50%;background:var(--blue)}
+#amt .paperSound.hasWords>input{right:112px}
+#amt .paperSound.isOn>input{visibility:visible}
+#amt .paperSound.isOn small{text-align:right}
+#amt .paperSound.isOn .paperRest{display:none}
+#amt .personLibrary .paperSound .shLetters{
+ position:absolute;right:16px;top:17px;display:block;width:30px;height:30px;min-width:0;min-height:0;padding:0;border-radius:10px;background:#559dfb1f;color:var(--shBlue)
+}
+#amt .personLibrary .paperSound .shLetters::before{content:none}
+#amt .personLibrary .paperSound .shLetters::after{content:"";position:absolute;inset:-17px -14px -17px -12px}
+#amt .personLibrary .paperSound .shLetters svg{transform:none}
+#amt .personLibrary .paperSound :is(.shCaption,.shTranscript){padding:0 16px 14px 65px}
+#amt .paperSound[data-busy] .docIcon.play::after{content:"";position:absolute;inset:3px;border:2px solid #fff;border-left-color:transparent;border-radius:50%;opacity:.72}
+
+/* Файл едет с сервера. */
+#amt .paperRow[data-busy]::after{
+ content:"";position:absolute;left:65px;right:16px;bottom:0;height:3px;border-radius:1.5px;background:var(--blue);transform:scaleX(0);animation:paperWait 1.2s ease-in-out .15s infinite
+}
+@keyframes paperWait{
+ 0%{transform:scaleX(0);transform-origin:0 0}50%{transform:none;transform-origin:0 0}
+ 50.01%{transform:none;transform-origin:100% 0}100%{transform:scaleX(0);transform-origin:100% 0}
+}
+@media(prefers-reduced-motion:no-preference){
+ #amt .docIcon.play::before{transition:clip-path .35s cubic-bezier(.22,.74,.24,1)}
+ #amt .paperSound[data-busy] .docIcon.play::after{animation:amtFileWait .85s linear .14s infinite,amtFileAppear .12s .14s backwards}
+}
+@media(prefers-reduced-motion:reduce){#amt .paperRow[data-busy]::after{animation:none;transform:none;opacity:.5}}
+
+/* Поднятый ряд под меню. */
+#amt .rowUp{position:absolute;margin:0;border-radius:22px;background:#26262a;pointer-events:none;overflow:hidden}
+#amt .rowUp::after{content:none}

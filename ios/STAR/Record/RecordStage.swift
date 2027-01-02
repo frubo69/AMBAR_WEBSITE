@@ -70,8 +70,10 @@ final class RecordStage: UIView {
         ground.frame = bounds
         if let round { addSubview(round) }
         addSubview(ground)
-        send.backgroundColor = seat.accent
         send.setImage(Mark.plane, for: .normal)
+        let gloss = Gloss(seat.accent)
+        gloss.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        send.insertSubview(gloss, at: 0)
         send.tintColor = .white
         send.accessibilityLabel = "Отправить"
         send.alpha = 0
@@ -133,9 +135,8 @@ final class RecordStage: UIView {
         latch.center = CGPoint(x: centre.x, y: centre.y - Latch.above)
         bin.center = CGPoint(x: seat.clip.midX, y: seat.clip.midY)
         more.center = CGPoint(x: centre.x, y: strip.minY - 22 - 20)
-        send.frame = CGRect(x: strip.maxX - 3 - row.height, y: row.minY + 3, width: row.height, height: row.height - 6)
-        send.layer.cornerRadius = send.bounds.height / 2
-        cut.frame = CGRect(x: strip.minX + 3, y: row.minY + 3, width: send.frame.minX - 14 - strip.minX - 3, height: row.height - 6)
+        send.frame = CGRect(x: strip.maxX - 3 - 40, y: row.minY + 3, width: 40, height: row.height - 6)
+        cut.frame = CGRect(x: strip.minX + 3, y: row.minY + 3, width: send.frame.minX - 14 - strip.minX - 3, height: row.height - 8)
         if beat != nil, !isLeaving { bar.span(isStill ? strip : seat.bar) }
         guard let round else { return }
         round.flip.center = CGPoint(x: seat.clip.midX, y: strip.minY - 8 - 20)

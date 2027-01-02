@@ -1,0 +1,84 @@
+/* ── переслать (team_ui/relay.js) ──
+   Места и размеры — телеграма на айфоне, сняты с записи: шапка 18…62 от верха карточки, поиск 76…120, папки 130…174, ниже — строки. */
+#amt#amt .relay{--lead:76px;--fold-top:var(--lead);--rest:max(8px,calc(var(--team-bottom) - 6px));--page:#000;--hub-pad:16px;background:#000}
+#amt#amt#amt .relay>header>.rlMany{left:auto;right:16px;width:auto;padding:0 16px;border-radius:22px;font-size:17px;font-weight:500;color:#fff}
+#amt .rlRoll{position:absolute;inset:0;overflow-x:hidden;overscroll-behavior:contain;padding-bottom:calc(70px + var(--team-bottom))}
+/* Не отступ прокрутки: от него прилипшие строки считали бы своё место ещё раз. */
+#amt .rlTop{display:block;height:var(--lead)}
+#amt .rlRoll>.foldSeat{position:relative;z-index:3}
+/* Короткому списку тоже есть куда прокрутиться, чтобы сложить поиск. */
+#amt .rlPages{min-height:calc(100% - var(--lead) - var(--under,54px))}
+#amt :is(.isPeople,.isSeeking){--under:0px}
+/* Папки прилипают под шапкой. Тёмный край — их подложка: он уезжает вверх вместе с ними и гаснет под ними. */
+#amt .rlKinds{position:sticky;top:var(--lead);z-index:2;height:44px;margin:0 16px 10px;container:folderbar/inline-size;isolation:isolate}
+#amt .rlKinds::before{
+ content:"";position:absolute;inset:-400px -16px -14px;z-index:-1;pointer-events:none;
+ background:linear-gradient(to top,transparent,#0000000a 7px,#0000002b 15px,#0000005e 24px,#00000094 34px,#000000c2 44px,#000000d9 54px)
+}
+#amt .rlKinds>.rlGlass{height:100%;border-radius:22px}
+#amt#amt .rlKinds .folderScroll{height:100%;border-radius:22px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#amt .isPeople .rlKinds{height:0;margin-bottom:0;visibility:hidden}
+#amt .isPeople .rlKinds::before{visibility:visible;bottom:-14px}
+#amt .rlPages{position:relative;overflow-x:clip}
+#amt .rlRows{
+ --avatar:60px;--row-gap:10px;--row-inset:16px;--row-secondary:#8d8e93;--list-secondary:#96969c;--list-rule:#fff4;--list-name:17px;--list-weight:620;
+ --person-face:52px;--person-gap:12px;--person-height:72px;--person-note:15px
+}
+#amt .rlGhost{position:absolute;left:0;right:0;pointer-events:none}
+#amt .rlRows>.hubLine{padding-inline:16px}
+#amt#amt .rlRows>.hubLine:after{left:calc(var(--person-face) + var(--person-gap) + 16px);right:16px}
+#amt .rlRows>.hubGroup{padding-inline:16px}
+#amt .rlRows>.blank{padding-top:72px}
+#amt#amt .rlRows button{position:relative;width:100%}
+#amt .rlRows .hubPerson{margin:0 -16px;padding:0 16px;width:calc(100% + 32px)}
+#amt#amt .rlMark{position:absolute;left:11px;top:calc(50% - 13px);width:26px;height:26px;opacity:0;pointer-events:none}
+#amt#amt .rlMark svg{width:26px;height:26px}
+#amt .rlMark .pkRing{stroke:#ffffff4d;filter:none}
+#amt .isPicked .rlMark .pkRing{stroke:none}
+#amt#amt .isMany .rlMark{opacity:1}
+#amt#amt .isMany .rlRows :is(.chatRow,.hubPerson){padding-left:54px}
+#amt#amt .isMany .rlRows .chatRow::after{left:calc(var(--avatar) + var(--row-gap) + var(--row-inset) + 38px)}
+#amt#amt .isMany .rlRows>.hubLine:after{left:calc(var(--person-face) + var(--person-gap) + 54px)}
+
+/* Снизу строки гаснут под переключателем, а с ним — под полем. */
+#amt .rlLow{
+ position:absolute;left:0;right:0;bottom:0;height:calc(44px + 10px + max(20px,var(--team-bottom)));pointer-events:none;
+ background:linear-gradient(transparent,#00000059 30px,#000000b3);-webkit-mask-image:linear-gradient(transparent,#000 30px);mask-image:linear-gradient(transparent,#000 30px)
+}
+@supports(-webkit-touch-callout:none){#amt .rlLow{-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}}
+#amt .rlFoot{position:absolute;left:0;right:0;bottom:max(4px,calc(var(--team-bottom) - 10px));display:flex;justify-content:center;pointer-events:none}
+#amt#amt .rlFoot .contactFilter{width:168px;height:36px;padding:2px;border-radius:18px;pointer-events:auto}
+#amt#amt .rlFoot .filterLens{top:2px;bottom:2px;left:2px;width:calc(50% - 2px)}
+#amt#amt .rlFoot .filterLens::before{background:#fff;opacity:calc(.3 - .26*var(--lift))}
+#amt#amt .rlFoot button{font-size:14px;font-weight:600;letter-spacing:normal;color:#fff;min-height:0}
+#amt#amt .isMany>.rlFoot{translate:0 80px}
+#amt#amt .isMany>header>.rlMany{opacity:0;pointer-events:none}
+
+#amt#amt#amt .rlField{position:absolute;left:16px;right:16px;bottom:var(--rest);display:none;border-radius:20px;color:#fff}
+#amt#amt#amt .isMany>.rlField{display:block}
+#amt#amt .rlField .refLine{height:45px}
+#amt#amt .rlField .refSource{height:45px;padding:7px 45px 0 65px;font-size:15px;line-height:18px;gap:0}
+#amt#amt .rlField .refSource::before{inset:8px auto 2px 55px}
+#amt .refIcon{position:absolute;left:7px;top:10px;width:30px;height:30px;color:var(--ref)}
+#amt .rlWrite{display:flex;align-items:flex-end;min-height:40px;padding:0 4px 0 13px}
+#amt .rlText{flex:1;display:block;height:22px;max-height:116px;margin:9px 0;padding:0;border:0;outline:none;background:none;color:inherit;resize:none;scrollbar-width:none;font-size:17px;line-height:22px}
+#amt .rlText::placeholder{color:#ffffff80}
+#amt#amt .rlWrite .send{width:40px;height:32px;min-width:0;min-height:0;margin:4px 0;border-radius:16px;box-shadow:var(--send-rim)}
+#amt .isMany .rlRoll{padding-bottom:calc(110px + var(--team-bottom))}
+#amt .isMany>.rlLow{height:calc(85px + 10px + var(--rest))}
+.tmBox.kbOver #amt#amt#amt .rlField{bottom:calc(var(--kb) + 8px)}
+.tmBox.kbOver #amt#amt .isMany>.rlLow{bottom:calc(var(--kb) + 8px - var(--rest))}
+.tmBox.kbOver #amt .rlRoll{padding-bottom:calc(var(--kb) + 24px)}
+.tmBox.kbOver #amt .isMany .rlRoll{padding-bottom:calc(var(--kb) + 110px)}
+
+/* Ищут: шапка ушла, поле — на её месте и там и стоит, строки уходят под него. Папок нет. */
+#amt#amt .isSeeking{--lead:18px}
+#amt#amt .isSeeking .foldSeat{clip-path:none;position:sticky;top:0;height:calc(var(--lead) + 54px);margin-top:calc(-1*var(--lead))}
+#amt#amt .isSeeking>header{opacity:0;pointer-events:none}
+#amt#amt .isSeeking .rlKinds{top:calc(var(--lead) + 54px);height:44px;margin-bottom:-44px;visibility:hidden}
+#amt .isSeeking .rlKinds::before{visibility:visible;bottom:40px}
+#amt#amt .isSeeking .find{margin-right:70px}
+#amt#amt#amt .relay>.rlRest{position:absolute;right:16px;top:18px;z-index:4;width:44px;height:44px;border-radius:22px;color:#fff;opacity:0;pointer-events:none}
+#amt#amt#amt .isSeeking>.rlRest{opacity:1;pointer-events:auto}
+#amt#amt .isSeeking:not(.isMany)>:is(.rlFoot,.rlLow){opacity:0;pointer-events:none}
+#amt .undoNote b{font-weight:600}

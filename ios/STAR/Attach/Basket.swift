@@ -10,21 +10,25 @@ final class Item {
     let id: String
     let source: Source
     let isFilm: Bool
+    /// Уйдёт файлом: не уменьшаем, пока помещается.
+    private let isPaper: Bool
     /// Правки; с ними клетка и просмотр показывают `look`.
     private(set) var edit = Edit()
     private(set) var look: UIImage?
     private var work: Task<URL?, Never>?
 
-    init(_ asset: PHAsset) {
+    init(_ asset: PHAsset, isPaper: Bool = false) {
         id = asset.localIdentifier
         source = .asset(asset)
         isFilm = asset.mediaType == .video
+        self.isPaper = isPaper
     }
 
-    init(shot: URL, isFilm: Bool) {
+    init(shot: URL, isFilm: Bool, isPaper: Bool = false) {
         id = shot.path(percentEncoded: false)
         source = .shot(shot)
         self.isFilm = isFilm
+        self.isPaper = isPaper
     }
 
     var asset: PHAsset? {
@@ -66,7 +70,7 @@ final class Item {
     /// Готовим заранее: пока человек выбирает и пишет подпись, файл уже уменьшается, и отправка не ждёт.
     func prepare() {
         guard work == nil else { return }
-        let source = source, edit = edit
+        let source = source, edit = edit, isPaper = isPaper
         work = Task {
             let whole: URL? = switch source {
             case .asset(let asset): await Export.file(asset)
@@ -74,7 +78,7 @@ final class Item {
             case .shot(let shot): Export.twin(shot)
             }
             guard let whole, !Task.isCancelled else { return nil }
-            if edit.isPlain { return await Slim.file(whole) }
+            if edit.isPlain { return isPaper && Slim.weight(whole) <= Slim.limit ? whole : await Slim.file(whole) }
             return await Develop.file(whole, edit)
         }
     }
@@ -98,16 +102,19 @@ final class Item {
 /// Что выбрано, по порядку.
 @available(iOS 18.4, *)
 final class Basket {
-    static let limit = 10
+    static let limit = Parcel.most
+    private let isPaper: Bool
     private(set) var items: [Item] = []
     /// Правки остаются и у снятых с выбора: передумал — вернул.
     private var known: [String: Item] = [:]
+
+    init(isPaper: Bool = false) { self.isPaper = isPaper }
 
     var isFull: Bool { items.count >= Self.limit }
 
     func item(_ asset: PHAsset) -> Item {
         if let old = known[asset.localIdentifier] { return old }
-        let new = Item(asset)
+        let new = Item(asset, isPaper: isPaper)
         known[new.id] = new
         return new
     }

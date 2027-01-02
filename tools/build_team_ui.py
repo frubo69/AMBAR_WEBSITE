@@ -31,13 +31,16 @@ SRC = ROOT / "team_ui"
 PKG = SRC / "pkg"
 OUT = ROOT / "vendor" / "ambar-team.js"
 
-# Порядок — как в build.cjs пакета.
-JS = ["playback", "presence", "dissolve", "gestures", "row-actions", "account", "invites", "shared", "theme-picker",
+# Порядок — как в build.cjs пакета. Рассыпание (dissolve.js) — своё: print.js и dust.js.
+JS = ["playback", "presence", "gestures", "row-actions", "account", "invites", "shared", "theme-picker",
       "profile", "group-profile", "tab-lens", "hub", "record", "folders", "folder-editor", "inbox-tools",
       "thread-search", "inbox-search", "call-profile", "chat"]
 CSS = ["theme", "playback", "record", "actions", "reply", "hub", "row-actions", "account", "invites", "shared",
        "profile", "group-profile", "patterns", "theme-picker", "inbox", "inbox-tools", "thread-search", "inbox-search",
        "call-profile", "tab-lens", "folders", "folder-editor"]
+
+# Наши стили — после пакетных, обвязка последней.
+OURS = ["menu", "react", "pins", "ask", "paper", "deck", "host", "voice", "round", "foot", "ref", "list", "pick", "tall", "fold", "reel", "relay", "note"]
 
 HEAD = ("/* AMBAR · раздел «Контакты · Звонки · Чаты» для STAR, оператора и водителя.\n"
         "   Собрано tools/build_team_ui.py из team_ui/pkg (пакет AMBAR-Team-Messenger, как прислан)\n"
@@ -52,6 +55,183 @@ LETTERS = (SRC / "letters.js").read_text(encoding="utf-8")
 PASSAGE = (SRC / "passage.js").read_text(encoding="utf-8")
 # Ход листа — общий у чата и у карточек: стоит перед файлами пакета, как связка.
 GLIDE = (SRC / "glide.js").read_text(encoding="utf-8")
+BURST = (SRC / "burst.js").read_text(encoding="utf-8")
+# Реакции: все эмодзи со словами для поиска и свои, нарисованные.
+EMOJI = (SRC / "emoji.js").read_text(encoding="utf-8")
+OWN = (SRC / "own.js").read_text(encoding="utf-8")
+# Карточка человека и группы раскрывается из плашки в шапке чата (вместо полёта фото из пакета).
+UNFOLD = (SRC / "unfold.js").read_text(encoding="utf-8")
+# Файлы рядами: значок, имя, вес и дата — одни и те же в карточке человека и группы; ряды карточки человека — внутри shared.js.
+PAPER = (SRC / "paper.js").read_text(encoding="utf-8")
+SHELF = (SRC / "shelf.js").read_text(encoding="utf-8")
+# Плеер сверху: вид полоски и листание дорожек. Место и ход — в glide.js.
+DECK = (SRC / "deck.js").read_text(encoding="utf-8")
+# Удалённое сообщение рассыпается: снимок с него и пыль на видеокарте.
+DUST = (SRC / "print.js").read_text(encoding="utf-8") + (SRC / "dust.js").read_text(encoding="utf-8")
+# Меню сообщения — целиком наше: на месте прежнего в chat.js.
+MENU = (SRC / "menu.js").read_text(encoding="utf-8")
+# Лист «Ещё реакции», в который раскрывается полоса над сообщением: наборы, поиск, загиб у нижнего края.
+MOODS = (SRC / "moods.js").read_text(encoding="utf-8")
+# Реакции — тоже целиком наши: ряд под сообщением, полёт из меню, всплеск и лента, которая под них расступается.
+REACT = (SRC / "react.js").read_text(encoding="utf-8")
+
+# Голосовое: волна, кнопка, расшифровка, точка «не прослушано» (voice.css). Кружок: в ленте, посреди экрана и маленький в углу (round.css).
+VOICE = (SRC / "voice.js").read_text(encoding="utf-8")
+ROUND = (SRC / "round.js").read_text(encoding="utf-8")
+# Нижний ряд чата: запись уступает место «Отправить» (foot.css).
+FOOT = (SRC / "foot.js").read_text(encoding="utf-8")
+
+# Закреплённые: плашка под шапкой, переход к сообщению и подсветка.
+PINS = (SRC / "pins.js").read_text(encoding="utf-8")
+# Высокая карточка: поднимается снизу, раздел под ней отъезжает вглубь. В ней все закреплённые и лист «Переслать».
+TALL = (SRC / "tall.js").read_text(encoding="utf-8")
+# Вопрос посреди экрана — «Хотите открепить это сообщение?».
+ASK = (SRC / "ask.js").read_text(encoding="utf-8")
+# Выбрать сообщения: шапка, галочки, корзина с меню, «удалить у себя» с отменой, «поделиться» (pick.css).
+PICK = (SRC / "pick.js").read_text(encoding="utf-8")
+# Переслать: лист с чатами и плашка над полем ввода (relay.css). Строка поиска в нём складывается (fold.js).
+RELAY = (SRC / "relay.js").read_text(encoding="utf-8")
+FOLD = (SRC / "fold.js").read_text(encoding="utf-8")
+# Знак на кнопке записи: микрофон перетекает в камеру и обратно, кнопка набухает под пальцем.
+KIND = (SRC / "kind.js").read_text(encoding="utf-8")
+# Список под прозрачной шапкой: чаты, контакты и звонки — поиск и вкладки едут вместе со строками (reel.css).
+REEL = (SRC / "reel.js").read_text(encoding="utf-8")
+# Как сменяются вкладки «Контакты · Звонки · Чаты» — внутри hub.js.
+TABS = (SRC / "tabs.js").read_text(encoding="utf-8")
+
+# Что из файла пакета вынуто целиком: (имя, с какой строки, до какой, что вместо). Обе строки в файле по одной; None — до конца.
+CUT = {
+    # Вид полоски плеера — наш (deck.css); в пакете ниже него лежит вид файлов в переписке, он остаётся.
+    # Вид выбора сообщений — наш (pick.css).
+    "reply.css": [
+        ("reply.cut-pick", "/* Each command lives on its own surface. The conversation remains visible between them. */\n",
+         "@container amteam (max-width:365px){\n #amt .batchHead{", ""),
+        # Вид голосового, расшифровки и кружка — наш (voice.css, round.css).
+        ("reply.cut-speech", "/* Speech opens underneath the existing player and timestamp. The grid\n", None, ""),
+    ],
+    "theme.css": [
+        ("theme.cut-voice", "#amt .bub.voice{width:273px;max-width:calc(100% - 12px);padding:8px 10px 8px 8px}\n",
+         "#amt .bub .quote{display:flex;flex-direction:column;", ""),
+    ],
+    "actions.css": [
+        ("actions.cut-pick", "#amt .batch{display:flex;align-items:center;gap:5px;", "#amt .dissolveLayer{position:absolute;overflow:hidden;", ""),
+        ("actions.cut-dust", "#amt .dissolveLayer .dustSource,#amt .dissolveLayer .messageDust{position:absolute;", "@keyframes teamChoose{from{transform:translateX(-22px)}}\n", ""),
+        ("actions.cut-round", "/* Round video messages use the wallpaper directly, with two compact time labels. */\n",
+         "/* Full-screen photo gallery. A separate black layer fades behind the photo", ""),
+    ],
+    "playback.css": [
+        ("play.cut-look", "/* One persistent player. Only the visible pane reserves a slot for it.\n",
+         "/* A document or a music track uses one control. The date shares the second\n", ""),
+        ("play.cut-disc", "/* A single shape can reverse from any intermediate point on a quick second tap.\n",
+         "#amt .file[aria-busy=true] .fileDisc::after{\n content:", ""),
+    ],
+    "playback": [
+        ("play.cut-view", " const glyph=d=>'<svg width=\"24\" height=\"24\"", " root.prepend(bar)\n",
+         " const presets=[.5,1,1.5,2]\n bar.innerHTML=deckHtml(presets)\n"),
+        # Подписи: название и под ним чья запись; пока едет следующая — уже её.
+        ("play.cut-caption", " // Navigation also changes the caption while the decoder is paused.\n", " function draw(){\n",
+         " // Чат сменили — у записи из группы меняется вторая строка.\n"
+         " function refreshCaption(){\n"
+         "   const it=item||coming\n"
+         "   if(!it)return\n"
+         "   const {file,music,room,author}=it,sender=get(author).name,group=groupName(room)\n"
+         "   const name=music?deckTitle(file):sender\n"
+         "   it.secondary=music?sender:(file.voice||file.round)&&group||mediaKind(file)\n"
+         "   const kind=$('.pbKind'),label=name+', '+it.secondary+'. Перейти к сообщению'\n"
+         "   deckName($('.pbCaption strong'),name)\n"
+         "   if(!scrubbing&&kind.textContent!==it.secondary)kind.textContent=it.secondary\n"
+         "   if(info.getAttribute('aria-label')!==label)info.setAttribute('aria-label',label)\n"
+         " }\n"),
+    ],
+    "shared": [
+        ("shared.cut-rows", " function linkRow({m,url}){\n", "\n // One temporary URL per consumer. A stale completion", SHELF),
+        ("shared.cut-sound", " // The library mirrors the messenger player. Its rows can go away while a track plays.\n", " function syncAudio(){\n", ""),
+    ],
+    "group-profile": [
+        ("group.cut-resource", " function resource(m,urls){\n", " function panels(){\n",
+         " const resource=(m,urls)=>paperResource(m,urls,{btn,icon,esc,summary,get})\n"),
+    ],
+    # Ряд папок нужен и листу «Переслать»: разметка у них одна. Строки чатов — тоже (SWAPS["inbox.css"]).
+    "hub": [
+        ("hub.cut-glide", " let moving=[],skin,tail\n", " // An immediate gesture always belongs to the real controls, never the motion layer.\n", TABS),
+    ],
+    "inbox-tools": [
+        # Архив уехал под шапку целиком — сворачивается, а строки стоят, где стояли. Ждём, пока список остановится:
+        # прокрутка, переставленная на ходу, теряет разгон.
+        ("tools.cut-tuck", " on(rows,'scroll',()=>{\n", " // Preserve the outgoing page as a non-interactive visual layer while the\n",
+         " let resting=0,isHeld=false\n"
+         " const rest=()=>{clearTimeout(resting);if(available&&shown&&!pull&&!isHeld)resting=setTimeout(tuck,140)}\n"
+         " function tuck(){\n"
+         "   const y=reel.scrollTop,height=available&&shown&&!pull&&!isHeld?rows.querySelector('.archiveSlot')?.offsetHeight:0\n"
+         "   if(!height||y<height+FOLD.high)return\n"
+         "   rows.classList.add('pulling');hideArchive()\n"
+         "   reel.scrollTop=y-height\n"
+         "   rows.classList.remove('pulling')\n"
+         " }\n"
+         " on(reel,'scroll',rest,{passive:true})\n"
+         " on(reel,'touchstart',()=>{isHeld=true;clearTimeout(resting)},{passive:true})\n"
+         " for(const end of ['touchend','touchcancel'])on(reel,end,e=>{if(!e.touches.length){isHeld=false;rest()}},{passive:true})\n"),
+    ],
+    "folders": [
+        ("folders.cut-tabs", "     const parts=[all,...fs].map(f=>{\n", "     const changed=parts!==signature\n", "     const parts=tabs(rooms)\n"),
+    ],
+    "chat": [
+        ("chat.cut-settle", "// An open chat and its profile share a portrait and a title. Keep the\n",
+         "// Edit changes the current profile in place. Keep the portrait, navigation\n", ""),
+        ("chat.cut-flight", "function teamProfileMotion(motion,page,room,closing=false){\n",
+         "\n// The host owns the photo URLs and history. Only the current slide and its\n", ""),
+        ("chat.cut-react-row", " function reactionRow(m){\n", " // Group by the server's batch key, never by date or identical send times.\n", REACT),
+        ("chat.cut-play", " function updatePlay(){\n", " function validatePlayback(){\n",
+         " function stopTrack(){playback?.stop()}\n"
+         " async function play(k,jumpTo){\n"
+         "   const m=msg(k)\n"
+         "   if(!m?.file||rec?.active())return\n"
+         "   if(m.file.round)return toggleRound($('.feed .roundNote[data-note=\"'+k+'\"]'))\n"
+         "   await playback.audio(id,m,jumpTo)\n"
+         " }\n"),
+        ("chat.cut-voice", " const waveCache=new Map(), waveBars=40\n",
+         " // One transport drives both the top player and the button in the current room.\n", VOICE + ROUND + FOOT),
+        ("chat.cut-controls", " // An exiting menu releases interaction immediately. Only the two controls\n",
+         " function closeOverlay(resumeRound=true,dismissMs=200){\n", ""),
+        ("chat.cut-heart", " async function heart(mid){\n", " function respond(mid,feedback=true){\n", ""),
+        ("chat.cut-pulse", " function pulseReaction(mid,emoji,source){\n", " function renderPins(){\n", ""),
+        ("chat.cut-jump", " function jump(mid,pattern){\n", " const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches\n", ""),
+        ("chat.cut-confirm", " function confirm(label,action,", " function respond(mid,feedback=true){\n", ""),
+        ("chat.cut-pick", " function togglePick(mid){\n", " // Freeze the exact scope shown in the confirmation. A refreshed selection\n",
+         PICK + " const externalSharing=true\n" + RELAY),
+        ("chat.cut-erase", " // Freeze the exact scope shown in the confirmation. A refreshed selection\n", " function palette(mid,initial){\n", ""),
+        ("chat.cut-pins", " function renderPins(){\n", " // ── выбрать сообщения ──\n", TALL + PINS + ASK),
+        ("chat.cut-relay-cases", "   case 'forward':showForward(albumIds(+k));break\n", "   case 'eraseMany':askErase();break\n",
+         "   case 'forward':openRelay(loadHaul(albumIds(+k)));break\n"
+         "   case 'forwardMany':openRelay(loadHaul([...marked]));break\n"
+         "   case 'relayTo':await relayTo(k==='u'?personRoom(z)?.id||'u:'+z:k);break\n"
+         "   case 'relayKind':kindRelay(k);break\n"
+         "   case 'relaySide':sideRelay(+k);break\n"
+         "   case 'relayRest':seekRelay(false);break\n"
+         "   case 'relayMany':manyRelay();break\n"
+         "   case 'relaySend':await sendRelay();break\n"
+         "   case 'askHaul':askHaul();break\n"
+         "   case 'haulAway':openRelay(haul);break\n"
+         "   case 'haulOff':dropHaul();break\n"),
+        ("chat.cut-pins-case", "   case 'pins':pinsDialog();break\n", "   case 'pick':togglePick(+k);break\n",
+         "   case 'pinned':await toPin();break\n"
+         "   case 'pin':case 'unpin':await act('pin',{id:+k,active:a==='pin'});pinAim=null;renderPins();break\n"
+         "   case 'pins':openPins();break\n"
+         "   case 'pinGo':closeOverlay();await route('jump',k);break\n"
+         "   case 'unpinAll':{const ids=pinned(room()).map(p=>p.id);closeOverlay();unpin(ids);break}\n"
+         "   case 'pinOff':askUnpin();break\n"
+         "   case 'unpinNow':closeOverlay();unpin([+k]);break\n"
+         "   case 'undoBack':undoBack();break\n"),
+        ("chat.cut-erase-home", "   if(modal==='erase'){\n", "   const restoreClip=attachment?.plus\n", ""),
+        ("chat.cut-react-route", "   const fromPalette=a==='react'", "   if(profile.active()&&(\n     (hub.page()==='contacts'",
+         "   if(modal==='options'&&!['palette','react','delete','eraseAll','eraseMine'].includes(a)){menuExit=a;closeOverlay()}\n"),
+        ("chat.cut-react-case", "   case 'react':{\n", "   case 'options':options(+k);break\n",
+         "   case 'react':mood(+k,z,node?.closest('.mmSet,.mmKeys')&&node);break\n"),
+        ("chat.cut-menu-home", "   if(modal==='options'){\n     $('.feed .menuSource')",
+         "   if(modal==='photos')gallery.reset()\n", "   if(modal==='options')shutMenu()\n   if(tall)shutTall()\n   if(modal==='erase')shutErase()\n   dropAsk()\n"),
+        ("chat.cut-menu", " function palette(mid,initial){\n", "\n async function refresh(force=false,restoreCount=0){\n", MENU + MOODS),
+    ],
+}
 
 # файл → [(имя замены, что стоит в пакете, что ставим, сколько раз)]
 #
@@ -59,8 +239,74 @@ GLIDE = (SRC / "glide.js").read_text(encoding="utf-8")
 # удара — selection, light, medium, soft, rigid, success, warning, error; чем и когда бить, решает одна точка
 # в связке (feel в team_ui/adapter.js), а страница переводит вид на язык телефона.
 SWAPS = {
+    "inbox.css": [
+        ("inbox.relay", "#amt .inbox .swipeRow", "#amt :is(.inbox,.relay) .swipeRow", 14),
+        ("inbox.reel", "#amt .inbox>.rows{background:#000}\n", "", 1),
+    ],
+    # Прокручивается не .rows, а весь список вместе с поиском и вкладками — .reel (reel.css).
+    "hub.css": [
+        ("hub.reel", "#amt .layout .rows,#amt .hubScroll{padding:", "#amt .layout .reel,#amt .hubScroll{padding:", 1),
+        ("hub.reel-low", " #amt .hubScroll,#amt .layout .rows{padding-bottom:70px}\n", " #amt .hubScroll,#amt .layout .reel{padding-bottom:70px}\n", 1),
+    ],
+    "inbox-tools.css": [
+        ("tools.reel", "#amt .inbox.archived:not(.editingRooms) .rows{", "#amt#amt .inbox.archived:not(.editingRooms) .reel{", 1),
+    ],
+    "folders.css": [
+        ("folders.reel", "#amt .inbox>.rows{touch-action:", "#amt .inbox>.reel{touch-action:", 1),
+        ("folders.reel-page", "#amt .inbox>.fdAdjacent{", "#amt .reel>.fdAdjacent{", 1),
+    ],
+    "invites.css": [
+        ("invites.reel", "#amt .inbox>.invShelf{", "#amt .reel>.invShelf{", 2),
+    ],
+    "inbox-search.css": [
+        ("search.reel", "#amt .inbox>.find ", "#amt .inbox .find ", 4),
+    ],
+    # Кружок без пузыря узнаём по классу: :has() пересчитывался бы на каждой перемене внутри.
+    "theme.css": [
+        ("theme.orb", ":not(.photoOnly):not(:has(.roundNote))", ":not(.photoOnly):not(.orb)", 2),
+    ],
+    "theme-picker.css": [
+        ("picker.orb", ":not(.photoOnly):not(:has(.roundNote))", ":not(.photoOnly):not(.orb)", 3),
+        ("picker.voice-night", "#amt .room[data-wallpaper]:not([data-wallpaper$=\"-day\"]) .line:not(.self) .bub.voice .letters:not(.on){background:#ffffff0f;color:#c4cbd7}\n"
+         "#amt .room[data-wallpaper]:not([data-wallpaper$=\"-day\"]) .line:not(.self) .peaks{color:#d8e2f5}\n", "", 1),
+        ("picker.voice-ink", ",.refClose,.letters,.bubbleActions,", ",.refClose,.bubbleActions,", 1),
+        ("picker.voice-day", ":is(.quote strong,.quote,.transcript,.letters,.rail small){", ":is(.quote strong,.quote){", 1),
+        ("picker.voice-white", ",.attach,.self .letters){color:white}", ",.attach){color:white}", 1),
+        ("picker.voice-key", "#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .audioRow .play{color:#fff;background:var(--tEnd)}\n"
+         "#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .rate{background:#e2edff}\n", "", 1),
+        ("picker.voice-bub", "#amt .room[data-wallpaper] .line:not(.self) .bub.voice{background:var(--tBubble)}\n"
+         "#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .bub.voice{box-shadow:inset 0 0 0 1px #1625500d}\n"
+         "#amt .room[data-wallpaper$=\"-day\"] .line:not(.self) .letters{background:#e2edff}\n", "", 1),
+    ],
+    # Кнопка у музыки — та же, что у голосового (voice.css): знак вырезан в кружке.
+    "playback.css": [
+        ("play.disc-day", "#amt [data-wallpaper$=\"-day\"] .fileDisc{color:#fff;background:var(--tEnd)}\n"
+         "#amt .line.self .fileDisc{color:var(--tStart,#7052ec);background:#fff}\n",
+         "#amt [data-wallpaper$=\"-day\"] .documentFile .fileDisc{color:#fff;background:var(--tEnd)}\n"
+         "#amt .line.self .documentFile .fileDisc{color:var(--tStart,#7052ec);background:#fff}\n", 1),
+        ("play.disc-sign", "#amt .musicFile .fileDisc svg{width:21px;height:21px;fill:currentColor;stroke-width:1}\n", "", 1),
+        ("play.disc-move", " #amt .musicFile .fileDisc::before{transition:clip-path .35s cubic-bezier(.22,.74,.24,1)}\n", "", 1),
+    ],
+    "reply.css": [
+        ("reply.pick-narrow", " #amt .batchHead{padding-inline:7px;gap:4px}\n #amt .batchHead>*{font-size:13px;padding-inline:9px}\n", "", 1),
+        ("reply.pick-tight", " #amt .batchHead>*{padding-inline:7px;font-size:12px}\n", "", 1),
+        ("reply.pick-low", " #amt .batchHead,#amt .selecting>.batch{padding-block:5px}\n", "", 1),
+        ("reply.pick-calm", " #amt .batchHead>*,#amt .selecting>.batch>*,#amt .compose .plus svg{", " #amt .compose .plus svg{", 1),
+    ],
+    "actions.css": [
+        ("actions.pick-narrow", " #amt .batch{gap:1px;padding-inline:5px}\n #amt .batch strong{font-size:12px}\n"
+         " #amt .batch .forwardMany{padding-inline:10px;font-size:13px;gap:5px}\n #amt .batch .ic{width:42px}\n", "", 1),
+        ("actions.pick-come", "#amt .ref:not([hidden]),#amt .batch:not([hidden]){animation:", "#amt .ref:not([hidden]){animation:", 1),
+        ("actions.pick-rows", "#amt .selecting .line.isPicked:before{inset-inline:-10px;border-radius:18px}\n", "", 1),
+        ("actions.pick-choose", "@keyframes teamChoose{from{transform:translateX(-22px)}}\n", "", 1),
+    ],
     # Один удар в тот миг, когда палец перешёл порог, и слабее — когда вернулся; само действие потом молчит.
     "gestures": [
+        # Список чатов теперь прокручивается вместе с поиском и вкладками (reel.js); папки листают только по строкам.
+        ("gestures.reel-shelf", "   const shelf=el.closest('.inbox>.invShelf')\n", "   const shelf=el.closest('.reel>.invShelf')\n", 1),
+        ("gestures.reel", "scroll=shelf?shelf.parentElement.querySelector('.rows'):el.closest('.scroll'),", "scroll=el.closest('.scroll'),", 1),
+        ("gestures.reel-hold", "e.target.closest('.inbox>.rows .chatRow[data-action^=\"room:\"]')", "e.target.closest('.inbox .rows .chatRow[data-action^=\"room:\"]')", 1),
+        ("gestures.reel-pages", "const inbox=scroll?.matches('.inbox>.rows')&&!el.closest('.swActions,", "const inbox=scroll?.matches('.inbox>.reel')&&!el.closest('.reelBar,.foldSeat,.swActions,", 1),
         ("gestures.feel-reply", """     d.mark.classList.add('pulsed')
      haptic?.()
    }
@@ -120,7 +366,7 @@ SWAPS = {
      d.timer=setTimeout(()=>{
        if(drag!==d||!d.b.isConnected)return
        const now=d.squeeze?d.squeeze.take():1
-       suppress=true;reset();options(d.mid,now)
+       suppress=true;reset();options(d.mid,now,d.pid)
      },PRESS.wait+PRESS.ms)
    }
 """, 1),
@@ -130,7 +376,7 @@ SWAPS = {
         # Кнопка, дорожка и цитата внутри сообщения — тоже сообщение: с них его держат и смахивают. Дорожку включённого голосового
         # палец перематывает (letters.js, scrub).
         ("gestures.inside", "   const b=feed&&bubbleAt(el)\n",
-         "   const b=feed&&(bubbleAt(el)||el.closest('.bub :is(.play,.letters,.quote)')?.closest('.bub'))\n   const rail=b&&el.closest('.rail')\n", 1),
+         "   const b=feed&&(bubbleAt(el)||el.closest('.bub :is(.play,.letters,.quote,.file,.folderCard)')?.closest('.bub'))\n   const rail=b&&el.closest('.rail')\n", 1),
         ("gestures.inside-hit", "   return {pass,scroll,panel,pick,b,edge,", "   return {pass,rail,scroll,panel,pick,b,edge,", 1),
         ("gestures.scrub", "     if(d.inbox&&pager()?.start(d)){\n",
          "     if(d.rail&&scrub.start(d.mid)){\n       d.mode='scrub'\n     }else if(d.inbox&&pager()?.start(d)){\n", 1),
@@ -144,18 +390,8 @@ SWAPS = {
          "   if(drag?.mode==='pass'&&!e.isPrimary){e.stopImmediatePropagation();return}\n"
          "   suppress=false\n   stopScroll();stopTransition();pager()?.reset()\n", 1),
     ],
-    "dissolve": [
-        # Крупинки берём из снимка размером с экранный: из полного фото телефон не успевал за кадром.
-        ("dust.small", "     const width=el.naturalWidth||el.width,height=el.naturalHeight||el.height\n"
-         "     return {...area,el,width,height,ratio:Math.min(width/area.w,height/area.h)}\n",
-         "     const small=dustSample(el,area,dpr),{width,height}=small\n"
-         "     return {...area,el:small,width,height,ratio:Math.min(width/area.w,height/area.h)}\n", 1),
-        # Строки, которых не было на экране, едут вместе с соседними — иначе встают поверх них.
-        ("dust.rows", "     for(const line of rows){\n       const prev=tops.get(line.dataset.mid?Number(line.dataset.mid):line.textContent)\n"
-         "       if(prev===undefined)continue\n       const delta=prev-line.getBoundingClientRect().top\n",
-         "     for(const [line,delta] of dustShift(rows,tops)){\n", 1),
-    ],
     "row-actions": [
+        ("row.reel", "if(e.target.matches?.('.rows')&&", "if(e.target.matches?.('.reel')&&", 1),
         ("rows.feel-edge", "     a.row.toggleAttribute('data-armed',armed)\n     d.follow=true\n     haptic()\n",
          "     a.row.toggleAttribute('data-armed',armed)\n     d.follow=true\n"
          "     armed?haptic('medium'):haptic('soft',.5)\n", 1),
@@ -186,7 +422,73 @@ SWAPS = {
     # Телефон даёт начать звук только в самом нажатии, а запись ещё едет с сервера: проигрыватель
     # будим сразу и ему же отдаём запись.
     "playback": [
-        ("play.rate-out", "   clearTimeout(hold)\n   menu.hidden=!open\n", "   clearTimeout(hold)\n   if(!open)twinOut(menu,'translateY(-5px) scale(.92)',true)\n   menu.hidden=!open\n", 1),
+        ("play.rate-out", "   clearTimeout(hold)\n   menu.hidden=!open\n", "   clearTimeout(hold)\n   if(!open)twinOut(menu,'scale(.3)',true)\n   menu.hidden=!open\n   if(open)deckPop(menu)\n", 1),
+        # coming — запись, за которой уже поехали: полоска подписана ею, а звука ещё нет.
+        ("play.coming", " let item=null,speed=1,generation=0,hold,held=false,scrubbing=false\n",
+         " let item=null,coming=null,spare=null,speed=1,generation=0,hold,held=false,scrubbing=false\n", 1),
+        # Запускаем сами — значит, играет: значок не успевает моргнуть стрелкой.
+        ("play.starts", "playing=!media.paused&&!media.ended\n", "playing=(!media.paused||!!item.starts)&&!media.ended\n", 1),
+        ("play.starts-on", "   const active=item={room,id:m.id,author:m.author,file,media,owned,music,events:new AbortController()}\n",
+         "   const active=item={room,id:m.id,author:m.author,file,media,owned,music,starts:owned||!!file.round,events:new AbortController()}\n   coming=null\n", 1),
+        # Зазвучало — голосовое и кружок прослушаны; кончились — следом идёт следующее в чате. Музыка ходит своим списком.
+        ("play.began", "   const on=(key,fn)=>media.addEventListener(key,fn,{signal:active.events.signal})\n",
+         "   const on=(key,fn)=>media.addEventListener(key,fn,{signal:active.events.signal})\n"
+         "   let isFresh=!music\n"
+         "   on('playing',()=>{active.starts=false;if(isFresh){isFresh=false;began(active)}})\n"
+         "   on('pause',()=>{active.starts=false})\n", 1),
+        ("play.next", "   const complete=()=>{if(item===active&&!skipBy(1))stop()}\n",
+         "   const complete=()=>{\n"
+         "     if(item!==active)return\n"
+         "     spare=owned?media:null\n"
+         "     if(!skipBy(1)&&!next(active))stop()\n"
+         "     spare=null\n"
+         "   }\n", 1),
+        ("play.hooks", ",jump,finished,queue}){\n", ",jump,finished,began,next,queue}){\n", 1),
+        ("play.starts-off", "   try{await active.media.play()}catch(e){if(e.name!=='AbortError')error(active)}\n",
+         "   try{await active.media.play()}catch(e){if(e.name!=='AbortError')error(active)}\n"
+         "   if(active.starts){active.starts=false;if(active===item)draw()}\n", 1),
+        # Скорость пишется «1X», а вслух — «1×»; у музыки она есть только у длинной, как в телеграме.
+        ("play.rate-text", "   if($('.pbRate span').textContent!==label||!rate.hasAttribute('title')){\n     $('.pbRate span').textContent=label\n",
+         "   const isShort=item.music&&!(end>600)\n   if(rate.hidden!==isShort)rate.hidden=isShort\n"
+         "   if(rate.dataset.rate!==label){\n     rate.dataset.rate=label\n     $('.pbRate span').textContent=label.replace('×','X')\n", 1),
+        ("play.rate-menu", "     $('output').textContent=label\n", "     $('output').textContent=label.replace('×','x')\n", 1),
+        # keep: на это место уже едет другая запись — полоска не уходит.
+        ("play.keep", " function stop(){\n   generation++\n   const prev=item\n   if(!prev)return\n",
+         " function stop(keep){\n   generation++\n   const prev=item\n   coming=null\n   options(false)\n   if(keep!==true)bar.hidden=true\n   if(!prev)return\n", 1),
+        ("play.keep-rest", "   scrubbing=false\n   options(false)\n   bar.hidden=true\n", "   scrubbing=false\n", 1),
+        ("play.keep-next", "   stop()\n   const key=generation\n",
+         "   expect(room,m)\n   const key=generation\n", 1),
+        ("play.expect", " async function audio(room,m,fraction){\n",
+         " // Запись ещё едет с сервера. Полоска, если уже стоит, подписана ею; закрыли или включили другое — ответ говорит «нет».\n"
+         " function expect(room,m){\n"
+         "   stop(!bar.hidden)\n"
+         "   if(!bar.hidden){\n"
+         "     coming={room,id:m.id,author:m.author,file:m.file,music:!m.file.voice&&m.file.mime.startsWith('audio/')}\n"
+         "     seek.hidden=$('.pbTrack').hidden=!!m.file.round\n"
+         "     bar.classList.remove('playing');progress.style.transform='scaleX(0)'\n"
+         "     refreshCaption()\n"
+         "   }\n"
+         "   const key=generation\n"
+         "   return ()=>key===generation\n"
+         " }\n"
+         " async function audio(room,m,fraction){\n", 1),
+        ("play.keep-video", "   if(item?.media===media)return\n   stop()\n", "   if(item?.media===media)return\n   stop(!bar.hidden)\n", 1),
+        ("play.out", " return {stop,cycle,audio,video,", " return {stop,cycle,audio,video,expect,", 1),
+        ("play.keep-fail", "     if(key===generation)announce('Не удалось загрузить аудио')\n",
+         "     if(key===generation){stop();announce('Не удалось загрузить аудио')}\n", 1),
+        ("play.turn", " info.onclick=()=>{if(item)jump(item.room,item.id)}\n",
+         " const near=step=>{\n"
+         "   const list=item?.music?queue(item.room,item.id):[],i=list.findIndex(m=>m.id===item.id)\n"
+         "   return i<0?null:list[i+step]||null\n"
+         " }\n"
+         " const pages=deckPages(bar,{near,turn:skipBy,show(...sides){\n"
+         "   sides.forEach((m,i)=>{\n"
+         "     const page=$(i?'.pbAfter':'.pbBefore')\n"
+         "     deckName(page.querySelector('strong'),m?deckTitle(m.file):'')\n"
+         "     page.querySelector(':scope>span').textContent=m?get(m.author).name:''\n"
+         "   })\n"
+         " }})\n"
+         " info.onclick=e=>{if(item&&!pages.wasTurn(e))jump(item.room,item.id)}\n", 1),
         # Пауза, скорость и крестик не забирают фокус у поля: клавиатура остаётся. «К сообщению» уводит, может быть, в другой чат.
         ("play.slot", " root.prepend(bar)\n",
          " root.prepend(bar)\n bar.addEventListener('mousedown',e=>{if(e.target.closest('button:not(.pbInfo)'))e.preventDefault()})\n"
@@ -196,7 +498,7 @@ SWAPS = {
          "   bar.classList.remove('playing');progress.style.transform='scaleX(0)';progress.offsetWidth\n"
          "   revealBar()\n   draw()\n   return active\n", 1),
         ("play.wake", "   const key=generation\n   let data\n   try{data=await service.blob(m.file)}catch{\n",
-         "   const key=generation,woken=wakePlayer()\n   let data\n"
+         "   const key=generation,woken=spare||wakePlayer()\n   let data\n"
          "   try{data=await service.blob(m.file)}catch{\n     woken.pause()\n", 1),
         ("play.wake-use", "   const media=new Audio(typeof data==='string'?data:URL.createObjectURL(data))\n"
                           "   const active=startItem(room,m,media,true)\n",
@@ -206,8 +508,8 @@ SWAPS = {
          "   media.defaultPlaybackRate=media.playbackRate\n", 1),
         ("play.wake-drop", "   if(key!==generation||!canPlay(room,m))return\n"
                            "   if(typeof data==='string'&&!/^data:audio\\//i.test(data))return announce('Файл недоступен')\n",
-         "   if(key!==generation||!canPlay(room,m)){woken.pause();return}\n"
-         "   if(typeof data==='string'&&!/^data:audio\\//i.test(data)){woken.pause();return announce('Файл недоступен')}\n", 1),
+         "   if(key!==generation||!canPlay(room,m)){woken.pause();if(key===generation)stop();return}\n"
+         "   if(typeof data==='string'&&!/^data:audio\\//i.test(data)){woken.pause();stop();return announce('Файл недоступен')}\n", 1),
         ("play.feel-hold", "hold=setTimeout(()=>{held=true;haptic();options(true)},420)",
          "hold=setTimeout(()=>{held=true;haptic('medium');options(true)},420)", 1),
         # Ползунок скорости: каждая насечка — свой щелчок.
@@ -223,8 +525,18 @@ SWAPS = {
         ("shared.link", "if(ctrl.tagName==='A'&&allowExternal){pause();return}",
          "if(ctrl.tagName==='A'&&allowExternal){e.preventDefault();pause();openOut(ctrl.href);return}", 1),
         ("shared.feel", "haptic:()=>haptic?.(),initial:0", "haptic:(...a)=>haptic?.(...a),initial:0", 1),
+        # Ряды наши (team_ui/shelf.js): файлы, музыка, голосовые и ссылки — одного вида, по месяцам, с меню по долгому нажатию.
+        ("shared.rows-with", "playback,roomId,allowExternal=false}){", "playback,roomId,allowExternal=false,isMe,rowMenu,say}){", 1),
+        ("shared.rows-arrow", " const original=id=>action('jump:'+id,'К сообщению',icon('ChevronRight',18),'shJump')\n", "", 1),
+        ("shared.rows-months", "const html=list.length?list.map(draw).join(''):",
+         "const html=list.length?selected==='media'?list.map(draw).join(''):paperMonths(list,draw,x=>(x.m||x).ts):", 1),
+        ("shared.rows-save", "   if(act==='save')return save(m)\n", "   if(act==='save')return control.matches('.paperRow')?fetching(control,()=>save(m)):save(m)\n", 1),
+        ("shared.rows-words", "     $('.shTranscript',control.closest('.shClip')).hidden=!expanded\n", "     unroll(control,expanded)\n", 1),
+        ("shared.rows-back", " return {update,destroy,pause,closePreview}\n",
+         " return {update,destroy,pause,closePreview(){if(!held?.isOpen)return closePreview();held.shut();return true}}\n", 1),
     ],
     "theme-picker": [
+        ("picker.js-orb", ":not(.photoOnly):not(:has(.roundNote))", ":not(.photoOnly):not(.orb)", 1),
         ("themes.open-part", "Math.max(0,feed.offsetTop+feed.clientHeight-tray.offsetTop)",
          "Math.max(0,feed.offsetTop+feed.clientHeight-(parseFloat(getComputedStyle(feed).scrollPaddingBottom)||0)-tray.offsetTop)", 1),
         ("themes.feel-fail", "     }catch{if(token===gen)note('Не удалось сохранить тему. Попробуйте ещё раз.')}\n",
@@ -235,6 +547,18 @@ SWAPS = {
         # Почему файл не открылся, говорит сама ошибка.
         ("profile.fail", "fail:()=>hint('Не удалось открыть вложение')",
          "fail:e=>hint(/[а-яё]/i.test(e?.message||'')?e.message:'Не удалось открыть вложение')", 1),
+        # Карточка трогается сразу: чат под ней выключают и включают после полёта, а вкладки с медиа достраивают на ходу
+        # (team_ui/unfold.js).
+        ("profile.mute", "     covered.inert=true\n", "     covered.inert=!fromThread\n", 1),
+        ("profile.unmute", "   if(covered){covered.inert=false;covered=null}\n", "   if(covered){if(!animate||!source)covered.inert=false;covered=null}\n", 1),
+        ("profile.fill", "   library=wireShared({el:$('.personLibrary'),", "   const fill=()=>{\n    if(page!==el)return\n    library=wireShared({isMe:id=>id===actor,rowMenu,say:hint,el:$('.personLibrary'),", 1),
+        ("profile.rows", "onReturn}){\n let page,uid,actor", "onReturn,rowMenu}){\n let page,uid,actor", 1),
+        ("profile.fill-later", "   update()\n   $('.profileBack').focus({preventScroll:true})\n   if(!replacing)teamProfileMotion(motion,el,fromChat?covered:null)\n",
+         "    update()\n   }\n   const isFlying=fromChat&&!replacing\n   if(isFlying)renderActions();else fill()\n"
+         "   $('.profileBack').focus({preventScroll:true})\n   if(!replacing)teamProfileMotion(motion,el,fromChat?covered:null)\n"
+         "   if(isFlying)onTheWay(fill)\n", 1),
+        ("profile.fill-wait", " function display(){\n", " function display(){\n   if(!library)return\n", 1),
+        ("profile.fill-pause", "library.pause()", "library?.pause()", 3),
         # Поясняющих строк в приложениях нет.
         ("profile.private-note", "    <p>Имя, фото и заметка видны только вам.</p>\n", "", 1),
         # Меню «Ещё», вопрос и подсказка уходят, а не пропадают.
@@ -263,6 +587,10 @@ SWAPS = {
     ],
     "group-profile": [
         ("group.focus", *FOCUS, 3),
+        # «Ссылки» и «Вложения» группы — теми же рядами, что в карточке человека.
+        ("group.rows", "files.reverse().map(m=>resource(m)):records", "files.reverse().map(m=>({m})):records", 1),
+        ("group.rows-links", "return urls.length?[resource(m,urls)]:[]", "return urls.length?[{m,urls}]:[]", 1),
+        ("group.rows-months", "rows.length?box(rows.join('')):''", "rows.length?paperMonths(rows,({m,urls})=>resource(m,urls),x=>x.m.ts):''", 1),
         ("group.shared-note", "'<small aria-hidden=\"true\"></small></label>'+\n"
                               "     '<p>Название и фото видны всем участникам группы.</p></div>')",
          "'<small aria-hidden=\"true\"></small></label></div>')", 1),
@@ -272,6 +600,9 @@ SWAPS = {
         ("group.sheet-edge", "     if(e.isPrimary&&e.button===0&&!e.target", "     if((editing()||!sheetOf(page)?.fits())&&e.isPrimary&&e.button===0&&!e.target", 1),
         ("group.sheet-back", "   else if(!dismissMenu(true))release(true)\n",
          "   else if(!dismissMenu(true)&&!sheetOf(current.page)?.leave())release(true)\n", 1),
+        ("group.mute", "   base.append(page);main.inert=true\n", "   base.append(page)\n", 1),
+        ("group.unmute", "   if(!base.querySelector('.overlay:not([hidden])'))main.inert=false\n",
+         "   if(!animate&&!base.querySelector('.overlay:not([hidden])'))main.inert=false\n", 1),
         ("group.sheet-drop", "     settleProfile(page)\n     page.remove()\n", "     settleProfile(page)\n     putAway(page)\n", 1),
         ("group.feel-tab", "   s.index=index\n   s.lens.select(index,true)\n",
          "   s.index=index\n   if(!lensUp($('.gpTabs')))haptic()\n   s.lens.select(index,true)\n", 1),
@@ -280,10 +611,21 @@ SWAPS = {
          "       feelEdge(drag,drag.distance,Math.min(page.clientWidth*.24,104),haptic)}\n", 1),
     ],
     "inbox-tools": [
+        ("tools.reel", "const inbox=root.querySelector('.inbox'),rows=inbox.querySelector('.rows')\n",
+         "const inbox=root.querySelector('.inbox'),rows=inbox.querySelector('.rows'),reel=inbox.querySelector('.reel')\n", 1),
+        ("tools.reel-start", "if(!available||!canPull()||rows.scrollTop>0)return\n", "if(!available||!canPull()||reel.scrollTop>0)return\n", 1),
+        ("tools.reel-drag", "||Math.abs(x-pull.x)>dy*.85||rows.scrollTop>0)return settle(false)", "||Math.abs(x-pull.x)>dy*.85||reel.scrollTop>0)return settle(false)", 1),
+        ("tools.reel-touch", " on(rows,'touch", " on(reel,'touch", 4),
+        ("tools.reel-press", " on(rows,'pointerdown',", " on(reel,'pointerdown',", 1),
+        ("tools.reel-wheel", " on(rows,'wheel',e=>{\n   if(e.ctrlKey||e.shiftKey||rows.scrollTop>0||", " on(reel,'wheel',e=>{\n   if(e.ctrlKey||e.shiftKey||reel.scrollTop>0||", 1),
+        ("tools.reel-short", "||rows.scrollHeight<=rows.clientHeight)", "||reel.scrollHeight<=reel.clientHeight)", 1),
+        ("tools.reel-ghost", "const old=inbox.cloneNode(true),before=rows.scrollTop\n", "const old=inbox.cloneNode(true),before=reel.scrollTop\n", 1),
+        ("tools.reel-row", "pull.amount/(pull.closing?76:90)", "pull.amount/(pull.closing?REEL.row:90)", 1),
+        ("tools.reel-before", "   old.querySelector('.rows').scrollTop=before\n", "   old.querySelector('.reel').scrollTop=before\n", 1),
         # Архив показался — список тянется дальше, как любой другой, а не упирается.
         ("tools.over", "   rows.style.setProperty('--pull',String(pull.closing?1-fraction:fraction))\n",
          "   rows.style.setProperty('--pull',String(pull.closing?1-fraction:fraction))\n"
-         "   const tall=rows.clientHeight,past=pull.closing?0:Math.max(0,pull.amount-90)\n"
+         "   const tall=reel.clientHeight,past=pull.closing?0:Math.max(0,pull.amount-90)\n"
          "   rows.style.setProperty('--over',tall*(1-1/(past*.55/tall+1))+'px')\n", 1),
         ("tools.over-end", "   if(commit)closing?dismiss():reveal()\n   rows.style.removeProperty('--pull')\n",
          "   if(commit)closing?dismiss():reveal()\n   rows.style.removeProperty('--pull');rows.style.removeProperty('--over')\n", 1),
@@ -313,8 +655,22 @@ SWAPS = {
          " micRow.className='micRow';micRow.hidden=true\n"
          " micRow.innerHTML=btn('micAccess','Разрешить микрофон',icon('Mic',20)+'<span>Разрешить микрофон</span>'"
          "+icon('ChevronRight',16),'micAsk glass')\n", 1),
-        ("hub.mic-place", "if(isCalls)$('.hubScroll').append(callTop,callRows)",
-         "if(isCalls)$('.hubScroll').append(micRow,callTop,callRows)", 1),
+        # Поиск и вкладки лежат в самом списке (reel.js): в две колонки и на телефоне, у контактов и у звонков.
+        ("hub.reel", "<div class=\"hubHead\">${hdr}</div>${'<label class=\"find hubFind\">'", "<div class=\"hubHead\">${hdr}</div><div class=\"scroll hubScroll reel\">${reelTop('<label class=\"find hubFind\">'", 1),
+        ("hub.reel-end", "spellcheck=\"false\"></label>'}<div class=\"scroll hubScroll\"></div>`)", "spellcheck=\"false\"></label>')}<div class=\"hubRows\"></div></div>`)", 1),
+        ("hub.reel-calls", "if(isCalls)$('.hubScroll').append(callTop,callRows)",
+         "if(isCalls){$('.reelBar',pane).prepend(callTop);$('.hubRows',pane).append(micRow,callRows)}", 1),
+        ("hub.reel-kinds", " callTop.className='callTop'\n", " callTop.className='callTop reelKinds'\n", 1),
+        ("hub.reel-people", "   list.innerHTML=`<div class=\"contactTop\">\n     <div class=\"contactTools\">\n",
+         "   $('.hubRows',list).innerHTML='<div class=\"contactRows\"></div>'\n"
+         "   $('.reelBar',list).insertAdjacentHTML('afterbegin',`<div class=\"contactTools reelKinds\">\n", 1),
+        ("hub.reel-people-end", "     </div></div>\n     <div class=\"contactRows\"></div>`\n", "     </div>`)\n", 1),
+        ("hub.reel-people-find", "     $('.contactTop').hidden=!!search\n", "", 1),
+        ("hub.reel-wire", "render();$('.hubScroll').scrollTop=0}}\n   }\n", "render();$('.hubScroll').scrollTop=0}}\n     mountReel()\n   }\n", 1),
+        ("hub.reel-seat", "   if(selected)markContact()\n }\n function reset(){\n", "   if(selected)markContact()\n   reel?.mark()\n }\n function reset(){\n", 1),
+        ("hub.reel-rest", ",resize,page:()=>view}", ",resize,page:()=>view,rest:()=>view!=='chats'&&!!reel?.isSeeking&&(reel.close(),true)}", 1),
+        ("hub.reel-up", "{$(view==='chats'?'.rows':'.hubScroll')?.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});return}",
+         "{reelUp(view==='chats'?inbox:pane);return}", 1),
         ("hub.mic-show", "     callTop.hidden=callFilter.hidden=!log.length\n",
          "     callTop.hidden=callFilter.hidden=!log.length\n     micRow.hidden=!!search||!host.micNotice?.()\n", 1),
         # Журнал ещё едет — серые строки, а не «Пока нет звонков».
@@ -334,27 +690,19 @@ SWAPS = {
 """, 1),
         ("hub.feel-calls", "   missed=next\n   filterThumb.select(Number(missed),true)\n",
          "   missed=next\n   if(!lensUp(callFilter))haptic()\n   filterThumb.select(Number(missed),true)\n", 1),
-        # Вкладки сменяются, как в телеграме: прежняя тает поверх новой, и темноты между ними нет (partTabs). Сдвиги пакета
-        # остаются там, где таять нечему, — в две колонки.
-        ("hub.part", " let moving=[],skin,tail\n function settleSection(){\n", " let moving=[],skin,tail,restTop=0\n"
-         " const part=partTabs({layout,inbox,pane,settle(){layout.dataset.view=view;pane.hidden=view==='chats'}})\n"
-         " function settleSection(){\n   part.end()\n", 1),
+        # Вкладки сменяются, как в телеграме (tabs.js).
+        ("hub.part-from", "   const from=glide&&readRail(before)\n", "", 1),
         ("hub.part-take", "     search='';last='';displayed=''\n   }\n   const start=",
          "     search='';last='';displayed=''\n     if(glide)part.take(before,next)\n   }\n   const start=", 1),
         ("hub.part-view", "   view=next\n   layout.dataset.view=view\n", "   view=next\n   if(part.sheet!==inbox)layout.dataset.view=view\n", 1),
         ("hub.part-pane", "   pane.hidden=view==='chats'\n", "   pane.hidden=view==='chats'&&part.sheet!==pane\n", 1),
-        ("hub.part-melt", "   if(!dest.clientWidth||displayed==='external')return\n", "   if(!dest.clientWidth||displayed==='external')return part.end()\n", 1),
-        ("hub.part-fade", "   const fade=(el,dx,ms,opacity=.18)=>play(el,[\n",
-         "   const melt=part.sheet&&play(part.sheet,[{opacity:1},{opacity:0}],100,{easing:'ease-in-out',fill:'both'})\n"
-         "   if(melt)melt.onfinish=()=>setTimeout(()=>tidy(melt),300)\n"
-         "   const fade=(el,dx,ms,opacity=.18)=>!part.sheet&&play(el,[\n", 1),
         # Список новой вкладки встаёт на своё место сам, а прежний мог ещё докручиваться: палец тут ни при чём.
         ("hub.part-rest", "   render()\n   if(glide)glideSection(", "   render()\n"
-         "   restTop=$(view==='chats'?'.rows':'.hubScroll',view==='chats'?inbox:pane)?.scrollTop||0\n   if(glide)glideSection(", 1),
+         "   restTop=$('.reel',view==='chats'?inbox:pane)?.scrollTop||0\n   if(glide)glideSection(", 1),
         ("hub.part-calm", " const interrupt=e=>{\n", " const interrupt=e=>{\n"
          "   if(e.type==='scroll'&&(part.sheet?.contains(e.target)||e.target.scrollTop===restTop))return\n", 1),
         # Приложение на телефоне решает, показывать ли уведомление: ему говорят, что сейчас на экране.
-        ("hub.view", "   if(glide)glideSection(from,prev<i?1:-1)\n", "   if(glide)glideSection(from,prev<i?1:-1)\n   host.onView?.()\n", 1),
+        ("hub.view", "   if(glide)glideSection(from,prev<i?1:-1)\n", "   if(glide)glideSection(prev<i?1:-1)\n   host.onView?.()\n", 1),
     ],
     # Запись. Микрофон отдаёт звук как есть: браузер его не усиливает, не давит шум и не трогает громкость
     # микрофона в системе — усиление браузера включалось посреди записи, и первая фраза выходила на 20 дБ тише
@@ -448,17 +796,14 @@ SWAPS = {
          "Микрофон недоступен. Прикрепите аудиофайл.", 1),
         ("record.none-camera", "Камера недоступна. Откройте приложение по HTTPS.", "Камера недоступна.", 1),
         # Удар о начале записи — до того, как откроется микрофон: пока он пишет, телефон отклик глушит.
-        # Значок кружка — квадратная камера, как в телеграме: такая же в круге записи у приложения.
-        ("record.kind-icon", '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4.8" stroke="none" fill="currentColor"/>',
-         '<rect x="1.25" y="1.25" width="21.5" height="21.5" rx="6.6"/><circle cx="12" cy="12" r="5.1"/>', 1),
-        # Прежний значок сжимается, новый вырастает на его месте.
+        # Микрофон и камера — один рисунок, который перетекает из одного в другой (kind.js); такой же в круге записи у приложения.
+        ("record.kind-icon", """  const circle='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4.8" stroke="none" fill="currentColor"/></svg>'
+""", "  const circle=recSign(1)\n", 1),
+        ("record.kind-idle", "      button.innerHTML=round?circle:base\n", "      turnSign(button,round)\n", 1),
         ("record.feel-kind", "    round=!round\n    buttonMode('idle')\n    button.firstElementChild?.classList.add('recSwitch')\n    haptic()\n",
-         "    round=!round\n    choice?.set(round)\n    const was=button.firstElementChild\n    buttonMode('idle')\n    button.firstElementChild?.classList.add('recSwitch')\n"
-         "    if(was&&!matchMedia('(prefers-reduced-motion: reduce)').matches){\n"
-         "      was.setAttribute('class','recWas');button.append(was)\n"
-         "      const drop=()=>was.remove()\n"
-         "      was.animate([{scale:1,opacity:1},{scale:.3,opacity:0}],{duration:130,easing:'ease-in',fill:'both'}).finished.then(drop,drop)\n"
-         "    }\n    haptic('light')\n", 1),
+         "    round=!round\n    choice?.set(round)\n    buttonMode('idle')\n    haptic('light')\n", 1),
+        ("record.arm", "button.classList.add('recArming')", "armKey(button,true)", 1),
+        ("record.disarm", "button.classList.remove('recArming')", "armKey(button,false)", 2),
         ("record.feel-mode", "    onMode(value,t.video)\n    haptic()\n",
          "    onMode(value,t.video)\n"
          "    const feel={requesting:'medium',preview:'light',exporting:'light'}[value]\n"
@@ -474,6 +819,38 @@ SWAPS = {
     ],
     "folders": [
         ("folders.focus", *FOCUS, 2),
+        # Страницы папок лежат в общей прокрутке: соседняя — на той высоте, на какой её прокрутка поставила бы её саму.
+        ("folders.reel", "const layout=root.querySelector('.layout'),rows=layout.querySelector('.rows')\n",
+         "const layout=root.querySelector('.layout'),rows=layout.querySelector('.rows'),reel=layout.querySelector('.reel')\n", 1),
+        ("folders.reel-place", "   layer.style.top=rows.offsetTop+'px'\n   layer.style.height=rows.clientHeight+'px'\n"
+         "   layer.style.paddingBottom=getComputedStyle(rows).paddingBottom\n", "   layer.style.top=top+'px'\n", 1),
+        ("folders.reel-roll", "   if(!t.layer){t.layer=layer;rows.after(layer)}\n   layer.scrollTop=top\n", "   if(!t.layer){t.layer=layer;rows.after(layer)}\n", 1),
+        ("folders.reel-next", "   stage(t,template.content,top,hasArchive)\n",
+         "   stage(t,template.content,rows.offsetTop+reel.scrollTop-reelRest(reel.scrollTop,top),hasArchive)\n", 1),
+        ("folders.reel-seen", "const copy=document.createDocumentFragment(),top=rows.getBoundingClientRect().top\n",
+         "const copy=document.createDocumentFragment(),top=reel.getBoundingClientRect().top\n", 1),
+        ("folders.reel-below", "     if(rect.top>=top+rows.clientHeight)break\n", "     if(rect.top>=top+reel.clientHeight)break\n", 1),
+        ("folders.reel-flat", "     if(rect.bottom<=top)continue\n", "     if(rect.bottom<=top||!rect.height)continue\n", 1),
+        ("folders.reel-left", "     select(t.id,t.filter||false)\n", "     select(t.id,t.filter||false)\n     if(t.layer)t.layer.style.top=reel.scrollTop+'px'\n", 1),
+        # Пока рядом едет соседняя папка, шапка — между красками обеих (reel.js, lean).
+        ("folders.reel-lean", " function clearTurn(){\n   if(!turn)return\n   const t=turn\n   turn=null\n",
+         " const lean=(t,x)=>[...REELS].find(r=>r.roll===reel)?.lean(t?.layer,t&&Math.abs(x)/t.width)\n"
+         " function follow(t,from){\n   if(turn!==t)return\n   lean(t,from*(1-(t.anim.effect.getComputedTiming().progress||0)))\n"
+         "   requestAnimationFrame(()=>follow(t,from))\n }\n"
+         " function clearTurn(){\n   if(!turn)return\n   const t=turn\n   turn=null;lean()\n", 1),
+        ("folders.reel-lean-drag", "     if(t.layer)t.layer.style.transform=offset(t.dx-sign*t.width)\n",
+         "     if(t.layer)t.layer.style.transform=offset(t.dx-sign*t.width)\n     lean(t,t.dx)\n", 1),
+        ("folders.reel-lean-go", "   if(!t.anim)return clearTurn()\n", "   if(!t.anim)return clearTurn()\n   follow(t,from)\n", 1),
+        ("folders.reel-start", "     if(d.scroll!==rows||!ready()", "     if(d.scroll!==reel||!ready()", 1),
+        ("folders.tabs", " function render(rooms,hidden){\n",
+         " const tabs=rooms=>[all,...folders()].map(f=>{\n"
+         "   const list=rooms.filter(r=>unread(r)&&inFolder(f,r)),n=list.length,name=esc(f.name)\n"
+         "   return '<button type=\"button\" class=\"cursor-interaction fdTab\" data-folder=\"'+esc(f.id)+'\" data-action=\"kind:'+esc(f.id)+'\" aria-haspopup=\"menu\" aria-label=\"'+name+(n?', с непрочитанными · '+n:'')+'\"><span class=\"ell\">'+name+'</span>'+\n"
+         "     (n?'<b class=\"'+(list.some(r=>!r.muted)?'':'silent')+'\">'+(n>99?'99+':n)+'</b>':'')+'</button>'\n"
+         " }).join('')\n"
+         " function render(rooms,hidden){\n", 1),
+        ("folders.tabs-old", "   const fs=folders()\n", "", 1),
+        ("folders.inside", "turning:()=>!!turn,active:()=>!!overlay}", "turning:()=>!!turn,active:()=>!!overlay,tabs,inside:(key,rooms)=>project(byId(key)||all,rooms)}", 1),
         ("folders.out", "   overlay?.remove();overlay=null\n",
          "   if(overlay)clearOut(overlay,overlay.matches('.fd-context')?'scale(.78)':'translateY(45px)',{own:true,body:overlay.matches('.fd-editor')?overlay:overlay.firstElementChild})\n"
          "   overlay=null\n", 1),
@@ -540,6 +917,69 @@ SWAPS = {
          "     const box=openPart(s.feed)\n     if(first&&item.offsetHeight>box.height){\n       const at=", 1),
     ],
     "chat": [
+        ("chat.clip-sign", "${btn('plus','Прикрепить',icon('Paperclip',23)+icon('X',24),", "${btn('plus','Прикрепить',clipSign+icon('X',24),", 1),
+        ("chat.send-sign", "${ib('send','Отправить','ArrowUp','send',24)}", "${btn('send','Отправить',planeSign+icon('Check',24),'ic send')}", 1),
+        ("chat.key-row", """  t.style.height='auto';t.style.height=Math.min(116,t.scrollHeight)+'px'
+  const have=!!(t.value.trim()||fileDraft||editing)
+  const previous=t._sendVisible
+  t._sendVisible=have
+  $('.mic').disabled=!!host.isCallActive?.();$('.mic').hidden=have
+  $('.send').hidden=!have;$('.send').disabled=sending||(!t.value.trim()&&!fileDraft)
+""", """  const have=!!(t.value.trim()||fileDraft||editing)
+  keyRow(have,!!editing)
+  t.style.height='auto';t.style.height=Math.min(tallest(t),t.scrollHeight)+'px'
+  $('.mic').disabled=!!host.isCallActive?.()
+  $('.send').disabled=sending||(!t.value.trim()&&!fileDraft)
+""", 1),
+        ("chat.key-switch", """  if(previous!==undefined&&previous!==have&&!rec?.active()){
+    const current=$(have?'.send':'.mic')
+    for(const node of [$('.send'),$('.mic')]){
+      for(const a of node.getAnimations())if(a.id==='compose-switch')a.cancel()
+    }
+    motion(current,[{scale:.68,opacity:.35},{scale:1.04,opacity:1,offset:.7},{scale:1,opacity:1}],220,{id:'compose-switch',easing:'ease-out'})
+  }
+""", "", 1),
+        ("chat.mic-sign", "${ib('mic','Записать голосовое','Mic','glass mic',22)}", "${btn('mic','Записать голосовое',recSign(0),'ic glass mic')}", 1),
+        # Список чатов под прозрачной шапкой (reel.js): поиск, вкладки и приглашения лежат в нём самом.
+        ("chat.undo-word", "${btn('roomsUndo','Отменить','Отменить')}", "${btn('roomsUndo','Отмена','Отмена')}", 1),
+        ("chat.reel", "    <div class=\"find\" role=\"search\">", "    <div class=\"scroll reel\">${reelTop(`<div class=\"find\" role=\"search\">", 1),
+        ("chat.reel-kinds", "</div>\n    <div class=\"chatKinds\" role=\"group\"", "</div>`,`<div class=\"chatKinds reelKinds\" role=\"group\"", 1),
+        ("chat.reel-rows", "</button></div>\n    <div class=\"invShelf\" hidden></div>\n    <div class=\"scroll rows\"></div>\n",
+         "</button></div>`)}<div class=\"invShelf\" hidden></div><div class=\"rows\"></div></div>\n", 1),
+        ("chat.reel-wire", "    if(e.key==='Escape'&&find.value){e.preventDefault();e.stopPropagation();setFilter('')}\n  }\n",
+         "    if(e.key==='Escape'&&find.value){e.preventDefault();e.stopPropagation();setFilter('')}\n  }\n"
+         "  inboxReel=makeReel({pane:$('.inbox'),icon,signal:events.signal,clean:()=>setFilter(''),\n"
+         "    last:()=>archived?null:$$('.reel>.rows>:is(.archiveSlot,.swipeRow:has(>.pinned))').at(-1)})\n", 1),
+        ("chat.reel-let", " let activePage\n", " let activePage,inboxReel\n", 1),
+        ("chat.reel-filter", "   if(render){refreshList();$('.rows').scrollTop=0}\n", "   if(render){refreshList();inboxReel.roll.scrollTop=0}else inboxReel.drop()\n", 1),
+        ("chat.reel-archive", "     setEditRooms(false);$('.rows').scrollTop=0\n", "     setEditRooms(false);inboxReel.roll.scrollTop=0\n", 1),
+        # Шапка у папок одна: сложенный поиск остаётся сложенным и в соседней.
+        ("chat.reel-page", "   const rows=$('.rows')\n   if(activePage?.cache){\n     const fragment=document.createDocumentFragment(),top=rows.scrollTop\n",
+         "   const rows=$('.rows'),top=inboxReel.roll.scrollTop,wasFolder=activePage?.cache\n   if(wasFolder){\n     const fragment=document.createDocumentFragment()\n", 1),
+        ("chat.reel-rest", "   return page?.top||0\n }\n function refreshList(){\n",
+         "   return wasFolder&&activePage.cache?reelRest(top,page?.top||0):page?.top||0\n }\n function refreshList(){\n", 1),
+        ("chat.reel-shelf", " const shelf=$('.inbox>.invShelf')\n", " const shelf=$('.reel>.invShelf')\n", 1),
+        ("chat.reel-restore", "  if(restore!==undefined)$('.rows').scrollTop=restore\n", "  if(restore!==undefined)inboxReel.roll.scrollTop=restore\n  inboxReel.soon()\n", 1),
+        ("chat.reel-photos", "$$('.inbox>.rows .rowPhoto[data-photo]')", "$$('.inbox .rows .rowPhoto[data-photo]')", 1),
+        # Строки, которые не изменились, остаются на месте: раньше за сменившейся заново вставлялись все, что ниже, и Safari терял
+        # прокрутку списка.
+        ("chat.reel-stay", "    if(old&&old._source===node.outerHTML)node=old\n    else if(node!==hits)node._source=node.outerHTML\n"
+         "    const here=target.children[i]\n    if(here!==node)target.insertBefore(node,here||null)\n  })\n"
+         "  while(target.childElementCount>next.length)target.lastElementChild.remove()\n",
+         "    if(old&&old._source===node.outerHTML)next[i]=old\n    else if(node!==hits)node._source=node.outerHTML\n  })\n"
+         "  const {roll}=inboxReel,at=roll.scrollTop\n"
+         "  for(const el of Array.from(target.children))if(!next.includes(el))el.remove()\n"
+         "  next.forEach((node,i)=>{const here=target.children[i];if(here!==node)target.insertBefore(node,here||null)})\n"
+         "  if(samePage&&roll.scrollTop!==at)roll.scrollTop=at\n", 1),
+        ("chat.reel-shift", "      const shift=Math.max(-target.clientHeight,Math.min(target.clientHeight,y-row.offsetTop))\n",
+         "      const far=inboxReel.roll.clientHeight,shift=Math.max(-far,Math.min(far,y-row.offsetTop))\n", 1),
+        ("chat.reel-back", "   if(filter&&hub.page()==='chats'){setFilter('');return true}\n",
+         "   if(hub.rest())return true\n   if(inboxReel.isSeeking&&hub.page()==='chats'){inboxReel.close();return true}\n", 1),
+        # Долгое нажатие на найденный чат: выбирают среди всех, и поиск на этом закончен.
+        ("chat.reel-select", "     setEditRooms(true)\n     inboxTools.toggle(rid", "     const wasSeeking=inboxReel.isSeeking\n     if(wasSeeking)inboxReel.close()\n     setEditRooms(true)\n     inboxTools.toggle(rid", 1),
+        ("chat.reel-selected", "     if(focused)$$('.rows .chatRow').find(el=>el.dataset.rid===rid)?.focus({preventScroll:true})\n",
+         "     const chosen=$$('.rows .chatRow').find(el=>el.dataset.rid===rid)\n     if(wasSeeking)chosen?.scrollIntoView({block:'nearest'})\n     if(focused)chosen?.focus({preventScroll:true})\n", 1),
+        ("chat.row-menu", "  profile=wirePerson({root,copyText,", "  profile=wirePerson({rowMenu,root,copyText,", 1),
         # Цифра на «Связи» снаружи и на вкладке «Чаты» внутри — одна: приглашение тоже ждёт ответа.
         ("chat.badge-invites", "  hub.update(unread)\n", "  hub.update(unread+db.invites.length)\n", 1),
         # Ответ сразу поднимает клавиатуру, как в телеграме.
@@ -550,13 +990,29 @@ SWAPS = {
         ("chat.record-call", "if(active&&rec?.active())rec.cancel()", "if(active&&rec?.active())(rec.rest||rec.cancel)()", 1),
         ("chat.record-hidden", "else {if(rec?.active())rec.cancel();profile.pause();stopTrack()}",
          "else {if(rec?.active())(rec.rest||rec.cancel)();profile.pause();stopTrack()}", 1),
-        ("chat.focus", *FOCUS, 5),
+        ("chat.focus", *FOCUS, 4),
         # Лента стоит и под шапкой, и под полем (adapter.js, stretch): высоту низа мерим сразу, а «что видно» — без закрытого.
+        # Стрелка вниз и цитата не перескакивают, а едут: сам код — team_ui/letters.js, travel.
+        ("chat.ride-down", "   case 'bottom':bottom();break\n", "   case 'bottom':goDown();break\n", 1),
+        ("chat.ride-from", "   case 'jump':{\n     closeOverlay()\n",
+         "   case 'jump':{\n     const from=+z||(node?.closest('.pinCard')?standAt():+node?.closest('.feed [data-mid]')?.dataset.mid)||0\n     closeOverlay()\n", 1),
+        ("chat.ride-back", "     jump(+k);break\n", "     jump(+k,'',from);break\n", 1),
+        ("chat.ride-watch", "   feed.addEventListener('pointerdown',stopLanding,{passive:true})\n",
+         "   feed.addEventListener('pointerdown',stopLanding,{passive:true});watchRoll(feed);watchPins(feed)\n", 1),
+        # Пока лента едет сама, въехавшие кружки ждут (team_ui/letters.js, lullRounds).
+        # Закреплённые (team_ui/pins.js): список — от старого к новому, подсветка переживает новую вёрстку строки.
+        ("chat.pins", " const pinned=r=>r?.pins||[]\n", "", 1),
+        ("chat.ask", "   if(name==='erase')layer.innerHTML=",
+         "   if(name==='ask'||name==='confirm')layer.innerHTML=", 1),
+        ("chat.ask-box", '`<section class="eraseSheet" role="alertdialog"', '`<section class="ask" role="alertdialog"', 1),
+        # Лента и так у конца или пружинит за ним — запись в прокрутку оборвала бы отскок. И выше: стоит где была — не пишем.
+        ("chat.ride-bottom", "if(f)f.scrollTop=f.scrollHeight}", "if(f&&!trip&&gap()>0)f.scrollTop=f.scrollHeight}", 1),
+        ("chat.ride-keep", "feed.scrollTop=target?top+(target.getBoundingClientRect().top-offset):top}",
+         "const y=target?top+(target.getBoundingClientRect().top-offset):top;if(Math.abs(feed.scrollTop-y)>.5)feed.scrollTop=y}", 1),
+        ("chat.ride-key", "'К последним сообщениям','ArrowDown'", "'К последним сообщениям','ChevronDown'", 1),
+        ("chat.ride-cut", "   const r=room(),feed=$('.feed');if(!feed||!r)return\n   const down=gap()<95,",
+         "   const r=room(),feed=$('.feed');if(!feed||!r)return\n   if(isBusy(feed,confirmed))return\n   const down=gap()<95,", 1),
         ("chat.fit-room", "  if(down)bottom()\n }\n function renderRef(){", "  host.fitRoom?.()\n  if(down)bottom()\n }\n function renderRef(){", 1),
-        ("chat.open-part-text", "     const box=feed.getBoundingClientRect()\n     const roomAbove=", "     const box=openPart(feed)\n     const roomAbove=", 1),
-        ("chat.open-part-jump", "const feed=$('.feed'),box=feed.getBoundingClientRect()\n   let focus=n", "const feed=$('.feed'),box=openPart(feed)\n   let focus=n", 1),
-        ("chat.open-part-forward", "const feed=$('.feed'),box=feed.getBoundingClientRect(),item=", "const feed=$('.feed'),box=openPart(feed),item=", 1),
-        ("chat.open-part-react", "clip=chip.closest('.feed').getBoundingClientRect()", "clip=openPart(chip.closest('.feed'))", 1),
         ("chat.open-part-photo", "const feed=origin.closest('.feed')?.getBoundingClientRect()||box", "const list=origin.closest('.feed'),feed=list?openPart(list):box", 1),
         ("chat.role", "const role=u=>names[u?.role]||'Сотрудник'", "const role=u=>u?.label||names[u?.role]||'Сотрудник'", 1),
         ("chat.start", "hub.showTab('calls',false)", "hub.showTab(host.startTab||'calls',false)", 1),
@@ -591,51 +1047,25 @@ SWAPS = {
          "   layer.hidden=true;layer.replaceChildren()\n", 1),
         ("chat.note-out", "notimer=setTimeout(()=>el.hidden=true,3200)",
          "notimer=setTimeout(()=>{twinOut(el,'translate(-50%,7px) scale(.93)');el.hidden=true},3200)", 1),
-        ("chat.menu-held", " function options(mid){\n", " function options(mid,held=1){\n", 1),
-        ("chat.menu-open", "   anchorMenu(bub,true)\n", "   anchorMenu(bub,true)\n"
-         "   motion(layer,[{opacity:0},{opacity:1}],200,{pseudoElement:'::before',easing:'ease-in-out'})\n"
-         "   if(held<1)motion(lift.firstElementChild,[{scale:held},{scale:1}],200,{easing:'ease-out'})\n", 1),
-        # Меню поверх клавиатуры: фокус у поля заберём, когда меню уже раскрывается. Иначе клавиатура увозила чат раньше его
-        # первого кадра, и сообщение подскакивало туда, где его нажали.
-        ("chat.menu-seize", "   $('.inbox').inert=true;$('main').inert=true;$('.hubPane').inert=true;$('.hubDock').inert=true\n   $('.opt button').focus({preventScroll:true})\n",
-         "   const seize=()=>{\n     if(destroyed||modal!=='options'||menuId!==mid)return\n"
-         "     $('.inbox').inert=true;$('main').inert=true;$('.hubPane').inert=true;$('.hubDock').inert=true\n"
-         "     $('.opt button').focus({preventScroll:true})\n   }\n"
-         "   if(focusedNode()?.matches?.('input,textarea'))afterSeen(()=>setTimeout(seize,80));else seize()\n", 1),
-        ("chat.menu-close", "   const opacity=getComputedStyle(layer).opacity\n", "   const opacity=getComputedStyle(layer,'::before').opacity\n", 1),
-        ("chat.menu-ghost", " function dismissControls(lift,returnY,ms){\n", " function dismissControls(lift,returnY,ms,home){\n", 1),
-        ("chat.menu-laid", "   const end=()=>ghost.remove()\n",
-         "   const row=home&&layDown(ghost,menu,lift,home,ms)\n"
-         "   const end=()=>{if(row&&ghost.isConnected)row.classList.remove('menuSource');ghost.remove()}\n", 1),
-        ("chat.menu-again", "   $('.reactionAway')?.remove()\n",
-         "   $('.reactionAway')?.remove();$('.feed .menuSource')?.classList.remove('menuSource')\n", 1),
-        ("chat.menu-home", "     $('.feed .menuSource')?.classList.remove('menuSource')\n     const original=$('.feed [data-mid=\"'+menuId+'\"] .bub'),lift=$('.lifted')\n",
-         "     const original=$('.feed [data-mid=\"'+menuId+'\"] .bub'),lift=$('.lifted')\n"
-         "     const laid=resumeRound&&!!original&&!!lift&&!reduced()&&!destroyed\n"
-         "     if(!laid)$('.feed .menuSource')?.classList.remove('menuSource')\n", 1),
-        ("chat.menu-home-pass", "       dismissControls(lift,end.top-lift.getBoundingClientRect().top,dismissMs)\n",
-         "       dismissControls(lift,end.top-lift.getBoundingClientRect().top,dismissMs,laid&&(roundLift?.key||original))\n", 1),
-        ("chat.menu-home-round", "       if(key.isConnected&&lift&&!reduced())moveRoundLift(", "       if(!laid&&key.isConnected&&lift&&!reduced())moveRoundLift(", 1),
-        ("chat.menu-home-text", "     }else if(original&&lift&&!reduced()){\n", "     }else if(!laid&&original&&lift&&!reduced()){\n", 1),
-        ("chat.menu-closing", "   motion(ghost,[{opacity},{opacity:0}],ms,{easing:'ease-out'}).finished.then(end,end)\n",
-         "   motion(ghost,[{opacity},{opacity:0}],ms,{pseudoElement:'::before',easing:'ease-in-out',fill:'forwards'}).finished.then(end,end)\n", 1),
-        # Меню сообщения держится между верхом и низом телеграма: их отступы стоят полями слоя (host.css).
-        ("chat.edges", "   const h=s.height,w=s.width\n",
-         "   const edge=getComputedStyle(layer),side0=parseFloat(edge.paddingLeft)||0\n"
-         "   const above=Math.max(0,parseFloat(edge.paddingTop)-side0),below=Math.max(0,parseFloat(edge.paddingBottom)-side0)\n"
-         "   const h=s.height,w=s.width\n", 1),
-        ("chat.edges-lift", "const roomForLift=h-42-e.offsetHeight-(side||paletteOpen?0:Math.min(opt.scrollHeight,h*.61))",
-         "const roomForLift=h-above-below-42-e.offsetHeight-(side||paletteOpen?0:Math.min(opt.scrollHeight,(h-above-below)*.61))", 1),
-        ("chat.edges-top", "context.style.top=Math.max(10,Math.min(h-context.offsetHeight-10,y))+'px'",
-         "context.style.top=Math.max(10+above,Math.min(h-below-context.offsetHeight-10,y))+'px'", 1),
+        ("chat.menu-drop", "  for(const node of $$('.reactionFlight,.reactionAway'))node.remove()\n",
+         "  for(const node of $$('.reactionFlight'))node.remove()\n  for(const scene of $$('.msgMenu'))scene.finish()\n  menu=null\n", 1),
+        ("chat.menu-rounds", "rec?.destroy();rec=null;releaseRoundLift(false)\n", "rec?.destroy();rec=null\n", 1),
+        ("chat.menu-source", "    // A snapshot can replace the source row while its menu is still open.\n"
+         "    if(modal==='options')$('[data-mid=\"'+menuId+'\"]',feed)?.classList.add('menuSource')\n", "", 1),
+        ("chat.menu-more", "     paletteOpen=!paletteOpen\n     const bub=$('[data-mid=\"'+menuId+'\"] .bub')\n     if(bub)anchorMenu(bub)\n     haptic();break\n",
+         "     growStrip();break\n", 1),
+        ("chat.menu-copy", "     if(modal!=='options'||menuId!==+k||!m||m.deleted)return\n"
+         "     await copyText(node,m.text||messageTranscript(m.file),announce,()=>{\n"
+         "       if(modal==='options'&&menuId===+k&&!paletteOpen)route('close').catch(fail)\n     })\n     break\n",
+         "     if(!m||m.deleted)return\n"
+         "     try{await copyOut(m.text||messageTranscript(m.file));announce('Текст скопирован')}catch{announce('Не удалось скопировать')}\n     break\n", 1),
+        ("chat.menu-aside", "      if(e.target===$('.overlay')||e.target.matches('.context')){closeOverlay();readLast()}\n",
+         "      if(offMenu(e)||e.target===$('.overlay')){closeOverlay();readLast()}\n", 1),
         ("chat.pick", "const list=db.users.filter(u=>u.id!==me&&(staffMatch(", "const list=db.users.filter(u=>u.id!==me&&!u.extra&&!u.aside&&(staffMatch(", 1),
         # Больше десяти мегабайт сервер не примет (nginx, client_max_body_size).
         # Фото уменьшаем сами перед отправкой — ему можно быть тяжелее.
         ("chat.size", "f.size>20*1024*1024){announce('Выберите непустой файл до 20 МБ')",
          "f.size>maxSize(f)*1024*1024){announce('Выберите непустой файл до '+maxSize(f)+' МБ')", 1),
-        ("chat.stand", "   if(!externalSharing)return announce('Поделиться можно на локальном стенде')\n", "", 1),
-        ("chat.copy-gate", "if(!text||!navigator.clipboard?.writeText)return", "if(!text)return", 1),
-        ("chat.copy-many", "try{await navigator.clipboard.writeText(text)}catch", "try{await copyOut(text)}catch", 1),
         # Ссылку из сообщения открывает телеграм, а не страница приложения поверх себя.
         ("chat.link", "   if(e.target.closest('a.messageLink,.roundSeek,.roundDial'))return\n",
          "   const link=e.target.closest('a.messageLink')\n"
@@ -652,13 +1082,6 @@ SWAPS = {
          "   pause(){if(destroyed)return;if(rec?.active())rec.cancel();presence.idle();profile.pause();stopTrack()\n"
          "     for(const v of $$('.roundNote video'))v.pause()},\n"
          "   resume(){if(!destroyed)for(const key of $$('.roundNote[data-visible]'))previewRound(key,true)},\n", 1),
-        ("chat.round-covered", "if(roundLift?.key!==key&&!reduced()&&!document.hidden&&!rec?.active()&&!host.isCallActive?.())await v.play()",
-         "if(roundLift?.key!==key&&!reduced()&&!document.hidden&&!host.isCovered?.()&&!rec?.active()&&!host.isCallActive?.())await v.play()", 1),
-        # То же меню у видеосообщения: кружок в нём — по месту между этими отступами.
-        ("chat.edges-round", "     const space=h-24-e.offsetHeight-(stacked?20:10)\n",
-         "     const space=h-above-below-24-e.offsetHeight-(stacked?20:10)\n", 1),
-        # Ширина пузыря дробная: округлённая вниз, она уводила время в меню на вторую строку.
-        ("chat.lift-width", "     twin.style.width=bub.offsetWidth+'px'\n", "     twin.style.width=style.width\n", 1),
         ("chat.size-photos", "f.size>20*1024*1024))return announce('Проверьте размер каждого фото. Максимум 20 МБ.')",
          "f.size>maxSize(f)*1024*1024))return announce('Проверьте размер каждого фото. Максимум 60 МБ.')", 1),
         ("chat.size-record", "   if(!file.size||file.size>20*1024*1024)return announce('Запись должна быть до 20 МБ')\n",
@@ -667,7 +1090,6 @@ SWAPS = {
         ("chat.feel", " const haptic=()=>{try{host.haptic?.()}catch{}}\n",
          " const haptic=(kind,force)=>{try{host.haptic?.(kind,force)}catch{}}\n", 1),
         ("chat.feel-reply", "   if(feedback)haptic()\n", "   if(feedback)haptic('light')\n", 1),
-        ("chat.feel-menu", "menuId=mid;paletteOpen=false;haptic()\n", "menuId=mid;paletteOpen=false;haptic('medium')\n", 1),
         ("chat.feel-attach", "   attachment={observer,plus,tray}\n   const pop=", "   attachment={observer,plus,tray}\n   haptic('light')\n   const pop=", 1),
         ("chat.feel-attach-drop", "     tray.style.transform='translateY('+(dy<0?dy*.12:dy*.77)+'px)'\n",
          "     tray.style.transform='translateY('+(dy<0?dy*.12:dy*.77)+'px)'\n     feelEdge(drag,dy,52,haptic)\n", 1),
@@ -684,28 +1106,11 @@ SWAPS = {
          "    await refresh(true);if(!editId&&!destroyed&&gen===sceneGeneration)bottom()\n", 1),
         ("chat.feel-unsent", "  }catch(e){if(e.status===409&&draft){", "  }catch(e){haptic('error');if(e.status===409&&draft){", 1),
         ("chat.feel-act", "   busy=true\n   const actor=me,gen=sceneGeneration\n   try{\n    const res=await service.act({op,room:id,...extra})\n",
-         "   busy=true;feelStart(op,extra,haptic)\n   const actor=me,gen=sceneGeneration\n   try{\n    const res=await service.act({op,room:id,...extra})\n", 1),
+         "   busy=true;feelStart(op,extra,haptic);if($('.overlay>.ask'))closeOverlay()\n   const actor=me,gen=sceneGeneration\n   try{\n    const res=await service.act({op,room:id,...extra})\n", 1),
         ("chat.feel-done", "    haptic()\n    const older=['delete','deleteMany','react'].includes(op)",
          "    feelDone(op,haptic)\n    const older=['delete','deleteMany','react'].includes(op)", 1),
-        ("chat.feel-heart", "     await act('react',{id:mid,emoji:'❤️',active:true})\n   }\n",
-         "     await act('react',{id:mid,emoji:'❤️',active:true})\n   }else haptic('light')\n", 1),
         ("chat.feel-fail", "    const perform=()=>route(a,k,z,node).catch(fail)\n",
          "    const perform=()=>route(a,k,z,node).catch(e=>{haptic('error');fail(e)})\n", 1),
-        ("chat.feel-limit", "   else return announce('Можно выбрать до 20 сообщений')\n",
-         "   else{haptic('error');return announce('Можно выбрать до 20 сообщений')}\n", 1),
-        ("chat.feel-limit-drag", "             if(!warned)announce('Можно выбрать до 20 сообщений')\n",
-         "             if(!warned){haptic('error');announce('Можно выбрать до 20 сообщений')}\n", 1),
-        ("chat.feel-limit-chats", "    else return announce('Можно выбрать до 10 чатов')\n",
-         "    else{haptic('error');return announce('Можно выбрать до 10 чатов')}\n", 1),
-        ("chat.feel-ask-erase", "   cancel.focus({preventScroll:true})\n   motion($('.overlay'),[{opacity:0},{opacity:1}],160)\n",
-         "   haptic('warning')\n   cancel.focus({preventScroll:true})\n"
-         "   motion($('.overlay'),[{opacity:0},{opacity:1}],200,{pseudoElement:'::before',easing:'ease-in-out'})\n", 1),
-        ("chat.feel-erase", "   await erase(plan.ids,plan.bulk||plan.ids.length>1)\n",
-         "   haptic('rigid')\n   await erase(plan.ids,plan.bulk||plan.ids.length>1)\n", 1),
-        ("chat.feel-dust", "   clearPick();dissolve.play(snapshot)\n", "   haptic('soft')\n   clearPick();dissolve.play(snapshot)\n", 1),
-        ("chat.feel-confirm", " function confirm(label,action,text='Подтвердить',note='',groupPage=false){\n",
-         " function confirm(label,action,text='Подтвердить',note='',groupPage=false){\n"
-         "   haptic(action==='copySelected'?'light':'warning')\n", 1),
         ("chat.feel-text", "    setTranscript(node,open,true)\n    break\n", "    setTranscript(node,open,true);haptic()\n    break\n", 1),
         ("chat.feel-hold", "     setEditRooms(true)\n     inboxTools.toggle(rid)\n",
          "     setEditRooms(true)\n     inboxTools.toggle(rid,'medium')\n", 1),
@@ -715,20 +1120,8 @@ SWAPS = {
         # ── карточки человека, группы и звонка ездят тем же ходом, что и чат (team_ui/glide.js) ──
         ("chat.sheet-page", "function teamPageMotion(motion,page,closing=false){\n",
          "function teamPageMotion(motion,page,closing=false){\n const own=sheetMotion(page,closing)\n if(own)return own\n", 1),
-        ("chat.sheet-profile", " editFades.get(page)?.finish()\n const active=profileFlights.get(page)\n",
-         " editFades.get(page)?.finish()\n const own=sheetMotion(page,closing)\n if(own)return own\n const active=profileFlights.get(page)\n", 1),
         # Подпись слоя для приложения — тоже transform: пакет принял бы её за карточку, которую держит палец.
         ("chat.sheet-sign", " const drag=closing&&page.style.transform\n", " const drag=closing&&pulledAside(page)\n", 1),
-        ("chat.sheet-sign-back", "closing&&room&&!page.style.transform&&", "closing&&room&&!pulledAside(page)&&", 1),
-        ("chat.sheet-land", "{id:'team-page',easing,direction:closing?'reverse':'normal'}",
-         "{id:'team-page',easing:closing?GLIDE.home:easing,direction:closing?'reverse':'normal'}", 1),
-        # Имя летит из шапки чата в карточку и обратно. Чат бывает светлым, карточка — всегда тёмная: цвет меняется, когда фон
-        # под именем наполовину потемнел, и быстро — иначе оно пропадало бы то на светлом, то на сером.
-        ("chat.sheet-ink", "     {transform:'none'}],'cubic-bezier(.2,.87,.23,1)')\n",
-         "     {transform:'none'}],'cubic-bezier(.2,.87,.23,1)')\n"
-         "   const [was,now]=[fromTitle,title].map(el=>getComputedStyle(el).color)\n"
-         "   play(title,[{color:was},{color:was,offset:.38},{color:now,offset:.46},{color:now}])\n", 1),
-        ("chat.sheet-sign-room", "themeEditing)')||page.style.transform)return", "themeEditing)')||pulledAside(page))return", 1),
         # ── переход между списком и чатом: сам код — team_ui/passage.js ──
         ("chat.passage", " let entrySlide\n function stopEntry(){\n   if(!entrySlide)return\n",
          PASSAGE + " let entrySlide\n function stopEntry(){\n   passage.clear()\n   if(!entrySlide)return\n", 1),
@@ -755,12 +1148,12 @@ SWAPS = {
          " bind(root,'pointerdown',passage.press);bind(root,'pointerup',passage.lift)\n", 1),
         ("chat.letters", " async function submit(){\n  const input=$('.entry'),text=input?.value.trim()\n",
          LETTERS + " async function submit(){\n  const input=$('.entry'),text=input?.value.trim()\n"
-         "  if(!destroyed&&input&&room()&&!editing&&!sending&&(text||fileDraft)&&!fileDraft?.voice&&!fileDraft?.round)return post(input,text)\n", 1),
+         "  if(!destroyed&&input&&room()&&!editing&&!sending&&(text||fileDraft||haul)&&!fileDraft?.voice&&!fileDraft?.round)return post(input,text,{load:haul})\n", 1),
         # «Отправить», крестик ответа, микрофон, кнопки записей и «назад» не забирают фокус у поля: клавиатура остаётся на месте,
         # а с чатом уезжает вбок.
         ("chat.keep-keys", "   input.onblur=()=>presence.idle()\n",
          "   input.onblur=()=>presence.idle()\n"
-         "   for(const part of $$('main>:is(header,footer,.feed)'))part.addEventListener('mousedown',e=>{if(e.target.closest('.send,.ref,.back,.mic,.play,.rate,.letters,.roundNote'))e.preventDefault()})\n", 1),
+         "   for(const part of $$('main>:is(header,footer,.feed)'))part.addEventListener('mousedown',e=>{if(!e.target.matches('input')&&e.target.closest('.send,.ref,.back,.mic,.play,.rail,.letters,.roundNote'))e.preventDefault()})\n", 1),
         ("chat.letters-tick", " const tick=(r,m)=>!m||m.author!==me?'':icon(",
          " const tick=(r,m)=>!m||m.author!==me?'':m.letter?(m.letter.state==='error'?'':CLOCK):icon(", 1),
         ("chat.letters-menu", "${ib('options:'+m.id,'Действия с сообщением','Ellipsis','bubbleActions',16)}",
@@ -772,19 +1165,31 @@ SWAPS = {
          "   })\n   html=html||empty('Сообщений пока нет','MessageCircle')\n",
          "     if(!i&&older)add('older',older)\n"
          "     if(newDay)add('d'+label,`<div class=\"day\">${label}</div>`)\n     add('m'+m.id,bubble(r,m,newDay?null:prev,next&&day(next.ts)===label?next:null))\n"
-         "     if(m.letter?.state==='error')add('e'+m.id,unsentRow(m.letter))\n"
+         "     if(m.letter?.state==='error'&&!m.more)add('e'+m.id,unsentRow(m.letter))\n"
          "   })\n   if(!list.length)add('empty',older||empty('Сообщений пока нет','MessageCircle'))\n", 1),
         ("chat.lay-landing", "    stopLanding()\n    const awaiting=", "    const awaiting=", 1),
-        ("chat.lay", "    oldFeed=html;feed.innerHTML=html\n", "    oldFeed=html;lay(feed,rows,force||locating||threadSearch.active(),arrival)\n", 1),
-        ("chat.lay-rounds", "     if(old){\n       // Keep the same decoder",
-         "     // Строка прежняя: всё уже привязано, а вынутое и вставленное назад видео встало бы.\n"
-         "     if(old===key){if(playingRound===key)updateRound(key);roundObserver?roundObserver.observe(key):previewRound(key,true);continue}\n"
-         "     if(old){\n       // Keep the same decoder", 1),
+        ("chat.lay", "    oldFeed=html;feed.innerHTML=html\n",
+         "    const fresh=force||locating||threadSearch.active(),stir=fresh||arrival?null:stirring(feed,rows)\n"
+         "    oldFeed=html;lay(feed,rows,fresh,arrival)\n", 1),
+        ("chat.react-heart", "heart:mid=>heart(mid).catch(fail)", "heart", 1),
+        ("chat.react-reset", "history.clear();openTexts.clear()", "history.clear();wishes.clear();openTexts.clear()", 1),
+        # Тронули сообщение из старых страниц — они перечитываются, а не пропадают у того, кто их листает. Новое вытолкнуло
+        # старое из последней сотни — оно переходит к уже прочитанным страницам.
+        ("chat.pages-again", "   const nextRoom=state.rooms.find(r=>r.id===recent?.id)\n",
+         "   const nextRoom=state.rooms.find(r=>r.id===recent?.id)\n"
+         "   if(!restoreCount&&nextRoom&&recent.historyRev!==nextRoom.historyRev)restoreCount=history.get(recent.id)?.length||0\n", 1),
+        ("chat.pages-slide", "     if(!old||old.historyRev!==next.historyRev||next.messages.length>=100",
+         "     const pages=history.get(next.id),first=next.messages[0]?.id\n"
+         "     if(pages&&old?.historyRev===next.historyRev&&old.messages[0]?.id<first&&old.messages.some(m=>m.id===first))\n"
+         "       history.set(next.id,[...pages,...old.messages.filter(m=>m.id<first)])\n"
+         # Удалил у себя из последней сотни — на её место встают старые: они уже есть в прочитанных страницах.
+         "     else if(pages&&old?.historyRev===next.historyRev&&first<old.messages[0]?.id)history.set(next.id,pages.filter(m=>m.id<first))\n"
+         "     else if(!old||old.historyRev!==next.historyRev||next.messages.length>=100", 1),
+        # Изменились одни реакции — стоит нижний край ленты, а что выше, расступается.
+        ("chat.react-hold", "    if(!locating&&(force||down))bottom()\n    else if(pinned)", "    if(stir)stir.hold()\n    else if(!locating&&(force||down))bottom()\n    else if(pinned)", 1),
+        ("chat.react-play", "    if(roundFlight)alignRoundFlight()\n", "    stir?.play();relight()\n    if(roundFlight)alignRoundFlight()\n", 1),
         ("chat.shot-choose", "fileDraft={file:f,voice,duration,round};", "gauge(f);fileDraft={file:f,voice,duration,round};", 1),
         ("chat.lay-photos", "      const f=msg(img.dataset.img)?.file;if(f)getUrl(f)", "      const f=sight(img.dataset.img)?.file;if(f)lendShot(img,f);if(f)getUrl(f)", 1),
-        ("chat.still-round", "       }else video.muted=true\n", "       }else{video.muted=true;lendRound(key,video)}\n", 1),
-        ("chat.still-first", "&&!host.isCallActive?.())await v.play()\n   }catch{} // Autoplay",
-         "&&!host.isCallActive?.()){await v.play();shelveRound(f,v)}\n   }catch{} // Autoplay", 1),
         ("chat.lay-same-photo", "   img.src=url\n }\n function bubble(", "   if(img.getAttribute('src')!==url)img.src=url\n"
          "   if(!box){learnShot(look,url);shotSides(img)}\n   shelve(img,look)\n }\n function bubble(", 1),
         ("chat.ripe-photo", "   const box=img.closest('.mosaic')\n   if(box&&img===",
@@ -796,11 +1201,55 @@ SWAPS = {
         ("chat.shot-frame", "data-img=\"${m.id}\">`,'media')", "data-img=\"${m.id}\">`,'media',shotFrame(f))", 1),
         ("chat.shot-kind", "   const photoOnly=type(m.file)==='image'&&!author&&!mark&&!m.text&&!reacts&&!m.forwarded\n",
          "   const shot=kind==='image'||kind==='video'&&!m.file.round\n", 1),
-        ("chat.shot-class", "${photoOnly?' photoOnly':''}", "${shot?m.text||reacts?' snap':' snap over':''}", 1),
+        # Под снимком без подписи и под кружком реакции висят ниже самого пузыря, а время остаётся на нём.
+        ("chat.react-out", "   const metadata=inlineStamp?'':reacts?`<div class=\"messageMeta\"><div class=\"reactions\">${reacts}</div>${stamp}</div>`:stamp\n",
+         "   const isBare=(kind==='image'||kind==='video')&&!m.text\n"
+         "   const metadata=inlineStamp?'':!reacts?stamp:isBare?`${stamp}<div class=\"messageMeta out\"><div class=\"reactions\">${reacts}</div></div>`:\n"
+         "     `<div class=\"messageMeta\"><div class=\"reactions\">${reacts}</div>${stamp}</div>`\n", 1),
+        ("chat.shot-class", "${photoOnly?' photoOnly':''}", "${shot?m.text?' snap':' snap over':''}${reacts&&isBare?' moodOut':''}", 1),
         ("chat.open-part-keep", "edge=feed.getBoundingClientRect().top\n", "edge=openPart(feed).top\n", 1),
         ("chat.letters-url", "   const which=id,scene=sceneGeneration\n", "   if(f.local)return f.local\n   const which=id,scene=sceneGeneration\n", 1),
         # Последнее в списке чатов — и то, что ещё едет: с часами, не ушло — с красным знаком.
-        ("chat.letters-latest", " const latest=r=>r.messages.findLast(", " const latest=r=>waiting(r).findLast(m=>!m.next)||r.messages.findLast(", 1),
+        ("chat.letters-latest", " const latest=r=>r.messages.findLast(", " const latest=r=>waiting(r).findLast(m=>!m.next)||messages(r).findLast(", 1),
+        # Удалённое у себя исчезает сразу, хотя сервер о нём ещё не знает (pick.js, eraseMine).
+        ("chat.withheld", " const messages=r=>[...(history.get(r.id)||[]),...r.messages]\n",
+         " const messages=r=>{const all=[...(history.get(r.id)||[]),...r.messages];return withheld.size?all.filter(m=>!withheld.has(r.id+' '+m.id)):all}\n", 1),
+        # Режим выбора держится и без выбранного: о нём говорит picking, а не число отмеченных.
+        ("chat.pick-release", "presence.idle();marked.clear();$('main')?.classList.remove('selecting');targets.clear();copyIds=[]\n", "presence.idle();dropPick();haul=null\n", 1),
+        # Переслать: лист — relay.js; что пересылают, помнит черновик чата, и стоит оно над полем, пока не отправят.
+        ("chat.relay-state", " let targets=new Set(),copyIds=[],copyToken='',paletteOpen=false\n", " let paletteOpen=false\n", 1),
+        ("chat.relay-fresh", "   if(modal==='forward'&&(copyIds.some(i=>!msg(i)||msg(i).deleted)||[...targets].some(r=>!db.rooms.some(x=>x.id===r))))closeOverlay()\n", "   freshRelay()\n", 1),
+        ("chat.relay-act", "    if(op==='forward'){\n      // Keep the picker over the source until the destination is ready.\n      if(!res||res.ok===false)throw Error('Не удалось переслать сообщения')\n    }else if(", "    if(", 1),
+        ("chat.relay-term", " function listContent(currentFolder,hidden,available,limit=0){\n", " function listContent(currentFolder,hidden,available,limit=0,term=filter){\n", 1),
+        ("chat.relay-term-rows", "currentFolder.list.filter(r=>!filter||match(title(r),filter)||!group(r)&&staffMatch(peer(r),filter,match))", "currentFolder.list.filter(r=>!term||match(title(r),term)||!group(r)&&staffMatch(peer(r),term,match))", 1),
+        ("chat.relay-term-archive", "&&!!hidden.length&&!filter\n", "&&!!hidden.length&&!term\n", 1),
+        ("chat.relay-keep", "if(id&&input&&!editing)storage.set(id,{text:input.value,reply})\n", "if(id&&input&&!editing)storage.set(id,{text:input.value,reply,haul})\n", 1),
+        ("chat.relay-back-in", "input.value=saved?.text||'';reply=saved?.reply||null\n", "input.value=saved?.text||'';reply=saved?.reply||null;haul=saved?.haul||null\n", 1),
+        ("chat.relay-have", "const have=!!(t.value.trim()||fileDraft||editing)\n", "const have=!!(t.value.trim()||fileDraft||editing||haul)\n", 1),
+        ("chat.relay-ready", "$('.send').disabled=sending||(!t.value.trim()&&!fileDraft)\n", "$('.send').disabled=sending||(!t.value.trim()&&!fileDraft&&!haul)\n", 1),
+        # Взяли сообщение в правку — клавиатура поднимается сама, как у ответа.
+        ("chat.edit-keys", "$('.entry').value=m.text;fit();renderRef();$('.entry').focus();break\n",
+         "$('.entry').value=m.text;fit();renderRef();host.askKeys?.();$('.entry').focus({preventScroll:true});break\n", 1),
+        ("chat.ref-words", "    const title=editing?'Изменить сообщение':m?'Ответ · '+get(m.author).name:'Ответ на сообщение'\n",
+         "    const title=editing?'Редактирование':m?'В ответ '+get(m.author).name:'Ответ на сообщение'\n", 1),
+        ("chat.ref-look", "      '<strong class=\"ell\">'+esc(title)+'</strong>'+ell(text),'refSource')+\n",
+         "      refPic(m?.file)+refTexts(title,text),'refSource'+(m&&!m.text?' isQuiet':''))+\n", 1),
+        ("chat.ref-pics", "  row._content=html;row.hidden=!html;row.innerHTML=html\n", "  row._content=html;row.hidden=!html;row.innerHTML=html;drawRefs(row)\n", 1),
+        ("chat.relay-line", "  if(fileDraft?.photos){\n    const photos=fileDraft.photos\n    html+=", "  if(haul&&!editing)html+=haulLine()\n  if(fileDraft?.photos){\n    const photos=fileDraft.photos\n    html+=", 1),
+        ("chat.relay-back", "   if(modal){closeOverlay();return true}\n", "   if(relay?.isSeeking){seekRelay(false);return true}\n   if(modal){closeOverlay();return true}\n", 1),
+        ("chat.pick-arrival", "&&!modal&&!marked.size&&!leaving&&", "&&!modal&&!picking&&!leaving&&", 1),
+        ("chat.pick-paint", "    if(marked.size)renderPick()\n", "    if(picking)renderPick()\n", 1),
+        ("chat.pick-respond", "||rec?.active()||sending||marked.size)return\n", "||rec?.active()||sending||picking)return\n", 1),
+        ("chat.pick-tap", "    if(marked.size&&line&&", "    if(picking&&line&&", 1),
+        ("chat.pick-back", "   if(marked.size){clearPick();return true}\n", "   if(picking){clearPick();return true}\n", 1),
+        ("chat.pick-swipes", "&&!marked.size&&!", "&&!picking&&!", 2),
+        ("chat.pick-share", "   case 'shareMany':await shareSelected();break\n   case 'copySelected':await shareSelected(true);break\n",
+         "   case 'shareMany':await sharePicked();break\n   case 'shareReady':closeOverlay();await shareReady();break\n", 1),
+        ("chat.pick-erase", "   case 'eraseConfirm':case 'removeMsg':await confirmErase(node);break\n",
+         "   case 'eraseAll':await confirmErase();break\n   case 'eraseMine':await confirmErase(true);break\n", 1),
+        # Страницу прячут — удаление, которое ещё можно отменить, уходит на сервер сразу: назад могут и не вернуться.
+        ("chat.undo-hide", "if(!document.hidden){poll();readLast()}else {", "if(!document.hidden){poll();readLast()}else {flushUndo();", 1),
+        ("chat.undo-leave", "   endPreview()\n   for(const item of outbox.values())forgetRecording(item)\n", "   endPreview();flushUndo()\n   for(const item of outbox.values())forgetRecording(item)\n", 1),
         ("chat.letters-list", "<time>'+tick(r,m)+esc(when)", "<time>'+(m?.letter?.state==='error'?FAILED:tick(r,m))+esc(when)", 1),
         ("chat.letters-land", "   const confirmed=reconcileOutbox(state)\n",
          "   landed.clear()\n   const confirmed=reconcileOutbox(state)\n   settle(state,confirmed,seq)\n", 1),
@@ -821,9 +1270,11 @@ SWAPS = {
    }else motion(item.el,[{translate:'0 24px',opacity:.25,scale:.94},{translate:'0 0',opacity:1,scale:1}],330,{easing:liftCurve})
    drainOutbox()
  }
-""", """   sendOrigin=reduced()||document.hidden?null:Object.assign(origin||{},{voice:true,feed,scroll:feed.scrollTop})
+""", """   endTrip(true)
+   const far=gap()>LONG
+   sendOrigin=reduced()||document.hidden?null:Object.assign(origin||{},{voice:true,feed,scroll:feed.scrollTop})
    paint();sendOrigin=null;refreshList()
-   bottom()
+   far?travel(Infinity):bottom()
    drainOutbox()
    return item
  }
@@ -837,23 +1288,9 @@ SWAPS = {
         ("chat.voice-state", "         item.state='error'\n       }\n       updateOutbox()\n", "         item.state='error';haptic('error')\n       }\n       showOutbox()\n", 1),
         ("chat.voice-landed", "       if(id===r.id&&item.el?.isConnected){\n         confirmed.set(accepted.id,item.round?$('video',item.el):null)\n",
          "       if(id===r.id){\n         voiceLanded(item,accepted.id)\n         confirmed.set(accepted.id,null)\n", 1),
-        ("chat.round-still", "     `<video muted playsinline loop preload=\"metadata\" aria-hidden=\"true\"></video>\n",
-         "     `<video muted playsinline loop preload=\"metadata\" aria-hidden=\"true\"></video>${m.file.shot?'<img class=\"roundStill\" alt=\"\" src=\"'+m.file.shot+'\">':''}\n", 1),
-        ("chat.round-ring", "     transcriptButton(m,' roundLetters')+'</div>'\n", "     (m.letter?roundRing(m.letter):transcriptButton(m,' roundLetters'))+'</div>'\n", 1),
-        # Строка осталась тем же узлом — и круг в ней тоже: переставь его на то же место, и ролик на миг встанет.
-        ("chat.round-same", "       key.replaceWith(old);key=old\n", "       if(old!==key)key.replaceWith(old)\n       key=old\n", 1),
-        ("chat.voice-wave", "   const bars=file.waveform\n", "   const bars=ownWaves.get(file.id)||file.waveform\n", 1),
-        ("chat.voice-ring", "  const controls=btn('play:'+m.id,live?'Пауза':'Воспроизвести',voiceIcon(live),'play')+",
-         "  const controls=(m.letter?ring(m.letter):btn('play:'+m.id,live?'Пауза':'Воспроизвести',voiceIcon(live),'play'))+", 1),
-        ("chat.voice-still", "value=\"0\" data-seek=\"${m.id}\">", "value=\"0\" ${m.letter?'disabled':`data-seek=\"${m.id}\"`}>", 1),
-        # Касание дорожки включает голосовое, как касание кнопки. Мышь по-прежнему ставит ползунок туда, куда нажали.
-        ("chat.voice-rail", """  `<div class="rail"><div class="peaks" aria-hidden="true">""",
-         """  `<div class="rail"${m.letter?'':` data-action="play:${m.id}"`}><div class="peaks" aria-hidden="true">""", 1),
-        ("chat.voice-rail-mouse", "    const node=e.target.closest('[data-action]')\n    if(!node){\n      if(e.target===$('.overlay')",
-         "    const node=e.target.dataset?.seek?null:e.target.closest('[data-action]')\n    if(!node){\n      if(e.target===$('.overlay')", 1),
-        ("chat.voice-scrub", "   const part=a.currentTime/sec\n   const key=a.paused", "   const part=scrub.at??a.currentTime/sec\n   const key=a.paused", 1),
-        ("chat.voice-scrub-time", "duration(Math.round(Math.max(0,sec-a.currentTime)))\n   const speed", "duration(Math.round(Math.max(0,sec*(1-part))))\n   const speed", 1),
-        ("chat.voice-letters", "  transcriptButton(m)\n", "  (m.letter?'<span class=\"letters\" aria-hidden=\"true\">'+voiceTextIcon+icon('ChevronUp',20)+'</span>':transcriptButton(m))\n", 1),
+        # Касание дорожки включает голосовое, как касание кнопки (voice.js). Мышь по-прежнему ставит ползунок туда, куда нажали.
+        ("chat.voice-rail-mouse", "    const node=e.target.closest('[data-action]')\n    if(!node){\n      if(offMenu(e)",
+         "    const node=e.target.dataset?.seek?null:e.target.closest('[data-action]')\n    if(!node){\n      if(offMenu(e)", 1),
         ("chat.voice-local", "&&row.classList.contains('self')&&\n      $('.words',row)?.textContent===origin.text)",
          "&&row.classList.contains('self')&&\n      (origin.voice||$('.words',row)?.textContent===origin.text))", 1),
         ("chat.voice-fly", "       if(node===local&&sendText(feed,node,bub,origin))continue\n",
@@ -868,7 +1305,7 @@ SWAPS = {
         ("chat.fold-ref-end", "  const end=space.offsetHeight\n  if(start!==end){\n    const anim=",
          "  const end=space.offsetHeight,led=start!==end&&fold?.(follow)\n  if(start!==end&&!led){\n    const anim=", 1),
         ("chat.fold-ref-show", "  if(html)motion(row,[{opacity:.15,", "  if(html&&!led)motion(row,[{opacity:.15,", 1),
-        ("chat.fold-text", "  const down=gap()<48\n  t.style.height='auto';", "  const down=gap()<48,fold=foldField(3)\n  t.style.height='auto';", 1),
+        ("chat.fold-text", "  const down=gap()<48\n  const have=", "  const down=gap()<48,fold=foldField(3)\n  const have=", 1),
         ("chat.fold-text-end", "  host.fitRoom?.()\n  if(down)bottom()\n }\n function renderRef(){",
          "  if(fold?.(down))return\n  host.fitRoom?.()\n  if(down)bottom()\n }\n function renderRef(){", 1),
         ("chat.rise-tint", "     if(prime&&node.dataset.mid)primeTint(node,boundary,rect)\n",
@@ -886,6 +1323,43 @@ SWAPS = {
         ("chat.voice-dropped", "       if(outbox.has(item.key))forgetRecording(item)\n     }\n     else{item.state='waiting';drainOutbox()}\n",
          "       if(outbox.has(item.key))forgetRecording(item)\n       item.push?.stop?.()\n       showOutbox()\n     }\n"
          "     else{haptic('light');item.state='waiting';drainOutbox()}\n", 1),
+        # ── голосовое и кружок (voice.js, round.js) ──
+        ("chat.play-over", "      if(playingRound&&$('video',playingRound)===prev.media)resetRound()\n      if(track?.audio===prev.media)updatePlay()\n    }\n",
+         "      if(prev.media===film)roundOver()\n    },\n"
+         "    began(item){hear(item.room,item.id)},\n"
+         "    next:playNext\n", 1),
+        ("chat.play-follow", "    track=item?.file.voice?{room:item.room,id:item.id,audio:item.media}:null\n"
+         "    if(track){rate=track.audio.playbackRate;updatePlay()}\n"
+         "    if(playingRound?.isConnected)updateRound(playingRound)\n",
+         "    followTrack(item)\n", 1),
+        ("chat.play-stay", "  if(keepMedia){\n    playGeneration++\n    if(playingRound){keepVideo($('video',playingRound));playingRound=null}\n  }else stopTrack()\n",
+         "  if(!keepMedia)stopTrack()\n", 1),
+        ("chat.play-rate", "   case 'rate':\n"
+         "     if(track?.room===id&&track.id===+k&&!track.audio.paused){\n"
+         "      playback.cycle()\n"
+         "      motion(node,[{transform:'scale(.86)'},{transform:'scale(1.07)',offset:.55},{transform:'scale(1)'}],190)\n"
+         "     }\n"
+         "     break\n", "", 1),
+        ("chat.play-tone", "   if(!b||b.matches('.photoOnly,:has(.roundNote)'))return\n", "   if(!b||b.matches('.photoOnly,.orb'))return\n", 1),
+        ("chat.play-disc", "   const glyphs=music?voiceIcon(false)+voiceIcon(true):icon(", "   const glyphs=music?voiceIcon:icon(", 1),
+        # Строку собрали заново, а музыка в ней играет — знак стоит, а не поворачивается снова.
+        ("chat.play-music", "     playingFile.classList.remove('filePlaying')\n     playingFile.setAttribute('aria-label','Воспроизвести '+playingFile.title)\n   }\n"
+         "   playingFile=active\n   if(active){\n     active.classList.add('filePlaying')\n",
+         "     playingFile.classList.remove('filePlaying')\n     playingFile.setAttribute('aria-label','Воспроизвести '+playingFile.title)\n"
+         "     turnKey($('.fileDisc',playingFile),false)\n   }\n"
+         "   if(active){\n     turnKey($('.fileDisc',active),true,playingFile?.dataset.action===active.dataset.action)\n     active.classList.add('filePlaying')\n", 1),
+        ("chat.play-music-end", "     active.setAttribute('aria-label','Пауза · '+active.title)\n   }\n", "     active.setAttribute('aria-label','Пауза · '+active.title)\n   }\n   playingFile=active\n", 1),
+        # Текст стоит над временем, а не под ним: последняя строка делит место с ним.
+        ("chat.voice-bubble", "${reacts&&isBare?' moodOut':''}\">${author?", "${reacts&&isBare?' moodOut':''}${m.file?.round?' orb':''}${isUnheard(m)?' isFresh':''}\"${voiceWidth(m.file)}>${author?", 1),
+        ("chat.voice-text", "${txt}${metadata}${transcriptRegion(m)}", "${txt}${transcriptRegion(m)}${metadata}", 1),
+        ("chat.voice-await", "    const awaiting=new Set($$('.speech[aria-hidden=\"false\"] .asrStatus',feed).map(el=>el.closest('[data-mid]').dataset.mid))\n",
+         "    const awaiting=new Set($$('.letters.isBusy',feed).map(el=>el.closest('[data-mid]').dataset.mid)),spelled=[]\n", 1),
+        ("chat.voice-spelled", "        setTranscript(button,true)\n        if(awaiting.has(row.dataset.mid)&&!$('.asrStatus',row))speechMotion.open(button.closest('.bub'))\n",
+         "        awaiting.has(row.dataset.mid)&&$('.speech',row)?spelled.push(button):setTranscript(button,true)\n", 1),
+        ("chat.voice-draw", "    syncMusicFile(playback.current())\n    for(const doc of", "    drawWaves(feed)\n    syncMusicFile(playback.current())\n    for(const doc of", 1),
+        ("chat.voice-follow", "    updatePlay()\n    if(stir)stir.hold()", "    followTrack(playback.current())\n    if(stir)stir.hold()", 1),
+        # Речь распознали, пока текст ждали раскрытым, — он раскрывается на глазах.
+        ("chat.voice-spell", "    if(!locating&&(force||down))readLast()\n", "    if(!locating&&(force||down))readLast()\n    for(const button of spelled)setTranscript(button,true,true)\n", 1),
         ("chat.letters-gone", "   for(const item of outbox.values())forgetRecording(item)\n   attachment?",
          "   for(const item of outbox.values())forgetRecording(item)\n   for(const item of unsent.values())forgetLetter(item)\n   leaveTray()\n   attachment?", 1),
         ("chat.letters-again", "   case 'dropPhoto':dropPhoto(Number(k));break\n", """   case 'retryText':case 'dropText':{
@@ -903,6 +1377,9 @@ SWAPS = {
         # Приложение на айфоне по этому слову открывает медиатеку сразу, без второго меню.
         ("chat.source", "     input.click()\n     break\n", "     host.onPick?.(a)\n     input.click()\n     break\n", 1),
         # Своя шторка приложения на скрепку: выбранное в ней уходит сразу.
+        # Снимок или ролик, посланный файлом, — документ.
+        ("chat.doc", "f.voice?'voice':f.mime?.startsWith('image/')", "f.voice?'voice':f.doc?'file':f.mime?.startsWith('image/')", 1),
+        ("chat.doc-row", "canPreviewPhoto=f=>f?.mime?.startsWith('image/')&&", "canPreviewPhoto=f=>type(f)==='image'&&", 1),
         ("chat.tray", "   case 'plus':openAttach();break\n", "   case 'plus':openTray()||openAttach();break\n", 1),
         ("chat.tray-files", "node.value='';choosePhotos(files)}", "node.value='';parcel?sendPicked(files):choosePhotos(files)}", 1),
         ("chat.tray-room", " function showRoom(next,go,animate=true){\n   if(sending||destroyed)return\n",
@@ -937,7 +1414,7 @@ SWAPS = {
    if(editing&&target?.id!==id)cancelReference()
    if(target&&target.id!==id)passage.keep()
    closeOverlay();folders.close();themes.close();callProfile.release();profile.release();groupProfile.release();threadSearch.close()
-   if(marked.size)clearPick()
+   clearPick()
    if(target&&id===target.id&&hub.page()==='chats'){bottom();readLast();return}
    if(editRooms)setEditRooms(false)
    if(target)showRoom(target.id)
@@ -1012,7 +1489,19 @@ def swap(src: str, name: str, old: str, new: str, times: int) -> str:
     return src.replace(old, new)
 
 
+def cut(src: str, name: str, start: str, end: str, put: str) -> str:
+    for mark in (start, end or start):
+        if src.count(mark) != 1:
+            raise BuildError(f"вырезка «{name}»: строка найдена {src.count(mark)} раз: {mark.strip()[:60]}")
+    a, b = src.index(start), src.index(end) if end else len(src)
+    if a > b:
+        raise BuildError(f"вырезка «{name}»: конец раньше начала")
+    return src[:a] + put + src[b:]
+
+
 def patch(name: str, src: str) -> str:
+    for title, start, end, put in CUT.get(name, []):
+        src = cut(src, title, start, end, put)
     for title, old, new, times in SWAPS.get(name, []):
         src = swap(src, title, old, new, times)
     return src
@@ -1036,11 +1525,11 @@ def sections() -> dict:
 def build() -> str:
     check_manifest()
     part = sections()
-    body = "\n".join([part["before"], GLIDE] + [patch(n, _read(PKG / f"{n}.js")) for n in JS] + [part["after"]])
+    body = "\n".join([part["before"], GLIDE, UNFOLD, EMOJI, OWN, BURST, PAPER, DECK, DUST, FOLD, REEL, KIND] + [patch(n, _read(PKG / f"{n}.js")) for n in JS] + [part["after"]])
     for left in LEFT_JS:
         if left in body.replace("SHADOW?SHADOW.activeElement:document.activeElement", ""):
             raise BuildError(f"в сборке осталось: {left}")
-    css = "\n".join(_read(PKG / f"{n}.css") for n in CSS) + "\n" + _read(SRC / "host.css")
+    css = "\n".join([patch(f"{n}.css", _read(PKG / f"{n}.css")) for n in CSS] + [_read(SRC / f"{n}.css") for n in OURS])
     for left in LEFT_CSS:
         if left in css:
             raise BuildError(f"в стилях сборки остался стенд: {left}")

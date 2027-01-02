@@ -1,0 +1,39 @@
+/* ── вопрос посреди экрана (team_ui/ask.js) ── размеры и краски — телеграма на айфоне. */
+#amt .overlay:has(>.ask){background:none;animation:none;touch-action:none;z-index:14}
+#amt#amt .overlay:has(>.ask)::before{display:block;background:#0003;-webkit-backdrop-filter:none;backdrop-filter:none}
+#amt .overlay.askOut{pointer-events:none}
+#amt .ask{
+ position:absolute;left:50%;top:calc(50% + var(--team-top)/2);width:min(300px,100% - 20px);translate:-50% -50%;
+ padding:20.5px 16px 16px;border-radius:35px;color:#fff;touch-action:none;-webkit-user-select:none;user-select:none
+}
+#amt .ask::before{
+ content:"";position:absolute;inset:0;border-radius:inherit;background:#323236bf;
+ -webkit-backdrop-filter:blur(24px) saturate(1.5);backdrop-filter:blur(24px) saturate(1.5);
+ box-shadow:0 4px 40px #00000030,inset 0 .6px .6px #ffffff38,inset 0 -.6px .6px #ffffff1f,inset 0 0 0 .5px #ffffff12
+}
+#amt .ask p{position:relative;margin:0 8px 19.5px;font-size:15px;line-height:21px}
+#amt .ask .askTitle{font-size:17px;font-weight:700;letter-spacing:-.43px}
+#amt .ask p:has(+p){margin-bottom:5px}
+#amt#amt .ask button{
+ position:relative;display:block;width:100%;height:48px;min-height:0;padding:0 16px;border-radius:24px;overflow:hidden;color:inherit;background:none;
+ font-size:17px;font-weight:500;line-height:48px;letter-spacing:-.43px;text-align:center;white-space:nowrap;text-overflow:ellipsis
+}
+#amt .ask button+button{margin-top:8px}
+/* Нажали — бледнеет заливка, а не надпись. */
+#amt .ask button::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:#ffffff1a;transition:opacity .2s ease-in-out}
+#amt .ask button{z-index:0}
+#amt#amt .ask button:active{transform:none;opacity:1}
+#amt .ask button.on::before{opacity:.35}
+#amt#amt .ask .bad{color:#eb5545}
+#amt#amt .ask .main{color:#fff;font-weight:600}
+#amt .ask .main::before{background:#1a89fa}
+@media(hover:hover) and (pointer:fine){#amt .ask button:hover:not(.on)::before{opacity:.8}}
+#amt .askDay{color:#000}
+#amt .askDay::before{background:#f9f9fbcc;box-shadow:0 4px 40px #00000026,inset 0 0 0 .5px #ffffffb0}
+#amt .askDay button::before{background:#0000001a}
+#amt#amt .askDay .bad{color:#ff3b30}
+#amt .askDay .main::before{background:#08f}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #amt .ask::before{background:#2a2a2d;-webkit-backdrop-filter:none;backdrop-filter:none}
+ #amt .askDay::before{background:#f6f6f8}
+}

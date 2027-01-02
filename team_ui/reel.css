@@ -1,0 +1,91 @@
+/* ── список под прозрачной шапкой: чаты, контакты, звонки (team_ui/reel.js) ──
+   Места и краски — телеграма на айфоне, сняты с записи экрана: ряд кнопок, через 10 точек поиск в 44, через 10 вкладки в 40, ещё
+   через 10 строки. Край сверху — цвета страницы на .85, тает последние 54 точки и кончается в 14 под вкладками. */
+#amt :is(.inbox,.hubPane){--pane:var(--pane-night);--pane-held:var(--pane-night-held);--pane-rim:var(--rim-night)}
+#amt#amt .reel{
+ --lead:calc(var(--team-top) + var(--list-head));--fold-top:var(--lead);--find-fill:#ffffff14;--tone:0 0 0;--side:var(--hub-pad);
+ position:absolute;inset:0;width:auto;max-width:none;margin:0;padding-inline:0;overflow-x:hidden;background:#000;
+ scroll-padding-top:calc(var(--lead) + 54px)
+}
+/* На низком экране ряд кнопок ниже, чем место под ним: поиск не должен к ним прижиматься. */
+@container amteam (max-height:510px){#amt#amt .reel{--list-head:54px}}
+/* Короткому списку тоже есть куда прокрутиться, чтобы сложить поиск. */
+#amt .reel::before{content:"";position:absolute;top:0;left:0;width:1px;height:calc(100% + 54px);pointer-events:none}
+#amt .reelTop{display:block;height:var(--lead)}
+#amt .reel>.foldSeat{position:relative;z-index:3}
+#amt#amt .reel .find{margin-inline:var(--side)}
+/* Вкладки прилипают под кнопками. Тёмный край — их подложка: едет вместе с ними и кончается под ними. Чем выше строка под ним,
+   тем она и мутнее. Список тянут вниз — над его началом сплошной цвет: там страница не рисует ничего. */
+#amt .reelBar{position:sticky;top:var(--lead);z-index:2;pointer-events:none}
+#amt .reelBar>*{pointer-events:auto}
+#amt .reelBar::before{
+ content:"";position:absolute;inset:-480px 0 -4px;z-index:-1;pointer-events:none;
+ background:linear-gradient(to top,rgb(var(--tone)/0),rgb(var(--tone)/.039) 7px,rgb(var(--tone)/.17) 15px,rgb(var(--tone)/.37) 24px,
+  rgb(var(--tone)/.58) 34px,rgb(var(--tone)/.76) 44px,rgb(var(--tone)/.85) 54px)
+}
+#amt#amt :is(.ibhead,.hubHead){position:relative;z-index:4;background:none;pointer-events:none}
+#amt#amt :is(.ibhead,.hubHead)>*{pointer-events:auto}
+#amt#amt :is(.ibhead,.hubHead)>h1{pointer-events:none}
+/* Кнопки и вкладки — стекло, как в чате (host.css). Под плеером, который стоит под вкладками, оно то же самое: --join. */
+#amt#amt :is(.ibhead .glass,.hubHead .glass,.reelKinds,.reelRest,.roomTools:not(.hasSelection)){background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;isolation:isolate}
+#amt#amt :is(.ibhead .glass,.hubHead .glass,.reelKinds){position:relative}
+#amt#amt :is(.ibhead .glass,.hubHead .glass,.reelKinds,.reelRest,.roomTools:not(.hasSelection))::before{
+ content:"";position:absolute;inset:0 0 calc(-1*var(--join,0px));z-index:-1;border-radius:inherit;pointer-events:none;transition:background-color .2s;
+ background:var(--pane);box-shadow:var(--pane-rim);-webkit-backdrop-filter:var(--pane-look);backdrop-filter:var(--pane-look)
+}
+#amt#amt :is(.ibhead .glass,.hubHead .glass,.reelRest):active{opacity:1;--pane:var(--pane-held)}
+#amt#amt .reelKinds{display:flex;gap:0;height:40px;margin:0 var(--side) 10px;padding:0;border-radius:20px}
+#amt#amt .reelKinds>:is(.folderScroll,.folderNew,.callFilter,.contactFilter,.orderLabel,.railSkin,.railTail){
+ height:40px;border-radius:20px;background:none;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none
+}
+#amt#amt .reelKinds>:is(.callFilter,.contactFilter){flex:1}
+#amt#amt .reelKinds>:is(.folderNew,.orderLabel){width:44px;flex:none}
+#amt#amt .reelKinds .tabLens::before{background:#000;opacity:calc(.41 - .34*var(--lift))}
+#amt#amt .reelKinds .folderNew .tabLens{inset:3px;width:auto}
+#amt#amt .reelKinds .tabItems>button{font-size:15px;letter-spacing:normal;color:#fff}
+#amt .reelKinds::after{content:"";position:absolute;left:0;right:0;bottom:0;height:.5px;background:currentColor;opacity:0;pointer-events:none}
+#amt .reelBar::after{
+ content:"";position:absolute;inset:-480px 0 -4px;z-index:-2;pointer-events:none;-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+ -webkit-mask-image:linear-gradient(to top,#0000,#000 54px);mask-image:linear-gradient(to top,#0000,#000 54px)
+}
+#amt .deckSeat{display:block;height:0}
+/* Плеер на время прокрутки (reel.js, lend): двойник — в самом списке, настоящий под ним прозрачный. */
+#amt .playBar.isLent{opacity:0;transition:none}
+#amt#amt .reelBar>.playBar{position:absolute;top:auto;bottom:10px;left:var(--side);right:var(--side);opacity:1;z-index:auto;will-change:auto}
+#amt .deckSeat::before{content:"";position:absolute;z-index:-1;left:0;right:0;bottom:calc(100% + var(--lead) + 54px);height:480px;background:rgb(var(--tone));pointer-events:none}
+
+/* Сами строки: своей прокрутки у них больше нет, катится всё вместе. */
+#amt#amt .reel>.rows{position:relative;z-index:0;flex:none;padding:0;overflow:visible;background:none}
+#amt#amt .reel>.hubRows{position:relative;z-index:0;padding-inline:var(--side)}
+#amt#amt .reel>.invShelf{position:relative;z-index:1;background:none}
+#amt#amt .reel>.fdAdjacent{z-index:0;overflow:visible;contain:none;background:none;touch-action:none}
+#amt#amt :is(.reel,.relay) .swipeRow:has(>.pinned){background:#1a191c;--page:#1a191c}
+#amt#amt .reel .archiveSlot{background:#1a191c}
+/* Строка отзывается на палец чуть погодя, а как только список или папку повели — она уже не нажата. */
+#amt#amt .reel :is(.chatRow,.gsHit,.hubPerson):active{transition-delay:.08s}
+#amt#amt .reel :is(.chatRow,.gsHit,.hubPerson).isFree:active,#amt#amt .reel>.rows[style*=translate3d] .chatRow:active{background:none;transition-delay:0s}
+/* Ищут — закреплённые ничем не отличаются. Меняют список — искать нельзя. */
+#amt#amt .isSeeking .swipeRow:has(>.pinned){background:none;--page:#000}
+#amt#amt .isSeeking>.reel>.rows::before{opacity:0}
+#amt#amt .reel .swipeRow:has(>.pinned){transition:background-color .3s}
+#amt#amt .editingRooms .reel .find{opacity:.6;pointer-events:none}
+/* Над первой закреплённой строкой — её же цвет: шапка и место под ней не отличаются от строк. */
+#amt#amt .reel>:is(.rows:has(>.archiveSlot),.rows:has(>.swipeRow:first-child>.pinned))::before,#amt#amt .fdAdjacent>:is(.archiveSlot,.swipeRow:has(>.pinned)):first-child::before{
+ content:"";position:absolute;left:0;right:0;bottom:100%;height:900px;background:#1a191c;pointer-events:none;transition:opacity .3s
+}
+#amt#amt .reel>.rows:has(>.archiveSlot):not(:has(>.archiveSlot+.swipeRow>.pinned))::before{opacity:var(--pull);transition:opacity .2s}
+#amt#amt .reel>.rows.pulling::before{transition:none}
+#amt#amt .fdAdjacent>:first-child{overflow:visible}
+#amt#amt .reel>.rows:has(>:is(.blank,.tmFail)){display:flex;flex-direction:column;min-height:calc(100% - var(--lead) - 186px - var(--nav-bottom))}
+#amt#amt .reel>.rows>.tmFail{padding-bottom:0}
+
+/* Ищут: ряд кнопок ушёл, поле — на его месте и там и стоит, строки уходят под него. Вкладок нет. */
+#amt#amt .isSeeking>.reel{--lead:calc(var(--team-top) + var(--top-gap));scroll-padding-top:calc(var(--lead) + 54px)}
+#amt#amt .isSeeking>.reel>.foldSeat{clip-path:none;position:sticky;top:0;height:calc(var(--lead) + 54px);margin-top:calc(-1*var(--lead))}
+#amt#amt .isSeeking>:is(.ibhead,.hubHead){opacity:0;pointer-events:none}
+#amt#amt .isSeeking>:is(.ibhead,.hubHead)>*{pointer-events:none}
+#amt#amt .isSeeking .reelBar{top:calc(var(--lead) + 54px)}
+#amt#amt .isSeeking .reelKinds{position:absolute;left:0;right:0;top:0;visibility:hidden;pointer-events:none}
+#amt#amt .isSeeking .reel .find{margin-right:calc(var(--side) + 54px)}
+#amt#amt#amt .reelRest{position:absolute;right:var(--hub-pad);top:calc(var(--team-top) + var(--top-gap));z-index:4;display:grid;place-items:center;width:44px;height:44px;margin:0;border-radius:22px;color:#fff;opacity:0;pointer-events:none;transition:none}
+#amt#amt#amt .isSeeking>.reelRest{opacity:1;pointer-events:auto}

@@ -3,7 +3,7 @@ import UIKit
 /// Знак скрепки внутри шторки, пока та ещё похожа на кнопку: растёт вместе с ней, мутнеет и тает; на обратном пути —
 /// проступает мутным и становится чётким уже на месте.
 final class Seal {
-    static let side = 45.0
+    static let side = 40.0
     /// Насколько размыт каждый слой, в точках кнопки.
     private static let blurs = [0, 1.2, 3, 6.0]
     private static let edge = 20.0
@@ -52,7 +52,7 @@ final class Seal {
         CATransaction.commit()
     }
 
-    /// Тот же рисунок, что у страницы: 23 точки посередине кнопки. Размытие — тенью от знака, который сам за краем.
+    /// Тот же рисунок, что у страницы, посередине кнопки. Размытие — тенью от знака, который сам за краем.
     private static func draw(_ ink: UIColor, blur: Double, scale: Double) -> CGImage? {
         let whole = side + 2 * edge, form = UIGraphicsImageRendererFormat()
         form.scale = scale
@@ -61,10 +61,10 @@ final class Seal {
             if blur > 0 {
                 pen.setShadow(offset: CGSize(width: -aside, height: 0), blur: 2 * blur, color: ink.cgColor)
             }
-            pen.translateBy(x: edge + (side - 23) / 2 + aside, y: edge + (side - 23) / 2)
-            pen.scaleBy(x: 23 / 24, y: 23 / 24)
+            pen.translateBy(x: whole / 2 + aside, y: whole / 2)
+            pen.rotate(by: -.pi / 4)
             pen.addPath(clip)
-            pen.setLineWidth(1.85)
+            pen.setLineWidth(1.67)
             pen.setLineCap(.round)
             pen.setLineJoin(.round)
             pen.setStrokeColor(ink.cgColor)
@@ -72,27 +72,14 @@ final class Seal {
         }.cgImage
     }
 
-    /// Знак `Paperclip` из набора страницы, поле 24 × 24: три проволочки и три поворота.
+    /// Скрепка страницы (team_ui/kind.js), середина в нуле: три проволочки вдоль и три поворота.
     private static let clip: CGPath = {
-        let path = CGMutablePath()
-        path.move(to: CGPoint(x: 16, y: 6))
-        path.addLine(to: CGPoint(x: 7.586, y: 14.586))
-        turn(path, from: CGPoint(x: 7.586, y: 14.586), to: CGPoint(x: 10.415, y: 17.415), radius: 2, isBig: false, isRight: false)
-        path.addLine(to: CGPoint(x: 18.829, y: 8.829))
-        turn(path, from: CGPoint(x: 18.829, y: 8.829), to: CGPoint(x: 13.172, y: 3.172), radius: 4, isBig: true, isRight: false)
-        path.addLine(to: CGPoint(x: 4.793, y: 11.723))
-        turn(path, from: CGPoint(x: 4.793, y: 11.723), to: CGPoint(x: 13.278, y: 20.208), radius: 6, isBig: true, isRight: false)
-        path.addLine(to: CGPoint(x: 21.657, y: 11.657))
+        let path = CGMutablePath(), half = CGFloat.pi / 2
+        path.move(to: CGPoint(x: 4.2, y: 8.2))
+        path.addArc(center: CGPoint(x: -3.85, y: 0.7), radius: 7.5, startAngle: half, endAngle: -half, clockwise: false)
+        path.addArc(center: CGPoint(x: 6.3, y: -1.45), radius: 5.35, startAngle: -half, endAngle: half, clockwise: false)
+        path.addArc(center: CGPoint(x: -4, y: 0.85), radius: 3.05, startAngle: half, endAngle: -half, clockwise: false)
+        path.addLine(to: CGPoint(x: 4.15, y: -2.2))
         return path
     }()
-
-    /// Дуга, как её пишут в SVG: по двум концам и радиусу.
-    private static func turn(_ path: CGMutablePath, from: CGPoint, to: CGPoint, radius: Double, isBig: Bool, isRight: Bool) {
-        let dx = (from.x - to.x) / 2, dy = (from.y - to.y) / 2, half = dx * dx + dy * dy
-        let round = max(radius, half.squareRoot())
-        let rise = (max(0, round * round - half) / max(half, 0.0001)).squareRoot() * (isBig == isRight ? -1 : 1)
-        let center = CGPoint(x: (from.x + to.x) / 2 + rise * dy, y: (from.y + to.y) / 2 - rise * dx)
-        path.addArc(center: center, radius: round, startAngle: atan2(from.y - center.y, from.x - center.x),
-                    endAngle: atan2(to.y - center.y, to.x - center.x), clockwise: !isRight)
-    }
 }

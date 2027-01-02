@@ -1,0 +1,31 @@
+/* ── строки чатов: список и лист «Переслать» ──
+   Размеры — телеграма на телефоне владельца, сняты с записи: строка 80, имя 17, текст 16, дата 15; строчки стоят на 24⅓, 45 и 67 от верха. */
+#amt#amt .layout[data-view=chats] .inbox{--row-inset:var(--hub-pad)}
+#amt#amt :is(.inbox,.relay) .swipeRow>.chatRow{height:80px;padding:8.33px var(--row-inset)}
+#amt#amt .swipeRow .chatRow .col{padding:0}
+#amt#amt .swipeRow .chatRow .row:first-child{height:20.2px}
+#amt#amt .swipeRow .chatRow strong{font-size:17px;line-height:20px;letter-spacing:normal}
+#amt#amt .swipeRow .chatRow time{font-size:15px;line-height:19px;letter-spacing:normal}
+#amt#amt .swipeRow .chatRow .prv{font-size:16px;line-height:22px;letter-spacing:normal}
+#amt#amt .chatRow .rowState{height:22px;margin-top:14.5px}
+#amt#amt .swipeRow .chatRow .rowUnread:not(.dot){font-size:13px;min-width:22px;height:22px;padding:0 7px}
+#amt#amt :is(.inbox,.relay) .swipeRow>.chatRow::after{right:var(--row-inset)}
+/* Архив — такая же строка. Пока его вытягивают, проступает он сам, а не чёрное под ним. */
+#amt#amt .archiveSlot{position:relative;height:calc(80px*var(--pull));opacity:1}
+#amt#amt .archiveSlot>*{opacity:var(--pull);transition:opacity .2s}
+#amt#amt :is(.rows.pulling,.fdAdjacent) .archiveSlot>*{transition:none}
+#amt#amt .archiveSlot .archiveLine>.col{align-self:flex-start;gap:0;padding-top:8.33px;font-weight:400;color:var(--row-secondary)}
+#amt#amt .archiveSlot strong{font-size:17px;line-height:20px;letter-spacing:normal}
+#amt#amt .archiveSlot .ell{font-size:16px;line-height:22px;letter-spacing:normal}
+#amt#amt .archiveSlot::after{content:"";position:absolute;right:var(--row-inset);bottom:0;left:calc(var(--row-inset) + var(--avatar) + var(--row-gap));height:1px;transform:scaleY(.5);transform-origin:bottom;background:rgb(84 84 88 / 55%)}
+/* Найденные сообщения — такие же строки, а само найденное в них просто белое: жёлтым телеграм в списке не метит. */
+#amt#amt .gsHit .ava{width:var(--avatar);height:var(--avatar);font-size:24px}
+#amt#amt .gsHit .col{justify-content:flex-start;gap:0;min-height:80px;padding-block:8.33px}
+#amt#amt .gsHit .row{height:20.2px}
+#amt#amt .gsHit strong{font-size:17px;line-height:20px;letter-spacing:normal;font-weight:600}
+#amt#amt .gsHit time{font-size:15px;line-height:19px;color:var(--row-secondary)}
+#amt#amt .gsHit .gsText{font-size:16px;line-height:22px;letter-spacing:normal;color:var(--row-secondary)}
+#amt#amt .gsHit .tsMark{background:none;color:#fff}
+#amt#amt .gsHit+.gsHit .col{box-shadow:inset 0 .5px 0 rgb(84 84 88 / 55%)}
+/* Контакты и звонки — под той же линией, что и чаты. */
+#amt#amt .hubRows .hubLine:after{right:0;background:rgb(84 84 88 / 55%)}

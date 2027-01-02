@@ -40,6 +40,33 @@ struct LiftTests {
         return ride
     }
 
+    @Test func `клавиатуру тянут — низ чата идёт за пальцем, кадр в кадр`() {
+        sign(foot, lifted: 300)
+        lift.move(to: 300, with: nil)
+        #expect(held(foot) == 0)
+        lift.follow(250)
+        #expect(held(foot) == 50 && lift.level == 250 && rides(foot).isEmpty)
+        lift.follow(300)
+        #expect(held(foot) == 0)
+    }
+
+    @Test func `где верх поля, знаем только под лентой чата`() {
+        let feed = CALayer(), list = UIScrollView(), other = UIScrollView(), glass = CALayer()
+        page.addSublayer(feed)
+        feed.addSublayer(list.layer)
+        page.addSublayer(other.layer)
+        foot.frame = CGRect(x: 0, y: 800, width: 400, height: 60)
+        foot.addSublayer(glass)
+        glass.frame = CGRect(x: 50, y: 5, width: 300, height: 42)
+        glass.transform = CATransform3D(m11: 1, m12: 0, m13: 0, m14: 0, m21: 0, m22: 1, m23: 0, m24: 0,
+                                        m31: 0.005, m32: 0, m33: 1, m34: 0, m41: 0, m42: 0, m43: 0, m44: 1)
+        #expect(lift.brink(under: list.layer) == nil)                        // чат ещё не подписан
+        sign(foot)
+        sign(feed)
+        lift.find()
+        #expect(lift.brink(under: list.layer) == 805 && lift.brink(under: other.layer) == nil)
+    }
+
     @Test func `слой без подписи стоит`() {
         foot.transform = CATransform3DMakeTranslation(0, -10, 0)
         lift.move(to: 300, with: ride)
@@ -234,7 +261,7 @@ struct KeyboardScreenTests {
         window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
         window.frame = CGRect(x: 0, y: 0, width: 440, height: 956)
         screen = PageScreen(role: TelegramRole(cloud: freshMemory()), haptics: Quiet(), store: .nonPersistent(), calls: NoCalls(),
-                            outside: { _ in }, paste: { nil }, offer: { _, _ in }, gallery: NoGallery(), studio: nil)
+                            outside: { _ in }, paste: { nil }, offer: { _, _, _ in }, gallery: NoGallery(), studio: nil)
         window.rootViewController = screen
         window.isHidden = false
         screen.warm(origin: URL(string: "http://127.0.0.1:8903/")!, telegram: false)
@@ -294,6 +321,16 @@ struct KeyboardScreenTests {
         #expect(cut == 0)
     }
 
+    @Test(arguments: [(nil, 266), (14, 280), (90, 300)] as [(Double?, Double)])
+    func `низ чата стоит ниже домашней черты — ему и ехать дальше`(dip: Double?, way: Double) throws {
+        screen.additionalSafeAreaInsets.bottom = 34 - screen.view.safeAreaInsets.bottom
+        window.layoutIfNeeded()
+        try #require(screen.view.safeAreaInsets.bottom == 34)
+        say(dip.map { ["own": true, "dip": .number($0)] } ?? ["own": true])
+        keyboard(300)
+        #expect(screen.low?.level == way && told.first?["h"] == 300)
+    }
+
     @available(iOS 26, *) @Test func `у краёв страницы в «Связи» затемняет она сама, а не система`() throws {
         let page = try #require(screen.web?.scrollView)
         let edges = { [page.topEdgeEffect, page.leftEdgeEffect, page.bottomEdgeEffect, page.rightEdgeEffect].map(\.isHidden) }
@@ -331,7 +368,7 @@ struct KeyboardScreenTests {
 
     private final class NoGallery: Gallery {
         func open(many: Bool, over screen: UIViewController, _ done: @escaping ([URL]?) -> Void) { done(nil) }
-        func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping ([URL]?, String) -> Void) { done(nil, clip.text) }
+        func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping (Parcel) -> Void) { done(Parcel(text: clip.text)) }
         func warm() {}
         func close() {}
     }

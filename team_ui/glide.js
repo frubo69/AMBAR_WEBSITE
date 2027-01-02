@@ -3,10 +3,7 @@
 // что и нажатие, и ловит его на полпути. Так ходят чат над списком (passage.js) и карточки человека, группы и звонка — ниже.
 // Под пальцем меняются только места слоёв и ни одного класса: классы заставили бы страницу пересчитать стили, первый кадр
 // опоздал бы, и начало движения пропало.
-const GLIDE={behind:.3,dim:.1,step:1000/120,lag:34,faint:.001,press:{speed:20.94,calm:1},loose:{speed:20.94,calm:.85},   // пружины системы: нажали; отпустили палец
- // Фото и имя летят из карточки обратно в шапку чата. Тот же полёт, пущенный назад, разгонялся бы до самого конца и врезался
- // в шапку; с этой кривой он и назад идёт как пружина системы.
- home:'cubic-bezier(.8,0,.77,.83)'}
+const GLIDE={behind:.3,dim:.1,step:1000/120,lag:34,faint:.001,press:{speed:20.94,calm:1},loose:{speed:20.94,calm:.85}}   // пружины системы: нажали; отпустили палец
 let glides=0                                                       // номер хода, 0–9: по нему приложение узнаёт свои слои
 let SLIDE=null                                                     // ход в приложении; в браузере его нет
 
@@ -176,71 +173,81 @@ function makeGlide({parts,mates=()=>[],shade,slide,reduced,open=()=>false,turnin
 // ── плеер в дороге ──
 // Плеер один на весь раздел, но над чатом, списком и карточкой у него свои место и вид. Пока экраны сменяются, он у каждого
 // свой, как в телеграме: один едет с верхним, другой стоит у нижнего. Чей он, сказано в data-seat (host.css).
+// Двойник живёт той же минутой: линия под ним идёт, пауза видна, кончилось — гаснут оба.
+function playerTwin(real){
+ const el=real.cloneNode(true),part=(bar,name)=>bar.querySelector(name)
+ for(const x of el.querySelectorAll('.seenOff'))x.remove()   // меню скорости, которое ещё тает
+ el.inert=true;el.setAttribute('aria-hidden','true')
+ const same=new MutationObserver(()=>{
+   el.hidden=real.hidden
+   part(el,'.pbToggle').className=part(real,'.pbToggle').className
+   part(el,'.pbLine').style.cssText=part(real,'.pbLine').style.cssText
+ })
+ same.observe(real,{attributes:true,attributeFilter:['hidden']})
+ same.observe(part(real,'.pbToggle'),{attributes:true,attributeFilter:['class']})
+ same.observe(part(real,'.pbLine'),{attributes:true,attributeFilter:['style']})
+ return {el,drop(){same.disconnect();el.remove()}}
+}
 function playerOf(amt){
  const bar=()=>amt.querySelector(':scope>.playBar')
  const look=el=>el?.matches('main')?/-day$/.test(el.dataset.wallpaper)?'day':'chat':el?.matches('.groupProfile,.profileScreen,.callProfile')?'card':'list'
  let twin=null,fading=null
- // Двойник живёт той же минутой: полоска под ним идёт, пауза видна, кончилось — гаснут оба.
- const same=new MutationObserver(()=>{
-   const real=bar()
-   if(!twin||!real)return
-   twin.hidden=real.hidden
-   twin.querySelector('.pbToggle').className=real.querySelector('.pbToggle').className
-   twin.querySelector('.pbLine').style.cssText=real.querySelector('.pbLine').style.cssText
- })
  function join(){
-   same.disconnect()
    fading?.cancel();fading=null
-   twin?.remove();twin=null
+   twin?.drop();twin=null
    const real=bar()
-   if(real?.dataset.seat){delete real.dataset.seat;real.style.zIndex=''}
+   if(real?.dataset.seat){delete real.dataset.seat;real.removeAttribute('data-join');real.style.zIndex=''}
  }
  // level — на какой высоте лежит верхний экран; isOver — настоящий плеер у верхнего, а двойник у нижнего.
  function split(sheet,below,level,isOver=false){
    join()
+   for(const x of REELS)x.home()
    const real=bar()
    if(!real||real.hidden)return
-   twin=real.cloneNode(true)
-   for(const el of twin.querySelectorAll('.seenOff'))el.remove()   // меню скорости, которое ещё тает
-   twin.inert=true;twin.setAttribute('aria-hidden','true')
-   const [upper,lower]=isOver?[real,twin]:[twin,real]
-   upper.dataset.seat=look(sheet);upper.style.zIndex=level+1
-   lower.dataset.seat=look(below);lower.style.zIndex=level-1
-   amt.append(twin)
-   same.observe(real,{attributes:true,attributeFilter:['hidden']})
-   same.observe(real.querySelector('.pbToggle'),{attributes:true,attributeFilter:['class']})
-   same.observe(real.querySelector('.pbLine'),{attributes:true,attributeFilter:['style']})
+   twin=playerTwin(real)
+   const [upper,lower]=isOver?[real,twin.el]:[twin.el,real]
+   for(const [el,page,z] of [[upper,sheet,level+1],[lower,below,level-1]]){
+     el.dataset.seat=look(page)
+     el.toggleAttribute('data-join',!!page?.matches('main')&&!!page.querySelector(':scope>.pinBar')?.offsetWidth)
+     el.style.zIndex=z
+   }
+   amt.append(twin.el)
  }
- return{bar,join,split,mates:()=>twin?[twin]:[],
-   // Карточку из шапки чата приносит и уносит полёт фото: её плеер проступает и гаснет вместе с её кнопками.
+ return{bar,join,split,mates:()=>twin?[twin.el]:[],
+   // Карточку, что раскрывается из шапки чата, ведёт полёт (unfold.js), и плеер над ней — он же: настоящий у карточки, у чата двойник.
+   lend(sheet,below,level){
+     if(!twin)split(sheet,below,level,true)
+     return twin&&bar()
+   },
+   // Полёта нет — плеер карточки просто проступает и гаснет.
    fade(sheet,below,level,isBack){
      if(isBack&&fading?.playState==='running')return fading.reverse()
      split(sheet,below,level,true)
      if(!twin)return
-     const mine=fading=whenSeen(bar().animate([{opacity:0},{opacity:0,offset:.46},{opacity:1}],
-       {duration:isBack?310:425,easing:isBack?GLIDE.home:'cubic-bezier(.24,.78,.26,1)',direction:isBack?'reverse':'normal',fill:'both'}))
+     const mine=fading=whenSeen(bar().animate([{opacity:isBack?1:0},{opacity:isBack?0:1}],{duration:isBack?225:325,fill:'both'}))
      mine.finished.then(()=>{if(fading===mine&&mine.playbackRate>0&&!isBack)join()},()=>{})
    }}
 }
 
 // ── место под плеер ──
-// Плеер появляется и уходит, а экран под ним отдаёт ему место и забирает обратно. В пакете отступ рос кадр за кадром, и на
-// каждом страница верстала всё заново: выходило пять рывков. Здесь вёрстка меняется один раз, пока этого не видно, а к новому
-// месту экран едет сдвигом. В дороге места под плеер ещё нет (data-wait, host.css) — доехали, и оно появляется.
+// Плеер вырастает из своей середины и уходит в неё же, а экран под ним тем же ходом отдаёт ему место и забирает обратно. В пакете
+// отступ рос кадр за кадром, и на каждом страница верстала всё заново: выходило пять рывков. Здесь вёрстка меняется один раз, пока
+// этого не видно, а к новому месту экран едет сдвигом. В дороге места под плеер ещё нет (data-wait, deck.css) — доехали, и оно
+// появляется.
 function slotOf(amt,bar,signal){
- const motion={duration:280,easing:'cubic-bezier(.3,.39,.2,1)',fill:'both'}
+ const high=40
  const at=part=>({transform:'translateY(calc(var(--pb-slot)*'+part+'))'})
  let isOn=!bar.hidden,ride=null
- // Что плеер сдвигает на верхнем из экранов: на карточке, в чате или на странице с вкладками.
+ const cardOf=()=>[...amt.querySelectorAll('.groupProfile,.profileScreen,.callProfile')].filter(x=>x.offsetWidth&&!COVERS.has(x)).at(-1)
+ const roomOf=()=>amt.querySelector(':scope>.layout.inside[data-view=chats]>main')
+ // Список чатов, контакты или звонки (reel.js). В две колонки плеер стоит над правой, и список ему места не отдаёт.
+ const reelOf=()=>cardOf()||roomOf()?null:[...REELS].find(x=>x.roll.offsetWidth>=amt.clientWidth-2&&!x.roll.closest('.parting'))
+ // Что плеер сдвигает на верхнем из экранов: на карточке, в чате или в списке.
  function movers(){
-   const wide=amt.clientWidth-2,layout=amt.querySelector(':scope>.layout')
-   const card=[...amt.querySelectorAll('.groupProfile,.profileScreen,.callProfile')].filter(x=>x.offsetWidth&&!COVERS.has(x)).at(-1)
-   if(card)return card.offsetWidth<wide?[]:[...card.querySelectorAll('.profileScroll>*,.profileBack,.profileEdit,.gpWrap,.gpForm>*,.gpBack,.gpEditAction,.cpTop>*')]
-   const room=layout?.querySelector(':scope.inside[data-view=chats]>main')
+   const card=cardOf(),room=roomOf()
+   if(card)return card.offsetWidth<amt.clientWidth-2?[]:[...card.querySelectorAll('.profileScroll>*,.profileBack,.profileEdit,.gpWrap,.gpForm>*,.gpBack,.gpEditAction,.cpTop>*')]
    if(room)return [...room.shadowRoot?.querySelectorAll('[part=up],[part=haze]')??[],...room.querySelectorAll(':scope>.pinBar')]
-   // В две колонки плеер стоит над правой, и список ему места не отдаёт.
-   const page=[...layout?.querySelectorAll(':scope>:is(.inbox,.hubPane)')??[]].find(x=>x.offsetWidth>=wide)
-   return [...page?.querySelectorAll(':scope>:not(.ibhead,.hubHead,.roomTools,.roomUndo)')??[]]
+   return reelOf()?.below()??[]
  }
  function land(){
    if(!ride)return
@@ -251,21 +258,36 @@ function slotOf(amt,bar,signal){
  function go(){
    if(isOn===!bar.hidden)return
    isOn=!isOn
+   for(const x of REELS){x.home();x.seat()}
    const done=ride?.all[0].effect.getComputedTiming().progress??1
    const from=ride?ride.from+(ride.to-ride.from)*done:isOn?0:1,to=isOn?1:0
    land()
-   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
-   const run=(el,frames,how=motion)=>whenSeen(el.animate(frames,how))
-   if(isOn){
-     // Проявляет плеер одно движение: вместе со стилем пакета он вспыхивал бы дважды.
-     const dim=getComputedStyle(bar).opacity
-     for(const a of bar.getAnimations())if(a.animationName||a.transitionProperty&&a.transitionProperty!=='display')a.cancel()
-     run(bar,[{opacity:dim},{opacity:1}],{...motion,fill:'none'})
-   }
-   const all=movers().filter(x=>x.offsetWidth)
-   if(!all.length||from===to)return
+   if(from===to||isCalm())return
+   const all=movers().filter(x=>x.offsetWidth),pin=cardOf()?null:all.find(x=>x.matches('.pinBar')),reel=reelOf(),tabs=reel?.tabs()
+   const run=(el,look,pseudoElement)=>whenSeen(el.animate([look(from),look(to)],{duration:DECK.ms,easing:DECK.ease,fill:'both',...pseudoElement&&{pseudoElement}}))
+   const fade=p=>({opacity:p}),row=bar.querySelector('.pbRow')
    if(isOn)bar.dataset.wait=''
-   const mine=ride={from,to,all:all.map(el=>run(el,[at(from),at(to)]))}
+   const rides=pin?[
+     // Закреплённое в том же чате: плеер встаёт строкой над ним, и стекло у них одно — вместе с местом растёт и оно. Всё это
+     // ведёт страница, одними часами: края стекла и строки не расходятся ни на кадр.
+     run(pin,p=>({top:high*p+'px',borderRadius:25-5*p+'px'})),
+     run(pin,p=>({top:-high*p+'px'}),'::before'),
+     run(pin,p=>({opacity:.16*p}),'::after'),
+     run(bar,p=>({opacity:1,clipPath:'inset(0 0 '+high*(1-p)+'px 0)'})),
+     run(row,fade)
+   ]:tabs?[
+     // В списке он встаёт под вкладками, и стекло у них тоже одно: растёт вниз.
+     run(tabs,p=>({bottom:-high*p+'px'}),'::before'),
+     run(tabs,p=>({opacity:.16*p}),'::after'),
+     run(bar,p=>({opacity:1,clipPath:'inset(0 0 '+high*(1-p)+'px 0 round 0 0 20px 20px)'})),
+     run(row,fade)
+   ]:[
+     run(bar,p=>({opacity:1,scale:String(Math.max(.001,p))})),
+     run(bar,fade,'::before'),
+     run(row,fade)
+   ]
+   if(reel)rides.push(run(reel.bar,at,'::before'))
+   const mine=ride={from,to,all:[...rides,...all.filter(x=>x!==pin).map(el=>run(el,at))]}
    mine.all[0].finished.then(()=>{if(ride===mine)land()},()=>{})
  }
  const eye=new MutationObserver(go)
@@ -352,8 +374,8 @@ function twinOut(el,to,apart=false){
 }
 
 // ── карточки человека, группы и звонка ──
-// Открытая с нажатия на строку приезжает справа, как чат; открытую из шапки чата приносит полёт фото (пакет, teamProfileMotion).
-// Уходит любая за пальцем, откуда бы его ни повели. В две колонки всё остаётся как в пакете.
+// Открытая с нажатия на строку приезжает справа, как чат, и за пальцем уходит листом. Открытая из шапки чата из неё и раскрылась,
+// и за пальцем складывается обратно (unfold.js). Вести можно откуда угодно. В две колонки всё остаётся как в пакете.
 const SHEETS=new WeakMap()
 const sheetOf=el=>SHEETS.get(el)
 // may() — карточку сейчас можно смахнуть; away() — пакет убирает её и то, что с ней связано.
@@ -397,7 +419,7 @@ function makeSheet(el,{may,away}){
    return true
  }
  let d=null
- const own='input,textarea,select,[contenteditable],[role=tablist],.gpMenu,.profileMenu'
+ const own='input,textarea,select,[contenteditable],[role=tablist],.gpMenu,.profileMenu,.rowMenu'
  const on=(name,run)=>el.addEventListener(name,run)
  on('pointerdown',e=>{
    if(!d&&!exit&&e.isPrimary&&!e.button&&fits()&&may()&&!e.target.closest(own))d={id:e.pointerId,x:e.clientX,y:e.clientY}
@@ -406,26 +428,33 @@ function makeSheet(el,{may,away}){
    if(d?.id!==e.pointerId)return
    if(!d.isOn&&e.pointerType==='mouse'&&!e.buttons){d=null;return}   // кнопку отпустили за окном
    const x=e.clientX-d.x,y=e.clientY-d.y
-   if(d.isOn)return glide.drag(x)
+   if(d.isOn)return d.hold?d.hold.drag(x,y):glide.drag(x)
    if(Math.max(Math.abs(x),Math.abs(y))<7)return
    if(x<=1.24*Math.abs(y)){d=null;return}
    d.isOn=true
    el.setPointerCapture(e.pointerId)
+   d.hold=isPush||glide.trip?null:holdProfile(el,under[0],d)
+   if(d.hold)return d.hold.drag(x,y)
    settleProfile(el)
    glide.grab(x)
  })
  const end=e=>{
    // Карточка забрала палец у того, на что он лёг, — об этом он тоже сообщает, но палец-то на месте.
    if(d?.id!==e.pointerId||e.type==='lostpointercapture'&&e.target!==el)return
-   const was=d
+   const was=d,isUp=e.type==='pointerup'
    d=null
-   if(was.isOn)e.type==='pointerup'?glide.free():glide.back()
+   if(was.hold){if(was.hold.free(isUp))away()}
+   else if(was.isOn)isUp?glide.free():glide.back()
  }
  for(const name of ['pointerup','pointercancel','lostpointercapture'])on(name,end)
  const sheet={fits,leave,clear,isPush,
    enter(){glide.enter();return {finished:Promise.resolve(),cancel:clear}},
    exit:()=>exit&&{finished:exit,cancel:clear},
-   fade(isBack){if(!calm())player.fade(el,under[0],level,isBack)},
+   bar(isOn){
+     if(isOn)return fits()&&!isPush?player.lend(el,under[0],level):null
+     player.join()
+   },
+   fade(isBack){if(fits()&&!isPush&&!calm())player.fade(el,under[0],level,isBack)},
    drop(){clear();shade.remove();floor?.remove();SHEETS.delete(el)}}
  SHEETS.set(el,sheet)
  glide.rest()
@@ -461,14 +490,12 @@ function putAway(el,last=()=>{}){
  if(cover)return void cover.last.push(last)
  last();el.remove()
 }
-// Пакет просит движение для карточки. Ход ведёт своё сам, остальное — за пакетом.
+// Пакет просит движение для карточки. Ход ведёт своё сам, остальное — за полётом и пакетом.
 function sheetMotion(page,isClosing){
  if(COVERS.has(page))return {finished:COVERS.get(page).gone,cancel(){}}
  const sheet=sheetOf(page)
  if(!sheet?.fits())return null
- const own=isClosing?sheet.exit():sheet.isPush?sheet.enter():null
- if(!own)sheet.fade(isClosing)
- return own
+ return isClosing?sheet.exit():sheet.isPush?sheet.enter():null
 }
 // Где карточка стоит из-за пальца у пакета. Подпись слоя для приложения — тоже transform, но с места она не сдвигает.
 const pulledAside=page=>sheetOf(page)?.fits()?'':page.style.transform

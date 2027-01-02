@@ -204,6 +204,8 @@ final class KeyboardLift {
         page.addSublayer(probe.layer)
     }
 
+    /// Лента открытого чата.
+    var list: UIScrollView? { feed.flatMap(Self.list)?.delegate as? UIScrollView }
     /// Остаток дороги — для того, что растёт с места, которое ещё едет.
     var rides: [CABasicAnimation] { steps.filter { !$0.isOver }.compactMap { ride($0, by: $0.to - $0.from) } }
 
@@ -220,6 +222,22 @@ final class KeyboardLift {
         }
         self.level = level
         find()
+    }
+
+    /// Клавиатуру тянет палец: низ чата идёт за ним, кадр в кадр.
+    func follow(_ level: Double) {
+        self.level = level
+        for rider in riders.values { if let sign = rider.sign { hold(rider.layer, at: sign.way(sign.lifted) - sign.way(level)) } }
+    }
+
+    /// Верх поля ввода, если `list` — лента чата, который едет за клавиатурой.
+    func brink(under list: CALayer) -> Double? {
+        let signed = riders.values.filter { $0.sign != nil }.map(\.layer)
+        guard signed.contains(where: { Self.list(in: $0) === list }) else { return nil }
+        func glass(_ layer: CALayer) -> CALayer? {
+            Part(layer.transform)?.role == .glass ? layer : layer.sublayers?.lazy.compactMap(glass).first
+        }
+        return signed.lazy.filter { Self.list(in: $0) == nil }.compactMap(glass).first.map { $0.convert($0.bounds, to: page).minY }
     }
 
     /// Клавиатура тронулась в эту секунду: слою, который появится по дороге, ехать с неё же. Высоту за один кадр называют и

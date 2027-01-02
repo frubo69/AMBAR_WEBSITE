@@ -567,6 +567,16 @@ const связь = x => x[0] !== 'fetch' && x[1] !== 10000;
       document: {createElement: () => ({click(){ LOG.push(['ссылка']); }, remove(){}}), body: {append(){}}}, AmbarNative: мост ? {caps: мост, send(t, d){ LOG.push(['прил', t, d]); }} : undefined};
     ctx.window = ctx; vm.createContext(ctx); vm.runInContext(D.файл, ctx);
     await vm.runInContext("saveOut('blob:1', {name: 'накладная.pdf', mime: 'application/pdf'})", ctx); await vm.runInContext("saveOut('blob:2', {name: 'фото.jpg', mime: ''})", ctx); return LOG; };
+  // несколько файлов и слова — одним листом
+  const разом = async (мост, нач = {}) => { const LOG = [];
+    const ctx = {console, Promise, Error, performance: {now: () => 0}, setTimeout: f => 0, URL: {createObjectURL: f => 'blob:' + f.name, revokeObjectURL(){}}, fetch: async u => ({blob: async () => ({type: 'x'})}),
+      File: function(части, имя, о){ this.name = имя; this.type = о.type; }, copyOut: async x => { LOG.push(['скопировано', x]); },
+      FileReader: function(){ this.readAsDataURL = b => { this.result = 'data:' + b.type + ';base64,' + b.name; this.onload(); }; },
+      navigator: нач.листа_нет ? {} : {canShare: () => true, share: async x => { LOG.push(['лист', (x.files || []).map(f => f.name), x.text || '']); if(нач.отказ) throw Object.assign(Error('нет'), {name: нач.отказ}); }},
+      document: {createElement: () => { const a = {click(){ LOG.push(['ссылка', a.download]); }, remove(){}}; return a; }, body: {append(){}}}, AmbarNative: мост ? {caps: мост, send(t, d){ LOG.push(['прил', t, d]); }} : undefined};
+    ctx.window = ctx; vm.createContext(ctx); vm.runInContext(D.файл, ctx);
+    const ответ = await vm.runInContext("shareOut([{name: 'накладная.pdf', type: 'application/pdf'}, {name: 'фото.jpg', type: 'image/jpeg'}], 'слова')", ctx); return [LOG, ответ || null]; };
+  out['разом'] = {'приложение': await разом(['share', 'bundle']), 'прежнее приложение': await разом(['share']), 'страница': await разом(null), 'закрыли': await разом(null, {отказ: 'AbortError'}), 'нажатие устарело': await разом(null, {отказ: 'NotAllowedError'}), 'листа нет': await разом(null, {листа_нет: true})};
   out['файл: приложение'] = await файл(['calls', 'share']); out['файл: приложение не умеет'] = await файл(['calls']); out['файл: в браузере'] = await файл(null);
   console.log(JSON.stringify(out)); process.exit(0);
 })().catch(e => { console.error(e && e.stack || e); process.exit(1); });
@@ -598,6 +608,13 @@ def страницы(eq, o, т):
     eq("В проба: отклик — приложению, в браузере молчит", (o["проба: отклик"], o["проба: отклик в браузере"]),
        ([["прил", "haptic", {"k": "light"}], ["прил", "haptic", {"k": "soft", "i": 0.4}]], []))
     лист = [["лист страницы", "накладная.pdf", "application/pdf"], ["лист страницы", "фото.jpg", "image/jpeg"]]
+    раз = o["разом"]
+    вместе = ["лист", ["накладная.pdf", "фото.jpg"], "слова"]
+    eq("В несколько файлов и слова: приложению — по одному, потом слова; странице — одним листом; закрыли — всё, нажатие устарело — просим ещё одно", [раз[к] for к in ("приложение", "страница", "закрыли", "нажатие устарело")],
+       [[[["прил", "bundle", {"name": "накладная.pdf", "mime": "application/pdf", "data": "накладная.pdf"}], ["прил", "bundle", {"name": "фото.jpg", "mime": "image/jpeg", "data": "фото.jpg"}], ["прил", "bundle", {"go": True, "n": 2, "text": "слова"}]], None],
+        [[вместе], None], [[вместе], None], [[вместе], "again"]])
+    eq("В несколько файлов: прежнее приложение этого не умеет — у него лист страницы; листа нет вовсе — скачиваются, слова копируются", [раз["прежнее приложение"], раз["листа нет"]],
+       [[[вместе], None], [[["ссылка", "накладная.pdf"], ["ссылка", "фото.jpg"], ["скопировано", "слова"]], None]])
     eq("В файл из чата: лист открывает приложение, без него — страница", (o["файл: приложение"], o["файл: приложение не умеет"], o["файл: в браузере"]),
        ([["прил", "share", {"name": "накладная.pdf", "mime": "application/pdf", "data": "QUJD"}],
          ["прил", "share", {"name": "фото.jpg", "mime": "image/jpeg", "data": "QUJD"}]], лист, лист))
@@ -629,7 +646,7 @@ def прогон(т, тихо=False):
               "пуск": re.search(r"^try\{ .*setTimeout\(callInit, 1500\);.*$", т["star"], re.M).group(0),
               "проба": "\n".join(_функция(проба, n) for n in ("enter", "session", "leave", "renew"))
               + "\n" + _отрезок(проба, "const feel = ", "\n") + "\nthis.feel = feel;",
-              "файл": _функция(т["чаты"], "saveOut")}))
+              "файл": "\n".join(_функция(т["чаты"], имя) for имя in ("plainOf", "saveOut", "shareOut"))}))
     except ValueError as e:
         eq("0 куски кода нашлись", str(e), "")
         return провалы, False
@@ -746,6 +763,14 @@ def порчи():
         ("проба: ушли, а приложение держит прежнего человека", "проба", "ME = null; INIT = ''; session(); location.reload();", "location.reload();"),
         ("проба: отклик теряет силу", "проба", "APP.send('haptic', i === undefined ? {k} : {k, i});", "APP.send('haptic', {k});"),
         ("проба: чаты без отклика", "проба", "      haptic: feel,\n", ""),
+        ("разом: приложение их не получает", "чаты", " if(app&&app.caps&&app.caps.includes('bundle')){", " if(false){"),
+        ("разом: уходят приложению, которое не умеет", "чаты", " if(app&&app.caps&&app.caps.includes('bundle')){", " if(app){"),
+        ("разом: лист без слов", "чаты", "app.send('bundle',{go:true,n:files.length,text});return", "app.send('bundle',{go:true,n:files.length});return"),
+        ("разом: сколько файлов — не сказано", "чаты", "app.send('bundle',{go:true,n:files.length,text});return", "app.send('bundle',{go:true,text});return"),
+        ("разом: страница — без слов", "чаты", "...(text?{text}:{})}", "}"),
+        ("разом: закрыли лист, а файлы скачались", "чаты", "  if(e.name==='AbortError')return\n  if(e.name==='NotAllowedError')return 'again'\n", "  if(e.name==='NotAllowedError')return 'again'\n"),
+        ("разом: нажатие устарело, а сказать некому", "чаты", "  if(e.name==='NotAllowedError')return 'again'\n", "  if(e.name==='NotAllowedError')return\n"),
+        ("разом: слова на компьютере пропали", "чаты", " if(text)await copyOut(text)\n", ""),
         ("файл: приложение его не получает", "чаты", " if(app&&app.caps&&app.caps.includes('share')){", " if(false){"),
         ("файл: уходит приложению, которое не умеет", "чаты", " if(app&&app.caps&&app.caps.includes('share')){", " if(app){"),
         ("файл: вместе с приставкой data:", "чаты", "r.result.slice(r.result.indexOf(',')+1)", "r.result"),

@@ -332,7 +332,7 @@ final class Recorder {
         host?.feel(.selection)
         // Сообщение встаёт в ленту сразу, файл догоняет его: последние слова ещё дописываются.
         host?.tell(["t": "sent", "id": .number(Double(id)), "video": .bool(take.isRound), "seconds": .number(now.upperBound - now.lowerBound),
-                    "bars": .array(take.isRound ? [] : take.peaks(40, now).map { .number(($0 * 1000).rounded() / 1000) }),
+                    "bars": .array(take.isRound ? [] : take.peaks(100, now).map { .number(($0 * 1000).rounded() / 1000) }),
                     "shot": shot.map { .string("data:image/jpeg;base64," + $0.base64EncodedString()) } ?? .null,
                     "from": stage.source.map(JSON.init) ?? .null])
         flying = stage

@@ -1,6 +1,7 @@
 import UIKit
 
-/// Палец на кнопке записи. Страница говорит «нажали», а дальше его ведёт приложение: занятая страница ему не мешает.
+/// Палец на странице: где лёг, куда ведут и как быстро. Запись начинает страница словом «нажали», а дальше его ведёт
+/// приложение: занятая страница ему не мешает.
 final class Grip: UIGestureRecognizer, UIGestureRecognizerDelegate {
     struct Finger {
         let start: CGPoint, at: TimeInterval
@@ -31,6 +32,22 @@ final class Grip: UIGestureRecognizer, UIGestureRecognizerDelegate {
         guard finger?.isDown == true, touch != nil else { return }
         isTaken = true
         state = .began
+    }
+
+    /// Ленты под пальцем: те, что листаются только вверх и вниз.
+    var lists: [UIScrollView] {
+        (touch?.gestureRecognizers ?? []).compactMap { gesture in
+            guard let list = gesture.view as? UIScrollView, list.panGestureRecognizer === gesture, list.superview !== view else { return nil }
+            return list.contentSize.width <= list.bounds.width + 0.5 ? list : nil
+        }
+    }
+
+    /// Лентам это касание больше не нужно: они встают, где были, и ждут следующего.
+    func halt() {
+        for list in lists {
+            list.panGestureRecognizer.isEnabled = false
+            list.panGestureRecognizer.isEnabled = true
+        }
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
@@ -68,6 +85,8 @@ final class Grip: UIGestureRecognizer, UIGestureRecognizerDelegate {
         past.removeAll { now - $0.at > 0.1 }
         if let first = past.first, now - first.at > 0.004 {
             finger?.speed = CGVector(dx: (place.x - first.place.x) / (now - first.at), dy: (place.y - first.place.y) / (now - first.at))
+        } else if past.count == 1 {
+            finger?.speed = .zero                           // палец стоял
         }
         finger?.now = place
     }

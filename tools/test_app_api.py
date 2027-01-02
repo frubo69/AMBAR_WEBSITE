@@ -571,6 +571,8 @@ async def уведомления():
     await Т.пишу("олеся", ch, "Останется")
     m = await Т.пишу("олеся", ch, "Ой"); await Т.дело("олеся", "delete", room=ch, id=m["id"])
     eq("удалённое не показываем", [i["text"] for i in (await т.лента(m["id"] - 2))["items"]], ["Останется"])
+    x = await Т.пишу("олеся", ch, "Уберу у себя"); await Т.дело("старший", "deleteMine", room=ch, ids=[x["id"]])
+    eq("удалённое у себя — тоже", [i["text"] for i in (await т.лента(m["id"] - 2))["items"]], ["Останется"])
     a, _b = await Т.пишу("олеся", ch, "Раз"), await Т.пишу("олеся", ch, "Два")
     await Т.дело("старший", "read", room=ch, id=a["id"])
     eq("прочитано до половины — показываем остальное", [i["text"] for i in (await т.лента(m["id"] - 2))["items"]], ["Два"])
@@ -880,7 +882,8 @@ async def прогон(какие):
     ("о своём — тоже уведомление", А, ' and m["author"] != who.id and not m["deleted"]]', ' and not m["deleted"]]', "Е"),
     ("об удалённом — тоже", А, ' and m["author"] != who.id and not m["deleted"]]', ' and m["author"] != who.id]', "Е"),
     ("чат без звука звенит", А, ' or me.get("muted") or me.get("archived")', ' or me.get("archived")', "Е"),
-    ("прочитанное показываем", А, 'edge = max(after, int(me.get("seen") or 0), tc.floor(me))', "edge = max(after, tc.floor(me))", "Е"),
+    ("прочитанное показываем", А, 'edge, sees = max(after, int(me.get("seen") or 0)), tc.Sight(me)', "edge, sees = after, tc.Sight(me)", "Е"),
+    ("удалённое у себя звенит", А, ' and m["id"] in sees and m["author"]', ' and m["author"]', "Е"),
     ("прочитанное не снимаем", А, '            clear.append(r["_id"])\n', "", "Е"),
     ("место стоит, пока чат молчит", А, '        if t.msgs:\n            cursor = max(cursor, t.msgs[-1]["id"])\n', '        if t.msgs and not me.get("muted"):\n            cursor = max(cursor, t.msgs[-1]["id"])\n', "Е"),
     ("своё имя контакта в уведомлении не то", А, 'named = lambda uid: own.get(uid) or ', "named = lambda uid: ", "Е"),

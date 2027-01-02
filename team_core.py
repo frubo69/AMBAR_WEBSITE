@@ -48,6 +48,7 @@ FOLDER_TTL = 7 * 24 * 60 * 60 * 1000
 MAX_FOLDERS = 30
 JPEG_URI = "data:image/jpeg;base64,"
 MAX_PICTURE = 32_000                 # знаков вместе с началом: фото контакта и группы — маленький JPEG
+MAX_SHELF = 50                       # недавних файлов под скрепкой
 MAX_REPORTS = 20                     # жалоб от одного человека за сутки
 WALLPAPERS = {t + s for t in ("default", "midnight", "lagoon", "dusk", "graphite", "forest", "love", "photo")
               for s in ("", "-day")}
@@ -294,6 +295,26 @@ def floor(m: dict) -> int:
     return max(int(m.get("after") or 0), int(m.get("cleared") or 0))
 
 
+class Sight:
+    """Что человек видит в чате: всё новее его границы, кроме удалённого им у себя."""
+    __slots__ = ("low", "gone")
+
+    def __init__(self, m: dict):
+        self.low, self.gone = floor(m), frozenset(m.get("gone") or ())
+
+    def __contains__(self, mid: int) -> bool:
+        return mid > self.low and mid not in self.gone
+
+    def ids(self, past: int = 0, before: int | None = None) -> dict:
+        """То же условием к базе: новее past и старше before."""
+        q = {"$gt": max(self.low, past)}
+        if before is not None:
+            q["$lt"] = before
+        if self.gone:
+            q["$nin"] = list(self.gone)
+        return q
+
+
 def _new_member(uid: str, after: int) -> dict:
     return {"u": uid, "after": after, "seen": 0, "cleared": 0, "clearedAt": 0, "pinnedAt": 0,
             "wallpaper": "default", "manual": False, "muted": False, "archived": False, "hidden": False}
@@ -372,6 +393,10 @@ def _shape(m: dict, files: dict) -> dict:
             out["file"]["round"] = True
         if f.get("w"):
             out["file"].update(w=f["w"], h=f["h"])
+        if f.get("doc"):
+            out["file"]["doc"] = True
+        if m.get("heard") is not None:
+            out["_heard"] = m["heard"]
     for r in m.get("re") or []:
         out["reactions"].setdefault(r["e"], []).append(r["u"])
     if m.get("card") and not out["deleted"]:
@@ -410,32 +435,47 @@ async def _tail(rid: str) -> Tail:
     return t
 
 
-def _for(uid: str, m: dict, low: int) -> dict:
+def _for(uid: str, m: dict, sees: Sight) -> dict:
     """То же сообщение глазами конкретного человека."""
-    card = m.get("_card")
-    if not card and not (m["reply"] and m["reply"] <= low):
+    card, heard = m.get("_card"), m.get("_heard")
+    if not card and heard is None and not (m["reply"] and m["reply"] not in sees):
         return m
-    m = {k: v for k, v in m.items() if k != "_card"}
-    if m["reply"] and m["reply"] <= low:
-        m["reply"] = None            # на что отвечают, было до него
+    m = {k: v for k, v in m.items() if k not in ("_card", "_heard")}
+    # Точка у длительности: чужое не слушал я, своё — ещё никто.
+    if heard is not None and (not heard if m["author"] == uid else uid not in heard):
+        m["unheard"] = True
+    if m["reply"] and m["reply"] not in sees:
+        m["reply"] = None            # на что отвечают, было до него или он это удалил
     if card:
         m["folder"] = {"name": card["name"], "id": folder_target(uid, m["author"], card["source"], card["digest"])}
     return m
 
 
-def _view(uid: str, msgs: list, low: int) -> list:
-    return [_for(uid, m, low) for m in msgs if m["id"] > low]
+def _view(uid: str, msgs: list, sees: Sight) -> list:
+    return [_for(uid, m, sees) for m in msgs if m["id"] in sees]
+
+
+async def _recent(uid: str, rid: str, t: Tail, sees: Sight) -> list:
+    """Последняя сотня глазами человека. Место удалённых у себя занимают сообщения
+    постарше: получив меньше сотни, страница решит, что выше ничего нет."""
+    rows = _view(uid, t.msgs, sees)
+    if t.full or not any(m["id"] in sees.gone for m in t.msgs):
+        return rows
+    more = await _x().team_messages.find({"room": rid, "_id": sees.ids(before=t.msgs[0]["id"])}) \
+        .sort("_id", -1).limit(len(t.msgs) - len(rows)).to_list(PAGE)
+    return _view(uid, await _shaped(more[::-1]), sees) + rows
 
 
 async def _unread(room: dict, me: dict, t: Tail) -> int:
-    edge = max(int(me.get("seen") or 0), floor(me))
-    n = sum(1 for m in t.msgs if m["id"] > edge and m["author"] != me["u"] and not m["deleted"])
+    sees = Sight(me)
+    edge = max(int(me.get("seen") or 0), sees.low)
+    n = sum(1 for m in t.msgs if m["id"] > edge and m["id"] in sees and m["author"] != me["u"] and not m["deleted"])
     if t.full or not t.msgs or t.msgs[0]["id"] <= edge + 1:
         return n
-    k = (edge, me["u"])
+    k = (edge, me["u"], len(sees.gone))
     if k not in t.counts:
         t.counts[k] = await _x().team_messages.count_documents(
-            {"room": room["_id"], "_id": {"$gt": edge, "$lt": t.msgs[0]["id"]},
+            {"room": room["_id"], "_id": sees.ids(edge, t.msgs[0]["id"]),
              "author": {"$ne": me["u"]}, "deleted": False})
     return n + t.counts[k]
 
@@ -515,10 +555,11 @@ async def state(who: Who, have: dict | None = None, pics=None) -> dict:
     known, out = {who.id, *who.sees}, []
     for r, t in zip(rooms, tails):
         me, own = member(r, who.id), owner(r)
-        low, inside = floor(me), present(r, who.id)
+        sees, inside = Sight(me), present(r, who.id)
+        low = sees.low
         known.update(m["u"] for m in inside)
         known.update(m["author"] for m in t.msgs if m["id"] > low)
-        d = {"id": r["_id"], "historyRev": f"{low}.{int(r.get('arch') or 0)}",
+        d = {"id": r["_id"], "historyRev": f"{low}.{int(r.get('arch') or 0) + int(me.get('arch') or 0)}",
              "type": "direct" if r.get("pair") else "group", "name": r.get("name") or "", "owner": own,
              "members": [m["u"] for m in inside],
              "pending": [i["u"] for i in _pending(r)] if own == who.id else [],
@@ -528,12 +569,14 @@ async def state(who: Who, have: dict | None = None, pics=None) -> dict:
              "unread": await _unread(r, me, t), "pinnedAt": int(me.get("pinnedAt") or 0),
              "wallpaper": wallpaper(r, me), "manualUnread": bool(me.get("manual")),
              "muted": bool(me.get("muted")), "archived": bool(me.get("archived")),
-             "hidden": bool(me.get("hidden")), "activity": _activity(r, me), "v": f"{t.ver}.{low}"}
+             "hidden": bool(me.get("hidden")), "activity": _activity(r, me),
+             "v": f"{t.ver}.{low}.{len(sees.gone)}"}
         if not r.get("pair"):
             d["picture"] = r.get("picture") or ""
         known.update(d["pending"])
         if have.get(r["_id"]) != d["v"]:
-            d["messages"], d["pins"] = _view(who.id, t.msgs, low), _view(who.id, t.pins, low)
+            d["messages"] = await _recent(who.id, r["_id"], t, sees)
+            d["pins"] = _view(who.id, t.pins, sees)
         out.append(d)
     invites = []
     async for r in x.team_rooms.find({"invites.u": who.id}):
@@ -578,10 +621,10 @@ async def state(who: Who, have: dict | None = None, pics=None) -> dict:
 
 async def history(who: Who, rid, before) -> dict:
     r, me = await _access(who, rid)
-    low = floor(me)
-    rows = await _x().team_messages.find({"room": r["_id"], "_id": {"$gt": low, "$lt": number(before)}}) \
+    sees = Sight(me)
+    rows = await _x().team_messages.find({"room": r["_id"], "_id": sees.ids(before=number(before))}) \
         .sort("_id", -1).limit(PAGE).to_list(PAGE)
-    return {"messages": _view(who.id, await _shaped(rows[::-1]), low)}
+    return {"messages": _view(who.id, await _shaped(rows[::-1]), sees)}
 
 
 def _words(text: str, f: dict | None = None) -> str:
@@ -595,19 +638,19 @@ async def search(who: Who, query, before=None, archived=False) -> dict:
     need(type(archived) is bool)
     term = checked(query, 160).casefold()
     need("\n" not in term)
-    x, low = _x(), {}
+    x, sees = _x(), {}
     async for r in x.team_rooms.find({"members.u": who.id}, {"members": 1}):
         me = member(r, who.id)
         if not me.get("hidden") and (me.get("archived") or not archived):
-            low[r["_id"]] = floor(me)
-    if not low:
+            sees[r["_id"]] = Sight(me)
+    if not sees:
         return {"hits": [], "next": None}
-    q = {"room": {"$in": list(low)}, "deleted": False, "s": {"$regex": re.escape(term)}}
+    q = {"room": {"$in": list(sees)}, "deleted": False, "s": {"$regex": re.escape(term)}}
     if before is not None:
         q["_id"] = {"$lt": number(before)}
     rows = []
     async for m in x.team_messages.find(q).sort("_id", -1):
-        if m["_id"] > low[m["room"]]:
+        if m["_id"] in sees[m["room"]]:
             rows.append(m)
             if len(rows) > SEARCH_PAGE:
                 break
@@ -622,8 +665,7 @@ async def search(who: Who, query, before=None, archived=False) -> dict:
         if f:
             hit["file"] = {"name": f["name"], "mime": f["mime"], "voice": bool(f.get("voice")),
                            "transcript": f.get("transcript") or "", "asr": f.get("asr") or "off"}
-            if f.get("round"):
-                hit["file"]["round"] = True
+            hit["file"].update({k: True for k in ("round", "doc") if f.get(k)})
         hits.append(hit)
     return {"hits": hits, "next": hits[-1]["id"] if more else None}
 
@@ -782,7 +824,7 @@ async def _import_folder(who: Who, p: dict) -> dict:
 # ── сообщения ────────────────────────────────────────────────────────────────
 async def _message(room: dict, me: dict, mid) -> dict:
     mid = number(mid)
-    m = await _x().team_messages.find_one({"_id": mid, "room": room["_id"]}) if mid > floor(me) else None
+    m = await _x().team_messages.find_one({"_id": mid, "room": room["_id"]}) if mid in Sight(me) else None
     need(m, 404, "Сообщение недоступно")
     return m
 
@@ -796,9 +838,10 @@ async def _changed(room: dict, mid: int):
     _stale(room["_id"])
 
 
-async def _last_id(rid: str, low: int = 0) -> int:
-    d = await _x().team_messages.find({"room": rid, "_id": {"$gt": low}}, {"_id": 1}).sort("_id", -1) \
-        .limit(1).to_list(1)
+async def _last_id(rid: str, me: dict | None = None, past: int = 0) -> int:
+    """Последнее сообщение чата — новее past и глазами человека, если он назван."""
+    d = await _x().team_messages.find({"room": rid, "_id": Sight(me or {}).ids(past)}, {"_id": 1}) \
+        .sort("_id", -1).limit(1).to_list(1)
     return d[0]["_id"] if d else 0
 
 
@@ -813,6 +856,8 @@ async def _post(fx: "Fx", room: dict, author: str, text: str, *, nonce: str, fp:
          "s": _words(text, file)}
     if file:
         m["file"] = file["_id"]
+        if file.get("voice") or file.get("round"):
+            m["heard"] = []                                  # кто прослушал; у сообщений постарше поля нет — и точки тоже
     if card:
         m["card"] = card
     if album:
@@ -853,7 +898,7 @@ async def _redact(fx: "Fx", room: dict, m: dict):
     x, mid = _x(), m["_id"]
     await x.team_messages.update_one({"_id": mid}, {
         "$set": {"deleted": True, "text": "", "s": "", "edited": False, "reply": None,
-                 "forwarded": False, "re": []}, "$unset": {"file": "", "card": "", "album": ""}})
+                 "forwarded": False, "re": []}, "$unset": {"file": "", "card": "", "album": "", "heard": ""}})
     if mid in (room.get("pins") or []):
         room["pins"] = [p for p in room["pins"] if p != mid]
         await _save(room, "pins")
@@ -918,7 +963,8 @@ async def _send_album(fx: "Fx", who: Who, r: dict, me: dict, p: dict) -> int:
     for name, fid in zip(names, ids):
         if name not in there:
             files[name] = await _draft(who, r, fid)
-            need(files[name]["mime"].startswith("image/"), 415, "В альбом можно добавить только фотографии")
+            need(files[name]["mime"].startswith("image/") and not files[name].get("doc"), 415,
+                 "В альбом можно добавить только фотографии")
     ts, mid = first["ts"] if first else now(), first["_id"] if first else 0
     for i, name in enumerate(names):
         if name in files:
@@ -928,6 +974,13 @@ async def _send_album(fx: "Fx", who: Who, r: dict, me: dict, p: dict) -> int:
     return mid
 
 
+async def _copy(src: dict, rid: str, uid: str) -> dict:
+    """Вложение ещё раз: байты общие, а права и имя — свои."""
+    file = {**src, "_id": token(), "room": rid, "author": uid, "ts": now(), "msg": None, "tries": 0, "next": 0}
+    await _x().team_files.insert_one(file)
+    return file
+
+
 def _nonce(p: dict) -> str:
     nonce = checked(p.get("nonce"))
     need(not nonce.startswith(("fw_", "al_")))               # так подписаны пересланные копии и снимки альбома
@@ -935,18 +988,23 @@ def _nonce(p: dict) -> str:
 
 
 async def _send(fx: "Fx", who: Who, r: dict, me: dict, p: dict):
+    """`again` — файл, который уже есть в переписке: уходит без загрузки."""
     x = _x()
     text = checked(p.get("text", ""), MAX_TEXT, optional=True)
     nonce = _nonce(p)
-    fid, reply = p.get("file") or None, p.get("reply")
+    fid, again, reply = p.get("file") or None, p.get("again") or None, p.get("reply")
     fid = checked(fid) if fid is not None else None
     reply = number(reply) if reply is not None else None
     body, digest = [text, fid, reply], None
+    if again is not None:
+        need(not fid and "folderCode" not in p, 400, "Отправьте файл отдельным сообщением")
+        again = checked(again)
+        body.append("again:" + again)
     if "folderCode" in p:
         need(not text and not fid, 400, "Отправьте папку отдельным сообщением")
         digest = folder_digest(p["folderCode"])
         body.append(digest)
-    need(text or fid or digest, 400, "Введите сообщение или прикрепите файл")
+    need(text or fid or again or digest, 400, "Введите сообщение или прикрепите файл")
     fp = hashlib.sha256(json.dumps(body).encode()).hexdigest()
     old = await x.team_messages.find_one({"room": r["_id"], "author": who.id, "nonce": nonce}, {"fp": 1})
     if old:                                                  # ответ потерялся по дороге, пришёл повтор
@@ -962,6 +1020,10 @@ async def _send(fx: "Fx", who: Who, r: dict, me: dict, p: dict):
         text, card = f'Папка «{f["name"]}»', {"digest": digest, "source": f["id"], "name": f["name"]}
     if fid:
         file = await _draft(who, r, fid)
+    elif again:
+        src = await file_for(who.id, again)
+        need(not src.get("voice") and not src.get("round"), 400, "Отправить можно только файл")
+        file = await _copy(src, r["_id"], who.id)
     await _post(fx, r, who.id, text, nonce=nonce, fp=fp, reply=reply, file=file, card=card)
 
 
@@ -998,10 +1060,8 @@ async def _forward(fx: "Fx", who: Who, r: dict, me: dict, p: dict):
                 continue
             file = None
             src = await x.team_files.find_one({"_id": m["file"]}) if m.get("file") else None
-            if src:                                          # байты общие, а права и имя — свои
-                file = {**src, "_id": token(), "room": rid, "author": who.id, "ts": now(), "msg": None,
-                        "tries": 0, "next": 0}
-                await x.team_files.insert_one(file)
+            if src:
+                file = await _copy(src, rid, who.id)
             album = _key(key, rid, m["album"])[:24] if albums[m.get("album")] > 1 else ""
             await _post(fx, targets[rid], who.id, m["text"], nonce=once, fp=fp, file=file, forwarded=True,
                         album=album)
@@ -1045,7 +1105,7 @@ async def _mark(r: dict, me: dict, unread: bool, through: int | None = None):
         me["manual"] = True
     else:
         if through is None:
-            through = await _last_id(r["_id"], floor(me))
+            through = await _last_id(r["_id"], me)
         me["seen"], me["manual"] = max(int(me.get("seen") or 0), through), False
     await _save(r, "members")
 
@@ -1069,6 +1129,21 @@ async def _clear(r: dict, me: dict, before):
         return
     await _message(r, me, before)
     me["cleared"], me["clearedAt"], me["manual"] = before, now(), False
+    if me.get("gone"):
+        me["gone"] = [i for i in me["gone"] if i > before]
+    await _save(r, "members")
+
+
+async def _forget(r: dict, me: dict, ids):
+    """Удалить у себя: у остальных сообщения остаются, как были."""
+    had = set(me.get("gone") or ())
+    # Уже удалённое — не ошибка: ответ мог потеряться, и пришёл повтор.
+    ids = {m["_id"] for m in await _picked(r, {**me, "gone": ()}, ids)} - had
+    if not ids:
+        return
+    me["gone"], t = sorted(had | ids), await _tail(r["_id"])
+    if t.msgs and min(ids) < t.msgs[0]["id"]:                # старше последней сотни: страница перечитает и то, что выше
+        me["arch"] = int(me.get("arch") or 0) + 1
     await _save(r, "members")
 
 
@@ -1077,7 +1152,7 @@ async def _hide(who: Who, r: dict, me: dict, before):
     if before:
         await _clear(r, me, before)
     # Пришло новое, пока человек подтверждал, — чат остаётся.
-    later = await _last_id(r["_id"], max(int(me.get("after") or 0), before))
+    later = await _last_id(r["_id"], me, before)
     me.update(pinnedAt=0, archived=False, manual=False, hidden=not later)
     await _save(r, "members")
     if not later:
@@ -1185,7 +1260,7 @@ async def _preview_invite(who: Who, rid) -> dict:
     for m in await _shaped(rows[::-1]):
         f = m["file"]
         out.append({"id": m["id"], "author": m["author"], "ts": m["ts"], "text": m["text"],
-                    "file": {k: f[k] for k in ("name", "mime", "voice", "duration", "round") if k in f} if f else None})
+                    "file": {k: f[k] for k in ("name", "mime", "voice", "duration", "round", "doc") if k in f} if f else None})
     return {"room": r["_id"], "name": r["name"], "from": mine["from"], "members": len(present(r)),
             "messages": out, "people": {u["id"]: u["name"] for u in
                                         (_user(who, i) for i in {m["author"] for m in out}) if u}}
@@ -1243,6 +1318,8 @@ async def act(who: Who, p) -> tuple[dict, Fx]:
         return await presence(who, p)
     if op == "previewInvite":
         return await _preview_invite(who, p.get("room")), fx
+    if op == "myFiles":
+        return await my_files(who), fx
     if op == "previewFolder":
         return await _preview_folder(who, folder_digest(p.get("code"))), fx
     async with _W:
@@ -1388,10 +1465,18 @@ async def _act(fx: Fx, who: Who, op: str, p: dict) -> dict:
         for m in items:
             await _redact(fx, r, m)
         fx.room(r)
+    elif op == "deleteMine":
+        await _forget(r, me, p.get("ids"))
     elif op == "read":
         m = await _message(r, me, p.get("id"))
         await _mark(r, me, False, m["_id"])
         fx.room(r)
+    elif op == "heard":                                      # голосовое или кружок включили
+        m = await _message(r, me, p.get("id"))
+        if m["author"] != who.id and who.id not in m.get("heard", [who.id]):
+            await x.team_messages.update_one({"_id": m["_id"]}, {"$push": {"heard": who.id}})
+            await _changed(r, m["_id"])
+            fx.room(r)
     elif op in ("edit", "react"):
         await _edit(fx, who, r, me, op, p)
     else:
@@ -1436,8 +1521,10 @@ async def may_upload(who: Who, rid) -> str:
 
 
 async def add_file(who: Who, rid: str, blob: str, *, name: str, mime: str, size: int, voice: bool,
-                   duration: float, wave: list, asr: str, video: bool = False, shot: tuple | None = None) -> str:
-    """video — видеосообщение («кружок»). Признак ставит приём файла; командой его не сменить. shot — ширина и высота снимка."""
+                   duration: float, wave: list, asr: str, video: bool = False, shot: tuple | None = None,
+                   doc: bool = False) -> str:
+    """video — видеосообщение («кружок»). Признак ставит приём файла; командой его не сменить. shot — ширина и высота снимка.
+    doc — снимок или ролик, посланный файлом: в ленте он документ, а не картинка."""
     fid = token()
     async with _W:
         await _access(who, rid)                              # пока грузили, могли исключить из группы
@@ -1445,7 +1532,7 @@ async def add_file(who: Who, rid: str, blob: str, *, name: str, mime: str, size:
             "_id": fid, "room": rid, "author": who.id, "ts": now(), "name": name, "mime": mime, "size": size,
             "voice": voice, "duration": duration, "wave": wave, "asr": asr, "transcript": "", "blob": blob,
             "msg": None, "tries": 0, "next": 0, **({"round": True} if video else {}),
-            **({"w": shot[0], "h": shot[1]} if shot else {})})
+            **({"w": shot[0], "h": shot[1]} if shot else {}), **({"doc": True} if doc else {})})
     return fid
 
 
@@ -1456,8 +1543,24 @@ async def file_for(uid: str, fid) -> dict:
     f = await x.team_files.find_one({"_id": checked(fid)})
     r = await x.team_rooms.find_one({"_id": f["room"], "members.u": uid}) if f and f.get("msg") else None
     m = await x.team_messages.find_one({"_id": f["msg"], "deleted": False, "file": f["_id"]}) if r else None
-    need(m and m["_id"] > floor(member(r, uid)), 404, "Файл недоступен")
+    need(m and m["_id"] in Sight(member(r, uid)), 404, "Файл недоступен")
     return f
+
+
+async def my_files(who: Who) -> dict:
+    """Что показать под скрепкой: файлы, которые человек посылал, и музыка его чатов — новое сверху.
+    Одни и те же байты, посланные дважды, — одна строка."""
+    x, sees, own, music = _x(), {}, {}, {}
+    async for r in x.team_rooms.find({"members.u": who.id}, {"members": 1}):
+        sees[r["_id"]] = Sight(member(r, who.id))
+    plain = {"msg": {"$ne": None}, "voice": False, "round": {"$ne": True}}
+    for shelf, q in ((own, {"author": who.id, "$or": [{"doc": True}, {"mime": {"$not": re.compile("^(image|video|audio)/")}}]}),
+                     (music, {"room": {"$in": list(sees)}, "mime": {"$regex": "^audio/"}})):
+        async for f in x.team_files.find({**plain, **q}).sort("ts", -1).limit(MAX_SHELF * 4):
+            if len(shelf) < MAX_SHELF and f["msg"] in sees.get(f["room"], ()):
+                shelf.setdefault(f["blob"], {"id": f["_id"], "name": f["name"], "mime": f["mime"], "size": f["size"],
+                                             "ts": f["ts"], **({"doc": True} if f.get("doc") else {})})
+    return {"files": list(own.values()), "audio": list(music.values())}
 
 
 async def sweep() -> list:

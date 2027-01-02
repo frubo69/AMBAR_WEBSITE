@@ -432,11 +432,210 @@ struct BasketTests {
         #expect(item.look == nil && Develop.load(plain, side: 1000)?.height == 40)
     }
 
+    @Test func `снимок файлом уходит как есть, картинкой — уменьшенным`() async throws {
+        // Шум: такой снимок тяжёлый, и его есть куда уменьшать.
+        let (wide, high) = (3000, 2000), place = Documents.place("большой.jpg")
+        let pen = try #require(CGContext(data: nil, width: wide, height: high, bitsPerComponent: 8, bytesPerRow: wide, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0))
+        arc4random_buf(pen.data, wide * high)
+        try UIImage(cgImage: #require(pen.makeImage())).jpegData(compressionQuality: 0.95)?.write(to: place)
+        let whole = try Data(contentsOf: place)
+        let paper = try #require(await Item(shot: place, isFilm: false, isPaper: true).file()), photo = try #require(await Item(shot: place, isFilm: false).file())
+        #expect(try Data(contentsOf: paper) == whole)
+        #expect(try Data(contentsOf: photo) != whole)
+    }
+
     @Test func `файла нет — ответ «нет», и потом можно попробовать снова`() async throws {
         let place = Documents.place("пропал.jpg"), item = Item(shot: place, isFilm: false)
         #expect(await item.file() == nil)
         try Data(contentsOf: URL(fileURLWithPath: try shot("на месте").id)).write(to: place)
         #expect(isThere(await item.file()))
+    }
+}
+
+// MARK: - файлы в шторке
+
+private func paper(_ id: String, _ name: String, _ size: Int = 2048) throws -> Paper {
+    try #require(Paper(["id": .string(id), "name": .string(name), "size": .number(Double(size)), "ts": 1_798_847_400_000]))
+}
+
+struct PaperTests {
+    @Test(arguments: [(0, "0 Б"), (260, "260 Б"), (1023, "1023 Б"), (1024, "1 КБ"), (1025, "2 КБ"), (1_048_576, "1.0 МБ"), (2_621_440, "2.5 МБ")])
+    func `вес — как у сообщения в чате`(_ size: Int, _ words: String) { #expect(Paper.weight(size) == words) }
+
+    @Test(arguments: [("Счёт.PDF", "pdf"), ("архив.tar.gz", "gz"), ("без вида", ""), ("текст.markdown", "")])
+    func `на значке — вид файла, длинный не пишем`(_ name: String, _ kind: String) throws { #expect(try paper("1", name).kind == kind) }
+
+    @Test func `под именем — вес и когда послан`() throws {
+        let file = try paper("1", "а.pdf", 95_000), day = Paper.clock.string(from: file.time)
+        #expect(file.time == Date(timeIntervalSince1970: 1_798_847_400) && file.about == "93 КБ • " + day && day.contains(" янв. 2027 в "))
+    }
+
+    @Test func `страница прислала список — он по порядку, а без имени или номера файла нет`() {
+        let papers = Papers()
+        var times = 0
+        papers.onChange = { times += 1 }
+        papers.take(["files": [["id": "2", "name": "б.txt", "size": 1, "ts": 2], ["id": "1", "name": "а.txt"], ["id": "3"], ["name": "в.txt"]],
+                     "audio": [["id": "9", "name": "песня.mp3"]]])
+        #expect(papers.sent.map(\.id) == ["2", "1"] && papers.music.map(\.name) == ["песня.mp3"] && times == 1)
+        papers.take([:])
+        #expect(papers.sent.isEmpty && papers.music.isEmpty && times == 2)
+    }
+
+    @Test func `значок рисуется один раз, цвет — по виду файла`() throws {
+        func paint(_ kind: String) throws -> Data {
+            let dot = CGRect(x: 2, y: 20, width: 1, height: 1), look = UIGraphicsImageRendererFormat()
+            look.scale = 1
+            return try #require(UIGraphicsImageRenderer(size: dot.size, format: look).image { _ in PaperIcon.image(kind).draw(at: CGPoint(x: -dot.minX, y: -dot.minY)) }.pngData())
+        }
+        #expect(PaperIcon.image("pdf") === PaperIcon.image("pdf") && PaperIcon.image("pdf").size == CGSize(width: 40, height: 40))
+        #expect(try paint("pdf") == paint("pptx"))
+        #expect(try Set([paint("pdf"), paint("xlsx"), paint("zip"), paint("txt")]).count == 4)
+    }
+}
+
+struct ScanTests {
+    private func sheet(_ width: Double, _ height: Double) -> UIImage {
+        let look = UIGraphicsImageRendererFormat()
+        (look.scale, look.opaque) = (1, true)
+        return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: look).image { pen in
+            UIColor.white.setFill()
+            pen.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            UIColor.black.setFill()
+            pen.fill(CGRect(x: width * 0.2, y: height * 0.2, width: width * 0.6, height: 20))
+        }
+    }
+
+    @Test func `листы — в один PDF: ширина как у А4, высота по снимку`() async throws {
+        let place = Documents.place("листы.pdf"), file = try #require(await Scan.bind([sheet(1200, 1600), sheet(4000, 2000)], place))
+        let book = try #require(CGPDFDocument(file as CFURL))
+        #expect(file == place && book.numberOfPages == 2)
+        #expect(book.page(at: 1)?.getBoxRect(.mediaBox).size == CGSize(width: 595, height: 793))
+        #expect(book.page(at: 2)?.getBoxRect(.mediaBox).size == CGSize(width: 595, height: 298))
+        #expect(Slim.weight(file) < 600_000)
+    }
+
+    @Test func `листов нет — и файла нет`() async {
+        let place = Documents.place("пусто.pdf")
+        #expect(await Scan.bind([], place) == nil)
+        #expect(await Scan.bind([UIImage()], place) == nil)
+        #expect(!FileManager.default.fileExists(atPath: place.path(percentEncoded: false)))
+    }
+
+    @Test func `имя — по дню и часу, годное для файла`() {
+        let name = Scan.name(Date(timeIntervalSince1970: 1_798_847_400))
+        #expect(name.hasPrefix("Скан ") && name.hasSuffix(".pdf") && name.contains("2027") && !name.contains { "/:".contains($0) })
+    }
+}
+
+struct PaperPageTests {
+    private let page = PaperPage("Файл", [.photos, .files], header: "Недавно отправленные"), window: UIWindow
+
+    init() throws {
+        window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        window.frame = CGRect(x: 0, y: 0, width: 430, height: 900)
+        window.isHidden = false
+        page.frame = window.bounds
+        window.addSubview(page)
+        window.layoutIfNeeded()
+    }
+
+    private func papers(_ count: Int) throws -> [Paper] { try (1...count).map { try paper("\($0)", "файл \($0).pdf") } }
+    private var rows: Int { page.list.numberOfRows(inSection: 0) }
+    private func at(_ row: Int) -> IndexPath { IndexPath(row: row, section: 0) }
+
+    @Test func `пока списка нет — только откуда взять новый, потом — и посланное`() throws {
+        #expect(rows == 2)
+        page.show(try papers(3))
+        #expect(rows == 6 && (0..<6).map { page.tableView(page.list, heightForRowAt: at($0)) } == [54, 54, 58.5, 64.5, 64.5, 64.5])
+        page.list.layoutIfNeeded()
+        let high: CACornerMask = [.layerMinXMinYCorner, .layerMaxXMinYCorner], low: CACornerMask = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
+        let corners = [0, 1, 3, 4, 5].map { (page.list.cellForRow(at: at($0)) as? PlateRow)?.plate.layer.maskedCorners }
+        #expect(corners == [high, low, high, [], low])
+        page.show([try paper("1", "один.pdf")])
+        page.list.layoutIfNeeded()
+        #expect((page.list.cellForRow(at: at(3)) as? PlateRow)?.plate.layer.maskedCorners == high.union(low))
+    }
+
+    @Test func `первая группа стоит там же, где у телеграма`() {
+        #expect(page.list.contentOffset.y == -68 && page.list.rectForRow(at: at(0)).minY - page.list.contentOffset.y == 92)
+    }
+
+    @Test func `нажали — ушёл, а пока отмечают — отметка`() throws {
+        var sent: [String] = [], ways: [PaperPage.Way] = [], counts: [Int?] = []
+        page.onSend = { sent.append($0.id) }
+        page.onWay = { ways.append($0) }
+        page.onMark = { counts.append($0) }
+        page.show(try papers(4))
+        for row in [1, 2, 4] { page.tableView(page.list, didSelectRowAt: at(row)) }
+        #expect(ways == [.files] && sent == ["2"] && counts.isEmpty)
+        page.toggle(try papers(4)[0])
+        page.tableView(page.list, didSelectRowAt: at(5))
+        #expect(page.marked == ["1", "3"] && counts == [1, 2] && sent == ["2"])
+        page.tableView(page.list, didSelectRowAt: at(3))
+        #expect(page.marked == ["3"] && counts == [1, 2, 1])
+        page.unmark()
+        page.tableView(page.list, didSelectRowAt: at(3))
+        #expect(page.marked.isEmpty && sent == ["2", "1"])
+    }
+
+    @Test func `меню по долгому нажатию — у файлов, и пока ничего не отмечено`() throws {
+        func hasMenu(_ row: Int) -> Bool { page.tableView(page.list, contextMenuConfigurationForRowAt: at(row), point: .zero) != nil }
+        page.show(try papers(2))
+        #expect(!hasMenu(0) && !hasMenu(2) && hasMenu(3))
+        page.toggle(try papers(2)[1])
+        #expect(!hasMenu(3))
+    }
+
+    @Test func `больше десяти не отметить`() throws {
+        var counts: [Int?] = []
+        page.onMark = { counts.append($0) }
+        let all = try papers(12)
+        page.show(all)
+        all.prefix(11).forEach(page.toggle)
+        #expect(page.marked.count == 10 && counts == (1...10).map(Optional.some) + [nil])
+        page.toggle(all[3])
+        page.toggle(all[10])
+        #expect(page.marked.count == 10 && page.marked.last == "11")
+    }
+
+    @Test func `файла больше нет — и отметки нет`() throws {
+        let all = try papers(3)
+        page.show(all)
+        all.forEach(page.toggle)
+        page.show([all[2], all[0]])
+        #expect(page.marked == ["1", "3"])
+    }
+
+    @Test func `ищут с одиннадцатого файла`() throws {
+        page.show(try papers(10))
+        #expect(!page.canSeek)
+        page.show(try papers(11))
+        #expect(page.canSeek)
+    }
+
+    @Test func `поиск — по части имени, большие буквы не важны`() throws {
+        page.show([try paper("1", "Счёт января.pdf"), try paper("2", "подсчёт.txt"), try paper("3", "Акт.pdf")])
+        let none = try #require(page.subviews.compactMap { $0 as? UILabel }.first)
+        for (word, count) in [("", 3), ("  ", 3), ("СЧЁТ", 2), (" акт ", 1), ("нет такого", 0)] {
+            page.query = word
+            #expect(rows == count && none.isHidden == (count > 0), "\(word)")
+        }
+        page.query = nil
+        #expect(rows == 6 && none.isHidden)
+    }
+
+    @Test func `начали искать и раздумали — списки тают друг в друга, а пока набирают — нет`() throws {
+        page.show(try papers(12))
+        func isMelting() -> Bool {
+            defer { page.list.layer.removeAllAnimations() }
+            return page.list.layer.animation(forKey: kCATransition)?.duration == 0.2
+        }
+        var seen: [Bool] = []
+        for word in ["", "ф", "фа", nil] as [String?] {
+            page.query = word
+            seen.append(isMelting())
+        }
+        #expect(seen == [true, false, false, true])
     }
 }
 
@@ -450,7 +649,7 @@ struct ClipTests {
         window = UIWindow(windowScene: try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
         window.frame = CGRect(x: 0, y: 0, width: 440, height: 956)
         screen = PageScreen(role: TelegramRole(cloud: freshMemory()), haptics: Quiet(), store: .nonPersistent(), calls: NoCalls(),
-                            outside: { _ in }, paste: { nil }, offer: { _, _ in }, gallery: gallery, studio: .stand)
+                            outside: { _ in }, paste: { nil }, offer: { _, _, _ in }, gallery: gallery, studio: .stand)
         window.rootViewController = screen
         window.isHidden = false
         screen.warm(origin: URL(string: "http://127.0.0.1:8903/")!, telegram: false)
@@ -461,9 +660,9 @@ struct ClipTests {
     private func say(_ type: String, _ words: JSON) { screen.bridge?.receive(from: "page", type, words) }
     private var told: [JSON] { screen.bridge?.backlog.items.filter { $0.type == "attach" }.map(\.data) ?? [] }
 
-    private func press(y: Double = 862, _ text: String = "") {
+    private func press(y: Double = 862, _ text: String = "", names: Bool = false) {
         say("attach", ["op": "open", "rect": ["x": 12, "y": .number(y), "w": 46, "h": 46], "text": .string(text),
-                       "fill": "rgba(36, 35, 40, 0.933)", "ink": "rgb(251, 250, 255)"])
+                       "fill": "rgba(36, 35, 40, 0.933)", "ink": "rgb(251, 250, 255)", "names": .bool(names)])
     }
 
     private func keyboard(_ height: Double) {
@@ -505,7 +704,7 @@ struct ClipTests {
         screen.pick(many: true) { _ in }
         gallery.clip?.show(false) {}
         #expect(screen.view.subviews.count == before)
-        gallery.done?(nil, "")
+        gallery.done?(Parcel())
         keyboard(300)
         before = screen.view.subviews.count
         press(y: 562)
@@ -530,7 +729,7 @@ struct ClipTests {
         let words = screen.bridge?.backlog.items.count
         keyboard(300)
         #expect(screen.bridge?.backlog.items.count == words)
-        gallery.done?(nil, "")
+        gallery.done?(Parcel())
         keyboard(300)
         #expect(screen.bridge?.backlog.items.last?.type == "kb")
     }
@@ -539,11 +738,11 @@ struct ClipTests {
         var given: [URL]?, wordsBefore = 0
         press()
         screen.pick(many: true) { given = $0; wordsBefore = told.count }
-        gallery.done?([URL(fileURLWithPath: "/a.jpg")], "с подписью")
+        gallery.done?(Parcel(text: "с подписью", files: [URL(fileURLWithPath: "/a.jpg")]))
         #expect(given?.count == 1 && told.last == ["text": "с подписью", "sent": true] && wordsBefore == told.count)
         press()
         screen.pick(many: true) { given = $0 }
-        gallery.done?(nil, "не отправил")
+        gallery.done?(Parcel(text: "не отправил"))
         #expect(given == nil && told.last == ["text": "не отправил", "sent": false])
     }
 
@@ -572,7 +771,7 @@ struct ClipTests {
         press()
         screen.pick(many: true) { _ in }
         try await until { told.last == ["ask": true] }
-        gallery.done?(nil, "")
+        gallery.done?(Parcel())
         let count = told.count
         try await Task.sleep(for: .seconds(0.7))
         #expect(told.count == count)
@@ -634,19 +833,66 @@ struct ClipTests {
         screen.pick(many: true) { _ in }
         #expect(gallery.clip != nil && mail.file(id) != nil)
         say("record", ["op": "pick", "id": .number(Double(id))])
-        gallery.done?(nil, "")
+        gallery.done?(Parcel())
         press()
         gallery.clip = nil
         screen.pick(many: true) { _ in }
         #expect(gallery.clip != nil)
-        gallery.done?(nil, "")
+        gallery.done?(Parcel())
         var given: [URL]?
         say("record", ["op": "pick", "id": .number(Double(id))])
         screen.pick(many: false) { given = $0 }
-        #expect(given?.first?.lastPathComponent == "\(id).m4a")              // закрыли шторку — дошла и запись
+        #expect(given?.first?.lastPathComponent == "\(id)")              // закрыли шторку — дошла и запись
     }
 
-    @Test func `странице говорим, что шторка есть`() { #expect(Bridge.script(telegram: false).contains("'attach'")) }
+    @Test func `странице говорим, что шторка есть и что посланное она покажет`() {
+        let words = Bridge.script(telegram: false)
+        #expect(words.contains("'attach'") && words.contains("'files'"))
+    }
+
+    @Test func `посланное раньше уходит по номеру, файлов странице не даём`() {
+        var given: [URL]? = []
+        press("черновик")
+        screen.pick(many: true) { given = $0 }
+        gallery.done?(Parcel(text: "черновик", again: ["7", "9"], isBare: true))
+        #expect(given == nil && told.last == ["text": "черновик", "sent": true, "again": ["7", "9"], "bare": true])
+    }
+
+    @Test func `снимки файлами — страница знает, что это документы`() {
+        var given: [URL]?
+        press()
+        screen.pick(many: true) { given = $0 }
+        gallery.done?(Parcel(text: "", files: [URL(fileURLWithPath: "/a.heic")], isPaper: true))
+        #expect(given?.count == 1 && told.last == ["text": "", "sent": true, "docs": true])
+    }
+
+    @Test func `страница называет файлы сама — получает их без расширения, а имена и виды словами; прежняя — как есть`() throws {
+        for names in [true, false] {
+            let files = ["Акт сверки.pdf", "Без вида", "Звук.WAV"].map(Documents.place)
+            for file in files { try Data("%PDF-".utf8).write(to: file) }
+            var given: [URL] = []
+            press(names: names)
+            screen.pick(many: true) { given = $0 ?? [] }
+            gallery.done?(Parcel(files: files))
+            #expect(given.map(\.lastPathComponent) == (names ? ["0", "1", "2"] : files.map(\.lastPathComponent)))
+            #expect(given.allSatisfy { (try? Data(contentsOf: $0))?.count == 5 })
+            #expect(told.last?["names"] == (names ? [["name": "Акт сверки.pdf", "type": "application/pdf"], ["name": "Без вида", "type": ""],
+                                                     ["name": "Звук.WAV", "type": "audio/wav"]] : .null))
+            files.forEach(Documents.forget)
+        }
+    }
+
+    @Test func `список посланного доходит до открытой шторки, а у следующей — свой`() throws {
+        press()
+        screen.pick(many: true) { _ in }
+        let papers = try #require(gallery.clip).papers
+        say("attach", ["op": "files", "files": [["id": "3", "name": "а.pdf", "size": 10, "ts": 5]], "audio": []])
+        #expect(papers.sent.map(\.id) == ["3"] && papers.music.isEmpty)
+        gallery.done?(Parcel())
+        press()
+        screen.pick(many: true) { _ in }
+        #expect(gallery.clip?.papers !== papers && gallery.clip?.papers.sent.isEmpty == true)
+    }
 
     private func until(_ isTrue: () -> Bool) async throws {
         for _ in 0..<300 where !isTrue() {
@@ -657,9 +903,9 @@ struct ClipTests {
     }
 
     private final class Hand: Gallery {
-        var clip: Clip?, done: (([URL]?, String) -> Void)?, opened = 0, closed = 0
+        var clip: Clip?, done: ((Parcel) -> Void)?, opened = 0, closed = 0
         func open(many: Bool, over screen: UIViewController, _ done: @escaping ([URL]?) -> Void) { opened += 1; done(nil) }
-        func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping ([URL]?, String) -> Void) { (self.clip, self.done) = (clip, done) }
+        func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping (Parcel) -> Void) { (self.clip, self.done) = (clip, done) }
         func warm() {}
         func close() { closed += 1 }
     }
@@ -735,7 +981,7 @@ struct AttachScreenTests {
         clip.spot = { CGRect(x: 12, y: 862, width: 46, height: 46) }
         clip.show = { isOn, then in shown.append(isOn); then() }
         let sheet = rise(Door(.none, answer: .none), clip, lens: lens)
-        sheet.onDone = { files, words in answers.append((files == nil ? "нет " : "файлы ") + words) }
+        sheet.onDone = { answers.append(($0.isEmpty ? "нет " : "файлы ") + $0.text) }
         try await until { shown == [false] && lens.log == ["включили"] }
         sheet.close()
         sheet.close()
@@ -756,12 +1002,157 @@ struct AttachScreenTests {
         (ride.fromValue, ride.toValue, ride.isAdditive, ride.duration) = (-300, 0, true, 60)
         clip.spot = { CGRect(x: 12, y: 862, width: 46, height: 46) }
         clip.rides = { [ride] }
-        let sheet = rise(Door(.none, answer: .none), clip), card = try #require(sheet.grid.superview?.superview?.superview)
+        let sheet = rise(Door(.none, answer: .none), clip), card = try #require(sheet.view.first(AttachTabs.self)?.superview?.superview?.superview)
         try await until { card.layer.animation(forKey: "ride0") != nil }
         let extra = try #require(card.layer.animation(forKey: "ride0") as? CABasicAnimation)
         #expect(extra.isAdditive && extra.fromValue as? Double == -300)
         #expect((card.layer.animation(forKey: "y") as? CABasicAnimation)?.fromValue as? Double == 885)
         sheet.close()
+    }
+
+    // MARK: вкладки
+
+    /// Шторка открыта на вкладке «Файл».
+    private func files(_ count: Int, _ text: String = "") async throws -> (sheet: AttachScreen, page: PaperPage, tabs: AttachTabs, head: AttachTop) {
+        var clip = Clip(text: text)
+        clip.papers = Papers()
+        let sheet = rise(Door(.none, answer: .none), clip, lens: lens), tabs = try #require(sheet.view.first(AttachTabs.self))
+        // Ожидание спрашивает много раз, а нажать надо однажды: второе нажатие раскрывает карточку.
+        try await until { if tabs.chosen != 1 { tabs.onTap(1) }; return tabs.chosen == 1 }
+        // Список приходит, когда страница уже открыта.
+        if count > 0 { clip.papers.take(["files": .array((1...count).map { ["id": .string("\($0)"), "name": .string("файл \($0).pdf"), "size": 2048, "ts": 1] })]) }
+        return (sheet, try #require(sheet.view.first(PaperPage.self)), tabs, try #require(sheet.view.first(AttachTop.self)))
+    }
+
+    private func press(_ page: PaperPage, _ row: Int) { page.tableView(page.list, didSelectRowAt: IndexPath(row: row, section: 0)) }
+
+    private func sent(_ sheet: AttachScreen) -> () -> [Parcel] {
+        final class Box { var all: [Parcel] = [] }
+        let box = Box()
+        sheet.onDone = { box.all.append($0) }
+        return { box.all }
+    }
+
+    @Test func `«Файл» — в той же карточке, камера на это время выключена`() async throws {
+        let (sheet, page, tabs, head) = try await files(3)
+        #expect(root.presentedViewController === sheet && sheet.presentedViewController == nil && page.title == "Файл" && !page.isHidden)
+        #expect(head.title.alpha == 0 && page.superview === tabs.superview)
+        try await until { sheet.grid.superview?.isHidden == true && lens.log.last == "выключили" }
+        tabs.onTap(0)
+        #expect(lens.log.last == "включили" && head.title.alpha == 1 && sheet.grid.superview?.isHidden == false)
+        try await until { page.isHidden }
+        #expect(lens.log.last == "включили")
+        sheet.close()
+    }
+
+    @Test func `карточка приседает, а вкладки стоят`() async throws {
+        let (sheet, _, tabs, _) = try await files(0), card = try #require(tabs.superview?.superview?.superview)
+        func way(_ layer: CALayer) throws -> [Double] {
+            let both = try #require(layer.animation(forKey: "nod") as? CAAnimationGroup)
+            return try #require(both.animations).compactMap { ($0 as? CABasicAnimation)?.toValue as? Double }
+        }
+        tabs.onTap(2)
+        let (down, up) = (try way(card.layer)[0], try way(tabs.layer)[0])
+        #expect(down == 10 && abs(down + up * (tabs.superview?.transform.a ?? 0)) < 0.001)
+        sheet.close()
+    }
+
+    @Test func `быстро по вкладкам — видна последняя, и только она`() async throws {
+        let (sheet, _, tabs, head) = try await files(2)
+        for index in [2, 0, 1, 0, 2] { tabs.onTap(index) }
+        let pages = sheet.view.all(PaperPage.self), hall = try #require(sheet.grid.superview)
+        try await until { ([hall] + pages as [UIView]).filter { !$0.isHidden }.count == 1 }
+        #expect(pages.first { !$0.isHidden }?.title == "Аудио" && pages.allSatisfy { $0.isHidden || $0.alpha == 1 } && tabs.chosen == 2 && head.find.alpha == 0)
+        sheet.close()
+    }
+
+    @Test func `второе нажатие на ту же вкладку — во весь рост и к началу`() async throws {
+        let (sheet, page, tabs, _) = try await files(40), card = try #require(tabs.superview?.superview?.superview)
+        let half = card.frame.minY, full = sheet.view.safeAreaInsets.top + 6
+        #expect(half > full + 50)
+        page.list.layoutIfNeeded()
+        page.list.contentOffset.y = 600
+        tabs.onTap(1)
+        try await until { abs(card.frame.minY - full) < 1 && page.list.contentOffset.y == -page.list.contentInset.top }
+        sheet.close()
+    }
+
+    @Test func `нажали на посланное — уходит сразу, набранное остаётся в поле`() async throws {
+        let (sheet, page, _, _) = try await files(3, "черновик"), answers = sent(sheet)
+        let first = try #require((0..<page.list.numberOfRows(inSection: 0)).first { page.tableView(page.list, heightForRowAt: IndexPath(row: $0, section: 0)) == 64.5 })
+        press(page, first + 1)
+        #expect(answers() == [Parcel(text: "черновик", again: ["2"], isBare: true)])
+        try await until { root.presentedViewController == nil }
+    }
+
+    @Test func `отметили несколько — подпись и «Отправить», лупы нет`() async throws {
+        let (sheet, page, tabs, head) = try await files(12), answers = sent(sheet)
+        let send = try #require(sheet.view.first(SendKey.self)), note = try #require(sheet.view.first(NoteField.self))
+        try await until { head.find.alpha == 1 }
+        #expect(tabs.alpha == 1 && send.alpha == 0)
+        for id in ["5", "2"] { page.toggle(try paper(id, "файл \(id).pdf")) }
+        #expect(tabs.alpha == 0 && send.alpha == 1 && note.alpha == 1 && head.find.alpha == 0)
+        // Кнопка — внутри строки подписи, а сколько отмечено, сказано рядом с крестиком.
+        let wide = sheet.view.bounds.width
+        #expect(note.frame.minX == 28 && note.frame.width == wide - 56 && note.frame.height == 40)
+        #expect(send.frame == CGRect(x: note.frame.maxX - 43, y: note.frame.maxY - 37, width: 40, height: 34))
+        #expect(head.tally.alpha == 1 && head.tally.accessibilityLabel == "Выбрано: 2" && head.tally.frame.minX == 72)
+        #expect(!head.tally.isUserInteractionEnabled)                        // смотреть в файлах нечего
+        note.words = "две штуки"
+        send.sendActions(for: .touchUpInside)
+        #expect(answers() == [Parcel(text: "две штуки", again: ["5", "2"])])
+        try await until { root.presentedViewController == nil }
+    }
+
+    @Test func `сняли все отметки — вкладки вернулись`() async throws {
+        let (sheet, page, tabs, head) = try await files(12), file = try paper("5", "файл 5.pdf")
+        page.toggle(file)
+        page.toggle(file)
+        #expect(tabs.alpha == 1 && tabs.isUserInteractionEnabled && head.find.alpha == 1 && head.tally.alpha == 0)
+        #expect(tabs.transform == .identity && tabs.frame.width == sheet.view.bounds.width - 34)
+        sheet.close()
+    }
+
+    @Test func `сняли последнюю отметку и тут же поставили другую — «Отправить» не раздувается`() async throws {
+        let (sheet, page, _, _) = try await files(12), send = try #require(sheet.view.first(SendKey.self)), file = try paper("5", "файл 5.pdf")
+        let size = { Double(send.layer.presentation()?.affineTransform().a ?? 0) }
+        page.toggle(file)
+        try await until { size() > 0.95 }
+        page.toggle(file)
+        try await until { size() < 0.7 }
+        page.toggle(file)
+        #expect(send.transform == .identity && send.layer.animationKeys()?.filter { $0.hasPrefix("transform") }.count == 1)
+        var most = 0.0
+        for _ in 0..<40 {
+            try await Task.sleep(for: .milliseconds(10))
+            most = max(most, size())
+        }
+        #expect(most > 0.9 && most < 1.01)
+        sheet.close()
+    }
+
+    @Test func `поиск: поле вместо вкладок, крестик возвращает`() async throws {
+        let (sheet, page, tabs, head) = try await files(11), finder = try #require(sheet.view.first(SeekField.self))
+        head.find.sendActions(for: .touchUpInside)
+        #expect(page.query == "" && finder.alpha == 1 && tabs.alpha == 0 && !tabs.isUserInteractionEnabled && head.find.alpha == 0)
+        finder.text.text = "файл 1"
+        finder.text.sendActions(for: .editingChanged)
+        #expect(page.query == "файл 1" && page.list.numberOfRows(inSection: 0) == 3)        // 1, 10 и 11
+        try #require(finder.subviews.compactMap { $0 as? UIButton }.first).sendActions(for: .touchUpInside)
+        #expect(page.query == nil && finder.alpha == 0 && tabs.alpha == 1 && tabs.isUserInteractionEnabled && finder.text.text == "")
+        sheet.close()
+    }
+
+    @Test func `снимки файлами: стрелка ведёт обратно к «Файлу», а не закрывает`() async throws {
+        let (sheet, page, tabs, head) = try await files(1), hall = try #require(sheet.grid.superview)
+        try await until { hall.isHidden }
+        page.onWay(.photos)
+        #expect(!hall.isHidden && tabs.chosen == 1 && head.close.accessibilityLabel == "Назад" && head.title.alpha == 1)
+        try await until { page.isHidden }
+        head.close.sendActions(for: .touchUpInside)
+        #expect(!page.isHidden && head.close.accessibilityLabel == "Закрыть" && root.presentedViewController === sheet)
+        head.close.sendActions(for: .touchUpInside)
+        try await until { root.presentedViewController == nil }
     }
 
     private final class Blind: Lens {
@@ -783,6 +1174,7 @@ struct AttachScreenTests {
 private extension UIView {
     /// Первый такой вид внутри.
     func first<Kind: UIView>(_ kind: Kind.Type) -> Kind? { self as? Kind ?? subviews.lazy.compactMap { $0.first(kind) }.first }
+    func all<Kind: UIView>(_ kind: Kind.Type) -> [Kind] { [self as? Kind].compactMap(\.self) + subviews.flatMap { $0.all(kind) } }
 }
 
 private final class Quiet: Haptics {

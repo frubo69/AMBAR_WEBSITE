@@ -1,0 +1,15 @@
+/* ── строка поиска, которая складывается (team_ui/fold.js) ──
+   --fold — насколько сложена, от 0 до 1. Высота, радиус и порядок, в котором гаснут надпись и подложка, — телеграма на айфоне. */
+#amt .foldSeat{flex:none;height:54px;pointer-events:none;clip-path:inset(-999px 0 10px)}   /* ниже своего места поле не видно: высоту ему считает страница, а место уезжает раньше */
+#amt .foldSeat>div{height:120px}
+#amt#amt .foldSeat .find{
+ --gone:var(--fold,0);position:sticky;top:var(--fold-top);z-index:auto;display:flex;align-items:center;justify-content:center;gap:7px;
+ height:calc(44px*(1 - var(--gone)));min-height:0;margin:0 16px;padding:0 14px;overflow:clip;border-radius:22px;background:none;box-shadow:none;color:#8d8e93
+}
+#amt#amt .foldSeat .find::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--find-fill,#18181a);opacity:calc((1 - var(--gone))/.3)}
+#amt .foldSeat .find>*{flex:none;opacity:calc(1 - var(--gone)/.23)}
+#amt .foldSeat .find:not(.isFolded){pointer-events:auto}
+#amt#amt .foldSeat .find input{width:100%;max-width:calc(100% - 26px);flex:0 1 auto;height:44px;padding:0;font-size:17px;font-weight:400;letter-spacing:normal;color:#fff}
+#amt .foldSeat .find input::placeholder{color:#8d8e93}
+#amt .foldSeat .find input::-webkit-search-cancel-button,#amt .foldSeat .find input::-webkit-search-decoration{display:none}
+#amt#amt .foldSeat .find:not(.isOpen) input:placeholder-shown{width:3.3em}

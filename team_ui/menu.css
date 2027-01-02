@@ -1,0 +1,169 @@
+/* AMBAR · меню сообщения (menu.js): полоса реакций, само сообщение и список действий. Размеры, зазоры и краски — телеграма на
+   айфоне, сняты с двух его снимков. */
+#amt .msgMenu{
+ --mm-ink:#fff;--mm-fill:#48484c80;--mm-look:blur(24px) saturate(1.5);--mm-line:#ffffff26;--mm-on:#ffffff1a;--mm-bad:#eb5545;--mm-rim:#fff;
+ position:absolute;inset:0;z-index:5;overflow:hidden;padding:var(--team-top) 0 var(--team-bottom);color:var(--mm-ink);touch-action:none;
+ -webkit-user-select:none;user-select:none
+}
+#amt .msgMenu.mmDay{--mm-ink:#000;--mm-fill:#ffffffb3;--mm-line:#3c3c4333;--mm-on:#0000001a;--mm-bad:#ff3b30}
+#amt .mmVeil{position:absolute;inset:0;background:#0009}
+#amt .msgMenu.mmDay .mmVeil{background:#000a2633}
+#amt .mmGlass{background:var(--mm-fill);-webkit-backdrop-filter:var(--mm-look);backdrop-filter:var(--mm-look)}
+/* Размытие во весь экран — где оно дёшево: на айфоне и на компьютере. */
+@supports(-webkit-touch-callout:none){#amt .mmVeil{-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}}
+@media(hover:hover) and (pointer:fine){#amt .mmVeil{-webkit-backdrop-filter:blur(30px) saturate(1.8);backdrop-filter:blur(30px) saturate(1.8)}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #amt .msgMenu{--mm-fill:#2a2a2d;--mm-look:none}
+ #amt .msgMenu.mmDay{--mm-fill:#f6f6f8}
+ #amt#amt .mmVeil{background:#000000d9;-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+
+/* Поднятое сообщение: тот же узел поверх всего. Браузер оформляет такой по-своему — рамкой и полями, — это снимаем. */
+#amt#amt#amt .bub.mmUp{
+ position:fixed;right:auto;bottom:auto;height:auto;max-width:none;min-width:0;margin:0;border:0;animation:none;transition:none;pointer-events:none
+}
+#amt#amt#amt .bub.mmTwin,#amt .mmPrint{position:absolute}
+#amt .mmUp .bubbleActions{display:none}
+
+/* Лист под сообщением и меню: прокручивается он, если они не помещаются на экран. */
+#amt .mmRoll{position:absolute;inset:0;overflow:hidden;scrollbar-width:none}
+#amt .mmRoll::-webkit-scrollbar{display:none}
+#amt .msgMenu.long,#amt .long .mmRoll{touch-action:pan-y}
+#amt .long .mmRoll{overflow-y:auto}
+#amt .mmPin{position:sticky;top:0;height:0;z-index:1}
+
+#amt .mmRows{
+ position:absolute;width:max-content;min-width:220px;max-width:240px;padding:10px 0;border-radius:30px;
+ box-shadow:inset 0 .6px .6px #ffffff38,inset 0 -.6px .6px #ffffff1f,inset 0 0 0 .5px #ffffff12
+}
+#amt .mmRow{
+ position:relative;display:flex;align-items:center;justify-content:flex-start;gap:0;width:100%;height:44px;min-height:0;padding:0 18px 0 0;border-radius:0;
+ color:inherit;background:none;font-size:18px;font-weight:400;line-height:22px;letter-spacing:-.43px;text-align:left
+}
+#amt .mmRow:active{transform:none;opacity:1}
+#amt .mmRow>span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#amt .mmRow>:is(svg,i){display:grid;place-items:center;flex:none;width:20px;height:20px;margin:0 14px 0 26px;stroke-width:1.75}
+#amt .mmRow:is(.mm-respond,.mm-forward)>svg{width:24px;height:24px;margin:0 12px 0 24px;stroke-width:1.5}
+#amt .mm-delete{color:var(--mm-bad)}
+#amt .mmBare{padding-left:18px}
+#amt .swapping{overflow:hidden}
+#amt .mmOld{position:absolute;left:0;top:10px}
+#amt .mm-pick{margin-top:20px}
+#amt .mm-pick::before{content:"";position:absolute;left:18px;right:18px;top:-10.5px;height:1px;background:var(--mm-line)}
+/* Подсветка одна и ездит между строками за пальцем. */
+#amt .mmMark{
+ position:absolute;left:10px;right:10px;top:0;height:44px;border-radius:20px;background:var(--mm-on);opacity:0;pointer-events:none;
+ transition:opacity .2s ease-in-out,translate .16s ease-in-out
+}
+@media(hover:hover) and (pointer:fine){#amt .mmRow:hover::after{content:"";position:absolute;inset:0 10px;border-radius:20px;background:var(--mm-on)}}
+
+#amt .mmStrip{
+ position:absolute;inset:auto;height:46px;margin:0;padding:0;border:0;overflow:visible;color:inherit;background:none;touch-action:none
+}
+#amt .mmStrip[popover]{position:fixed}
+#amt :is(.mmWin,.mmIn){position:absolute;left:0;top:0;width:100%;height:46px;border-radius:23px;overflow:hidden}
+#amt .free :is(.mmWin,.mmIn){overflow:visible}
+#amt .mmSet{position:absolute;inset:0;padding:0 2px;display:grid;grid-template-columns:repeat(8,calc(var(--slot) + 8px));grid-auto-rows:44px;align-content:start;padding-top:1px}
+#amt .mmBar{position:absolute;inset:0;border-radius:23px;transition:box-shadow .25s ease-in-out}
+/* Сообщение ушло под полосу — она отделяется тенью. */
+#amt .over .mmBar{box-shadow:0 0 15px #0006}
+#amt :is(.mmSet,.mmPane)>button{position:relative;display:grid;place-items:center;width:100%;height:44px;min-height:0;padding:0;border-radius:50%;background:none;color:inherit;transition:scale .18s ease-in-out,translate .18s ease-in-out}
+#amt :is(.mmSet,.mmPane)>button:active{transform:none;opacity:1}
+#amt .mmMood>span{display:block;font-size:calc(var(--slot) * .8334);line-height:1;letter-spacing:0;transition:scale .18s ease-in-out}
+#amt .mmMood.picked::before{content:"";position:absolute;inset:calc(50% - var(--slot)/2);border-radius:50%;background:var(--mm-on)}
+#amt .mmMood.picked>span{scale:.8}
+#amt .mmMore::before{content:"";position:absolute;inset:calc(50% - 15px);border-radius:50%;background:#ffffff33}
+#amt .mmDay .mmMore::before{background:#00000014}
+#amt .mmMore svg{position:relative;width:24px;height:24px;stroke-width:2.1;translate:0 1px}
+/* Реакция под пальцем: вдвое больше и вверх, соседние чуть меньше. */
+#amt .choosing .mmSet>button:not(.on){scale:.944}
+#amt .mmSet>.mmMood.on{scale:2;transform-origin:50% 92%;z-index:1}
+#amt .mmBump{position:absolute;top:40px;width:24px;height:14px;transform-origin:50% 6px}
+#amt .mmDrop{position:absolute;top:56px;width:8px;height:8px;border-radius:50%;box-shadow:inset 0 0 0 .5px #ffffff26}
+#amt .mmRim{
+ position:absolute;left:0;top:0;overflow:visible;pointer-events:none;
+ -webkit-mask-image:linear-gradient(#0000006b,#0000001a 10px,#0000001a 38px,#00000066 46px);mask-image:linear-gradient(#0000006b,#0000001a 10px,#0000001a 38px,#00000066 46px)
+}
+#amt .mmRim path{fill:none;stroke:var(--mm-rim);stroke-width:.8}
+
+/* Раскрытый лист (moods.js): наборы, поиск и реакции рядами. Края у листа от полосы: верхний, нижний с хвостиком и бока между
+   ними. Самих реакций здесь нет — их рисует холст. */
+#amt .mmSheet{position:absolute;left:0;right:0;top:calc(-1*var(--up));height:var(--tall)}
+#amt :is(.mmCutUp,.mmCutLow,.mmPane,.mmBoard,.mmTop){position:absolute;inset:0}
+#amt .mmCutUp{overflow:hidden;border-radius:23px 23px 0 0}
+#amt .mmCutLow{overflow:hidden;border-radius:0 0 23px 23px}
+#amt .mmPane>.mmMore{position:absolute;right:2px;top:calc(var(--up) + 1px);width:calc(var(--slot) + 8px)}
+#amt .mmRim.up{translate:0 calc(-1*var(--up));clip-path:inset(-2px -2px 39px)}
+#amt .mmRim.low{clip-path:inset(23px -2px -2px)}
+#amt .grown :is(.mmRim.low,.mmBump,.mmDrop){translate:0 var(--low)}
+#amt .mmSides{
+ position:absolute;left:0;right:0;top:calc(23px - var(--up));height:calc(var(--up) + var(--low));transform-origin:0 var(--up);opacity:.1;pointer-events:none;
+ border:solid var(--mm-rim);border-width:0 .8px
+}
+#amt .mmBoard{--mm-soft:#ffffff8c;--mm-pen:#fff;--mm-veil:.55;--mm-seek:#ffffff1a;--ride:.3s cubic-bezier(.38,.7,.125,1);color:var(--mm-soft)}
+#amt .mmDay .mmBoard{--mm-soft:#00000073;--mm-pen:#000;--mm-veil:.45;--mm-seek:#0000000f}
+#amt .mmBoard button{min-height:0;padding:0;background:none;color:inherit}
+#amt .mmBoard button:active{transform:none;opacity:1}
+#amt .mmBoard>canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+#amt .mmScroll{position:absolute;inset:42px 0 0;overflow:hidden auto;overscroll-behavior:contain;touch-action:pan-y}
+#amt .mmScroll.whole{top:0}
+#amt .mmKeys{position:absolute;left:2px;right:2px;height:calc(var(--slot) + 9px);display:grid;grid-template-columns:repeat(8,calc(var(--slot) + 8px))}
+#amt .mmKey{display:grid;place-items:center;height:100%;border-radius:10px}
+#amt .mmKey.wide{grid-column:span 2}
+#amt .mmKey>span{display:block;width:calc(var(--slot)*.8334);height:calc(var(--slot)*.8334)}
+#amt .mmKey.wide>span{width:calc(var(--slot)*1.9)}
+#amt .mmHead{position:absolute;left:0;right:0;height:44px;color:transparent;font-size:13px;line-height:44px;text-align:center}
+#amt .mmForget{position:absolute;right:0;top:0;width:44px;height:44px}
+
+/* Ряд наборов и кружок под выбранным. */
+#amt .mmPacks{
+ position:absolute;inset:0 0 auto;height:42px;display:flex;align-items:center;padding:0 6px;overflow:auto hidden;overscroll-behavior:contain;
+ touch-action:pan-x;scrollbar-width:none;transition:translate var(--ride),opacity var(--ride)
+}
+#amt :is(.mmPacks,.mmFeels)::-webkit-scrollbar{display:none}
+#amt .mmPack{position:relative;flex:none;display:grid;place-items:center;width:36px;height:42px;font-size:22px}
+/* Прозрачны значки целиком, а не их линии: иначе на пересечениях темнее. */
+#amt .mmBoard svg{stroke-width:1.5}
+#amt :is(.mmPack,.mmFeel)>svg,#amt .mmLens{color:var(--mm-pen);opacity:var(--mm-veil)}
+#amt .mmPick{position:absolute;left:0;top:calc(50% - 14px);width:28px;height:28px;border-radius:50%;background:var(--mm-on);opacity:0;transition:opacity .2s ease-in-out}
+#amt .mmPick.on{opacity:1}
+#amt .mmLine{position:absolute;left:0;right:0;top:42px;height:.5px;background:var(--mm-line);opacity:.5;transition:translate var(--ride),opacity var(--ride)}
+#amt .seeking :is(.mmPacks,.mmLine){translate:0 -42px;opacity:0;pointer-events:none}
+
+/* Поле поиска: лупа, слово и настроения; ставят курсор — остаётся строка и «Отмена». */
+#amt .mmTop{z-index:1;pointer-events:none}
+#amt .mmFind{position:absolute;left:11.5px;right:11.5px;top:0;height:36px;pointer-events:auto;touch-action:pan-x}
+#amt .mmField{position:absolute;inset:0;overflow:hidden;border-radius:18px;background:var(--mm-seek);transition:right .4s cubic-bezier(.38,.7,.125,1)}
+#amt .mmLens{position:absolute;left:0;top:0;z-index:1;width:42px;height:36px}
+#amt .mmLens svg{position:absolute;left:14px;top:8px;stroke-width:1.9;transition:opacity .2s ease-in-out,rotate var(--ride),scale var(--ride)}
+#amt .mmLens:not(.back) svg+svg,#amt .mmLens.back svg:first-child{opacity:0;scale:.5}
+#amt .mmLens:not(.back) svg+svg{rotate:-60deg}
+#amt .mmLens.back svg:first-child{rotate:60deg}
+#amt .mmField input{
+ position:absolute;inset:0;width:100%;height:36px;padding:0 34px 0 42.5px;border:0;outline:0;background:none;color:var(--mm-ink);font-size:17px;letter-spacing:-.43px;
+ -webkit-appearance:none;appearance:none;-webkit-user-select:text;user-select:text;opacity:0
+}
+#amt .seeking .mmField input{opacity:1}
+#amt .mmField input::placeholder{color:var(--mm-soft);opacity:1}
+#amt .mmField input::-webkit-search-cancel-button{display:none}
+#amt .mmFeels{
+ position:absolute;inset:0 0 0 40px;display:flex;align-items:center;gap:11px;padding:0 10px 0 2.5px;overflow:auto hidden;overscroll-behavior:contain;touch-action:pan-x;scrollbar-width:none;
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 6px,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,transparent,#000 6px,#000 calc(100% - 22px),transparent);
+ transition:opacity .2s ease-in-out
+}
+#amt .seeking .mmFeels{opacity:0;pointer-events:none}
+#amt .mmWord{flex:none;margin-right:1px;font-size:17px;letter-spacing:-.43px}
+#amt .mmFeel{position:relative;flex:none;display:grid;place-items:center;width:24px;height:36px}
+#amt .mmFeel::before{content:"";position:absolute;inset:0 -5.5px}
+#amt .mmFeel svg{position:relative}
+#amt .mmBoard .mmQuit{
+ position:absolute;right:0;top:0;height:36px;color:var(--mm-ink);font-size:17px;letter-spacing:-.43px;opacity:0;visibility:hidden;translate:70px 0;
+ transition:opacity .4s cubic-bezier(.38,.7,.125,1),translate .4s cubic-bezier(.38,.7,.125,1),visibility 0s .4s
+}
+#amt .seeking .mmField{right:72px}
+#amt .mmBoard.seeking .mmQuit{opacity:1;visibility:visible;translate:none;transition-delay:0s}
+#amt .mmWipe{position:absolute;right:0;top:0;width:36px;height:36px;display:grid;place-items:center}
+#amt .seeking .mmWipe{right:72px}
+#amt .mmBoard .mmWipe svg{width:18px;height:18px;padding:3px;border-radius:50%;background:var(--mm-soft);color:#3a3a3d;stroke-width:3}
+#amt .mmDay .mmBoard .mmWipe svg{color:#fff}
+#amt .mmNone{position:absolute;left:0;right:0;top:110px;margin:0;font-size:15px;line-height:20px;text-align:center;pointer-events:none}

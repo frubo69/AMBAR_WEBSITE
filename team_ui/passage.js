@@ -13,7 +13,7 @@
      const main=$('main')
      return !!main&&!!globalThis.CSS?.supports?.('translate','1px')&&main.clientWidth>=main.parentElement.clientWidth-2
    }
-   const listKeys=()=>$$('.layout>.inbox>.ibhead>:not(h1)')          // кнопки самого списка: пока чат открыт, за них стоят двойники
+   const listKeys=()=>$$('.layout>.inbox>.ibhead>:not(h1),.layout>.inbox>.reelRest')   // кнопки самого списка: пока чат открыт, за них стоят двойники
    const made=(tag,name)=>{const el=document.createElement(tag);el.className=name;return el}
    // Список лежит под открытым чатом целиком: его кнопок не видно сквозь стекло шапки, и вслух он не читается. Прозрачность
    // у кнопок плавная: по ней они проступали бы заново, когда двойников уже нет.
@@ -39,22 +39,27 @@
        watch=new ResizeObserver(()=>{if(!glide.trip&&$('main')&&!fits()){cool();hide(false);empty()}})
        watch.observe(layout)
      }
-     const now=bar.innerHTML+head.innerHTML+main.dataset.wallpaper
+     // В списке искали — кнопок в нём нет, а на месте «Новый чат» стоит крестик поиска.
+     const isSeeking=inboxReel.isSeeking,now=(isSeeking?'':bar.innerHTML)+head.innerHTML+main.dataset.wallpaper
      if(now===kit.was)return
      kit.was=now
-     kit.list.replaceChildren(bar.cloneNode(true));kit.chat.replaceChildren(head.cloneNode(true))
+     kit.list.classList.toggle('isSeeking',isSeeking)
+     kit.list.replaceChildren((isSeeking?$('.reelRest',$('.inbox')):bar).cloneNode(true));kit.chat.replaceChildren(head.cloneNode(true))
      kit.chat.dataset.wallpaper=main.dataset.wallpaper||''
-     const names=$$('.ibhead>:not(h1)',kit.list),isFresh=el=>el.matches('.newChat,.archiveMore')
+     const names=$$('.ibhead>:not(h1),.reelRest',kit.list),isFresh=el=>el.matches('.newChat,.archiveMore,.reelRest')
      for(const el of names)el.style.visibility=''
-     kit.parts={own:names.filter(el=>!isFresh(el)),fresh:names.filter(isFresh),
+     kit.parts={own:names.filter(el=>!isFresh(el)).flatMap(el=>el.matches('button')?[el]:$$('button',el)),fresh:names.filter(isFresh),
        back:$('.back',kit.chat),plate:$('.identity',kit.chat),photo:$('.chatAvatar',kit.chat)}
      kit.left=$$(':is(.exitTeam,.archiveBack)',kit.list).some(el=>el.offsetWidth)
+     // Плашка по дороге сжимается в круг, а имя и строка под ним — нет: иначе они обрезались бы точками заново на каждом кадре.
+     const text=kit.parts.plate?.firstElementChild
+     text?.style.setProperty('width',text.getBoundingClientRect().width+'px')
      const plate=kit.parts.plate?.getBoundingClientRect(),goal=kit.parts.fresh.map(el=>el.getBoundingClientRect()).find(r=>r.width)
      kit.pill={wide:plate?.width||0,way:plate&&goal?goal.left+goal.width/2-plate.left-plate.width/2:0}
      show(0)
    }
    // Чьи кнопки видны в двойнике: 0 — чата, 1 — списка. Спрятанное не прозрачно совсем: прозрачное браузер не рисует заранее.
-   // У кнопок чата стекло гаснет само по себе, отдельно от знака на нём: под общей прозрачностью оно перестало бы размывать.
+   // Стекло кнопки гаснет само по себе, отдельно от знака на нём: под общей прозрачностью оно перестало бы размывать.
    const seen=x=>Math.max(GLIDE.faint,Math.min(1,x)),mist=x=>x>.004?`blur(${(6*Math.min(1,x)).toFixed(2)}px)`:''
    function tone(el,x,isBlurry){
      if(!el)return
@@ -64,14 +69,14 @@
    function look({back,own,photo,fresh,sign,text,plate}){
      const {parts,pill,left}=kit,veil=(el,x)=>el?.style.setProperty('--veil',seen(x))
      veil(parts.back,1-back);tone(parts.back?.firstElementChild,back,!left)
-     for(const el of parts.own)el.style.opacity=seen(own)
+     for(const el of parts.own)el.firstElementChild?(veil(el,own),tone(el.firstElementChild,1-own)):el.style.opacity=seen(own)
      veil(parts.photo,1-photo);tone(parts.photo?.firstElementChild,photo,true)
-     for(const el of parts.fresh){el.style.opacity=seen(fresh);tone(el.querySelector('svg'),1-sign,true)}
+     for(const el of parts.fresh){el.matches('.newChat')?el.style.opacity=seen(fresh):veil(el,fresh);tone(el.querySelector('svg'),1-sign,true)}
      tone(parts.plate?.firstElementChild,text,true)
      veil(parts.plate,(.86-plate)*3.2)
      if(parts.plate&&pill.way>0){
-       parts.plate.style.left=pill.way*plate+'px'
-       parts.plate.style.width=plate?pill.wide+(44-pill.wide)*plate+'px':''
+       Object.assign(parts.plate.style,{left:pill.way*plate+'px',minWidth:plate?0:'',
+         width:plate?pill.wide+(44-pill.wide)*plate+'px':''})
      }
    }
    const show=p=>look({back:p,own:p,photo:p,fresh:p,sign:p,text:p,plate:p})
@@ -166,6 +171,7 @@
    const keep=()=>coverWith($$('.layout>.groupProfile,.profileScreen,.callProfile').filter(el=>el.offsetWidth).at(-1))
    function enter(){
      cover=COVER;COVER=null
+     $('.find input',$('.inbox'))?.blur()                        // чат нашли поиском — клавиатура уходит, а поиск под ним остаётся
      cover?.lift(3)
      glide.enter()
    }

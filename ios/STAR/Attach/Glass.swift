@@ -4,6 +4,8 @@ import UIKit
 enum Glass {
     static let sheet = UIColor(rgb: 0x191919)
     static let blue = UIColor(rgb: 0x1A89FA)
+    /// Синий слов и значков: открытая вкладка, «Выбрать из файлов».
+    static let tint = UIColor(rgb: 0x3D8BFD)
     static let yellow = UIColor(rgb: 0xF9C600)
 
     /// Пластина: содержимое кладут в `contentView`. Края круглые, но не круглее `most`: высокая пластина остаётся полем, а не яйцом.
@@ -20,6 +22,15 @@ enum Glass {
         pane.most = most ?? .infinity
         pane.contentView.backgroundColor = tint
         return pane
+    }
+
+    /// Сменить круглость пластины: внутри движения она меняется вместе с размером.
+    static func round(_ pane: UIVisualEffectView, most: Double?) {
+        if #available(iOS 26, *) { return pane.cornerConfiguration = .capsule(maximumRadius: most) }
+        guard let pane = pane as? RoundPane else { return }
+        pane.most = most ?? .infinity
+        pane.setNeedsLayout()
+        pane.layoutIfNeeded()
     }
 
     /// Круглая кнопка со значком.
@@ -62,6 +73,12 @@ extension UIScrollView {
 extension UIView {
     /// Место в точках родителя, без автоматики: так быстрее и видно, откуда число.
     func put(_ x: Double, _ y: Double, _ width: Double, _ height: Double) { frame = CGRect(x: x, y: y, width: width, height: height) }
+
+    /// То же для уменьшенного или сдвинутого: место — без учёта того, насколько.
+    func seat(_ place: CGRect) {
+        bounds.size = place.size
+        center = CGPoint(x: place.midX, y: place.midY)
+    }
 }
 
 extension UIVisualEffectView {

@@ -273,8 +273,8 @@ async def news(who: tc.Who, after: int | None) -> dict:
             continue
         if after is None or me.get("muted") or me.get("archived") or me.get("hidden"):
             continue
-        edge = max(after, int(me.get("seen") or 0), tc.floor(me))
-        fresh = [m for m in t.msgs if m["id"] > edge and m["author"] != who.id and not m["deleted"]]
+        edge, sees = max(after, int(me.get("seen") or 0)), tc.Sight(me)
+        fresh = [m for m in t.msgs if m["id"] > edge and m["id"] in sees and m["author"] != who.id and not m["deleted"]]
         other = next((m["u"] for m in r["members"] if m["u"] != who.id), "") if r.get("pair") else ""
         for m in fresh:
             items.append({"id": m["id"], "room": r["_id"], "title": named(other) if other else r.get("name") or "",

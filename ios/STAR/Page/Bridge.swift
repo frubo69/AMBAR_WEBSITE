@@ -46,7 +46,7 @@ final class Bridge: NSObject, WKScriptMessageHandler {
         (() => {
           const app = window.webkit.messageHandlers.star, fns = [];
           const post = (from, type, data) => app.postMessage([from, String(type), JSON.stringify(data === undefined ? {} : data) || 'null']);
-          window.AmbarNative = {v: 1, app: '\(Bundle.main.version)', caps: ['calls', 'video', 'haptic', 'notes', 'share', 'route', 'pick', 'kb', 'slide', 'rise', 'keys'\(attach ? ", 'attach', 'record'" : "")], corner: \(corner),
+          window.AmbarNative = {v: 1, app: '\(Bundle.main.version)', caps: ['calls', 'video', 'haptic', 'notes', 'share', 'route', 'pick', 'kb', 'slide', 'rise', 'keys', 'trip', 'grab', 'bundle', 'foot'\(attach ? ", 'attach', 'files', 'record'" : "")], corner: \(corner),
             send: (type, data) => post('page', type, data), on: fn => { if (typeof fn === 'function') fns.push(fn); }};
           Object.defineProperty(window, '__star', {value: list => {
             for (const [type, data] of list) for (const fn of fns.slice()) { try { fn(type, data); } catch (e) { console.error(e); } }

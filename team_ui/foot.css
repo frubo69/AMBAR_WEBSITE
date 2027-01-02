@@ -1,0 +1,47 @@
+/* ── нижний ряд чата: скрепка, поле, запись или «Отправить» ──
+   Места, размеры и ход — телеграма на айфоне. В покое ряд стоит в 28 точках от низа экрана и в 26 от боков, по скруглению
+   экрана; где скругления нет и над клавиатурой — в восьми. --foot-lip — от домашней черты до низа ряда, --foot-side — поля по бокам. */
+#amt{--send-rim:inset 0 0 0 .5px #ffffff5c,inset 0 .6px .4px #ffffff73;--foot-lip:max(-6px,calc(8px - var(--team-bottom)));--foot-side:max(8px,min(26px,calc(var(--team-bottom)*10)))}
+#amt .room.kbUp{--foot-side:8px}
+@container amteam (min-width:700px){#amt .room{--foot-lip:14px;--foot-side:18px}}
+/* Приложение постарше поднимает чат до домашней черты, а не до низа ряда: под ним ряд стоит, как раньше. */
+:host([data-high]) #amt{--foot-lip:14px;--foot-side:12px}
+#amt#amt .room>:is(footer,.tsBottom){padding:5px 0 0;margin:0 max(var(--foot-side),50% - var(--conversation-half) - 8px) var(--foot-lip)}
+#amt#amt .tsNav{right:0}
+#amt#amt .compose{--calm:cubic-bezier(.38,.7,.125,1);gap:6px;position:relative}
+#amt#amt#amt .compose>:is(.plus,.mic){width:40px;height:40px;min-width:0;min-height:0}
+#amt#amt .compose>.write{min-height:42px;padding:10px 48px 10px 13px;border-radius:21px}
+@container amteam (min-height:490.1px){#amt .compose .entry{max-height:264px}}
+/* Запись и «Отправить» лежат поверх конца поля. Появился текст — запись уезжает за край экрана, стекло поля занимает её место,
+   а в его конце вырастает «Отправить» — и едет вместе с краем стекла. Само поле и текст в нём при этом не сдвигаются. */
+#amt#amt#amt .compose>.write::before{right:46px;transition:right .4s var(--calm),background-color .2s}
+#amt#amt#amt .compose.isFull>.write::before{right:0}
+#amt#amt#amt .compose>.mic{position:absolute;right:0;bottom:0;transition:translate .4s var(--calm),visibility 0s}
+#amt#amt#amt .compose>.mic[hidden]{display:grid!important;visibility:hidden;translate:calc(48px + var(--foot-side)) 0;transition:translate .4s var(--calm),visibility 0s .4s}
+/* На широком экране до его края далеко — запись тает на месте. */
+@container amteam (min-width:700px){#amt#amt#amt .compose>.mic[hidden]{translate:14px 0;scale:.5;opacity:0;transition:translate .4s var(--calm),scale .4s var(--calm),opacity .2s ease-in-out,visibility 0s .4s}#amt#amt#amt .compose>.mic{transition:translate .4s var(--calm),scale .4s var(--calm),opacity .2s ease-in-out,visibility 0s}}
+#amt#amt .compose>.send{
+ position:absolute;right:3px;bottom:3px;display:grid;place-items:center;width:40px;height:36px;min-width:0;min-height:0;padding:0;border-radius:18px;
+ background-image:linear-gradient(#ffffff26,#fff0 45%,#fff0 80%,#ffffff12);box-shadow:var(--send-rim);
+ transition:translate .4s var(--calm),scale .4s var(--calm),opacity .2s ease-in-out,filter .18s ease-in-out,visibility 0s
+}
+#amt#amt .compose>.send[hidden]{
+ display:grid!important;visibility:hidden;translate:-32px 0;scale:.001;opacity:0;filter:blur(4px);
+ transition:translate .4s var(--calm),scale .4s var(--calm),opacity .2s ease-in-out,filter .18s ease-in-out,visibility 0s .4s
+}
+#amt#amt .compose>.send:active{scale:.75;opacity:1;transition:scale .4s ease-in-out}
+/* Самолётик влетает вместе с кнопкой. Правят сообщение — на его месте галочка. */
+#amt .compose>.send>svg{grid-area:1/1;transition:translate .4s var(--calm),scale .2s ease-in-out,opacity .2s ease-in-out}
+#amt .compose>.send[hidden]>svg{translate:-22px 18px;transition:translate 0s .4s}
+#amt .compose:not(.isEdit)>.send>svg:last-child,#amt .compose.isEdit>.send>svg:first-child{scale:.2;opacity:0}
+/* Чат открыли с черновиком: всё уже на местах. */
+#amt#amt#amt .compose.isStill :is(.mic,.send,.send>svg,.refSpace),#amt#amt#amt .compose.isStill>.write::before{transition:none!important}
+/* Пишет сама страница: полоса записи доходит до кнопки. */
+#amt#amt .compose.recording>.send{display:none!important}
+#amt .compose.recording>.recordArea{margin-right:46px}
+/* Кнопки ловят палец с запасом: он ложится рядом, а не точно в круг. */
+#amt .compose>:is(.plus,.mic,.send)::after{content:"";position:absolute;inset:-12px -3px -20px}
+#amt .compose>.plus::after{left:calc(-1*var(--foot-side))}
+#amt .compose>.mic::after{right:calc(-1*var(--foot-side))}
+#amt .compose>.send::after{right:calc(-3px - var(--foot-side))}
+#amt#amt .room>.toBottom{right:max(var(--foot-side),50% - var(--conversation-half) - 8px);bottom:calc(var(--low) + 15px)}

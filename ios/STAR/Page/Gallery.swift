@@ -7,8 +7,8 @@ import UniformTypeIdentifiers
 protocol Gallery: AnyObject {
     /// Ответ ровно один: файлы, годные для отправки, или nil — передумали.
     func open(many: Bool, over screen: UIViewController, _ done: @escaping ([URL]?) -> Void)
-    /// Скрепка чата: своя шторка с камерой и медиатекой. Вместе с ответом — подпись, как её оставил человек.
-    func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping ([URL]?, String) -> Void)
+    /// Скрепка чата: своя шторка с камерой, медиатекой и файлами. Ответ ровно один.
+    func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping (Parcel) -> Void)
     /// Открыт чат: скрепку могут нажать в любой миг.
     func warm()
     /// Выбирать больше не для кого: страницы нет.
@@ -30,6 +30,8 @@ struct Clip {
     var feel: (Feel) -> Void = { _ in }
     /// Идёт звонок — камера занята.
     var isCameraBusy = false
+    /// Что уже посылали: приходит со страницы, когда шторка уже открыта.
+    var papers = Papers()
 }
 
 /// Медиатека телефона. Её показывает система, доступа к фото она не просит: приложение видит только выбранное.
@@ -46,7 +48,7 @@ final class PhoneGallery: NSObject, Gallery {
 
     func warm() { if sheet == nil { shelf.warm() } }
 
-    func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping ([URL]?, String) -> Void) {
+    func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping (Parcel) -> Void) {
         close()
         let sheet = AttachScreen(clip, lens: clip.isCameraBusy ? nil : makeLens(), shelf: shelf)
         sheet.loadViewIfNeeded()
@@ -88,12 +90,13 @@ final class PhoneGallery: NSObject, Gallery {
     }
 
     /// Всё выбранное в том же порядке. Чего телефон не отдал — снимок лежит в облаке, а сети нет, — то пропускаем.
-    static func take(_ chosen: [NSItemProvider]) async -> [URL] {
+    /// `asIs` — не уменьшать, пока помещается.
+    static func take(_ chosen: [NSItemProvider], asIs: Bool = false) async -> [URL] {
         let loads = chosen.map { item in Task { await copy(item) } }
         var files: [URL] = []
         for load in loads {
             guard let file = await load.value, !Task.isCancelled else { continue }
-            files.append(await Slim.file(file))
+            files.append(asIs && Slim.weight(file) <= Slim.limit ? file : await Slim.file(file))
         }
         return files
     }

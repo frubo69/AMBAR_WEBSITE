@@ -4387,7 +4387,7 @@ body.ca-lock{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 <script src="/vendor/ambar-torch.js?v=1"></script>
 <script src="/vendor/ambar-call.js?v=79"></script>
 <script src="/vendor/ambar-calls-ui.js?v=5"></script>
-<script src="/vendor/ambar-team.js?v=12"></script>
+<script src="/vendor/ambar-team.js?v=13"></script>
 <script src="/vendor/ambar-kb.js?v=4"></script>
 <script src="/vendor/ambar-fail.js?v=1"></script>
 <link rel="stylesheet" href="/vendor/ambar-rev.css?v=1">
@@ -4677,7 +4677,7 @@ function goneSet(){
   let kept = false;
   try{
     ['ambar_panic', 'ambar_panic_press', 'drv_test', CAR_SHOT_KEY, XP_DRAFT_KEY, 'ambar_map'].forEach(k => localStorage.removeItem(k));
-    ['ambar_call_fav', 'ambar_call_quick', 'ambar_call_seen', 'ambar_team_round'].forEach(k => localStorage.removeItem(k));   // с кем созванивался и переписывался
+    ['ambar_call_fav', 'ambar_call_quick', 'ambar_call_seen', 'ambar_team_round', 'ambar_team_moods'].forEach(k => localStorage.removeItem(k));   // с кем созванивался и переписывался
     localStorage.setItem('ambar_gone', '1');
     kept = localStorage.getItem('ambar_gone') === '1';
   }catch(e){}

@@ -49,15 +49,17 @@ final class AttachLayout: UICollectionViewLayout {
     override func shouldInvalidateLayout(forBoundsChange bounds: CGRect) -> Bool { bounds.width != width }
 }
 
-/// Кружок выбора: пустой, а у выбранного — синий с номером по порядку.
+/// Кружок выбора: пустой, а у выбранного — синий с номером по порядку или с галочкой.
 final class Tick: UIControl {
     private let ring = CAShapeLayer(), fill = CAShapeLayer()
-    private let number = UILabel()
+    private let number = UILabel(), check: UIImageView?
     private let size: Double
     private(set) var order = 0
 
-    init(_ size: Double) {
+    init(_ size: Double, isCheck: Bool = false) {
         self.size = size
+        let mark = UIImage(systemName: "checkmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: size * 0.48, weight: .bold))
+        check = isCheck ? UIImageView(image: mark) : nil
         super.init(frame: CGRect(x: 0, y: 0, width: size, height: size))
         ring.fillColor = nil
         ring.strokeColor = UIColor.white.cgColor
@@ -73,7 +75,14 @@ final class Tick: UIControl {
         number.adjustsFontSizeToFitWidth = true
         layer.addSublayer(fill)
         layer.addSublayer(ring)
+        number.isHidden = isCheck
         addSubview(number)
+        if let check {
+            check.tintColor = .white
+            check.contentMode = .center
+            check.alpha = 0
+            addSubview(check)
+        }
         accessibilityLabel = "Выбрать"
         isAccessibilityElement = true
     }
@@ -93,6 +102,7 @@ final class Tick: UIControl {
         ring.shadowPath = ring.path?.copy(strokingWithWidth: 1.5, lineCap: .butt, lineJoin: .miter, miterLimit: 1)
         fill.path = UIBezierPath(ovalIn: circle.insetBy(dx: 1, dy: 1)).cgPath
         number.frame = bounds.insetBy(dx: 3, dy: 0)
+        check?.frame = bounds
     }
 
     /// 0 — не выбран.
@@ -109,13 +119,14 @@ final class Tick: UIControl {
         CATransaction.setDisableActions(true)
         fill.transform = to
         CATransaction.commit()
-        guard animated else { return number.alpha = order > 0 ? 1 : 0 }
+        let show = { [number, check] in for face in [number, check] { face?.alpha = order > 0 ? 1 : 0 } }
+        guard animated else { return show() }
         let move = CASpringAnimation(perceptualDuration: 0.32, bounce: order > 0 ? 0.35 : 0)
         move.keyPath = "transform"
         move.fromValue = from
         move.toValue = to
         fill.add(move, forKey: "fill")
-        UIView.animate(withDuration: 0.16) { self.number.alpha = order > 0 ? 1 : 0 }
+        UIView.animate(withDuration: 0.16, animations: show)
         guard order > 0 else { return }
         let jump = CASpringAnimation(perceptualDuration: 0.4, bounce: 0.45)
         jump.keyPath = "transform.scale"

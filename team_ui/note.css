@@ -1,0 +1,42 @@
+/* Плашки («Сообщение удалено · Отмена», «В архиве · Отмена», короткое слово посередине) и полоса вкладок внизу. Стекло держит
+   яркость само: белое под ним темнеет, чёрное светлеет. Поэтому всё видно насквозь, а слова читаются над чем угодно. */
+#amt{--note-fill:#323238f2;--note-fill-day:#fffffff2;--note-look:none;--note-look-day:none;--dock-fill:#323238f2;--dock-look:none}
+@supports (-webkit-touch-callout:none){
+ #amt{
+  --note-fill:transparent;--note-fill-day:#ffffffa8;--note-look:blur(9px) contrast(.62) brightness(.62) saturate(1.7);--note-look-day:blur(9px) saturate(1.3) brightness(1.1);
+  --dock-fill:transparent;--dock-look:blur(3px) contrast(.714) brightness(.8) saturate(1.2)
+ }
+}
+@media (hover:hover) and (pointer:fine){
+ #amt{
+  --note-fill:transparent;--note-fill-day:#ffffffa8;--note-look:blur(9px) contrast(.62) brightness(.62) saturate(1.7);--note-look-day:blur(9px) saturate(1.3) brightness(1.1);
+  --dock-fill:transparent;--dock-look:blur(3px) contrast(.714) brightness(.8) saturate(1.2)
+ }
+}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){
+ #amt{--note-fill:#29282d;--note-fill-day:#fbfbfd;--note-look:none;--note-look-day:none;--dock-fill:#29282d;--dock-look:none}
+}
+#amt#amt .hubDock>.glass{
+ background:var(--dock-fill);box-shadow:var(--rim-night),0 4px 16px #0000002e;
+ -webkit-backdrop-filter:var(--dock-look);backdrop-filter:var(--dock-look)
+}
+#amt#amt :is(.undoNote,.roomUndo,.note){
+ color:#fff;background:var(--note-fill);box-shadow:var(--rim-night),0 4px 16px #0000002e;
+ -webkit-backdrop-filter:var(--note-look);backdrop-filter:var(--note-look)
+}
+#amt#amt :is(.room[data-wallpaper$="-day"]>.undoNote,.layout.inside:not(:has(>.groupProfile),:has(~:is(.profileScreen,.callProfile)))>main[data-wallpaper$="-day"]~.note){
+ color:#1c2536;background:var(--note-fill-day);box-shadow:var(--rim-day),0 4px 16px #25488624;
+ -webkit-backdrop-filter:var(--note-look-day);backdrop-filter:var(--note-look-day)
+}
+#amt .undoNote{position:absolute;z-index:3;left:12px;right:12px;bottom:calc(var(--low) + 12px)}
+#amt .undoNote,#amt#amt .inbox .roomUndo{display:flex;align-items:center;min-height:50px;padding:0 6px 0 14px;border-radius:25px;font-size:14px;line-height:18px}
+#amt#amt .inbox .roomUndo{left:12px;right:12px;gap:0}
+#amt#amt .inbox .roomUndo[hidden]{display:none}
+#amt :is(.undoNote,.roomUndo)>svg{flex:none;width:24px;height:24px;margin-right:12px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#amt :is(.undoNote,.roomUndo)>span{flex:1;letter-spacing:normal}
+#amt :is(.undoNote,.roomUndo) button{min-height:44px;padding:0 10px;color:#74b8ff;font-size:17px}
+#amt .room[data-wallpaper$="-day"]>.undoNote button{color:#0079e6}
+@container amteam (max-height:510px){
+ #amt#amt .inbox:not(.archived) .roomUndo{min-height:36px;padding:0;background:#28282b}
+ #amt#amt .inbox:not(.archived) .roomUndo button{min-height:36px;font-size:13px}
+}

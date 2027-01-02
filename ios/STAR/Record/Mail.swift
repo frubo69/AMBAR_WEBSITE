@@ -41,7 +41,7 @@ final class Mail {
         letter.isDue = false
         letter.tries += 1
         Task {
-            letter.file = await letter.make().map { Self.sign($0, letter.id) }
+            letter.file = await letter.make().map { Documents.bare($0, "\(letter.id)") }
             guard letters.contains(where: { $0 === letter }) else { return }
             guard letter.file == nil else { return offer() }
             guard !isAway else { return letter.isDue = true }
@@ -49,11 +49,6 @@ final class Mail {
             tell(["t": "lost", "id": .number(Double(letter.id))])
             drop(letter.id)
         }
-    }
-
-    private static func sign(_ file: URL, _ id: Int) -> URL {
-        let own = file.deletingLastPathComponent().appending(path: "\(id).\(file.pathExtension)")
-        return (try? FileManager.default.moveItem(at: file, to: own)) == nil ? file : own
     }
 
     /// Первое по очереди — странице. Не забрала — повторяем: выбор файла мог быть занят открытой скрепкой. В кармане она спит

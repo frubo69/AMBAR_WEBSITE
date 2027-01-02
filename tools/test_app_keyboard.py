@@ -168,19 +168,24 @@ for(const [имя, мост] of [['без моста', null], ['мост без 
   m.лист.append(новый); глаз.f(); await m.время(0); out['подвал сменился'] = m.место(новый); });
 
 // ── чат: лента и поле ──
-часть('чат', async () => {
+// Приложение новое — метка `foot`: нижний ряд на 14 точек ниже и над клавиатурой шире. Прежнему ряд стоит по-старому.
+for(const [имя, метки] of [['чат', ['kb', 'foot']], ['чат прежний', ['kb']]]) часть(имя, async () => {
   const LOG = [], слуш = {}; let слышит = null, активно = null, номер = 0; const H = 956, НИЗ = 34;
   const css = {}, st = o => ({setProperty(k, v){ o[k] = v; }, removeProperty(k){ delete o[k]; }});
   const классы = (o = new Set()) => ({toggle(x, on){ on ? o.add(x) : o.delete(x); }, remove: x => o.delete(x), contains: x => o.has(x)});
   const отступ = () => css['--team-bottom'] ? parseFloat(css['--team-bottom']) : НИЗ, ЛЕНТА = () => H - 100 - 60 - отступ();
   const строк = {n: 40}, лента = {_s: 0, get scrollHeight(){ return Math.max(строк.n * 50, ЛЕНТА()); }, get clientHeight(){ return ЛЕНТА(); }, get scrollTop(){ this._s = Math.max(0, Math.min(this._s, this.scrollHeight - ЛЕНТА())); return this._s; }, set scrollTop(v){ this._s = Math.max(0, Math.min(v, this.scrollHeight - ЛЕНТА())); },
     get childElementCount(){ return строк.n; }, get lastElementChild(){ return строк.n ? {getBoundingClientRect: () => ({top: 100 + (строк.n - 1) * 50 - лента.scrollTop})} : null; }};
-  const ввод = {tagName: 'TEXTAREA', matches: () => true}, чужое = {tagName: 'INPUT', parentElement: null, getBoundingClientRect: () => ({top: 150, bottom: 200})}; const чат = {shadowRoot: {}, style: st(css), classList: классы(), contains: e => e === ввод, getBoundingClientRect: () => ({})};
+  const ввод = {tagName: 'TEXTAREA', matches: () => true}, чужое = {tagName: 'INPUT', parentElement: null, getBoundingClientRect: () => ({top: 150, bottom: 200})}; 
+  // Ряд: у боков 26 точек, над клавиатурой — 8 (foot.css); кнопка «вниз» стоит по его правому краю.
+  const ходы = [], едущий = имя => ({style: {}, animate(кадры, как){ const ход = {имя, кадры, мс: как.duration, начало: null, снят: false, cancel(){ this.снят = true; }, finished: new Promise(f => { ход_готов.push(f); })}; ходы.push(ход);
+    Object.defineProperty(ход, 'startTime', {set(v){ ход.начало = v; }}); return ход; }}), ход_готов = [], низ = едущий('ряд'), искать = едущий('поиск'), стрелка = едущий('вниз'); let поиск = false;
+  const чат = {shadowRoot: {}, style: st(css), classList: классы(), contains: e => e === ввод, getBoundingClientRect: () => ({}), querySelector: s => s === ':scope>.tsBottom' ? поиск ? искать : null : s === ':scope>footer' ? низ : s === '.toBottom.show' ? стрелка : null};
   let есть = true; const box = {style: st({}), classList: классы(), querySelector: s => !есть ? null : s === 'main' ? чат : s === 'main>.feed' ? лента : null, querySelectorAll: () => []}, свойства = new Set();
   const позже = new Map(), потом = () => { for(const [n, f] of [...позже]) if(позже.delete(n)) f(); }, стать = () => { в(ввод); кл(300); слышит('kb', {still: true}); }, нажал = () => { слуш.mousedown.forEach(f => f({})); из(null); }, ушла = () => { кл(0); слышит('kb', {still: true}); };
-  const цвет = []; const ctx = {flowTones: (f, a, b, ms) => { цвет.push([f === лента, круг(a), круг(b), ms]); }, stopTones: () => { цвет.push('стоп'); }, window: {innerHeight: H}, document: {hidden: false}, performance: {now: () => 0}, console, getComputedStyle: () => ({paddingBottom: отступ() + 'px'}), Math, Date, setTimeout: f => { позже.set(++номер, f); return номер; }, clearTimeout: n => { позже.delete(n); }};
+  const цвет = []; const ctx = {flowTones: (f, a, b, ms) => { цвет.push([f === лента, круг(a), круг(b), ms]); }, stopTones: () => { цвет.push('стоп'); }, window: {innerHeight: H}, document: {hidden: false}, performance: {now: () => 0}, console, getComputedStyle: e => ({paddingBottom: отступ() + 'px', marginLeft: чат.classList.contains('kbUp') ? '8px' : '26px'}), Math, Date: {now: () => 0}, setTimeout: f => { позже.set(++номер, f); return номер; }, clearTimeout: n => { позже.delete(n); }};
   vm.createContext(ctx); vm.runInContext(D.чат + ';globalThis.__f = makeRise;', ctx);
-  const rise = ctx.__f({hostEl: {toggleAttribute: (k, on) => { on ? свойства.add(k) : свойства.delete(k); }}, shadow: {get activeElement(){ return активно; }}, box, on: (o, t, f) => { (слуш[t] = слуш[t] || []).push(f); }, typing: e => e === ввод || e === чужое, app: {send: (t, d) => LOG.push(d), on: f => { слышит = f; }}, shown: () => true});
+  const rise = ctx.__f({hostEl: {toggleAttribute: (k, on) => { on ? свойства.add(k) : свойства.delete(k); }}, shadow: {get activeElement(){ return активно; }}, box, on: (o, t, f) => { (слуш[t] = слуш[t] || []).push(f); }, typing: e => e === ввод || e === чужое, app: {caps: метки, send: (t, d) => LOG.push(d), on: f => { слышит = f; }}, shown: () => true});
   const вид = () => ({поднято: круг((css['--lifted'] || 0) * 1e6), доля: css['--share'], конец: лента.scrollHeight - ЛЕНТА() - лента.scrollTop, последняя: лента.lastElementChild ? лента.lastElementChild.getBoundingClientRect().top + 50 : null});
   const кривая = Array.from({length: 61}, (_, i) => i / 60), кл = h => слышит('kb', {h, ms: 250, curve: кривая}), в = e => { активно = e; (слуш.focusin || []).forEach(f => f({target: e})); }, из = к => { const e = активно; активно = к || null; (слуш.focusout || []).forEach(f => f({target: e, relatedTarget: к || null})); };
   rise.own(true); const вход = [LOG.slice(), [...свойства]]; лента.scrollTop = 1e9; const было = вид();
@@ -191,7 +196,16 @@ for(const [имя, мост] of [['без моста', null], ['мост без 
   лента.scrollTop = 1e9; стать(); нажал(); const жмёт = вид().поднято; слуш.click.forEach(f => f({})); const дошло = вид().поднято; потом(); ушла(); стать(); нажал(); потом(); const мимо = вид().поднято; ушла(); стать(); нажал(); в(ввод); потом(); const вернул = вид().поднято; из(null); ушла();
   стать(); нажал(); есть = false; let назад = 'цел'; try{ потом(); }catch(e){ назад = 'упал'; } есть = true; ушла(); const новый = () => { for(const k in css) delete css[k]; }; новый();
   лента.scrollTop = 1e9; стать(); новый(); лента.scrollTop = 700; rise.anew(); из(null); const заново = [лента.scrollTop, вид().поднято]; ушла();
-  rise.own(false); out['чат'] = {краски, нажатие: [жмёт, дошло, вернул, мимо], назад, заново, вход, было, готово, едет, стоит, отпустил, после, короткий, короткийСтоит, середина, окно: [поверх, чатСтоит, отпущено], выход: [LOG.at(-1), [...свойства]]};
+  // Сколько у ряда по бокам в каждом кадре: число из max(calc(var(--foot-side) + Ypx), …) и то, что дал класс.
+  const бок = s => { const m = /\+ (-?[\d.]+)px\)/.exec(s || ''); return m ? круг((чат.classList.contains('kbUp') ? 8 : 26) + +m[1]) : null; };
+  const путь = ход => ход && [ход.имя, ход.мс, ход.начало, бок(ход.кадры[0].marginLeft || ход.кадры[0].right), бок(ход.кадры.at(-1).marginLeft || ход.кадры.at(-1).right)];
+  const проехал = async h => { const с = ходы.length; кл(h); const ждёт = бок(низ.style.marginLeft), класс = чат.classList.contains('kbUp'); слышит('kb', {at: 40}); const едут = ходы.slice(с).map(путь), чисто = !низ.style.marginLeft; слышит('kb', {still: true}); ход_готов.splice(0).forEach(f => f()); await 0; await 0; return {класс, ждёт, едут, чисто}; };
+  лента.scrollTop = 1e9; в(ввод); const вверх = await проехал(300); из(null); const вниз = await проехал(0);
+  поиск = true; в(ввод); const ищет = (await проехал(300)).едут.map(x => x[0]); из(null); await проехал(0); поиск = false;
+  в(чужое); const мимоРяда = await проехал(300); из(null); await проехал(0);
+  в(ввод); слышит('kb', {h: 300, ms: 0, curve: кривая}); const сразу = [чат.classList.contains('kbUp'), ходы.length]; из(null); слышит('kb', {h: 0, ms: 0, curve: кривая}); сразу.push(чат.classList.contains('kbUp'), ходы.length); const всегоХодов = ходы.length;
+  const ряд = {вверх, вниз, ищет, мимо: [мимоРяда.класс, мимоРяда.едут.length], сразу: [сразу[0], сразу[2], сразу[1] === всегоХодов && сразу[3] === всегоХодов], ходов: всегоХодов};
+  rise.own(false); out[имя] = {краски, ряд, нажатие: [жмёт, дошло, вернул, мимо], назад, заново, вход, было, готово, едет, стоит, отпустил, после, короткий, короткийСтоит, середина, окно: [поверх, чатСтоит, отпущено], выход: [LOG.at(-1), [...свойства]]};
 });
 
 (async () => { for(const [имя, f] of ЧАСТИ){ try{ await f(); }catch(e){ out[имя] = {сбой: String(e && e.stack || e).slice(0, 400)}; } } out.__беды = БЕДЫ; console.log(JSON.stringify(out)); })();
@@ -301,23 +315,44 @@ def формы(eq, o):
 
 
 def переписка(eq, o):
-    ч = o["чат"]
-    eq("В1 раздел открыт — приложение предупреждено, слои подписаны", ч.get("вход"), [[{"own": True}], ["data-rise"]])
+    новое_и_прежнее(eq, o)
+    for имя, приписка, путь in (("чат", "", 280), ("чат прежний", " — и в прежнем приложении", 266)):
+        лента_и_поле(eq, o[имя], приписка, путь)
+
+
+def новое_и_прежнее(eq, o):
+    ч, п = o["чат"], o["чат прежний"]
+    eq("В1 раздел открыт — приложение предупреждено, слои подписаны, сказано и насколько ниже ряд", ч.get("вход"), [[{"own": True, "dip": 14}], ["data-rise"]])
+    eq("В1 прежнему приложению ряд стоит по-старому", п.get("вход"), [[{"own": True, "dip": 0}], ["data-high", "data-rise"]])
+    р, с = ч.get("ряд", {}), п.get("ряд", {})
+    eq("В15 над клавиатурой ряд шире: место новое сразу, а бока — от прежних, и ждут начала", [р.get("вверх", {}).get(k) for k in ("класс", "ждёт")], [True, 26])
+    eq("В16 ряд и кнопка «вниз» раздвигаются с той же секунды и тем же ходом, что клавиатура", р.get("вверх", {}).get("едут"), [["ряд", 250, 40, 26, 8], ["вниз", 250, 40, 26, 8]])
+    eq("В17 ушла — сдвигаются обратно", (р.get("вниз", {}).get("класс"), р.get("вниз", {}).get("ждёт"), р.get("вниз", {}).get("едут")), (False, 8, [["ряд", 250, 40, 8, 26], ["вниз", 250, 40, 8, 26]]))
+    eq("В18 поехал — своих отступов на ряду не осталось", [р.get(k, {}).get("чисто") for k in ("вверх", "вниз")], [True, True])
+    eq("В19 в поиске по чату едет ряд поиска", р.get("ищет"), ["поиск", "вниз"])
+    eq("В20 печатают в окне поверх чата — ряд не трогаем", р.get("мимо"), [False, 0])
+    eq("В21 клавиатура встала без движения — и ряд встал сразу", р.get("сразу"), [True, False, True])
+    eq("В22 в прежнем приложении ряд не раздвигается", (с.get("ходов"), с.get("вверх", {}).get("класс")), (0, False))
+
+
+def лента_и_поле(eq, ч, приписка, путь):
+    прежний = eq
+    eq = lambda имя, вышло, надо: прежний(имя + приписка, вышло, надо)
     eq("В2 нажал в поле — раскладка ещё высокая, лента проедет весь путь", (ч.get("готово", {}).get("поднято"), ч.get("готово", {}).get("доля"), ч.get("готово", {}).get("последняя")), (0, 1, ч.get("было", {}).get("последняя")))
     eq("В3 едет — раскладка не менялась", ч.get("едет"), ч.get("готово"))
-    eq("В4 встала — короткая раскладка, последняя строка у поля", (ч.get("стоит", {}).get("поднято"), ч.get("стоит", {}).get("последняя"), ч.get("стоит", {}).get("конец")), (266, ч["было"]["последняя"] - 266, 0) if "было" in ч else None)
+    eq("В4 встала — короткая раскладка, последняя строка у поля", (ч.get("стоит", {}).get("поднято"), ч.get("стоит", {}).get("последняя"), ч.get("стоит", {}).get("конец")), (путь, ч["было"]["последняя"] - путь, 0) if "было" in ч else None)
     eq("В5 отпустил — сразу высокая: кадр для дороги вниз готов заранее", (ч.get("отпустил", {}).get("поднято"), ч.get("отпустил", {}).get("последняя"), ч.get("отпустил", {}).get("доля")), (0, ч["было"]["последняя"], 1) if "было" in ч else None)
     eq("В6 ушла — как было", (ч.get("после", {}).get("поднято"), ч.get("после", {}).get("последняя")), (0, ч["было"]["последняя"]) if "было" in ч else None)
     eq("В7 короткой переписке подниматься незачем — доля ноль, строки стоят", (ч.get("короткий", {}).get("доля"), ч.get("короткийСтоит", {}).get("последняя")), (0, 300))
     с = ч.get("середина", [0, 0, 0])
-    eq("В8 читал середину — та же строка поднялась вместе с полем", (с[0] - с[1], с[2]), (266, 1))
+    eq("В8 читал середину — та же строка поднялась вместе с полем", (с[0] - с[1], с[2]), (путь, 1))
     eq("В9 печатают в окне поверх чата — чат стоит и потом отпущен", ч.get("окно"), [True, 0, False])
     eq("В11 чат собран заново — прежний подъём забыт, новая лента не прыгает", ч.get("заново"), [700, 0])
-    eq("В12 нажал скрепку при клавиатуре: раскладка дождалась нажатия; вернулся в поле — осталась короткой; `click` не пришёл — сменилась сама", ч.get("нажатие"), [266, 0, 266, 0])
+    eq("В12 нажал скрепку при клавиатуре: раскладка дождалась нажатия; вернулся в поле — осталась короткой; `click` не пришёл — сменилась сама", ч.get("нажатие"), [путь, 0, путь, 0])
     eq("В13 нажал «назад» при клавиатуре: чата уже нет, и менять в нём нечего", ч.get("назад"), "цел")
     eq("В14 цвет пузырей течёт вместе с лентой: вверх — пока едет клавиатура, вниз — с той минуты, как поле отпустили; встала — дальше он свой",
-       ч.get("краски"), [[[True, 0, 266, 250]], ["стоп"], [[True, 266, 0, 400]], []])
-    eq("В10 раздел закрыли — приложению сказано, подписи сняты", ч.get("выход"), [{"own": False}, []])
+       ч.get("краски"), [[[True, 0, путь, 250]], ["стоп"], [[True, путь, 0, 400]], []])
+    eq("В10 раздел закрыли — приложению сказано, подписи сняты", ч.get("выход"), [{"own": False, "dip": 0 if приписка else 14}, ["data-high"] if приписка else []])
 
 
 def порчи():
@@ -376,7 +411,18 @@ def порчи():
         ("о чужом поле промолчала", К, "        if(holds !== false) app.send('kb', {hold: holds = false});\n", ""),
         ("подписи под чужим полем остались", К, "        clear(); field = null;\n", "        field = null;\n"),
         ("чужому модулю — класс kb", К, "      short: () => ours,", "      short: () => cut > 0,"),
-        ("чат не предупредил приложение", С, "   app.send('kb',{own:yes})\n", ""),
+        ("чат не предупредил приложение", С, "   app.send('kb',{own:yes,dip:DIP})\n", ""),
+        ("чат: насколько ряд ниже, не сказано", С, "{own:yes,dip:DIP}", "{own:yes}"),
+        ("чат: ряд опущен и в прежнем приложении", С, "includes('foot')?14:0", "includes('foot')?14:14"),
+        ("чат: раскладка не знает, что ряд ниже", С, "inset()-lift-DIP)", "inset()-lift)"),
+        ("чат: прежнему приложению не сказано, что ряд по-старому", С, " hostEl.toggleAttribute('data-high',!DIP)\n", ""),
+        ("чат: ряд раздвигается рывком", С, "  if(ms)widen(rides())\n", ""),
+        ("чат: без движения ряд остался узким", С, "  widen(rides())\n  stopTones()\n", "  stopTones()\n"),
+        ("чат: ряд поехал не от прежнего места", С, "if(!seat.move)Object.assign(el.style,frame(left(seat.list,0)))\n  }\n }\n\n // ── окна", "}\n }\n\n // ── окна"),
+        ("чат: ряд едет в другую сторону", С, "from:isUp?flank:-flank", "from:isUp?-flank:flank"),
+        ("чат: кнопка «вниз» осталась на месте", С, "[room.querySelector('.toBottom.show'),y=>({right:own(y)})]", "[null,y=>({right:own(y)})]"),
+        ("чат: в поиске едет не тот ряд", С, "room?.querySelector(':scope>.tsBottom')||room", "room"),
+        ("чат: отступы на ряду остались", С, "   for(const name in seat.frame(0))el.style[name]=''\n   old?.cancel()\n", "   old?.cancel()\n"),
         ("чат: подъём не назван", С, "  room.style.setProperty('--lifted',by/1e6)\n", ""),
         ("чат: короткая сразу, не дождавшись", С, "  if(!ms)settle()\n", "  if(ms>=0)settle()\n"),
         ("чат: высокая с опозданием", С, "if(press)late=setTimeout(leave);else leave()", "if(press)late=setTimeout(leave)"),
@@ -384,7 +430,7 @@ def порчи():
         ("чат: короткая переписка улетает", С, "  lay(0);part(way)\n", "  lay(0);part(1)\n"),
         ("чат едет под окном", С, "  main().classList.toggle('kbStay',!inChat(e.target))", "  main().classList.toggle('kbStay',false)"),
         ("чат: окно закрыли, а чат заперт", С, "  if(!high)main()?.classList.remove('kbStay')\n", ""),
-        ("чат: вверх цвет пузырей перескочил", С, "  if(h&&ms&&rides())flowTones(feed(),0,(h-inset())*share,ms)\n", ""),
+        ("чат: вверх цвет пузырей перескочил", С, "  if(h&&ms&&rides())flowTones(feed(),0,(h-base())*share,ms)\n", ""),
         ("чат: вниз цвет пузырей перескочил", С, "  if(by)flowTones(feed(),by*share,0,400)\n", ""),
         ("чат: клавиатура встала, а цвет ещё чужой", С, "  stopTones()\n  cover(high)\n", "  cover(high)\n"),
         ("чат: раздел закрыт, подписи остались", С, "   hostEl.toggleAttribute('data-rise',yes)\n", "   if(yes)hostEl.toggleAttribute('data-rise',true)\n"),

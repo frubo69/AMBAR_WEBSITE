@@ -42,6 +42,12 @@ final class KeyboardPace {
         return Ride(move: move, curve: (0...steps).map { animation.progress(Double($0) / Double(steps)) })
     }
 
+    /// Дальше её ведёт палец: о конце этой дороги не сообщать.
+    func stop() {
+        forget()
+        count += 1
+    }
+
     private var animation: CAAnimation? { point.layer.animation(forKey: "position") }
     /// Секунда, с которой клавиатура тронулась, если кадр уже ушёл на экран.
     var start: Double? { animation.flatMap { $0.beginTime > 0 ? $0.beginTime : nil } }
@@ -124,7 +130,7 @@ private extension CASpringAnimation {
     }
 }
 
-private extension CAMediaTimingFunction {
+extension CAMediaTimingFunction {
     func value(_ time: Double) -> Double {
         var first = [Float](repeating: 0, count: 2), second = first
         getControlPoint(at: 1, values: &first)

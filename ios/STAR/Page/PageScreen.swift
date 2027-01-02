@@ -29,9 +29,14 @@ final class PageScreen: UIViewController {
     private var meeting: Task<Void, Never>?
     /// Насколько страница сейчас короче экрана.
     private var cut: Double { -(bottom?.constant ?? 0) }
+    /// На сколько точек нижний ряд чата стоит ниже домашней черты с её отступом.
+    private var dip = 0.0
     /// Открыта «Связь»: она встаёт над клавиатурой сама, и веб-вью не сжимается.
     private(set) var isPageLifting = false {
-        didSet { web?.scrollView.hideEdges(isPageLifting) }
+        didSet {
+            web?.scrollView.hideEdges(isPageLifting)
+            touch.grip.isEnabled = isPageLifting
+        }
     }
     /// Страница знает слова `kb`: её можно сжимать, когда клавиатура уже стоит, а не по дороге.
     private var knowsKeyboard = false
@@ -42,8 +47,16 @@ final class PageScreen: UIViewController {
     private var isWarming = false
     private var isWhole: Bool { isPageLifting || isFormHolding }
     private lazy var pace = KeyboardPace(in: view)
-    private var low: KeyboardLift?
+    private var lastRide: KeyboardPace.Ride?
+    private(set) var low: KeyboardLift?
     private var passage: Passage?
+    private let touch = ChatTouch()
+    /// Клавиатура, пока её тянет палец и пока она после этого едет.
+    private var pulled: KeyboardPull?
+    /// Что о ней ещё не сказали странице. Новое слово отменяет прежнее.
+    private var late: (height: Double, ride: KeyboardPace.Ride?)?
+    private var words = 0
+    private var trip: Trip?
     private var told: TelegramRole.Measure?
     private var opened = 0, wishes = 0
     private weak var scanner: ScannerScreen?
@@ -54,7 +67,8 @@ final class PageScreen: UIViewController {
         didSet { if asksPhotos != oldValue { web?.uiDelegate = self } }       // что мы умеем, веб-вью спрашивает только здесь
     }
     /// Скрепка чата: где стоит и насколько поднят при этом низ чата, что было в поле, когда её нажали, цвета кнопки.
-    private var clip = (spot: CGRect.zero, level: 0.0, text: "", fill: UIColor?.none, ink: UIColor?.none)
+    private var clip = (spot: CGRect.zero, level: 0.0, text: "", fill: UIColor?.none, ink: UIColor?.none, isNaming: false)
+    private var papers = Papers()
     /// Снимок скрепки: страница свою уже убрала, а шторка ещё не поднялась.
     private var mark: UIView?
     /// Её шторка открыта или вот-вот откроется.
@@ -107,6 +121,10 @@ final class PageScreen: UIViewController {
         over.isUserInteractionEnabled = false
         curtain.onRetry = { [weak self] in self?.onRetry() }
         NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoves), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
+        touch.grip.isEnabled = false
+        touch.brink = { [weak self] in self?.brink(under: $0) }
+        touch.pull = { [weak self] in self?.pull(by: $0) }
+        touch.drop = { [weak self] in self?.letGo(isFalling: $0) }
     }
 
     override func viewDidLayoutSubviews() {
@@ -153,6 +171,7 @@ final class PageScreen: UIViewController {
             web.addGestureRecognizer(recorder.grip)
             self.recorder = recorder
         }
+        web.addGestureRecognizer(touch.grip)
         focus.isBarred = { [weak self] in self?.recorder.map { $0.step != .idle } ?? false }
         focus.rule(web)
         web.loadHTMLString("", baseURL: nil)
@@ -171,6 +190,7 @@ final class PageScreen: UIViewController {
         gallery?.close()
         recorder?.clear()
         recorder = nil
+        unpull()
         passage?.drop()
         passage = nil
         web?.stopLoading()
@@ -195,6 +215,7 @@ final class PageScreen: UIViewController {
         case "ready": reveal()
         case "haptic": haptics.play(data)
         case "share": documents.share(data, from: self)
+        case "bundle": documents.collect(data, from: self)
         case "pick": photosWanted(data["kind"].string == "photos")
         case "attach": attach(data)
         case "record": record(data)
@@ -203,11 +224,17 @@ final class PageScreen: UIViewController {
             if data["forms"].isTrue { return knowsKeyboard = true }
             if let under = data["under"].array { return paint(under.compactMap(\.double)) }
             if data["hold"] != .null { return hold(data["hold"].isTrue) }
+            dip = data["dip"].double ?? 0
             lift(data["own"].isTrue)
         case "typing": return typing(data["on"].isTrue)
         case "slide": return slide(data)
         case "keys": return focus.ask(for: web)
         case "rise": return low?.meet { [weak self] in self?.bridge?.push("rise", ["on": true]) } ?? ()
+        case "trip":
+            let speed = trip?.speed ?? 0
+            trip?.stop()
+            trip = data["y"].double.flatMap { end in low?.list.map { Trip($0, to: end, speed: speed) } }
+        case "grab": touch.seize()
         case "boot":
             recorder?.clear()
             passage?.drop()
@@ -291,17 +318,21 @@ final class PageScreen: UIViewController {
 
     // MARK: - скрепка
 
-    /// `open` — нажали, сейчас веб-вью попросит файлы; `place` — скрепка встала сюда; `close` — чат сменился.
+    /// `open` — нажали, сейчас веб-вью попросит файлы; `place` — скрепка встала сюда; `files` — что уже посылали;
+    /// `close` — чат сменился.
     private func attach(_ data: JSON) {
         let rect = data["rect"]
         let spot = CGRect(x: rect["x"].double ?? 0, y: rect["y"].double ?? 0, width: rect["w"].double ?? 0, height: rect["h"].double ?? 0)
         switch data["op"].string {
         case "open":
             photosWanted(true)
-            clip = (spot, low?.level ?? 0, data["text"].string ?? "", data["fill"].string.flatMap(UIColor.init(css:)), data["ink"].string.flatMap(UIColor.init(css:)))
+            clip = (spot, low?.level ?? 0, data["text"].string ?? "", data["fill"].string.flatMap(UIColor.init(css:)), data["ink"].string.flatMap(UIColor.init(css:)),
+                    data["names"].isTrue)
+            papers = Papers()
             isClipped = true
             stamp(spot)
         case "place": (clip.spot, clip.level) = (spot, low?.level ?? 0)
+        case "files": papers.take(data)
         case "close": gallery?.close()
         default: break
         }
@@ -364,10 +395,22 @@ final class PageScreen: UIViewController {
         clip.fill = self.clip.fill ?? clip.fill
         clip.ink = self.clip.ink ?? clip.ink
         clip.feel = { [haptics] in haptics.play($0, 1) }
-        gallery.attach(clip, over: top) { [weak self] files, text in
+        clip.papers = papers
+        let isNaming = self.clip.isNaming
+        gallery.attach(clip, over: top) { [weak self] parcel in
             self?.isClipped = false
-            self?.bridge?.push("attach", ["text": .string(text), "sent": .bool(files != nil)])
-            done(files)
+            var files = parcel.files
+            var words: Fields = ["text": .string(parcel.text), "sent": .bool(!parcel.isEmpty)]
+            if !parcel.again.isEmpty { words["again"] = .array(parcel.again.map(JSON.string)) }
+            if parcel.isPaper { words["docs"] = true }
+            if parcel.isBare { words["bare"] = true }
+            // Страница назовёт их сама. Прежняя этого не умеет — ей файлы как есть.
+            if isNaming, !files.isEmpty {
+                words["names"] = .array(files.map(Documents.about))
+                files = files.enumerated().map { Documents.bare($1, "\($0)") }
+            }
+            self?.bridge?.push("attach", .object(words))
+            done(files.isEmpty ? nil : files)
         }
         // Клавиатура уходит — низ чата опускается: где скрепка окажется, спросим, когда он встанет.
         for wait in [0.35, 0.8] {
@@ -425,6 +468,7 @@ final class PageScreen: UIViewController {
     private func follow(_ keyboard: Double, _ info: [AnyHashable: Any]) {
         guard keyboard != self.keyboard else { return }
         self.keyboard = keyboard
+        unpull()
         guard !isPageLifting, !knowsKeyboard else { return ride(info) }
         // Страница постарше: становится короче ровно по край клавиатуры и едет вместе с ней.
         let time = info[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0
@@ -438,7 +482,21 @@ final class PageScreen: UIViewController {
     /// клавиатура, сколько и по какой кривой; секунда, с которой она тронулась, — известна, только когда кадр ушёл на
     /// экран; доехала.
     private func ride(_ info: [AnyHashable: Any]) {
-        guard let bridge else { return }
+        guard bridge != nil else { return }
+        let ride = go(info)
+        // Уходит — из-под неё должно показаться готовое. Приходит — страница станет короче, когда та её накроет.
+        if !isWhole { shorten(by: min(cut, keyboard)) }
+        tell(keyboard, ride)
+        if ride == nil { arrived() }
+    }
+
+    private func tell(_ height: Double, _ ride: KeyboardPace.Ride?) {
+        bridge?.push("kb", ["h": .number(height), "ms": .number((ride?.move.duration ?? 0) * 1000),
+                            "curve": .array(ride?.curve.map { .number(($0 * 100_000).rounded() / 100_000) } ?? [])])
+    }
+
+    /// Низ чата едет к высоте клавиатуры. Страница узнает о ней отдельно.
+    private func go(_ info: [AnyHashable: Any]) -> KeyboardPace.Ride? {
         let ride = pace.ride(info) { [weak self] start in
             let clock = Date().timeIntervalSince1970 - CACurrentMediaTime()
             self?.low?.started(at: start)
@@ -447,21 +505,101 @@ final class PageScreen: UIViewController {
             self?.arrived()
         }
         isKeyboardStill = false
-        // Без клавиатуры низ чата стоит над домашней чертой — от этого места и поднимаем. Форма поднимается от края экрана.
+        // Чат поднимаем от его места в покое, форму — от края экрана.
         let level = low?.level ?? 0
-        low?.move(to: isPageLifting ? max(0, keyboard - view.safeAreaInsets.bottom) : keyboard, with: ride?.move)
+        low?.move(to: isPageLifting ? max(0, keyboard - floor) : keyboard, with: ride?.move)
         if let low, low.level != level { recorder?.ride(by: low.level - level, ride == nil ? [] : Array(low.rides.suffix(1))) }
-        // Уходит — из-под неё должно показаться готовое. Приходит — страница станет короче, когда та её накроет.
-        if !isWhole { shorten(by: min(cut, keyboard)) }
-        bridge.push("kb", ["h": .number(keyboard), "ms": .number((ride?.move.duration ?? 0) * 1000),
-                           "curve": .array(ride?.curve.map { .number(($0 * 100_000).rounded() / 100_000) } ?? [])])
-        if ride == nil { arrived() }
+        if ride != nil { lastRide = ride }
+        return ride
     }
+
+    /// Где у чата низ без клавиатуры: над домашней чертой или ниже неё, если страница так сказала.
+    private var floor: Double { max(0, view.safeAreaInsets.bottom - dip) }
 
     private func arrived() {
         isKeyboardStill = true
         if !isWhole { shorten(by: keyboard) }
+        tellLate()
         bridge?.push("kb", ["still": true])
+        sink()
+    }
+
+    // MARK: - клавиатуру тянут
+
+    private func brink(under list: UIScrollView) -> Double? {
+        guard isPageLifting, keyboard > 0, isKeyboardStill || pulled != nil, !isClipped, !focus.isBarred() else { return nil }
+        return low?.brink(under: list.layer)
+    }
+
+    private func pull(by way: Double) {
+        guard keyboard > 0 else { return }
+        if pulled == nil {
+            // Не нашли, что тянуть, — уйдёт сама.
+            guard let keys = Passage.keyboard(in: view.window?.windowScene)?.layer else {
+                touch.stop()
+                return hideKeyboard()
+            }
+            pulled = KeyboardPull(keys)
+        }
+        if pulled?.isHeld == false {
+            pace.stop()
+            isKeyboardStill = true
+            // Страница встаёт во весь рост сразу: переписке под уходящим полем нужно место сверху.
+            tellLater(0, lastRide)
+        }
+        pulled?.follow(min(way, keyboard))
+        low?.follow(max(0, keyboard - way - floor))
+    }
+
+    private func letGo(isFalling: Bool) {
+        guard let pulled else { return }
+        let height = keyboard, isGone = isFalling && pulled.way > 0 || height - pulled.way < 60
+        if isGone { keyboard = 0 }
+        let ride = go([UIResponder.keyboardAnimationDurationUserInfoKey: 0.3832, UIResponder.keyboardAnimationCurveUserInfoKey: UInt(7)])
+        pulled.move(to: isGone ? height : 0, with: ride?.move)
+        if !isGone { tellLater(height, ride) }
+        if ride == nil { arrived() }
+    }
+
+    /// Доехала.
+    private func sink() {
+        guard let pulled else { return }
+        self.pulled = nil
+        guard keyboard == 0 else { return pulled.free() }
+        pulled.hide(view) { [weak self] in self?.letField() }
+    }
+
+    /// Клавиатуру спрятали мы, а не страница: для неё поле всё ещё в фокусе, и следующего касания она бы не заметила.
+    private func letField() {
+        guard keyboard == 0, let web else { return }
+        web.callAsyncJavaScript(Self.letting, in: nil, in: .page) { _ in }
+    }
+
+    private static let letting = """
+        if (document.hasFocus()) return
+        let field = document.activeElement
+        while (field?.shadowRoot?.activeElement) field = field.shadowRoot.activeElement
+        field?.blur()
+        """
+
+    /// Клавиатура поехала сама или больше не нужна: палец её отпускает.
+    private func unpull() {
+        pulled?.free()
+        (pulled, late) = (nil, nil)
+        touch.stop()
+    }
+
+    /// О прокрутке веб-вью рассказывает странице с опозданием: новую раскладку она считает, когда уже знает, где лента встала.
+    private func tellLater(_ height: Double, _ ride: KeyboardPace.Ride?) {
+        late = (height, ride)
+        words += 1
+        web?.callAsyncJavaScript("", in: nil, in: .page) { [weak self, words] _ in if words == self?.words { self?.tellLate() } }
+    }
+
+    private func tellLate() {
+        guard let late else { return }
+        self.late = nil
+        tell(late.height, late.height > 0 && isKeyboardStill ? nil : late.ride)
     }
 
     /// Поле отпустили — клавиатура сейчас уйдёт. Пока она закрывает низ, страница успеет встать во весь рост.
@@ -503,7 +641,11 @@ final class PageScreen: UIViewController {
         guard isLifting != isPageLifting else { return }
         isPageLifting = isLifting
         // «Связь» закрывают — поле она уже отпустила, клавиатура уходит сама: сжимать страницу на это время незачем.
-        guard isLifting else { low?.drop(); return }
+        guard isLifting else {
+            unpull()
+            low?.drop()
+            return
+        }
         guard keyboard > 0 else { return }
         shorten(by: 0)
         ride([:])
@@ -562,10 +704,13 @@ extension PageScreen: RecorderHost {
 
     private func seat(_ data: JSON) -> Seat {
         var seat = Seat(key: place(data["key"]), field: place(data["field"]), clip: place(data["clip"]))
+        seat.high = data["high"].double
         if let name = data["quote"]["name"].string {
             var quote = Quote(name: name, text: data["quote"]["text"].string ?? "")
             quote.tint = data["quote"]["tint"].string.flatMap(UIColor.init(css:)) ?? quote.tint
             quote.ink = data["quote"]["ink"].string.flatMap(UIColor.init(css:)) ?? quote.ink
+            quote.shot = data["quote"]["shot"].string.flatMap { Data(base64Encoded: String($0.drop { $0 != "," }.dropFirst())) }.flatMap(UIImage.init)
+            quote.isRound = data["quote"]["round"].isTrue
             seat.quote = quote
         }
         seat.accent = data["accent"].string.flatMap(UIColor.init(css:)) ?? seat.accent

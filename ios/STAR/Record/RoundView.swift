@@ -32,9 +32,8 @@ final class RoundView: UIView {
         self.shot = shot
         fog = UIVisualEffectView(effect: UIBlurEffect(style: isDay ? .light : .dark))
         var flip: () -> Void = {}, light: () -> Void = {}
-        let look = UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)
-        self.flip = RoundKey(UIImage(systemName: "arrow.triangle.2.circlepath.camera", withConfiguration: look), side: 40, label: "Другая камера") { flip() }
-        self.light = RoundKey(UIImage(systemName: "bolt.slash", withConfiguration: look), side: 40, label: "Вспышка") { light() }
+        self.flip = RoundKey(Mark.flip, side: 40, label: "Другая камера") { flip() }
+        self.light = RoundKey(Mark.dark, side: 40, label: "Вспышка") { light() }
         super.init(frame: .zero)
         flip = { [weak self] in self?.turn() }
         light = { [weak self] in self?.toggleLight() }
@@ -171,7 +170,7 @@ final class RoundView: UIView {
     private func toggleLight() {
         isLit.toggle()
         onFeel(.light)
-        light.swap(UIImage(systemName: isLit ? "bolt.fill" : "bolt.slash", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)))
+        light.swap(isLit ? Mark.lit : Mark.dark)
         guard eye.isFront else { return eye.light(isLit) }
         glow.fade(isLit ? 1 : 0, 0.2)
         screen(isLit)
@@ -194,7 +193,7 @@ final class RoundView: UIView {
         eye.light(false)
         glow.fade(0, 0.2)
         screen(false)
-        light.swap(UIImage(systemName: "bolt.slash", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)))
+        light.swap(Mark.dark)
     }
 
     /// Держали пальцы дольше полусекунды — отпустили, и картинка вернулась сама.

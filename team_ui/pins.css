@@ -1,0 +1,76 @@
+/* ── закреплённые сообщения (team_ui/pins.js) ──
+   Места и размеры — телеграма на айфоне: плашка 50 высотой в 10 под кнопками шапки, переписка начинается в 4 под ней. */
+#amt#amt .pinBar{position:relative;display:block;height:50px;min-height:0;margin:0 clamp(10px,3.8cqw,16px) -4px;border-radius:25px;color:var(--tInk,#fff)}
+#amt#amt .pinBar[hidden],#amt#amt .tsActive>.pinBar{display:none}
+#amt#amt#amt .pinBar.pinOut{position:absolute;margin:0;pointer-events:none}
+#amt#amt .pinBar::before{transition:background-color .2s,transform .2s}
+#amt#amt .pinBar:active::before{transform:scale(1.013,1.05)}
+#amt#amt .pinBar button{background:none;color:inherit;transform:none}
+#amt#amt .pinJump{position:absolute;inset:0 18px 0 0;display:block;min-height:0;padding:0;border-radius:25px;text-align:left}
+#amt#amt .pinJump:active{opacity:1}
+/* Подпись под пальцем меняется с каждым нажатием, а касание, начатое на убранном слове, айфон выбрасывает: берёт его кнопка. */
+#amt .pinJump *{pointer-events:none}
+/* Полоска: сами отрезки вполсилы, нужный — во всю; у краёв плашки она тает. */
+#amt .pinMarks{position:absolute;left:18px;top:0;width:2px;height:50px;overflow:hidden;-webkit-mask-image:linear-gradient(#0000,#000 7px,#000 43px,#0000);mask-image:linear-gradient(#0000,#000 7px,#000 43px,#0000)}
+#amt .pinMarks>span{position:absolute;inset:0}
+#amt#amt .pinMarks i{position:absolute;left:0;top:0;width:2px;height:8px;border-radius:1px;background:currentColor;opacity:.5;transition:transform .2s cubic-bezier(.42,0,.58,1),height .2s cubic-bezier(.42,0,.58,1)}
+#amt#amt .pinMarks .pinNow{opacity:1}
+#amt .pinPic{position:absolute;left:27px;top:7px;width:36px;height:36px;border-radius:8px;overflow:hidden;background:#8080802e;opacity:0;transform:scale(.1);transition:opacity .2s ease-in-out,transform .2s ease-in-out}
+#amt .pinPic canvas{position:absolute;inset:0;width:100%;height:100%}
+#amt .hasPic .pinPic{opacity:1;transform:none}
+#amt .pinWords{position:absolute;left:28px;right:14px;top:0;bottom:0;font-size:15px;line-height:17px;letter-spacing:normal;transition:transform .2s cubic-bezier(.42,0,.58,1)}
+#amt .hasPic .pinWords{right:58px;transform:translateX(44px)}
+#amt .pinTitle{position:absolute;left:0;right:0;top:6px;height:17px;display:flex;font-weight:500;white-space:nowrap}
+#amt .pinTitle>span:first-child{overflow:hidden;text-overflow:ellipsis}
+#amt .pinNum{flex:none}
+#amt .pinNum.pinOut{position:absolute}
+#amt .pinNum>span{position:relative;display:inline-block}
+#amt#amt .pinNum i{display:inline-block;width:auto;height:auto;border-radius:0;background:none;font-style:normal;font-variant-numeric:tabular-nums}
+#amt#amt .pinNum i.pinOut{position:absolute;left:0;top:0}
+#amt .pinLine{position:absolute;left:0;right:10px;top:25px;height:17px}
+#amt .pinLine>span{position:absolute;inset:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#amt .pinLine>.dim{color:#ffffff80}
+#amt .room[data-wallpaper$="-day"] .pinLine>.dim{color:#20202099}
+/* Нажали — гаснут только слова и полоска, снимок и кнопка нет. */
+#amt :is(.pinMarks,.pinTitle,.pinLine){transition:opacity .2s}
+#amt .pinJump:active :is(.pinMarks,.pinTitle,.pinLine){opacity:.4;transition:none}
+#amt#amt .pinEnd{position:absolute;right:10px;top:5px;width:40px;height:40px;min-width:0;min-height:0;padding:0;border-radius:50%}
+#amt#amt .pinEnd:active{opacity:.4}
+#amt .pinEnd svg{position:absolute;fill:none;stroke:currentColor;stroke-width:1.33;stroke-linecap:round;stroke-linejoin:round;transition:opacity .2s ease-in-out,transform .2s ease-in-out}
+#amt .pinAll{left:8px;top:8px;width:24px;height:24px}
+#amt .pinCross{left:17px;top:14px;width:12px;height:12px;overflow:visible}
+#amt .pinWait{left:15px;top:10px;width:22px;height:22px}
+#amt .single .pinAll,#amt .pinBar:not(.single) .pinCross{opacity:0;transform:scale(.01)}
+#amt .finding :is(.pinAll,.pinCross),#amt .pinBar:not(.finding) .pinWait{opacity:0;transform:scale(.1)}
+#amt .pinEnd .pinWait{stroke-width:2}
+#amt .finding .pinWait path{transform-origin:11px 11px;animation:pinSpin 1s linear infinite}
+@keyframes pinSpin{to{transform:rotate(1turn)}}
+@container amteam (max-height:470px){#amt#amt .pinBar{margin-block:0 -4px}}
+/* Подсветка: второй пузырь между заливкой и словами. Хвостик у пузыря — отдельный, и у неё он свой. */
+#amt .bub:has(>.glow){isolation:isolate}
+#amt .glow{position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--blue);opacity:0;pointer-events:none}
+#amt .self .glow{background:#fff}
+#amt .glowTail{display:none;inset:auto auto 0 -6px;z-index:auto;width:16px;height:17px;border-radius:0;clip-path:path("M16 5 L6 0 Q6.5 12 0 17 Q10 17 16 11Z")}
+#amt .line.tail>.bub:not(.photoOnly,.moodOut)>.glowTail{display:block}
+#amt .self .glowTail{left:auto;right:-6px;transform:scaleX(-1)}
+#amt .veil{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+/* Все закреплённые: карточка — общая (tall.css). */
+#amt#amt .pinFeed{position:absolute;inset:0;display:flex;flex-direction:column;padding:76px 14px calc(72px + var(--nav-bottom));overscroll-behavior:contain}
+#amt .pinFeed>*{flex:none}
+#amt .pinFeed>:first-child{margin-top:auto}
+#amt#amt .pinFeed .line{cursor:pointer}
+#amt#amt .pinFeed .bub{max-width:calc(100% - 38px);touch-action:pan-y}
+#amt .pinFeed .bub :is(button,input){pointer-events:none}
+#amt#amt .pinFeed .pinGo{position:absolute;left:calc(100% + 8px);bottom:1px;width:30px;height:30px;min-width:0;min-height:0;padding:0;border-radius:50%;background:#00000080;color:#fff;pointer-events:auto}
+#amt#amt .pinFeed .self .pinGo{left:auto;right:calc(100% + 8px)}
+/* У кружка сбоку стоят подписи: стрелка — на правом краю самого круга. */
+#amt#amt .pinFeed .orb .pinGo{left:calc(100% - 7px);right:auto;bottom:24px;z-index:3}
+#amt#amt .pinFeed .self .orb .pinGo{left:auto;right:-6px}
+#amt#amt .pinCard[data-wallpaper$="-day"] .pinGo{background:#4d55684d}
+#amt#amt .pinGo:active{opacity:.4}
+#amt .pinGo svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#amt .pinEdge{position:absolute;left:0;right:0;top:0;height:104px;pointer-events:none;background:linear-gradient(to top,rgb(var(--edge)/0),rgb(var(--edge)/.09) 24px,rgb(var(--edge)/.3) 42px,rgb(var(--edge)/.64) 64px,rgb(var(--edge)/.75) 84px)}
+#amt .pinEdge.low{top:auto;bottom:0;height:calc(80px + var(--nav-bottom));transform:scaleY(-1)}
+#amt .pinCard h2{color:var(--tInk,#fff)}
+#amt .pinFoot{position:absolute;left:0;right:0;bottom:calc(var(--nav-bottom) + 8px);z-index:1;display:flex;justify-content:center}
+#amt#amt .pinFoot>button{min-width:165px;min-height:40px;padding:0 16px;border-radius:20px;color:var(--tInk,#fff);font-size:17px;font-weight:500}

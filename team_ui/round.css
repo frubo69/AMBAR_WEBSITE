@@ -1,0 +1,112 @@
+/* AMBAR · кружок (round.js): в ленте, на весь экран, маленький в углу и с раскрытой расшифровкой. Размеры — телеграма на айфоне,
+   сняты с записи экрана. orb — кружок сам по себе, без пузыря; told — раскрыт текст, вид как у голосового (voice.css). */
+#amt .bub.orb{--w:min(240px,62cqw,48cqh);width:var(--w);max-width:none;min-width:0;padding:0;border-radius:0;background:none;box-shadow:none}
+#amt .bub.orb.isLive{--w:min(404px,100cqw - 20px,100cqh - 220px);margin-inline:-4px}
+#amt .line.isGroup:not(.self)>.bub.orb.isLive{margin-left:-38px}
+#amt .line>.miniav{transition:translate .3s ease-in-out}
+#amt .line.roundLive>.miniav{translate:-100px 0}
+#amt .feed>.line:has(>:is(.orb,.told)){margin-top:8px}
+#amt .orb>.roundFrame{position:relative;width:100%;aspect-ratio:1}
+
+/* Круг на точку шире картинки: ободок цвета пузыря. */
+#amt .roundNote{
+ position:absolute;left:0;top:0;z-index:1;display:block;width:100%;height:100%;min-height:0;padding:0;border-radius:50%;
+ background:var(--tBubble,#262930);color:#fff;touch-action:pan-y;transition:none
+}
+#amt .self .roundNote{background:var(--outgoing,#316abe)}
+#amt#amt .roundNote:active{transform:none;opacity:1}
+#amt .told .roundNote{width:44px;height:44px}
+#amt .roundNote>*{pointer-events:none}
+#amt .roundNote>:is(video,canvas,img,.roundView),#amt .pinFeed .roundNote>video{
+ position:absolute;inset:1px;display:block;width:calc(100% - 2px);height:calc(100% - 2px);border-radius:50%;object-fit:cover
+}
+#amt :is(.roundView,.roundMini)>canvas{position:absolute;inset:0;display:block;width:100%;height:100%;border-radius:50%}
+#amt .roundNote>.roundView>canvas+canvas{inset:-1px;width:calc(100% + 2px);height:calc(100% + 2px)}
+#amt .roundView:not(.isDrawn){opacity:0}
+#amt .roundHush{
+ position:absolute;left:calc(50% - 12px);bottom:8px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#0000004d;
+ transition:opacity .15s,scale .15s
+}
+#amt .roundHush svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+#amt .roundHush path:first-child{fill:currentColor;stroke:none}
+#amt .isLive .roundHush{opacity:0;scale:.4}
+#amt .told .roundHush{opacity:0;transition:none}
+#amt .glyph.roundGo{left:calc(50% - 22px);top:calc(50% - 22px);inset-inline-end:auto;bottom:auto;border-radius:0;background:#fff;clip-path:var(--mark-go);opacity:0}
+#amt [data-key=pause]>.glyph.roundGo{clip-path:var(--mark-rest)}
+#amt .told .glyph.roundGo{opacity:1}
+#amt .orb>.roundFrame>.rail{display:none}
+#amt .roundSeek{position:absolute;left:50%;top:50%;width:1px;height:1px;margin:0;opacity:0;pointer-events:none;visibility:hidden}
+#amt .isLive .roundSeek{visibility:visible}
+#amt .roundSeek:focus-visible+.roundDial{outline:2px solid var(--blue);outline-offset:3px}
+/* Мотают по кольцу: середина круга остаётся кнопкой. */
+#amt .roundDial{
+ position:absolute;inset:0;z-index:2;border-radius:50%;pointer-events:none;touch-action:none;
+ clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,20% 20%,80% 20%,80% 80%,20% 80%,20% 20%)
+}
+#amt .orb.isLive.isPaused .roundDial{pointer-events:auto;cursor:pointer}
+
+/* Подписи стоят рядом с кругом, на своих плашках: длительность — с внутренней стороны, время — с наружной. */
+#amt .orb>.roundFrame>small,#amt#amt .orb>time{
+ position:absolute;z-index:2;bottom:0;display:flex;align-items:center;height:18px;margin:0;padding:0 5px;font-size:12px;line-height:18px;letter-spacing:0;
+ font-variant-numeric:tabular-nums;white-space:nowrap;color:#fff;pointer-events:none;isolation:isolate
+}
+#amt .orb>.roundFrame>small{right:calc(100% + 7px)}
+#amt .line:not(.self) .orb>.roundFrame>small{right:calc(50% + 55px)}
+#amt .line .orb.isLive>.roundFrame>small{right:calc(50% + 81px)}
+#amt#amt .orb>time{left:calc(50% + 55px);float:none}
+#amt#amt .line:not(.self) .orb>time{left:calc(100% + 7px)}
+#amt#amt .line .orb.isLive>time{left:calc(50% + 80px)}
+#amt :is(.orb,.told)>.roundFrame>small::before,#amt#amt :is(.orb,.told)>time::before{
+ content:"";position:absolute;inset:0;z-index:-1;border-radius:9px;background:#0000004d;transition:opacity .15s
+}
+#amt .told>.roundFrame>small::before,#amt#amt .told>time::before{opacity:0}
+#amt .told>.roundFrame>small,#amt .told>time{isolation:isolate}
+#amt .orb.isFresh>.roundFrame>small{padding-right:15px}
+#amt .orb.isFresh>.roundFrame>small::after{left:auto;right:7px;top:7px;background:#fff}
+#amt .orb .roundLetters{top:auto;bottom:0;left:0;right:auto;z-index:2;background:#0000004d;color:#fff}
+#amt .line:not(.self) .orb .roundLetters{left:auto;right:0}
+#amt .line .orb.isLive .roundLetters{left:calc(50% - 74px);right:auto;opacity:0;visibility:hidden;transition:opacity .2s,visibility 0s .2s}
+#amt .line:not(.self) .orb.isLive .roundLetters{left:calc(50% + 43px)}
+
+/* Ответ и «Переслано» — сбоку, в пустой половине строки. */
+#amt .orb>.author{display:none}
+#amt#amt#amt .orb>:is(.quote,.forwarded){
+ position:absolute;top:8px;right:calc(100% + 4px);z-index:1;width:max-content;max-width:min(170px,100cqw - 28px - var(--w) - 4px);margin:0;
+ background:#0000004d;color:#fff;transition:opacity .2s
+}
+#amt#amt#amt .orb>.quote strong{color:#fff}
+#amt#amt#amt .orb>.quote::before{background:#fff}
+#amt#amt#amt .orb>.forwarded{padding:4px 9px;border-radius:12px}
+#amt#amt#amt .orb>.forwarded+.quote{top:38px}
+#amt#amt#amt .line:not(.self) .orb>:is(.quote,.forwarded){right:auto;left:calc(100% + 6px)}
+#amt#amt#amt .orb.isLive>:is(.quote,.forwarded){opacity:0;pointer-events:none}
+/* Поиск нашёл слово в свёрнутой расшифровке: текст под кругом, на своей плашке. */
+#amt .orb>:is(.words,.tsExtra){display:block;width:fit-content;max-width:100%;margin-top:6px;padding:5px 10px 6px;border-radius:14px;background:var(--tBubble,#282634);color:var(--tInk,#fff)}
+#amt .self>.orb>:is(.words,.tsExtra){padding-bottom:20px;background:var(--outgoing,#316abe);color:#fff}
+
+/* Круг вытягивается в пузырь (round.js, skinRide). */
+#amt .orbSkin{position:absolute;left:0;top:0;z-index:-1;width:0;height:0;pointer-events:none}
+#amt .orbSkin>i{position:absolute;left:0;top:0;display:block;background:currentColor;transform-origin:0 0}
+/* Оттенок по месту только что начавшийся WebKit ставит и поверх !important — на время превращения его нет. */
+#amt#amt#amt .bub.orbing{animation:none!important}
+#amt#amt#amt .bub.orbing::before{opacity:0}
+#amt .orbing>.railAway{--wave:#fff}
+
+/* Маленький — поверх всего, в углу. */
+#amt>.roundMini{
+ position:absolute;z-index:15;display:block;width:150px;height:150px;border-radius:50%;background:#000;box-shadow:0 1px 5px #0006;touch-action:none;cursor:pointer;
+ -webkit-user-select:none;user-select:none
+}
+@media(max-width:320px){#amt>.roundMini{width:120px;height:120px}}
+#amt>.roundMini[data-x=left]{left:4px}
+#amt>.roundMini[data-x=right]{right:4px}
+#amt>.roundMini[data-y=top]{top:calc(var(--team-top,0px) + 38.7px)}
+#amt>.roundMini[data-y=bottom]{bottom:calc(var(--team-bottom,0px) + 39.3px)}
+.tmBox.kbOver #amt>.roundMini[data-y=bottom]{bottom:calc(var(--kb,0px) + 52px)}
+#amt>.roundFilm{position:absolute;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+@media(prefers-reduced-motion:no-preference){
+ @supports(animation-timeline:view()){
+  #amt [data-wallpaper] .line:not(.blink) .roundNote{animation:amtInTint linear both;animation-timeline:view(block 0px var(--send-space,0px))}
+  #amt [data-wallpaper] .line.self:not(.blink) .roundNote{animation-name:amtOutTint}
+ }
+}

@@ -1,13 +1,16 @@
 import UIKit
 
-/// Ответ на сообщение: кому и что.
+/// Ответ на сообщение: кому, что и снимок оттуда. У видеосообщения он круглый.
 struct Quote {
-    var name = "", text = "", tint = UIColor(rgb: 0x7DB2FF), ink = UIColor.label
+    var name = "", text = "", tint = UIColor(rgb: 0x609CFF), ink = UIColor.label
+    var shot: UIImage?, isRound = false
 }
 
 /// Где на экране кнопка записи, поле и скрепка, что написано в поле и какого всё цвета.
 struct Seat {
     var key = CGRect.zero, field = CGRect.zero, clip = CGRect.zero
+    /// Высота нижней строки поля. Страница постарше её не называет: там она с кнопку.
+    var high: Double?
     /// Ответ на сообщение остаётся виден и при записи.
     var quote: Quote?
     var accent = UIColor(rgb: 0x774AEA), line = UIColor(rgb: 0x609CFF)
@@ -16,7 +19,10 @@ struct Seat {
     var top = 0.0, keyboard = 0.0
 
     /// Нижний ряд поля: над ним может стоять ответ.
-    var row: CGRect { CGRect(x: field.minX, y: field.maxY - key.height, width: field.width, height: key.height) }
+    var row: CGRect {
+        let high = high ?? key.height
+        return CGRect(x: field.minX, y: field.maxY - high, width: field.width, height: high)
+    }
     /// Полоса записи — от скрепки до конца поля.
     var bar: CGRect { CGRect(x: clip.minX, y: field.minY, width: field.maxX - clip.minX, height: field.height) }
     /// Полоса прослушивания — от начала поля до конца кнопки: на месте скрепки стоит корзина.
@@ -80,10 +86,10 @@ final class RecordBar: UIView {
     func seat(_ seat: Seat) {
         self.seat = seat
         let row = seat.row
-        quote.show(seat.quote, line: seat.line)
+        quote.show(seat.quote)
         let middle = row.midY - seat.field.minY
-        dot.position = CGPoint(x: 24, y: middle)
-        time.frame = CGRect(x: 55, y: middle - 11, width: 90, height: 22)
+        dot.position = CGPoint(x: 21, y: middle)
+        time.frame = CGRect(x: 52, y: middle - 11, width: 90, height: 22)
         let wide = words.bounds.width + 14, high = 22.0
         hint.bounds = CGRect(x: 0, y: 0, width: wide, height: high)
         hint.center = CGPoint(x: bounds.midX, y: row.midY)
@@ -96,11 +102,10 @@ final class RecordBar: UIView {
         traitCollection.performAsCurrent { arrow.strokeColor = UIColor.label.cgColor }
     }
 
-    /// Пластина встаёт сюда. Ответ держится её левого края, крестик — правого. Дорожка прослушивания выше строки текста, и
-    /// ответ над ней поднимается, чтобы не прилипнуть.
+    /// Пластина встаёт сюда. Ответ держится её левого края, крестик — правого.
     func span(_ place: CGRect) {
         pane.frame = place
-        quote.frame = CGRect(x: 0, y: place == seat.strip ? -7 : 0, width: place.width, height: max(0, place.height - seat.key.height))
+        quote.frame = CGRect(x: 0, y: 0, width: place.width, height: max(0, place.height - seat.row.height))
         quote.layoutIfNeeded()
     }
 
@@ -205,24 +210,24 @@ final class RecordBar: UIView {
 /// Ответ на сообщение над записью: так же, как его рисует страница.
 final class QuoteView: UIView {
     let close = UIButton()
-    private let line = UIView(), name = UILabel(), text = UILabel(), disc = UIView()
-    private static let cross = Mark.line(17, 1.42) { path in
-        path.move(to: CGPoint(x: 4.25, y: 4.25)); path.addLine(to: CGPoint(x: 12.75, y: 12.75))
-        path.move(to: CGPoint(x: 12.75, y: 4.25)); path.addLine(to: CGPoint(x: 4.25, y: 12.75))
+    private let line = UIView(), shot = UIImageView(), name = UILabel(), text = UILabel()
+    private static let cross = Mark.line(12, 2) { path in
+        path.move(to: CGPoint(x: 1, y: 1)); path.addLine(to: CGPoint(x: 11, y: 11))
+        path.move(to: CGPoint(x: 11, y: 1)); path.addLine(to: CGPoint(x: 1, y: 11))
     }
 
     init() {
         super.init(frame: .zero)
-        line.layer.cornerRadius = 1.5
-        name.font = .systemFont(ofSize: 13.6, weight: .bold)
-        text.font = .systemFont(ofSize: 13.6)
-        disc.layer.cornerRadius = 12
-        disc.backgroundColor = UIColor(white: 1, alpha: 0.07)
-        disc.isUserInteractionEnabled = false
+        line.layer.cornerRadius = 1
+        shot.contentMode = .scaleAspectFill
+        shot.clipsToBounds = true
+        name.font = .systemFont(ofSize: 14, weight: .medium)
+        text.font = .systemFont(ofSize: 14)
         alpha = 0
         close.setImage(Self.cross, for: .normal)
+        close.tintColor = .label.withAlphaComponent(0.5)
         close.accessibilityLabel = "Отменить ответ"
-        [line, name, text, disc, close].forEach(addSubview)
+        [line, shot, name, text, close].forEach(addSubview)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -231,25 +236,28 @@ final class QuoteView: UIView {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { alpha > 0 && close.frame.contains(point) ? close : nil }
 
     /// Ответ убрали — цитата гаснет, пока полоса опускается.
-    func show(_ quote: Quote?, line color: UIColor) {
+    func show(_ quote: Quote?) {
         guard let quote else {
             guard alpha > 0 else { return }
             return UIView.animate(withDuration: 0.15, delay: 0, options: [.overrideInheritedDuration, .overrideInheritedCurve]) { self.alpha = 0 }
         }
         alpha = 1
-        name.attributedText = NSAttributedString(string: quote.name, attributes: [.kern: -0.13, .foregroundColor: quote.tint])
-        text.attributedText = NSAttributedString(string: quote.text, attributes: [.kern: -0.13, .foregroundColor: quote.ink])
-        line.backgroundColor = color
-        close.tintColor = quote.ink
+        (name.text, name.textColor) = (quote.name, quote.tint)
+        (text.text, text.textColor) = (quote.text, quote.ink)
+        line.backgroundColor = quote.tint
+        shot.image = quote.shot
+        shot.layer.cornerRadius = quote.isRound ? 17.5 : 2
+        setNeedsLayout()
     }
 
+    /// Размеры плашки — те же, что у страницы над полем (team_ui/ref.css): полоса вырастает из него, и слова не должны сдвинуться.
     override func layoutSubviews() {
         super.layoutSubviews()
-        let wide = max(0, bounds.width - 24 - 52)
-        line.frame = CGRect(x: 14, y: 16, width: 3, height: 36)
-        name.frame = CGRect(x: 24, y: 15.2, width: wide, height: 18.3)
-        text.frame = CGRect(x: 24, y: 34.5, width: wide, height: 18.3)
-        close.frame = CGRect(x: bounds.width - 51, y: 12, width: 44, height: 44)
-        disc.frame = close.frame.insetBy(dx: 10, dy: 10)
+        let left = shot.image == nil ? 22.0 : 66, wide = max(0, bounds.width - 44 - left)
+        line.frame = CGRect(x: 12, y: 8, width: 2, height: 38)
+        shot.frame = CGRect(x: 21, y: 9, width: 35, height: 35)
+        name.frame = CGRect(x: left, y: 10, width: wide, height: 17)
+        text.frame = CGRect(x: left, y: 28, width: wide, height: 17)
+        close.frame = CGRect(x: bounds.width - 44, y: 4, width: 44, height: 44)
     }
 }

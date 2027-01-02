@@ -39,7 +39,7 @@ final class PhotoView: UIView {
     private let back = UIView(), veil = UIView(), shade = Shade()
     private let flow = UICollectionViewFlowLayout()
     private lazy var pages = UICollectionView(frame: .zero, collectionViewLayout: flow)
-    private let tick = Tick(32.6), note = NoteField(), tools = Glass.pane()
+    private let tick = Tick(32.6), note = NoteField(.photo), tools = Glass.pane()
     private lazy var leaveKey = Glass.key("chevron.left", 20, .medium, label: "Назад") { [weak self] in self?.close() }
     private lazy var writtenKey = Glass.key("checkmark", 18, .semibold, label: "Готово") { [weak self] in _ = self?.note.text.resignFirstResponder() }
     private var keys: [UIButton] = []

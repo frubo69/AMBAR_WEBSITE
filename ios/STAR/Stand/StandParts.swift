@@ -115,14 +115,14 @@ final class StandGallery: Gallery {
 
     /// На симуляторе шторка настоящая: медиатека у него своя, а вместо камеры — рисованная картинка. На маке — те же файлы
     /// по команде: в медиатеку мака не ходим.
-    func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping ([URL]?, String) -> Void) {
+    func attach(_ clip: Clip, over screen: UIViewController, _ done: @escaping (Parcel) -> Void) {
         asked.append("скрепка")
         #if targetEnvironment(simulator)
         if #available(iOS 18.4, *), files.isEmpty {
             return own.attach(clip, over: screen, done)
         }
         #endif
-        open(many: true, over: screen) { done($0, clip.text) }
+        open(many: true, over: screen) { done(Parcel(text: clip.text, files: $0 ?? [])) }
     }
 
     private var sheet: (any Gallery)?

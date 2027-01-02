@@ -401,10 +401,13 @@ function стол(м, {слой = 'overlay small', окно = 'panel', спря�
   out['меню над клавиатурой'] = o; });
 
 // ── И. проезд по переписке ──
-// Лента, как на странице: строки друг под другом, сложенные места не занимают, над первой — отступ --road.
+// Лента, как на странице: строки друг под другом, сложенные места не занимают, над первой — место --road. Чем оно сделано,
+// говорит host.css. Поле больше самой ленты её раздувает: прокручивать остаётся меньше, и раскладка прижимает прокрутку.
 function переписка(м, {строк = 40, высота = 60, приложение = null, спокойно = false} = {}){
   const {Узел, body, LOG} = м, у = (tag, cls, o, ...дети) => { const e = new Узел(tag, cls, o); e.append(...дети); return e; }, лента = у('div', 'feed', {w: 400, h: 700}), room = у('main', 'room', {w: 400, h: 900}, лента); body.append(room);
-  поток(лента, () => 8 + (parseFloat(лента.style.getPropertyValue('--road')) || 0), () => 60); const добавить = (h = высота, ...внутри) => { const e = у('div', 'line', {h, w: 400}, у('div', 'bub', {h}, ...внутри)); лента.append(e); return e; }; for(let i = 0; i < строк; i++) добавить();
+  const сложенное = () => (Ч.место.поле || Ч.место.распорка) && parseFloat(лента.style.getPropertyValue('--road')) || 0; поток(лента, () => 8 + сложенное(), () => 60);
+  Object.defineProperty(лента, 'offsetHeight', {get: () => Ч.место.поле ? Math.max(700, 68 + сложенное()) : 700}); const ровное = лента.поток; лента.поток = el => { const конец = ровное(null) + 60 - лента.offsetHeight; if(лента._верх > конец) лента._верх = Math.max(0, конец); return ровное(el); };
+  const добавить = (h = высота, ...внутри) => { const e = у('div', 'line', {h, w: 400}, у('div', 'bub', {h}, ...внутри)); лента.append(e); return e; }; for(let i = 0; i < строк; i++) добавить();
   const т = vm.runInContext("(function(root,host,reduced,LOG,добавить){const $=(s,el=root)=>el.querySelector(s),$$=(s,el=root)=>Array.from(el.querySelectorAll(s));let destroyed=false,sendOrigin=null,fileDraft=null,reply=null,haul=null,nonce='',letterSerial=0;const id='a',presence={idle(){}},storage={delete(){}},room=()=>({}),remember=()=>{},renderRef=()=>{},fit=()=>{},haptic=()=>{},holdRow=()=>LOG.push(['поле ждёт']),rememberSend=()=>null,ship=()=>{},letterTo=()=>LOG.push(['письмо']),refreshList=()=>{},mailAll=()=>{},aimPins=()=>LOG.push(['закреп']),previewRound=(key,isSeen)=>LOG.push(['кружок',isSeen]);function paint(...a){if(isBusy($('.feed'),a[2]))return;LOG.push(['нарисовать']);добавить()}\n" + D.край + "\n" + D.отправить + "\n" + D.проезд + "\n;return {travel,endTrip,watchRoll,spotOf,paint,post,gap,get trip(){return trip}}})", м.ctx)(room, {rise: приложение && {ride: (...a) => { LOG.push(['приложению', a[0] === лента, ...a.slice(1)]); return приложение.берёт; }}}, () => спокойно, LOG, добавить);
   т.watchRoll(лента); const строки = лента.children, верх = e => круг(e.getBoundingClientRect().top), подТочкой = y => строки.find(e => { const b = e.getBoundingClientRect(); return b.height && b.top <= y && b.bottom > y; });
   // Едем по кадрам: где лента после каждого и когда встала.
@@ -593,7 +596,9 @@ def числа(п):
     return {"метка": число(л, r"matrix\.m31 \* ([\d_]+)"), "граница": число(л, r"isChat = code < (\d+)"), "откуда": число(л, r"from = matrix\.m43 \* ([\d_]+)"),
             "куда": число(л, r"to = matrix\.m32 \* ([\d_]+)"), "скорость": число(л, r"speed = \(matrix\.m33 - 1\) \* (\d+)"), "ноль": число(к, r"\(\(cell - 1\) \* (0x1p23)\)"),
             "шаг": число(к, r"way = Double\(size / (\d+) - 1\)"), "доли": число(к, r"way = Double\(size / \d+ - 1\) / (\d+)"), "путь": число(к, r"by = matrix\.m43 \* ([\de]+)"),
-            "ход": имена(л, "Pull"), "кривые": имена(к, "Curve"), "роли": имена(к, "Role")}
+            "ход": имена(л, "Pull"), "кривые": имена(к, "Curve"), "роли": имена(к, "Role"),
+            "место": {"поле": bool(re.search(r"\.room>\.feed\{[^}]*padding-top:[^;}]*--road", п["вид"])),
+                      "распорка": "#amt .room>.feed::after{content:\"\";order:-1;flex:none;height:var(--road,0px)}" in п["вид"]}}
 
 
 def исполнить(т):
@@ -1360,6 +1365,8 @@ def порчи():
         ("проезд: близкую цель страница проскакивает", Б, "Math.min(speed,limit)", "speed"),
         ("проезд: близкую цель приложение проскакивает", "проезд", "min(speed, pace * left)", "speed"),
         ("проезд: середина не сложена", Б, "   fold(feed,rows,road)\n", ""),
+        ("проезд: место сложенного — полем, и лента раздулась", В, "#amt .room>.feed::after{content:\"\";order:-1;flex:none;height:var(--road,0px)}", "#amt#amt .room>.feed{padding-top:calc(8px + var(--up) + var(--road,0px))}"),
+        ("проезд: место сложенного ничем не занято", В, "#amt .room>.feed::after{content:\"\";order:-1;flex:none;height:var(--road,0px)}\n", ""),
         ("проезд: приехал — переписка прыгнула", Б, "     if(mark)feed.scrollTop+=mark.getBoundingClientRect().top-y\n", ""),
         ("проезд: взялись — под пальцем другое", Б, "const line=spot??feed.getBoundingClientRect().top", "const line=feed.getBoundingClientRect().top"),
         ("проезд: палец его не останавливает", Б, "     haltTrip(e)\n", ""),

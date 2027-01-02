@@ -27,7 +27,7 @@
 /* #amt дважды — чтобы быть старше правил пакета о той же ленте: отступы у неё теперь одни на все случаи. */
 #amt#amt .room>.feed{
  position:absolute;inset:0;grid-area:auto;--send-space:0px;--after:9.67px;scroll-padding:var(--up) 0 var(--low);
- padding-top:calc(8px + var(--up) + var(--road,0px));padding-bottom:calc(var(--after) + var(--low));
+ padding-top:calc(8px + var(--up));padding-bottom:calc(var(--after) + var(--low));
  -webkit-mask-image:none;mask-image:none;clip-path:none
 }
 #amt#amt .tsActive>.feed:has(.tsCurrent){--after:calc(var(--ts-size) * 2 + 19px)}
@@ -162,8 +162,10 @@
 #amt#amt .room.tsActive>.toBottom{display:none}                     /* в поиске там свои стрелки */
 #amt#amt#amt .room>.toBottom>svg,#amt#amt#amt .room>.toBottom::before{transition:scale .3s var(--pop),opacity .3s var(--pop),background-color .2s}
 #amt#amt#amt .room>.toBottom:not(.show)>svg,#amt#amt#amt .room>.toBottom:not(.show)::before{scale:.2;opacity:0}
-/* Строки между видным и местом, куда лента едет (letters.js, travel). */
+/* Строки между видным и местом, куда лента едет (letters.js, travel), и распорка за те из них, что выше видного. Полем ленты
+   её не сделать: поле больше экрана раздувает саму ленту, прокручивать остаётся меньше, и чат прыгает. */
 #amt .feed>.folded{display:none!important}
+#amt .room>.feed::after{content:"";order:-1;flex:none;height:var(--road,0px)}
 :host([data-rise]) #amt#amt .room:not(.kbStay)>.feed{transform:matrix3d(1,0,0,0,0,1,0,0,.007,var(--share,1),1,0,0,0,var(--lifted,0),1)}
 /* Поле ввода: стекло, цитата и текст (adapter.js, riseOf). Подписаны всегда — первая подпись слоя стоит кадра. */
 :host([data-rise]) #amt#amt .room .compose>.write::before{transform:var(--fold,matrix3d(1,0,0,0,0,1,0,0,.005,0,1,0,0,0,0,1))}

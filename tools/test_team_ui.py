@@ -154,6 +154,8 @@ import test_calls_ui as Т                                            # noqa: E4
     "в светлом чате читается подпись темы": " .themeScope{color:#4d5568}",
     "светлая плашка — только над светлым чатом: над карточкой человека, группы и звонка она тёмная":
         ">.undoNote,.layout.inside:not(:has(>.groupProfile),:has(~:is(.profileScreen,.callProfile)))>main[data-wallpaper$=",
+    "вся светлая волна — только у чужого непрослушанного; у своего сразу видно, сколько проиграно":
+        "#amt .peaks .waveOn,#amt .line:not(.self) .isFresh .peaks svg{opacity:1}",
     "время голосового и расшифровки стоит выше хвостика": "#amt#amt .bub:is(.voice,.told)>time{position:relative;float:none;",
     "голосовое ещё не ушло, галочки нет — время всё равно не заходит за хвостик": "#amt#amt .self .bub:is(.voice,.told)>time:not(:has(svg)){margin-right:0}",
     "приложение знает, какая вкладка": "   if(glide)glideSection(prev<i?1:-1)\n   host.onView?.()\n",

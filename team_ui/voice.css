@@ -26,11 +26,11 @@
 #amt .peaks{position:absolute;left:0;right:0;top:6.33px;height:16px;color:var(--wave)}
 #amt .peaks svg{position:absolute;left:0;top:0;height:16px;overflow:visible;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;opacity:.5}
 #amt .peaks .waveOn{clip-path:inset(0 100% 0 0)}
-#amt .peaks .waveOn,#amt .isFresh .peaks svg{opacity:1}
+#amt .peaks .waveOn,#amt .line:not(.self) .isFresh .peaks svg{opacity:1}
 #amt :is(.audioRow,.told>.roundFrame)>small{
  position:absolute;left:54px;top:25.33px;font-size:12px;line-height:15px;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--soft);pointer-events:none
 }
-/* Не прослушано: волна вся светлая, рядом с длительностью точка. */
+/* Не прослушано: рядом с длительностью точка; у чужого ещё и волна вся светлая, пока его не включили. У своего сразу видно, сколько проиграно. */
 #amt .isFresh :is(.audioRow,.roundFrame)>small::after{content:"";position:absolute;left:calc(100% + 6px);top:5.3px;width:4px;height:4px;border-radius:50%;background:var(--wave,#fff)}
 
 /* «→A» ↔ уголок: ножки «А» расходятся, стрелка и перекладина гаснут. */
